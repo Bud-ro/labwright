@@ -202,6 +202,7 @@ pub const Bends = struct {
     closing_sign: i32,
     closing_step: ?Point = null,
     head_slack: ?Point = null,
+    on_face: [2]bool = .{ false, false },
 
     pub fn slice(b: *const Bends) []const Point {
         return b.points[0..b.n];
@@ -222,6 +223,7 @@ pub fn walkBends(r: *const Two, origin: Point, out: *Bends) bool {
     out.n = 0;
     out.closing_step = null;
     out.head_slack = null;
+    out.on_face = .{ false, false };
     out.push(origin);
     for (0..r.n_lengths) |k| {
         if (k > 0) sign = r.signs[k - 1];
@@ -243,6 +245,7 @@ pub fn closed(r: *const Two, start: ?Point, destination: ?Point, out: *Bends) bo
         out.n = 0;
         out.closing_step = null;
         out.head_slack = null;
+        out.on_face = .{ false, false };
         out.push(s);
         return true;
     }
@@ -283,7 +286,10 @@ pub fn walkAnchored(r: *const Two, anchor: Point, anchored_index: u32, far: Rect
             }
             terminus = .{ .x = tail.x, .y = ty };
         }
-        if (!terminus.eql(tail)) out.push(terminus);
+        if (!terminus.eql(tail)) {
+            out.push(terminus);
+            out.on_face[1] = true;
+        }
         return true;
     }
     if (!walkBends(r, .{ .x = 0, .y = 0 }, out)) return false;
@@ -312,6 +318,7 @@ pub fn walkAnchored(r: *const Two, anchor: Point, anchored_index: u32, far: Rect
     }
     const slack = r.n_lengths != 0;
     if (slack) out.head_slack = if (ch) .{ .x = -seg0, .y = 0 } else .{ .x = 0, .y = -seg0 };
+    out.on_face[0] = !slack;
     if (!anchor.eql(tail) or slack) out.push(anchor);
     return true;
 }

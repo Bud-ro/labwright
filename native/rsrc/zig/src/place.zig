@@ -673,6 +673,9 @@ pub fn finish(c: *const Ctx, x: *const attach.Index, w: *wires.Out, drawn: []con
                 }
             },
             .points => {
+                for (path.on_face, &p.tips) |face, *t| {
+                    if (face) t.placed = .face;
+                }
                 for (nodes) |n| try p.pts.append(gpa, n.p);
                 if (p.pts.items.len >= 2 and wire.ends_count >= 2) {
                     if (path.slack) |slack| p.slideSlackHead(wire.*, slack) else p.reanchor(wire.*);

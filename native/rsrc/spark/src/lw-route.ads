@@ -68,11 +68,12 @@ is
       Closing_Sign       : Unit;
       Closing_Step       : Maybe_Point;
       Head_Slack         : Maybe_Point;
+      On_Face            : End_Faces;
    end record;
 
    function Blank_Bends return Bends is
      ((Points => [others => (0, 0)], N => 0, Dir => Right, Closing_Horizontal => False, Closing_Sign => 0,
-       Closing_Step => No_Point, Head_Slack => No_Point));
+       Closing_Step => No_Point, Head_Slack => No_Point, On_Face => [others => False]));
 
    procedure Walk_Bends (R : Two; Origin : Point; Out_B : in out Bends; Ok : out Boolean) with
      Post => (if Ok then Out_B.N >= 1);

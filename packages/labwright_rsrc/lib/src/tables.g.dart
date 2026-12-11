@@ -773,7 +773,7 @@ enum LwEndPlacement {
   /// Where the route in the file puts it.
   route(1),
 
-  /// On the face of `anchor` it runs into.
+  /// On a face of `anchor`, or of a part inside it, that the wire meets: put there, not where the route in the file ends.
   face(2),
 
   /// At the middle of `anchor`: the head of a wire that leaves an icon.

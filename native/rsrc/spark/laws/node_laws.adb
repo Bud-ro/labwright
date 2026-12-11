@@ -252,7 +252,7 @@ package body Node_Laws is
       (Name => S ("wire_end_placements"),
        Statement => S ("the number of wire ends of each placement equals the pinned table"), Needs => Tables ([T_Wire_End]),
        Check => Wire_End_Placements'Access, Key => Enum_Key, Key_Enum => S ("lw_end_placement"),
-       Pins => S ("end_none=99522;end_route=821759;end_face=46937;end_centre=32445;end_closing=2645" &
+       Pins => S ("end_none=99522;end_route=726600;end_face=142096;end_centre=32445;end_closing=2645" &
                   ";end_stub_straight=8954;end_stub_bent=1624"), others => <>),
       (Name => S ("wire_type_codes"),
        Statement => S ("the number of wires recording each type code equals the pinned table"), Needs => Tables ([T_Wire]),

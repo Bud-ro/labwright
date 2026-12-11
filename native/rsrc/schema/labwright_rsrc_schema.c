@@ -1168,7 +1168,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     BIT(lw_wire_end_has, LW_WIRE_END_BEHIND, "the face of `anchor` the wire heads for lies behind its last turn: a viewer whose picture of the thing is smaller than `anchor` drops the last run if its picture's face is behind too")
     VALUE(lw_end_placement, LW_END_NONE, "the wire has no segment at this end")
     VALUE(lw_end_placement, LW_END_ROUTE, "where the route in the file puts it")
-    VALUE(lw_end_placement, LW_END_FACE, "on the face of `anchor` it runs into")
+    VALUE(lw_end_placement, LW_END_FACE, "on a face of `anchor`, or of a part inside it, that the wire meets: put there, not where the route in the file ends")
     VALUE(lw_end_placement, LW_END_CENTRE, "at the middle of `anchor`: the head of a wire that leaves an icon")
     VALUE(lw_end_placement, LW_END_CLOSING, "one step past the route's own end, in the direction that closes it onto `anchor`")
     VALUE(lw_end_placement, LW_END_STUB_STRAIGHT, "the end of a straight stub")

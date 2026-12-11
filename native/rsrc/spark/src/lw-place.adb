@@ -1096,6 +1096,11 @@ package body Lw.Place is
       is
          Sink : Maybe_Rect;
       begin
+         for K in Big range 0 .. 1 loop
+            if Pth.On_Face (K) then
+               P.Tips (K).Placed := Face;
+            end if;
+         end loop;
          for K in Node_Slot (Pth.First) .. Node_Slot (Pth.First) + Node_Slot (Pth.Count) - 1 loop
             if K < Nodes'Length then
                Push_Pt (P, Nodes (K).P);

@@ -601,8 +601,8 @@ pub const laws = [_]law.Law{
     } },
     .{ .name = "wire_end_placements", .statement = "the number of wire ends of each placement equals the pinned table", .needs = &.{.wire_end}, .check = wireEndPlacements, .key = .enumeration, .key_enum = "lw_end_placement", .pins = &.{
         .{ .key = "end_none", .count = 99522 },
-        .{ .key = "end_route", .count = 821759 },
-        .{ .key = "end_face", .count = 46937 },
+        .{ .key = "end_route", .count = 726600 },
+        .{ .key = "end_face", .count = 142096 },
         .{ .key = "end_centre", .count = 32445 },
         .{ .key = "end_closing", .count = 2645 },
         .{ .key = "end_stub_straight", .count = 8954 },

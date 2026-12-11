@@ -31,6 +31,7 @@ is
       Count          : U32;
       Closing        : Maybe_Point;
       Slack          : Maybe_Point;
+      On_Face        : End_Faces;
       Head_Walk      : Boolean;
       Patched        : Boolean;
       Source_Patched : Boolean;
@@ -38,7 +39,8 @@ is
      Convention => C;
 
    function Blank_Path return Path is
-     ((Kind => No_Path, First => 0, Count => 0, Closing => No_Point, Slack => No_Point, Head_Walk => False,
+     ((Kind => No_Path, First => 0, Count => 0, Closing => No_Point, Slack => No_Point, On_Face => [others => False],
+       Head_Walk => False,
        Patched => False, Source_Patched => False));
 
    type Path_Array is array (Index range <>) of Path;

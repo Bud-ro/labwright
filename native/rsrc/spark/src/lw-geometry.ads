@@ -41,6 +41,9 @@ is
 
    function Known_Point (P : Point) return Maybe_Point is ((Known => True, P => P));
 
+   type End_Faces is array (Big range 0 .. 1) of Boolean with
+     Convention => C;
+
    function Width (R : Rect) return I32 is (Sub (R.Right, R.Left));
 
    function Height (R : Rect) return I32 is (Sub (R.Bottom, R.Top));

@@ -160,7 +160,8 @@ package body Lw.Wire_Build is
          Push_Node (Nodes, S, (P => Bends_Of.Points (K), Shape => 0, Starts_Run => K = 0, Leaf_End => 0));
       end loop;
       P := (Kind => Points_Path, First => U32 (First), Count => U32 (S.Nodes - First), Closing => Bends_Of.Closing_Step,
-            Slack => Bends_Of.Head_Slack, Head_Walk => False, Patched => False, Source_Patched => False);
+            Slack => Bends_Of.Head_Slack, On_Face => Bends_Of.On_Face, Head_Walk => False, Patched => False,
+            Source_Patched => False);
    end Points_Path;
 
    procedure Tree_Path
@@ -186,7 +187,8 @@ package body Lw.Wire_Build is
          end loop;
       end loop;
       P := (Kind => Tree_Path, First => U32 (First), Count => U32 (S.Nodes - First), Closing => No_Point,
-            Slack => No_Point, Head_Walk => Head_Walk, Patched => False, Source_Patched => False);
+            Slack => No_Point, On_Face => [others => False], Head_Walk => Head_Walk, Patched => False,
+            Source_Patched => False);
    end Tree_Path;
 
    procedure Route_Two

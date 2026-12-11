@@ -1522,7 +1522,8 @@ typedef enum lw_wire_end_has {
 typedef enum lw_end_placement {
   LW_END_NONE,              /* the wire has no segment at this end */
   LW_END_ROUTE,             /* where the route in the file puts it */
-  LW_END_FACE,              /* on the face of `anchor` it runs into */
+  LW_END_FACE,              /* on a face of `anchor`, or of a part inside it, that the wire meets: put there,
+                               not where the route in the file ends */
   LW_END_CENTRE,            /* at the middle of `anchor`: the head of a wire that leaves an icon */
   LW_END_CLOSING,           /* one step past the route's own end, in the direction that closes it onto `anchor` */
   LW_END_STUB_STRAIGHT,     /* the end of a straight stub */

@@ -191,6 +191,7 @@ package body Lw.Route is
       Out_B.N := 0;
       Out_B.Closing_Step := No_Point;
       Out_B.Head_Slack := No_Point;
+      Out_B.On_Face := [others => False];
       Push (Out_B, Origin);
       for K in 0 .. R.N_Lengths - 1 loop
          pragma Loop_Invariant (Out_B.N >= 1);
@@ -227,6 +228,7 @@ package body Lw.Route is
          Out_B.N := 0;
          Out_B.Closing_Step := No_Point;
          Out_B.Head_Slack := No_Point;
+         Out_B.On_Face := [others => False];
          Push (Out_B, Start.P);
          Ok := True;
          return;
@@ -305,6 +307,7 @@ package body Lw.Route is
       end if;
       if Terminus /= Tail then
          Push (Out_B, Terminus);
+         Out_B.On_Face (1) := True;
       end if;
       Ok := True;
    end Walk_Head;
@@ -365,6 +368,7 @@ package body Lw.Route is
       if Slack then
          Out_B.Head_Slack := Known_Point (if Ch then (X => -Seg0, Y => 0) else (X => 0, Y => -Seg0));
       end if;
+      Out_B.On_Face (0) := not Slack;
       if Anchor /= Tail or else Slack then
          Push (Out_B, Anchor);
       end if;
