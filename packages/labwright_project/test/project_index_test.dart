@@ -48,7 +48,7 @@ void main() {
     expect(lvFlattenedByteArray(changed(7, 8)), isNull, reason: 'another type count');
     expect(lvFlattenedByteArray(changed(32, 5)), isNull, reason: 'a length past the end');
     expect(lvFlattenedByteArray(changed(32, 3)), isNull, reason: 'a length short of the trailer');
-    expect(lvFlattenedByteArray(changed(39, 1)), isNull, reason: 'a nonzero trailer');
+    expect(lvFlattenedByteArray(changed(39, 1)), isNull, reason: 'an attribute');
     expect(lvFlattenedByteArray(Uint8List.sublistView(_byteArray, 0, 20)), isNull);
   });
 
