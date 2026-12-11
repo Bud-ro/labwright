@@ -321,6 +321,7 @@ pub const Tree = struct {
     n: u32 = 0,
     run_starts: [max_points + 1]u32 = undefined,
     runs: u32 = 0,
+    owner: [max_points + 1]u16 = undefined,
     junctions: [max_points]Point = undefined,
     kinds: [max_points]Shape = undefined,
     n_junctions: u32 = 0,

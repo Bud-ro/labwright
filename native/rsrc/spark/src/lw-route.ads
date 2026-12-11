@@ -95,6 +95,7 @@ is
    subtype Tree_Count is Big range 0 .. Max_Tree;
 
    type Start_Array is array (Big range 0 .. Max_Points) of Tree_Count;
+   type Owner_Array is array (Big range 0 .. Max_Points) of U16;
    type Shape_Array is array (Point_Slot) of Shape;
 
    type Tree is record
@@ -102,13 +103,14 @@ is
       N           : Tree_Count;
       Run_Starts  : Start_Array;
       Runs        : Big range 0 .. Max_Points + 1;
+      Owner       : Owner_Array;
       Junctions   : Point_Array (Point_Slot);
       Kinds       : Shape_Array;
       N_Junctions : Point_Count;
    end record;
 
    function Blank_Tree return Tree is
-     ((Points => [others => (0, 0)], N => 0, Run_Starts => [others => 0], Runs => 0,
+     ((Points => [others => (0, 0)], N => 0, Run_Starts => [others => 0], Runs => 0, Owner => [others => 0],
        Junctions => [others => (0, 0)], Kinds => [others => No_Shape], N_Junctions => 0));
 
    procedure Walk_Branch (R : Branch; Start : Point; T : in out Tree);

@@ -25,30 +25,7 @@ package body Lw.Wire_Fit is
    function Has (M : Multiset; P : Point) return Boolean is
      (for some K in 0 .. M.N - 1 => M.Counts (K) > 0 and then M.Points (K) = P);
 
-   procedure Take (M : in out Multiset; P : Point) is
-   begin
-      for K in 0 .. M.N - 1 loop
-         if M.Points (K) = P and then M.Counts (K) > 0 then
-            M.Counts (K) := M.Counts (K) - 1;
-            return;
-         end if;
-      end loop;
-   end Take;
-
    function Shifted (P : Point; Origin : Point) return Point is ((X => Add (P.X, Origin.X), Y => Add (P.Y, Origin.Y)));
-
-   procedure Leaves (T : Tree; M : out Multiset; Ok : out Boolean) with
-     Post => M.Room = Max_Branch_Runs
-   is
-   begin
-      M := Empty_Set (Max_Branch_Runs);
-      Ok := True;
-      for K in 0 .. T.Runs - 1 loop
-         pragma Loop_Invariant (M.Room = Max_Branch_Runs);
-         Add_Point (M, Leaf (T, K), 1, Ok);
-         exit when not Ok;
-      end loop;
-   end Leaves;
 
    procedure Fill
      (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
@@ -241,19 +218,28 @@ package body Lw.Wire_Fit is
 
    function Ends_Runs (T : Tree; E : Ends) return Boolean is (T.Runs = E.N - 1);
 
-   procedure Match
-     (M : in out Multiset; C : Candidates; Found : out Boolean)
-   is
+   procedure Unclaim (T : in out Tree) is
+   begin
+      for K in 0 .. T.Runs - 1 loop
+         T.Owner (K) := 0;
+      end loop;
+   end Unclaim;
+
+   procedure Claim (T : in out Tree; Origin : Point; I : End_Slot; C : Candidates; Found : out Boolean) is
    begin
       Found := False;
       for P of C loop
-         if P.Known and then Has (M, P.P) then
-            Take (M, P.P);
-            Found := True;
-            return;
+         if P.Known then
+            for K in 0 .. T.Runs - 1 loop
+               if T.Owner (K) = 0 and then Shifted (Leaf (T, K), Origin) = P.P then
+                  T.Owner (K) := U16 (I);
+                  Found := True;
+                  return;
+               end if;
+            end loop;
          end if;
       end loop;
-   end Match;
+   end Claim;
 
    function Child_Centre
      (Objects : Object_Row_Array; Facts : Facts_Array; Predates : Boolean; Row : Maybe_Row) return Maybe_Point
@@ -262,65 +248,39 @@ package body Lw.Wire_Fit is
    with Pre => Objects'First = 0 and then Facts'First = 0 and then Facts'Length = Objects'Length
      and then Row < Objects'Length;
 
+   procedure Closes_All (E : Ends; T : in out Tree; Origin : Point; Ok : out Boolean) is
+   begin
+      Ok := True;
+      Unclaim (T);
+      for I in 1 .. E.N - 1 loop
+         if E.Point (I).Known then
+            Claim (T, Origin, I, [E.Strip (I), E.Point (I), E.Alt (I), No_Point], Ok);
+            exit when not Ok;
+         end if;
+      end loop;
+   end Closes_All;
+
    procedure Shippable_From
      (R : Branch; E : Ends; Origin : Point; T : in out Tree; Result : out Fidelity)
    is
-      M      : Multiset;
-      Fully  : Boolean := True;
-      Found  : Boolean;
-      Ok     : Boolean;
+      Ok : Boolean;
    begin
       Result := No_Fidelity;
       Walk_Branch (R, Origin, T);
       if not Ends_Runs (T, E) then
          return;
       end if;
-      Leaves (T, M, Ok);
-      if not Ok then
-         return;
+      Closes_All (E, T, (0, 0), Ok);
+      if Ok then
+         Result := (if (for all I in 1 .. E.N - 1 => E.Point (I).Known) then Closed_Route else Walked);
       end if;
-      for I in 1 .. E.N - 1 loop
-         if not E.Point (I).Known then
-            Fully := False;
-         else
-            Match (M, [E.Strip (I), E.Point (I), E.Alt (I), No_Point], Found);
-            if not Found then
-               return;
-            end if;
-         end if;
-      end loop;
-      Result := (if Fully then Closed_Route else Walked);
    end Shippable_From;
-
-   function Closes_All (E : Ends; Local : Multiset; Origin : Point) return Boolean is
-      M     : Multiset := Empty_Set (Max_Branch_Runs);
-      Found : Boolean;
-      Added : Boolean;
-   begin
-      for K in 0 .. Local.N - 1 loop
-         pragma Loop_Invariant (M.Room = Max_Branch_Runs);
-         Add_Point (M, Shifted (Local.Points (K), Origin), Local.Counts (K), Added);
-         if not Added then
-            return False;
-         end if;
-      end loop;
-      for I in 1 .. E.N - 1 loop
-         if E.Point (I).Known then
-            Match (M, [E.Strip (I), E.Point (I), E.Alt (I), No_Point], Found);
-            if not Found then
-               return False;
-            end if;
-         end if;
-      end loop;
-      return True;
-   end Closes_All;
 
    function Holds (B : Rect; P : Point) return Boolean is
      (P.X >= B.Left and then P.X < B.Right and then P.Y >= B.Top and then P.Y < B.Bottom);
 
    procedure Reverse_Solved (R : Branch; E : Ends; T : in out Tree; Result : out Fidelity) is
       Head   : constant Maybe_Rect := E.Anchor (0);
-      Local  : Multiset;
       Tried  : Multiset := Empty_Set (Max_Tried);
       Ok     : Boolean;
       Seed   : End_Count := 0;
@@ -335,10 +295,6 @@ package body Lw.Wire_Fit is
       end if;
       Walk_Branch (R, (0, 0), T);
       if not Ends_Runs (T, E) then
-         return;
-      end if;
-      Leaves (T, Local, Ok);
-      if not Ok then
          return;
       end if;
       for I in 1 .. E.N - 1 loop
@@ -362,11 +318,14 @@ package body Lw.Wire_Fit is
                      if not Ok then
                         return;
                      end if;
-                     if Holds (Head.Box, Origin) and then Closes_All (E, Local, Origin) then
-                        if Solved.Known then
-                           return;
+                     if Holds (Head.Box, Origin) then
+                        Closes_All (E, T, Origin, Ok);
+                        if Ok then
+                           if Solved.Known then
+                              return;
+                           end if;
+                           Solved := Known_Point (Origin);
                         end if;
-                        Solved := Known_Point (Origin);
                      end if;
                   end if;
                end if;
@@ -376,8 +335,11 @@ package body Lw.Wire_Fit is
       if not Solved.Known then
          return;
       end if;
+      Closes_All (E, T, Solved.P, Ok);
       Walk_Branch (R, Solved.P, T);
-      Result := Walked;
+      if Ok then
+         Result := Walked;
+      end if;
    end Reverse_Solved;
 
    procedure Shippable (R : Branch; E : Ends; T : in out Tree; Result : out Fidelity) is
@@ -403,9 +365,7 @@ package body Lw.Wire_Fit is
      Pre => Objects'First = 0 and then Facts'First = 0 and then Facts'Length = Objects'Length
    is
       Origin : constant Maybe_Point := Child_Centre (Objects, Facts, Predates, Safe (Objects, E.Rows (0)));
-      M      : Multiset;
       Found  : Boolean;
-      Ok     : Boolean;
    begin
       Result := No_Fidelity;
       if E.N < Min_Branch_Ends or else E.Point (0).Known or else not Origin.Known then
@@ -415,13 +375,10 @@ package body Lw.Wire_Fit is
       if not Ends_Runs (T, E) then
          return;
       end if;
-      Leaves (T, M, Ok);
-      if not Ok then
-         return;
-      end if;
+      Unclaim (T);
       for I in 1 .. E.N - 1 loop
-         Match (M, [E.Strip (I), E.Point (I), E.Alt (I),
-                    Child_Centre (Objects, Facts, Predates, Safe (Objects, E.Rows (I)))], Found);
+         Claim (T, (0, 0), I, [E.Strip (I), E.Point (I), E.Alt (I),
+                Child_Centre (Objects, Facts, Predates, Safe (Objects, E.Rows (I)))], Found);
          if not Found then
             return;
          end if;
@@ -429,39 +386,33 @@ package body Lw.Wire_Fit is
       Result := Closed_Route;
    end Dco_Child_Tree;
 
-   function Head_Walk_Closes
-     (Objects : Object_Row_Array; Facts : Facts_Array; Predates : Boolean; E : Ends; T : Tree) return Boolean
+   procedure Head_Walk_Closes
+     (Objects : Object_Row_Array; Facts : Facts_Array; Predates : Boolean; E : Ends; T : in out Tree;
+      Found   : out Boolean)
    with
      Pre => Objects'First = 0 and then Facts'First = 0 and then Facts'Length = Objects'Length
    is
-      M     : Multiset;
-      Found : Boolean;
-      Row   : Maybe_Row;
-      Ok    : Boolean;
+      Row : Maybe_Row;
    begin
-      if not Ends_Runs (T, E) then
-         return False;
+      Found := Ends_Runs (T, E);
+      if not Found then
+         return;
       end if;
-      Leaves (T, M, Ok);
-      if not Ok then
-         return False;
-      end if;
+      Unclaim (T);
       for I in 1 .. E.N - 1 loop
          Row := Safe (Objects, E.Rows (I));
-         Match (M, [Primitive_Attach (Objects, Facts, Row), Child_Centre (Objects, Facts, Predates, Row), No_Point,
-                    No_Point], Found);
-         if not Found then
-            return False;
-         end if;
+         Claim (T, (0, 0), I, [Primitive_Attach (Objects, Facts, Row), Child_Centre (Objects, Facts, Predates, Row),
+                No_Point, No_Point], Found);
+         exit when not Found;
       end loop;
-      return True;
    end Head_Walk_Closes;
 
    procedure Fit_Tree
      (Objects : Object_Row_Array; Facts : Facts_Array; Predates : Boolean; R : Branch; E : Ends; T : in out Tree;
       Head_Walk : out Boolean; Result : out Fidelity)
    is
-      Head : Maybe_Point;
+      Head   : Maybe_Point;
+      Closes : Boolean;
    begin
       Head_Walk := False;
       Shippable (R, E, T, Result);
@@ -472,7 +423,8 @@ package body Lw.Wire_Fit is
          Head := Primitive_Attach (Objects, Facts, Safe (Objects, E.Rows (0)));
          if Head.Known then
             Walk_Branch (R, Head.P, T);
-            if Head_Walk_Closes (Objects, Facts, Predates, E, T) then
+            Head_Walk_Closes (Objects, Facts, Predates, E, T, Closes);
+            if Closes then
                Result := Closed_Route;
                Head_Walk := True;
             end if;

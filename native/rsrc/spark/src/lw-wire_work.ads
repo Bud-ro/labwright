@@ -47,6 +47,7 @@ is
       P          : Point;
       Shape      : U16;
       Starts_Run : Boolean;
+      Leaf_End   : U16;
    end record with
      Convention => C;
 

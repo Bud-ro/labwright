@@ -545,16 +545,35 @@ const Placer = struct {
         }
     }
 
-    fn record(p: *Placer, wire: rows.Wire, tree: bool) void {
+    fn recordTree(p: *Placer, wire: rows.Wire, nodes: []const wires.PathNode) void {
+        const ends = p.w.ends.items[wire.ends_first..][0..wire.ends_count];
+        ends[0].placed = @backingInt(Placement.route);
+        ends[0].segment = wire.segments_first;
+        if (nodes.len >= 2 and !nodes[1].starts_run) {
+            const h = travel(nodes[1].p, nodes[0].p);
+            ends[0].heading = .{ h.x, h.y };
+        }
+        var seg = wire.segments_first;
+        for (nodes, 0..) |n, j| {
+            const inner = j > 0 and !n.starts_run;
+            const last = j + 1 == nodes.len or nodes[j + 1].starts_run;
+            if (inner or last) seg += 1;
+            const from = if (inner) nodes[j - 1].p else n.p;
+            if (!last or n.leaf_end == 0 or n.leaf_end >= ends.len) continue;
+            const e = &ends[n.leaf_end];
+            e.placed = @backingInt(Placement.route);
+            e.segment = seg - 1;
+            e.segment_point = 1;
+            const h = travel(from, n.p);
+            e.heading = .{ h.x, h.y };
+        }
+    }
+
+    fn record(p: *Placer, wire: rows.Wire, tree: ?[]const wires.PathNode) void {
         if (wire.segments_count == 0 or wire.ends_count == 0) return;
+        if (tree) |nodes| return p.recordTree(wire, nodes);
         const ends = p.w.ends.items[wire.ends_first..][0..wire.ends_count];
         const run = p.legs.items[0..if (p.starts.items.len > 1) p.starts.items[1] else p.legs.items.len];
-        if (tree) {
-            for (ends) |*e| e.placed = @backingInt(Placement.route);
-            if (run.len >= 2) ends[0].heading = .{ sign(run[0].x -% run[1].x), sign(run[0].y -% run[1].y) };
-            if (p.starts.items.len != 0 and p.starts.items[0] == 0) ends[0].segment = wire.segments_first;
-            return;
-        }
         if (p.starts.items.len != 1) return;
         for (p.tips, 0..) |t, k| {
             if (t.end >= ends.len) continue;
@@ -690,6 +709,6 @@ pub fn finish(c: *const Ctx, x: *const attach.Index, w: *wires.Out, drawn: []con
         try p.emit(&w.segments, if (path.kind == .tree) shapes.items else null);
         wire.segments_count = @as(u32, @intCast(w.segments.items.len)) - wire.segments_first;
         if (stub) wire.fidelity = @backingInt(wires.Fidelity.stub) else if (wire.segments_count == 0) wire.fidelity = @backingInt(wires.Fidelity.none);
-        p.record(wire.*, path.kind == .tree);
+        p.record(wire.*, if (path.kind == .tree) nodes else null);
     }
 }

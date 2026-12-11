@@ -969,7 +969,46 @@ package body Lw.Place is
          end loop;
       end Container_Face_Stub;
 
-      procedure Record_Tips (P : Placer; W : Wire_Row; Tree : Boolean) with
+      procedure Record_Tree (W : Wire_Row; Pth : Path) with
+        Pre => Ctx and then W.Ends_Count /= 0 and then Big (W.Ends_First) + Big (W.Ends_Count) <= Ends'Length
+      is
+         First : constant Big := Node_Slot (Pth.First);
+         Stop  : constant Big := Big'Min (First + Node_Slot (Pth.Count), Nodes'Length);
+         Head  : constant Big := Big (W.Ends_First);
+         Seg   : U32 := W.Segments_First;
+         Inner : Boolean;
+         Last  : Boolean;
+         From  : Point;
+         H     : Point;
+         At_E  : Big;
+      begin
+         Ends (Head).Placed := Code (Route_Placed);
+         Ends (Head).Segment := W.Segments_First;
+         if First + 1 < Stop and then not Nodes (First + 1).Starts_Run then
+            H := Travel (Nodes (First + 1).P, Nodes (First).P);
+            Ends (Head).Heading_X := H.X;
+            Ends (Head).Heading_Y := H.Y;
+         end if;
+         for J in First .. Stop - 1 loop
+            Inner := J > First and then not Nodes (J).Starts_Run;
+            Last := J + 1 = Stop or else Nodes (J + 1).Starts_Run;
+            if Inner or else Last then
+               Seg := Seg + 1;
+            end if;
+            From := (if Inner then Nodes (J - 1).P else Nodes (J).P);
+            if Last and then Nodes (J).Leaf_End /= 0 and then Big (Nodes (J).Leaf_End) < Big (W.Ends_Count) then
+               At_E := Head + Big (Nodes (J).Leaf_End);
+               H := Travel (From, Nodes (J).P);
+               Ends (At_E).Placed := Code (Route_Placed);
+               Ends (At_E).Segment := Seg - 1;
+               Ends (At_E).Segment_Point := 1;
+               Ends (At_E).Heading_X := H.X;
+               Ends (At_E).Heading_Y := H.Y;
+            end if;
+         end loop;
+      end Record_Tree;
+
+      procedure Record_Tips (P : Placer; W : Wire_Row; Pth : Path) with
         Pre => Ctx
       is
          First   : constant Big := Big (W.Ends_First);
@@ -984,17 +1023,8 @@ package body Lw.Place is
          if W.Segments_Count = 0 or else W.Ends_Count = 0 or else First + Count > Ends'Length then
             return;
          end if;
-         if Tree then
-            for K in First .. First + Count - 1 loop
-               Ends (K).Placed := Code (Route_Placed);
-            end loop;
-            if Run_End >= 2 then
-               Ends (First).Heading_X := Sign_Of (Sub (P.Legs (0).X, P.Legs (1).X));
-               Ends (First).Heading_Y := Sign_Of (Sub (P.Legs (0).Y, P.Legs (1).Y));
-            end if;
-            if P.N_Starts /= 0 and then P.Starts (0) = 0 then
-               Ends (First).Segment := W.Segments_First;
-            end if;
+         if Pth.Kind = Tree_Path then
+            Record_Tree (W, Pth);
             return;
          end if;
          if P.N_Starts /= 1 or else Run_End = 0 then
@@ -1194,7 +1224,7 @@ package body Lw.Place is
             W.Fidelity := Code (No_Fidelity);
          end if;
          Wires (I) := W;
-         Record_Tips (P, W, Pth.Kind = Tree_Path);
+         Record_Tips (P, W, Pth);
       end loop;
    end Finish;
 

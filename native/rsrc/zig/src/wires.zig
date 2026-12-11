@@ -83,7 +83,7 @@ pub const PathKind = enum(u8) { none, points, tree };
 
 pub const Path = struct { kind: PathKind = .none, first: u32 = 0, count: u32 = 0, closing: ?Point = null, slack: ?Point = null, head_walk: bool = false, patched: bool = false, source_patched: bool = false };
 
-pub const PathNode = struct { p: Point, shape: u16 = 0, starts_run: bool = false };
+pub const PathNode = struct { p: Point, shape: u16 = 0, starts_run: bool = false, leaf_end: u16 = 0 };
 
 pub const Ends = struct {
     n: usize = 0,
@@ -223,78 +223,51 @@ pub fn Multiset(comptime capacity: usize) type {
             for (m.points[0..m.n], m.counts[0..m.n]) |q, k| if (k > 0 and q.eql(p)) return true;
             return false;
         }
-
-        fn take(m: *Set, p: Point) void {
-            for (m.points[0..m.n], 0..) |q, i| {
-                if (q.eql(p) and m.counts[i] > 0) {
-                    m.counts[i] -= 1;
-                    return;
-                }
-            }
-        }
     };
 }
 
-const Leaves = Multiset(route.max_branch_runs);
 pub const Tried = Multiset(max_tried);
 
-fn leaves(t: *const route.Tree, m: *Leaves) bool {
-    m.n = 0;
-    for (0..t.runs) |k| if (!m.add(t.leaf(@intCast(k)), 1)) return false;
-    return true;
+fn claim(t: *route.Tree, origin: Point, end: usize, cands: []const ?Point) bool {
+    for (cands) |cand| {
+        const p = cand orelse continue;
+        for (0..t.runs) |k| {
+            const leaf = t.leaf(@intCast(k));
+            if (t.owner[k] == 0 and leaf.x +% origin.x == p.x and leaf.y +% origin.y == p.y) {
+                t.owner[k] = @intCast(end);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+fn unclaimed(t: *route.Tree) void {
+    @memset(t.owner[0..t.runs], 0);
 }
 
 fn shippable(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) Fidelity {
     if (ends.n < min_branch_ends) return .none;
     if (ends.point[0] == null) return reverseSolved(r, ends, tree);
-    var m: Leaves = .{};
     for ([_]?Point{ ends.point[0], ends.alt[0] }) |o| {
         const origin = o orelse continue;
         route.walkBranch(r, origin, tree);
         if (tree.runs != ends.n - 1) continue;
-        if (!leaves(tree, &m)) continue;
-        var fully = true;
-        var contradiction = false;
-        for (1..ends.n) |i| {
-            if (ends.point[i] == null) {
-                fully = false;
-                continue;
-            }
-            var match: ?Point = null;
-            for ([_]?Point{ ends.strip[i], ends.point[i], ends.alt[i] }) |cand| {
-                if (cand) |p| if (m.has(p)) {
-                    match = p;
-                    break;
-                };
-            }
-            const hit = match orelse {
-                contradiction = true;
-                break;
-            };
-            m.take(hit);
-        }
-        if (contradiction) continue;
-        return if (fully) .closed else .walked;
+        if (closesAll(ends, tree, .{ .x = 0, .y = 0 })) return if (fully(ends)) .closed else .walked;
     }
     return .none;
 }
 
-fn closesAll(ends: *const Ends, local: *const Leaves, origin: Point) bool {
-    var m: Leaves = .{};
-    for (local.points[0..local.n], local.counts[0..local.n]) |p, k| {
-        if (!m.add(.{ .x = p.x +% origin.x, .y = p.y +% origin.y }, k)) return false;
-    }
+fn fully(ends: *const Ends) bool {
+    for (1..ends.n) |i| if (ends.point[i] == null) return false;
+    return true;
+}
+
+fn closesAll(ends: *const Ends, tree: *route.Tree, origin: Point) bool {
+    unclaimed(tree);
     for (1..ends.n) |i| {
         if (ends.point[i] == null) continue;
-        var match: ?Point = null;
-        for ([_]?Point{ ends.strip[i], ends.point[i], ends.alt[i] }) |cand| {
-            if (cand) |p| if (m.has(p)) {
-                match = p;
-                break;
-            };
-        }
-        const hit = match orelse return false;
-        m.take(hit);
+        if (!claim(tree, origin, i, &.{ ends.strip[i], ends.point[i], ends.alt[i] })) return false;
     }
     return true;
 }
@@ -303,8 +276,6 @@ pub fn reverseSolved(r: *const route.Branch, ends: *const Ends, tree: *route.Tre
     const head = ends.anchor[0] orelse return .none;
     route.walkBranch(r, .{ .x = 0, .y = 0 }, tree);
     if (tree.runs != ends.n - 1) return .none;
-    var local: Leaves = .{};
-    if (!leaves(tree, &local)) return .none;
     var seed: usize = 0;
     for (1..ends.n) |i| {
         if (ends.point[i] != null) {
@@ -323,14 +294,15 @@ pub fn reverseSolved(r: *const route.Branch, ends: *const Ends, tree: *route.Tre
             if (tried.has(origin)) continue;
             if (!tried.add(origin, 1)) return .none;
             if (origin.x < head.left or origin.x >= head.right or origin.y < head.top or origin.y >= head.bottom) continue;
-            if (!closesAll(ends, &local, origin)) continue;
+            if (!closesAll(ends, tree, origin)) continue;
             if (solved != null) return .none;
             solved = origin;
         }
     }
     const s = solved orelse return .none;
+    const closes = closesAll(ends, tree, s);
     route.walkBranch(r, s, tree);
-    return .walked;
+    return if (closes) .walked else .none;
 }
 
 fn dcoChildTree(x: *const attach.Index, r: *const route.Branch, ends: *const Ends, tree: *route.Tree) Fidelity {
@@ -338,38 +310,20 @@ fn dcoChildTree(x: *const attach.Index, r: *const route.Branch, ends: *const End
     const origin = (x.dcoChild(ends.rows[0]) orelse return .none).centre;
     route.walkBranch(r, origin, tree);
     if (tree.runs != ends.n - 1) return .none;
-    var m: Leaves = .{};
-    if (!leaves(tree, &m)) return .none;
+    unclaimed(tree);
     for (1..ends.n) |i| {
-        var match: ?Point = null;
         const child: ?Point = if (x.dcoChild(ends.rows[i])) |d| d.centre else null;
-        for ([_]?Point{ ends.strip[i], ends.point[i], ends.alt[i], child }) |cand| {
-            if (cand) |p| if (m.has(p)) {
-                match = p;
-                break;
-            };
-        }
-        const hit = match orelse return .none;
-        m.take(hit);
+        if (!claim(tree, .{ .x = 0, .y = 0 }, i, &.{ ends.strip[i], ends.point[i], ends.alt[i], child })) return .none;
     }
     return .closed;
 }
 
-fn headWalkCloses(x: *const attach.Index, ends: *const Ends, tree: *const route.Tree) bool {
+fn headWalkCloses(x: *const attach.Index, ends: *const Ends, tree: *route.Tree) bool {
     if (tree.runs != ends.n - 1) return false;
-    var m: Leaves = .{};
-    if (!leaves(tree, &m)) return false;
+    unclaimed(tree);
     for (1..ends.n) |i| {
         const child: ?Point = if (x.dcoChild(ends.rows[i])) |d| d.centre else null;
-        var match: ?Point = null;
-        for ([_]?Point{ x.primitiveAttach(ends.rows[i]), child }) |cand| {
-            if (cand) |p| if (m.has(p)) {
-                match = p;
-                break;
-            };
-        }
-        const hit = match orelse return false;
-        m.take(hit);
+        if (!claim(tree, .{ .x = 0, .y = 0 }, i, &.{ x.primitiveAttach(ends.rows[i]), child })) return false;
     }
     return true;
 }
@@ -486,7 +440,8 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out) er
                 if (fidelity != .none) {
                     path = .{ .kind = .tree, .first = @intCast(o.nodes.items.len), .head_walk = path.head_walk };
                     for (0..tree.runs) |k| {
-                        for (tree.run(@intCast(k)), 0..) |p, q| try o.nodes.append(gpa, .{ .p = p, .shape = @backingInt(tree.shapeAt(p)), .starts_run = q == 0 });
+                        const run = tree.run(@intCast(k));
+                        for (run, 0..) |p, q| try o.nodes.append(gpa, .{ .p = p, .shape = @backingInt(tree.shapeAt(p)), .starts_run = q == 0, .leaf_end = if (q + 1 == run.len) tree.owner[k] else 0 });
                     }
                 }
             }

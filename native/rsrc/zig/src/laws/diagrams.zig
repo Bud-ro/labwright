@@ -48,6 +48,7 @@ fn wireSegmentsPlaced(ctx: *Ctx) void {
             if (g.from[0] != g.to[0] and g.from[1] != g.to[1]) ctx.fail(.wire_segment, @intCast(w.segments_first + k), "runs from {d},{d} to {d},{d}", .{ g.from[0], g.from[1], g.to[0], g.to[1] });
         }
         for (e[w.ends_first..][0..w.ends_count], 0..) |x, k| {
+            if (x.placed != c.LW_END_NONE and x.segment == law.none) ctx.fail(.wire_end, @intCast(w.ends_first + k), "placed {d} with no segment", .{x.placed});
             if (x.segment == law.none) continue;
             if (!law.inRun(x.segment, w.segments_first, w.segments_count) or x.segment_point > 1) ctx.fail(.wire_end, @intCast(w.ends_first + k), "segment {d} point {d} outside its wire's run", .{ x.segment, x.segment_point });
         }
@@ -588,7 +589,7 @@ pub const laws = [_]law.Law{
     } },
     .{ .name = "node_terminals_owned", .statement = "the terminals are the nodes' runs back to back, each naming its node and its place", .needs = &.{ .node, .terminal }, .check = nodeTerminalsOwned },
     .{ .name = "wire_ends_owned", .statement = "every wire end names its wire, an object of its oid and a terminal of a node on that object, and a wire's source is one of its ends", .needs = &.{ .wire, .wire_end, .terminal, .object }, .check = wireEndsOwned },
-    .{ .name = "wire_segments_placed", .statement = "a wire has segments exactly when it has a route, every segment is horizontal or vertical, and an end's drawn point is a segment of its own wire", .needs = &.{ .wire, .wire_end, .wire_segment }, .check = wireSegmentsPlaced },
+    .{ .name = "wire_segments_placed", .statement = "a wire has segments exactly when it has a route, every segment is horizontal or vertical, and an end's drawn point is a segment of its own wire, which every placed end has", .needs = &.{ .wire, .wire_end, .wire_segment }, .check = wireSegmentsPlaced },
     .{ .name = "constant_bodies_beside_labels", .statement = "an object under a constant whose shown label lies inside its bounds is drawn at a rectangle that with that label spans exactly those bounds; the number of such objects equals the pinned count", .needs = &.{ .object, .label, .draw }, .check = constantBodiesBesideLabels, .key = .hex, .pins = &.{
         .{ .key = "0x0", .count = 4352 },
     } },
@@ -599,8 +600,8 @@ pub const laws = [_]law.Law{
         .{ .key = "route_stub", .count = 5289 },
     } },
     .{ .name = "wire_end_placements", .statement = "the number of wire ends of each placement equals the pinned table", .needs = &.{.wire_end}, .check = wireEndPlacements, .key = .enumeration, .key_enum = "lw_end_placement", .pins = &.{
-        .{ .key = "end_none", .count = 55850 },
-        .{ .key = "end_route", .count = 865431 },
+        .{ .key = "end_none", .count = 99522 },
+        .{ .key = "end_route", .count = 821759 },
         .{ .key = "end_face", .count = 46937 },
         .{ .key = "end_centre", .count = 32445 },
         .{ .key = "end_closing", .count = 2645 },
