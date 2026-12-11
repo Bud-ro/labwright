@@ -31,7 +31,7 @@ is
       Count          : U32;
       Closing        : Maybe_Point;
       Slack          : Maybe_Point;
-      On_Face        : End_Faces;
+      Face           : Face_End;
       Head_Walk      : Boolean;
       Patched        : Boolean;
       Source_Patched : Boolean;
@@ -39,7 +39,7 @@ is
      Convention => C;
 
    function Blank_Path return Path is
-     ((Kind => No_Path, First => 0, Count => 0, Closing => No_Point, Slack => No_Point, On_Face => [others => False],
+     ((Kind => No_Path, First => 0, Count => 0, Closing => No_Point, Slack => No_Point, Face => No_Face,
        Head_Walk => False,
        Patched => False, Source_Patched => False));
 
@@ -47,7 +47,7 @@ is
 
    type Path_Node is record
       P          : Point;
-      Shape      : U16;
+      Shape      : U8;
       Starts_Run : Boolean;
       Leaf_End   : U16;
    end record with

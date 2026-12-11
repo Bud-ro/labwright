@@ -81,7 +81,7 @@ pub const Out = struct {
 
 pub const PathKind = enum(u8) { none, points, tree };
 
-pub const Path = struct { kind: PathKind = .none, first: u32 = 0, count: u32 = 0, closing: ?Point = null, slack: ?Point = null, on_face: [2]bool = .{ false, false }, head_walk: bool = false, patched: bool = false, source_patched: bool = false };
+pub const Path = struct { kind: PathKind = .none, first: u32 = 0, count: u32 = 0, closing: ?Point = null, slack: ?Point = null, face: route.FaceEnd = .none, head_walk: bool = false, patched: bool = false, source_patched: bool = false };
 
 pub const PathNode = struct { p: Point, shape: u16 = 0, starts_run: bool = false, leaf_end: u16 = 0 };
 
@@ -420,7 +420,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out) er
                 if (fidelity == .none and closesOnMeasuredAxis(x, two, ends, bends)) fidelity = .closed;
                 row.fidelity = @backingInt(fidelity);
                 if (fidelity != .none) {
-                    path = .{ .kind = .points, .first = @intCast(o.nodes.items.len), .closing = bends.closing_step, .slack = bends.head_slack, .on_face = bends.on_face };
+                    path = .{ .kind = .points, .first = @intCast(o.nodes.items.len), .closing = bends.closing_step, .slack = bends.head_slack, .face = bends.face };
                     for (bends.slice(), 0..) |p, k| try o.nodes.append(gpa, .{ .p = p, .starts_run = k == 0 });
                 }
             } else if (row.ends_count >= min_branch_ends and row.ends_count == ends.n and route.decodeBranch(table, branch)) {

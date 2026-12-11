@@ -194,6 +194,8 @@ pub fn decodeBranch(table: []const u8, r: *Branch) bool {
     return true;
 }
 
+pub const FaceEnd = enum(u8) { none, head, tail };
+
 pub const Bends = struct {
     points: [max_points + 2]Point = undefined,
     n: u32 = 0,
@@ -202,7 +204,7 @@ pub const Bends = struct {
     closing_sign: i32,
     closing_step: ?Point = null,
     head_slack: ?Point = null,
-    on_face: [2]bool = .{ false, false },
+    face: FaceEnd = .none,
 
     pub fn slice(b: *const Bends) []const Point {
         return b.points[0..b.n];
@@ -223,7 +225,7 @@ pub fn walkBends(r: *const Two, origin: Point, out: *Bends) bool {
     out.n = 0;
     out.closing_step = null;
     out.head_slack = null;
-    out.on_face = .{ false, false };
+    out.face = .none;
     out.push(origin);
     for (0..r.n_lengths) |k| {
         if (k > 0) sign = r.signs[k - 1];
@@ -245,7 +247,7 @@ pub fn closed(r: *const Two, start: ?Point, destination: ?Point, out: *Bends) bo
         out.n = 0;
         out.closing_step = null;
         out.head_slack = null;
-        out.on_face = .{ false, false };
+        out.face = .none;
         out.push(s);
         return true;
     }
@@ -288,7 +290,7 @@ pub fn walkAnchored(r: *const Two, anchor: Point, anchored_index: u32, far: Rect
         }
         if (!terminus.eql(tail)) {
             out.push(terminus);
-            out.on_face[1] = true;
+            out.face = .tail;
         }
         return true;
     }
@@ -318,7 +320,7 @@ pub fn walkAnchored(r: *const Two, anchor: Point, anchored_index: u32, far: Rect
     }
     const slack = r.n_lengths != 0;
     if (slack) out.head_slack = if (ch) .{ .x = -seg0, .y = 0 } else .{ .x = 0, .y = -seg0 };
-    out.on_face[0] = !slack;
+    if (!slack) out.face = .head;
     if (!anchor.eql(tail) or slack) out.push(anchor);
     return true;
 }

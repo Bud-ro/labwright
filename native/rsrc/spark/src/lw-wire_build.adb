@@ -160,7 +160,7 @@ package body Lw.Wire_Build is
          Push_Node (Nodes, S, (P => Bends_Of.Points (K), Shape => 0, Starts_Run => K = 0, Leaf_End => 0));
       end loop;
       P := (Kind => Points_Path, First => U32 (First), Count => U32 (S.Nodes - First), Closing => Bends_Of.Closing_Step,
-            Slack => Bends_Of.Head_Slack, On_Face => Bends_Of.On_Face, Head_Walk => False, Patched => False,
+            Slack => Bends_Of.Head_Slack, Face => Bends_Of.Face, Head_Walk => False, Patched => False,
             Source_Patched => False);
    end Points_Path;
 
@@ -182,12 +182,12 @@ package body Lw.Wire_Build is
          for Q in Start .. Stop - 1 loop
             pragma Loop_Invariant (S.Nodes <= Nodes'Length and then S.Nodes >= First
                                    and then S.Wires = S.Wires'Loop_Entry and then S.Ends = S.Ends'Loop_Entry);
-            Push_Node (Nodes, S, (P => T.Points (Q), Shape => Code (Shape_At (T, T.Points (Q))), Starts_Run => Q = Start,
+            Push_Node (Nodes, S, (P => T.Points (Q), Shape => U8 (Code (Shape_At (T, T.Points (Q)))), Starts_Run => Q = Start,
                                   Leaf_End => (if Q = Stop - 1 then T.Owner (K) else 0)));
          end loop;
       end loop;
       P := (Kind => Tree_Path, First => U32 (First), Count => U32 (S.Nodes - First), Closing => No_Point,
-            Slack => No_Point, On_Face => [others => False], Head_Walk => Head_Walk, Patched => False,
+            Slack => No_Point, Face => No_Face, Head_Walk => Head_Walk, Patched => False,
             Source_Patched => False);
    end Tree_Path;
 
