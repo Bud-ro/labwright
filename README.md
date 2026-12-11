@@ -8,11 +8,12 @@ Emulation / re-implementation of the LabVIEW™ or TestStand™ runtimes is out 
 
 ## Development
 
-Requires Dart 3.10, Zig 0.17.1, and gnat_native 16.1.0. Dart `packages` share one native [pub workspace](pubspec.yaml).
+Requires Dart 3.11, Zig 0.17.1, and gnat_native 16.1.0. Dart `packages` share one native [pub workspace](pubspec.yaml).
 
 ```sh
 dart pub get
 dart analyze
+dart run tool/fetch_corpus.dart # Fetch data for corpus tests
 dart test packages # Run all tests
 ```
 
@@ -20,17 +21,18 @@ dart test packages # Run all tests
 
 Detailed READMEs can be found in the relevant folders.
 
-| Dart Package             | Description                                                                                                         |
+| Dart Package/App         | Description                                                                                                         |
 |--------------------------|---------------------------------------------------------------------------------------------------------------------|
 | `labwright`              | The Labwright E2E testing API                                                                                       |
 | `labwright_lv_runtime`   | Stubs for `.vi` format runtime code. Aids in lowering `.vi` to "real" Dart code but shouldn't be consumed directly. |
-| `labwright_rsrc_parse`   | Dart bindings to native RSRC parser. This is the format used in `.vi` and other files.                              |
+| `labwright_project`      | Library for understanding XML-based project files (`.lvproj, .lvlib, .lvclass, .xctl, .xnode`).                     |
+| `labwright_rsrc`         | Dart bindings to native RSRC parser. This is the format used in `.vi` and other files.                              |
 | `labwright_seq`          | Dart parser for `.seq` format.                                                                                      |
 | `labwright_tdms`         | Util lib for TDMS file format                                                                                       |
 | `labwright_vi_transpile` | Lib used to transform parsed `.vi` info into functional Labwright API code.                                         |
 | `labwright_vi_inspector` | Near pixel-perfect rendering of `.vi`'s                                                                             |
 
-To support all of this, there are also `native` projects to make the core fast. SPARK and Zig are used to parse the format and prove certain properties about our parsers.
+To support all of this, there are also `native` projects to make the core fast. SPARK and Zig are used to parse the format. In particular SPARK also has attached proofs to assert "nice" properties about our parsers.
 
 ## Why Dart
 
