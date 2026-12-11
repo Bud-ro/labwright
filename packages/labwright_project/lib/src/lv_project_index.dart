@@ -31,64 +31,69 @@ Iterable<File> lvWalkProjectFiles(Directory root, {int? directoryBudget, bool sk
   }
 }
 
-/// Every library, class and XControl file under a root, and each member's file by its
-/// library-qualified name; resolves a VI's link entries to files.
+/// Library, class, XControl and XNode files, and each member's file by its library-qualified
+/// name; resolves a VI's link entries to files.
 class LvProjectIndex {
-  LvProjectIndex._(this.root, this.libraries, this._byQualifiedName);
+  LvProjectIndex._(this.libraries, this.unreadable, this._topLevel, this._members);
 
-  final Directory root;
+  /// Indexes [libraries], library files by their paths: a library no other one lists as a member
+  /// is named by its file name, and a member by its owner's name and then its own.
+  factory LvProjectIndex.of(Map<String, LvLibraryFile> libraries, {List<String> unreadable = const []}) {
+    final owned = <String>{};
+    final members = <String, Map<String, String>>{};
+    for (final MapEntry(key: path, value: library) in libraries.entries) {
+      final byName = members[path] = {};
+      for (final item in library.items) {
+        final file = item.url == null || item.type.isReference ? null : resolveLibraryUrl(path, item.url!);
+        if (file == null) continue;
+        byName[item.name] = file;
+        if (item.type.isLibrary) owned.add(file);
+      }
+    }
+    final topLevel = {
+      for (final MapEntry(key: path, value: library) in libraries.entries)
+        if (!owned.contains(path)) library.fileName: path,
+    };
+    return LvProjectIndex._(libraries, unreadable, topLevel, members);
+  }
 
-  /// Every library file under [root] by its absolute path.
-  final Map<String, LvLibraryFile> libraries;
-
-  final Map<String, String> _byQualifiedName;
-
-  /// Reads every `.lvlib`, `.lvclass` and `.xctl` under [root] that [lvWalkProjectFiles]
-  /// reaches, within [directoryBudget] and past hidden directories when asked.
+  /// Reads every library, class, XControl and XNode file under [root] that [lvWalkProjectFiles]
+  /// reaches, within [directoryBudget] and past hidden directories when asked; a file that cannot
+  /// be read or parsed is left out and listed in [unreadable].
   factory LvProjectIndex.scan(Directory root, {int? directoryBudget, bool skipHidden = false}) {
     final libraries = <String, LvLibraryFile>{};
+    final unreadable = <String>[];
     for (final entity in lvWalkProjectFiles(root, directoryBudget: directoryBudget, skipHidden: skipHidden)) {
       final kind = LvLibraryKind.ofPath(entity.path);
       if (kind == null || kind == LvLibraryKind.project) continue;
-      final String text;
       try {
-        text = entity.readAsStringSync();
+        libraries[entity.path] = LvLibraryFile.parse(entity.readAsStringSync(), fileName: entity.uri.pathSegments.last);
       } on FileSystemException {
-        continue;
-      }
-      libraries[entity.path] = LvLibraryFile.parse(text, fileName: entity.uri.pathSegments.last);
-    }
-    final owner = <String, String>{};
-    for (final MapEntry(key: path, value: library) in libraries.entries) {
-      for (final item in library.items) {
-        if (item.url case final url? when _ownsLibrary(item.type)) owner[resolveLibraryUrl(path, url)] = path;
+        unreadable.add(entity.path);
+      } on FormatException {
+        unreadable.add(entity.path);
       }
     }
-    List<String> qualifiedNameOf(String path) {
-      final names = <String>[];
-      for (String? at = path; at != null; at = owner[at]) {
-        if (names.length > 16) {
-          break;
-        }
-        names.insert(0, libraries[at]!.fileName);
-      }
-      return names;
-    }
-
-    final byQualifiedName = <String, String>{};
-    for (final MapEntry(key: path, value: library) in libraries.entries) {
-      final prefix = qualifiedNameOf(path);
-      byQualifiedName[prefix.join(':')] = path;
-      for (final item in library.items) {
-        if (item.url == null || item.isFolder) continue;
-        byQualifiedName[[...prefix, item.name].join(':')] = resolveLibraryUrl(path, item.url!);
-      }
-    }
-    return LvProjectIndex._(root, libraries, byQualifiedName);
+    return LvProjectIndex.of(libraries, unreadable: unreadable);
   }
 
+  /// Every library file indexed, by its path.
+  final Map<String, LvLibraryFile> libraries;
+
+  /// The paths of the library files a scan could not read or parse.
+  final List<String> unreadable;
+  final Map<String, String> _topLevel;
+  final Map<String, Map<String, String>> _members;
+
   /// The file a library-qualified name denotes, such as [`MB Master.lvlib`, `Read Coils.vi`].
-  String? fileOf(List<String> qualifiedName) => _byQualifiedName[qualifiedName.join(':')];
+  String? fileOf(List<String> qualifiedName) {
+    if (qualifiedName.isEmpty) return null;
+    var file = _topLevel[qualifiedName.first];
+    for (var i = 1; i < qualifiedName.length && file != null; i++) {
+      file = _members[file]?[qualifiedName[i]];
+    }
+    return file;
+  }
 
   /// The file a link of the VI at [viPath] denotes: its relative path's components resolved from
   /// the VI's directory when that file exists, else its qualified name through the libraries.
@@ -97,17 +102,15 @@ class LvProjectIndex {
       final candidate = resolveViPath(viPath, relativePath);
       if (File(candidate).existsSync()) return candidate;
     }
-    if (qualifiedName.isNotEmpty) return fileOf(qualifiedName);
-    return null;
+    return fileOf(qualifiedName);
   }
 }
 
-bool _ownsLibrary(String itemType) => itemType == 'LVClass' || itemType == 'Library' || itemType == 'XControl';
-
 /// A library item's URL resolved as LabVIEW does: relative to the library file taken as a
-/// directory, so `../X.vi` is the file's sibling.
-String resolveLibraryUrl(String libraryPath, String url) =>
-    Uri.directory(libraryPath).resolveUri(Uri(pathSegments: url.split('/'))).toFilePath();
+/// directory, so `../X.vi` is the file's sibling; null for a URL that starts at a LabVIEW
+/// directory such as `/<vilib>/`.
+String? resolveLibraryUrl(String libraryPath, String url) =>
+    url.startsWith('/') ? null : Uri.directory(libraryPath).resolveUri(Uri(pathSegments: url.split('/'))).toFilePath();
 
 /// A path record's components resolved from the VI at [viPath]: a leading empty component
 /// starts at the VI's file, and each further empty component climbs a directory.

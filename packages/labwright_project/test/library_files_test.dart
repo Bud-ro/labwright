@@ -2,6 +2,7 @@
 library;
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:labwright_project/labwright_project.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
@@ -11,7 +12,16 @@ import '../../../tool/corpus.dart';
 
 /// Item types that name a member file a library owns, as opposed to a document or a binary it
 /// ships alongside; a class's private data control is embedded in the class file itself.
-const kLvMemberItemTypes = {'VI', 'LVClass', 'Library', 'XControl', 'Property Definition'};
+const kLvMemberItemTypes = {
+  LvItemType.vi,
+  LvItemType.lvClass,
+  LvItemType.library,
+  LvItemType.xControl,
+  LvItemType.propertyDefinition,
+};
+
+/// `Bin` properties whose bytes flatten something other than a byte array.
+const kBinPropertiesNotByteArrays = {'EndevoGOOP_PlugIns', 'Serialized ACL'};
 
 /// Class-instance refnum descriptors over the corpus VIs: the root `LabVIEW Object`, classes the
 /// corpus holds, classes it does not, and descriptors naming nothing.
@@ -50,20 +60,49 @@ void main() {
       corpusVi.listSync(recursive: true).whereType<File>().where((f) => LvLibraryKind.ofPath(f.path) != null).toList()
         ..sort((a, b) => a.path.compareTo(b.path));
 
-  test('every library, class, XControl and project file parses, and its member files exist', () {
+  test('every library, class, XControl, XNode and project file parses, and its member files exist', () {
     final missing = <String, int>{};
+    final unknown = <String>{};
     for (final file in files) {
       final library = LvLibraryFile.parse(file.readAsStringSync(), fileName: file.uri.pathSegments.last);
+      unknown.addAll([
+        for (final property in [
+          ...library.properties.values,
+          for (final item in library.items) ...item.properties.values,
+        ])
+          if (property.type == LvPropertyType.unknown) property.typeName,
+      ]);
       for (final item in library.items) {
+        if (item.type == LvItemType.unknown) unknown.add(item.typeName);
         final url = item.url;
-        if (url == null || !kLvMemberItemTypes.contains(item.type) || url.startsWith('/')) continue;
-        if (!File(resolveLibraryUrl(file.path, url)).existsSync()) {
+        if (url == null || !kLvMemberItemTypes.contains(item.type)) continue;
+        if (resolveLibraryUrl(file.path, url) case final path? when !File(path).existsSync()) {
           final key = _relative(file.path);
           missing[key] = (missing[key] ?? 0) + 1;
         }
       }
     }
     expect(missing, kLibraryMembersMissing);
+    expect(unknown, isEmpty);
+  });
+
+  test('every Bin property starts with the version that saved its file and most flatten a byte array', () {
+    final notByteArrays = <String>{};
+    for (final file in files) {
+      final text = file.readAsStringSync();
+      final library = LvLibraryFile.parse(text, fileName: file.uri.pathSegments.last);
+      final version = int.parse(RegExp('LVVersion="([0-9A-Fa-f]+)"').firstMatch(text)!.group(1)!, radix: 16);
+      for (final MapEntry(key: name, value: property) in <MapEntry<String, LvProperty>>[
+        ...library.properties.entries,
+        for (final item in library.items) ...item.properties.entries,
+      ]) {
+        final bytes = property.bytes;
+        if (bytes == null) continue;
+        expect(ByteData.sublistView(bytes).getUint32(0), version, reason: name);
+        if (lvFlattenedByteArray(bytes) == null) notByteArrays.add(name);
+      }
+    }
+    expect(notByteArrays, kBinPropertiesNotByteArrays);
   });
 
   test('every class file carries a private data control that parses to one typedef cluster', () {
@@ -77,7 +116,7 @@ void main() {
         continue;
       }
       final doc = RsrcDocument.parse(control);
-      final item = library.items.where((item) => item.type == 'Class Private Data').single;
+      final item = library.items.where((item) => item.type == LvItemType.classPrivateData).single;
       final own = [
         for (var row = 0; row < doc.types.length; row++)
           if (doc.types[row].shape == LwTypeShape.typeTypedef)
@@ -130,6 +169,7 @@ void main() {
   test('the project index names every library member uniquely within its repository', () {
     final index = LvProjectIndex.scan(corpusVi);
     expect(index.libraries.length, files.where((f) => LvLibraryKind.ofPath(f.path) != LvLibraryKind.project).length);
+    expect(index.unreadable, isEmpty);
     expect(
       index.fileOf(['MB Master.lvlib', 'Read Coils.vi']),
       endsWith('/rfporter__Modbus-Master/MB_Master/Read Coils.vi'),

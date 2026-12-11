@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:labwright_project/labwright_project.dart' show LvLibraryFile, LvProjectIndex, resolveViPath;
+import 'package:labwright_project/labwright_project.dart' show LvLibraryFile, LvProjectIndex;
 import 'package:labwright_vi_transpile/labwright_vi_transpile.dart';
 import 'package:test/test.dart';
 
@@ -297,7 +297,11 @@ const ({int vis, int sources}) kEmittedSources = (vis: 796, sources: 540);
 
   ({LvViUnit? unit, String how}) resolveCallee(LvCallee callee) {
     if ((callee.link, callee.caller.path) case (final link?, final viPath?)) {
-      final linked = fileOfLink(libraries, link, viPath);
+      final linked = libraries.fileOfLink(
+        qualifiedName: link.qualifiedName,
+        relativePath: link.path?.base == LwPathBase.relative ? link.path!.components : null,
+        viPath: viPath,
+      );
       if (linked != null && File(linked).existsSync()) return (unit: load(linked, callee.fileName), how: 'link');
     }
     return (unit: resolveByName(callee.fileName), how: 'name');
@@ -711,15 +715,6 @@ const ({int vis, int sources}) kEmittedSources = (vis: 796, sources: 540);
     }
   }
   return (tally: tally, sources: emitted, prims: prims, foreign: foreign);
-}
-
-String? fileOfLink(LvProjectIndex libraries, LvLink link, String viPath) {
-  final path = link.path;
-  if (path != null && path.base == LwPathBase.relative) {
-    final candidate = resolveViPath(viPath, path.components);
-    if (File(candidate).existsSync()) return candidate;
-  }
-  return link.qualifiedName.isEmpty ? null : libraries.fileOf(link.qualifiedName);
 }
 
 bool _isSinkPort(LvViUnit unit, int oid) {

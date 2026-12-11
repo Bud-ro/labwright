@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:labwright_project/labwright_project.dart' show LvLibraryFile, LvProjectIndex, resolveViPath;
+import 'package:labwright_project/labwright_project.dart' show LvLibraryFile, LvProjectIndex;
 import 'package:labwright_vi_transpile/labwright_vi_transpile.dart';
 
 void main(List<String> args) {
@@ -22,7 +22,7 @@ void main(List<String> args) {
     exit(1);
   }
   final subVis = options.containsKey('--subvis') ? Directory(options['--subvis']!) : null;
-  final libraries = subVis == null || !subVis.existsSync() ? null : LvProjectIndex.scan(subVis);
+  final libraries = subVis == null || !subVis.existsSync() ? LvProjectIndex.of(const {}) : LvProjectIndex.scan(subVis);
   final byName = subVis == null ? const <String, File>{} : _index(subVis);
   final result = emitLvLibrary(
     unit,
@@ -31,14 +31,18 @@ void main(List<String> args) {
     errorMode: options['--errors'] == 'threaded' ? LvErrorMode.threaded : LvErrorMode.exceptions,
     resolveSubVi: (callee) {
       final linked = switch ((callee.link, callee.caller.path)) {
-        (final link?, final viPath?) => _fileOfLink(libraries, link, viPath),
+        (final link?, final viPath?) => libraries.fileOfLink(
+          qualifiedName: link.qualifiedName,
+          relativePath: link.path?.base == LwPathBase.relative ? link.path!.components : null,
+          viPath: viPath,
+        ),
         _ => null,
       };
       final file = linked != null && File(linked).existsSync() ? File(linked) : byName[callee.fileName.toLowerCase()];
       return file == null ? null : _unitOf(file, callee.fileName);
     },
     resolveClass: (qualifiedName) {
-      final path = libraries?.fileOf(qualifiedName);
+      final path = libraries.fileOf(qualifiedName);
       if (path == null) return null;
       final control = LvLibraryFile.parse(
         File(path).readAsStringSync(),
@@ -62,15 +66,6 @@ final Map<String, LvViUnit?> _cache = <String, LvViUnit?>{};
 
 LvViUnit? _unitOf(File file, String fileName) =>
     _cache.putIfAbsent(file.path, () => LvViUnit.parse(file.readAsBytesSync(), fileName: fileName, path: file.path));
-
-String? _fileOfLink(LvProjectIndex? libraries, LvLink link, String viPath) {
-  final path = link.path;
-  if (path != null && path.base == LwPathBase.relative) {
-    final candidate = resolveViPath(viPath, path.components);
-    if (File(candidate).existsSync()) return candidate;
-  }
-  return link.qualifiedName.isEmpty ? null : libraries?.fileOf(link.qualifiedName);
-}
 
 Map<String, File> _index(Directory root) {
   final found = <String, File>{};
