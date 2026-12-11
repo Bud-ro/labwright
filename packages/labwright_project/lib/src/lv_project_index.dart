@@ -37,8 +37,10 @@ class LvProjectIndex {
   LvProjectIndex._(this.libraries, this.unreadable, this._topLevel, this._members);
 
   /// Indexes [libraries], library files by their paths: a library no other one lists as a member
-  /// is named by its file name, and a member by its owner's name and then its own.
-  factory LvProjectIndex.of(Map<String, LvLibraryFile> libraries, {List<String> unreadable = const []}) {
+  /// is named by its file name, and a member by its owner's name and then its own. Paths are kept
+  /// in the form [resolveLibraryUrl] gives, so a member's path and its library's agree.
+  factory LvProjectIndex.of(Map<String, LvLibraryFile> files, {List<String> unreadable = const []}) {
+    final libraries = {for (final MapEntry(:key, :value) in files.entries) _normal(key): value};
     final owned = <String>{};
     final members = <String, Map<String, String>>{};
     for (final MapEntry(key: path, value: library) in libraries.entries) {
@@ -100,7 +102,7 @@ class LvProjectIndex {
   String? fileOfLink({required List<String> qualifiedName, List<String>? relativePath, required String viPath}) {
     if (relativePath != null) {
       final candidate = resolveViPath(viPath, relativePath);
-      if (File(candidate).existsSync()) return candidate;
+      if (candidate != null && File(candidate).existsSync()) return candidate;
     }
     return fileOf(qualifiedName);
   }
@@ -108,18 +110,32 @@ class LvProjectIndex {
 
 /// A library item's URL resolved as LabVIEW does: relative to the library file taken as a
 /// directory, so `../X.vi` is the file's sibling; null for a URL that starts at a LabVIEW
-/// directory such as `/<vilib>/`.
-String? resolveLibraryUrl(String libraryPath, String url) =>
-    url.startsWith('/') ? null : Uri.directory(libraryPath).resolveUri(Uri(pathSegments: url.split('/'))).toFilePath();
+/// directory such as `/<vilib>/`, or that names no path the platform, Windows when [windows], can
+/// hold, such as one with `?` on Windows.
+String? resolveLibraryUrl(String libraryPath, String url, {bool? windows}) =>
+    url.startsWith('/') ? null : _resolve(libraryPath, url.split('/'), windows);
 
 /// A path record's components resolved from the VI at [viPath]: a leading empty component
-/// starts at the VI's file, and each further empty component climbs a directory.
-String resolveViPath(String viPath, List<String> components) =>
-    Uri.directory(
-          viPath,
-        )
-        .resolveUri(Uri(pathSegments: [for (final component in components) component.isEmpty ? '..' : component]))
-        .toFilePath();
+/// starts at the VI's file, and each further empty component climbs a directory; null when they
+/// name no path the platform, Windows when [windows], can hold.
+String? resolveViPath(String viPath, List<String> components, {bool? windows}) =>
+    _resolve(viPath, [for (final component in components) component.isEmpty ? '..' : component], windows);
+
+String? _resolve(String base, List<String> segments, bool? windows) {
+  try {
+    return Uri.directory(base, windows: windows).resolveUri(Uri(pathSegments: segments)).toFilePath(windows: windows);
+  } on UnsupportedError {
+    return null;
+  }
+}
+
+String _normal(String path) {
+  try {
+    return Uri.file(path).normalizePath().toFilePath();
+  } on UnsupportedError {
+    return path;
+  }
+}
 
 String _fileName(String path) => path.substring(path.lastIndexOf(RegExp(r'[/\\]')) + 1);
 
@@ -161,7 +177,8 @@ final class LvUnderSymbolicRoot extends LvLocation {
   final List<String> components;
 }
 
-/// Where [item], an item of the file at [ownerPath], is; null for an item without a URL.
+/// Where [item], an item of the file at [ownerPath], is; null for an item without a URL or with
+/// one that names no path this platform can hold.
 LvLocation? lvLocate(String ownerPath, LvItem item) {
   final url = item.url;
   if (url == null) return null;
@@ -174,8 +191,10 @@ LvLocation? lvLocate(String ownerPath, LvItem item) {
   if (item.type == LvItemType.classPrivateData) return LvInContainer(ownerPath, components);
   for (var i = 0; i < components.length - 1; i++) {
     if (components[i].toLowerCase().endsWith('.llb')) {
-      return LvInContainer(resolveLibraryUrl(ownerPath, components.take(i + 1).join('/'))!, components.sublist(i + 1));
+      final container = resolveLibraryUrl(ownerPath, components.take(i + 1).join('/'));
+      return container == null ? null : LvInContainer(container, components.sublist(i + 1));
     }
   }
-  return LvOnDisk(resolveLibraryUrl(ownerPath, url)!);
+  final path = resolveLibraryUrl(ownerPath, url);
+  return path == null ? null : LvOnDisk(path);
 }

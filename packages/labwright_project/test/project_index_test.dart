@@ -224,7 +224,15 @@ void main() {
       resolveLibraryUrl(_at('$p/lib/MB Master.lvlib'), '../MB_Master/Read Coils.vi'),
       _at('$p/lib/MB_Master/Read Coils.vi'),
     );
-    expect(resolveLibraryUrl(_at('$p/a 50%/x#1.lvlib'), '../b%20c/y#2?.vi'), _at('$p/a 50%/b%20c/y#2?.vi'));
+    expect(resolveLibraryUrl(_at('$p/a 50%/x#1.lvlib'), '../b%20c/y#2.vi'), _at('$p/a 50%/b%20c/y#2.vi'));
+    expect(resolveLibraryUrl('/a/x.lvlib', '../b%20c/y#2?.vi', windows: false), '/a/b%20c/y#2?.vi');
+    expect(resolveLibraryUrl(r'C:\a\x.lvlib', '../b%20c/y#2.vi', windows: true), r'C:\a\b%20c\y#2.vi');
+    expect(resolveLibraryUrl(r'\\server\share\x.lvlib', '../y.vi', windows: true), r'\\server\share\y.vi');
+    for (final name in ['y?.vi', 'y:.vi', 'y*.vi', 'y".vi', 'y<.vi', 'y|.vi']) {
+      expect(resolveLibraryUrl(r'C:\a\x.lvlib', '../$name', windows: true), isNull, reason: name);
+      expect(resolveViPath(r'C:\a\T.vi', ['', name], windows: true), isNull, reason: name);
+      expect(resolveViPath('/a/T.vi', ['', name], windows: false), '/a/$name');
+    }
     expect(resolveLibraryUrl(_at('$p/x.lvlib'), '/<vilib>/Sine.vi'), isNull);
     expect(
       resolveViPath(_at('$p/Examples/Tester.vi'), ['', '', 'MB_Master', 'Read Coils.vi']),
@@ -254,6 +262,7 @@ void main() {
     );
     expect(() => at('/<nowhere>/x.vi'), throwsFormatException);
     expect(lvLocate(owner, LvItem(name: 'f', type: LvItemType.folder)), isNull);
+    expect(at('../y?.vi'), Platform.isWindows ? isNull : isA<LvOnDisk>());
   });
 
   test('an index of parsed files names members through their owners, never through references', () {
@@ -268,6 +277,12 @@ void main() {
     expect(index.fileOf(['MB Master.lvlib', 'MB_ADU.lvclass', 'MB Master.lvlib:Read Coils.vi']), isNull);
     expect(index.fileOf(['MB_ADU.lvclass']), isNull, reason: 'the class is owned by the library');
     expect(index.fileOf(const []), isNull);
+    final dotted = LvProjectIndex.of({
+      _at('/lib/x/../MB Master.lvlib'): _parse(_lvlib),
+      _at('/lib/./MB_ADU/MB_ADU.lvclass'): _parse(_lvclass),
+    });
+    expect(dotted.libraries.keys, [_at('/lib/MB Master.lvlib'), _at('/lib/MB_ADU/MB_ADU.lvclass')]);
+    expect(dotted.fileOf(['MB_ADU.lvclass']), isNull, reason: 'the class is owned whatever the spelling of its path');
     final cycle = LvProjectIndex.of({
       _at('/a/A.lvlib'): _parse(
         '<Library LVVersion="1"><Item Name="B.lvlib" Type="Library" URL="../B.lvlib"/></Library>',

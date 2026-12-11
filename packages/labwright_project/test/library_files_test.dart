@@ -145,7 +145,7 @@ void main() {
       }
       final doc = RsrcDocument.parse(control.bytes);
       final item = library.items.where((item) => item.type == LvItemType.classPrivateData).single;
-      final fileName = path.substring(path.lastIndexOf('/') + 1);
+      final fileName = File(path).uri.pathSegments.last;
       final own = [
         for (var row = 0; row < doc.types.length; row++)
           if (doc.types[row].shape == LwTypeShape.typeTypedef)

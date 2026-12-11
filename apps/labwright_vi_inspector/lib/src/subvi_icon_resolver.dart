@@ -53,7 +53,7 @@ Map<String, ViIcon> resolveSubViIcons(
           )
             doc.text(doc.derivedTexts.text(t)),
         ]);
-        icon = decodeViFileIcon(file);
+        icon = file == null ? null : decodeViFileIcon(file);
         if (icon != null) break;
       }
       if (icon != null) {
