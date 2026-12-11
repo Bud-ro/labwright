@@ -15,8 +15,6 @@ enum { BUILD_OK, BUILD_NOT_RSRC, BUILD_TOO_LARGE, BUILD_NO_ROOM };
 enum { EMIT_OK, EMIT_TOO_SMALL, EMIT_TOO_LARGE, EMIT_INVALID };
 enum { PNG_NONE, PNG_FOUND, PNG_REFUSED, PNG_NO_FILE };
 enum { HEADER_LEN = 32, LENGTH_WORD = 4, MAX_DEPTH = 8, DEFLATE_LEVEL = 6, FILE_ROWS = 1 };
-enum { REASON_HEAP_TOO_SHORT = 0, REASON_NESTED_FILE_REFUSED = 11 };
-enum { RULE_ROW_RANGE = 12, RULE_SPAN_RANGE = 13, RULE_TABLE_CODE = 14 };
 enum { DEVIATIONS_PER_SECTION = 3, FILE_DEVIATIONS = 6 };
 enum { CONTAINER_WORD_ARRAYS = 10, FILE_RULES = 5, FRAME_FIELDS = 6 };
 
@@ -28,6 +26,9 @@ typedef struct lw_heap_row {
   uint32_t section, records_first, records_count;
   lw_span tail;
 } lw_heap_row;
+
+extern const uint32_t lw_spark_rule_row_range, lw_spark_rule_span_range, lw_spark_rule_table_code;
+extern const uint32_t lw_spark_reason_heap_too_short, lw_spark_reason_nested_file_refused;
 
 extern void lw_spark_png(const uint8_t *file, uint64_t file_len, uint32_t *found, uint64_t *start, uint64_t *len);
 extern void lw_spark_measure(const uint8_t *image, uint64_t image_len, uint64_t *section_count, uint32_t *state);
@@ -660,7 +661,7 @@ static lw_status read_body(builder *b, scratch *s, const uint8_t *payload, size_
   lw_status st;
   if (heap) {
     if (body_len >= LENGTH_WORD) return frame_heap(b, s, body, body_len, row);
-    if ((st = add_fault(b, row, 0, REASON_HEAP_TOO_SHORT)) != LW_OK) return st;
+    if ((st = add_fault(b, row, 0, lw_spark_reason_heap_too_short)) != LW_OK) return st;
   } else {
     uint32_t has = 0;
     lw_spark_magic(body, body_len, &has);
@@ -679,7 +680,7 @@ static lw_status read_body(builder *b, scratch *s, const uint8_t *payload, size_
         if (in_pool) b->pool.len = pooled.at;
         return LW_OK;
       }
-      if ((st = add_fault(b, row, 0, REASON_NESTED_FILE_REFUSED)) != LW_OK) return st;
+      if ((st = add_fault(b, row, 0, lw_spark_reason_nested_file_refused)) != LW_OK) return st;
     }
   }
   if (!in_pool && (st = add_pool(b, body, body_len, &pooled)) != LW_OK) return st;
@@ -2059,17 +2060,17 @@ static int generic(const lw_doc *d, lw_refusal *why) {
         uint32_t rule = LW_NONE;
         if (f->type == LW_ROW) {
           uint32_t v = field_word(row, f->offset);
-          if (v != LW_NONE && v >= count_of(d, f->refers)) rule = RULE_ROW_RANGE;
+          if (v != LW_NONE && v >= count_of(d, f->refers)) rule = lw_spark_rule_row_range;
         } else if (f->type == LW_ROWS) {
           uint64_t first = field_word(row, f->offset), count = field_word(row, f->offset + sizeof(uint32_t));
-          if (first + count > count_of(d, f->refers)) rule = RULE_ROW_RANGE;
+          if (first + count > count_of(d, f->refers)) rule = lw_spark_rule_row_range;
         } else if (f->type == LW_SPAN || f->type == LW_UNDECODED || f->type == LW_TEXT) {
           uint64_t at = field_word(row, f->offset), len = field_word(row, f->offset + sizeof(uint32_t));
-          if (at + len > pool) rule = RULE_SPAN_RANGE;
+          if (at + len > pool) rule = lw_spark_rule_span_range;
         } else if (f->type == LW_TABLE) {
           uint16_t v;
           memcpy(&v, row + f->offset, sizeof v);
-          if (v >= LW_T_COUNT_) rule = RULE_TABLE_CODE;
+          if (v >= LW_T_COUNT_) rule = lw_spark_rule_table_code;
         }
         if (rule != LW_NONE) {
           why->table = t;
