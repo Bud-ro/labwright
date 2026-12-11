@@ -90,11 +90,11 @@ void main() {
     }
   });
 
-  test('a library file reads its tree and properties and writes itself back byte for byte', () {
+  test('a library file reads its tree and properties and writes them in LabVIEW\'s form', () {
     final library = _parse(_lvlib);
     expect(
-      (library.kind, library.version.text, library.lineEnding),
-      (LvLibraryKind.library, '12008004', LvLineEnding.lf),
+      (library.kind, library.version.text),
+      (LvLibraryKind.library, '12008004'),
     );
     expect(library.value(LvKnownProperty.libVersion), '1.0.0.0');
     expect(
@@ -107,8 +107,7 @@ void main() {
       ],
     );
     expect(library.toBytes(), utf8.encode(_lvlib));
-    final crlf = _lvclass.replaceAll('\n', '\r\n');
-    expect(_parse(crlf).toBytes(), utf8.encode(crlf));
+    expect(_parse(_lvclass.replaceAll('\n', '\r\n').replaceAll('\t', '  ')).toBytes(), utf8.encode(_lvclass));
     final lvClass = _parse(_lvclass);
     expect(lvClass.value(LvKnownProperty.flattenedPrivateDataCtl)!.bytes, [0x52, 0x53, 0x52, 0x43]);
     expect(lvClass.value(LvKnownProperty.classItemMethodScope, at: [2]), 1);
@@ -196,25 +195,25 @@ void main() {
     expect(LvWirePen.parse(penBytes).copyWith(width: 1).width, 1);
     expect(LvWirePen.parse(penBytes).toBytes(), penBytes);
     expect(() => LvWirePen.parse(Uint8List.fromList([...penBytes, 0x20])), throwsFormatException);
-    final history = LvGeneology('', Uint8List.fromList([1, 2, 3]), lineBreak: '\r\r\n');
-    expect(LvGeneology.parse(history.text).value, [1, 2, 3]);
-    expect(LvGeneology.parse(history.text).text, history.text);
-    expect(() => LvGeneology.parse('<String>\n<Name></Name>\r\n<Val></Val>\n</String>\n'), throwsFormatException);
+    final history = LvGeneology.parse('<String>\r\r\n<Name></Name>\r\r\n<Val>!!%]</Val>\r\r\n</String>\r\r\n');
+    expect(history.value, [0, 1, 0x3c]);
+    expect(history.text, '<String><Name></Name><Val>!!%]</Val></String>');
+    expect(() => LvGeneology.parse('<String><Val></Val></String>'), throwsFormatException);
     expect(LvIconEditorData.parse('48 57 0\n\n').bytes, [48, 57, 0]);
-    expect(LvIconEditorData.parse('48 57 0\n\n').text, '48 57 0\n\n');
+    expect(LvIconEditorData.parse('48 57 0\n\n').text, '48 57 0');
     expect(() => LvIconEditorData.parse('256'), throwsFormatException);
   });
 
-  test('a settings file reads its sections and entries and writes itself back', () {
+  test('a settings file reads its sections and entries and writes them in one form', () {
     const text =
         '[ProjectWindow_Data]\r\nProjectExplorer.ClassicPosition[String] = "1,2,3,4"\r\n\r\n'
         '[AB_Cache_X]\r\nCache_Path[Path] Line0001 = "/C/Users/a"\r\nCache_Path[Path] Line0002 = "b.txt"\r\n';
     final ini = LvIniFile.parse(latin1.encode(text));
-    expect(latin1.decode(ini.toBytes()), text);
+    expect(latin1.decode(ini.toBytes()), text.replaceAll('\r\n', '\n'));
     expect(ini.value('AB_Cache_X', 'Cache_Path[Path]'), '/C/Users/ab.txt');
     expect(ini.value('ProjectWindow_Data', 'ProjectExplorer.ClassicPosition[String]'), '1,2,3,4');
     const bare = '[My Computer]\nMy Computer="localhost"';
-    expect(latin1.decode(LvIniFile.parse(latin1.encode(bare)).toBytes()), bare);
+    expect(latin1.decode(LvIniFile.parse(latin1.encode(bare)).toBytes()), '[My Computer]\nMy Computer = "localhost"\n');
     expect(() => LvIniFile.parse(latin1.encode('stray')), throwsFormatException);
   });
 

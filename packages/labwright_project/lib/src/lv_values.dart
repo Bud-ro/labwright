@@ -2,8 +2,9 @@ import 'dart:convert';
 import 'dart:io' show ZLibCodec;
 import 'dart:typed_data';
 
+import 'package:xml/xml.dart';
+
 import 'lv_flattened_text.dart';
-import 'lv_xml_text.dart';
 
 /// A LabVIEW version word, as a root's `LVVersion` spells it in hex and a flattened variant starts.
 extension type const LvVersion(int word) {
@@ -344,33 +345,34 @@ final class LvImage {
 }
 
 /// A library's icon, `NI.Lib.Icon`: the word length of the inflated images, then their zlib
-/// stream; inflated, an image of depth 8 and one of depth 1. A parsed icon writes the stream it was
-/// read from again; one built from images is compressed afresh, which LabVIEW's own compressor need
-/// not match byte for byte.
+/// stream; inflated, an image of depth 8 and one of depth 1.
 final class LvIcon {
-  const LvIcon(this.colour, this.monochrome) : _deflated = null;
-  const LvIcon._(this.colour, this.monochrome, this._deflated);
+  const LvIcon(this.colour, this.monochrome);
   factory LvIcon.parse(Uint8List bytes) {
     final r = _Reader(bytes);
     final length = r.u32();
-    final deflated = r.take(bytes.length - 4);
-    final inflated = Uint8List.fromList(_zlib.decode(deflated));
+    final inflated = Uint8List.fromList(_zlib.decode(r.take(bytes.length - 4)));
     if (inflated.length != length) throw FormatException('an icon of ${inflated.length} bytes, not $length');
     final images = _Reader(inflated);
-    final icon = LvIcon._(LvImage._read(images), LvImage._read(images), deflated);
+    final icon = LvIcon(LvImage._read(images), LvImage._read(images));
     images.end();
     return icon;
   }
   final LvImage colour, monochrome;
-  final Uint8List? _deflated;
+
+  /// The two images, inflated.
+  Uint8List get images {
+    final w = _Writer();
+    colour._write(w);
+    monochrome._write(w);
+    return w.done();
+  }
+
   Uint8List toBytes() {
-    final images = _Writer();
-    colour._write(images);
-    monochrome._write(images);
-    final inflated = images.done();
+    final inflated = images;
     return (_Writer()
           ..u32(inflated.length)
-          ..bytes(_deflated ?? _zlib.encode(inflated)))
+          ..bytes(_zlib.encode(inflated)))
         .done();
   }
 
@@ -509,48 +511,43 @@ final class LvWirePen {
   static const _endCaps = ['Default', 'Flat'];
 }
 
-/// A class's history, `NI.LVClass.Geneology`: a `String` element holding a [name] and the [value]
-/// in flattened text, each element followed by [lineBreak].
+/// A class's history, `NI.LVClass.Geneology`: a `String` element holding a `Name` and the value
+/// in flattened text as `Val`.
 final class LvGeneology {
-  const LvGeneology(this.name, this.value, {this.lineBreak = '\r\n'});
-  factory LvGeneology.parse(String text) {
-    final match = _layout.firstMatch(text);
-    if (match == null || match[0] != text || {match[1], match[3], match[5], match[6]}.length != 1) {
+  const LvGeneology(this.name, this.value);
+  factory LvGeneology.parse(String markup) {
+    final elements = XmlDocumentFragment.parse(markup).childElements.toList();
+    final parts = elements.length == 1 && elements.single.name.local == 'String'
+        ? elements.single.childElements.toList()
+        : const <XmlElement>[];
+    if (parts.length != 2 || parts[0].name.local != 'Name' || parts[1].name.local != 'Val') {
       throw const FormatException('a class history not in the String, Name, Val layout');
     }
-    return LvGeneology(lvXmlUnescape(match[2]!), lvFlattenedTextBytes(lvXmlUnescape(match[4]!)), lineBreak: match[1]!);
+    return LvGeneology(parts[0].innerText, lvFlattenedTextBytes(parts[1].innerText));
   }
-  static final _layout = RegExp(
-    r'^<String>([\r\n]+)<Name>([^<]*)</Name>([\r\n]+)<Val>([^<]*)</Val>([\r\n]+)</String>([\r\n]+)$',
-  );
   final String name;
 
   /// The class's history, its own qualified name and path record first; read by the native RSRC
   /// library.
   final Uint8List value;
-  final String lineBreak;
-  String get text =>
-      '<String>$lineBreak<Name>${lvXmlEscape(name)}</Name>$lineBreak'
-      '<Val>${lvXmlEscape(lvFlattenedText(value))}</Val>$lineBreak</String>$lineBreak';
+  String get text => XmlElement(XmlName('String'), const [], [
+    XmlElement(XmlName('Name'), const [], [if (name.isNotEmpty) XmlText(name)], false),
+    XmlElement(XmlName('Val'), const [], [XmlText(lvFlattenedText(value))], false),
+  ]).toXmlString();
 }
 
-/// The icon editor's layers, `NI_IconEditor`: the bytes in decimal, separated by spaces, then
-/// [lineBreak].
+/// The icon editor's layers, `NI_IconEditor`: the bytes in decimal, separated by spaces.
 final class LvIconEditorData {
-  const LvIconEditorData(this.bytes, {this.lineBreak = '\r\n\r\n'});
+  const LvIconEditorData(this.bytes);
   factory LvIconEditorData.parse(String text) {
-    final match = _layout.firstMatch(text);
-    if (match == null) throw const FormatException('icon editor data not in decimal bytes');
-    final numbers = match[1]!.split(' ').map(int.parse).toList();
-    if (numbers.any((n) => n > 0xff) || numbers.join(' ') != match[1]) {
-      throw const FormatException('icon editor data with a number that is not a byte');
+    final numbers = text.trim().split(' ').map(int.tryParse).toList();
+    if (numbers.any((n) => n == null || n > 0xff) || numbers.join(' ') != text.trim()) {
+      throw const FormatException('icon editor data that is not bytes in decimal');
     }
-    return LvIconEditorData(Uint8List.fromList(numbers), lineBreak: match[2]!);
+    return LvIconEditorData(Uint8List.fromList(numbers.cast<int>()));
   }
-  static final _layout = RegExp(r'^(\d+(?: \d+)*)([\r\n]*)$');
 
   /// Read by the native RSRC library, which decodes the icon editor's layers.
   final Uint8List bytes;
-  final String lineBreak;
-  String get text => '${bytes.join(' ')}$lineBreak';
+  String get text => bytes.join(' ');
 }

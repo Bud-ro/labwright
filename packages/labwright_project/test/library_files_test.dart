@@ -73,22 +73,31 @@ void main() {
     }
   }
 
-  test('every library, class, XControl, XNode and project file writes back to its own bytes', () {
-    expect([
-      for (final file in files)
-        if (!_same(parsed[file.path]!.toBytes(), file.readAsBytesSync())) file.path,
-    ], isEmpty);
+  test('every library, class, XControl, XNode and project file rewrites to the same model and a fixed point', () {
+    final notFixed = <String>[];
+    for (final MapEntry(key: path, value: model) in parsed.entries) {
+      final written = model.toBytes();
+      final again = LvLibraryFile.parse(written);
+      if (_dump(again) != _dump(model) || !_same(again.toBytes(), written)) notFixed.add(path);
+    }
+    expect(notFixed, isEmpty);
   });
 
-  test('every project settings and aliases file writes back to its own bytes', () {
+  test('every project settings and aliases file rewrites to the same sections and a fixed point', () {
     final ini = [
       for (final file in corpusVi.listSync(recursive: true).whereType<File>())
         if (file.path.endsWith('.lvlps') || file.path.endsWith('.aliases')) file,
     ];
     expect(ini, isNotEmpty);
+    String dump(LvIniFile f) => [
+      for (final s in f.sections) ['[${s.name}]', for (final e in s.entries) '${e.key}=${e.value}'].join('|'),
+    ].join('/');
     expect([
       for (final file in ini)
-        if (!_same(LvIniFile.parse(file.readAsBytesSync()).toBytes(), file.readAsBytesSync())) file.path,
+        if (LvIniFile.parse(file.readAsBytesSync()) case final model)
+          if (dump(LvIniFile.parse(model.toBytes())) != dump(model) ||
+              !_same(LvIniFile.parse(model.toBytes()).toBytes(), model.toBytes()))
+            file.path,
     ], isEmpty);
   });
 
@@ -116,14 +125,16 @@ void main() {
     expect(unknown, isEmpty);
   });
 
-  test('every property value decodes by its type and by its catalogue entry, and encodes to its own text', () {
+  test('every property value decodes by its type and its catalogue entry, and its payload survives re-encoding', () {
     final differ = <String>{};
     final notByteArrays = <String>{};
     for (final (file, property) in everyProperty()) {
+      final type = property.type!;
       final value = property.value;
-      if (property.type!.encode(value) != property.text) differ.add(property.name);
+      if (_payload(type.decode(type.encode(value))) != _payload(value)) differ.add(property.name);
       if (LvKnownProperty.of(property.name) case final known?) {
-        if (known.encode(known.decode(property.text), file.version) != property.text) differ.add(property.name);
+        final typed = known.decode(property.text);
+        if (_payload(known.decode(known.encode(typed, file.version))) != _payload(typed)) differ.add(property.name);
       }
       if (value is LvVariant) {
         expect(value.version, file.version, reason: property.name);
@@ -235,3 +246,32 @@ bool _same(Uint8List a, Uint8List b) {
   }
   return true;
 }
+
+String _dump(LvLibraryFile file) {
+  final out = StringBuffer('${file.kind.name} ${file.version.text}\n');
+  void node(List<LvProperty> properties, List<LvItem> items, String indent) {
+    for (final p in properties) {
+      out.write('$indent${p.name}|${p.typeName}|${p.text}\n');
+    }
+    for (final item in items) {
+      out.write('$indent${item.name}|${item.typeName}|${item.url}\n');
+      node(item.properties, item.items, '$indent ');
+    }
+  }
+
+  node(file.properties, file.items, '');
+  return out.toString();
+}
+
+String _payload(Object value) => switch (value) {
+  LvVariant() => '${value.version.text} ${value.types.join()} ${value.topTypes} ${value.data}',
+  LvIcon() => '${value.images}',
+  Uint8List() => '$value',
+  LvWirePen() => '${value.toBytes()}',
+  LvClassLink() => '${value.toBytes()}',
+  LvGeneology() => '${value.name} ${value.value}',
+  LvIconEditorData() => '${value.bytes}',
+  LvPath() => value.text,
+  LvItemRef() => value.text,
+  _ => '$value',
+};

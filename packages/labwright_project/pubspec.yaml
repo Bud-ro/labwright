@@ -7,6 +7,9 @@ resolution: workspace
 environment:
   sdk: ^3.11.0
 
+dependencies:
+  xml: ^6.2.2
+
 dev_dependencies:
   labwright_rsrc: ^0.0.1
   lints: ^5.0.0

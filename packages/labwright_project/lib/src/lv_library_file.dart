@@ -1,9 +1,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:xml/xml.dart';
+
 import 'lv_known_property.dart';
 import 'lv_values.dart';
-import 'lv_xml_text.dart';
 
 /// The kinds of XML file LabVIEW keeps a library or a project in, by extension.
 enum LvLibraryKind {
@@ -27,15 +28,6 @@ enum LvLibraryKind {
     }
     return null;
   }
-}
-
-/// The line break a file's structure uses; text inside a property keeps its own.
-enum LvLineEnding {
-  lf('\n'),
-  crlf('\r\n');
-
-  const LvLineEnding(this.text);
-  final String text;
 }
 
 /// An `Item`'s `Type` attribute.
@@ -99,7 +91,7 @@ enum LvPropertyType<T extends Object> {
   string<String>('Str', _identity, _identity),
   unsignedInteger<int>('UInt', _parseUnsigned, _toText),
 
-  /// Markup, kept as written.
+  /// Markup, its whitespace-only text dropped.
   xml<String>('Xml', _identity, _identity);
 
   const LvPropertyType(this.text, this._decode, this._encode);
@@ -136,8 +128,8 @@ int _parseUnsigned(String text) {
   return value;
 }
 
-/// One `Property`: its [name], its `Type` attribute as written, and its text, entities decoded
-/// except in an [LvPropertyType.xml] property, whose markup is kept as written.
+/// One `Property`: its [name], its `Type` attribute as written, and its text; for an
+/// [LvPropertyType.xml] property, its markup.
 final class LvProperty {
   const LvProperty(this.name, this.typeName, this.text);
 
@@ -212,66 +204,83 @@ int lvComparePropertyNames(String a, String b) {
 /// tree, each node's properties before its items. Parsing and [toBytes] are pure; an edit returns
 /// a new file. Items are addressed by their path of indices from the root, the root by `[]`.
 final class LvLibraryFile {
-  const LvLibraryFile({
-    required this.kind,
-    required this.version,
-    this.lineEnding = LvLineEnding.crlf,
-    this.properties = const [],
-    this.items = const [],
-  });
+  const LvLibraryFile({required this.kind, required this.version, this.properties = const [], this.items = const []});
 
-  /// Parses a file's bytes, UTF-8 with or without a byte order mark.
-  factory LvLibraryFile.parse(Uint8List bytes) => _Parser(utf8.decode(bytes)).file();
+  /// Parses a file's bytes, UTF-8 with or without a byte order mark; an element or attribute the
+  /// format does not have is refused.
+  factory LvLibraryFile.parse(Uint8List bytes) {
+    final root = XmlDocument.parse(utf8.decode(bytes)).rootElement;
+    final kind =
+        LvLibraryKind.values.where((k) => k.rootElement == root.name.local).firstOrNull ??
+        (throw FormatException('not a LabVIEW library root: <${root.name.local}>'));
+    final project = kind == LvLibraryKind.project;
+    final attributes = _attributes(root, [if (project) 'Type', 'LVVersion']);
+    if (project && attributes['Type'] != 'Project') throw const FormatException('a project of another type');
+    final (properties, items) = _children(root);
+    return LvLibraryFile(
+      kind: kind,
+      version: LvVersion.parse(attributes['LVVersion']!),
+      properties: properties,
+      items: items,
+    );
+  }
   final LvLibraryKind kind;
 
   /// The root's `LVVersion`.
   final LvVersion version;
-  final LvLineEnding lineEnding;
   final List<LvProperty> properties;
   final List<LvItem> items;
 
-  /// The file as LabVIEW writes it: a byte order mark, the XML declaration, one element per line
-  /// indented by a tab per level, an item without content closed in its start tag.
+  /// The file in one canonical form: a byte order mark, the XML declaration, one element per line
+  /// indented by a tab per level, line feeds, and a property's text as it is.
   Uint8List toBytes() {
-    final eol = lineEnding.text;
-    final out = StringBuffer("﻿<?xml version='1.0' encoding='UTF-8'?>$eol")
-      ..write('<${kind.rootElement}${kind == LvLibraryKind.project ? ' Type="Project"' : ''}')
-      ..write(' LVVersion="${version.text}">$eol');
-    void node(List<LvProperty> properties, List<LvItem> items, String indent) {
-      for (final p in properties) {
-        final text = p.typeName == LvPropertyType.xml.text ? p.text : lvXmlEscape(p.text);
-        out.write(
-          '$indent<Property Name="${_attribute(p.name)}" Type="${_attribute(p.typeName)}">$text</Property>$eol',
+    XmlElement node(String name, Map<String, String?> attributes, List<LvProperty> properties, List<LvItem> items) =>
+        XmlElement(
+          XmlName(name),
+          [
+            for (final MapEntry(:key, :value) in attributes.entries)
+              if (value != null) XmlAttribute(XmlName(key), value),
+          ],
+          [
+            for (final p in properties)
+              XmlElement(
+                XmlName('Property'),
+                [XmlAttribute(XmlName('Name'), p.name), XmlAttribute(XmlName('Type'), p.typeName)],
+                p.typeName == LvPropertyType.xml.text
+                    ? [for (final child in XmlDocumentFragment.parse(p.text).children) child.copy()]
+                    : [if (p.text.isNotEmpty) XmlText(p.text)],
+                false,
+              ),
+            for (final item in items)
+              node('Item', {'Name': item.name, 'Type': item.typeName, 'URL': item.url}, item.properties, item.items),
+          ],
         );
-      }
-      for (final item in items) {
-        out.write('$indent<Item Name="${_attribute(item.name)}" Type="${_attribute(item.typeName)}"');
-        if (item.url case final url?) out.write(' URL="${_attribute(url)}"');
-        if (item.properties.isEmpty && item.items.isEmpty) {
-          out.write('/>$eol');
-        } else {
-          out.write('>$eol');
-          node(item.properties, item.items, '$indent\t');
-          out.write('$indent</Item>$eol');
-        }
-      }
-    }
-
-    node(properties, items, '\t');
-    out.write('</${kind.rootElement}>$eol');
-    return utf8.encode(out.toString());
+    final root = node(
+      kind.rootElement,
+      {
+        if (kind == LvLibraryKind.project) 'Type': 'Project',
+        'LVVersion': version.text,
+      },
+      properties,
+      items,
+    );
+    final text = root.toXmlString(
+      pretty: true,
+      indent: '\t',
+      entityMapping: const _Entities(),
+      preserveWhitespace: (node) => node is XmlElement && node.name.local == 'Property',
+    );
+    return utf8.encode("\uFEFF<?xml version='1.0' encoding='UTF-8'?>\n$text\n");
   }
 
   LvLibraryFile copyWith({
     LvLibraryKind? kind,
     LvVersion? version,
-    LvLineEnding? lineEnding,
     List<LvProperty>? properties,
     List<LvItem>? items,
   }) => LvLibraryFile(
     kind: kind ?? this.kind,
     version: version ?? this.version,
-    lineEnding: lineEnding ?? this.lineEnding,
     properties: properties ?? this.properties,
     items: items ?? this.items,
   );
@@ -358,129 +367,63 @@ final class LvLibraryFile {
   }
 }
 
-String _attribute(String text) => lvXmlEscape(text, attribute: true);
+final class _Entities extends XmlDefaultEntityMapping {
+  const _Entities() : super.xml();
+  @override
+  String encodeText(String input) => super.encodeText(input).replaceAll('>', '&gt;');
+  @override
+  String encodeAttributeValue(String input, XmlAttributeType type) =>
+      super.encodeAttributeValue(input, type).replaceAll('>', '&gt;');
+}
 
-final class _Parser {
-  _Parser(String text) : text = text.startsWith('﻿') ? text.substring(1) : text;
-  final String text;
-  var at = 0;
-  Never fail(String what) => throw FormatException(what, text, at);
-  void space() {
-    while (at < text.length) {
-      final unit = text.codeUnitAt(at);
-      if (unit != 0x20 && unit != 0x09 && unit != 0x0a && unit != 0x0d) return;
-      at++;
+Map<String, String> _attributes(XmlElement element, List<String> required, [List<String> optional = const []]) {
+  final values = {for (final a in element.attributes) a.name.local: a.value};
+  for (final name in values.keys) {
+    if (!required.contains(name) && !optional.contains(name)) {
+      throw FormatException('a <${element.name.local}> with an unexpected $name attribute');
     }
   }
-
-  void expect(String literal) {
-    if (!text.startsWith(literal, at)) fail('expected $literal');
-    at += literal.length;
+  for (final name in required) {
+    if (!values.containsKey(name)) throw FormatException('a <${element.name.local}> without its $name attribute');
   }
+  return values;
+}
 
-  ({String name, Map<String, String> attributes, bool empty}) tag() {
-    expect('<');
-    final nameEnd = text.indexOf(RegExp(r'[\s/>]'), at);
-    if (nameEnd < 0) fail('an unterminated tag');
-    final name = text.substring(at, nameEnd);
-    at = nameEnd;
-    final attributes = <String, String>{};
-    while (true) {
-      space();
-      final empty = text.startsWith('/>', at);
-      if (empty || text.startsWith('>', at)) {
-        at += empty ? 2 : 1;
-        return (name: name, attributes: attributes, empty: empty);
-      }
-      final equals = text.indexOf('=', at);
-      if (equals < 0) fail('an attribute without a value');
-      final key = text.substring(at, equals).trim();
-      at = equals + 1;
-      space();
-      final quote = text[at];
-      if (quote != '"' && quote != "'") fail('an unquoted attribute');
-      final close = text.indexOf(quote, at + 1);
-      if (close < 0) fail('an unterminated attribute');
-      attributes[key] = lvXmlUnescape(text.substring(at + 1, close));
-      at = close + 1;
-    }
-  }
-
-  String attribute(Map<String, String> attributes, String name) =>
-      attributes.remove(name) ?? fail('a tag without its $name attribute');
-  void noMore(Map<String, String> attributes) {
-    if (attributes.isNotEmpty) fail('unexpected attributes ${attributes.keys.join(', ')}');
-  }
-
-  LvLibraryFile file() {
-    if (text.startsWith('<?xml')) {
-      final end = text.indexOf('?>');
-      if (end < 0) fail('an unterminated declaration');
-      at = end + 2;
-    }
-    final lineBreak = text.indexOf('\n', at);
-    final lineEnding = lineBreak > 0 && text.codeUnitAt(lineBreak - 1) == 0x0d ? LvLineEnding.crlf : LvLineEnding.lf;
-    space();
-    final root = tag();
-    final kind = LvLibraryKind.values.where((k) => k.rootElement == root.name).firstOrNull;
-    if (kind == null) fail('not a LabVIEW library root: <${root.name}>');
-    final version = LvVersion.parse(attribute(root.attributes, 'LVVersion'));
-    if (kind == LvLibraryKind.project && attribute(root.attributes, 'Type') != 'Project') {
-      fail('a project of another type');
-    }
-    noMore(root.attributes);
-    final (properties, items) = root.empty ? (const <LvProperty>[], const <LvItem>[]) : children(root.name);
-    space();
-    if (at != text.length) fail('content after the root');
-    return LvLibraryFile(kind: kind, version: version, lineEnding: lineEnding, properties: properties, items: items);
-  }
-
-  (List<LvProperty>, List<LvItem>) children(String parent) {
-    final properties = <LvProperty>[];
-    final items = <LvItem>[];
-    while (true) {
-      space();
-      if (text.startsWith('</', at)) {
-        expect('</$parent');
-        space();
-        expect('>');
-        return (properties.isEmpty ? const [] : properties, items.isEmpty ? const [] : items);
-      }
-      final child = tag();
-      final attributes = child.attributes;
-      if (child.name == 'Property') {
-        final name = attribute(attributes, 'Name');
-        final typeName = attribute(attributes, 'Type');
-        noMore(attributes);
-        var raw = '';
-        if (!child.empty) {
-          final end = text.indexOf('</Property>', at);
-          if (end < 0) fail('an unterminated property');
-          raw = text.substring(at, end);
-          at = end + '</Property>'.length;
+(List<LvProperty>, List<LvItem>) _children(XmlElement element) {
+  final properties = <LvProperty>[];
+  final items = <LvItem>[];
+  for (final node in element.children) {
+    if (node is XmlText && node.value.trim().isEmpty) continue;
+    if (node is! XmlElement) throw FormatException('unexpected content in a <${element.name.local}>: $node');
+    if (node.name.local == 'Property') {
+      final a = _attributes(node, const ['Name', 'Type']);
+      final typeName = a['Type']!;
+      if (typeName == LvPropertyType.xml.text) {
+        final markup = node.copy();
+        for (final blank in markup.descendants.whereType<XmlText>().where((t) => t.value.trim().isEmpty).toList()) {
+          blank.parent!.children.remove(blank);
         }
-        final xml = typeName == LvPropertyType.xml.text;
-        if (!xml && raw.contains('<')) fail('markup in a $typeName property');
-        properties.add(LvProperty(name, typeName, xml ? raw : lvXmlUnescape(raw)));
-      } else if (child.name == 'Item') {
-        final typeName = attribute(attributes, 'Type');
-        final name = attribute(attributes, 'Name');
-        final url = attributes.remove('URL');
-        noMore(attributes);
-        final (ownProperties, ownItems) = child.empty ? (const <LvProperty>[], const <LvItem>[]) : children('Item');
-        items.add(
-          LvItem(
-            name: name,
-            type: LvItemType.of(typeName),
-            typeName: typeName,
-            url: url,
-            properties: ownProperties,
-            items: ownItems,
-          ),
-        );
+        properties.add(LvProperty(a['Name']!, typeName, markup.children.map((c) => c.toXmlString()).join()));
       } else {
-        fail('an unexpected <${child.name}>');
+        if (node.childElements.isNotEmpty) throw FormatException('markup in a $typeName property');
+        properties.add(LvProperty(a['Name']!, typeName, node.innerText));
       }
+    } else if (node.name.local == 'Item') {
+      final a = _attributes(node, const ['Name', 'Type'], const ['URL']);
+      final (ownProperties, ownItems) = _children(node);
+      items.add(
+        LvItem(
+          name: a['Name']!,
+          type: LvItemType.of(a['Type']!),
+          typeName: a['Type'],
+          url: a['URL'],
+          properties: ownProperties,
+          items: ownItems,
+        ),
+      );
+    } else {
+      throw FormatException('an unexpected <${node.name.local}>');
     }
   }
+  return (properties.isEmpty ? const [] : properties, items.isEmpty ? const [] : items);
 }
