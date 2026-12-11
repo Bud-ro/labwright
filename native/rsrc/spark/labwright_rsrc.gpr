@@ -1,6 +1,6 @@
 library project Labwright_Rsrc is
 
-   type Mode_Type is ("release", "checked");
+   type Mode_Type is ("release", "checked", "lto");
    Mode : Mode_Type := external ("LW_MODE", "release");
    Schema_Dir := external ("LW_SCHEMA_DIR", "../schema");
 
@@ -24,6 +24,9 @@ library project Labwright_Rsrc is
          when "release" =>
             for Default_Switches ("Ada") use Ada_Common & ("-O3", "-gnatp", "-gnatn");
             for Default_Switches ("C") use C_Common & ("-O2");
+         when "lto" =>
+            for Default_Switches ("Ada") use Ada_Common & ("-O0", "-gnatp", "-flto");
+            for Default_Switches ("C") use C_Common & ("-O0", "-flto");
          when "checked" =>
             for Default_Switches ("Ada") use Ada_Common & ("-O1", "-g", "-gnato", "-gnatVa");
             for Default_Switches ("C") use C_Common & ("-O1", "-g");
