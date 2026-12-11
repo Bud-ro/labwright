@@ -111,7 +111,8 @@ void main() {
     expect(find.text('3DBaxter.vi'), findsOneWidget);
 
     await tester.tap(find.text('3DBaxter.vi'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await pumpUntilFound(tester, find.text('Block Diagram'));
 
     expect(urls, hasLength(1));
     expect(urls.single.pathSegments.last, '3DBaxter.vi');
@@ -144,7 +145,8 @@ void main() {
     expect(find.text('crc8.png (VI snippet)'), findsOneWidget);
 
     await tester.tap(find.text('crc8.png (VI snippet)'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await pumpUntilFound(tester, find.text('Oracle'));
     expect(find.text('demo.vi'), findsWidgets);
     expect(find.text('Oracle'), findsOneWidget);
   });

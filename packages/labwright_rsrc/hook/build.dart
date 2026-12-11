@@ -47,7 +47,6 @@ void main(List<String> args) async {
     final arguments = [
       'build',
       '-Doptimize=ReleaseFast',
-      '-Dverify-decode=false',
       '-Dtarget=${_zigTarget(code.targetOS, code.targetArchitecture)}',
       '--prefix',
       prefix.toFilePath(),

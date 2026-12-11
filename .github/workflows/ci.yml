@@ -54,7 +54,9 @@ jobs:
 
       - name: unit tests
         working-directory: native/rsrc/zig
-        run: zig build test
+        run: |
+          zig build test
+          zig build test -Doptimize=ReleaseFast
 
       - name: build
         working-directory: native/rsrc/zig
@@ -156,6 +158,9 @@ jobs:
         working-directory: native/rsrc/zig
         run: zig build laws -- "$GITHUB_WORKSPACE/corpus/vi"
 
+      - name: native conformance, ReleaseSafe and sanitized
+        run: LW_MODE=checked native/rsrc/conformance/run.sh corpus/vi
+
       - uses: alire-project/setup-alire@v6
         with:
           version: 2.1.1
@@ -164,6 +169,10 @@ jobs:
       - name: SPARK conformance
         working-directory: native/rsrc/spark
         run: alr -n exec -- ../conformance/run_spark.sh "$GITHUB_WORKSPACE/corpus/vi"
+
+      - name: SPARK conformance, checked and sanitized
+        working-directory: native/rsrc/spark
+        run: LW_MODE=checked alr -n exec -- ../conformance/run_spark.sh "$GITHUB_WORKSPACE/corpus/vi"
 
       - name: SPARK dumps equal to Zig's
         working-directory: native/rsrc/spark

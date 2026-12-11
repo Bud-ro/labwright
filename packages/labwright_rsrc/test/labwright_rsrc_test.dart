@@ -76,6 +76,23 @@ void main() {
     expect(utf8.decode(doc.bytes(doc.utf8Texts[0].utf8)), 'Café € window');
   });
 
+  test('the bytes of a derived row are readable before any text is converted', () {
+    expect(utf8.decode(doc.bytes(doc.utf8Texts[0].utf8)), 'Café € window');
+  });
+
+  test('views handed out stay readable after their document is disposed', () {
+    final other = RsrcDocument.parse(bytes);
+    final sections = other.sections;
+    final rowBytes = other.textBlocks.rowBytes;
+    final opaque = other.bytes(other.opaques.bytes(0));
+    other.dispose();
+    expect(() => other.pool, throwsStateError);
+    expect(fourccText(sections.tag(2)), 'XTXT');
+    expect(rowBytes.lengthInBytes, 2 * LwTextBlockRows.rowSize);
+    expect(latin1.decode(opaque), 'opaque bytes');
+    expect((doc.edit()..replace(sections)).commit(), isA<LwCommitted>());
+  });
+
   test('bytes are a view into the pool', () {
     final span = doc.opaques.bytes(0);
     final view = doc.bytes(span);

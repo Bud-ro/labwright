@@ -11,10 +11,12 @@ import 'vi_icon.dart';
 /// [viPath] links to: each link's path record from the VI's directory, else its library-qualified
 /// name through the library files under the directory [levelsUp] above the VI, else the file of
 /// that name nearest the VI within those directories.
+const int kSubViLevelsUp = 4;
+
 Map<String, ViIcon> resolveSubViIcons(
   String viPath,
   Set<String> wanted, {
-  int levelsUp = 4,
+  int levelsUp = kSubViLevelsUp,
   int directoryBudget = kLvProjectScanDirectoryBudget,
 }) {
   final out = <String, ViIcon>{};

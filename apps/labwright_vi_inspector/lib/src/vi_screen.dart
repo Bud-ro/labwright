@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
@@ -49,6 +50,66 @@ class ViInspectorScreen extends StatefulWidget {
 
 Future<CorpusLibrary> _loadCorpusLibrary() async => CorpusLibrary.open();
 
+final class _Opened {
+  const _Opened.failed(String this.error)
+    : overview = null,
+      images = const ViImages(),
+      snippetPng = null,
+      subViIcons = const {},
+      shared = null;
+  const _Opened(
+    this.overview,
+    this.images,
+    this.snippetPng,
+    this.subViIcons,
+    this.shared,
+  ) : error = null;
+  final String? error;
+  final ViOverview? overview;
+  final ViImages images;
+  final Uint8List? snippetPng;
+  final Map<String, ViIcon> subViIcons;
+  final LwSharedDocument? shared;
+}
+
+Future<_Opened> _openOffUi(Uint8List? bytes, String? viPath, int levelsUp) =>
+    Isolate.run(() => _open(bytes, viPath, levelsUp));
+
+_Opened _open(Uint8List? bytes, String? viPath, int levelsUp) {
+  final Uint8List data;
+  if (bytes != null) {
+    data = bytes;
+  } else if (!File(viPath!).existsSync()) {
+    return _Opened.failed('No such file: $viPath');
+  } else {
+    try {
+      data = File(viPath).readAsBytesSync();
+    } on FileSystemException catch (e) {
+      return _Opened.failed('Could not read $viPath: ${e.message}');
+    }
+  }
+  final load = openVi(data);
+  final doc = load.document;
+  if (doc == null) return _Opened.failed(load.error!);
+  try {
+    return _Opened(
+      ViOverview.of(doc),
+      ViImages.of(doc),
+      doc.files.wrapper(0) == LwWrapper.png.value ? data : null,
+      viPath == null
+          ? const {}
+          : resolveSubViIcons(
+              viPath,
+              subViWantedNamesOf(doc),
+              levelsUp: levelsUp,
+            ),
+      doc.share(),
+    );
+  } finally {
+    doc.dispose();
+  }
+}
+
 class _ViInspectorScreenState extends State<ViInspectorScreen> {
   RsrcDocument? _doc;
   Future<DiagramScene>? _diagramScene;
@@ -85,67 +146,51 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     }
   }
 
-  void _loadBytes(
-    Uint8List bytes,
+  int _opening = 0;
+
+  Future<void> _load(
     String source, {
-    Map<String, ViIcon> Function(Set<String> wanted)? subViIcons,
-  }) {
-    final load = openVi(bytes);
-    final doc = load.document;
-    if (doc == null) {
+    Uint8List? bytes,
+    String? viPath,
+    int levelsUp = kSubViLevelsUp,
+  }) async {
+    final ticket = ++_opening;
+    final opened = await _openOffUi(bytes, viPath, levelsUp);
+    if (!mounted || ticket != _opening) {
+      if (opened.shared case final shared?) {
+        RsrcDocument.receive(shared).dispose();
+      }
+      return;
+    }
+    final shared = opened.shared;
+    if (shared == null) {
       setState(() {
         _doc = null;
         _overview = null;
-        _error = load.error;
+        _error = opened.error;
         _source = source;
         _snippetPng = null;
       });
       return;
     }
-    final snippet = doc.files.wrapper(0) == LwWrapper.png.value;
+    final doc = RsrcDocument.receive(shared);
+    final snippet = opened.snippetPng != null;
     setState(() {
       _doc = doc;
-      _overview = ViOverview.of(doc);
-      _images = ViImages.of(doc);
+      _overview = opened.overview;
+      _images = opened.images;
       _error = null;
       _source = snippet ? 'snippet: $source' : source;
       _loadSerial++;
-      _snippetPng = snippet ? bytes : null;
-      _subViIcons = switch (subViIcons) {
-        final resolve? => resolve(subViWantedNamesOf(doc)),
-        null => const {},
-      };
+      _snippetPng = opened.snippetPng;
+      _subViIcons = opened.subViIcons;
       _loadScene(doc);
     });
   }
 
   void _loadPath(String path) {
     if (path.isEmpty) return;
-    final file = File(path);
-    if (!file.existsSync()) {
-      setState(() {
-        _doc = null;
-        _error = 'No such file: $path';
-        _source = path;
-      });
-      return;
-    }
-    final Uint8List bytes;
-    try {
-      bytes = file.readAsBytesSync();
-    } on FileSystemException catch (e) {
-      setState(() {
-        _doc = null;
-        _error = 'Could not read $path: ${e.message}';
-        _source = path;
-      });
-      return;
-    }
-    _loadBytes(
-      bytes,
-      path,
-      subViIcons: (wanted) => resolveSubViIcons(path, wanted),
-    );
+    _load(path, viPath: path);
   }
 
   Future<void> _openRepresentative(RepresentativeVi vi) async {
@@ -162,11 +207,11 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                 '${fetched.failedDeps > 0 ? ', ${fetched.failedDeps} failed' : ''})';
       final mainPath = fetched.mainPath;
       final levelsUp = vi.path.split('/').length - 1;
-      _loadBytes(
-        fetched.bytes,
+      await _load(
         'GitHub: ${vi.repo} · ${vi.name}${deps}',
-        subViIcons: (wanted) =>
-            resolveSubViIcons(mainPath, wanted, levelsUp: levelsUp),
+        bytes: fetched.bytes,
+        viPath: mainPath,
+        levelsUp: levelsUp,
       );
     } catch (e) {
       if (!mounted) return;
@@ -212,7 +257,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     try {
       final bytes = await widget.fetchBytes(url);
       if (!mounted) return;
-      _loadBytes(bytes, 'GitHub: $label');
+      await _load('GitHub: $label', bytes: bytes);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -300,7 +345,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                 ),
                 OutlinedButton.icon(
                   key: const Key('demo'),
-                  onPressed: () => _loadBytes(kDemoVi, 'demo VI (synthetic)'),
+                  onPressed: () => _load('demo VI (synthetic)', bytes: kDemoVi),
                   icon: const Icon(Icons.science_outlined),
                   label: const Text('Load demo VI'),
                 ),
@@ -370,14 +415,10 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                                       document: _doc!,
                                       overview: _overview!,
                                       source: _source,
-                                      onOpenEmbedded: (vi) {
-                                        final bytes = vi.bytes;
-                                        if (bytes == null) return;
-                                        _loadBytes(
-                                          bytes(),
-                                          'embedded: ${vi.name ?? 'sub-VI'}',
-                                        );
-                                      },
+                                      onOpenEmbedded: (vi) => _load(
+                                        'embedded: ${vi.name ?? 'sub-VI'}',
+                                        bytes: _doc!.open(vi.section).emit(),
+                                      ),
                                     ),
                                     FrontPanelView(
                                       key: ValueKey('fp:$_loadSerial'),
@@ -613,8 +654,7 @@ class _SummaryViewState extends State<_SummaryView> {
             Builder(
               builder: (context) {
                 final label = vi.name ?? '(name not recovered)';
-                final openable =
-                    vi.bytes != null && widget.onOpenEmbedded != null;
+                final openable = widget.onOpenEmbedded != null;
                 return InkWell(
                   onTap: openable ? () => widget.onOpenEmbedded!(vi) : null,
                   child: Padding(

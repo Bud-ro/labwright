@@ -26,7 +26,7 @@ library project Labwright_Rsrc is
             for Default_Switches ("C") use C_Common & ("-O2");
          when "checked" =>
             for Default_Switches ("Ada") use Ada_Common & ("-O1", "-g", "-gnato", "-gnatVa");
-            for Default_Switches ("C") use C_Common & ("-O1", "-g");
+            for Default_Switches ("C") use C_Common & ("-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all");
       end case;
    end Compiler;
 

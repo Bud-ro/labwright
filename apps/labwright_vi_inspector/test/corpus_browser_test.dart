@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'rsrc_fixture.dart';
+import 'util.dart';
 import 'package:labwright_vi_inspector/src/corpus_browser.dart';
 import 'package:labwright_vi_inspector/src/corpus_database.dart';
 import 'package:labwright_vi_inspector/src/representative_vis.dart';
@@ -520,6 +521,8 @@ void main() {
       await settle(tester);
       expect(find.text('VIs & files (1)'), findsOneWidget);
       await tester.tap(find.text('Adder.vi'));
+      await tester.pump();
+      await pumpUntilFound(tester, find.text('Block Diagram'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('corpus-browser')), findsNothing);
       expect(find.text('Block Diagram'), findsOneWidget);
@@ -542,7 +545,8 @@ void main() {
     await tester.enterText(find.byKey(const Key('corpus-search')), 'type:png');
     await settle(tester);
     await tester.tap(find.text('Adding_Numbers.png'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await pumpUntilFound(tester, find.text('Block Diagram'));
     expect(requested.map((u) => u.toString()), [
       'https://raw.githubusercontent.com/Bud-ro/vi-snippets/$_snippetsRef/ni-kb/Adding_Numbers.png',
     ]);

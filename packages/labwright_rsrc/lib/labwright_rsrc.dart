@@ -95,15 +95,24 @@ final _scratch = malloc<Uint64>();
 final _out = malloc<Pointer<Void>>();
 final _refusal = malloc<LwRefusalStruct>();
 final _span = malloc<LwSpanStruct>();
-final _releaser = NativeFinalizer(
-  Native.addressOf<NativeFunction<Void Function(Pointer<LwDocHandle>)>>(lwRelease).cast(),
-);
+final _release = Native.addressOf<NativeFunction<Void Function(Pointer<LwDocHandle>)>>(
+  lwRelease,
+).cast<NativeFinalizerFunction>();
+final _releaser = NativeFinalizer(_release);
 final _emptyRows = Uint8List(0);
-final Uint8List _cataloguePool = () {
-  final pool = lwPool(nullptr, _scratch.cast());
-  final len = _scratch.value;
-  return pool == nullptr || len == 0 ? _emptyRows : pool.asTypedList(len);
-}();
+final Uint8List _cataloguePool = _poolOf(nullptr);
+
+Uint8List _pinned(Pointer<LwDocHandle> doc, Pointer<Uint8> bytes, int len) {
+  if (bytes == nullptr || len == 0) return _emptyRows;
+  if (doc == nullptr) return bytes.asTypedList(len);
+  lwRetain(doc);
+  return bytes.asTypedList(len, finalizer: _release, token: doc.cast());
+}
+
+Uint8List _poolOf(Pointer<LwDocHandle> doc) {
+  final pool = lwPool(doc, _scratch.cast());
+  return _pinned(doc, pool, _scratch.value);
+}
 
 String _catalogueText(int at, int len) => utf8.decode(Uint8List.sublistView(_cataloguePool, at, at + len));
 final String? _layoutMismatch = () {
@@ -124,10 +133,8 @@ _Rows _rowsOf(Pointer<LwDocHandle> doc, LwTable table, int rowSize) {
   if (_layoutMismatch case final mismatch?) throw StateError(mismatch);
   final count = _scratch.cast<Uint32>();
   final rows = lwRows(doc, table.index, count);
-  final n = count.value;
-  return rows == nullptr || n == 0
-      ? (bytes: _emptyRows, address: 0)
-      : (bytes: rows.cast<Uint8>().asTypedList(n * rowSize), address: rows.address);
+  final bytes = _pinned(doc, rows.cast(), count.value * rowSize);
+  return (bytes: bytes, address: bytes.isEmpty ? 0 : rows.address);
 }
 
 _Rows _builderRows(int byteCount) {
@@ -200,9 +207,6 @@ LwTableInfo _describe(LwTable table) {
 final class RsrcDocument with _LwDocumentTables implements Finalizable {
   RsrcDocument._(this._doc) {
     _releaser.attach(this, _doc.cast(), detach: this);
-    final pool = lwPool(_doc, _scratch.cast());
-    final len = _scratch.value;
-    _pool = pool == nullptr || len == 0 ? _emptyRows : pool.asTypedList(len);
   }
 
   factory RsrcDocument.parse(Uint8List bytes) {
@@ -220,21 +224,27 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
       RsrcDocument._(Pointer<LwDocHandle>.fromAddress(shared.address));
 
   Pointer<LwDocHandle> _doc;
-  late Uint8List _pool;
+  Uint8List? _pool;
   final List<LwRows?> _views = List.filled(LwTable.values.length, null);
 
-  Uint8List get pool => _pool;
+  Uint8List get pool => _pool ??= _poolOf(_live);
 
   @override
   T _view<T extends LwRows>(LwTable table, int rowSize, T Function(RsrcDocument, _Rows) make) =>
-      (_views[table.index] ??= make(this, _rowsOf(_live, table, rowSize))) as T;
+      (_views[table.index] ??= () {
+            final rows = make(this, _rowsOf(_live, table, rowSize));
+            lwPool(_doc, _scratch.cast());
+            if (_scratch.value != _pool?.length) _pool = null;
+            return rows;
+          }())
+          as T;
 
   Pointer<LwDocHandle> get _live {
     if (_doc == nullptr) throw StateError('the document has been disposed');
     return _doc;
   }
 
-  Uint8List bytes(LwSpan span) => Uint8List.sublistView(_pool, span.at, span.at + span.len);
+  Uint8List bytes(LwSpan span) => Uint8List.sublistView(pool, span.at, span.at + span.len);
 
   /// The numbers of an array constant given no rows for its elements, read from its raw bytes after its
   /// dimensions; null for any other constant, and for an array of booleans.
@@ -249,7 +259,7 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
     final size = _numberSizes[code];
     if (size == null) return null;
     final raw = c.raw(row);
-    final data = ByteData.sublistView(_pool, raw.at + _dimensionBytes * c.dimsCount(row), raw.at + raw.len);
+    final data = ByteData.sublistView(pool, raw.at + _dimensionBytes * c.dimsCount(row), raw.at + raw.len);
     return [
       for (var i = 0; i < c.integer(row); i++)
         switch (code) {
@@ -266,16 +276,6 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
     ];
   }
 
-  LwUtf8TextRows? _utf8;
-
-  LwUtf8TextRows get _utf8Rows => _utf8 ??= () {
-    final rows = utf8Texts;
-    final pool = lwPool(_live, _scratch.cast());
-    final len = _scratch.value;
-    _pool = pool == nullptr || len == 0 ? _emptyRows : pool.asTypedList(len);
-    return rows;
-  }();
-
   String text(LwSpan span) {
     final b = bytes(span);
     for (final byte in b) {
@@ -285,7 +285,7 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
   }
 
   String _converted(LwSpan span) {
-    final rows = _utf8Rows;
+    final rows = utf8Texts;
     var lo = 0, hi = rows.length;
     while (lo < hi) {
       final mid = (lo + hi) >>> 1;
@@ -339,8 +339,7 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
     lwRelease(_doc);
     _doc = nullptr;
     _views.fillRange(0, _views.length, null);
-    _utf8 = null;
-    _pool = _emptyRows;
+    _pool = null;
   }
 }
 

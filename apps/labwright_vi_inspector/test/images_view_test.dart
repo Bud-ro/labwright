@@ -13,6 +13,7 @@ import 'package:labwright_vi_inspector/src/span_annotations.dart';
 import 'package:labwright_vi_inspector/src/vi_screen.dart';
 
 import 'rsrc_fixture.dart';
+import 'util.dart';
 
 class _FakeImageClipboard implements ImageClipboard {
   final List<Uint8List> writes = [];
@@ -180,7 +181,7 @@ void main() {
   testWidgets('the demo VI reports no embedded images', (tester) async {
     await tester.pumpWidget(MaterialApp(home: ViInspectorScreen()));
     await tester.tap(find.byKey(const Key('demo')));
-    await tester.pump();
+    await pumpUntilFound(tester, find.text('Images'));
     await tester.tap(find.text('Images'));
     await tester.pumpAndSettle();
     expect(find.text('No embedded images'), findsOneWidget);
