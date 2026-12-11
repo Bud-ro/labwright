@@ -10701,7 +10701,7 @@ extension type const LwCoverage._((LwCoverageRows, int) _r) {
   /// The length of its body, inflated.
   int get bytes => _r.$1.bytes(_r.$2);
 
-  /// How many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE.
+  /// How many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER.
   int get undecoded => _r.$1.undecoded(_r.$2);
 }
 

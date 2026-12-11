@@ -331,7 +331,7 @@ static void compute_payload_kinds(void) {
     if (a[i].space == LW_IDS_ATTRIBUTE || a[i].space == LW_IDS_OPCODE) payload_kind[a[i].space == LW_IDS_OPCODE][a[i].id] = (uint8_t)a[i].value;
 }
 
-static void record_payloads(const lw_doc *doc, uint32_t heap, uint64_t *undecoded, uint64_t *classed) {
+static void record_payloads(const lw_doc *doc, uint32_t heap, uint64_t *undecoded) {
   uint32_t hn = 0, rn = 0;
   const lw_heap *heaps = lw_rows(doc, LW_T_HEAP, &hn);
   const lw_record *records = lw_rows(doc, LW_T_RECORD, &rn);
@@ -340,8 +340,7 @@ static void record_payloads(const lw_doc *doc, uint32_t heap, uint64_t *undecode
     const lw_record *r = &records[heaps[heap].records_first + k];
     if (r->shape != LW_RECORD_BYTES) continue;
     uint8_t kind = payload_kind[(r->form & LW_FORM_OPCODE) != 0][r->id];
-    if (kind == NO_ATTRIBUTE) *undecoded += r->extent;
-    else if (kind == LW_VALUE_UNKNOWN || kind == LW_VALUE_NUMBER) *classed += r->extent;
+    if (kind == NO_ATTRIBUTE || kind == LW_VALUE_UNKNOWN || kind == LW_VALUE_NUMBER) *undecoded += r->extent;
   }
 }
 
@@ -421,7 +420,7 @@ static void account(const lw_doc *doc, const uint8_t *img, size_t len, int depth
     ts->total += body_len;
     ts->undecoded += stored_sum(doc, LW_UNDECODED, sections[i].body_table, sections[i].body);
     ts->classed += stored_sum(doc, LW_CLASSED, sections[i].body_table, sections[i].body);
-    if (sections[i].body_table == LW_T_HEAP) record_payloads(doc, sections[i].body, &ts->undecoded, &ts->classed);
+    if (sections[i].body_table == LW_T_HEAP) record_payloads(doc, sections[i].body, &ts->undecoded);
     if (sections[i].body_table == LW_T_C_HEAP) c_heap_payloads(doc, sections[i].body, &ts->classed);
   }
   free(scratch.p);

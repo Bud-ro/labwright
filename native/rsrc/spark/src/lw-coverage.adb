@@ -26,7 +26,7 @@ package body Lw.Coverage is
 
    function Key_Of (Space : U16; Id : U16) return U32 is (U32 (Space) * U16_Modulus + U32 (Id));
 
-   function Named (Attributes : Attribute_Row_Array; Space : Id_Space; Id : U16) return Boolean with
+   function Read (Attributes : Attribute_Row_Array; Space : Id_Space; Id : U16) return Boolean with
      Pre => Attributes'First = 0
    is
       Key : constant U32 := Key_Of (Id_Space'Pos (Space), Id);
@@ -39,7 +39,7 @@ package body Lw.Coverage is
          pragma Loop_Variant (Decreases => Hi - Lo);
          Mid := Lo + (Hi - Lo) / 2;
          if Key_Of (Attributes (Mid).Space, Attributes (Mid).Id) = Key then
-            return True;
+            return Attributes (Mid).Value > Value_Kind'Pos (Value_Number);
          elsif Key_Of (Attributes (Mid).Space, Attributes (Mid).Id) < Key then
             Lo := Mid + 1;
          else
@@ -47,9 +47,9 @@ package body Lw.Coverage is
          end if;
       end loop;
       return False;
-   end Named;
+   end Read;
 
-   function Unnamed_Payloads
+   function Unread_Payloads
      (Heaps : Heap_Array; Records : Record_Array; Attributes : Attribute_Row_Array; Head : Big) return Length
    with
      Pre => Heaps'First = 0 and then Records'First = 0 and then Attributes'First = 0 and then Head in Heaps'Range
@@ -61,12 +61,12 @@ package body Lw.Coverage is
    begin
       for K in Big (H.Records_First) .. Stop - 1 loop
          R := Records (K);
-         if R.Shape = Code (Counted) and then not Named (Attributes, Space_Of (R.Form), R.Id) then
+         if R.Shape = Code (Counted) and then not Read (Attributes, Space_Of (R.Form), R.Id) then
             Sum := Plus (Sum, Big (R.Extent));
          end if;
       end loop;
       return Sum;
-   end Unnamed_Payloads;
+   end Unread_Payloads;
 
    function Store_Sum
      (Store : Byte_Array; Where : Region_Map; Pools : Pool_Array; Types : Type_Array; T : Stored; Row : Big;
@@ -121,7 +121,7 @@ package body Lw.Coverage is
          if S.Body_Table = Code (T_Opaque) and then Head < Opaques'Length then
             Sum := Big (Opaques (Head).Content.Len);
          elsif S.Body_Table = Code (T_Heap) and then Head < Heaps'Length then
-            Sum := Plus (Big (Heaps (Head).Tail.Len), Big (Unnamed_Payloads (Heaps, Records, Attributes, Head)));
+            Sum := Plus (Big (Heaps (Head).Tail.Len), Big (Unread_Payloads (Heaps, Records, Attributes, Head)));
          elsif S.Body_Table = Code (T_Type_Pool) and then Head < Pools'Length then
             Sum := Pool_Undecoded (Pools, Types, Head);
          elsif S.Body_Table = Code (T_Heap_Types) and then Head < Heap_Types'Length then

@@ -6,7 +6,6 @@ with Lw;            use Lw;
 with Lw.Rows;       use Lw.Rows;
 with Lw.Table_Rows; use Lw.Table_Rows;
 with Lw.Encodings;
-with Lw.Heap_Format;
 with Lw.Utf8;
 with Lw.Imports;
 
@@ -23,9 +22,6 @@ package body Text_Laws is
    package Fonts is new Rows_Of (Font_Row, T_Font);
    package Versions is new Rows_Of (Version_Row, T_Version);
    package Objects is new Rows_Of (Object_Row, T_Object);
-   package Heaps is new Rows_Of (Heap_Row, T_Heap);
-   package Records is new Rows_Of (Record_Row, T_Record);
-   package Attributes is new Rows_Of (Attribute_Row, T_Attribute);
 
    Text_Field : constant := 14;
    Word_Bytes : constant := 4;
@@ -104,13 +100,10 @@ package body Text_Laws is
    Depth_Limit : constant := Table_Id'Pos (Table_Id'Last) + 1;
 
    Classed_Reach : array (Table_Id) of Boolean := [others => False];
-   Classed_Kind  : array (Attribute_Space .. Opcode_Space, U16) of Boolean := [others => [others => False]];
    Classed_Ready : Boolean := False;
 
-   procedure Ready_Classed (C : Context) is
+   procedure Ready_Classed is
       Changed : Boolean := True;
-      Na      : U32;
-      A       : constant Attributes.Row_Access := Attributes.Get (C, Na);
    begin
       while Changed loop
          Changed := False;
@@ -130,13 +123,6 @@ package body Text_Laws is
                end loop;
             end;
          end loop;
-      end loop;
-      for I in 0 .. Last (Na) loop
-         if A (I).Space <= Id_Space'Pos (Opcode_Space)
-           and then A (I).Value in Value_Kind'Pos (Value_Unknown) | Value_Kind'Pos (Value_Number)
-         then
-            Classed_Kind (Id_Space'Val (A (I).Space), A (I).Id) := True;
-         end if;
       end loop;
       Classed_Ready := True;
    end Ready_Classed;
@@ -176,32 +162,6 @@ package body Text_Laws is
       return Sum;
    end Stored_Classed;
 
-   function Record_Classed (C : Context; Heap : U32) return U64 is
-      use Lw.Heap_Format;
-      Nh, Nr : U32;
-      H      : constant Heaps.Row_Access := Heaps.Get (C, Nh);
-      R      : constant Records.Row_Access := Records.Get (C, Nr);
-      Sum    : U64 := 0;
-   begin
-      if Heap >= Nh then
-         return 0;
-      end if;
-      for K in U64 (H (Row_Index (Heap)).Records_First) + 1
-        .. U64'Min (U64 (H (Row_Index (Heap)).Records_First) + U64 (H (Row_Index (Heap)).Records_Count), U64 (Nr))
-      loop
-         declare
-            Rec : constant Record_Row := R (Row_Index (K - 1));
-         begin
-            if Rec.Shape = Code (Counted)
-              and then Classed_Kind ((if Has (Rec.Form, Opcode) then Opcode_Space else Attribute_Space), Rec.Id)
-            then
-               Sum := Sum + U64 (Rec.Extent);
-            end if;
-         end;
-      end loop;
-      return Sum;
-   end Record_Classed;
-
    function Open (D : Doc; Section : unsigned; Inner : access Doc) return Status with
      Import, Convention => C, External_Name => "lw_open";
 
@@ -213,8 +173,7 @@ package body Text_Laws is
       if S.Body_Table = Code (T_File) then
          Found := Inner_Classed (C, Section);
       elsif Natural (S.Body_Table) <= Table_Id'Pos (Table_Id'Last) then
-         Found := Stored_Classed (C.Document, Table_Id'Val (S.Body_Table), U64 (S.Head), 0)
-           + (if S.Body_Table = Code (T_Heap) then Record_Classed (C, S.Head) else 0);
+         Found := Stored_Classed (C.Document, Table_Id'Val (S.Body_Table), U64 (S.Head), 0);
       end if;
       return U64'Min (Found, U64 (V.Bytes) - U64 (V.Undecoded));
    end Section_Classed;
@@ -248,7 +207,7 @@ package body Text_Laws is
       Classed : U64;
    begin
       if not Classed_Ready then
-         Ready_Classed (C);
+         Ready_Classed;
       end if;
       for I in 0 .. Last (Nv) loop
          if V (I).Section < Ns then

@@ -125,29 +125,11 @@ fn storedClassed(doc: *const law.Doc, reach: *const Reach, table: u16, row: u32,
     return sum;
 }
 
-fn recordClassed(doc: *const law.Doc, heap: u32) u64 {
-    const heaps = law.rowsUntracked(doc, .heap);
-    if (heap >= heaps.len) return 0;
-    const records = law.rowsUntracked(doc, .record);
-    const attributes = law.catalogue(.attribute);
-    const h = heaps[heap];
-    const stop: usize = @intCast(@min(@as(u64, h.records_first) + h.records_count, records.len));
-    var sum: u64 = 0;
-    for (records[@min(h.records_first, stop)..stop]) |r| {
-        if (r.shape != law.c.LW_RECORD_BYTES) continue;
-        const at = law.attribute_row[law.idSpace(r)][r.id];
-        if (at == law.no_row) continue;
-        const kind = attributes[at].value;
-        if (kind == law.c.LW_VALUE_UNKNOWN or kind == law.c.LW_VALUE_NUMBER) sum += r.extent;
-    }
-    return sum;
-}
-
 fn sectionClassed(doc: *const law.Doc, reach: *const Reach, i: u32, s: rows.Section, x: rows.Coverage) u64 {
     const found = if (s.body_table == Table.file.id())
         innerClassed(doc, reach, i)
     else
-        storedClassed(doc, reach, s.body_table, s.body, 0) + if (s.body_table == Table.heap.id()) recordClassed(doc, s.body) else 0;
+        storedClassed(doc, reach, s.body_table, s.body, 0);
     return @min(found, x.bytes - x.undecoded);
 }
 
@@ -343,7 +325,7 @@ pub const laws = [_]law.Law{
     .{ .name = "coverage_per_section", .statement = "coverage has one row per section, in order, and no section has more undecoded bytes than bytes", .needs = &.{ .coverage, .section }, .check = coveragePerSection },
     .{ .name = "undecoded_by_tag", .statement = "the number of undecoded bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = undecodedByTag, .key = .fourcc, .pins = &.{
         .{ .key = "BDHP", .count = 2087604 },
-        .{ .key = "BDHb", .count = 12095 },
+        .{ .key = "BDHb", .count = 284665 },
         .{ .key = "BDTS", .count = 269 },
         .{ .key = "COUT", .count = 84 },
         .{ .key = "CPST", .count = 27 },
@@ -353,7 +335,7 @@ pub const laws = [_]law.Law{
         .{ .key = "DSTM", .count = 88290 },
         .{ .key = "DTHP", .count = 30744 },
         .{ .key = "FPHP", .count = 95732 },
-        .{ .key = "FPHb", .count = 7998 },
+        .{ .key = "FPHb", .count = 10630031 },
         .{ .key = "FPTD", .count = 2500 },
         .{ .key = "FPTS", .count = 3868 },
         .{ .key = "LIbd", .count = 3118 },
@@ -364,27 +346,25 @@ pub const laws = [_]law.Law{
         .{ .key = "PLM2", .count = 12436 },
         .{ .key = "RSID", .count = 4 },
         .{ .key = "STR ", .count = 21600 },
-        .{ .key = "UCRF", .count = 259926 },
+        .{ .key = "UCRF", .count = 439906 },
         .{ .key = "VCTP", .count = 32981 },
         .{ .key = "VICD", .count = 429180 },
         .{ .key = "VIMV", .count = 6906 },
-        .{ .key = "VINS", .count = 32128 },
+        .{ .key = "VINS", .count = 1416768 },
         .{ .key = "VITS", .count = 54 },
         .{ .key = "WEMF", .count = 446 },
     } },
     .{ .name = "classed_by_tag", .statement = "the number of classed bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .reads_layer = .stored, .check = classedByTag, .key = .fourcc, .pins = &.{
-        .{ .key = "BDHb", .count = 272570 },
         .{ .key = "BDPW", .count = 442080 },
         .{ .key = "CCSG", .count = 2224 },
         .{ .key = "DSIM", .count = 11920980 },
-        .{ .key = "FPHb", .count = 10622033 },
         .{ .key = "LVSR", .count = 299712 },
         .{ .key = "OBSG", .count = 4752 },
         .{ .key = "RTSG", .count = 162336 },
         .{ .key = "SCSR", .count = 58672 },
-        .{ .key = "UCRF", .count = 1415624 },
+        .{ .key = "UCRF", .count = 1235644 },
         .{ .key = "VICD", .count = 38592031 },
-        .{ .key = "VINS", .count = 6799818 },
+        .{ .key = "VINS", .count = 5415178 },
         .{ .key = "VITS", .count = 42246037 },
         .{ .key = "WEMF", .count = 994318 },
     } },
