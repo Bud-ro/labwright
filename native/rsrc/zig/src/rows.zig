@@ -3,6 +3,7 @@ pub const no_table: u16 = std.math.maxInt(u16);
 pub const no_field: u16 = std.math.maxInt(u16);
 
 const std = @import("std");
+const header = @import("c");
 
 pub const Status = enum(c_int) { ok, not_rsrc, too_large, out_of_memory, buffer_too_small, invalid_edit, no_file_inside };
 
@@ -204,6 +205,30 @@ pub const Table = enum(u16) {
         };
     }
 };
+
+fn HeaderRow(comptime t: Table) type {
+    return switch (t) {
+        .derived_word => header.lw_word,
+        .derived_text => header.lw_text,
+        .refnum_kind, .measure_flavour => header.lw_named_code,
+        .rule => header.lw_rule_info,
+        .@"enum" => header.lw_enum_value,
+        else => @field(header, "lw_" ++ @tagName(t)),
+    };
+}
+
+comptime {
+    for (0..Table.count) |i| {
+        const t: Table = @fromBackingInt(i);
+        const R = t.Row();
+        const H = HeaderRow(t);
+        if (@sizeOf(R) != @sizeOf(H)) @compileError(@typeName(R) ++ " is not the size of " ++ @typeName(H));
+        for (@typeInfo(R).@"struct".field_names) |name| {
+            if (!@hasField(H, name) or @offsetOf(R, name) != @offsetOf(H, name) or @sizeOf(@FieldType(R, name)) != @sizeOf(@FieldType(H, name)))
+                @compileError(@typeName(R) ++ "." ++ name ++ " is not where " ++ @typeName(H) ++ " holds it");
+        }
+    }
+}
 
 pub const Span = extern struct {
     at: u32 = 0,

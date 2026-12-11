@@ -397,7 +397,7 @@
 #define coverage_FIELDS(F, N, R, E, P) \
   F(lw_coverage, section, LW_ROW, 0, LW_T_SECTION, "the section") \
   F(lw_coverage, bytes, LW_U32, 0, LW_NO_TABLE, "the length of its body, inflated") \
-  F(lw_coverage, undecoded, LW_U32, 0, LW_NO_TABLE, "how many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE")
+  F(lw_coverage, undecoded, LW_U32, 0, LW_NO_TABLE, "how many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER")
 
 #define object_text_FIELDS(F, N, R, E, P) \
   F(lw_object_text, object, LW_ROW, 0, LW_T_OBJECT, "the object the text belongs to, after the rules that hand a text to the object it describes") \

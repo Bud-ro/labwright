@@ -28,10 +28,10 @@ pub fn build(b: *std.Build) void {
     b.installFile("../include/labwright_rsrc.h", "include/labwright_rsrc.h");
     b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.dependency("libdeflate", .{}).path("libdeflate.h"), .header, "libdeflate.h").step);
     const laws_optimize = b.option(std.builtin.OptimizeMode, "laws-optimize", "How the corpus laws and the library under them are compiled (default fast)") orelse .fast;
-    const header = b.addTranslateC(.{ .root_source_file = b.path("../include/labwright_rsrc.h"), .target = target, .optimize = laws_optimize });
     const laws_module = b.createModule(.{ .root_source_file = b.path("src/laws/main.zig"), .target = target, .optimize = laws_optimize, .link_libc = true });
-    laws_module.addImport("labwright_rsrc", library(b, target, laws_optimize));
-    laws_module.addImport("c", header.createModule());
+    const laws_library = library(b, target, laws_optimize);
+    laws_module.addImport("labwright_rsrc", laws_library);
+    laws_module.addImport("c", laws_library.import_table.get("c").?);
     const laws = b.addExecutable(.{ .name = "laws", .root_module = laws_module });
     const run_laws = b.addRunArtifact(laws);
     run_laws.addPassthruArgs();
@@ -50,6 +50,7 @@ fn library(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builti
         .pic = true,
     });
     module.addIncludePath(b.path("../include"));
+    module.addImport("c", b.addTranslateC(.{ .root_source_file = b.path("../include/labwright_rsrc.h"), .target = target, .optimize = optimize }).createModule());
     module.addCSourceFile(.{ .file = b.path("../schema/labwright_rsrc_schema.c"), .flags = &.{ "-std=c11", "-Wall", "-Wextra", "-Werror", "-DLW_BUILD" } });
     module.addCSourceFiles(.{
         .root = b.dependency("libdeflate", .{}).path("lib"),

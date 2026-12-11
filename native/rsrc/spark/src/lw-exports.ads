@@ -32,6 +32,17 @@ is
    subtype All_Faults is Fault_Table (0 .. Last);
    subtype All_C_Heaps is C_Heap_Row_Array (0 .. Last);
 
+   Row_Range_Code : constant U32 := Rule'Pos (Row_Range) with
+     Export, Convention => C, External_Name => "lw_spark_rule_row_range";
+   Span_Range_Code : constant U32 := Rule'Pos (Span_Range) with
+     Export, Convention => C, External_Name => "lw_spark_rule_span_range";
+   Table_Code_Code : constant U32 := Rule'Pos (Table_Code) with
+     Export, Convention => C, External_Name => "lw_spark_rule_table_code";
+   Heap_Too_Short_Code : constant U32 := Fault_Reason'Pos (Heap_Too_Short) with
+     Export, Convention => C, External_Name => "lw_spark_reason_heap_too_short";
+   Nested_File_Refused_Code : constant U32 := Fault_Reason'Pos (Nested_File_Refused) with
+     Export, Convention => C, External_Name => "lw_spark_reason_nested_file_refused";
+
    function Counted (Count : U64) return Boolean is (Count <= U32_Last);
 
    function Last_Of (Count : U64) return Big is (Big (Count) - 1) with

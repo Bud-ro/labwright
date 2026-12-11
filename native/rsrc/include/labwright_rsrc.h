@@ -1773,7 +1773,7 @@ typedef struct lw_coverage {
   uint32_t bytes;           /* the length of its body, inflated */
   uint32_t undecoded;       /* how many of those the library stores without understanding: fields of type
                                LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of
-                               LW_T_ATTRIBUTE */
+                               LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER */
 } lw_coverage;
 
 typedef enum lw_object_text_kind {

@@ -146,7 +146,7 @@ fn storedSum(doc: *const Doc, reach: *const Reach, table: u16, row: u32, depth: 
 
 const payload_id_limit = 0x400;
 
-const named: [2][payload_id_limit]bool = blk: {
+const read: [2][payload_id_limit]bool = blk: {
     var t: [2][payload_id_limit]bool = .{ @splat(false), @splat(false) };
     for (heap_catalogue.attribute_entries) |e| {
         const space: heap_catalogue.Space = @fromBackingInt(e.row.space);
@@ -156,12 +156,13 @@ const named: [2][payload_id_limit]bool = blk: {
             else => continue,
         };
         if (e.row.id >= payload_id_limit) @compileError("an attribute id passes the payload table");
-        t[at][e.row.id] = true;
+        const value: heap_catalogue.ValueKind = @fromBackingInt(e.row.value);
+        t[at][e.row.id] = value != .unknown and value != .number;
     }
     break :blk t;
 };
 
-fn unnamedPayloads(doc: *const Doc, heap: u32) u64 {
+fn unreadPayloads(doc: *const Doc, heap: u32) u64 {
     const heaps = doc.get(.heap);
     if (heap >= heaps.len) return 0;
     const h = heaps[heap];
@@ -171,7 +172,7 @@ fn unnamedPayloads(doc: *const Doc, heap: u32) u64 {
     for (records[@min(h.records_first, stop)..stop]) |r| {
         if (r.shape != @backingInt(rows.Shape.bytes)) continue;
         const form: rows.Form = @bitCast(r.form);
-        if (r.id >= payload_id_limit or !named[@intFromBool(form.opcode)][r.id]) sum += r.extent;
+        if (r.id >= payload_id_limit or !read[@intFromBool(form.opcode)][r.id]) sum += r.extent;
     }
     return sum;
 }
@@ -182,7 +183,7 @@ pub fn coverage(doc: *const Doc, lengths: []const u32, comptime inner: fn (*cons
     const out = try gpa.alloc(rows.Coverage, sections.len);
     for (sections, out, lengths, 0..) |s, *o, len, r| {
         const stored = if (s.body_table == Table.file.id()) inner(doc, @intCast(r)) else storedSum(doc, &reach, s.body_table, s.body, 0);
-        const records = if (s.body_table == Table.heap.id()) unnamedPayloads(doc, s.body) else 0;
+        const records = if (s.body_table == Table.heap.id()) unreadPayloads(doc, s.body) else 0;
         o.* = .{ .section = @intCast(r), .bytes = len, .undecoded = @intCast(@min(stored + records, len)) };
     }
     return out;
