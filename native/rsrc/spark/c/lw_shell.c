@@ -22,11 +22,6 @@ enum { CONTAINER_WORD_ARRAYS = 10, FILE_RULES = 5, FRAME_FIELDS = 6 };
 #define TAG_BDHB 0x42444862u
 #define TAG_FPHB 0x46504862u
 
-typedef struct lw_heap_row {
-  uint32_t section, records_first, records_count;
-  lw_span tail;
-} lw_heap_row;
-
 extern const uint32_t lw_spark_rule_row_range, lw_spark_rule_span_range, lw_spark_rule_table_code;
 extern const uint32_t lw_spark_reason_heap_too_short, lw_spark_reason_nested_file_refused;
 
