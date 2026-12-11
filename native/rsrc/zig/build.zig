@@ -18,9 +18,8 @@ comptime {
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-    const verify = b.option(bool, "verify-decode", "Re-encode every decoded section at parse and keep it opaque unless the bytes match (default on)") orelse true;
-    const static = b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .static, .root_module = library(b, target, optimize, verify) });
-    const shared = b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .dynamic, .root_module = library(b, target, optimize, verify) });
+    const static = b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .static, .root_module = library(b, target, optimize) });
+    const shared = b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .dynamic, .root_module = library(b, target, optimize) });
     static.bundle_compiler_rt = true;
     static.bundle_ubsan_rt = true;
     if (target.result.ofmt == .elf) shared.setVersionScript(b.path("exports.map"));
@@ -31,18 +30,18 @@ pub fn build(b: *std.Build) void {
     const laws_optimize = b.option(std.builtin.OptimizeMode, "laws-optimize", "How the corpus laws and the library under them are compiled (default fast)") orelse .fast;
     const header = b.addTranslateC(.{ .root_source_file = b.path("../include/labwright_rsrc.h"), .target = target, .optimize = laws_optimize });
     const laws_module = b.createModule(.{ .root_source_file = b.path("src/laws/main.zig"), .target = target, .optimize = laws_optimize, .link_libc = true });
-    laws_module.addImport("labwright_rsrc", library(b, target, laws_optimize, verify));
+    laws_module.addImport("labwright_rsrc", library(b, target, laws_optimize));
     laws_module.addImport("c", header.createModule());
     const laws = b.addExecutable(.{ .name = "laws", .root_module = laws_module });
     const run_laws = b.addRunArtifact(laws);
     run_laws.addPassthruArgs();
     b.step("laws", "Hold a directory of files to the corpus laws: zig build laws -- CORPUS_DIR").dependOn(&run_laws.step);
     b.step("laws-exe", "Build the corpus laws alone").dependOn(&b.addInstallArtifact(laws, .{}).step);
-    const tests = b.addTest(.{ .root_module = library(b, target, optimize, true) });
+    const tests = b.addTest(.{ .root_module = library(b, target, optimize) });
     b.step("test", "Run the unit tests").dependOn(&b.addRunArtifact(tests).step);
 }
 
-fn library(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, verify: bool) *std.Build.Module {
+fn library(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
     const module = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
@@ -57,8 +56,5 @@ fn library(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builti
         .files = &.{ "deflate_compress.c", "deflate_decompress.c", "zlib_compress.c", "zlib_decompress.c", "adler32.c", "crc32.c", "utils.c", "x86/cpu_features.c", "arm/cpu_features.c" },
         .flags = &.{"-fvisibility=hidden"},
     });
-    const options = b.addOptions();
-    options.addOption(bool, "verify_decode", verify);
-    module.addOptions("build_options", options);
     return module;
 }
