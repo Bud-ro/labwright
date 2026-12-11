@@ -17,7 +17,6 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwStanding,
         LwObjectFlags,
         LwObjectTextKind,
-        LwRouteFidelity,
         LwStructureKind,
         LwTerminalRole,
         LwTypeCodes,
@@ -2550,7 +2549,7 @@ class BdDiagramPainter extends CustomPainter {
       return;
     }
     final leg = legs.single;
-    final stub = wire.fidelity == LwRouteFidelity.stub;
+    final stub = wire.stubbed;
     final (head, tail) = stub
         ? _legEnds(wire, leg)
         : (wire.ends.first, wire.ends.last);
@@ -2675,9 +2674,7 @@ class BdDiagramPainter extends CustomPainter {
       if (segment.fromJunction != LwJunction.none) junctions.add(from);
       if (segment.toJunction != LwJunction.none) junctions.add(to);
     }
-    if (wire.fidelity == LwRouteFidelity.stub &&
-        legs.length == 1 &&
-        legs.single.length == 2) {
+    if (wire.stubbed && legs.length == 1 && legs.single.length == 2) {
       final leg = legs.single;
       final across = _stubAcrossArt(wire, leg);
       if (across != null) {
@@ -2685,7 +2682,7 @@ class BdDiagramPainter extends CustomPainter {
         if (wire.ends.any((e) => e.behind) && _reversed(leg)) legs.clear();
       }
     }
-    if (wire.fidelity != LwRouteFidelity.stub) {
+    if (!wire.stubbed) {
       legs.removeWhere((leg) => leg.every((p) => p == leg.first));
     }
     if (junctions.isEmpty) _meetArt(wire, legs);

@@ -21,6 +21,7 @@ package body Node_Laws is
    Node_Border : constant := 7;
 
    Route_None : constant := 0;
+   Route_Stub : constant := 3;
    End_None   : constant := 0;
    Wire_Type_Known : constant := 1;
    Min_Wire_Depth : constant := 1;
@@ -134,7 +135,9 @@ package body Node_Laws is
       X          : Wire_End_Row;
    begin
       for I in 0 .. Last (Nw) loop
-         if (W (I).Fidelity = Route_None) /= (W (I).Segments_Count = 0) then
+         if (W (I).Fidelity = Route_None and then W (I).Segments_Count /= 0)
+           or else (W (I).Fidelity = Route_Stub and then W (I).Segments_Count = 0)
+         then
             Fail (C, T_Wire, U32 (I), "fidelity " & Img (U64 (W (I).Fidelity)) & " with "
                   & Img (U64 (W (I).Segments_Count)) & " segments");
          end if;
@@ -244,11 +247,11 @@ package body Node_Laws is
        Statement => S ("every wire end names its wire, an object of its oid and a terminal of a node on that object, and a wire's source is one of its ends"),
        Needs => Tables ([T_Wire, T_Wire_End, T_Terminal, T_Object]), Check => Wire_Ends_Owned'Access, others => <>),
       (Name => S ("wire_segments_placed"),
-       Statement => S ("a wire has segments exactly when it has a route, every segment is horizontal or vertical, and an end's drawn point is a segment of its own wire, which every placed end has"),
+       Statement => S ("a wire with no route has no segments and a stubbed wire has some, every segment is horizontal or vertical, and an end's drawn point is a segment of its own wire, which every placed end has"),
        Needs => Tables ([T_Wire, T_Wire_End, T_Wire_Segment]), Check => Wire_Segments_Placed'Access, others => <>),
       (Name => S ("wire_fidelities"), Statement => S ("the number of wires of each route fidelity equals the pinned table"),
        Needs => Tables ([T_Wire]), Check => Wire_Fidelities'Access, Key => Enum_Key, Key_Enum => S ("lw_route_fidelity"),
-       Pins => S ("route_none=24985;route_walked=174210;route_closed=276777;route_stub=5289"), others => <>),
+       Pins => S ("route_none=23033;route_walked=176357;route_closed=277971;route_stub=3900"), others => <>),
       (Name => S ("wire_end_placements"),
        Statement => S ("the number of wire ends of each placement equals the pinned table"), Needs => Tables ([T_Wire_End]),
        Check => Wire_End_Placements'Access, Key => Enum_Key, Key_Enum => S ("lw_end_placement"),

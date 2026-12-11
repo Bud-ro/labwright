@@ -1456,6 +1456,8 @@ typedef enum lw_wire_known {
                                `type` is one reading among several */
 } lw_wire_known;
 
+/* How the route in the file was placed. A placed route that lies wholly under drawn nodes keeps its
+ * fidelity, and its segments are then only the stub legs that show beside those nodes, or none. */
 typedef enum lw_route_fidelity {
   LW_ROUTE_NONE,            /* no segments: only the ends are known */
   LW_ROUTE_WALKED,          /* placed from one end; the far end was not checked */

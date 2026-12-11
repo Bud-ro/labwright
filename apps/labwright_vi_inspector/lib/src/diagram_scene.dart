@@ -249,6 +249,12 @@ final class SceneWire {
   final SceneType? netType;
   final int netCarries;
   final LwNetFlags netFlags;
+
+  bool get stubbed => ends.any(
+    (e) =>
+        e.placed == LwEndPlacement.stubStraight ||
+        e.placed == LwEndPlacement.stubBent,
+  );
 }
 
 final class SceneMark {

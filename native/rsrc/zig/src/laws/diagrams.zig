@@ -43,7 +43,7 @@ fn wireSegmentsPlaced(ctx: *Ctx) void {
     const e = ctx.rows(.wire_end);
     const s = ctx.rows(.wire_segment);
     for (ctx.rows(.wire), 0..) |w, i| {
-        if ((w.fidelity == c.LW_ROUTE_NONE) != (w.segments_count == 0)) ctx.fail(.wire, @intCast(i), "fidelity {d} with {d} segments", .{ w.fidelity, w.segments_count });
+        if ((w.fidelity == c.LW_ROUTE_NONE and w.segments_count != 0) or (w.fidelity == c.LW_ROUTE_STUB and w.segments_count == 0)) ctx.fail(.wire, @intCast(i), "fidelity {d} with {d} segments", .{ w.fidelity, w.segments_count });
         for (s[w.segments_first..][0..w.segments_count], 0..) |g, k| {
             if (g.from[0] != g.to[0] and g.from[1] != g.to[1]) ctx.fail(.wire_segment, @intCast(w.segments_first + k), "runs from {d},{d} to {d},{d}", .{ g.from[0], g.from[1], g.to[0], g.to[1] });
         }
@@ -589,15 +589,15 @@ pub const laws = [_]law.Law{
     } },
     .{ .name = "node_terminals_owned", .statement = "the terminals are the nodes' runs back to back, each naming its node and its place", .needs = &.{ .node, .terminal }, .check = nodeTerminalsOwned },
     .{ .name = "wire_ends_owned", .statement = "every wire end names its wire, an object of its oid and a terminal of a node on that object, and a wire's source is one of its ends", .needs = &.{ .wire, .wire_end, .terminal, .object }, .check = wireEndsOwned },
-    .{ .name = "wire_segments_placed", .statement = "a wire has segments exactly when it has a route, every segment is horizontal or vertical, and an end's drawn point is a segment of its own wire, which every placed end has", .needs = &.{ .wire, .wire_end, .wire_segment }, .check = wireSegmentsPlaced },
+    .{ .name = "wire_segments_placed", .statement = "a wire with no route has no segments and a stubbed wire has some, every segment is horizontal or vertical, and an end's drawn point is a segment of its own wire, which every placed end has", .needs = &.{ .wire, .wire_end, .wire_segment }, .check = wireSegmentsPlaced },
     .{ .name = "constant_bodies_beside_labels", .statement = "an object under a constant whose shown label lies inside its bounds is drawn at a rectangle that with that label spans exactly those bounds; the number of such objects equals the pinned count", .needs = &.{ .object, .label, .draw }, .check = constantBodiesBesideLabels, .key = .hex, .pins = &.{
         .{ .key = "0x0", .count = 4352 },
     } },
     .{ .name = "wire_fidelities", .statement = "the number of wires of each route fidelity equals the pinned table", .needs = &.{.wire}, .check = wireFidelities, .key = .enumeration, .key_enum = "lw_route_fidelity", .pins = &.{
-        .{ .key = "route_none", .count = 24985 },
-        .{ .key = "route_walked", .count = 174210 },
-        .{ .key = "route_closed", .count = 276777 },
-        .{ .key = "route_stub", .count = 5289 },
+        .{ .key = "route_none", .count = 23033 },
+        .{ .key = "route_walked", .count = 176357 },
+        .{ .key = "route_closed", .count = 277971 },
+        .{ .key = "route_stub", .count = 3900 },
     } },
     .{ .name = "wire_end_placements", .statement = "the number of wire ends of each placement equals the pinned table", .needs = &.{.wire_end}, .check = wireEndPlacements, .key = .enumeration, .key_enum = "lw_end_placement", .pins = &.{
         .{ .key = "end_none", .count = 99522 },

@@ -1091,7 +1091,7 @@ package body Lw.Place is
          end loop;
       end Emit;
 
-      procedure Points_Wire (P : in out Placer; W : Wire_Row; Pth : Path; Stub_Eligible : in out Boolean) with
+      procedure Points_Wire (P : in out Placer; W : Wire_Row; Pth : Path; Hidden : out Boolean) with
         Pre => Ctx
       is
          Sink : Maybe_Rect;
@@ -1123,11 +1123,10 @@ package body Lw.Place is
             Trim_To_Furniture (P, W, True);
             Trim_To_Furniture (P, W, False);
          end if;
+         Hidden := P.N_Pts >= 2 and then Under_Sink (P, W);
          if P.N_Pts >= 2 then
-            if not Under_Sink (P, W) then
+            if not Hidden then
                Leg_Points (P);
-            else
-               Stub_Eligible := True;
             end if;
          elsif P.N_Pts = 1 then
             Leg_Points (P);
@@ -1175,6 +1174,7 @@ package body Lw.Place is
       Current_Range : U32 := None;
       Range_Of_W    : U32;
       Stub_Eligible : Boolean;
+      Hidden        : Boolean;
       Stub          : Boolean;
       Pth           : Path;
       W             : Wire_Row;
@@ -1196,7 +1196,7 @@ package body Lw.Place is
          P := Blank_Placer;
          Tips_At (P, 0, (if W.Ends_Count = 0 then 0 else Big (W.Ends_Count) - 1), Route_Placed);
          W.Segments_First := U32 (Made);
-         Stub_Eligible := Pth.Kind = No_Path;
+         Hidden := False;
          case Pth.Kind is
             when Tree_Path =>
                if not (Pth.Head_Walk and then Pth.Patched) then
@@ -1210,11 +1210,12 @@ package body Lw.Place is
                   end loop;
                end if;
             when Points_Path =>
-               Points_Wire (P, W, Pth, Stub_Eligible);
+               Points_Wire (P, W, Pth, Hidden);
             when No_Path =>
                null;
          end case;
          Stub := False;
+         Stub_Eligible := Pth.Kind = No_Path or else Hidden;
          if Stub_Eligible and then not Pth.Source_Patched and then P.N_Starts = 0 then
             Stubs (P, W, Pth, Stub);
          end if;
@@ -1223,10 +1224,12 @@ package body Lw.Place is
             return;
          end if;
          W.Segments_Count := U32 (Made) - W.Segments_First;
-         if Stub then
-            W.Fidelity := Code (Lw.Wire_Work.Stub);
-         elsif W.Segments_Count = 0 then
-            W.Fidelity := Code (No_Fidelity);
+         if not Hidden then
+            if Stub then
+               W.Fidelity := Code (Lw.Wire_Work.Stub);
+            elsif W.Segments_Count = 0 then
+               W.Fidelity := Code (No_Fidelity);
+            end if;
          end if;
          Wires (I) := W;
          Record_Tips (P, W, Pth);

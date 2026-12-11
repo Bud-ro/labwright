@@ -664,6 +664,7 @@ pub fn finish(c: *const Ctx, x: *const attach.Index, w: *wires.Out, drawn: []con
         wire.segments_first = @intCast(w.segments.items.len);
         const nodes = w.nodes.items[path.first..][0..path.count];
         var stub_eligible = path.kind == .none;
+        var hidden = false;
         switch (path.kind) {
             .tree => if (!(path.head_walk and path.patched)) {
                 for (nodes) |n| {
@@ -689,7 +690,8 @@ pub fn finish(c: *const Ctx, x: *const attach.Index, w: *wires.Out, drawn: []con
                     p.trimToFurniture(wire.*, false);
                 }
                 if (p.pts.items.len >= 2) {
-                    if (!p.underSink(wire.*)) try p.leg(p.pts.items) else stub_eligible = true;
+                    hidden = p.underSink(wire.*);
+                    if (hidden) stub_eligible = true else try p.leg(p.pts.items);
                 } else if (p.pts.items.len == 1) try p.leg(p.pts.items);
             },
             .none => {},
@@ -711,7 +713,9 @@ pub fn finish(c: *const Ctx, x: *const attach.Index, w: *wires.Out, drawn: []con
         }
         try p.emit(&w.segments, if (path.kind == .tree) shapes.items else null);
         wire.segments_count = @as(u32, @intCast(w.segments.items.len)) - wire.segments_first;
-        if (stub) wire.fidelity = @backingInt(wires.Fidelity.stub) else if (wire.segments_count == 0) wire.fidelity = @backingInt(wires.Fidelity.none);
+        if (!hidden) {
+            if (stub) wire.fidelity = @backingInt(wires.Fidelity.stub) else if (wire.segments_count == 0) wire.fidelity = @backingInt(wires.Fidelity.none);
+        }
         p.record(wire.*, if (path.kind == .tree) nodes else null);
     }
 }
