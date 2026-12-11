@@ -46,6 +46,7 @@ final class LvIniFile {
   }
   static final _section = RegExp(r'^\[(.*)\]$');
   static final _entry = RegExp(r'^(.+?)( = |=)"([^"]*)"$');
+  static final _continuation = RegExp(r'^ Line\d{4}$');
   static LvIniLine _line(String line) {
     if (line.isEmpty) return const LvIniBlank();
     if (_section.firstMatch(line) case final m?) return LvIniSection(m[1]!);
@@ -67,7 +68,7 @@ final class LvIniFile {
           current = name;
         case LvIniEntry(key: final k, :final value) when current == section:
           if (k == key) return value;
-          if (k.startsWith('$key Line') && k.length == key.length + 9) parts.add(value);
+          if (k.startsWith(key) && _continuation.hasMatch(k.substring(key.length))) parts.add(value);
         default:
       }
     }
