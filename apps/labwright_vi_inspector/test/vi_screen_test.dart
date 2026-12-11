@@ -34,7 +34,7 @@ void main() {
     );
 
     await tester.tap(find.byKey(const Key('demo')));
-    await tester.pump();
+    await pumpUntilFound(tester, find.text('demo.vi'));
     expect(find.text('demo.vi'), findsWidgets);
     expect(find.text('Block diagram (logic)'), findsOneWidget);
     expect(find.text('BDHb'), findsWidgets);
@@ -46,7 +46,7 @@ void main() {
   ) async {
     await _pump(tester, ViInspectorScreen());
     await tester.tap(find.byKey(const Key('demo')));
-    await tester.pump();
+    await pumpUntilFound(tester, find.text('Coverage'));
     await tester.tap(find.text('Coverage'));
     await tester.pumpAndSettle();
     expect(find.text('Decoded coverage'), findsOneWidget);
@@ -125,7 +125,7 @@ void main() {
     expect(find.text('inner.vi'), findsOneWidget);
 
     await tester.tap(find.text('inner.vi'));
-    await tester.pump();
+    await pumpUntilFound(tester, find.text('NestedDemo.vi'));
     expect(find.text('NestedDemo.vi'), findsWidgets);
   });
 
@@ -154,7 +154,7 @@ void main() {
         );
 
     drop(snippetPath);
-    await tester.pump();
+    await pumpUntilFound(tester, find.text('Oracle'));
     expect(find.text('demo.vi'), findsWidgets);
     expect(find.text('Oracle'), findsOneWidget);
     expect(
@@ -166,7 +166,7 @@ void main() {
     );
 
     drop(plainPath);
-    await tester.pump();
+    await pumpUntilFound(tester, find.textContaining('no embedded VI'));
     expect(find.textContaining('no embedded VI'), findsOneWidget);
   });
 
@@ -196,7 +196,7 @@ void main() {
         );
 
     drop(paths[0]);
-    await tester.pump();
+    await pumpUntilFound(tester, find.text('first.vi'));
     for (final (tab, view) in [
       ('Front Panel', find.byType(FrontPanelView)),
       ('Block Diagram', find.byType(ViDiagramView)),
@@ -207,6 +207,7 @@ void main() {
       await tester.pumpAndSettle();
       final before = tester.state(view);
       drop(paths[1]);
+      await pumpUntilFound(tester, find.text('second.vi'));
       await tester.pumpAndSettle();
       expect(
         identical(before, tester.state(view)),
@@ -214,6 +215,7 @@ void main() {
         reason: '$tab kept its state across a drop',
       );
       drop(paths[2]);
+      await pumpUntilFound(tester, find.text('third.vi'));
       await tester.pumpAndSettle();
     }
   });

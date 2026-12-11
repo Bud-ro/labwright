@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 import 'rsrc_facts.dart';
@@ -18,10 +16,14 @@ class TagComponent {
 }
 
 class EmbeddedFile {
-  const EmbeddedFile({required this.name, required this.sizeBytes, this.bytes});
+  const EmbeddedFile({
+    required this.name,
+    required this.sizeBytes,
+    required this.section,
+  });
   final String? name;
   final int sizeBytes;
-  final Uint8List Function()? bytes;
+  final int section;
 }
 
 class ViOverview {
@@ -64,11 +66,7 @@ class ViOverview {
             ? fileNameOf(inner)
             : doc.text(doc.sections.name(s));
         embedded.add(
-          EmbeddedFile(
-            name: name,
-            sizeBytes: inner.extents.len(0),
-            bytes: inner.emit,
-          ),
+          EmbeddedFile(name: name, sizeBytes: inner.extents.len(0), section: s),
         );
       }
     }
