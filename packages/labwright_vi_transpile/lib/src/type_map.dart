@@ -114,8 +114,8 @@ const Map<LwTypeCode, String> kUnmappedTypeCodes = {
   LwTypeCode.unitComplexSgl: 'physical-unit complex float; the unit exponent vector is not decoded',
   LwTypeCode.unitComplexDbl: 'physical-unit complex float; the unit exponent vector is not decoded',
   LwTypeCode.unitComplexExt: 'physical-unit complex float; the unit exponent vector is not decoded',
-  LwTypeCode.set: 'uncatalogued type code adjacent to refnum (0x70); its descriptor interior is not decoded',
-  LwTypeCode.map: 'uncatalogued type code adjacent to refnum (0x70); its descriptor interior is not decoded',
+  LwTypeCode.set: 'set of one element type; its values are not decoded',
+  LwTypeCode.map: 'map of a key type and a value type; its values are not decoded',
 };
 
 const String kRefnumSubtypeNote = 'refnum reference class is not decoded; all refnums share one opaque handle';

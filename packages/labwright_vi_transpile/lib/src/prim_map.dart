@@ -175,7 +175,7 @@ enum LvNodeClass {
   };
 }
 
-const int kLvRotatePrimResId = 1082;
+const PrimOp kLvRotatePrimOp = PrimOp.rotate;
 
 final Map<PrimOp, LvLowering> kLvPrimOpLowerings = {
   PrimOp.exclusiveOr: (call) => _binaryCommutative(call, '^'),
@@ -248,13 +248,13 @@ final Map<LvNodeClass, LvLowering> kLvNodeClassLowerings = {
   LvNodeClass.initializeArray: _initializeArray,
 };
 
-final Map<int, LvLowering> kLvPrimResIdLowerings = {kLvRotatePrimResId: _rotate};
+final Map<PrimOp, LvLowering> kLvPrimResIdLowerings = {kLvRotatePrimOp: _rotate};
 
 final Set<PrimOp> kLvMappedPrimOps = kLvPrimOpLowerings.keys.toSet();
 
 LvLowering? lvPrimRule({PrimOp? op, required int classCode, int? primResId}) {
-  if (op != null) return kLvPrimOpLowerings[op];
-  return kLvNodeClassLowerings[LvNodeClass.ofCode(classCode)] ?? kLvPrimResIdLowerings[primResId];
+  if (op != null) return kLvPrimOpLowerings[op] ?? kLvPrimResIdLowerings[op];
+  return kLvNodeClassLowerings[LvNodeClass.ofCode(classCode)];
 }
 
 bool lvPrimHasRule({PrimOp? op, required int classCode, int? primResId}) =>
@@ -309,6 +309,16 @@ const int kLvByNameUnbundlesBit = 0x10000;
 
 String lvPrimUnmappedReason(LvPrimCall call) {
   if (call.op case final op?) {
+    if (kLvPrimResIdLowerings.containsKey(op)) {
+      return 'primitive ${op.opName} (primResID ${op.id}) has no corpus label; what it computes is '
+          'established for the shapes a published test vector exercises '
+          '(see kLvPrimResIdLowerings), and this node is outside them '
+          '(${call.inputs.length} wired inputs, ${call.outputs.length} of '
+          '${call.outputPorts.length} outputs consumed, terminal types '
+          '${[
+            for (final terminal in [...call.inputs, ...call.outputs]) terminal.type.dartType ?? '?',
+          ].join('/')})';
+    }
     final depths = {
       for (final terminal in [...call.inputs, ...call.outputs]) terminal.type.dims,
     };
@@ -378,16 +388,6 @@ String lvPrimUnmappedReason(LvPrimCall call) {
         'terminal is which argument is not established from the terminal records';
   }
   if (call.primResId case final id?) {
-    if (kLvPrimResIdLowerings.containsKey(id)) {
-      return 'primResID $id is not named anywhere in the corpus; what it computes is '
-          'established for the shapes a published test vector exercises '
-          '(see kLvPrimResIdLowerings), and this node is outside them '
-          '(${call.inputs.length} wired inputs, ${call.outputs.length} of '
-          '${call.outputPorts.length} outputs consumed, terminal types '
-          '${[
-            for (final terminal in [...call.inputs, ...call.outputs]) terminal.type.dartType ?? '?',
-          ].join('/')})';
-    }
     return 'primResID $id on node class 0x${call.classCode.toRadixString(16)} is '
         'not named anywhere in the corpus, so the operation it performs is not decoded';
   }
@@ -1042,7 +1042,7 @@ String _interpolated(String? expression) =>
     RegExp(r'^[A-Za-z_]\w*$').hasMatch(expression!) ? '\$$expression' : '\${$expression}';
 
 List<String>? _elementwise(LvPrimCall call) {
-  if (call.op == null && !kLvPrimResIdLowerings.containsKey(call.primResId)) return null;
+  if (call.op == null) return null;
   if (call.op == PrimOp.typeCast || call.inputs.isEmpty) return null;
   final terminals = [...call.inputs, ...call.outputs];
   if (terminals.any((terminal) => terminal.type.dims != 1)) return null;

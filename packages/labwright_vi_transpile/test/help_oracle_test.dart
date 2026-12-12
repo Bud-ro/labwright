@@ -210,6 +210,22 @@ const Set<String> kHelpOracleUncorroborated = {
   'VISA Close',
   'VISA Clear',
   'VISA Lock',
+  'Reciprocal',
+  'Negate',
+  'Round Toward +Infinity',
+  'Rotate',
+  'Split Number',
+  'Join Numbers',
+  'Interpolate 1D Array',
+  'Rotate 1D Array',
+  'VISA Read',
+  'Unflatten From XML',
+  'Flatten To XML',
+  'Insert Menu Items',
+  'Release Notifier',
+  'Dequeue Element',
+  'Enqueue Element At Opposite End',
+  'RT FIFO Write',
 };
 
 void main() {

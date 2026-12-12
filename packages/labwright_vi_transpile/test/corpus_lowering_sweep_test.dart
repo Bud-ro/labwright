@@ -84,7 +84,7 @@ const Map<String, int> kCorpusInPlaceElement = {
 };
 
 const Map<String, int> kSnippetPrimReviewList = {
-  'primResID 1171 (name not decoded)': 11,
+  'Join Numbers (primResID 1171)': 11,
   'node class 0x105': 16,
   'node class 0x6a': 12,
   'Scan Value (primResID 1534)': 11,
