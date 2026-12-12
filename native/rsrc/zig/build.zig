@@ -38,7 +38,14 @@ pub fn build(b: *std.Build) void {
     b.step("laws", "Hold a directory of files to the corpus laws: zig build laws -- CORPUS_DIR").dependOn(&run_laws.step);
     b.step("laws-exe", "Build the corpus laws alone").dependOn(&b.addInstallArtifact(laws, .{}).step);
     const tests = b.addTest(.{ .root_module = library(b, target, optimize) });
-    b.step("test", "Run the unit tests").dependOn(&b.addRunArtifact(tests).step);
+    const api = b.addExecutable(.{ .name = "api", .root_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true }) });
+    api.root_module.addCSourceFile(.{ .file = b.path("../conformance/api.c"), .flags = &.{ "-std=c11", "-Wall", "-Wextra", "-Werror" } });
+    api.root_module.addIncludePath(b.path("../include"));
+    api.root_module.addIncludePath(b.dependency("libdeflate", .{}).path("."));
+    api.root_module.linkLibrary(static);
+    const test_step = b.step("test", "Run the unit tests and the C API tests");
+    test_step.dependOn(&b.addRunArtifact(tests).step);
+    test_step.dependOn(&b.addRunArtifact(api).step);
 }
 
 fn library(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {

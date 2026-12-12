@@ -1,5 +1,6 @@
 const std = @import("std");
 const law = @import("law.zig");
+const digest = @import("digest.zig");
 const Law = law.Law;
 const Table = law.Table;
 const Doc = law.Doc;
@@ -38,6 +39,7 @@ const Pass = struct {
     io: std.Io,
     paths: []const []const u8,
     selected: []const bool,
+    digesting: bool,
     next: std.atomic.Value(usize) = .init(0),
     parse_ns: std.atomic.Value(u64) = .init(0),
     workers: []Worker,
@@ -89,6 +91,7 @@ const Pass = struct {
             s.documents += 1;
             if (ctx.violated) s.violating += 1;
         }
+        if (pass.digesting) digest.document(&w.digests, doc);
         if (depth >= max_depth) return;
         const sections = law.rowsOf(w, doc, .section);
         for (sections, 0..) |section, i| {
@@ -238,7 +241,7 @@ fn printList(out: Out) !void {
 }
 
 fn usage() noreturn {
-    std.debug.print("usage: laws [--law NAME]... [--measure] [--show N] [--threads N] CORPUS_DIR | laws --file PATH | laws --list\n", .{});
+    std.debug.print("usage: laws [--law NAME]... [--measure] [--pin-digests FILE] [--show N] [--threads N] CORPUS_DIR | laws --file PATH | laws --list\n", .{});
     std.process.exit(exit_usage);
 }
 
@@ -259,6 +262,7 @@ pub fn main(init: std.process.Init) !void {
     var threads: usize = 0;
     var root: ?[]const u8 = null;
     var pinned = true;
+    var pin_digests: ?[]const u8 = null;
     var i: usize = 1;
     while (i < args.len) : (i += 1) {
         const arg = args[i];
@@ -282,6 +286,9 @@ pub fn main(init: std.process.Init) !void {
                 std.process.exit(exit_usage);
             }
             any = true;
+        } else if (std.mem.eql(u8, arg, "--pin-digests") and i + 1 < args.len) {
+            i += 1;
+            pin_digests = args[i];
         } else if (std.mem.eql(u8, arg, "--show") and i + 1 < args.len) {
             i += 1;
             shown = try std.fmt.parseInt(u32, args[i], 10);
@@ -300,6 +307,9 @@ pub fn main(init: std.process.Init) !void {
     if (!any) @memset(selected, true);
     law.pinned_run = pinned;
     law.indexCatalogue();
+    const digesting = pinned and !any;
+    if (pin_digests != null and !digesting) usage();
+    digest.plan();
 
     const start = std.Io.Timestamp.now(io, .awake);
     const paths: []const []const u8 = if (pinned) try listFiles(arena, io, where) else &.{where};
@@ -309,7 +319,7 @@ pub fn main(init: std.process.Init) !void {
         w.* = .{ .gpa = gpa, .io = io, .states = try arena.alloc(State, all.len), .shown_limit = shown };
         @memset(w.states, .{});
     }
-    var pass: Pass = .{ .io = io, .paths = paths, .selected = selected, .workers = workers };
+    var pass: Pass = .{ .io = io, .paths = paths, .selected = selected, .digesting = digesting, .workers = workers };
     var handles: [max_threads]std.Thread = undefined;
     for (workers, 0..) |*w, k| handles[k] = try std.Thread.spawn(.{}, Pass.work, .{ &pass, w });
     for (handles[0..thread_count]) |h| h.join();
@@ -320,12 +330,18 @@ pub fn main(init: std.process.Init) !void {
     var table_ns: [Table.count]u64 = @splat(0);
     var documents: u64 = 0;
     var nested: u64 = 0;
+    var digests: digest.Digests = @splat(.{});
+    if (digesting) digest.catalogue(&digests);
     for (workers) |*w| {
         documents += w.documents;
         nested += w.nested;
         for (total, w.states) |*into, *from| merge(gpa, into, from, shown);
         for (&table_rows, w.table_rows) |*a, b| a.* += b;
         for (&table_ns, w.table_nanoseconds) |*a, b| a.* += b;
+        for (&digests, w.digests) |*a, b| {
+            a.rows += b.rows;
+            a.hash +%= b.hash;
+        }
     }
 
     var failed = false;
@@ -357,6 +373,10 @@ pub fn main(init: std.process.Init) !void {
         if (measure and l.pins != null) try printMeasured(out, gpa, l, s);
         if (!ok) failed = true;
     }
+    if (pin_digests) |path| {
+        try digest.write(io, path, &digests);
+        try out.print("digests of {d} tables written to {s}\n", .{ Table.count, path });
+    } else if (digesting and !try digest.check(out, &digests)) failed = true;
     try out.print("laws {d} applicable, {d} not applicable; files {d}, documents {d} (nested {d})\n", .{ applicable, not_applicable, paths.len, documents, nested });
     var tables_ns: u64 = 0;
     for (table_ns) |n| tables_ns += n;

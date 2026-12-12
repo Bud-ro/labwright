@@ -1,4 +1,5 @@
 const std = @import("std");
+const digest = @import("digest.zig");
 pub const lw = @import("labwright_rsrc");
 pub const c = @import("c");
 pub const rows = lw.rows;
@@ -67,6 +68,7 @@ pub const Worker = struct {
     spent_on_tables: u64 = 0,
     documents: u64 = 0,
     nested: u64 = 0,
+    digests: digest.Digests = @splat(.{}),
 
     pub fn now(w: *Worker) u64 {
         return @intCast(std.Io.Timestamp.now(w.io, .awake).nanoseconds);
