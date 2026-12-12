@@ -94,7 +94,7 @@ _Opened _open(Uint8List? bytes, String? viPath, int levelsUp) {
   try {
     return _Opened(
       ViOverview.of(doc),
-      ViImages.of(doc),
+      ViImages.of(doc)..rasterise(),
       doc.files.wrapper(0) == LwWrapper.png.value ? data : null,
       viPath == null
           ? const {}

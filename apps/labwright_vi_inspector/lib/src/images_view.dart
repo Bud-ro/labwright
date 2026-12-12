@@ -8,6 +8,44 @@ import 'span_annotations.dart';
 import 'vi_icon.dart';
 import 'vi_images.dart';
 
+enum QuickTimeRawDepth {
+  rgb(24),
+  xrgb(32);
+
+  const QuickTimeRawDepth(this.bits);
+
+  final int bits;
+
+  int get bytesPerPixel => bits ~/ _bitsPerByte;
+
+  static QuickTimeRawDepth? of(int bits) =>
+      values.where((d) => d.bits == bits).firstOrNull;
+}
+
+const int _bitsPerByte = 8;
+const int _rgbChannels = 3;
+
+Uint8List encodeQuickTimeRasterPng(
+  int width,
+  int height,
+  int depth,
+  Uint8List pixels,
+) {
+  final format = QuickTimeRawDepth.of(depth);
+  if (format == null) return img.encodePng(img.Image(width: 1, height: 1));
+  final bytesPerPixel = format.bytesPerPixel;
+  final image = img.Image(width: width, height: height);
+  final rowBytes = width * bytesPerPixel;
+  for (var y = 0; y < height; y++) {
+    final row = y * rowBytes;
+    for (var x = 0; x < width; x++) {
+      final base = row + x * bytesPerPixel + (bytesPerPixel - _rgbChannels);
+      image.setPixelRgb(x, y, pixels[base], pixels[base + 1], pixels[base + 2]);
+    }
+  }
+  return img.encodePng(image);
+}
+
 Uint8List encodeLegacyIconPng(ViIcon icon) {
   const dim = ViIcon.width;
   final image = img.Image(width: dim, height: dim);
@@ -93,8 +131,44 @@ class ViImagesView extends StatelessWidget {
                 ),
             ],
           ),
-        if (icons.isNotEmpty) ...[
+        if (images.rasters.isNotEmpty) ...[
           if (images.pngs.isNotEmpty) const SizedBox(height: 20),
+          const Text(
+            'Metafile images',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Pixel rasters decoded out of metafile blocks — a PICT\'s '
+            'uncompressed QuickTime image — re-encoded as PNG for display.',
+            style: TextStyle(color: Colors.grey, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (final raster in images.rasters)
+                _ImageTile(
+                  caption:
+                      '${raster.tag} · ${raster.width}×${raster.height} '
+                      '· ${raster.depth}-bit QuickTime raw',
+                  onCopy: () =>
+                      _copy(context, raster.png, '${raster.tag} image'),
+                  child: Image.memory(
+                    raster.png,
+                    fit: BoxFit.contain,
+                    gaplessPlayback: true,
+                    errorBuilder: (context, error, stack) =>
+                        _Failed(tag: raster.tag),
+                  ),
+                ),
+            ],
+          ),
+        ],
+        if (icons.isNotEmpty) ...[
+          if (images.pngs.isNotEmpty || images.rasters.isNotEmpty)
+            const SizedBox(height: 20),
           const Text('VI icon', style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 4),
           const Text(

@@ -57,6 +57,9 @@ pub const Table = enum(u16) {
     c_heap,
     directory,
     directory_entry,
+    pict,
+    pict_opcode,
+    quicktime_image,
     fault,
     object,
     reference,
@@ -163,6 +166,9 @@ pub const Table = enum(u16) {
             .c_heap => CHeap,
             .directory => Directory,
             .directory_entry => DirectoryEntry,
+            .pict => Pict,
+            .pict_opcode => PictOpcode,
+            .quicktime_image => QuicktimeImage,
 
             .fault => Fault,
             .object => Object,
@@ -218,6 +224,7 @@ fn HeaderRow(comptime t: Table) type {
 }
 
 comptime {
+    @setEvalBranchQuota(2000);
     for (0..Table.count) |i| {
         const t: Table = @fromBackingInt(i);
         const R = t.Row();
@@ -321,6 +328,9 @@ pub const TextRecord = extern struct { section: u32, unknown8: u32, background: 
 pub const CHeap = extern struct { section: u32, records_first: u32, records_count: u32, tail: Span, values_first: u32, values_count: u32 };
 pub const Directory = extern struct { section: u32, unknown0: u32, version: u32, unknown12: u32, unknown16: u32, entries_first: u32, entries_count: u32 };
 pub const DirectoryEntry = extern struct { id: u32, kind: u32, version: u32, unknown12: u32, unknown16: u32, unknown20: u32, unknown24: u32, unknown28: u32, name: Span };
+pub const Pict = extern struct { section: u32, size: u16, top: i16, left: i16, bottom: i16, right: i16, reserved: u16, opcodes_first: u32, opcodes_count: u32, rest: Span };
+pub const PictOpcode = extern struct { opcode: u16, padding: u16, quicktime_first: u32, quicktime_count: u32, data: Span };
+pub const QuicktimeImage = extern struct { section: u32, version: u16, mode: u16, matte_top: i16, matte_left: i16, matte_bottom: i16, matte_right: i16, source_top: i16, source_left: i16, source_bottom: i16, source_right: i16, accuracy: u32, matrix_first: u32, matrix_count: u32, vendor: u32, temporal_quality: u32, spatial_quality: u32, horizontal_resolution: u32, vertical_resolution: u32, data_reference_index: u16, description_version: u16, revision: u16, width: u16, height: u16, frame_count: u16, depth: u16, colour_table: i16, name: Span, extensions: Span, pixels: Span, rest: Span };
 pub const Fault = extern struct { section: u32, at: u32, reason: u32 };
 pub const Object = extern struct { oid: u32, record: u32, parent: u32, end: u32, class_code: u16, heap: u8, role: u8, flags: u32, bounds: [4]i32, has_bounds: u16, depth: u16, carries: u8, carries_basis: u8, holds_terminals: u16, label: Span, short_text: u32, type: u32, colors: [4]u32 };
 pub const Reference = extern struct { owner: u32, record: u32, target_oid: u32, target: u32, kind: u32 };

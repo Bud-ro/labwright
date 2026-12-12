@@ -110,6 +110,126 @@ const code = struct {
     }
 };
 
+const pict = struct {
+    const version = "\x00\x11\x02\xff";
+    const matrix_words = 9;
+    const description_len = 86;
+    const name_len = 32;
+    const description_reserved = 6;
+    const raw_codec = "raw ";
+    const reserved_per_high_byte = 2;
+    const high_byte_shift = 8;
+};
+
+const PictOp = enum(u16) { end = 0x00ff, compressed_quicktime = 0x8200, _ };
+
+const PictCount = struct { at: u8 = 0, int: Int };
+
+const PictData = union(enum) { fixed: u16, counted: PictCount, region, high_byte, unsupported };
+
+const PictRange = struct { through: u16, data: PictData };
+
+fn pictFixed(comptime through: u16, comptime n: u16) PictRange {
+    return .{ .through = through, .data = .{ .fixed = n } };
+}
+
+fn pictCounted(comptime through: u16, comptime count: PictCount) PictRange {
+    return .{ .through = through, .data = .{ .counted = count } };
+}
+
+const short_count: PictCount = .{ .int = .be16 };
+const long_count: PictCount = .{ .int = .be32 };
+const comment_count: PictCount = .{ .at = half, .int = .be16 };
+const long_text_count: PictCount = .{ .at = word, .int = .u8 };
+const dh_text_count: PictCount = .{ .at = 1, .int = .u8 };
+const dhdv_text_count: PictCount = .{ .at = half, .int = .u8 };
+
+const pict_opcodes = [_]PictRange{
+    pictFixed(0x0000, 0),
+    .{ .through = 0x0001, .data = .region },
+    pictFixed(0x0002, 8),
+    pictFixed(0x0003, 2),
+    pictFixed(0x0004, 1),
+    pictFixed(0x0005, 2),
+    pictFixed(0x0007, 4),
+    pictFixed(0x0008, 2),
+    pictFixed(0x000a, 8),
+    pictFixed(0x000c, 4),
+    pictFixed(0x000d, 2),
+    pictFixed(0x000f, 4),
+    pictFixed(0x0010, 8),
+    pictFixed(0x0011, 2),
+    .{ .through = 0x0014, .data = .unsupported },
+    pictFixed(0x0016, 2),
+    pictFixed(0x0019, 0),
+    pictFixed(0x001b, 6),
+    pictFixed(0x001c, 0),
+    pictFixed(0x001d, 6),
+    pictFixed(0x001e, 0),
+    pictFixed(0x001f, 6),
+    pictFixed(0x0020, 8),
+    pictFixed(0x0021, 4),
+    pictFixed(0x0022, 6),
+    pictFixed(0x0023, 2),
+    pictCounted(0x0027, short_count),
+    pictCounted(0x0028, long_text_count),
+    pictCounted(0x002a, dh_text_count),
+    pictCounted(0x002b, dhdv_text_count),
+    pictCounted(0x002c, short_count),
+    pictFixed(0x002d, 10),
+    pictFixed(0x002e, 8),
+    pictCounted(0x002f, short_count),
+    pictFixed(0x0037, 8),
+    pictFixed(0x003f, 0),
+    pictFixed(0x0047, 8),
+    pictFixed(0x004f, 0),
+    pictFixed(0x0057, 8),
+    pictFixed(0x005f, 0),
+    pictFixed(0x0067, 12),
+    pictFixed(0x006f, 4),
+    .{ .through = 0x0077, .data = .region },
+    pictFixed(0x007f, 0),
+    .{ .through = 0x0087, .data = .region },
+    pictFixed(0x008f, 0),
+    .{ .through = 0x0091, .data = .unsupported },
+    pictCounted(0x0097, short_count),
+    .{ .through = 0x009b, .data = .unsupported },
+    pictCounted(0x009f, short_count),
+    pictFixed(0x00a0, 2),
+    pictCounted(0x00a1, comment_count),
+    pictCounted(0x00af, short_count),
+    pictFixed(0x00cf, 0),
+    pictCounted(0x00fe, long_count),
+    pictFixed(0x00ff, 0),
+    .{ .through = 0x7fff, .data = .high_byte },
+    pictFixed(0x80ff, 0),
+    pictCounted(0xffff, long_count),
+};
+
+fn intAt(comptime i: Int, d: []const u8, at: usize) Fault!u32 {
+    const n = @sizeOf(i.Type());
+    if (at + n > d.len) return error.Fault;
+    return std.mem.readInt(i.Type(), d[at..][0..n], i.endian());
+}
+
+fn pictDataLength(op: u16, d: []const u8) Fault!usize {
+    const data = for (pict_opcodes) |e| {
+        if (op <= e.through) break e.data;
+    } else unreachable;
+    return switch (data) {
+        .fixed => |n| n,
+        .high_byte => @as(usize, op >> pict.high_byte_shift) * pict.reserved_per_high_byte,
+        .region => {
+            const n = try intAt(.be16, d, 0);
+            return if (n < half) error.Fault else n;
+        },
+        .counted => |c| switch (c.int) {
+            inline else => |i| @as(usize, c.at) + @sizeOf(i.Type()) + try intAt(i, d, c.at),
+        },
+        .unsupported => error.Fault,
+    };
+}
+
 const emf = struct {
     const header_type = 1;
     const end_type = 14;
@@ -306,6 +426,17 @@ const layouts = struct {
     const directory: Layout = &.{ int(.be32, "unknown0"), magic(directory_magic), int(.be32, "version"), int(.be32, "unknown12"), int(.be32, "unknown16") };
     const directory_entry: Layout = &(ints(.be32, &.{ "id", "kind", "version", "unknown12", "unknown16", "unknown20", "unknown24", "unknown28" }) ++
         [_]Field{pascal("name")});
+    const pict_head: Layout = &(ints(.be16, &.{ "size", "top", "left", "bottom", "right" }) ++ [_]Field{magic(pict.version)});
+    const quicktime_head: Layout = &([_]Field{ int(.be16, "version"), many(.word, "matrix", .{ .counter = .{ .fixed = pict.matrix_words } }, word32), zeros(word) } ++
+        ints(.be16, &.{ "matte_top", "matte_left", "matte_bottom", "matte_right", "mode", "source_top", "source_left", "source_bottom", "source_right" }) ++
+        [_]Field{ int(.be32, "accuracy"), zeros(word) });
+    const quicktime_description: Layout = &([_]Field{ magic(pict.raw_codec), zeros(pict.description_reserved) } ++
+        ints(.be16, &.{ "data_reference_index", "description_version", "revision" }) ++
+        ints(.be32, &.{ "vendor", "temporal_quality", "spatial_quality" }) ++
+        ints(.be16, &.{ "width", "height" }) ++
+        ints(.be32, &.{ "horizontal_resolution", "vertical_resolution" }));
+    const quicktime_frames: Layout = &.{int(.be16, "frame_count")};
+    const quicktime_depth: Layout = &.{ int(.be16, "depth"), int(.be16, "colour_table") };
 };
 
 fn marksFields(t: Table) bool {
@@ -524,6 +655,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
         tagOf("TRec") => try head(b, &r, .text_record, blank(.text_record, section, 0), layouts.text_record),
         tagOf("BDHc"), tagOf("FPHc") => try cHeapDecode(b, &r, section),
         tagOf("ADir") => try directoryDecode(b, &r, section),
+        tagOf("PICT") => try pictDecode(b, &r, section),
         else => null,
     };
 }
@@ -577,6 +709,67 @@ fn directoryDecode(b: *Builder, r: *R, section: u32) Error!Head {
     }
     if (r.at != r.d.len) return error.Fault;
     return .{ .table = .directory, .row = try push(&b.directory, row) };
+}
+
+fn quicktimeRowBytes(width: u16, height: u16, depth: u16) ?u64 {
+    const bits = @as(u64, width) * depth;
+    if (bits % byte_bits != 0) return null;
+    return bits / byte_bits * height;
+}
+
+fn quicktimeRead(b: *Builder, q: *R, m: *rows.QuicktimeImage) Error!void {
+    try read(layouts.quicktime_head, q, b, m);
+    const description_len = try q.int(.be32);
+    if (description_len < pict.description_len) return error.Fault;
+    try read(layouts.quicktime_description, q, b, m);
+    const pixel_bytes = try q.int(.be32);
+    try read(layouts.quicktime_frames, q, b, m);
+    m.name = try q.pascal();
+    if (m.name.len >= pict.name_len) return error.Fault;
+    try q.zeros(pict.name_len - 1 - m.name.len);
+    try read(layouts.quicktime_depth, q, b, m);
+    if (description_len - pict.description_len > q.left()) return error.Fault;
+    m.extensions = try q.span(description_len - pict.description_len);
+    if (quicktimeRowBytes(m.width, m.height, m.depth) != pixel_bytes) return error.Fault;
+    m.pixels = try q.span(pixel_bytes);
+    m.rest = q.rest();
+}
+
+fn quicktimeDecode(b: *Builder, d: []const u8, base: u32, section: u32) Error!bool {
+    var q: R = .{ .d = d, .base = base };
+    var m = blank(.quicktime_image, section, 0);
+    const words = b.word.items.len;
+    quicktimeRead(b, &q, &m) catch |e| switch (e) {
+        error.OutOfMemory => return e,
+        error.Fault => {
+            b.word.shrinkRetainingCapacity(words);
+            return false;
+        },
+    };
+    try b.quicktime_image.append(gpa, m);
+    return true;
+}
+
+fn pictDecode(b: *Builder, r: *R, section: u32) Error!Head {
+    var p = blank(.pict, section, 0);
+    try read(layouts.pict_head, r, b, &p);
+    p.opcodes_first = @intCast(b.pict_opcode.items.len);
+    while (true) {
+        const op: u16 = @intCast(try r.int(.be16));
+        const len = try pictDataLength(op, r.d[r.at..]);
+        const data_at = r.at;
+        var x: rows.PictOpcode = .{ .opcode = op, .padding = 0, .quicktime_first = @intCast(b.quicktime_image.items.len), .quicktime_count = 0, .data = try r.span(len) };
+        if (op == @backingInt(PictOp.compressed_quicktime) and len >= word and try quicktimeDecode(b, r.d[data_at + word ..][0 .. len - word], r.base + @as(u32, @intCast(data_at + word)), section)) {
+            x.quicktime_count = 1;
+            x.data = .empty;
+        }
+        if (len % half != 0) x.padding = @intCast(try r.int(.u8));
+        try b.pict_opcode.append(gpa, x);
+        if (op == @backingInt(PictOp.end)) break;
+    }
+    p.opcodes_count = @as(u32, @intCast(b.pict_opcode.items.len)) - p.opcodes_first;
+    p.rest = r.rest();
+    return .{ .table = .pict, .row = try push(&b.pict, p) };
 }
 
 fn scopes(b: *Builder, r: *R, section: u32) Error!Head {
@@ -1178,7 +1371,7 @@ const W = struct {
     }
 };
 
-pub const heads = [_]Table{ .text_block, .number_block, .digest, .version, .save_record, .history, .font_table, .type_ref, .icon, .image, .picture, .code, .tag_store, .variant, .print, .metafile, .text_record, .c_heap, .directory };
+pub const heads = [_]Table{ .text_block, .number_block, .digest, .version, .save_record, .history, .font_table, .type_ref, .icon, .image, .picture, .code, .tag_store, .variant, .print, .metafile, .text_record, .c_heap, .directory, .pict };
 
 pub fn encode(tb: *const typed.Tables, table: Table, at: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
     const w: W = .{ .out = out, .tb = tb };
@@ -1210,6 +1403,7 @@ fn encodeRow(w: W, comptime t: Table, row: t.Row(), at: u32) error{ OutOfMemory,
             }
             try w.int(.be32, half * vs.len);
         },
+        .pict => try pictEncode(w, row, at),
         .directory => {
             try w.write(t, layouts.directory, row, at);
             try w.int(.be32, row.entries_count);
@@ -1301,6 +1495,59 @@ fn encodeRow(w: W, comptime t: Table, row: t.Row(), at: u32) error{ OutOfMemory,
         },
         else => try w.write(t, @field(layouts, @tagName(t)), row, at),
     }
+}
+
+fn quicktimeEncode(w: W, m: rows.QuicktimeImage, at: u32) error{ OutOfMemory, Invalid }!void {
+    const t = Table.quicktime_image;
+    _ = try w.slice(.word, m.matrix_first, m.matrix_count);
+    if (m.matrix_count != pict.matrix_words or m.name.len >= pict.name_len) return error.Invalid;
+    if (quicktimeRowBytes(m.width, m.height, m.depth) != m.pixels.len) return error.Invalid;
+    try w.write(t, layouts.quicktime_head, m, at);
+    try w.int(.be32, pict.description_len + @as(u64, m.extensions.len));
+    try w.write(t, layouts.quicktime_description, m, at);
+    try w.int(.be32, m.pixels.len);
+    try w.write(t, layouts.quicktime_frames, m, at);
+    try w.write(t, &.{pascal("name")}, m, at);
+    try w.out.appendNTimes(gpa, 0, pict.name_len - 1 - m.name.len);
+    try w.write(t, layouts.quicktime_depth, m, at);
+    try w.write(t, &.{ rest("extensions"), rest("pixels"), rest("rest") }, m, at);
+}
+
+fn pictEncode(w: W, p: rows.Pict, at: u32) error{ OutOfMemory, Invalid }!void {
+    if (p.reserved != 0) return error.Invalid;
+    const opcodes = try w.slice(.pict_opcode, p.opcodes_first, p.opcodes_count);
+    if (opcodes.len == 0) return error.Invalid;
+    try w.write(.pict, layouts.pict_head, p, at);
+    for (opcodes, p.opcodes_first..) |x, i| {
+        const index: u32 = @intCast(i);
+        if ((x.opcode == @backingInt(PictOp.end)) != (i + 1 == p.opcodes_first + opcodes.len)) return error.Invalid;
+        const op_at = w.out.at();
+        try w.write(.pict_opcode, &.{int(.be16, "opcode")}, x, index);
+        var len: u64 = x.data.len;
+        const images = try w.slice(.quicktime_image, x.quicktime_first, x.quicktime_count);
+        if (images.len > 1) return error.Invalid;
+        if (images.len == 1) {
+            if (x.opcode != @backingInt(PictOp.compressed_quicktime) or x.data.len != 0) return error.Invalid;
+            const length_at = w.out.at();
+            try w.int(.be32, 0);
+            const q_at = w.out.at();
+            try quicktimeEncode(w, images[0], x.quicktime_first);
+            try w.out.mark(.quicktime_image, x.quicktime_first, q_at);
+            len = w.out.at() - length_at;
+            if (len - word > std.math.maxInt(u32)) return error.Invalid;
+            std.mem.writeInt(u32, w.out.list.items[length_at..][0..word], @intCast(len - word), .big);
+        } else {
+            const framed = pictDataLength(x.opcode, w.tb.t.bytesOf(x.data)) catch return error.Invalid;
+            if (framed != len) return error.Invalid;
+            try w.write(.pict_opcode, &.{rest("data")}, x, index);
+        }
+        if (len % half != 0) {
+            if (x.padding > std.math.maxInt(u8)) return error.Invalid;
+            try w.write(.pict_opcode, &.{int(.u8, "padding")}, x, index);
+        } else if (x.padding != 0) return error.Invalid;
+        try w.out.mark(.pict_opcode, index, op_at);
+    }
+    try w.write(.pict, &.{rest("rest")}, p, at);
 }
 
 fn fixupsEncode(w: W, first: u32, count: u32) error{ OutOfMemory, Invalid }!void {

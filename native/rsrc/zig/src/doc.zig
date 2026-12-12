@@ -258,11 +258,14 @@ pub const Builder = struct {
     c_heap: std.ArrayList(rows.CHeap) = .empty,
     directory: std.ArrayList(rows.Directory) = .empty,
     directory_entry: std.ArrayList(rows.DirectoryEntry) = .empty,
+    pict: std.ArrayList(rows.Pict) = .empty,
+    pict_opcode: std.ArrayList(rows.PictOpcode) = .empty,
+    quicktime_image: std.ArrayList(rows.QuicktimeImage) = .empty,
     pool: std.ArrayList(u8) = .empty,
     inners: std.ArrayList(*Doc) = .empty,
     overrides: Overrides = .empty,
 
-    pub const filled = [_]Table{ .file, .section, .@"opaque", .deviation, .heap, .record, .item, .fault, .word, .text, .type_pool, .type, .type_map, .type_map_entry, .heap_types, .data_space, .data_slot, .link_list, .link, .link_part, .text_block, .number_block, .number_record, .digest, .version, .save_record, .history, .font_table, .font, .type_ref, .icon, .image, .picture, .picture_chunk, .code, .code_region, .code_import, .code_fixup, .tag_store, .tag_entry, .variant, .icon_edit, .icon_layer, .print, .metafile, .metafile_record, .text_record, .c_heap, .directory, .directory_entry };
+    pub const filled = [_]Table{ .file, .section, .@"opaque", .deviation, .heap, .record, .item, .fault, .word, .text, .type_pool, .type, .type_map, .type_map_entry, .heap_types, .data_space, .data_slot, .link_list, .link, .link_part, .text_block, .number_block, .number_record, .digest, .version, .save_record, .history, .font_table, .font, .type_ref, .icon, .image, .picture, .picture_chunk, .code, .code_region, .code_import, .code_fixup, .tag_store, .tag_entry, .variant, .icon_edit, .icon_layer, .print, .metafile, .metafile_record, .text_record, .c_heap, .directory, .directory_entry, .pict, .pict_opcode, .quicktime_image };
 
     pub const Marks = [filled.len]usize;
 

@@ -271,6 +271,9 @@ enum {
   LW_T_C_HEAP,        /* lw_c_heap        one per BDHc or FPHc section */
   LW_T_DIRECTORY,     /* lw_directory     one per ADir section */
   LW_T_DIRECTORY_ENTRY, /* lw_directory_entry the entries of a directory */
+  LW_T_PICT,          /* lw_pict          one per PICT section */
+  LW_T_PICT_OPCODE,   /* lw_pict_opcode   the opcodes of a picture */
+  LW_T_QUICKTIME_IMAGE, /* lw_quicktime_image one per CompressedQuickTime opcode that holds an uncompressed image */
 
   /* DERIVED */
   LW_T_FAULT,         /* lw_fault         what could not be decoded, and why */
@@ -1421,6 +1424,76 @@ typedef struct lw_directory_entry {
   uint32_t unknown28;
   lw_span name;           /* text, platform code page: the member's name, as its UCRF section is named */
 } lw_directory_entry;
+
+/* A QuickDraw picture of version 2. Integers are big-endian in the file: the size, the frame
+ * rectangle, the version opcode 0x0011 and the version 0x02FF, then the opcodes to OpEndPic
+ * (0x00FF). */
+typedef struct lw_pict {
+  uint32_t section;       /* row of LW_T_SECTION */
+  uint16_t size;          /* the picture's size, low 16 bits */
+  int16_t top;            /* the frame rectangle */
+  int16_t left;
+  int16_t bottom;
+  int16_t right;
+  uint16_t reserved;      /* zero */
+  uint32_t opcodes_first; /* rows of LW_T_PICT_OPCODE after the version, OpEndPic last */
+  uint32_t opcodes_count;
+  lw_span rest;           /* undecoded: what follows OpEndPic */
+} lw_pict;
+
+/* One opcode of a picture: a big-endian u16 opcode and its data, whose length the opcode fixes or
+ * the data's own count gives as Inside Macintosh: Imaging With QuickDraw tabulates it, then one
+ * byte when that length is odd, so that the next opcode starts at an even offset. A
+ * CompressedQuickTime opcode (0x8200) whose image lw_quicktime_image reads is written from that
+ * row after its u32 length. */
+typedef struct lw_pict_opcode {
+  uint16_t opcode;
+  uint16_t padding;       /* the byte after data of odd length; zero when the length is even */
+  uint32_t quicktime_first; /* rows of LW_T_QUICKTIME_IMAGE: the image lw_quicktime_image reads, or none */
+  uint32_t quicktime_count;
+  lw_span data;           /* undecoded: the opcode's data, its counts included; empty when quicktime holds a row */
+} lw_pict_opcode;
+
+/* The data of a CompressedQuickTime opcode after its length when it holds an uncompressed image:
+ * big-endian, the version, the matrix, a zero matte size, the matte rectangle, the mode, the source
+ * rectangle, the accuracy and a zero mask size; then an image description, its size, the codec
+ * 'raw ', six zero bytes, data_reference_index, description_version, revision, vendor, the two
+ * qualities, width, height, the two resolutions, the pixels' size, frame_count, the name as a
+ * Pascal string zero-filled to 32 bytes, depth and colour_table, then extensions; then the pixels,
+ * then rest. */
+typedef struct lw_quicktime_image {
+  uint32_t section;       /* row of LW_T_SECTION */
+  uint16_t version;
+  uint16_t mode;          /* the transfer mode */
+  int16_t matte_top;      /* the matte rectangle */
+  int16_t matte_left;
+  int16_t matte_bottom;
+  int16_t matte_right;
+  int16_t source_top;     /* the source rectangle */
+  int16_t source_left;
+  int16_t source_bottom;
+  int16_t source_right;
+  uint32_t accuracy;
+  uint32_t matrix_first;  /* rows of LW_T_WORD: the nine words of the transformation matrix, row by row */
+  uint32_t matrix_count;
+  uint32_t vendor;        /* fourcc */
+  uint32_t temporal_quality;
+  uint32_t spatial_quality;
+  uint32_t horizontal_resolution; /* pixels per inch as 16.16 fixed point */
+  uint32_t vertical_resolution;
+  uint16_t data_reference_index;
+  uint16_t description_version;
+  uint16_t revision;
+  uint16_t width;
+  uint16_t height;
+  uint16_t frame_count;
+  uint16_t depth;         /* bits per pixel */
+  int16_t colour_table;   /* the colour table's id; -1 when none */
+  lw_span name;           /* text: the compressor's name */
+  lw_span extensions;     /* undecoded: the image description past its 86 bytes */
+  lw_span pixels;         /* classed, not interpreted: height rows of width * depth / 8 bytes, top to bottom */
+  lw_span rest;           /* undecoded: what follows the pixels in the opcode's data */
+} lw_quicktime_image;
 
 /* ==== end of STORED: declared sections =================================================== */
 

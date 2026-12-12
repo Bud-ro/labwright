@@ -927,3 +927,102 @@ test "the refnum kind and measure flavour catalogues, and the codes only signals
     try testing.expectEqualStrings("time_stamp", abi.catalogueText(flavours[abi.lw_find(null, Table.measure_flavour.id(), 6)].name));
     for ([_]u64{ 0x51, 0x71, 0xff }) |code| try testing.expect(abi.lw_find(null, Table.type_code.id(), code) != rows.none);
 }
+
+fn pictBytes(codec: *const [4]u8, version: u16) ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(gpa);
+    const put16 = struct {
+        fn put(o: *std.ArrayList(u8), v: u16) !void {
+            var w: [2]u8 = undefined;
+            std.mem.writeInt(u16, &w, v, .big);
+            try o.appendSlice(gpa, &w);
+        }
+    }.put;
+    for ([_]u16{ 0, 0, 0, 2, 3, 0x0011, version, 0x0c00 }) |v| try put16(&out, v);
+    try out.appendNTimes(gpa, 0, 24);
+    for ([_]u16{ 0x0000, 0x00a1, 0, 3 }) |v| try put16(&out, v);
+    try out.appendSlice(gpa, "abc\x00");
+    try put16(&out, 0x8200);
+    const pixels = "\x01\x02\x03\x04\x05\x06\x07\x08\x09";
+    try be(&out, 68 + 86 + pixels.len);
+    try put16(&out, 0);
+    for (0..9) |k| try be(&out, if (k % 4 == 0) 0x10000 else 0);
+    try out.appendNTimes(gpa, 0, 4 + 8 + 2 + 4);
+    try put16(&out, 1);
+    try put16(&out, 3);
+    try be(&out, 0x300);
+    try be(&out, 0);
+    try be(&out, 86);
+    try out.appendSlice(gpa, codec);
+    try out.appendNTimes(gpa, 0, 6 + 2 + 2 + 2);
+    try out.appendSlice(gpa, "appl");
+    try be(&out, 0x400);
+    try be(&out, 0x400);
+    try put16(&out, 3);
+    try put16(&out, 1);
+    try be(&out, 0x480000);
+    try be(&out, 0x480000);
+    try be(&out, pixels.len);
+    try put16(&out, 1);
+    try out.append(gpa, 3);
+    try out.appendSlice(gpa, "raw");
+    try out.appendNTimes(gpa, 0, 28);
+    try put16(&out, 24);
+    try put16(&out, 0xffff);
+    try out.appendSlice(gpa, pixels);
+    try out.append(gpa, 0);
+    try put16(&out, 0x00ff);
+    return out.toOwnedSlice(gpa);
+}
+
+test "a PICT picture's opcodes and its uncompressed QuickTime image become rows and are written back byte for byte" {
+    const raw = try pictBytes("raw ", 0x02ff);
+    defer gpa.free(raw);
+    const jpeg = try pictBytes("jpeg", 0x02ff);
+    defer gpa.free(jpeg);
+    const version_one = try pictBytes("raw ", 0x0101);
+    defer gpa.free(version_one);
+    const image = try (Image{ .sections = &.{
+        .{ .tag = "PICT", .id = 1, .payload = raw },
+        .{ .tag = "PICT", .id = 2, .payload = jpeg },
+        .{ .tag = "PICT", .id = 3, .payload = version_one },
+    } }).build();
+    defer gpa.free(image);
+    const d = try expectRoundTrip(image);
+    defer d.release();
+    const sections = d.get(.section);
+    try testing.expectEqual(Table.pict.id(), sections[0].body_table);
+    try testing.expectEqual(Table.pict.id(), sections[1].body_table);
+    try testing.expectEqual(Table.@"opaque".id(), sections[2].body_table);
+    try testing.expectEqual(@backingInt(rules.FaultReason.declared_undecoded), d.get(.fault)[0].reason);
+    const picts = d.get(.pict);
+    try testing.expectEqual(2, picts.len);
+    try testing.expectEqual(2, picts[0].bottom);
+    try testing.expectEqual(3, picts[0].right);
+    try testing.expectEqual(0, picts[0].rest.len);
+    const opcodes = d.get(.pict_opcode);
+    try testing.expectEqual(5, picts[0].opcodes_count);
+    const want = [_]u16{ 0x0c00, 0x0000, 0x00a1, 0x8200, 0x00ff };
+    for (want, opcodes[0..5]) |w, x| try testing.expectEqual(w, x.opcode);
+    try testing.expectEqualSlices(u8, "\x00\x00\x00\x03abc", d.bytesOf(opcodes[2].data));
+    try testing.expectEqual(1, opcodes[3].quicktime_count);
+    try testing.expectEqual(0, opcodes[3].data.len);
+    try testing.expectEqual(0, opcodes[8].quicktime_count);
+    try testing.expectEqual(4 + 68 + 86 + 9, opcodes[8].data.len);
+    const images = d.get(.quicktime_image);
+    try testing.expectEqual(1, images.len);
+    const q = images[0];
+    try testing.expectEqual(0, q.section);
+    try testing.expectEqual(3, q.width);
+    try testing.expectEqual(1, q.height);
+    try testing.expectEqual(24, q.depth);
+    try testing.expectEqual(-1, q.colour_table);
+    try testing.expectEqual(rows.fourcc("appl"), q.vendor);
+    try testing.expectEqual(1, q.source_bottom);
+    try testing.expectEqual(3, q.source_right);
+    try testing.expectEqual(9, q.matrix_count);
+    try testing.expectEqual(0x10000, d.get(.word)[q.matrix_first].value);
+    try testing.expectEqualStrings("raw", d.bytesOf(q.name));
+    try testing.expectEqualSlices(u8, "\x01\x02\x03\x04\x05\x06\x07\x08\x09", d.bytesOf(q.pixels));
+    try testing.expectEqual(0, q.rest.len);
+}
