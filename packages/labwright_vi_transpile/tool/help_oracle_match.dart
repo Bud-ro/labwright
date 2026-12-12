@@ -30,7 +30,7 @@ Future<void> main(List<String> args) async {
   );
 
   final matched = <PrimOp, _Topic>{}, unmatched = <PrimOp>[];
-  for (final op in primOps) {
+  for (final op in PrimOp.values) {
     final topic = byName[_key(op.opName)];
     if (topic == null) {
       unmatched.add(op);
@@ -39,9 +39,9 @@ Future<void> main(List<String> args) async {
     }
   }
 
-  stdout.writeln('\n== catalogue entries the reference corroborates: ${matched.length}/${primOps.length} ==');
-  for (final basis in {for (final op in primOps) op.basis}) {
-    final of = primOps.where((op) => op.basis == basis).toList();
+  stdout.writeln('\n== catalogue entries the reference corroborates: ${matched.length}/${PrimOp.values.length} ==');
+  for (final basis in {for (final op in PrimOp.values) op.basis}) {
+    final of = PrimOp.values.where((op) => op.basis == basis).toList();
     final hit = of.where(matched.containsKey).length;
     stdout.writeln('  ${basis.name.padRight(12)} $hit/${of.length}');
   }

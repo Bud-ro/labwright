@@ -21,42 +21,46 @@ enum WireStyle {
   weave,
 }
 
-const int _depthShift = 8;
 const int _scalarDepth = 1;
 const int _textDepth = 2;
 const int _clusterDepth = 3;
 const int _wideDepth = 4;
 
-int _cell(int depth, int code) => (depth << _depthShift) | code;
-
-final Map<int, WireStyle> _measured = {
-  _cell(1, LwTypeCode.i32.code): WireStyle.solid1px,
-  _cell(1, LwTypeCode.i64.code): WireStyle.solid1px,
-  _cell(1, LwTypeCode.u8.code): WireStyle.solid1px,
-  _cell(1, LwTypeCode.u16.code): WireStyle.solid1px,
-  _cell(1, LwTypeCode.u32.code): WireStyle.solid1px,
-  _cell(1, LwTypeCode.u64.code): WireStyle.solid1px,
-  _cell(1, LwTypeCode.dbl.code): WireStyle.solid1px,
-  _cell(1, LwTypeCode.refnum.code): WireStyle.solid1px,
-  _cell(2, LwTypeCode.i32.code): WireStyle.solid2px,
-  _cell(2, LwTypeCode.u8.code): WireStyle.solid2px,
-  _cell(2, LwTypeCode.u32.code): WireStyle.solid2px,
-  _cell(2, LwTypeCode.u64.code): WireStyle.solid2px,
-  _cell(2, LwTypeCode.refnum.code): WireStyle.solid2px,
-  _cell(3, LwTypeCode.i32.code): WireStyle.hollowDouble,
-  _cell(1, LwTypeCode.boolean.code): WireStyle.dotted,
-  _cell(2, LwTypeCode.boolean.code): WireStyle.dottedAlternating,
-  _cell(2, LwTypeCode.string.code): WireStyle.zigzag,
-  _cell(2, LwTypeCode.path.code): WireStyle.zigzag,
-  _cell(2, LwTypeCode.tag.code): WireStyle.zigzag,
-  _cell(3, LwTypeCode.string.code): WireStyle.chainLink,
-  _cell(3, LwTypeCode.path.code): WireStyle.chainLink,
-  _cell(4, LwTypeCode.string.code): WireStyle.chainLinkWide,
-  _cell(3, LwTypeCode.cluster.code): WireStyle.braid,
-  _cell(4, LwTypeCode.cluster.code): WireStyle.braidWide,
-  _cell(3, LwTypeCode.variant.code): WireStyle.braidDense,
-  _cell(4, LwTypeCode.clusterVariant.code): WireStyle.braidDenseWide,
-  _cell(3, LwTypeCode.map.code): WireStyle.weave,
+WireStyle? _measured(int depth, LwTypeCode code) => switch ((depth, code)) {
+  (
+    _scalarDepth,
+    LwTypeCode.i32 ||
+        LwTypeCode.i64 ||
+        LwTypeCode.u8 ||
+        LwTypeCode.u16 ||
+        LwTypeCode.u32 ||
+        LwTypeCode.u64 ||
+        LwTypeCode.dbl ||
+        LwTypeCode.refnum,
+  ) =>
+    WireStyle.solid1px,
+  (
+    _textDepth,
+    LwTypeCode.i32 ||
+        LwTypeCode.u8 ||
+        LwTypeCode.u32 ||
+        LwTypeCode.u64 ||
+        LwTypeCode.refnum,
+  ) =>
+    WireStyle.solid2px,
+  (_clusterDepth, LwTypeCode.i32) => WireStyle.hollowDouble,
+  (_scalarDepth, LwTypeCode.boolean) => WireStyle.dotted,
+  (_textDepth, LwTypeCode.boolean) => WireStyle.dottedAlternating,
+  (_textDepth, LwTypeCode.string || LwTypeCode.path || LwTypeCode.tag) =>
+    WireStyle.zigzag,
+  (_clusterDepth, LwTypeCode.string || LwTypeCode.path) => WireStyle.chainLink,
+  (_wideDepth, LwTypeCode.string) => WireStyle.chainLinkWide,
+  (_clusterDepth, LwTypeCode.cluster) => WireStyle.braid,
+  (_wideDepth, LwTypeCode.cluster) => WireStyle.braidWide,
+  (_clusterDepth, LwTypeCode.variant) => WireStyle.braidDense,
+  (_wideDepth, LwTypeCode.clusterVariant) => WireStyle.braidDenseWide,
+  (_clusterDepth, LwTypeCode.map) => WireStyle.weave,
+  _ => null,
 };
 
 bool _numeric(int code) => switch (typeFamily(code)) {
@@ -138,7 +142,7 @@ WireStyle? _estimate(int code, int depth) {
       _ => null,
     };
   }
-  if (code == LwTypeCode.clusterVariant) {
+  if (LwTypeCode.of(code) == LwTypeCode.clusterVariant) {
     return depth == _wideDepth ? WireStyle.braidDenseWide : null;
   }
   if (typeFamily(code) == LwTypeFamily.familyVariant) {
@@ -155,7 +159,10 @@ WireStyle? _estimate(int code, int depth) {
 }
 
 WireStyle? measuredWireStyle(SceneWire wire) => wire.known.has(LwWireKnown.type)
-    ? _measured[_cell(wire.depth, wire.typeCode)]
+    ? switch (LwTypeCode.of(wire.typeCode)) {
+        final code? => _measured(wire.depth, code),
+        null => null,
+      }
     : null;
 
 WireStyle wireStyle(SceneWire wire) {

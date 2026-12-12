@@ -94,8 +94,6 @@ enum PrimIconOption {
 
   final LwPrimitive primitive;
 
-  int get primResId => primitive.code;
-
   final String suffix;
 
   static PrimIconOption? bySuffix(String suffix) {

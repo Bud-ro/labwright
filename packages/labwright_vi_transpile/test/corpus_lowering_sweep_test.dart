@@ -631,7 +631,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 796, sources: 540);
       final classCode = doc.objects.classCode(doc.nodes.object(node));
       final what = doc.nodes.what(node);
       final primResId = kind == LwNodeKind.primitive && what != lwNone ? what : null;
-      final op = primResId == null ? null : primOpOf(primResId);
+      final op = primResId == null ? null : PrimOp.of(primResId);
       if (lvPrimHasRule(op: op, classCode: classCode, primResId: primResId)) continue;
       final key = _reviewKey(op, primResId, classCode);
       here[key] = (here[key] ?? 0) + 1;
@@ -957,7 +957,7 @@ void main() {
         final classCode = doc.objects.classCode(doc.nodes.object(node));
         final what = doc.nodes.what(node);
         final primResId = kind == LwNodeKind.primitive && what != lwNone ? what : null;
-        final op = primResId == null ? null : primOpOf(primResId);
+        final op = primResId == null ? null : PrimOp.of(primResId);
         if (lvPrimHasRule(op: op, classCode: classCode, primResId: primResId)) continue;
         final key = _reviewKey(op, primResId, classCode);
         counts[key] = (counts[key] ?? 0) + 1;

@@ -1,5 +1,12 @@
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwClassRole, LwDiagramClass, LwNameBasis, LwPrimitive, LwStanding;
+    show
+        LwCatalogue,
+        LwClassRole,
+        LwDiagramClass,
+        LwNameBasis,
+        LwPrimitiveRow,
+        LwStanding,
+        LwTable;
 
 import 'diagram_scene.dart';
 
@@ -12,10 +19,15 @@ String diagramClassName(int classCode) =>
 LwStanding diagramClassStanding(int classCode) =>
     LwDiagramClass.of(classCode)?.row.standing ?? LwStanding.unnamed;
 
-String? primitiveName(int primResId) => LwPrimitive.of(primResId)?.row.name;
+LwPrimitiveRow? _primitiveRow(int primResId) =>
+    switch (LwCatalogue.find(LwTable.primitives, primResId)) {
+      final row? => LwCatalogue.primitives[row],
+      null => null,
+    };
 
-LwNameBasis? primitiveBasis(int primResId) =>
-    LwPrimitive.of(primResId)?.row.basis;
+String? primitiveName(int primResId) => _primitiveRow(primResId)?.name;
+
+LwNameBasis? primitiveBasis(int primResId) => _primitiveRow(primResId)?.basis;
 
 String primitiveSlug(String name) => name
     .toLowerCase()

@@ -1,4 +1,4 @@
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwDiagramClass, lwNone;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwDiagramClass;
 
 import 'format_string.dart';
 import 'naming.dart';
@@ -175,7 +175,7 @@ enum LvNodeClass {
   };
 }
 
-const PrimOp kLvRotatePrimOp = PrimOp.unnamed1082;
+const int kLvRotatePrimResId = 1082;
 
 final Map<PrimOp, LvLowering> kLvPrimOpLowerings = {
   PrimOp.exclusiveOr: (call) => _binaryCommutative(call, '^'),
@@ -248,14 +248,13 @@ final Map<LvNodeClass, LvLowering> kLvNodeClassLowerings = {
   LvNodeClass.initializeArray: _initializeArray,
 };
 
-final Map<PrimOp, LvLowering> kLvPrimResIdLowerings = {kLvRotatePrimOp: _rotate};
+final Map<int, LvLowering> kLvPrimResIdLowerings = {kLvRotatePrimResId: _rotate};
 
 final Set<PrimOp> kLvMappedPrimOps = kLvPrimOpLowerings.keys.toSet();
 
 LvLowering? lvPrimRule({PrimOp? op, required int classCode, int? primResId}) {
   if (op != null) return kLvPrimOpLowerings[op];
-  return kLvNodeClassLowerings[LvNodeClass.ofCode(classCode)] ??
-      kLvPrimResIdLowerings[primResId == null ? null : PrimOp.of(primResId)];
+  return kLvNodeClassLowerings[LvNodeClass.ofCode(classCode)] ?? kLvPrimResIdLowerings[primResId];
 }
 
 bool lvPrimHasRule({PrimOp? op, required int classCode, int? primResId}) =>
@@ -379,7 +378,7 @@ String lvPrimUnmappedReason(LvPrimCall call) {
         'terminal is which argument is not established from the terminal records';
   }
   if (call.primResId case final id?) {
-    if (kLvPrimResIdLowerings.containsKey(PrimOp.of(id))) {
+    if (kLvPrimResIdLowerings.containsKey(id)) {
       return 'primResID $id is not named anywhere in the corpus; what it computes is '
           'established for the shapes a published test vector exercises '
           '(see kLvPrimResIdLowerings), and this node is outside them '
@@ -1043,7 +1042,7 @@ String _interpolated(String? expression) =>
     RegExp(r'^[A-Za-z_]\w*$').hasMatch(expression!) ? '\$$expression' : '\${$expression}';
 
 List<String>? _elementwise(LvPrimCall call) {
-  if (call.op == null && !kLvPrimResIdLowerings.containsKey(PrimOp.of(call.primResId ?? lwNone))) return null;
+  if (call.op == null && !kLvPrimResIdLowerings.containsKey(call.primResId)) return null;
   if (call.op == PrimOp.typeCast || call.inputs.isEmpty) return null;
   final terminals = [...call.inputs, ...call.outputs];
   if (terminals.any((terminal) => terminal.type.dims != 1)) return null;

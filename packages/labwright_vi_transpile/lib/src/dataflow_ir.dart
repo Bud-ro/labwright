@@ -934,7 +934,7 @@ class _Builder {
     return LvPrimUnit(
       oid: _oid(object),
       classCode: doc.objects.classCode(object),
-      op: primResId == null ? null : primOpOf(primResId),
+      op: primResId == null ? null : PrimOp.of(primResId),
       primResId: primResId,
       label: _label(object),
       inputPorts: inputs,

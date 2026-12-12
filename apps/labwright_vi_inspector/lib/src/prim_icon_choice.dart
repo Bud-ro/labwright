@@ -68,8 +68,9 @@ enum PrimFallbackGlyph {
   final String glyph;
 
   static String? of(int primResId) {
+    final primitive = LwPrimitive.of(primResId);
     for (final g in values) {
-      if (g.primitive.code == primResId) return g.glyph;
+      if (g.primitive == primitive) return g.glyph;
     }
     return null;
   }
@@ -89,8 +90,9 @@ int? sceneIconBaseKey(SceneObject o) {
   final id = scenePrimResId(o);
   if (id != null) {
     final variant = o.node!.variant;
+    final primitive = LwPrimitive.of(id);
     for (final option in PrimIconOption.values) {
-      if (option.primResId == id && variant != 0) {
+      if (option.primitive == primitive && variant != 0) {
         return primIconOptionKeyOf(id, option);
       }
     }

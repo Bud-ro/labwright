@@ -1753,7 +1753,7 @@ class BdDiagramPainter extends CustomPainter {
         isIndicator != null &&
         box.width == 32 &&
         box.height == 16) {
-      final elementKind = artType == LwTypeCode.array.code
+      final elementKind = LwTypeCode.of(artType) == LwTypeCode.array
           ? object.elementTypeCode
           : null;
       final art = elementKind != null

@@ -630,6 +630,7 @@ final class _IdEnum {
   final String? heap;
   final List<_Member> members;
   int get firstRow => members.first.row;
+  bool get contiguous => members.indexed.every((m) => m.$2.row == firstRow + m.$1);
 }
 
 const _heapField = 'heap';
@@ -637,7 +638,6 @@ const _spaceField = 'space';
 const _keyName = 'key';
 const _hashMark = '#';
 const _hashWord = 'List';
-const _unnamed = 'unnamed';
 const _idMembers = {'code', 'row', 'of', 'space', 'id'};
 final _idEnums = <String, List<_IdEnum>>{};
 
@@ -657,8 +657,6 @@ List<_IdEnum> _identifierEnums(_Table t, Map<String, _Enum> byType) {
   final nameField =
       t.fields.where((f) => f.name == _keyName).firstOrNull ?? t.fields.firstWhere((f) => f.name == 'name');
   final docField = t.fields.where((f) => f.name == 'doc').firstOrNull ?? t.fields.firstWhere((f) => f.name == 'name');
-  final standing = t.fields.where((f) => f.name == 'standing').firstOrNull;
-  final unnamed = standing == null ? null : byType[standing.values]!.values.firstWhere((v) => v.name == _unnamed).value;
   final count = malloc<Uint32>();
   final rows = lwRows(nullptr, t.index, count).cast<Uint8>();
   final groups = <String?, List<_Member>>{};
@@ -666,8 +664,8 @@ List<_IdEnum> _identifierEnums(_Table t, Map<String, _Enum> byType) {
     Pointer<Uint8> at(_Field f) => rows + r * t.rowSize + f.offset;
     final k = _intAt(at(key), key.size);
     final text = _spanText(at(nameField));
-    var name = key.type == 'fourcc' ? _fourccIdentifier(text) : _identifier(text);
-    if (text.isEmpty && standing != null && _intAt(at(standing), standing.size) == unnamed) name = '$_unnamed$k';
+    if (text.isEmpty) continue;
+    final name = key.type == 'fourcc' ? _fourccIdentifier(text) : _identifier(text);
     final heap = split == null ? null : _enumValueName(byType[split.values]!, _intAt(at(split), split.size));
     final spaceName = space == null ? null : _enumValueName(byType[space.values]!, _intAt(at(space), space.size));
     (groups[heap] ??= []).add(_Member(name, _spanText(at(docField)), k, r, spaceName));
@@ -730,7 +728,10 @@ void _writeIdentifierEnum(StringBuffer out, _IdEnum e, Map<String, _Enum> byType
     ..writeln(spaced ? '  const ${e.dart}(this.space, this.id);' : '  const ${e.dart}(this.code);')
     ..writeln(spaced ? '  final $spaceEnum space;\n  final int id;' : '  final int code;')
     ..writeln(
-      '  ${t.handleName} get row => LwCatalogue.${t.plural}[index${e.firstRow == 0 ? '' : ' + ${e.firstRow}'}];',
+      e.contiguous
+          ? '  ${t.handleName} get row => LwCatalogue.${t.plural}[index${e.firstRow == 0 ? '' : ' + ${e.firstRow}'}];'
+          : '  ${t.handleName} get row => LwCatalogue.${t.plural}[_rows[index]];\n'
+                '  static const List<int> _rows = [${e.members.map((m) => m.row).join(', ')}];',
     );
   final limit = e.members.map(combined).reduce((a, b) => a > b ? a : b) + 1;
   if (!spaced && limit <= _tableLimit) {
