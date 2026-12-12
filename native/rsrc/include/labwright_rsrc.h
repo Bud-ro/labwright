@@ -2093,10 +2093,11 @@ typedef struct lw_link_kind {
 
 /* How the name of a built-in function is known. */
 typedef enum lw_name_basis {
-  LW_NAME_NONE,         /* the id has no name */
-  LW_NAME_CORPUS_LABEL, /* a label the corpus attaches to nodes with the id */
-  LW_NAME_ADJACENCY,    /* the position of the id among neighbouring ids whose names are known */
-  LW_NAME_REVIEW        /* an icon review */
+  LW_NAME_NONE,           /* the id has no name */
+  LW_NAME_CORPUS_LABEL,   /* a label the corpus attaches to nodes with the id */
+  LW_NAME_ADJACENCY,      /* the position of the id among neighbouring ids whose names are known */
+  LW_NAME_REVIEW,         /* an icon review */
+  LW_NAME_TERMINAL_NAMES  /* the names the files give the id's terminals, matched to the terminal list of one documented function */
 } lw_name_basis;
 
 typedef struct lw_primitive {

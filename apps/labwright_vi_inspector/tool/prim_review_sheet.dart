@@ -413,7 +413,7 @@ const List<ReviewSheetRow> kReviewSheetRows = [
     example: 'rfporter__Modbus-Master/…/MB_Master_TCP/Core.vi',
   ),
   (
-    identity: 'primResID 9113 — name not decoded',
+    identity: 'Dequeue Element (primResID 9113)',
     primResId: 9113,
     classCode: null,
     hasIcon: true,
@@ -421,12 +421,12 @@ const List<ReviewSheetRow> kReviewSheetRows = [
     nodes: 187,
     sole: 2,
     note:
-        'no corpus VI labels this id and no bundled icon exists for it; it '
-        'sits in the queue run (9108 Obtain, 9109 Release, 9111 Enqueue)',
+        'named by 2 corpus labels; queues have no runtime model, so removing '
+        'an element has no observable effect to lower to',
     example: 'rfporter__Modbus-Master/…/Tools/Modbus Comm Tester.vi',
   ),
   (
-    identity: 'primResID 1181 — name not decoded',
+    identity: 'Number To Hexadecimal String (primResID 1181)',
     primResId: 1181,
     classCode: null,
     hasIcon: true,
@@ -434,12 +434,12 @@ const List<ReviewSheetRow> kReviewSheetRows = [
     nodes: 6,
     sole: 0,
     note:
-        'MAINTAINER-BLOCKED: two inputs, one output; no corpus VI labels it '
-        'and its icon has not been read — what operation is this?',
+        'named from an icon review; no corpus VI labels it, and it lowers only '
+        'for a scalar 32-bit integer number and an integer width',
     example: 'vipm-io__caraya/…/src/subVIs/guid_generator.vi',
   ),
   (
-    identity: 'primResID 1082 — name not decoded',
+    identity: 'Rotate (primResID 1082)',
     primResId: 1082,
     classCode: null,
     hasIcon: true,
@@ -447,8 +447,8 @@ const List<ReviewSheetRow> kReviewSheetRows = [
     nodes: 3,
     sole: 0,
     note:
-        'MAINTAINER-BLOCKED: two inputs, one output, drawn beside the '
-        'arithmetic run; no corpus label and no reading of its icon',
+        'named from an icon review; no corpus VI labels it, and it lowers only '
+        'for the shapes a published test vector exercises',
     example: 'rcpacini__LabVIEW-VI-Hacker/…/src/MD5.vi',
   ),
 ];

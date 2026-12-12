@@ -1388,6 +1388,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_name_basis, LW_NAME_CORPUS_LABEL, "a label the corpus attaches to nodes with the id")
     VALUE(lw_name_basis, LW_NAME_ADJACENCY, "the position of the id among neighbouring ids whose names are known")
     VALUE(lw_name_basis, LW_NAME_REVIEW, "an icon review")
+    VALUE(lw_name_basis, LW_NAME_TERMINAL_NAMES, "the names the files give the id's terminals, matched to the terminal list of one documented function")
     VALUE(lw_type_family, LW_FAMILY_OTHER, "")
     VALUE(lw_type_family, LW_FAMILY_VOID, "")
     VALUE(lw_type_family, LW_FAMILY_INTEGER, "signed and unsigned integers of every width")

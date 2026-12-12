@@ -13,6 +13,7 @@ const _reserved = {
   'false', 'final', 'finally', 'for', 'if', 'in', 'is', 'new', 'null', 'rethrow', 'return', 'super', 'switch', //
   'this', 'throw', 'true', 'try', 'var', 'void', 'while', 'with',
 };
+const _signWords = {'+': 'plus', '-': 'minus'};
 const _enumMembers = {'values', 'index', 'hashCode', 'runtimeType', 'toString', 'noSuchMethod', 'value', 'bits', 'has'};
 final _enumNames = <String>{};
 const _tableMembers = {'length', 'rowBytes', 'document', 'tableId', 'field', 'rowSize', 'rowTable', 'rowIndex'};
@@ -698,7 +699,8 @@ _Member _named(Set<String> names, _Member m) {
 String _enumValueName(_Enum e, int value) => e.dartNames[e.values.indexWhere((v) => v.value == value)];
 
 String _identifier(String text) {
-  final words = text.split(RegExp('[^A-Za-z0-9]+')).where((w) => w.isNotEmpty).toList();
+  final signed = text.replaceAllMapped(RegExp(r'(?<![A-Za-z0-9])([+-])(?=[A-Za-z])'), (m) => ' ${_signWords[m[1]]} ');
+  final words = signed.split(RegExp('[^A-Za-z0-9]+')).where((w) => w.isNotEmpty).toList();
   if (words.isEmpty) return '';
   final joined = words.first[0].toLowerCase() + words.first.substring(1) + words.skip(1).map(_capital).join();
   return joined.startsWith(RegExp('[0-9]')) || _reserved.contains(joined) ? '' : joined;
