@@ -8,7 +8,7 @@ import 'package:image/image.dart' as img;
 import 'package:labwright_rsrc/labwright_rsrc.dart'
     show
         LwClassRole,
-        LwDiagramClasses,
+        LwDiagramClass,
         LwDrawFlags,
         LwDrawPart,
         LwEndPlacement,
@@ -19,7 +19,7 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwObjectTextKind,
         LwStructureKind,
         LwTerminalRole,
-        LwTypeCodes,
+        LwTypeCode,
         RsrcDocument;
 import 'package:material_ui/material_ui.dart';
 
@@ -350,7 +350,12 @@ Color _kindColor(LwClassRole role) => switch (role) {
   LwClassRole.frame => const Color(0xFF9A6B2E),
   LwClassRole.decoration => const Color(0xFFBDBDBD),
   LwClassRole.wire => const Color(0xFF303030),
-  _ => const Color(0xFF9E9E9E),
+  LwClassRole.unknown ||
+  LwClassRole.root ||
+  LwClassRole.pane ||
+  LwClassRole.container ||
+  LwClassRole.control ||
+  LwClassRole.part => const Color(0xFF9E9E9E),
 };
 
 Color _objectColor(SceneObject object) =>
@@ -485,7 +490,8 @@ String? _primDetail(SceneObject object, DiagramScene scene) {
   if (scenePrimResId(object) case final primResId?) {
     final opPart = switch (primitiveName(primResId)) {
       null => 'primResID $primResId (uncatalogued — numeric id only)',
-      final op => 'primResID $primResId = $op (${primitiveBasis(primResId)})',
+      final op =>
+        'primResID $primResId = $op (${primitiveBasis(primResId)?.name})',
     };
     return '$opPart · $iconPart';
   }
@@ -1361,7 +1367,7 @@ class BdDiagramPainter extends CustomPainter {
 
     final arrayShellOids = {
       for (final o in objects)
-        if (o.classCode == LwDiagramClasses.numeric && o.parentOid != null)
+        if (o.diagramClass == LwDiagramClass.numeric && o.parentOid != null)
           o.parentOid!,
     };
     final drawnSegments = <_BdWireSeg>[];
@@ -1406,7 +1412,16 @@ class BdDiagramPainter extends CustomPainter {
           _paintWireObject(canvas, object);
         case LwClassRole.structure:
           _paintStructure(canvas, object, arrayShellOids: arrayShellOids);
-        default:
+        case LwClassRole.unknown ||
+            LwClassRole.root ||
+            LwClassRole.frame ||
+            LwClassRole.node ||
+            LwClassRole.terminal ||
+            LwClassRole.terminalCluster ||
+            LwClassRole.pane ||
+            LwClassRole.container ||
+            LwClassRole.control ||
+            LwClassRole.part:
           _paintSolid(canvas, object, stampedPrimIcons);
       }
     }
@@ -1433,7 +1448,7 @@ class BdDiagramPainter extends CustomPainter {
   }
 
   void _paintDecoration(Canvas canvas, SceneObject object) {
-    if (object.classCode == LwDiagramClasses.attachmentArrow) {
+    if (object.diagramClass == LwDiagramClass.attachmentArrow) {
       return;
     }
     final rect = _rectOf(object);
@@ -1507,7 +1522,7 @@ class BdDiagramPainter extends CustomPainter {
     required Set<int> arrayShellOids,
   }) {
     {
-      if (object.classCode == LwDiagramClasses.cluster) {
+      if (object.diagramClass == LwDiagramClass.cluster) {
         final rect = _rectOf(object);
         if (rect.width <= 40 && rect.height <= 24) {
           _drawSmallClusterBox(canvas, object, rect);
@@ -1522,7 +1537,7 @@ class BdDiagramPainter extends CustomPainter {
         null => null,
         final c => _dimFor(object.oid, c),
       };
-      if (object.classCode == LwDiagramClasses.array &&
+      if (object.diagramClass == LwDiagramClass.array &&
           arrayShellOids.contains(object.oid)) {
         _drawArrayConstantShell(canvas, object);
         return;
@@ -1617,7 +1632,13 @@ class BdDiagramPainter extends CustomPainter {
               black,
             );
           }
-        default:
+        case LwStructureKind.structureOther ||
+            LwStructureKind.structureStackedSequence ||
+            LwStructureKind.structureEvent ||
+            LwStructureKind.structureTimedLoop ||
+            LwStructureKind.structureInPlace ||
+            LwStructureKind.structureMathScript ||
+            null:
           final frame =
               structColor ??
               _dimFor(object.oid, _kindColor(LwClassRole.structure));
@@ -1676,7 +1697,7 @@ class BdDiagramPainter extends CustomPainter {
     List<({Rect dst, int id})> stampedPrimIcons,
   ) {
     final rect = _rectOf(object);
-    if (object.classCode == LwDiagramClasses.cluster &&
+    if (object.diagramClass == LwDiagramClass.cluster &&
         rect.width <= 40 &&
         rect.height <= 24) {
       _drawSmallClusterBox(canvas, object, rect);
@@ -1687,7 +1708,17 @@ class BdDiagramPainter extends CustomPainter {
         _paintTerminal(canvas, object, rect);
       case LwClassRole.node:
         _paintNode(canvas, object, rect, stampedPrimIcons);
-      default:
+      case LwClassRole.unknown ||
+          LwClassRole.root ||
+          LwClassRole.structure ||
+          LwClassRole.frame ||
+          LwClassRole.terminalCluster ||
+          LwClassRole.wire ||
+          LwClassRole.decoration ||
+          LwClassRole.pane ||
+          LwClassRole.container ||
+          LwClassRole.control ||
+          LwClassRole.part:
         _paintPlainSolid(canvas, object, rect);
     }
   }
@@ -1717,12 +1748,12 @@ class BdDiagramPainter extends CustomPainter {
       return;
     }
     final kind = TypeKind.of(object);
-    final artType = object.typeCode ?? kind.artCode;
+    final artType = object.typeCode ?? kind.artCode?.code;
     if (artType != null &&
         isIndicator != null &&
         box.width == 32 &&
         box.height == 16) {
-      final elementKind = artType == LwTypeCodes.array
+      final elementKind = artType == LwTypeCode.array.code
           ? object.elementTypeCode
           : null;
       final art = elementKind != null
@@ -1746,8 +1777,8 @@ class BdDiagramPainter extends CustomPainter {
           : (bdDecodedColor(object.foreground) ?? kBdUnknownTerminalFill),
     );
     final border = typed ? tint : _dimFor(object.oid, const Color(0xFF5A5A5A));
-    if (object.classCode == LwDiagramClasses.numeric &&
-        shellParent?.classCode == LwDiagramClasses.array) {
+    if (object.diagramClass == LwDiagramClass.numeric &&
+        shellParent?.diagramClass == LwDiagramClass.array) {
       return;
     }
     if (isIndicator == true) {
@@ -1772,13 +1803,13 @@ class BdDiagramPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.0,
       );
-      if (object.classCode == LwDiagramClasses.string && box.width > 8) {
+      if (object.diagramClass == LwDiagramClass.string && box.width > 8) {
         canvas.drawRect(
           Rect.fromLTWH(box.left, box.top, 4, box.height),
           _solidNoAa(border),
         );
       }
-      if (object.classCode == LwDiagramClasses.path &&
+      if (object.diagramClass == LwDiagramClass.path &&
           box.width > 14 &&
           box.height >= 17) {
         const glyphRows = [
@@ -1807,7 +1838,7 @@ class BdDiagramPainter extends CustomPainter {
     }
     final isConstant =
         constValue != null ||
-        shellParent?.classCode == LwDiagramClasses.constant;
+        shellParent?.diagramClass == LwDiagramClass.constant;
     if (isIndicator != true &&
         !isConstant &&
         box.width > 10 &&
@@ -1857,7 +1888,7 @@ class BdDiagramPainter extends CustomPainter {
                 .childrenOf(object)
                 .where(
                   (part) =>
-                      part.classCode == LwDiagramClasses.controlPart &&
+                      part.diagramClass == LwDiagramClass.controlPart &&
                       part.bounds != null,
                 )
                 .firstOrNull;
@@ -1893,7 +1924,7 @@ class BdDiagramPainter extends CustomPainter {
     final glyph =
         constValue != null ||
             object.typeCode == null ||
-            (shellParent?.classCode == LwDiagramClasses.constant &&
+            (shellParent?.diagramClass == LwDiagramClass.constant &&
                 sceneDrawnConstText(shellParent) != null)
         ? null
         : typeCodeGlyph(object.typeCode!);
@@ -1927,7 +1958,7 @@ class BdDiagramPainter extends CustomPainter {
       );
       return;
     }
-    if (object.classCode == LwDiagramClasses.bundleByName) {
+    if (object.diagramClass == LwDiagramClass.bundleByName) {
       _paintGrowableNode(canvas, object, rect);
       return;
     }
@@ -2061,10 +2092,10 @@ class BdDiagramPainter extends CustomPainter {
     final nodeH = node.height;
     final nodeW = node.width;
     for (final dco in scene.table.childrenOf(object)) {
-      if (dco.classCode != LwDiagramClasses.terminalHolder) continue;
+      if (dco.diagramClass != LwDiagramClass.terminalHolder) continue;
       for (final t in scene.table.childrenOf(dco)) {
         final tb = (t.terminalRect ?? dco.terminalRect)?.shift(-node.topLeft);
-        if (t.classCode != LwDiagramClasses.byNameTerminal || tb == null) {
+        if (t.diagramClass != LwDiagramClass.byNameTerminal || tb == null) {
           continue;
         }
         if (tb.height >= nodeH) {
@@ -2318,8 +2349,8 @@ class BdDiagramPainter extends CustomPainter {
 
   void _paintCaption(Canvas canvas, SceneObject object) {
     {
-      final selector = object.classCode == LwDiagramClasses.caseSelectorLabel;
-      if (selector || object.classCode == LwDiagramClasses.textLabel) {
+      final selector = object.diagramClass == LwDiagramClass.caseSelectorLabel;
+      if (selector || object.diagramClass == LwDiagramClass.textLabel) {
         if (object.labelHidden) return;
         String? text = selector
             ? (object.text.trim().isEmpty ? null : object.text)
@@ -2900,7 +2931,7 @@ class BdDiagramPainter extends CustomPainter {
     var elementType = TypeKind.unknown;
     SceneObject? element;
     for (final c in children) {
-      if (c.classCode != LwDiagramClasses.numeric) continue;
+      if (c.diagramClass != LwDiagramClass.numeric) continue;
       if (TypeKind.of(c).known) elementType = TypeKind.of(c);
       if (c.bounds != null &&
           (element == null || c.bounds!.right > element.bounds!.right)) {
@@ -2934,17 +2965,17 @@ class BdDiagramPainter extends CustomPainter {
     }
     for (final c in children) {
       final b = c.bounds;
-      if (c.classCode == LwDiagramClasses.numeric &&
+      if (c.diagramClass == LwDiagramClass.numeric &&
           b != null &&
           !identical(c, element)) {
         for (final part in scene.table.childrenOf(c)) {
           final pb = part.bounds;
           if (pb == null) continue;
-          if (part.classCode == LwDiagramClasses.controlPart ||
-              part.classCode == LwDiagramClasses.chrome) {
+          if (part.diagramClass == LwDiagramClass.controlPart ||
+              part.diagramClass == LwDiagramClass.chrome) {
             border(pb);
           }
-          if (part.classCode == LwDiagramClasses.chrome &&
+          if (part.diagramClass == LwDiagramClass.chrome &&
               pb.width >= 10 &&
               pb.height >= 12) {
             final indexText = '$firstShown';
@@ -2962,7 +2993,7 @@ class BdDiagramPainter extends CustomPainter {
               ),
             );
           }
-          if (part.classCode == LwDiagramClasses.controlPart) {
+          if (part.diagramClass == LwDiagramClass.controlPart) {
             final up = pb.top == b.top;
             final cx = pb.left + 3 - origin.dx;
             for (var i = 0; i < 4; i++) {
@@ -2985,7 +3016,7 @@ class BdDiagramPainter extends CustomPainter {
     var gridArea = double.infinity;
     for (final c in children) {
       final b = c.bounds;
-      if (c.classCode != LwDiagramClasses.chrome ||
+      if (c.diagramClass != LwDiagramClass.chrome ||
           b == null ||
           !contains(b, cell)) {
         continue;
@@ -3005,7 +3036,7 @@ class BdDiagramPainter extends CustomPainter {
     final marker = kBdRadixMarkerGlyphs[formatConversion(format)];
     var radixDx = 2, radixDy = 3;
     for (final part in scene.table.childrenOf(element)) {
-      if (part.classCode == LwDiagramClasses.controlPart &&
+      if (part.diagramClass == LwDiagramClass.controlPart &&
           part.bounds != null) {
         radixDx = (part.bounds!.left - cell.left).toInt();
         radixDy = (part.bounds!.top - cell.top).toInt();
@@ -4080,7 +4111,7 @@ class BdDiagramPainter extends CustomPainter {
     canvas.drawRect(rect.deflate(1), _solidNoAa(Colors.white));
     canvas.drawRect(rect.deflate(2), _solidNoAa(tint));
     canvas.drawRect(rect.deflate(3), _solidNoAa(Colors.white));
-    if (scene.table.parentOf(object)?.classCode != LwDiagramClasses.constant) {
+    if (scene.table.parentOf(object)?.diagramClass != LwDiagramClass.constant) {
       return;
     }
     const glyphRows = [

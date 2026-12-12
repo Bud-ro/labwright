@@ -1,20 +1,20 @@
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwDiagramClasses, LwNodeKind, LwObjectFlags, lwNone;
+    show LwDiagramClass, LwNodeKind, LwObjectFlags, LwPrimitive, lwNone;
 
 import 'diagram_scene.dart';
 import 'prim_icon_keys.dart';
 
 export 'prim_icon_keys.dart';
 
-const Set<int> _singleOpClasses = {
-  LwDiagramClasses.buildArray,
-  LwDiagramClasses.bundle,
-  LwDiagramClasses.concatenateStrings,
-  LwDiagramClasses.indexArray,
-  LwDiagramClasses.compoundArithmetic,
-  LwDiagramClasses.formatIntoString,
-  LwDiagramClasses.mergeErrors,
-  LwDiagramClasses.replaceArraySubset,
+const Set<LwDiagramClass> _singleOpClasses = {
+  LwDiagramClass.buildArray,
+  LwDiagramClass.bundle,
+  LwDiagramClass.concatenateStrings,
+  LwDiagramClass.indexArray,
+  LwDiagramClass.compoundArithmetic,
+  LwDiagramClass.formatIntoString,
+  LwDiagramClass.mergeErrors,
+  LwDiagramClass.replaceArraySubset,
 };
 
 const int _compoundOpShift = 16;
@@ -24,52 +24,52 @@ const int _buildArrayRowsLead = 1;
 const int _buildArrayRowsLimit = 36;
 
 enum PrimFallbackGlyph {
-  add(1050, '+'),
-  subtract(1051, '−'),
-  multiply(1052, '×'),
-  divide(1053, '÷'),
-  increment(1057, '+1'),
-  decrement(1058, '−1'),
-  squareRoot(1060, 'sqrt'),
-  and(1061, '&'),
-  or(1062, 'or'),
-  exclusiveOr(1063, 'xor'),
-  not(1064, '!'),
-  equal(1102, '='),
-  notEqual(1105, '≠'),
-  greater(1110, '>'),
-  less(1111, '<'),
-  equalToZero(1113, '=0'),
-  notEqualToZero(1116, '≠0'),
-  greaterThanZero(1117, '>0'),
-  lessThanZero(1118, '<0'),
-  greaterOrEqualToZero(1114, '≥0'),
-  lessOrEqualToZero(1115, '≤0'),
-  select(1516, 'sel'),
-  toByteInteger(1140, 'I8'),
-  toWordInteger(1141, 'I16'),
-  toLongInteger(1142, 'I32'),
-  toUnsignedByteInteger(1143, 'U8'),
-  toUnsignedWordInteger(1144, 'U16'),
-  toUnsignedLongInteger(1145, 'U32'),
-  toSinglePrecisionFloat(1146, 'SGL'),
-  toDoublePrecisionFloat(1147, 'DBL'),
-  typeCast(1166, 'cast'),
-  logicalShift(1081, 'shl'),
-  rotateLeftWithCarry(1606, 'rlc'),
-  rotateRightWithCarry(1607, 'rrc'),
-  arraySize(1809, 'siz'),
-  buildPath(1419, 'pth'),
-  stringLength(1502, 'len');
+  add(LwPrimitive.add, '+'),
+  subtract(LwPrimitive.subtract, '−'),
+  multiply(LwPrimitive.multiply, '×'),
+  divide(LwPrimitive.divide, '÷'),
+  increment(LwPrimitive.increment, '+1'),
+  decrement(LwPrimitive.decrement, '−1'),
+  squareRoot(LwPrimitive.squareRoot, 'sqrt'),
+  and(LwPrimitive.and, '&'),
+  or(LwPrimitive.or, 'or'),
+  exclusiveOr(LwPrimitive.exclusiveOr, 'xor'),
+  not(LwPrimitive.not, '!'),
+  equal(LwPrimitive.equal, '='),
+  notEqual(LwPrimitive.notEqual, '≠'),
+  greater(LwPrimitive.greater, '>'),
+  less(LwPrimitive.less, '<'),
+  equalToZero(LwPrimitive.equalTo0, '=0'),
+  notEqualToZero(LwPrimitive.notEqualTo0, '≠0'),
+  greaterThanZero(LwPrimitive.greaterThan0, '>0'),
+  lessThanZero(LwPrimitive.lessThan0, '<0'),
+  greaterOrEqualToZero(LwPrimitive.greaterOrEqualTo0, '≥0'),
+  lessOrEqualToZero(LwPrimitive.lessOrEqualTo0, '≤0'),
+  select(LwPrimitive.select, 'sel'),
+  toByteInteger(LwPrimitive.toByteInteger, 'I8'),
+  toWordInteger(LwPrimitive.toWordInteger, 'I16'),
+  toLongInteger(LwPrimitive.toLongInteger, 'I32'),
+  toUnsignedByteInteger(LwPrimitive.toUnsignedByteInteger, 'U8'),
+  toUnsignedWordInteger(LwPrimitive.toUnsignedWordInteger, 'U16'),
+  toUnsignedLongInteger(LwPrimitive.toUnsignedLongInteger, 'U32'),
+  toSinglePrecisionFloat(LwPrimitive.toSinglePrecisionFloat, 'SGL'),
+  toDoublePrecisionFloat(LwPrimitive.toDoublePrecisionFloat, 'DBL'),
+  typeCast(LwPrimitive.typeCast, 'cast'),
+  logicalShift(LwPrimitive.logicalShift, 'shl'),
+  rotateLeftWithCarry(LwPrimitive.rotateLeftWithCarry, 'rlc'),
+  rotateRightWithCarry(LwPrimitive.rotateRightWithCarry, 'rrc'),
+  arraySize(LwPrimitive.arraySize, 'siz'),
+  buildPath(LwPrimitive.buildPath, 'pth'),
+  stringLength(LwPrimitive.stringLength, 'len');
 
-  const PrimFallbackGlyph(this.primResId, this.glyph);
+  const PrimFallbackGlyph(this.primitive, this.glyph);
 
-  final int primResId;
+  final LwPrimitive primitive;
   final String glyph;
 
   static String? of(int primResId) {
     for (final g in values) {
-      if (g.primResId == primResId) return g.glyph;
+      if (g.primitive.code == primResId) return g.glyph;
     }
     return null;
   }
@@ -77,7 +77,7 @@ enum PrimFallbackGlyph {
 
 int? sceneIconKey(SceneObject o) =>
     scenePrimResId(o) ??
-    (_singleOpClasses.contains(o.classCode) ? -o.classCode : null);
+    (_singleOpClasses.contains(o.diagramClass) ? -o.classCode : null);
 
 int? scenePrimResId(SceneObject o) {
   final node = o.node;
@@ -96,19 +96,19 @@ int? sceneIconBaseKey(SceneObject o) {
     }
     return id;
   }
-  return _singleOpClasses.contains(o.classCode) ? -o.classCode : null;
+  return _singleOpClasses.contains(o.diagramClass) ? -o.classCode : null;
 }
 
 int sceneClassVariantKey(DiagramScene scene, SceneObject node) {
   final holders = [
     for (final c in scene.childrenOf(node))
-      if (c.classCode == LwDiagramClasses.terminalHolder) c,
+      if (c.diagramClass == LwDiagramClass.terminalHolder) c,
   ];
   var rows = 0;
-  if (node.classCode == LwDiagramClasses.compoundArithmetic) {
+  if (node.diagramClass == LwDiagramClass.compoundArithmetic) {
     rows =
         _compoundRowsBase | ((node.objFlags >> _compoundOpShift) & _byteMask);
-  } else if (node.classCode == LwDiagramClasses.buildArray &&
+  } else if (node.diagramClass == LwDiagramClass.buildArray &&
       holders.length >= 2 &&
       holders.length <= _buildArrayRowsLimit) {
     rows = _buildArrayRowsLead;

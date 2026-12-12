@@ -722,8 +722,8 @@ class _Builder {
     final direct = mapLvWireType(signal);
     if (direct.isMapped) return direct;
     final carried = LvType.at(doc, doc.wires.type(wire));
-    if (kLvWireRefnumCodes.contains(signal.typeCode)) {
-      final contradicted = kLvRefnumContradictedCells.contains((signal.typeCode, signal.depth));
+    if (kLvWireRefnumCodes.contains(signal.code)) {
+      final contradicted = kLvRefnumContradictedCells.contains((signal.code, signal.depth));
       final dims = signal.arrayDims ?? (contradicted ? null : carried?.refnumDims);
       final array = (dims ?? 0) > 0;
       final qualifiedName = _classAt(carried, array: array);
@@ -744,7 +744,7 @@ class _Builder {
       }
       return dims == null ? direct : lvRefnumWireType(signal, dims);
     }
-    if (signal.typeCode == LwTypeCodes.untyped) {
+    if (signal.code == LwTypeCode.untyped) {
       final reading = carried?.resolved;
       if (reading == null || _endsDisagree(wire)) return direct;
       final mapped = mapLvType(reading, 0, declarations);
@@ -752,10 +752,10 @@ class _Builder {
     }
     final array = (signal.arrayDims ?? 0) > 0;
     final level = array ? carried?.element : carried;
-    if (signal.typeCode == LwTypeCodes.measureData) {
+    if (signal.code == LwTypeCode.measureData) {
       return level?.resolved?.isTimestamp ?? false ? lvTimestampWireType(signal) : direct;
     }
-    if (!kLvWireClusterCodes.contains(signal.typeCode)) return direct;
+    if (!kLvWireClusterCodes.contains(signal.code)) return direct;
     final readings = level?.clusterBase != null
         ? [
             for (final type in _endTypes(wire))
@@ -934,7 +934,7 @@ class _Builder {
     return LvPrimUnit(
       oid: _oid(object),
       classCode: doc.objects.classCode(object),
-      op: primResId == null ? null : PrimOp.fromId(primResId),
+      op: primResId == null ? null : primOpOf(primResId),
       primResId: primResId,
       label: _label(object),
       inputPorts: inputs,
@@ -972,7 +972,10 @@ class _Builder {
     LwTerminalRole.selector => LvTerminalRole.selector,
     LwTerminalRole.sequenceTunnel => LvTerminalRole.sequenceTunnel,
     LwTerminalRole.frameTunnel => LvTerminalRole.sequenceBorder,
-    _ => null,
+    LwTerminalRole.plain ||
+    LwTerminalRole.inPlaceArray ||
+    LwTerminalRole.inPlaceIndex ||
+    LwTerminalRole.inPlaceElement => null,
   };
 
   LvStructUnit _structUnit(int node) {
@@ -981,11 +984,10 @@ class _Builder {
     final kind = _kinds[doc.structures[row].kind];
     if (kind == null) {
       final code = doc.objects.classCode(object);
-      final known = LwCatalogue.find(LwTable.classes, code);
       lvRefuse(
         LvRefusalKind.structure,
         'structure class 0x${code.toRadixString(16)} '
-        '(${known == null ? 'unknown' : LwCatalogue.classes.name(known)}) has no modelled control flow',
+        '(${LwDiagramClass.of(code)?.row.name ?? 'unknown'}) has no modelled control flow',
         oid: _oid(object),
       );
     }

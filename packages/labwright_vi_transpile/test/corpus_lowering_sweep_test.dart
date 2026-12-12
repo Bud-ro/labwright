@@ -60,11 +60,16 @@ const Map<String, String> kSnippetLoweringOutcomes = {
   'vi_lib_dependency': 'subViCall',
 };
 
-const int kLvInPlaceElementClass = 0x14d;
+const LwDiagramClass kLvInPlaceElementClass = LwDiagramClass.inPlaceElementStructure;
 
-const Set<int> kLvInPlaceElementBorderClasses = {kLvDataValueRefBorderClass, 0x150, 0x14f, 0x152};
+const Set<LwDiagramClass> kLvInPlaceElementBorderClasses = {
+  kLvDataValueRefBorderClass,
+  LwDiagramClass.inPlaceNode0150,
+  LwDiagramClass.inPlaceNode014f,
+  LwDiagramClass.inPlaceNode0152,
+};
 
-const int kLvDataValueRefBorderClass = 0x153;
+const LwDiagramClass kLvDataValueRefBorderClass = LwDiagramClass.inPlaceNode0153;
 
 const Map<String, int> kCorpusInPlaceElement = {
   'ipe.blocked': 67,
@@ -384,8 +389,8 @@ const ({int vis, int sources}) kEmittedSources = (vis: 796, sources: 540);
     for (var row = 0; row < objects.length; row++) {
       if (objects.heap(row) != LwHeapKind.diagram.value) continue;
       final code = objects.classCode(row);
-      if (code == kLvInPlaceElementClass) structures++;
-      if (kLvInPlaceElementBorderClasses.contains(code)) border.add(code);
+      if (code == kLvInPlaceElementClass.code) structures++;
+      if (kLvInPlaceElementBorderClasses.contains(LwDiagramClass.of(code))) border.add(code);
     }
     if (structures == 0) return;
     bump('ipe.vis');
@@ -400,11 +405,11 @@ const ({int vis, int sources}) kEmittedSources = (vis: 796, sources: 540);
         refusal != null &&
         refusal.kind == LvRefusalKind.structure &&
         row != null &&
-        objects.classCode(row) == kLvInPlaceElementClass;
+        objects.classCode(row) == kLvInPlaceElementClass.code;
     if (!blocked) return;
     bump('ipe.blocked');
     bump(
-      border.every((code) => code == kLvDataValueRefBorderClass)
+      border.every((code) => code == kLvDataValueRefBorderClass.code)
           ? 'ipe.blocked.identifiedOnly'
           : 'ipe.blocked.undecodedAccess',
     );
@@ -446,7 +451,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 796, sources: 540);
     final doc = unit.doc;
     final clusterEndpoints = <int>{
       for (var wire = 0; wire < doc.wires.length; wire++)
-        if (kLvWireClusterCodes.contains(lvSignalOf(doc, wire)?.typeCode)) ..._endpoints(doc, wire),
+        if (kLvWireClusterCodes.contains(lvSignalOf(doc, wire)?.code)) ..._endpoints(doc, wire),
     };
     if (clusterEndpoints.isEmpty) return;
     final paneOf = paneTerminalsOf(unit, clusterEndpoints);
@@ -459,7 +464,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 796, sources: 540);
     LvTypeMapping typeOf(LvType type) => mappingOf.putIfAbsent(type, () => mapLvType(type, 0, registry));
     for (var wire = 0; wire < doc.wires.length; wire++) {
       final signal = lvSignalOf(doc, wire);
-      if (signal == null || !kLvWireClusterCodes.contains(signal.typeCode)) continue;
+      if (signal == null || !kLvWireClusterCodes.contains(signal.code)) continue;
       bump('clus');
       final array = (signal.arrayDims ?? 0) > 0;
       final carried = LvType.at(doc, doc.wires.type(wire));
@@ -524,7 +529,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 796, sources: 540);
     final registry = LvDeclarations();
     for (var wire = 0; wire < doc.wires.length; wire++) {
       final signal = lvSignalOf(doc, wire);
-      if (signal == null || !kLvWireClusterCodes.contains(signal.typeCode)) continue;
+      if (signal == null || !kLvWireClusterCodes.contains(signal.code)) continue;
       if (mapLvWireType(signal).isMapped) continue;
       final carried = LvType.at(doc, doc.wires.type(wire));
       final level = (signal.arrayDims ?? 0) > 0 ? carried?.element : carried;
@@ -573,7 +578,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 796, sources: 540);
       final signal = lvSignalOf(doc, wire);
       if (signal == null) continue;
       final dims = signal.arrayDims;
-      if (kLvWireRefnumCodes.contains(signal.typeCode)) {
+      if (kLvWireRefnumCodes.contains(signal.code)) {
         bump('ref');
         bump(dims == null ? 'ref.undecided' : 'ref.scalar');
         final carried = LvType.at(doc, doc.wires.type(wire))?.refnumDims;
@@ -586,7 +591,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 796, sources: 540);
           bump('ref.type.dims$carried');
         }
       }
-      if (!kLvWireClusterCodes.contains(signal.typeCode) && !mapLvWireType(signal).isMapped) {
+      if (!kLvWireClusterCodes.contains(signal.code) && !mapLvWireType(signal).isMapped) {
         untypedFamilies.add(_wireFamilyName(signal.typeCode));
       }
     }
@@ -626,7 +631,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 796, sources: 540);
       final classCode = doc.objects.classCode(doc.nodes.object(node));
       final what = doc.nodes.what(node);
       final primResId = kind == LwNodeKind.primitive && what != lwNone ? what : null;
-      final op = primResId == null ? null : PrimOp.fromId(primResId);
+      final op = primResId == null ? null : primOpOf(primResId);
       if (lvPrimHasRule(op: op, classCode: classCode, primResId: primResId)) continue;
       final key = _reviewKey(op, primResId, classCode);
       here[key] = (here[key] ?? 0) + 1;
@@ -952,7 +957,7 @@ void main() {
         final classCode = doc.objects.classCode(doc.nodes.object(node));
         final what = doc.nodes.what(node);
         final primResId = kind == LwNodeKind.primitive && what != lwNone ? what : null;
-        final op = primResId == null ? null : PrimOp.fromId(primResId);
+        final op = primResId == null ? null : primOpOf(primResId);
         if (lvPrimHasRule(op: op, classCode: classCode, primResId: primResId)) continue;
         final key = _reviewKey(op, primResId, classCode);
         counts[key] = (counts[key] ?? 0) + 1;
@@ -1061,7 +1066,7 @@ bool _constantHasValue(LvConstUnit node, LvWireType type) => type.dims == 0
   final doc = unit.doc;
   for (var wire = 0; wire < doc.wires.length; wire++) {
     final signal = lvSignalOf(doc, wire);
-    if (signal == null || !kLvWireClusterCodes.contains(signal.typeCode)) continue;
+    if (signal == null || !kLvWireClusterCodes.contains(signal.code)) continue;
     signals++;
     final carried = LvType.at(doc, doc.wires.type(wire));
     final level = (signal.arrayDims ?? 0) > 0 ? carried?.element : carried;
@@ -1113,8 +1118,8 @@ bool _indexArrayShape(List<int> roles) {
 }
 
 String _wireFamilyName(int code) {
-  if (kLvWireClusterCodes.contains(code)) return 'cluster';
-  if (kLvWireRefnumCodes.contains(code)) return 'refnum';
+  if (kLvWireClusterCodes.contains(LwTypeCode.of(code))) return 'cluster';
+  if (kLvWireRefnumCodes.contains(LwTypeCode.of(code))) return 'refnum';
   return 'code0x${code.toRadixString(16)}';
 }
 

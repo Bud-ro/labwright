@@ -19,12 +19,13 @@ const _tableMembers = {'length', 'rowBytes', 'document', 'tableId', 'field', 'ro
 const _renamed = {'field': 'field_index'};
 
 final class _Field {
-  _Field(this.name, this.doc, this.offset, this.size, this.type, this.refers, this.values);
+  _Field(this.name, this.doc, this.offset, this.size, this.type, this.isKey, this.refers, this.values);
   final String name;
   final String doc;
   final int offset;
   final int size;
   final String type;
+  final bool isKey;
   final int refers;
   final String? values;
   String get dart => _camel(_renamed[name] ?? name);
@@ -143,6 +144,7 @@ String _sentence(String text) {
           info.fields[i].offset,
           info.fields[i].size,
           '${info.fields[i].type}',
+          info.fields[i].isKey != 0,
           info.fields[i].refers,
           info.fields[i].values == nullptr ? null : _string(info.fields[i].values),
         ),
@@ -172,12 +174,19 @@ String _sentence(String text) {
     for (final t in tables)
       _Table(t.index, t.base, t.rowType, t.doc, t.rowSize, layers[int.parse(t.layer)]!, [
         for (final f in t.fields)
-          _Field(f.name, f.doc, f.offset, f.size, types[int.parse(f.type)]!, f.refers, f.values),
+          _Field(f.name, f.doc, f.offset, f.size, types[int.parse(f.type)]!, f.isKey, f.refers, f.values),
       ]),
   ];
+  _idEnums
+    ..clear()
+    ..addAll({
+      for (final t in resolved)
+        if (t.catalogue && t.fields.any((f) => f.isKey && f.values == null)) t.base: _identifierEnums(t, byName),
+    });
   _enumNames
     ..clear()
-    ..addAll(enums.map((e) => e.dart));
+    ..addAll(enums.map((e) => e.dart))
+    ..addAll(_idEnums.values.expand((e) => e).map((e) => e.dart));
   return (tables: resolved, enums: enums);
 }
 
@@ -208,12 +217,9 @@ String generateTables() {
   _writeTableEnum(out, tables, byType);
   _writeDocumentMixin(out, tables);
   _writeCatalogue(out, tables);
-  _writeKeys(out, tables, 'type_code', 'code', 'LwTypeCodes', 'typeCodes');
-  _writeKeys(out, tables, 'primitive', 'id', 'LwPrimitives', 'primitives');
-  _writeKeys(out, tables, 'refnum_kind', 'code', 'LwRefnumKinds', 'refnumKinds');
-  _writeKeys(out, tables, 'measure_flavour', 'code', 'LwMeasureFlavours', 'measureFlavours');
-  _writeClassKeys(out, tables, _diagramHeap, 'LwDiagramClasses', 'diagram');
-  _writeClassKeys(out, tables, _panelHeap, 'LwPanelClasses', 'panel');
+  for (final e in _idEnums.values.expand((e) => e)) {
+    _writeIdentifierEnum(out, e, byType);
+  }
   return '$out$rows';
 }
 
@@ -478,7 +484,20 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
         final dartType = f.type == 'f32' || f.type == 'f64' ? 'double' : 'int';
         methods.writeln('  $dartType ${f.dart}(int i) => ${layout.read(f)};');
         handle.write(doc);
-        if (e != null) {
+        final ids = referred == null ? null : _idEnums[referred.base];
+        if (e == null && ids != null && ids.first.heap != null) {
+          handle.writeln('  $dartType get ${f.dart} => $at;');
+          final heapEnum = byType[t.fields.firstWhere((h) => h.name == _heapField).values]!.dart;
+          for (final id in ids) {
+            claim('${id.heap}Class');
+            handle.writeln(
+              '  ${id.dart}? get ${id.heap}Class => '
+              '_r.\$1.$_heapField(_r.\$2) == $heapEnum.${id.heap}.value ? ${id.dart}.of($at) : null;',
+            );
+          }
+        } else if (e == null && ids != null) {
+          handle.writeln('  ${ids.single.dart}? get ${f.dart} => ${ids.single.dart}.of($at);');
+        } else if (e != null) {
           handle.writeln(
             e.isFlag
                 ? '  ${e.dart} get ${f.dart} => ${e.dart}($at);'
@@ -578,25 +597,90 @@ Future<void> main() async {
   stdout.writeln('wrote $output');
 }
 
-List<({String name, int key})> _keyedNames(_Table table, String keyField) {
-  final key = table.fields.firstWhere((f) => f.name == keyField);
-  final name = table.fields.firstWhere((f) => f.name == 'name');
-  final count = malloc<Uint32>();
-  final rows = lwRows(nullptr, table.index, count).cast<Uint8>();
-  final out = [
-    for (var r = 0; r < count.value; r++)
-      (
-        name: _spanText(rows + r * table.rowSize + name.offset),
-        key: switch (key.size) {
-          1 => (rows + r * table.rowSize + key.offset).value,
-          2 => (rows + r * table.rowSize + key.offset).cast<Uint16>().value,
-          _ => (rows + r * table.rowSize + key.offset).cast<Uint32>().value,
-        },
-      ),
-  ];
-  malloc.free(count);
-  return out;
+final class _Member {
+  _Member(this.name, this.doc, this.key, this.row, this.space);
+  final String name;
+  final String doc;
+  final int key;
+  final int row;
+  final String? space;
 }
+
+final class _IdEnum {
+  _IdEnum(this.dart, this.table, this.heap, this.members);
+  final String dart;
+  final _Table table;
+  final String? heap;
+  final List<_Member> members;
+  int get firstRow => members.first.row;
+}
+
+const _heapField = 'heap';
+const _spaceField = 'space';
+const _keyName = 'key';
+const _hashMark = '#';
+const _hashWord = 'List';
+const _unnamed = 'unnamed';
+const _idMembers = {'code', 'row', 'of', 'space', 'id'};
+final _idEnums = <String, List<_IdEnum>>{};
+
+String _fourccIdentifier(String text) => text.trim().toLowerCase().replaceAll(_hashMark, _hashWord);
+
+int _intAt(Pointer<Uint8> at, int size) => switch (size) {
+  1 => at.value,
+  2 => at.cast<Uint16>().value,
+  _ => at.cast<Uint32>().value,
+};
+
+List<_IdEnum> _identifierEnums(_Table t, Map<String, _Enum> byType) {
+  final keys = t.fields.where((f) => f.isKey).toList();
+  final key = keys.firstWhere((f) => f.values == null);
+  final split = keys.where((f) => f.name == _heapField).firstOrNull;
+  final space = keys.where((f) => f.name == _spaceField).firstOrNull;
+  final nameField =
+      t.fields.where((f) => f.name == _keyName).firstOrNull ?? t.fields.firstWhere((f) => f.name == 'name');
+  final docField = t.fields.where((f) => f.name == 'doc').firstOrNull ?? t.fields.firstWhere((f) => f.name == 'name');
+  final standing = t.fields.where((f) => f.name == 'standing').firstOrNull;
+  final unnamed = standing == null ? null : byType[standing.values]!.values.firstWhere((v) => v.name == _unnamed).value;
+  final count = malloc<Uint32>();
+  final rows = lwRows(nullptr, t.index, count).cast<Uint8>();
+  final groups = <String?, List<_Member>>{};
+  for (var r = 0; r < count.value; r++) {
+    Pointer<Uint8> at(_Field f) => rows + r * t.rowSize + f.offset;
+    final k = _intAt(at(key), key.size);
+    final text = _spanText(at(nameField));
+    var name = key.type == 'fourcc' ? _fourccIdentifier(text) : _identifier(text);
+    if (text.isEmpty && standing != null && _intAt(at(standing), standing.size) == unnamed) name = '$_unnamed$k';
+    final heap = split == null ? null : _enumValueName(byType[split.values]!, _intAt(at(split), split.size));
+    final spaceName = space == null ? null : _enumValueName(byType[space.values]!, _intAt(at(space), space.size));
+    (groups[heap] ??= []).add(_Member(name, _spanText(at(docField)), k, r, spaceName));
+  }
+  malloc.free(count);
+  return [
+    for (final MapEntry(key: heap, value: members) in groups.entries)
+      _IdEnum('Lw${heap == null ? _pascal(t.base) : '${_capital(heap)}Class'}', t, heap, _checked(t, members)),
+  ];
+}
+
+List<_Member> _checked(_Table t, List<_Member> members) {
+  final names = <String>{};
+  return [
+    for (final m in members)
+      if (_enumMembers.contains(m.name) || _idMembers.contains(m.name))
+        _named(names, _Member('${m.name}${_pascal(m.space ?? t.base)}', m.doc, m.key, m.row, m.space))
+      else
+        _named(names, m),
+  ];
+}
+
+_Member _named(Set<String> names, _Member m) {
+  if (!RegExp(r'^[a-z][A-Za-z0-9]*$').hasMatch(m.name) || _reserved.contains(m.name) || !names.add(m.name)) {
+    throw StateError('the identifier ${m.name} of key ${m.key} clashes or is empty');
+  }
+  return m;
+}
+
+String _enumValueName(_Enum e, int value) => e.dartNames[e.values.indexWhere((v) => v.value == value)];
 
 String _identifier(String text) {
   final words = text.split(RegExp('[^A-Za-z0-9]+')).where((w) => w.isNotEmpty).toList();
@@ -605,50 +689,63 @@ String _identifier(String text) {
   return joined.startsWith(RegExp('[0-9]')) || _reserved.contains(joined) ? '' : joined;
 }
 
-const _diagramHeap = 0;
-const _panelHeap = 1;
-
-void _writeClassKeys(StringBuffer out, List<_Table> tables, int heap, String className, String heapName) {
-  final t = tables.firstWhere((t) => t.base == 'class');
-  Pointer<Uint8> field(Pointer<Uint8> rows, int r, String name) =>
-      rows + r * t.rowSize + t.fields.firstWhere((f) => f.name == name).offset;
-  final count = malloc<Uint32>();
-  final rows = lwRows(nullptr, t.index, count).cast<Uint8>();
-  final names = <String>{};
+void _writeIdentifierEnum(StringBuffer out, _IdEnum e, Map<String, _Enum> byType) {
+  final t = e.table;
+  final spaced = e.members.first.space != null;
+  final spaceEnum = spaced ? byType[t.fields.firstWhere((f) => f.name == _spaceField).values]!.dart : null;
+  final spaceValues = spaced ? byType[t.fields.firstWhere((f) => f.name == _spaceField).values]! : null;
+  int spaceValue(String name) => spaceValues!.values[spaceValues.dartNames.indexOf(name)].value;
+  int combined(_Member m) => spaced ? spaceValue(m.space!) << _spaceShift | m.key : m.key;
   out
-    ..writeln('/// The codes of [LwCatalogue.classes] of the $heapName heap, as constants named after their `key`.')
-    ..writeln('abstract final class $className {');
-  for (var r = 0; r < count.value; r++) {
-    if (field(rows, r, 'heap').cast<Uint16>().value != heap) continue;
-    final key = _spanText(field(rows, r, 'key'));
-    final id = _identifier(key);
-    if (id.isEmpty) throw StateError('$className: the key $key names no constant');
-    if (!names.add(id)) throw StateError('$className: two classes are named $id');
+    ..writeln(
+      '/// The keys of [LwCatalogue.${t.plural}]${e.heap == null ? '' : ' of the ${e.heap} heap'}, '
+      'each the row of that table it names.',
+    )
+    ..writeln('enum ${e.dart} {');
+  for (var i = 0; i < e.members.length; i++) {
+    final m = e.members[i];
+    final args = spaced ? '$spaceEnum.${m.space}, ${m.key}' : _key(t, m.key);
     out
-      ..writeln('  /// ${_spanText(field(rows, r, 'name'))}')
-      ..writeln('  static const int $id = ${field(rows, r, 'code').cast<Uint16>().value};');
+      ..write(_identifier(m.doc) == m.name ? '' : _docLine(m.doc, '  '))
+      ..writeln('  ${m.name}($args)${i == e.members.length - 1 ? ';' : ','}');
   }
-  malloc.free(count);
   out
+    ..writeln(spaced ? '  const ${e.dart}(this.space, this.id);' : '  const ${e.dart}(this.code);')
+    ..writeln(spaced ? '  final $spaceEnum space;\n  final int id;' : '  final int code;')
+    ..writeln(
+      '  ${t.handleName} get row => LwCatalogue.${t.plural}[index${e.firstRow == 0 ? '' : ' + ${e.firstRow}'}];',
+    );
+  final limit = e.members.map(combined).reduce((a, b) => a > b ? a : b) + 1;
+  if (!spaced && limit <= _tableLimit) {
+    final byCode = List.filled(limit, 'null');
+    for (final m in e.members) {
+      byCode[m.key] = m.name;
+    }
+    out
+      ..writeln('  static ${e.dart}? of(int code) => code >= 0 && code < _byCode.length ? _byCode[code] : null;')
+      ..writeln('  static const List<${e.dart}?> _byCode = [${byCode.join(', ')}];')
+      ..writeln('}')
+      ..writeln();
+    return;
+  }
+  out.writeln(
+    spaced
+        ? '  static ${e.dart}? of($spaceEnum space, int id) => switch (space.value << $_spaceShift | id) {'
+        : '  static ${e.dart}? of(int code) => switch (code) {',
+  );
+  for (final m in e.members) {
+    out.writeln('    ${spaced ? combined(m) : _key(t, m.key)} => ${m.name},');
+  }
+  out
+    ..writeln('    _ => null,')
+    ..writeln('  };')
     ..writeln('}')
     ..writeln();
 }
 
-void _writeKeys(StringBuffer out, List<_Table> tables, String table, String keyField, String className, String plural) {
-  final t = tables.firstWhere((t) => t.base == table);
-  final names = <String>{};
-  out
-    ..writeln('/// The keys of [LwCatalogue.$plural] that have a name, as constants named after it.')
-    ..writeln('abstract final class $className {');
-  for (final (:name, :key) in _keyedNames(t, keyField)) {
-    final id = _identifier(name);
-    if (id.isEmpty) continue;
-    if (!names.add(id)) throw StateError('$className: two keys are named $id');
-    out
-      ..writeln('  /// $name')
-      ..writeln('  static const int $id = $key;');
-  }
-  out
-    ..writeln('}')
-    ..writeln();
-}
+const _spaceShift = 16;
+const _hex = 16;
+const _tableLimit = 1 << 12;
+
+String _key(_Table t, int key) =>
+    t.fields.any((f) => f.isKey && f.type == 'fourcc') ? '0x${key.toRadixString(_hex)}' : '$key';

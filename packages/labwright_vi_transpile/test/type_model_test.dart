@@ -9,8 +9,6 @@ import 'package:test/test.dart';
 import 'pool_builder.dart';
 import 'snippets.dart';
 
-const int _float64WaveformFlavor = 3;
-
 void main() {
   test('numeric widths: carrier, renormalizing expression, storage list', () {
     const rows = <(LvNumericKind, String, String, String)>[
@@ -54,21 +52,21 @@ void main() {
 
   test('leaf types map to their Dart carriers; review-list codes stay unmapped', () {
     final rows = <(List<int>, String?)>[
-      (scalar(LwTypeCodes.voidType), 'void'),
-      (scalar(LwTypeCodes.boolean), 'bool'),
-      (scalar(LwTypeCodes.u32), 'int'),
-      (scalar(LwTypeCodes.dbl), 'double'),
-      (scalar(LwTypeCodes.string), 'String'),
-      (scalar(LwTypeCodes.cString), 'String'),
-      (scalar(LwTypeCodes.path), LvRuntimeType.path),
-      (scalar(LwTypeCodes.refnum), LvRuntimeType.refnum),
-      (scalar(LwTypeCodes.variant), LvRuntimeType.variant),
-      (scalar(LwTypeCodes.ext), null),
-      (scalar(LwTypeCodes.complexDbl), null),
-      (scalar(LwTypeCodes.picture), null),
-      (scalar(LwTypeCodes.subArray), null),
-      (scalar(LwTypeCodes.measureData), null),
-      (scalar(0x73), null),
+      (scalar(LwTypeCode.voidType), 'void'),
+      (scalar(LwTypeCode.boolean), 'bool'),
+      (scalar(LwTypeCode.u32), 'int'),
+      (scalar(LwTypeCode.dbl), 'double'),
+      (scalar(LwTypeCode.string), 'String'),
+      (scalar(LwTypeCode.cString), 'String'),
+      (scalar(LwTypeCode.path), LvRuntimeType.path),
+      (scalar(LwTypeCode.refnum), LvRuntimeType.refnum),
+      (scalar(LwTypeCode.variant), LvRuntimeType.variant),
+      (scalar(LwTypeCode.ext), null),
+      (scalar(LwTypeCode.complexDbl), null),
+      (scalar(LwTypeCode.picture), null),
+      (scalar(LwTypeCode.subArray), null),
+      (scalar(LwTypeCode.measureData), null),
+      (scalar(LwTypeCode.set), null),
     ];
     for (final (descriptor, expected) in rows) {
       final type = poolOf([descriptor]).single;
@@ -76,40 +74,40 @@ void main() {
       expect(
         (mapping.status, mapping.dartType),
         (expected == null ? LvMapStatus.unmapped : LvMapStatus.mapped, expected),
-        reason: '0x${type.code.toRadixString(16)}',
+        reason: '0x${type.rawCode.toRadixString(16)}',
       );
       if (expected == null) expect(mapping.note, isNotNull, reason: 'every unmapped entry states why');
     }
     for (final code in [
-      LwTypeCodes.function,
-      LwTypeCodes.ptr,
-      LwTypeCodes.repeatedBlock,
-      LwTypeCodes.alignmentMarker,
+      LwTypeCode.function,
+      LwTypeCode.ptr,
+      LwTypeCode.repeatedBlock,
+      LwTypeCode.alignmentMarker,
     ]) {
       expect(mapLvType(poolOf([scalar(code)]).single).status, LvMapStatus.internal);
     }
-    expect(kUnmappedTypeCodes.keys.every(lvTypeCodeIsAccountedFor), isTrue);
+    expect(kUnmappedTypeCodes.keys.every((code) => lvTypeCodeIsAccountedFor(code.code)), isTrue);
   });
 
   test('arrays: exact-width storage per element, flat N-D, builder grows then freezes', () {
-    const rows = <(int, int, String)>[
-      (LwTypeCodes.u8, 1, 'Uint8List'),
-      (LwTypeCodes.i32, 1, 'Int32List'),
-      (LwTypeCodes.u64, 1, 'Uint64List'),
-      (LwTypeCodes.sgl, 1, 'Float32List'),
-      (LwTypeCodes.boolean, 1, 'List<bool>'),
-      (LwTypeCodes.string, 1, 'List<String>'),
-      (LwTypeCodes.path, 1, 'List<LvPath>'),
-      (LwTypeCodes.refnum, 1, 'List<LvRefnum>'),
-      (LwTypeCodes.i32, 2, 'LvArrayNd<Int32List>'),
-      (LwTypeCodes.u64, 3, 'LvArrayNd<Uint64List>'),
-      (LwTypeCodes.string, 2, 'LvArrayNd<List<String>>'),
+    const rows = <(LwTypeCode, int, String)>[
+      (LwTypeCode.u8, 1, 'Uint8List'),
+      (LwTypeCode.i32, 1, 'Int32List'),
+      (LwTypeCode.u64, 1, 'Uint64List'),
+      (LwTypeCode.sgl, 1, 'Float32List'),
+      (LwTypeCode.boolean, 1, 'List<bool>'),
+      (LwTypeCode.string, 1, 'List<String>'),
+      (LwTypeCode.path, 1, 'List<LvPath>'),
+      (LwTypeCode.refnum, 1, 'List<LvRefnum>'),
+      (LwTypeCode.i32, 2, 'LvArrayNd<Int32List>'),
+      (LwTypeCode.u64, 3, 'LvArrayNd<Uint64List>'),
+      (LwTypeCode.string, 2, 'LvArrayNd<List<String>>'),
     ];
     for (final (element, dims, expected) in rows) {
       final types = poolOf([scalar(element), array(0, dims)]);
-      expect(mapLvType(types[1]).dartType, expected, reason: '${dims}D of 0x${element.toRadixString(16)}');
+      expect(mapLvType(types[1]).dartType, expected, reason: '${dims}D of 0x${element.code.toRadixString(16)}');
     }
-    final ext = poolOf([scalar(LwTypeCodes.ext), array(0, 1)]);
+    final ext = poolOf([scalar(LwTypeCode.ext), array(0, 1)]);
     expect(mapLvType(ext[1]).status, LvMapStatus.unmapped);
     expect(mapLvType(ext[1]).note, contains('80-bit'));
 
@@ -122,34 +120,34 @@ void main() {
 
   test('clusters: named ones are nominal, anonymous ones are records', () {
     final named = poolOf([
-      scalar(LwTypeCodes.boolean),
-      scalar(LwTypeCodes.i32),
+      scalar(LwTypeCode.boolean),
+      scalar(LwTypeCode.i32),
       cluster([0, 1], name: 'Motor State'),
     ]);
     expect(mapLvType(named[2]).dartType, 'MotorState');
 
     final rec = poolOf([
-      scalar(LwTypeCodes.dbl, name: 'volts'),
-      scalar(LwTypeCodes.string, name: 'Serial Number'),
+      scalar(LwTypeCode.dbl, name: 'volts'),
+      scalar(LwTypeCode.string, name: 'Serial Number'),
       cluster([0, 1]),
     ]);
     expect(mapLvType(rec[2]).dartType, '({double volts, String serialNumber})');
 
     final positional = poolOf([
-      scalar(LwTypeCodes.dbl),
-      scalar(LwTypeCodes.i32),
+      scalar(LwTypeCode.dbl),
+      scalar(LwTypeCode.i32),
       cluster([0, 1]),
     ]);
     expect(mapLvType(positional[2]).dartType, '(double, int)');
     final collide = poolOf([
-      scalar(LwTypeCodes.dbl, name: 'a'),
-      scalar(LwTypeCodes.i32, name: 'A'),
+      scalar(LwTypeCode.dbl, name: 'a'),
+      scalar(LwTypeCode.i32, name: 'A'),
       cluster([0, 1]),
     ]);
     expect(mapLvType(collide[2]).dartType, '(double, int)');
 
     final withExt = poolOf([
-      scalar(LwTypeCodes.ext),
+      scalar(LwTypeCode.ext),
       cluster([0], name: 'Reading'),
     ]);
     expect(mapLvType(withExt[1]).status, LvMapStatus.unmapped);
@@ -158,7 +156,7 @@ void main() {
   test('a nominal type carries the declaration a library must write for it', () {
     final types = poolOf([
       enumeration(['Off', 'On'], name: 'Mode'),
-      scalar(LwTypeCodes.dbl, name: 'volts'),
+      scalar(LwTypeCode.dbl, name: 'volts'),
       cluster([0, 1], name: 'Channel Setting'),
     ]);
     final mapping = mapLvType(types[2], 0, LvDeclarations());
@@ -202,19 +200,19 @@ final double volts;
   });
 
   test('declarations are keyed by structure, and a name is only the preferred spelling', () {
-    List<LvType> named(int code, String label) => poolOf([
+    List<LvType> named(LwTypeCode code, String label) => poolOf([
       scalar(code, name: 'x'),
       cluster([0], name: label),
     ]);
     final registry = LvDeclarations();
-    final first = named(LwTypeCodes.dbl, 'Reading');
-    final again = named(LwTypeCodes.dbl, 'Reading');
-    final other = named(LwTypeCodes.i32, 'Reading');
+    final first = named(LwTypeCode.dbl, 'Reading');
+    final again = named(LwTypeCode.dbl, 'Reading');
+    final other = named(LwTypeCode.i32, 'Reading');
     expect(mapLvType(first[1], 0, registry).dartType, 'Reading');
     expect(mapLvType(again[1], 0, registry).dartType, 'Reading');
     expect(mapLvType(other[1], 0, registry).dartType, 'Reading2');
     expect(registry.all.length, 2);
-    final shadow = named(LwTypeCodes.dbl, 'String');
+    final shadow = named(LwTypeCode.dbl, 'String');
     expect(mapLvType(shadow[1], 0, registry).dartType, 'String2');
     expect(kLvReservedTypeNames, containsAll(<String>['String', 'Uint8List', LvRuntimeType.error]));
 
@@ -226,10 +224,10 @@ final double volts;
 
   test('typedefs are nominal over a cluster or enum, transparent over a scalar', () {
     final rows = <(List<int>, String, String)>[
-      ([0x40, LwTypeCodes.u64, 0], 'Tick Count', 'int'),
-      ([0x40, LwTypeCodes.string, 0xff, 0xff, 0xff, 0xff], 'Device Name', 'String'),
-      ([0x40, LwTypeCodes.cluster, 0, 0], 'WPI_PWMDeadband.ctl', 'WpiPwmdeadband'),
-      ([0x40, LwTypeCodes.enumU16, 0, 1, ...pascal('PWM'), 0], 'Motor Type', 'MotorType'),
+      ([0x40, LwTypeCode.u64.code, 0], 'Tick Count', 'int'),
+      ([0x40, LwTypeCode.string.code, 0xff, 0xff, 0xff, 0xff], 'Device Name', 'String'),
+      ([0x40, LwTypeCode.cluster.code, 0, 0], 'WPI_PWMDeadband.ctl', 'WpiPwmdeadband'),
+      ([0x40, LwTypeCode.enumU16.code, 0, 1, ...pascal('PWM'), 0], 'Motor Type', 'MotorType'),
     ];
     for (final (baseBody, name, expected) in rows) {
       final types = poolOf([typeDef(baseBody, name)]);
@@ -240,14 +238,18 @@ final double volts;
 
   test('a typedef is one declaration per qualified name, and a stale copy is refused', () {
     final registry = LvDeclarations();
-    List<LvType> copy(String label, int memberCode, {List<String>? components}) => poolOf([
+    List<LvType> copy(String label, LwTypeCode memberCode, {List<String>? components}) => poolOf([
       scalar(memberCode, name: 'Count'),
-      typeDef([0x40, LwTypeCodes.cluster, 0, 1, 0, 0], label, components: components ?? ['Lib.lvlib', 'Settings.ctl']),
+      typeDef(
+        [0x40, LwTypeCode.cluster.code, 0, 1, 0, 0],
+        label,
+        components: components ?? ['Lib.lvlib', 'Settings.ctl'],
+      ),
     ]);
-    final first = copy('Settings', LwTypeCodes.i32);
-    final renamed = copy('My Settings', LwTypeCodes.i32);
-    final stale = copy('Settings', LwTypeCodes.dbl);
-    final elsewhere = copy('Settings', LwTypeCodes.i32, components: ['Other.lvlib', 'Settings.ctl']);
+    final first = copy('Settings', LwTypeCode.i32);
+    final renamed = copy('My Settings', LwTypeCode.i32);
+    final stale = copy('Settings', LwTypeCode.dbl);
+    final elsewhere = copy('Settings', LwTypeCode.i32, components: ['Other.lvlib', 'Settings.ctl']);
     expect(mapLvType(first.last, 0, registry).dartType, 'Settings');
     expect(mapLvType(renamed.last, 0, registry).dartType, 'Settings', reason: 'the label is not the identity');
     expect(mapLvType(elsewhere.last, 0, registry).dartType, 'Settings2', reason: 'another control');
@@ -258,14 +260,14 @@ final double volts;
   });
 
   test('error clusters need both the member types and the member names', () {
-    final rows = <(List<int>, List<String?>, bool)>[
-      ([LwTypeCodes.boolean, LwTypeCodes.i32, LwTypeCodes.string], ['status', 'code', 'source'], true),
-      ([LwTypeCodes.boolean, LwTypeCodes.u32, LwTypeCodes.string], ['status', 'code', 'source'], true),
-      ([LwTypeCodes.boolean, LwTypeCodes.i32, LwTypeCodes.string], ['Status', 'Code', 'Source'], true),
-      ([LwTypeCodes.boolean, LwTypeCodes.i32, LwTypeCodes.string], [null, null, null], false),
-      ([LwTypeCodes.boolean, LwTypeCodes.boolean, LwTypeCodes.boolean], ['status', 'code', 'source'], false),
-      ([LwTypeCodes.boolean, LwTypeCodes.boolean, LwTypeCodes.string], ['control', 'shift', 'key'], false),
-      ([LwTypeCodes.boolean, LwTypeCodes.i32, LwTypeCodes.string], ['status', 'code'], false),
+    final rows = <(List<LwTypeCode>, List<String?>, bool)>[
+      ([LwTypeCode.boolean, LwTypeCode.i32, LwTypeCode.string], ['status', 'code', 'source'], true),
+      ([LwTypeCode.boolean, LwTypeCode.u32, LwTypeCode.string], ['status', 'code', 'source'], true),
+      ([LwTypeCode.boolean, LwTypeCode.i32, LwTypeCode.string], ['Status', 'Code', 'Source'], true),
+      ([LwTypeCode.boolean, LwTypeCode.i32, LwTypeCode.string], [null, null, null], false),
+      ([LwTypeCode.boolean, LwTypeCode.boolean, LwTypeCode.boolean], ['status', 'code', 'source'], false),
+      ([LwTypeCode.boolean, LwTypeCode.boolean, LwTypeCode.string], ['control', 'shift', 'key'], false),
+      ([LwTypeCode.boolean, LwTypeCode.i32, LwTypeCode.string], ['status', 'code'], false),
     ];
     for (final (codes, names, expected) in rows) {
       final types = poolOf([
@@ -306,16 +308,16 @@ final double volts;
 
   test('both imports follow the carrier, not the spelling', () {
     final rows = <(List<List<int>>, String, bool, bool)>[
-      ([scalar(LwTypeCodes.boolean)], 'bool', false, false),
-      ([scalar(LwTypeCodes.path)], 'LvPath', true, false),
-      ([scalar(LwTypeCodes.variant)], 'LvVariant', true, false),
-      ([scalar(LwTypeCodes.string), array(0, 1)], 'List<String>', false, false),
-      ([scalar(LwTypeCodes.u8), array(0, 1)], 'Uint8List', false, true),
-      ([scalar(LwTypeCodes.i32), array(0, 2)], 'LvArrayNd<Int32List>', true, true),
-      ([scalar(LwTypeCodes.path), array(0, 1)], 'List<LvPath>', true, false),
+      ([scalar(LwTypeCode.boolean)], 'bool', false, false),
+      ([scalar(LwTypeCode.path)], 'LvPath', true, false),
+      ([scalar(LwTypeCode.variant)], 'LvVariant', true, false),
+      ([scalar(LwTypeCode.string), array(0, 1)], 'List<String>', false, false),
+      ([scalar(LwTypeCode.u8), array(0, 1)], 'Uint8List', false, true),
+      ([scalar(LwTypeCode.i32), array(0, 2)], 'LvArrayNd<Int32List>', true, true),
+      ([scalar(LwTypeCode.path), array(0, 1)], 'List<LvPath>', true, false),
       (
         [
-          scalar(LwTypeCodes.path, name: 'where'),
+          scalar(LwTypeCode.path, name: 'where'),
           cluster([0]),
         ],
         '({LvPath where})',
@@ -324,9 +326,9 @@ final double volts;
       ),
       (
         [
-          scalar(LwTypeCodes.u8),
+          scalar(LwTypeCode.u8),
           array(0, 1),
-          scalar(LwTypeCodes.dbl, name: 'volts'),
+          scalar(LwTypeCode.dbl, name: 'volts'),
           cluster([1, 2]),
         ],
         '(Uint8List, double)',
@@ -335,7 +337,7 @@ final double volts;
       ),
       (
         [
-          scalar(LwTypeCodes.dbl, name: 'volts'),
+          scalar(LwTypeCode.dbl, name: 'volts'),
           cluster([0], name: 'LV error log'),
         ],
         'LvErrorLog',
@@ -344,7 +346,7 @@ final double volts;
       ),
       (
         [
-          scalar(LwTypeCodes.dbl, name: 'volts'),
+          scalar(LwTypeCode.dbl, name: 'volts'),
           cluster([0], name: 'LV error log'),
           array(1, 1),
         ],
@@ -354,7 +356,7 @@ final double volts;
       ),
       (
         [
-          scalar(LwTypeCodes.dbl, name: 'volts'),
+          scalar(LwTypeCode.dbl, name: 'volts'),
           cluster([0], name: 'Uint8 List'),
         ],
         'Uint8List2',
@@ -363,7 +365,7 @@ final double volts;
       ),
       (
         [
-          scalar(LwTypeCodes.dbl, name: 'volts'),
+          scalar(LwTypeCode.dbl, name: 'volts'),
           cluster([0], name: 'Uint8 List'),
           array(1, 1),
         ],
@@ -387,28 +389,28 @@ final double volts;
   });
 
   test('only a bare error cluster is the wire an error mode acts on', () {
-    final rows = <(List<int>, int, bool)>[
-      ([LwTypeCodes.boolean, LwTypeCodes.i32, LwTypeCodes.string], 0, true),
-      ([LwTypeCodes.boolean, LwTypeCodes.i32, LwTypeCodes.string], 1, false),
-      ([LwTypeCodes.boolean, LwTypeCodes.i32, LwTypeCodes.i32], 0, false),
+    final rows = <(List<LwTypeCode>, int, bool)>[
+      ([LwTypeCode.boolean, LwTypeCode.i32, LwTypeCode.string], 0, true),
+      ([LwTypeCode.boolean, LwTypeCode.i32, LwTypeCode.string], 1, false),
+      ([LwTypeCode.boolean, LwTypeCode.i32, LwTypeCode.i32], 0, false),
     ];
     for (final (codes, dims, expected) in rows) {
       final types = poolOf([
         for (var i = 0; i < codes.length; i++) scalar(codes[i], name: const ['status', 'code', 'source'][i]),
         cluster([0, 1, 2], name: 'error out'),
       ]);
-      final wire = lvClusterWireType(signal(LwTypeCodes.cluster | (3 + dims) << 8), types.last);
+      final wire = lvClusterWireType(signal(LwTypeCode.cluster.code | (3 + dims) << 8), types.last);
       expect(wire.isErrorCluster, expected, reason: '$codes ${dims}D');
     }
   });
 
   test('connector-pane terminals are the parameters of the pane\'s function type', () {
     final types = poolOf([
-      scalar(LwTypeCodes.boolean, name: 'status'),
-      scalar(LwTypeCodes.i32, name: 'code'),
-      scalar(LwTypeCodes.string, name: 'source'),
+      scalar(LwTypeCode.boolean, name: 'status'),
+      scalar(LwTypeCode.i32, name: 'code'),
+      scalar(LwTypeCode.string, name: 'source'),
       cluster([0, 1, 2], name: 'error out'),
-      scalar(LwTypeCodes.u32, name: 'CRC-32'),
+      scalar(LwTypeCode.u32, name: 'CRC-32'),
       function([3, 4]),
     ]);
     final terminals = lvTerminals(types[5]);
@@ -486,7 +488,7 @@ final double volts;
       final measured = <String, int>{};
       for (var wire = 0; wire < unit.doc.wires.length; wire++) {
         final signal = lvSignalOf(unit.doc, wire);
-        if (signal == null || !kLvWireRefnumCodes.contains(signal.typeCode)) continue;
+        if (signal == null || !kLvWireRefnumCodes.contains(signal.code)) continue;
         if (signal.arrayDims != null) continue;
         final dims = LvType.at(unit.doc, unit.doc.wires.type(wire))?.refnumDims;
         final key = '${signal.typeCode.toRadixString(16)}->${dims ?? 'refused'}';
@@ -515,12 +517,12 @@ final double volts;
       (PrimOp.equal, [0x0105, 0x0105], 0x0121, 'final bool e0 = a0 == a1;'),
       (PrimOp.notEqual, [0x0230, 0x0230], 0x0121, 'final bool e0 = a0 != a1;'),
       (PrimOp.equal, [0x0108, 0x0108], 0x0121, 'final bool e0 = a0 == a1;'),
-      (PrimOp.greaterThanZero, [0x0108], 0x0121, null),
-      (PrimOp.lessThanZero, [0x0107], 0x0121, 'final bool e0 = a0 < 0;'),
-      (PrimOp.greaterOrEqualToZero, [0x0105], 0x0121, 'final bool e0 = a0 >= 0;'),
-      (PrimOp.lessOrEqualToZero, [0x010a], 0x0121, 'final bool e0 = a0 <= 0.0;'),
-      (PrimOp.equalToZero, [0x0105], 0x0121, 'final bool e0 = a0 == 0;'),
-      (PrimOp.notEqualToZero, [0x0108], 0x0121, 'final bool e0 = a0 != 0;'),
+      (PrimOp.greaterThan0, [0x0108], 0x0121, null),
+      (PrimOp.lessThan0, [0x0107], 0x0121, 'final bool e0 = a0 < 0;'),
+      (PrimOp.greaterOrEqualTo0, [0x0105], 0x0121, 'final bool e0 = a0 >= 0;'),
+      (PrimOp.lessOrEqualTo0, [0x010a], 0x0121, 'final bool e0 = a0 <= 0.0;'),
+      (PrimOp.equalTo0, [0x0105], 0x0121, 'final bool e0 = a0 == 0;'),
+      (PrimOp.notEqualTo0, [0x0108], 0x0121, 'final bool e0 = a0 != 0;'),
       (PrimOp.emptyStringPath, [0x0230], 0x0121, 'final bool e0 = a0.isEmpty;'),
       (PrimOp.stringLength, [0x0230], 0x0103, 'final int e0 = a0.length;'),
       (PrimOp.arraySize, [0x0205], 0x0103, 'final int e0 = a0.length;'),
@@ -831,7 +833,7 @@ final double volts;
   });
 
   test('a timestamp maps to the runtime value and other measure data stays unmapped', () {
-    final pool = poolOf([measureData(LwMeasureFlavours.timeStamp), measureData(_float64WaveformFlavor)]);
+    final pool = poolOf([measureData(LwMeasureFlavour.timeStamp), measureData(LwMeasureFlavour.float64Waveform)]);
     final stamp = mapLvType(pool[0]);
     expect((stamp.isMapped, stamp.carrier, stamp.dartType), (true, LvCarrier.timestamp, 'LvTimestamp'));
     expect(lvTypeNeedsRuntime(stamp), isTrue);

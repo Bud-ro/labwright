@@ -1,3 +1,5 @@
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwDiagramClass, lwNone;
+
 import 'format_string.dart';
 import 'naming.dart';
 import 'numeric.dart';
@@ -141,35 +143,39 @@ enum LvClassNameBasis { captions, terminalGrammar }
 
 /// Block-diagram node classes the transpiler names, by heap object class code.
 enum LvNodeClass {
-  indexArray(0x44, 'Index Array'),
-  replaceArraySubset(0xb9, 'Replace Array Subset'),
-  bundle(0x34, 'Bundle'),
-  unbundle(0x36, 'Unbundle'),
-  buildArray(0x3a, 'Build Array'),
-  concatenateStrings(0x3e, 'Concatenate Strings'),
-  compoundArithmetic(0x6c, 'Compound Arithmetic'),
-  scanFromString(0x92, 'Scan From String'),
-  formatIntoString(0x93, 'Format Into String'),
-  matchRegularExpression(0x105, 'Match Regular Expression'),
-  deleteFromArray(0xbd, 'Delete From Array'),
-  mergeErrors(0x172, 'Merge Errors'),
-  initializeArray(0x114, 'Initialize Array', basis: LvClassNameBasis.terminalGrammar),
-  byName(0x63, 'Bundle/Unbundle By Name', basis: LvClassNameBasis.terminalGrammar);
+  indexArray(LwDiagramClass.indexArray, 'Index Array'),
+  replaceArraySubset(LwDiagramClass.replaceArraySubset, 'Replace Array Subset'),
+  bundle(LwDiagramClass.bundle, 'Bundle'),
+  unbundle(LwDiagramClass.unbundle, 'Unbundle'),
+  buildArray(LwDiagramClass.buildArray, 'Build Array'),
+  concatenateStrings(LwDiagramClass.concatenateStrings, 'Concatenate Strings'),
+  compoundArithmetic(LwDiagramClass.compoundArithmetic, 'Compound Arithmetic'),
+  scanFromString(LwDiagramClass.scanFromString, 'Scan From String'),
+  formatIntoString(LwDiagramClass.formatIntoString, 'Format Into String'),
+  matchRegularExpression(LwDiagramClass.xnode, 'Match Regular Expression'),
+  deleteFromArray(LwDiagramClass.deleteFromArray, 'Delete From Array'),
+  mergeErrors(LwDiagramClass.mergeErrors, 'Merge Errors'),
+  initializeArray(LwDiagramClass.initializeArray, 'Initialize Array', basis: LvClassNameBasis.terminalGrammar),
+  byName(LwDiagramClass.bundleByName, 'Bundle/Unbundle By Name', basis: LvClassNameBasis.terminalGrammar);
 
-  const LvNodeClass(this.code, this.title, {this.basis = LvClassNameBasis.captions});
+  const LvNodeClass(this.diagramClass, this.title, {this.basis = LvClassNameBasis.captions});
 
-  final int code;
+  final LwDiagramClass diagramClass;
 
   final String title;
 
   final LvClassNameBasis basis;
 
-  static LvNodeClass? ofCode(int code) => _byCode[code];
+  int get code => diagramClass.code;
 
-  static final Map<int, LvNodeClass> _byCode = {for (final nodeClass in values) nodeClass.code: nodeClass};
+  static LvNodeClass? ofCode(int code) => _byClass[LwDiagramClass.of(code)];
+
+  static final Map<LwDiagramClass, LvNodeClass> _byClass = {
+    for (final nodeClass in values) nodeClass.diagramClass: nodeClass,
+  };
 }
 
-const int kLvRotatePrimResId = 1082;
+const PrimOp kLvRotatePrimOp = PrimOp.unnamed1082;
 
 final Map<PrimOp, LvLowering> kLvPrimOpLowerings = {
   PrimOp.exclusiveOr: (call) => _binaryCommutative(call, '^'),
@@ -188,16 +194,16 @@ final Map<PrimOp, LvLowering> kLvPrimOpLowerings = {
   PrimOp.not: _not,
   PrimOp.increment: (call) => _unaryNumeric(call, '+ 1'),
   PrimOp.decrement: (call) => _unaryNumeric(call, '- 1'),
-  PrimOp.equalToZero: (call) => _comparedToZero(call, '=='),
-  PrimOp.notEqualToZero: (call) => _comparedToZero(call, '!='),
-  PrimOp.greaterThanZero: (call) => _comparedToZero(call, '>'),
-  PrimOp.lessThanZero: (call) => _comparedToZero(call, '<'),
-  PrimOp.greaterOrEqualToZero: (call) => _comparedToZero(call, '>='),
-  PrimOp.lessOrEqualToZero: (call) => _comparedToZero(call, '<='),
+  PrimOp.equalTo0: (call) => _comparedToZero(call, '=='),
+  PrimOp.notEqualTo0: (call) => _comparedToZero(call, '!='),
+  PrimOp.greaterThan0: (call) => _comparedToZero(call, '>'),
+  PrimOp.lessThan0: (call) => _comparedToZero(call, '<'),
+  PrimOp.greaterOrEqualTo0: (call) => _comparedToZero(call, '>='),
+  PrimOp.lessOrEqualTo0: (call) => _comparedToZero(call, '<='),
   PrimOp.emptyStringPath: _isEmpty,
   PrimOp.stringLength: (call) => _unaryOfString(call, 'length', LvCarrier.integer),
   PrimOp.arraySize: _arraySize,
-  PrimOp.reverse1dArray: _reverse1dArray,
+  PrimOp.reverse1DArray: _reverse1dArray,
   PrimOp.emptyArray: _emptyArray,
   PrimOp.addArrayElements: _addArrayElements,
   PrimOp.toSinglePrecisionFloat: _floatConversion,
@@ -223,8 +229,8 @@ final Map<PrimOp, LvLowering> kLvPrimOpLowerings = {
   PrimOp.stringSubset: _stringSubset,
   PrimOp.matchPattern: _matchPattern,
   PrimOp.buildPath: _buildPath,
-  PrimOp.search1dArray: _search1dArray,
-  PrimOp.randomNumber: _randomNumber,
+  PrimOp.search1DArray: _search1dArray,
+  PrimOp.randomNumber01: _randomNumber,
   PrimOp.toLowerCase: _toLowerCase,
   PrimOp.waitMs: _waitMs,
 };
@@ -242,13 +248,14 @@ final Map<LvNodeClass, LvLowering> kLvNodeClassLowerings = {
   LvNodeClass.initializeArray: _initializeArray,
 };
 
-final Map<int, LvLowering> kLvPrimResIdLowerings = {kLvRotatePrimResId: _rotate};
+final Map<PrimOp, LvLowering> kLvPrimResIdLowerings = {kLvRotatePrimOp: _rotate};
 
 final Set<PrimOp> kLvMappedPrimOps = kLvPrimOpLowerings.keys.toSet();
 
 LvLowering? lvPrimRule({PrimOp? op, required int classCode, int? primResId}) {
   if (op != null) return kLvPrimOpLowerings[op];
-  return kLvNodeClassLowerings[LvNodeClass.ofCode(classCode)] ?? kLvPrimResIdLowerings[primResId];
+  return kLvNodeClassLowerings[LvNodeClass.ofCode(classCode)] ??
+      kLvPrimResIdLowerings[primResId == null ? null : PrimOp.of(primResId)];
 }
 
 bool lvPrimHasRule({PrimOp? op, required int classCode, int? primResId}) =>
@@ -372,7 +379,7 @@ String lvPrimUnmappedReason(LvPrimCall call) {
         'terminal is which argument is not established from the terminal records';
   }
   if (call.primResId case final id?) {
-    if (kLvPrimResIdLowerings.containsKey(id)) {
+    if (kLvPrimResIdLowerings.containsKey(PrimOp.of(id))) {
       return 'primResID $id is not named anywhere in the corpus; what it computes is '
           'established for the shapes a published test vector exercises '
           '(see kLvPrimResIdLowerings), and this node is outside them '
@@ -1036,7 +1043,7 @@ String _interpolated(String? expression) =>
     RegExp(r'^[A-Za-z_]\w*$').hasMatch(expression!) ? '\$$expression' : '\${$expression}';
 
 List<String>? _elementwise(LvPrimCall call) {
-  if (call.op == null && !kLvPrimResIdLowerings.containsKey(call.primResId)) return null;
+  if (call.op == null && !kLvPrimResIdLowerings.containsKey(PrimOp.of(call.primResId ?? lwNone))) return null;
   if (call.op == PrimOp.typeCast || call.inputs.isEmpty) return null;
   final terminals = [...call.inputs, ...call.outputs];
   if (terminals.any((terminal) => terminal.type.dims != 1)) return null;

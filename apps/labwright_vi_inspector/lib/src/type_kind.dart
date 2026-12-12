@@ -1,7 +1,7 @@
 import 'dart:ui' show Color;
 
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwCarriesBasis, LwCatalogue, LwTypeCodes, LwTypeFamily;
+    show LwCarriesBasis, LwCatalogue, LwTypeCode, LwTypeFamily;
 
 import 'diagram_scene.dart';
 
@@ -23,13 +23,13 @@ LwTypeFamily typeFamily(int code) =>
 enum TypeKind {
   numericFloat(Color(0xFFFF6600), Color(0xFFE8732A)),
   numericInt(Color(0xFF0000FF), Color(0xFF1F6FE0)),
-  enumRing(Color(0xFF0000FF), Color(0xFF1FA0C0), LwTypeCodes.enumU8),
-  string(Color(0xFFFF00FF), Color(0xFFDD00DD), LwTypeCodes.string),
-  boolean(Color(0xFF006600), Color(0xFF2A8A2A), LwTypeCodes.boolean),
-  cluster(_grey, Color(0xFF8A6B3A), LwTypeCodes.cluster),
+  enumRing(Color(0xFF0000FF), Color(0xFF1FA0C0), LwTypeCode.enumU8),
+  string(Color(0xFFFF00FF), Color(0xFFDD00DD), LwTypeCode.string),
+  boolean(Color(0xFF006600), Color(0xFF2A8A2A), LwTypeCode.boolean),
+  cluster(_grey, Color(0xFF8A6B3A), LwTypeCode.cluster),
   array(_grey, Color(0xFF4A6BB0)),
   refnum(_grey, Color(0xFF3A8A8A)),
-  path(Color(0xFF006666), Color(0xFF3FA64B), LwTypeCodes.path),
+  path(Color(0xFF006666), Color(0xFF3FA64B), LwTypeCode.path),
   function(Color(0xFFE8C547), Color(0xFFE8C547)),
   unknown(_grey, Color(0xFF707070));
 
@@ -39,7 +39,7 @@ enum TypeKind {
 
   final Color swatch;
 
-  final int? artCode;
+  final LwTypeCode? artCode;
 
   bool get known => this != unknown;
 
@@ -53,7 +53,17 @@ enum TypeKind {
     LwTypeFamily.familyCluster => cluster,
     LwTypeFamily.familyArray => array,
     LwTypeFamily.familyRefnum => refnum,
-    _ => unknown,
+    LwTypeFamily.familyOther ||
+    LwTypeFamily.familyVoid ||
+    LwTypeFamily.familyFixedPoint ||
+    LwTypeFamily.familyPicture ||
+    LwTypeFamily.familyTimestamp ||
+    LwTypeFamily.familyVariant ||
+    LwTypeFamily.familyWaveform ||
+    LwTypeFamily.familyClass ||
+    LwTypeFamily.familyFunction ||
+    LwTypeFamily.familyTypedef ||
+    LwTypeFamily.familyTag => unknown,
   };
 
   static TypeKind of(SceneObject object) {

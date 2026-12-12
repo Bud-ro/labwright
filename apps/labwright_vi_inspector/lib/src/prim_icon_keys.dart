@@ -1,3 +1,5 @@
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwPrimitive;
+
 const int _optionKeyBase = -0x1800000000000000;
 const int _optionShift = 8;
 const int _variantTerminalMask = 0xff;
@@ -85,12 +87,14 @@ int? parsePrimIconName(String name) {
 }
 
 enum PrimIconOption {
-  lines(8070, 'lines'),
-  legacyData(1166, '4x');
+  lines(LwPrimitive.readFromTextFile, 'lines'),
+  legacyData(LwPrimitive.typeCast, '4x');
 
-  const PrimIconOption(this.primResId, this.suffix);
+  const PrimIconOption(this.primitive, this.suffix);
 
-  final int primResId;
+  final LwPrimitive primitive;
+
+  int get primResId => primitive.code;
 
   final String suffix;
 

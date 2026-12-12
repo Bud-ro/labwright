@@ -2,20 +2,10 @@ import 'dart:typed_data';
 
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
-final Map<int, String> _tagDocs = {
-  for (var i = 0; i < LwCatalogue.tags.length; i++)
-    LwCatalogue.tags.tag(i): LwCatalogue.tags.doc(i),
-};
-
-final Map<int, String> _typeCodeNames = {
-  for (var i = 0; i < LwCatalogue.typeCodes.length; i++)
-    LwCatalogue.typeCodes.code(i): LwCatalogue.typeCodes.name(i),
-};
-
-String? tagDoc(int tag) => _tagDocs[tag];
+String? tagDoc(int tag) => LwTag.of(tag)?.row.doc;
 
 String typeCodeName(int code) =>
-    _typeCodeNames[code] ?? '0x${code.toRadixString(16)}';
+    LwTypeCode.of(code)?.row.name ?? '0x${code.toRadixString(16)}';
 
 extension RsrcFacts on RsrcDocument {
   String fileKind() => fourccText(files.kind(0));
@@ -120,7 +110,24 @@ extension RsrcFacts on RsrcDocument {
               LwTypeShape.typeEnum
           when label.isNotEmpty:
         return label;
-      default:
+      case LwTypeShape.typeEmpty ||
+          LwTypeShape.typeNumeric ||
+          LwTypeShape.typeEnum ||
+          LwTypeShape.typeString ||
+          LwTypeShape.typeCluster ||
+          LwTypeShape.typeFunction ||
+          LwTypeShape.typeMeasure ||
+          LwTypeShape.typeRefnum ||
+          LwTypeShape.typePointer ||
+          LwTypeShape.typeTypedef ||
+          LwTypeShape.typePoly ||
+          LwTypeShape.typeTag ||
+          LwTypeShape.typeOther ||
+          LwTypeShape.typeBlock ||
+          LwTypeShape.typeBlockOf ||
+          LwTypeShape.typeHolder ||
+          LwTypeShape.typeMap ||
+          LwTypeShape.typeUnit:
         return typeCodeName(types.code(type));
     }
   }
@@ -236,7 +243,19 @@ String fieldValueText(
       return count == 0
           ? '(none)'
           : '${field.refers?.name ?? 'rows'} #$first +$count';
-    default:
+    case LwFieldType.u8 ||
+        LwFieldType.u16 ||
+        LwFieldType.u32 ||
+        LwFieldType.u64 ||
+        LwFieldType.i16 ||
+        LwFieldType.i32 ||
+        LwFieldType.i64 ||
+        LwFieldType.f32 ||
+        LwFieldType.f64 ||
+        LwFieldType.table ||
+        LwFieldType.tableId ||
+        LwFieldType.code ||
+        LwFieldType.classed:
       return value is int && value > _hexRadix
           ? '$value (0x${value.toRadixString(_hexRadix)})'
           : '$value';
@@ -244,31 +263,15 @@ String fieldValueText(
 }
 
 extension HeapFacts on RsrcDocument {
+  LwClass? _classRow(int object) {
+    final o = objects[object];
+    return o.diagramClass?.row ?? o.panelClass?.row;
+  }
+
   String className(int object) =>
-      _classNames[objects.heap(object) << _classHeapShift |
-          objects.classCode(object)] ??
+      _classRow(object)?.name ??
       'class 0x${objects.classCode(object).toRadixString(_hexRadix)}';
 
   LwStanding classStanding(int object) =>
-      _classStandings[objects.heap(object) << _classHeapShift |
-          objects.classCode(object)] ??
-      LwStanding.unnamed;
+      _classRow(object)?.standing ?? LwStanding.unnamed;
 }
-
-const int _classHeapShift = 16;
-
-final Map<int, String> _classNames = {
-  for (var i = 0; i < LwCatalogue.classes.length; i++)
-    LwCatalogue.classes.heap(i) << _classHeapShift |
-        LwCatalogue.classes.code(i): LwCatalogue.classes.name(
-      i,
-    ),
-};
-
-final Map<int, LwStanding> _classStandings = {
-  for (var i = 0; i < LwCatalogue.classes.length; i++)
-    LwCatalogue.classes.heap(i) << _classHeapShift |
-        LwCatalogue.classes.code(i): LwStanding.of(
-      LwCatalogue.classes.standing(i),
-    ),
-};

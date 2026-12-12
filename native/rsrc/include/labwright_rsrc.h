@@ -1940,11 +1940,19 @@ typedef struct lw_link_kind {
   lw_span name;
 } lw_link_kind;
 
+/* How the name of a built-in function is known. */
+typedef enum lw_name_basis {
+  LW_NAME_NONE,         /* the id has no name */
+  LW_NAME_CORPUS_LABEL, /* a label the corpus attaches to nodes with the id */
+  LW_NAME_ADJACENCY,    /* the position of the id among neighbouring ids whose names are known */
+  LW_NAME_REVIEW        /* an icon review */
+} lw_name_basis;
+
 typedef struct lw_primitive {
   uint32_t id;              /* key: the primResID attribute */
   uint32_t standing;        /* lw_standing */
   lw_span name;
-  lw_span basis;        /* how the name is known */
+  uint32_t basis;           /* lw_name_basis: how the name is known */
 } lw_primitive;
 
 /* Where a wire meets a terminal of a node drawn at one size. Not in any file: measured.

@@ -40,6 +40,10 @@ class LvWireType {
 /// around it, null when the word leaves them open.
 typedef LvSignal = ({int typeCode, int? arrayDims, int depth});
 
+extension LvSignalCode on LvSignal {
+  LwTypeCode? get code => LwTypeCode.of(typeCode);
+}
+
 LvSignal? lvSignalOf(RsrcDocument doc, int wire) {
   final known = doc.wires[wire].known;
   if (!known.has(LwWireKnown.type)) return null;
@@ -65,7 +69,7 @@ LvWireType mapLvWireType(LvSignal signal) {
   return LvWireType._(dims: dims, element: element, value: LvTypeMapping.array(element, dims));
 }
 
-const Set<(int, int)> kLvRefnumContradictedCells = {(LwTypeCodes.refnum, 4)};
+const Set<(LwTypeCode, int)> kLvRefnumContradictedCells = {(LwTypeCode.refnum, 4)};
 
 LvWireType lvRefnumWireType(LvSignal signal, int dims) {
   final element = _mapSignalElement(signal.typeCode);
@@ -88,16 +92,16 @@ LvWireType lvClassObjectWireType(LvTypeMapping element, int dims) {
   return LvWireType._(dims: dims, element: element, value: LvTypeMapping.array(element, dims));
 }
 
-const Map<int, LvCarrier> kLvWireRuntimeCarriers = {
-  LwTypeCodes.path: LvCarrier.path,
-  LwTypeCodes.variant: LvCarrier.variant,
-  LwTypeCodes.refnum: LvCarrier.refnum,
-  LwTypeCodes.typedRefnum: LvCarrier.refnum,
+const Map<LwTypeCode, LvCarrier> kLvWireRuntimeCarriers = {
+  LwTypeCode.path: LvCarrier.path,
+  LwTypeCode.variant: LvCarrier.variant,
+  LwTypeCode.refnum: LvCarrier.refnum,
+  LwTypeCode.typedRefnum: LvCarrier.refnum,
 };
 
-const Set<int> kLvWireRefnumCodes = {LwTypeCodes.refnum, LwTypeCodes.typedRefnum};
+const Set<LwTypeCode> kLvWireRefnumCodes = {LwTypeCode.refnum, LwTypeCode.typedRefnum};
 
-const Set<int> kLvWireClusterCodes = {LwTypeCodes.cluster, LwTypeCodes.clusterVariant};
+const Set<LwTypeCode> kLvWireClusterCodes = {LwTypeCode.cluster, LwTypeCode.clusterVariant};
 
 LvWireType lvClusterWireType(LvSignal signal, LvType cluster, [LvDeclarations? declarations]) {
   final element = mapLvType(cluster, 0, declarations);
@@ -108,7 +112,8 @@ LvWireType lvClusterWireType(LvSignal signal, LvType cluster, [LvDeclarations? d
   return LvWireType._(dims: dims, element: element, value: LvTypeMapping.array(element, dims));
 }
 
-LvTypeMapping _mapSignalElement(int code) {
+LvTypeMapping _mapSignalElement(int rawCode) {
+  final code = LwTypeCode.of(rawCode);
   if (LvNumericKind.ofCode(code) case final kind?) {
     return LvTypeMapping.mapped(kind.carrier, numeric: kind);
   }
@@ -116,32 +121,32 @@ LvTypeMapping _mapSignalElement(int code) {
     return LvTypeMapping.unmapped(
       'a cluster wire\'s member types are not in the signal word, and no '
       'endpoint of this wire resolves a cluster descriptor to take them from',
-      unmappedCode: code,
+      unmappedCode: rawCode,
     );
   }
-  if (code == LwTypeCodes.measureData) {
+  if (code == LwTypeCode.measureData) {
     return LvTypeMapping.unmapped(
       'a measure-data wire\'s flavor is not in the signal word, and no endpoint of this wire '
       'resolves a timestamp descriptor; waveforms have no decided Dart representation',
-      unmappedCode: code,
+      unmappedCode: rawCode,
     );
   }
   if (kLvWireRuntimeCarriers[code] case final carrier?) {
     return LvTypeMapping.mapped(carrier, note: carrier == LvCarrier.refnum ? kRefnumSubtypeNote : null);
   }
   switch (code) {
-    case LwTypeCodes.boolean:
-    case LwTypeCodes.booleanU16:
+    case LwTypeCode.boolean:
+    case LwTypeCode.booleanU16:
       return const LvTypeMapping.mapped(LvCarrier.boolean);
-    case LwTypeCodes.string:
-    case LwTypeCodes.cString:
-    case LwTypeCodes.pascalString:
+    case LwTypeCode.string:
+    case LwTypeCode.cString:
+    case LwTypeCode.pascalString:
       return const LvTypeMapping.mapped(LvCarrier.text, note: kStringEncodingNote);
     default:
       return LvTypeMapping.unmapped(
-        'wire element type code 0x${code.toRadixString(16)} has no decided Dart '
+        'wire element type code 0x${rawCode.toRadixString(16)} has no decided Dart '
         'representation',
-        unmappedCode: code,
+        unmappedCode: rawCode,
       );
   }
 }

@@ -9,7 +9,9 @@ extension type const LvType._((RsrcDocument, int) _ref) {
 
   static LvType? at(RsrcDocument doc, int row) => row == lwNone || row >= doc.types.length ? null : LvType(doc, row);
 
-  int get code => doc.types.code(row);
+  int get rawCode => doc.types.code(row);
+
+  LwTypeCode? get code => LwTypeCode.of(rawCode);
 
   LwTypeShape get shape => doc.types[row].shape;
 
@@ -19,13 +21,13 @@ extension type const LvType._((RsrcDocument, int) _ref) {
 
   int get b => doc.types.b(row);
 
-  bool get isCluster => code == LwTypeCodes.cluster;
+  bool get isCluster => code == LwTypeCode.cluster;
 
   bool get isArray => shape == LwTypeShape.typeArray;
 
-  bool get isRefnum => code == LwTypeCodes.refnum;
+  bool get isRefnum => code == LwTypeCode.refnum;
 
-  bool get isTypedef => code == LwTypeCodes.typeDef && shape == LwTypeShape.typeTypedef;
+  bool get isTypedef => code == LwTypeCode.typeDef && shape == LwTypeShape.typeTypedef;
 
   List<String> get texts {
     final texts = doc.texts;
@@ -59,11 +61,11 @@ extension type const LvType._((RsrcDocument, int) _ref) {
 
   List<String> get qualifiedName => isTypedef ? texts : const [];
 
-  int get measureFlavor => a;
+  LwMeasureFlavour? get measureFlavor => LwMeasureFlavour.of(a);
 
-  int get refnumKind => a;
+  LwRefnumKind? get refnumKind => LwRefnumKind.of(a);
 
-  bool get isTimestamp => code == LwTypeCodes.measureData && measureFlavor == LwMeasureFlavours.timeStamp;
+  bool get isTimestamp => code == LwTypeCode.measureData && measureFlavor == LwMeasureFlavour.timeStamp;
 
   LvType? get resolved {
     final type = LvType(doc, doc.typeViews.resolved(row));
@@ -72,7 +74,7 @@ extension type const LvType._((RsrcDocument, int) _ref) {
 
   LvType? get clusterBase => resolved?.isCluster ?? false ? resolved : null;
 
-  List<String> get className => isRefnum && refnumKind == LwRefnumKinds.classInstance ? texts : const [];
+  List<String> get className => isRefnum && refnumKind == LwRefnumKind.classInstance ? texts : const [];
 
   int? get refnumDims {
     final own = resolved;

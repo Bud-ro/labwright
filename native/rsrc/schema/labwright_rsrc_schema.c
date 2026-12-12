@@ -29,7 +29,7 @@
   E(lw_file, wrapper, LW_U16, 0, LW_NO_TABLE, lw_wrapper, "lw_wrapper: what the RSRC image was found inside")
 
 #define section_FIELDS(F, N, R, E, P)                                                               \
-  F(lw_section, tag, LW_FOURCC, 1, LW_NO_TABLE, "the block the section belongs to")          \
+  F(lw_section, tag, LW_FOURCC, 1, LW_T_TAG, "the block the section belongs to")          \
   F(lw_section, id, LW_I32, 1, LW_NO_TABLE, "the section id within its block")               \
   F(lw_section, name, LW_TEXT, 0, LW_NO_TABLE, "platform code page; empty when the section has none") \
   F(lw_section, data_order, LW_U32, 0, LW_NO_TABLE, "its place among the sections in the data area") \
@@ -424,7 +424,7 @@
   F(lw_primitive, id, LW_U32, 1, LW_NO_TABLE, "the primResID attribute") \
   E(lw_primitive, standing, LW_U32, 0, LW_NO_TABLE, lw_standing, "lw_standing") \
   F(lw_primitive, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool") \
-  F(lw_primitive, basis, LW_TEXT, 0, LW_NO_TABLE, "how the name is known")
+  E(lw_primitive, basis, LW_U32, 0, LW_NO_TABLE, lw_name_basis, "lw_name_basis: how the name is known")
 
 #define primitive_terminal_FIELDS(F, N, R, E, P) \
   F(lw_primitive_terminal, id, LW_U32, 0, LW_NO_TABLE, "a key of LW_T_PRIMITIVE, or a diagram class code when by_class is 1") \
@@ -948,7 +948,7 @@ TABLE(attribute, lw_attribute, 16)
 TABLE(type_code, lw_type_code, 16)
 TABLE(link_kind, lw_link_kind, 16)
 TABLE(named_code, lw_named_code, 16)
-TABLE(primitive, lw_primitive, 24)
+TABLE(primitive, lw_primitive, 20)
 TABLE(primitive_terminal, lw_primitive_terminal, 16)
 TABLE(rule_info, lw_rule_info, 24)
 TABLE(enum_value, lw_enum_value, 32)
@@ -1269,6 +1269,10 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_standing, LW_SHAPE_ONLY, "")
     VALUE(lw_standing, LW_INFERRED, "")
     VALUE(lw_standing, LW_CONFIRMED, "")
+    VALUE(lw_name_basis, LW_NAME_NONE, "the id has no name")
+    VALUE(lw_name_basis, LW_NAME_CORPUS_LABEL, "a label the corpus attaches to nodes with the id")
+    VALUE(lw_name_basis, LW_NAME_ADJACENCY, "the position of the id among neighbouring ids whose names are known")
+    VALUE(lw_name_basis, LW_NAME_REVIEW, "an icon review")
     VALUE(lw_type_family, LW_FAMILY_OTHER, "")
     VALUE(lw_type_family, LW_FAMILY_VOID, "")
     VALUE(lw_type_family, LW_FAMILY_INTEGER, "signed and unsigned integers of every width")

@@ -19,11 +19,11 @@ const int _fourccBytes = 4;
 const int _byteBits = 8;
 const int _byteMask = 0xff;
 const int _dimensionBytes = 4;
-const Map<int, int> _numberSizes = {
-  LwTypeCodes.i8: 1, LwTypeCodes.u8: 1, LwTypeCodes.enumU8: 1, //
-  LwTypeCodes.i16: 2, LwTypeCodes.u16: 2, LwTypeCodes.enumU16: 2, //
-  LwTypeCodes.i32: 4, LwTypeCodes.u32: 4, LwTypeCodes.enumU32: 4, LwTypeCodes.sgl: 4, //
-  LwTypeCodes.i64: 8, LwTypeCodes.u64: 8, LwTypeCodes.dbl: 8,
+const Map<LwTypeCode, int> _numberSizes = {
+  LwTypeCode.i8: 1, LwTypeCode.u8: 1, LwTypeCode.enumU8: 1, //
+  LwTypeCode.i16: 2, LwTypeCode.u16: 2, LwTypeCode.enumU16: 2, //
+  LwTypeCode.i32: 4, LwTypeCode.u32: 4, LwTypeCode.enumU32: 4, LwTypeCode.sgl: 4, //
+  LwTypeCode.i64: 8, LwTypeCode.u64: 8, LwTypeCode.dbl: 8,
 };
 
 extension type const LwSpan(int bits) {
@@ -255,22 +255,22 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
     }
     final element = typeViews.element(c.type(row));
     if (element == lwNone) return null;
-    final code = types.code(typeViews.resolved(element));
+    final code = LwTypeCode.of(types.code(typeViews.resolved(element)));
     final size = _numberSizes[code];
-    if (size == null) return null;
+    if (code == null || size == null) return null;
     final raw = c.raw(row);
     final data = ByteData.sublistView(pool, raw.at + _dimensionBytes * c.dimsCount(row), raw.at + raw.len);
     return [
       for (var i = 0; i < c.integer(row); i++)
         switch (code) {
-          LwTypeCodes.sgl => data.getFloat32(i * size),
-          LwTypeCodes.dbl => data.getFloat64(i * size),
-          LwTypeCodes.i8 => data.getInt8(i * size),
-          LwTypeCodes.i16 => data.getInt16(i * size),
-          LwTypeCodes.i32 => data.getInt32(i * size),
-          LwTypeCodes.i64 || LwTypeCodes.u64 => data.getInt64(i * size),
-          LwTypeCodes.u16 || LwTypeCodes.enumU16 => data.getUint16(i * size),
-          LwTypeCodes.u32 || LwTypeCodes.enumU32 => data.getUint32(i * size),
+          LwTypeCode.sgl => data.getFloat32(i * size),
+          LwTypeCode.dbl => data.getFloat64(i * size),
+          LwTypeCode.i8 => data.getInt8(i * size),
+          LwTypeCode.i16 => data.getInt16(i * size),
+          LwTypeCode.i32 => data.getInt32(i * size),
+          LwTypeCode.i64 || LwTypeCode.u64 => data.getInt64(i * size),
+          LwTypeCode.u16 || LwTypeCode.enumU16 => data.getUint16(i * size),
+          LwTypeCode.u32 || LwTypeCode.enumU32 => data.getUint32(i * size),
           _ => data.getUint8(i * size),
         },
     ];

@@ -293,7 +293,23 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
     return switch (LwTypeShape.of(types.shape(type.row))) {
       LwTypeShape.typeEnum => '${types.textsCount(type.row)} items',
       LwTypeShape.typeCluster => '${types.wordsCount(type.row)} members',
-      _ => '',
+      LwTypeShape.typeEmpty ||
+      LwTypeShape.typeNumeric ||
+      LwTypeShape.typeString ||
+      LwTypeShape.typeArray ||
+      LwTypeShape.typeFunction ||
+      LwTypeShape.typeMeasure ||
+      LwTypeShape.typeRefnum ||
+      LwTypeShape.typePointer ||
+      LwTypeShape.typeTypedef ||
+      LwTypeShape.typePoly ||
+      LwTypeShape.typeTag ||
+      LwTypeShape.typeOther ||
+      LwTypeShape.typeBlock ||
+      LwTypeShape.typeBlockOf ||
+      LwTypeShape.typeHolder ||
+      LwTypeShape.typeMap ||
+      LwTypeShape.typeUnit => '',
     };
   }
 

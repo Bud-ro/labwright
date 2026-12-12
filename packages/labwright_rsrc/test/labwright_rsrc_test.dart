@@ -175,12 +175,43 @@ void main() {
   });
 
   test('the catalogues are read without a document', () {
-    final tag = LwCatalogue.find(LwTable.tags, fourccOf('LVSR'))!;
-    expect('${LwCatalogue.tags[tag].name} ${LwCatalogue.tags[tag].bodyTable?.name}', 'LVSR saveRecords');
+    final tag = LwCatalogue.find(LwTable.tags, LwTag.lvsr.code)!;
+    expect('${LwCatalogue.tags[tag].name} ${LwTag.lvsr.row.bodyTable?.name}', 'LVSR saveRecords');
     final rule = LwCatalogue.rules[LwRule.rowRange.value];
     expect('${rule.name} ${rule.rule.name}', 'row_range rowRange');
     final values = LwCatalogue.enums;
     expect(values.type(0), 'lw_status');
+  });
+
+  test('each identifier names the catalogue row of its key, and a key the catalogue lacks names none', () {
+    for (final v in LwTag.values) {
+      expect((LwTag.of(v.code), v.row.tag), (v, v.code));
+    }
+    for (final v in LwDiagramClass.values) {
+      expect((LwDiagramClass.of(v.code), v.row.code, v.row.heap), (v, v.code, LwHeapKind.diagram));
+    }
+    for (final v in LwPanelClass.values) {
+      expect((LwPanelClass.of(v.code), v.row.code, v.row.heap), (v, v.code, LwHeapKind.panel));
+    }
+    for (final v in LwAttribute.values) {
+      expect((LwAttribute.of(v.space, v.id), v.row.id, v.row.space), (v, v.id, v.space));
+    }
+    for (final v in LwTypeCode.values) {
+      expect((LwTypeCode.of(v.code), v.row.code), (v, v.code));
+    }
+    for (final v in LwLinkKind.values) {
+      expect((LwLinkKind.of(v.code), v.row.kind), (v, v.code));
+    }
+    for (final v in LwRefnumKind.values) {
+      expect((LwRefnumKind.of(v.code), v.row.code), (v, v.code));
+    }
+    for (final v in LwMeasureFlavour.values) {
+      expect((LwMeasureFlavour.of(v.code), v.row.code), (v, v.code));
+    }
+    for (final v in LwPrimitive.values) {
+      expect((LwPrimitive.of(v.code), v.row.id), (v, v.code));
+    }
+    expect([LwTag.of(fourccOf('XTXT')), LwPrimitive.of(0), LwAttribute.of(LwIdSpace.token, 0)], [null, null, null]);
   });
 
   test('flag enumerations combine', () {

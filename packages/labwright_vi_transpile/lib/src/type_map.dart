@@ -82,67 +82,69 @@ bool lvTypeNeedsTypedData(LvTypeMapping type) => type._namesTypedData;
 
 enum LvMapStatus { mapped, internal, unmapped }
 
-const Map<int, String> kInternalTypeCodes = {
-  LwTypeCodes.function: 'connector-pane signature, not a value',
-  LwTypeCodes.polyVi: 'polymorphic-VI reference, not a value',
-  LwTypeCodes.block: 'data-space storage block',
-  LwTypeCodes.typeBlock: 'data-space storage block',
-  LwTypeCodes.voidBlock: 'data-space storage block',
-  LwTypeCodes.alignedBlock: 'data-space storage block',
-  LwTypeCodes.repeatedBlock: 'data-space storage block',
-  LwTypeCodes.alignmentMarker: 'data-space alignment marker',
-  LwTypeCodes.ptr: 'reference that flattens to zero bytes',
-  LwTypeCodes.ptrTo: 'pointer-to-type, a Call Library parameter mode',
-  LwTypeCodes.arrayDataPointer: 'array-data pointer, a Call Library parameter mode',
+const Map<LwTypeCode, String> kInternalTypeCodes = {
+  LwTypeCode.function: 'connector-pane signature, not a value',
+  LwTypeCode.polyVi: 'polymorphic-VI reference, not a value',
+  LwTypeCode.block: 'data-space storage block',
+  LwTypeCode.typeBlock: 'data-space storage block',
+  LwTypeCode.voidBlock: 'data-space storage block',
+  LwTypeCode.alignedBlock: 'data-space storage block',
+  LwTypeCode.repeatedBlock: 'data-space storage block',
+  LwTypeCode.alignmentMarker: 'data-space alignment marker',
+  LwTypeCode.ptr: 'reference that flattens to zero bytes',
+  LwTypeCode.ptrTo: 'pointer-to-type, a Call Library parameter mode',
+  LwTypeCode.arrayDataPointer: 'array-data pointer, a Call Library parameter mode',
 };
 
-const Map<int, String> kUnmappedTypeCodes = {
-  LwTypeCodes.ext: 'x87 80-bit extended float; Dart has no wider-than-binary64 float, so any mapping loses precision',
-  LwTypeCodes.complexSgl: 'complex pair; no Dart complex type and no decided (re, im) representation',
-  LwTypeCodes.complexDbl: 'complex pair; no Dart complex type and no decided (re, im) representation',
-  LwTypeCodes.complexExt: 'complex pair of 80-bit extended floats',
-  LwTypeCodes.fixedPoint: 'fixed-point numeric; the descriptor\'s word length / integer word length are not decoded',
-  LwTypeCodes.complexFixedPoint: 'complex fixed-point numeric; the descriptor\'s scaling is not decoded',
-  LwTypeCodes.picture: 'LabVIEW picture (a draw-op list); the op stream is not decoded',
-  LwTypeCodes.tag: 'tag type; the fixed record after its sentinel is not decoded',
-  LwTypeCodes.subString: 'substring view; whether it carries an offset/length into another string is not decoded',
-  LwTypeCodes.subArray: 'sub-array view; its interior is a dim count and element index with no bounds, not decoded',
-  LwTypeCodes.measureData: 'waveform / digital-waveform; the subkind word is decoded but its layout is not',
-  LwTypeCodes.unitSgl: 'physical-unit float; the unit exponent vector is not decoded',
-  LwTypeCodes.unitDbl: 'physical-unit float; the unit exponent vector is not decoded',
-  LwTypeCodes.unitExt: 'physical-unit extended float; the unit exponent vector is not decoded',
-  LwTypeCodes.unitComplexSgl: 'physical-unit complex float; the unit exponent vector is not decoded',
-  LwTypeCodes.unitComplexDbl: 'physical-unit complex float; the unit exponent vector is not decoded',
-  LwTypeCodes.unitComplexExt: 'physical-unit complex float; the unit exponent vector is not decoded',
-  0x73: 'uncatalogued type code adjacent to refnum (0x70); its descriptor interior is not decoded',
-  0x74: 'uncatalogued type code adjacent to refnum (0x70); its descriptor interior is not decoded',
+const Map<LwTypeCode, String> kUnmappedTypeCodes = {
+  LwTypeCode.ext: 'x87 80-bit extended float; Dart has no wider-than-binary64 float, so any mapping loses precision',
+  LwTypeCode.complexSgl: 'complex pair; no Dart complex type and no decided (re, im) representation',
+  LwTypeCode.complexDbl: 'complex pair; no Dart complex type and no decided (re, im) representation',
+  LwTypeCode.complexExt: 'complex pair of 80-bit extended floats',
+  LwTypeCode.fixedPoint: 'fixed-point numeric; the descriptor\'s word length / integer word length are not decoded',
+  LwTypeCode.complexFixedPoint: 'complex fixed-point numeric; the descriptor\'s scaling is not decoded',
+  LwTypeCode.picture: 'LabVIEW picture (a draw-op list); the op stream is not decoded',
+  LwTypeCode.tag: 'tag type; the fixed record after its sentinel is not decoded',
+  LwTypeCode.subString: 'substring view; whether it carries an offset/length into another string is not decoded',
+  LwTypeCode.subArray: 'sub-array view; its interior is a dim count and element index with no bounds, not decoded',
+  LwTypeCode.measureData: 'waveform / digital-waveform; the subkind word is decoded but its layout is not',
+  LwTypeCode.unitSgl: 'physical-unit float; the unit exponent vector is not decoded',
+  LwTypeCode.unitDbl: 'physical-unit float; the unit exponent vector is not decoded',
+  LwTypeCode.unitExt: 'physical-unit extended float; the unit exponent vector is not decoded',
+  LwTypeCode.unitComplexSgl: 'physical-unit complex float; the unit exponent vector is not decoded',
+  LwTypeCode.unitComplexDbl: 'physical-unit complex float; the unit exponent vector is not decoded',
+  LwTypeCode.unitComplexExt: 'physical-unit complex float; the unit exponent vector is not decoded',
+  LwTypeCode.set: 'uncatalogued type code adjacent to refnum (0x70); its descriptor interior is not decoded',
+  LwTypeCode.map: 'uncatalogued type code adjacent to refnum (0x70); its descriptor interior is not decoded',
 };
 
 const String kRefnumSubtypeNote = 'refnum reference class is not decoded; all refnums share one opaque handle';
 
-const Set<int> kStructuralTypeCodes = {
-  LwTypeCodes.voidType,
-  LwTypeCodes.boolean,
-  LwTypeCodes.booleanU16,
-  LwTypeCodes.string,
-  LwTypeCodes.cString,
-  LwTypeCodes.pascalString,
-  LwTypeCodes.path,
-  LwTypeCodes.variant,
-  LwTypeCodes.refnum,
-  LwTypeCodes.enumU8,
-  LwTypeCodes.enumU16,
-  LwTypeCodes.enumU32,
-  LwTypeCodes.array,
-  LwTypeCodes.cluster,
-  LwTypeCodes.typeDef,
+const Set<LwTypeCode> kStructuralTypeCodes = {
+  LwTypeCode.voidType,
+  LwTypeCode.boolean,
+  LwTypeCode.booleanU16,
+  LwTypeCode.string,
+  LwTypeCode.cString,
+  LwTypeCode.pascalString,
+  LwTypeCode.path,
+  LwTypeCode.variant,
+  LwTypeCode.refnum,
+  LwTypeCode.enumU8,
+  LwTypeCode.enumU16,
+  LwTypeCode.enumU32,
+  LwTypeCode.array,
+  LwTypeCode.cluster,
+  LwTypeCode.typeDef,
 };
 
-bool lvTypeCodeIsAccountedFor(int code) =>
-    LvNumericKind.ofCode(code) != null ||
-    kStructuralTypeCodes.contains(code) ||
-    kInternalTypeCodes.containsKey(code) ||
-    kUnmappedTypeCodes.containsKey(code);
+bool lvTypeCodeIsAccountedFor(int rawCode) {
+  final code = LwTypeCode.of(rawCode);
+  return LvNumericKind.ofCode(code) != null ||
+      kStructuralTypeCodes.contains(code) ||
+      kInternalTypeCodes.containsKey(code) ||
+      kUnmappedTypeCodes.containsKey(code);
+}
 
 class LvDeclField {
   const LvDeclField({required this.label, required this.type});
@@ -315,40 +317,40 @@ LvTypeMapping mapLvType(LvType type, [int depth = 0, LvDeclarations? declaration
   if (type.isTimestamp) {
     return const LvTypeMapping.mapped(LvCarrier.timestamp);
   }
-  if (kUnmappedTypeCodes[type.code] case final why?) return LvTypeMapping.unmapped(why, unmappedCode: type.code);
+  if (kUnmappedTypeCodes[type.code] case final why?) return LvTypeMapping.unmapped(why, unmappedCode: type.rawCode);
   if (LvNumericKind.ofCode(type.code) case final kind?) {
     return LvTypeMapping.mapped(kind.carrier, numeric: kind);
   }
   switch (type.code) {
-    case LwTypeCodes.voidType:
+    case LwTypeCode.voidType:
       return const LvTypeMapping.mapped(LvCarrier.voidValue);
-    case LwTypeCodes.boolean:
-    case LwTypeCodes.booleanU16:
+    case LwTypeCode.boolean:
+    case LwTypeCode.booleanU16:
       return const LvTypeMapping.mapped(LvCarrier.boolean);
-    case LwTypeCodes.string:
-    case LwTypeCodes.cString:
-    case LwTypeCodes.pascalString:
+    case LwTypeCode.string:
+    case LwTypeCode.cString:
+    case LwTypeCode.pascalString:
       return const LvTypeMapping.mapped(LvCarrier.text, note: kStringEncodingNote);
-    case LwTypeCodes.path:
+    case LwTypeCode.path:
       return const LvTypeMapping.mapped(LvCarrier.path);
-    case LwTypeCodes.variant:
+    case LwTypeCode.variant:
       return const LvTypeMapping.mapped(LvCarrier.variant, note: 'variant payloads are not decoded');
-    case LwTypeCodes.refnum:
+    case LwTypeCode.refnum:
       return const LvTypeMapping.mapped(LvCarrier.refnum, note: kRefnumSubtypeNote);
-    case LwTypeCodes.enumU8:
-    case LwTypeCodes.enumU16:
-    case LwTypeCodes.enumU32:
+    case LwTypeCode.enumU8:
+    case LwTypeCode.enumU16:
+    case LwTypeCode.enumU32:
       return _mapEnum(type, type.label, declarations);
-    case LwTypeCodes.array:
+    case LwTypeCode.array:
       return _mapArray(type, depth, declarations);
-    case LwTypeCodes.cluster:
+    case LwTypeCode.cluster:
       return _mapCluster(type, type.label, depth, declarations);
-    case LwTypeCodes.typeDef:
+    case LwTypeCode.typeDef:
       return _mapTypeDef(type, depth, declarations);
     default:
       return LvTypeMapping.unmapped(
-        'type code 0x${type.code.toRadixString(16)} is not catalogued',
-        unmappedCode: type.code,
+        'type code 0x${type.rawCode.toRadixString(16)} is not catalogued',
+        unmappedCode: type.rawCode,
       );
   }
 }
@@ -594,16 +596,17 @@ LvTypeMapping lvClassObjectType(List<String> qualifiedName, RsrcDocument? privat
   );
 }
 
-bool _isEnumCode(int code) => code == LwTypeCodes.enumU8 || code == LwTypeCodes.enumU16 || code == LwTypeCodes.enumU32;
+bool _isEnumCode(LwTypeCode? code) =>
+    code == LwTypeCode.enumU8 || code == LwTypeCode.enumU16 || code == LwTypeCode.enumU32;
 
 bool isLvErrorCluster(LvType type) {
   if (type.shape != LwTypeShape.typeCluster || type.memberCount != 3) return false;
   final members = type.members;
   if (members.length != 3) return false;
   const shape = [
-    [LwTypeCodes.boolean],
-    [LwTypeCodes.i32, LwTypeCodes.u32],
-    [LwTypeCodes.string],
+    [LwTypeCode.boolean],
+    [LwTypeCode.i32, LwTypeCode.u32],
+    [LwTypeCode.string],
   ];
   const names = ['status', 'code', 'source'];
   for (var i = 0; i < 3; i++) {

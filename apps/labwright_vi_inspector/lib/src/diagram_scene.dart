@@ -66,7 +66,14 @@ final class SceneConstant {
   num? get numeric => switch (kind) {
     LwConstantKind.integer => integer,
     LwConstantKind.float => number,
-    _ => null,
+    LwConstantKind.undecoded ||
+    LwConstantKind.boolean ||
+    LwConstantKind.text ||
+    LwConstantKind.path ||
+    LwConstantKind.array ||
+    LwConstantKind.cluster ||
+    LwConstantKind.refnum ||
+    LwConstantKind.timestamp => null,
   };
 
   bool? get boolean => kind == LwConstantKind.boolean ? integer != 0 : null;
@@ -76,7 +83,15 @@ final class SceneConstant {
     LwConstantKind.path
         when pathBase == LwPathBase.relative && pathParts.isNotEmpty =>
       pathParts.join(_pathSeparator),
-    _ => null,
+    LwConstantKind.undecoded ||
+    LwConstantKind.integer ||
+    LwConstantKind.float ||
+    LwConstantKind.boolean ||
+    LwConstantKind.path ||
+    LwConstantKind.array ||
+    LwConstantKind.cluster ||
+    LwConstantKind.refnum ||
+    LwConstantKind.timestamp => null,
   };
 }
 
@@ -165,6 +180,7 @@ final class SceneObject {
   final SceneNode? node;
   final Rect? terminalRect;
 
+  LwDiagramClass? get diagramClass => LwDiagramClass.of(classCode);
   Rect get rect => drawRect ?? bounds ?? Rect.zero;
   bool get drawn => drawRect != null;
   bool get disabled => flags.has(LwDrawFlags.disabled);

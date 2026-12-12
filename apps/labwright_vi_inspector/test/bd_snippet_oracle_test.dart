@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwDiagramClasses, LwTypeCodes;
+    show LwDiagramClass, LwTypeCode;
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
@@ -277,14 +277,14 @@ void main() {
     tester,
   ) async {
     const expected = {
-      'crc8.png': [(LwTypeCodes.u8, false), (LwTypeCodes.boolean, false)],
-      'crc32.png': [(LwTypeCodes.u32, false)],
-      'Tokenize URL.png': [(LwTypeCodes.string, false)],
+      'crc8.png': [(LwTypeCode.u8, false), (LwTypeCode.boolean, false)],
+      'crc32.png': [(LwTypeCode.u32, false)],
+      'Tokenize URL.png': [(LwTypeCode.string, false)],
       'ProjectItems.png': [
-        (LwTypeCodes.cluster, false),
-        (LwTypeCodes.refnum, false),
+        (LwTypeCode.cluster, false),
+        (LwTypeCode.refnum, false),
       ],
-      'Config_Escape.png': [(LwTypeCodes.enumU8, false)],
+      'Config_Escape.png': [(LwTypeCode.enumU8, false)],
     };
     final pngs = expected.keys.map(snippetPng);
     await loadRealTextFont();
@@ -319,12 +319,12 @@ void main() {
           var bestDiff = 1 << 30;
           for (final o in scene.drawable) {
             final b = o.bounds;
-            if (o.classCode != LwDiagramClasses.panelTerminal ||
+            if (o.diagramClass != LwDiagramClass.panelTerminal ||
                 b == null ||
                 b.width != _terminalArtWidth ||
                 b.height != _terminalArtHeight ||
                 (o.indicator == true) != indicator ||
-                (o.typeCode ?? TypeKind.of(o).artCode) != dataType) {
+                (o.typeCode ?? TypeKind.of(o).artCode?.code) != dataType.code) {
               continue;
             }
             final top = b.top.toInt(), left = b.left.toInt();
@@ -346,7 +346,8 @@ void main() {
           expect(
             bestDiff,
             0,
-            reason: '$name type 0x${dataType.toRadixString(16)} terminal art',
+            reason:
+                '$name type 0x${dataType.code.toRadixString(16)} terminal art',
           );
         }
         scene.dispose();

@@ -21,8 +21,8 @@ Map<String, List<int>> sweepChunk(List<String> paths) {
     }
     for (final type in lvPoolTypes(doc)) {
       total++;
-      seen.add(type.code);
-      if (!lvTypeCodeIsAccountedFor(type.code)) unaccounted.add(type.code);
+      seen.add(type.rawCode);
+      if (!lvTypeCodeIsAccountedFor(type.rawCode)) unaccounted.add(type.rawCode);
       final mapping = mapLvType(type);
       switch (mapping.status) {
         case LvMapStatus.mapped:
@@ -80,7 +80,7 @@ void main() {
             'type codes ${hex(unaccounted)} appear in the corpus but are neither mapped, '
             'internal, nor on the review list — add them to kUnmappedTypeCodes with a note',
       );
-      expect(rootUnmapped.difference(kUnmappedTypeCodes.keys.toSet()), isEmpty);
+      expect(rootUnmapped.difference({for (final code in kUnmappedTypeCodes.keys) code.code}), isEmpty);
       expect(
         counts[3],
         lessThan(100),

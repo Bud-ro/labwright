@@ -258,7 +258,14 @@ Color panelRoleColor(LwClassRole role) => switch (role) {
   LwClassRole.control => const Color(0xFF5C9BD6),
   LwClassRole.part => const Color(0xFFBDBDBD),
   LwClassRole.terminalCluster => const Color(0xFF2BB8A8),
-  _ => const Color(0xFF9E9E9E),
+  LwClassRole.unknown ||
+  LwClassRole.root ||
+  LwClassRole.structure ||
+  LwClassRole.frame ||
+  LwClassRole.node ||
+  LwClassRole.terminal ||
+  LwClassRole.wire ||
+  LwClassRole.decoration => const Color(0xFF9E9E9E),
 };
 
 Color? _rgb(int rgb) => rgb == lwNone ? null : Color(0xFF000000 | rgb);
@@ -315,7 +322,15 @@ class FrontPanelPainter extends CustomPainter {
           _rgb(objects.chrome(o)) ?? roleColor,
         ),
         LwClassRole.container || LwClassRole.part => (background, roleColor),
-        _ => (null, roleColor),
+        LwClassRole.unknown ||
+        LwClassRole.root ||
+        LwClassRole.structure ||
+        LwClassRole.frame ||
+        LwClassRole.node ||
+        LwClassRole.terminal ||
+        LwClassRole.terminalCluster ||
+        LwClassRole.wire ||
+        LwClassRole.decoration => (null, roleColor),
       };
       if (fillColor != null) canvas.drawRect(rect, fill..color = fillColor);
       canvas.drawRect(rect, stroke..color = strokeColor);

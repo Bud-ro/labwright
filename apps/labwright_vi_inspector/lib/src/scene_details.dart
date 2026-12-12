@@ -1,41 +1,21 @@
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwCatalogue, LwClassRole, LwHeapKind, LwStanding;
+    show LwClassRole, LwDiagramClass, LwNameBasis, LwPrimitive, LwStanding;
 
 import 'diagram_scene.dart';
 
 const int _hexRadix = 16;
 
-final Map<int, int> _diagramClassRow = {
-  for (var i = 0; i < LwCatalogue.classes.length; i++)
-    if (LwCatalogue.classes.heap(i) == LwHeapKind.diagram.value)
-      LwCatalogue.classes.code(i): i,
-};
-
-final Map<int, int> _primitiveRow = {
-  for (var i = 0; i < LwCatalogue.primitives.length; i++)
-    LwCatalogue.primitives.id(i): i,
-};
-
-String diagramClassName(int classCode) => switch (_diagramClassRow[classCode]) {
-  final row? => LwCatalogue.classes.name(row),
-  null => 'class 0x${classCode.toRadixString(_hexRadix)}',
-};
+String diagramClassName(int classCode) =>
+    LwDiagramClass.of(classCode)?.row.name ??
+    'class 0x${classCode.toRadixString(_hexRadix)}';
 
 LwStanding diagramClassStanding(int classCode) =>
-    switch (_diagramClassRow[classCode]) {
-      final row? => LwStanding.of(LwCatalogue.classes.standing(row)),
-      null => LwStanding.unnamed,
-    };
+    LwDiagramClass.of(classCode)?.row.standing ?? LwStanding.unnamed;
 
-String? primitiveName(int primResId) => switch (_primitiveRow[primResId]) {
-  final row? => LwCatalogue.primitives.name(row),
-  null => null,
-};
+String? primitiveName(int primResId) => LwPrimitive.of(primResId)?.row.name;
 
-String? primitiveBasis(int primResId) => switch (_primitiveRow[primResId]) {
-  final row? => LwCatalogue.primitives.basis(row),
-  null => null,
-};
+LwNameBasis? primitiveBasis(int primResId) =>
+    LwPrimitive.of(primResId)?.row.basis;
 
 String primitiveSlug(String name) => name
     .toLowerCase()

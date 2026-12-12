@@ -26,45 +26,61 @@ const int _scalarDepth = 1;
 const int _textDepth = 2;
 const int _clusterDepth = 3;
 const int _wideDepth = 4;
-const int _weaveCode = 0x74;
 
 int _cell(int depth, int code) => (depth << _depthShift) | code;
 
 final Map<int, WireStyle> _measured = {
-  _cell(1, LwTypeCodes.i32): WireStyle.solid1px,
-  _cell(1, LwTypeCodes.i64): WireStyle.solid1px,
-  _cell(1, LwTypeCodes.u8): WireStyle.solid1px,
-  _cell(1, LwTypeCodes.u16): WireStyle.solid1px,
-  _cell(1, LwTypeCodes.u32): WireStyle.solid1px,
-  _cell(1, LwTypeCodes.u64): WireStyle.solid1px,
-  _cell(1, LwTypeCodes.dbl): WireStyle.solid1px,
-  _cell(1, LwTypeCodes.refnum): WireStyle.solid1px,
-  _cell(2, LwTypeCodes.i32): WireStyle.solid2px,
-  _cell(2, LwTypeCodes.u8): WireStyle.solid2px,
-  _cell(2, LwTypeCodes.u32): WireStyle.solid2px,
-  _cell(2, LwTypeCodes.u64): WireStyle.solid2px,
-  _cell(2, LwTypeCodes.refnum): WireStyle.solid2px,
-  _cell(3, LwTypeCodes.i32): WireStyle.hollowDouble,
-  _cell(1, LwTypeCodes.boolean): WireStyle.dotted,
-  _cell(2, LwTypeCodes.boolean): WireStyle.dottedAlternating,
-  _cell(2, LwTypeCodes.string): WireStyle.zigzag,
-  _cell(2, LwTypeCodes.path): WireStyle.zigzag,
-  _cell(2, LwTypeCodes.tag): WireStyle.zigzag,
-  _cell(3, LwTypeCodes.string): WireStyle.chainLink,
-  _cell(3, LwTypeCodes.path): WireStyle.chainLink,
-  _cell(4, LwTypeCodes.string): WireStyle.chainLinkWide,
-  _cell(3, LwTypeCodes.cluster): WireStyle.braid,
-  _cell(4, LwTypeCodes.cluster): WireStyle.braidWide,
-  _cell(3, LwTypeCodes.variant): WireStyle.braidDense,
-  _cell(4, LwTypeCodes.clusterVariant): WireStyle.braidDenseWide,
-  _cell(3, _weaveCode): WireStyle.weave,
+  _cell(1, LwTypeCode.i32.code): WireStyle.solid1px,
+  _cell(1, LwTypeCode.i64.code): WireStyle.solid1px,
+  _cell(1, LwTypeCode.u8.code): WireStyle.solid1px,
+  _cell(1, LwTypeCode.u16.code): WireStyle.solid1px,
+  _cell(1, LwTypeCode.u32.code): WireStyle.solid1px,
+  _cell(1, LwTypeCode.u64.code): WireStyle.solid1px,
+  _cell(1, LwTypeCode.dbl.code): WireStyle.solid1px,
+  _cell(1, LwTypeCode.refnum.code): WireStyle.solid1px,
+  _cell(2, LwTypeCode.i32.code): WireStyle.solid2px,
+  _cell(2, LwTypeCode.u8.code): WireStyle.solid2px,
+  _cell(2, LwTypeCode.u32.code): WireStyle.solid2px,
+  _cell(2, LwTypeCode.u64.code): WireStyle.solid2px,
+  _cell(2, LwTypeCode.refnum.code): WireStyle.solid2px,
+  _cell(3, LwTypeCode.i32.code): WireStyle.hollowDouble,
+  _cell(1, LwTypeCode.boolean.code): WireStyle.dotted,
+  _cell(2, LwTypeCode.boolean.code): WireStyle.dottedAlternating,
+  _cell(2, LwTypeCode.string.code): WireStyle.zigzag,
+  _cell(2, LwTypeCode.path.code): WireStyle.zigzag,
+  _cell(2, LwTypeCode.tag.code): WireStyle.zigzag,
+  _cell(3, LwTypeCode.string.code): WireStyle.chainLink,
+  _cell(3, LwTypeCode.path.code): WireStyle.chainLink,
+  _cell(4, LwTypeCode.string.code): WireStyle.chainLinkWide,
+  _cell(3, LwTypeCode.cluster.code): WireStyle.braid,
+  _cell(4, LwTypeCode.cluster.code): WireStyle.braidWide,
+  _cell(3, LwTypeCode.variant.code): WireStyle.braidDense,
+  _cell(4, LwTypeCode.clusterVariant.code): WireStyle.braidDenseWide,
+  _cell(3, LwTypeCode.map.code): WireStyle.weave,
 };
 
 bool _numeric(int code) => switch (typeFamily(code)) {
   LwTypeFamily.familyInteger ||
   LwTypeFamily.familyFloat ||
   LwTypeFamily.familyComplex => true,
-  _ => false,
+  LwTypeFamily.familyOther ||
+  LwTypeFamily.familyVoid ||
+  LwTypeFamily.familyFixedPoint ||
+  LwTypeFamily.familyEnum ||
+  LwTypeFamily.familyBoolean ||
+  LwTypeFamily.familyString ||
+  LwTypeFamily.familyPath ||
+  LwTypeFamily.familyPicture ||
+  LwTypeFamily.familyTimestamp ||
+  LwTypeFamily.familyArray ||
+  LwTypeFamily.familyCluster ||
+  LwTypeFamily.familyVariant ||
+  LwTypeFamily.familyWaveform ||
+  LwTypeFamily.familyRefnum ||
+  LwTypeFamily.familyClass ||
+  LwTypeFamily.familyFunction ||
+  LwTypeFamily.familyTypedef ||
+  LwTypeFamily.familyTag => false,
 };
 
 bool _boolean(int code) => typeFamily(code) == LwTypeFamily.familyBoolean;
@@ -89,7 +105,24 @@ WireStyle? _estimate(int code, int depth) {
     LwTypeFamily.familyString ||
     LwTypeFamily.familyPath ||
     LwTypeFamily.familyTag => true,
-    _ => false,
+    LwTypeFamily.familyOther ||
+    LwTypeFamily.familyVoid ||
+    LwTypeFamily.familyInteger ||
+    LwTypeFamily.familyFloat ||
+    LwTypeFamily.familyComplex ||
+    LwTypeFamily.familyFixedPoint ||
+    LwTypeFamily.familyEnum ||
+    LwTypeFamily.familyBoolean ||
+    LwTypeFamily.familyPicture ||
+    LwTypeFamily.familyTimestamp ||
+    LwTypeFamily.familyArray ||
+    LwTypeFamily.familyCluster ||
+    LwTypeFamily.familyVariant ||
+    LwTypeFamily.familyWaveform ||
+    LwTypeFamily.familyRefnum ||
+    LwTypeFamily.familyClass ||
+    LwTypeFamily.familyFunction ||
+    LwTypeFamily.familyTypedef => false,
   }) {
     return switch (depth) {
       _textDepth => WireStyle.zigzag,
@@ -105,7 +138,7 @@ WireStyle? _estimate(int code, int depth) {
       _ => null,
     };
   }
-  if (code == LwTypeCodes.clusterVariant) {
+  if (code == LwTypeCode.clusterVariant) {
     return depth == _wideDepth ? WireStyle.braidDenseWide : null;
   }
   if (typeFamily(code) == LwTypeFamily.familyVariant) {
@@ -163,7 +196,20 @@ Color typeCodeColor(int code) => switch (typeFamily(code)) {
   LwTypeFamily.familyString => _stringColor,
   LwTypeFamily.familyBoolean => _booleanColor,
   LwTypeFamily.familyPath => _pathColor,
-  _ => kWireUnresolved,
+  LwTypeFamily.familyOther ||
+  LwTypeFamily.familyVoid ||
+  LwTypeFamily.familyFixedPoint ||
+  LwTypeFamily.familyPicture ||
+  LwTypeFamily.familyTimestamp ||
+  LwTypeFamily.familyArray ||
+  LwTypeFamily.familyCluster ||
+  LwTypeFamily.familyVariant ||
+  LwTypeFamily.familyWaveform ||
+  LwTypeFamily.familyRefnum ||
+  LwTypeFamily.familyClass ||
+  LwTypeFamily.familyFunction ||
+  LwTypeFamily.familyTypedef ||
+  LwTypeFamily.familyTag => kWireUnresolved,
 };
 
 Color clusterTint(List<int> members, {required bool errorCluster}) =>

@@ -22,18 +22,18 @@ enum LvArithmeticHazard {
 }
 
 enum LvNumericKind {
-  i8(code: LwTypeCodes.i8, glyph: 'I8', bits: 8, signed: true, typedListType: 'Int8List'),
-  i16(code: LwTypeCodes.i16, glyph: 'I16', bits: 16, signed: true, typedListType: 'Int16List'),
-  i32(code: LwTypeCodes.i32, glyph: 'I32', bits: 32, signed: true, typedListType: 'Int32List'),
+  i8(code: LwTypeCode.i8, glyph: 'I8', bits: 8, signed: true, typedListType: 'Int8List'),
+  i16(code: LwTypeCode.i16, glyph: 'I16', bits: 16, signed: true, typedListType: 'Int16List'),
+  i32(code: LwTypeCode.i32, glyph: 'I32', bits: 32, signed: true, typedListType: 'Int32List'),
 
-  i64(code: LwTypeCodes.i64, glyph: 'I64', bits: 64, signed: true, typedListType: 'Int64List'),
+  i64(code: LwTypeCode.i64, glyph: 'I64', bits: 64, signed: true, typedListType: 'Int64List'),
 
-  u8(code: LwTypeCodes.u8, glyph: 'U8', bits: 8, signed: false, typedListType: 'Uint8List'),
-  u16(code: LwTypeCodes.u16, glyph: 'U16', bits: 16, signed: false, typedListType: 'Uint16List'),
-  u32(code: LwTypeCodes.u32, glyph: 'U32', bits: 32, signed: false, typedListType: 'Uint32List'),
+  u8(code: LwTypeCode.u8, glyph: 'U8', bits: 8, signed: false, typedListType: 'Uint8List'),
+  u16(code: LwTypeCode.u16, glyph: 'U16', bits: 16, signed: false, typedListType: 'Uint16List'),
+  u32(code: LwTypeCode.u32, glyph: 'U32', bits: 32, signed: false, typedListType: 'Uint32List'),
 
   u64(
-    code: LwTypeCodes.u64,
+    code: LwTypeCode.u64,
     glyph: 'U64',
     bits: 64,
     signed: false,
@@ -47,7 +47,7 @@ enum LvNumericKind {
   ),
 
   sgl(
-    code: LwTypeCodes.sgl,
+    code: LwTypeCode.sgl,
     glyph: 'SGL',
     bits: 32,
     signed: true,
@@ -56,7 +56,7 @@ enum LvNumericKind {
     hazards: [LvArithmeticHazard.floatNarrowing],
   ),
 
-  dbl(code: LwTypeCodes.dbl, glyph: 'DBL', bits: 64, signed: true, isFloat: true, typedListType: 'Float64List');
+  dbl(code: LwTypeCode.dbl, glyph: 'DBL', bits: 64, signed: true, isFloat: true, typedListType: 'Float64List');
 
   const LvNumericKind({
     required this.code,
@@ -68,7 +68,7 @@ enum LvNumericKind {
     this.hazards = const [],
   });
 
-  final int code;
+  final LwTypeCode code;
 
   final String glyph;
 
@@ -96,7 +96,7 @@ enum LvNumericKind {
     return '($expression) << ${64 - bits} >> ${64 - bits}';
   }
 
-  static LvNumericKind? ofCode(int code) => _byCode[code];
+  static LvNumericKind? ofCode(LwTypeCode? code) => _byCode[code];
 
-  static final Map<int, LvNumericKind> _byCode = {for (final kind in values) kind.code: kind};
+  static final Map<LwTypeCode, LvNumericKind> _byCode = {for (final kind in values) kind.code: kind};
 }

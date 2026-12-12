@@ -215,10 +215,10 @@ const Set<String> kHelpOracleUncorroborated = {
 void main() {
   test('the published reference corroborates the catalogue name for name', () {
     expect(
-      {for (final op in PrimOp.values) op.opName}.difference(kHelpOracleTerminals.keys.toSet()),
+      {for (final op in primOps) op.opName}.difference(kHelpOracleTerminals.keys.toSet()),
       kHelpOracleUncorroborated,
     );
-    expect(PrimOp.values.length, kHelpOracleTerminals.length + kHelpOracleUncorroborated.length);
+    expect(primOps.length, kHelpOracleTerminals.length + kHelpOracleUncorroborated.length);
   });
 
   test('every primitive with a lowering rule is one the reference corroborates', () {

@@ -18,7 +18,6 @@ class BlockHexView extends StatefulWidget {
 }
 
 const int _bytesPerRow = 16;
-const int _attributeSpaceShift = 16;
 const double _iconPreviewSize = 128;
 
 Color _shapeColor(LwRecordShape shape) => switch (shape) {
@@ -36,22 +35,6 @@ Color _tableColor(LwTable table) => switch (table) {
   LwTable.types => spanColorContainer,
   LwTable.sections || LwTable.files => spanColorHeader,
   _ => spanColorRect,
-};
-
-final Map<int, String> _attributeNames = {
-  for (var i = 0; i < LwCatalogue.attributes.length; i++)
-    LwCatalogue.attributes.space(i) << _attributeSpaceShift |
-        LwCatalogue.attributes.id(i): LwCatalogue.attributes.name(
-      i,
-    ),
-};
-
-final Map<int, String> _classNames = {
-  for (var i = 0; i < LwCatalogue.classes.length; i++)
-    LwCatalogue.classes.heap(i) << _attributeSpaceShift |
-        LwCatalogue.classes.code(i): LwCatalogue.classes.name(
-      i,
-    ),
 };
 
 LwIdSpace _spaceOf(LwRecordShape shape, int form) => switch (shape) {
@@ -178,11 +161,10 @@ class _BlockHexViewState extends State<BlockHexView> {
       final id = doc.records.id(row);
       final object = _objectOfRecord[row];
       final name = shape == LwRecordShape.object && object != null
-          ? _classNames[doc.objects.heap(object) << _attributeSpaceShift |
-                doc.records.extent(row)]
-          : _attributeNames[_spaceOf(shape, form).value <<
-                    _attributeSpaceShift |
-                id];
+          ? (doc.objects[object].diagramClass?.row ??
+                    doc.objects[object].panelClass?.row)
+                ?.name
+          : LwAttribute.of(_spaceOf(shape, form), id)?.row.name;
       final value = switch (shape) {
         LwRecordShape.number => '${doc.records.value(row)}',
         LwRecordShape.object ||

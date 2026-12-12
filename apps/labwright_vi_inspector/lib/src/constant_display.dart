@@ -1,5 +1,5 @@
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwConstantKind, LwTypeCodes, LwTypeFamily;
+    show LwConstantKind, LwTypeCode, LwTypeFamily;
 
 import 'diagram_scene.dart';
 import 'type_kind.dart';
@@ -65,23 +65,23 @@ List<num>? sceneArrayNumbers(SceneConstant? constant) {
   return out;
 }
 
-String? typeCodeGlyph(int code) => switch (code) {
-  LwTypeCodes.i8 => 'I8',
-  LwTypeCodes.i16 => 'I16',
-  LwTypeCodes.i32 => 'I32',
-  LwTypeCodes.i64 => 'I64',
-  LwTypeCodes.u8 => 'U8',
-  LwTypeCodes.u16 => 'U16',
-  LwTypeCodes.u32 => 'U32',
-  LwTypeCodes.u64 => 'U64',
-  LwTypeCodes.sgl => 'SGL',
-  LwTypeCodes.dbl => 'DBL',
-  LwTypeCodes.ext => 'EXT',
-  LwTypeCodes.complexSgl => 'CSG',
-  LwTypeCodes.complexDbl => 'CDB',
-  LwTypeCodes.complexExt => 'CXT',
-  LwTypeCodes.boolean => 'TF',
-  LwTypeCodes.string || LwTypeCodes.cString => 'abc',
+String? typeCodeGlyph(int code) => switch (LwTypeCode.of(code)) {
+  LwTypeCode.i8 => 'I8',
+  LwTypeCode.i16 => 'I16',
+  LwTypeCode.i32 => 'I32',
+  LwTypeCode.i64 => 'I64',
+  LwTypeCode.u8 => 'U8',
+  LwTypeCode.u16 => 'U16',
+  LwTypeCode.u32 => 'U32',
+  LwTypeCode.u64 => 'U64',
+  LwTypeCode.sgl => 'SGL',
+  LwTypeCode.dbl => 'DBL',
+  LwTypeCode.ext => 'EXT',
+  LwTypeCode.complexSgl => 'CSG',
+  LwTypeCode.complexDbl => 'CDB',
+  LwTypeCode.complexExt => 'CXT',
+  LwTypeCode.boolean => 'TF',
+  LwTypeCode.string || LwTypeCode.cString => 'abc',
   _ => null,
 };
 
@@ -89,12 +89,29 @@ bool _flatNumeric(int? code) => switch (typeFamily(code ?? 0)) {
   LwTypeFamily.familyInteger ||
   LwTypeFamily.familyEnum ||
   LwTypeFamily.familyFloat => true,
-  _ => false,
+  LwTypeFamily.familyOther ||
+  LwTypeFamily.familyVoid ||
+  LwTypeFamily.familyComplex ||
+  LwTypeFamily.familyFixedPoint ||
+  LwTypeFamily.familyBoolean ||
+  LwTypeFamily.familyString ||
+  LwTypeFamily.familyPath ||
+  LwTypeFamily.familyPicture ||
+  LwTypeFamily.familyTimestamp ||
+  LwTypeFamily.familyArray ||
+  LwTypeFamily.familyCluster ||
+  LwTypeFamily.familyVariant ||
+  LwTypeFamily.familyWaveform ||
+  LwTypeFamily.familyRefnum ||
+  LwTypeFamily.familyClass ||
+  LwTypeFamily.familyFunction ||
+  LwTypeFamily.familyTypedef ||
+  LwTypeFamily.familyTag => false,
 };
 
 List<int>? sceneArrayDims(SceneConstant? constant) =>
     sceneArrayNumbers(constant) != null ||
         (constant?.kind == LwConstantKind.array &&
-            constant?.elementCode == LwTypeCodes.string)
+            constant?.elementCode == LwTypeCode.string.code)
     ? constant!.dims
     : null;

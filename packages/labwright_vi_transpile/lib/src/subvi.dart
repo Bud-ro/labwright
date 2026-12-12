@@ -42,14 +42,14 @@ class LvLink {
   }();
 }
 
-const String _subViLinkTag = 'LIbd';
+const LwTag _subViLinkTag = LwTag.libd;
 
-const String _subViLinkKind = 'IUVI';
+const LwLinkKind _subViLinkKind = LwLinkKind.iuvi;
 
 List<int> lvSubViLinkRows(RsrcDocument doc) {
   final sections = doc.sections;
-  final tag = fourccOf(_subViLinkTag);
-  final kind = fourccOf(_subViLinkKind);
+  final tag = _subViLinkTag.code;
+  final kind = _subViLinkKind.code;
   for (var s = 0; s < sections.length; s++) {
     if (sections.tag(s) != tag) continue;
     if (sections.bodyTable(s) != LwTable.linkLists) return const [];
