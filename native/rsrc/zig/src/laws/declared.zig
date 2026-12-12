@@ -570,37 +570,6 @@ fn directoryMembers(ctx: *Ctx) void {
     }
 }
 
-const tag_pict = law.fourcc("PICT");
-const pict_compressed_quicktime = 0x8200;
-
-fn pictsFramed(ctx: *Ctx) void {
-    const picts = ctx.rows(.pict);
-    const opcodes = ctx.rows(.pict_opcode);
-    const images = ctx.rows(.quicktime_image);
-    for (ctx.rows(.section), 0..) |s, i| {
-        if (s.tag != tag_pict) continue;
-        if (s.body_table != law.Table.pict.id()) {
-            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
-            continue;
-        }
-        const p = picts[s.body];
-        if (p.rest.len != 0) ctx.fail(.pict, s.body, "{d} bytes after OpEndPic", .{p.rest.len});
-        for (opcodes[p.opcodes_first..][0..p.opcodes_count], p.opcodes_first..) |x, k| {
-            if (x.padding != 0) ctx.fail(.pict_opcode, @intCast(k), "padding byte 0x{x:0>2}", .{x.padding});
-            if (x.opcode != pict_compressed_quicktime) continue;
-            if (x.quicktime_count != 1) {
-                ctx.fail(.pict_opcode, @intCast(k), "a CompressedQuickTime opcode of {d} bytes not read as an uncompressed image", .{x.data.len});
-                continue;
-            }
-            const q = images[x.quicktime_first];
-            const rest = ctx.bytes(q.rest);
-            const even = q.pixels.len % 2 == 0;
-            if (q.section != i or rest.len != @intFromBool(!even) or (rest.len != 0 and rest[0] != 0)) ctx.fail(.quicktime_image, x.quicktime_first, "section {d}, {d} pixel bytes and {d} after them", .{ q.section, q.pixels.len, rest.len });
-            ctx.count(q.depth, 1);
-        }
-    }
-}
-
 const tag_fprt = law.fourcc("FPRT");
 const fprt_values = 6;
 const fprt_lead = 0x800;
@@ -1222,7 +1191,6 @@ pub const laws = [_]law.Law{
         .{ .key = "LVIN", .count = 304 },
         .{ .key = "LVXC", .count = 14 },
     } },
-    .{ .name = "picts_framed", .statement = "every PICT section is a picture of version 2 with nothing after OpEndPic and every padding byte of its opcodes zero; every CompressedQuickTime opcode is read as an uncompressed image of its own section, followed by one zero byte when its pixel bytes are odd in number and by nothing otherwise; such images, by depth, number as the pinned table", .needs = &.{ .section, .pict, .pict_opcode }, .reads = &.{.quicktime_image}, .check = pictsFramed, .pins = &.{} },
     .{ .name = "tag_values_framed", .statement = "every value of a VI tag store is one flattened variant or none; the values that are none, by the store's framing, equal the pinned table", .needs = &.{ .tag_store, .tag_entry }, .check = tagValuesFramed, .key = .enumeration, .key_enum = "lw_tag_value_framing", .pins = &.{
         .{ .key = "tag_value_self_length", .count = 2 },
     } },

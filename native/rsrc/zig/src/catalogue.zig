@@ -103,7 +103,7 @@ pub const tag_entries = [_]pool.Entry(rows.Tag){
     tag("OMId", .@"opaque", "Not decoded"),
     tag("PATH", .text_block, "A PTH0 path, in the menu files of a palette"),
     tag("PICC", .number_block, "Twelve-byte records of a kind, flags and a rectangle inside the panels"),
-    tag("PICT", .pict, "QuickDraw picture of version 2"),
+    tag("PICT", .@"opaque", "QuickDraw PICT v2 picture"),
     tag("PNGI", .@"opaque", "Listed by the LabVIEW wiki"),
     tag("PRT ", .print, "Print settings record"),
     tag("RSID", .@"opaque", "Not decoded"),

@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:image/image.dart' as img;
 import 'package:labwright_rsrc/labwright_rsrc.dart' show RsrcDocument;
 import 'package:labwright_vi_inspector/src/mac_palette.dart';
 import 'package:labwright_vi_inspector/src/vi_icon.dart';
@@ -128,42 +127,6 @@ final Uint8List _png1x1 = Uint8List.fromList(const [
   0x42, 0x60, 0x82,
 ]);
 
-List<int> _be16(int v) => [(v >> 8) & 0xff, v & 0xff];
-
-List<int> _be32(int v) => [..._be16(v >> 16), ..._be16(v)];
-
-List<int> _pictWithRawQuickTime(int width, int height, List<int> rgb) {
-  const descriptionLength = 86;
-  const quickTimeHead = 68;
-  final description = [
-    ..._be32(descriptionLength),
-    ...'raw '.codeUnits,
-    ...List<int>.filled(6 + 2 + 2 + 2, 0),
-    ...'appl'.codeUnits,
-    ..._be32(0),
-    ..._be32(0),
-    ..._be16(width),
-    ..._be16(height),
-    ..._be32(0x480000),
-    ..._be32(0x480000),
-    ..._be32(rgb.length),
-    ..._be16(1),
-    ...List<int>.filled(32, 0),
-    ..._be16(24),
-    ..._be16(0xffff),
-  ];
-  final data = [...List<int>.filled(quickTimeHead, 0), ...description, ...rgb];
-  return [
-    ..._be16(0),
-    ..._be16(0), ..._be16(0), ..._be16(height), ..._be16(width), //
-    ..._be16(0x0011), ..._be16(0x02ff),
-    ..._be16(0x0c00), ...List<int>.filled(24, 0),
-    ..._be16(0x8200), ..._be32(data.length), ...data,
-    if (data.length.isOdd) 0,
-    ..._be16(0x00ff),
-  ];
-}
-
 Future<void> _pump(WidgetTester tester, Widget child) async {
   tester.view.physicalSize = const Size(1000, 2000);
   tester.view.devicePixelRatio = 1.0;
@@ -191,48 +154,6 @@ void main() {
     expect(find.text('VI icon'), findsOneWidget);
     expect(find.textContaining('VI icon · 8-bit (icl8)'), findsOneWidget);
     expect(find.textContaining('failed to render'), findsNothing);
-  });
-
-  test('encodeQuickTimeRasterPng maps 24-bit RGB and 32-bit xRGB pixels', () {
-    final rgb = img.decodePng(
-      encodeQuickTimeRasterPng(
-        2,
-        1,
-        24,
-        Uint8List.fromList([255, 0, 0, 0, 255, 0]),
-      ),
-    )!;
-    expect(rgb.getPixel(0, 0).r, 255);
-    expect(rgb.getPixel(1, 0).g, 255);
-    final xrgb = img.decodePng(
-      encodeQuickTimeRasterPng(1, 1, 32, Uint8List.fromList([0x99, 0, 0, 255])),
-    )!;
-    expect(xrgb.getPixel(0, 0).r, 0);
-    expect(xrgb.getPixel(0, 0).b, 255);
-  });
-
-  testWidgets('a PICT\'s QuickTime raster shows under Metafile images', (
-    tester,
-  ) async {
-    final images = _imagesOf([
-      FixtureSection(
-        'PICT',
-        _pictWithRawQuickTime(2, 1, [255, 0, 0, 0, 0, 255]),
-      ),
-    ]);
-    final raster = images.rasters.single;
-    expect(
-      (raster.tag, raster.width, raster.height, raster.depth),
-      ('PICT', 2, 1, 24),
-    );
-    final decoded = img.decodePng(raster.png)!;
-    expect(decoded.getPixel(0, 0).r, 255);
-    expect(decoded.getPixel(1, 0).b, 255);
-    await _pump(tester, ViImagesView(images: images));
-    expect(find.text('Embedded images (1)'), findsOneWidget);
-    expect(find.text('Metafile images'), findsOneWidget);
-    expect(find.text('PICT · 2×1 · 24-bit QuickTime raw'), findsOneWidget);
-    expect(find.byType(Image), findsOneWidget);
   });
 
   testWidgets('Images tab renders for a VI carrying an embedded PNG', (

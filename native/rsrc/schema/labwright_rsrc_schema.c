@@ -863,55 +863,6 @@
   F(lw_directory_entry, unknown28, LW_U32, 0, LW_NO_TABLE, "the word at offset 28, role not known") \
   F(lw_directory_entry, name, LW_TEXT, 0, LW_NO_TABLE, "platform code page: the member's name")
 
-#define pict_FIELDS(F, N, R, E, P) \
-  F(lw_pict, section, LW_ROW, 0, LW_T_SECTION, "the section") \
-  F(lw_pict, size, LW_U16, 0, LW_NO_TABLE, "the picture's size, low 16 bits") \
-  F(lw_pict, top, LW_I16, 0, LW_NO_TABLE, "frame rectangle") \
-  F(lw_pict, left, LW_I16, 0, LW_NO_TABLE, "frame rectangle") \
-  F(lw_pict, bottom, LW_I16, 0, LW_NO_TABLE, "frame rectangle") \
-  F(lw_pict, right, LW_I16, 0, LW_NO_TABLE, "frame rectangle") \
-  F(lw_pict, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
-  R(lw_pict, opcodes, LW_T_PICT_OPCODE, "its opcodes after the version, OpEndPic last") \
-  F(lw_pict, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows OpEndPic")
-
-#define pict_opcode_FIELDS(F, N, R, E, P) \
-  F(lw_pict_opcode, opcode, LW_U16, 0, LW_NO_TABLE, "the QuickDraw opcode") \
-  F(lw_pict_opcode, padding, LW_U16, 0, LW_NO_TABLE, "the byte after data of odd length; zero when the length is even") \
-  R(lw_pict_opcode, quicktime, LW_T_QUICKTIME_IMAGE, "the uncompressed image of a CompressedQuickTime opcode, or none") \
-  F(lw_pict_opcode, data, LW_UNDECODED, 0, LW_NO_TABLE, "the opcode's data, its counts included")
-
-#define quicktime_image_FIELDS(F, N, R, E, P) \
-  F(lw_quicktime_image, section, LW_ROW, 0, LW_T_SECTION, "the section") \
-  F(lw_quicktime_image, version, LW_U16, 0, LW_NO_TABLE, "the opcode's version") \
-  F(lw_quicktime_image, mode, LW_U16, 0, LW_NO_TABLE, "the transfer mode") \
-  F(lw_quicktime_image, matte_top, LW_I16, 0, LW_NO_TABLE, "matte rectangle") \
-  F(lw_quicktime_image, matte_left, LW_I16, 0, LW_NO_TABLE, "matte rectangle") \
-  F(lw_quicktime_image, matte_bottom, LW_I16, 0, LW_NO_TABLE, "matte rectangle") \
-  F(lw_quicktime_image, matte_right, LW_I16, 0, LW_NO_TABLE, "matte rectangle") \
-  F(lw_quicktime_image, source_top, LW_I16, 0, LW_NO_TABLE, "source rectangle") \
-  F(lw_quicktime_image, source_left, LW_I16, 0, LW_NO_TABLE, "source rectangle") \
-  F(lw_quicktime_image, source_bottom, LW_I16, 0, LW_NO_TABLE, "source rectangle") \
-  F(lw_quicktime_image, source_right, LW_I16, 0, LW_NO_TABLE, "source rectangle") \
-  F(lw_quicktime_image, accuracy, LW_U32, 0, LW_NO_TABLE, "the accuracy") \
-  R(lw_quicktime_image, matrix, LW_T_WORD, "the nine words of the transformation matrix, row by row") \
-  F(lw_quicktime_image, vendor, LW_FOURCC, 0, LW_NO_TABLE, "the vendor") \
-  F(lw_quicktime_image, temporal_quality, LW_U32, 0, LW_NO_TABLE, "the temporal quality") \
-  F(lw_quicktime_image, spatial_quality, LW_U32, 0, LW_NO_TABLE, "the spatial quality") \
-  F(lw_quicktime_image, horizontal_resolution, LW_U32, 0, LW_NO_TABLE, "pixels per inch, 16.16 fixed point") \
-  F(lw_quicktime_image, vertical_resolution, LW_U32, 0, LW_NO_TABLE, "pixels per inch, 16.16 fixed point") \
-  F(lw_quicktime_image, data_reference_index, LW_U16, 0, LW_NO_TABLE, "the data reference index") \
-  F(lw_quicktime_image, description_version, LW_U16, 0, LW_NO_TABLE, "the image description's version") \
-  F(lw_quicktime_image, revision, LW_U16, 0, LW_NO_TABLE, "the revision level") \
-  F(lw_quicktime_image, width, LW_U16, 0, LW_NO_TABLE, "width") \
-  F(lw_quicktime_image, height, LW_U16, 0, LW_NO_TABLE, "height") \
-  F(lw_quicktime_image, frame_count, LW_U16, 0, LW_NO_TABLE, "the frame count") \
-  F(lw_quicktime_image, depth, LW_U16, 0, LW_NO_TABLE, "bits per pixel") \
-  F(lw_quicktime_image, colour_table, LW_I16, 0, LW_NO_TABLE, "the colour table's id; -1 when none") \
-  F(lw_quicktime_image, name, LW_TEXT, 0, LW_NO_TABLE, "the compressor's name") \
-  F(lw_quicktime_image, extensions, LW_UNDECODED, 0, LW_NO_TABLE, "the image description past its 86 bytes") \
-  F(lw_quicktime_image, pixels, LW_CLASSED, 0, LW_NO_TABLE, "height rows of width * depth / 8 bytes, not interpreted") \
-  F(lw_quicktime_image, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows the pixels in the opcode's data")
-
 TABLE(file, lw_file, 12)
 TABLE(section, lw_section, 32)
 TABLE(opaque, lw_opaque, 8)
@@ -961,9 +912,6 @@ TABLE(text_record, lw_text_record, 84)
 TABLE(c_heap, lw_c_heap, 28)
 TABLE(directory, lw_directory, 28)
 TABLE(directory_entry, lw_directory_entry, 40)
-TABLE(pict, lw_pict, 32)
-TABLE(pict_opcode, lw_pict_opcode, 20)
-TABLE(quicktime_image, lw_quicktime_image, 104)
 TABLE(fault, lw_fault, 12)
 TABLE(object, lw_object, 80)
 TABLE(reference, lw_reference, 20)
@@ -1541,9 +1489,6 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_C_HEAP, "c_heap", c_heap, lw_c_heap, LW_STORED, "one per BDHc or FPHc section")
     INFO(LW_T_DIRECTORY, "directory", directory, lw_directory, LW_STORED, "one per ADir section")
     INFO(LW_T_DIRECTORY_ENTRY, "directory_entry", directory_entry, lw_directory_entry, LW_STORED, "one entry of a directory")
-    INFO(LW_T_PICT, "pict", pict, lw_pict, LW_STORED, "one per PICT section")
-    INFO(LW_T_PICT_OPCODE, "pict_opcode", pict_opcode, lw_pict_opcode, LW_STORED, "one opcode of a picture")
-    INFO(LW_T_QUICKTIME_IMAGE, "quicktime_image", quicktime_image, lw_quicktime_image, LW_STORED, "one uncompressed image of a CompressedQuickTime opcode")
     INFO(LW_T_FAULT, "fault", fault, lw_fault, LW_DERIVED, "what could not be decoded, and why")
     INFO(LW_T_OBJECT, "object", object, lw_object, LW_DERIVED, "the objects the heap records describe, as a tree")
     INFO(LW_T_REFERENCE, "reference", reference, lw_reference, LW_DERIVED, "every reference from one object to another")
