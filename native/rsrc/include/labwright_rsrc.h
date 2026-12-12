@@ -704,11 +704,162 @@ typedef struct lw_version {
   lw_span rest;           /* undecoded: what follows the two texts */
 } lw_version;
 
-/* Bits of lw_save_record.status_flags whose meaning is known. */
+/* Bits of lw_save_record.status_flags: settings of the VI, the broken status recorded at save, and the saving edition. Names follow the community reading of the record. */
 typedef enum lw_save_status {
-  LW_SAVE_EVALUATION = 0x08000000,  /* saved by an evaluation copy: its pictures carry a watermark */
-  LW_SAVE_STUDENT = 0x10000000      /* saved by a student copy: its pictures carry a watermark */
+  LW_SAVE_BAD_SIGNAL = 0x1,
+  LW_SAVE_BAD_NODE = 0x2,
+  LW_SAVE_BAD_SUB_VI_LINK = 0x4,
+  LW_SAVE_BAD_SUB_VI = 0x8,
+  LW_SAVE_NOT_RESERVABLE = 0x10,
+  LW_SAVE_REENTRANT = 0x20, /* several instances of the VI may run in parallel */
+  LW_SAVE_CLOSE_AFTER_CALL = 0x40, /* close the front panel after the VI runs, if it was closed before the call */
+  LW_SAVE_POOLED_REENTRANCY = 0x80,
+  LW_SAVE_LOAD_FRONT_PANEL = 0x100,
+  LW_SAVE_NO_BLOCK_DIAGRAM = 0x200, /* the block diagram is not available */
+  LW_SAVE_SHOW_FRONT_PANEL_ON_LOAD = 0x400, /* show the front panel when the VI is loaded */
+  LW_SAVE_DYNAMIC_DISPATCH = 0x800, /* a dynamic-dispatch VI */
+  LW_SAVE_BREAKPOINT_SET = 0x1000, /* suspend when called */
+  LW_SAVE_LIBRARY_PROTECTED = 0x2000, /* the owning library is locked against changes */
+  LW_SAVE_RUN_ON_OPEN = 0x4000, /* run the VI when it opens */
+  LW_SAVE_SHOW_FRONT_PANEL_ON_CALL = 0x8000, /* show the front panel when the VI is called */
+  LW_SAVE_BAD_COMPILE = 0x10000,
+  LW_SAVE_SUBROUTINE = 0x20000, /* a subroutine-priority VI; priority is then LW_VI_PRIORITY_SUBROUTINE */
+  LW_SAVE_RECORD_DATA_SPACE = 0x40000,
+  LW_SAVE_COMPILER_BUG = 0x80000,
+  LW_SAVE_TYPEDEF = 0x100000, /* a typedef control */
+  LW_SAVE_STRICT_TYPEDEF = 0x200000, /* a strict-typedef control */
+  LW_SAVE_BAD_DATA_DISPLAY_OBJECT = 0x400000,
+  LW_SAVE_CONTROL_EDIT_CHANGED = 0x800000,
+  LW_SAVE_SAVE_PARALLEL = 0x1000000,
+  LW_SAVE_LIBRARY_ISSUES_NO_RUN = 0x2000000, /* the owning library has a problem that stops the VI running */
+  LW_SAVE_ALLOW_AUTO_PREALLOCATION = 0x4000000,
+  LW_SAVE_EVALUATION = 0x8000000, /* saved by an evaluation copy: its pictures carry a watermark */
+  LW_SAVE_STUDENT = 0x10000000, /* saved by a student copy: its pictures carry a watermark */
+  LW_SAVE_HAS_INSANE_ITEMS = 0x20000000,
+  LW_SAVE_PROPERTY_TYPE_ISSUES = 0x40000000,
+  LW_SAVE_BROKEN_POLYMORPHIC_VI = INT32_MIN
 } lw_save_status;
+
+/* Bits of lw_save_record.option_flags. Names follow the community reading of the record. */
+typedef enum lw_vi_options {
+  LW_VI_OPTION_TAGGED_AND_NOT_EDITED = 0x1,
+  LW_VI_OPTION_HIDE_INSTANCE_VI_CAPTION = 0x2,
+  LW_VI_OPTION_SYSTEM_VI = 0x4, /* hidden from the hierarchy window and the unopened-sub-VI lists */
+  LW_VI_OPTION_VISIBLE_VI = 0x8,
+  LW_VI_OPTION_DEBUG_WINDOW_VI = 0x10,
+  LW_VI_OPTION_TEMPLATE_MASK = 0x20,
+  LW_VI_OPTION_SUPPRESS_TRANSACTION = 0x40, /* transactions are disabled: the VI is a template */
+  LW_VI_OPTION_ALWAYS_CALLS_PARENT = 0x80, /* a dynamic-dispatch VI that always calls its parent */
+  LW_VI_OPTION_UNDO_REDO_CHANGED_NO_TYPES = 0x100,
+  LW_VI_OPTION_INLINABLE_DIAGRAM = 0x200, /* the diagram is safe to inline */
+  LW_VI_OPTION_SOURCE_ONLY = 0x400, /* the compiled code is saved in a separate file */
+  LW_VI_OPTION_INLINE_IF_POSSIBLE = 0x800, /* inline into static callers when the diagram allows */
+  LW_VI_OPTION_TRANSACTION_FAILING = 0x1000,
+  LW_VI_OPTION_SSE_OPTIMISATION_OFF = 0x2000, /* SSE optimisation disabled */
+  LW_VI_OPTION_STUDENT_ONLY = 0x4000,
+  LW_VI_OPTION_EVALUATION_ONLY = 0x8000,
+  LW_VI_OPTION_ALLOW_POLYMORPHIC_TYPE_ADAPT = 0x10000, /* a polymorphic VI that adapts to the wired type */
+  LW_VI_OPTION_SHOULD_INLINE = 0x20000, /* inlined into static callers */
+  LW_VI_OPTION_RECALCULATE_FRONT_PANEL_DATA_SPACE = 0x40000,
+  LW_VI_OPTION_POLYMORPHIC_VI = 0x80000, /* not set in the corpus, whose polymorphic VIs are of kind LW_VI_KIND_POLYMORPHIC instead */
+  LW_VI_OPTION_CAN_PASS_CLASS_TO_DLL = 0x100000,
+  LW_VI_OPTION_UNDO_REDO_IN_PROGRESS = 0x200000,
+  LW_VI_OPTION_DRAW_INSTANCE_ICON = 0x400000, /* draw the instance icon rather than the polymorphic VI's */
+  LW_VI_OPTION_SHOW_POLYMORPHIC_SELECTOR = 0x800000, /* show the polymorphic selector when the VI is dropped on a diagram */
+  LW_VI_OPTION_CLEAR_INDICATORS_ON_CALL = 0x1000000, /* clear charts and other indicators when called */
+  LW_VI_OPTION_DEFAULT_GROWN_VIEW = 0x2000000,
+  LW_VI_OPTION_DO_NOT_CLONE = 0x4000000,
+  LW_VI_OPTION_PRIVATE_DATA_FOR_CLASS = 0x8000000,
+  LW_VI_OPTION_INSTANCE_VI = 0x10000000, /* an instance VI of an Express VI */
+  LW_VI_OPTION_DEFAULT_ERROR_HANDLING = 0x20000000, /* automatic error handling */
+  LW_VI_OPTION_REMOTE_PANEL = 0x40000000,
+  LW_VI_OPTION_SUPPRESS_INSTANCE_HALO = INT32_MIN
+} lw_vi_options;
+
+/* Bits of lw_save_record.window_flags whose name is known. */
+typedef enum lw_vi_window {
+  LW_VI_WINDOW_FLOATING = 0x2, /* floating, or hidden when LabVIEW is not the active application; bit 9 repeats it */
+  LW_VI_WINDOW_CAN_CLOSE = 0x8, /* the user may close the window */
+  LW_VI_WINDOW_CAN_RESIZE = 0x10, /* the user may resize the window */
+  LW_VI_WINDOW_CAN_MINIMIZE = 0x20, /* the user may minimise the window */
+  LW_VI_WINDOW_TRANSPARENT = 0x40, /* the window runs transparently */
+  LW_VI_WINDOW_FLOATING9 = 0x200
+} lw_vi_window;
+
+/* Bits of lw_save_record.hidden_buttons, the toolbar buttons hidden while the VI runs, whose name is known. */
+typedef enum lw_vi_buttons {
+  LW_VI_BUTTON_RUN = 0x1,
+  LW_VI_BUTTON_RUN_CONTINUOUSLY = 0x20,
+  LW_VI_BUTTON_ABORT = 0x80
+} lw_vi_buttons;
+
+/* Bits of lw_save_record.front_panel_flags whose name is known. */
+typedef enum lw_vi_panel {
+  LW_VI_PANEL_VERTICAL_SCROLL_BAR = 0x1,
+  LW_VI_PANEL_HORIZONTAL_SCROLL_BAR = 0x2,
+  LW_VI_PANEL_TITLE_BAR = 0x4,
+  LW_VI_PANEL_TOOLBAR = 0x8, /* show the toolbar while the VI runs */
+  LW_VI_PANEL_MENU_BAR = 0x10, /* show the menu bar while the VI runs */
+  LW_VI_PANEL_AUTO_CENTER = 0x20, /* centre the window when the VI runs */
+  LW_VI_PANEL_SIZE_TO_SCREEN = 0x40, /* maximise the window when the VI runs */
+  LW_VI_PANEL_NO_RUNTIME_POPUP = 0x80, /* no default run-time shortcut menus on front-panel objects */
+  LW_VI_PANEL_MARK_RETURN_BUTTON = 0x100, /* highlight the Boolean control whose shortcut key is Enter */
+  LW_VI_PANEL_SCALE_PROPORTIONALLY = 0x400 /* keep the window's proportions across monitor resolutions */
+} lw_vi_panel;
+
+/* Bits of lw_save_record.state_flags whose name is known. */
+typedef enum lw_vi_state {
+  LW_VI_STATE_DEBUG_CAPABLE = 0x200, /* breakpoints, probes, highlighting and single-stepping are allowed */
+  LW_VI_STATE_PRINT_AFTER_EXECUTION = 0x8000 /* print the front panel every time the VI completes */
+} lw_vi_state;
+
+/* The values of lw_save_record.priority that have a name; the file may hold others. */
+typedef enum lw_vi_priority {
+  LW_VI_PRIORITY_BACKGROUND = 0,
+  LW_VI_PRIORITY_NORMAL = 1,
+  LW_VI_PRIORITY_ABOVE_NORMAL = 2,
+  LW_VI_PRIORITY_HIGH = 3,
+  LW_VI_PRIORITY_TIME_CRITICAL = 4,
+  LW_VI_PRIORITY_SUBROUTINE = 5 /* set together with LW_SAVE_SUBROUTINE */
+} lw_vi_priority;
+
+/* The values of lw_save_record.vi_type that have a name; the file may hold others. */
+typedef enum lw_vi_kind {
+  LW_VI_KIND_DIALOG = 0, /* a dialog-box VI */
+  LW_VI_KIND_PROBE = 1, /* a custom-probe VI */
+  LW_VI_KIND_STANDARD = 2, /* a VI with a front panel and block diagram */
+  LW_VI_KIND_CLIPBOARD = 3, /* a clipboard VI */
+  LW_VI_KIND_GLOBAL = 4, /* the VI behind a global variable */
+  LW_VI_KIND_HIERARCHY = 5, /* a hierarchy VI */
+  LW_VI_KIND_CONTROL = 6, /* a custom control or indicator */
+  LW_VI_KIND_CONFIG = 7, /* a configuration VI */
+  LW_VI_KIND_PROXY_CALLER = 8, /* a proxy-caller VI */
+  LW_VI_KIND_PROXY_CALLEE = 9, /* a proxy-callee VI */
+  LW_VI_KIND_SUBSYSTEM = 10, /* a simulation subsystem */
+  LW_VI_KIND_POLYMORPHIC = 11, /* a polymorphic VI, whose instances are standard VIs named by CPST */
+  LW_VI_KIND_FACADE = 12, /* an XControl facade */
+  LW_VI_KIND_METHOD = 13 /* an XControl method */
+} lw_vi_kind;
+
+/* The values of lw_save_record.execution_system that have a name; the file may hold others. */
+typedef enum lw_vi_system {
+  LW_VI_SYSTEM_SAME_AS_CALLER = -1,
+  LW_VI_SYSTEM_USER_INTERFACE = 0,
+  LW_VI_SYSTEM_STANDARD = 1,
+  LW_VI_SYSTEM_INSTRUMENT_IO = 2,
+  LW_VI_SYSTEM_DATA_ACQUISITION = 3,
+  LW_VI_SYSTEM_OTHER1 = 4,
+  LW_VI_SYSTEM_OTHER2 = 5
+} lw_vi_system;
+
+/* The values of lw_save_record.control_style that have a name; the file may hold others. */
+typedef enum lw_vi_style {
+  LW_VI_STYLE_MODERN = 0,
+  LW_VI_STYLE_CLASSIC = 1,
+  LW_VI_STYLE_SYSTEM = 2,
+  LW_VI_STYLE_SILVER = 3,
+  LW_VI_STYLE_NXG = 4
+} lw_vi_style;
 
 /* What follows the digest at offset 96 of a save record. */
 typedef enum lw_save_tail {
@@ -727,21 +878,21 @@ typedef struct lw_save_record {
   uint32_t section;       /* row of LW_T_SECTION */
   uint32_t version;       /* the saving version, as lw_version.version */
   uint32_t status_flags;  /* lw_save_status */
-  uint32_t option_flags;  /* option bits */
+  uint32_t option_flags;  /* lw_vi_options */
   uint32_t flags12;       /* further option bits */
-  uint32_t state_flags;   /* state bits */
+  uint32_t state_flags;   /* lw_vi_state, and bits whose meaning is not known */
   uint32_t unknown28;     /* a word whose role is not known */
-  int32_t execution_system; /* the execution system */
+  int32_t execution_system; /* lw_vi_system: the execution system */
   uint32_t front_panel_grid; /* the front panel's grid size */
   uint32_t block_diagram_grid; /* the block diagram's grid size */
   uint16_t unknown16;     /* a word whose role is not known */
-  uint16_t window_flags;  /* window bits */
-  uint16_t hidden_buttons; /* bits of the toolbar buttons hidden */
-  uint16_t front_panel_flags; /* front panel bits */
-  uint16_t priority;      /* the execution priority */
-  uint16_t vi_type;       /* the kind of VI */
+  uint16_t window_flags;  /* lw_vi_window, and bits whose meaning is not known */
+  uint16_t hidden_buttons; /* lw_vi_buttons: the toolbar buttons hidden, and bits whose meaning is not known */
+  uint16_t front_panel_flags; /* lw_vi_panel, and bits whose meaning is not known */
+  uint16_t priority;      /* lw_vi_priority: the execution priority */
+  uint16_t vi_type;       /* lw_vi_kind: the kind of VI */
   uint16_t region;        /* the region code of the saving LabVIEW, as the version section of id 4 gives it */
-  uint16_t control_style; /* the style of new controls */
+  uint16_t control_style; /* lw_vi_style: the style of new controls */
   uint32_t unknown40;     /* a word whose role is not known: zero or four characters */
   uint32_t unknown44;     /* the same word again */
   uint32_t unknown48;     /* a word whose role is not known */

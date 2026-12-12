@@ -430,13 +430,342 @@ enum LwDigestForm {
 
 /// The values of `lw_save_status`.
 extension type const LwSaveStatus(int bits) {
+  static const badSignal = LwSaveStatus(1);
+  static const badNode = LwSaveStatus(2);
+  static const badSubViLink = LwSaveStatus(4);
+  static const badSubVi = LwSaveStatus(8);
+  static const notReservable = LwSaveStatus(16);
+
+  /// Several instances of the VI may run in parallel.
+  static const reentrant = LwSaveStatus(32);
+
+  /// Close the front panel after the VI runs, if it was closed before the call.
+  static const closeAfterCall = LwSaveStatus(64);
+  static const pooledReentrancy = LwSaveStatus(128);
+  static const loadFrontPanel = LwSaveStatus(256);
+
+  /// The block diagram is not available.
+  static const noBlockDiagram = LwSaveStatus(512);
+
+  /// Show the front panel when the VI is loaded.
+  static const showFrontPanelOnLoad = LwSaveStatus(1024);
+
+  /// A dynamic-dispatch VI.
+  static const dynamicDispatch = LwSaveStatus(2048);
+
+  /// Suspend when called.
+  static const breakpointSet = LwSaveStatus(4096);
+
+  /// The owning library is locked against changes.
+  static const libraryProtected = LwSaveStatus(8192);
+
+  /// Run the VI when it opens.
+  static const runOnOpen = LwSaveStatus(16384);
+
+  /// Show the front panel when the VI is called.
+  static const showFrontPanelOnCall = LwSaveStatus(32768);
+  static const badCompile = LwSaveStatus(65536);
+
+  /// A subroutine-priority VI; priority is then LW_VI_PRIORITY_SUBROUTINE.
+  static const subroutine = LwSaveStatus(131072);
+  static const recordDataSpace = LwSaveStatus(262144);
+  static const compilerBug = LwSaveStatus(524288);
+
+  /// A typedef control.
+  static const typedef = LwSaveStatus(1048576);
+
+  /// A strict-typedef control.
+  static const strictTypedef = LwSaveStatus(2097152);
+  static const badDataDisplayObject = LwSaveStatus(4194304);
+  static const controlEditChanged = LwSaveStatus(8388608);
+  static const saveParallel = LwSaveStatus(16777216);
+
+  /// The owning library has a problem that stops the VI running.
+  static const libraryIssuesNoRun = LwSaveStatus(33554432);
+  static const allowAutoPreallocation = LwSaveStatus(67108864);
+
   /// Saved by an evaluation copy: its pictures carry a watermark.
   static const evaluation = LwSaveStatus(134217728);
 
   /// Saved by a student copy: its pictures carry a watermark.
   static const student = LwSaveStatus(268435456);
+  static const hasInsaneItems = LwSaveStatus(536870912);
+  static const propertyTypeIssues = LwSaveStatus(1073741824);
+  static const brokenPolymorphicVi = LwSaveStatus(2147483648);
   bool has(LwSaveStatus flag) => bits & flag.bits != 0;
   LwSaveStatus operator |(LwSaveStatus other) => LwSaveStatus(bits | other.bits);
+}
+
+/// The values of `lw_vi_options`.
+extension type const LwViOptions(int bits) {
+  static const taggedAndNotEdited = LwViOptions(1);
+  static const hideInstanceViCaption = LwViOptions(2);
+
+  /// Hidden from the hierarchy window and the unopened-sub-VI lists.
+  static const systemVi = LwViOptions(4);
+  static const visibleVi = LwViOptions(8);
+  static const debugWindowVi = LwViOptions(16);
+  static const templateMask = LwViOptions(32);
+
+  /// Transactions are disabled: the VI is a template.
+  static const suppressTransaction = LwViOptions(64);
+
+  /// A dynamic-dispatch VI that always calls its parent.
+  static const alwaysCallsParent = LwViOptions(128);
+  static const undoRedoChangedNoTypes = LwViOptions(256);
+
+  /// The diagram is safe to inline.
+  static const inlinableDiagram = LwViOptions(512);
+
+  /// The compiled code is saved in a separate file.
+  static const sourceOnly = LwViOptions(1024);
+
+  /// Inline into static callers when the diagram allows.
+  static const inlineIfPossible = LwViOptions(2048);
+  static const transactionFailing = LwViOptions(4096);
+
+  /// SSE optimisation disabled.
+  static const sseOptimisationOff = LwViOptions(8192);
+  static const studentOnly = LwViOptions(16384);
+  static const evaluationOnly = LwViOptions(32768);
+
+  /// A polymorphic VI that adapts to the wired type.
+  static const allowPolymorphicTypeAdapt = LwViOptions(65536);
+
+  /// Inlined into static callers.
+  static const shouldInline = LwViOptions(131072);
+  static const recalculateFrontPanelDataSpace = LwViOptions(262144);
+
+  /// Not set in the corpus, whose polymorphic VIs are of kind LW_VI_KIND_POLYMORPHIC instead.
+  static const polymorphicVi = LwViOptions(524288);
+  static const canPassClassToDll = LwViOptions(1048576);
+  static const undoRedoInProgress = LwViOptions(2097152);
+
+  /// Draw the instance icon rather than the polymorphic VI's.
+  static const drawInstanceIcon = LwViOptions(4194304);
+
+  /// Show the polymorphic selector when the VI is dropped on a diagram.
+  static const showPolymorphicSelector = LwViOptions(8388608);
+
+  /// Clear charts and other indicators when called.
+  static const clearIndicatorsOnCall = LwViOptions(16777216);
+  static const defaultGrownView = LwViOptions(33554432);
+  static const doNotClone = LwViOptions(67108864);
+  static const privateDataForClass = LwViOptions(134217728);
+
+  /// An instance VI of an Express VI.
+  static const instanceVi = LwViOptions(268435456);
+
+  /// Automatic error handling.
+  static const defaultErrorHandling = LwViOptions(536870912);
+  static const remotePanel = LwViOptions(1073741824);
+  static const suppressInstanceHalo = LwViOptions(2147483648);
+  bool has(LwViOptions flag) => bits & flag.bits != 0;
+  LwViOptions operator |(LwViOptions other) => LwViOptions(bits | other.bits);
+}
+
+/// The values of `lw_vi_window`.
+extension type const LwViWindow(int bits) {
+  /// Floating, or hidden when LabVIEW is not the active application; bit 9 repeats it.
+  static const floating = LwViWindow(2);
+
+  /// The user may close the window.
+  static const canClose = LwViWindow(8);
+
+  /// The user may resize the window.
+  static const canResize = LwViWindow(16);
+
+  /// The user may minimise the window.
+  static const canMinimize = LwViWindow(32);
+
+  /// The window runs transparently.
+  static const transparent = LwViWindow(64);
+  static const floating9 = LwViWindow(512);
+  bool has(LwViWindow flag) => bits & flag.bits != 0;
+  LwViWindow operator |(LwViWindow other) => LwViWindow(bits | other.bits);
+}
+
+/// The values of `lw_vi_buttons`.
+extension type const LwViButtons(int bits) {
+  static const run = LwViButtons(1);
+  static const runContinuously = LwViButtons(32);
+  static const abort = LwViButtons(128);
+  bool has(LwViButtons flag) => bits & flag.bits != 0;
+  LwViButtons operator |(LwViButtons other) => LwViButtons(bits | other.bits);
+}
+
+/// The values of `lw_vi_panel`.
+extension type const LwViPanel(int bits) {
+  static const verticalScrollBar = LwViPanel(1);
+  static const horizontalScrollBar = LwViPanel(2);
+  static const titleBar = LwViPanel(4);
+
+  /// Show the toolbar while the VI runs.
+  static const toolbar = LwViPanel(8);
+
+  /// Show the menu bar while the VI runs.
+  static const menuBar = LwViPanel(16);
+
+  /// Centre the window when the VI runs.
+  static const autoCenter = LwViPanel(32);
+
+  /// Maximise the window when the VI runs.
+  static const sizeToScreen = LwViPanel(64);
+
+  /// No default run-time shortcut menus on front-panel objects.
+  static const noRuntimePopup = LwViPanel(128);
+
+  /// Highlight the Boolean control whose shortcut key is Enter.
+  static const markReturnButton = LwViPanel(256);
+
+  /// Keep the window's proportions across monitor resolutions.
+  static const scaleProportionally = LwViPanel(1024);
+  bool has(LwViPanel flag) => bits & flag.bits != 0;
+  LwViPanel operator |(LwViPanel other) => LwViPanel(bits | other.bits);
+}
+
+/// The values of `lw_vi_state`.
+extension type const LwViState(int bits) {
+  /// Breakpoints, probes, highlighting and single-stepping are allowed.
+  static const debugCapable = LwViState(512);
+
+  /// Print the front panel every time the VI completes.
+  static const printAfterExecution = LwViState(32768);
+  bool has(LwViState flag) => bits & flag.bits != 0;
+  LwViState operator |(LwViState other) => LwViState(bits | other.bits);
+}
+
+/// The values of `lw_vi_priority`.
+enum LwViPriority {
+  background(0),
+  normal(1),
+  aboveNormal(2),
+  high(3),
+  timeCritical(4),
+
+  /// Set together with LW_SAVE_SUBROUTINE.
+  subroutine(5);
+
+  const LwViPriority(this.value);
+  final int value;
+  static LwViPriority? of(int value) => switch (value) {
+    0 => background,
+    1 => normal,
+    2 => aboveNormal,
+    3 => high,
+    4 => timeCritical,
+    5 => subroutine,
+    _ => null,
+  };
+}
+
+/// The values of `lw_vi_kind`.
+enum LwViKind {
+  /// A dialog-box VI.
+  dialog(0),
+
+  /// A custom-probe VI.
+  probe(1),
+
+  /// A VI with a front panel and block diagram.
+  standard(2),
+
+  /// A clipboard VI.
+  clipboard(3),
+
+  /// The VI behind a global variable.
+  global(4),
+
+  /// A hierarchy VI.
+  hierarchy(5),
+
+  /// A custom control or indicator.
+  control(6),
+
+  /// A configuration VI.
+  config(7),
+
+  /// A proxy-caller VI.
+  proxyCaller(8),
+
+  /// A proxy-callee VI.
+  proxyCallee(9),
+
+  /// A simulation subsystem.
+  subsystem(10),
+
+  /// A polymorphic VI, whose instances are standard VIs named by CPST.
+  polymorphic(11),
+
+  /// An XControl facade.
+  facade(12),
+
+  /// An XControl method.
+  method(13);
+
+  const LwViKind(this.value);
+  final int value;
+  static LwViKind? of(int value) => switch (value) {
+    0 => dialog,
+    1 => probe,
+    2 => standard,
+    3 => clipboard,
+    4 => global,
+    5 => hierarchy,
+    6 => control,
+    7 => config,
+    8 => proxyCaller,
+    9 => proxyCallee,
+    10 => subsystem,
+    11 => polymorphic,
+    12 => facade,
+    13 => method,
+    _ => null,
+  };
+}
+
+/// The values of `lw_vi_system`.
+enum LwViSystem {
+  sameAsCaller(4294967295),
+  userInterface(0),
+  standard(1),
+  instrumentIo(2),
+  dataAcquisition(3),
+  other1(4),
+  other2(5);
+
+  const LwViSystem(this.value);
+  final int value;
+  static LwViSystem? of(int value) => switch (value) {
+    4294967295 => sameAsCaller,
+    0 => userInterface,
+    1 => standard,
+    2 => instrumentIo,
+    3 => dataAcquisition,
+    4 => other1,
+    5 => other2,
+    _ => null,
+  };
+}
+
+/// The values of `lw_vi_style`.
+enum LwViStyle {
+  modern(0),
+  classic(1),
+  system(2),
+  silver(3),
+  nxg(4);
+
+  const LwViStyle(this.value);
+  final int value;
+  static LwViStyle? of(int value) => switch (value) {
+    0 => modern,
+    1 => classic,
+    2 => system,
+    3 => silver,
+    4 => nxg,
+    _ => null,
+  };
 }
 
 /// The values of `lw_save_tail`.
@@ -6951,12 +7280,10 @@ final class LwVersionBuilder extends LwVersionRows {
 final class LwSaveRecordRows extends LwRows {
   LwSaveRecordRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
-      _i32 = _i32Of(rows.bytes),
       _u16 = _u16Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
   static const int rowSize = 136;
   final Uint32List _u32;
-  final Int32List _i32;
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.saveRecords;
@@ -7003,7 +7330,7 @@ final class LwSaveRecordRows extends LwRows {
   int flags12(int i) => _u32[i * 34 + 4];
   int stateFlags(int i) => _u32[i * 34 + 5];
   int unknown28(int i) => _u32[i * 34 + 6];
-  int executionSystem(int i) => _i32[i * 34 + 7];
+  int executionSystem(int i) => _u32[i * 34 + 7];
   int frontPanelGrid(int i) => _u32[i * 34 + 8];
   int blockDiagramGrid(int i) => _u32[i * 34 + 9];
   int unknown16(int i) => _u16[i * 68 + 20];
@@ -7084,20 +7411,20 @@ extension type const LwSaveRecord._((LwSaveRecordRows, int) _r) {
   /// Values: [LwSaveStatus].
   LwSaveStatus get statusFlags => LwSaveStatus(_r.$1.statusFlags(_r.$2));
 
-  /// Option bits.
-  int get optionFlags => _r.$1.optionFlags(_r.$2);
+  /// Values: [LwViOptions].
+  LwViOptions get optionFlags => LwViOptions(_r.$1.optionFlags(_r.$2));
 
   /// Further option bits.
   int get flags12 => _r.$1.flags12(_r.$2);
 
-  /// State bits.
-  int get stateFlags => _r.$1.stateFlags(_r.$2);
+  /// , and bits whose meaning is not known. Values: [LwViState].
+  LwViState get stateFlags => LwViState(_r.$1.stateFlags(_r.$2));
 
   /// Role not known.
   int get unknown28 => _r.$1.unknown28(_r.$2);
 
-  /// The execution system.
-  int get executionSystem => _r.$1.executionSystem(_r.$2);
+  /// The execution system. Values: [LwViSystem].
+  LwViSystem? get executionSystem => LwViSystem.of(_r.$1.executionSystem(_r.$2));
 
   /// Grid size.
   int get frontPanelGrid => _r.$1.frontPanelGrid(_r.$2);
@@ -7108,26 +7435,26 @@ extension type const LwSaveRecord._((LwSaveRecordRows, int) _r) {
   /// Role not known.
   int get unknown16 => _r.$1.unknown16(_r.$2);
 
-  /// Window bits.
-  int get windowFlags => _r.$1.windowFlags(_r.$2);
+  /// , and bits whose meaning is not known. Values: [LwViWindow].
+  LwViWindow get windowFlags => LwViWindow(_r.$1.windowFlags(_r.$2));
 
-  /// Hidden button bits.
-  int get hiddenButtons => _r.$1.hiddenButtons(_r.$2);
+  /// The toolbar buttons hidden, and bits whose meaning is not known. Values: [LwViButtons].
+  LwViButtons get hiddenButtons => LwViButtons(_r.$1.hiddenButtons(_r.$2));
 
-  /// Front panel bits.
-  int get frontPanelFlags => _r.$1.frontPanelFlags(_r.$2);
+  /// , and bits whose meaning is not known. Values: [LwViPanel].
+  LwViPanel get frontPanelFlags => LwViPanel(_r.$1.frontPanelFlags(_r.$2));
 
-  /// Execution priority.
-  int get priority => _r.$1.priority(_r.$2);
+  /// The execution priority. Values: [LwViPriority].
+  LwViPriority? get priority => LwViPriority.of(_r.$1.priority(_r.$2));
 
-  /// Kind of VI.
-  int get viType => _r.$1.viType(_r.$2);
+  /// The kind of VI. Values: [LwViKind].
+  LwViKind? get viType => LwViKind.of(_r.$1.viType(_r.$2));
 
   /// The region code of the saving LabVIEW, as the version section of id 4 gives it.
   int get region => _r.$1.region(_r.$2);
 
-  /// Style of new controls.
-  int get controlStyle => _r.$1.controlStyle(_r.$2);
+  /// The style of new controls. Values: [LwViStyle].
+  LwViStyle? get controlStyle => LwViStyle.of(_r.$1.controlStyle(_r.$2));
 
   /// Role not known: zero or four characters.
   int get unknown40 => _r.$1.unknown40(_r.$2);
@@ -7188,7 +7515,7 @@ final class LwSaveRecordBuilder extends LwSaveRecordRows {
   void setFlags12(int i, int value) => _u32[i * 34 + 4] = value;
   void setStateFlags(int i, int value) => _u32[i * 34 + 5] = value;
   void setUnknown28(int i, int value) => _u32[i * 34 + 6] = value;
-  void setExecutionSystem(int i, int value) => _i32[i * 34 + 7] = value;
+  void setExecutionSystem(int i, int value) => _u32[i * 34 + 7] = value;
   void setFrontPanelGrid(int i, int value) => _u32[i * 34 + 8] = value;
   void setBlockDiagramGrid(int i, int value) => _u32[i * 34 + 9] = value;
   void setUnknown16(int i, int value) => _u16[i * 68 + 20] = value;

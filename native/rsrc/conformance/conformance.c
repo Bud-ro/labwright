@@ -1139,6 +1139,17 @@ static int catalogue_spans_in_pool(void) {
   return bad;
 }
 
+static int open_enum(lw_span type) {
+  for (uint16_t t = 0; t < lw_table_count(); t++) {
+    const lw_table_info *info = lw_describe(t);
+    for (uint16_t f = 0; f < info->field_count; f++) {
+      const lw_field *field = &info->fields[f];
+      if (field->type == LW_CODE && field->refers == LW_NO_TABLE && field->values && is_text(type, field->values)) return 1;
+    }
+  }
+  return 0;
+}
+
 static int check_enums(void) {
   uint32_t n = 0;
   catalogue_pool = lw_pool(NULL, &catalogue_pool_len);
@@ -1156,7 +1167,8 @@ static int check_enums(void) {
     if (values[i].is_flag != values[first].is_flag) bad = 1;
     int repeated = 0;
     for (uint32_t j = first; j < i; j++) repeated |= values[j].value == values[i].value;
-    if (values[i].is_flag ? (values[i].value == 0 || repeated) : values[i].value != i - first) {
+    int misplaced = open_enum(values[i].type) ? repeated : values[i].value != i - first;
+    if (values[i].is_flag ? (values[i].value == 0 || repeated) : misplaced) {
       fprintf(stderr, "%.*s.%.*s has the value %u\n", (int)values[i].type.len, (const char *)catalogue_pool + values[i].type.at, (int)values[i].name.len,
               (const char *)catalogue_pool + values[i].name.at, values[i].value);
       bad = 1;

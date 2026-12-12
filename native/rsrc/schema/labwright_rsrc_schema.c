@@ -528,21 +528,21 @@
   F(lw_save_record, section, LW_ROW, 0, LW_T_SECTION, "the section") \
   F(lw_save_record, version, LW_U32, 0, LW_NO_TABLE, "the saving version") \
   E(lw_save_record, status_flags, LW_U32, 0, LW_NO_TABLE, lw_save_status, "lw_save_status") \
-  F(lw_save_record, option_flags, LW_U32, 0, LW_NO_TABLE, "option bits") \
+  E(lw_save_record, option_flags, LW_U32, 0, LW_NO_TABLE, lw_vi_options, "lw_vi_options") \
   F(lw_save_record, flags12, LW_U32, 0, LW_NO_TABLE, "further option bits") \
-  F(lw_save_record, state_flags, LW_U32, 0, LW_NO_TABLE, "state bits") \
+  E(lw_save_record, state_flags, LW_U32, 0, LW_NO_TABLE, lw_vi_state, "lw_vi_state, and bits whose meaning is not known") \
   F(lw_save_record, unknown28, LW_U32, 0, LW_NO_TABLE, "role not known") \
-  F(lw_save_record, execution_system, LW_I32, 0, LW_NO_TABLE, "the execution system") \
+  E(lw_save_record, execution_system, LW_CODE, 0, LW_NO_TABLE, lw_vi_system, "lw_vi_system: the execution system") \
   F(lw_save_record, front_panel_grid, LW_U32, 0, LW_NO_TABLE, "grid size") \
   F(lw_save_record, block_diagram_grid, LW_U32, 0, LW_NO_TABLE, "grid size") \
   F(lw_save_record, unknown16, LW_U16, 0, LW_NO_TABLE, "role not known") \
-  F(lw_save_record, window_flags, LW_U16, 0, LW_NO_TABLE, "window bits") \
-  F(lw_save_record, hidden_buttons, LW_U16, 0, LW_NO_TABLE, "hidden button bits") \
-  F(lw_save_record, front_panel_flags, LW_U16, 0, LW_NO_TABLE, "front panel bits") \
-  F(lw_save_record, priority, LW_U16, 0, LW_NO_TABLE, "execution priority") \
-  F(lw_save_record, vi_type, LW_U16, 0, LW_NO_TABLE, "kind of VI") \
+  E(lw_save_record, window_flags, LW_U16, 0, LW_NO_TABLE, lw_vi_window, "lw_vi_window, and bits whose meaning is not known") \
+  E(lw_save_record, hidden_buttons, LW_U16, 0, LW_NO_TABLE, lw_vi_buttons, "lw_vi_buttons: the toolbar buttons hidden, and bits whose meaning is not known") \
+  E(lw_save_record, front_panel_flags, LW_U16, 0, LW_NO_TABLE, lw_vi_panel, "lw_vi_panel, and bits whose meaning is not known") \
+  E(lw_save_record, priority, LW_CODE, 0, LW_NO_TABLE, lw_vi_priority, "lw_vi_priority: the execution priority") \
+  E(lw_save_record, vi_type, LW_CODE, 0, LW_NO_TABLE, lw_vi_kind, "lw_vi_kind: the kind of VI") \
   F(lw_save_record, region, LW_U16, 0, LW_NO_TABLE, "the region code of the saving LabVIEW, as the version section of id 4 gives it") \
-  F(lw_save_record, control_style, LW_U16, 0, LW_NO_TABLE, "style of new controls") \
+  E(lw_save_record, control_style, LW_CODE, 0, LW_NO_TABLE, lw_vi_style, "lw_vi_style: the style of new controls") \
   F(lw_save_record, unknown40, LW_U32, 0, LW_NO_TABLE, "role not known: zero or four characters") \
   F(lw_save_record, unknown44, LW_U32, 0, LW_NO_TABLE, "the same word again") \
   F(lw_save_record, unknown48, LW_U32, 0, LW_NO_TABLE, "role not known") \
@@ -1077,8 +1077,123 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_number_scope, LW_SCOPE_CLOSE, "no word follows; closes the scope opened last")
     VALUE(lw_digest_form, LW_DIGEST_PLAIN, "the digests alone")
     VALUE(lw_digest_form, LW_DIGEST_VERSIONED, "a little-endian u32 version, then the digests")
+    BIT(lw_save_status, LW_SAVE_BAD_SIGNAL, "")
+    BIT(lw_save_status, LW_SAVE_BAD_NODE, "")
+    BIT(lw_save_status, LW_SAVE_BAD_SUB_VI_LINK, "")
+    BIT(lw_save_status, LW_SAVE_BAD_SUB_VI, "")
+    BIT(lw_save_status, LW_SAVE_NOT_RESERVABLE, "")
+    BIT(lw_save_status, LW_SAVE_REENTRANT, "several instances of the VI may run in parallel")
+    BIT(lw_save_status, LW_SAVE_CLOSE_AFTER_CALL, "close the front panel after the VI runs, if it was closed before the call")
+    BIT(lw_save_status, LW_SAVE_POOLED_REENTRANCY, "")
+    BIT(lw_save_status, LW_SAVE_LOAD_FRONT_PANEL, "")
+    BIT(lw_save_status, LW_SAVE_NO_BLOCK_DIAGRAM, "the block diagram is not available")
+    BIT(lw_save_status, LW_SAVE_SHOW_FRONT_PANEL_ON_LOAD, "show the front panel when the VI is loaded")
+    BIT(lw_save_status, LW_SAVE_DYNAMIC_DISPATCH, "a dynamic-dispatch VI")
+    BIT(lw_save_status, LW_SAVE_BREAKPOINT_SET, "suspend when called")
+    BIT(lw_save_status, LW_SAVE_LIBRARY_PROTECTED, "the owning library is locked against changes")
+    BIT(lw_save_status, LW_SAVE_RUN_ON_OPEN, "run the VI when it opens")
+    BIT(lw_save_status, LW_SAVE_SHOW_FRONT_PANEL_ON_CALL, "show the front panel when the VI is called")
+    BIT(lw_save_status, LW_SAVE_BAD_COMPILE, "")
+    BIT(lw_save_status, LW_SAVE_SUBROUTINE, "a subroutine-priority VI; priority is then LW_VI_PRIORITY_SUBROUTINE")
+    BIT(lw_save_status, LW_SAVE_RECORD_DATA_SPACE, "")
+    BIT(lw_save_status, LW_SAVE_COMPILER_BUG, "")
+    BIT(lw_save_status, LW_SAVE_TYPEDEF, "a typedef control")
+    BIT(lw_save_status, LW_SAVE_STRICT_TYPEDEF, "a strict-typedef control")
+    BIT(lw_save_status, LW_SAVE_BAD_DATA_DISPLAY_OBJECT, "")
+    BIT(lw_save_status, LW_SAVE_CONTROL_EDIT_CHANGED, "")
+    BIT(lw_save_status, LW_SAVE_SAVE_PARALLEL, "")
+    BIT(lw_save_status, LW_SAVE_LIBRARY_ISSUES_NO_RUN, "the owning library has a problem that stops the VI running")
+    BIT(lw_save_status, LW_SAVE_ALLOW_AUTO_PREALLOCATION, "")
     BIT(lw_save_status, LW_SAVE_EVALUATION, "saved by an evaluation copy: its pictures carry a watermark")
     BIT(lw_save_status, LW_SAVE_STUDENT, "saved by a student copy: its pictures carry a watermark")
+    BIT(lw_save_status, LW_SAVE_HAS_INSANE_ITEMS, "")
+    BIT(lw_save_status, LW_SAVE_PROPERTY_TYPE_ISSUES, "")
+    BIT(lw_save_status, LW_SAVE_BROKEN_POLYMORPHIC_VI, "")
+    BIT(lw_vi_options, LW_VI_OPTION_TAGGED_AND_NOT_EDITED, "")
+    BIT(lw_vi_options, LW_VI_OPTION_HIDE_INSTANCE_VI_CAPTION, "")
+    BIT(lw_vi_options, LW_VI_OPTION_SYSTEM_VI, "hidden from the hierarchy window and the unopened-sub-VI lists")
+    BIT(lw_vi_options, LW_VI_OPTION_VISIBLE_VI, "")
+    BIT(lw_vi_options, LW_VI_OPTION_DEBUG_WINDOW_VI, "")
+    BIT(lw_vi_options, LW_VI_OPTION_TEMPLATE_MASK, "")
+    BIT(lw_vi_options, LW_VI_OPTION_SUPPRESS_TRANSACTION, "transactions are disabled: the VI is a template")
+    BIT(lw_vi_options, LW_VI_OPTION_ALWAYS_CALLS_PARENT, "a dynamic-dispatch VI that always calls its parent")
+    BIT(lw_vi_options, LW_VI_OPTION_UNDO_REDO_CHANGED_NO_TYPES, "")
+    BIT(lw_vi_options, LW_VI_OPTION_INLINABLE_DIAGRAM, "the diagram is safe to inline")
+    BIT(lw_vi_options, LW_VI_OPTION_SOURCE_ONLY, "the compiled code is saved in a separate file")
+    BIT(lw_vi_options, LW_VI_OPTION_INLINE_IF_POSSIBLE, "inline into static callers when the diagram allows")
+    BIT(lw_vi_options, LW_VI_OPTION_TRANSACTION_FAILING, "")
+    BIT(lw_vi_options, LW_VI_OPTION_SSE_OPTIMISATION_OFF, "SSE optimisation disabled")
+    BIT(lw_vi_options, LW_VI_OPTION_STUDENT_ONLY, "")
+    BIT(lw_vi_options, LW_VI_OPTION_EVALUATION_ONLY, "")
+    BIT(lw_vi_options, LW_VI_OPTION_ALLOW_POLYMORPHIC_TYPE_ADAPT, "a polymorphic VI that adapts to the wired type")
+    BIT(lw_vi_options, LW_VI_OPTION_SHOULD_INLINE, "inlined into static callers")
+    BIT(lw_vi_options, LW_VI_OPTION_RECALCULATE_FRONT_PANEL_DATA_SPACE, "")
+    BIT(lw_vi_options, LW_VI_OPTION_POLYMORPHIC_VI, "not set in the corpus, whose polymorphic VIs are of kind LW_VI_KIND_POLYMORPHIC instead")
+    BIT(lw_vi_options, LW_VI_OPTION_CAN_PASS_CLASS_TO_DLL, "")
+    BIT(lw_vi_options, LW_VI_OPTION_UNDO_REDO_IN_PROGRESS, "")
+    BIT(lw_vi_options, LW_VI_OPTION_DRAW_INSTANCE_ICON, "draw the instance icon rather than the polymorphic VI's")
+    BIT(lw_vi_options, LW_VI_OPTION_SHOW_POLYMORPHIC_SELECTOR, "show the polymorphic selector when the VI is dropped on a diagram")
+    BIT(lw_vi_options, LW_VI_OPTION_CLEAR_INDICATORS_ON_CALL, "clear charts and other indicators when called")
+    BIT(lw_vi_options, LW_VI_OPTION_DEFAULT_GROWN_VIEW, "")
+    BIT(lw_vi_options, LW_VI_OPTION_DO_NOT_CLONE, "")
+    BIT(lw_vi_options, LW_VI_OPTION_PRIVATE_DATA_FOR_CLASS, "")
+    BIT(lw_vi_options, LW_VI_OPTION_INSTANCE_VI, "an instance VI of an Express VI")
+    BIT(lw_vi_options, LW_VI_OPTION_DEFAULT_ERROR_HANDLING, "automatic error handling")
+    BIT(lw_vi_options, LW_VI_OPTION_REMOTE_PANEL, "")
+    BIT(lw_vi_options, LW_VI_OPTION_SUPPRESS_INSTANCE_HALO, "")
+    BIT(lw_vi_window, LW_VI_WINDOW_FLOATING, "floating, or hidden when LabVIEW is not the active application; bit 9 repeats it")
+    BIT(lw_vi_window, LW_VI_WINDOW_CAN_CLOSE, "the user may close the window")
+    BIT(lw_vi_window, LW_VI_WINDOW_CAN_RESIZE, "the user may resize the window")
+    BIT(lw_vi_window, LW_VI_WINDOW_CAN_MINIMIZE, "the user may minimise the window")
+    BIT(lw_vi_window, LW_VI_WINDOW_TRANSPARENT, "the window runs transparently")
+    BIT(lw_vi_window, LW_VI_WINDOW_FLOATING9, "")
+    BIT(lw_vi_buttons, LW_VI_BUTTON_RUN, "")
+    BIT(lw_vi_buttons, LW_VI_BUTTON_RUN_CONTINUOUSLY, "")
+    BIT(lw_vi_buttons, LW_VI_BUTTON_ABORT, "")
+    BIT(lw_vi_panel, LW_VI_PANEL_VERTICAL_SCROLL_BAR, "")
+    BIT(lw_vi_panel, LW_VI_PANEL_HORIZONTAL_SCROLL_BAR, "")
+    BIT(lw_vi_panel, LW_VI_PANEL_TITLE_BAR, "")
+    BIT(lw_vi_panel, LW_VI_PANEL_TOOLBAR, "show the toolbar while the VI runs")
+    BIT(lw_vi_panel, LW_VI_PANEL_MENU_BAR, "show the menu bar while the VI runs")
+    BIT(lw_vi_panel, LW_VI_PANEL_AUTO_CENTER, "centre the window when the VI runs")
+    BIT(lw_vi_panel, LW_VI_PANEL_SIZE_TO_SCREEN, "maximise the window when the VI runs")
+    BIT(lw_vi_panel, LW_VI_PANEL_NO_RUNTIME_POPUP, "no default run-time shortcut menus on front-panel objects")
+    BIT(lw_vi_panel, LW_VI_PANEL_MARK_RETURN_BUTTON, "highlight the Boolean control whose shortcut key is Enter")
+    BIT(lw_vi_panel, LW_VI_PANEL_SCALE_PROPORTIONALLY, "keep the window's proportions across monitor resolutions")
+    BIT(lw_vi_state, LW_VI_STATE_DEBUG_CAPABLE, "breakpoints, probes, highlighting and single-stepping are allowed")
+    BIT(lw_vi_state, LW_VI_STATE_PRINT_AFTER_EXECUTION, "print the front panel every time the VI completes")
+    VALUE(lw_vi_priority, LW_VI_PRIORITY_BACKGROUND, "")
+    VALUE(lw_vi_priority, LW_VI_PRIORITY_NORMAL, "")
+    VALUE(lw_vi_priority, LW_VI_PRIORITY_ABOVE_NORMAL, "")
+    VALUE(lw_vi_priority, LW_VI_PRIORITY_HIGH, "")
+    VALUE(lw_vi_priority, LW_VI_PRIORITY_TIME_CRITICAL, "")
+    VALUE(lw_vi_priority, LW_VI_PRIORITY_SUBROUTINE, "set together with LW_SAVE_SUBROUTINE")
+    VALUE(lw_vi_kind, LW_VI_KIND_DIALOG, "a dialog-box VI")
+    VALUE(lw_vi_kind, LW_VI_KIND_PROBE, "a custom-probe VI")
+    VALUE(lw_vi_kind, LW_VI_KIND_STANDARD, "a VI with a front panel and block diagram")
+    VALUE(lw_vi_kind, LW_VI_KIND_CLIPBOARD, "a clipboard VI")
+    VALUE(lw_vi_kind, LW_VI_KIND_GLOBAL, "the VI behind a global variable")
+    VALUE(lw_vi_kind, LW_VI_KIND_HIERARCHY, "a hierarchy VI")
+    VALUE(lw_vi_kind, LW_VI_KIND_CONTROL, "a custom control or indicator")
+    VALUE(lw_vi_kind, LW_VI_KIND_CONFIG, "a configuration VI")
+    VALUE(lw_vi_kind, LW_VI_KIND_PROXY_CALLER, "a proxy-caller VI")
+    VALUE(lw_vi_kind, LW_VI_KIND_PROXY_CALLEE, "a proxy-callee VI")
+    VALUE(lw_vi_kind, LW_VI_KIND_SUBSYSTEM, "a simulation subsystem")
+    VALUE(lw_vi_kind, LW_VI_KIND_POLYMORPHIC, "a polymorphic VI, whose instances are standard VIs named by CPST")
+    VALUE(lw_vi_kind, LW_VI_KIND_FACADE, "an XControl facade")
+    VALUE(lw_vi_kind, LW_VI_KIND_METHOD, "an XControl method")
+    VALUE(lw_vi_system, LW_VI_SYSTEM_SAME_AS_CALLER, "")
+    VALUE(lw_vi_system, LW_VI_SYSTEM_USER_INTERFACE, "")
+    VALUE(lw_vi_system, LW_VI_SYSTEM_STANDARD, "")
+    VALUE(lw_vi_system, LW_VI_SYSTEM_INSTRUMENT_IO, "")
+    VALUE(lw_vi_system, LW_VI_SYSTEM_DATA_ACQUISITION, "")
+    VALUE(lw_vi_system, LW_VI_SYSTEM_OTHER1, "")
+    VALUE(lw_vi_system, LW_VI_SYSTEM_OTHER2, "")
+    VALUE(lw_vi_style, LW_VI_STYLE_MODERN, "")
+    VALUE(lw_vi_style, LW_VI_STYLE_CLASSIC, "")
+    VALUE(lw_vi_style, LW_VI_STYLE_SYSTEM, "")
+    VALUE(lw_vi_style, LW_VI_STYLE_SILVER, "")
+    VALUE(lw_vi_style, LW_VI_STYLE_NXG, "")
     VALUE(lw_save_tail, LW_SAVE_TAIL_NONE, "nothing follows digest96")
     VALUE(lw_save_tail, LW_SAVE_TAIL_WORDS, "unknown112 and unknown116")
     VALUE(lw_save_tail, LW_SAVE_TAIL_GUID, "those words, then unknown120")

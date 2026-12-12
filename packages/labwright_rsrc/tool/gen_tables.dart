@@ -60,6 +60,7 @@ final class _Enum {
   _Enum(this.type, this.isFlag);
   final String type;
   final bool isFlag;
+  bool isOpen = false;
   final List<_Value> values = [];
   late final List<String> dartNames = _valueNames(values.map((v) => v.name).toList());
   String get dart => _pascal(type);
@@ -177,6 +178,11 @@ String _sentence(String text) {
           _Field(f.name, f.doc, f.offset, f.size, types[int.parse(f.type)]!, f.isKey, f.refers, f.values),
       ]),
   ];
+  for (final t in resolved) {
+    for (final f in t.fields) {
+      if (f.type == 'code' && f.values != null && f.refers >= resolved.length) byName[f.values]!.isOpen = true;
+    }
+  }
   _idEnums
     ..clear()
     ..addAll({
@@ -240,7 +246,7 @@ void _writeEnum(StringBuffer out, _Enum e) {
     return;
   }
   for (var i = 0; i < e.values.length; i++) {
-    if (e.values[i].value != i) throw StateError('${e.type} is not numbered 0 to n-1');
+    if (!e.isOpen && e.values[i].value != i) throw StateError('${e.type} is not numbered 0 to n-1');
   }
   out.writeln('enum ${e.dart} {');
   for (var i = 0; i < e.values.length; i++) {
@@ -250,8 +256,19 @@ void _writeEnum(StringBuffer out, _Enum e) {
   }
   out
     ..writeln('  const ${e.dart}(this.value);')
-    ..writeln('  final int value;')
-    ..writeln('  static ${e.dart} of(int value) => values[value];')
+    ..writeln('  final int value;');
+  if (e.isOpen) {
+    out.writeln('  static ${e.dart}? of(int value) => switch (value) {');
+    for (var i = 0; i < e.values.length; i++) {
+      out.writeln('    ${e.values[i].value} => ${e.dartNames[i]},');
+    }
+    out
+      ..writeln('    _ => null,')
+      ..writeln('  };');
+  } else {
+    out.writeln('  static ${e.dart} of(int value) => values[value];');
+  }
+  out
     ..writeln('}')
     ..writeln();
 }
@@ -501,7 +518,7 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
           handle.writeln(
             e.isFlag
                 ? '  ${e.dart} get ${f.dart} => ${e.dart}($at);'
-                : '  ${e.dart} get ${f.dart} => ${e.dart}.of($at);',
+                : '  ${e.dart}${e.isOpen ? '?' : ''} get ${f.dart} => ${e.dart}.of($at);',
           );
         } else {
           handle.writeln('  $dartType get ${f.dart} => $at;');
