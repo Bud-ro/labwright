@@ -2510,7 +2510,7 @@ enum LwTag {
   /// Twelve-byte records of a kind, flags and a rectangle inside the panels.
   picc(0x50494343),
 
-  /// QuickDraw PICT v2 picture.
+  /// QuickDraw picture of version 2.
   pict(0x50494354),
 
   /// Listed by the LabVIEW wiki.
