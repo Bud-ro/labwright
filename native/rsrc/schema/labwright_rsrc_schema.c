@@ -407,11 +407,11 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_constant, object, 0, "the constant node's object, which has no bounds while exactly one of its children has; for the k-th member of a cluster with an object, the object that the k-th reference of the member list (0x55) of its first cluster display (class 0x53) names; LW_NONE for an element of an array and for a member of a cluster that has no object") \
   P(lw_constant, type, 0, "its type, or LW_NONE") \
   E(lw_constant, kind, LW_U8, 0, LW_NO_TABLE, "lw_constant_kind") \
-  F(lw_constant, by_type, LW_BOOL, 0, LW_NO_TABLE, "1 when read by its type; 0 when not read by its type: the type is missing or one the typed reader does not read") \
+  F(lw_constant, by_type, LW_BOOL, 0, LW_NO_TABLE, "1 when read by its type; 0 when it has no type or its value does not read by its type; kind is then LW_CONSTANT_UNDECODED or, for a constant with no type, a guess") \
   F(lw_constant, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
   F(lw_constant, first_shown, LW_U32, 0, LW_NO_TABLE, "for an array: the index of the element its display starts at, the arrayElementValue attribute in the array index group of its array object; 0 when none") \
   F(lw_constant, integer, LW_I64, 0, LW_NO_TABLE, "an integer or boolean value") \
-  F(lw_constant, number, LW_F64, 0, LW_NO_TABLE, "a floating-point value") \
+  F(lw_constant, number, LW_F64, 0, LW_NO_TABLE, "a floating-point value; for an extended-precision value (type code 0x0b), the nearest double; raw is exact") \
   F(lw_constant, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "a text or path body, platform code page") \
   F(lw_constant, raw, LW_SPAN, 0, LW_NO_TABLE, "the flattened value as the file holds it") \
   F(lw_constant, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "the label shown beside it, platform code page; empty when none") \
@@ -1425,7 +1425,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_bound, LW_BOUND_SINGLE, "")
     VALUE(lw_bound, LW_BOUND_INCLUSIVE, "")
     VALUE(lw_bound, LW_BOUND_OPEN, "")
-    VALUE(lw_constant_kind, LW_CONSTANT_UNDECODED, "only `raw`. An empty `raw`: the object holds no constValue record (attribute 0x26c), and where its value is held is not yet decoded")
+    VALUE(lw_constant_kind, LW_CONSTANT_UNDECODED, "only `raw`. An empty `raw`: the object holds no constValue record (attribute 0x26c), and where its value is held is not yet decoded. A complex constant is one: the corpus holds only complex zeros, so the order of its parts is not yet established")
     VALUE(lw_constant_kind, LW_CONSTANT_INTEGER, "integer")
     VALUE(lw_constant_kind, LW_CONSTANT_FLOAT, "number")
     VALUE(lw_constant_kind, LW_CONSTANT_BOOLEAN, "integer: 0 or 1")

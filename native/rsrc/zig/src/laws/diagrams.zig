@@ -568,14 +568,15 @@ const zero_pad = 1;
 
 const max_depth = 64;
 
-const NumberCode = enum(u8) { i8 = 0x01, i16 = 0x02, i32 = 0x03, i64 = 0x04, u8 = 0x05, u16 = 0x06, u32 = 0x07, u64 = 0x08, sgl = 0x09, dbl = 0x0a, enum_u8 = 0x15, enum_u16 = 0x16, enum_u32 = 0x17, _ };
+const NumberCode = enum(u8) { i8 = 0x01, i16 = 0x02, i32 = 0x03, i64 = 0x04, u8 = 0x05, u16 = 0x06, u32 = 0x07, u64 = 0x08, sgl = 0x09, dbl = 0x0a, ext = 0x0b, enum_u8 = 0x15, enum_u16 = 0x16, enum_u32 = 0x17, unit_sgl = 0x19, unit_dbl = 0x1a, _ };
 
 fn numberSize(code: u8) ?u64 {
     return switch (@as(NumberCode, @fromBackingInt(@intCast(code)))) {
         .i8, .u8, .enum_u8 => 1,
         .i16, .u16, .enum_u16 => 2,
-        .i32, .u32, .enum_u32, .sgl => 4,
-        .i64, .u64, .dbl => 8,
+        .i32, .u32, .enum_u32, .sgl, .unit_sgl => 4,
+        .i64, .u64, .dbl, .unit_dbl => 8,
+        .ext => 16,
         _ => null,
     };
 }
@@ -630,6 +631,12 @@ fn arrayElementsInRaw(ctx: *Ctx) void {
         const n = @as(u64, word_len) * x.dims.count + @as(u64, @intCast(x.integer)) * size;
         if (x.raw.len != n) ctx.fail(.constant, i, "{d} bytes hold {d} elements of {d} bytes", .{ x.raw.len, x.integer, size });
         ctx.count(law.viewOf(views, law.viewOf(views, x.type).element).resolved.at(types).code, 1);
+    }
+}
+
+fn typedConstantsNotGuessed(ctx: *Ctx) void {
+    for (ctx.rows(.constant), 0..) |x, i| {
+        if (x.type != .none and !x.by_type.set and x.kind != .undecoded) ctx.fail(.constant, i, "a constant of type {d} not read by it, of kind {d}", .{ x.type, x.kind });
     }
 }
 
@@ -982,15 +989,15 @@ pub const laws = [_]law.Law{
         .{ .key = "terminal_in_place_element", .count = 954 },
     } },
     .{ .name = "constant_kinds", .statement = "the number of constants of each kind equals the pinned table", .needs = &.{.constant}, .check = constantKinds, .key = .enumeration, .key_enum = "lw_constant_kind", .pins = &.{
-        .{ .key = "constant_undecoded", .count = 2612 },
-        .{ .key = "constant_integer", .count = 72169 },
-        .{ .key = "constant_float", .count = 317837 },
-        .{ .key = "constant_boolean", .count = 21730 },
-        .{ .key = "constant_text", .count = 31965 },
+        .{ .key = "constant_undecoded", .count = 2515 },
+        .{ .key = "constant_integer", .count = 72236 },
+        .{ .key = "constant_float", .count = 318012 },
+        .{ .key = "constant_boolean", .count = 21742 },
+        .{ .key = "constant_text", .count = 32004 },
         .{ .key = "constant_path", .count = 1432 },
-        .{ .key = "constant_array", .count = 7324 },
-        .{ .key = "constant_cluster", .count = 8567 },
-        .{ .key = "constant_refnum", .count = 1990 },
+        .{ .key = "constant_array", .count = 7337 },
+        .{ .key = "constant_cluster", .count = 8612 },
+        .{ .key = "constant_refnum", .count = 1995 },
         .{ .key = "constant_timestamp", .count = 138 },
     } },
     .{ .name = "typed_path_constants", .statement = "a constant whose type resolves to a path is read by that type as a path whose text is the body of the flattened path it holds, and no other typed constant is a path; the typed path constants equal the pinned count", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = typedPathConstants, .key = .hex, .pins = &.{
@@ -998,18 +1005,19 @@ pub const laws = [_]law.Law{
     } },
     .{ .name = "constant_booleans_binary", .statement = "every boolean constant is 0 or 1", .needs = &.{.constant}, .check = constantBooleansBinary },
     .{ .name = "constant_elements_owned", .statement = "only an array or a cluster constant has elements: an array as many as the product of its dimensions, its element count, but none when that exceeds LW_CONSTANT_ELEMENT_ROWS_MAX and its element type is a number or a boolean, each of its element type; a cluster no dimensions and one per member of its type's view, each of that member's type; they are read by their types, and an array's elements and the members of a cluster with no object stand for no object, while a member that stands for one is of that object's type; the members that do equal the pinned count", .needs = &.{ .constant, .derived_word }, .reads = &.{ .type, .type_view, .type_member, .object }, .check = constantElementsOwned, .pins = &.{
-        .{ .key = "1", .count = 16289 },
+        .{ .key = "1", .count = 16420 },
     } },
     .{ .name = "array_elements_in_raw", .statement = "an array constant given no rows for its elements holds them in its raw bytes after its dimensions, its element count times its element size; how many there are, by element type code, equals the pinned table", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = arrayElementsInRaw, .key = .hex, .pins = &.{
         .{ .key = "0x5", .count = 38 },
         .{ .key = "0xa", .count = 18 },
     } },
+    .{ .name = "typed_constants_not_guessed", .statement = "a constant with a type that is not read by it is undecoded", .needs = &.{.constant}, .check = typedConstantsNotGuessed },
     .{ .name = "constant_raw_is_value", .statement = "the raw bytes of a constant read by its type are its flattened value, its parts end to end, or, when every byte is zero, that value and one byte more; the constants held with that byte more, by kind, equal the pinned table", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = constantRawIsValue, .key = .enumeration, .key_enum = "lw_constant_kind", .pins = &.{
         .{ .key = "constant_integer", .count = 3323 },
-        .{ .key = "constant_float", .count = 366 },
-        .{ .key = "constant_text", .count = 1977 },
+        .{ .key = "constant_float", .count = 378 },
+        .{ .key = "constant_text", .count = 1998 },
         .{ .key = "constant_array", .count = 2169 },
-        .{ .key = "constant_cluster", .count = 2157 },
+        .{ .key = "constant_cluster", .count = 2172 },
         .{ .key = "constant_refnum", .count = 1249 },
         .{ .key = "constant_timestamp", .count = 49 },
     } },

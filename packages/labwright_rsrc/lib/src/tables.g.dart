@@ -1220,7 +1220,7 @@ enum LwBound {
 
 /// The values of `lw_constant_kind`.
 enum LwConstantKind {
-  /// Only `raw`. An empty `raw`: the object holds no constValue record (attribute 0x26c), and where its value is held is not yet decoded.
+  /// Only `raw`. An empty `raw`: the object holds no constValue record (attribute 0x26c), and where its value is held is not yet decoded. A complex constant is one: the corpus holds only complex zeros, so the order of its parts is not yet established.
   undecoded(0),
 
   /// Integer.
@@ -12487,7 +12487,7 @@ extension type const LwConstant._((LwConstantRows, int) _r) {
   /// Values: [LwConstantKind].
   LwConstantKind get kind => LwConstantKind.values[_r.$1.kind(_r.$2)];
 
-  /// 1 when read by its type; 0 when not read by its type: the type is missing or one the typed reader does not read.
+  /// 1 when read by its type; 0 when it has no type or its value does not read by its type; kind is then LW_CONSTANT_UNDECODED or, for a constant with no type, a guess.
   bool get byType => _r.$1.byType(_r.$2);
 
   /// Zero.
@@ -12499,7 +12499,7 @@ extension type const LwConstant._((LwConstantRows, int) _r) {
   /// An integer or boolean value.
   int get integer => _r.$1.integer(_r.$2);
 
-  /// A floating-point value.
+  /// A floating-point value; for an extended-precision value (type code 0x0b), the nearest double; raw is exact.
   double get number => _r.$1.number(_r.$2);
 
   /// A text or path body, platform code page.

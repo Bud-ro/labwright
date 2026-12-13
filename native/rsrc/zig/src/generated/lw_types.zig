@@ -1039,7 +1039,7 @@ pub const Bound = enum(u8) {
 };
 
 pub const ConstantKind = enum(u8) {
-    /// only `raw`. An empty `raw`: the object holds no constValue record (attribute 0x26c), and where its value is held is not yet decoded
+    /// only `raw`. An empty `raw`: the object holds no constValue record (attribute 0x26c), and where its value is held is not yet decoded. A complex constant is one: the corpus holds only complex zeros, so the order of its parts is not yet established
     undecoded = 0,
     /// integer
     integer = 1,
@@ -3254,7 +3254,7 @@ pub const Constant = extern struct {
     type: TypeRow,
     /// lw_constant_kind
     kind: ConstantKind,
-    /// 1 when read by its type; 0 when not read by its type: the type is missing or one the typed reader does not read
+    /// 1 when read by its type; 0 when it has no type or its value does not read by its type; kind is then LW_CONSTANT_UNDECODED or, for a constant with no type, a guess
     by_type: refs.Flag(u8),
     /// zero
     reserved: u16,
@@ -3262,7 +3262,7 @@ pub const Constant = extern struct {
     first_shown: u32,
     /// an integer or boolean value
     integer: i64,
-    /// a floating-point value
+    /// a floating-point value; for an extended-precision value (type code 0x0b), the nearest double; raw is exact
     number: f64,
     /// a text or path body, platform code page
     text: refs.TextSpan,

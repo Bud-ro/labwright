@@ -25,6 +25,7 @@ const zero_pad = 1;
 const boolean_len = 1;
 const timestamp_seconds = 8;
 const timestamp_len = 16;
+const ext_len = 16;
 const path_count_at = 2;
 const path_body_head = 4;
 const max_scalar = 8;
@@ -77,8 +78,8 @@ fn sizeOf(code: u8) ?usize {
     return switch (@as(Code, @fromBackingInt(code))) {
         .i8, .u8, .enum_u8 => 1,
         .i16, .u16, .enum_u16 => 2,
-        .i32, .u32, .enum_u32, .sgl => 4,
-        .i64, .u64, .dbl => 8,
+        .i32, .u32, .enum_u32, .sgl, .unit_sgl => 4,
+        .i64, .u64, .dbl, .unit_dbl => 8,
         else => null,
     };
 }
@@ -100,8 +101,8 @@ fn signedCode(code: u8) bool {
 const Number = union(enum) { int: i64, float: f64 };
 
 fn numberAt(b: []const u8, code: u8, size: usize) Number {
-    if (code == @backingInt(Code.sgl) and size == 4) return .{ .float = @as(f32, @bitCast(std.mem.readInt(u32, b[0..4], .big))) };
-    if (code == @backingInt(Code.dbl) and size == 8) return .{ .float = @bitCast(std.mem.readInt(u64, b[0..8], .big)) };
+    if (floating(code) and size == 4) return .{ .float = @as(f32, @bitCast(std.mem.readInt(u32, b[0..4], .big))) };
+    if (floating(code) and size == 8) return .{ .float = @bitCast(std.mem.readInt(u64, b[0..8], .big)) };
     var v: u64 = 0;
     for (b[0..size]) |x| v = v << 8 | x;
     if (signedCode(code) and size < max_scalar) {
@@ -111,19 +112,24 @@ fn numberAt(b: []const u8, code: u8, size: usize) Number {
     return .{ .int = @bitCast(v) };
 }
 
-fn setNumber(row: *rows.Constant, n: Number) bool {
+fn floating(code: u8) bool {
+    return switch (@as(Code, @fromBackingInt(code))) {
+        .sgl, .dbl, .unit_sgl, .unit_dbl => true,
+        else => false,
+    };
+}
+
+fn setNumber(row: *rows.Constant, n: Number) void {
     switch (n) {
         .int => |v| {
             row.kind = @backingInt(Kind.integer);
             row.integer = v;
         },
         .float => |v| {
-            if (!std.math.isFinite(v)) return false;
             row.kind = @backingInt(Kind.float);
             row.number = v;
         },
     }
-    return true;
 }
 
 fn sub(f: Flat, at: usize, len: usize) Span {
@@ -159,12 +165,13 @@ const Builder = struct {
             if (flat.len == 0) return false;
             if (flat.len > size) {
                 if (flat.len != size + zero_pad or !std.mem.allEqual(u8, flat, 0)) return false;
-                return setNumber(row, numberAt(flat, t.code, size));
+                setNumber(row, numberAt(flat, t.code, size));
+                return true;
             }
-            const float = t.code == @backingInt(Code.sgl) or t.code == @backingInt(Code.dbl);
-            if (flat.len < size and float) return false;
+            if (flat.len < size and floating(t.code)) return false;
             const code = if (flat.len < size) @backingInt(Code.u64) else t.code;
-            return setNumber(row, numberAt(flat, code, flat.len));
+            setNumber(row, numberAt(flat, code, flat.len));
+            return true;
         }
         if (try b.whole(row, f, type_row, flat.len)) return true;
         if (flat.len < zero_pad or !std.mem.allEqual(u8, flat, 0)) return false;
@@ -189,16 +196,7 @@ const Builder = struct {
         const bytes = f.bytes[0..end];
         if (sizeOf(t.code)) |size| {
             const v = take(bytes, at, size) orelse return false;
-            switch (numberAt(v, t.code, size)) {
-                .int => |x| {
-                    row.kind = @backingInt(Kind.integer);
-                    row.integer = x;
-                },
-                .float => |x| {
-                    row.kind = @backingInt(Kind.float);
-                    row.number = x;
-                },
-            }
+            setNumber(row, numberAt(v, t.code, size));
             return true;
         }
         switch (@as(Code, @fromBackingInt(t.code))) {
@@ -208,13 +206,11 @@ const Builder = struct {
                 row.integer = v[0];
                 return true;
             },
-            .string => {
-                const head = take(bytes, at, word) orelse return false;
-                const len = std.mem.readInt(u32, head[0..word], .big);
-                const from = at.*;
-                _ = take(bytes, at, len) orelse return false;
-                row.kind = @backingInt(Kind.text);
-                row.text = sub(f, from, len);
+            .string, .tag => return counted(row, f, bytes, at),
+            .ext => {
+                const v = take(bytes, at, ext_len) orelse return false;
+                row.kind = @backingInt(Kind.float);
+                row.number = @floatCast(@as(f128, @bitCast(std.mem.readInt(u128, v[0..ext_len], .big))));
                 return true;
             },
             .path => {
@@ -288,6 +284,7 @@ const Builder = struct {
             },
             .refnum => {
                 const kind: types.RefnumKind = @fromBackingInt(@as(u16, @truncate(t.a)));
+                if (kind == .visa or kind == .ivi or kind == .user_defined_tag) return counted(row, f, bytes, at);
                 if (!kind.flattensAsWord()) return false;
                 const v = take(bytes, at, word) orelse return false;
                 row.kind = @backingInt(Kind.refnum);
@@ -325,6 +322,16 @@ const Builder = struct {
         row.path_base = @backingInt(base);
     }
 };
+
+fn counted(row: *rows.Constant, f: Flat, bytes: []const u8, at: *usize) bool {
+    const head = take(bytes, at, word) orelse return false;
+    const len = std.mem.readInt(u32, head[0..word], .big);
+    const from = at.*;
+    _ = take(bytes, at, len) orelse return false;
+    row.kind = @backingInt(Kind.text);
+    row.text = sub(f, from, len);
+    return true;
+}
 
 fn take(bytes: []const u8, at: *usize, len: u64) ?[]const u8 {
     if (at.* > bytes.len or len > bytes.len - at.*) return null;
@@ -504,8 +511,8 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
             continue;
         }
         if (f.scalar) f.bytes = f.buf[4 - rec.extent ..];
-        if (obj.type != none and try b.typed(&row, f, obj.type)) {
-            row.by_type = 1;
+        if (obj.type != none) {
+            if (try b.typed(&row, f, obj.type)) row.by_type = 1;
             try list.append(gpa, row);
             continue;
         }

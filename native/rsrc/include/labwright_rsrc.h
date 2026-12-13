@@ -2142,7 +2142,9 @@ typedef struct lw_case_range {
 
 typedef enum lw_constant_kind : uint8_t {
   LW_CONSTANT_UNDECODED,    /* only `raw`. An empty `raw`: the object holds no constValue record (attribute
-                               0x26c), and where its value is held is not yet decoded */
+                               0x26c), and where its value is held is not yet decoded. A complex constant is
+                               one: the corpus holds only complex zeros, so the order of its parts is not yet
+                               established */
   LW_CONSTANT_INTEGER,      /* integer */
   LW_CONSTANT_FLOAT,        /* number */
   LW_CONSTANT_BOOLEAN,      /* integer: 0 or 1 */
@@ -2167,12 +2169,12 @@ typedef struct lw_constant {
                                no object */
   lw_type_row type;         /* LW_NONE when read without a type */
   lw_constant_kind kind;
-  uint8_t by_type;          /* 1 when read by its type; 0 when not read by its type: the type is missing or one
-                               the typed reader does not read */
+  uint8_t by_type;          /* 1 when read by its type; 0 when it has no type or its value does not read by its
+                               type; kind is then LW_CONSTANT_UNDECODED or, for a constant with no type, a guess */
   uint16_t reserved;
   uint32_t first_shown;     /* for an array: the index of the element its display starts at */
   int64_t integer;
-  double number;
+  double number;            /* for an extended-precision value (type code 0x0b), the nearest double; raw is exact */
   lw_span text;
   lw_span raw;              /* the flattened value as the file holds it; empty when the file holds it as a number */
   lw_span label;            /* text: the label shown beside it; empty when none */
