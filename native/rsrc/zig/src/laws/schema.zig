@@ -374,7 +374,29 @@ fn derivedMeaningsHold(ctx: *Ctx) void {
     selectedMeaningsHold(ctx, .derived);
 }
 
+fn unknownRolesPlaced(ctx: *Ctx) void {
+    for (ctx.rows(.extent)) |e| {
+        if (e.field == law.lw.no_field) continue;
+        const f = law.lw.describe(e.table).fields[e.field];
+        if (@as(law.types.FieldFlags, @bitCast(f.flags)).role_unknown) ctx.count(e.table, e.len);
+    }
+}
+
 pub const laws = [_]law.Law{
+    .{ .name = "unknown_roles_placed", .statement = "the bytes placed under fields whose role is not known (LW_FIELD_ROLE_UNKNOWN), by table, equal the pinned table", .needs = &.{.extent}, .check = unknownRolesPlaced, .key = .table, .pins = &.{
+        .{ .key = "number_record", .count = 748204 },
+        .{ .key = "save_record", .count = 820066 },
+        .{ .key = "history", .count = 284116 },
+        .{ .key = "font", .count = 260055 },
+        .{ .key = "image", .count = 152828 },
+        .{ .key = "code", .count = 163724 },
+        .{ .key = "code_import", .count = 366068 },
+        .{ .key = "code_fixup", .count = 3210690 },
+        .{ .key = "print", .count = 181368 },
+        .{ .key = "text_record", .count = 354928 },
+        .{ .key = "directory", .count = 408 },
+        .{ .key = "directory_entry", .count = 8060 },
+    } },
     .{ .name = "rows_by_table", .statement = "the number of rows of each stored and derived table but the extents equals the pinned table", .needs = &.{.section}, .reads_layer = null, .reads = &all_tables, .check = rowsByTable, .key = .table, .pins = &.{
         .{ .key = "file", .count = 10217 },
         .{ .key = "section", .count = 392511 },
@@ -464,7 +486,7 @@ pub const laws = [_]law.Law{
         .{ .key = "primitive", .count = 257 },
         .{ .key = "primitive_terminal", .count = 1717 },
         .{ .key = "rule", .count = 27 },
-        .{ .key = "enum", .count = 573 },
+        .{ .key = "enum", .count = 574 },
     } },
     .{ .name = "catalogue_spans_in_pool", .statement = "every text of a catalogue row lies in the catalogue pool", .needs = &.{.@"enum"}, .reads = &all_tables, .finish = catalogueSpansInPool },
     .{ .name = "stored_runs_ascend", .statement = "the runs one field of a stored table owns ascend and do not overlap", .needs = &.{.section}, .reads_layer = .stored, .check = storedRunsAscend },

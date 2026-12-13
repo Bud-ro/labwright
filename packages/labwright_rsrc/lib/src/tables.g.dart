@@ -131,6 +131,9 @@ extension type const LwFieldFlags(int bits) {
 
   /// The rows are in non-decreasing order of this field, so the rows that hold one value of it are found by bisection.
   static const sorted = LwFieldFlags(4);
+
+  /// A field of a stored table whose bytes the library reads and writes back but whose role is not known; lw_coverage does not count it undecoded.
+  static const roleUnknown = LwFieldFlags(8);
   bool has(LwFieldFlags flag) => bits & flag.bits != 0;
   LwFieldFlags operator |(LwFieldFlags other) => LwFieldFlags(bits | other.bits);
 }

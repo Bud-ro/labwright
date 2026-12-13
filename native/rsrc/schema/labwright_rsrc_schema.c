@@ -609,7 +609,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define number_record_FIELDS(F, N, R, E, P, X) \
   F(lw_number_record, word, LW_U32, 0, LW_NO_TABLE, "the first word: by form") \
-  F(lw_number_record, second, LW_U32, 0, LW_NO_TABLE, "by form: the second word, role not known, or zero") \
+  X(lw_number_record, second, "second", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "by form: the second word, role not known, or zero") \
   F(lw_number_record, byte, LW_U32, 0, LW_NO_TABLE, "by form: the byte after the two words, role not known, or the lead, lw_number_scope")
 
 #define digest_FIELDS(F, N, R, E, P, X) \
@@ -637,11 +637,11 @@ static const lw_case primitive_terminal_id_cases[] = {
   E(lw_save_record, option_flags, LW_U32, 0, LW_NO_TABLE, "lw_vi_options") \
   F(lw_save_record, flags12, LW_U32, 0, LW_NO_TABLE, "further option bits") \
   E(lw_save_record, state_flags, LW_U32, 0, LW_NO_TABLE, "lw_vi_state, and bits whose meaning is not known") \
-  F(lw_save_record, unknown28, LW_U32, 0, LW_NO_TABLE, "role not known") \
+  X(lw_save_record, unknown28, "unknown28", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known") \
   E(lw_save_record, execution_system, LW_I32, 0, LW_NO_TABLE, "lw_vi_system: the execution system") \
   F(lw_save_record, front_panel_grid, LW_U32, 0, LW_NO_TABLE, "grid size") \
   F(lw_save_record, block_diagram_grid, LW_U32, 0, LW_NO_TABLE, "grid size") \
-  F(lw_save_record, unknown16, LW_U16, 0, LW_NO_TABLE, "role not known") \
+  X(lw_save_record, unknown16, "unknown16", LW_U16, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known") \
   E(lw_save_record, window_flags, LW_U16, 0, LW_NO_TABLE, "lw_vi_window, and bits whose meaning is not known") \
   E(lw_save_record, hidden_buttons, LW_U16, 0, LW_NO_TABLE, "lw_vi_buttons: the toolbar buttons hidden, and bits whose meaning is not known") \
   E(lw_save_record, front_panel_flags, LW_U16, 0, LW_NO_TABLE, "lw_vi_panel, and bits whose meaning is not known") \
@@ -649,18 +649,18 @@ static const lw_case primitive_terminal_id_cases[] = {
   E(lw_save_record, vi_type, LW_U16, 0, LW_NO_TABLE, "lw_vi_kind: the kind of VI") \
   F(lw_save_record, region, LW_U16, 0, LW_NO_TABLE, "the region code of the saving LabVIEW, as the version section of id 4 gives it") \
   E(lw_save_record, control_style, LW_U16, 0, LW_NO_TABLE, "lw_vi_style: the style of new controls") \
-  F(lw_save_record, unknown40, LW_U32, 0, LW_NO_TABLE, "role not known: zero or four characters") \
-  F(lw_save_record, unknown44, LW_U32, 0, LW_NO_TABLE, "the same word again") \
-  F(lw_save_record, unknown48, LW_U32, 0, LW_NO_TABLE, "role not known") \
-  F(lw_save_record, unknown52, LW_SPAN, 0, LW_NO_TABLE, "16 bytes, role not known: a version-4 GUID or zeros in all but the records law save_record_guids counts as other") \
-  F(lw_save_record, unknown80, LW_SPAN, 0, LW_NO_TABLE, "16 bytes like unknown52") \
+  X(lw_save_record, unknown40, "unknown40", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known: zero or four characters") \
+  X(lw_save_record, unknown44, "unknown44", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the same word again") \
+  X(lw_save_record, unknown48, "unknown48", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known") \
+  X(lw_save_record, unknown52, "unknown52", LW_SPAN, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "16 bytes, role not known: a version-4 GUID or zeros in all but the records law save_record_guids counts as other") \
+  X(lw_save_record, unknown80, "unknown80", LW_SPAN, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "16 bytes like unknown52") \
   F(lw_save_record, digest96, LW_CLASSED, 0, LW_NO_TABLE, "the 16-byte digest at offset 96, whose input is not known; empty when the record ends there") \
   E(lw_save_record, tail_form, LW_U32, 0, LW_NO_TABLE, "lw_save_tail") \
-  F(lw_save_record, unknown112, LW_U32, 0, LW_NO_TABLE, "the word at offset 112, role not known") \
-  F(lw_save_record, unknown116, LW_U32, 0, LW_NO_TABLE, "the word at offset 116, role not known") \
-  F(lw_save_record, unknown136, LW_U32, 0, LW_NO_TABLE, "the byte or word at offset 136, role not known") \
-  F(lw_save_record, unknown140, LW_U32, 0, LW_NO_TABLE, "the word at offset 140, role not known") \
-  F(lw_save_record, unknown120, LW_SPAN, 0, LW_NO_TABLE, "16 bytes like unknown52") \
+  X(lw_save_record, unknown112, "unknown112", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 112, role not known") \
+  X(lw_save_record, unknown116, "unknown116", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 116, role not known") \
+  X(lw_save_record, unknown136, "unknown136", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the byte or word at offset 136, role not known") \
+  X(lw_save_record, unknown140, "unknown140", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 140, role not known") \
+  X(lw_save_record, unknown120, "unknown120", LW_SPAN, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "16 bytes like unknown52") \
   F(lw_save_record, digest144, LW_CLASSED, 0, LW_NO_TABLE, "the 16 bytes at offset 144: a digest whose input is not known, or zeros") \
   F(lw_save_record, tail, LW_UNDECODED, 0, LW_NO_TABLE, "what follows that digest, when it takes none of the tail forms")
 
@@ -669,15 +669,15 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_history, format_version, LW_U32, 0, LW_NO_TABLE, "the format") \
   F(lw_history, flags, LW_U32, 0, LW_NO_TABLE, "history bits") \
   F(lw_history, revision, LW_U32, 0, LW_NO_TABLE, "revision number") \
-  F(lw_history, reserved12, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
-  F(lw_history, reserved28, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
-  F(lw_history, reserved32, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
-  F(lw_history, top, LW_I16, 0, LW_NO_TABLE, "rectangle") \
-  F(lw_history, left, LW_I16, 0, LW_NO_TABLE, "rectangle") \
-  F(lw_history, bottom, LW_I16, 0, LW_NO_TABLE, "rectangle") \
-  F(lw_history, right, LW_I16, 0, LW_NO_TABLE, "rectangle") \
-  F(lw_history, unknown16, LW_U32, 0, LW_NO_TABLE, "role not known") \
-  F(lw_history, unknown36, LW_U32, 0, LW_NO_TABLE, "role not known")
+  X(lw_history, reserved12, "reserved12", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "zero in the usual record") \
+  X(lw_history, reserved28, "reserved28", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "zero in the usual record") \
+  X(lw_history, reserved32, "reserved32", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "zero in the usual record") \
+  X(lw_history, top, "top", LW_I16, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "rectangle") \
+  X(lw_history, left, "left", LW_I16, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "rectangle") \
+  X(lw_history, bottom, "bottom", LW_I16, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "rectangle") \
+  X(lw_history, right, "right", LW_I16, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "rectangle") \
+  X(lw_history, unknown16, "unknown16", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known") \
+  X(lw_history, unknown36, "unknown36", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known")
 
 #define font_table_FIELDS(F, N, R, E, P, X) \
   P(lw_font_table, section, 0, "the section") \
@@ -691,12 +691,12 @@ static const lw_case primitive_terminal_id_cases[] = {
 #define font_FIELDS(F, N, R, E, P, X) \
   F(lw_font, name_offset, LW_U32, 0, LW_NO_TABLE, "where its name lies") \
   F(lw_font, size, LW_U16, 0, LW_NO_TABLE, "point size") \
-  F(lw_font, flags, LW_U8, 0, LW_NO_TABLE, "bits") \
+  X(lw_font, flags, "flags", LW_U8, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "bits") \
   F(lw_font, style, LW_U8, 0, LW_NO_TABLE, "style bits") \
   F(lw_font, weight, LW_U16, 0, LW_NO_TABLE, "weight") \
   F(lw_font, resolved_size, LW_U16, 0, LW_NO_TABLE, "pixel size") \
-  F(lw_font, metric_a, LW_U16, 0, LW_NO_TABLE, "role not known") \
-  F(lw_font, metric_b, LW_U16, 0, LW_NO_TABLE, "role not known") \
+  X(lw_font, metric_a, "metric_a", LW_U16, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known") \
+  X(lw_font, metric_b, "metric_b", LW_U16, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known") \
   F(lw_font, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page")
 
 #define type_ref_FIELDS(F, N, R, E, P, X) \
@@ -717,14 +717,14 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_image, width, LW_U16, 0, LW_NO_TABLE, "width") \
   F(lw_image, height, LW_U16, 0, LW_NO_TABLE, "height") \
   F(lw_image, depth, LW_U16, 0, LW_NO_TABLE, "bits per pixel") \
-  F(lw_image, unknown16, LW_U16, 0, LW_NO_TABLE, "the half-word at offset 16, role not known") \
+  X(lw_image, unknown16, "unknown16", LW_U16, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the half-word at offset 16, role not known") \
   F(lw_image, pixel_bytes, LW_I32, 0, LW_NO_TABLE, "raster size") \
   P(lw_image, picture, 0, "its PNG") \
   F(lw_image, length12, LW_U32, 0, LW_NO_TABLE, "the number of bytes after offset 16") \
   F(lw_image, length18, LW_U32, 0, LW_NO_TABLE, "the number of bytes after offset 22") \
-  F(lw_image, unknown40, LW_U32, 0, LW_NO_TABLE, "the word at offset 40, role not known") \
-  F(lw_image, unknown44, LW_U16, 0, LW_NO_TABLE, "the half-word at offset 44, role not known") \
-  F(lw_image, unknown46, LW_U16, 0, LW_NO_TABLE, "the half-word at offset 46 of a padded PNG form, role not known") \
+  X(lw_image, unknown40, "unknown40", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 40, role not known") \
+  X(lw_image, unknown44, "unknown44", LW_U16, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the half-word at offset 44, role not known") \
+  X(lw_image, unknown46, "unknown46", LW_U16, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the half-word at offset 46 of a padded PNG form, role not known") \
   F(lw_image, head, LW_UNDECODED, 0, LW_NO_TABLE, "the bytes after the geometry of the header form") \
   F(lw_image, pixels, LW_CLASSED, 0, LW_NO_TABLE, "raster pixels, whose channel order and row padding are not known") \
   F(lw_image, trailer, LW_UNDECODED, 0, LW_NO_TABLE, "what follows")
@@ -759,11 +759,11 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_code, unknown0, LW_U32, 0, LW_NO_TABLE, "the word at offset 0, role not known; in the regions form an offset in a region") \
   F(lw_code, table_at, LW_U32, 0, LW_NO_TABLE, "the word at offset 8; in the regions and lists forms where the fixup table begins") \
   F(lw_code, unknown12, LW_U32, 0, LW_NO_TABLE, "the word at offset 12, role not known") \
-  F(lw_code, unknown16, LW_U32, 0, LW_NO_TABLE, "the word at offset 16, role not known") \
-  F(lw_code, unknown24, LW_U32, 0, LW_NO_TABLE, "regions form, and lists form when unknown12 has bit 0x100: the word at offset 24, role not known") \
-  F(lw_code, unknown28, LW_U32, 0, LW_NO_TABLE, "regions form, and lists form when unknown12 has bit 0x100: the word at offset 28, role not known") \
+  X(lw_code, unknown16, "unknown16", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 16, role not known") \
+  X(lw_code, unknown24, "unknown24", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "regions form, and lists form when unknown12 has bit 0x100: the word at offset 24, role not known") \
+  X(lw_code, unknown28, "unknown28", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "regions form, and lists form when unknown12 has bit 0x100: the word at offset 28, role not known") \
   F(lw_code, fill, LW_U32, 0, LW_NO_TABLE, "regions form: zero bytes before the first region; lists form: zero bytes between the pages and the trailer") \
-  F(lw_code, trailer_unknown4, LW_U32, 0, LW_NO_TABLE, "regions and lists forms: the word after CODE, role not known") \
+  X(lw_code, trailer_unknown4, "trailer_unknown4", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "regions and lists forms: the word after CODE, role not known") \
   F(lw_code, trailer_fill, LW_U32, 0, LW_NO_TABLE, "lists form: zero bytes between trailer_unknown4 and the trailer's offset, a multiple of four") \
   F(lw_code, counted, LW_U32, 0, LW_NO_TABLE, "lists form: 1 when the trailer ends with a count of texts, 0 when it ends with the trailer's offset") \
   R(lw_code, regions, "its regions") \
@@ -779,15 +779,15 @@ static const lw_case primitive_terminal_id_cases[] = {
   R(lw_code_region, fixups, "the fixups listed after its offset, whose addends added to it do not pass the fixup table")
 
 #define code_import_FIELDS(F, N, R, E, P, X) \
-  F(lw_code_import, id, LW_U16, 0, LW_NO_TABLE, "the first half-word, role not known") \
-  F(lw_code_import, group, LW_U16, 0, LW_NO_TABLE, "the second half-word, role not known") \
+  X(lw_code_import, id, "id", LW_U16, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the first half-word, role not known") \
+  X(lw_code_import, group, "group", LW_U16, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the second half-word, role not known") \
   R(lw_code_import, fixups, "its fixups")
 
 #define code_fixup_FIELDS(F, N, R, E, P, X) \
-  F(lw_code_fixup, kind, LW_U16, 0, LW_NO_TABLE, "the first half-word, role not known") \
+  X(lw_code_fixup, kind, "kind", LW_U16, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the first half-word, role not known") \
   F(lw_code_fixup, region, LW_U16, 0, LW_NO_TABLE, "the region its place lies in") \
   F(lw_code_fixup, offset, LW_U32, 0, LW_NO_TABLE, "its place, from the start of that region") \
-  F(lw_code_fixup, addend, LW_U32, 0, LW_NO_TABLE, "the third word, role not known")
+  X(lw_code_fixup, addend, "addend", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the third word, role not known")
 
 
 #define tag_store_FIELDS(F, N, R, E, P, X) \
@@ -820,8 +820,8 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_icon_edit, class_minor, LW_U16, 0, LW_NO_TABLE, "the class version") \
   F(lw_icon_edit, class_fix, LW_U16, 0, LW_NO_TABLE, "the class version") \
   F(lw_icon_edit, class_build, LW_U16, 0, LW_NO_TABLE, "the class version") \
-  F(lw_icon_edit, unknown0, LW_U16, 0, LW_NO_TABLE, "the first half-word of the object's data, role not known") \
-  F(lw_icon_edit, unknown2, LW_U16, 0, LW_NO_TABLE, "the second half-word of the object's data, role not known") \
+  X(lw_icon_edit, unknown0, "unknown0", LW_U16, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the first half-word of the object's data, role not known") \
+  X(lw_icon_edit, unknown2, "unknown2", LW_U16, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the second half-word of the object's data, role not known") \
   F(lw_icon_edit, path_type, LW_U32, 0, LW_NO_TABLE, "the path's type half-word") \
   R(lw_icon_edit, path, "the path's components") \
   F(lw_icon_edit, composite, LW_CLASSED, 0, LW_NO_TABLE, "the picture after the path: LabVIEW picture drawing instructions, not read") \
@@ -837,21 +837,21 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_icon_layer, class_minor, LW_U16, 0, LW_NO_TABLE, "the class version") \
   F(lw_icon_layer, class_fix, LW_U16, 0, LW_NO_TABLE, "the class version") \
   F(lw_icon_layer, class_build, LW_U16, 0, LW_NO_TABLE, "the class version") \
-  F(lw_icon_layer, unknown0, LW_I32, 0, LW_NO_TABLE, "the first signed word of its data, role not known") \
-  F(lw_icon_layer, unknown4, LW_I32, 0, LW_NO_TABLE, "the second signed word of its data, role not known") \
+  X(lw_icon_layer, unknown0, "unknown0", LW_I32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the first signed word of its data, role not known") \
+  X(lw_icon_layer, unknown4, "unknown4", LW_I32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the second signed word of its data, role not known") \
   F(lw_icon_layer, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the layer's name") \
-  F(lw_icon_layer, unknown_end0, LW_U8, 0, LW_NO_TABLE, "the first byte after the name, role not known") \
-  F(lw_icon_layer, unknown_end1, LW_U8, 0, LW_NO_TABLE, "the second byte after the name, role not known") \
-  F(lw_icon_layer, unknown_end2, LW_U16, 0, LW_NO_TABLE, "the half-word after those, role not known") \
+  X(lw_icon_layer, unknown_end0, "unknown_end0", LW_U8, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the first byte after the name, role not known") \
+  X(lw_icon_layer, unknown_end1, "unknown_end1", LW_U8, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the second byte after the name, role not known") \
+  X(lw_icon_layer, unknown_end2, "unknown_end2", LW_U16, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the half-word after those, role not known") \
   E(lw_icon_layer, form, LW_U32, 0, LW_NO_TABLE, "lw_icon_picture_form") \
   F(lw_icon_layer, top, LW_I16, 0, LW_NO_TABLE, "the rectangle the pixels fill") \
   F(lw_icon_layer, left, LW_I16, 0, LW_NO_TABLE, "the rectangle the pixels fill") \
   F(lw_icon_layer, bottom, LW_I16, 0, LW_NO_TABLE, "the rectangle the pixels fill") \
   F(lw_icon_layer, right, LW_I16, 0, LW_NO_TABLE, "the rectangle the pixels fill") \
   F(lw_icon_layer, depth, LW_U16, 0, LW_NO_TABLE, "bits per pixel") \
-  F(lw_icon_layer, unknown28, LW_U16, 0, LW_NO_TABLE, "the half-word at offset 28 of the instruction, role not known") \
-  F(lw_icon_layer, unknown20, LW_U32, 0, LW_NO_TABLE, "the word at offset 20 of the instruction, role not known") \
-  F(lw_icon_layer, unknown24, LW_U32, 0, LW_NO_TABLE, "the word at offset 24 of the instruction, role not known") \
+  X(lw_icon_layer, unknown28, "unknown28", LW_U16, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the half-word at offset 28 of the instruction, role not known") \
+  X(lw_icon_layer, unknown20, "unknown20", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 20 of the instruction, role not known") \
+  X(lw_icon_layer, unknown24, "unknown24", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 24 of the instruction, role not known") \
   F(lw_icon_layer, pixels, LW_CLASSED, 0, LW_NO_TABLE, "the pixels, whose row layout is not established") \
   F(lw_icon_layer, mask, LW_CLASSED, 0, LW_NO_TABLE, "LW_ICON_PICTURE_MASKED: what follows the pixels, not read") \
   F(lw_icon_layer, picture, LW_CLASSED, 0, LW_NO_TABLE, "LW_ICON_PICTURE_OTHER: the whole picture, not read")
@@ -859,7 +859,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 #define print_FIELDS(F, N, R, E, P, X) \
   P(lw_print, section, 0, "the section") \
   F(lw_print, zero0, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
-  F(lw_print, unknown4, LW_U32, 0, LW_NO_TABLE, "role not known: 1, or 0x01000000 in some records") \
+  X(lw_print, unknown4, "unknown4", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known: 1, or 0x01000000 in some records") \
   F(lw_print, zero16, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
   F(lw_print, zero24, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
   F(lw_print, pixels_per_point, LW_F32, 0, LW_NO_TABLE, "a float, as the field holds its bits") \
@@ -874,16 +874,16 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_print, printable_width_points, LW_U16, 0, LW_NO_TABLE, "printable area") \
   F(lw_print, printable_height_points_again, LW_U16, 0, LW_NO_TABLE, "printable area") \
   F(lw_print, printable_width_points_again, LW_U16, 0, LW_NO_TABLE, "printable area") \
-  F(lw_print, unknown8, LW_U32, 0, LW_NO_TABLE, "role not known") \
-  F(lw_print, unknown12, LW_U32, 0, LW_NO_TABLE, "role not known") \
-  F(lw_print, unknown36, LW_U32, 0, LW_NO_TABLE, "role not known") \
-  F(lw_print, unknown40, LW_U32, 0, LW_NO_TABLE, "role not known; big-endian in the file") \
-  F(lw_print, unknown44, LW_U32, 0, LW_NO_TABLE, "role not known; big-endian in the file") \
-  F(lw_print, unknown76, LW_U32, 0, LW_NO_TABLE, "role not known") \
-  F(lw_print, unknown80, LW_U32, 0, LW_NO_TABLE, "role not known") \
-  F(lw_print, unknown84, LW_U32, 0, LW_NO_TABLE, "role not known") \
-  F(lw_print, unknown88, LW_U32, 0, LW_NO_TABLE, "role not known") \
-  F(lw_print, unknown108, LW_U32, 0, LW_NO_TABLE, "role not known") \
+  X(lw_print, unknown8, "unknown8", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known") \
+  X(lw_print, unknown12, "unknown12", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known") \
+  X(lw_print, unknown36, "unknown36", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known") \
+  X(lw_print, unknown40, "unknown40", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known; big-endian in the file") \
+  X(lw_print, unknown44, "unknown44", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known; big-endian in the file") \
+  X(lw_print, unknown76, "unknown76", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known") \
+  X(lw_print, unknown80, "unknown80", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known") \
+  X(lw_print, unknown84, "unknown84", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known") \
+  X(lw_print, unknown88, "unknown88", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known") \
+  X(lw_print, unknown108, "unknown108", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known") \
   R(lw_print, extra, "words after the record")
 
 #define metafile_FIELDS(F, N, R, E, P, X) \
@@ -922,26 +922,26 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define text_record_FIELDS(F, N, R, E, P, X) \
   P(lw_text_record, section, 0, "the section") \
-  F(lw_text_record, unknown8, LW_U32, 0, LW_NO_TABLE, "role not known") \
+  X(lw_text_record, unknown8, "unknown8", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known") \
   F(lw_text_record, background, LW_U32, 0, LW_NO_TABLE, "0x00RRGGBB") \
   F(lw_text_record, zero36, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
   F(lw_text_record, top, LW_I16, 0, LW_NO_TABLE, "rectangle") \
   F(lw_text_record, left, LW_I16, 0, LW_NO_TABLE, "rectangle") \
   F(lw_text_record, bottom, LW_I16, 0, LW_NO_TABLE, "rectangle") \
   F(lw_text_record, right, LW_I16, 0, LW_NO_TABLE, "rectangle") \
-  F(lw_text_record, unknown0, LW_U32, 0, LW_NO_TABLE, "the word at offset 0, role not known") \
-  F(lw_text_record, unknown4, LW_U32, 0, LW_NO_TABLE, "the word at offset 4, role not known") \
-  F(lw_text_record, unknown20, LW_U32, 0, LW_NO_TABLE, "the word at offset 20, role not known") \
-  F(lw_text_record, unknown24, LW_U32, 0, LW_NO_TABLE, "the word at offset 24, role not known") \
-  F(lw_text_record, unknown28, LW_U32, 0, LW_NO_TABLE, "the word at offset 28, role not known") \
-  F(lw_text_record, unknown32, LW_U32, 0, LW_NO_TABLE, "the word at offset 32, role not known") \
-  F(lw_text_record, unknown44, LW_U32, 0, LW_NO_TABLE, "the word at offset 44, role not known") \
-  F(lw_text_record, unknown48, LW_U32, 0, LW_NO_TABLE, "the word at offset 48, role not known") \
-  F(lw_text_record, unknown52, LW_U32, 0, LW_NO_TABLE, "the word at offset 52, role not known") \
-  F(lw_text_record, unknown56, LW_U32, 0, LW_NO_TABLE, "the word at offset 56, role not known") \
-  F(lw_text_record, unknown60, LW_U32, 0, LW_NO_TABLE, "the word at offset 60, role not known") \
-  F(lw_text_record, unknown64, LW_U32, 0, LW_NO_TABLE, "the word at offset 64, role not known") \
-  F(lw_text_record, unknown68, LW_U32, 0, LW_NO_TABLE, "the word at offset 68, role not known") \
+  X(lw_text_record, unknown0, "unknown0", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 0, role not known") \
+  X(lw_text_record, unknown4, "unknown4", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 4, role not known") \
+  X(lw_text_record, unknown20, "unknown20", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 20, role not known") \
+  X(lw_text_record, unknown24, "unknown24", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 24, role not known") \
+  X(lw_text_record, unknown28, "unknown28", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 28, role not known") \
+  X(lw_text_record, unknown32, "unknown32", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 32, role not known") \
+  X(lw_text_record, unknown44, "unknown44", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 44, role not known") \
+  X(lw_text_record, unknown48, "unknown48", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 48, role not known") \
+  X(lw_text_record, unknown52, "unknown52", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 52, role not known") \
+  X(lw_text_record, unknown56, "unknown56", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 56, role not known") \
+  X(lw_text_record, unknown60, "unknown60", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 60, role not known") \
+  X(lw_text_record, unknown64, "unknown64", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 64, role not known") \
+  X(lw_text_record, unknown68, "unknown68", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 68, role not known") \
   R(lw_text_record, runs, "its runs")
 
 #define c_heap_FIELDS(F, N, R, E, P, X) \
@@ -952,21 +952,21 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define directory_FIELDS(F, N, R, E, P, X) \
   P(lw_directory, section, 0, "the section") \
-  F(lw_directory, unknown0, LW_U32, 0, LW_NO_TABLE, "the word at offset 0, role not known") \
+  X(lw_directory, unknown0, "unknown0", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 0, role not known") \
   F(lw_directory, version, LW_U32, 0, LW_NO_TABLE, "the format") \
-  F(lw_directory, unknown12, LW_U32, 0, LW_NO_TABLE, "the word at offset 12, role not known") \
-  F(lw_directory, unknown16, LW_U32, 0, LW_NO_TABLE, "the word at offset 16, role not known") \
+  X(lw_directory, unknown12, "unknown12", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 12, role not known") \
+  X(lw_directory, unknown16, "unknown16", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 16, role not known") \
   R(lw_directory, entries, "its entries")
 
 #define directory_entry_FIELDS(F, N, R, E, P, X) \
   F(lw_directory_entry, id, LW_U32, 0, LW_NO_TABLE, "the id of the UCRF section of the member") \
   F(lw_directory_entry, kind, LW_FOURCC, 0, LW_NO_TABLE, "the member's kind") \
   F(lw_directory_entry, version, LW_U32, 0, LW_NO_TABLE, "a version as lw_version.version") \
-  F(lw_directory_entry, unknown12, LW_U32, 0, LW_NO_TABLE, "the word at offset 12, role not known") \
-  F(lw_directory_entry, unknown16, LW_U32, 0, LW_NO_TABLE, "the word at offset 16, role not known") \
-  F(lw_directory_entry, unknown20, LW_U32, 0, LW_NO_TABLE, "the word at offset 20, role not known") \
-  F(lw_directory_entry, unknown24, LW_U32, 0, LW_NO_TABLE, "the word at offset 24, role not known") \
-  F(lw_directory_entry, unknown28, LW_U32, 0, LW_NO_TABLE, "the word at offset 28, role not known") \
+  X(lw_directory_entry, unknown12, "unknown12", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 12, role not known") \
+  X(lw_directory_entry, unknown16, "unknown16", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 16, role not known") \
+  X(lw_directory_entry, unknown20, "unknown20", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 20, role not known") \
+  X(lw_directory_entry, unknown24, "unknown24", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 24, role not known") \
+  X(lw_directory_entry, unknown28, "unknown28", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 28, role not known") \
   F(lw_directory_entry, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page: the member's name")
 
 TABLE(file, lw_file, 16)
@@ -1113,6 +1113,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     BIT(lw_field_flags, LW_FIELD_NULLABLE, "an integer field that holds all ones (LW_NONE, LW_NO_TABLE, LW_NO_FIELD) when it has no value; an LW_ROW field may always hold LW_NONE")
     BIT(lw_field_flags, LW_FIELD_OPEN, "the enumeration in lw_field.values names some of the values the field holds")
     BIT(lw_field_flags, LW_FIELD_SORTED, "the rows are in non-decreasing order of this field, so the rows that hold one value of it are found by bisection")
+    BIT(lw_field_flags, LW_FIELD_ROLE_UNKNOWN, "a field of a stored table whose bytes the library reads and writes back but whose role is not known; lw_coverage does not count it undecoded")
     SENTINEL(LW_NONE, "a row, or a uint32_t that has no value")
     SENTINEL(LW_NO_TABLE, "a table, or a uint16_t that has no value")
     SENTINEL(LW_NO_FIELD, "a field index that has no value")

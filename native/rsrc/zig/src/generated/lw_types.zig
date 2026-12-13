@@ -362,7 +362,9 @@ pub const FieldFlags = packed struct(u16) {
     open: bool = false,
     /// the rows are in non-decreasing order of this field, so the rows that hold one value of it are found by bisection
     sorted: bool = false,
-    _3: u13 = 0,
+    /// a field of a stored table whose bytes the library reads and writes back but whose role is not known; lw_coverage does not count it undecoded
+    role_unknown: bool = false,
+    _4: u12 = 0,
 };
 
 pub const Wrapper = enum(u16) {
