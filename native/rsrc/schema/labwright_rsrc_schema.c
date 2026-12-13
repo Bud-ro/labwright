@@ -293,7 +293,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_node, frame, 0, "the frame that most closely encloses it; for a node with `inside`, it may be a frame of that node's inner diagram") \
   P(lw_node, inside, 0, "the node whose own inner diagram it is part of, or LW_NONE. Being inside one does not hide a node") \
   R(lw_node, terminals, "its terminals, in the order it holds them") \
-  F(lw_node, candidates, LW_U32, 0, LW_NO_TABLE, "sub-VI: how many links of the kind chosen list the call's oids or, where none does, bear the name the call was matched by; above 1, what is LW_NONE") \
+  F(lw_node, candidates, LW_U32, 0, LW_NO_TABLE, "sub-VI: how many links of the kind chosen list the call's oids; above 1, what is LW_NONE") \
   F(lw_node, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "foreign call: the symbol called, platform code page") \
   F(lw_node, path, LW_SPAN, 0, LW_NO_TABLE, "foreign call: the library, as a path body") \
   E(lw_node, path_base, LW_U32, 0, LW_NO_TABLE, "lw_path_base of path") \
@@ -1362,7 +1362,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_carries_basis, LW_CARRIES_CATALOGUE, "nothing in the file says; from what the library knows of the built-in function that produces it")
     VALUE(lw_node_kind, LW_NODE_OTHER, "what it is, is said by its object's class, the row of LW_T_CLASS")
     VALUE(lw_node_kind, LW_NODE_PRIMITIVE, "a built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when it has one form")
-    VALUE(lw_node_kind, LW_NODE_SUB_VI, "a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of its first descendant one lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. Where no link lists them, the one link of those kinds that bears the call's label, which ends in .vi or .vim. A static VI reference labelled with the file's own name, bare or qualified by its owning libraries, names no link")
+    VALUE(lw_node_kind, LW_NODE_SUB_VI, "a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of the first of its descendants that a link of a kind it calls lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. A static VI reference labelled with the file's own name, bare or qualified by its owning libraries, names no link")
     VALUE(lw_node_kind, LW_NODE_STRUCTURE, "what: row of LW_T_STRUCTURE")
     VALUE(lw_node_kind, LW_NODE_CONSTANT, "what: row of LW_T_CONSTANT")
     VALUE(lw_node_kind, LW_NODE_FOREIGN_CALL, "a call into a shared library: see `text` and `path`")

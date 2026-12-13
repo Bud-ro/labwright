@@ -897,7 +897,7 @@ pub const NodeKind = enum(u32) {
     other = 0,
     /// a built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when it has one form
     primitive = 1,
-    /// a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of its first descendant one lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. Where no link lists them, the one link of those kinds that bears the call's label, which ends in .vi or .vim. A static VI reference labelled with the file's own name, bare or qualified by its owning libraries, names no link
+    /// a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of the first of its descendants that a link of a kind it calls lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. A static VI reference labelled with the file's own name, bare or qualified by its owning libraries, names no link
     sub_vi = 2,
     /// what: row of LW_T_STRUCTURE
     structure = 3,
@@ -2973,7 +2973,7 @@ pub const Node = extern struct {
     inside: NodeRow,
     /// its terminals, in the order it holds them
     terminals: refs.Run(Table.terminal, Terminal),
-    /// sub-VI: how many links of the kind chosen list the call's oids or, where none does, bear the name the call was matched by; above 1, what is LW_NONE
+    /// sub-VI: how many links of the kind chosen list the call's oids; above 1, what is LW_NONE
     candidates: u32,
     /// foreign call: the symbol called, platform code page
     text: refs.TextSpan,

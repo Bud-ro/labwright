@@ -54,7 +54,7 @@ pub const pins = [_]Pin{
     .{ .table = "object", .rows = 6153726, .hash = 0x21fcbfe150327d4a },
     .{ .table = "reference", .rows = 3128221, .hash = 0xe068f58ac9a19776 },
     .{ .table = "extent", .rows = 73434495, .hash = 0xb0ce73fd114cd27b },
-    .{ .table = "node", .rows = 295515, .hash = 0xf85c3ce4259d7f43 },
+    .{ .table = "node", .rows = 295515, .hash = 0x5690ec086cf63cc9 },
     .{ .table = "terminal", .rows = 1659376, .hash = 0xc492fe845c42c578 },
     .{ .table = "wire", .rows = 481261, .hash = 0x3cce48c761eba861 },
     .{ .table = "wire_end", .rows = 1013886, .hash = 0x933721d18dc2dd36 },
@@ -88,5 +88,5 @@ pub const pins = [_]Pin{
     .{ .table = "primitive", .rows = 257, .hash = 0x6b4e0bc578b53693 },
     .{ .table = "primitive_terminal", .rows = 1717, .hash = 0xe83bf5affc56f502 },
     .{ .table = "rule", .rows = 27, .hash = 0x437d9892c319c588 },
-    .{ .table = "enum", .rows = 574, .hash = 0x843603edd780c206 },
+    .{ .table = "enum", .rows = 574, .hash = 0x14ca73f41e0c38c6 },
 };

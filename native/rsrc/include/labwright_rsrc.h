@@ -1882,11 +1882,9 @@ typedef enum lw_node_kind : uint32_t {
   LW_NODE_SUB_VI,         /* a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is
                              one of the LIbd section whose offsets words (parts of slot LW_LINK_SLOT_OFFSETS,
                              LW_LINK_SLOT_LEGACY_OFFSETS or LW_LINK_SLOT_HEAP_API_OFFSETS) list the oid of the
-                             call, else of the first of its descendants that one lists: of those, the one of
-                             kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference
-                             and DyOM for a class method call, else of kind IUVI. Where no link lists them, it
-                             is the one link of those kinds that bears the call's label, which ends in .vi or
-                             .vim: DyOM by a text part, the others by the last part of a name. A static VI
+                             call, else of the first of its descendants that a link of a kind it calls lists:
+                             of those, the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed
+                             static VI reference and DyOM for a class method call, else of kind IUVI. A static VI
                              reference labelled with the file's own name, bare or qualified by its owning libraries,
                              names no link */
   LW_NODE_STRUCTURE,      /* what: row of LW_T_STRUCTURE */
@@ -1919,8 +1917,8 @@ typedef struct lw_node {
                                diagram proper. Being inside one does not hide a node */
   lw_terminal_row terminals_first; /* in the order the node holds them */
   uint32_t terminals_count;
-  uint32_t candidates;      /* sub-VI: how many links of the kind chosen list the call's oids or, where none
-                               does, bear the name the call was matched by; above 1, `what` is LW_NONE */
+  uint32_t candidates;      /* sub-VI: how many links of the kind chosen list the call's oids; above 1, `what`
+                               is LW_NONE */
   lw_span text;             /* foreign call: the symbol called */
   lw_span path;             /* foreign call: the library, as a path body */
   lw_path_base path_base;   /* how `path` is rooted */
