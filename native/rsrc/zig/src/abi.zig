@@ -17,6 +17,8 @@ fn status(e: anyerror) Status {
         error.TooLarge => .too_large,
         error.NotRsrc => .not_rsrc,
         error.NoFileInside => .no_file_inside,
+        error.Truncated => .truncated,
+        error.Damaged => .damaged,
         else => .not_rsrc,
     };
 }
@@ -39,8 +41,8 @@ fn mut(doc: *const Doc) *Doc {
 }
 
 pub export fn lw_parse(bytes: ?[*]const u8, len: usize, out: ?**Doc) callconv(.c) Status {
-    const dst = out orelse return .not_rsrc;
-    const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .not_rsrc)[0..len];
+    const dst = out orelse return .bad_argument;
+    const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .bad_argument)[0..len];
     dst.* = parse.parseFile(src) catch |e| return status(e);
     return .ok;
 }
@@ -105,11 +107,11 @@ pub export fn lw_find(doc: ?*const Doc, table: u16, key: u64) callconv(.c) u32 {
 }
 
 pub export fn lw_open(doc: ?*const Doc, section: u32, inner: ?**Doc) callconv(.c) Status {
-    const d = doc orelse return .not_rsrc;
-    const dst = inner orelse return .not_rsrc;
+    const d = doc orelse return .bad_argument;
+    const dst = inner orelse return .bad_argument;
     const all = d.get(.section);
-    if (section >= all.len or all[section].body_table != Table.file.id()) return .not_rsrc;
-    dst.* = d.inner(all[section].body) orelse return .not_rsrc;
+    if (section >= all.len or all[section].body_table != Table.file.id()) return .bad_argument;
+    dst.* = d.inner(all[section].body) orelse return .bad_argument;
     return .ok;
 }
 
@@ -122,7 +124,7 @@ pub export fn lw_release(doc: ?*const Doc) callconv(.c) void {
 }
 
 pub export fn lw_emit(doc: ?*const Doc, form: emit.Form, out: ?[*]u8, cap: usize, len: ?*usize) callconv(.c) Status {
-    const d = doc orelse return .not_rsrc;
+    const d = doc orelse return .bad_argument;
     var p = emit.plan(d, form) catch |e| return status(e);
     defer p.deinit();
     const total: usize = @intCast(p.total);

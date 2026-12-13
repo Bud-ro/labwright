@@ -66,7 +66,12 @@ typedef enum lw_status {
   LW_OUT_OF_MEMORY,
   LW_BUFFER_TOO_SMALL,  /* lw_emit: *len holds the size needed */
   LW_INVALID_EDIT,      /* lw_edit_commit: the new tables do not describe a file; see lw_refusal */
-  LW_NO_FILE_INSIDE     /* the bytes are a PNG that carries no RSRC file */
+  LW_NO_FILE_INSIDE,    /* the bytes are a PNG that carries no RSRC file */
+  LW_TRUNCATED,         /* the bytes begin as an RSRC file, or a PNG, but end before the end it gives itself */
+  LW_DAMAGED,           /* the bytes begin as an RSRC file, or a PNG that carries one, but what follows does not
+                           hold together: an offset or count that points where nothing can be, a checksum that
+                           does not match */
+  LW_BAD_ARGUMENT       /* a null pointer where one is needed; lw_open: a section that holds no file */
 } lw_status;
 
 /* A run of bytes in the document's pool. */
@@ -102,7 +107,8 @@ LW_API const uint8_t *lw_pool(const lw_doc *doc, size_t *len);
 LW_API uint32_t lw_find(const lw_doc *doc, uint16_t table, uint64_t key);
 
 /* The document inside a section that holds a whole file (an Express VI instance, a library
- * member): a section whose body_table is LW_T_FILE. `section` is a row of LW_T_SECTION. The
+ * member): a section whose body_table is LW_T_FILE. `section` is a row of LW_T_SECTION; any other
+ * section is LW_BAD_ARGUMENT. The
  * inner document is owned by the outer one and needs no release of its own; a caller that
  * wants it to outlive the outer one retains it and releases it like any other. */
 LW_API lw_status lw_open(const lw_doc *doc, uint32_t section, lw_doc **inner);

@@ -11,7 +11,7 @@ const Doc = doc_file.Doc;
 const Table = rows.Table;
 const gpa = doc_file.gpa;
 
-pub const Error = error{ NotRsrc, TooLarge, OutOfMemory };
+pub const Error = error{ NotRsrc, Truncated, Damaged, TooLarge, OutOfMemory };
 pub const FileError = Error || error{NoFileInside};
 
 pub const magic = "RSRC\r\n";
@@ -108,17 +108,19 @@ pub fn parseImage(image: []const u8, wrapper: rows.Wrapper, depth: u32) Error!*D
 }
 
 fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: rows.Wrapper, depth: u32) Error!void {
-    if (image.len < header_len or !std.mem.eql(u8, image[0..magic.len], magic)) return error.NotRsrc;
+    if (!std.mem.startsWith(u8, image, magic)) return error.NotRsrc;
+    if (image.len < header_len) return error.Truncated;
     if (image.len > std.math.maxInt(u32)) return error.TooLarge;
-    if (be32(image, header.data_offset) != data_offset) return error.NotRsrc;
+    if (be32(image, header.data_offset) != data_offset) return error.Damaged;
     const info_offset: u64 = be32(image, header.info_offset);
     const info_size: u64 = be32(image, header.info_size);
-    if (info_offset < data_offset or info_offset + info_size > image.len or info_size < info.entries) return error.NotRsrc;
+    if (info_offset < data_offset or info_size < info.entries) return error.Damaged;
+    if (info_offset + info_size > image.len) return error.Truncated;
     const area = image[@intCast(info_offset)..@intCast(info_offset + info_size)];
-    if (be32(area, info.block_list_rel) != info.block_list) return error.NotRsrc;
+    if (be32(area, info.block_list_rel) != info.block_list) return error.Damaged;
     const block_count: u64 = @as(u64, be32(area, info.block_list)) + 1;
     const descriptors_at: u64 = info.entries + block_count * block_entry.size;
-    if (descriptors_at > area.len) return error.NotRsrc;
+    if (descriptors_at > area.len) return error.Damaged;
 
     try b.file.append(gpa, .{ .kind = be32(image, header.kind), .creator = be32(image, header.creator), .format = be16(image, header.format), .wrapper = @backingInt(wrapper) });
 
@@ -126,13 +128,13 @@ fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: rows.Wrappe
     var section_count: u64 = 0;
     for (0..@intCast(block_count)) |block| {
         const entry = info.entries + block * block_entry.size;
-        if (@as(u64, info.block_list) + be32(area, entry + block_entry.desc_rel) != at) return error.NotRsrc;
+        if (@as(u64, info.block_list) + be32(area, entry + block_entry.desc_rel) != at) return error.Damaged;
         const n = @as(u64, be32(area, entry + block_entry.count_minus1)) + 1;
         at += n * descriptor.size;
-        if (at > area.len) return error.NotRsrc;
+        if (at > area.len) return error.Damaged;
         section_count += n;
     }
-    if (be32(area, info.name_table_rel) != at) return error.NotRsrc;
+    if (be32(area, info.name_table_rel) != at) return error.Damaged;
     const names = area[@intCast(at)..];
 
     const tags = try gpa.alloc(u32, @intCast(block_count));
@@ -141,7 +143,7 @@ fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: rows.Wrappe
     const sorted_tags = try gpa.dupe(u32, tags);
     defer gpa.free(sorted_tags);
     std.mem.sort(u32, sorted_tags, {}, std.sort.asc(u32));
-    for (sorted_tags[1..], sorted_tags[0 .. sorted_tags.len - 1]) |next, prev| if (next == prev) return error.NotRsrc;
+    for (sorted_tags[1..], sorted_tags[0 .. sorted_tags.len - 1]) |next, prev| if (next == prev) return error.Damaged;
 
     const descs = try gpa.alloc(Descriptor, @intCast(section_count));
     defer gpa.free(descs);
@@ -155,9 +157,9 @@ fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: rows.Wrappe
             const d = area[first + k * descriptor.size ..][0..descriptor.size];
             const sec_rel = be32(d, descriptor.sec_rel);
             const pos: u64 = data_offset + @as(u64, sec_rel);
-            if (pos + word > info_offset) return error.NotRsrc;
+            if (pos + word > info_offset) return error.Damaged;
             const stored_len = be32(image, @intCast(pos));
-            if (pos + word + stored_len > info_offset) return error.NotRsrc;
+            if (pos + word + stored_len > info_offset) return error.Damaged;
             descs[row] = .{ .row = row, .sec_rel = sec_rel, .stored_at = @intCast(pos + word), .stored_len = stored_len, .name_offset = be32(d, descriptor.name_offset) };
             b.section.appendAssumeCapacity(.{ .tag = tags[block], .id = @bitCast(be32(d, descriptor.id)), .name = .empty, .data_order = 0, .name_order = rows.none, .compressed = 0, .body_table = 0, .body = 0 });
             if (be32(d, descriptor.word8) != 0) try b.deviate(.descriptor_word8, .section, row, d[descriptor.word8..][0..word]);
@@ -200,11 +202,11 @@ fn layData(b: *Builder, image: []const u8, descs: []Descriptor, info_offset: u32
     if (order.len == 0 and info_offset != data_offset) try b.deviate(.data_lead, .file, 0, image[data_offset..info_offset]);
     for (order, 0..) |r, k| {
         const d = descs[r];
-        if (data_offset + d.sec_rel < cursor) return error.NotRsrc;
+        if (data_offset + d.sec_rel < cursor) return error.Damaged;
         b.section.items[r].data_order = @intCast(k);
         const end = d.stored_at + d.stored_len;
         const next = if (k + 1 < order.len) data_offset + descs[order[k + 1]].sec_rel else info_offset;
-        if (next < end) return error.NotRsrc;
+        if (next < end) return error.Damaged;
         const gap = image[end..next];
         if (gap.len != padLen(end) or std.mem.indexOfNone(u8, gap, &.{0}) != null) try b.deviate(.section_gap, .section, r, gap);
         cursor = next;
@@ -222,14 +224,14 @@ fn layNames(b: *Builder, names: []const u8, descs: []Descriptor) Error!void {
     }.less);
     var at: usize = 0;
     for (named.items, 0..) |r, k| {
-        if (descs[r].name_offset != at or at >= names.len) return error.NotRsrc;
+        if (descs[r].name_offset != at or at >= names.len) return error.Damaged;
         const len = names[at];
-        if (at + 1 + len > names.len) return error.NotRsrc;
+        if (at + 1 + len > names.len) return error.Damaged;
         b.section.items[r].name = try b.bytes(names[at + 1 ..][0..len]);
         b.section.items[r].name_order = @intCast(k);
         at += 1 + len;
     }
-    if (at != names.len) return error.NotRsrc;
+    if (at != names.len) return error.Damaged;
 }
 
 fn readBody(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, depth: u32, inflated_total: *u64) Error!void {
@@ -282,7 +284,7 @@ fn nested(b: *Builder, body: []const u8, row: u32, depth: u32) Error!bool {
     if (depth >= max_depth) return false;
     const inner = parseImage(body, .none, depth + 1) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
-        error.NotRsrc, error.TooLarge => return false,
+        error.NotRsrc, error.Truncated, error.Damaged, error.TooLarge => return false,
     };
     b.inners.append(gpa, inner) catch {
         inner.release();

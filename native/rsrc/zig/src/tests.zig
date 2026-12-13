@@ -380,7 +380,7 @@ test "a section that holds a whole image is a nested document" {
     const d = try expectRoundTrip(outer);
     defer d.release();
     var nested: *Doc = undefined;
-    try testing.expectEqual(rows.Status.not_rsrc, abi.lw_open(d, 0, &nested));
+    try testing.expectEqual(rows.Status.bad_argument, abi.lw_open(d, 0, &nested));
     try testing.expectEqual(rows.Status.ok, abi.lw_open(d, 1, &nested));
     try testing.expectEqualStrings("inner", nested.bytesOf(nested.get(.@"opaque")[0].bytes));
 }
@@ -407,7 +407,7 @@ test "a PNG carries the image in its niVI chunk" {
     try testing.expectEqualSlices(u8, image, back);
     out.items[out.items.len - 20] ^= 1;
     var none: *Doc = undefined;
-    try testing.expectEqual(rows.Status.not_rsrc, abi.lw_parse(out.items.ptr, out.items.len, &none));
+    try testing.expectEqual(rows.Status.damaged, abi.lw_parse(out.items.ptr, out.items.len, &none));
 }
 
 test "an edit shares the tables it does not replace and refuses tables that describe no file" {
@@ -654,9 +654,10 @@ test "the enumerations are read with no document, and every field's enumeration 
 
 test "bytes that are not an image are refused" {
     var d: *Doc = undefined;
-    for ([_][]const u8{ "", "RSRC\r\n", "not a file at all, not at all, no" }) |bytes| {
+    for ([_][]const u8{ "", "RSRC\r", "not a file at all, not at all, no" }) |bytes| {
         try testing.expectEqual(rows.Status.not_rsrc, abi.lw_parse(bytes.ptr, bytes.len, &d));
     }
+    try testing.expectEqual(rows.Status.truncated, abi.lw_parse(parse.magic.ptr, parse.magic.len, &d));
     try testing.expectEqual(rows.Status.no_file_inside, abi.lw_parse(png.signature.ptr, png.signature.len, &d));
 }
 

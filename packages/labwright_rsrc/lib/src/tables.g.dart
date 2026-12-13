@@ -31,7 +31,16 @@ enum LwStatus {
   invalidEdit(5),
 
   /// The bytes are a PNG that carries no RSRC file.
-  noFileInside(6);
+  noFileInside(6),
+
+  /// The bytes begin as an RSRC file, or a PNG, but end before the end it gives itself.
+  truncated(7),
+
+  /// The bytes begin as an RSRC file, or a PNG that carries one, but what follows does not hold together: an offset or count that points where nothing can be, a checksum that does not match.
+  damaged(8),
+
+  /// A null pointer where one is needed; lw_open: a section that holds no file.
+  badArgument(9);
 
   const LwStatus(this.value);
   final int value;

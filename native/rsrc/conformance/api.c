@@ -402,7 +402,9 @@ static void nested_document(void) {
   buf outer = build((image){out_s, 2, NULL, {0, 0, 32}, NULL, 0, 0, 0});
   lw_doc *d = round_trip(outer);
   lw_doc *nested = NULL;
-  EXPECT(lw_open(d, 0, &nested) == LW_NOT_RSRC);
+  EXPECT(lw_open(d, 0, &nested) == LW_BAD_ARGUMENT);
+  EXPECT(lw_open(d, 2, &nested) == LW_BAD_ARGUMENT);
+  EXPECT(lw_open(NULL, 1, &nested) == LW_BAD_ARGUMENT);
   EXPECT(lw_open(d, 1, &nested) == LW_OK);
   uint32_t n = 0;
   size_t pool_len = 0;
@@ -443,8 +445,9 @@ static void png_wrapper(void) {
   EXPECT(len == img.len && memcmp(back, img.p, len) == 0);
   free(back);
   lw_release(d);
+  EXPECT(lw_parse(png.p, png.len - 13, &d) == LW_TRUNCATED);
   png.p[png.len - 20] ^= 1;
-  EXPECT(lw_parse(png.p, png.len, &d) == LW_NOT_RSRC);
+  EXPECT(lw_parse(png.p, png.len, &d) == LW_DAMAGED);
   EXPECT(lw_parse(sig, sizeof sig, &d) == LW_NO_FILE_INSIDE);
   free(png.p);
   free(img.p);
@@ -679,8 +682,20 @@ static void catalogue(void) {
 
 static void refused(void) {
   lw_doc *d = NULL;
-  static const char *inputs[] = {"", "RSRC\r\n", "not a file at all, not at all, no"};
+  static const char *inputs[] = {"", "RSRC\r", "not a file at all, not at all, no"};
   for (int i = 0; i < 3; i++) EXPECT(lw_parse((const uint8_t *)inputs[i], strlen(inputs[i]), &d) == LW_NOT_RSRC);
+  EXPECT(lw_parse((const uint8_t *)"RSRC\r\n", 6, &d) == LW_TRUNCATED);
+  EXPECT(lw_parse((const uint8_t *)"RSRC\r\n", 6, NULL) == LW_BAD_ARGUMENT);
+  EXPECT(lw_parse(NULL, 6, &d) == LW_BAD_ARGUMENT);
+  section s[] = {{"STRG", 0, NULL, (const uint8_t *)"cut", 3}};
+  buf img = build((image){s, 1, NULL, {0, 0, 32}, NULL, 0, 0, 0});
+  EXPECT(lw_parse(img.p, img.len - 1, &d) == LW_TRUNCATED);
+  EXPECT(lw_parse(img.p, img.len / 2, &d) == LW_TRUNCATED);
+  set_be32(img.p + 24, DATA_OFFSET + 1);
+  EXPECT(lw_parse(img.p, img.len, &d) == LW_DAMAGED);
+  size_t len = 0;
+  EXPECT(lw_emit(NULL, LW_EMIT_INFLATED, NULL, 0, &len) == LW_BAD_ARGUMENT);
+  free(img.p);
 }
 
 static uint16_t field_of(uint16_t table, const char *name) {
