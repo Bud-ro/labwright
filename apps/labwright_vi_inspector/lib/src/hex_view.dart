@@ -189,7 +189,7 @@ class _BlockHexViewState extends State<BlockHexView> {
       length: length,
       depth: depth,
       color: _tableColor(table),
-      title: '${'  ' * depth}${info.rowType} #$row',
+      title: '${'  ' * depth}${info.name} #$row',
       detail: '${info.doc}\n$detail',
     );
   }
@@ -236,7 +236,7 @@ class _BlockHexViewState extends State<BlockHexView> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        Text(info.rowType, style: const TextStyle(fontWeight: FontWeight.bold)),
+        Text(info.name, style: const TextStyle(fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
         Text(
           info.doc,

@@ -48,7 +48,7 @@ void main() {
   test('every table is described with its fields as the library states them', () {
     final sections = lwDescribeTable(LwTable.sections);
     expect(
-      (sections.name, sections.rowType, sections.layer, sections.rowSize),
+      (sections.tableName, sections.name, sections.layer, sections.rowSize),
       ('section', 'lw_section', LwLayer.stored, LwSectionRows.rowSize),
     );
     expect(sections.fields.map((f) => f.name), [

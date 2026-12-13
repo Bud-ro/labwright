@@ -218,10 +218,10 @@ final class LwFieldInfo {
 }
 
 final class LwTableInfo {
-  const LwTableInfo._(this.table, this.name, this.rowType, this.doc, this.rowSize, this.layer, this.fields);
+  const LwTableInfo._(this.table, this.tableName, this.name, this.doc, this.rowSize, this.layer, this.fields);
   final LwTable table;
+  final String tableName;
   final String name;
-  final String rowType;
   final String doc;
   final int rowSize;
   final LwLayer layer;
