@@ -1108,7 +1108,7 @@ extension type const LwWireKnown(int bits) {
 
 /// The values of `lw_route_fidelity`.
 enum LwRouteFidelity {
-  /// No segments: only the ends are known.
+  /// No segments: only the ends are known, whether the file holds no route or one the library did not place. The geometry of the terminals of files saved by LabVIEW 8.0 to 8.5 is not yet decoded.
   none(0),
 
   /// Placed from one end; the far end was not checked.
@@ -1299,10 +1299,10 @@ extension type const LwDrawFlags(int bits) {
   /// A terminal drawn as a glyph on a structure's border.
   static const glyph = LwDrawFlags(32);
 
-  /// One of the rectangles an array shell wraps its elements in; `rect` is that rectangle.
+  /// One of the rectangles an array shell wraps its elements in; `rect` is that rectangle. The object of an array's element is drawn once, on one cell: cell k lies k element sizes on from it inside the shell; which cell it is, is not yet decoded.
   static const shellWrap = LwDrawFlags(64);
 
-  /// A label of a panel.
+  /// A label of a panel, drawn by a row of LW_PART_WHOLE; a diagram label's text is a row of LW_PART_TEXT.
   static const label = LwDrawFlags(128);
   bool has(LwDrawFlags flag) => bits & flag.bits != 0;
   LwDrawFlags operator |(LwDrawFlags other) => LwDrawFlags(bits | other.bits);
@@ -6360,7 +6360,7 @@ extension type const LwRecord._((LwRecordRows, int) _r) {
   /// Bits. Values: [LwRecordForm].
   LwRecordForm get form => LwRecordForm(_r.$1.form(_r.$2));
 
-  /// By shape.
+  /// By shape. The bytes of an LW_RECORD_BYTES record are undecoded when its id has no row of LW_T_ATTRIBUTE or one of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER.
   int get value => _r.$1.value(_r.$2);
 
   /// By shape.
@@ -11219,7 +11219,7 @@ extension type const LwObject._((LwObjectRows, int) _r) {
   /// Bottom edge.
   int get bottom => _r.$1.bottom(_r.$2);
 
-  /// 1 when the bounds are known.
+  /// 1 when the file records bounds for it; they may be empty, as a wire's are.
   bool get hasBounds => _r.$1.hasBounds(_r.$2);
 
   /// How many objects enclose it.
@@ -11470,7 +11470,7 @@ extension type const LwNode._((LwNodeRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.frames[at];
   }
 
-  /// The node whose own inner diagram it is part of, or LW_NONE. Rows of [LwNodeRows].
+  /// The node whose own inner diagram it is part of, or LW_NONE. Being inside one does not hide a node. Rows of [LwNodeRows].
   int get inside => _r.$1.inside(_r.$2);
   LwNode? get insideRow {
     final at = _r.$1.inside(_r.$2);
@@ -12209,7 +12209,7 @@ extension type const LwStructure._((LwStructureRows, int) _r) {
   LwFrame framesAt(int i) => _r.$1.document!.frames[framesFirst + i];
   Iterable<LwFrame> get frames => Iterable.generate(framesCount, framesAt);
 
-  /// The frame the diagram shows, or LW_NONE. Rows of [LwFrameRows].
+  /// The frame the diagram shows, or LW_NONE; a flat sequence shows all its frames, whatever this names. Whether an object is drawn, its lw_draw rows alone say. Rows of [LwFrameRows].
   int get shown => _r.$1.shown(_r.$2);
   LwFrame? get shownRow {
     final at = _r.$1.shown(_r.$2);
@@ -12487,7 +12487,7 @@ extension type const LwConstant._((LwConstantRows, int) _r) {
   /// Values: [LwConstantKind].
   LwConstantKind get kind => LwConstantKind.of(_r.$1.kind(_r.$2));
 
-  /// 1 when read by its type, 0 when the reading is a guess.
+  /// 1 when read by its type; 0 when not read by its type: the type is missing or one the typed reader does not read.
   bool get byType => _r.$1.byType(_r.$2);
 
   /// Zero.
@@ -12902,7 +12902,7 @@ extension type const LwLinkName._((LwLinkNameRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.links[at];
   }
 
-  /// The name, outermost first; none when the link has no name. Rows of [LwTextRows].
+  /// The name, outermost first; none when the link has no name. Of a link of kind DyOM, the name of the class, or none; the method's name is the LW_LINK_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node that calls it. Rows of [LwTextRows].
   int get textsFirst => _r.$1.textsFirst(_r.$2);
   int get textsCount => _r.$1.textsCount(_r.$2);
   LwText textsAt(int i) => _r.$1.document!.texts[textsFirst + i];
@@ -13305,7 +13305,7 @@ extension type const LwCoverage._((LwCoverageRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.sections[at];
   }
 
-  /// The length of its body, inflated.
+  /// The length of its body, inflated; for a section that holds a file, the length of that file's LW_EMIT_INFLATED emission.
   int get bytes => _r.$1.bytes(_r.$2);
 
   /// How many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER. For a section that holds a file, the sum of the inner document's rows, at most `bytes`.

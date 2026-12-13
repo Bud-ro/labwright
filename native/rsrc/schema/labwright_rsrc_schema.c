@@ -160,7 +160,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_record, id, LW_U16, 0, LW_NO_TABLE, "the 10-bit id: page in bits 8-9. Its row of LW_T_ATTRIBUTE, if any, has the key (space << 16) | id, the space being the lw_id_space of its shape and form; an LW_RECORD_OBJECT's id is in none of them")                \
   E(lw_record, shape, LW_U8, 0, LW_NO_TABLE, "lw_record_shape")                              \
   E(lw_record, form, LW_U8, 0, LW_NO_TABLE, "lw_record_form bits")                           \
-  X(lw_record, value, "value", LW_U32, 0, LW_NO_TABLE, NULL, 0, "shape", CASES(record_value_cases), "by shape")                                    \
+  X(lw_record, value, "value", LW_U32, 0, LW_NO_TABLE, NULL, 0, "shape", CASES(record_value_cases), "by shape. The bytes of an LW_RECORD_BYTES record are undecoded when its id has no row of LW_T_ATTRIBUTE or one of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER")                                    \
   F(lw_record, extent, LW_U32, 0, LW_NO_TABLE, "by shape")
 
 #define item_FIELDS(F, N, R, E, P, X)                                                                  \
@@ -258,7 +258,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   N(lw_object, bounds[1], "top", LW_I32, 0, LW_NO_TABLE, "top edge")                         \
   N(lw_object, bounds[2], "right", LW_I32, 0, LW_NO_TABLE, "right edge")                     \
   N(lw_object, bounds[3], "bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge")                   \
-  F(lw_object, has_bounds, LW_BOOL, 0, LW_NO_TABLE, "1 when the bounds are known")            \
+  F(lw_object, has_bounds, LW_BOOL, 0, LW_NO_TABLE, "1 when the file records bounds for it; they may be empty, as a wire's are")            \
   F(lw_object, depth, LW_U16, 0, LW_NO_TABLE, "how many objects enclose it")                 \
   X(lw_object, carries, "carries", LW_U8, 0, LW_NO_TABLE, NULL, 0, "carries_basis", CASES(carries_cases), "the kind of data it holds or shows: a key of LW_T_TYPE_CODE when carries_basis says how it is known, else 0") \
   E(lw_object, carries_basis, LW_U8, 0, LW_NO_TABLE, "lw_carries_basis: how `carries` is known") \
@@ -291,7 +291,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   X(lw_node, what, "what", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, "kind", CASES(node_what_cases), "by kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL, LW_T_TERMINAL or LW_T_IMAGE; LW_NONE when none") \
   F(lw_node, variant, LW_U32, 0, LW_NO_TABLE, "by kind: for a primitive, the word that selects which of its forms is drawn, 0 when it has one form; for a border node, lw_border_kind") \
   P(lw_node, frame, 0, "the frame that most closely encloses it; for a node with `inside`, it may be a frame of that node's inner diagram") \
-  P(lw_node, inside, 0, "the node whose own inner diagram it is part of, or LW_NONE") \
+  P(lw_node, inside, 0, "the node whose own inner diagram it is part of, or LW_NONE. Being inside one does not hide a node") \
   R(lw_node, terminals, "its terminals, in the order it holds them") \
   F(lw_node, candidates, LW_U32, 0, LW_NO_TABLE, "sub-VI: how many links of the kind chosen list the call's oids or, where none does, bear the name the call was matched by; above 1, what is LW_NONE") \
   F(lw_node, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "foreign call: the symbol called, platform code page") \
@@ -381,7 +381,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_structure, object, SORTED, "the object") \
   E(lw_structure, kind, LW_U32, 0, LW_NO_TABLE, "lw_structure_kind") \
   R(lw_structure, frames, "its frames in order") \
-  P(lw_structure, shown, 0, "the frame the diagram shows, or LW_NONE") \
+  P(lw_structure, shown, 0, "the frame the diagram shows, or LW_NONE; a flat sequence shows all its frames, whatever this names. Whether an object is drawn, its lw_draw rows alone say") \
   P(lw_structure, default_frame, 0, "the frame taken when no case matches, or LW_NONE") \
   F(lw_structure, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "what its selector label shows, platform code page; empty when it has none") \
   F(lw_structure, label_short, LW_U32, 0, LW_NO_TABLE, "that label packed in a number, as lw_object.short_text; else 0")
@@ -407,7 +407,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_constant, object, 0, "the constant node's object, which has no bounds while exactly one of its children has; for the k-th member of a cluster with an object, the object that the k-th reference of the member list (0x55) of its first cluster display (class 0x53) names; LW_NONE for an element of an array and for a member of a cluster that has no object") \
   P(lw_constant, type, 0, "its type, or LW_NONE") \
   E(lw_constant, kind, LW_U8, 0, LW_NO_TABLE, "lw_constant_kind") \
-  F(lw_constant, by_type, LW_BOOL, 0, LW_NO_TABLE, "1 when read by its type, 0 when the reading is a guess") \
+  F(lw_constant, by_type, LW_BOOL, 0, LW_NO_TABLE, "1 when read by its type; 0 when not read by its type: the type is missing or one the typed reader does not read") \
   F(lw_constant, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
   F(lw_constant, first_shown, LW_U32, 0, LW_NO_TABLE, "for an array: the index of the element its display starts at, the arrayElementValue attribute in the array index group of its array object; 0 when none") \
   F(lw_constant, integer, LW_I64, 0, LW_NO_TABLE, "an integer or boolean value") \
@@ -457,7 +457,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define link_name_FIELDS(F, N, R, E, P, X) \
   P(lw_link_name, link, 1, "the link") \
-  R(lw_link_name, texts, "the name, outermost first; none when the link has no name")
+  R(lw_link_name, texts, "the name, outermost first; none when the link has no name. Of a link of kind DyOM, the name of the class, or none; the method's name is the LW_LINK_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node that calls it")
 
 #define link_path_FIELDS(F, N, R, E, P, X) \
   P(lw_link_path, link, SORTED, "the link") \
@@ -499,7 +499,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define coverage_FIELDS(F, N, R, E, P, X) \
   P(lw_coverage, section, 0, "the section") \
-  F(lw_coverage, bytes, LW_U32, 0, LW_NO_TABLE, "the length of its body, inflated") \
+  F(lw_coverage, bytes, LW_U32, 0, LW_NO_TABLE, "the length of its body, inflated; for a section that holds a file, the length of that file's LW_EMIT_INFLATED emission") \
   F(lw_coverage, undecoded, LW_U32, 0, LW_NO_TABLE, "how many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER. For a section that holds a file, the sum of the inner document's rows, at most `bytes`") \
   F(lw_coverage, stored_at, LW_U32, 0, LW_NO_TABLE, "where its stored bytes start in the bytes lw_parse was given, after the length word; 0 for a document an edit made") \
   F(lw_coverage, stored_len, LW_U32, 0, LW_NO_TABLE, "how many stored bytes it has; 0 for a document an edit made")
@@ -1393,7 +1393,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     BIT(lw_wire_known, LW_WIRE_TYPE, "")
     BIT(lw_wire_known, LW_WIRE_DIMENSIONS, "")
     BIT(lw_wire_known, LW_WIRE_ENDS_DISAGREE, "its ends have types that name different classes or different shapes, so `type` is one reading among several")
-    VALUE(lw_route_fidelity, LW_ROUTE_NONE, "no segments: only the ends are known")
+    VALUE(lw_route_fidelity, LW_ROUTE_NONE, "no segments: only the ends are known, whether the file holds no route or one the library did not place. The geometry of the terminals of files saved by LabVIEW 8.0 to 8.5 is not yet decoded")
     VALUE(lw_route_fidelity, LW_ROUTE_WALKED, "placed from one end; the far end was not checked")
     VALUE(lw_route_fidelity, LW_ROUTE_CLOSED, "placed, and it arrives at the far end")
     VALUE(lw_route_fidelity, LW_ROUTE_STUB, "the file gives no usable route; the segments are short legs drawn at the ends")
@@ -1449,8 +1449,8 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     BIT(lw_draw_flags, LW_DRAW_CENTRE_DOT, "a tunnel drawn with a centre dot")
     BIT(lw_draw_flags, LW_DRAW_WIRE_TERMINAL, "a border terminal drawn as the square a visible wire attaches to")
     BIT(lw_draw_flags, LW_DRAW_GLYPH, "a terminal drawn as a glyph on a structure's border")
-    BIT(lw_draw_flags, LW_DRAW_SHELL_WRAP, "one of the rectangles an array shell wraps its elements in; `rect` is that rectangle")
-    BIT(lw_draw_flags, LW_DRAW_LABEL, "a label of a panel")
+    BIT(lw_draw_flags, LW_DRAW_SHELL_WRAP, "one of the rectangles an array shell wraps its elements in; `rect` is that rectangle. The object of an array's element is drawn once, on one cell: cell k lies k element sizes on from it inside the shell; which cell it is, is not yet decoded")
+    BIT(lw_draw_flags, LW_DRAW_LABEL, "a label of a panel, drawn by a row of LW_PART_WHOLE; a diagram label's text is a row of LW_PART_TEXT")
     VALUE(lw_draw_part, LW_PART_WHOLE, "everything of the object not drawn by another row of it")
     VALUE(lw_draw_part, LW_PART_BACKING, "the filled box behind a label's text")
     VALUE(lw_draw_part, LW_PART_TEXT, "a label's or caption's text. A diagram label with no text of its own under a constant (an ancestor with a row of LW_T_CONSTANT) shows the nearest such constant's value")

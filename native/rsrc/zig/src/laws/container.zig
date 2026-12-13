@@ -114,6 +114,22 @@ fn holdersPlacedFirst(ctx: *Ctx) void {
     }
 }
 
+fn coverageOfFilesEmitted(ctx: *Ctx) void {
+    const sections = ctx.rows(.section);
+    for (ctx.rows(.coverage), 0..) |x, i| {
+        const s = x.section.get(sections) orelse continue;
+        if (s.body_table != .file) continue;
+        const inner = law.open(ctx.doc.?, x.section) orelse continue;
+        defer inner.release();
+        const image = inner.emit(ctx.worker.gpa, .inflated) catch |e| switch (e) {
+            error.OutOfMemory => law.oom(),
+            error.TooLarge, error.Damaged => continue,
+        };
+        defer ctx.worker.gpa.free(image);
+        if (image.len != x.bytes) ctx.fail(.coverage, i, "{d} bytes, its file emits {d}", .{ x.bytes, image.len });
+    }
+}
+
 fn faultsByReason(ctx: *Ctx) void {
     for (ctx.rows(.fault)) |f| ctx.count(f.reason, 1);
 }
@@ -300,6 +316,7 @@ pub const laws = [_]law.Law{
     } },
     .{ .name = "extents_place_rows", .statement = "every stored row has an extent; a field extent names a table whose fields are placed, and one of a field of bytes holds exactly those bytes of the inflated emission", .needs = &.{ .extent, .file }, .reads_layer = .stored, .check = extentsPlaceRows },
     .{ .name = "holders_placed_first", .statement = "of the row extents of one range, none comes after one of a table whose rows it holds through a rows field, at any remove", .needs = &.{.extent}, .check = holdersPlacedFirst },
+    .{ .name = "coverage_of_files_emitted", .statement = "the bytes of the coverage of a section that holds a file are the length of that file's inflated emission", .needs = &.{ .coverage, .section }, .check = coverageOfFilesEmitted },
     .{ .name = "number_values_end_their_rows", .statement = "the value of a number record holding bytes is the last `extent` bytes of its row's extent, big-endian; the records so held equal the pinned count", .needs = &.{ .extent, .record }, .check = numberValuesEndTheirRows, .pins = &.{
         .{ .key = "1", .count = 24692558 },
     } },

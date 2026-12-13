@@ -204,7 +204,8 @@ pub const Doc = opaque {
 
     /// The file the stored tables describe, as `lw_emit` writes it. `error.TooLarge` when it would
     /// pass 4 GiB; `error.Damaged` when the stored tables do not describe a file, which no document
-    /// that `parse` or an edit gives has.
+    /// that `parse` or an edit gives has. The bytes are allocated with `gpa` and belong to the
+    /// caller, who frees them with `gpa.free`.
     pub fn emit(d: *const Doc, gpa: std.mem.Allocator, form: EmitForm) EmitError![]u8 {
         var p = try emit_file.plan(d.of(), form);
         defer p.deinit();

@@ -968,7 +968,7 @@ pub const WireKnown = packed struct(u8) {
 };
 
 pub const RouteFidelity = enum(u8) {
-    /// no segments: only the ends are known
+    /// no segments: only the ends are known, whether the file holds no route or one the library did not place. The geometry of the terminals of files saved by LabVIEW 8.0 to 8.5 is not yet decoded
     none = 0,
     /// placed from one end; the far end was not checked
     walked = 1,
@@ -1090,9 +1090,9 @@ pub const DrawFlags = packed struct(u32) {
     wire_terminal: bool = false,
     /// a terminal drawn as a glyph on a structure's border
     glyph: bool = false,
-    /// one of the rectangles an array shell wraps its elements in; `rect` is that rectangle
+    /// one of the rectangles an array shell wraps its elements in; `rect` is that rectangle. The object of an array's element is drawn once, on one cell: cell k lies k element sizes on from it inside the shell; which cell it is, is not yet decoded
     shell_wrap: bool = false,
-    /// a label of a panel
+    /// a label of a panel, drawn by a row of LW_PART_WHOLE; a diagram label's text is a row of LW_PART_TEXT
     label: bool = false,
     _8: u24 = 0,
 };
@@ -1563,7 +1563,7 @@ pub const Record = extern struct {
     shape: RecordShape,
     /// lw_record_form bits
     form: RecordForm,
-    /// by shape
+    /// by shape. The bytes of an LW_RECORD_BYTES record are undecoded when its id has no row of LW_T_ATTRIBUTE or one of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER
     value: u32,
     /// by shape
     extent: u32,
@@ -2863,7 +2863,7 @@ pub const Object = extern struct {
     right: i32,
     /// bottom edge
     bottom: i32,
-    /// 1 when the bounds are known
+    /// 1 when the file records bounds for it; they may be empty, as a wire's are
     has_bounds: refs.Flag(u16),
     /// how many objects enclose it
     depth: u16,
@@ -2969,7 +2969,7 @@ pub const Node = extern struct {
     variant: u32,
     /// the frame that most closely encloses it; for a node with `inside`, it may be a frame of that node's inner diagram
     frame: FrameRow,
-    /// the node whose own inner diagram it is part of, or LW_NONE
+    /// the node whose own inner diagram it is part of, or LW_NONE. Being inside one does not hide a node
     inside: NodeRow,
     /// its terminals, in the order it holds them
     terminals: refs.Run(Table.terminal, Terminal),
@@ -3196,7 +3196,7 @@ pub const Structure = extern struct {
     kind: StructureKind,
     /// its frames in order
     frames: refs.Run(Table.frame, Frame),
-    /// the frame the diagram shows, or LW_NONE
+    /// the frame the diagram shows, or LW_NONE; a flat sequence shows all its frames, whatever this names. Whether an object is drawn, its lw_draw rows alone say
     shown: FrameRow,
     /// the frame taken when no case matches, or LW_NONE
     default_frame: FrameRow,
@@ -3254,7 +3254,7 @@ pub const Constant = extern struct {
     type: TypeRow,
     /// lw_constant_kind
     kind: ConstantKind,
-    /// 1 when read by its type, 0 when the reading is a guess
+    /// 1 when read by its type; 0 when not read by its type: the type is missing or one the typed reader does not read
     by_type: refs.Flag(u8),
     /// zero
     reserved: u16,
@@ -3376,7 +3376,7 @@ pub const DerivedText = extern struct {
 pub const LinkName = extern struct {
     /// the link
     link: LinkRow,
-    /// the name, outermost first; none when the link has no name
+    /// the name, outermost first; none when the link has no name. Of a link of kind DyOM, the name of the class, or none; the method's name is the LW_LINK_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node that calls it
     texts: refs.Run(Table.text, Text),
 
     pub const header_name = "lw_link_name";
@@ -3498,7 +3498,7 @@ pub const Utf8Text = extern struct {
 pub const Coverage = extern struct {
     /// the section
     section: SectionRow,
-    /// the length of its body, inflated
+    /// the length of its body, inflated; for a section that holds a file, the length of that file's LW_EMIT_INFLATED emission
     bytes: u32,
     /// how many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER. For a section that holds a file, the sum of the inner document's rows, at most `bytes`
     undecoded: u32,

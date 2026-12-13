@@ -265,7 +265,8 @@ typedef struct lw_case {
 } lw_case;
 
 /* Every pointer the description gives (names, docs, fields, cases) is static: valid for the life
- * of the process. */
+ * of the process. A member that is an array is described as one field per element, each named for
+ * what it holds: lw_object.bounds as left, top, right and bottom. */
 typedef struct lw_field {
   const char *name;
   const char *doc;
@@ -596,7 +597,8 @@ typedef struct lw_record {
                              its shape and form; an LW_RECORD_OBJECT's id is in none of them */
   lw_record_shape shape;
   lw_record_form form;
-  uint32_t value;         /* by shape */
+  uint32_t value;         /* by shape. The bytes of an LW_RECORD_BYTES record are undecoded when its id has no
+                             row of LW_T_ATTRIBUTE or one of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER */
   uint32_t extent;        /* by shape */
 } lw_record;
 
@@ -1789,7 +1791,7 @@ typedef struct lw_object {
                              relative to the top left of the label whose attachment reference (0x28a) names
                              it, which these do not apply; it has no lw_draw row of its own, the label's
                              LW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied */
-  uint16_t has_bounds;
+  uint16_t has_bounds;    /* 1 when the file records bounds for it; they may be empty, as a wire's are */
   uint16_t depth;         /* how many objects enclose it */
   uint8_t carries;        /* key of LW_T_TYPE_CODE: the kind of data it holds or shows, when carries_basis is
                              not LW_CARRIES_UNKNOWN; else 0, which is no key */
@@ -1817,11 +1819,13 @@ typedef struct lw_reference {
 /* Where one stored row lies in the file lw_emit writes in the LW_EMIT_INFLATED form, and where
  * single fields of it lie. Rows are in file order, a row before its fields. Every stored row of
  * the document has at least one extent of its own (field LW_NO_FIELD), which covers all that is
- * written for it, the length words and padding of its parts included.
+ * written for it, the length words and padding of its parts included; a row that writes nothing, as a
+ * code region or a number block of no bytes, has an extent of length 0.
  *
  * A field extent covers the field's own bytes and nothing else: a text without the length before
- * it, the bytes of an LW_RECORD_BYTES record (its `value` field) without the record's head. A
- * field that has no bytes of its own, or none at all, has no extent. Two fields with bytes have none
+ * it, the bytes of an LW_RECORD_BYTES record (its `value` field) without the record's head, which
+ * lw_coverage counts undecoded when the record's id has no row of LW_T_ATTRIBUTE or one of value
+ * kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER. A field that has no bytes of its own, or none at all, has no extent. Two fields with bytes have none
  * either: lw_font.name, whose bytes follow the font entries of their table, outside the font's row
  * extent, and the value of an LW_RECORD_NUMBER record, which is the last `extent` bytes of the
  * record's row extent, big-endian. A field extent lies inside its
@@ -1849,7 +1853,9 @@ typedef struct lw_reference {
  * image that is a multiple of 4; the info area starts where the last section's padding ends. When
  * lw_section.compressed is 0 the stored bytes are the body. When it is 1 they are a big-endian u32,
  * the length of the body inflated, then a zlib stream (RFC 1950) that inflates to the body; that
- * word, the stream and the padding after them are not in the LW_EMIT_INFLATED form. Which of the
+ * word, the stream and the padding after them are not in the LW_EMIT_INFLATED form. Byte k of a
+ * section's body is byte `at` + 4 + k of the emission, `at` that of the section's row extent; a byte
+ * of a compressed section has no stored position of its own. Which of the
  * two a section is, lw_section.compressed says: the stored bytes are not to be sniffed. A document
  * lw_open gives was parsed from its section's inflated body. */
 typedef struct lw_extent {
@@ -1899,7 +1905,7 @@ typedef struct lw_node {
   lw_frame_row frame;       /* the frame that most closely encloses it; for a node with `inside`, it may
                                be a frame of that node's inner diagram */
   lw_node_row inside;       /* the node whose own inner diagram it is part of; LW_NONE for a node of the
-                               diagram proper */
+                               diagram proper. Being inside one does not hide a node */
   lw_terminal_row terminals_first; /* in the order the node holds them */
   uint32_t terminals_count;
   uint32_t candidates;      /* sub-VI: how many links of the kind chosen list the call's oids or, where none
@@ -1988,7 +1994,9 @@ typedef enum lw_wire_known : uint8_t {
 /* How the route in the file was placed. A placed route that lies wholly under drawn nodes keeps its
  * fidelity, and its segments are then only the stub legs that show beside those nodes, or none. */
 typedef enum lw_route_fidelity : uint8_t {
-  LW_ROUTE_NONE,            /* no segments: only the ends are known */
+  LW_ROUTE_NONE,            /* no segments: only the ends are known, whether the file holds no route or one the
+                               library did not place. The geometry of the terminals of files saved by LabVIEW
+                               8.0 to 8.5 is not yet decoded */
   LW_ROUTE_WALKED,          /* placed from one end; the far end was not checked */
   LW_ROUTE_CLOSED,          /* placed, and it arrives at the far end */
   LW_ROUTE_STUB             /* the file gives no usable route; the segments are short legs drawn at the ends */
@@ -2090,7 +2098,8 @@ typedef struct lw_structure {
   lw_structure_kind kind;
   lw_frame_row frames_first; /* in order */
   uint32_t frames_count;
-  lw_frame_row shown;       /* the frame the diagram shows, or LW_NONE */
+  lw_frame_row shown;       /* the frame the diagram shows, or LW_NONE; a flat sequence shows all its frames,
+                               whatever this names. Whether an object is drawn, its lw_draw rows alone say */
   lw_frame_row default_frame; /* the frame taken when no case matches, or LW_NONE */
   lw_span label;            /* text: what its selector label shows; empty when it has none */
   uint32_t label_short;     /* that label when the file packs it in a number, as lw_object.short_text; else 0 */
@@ -2158,7 +2167,8 @@ typedef struct lw_constant {
                                no object */
   lw_type_row type;         /* LW_NONE when read without a type */
   lw_constant_kind kind;
-  uint8_t by_type;          /* 1 when read by its type; 0 when its type was missing and the reading is a guess */
+  uint8_t by_type;          /* 1 when read by its type; 0 when not read by its type: the type is missing or one
+                               the typed reader does not read */
   uint16_t reserved;
   uint32_t first_shown;     /* for an array: the index of the element its display starts at */
   int64_t integer;
@@ -2211,15 +2221,20 @@ typedef enum lw_draw_flags : uint32_t {
   LW_DRAW_CENTRE_DOT = 8,   /* a tunnel drawn with a centre dot */
   LW_DRAW_WIRE_TERMINAL = 16, /* a border terminal drawn as the square a visible wire attaches to */
   LW_DRAW_GLYPH = 32,       /* a terminal drawn as a glyph on a structure's border */
-  LW_DRAW_SHELL_WRAP = 64,  /* one of the rectangles an array shell wraps its elements in; `rect` is that rectangle */
-  LW_DRAW_LABEL = 128       /* a label of a panel */
+  LW_DRAW_SHELL_WRAP = 64,  /* one of the rectangles an array shell wraps its elements in; `rect` is that rectangle.
+                               The object of an array's element is drawn once, on one cell: cell k lies k element
+                               sizes on from it inside the shell; which cell it is, is not yet decoded */
+  LW_DRAW_LABEL = 128       /* a label of a panel, drawn by a row of LW_PART_WHOLE; a diagram label's text is a
+                               row of LW_PART_TEXT */
 } lw_draw_flags;
 
 /* What one dependency is called: its first qualified name. One row per link, in link order, so row i
  * names link i. Key: link. */
 typedef struct lw_link_name {
   lw_link_row link;
-  lw_text_row texts_first;  /* the name, outermost first; none when the link has no name */
+  lw_text_row texts_first;  /* the name, outermost first; none when the link has no name. Of a link of kind DyOM,
+                               the name of the class, or none; the method's name is the LW_LINK_TEXT part of
+                               slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node that calls it */
   uint32_t texts_count;
 } lw_link_name;
 
@@ -2318,7 +2333,8 @@ typedef struct lw_utf8_text {
 /* How much of one section the library understands. One row per section, in section order. */
 typedef struct lw_coverage {
   lw_section_row section;
-  uint32_t bytes;           /* the length of its body, inflated */
+  uint32_t bytes;           /* the length of its body, inflated; for a section that holds a file, the length
+                               of that file's LW_EMIT_INFLATED emission */
   uint32_t undecoded;       /* how many of those the library stores without understanding: fields of type
                                LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of
                                LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER. For
@@ -2388,7 +2404,8 @@ typedef struct lw_text_run {
 } lw_text_run;
 
 /* What a viewer shows, in the order to paint it, for each diagram and each panel. An object
- * with no row is not drawn. A viewer that paints the rows in order needs no ordering of its own. */
+ * with no row is not drawn: the parts of a pane's part list (0xe1), its scroll bars among them, have
+ * no row, and some lie outside the pane. A viewer that paints the rows in order needs no ordering of its own. */
 typedef enum lw_draw_part : uint32_t {
   LW_PART_WHOLE,            /* everything of the object not drawn by another row of it */
   LW_PART_BACKING,          /* the filled box behind a label's text */
