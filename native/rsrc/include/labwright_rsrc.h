@@ -1996,7 +1996,8 @@ typedef struct lw_wire {
   lw_frame_row frame;       /* the frame that most closely encloses it */
   lw_node_row inside;       /* the node whose own inner diagram it is part of, or LW_NONE */
   uint32_t net;             /* a number shared by the wires that carry one value: wires joined through tunnels
-                               and wires that meet at a point or on a terminal */
+                               and wires that meet at a point or on a terminal, but not through a terminal with
+                               LW_TERMINAL_AUTO_INDEX, nor at a point on one */
   lw_type_row net_type;     /* what flows through the net, taken from any wire of it that says,
                                else from the end that drives one of its wires, else from any end; LW_NONE when
                                nothing says */

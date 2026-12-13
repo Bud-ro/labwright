@@ -194,6 +194,22 @@ fn attachmentArrowsFromLabels(ctx: *Ctx) void {
     }
 }
 
+fn indexingSplitsNets(ctx: *Ctx) void {
+    const t = ctx.rows(.terminal);
+    const w = ctx.rows(.wire);
+    var indexing: std.AutoHashMapUnmanaged(u32, u32) = .empty;
+    defer indexing.deinit(ctx.worker.gpa);
+    for (t, 0..) |a, i| {
+        if (a.flags.auto_index and a.wire != .none and a.border != .none) indexing.put(ctx.worker.gpa, law.num(a.border), @intCast(i)) catch law.oom();
+    }
+    for (t, 0..) |b, k| {
+        if (b.border == .none or b.wire == .none) continue;
+        const i = indexing.get(law.num(b.border)) orelse continue;
+        const a = t[i];
+        if (b.wire != a.wire and a.wire.at(w).net == b.wire.at(w).net) ctx.fail(.terminal, k, "on the border of indexing terminal {d}, in the net of its wire", .{i});
+    }
+}
+
 fn structureFramesOwned(ctx: *Ctx) void {
     const f = ctx.rows(.frame);
     var owned: usize = 0;
@@ -893,6 +909,7 @@ pub const laws = [_]law.Law{
     .{ .name = "attachment_arrows_from_labels", .statement = "an attachment arrow (diagram class 0x177) that a diagram label's attachment reference (0x28a) names and that names a bounded object (0x289) lies, at the bounds it records added to the label's top left, where it touches the label and that object; the arrows so linked equal the pinned count", .needs = &.{ .object, .record, .heap, .reference }, .check = attachmentArrowsFromLabels, .pins = &.{
         .{ .key = "1", .count = 1601 },
     } },
+    .{ .name = "indexing_splits_nets", .statement = "the wires on the terminals of a border that has an indexing terminal (LW_TERMINAL_AUTO_INDEX) and on that terminal are in different nets", .needs = &.{ .terminal, .wire }, .check = indexingSplitsNets },
     .{ .name = "structure_frames_owned", .statement = "the frames are the structures' runs, each naming its structure and place, then the top frames; a structure shows and defaults to frames of its own", .needs = &.{ .structure, .frame }, .check = structureFramesOwned },
     .{ .name = "top_frames_are_diagrams", .statement = "every diagram root has one top frame, a frame object whose parent is that root", .needs = &.{ .frame, .object }, .check = topFramesAreDiagrams },
     .{ .name = "case_frames_reachable", .statement = "every frame of a case structure with selector values has values or is the default", .needs = &.{ .structure, .frame }, .check = caseFramesReachable },

@@ -11886,7 +11886,7 @@ extension type const LwWire._((LwWireRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.nodes[at];
   }
 
-  /// A number shared by the wires that carry one value: wires joined through tunnels and wires that meet at a point or on a terminal.
+  /// A number shared by the wires that carry one value: wires joined through tunnels and wires that meet at a point or on a terminal, but not through a terminal with LW_TERMINAL_AUTO_INDEX, nor at a point on one.
   int get net => _r.$1.net(_r.$2);
 
   /// What flows through the net, taken from any wire of it that says, else from the end that drives one of its wires, else from any end; LW_NONE when nothing says. Rows of [LwTypeRows].

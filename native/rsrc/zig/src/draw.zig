@@ -507,7 +507,7 @@ fn rectOf(r: ?Rect) [4]i32 {
     return .{ x.left, x.top, x.right, x.bottom };
 }
 
-pub fn build(c: *const Ctx, x: *const attach.Index, k: *const constants.Out, w: *wires.Out) error{OutOfMemory}![]rows.Draw {
+pub fn build(c: *const Ctx, x: *const attach.Index, k: *const constants.Out, w: *wires.Out, terminals: []const rows.Terminal) error{OutOfMemory}![]rows.Draw {
     const n = c.objects.len;
     const buf = try gpa.alloc(bool, 4 * n);
     defer gpa.free(buf);
@@ -528,7 +528,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, k: *const constants.Out, w: 
         if (v.*) s.keep[wire.object] = true;
     }
     patchAnchors(&s, w);
-    try nets.join(c, x, w, visible);
+    try nets.join(c, x, w, visible, terminals);
     try borders(&s, visible);
     const panel = buf[3 * n .. 4 * n];
     for (0..n) |ri| {

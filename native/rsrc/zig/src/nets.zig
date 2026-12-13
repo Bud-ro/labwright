@@ -5,6 +5,7 @@ const graph = @import("graph.zig");
 const attach = @import("attach.zig");
 const wires = @import("wires.zig");
 const carrier = @import("carrier.zig");
+const terminal_flags = @import("nodes.zig").Flags;
 const Ctx = graph.Ctx;
 const gpa = doc_file.gpa;
 const none = rows.none;
@@ -39,12 +40,15 @@ const Sets = struct {
     }
 };
 
+const Indexing = struct { space: u32, box: graph.Rect };
+
 const Joiner = struct {
     sets: *Sets,
     owner: *std.AutoHashMapUnmanaged(Key, u32),
     space: u32,
     hidden: bool,
     wire: u32,
+    indexing: []const Indexing,
 
     fn meet(j: *const Joiner, meeting: Meeting, v: [4]i32) error{OutOfMemory}!void {
         const entry = try j.owner.getOrPut(gpa, .{ .space = j.space, .hidden = j.hidden, .meeting = meeting, .v = v });
@@ -52,6 +56,7 @@ const Joiner = struct {
     }
 
     fn point(j: *const Joiner, p: anytype) error{OutOfMemory}!void {
+        for (j.indexing) |t| if (t.space == j.space and p.x >= t.box.left and p.x <= t.box.right and p.y >= t.box.top and p.y <= t.box.bottom) return;
         try j.meet(.point, .{ p.x, p.y, 0, 0 });
     }
 };
@@ -66,7 +71,7 @@ fn routeMeetings(j: *const Joiner, path: wires.Path, nodes: []const wires.PathNo
     }
 }
 
-pub fn join(c: *const Ctx, x: *const attach.Index, w: *wires.Out, visible: []const bool) error{OutOfMemory}!void {
+pub fn join(c: *const Ctx, x: *const attach.Index, w: *wires.Out, visible: []const bool, terminals: []const rows.Terminal) error{OutOfMemory}!void {
     const n = w.wires.items.len;
     if (n == 0) return;
     const scratch = try gpa.alloc(u32, 2 * n);
@@ -75,11 +80,19 @@ pub fn join(c: *const Ctx, x: *const attach.Index, w: *wires.Out, visible: []con
     for (sets.parent, 0..) |*p, i| p.* = @intCast(i);
     var owner: std.AutoHashMapUnmanaged(Key, u32) = .empty;
     defer owner.deinit(gpa);
+    var indexing: std.ArrayList(Indexing) = .empty;
+    defer indexing.deinit(gpa);
+    for (w.wires.items, visible) |wire, shown| {
+        for (w.ends.items[wire.ends_first..][0..wire.ends_count]) |e| {
+            if (e.object == none or e.terminal == none or terminals[e.terminal].flags & terminal_flags.auto_index == 0) continue;
+            if (x.attachRect(e.object)) |box| try indexing.append(gpa, .{ .space = if (shown) c.range_of[wire.object] else wire.frame, .box = box });
+        }
+    }
     for (w.wires.items, w.paths.items, visible, 0..) |wire, path, shown, i| {
-        const j: Joiner = .{ .sets = &sets, .owner = &owner, .space = if (shown) c.range_of[wire.object] else wire.frame, .hidden = !shown, .wire = @intCast(i) };
+        const j: Joiner = .{ .sets = &sets, .owner = &owner, .space = if (shown) c.range_of[wire.object] else wire.frame, .hidden = !shown, .wire = @intCast(i), .indexing = indexing.items };
         try routeMeetings(&j, path, w.nodes.items);
         for (w.ends.items[wire.ends_first..][0..wire.ends_count]) |e| {
-            if (e.object == none) continue;
+            if (e.object == none or (e.terminal != none and terminals[e.terminal].flags & terminal_flags.auto_index != 0)) continue;
             const box = x.attachRect(e.object) orelse continue;
             if (box.positive()) try j.meet(.box, .{ box.left, box.top, box.right, box.bottom });
         }

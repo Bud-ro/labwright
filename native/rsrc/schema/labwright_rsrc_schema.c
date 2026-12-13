@@ -337,7 +337,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_wire, type, 0, "what flows, taken from its ends, the source first, each end's object typed as lw_terminal.type is; LW_NONE when no end has a type that fits the wire") \
   P(lw_wire, frame, 0, "the frame that most closely encloses it") \
   P(lw_wire, inside, 0, "the node whose own inner diagram it is part of, or LW_NONE") \
-  F(lw_wire, net, LW_U32, 0, LW_NO_TABLE, "a number shared by the wires that carry one value: wires joined through tunnels and wires that meet at a point or on a terminal") \
+  F(lw_wire, net, LW_U32, 0, LW_NO_TABLE, "a number shared by the wires that carry one value: wires joined through tunnels and wires that meet at a point or on a terminal, but not through a terminal with LW_TERMINAL_AUTO_INDEX, nor at a point on one") \
   P(lw_wire, net_type, 0, "what flows through the net, taken from any wire of it that says, else from the end that drives one of its wires, else from any end; LW_NONE when nothing says") \
   F(lw_wire, net_carries, LW_CODE, 0, LW_T_TYPE_CODE, "the kind of data in the net when no type row says, as lw_object.carries of the terminal that drives it; 0 when unknown") \
   N(lw_wire, net_reserved[0], "net_reserved0", LW_U8, 0, LW_NO_TABLE, "zero") \

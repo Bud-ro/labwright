@@ -237,7 +237,7 @@ fn wireUp(ctx: *const graph.Ctx, x: *const attach.Index, s: *const structures.Ou
             p.rows[p.control_of[d]].diagram_terminal = @intCast(row);
         }
     }
-    out.graph.blocks[6] = try Block.fromSlice(rows.Draw, try draw.build(ctx, x, k, &w));
+    out.graph.blocks[6] = try Block.fromSlice(rows.Draw, try draw.build(ctx, x, k, &w, n.terminals.items));
     out.graph.blocks[2] = try block(rows.Wire, w.wires.items);
     out.graph.blocks[3] = try block(rows.WireEnd, w.ends.items);
     out.graph.blocks[4] = try block(rows.WireSegment, w.segments.items);
