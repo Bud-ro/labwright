@@ -1118,11 +1118,11 @@ pub const ObjectFlags = packed struct(u32) {
     _4: u7 = 0,
     label_no_backing: bool = false,
     _12: u2 = 0,
-    /// a terminal that takes its wire's value
+    /// a terminal that takes its wire's value, unless the part that draws it has bit 0x1 (lw_terminal.part_flags): the 85 of the 5,402 terminals with this bit that have it, all unwired, give theirs
     input: bool = false,
     /// a terminal that takes its wire's value
     sink: bool = false,
-    /// on Build Array: inputs are joined; on a loop condition: stop if true; on a Bundle or Unbundle By Name node (class 0x63), set on Unbundle By Name, as the directions of its terminals show: one sink where set, one source and the rest sinks where clear, in 10,593 of 10,618 where set and 5,425 of 5,516 where clear
+    /// on Build Array: inputs are joined; on a loop condition: stop if true; on a Bundle or Unbundle By Name node (class 0x63), set on Unbundle By Name, as the directions of its terminals show: one sink where set, one source and the rest sinks where clear, in 10,598 of 10,618 where set and 5,425 of 5,516 where clear
     concatenate: bool = false,
     _17: u3 = 0,
     tunnel_centre_dot: u2 = 0,
@@ -3030,7 +3030,7 @@ pub const Terminal = extern struct {
     stands_for: ObjectRow,
     /// its object's type, else that of the part that draws it (its first child); LW_NONE when neither records one
     type: TypeRow,
-    /// lw_direction: a sink by its objFlags or an indicator; a source for a control, a constant, or bit 0x1 of part_flags; a sink when part_flags is not 0; a source when the one end of its wire not a sink; else unknown
+    /// lw_direction: a sink for an indicator or by LW_OBJECT_SINK; a source for a control or by bit 0x1 of part_flags; a sink by LW_OBJECT_INPUT; a source for a constant; a sink when part_flags is not 0; a source when the one end of its wire not a sink; else unknown
     direction: Direction,
     /// lw_terminal_role
     role: TerminalRole,

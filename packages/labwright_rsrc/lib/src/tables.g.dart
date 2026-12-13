@@ -1337,13 +1337,13 @@ extension type const LwObjectFlags(int bits) {
   static const labelHidden = LwObjectFlags(8);
   static const labelNoBacking = LwObjectFlags(2048);
 
-  /// A terminal that takes its wire's value.
+  /// A terminal that takes its wire's value, unless the part that draws it has bit 0x1 (lw_terminal.part_flags): the 85 of the 5,402 terminals with this bit that have it, all unwired, give theirs.
   static const input = LwObjectFlags(16384);
 
   /// A terminal that takes its wire's value.
   static const sink = LwObjectFlags(32768);
 
-  /// On Build Array: inputs are joined; on a loop condition: stop if true; on a Bundle or Unbundle By Name node (class 0x63), set on Unbundle By Name, as the directions of its terminals show: one sink where set, one source and the rest sinks where clear, in 10,593 of 10,618 where set and 5,425 of 5,516 where clear.
+  /// On Build Array: inputs are joined; on a loop condition: stop if true; on a Bundle or Unbundle By Name node (class 0x63), set on Unbundle By Name, as the directions of its terminals show: one sink where set, one source and the rest sinks where clear, in 10,598 of 10,618 where set and 5,425 of 5,516 where clear.
   static const concatenate = LwObjectFlags(65536);
   static const tunnelCentreDot = LwObjectFlags(3145728);
   static const convertLegacy = LwObjectFlags(4194304);
@@ -11680,7 +11680,7 @@ extension type const LwTerminal._((LwTerminalRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.types[at];
   }
 
-  /// A sink by its objFlags or an indicator; a source for a control, a constant, or bit 0x1 of part_flags; a sink when part_flags is not 0; a source when the one end of its wire not a sink; else unknown. Values: [LwDirection].
+  /// A sink for an indicator or by LW_OBJECT_SINK; a source for a control or by bit 0x1 of part_flags; a sink by LW_OBJECT_INPUT; a source for a constant; a sink when part_flags is not 0; a source when the one end of its wire not a sink; else unknown. Values: [LwDirection].
   LwDirection get direction => LwDirection.values[_r.$1.direction(_r.$2)];
 
   /// Values: [LwTerminalRole].

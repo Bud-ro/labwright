@@ -1742,12 +1742,14 @@ typedef enum lw_object_flags : uint32_t {
                                              named "error out", and clear where it takes it */
   LW_OBJECT_LABEL_HIDDEN = 0x8,
   LW_OBJECT_LABEL_NO_BACKING = 0x800,
-  LW_OBJECT_INPUT = 0x4000,               /* a terminal that takes its wire's value */
+  LW_OBJECT_INPUT = 0x4000,               /* a terminal that takes its wire's value, unless the part that draws
+                                             it has bit 0x1 (lw_terminal.part_flags): the 85 of the 5,402
+                                             terminals with this bit that have it, all unwired, give theirs */
   LW_OBJECT_SINK = 0x8000,                /* a terminal that takes its wire's value */
   LW_OBJECT_CONCATENATE = 0x10000,        /* on Build Array: inputs are joined; on a loop condition: stop if true;
                                              on a Bundle or Unbundle By Name node (class 0x63), set on Unbundle By
                                              Name, as the directions of its terminals show: one sink where set, one
-                                             source and the rest sinks where clear, in 10,593 of 10,618 where set and 5,425 of 5,516 where clear */
+                                             source and the rest sinks where clear, in 10,598 of 10,618 where set and 5,425 of 5,516 where clear */
   LW_OBJECT_TUNNEL_CENTRE_DOT = 0x300000,
   LW_OBJECT_CONVERT_LEGACY = 0x400000,
   LW_OBJECT_GLYPH_HIDDEN = 0x800000,      /* a terminal drawn without its glyph */
@@ -1962,12 +1964,13 @@ typedef struct lw_terminal {
   lw_object_row stands_for; /* the object its dcoRef names, or LW_NONE */
   lw_type_row type;         /* its object's type, else that of the part that draws it (its first child); LW_NONE
                                when neither records one */
-  lw_direction direction;   /* whether it produces or consumes the wire's value: a sink when its objFlags say
-                               (LW_OBJECT_SINK, LW_OBJECT_INPUT) or it stands for an indicator; else a source
-                               when it stands for a control, is a constant's or has bit LW_OBJECT_INDICATOR of
-                               part_flags; else a sink when part_flags is not 0; else a source when it is the
-                               one end of its wire that is not a sink; else LW_DIRECTION_UNKNOWN. The reading
-                               of part_flags is what the corpus shows, not what the file states */
+  lw_direction direction;   /* whether it produces or consumes the wire's value: a sink when it stands for an
+                               indicator or its objFlags hold LW_OBJECT_SINK; else a source when it stands for
+                               a control or has bit LW_OBJECT_INDICATOR of part_flags; else a sink when its
+                               objFlags hold LW_OBJECT_INPUT; else a source when it is a constant's; else a sink
+                               when part_flags is not 0; else a source when it is the one end of its wire that
+                               is not a sink; else LW_DIRECTION_UNKNOWN. The reading of part_flags is what the
+                               corpus shows, not what the file states */
   lw_terminal_role role;
   lw_terminal_flags flags;
   uint8_t reserved;

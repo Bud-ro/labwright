@@ -307,7 +307,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_terminal, wire, 0, "the wire attached to it, or LW_NONE") \
   P(lw_terminal, stands_for, 0, "the object its dcoRef names, or LW_NONE") \
   P(lw_terminal, type, 0, "its object's type, else that of the part that draws it (its first child); LW_NONE when neither records one") \
-  E(lw_terminal, direction, LW_U8, 0, LW_NO_TABLE, "lw_direction: a sink by its objFlags or an indicator; a source for a control, a constant, or bit 0x1 of part_flags; a sink when part_flags is not 0; a source when the one end of its wire not a sink; else unknown") \
+  E(lw_terminal, direction, LW_U8, 0, LW_NO_TABLE, "lw_direction: a sink for an indicator or by LW_OBJECT_SINK; a source for a control or by bit 0x1 of part_flags; a sink by LW_OBJECT_INPUT; a source for a constant; a sink when part_flags is not 0; a source when the one end of its wire not a sink; else unknown") \
   E(lw_terminal, role, LW_U8, 0, LW_NO_TABLE, "lw_terminal_role") \
   E(lw_terminal, flags, LW_U8, 0, LW_NO_TABLE, "lw_terminal_flags") \
   F(lw_terminal, reserved, LW_U8, 0, LW_NO_TABLE, "zero") \
@@ -1460,9 +1460,9 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     BIT(lw_object_flags, LW_OBJECT_INDICATOR, "a control that shows a value and does not take one; on the part that draws a terminal, observed set where the terminal gives its wire's value")
     BIT(lw_object_flags, LW_OBJECT_LABEL_HIDDEN, "")
     BIT(lw_object_flags, LW_OBJECT_LABEL_NO_BACKING, "")
-    BIT(lw_object_flags, LW_OBJECT_INPUT, "a terminal that takes its wire's value")
+    BIT(lw_object_flags, LW_OBJECT_INPUT, "a terminal that takes its wire's value, unless the part that draws it has bit 0x1 (lw_terminal.part_flags): the 85 of the 5,402 terminals with this bit that have it, all unwired, give theirs")
     BIT(lw_object_flags, LW_OBJECT_SINK, "a terminal that takes its wire's value")
-    BIT(lw_object_flags, LW_OBJECT_CONCATENATE, "on Build Array: inputs are joined; on a loop condition: stop if true; on a Bundle or Unbundle By Name node (class 0x63), set on Unbundle By Name, as the directions of its terminals show: one sink where set, one source and the rest sinks where clear, in 10,593 of 10,618 where set and 5,425 of 5,516 where clear")
+    BIT(lw_object_flags, LW_OBJECT_CONCATENATE, "on Build Array: inputs are joined; on a loop condition: stop if true; on a Bundle or Unbundle By Name node (class 0x63), set on Unbundle By Name, as the directions of its terminals show: one sink where set, one source and the rest sinks where clear, in 10,598 of 10,618 where set and 5,425 of 5,516 where clear")
     BIT(lw_object_flags, LW_OBJECT_TUNNEL_CENTRE_DOT, "")
     BIT(lw_object_flags, LW_OBJECT_CONVERT_LEGACY, "")
     BIT(lw_object_flags, LW_OBJECT_GLYPH_HIDDEN, "a terminal drawn without its glyph")

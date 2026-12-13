@@ -788,7 +788,7 @@ pub const laws = [_]law.Law{
     .{ .name = "indexing_splits_nets", .statement = "the wires on the terminals of a border that has an indexing terminal (LW_TERMINAL_AUTO_INDEX) and on that terminal are in different nets", .needs = &.{ .terminal, .wire }, .check = indexingSplitsNets },
     .{ .name = "by_name_directions", .statement = "a Bundle or Unbundle By Name node (class 0x63) whose objFlags bit 0x10000 is set has exactly one sink, and one whose bit is clear exactly one source and the rest sinks; the nodes that do not, by that bit (1 when set), equal the pinned table", .needs = &.{ .node, .object, .terminal }, .check = byNameDirections, .pins = &.{
         .{ .key = "0", .count = 91 },
-        .{ .key = "1", .count = 25 },
+        .{ .key = "1", .count = 20 },
     } },
     .{ .name = "structure_frames_owned", .statement = "the frames are the structures' runs, each naming its structure and place, then the top frames; a structure shows and defaults to frames of its own", .needs = &.{ .structure, .frame }, .check = structureFramesOwned },
     .{ .name = "top_frames_are_diagrams", .statement = "every diagram root has one top frame, a frame object whose parent is that root", .needs = &.{ .frame, .object }, .check = topFramesAreDiagrams },

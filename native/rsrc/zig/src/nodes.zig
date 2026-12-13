@@ -74,7 +74,6 @@ fn isStaticReference(code: u16) bool {
     return code == class.static_vi_reference or code == class.strict_static_vi_reference;
 }
 
-
 pub fn roleOf(code: u16) ?Role {
     return switch (code) {
         class.loop_tunnel, class.case_tunnel, class.disable_tunnel, class.in_place_tunnel => .tunnel,
@@ -224,11 +223,13 @@ pub fn isSink(c: *const Ctx, e: u32) bool {
 
 pub fn directionOf(c: *const Ctx, e: u32, constant: bool) Direction {
     if (panelIndicator(c, e)) |ind| return if (ind) .sink else .source;
-    if (isSink(c, e)) return .sink;
-    if (constant) return .source;
+    const flags = c.objects[e].flags;
+    if (flags & graph.flag.sink != 0) return .sink;
     var parts = c.children(e);
     const part_flags = if (parts.next()) |part| c.objects[part].flags else 0;
     if (part_flags & graph.flag.part_gives != 0) return .source;
+    if (flags & graph.flag.input != 0) return .sink;
+    if (constant) return .source;
     return if (part_flags != 0) .sink else .unknown;
 }
 
