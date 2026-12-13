@@ -32,8 +32,10 @@ extern "C" {
  *   STORED     what the file says and cannot be worked out from anything else. These tables are
  *              complete: lw_emit writes the file from them alone. For every RSRC image x lw_parse
  *              accepts, lw_emit in LW_EMIT_INFLATED form equals x with the stored bytes of each
- *              compressed section (lw_section.compressed) replaced by the body they inflate to;
- *              when no section is compressed, that is x itself. LW_EMIT_STORED compresses those
+ *              compressed section (lw_section.compressed) replaced by the body they inflate to, a
+ *              section that holds a file (LW_T_FILE) being that file in its own inflated form, and
+ *              so at every depth; when no section at any depth is compressed, that is x itself.
+ *              LW_EMIT_STORED compresses those
  *              sections again, and its bytes need not equal x: what is promised of them is that
  *              they parse to a document whose inflated form is the same.
  *              Bytes the library does not yet understand are still stored: a section it cannot
@@ -92,7 +94,8 @@ typedef struct lw_span {
 LW_API lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc **doc);
 
 /* The rows of one table and how many there are. The pointer stays valid while the caller holds
- * the document. Cast it to the table's row type. With a null document, a catalogue table.
+ * the document. Cast it to the table's row type. A catalogue table is the same for every
+ * document and is given whatever `doc` is, null included.
  * A derived table is computed by the first call that asks for it. A table with no rows is a null
  * pointer and a count of 0. When the memory a derived table needs cannot be had, lw_rows, and
  * lw_find and lw_pool where they need it, end the process with a message on standard error: they
@@ -109,7 +112,7 @@ LW_API const uint8_t *lw_pool(const lw_doc *doc, size_t *len);
 
 /* The row of `table` whose key equals `key`, or LW_NONE. The fields that make the key are part of
  * the table's description (lw_field.is_key): an object's id, a section's tag and id, a class's
- * heap and code. With a null document, a catalogue table. A table that is not one of this
+ * heap and code. A catalogue table is searched whatever `doc` is, null included. A table that is not one of this
  * library's, one without a key, or a document table with a null document finds nothing, as
  * lw_rows of such a table is empty: lw_describe tells them apart before the call. */
 LW_API uint32_t lw_find(const lw_doc *doc, uint16_t table, uint64_t key);
@@ -129,7 +132,8 @@ LW_API void lw_release(const lw_doc *doc);
 typedef enum lw_emit_form {
   LW_EMIT_STORED,   /* compressed sections are compressed again; this is a file LabVIEW reads, whose bytes may
                        differ from the parsed file's */
-  LW_EMIT_INFLATED  /* compressed sections are written inflated; the form the round trip is stated in */
+  LW_EMIT_INFLATED  /* compressed sections, of the document and of every document nested in it, are written
+                       inflated; the form the round trip and LW_T_EXTENT are stated in */
 } lw_emit_form;
 
 /* Writes the file the document's stored tables describe. Sets *len to its size. If `cap` is
@@ -138,6 +142,38 @@ typedef enum lw_emit_form {
 LW_API lw_status lw_emit(const lw_doc *doc, lw_emit_form form, uint8_t *out, size_t cap, size_t *len);
 
 /* ---- Editing --------------------------------------------------------------------------- */
+
+/* The rules of the format that deviations and refusals name: keys of LW_T_RULE, whose rows say what
+ * each one is. */
+typedef enum lw_rule {
+  LW_RULE_HEADER_COPY,
+  LW_RULE_RESERVED_WORDS,
+  LW_RULE_DATA_SIZE,
+  LW_RULE_DATA_LEAD,
+  LW_RULE_TRAILING_BYTES,
+  LW_RULE_SECTION_GAP,
+  LW_RULE_DESCRIPTOR_WORD8,
+  LW_RULE_DESCRIPTOR_WORD16,
+  LW_RULE_HEAP_LENGTH,
+  LW_RULE_TYPE_LENGTH,
+  LW_RULE_LINK_COUNT,
+  LW_RULE_LINK_TERMINATOR,
+  LW_RULE_ROW_RANGE,
+  LW_RULE_SPAN_RANGE,
+  LW_RULE_TABLE_CODE,
+  LW_RULE_FILE_ROW,
+  LW_RULE_BLOCK_ORDER,
+  LW_RULE_DATA_ORDER,
+  LW_RULE_NAME_ORDER,
+  LW_RULE_SECTION_BODY,
+  LW_RULE_DEVIATION_TARGET,
+  LW_RULE_HEAP_RECORDS,
+  LW_RULE_RECORD_SCOPE,
+  LW_RULE_RECORD_FORM,
+  LW_RULE_ITEM_FORM,
+  LW_RULE_TYPED_FORM,
+  LW_RULE_C_HEAP_VALUES
+} lw_rule;
 
 /* Why lw_edit_commit refused. */
 typedef struct lw_refusal {
@@ -237,6 +273,8 @@ typedef struct lw_table_info {
   uint16_t field_count;
   uint16_t row_size;
   uint8_t layer;    /* lw_layer */
+  uint8_t placed_fields; /* 1 when LW_T_EXTENT may place single fields of this table's rows, 0 when it
+                            places only whole rows: see lw_extent */
 } lw_table_info;
 
 /* Every table, with every field of its row. Together with the catalogue table LW_T_ENUM, which
@@ -381,6 +419,9 @@ typedef struct lw_file {
   uint32_t creator;       /* fourcc */
   uint16_t format;
   uint16_t wrapper;       /* lw_wrapper: what the RSRC image was found inside. lw_emit writes the image alone. */
+  uint32_t image_at;      /* where the RSRC image starts in the bytes lw_parse was given: 0 when unwrapped, the
+                             data of the PNG's niVI chunk when wrapped; 0 for a document lw_open gives, whose
+                             bytes are the section's inflated body */
 } lw_file;
 
 typedef enum lw_wrapper { LW_WRAPPER_NONE, LW_WRAPPER_PNG } lw_wrapper;
@@ -455,7 +496,9 @@ typedef enum lw_record_form {
  * from the one that opened it. */
 typedef struct lw_record {
   uint32_t end;           /* one past the last row inside this record's scope; own row + 1 if it opens none */
-  uint16_t id;            /* which attribute, reference, list or object slot this is: see LW_T_ATTRIBUTE */
+  uint16_t id;            /* which attribute, reference, list or object slot this is. Its row of LW_T_ATTRIBUTE,
+                             if any, has the key (space << 16) | id, the space being the lw_id_space of
+                             its shape and form; an LW_RECORD_OBJECT's id is in none of them */
   uint8_t shape;          /* lw_record_shape */
   uint8_t form;           /* lw_record_form */
   uint32_t value;         /* by shape */
@@ -568,6 +611,20 @@ typedef struct lw_type_map {
   uint32_t entries_count;
 } lw_type_map;
 
+/* Bits of lw_type_map_entry.flags whose role is named; the others are carried as they are. */
+typedef enum lw_type_map_flags {
+  LW_TYPE_MAP_FLAG_STORED_VALUE0 = 0x0001,
+  LW_TYPE_MAP_FLAG_FRONT_PANEL_OPERATION = 0x0004,
+  LW_TYPE_MAP_FLAG_UNSTORED3 = 0x0008,
+  LW_TYPE_MAP_FLAG_CHART_HISTORY = 0x0010,
+  LW_TYPE_MAP_FLAG_MEMBER3_STORED = 0x0020,
+  LW_TYPE_MAP_FLAG_MEMBER2_STORED = 0x0040,
+  LW_TYPE_MAP_FLAG_FIRST_MEMBER_SKIPPED = 0x0200,
+  LW_TYPE_MAP_FLAG_UNSTORED10 = 0x0400,
+  LW_TYPE_MAP_FLAG_UNSTORED11 = 0x0800,
+  LW_TYPE_MAP_FLAG_HAS_SAVE_DATA = 0x2000
+} lw_type_map_flags;
+
 typedef struct lw_type_map_entry {
   uint32_t type;          /* indexed form: 1-based position in the pool's top-level list, which is the map's
                              `first` plus this entry's place in the map; inline form: type index */
@@ -637,6 +694,43 @@ typedef enum lw_link_part_kind {
   LW_LINK_WORDS,          /* value: first row of LW_T_WORD. extent: count */
   LW_LINK_SKIP            /* skipped: bytes the grammar steps over */
 } lw_link_part_kind;
+
+/* Which piece of its kind's grammar a link part is. */
+typedef enum lw_link_slot {
+  LW_LINK_SLOT_BASIC_NAME,
+  LW_LINK_SLOT_BASIC_PATH,
+  LW_LINK_SLOT_PATH_EMPTY_TAIL,
+  LW_LINK_SLOT_BASIC_TAIL,
+  LW_LINK_SLOT_TWO_WORD,
+  LW_LINK_SLOT_VI_REFERENCE_FLAG,
+  LW_LINK_SLOT_VI_REFERENCE,
+  LW_LINK_SLOT_TYPED_TAIL,
+  LW_LINK_SLOT_OFFSETS,
+  LW_LINK_SLOT_LEGACY_OFFSETS,
+  LW_LINK_SLOT_HEAP_PATH,
+  LW_LINK_SLOT_SUB_VI_NAME,
+  LW_LINK_SLOT_FLAG,
+  LW_LINK_SLOT_FIXED_SKIP,
+  LW_LINK_SLOT_NAME,
+  LW_LINK_SLOT_PATH,
+  LW_LINK_SLOT_BOOLEAN,
+  LW_LINK_SLOT_STRING,
+  LW_LINK_SLOT_COUNT,
+  LW_LINK_SLOT_API_CACHE_HEAD,
+  LW_LINK_SLOT_API_CACHE,
+  LW_LINK_SLOT_HEAP_API_OFFSETS,
+  LW_LINK_SLOT_FILE_TAIL,
+  LW_LINK_SLOT_ASSEMBLY_PATH,
+  LW_LINK_SLOT_ASSEMBLY_NAME,
+  LW_LINK_SLOT_FUNCTION_NAME,
+  LW_LINK_SLOT_TYPE_DESCRIPTOR,
+  LW_LINK_SLOT_TOP_INDEX,
+  LW_LINK_SLOT_MEMBER_OWNERS,
+  LW_LINK_SLOT_MEMBER_LENGTH,
+  LW_LINK_SLOT_MEMBER_TAG,
+  LW_LINK_SLOT_MEMBER_NAME,
+  LW_LINK_SLOT_GUID
+} lw_link_slot;
 
 typedef struct lw_link_part {
   uint16_t kind;          /* lw_link_part_kind */
@@ -1480,11 +1574,40 @@ typedef struct lw_directory_entry {
 
 /* ---- DERIVED --------------------------------------------------------------------------- */
 
+/* Why a section was not decoded, or decoded only in part. Where a reason says nothing of `at`, the
+ * fault concerns the whole section and lw_fault.at is 0. */
+typedef enum lw_fault_reason {
+  LW_FAULT_HEAP_TOO_SHORT,
+  LW_FAULT_HEAP_TRUNCATED,           /* framing of the heap stopped at lw_fault.at */
+  LW_FAULT_HEAP_UNKNOWN_LEAD,        /* framing of the heap stopped at lw_fault.at */
+  LW_FAULT_HEAP_MARKER,              /* framing of the heap stopped at lw_fault.at */
+  LW_FAULT_HEAP_LIST_LEAD,           /* framing of the heap stopped at lw_fault.at */
+  LW_FAULT_HEAP_ITEM_TAG,            /* framing of the heap stopped at lw_fault.at */
+  LW_FAULT_HEAP_WIDE_ESCAPE,         /* framing of the heap stopped at lw_fault.at */
+  LW_FAULT_HEAP_REFERENCE_FORM,      /* framing of the heap stopped at lw_fault.at */
+  LW_FAULT_HEAP_CLOSE_LIST,          /* framing of the heap stopped at lw_fault.at */
+  LW_FAULT_HEAP_CLOSE_UNOPENED,      /* framing of the heap stopped at lw_fault.at */
+  LW_FAULT_HEAP_CLOSE_MISMATCH,      /* framing of the heap stopped at lw_fault.at */
+  LW_FAULT_NESTED_FILE_REFUSED,
+  LW_FAULT_TYPES_UNDECODED,
+  LW_FAULT_REENCODE_DIFFERS,         /* lw_fault.at is the first byte where the re-encoded rows differ from the body */
+  LW_FAULT_TYPE_MAP_UNDECODED,
+  LW_FAULT_HEAP_TYPES_UNDECODED,
+  LW_FAULT_LINK_UNDECODED,
+  LW_FAULT_LINK_STOPPED,             /* the walk of the links stopped at lw_fault.at */
+  LW_FAULT_DATA_SPACE_NO_CONTEXT,
+  LW_FAULT_DATA_SPACE_UNDECODED,
+  LW_FAULT_DATA_SPACE_STOPPED,       /* the walk of the default values stopped at lw_fault.at */
+  LW_FAULT_DECLARED_UNDECODED,
+  LW_FAULT_HEAP_LENGTH_WIDTH,        /* framing of the heap stopped at lw_fault.at */
+  LW_FAULT_C_HEAP_NOT_DERIVED        /* the heap is framed into records; no object is derived from it */
+} lw_fault_reason;
+
 /* Where decoding stopped, and why. A heap of LW_T_C_HEAP is framed into records, but no object,
  * node, wire or control is derived from it: its section has a fault of reason c_heap_not_derived. */
 typedef struct lw_fault {
   uint32_t section;       /* row of LW_T_SECTION */
-  uint32_t at;            /* offset in the section's inflated body where decoding stopped */
+  uint32_t at;            /* offset in the section's inflated body: as lw_fault_reason says, else 0 */
   uint32_t reason;        /* lw_fault_reason */
 } lw_fault;
 
@@ -1546,7 +1669,10 @@ typedef enum lw_class_role {
   LW_ROLE_CONTROL, LW_ROLE_PART
 } lw_class_role;
 
-typedef enum lw_heap_kind { LW_HEAP_DIAGRAM, LW_HEAP_PANEL } lw_heap_kind;
+typedef enum lw_heap_kind {
+  LW_HEAP_DIAGRAM,        /* the block diagram: the heap of a BDHb section, or of a BDHc section */
+  LW_HEAP_PANEL           /* the front panel: the heap of an FPHb section, or of an FPHc section */
+} lw_heap_kind;
 
 typedef struct lw_reference {
   uint32_t owner;         /* row of LW_T_OBJECT */
@@ -1556,12 +1682,32 @@ typedef struct lw_reference {
   uint32_t kind;          /* the record's id: see LW_T_ATTRIBUTE */
 } lw_reference;
 
-/* Where one stored row lies in the file lw_emit writes in the inflated form, and, for a row whose
- * fields are written one after another, where each field lies. Rows are in file order, a row
- * before its fields. */
+/* Where one stored row lies in the file lw_emit writes in the LW_EMIT_INFLATED form, and where
+ * single fields of it lie. Rows are in file order, a row before its fields. Every stored row of
+ * the document has at least one extent of its own (field LW_NO_FIELD), which covers all that is
+ * written for it, the length words and padding of its parts included.
+ *
+ * A field extent covers the field's own bytes and nothing else: a text without the length before
+ * it, the bytes of an LW_RECORD_BYTES record (its `value` field) without the record's head. A
+ * field that has no bytes of its own, or none at all, has no extent. Only the tables whose
+ * lw_table_info.placed_fields is 1 have field extents, and not for every field.
+ *
+ * The container's own framing has no extent: the section length words and the padding between
+ * sections lie inside the extents of LW_T_SECTION rows (the length word and the body), and the
+ * info area, block list, descriptors and name table lie in the extent of the LW_T_FILE row
+ * alone, but where a row of LW_T_DEVIATION stands for some of them, which has its own extent.
+ * The rows of a document nested in a section (LW_T_FILE) are not here: the inner document's
+ * own LW_T_EXTENT places them in its own emission, which is the section's body inflated.
+ *
+ * A consumer that holds the bytes given to lw_parse maps each section to its stored bytes (which
+ * for a compressed section are the zlib stream) so: the image starts at lw_file.image_at; the
+ * first section starts at offset 32 of the image, plus the length of the bytes of the data_lead
+ * deviation when there is one; the sections follow in data_order, each a big-endian 32-bit
+ * length and that many bytes, then as many bytes as the section's section_gap deviation holds
+ * when it has one, else zeros up to the next offset of the image that is a multiple of 4. */
 typedef struct lw_extent {
   uint16_t table;
-  uint16_t field;         /* index into the table's fields, or LW_NO_FIELD for the row as a whole */
+  uint16_t field;         /* index into lw_describe(table)->fields, or LW_NO_FIELD for the row as a whole */
   uint32_t row;
   uint32_t at;
   uint32_t len;
@@ -1987,7 +2133,9 @@ typedef struct lw_coverage {
   uint32_t bytes;           /* the length of its body, inflated */
   uint32_t undecoded;       /* how many of those the library stores without understanding: fields of type
                                LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of
-                               LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER */
+                               LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER. For
+                               a section that holds a file, the sum of the inner document's rows, at most
+                               `bytes` */
 } lw_coverage;
 
 typedef enum lw_object_text_kind {
@@ -2088,7 +2236,7 @@ typedef enum lw_id_space {
   LW_IDS_OPCODE,          /* LW_RECORD_BYTES with LW_FORM_OPCODE */
   LW_IDS_REFERENCE,       /* LW_RECORD_REFERENCE */
   LW_IDS_LIST,            /* LW_RECORD_LIST */
-  LW_IDS_TOKEN            /* LW_RECORD_TOKEN, and LW_RECORD_LIST that is a property list */
+  LW_IDS_TOKEN            /* LW_RECORD_TOKEN */
 } lw_id_space;
 
 /* How a record's value is read. The bytes of an LW_RECORD_BYTES record whose attribute is of kind

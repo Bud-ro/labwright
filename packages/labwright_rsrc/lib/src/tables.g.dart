@@ -52,7 +52,7 @@ enum LwEmitForm {
   /// Compressed sections are compressed again; this is a file LabVIEW reads, whose bytes may differ from the parsed file's.
   stored(0),
 
-  /// Compressed sections are written inflated; the form the round trip is stated in.
+  /// Compressed sections, of the document and of every document nested in it, are written inflated; the form the round trip and LW_T_EXTENT are stated in.
   inflated(1);
 
   const LwEmitForm(this.value);
@@ -954,7 +954,10 @@ enum LwClassRole {
 
 /// The values of `lw_heap_kind`.
 enum LwHeapKind {
+  /// The block diagram: the heap of a BDHb section, or of a BDHc section.
   diagram(0),
+
+  /// The front panel: the heap of an FPHb section, or of an FPHc section.
   panel(1);
 
   const LwHeapKind(this.value);
@@ -1551,7 +1554,7 @@ enum LwIdSpace {
   /// LW_RECORD_LIST.
   list(3),
 
-  /// LW_RECORD_TOKEN, and LW_RECORD_LIST that is a property list.
+  /// LW_RECORD_TOKEN.
   token(4);
 
   const LwIdSpace(this.value);
@@ -1678,28 +1681,58 @@ enum LwRule {
 /// The values of `lw_fault_reason`.
 enum LwFaultReason {
   heapTooShort(0),
+
+  /// Framing of the heap stopped at lw_fault.at.
   heapTruncated(1),
+
+  /// Framing of the heap stopped at lw_fault.at.
   heapUnknownLead(2),
+
+  /// Framing of the heap stopped at lw_fault.at.
   heapMarker(3),
+
+  /// Framing of the heap stopped at lw_fault.at.
   heapListLead(4),
+
+  /// Framing of the heap stopped at lw_fault.at.
   heapItemTag(5),
+
+  /// Framing of the heap stopped at lw_fault.at.
   heapWideEscape(6),
+
+  /// Framing of the heap stopped at lw_fault.at.
   heapReferenceForm(7),
+
+  /// Framing of the heap stopped at lw_fault.at.
   heapCloseList(8),
+
+  /// Framing of the heap stopped at lw_fault.at.
   heapCloseUnopened(9),
+
+  /// Framing of the heap stopped at lw_fault.at.
   heapCloseMismatch(10),
   nestedFileRefused(11),
   typesUndecoded(12),
+
+  /// lw_fault.at is the first byte where the re-encoded rows differ from the body.
   reencodeDiffers(13),
   typeMapUndecoded(14),
   heapTypesUndecoded(15),
   linkUndecoded(16),
+
+  /// The walk of the links stopped at lw_fault.at.
   linkStopped(17),
   dataSpaceNoContext(18),
   dataSpaceUndecoded(19),
+
+  /// The walk of the default values stopped at lw_fault.at.
   dataSpaceStopped(20),
   declaredUndecoded(21),
+
+  /// Framing of the heap stopped at lw_fault.at.
   heapLengthWidth(22),
+
+  /// The heap is framed into records; no object is derived from it.
   cHeapNotDerived(23);
 
   const LwFaultReason(this.value);
@@ -1766,7 +1799,7 @@ extension type const LwTypeMapFlags(int bits) {
 
 /// Every table of the library, in the order of its table numbers.
 enum LwTable {
-  files(LwLayer.stored, 12),
+  files(LwLayer.stored, 16),
   sections(LwLayer.stored, 32),
   opaques(LwLayer.stored, 8),
   deviations(LwLayer.stored, 16),
@@ -5808,25 +5841,27 @@ final class LwFileRows extends LwRows {
     : _u32 = _u32Of(rows.bytes),
       _u16 = _u16Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 12;
+  static const int rowSize = 16;
   final Uint32List _u32;
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.files;
   @override
-  List<String> get fieldNames => const ['kind', 'creator', 'format', 'wrapper'];
+  List<String> get fieldNames => const ['kind', 'creator', 'format', 'wrapper', 'image_at'];
   LwFile operator [](int i) => LwFile._((this, i));
-  int kind(int i) => _u32[i * 3];
-  int creator(int i) => _u32[i * 3 + 1];
-  int format(int i) => _u16[i * 6 + 4];
-  int wrapper(int i) => _u16[i * 6 + 5];
+  int kind(int i) => _u32[i * 4];
+  int creator(int i) => _u32[i * 4 + 1];
+  int format(int i) => _u16[i * 8 + 4];
+  int wrapper(int i) => _u16[i * 8 + 5];
+  int imageAt(int i) => _u32[i * 4 + 3];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => kind(i),
     1 => creator(i),
     2 => format(i),
     3 => wrapper(i),
-    _ => throw RangeError.range(f, 0, 3, 'f'),
+    4 => imageAt(i),
+    _ => throw RangeError.range(f, 0, 4, 'f'),
   };
 }
 
@@ -5846,6 +5881,9 @@ extension type const LwFile._((LwFileRows, int) _r) {
 
   /// What the RSRC image was found inside. Values: [LwWrapper].
   LwWrapper get wrapper => LwWrapper.of(_r.$1.wrapper(_r.$2));
+
+  /// Where the RSRC image starts in the bytes lw_parse was given: 0 unwrapped, the niVI chunk's data in a PNG, 0 for a nested document.
+  int get imageAt => _r.$1.imageAt(_r.$2);
 }
 
 /// Rows of [LwFileRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -5857,10 +5895,11 @@ final class LwFileBuilder extends LwFileRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
-  void setKind(int i, int value) => _u32[i * 3] = value;
-  void setCreator(int i, int value) => _u32[i * 3 + 1] = value;
-  void setFormat(int i, int value) => _u16[i * 6 + 4] = value;
-  void setWrapper(int i, int value) => _u16[i * 6 + 5] = value;
+  void setKind(int i, int value) => _u32[i * 4] = value;
+  void setCreator(int i, int value) => _u32[i * 4 + 1] = value;
+  void setFormat(int i, int value) => _u16[i * 8 + 4] = value;
+  void setWrapper(int i, int value) => _u16[i * 8 + 5] = value;
+  void setImageAt(int i, int value) => _u32[i * 4 + 3] = value;
 }
 
 /// Every section, block by block in the order the file lists them.
@@ -6272,7 +6311,7 @@ extension type const LwRecord._((LwRecordRows, int) _r) {
   /// One past the last row inside its scope.
   int get end => _r.$1.end(_r.$2);
 
-  /// The 10-bit id: page in bits 8-9.
+  /// The 10-bit id: page in bits 8-9. Its row of LW_T_ATTRIBUTE, if any, has the key (space << 16) | id, the space being the lw_id_space of its shape and form; an LW_RECORD_OBJECT's id is in none of them.
   int get id => _r.$1.id(_r.$2);
 
   /// Values: [LwRecordShape].
@@ -10859,7 +10898,7 @@ extension type const LwFault._((LwFaultRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.sections[at];
   }
 
-  /// Offset in the inflated body where decoding stopped.
+  /// Offset in the section's inflated body: as lw_fault_reason says, else 0.
   int get at => _r.$1.at(_r.$2);
 
   /// Values: [LwFaultReason].
@@ -11161,7 +11200,7 @@ extension type const LwExtent._((LwExtentRows, int) _r) {
   /// The table of the stored row.
   LwTable? get table => _r.$1.table(_r.$2);
 
-  /// Index into the table's fields, or LW_NO_FIELD for the row as a whole.
+  /// Index into lw_describe(table)->fields, or LW_NO_FIELD for the row as a whole.
   int get fieldIndex => _r.$1.fieldIndex(_r.$2);
 
   /// The stored row.
@@ -13024,7 +13063,7 @@ extension type const LwCoverage._((LwCoverageRows, int) _r) {
   /// The length of its body, inflated.
   int get bytes => _r.$1.bytes(_r.$2);
 
-  /// How many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER.
+  /// How many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER. For a section that holds a file, the sum of the inner document's rows, at most `bytes`.
   int get undecoded => _r.$1.undecoded(_r.$2);
 }
 

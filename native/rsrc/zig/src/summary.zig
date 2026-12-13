@@ -120,7 +120,7 @@ fn reachesUndecoded() Reach {
 }
 
 fn storedSum(doc: *const Doc, reach: *const Reach, table: u16, row: u32, depth: u32) u64 {
-    if (table >= Table.count or !reach[table]) return 0;
+    if (table >= Table.count or !reach[table] or table == Table.type_pool.id()) return 0;
     const info = rows.lw_describe(table) orelse return 0;
     if (table == Table.file.id() or depth > Table.count) return 0;
     if (row >= doc.count(Table.of(table) orelse return 0)) return 0;
@@ -182,8 +182,16 @@ pub fn coverage(doc: *const Doc, lengths: []const u32, comptime inner: fn (*cons
     const reach = reachesUndecoded();
     const out = try gpa.alloc(rows.Coverage, sections.len);
     errdefer gpa.free(out);
-    for (sections, out, lengths, 0..) |s, *o, len, r| {
-        const stored = if (s.body_table == Table.file.id()) try inner(doc, @intCast(r)) else storedSum(doc, &reach, s.body_table, s.body, 0);
+    const pooled = try gpa.alloc(u64, sections.len);
+    defer gpa.free(pooled);
+    @memset(pooled, 0);
+    const types = doc.get(.type);
+    for (doc.get(.type_pool)) |p| {
+        if (p.section >= sections.len) continue;
+        for (types[p.types_first..][0 .. p.types_count + p.nested_count]) |t| pooled[p.section] += t.rest.len;
+    }
+    for (sections, out, lengths, pooled, 0..) |s, *o, len, pool, r| {
+        const stored = if (s.body_table == Table.file.id()) try inner(doc, @intCast(r)) else storedSum(doc, &reach, s.body_table, s.body, 0) + pool;
         const records = if (s.body_table == Table.heap.id()) unreadPayloads(doc, s.body) else 0;
         o.* = .{ .section = @intCast(r), .bytes = len, .undecoded = @intCast(@min(stored + records, len)) };
     }

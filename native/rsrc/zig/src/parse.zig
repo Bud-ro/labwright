@@ -79,9 +79,9 @@ pub fn padLen(at: usize) usize {
 pub fn parseFile(bytes: []const u8) FileError!*Doc {
     if (png.isPng(bytes)) {
         const image = try png.embedded(bytes);
-        return parseImage(image, .png, 0);
+        return parseImage(image, .png, std.math.cast(u32, image.ptr - bytes.ptr) orelse return error.TooLarge, 0);
     }
-    return parseImage(bytes, .none, 0);
+    return parseImage(bytes, .none, 0, 0);
 }
 
 const Descriptor = struct { row: u32, sec_rel: u32, stored_at: u32, stored_len: u32, name_offset: u32 };
@@ -98,16 +98,16 @@ pub const Scratch = struct {
     }
 };
 
-pub fn parseImage(image: []const u8, wrapper: rows.Wrapper, depth: u32) Error!*Doc {
+pub fn parseImage(image: []const u8, wrapper: rows.Wrapper, image_at: u32, depth: u32) Error!*Doc {
     var b: Builder = .{};
     defer b.deinit();
     var scratch: Scratch = .{};
     defer scratch.deinit();
-    try build(&b, &scratch, image, wrapper, depth);
+    try build(&b, &scratch, image, wrapper, image_at, depth);
     return b.finish();
 }
 
-fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: rows.Wrapper, depth: u32) Error!void {
+fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: rows.Wrapper, image_at: u32, depth: u32) Error!void {
     if (!std.mem.startsWith(u8, image, magic)) return error.NotRsrc;
     if (image.len < header_len) return error.Truncated;
     if (image.len > std.math.maxInt(u32)) return error.TooLarge;
@@ -122,7 +122,7 @@ fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: rows.Wrappe
     const descriptors_at: u64 = info.entries + block_count * block_entry.size;
     if (descriptors_at > area.len) return error.Damaged;
 
-    try b.file.append(gpa, .{ .kind = be32(image, header.kind), .creator = be32(image, header.creator), .format = be16(image, header.format), .wrapper = @backingInt(wrapper) });
+    try b.file.append(gpa, .{ .kind = be32(image, header.kind), .creator = be32(image, header.creator), .format = be16(image, header.format), .wrapper = @backingInt(wrapper), .image_at = image_at });
 
     var at: u64 = descriptors_at;
     var section_count: u64 = 0;
@@ -283,7 +283,7 @@ fn readBody(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, depth
 
 fn nested(b: *Builder, body: []const u8, row: u32, depth: u32) Error!bool {
     if (depth >= max_depth) return false;
-    const inner = parseImage(body, .none, depth + 1) catch |e| switch (e) {
+    const inner = parseImage(body, .none, 0, depth + 1) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         error.NotRsrc, error.Truncated, error.Damaged, error.TooLarge => return false,
     };

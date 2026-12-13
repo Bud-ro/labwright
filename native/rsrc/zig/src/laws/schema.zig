@@ -78,6 +78,43 @@ fn coveragePerSection(ctx: *Ctx) void {
     }
 }
 
+fn readPayload(space: u16, id: u16) bool {
+    for (law.catalogue(.attribute)) |a| {
+        if (a.space == space and a.id == id) return a.value != law.c.LW_VALUE_UNKNOWN and a.value != law.c.LW_VALUE_NUMBER;
+    }
+    return false;
+}
+
+fn undecodedAccounted(ctx: *Ctx) void {
+    const s = ctx.rows(.section);
+    var covered: u64 = 0;
+    for (ctx.rows(.coverage)) |x| {
+        if (x.section < s.len and s[x.section].body_table != Table.file.id()) covered += x.undecoded;
+    }
+    var held: u64 = 0;
+    inline for (comptime std.enums.values(Table)) |t| {
+        if (comptime law.layerOfComptime(t) == .stored) {
+            const info = rows.lw_describe(t.id()).?;
+            const raw = std.mem.sliceAsBytes(ctx.rows(t));
+            var k: usize = 0;
+            while (k < raw.len) : (k += info.row_size) {
+                for (info.fields[0..info.field_count]) |f| {
+                    if (f.type == law.c.LW_UNDECODED) held += std.mem.bytesToValue(law.Span, raw[k + f.offset ..][0..@sizeOf(law.Span)]).len;
+                }
+            }
+        }
+    }
+    const records = ctx.rows(.record);
+    for (ctx.rows(.heap)) |h| {
+        for (records[h.records_first..][0..h.records_count]) |r| {
+            if (r.shape != law.c.LW_RECORD_BYTES) continue;
+            const space: u16 = if (r.form & law.c.LW_FORM_OPCODE != 0) law.c.LW_IDS_OPCODE else law.c.LW_IDS_ATTRIBUTE;
+            if (!readPayload(space, r.id)) held += r.extent;
+        }
+    }
+    if (covered != held) ctx.fail(.coverage, law.none, "the sections count {d} undecoded bytes, the stored rows hold {d}", .{ covered, held });
+}
+
 fn undecodedByTag(ctx: *Ctx) void {
     const s = ctx.rows(.section);
     for (ctx.rows(.coverage)) |x| {
@@ -389,17 +426,20 @@ pub const laws = [_]law.Law{
     .{ .name = "stored_selected_meanings_hold", .statement = "every stored field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{.section}, .reads = &all_tables, .check = storedMeaningsHold },
     .{ .name = "derived_selected_meanings_hold", .statement = "every derived field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{ .object, .node }, .reads = &all_tables, .check = derivedMeaningsHold },
     .{ .name = "coverage_per_section", .statement = "coverage has one row per section, in order, and no section has more undecoded bytes than bytes", .needs = &.{ .coverage, .section }, .check = coveragePerSection },
+    .{ .name = "undecoded_accounted", .statement = "the undecoded bytes of the sections that hold no file sum to the lengths of every undecoded field of every stored row and the payloads of the byte records no attribute reads", .needs = &.{ .coverage, .section, .heap, .record, .attribute }, .reads_layer = .stored, .check = undecodedAccounted },
     .{ .name = "undecoded_by_tag", .statement = "the number of undecoded bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = undecodedByTag, .key = .fourcc, .pins = &.{
         .{ .key = "BDHP", .count = 2087604 },
         .{ .key = "BDHb", .count = 284665 },
         .{ .key = "BDTS", .count = 269 },
+        .{ .key = "CONP", .count = 24 },
         .{ .key = "COUT", .count = 84 },
+        .{ .key = "CPC2", .count = 24 },
         .{ .key = "CPST", .count = 27 },
         .{ .key = "CPTM", .count = 14 },
         .{ .key = "DFDS", .count = 74470 },
         .{ .key = "DSIM", .count = 118424 },
         .{ .key = "DSTM", .count = 88290 },
-        .{ .key = "DTHP", .count = 30744 },
+        .{ .key = "DTHP", .count = 31416 },
         .{ .key = "FPHP", .count = 95732 },
         .{ .key = "FPHb", .count = 10630031 },
         .{ .key = "FPTD", .count = 2500 },
@@ -412,11 +452,11 @@ pub const laws = [_]law.Law{
         .{ .key = "PLM2", .count = 12436 },
         .{ .key = "RSID", .count = 4 },
         .{ .key = "STR ", .count = 21600 },
-        .{ .key = "UCRF", .count = 439906 },
-        .{ .key = "VCTP", .count = 32981 },
+        .{ .key = "UCRF", .count = 440298 },
+        .{ .key = "VCTP", .count = 36305 },
         .{ .key = "VICD", .count = 429180 },
         .{ .key = "VIMV", .count = 6906 },
-        .{ .key = "VINS", .count = 1416768 },
+        .{ .key = "VINS", .count = 1416912 },
         .{ .key = "VITS", .count = 54 },
         .{ .key = "WEMF", .count = 446 },
     } },

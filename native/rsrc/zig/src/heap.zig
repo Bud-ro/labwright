@@ -666,3 +666,37 @@ pub fn valuesCalledFor(records: []const Record) u64 {
     }
     return n;
 }
+
+pub fn recordExtents(list: *std.ArrayList(rows.Extent), records: []const Record, first: u32, items: []const Item, start: u64, scopes: *std.ArrayList(u32)) error{OutOfMemory}!void {
+    scopes.clearRetainingCapacity();
+    var pos = start;
+    for (records, 0..) |rec, i| {
+        const r: u32 = first + @as(u32, @intCast(i));
+        pos += closes(records, first, r, scopes);
+        const n = recordLen(rec, items);
+        try list.append(gpa, .{ .table = rows.Table.record.id(), .field = rows.no_field, .row = r, .at = @intCast(pos), .len = @intCast(n) });
+        if (rec.shape == @backingInt(Shape.bytes) and rec.extent != 0) try list.append(gpa, .{ .table = rows.Table.record.id(), .field = rows.fieldIndex(.record, "value"), .row = r, .at = @intCast(pos + countedHead(rec)), .len = rec.extent });
+        if (rec.shape == @backingInt(Shape.list)) {
+            const form: Form = @bitCast(rec.form);
+            var at: u64 = pos + @as(u64, if (form.short_list) list_items_at else list_tag_at);
+            for (items[rec.value..][0..rec.extent], 0..) |item, k| {
+                const item_len: u64 = if (form.short_list) short_item_len else itemLen(item);
+                try list.append(gpa, .{ .table = rows.Table.item.id(), .field = rows.no_field, .row = rec.value + @as(u32, @intCast(k)), .at = @intCast(at), .len = @intCast(item_len) });
+                at += item_len;
+            }
+        }
+        pos += n;
+        if (opens(rec.shape)) try scopes.append(gpa, r);
+    }
+}
+
+fn closes(records: []const Record, first: u32, row: u32, scopes: *std.ArrayList(u32)) u64 {
+    var n: u64 = 0;
+    while (scopes.getLastOrNull()) |t| {
+        const open = records[t - first];
+        if (open.end > row) break;
+        _ = scopes.pop();
+        if (!@as(Form, @bitCast(open.form)).unclosed) n += pair_len;
+    }
+    return n;
+}

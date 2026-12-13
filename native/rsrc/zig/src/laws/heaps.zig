@@ -347,7 +347,7 @@ fn cHeapStreamsFrame(ctx: *Ctx) void {
     for (ctx.rows(.c_heap), 0..) |h, i| {
         if (h.tail.len != 0) ctx.fail(.c_heap, @intCast(i), "{d} bytes after the last framed record", .{h.tail.len});
         for (faults) |f| {
-            if (f.section == h.section and f.reason != @backingInt(law.lw.Enum("lw_fault_reason").c_heap_not_derived)) ctx.fail(.c_heap, @intCast(i), "a fault of reason {d} at {d}", .{ f.reason, f.at });
+            if (f.section == h.section and f.reason != @backingInt(law.lw.Enum("lw_fault_reason").fault_c_heap_not_derived)) ctx.fail(.c_heap, @intCast(i), "a fault of reason {d} at {d}", .{ f.reason, f.at });
         }
         for (records[h.records_first..][0..h.records_count], h.records_first..) |r, k| {
             if (r.form & c.LW_FORM_UNCLOSED != 0) ctx.fail(.record, @intCast(k), "a scope left open", .{});

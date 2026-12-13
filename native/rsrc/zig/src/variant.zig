@@ -150,6 +150,7 @@ fn encodeBody(tb: Tables, row: u32, nested: bool, out: *Out) error{ OutOfMemory,
     if (p.grammar != @backingInt(types.Grammar.variant) or p.top_count > max_top or @as(u64, p.top_first) + p.top_count > tb.t.words.len) return error.Invalid;
     if (@as(u64, p.types_first) + p.types_count > tb.t.types.len) return error.Invalid;
     try types.put32(out, x.version);
+    const pool_at = out.at();
     try types.put32(out, p.types_count);
     try types.encodeRun(tb.t, out, p.types_first, p.types_count, .variant);
     try maps.putPacked(out, p.top_count);
@@ -158,10 +159,15 @@ fn encodeBody(tb: Tables, row: u32, nested: bool, out: *Out) error{ OutOfMemory,
         try maps.putPacked(out, w.value);
         try out.mark(.word, @intCast(i), at);
     }
+    try out.mark(.type_pool, x.pool_first, pool_at);
+    const data_at = out.at();
     try out.appendSlice(gpa, tb.t.bytesOf(x.data));
+    try out.markField(.variant, row, "data", data_at);
     if (x.edits_count > 1 or (x.edits_count == 1 and x.edits_first >= tb.edits.len)) return error.Invalid;
     if (x.edits_count == 1) try icon_edit.encode(.{ .v = tb.t, .edits = tb.edits, .layers = tb.layers }, x.edits_first, out);
+    const classed_at = out.at();
     try out.appendSlice(gpa, tb.t.bytesOf(x.classed));
+    try out.markField(.variant, row, "classed", classed_at);
     try types.put32(out, x.attributes_count);
     return x.attributes_count;
 }

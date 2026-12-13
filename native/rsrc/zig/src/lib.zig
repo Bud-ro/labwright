@@ -5,9 +5,6 @@ const doc_file = @import("doc.zig");
 const parse_file = @import("parse.zig");
 const emit_file = @import("emit.zig");
 const enums_file = @import("enums.zig");
-const rules = @import("rules.zig");
-const links = @import("links.zig");
-const dataspace = @import("dataspace.zig");
 const lazy = @import("lazy.zig");
 
 pub const Table = row_types.Table;
@@ -153,10 +150,6 @@ pub fn layerOf(t: Table) Layer {
 }
 
 pub fn Enum(comptime name: []const u8) type {
-    if (comptime std.mem.eql(u8, name, "lw_rule")) return rules.Rule;
-    if (comptime std.mem.eql(u8, name, "lw_fault_reason")) return rules.FaultReason;
-    if (comptime std.mem.eql(u8, name, "lw_link_slot")) return links.Slot;
-    if (comptime std.mem.eql(u8, name, "lw_type_map_flags")) return dataspace.Flag;
     return HeaderEnum(name);
 }
 

@@ -27,7 +27,6 @@ const sources = .{
     &heap_catalogue.class_entries,
     &heap_catalogue.attribute_entries,
     &primitives.entries,
-    &enums.private_entries,
 };
 
 const quota = 10_000_000;
@@ -96,4 +95,3 @@ pub const measure_flavours = place(5);
 pub const classes = place(6);
 pub const attributes = place(7);
 pub const primitive_rows = place(8);
-pub const private_enum_values = place(9);

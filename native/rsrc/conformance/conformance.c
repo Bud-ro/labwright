@@ -297,7 +297,7 @@ static void compute_has_undecoded(void) {
 }
 
 static uint64_t stored_sum(const lw_doc *doc, uint8_t want, uint16_t table, uint32_t row) {
-  if (table >= LW_T_COUNT_ || !has_undecoded[table]) return 0;
+  if (table >= LW_T_COUNT_ || !has_undecoded[table] || table == LW_T_TYPE_POOL) return 0;
   const lw_table_info *info = lw_describe(table);
   uint32_t count = 0;
   const uint8_t *rows = lw_rows(doc, table, &count);
@@ -329,6 +329,19 @@ static void compute_payload_kinds(void) {
   const lw_attribute *a = lw_rows(NULL, LW_T_ATTRIBUTE, &n);
   for (uint32_t i = 0; i < n; i++)
     if (a[i].space == LW_IDS_ATTRIBUTE || a[i].space == LW_IDS_OPCODE) payload_kind[a[i].space == LW_IDS_OPCODE][a[i].id] = (uint8_t)a[i].value;
+}
+
+static uint64_t pooled_rest(const lw_doc *doc, uint32_t section) {
+  uint32_t pn = 0, tn = 0;
+  const lw_type_pool *pools = lw_rows(doc, LW_T_TYPE_POOL, &pn);
+  const lw_type *types = lw_rows(doc, LW_T_TYPE, &tn);
+  uint64_t sum = 0;
+  for (uint32_t p = 0; p < pn; p++) {
+    if (pools[p].section != section) continue;
+    for (uint32_t k = 0; k < pools[p].types_count + pools[p].nested_count && pools[p].types_first + k < tn; k++)
+      sum += types[pools[p].types_first + k].rest.len;
+  }
+  return sum;
 }
 
 static void record_payloads(const lw_doc *doc, uint32_t heap, uint64_t *undecoded) {
@@ -418,7 +431,7 @@ static void account(const lw_doc *doc, const uint8_t *img, size_t len, int depth
     ts->sections++;
     if (sections[i].body_table == LW_T_OPAQUE) ts->opaque++;
     ts->total += body_len;
-    ts->undecoded += stored_sum(doc, LW_UNDECODED, sections[i].body_table, sections[i].body);
+    ts->undecoded += stored_sum(doc, LW_UNDECODED, sections[i].body_table, sections[i].body) + pooled_rest(doc, i);
     ts->classed += stored_sum(doc, LW_CLASSED, sections[i].body_table, sections[i].body);
     if (sections[i].body_table == LW_T_HEAP) record_payloads(doc, sections[i].body, &ts->undecoded);
     if (sections[i].body_table == LW_T_C_HEAP) c_heap_payloads(doc, sections[i].body, &ts->classed);
@@ -458,7 +471,19 @@ static row_span *row_find(row_span *map, size_t cap, uint64_t key) {
   return &map[i];
 }
 
-static int extents_nest(const lw_doc *doc, size_t image_len) {
+static int extent_holds_span(const lw_doc *doc, const lw_extent *e, const lw_field *f, const uint8_t *image) {
+  if (f->type != LW_SPAN && f->type != LW_TEXT && f->type != LW_UNDECODED && f->type != LW_CLASSED) return 1;
+  const lw_table_info *info = lw_describe(e->table);
+  uint32_t rows_in = 0;
+  const uint8_t *rows = lw_rows(doc, e->table, &rows_in);
+  lw_span s;
+  memcpy(&s, rows + (size_t)e->row * info->row_size + f->offset, sizeof s);
+  size_t pool_len = 0;
+  const uint8_t *pool = lw_pool(doc, &pool_len);
+  return s.len == e->len && (uint64_t)s.at + s.len <= pool_len && memcmp(pool + s.at, image + e->at, s.len) == 0;
+}
+
+static int extents_nest(const lw_doc *doc, const uint8_t *image, size_t image_len) {
   uint32_t n = 0;
   const lw_extent *e = lw_rows(doc, LW_T_EXTENT, &n);
   if (!e || n == 0) return 0;
@@ -478,7 +503,9 @@ static int extents_nest(const lw_doc *doc, size_t image_len) {
     uint64_t key = ((uint64_t)e[i].table + 1) << 32 | e[i].row;
     row_span *r = row_find(rows, cap, key);
     if (e[i].field != LW_NO_FIELD) {
-      if (e[i].field >= info->field_count || r->key != key || at < r->at || end > r->end || at < r->fields_end || e[i].len == 0) ok = 0;
+      if (e[i].field >= info->field_count || r->key != key || at < r->at || end > r->end || at < r->fields_end || e[i].len == 0 ||
+          !extent_holds_span(doc, &e[i], &info->fields[e[i].field], image))
+        ok = 0;
       r->fields_end = end;
       continue;
     }
@@ -695,8 +722,8 @@ static int check_doc(const lw_doc *doc, const uint8_t *img, size_t len, const ch
     fail(path, depth, CHECK_DERIVED, "a shift register terminal whose partner record has a terminal on the node is unpaired");
     failed = 1;
   }
-  if (!extents_nest(doc, e1_len)) {
-    fail(path, depth, CHECK_EXTENTS, "extents leave the image, are out of order, or overlap without nesting");
+  if (!e1 || !extents_nest(doc, e1, e1_len)) {
+    fail(path, depth, CHECK_EXTENTS, "extents leave the image, are out of order, overlap without nesting, or a span field's extent is not its bytes");
     failed = 1;
   }
   if (e1) {

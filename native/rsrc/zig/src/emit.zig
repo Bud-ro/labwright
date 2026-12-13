@@ -423,34 +423,5 @@ fn heapExtents(doc: *const Doc, row: u32, body: u64, length_dev: u32, list: *Ext
     const len = heap.bodyLen(records, items, h.tail.len);
     try extent(list, .heap, row, body, len);
     if (length_dev != rows.none) try extent(list, .deviation, length_dev, body, heap.length_word);
-    scopes.clearRetainingCapacity();
-    var pos: u64 = body + heap.length_word;
-    for (records, 0..) |rec, i| {
-        const r: u32 = h.records_first + @as(u32, @intCast(i));
-        pos += closes(records, h.records_first, r, scopes);
-        const n = heap.recordLen(rec, items);
-        try extent(list, .record, r, pos, n);
-        if (rec.shape == @backingInt(rows.Shape.list)) {
-            const form: rows.Form = @bitCast(rec.form);
-            var at: u64 = pos + @as(u64, if (form.short_list) heap.list_items_at else heap.list_tag_at);
-            for (items[rec.value..][0..rec.extent], 0..) |item, k| {
-                const item_len: u64 = if (form.short_list) heap.short_item_len else heap.itemLen(item);
-                try extent(list, .item, rec.value + @as(u32, @intCast(k)), at, item_len);
-                at += item_len;
-            }
-        }
-        pos += n;
-        if (heap.opens(rec.shape)) try scopes.append(gpa, r);
-    }
-}
-
-fn closes(records: []const rows.Record, first: u32, row: u32, scopes: *std.ArrayList(u32)) u64 {
-    var n: u64 = 0;
-    while (scopes.getLastOrNull()) |t| {
-        const open = records[t - first];
-        if (open.end > row) break;
-        _ = scopes.pop();
-        if (!@as(rows.Form, @bitCast(open.form)).unclosed) n += heap.pair_len;
-    }
-    return n;
+    try heap.recordExtents(list, records, h.records_first, items, body + heap.length_word, scopes);
 }

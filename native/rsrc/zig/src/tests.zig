@@ -638,7 +638,7 @@ test "the enumerations are read with no document, and every field's enumeration 
     var header_copy = false;
     for (values) |v| {
         if (std.mem.eql(u8, abi.catalogueText(v.type), "lw_record_shape") and std.mem.eql(u8, abi.catalogueText(v.name), "record_object")) record_object = true;
-        if (std.mem.eql(u8, abi.catalogueText(v.type), "lw_rule") and std.mem.eql(u8, abi.catalogueText(v.name), "header_copy")) header_copy = true;
+        if (std.mem.eql(u8, abi.catalogueText(v.type), "lw_rule") and std.mem.eql(u8, abi.catalogueText(v.name), "rule_header_copy")) header_copy = true;
     }
     try testing.expect(record_object and header_copy);
     for (0..Table.count) |i| {
@@ -833,11 +833,11 @@ test "objects, references and extents are derived on first request" {
     try testing.expectEqual(Table.file.id(), extents[0].table);
     try testing.expectEqual(image.len, extents[0].len);
     var records: u32 = 0;
-    for (extents[0..n]) |e| records += @intFromBool(e.table == Table.record.id());
+    for (extents[0..n]) |e| records += @intFromBool(e.table == Table.record.id() and e.field == rows.no_field);
     try testing.expectEqual(d.count(.record), records);
 }
 
-test "the file header's fields and a declared row's written fields are marked as extents after the row" {
+test "the file header's fields and a declared row's written fields are marked as extents after the row, a text without its length and an empty one not at all" {
     const vers = [_]u8{ 0x08, 0x60, 0x80, 0x00, 0, 0, 3, '8', '.', '6', 0 };
     const image = try (Image{ .sections = &.{.{ .tag = "vers", .payload = &vers }} }).build();
     defer gpa.free(image);
@@ -845,20 +845,21 @@ test "the file header's fields and a declared row's written fields are marked as
     defer d.release();
     var n: u32 = 0;
     const extents: [*]const rows.Extent = @ptrCast(@alignCast(abi.lw_rows(d, Table.extent.id(), &n).?));
-    const Want = struct { table: Table, field: []const u8, len: u32 };
+    const Want = struct { table: Table, field: []const u8, len: u32, skip: u32 = 0 };
     const header = [_]Want{ .{ .table = .file, .field = "format", .len = 2 }, .{ .table = .file, .field = "kind", .len = 4 }, .{ .table = .file, .field = "creator", .len = 4 } };
     for (header, 1..) |w, k| {
         try testing.expectEqual(w.table.id(), extents[k].table);
         try testing.expectEqual(rows.fieldIndex(w.table, w.field), extents[k].field);
         try testing.expectEqual(w.len, extents[k].len);
     }
-    const fields = [_]Want{ .{ .table = .version, .field = "version", .len = 4 }, .{ .table = .version, .field = "region", .len = 2 }, .{ .table = .version, .field = "version_text", .len = 4 }, .{ .table = .version, .field = "info_text", .len = 1 } };
+    const fields = [_]Want{ .{ .table = .version, .field = "version", .len = 4 }, .{ .table = .version, .field = "region", .len = 2 }, .{ .table = .version, .field = "version_text", .len = 3, .skip = 1 } };
     var at: usize = 0;
     while (extents[at].table != Table.version.id()) at += 1;
     try testing.expectEqual(rows.no_field, extents[at].field);
     try testing.expectEqual(vers.len, extents[at].len);
     var pos = extents[at].at;
     for (fields, at + 1..) |w, k| {
+        pos += w.skip;
         try testing.expectEqual(rows.fieldIndex(w.table, w.field), extents[k].field);
         try testing.expectEqual(pos, extents[k].at);
         try testing.expectEqual(w.len, extents[k].len);
@@ -944,9 +945,10 @@ test "the public module reads tables of every layer, texts in UTF-8 and the head
     try testing.expectEqual(0, (try d.rows(.node)).len);
     const kind = api.Enum("lw_node_kind");
     try testing.expectEqual(1, @backingInt(kind.node_primitive));
-    try testing.expectEqual(rules.FaultReason, api.Enum("lw_fault_reason"));
+    try testing.expectEqual(@backingInt(rules.FaultReason.c_heap_not_derived), @backingInt(api.Enum("lw_fault_reason").fault_c_heap_not_derived));
     const primitives = try api.catalogue(.primitive);
     try testing.expectEqual(5, try api.catalogueFind(.primitive, primitives[5].id));
     try testing.expectEqual(null, d.open(0));
     try testing.expectEqual(api.Status.truncated, api.status(error.Truncated));
 }
+

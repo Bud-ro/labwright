@@ -4,6 +4,7 @@ const rules = @import("rules.zig");
 const links = @import("links.zig");
 const dataspace = @import("dataspace.zig");
 const pool = @import("catalogue_pool.zig");
+const c = @import("c");
 const EnumValue = rows.EnumValue;
 const Span = rows.Span;
 
@@ -14,35 +15,23 @@ extern const lw_schema_enum_value_count: u32;
 
 const header_prefix = "LW_";
 
-fn private(comptime E: type, comptime type_name: []const u8, comptime is_flag: bool, comptime docOf: fn (E) []const u8) [@typeInfo(E).@"enum".field_names.len]pool.Entry(EnumValue) {
-    const names = @typeInfo(E).@"enum".field_names;
-    var out: [names.len]pool.Entry(EnumValue) = undefined;
-    for (names, &out) |name, *v| {
-        const e = @field(E, name);
-        v.* = .{ .row = .{ .type = .empty, .name = .empty, .doc = .empty, .value = @backingInt(e), .is_flag = @intFromBool(is_flag) }, .texts = .{ type_name, name, docOf(e) } };
-    }
-    return out;
-}
-
-fn noDoc(comptime E: type) fn (E) []const u8 {
-    return struct {
-        fn f(_: E) []const u8 {
-            return "";
-        }
-    }.f;
-}
-
-fn ruleDoc(r: rules.Rule) []const u8 {
-    return rules.entries[r.id()].texts[1];
-}
-
-pub const private_entries = blk: {
+fn declared(comptime E: type, comptime prefix: []const u8) void {
     @setEvalBranchQuota(100_000);
-    break :blk private(rules.Rule, "lw_rule", false, ruleDoc) ++
-        private(rules.FaultReason, "lw_fault_reason", false, noDoc(rules.FaultReason)) ++
-        private(links.Slot, "lw_link_slot", false, noDoc(links.Slot)) ++
-        private(dataspace.Flag, "lw_type_map_flags", true, noDoc(dataspace.Flag));
-};
+    for (@typeInfo(E).@"enum".field_names) |name| {
+        var upper: [name.len]u8 = undefined;
+        _ = std.ascii.upperString(&upper, name);
+        const constant = prefix ++ upper;
+        if (!@hasDecl(c, constant)) @compileError(constant ++ " is not declared in the header");
+        if (@field(c, constant) != @backingInt(@field(E, name))) @compileError(constant ++ " differs from the library's value");
+    }
+}
+
+comptime {
+    declared(rules.Rule, "LW_RULE_");
+    declared(rules.FaultReason, "LW_FAULT_");
+    declared(links.Slot, "LW_LINK_SLOT_");
+    declared(dataspace.Flag, "LW_TYPE_MAP_FLAG_");
+}
 
 const idle = 0;
 const busy = 1;
@@ -68,11 +57,11 @@ fn build() error{OutOfMemory}!Built {
     const bytes = try gpa.alloc(u8, pool.len + extra);
     errdefer gpa.free(bytes);
     @memcpy(bytes[0..pool.len], &pool.bytes);
-    const out = try gpa.alloc(EnumValue, header.len + pool.private_enum_values.len);
+    const out = try gpa.alloc(EnumValue, header.len);
     var at: u32 = pool.len;
     var type_span: Span = .empty;
     last_type = "";
-    for (header, out[0..header.len]) |v, *o| {
+    for (header, out) |v, *o| {
         const t = std.mem.span(v.type);
         if (!std.mem.eql(u8, t, last_type)) {
             @memcpy(bytes[at..][0..t.len], t);
@@ -90,7 +79,6 @@ fn build() error{OutOfMemory}!Built {
         at += @intCast(doc_text.len);
         o.* = .{ .type = type_span, .name = name, .doc = doc, .value = v.value, .is_flag = v.is_flag };
     }
-    @memcpy(out[header.len..], &pool.private_enum_values);
     return .{ .values = out, .bytes = bytes };
 }
 

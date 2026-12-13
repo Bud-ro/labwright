@@ -37,6 +37,46 @@ fn heapSectionsAreHeaps(ctx: *Ctx) void {
     }
 }
 
+fn spanField(type_: u8) bool {
+    return type_ == c.LW_SPAN or type_ == c.LW_TEXT or type_ == c.LW_UNDECODED or type_ == c.LW_CLASSED;
+}
+
+fn extentsPlaceRows(ctx: *Ctx) void {
+    const doc = ctx.doc.?;
+    const gpa = ctx.worker.gpa;
+    const image = doc.emit(gpa, .inflated) catch |e| switch (e) {
+        error.OutOfMemory => law.oom(),
+        error.TooLarge => return ctx.fail(.file, 0, "the document does not emit", .{}),
+    };
+    defer gpa.free(image);
+    var placed: [law.Table.count]std.DynamicBitSetUnmanaged = @splat(.{});
+    defer for (&placed) |*p| p.deinit(gpa);
+    for (0..law.Table.count) |t| {
+        const info = law.rows.lw_describe(@intCast(t)) orelse continue;
+        if (info.layer != c.LW_STORED) continue;
+        const n = (doc.rowBytes(law.Table.of(@intCast(t)).?) catch law.oom()).len / info.row_size;
+        placed[t] = std.DynamicBitSetUnmanaged.initEmpty(gpa, n) catch law.oom();
+    }
+    const pool = doc.pool();
+    for (ctx.rows(.extent), 0..) |e, i| {
+        const info = law.rows.lw_describe(e.table) orelse return ctx.fail(.extent, @intCast(i), "names table {d}", .{e.table});
+        if (e.field == law.lw.no_field) {
+            if (e.row < placed[e.table].bit_length) placed[e.table].set(e.row);
+            continue;
+        }
+        if (info.placed_fields == 0) ctx.fail(.extent, @intCast(i), "places field {d} of {s}, whose fields are not placed", .{ e.field, std.mem.span(info.table) });
+        const f = info.fields[e.field];
+        if (!spanField(f.type)) continue;
+        const raw = doc.rowBytes(law.Table.of(e.table).?) catch law.oom();
+        const span = std.mem.bytesToValue(law.Span, raw[@as(usize, e.row) * info.row_size + f.offset ..][0..@sizeOf(law.Span)]);
+        if (span.len != e.len or @as(u64, e.at) + e.len > image.len or !std.mem.eql(u8, pool[span.at..][0..span.len], image[e.at..][0..e.len]))
+            ctx.fail(.extent, @intCast(i), "{s}.{s} of row {d} is placed at {d}+{d}, which is not its {d} bytes", .{ std.mem.span(info.table), std.mem.span(f.name), e.row, e.at, e.len, span.len });
+    }
+    for (placed, 0..) |p, t| {
+        if (p.bit_length != 0 and p.count() != p.bit_length) ctx.fail(.extent, law.none, "{d} rows of {s} are placed nowhere", .{ p.bit_length - p.count(), std.mem.span(law.rows.lw_describe(@intCast(t)).?.table) });
+    }
+}
+
 fn faultsByReason(ctx: *Ctx) void {
     for (ctx.rows(.fault)) |f| ctx.count(f.reason, 1);
 }
@@ -154,16 +194,17 @@ pub const laws = [_]law.Law{
         .{ .key = "VICD", .count = 10340 },
     } },
     .{ .name = "deviations_by_rule", .statement = "the number of deviations from each rule equals the pinned table", .needs = &.{.section}, .reads = &.{.deviation}, .check = deviationsByRule, .key = .enumeration, .key_enum = "lw_rule", .pins = &.{
-        .{ .key = "reserved_words", .count = 28 },
-        .{ .key = "descriptor_word16", .count = 1876 },
-        .{ .key = "type_length", .count = 38846 },
+        .{ .key = "rule_reserved_words", .count = 28 },
+        .{ .key = "rule_descriptor_word16", .count = 1876 },
+        .{ .key = "rule_type_length", .count = 38846 },
     } },
+    .{ .name = "extents_place_rows", .statement = "every stored row has an extent; a field extent names a table whose fields are placed, and one of a field of bytes holds exactly those bytes of the inflated emission", .needs = &.{ .extent, .file }, .reads_layer = .stored, .check = extentsPlaceRows },
     .{ .name = "section_ids_ascend", .statement = "the sections of one tag are listed with their ids ascending", .needs = &.{.section}, .check = sectionIdsAscend },
     .{ .name = "heap_sections_are_heaps", .statement = "every BDHb and FPHb section is read as a heap", .needs = &.{.section}, .check = heapSectionsAreHeaps },
     .{ .name = "faults_by_reason", .statement = "the number of faults of each reason equals the pinned table", .needs = &.{.section}, .reads = &.{.fault}, .check = faultsByReason, .key = .enumeration, .key_enum = "lw_fault_reason", .pins = &.{
-        .{ .key = "link_undecoded", .count = 3 },
-        .{ .key = "data_space_no_context", .count = 1 },
-        .{ .key = "declared_undecoded", .count = 25 },
-        .{ .key = "c_heap_not_derived", .count = 158 },
+        .{ .key = "fault_link_undecoded", .count = 3 },
+        .{ .key = "fault_data_space_no_context", .count = 1 },
+        .{ .key = "fault_declared_undecoded", .count = 25 },
+        .{ .key = "fault_c_heap_not_derived", .count = 158 },
     } },
 };

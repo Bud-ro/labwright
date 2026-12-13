@@ -71,6 +71,8 @@ final class LwTableInfoStruct extends Struct {
   external int rowSize;
   @Uint8()
   external int layer;
+  @Uint8()
+  external int placedFields;
 }
 
 @Native<Int32 Function(Pointer<Uint8>, Size, Pointer<Pointer<LwDocHandle>>)>(symbol: 'lw_parse')

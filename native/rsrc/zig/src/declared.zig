@@ -1170,7 +1170,9 @@ const W = struct {
                 },
             }
             switch (f.kind) {
-                .int, .bytes, .maybe, .rest, .pascal, .counted => if (f.extent and comptime marksFields(t)) try w.out.markField(t, index, f.name, at),
+                .int, .bytes, .maybe, .rest => if (f.extent and comptime marksFields(t)) try w.out.markField(t, index, f.name, at),
+                .pascal => if (f.extent and comptime marksFields(t)) try w.out.markField(t, index, f.name, at + 1),
+                .counted => if (f.extent and comptime marksFields(t)) try w.out.markField(t, index, f.name, at + word),
                 else => {},
             }
         }
@@ -1200,6 +1202,7 @@ fn encodeRow(w: W, comptime t: Table, row: t.Row(), at: u32) error{ OutOfMemory,
             var open: std.ArrayList(u32) = .empty;
             defer open.deinit(gpa);
             try heap.writeBody(w.out.list.items[start..][0..body_len], row.records_first, records, items, pool, &.{}, null, &open);
+            if (w.out.marks) |m| try heap.recordExtents(m, records, row.records_first, items, @as(u64, w.out.base) + start + heap.length_word, &open);
             const total = @as(u64, body_len) - word + row.tail.len + half * vs.len + word;
             if (total > std.math.maxInt(u32)) return error.Invalid;
             std.mem.writeInt(u32, w.out.list.items[start..][0..word], @intCast(total), .big);
@@ -1251,7 +1254,9 @@ fn encodeRow(w: W, comptime t: Table, row: t.Row(), at: u32) error{ OutOfMemory,
                 try w.write(t, &.{rest("rest")}, row, at);
             },
             .pool => {
+                const pool_at = w.out.at();
                 try types.encodePool(&w.tb.t, try w.tb.one(.type_pool, row.pool), w.out);
+                try w.out.mark(.type_pool, row.pool, pool_at);
             },
             _ => return error.Invalid,
         },
@@ -1541,7 +1546,9 @@ fn pictureEncode(w: W, p: rows.Picture) error{ OutOfMemory, Invalid }!void {
         try w.int(.be32, c.data.len);
         const type_at = out.at();
         try w.int(.be32, c.type);
+        const data_at = out.at();
         try w.span(c.data);
+        try out.markField(.picture_chunk, @intCast(i), "data", data_at);
         try w.int(.be32, crcOf(out.list.items[type_at..]));
         try out.mark(.picture_chunk, @intCast(i), at_chunk);
     }

@@ -966,7 +966,9 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
         },
         else => if (t.c != 0 or t.extra_count != 0) return error.Invalid,
     }
+    const rest_at = out.at();
     try out.appendSlice(gpa, v.bytesOf(t.rest));
+    try out.markField(.type, row, "rest", rest_at);
     if (t.has_label != 0) {
         const label = v.bytesOf(t.label);
         try putPascal(out, label);

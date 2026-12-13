@@ -70,7 +70,8 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_file, kind, LW_FOURCC, 0, LW_NO_TABLE, "LVIN a VI, LVCC a control, LVAR a library, LMNU a menu") \
   F(lw_file, creator, LW_FOURCC, 0, LW_NO_TABLE, "the program that wrote the file")           \
   F(lw_file, format, LW_U16, 0, LW_NO_TABLE, "the format version word of the header")        \
-  E(lw_file, wrapper, LW_U16, 0, LW_NO_TABLE, lw_wrapper, "lw_wrapper: what the RSRC image was found inside")
+  E(lw_file, wrapper, LW_U16, 0, LW_NO_TABLE, lw_wrapper, "lw_wrapper: what the RSRC image was found inside") \
+  F(lw_file, image_at, LW_U32, 0, LW_NO_TABLE, "where the RSRC image starts in the bytes lw_parse was given: 0 unwrapped, the niVI chunk's data in a PNG, 0 for a nested document")
 
 #define section_FIELDS(F, N, R, E, P, X)                                                               \
   F(lw_section, tag, LW_FOURCC, 2, LW_T_TAG, "the block the section belongs to")          \
@@ -86,7 +87,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_opaque, bytes, LW_UNDECODED, 0, LW_NO_TABLE, "the body of the section")
 
 #define deviation_FIELDS(F, N, R, E, P, X)                                                             \
-  P(lw_deviation, rule, LW_CODE, 0, LW_T_RULE, "lw_rule", "the rule the file breaks")                   \
+  E(lw_deviation, rule, LW_CODE, 0, LW_T_RULE, lw_rule, "the rule the file breaks")                   \
   F(lw_deviation, table, LW_TABLE, 0, LW_NO_TABLE, "the table of the row the rule applies to") \
   X(lw_deviation, row, "row", LW_ROW, 0, LW_NO_TABLE, NULL, 0, "table", NO_CASES, "that row")                                    \
   F(lw_deviation, bytes, LW_SPAN, 0, LW_NO_TABLE, "what the file holds in place of what the rule implies")
@@ -102,7 +103,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define record_FIELDS(F, N, R, E, P, X)                                                                \
   F(lw_record, end, LW_U32, 0, LW_NO_TABLE, "one past the last row inside its scope")        \
-  F(lw_record, id, LW_U16, 0, LW_NO_TABLE, "the 10-bit id: page in bits 8-9")                \
+  F(lw_record, id, LW_U16, 0, LW_NO_TABLE, "the 10-bit id: page in bits 8-9. Its row of LW_T_ATTRIBUTE, if any, has the key (space << 16) | id, the space being the lw_id_space of its shape and form; an LW_RECORD_OBJECT's id is in none of them")                \
   E(lw_record, shape, LW_U8, 0, LW_NO_TABLE, lw_record_shape, "lw_record_shape")                              \
   E(lw_record, form, LW_U8, 0, LW_NO_TABLE, lw_record_form, "lw_record_form bits")                           \
   X(lw_record, value, "value", LW_U32, 0, LW_NO_TABLE, NULL, 0, "shape", CASES(record_value_cases), "by shape")                                    \
@@ -142,7 +143,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define type_map_entry_FIELDS(F, N, R, E, P, X)                                                        \
   F(lw_type_map_entry, type, LW_U32, 0, LW_NO_TABLE, "top-level position or type index, by form") \
-  P(lw_type_map_entry, flags, LW_U32, 0, LW_NO_TABLE, "lw_type_map_flags", "lw_type_map_flags")
+  E(lw_type_map_entry, flags, LW_U32, 0, LW_NO_TABLE, lw_type_map_flags, "lw_type_map_flags")
 
 #define heap_types_FIELDS(F, N, R, E, P, X)                                                            \
   F(lw_heap_types, section, LW_ROW, 0, LW_T_SECTION, "the DTHP section")                     \
@@ -179,7 +180,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define link_part_FIELDS(F, N, R, E, P, X)                                                             \
   E(lw_link_part, kind, LW_U16, 0, LW_NO_TABLE, lw_link_part_kind, "lw_link_part_kind")                         \
-  P(lw_link_part, slot, LW_U16, 0, LW_NO_TABLE, "lw_link_slot", "lw_link_slot")                              \
+  E(lw_link_part, slot, LW_U16, 0, LW_NO_TABLE, lw_link_slot, "lw_link_slot")                              \
   X(lw_link_part, value, "value", LW_U32, 0, LW_NO_TABLE, NULL, 0, "kind", CASES(link_part_value_cases), "by kind")                                  \
   F(lw_link_part, extent, LW_U32, 0, LW_NO_TABLE, "by kind")                                 \
   F(lw_link_part, bytes, LW_SPAN, 0, LW_NO_TABLE, "by kind")                                 \
@@ -187,8 +188,8 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define fault_FIELDS(F, N, R, E, P, X)                                                                 \
   F(lw_fault, section, LW_ROW, 0, LW_T_SECTION, "the section that could not be decoded")     \
-  F(lw_fault, at, LW_U32, 0, LW_NO_TABLE, "offset in the inflated body where decoding stopped") \
-  P(lw_fault, reason, LW_U32, 0, LW_NO_TABLE, "lw_fault_reason", "lw_fault_reason")
+  F(lw_fault, at, LW_U32, 0, LW_NO_TABLE, "offset in the section's inflated body: as lw_fault_reason says, else 0") \
+  E(lw_fault, reason, LW_U32, 0, LW_NO_TABLE, lw_fault_reason, "lw_fault_reason")
 
 #define object_FIELDS(F, N, R, E, P, X)                                                                \
   F(lw_object, oid, LW_U32, 1, LW_NO_TABLE, "the object id")                                 \
@@ -225,7 +226,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define extent_FIELDS(F, N, R, E, P, X)                                                                \
   F(lw_extent, table, LW_TABLE, 0, LW_NO_TABLE, "the table of the stored row")               \
-  X(lw_extent, field, "field", LW_U16, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "index into the table's fields, or LW_NO_FIELD for the row as a whole")                                     \
+  X(lw_extent, field, "field", LW_U16, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "index into lw_describe(table)->fields, or LW_NO_FIELD for the row as a whole")                                     \
   X(lw_extent, row, "row", LW_ROW, 0, LW_NO_TABLE, NULL, 0, "table", NO_CASES, "the stored row")                                \
   F(lw_extent, at, LW_U32, 0, LW_NO_TABLE, "where it starts in the inflated emission")       \
   F(lw_extent, len, LW_U32, 0, LW_NO_TABLE, "how many bytes it takes")
@@ -445,7 +446,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 #define coverage_FIELDS(F, N, R, E, P, X) \
   F(lw_coverage, section, LW_ROW, 0, LW_T_SECTION, "the section") \
   F(lw_coverage, bytes, LW_U32, 0, LW_NO_TABLE, "the length of its body, inflated") \
-  F(lw_coverage, undecoded, LW_U32, 0, LW_NO_TABLE, "how many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER")
+  F(lw_coverage, undecoded, LW_U32, 0, LW_NO_TABLE, "how many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER. For a section that holds a file, the sum of the inner document's rows, at most `bytes`")
 
 #define object_text_FIELDS(F, N, R, E, P, X) \
   F(lw_object_text, object, LW_ROW, 0, LW_T_OBJECT, "the object the text belongs to, after the rules that hand a text to the object it describes") \
@@ -518,7 +519,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_link_kind, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
 
 #define rule_info_FIELDS(F, N, R, E, P, X)                                                             \
-  P(lw_rule_info, rule, LW_U16, 1, LW_NO_TABLE, "lw_rule", "lw_rule")                                   \
+  E(lw_rule_info, rule, LW_U16, 1, LW_NO_TABLE, lw_rule, "lw_rule")                                   \
   X(lw_rule_info, table, "table", LW_TABLE_ID, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "the table whose rows it applies to")       \
   F(lw_rule_info, reserved, LW_U32, 0, LW_NO_TABLE, "zero")                                  \
   F(lw_rule_info, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")                                 \
@@ -911,7 +912,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_directory_entry, unknown28, LW_U32, 0, LW_NO_TABLE, "the word at offset 28, role not known") \
   F(lw_directory_entry, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page: the member's name")
 
-TABLE(file, lw_file, 12)
+TABLE(file, lw_file, 16)
 TABLE(section, lw_section, 32)
 TABLE(opaque, lw_opaque, 8)
 TABLE(deviation, lw_deviation, 16)
@@ -1025,7 +1026,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_status, LW_DAMAGED, "the bytes begin as an RSRC file, or a PNG that carries one, but what follows does not hold together: an offset or count that points where nothing can be, a checksum that does not match")
     VALUE(lw_status, LW_BAD_ARGUMENT, "a null pointer where one is needed; lw_open: a section that holds no file")
     VALUE(lw_emit_form, LW_EMIT_STORED, "compressed sections are compressed again; this is a file LabVIEW reads, whose bytes may differ from the parsed file's")
-    VALUE(lw_emit_form, LW_EMIT_INFLATED, "compressed sections are written inflated; the form the round trip is stated in")
+    VALUE(lw_emit_form, LW_EMIT_INFLATED, "compressed sections, of the document and of every document nested in it, are written inflated; the form the round trip and LW_T_EXTENT are stated in")
     VALUE(lw_layer, LW_STORED, "")
     VALUE(lw_layer, LW_DERIVED, "")
     VALUE(lw_layer, LW_CATALOGUE, "")
@@ -1289,8 +1290,8 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_class_role, LW_ROLE_CONTAINER, "")
     VALUE(lw_class_role, LW_ROLE_CONTROL, "")
     VALUE(lw_class_role, LW_ROLE_PART, "")
-    VALUE(lw_heap_kind, LW_HEAP_DIAGRAM, "")
-    VALUE(lw_heap_kind, LW_HEAP_PANEL, "")
+    VALUE(lw_heap_kind, LW_HEAP_DIAGRAM, "the block diagram: the heap of a BDHb section, or of a BDHc section")
+    VALUE(lw_heap_kind, LW_HEAP_PANEL, "the front panel: the heap of an FPHb section, or of an FPHc section")
     VALUE(lw_carries_basis, LW_CARRIES_UNKNOWN, "nothing says; `carries` is 0")
     VALUE(lw_carries_basis, LW_CARRIES_TYPE, "from its type")
     VALUE(lw_carries_basis, LW_CARRIES_EVIDENCE, "it has no type; from the records it holds: a format string, a path, items, a symbol")
@@ -1470,7 +1471,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_id_space, LW_IDS_OPCODE, "LW_RECORD_BYTES with LW_FORM_OPCODE")
     VALUE(lw_id_space, LW_IDS_REFERENCE, "LW_RECORD_REFERENCE")
     VALUE(lw_id_space, LW_IDS_LIST, "LW_RECORD_LIST")
-    VALUE(lw_id_space, LW_IDS_TOKEN, "LW_RECORD_TOKEN, and LW_RECORD_LIST that is a property list")
+    VALUE(lw_id_space, LW_IDS_TOKEN, "LW_RECORD_TOKEN")
     VALUE(lw_value_kind, LW_VALUE_UNKNOWN, "")
     VALUE(lw_value_kind, LW_VALUE_NUMBER, "")
     VALUE(lw_value_kind, LW_VALUE_FLAG, "")
@@ -1489,11 +1490,117 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_value_kind, LW_VALUE_PATH, "")
     VALUE(lw_value_kind, LW_VALUE_FLATTENED, "")
     VALUE(lw_value_kind, LW_VALUE_WIRE_TABLE, "a number, or bytes: the compressed table of a wire's segments, which the wire derivation reads")
+    VALUE(lw_rule, LW_RULE_HEADER_COPY, "the info area begins with a copy of the 32-byte file header; bytes: the copy the file holds")
+    VALUE(lw_rule, LW_RULE_RESERVED_WORDS, "the three words after the header copy are 0, 0 and 32; bytes: the 12 bytes the file holds")
+    VALUE(lw_rule, LW_RULE_DATA_SIZE, "the header's data size is the info offset less the data offset; bytes: the word the file holds")
+    VALUE(lw_rule, LW_RULE_DATA_LEAD, "the first section of the data area starts at the data offset; bytes: what lies before it")
+    VALUE(lw_rule, LW_RULE_TRAILING_BYTES, "the file ends where the info area ends; bytes: what follows it")
+    VALUE(lw_rule, LW_RULE_SECTION_GAP, "a section's stored bytes are followed by zero bytes up to the next multiple of 4; bytes: what follows them up to the next section or the info area")
+    VALUE(lw_rule, LW_RULE_DESCRIPTOR_WORD8, "the word at offset 8 of a section descriptor is zero; bytes: the word the file holds")
+    VALUE(lw_rule, LW_RULE_DESCRIPTOR_WORD16, "the word at offset 16 of a section descriptor is zero; bytes: the word the file holds")
+    VALUE(lw_rule, LW_RULE_HEAP_LENGTH, "a heap begins with its body length less 4; bytes: the word the file holds")
+    VALUE(lw_rule, LW_RULE_TYPE_LENGTH, "a type descriptor begins with its own length; bytes: the word the file holds, which for a base nested in a typedef exceeds its extent")
+    VALUE(lw_rule, LW_RULE_LINK_COUNT, "a link list's entry count is the number of links it holds; bytes: the count the file holds where the walk stopped early")
+    VALUE(lw_rule, LW_RULE_LINK_TERMINATOR, "a link list ends with the word 3; bytes: the word the file holds")
+    VALUE(lw_rule, LW_RULE_ROW_RANGE, "every row a field names lies inside its table")
+    VALUE(lw_rule, LW_RULE_SPAN_RANGE, "every span lies inside the pool")
+    VALUE(lw_rule, LW_RULE_TABLE_CODE, "a table field names a table that can hold the row")
+    VALUE(lw_rule, LW_RULE_FILE_ROW, "LW_T_FILE has exactly one row")
+    VALUE(lw_rule, LW_RULE_BLOCK_ORDER, "the sections of one tag are contiguous")
+    VALUE(lw_rule, LW_RULE_DATA_ORDER, "data_order numbers the sections 0 to n-1")
+    VALUE(lw_rule, LW_RULE_NAME_ORDER, "name_order numbers the named sections 0 to n-1, and an unnamed section has an empty name")
+    VALUE(lw_rule, LW_RULE_SECTION_BODY, "each head row belongs to exactly one section and names it back")
+    VALUE(lw_rule, LW_RULE_DEVIATION_TARGET, "a deviation names a row of its rule's table, with bytes of the rule's size")
+    VALUE(lw_rule, LW_RULE_HEAP_RECORDS, "the heaps, then the c heaps, own consecutive runs of records in section order")
+    VALUE(lw_rule, LW_RULE_RECORD_SCOPE, "scopes nest, and only an unclosed scope's record lies open at the end of its heap")
+    VALUE(lw_rule, LW_RULE_RECORD_FORM, "a record's fields can be written as one record form")
+    VALUE(lw_rule, LW_RULE_ITEM_FORM, "an item's kind and value fit the list that holds it")
+    VALUE(lw_rule, LW_RULE_TYPED_FORM, "the rows of a typed section can be written as its body")
+    VALUE(lw_rule, LW_RULE_C_HEAP_VALUES, "a c heap holds one value per object or reference whose oid tag 0xfd stands bare, and four per number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164")
+    VALUE(lw_fault_reason, LW_FAULT_HEAP_TOO_SHORT, "")
+    VALUE(lw_fault_reason, LW_FAULT_HEAP_TRUNCATED, "framing of the heap stopped at lw_fault.at")
+    VALUE(lw_fault_reason, LW_FAULT_HEAP_UNKNOWN_LEAD, "framing of the heap stopped at lw_fault.at")
+    VALUE(lw_fault_reason, LW_FAULT_HEAP_MARKER, "framing of the heap stopped at lw_fault.at")
+    VALUE(lw_fault_reason, LW_FAULT_HEAP_LIST_LEAD, "framing of the heap stopped at lw_fault.at")
+    VALUE(lw_fault_reason, LW_FAULT_HEAP_ITEM_TAG, "framing of the heap stopped at lw_fault.at")
+    VALUE(lw_fault_reason, LW_FAULT_HEAP_WIDE_ESCAPE, "framing of the heap stopped at lw_fault.at")
+    VALUE(lw_fault_reason, LW_FAULT_HEAP_REFERENCE_FORM, "framing of the heap stopped at lw_fault.at")
+    VALUE(lw_fault_reason, LW_FAULT_HEAP_CLOSE_LIST, "framing of the heap stopped at lw_fault.at")
+    VALUE(lw_fault_reason, LW_FAULT_HEAP_CLOSE_UNOPENED, "framing of the heap stopped at lw_fault.at")
+    VALUE(lw_fault_reason, LW_FAULT_HEAP_CLOSE_MISMATCH, "framing of the heap stopped at lw_fault.at")
+    VALUE(lw_fault_reason, LW_FAULT_NESTED_FILE_REFUSED, "")
+    VALUE(lw_fault_reason, LW_FAULT_TYPES_UNDECODED, "")
+    VALUE(lw_fault_reason, LW_FAULT_REENCODE_DIFFERS, "lw_fault.at is the first byte where the re-encoded rows differ from the body")
+    VALUE(lw_fault_reason, LW_FAULT_TYPE_MAP_UNDECODED, "")
+    VALUE(lw_fault_reason, LW_FAULT_HEAP_TYPES_UNDECODED, "")
+    VALUE(lw_fault_reason, LW_FAULT_LINK_UNDECODED, "")
+    VALUE(lw_fault_reason, LW_FAULT_LINK_STOPPED, "the walk of the links stopped at lw_fault.at")
+    VALUE(lw_fault_reason, LW_FAULT_DATA_SPACE_NO_CONTEXT, "")
+    VALUE(lw_fault_reason, LW_FAULT_DATA_SPACE_UNDECODED, "")
+    VALUE(lw_fault_reason, LW_FAULT_DATA_SPACE_STOPPED, "the walk of the default values stopped at lw_fault.at")
+    VALUE(lw_fault_reason, LW_FAULT_DECLARED_UNDECODED, "")
+    VALUE(lw_fault_reason, LW_FAULT_HEAP_LENGTH_WIDTH, "framing of the heap stopped at lw_fault.at")
+    VALUE(lw_fault_reason, LW_FAULT_C_HEAP_NOT_DERIVED, "the heap is framed into records; no object is derived from it")
+    VALUE(lw_link_slot, LW_LINK_SLOT_BASIC_NAME, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_BASIC_PATH, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_PATH_EMPTY_TAIL, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_BASIC_TAIL, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_TWO_WORD, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_VI_REFERENCE_FLAG, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_VI_REFERENCE, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_TYPED_TAIL, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_OFFSETS, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_LEGACY_OFFSETS, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_HEAP_PATH, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_SUB_VI_NAME, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_FLAG, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_FIXED_SKIP, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_NAME, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_PATH, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_BOOLEAN, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_STRING, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_COUNT, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_API_CACHE_HEAD, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_API_CACHE, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_HEAP_API_OFFSETS, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_FILE_TAIL, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_ASSEMBLY_PATH, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_ASSEMBLY_NAME, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_FUNCTION_NAME, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_TYPE_DESCRIPTOR, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_TOP_INDEX, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_OWNERS, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_LENGTH, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_TAG, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_NAME, "")
+    VALUE(lw_link_slot, LW_LINK_SLOT_GUID, "")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_STORED_VALUE0, "")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_FRONT_PANEL_OPERATION, "")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_UNSTORED3, "")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_CHART_HISTORY, "")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_MEMBER3_STORED, "")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_MEMBER2_STORED, "")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_FIRST_MEMBER_SKIPPED, "")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_UNSTORED10, "")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_UNSTORED11, "")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_HAS_SAVE_DATA, "")
 };
 
 __attribute__((visibility("hidden"))) const uint32_t lw_schema_enum_value_count = COUNT(lw_schema_enum_values);
 
-#define INFO(tname, table, name, S, LAYER, DOC) [tname] = {table, #S, DOC, name##_fields, COUNT(name##_fields), (uint16_t)sizeof(S), LAYER},
+#define PLACED(t) (1ull << (t))
+#define PLACED_FIELDS                                                                                          \
+  (PLACED(LW_T_FILE) | PLACED(LW_T_RECORD) | PLACED(LW_T_TYPE) | PLACED(LW_T_DATA_SLOT) | PLACED(LW_T_LINK_PART) | \
+   PLACED(LW_T_TEXT_BLOCK) | PLACED(LW_T_NUMBER_BLOCK) | PLACED(LW_T_NUMBER_RECORD) | PLACED(LW_T_DIGEST) |         \
+   PLACED(LW_T_VERSION) | PLACED(LW_T_SAVE_RECORD) | PLACED(LW_T_HISTORY) | PLACED(LW_T_FONT_TABLE) |              \
+   PLACED(LW_T_FONT) | PLACED(LW_T_TYPE_REF) | PLACED(LW_T_ICON) | PLACED(LW_T_IMAGE) | PLACED(LW_T_PICTURE_CHUNK) | \
+   PLACED(LW_T_CODE) | PLACED(LW_T_CODE_REGION) | PLACED(LW_T_CODE_IMPORT) | PLACED(LW_T_CODE_FIXUP) |            \
+   PLACED(LW_T_VARIANT) | PLACED(LW_T_ICON_LAYER) | PLACED(LW_T_PRINT) | PLACED(LW_T_METAFILE) |                  \
+   PLACED(LW_T_METAFILE_RECORD) | PLACED(LW_T_TEXT_RECORD) | PLACED(LW_T_DIRECTORY) | PLACED(LW_T_DIRECTORY_ENTRY))
+_Static_assert(LW_T_DIRECTORY_ENTRY < 64, "a stored table passes the bits of PLACED_FIELDS");
+_Static_assert(sizeof(lw_table_info) == 4 * sizeof(void *) + 8, "lw_table_info changed size");
+
+#define INFO(tname, table, name, S, LAYER, DOC) [tname] = {table, #S, DOC, name##_fields, COUNT(name##_fields), (uint16_t)sizeof(S), LAYER, (tname) < 64 && ((PLACED_FIELDS >> ((tname) & 63)) & 1)},
 
 static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_FILE, "file", file, lw_file, LW_STORED, "the file as a whole; one row")

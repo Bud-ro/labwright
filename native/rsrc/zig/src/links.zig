@@ -771,21 +771,28 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
                     try types.put32(out, p.value);
                     try types.put32(out, @intCast(bytes.len));
                     try out.appendSlice(gpa, bytes);
+                    try out.markField(.link_part, link.parts_first + @as(u32, @intCast(pi)), "bytes", out.at() - bytes.len);
                 },
                 .pascal_padded => {
                     try out.append(gpa, @truncate(bytes.len));
                     try out.appendSlice(gpa, bytes);
+                    try out.markField(.link_part, link.parts_first + @as(u32, @intCast(pi)), "bytes", out.at() - bytes.len);
                     if (bytes.len % 2 == 0) try out.append(gpa, 0);
                 },
                 .pascal => {
                     try out.append(gpa, @truncate(bytes.len));
                     try out.appendSlice(gpa, bytes);
+                    try out.markField(.link_part, link.parts_first + @as(u32, @intCast(pi)), "bytes", out.at() - bytes.len);
                 },
                 .counted => {
                     try types.put32(out, @intCast(bytes.len));
                     try out.appendSlice(gpa, bytes);
+                    try out.markField(.link_part, link.parts_first + @as(u32, @intCast(pi)), "bytes", out.at() - bytes.len);
                 },
-                .fixed => try out.appendSlice(gpa, bytes),
+                .fixed => {
+                    try out.appendSlice(gpa, bytes);
+                    try out.markField(.link_part, link.parts_first + @as(u32, @intCast(pi)), "bytes", out.at() - bytes.len);
+                },
                 .number => {
                     var i: usize = p.extent;
                     const at = out.list.items.len;
@@ -802,7 +809,10 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
                     try types.put32(out, p.extent);
                     for (tv.words[p.value..][0..p.extent], 0..) |w, wi| try types.word32(out, w, p.value + wi);
                 },
-                .skip => try out.appendSlice(gpa, tv.bytesOf(p.skipped)),
+                .skip => {
+                    try out.appendSlice(gpa, tv.bytesOf(p.skipped));
+                    try out.markField(.link_part, link.parts_first + @as(u32, @intCast(pi)), "skipped", out.at() - p.skipped.len);
+                },
             }
             try out.mark(.link_part, link.parts_first + @as(u32, @intCast(pi)), part_at);
         }

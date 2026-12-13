@@ -1,7 +1,7 @@
 const Pin = @import("digest.zig").Pin;
 
 pub const pins = [_]Pin{
-    .{ .table = "file", .rows = 10217, .hash = 0x8ff653adbe6b3920 },
+    .{ .table = "file", .rows = 10217, .hash = 0x8a521ce28f40a180 },
     .{ .table = "section", .rows = 392511, .hash = 0x6aac5d55ba848765 },
     .{ .table = "opaque", .rows = 199, .hash = 0x49430e006a173f4c },
     .{ .table = "deviation", .rows = 40750, .hash = 0x2bfcd3d41bcb973d },
@@ -53,7 +53,7 @@ pub const pins = [_]Pin{
     .{ .table = "fault", .rows = 187, .hash = 0xe19b56b3b1438bc4 },
     .{ .table = "object", .rows = 6153726, .hash = 0x46b409bc8ec2c0fd },
     .{ .table = "reference", .rows = 3128221, .hash = 0xe068f58ac9a19776 },
-    .{ .table = "extent", .rows = 66983587, .hash = 0x905328dc621a300d },
+    .{ .table = "extent", .rows = 72175475, .hash = 0x51241ad87460b4db },
     .{ .table = "node", .rows = 295515, .hash = 0xdf4b67746cf03b8c },
     .{ .table = "terminal", .rows = 1659376, .hash = 0x067721dbf5ef74f0 },
     .{ .table = "wire", .rows = 481261, .hash = 0x501e92b0d6c0938b },
@@ -74,7 +74,7 @@ pub const pins = [_]Pin{
     .{ .table = "pane_slot", .rows = 121925, .hash = 0x6f5f26771e7200f9 },
     .{ .table = "summary", .rows = 10217, .hash = 0xcdb23cb1fe9818ca },
     .{ .table = "utf8_text", .rows = 4345, .hash = 0xf42a1da058d79b84 },
-    .{ .table = "coverage", .rows = 392511, .hash = 0x03087cd4c36265d4 },
+    .{ .table = "coverage", .rows = 392511, .hash = 0x2f75cbf3027948a4 },
     .{ .table = "object_text", .rows = 457513, .hash = 0x0aebe217b19b6596 },
     .{ .table = "label", .rows = 526525, .hash = 0x29ee9f0fd948ef0a },
     .{ .table = "text_run", .rows = 168365, .hash = 0x108b2e8917d23ca5 },
@@ -88,5 +88,5 @@ pub const pins = [_]Pin{
     .{ .table = "primitive", .rows = 257, .hash = 0x6b4e0bc578b53693 },
     .{ .table = "primitive_terminal", .rows = 1717, .hash = 0xe83bf5affc56f502 },
     .{ .table = "rule", .rows = 27, .hash = 0x437d9892c319c588 },
-    .{ .table = "enum", .rows = 569, .hash = 0xd1d4920460ed4988 },
+    .{ .table = "enum", .rows = 569, .hash = 0xd2830bca9824dcb0 },
 };

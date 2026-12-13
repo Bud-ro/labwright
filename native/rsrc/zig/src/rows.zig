@@ -239,7 +239,7 @@ pub const Span = extern struct {
 
 pub const Wrapper = enum(u16) { none, png };
 
-pub const File = extern struct { kind: u32, creator: u32, format: u16, wrapper: u16 };
+pub const File = extern struct { kind: u32, creator: u32, format: u16, wrapper: u16, image_at: u32 };
 
 pub const Section = extern struct {
     tag: u32,
@@ -368,7 +368,7 @@ pub const Case = extern struct { value: u32, mask: u32, type: u8, reserved: u8, 
 
 pub const Field = extern struct { name: [*:0]const u8, doc: [*:0]const u8, offset: u16, size: u16, type: u8, is_key: u8, refers: u16, values: ?[*:0]const u8, flags: u16, case_count: u16, selector: ?[*:0]const u8, cases: ?[*]const Case };
 
-pub const TableInfo = extern struct { table: [*:0]const u8, name: [*:0]const u8, doc: [*:0]const u8, fields: [*]const Field, field_count: u16, row_size: u16, layer: u8 };
+pub const TableInfo = extern struct { table: [*:0]const u8, name: [*:0]const u8, doc: [*:0]const u8, fields: [*]const Field, field_count: u16, row_size: u16, layer: u8, placed_fields: u8 };
 
 pub const Layer = enum(u8) { stored, derived, catalogue };
 
