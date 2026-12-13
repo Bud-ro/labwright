@@ -408,8 +408,8 @@ pub const laws = [_]law.Law{
         .{ .key = "text_run", .count = 168365 },
     } },
     .{ .name = "catalogue_rows", .statement = "the number of rows of each catalogue table equals the pinned table", .needs = &.{.@"enum"}, .reads = &all_tables, .finish = catalogueRows, .key = .table, .pins = &.{
-        .{ .key = "tag", .count = 117 },
-        .{ .key = "class", .count = 246 },
+        .{ .key = "tag", .count = 120 },
+        .{ .key = "class", .count = 247 },
         .{ .key = "attribute", .count = 174 },
         .{ .key = "type_code", .count = 58 },
         .{ .key = "link_kind", .count = 52 },

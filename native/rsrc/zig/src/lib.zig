@@ -96,6 +96,9 @@ pub fn RowsOf(comptime t: Table) type {
     return if (t.isStored()) Rows(t) else Error!Rows(t);
 }
 
+/// A parsed document. It is held by whoever `parse` or `open` gave it to, and by every `retain`;
+/// each holder releases it once, and it is freed by the last `release`. Every slice that `rows`,
+/// `rowBytes`, `pool`, `bytes` and `text` give stays valid until then.
 pub const Doc = opaque {
     fn of(d: *const Doc) *doc_file.Doc {
         return @ptrCast(@alignCast(@constCast(d)));
@@ -105,17 +108,19 @@ pub const Doc = opaque {
         return @ptrCast(d);
     }
 
+    /// Holds the document once more.
     pub fn retain(d: *const Doc) void {
         d.of().retain();
     }
 
+    /// Lets go of one hold; the last frees the document.
     pub fn release(d: *const Doc) void {
         d.of().release();
     }
 
     /// The document inside a section that holds a whole file, or null when the section holds none.
-    /// The caller owns it, as it owns a document `parse` gives, and releases it; it stays valid after
-    /// the outer document is released.
+    /// Unlike `lw_open`, it is held by the caller, as a document `parse` gives is, who releases it;
+    /// it stays valid after the outer document is released.
     pub fn open(d: *const Doc, section: Ref(.section)) ?*Doc {
         const inner = d.of().openSection(@backingInt(section)) orelse return null;
         inner.retain();
@@ -135,6 +140,9 @@ pub const Doc = opaque {
         return bytesOf(t, try lazy.table(d.of(), t));
     }
 
+    /// The bytes every span of this document's rows points into. Asking for a derived table may
+    /// lengthen the pool; a slice given before stays valid, but a span of the new rows may lie past
+    /// its end, so a later `pool` is needed for them.
     pub fn pool(d: *const Doc) []const u8 {
         return d.of().publishedPool();
     }
@@ -145,7 +153,8 @@ pub const Doc = opaque {
         return d.pool()[span.at..][0..span.len];
     }
 
-    /// A text of this document's rows in UTF-8.
+    /// A text of this document's rows in UTF-8. It fails as `rows(.utf8_text)` does, the first time
+    /// that table is computed.
     pub fn text(d: *const Doc, span: TextSpan) Error![]const u8 {
         const all = try d.rows(.utf8_text);
         var lo: usize = 0;
@@ -178,7 +187,7 @@ pub const Doc = opaque {
 };
 
 /// Parses a file as `lw_parse` does. `error.TooLarge` when a size the file gives passes what the
-/// library will allocate, or the file 4 GiB.
+/// library will allocate, or the file 4 GiB. The caller holds the document and releases it.
 pub fn parse(bytes: []const u8) ParseError!*Doc {
     return Doc.from(try parse_file.parseFile(bytes));
 }

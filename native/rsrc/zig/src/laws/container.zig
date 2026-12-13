@@ -81,6 +81,34 @@ fn faultsByReason(ctx: *Ctx) void {
     for (ctx.rows(.fault)) |f| ctx.count(f.reason, 1);
 }
 
+fn catalogued(tag: u32) law.Table {
+    const r = law.lw.catalogueFind(.tag, tag) catch law.oom();
+    return if (r.index()) |i| law.catalogue(.tag)[i].body_table else .@"opaque";
+}
+
+fn sectionsAsCatalogued(ctx: *Ctx) void {
+    for (ctx.rows(.section)) |s| {
+        if (s.body_table != .@"opaque" and s.body_table != catalogued(s.tag)) ctx.count(s.tag, 1);
+    }
+}
+
+fn opaqueFaultsPromised(ctx: *Ctx) void {
+    const faults = ctx.rows(.fault);
+    const opaques = ctx.rows(.@"opaque");
+    for (ctx.rows(.section), 0..) |s, i| {
+        if (s.body_table != .@"opaque") continue;
+        const faulted = for (faults) |f| {
+            if (f.section.is(i)) break true;
+        } else false;
+        const read = switch (catalogued(s.tag)) {
+            .@"opaque", .file => false,
+            else => true,
+        };
+        const refused = std.mem.startsWith(u8, ctx.bytes(opaques[s.body].bytes), "RSRC\r\n");
+        if (faulted != (read or refused)) ctx.fail(.section, i, "an opaque section of {s} with{s} a fault", .{ &law.fourccText(s.tag), if (faulted) "" else "out" });
+    }
+}
+
 pub const laws = [_]law.Law{
     .{ .name = "parse_statuses", .statement = "how many files lw_parse accepts and refuses, by status, equals the pinned table", .needs = &.{.file}, .on_file = parseStatuses, .key = .enumeration, .key_enum = "lw_status", .pins = &.{
         .{ .key = "ok", .count = 9251 },
@@ -201,6 +229,11 @@ pub const laws = [_]law.Law{
     .{ .name = "extents_place_rows", .statement = "every stored row has an extent; a field extent names a table whose fields are placed, and one of a field of bytes holds exactly those bytes of the inflated emission", .needs = &.{ .extent, .file }, .reads_layer = .stored, .check = extentsPlaceRows },
     .{ .name = "section_ids_ascend", .statement = "the sections of one tag are listed with their ids ascending", .needs = &.{.section}, .check = sectionIdsAscend },
     .{ .name = "heap_sections_are_heaps", .statement = "every BDHb and FPHb section is read as a heap", .needs = &.{.section}, .check = heapSectionsAreHeaps },
+    .{ .name = "sections_as_catalogued", .statement = "a section is held in the table its tag's row of LW_T_TAG names, or as opaque; the sections of each tag held otherwise equal the pinned table", .needs = &.{.section}, .reads = &.{.tag}, .check = sectionsAsCatalogued, .key = .fourcc, .pins = &.{
+        .{ .key = "STR ", .count = 54 },
+        .{ .key = "VINS", .count = 340 },
+    } },
+    .{ .name = "opaque_faults_promised", .statement = "an opaque section has a fault exactly when its tag has a reading (its row of LW_T_TAG names a table other than LW_T_OPAQUE and LW_T_FILE) or its body is an RSRC image the library refused", .needs = &.{ .section, .fault, .@"opaque" }, .check = opaqueFaultsPromised },
     .{ .name = "faults_by_reason", .statement = "the number of faults of each reason equals the pinned table", .needs = &.{.section}, .reads = &.{.fault}, .check = faultsByReason, .key = .enumeration, .key_enum = "lw_fault_reason", .pins = &.{
         .{ .key = "fault_link_undecoded", .count = 3 },
         .{ .key = "fault_data_space_no_context", .count = 1 },

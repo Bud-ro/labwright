@@ -197,6 +197,7 @@ pub const class_entries = [_]pool.Entry(rows.Class){
     class(0x0184, 0, .terminal, .inferred, "Python Node terminal", "python_terminal"),
     class(0x0185, 0, .terminal, .inferred, "Set", "set"),
     class(0x0186, 0, .terminal, .inferred, "Map", "map"),
+    class(0x0189, 0, .node, .shape_only, "Node (0x0189)", "node0189"),
     class(0x018b, 0, .node, .shape_only, "Node (0x018b)", "node018b"),
     class(0x018c, 0, .terminal, .shape_only, "Node (0x018b) terminal", "terminal018c"),
     class(0x018d, 0, .node, .inferred, "Map/set node", "map_set_node"),

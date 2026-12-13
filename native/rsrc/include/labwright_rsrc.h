@@ -76,7 +76,8 @@ typedef enum lw_status {
   LW_BUFFER_TOO_SMALL,  /* lw_emit: *len holds the size needed */
   LW_INVALID_EDIT,      /* lw_edit_commit: the new tables do not describe a file; see lw_refusal */
   LW_NO_FILE_INSIDE,    /* the bytes are a PNG that carries no RSRC file */
-  LW_TRUNCATED,         /* the bytes begin as an RSRC file, or a PNG, but end before the end it gives itself */
+  LW_TRUNCATED,         /* the bytes begin as an RSRC file, or a PNG, but end before the end it gives itself;
+                           bytes that are a non-empty proper prefix of the six-byte RSRC magic included */
   LW_DAMAGED,           /* the bytes begin as an RSRC file, or a PNG that carries one, but what follows does not
                            hold together: an offset or count that points where nothing can be, a checksum that
                            does not match; lw_emit: stored tables that do not describe a file, which no document
@@ -94,12 +95,15 @@ typedef struct lw_span {
 /* ---- Reading --------------------------------------------------------------------------- */
 
 /* Parses a file: an RSRC image, or a PNG that carries one. The document holds no reference to
- * `bytes` after the call returns. A section that cannot be decoded does not fail the parse: it
- * becomes a row of LW_T_OPAQUE and the reason is a row of LW_T_FAULT. */
+ * `bytes` after the call returns; `bytes` may be null when `len` is 0, which is LW_NOT_RSRC. A
+ * section that cannot be decoded does not fail the parse: it becomes a row of LW_T_OPAQUE. When the
+ * library has no reading for its tag (its row of LW_T_TAG says LW_T_OPAQUE, or there is none), or
+ * the section of a tag that holds files (LW_T_FILE) holds no RSRC image, there is no other row for
+ * it; when a reading was tried and failed, the reason is a row of LW_T_FAULT. */
 LW_API lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc **doc);
 
-/* The rows of one table and how many there are. The pointer stays valid while the caller holds
- * the document. Cast it to the table's row type. A catalogue table is the same for every
+/* The rows of one table and how many there are (`count` may be null). The pointer stays valid
+ * while the caller holds the document. Cast it to the table's row type. A catalogue table is the same for every
  * document and is given whatever `doc` is, null included.
  * A derived table is computed by the first call that asks for it. A table with no rows is a null
  * pointer and a count of 0. When the memory a derived table needs cannot be had, lw_rows, and
@@ -107,8 +111,8 @@ LW_API lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc **doc);
  * never return a partial table, nor an empty one in its place. */
 LW_API const void *lw_rows(const lw_doc *doc, uint16_t table, uint32_t *count);
 
-/* The byte pool that every lw_span of this document points into. With a null document, the pool
- * the spans of catalogue rows point into, which, like the catalogue rows, is valid for the life of
+/* The byte pool that every lw_span of this document points into, and its length (`len` may be
+ * null). With a null document, the pool the spans of catalogue rows point into, which, like the catalogue rows, is valid for the life of
  * the process. Asking for a derived table may lengthen a document's
  * pool: the bytes already there keep their offsets and every pointer handed out stays valid until
  * the document is released, but a span of a derived row may lie past the length an earlier call
@@ -126,7 +130,8 @@ LW_API uint32_t lw_find(const lw_doc *doc, uint16_t table, uint64_t key);
  * member): a section whose body_table is LW_T_FILE. `section` is a row of LW_T_SECTION; any other
  * section is LW_BAD_ARGUMENT. The
  * inner document is owned by the outer one and needs no release of its own; a caller that
- * wants it to outlive the outer one retains it and releases it like any other. */
+ * wants it to outlive the outer one retains it and releases it like any other. (The Zig module's
+ * Doc.open differs: the document it gives is held by the caller, who releases it.) */
 LW_API lw_status lw_open(const lw_doc *doc, uint32_t section, lw_doc **inner);
 
 LW_API void lw_retain(const lw_doc *doc);
@@ -484,8 +489,9 @@ typedef struct lw_file {
   uint16_t format;
   lw_wrapper wrapper;     /* what the RSRC image was found inside. lw_emit writes the image alone. */
   uint32_t image_at;      /* where the RSRC image starts in the bytes lw_parse was given: 0 when unwrapped, the
-                             data of the PNG's niVI chunk when wrapped; 0 for a document lw_open gives, whose
-                             bytes are the section's inflated body */
+                             data of the PNG's niVI chunk when wrapped, whose type is the four bytes at
+                             image_at - 4 and whose length, the image's, the big-endian u32 at image_at - 8;
+                             0 for a document lw_open gives, whose bytes are the section's inflated body */
 } lw_file;
 
 /* One section. Key: tag and id together, as (tag << 32) | (uint32_t)id. */
@@ -495,9 +501,11 @@ typedef struct lw_section {
   lw_span name;           /* text; empty when the section has none */
   uint32_t data_order;    /* its place among the sections in the data area */
   uint32_t name_order;    /* its place among the named sections in the name table; LW_NONE when unnamed */
-  uint16_t compressed;    /* 1 when stored as a zlib stream */
+  uint16_t compressed;    /* 1 when stored as a big-endian u32, the length of the body inflated, and a zlib
+                             stream (RFC 1950) */
   lw_table body_table;    /* the table that holds this section's head row; LW_T_FILE: see lw_open */
-  uint32_t body;          /* that row */
+  uint32_t body;          /* that row; for LW_T_FILE, the section's place among the sections of this document
+                             that hold a file, in section order */
 } lw_section;
 
 /* The body of a section the library carries without reading. */
@@ -555,7 +563,23 @@ typedef enum lw_record_form : uint8_t {
 
 /* One record of a heap. A heap is a stream of records; some open a scope that later records sit
  * inside, which makes the stream a tree. The record that closes a scope is not a row: it follows
- * from the one that opened it. */
+ * from the one that opened it.
+ *
+ * In an lw_heap's body, after its big-endian u32 length, a record begins with a lead byte and an
+ * id byte, and its id is the lead's low two bits (the page) above the id byte. A lead of 0x04 to
+ * 0x06 is an LW_RECORD_NUMBER of no value bytes. A lead above 0x1f whose low nibble is 4 to 6 is
+ * an attribute: of high nibble 0xc an LW_RECORD_BYTES, whose third byte is its length, or 0xff and
+ * a big-endian u16, or 0xfe and a big-endian u32, and then its bytes; of any other an
+ * LW_RECORD_NUMBER, followed by its value, big-endian, in as many bytes as the high nibble says
+ * (2: one, 4: two, 6: three, 8: four; 0 and 0xe none, 0xe being LW_FORM_FLAG_SET). A lead of 0x10
+ * to 0x13 whose fourth byte is an item tag opens a scope: an LW_RECORD_OBJECT when its third byte
+ * is 2 and the items are 0xfe and the class code (big-endian u16), then 0xfd and the oid; else an
+ * LW_RECORD_LIST of as many items as its third byte says, big-endian u16 numbers after one 0xfb, or
+ * each a tag and a value (0xfd an oid; 0xfe, or 0xfa, a big-endian u16). A lead of 0x14 to 0x17
+ * whose third byte is 1 and fourth 0xfd is an LW_RECORD_REFERENCE, the oid after it. An oid is a
+ * big-endian u16 below 0x8000, else 0x80 0x00 and a big-endian u32. A lead of 0x08 to 0x0b closes
+ * the open scope of that page and id byte and is no row; any other lead up to 0x1f is an
+ * LW_RECORD_TOKEN of those two bytes. An lw_c_heap differs where lw_record_form says. */
 typedef struct lw_record {
   uint32_t end;           /* one past the last row inside this record's scope; own row + 1 if it opens none */
   uint16_t id;            /* which attribute, reference, list or object slot this is. Its row of LW_T_ATTRIBUTE,
@@ -1710,7 +1734,8 @@ typedef enum lw_object_flags : uint32_t {
 
 /* One object of a diagram or panel: a node, a wire, a terminal, a control, a label. Rows are in
  * the order the heaps hold them, so an object's descendants are the rows after it up to `end`,
- * and its children are found by starting at the row after it and stepping to each one's `end`.
+ * and its children are found by starting at the row after it and stepping to each one's `end`;
+ * the rows of one heap ascend by `record`, so the object a record opens is found by bisection.
  * Key: oid, which is unique across both heaps of a file. */
 typedef struct lw_object {
   uint32_t oid;
@@ -1759,21 +1784,28 @@ typedef struct lw_reference {
  * A field extent covers the field's own bytes and nothing else: a text without the length before
  * it, the bytes of an LW_RECORD_BYTES record (its `value` field) without the record's head. A
  * field that has no bytes of its own, or none at all, has no extent. Only the tables whose
- * lw_table_info.placed_fields is 1 have field extents, and not for every field.
+ * lw_table_info.placed_fields is 1 have field extents, and not for every field; in a table whose
+ * placed_fields is 0, a row's extent is where its fields lie, together. Extents of the same range
+ * are in the order of their tables, then of their rows, which says nothing of which row holds which.
  *
- * The container's own framing has no extent: the section length words and the padding between
- * sections lie inside the extents of LW_T_SECTION rows (the length word and the body), and the
- * info area, block list, descriptors and name table lie in the extent of the LW_T_FILE row
- * alone, but where a row of LW_T_DEVIATION stands for some of them, which has its own extent.
+ * The container's own framing has no extent of its own: the extent of an LW_T_SECTION row covers
+ * its length word and its body; the padding after a section, the info area, block list,
+ * descriptors and name table lie in the extent of the LW_T_FILE row alone, but where a row of
+ * LW_T_DEVIATION (a section_gap among them) stands for some of them, which has its own extent.
  * The rows of a document nested in a section (LW_T_FILE) are not here: the inner document's
  * own LW_T_EXTENT places them in its own emission, which is the section's body inflated.
  *
- * A consumer that holds the bytes given to lw_parse maps each section to its stored bytes (which
- * for a compressed section are the zlib stream) so: the image starts at lw_file.image_at; the
- * first section starts at offset 32 of the image, plus the length of the bytes of the data_lead
- * deviation when there is one; the sections follow in data_order, each a big-endian 32-bit
- * length and that many bytes, then as many bytes as the section's section_gap deviation holds
- * when it has one, else zeros up to the next offset of the image that is a multiple of 4. */
+ * A consumer that holds the bytes given to lw_parse maps each section to its stored bytes so: the
+ * image starts at lw_file.image_at; the first section starts at offset 32 of the image, plus the
+ * length of the bytes of the data_lead deviation when there is one; the sections follow in
+ * data_order, each a big-endian u32 length and that many stored bytes, then as many bytes as the
+ * section's section_gap deviation holds when it has one, else zeros up to the next offset of the
+ * image that is a multiple of 4; the info area starts where the last section's padding ends. When
+ * lw_section.compressed is 0 the stored bytes are the body. When it is 1 they are a big-endian u32,
+ * the length of the body inflated, then a zlib stream (RFC 1950) that inflates to the body; that
+ * word, the stream and the padding after them are not in the LW_EMIT_INFLATED form. Which of the
+ * two a section is, lw_section.compressed says: the stored bytes are not to be sniffed. A document
+ * lw_open gives was parsed from its section's inflated body. */
 typedef struct lw_extent {
   lw_table table;
   uint16_t field;         /* index into lw_describe(table)->fields, or LW_NO_FIELD for the row as a whole */
@@ -1783,7 +1815,7 @@ typedef struct lw_extent {
 } lw_extent;
 
 typedef enum lw_node_kind : uint32_t {
-  LW_NODE_OTHER,
+  LW_NODE_OTHER,            /* what it is, is said by its object's class, the row of LW_T_CLASS */
   LW_NODE_PRIMITIVE,      /* a built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects
                              which of its forms is drawn, 0 when it has one form */
   LW_NODE_SUB_VI,         /* a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is
@@ -2060,7 +2092,8 @@ typedef enum lw_constant_kind : uint8_t {
 #define LW_CONSTANT_ELEMENT_ROWS_MAX 4096
 
 typedef struct lw_constant {
-  lw_object_row object;     /* LW_NONE for an element of an array */
+  lw_object_row object;     /* the constant node's object, which has no bounds, while exactly one of its children
+                               has; LW_NONE for an element of an array */
   lw_type_row type;         /* LW_NONE when read without a type */
   lw_constant_kind kind;
   uint8_t by_type;          /* 1 when read by its type; 0 when its type was missing and the reading is a guess */
@@ -2090,13 +2123,15 @@ typedef enum lw_range : uint8_t { LW_RANGE_MINIMUM = 1, LW_RANGE_MAXIMUM = 2 } l
 /* One control or indicator of a panel. */
 typedef struct lw_control {
   lw_object_row object;     /* its data container */
-  lw_object_row display;    /* the object that draws it, or LW_NONE */
+  lw_object_row display;    /* the object that draws it, or LW_NONE. Its description and tip strip
+                               (LW_OBJECT_TEXT_HELP, LW_OBJECT_TEXT_TIP) are rows of this object, never of `object` */
   lw_type_row type;         /* its type, or LW_NONE */
   uint32_t pane_terminal;   /* its place on the connector pane, or LW_NONE */
   uint8_t indicator;
   lw_range range;           /* which of minimum and maximum it has */
   uint16_t reserved;
-  lw_derived_text_row items_first; /* the items of an enum or ring */
+  lw_derived_text_row items_first; /* the items of an enum or ring; of a boolean, the texts of its button (1,
+                               2 or 4 of them) */
   uint32_t items_count;
   lw_node_row diagram_terminal; /* the node that stands for it on the diagram, or LW_NONE */
   double minimum;
@@ -2118,7 +2153,8 @@ typedef enum lw_draw_flags : uint32_t {
   LW_DRAW_LABEL = 128       /* a label of a panel */
 } lw_draw_flags;
 
-/* What one dependency is called: its first qualified name. One row per link, in link order. Key: link. */
+/* What one dependency is called: its first qualified name. One row per link, in link order, so row i
+ * names link i. Key: link. */
 typedef struct lw_link_name {
   lw_link_row link;
   lw_text_row texts_first;  /* the name, outermost first; none when the link has no name */
@@ -2128,7 +2164,10 @@ typedef struct lw_link_name {
 /* Where a file of one dependency is. One row per path a link holds, in file order. In a relative
  * path each leading empty component goes up one level from the file that holds the link, the first
  * to that file's folder, and the components after them go down from there; so read, the relative
- * paths of files kept with their dependencies name files that exist. */
+ * paths of files kept with their dependencies name files that exist. Where a relative path whose
+ * first component is not empty is rooted is not yet decoded; such paths are held by links of kinds
+ * IUVI, VIVI, NEXF, DSEF, DNDA and DNVA, the first component of most of those of IUVI and VIVI a
+ * name that ends in .vi. */
 typedef struct lw_link_path {
   lw_link_row link;
   lw_link_part_row part;    /* the link part that holds the path */
@@ -2195,7 +2234,7 @@ typedef struct lw_summary {
   lw_span name;             /* text: the file's name as it records it; empty for a library (LVAR) */
   lw_span title;            /* text: its window title; empty when it has none, and for a library */
   lw_version_row version;   /* the LabVIEW that saved it, or LW_NONE */
-  uint16_t major;           /* that version in numbers */
+  uint16_t major;           /* that version in numbers; 0 when `version` is LW_NONE */
   uint8_t minor;
   uint8_t patch;
   lw_derived_text_row libraries_first; /* the libraries that own it, outermost first */
@@ -2289,7 +2328,9 @@ typedef enum lw_draw_part : uint32_t {
 } lw_draw_part;
 
 /* An object is one row unless its parts are painted at different times; then it has one row per
- * part, each at its place in the order. */
+ * part, each at its place in the order. The signal object of a wire has a row with an empty `rect`
+ * at the place in the order its wire is painted. Every tab page has rows; which page a tab control
+ * shows is not yet decoded. */
 typedef struct lw_draw {
   lw_object_row object;
   lw_draw_flags flags;
@@ -2313,7 +2354,8 @@ typedef enum lw_standing : uint16_t { LW_UNNAMED, LW_SHAPE_ONLY, LW_INFERRED, LW
  * document's pool. */
 typedef struct lw_tag {
   uint32_t tag;           /* key; fourcc */
-  lw_table body_table;    /* the table that holds the head row of a section with this tag */
+  lw_table body_table;    /* the table that usually holds the head row of a section with this tag;
+                             lw_section.body_table is what does */
   uint16_t reserved;
   lw_span name;
   lw_span doc;

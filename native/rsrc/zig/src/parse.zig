@@ -108,7 +108,7 @@ pub fn parseImage(image: []const u8, wrapper: rows.Wrapper, image_at: u32, depth
 }
 
 fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: rows.Wrapper, image_at: u32, depth: u32) Error!void {
-    if (!std.mem.startsWith(u8, image, magic)) return error.NotRsrc;
+    if (!std.mem.startsWith(u8, image, magic)) return if (image.len != 0 and std.mem.startsWith(u8, magic, image)) error.Truncated else error.NotRsrc;
     if (image.len < header_len) return error.Truncated;
     if (image.len > std.math.maxInt(u32)) return error.TooLarge;
     if (be32(image, header.data_offset) != data_offset) return error.Damaged;

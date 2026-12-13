@@ -668,10 +668,11 @@ test "the enumerations are read with no document, and every field's enumeration 
 
 test "bytes that are not an image are refused" {
     var d: *Doc = undefined;
-    for ([_][]const u8{ "", "RSRC\r", "not a file at all, not at all, no" }) |bytes| {
+    for ([_][]const u8{ "", "RSRC\n", "not a file at all, not at all, no" }) |bytes| {
         try testing.expectEqual(rows.Status.not_rsrc, abi.lw_parse(bytes.ptr, bytes.len, &d));
     }
-    try testing.expectEqual(rows.Status.truncated, abi.lw_parse(parse.magic.ptr, parse.magic.len, &d));
+    try testing.expectEqual(rows.Status.not_rsrc, abi.lw_parse(null, 0, &d));
+    for (1..parse.magic.len + 1) |n| try testing.expectEqual(rows.Status.truncated, abi.lw_parse(parse.magic.ptr, n, &d));
     try testing.expectEqual(rows.Status.no_file_inside, abi.lw_parse(png.signature.ptr, png.signature.len, &d));
 }
 

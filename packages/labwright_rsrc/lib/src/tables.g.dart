@@ -986,6 +986,7 @@ enum LwCarriesBasis {
 
 /// The values of `lw_node_kind`.
 enum LwNodeKind {
+  /// What it is, is said by its object's class, the row of LW_T_CLASS.
   other(0),
 
   /// A built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when it has one form.
@@ -2557,6 +2558,9 @@ enum LwTag {
   /// Not decoded.
   omid(0x4f4d4964),
 
+  /// One little-endian u32 word, 0.
+  palm(0x50414c4d),
+
   /// A PTH0 path, in the menu files of a palette.
   path(0x50415448),
 
@@ -2565,6 +2569,9 @@ enum LwTag {
 
   /// QuickDraw PICT v2 picture.
   pict(0x50494354),
+
+  /// Not decoded.
+  plm2(0x504c4d32),
 
   /// Listed by the LabVIEW wiki.
   pngi(0x504e4749),
@@ -2605,7 +2612,7 @@ enum LwTag {
   /// Text record.
   trec(0x54526563),
 
-  /// Listed by the LabVIEW wiki.
+  /// A member of a VI library: a whole RSRC file.
   ucrf(0x55435246),
 
   /// Type-descriptor pool.
@@ -2617,7 +2624,10 @@ enum LwTag {
   /// Big-endian u16 values: 0xffff, 0, a count and that many pairs, one value of each pair 0xffff.
   vims(0x56494d53),
 
-  /// The instance VIs of Express VIs.
+  /// Not decoded.
+  vimv(0x56494d56),
+
+  /// The instance VIs of Express VIs, each a whole RSRC file; the section of the lowest id is a text block of slots (LW_TEXT_SLOTS).
   vins(0x56494e53),
 
   /// VI tag store.
@@ -2740,9 +2750,11 @@ enum LwTag {
     0x4e554944 => nuid,
     0x4f425347 => obsg,
     0x4f4d4964 => omid,
+    0x50414c4d => palm,
     0x50415448 => path,
     0x50494343 => picc,
     0x50494354 => pict,
+    0x504c4d32 => plm2,
     0x504e4749 => pngi,
     0x50525420 => prt,
     0x52534944 => rsid,
@@ -2760,6 +2772,7 @@ enum LwTag {
     0x56435450 => vctp,
     0x56494344 => vicd,
     0x56494d53 => vims,
+    0x56494d56 => vimv,
     0x56494e53 => vins,
     0x56495453 => vits,
     0x56504450 => vpdp,
@@ -3111,6 +3124,9 @@ enum LwDiagramClass {
   pythonTerminal(388),
   set(389),
   map(390),
+
+  /// Node (0x0189).
+  node0189(393),
 
   /// Node (0x018b).
   node018b(395),
@@ -3529,7 +3545,7 @@ enum LwDiagramClass {
     map,
     null,
     null,
-    null,
+    node0189,
     null,
     node018b,
     terminal018c,
@@ -3650,7 +3666,7 @@ enum LwPanelClass {
 
   const LwPanelClass(this.code);
   final int code;
-  LwClass get row => LwCatalogue.classes[index + 191];
+  LwClass get row => LwCatalogue.classes[index + 192];
   static LwPanelClass? of(int code) => code >= 0 && code < _byCode.length ? _byCode[code] : null;
   static const List<LwPanelClass?> _byCode = [
     null,
@@ -5885,7 +5901,7 @@ extension type const LwFile._((LwFileRows, int) _r) {
   /// What the RSRC image was found inside. Values: [LwWrapper].
   LwWrapper get wrapper => LwWrapper.of(_r.$1.wrapper(_r.$2));
 
-  /// Where the RSRC image starts in the bytes lw_parse was given: 0 unwrapped, the niVI chunk's data in a PNG, 0 for a nested document.
+  /// Where the RSRC image starts in the bytes lw_parse was given: 0 unwrapped, the niVI chunk's data in a PNG (its length the big-endian u32 at image_at - 8), 0 for a nested document.
   int get imageAt => _r.$1.imageAt(_r.$2);
 }
 
@@ -5977,13 +5993,13 @@ extension type const LwSection._((LwSectionRows, int) _r) {
   /// Its place in the name table; LW_NONE when unnamed.
   int get nameOrder => _r.$1.nameOrder(_r.$2);
 
-  /// 1 when stored as a zlib stream.
+  /// 1 when stored as a big-endian u32, the inflated length, and a zlib stream.
   int get compressed => _r.$1.compressed(_r.$2);
 
   /// The table that holds the head row.
   LwTable? get bodyTable => _r.$1.bodyTable(_r.$2);
 
-  /// The head row; for LW_T_FILE the nested document.
+  /// The head row; for LW_T_FILE the section's place among the sections of the document that hold a file.
   int get body => _r.$1.body(_r.$2);
 }
 
@@ -12252,7 +12268,7 @@ extension type const LwConstant._((LwConstantRows, int) _r) {
   LwConstantRows get rowTable => _r.$1;
   int get rowIndex => _r.$2;
 
-  /// The object, or LW_NONE for an element of an array. Rows of [LwObjectRows].
+  /// The constant node's object, which has no bounds while exactly one of its children has; LW_NONE for an element of an array. Rows of [LwObjectRows].
   int get object => _r.$1.object(_r.$2);
   LwObject? get objectRow {
     final at = _r.$1.object(_r.$2);
@@ -12403,7 +12419,7 @@ extension type const LwControl._((LwControlRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.objects[at];
   }
 
-  /// The object that draws it, or LW_NONE. Rows of [LwObjectRows].
+  /// The object that draws it, or LW_NONE; its description and tip strip are object texts of it, never of `object`. Rows of [LwObjectRows].
   int get display => _r.$1.display(_r.$2);
   LwObject? get displayRow {
     final at = _r.$1.display(_r.$2);
@@ -12429,7 +12445,7 @@ extension type const LwControl._((LwControlRows, int) _r) {
   /// Zero.
   int get reserved => _r.$1.reserved(_r.$2);
 
-  /// The items of an enum or ring. Rows of [LwDerivedTextRows].
+  /// The items of an enum or ring; of a boolean, the texts of its button. Rows of [LwDerivedTextRows].
   int get itemsFirst => _r.$1.itemsFirst(_r.$2);
   int get itemsCount => _r.$1.itemsCount(_r.$2);
   LwDerivedText itemsAt(int i) => _r.$1.document!.derivedTexts[itemsFirst + i];
@@ -12957,7 +12973,7 @@ extension type const LwSummary._((LwSummaryRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.versions[at];
   }
 
-  /// That version in numbers.
+  /// That version in numbers; 0 when `version` is LW_NONE.
   int get major => _r.$1.major(_r.$2);
 
   /// That version in numbers.
@@ -13258,7 +13274,7 @@ extension type const LwTagRow._((LwTagRows, int) _r) {
   /// The section tag.
   int get tag => _r.$1.tag(_r.$2);
 
-  /// The table that holds a head row of this tag.
+  /// The table that usually holds the head row of a section of this tag; lw_section.body_table is what does.
   LwTable? get bodyTable => _r.$1.bodyTable(_r.$2);
 
   /// Zero.

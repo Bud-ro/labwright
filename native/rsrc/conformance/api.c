@@ -713,8 +713,11 @@ static void description(void) {
 
 static void refused(void) {
   lw_doc *d = NULL;
-  static const char *inputs[] = {"", "RSRC\r", "not a file at all, not at all, no"};
+  static const char *inputs[] = {"", "RSRC\n", "not a file at all, not at all, no"};
   for (int i = 0; i < 3; i++) EXPECT(lw_parse((const uint8_t *)inputs[i], strlen(inputs[i]), &d) == LW_NOT_RSRC);
+  EXPECT(lw_parse(NULL, 0, &d) == LW_NOT_RSRC);
+  EXPECT(lw_parse((const uint8_t *)"RSRC\r", 5, &d) == LW_TRUNCATED);
+  EXPECT(lw_parse((const uint8_t *)"R", 1, &d) == LW_TRUNCATED);
   EXPECT(lw_parse((const uint8_t *)"RSRC\r\n", 6, &d) == LW_TRUNCATED);
   EXPECT(lw_parse((const uint8_t *)"RSRC\r\n", 6, NULL) == LW_BAD_ARGUMENT);
   EXPECT(lw_parse(NULL, 6, &d) == LW_BAD_ARGUMENT);

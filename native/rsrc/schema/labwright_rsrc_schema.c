@@ -119,7 +119,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_file, creator, LW_FOURCC, 0, LW_NO_TABLE, "the program that wrote the file")           \
   F(lw_file, format, LW_U16, 0, LW_NO_TABLE, "the format version word of the header")        \
   E(lw_file, wrapper, LW_U16, 0, LW_NO_TABLE, "lw_wrapper: what the RSRC image was found inside") \
-  F(lw_file, image_at, LW_U32, 0, LW_NO_TABLE, "where the RSRC image starts in the bytes lw_parse was given: 0 unwrapped, the niVI chunk's data in a PNG, 0 for a nested document")
+  F(lw_file, image_at, LW_U32, 0, LW_NO_TABLE, "where the RSRC image starts in the bytes lw_parse was given: 0 unwrapped, the niVI chunk's data in a PNG (its length the big-endian u32 at image_at - 8), 0 for a nested document")
 
 #define section_FIELDS(F, N, R, E, P, X)                                                               \
   F(lw_section, tag, LW_FOURCC, 2, LW_T_TAG, "the block the section belongs to")          \
@@ -127,9 +127,9 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_section, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page; empty when the section has none") \
   F(lw_section, data_order, LW_U32, 0, LW_NO_TABLE, "its place among the sections in the data area") \
   X(lw_section, name_order, "name_order", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "its place in the name table; LW_NONE when unnamed") \
-  F(lw_section, compressed, LW_U16, 0, LW_NO_TABLE, "1 when stored as a zlib stream")        \
+  F(lw_section, compressed, LW_U16, 0, LW_NO_TABLE, "1 when stored as a big-endian u32, the inflated length, and a zlib stream")        \
   F(lw_section, body_table, LW_TABLE, 0, LW_NO_TABLE, "the table that holds the head row")  \
-  X(lw_section, body, "body", LW_ROW, 0, LW_NO_TABLE, NULL, 0, "body_table", CASES(section_body_cases), "the head row; for LW_T_FILE the nested document")
+  X(lw_section, body, "body", LW_ROW, 0, LW_NO_TABLE, NULL, 0, "body_table", CASES(section_body_cases), "the head row; for LW_T_FILE the section's place among the sections of the document that hold a file")
 
 #define opaque_FIELDS(F, N, R, E, P, X) \
   F(lw_opaque, bytes, LW_UNDECODED, 0, LW_NO_TABLE, "the body of the section")
@@ -398,7 +398,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_case_range, order, LW_U32, 0, LW_NO_TABLE, "its place in the structure's list of ranges as the file holds it")
 
 #define constant_FIELDS(F, N, R, E, P, X) \
-  P(lw_constant, object, 0, "the object, or LW_NONE for an element of an array") \
+  P(lw_constant, object, 0, "the constant node's object, which has no bounds while exactly one of its children has; LW_NONE for an element of an array") \
   P(lw_constant, type, 0, "its type, or LW_NONE") \
   E(lw_constant, kind, LW_U8, 0, LW_NO_TABLE, "lw_constant_kind") \
   F(lw_constant, by_type, LW_U8, 0, LW_NO_TABLE, "1 when read by its type, 0 when the reading is a guess") \
@@ -420,13 +420,13 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define control_FIELDS(F, N, R, E, P, X) \
   P(lw_control, object, 0, "its data container") \
-  P(lw_control, display, 0, "the object that draws it, or LW_NONE") \
+  P(lw_control, display, 0, "the object that draws it, or LW_NONE; its description and tip strip are object texts of it, never of `object`") \
   P(lw_control, type, 0, "its type, or LW_NONE") \
   X(lw_control, pane_terminal, "pane_terminal", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "its place on the connector pane, or LW_NONE") \
   F(lw_control, indicator, LW_U8, 0, LW_NO_TABLE, "1 for an indicator") \
   E(lw_control, range, LW_U8, 0, LW_NO_TABLE, "lw_range: which of minimum and maximum it has") \
   F(lw_control, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
-  R(lw_control, items, "the items of an enum or ring") \
+  R(lw_control, items, "the items of an enum or ring; of a boolean, the texts of its button") \
   P(lw_control, diagram_terminal, 0, "the node that stands for it on the diagram, or LW_NONE") \
   F(lw_control, minimum, LW_F64, 0, LW_NO_TABLE, "numeric range") \
   F(lw_control, maximum, LW_F64, 0, LW_NO_TABLE, "numeric range") \
@@ -478,7 +478,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_summary, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the file's name as it records it, platform code page; empty for a library (LVAR)") \
   F(lw_summary, title, LW_TEXT, 0, LW_T_UTF8_TEXT, "its window title, platform code page; empty when it has none, and for a library") \
   P(lw_summary, version, 0, "the LabVIEW that saved it, or LW_NONE") \
-  F(lw_summary, major, LW_U16, 0, LW_NO_TABLE, "that version in numbers") \
+  F(lw_summary, major, LW_U16, 0, LW_NO_TABLE, "that version in numbers; 0 when `version` is LW_NONE") \
   F(lw_summary, minor, LW_U8, 0, LW_NO_TABLE, "that version in numbers") \
   F(lw_summary, patch, LW_U8, 0, LW_NO_TABLE, "that version in numbers") \
   R(lw_summary, libraries, "the libraries that own it, outermost first") \
@@ -534,7 +534,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define tag_FIELDS(F, N, R, E, P, X)                                                                   \
   F(lw_tag, tag, LW_FOURCC, 1, LW_NO_TABLE, "the section tag")                               \
-  F(lw_tag, body_table, LW_TABLE_ID, 0, LW_NO_TABLE, "the table that holds a head row of this tag") \
+  F(lw_tag, body_table, LW_TABLE_ID, 0, LW_NO_TABLE, "the table that usually holds the head row of a section of this tag; lw_section.body_table is what does") \
   F(lw_tag, reserved, LW_U16, 0, LW_NO_TABLE, "zero")                                        \
   F(lw_tag, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")                                       \
   F(lw_tag, doc, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
@@ -1347,7 +1347,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_carries_basis, LW_CARRIES_TYPE, "from its type")
     VALUE(lw_carries_basis, LW_CARRIES_EVIDENCE, "it has no type; from the records it holds: a format string, a path, items, a symbol")
     VALUE(lw_carries_basis, LW_CARRIES_CATALOGUE, "nothing in the file says; from what the library knows of the built-in function that produces it")
-    VALUE(lw_node_kind, LW_NODE_OTHER, "")
+    VALUE(lw_node_kind, LW_NODE_OTHER, "what it is, is said by its object's class, the row of LW_T_CLASS")
     VALUE(lw_node_kind, LW_NODE_PRIMITIVE, "a built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when it has one form")
     VALUE(lw_node_kind, LW_NODE_SUB_VI, "a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is the one link of the LIbd section that bears the call's label, which ends in .vi or .vim: a link of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM, by a text part, for a class method call, else of kind IUVI by the last part of its name. A static VI reference labelled with the file's own name names no link")
     VALUE(lw_node_kind, LW_NODE_STRUCTURE, "what: row of LW_T_STRUCTURE")
