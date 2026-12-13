@@ -139,7 +139,7 @@ fn typeCodesCatalogued(ctx: *Ctx) void {
     }
 }
 
-fn catalogued(named: law.Rows(.refnum_kind), code: u32) bool {
+fn catalogued(named: anytype, code: u32) bool {
     for (named) |n| {
         if (n.code == code) return true;
     }

@@ -58,7 +58,10 @@ pub const EmitForm = emit_file.Form;
 comptime {
     if (row_align != doc_file.row_align) @compileError("rows are not aligned as the document holds them");
     @setEvalBranchQuota(100_000);
-    for (0..Table.count) |i| sameLayout(Row(@fromBackingInt(i)));
+    for (0..Table.count) |i| {
+        sameLayout(Row(@fromBackingInt(i)));
+        for (0..i) |j| if (Row(@fromBackingInt(i)) == Row(@fromBackingInt(j))) @compileError("two tables share the row type " ++ @typeName(Row(@fromBackingInt(i))));
+    }
 }
 
 fn sameLayout(comptime R: type) void {

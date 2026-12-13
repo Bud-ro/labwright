@@ -38,6 +38,14 @@ const Gen = struct {
     fn tableName(g: *const Gen, t: u16) []const u8 {
         return std.mem.span(g.tables[t].table);
     }
+
+    fn rowName(g: *const Gen, t: u16) ![]const u8 {
+        const c_name = std.mem.span(g.tables[t].name);
+        for (g.tables[0..t]) |before| {
+            if (std.mem.eql(u8, std.mem.span(before.name), c_name)) return pascal(g.arena, g.tableName(t));
+        }
+        return typeName(g.arena, c_name);
+    }
 };
 
 fn pascal(arena: std.mem.Allocator, snake: []const u8) ![]const u8 {
@@ -164,9 +172,10 @@ fn plainType(f: c.lw_field) []const u8 {
     };
 }
 
-fn writeRow(g: *Gen, info: *const c.lw_table_info) !void {
+fn writeRow(g: *Gen, t: u16) !void {
+    const info = g.tables[t];
     const c_name = std.mem.span(info.name);
-    try g.out.print("pub const {s} = extern struct {{\n", .{try typeName(g.arena, c_name)});
+    try g.out.print("pub const {s} = extern struct {{\n", .{try g.rowName(t)});
     var at: usize = 0;
     for (info.fields[0..info.field_count]) |f| {
         if (f.offset != at) return error.Padding;
@@ -176,7 +185,7 @@ fn writeRow(g: *Gen, info: *const c.lw_table_info) !void {
         switch (kindOf(g, info, f)) {
             .plain => try g.out.print("    {f}: {s},\n", .{ name, plainType(f) }),
             .ref => try g.out.print("    {f}: {s},\n", .{ name, try refName(g.arena, g.tableName(f.refers)) }),
-            .run => try g.out.print("    {f}: refs.Run(Table.{f}, {s}),\n", .{ name, std.zig.fmtIdP(g.tableName(f.refers)), try typeName(g.arena, std.mem.span(g.tables[f.refers].name)) }),
+            .run => try g.out.print("    {f}: refs.Run(Table.{f}, {s}),\n", .{ name, std.zig.fmtIdP(g.tableName(f.refers)), try g.rowName(f.refers) }),
             .coded => try g.out.print("    {f}: {s},\n", .{ name, try typeName(g.arena, std.mem.span(f.values.?)) }),
             .table => try g.out.print("    {f}: Table,\n", .{name}),
             .text => try g.out.print("    {f}: refs.TextSpan,\n", .{name}),
@@ -254,22 +263,17 @@ pub fn main(init: std.process.Init) !void {
         \\
     , .{ count, stored });
 
-    for (tables) |info| {
-        try out.print("pub const {s} = refs.Ref(Table.{f}, {s});\n", .{ try refName(arena, std.mem.span(info.table)), std.zig.fmtIdP(std.mem.span(info.table)), try typeName(arena, std.mem.span(info.name)) });
+    for (tables, 0..) |info, i| {
+        try out.print("pub const {s} = refs.Ref(Table.{f}, {s});\n", .{ try refName(arena, std.mem.span(info.table)), std.zig.fmtIdP(std.mem.span(info.table)), try g.rowName(@intCast(i)) });
     }
     try out.print("\n", .{});
 
     for (g.enums) |e| try writeEnum(&g, e);
 
-    for (tables, 0..) |info, i| {
-        const seen = for (tables[0..i]) |before| {
-            if (std.mem.eql(u8, std.mem.span(before.name), std.mem.span(info.name))) break true;
-        } else false;
-        if (!seen) try writeRow(&g, info);
-    }
+    for (0..tables.len) |i| try writeRow(&g, @intCast(i));
 
     try out.print("pub fn Row(comptime t: Table) type {{\n    return switch (t) {{\n", .{});
-    for (tables) |info| try out.print("        .{f} => {s},\n", .{ std.zig.fmtIdP(std.mem.span(info.table)), try typeName(arena, std.mem.span(info.name)) });
+    for (tables, 0..) |info, i| try out.print("        .{f} => {s},\n", .{ std.zig.fmtIdP(std.mem.span(info.table)), try g.rowName(@intCast(i)) });
     try out.print("    }};\n}}\n\n", .{});
 
     try out.print("pub fn Ref(comptime t: Table) type {{\n    return switch (t) {{\n", .{});
