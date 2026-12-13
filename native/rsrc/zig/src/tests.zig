@@ -666,6 +666,13 @@ test "the enumerations are read with no document, and every field's enumeration 
     }
 }
 
+test "every generated accessor compiles" {
+    const types = @import("lw_types");
+    inline for (comptime std.enums.values(types.Table)) |t| {
+        std.testing.refAllDecls(types.Row(t));
+    }
+}
+
 test "bytes that are not an image are refused" {
     var d: *Doc = undefined;
     for ([_][]const u8{ "", "RSRC\n", "not a file at all, not at all, no" }) |bytes| {
@@ -961,7 +968,9 @@ test "the public module reads tables of every layer, texts in UTF-8 and the head
     try testing.expectEqual(@backingInt(rules.FaultReason.c_heap_not_derived), @backingInt(api.Enum("lw_fault_reason").c_heap_not_derived));
     try testing.expectEqual(0x80000000, @as(u32, @bitCast(api.types.SaveStatus{ .broken_polymorphic_vi = true })));
     const primitives = try api.catalogue(.primitive);
-    try testing.expectEqual(api.Ref(.primitive).of(5), try api.catalogueFind(.primitive, primitives[5].id));
+    try testing.expectEqual(primitives[5].id, (try api.catalogueFind(.primitive, .{ .id = primitives[5].id })).?.id);
+    const objects = try d.rows(.object);
+    for (objects) |o| try testing.expect((try api.catalogueFind(.class, o.classKey())) != null or o.role == .unknown);
     try testing.expectEqual(null, d.open(.of(0)));
     try testing.expectEqual(api.Status.truncated, api.status(error.Truncated));
 }

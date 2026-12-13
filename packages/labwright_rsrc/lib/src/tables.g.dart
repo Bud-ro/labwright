@@ -7196,7 +7196,7 @@ extension type const LwLinkPart._((LwLinkPartRows, int) _r) {
   /// By kind.
   int get extent => _r.$1.extent(_r.$2);
 
-  /// By kind.
+  /// By kind: a path's body, or a text, platform code page.
   LwSpan get bytes => _r.$1.bytes(_r.$2);
 
   /// Bytes the grammar steps over.

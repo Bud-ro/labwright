@@ -221,7 +221,129 @@ fn writeRow(g: *Gen, t: u16) !void {
         count += 1;
     }
     const pad = if (count > 1) " " else "";
-    try g.out.print("\n    pub const header_name = \"{s}\";\n    pub const sorted = [_][]const u8{{{s}{s}{s}}};\n}};\n\n", .{ c_name, pad, sorted.items, pad });
+    try g.out.print("\n    pub const header_name = \"{s}\";\n    pub const sorted = [_][]const u8{{{s}{s}{s}}};\n", .{ c_name, pad, sorted.items, pad });
+    for (info.fields[0..info.field_count]) |f| try writeCases(g, t, f);
+    try writeKey(g, t);
+    for (info.fields[0..info.field_count]) |f| try writeCodedKey(g, t, f);
+    try g.out.print("}};\n\n", .{});
+}
+
+fn keyType(g: *Gen, f: c.lw_field) ![]const u8 {
+    if (f.values) |v| if (g.enumNamed(std.mem.span(v))) |e| if (!e.is_flag) return typeName(g.arena, e.c_name);
+    return plainType(f);
+}
+
+fn keyParts(info: *const c.lw_table_info, out: *[4]c.lw_field) []c.lw_field {
+    var n: usize = 0;
+    for (1..out.len + 1) |part| for (info.fields[0..info.field_count]) |f| if (f.is_key == part) {
+        out[n] = f;
+        n += 1;
+    };
+    return out[0..n];
+}
+
+fn writeKey(g: *Gen, t: u16) !void {
+    var buf: [4]c.lw_field = undefined;
+    const parts = keyParts(g.tables[t], &buf);
+    if (parts.len == 0) return;
+    try g.out.print("\n    /// The parts of the key `lw_find` matches, part 1 first.\n    pub const Key = struct {{\n", .{});
+    for (parts) |f| try g.out.print("        {f}: {s},\n", .{ std.zig.fmtIdP(std.mem.span(f.name)), try keyType(g, f) });
+    try g.out.print("\n        /// The key as `lw_find` takes it: part 1 in the lowest bits.\n        pub fn packed64(k: Key) u64 {{\n            var v: u64 = 0;\n", .{});
+    var shift: u32 = 0;
+    for (parts) |f| {
+        const part = try std.fmt.allocPrint(g.arena, "k.{f}", .{std.zig.fmtIdP(std.mem.span(f.name))});
+        const bits = @as(u32, f.size) * bits_per_byte;
+        const raw = if ((try keyType(g, f)).len != plainType(f).len or !std.mem.eql(u8, try keyType(g, f), plainType(f))) try std.fmt.allocPrint(g.arena, "@as(u{d}, @backingInt({s}))", .{ bits, part }) else try std.fmt.allocPrint(g.arena, "@as(u{d}, @bitCast({s}))", .{ bits, part });
+        if (shift < 64) try g.out.print("            v |= @as(u64, {s}) << {d};\n", .{ raw, shift });
+        shift += bits;
+    }
+    try g.out.print("            return v;\n        }}\n    }};\n", .{});
+}
+
+fn writeCodedKey(g: *Gen, t: u16, f: c.lw_field) !void {
+    const info = g.tables[t];
+    if (f.type != c.LW_CODE or f.refers == no_table or f.case_count != 0) return;
+    const selector = std.mem.span(f.selector orelse return);
+    var buf: [4]c.lw_field = undefined;
+    const parts = keyParts(g.tables[f.refers], &buf);
+    if (parts.len != 2) return;
+    const sel = for (info.fields[0..info.field_count]) |s| {
+        if (std.mem.eql(u8, std.mem.span(s.name), selector)) break s;
+    } else return error.NoSelector;
+    const table = try pascal(g.arena, g.tableName(f.refers));
+    const second = if (kindOf(g, info, sel) == .coded) try std.fmt.allocPrint(g.arena, "r.{f}", .{std.zig.fmtIdP(selector)}) else try std.fmt.allocPrint(g.arena, "@fromBackingInt(r.{f})", .{std.zig.fmtIdP(selector)});
+    try g.out.print("\n    /// The key of the row of {s} that `{s}` names, with `{s}`.\n    pub fn {c}{s}Key(r: @This()) {s}.Key {{\n        return .{{ .{f} = r.{f}, .{f} = {s} }};\n    }}\n", .{ g.tableName(f.refers), std.mem.span(f.name), selector, std.ascii.toLower(table[0]), table[1..], try g.rowName(f.refers), std.zig.fmtIdP(std.mem.span(parts[0].name)), std.zig.fmtIdP(std.mem.span(f.name)), std.zig.fmtIdP(std.mem.span(parts[1].name)), second });
+}
+
+const unselected = [_][]const u8{ "section.body", "deviation.row", "extent.row", "primitive_terminal.id" };
+
+fn payload(g: *Gen, f: c.lw_field, case: c.lw_case) !struct { type: []const u8, read: []const u8 } {
+    const name = std.mem.span(f.name);
+    const pair = "std.mem.bytesToValue({s}, std.mem.asBytes(&r)[@offsetOf(@This(), \"{s}\")..][0..8])";
+    return switch (case.type) {
+        c.LW_ROW => .{ .type = try refName(g.arena, g.tableName(case.refers)), .read = try std.fmt.allocPrint(g.arena, "@fromBackingInt(r.{f})", .{std.zig.fmtIdP(name)}) },
+        c.LW_ROWS => blk: {
+            const run = try std.fmt.allocPrint(g.arena, "refs.Run(Table.{f}, {s})", .{ std.zig.fmtIdP(g.tableName(case.refers)), try g.rowName(case.refers) });
+            break :blk .{ .type = run, .read = try std.fmt.allocPrint(g.arena, pair, .{ run, name }) };
+        },
+        c.LW_SPAN, c.LW_TEXT => blk: {
+            const span = if (case.type == c.LW_TEXT) "refs.TextSpan" else "refs.BytesSpan";
+            break :blk .{ .type = span, .read = try std.fmt.allocPrint(g.arena, pair, .{ span, name }) };
+        },
+        else => .{ .type = plainType(f), .read = try std.fmt.allocPrint(g.arena, "r.{f}", .{std.zig.fmtIdP(name)}) },
+    };
+}
+
+fn writeCases(g: *Gen, t: u16, f: c.lw_field) !void {
+    const info = g.tables[t];
+    const selector = std.mem.span(f.selector orelse return);
+    if (f.case_count == 0) return;
+    const qualified = try std.fmt.allocPrint(g.arena, "{s}.{s}", .{ g.tableName(t), std.mem.span(f.name) });
+    for (unselected) |u| if (std.mem.eql(u8, u, qualified)) return;
+    const sel = for (info.fields[0..info.field_count]) |s| {
+        if (std.mem.eql(u8, std.mem.span(s.name), selector)) break s;
+    } else return error.NoSelector;
+    const cases = f.cases[0..f.case_count];
+    const e = if (sel.values) |v| g.enumNamed(std.mem.span(v)) else null;
+    const name = std.mem.span(f.name);
+    const upper = try pascal(g.arena, name);
+    const lower = try std.fmt.allocPrint(g.arena, "{c}{s}", .{ std.ascii.toLower(upper[0]), upper[1..] });
+    const exhaustive = if (e) |x| !x.is_flag and !x.open and x.held and kindOf(g, info, sel) == .coded and for (cases) |cs| {
+        if (cs.mask != std.math.maxInt(u32)) break false;
+    } else true else false;
+    if (exhaustive) {
+        const tags = try tagNames(g.arena, e.?.*);
+        const enum_name = try typeName(g.arena, e.?.c_name);
+        try g.out.print("\n    /// `{s}` read as the case of `{s}` that holds.\n    pub const {s}Case = union({s}) {{\n", .{ name, selector, upper, enum_name });
+        for (e.?.values, tags) |v, tag| {
+            const hit = for (cases) |cs| {
+                if (cs.value == v.value) break cs;
+            } else null;
+            if (hit) |cs| try g.out.print("        {f}: {s},\n", .{ std.zig.fmtIdP(tag), (try payload(g, f, cs)).type }) else try g.out.print("        {f},\n", .{std.zig.fmtIdP(tag)});
+        }
+        try g.out.print("    }};\n\n    pub fn {s}Case(r: @This()) {s}Case {{\n        return switch (r.{f}) {{\n", .{ lower, upper, std.zig.fmtIdP(selector) });
+        for (e.?.values, tags) |v, tag| {
+            const hit = for (cases) |cs| {
+                if (cs.value == v.value) break cs;
+            } else null;
+            if (hit) |cs| try g.out.print("            .{f} => .{{ .{f} = {s} }},\n", .{ std.zig.fmtIdP(tag), std.zig.fmtIdP(tag), (try payload(g, f, cs)).read }) else try g.out.print("            .{f} => .{f},\n", .{ std.zig.fmtIdP(tag), std.zig.fmtIdP(tag) });
+        }
+        try g.out.print("        }};\n    }}\n", .{});
+        return;
+    }
+    const raw = switch (kindOf(g, info, sel)) {
+        .coded => if (e.?.is_flag) try std.fmt.allocPrint(g.arena, "@as(u{d}, @bitCast(r.{f}))", .{ @as(u32, sel.size) * bits_per_byte, std.zig.fmtIdP(selector) }) else try std.fmt.allocPrint(g.arena, "@backingInt(r.{f})", .{std.zig.fmtIdP(selector)}),
+        .boolean => try std.fmt.allocPrint(g.arena, "@intFromBool(r.{f}.set)", .{std.zig.fmtIdP(selector)}),
+        else => try std.fmt.allocPrint(g.arena, "r.{f}", .{std.zig.fmtIdP(selector)}),
+    };
+    const tags = if (e) |x| try tagNames(g.arena, x.*) else &.{};
+    for (cases, 0..) |cs, i| {
+        const p = try payload(g, f, cs);
+        const tag = for (if (e) |x| x.values else &.{}, tags) |v, tg| {
+            if (v.value == cs.value) break try pascal(g.arena, tg);
+        } else try std.fmt.allocPrint(g.arena, "{d}", .{i});
+        try g.out.print("\n    /// `{s}` when `{s}` masked by 0x{x} is 0x{x}; else null.\n    pub fn {s}If{s}(r: @This()) ?{s} {{\n        return if ({s} & 0x{x} == 0x{x}) {s} else null;\n    }}\n", .{ name, selector, cs.mask, cs.value, lower, tag, p.type, raw, cs.mask, cs.value, p.read });
+    }
 }
 
 fn readEnums(arena: std.mem.Allocator) ![]Enum {

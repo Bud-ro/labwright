@@ -447,7 +447,7 @@ pub const laws = [_]law.Law{
         .{ .key = "type_member", .count = 1552458 },
         .{ .key = "pane_slot", .count = 121925 },
         .{ .key = "summary", .count = 10217 },
-        .{ .key = "utf8_text", .count = 4346 },
+        .{ .key = "utf8_text", .count = 4912 },
         .{ .key = "coverage", .count = 392511 },
         .{ .key = "object_text", .count = 468671 },
         .{ .key = "label", .count = 526525 },

@@ -117,8 +117,8 @@ fn storedBytesReproduce(ctx: *Ctx) void {
 }
 
 fn catalogued(tag: u32) law.Table {
-    const r = law.lw.catalogueFind(.tag, tag) catch law.oom();
-    return if (r.index()) |i| law.catalogue(.tag)[i].body_table else .@"opaque";
+    const row = law.lw.catalogueFind(.tag, .{ .tag = tag }) catch law.oom();
+    return if (row) |r| r.body_table else .@"opaque";
 }
 
 fn sectionsAsCatalogued(ctx: *Ctx) void {

@@ -16,7 +16,11 @@ const lazy = @import("lazy.zig");
 /// a row of a table is that table's row reference (`types.FrameRow`), an enumeration the field
 /// holds is a Zig `enum` (non-exhaustive where the field may hold values it does not name), a set
 /// of flags a `packed struct` with a field per named bit, and a span says which pool it points into.
-/// A field whose meaning depends on another (`lw_field.selector`) is a plain integer.
+/// A field whose meaning depends on another (`lw_field.selector`) is a plain integer, read typed
+/// by its generated case: `node.whatCase()` is a union over `NodeKind` whose payload is the link,
+/// structure, constant or other row the kind says; where the cases are masked bits, each is an
+/// optional, as `wire.typeCodeIfType()`. `Row(t).Key` holds the parts of a table's key, and a
+/// field that names a catalogue row with its selector gives that row's key, as `object.classKey()`.
 pub const types = @import("lw_types");
 pub const Table = types.Table;
 /// The row type of table `t`.
@@ -194,8 +198,8 @@ pub const Doc = opaque {
     }
 
     /// The row of `t` whose key is `key`, or `.none`.
-    pub fn find(d: *const Doc, comptime t: Table, key: u64) Error!Ref(t) {
-        return if (try lazy.find(d.of(), t, key)) |r| .of(r) else .none;
+    pub fn find(d: *const Doc, comptime t: Table, key: Row(t).Key) Error!Ref(t) {
+        return if (try lazy.find(d.of(), t, key.packed64())) |r| .of(r) else .none;
     }
 
     /// The file the stored tables describe, as `lw_emit` writes it. `error.TooLarge` when it would
@@ -284,9 +288,10 @@ pub fn catalogueText(span: CatalogueSpan) error{OutOfMemory}![]const u8 {
     return (try cataloguePool())[span.at..][0..span.len];
 }
 
-/// The row of catalogue table `t` whose key is `key`, or `.none`.
-pub fn catalogueFind(comptime t: Table, key: u64) error{OutOfMemory}!Ref(t) {
-    return if (try lazy.catalogueFind(t, key)) |r| .of(r) else .none;
+/// The row of catalogue table `t` whose key is `key`, or null.
+pub fn catalogueFind(comptime t: Table, key: Row(t).Key) error{OutOfMemory}!?Row(t) {
+    const r = try lazy.catalogueFind(t, key.packed64()) orelse return null;
+    return (try catalogue(t))[r];
 }
 
 pub fn describe(t: Table) *const TableInfo {

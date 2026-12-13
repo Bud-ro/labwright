@@ -54,9 +54,22 @@ fn highTextSpans(ctx: *Ctx, out: *std.ArrayList(Span)) void {
         const skip = t == .utf8_text or law.layerOf(t) == .catalogue;
         const bytes: []const u8 = if (skip) &.{} else std.mem.sliceAsBytes(ctx.rows(t));
         for (info.fields[0..info.field_count]) |f| {
-            if (f.type != @backingInt(rows.FieldType.text)) continue;
+            const cases: []const law.lw.Case = if (f.cases) |c| c[0..f.case_count] else &.{};
+            const selector = for (info.fields[0..info.field_count]) |g| {
+                if (f.selector != null and std.mem.orderZ(u8, g.name, f.selector.?) == .eq) break g;
+            } else null;
+            if (f.type != @backingInt(rows.FieldType.text) and selector == null) continue;
             var at: usize = f.offset;
             while (at + @sizeOf(Span) <= bytes.len) : (at += info.row_size) {
+                if (f.type != @backingInt(rows.FieldType.text)) {
+                    const row = bytes[at - f.offset ..][0..info.row_size];
+                    var v: u64 = 0;
+                    for (row[selector.?.offset..][0..selector.?.size], 0..) |byte, k| v |= @as(u64, byte) << @intCast(8 * k);
+                    const text = for (cases) |c| {
+                        if (v & c.mask == c.value) break c.type == @backingInt(rows.FieldType.text);
+                    } else false;
+                    if (!text) continue;
+                }
                 const span = std.mem.bytesToValue(Span, bytes[at..][0..@sizeOf(Span)]);
                 if (utf8.hasHigh(ctx.bytes(span))) out.append(ctx.worker.gpa, span) catch law.oom();
             }
@@ -150,7 +163,7 @@ pub const laws = [_]law.Law{
     .{ .name = "utf8_text_one_per_span", .statement = "every distinct span of a text field of a stored or derived row that holds a byte of 0x80 or more has exactly one row of utf8_text, the rows ascend by source, and no row's source is ASCII", .needs = &.{.utf8_text}, .reads = &all_tables, .check = utf8TextOnePerSpan },
     .{ .name = "utf8_text_valid", .statement = "every utf8 span of utf8_text is valid UTF-8", .needs = &.{.utf8_text}, .check = utf8TextValid },
     .{ .name = "utf8_text_by_encoding", .statement = "every row of utf8_text is its source read in the document's code page, else, where the source is not valid in it, in Windows-1252; the number of rows by code page and by whether Windows-1252 was used equals the pinned table", .needs = &.{.utf8_text}, .reads = &.{.summary}, .check = utf8TextByEncoding, .key = .named, .key_name = fallbackKeyName, .pins = &.{
-        .{ .key = "windows_1252", .count = 965 },
+        .{ .key = "windows_1252", .count = 1531 },
         .{ .key = "shift_jis", .count = 508 },
         .{ .key = "gbk", .count = 2617 },
         .{ .key = "gbk fallback", .count = 111 },

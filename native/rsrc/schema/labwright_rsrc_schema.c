@@ -105,6 +105,8 @@ static const lw_case type_c_cases[] = {{LW_TYPE_FUNCTION, EVERY_BIT, LW_U32, 0, 
 static const lw_case link_part_value_cases[] = {
     {LW_LINK_NAME, EVERY_BIT, LW_ROWS, 0, LW_T_TEXT},     {LW_LINK_PATH, EVERY_BIT, LW_FOURCC, 0, LW_NO_TABLE},
     {LW_LINK_NUMBER, EVERY_BIT, LW_U32, 0, LW_NO_TABLE},  {LW_LINK_WORDS, EVERY_BIT, LW_ROWS, 0, LW_T_WORD}};
+static const lw_case link_part_bytes_cases[] = {
+    {LW_LINK_PATH, EVERY_BIT, LW_SPAN, 0, LW_NO_TABLE}, {LW_LINK_TEXT, EVERY_BIT, LW_TEXT, 0, LW_T_UTF8_TEXT}};
 static const lw_case text_block_value_cases[] = {
     {LW_TEXT_PATH, EVERY_BIT, LW_U32, 0, LW_NO_TABLE}, {LW_TEXT_BOOKMARKS, EVERY_BIT, LW_U32, 0, LW_NO_TABLE}};
 static const lw_case number_block_value_cases[] = {{LW_NUMBERS_ZEROS, EVERY_BIT, LW_U32, 0, LW_NO_TABLE}};
@@ -235,7 +237,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   E(lw_link_part, slot, LW_U16, 0, LW_NO_TABLE, "lw_link_slot")                              \
   X(lw_link_part, value, "value", LW_U32, 0, LW_NO_TABLE, NULL, 0, "kind", CASES(link_part_value_cases), "by kind")                                  \
   F(lw_link_part, extent, LW_U32, 0, LW_NO_TABLE, "by kind")                                 \
-  F(lw_link_part, bytes, LW_SPAN, 0, LW_NO_TABLE, "by kind")                                 \
+  X(lw_link_part, bytes, "bytes", LW_SPAN, 0, LW_NO_TABLE, NULL, 0, "kind", CASES(link_part_bytes_cases), "by kind: a path's body, or a text, platform code page") \
   F(lw_link_part, skipped, LW_UNDECODED, 0, LW_NO_TABLE, "bytes the grammar steps over")
 
 #define fault_FIELDS(F, N, R, E, P, X)                                                                 \

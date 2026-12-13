@@ -250,8 +250,25 @@ pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, 
         if (info.layer == @backingInt(rows.Layer.catalogue)) continue;
         const block = tables[t] orelse continue;
         for (info.fields[0..info.field_count]) |f| {
-            if (f.type != @backingInt(rows.FieldType.text)) continue;
+            const cases: []const rows.Case = if (f.cases) |c| c[0..f.case_count] else &.{};
+            const selector: ?rows.Field = if (f.selector) |name| for (info.fields[0..info.field_count]) |g| {
+                if (std.mem.orderZ(u8, g.name, name) == .eq) break g;
+            } else null else null;
+            const by_case = for (cases) |c| {
+                if (c.type == @backingInt(rows.FieldType.text)) break true;
+            } else false;
+            if (f.type != @backingInt(rows.FieldType.text) and !by_case) continue;
             for (0..block.count) |r| {
+                if (by_case) {
+                    const sel = selector orelse continue;
+                    const raw = block.bytes[r * info.row_size + sel.offset ..];
+                    var v: u32 = 0;
+                    for (0..sel.size) |k| v |= @as(u32, raw[k]) << @intCast(8 * k);
+                    const holds = for (cases) |c| {
+                        if (v & c.mask == c.value) break c.type == @backingInt(rows.FieldType.text);
+                    } else false;
+                    if (!holds) continue;
+                }
                 const at = block.bytes[r * info.row_size + f.offset ..];
                 const span: Span = .{ .at = std.mem.readInt(u32, at[0..4], endian), .len = std.mem.readInt(u32, at[4..8], endian) };
                 if (@as(u64, span.at) + span.len > pool.len) continue;
