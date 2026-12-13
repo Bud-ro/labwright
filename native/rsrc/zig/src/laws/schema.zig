@@ -110,9 +110,9 @@ fn reachesClassed() Reach {
 fn storedClassed(doc: *const law.Doc, reach: *const Reach, table: u16, row: u32, depth: u32) u64 {
     if (table >= Table.count or !reach[table] or table == Table.file.id() or depth > Table.count) return 0;
     const info = rows.lw_describe(table) orelse return 0;
-    var n: u32 = 0;
-    const base: [*]const u8 = @ptrCast(law.abi.lw_rows(doc, table, &n) orelse return 0);
-    if (row >= n) return 0;
+    const all = doc.rowBytes(Table.of(table).?) catch law.oom();
+    if (row >= all.len / info.row_size) return 0;
+    const base = all.ptr;
     const at = base[@as(usize, row) * info.row_size ..][0..info.row_size];
     var sum: u64 = 0;
     for (info.fields[0..info.field_count]) |f| {
@@ -173,8 +173,7 @@ fn catalogueRows(ctx: *Ctx) void {
 }
 
 fn catalogueSpansInPool(ctx: *Ctx) void {
-    var pool_len: usize = 0;
-    _ = law.abi.lw_pool(null, &pool_len);
+    const pool_len = (law.lw.cataloguePool() catch law.oom()).len;
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .catalogue) {
             const info = rows.lw_describe(t.id()).?;

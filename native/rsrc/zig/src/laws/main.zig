@@ -56,10 +56,10 @@ const Pass = struct {
         const path = pass.paths[at];
         const bytes = std.Io.Dir.cwd().readFileAlloc(pass.io, path, w.gpa, .limited(max_file_bytes)) catch return;
         defer w.gpa.free(bytes);
-        var doc: *Doc = undefined;
         const t0 = w.now();
-        const status = law.lw.abi.lw_parse(bytes.ptr, bytes.len, &doc);
+        const parsed = law.lw.parse(bytes);
         _ = pass.parse_ns.fetchAdd(w.now() - t0, .monotonic);
+        const status = if (parsed) |_| .ok else |e| law.lw.status(e);
         for (all, 0..) |*l, i| {
             if (!pass.selected[i]) continue;
             const on_file = l.on_file orelse continue;
@@ -67,8 +67,8 @@ const Pass = struct {
             on_file(&ctx, status);
             w.states[i].documents += 1;
         }
-        if (status != .ok) return;
-        defer law.lw.abi.lw_release(doc);
+        const doc = parsed catch return;
+        defer doc.release();
         pass.document(w, doc, path, at, 0);
     }
 
@@ -96,8 +96,7 @@ const Pass = struct {
         const sections = law.rowsOf(w, doc, .section);
         for (sections, 0..) |section, i| {
             if (section.body_table != Table.file.id()) continue;
-            var inner: *Doc = undefined;
-            if (law.lw.abi.lw_open(doc, @intCast(i), &inner) != .ok) continue;
+            const inner = doc.open(@intCast(i)) orelse continue;
             const tag = law.fourccText(section.tag);
             const sub = std.fmt.allocPrint(w.gpa, "{s}#{s}:{d}", .{ path, &tag, section.id }) catch law.oom();
             defer w.gpa.free(sub);
@@ -211,10 +210,8 @@ fn inapplicable(l: *const Law, table_rows: []const u64) ?Table {
     return null;
 }
 
-fn catalogueCount(t: Table) u32 {
-    var n: u32 = 0;
-    _ = law.lw.abi.lw_rows(null, t.id(), &n);
-    return n;
+fn catalogueCount(t: Table) usize {
+    return (law.lw.catalogueRowBytes(t) catch law.oom()).len;
 }
 
 fn merge(gpa: std.mem.Allocator, into: *State, from: *State, limit: u32) void {

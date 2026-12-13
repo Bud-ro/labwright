@@ -1,8 +1,8 @@
 const std = @import("std");
 const law = @import("law.zig");
 const Ctx = law.Ctx;
-const enc = law.lw.encoding;
-const utf8 = law.lw.utf8;
+const enc = law.internal.encoding;
+const utf8 = law.internal.utf8;
 const rows = law.rows;
 const Table = law.Table;
 const Span = law.Span;
@@ -32,7 +32,7 @@ fn keyName(key: u64) []const u8 {
 
 fn verdictOf(ctx: *Ctx) enc.Verdict {
     _ = ctx.rows(.section);
-    return enc.ofDocument(ctx.doc.?, ctx.rows(.object));
+    return enc.ofDocument(@ptrCast(@alignCast(ctx.doc.?)), ctx.rows(.object));
 }
 
 fn encodingByBasis(ctx: *Ctx) void {
@@ -105,7 +105,7 @@ fn utf8TextByEncoding(ctx: *Ctx) void {
     if (summary.len == 0) return;
     const e: enc.Encoding = @fromBackingInt(summary[0].text_encoding);
     var out: std.ArrayList(u8) = .empty;
-    defer out.deinit(law.lw.doc.gpa);
+    defer out.deinit(law.internal.doc.gpa);
     for (ctx.rows(.utf8_text), 0..) |t, r| {
         out.clearRetainingCapacity();
         const fallback = utf8.convert(e, ctx.bytes(t.source), &out) catch law.oom();

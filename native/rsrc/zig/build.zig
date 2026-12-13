@@ -18,6 +18,7 @@ comptime {
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
+    _ = configure(b, b.addModule("labwright_rsrc", .{ .root_source_file = b.path("src/lib.zig"), .target = target, .optimize = optimize, .link_libc = true, .pic = true }), target, optimize);
     const static = b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .static, .root_module = library(b, target, optimize) });
     const shared = b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .dynamic, .root_module = library(b, target, optimize) });
     static.bundle_compiler_rt = true;
@@ -49,13 +50,10 @@ pub fn build(b: *std.Build) void {
 }
 
 fn library(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
-    const module = b.createModule(.{
-        .root_source_file = b.path("src/root.zig"),
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-        .pic = true,
-    });
+    return configure(b, b.createModule(.{ .root_source_file = b.path("src/root.zig"), .target = target, .optimize = optimize, .link_libc = true, .pic = true }), target, optimize);
+}
+
+fn configure(b: *std.Build, module: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
     module.addIncludePath(b.path("../include"));
     module.addImport("c", b.addTranslateC(.{ .root_source_file = b.path("../include/labwright_rsrc.h"), .target = target, .optimize = optimize }).createModule());
     module.addCSourceFile(.{ .file = b.path("../schema/labwright_rsrc_schema.c"), .flags = &.{ "-std=c11", "-Wall", "-Wextra", "-Werror", "-DLW_BUILD" } });

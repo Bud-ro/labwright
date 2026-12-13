@@ -1,25 +1,46 @@
 const std = @import("std");
 const digest = @import("digest.zig");
-pub const lw = @import("labwright_rsrc");
+pub const internal = @import("labwright_rsrc");
+pub const lw = internal.api;
 pub const c = @import("c");
-pub const rows = lw.rows;
-pub const Table = rows.Table;
-pub const Doc = lw.doc.Doc;
-pub const Span = rows.Span;
-pub const Status = rows.Status;
-pub const none = rows.none;
+pub const Table = lw.Table;
+pub const Doc = lw.Doc;
+pub const Span = lw.Span;
+pub const Status = lw.Status;
+pub const none = lw.none;
 
-pub const abi = lw.abi;
+pub const rows = struct {
+    pub const Table = lw.Table;
+    pub const Span = lw.Span;
+    pub const Status = lw.Status;
+    pub const Layer = lw.Layer;
+    pub const FieldType = lw.FieldType;
+    pub const Field = lw.Field;
+    pub const none = lw.none;
+    pub const Record = lw.Table.record.Row();
+    pub const Object = lw.Table.object.Row();
+    pub const CaseRange = lw.Table.case_range.Row();
+    pub const TypePool = lw.Table.type_pool.Row();
+    pub const Code = lw.Table.code.Row();
+    pub const CodeRegion = lw.Table.code_region.Row();
+    pub const Word = lw.Table.word.Row();
+    pub const Section = lw.Table.section.Row();
+    pub const Opaque = lw.Table.@"opaque".Row();
+    pub const Coverage = lw.Table.coverage.Row();
+    pub const Class = lw.Table.class.Row();
+
+    pub fn lw_describe(t: u16) ?*const lw.TableInfo {
+        return lw.describe(lw.Table.of(t) orelse return null);
+    }
+};
 
 pub var pinned_run = true;
 
-pub const row_align = lw.doc.row_align;
+pub const row_align = lw.row_align;
 
 const byte_mask = 0xff;
 
-pub fn Rows(comptime t: Table) type {
-    return []align(row_align) const t.Row();
-}
+pub const Rows = lw.Rows;
 
 pub const KeyForm = enum { number, hex, fourcc, enumeration, table, named, field };
 
@@ -133,47 +154,39 @@ pub fn oom() noreturn {
 }
 
 pub fn layerOf(t: Table) rows.Layer {
-    const info = rows.lw_describe(t.id()) orelse return .catalogue;
-    return @fromBackingInt(info.layer);
+    return lw.layerOf(t);
 }
 
 pub fn rowsOf(w: *Worker, doc: ?*const Doc, comptime t: Table) Rows(t) {
-    var n: u32 = 0;
-    const timed = doc != null and !w.queried[t.id()];
+    if (comptime lw.layerOf(t) == .catalogue) return catalogue(t);
+    const d = doc orelse return &.{};
+    const timed = !w.queried[t.id()];
     const t0 = if (timed) w.now() else 0;
-    const p = abi.lw_rows(doc, t.id(), &n) orelse return &.{};
+    const items = d.rows(t) catch oom();
     if (timed) {
         const spent = w.now() - t0;
         w.table_nanoseconds[t.id()] += spent;
         w.spent_on_tables += spent;
-        w.table_rows[t.id()] += n;
+        w.table_rows[t.id()] += items.len;
         w.queried[t.id()] = true;
     }
-    if (n == 0) return &.{};
-    const many: [*]align(row_align) const t.Row() = @ptrCast(@alignCast(p));
-    return many[0..n];
+    return items;
 }
 
 pub fn catalogue(comptime t: Table) Rows(t) {
-    var n: u32 = 0;
-    const p = abi.lw_rows(null, t.id(), &n) orelse return &.{};
-    if (n == 0) return &.{};
-    const many: [*]align(row_align) const t.Row() = @ptrCast(@alignCast(p));
-    return many[0..n];
+    return lw.catalogue(t) catch oom();
 }
 
 pub fn bytesIn(doc: ?*const Doc, span: Span) []const u8 {
     const d = doc orelse return &.{};
-    var len: usize = 0;
-    const p = abi.lw_pool(d, &len) orelse return &.{};
-    if (@as(u64, span.at) + span.len > len) return &.{};
+    const p = d.pool();
+    if (@as(u64, span.at) + span.len > p.len) return &.{};
     return p[span.at..][0..span.len];
 }
 
 pub fn catalogueText(span: Span) []const u8 {
-    var len: usize = 0;
-    const p = abi.lw_pool(null, &len) orelse return &.{};
-    if (@as(u64, span.at) + span.len > len) return &.{};
+    const p = lw.cataloguePool() catch oom();
+    if (@as(u64, span.at) + span.len > p.len) return &.{};
     return p[span.at..][0..span.len];
 }
 
@@ -228,7 +241,7 @@ pub const OwnRecords = struct {
     pub fn next(it: *OwnRecords) ?u32 {
         if (it.at >= it.end) return null;
         const k = it.at;
-        it.at = if (it.records[k].shape == @backingInt(rows.Shape.object)) it.records[k].end else k + 1;
+        it.at = if (it.records[k].shape == c.LW_RECORD_OBJECT) it.records[k].end else k + 1;
         return k;
     }
 };
@@ -239,8 +252,7 @@ pub fn ownRecords(records: Rows(.record), object: rows.Object) OwnRecords {
 }
 
 pub fn isAttribute(r: rows.Record, id: u32) bool {
-    const form: rows.Form = @bitCast(r.form);
-    return r.id == id and (r.shape == @backingInt(rows.Shape.number) or (r.shape == @backingInt(rows.Shape.bytes) and !form.opcode));
+    return r.id == id and (r.shape == c.LW_RECORD_NUMBER or (r.shape == c.LW_RECORD_BYTES and r.form & c.LW_FORM_OPCODE == 0));
 }
 
 pub fn quote(buffer: []u8, text: []const u8) []const u8 {
@@ -315,8 +327,7 @@ fn opcodeNamed(name: []const u8) u32 {
 }
 
 pub fn isOpcode(r: rows.Record, id: u32) bool {
-    const form: rows.Form = @bitCast(r.form);
-    return r.shape == @backingInt(rows.Shape.bytes) and form.opcode and r.id & byte_mask == id;
+    return r.shape == c.LW_RECORD_BYTES and r.form & c.LW_FORM_OPCODE != 0 and r.id & byte_mask == id;
 }
 
 fn classKeyed(heap: u16, key: []const u8) u32 {
@@ -333,10 +344,9 @@ pub fn classOf(o: rows.Object) ?rows.Class {
 }
 
 pub fn idSpace(r: rows.Record) u16 {
-    const form: rows.Form = @bitCast(r.form);
     return switch (r.shape) {
         c.LW_RECORD_NUMBER => c.LW_IDS_ATTRIBUTE,
-        c.LW_RECORD_BYTES => if (form.opcode) c.LW_IDS_OPCODE else c.LW_IDS_ATTRIBUTE,
+        c.LW_RECORD_BYTES => if (r.form & c.LW_FORM_OPCODE != 0) c.LW_IDS_OPCODE else c.LW_IDS_ATTRIBUTE,
         c.LW_RECORD_REFERENCE => c.LW_IDS_REFERENCE,
         c.LW_RECORD_LIST => c.LW_IDS_LIST,
         else => c.LW_IDS_TOKEN,
@@ -344,20 +354,15 @@ pub fn idSpace(r: rows.Record) u16 {
 }
 
 pub fn rowsUntracked(doc: *const Doc, comptime t: Table) Rows(t) {
-    var n: u32 = 0;
-    const p = abi.lw_rows(doc, t.id(), &n) orelse return &.{};
-    if (n == 0) return &.{};
-    const many: [*]align(row_align) const t.Row() = @ptrCast(@alignCast(p));
-    return many[0..n];
+    return doc.rows(t) catch oom();
 }
 
 pub fn open(doc: *const Doc, section: u32) ?*const Doc {
-    var inner: *Doc = undefined;
-    return if (abi.lw_open(doc, section, &inner) == .ok) inner else null;
+    return doc.open(section);
 }
 
 pub fn layerOfComptime(comptime t: Table) rows.Layer {
-    return if (@backingInt(t) < Table.stored_count) .stored else if (@backingInt(t) < @backingInt(Table.tag)) .derived else .catalogue;
+    return comptime lw.layerOf(t);
 }
 
 pub const field_shift = 32;

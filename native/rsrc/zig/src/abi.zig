@@ -11,17 +11,7 @@ const Table = rows.Table;
 const Status = rows.Status;
 const Span = rows.Span;
 
-fn status(e: anyerror) Status {
-    return switch (e) {
-        error.OutOfMemory => .out_of_memory,
-        error.TooLarge => .too_large,
-        error.NotRsrc => .not_rsrc,
-        error.NoFileInside => .no_file_inside,
-        error.Truncated => .truncated,
-        error.Damaged => .damaged,
-        else => .not_rsrc,
-    };
-}
+const status = @import("lib.zig").status;
 
 fn fatal(e: lazy.Error, t: ?Table) noreturn {
     const what = switch (e) {
@@ -69,49 +59,14 @@ pub export fn lw_pool(doc: ?*const Doc, len: ?*usize) callconv(.c) ?[*]const u8 
 
 pub export fn lw_find(doc: ?*const Doc, table: u16, key: u64) callconv(.c) u32 {
     const t = Table.of(table) orelse return rows.none;
-    if (t == .section) {
-        const d = doc orelse return rows.none;
-        for (d.get(.section), 0..) |s, r| {
-            if (s.key() == key) return @intCast(r);
-        }
-        return rows.none;
-    }
-    if (t == .class or t == .attribute) {
-        var n: u32 = 0;
-        const base: [*]const u16 = @ptrCast(@alignCast(lw_rows(doc, table, &n) orelse return rows.none));
-        const stride = rows.lw_describe(table).?.row_size / @sizeOf(u16);
-        for (0..n) |r| {
-            const low = base[r * stride];
-            const high = base[r * stride + 1];
-            if ((@as(u64, high) << 16 | low) == key) return @intCast(r);
-        }
-        return rows.none;
-    }
-    const info = rows.lw_describe(table).?;
-    const key_field = for (info.fields[0..info.field_count]) |f| {
-        if (f.is_key != 0) break f;
-    } else return rows.none;
-    var n: u32 = 0;
-    const base: [*]const u8 = @ptrCast(lw_rows(doc, table, &n) orelse return rows.none);
-    const endian = @import("builtin").cpu.arch.endian();
-    for (0..n) |r| {
-        const row = base + r * info.row_size + key_field.offset;
-        const v: u64 = switch (key_field.size) {
-            1 => row[0],
-            2 => std.mem.readInt(u16, row[0..2], endian),
-            else => std.mem.readInt(u32, row[0..4], endian),
-        };
-        if (v == key) return @intCast(r);
-    }
-    return rows.none;
+    const found = if (lazy.isCatalogue(t)) lazy.catalogueFind(t, key) catch |e| fatal(e, t) else lazy.find(doc orelse return rows.none, t, key) catch |e| fatal(e, t);
+    return found orelse rows.none;
 }
 
 pub export fn lw_open(doc: ?*const Doc, section: u32, inner: ?**Doc) callconv(.c) Status {
     const d = doc orelse return .bad_argument;
     const dst = inner orelse return .bad_argument;
-    const all = d.get(.section);
-    if (section >= all.len or all[section].body_table != Table.file.id()) return .bad_argument;
-    dst.* = d.inner(all[section].body) orelse return .bad_argument;
+    dst.* = d.openSection(section) orelse return .bad_argument;
     return .ok;
 }
 

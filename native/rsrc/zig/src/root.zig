@@ -11,6 +11,7 @@ pub const edit = @import("edit.zig");
 pub const abi = @import("abi.zig");
 pub const encoding = @import("encoding.zig");
 pub const utf8 = @import("utf8.zig");
+pub const api = @import("lib.zig");
 
 comptime {
     _ = abi;

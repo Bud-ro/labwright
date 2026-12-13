@@ -929,3 +929,24 @@ test "the refnum kind and measure flavour catalogues, and the codes only signals
     try testing.expectEqualStrings("time_stamp", abi.catalogueText(flavours[abi.lw_find(null, Table.measure_flavour.id(), 6)].name));
     for ([_]u64{ 0x51, 0x71, 0xff }) |code| try testing.expect(abi.lw_find(null, Table.type_code.id(), code) != rows.none);
 }
+
+test "the public module reads tables of every layer, texts in UTF-8 and the header's enumerations" {
+    const api = @import("lib.zig");
+    const titl = [_]u8{ 4, 'C', 'a', 'f', 0xe9 };
+    const img = try (Image{ .sections = &.{.{ .tag = "TITL", .payload = &titl }} }).build();
+    defer gpa.free(img);
+    const d = try api.parse(img);
+    defer d.release();
+    try testing.expectEqual(1, (try d.rows(.file)).len);
+    const summary = (try d.rows(.summary))[0];
+    try testing.expectEqualStrings("Caf\xc3\xa9", try d.text(summary.title));
+    try testing.expectEqualStrings("Caf\xe9", d.bytes(summary.title));
+    try testing.expectEqual(0, (try d.rows(.node)).len);
+    const kind = api.Enum("lw_node_kind");
+    try testing.expectEqual(1, @backingInt(kind.node_primitive));
+    try testing.expectEqual(rules.FaultReason, api.Enum("lw_fault_reason"));
+    const primitives = try api.catalogue(.primitive);
+    try testing.expectEqual(5, try api.catalogueFind(.primitive, primitives[5].id));
+    try testing.expectEqual(null, d.open(0));
+    try testing.expectEqual(api.Status.truncated, api.status(error.Truncated));
+}

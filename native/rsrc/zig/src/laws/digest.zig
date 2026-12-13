@@ -86,7 +86,7 @@ fn tableHash(p: *const Plan, raw: []const u8, pool: []const u8) u64 {
             },
             .record_value => {
                 const r = std.mem.bytesToValue(rows.Record, row[0..@sizeOf(rows.Record)]);
-                if (r.shape == @backingInt(rows.Shape.bytes)) sink.referred(pool, r.value, r.extent) else sink.put(std.mem.asBytes(&r.value));
+                if (r.shape == law.c.LW_RECORD_BYTES) sink.referred(pool, r.value, r.extent) else sink.put(std.mem.asBytes(&r.value));
             },
         };
     }
@@ -94,13 +94,11 @@ fn tableHash(p: *const Plan, raw: []const u8, pool: []const u8) u64 {
 }
 
 fn add(into: *Digests, doc: ?*const Doc, t: usize) void {
-    var n: u32 = 0;
-    const p = law.abi.lw_rows(doc, @intCast(t), &n) orelse return;
-    if (n == 0) return;
-    var pool_len: usize = 0;
-    const pool_ptr = law.abi.lw_pool(doc, &pool_len);
-    const pool: []const u8 = if (pool_ptr) |q| q[0..pool_len] else &.{};
-    const raw = @as([*]const u8, @ptrCast(p))[0 .. @as(usize, n) * plans[t].row_size];
+    const table = Table.of(@intCast(t)).?;
+    const raw = if (doc) |d| d.rowBytes(table) catch law.oom() else law.lw.catalogueRowBytes(table) catch law.oom();
+    if (raw.len == 0) return;
+    const pool = if (doc) |d| d.pool() else law.lw.cataloguePool() catch law.oom();
+    const n = raw.len / plans[t].row_size;
     into[t].rows += n;
     into[t].hash +%= tableHash(&plans[t], raw, pool);
 }

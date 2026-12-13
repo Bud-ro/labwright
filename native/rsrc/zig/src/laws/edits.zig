@@ -3,33 +3,32 @@ const law = @import("law.zig");
 const Ctx = law.Ctx;
 const Doc = law.Doc;
 const Table = law.Table;
-const abi = law.abi;
 const rows = law.rows;
-const parse = law.lw.parse;
+const abi = law.internal.abi;
+const parse = law.internal.parse;
+const Internal = law.internal.doc.Doc;
 
 const first_printable = 0x20;
 const delete = 0x7f;
-const guess_bytes = 1 << 20;
 const table_sample = 16;
+
+fn internal(d: *const Doc) *const Internal {
+    return @ptrCast(@alignCast(d));
+}
+
+fn public(d: *Internal) *const Doc {
+    return @ptrCast(d);
+}
 const opaque_sample = 8;
 
 const Image = struct {
     bytes: []u8,
 
-    fn of(ctx: *Ctx, doc: *const Doc, guess: usize) ?Image {
-        const gpa = ctx.worker.gpa;
-        var out = gpa.alloc(u8, guess) catch law.oom();
-        var len: usize = 0;
-        var status = abi.lw_emit(doc, .inflated, out.ptr, out.len, &len);
-        if (status == .buffer_too_small) {
-            out = gpa.realloc(out, len) catch law.oom();
-            status = abi.lw_emit(doc, .inflated, out.ptr, out.len, &len);
-        }
-        if (status != .ok) {
-            gpa.free(out);
-            return null;
-        }
-        return .{ .bytes = gpa.realloc(out, len) catch law.oom() };
+    fn of(ctx: *Ctx, doc: *const Doc) ?Image {
+        return .{ .bytes = doc.emit(ctx.worker.gpa, .inflated) catch |e| switch (e) {
+            error.OutOfMemory => law.oom(),
+            error.TooLarge => return null,
+        } };
     }
 
     fn free(img: Image, ctx: *Ctx) void {
@@ -74,22 +73,22 @@ fn sectionCount(image: []const u8) u32 {
 
 fn identityEdit(ctx: *Ctx, base: Image, tables: []const u16) void {
     const doc = ctx.doc.?;
-    var e: *law.lw.edit.Edit = undefined;
-    if (abi.lw_edit_begin(doc, &e) != .ok) law.oom();
+    var e: *law.internal.edit.Edit = undefined;
+    if (abi.lw_edit_begin(internal(doc), &e) != .ok) law.oom();
     for (tables) |id| {
-        var n: u32 = 0;
-        const data = abi.lw_rows(doc, id, &n);
-        if (abi.lw_edit_table(e, id, data, n) != .ok) {
+        const t = Table.of(id).?;
+        const data = doc.rowBytes(t) catch law.oom();
+        if (abi.lw_edit_table(e, id, data.ptr, @intCast(data.len / law.lw.describe(t).row_size)) != .ok) {
             abi.lw_edit_abort(e);
             return ctx.fail(Table.of(id).?, law.none, "the identity edit is not taken", .{});
         }
     }
     const what = if (tables.len == 1) @tagName(Table.of(tables[0]).?) else "every stored table";
-    var out: *Doc = undefined;
-    var refusal: rows.Refusal = undefined;
+    var out: *Internal = undefined;
+    var refusal: law.internal.rows.Refusal = undefined;
     if (abi.lw_edit_commit(e, &out, &refusal) != .ok) return ctx.fail(.file, 0, "the identity edit of {s} is refused under rule {d} at {d}[{d}]", .{ what, refusal.rule, refusal.table, refusal.row });
-    defer abi.lw_release(out);
-    const again = Image.of(ctx, out, base.bytes.len) orelse return ctx.fail(.file, 0, "the identity edit of {s} does not emit", .{what});
+    defer public(out).release();
+    const again = Image.of(ctx, public(out)) orelse return ctx.fail(.file, 0, "the identity edit of {s} does not emit", .{what});
     defer again.free(ctx);
     if (!std.mem.eql(u8, base.bytes, again.bytes)) ctx.fail(.file, 0, "the identity edit of {s} emits {d} bytes for {d}", .{ what, again.bytes.len, base.bytes.len });
 }
@@ -97,14 +96,12 @@ fn identityEdit(ctx: *Ctx, base: Image, tables: []const u16) void {
 fn identityEdits(ctx: *Ctx) void {
     const doc = ctx.doc.?;
     _ = ctx.rows(.section);
-    const base = Image.of(ctx, doc, guess_bytes) orelse return ctx.fail(.file, 0, "the document does not emit", .{});
+    const base = Image.of(ctx, doc) orelse return ctx.fail(.file, 0, "the document does not emit", .{});
     defer base.free(ctx);
     var all: [Table.stored_count]u16 = undefined;
     var filled: usize = 0;
     for (0..Table.stored_count) |raw| {
-        var n: u32 = 0;
-        _ = abi.lw_rows(doc, @intCast(raw), &n);
-        if (n == 0) continue;
+        if ((doc.rowBytes(Table.of(@intCast(raw)).?) catch law.oom()).len == 0) continue;
         all[filled] = @intCast(raw);
         filled += 1;
     }
@@ -123,7 +120,7 @@ fn resizedOpaque(ctx: *Ctx) void {
     const k = for (sections, 0..) |s, i| {
         if (s.body_table == Table.@"opaque".id()) break i;
     } else return;
-    const base = Image.of(ctx, doc, guess_bytes) orelse return ctx.fail(.file, 0, "the document does not emit", .{});
+    const base = Image.of(ctx, doc) orelse return ctx.fail(.file, 0, "the document does not emit", .{});
     defer base.free(ctx);
     const gpa = ctx.worker.gpa;
     const copy = gpa.dupe(rows.Opaque, opaques) catch law.oom();
@@ -137,20 +134,20 @@ fn resizedOpaque(ctx: *Ctx) void {
         const kept = @min(old.len, wanted.len);
         @memcpy(wanted[0..kept], old[0..kept]);
         if (how == .longer) wanted[old.len] = 0;
-        var e: *law.lw.edit.Edit = undefined;
-        if (abi.lw_edit_begin(doc, &e) != .ok) law.oom();
+        var e: *law.internal.edit.Edit = undefined;
+        if (abi.lw_edit_begin(internal(doc), &e) != .ok) law.oom();
         var span: rows.Span = undefined;
         if (abi.lw_edit_bytes(e, wanted.ptr, wanted.len, &span) != .ok) law.oom();
         copy[row].bytes = span;
         if (abi.lw_edit_table(e, Table.@"opaque".id(), copy.ptr, @intCast(copy.len)) != .ok) law.oom();
-        var out: *Doc = undefined;
-        var refusal: rows.Refusal = undefined;
+        var out: *Internal = undefined;
+        var refusal: law.internal.rows.Refusal = undefined;
         if (abi.lw_edit_commit(e, &out, &refusal) != .ok) {
             ctx.fail(.section, @intCast(k), "a {s} body is refused under rule {d}", .{ @tagName(how), refusal.rule });
             continue;
         }
-        defer abi.lw_release(out);
-        const edited = Image.of(ctx, out, base.bytes.len + 1) orelse {
+        defer public(out).release();
+        const edited = Image.of(ctx, public(out)) orelse {
             ctx.fail(.section, @intCast(k), "a {s} body does not emit", .{@tagName(how)});
             continue;
         };
@@ -172,10 +169,9 @@ fn checkSections(ctx: *Ctx, before: []const u8, after: []const u8, edited: u32, 
 }
 
 fn checkReparse(ctx: *Ctx, image: []const u8, edited: u32, how: Resize) void {
-    var again: *Doc = undefined;
-    if (abi.lw_parse(image.ptr, image.len, &again) != .ok) return ctx.fail(.section, edited, "a {s} body emits a file that does not parse", .{@tagName(how)});
-    defer abi.lw_release(again);
-    const second = Image.of(ctx, again, image.len) orelse return ctx.fail(.section, edited, "a {s} body re-parses to a document that does not emit", .{@tagName(how)});
+    const again = law.lw.parse(image) catch return ctx.fail(.section, edited, "a {s} body emits a file that does not parse", .{@tagName(how)});
+    defer again.release();
+    const second = Image.of(ctx, again) orelse return ctx.fail(.section, edited, "a {s} body re-parses to a document that does not emit", .{@tagName(how)});
     defer second.free(ctx);
     if (!std.mem.eql(u8, image, second.bytes)) ctx.fail(.section, edited, "a {s} body re-parses to a document that emits {d} bytes for {d}", .{ @tagName(how), second.bytes.len, image.len });
 }

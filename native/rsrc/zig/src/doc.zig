@@ -197,6 +197,12 @@ pub const Doc = struct {
         return if (index < inners.docs.len) inners.docs[index] else null;
     }
 
+    pub fn openSection(doc: *const Doc, section: u32) ?*Doc {
+        const all = doc.get(.section);
+        if (section >= all.len or all[section].body_table != Table.file.id()) return null;
+        return doc.inner(all[section].body);
+    }
+
     pub fn innerCount(doc: *const Doc) usize {
         const inners = doc.inners orelse return 0;
         return inners.docs.len;

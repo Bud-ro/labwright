@@ -36,7 +36,7 @@ fn recordForms(ctx: *Ctx) void {
 fn countedLengthWidths(ctx: *Ctx) void {
     for (ctx.rows(.record)) |r| {
         if (r.shape != c.LW_RECORD_BYTES) continue;
-        const width = law.lw.heap.LengthWidth.written(r.extent, r.form & c.LW_FORM_LONG_LENGTH != 0);
+        const width = law.internal.heap.LengthWidth.written(r.extent, r.form & c.LW_FORM_LONG_LENGTH != 0);
         if (width != .byte) ctx.count(@as(u64, @backingInt(width)) << width_shift | r.id, 1);
     }
 }
@@ -305,13 +305,13 @@ fn plotImageSlotsHold(ctx: *Ctx, records: law.Rows(.record), entry: u32) bool {
     while (it.next()) |k| : (n += 1) {
         const r = records[k];
         if (n >= plot_image_slots.len or r.id != plot_image_slots[n]) return false;
-        const form: law.rows.Form = @bitCast(r.form);
-        if (r.shape == c.LW_RECORD_BYTES and form.opcode) {
+        const opcode = r.form & c.LW_FORM_OPCODE != 0;
+        if (r.shape == c.LW_RECORD_BYTES and opcode) {
             ctx.count(r.id, 1);
             for (ctx.rows(.object_text)) |t| {
                 if (t.text.len != 0 and t.text.at == r.value) return false;
             }
-        } else if (r.shape != c.LW_RECORD_NUMBER or form.opcode) return false;
+        } else if (r.shape != c.LW_RECORD_NUMBER or opcode) return false;
     }
     return n == plot_image_slots.len;
 }
@@ -347,7 +347,7 @@ fn cHeapStreamsFrame(ctx: *Ctx) void {
     for (ctx.rows(.c_heap), 0..) |h, i| {
         if (h.tail.len != 0) ctx.fail(.c_heap, @intCast(i), "{d} bytes after the last framed record", .{h.tail.len});
         for (faults) |f| {
-            if (f.section == h.section and f.reason != @backingInt(law.lw.rules.FaultReason.c_heap_not_derived)) ctx.fail(.c_heap, @intCast(i), "a fault of reason {d} at {d}", .{ f.reason, f.at });
+            if (f.section == h.section and f.reason != @backingInt(law.lw.Enum("lw_fault_reason").c_heap_not_derived)) ctx.fail(.c_heap, @intCast(i), "a fault of reason {d} at {d}", .{ f.reason, f.at });
         }
         for (records[h.records_first..][0..h.records_count], h.records_first..) |r, k| {
             if (r.form & c.LW_FORM_UNCLOSED != 0) ctx.fail(.record, @intCast(k), "a scope left open", .{});

@@ -272,3 +272,42 @@ pub fn table(doc: *const Doc, t: Table) Error!Raw {
     const block = doc.tables[t.id()] orelse return .{ .ptr = null, .count = 0 };
     return .{ .ptr = if (block.count == 0) null else block.bytes.ptr, .count = block.count };
 }
+
+fn findIn(t: Table, r: Raw, key: u64) ?u32 {
+    const p = r.ptr orelse return null;
+    const base: [*]const u8 = @ptrCast(p);
+    const info = rows.lw_describe(t.id()).?;
+    const endian = @import("builtin").cpu.arch.endian();
+    if (t == .section or t == .class or t == .attribute) {
+        for (0..r.count) |k| {
+            const row = base + k * info.row_size;
+            const v: u64 = switch (t) {
+                .section => @as(u64, std.mem.readInt(u32, row[0..4], endian)) << 32 | std.mem.readInt(u32, row[4..8], endian),
+                else => @as(u64, std.mem.readInt(u16, row[2..4], endian)) << 16 | std.mem.readInt(u16, row[0..2], endian),
+            };
+            if (v == key) return @intCast(k);
+        }
+        return null;
+    }
+    const key_field = for (info.fields[0..info.field_count]) |f| {
+        if (f.is_key != 0) break f;
+    } else return null;
+    for (0..r.count) |k| {
+        const row = base + k * info.row_size + key_field.offset;
+        const v: u64 = switch (key_field.size) {
+            1 => row[0],
+            2 => std.mem.readInt(u16, row[0..2], endian),
+            else => std.mem.readInt(u32, row[0..4], endian),
+        };
+        if (v == key) return @intCast(k);
+    }
+    return null;
+}
+
+pub fn catalogueFind(t: Table, key: u64) error{OutOfMemory}!?u32 {
+    return findIn(t, try catalogueRows(t), key);
+}
+
+pub fn find(doc: *const Doc, t: Table, key: u64) Error!?u32 {
+    return findIn(t, try table(doc, t), key);
+}
