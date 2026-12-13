@@ -197,36 +197,22 @@ fn dcoChildTier(x: *const attach.Index, r: *const route.Two, ends: *const Ends, 
 pub const end_candidates = 3;
 pub const max_tried = route.max_branch_runs * end_candidates;
 
-pub fn Multiset(comptime capacity: usize) type {
-    return struct {
-        points: [capacity]Point = undefined,
-        counts: [capacity]u32 = undefined,
-        n: usize = 0,
+pub const Tried = struct {
+    points: [max_tried]Point = undefined,
+    n: usize = 0,
 
-        const Set = @This();
+    pub fn add(t: *Tried, p: Point) bool {
+        if (t.n == max_tried) return false;
+        t.points[t.n] = p;
+        t.n += 1;
+        return true;
+    }
 
-        pub fn add(m: *Set, p: Point, times: u32) bool {
-            for (m.points[0..m.n], 0..) |q, i| {
-                if (q.eql(p)) {
-                    m.counts[i] +|= times;
-                    return true;
-                }
-            }
-            if (m.n == capacity) return false;
-            m.points[m.n] = p;
-            m.counts[m.n] = times;
-            m.n += 1;
-            return true;
-        }
-
-        pub fn has(m: *const Set, p: Point) bool {
-            for (m.points[0..m.n], m.counts[0..m.n]) |q, k| if (k > 0 and q.eql(p)) return true;
-            return false;
-        }
-    };
-}
-
-pub const Tried = Multiset(max_tried);
+    pub fn has(t: *const Tried, p: Point) bool {
+        for (t.points[0..t.n]) |q| if (q.eql(p)) return true;
+        return false;
+    }
+};
 
 fn claim(t: *route.Tree, origin: Point, end: usize, cands: []const ?Point) bool {
     for (cands) |cand| {
@@ -329,7 +315,7 @@ pub fn reverseSolved(r: *const route.Branch, ends: *const Ends, tree: *route.Tre
             const p = cand orelse continue;
             const origin: Point = .{ .x = p.x -% leaf.x, .y = p.y -% leaf.y };
             if (tried.has(origin)) continue;
-            if (!tried.add(origin, 1)) return .none;
+            if (!tried.add(origin)) return .none;
             if (origin.x < head.left or origin.x >= head.right or origin.y < head.top or origin.y >= head.bottom) continue;
             if (!closesAll(ends, tree, origin)) continue;
             if (solved != null) return .none;

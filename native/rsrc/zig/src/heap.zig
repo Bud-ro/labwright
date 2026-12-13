@@ -1,5 +1,7 @@
 const std = @import("std");
 const rows = @import("rows.zig");
+const be16 = rows.be16;
+const be32 = rows.be32;
 const rules = @import("rules.zig");
 const doc_file = @import("doc.zig");
 const Builder = doc_file.Builder;
@@ -191,14 +193,6 @@ pub fn isTokenLead(byte: u8) bool {
     if (byte >= lead.number_fixed and byte <= lead.number_fixed + max_number_page) return false;
     if (byte >= lead.close_first and byte <= lead.close_last) return false;
     return true;
-}
-
-fn be16(b: []const u8, at: usize) u16 {
-    return std.mem.readInt(u16, b[at..][0..2], .big);
-}
-
-fn be32(b: []const u8, at: usize) u32 {
-    return std.mem.readInt(u32, b[at..][0..4], .big);
 }
 
 const Oid = struct { value: u32, wide: bool, len: usize };

@@ -1,5 +1,7 @@
 const std = @import("std");
 const rows = @import("rows.zig");
+const be16 = rows.be16;
+const be32 = rows.be32;
 const doc_file = @import("doc.zig");
 const types = @import("types.zig");
 const Builder = doc_file.Builder;
@@ -23,14 +25,6 @@ pub const inline_descriptors_at = 4;
 pub const compact_len = 4;
 pub const word_len = 2;
 pub const compact_first_at = 2;
-
-fn be16(b: []const u8, at: usize) u16 {
-    return std.mem.readInt(u16, b[at..][0..2], .big);
-}
-
-fn be32(b: []const u8, at: usize) u32 {
-    return std.mem.readInt(u32, b[at..][0..4], .big);
-}
 
 pub const Word = struct { value: u32, end: usize };
 

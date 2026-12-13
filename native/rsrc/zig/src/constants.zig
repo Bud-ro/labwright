@@ -498,4 +498,3 @@ fn memberObjects(c: *const Ctx, object: u32, members: []rows.Constant) void {
         return;
     }
 }
-

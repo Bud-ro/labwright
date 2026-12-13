@@ -122,16 +122,8 @@ pub const Edit = struct {
     }
 };
 
-fn fieldIndex(t: Table, name: []const u8) u16 {
-    const info = rows.lw_describe(t.id()).?;
-    for (info.fields[0..info.field_count], 0..) |f, i| {
-        if (std.mem.eql(u8, std.mem.span(f.name), name)) return @intCast(i);
-    }
-    unreachable;
-}
-
 fn refuse(t: Table, field: []const u8, row: usize, rule: Rule) Refusal {
-    return .{ .table = t.id(), .field = fieldIndex(t, field), .row = @intCast(row), .rule = rule.id() };
+    return .{ .table = t.id(), .field = rows.fieldIndex(t, field), .row = @intCast(row), .rule = rule.id() };
 }
 
 fn read(comptime T: type, row: []const u8, at: usize) T {

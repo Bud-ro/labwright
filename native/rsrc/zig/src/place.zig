@@ -28,7 +28,7 @@ pub fn wrapRects(c: *const Ctx, shell: u32, out: *std.ArrayList(Rect)) error{Out
         while (others.next()) |k| {
             const b = c.bounds(k) orelse continue;
             if (k != w and c.code(k) == class.chrome and contains(b, wrap) and !contains(wrap, b)) continue :wraps;
-            if (c.code(k) == class.numeric and contains(wrap, b) and area(wrap) < largestContainerArea(c, shell, b)) continue :wraps;
+            if (c.code(k) == class.numeric and contains(wrap, b) and wrap.area() < largestContainerArea(c, shell, b)) continue :wraps;
         }
         try out.append(gpa, wrap);
     }
@@ -38,17 +38,13 @@ fn contains(outer: Rect, inner: Rect) bool {
     return outer.left <= inner.left and outer.top <= inner.top and outer.right >= inner.right and outer.bottom >= inner.bottom;
 }
 
-fn area(r: Rect) i64 {
-    return @as(i64, r.width()) * r.height();
-}
-
 fn largestContainerArea(c: *const Ctx, shell: u32, part: Rect) i64 {
     var best: i64 = -1;
     var it = c.children(shell);
     while (it.next()) |k| {
         if (c.code(k) != class.chrome) continue;
         const b = c.bounds(k) orelse continue;
-        if (contains(b, part)) best = @max(best, area(b));
+        if (contains(b, part)) best = @max(best, b.area());
     }
     return best;
 }
@@ -106,7 +102,6 @@ const Placer = struct {
     x: *const attach.Index,
     w: *wires.Out,
     heap: *const Heap,
-    wrap: *std.ArrayList(Rect),
     pts: std.ArrayList(Point) = .empty,
     legs: std.ArrayList(Point) = .empty,
     starts: std.ArrayList(u32) = .empty,
@@ -184,28 +179,6 @@ const Placer = struct {
     }
 
     fn reanchor(p: *Placer, wire: rows.Wire) void {
-        var shift: ?Point = null;
-        var conflict = false;
-        if (wire.ends_count == 2) {
-            const pts = p.pts.items;
-            for ([_]struct { usize, Point }{ .{ 0, pts[0] }, .{ 1, pts[pts.len - 1] } }) |pair| {
-                const e = p.end(wire, pair[0]).object;
-                if (e == none or p.wireAttachPoint(e) != null) continue;
-                const child = p.x.dcoChild(e) orelse continue;
-                if (!child.centre.eql(pair[1])) continue;
-                const t = p.x.primitiveAttach(e) orelse continue;
-                const d: Point = .{ .x = t.x -% pair[1].x, .y = t.y -% pair[1].y };
-                if (d.x == 0 and d.y == 0) continue;
-                if (shift) |s| {
-                    if (!s.eql(d)) conflict = true;
-                } else shift = d;
-            }
-        }
-        if (conflict) {
-            p.pts.clearRetainingCapacity();
-        } else if (shift) |d| {
-            for (p.pts.items) |*q| q.* = .{ .x = q.x +% d.x, .y = q.y +% d.y };
-        }
         const pts = p.pts.items;
         const source = p.anchorOf(wire, 0);
         if (pts.len >= 2 and p.heap.isIcon(source)) {
@@ -518,25 +491,6 @@ const Placer = struct {
             }
             const want: i32 = if (r.point_count == 2) (if (exact_end == 0) -to_exact else to_exact) else to_exact;
             if (cs != want or lo > hi) continue;
-            for (p.heap.shells.items) |shell| {
-                const b = p.c.bounds(shell).?;
-                if (!b.eql(container)) continue;
-                p.wrap.clearRetainingCapacity();
-                try wrapRects(p.c, shell, p.wrap);
-                var face: ?i32 = null;
-                for (p.wrap.items) |wr| {
-                    const wlo = if (ch) wr.top else wr.left;
-                    const whi = if (ch) wr.bottom else wr.right;
-                    const wf = if (ch) (if (to_exact == 1) wr.right else wr.left) else (if (to_exact == 1) wr.bottom else wr.top);
-                    if (cross <= wlo or cross >= whi) continue;
-                    face = if (face) |f| (if (to_exact == 1) @max(f, wf) else @min(f, wf)) else wf;
-                }
-                if (face) |f| {
-                    if (to_exact == 1) lo = f else hi = f -% 1;
-                }
-                break;
-            }
-            if (lo > hi) continue;
             if (to_exact == 1) p.tipsAt(pair[1], exact_end, .stub_straight) else p.tipsAt(exact_end, pair[1], .stub_straight);
             p.tips[0].heading = axisStep(ch, -1);
             p.tips[1].heading = axisStep(ch, 1);
@@ -640,9 +594,7 @@ pub fn finish(c: *const Ctx, x: *const attach.Index, w: *wires.Out, drawn: []con
         if (code == class.array) try h.shells.append(gpa, r);
     }
     const empty: Heap = .{};
-    var wrap: std.ArrayList(Rect) = .empty;
-    defer wrap.deinit(gpa);
-    var p: Placer = .{ .c = c, .x = x, .w = w, .heap = &empty, .wrap = &wrap };
+    var p: Placer = .{ .c = c, .x = x, .w = w, .heap = &empty };
     defer {
         p.pts.deinit(gpa);
         p.legs.deinit(gpa);

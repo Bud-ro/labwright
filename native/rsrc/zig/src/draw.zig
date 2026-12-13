@@ -449,10 +449,6 @@ fn glyphs(s: *State, owner: []u32) error{OutOfMemory}!void {
     }
 }
 
-fn area(r: Rect) i64 {
-    return @as(i64, r.width()) * r.height();
-}
-
 fn shellWraps(c: *const Ctx, shell: u32, out: *std.ArrayList(rows.Draw), flags: u32) error{OutOfMemory}!void {
     var list: std.ArrayList(Rect) = .empty;
     defer list.deinit(gpa);
@@ -654,7 +650,7 @@ fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, 
     for ([_]Phase{ .wire_terminal, .wire_object, .solid }) |phase| try rankedPhase(s, visible, depth_order, &appearance, &ranked, phase, .whole, out);
     ranked.clearRetainingCapacity();
     for (depth_order) |r| {
-        if (phaseOf(s, visible, r) == .label and backed(s, r)) ranked.appendAssumeCapacity(.{ .row = r, .key = -area(s.rect[r] orelse c.bounds(r) orelse no_rect) });
+        if (phaseOf(s, visible, r) == .label and backed(s, r)) ranked.appendAssumeCapacity(.{ .row = r, .key = -Rect.area(s.rect[r] orelse c.bounds(r) orelse no_rect) });
     }
     std.sort.block(Ranked, ranked.items, {}, byKey);
     for (ranked.items) |x| try out.append(gpa, partRow(s, x.row, .backing));
@@ -670,7 +666,7 @@ fn rankedPhase(s: *const State, visible: []const bool, depth_order: []const u32,
         const key: i64 = switch (phase) {
             .wire_terminal => @as(i64, chromeRank(c.code(r))) << 32 | (appearance.get(r) orelse 0),
             .wire_object => 0,
-            else => -area(s.rect[r] orelse c.bounds(r) orelse no_rect),
+            else => -Rect.area(s.rect[r] orelse c.bounds(r) orelse no_rect),
         };
         ranked.appendAssumeCapacity(.{ .row = r, .key = key });
     }
@@ -751,7 +747,7 @@ fn targetRect(c: *const Ctx, r: u32) ?Rect {
         const b = c.bounds(k) orelse continue;
         if (b.right != own.right or b.bottom != own.bottom) continue;
         if (b.left <= own.left and b.top <= own.top) continue;
-        if (frame == null or area(b) > area(frame.?)) frame = b;
+        if (frame == null or b.area() > frame.?.area()) frame = b;
     }
     return frame orelse own;
 }

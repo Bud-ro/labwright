@@ -1,5 +1,6 @@
 const std = @import("std");
 const rows = @import("rows.zig");
+const be32 = rows.be32;
 const doc_file = @import("doc.zig");
 const types = @import("types.zig");
 const maps = @import("maps.zig");
@@ -136,10 +137,6 @@ fn sampleWidth(flavor: Flavor) ?u8 {
         .complex_ext_waveform => 32,
         else => null,
     };
-}
-
-fn be32(b: []const u8, at: usize) u32 {
-    return std.mem.readInt(u32, b[at..][0..4], .big);
 }
 
 const Scope = struct { first: u32, count: u32 };

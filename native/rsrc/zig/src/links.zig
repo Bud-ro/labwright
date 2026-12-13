@@ -1,5 +1,7 @@
 const std = @import("std");
 const rows = @import("rows.zig");
+const be16 = rows.be16;
+const be32 = rows.be32;
 const doc_file = @import("doc.zig");
 const types = @import("types.zig");
 const Builder = doc_file.Builder;
@@ -154,14 +156,6 @@ pub const Version = struct {
         return v.patch >= patch;
     }
 };
-
-fn be16(b: []const u8, at: usize) u16 {
-    return std.mem.readInt(u16, b[at..][0..2], .big);
-}
-
-fn be32(b: []const u8, at: usize) u32 {
-    return std.mem.readInt(u32, b[at..][0..4], .big);
-}
 
 const Stop = error{Stop};
 const Error = Stop || error{OutOfMemory};

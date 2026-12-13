@@ -363,7 +363,6 @@ const Builder = struct {
     role_of: []u8,
     border_of: []u32,
     anchor_of: []u32,
-    right_of: []u32,
     pending: std.ArrayList(Pending) = .empty,
     pairs: std.ArrayList(Pair) = .empty,
 
@@ -463,9 +462,7 @@ const Builder = struct {
             const t = c.references[k].target;
             if (t != none and c.range_of[t] == c.range_of[rec] and c.code(t) == class.right_shift_register) return t;
         }
-        const p = c.parent(rec);
-        if (p != none and c.code(p) == class.right_shift_register) return p;
-        return b.right_of[rec];
+        return none;
     }
 
     fn recordBox(b: *Builder, rec: u32) ?graph.Rect {
@@ -706,14 +703,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out, k:
     const anchor_of = try gpa.alloc(u32, c.objects.len);
     defer gpa.free(anchor_of);
     @memset(anchor_of, none);
-    const right_of = try gpa.alloc(u32, c.objects.len);
-    defer gpa.free(right_of);
-    @memset(right_of, none);
-    for (c.references) |ref| {
-        if (ref.owner == none or ref.target == none or c.range_of[ref.owner] != c.range_of[ref.target]) continue;
-        if (c.code(ref.owner) == class.right_shift_register and c.code(ref.target) == class.left_shift_register and right_of[ref.target] == none) right_of[ref.target] = ref.owner;
-    }
-    var b: Builder = .{ .c = c, .x = x, .s = s, .o = &o, .owner = owner, .role_of = role_of, .border_of = border_of, .anchor_of = anchor_of, .right_of = right_of };
+    var b: Builder = .{ .c = c, .x = x, .s = s, .o = &o, .owner = owner, .role_of = role_of, .border_of = border_of, .anchor_of = anchor_of };
     defer b.deinit();
     var uses = try Uses.of(c);
     defer uses.deinit();

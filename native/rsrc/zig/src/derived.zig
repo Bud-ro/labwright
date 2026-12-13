@@ -24,7 +24,6 @@ pub const transparent = struct {
     pub const flag_shift = 24;
 };
 
-pub const area_cap = 20000;
 pub const printable_first = 0x20;
 pub const printable_end = 0x7f;
 pub const rect_len = 8;
@@ -84,17 +83,6 @@ const evidence_opcode = struct {
     const path = 0xa4;
     const format_string = 0x74;
 };
-
-const percent = '%';
-const integer_conversions = "bdoxX";
-
-fn integerFormat(bytes: []const u8) bool {
-    const at = std.mem.indexOfScalar(u8, bytes, percent) orelse return false;
-    for (bytes[at + 1 ..]) |c| {
-        if (std.ascii.isAlphabetic(c)) return std.mem.indexOfScalar(u8, integer_conversions, c) != null;
-    }
-    return false;
-}
 
 fn evidenceCode(e: u8) ?types.Code {
     if (e & Evidence.foreign != 0) return .function;
@@ -341,7 +329,7 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                     evidence_opcode.string_table => w.evidence |= Evidence.items,
                     evidence_opcode.format_string => if (w.evidence & Evidence.numeric == 0) {
                         w.evidence |= Evidence.numeric;
-                        if (integerFormat(payload)) w.evidence |= Evidence.integer;
+                        if (graph.integerFormat(payload)) w.evidence |= Evidence.integer;
                     },
                     else => {},
                 }
@@ -429,24 +417,6 @@ fn roles(b: *Builder, first: u32, end: u32) void {
         if (role == .unknown and holds) role = .terminal_cluster;
         o[r].role = @backingInt(role);
         o[r].holds_terminals = @intFromBool(holds);
-    }
-    if (b.kind != .diagram) return;
-    for (first..end) |r| {
-        if (o[r].role != @backingInt(Role.unknown) or !w[r].bounded) continue;
-        const width = @as(i64, w[r].abs[right]) - w[r].abs[left];
-        const height = @as(i64, w[r].abs[bottom]) - w[r].abs[top];
-        if (width <= 0 or height <= 0 or width * height >= area_cap) continue;
-        const parent = o[r].parent;
-        if (parent == rows.none or o[parent].class_code != cat.bd.frame) continue;
-        if (o[r].end == r + 1) continue;
-        var holder = false;
-        var connector = false;
-        var c: u32 = @intCast(r + 1);
-        while (c < o[r].end) : (c = o[c].end) {
-            if (o[c].class_code == cat.bd.terminal_holder) holder = true;
-            if (o[c].class_code == cat.bd.connector_terminal) connector = true;
-        }
-        if (holder and !connector) o[r].role = @backingInt(Role.node);
     }
 }
 

@@ -274,6 +274,14 @@ pub fn rowSize(t: Table) usize {
     };
 }
 
+pub fn be16(b: []const u8, at: usize) u16 {
+    return std.mem.readInt(u16, b[at..][0..2], .big);
+}
+
+pub fn be32(b: []const u8, at: usize) u32 {
+    return std.mem.readInt(u32, b[at..][0..4], .big);
+}
+
 pub fn fourcc(comptime s: *const [4]u8) u32 {
     return std.mem.readInt(u32, s, .big);
 }

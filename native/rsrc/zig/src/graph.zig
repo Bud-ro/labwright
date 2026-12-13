@@ -172,6 +172,10 @@ pub const Rect = struct {
         return r.bottom -% r.top;
     }
 
+    pub fn area(r: Rect) i64 {
+        return @as(i64, r.width()) * r.height();
+    }
+
     pub fn positive(r: Rect) bool {
         return r.width() > 0 and r.height() > 0;
     }
@@ -220,7 +224,7 @@ pub const Evidence = struct {
 const percent = '%';
 const integer_conversions = "bdoxX";
 
-fn integerFormat(bytes: []const u8) bool {
+pub fn integerFormat(bytes: []const u8) bool {
     const at = std.mem.indexOfScalar(u8, bytes, percent) orelse return false;
     for (bytes[at + 1 ..]) |b| {
         if (std.ascii.isAlphabetic(b)) return std.mem.indexOfScalar(u8, integer_conversions, b) != null;
@@ -348,15 +352,11 @@ pub const Ctx = struct {
             const kb = c.bounds(k) orelse continue;
             if (!kb.positive()) continue;
             u = if (u) |v| .{ .left = @min(v.left, kb.left), .top = @min(v.top, kb.top), .right = @max(v.right, kb.right), .bottom = @max(v.bottom, kb.bottom) } else kb;
-            if (c.objects[k].role == @backingInt(cat.Role.decoration) and kb.right == b.right and kb.bottom == b.bottom and (frame == null or area(kb) > area(frame.?))) frame = kb;
+            if (c.objects[k].role == @backingInt(cat.Role.decoration) and kb.right == b.right and kb.bottom == b.bottom and frame == null) frame = kb;
         }
         const v = (if (c.objects[r].role == @backingInt(cat.Role.structure)) null else frame) orelse u orelse return b;
         const clipped: Rect = .{ .left = @max(v.left, b.left), .top = @max(v.top, b.top), .right = @min(v.right, b.right), .bottom = @min(v.bottom, b.bottom) };
         return if (clipped.positive()) clipped else b;
-    }
-
-    fn area(r: Rect) i64 {
-        return @as(i64, r.width()) * r.height();
     }
 
     pub fn recordBytes(c: *const Ctx, row: u32) []const u8 {
@@ -431,18 +431,9 @@ fn numberValue(rec: rows.Record) u32 {
     return if (form.flag_set) 1 else rec.value;
 }
 
-fn firstByte(c: *const Ctx, row: u32) u32 {
-    const rec = c.records[row];
-    return if (rec.extent == 0) 0 else c.pool[rec.value];
-}
-
 fn intValue(c: *const Ctx, row: u32) ?u32 {
     const rec = c.records[row];
-    return switch (@as(Shape, @fromBackingInt(rec.shape))) {
-        .number => numberValue(rec),
-        .bytes => firstByte(c, row),
-        else => null,
-    };
+    return if (rec.shape == @backingInt(Shape.number)) numberValue(rec) else null;
 }
 
 fn rectOf(bytes: []const u8) Rect {

@@ -278,9 +278,9 @@ test "a route solved backwards from its tail tries every candidate origin of eve
     try testing.expectEqual(wires.Fidelity.walked, wires.reverseSolved(&r, &ends, &tree));
     try testing.expectEqual(origin, tree.points[0]);
     var tried: wires.Tried = .{};
-    for (0..wires.max_tried) |k| try testing.expect(tried.add(.{ .x = @intCast(k), .y = 0 }, 1));
-    try testing.expect(!tried.add(.{ .x = -1, .y = 0 }, 1));
-    try testing.expect(tried.add(.{ .x = 0, .y = 0 }, 1));
+    for (0..wires.max_tried) |k| try testing.expect(tried.add(.{ .x = @intCast(k), .y = 0 }));
+    try testing.expect(!tried.add(.{ .x = -1, .y = 0 }));
+    try testing.expect(tried.has(.{ .x = 0, .y = 0 }));
 }
 
 test "frames overlap when their common area exceeds a fifth of the smaller, by exact integers at any coordinates" {

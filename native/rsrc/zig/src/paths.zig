@@ -1,5 +1,6 @@
 const std = @import("std");
 const rows = @import("rows.zig");
+const be16 = rows.be16;
 const doc_file = @import("doc.zig");
 const types = @import("types.zig");
 const declared = @import("declared.zig");
@@ -22,10 +23,6 @@ const vi_lib_prefix = "<vilib>";
 const tags = struct {
     const conp = rows.fourcc("CONP");
 };
-
-fn be16(b: []const u8, at: usize) u16 {
-    return std.mem.readInt(u16, b[at..][0..2], .big);
-}
 
 fn baseOf(raw: u16) Base {
     return if (raw < @backingInt(Base.other)) @fromBackingInt(raw) else .other;

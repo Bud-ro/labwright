@@ -1,5 +1,7 @@
 const std = @import("std");
 const rows = @import("rows.zig");
+const be16 = rows.be16;
+const be32 = rows.be32;
 const rules = @import("rules.zig");
 const doc_file = @import("doc.zig");
 const Builder = doc_file.Builder;
@@ -190,14 +192,6 @@ pub const refnum_count_at = 2;
 pub const refnum_clients_at = 4;
 pub const root_class = "LabVIEW Object";
 const class_terminator = 0;
-
-fn be16(b: []const u8, at: usize) u16 {
-    return std.mem.readInt(u16, b[at..][0..2], .big);
-}
-
-fn be32(b: []const u8, at: usize) u32 {
-    return std.mem.readInt(u32, b[at..][0..4], .big);
-}
 
 pub fn pascalPadded(len: usize) usize {
     return 1 + len + ((1 + len) & 1);

@@ -1,5 +1,7 @@
 const std = @import("std");
 const rows = @import("rows.zig");
+const be16 = rows.be16;
+const be32 = rows.be32;
 const rules = @import("rules.zig");
 const doc_file = @import("doc.zig");
 const heap = @import("heap.zig");
@@ -62,14 +64,6 @@ pub const heap_tags = [_]u32{ rows.fourcc("BDHb"), rows.fourcc("FPHb") };
 
 pub fn isHeapTag(tag: u32) bool {
     return tag == heap_tags[0] or tag == heap_tags[1];
-}
-
-fn be16(b: []const u8, at: usize) u16 {
-    return std.mem.readInt(u16, b[at..][0..2], .big);
-}
-
-fn be32(b: []const u8, at: usize) u32 {
-    return std.mem.readInt(u32, b[at..][0..4], .big);
 }
 
 pub fn padLen(at: usize) usize {
