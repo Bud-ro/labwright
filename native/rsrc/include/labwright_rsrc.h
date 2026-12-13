@@ -1797,8 +1797,9 @@ typedef struct lw_object {
                              not LW_CARRIES_UNKNOWN; else 0, which is no key */
   lw_carries_basis carries_basis; /* how `carries` is known */
   uint16_t holds_terminals; /* 1 when it carries a list of terminals of its own, whatever its role */
-  lw_span label;          /* text as the file holds it, in the code page of the machine that saved it: its
-                             caption, else, for a node, its label child's; empty when none. A control's label
+  lw_span label;          /* text as the file holds it, in the code page of the machine that saved it: the text
+                             of its own text record (opcode 0x22), as a label object holds, else, for a node,
+                             its label child's; empty when none. A control's label
                              is lw_control.label. When empty, `short_text` may hold it */
   uint32_t short_text;    /* up to four characters packed in a number, the first in the highest non-zero byte; 0 when none.
                              An object with no label is known by this; lw_short_text unpacks it */
@@ -2391,11 +2392,15 @@ typedef enum lw_label_flags : uint32_t {
 /* How one label is set. One row per label object. */
 typedef struct lw_label {
   lw_object_row object;     /* the label */
-  lw_object_row owner;      /* the object it labels, or LW_NONE */
+  lw_object_row owner;      /* the object it labels: the label object's parent, never LW_NONE */
   lw_label_flags flags;
   lw_font_row font;         /* the font of its first run, or LW_NONE */
   lw_text_run_row runs_first;
   uint32_t runs_count;
+  uint32_t role;            /* its partRole attribute (0x0df), LW_NONE when it has none: 16 for its owner's label,
+                               82 for its caption, which comes first where an owner has both; LW_NONE mostly on
+                               free labels, those a diagram frame or a pane holds. Other values, 11 the commonest,
+                               are not yet established */
 } lw_label;
 
 typedef struct lw_text_run {

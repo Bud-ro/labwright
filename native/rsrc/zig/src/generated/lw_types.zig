@@ -2873,7 +2873,7 @@ pub const Object = extern struct {
     carries_basis: CarriesBasis,
     /// 1 when it carries a list of terminals of its own, whatever its role
     holds_terminals: refs.Flag(u16),
-    /// text as the file holds it, in the code page of the machine that saved it: its caption, else, for a node, its label child's; empty when none
+    /// text as the file holds it, in the code page of the machine that saved it: the text of its own text record (opcode 0x22), as a label object holds, else, for a node, its label child's; empty when none
     label: refs.TextSpan,
     /// up to four characters packed, the first in the highest non-zero byte; 0 when none
     short_text: u32,
@@ -3526,7 +3526,7 @@ pub const ObjectText = extern struct {
 pub const Label = extern struct {
     /// the label
     object: ObjectRow,
-    /// the object it labels, or LW_NONE
+    /// the object it labels: the label object's parent, never LW_NONE
     owner: ObjectRow,
     /// lw_label_flags
     flags: LabelFlags,
@@ -3534,6 +3534,8 @@ pub const Label = extern struct {
     font: FontRow,
     /// its font runs
     runs: refs.Run(Table.text_run, TextRun),
+    /// its partRole attribute (0x0df), LW_NONE when it has none: 16 for its owner's label, 82 for its caption, which comes first where an owner has both; LW_NONE mostly on free labels, those a diagram frame or a pane holds. Other values, 11 the commonest, are not yet established
+    role: u32,
 
     pub const header_name = "lw_label";
     pub const sorted = [_][]const u8{"object"};

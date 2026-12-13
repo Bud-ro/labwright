@@ -32,6 +32,7 @@ const opcode = struct {
 
 const attr = struct {
     const label_mode = 0x021;
+    const part_role = 0x0df;
     const prop_item_name = 0x231;
 };
 
@@ -98,6 +99,7 @@ const Walk = struct {
     runs: std.ArrayList(Run) = .empty,
     runs_of: []RunSpan,
     mode_of: []?u32,
+    role_of: []?u32,
     scopes: std.ArrayList(Scope) = .empty,
 
     fn deinit(w: *Walk) void {
@@ -206,6 +208,7 @@ const Walk = struct {
                         continue;
                     }
                     if (rec.id == attr.label_mode and c.code(o) == graph.class.text_label and w.mode_of[o] == null) w.mode_of[o] = value;
+                    if (rec.id == attr.part_role and w.role_of[o] == null and w.scopes.getLast().object == o) w.role_of[o] = value;
                     if (id_byte == opcode.description and rec.extent == 0) _ = w.tipSlot(o);
                 },
                 .bytes => {
@@ -324,7 +327,10 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     const mode_of = try gpa.alloc(?u32, n);
     defer gpa.free(mode_of);
     @memset(mode_of, null);
-    var w: Walk = .{ .c = c, .runs_of = runs_of, .mode_of = mode_of };
+    const role_of = try gpa.alloc(?u32, n);
+    defer gpa.free(role_of);
+    @memset(role_of, null);
+    var w: Walk = .{ .c = c, .runs_of = runs_of, .mode_of = mode_of, .role_of = role_of };
     defer w.deinit();
     var next_object: u32 = 0;
     const heaps = doc.get(.heap);
@@ -366,7 +372,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
         for (w.runs.items[own.first..][0..own.count]) |run| try runs.append(gpa, .{ .start = run.start, .font = fontRow(table, run.font), .color = run.color });
         const font = if (own.count != 0) runs.items[first].font else none;
         if (font != none and fonts[font].weight == bold_weight) flags |= LabelFlags.bold;
-        try labels.append(gpa, .{ .object = r, .owner = o.parent, .flags = flags, .font = font, .runs_first = first, .runs_count = own.count });
+        try labels.append(gpa, .{ .object = r, .owner = o.parent, .flags = flags, .font = font, .runs_first = first, .runs_count = own.count, .role = role_of[r] orelse none });
     }
     const t = try texts.toOwnedSlice(gpa);
     errdefer gpa.free(t);

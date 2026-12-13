@@ -164,6 +164,25 @@ fn textRunColors(ctx: *Ctx) void {
     for (ctx.rows(.text_run)) |r| ctx.count(if (r.color == law.none) 0x100 else r.color >> color_form_shift, 1);
 }
 
+const role_label = 16;
+const role_caption = 82;
+
+fn labelRoles(ctx: *Ctx) void {
+    const labels = ctx.rows(.label);
+    const objects = ctx.rows(.object);
+    for (labels, 0..) |l, i| {
+        ctx.count(l.role, 1);
+        if (l.owner != objects[law.num(l.object)].parent) ctx.fail(.label, i, "owner {d}, not its object's parent", .{l.owner});
+        if (l.role != role_label) continue;
+        for (labels[0..i]) |x| {
+            if (x.owner == l.owner and x.role == role_caption) ctx.count(@as(u64, 1) << 32, 1);
+        }
+        for (labels[i + 1 ..], i + 1..) |x, k| {
+            if (x.owner == l.owner and x.role == role_caption) ctx.fail(.label, k, "a caption after the label {d} of the same owner", .{i});
+        }
+    }
+}
+
 fn summaryNamesRoots(ctx: *Ctx) void {
     const s = ctx.rows(.summary);
     const o = ctx.rows(.object);
@@ -333,6 +352,24 @@ pub const laws = [_]law.Law{
         .{ .key = "0x0", .count = 5224 },
         .{ .key = "0x1", .count = 8743 },
         .{ .key = "0x100", .count = 154398 },
+    } },
+    .{ .name = "label_roles", .statement = "a label's owner is its object's parent; the labels by partRole (0xffffffff when absent) equal the pinned table, and of an owner with a label of role 16 and one of role 82, the 82 comes first, the owners so counted under 0x100000000 equal the pinned count", .needs = &.{ .label, .object }, .check = labelRoles, .key = .hex, .pins = &.{
+        .{ .key = "0x1", .count = 2 },
+        .{ .key = "0xb", .count = 70646 },
+        .{ .key = "0x10", .count = 403254 },
+        .{ .key = "0x19", .count = 313 },
+        .{ .key = "0x1b", .count = 1275 },
+        .{ .key = "0x41", .count = 198 },
+        .{ .key = "0x50", .count = 18724 },
+        .{ .key = "0x52", .count = 5500 },
+        .{ .key = "0x54", .count = 1671 },
+        .{ .key = "0x5c", .count = 124 },
+        .{ .key = "0x5e", .count = 1121 },
+        .{ .key = "0x1f45", .count = 108 },
+        .{ .key = "0x1f58", .count = 1290 },
+        .{ .key = "0x1f5c", .count = 82 },
+        .{ .key = "0xffffffff", .count = 22217 },
+        .{ .key = "0x100000000", .count = 5500 },
     } },
     .{ .name = "summary_names_roots", .statement = "a document has one summary, whose diagram and panel are roots of their heaps", .needs = &.{ .summary, .object }, .check = summaryNamesRoots },
     .{ .name = "library_summaries_unnamed", .statement = "the summary of a library has no name and no title", .needs = &.{ .file, .summary }, .check = librarySummariesUnnamed },

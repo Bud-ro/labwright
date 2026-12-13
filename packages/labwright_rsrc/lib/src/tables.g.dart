@@ -1890,7 +1890,7 @@ enum LwTable {
   utf8Texts(LwLayer.derived, 16),
   coverages(LwLayer.derived, 20),
   objectTexts(LwLayer.derived, 16),
-  labels(LwLayer.derived, 24),
+  labels(LwLayer.derived, 28),
   textRuns(LwLayer.derived, 12),
   tags(LwLayer.catalogue, 24),
   classes(LwLayer.catalogue, 24),
@@ -11236,7 +11236,7 @@ extension type const LwObject._((LwObjectRows, int) _r) {
   /// 1 when it carries a list of terminals of its own, whatever its role.
   bool get holdsTerminals => _r.$1.holdsTerminals(_r.$2);
 
-  /// Text as the file holds it, in the code page of the machine that saved it: its caption, else, for a node, its label child's; empty when none.
+  /// Text as the file holds it, in the code page of the machine that saved it: the text of its own text record (opcode 0x22), as a label object holds, else, for a node, its label child's; empty when none.
   LwSpan get label => _r.$1.label(_r.$2);
   String get labelText => _r.$1.document!.text(_r.$1.label(_r.$2));
 
@@ -13368,20 +13368,21 @@ final class LwLabelRows extends LwRows {
   LwLabelRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 24;
+  static const int rowSize = 28;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.labels;
   @override
-  List<String> get fieldNames => const ['object', 'owner', 'flags', 'font', 'runs'];
+  List<String> get fieldNames => const ['object', 'owner', 'flags', 'font', 'runs', 'role'];
   LwLabel operator [](int i) => LwLabel._((this, i));
   Iterable<LwLabel> get rows => Iterable.generate(length, (i) => this[i]);
-  int object(int i) => _u32[i * 6];
-  int owner(int i) => _u32[i * 6 + 1];
-  int flags(int i) => _u32[i * 6 + 2];
-  int font(int i) => _u32[i * 6 + 3];
-  int runsFirst(int i) => _u32[i * 6 + 4];
-  int runsCount(int i) => _u32[i * 6 + 5];
+  int object(int i) => _u32[i * 7];
+  int owner(int i) => _u32[i * 7 + 1];
+  int flags(int i) => _u32[i * 7 + 2];
+  int font(int i) => _u32[i * 7 + 3];
+  int runsFirst(int i) => _u32[i * 7 + 4];
+  int runsCount(int i) => _u32[i * 7 + 5];
+  int role(int i) => _u32[i * 7 + 6];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => object(i),
@@ -13389,7 +13390,8 @@ final class LwLabelRows extends LwRows {
     2 => flags(i),
     3 => font(i),
     4 => (runsFirst(i), runsCount(i)),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
+    5 => role(i),
+    _ => throw RangeError.range(f, 0, 5, 'f'),
   };
 }
 
@@ -13405,7 +13407,7 @@ extension type const LwLabel._((LwLabelRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.objects[at];
   }
 
-  /// The object it labels, or LW_NONE. Rows of [LwObjectRows].
+  /// The object it labels: the label object's parent, never LW_NONE. Rows of [LwObjectRows].
   int get owner => _r.$1.owner(_r.$2);
   LwObject? get ownerRow {
     final at = _r.$1.owner(_r.$2);
@@ -13427,6 +13429,9 @@ extension type const LwLabel._((LwLabelRows, int) _r) {
   int get runsCount => _r.$1.runsCount(_r.$2);
   LwTextRun runsAt(int i) => _r.$1.document!.textRuns[runsFirst + i];
   Iterable<LwTextRun> get runs => Iterable.generate(runsCount, runsAt);
+
+  /// Its partRole attribute (0x0df), LW_NONE when it has none: 16 for its owner's label, 82 for its caption, which comes first where an owner has both; LW_NONE mostly on free labels, those a diagram frame or a pane holds. Other values, 11 the commonest, are not yet established.
+  int get role => _r.$1.role(_r.$2);
 }
 
 /// The font runs of the labels.

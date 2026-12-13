@@ -263,7 +263,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   X(lw_object, carries, "carries", LW_U8, 0, LW_NO_TABLE, NULL, 0, "carries_basis", CASES(carries_cases), "the kind of data it holds or shows: a key of LW_T_TYPE_CODE when carries_basis says how it is known, else 0") \
   E(lw_object, carries_basis, LW_U8, 0, LW_NO_TABLE, "lw_carries_basis: how `carries` is known") \
   F(lw_object, holds_terminals, LW_BOOL, 0, LW_NO_TABLE, "1 when it carries a list of terminals of its own, whatever its role") \
-  F(lw_object, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "text as the file holds it, in the code page of the machine that saved it: its caption, else, for a node, its label child's; empty when none") \
+  F(lw_object, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "text as the file holds it, in the code page of the machine that saved it: the text of its own text record (opcode 0x22), as a label object holds, else, for a node, its label child's; empty when none") \
   F(lw_object, short_text, LW_U32, 0, LW_NO_TABLE, "up to four characters packed, the first in the highest non-zero byte; 0 when none") \
   P(lw_object, type, 0, "its type, or LW_NONE")                           \
   X(lw_object, colors[0], "background", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE")     \
@@ -511,10 +511,11 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define label_FIELDS(F, N, R, E, P, X) \
   P(lw_label, object, SORTED, "the label") \
-  P(lw_label, owner, 0, "the object it labels, or LW_NONE") \
+  P(lw_label, owner, 0, "the object it labels: the label object's parent, never LW_NONE") \
   E(lw_label, flags, LW_U32, 0, LW_NO_TABLE, "lw_label_flags") \
   P(lw_label, font, 0, "the font of its first run, or LW_NONE") \
-  R(lw_label, runs, "its font runs")
+  R(lw_label, runs, "its font runs") \
+  X(lw_label, role, "role", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "its partRole attribute (0x0df), LW_NONE when it has none: 16 for its owner's label, 82 for its caption, which comes first where an owner has both; LW_NONE mostly on free labels, those a diagram frame or a pane holds. Other values, 11 the commonest, are not yet established")
 
 #define text_run_FIELDS(F, N, R, E, P, X) \
   F(lw_text_run, start, LW_U32, 0, LW_NO_TABLE, "the character the run begins at") \
@@ -1046,7 +1047,7 @@ TABLE(summary, lw_summary, 48)
 TABLE(utf8_text, lw_utf8_text, 16)
 TABLE(coverage, lw_coverage, 20)
 TABLE(object_text, lw_object_text, 16)
-TABLE(label, lw_label, 24)
+TABLE(label, lw_label, 28)
 TABLE(text_run, lw_text_run, 12)
 TABLE(tag, lw_tag, 24)
 TABLE(class, lw_class, 24)
