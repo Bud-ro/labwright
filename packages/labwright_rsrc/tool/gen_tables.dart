@@ -67,8 +67,6 @@ final class _Case {
   final int refers;
 }
 
-const _unselected = {'section.body', 'deviation.row', 'extent.row', 'primitive_terminal.id'};
-
 final class _Table {
   _Table(this.index, this.base, this.rowType, this.doc, this.rowSize, this.layer, this.fields);
   final int index;
@@ -635,50 +633,6 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
             ..writeln('  }');
         }
         setters.writeln('  void set${f.upper}(int i, $dartType value) => ${layout.write(f, 'value')};');
-    }
-  }
-  for (var i = 0; i < t.fields.length; i++) {
-    final f = t.fields[i];
-    if (f.selector == null || f.cases.isEmpty || f.cases.every((c) => c.type == 'code')) continue;
-    if (_unselected.contains('${t.base}.${f.name}')) continue;
-    final sel = t.fields.firstWhere((h) => h.name == f.selector);
-    final selEnum = sel.values == null ? null : byType[sel.values];
-    final byTable = <int, int>{};
-    for (final c in f.cases) {
-      if (c.refers < tables.length) byTable[c.refers] = (byTable[c.refers] ?? 0) + 1;
-    }
-    for (final (k, c) in f.cases.indexed) {
-      final tag = selEnum?.values.indexWhere((v) => v.value == c.value);
-      final byRow = c.type == 'row' || c.type == 'rows' || c.type == 'code';
-      final suffix = byRow && c.refers < tables.length && byTable[c.refers] == 1
-          ? _pascal(tables[c.refers].base)
-          : tag != null && tag >= 0
-          ? _pascal(selEnum!.dartNames[tag])
-          : '$k';
-      final name = suffix == f.upper ? '${f.dart}OrNull' : '${f.dart}$suffix';
-      claim(name);
-      final holds = _holds(sel, c);
-      final raw = '_r.\$1.${f.dart}(_r.\$2)';
-      final referred = c.refers < tables.length ? tables[c.refers] : null;
-      switch (c.type) {
-        case 'row' when referred != null && !referred.catalogue:
-          handle
-            ..writeln('  ${referred.handleName}? get $name {')
-            ..writeln('    if (!($holds)) return null;')
-            ..writeln('    final at = $raw;')
-            ..writeln('    return at == lwNone ? null : _r.\$1.document!.${referred.plural}[at];')
-            ..writeln('  }');
-        case 'rows':
-          handle.writeln('  (int, int)? get $name => $holds ? ($raw, _r.\$1.${t.fields[i + 1].dart}(_r.\$2)) : null;');
-        case 'span' || 'text':
-          handle.writeln(
-            f.type == 'span' || f.type == 'text'
-                ? '  LwSpan? get $name => $holds ? $raw : null;'
-                : '  LwSpan? get $name => $holds ? LwSpan.of($raw, _r.\$1.${t.fields[i + 1].dart}(_r.\$2)) : null;',
-          );
-        default:
-          handle.writeln('  int? get $name => $holds ? $raw : null;');
-      }
     }
   }
   out

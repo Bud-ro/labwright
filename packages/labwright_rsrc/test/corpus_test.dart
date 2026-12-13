@@ -9,7 +9,7 @@ import 'package:test/test.dart';
 import 'corpus.dart';
 
 void main() {
-  test('rowsBy finds the rows of a sorted field that a scan finds, and a sub-VI node reads its link by case', () {
+  test('rowsBy finds the rows of a sorted field that a scan finds', () {
     final what = lwDescribeTable(LwTable.nodes).fields.firstWhere((f) => f.name == 'what');
     expect(what.selector, 'kind');
     expect(what.cases.map((c) => c.refers), contains(LwTable.links));
@@ -30,7 +30,6 @@ void main() {
               if (nodes.object(i) == n.object) i,
           ],
         );
-        expect(n.whatLink?.rowIndex, n.kind == LwNodeKind.subVi && n.what != lwNone ? n.what : null);
       }
       doc.dispose();
     }

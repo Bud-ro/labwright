@@ -1570,27 +1570,6 @@ pub const Record = extern struct {
 
     pub const header_name = "lw_record";
     pub const sorted = [_][]const u8{};
-
-    /// `value` read as the case of `shape` that holds.
-    pub const ValueCase = union(RecordShape) {
-        object: u32,
-        list: refs.Run(Table.item, Item),
-        number: u32,
-        bytes: refs.BytesSpan,
-        reference: u32,
-        token: u32,
-    };
-
-    pub fn valueCase(r: @This()) ValueCase {
-        return switch (r.shape) {
-            .object => .{ .object = r.value },
-            .list => .{ .list = std.mem.bytesToValue(refs.Run(Table.item, Item), std.mem.asBytes(&r)[@offsetOf(@This(), "value")..][0..8]) },
-            .number => .{ .number = r.value },
-            .bytes => .{ .bytes = std.mem.bytesToValue(refs.BytesSpan, std.mem.asBytes(&r)[@offsetOf(@This(), "value")..][0..8]) },
-            .reference => .{ .reference = r.value },
-            .token => .{ .token = r.value },
-        };
-    }
 };
 
 pub const Item = extern struct {
@@ -1647,147 +1626,6 @@ pub const Type = extern struct {
 
     pub const header_name = "lw_type";
     pub const sorted = [_][]const u8{};
-
-    /// `a` read as the case of `shape` that holds.
-    pub const ACase = union(TypeShape) {
-        empty,
-        numeric: u32,
-        @"enum": u32,
-        string: u32,
-        array: u32,
-        cluster,
-        function: u32,
-        measure: u32,
-        refnum: u32,
-        pointer: u32,
-        typedef: u32,
-        poly: u32,
-        tag: u32,
-        other,
-        block: u32,
-        block_of: u32,
-        holder: u32,
-        map,
-        unit: u32,
-    };
-
-    pub fn aCase(r: @This()) ACase {
-        return switch (r.shape) {
-            .empty => .empty,
-            .numeric => .{ .numeric = r.a },
-            .@"enum" => .{ .@"enum" = r.a },
-            .string => .{ .string = r.a },
-            .array => .{ .array = r.a },
-            .cluster => .cluster,
-            .function => .{ .function = r.a },
-            .measure => .{ .measure = r.a },
-            .refnum => .{ .refnum = r.a },
-            .pointer => .{ .pointer = r.a },
-            .typedef => .{ .typedef = r.a },
-            .poly => .{ .poly = r.a },
-            .tag => .{ .tag = r.a },
-            .other => .other,
-            .block => .{ .block = r.a },
-            .block_of => .{ .block_of = r.a },
-            .holder => .{ .holder = r.a },
-            .map => .map,
-            .unit => .{ .unit = r.a },
-        };
-    }
-
-    /// `b` read as the case of `shape` that holds.
-    pub const BCase = union(TypeShape) {
-        empty,
-        numeric,
-        @"enum",
-        string,
-        array,
-        cluster,
-        function: u32,
-        measure,
-        refnum: u32,
-        pointer,
-        typedef: TypeRow,
-        poly,
-        tag: u32,
-        other,
-        block,
-        block_of: u32,
-        holder,
-        map,
-        unit,
-    };
-
-    pub fn bCase(r: @This()) BCase {
-        return switch (r.shape) {
-            .empty => .empty,
-            .numeric => .numeric,
-            .@"enum" => .@"enum",
-            .string => .string,
-            .array => .array,
-            .cluster => .cluster,
-            .function => .{ .function = r.b },
-            .measure => .measure,
-            .refnum => .{ .refnum = r.b },
-            .pointer => .pointer,
-            .typedef => .{ .typedef = @fromBackingInt(r.b) },
-            .poly => .poly,
-            .tag => .{ .tag = r.b },
-            .other => .other,
-            .block => .block,
-            .block_of => .{ .block_of = r.b },
-            .holder => .holder,
-            .map => .map,
-            .unit => .unit,
-        };
-    }
-
-    /// `c` read as the case of `shape` that holds.
-    pub const CCase = union(TypeShape) {
-        empty,
-        numeric,
-        @"enum",
-        string,
-        array,
-        cluster,
-        function: u32,
-        measure,
-        refnum,
-        pointer,
-        typedef,
-        poly,
-        tag,
-        other,
-        block,
-        block_of,
-        holder,
-        map,
-        unit,
-    };
-
-    pub fn cCase(r: @This()) CCase {
-        return switch (r.shape) {
-            .empty => .empty,
-            .numeric => .numeric,
-            .@"enum" => .@"enum",
-            .string => .string,
-            .array => .array,
-            .cluster => .cluster,
-            .function => .{ .function = r.c },
-            .measure => .measure,
-            .refnum => .refnum,
-            .pointer => .pointer,
-            .typedef => .typedef,
-            .poly => .poly,
-            .tag => .tag,
-            .other => .other,
-            .block => .block,
-            .block_of => .block_of,
-            .holder => .holder,
-            .map => .map,
-            .unit => .unit,
-        };
-    }
 };
 
 pub const TypeMap = extern struct {
@@ -1908,48 +1746,6 @@ pub const LinkPart = extern struct {
 
     pub const header_name = "lw_link_part";
     pub const sorted = [_][]const u8{};
-
-    /// `value` read as the case of `kind` that holds.
-    pub const ValueCase = union(LinkPartKind) {
-        name: refs.Run(Table.text, Text),
-        path: u32,
-        text,
-        number: u32,
-        words: refs.Run(Table.word, Word),
-        skip,
-    };
-
-    pub fn valueCase(r: @This()) ValueCase {
-        return switch (r.kind) {
-            .name => .{ .name = std.mem.bytesToValue(refs.Run(Table.text, Text), std.mem.asBytes(&r)[@offsetOf(@This(), "value")..][0..8]) },
-            .path => .{ .path = r.value },
-            .text => .text,
-            .number => .{ .number = r.value },
-            .words => .{ .words = std.mem.bytesToValue(refs.Run(Table.word, Word), std.mem.asBytes(&r)[@offsetOf(@This(), "value")..][0..8]) },
-            .skip => .skip,
-        };
-    }
-
-    /// `bytes` read as the case of `kind` that holds.
-    pub const BytesCase = union(LinkPartKind) {
-        name,
-        path: refs.BytesSpan,
-        text: refs.TextSpan,
-        number,
-        words,
-        skip,
-    };
-
-    pub fn bytesCase(r: @This()) BytesCase {
-        return switch (r.kind) {
-            .name => .name,
-            .path => .{ .path = std.mem.bytesToValue(refs.BytesSpan, std.mem.asBytes(&r)[@offsetOf(@This(), "bytes")..][0..8]) },
-            .text => .{ .text = std.mem.bytesToValue(refs.TextSpan, std.mem.asBytes(&r)[@offsetOf(@This(), "bytes")..][0..8]) },
-            .number => .number,
-            .words => .words,
-            .skip => .skip,
-        };
-    }
 };
 
 pub const TextBlock = extern struct {
@@ -1972,35 +1768,6 @@ pub const TextBlock = extern struct {
 
     pub const header_name = "lw_text_block";
     pub const sorted = [_][]const u8{};
-
-    /// `value` read as the case of `form` that holds.
-    pub const ValueCase = union(TextForm) {
-        pascal,
-        counted,
-        path: u32,
-        list,
-        symbols,
-        bookmarks: u32,
-        slots,
-        paths,
-        counted_list,
-        short_list,
-    };
-
-    pub fn valueCase(r: @This()) ValueCase {
-        return switch (r.form) {
-            .pascal => .pascal,
-            .counted => .counted,
-            .path => .{ .path = r.value },
-            .list => .list,
-            .symbols => .symbols,
-            .bookmarks => .{ .bookmarks = r.value },
-            .slots => .slots,
-            .paths => .paths,
-            .counted_list => .counted_list,
-            .short_list => .short_list,
-        };
-    }
 };
 
 pub const NumberBlock = extern struct {
@@ -2019,33 +1786,6 @@ pub const NumberBlock = extern struct {
 
     pub const header_name = "lw_number_block";
     pub const sorted = [_][]const u8{};
-
-    /// `value` read as the case of `form` that holds.
-    pub const ValueCase = union(NumberForm) {
-        words,
-        counted,
-        halves,
-        little_counted,
-        records,
-        scopes,
-        zeros: u32,
-        bytes,
-        little_words,
-    };
-
-    pub fn valueCase(r: @This()) ValueCase {
-        return switch (r.form) {
-            .words => .words,
-            .counted => .counted,
-            .halves => .halves,
-            .little_counted => .little_counted,
-            .records => .records,
-            .scopes => .scopes,
-            .zeros => .{ .zeros = r.value },
-            .bytes => .bytes,
-            .little_words => .little_words,
-        };
-    }
 };
 
 pub const NumberRecord = extern struct {
@@ -2891,23 +2631,6 @@ pub const Object = extern struct {
     pub const header_name = "lw_object";
     pub const sorted = [_][]const u8{};
 
-    /// `carries` read as the case of `carries_basis` that holds.
-    pub const CarriesCase = union(CarriesBasis) {
-        unknown,
-        type: u8,
-        evidence: u8,
-        catalogue: u8,
-    };
-
-    pub fn carriesCase(r: @This()) CarriesCase {
-        return switch (r.carries_basis) {
-            .unknown => .unknown,
-            .type => .{ .type = r.carries },
-            .evidence => .{ .evidence = r.carries },
-            .catalogue => .{ .catalogue = r.carries },
-        };
-    }
-
     /// The parts of the key `lw_find` matches, part 1 first.
     pub const Key = struct {
         oid: u32,
@@ -2988,33 +2711,6 @@ pub const Node = extern struct {
 
     pub const header_name = "lw_node";
     pub const sorted = [_][]const u8{"object"};
-
-    /// `what` read as the case of `kind` that holds.
-    pub const WhatCase = union(NodeKind) {
-        other,
-        primitive: u32,
-        sub_vi: LinkRow,
-        structure: StructureRow,
-        constant: ConstantRow,
-        foreign_call,
-        panel_terminal: ControlRow,
-        border: TerminalRow,
-        xnode: ImageRow,
-    };
-
-    pub fn whatCase(r: @This()) WhatCase {
-        return switch (r.kind) {
-            .other => .other,
-            .primitive => .{ .primitive = r.what },
-            .sub_vi => .{ .sub_vi = @fromBackingInt(r.what) },
-            .structure => .{ .structure = @fromBackingInt(r.what) },
-            .constant => .{ .constant = @fromBackingInt(r.what) },
-            .foreign_call => .foreign_call,
-            .panel_terminal => .{ .panel_terminal = @fromBackingInt(r.what) },
-            .border => .{ .border = @fromBackingInt(r.what) },
-            .xnode => .{ .xnode = @fromBackingInt(r.what) },
-        };
-    }
 };
 
 pub const Terminal = extern struct {
@@ -3115,16 +2811,6 @@ pub const Wire = extern struct {
 
     pub const header_name = "lw_wire";
     pub const sorted = [_][]const u8{"object"};
-
-    /// `type_code` when `known` masked by 0x1 is 0x1; else null.
-    pub fn typeCodeIfType(r: @This()) ?u8 {
-        return if (@as(u8, @bitCast(r.known)) & 0x1 == 0x1) r.type_code else null;
-    }
-
-    /// `dimensions` when `known` masked by 0x2 is 0x2; else null.
-    pub fn dimensionsIfDimensions(r: @This()) ?u8 {
-        return if (@as(u8, @bitCast(r.known)) & 0x2 == 0x2) r.dimensions else null;
-    }
 };
 
 pub const WireEnd = extern struct {

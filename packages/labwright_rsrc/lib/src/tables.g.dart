@@ -6279,12 +6279,6 @@ extension type const LwRecord._((LwRecordRows, int) _r) {
 
   /// By shape.
   int get extent => _r.$1.extent(_r.$2);
-  int? get valueObject => _r.$1.shape(_r.$2) == 0 ? _r.$1.value(_r.$2) : null;
-  (int, int)? get valueItem => _r.$1.shape(_r.$2) == 1 ? (_r.$1.value(_r.$2), _r.$1.extent(_r.$2)) : null;
-  int? get valueNumber => _r.$1.shape(_r.$2) == 2 ? _r.$1.value(_r.$2) : null;
-  LwSpan? get valueBytes => _r.$1.shape(_r.$2) == 3 ? LwSpan.of(_r.$1.value(_r.$2), _r.$1.extent(_r.$2)) : null;
-  int? get valueReference => _r.$1.shape(_r.$2) == 4 ? _r.$1.value(_r.$2) : null;
-  int? get valueToken => _r.$1.shape(_r.$2) == 5 ? _r.$1.value(_r.$2) : null;
 }
 
 /// Rows of [LwRecordRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6493,32 +6487,6 @@ extension type const LwType._((LwTypeRows, int) _r) {
 
   /// The part of the body not read.
   LwSpan get rest => _r.$1.rest(_r.$2);
-  int? get aNumeric => _r.$1.shape(_r.$2) == 1 ? _r.$1.a(_r.$2) : null;
-  int? get aEnum$ => _r.$1.shape(_r.$2) == 2 ? _r.$1.a(_r.$2) : null;
-  int? get aString => _r.$1.shape(_r.$2) == 3 ? _r.$1.a(_r.$2) : null;
-  int? get aArray => _r.$1.shape(_r.$2) == 4 ? _r.$1.a(_r.$2) : null;
-  int? get aFunction => _r.$1.shape(_r.$2) == 6 ? _r.$1.a(_r.$2) : null;
-  int? get aMeasureFlavour => _r.$1.shape(_r.$2) == 7 ? _r.$1.a(_r.$2) : null;
-  int? get aRefnumKind => _r.$1.shape(_r.$2) == 8 ? _r.$1.a(_r.$2) : null;
-  int? get aPointer => _r.$1.shape(_r.$2) == 9 ? _r.$1.a(_r.$2) : null;
-  int? get aTypedef => _r.$1.shape(_r.$2) == 10 ? _r.$1.a(_r.$2) : null;
-  int? get aPoly => _r.$1.shape(_r.$2) == 11 ? _r.$1.a(_r.$2) : null;
-  int? get aTag => _r.$1.shape(_r.$2) == 12 ? _r.$1.a(_r.$2) : null;
-  int? get aBlock => _r.$1.shape(_r.$2) == 14 ? _r.$1.a(_r.$2) : null;
-  int? get aBlockOf => _r.$1.shape(_r.$2) == 15 ? _r.$1.a(_r.$2) : null;
-  int? get aHolder => _r.$1.shape(_r.$2) == 16 ? _r.$1.a(_r.$2) : null;
-  int? get aUnit => _r.$1.shape(_r.$2) == 18 ? _r.$1.a(_r.$2) : null;
-  int? get bFunction => _r.$1.shape(_r.$2) == 6 ? _r.$1.b(_r.$2) : null;
-  int? get bRefnum => _r.$1.shape(_r.$2) == 8 ? _r.$1.b(_r.$2) : null;
-  LwType? get bType {
-    if (!(_r.$1.shape(_r.$2) == 10)) return null;
-    final at = _r.$1.b(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.types[at];
-  }
-
-  int? get bTag => _r.$1.shape(_r.$2) == 12 ? _r.$1.b(_r.$2) : null;
-  int? get bBlockOf => _r.$1.shape(_r.$2) == 15 ? _r.$1.b(_r.$2) : null;
-  int? get cFunction => _r.$1.shape(_r.$2) == 6 ? _r.$1.c(_r.$2) : null;
 }
 
 /// Rows of [LwTypeRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -7038,12 +7006,6 @@ extension type const LwLinkPart._((LwLinkPartRows, int) _r) {
 
   /// Bytes the grammar steps over.
   LwSpan get skipped => _r.$1.skipped(_r.$2);
-  (int, int)? get valueText => _r.$1.kind(_r.$2) == 0 ? (_r.$1.value(_r.$2), _r.$1.extent(_r.$2)) : null;
-  int? get valuePath => _r.$1.kind(_r.$2) == 1 ? _r.$1.value(_r.$2) : null;
-  int? get valueNumber => _r.$1.kind(_r.$2) == 3 ? _r.$1.value(_r.$2) : null;
-  (int, int)? get valueWord => _r.$1.kind(_r.$2) == 4 ? (_r.$1.value(_r.$2), _r.$1.extent(_r.$2)) : null;
-  LwSpan? get bytesPath => _r.$1.kind(_r.$2) == 1 ? _r.$1.bytes(_r.$2) : null;
-  LwSpan? get bytesText => _r.$1.kind(_r.$2) == 2 ? _r.$1.bytes(_r.$2) : null;
 }
 
 /// Rows of [LwLinkPartRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -7132,8 +7094,6 @@ extension type const LwTextBlock._((LwTextBlockRows, int) _r) {
 
   /// What follows.
   LwSpan get rest => _r.$1.rest(_r.$2);
-  int? get valuePath => _r.$1.form(_r.$2) == 2 ? _r.$1.value(_r.$2) : null;
-  int? get valueBookmarks => _r.$1.form(_r.$2) == 5 ? _r.$1.value(_r.$2) : null;
 }
 
 /// Rows of [LwTextBlockRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -7217,7 +7177,6 @@ extension type const LwNumberBlock._((LwNumberBlockRows, int) _r) {
 
   /// By form.
   LwSpan get rest => _r.$1.rest(_r.$2);
-  int? get valueZeros => _r.$1.form(_r.$2) == 6 ? _r.$1.value(_r.$2) : null;
 }
 
 /// Rows of [LwNumberBlockRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -10405,43 +10364,6 @@ extension type const LwNode._((LwNodeRows, int) _r) {
     final at = _r.$1.diagram(_r.$2);
     return at == lwNone ? null : _r.$1.document!.objects[at];
   }
-
-  int? get whatPrimitive => _r.$1.kind(_r.$2) == 1 ? _r.$1.what(_r.$2) : null;
-  LwLink? get whatLink {
-    if (!(_r.$1.kind(_r.$2) == 2)) return null;
-    final at = _r.$1.what(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.links[at];
-  }
-
-  LwStructure? get whatStructure {
-    if (!(_r.$1.kind(_r.$2) == 3)) return null;
-    final at = _r.$1.what(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.structures[at];
-  }
-
-  LwConstant? get whatConstant {
-    if (!(_r.$1.kind(_r.$2) == 4)) return null;
-    final at = _r.$1.what(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.constants[at];
-  }
-
-  LwControl? get whatControl {
-    if (!(_r.$1.kind(_r.$2) == 6)) return null;
-    final at = _r.$1.what(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.controls[at];
-  }
-
-  LwTerminal? get whatTerminal {
-    if (!(_r.$1.kind(_r.$2) == 7)) return null;
-    final at = _r.$1.what(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.terminals[at];
-  }
-
-  LwImage? get whatImage {
-    if (!(_r.$1.kind(_r.$2) == 8)) return null;
-    final at = _r.$1.what(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.images[at];
-  }
 }
 
 /// Where wires attach.
@@ -10727,7 +10649,6 @@ extension type const LwWire._((LwWireRows, int) _r) {
   int get segmentsCount => _r.$1.segmentsCount(_r.$2);
   LwWireSegment segmentsAt(int i) => _r.$1.document!.wireSegments[segmentsFirst + i];
   Iterable<LwWireSegment> get segments => Iterable.generate(segmentsCount, segmentsAt);
-  int? get dimensionsOrNull => (_r.$1.known(_r.$2) & 2) == 2 ? _r.$1.dimensions(_r.$2) : null;
 }
 
 /// The ends of the wires.

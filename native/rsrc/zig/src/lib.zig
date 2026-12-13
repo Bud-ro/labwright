@@ -16,11 +16,10 @@ const lazy = @import("lazy.zig");
 /// a row of a table is that table's row reference (`types.FrameRow`), an enumeration the field
 /// holds is a Zig `enum` (non-exhaustive where the field may hold values it does not name), a set
 /// of flags a `packed struct` with a field per named bit, and a span says which pool it points into.
-/// A field whose meaning depends on another (`lw_field.selector`) is a plain integer, read typed
-/// by its generated case: `node.whatCase()` is a union over `NodeKind` whose payload is the link,
-/// structure, constant or other row the kind says; where the cases are masked bits, each is an
-/// optional, as `wire.typeCodeIfType()`. `Row(t).Key` holds the parts of a table's key, and a
-/// field that names a catalogue row with its selector gives that row's key, as `object.classKey()`.
+/// A field whose meaning depends on another (`lw_field.selector`) is a plain integer, read as the
+/// case of its selector that `lw_describe` lists says. `Row(t).Key` holds the parts of a table's
+/// key, and a field that names a catalogue row with its selector gives that row's key, as
+/// `object.classKey()`.
 pub const types = @import("lw_types");
 pub const Table = types.Table;
 /// The row type of table `t`.

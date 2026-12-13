@@ -257,16 +257,17 @@ fn nodeKindsLink(ctx: *Ctx) void {
     const t = ctx.rows(.terminal);
     for (nodes, 0..) |d, i| {
         const at: u32 = @intCast(i);
-        switch (d.whatCase()) {
-            .structure => |w| if (if (w.get(s)) |x| x.object != d.object else true) ctx.fail(.node, at, "structure {d} is not its object", .{w}),
-            .constant => |w| if (if (w.get(k)) |x| x.object != d.object else true) ctx.fail(.node, at, "constant {d} is not its object", .{w}),
-            .panel_terminal => |w| if (w != .none and if (w.get(controls)) |x| !x.diagram_terminal.is(i) else true) ctx.fail(.node, at, "control {d} does not name it back", .{w}),
-            .border => |w| if (w == .none) {
+        const w = d.what;
+        switch (d.kind) {
+            .structure => if (w >= s.len or s[w].object != d.object) ctx.fail(.node, at, "structure {d} is not its object", .{w}),
+            .constant => if (w >= k.len or k[w].object != d.object) ctx.fail(.node, at, "constant {d} is not its object", .{w}),
+            .panel_terminal => if (w != law.none and (w >= controls.len or !controls[w].diagram_terminal.is(i))) ctx.fail(.node, at, "control {d} does not name it back", .{w}),
+            .border => if (w == law.none) {
                 for (t, 0..) |x, ti| if (x.border == d.object) {
                     ctx.fail(.node, at, "a border node that names no terminal, though terminal {d} lies on it", .{ti});
                     break;
                 };
-            } else if (if (w.get(t)) |x| x.border == .none else true) ctx.fail(.node, at, "terminal {d} is on no border", .{w}),
+            } else if (w >= t.len or t[w].border == .none) ctx.fail(.node, at, "terminal {d} is on no border", .{w}),
             else => {},
         }
     }
@@ -301,10 +302,8 @@ fn subViCallsLinkTheirKind(ctx: *Ctx) void {
         const obj = d.object.at(o);
         if (obj.heap != .diagram) continue;
         if (obj.class_code == class_property_node and d.kind != .other) ctx.fail(.node, i, "a property node of kind {d}", .{d.kind});
-        const link = switch (d.whatCase()) {
-            .sub_vi => |l| l.get(links) orelse continue,
-            else => continue,
-        };
+        if (d.kind != .sub_vi or d.what >= links.len) continue;
+        const link = links[d.what];
         const label = std.mem.trim(u8, ctx.bytes(obj.label), &std.ascii.whitespace);
         if (!calleeKind(obj.class_code, link.kind)) ctx.fail(.node, i, "class {x} calls a link of kind {x}", .{ obj.class_code, link.kind });
         if ((obj.class_code == class_static_vi_reference or obj.class_code == class_strict_static_vi_reference) and std.ascii.eqlIgnoreCase(label, own)) ctx.fail(.node, i, "a static reference to its own file names link {d}", .{d.what});
