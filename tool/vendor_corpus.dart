@@ -432,15 +432,12 @@ void _pathsOf(RsrcDocument doc, List<(LwPathBase, List<String>)> out) {
   ];
   final links = doc.linkPaths;
   for (var p = 0; p < links.length; p++) {
-    out.add((links[p].base, parts(links.partsFirst(p), links.partsCount(p))));
+    out.add((links.base(p), parts(links.partsFirst(p), links.partsCount(p))));
   }
   final nodes = doc.nodes;
   for (var n = 0; n < nodes.length; n++) {
     if (nodes.pathPartsCount(n) == 0) continue;
-    out.add((
-      LwPathBase.of(nodes.pathBase(n)) ?? LwPathBase.other,
-      parts(nodes.pathPartsFirst(n), nodes.pathPartsCount(n)),
-    ));
+    out.add((nodes.pathBase(n), parts(nodes.pathPartsFirst(n), nodes.pathPartsCount(n))));
   }
   final sections = doc.sections;
   for (var s = 0; s < sections.length; s++) {

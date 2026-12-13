@@ -396,7 +396,7 @@ final class _SceneBuilder {
       if (count == 0) return null;
       final font = labels.font(first);
       return SceneLabel(
-        flags: LwLabelFlags(labels.flags(first)),
+        flags: labels.flags(first),
         cellHeight: font == lwNone ? null : doc.fonts.resolvedSize(font),
       );
     }
@@ -409,14 +409,14 @@ final class _SceneBuilder {
     for (var d = 0; d < draws.length; d++) {
       final o = draws.object(d);
       if (!_inside(o)) continue;
-      final flags = LwDrawFlags(draws.flags(d));
+      final flags = draws.flags(d);
       final rect = Rect.fromLTRB(
         draws.left(d).toDouble(),
         draws.top(d).toDouble(),
         draws.right(d).toDouble(),
         draws.bottom(d).toDouble(),
       );
-      rowsInOrder.add((o, rect, flags, LwDrawPart.values[draws.part(d)], d));
+      rowsInOrder.add((o, rect, flags, draws.part(d), d));
       if (flags.has(LwDrawFlags.shellWrap) ||
           flags.has(LwDrawFlags.wireTerminal) ||
           flags.has(LwDrawFlags.glyph)) {
@@ -437,13 +437,13 @@ final class _SceneBuilder {
       final count = structures.framesCount(s);
       final shown = structures.shown(s);
       structureOf[o] = SceneStructure(
-        kind: LwStructureKind.values[structures.kind(s)],
+        kind: structures.kind(s),
         frames: [
           for (var f = first; f < first + count; f++) frames.object(f) - root,
         ],
         shownDisabled:
             shown != lwNone &&
-            LwFrameFlags(frames.flags(shown)).has(LwFrameFlags.frameDisabled),
+            frames.flags(shown).has(LwFrameFlags.frameDisabled),
         shown: shown == lwNone || shown < first || shown >= first + count
             ? null
             : shown - first,
@@ -468,7 +468,7 @@ final class _SceneBuilder {
     SceneNode? nodeOf(int o) {
       final (first: n, :count) = nodes.rowsByObject(o);
       if (count == 0) return null;
-      final kind = LwNodeKind.values[nodes.kind(n)];
+      final kind = nodes.kind(n);
       final what = nodes.what(n);
       return SceneNode(
         kind: kind,
@@ -484,7 +484,7 @@ final class _SceneBuilder {
     }
 
     for (var n = 0; n < nodes.length; n++) {
-      if (LwNodeKind.of(nodes.kind(n)) != LwNodeKind.panelTerminal) continue;
+      if (nodes.kind(n) != LwNodeKind.panelTerminal) continue;
       final c = nodes.what(n);
       if (c == lwNone) continue;
       indicatorOf[nodes.object(n)] = controls.indicator(c);
@@ -493,7 +493,7 @@ final class _SceneBuilder {
     final terminals = doc.terminals;
     final terminalRectOf = <int, Rect>{};
     for (var t = 0; t < terminals.length; t++) {
-      if (!LwTerminalFlags(terminals.flags(t)).has(LwTerminalFlags.hasRect)) {
+      if (!terminals.flags(t).has(LwTerminalFlags.hasRect)) {
         continue;
       }
       terminalRectOf.putIfAbsent(
@@ -509,10 +509,7 @@ final class _SceneBuilder {
     for (var t = 0; t < terminals.length; t++) {
       final b = terminals.border(t);
       if (b == lwNone || !_inside(b)) continue;
-      borderRoleOf.putIfAbsent(
-        b,
-        () => LwTerminalRole.values[terminals.role(t)],
-      );
+      borderRoleOf.putIfAbsent(b, () => terminals.role(t));
     }
     final objects = <SceneObject>[
       for (var o = root; o < end; o++)
@@ -534,7 +531,7 @@ final class _SceneBuilder {
       final o = objectTexts.object(t);
       if (!_inside(o)) continue;
       (texts[rows.oid(o)] ??= []).add((
-        LwObjectTextKind.values[objectTexts.kind(t)],
+        objectTexts.kind(t),
         doc.text(objectTexts.text(t)),
       ));
     }
@@ -608,15 +605,14 @@ final class _SceneBuilder {
     ];
   }
 
-  bool _errorCluster(int row) => LwTypeViewFlags(
-    doc.typeViews.flags(row),
-  ).has(LwTypeViewFlags.typeViewErrorCluster);
+  bool _errorCluster(int row) =>
+      doc.typeViews.flags(row).has(LwTypeViewFlags.typeViewErrorCluster);
 
   SceneType? _type(int row, {bool element = true}) {
     if (row == lwNone) return null;
     final views = doc.typeViews;
     final resolved = views.resolved(row);
-    final shape = LwTypeShape.of(doc.types.shape(resolved));
+    final shape = doc.types.shape(resolved);
     final cluster = shape == LwTypeShape.cluster;
     return SceneType(
       code: doc.types.code(resolved),
@@ -640,14 +636,14 @@ final class _SceneBuilder {
               oid: doc.objects.oid(wires.object(w)),
               typeCode: wires.typeCode(w),
               dimensions: wires.dimensions(w),
-              known: LwWireKnown(wires.known(w)),
+              known: wires.known(w),
               depth: wires.depth(w),
               type: _type(wires.type(w)),
               net: wires.net(w),
               netType: _type(wires.netType(w)),
               netCarries: wires.netCarries(w),
-              netFlags: LwNetFlags(wires.netFlags(w)),
-              fidelity: LwRouteFidelity.values[wires.fidelity(w)],
+              netFlags: wires.netFlags(w),
+              fidelity: wires.fidelity(w),
               source: wires.source(w) == lwNone
                   ? null
                   : wires.source(w) - wires.endsFirst(w),
@@ -674,8 +670,8 @@ final class _SceneBuilder {
                       segments.toX(g).toDouble(),
                       segments.toY(g).toDouble(),
                     ),
-                    LwJunction.values[segments.fromJunction(g)],
-                    LwJunction.values[segments.toJunction(g)],
+                    segments.fromJunction(g),
+                    segments.toJunction(g),
                   ),
               ],
             ),
@@ -685,7 +681,7 @@ final class _SceneBuilder {
 
   SceneWireEnd _end(LwWireEndRows ends, int e, LwTerminalRows terminals) {
     final oid = ends.oid(e);
-    final has = LwWireEndHas(ends.has(e));
+    final has = ends.has(e);
     final anchor = has.has(LwWireEndHas.anchor)
         ? Rect.fromLTRB(
             ends.anchorLeft(e).toDouble(),
@@ -702,7 +698,7 @@ final class _SceneBuilder {
             ends.meetsBottom(e).toDouble(),
           )
         : null;
-    final placed = LwEndPlacement.values[ends.placed(e)];
+    final placed = ends.placed(e);
     final heading = Offset(
       ends.headingX(e).toDouble(),
       ends.headingY(e).toDouble(),
@@ -721,7 +717,7 @@ final class _SceneBuilder {
         behind: behind,
       );
     }
-    final flags = LwTerminalFlags(terminals.flags(t));
+    final flags = terminals.flags(t);
     return SceneWireEnd(
       oid: oid,
       rect: flags.has(LwTerminalFlags.hasRect)
@@ -767,7 +763,7 @@ final class _SceneBuilder {
       parentOid: parent == lwNone ? null : rows.oid(parent),
       end: rows.end(o) - root,
       classCode: rows.classCode(o),
-      role: LwClassRole.values[rows.role(o)],
+      role: rows.role(o),
       bounds: !rows.hasBounds(o)
           ? null
           : Rect.fromLTRB(
@@ -776,13 +772,13 @@ final class _SceneBuilder {
               rows.right(o).toDouble(),
               rows.bottom(o).toDouble(),
             ),
-      objFlags: rows.flags(o),
+      objFlags: rows.flags(o).bits,
       background: _color(rows.background(o)),
       foreground: _color(rows.foreground(o)),
       content: _color(rows.content(o)),
       chrome: _color(rows.chrome(o)),
       carries: rows.carries(o),
-      carriesBasis: LwCarriesBasis.values[rows.carriesBasis(o)],
+      carriesBasis: rows.carriesBasis(o),
       text: sceneText(doc.text(rows.label(o))),
       label: label,
       drawRect: draw?.$1,
@@ -808,7 +804,7 @@ final class _SceneBuilder {
         final label = doc.text(types.label(row)).trim();
         return label.isEmpty ? null : label;
       }
-      if (LwTypeShape.of(types.shape(row)) != LwTypeShape.typedef) {
+      if (types.shape(row) != LwTypeShape.typedef) {
         return null;
       }
       row = types.b(row);
@@ -816,13 +812,12 @@ final class _SceneBuilder {
     return null;
   }
 
-  List<int> _members(int row) =>
-      LwTypeShape.of(doc.types.shape(row)) == LwTypeShape.cluster
+  List<int> _members(int row) => doc.types.shape(row) == LwTypeShape.cluster
       ? _memberCodes(row)
       : const [];
 
   int? _elementCode(int row) {
-    if (LwTypeShape.of(doc.types.shape(row)) != LwTypeShape.array) {
+    if (doc.types.shape(row) != LwTypeShape.array) {
       return null;
     }
     final element = doc.typeViews.element(row);
@@ -842,9 +837,9 @@ final class _SceneBuilder {
     final first = constants.elementsFirst(c);
     final dimsFirst = constants.dimsFirst(c);
     return SceneConstant(
-      kind: LwConstantKind.values[constants.kind(c)],
-      pathBase: LwConstantKind.of(constants.kind(c)) == LwConstantKind.path
-          ? LwPathBase.of(constants.pathBase(c))
+      kind: constants.kind(c),
+      pathBase: constants.kind(c) == LwConstantKind.path
+          ? constants.pathBase(c)
           : null,
       pathParts: [
         for (

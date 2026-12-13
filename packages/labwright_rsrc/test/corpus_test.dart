@@ -21,13 +21,13 @@ void main() {
         continue;
       }
       final nodes = doc.nodes;
-      for (final n in nodes.rows) {
-        final (:first, :count) = nodes.rowsByObject(n.object);
+      for (var n = 0; n < nodes.length; n++) {
+        final (:first, :count) = nodes.rowsByObject(nodes.object(n));
         expect(
           [for (var i = first; i < first + count; i++) i],
           [
             for (var i = 0; i < nodes.length; i++)
-              if (nodes.object(i) == n.object) i,
+              if (nodes.object(i) == nodes.object(n)) i,
           ],
         );
       }

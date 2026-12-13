@@ -22,9 +22,6 @@ const _tableMembers = {
   'document',
   'tableId',
   'rowSize',
-  'rowTable',
-  'rowIndex',
-  'rows',
   'find',
 };
 const _renamed = {'field': 'field_index'};
@@ -78,7 +75,6 @@ final class _Table {
   final List<_Field> fields;
   String get className => 'Lw${_pascal(base)}Rows';
   String get builderName => 'Lw${_pascal(base)}Builder';
-  String get handleName => _enumNames.contains('Lw${_pascal(base)}') ? 'Lw${_pascal(base)}Row' : 'Lw${_pascal(base)}';
   String get plural => _camel(_plural(base));
   bool get catalogue => layer == 'catalogue';
   bool get stored => layer == 'stored';
@@ -309,8 +305,7 @@ String _find(_Table t, Map<String, _Enum> byType) {
     shift += f.size * _bitsPerByte;
   }
   final list = parts.length == 1 ? params.single : '{${params.map((p) => 'required $p').join(', ')}}';
-  final row = '_find(${packed.join(' | ')})';
-  return '  /// The row of this key, or null.\n  ${t.handleName}? find($list) => switch ($row) { final i? => this[i], null => null };\n';
+  return '  /// The row of this key, or null.\n  int? find($list) => _find(${packed.join(' | ')});\n';
 }
 
 String _bitsMask(_Field f) => '0x${((1 << (f.size * _bitsPerByte)) - 1).toRadixString(_hex)}';
@@ -490,12 +485,6 @@ final class _Layout {
   }
 }
 
-const _everyBit = 0xffffffff;
-
-String _holds(_Field selector, _Case c) => c.mask == _everyBit
-    ? '_r.\$1.${selector.dart}(_r.\$2) == ${c.value}'
-    : '(_r.\$1.${selector.dart}(_r.\$2) & ${c.mask}) == ${c.value}';
-
 String _rowSizeExpr(_Table t) => 'static const int rowSize = ${t.rowSize};';
 
 String _refDoc(_Field f, List<_Table> tables, Map<String, _Enum> byType) {
@@ -517,39 +506,20 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
   }
 
   final methods = StringBuffer();
-  final handle = StringBuffer();
   final setters = StringBuffer();
-  for (var i = 0; i < t.fields.length; i++) {
-    final f = t.fields[i];
+  for (final f in t.fields) {
     final own = f.values == null ? f.doc : f.doc.replaceFirst(RegExp('^${f.values}:?'), '').trim();
-    final doc = _docLine([own, _refDoc(f, tables, byType)].where((s) => s.isNotEmpty).join('. '), '  ');
-    final referred = f.refers < tables.length ? tables[f.refers] : null;
+    methods.write(_docLine([own, _refDoc(f, tables, byType)].where((s) => s.isNotEmpty).join('. '), '  '));
     final e = f.values == null ? null : byType[f.values]!;
-    final at = '_r.\$1.${f.dart}(_r.\$2)';
     switch (f.type) {
       case 'rows':
         final first = '${f.dart}First';
         final count = '${f.dart}Count';
         claim(first);
         claim(count);
-        claim('${f.dart}At');
-        final iterable = !_reserved.contains(f.dart);
-        if (iterable) claim(f.dart);
         methods
           ..writeln('  int $first(int i) => ${layout.read(f)};')
           ..writeln('  int $count(int i) => ${layout.read(f, _scalarSize('u32'))};');
-        handle
-          ..write(doc)
-          ..writeln('  int get $first => _r.\$1.$first(_r.\$2);')
-          ..writeln('  int get $count => _r.\$1.$count(_r.\$2);')
-          ..writeln(
-            '  ${referred!.handleName} ${f.dart}At(int i) => _r.\$1.document!.${referred.plural}[$first + i];',
-          )
-          ..write(
-            iterable
-                ? '  Iterable<${referred.handleName}> get ${f.dart} => Iterable.generate($count, ${f.dart}At);\n'
-                : '',
-          );
         setters
           ..writeln('  void set${f.upper}First(int i, int value) => ${layout.write(f, 'value')};')
           ..writeln(
@@ -561,22 +531,12 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
           '  String ${f.dart}(int i) => _catalogueText(${layout.read(f)}, '
           '${layout.read(f, _scalarSize('u32'))});',
         );
-        handle
-          ..write(doc)
-          ..writeln('  String get ${f.dart} => $at;');
       case 'span' || 'undecoded' || 'classed' || 'text':
         claim(f.dart);
         methods.writeln(
           '  LwSpan ${f.dart}(int i) => LwSpan(${layout.read(f)} << _wordBits | '
           '${layout.read(f, _scalarSize('u32'))});',
         );
-        handle
-          ..write(doc)
-          ..writeln('  LwSpan get ${f.dart} => $at;');
-        if (f.type == 'text') {
-          claim('${f.dart}Text');
-          handle.writeln('  String get ${f.dart}Text => _r.\$1.document!.text($at);');
-        }
         setters.writeln(
           '  void set${f.upper}(int i, LwSpan value) { ${layout.write(f, 'value.at')}; '
           '${layout.write(f, 'value.len', _scalarSize('u32'))}; }',
@@ -584,9 +544,6 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
       case 'bool':
         claim(f.dart);
         methods.writeln('  bool ${f.dart}(int i) => ${layout.read(f)} != 0;');
-        handle
-          ..write(doc)
-          ..writeln('  bool get ${f.dart} => $at;');
         setters.writeln('  void set${f.upper}(int i, bool value) => ${layout.write(f, 'value ? 1 : 0')};');
       case 'table' || 'table_id':
         claim(f.dart);
@@ -595,60 +552,39 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
           ..writeln('    final t = ${layout.read(f)};')
           ..writeln('    return t < LwTable.values.length ? LwTable.values[t] : null;')
           ..writeln('  }');
-        handle
-          ..write(doc)
-          ..writeln('  LwTable? get ${f.dart} => $at;');
         setters.writeln(
           '  void set${f.upper}(int i, LwTable? value) => ${layout.write(f, 'value?.index ?? lwNoTable')};',
         );
       default:
         claim(f.dart);
         final dartType = f.type == 'f32' || f.type == 'f64' ? 'double' : 'int';
-        methods.writeln('  $dartType ${f.dart}(int i) => ${layout.read(f)};');
+        final raw = layout.read(f);
+        final masked = f.type.startsWith('i') ? '$raw & ${_bitsMask(f)}' : raw;
+        methods.writeln(switch (e) {
+          null => '  $dartType ${f.dart}(int i) => $raw;',
+          _Enum(isFlag: true) => '  ${e.dart} ${f.dart}(int i) => ${e.dart}($raw);',
+          _Enum(isOpen: true) => '  ${e.dart}? ${f.dart}(int i) => ${e.dart}.of($masked);',
+          _ => '  ${e.dart} ${f.dart}(int i) => ${e.dart}.values[$masked];',
+        });
         if (f.flags & _sorted != 0) {
           methods.writeln('  ({int first, int count}) rowsBy${f.upper}(int value) => _rowsBy(${f.dart}, value);');
         }
-        handle.write(doc);
+        final referred = f.refers < tables.length ? tables[f.refers] : null;
         final ids = referred == null ? null : _idEnums[referred.base];
         if (e == null && ids != null && ids.first.heap != null) {
-          handle.writeln('  $dartType get ${f.dart} => $at;');
           final heap = t.fields.firstWhere((h) => h.name == f.selector);
           final heapEnum = byType[heap.values]!.dart;
           for (final id in ids) {
             claim('${id.heap}Class');
-            handle.writeln(
-              '  ${id.dart}? get ${id.heap}Class => '
-              '_r.\$1.${heap.dart}(_r.\$2) == $heapEnum.${id.heap}.value ? ${id.dart}.of($at) : null;',
+            methods.writeln(
+              '  ${id.dart}? ${id.heap}Class(int i) => '
+              '${heap.dart}(i) == $heapEnum.${id.heap} ? ${id.dart}.of(${f.dart}(i)) : null;',
             );
           }
-        } else if (e == null && ids != null) {
-          handle.writeln('  ${ids.single.dart}? get ${f.dart} => ${ids.single.dart}.of($at);');
-        } else if (e != null) {
-          handle.writeln(
-            e.isFlag
-                ? '  ${e.dart} get ${f.dart} => ${e.dart}($at);'
-                : e.isOpen
-                ? '  ${e.dart}? get ${f.dart} => ${e.dart}.of($at${f.type.startsWith('i') ? ' & ${_bitsMask(f)}' : ''});'
-                : '  ${e.dart} get ${f.dart} => ${e.dart}.values[$at${f.type.startsWith('i') ? ' & ${_bitsMask(f)}' : ''}];',
-          );
-        } else if (f.selector != null && f.cases.isNotEmpty && f.cases.every((c) => c.type == 'code')) {
-          final sel = t.fields.firstWhere((h) => h.name == f.selector);
-          final holds = [
-            for (final c in f.cases) _holds(sel, c),
-          ].join(' || ');
-          handle.writeln('  $dartType? get ${f.dart} => $holds ? $at : null;');
-        } else {
-          handle.writeln('  $dartType get ${f.dart} => $at;');
         }
-        if (f.type == 'row' && referred != null && !referred.catalogue) {
-          claim('${f.dart}Row');
-          handle
-            ..writeln('  ${referred.handleName}? get ${f.dart}Row {')
-            ..writeln('    final at = $at;')
-            ..writeln('    return at == lwNone ? null : _r.\$1.document!.${referred.plural}[at];')
-            ..writeln('  }');
-        }
-        setters.writeln('  void set${f.upper}(int i, $dartType value) => ${layout.write(f, 'value')};');
+        setters.writeln(
+          '  void set${f.upper}(int i, $dartType value) => ${layout.write(f, 'value')};',
+        );
     }
   }
   out
@@ -671,17 +607,8 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
   out
     ..writeln('  @override')
     ..writeln('  LwTable get tableId => LwTable.${t.plural};')
-    ..writeln('  ${t.handleName} operator [](int i) => ${t.handleName}._((this, i));')
-    ..writeln('  Iterable<${t.handleName}> get rows => Iterable.generate(length, (i) => this[i]);')
     ..write(methods)
     ..write(_find(t, byType))
-    ..writeln('}')
-    ..writeln()
-    ..write(_docLine('one row of [${t.className}]', ''))
-    ..writeln('extension type const ${t.handleName}._((${t.className}, int) _r) {')
-    ..writeln('  ${t.className} get rowTable => _r.\$1;')
-    ..writeln('  int get rowIndex => _r.\$2;')
-    ..write(handle)
     ..writeln('}')
     ..writeln();
   if (!t.stored) return layout.lists;
@@ -842,8 +769,8 @@ void _writeIdentifierEnum(StringBuffer out, _IdEnum e, Map<String, _Enum> byType
     ..writeln(spaced ? '  final $spaceEnum space;\n  final int id;' : '  final int code;')
     ..writeln(
       e.contiguous
-          ? '  ${t.handleName} get row => LwCatalogue.${t.plural}[index${e.firstRow == 0 ? '' : ' + ${e.firstRow}'}];'
-          : '  ${t.handleName} get row => LwCatalogue.${t.plural}[_rows[index]];\n'
+          ? '  int get row => index${e.firstRow == 0 ? '' : ' + ${e.firstRow}'};'
+          : '  int get row => _rows[index];\n'
                 '  static const List<int> _rows = [${e.members.map((m) => m.row).join(', ')}];',
     );
   final limit = e.members.map(combined).reduce((a, b) => a > b ? a : b) + 1;

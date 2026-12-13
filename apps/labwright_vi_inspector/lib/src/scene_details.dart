@@ -1,29 +1,33 @@
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show
-        LwCatalogue,
-        LwClassRole,
-        LwDiagramClass,
-        LwNameBasis,
-        LwPrimitiveRow,
-        LwStanding;
+    show LwCatalogue, LwClassRole, LwDiagramClass, LwNameBasis, LwStanding;
 
 import 'diagram_scene.dart';
 
 const int _hexRadix = 16;
 
 String diagramClassName(int classCode) =>
-    LwDiagramClass.of(classCode)?.row.name ??
-    'class 0x${classCode.toRadixString(_hexRadix)}';
+    switch (LwDiagramClass.of(classCode)) {
+      final c? => LwCatalogue.classes.name(c.row),
+      null => 'class 0x${classCode.toRadixString(_hexRadix)}',
+    };
 
 LwStanding diagramClassStanding(int classCode) =>
-    LwDiagramClass.of(classCode)?.row.standing ?? LwStanding.unnamed;
+    switch (LwDiagramClass.of(classCode)) {
+      final c? => LwCatalogue.classes.standing(c.row),
+      null => LwStanding.unnamed,
+    };
 
-LwPrimitiveRow? _primitiveRow(int primResId) =>
-    LwCatalogue.primitives.find(primResId);
+String? primitiveName(int primResId) =>
+    switch (LwCatalogue.primitives.find(primResId)) {
+      final r? => LwCatalogue.primitives.name(r),
+      null => null,
+    };
 
-String? primitiveName(int primResId) => _primitiveRow(primResId)?.name;
-
-LwNameBasis? primitiveBasis(int primResId) => _primitiveRow(primResId)?.basis;
+LwNameBasis? primitiveBasis(int primResId) =>
+    switch (LwCatalogue.primitives.find(primResId)) {
+      final r? => LwCatalogue.primitives.basis(r),
+      null => null,
+    };
 
 String primitiveSlug(String name) => name
     .toLowerCase()

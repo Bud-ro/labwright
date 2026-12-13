@@ -31,7 +31,7 @@ class LvLink {
     final paths = doc.linkPaths;
     for (var p = 0; p < paths.length; p++) {
       if (paths.link(p) != row) continue;
-      final base = paths[p].base;
+      final base = paths.base(p);
       if (base == LwPathBase.other) return null;
       final first = paths.partsFirst(p);
       return LvPath(base, [
@@ -106,7 +106,7 @@ class LvViUnit {
     }
     final objects = doc.objects;
     for (var i = 0; i < objects.length; i++) {
-      if (objects.heap(i) == LwHeapKind.diagram.value) return LvViUnit(fileName: fileName, doc: doc, path: path);
+      if (objects.heap(i) == LwHeapKind.diagram) return LvViUnit(fileName: fileName, doc: doc, path: path);
     }
     return null;
   }
@@ -128,5 +128,5 @@ class LvViUnit {
   LvType? paneType(int paneIndex) =>
       paneIndex < 0 || paneIndex >= doc.paneSlots.length ? null : LvType.at(doc, doc.paneSlots.type(paneIndex));
 
-  int? rowOf(int oid) => doc.objects.find(oid)?.rowIndex;
+  int? rowOf(int oid) => doc.objects.find(oid);
 }

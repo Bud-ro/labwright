@@ -2663,7 +2663,7 @@ enum LwTag {
 
   const LwTag(this.code);
   final int code;
-  LwTagRow get row => LwCatalogue.tags[index];
+  int get row => index;
   static LwTag? of(int code) => switch (code) {
     0x41446972 => adir,
     0x42444578 => bdex,
@@ -3150,7 +3150,7 @@ enum LwDiagramClass {
 
   const LwDiagramClass(this.code);
   final int code;
-  LwClass get row => LwCatalogue.classes[index];
+  int get row => index;
   static LwDiagramClass? of(int code) => code >= 0 && code < _byCode.length ? _byCode[code] : null;
   static const List<LwDiagramClass?> _byCode = [
     null,
@@ -3667,7 +3667,7 @@ enum LwPanelClass {
 
   const LwPanelClass(this.code);
   final int code;
-  LwClass get row => LwCatalogue.classes[index + 192];
+  int get row => index + 192;
   static LwPanelClass? of(int code) => code >= 0 && code < _byCode.length ? _byCode[code] : null;
   static const List<LwPanelClass?> _byCode = [
     null,
@@ -4246,7 +4246,7 @@ enum LwAttribute {
   const LwAttribute(this.space, this.id);
   final LwIdSpace space;
   final int id;
-  LwAttributeRow get row => LwCatalogue.attributes[index];
+  int get row => index;
   static LwAttribute? of(LwIdSpace space, int id) => switch (space.value << 16 | id) {
     0 => coordX,
     1 => coordY,
@@ -4489,7 +4489,7 @@ enum LwTypeCode {
 
   const LwTypeCode(this.code);
   final int code;
-  LwTypeCodeRow get row => LwCatalogue.typeCodes[index];
+  int get row => index;
   static LwTypeCode? of(int code) => code >= 0 && code < _byCode.length ? _byCode[code] : null;
   static const List<LwTypeCode?> _byCode = [
     voidType,
@@ -4785,7 +4785,7 @@ enum LwRefnumKind {
 
   const LwRefnumKind(this.code);
   final int code;
-  LwRefnumKindRow get row => LwCatalogue.refnumKinds[index];
+  int get row => index;
   static LwRefnumKind? of(int code) => code >= 0 && code < _byCode.length ? _byCode[code] : null;
   static const List<LwRefnumKind?> _byCode = [
     generic,
@@ -4850,7 +4850,7 @@ enum LwMeasureFlavour {
 
   const LwMeasureFlavour(this.code);
   final int code;
-  LwMeasureFlavourRow get row => LwCatalogue.measureFlavours[index];
+  int get row => index;
   static LwMeasureFlavour? of(int code) => code >= 0 && code < _byCode.length ? _byCode[code] : null;
   static const List<LwMeasureFlavour?> _byCode = [
     null,
@@ -5131,7 +5131,7 @@ enum LwPrimitive {
 
   const LwPrimitive(this.code);
   final int code;
-  LwPrimitiveRow get row => LwCatalogue.primitives[_rows[index]];
+  int get row => _rows[index];
   static const List<int> _rows = [
     1,
     2,
@@ -5648,34 +5648,21 @@ final class LwFileRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.files;
-  LwFile operator [](int i) => LwFile._((this, i));
-  Iterable<LwFile> get rows => Iterable.generate(length, (i) => this[i]);
-  int kind(int i) => _u32[i * 4];
-  int creator(int i) => _u32[i * 4 + 1];
-  int format(int i) => _u16[i * 8 + 4];
-  int wrapper(int i) => _u16[i * 8 + 5];
-  int imageAt(int i) => _u32[i * 4 + 3];
-}
-
-/// One row of [LwFileRows].
-extension type const LwFile._((LwFileRows, int) _r) {
-  LwFileRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// LVIN a VI, LVCC a control, LVAR a library, LMNU a menu.
-  int get kind => _r.$1.kind(_r.$2);
+  int kind(int i) => _u32[i * 4];
 
   /// The program that wrote the file.
-  int get creator => _r.$1.creator(_r.$2);
+  int creator(int i) => _u32[i * 4 + 1];
 
   /// The format version word of the header.
-  int get format => _r.$1.format(_r.$2);
+  int format(int i) => _u16[i * 8 + 4];
 
   /// What the RSRC image was found inside. Values: [LwWrapper].
-  LwWrapper get wrapper => LwWrapper.values[_r.$1.wrapper(_r.$2)];
+  LwWrapper wrapper(int i) => LwWrapper.values[_u16[i * 8 + 5]];
 
   /// Where the RSRC image starts in the bytes lw_parse was given: 0 unwrapped, the niVI chunk's data in a PNG (its length the big-endian u32 at image_at - 8), 0 for a nested document.
-  int get imageAt => _r.$1.imageAt(_r.$2);
+  int imageAt(int i) => _u32[i * 4 + 3];
 }
 
 /// Rows of [LwFileRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -5707,58 +5694,36 @@ final class LwSectionRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.sections;
-  LwSection operator [](int i) => LwSection._((this, i));
-  Iterable<LwSection> get rows => Iterable.generate(length, (i) => this[i]);
+
+  /// The block the section belongs to.
   int tag(int i) => _u32[i * 8];
+
+  /// The section id within its block.
   int id(int i) => _i32[i * 8 + 1];
+
+  /// Platform code page; empty when the section has none.
   LwSpan name(int i) => LwSpan(_u32[i * 8 + 2] << _wordBits | _u32[i * 8 + 3]);
+
+  /// Its place among the sections in the data area.
   int dataOrder(int i) => _u32[i * 8 + 4];
+
+  /// Its place in the name table; LW_NONE when unnamed.
   int nameOrder(int i) => _u32[i * 8 + 5];
+
+  /// 1 when stored as a big-endian u32, the inflated length, and a zlib stream.
   bool compressed(int i) => _u16[i * 16 + 12] != 0;
+
+  /// The table that holds the head row.
   LwTable? bodyTable(int i) {
     final t = _u16[i * 16 + 13];
     return t < LwTable.values.length ? LwTable.values[t] : null;
   }
 
+  /// The head row; for LW_T_FILE the section's place among the sections of the document that hold a file.
   int body(int i) => _u32[i * 8 + 7];
 
   /// The row of this key, or null.
-  LwSection? find({required int id, required int tag}) =>
-      switch (_find((id & 0xffffffff) << 0 | (tag & 0xffffffff) << 32)) {
-        final i? => this[i],
-        null => null,
-      };
-}
-
-/// One row of [LwSectionRows].
-extension type const LwSection._((LwSectionRows, int) _r) {
-  LwSectionRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
-
-  /// The block the section belongs to.
-  LwTag? get tag => LwTag.of(_r.$1.tag(_r.$2));
-
-  /// The section id within its block.
-  int get id => _r.$1.id(_r.$2);
-
-  /// Platform code page; empty when the section has none.
-  LwSpan get name => _r.$1.name(_r.$2);
-  String get nameText => _r.$1.document!.text(_r.$1.name(_r.$2));
-
-  /// Its place among the sections in the data area.
-  int get dataOrder => _r.$1.dataOrder(_r.$2);
-
-  /// Its place in the name table; LW_NONE when unnamed.
-  int get nameOrder => _r.$1.nameOrder(_r.$2);
-
-  /// 1 when stored as a big-endian u32, the inflated length, and a zlib stream.
-  bool get compressed => _r.$1.compressed(_r.$2);
-
-  /// The table that holds the head row.
-  LwTable? get bodyTable => _r.$1.bodyTable(_r.$2);
-
-  /// The head row; for LW_T_FILE the section's place among the sections of the document that hold a file.
-  int get body => _r.$1.body(_r.$2);
+  int? find({required int id, required int tag}) => _find((id & 0xffffffff) << 0 | (tag & 0xffffffff) << 32);
 }
 
 /// Rows of [LwSectionRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -5793,18 +5758,9 @@ final class LwOpaqueRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.opaques;
-  LwOpaque operator [](int i) => LwOpaque._((this, i));
-  Iterable<LwOpaque> get rows => Iterable.generate(length, (i) => this[i]);
-  LwSpan bytes(int i) => LwSpan(_u32[i * 2] << _wordBits | _u32[i * 2 + 1]);
-}
-
-/// One row of [LwOpaqueRows].
-extension type const LwOpaque._((LwOpaqueRows, int) _r) {
-  LwOpaqueRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The body of the section.
-  LwSpan get bytes => _r.$1.bytes(_r.$2);
+  LwSpan bytes(int i) => LwSpan(_u32[i * 2] << _wordBits | _u32[i * 2 + 1]);
 }
 
 /// Rows of [LwOpaqueRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -5833,34 +5789,21 @@ final class LwDeviationRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.deviations;
-  LwDeviation operator [](int i) => LwDeviation._((this, i));
-  Iterable<LwDeviation> get rows => Iterable.generate(length, (i) => this[i]);
-  int rule(int i) => _u16[i * 8];
+
+  /// The rule the file breaks. A key of [LwRuleRows]. Values: [LwRule].
+  LwRule rule(int i) => LwRule.values[_u16[i * 8]];
+
+  /// The table of the row the rule applies to.
   LwTable? table(int i) {
     final t = _u16[i * 8 + 1];
     return t < LwTable.values.length ? LwTable.values[t] : null;
   }
 
-  int row(int i) => _u32[i * 4 + 1];
-  LwSpan bytes(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
-}
-
-/// One row of [LwDeviationRows].
-extension type const LwDeviation._((LwDeviationRows, int) _r) {
-  LwDeviationRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
-
-  /// The rule the file breaks. A key of [LwRuleRows]. Values: [LwRule].
-  LwRule get rule => LwRule.values[_r.$1.rule(_r.$2)];
-
-  /// The table of the row the rule applies to.
-  LwTable? get table => _r.$1.table(_r.$2);
-
   /// That row.
-  int get row => _r.$1.row(_r.$2);
+  int row(int i) => _u32[i * 4 + 1];
 
   /// What the file holds in place of what the rule implies.
-  LwSpan get bytes => _r.$1.bytes(_r.$2);
+  LwSpan bytes(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
 }
 
 /// Rows of [LwDeviationRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -5890,18 +5833,9 @@ final class LwWordRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.words;
-  LwWord operator [](int i) => LwWord._((this, i));
-  Iterable<LwWord> get rows => Iterable.generate(length, (i) => this[i]);
-  int value(int i) => _u32[i * 1];
-}
-
-/// One row of [LwWordRows].
-extension type const LwWord._((LwWordRows, int) _r) {
-  LwWordRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// A number.
-  int get value => _r.$1.value(_r.$2);
+  int value(int i) => _u32[i * 1];
 }
 
 /// Rows of [LwWordRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -5925,19 +5859,9 @@ final class LwTextRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.texts;
-  LwText operator [](int i) => LwText._((this, i));
-  Iterable<LwText> get rows => Iterable.generate(length, (i) => this[i]);
-  LwSpan text(int i) => LwSpan(_u32[i * 2] << _wordBits | _u32[i * 2 + 1]);
-}
-
-/// One row of [LwTextRows].
-extension type const LwText._((LwTextRows, int) _r) {
-  LwTextRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// Platform code page.
-  LwSpan get text => _r.$1.text(_r.$2);
-  String get textText => _r.$1.document!.text(_r.$1.text(_r.$2));
+  LwSpan text(int i) => LwSpan(_u32[i * 2] << _wordBits | _u32[i * 2 + 1]);
 }
 
 /// Rows of [LwTextRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -5964,34 +5888,16 @@ final class LwHeapRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.heaps;
-  LwHeap operator [](int i) => LwHeap._((this, i));
-  Iterable<LwHeap> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 5];
-  int recordsFirst(int i) => _u32[i * 5 + 1];
-  int recordsCount(int i) => _u32[i * 5 + 2];
-  LwSpan tail(int i) => LwSpan(_u32[i * 5 + 3] << _wordBits | _u32[i * 5 + 4]);
-}
-
-/// One row of [LwHeapRows].
-extension type const LwHeap._((LwHeapRows, int) _r) {
-  LwHeapRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The BDHb or FPHb section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 5];
 
   /// Its records in file order. Rows of [LwRecordRows].
-  int get recordsFirst => _r.$1.recordsFirst(_r.$2);
-  int get recordsCount => _r.$1.recordsCount(_r.$2);
-  LwRecord recordsAt(int i) => _r.$1.document!.records[recordsFirst + i];
-  Iterable<LwRecord> get records => Iterable.generate(recordsCount, recordsAt);
+  int recordsFirst(int i) => _u32[i * 5 + 1];
+  int recordsCount(int i) => _u32[i * 5 + 2];
 
   /// What follows the last record that could be framed.
-  LwSpan get tail => _r.$1.tail(_r.$2);
+  LwSpan tail(int i) => LwSpan(_u32[i * 5 + 3] << _wordBits | _u32[i * 5 + 4]);
 }
 
 /// Rows of [LwHeapRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6025,38 +5931,24 @@ final class LwRecordRows extends LwRows {
   final Uint8List _u8;
   @override
   LwTable get tableId => LwTable.records;
-  LwRecord operator [](int i) => LwRecord._((this, i));
-  Iterable<LwRecord> get rows => Iterable.generate(length, (i) => this[i]);
-  int end(int i) => _u32[i * 4];
-  int id(int i) => _u16[i * 8 + 2];
-  int shape(int i) => _u8[i * 16 + 6];
-  int form(int i) => _u8[i * 16 + 7];
-  int value(int i) => _u32[i * 4 + 2];
-  int extent(int i) => _u32[i * 4 + 3];
-}
-
-/// One row of [LwRecordRows].
-extension type const LwRecord._((LwRecordRows, int) _r) {
-  LwRecordRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// One past the last row inside its scope.
-  int get end => _r.$1.end(_r.$2);
+  int end(int i) => _u32[i * 4];
 
   /// The 10-bit id: page in bits 8-9. Its row of LW_T_ATTRIBUTE, if any, has the key (space << 16) | id, the space being the lw_id_space of its shape and form; an LW_RECORD_OBJECT's id is in none of them.
-  int get id => _r.$1.id(_r.$2);
+  int id(int i) => _u16[i * 8 + 2];
 
   /// Values: [LwRecordShape].
-  LwRecordShape get shape => LwRecordShape.values[_r.$1.shape(_r.$2)];
+  LwRecordShape shape(int i) => LwRecordShape.values[_u8[i * 16 + 6]];
 
   /// Bits. Values: [LwRecordForm].
-  LwRecordForm get form => LwRecordForm(_r.$1.form(_r.$2));
+  LwRecordForm form(int i) => LwRecordForm(_u8[i * 16 + 7]);
 
   /// By shape. The bytes of an LW_RECORD_BYTES record are undecoded when its id has no row of LW_T_ATTRIBUTE or one of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER.
-  int get value => _r.$1.value(_r.$2);
+  int value(int i) => _u32[i * 4 + 2];
 
   /// By shape.
-  int get extent => _r.$1.extent(_r.$2);
+  int extent(int i) => _u32[i * 4 + 3];
 }
 
 /// Rows of [LwRecordRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6085,22 +5977,12 @@ final class LwItemRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.items;
-  LwItem operator [](int i) => LwItem._((this, i));
-  Iterable<LwItem> get rows => Iterable.generate(length, (i) => this[i]);
-  int value(int i) => _u32[i * 2];
-  int kind(int i) => _u32[i * 2 + 1];
-}
-
-/// One row of [LwItemRows].
-extension type const LwItem._((LwItemRows, int) _r) {
-  LwItemRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// A number or an oid.
-  int get value => _r.$1.value(_r.$2);
+  int value(int i) => _u32[i * 2];
 
   /// Values: [LwItemKind].
-  LwItemKind get kind => LwItemKind.values[_r.$1.kind(_r.$2)];
+  LwItemKind kind(int i) => LwItemKind.values[_u32[i * 2 + 1]];
 }
 
 /// Rows of [LwItemRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6125,46 +6007,23 @@ final class LwTypePoolRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.typePools;
-  LwTypePool operator [](int i) => LwTypePool._((this, i));
-  Iterable<LwTypePool> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 7];
-  int typesFirst(int i) => _u32[i * 7 + 1];
-  int typesCount(int i) => _u32[i * 7 + 2];
-  int nestedCount(int i) => _u32[i * 7 + 3];
-  int topFirst(int i) => _u32[i * 7 + 4];
-  int topCount(int i) => _u32[i * 7 + 5];
-  int grammar(int i) => _u32[i * 7 + 6];
-}
-
-/// One row of [LwTypePoolRows].
-extension type const LwTypePool._((LwTypePoolRows, int) _r) {
-  LwTypePoolRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section that holds the pool. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 7];
 
   /// The pool in pool order. Rows of [LwTypeRows].
-  int get typesFirst => _r.$1.typesFirst(_r.$2);
-  int get typesCount => _r.$1.typesCount(_r.$2);
-  LwType typesAt(int i) => _r.$1.document!.types[typesFirst + i];
-  Iterable<LwType> get types => Iterable.generate(typesCount, typesAt);
+  int typesFirst(int i) => _u32[i * 7 + 1];
+  int typesCount(int i) => _u32[i * 7 + 2];
 
   /// Base types nested inside typedefs after the pool.
-  int get nestedCount => _r.$1.nestedCount(_r.$2);
+  int nestedCount(int i) => _u32[i * 7 + 3];
 
   /// The top-level list, each a type index. Rows of [LwWordRows].
-  int get topFirst => _r.$1.topFirst(_r.$2);
-  int get topCount => _r.$1.topCount(_r.$2);
-  LwWord topAt(int i) => _r.$1.document!.words[topFirst + i];
-  Iterable<LwWord> get top => Iterable.generate(topCount, topAt);
+  int topFirst(int i) => _u32[i * 7 + 4];
+  int topCount(int i) => _u32[i * 7 + 5];
 
   /// Values: [LwTypeGrammar].
-  LwTypeGrammar get grammar => LwTypeGrammar.values[_r.$1.grammar(_r.$2)];
+  LwTypeGrammar grammar(int i) => LwTypeGrammar.values[_u32[i * 7 + 6]];
 }
 
 /// Rows of [LwTypePoolRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6196,75 +6055,45 @@ final class LwTypeRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.types;
-  LwType operator [](int i) => LwType._((this, i));
-  Iterable<LwType> get rows => Iterable.generate(length, (i) => this[i]);
-  int code(int i) => _u8[i * 56];
-  int flags(int i) => _u8[i * 56 + 1];
-  int shape(int i) => _u8[i * 56 + 2];
-  bool hasLabel(int i) => _u8[i * 56 + 3] != 0;
-  LwSpan label(int i) => LwSpan(_u32[i * 14 + 1] << _wordBits | _u32[i * 14 + 2]);
-  int a(int i) => _u32[i * 14 + 3];
-  int b(int i) => _u32[i * 14 + 4];
-  int c(int i) => _u32[i * 14 + 5];
-  int wordsFirst(int i) => _u32[i * 14 + 6];
-  int wordsCount(int i) => _u32[i * 14 + 7];
-  int textsFirst(int i) => _u32[i * 14 + 8];
-  int textsCount(int i) => _u32[i * 14 + 9];
-  int extraFirst(int i) => _u32[i * 14 + 10];
-  int extraCount(int i) => _u32[i * 14 + 11];
-  LwSpan rest(int i) => LwSpan(_u32[i * 14 + 12] << _wordBits | _u32[i * 14 + 13]);
-}
-
-/// One row of [LwTypeRows].
-extension type const LwType._((LwTypeRows, int) _r) {
-  LwTypeRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The type code. A key of [LwTypeCodeRows].
-  LwTypeCode? get code => LwTypeCode.of(_r.$1.code(_r.$2));
+  int code(int i) => _u8[i * 56];
 
   /// The flag byte without the has-label bit.
-  int get flags => _r.$1.flags(_r.$2);
+  int flags(int i) => _u8[i * 56 + 1];
 
   /// Values: [LwTypeShape].
-  LwTypeShape get shape => LwTypeShape.values[_r.$1.shape(_r.$2)];
+  LwTypeShape shape(int i) => LwTypeShape.values[_u8[i * 56 + 2]];
 
   /// 1 when the type carries a label, which may be empty: its flags byte says so apart from the label's length.
-  bool get hasLabel => _r.$1.hasLabel(_r.$2);
+  bool hasLabel(int i) => _u8[i * 56 + 3] != 0;
 
   /// Platform code page.
-  LwSpan get label => _r.$1.label(_r.$2);
-  String get labelText => _r.$1.document!.text(_r.$1.label(_r.$2));
+  LwSpan label(int i) => LwSpan(_u32[i * 14 + 1] << _wordBits | _u32[i * 14 + 2]);
 
   /// By shape.
-  int get a => _r.$1.a(_r.$2);
+  int a(int i) => _u32[i * 14 + 3];
 
   /// By shape.
-  int get b => _r.$1.b(_r.$2);
+  int b(int i) => _u32[i * 14 + 4];
 
   /// By shape.
-  int get c => _r.$1.c(_r.$2);
+  int c(int i) => _u32[i * 14 + 5];
 
   /// By shape. Rows of [LwWordRows].
-  int get wordsFirst => _r.$1.wordsFirst(_r.$2);
-  int get wordsCount => _r.$1.wordsCount(_r.$2);
-  LwWord wordsAt(int i) => _r.$1.document!.words[wordsFirst + i];
-  Iterable<LwWord> get words => Iterable.generate(wordsCount, wordsAt);
+  int wordsFirst(int i) => _u32[i * 14 + 6];
+  int wordsCount(int i) => _u32[i * 14 + 7];
 
   /// By shape. Rows of [LwTextRows].
-  int get textsFirst => _r.$1.textsFirst(_r.$2);
-  int get textsCount => _r.$1.textsCount(_r.$2);
-  LwText textsAt(int i) => _r.$1.document!.texts[textsFirst + i];
-  Iterable<LwText> get texts => Iterable.generate(textsCount, textsAt);
+  int textsFirst(int i) => _u32[i * 14 + 8];
+  int textsCount(int i) => _u32[i * 14 + 9];
 
   /// By shape. Rows of [LwWordRows].
-  int get extraFirst => _r.$1.extraFirst(_r.$2);
-  int get extraCount => _r.$1.extraCount(_r.$2);
-  LwWord extraAt(int i) => _r.$1.document!.words[extraFirst + i];
-  Iterable<LwWord> get extra => Iterable.generate(extraCount, extraAt);
+  int extraFirst(int i) => _u32[i * 14 + 10];
+  int extraCount(int i) => _u32[i * 14 + 11];
 
   /// The part of the body not read.
-  LwSpan get rest => _r.$1.rest(_r.$2);
+  LwSpan rest(int i) => LwSpan(_u32[i * 14 + 12] << _wordBits | _u32[i * 14 + 13]);
 }
 
 /// Rows of [LwTypeRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6309,46 +6138,22 @@ final class LwTypeMapRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.typeMaps;
-  LwTypeMap operator [](int i) => LwTypeMap._((this, i));
-  Iterable<LwTypeMap> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 6];
-  int form(int i) => _u32[i * 6 + 1];
-  int pool(int i) => _u32[i * 6 + 2];
-  int first(int i) => _u32[i * 6 + 3];
-  int entriesFirst(int i) => _u32[i * 6 + 4];
-  int entriesCount(int i) => _u32[i * 6 + 5];
-}
-
-/// One row of [LwTypeMapRows].
-extension type const LwTypeMap._((LwTypeMapRows, int) _r) {
-  LwTypeMapRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The TM80 section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 6];
 
   /// Values: [LwTypeMapForm].
-  LwTypeMapForm get form => LwTypeMapForm.values[_r.$1.form(_r.$2)];
+  LwTypeMapForm form(int i) => LwTypeMapForm.values[_u32[i * 6 + 1]];
 
   /// The pool its entries index. Rows of [LwTypePoolRows].
-  int get pool => _r.$1.pool(_r.$2);
-  LwTypePool? get poolRow {
-    final at = _r.$1.pool(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.typePools[at];
-  }
+  int pool(int i) => _u32[i * 6 + 2];
 
   /// Indexed form: the top-level position of its first entry.
-  int get first => _r.$1.first(_r.$2);
+  int first(int i) => _u32[i * 6 + 3];
 
   /// Its entries. Rows of [LwTypeMapEntryRows].
-  int get entriesFirst => _r.$1.entriesFirst(_r.$2);
-  int get entriesCount => _r.$1.entriesCount(_r.$2);
-  LwTypeMapEntry entriesAt(int i) => _r.$1.document!.typeMapEntries[entriesFirst + i];
-  Iterable<LwTypeMapEntry> get entries => Iterable.generate(entriesCount, entriesAt);
+  int entriesFirst(int i) => _u32[i * 6 + 4];
+  int entriesCount(int i) => _u32[i * 6 + 5];
 }
 
 /// Rows of [LwTypeMapRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6377,22 +6182,12 @@ final class LwTypeMapEntryRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.typeMapEntries;
-  LwTypeMapEntry operator [](int i) => LwTypeMapEntry._((this, i));
-  Iterable<LwTypeMapEntry> get rows => Iterable.generate(length, (i) => this[i]);
-  int type(int i) => _u32[i * 2];
-  int flags(int i) => _u32[i * 2 + 1];
-}
-
-/// One row of [LwTypeMapEntryRows].
-extension type const LwTypeMapEntry._((LwTypeMapEntryRows, int) _r) {
-  LwTypeMapEntryRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// Top-level position or type index, by form.
-  int get type => _r.$1.type(_r.$2);
+  int type(int i) => _u32[i * 2];
 
   /// Values: [LwTypeMapFlags].
-  LwTypeMapFlags get flags => LwTypeMapFlags(_r.$1.flags(_r.$2));
+  LwTypeMapFlags flags(int i) => LwTypeMapFlags(_u32[i * 2 + 1]);
 }
 
 /// Rows of [LwTypeMapEntryRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6417,54 +6212,28 @@ final class LwHeapTypesRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.heapTypes;
-  LwHeapTypes operator [](int i) => LwHeapTypes._((this, i));
-  Iterable<LwHeapTypes> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 9];
-  int form(int i) => _u32[i * 9 + 1];
-  int a(int i) => _u32[i * 9 + 2];
-  int b(int i) => _u32[i * 9 + 3];
-  int pool(int i) => _u32[i * 9 + 4];
-  int wordsFirst(int i) => _u32[i * 9 + 5];
-  int wordsCount(int i) => _u32[i * 9 + 6];
-  LwSpan rest(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
-}
-
-/// One row of [LwHeapTypesRows].
-extension type const LwHeapTypes._((LwHeapTypesRows, int) _r) {
-  LwHeapTypesRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The DTHP section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 9];
 
   /// Values: [LwHeapTypesForm].
-  LwHeapTypesForm get form => LwHeapTypesForm.values[_r.$1.form(_r.$2)];
+  LwHeapTypesForm form(int i) => LwHeapTypesForm.values[_u32[i * 9 + 1]];
 
   /// By form.
-  int get a => _r.$1.a(_r.$2);
+  int a(int i) => _u32[i * 9 + 2];
 
   /// By form.
-  int get b => _r.$1.b(_r.$2);
+  int b(int i) => _u32[i * 9 + 3];
 
   /// The section's own pool, or LW_NONE. Rows of [LwTypePoolRows].
-  int get pool => _r.$1.pool(_r.$2);
-  LwTypePool? get poolRow {
-    final at = _r.$1.pool(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.typePools[at];
-  }
+  int pool(int i) => _u32[i * 9 + 4];
 
   /// By form. Rows of [LwWordRows].
-  int get wordsFirst => _r.$1.wordsFirst(_r.$2);
-  int get wordsCount => _r.$1.wordsCount(_r.$2);
-  LwWord wordsAt(int i) => _r.$1.document!.words[wordsFirst + i];
-  Iterable<LwWord> get words => Iterable.generate(wordsCount, wordsAt);
+  int wordsFirst(int i) => _u32[i * 9 + 5];
+  int wordsCount(int i) => _u32[i * 9 + 6];
 
   /// The part of the body not read.
-  LwSpan get rest => _r.$1.rest(_r.$2);
+  LwSpan rest(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
 }
 
 /// Rows of [LwHeapTypesRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6498,34 +6267,16 @@ final class LwDataSpaceRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.dataSpaces;
-  LwDataSpace operator [](int i) => LwDataSpace._((this, i));
-  Iterable<LwDataSpace> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 5];
-  int slotsFirst(int i) => _u32[i * 5 + 1];
-  int slotsCount(int i) => _u32[i * 5 + 2];
-  LwSpan rest(int i) => LwSpan(_u32[i * 5 + 3] << _wordBits | _u32[i * 5 + 4]);
-}
-
-/// One row of [LwDataSpaceRows].
-extension type const LwDataSpace._((LwDataSpaceRows, int) _r) {
-  LwDataSpaceRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The DFDS section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 5];
 
   /// Its default values. Rows of [LwDataSlotRows].
-  int get slotsFirst => _r.$1.slotsFirst(_r.$2);
-  int get slotsCount => _r.$1.slotsCount(_r.$2);
-  LwDataSlot slotsAt(int i) => _r.$1.document!.dataSlots[slotsFirst + i];
-  Iterable<LwDataSlot> get slots => Iterable.generate(slotsCount, slotsAt);
+  int slotsFirst(int i) => _u32[i * 5 + 1];
+  int slotsCount(int i) => _u32[i * 5 + 2];
 
   /// What follows the last value measured.
-  LwSpan get rest => _r.$1.rest(_r.$2);
+  LwSpan rest(int i) => LwSpan(_u32[i * 5 + 3] << _wordBits | _u32[i * 5 + 4]);
 }
 
 /// Rows of [LwDataSpaceRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6555,30 +6306,15 @@ final class LwDataSlotRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.dataSlots;
-  LwDataSlot operator [](int i) => LwDataSlot._((this, i));
-  Iterable<LwDataSlot> get rows => Iterable.generate(length, (i) => this[i]);
-  int entry(int i) => _u32[i * 5];
-  LwSpan before(int i) => LwSpan(_u32[i * 5 + 1] << _wordBits | _u32[i * 5 + 2]);
-  LwSpan value(int i) => LwSpan(_u32[i * 5 + 3] << _wordBits | _u32[i * 5 + 4]);
-}
-
-/// One row of [LwDataSlotRows].
-extension type const LwDataSlot._((LwDataSlotRows, int) _r) {
-  LwDataSlotRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The entry it is the value of. Rows of [LwTypeMapEntryRows].
-  int get entry => _r.$1.entry(_r.$2);
-  LwTypeMapEntry? get entryRow {
-    final at = _r.$1.entry(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.typeMapEntries[at];
-  }
+  int entry(int i) => _u32[i * 5];
 
   /// Bytes between the previous value and this one.
-  LwSpan get before => _r.$1.before(_r.$2);
+  LwSpan before(int i) => LwSpan(_u32[i * 5 + 1] << _wordBits | _u32[i * 5 + 2]);
 
   /// The flattened value; for an entry that stores only some members of its cluster, those members flattened end to end.
-  LwSpan get value => _r.$1.value(_r.$2);
+  LwSpan value(int i) => LwSpan(_u32[i * 5 + 3] << _wordBits | _u32[i * 5 + 4]);
 }
 
 /// Rows of [LwDataSlotRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6613,59 +6349,32 @@ final class LwLinkListRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.linkLists;
-  LwLinkList operator [](int i) => LwLinkList._((this, i));
-  Iterable<LwLinkList> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 11];
-  int version(int i) => _u16[i * 22 + 2];
-  bool hasLibrary(int i) => _u16[i * 22 + 3] != 0;
-  int root(int i) => _u32[i * 11 + 2];
-  LwSpan library(int i) => LwSpan(_u32[i * 11 + 3] << _wordBits | _u32[i * 11 + 4]);
-  int wordsFirst(int i) => _u32[i * 11 + 5];
-  int wordsCount(int i) => _u32[i * 11 + 6];
-  int linksFirst(int i) => _u32[i * 11 + 7];
-  int linksCount(int i) => _u32[i * 11 + 8];
-  LwSpan rest(int i) => LwSpan(_u32[i * 11 + 9] << _wordBits | _u32[i * 11 + 10]);
-}
-
-/// One row of [LwLinkListRows].
-extension type const LwLinkList._((LwLinkListRows, int) _r) {
-  LwLinkListRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The LIvi, LIbd, LIfp or LIds section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 11];
 
   /// The list's version word.
-  int get version => _r.$1.version(_r.$2);
+  int version(int i) => _u16[i * 22 + 2];
 
   /// 1 when the library name and words are present; the name may be empty.
-  bool get hasLibrary => _r.$1.hasLibrary(_r.$2);
+  bool hasLibrary(int i) => _u16[i * 22 + 3] != 0;
 
   /// The root four characters.
-  int get root => _r.$1.root(_r.$2);
+  int root(int i) => _u32[i * 11 + 2];
 
   /// The qualified name of the owning library.
-  LwSpan get library => _r.$1.library(_r.$2);
-  String get libraryText => _r.$1.document!.text(_r.$1.library(_r.$2));
+  LwSpan library(int i) => LwSpan(_u32[i * 11 + 3] << _wordBits | _u32[i * 11 + 4]);
 
   /// Numbers whose role is not known. Rows of [LwWordRows].
-  int get wordsFirst => _r.$1.wordsFirst(_r.$2);
-  int get wordsCount => _r.$1.wordsCount(_r.$2);
-  LwWord wordsAt(int i) => _r.$1.document!.words[wordsFirst + i];
-  Iterable<LwWord> get words => Iterable.generate(wordsCount, wordsAt);
+  int wordsFirst(int i) => _u32[i * 11 + 5];
+  int wordsCount(int i) => _u32[i * 11 + 6];
 
   /// Its dependencies. Rows of [LwLinkRows].
-  int get linksFirst => _r.$1.linksFirst(_r.$2);
-  int get linksCount => _r.$1.linksCount(_r.$2);
-  LwLink linksAt(int i) => _r.$1.document!.links[linksFirst + i];
-  Iterable<LwLink> get links => Iterable.generate(linksCount, linksAt);
+  int linksFirst(int i) => _u32[i * 11 + 7];
+  int linksCount(int i) => _u32[i * 11 + 8];
 
   /// What follows the last link read.
-  LwSpan get rest => _r.$1.rest(_r.$2);
+  LwSpan rest(int i) => LwSpan(_u32[i * 11 + 9] << _wordBits | _u32[i * 11 + 10]);
 }
 
 /// Rows of [LwLinkListRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6705,26 +6414,13 @@ final class LwLinkRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.links;
-  LwLink operator [](int i) => LwLink._((this, i));
-  Iterable<LwLink> get rows => Iterable.generate(length, (i) => this[i]);
-  int kind(int i) => _u32[i * 3];
-  int partsFirst(int i) => _u32[i * 3 + 1];
-  int partsCount(int i) => _u32[i * 3 + 2];
-}
-
-/// One row of [LwLinkRows].
-extension type const LwLink._((LwLinkRows, int) _r) {
-  LwLinkRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The link kind.
-  int get kind => _r.$1.kind(_r.$2);
+  int kind(int i) => _u32[i * 3];
 
   /// Its whole body in file order. Rows of [LwLinkPartRows].
-  int get partsFirst => _r.$1.partsFirst(_r.$2);
-  int get partsCount => _r.$1.partsCount(_r.$2);
-  LwLinkPart partsAt(int i) => _r.$1.document!.linkParts[partsFirst + i];
-  Iterable<LwLinkPart> get parts => Iterable.generate(partsCount, partsAt);
+  int partsFirst(int i) => _u32[i * 3 + 1];
+  int partsCount(int i) => _u32[i * 3 + 2];
 }
 
 /// Rows of [LwLinkRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6752,38 +6448,24 @@ final class LwLinkPartRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.linkParts;
-  LwLinkPart operator [](int i) => LwLinkPart._((this, i));
-  Iterable<LwLinkPart> get rows => Iterable.generate(length, (i) => this[i]);
-  int kind(int i) => _u16[i * 14];
-  int slot(int i) => _u16[i * 14 + 1];
-  int value(int i) => _u32[i * 7 + 1];
-  int extent(int i) => _u32[i * 7 + 2];
-  LwSpan bytes(int i) => LwSpan(_u32[i * 7 + 3] << _wordBits | _u32[i * 7 + 4]);
-  LwSpan skipped(int i) => LwSpan(_u32[i * 7 + 5] << _wordBits | _u32[i * 7 + 6]);
-}
-
-/// One row of [LwLinkPartRows].
-extension type const LwLinkPart._((LwLinkPartRows, int) _r) {
-  LwLinkPartRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// Values: [LwLinkPartKind].
-  LwLinkPartKind get kind => LwLinkPartKind.values[_r.$1.kind(_r.$2)];
+  LwLinkPartKind kind(int i) => LwLinkPartKind.values[_u16[i * 14]];
 
   /// Values: [LwLinkSlot].
-  LwLinkSlot get slot => LwLinkSlot.values[_r.$1.slot(_r.$2)];
+  LwLinkSlot slot(int i) => LwLinkSlot.values[_u16[i * 14 + 1]];
 
   /// By kind.
-  int get value => _r.$1.value(_r.$2);
+  int value(int i) => _u32[i * 7 + 1];
 
   /// By kind.
-  int get extent => _r.$1.extent(_r.$2);
+  int extent(int i) => _u32[i * 7 + 2];
 
   /// By kind: a path's body, or a text, platform code page.
-  LwSpan get bytes => _r.$1.bytes(_r.$2);
+  LwSpan bytes(int i) => LwSpan(_u32[i * 7 + 3] << _wordBits | _u32[i * 7 + 4]);
 
   /// Bytes the grammar steps over.
-  LwSpan get skipped => _r.$1.skipped(_r.$2);
+  LwSpan skipped(int i) => LwSpan(_u32[i * 7 + 5] << _wordBits | _u32[i * 7 + 6]);
 }
 
 /// Rows of [LwLinkPartRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6819,59 +6501,32 @@ final class LwTextBlockRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.textBlocks;
-  LwTextBlock operator [](int i) => LwTextBlock._((this, i));
-  Iterable<LwTextBlock> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 12];
-  int form(int i) => _u32[i * 12 + 1];
-  int value(int i) => _u32[i * 12 + 2];
-  LwSpan text(int i) => LwSpan(_u32[i * 12 + 3] << _wordBits | _u32[i * 12 + 4]);
-  int textsFirst(int i) => _u32[i * 12 + 5];
-  int textsCount(int i) => _u32[i * 12 + 6];
-  int wordsFirst(int i) => _u32[i * 12 + 7];
-  int wordsCount(int i) => _u32[i * 12 + 8];
-  int slack(int i) => _u32[i * 12 + 9];
-  LwSpan rest(int i) => LwSpan(_u32[i * 12 + 10] << _wordBits | _u32[i * 12 + 11]);
-}
-
-/// One row of [LwTextBlockRows].
-extension type const LwTextBlock._((LwTextBlockRows, int) _r) {
-  LwTextBlockRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 12];
 
   /// Values: [LwTextForm].
-  LwTextForm get form => LwTextForm.values[_r.$1.form(_r.$2)];
+  LwTextForm form(int i) => LwTextForm.values[_u32[i * 12 + 1]];
 
   /// By form.
-  int get value => _r.$1.value(_r.$2);
+  int value(int i) => _u32[i * 12 + 2];
 
   /// By form.
-  LwSpan get text => _r.$1.text(_r.$2);
-  String get textText => _r.$1.document!.text(_r.$1.text(_r.$2));
+  LwSpan text(int i) => LwSpan(_u32[i * 12 + 3] << _wordBits | _u32[i * 12 + 4]);
 
   /// By form. Rows of [LwTextRows].
-  int get textsFirst => _r.$1.textsFirst(_r.$2);
-  int get textsCount => _r.$1.textsCount(_r.$2);
-  LwText textsAt(int i) => _r.$1.document!.texts[textsFirst + i];
-  Iterable<LwText> get texts => Iterable.generate(textsCount, textsAt);
+  int textsFirst(int i) => _u32[i * 12 + 5];
+  int textsCount(int i) => _u32[i * 12 + 6];
 
   /// By form. Rows of [LwWordRows].
-  int get wordsFirst => _r.$1.wordsFirst(_r.$2);
-  int get wordsCount => _r.$1.wordsCount(_r.$2);
-  LwWord wordsAt(int i) => _r.$1.document!.words[wordsFirst + i];
-  Iterable<LwWord> get words => Iterable.generate(wordsCount, wordsAt);
+  int wordsFirst(int i) => _u32[i * 12 + 7];
+  int wordsCount(int i) => _u32[i * 12 + 8];
 
   /// Zero bytes after the text.
-  int get slack => _r.$1.slack(_r.$2);
+  int slack(int i) => _u32[i * 12 + 9];
 
   /// What follows.
-  LwSpan get rest => _r.$1.rest(_r.$2);
+  LwSpan rest(int i) => LwSpan(_u32[i * 12 + 10] << _wordBits | _u32[i * 12 + 11]);
 }
 
 /// Rows of [LwTextBlockRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6911,50 +6566,26 @@ final class LwNumberBlockRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.numberBlocks;
-  LwNumberBlock operator [](int i) => LwNumberBlock._((this, i));
-  Iterable<LwNumberBlock> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 9];
-  int form(int i) => _u32[i * 9 + 1];
-  int value(int i) => _u32[i * 9 + 2];
-  int wordsFirst(int i) => _u32[i * 9 + 3];
-  int wordsCount(int i) => _u32[i * 9 + 4];
-  int recordsFirst(int i) => _u32[i * 9 + 5];
-  int recordsCount(int i) => _u32[i * 9 + 6];
-  LwSpan rest(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
-}
-
-/// One row of [LwNumberBlockRows].
-extension type const LwNumberBlock._((LwNumberBlockRows, int) _r) {
-  LwNumberBlockRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 9];
 
   /// Values: [LwNumberForm].
-  LwNumberForm get form => LwNumberForm.values[_r.$1.form(_r.$2)];
+  LwNumberForm form(int i) => LwNumberForm.values[_u32[i * 9 + 1]];
 
   /// By form.
-  int get value => _r.$1.value(_r.$2);
+  int value(int i) => _u32[i * 9 + 2];
 
   /// The numbers. Rows of [LwWordRows].
-  int get wordsFirst => _r.$1.wordsFirst(_r.$2);
-  int get wordsCount => _r.$1.wordsCount(_r.$2);
-  LwWord wordsAt(int i) => _r.$1.document!.words[wordsFirst + i];
-  Iterable<LwWord> get words => Iterable.generate(wordsCount, wordsAt);
+  int wordsFirst(int i) => _u32[i * 9 + 3];
+  int wordsCount(int i) => _u32[i * 9 + 4];
 
   /// By form. Rows of [LwNumberRecordRows].
-  int get recordsFirst => _r.$1.recordsFirst(_r.$2);
-  int get recordsCount => _r.$1.recordsCount(_r.$2);
-  LwNumberRecord recordsAt(int i) => _r.$1.document!.numberRecords[recordsFirst + i];
-  Iterable<LwNumberRecord> get records => Iterable.generate(recordsCount, recordsAt);
+  int recordsFirst(int i) => _u32[i * 9 + 5];
+  int recordsCount(int i) => _u32[i * 9 + 6];
 
   /// By form.
-  LwSpan get rest => _r.$1.rest(_r.$2);
+  LwSpan rest(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
 }
 
 /// Rows of [LwNumberBlockRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6988,26 +6619,15 @@ final class LwNumberRecordRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.numberRecords;
-  LwNumberRecord operator [](int i) => LwNumberRecord._((this, i));
-  Iterable<LwNumberRecord> get rows => Iterable.generate(length, (i) => this[i]);
-  int word(int i) => _u32[i * 3];
-  int second(int i) => _u32[i * 3 + 1];
-  int byte(int i) => _u32[i * 3 + 2];
-}
-
-/// One row of [LwNumberRecordRows].
-extension type const LwNumberRecord._((LwNumberRecordRows, int) _r) {
-  LwNumberRecordRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The first word: by form.
-  int get word => _r.$1.word(_r.$2);
+  int word(int i) => _u32[i * 3];
 
   /// By form: the second word, role not known, or zero.
-  int get second => _r.$1.second(_r.$2);
+  int second(int i) => _u32[i * 3 + 1];
 
   /// By form: the byte after the two words, role not known, or the lead, lw_number_scope.
-  int get byte => _r.$1.byte(_r.$2);
+  int byte(int i) => _u32[i * 3 + 2];
 }
 
 /// Rows of [LwNumberRecordRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -7033,46 +6653,27 @@ final class LwDigestRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.digests;
-  LwDigest operator [](int i) => LwDigest._((this, i));
-  Iterable<LwDigest> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 11];
-  int form(int i) => _u32[i * 11 + 1];
-  int version(int i) => _u32[i * 11 + 2];
-  LwSpan digest(int i) => LwSpan(_u32[i * 11 + 3] << _wordBits | _u32[i * 11 + 4]);
-  LwSpan second(int i) => LwSpan(_u32[i * 11 + 5] << _wordBits | _u32[i * 11 + 6]);
-  LwSpan third(int i) => LwSpan(_u32[i * 11 + 7] << _wordBits | _u32[i * 11 + 8]);
-  LwSpan rest(int i) => LwSpan(_u32[i * 11 + 9] << _wordBits | _u32[i * 11 + 10]);
-}
-
-/// One row of [LwDigestRows].
-extension type const LwDigest._((LwDigestRows, int) _r) {
-  LwDigestRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 11];
 
   /// Values: [LwDigestForm].
-  LwDigestForm get form => LwDigestForm.values[_r.$1.form(_r.$2)];
+  LwDigestForm form(int i) => LwDigestForm.values[_u32[i * 11 + 1]];
 
   /// The version word.
-  int get version => _r.$1.version(_r.$2);
+  int version(int i) => _u32[i * 11 + 2];
 
   /// The first 16-byte digest, whose input is not known.
-  LwSpan get digest => _r.$1.digest(_r.$2);
+  LwSpan digest(int i) => LwSpan(_u32[i * 11 + 3] << _wordBits | _u32[i * 11 + 4]);
 
   /// The second 16-byte digest; empty when the section holds one.
-  LwSpan get second => _r.$1.second(_r.$2);
+  LwSpan second(int i) => LwSpan(_u32[i * 11 + 5] << _wordBits | _u32[i * 11 + 6]);
 
   /// The third 16-byte digest; empty when the section holds fewer.
-  LwSpan get third => _r.$1.third(_r.$2);
+  LwSpan third(int i) => LwSpan(_u32[i * 11 + 7] << _wordBits | _u32[i * 11 + 8]);
 
   /// What follows the third digest.
-  LwSpan get rest => _r.$1.rest(_r.$2);
+  LwSpan rest(int i) => LwSpan(_u32[i * 11 + 9] << _wordBits | _u32[i * 11 + 10]);
 }
 
 /// Rows of [LwDigestRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -7119,48 +6720,27 @@ final class LwVersionRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.versions;
-  LwVersion operator [](int i) => LwVersion._((this, i));
-  Iterable<LwVersion> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 9];
-  int version(int i) => _u32[i * 9 + 1];
-  int region(int i) => _u16[i * 18 + 4];
-  int reserved(int i) => _u16[i * 18 + 5];
-  LwSpan versionText(int i) => LwSpan(_u32[i * 9 + 3] << _wordBits | _u32[i * 9 + 4]);
-  LwSpan infoText(int i) => LwSpan(_u32[i * 9 + 5] << _wordBits | _u32[i * 9 + 6]);
-  LwSpan rest(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
-}
-
-/// One row of [LwVersionRows].
-extension type const LwVersion._((LwVersionRows, int) _r) {
-  LwVersionRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 9];
 
   /// The version word.
-  int get version => _r.$1.version(_r.$2);
+  int version(int i) => _u32[i * 9 + 1];
 
   /// The region code.
-  int get region => _r.$1.region(_r.$2);
+  int region(int i) => _u16[i * 18 + 4];
 
   /// Zero.
-  int get reserved => _r.$1.reserved(_r.$2);
+  int reserved(int i) => _u16[i * 18 + 5];
 
   /// The version as text.
-  LwSpan get versionText => _r.$1.versionText(_r.$2);
-  String get versionTextText => _r.$1.document!.text(_r.$1.versionText(_r.$2));
+  LwSpan versionText(int i) => LwSpan(_u32[i * 9 + 3] << _wordBits | _u32[i * 9 + 4]);
 
   /// Platform code page.
-  LwSpan get infoText => _r.$1.infoText(_r.$2);
-  String get infoTextText => _r.$1.document!.text(_r.$1.infoText(_r.$2));
+  LwSpan infoText(int i) => LwSpan(_u32[i * 9 + 5] << _wordBits | _u32[i * 9 + 6]);
 
   /// What follows.
-  LwSpan get rest => _r.$1.rest(_r.$2);
+  LwSpan rest(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
 }
 
 /// Rows of [LwVersionRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -7205,146 +6785,102 @@ final class LwSaveRecordRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.saveRecords;
-  LwSaveRecord operator [](int i) => LwSaveRecord._((this, i));
-  Iterable<LwSaveRecord> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 34];
-  int version(int i) => _u32[i * 34 + 1];
-  int statusFlags(int i) => _u32[i * 34 + 2];
-  int optionFlags(int i) => _u32[i * 34 + 3];
-  int flags12(int i) => _u32[i * 34 + 4];
-  int stateFlags(int i) => _u32[i * 34 + 5];
-  int unknown28(int i) => _u32[i * 34 + 6];
-  int executionSystem(int i) => _i32[i * 34 + 7];
-  int frontPanelGrid(int i) => _u32[i * 34 + 8];
-  int blockDiagramGrid(int i) => _u32[i * 34 + 9];
-  int unknown16(int i) => _u16[i * 68 + 20];
-  int windowFlags(int i) => _u16[i * 68 + 21];
-  int hiddenButtons(int i) => _u16[i * 68 + 22];
-  int frontPanelFlags(int i) => _u16[i * 68 + 23];
-  int priority(int i) => _u16[i * 68 + 24];
-  int viType(int i) => _u16[i * 68 + 25];
-  int region(int i) => _u16[i * 68 + 26];
-  int controlStyle(int i) => _u16[i * 68 + 27];
-  int unknown40(int i) => _u32[i * 34 + 14];
-  int unknown44(int i) => _u32[i * 34 + 15];
-  int unknown48(int i) => _u32[i * 34 + 16];
-  LwSpan unknown52(int i) => LwSpan(_u32[i * 34 + 17] << _wordBits | _u32[i * 34 + 18]);
-  LwSpan unknown80(int i) => LwSpan(_u32[i * 34 + 19] << _wordBits | _u32[i * 34 + 20]);
-  LwSpan digest96(int i) => LwSpan(_u32[i * 34 + 21] << _wordBits | _u32[i * 34 + 22]);
-  int tailForm(int i) => _u32[i * 34 + 23];
-  int unknown112(int i) => _u32[i * 34 + 24];
-  int unknown116(int i) => _u32[i * 34 + 25];
-  int unknown136(int i) => _u32[i * 34 + 26];
-  int unknown140(int i) => _u32[i * 34 + 27];
-  LwSpan unknown120(int i) => LwSpan(_u32[i * 34 + 28] << _wordBits | _u32[i * 34 + 29]);
-  LwSpan digest144(int i) => LwSpan(_u32[i * 34 + 30] << _wordBits | _u32[i * 34 + 31]);
-  LwSpan tail(int i) => LwSpan(_u32[i * 34 + 32] << _wordBits | _u32[i * 34 + 33]);
-}
-
-/// One row of [LwSaveRecordRows].
-extension type const LwSaveRecord._((LwSaveRecordRows, int) _r) {
-  LwSaveRecordRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 34];
 
   /// The saving version.
-  int get version => _r.$1.version(_r.$2);
+  int version(int i) => _u32[i * 34 + 1];
 
   /// Values: [LwSaveStatus].
-  LwSaveStatus get statusFlags => LwSaveStatus(_r.$1.statusFlags(_r.$2));
+  LwSaveStatus statusFlags(int i) => LwSaveStatus(_u32[i * 34 + 2]);
 
   /// Values: [LwViOptions].
-  LwViOptions get optionFlags => LwViOptions(_r.$1.optionFlags(_r.$2));
+  LwViOptions optionFlags(int i) => LwViOptions(_u32[i * 34 + 3]);
 
   /// Further option bits.
-  int get flags12 => _r.$1.flags12(_r.$2);
+  int flags12(int i) => _u32[i * 34 + 4];
 
   /// , and bits whose meaning is not known. Values: [LwViState].
-  LwViState get stateFlags => LwViState(_r.$1.stateFlags(_r.$2));
+  LwViState stateFlags(int i) => LwViState(_u32[i * 34 + 5]);
 
   /// Role not known.
-  int get unknown28 => _r.$1.unknown28(_r.$2);
+  int unknown28(int i) => _u32[i * 34 + 6];
 
   /// The execution system. Values: [LwViSystem].
-  LwViSystem? get executionSystem => LwViSystem.of(_r.$1.executionSystem(_r.$2) & 0xffffffff);
+  LwViSystem? executionSystem(int i) => LwViSystem.of(_i32[i * 34 + 7] & 0xffffffff);
 
   /// Grid size.
-  int get frontPanelGrid => _r.$1.frontPanelGrid(_r.$2);
+  int frontPanelGrid(int i) => _u32[i * 34 + 8];
 
   /// Grid size.
-  int get blockDiagramGrid => _r.$1.blockDiagramGrid(_r.$2);
+  int blockDiagramGrid(int i) => _u32[i * 34 + 9];
 
   /// Role not known.
-  int get unknown16 => _r.$1.unknown16(_r.$2);
+  int unknown16(int i) => _u16[i * 68 + 20];
 
   /// , and bits whose meaning is not known. Values: [LwViWindow].
-  LwViWindow get windowFlags => LwViWindow(_r.$1.windowFlags(_r.$2));
+  LwViWindow windowFlags(int i) => LwViWindow(_u16[i * 68 + 21]);
 
   /// The toolbar buttons hidden, and bits whose meaning is not known. Values: [LwViButtons].
-  LwViButtons get hiddenButtons => LwViButtons(_r.$1.hiddenButtons(_r.$2));
+  LwViButtons hiddenButtons(int i) => LwViButtons(_u16[i * 68 + 22]);
 
   /// , and bits whose meaning is not known. Values: [LwViPanel].
-  LwViPanel get frontPanelFlags => LwViPanel(_r.$1.frontPanelFlags(_r.$2));
+  LwViPanel frontPanelFlags(int i) => LwViPanel(_u16[i * 68 + 23]);
 
   /// The execution priority. Values: [LwViPriority].
-  LwViPriority? get priority => LwViPriority.of(_r.$1.priority(_r.$2));
+  LwViPriority? priority(int i) => LwViPriority.of(_u16[i * 68 + 24]);
 
   /// The kind of VI. Values: [LwViKind].
-  LwViKind? get viType => LwViKind.of(_r.$1.viType(_r.$2));
+  LwViKind? viType(int i) => LwViKind.of(_u16[i * 68 + 25]);
 
   /// The region code of the saving LabVIEW, as the version section of id 4 gives it.
-  int get region => _r.$1.region(_r.$2);
+  int region(int i) => _u16[i * 68 + 26];
 
   /// The style of new controls. Values: [LwViStyle].
-  LwViStyle? get controlStyle => LwViStyle.of(_r.$1.controlStyle(_r.$2));
+  LwViStyle? controlStyle(int i) => LwViStyle.of(_u16[i * 68 + 27]);
 
   /// Role not known: zero or four characters.
-  int get unknown40 => _r.$1.unknown40(_r.$2);
+  int unknown40(int i) => _u32[i * 34 + 14];
 
   /// The same word again.
-  int get unknown44 => _r.$1.unknown44(_r.$2);
+  int unknown44(int i) => _u32[i * 34 + 15];
 
   /// Role not known.
-  int get unknown48 => _r.$1.unknown48(_r.$2);
+  int unknown48(int i) => _u32[i * 34 + 16];
 
   /// 16 bytes, role not known: a version-4 GUID or zeros in all but the records law save_record_guids counts as other.
-  LwSpan get unknown52 => _r.$1.unknown52(_r.$2);
+  LwSpan unknown52(int i) => LwSpan(_u32[i * 34 + 17] << _wordBits | _u32[i * 34 + 18]);
 
   /// 16 bytes like unknown52.
-  LwSpan get unknown80 => _r.$1.unknown80(_r.$2);
+  LwSpan unknown80(int i) => LwSpan(_u32[i * 34 + 19] << _wordBits | _u32[i * 34 + 20]);
 
   /// The 16-byte digest at offset 96, whose input is not known; empty when the record ends there.
-  LwSpan get digest96 => _r.$1.digest96(_r.$2);
+  LwSpan digest96(int i) => LwSpan(_u32[i * 34 + 21] << _wordBits | _u32[i * 34 + 22]);
 
   /// Values: [LwSaveTail].
-  LwSaveTail get tailForm => LwSaveTail.values[_r.$1.tailForm(_r.$2)];
+  LwSaveTail tailForm(int i) => LwSaveTail.values[_u32[i * 34 + 23]];
 
   /// The word at offset 112, role not known.
-  int get unknown112 => _r.$1.unknown112(_r.$2);
+  int unknown112(int i) => _u32[i * 34 + 24];
 
   /// The word at offset 116, role not known.
-  int get unknown116 => _r.$1.unknown116(_r.$2);
+  int unknown116(int i) => _u32[i * 34 + 25];
 
   /// The byte or word at offset 136, role not known.
-  int get unknown136 => _r.$1.unknown136(_r.$2);
+  int unknown136(int i) => _u32[i * 34 + 26];
 
   /// The word at offset 140, role not known.
-  int get unknown140 => _r.$1.unknown140(_r.$2);
+  int unknown140(int i) => _u32[i * 34 + 27];
 
   /// 16 bytes like unknown52.
-  LwSpan get unknown120 => _r.$1.unknown120(_r.$2);
+  LwSpan unknown120(int i) => LwSpan(_u32[i * 34 + 28] << _wordBits | _u32[i * 34 + 29]);
 
   /// The 16 bytes at offset 144: a digest whose input is not known, or zeros.
-  LwSpan get digest144 => _r.$1.digest144(_r.$2);
+  LwSpan digest144(int i) => LwSpan(_u32[i * 34 + 30] << _wordBits | _u32[i * 34 + 31]);
 
   /// What follows that digest, when it takes none of the tail forms.
-  LwSpan get tail => _r.$1.tail(_r.$2);
+  LwSpan tail(int i) => LwSpan(_u32[i * 34 + 32] << _wordBits | _u32[i * 34 + 33]);
 }
 
 /// Rows of [LwSaveRecordRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -7424,70 +6960,45 @@ final class LwHistoryRows extends LwRows {
   final Int16List _i16;
   @override
   LwTable get tableId => LwTable.histories;
-  LwHistory operator [](int i) => LwHistory._((this, i));
-  Iterable<LwHistory> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 11];
-  int formatVersion(int i) => _u32[i * 11 + 1];
-  int flags(int i) => _u32[i * 11 + 2];
-  int revision(int i) => _u32[i * 11 + 3];
-  int reserved12(int i) => _u32[i * 11 + 4];
-  int reserved28(int i) => _u32[i * 11 + 5];
-  int reserved32(int i) => _u32[i * 11 + 6];
-  int top(int i) => _i16[i * 22 + 14];
-  int left(int i) => _i16[i * 22 + 15];
-  int bottom(int i) => _i16[i * 22 + 16];
-  int right(int i) => _i16[i * 22 + 17];
-  int unknown16(int i) => _u32[i * 11 + 9];
-  int unknown36(int i) => _u32[i * 11 + 10];
-}
-
-/// One row of [LwHistoryRows].
-extension type const LwHistory._((LwHistoryRows, int) _r) {
-  LwHistoryRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 11];
 
   /// The format.
-  int get formatVersion => _r.$1.formatVersion(_r.$2);
+  int formatVersion(int i) => _u32[i * 11 + 1];
 
   /// History bits.
-  int get flags => _r.$1.flags(_r.$2);
+  int flags(int i) => _u32[i * 11 + 2];
 
   /// Revision number.
-  int get revision => _r.$1.revision(_r.$2);
+  int revision(int i) => _u32[i * 11 + 3];
 
   /// Zero in the usual record.
-  int get reserved12 => _r.$1.reserved12(_r.$2);
+  int reserved12(int i) => _u32[i * 11 + 4];
 
   /// Zero in the usual record.
-  int get reserved28 => _r.$1.reserved28(_r.$2);
+  int reserved28(int i) => _u32[i * 11 + 5];
 
   /// Zero in the usual record.
-  int get reserved32 => _r.$1.reserved32(_r.$2);
+  int reserved32(int i) => _u32[i * 11 + 6];
 
   /// Rectangle.
-  int get top => _r.$1.top(_r.$2);
+  int top(int i) => _i16[i * 22 + 14];
 
   /// Rectangle.
-  int get left => _r.$1.left(_r.$2);
+  int left(int i) => _i16[i * 22 + 15];
 
   /// Rectangle.
-  int get bottom => _r.$1.bottom(_r.$2);
+  int bottom(int i) => _i16[i * 22 + 16];
 
   /// Rectangle.
-  int get right => _r.$1.right(_r.$2);
+  int right(int i) => _i16[i * 22 + 17];
 
   /// Role not known.
-  int get unknown16 => _r.$1.unknown16(_r.$2);
+  int unknown16(int i) => _u32[i * 11 + 9];
 
   /// Role not known.
-  int get unknown36 => _r.$1.unknown36(_r.$2);
+  int unknown36(int i) => _u32[i * 11 + 10];
 }
 
 /// Rows of [LwHistoryRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -7525,50 +7036,28 @@ final class LwFontTableRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.fontTables;
-  LwFontTable operator [](int i) => LwFontTable._((this, i));
-  Iterable<LwFontTable> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 7];
-  int version(int i) => _u16[i * 14 + 2];
-  int platform(int i) => _u16[i * 14 + 3];
-  int predefinedSlots(int i) => _u16[i * 14 + 4];
-  int reserved(int i) => _u16[i * 14 + 5];
-  int fontsFirst(int i) => _u32[i * 7 + 3];
-  int fontsCount(int i) => _u32[i * 7 + 4];
-  LwSpan rest(int i) => LwSpan(_u32[i * 7 + 5] << _wordBits | _u32[i * 7 + 6]);
-}
-
-/// One row of [LwFontTableRows].
-extension type const LwFontTable._((LwFontTableRows, int) _r) {
-  LwFontTableRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 7];
 
   /// The format.
-  int get version => _r.$1.version(_r.$2);
+  int version(int i) => _u16[i * 14 + 2];
 
   /// The saving platform.
-  int get platform => _r.$1.platform(_r.$2);
+  int platform(int i) => _u16[i * 14 + 3];
 
   /// Leading predefined slots.
-  int get predefinedSlots => _r.$1.predefinedSlots(_r.$2);
+  int predefinedSlots(int i) => _u16[i * 14 + 4];
 
   /// Zero.
-  int get reserved => _r.$1.reserved(_r.$2);
+  int reserved(int i) => _u16[i * 14 + 5];
 
   /// Its fonts. Rows of [LwFontRows].
-  int get fontsFirst => _r.$1.fontsFirst(_r.$2);
-  int get fontsCount => _r.$1.fontsCount(_r.$2);
-  LwFont fontsAt(int i) => _r.$1.document!.fonts[fontsFirst + i];
-  Iterable<LwFont> get fonts => Iterable.generate(fontsCount, fontsAt);
+  int fontsFirst(int i) => _u32[i * 7 + 3];
+  int fontsCount(int i) => _u32[i * 7 + 4];
 
   /// What follows the names.
-  LwSpan get rest => _r.$1.rest(_r.$2);
+  LwSpan rest(int i) => LwSpan(_u32[i * 7 + 5] << _wordBits | _u32[i * 7 + 6]);
 }
 
 /// Rows of [LwFontTableRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -7606,51 +7095,33 @@ final class LwFontRows extends LwRows {
   final Uint8List _u8;
   @override
   LwTable get tableId => LwTable.fonts;
-  LwFont operator [](int i) => LwFont._((this, i));
-  Iterable<LwFont> get rows => Iterable.generate(length, (i) => this[i]);
-  int nameOffset(int i) => _u32[i * 6];
-  int size(int i) => _u16[i * 12 + 2];
-  int flags(int i) => _u8[i * 24 + 6];
-  int style(int i) => _u8[i * 24 + 7];
-  int weight(int i) => _u16[i * 12 + 4];
-  int resolvedSize(int i) => _u16[i * 12 + 5];
-  int metricA(int i) => _u16[i * 12 + 6];
-  int metricB(int i) => _u16[i * 12 + 7];
-  LwSpan name(int i) => LwSpan(_u32[i * 6 + 4] << _wordBits | _u32[i * 6 + 5]);
-}
-
-/// One row of [LwFontRows].
-extension type const LwFont._((LwFontRows, int) _r) {
-  LwFontRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// Where its name lies.
-  int get nameOffset => _r.$1.nameOffset(_r.$2);
+  int nameOffset(int i) => _u32[i * 6];
 
   /// Point size.
-  int get size => _r.$1.size(_r.$2);
+  int size(int i) => _u16[i * 12 + 2];
 
   /// Bits.
-  int get flags => _r.$1.flags(_r.$2);
+  int flags(int i) => _u8[i * 24 + 6];
 
   /// Style bits.
-  int get style => _r.$1.style(_r.$2);
+  int style(int i) => _u8[i * 24 + 7];
 
   /// Weight.
-  int get weight => _r.$1.weight(_r.$2);
+  int weight(int i) => _u16[i * 12 + 4];
 
   /// Pixel size.
-  int get resolvedSize => _r.$1.resolvedSize(_r.$2);
+  int resolvedSize(int i) => _u16[i * 12 + 5];
 
   /// Role not known.
-  int get metricA => _r.$1.metricA(_r.$2);
+  int metricA(int i) => _u16[i * 12 + 6];
 
   /// Role not known.
-  int get metricB => _r.$1.metricB(_r.$2);
+  int metricB(int i) => _u16[i * 12 + 7];
 
   /// Platform code page.
-  LwSpan get name => _r.$1.name(_r.$2);
-  String get nameText => _r.$1.document!.text(_r.$1.name(_r.$2));
+  LwSpan name(int i) => LwSpan(_u32[i * 6 + 4] << _wordBits | _u32[i * 6 + 5]);
 }
 
 /// Rows of [LwFontRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -7685,42 +7156,21 @@ final class LwTypeRefRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.typeRefs;
-  LwTypeRef operator [](int i) => LwTypeRef._((this, i));
-  Iterable<LwTypeRef> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 6];
-  int form(int i) => _u32[i * 6 + 1];
-  int index(int i) => _u32[i * 6 + 2];
-  int pool(int i) => _u32[i * 6 + 3];
-  LwSpan rest(int i) => LwSpan(_u32[i * 6 + 4] << _wordBits | _u32[i * 6 + 5]);
-}
-
-/// One row of [LwTypeRefRows].
-extension type const LwTypeRef._((LwTypeRefRows, int) _r) {
-  LwTypeRefRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 6];
 
   /// Values: [LwTypeRefForm].
-  LwTypeRefForm get form => LwTypeRefForm.values[_r.$1.form(_r.$2)];
+  LwTypeRefForm form(int i) => LwTypeRefForm.values[_u32[i * 6 + 1]];
 
   /// 1-based top-level position.
-  int get index => _r.$1.index(_r.$2);
+  int index(int i) => _u32[i * 6 + 2];
 
   /// Its own pool. Rows of [LwTypePoolRows].
-  int get pool => _r.$1.pool(_r.$2);
-  LwTypePool? get poolRow {
-    final at = _r.$1.pool(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.typePools[at];
-  }
+  int pool(int i) => _u32[i * 6 + 3];
 
   /// By form.
-  LwSpan get rest => _r.$1.rest(_r.$2);
+  LwSpan rest(int i) => LwSpan(_u32[i * 6 + 4] << _wordBits | _u32[i * 6 + 5]);
 }
 
 /// Rows of [LwTypeRefRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -7751,30 +7201,15 @@ final class LwIconRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.icons;
-  LwIcon operator [](int i) => LwIcon._((this, i));
-  Iterable<LwIcon> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 4];
-  int bits(int i) => _u32[i * 4 + 1];
-  LwSpan pixels(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
-}
-
-/// One row of [LwIconRows].
-extension type const LwIcon._((LwIconRows, int) _r) {
-  LwIconRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 4];
 
   /// Bits per pixel.
-  int get bits => _r.$1.bits(_r.$2);
+  int bits(int i) => _u32[i * 4 + 1];
 
   /// 32 by 32 palette indices.
-  LwSpan get pixels => _r.$1.pixels(_r.$2);
+  LwSpan pixels(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
 }
 
 /// Rows of [LwIconRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -7807,86 +7242,54 @@ final class LwImageRows extends LwRows {
   final Int32List _i32;
   @override
   LwTable get tableId => LwTable.images;
-  LwImage operator [](int i) => LwImage._((this, i));
-  Iterable<LwImage> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 16];
-  int form(int i) => _u32[i * 16 + 1];
-  int width(int i) => _u16[i * 32 + 4];
-  int height(int i) => _u16[i * 32 + 5];
-  int depth(int i) => _u16[i * 32 + 6];
-  int unknown16(int i) => _u16[i * 32 + 7];
-  int pixelBytes(int i) => _i32[i * 16 + 4];
-  int picture(int i) => _u32[i * 16 + 5];
-  int length12(int i) => _u32[i * 16 + 6];
-  int length18(int i) => _u32[i * 16 + 7];
-  int unknown40(int i) => _u32[i * 16 + 8];
-  int unknown44(int i) => _u16[i * 32 + 18];
-  int unknown46(int i) => _u16[i * 32 + 19];
-  LwSpan head(int i) => LwSpan(_u32[i * 16 + 10] << _wordBits | _u32[i * 16 + 11]);
-  LwSpan pixels(int i) => LwSpan(_u32[i * 16 + 12] << _wordBits | _u32[i * 16 + 13]);
-  LwSpan trailer(int i) => LwSpan(_u32[i * 16 + 14] << _wordBits | _u32[i * 16 + 15]);
-}
-
-/// One row of [LwImageRows].
-extension type const LwImage._((LwImageRows, int) _r) {
-  LwImageRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 16];
 
   /// Values: [LwImageForm].
-  LwImageForm get form => LwImageForm.values[_r.$1.form(_r.$2)];
+  LwImageForm form(int i) => LwImageForm.values[_u32[i * 16 + 1]];
 
   /// Width.
-  int get width => _r.$1.width(_r.$2);
+  int width(int i) => _u16[i * 32 + 4];
 
   /// Height.
-  int get height => _r.$1.height(_r.$2);
+  int height(int i) => _u16[i * 32 + 5];
 
   /// Bits per pixel.
-  int get depth => _r.$1.depth(_r.$2);
+  int depth(int i) => _u16[i * 32 + 6];
 
   /// The half-word at offset 16, role not known.
-  int get unknown16 => _r.$1.unknown16(_r.$2);
+  int unknown16(int i) => _u16[i * 32 + 7];
 
   /// Raster size.
-  int get pixelBytes => _r.$1.pixelBytes(_r.$2);
+  int pixelBytes(int i) => _i32[i * 16 + 4];
 
   /// Its PNG. Rows of [LwPictureRows].
-  int get picture => _r.$1.picture(_r.$2);
-  LwPicture? get pictureRow {
-    final at = _r.$1.picture(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.pictures[at];
-  }
+  int picture(int i) => _u32[i * 16 + 5];
 
   /// The number of bytes after offset 16.
-  int get length12 => _r.$1.length12(_r.$2);
+  int length12(int i) => _u32[i * 16 + 6];
 
   /// The number of bytes after offset 22.
-  int get length18 => _r.$1.length18(_r.$2);
+  int length18(int i) => _u32[i * 16 + 7];
 
   /// The word at offset 40, role not known.
-  int get unknown40 => _r.$1.unknown40(_r.$2);
+  int unknown40(int i) => _u32[i * 16 + 8];
 
   /// The half-word at offset 44, role not known.
-  int get unknown44 => _r.$1.unknown44(_r.$2);
+  int unknown44(int i) => _u16[i * 32 + 18];
 
   /// The half-word at offset 46 of a padded PNG form, role not known.
-  int get unknown46 => _r.$1.unknown46(_r.$2);
+  int unknown46(int i) => _u16[i * 32 + 19];
 
   /// The bytes after the geometry of the header form.
-  LwSpan get head => _r.$1.head(_r.$2);
+  LwSpan head(int i) => LwSpan(_u32[i * 16 + 10] << _wordBits | _u32[i * 16 + 11]);
 
   /// Raster pixels, whose channel order and row padding are not known.
-  LwSpan get pixels => _r.$1.pixels(_r.$2);
+  LwSpan pixels(int i) => LwSpan(_u32[i * 16 + 12] << _wordBits | _u32[i * 16 + 13]);
 
   /// What follows.
-  LwSpan get trailer => _r.$1.trailer(_r.$2);
+  LwSpan trailer(int i) => LwSpan(_u32[i * 16 + 14] << _wordBits | _u32[i * 16 + 15]);
 }
 
 /// Rows of [LwImageRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -7938,90 +7341,58 @@ final class LwPictureRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.pictures;
-  LwPicture operator [](int i) => LwPicture._((this, i));
-  Iterable<LwPicture> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 16];
-  int form(int i) => _u32[i * 16 + 1];
-  int width(int i) => _u32[i * 16 + 2];
-  int height(int i) => _u32[i * 16 + 3];
-  int ticksPerSecond(int i) => _u32[i * 16 + 4];
-  int layerCount(int i) => _u32[i * 16 + 5];
-  int frameCount(int i) => _u32[i * 16 + 6];
-  int playTime(int i) => _u32[i * 16 + 7];
-  int simplicityProfile(int i) => _u32[i * 16 + 8];
-  int bitDepth(int i) => _u16[i * 32 + 18];
-  int colourType(int i) => _u16[i * 32 + 19];
-  int compression(int i) => _u16[i * 32 + 20];
-  int filter(int i) => _u16[i * 32 + 21];
-  int interlace(int i) => _u16[i * 32 + 22];
-  int reserved(int i) => _u16[i * 32 + 23];
-  int chunksFirst(int i) => _u32[i * 16 + 12];
-  int chunksCount(int i) => _u32[i * 16 + 13];
-  LwSpan rest(int i) => LwSpan(_u32[i * 16 + 14] << _wordBits | _u32[i * 16 + 15]);
-}
-
-/// One row of [LwPictureRows].
-extension type const LwPicture._((LwPictureRows, int) _r) {
-  LwPictureRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 16];
 
   /// Values: [LwPictureForm].
-  LwPictureForm get form => LwPictureForm.values[_r.$1.form(_r.$2)];
+  LwPictureForm form(int i) => LwPictureForm.values[_u32[i * 16 + 1]];
 
   /// Width.
-  int get width => _r.$1.width(_r.$2);
+  int width(int i) => _u32[i * 16 + 2];
 
   /// Height.
-  int get height => _r.$1.height(_r.$2);
+  int height(int i) => _u32[i * 16 + 3];
 
   /// MNG.
-  int get ticksPerSecond => _r.$1.ticksPerSecond(_r.$2);
+  int ticksPerSecond(int i) => _u32[i * 16 + 4];
 
   /// MNG.
-  int get layerCount => _r.$1.layerCount(_r.$2);
+  int layerCount(int i) => _u32[i * 16 + 5];
 
   /// MNG.
-  int get frameCount => _r.$1.frameCount(_r.$2);
+  int frameCount(int i) => _u32[i * 16 + 6];
 
   /// MNG.
-  int get playTime => _r.$1.playTime(_r.$2);
+  int playTime(int i) => _u32[i * 16 + 7];
 
   /// MNG.
-  int get simplicityProfile => _r.$1.simplicityProfile(_r.$2);
+  int simplicityProfile(int i) => _u32[i * 16 + 8];
 
   /// PNG.
-  int get bitDepth => _r.$1.bitDepth(_r.$2);
+  int bitDepth(int i) => _u16[i * 32 + 18];
 
   /// PNG.
-  int get colourType => _r.$1.colourType(_r.$2);
+  int colourType(int i) => _u16[i * 32 + 19];
 
   /// PNG.
-  int get compression => _r.$1.compression(_r.$2);
+  int compression(int i) => _u16[i * 32 + 20];
 
   /// PNG.
-  int get filter => _r.$1.filter(_r.$2);
+  int filter(int i) => _u16[i * 32 + 21];
 
   /// PNG.
-  int get interlace => _r.$1.interlace(_r.$2);
+  int interlace(int i) => _u16[i * 32 + 22];
 
   /// Zero.
-  int get reserved => _r.$1.reserved(_r.$2);
+  int reserved(int i) => _u16[i * 32 + 23];
 
   /// Its chunks. Rows of [LwPictureChunkRows].
-  int get chunksFirst => _r.$1.chunksFirst(_r.$2);
-  int get chunksCount => _r.$1.chunksCount(_r.$2);
-  LwPictureChunk chunksAt(int i) => _r.$1.document!.pictureChunks[chunksFirst + i];
-  Iterable<LwPictureChunk> get chunks => Iterable.generate(chunksCount, chunksAt);
+  int chunksFirst(int i) => _u32[i * 16 + 12];
+  int chunksCount(int i) => _u32[i * 16 + 13];
 
   /// After the end chunk.
-  LwSpan get rest => _r.$1.rest(_r.$2);
+  LwSpan rest(int i) => LwSpan(_u32[i * 16 + 14] << _wordBits | _u32[i * 16 + 15]);
 }
 
 /// Rows of [LwPictureRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -8065,22 +7436,12 @@ final class LwPictureChunkRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.pictureChunks;
-  LwPictureChunk operator [](int i) => LwPictureChunk._((this, i));
-  Iterable<LwPictureChunk> get rows => Iterable.generate(length, (i) => this[i]);
-  int type(int i) => _u32[i * 3];
-  LwSpan data(int i) => LwSpan(_u32[i * 3 + 1] << _wordBits | _u32[i * 3 + 2]);
-}
-
-/// One row of [LwPictureChunkRows].
-extension type const LwPictureChunk._((LwPictureChunkRows, int) _r) {
-  LwPictureChunkRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// Chunk type.
-  int get type => _r.$1.type(_r.$2);
+  int type(int i) => _u32[i * 3];
 
   /// Chunk data.
-  LwSpan get data => _r.$1.data(_r.$2);
+  LwSpan data(int i) => LwSpan(_u32[i * 3 + 1] << _wordBits | _u32[i * 3 + 2]);
 }
 
 /// Rows of [LwPictureChunkRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -8108,106 +7469,66 @@ final class LwCodeRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.codes;
-  LwCode operator [](int i) => LwCode._((this, i));
-  Iterable<LwCode> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 25];
-  int form(int i) => _u32[i * 25 + 1];
-  int architecture(int i) => _u32[i * 25 + 2];
-  int unknown0(int i) => _u32[i * 25 + 3];
-  int tableAt(int i) => _u32[i * 25 + 4];
-  int unknown12(int i) => _u32[i * 25 + 5];
-  int unknown16(int i) => _u32[i * 25 + 6];
-  int unknown24(int i) => _u32[i * 25 + 7];
-  int unknown28(int i) => _u32[i * 25 + 8];
-  int fill(int i) => _u32[i * 25 + 9];
-  int trailerUnknown4(int i) => _u32[i * 25 + 10];
-  int trailerFill(int i) => _u32[i * 25 + 11];
-  int counted(int i) => _u32[i * 25 + 12];
-  int regionsFirst(int i) => _u32[i * 25 + 13];
-  int regionsCount(int i) => _u32[i * 25 + 14];
-  int importsFirst(int i) => _u32[i * 25 + 15];
-  int importsCount(int i) => _u32[i * 25 + 16];
-  int textsFirst(int i) => _u32[i * 25 + 17];
-  int textsCount(int i) => _u32[i * 25 + 18];
-  LwSpan entries(int i) => LwSpan(_u32[i * 25 + 19] << _wordBits | _u32[i * 25 + 20]);
-  LwSpan pages(int i) => LwSpan(_u32[i * 25 + 21] << _wordBits | _u32[i * 25 + 22]);
-  LwSpan image(int i) => LwSpan(_u32[i * 25 + 23] << _wordBits | _u32[i * 25 + 24]);
-}
-
-/// One row of [LwCodeRows].
-extension type const LwCode._((LwCodeRows, int) _r) {
-  LwCodeRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 25];
 
   /// Values: [LwCodeForm].
-  LwCodeForm get form => LwCodeForm.values[_r.$1.form(_r.$2)];
+  LwCodeForm form(int i) => LwCodeForm.values[_u32[i * 25 + 1]];
 
   /// The target.
-  int get architecture => _r.$1.architecture(_r.$2);
+  int architecture(int i) => _u32[i * 25 + 2];
 
   /// The word at offset 0, role not known; in the regions form an offset in a region.
-  int get unknown0 => _r.$1.unknown0(_r.$2);
+  int unknown0(int i) => _u32[i * 25 + 3];
 
   /// The word at offset 8; in the regions and lists forms where the fixup table begins.
-  int get tableAt => _r.$1.tableAt(_r.$2);
+  int tableAt(int i) => _u32[i * 25 + 4];
 
   /// The word at offset 12, role not known.
-  int get unknown12 => _r.$1.unknown12(_r.$2);
+  int unknown12(int i) => _u32[i * 25 + 5];
 
   /// The word at offset 16, role not known.
-  int get unknown16 => _r.$1.unknown16(_r.$2);
+  int unknown16(int i) => _u32[i * 25 + 6];
 
   /// Regions form, and lists form when unknown12 has bit 0x100: the word at offset 24, role not known.
-  int get unknown24 => _r.$1.unknown24(_r.$2);
+  int unknown24(int i) => _u32[i * 25 + 7];
 
   /// Regions form, and lists form when unknown12 has bit 0x100: the word at offset 28, role not known.
-  int get unknown28 => _r.$1.unknown28(_r.$2);
+  int unknown28(int i) => _u32[i * 25 + 8];
 
   /// Regions form: zero bytes before the first region; lists form: zero bytes between the pages and the trailer.
-  int get fill => _r.$1.fill(_r.$2);
+  int fill(int i) => _u32[i * 25 + 9];
 
   /// Regions and lists forms: the word after CODE, role not known.
-  int get trailerUnknown4 => _r.$1.trailerUnknown4(_r.$2);
+  int trailerUnknown4(int i) => _u32[i * 25 + 10];
 
   /// Lists form: zero bytes between trailer_unknown4 and the trailer's offset, a multiple of four.
-  int get trailerFill => _r.$1.trailerFill(_r.$2);
+  int trailerFill(int i) => _u32[i * 25 + 11];
 
   /// Lists form: 1 when the trailer ends with a count of texts, 0 when it ends with the trailer's offset.
-  int get counted => _r.$1.counted(_r.$2);
+  int counted(int i) => _u32[i * 25 + 12];
 
   /// Its regions. Rows of [LwCodeRegionRows].
-  int get regionsFirst => _r.$1.regionsFirst(_r.$2);
-  int get regionsCount => _r.$1.regionsCount(_r.$2);
-  LwCodeRegion regionsAt(int i) => _r.$1.document!.codeRegions[regionsFirst + i];
-  Iterable<LwCodeRegion> get regions => Iterable.generate(regionsCount, regionsAt);
+  int regionsFirst(int i) => _u32[i * 25 + 13];
+  int regionsCount(int i) => _u32[i * 25 + 14];
 
   /// The imports of its fixup table. Rows of [LwCodeImportRows].
-  int get importsFirst => _r.$1.importsFirst(_r.$2);
-  int get importsCount => _r.$1.importsCount(_r.$2);
-  LwCodeImport importsAt(int i) => _r.$1.document!.codeImports[importsFirst + i];
-  Iterable<LwCodeImport> get imports => Iterable.generate(importsCount, importsAt);
+  int importsFirst(int i) => _u32[i * 25 + 15];
+  int importsCount(int i) => _u32[i * 25 + 16];
 
   /// The trailer's texts, role not known. Rows of [LwTextRows].
-  int get textsFirst => _r.$1.textsFirst(_r.$2);
-  int get textsCount => _r.$1.textsCount(_r.$2);
-  LwText textsAt(int i) => _r.$1.document!.texts[textsFirst + i];
-  Iterable<LwText> get texts => Iterable.generate(textsCount, textsAt);
+  int textsFirst(int i) => _u32[i * 25 + 17];
+  int textsCount(int i) => _u32[i * 25 + 18];
 
   /// Lists form: the list at table_at, eight bytes an entry: an offset word into the region and two half-words, role not known; the entry whose offset word is 1 closes it and is the last.
-  LwSpan get entries => _r.$1.entries(_r.$2);
+  LwSpan entries(int i) => LwSpan(_u32[i * 25 + 19] << _wordBits | _u32[i * 25 + 20]);
 
   /// Lists form: a half-word count of 64 KiB pages, then for each page a half-word count and that many half-word offsets in it, each the place of an address word in the region whose value is an offset into the region.
-  LwSpan get pages => _r.$1.pages(_r.$2);
+  LwSpan pages(int i) => LwSpan(_u32[i * 25 + 21] << _wordBits | _u32[i * 25 + 22]);
 
   /// Image form: after the header.
-  LwSpan get image => _r.$1.image(_r.$2);
+  LwSpan image(int i) => LwSpan(_u32[i * 25 + 23] << _wordBits | _u32[i * 25 + 24]);
 }
 
 /// Rows of [LwCodeRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -8263,30 +7584,16 @@ final class LwCodeRegionRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.codeRegions;
-  LwCodeRegion operator [](int i) => LwCodeRegion._((this, i));
-  Iterable<LwCodeRegion> get rows => Iterable.generate(length, (i) => this[i]);
-  int offset(int i) => _u32[i * 5];
-  LwSpan bytes(int i) => LwSpan(_u32[i * 5 + 1] << _wordBits | _u32[i * 5 + 2]);
-  int fixupsFirst(int i) => _u32[i * 5 + 3];
-  int fixupsCount(int i) => _u32[i * 5 + 4];
-}
-
-/// One row of [LwCodeRegionRows].
-extension type const LwCodeRegion._((LwCodeRegionRows, int) _r) {
-  LwCodeRegionRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// Where it begins in the section.
-  int get offset => _r.$1.offset(_r.$2);
+  int offset(int i) => _u32[i * 5];
 
   /// Machine code and data for the section's architecture.
-  LwSpan get bytes => _r.$1.bytes(_r.$2);
+  LwSpan bytes(int i) => LwSpan(_u32[i * 5 + 1] << _wordBits | _u32[i * 5 + 2]);
 
   /// The fixups listed after its offset, whose addends added to it do not pass the fixup table. Rows of [LwCodeFixupRows].
-  int get fixupsFirst => _r.$1.fixupsFirst(_r.$2);
-  int get fixupsCount => _r.$1.fixupsCount(_r.$2);
-  LwCodeFixup fixupsAt(int i) => _r.$1.document!.codeFixups[fixupsFirst + i];
-  Iterable<LwCodeFixup> get fixups => Iterable.generate(fixupsCount, fixupsAt);
+  int fixupsFirst(int i) => _u32[i * 5 + 3];
+  int fixupsCount(int i) => _u32[i * 5 + 4];
 }
 
 /// Rows of [LwCodeRegionRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -8319,30 +7626,16 @@ final class LwCodeImportRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.codeImports;
-  LwCodeImport operator [](int i) => LwCodeImport._((this, i));
-  Iterable<LwCodeImport> get rows => Iterable.generate(length, (i) => this[i]);
-  int id(int i) => _u16[i * 6];
-  int group(int i) => _u16[i * 6 + 1];
-  int fixupsFirst(int i) => _u32[i * 3 + 1];
-  int fixupsCount(int i) => _u32[i * 3 + 2];
-}
-
-/// One row of [LwCodeImportRows].
-extension type const LwCodeImport._((LwCodeImportRows, int) _r) {
-  LwCodeImportRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The first half-word, role not known.
-  int get id => _r.$1.id(_r.$2);
+  int id(int i) => _u16[i * 6];
 
   /// The second half-word, role not known.
-  int get group => _r.$1.group(_r.$2);
+  int group(int i) => _u16[i * 6 + 1];
 
   /// Its fixups. Rows of [LwCodeFixupRows].
-  int get fixupsFirst => _r.$1.fixupsFirst(_r.$2);
-  int get fixupsCount => _r.$1.fixupsCount(_r.$2);
-  LwCodeFixup fixupsAt(int i) => _r.$1.document!.codeFixups[fixupsFirst + i];
-  Iterable<LwCodeFixup> get fixups => Iterable.generate(fixupsCount, fixupsAt);
+  int fixupsFirst(int i) => _u32[i * 3 + 1];
+  int fixupsCount(int i) => _u32[i * 3 + 2];
 }
 
 /// Rows of [LwCodeImportRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -8371,30 +7664,18 @@ final class LwCodeFixupRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.codeFixups;
-  LwCodeFixup operator [](int i) => LwCodeFixup._((this, i));
-  Iterable<LwCodeFixup> get rows => Iterable.generate(length, (i) => this[i]);
-  int kind(int i) => _u16[i * 6];
-  int region(int i) => _u16[i * 6 + 1];
-  int offset(int i) => _u32[i * 3 + 1];
-  int addend(int i) => _u32[i * 3 + 2];
-}
-
-/// One row of [LwCodeFixupRows].
-extension type const LwCodeFixup._((LwCodeFixupRows, int) _r) {
-  LwCodeFixupRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The first half-word, role not known.
-  int get kind => _r.$1.kind(_r.$2);
+  int kind(int i) => _u16[i * 6];
 
   /// The region its place lies in.
-  int get region => _r.$1.region(_r.$2);
+  int region(int i) => _u16[i * 6 + 1];
 
   /// Its place, from the start of that region.
-  int get offset => _r.$1.offset(_r.$2);
+  int offset(int i) => _u32[i * 3 + 1];
 
   /// The third word, role not known.
-  int get addend => _r.$1.addend(_r.$2);
+  int addend(int i) => _u32[i * 3 + 2];
 }
 
 /// Rows of [LwCodeFixupRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -8421,50 +7702,26 @@ final class LwTagStoreRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.tagStores;
-  LwTagStore operator [](int i) => LwTagStore._((this, i));
-  Iterable<LwTagStore> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 9];
-  int form(int i) => _u32[i * 9 + 1];
-  int framing(int i) => _u32[i * 9 + 2];
-  int objectsFirst(int i) => _u32[i * 9 + 3];
-  int objectsCount(int i) => _u32[i * 9 + 4];
-  int entriesFirst(int i) => _u32[i * 9 + 5];
-  int entriesCount(int i) => _u32[i * 9 + 6];
-  LwSpan rest(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
-}
-
-/// One row of [LwTagStoreRows].
-extension type const LwTagStore._((LwTagStoreRows, int) _r) {
-  LwTagStoreRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 9];
 
   /// Values: [LwTagStoreForm].
-  LwTagStoreForm get form => LwTagStoreForm.values[_r.$1.form(_r.$2)];
+  LwTagStoreForm form(int i) => LwTagStoreForm.values[_u32[i * 9 + 1]];
 
   /// Values: [LwTagValueFraming].
-  LwTagValueFraming get framing => LwTagValueFraming.values[_r.$1.framing(_r.$2)];
+  LwTagValueFraming framing(int i) => LwTagValueFraming.values[_u32[i * 9 + 2]];
 
   /// Oid and tag count per object. Rows of [LwWordRows].
-  int get objectsFirst => _r.$1.objectsFirst(_r.$2);
-  int get objectsCount => _r.$1.objectsCount(_r.$2);
-  LwWord objectsAt(int i) => _r.$1.document!.words[objectsFirst + i];
-  Iterable<LwWord> get objects => Iterable.generate(objectsCount, objectsAt);
+  int objectsFirst(int i) => _u32[i * 9 + 3];
+  int objectsCount(int i) => _u32[i * 9 + 4];
 
   /// Its tags. Rows of [LwTagEntryRows].
-  int get entriesFirst => _r.$1.entriesFirst(_r.$2);
-  int get entriesCount => _r.$1.entriesCount(_r.$2);
-  LwTagEntry entriesAt(int i) => _r.$1.document!.tagEntries[entriesFirst + i];
-  Iterable<LwTagEntry> get entries => Iterable.generate(entriesCount, entriesAt);
+  int entriesFirst(int i) => _u32[i * 9 + 5];
+  int entriesCount(int i) => _u32[i * 9 + 6];
 
   /// What follows.
-  LwSpan get rest => _r.$1.rest(_r.$2);
+  LwSpan rest(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
 }
 
 /// Rows of [LwTagStoreRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -8498,31 +7755,16 @@ final class LwTagEntryRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.tagEntries;
-  LwTagEntry operator [](int i) => LwTagEntry._((this, i));
-  Iterable<LwTagEntry> get rows => Iterable.generate(length, (i) => this[i]);
-  LwSpan name(int i) => LwSpan(_u32[i * 6] << _wordBits | _u32[i * 6 + 1]);
-  int variantFirst(int i) => _u32[i * 6 + 2];
-  int variantCount(int i) => _u32[i * 6 + 3];
-  LwSpan value(int i) => LwSpan(_u32[i * 6 + 4] << _wordBits | _u32[i * 6 + 5]);
-}
-
-/// One row of [LwTagEntryRows].
-extension type const LwTagEntry._((LwTagEntryRows, int) _r) {
-  LwTagEntryRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// Platform code page.
-  LwSpan get name => _r.$1.name(_r.$2);
-  String get nameText => _r.$1.document!.text(_r.$1.name(_r.$2));
+  LwSpan name(int i) => LwSpan(_u32[i * 6] << _wordBits | _u32[i * 6 + 1]);
 
   /// The value, one row, when framed. Rows of [LwVariantRows].
-  int get variantFirst => _r.$1.variantFirst(_r.$2);
-  int get variantCount => _r.$1.variantCount(_r.$2);
-  LwVariant variantAt(int i) => _r.$1.document!.variants[variantFirst + i];
-  Iterable<LwVariant> get variant => Iterable.generate(variantCount, variantAt);
+  int variantFirst(int i) => _u32[i * 6 + 2];
+  int variantCount(int i) => _u32[i * 6 + 3];
 
   /// The framed value, when the library does not frame it.
-  LwSpan get value => _r.$1.value(_r.$2);
+  LwSpan value(int i) => LwSpan(_u32[i * 6 + 4] << _wordBits | _u32[i * 6 + 5]);
 }
 
 /// Rows of [LwTagEntryRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -8556,63 +7798,33 @@ final class LwVariantRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.variants;
-  LwVariant operator [](int i) => LwVariant._((this, i));
-  Iterable<LwVariant> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 14];
-  int version(int i) => _u32[i * 14 + 1];
-  int poolFirst(int i) => _u32[i * 14 + 2];
-  int poolCount(int i) => _u32[i * 14 + 3];
-  LwSpan name(int i) => LwSpan(_u32[i * 14 + 4] << _wordBits | _u32[i * 14 + 5]);
-  LwSpan data(int i) => LwSpan(_u32[i * 14 + 6] << _wordBits | _u32[i * 14 + 7]);
-  LwSpan classed(int i) => LwSpan(_u32[i * 14 + 8] << _wordBits | _u32[i * 14 + 9]);
-  int editsFirst(int i) => _u32[i * 14 + 10];
-  int editsCount(int i) => _u32[i * 14 + 11];
-  int attributesFirst(int i) => _u32[i * 14 + 12];
-  int attributesCount(int i) => _u32[i * 14 + 13];
-}
-
-/// One row of [LwVariantRows].
-extension type const LwVariant._((LwVariantRows, int) _r) {
-  LwVariantRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 14];
 
   /// The version word, as lw_version.version.
-  int get version => _r.$1.version(_r.$2);
+  int version(int i) => _u32[i * 14 + 1];
 
   /// Its types and top-level list, one row. Rows of [LwTypePoolRows].
-  int get poolFirst => _r.$1.poolFirst(_r.$2);
-  int get poolCount => _r.$1.poolCount(_r.$2);
-  LwTypePool poolAt(int i) => _r.$1.document!.typePools[poolFirst + i];
-  Iterable<LwTypePool> get pool => Iterable.generate(poolCount, poolAt);
+  int poolFirst(int i) => _u32[i * 14 + 2];
+  int poolCount(int i) => _u32[i * 14 + 3];
 
   /// Platform code page: an attribute's name.
-  LwSpan get name => _r.$1.name(_r.$2);
-  String get nameText => _r.$1.document!.text(_r.$1.name(_r.$2));
+  LwSpan name(int i) => LwSpan(_u32[i * 14 + 4] << _wordBits | _u32[i * 14 + 5]);
 
   /// The value of the top-level type, flattened by it.
-  LwSpan get data => _r.$1.data(_r.$2);
+  LwSpan data(int i) => LwSpan(_u32[i * 14 + 6] << _wordBits | _u32[i * 14 + 7]);
 
   /// A string with a byte below 0x20 but tab, line feed and carriage return: its bytes after the length word, which data then holds alone.
-  LwSpan get classed => _r.$1.classed(_r.$2);
+  LwSpan classed(int i) => LwSpan(_u32[i * 14 + 8] << _wordBits | _u32[i * 14 + 9]);
 
   /// The icon edit that frames the string's bytes, for a value of the tag NI_IconEditor. Rows of [LwIconEditRows].
-  int get editsFirst => _r.$1.editsFirst(_r.$2);
-  int get editsCount => _r.$1.editsCount(_r.$2);
-  LwIconEdit editsAt(int i) => _r.$1.document!.iconEdits[editsFirst + i];
-  Iterable<LwIconEdit> get edits => Iterable.generate(editsCount, editsAt);
+  int editsFirst(int i) => _u32[i * 14 + 10];
+  int editsCount(int i) => _u32[i * 14 + 11];
 
   /// Its attributes. Rows of [LwVariantRows].
-  int get attributesFirst => _r.$1.attributesFirst(_r.$2);
-  int get attributesCount => _r.$1.attributesCount(_r.$2);
-  LwVariant attributesAt(int i) => _r.$1.document!.variants[attributesFirst + i];
-  Iterable<LwVariant> get attributes => Iterable.generate(attributesCount, attributesAt);
+  int attributesFirst(int i) => _u32[i * 14 + 12];
+  int attributesCount(int i) => _u32[i * 14 + 13];
 }
 
 /// Rows of [LwVariantRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -8660,103 +7872,60 @@ final class LwIconEditRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.iconEdits;
-  LwIconEdit operator [](int i) => LwIconEdit._((this, i));
-  Iterable<LwIconEdit> get rows => Iterable.generate(length, (i) => this[i]);
-  LwSpan version(int i) => LwSpan(_u32[i * 22] << _wordBits | _u32[i * 22 + 1]);
-  int classFirst(int i) => _u32[i * 22 + 2];
-  int classCount(int i) => _u32[i * 22 + 3];
-  int classMajor(int i) => _u16[i * 44 + 8];
-  int classMinor(int i) => _u16[i * 44 + 9];
-  int classFix(int i) => _u16[i * 44 + 10];
-  int classBuild(int i) => _u16[i * 44 + 11];
-  int unknown0(int i) => _u16[i * 44 + 12];
-  int unknown2(int i) => _u16[i * 44 + 13];
-  int pathType(int i) => _u32[i * 22 + 7];
-  int pathFirst(int i) => _u32[i * 22 + 8];
-  int pathCount(int i) => _u32[i * 22 + 9];
-  LwSpan composite(int i) => LwSpan(_u32[i * 22 + 10] << _wordBits | _u32[i * 22 + 11]);
-  int layersFirst(int i) => _u32[i * 22 + 12];
-  int layersCount(int i) => _u32[i * 22 + 13];
-  int textsFirst(int i) => _u32[i * 22 + 14];
-  int textsCount(int i) => _u32[i * 22 + 15];
-  int wordsFirst(int i) => _u32[i * 22 + 16];
-  int wordsCount(int i) => _u32[i * 22 + 17];
-  LwSpan font(int i) => LwSpan(_u32[i * 22 + 18] << _wordBits | _u32[i * 22 + 19]);
-  int bytesFirst(int i) => _u32[i * 22 + 20];
-  int bytesCount(int i) => _u32[i * 22 + 21];
-}
-
-/// One row of [LwIconEditRows].
-extension type const LwIconEdit._((LwIconEditRows, int) _r) {
-  LwIconEditRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// ASCII: the version before the carriage return.
-  LwSpan get version => _r.$1.version(_r.$2);
-  String get versionText => _r.$1.document!.text(_r.$1.version(_r.$2));
+  LwSpan version(int i) => LwSpan(_u32[i * 22] << _wordBits | _u32[i * 22 + 1]);
 
   /// The parts of the qualified name of its class. Rows of [LwTextRows].
-  int get classFirst => _r.$1.classFirst(_r.$2);
-  int get classCount => _r.$1.classCount(_r.$2);
-  LwText classAt(int i) => _r.$1.document!.texts[classFirst + i];
+  int classFirst(int i) => _u32[i * 22 + 2];
+  int classCount(int i) => _u32[i * 22 + 3];
 
   /// The class version.
-  int get classMajor => _r.$1.classMajor(_r.$2);
+  int classMajor(int i) => _u16[i * 44 + 8];
 
   /// The class version.
-  int get classMinor => _r.$1.classMinor(_r.$2);
+  int classMinor(int i) => _u16[i * 44 + 9];
 
   /// The class version.
-  int get classFix => _r.$1.classFix(_r.$2);
+  int classFix(int i) => _u16[i * 44 + 10];
 
   /// The class version.
-  int get classBuild => _r.$1.classBuild(_r.$2);
+  int classBuild(int i) => _u16[i * 44 + 11];
 
   /// The first half-word of the object's data, role not known.
-  int get unknown0 => _r.$1.unknown0(_r.$2);
+  int unknown0(int i) => _u16[i * 44 + 12];
 
   /// The second half-word of the object's data, role not known.
-  int get unknown2 => _r.$1.unknown2(_r.$2);
+  int unknown2(int i) => _u16[i * 44 + 13];
 
   /// The path's type half-word.
-  int get pathType => _r.$1.pathType(_r.$2);
+  int pathType(int i) => _u32[i * 22 + 7];
 
   /// The path's components. Rows of [LwTextRows].
-  int get pathFirst => _r.$1.pathFirst(_r.$2);
-  int get pathCount => _r.$1.pathCount(_r.$2);
-  LwText pathAt(int i) => _r.$1.document!.texts[pathFirst + i];
-  Iterable<LwText> get path => Iterable.generate(pathCount, pathAt);
+  int pathFirst(int i) => _u32[i * 22 + 8];
+  int pathCount(int i) => _u32[i * 22 + 9];
 
   /// The picture after the path: LabVIEW picture drawing instructions, not read.
-  LwSpan get composite => _r.$1.composite(_r.$2);
+  LwSpan composite(int i) => LwSpan(_u32[i * 22 + 10] << _wordBits | _u32[i * 22 + 11]);
 
   /// Its layers, in file order. Rows of [LwIconLayerRows].
-  int get layersFirst => _r.$1.layersFirst(_r.$2);
-  int get layersCount => _r.$1.layersCount(_r.$2);
-  LwIconLayer layersAt(int i) => _r.$1.document!.iconLayers[layersFirst + i];
-  Iterable<LwIconLayer> get layers => Iterable.generate(layersCount, layersAt);
+  int layersFirst(int i) => _u32[i * 22 + 12];
+  int layersCount(int i) => _u32[i * 22 + 13];
 
   /// The four texts after the layers, roles not known. Rows of [LwTextRows].
-  int get textsFirst => _r.$1.textsFirst(_r.$2);
-  int get textsCount => _r.$1.textsCount(_r.$2);
-  LwText textsAt(int i) => _r.$1.document!.texts[textsFirst + i];
-  Iterable<LwText> get texts => Iterable.generate(textsCount, textsAt);
+  int textsFirst(int i) => _u32[i * 22 + 14];
+  int textsCount(int i) => _u32[i * 22 + 15];
 
   /// The four words after the texts, roles not known. Rows of [LwWordRows].
-  int get wordsFirst => _r.$1.wordsFirst(_r.$2);
-  int get wordsCount => _r.$1.wordsCount(_r.$2);
-  LwWord wordsAt(int i) => _r.$1.document!.words[wordsFirst + i];
-  Iterable<LwWord> get words => Iterable.generate(wordsCount, wordsAt);
+  int wordsFirst(int i) => _u32[i * 22 + 16];
+  int wordsCount(int i) => _u32[i * 22 + 17];
 
   /// The font name.
-  LwSpan get font => _r.$1.font(_r.$2);
-  String get fontText => _r.$1.document!.text(_r.$1.font(_r.$2));
+  LwSpan font(int i) => LwSpan(_u32[i * 22 + 18] << _wordBits | _u32[i * 22 + 19]);
 
   /// The five bytes after the font name, one per row, roles not known. Rows of [LwWordRows].
-  int get bytesFirst => _r.$1.bytesFirst(_r.$2);
-  int get bytesCount => _r.$1.bytesCount(_r.$2);
-  LwWord bytesAt(int i) => _r.$1.document!.words[bytesFirst + i];
-  Iterable<LwWord> get bytes => Iterable.generate(bytesCount, bytesAt);
+  int bytesFirst(int i) => _u32[i * 22 + 20];
+  int bytesCount(int i) => _u32[i * 22 + 21];
 }
 
 /// Rows of [LwIconEditRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -8821,110 +7990,76 @@ final class LwIconLayerRows extends LwRows {
   final Int16List _i16;
   @override
   LwTable get tableId => LwTable.iconLayers;
-  LwIconLayer operator [](int i) => LwIconLayer._((this, i));
-  Iterable<LwIconLayer> get rows => Iterable.generate(length, (i) => this[i]);
-  int classFirst(int i) => _u32[i * 21];
-  int classCount(int i) => _u32[i * 21 + 1];
-  int classMajor(int i) => _u16[i * 42 + 4];
-  int classMinor(int i) => _u16[i * 42 + 5];
-  int classFix(int i) => _u16[i * 42 + 6];
-  int classBuild(int i) => _u16[i * 42 + 7];
-  int unknown0(int i) => _i32[i * 21 + 4];
-  int unknown4(int i) => _i32[i * 21 + 5];
-  LwSpan name(int i) => LwSpan(_u32[i * 21 + 6] << _wordBits | _u32[i * 21 + 7]);
-  int unknownEnd0(int i) => _u8[i * 84 + 32];
-  int unknownEnd1(int i) => _u8[i * 84 + 33];
-  int unknownEnd2(int i) => _u16[i * 42 + 17];
-  int form(int i) => _u32[i * 21 + 9];
-  int top(int i) => _i16[i * 42 + 20];
-  int left(int i) => _i16[i * 42 + 21];
-  int bottom(int i) => _i16[i * 42 + 22];
-  int right(int i) => _i16[i * 42 + 23];
-  int depth(int i) => _u16[i * 42 + 24];
-  int unknown28(int i) => _u16[i * 42 + 25];
-  int unknown20(int i) => _u32[i * 21 + 13];
-  int unknown24(int i) => _u32[i * 21 + 14];
-  LwSpan pixels(int i) => LwSpan(_u32[i * 21 + 15] << _wordBits | _u32[i * 21 + 16]);
-  LwSpan mask(int i) => LwSpan(_u32[i * 21 + 17] << _wordBits | _u32[i * 21 + 18]);
-  LwSpan picture(int i) => LwSpan(_u32[i * 21 + 19] << _wordBits | _u32[i * 21 + 20]);
-}
-
-/// One row of [LwIconLayerRows].
-extension type const LwIconLayer._((LwIconLayerRows, int) _r) {
-  LwIconLayerRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The parts of the qualified name of its class. Rows of [LwTextRows].
-  int get classFirst => _r.$1.classFirst(_r.$2);
-  int get classCount => _r.$1.classCount(_r.$2);
-  LwText classAt(int i) => _r.$1.document!.texts[classFirst + i];
+  int classFirst(int i) => _u32[i * 21];
+  int classCount(int i) => _u32[i * 21 + 1];
 
   /// The class version.
-  int get classMajor => _r.$1.classMajor(_r.$2);
+  int classMajor(int i) => _u16[i * 42 + 4];
 
   /// The class version.
-  int get classMinor => _r.$1.classMinor(_r.$2);
+  int classMinor(int i) => _u16[i * 42 + 5];
 
   /// The class version.
-  int get classFix => _r.$1.classFix(_r.$2);
+  int classFix(int i) => _u16[i * 42 + 6];
 
   /// The class version.
-  int get classBuild => _r.$1.classBuild(_r.$2);
+  int classBuild(int i) => _u16[i * 42 + 7];
 
   /// The first signed word of its data, role not known.
-  int get unknown0 => _r.$1.unknown0(_r.$2);
+  int unknown0(int i) => _i32[i * 21 + 4];
 
   /// The second signed word of its data, role not known.
-  int get unknown4 => _r.$1.unknown4(_r.$2);
+  int unknown4(int i) => _i32[i * 21 + 5];
 
   /// The layer's name.
-  LwSpan get name => _r.$1.name(_r.$2);
-  String get nameText => _r.$1.document!.text(_r.$1.name(_r.$2));
+  LwSpan name(int i) => LwSpan(_u32[i * 21 + 6] << _wordBits | _u32[i * 21 + 7]);
 
   /// The first byte after the name, role not known.
-  int get unknownEnd0 => _r.$1.unknownEnd0(_r.$2);
+  int unknownEnd0(int i) => _u8[i * 84 + 32];
 
   /// The second byte after the name, role not known.
-  int get unknownEnd1 => _r.$1.unknownEnd1(_r.$2);
+  int unknownEnd1(int i) => _u8[i * 84 + 33];
 
   /// The half-word after those, role not known.
-  int get unknownEnd2 => _r.$1.unknownEnd2(_r.$2);
+  int unknownEnd2(int i) => _u16[i * 42 + 17];
 
   /// Values: [LwIconPictureForm].
-  LwIconPictureForm get form => LwIconPictureForm.values[_r.$1.form(_r.$2)];
+  LwIconPictureForm form(int i) => LwIconPictureForm.values[_u32[i * 21 + 9]];
 
   /// The rectangle the pixels fill.
-  int get top => _r.$1.top(_r.$2);
+  int top(int i) => _i16[i * 42 + 20];
 
   /// The rectangle the pixels fill.
-  int get left => _r.$1.left(_r.$2);
+  int left(int i) => _i16[i * 42 + 21];
 
   /// The rectangle the pixels fill.
-  int get bottom => _r.$1.bottom(_r.$2);
+  int bottom(int i) => _i16[i * 42 + 22];
 
   /// The rectangle the pixels fill.
-  int get right => _r.$1.right(_r.$2);
+  int right(int i) => _i16[i * 42 + 23];
 
   /// Bits per pixel.
-  int get depth => _r.$1.depth(_r.$2);
+  int depth(int i) => _u16[i * 42 + 24];
 
   /// The half-word at offset 28 of the instruction, role not known.
-  int get unknown28 => _r.$1.unknown28(_r.$2);
+  int unknown28(int i) => _u16[i * 42 + 25];
 
   /// The word at offset 20 of the instruction, role not known.
-  int get unknown20 => _r.$1.unknown20(_r.$2);
+  int unknown20(int i) => _u32[i * 21 + 13];
 
   /// The word at offset 24 of the instruction, role not known.
-  int get unknown24 => _r.$1.unknown24(_r.$2);
+  int unknown24(int i) => _u32[i * 21 + 14];
 
   /// The pixels, whose row layout is not established.
-  LwSpan get pixels => _r.$1.pixels(_r.$2);
+  LwSpan pixels(int i) => LwSpan(_u32[i * 21 + 15] << _wordBits | _u32[i * 21 + 16]);
 
   /// LW_ICON_PICTURE_MASKED: what follows the pixels, not read.
-  LwSpan get mask => _r.$1.mask(_r.$2);
+  LwSpan mask(int i) => LwSpan(_u32[i * 21 + 17] << _wordBits | _u32[i * 21 + 18]);
 
   /// LW_ICON_PICTURE_OTHER: the whole picture, not read.
-  LwSpan get picture => _r.$1.picture(_r.$2);
+  LwSpan picture(int i) => LwSpan(_u32[i * 21 + 19] << _wordBits | _u32[i * 21 + 20]);
 }
 
 /// Rows of [LwIconLayerRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -8990,134 +8125,91 @@ final class LwPrintRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.prints;
-  LwPrint operator [](int i) => LwPrint._((this, i));
-  Iterable<LwPrint> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 26];
-  int zero0(int i) => _u32[i * 26 + 1];
-  int unknown4(int i) => _u32[i * 26 + 2];
-  int zero16(int i) => _u32[i * 26 + 3];
-  int zero24(int i) => _u32[i * 26 + 4];
-  double pixelsPerPoint(int i) => _f32[i * 26 + 5];
-  double marginTop(int i) => _f32[i * 26 + 6];
-  double marginLeft(int i) => _f32[i * 26 + 7];
-  double marginBottom(int i) => _f32[i * 26 + 8];
-  double marginRight(int i) => _f32[i * 26 + 9];
-  double half116(int i) => _f32[i * 26 + 10];
-  int printableHeightPixels(int i) => _u16[i * 52 + 22];
-  int printableWidthPixels(int i) => _u16[i * 52 + 23];
-  int printableHeightPoints(int i) => _u16[i * 52 + 24];
-  int printableWidthPoints(int i) => _u16[i * 52 + 25];
-  int printableHeightPointsAgain(int i) => _u16[i * 52 + 26];
-  int printableWidthPointsAgain(int i) => _u16[i * 52 + 27];
-  int unknown8(int i) => _u32[i * 26 + 14];
-  int unknown12(int i) => _u32[i * 26 + 15];
-  int unknown36(int i) => _u32[i * 26 + 16];
-  int unknown40(int i) => _u32[i * 26 + 17];
-  int unknown44(int i) => _u32[i * 26 + 18];
-  int unknown76(int i) => _u32[i * 26 + 19];
-  int unknown80(int i) => _u32[i * 26 + 20];
-  int unknown84(int i) => _u32[i * 26 + 21];
-  int unknown88(int i) => _u32[i * 26 + 22];
-  int unknown108(int i) => _u32[i * 26 + 23];
-  int extraFirst(int i) => _u32[i * 26 + 24];
-  int extraCount(int i) => _u32[i * 26 + 25];
-}
-
-/// One row of [LwPrintRows].
-extension type const LwPrint._((LwPrintRows, int) _r) {
-  LwPrintRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 26];
 
   /// Zero in the usual record.
-  int get zero0 => _r.$1.zero0(_r.$2);
+  int zero0(int i) => _u32[i * 26 + 1];
 
   /// Role not known: 1, or 0x01000000 in some records.
-  int get unknown4 => _r.$1.unknown4(_r.$2);
+  int unknown4(int i) => _u32[i * 26 + 2];
 
   /// Zero in the usual record.
-  int get zero16 => _r.$1.zero16(_r.$2);
+  int zero16(int i) => _u32[i * 26 + 3];
 
   /// Zero in the usual record.
-  int get zero24 => _r.$1.zero24(_r.$2);
+  int zero24(int i) => _u32[i * 26 + 4];
 
   /// A float, as the field holds its bits.
-  double get pixelsPerPoint => _r.$1.pixelsPerPoint(_r.$2);
+  double pixelsPerPoint(int i) => _f32[i * 26 + 5];
 
   /// A float, as the field holds its bits.
-  double get marginTop => _r.$1.marginTop(_r.$2);
+  double marginTop(int i) => _f32[i * 26 + 6];
 
   /// A float, as the field holds its bits.
-  double get marginLeft => _r.$1.marginLeft(_r.$2);
+  double marginLeft(int i) => _f32[i * 26 + 7];
 
   /// A float, as the field holds its bits.
-  double get marginBottom => _r.$1.marginBottom(_r.$2);
+  double marginBottom(int i) => _f32[i * 26 + 8];
 
   /// A float, as the field holds its bits.
-  double get marginRight => _r.$1.marginRight(_r.$2);
+  double marginRight(int i) => _f32[i * 26 + 9];
 
   /// A float, as the field holds its bits.
-  double get half116 => _r.$1.half116(_r.$2);
+  double half116(int i) => _f32[i * 26 + 10];
 
   /// Printable area.
-  int get printableHeightPixels => _r.$1.printableHeightPixels(_r.$2);
+  int printableHeightPixels(int i) => _u16[i * 52 + 22];
 
   /// Printable area.
-  int get printableWidthPixels => _r.$1.printableWidthPixels(_r.$2);
+  int printableWidthPixels(int i) => _u16[i * 52 + 23];
 
   /// Printable area.
-  int get printableHeightPoints => _r.$1.printableHeightPoints(_r.$2);
+  int printableHeightPoints(int i) => _u16[i * 52 + 24];
 
   /// Printable area.
-  int get printableWidthPoints => _r.$1.printableWidthPoints(_r.$2);
+  int printableWidthPoints(int i) => _u16[i * 52 + 25];
 
   /// Printable area.
-  int get printableHeightPointsAgain => _r.$1.printableHeightPointsAgain(_r.$2);
+  int printableHeightPointsAgain(int i) => _u16[i * 52 + 26];
 
   /// Printable area.
-  int get printableWidthPointsAgain => _r.$1.printableWidthPointsAgain(_r.$2);
+  int printableWidthPointsAgain(int i) => _u16[i * 52 + 27];
 
   /// Role not known.
-  int get unknown8 => _r.$1.unknown8(_r.$2);
+  int unknown8(int i) => _u32[i * 26 + 14];
 
   /// Role not known.
-  int get unknown12 => _r.$1.unknown12(_r.$2);
+  int unknown12(int i) => _u32[i * 26 + 15];
 
   /// Role not known.
-  int get unknown36 => _r.$1.unknown36(_r.$2);
+  int unknown36(int i) => _u32[i * 26 + 16];
 
   /// Role not known; big-endian in the file.
-  int get unknown40 => _r.$1.unknown40(_r.$2);
+  int unknown40(int i) => _u32[i * 26 + 17];
 
   /// Role not known; big-endian in the file.
-  int get unknown44 => _r.$1.unknown44(_r.$2);
+  int unknown44(int i) => _u32[i * 26 + 18];
 
   /// Role not known.
-  int get unknown76 => _r.$1.unknown76(_r.$2);
+  int unknown76(int i) => _u32[i * 26 + 19];
 
   /// Role not known.
-  int get unknown80 => _r.$1.unknown80(_r.$2);
+  int unknown80(int i) => _u32[i * 26 + 20];
 
   /// Role not known.
-  int get unknown84 => _r.$1.unknown84(_r.$2);
+  int unknown84(int i) => _u32[i * 26 + 21];
 
   /// Role not known.
-  int get unknown88 => _r.$1.unknown88(_r.$2);
+  int unknown88(int i) => _u32[i * 26 + 22];
 
   /// Role not known.
-  int get unknown108 => _r.$1.unknown108(_r.$2);
+  int unknown108(int i) => _u32[i * 26 + 23];
 
   /// Words after the record. Rows of [LwWordRows].
-  int get extraFirst => _r.$1.extraFirst(_r.$2);
-  int get extraCount => _r.$1.extraCount(_r.$2);
-  LwWord extraAt(int i) => _r.$1.document!.words[extraFirst + i];
-  Iterable<LwWord> get extra => Iterable.generate(extraCount, extraAt);
+  int extraFirst(int i) => _u32[i * 26 + 24];
+  int extraCount(int i) => _u32[i * 26 + 25];
 }
 
 /// Rows of [LwPrintRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -9173,118 +8265,79 @@ final class LwMetafileRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.metafiles;
-  LwMetafile operator [](int i) => LwMetafile._((this, i));
-  Iterable<LwMetafile> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 26];
-  int boundsLeft(int i) => _i32[i * 26 + 1];
-  int boundsTop(int i) => _i32[i * 26 + 2];
-  int boundsRight(int i) => _i32[i * 26 + 3];
-  int boundsBottom(int i) => _i32[i * 26 + 4];
-  int frameLeft(int i) => _i32[i * 26 + 5];
-  int frameTop(int i) => _i32[i * 26 + 6];
-  int frameRight(int i) => _i32[i * 26 + 7];
-  int frameBottom(int i) => _i32[i * 26 + 8];
-  int version(int i) => _u32[i * 26 + 9];
-  int fileBytes(int i) => _u32[i * 26 + 10];
-  int recordCount(int i) => _u32[i * 26 + 11];
-  int handleCount(int i) => _u16[i * 52 + 24];
-  int reserved(int i) => _u16[i * 52 + 25];
-  int descriptionLength(int i) => _u32[i * 26 + 13];
-  int descriptionOffset(int i) => _u32[i * 26 + 14];
-  int paletteEntries(int i) => _u32[i * 26 + 15];
-  int deviceWidth(int i) => _u32[i * 26 + 16];
-  int deviceHeight(int i) => _u32[i * 26 + 17];
-  int deviceWidthMm(int i) => _u32[i * 26 + 18];
-  int deviceHeightMm(int i) => _u32[i * 26 + 19];
-  LwSpan headerRest(int i) => LwSpan(_u32[i * 26 + 20] << _wordBits | _u32[i * 26 + 21]);
-  int recordsFirst(int i) => _u32[i * 26 + 22];
-  int recordsCount(int i) => _u32[i * 26 + 23];
-  LwSpan rest(int i) => LwSpan(_u32[i * 26 + 24] << _wordBits | _u32[i * 26 + 25]);
-}
-
-/// One row of [LwMetafileRows].
-extension type const LwMetafile._((LwMetafileRows, int) _r) {
-  LwMetafileRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 26];
 
   /// Device units.
-  int get boundsLeft => _r.$1.boundsLeft(_r.$2);
+  int boundsLeft(int i) => _i32[i * 26 + 1];
 
   /// Device units.
-  int get boundsTop => _r.$1.boundsTop(_r.$2);
+  int boundsTop(int i) => _i32[i * 26 + 2];
 
   /// Device units.
-  int get boundsRight => _r.$1.boundsRight(_r.$2);
+  int boundsRight(int i) => _i32[i * 26 + 3];
 
   /// Device units.
-  int get boundsBottom => _r.$1.boundsBottom(_r.$2);
+  int boundsBottom(int i) => _i32[i * 26 + 4];
 
   /// 0.01 mm.
-  int get frameLeft => _r.$1.frameLeft(_r.$2);
+  int frameLeft(int i) => _i32[i * 26 + 5];
 
   /// 0.01 mm.
-  int get frameTop => _r.$1.frameTop(_r.$2);
+  int frameTop(int i) => _i32[i * 26 + 6];
 
   /// 0.01 mm.
-  int get frameRight => _r.$1.frameRight(_r.$2);
+  int frameRight(int i) => _i32[i * 26 + 7];
 
   /// 0.01 mm.
-  int get frameBottom => _r.$1.frameBottom(_r.$2);
+  int frameBottom(int i) => _i32[i * 26 + 8];
 
   /// Version.
-  int get version => _r.$1.version(_r.$2);
+  int version(int i) => _u32[i * 26 + 9];
 
   /// Stated size.
-  int get fileBytes => _r.$1.fileBytes(_r.$2);
+  int fileBytes(int i) => _u32[i * 26 + 10];
 
   /// Stated record count.
-  int get recordCount => _r.$1.recordCount(_r.$2);
+  int recordCount(int i) => _u32[i * 26 + 11];
 
   /// Handles.
-  int get handleCount => _r.$1.handleCount(_r.$2);
+  int handleCount(int i) => _u16[i * 52 + 24];
 
   /// Zero.
-  int get reserved => _r.$1.reserved(_r.$2);
+  int reserved(int i) => _u16[i * 52 + 25];
 
   /// Description length.
-  int get descriptionLength => _r.$1.descriptionLength(_r.$2);
+  int descriptionLength(int i) => _u32[i * 26 + 13];
 
   /// Description offset.
-  int get descriptionOffset => _r.$1.descriptionOffset(_r.$2);
+  int descriptionOffset(int i) => _u32[i * 26 + 14];
 
   /// Palette entries.
-  int get paletteEntries => _r.$1.paletteEntries(_r.$2);
+  int paletteEntries(int i) => _u32[i * 26 + 15];
 
   /// Device width.
-  int get deviceWidth => _r.$1.deviceWidth(_r.$2);
+  int deviceWidth(int i) => _u32[i * 26 + 16];
 
   /// Device height.
-  int get deviceHeight => _r.$1.deviceHeight(_r.$2);
+  int deviceHeight(int i) => _u32[i * 26 + 17];
 
   /// Device width in mm.
-  int get deviceWidthMm => _r.$1.deviceWidthMm(_r.$2);
+  int deviceWidthMm(int i) => _u32[i * 26 + 18];
 
   /// Device height in mm.
-  int get deviceHeightMm => _r.$1.deviceHeightMm(_r.$2);
+  int deviceHeightMm(int i) => _u32[i * 26 + 19];
 
   /// Rest of the header.
-  LwSpan get headerRest => _r.$1.headerRest(_r.$2);
+  LwSpan headerRest(int i) => LwSpan(_u32[i * 26 + 20] << _wordBits | _u32[i * 26 + 21]);
 
   /// Its records. Rows of [LwMetafileRecordRows].
-  int get recordsFirst => _r.$1.recordsFirst(_r.$2);
-  int get recordsCount => _r.$1.recordsCount(_r.$2);
-  LwMetafileRecord recordsAt(int i) => _r.$1.document!.metafileRecords[recordsFirst + i];
-  Iterable<LwMetafileRecord> get records => Iterable.generate(recordsCount, recordsAt);
+  int recordsFirst(int i) => _u32[i * 26 + 22];
+  int recordsCount(int i) => _u32[i * 26 + 23];
 
   /// What follows the end record.
-  LwSpan get rest => _r.$1.rest(_r.$2);
+  LwSpan rest(int i) => LwSpan(_u32[i * 26 + 24] << _wordBits | _u32[i * 26 + 25]);
 }
 
 /// Rows of [LwMetafileRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -9339,42 +8392,25 @@ final class LwMetafileRecordRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.metafileRecords;
-  LwMetafileRecord operator [](int i) => LwMetafileRecord._((this, i));
-  Iterable<LwMetafileRecord> get rows => Iterable.generate(length, (i) => this[i]);
-  int type(int i) => _u32[i * 11];
-  LwSpan parameters(int i) => LwSpan(_u32[i * 11 + 1] << _wordBits | _u32[i * 11 + 2]);
-  int wordsFirst(int i) => _u32[i * 11 + 3];
-  int wordsCount(int i) => _u32[i * 11 + 4];
-  LwSpan bitmapInfo(int i) => LwSpan(_u32[i * 11 + 5] << _wordBits | _u32[i * 11 + 6]);
-  LwSpan bits(int i) => LwSpan(_u32[i * 11 + 7] << _wordBits | _u32[i * 11 + 8]);
-  LwSpan windowsMetafile(int i) => LwSpan(_u32[i * 11 + 9] << _wordBits | _u32[i * 11 + 10]);
-}
-
-/// One row of [LwMetafileRecordRows].
-extension type const LwMetafileRecord._((LwMetafileRecordRows, int) _r) {
-  LwMetafileRecordRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// Record type.
-  int get type => _r.$1.type(_r.$2);
+  int type(int i) => _u32[i * 11];
 
   /// The parameters not read.
-  LwSpan get parameters => _r.$1.parameters(_r.$2);
+  LwSpan parameters(int i) => LwSpan(_u32[i * 11 + 1] << _wordBits | _u32[i * 11 + 2]);
 
   /// The fixed fields of a bitmap record or a public comment record, or all of a record read as words. Rows of [LwWordRows].
-  int get wordsFirst => _r.$1.wordsFirst(_r.$2);
-  int get wordsCount => _r.$1.wordsCount(_r.$2);
-  LwWord wordsAt(int i) => _r.$1.document!.words[wordsFirst + i];
-  Iterable<LwWord> get words => Iterable.generate(wordsCount, wordsAt);
+  int wordsFirst(int i) => _u32[i * 11 + 3];
+  int wordsCount(int i) => _u32[i * 11 + 4];
 
   /// The DIB header and colour table of a bitmap record, not read.
-  LwSpan get bitmapInfo => _r.$1.bitmapInfo(_r.$2);
+  LwSpan bitmapInfo(int i) => LwSpan(_u32[i * 11 + 5] << _wordBits | _u32[i * 11 + 6]);
 
   /// The DIB pixels of a bitmap record, not read.
-  LwSpan get bits => _r.$1.bits(_r.$2);
+  LwSpan bits(int i) => LwSpan(_u32[i * 11 + 7] << _wordBits | _u32[i * 11 + 8]);
 
   /// The Windows metafile of a public comment record, not read.
-  LwSpan get windowsMetafile => _r.$1.windowsMetafile(_r.$2);
+  LwSpan windowsMetafile(int i) => LwSpan(_u32[i * 11 + 9] << _wordBits | _u32[i * 11 + 10]);
 }
 
 /// Rows of [LwMetafileRecordRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -9421,110 +8457,73 @@ final class LwTextRecordRows extends LwRows {
   final Int16List _i16;
   @override
   LwTable get tableId => LwTable.textRecords;
-  LwTextRecord operator [](int i) => LwTextRecord._((this, i));
-  Iterable<LwTextRecord> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 21];
-  int unknown8(int i) => _u32[i * 21 + 1];
-  int background(int i) => _u32[i * 21 + 2];
-  int zero36(int i) => _u32[i * 21 + 3];
-  int top(int i) => _i16[i * 42 + 8];
-  int left(int i) => _i16[i * 42 + 9];
-  int bottom(int i) => _i16[i * 42 + 10];
-  int right(int i) => _i16[i * 42 + 11];
-  int unknown0(int i) => _u32[i * 21 + 6];
-  int unknown4(int i) => _u32[i * 21 + 7];
-  int unknown20(int i) => _u32[i * 21 + 8];
-  int unknown24(int i) => _u32[i * 21 + 9];
-  int unknown28(int i) => _u32[i * 21 + 10];
-  int unknown32(int i) => _u32[i * 21 + 11];
-  int unknown44(int i) => _u32[i * 21 + 12];
-  int unknown48(int i) => _u32[i * 21 + 13];
-  int unknown52(int i) => _u32[i * 21 + 14];
-  int unknown56(int i) => _u32[i * 21 + 15];
-  int unknown60(int i) => _u32[i * 21 + 16];
-  int unknown64(int i) => _u32[i * 21 + 17];
-  int unknown68(int i) => _u32[i * 21 + 18];
-  int runsFirst(int i) => _u32[i * 21 + 19];
-  int runsCount(int i) => _u32[i * 21 + 20];
-}
-
-/// One row of [LwTextRecordRows].
-extension type const LwTextRecord._((LwTextRecordRows, int) _r) {
-  LwTextRecordRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 21];
 
   /// Role not known.
-  int get unknown8 => _r.$1.unknown8(_r.$2);
+  int unknown8(int i) => _u32[i * 21 + 1];
 
   /// 0x00RRGGBB.
-  int get background => _r.$1.background(_r.$2);
+  int background(int i) => _u32[i * 21 + 2];
 
   /// Zero in the usual record.
-  int get zero36 => _r.$1.zero36(_r.$2);
+  int zero36(int i) => _u32[i * 21 + 3];
 
   /// Rectangle.
-  int get top => _r.$1.top(_r.$2);
+  int top(int i) => _i16[i * 42 + 8];
 
   /// Rectangle.
-  int get left => _r.$1.left(_r.$2);
+  int left(int i) => _i16[i * 42 + 9];
 
   /// Rectangle.
-  int get bottom => _r.$1.bottom(_r.$2);
+  int bottom(int i) => _i16[i * 42 + 10];
 
   /// Rectangle.
-  int get right => _r.$1.right(_r.$2);
+  int right(int i) => _i16[i * 42 + 11];
 
   /// The word at offset 0, role not known.
-  int get unknown0 => _r.$1.unknown0(_r.$2);
+  int unknown0(int i) => _u32[i * 21 + 6];
 
   /// The word at offset 4, role not known.
-  int get unknown4 => _r.$1.unknown4(_r.$2);
+  int unknown4(int i) => _u32[i * 21 + 7];
 
   /// The word at offset 20, role not known.
-  int get unknown20 => _r.$1.unknown20(_r.$2);
+  int unknown20(int i) => _u32[i * 21 + 8];
 
   /// The word at offset 24, role not known.
-  int get unknown24 => _r.$1.unknown24(_r.$2);
+  int unknown24(int i) => _u32[i * 21 + 9];
 
   /// The word at offset 28, role not known.
-  int get unknown28 => _r.$1.unknown28(_r.$2);
+  int unknown28(int i) => _u32[i * 21 + 10];
 
   /// The word at offset 32, role not known.
-  int get unknown32 => _r.$1.unknown32(_r.$2);
+  int unknown32(int i) => _u32[i * 21 + 11];
 
   /// The word at offset 44, role not known.
-  int get unknown44 => _r.$1.unknown44(_r.$2);
+  int unknown44(int i) => _u32[i * 21 + 12];
 
   /// The word at offset 48, role not known.
-  int get unknown48 => _r.$1.unknown48(_r.$2);
+  int unknown48(int i) => _u32[i * 21 + 13];
 
   /// The word at offset 52, role not known.
-  int get unknown52 => _r.$1.unknown52(_r.$2);
+  int unknown52(int i) => _u32[i * 21 + 14];
 
   /// The word at offset 56, role not known.
-  int get unknown56 => _r.$1.unknown56(_r.$2);
+  int unknown56(int i) => _u32[i * 21 + 15];
 
   /// The word at offset 60, role not known.
-  int get unknown60 => _r.$1.unknown60(_r.$2);
+  int unknown60(int i) => _u32[i * 21 + 16];
 
   /// The word at offset 64, role not known.
-  int get unknown64 => _r.$1.unknown64(_r.$2);
+  int unknown64(int i) => _u32[i * 21 + 17];
 
   /// The word at offset 68, role not known.
-  int get unknown68 => _r.$1.unknown68(_r.$2);
+  int unknown68(int i) => _u32[i * 21 + 18];
 
   /// Its runs. Rows of [LwTextRows].
-  int get runsFirst => _r.$1.runsFirst(_r.$2);
-  int get runsCount => _r.$1.runsCount(_r.$2);
-  LwText runsAt(int i) => _r.$1.document!.texts[runsFirst + i];
-  Iterable<LwText> get runs => Iterable.generate(runsCount, runsAt);
+  int runsFirst(int i) => _u32[i * 21 + 19];
+  int runsCount(int i) => _u32[i * 21 + 20];
 }
 
 /// Rows of [LwTextRecordRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -9570,42 +8569,20 @@ final class LwCHeapRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.cHeaps;
-  LwCHeap operator [](int i) => LwCHeap._((this, i));
-  Iterable<LwCHeap> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 7];
-  int recordsFirst(int i) => _u32[i * 7 + 1];
-  int recordsCount(int i) => _u32[i * 7 + 2];
-  LwSpan tail(int i) => LwSpan(_u32[i * 7 + 3] << _wordBits | _u32[i * 7 + 4]);
-  int valuesFirst(int i) => _u32[i * 7 + 5];
-  int valuesCount(int i) => _u32[i * 7 + 6];
-}
-
-/// One row of [LwCHeapRows].
-extension type const LwCHeap._((LwCHeapRows, int) _r) {
-  LwCHeapRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 7];
 
   /// The records of the stream. Rows of [LwRecordRows].
-  int get recordsFirst => _r.$1.recordsFirst(_r.$2);
-  int get recordsCount => _r.$1.recordsCount(_r.$2);
-  LwRecord recordsAt(int i) => _r.$1.document!.records[recordsFirst + i];
-  Iterable<LwRecord> get records => Iterable.generate(recordsCount, recordsAt);
+  int recordsFirst(int i) => _u32[i * 7 + 1];
+  int recordsCount(int i) => _u32[i * 7 + 2];
 
   /// What follows the last record of the stream that could be framed.
-  LwSpan get tail => _r.$1.tail(_r.$2);
+  LwSpan tail(int i) => LwSpan(_u32[i * 7 + 3] << _wordBits | _u32[i * 7 + 4]);
 
   /// The values of the table, in order. Rows of [LwWordRows].
-  int get valuesFirst => _r.$1.valuesFirst(_r.$2);
-  int get valuesCount => _r.$1.valuesCount(_r.$2);
-  LwWord valuesAt(int i) => _r.$1.document!.words[valuesFirst + i];
-  Iterable<LwWord> get values => Iterable.generate(valuesCount, valuesAt);
+  int valuesFirst(int i) => _u32[i * 7 + 5];
+  int valuesCount(int i) => _u32[i * 7 + 6];
 }
 
 /// Rows of [LwCHeapRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -9638,46 +8615,25 @@ final class LwDirectoryRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.directories;
-  LwDirectory operator [](int i) => LwDirectory._((this, i));
-  Iterable<LwDirectory> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 7];
-  int unknown0(int i) => _u32[i * 7 + 1];
-  int version(int i) => _u32[i * 7 + 2];
-  int unknown12(int i) => _u32[i * 7 + 3];
-  int unknown16(int i) => _u32[i * 7 + 4];
-  int entriesFirst(int i) => _u32[i * 7 + 5];
-  int entriesCount(int i) => _u32[i * 7 + 6];
-}
-
-/// One row of [LwDirectoryRows].
-extension type const LwDirectory._((LwDirectoryRows, int) _r) {
-  LwDirectoryRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 7];
 
   /// The word at offset 0, role not known.
-  int get unknown0 => _r.$1.unknown0(_r.$2);
+  int unknown0(int i) => _u32[i * 7 + 1];
 
   /// The format.
-  int get version => _r.$1.version(_r.$2);
+  int version(int i) => _u32[i * 7 + 2];
 
   /// The word at offset 12, role not known.
-  int get unknown12 => _r.$1.unknown12(_r.$2);
+  int unknown12(int i) => _u32[i * 7 + 3];
 
   /// The word at offset 16, role not known.
-  int get unknown16 => _r.$1.unknown16(_r.$2);
+  int unknown16(int i) => _u32[i * 7 + 4];
 
   /// Its entries. Rows of [LwDirectoryEntryRows].
-  int get entriesFirst => _r.$1.entriesFirst(_r.$2);
-  int get entriesCount => _r.$1.entriesCount(_r.$2);
-  LwDirectoryEntry entriesAt(int i) => _r.$1.document!.directoryEntries[entriesFirst + i];
-  Iterable<LwDirectoryEntry> get entries => Iterable.generate(entriesCount, entriesAt);
+  int entriesFirst(int i) => _u32[i * 7 + 5];
+  int entriesCount(int i) => _u32[i * 7 + 6];
 }
 
 /// Rows of [LwDirectoryRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -9707,51 +8663,33 @@ final class LwDirectoryEntryRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.directoryEntries;
-  LwDirectoryEntry operator [](int i) => LwDirectoryEntry._((this, i));
-  Iterable<LwDirectoryEntry> get rows => Iterable.generate(length, (i) => this[i]);
-  int id(int i) => _u32[i * 10];
-  int kind(int i) => _u32[i * 10 + 1];
-  int version(int i) => _u32[i * 10 + 2];
-  int unknown12(int i) => _u32[i * 10 + 3];
-  int unknown16(int i) => _u32[i * 10 + 4];
-  int unknown20(int i) => _u32[i * 10 + 5];
-  int unknown24(int i) => _u32[i * 10 + 6];
-  int unknown28(int i) => _u32[i * 10 + 7];
-  LwSpan name(int i) => LwSpan(_u32[i * 10 + 8] << _wordBits | _u32[i * 10 + 9]);
-}
-
-/// One row of [LwDirectoryEntryRows].
-extension type const LwDirectoryEntry._((LwDirectoryEntryRows, int) _r) {
-  LwDirectoryEntryRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The id of the UCRF section of the member.
-  int get id => _r.$1.id(_r.$2);
+  int id(int i) => _u32[i * 10];
 
   /// The member's kind.
-  int get kind => _r.$1.kind(_r.$2);
+  int kind(int i) => _u32[i * 10 + 1];
 
   /// A version as lw_version.version.
-  int get version => _r.$1.version(_r.$2);
+  int version(int i) => _u32[i * 10 + 2];
 
   /// The word at offset 12, role not known.
-  int get unknown12 => _r.$1.unknown12(_r.$2);
+  int unknown12(int i) => _u32[i * 10 + 3];
 
   /// The word at offset 16, role not known.
-  int get unknown16 => _r.$1.unknown16(_r.$2);
+  int unknown16(int i) => _u32[i * 10 + 4];
 
   /// The word at offset 20, role not known.
-  int get unknown20 => _r.$1.unknown20(_r.$2);
+  int unknown20(int i) => _u32[i * 10 + 5];
 
   /// The word at offset 24, role not known.
-  int get unknown24 => _r.$1.unknown24(_r.$2);
+  int unknown24(int i) => _u32[i * 10 + 6];
 
   /// The word at offset 28, role not known.
-  int get unknown28 => _r.$1.unknown28(_r.$2);
+  int unknown28(int i) => _u32[i * 10 + 7];
 
   /// Platform code page: the member's name.
-  LwSpan get name => _r.$1.name(_r.$2);
-  String get nameText => _r.$1.document!.text(_r.$1.name(_r.$2));
+  LwSpan name(int i) => LwSpan(_u32[i * 10 + 8] << _wordBits | _u32[i * 10 + 9]);
 }
 
 /// Rows of [LwDirectoryEntryRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -9786,30 +8724,15 @@ final class LwFaultRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.faults;
-  LwFault operator [](int i) => LwFault._((this, i));
-  Iterable<LwFault> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 3];
-  int at(int i) => _u32[i * 3 + 1];
-  int reason(int i) => _u32[i * 3 + 2];
-}
-
-/// One row of [LwFaultRows].
-extension type const LwFault._((LwFaultRows, int) _r) {
-  LwFaultRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section that could not be decoded. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 3];
 
   /// Offset in the section's inflated body: as lw_fault_reason says, else 0.
-  int get at => _r.$1.at(_r.$2);
+  int at(int i) => _u32[i * 3 + 1];
 
   /// Values: [LwFaultReason].
-  LwFaultReason get reason => LwFaultReason.values[_r.$1.reason(_r.$2)];
+  LwFaultReason reason(int i) => LwFaultReason.values[_u32[i * 3 + 2]];
 }
 
 /// The objects the heap records describe, as a tree.
@@ -9827,127 +8750,77 @@ final class LwObjectRows extends LwRows {
   final Int32List _i32;
   @override
   LwTable get tableId => LwTable.objects;
-  LwObject operator [](int i) => LwObject._((this, i));
-  Iterable<LwObject> get rows => Iterable.generate(length, (i) => this[i]);
+
+  /// The object id.
   int oid(int i) => _u32[i * 19];
+
+  /// The record that opens it. Rows of [LwRecordRows].
   int record(int i) => _u32[i * 19 + 1];
+
+  /// Its parent, or LW_NONE at the root. Rows of [LwObjectRows].
   int parent(int i) => _u32[i * 19 + 2];
+
+  /// One past its last descendant.
   int end(int i) => _u32[i * 19 + 3];
+
+  /// Its class. A key of [LwClassRows].
   int classCode(int i) => _u16[i * 38 + 8];
-  int heap(int i) => _u8[i * 76 + 18];
-  int role(int i) => _u8[i * 76 + 19];
-  int flags(int i) => _u32[i * 19 + 5];
+  LwDiagramClass? diagramClass(int i) => heap(i) == LwHeapKind.diagram ? LwDiagramClass.of(classCode(i)) : null;
+  LwPanelClass? panelClass(int i) => heap(i) == LwHeapKind.panel ? LwPanelClass.of(classCode(i)) : null;
+
+  /// Values: [LwHeapKind].
+  LwHeapKind heap(int i) => LwHeapKind.values[_u8[i * 76 + 18]];
+
+  /// Values: [LwClassRole].
+  LwClassRole role(int i) => LwClassRole.values[_u8[i * 76 + 19]];
+
+  /// Its objFlags attribute; lw_object_flags names the bits whose meaning is known. Values: [LwObjectFlags].
+  LwObjectFlags flags(int i) => LwObjectFlags(_u32[i * 19 + 5]);
+
+  /// Left edge.
   int left(int i) => _i32[i * 19 + 6];
+
+  /// Top edge.
   int top(int i) => _i32[i * 19 + 7];
+
+  /// Right edge.
   int right(int i) => _i32[i * 19 + 8];
+
+  /// Bottom edge.
   int bottom(int i) => _i32[i * 19 + 9];
+
+  /// 1 when the file records bounds for it; they may be empty, as a wire's are.
   bool hasBounds(int i) => _u16[i * 38 + 20] != 0;
+
+  /// The kind of data it holds or shows: a key of LW_T_TYPE_CODE when carries_basis says how it is known, else 0.
   int carries(int i) => _u8[i * 76 + 42];
-  int carriesBasis(int i) => _u8[i * 76 + 43];
+
+  /// How `carries` is known. Values: [LwCarriesBasis].
+  LwCarriesBasis carriesBasis(int i) => LwCarriesBasis.values[_u8[i * 76 + 43]];
+
+  /// How many objects enclose it.
   int depth(int i) => _u32[i * 19 + 11];
+
+  /// Text as the file holds it, in the code page of the machine that saved it: the text of its own text record (opcode 0x22), as a label object holds, else, for a node, its label child's; empty when none.
   LwSpan label(int i) => LwSpan(_u32[i * 19 + 12] << _wordBits | _u32[i * 19 + 13]);
+
+  /// Its type, or LW_NONE. Rows of [LwTypeRows].
   int type(int i) => _u32[i * 19 + 14];
+
+  /// 0x00RRGGBB or LW_NONE.
   int background(int i) => _u32[i * 19 + 15];
+
+  /// 0x00RRGGBB or LW_NONE: the fgColor attribute (0x6f), not the colour of a label's text, which is lw_text_run.color.
   int foreground(int i) => _u32[i * 19 + 16];
+
+  /// 0x00RRGGBB or LW_NONE.
   int content(int i) => _u32[i * 19 + 17];
+
+  /// 0x00RRGGBB or LW_NONE.
   int chrome(int i) => _u32[i * 19 + 18];
 
   /// The row of this key, or null.
-  LwObject? find(int oid) => switch (_find((oid & 0xffffffff) << 0)) {
-    final i? => this[i],
-    null => null,
-  };
-}
-
-/// One row of [LwObjectRows].
-extension type const LwObject._((LwObjectRows, int) _r) {
-  LwObjectRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
-
-  /// The object id.
-  int get oid => _r.$1.oid(_r.$2);
-
-  /// The record that opens it. Rows of [LwRecordRows].
-  int get record => _r.$1.record(_r.$2);
-  LwRecord? get recordRow {
-    final at = _r.$1.record(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.records[at];
-  }
-
-  /// Its parent, or LW_NONE at the root. Rows of [LwObjectRows].
-  int get parent => _r.$1.parent(_r.$2);
-  LwObject? get parentRow {
-    final at = _r.$1.parent(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
-
-  /// One past its last descendant.
-  int get end => _r.$1.end(_r.$2);
-
-  /// Its class. A key of [LwClassRows].
-  int get classCode => _r.$1.classCode(_r.$2);
-  LwDiagramClass? get diagramClass =>
-      _r.$1.heap(_r.$2) == LwHeapKind.diagram.value ? LwDiagramClass.of(_r.$1.classCode(_r.$2)) : null;
-  LwPanelClass? get panelClass =>
-      _r.$1.heap(_r.$2) == LwHeapKind.panel.value ? LwPanelClass.of(_r.$1.classCode(_r.$2)) : null;
-
-  /// Values: [LwHeapKind].
-  LwHeapKind get heap => LwHeapKind.values[_r.$1.heap(_r.$2)];
-
-  /// Values: [LwClassRole].
-  LwClassRole get role => LwClassRole.values[_r.$1.role(_r.$2)];
-
-  /// Its objFlags attribute; lw_object_flags names the bits whose meaning is known. Values: [LwObjectFlags].
-  LwObjectFlags get flags => LwObjectFlags(_r.$1.flags(_r.$2));
-
-  /// Left edge.
-  int get left => _r.$1.left(_r.$2);
-
-  /// Top edge.
-  int get top => _r.$1.top(_r.$2);
-
-  /// Right edge.
-  int get right => _r.$1.right(_r.$2);
-
-  /// Bottom edge.
-  int get bottom => _r.$1.bottom(_r.$2);
-
-  /// 1 when the file records bounds for it; they may be empty, as a wire's are.
-  bool get hasBounds => _r.$1.hasBounds(_r.$2);
-
-  /// The kind of data it holds or shows: a key of LW_T_TYPE_CODE when carries_basis says how it is known, else 0.
-  int? get carries => _r.$1.carriesBasis(_r.$2) == 1 || _r.$1.carriesBasis(_r.$2) == 2 || _r.$1.carriesBasis(_r.$2) == 3
-      ? _r.$1.carries(_r.$2)
-      : null;
-
-  /// How `carries` is known. Values: [LwCarriesBasis].
-  LwCarriesBasis get carriesBasis => LwCarriesBasis.values[_r.$1.carriesBasis(_r.$2)];
-
-  /// How many objects enclose it.
-  int get depth => _r.$1.depth(_r.$2);
-
-  /// Text as the file holds it, in the code page of the machine that saved it: the text of its own text record (opcode 0x22), as a label object holds, else, for a node, its label child's; empty when none.
-  LwSpan get label => _r.$1.label(_r.$2);
-  String get labelText => _r.$1.document!.text(_r.$1.label(_r.$2));
-
-  /// Its type, or LW_NONE. Rows of [LwTypeRows].
-  int get type => _r.$1.type(_r.$2);
-  LwType? get typeRow {
-    final at = _r.$1.type(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.types[at];
-  }
-
-  /// 0x00RRGGBB or LW_NONE.
-  int get background => _r.$1.background(_r.$2);
-
-  /// 0x00RRGGBB or LW_NONE: the fgColor attribute (0x6f), not the colour of a label's text, which is lw_text_run.color.
-  int get foreground => _r.$1.foreground(_r.$2);
-
-  /// 0x00RRGGBB or LW_NONE.
-  int get content => _r.$1.content(_r.$2);
-
-  /// 0x00RRGGBB or LW_NONE.
-  int get chrome => _r.$1.chrome(_r.$2);
+  int? find(int oid) => _find((oid & 0xffffffff) << 0);
 }
 
 /// Every reference from one object to another.
@@ -9959,46 +8832,21 @@ final class LwReferenceRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.references;
-  LwReference operator [](int i) => LwReference._((this, i));
-  Iterable<LwReference> get rows => Iterable.generate(length, (i) => this[i]);
-  int owner(int i) => _u32[i * 5];
-  int record(int i) => _u32[i * 5 + 1];
-  int targetOid(int i) => _u32[i * 5 + 2];
-  int target(int i) => _u32[i * 5 + 3];
-  int kind(int i) => _u32[i * 5 + 4];
-}
-
-/// One row of [LwReferenceRows].
-extension type const LwReference._((LwReferenceRows, int) _r) {
-  LwReferenceRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The object that refers. Rows of [LwObjectRows].
-  int get owner => _r.$1.owner(_r.$2);
-  LwObject? get ownerRow {
-    final at = _r.$1.owner(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int owner(int i) => _u32[i * 5];
 
   /// The record that refers. Rows of [LwRecordRows].
-  int get record => _r.$1.record(_r.$2);
-  LwRecord? get recordRow {
-    final at = _r.$1.record(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.records[at];
-  }
+  int record(int i) => _u32[i * 5 + 1];
 
   /// The oid it names.
-  int get targetOid => _r.$1.targetOid(_r.$2);
+  int targetOid(int i) => _u32[i * 5 + 2];
 
   /// The object with that oid, or LW_NONE. Rows of [LwObjectRows].
-  int get target => _r.$1.target(_r.$2);
-  LwObject? get targetRow {
-    final at = _r.$1.target(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int target(int i) => _u32[i * 5 + 3];
 
   /// The record's id.
-  int get kind => _r.$1.kind(_r.$2);
+  int kind(int i) => _u32[i * 5 + 4];
 }
 
 /// Where each stored row lies in the emitted file.
@@ -10012,38 +8860,24 @@ final class LwExtentRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.extents;
-  LwExtent operator [](int i) => LwExtent._((this, i));
-  Iterable<LwExtent> get rows => Iterable.generate(length, (i) => this[i]);
+
+  /// The table of the stored row.
   LwTable? table(int i) {
     final t = _u16[i * 8];
     return t < LwTable.values.length ? LwTable.values[t] : null;
   }
 
-  int fieldIndex(int i) => _u16[i * 8 + 1];
-  int row(int i) => _u32[i * 4 + 1];
-  int at(int i) => _u32[i * 4 + 2];
-  int len(int i) => _u32[i * 4 + 3];
-}
-
-/// One row of [LwExtentRows].
-extension type const LwExtent._((LwExtentRows, int) _r) {
-  LwExtentRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
-
-  /// The table of the stored row.
-  LwTable? get table => _r.$1.table(_r.$2);
-
   /// Index into lw_describe(table)->fields, or LW_NO_FIELD for the row as a whole.
-  int get fieldIndex => _r.$1.fieldIndex(_r.$2);
+  int fieldIndex(int i) => _u16[i * 8 + 1];
 
   /// The stored row.
-  int get row => _r.$1.row(_r.$2);
+  int row(int i) => _u32[i * 4 + 1];
 
   /// Where it starts in the inflated emission.
-  int get at => _r.$1.at(_r.$2);
+  int at(int i) => _u32[i * 4 + 2];
 
   /// How many bytes it takes.
-  int get len => _r.$1.len(_r.$2);
+  int len(int i) => _u32[i * 4 + 3];
 }
 
 /// What data flows through on a diagram.
@@ -10055,92 +8889,48 @@ final class LwNodeRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.nodes;
-  LwNode operator [](int i) => LwNode._((this, i));
-  Iterable<LwNode> get rows => Iterable.generate(length, (i) => this[i]);
-  int object(int i) => _u32[i * 17];
-  ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
-  int kind(int i) => _u32[i * 17 + 1];
-  int what(int i) => _u32[i * 17 + 2];
-  int variant(int i) => _u32[i * 17 + 3];
-  int frame(int i) => _u32[i * 17 + 4];
-  int inside(int i) => _u32[i * 17 + 5];
-  int terminalsFirst(int i) => _u32[i * 17 + 6];
-  int terminalsCount(int i) => _u32[i * 17 + 7];
-  int candidates(int i) => _u32[i * 17 + 8];
-  LwSpan text(int i) => LwSpan(_u32[i * 17 + 9] << _wordBits | _u32[i * 17 + 10]);
-  LwSpan path(int i) => LwSpan(_u32[i * 17 + 11] << _wordBits | _u32[i * 17 + 12]);
-  int pathBase(int i) => _u32[i * 17 + 13];
-  int pathPartsFirst(int i) => _u32[i * 17 + 14];
-  int pathPartsCount(int i) => _u32[i * 17 + 15];
-  int diagram(int i) => _u32[i * 17 + 16];
-}
-
-/// One row of [LwNodeRows].
-extension type const LwNode._((LwNodeRows, int) _r) {
-  LwNodeRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The object. Rows of [LwObjectRows].
-  int get object => _r.$1.object(_r.$2);
-  LwObject? get objectRow {
-    final at = _r.$1.object(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int object(int i) => _u32[i * 17];
+  ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
 
   /// Values: [LwNodeKind].
-  LwNodeKind get kind => LwNodeKind.values[_r.$1.kind(_r.$2)];
+  LwNodeKind kind(int i) => LwNodeKind.values[_u32[i * 17 + 1]];
 
   /// By kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL, LW_T_TERMINAL or LW_T_IMAGE; LW_NONE when none.
-  int get what => _r.$1.what(_r.$2);
+  int what(int i) => _u32[i * 17 + 2];
 
   /// By kind: for a primitive, the word that selects which of its forms is drawn, 0 when it has one form; for a border node, lw_border_kind.
-  int get variant => _r.$1.variant(_r.$2);
+  int variant(int i) => _u32[i * 17 + 3];
 
   /// The frame that most closely encloses it; for a node with `inside`, it may be a frame of that node's inner diagram. Rows of [LwFrameRows].
-  int get frame => _r.$1.frame(_r.$2);
-  LwFrame? get frameRow {
-    final at = _r.$1.frame(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.frames[at];
-  }
+  int frame(int i) => _u32[i * 17 + 4];
 
   /// The node whose own inner diagram it is part of, or LW_NONE. Being inside one does not hide a node. Rows of [LwNodeRows].
-  int get inside => _r.$1.inside(_r.$2);
-  LwNode? get insideRow {
-    final at = _r.$1.inside(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.nodes[at];
-  }
+  int inside(int i) => _u32[i * 17 + 5];
 
   /// Its terminals, in the order it holds them. Rows of [LwTerminalRows].
-  int get terminalsFirst => _r.$1.terminalsFirst(_r.$2);
-  int get terminalsCount => _r.$1.terminalsCount(_r.$2);
-  LwTerminal terminalsAt(int i) => _r.$1.document!.terminals[terminalsFirst + i];
-  Iterable<LwTerminal> get terminals => Iterable.generate(terminalsCount, terminalsAt);
+  int terminalsFirst(int i) => _u32[i * 17 + 6];
+  int terminalsCount(int i) => _u32[i * 17 + 7];
 
   /// Sub-VI: how many links of the kind chosen list the call's oids; above 1, what is LW_NONE.
-  int get candidates => _r.$1.candidates(_r.$2);
+  int candidates(int i) => _u32[i * 17 + 8];
 
   /// Foreign call: the symbol called, platform code page.
-  LwSpan get text => _r.$1.text(_r.$2);
-  String get textText => _r.$1.document!.text(_r.$1.text(_r.$2));
+  LwSpan text(int i) => LwSpan(_u32[i * 17 + 9] << _wordBits | _u32[i * 17 + 10]);
 
   /// Foreign call: the library, as a path body.
-  LwSpan get path => _r.$1.path(_r.$2);
+  LwSpan path(int i) => LwSpan(_u32[i * 17 + 11] << _wordBits | _u32[i * 17 + 12]);
 
   /// Of path. Values: [LwPathBase].
-  LwPathBase get pathBase => LwPathBase.values[_r.$1.pathBase(_r.$2)];
+  LwPathBase pathBase(int i) => LwPathBase.values[_u32[i * 17 + 13]];
 
   /// The components of path, outermost first. Rows of [LwDerivedTextRows].
-  int get pathPartsFirst => _r.$1.pathPartsFirst(_r.$2);
-  int get pathPartsCount => _r.$1.pathPartsCount(_r.$2);
-  LwDerivedText pathPartsAt(int i) => _r.$1.document!.derivedTexts[pathPartsFirst + i];
-  Iterable<LwDerivedText> get pathParts => Iterable.generate(pathPartsCount, pathPartsAt);
+  int pathPartsFirst(int i) => _u32[i * 17 + 14];
+  int pathPartsCount(int i) => _u32[i * 17 + 15];
 
   /// The root of the heap it is in. Rows of [LwObjectRows].
-  int get diagram => _r.$1.diagram(_r.$2);
-  LwObject? get diagramRow {
-    final at = _r.$1.diagram(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int diagram(int i) => _u32[i * 17 + 16];
 }
 
 /// Where wires attach.
@@ -10156,136 +8946,73 @@ final class LwTerminalRows extends LwRows {
   final Int32List _i32;
   @override
   LwTable get tableId => LwTable.terminals;
-  LwTerminal operator [](int i) => LwTerminal._((this, i));
-  Iterable<LwTerminal> get rows => Iterable.generate(length, (i) => this[i]);
-  int object(int i) => _u32[i * 20];
-  int node(int i) => _u32[i * 20 + 1];
-  ({int first, int count}) rowsByNode(int value) => _rowsBy(node, value);
-  int index(int i) => _u32[i * 20 + 2];
-  int wire(int i) => _u32[i * 20 + 3];
-  int standsFor(int i) => _u32[i * 20 + 4];
-  int type(int i) => _u32[i * 20 + 5];
-  int direction(int i) => _u8[i * 80 + 24];
-  int role(int i) => _u8[i * 80 + 25];
-  int flags(int i) => _u8[i * 80 + 26];
-  int reserved(int i) => _u8[i * 80 + 27];
-  int pair(int i) => _u32[i * 20 + 7];
-  int frame(int i) => _u32[i * 20 + 8];
-  int border(int i) => _u32[i * 20 + 9];
-  int partFlags(int i) => _u32[i * 20 + 10];
-  int glyph(int i) => _u32[i * 20 + 11];
-  LwSpan name(int i) => LwSpan(_u32[i * 20 + 12] << _wordBits | _u32[i * 20 + 13]);
-  int attachX(int i) => _i32[i * 20 + 14];
-  int attachY(int i) => _i32[i * 20 + 15];
-  int left(int i) => _i32[i * 20 + 16];
-  int top(int i) => _i32[i * 20 + 17];
-  int right(int i) => _i32[i * 20 + 18];
-  int bottom(int i) => _i32[i * 20 + 19];
-}
-
-/// One row of [LwTerminalRows].
-extension type const LwTerminal._((LwTerminalRows, int) _r) {
-  LwTerminalRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The terminal's object: the one wire ends name. Rows of [LwObjectRows].
-  int get object => _r.$1.object(_r.$2);
-  LwObject? get objectRow {
-    final at = _r.$1.object(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int object(int i) => _u32[i * 20];
 
   /// The node that owns it. Rows of [LwNodeRows].
-  int get node => _r.$1.node(_r.$2);
-  LwNode? get nodeRow {
-    final at = _r.$1.node(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.nodes[at];
-  }
+  int node(int i) => _u32[i * 20 + 1];
+  ({int first, int count}) rowsByNode(int value) => _rowsBy(node, value);
 
   /// Its place among the node's terminals; of a sub-VI call, the slot of the callee's connector pane it stands for. Where the callee's slot is unused, the terminal mostly has an empty name and the void type.
-  int get index => _r.$1.index(_r.$2);
+  int index(int i) => _u32[i * 20 + 2];
 
   /// The wire attached to it, or LW_NONE. Rows of [LwWireRows].
-  int get wire => _r.$1.wire(_r.$2);
-  LwWire? get wireRow {
-    final at = _r.$1.wire(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.wires[at];
-  }
+  int wire(int i) => _u32[i * 20 + 3];
 
   /// The object its dcoRef names, or LW_NONE. Rows of [LwObjectRows].
-  int get standsFor => _r.$1.standsFor(_r.$2);
-  LwObject? get standsForRow {
-    final at = _r.$1.standsFor(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int standsFor(int i) => _u32[i * 20 + 4];
 
   /// Its object's type, else that of the part that draws it (its first child); LW_NONE when neither records one. Rows of [LwTypeRows].
-  int get type => _r.$1.type(_r.$2);
-  LwType? get typeRow {
-    final at = _r.$1.type(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.types[at];
-  }
+  int type(int i) => _u32[i * 20 + 5];
 
   /// A sink for an indicator or by LW_OBJECT_SINK; a source for a control or by bit 0x1 of part_flags; a sink by LW_OBJECT_INPUT; a source for a constant; a sink when part_flags is not 0; a source when the one end of its wire not a sink; else unknown. Values: [LwDirection].
-  LwDirection get direction => LwDirection.values[_r.$1.direction(_r.$2)];
+  LwDirection direction(int i) => LwDirection.values[_u8[i * 80 + 24]];
 
   /// Values: [LwTerminalRole].
-  LwTerminalRole get role => LwTerminalRole.values[_r.$1.role(_r.$2)];
+  LwTerminalRole role(int i) => LwTerminalRole.values[_u8[i * 80 + 25]];
 
   /// Values: [LwTerminalFlags].
-  LwTerminalFlags get flags => LwTerminalFlags(_r.$1.flags(_r.$2));
+  LwTerminalFlags flags(int i) => LwTerminalFlags(_u8[i * 80 + 26]);
 
   /// Zero.
-  int get reserved => _r.$1.reserved(_r.$2);
+  int reserved(int i) => _u8[i * 80 + 27];
 
   /// The terminal it works with, or LW_NONE. Rows of [LwTerminalRows].
-  int get pair => _r.$1.pair(_r.$2);
-  LwTerminal? get pairRow {
-    final at = _r.$1.pair(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.terminals[at];
-  }
+  int pair(int i) => _u32[i * 20 + 7];
 
   /// The frame it faces: the inner side's frame on a structure's border, else its node's frame. Rows of [LwFrameRows].
-  int get frame => _r.$1.frame(_r.$2);
-  LwFrame? get frameRow {
-    final at = _r.$1.frame(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.frames[at];
-  }
+  int frame(int i) => _u32[i * 20 + 8];
 
   /// The border object of a structure it is one side of, or LW_NONE. Rows of [LwObjectRows].
-  int get border => _r.$1.border(_r.$2);
-  LwObject? get borderRow {
-    final at = _r.$1.border(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int border(int i) => _u32[i * 20 + 9];
 
   /// The objFlags of the part that draws it, 0 when it has none. Values: [LwObjectFlags].
-  LwObjectFlags get partFlags => LwObjectFlags(_r.$1.partFlags(_r.$2));
+  LwObjectFlags partFlags(int i) => LwObjectFlags(_u32[i * 20 + 10]);
 
   /// The code of the picture drawn for it (its termBMPs attribute, else its part's, else its border object's); LW_NONE when none.
-  int get glyph => _r.$1.glyph(_r.$2);
+  int glyph(int i) => _u32[i * 20 + 11];
 
   /// The name of the cluster member or parameter it carries, platform code page; empty when none.
-  LwSpan get name => _r.$1.name(_r.$2);
-  String get nameText => _r.$1.document!.text(_r.$1.name(_r.$2));
+  LwSpan name(int i) => LwSpan(_u32[i * 20 + 12] << _wordBits | _u32[i * 20 + 13]);
 
   /// Diagram coordinates: the centre of the rect (a shift register's moved 4 toward the inside of its loop), else for a built-in function's terminal the catalogue point on its icon; it need not be where a wire is drawn to.
-  int get attachX => _r.$1.attachX(_r.$2);
+  int attachX(int i) => _i32[i * 20 + 14];
 
   /// Diagram coordinates: as attach_x.
-  int get attachY => _r.$1.attachY(_r.$2);
+  int attachY(int i) => _i32[i * 20 + 15];
 
   /// Left edge of the terminal.
-  int get left => _r.$1.left(_r.$2);
+  int left(int i) => _i32[i * 20 + 16];
 
   /// Top edge of the terminal.
-  int get top => _r.$1.top(_r.$2);
+  int top(int i) => _i32[i * 20 + 17];
 
   /// Right edge of the terminal.
-  int get right => _r.$1.right(_r.$2);
+  int right(int i) => _i32[i * 20 + 18];
 
   /// Bottom edge of the terminal.
-  int get bottom => _r.$1.bottom(_r.$2);
+  int bottom(int i) => _i32[i * 20 + 19];
 }
 
 /// One wire net.
@@ -10299,135 +9026,75 @@ final class LwWireRows extends LwRows {
   final Uint8List _u8;
   @override
   LwTable get tableId => LwTable.wires;
-  LwWire operator [](int i) => LwWire._((this, i));
-  Iterable<LwWire> get rows => Iterable.generate(length, (i) => this[i]);
-  int object(int i) => _u32[i * 15];
-  ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
-  int typeCode(int i) => _u8[i * 60 + 4];
-  int dimensions(int i) => _u8[i * 60 + 5];
-  int fidelity(int i) => _u8[i * 60 + 6];
-  int known(int i) => _u8[i * 60 + 7];
-  int depth(int i) => _u8[i * 60 + 8];
-  int reserved0(int i) => _u8[i * 60 + 9];
-  int reserved1(int i) => _u8[i * 60 + 10];
-  int reserved2(int i) => _u8[i * 60 + 11];
-  int type(int i) => _u32[i * 15 + 3];
-  int frame(int i) => _u32[i * 15 + 4];
-  int inside(int i) => _u32[i * 15 + 5];
-  int net(int i) => _u32[i * 15 + 6];
-  int netType(int i) => _u32[i * 15 + 7];
-  int netCarries(int i) => _u8[i * 60 + 32];
-  int netReserved0(int i) => _u8[i * 60 + 33];
-  int netReserved1(int i) => _u8[i * 60 + 34];
-  int netReserved2(int i) => _u8[i * 60 + 35];
-  int netFlags(int i) => _u32[i * 15 + 9];
-  int source(int i) => _u32[i * 15 + 10];
-  int endsFirst(int i) => _u32[i * 15 + 11];
-  int endsCount(int i) => _u32[i * 15 + 12];
-  int segmentsFirst(int i) => _u32[i * 15 + 13];
-  int segmentsCount(int i) => _u32[i * 15 + 14];
-}
-
-/// One row of [LwWireRows].
-extension type const LwWire._((LwWireRows, int) _r) {
-  LwWireRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The signal. Rows of [LwObjectRows].
-  int get object => _r.$1.object(_r.$2);
-  LwObject? get objectRow {
-    final at = _r.$1.object(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int object(int i) => _u32[i * 15];
+  ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
 
   /// What flows, as the wire records it; for a scalar code, with dimensions, the whole type, all there is when type and net_type are LW_NONE. A key of [LwTypeCodeRows].
-  LwTypeCode? get typeCode => LwTypeCode.of(_r.$1.typeCode(_r.$2));
+  int typeCode(int i) => _u8[i * 60 + 4];
 
   /// Array dimensions around that type.
-  int get dimensions => _r.$1.dimensions(_r.$2);
+  int dimensions(int i) => _u8[i * 60 + 5];
 
   /// Values: [LwRouteFidelity].
-  LwRouteFidelity get fidelity => LwRouteFidelity.values[_r.$1.fidelity(_r.$2)];
+  LwRouteFidelity fidelity(int i) => LwRouteFidelity.values[_u8[i * 60 + 6]];
 
   /// Values: [LwWireKnown].
-  LwWireKnown get known => LwWireKnown(_r.$1.known(_r.$2));
+  LwWireKnown known(int i) => LwWireKnown(_u8[i * 60 + 7]);
 
   /// The depth the wire records beside its type code.
-  int get depth => _r.$1.depth(_r.$2);
+  int depth(int i) => _u8[i * 60 + 8];
 
   /// Zero.
-  int get reserved0 => _r.$1.reserved0(_r.$2);
+  int reserved0(int i) => _u8[i * 60 + 9];
 
   /// Zero.
-  int get reserved1 => _r.$1.reserved1(_r.$2);
+  int reserved1(int i) => _u8[i * 60 + 10];
 
   /// Zero.
-  int get reserved2 => _r.$1.reserved2(_r.$2);
+  int reserved2(int i) => _u8[i * 60 + 11];
 
   /// What flows, taken from its ends, the source first, each end's object typed as lw_terminal.type is; LW_NONE when no end has a type that fits the wire. Rows of [LwTypeRows].
-  int get type => _r.$1.type(_r.$2);
-  LwType? get typeRow {
-    final at = _r.$1.type(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.types[at];
-  }
+  int type(int i) => _u32[i * 15 + 3];
 
   /// The frame that most closely encloses it. Rows of [LwFrameRows].
-  int get frame => _r.$1.frame(_r.$2);
-  LwFrame? get frameRow {
-    final at = _r.$1.frame(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.frames[at];
-  }
+  int frame(int i) => _u32[i * 15 + 4];
 
   /// The node whose own inner diagram it is part of, or LW_NONE. Rows of [LwNodeRows].
-  int get inside => _r.$1.inside(_r.$2);
-  LwNode? get insideRow {
-    final at = _r.$1.inside(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.nodes[at];
-  }
+  int inside(int i) => _u32[i * 15 + 5];
 
   /// A number shared by the wires that carry one value: wires joined through tunnels and wires that meet at a point or on a terminal, but not through a terminal with LW_TERMINAL_AUTO_INDEX, nor at a point on one.
-  int get net => _r.$1.net(_r.$2);
+  int net(int i) => _u32[i * 15 + 6];
 
   /// What flows through the net, taken from any wire of it that says, else from the end that drives one of its wires, else from any end; LW_NONE when nothing says. Rows of [LwTypeRows].
-  int get netType => _r.$1.netType(_r.$2);
-  LwType? get netTypeRow {
-    final at = _r.$1.netType(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.types[at];
-  }
+  int netType(int i) => _u32[i * 15 + 7];
 
   /// The kind of data in the net when no type row says, as lw_object.carries of the terminal that drives it; 0 when unknown. A key of [LwTypeCodeRows].
-  LwTypeCode? get netCarries => LwTypeCode.of(_r.$1.netCarries(_r.$2));
+  int netCarries(int i) => _u8[i * 60 + 32];
 
   /// Zero.
-  int get netReserved0 => _r.$1.netReserved0(_r.$2);
+  int netReserved0(int i) => _u8[i * 60 + 33];
 
   /// Zero.
-  int get netReserved1 => _r.$1.netReserved1(_r.$2);
+  int netReserved1(int i) => _u8[i * 60 + 34];
 
   /// Zero.
-  int get netReserved2 => _r.$1.netReserved2(_r.$2);
+  int netReserved2(int i) => _u8[i * 60 + 35];
 
   /// Values: [LwNetFlags].
-  LwNetFlags get netFlags => LwNetFlags(_r.$1.netFlags(_r.$2));
+  LwNetFlags netFlags(int i) => LwNetFlags(_u32[i * 15 + 9]);
 
   /// The end that drives it: its one end not a sink, else its one source end; LW_NONE when neither. Rows of [LwWireEndRows].
-  int get source => _r.$1.source(_r.$2);
-  LwWireEnd? get sourceRow {
-    final at = _r.$1.source(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.wireEnds[at];
-  }
+  int source(int i) => _u32[i * 15 + 10];
 
   /// Its ends in record order. Rows of [LwWireEndRows].
-  int get endsFirst => _r.$1.endsFirst(_r.$2);
-  int get endsCount => _r.$1.endsCount(_r.$2);
-  LwWireEnd endsAt(int i) => _r.$1.document!.wireEnds[endsFirst + i];
-  Iterable<LwWireEnd> get ends => Iterable.generate(endsCount, endsAt);
+  int endsFirst(int i) => _u32[i * 15 + 11];
+  int endsCount(int i) => _u32[i * 15 + 12];
 
   /// Its straight runs. Rows of [LwWireSegmentRows].
-  int get segmentsFirst => _r.$1.segmentsFirst(_r.$2);
-  int get segmentsCount => _r.$1.segmentsCount(_r.$2);
-  LwWireSegment segmentsAt(int i) => _r.$1.document!.wireSegments[segmentsFirst + i];
-  Iterable<LwWireSegment> get segments => Iterable.generate(segmentsCount, segmentsAt);
+  int segmentsFirst(int i) => _u32[i * 15 + 13];
+  int segmentsCount(int i) => _u32[i * 15 + 14];
 }
 
 /// The ends of the wires.
@@ -10441,110 +9108,63 @@ final class LwWireEndRows extends LwRows {
   final Int32List _i32;
   @override
   LwTable get tableId => LwTable.wireEnds;
-  LwWireEnd operator [](int i) => LwWireEnd._((this, i));
-  Iterable<LwWireEnd> get rows => Iterable.generate(length, (i) => this[i]);
-  int wire(int i) => _u32[i * 19];
-  int terminal(int i) => _u32[i * 19 + 1];
-  int object(int i) => _u32[i * 19 + 2];
-  int oid(int i) => _u32[i * 19 + 3];
-  int type(int i) => _u32[i * 19 + 4];
-  int has(int i) => _u32[i * 19 + 5];
-  int anchorLeft(int i) => _i32[i * 19 + 6];
-  int anchorTop(int i) => _i32[i * 19 + 7];
-  int anchorRight(int i) => _i32[i * 19 + 8];
-  int anchorBottom(int i) => _i32[i * 19 + 9];
-  int meetsLeft(int i) => _i32[i * 19 + 10];
-  int meetsTop(int i) => _i32[i * 19 + 11];
-  int meetsRight(int i) => _i32[i * 19 + 12];
-  int meetsBottom(int i) => _i32[i * 19 + 13];
-  int segment(int i) => _u32[i * 19 + 14];
-  int segmentPoint(int i) => _u32[i * 19 + 15];
-  int placed(int i) => _u32[i * 19 + 16];
-  int headingX(int i) => _i32[i * 19 + 17];
-  int headingY(int i) => _i32[i * 19 + 18];
-}
-
-/// One row of [LwWireEndRows].
-extension type const LwWireEnd._((LwWireEndRows, int) _r) {
-  LwWireEndRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The wire. Rows of [LwWireRows].
-  int get wire => _r.$1.wire(_r.$2);
-  LwWire? get wireRow {
-    final at = _r.$1.wire(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.wires[at];
-  }
+  int wire(int i) => _u32[i * 19];
 
   /// The terminal it names, or LW_NONE. Rows of [LwTerminalRows].
-  int get terminal => _r.$1.terminal(_r.$2);
-  LwTerminal? get terminalRow {
-    final at = _r.$1.terminal(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.terminals[at];
-  }
+  int terminal(int i) => _u32[i * 19 + 1];
 
   /// The object it names, or LW_NONE. Rows of [LwObjectRows].
-  int get object => _r.$1.object(_r.$2);
-  LwObject? get objectRow {
-    final at = _r.$1.object(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int object(int i) => _u32[i * 19 + 2];
 
   /// The oid it names.
-  int get oid => _r.$1.oid(_r.$2);
+  int oid(int i) => _u32[i * 19 + 3];
 
   /// What this end says flows, read as the wire's type is; LW_NONE when it says nothing that fits the wire. Rows of [LwTypeRows].
-  int get type => _r.$1.type(_r.$2);
-  LwType? get typeRow {
-    final at = _r.$1.type(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.types[at];
-  }
+  int type(int i) => _u32[i * 19 + 4];
 
   /// Which of anchor and meets are known. Values: [LwWireEndHas].
-  LwWireEndHas get has => LwWireEndHas(_r.$1.has(_r.$2));
+  LwWireEndHas has(int i) => LwWireEndHas(_u32[i * 19 + 5]);
 
   /// Left edge of the thing the end is on: the node's icon, the structure's border piece, the constant.
-  int get anchorLeft => _r.$1.anchorLeft(_r.$2);
+  int anchorLeft(int i) => _i32[i * 19 + 6];
 
   /// Top edge of the thing the end is on.
-  int get anchorTop => _r.$1.anchorTop(_r.$2);
+  int anchorTop(int i) => _i32[i * 19 + 7];
 
   /// Right edge of the thing the end is on.
-  int get anchorRight => _r.$1.anchorRight(_r.$2);
+  int anchorRight(int i) => _i32[i * 19 + 8];
 
   /// Bottom edge of the thing the end is on.
-  int get anchorBottom => _r.$1.anchorBottom(_r.$2);
+  int anchorBottom(int i) => _i32[i * 19 + 9];
 
   /// Left edge of the small box on it where the wire arrives.
-  int get meetsLeft => _r.$1.meetsLeft(_r.$2);
+  int meetsLeft(int i) => _i32[i * 19 + 10];
 
   /// Top edge of the small box where the wire arrives.
-  int get meetsTop => _r.$1.meetsTop(_r.$2);
+  int meetsTop(int i) => _i32[i * 19 + 11];
 
   /// Right edge of the small box where the wire arrives.
-  int get meetsRight => _r.$1.meetsRight(_r.$2);
+  int meetsRight(int i) => _i32[i * 19 + 12];
 
   /// Bottom edge of the small box where the wire arrives.
-  int get meetsBottom => _r.$1.meetsBottom(_r.$2);
+  int meetsBottom(int i) => _i32[i * 19 + 13];
 
   /// The segment whose point is this end's drawn end, or LW_NONE. Rows of [LwWireSegmentRows].
-  int get segment => _r.$1.segment(_r.$2);
-  LwWireSegment? get segmentRow {
-    final at = _r.$1.segment(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.wireSegments[at];
-  }
+  int segment(int i) => _u32[i * 19 + 14];
 
   /// 0 when that point is the segment's `from`, 1 when it is its `to`.
-  int get segmentPoint => _r.$1.segmentPoint(_r.$2);
+  int segmentPoint(int i) => _u32[i * 19 + 15];
 
   /// How the wire's drawn end at this end was placed. Values: [LwEndPlacement].
-  LwEndPlacement get placed => LwEndPlacement.values[_r.$1.placed(_r.$2)];
+  LwEndPlacement placed(int i) => LwEndPlacement.values[_u32[i * 19 + 16]];
 
   /// X step of -1, 0 or 1 of the direction the wire travels as it arrives here.
-  int get headingX => _r.$1.headingX(_r.$2);
+  int headingX(int i) => _i32[i * 19 + 17];
 
   /// Y step of -1, 0 or 1 of the direction the wire travels as it arrives here.
-  int get headingY => _r.$1.headingY(_r.$2);
+  int headingY(int i) => _i32[i * 19 + 18];
 }
 
 /// The straight runs of the wires as a viewer draws them.
@@ -10558,38 +9178,24 @@ final class LwWireSegmentRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.wireSegments;
-  LwWireSegment operator [](int i) => LwWireSegment._((this, i));
-  Iterable<LwWireSegment> get rows => Iterable.generate(length, (i) => this[i]);
+
+  /// Diagram coordinates.
   int fromX(int i) => _i32[i * 5];
+
+  /// Diagram coordinates.
   int fromY(int i) => _i32[i * 5 + 1];
+
+  /// Diagram coordinates.
   int toX(int i) => _i32[i * 5 + 2];
+
+  /// Diagram coordinates.
   int toY(int i) => _i32[i * 5 + 3];
-  int fromJunction(int i) => _u16[i * 10 + 8];
-  int toJunction(int i) => _u16[i * 10 + 9];
-}
-
-/// One row of [LwWireSegmentRows].
-extension type const LwWireSegment._((LwWireSegmentRows, int) _r) {
-  LwWireSegmentRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
-
-  /// Diagram coordinates.
-  int get fromX => _r.$1.fromX(_r.$2);
-
-  /// Diagram coordinates.
-  int get fromY => _r.$1.fromY(_r.$2);
-
-  /// Diagram coordinates.
-  int get toX => _r.$1.toX(_r.$2);
-
-  /// Diagram coordinates.
-  int get toY => _r.$1.toY(_r.$2);
 
   /// At from. Values: [LwJunction].
-  LwJunction get fromJunction => LwJunction.values[_r.$1.fromJunction(_r.$2)];
+  LwJunction fromJunction(int i) => LwJunction.values[_u16[i * 10 + 8]];
 
   /// At to. Values: [LwJunction].
-  LwJunction get toJunction => LwJunction.values[_r.$1.toJunction(_r.$2)];
+  LwJunction toJunction(int i) => LwJunction.values[_u16[i * 10 + 9]];
 }
 
 /// Loops, cases, sequences.
@@ -10601,56 +9207,26 @@ final class LwStructureRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.structures;
-  LwStructure operator [](int i) => LwStructure._((this, i));
-  Iterable<LwStructure> get rows => Iterable.generate(length, (i) => this[i]);
-  int object(int i) => _u32[i * 8];
-  ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
-  int kind(int i) => _u32[i * 8 + 1];
-  int framesFirst(int i) => _u32[i * 8 + 2];
-  int framesCount(int i) => _u32[i * 8 + 3];
-  int shown(int i) => _u32[i * 8 + 4];
-  int defaultFrame(int i) => _u32[i * 8 + 5];
-  LwSpan label(int i) => LwSpan(_u32[i * 8 + 6] << _wordBits | _u32[i * 8 + 7]);
-}
-
-/// One row of [LwStructureRows].
-extension type const LwStructure._((LwStructureRows, int) _r) {
-  LwStructureRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The object. Rows of [LwObjectRows].
-  int get object => _r.$1.object(_r.$2);
-  LwObject? get objectRow {
-    final at = _r.$1.object(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int object(int i) => _u32[i * 8];
+  ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
 
   /// Values: [LwStructureKind].
-  LwStructureKind get kind => LwStructureKind.values[_r.$1.kind(_r.$2)];
+  LwStructureKind kind(int i) => LwStructureKind.values[_u32[i * 8 + 1]];
 
   /// Its frames in order. Rows of [LwFrameRows].
-  int get framesFirst => _r.$1.framesFirst(_r.$2);
-  int get framesCount => _r.$1.framesCount(_r.$2);
-  LwFrame framesAt(int i) => _r.$1.document!.frames[framesFirst + i];
-  Iterable<LwFrame> get frames => Iterable.generate(framesCount, framesAt);
+  int framesFirst(int i) => _u32[i * 8 + 2];
+  int framesCount(int i) => _u32[i * 8 + 3];
 
   /// The frame the diagram shows, or LW_NONE; a flat sequence shows all its frames, whatever this names. Whether an object is drawn, its lw_draw rows alone say. Rows of [LwFrameRows].
-  int get shown => _r.$1.shown(_r.$2);
-  LwFrame? get shownRow {
-    final at = _r.$1.shown(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.frames[at];
-  }
+  int shown(int i) => _u32[i * 8 + 4];
 
   /// The frame taken when no case matches, or LW_NONE. Rows of [LwFrameRows].
-  int get defaultFrame => _r.$1.defaultFrame(_r.$2);
-  LwFrame? get defaultFrameRow {
-    final at = _r.$1.defaultFrame(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.frames[at];
-  }
+  int defaultFrame(int i) => _u32[i * 8 + 5];
 
   /// What its selector label shows, platform code page; empty when it has none. The case frames of files saved by LabVIEW 8 and 9 hold no selector values in the form the library reads; for them this label, the shown frame's selector, is all that is decoded.
-  LwSpan get label => _r.$1.label(_r.$2);
-  String get labelText => _r.$1.document!.text(_r.$1.label(_r.$2));
+  LwSpan label(int i) => LwSpan(_u32[i * 8 + 6] << _wordBits | _u32[i * 8 + 7]);
 }
 
 /// The frames of the structures.
@@ -10662,47 +9238,23 @@ final class LwFrameRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.frames;
-  LwFrame operator [](int i) => LwFrame._((this, i));
-  Iterable<LwFrame> get rows => Iterable.generate(length, (i) => this[i]);
-  int object(int i) => _u32[i * 6];
-  int structure(int i) => _u32[i * 6 + 1];
-  ({int first, int count}) rowsByStructure(int value) => _rowsBy(structure, value);
-  int index(int i) => _u32[i * 6 + 2];
-  int rangesFirst(int i) => _u32[i * 6 + 3];
-  int rangesCount(int i) => _u32[i * 6 + 4];
-  int flags(int i) => _u32[i * 6 + 5];
-}
-
-/// One row of [LwFrameRows].
-extension type const LwFrame._((LwFrameRows, int) _r) {
-  LwFrameRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The object. Rows of [LwObjectRows].
-  int get object => _r.$1.object(_r.$2);
-  LwObject? get objectRow {
-    final at = _r.$1.object(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int object(int i) => _u32[i * 6];
 
   /// The structure; LW_NONE for the top frame of a diagram. Rows of [LwStructureRows].
-  int get structure => _r.$1.structure(_r.$2);
-  LwStructure? get structureRow {
-    final at = _r.$1.structure(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.structures[at];
-  }
+  int structure(int i) => _u32[i * 6 + 1];
+  ({int first, int count}) rowsByStructure(int value) => _rowsBy(structure, value);
 
   /// Its place among the structure's frames.
-  int get index => _r.$1.index(_r.$2);
+  int index(int i) => _u32[i * 6 + 2];
 
   /// The selector values that choose it. Rows of [LwCaseRangeRows].
-  int get rangesFirst => _r.$1.rangesFirst(_r.$2);
-  int get rangesCount => _r.$1.rangesCount(_r.$2);
-  LwCaseRange rangesAt(int i) => _r.$1.document!.caseRanges[rangesFirst + i];
-  Iterable<LwCaseRange> get ranges => Iterable.generate(rangesCount, rangesAt);
+  int rangesFirst(int i) => _u32[i * 6 + 3];
+  int rangesCount(int i) => _u32[i * 6 + 4];
 
   /// Values: [LwFrameFlags].
-  LwFrameFlags get flags => LwFrameFlags(_r.$1.flags(_r.$2));
+  LwFrameFlags flags(int i) => LwFrameFlags(_u32[i * 6 + 5]);
 }
 
 /// The selector values of the frames.
@@ -10720,48 +9272,30 @@ final class LwCaseRangeRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.caseRanges;
-  LwCaseRange operator [](int i) => LwCaseRange._((this, i));
-  Iterable<LwCaseRange> get rows => Iterable.generate(length, (i) => this[i]);
-  int low(int i) => _i32[i * 8];
-  int high(int i) => _i32[i * 8 + 1];
-  int lowBound(int i) => _u8[i * 32 + 8];
-  int highBound(int i) => _u8[i * 32 + 9];
-  int textForm(int i) => _u16[i * 16 + 5];
-  LwSpan text(int i) => LwSpan(_u32[i * 8 + 3] << _wordBits | _u32[i * 8 + 4]);
-  LwSpan highText(int i) => LwSpan(_u32[i * 8 + 5] << _wordBits | _u32[i * 8 + 6]);
-  int order(int i) => _u32[i * 8 + 7];
-}
-
-/// One row of [LwCaseRangeRows].
-extension type const LwCaseRange._((LwCaseRangeRows, int) _r) {
-  LwCaseRangeRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// Low end.
-  int get low => _r.$1.low(_r.$2);
+  int low(int i) => _i32[i * 8];
 
   /// High end.
-  int get high => _r.$1.high(_r.$2);
+  int high(int i) => _i32[i * 8 + 1];
 
   /// Values: [LwBound].
-  LwBound get lowBound => LwBound.values[_r.$1.lowBound(_r.$2)];
+  LwBound lowBound(int i) => LwBound.values[_u8[i * 32 + 8]];
 
   /// Values: [LwBound].
-  LwBound get highBound => LwBound.values[_r.$1.highBound(_r.$2)];
+  LwBound highBound(int i) => LwBound.values[_u8[i * 32 + 9]];
 
   /// Values: [LwCaseText].
-  LwCaseText get textForm => LwCaseText.values[_r.$1.textForm(_r.$2)];
+  LwCaseText textForm(int i) => LwCaseText.values[_u16[i * 16 + 5]];
 
   /// The string, or the low end of a range of strings, platform code page.
-  LwSpan get text => _r.$1.text(_r.$2);
-  String get textText => _r.$1.document!.text(_r.$1.text(_r.$2));
+  LwSpan text(int i) => LwSpan(_u32[i * 8 + 3] << _wordBits | _u32[i * 8 + 4]);
 
   /// The high end of a range of strings; empty for a single string.
-  LwSpan get highText => _r.$1.highText(_r.$2);
-  String get highTextText => _r.$1.document!.text(_r.$1.highText(_r.$2));
+  LwSpan highText(int i) => LwSpan(_u32[i * 8 + 5] << _wordBits | _u32[i * 8 + 6]);
 
   /// Its place in the structure's list of ranges as the file holds it.
-  int get order => _r.$1.order(_r.$2);
+  int order(int i) => _u32[i * 8 + 7];
 }
 
 /// The constants of a diagram, read by their types.
@@ -10783,109 +9317,63 @@ final class LwConstantRows extends LwRows {
   final Uint64List _u64;
   @override
   LwTable get tableId => LwTable.constants;
-  LwConstant operator [](int i) => LwConstant._((this, i));
-  Iterable<LwConstant> get rows => Iterable.generate(length, (i) => this[i]);
-  int object(int i) => _u32[i * 26];
-  int type(int i) => _u32[i * 26 + 1];
-  int kind(int i) => _u8[i * 104 + 8];
-  bool byType(int i) => _u8[i * 104 + 9] != 0;
-  int reserved(int i) => _u16[i * 52 + 5];
-  int firstShown(int i) => _u32[i * 26 + 3];
-  int integer(int i) => _i64[i * 13 + 2];
-  double number(int i) => _f64[i * 13 + 3];
-  LwSpan text(int i) => LwSpan(_u32[i * 26 + 8] << _wordBits | _u32[i * 26 + 9]);
-  LwSpan raw(int i) => LwSpan(_u32[i * 26 + 10] << _wordBits | _u32[i * 26 + 11]);
-  LwSpan label(int i) => LwSpan(_u32[i * 26 + 12] << _wordBits | _u32[i * 26 + 13]);
-  LwSpan format(int i) => LwSpan(_u32[i * 26 + 14] << _wordBits | _u32[i * 26 + 15]);
-  int elementsFirst(int i) => _u32[i * 26 + 16];
-  int elementsCount(int i) => _u32[i * 26 + 17];
-  int dimsFirst(int i) => _u32[i * 26 + 18];
-  int dimsCount(int i) => _u32[i * 26 + 19];
-  int partsFirst(int i) => _u32[i * 26 + 20];
-  int partsCount(int i) => _u32[i * 26 + 21];
-  int pathBase(int i) => _u32[i * 26 + 22];
-  int reserved2(int i) => _u32[i * 26 + 23];
-  int fraction(int i) => _u64[i * 13 + 12];
-}
-
-/// One row of [LwConstantRows].
-extension type const LwConstant._((LwConstantRows, int) _r) {
-  LwConstantRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The constant node's object, which has no bounds while exactly one of its children has; for the k-th member of a cluster with an object, the object that the k-th reference of the member list (0x55) of its first cluster display (class 0x53) names; LW_NONE for an element of an array and for a member of a cluster that has no object. Rows of [LwObjectRows].
-  int get object => _r.$1.object(_r.$2);
-  LwObject? get objectRow {
-    final at = _r.$1.object(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int object(int i) => _u32[i * 26];
 
   /// Its type, or LW_NONE. Rows of [LwTypeRows].
-  int get type => _r.$1.type(_r.$2);
-  LwType? get typeRow {
-    final at = _r.$1.type(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.types[at];
-  }
+  int type(int i) => _u32[i * 26 + 1];
 
   /// Values: [LwConstantKind].
-  LwConstantKind get kind => LwConstantKind.values[_r.$1.kind(_r.$2)];
+  LwConstantKind kind(int i) => LwConstantKind.values[_u8[i * 104 + 8]];
 
   /// 1 when read by its type; 0 when it has no type or its value does not read by its type; kind is then LW_CONSTANT_UNDECODED.
-  bool get byType => _r.$1.byType(_r.$2);
+  bool byType(int i) => _u8[i * 104 + 9] != 0;
 
   /// Zero.
-  int get reserved => _r.$1.reserved(_r.$2);
+  int reserved(int i) => _u16[i * 52 + 5];
 
   /// For an array: the index of the element its display starts at, the arrayElementValue attribute in the array index group of its array object; 0 when none.
-  int get firstShown => _r.$1.firstShown(_r.$2);
+  int firstShown(int i) => _u32[i * 26 + 3];
 
   /// An integer or boolean value.
-  int get integer => _r.$1.integer(_r.$2);
+  int integer(int i) => _i64[i * 13 + 2];
 
   /// A floating-point value; for an extended-precision value (type code 0x0b), the nearest double; raw is exact.
-  double get number => _r.$1.number(_r.$2);
+  double number(int i) => _f64[i * 13 + 3];
 
   /// A text or path body, platform code page.
-  LwSpan get text => _r.$1.text(_r.$2);
-  String get textText => _r.$1.document!.text(_r.$1.text(_r.$2));
+  LwSpan text(int i) => LwSpan(_u32[i * 26 + 8] << _wordBits | _u32[i * 26 + 9]);
 
   /// The flattened value as the file holds it.
-  LwSpan get raw => _r.$1.raw(_r.$2);
+  LwSpan raw(int i) => LwSpan(_u32[i * 26 + 10] << _wordBits | _u32[i * 26 + 11]);
 
   /// The label shown beside it, platform code page; empty when none.
-  LwSpan get label => _r.$1.label(_r.$2);
-  String get labelText => _r.$1.document!.text(_r.$1.label(_r.$2));
+  LwSpan label(int i) => LwSpan(_u32[i * 26 + 12] << _wordBits | _u32[i * 26 + 13]);
 
   /// How it is shown: the characters its formatStyle attribute packs in a number; empty when none.
-  LwSpan get format => _r.$1.format(_r.$2);
-  String get formatText => _r.$1.document!.text(_r.$1.format(_r.$2));
+  LwSpan format(int i) => LwSpan(_u32[i * 26 + 14] << _wordBits | _u32[i * 26 + 15]);
 
   /// The elements of an array, or the members of a cluster. Rows of [LwConstantRows].
-  int get elementsFirst => _r.$1.elementsFirst(_r.$2);
-  int get elementsCount => _r.$1.elementsCount(_r.$2);
-  LwConstant elementsAt(int i) => _r.$1.document!.constants[elementsFirst + i];
-  Iterable<LwConstant> get elements => Iterable.generate(elementsCount, elementsAt);
+  int elementsFirst(int i) => _u32[i * 26 + 16];
+  int elementsCount(int i) => _u32[i * 26 + 17];
 
   /// The size of each dimension of an array. Rows of [LwDerivedWordRows].
-  int get dimsFirst => _r.$1.dimsFirst(_r.$2);
-  int get dimsCount => _r.$1.dimsCount(_r.$2);
-  LwDerivedWord dimsAt(int i) => _r.$1.document!.derivedWords[dimsFirst + i];
-  Iterable<LwDerivedWord> get dims => Iterable.generate(dimsCount, dimsAt);
+  int dimsFirst(int i) => _u32[i * 26 + 18];
+  int dimsCount(int i) => _u32[i * 26 + 19];
 
   /// For a path: its components, outermost first. Rows of [LwDerivedTextRows].
-  int get partsFirst => _r.$1.partsFirst(_r.$2);
-  int get partsCount => _r.$1.partsCount(_r.$2);
-  LwDerivedText partsAt(int i) => _r.$1.document!.derivedTexts[partsFirst + i];
-  Iterable<LwDerivedText> get parts => Iterable.generate(partsCount, partsAt);
+  int partsFirst(int i) => _u32[i * 26 + 20];
+  int partsCount(int i) => _u32[i * 26 + 21];
 
   /// For a path: lw_path_base. Values: [LwPathBase].
-  LwPathBase get pathBase => LwPathBase.values[_r.$1.pathBase(_r.$2)];
+  LwPathBase pathBase(int i) => LwPathBase.values[_u32[i * 26 + 22]];
 
   /// Zero.
-  int get reserved2 => _r.$1.reserved2(_r.$2);
+  int reserved2(int i) => _u32[i * 26 + 23];
 
   /// For a timestamp: the part of a second, in units of 2^-64 s.
-  int get fraction => _r.$1.fraction(_r.$2);
+  int fraction(int i) => _u64[i * 13 + 12];
 }
 
 /// The controls and indicators of a panel.
@@ -10903,95 +9391,47 @@ final class LwControlRows extends LwRows {
   final Float64List _f64;
   @override
   LwTable get tableId => LwTable.controls;
-  LwControl operator [](int i) => LwControl._((this, i));
-  Iterable<LwControl> get rows => Iterable.generate(length, (i) => this[i]);
-  int object(int i) => _u32[i * 14];
-  ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
-  int display(int i) => _u32[i * 14 + 1];
-  int type(int i) => _u32[i * 14 + 2];
-  int paneTerminal(int i) => _u32[i * 14 + 3];
-  bool indicator(int i) => _u8[i * 56 + 16] != 0;
-  int range(int i) => _u8[i * 56 + 17];
-  int reserved(int i) => _u16[i * 28 + 9];
-  int itemsFirst(int i) => _u32[i * 14 + 5];
-  int itemsCount(int i) => _u32[i * 14 + 6];
-  int diagramTerminal(int i) => _u32[i * 14 + 7];
-  double minimum(int i) => _f64[i * 7 + 4];
-  double maximum(int i) => _f64[i * 7 + 5];
-  int label(int i) => _u32[i * 14 + 12];
-  int reserved2(int i) => _u32[i * 14 + 13];
-}
-
-/// One row of [LwControlRows].
-extension type const LwControl._((LwControlRows, int) _r) {
-  LwControlRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// Its data container. Rows of [LwObjectRows].
-  int get object => _r.$1.object(_r.$2);
-  LwObject? get objectRow {
-    final at = _r.$1.object(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int object(int i) => _u32[i * 14];
+  ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
 
   /// The object that draws it, or LW_NONE; its description and tip strip are object texts of it, never of `object`. Rows of [LwObjectRows].
-  int get display => _r.$1.display(_r.$2);
-  LwObject? get displayRow {
-    final at = _r.$1.display(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int display(int i) => _u32[i * 14 + 1];
 
   /// Its type, or LW_NONE. Rows of [LwTypeRows].
-  int get type => _r.$1.type(_r.$2);
-  LwType? get typeRow {
-    final at = _r.$1.type(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.types[at];
-  }
+  int type(int i) => _u32[i * 14 + 2];
 
   /// Its place on the connector pane, whose slot names this control, or LW_NONE. Rows of [LwPaneSlotRows].
-  int get paneTerminal => _r.$1.paneTerminal(_r.$2);
-  LwPaneSlot? get paneTerminalRow {
-    final at = _r.$1.paneTerminal(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.paneSlots[at];
-  }
+  int paneTerminal(int i) => _u32[i * 14 + 3];
 
   /// 1 for an indicator.
-  bool get indicator => _r.$1.indicator(_r.$2);
+  bool indicator(int i) => _u8[i * 56 + 16] != 0;
 
   /// Which of minimum and maximum it has. Values: [LwRange].
-  LwRange get range => LwRange(_r.$1.range(_r.$2));
+  LwRange range(int i) => LwRange(_u8[i * 56 + 17]);
 
   /// Zero.
-  int get reserved => _r.$1.reserved(_r.$2);
+  int reserved(int i) => _u16[i * 28 + 9];
 
   /// The items of an enum or ring; of a boolean, the texts of its button. Rows of [LwDerivedTextRows].
-  int get itemsFirst => _r.$1.itemsFirst(_r.$2);
-  int get itemsCount => _r.$1.itemsCount(_r.$2);
-  LwDerivedText itemsAt(int i) => _r.$1.document!.derivedTexts[itemsFirst + i];
-  Iterable<LwDerivedText> get items => Iterable.generate(itemsCount, itemsAt);
+  int itemsFirst(int i) => _u32[i * 14 + 5];
+  int itemsCount(int i) => _u32[i * 14 + 6];
 
   /// The node that stands for it on the diagram, or LW_NONE. Rows of [LwNodeRows].
-  int get diagramTerminal => _r.$1.diagramTerminal(_r.$2);
-  LwNode? get diagramTerminalRow {
-    final at = _r.$1.diagramTerminal(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.nodes[at];
-  }
+  int diagramTerminal(int i) => _u32[i * 14 + 7];
 
   /// Numeric range.
-  double get minimum => _r.$1.minimum(_r.$2);
+  double minimum(int i) => _f64[i * 7 + 4];
 
   /// Numeric range.
-  double get maximum => _r.$1.maximum(_r.$2);
+  double maximum(int i) => _f64[i * 7 + 5];
 
   /// Its label: the label of `display` whose partRole is 16, else that of a child of `object`; LW_NONE when none. Rows of [LwLabelRows].
-  int get label => _r.$1.label(_r.$2);
-  LwLabel? get labelRow {
-    final at = _r.$1.label(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.labels[at];
-  }
+  int label(int i) => _u32[i * 14 + 12];
 
   /// Zero.
-  int get reserved2 => _r.$1.reserved2(_r.$2);
+  int reserved2(int i) => _u32[i * 14 + 13];
 }
 
 /// What a viewer shows, in the order to paint it, for each diagram and each panel.
@@ -11005,82 +9445,48 @@ final class LwDrawRows extends LwRows {
   final Int32List _i32;
   @override
   LwTable get tableId => LwTable.draws;
-  LwDraw operator [](int i) => LwDraw._((this, i));
-  Iterable<LwDraw> get rows => Iterable.generate(length, (i) => this[i]);
-  int object(int i) => _u32[i * 14];
-  int flags(int i) => _u32[i * 14 + 1];
-  int part(int i) => _u32[i * 14 + 2];
-  int left(int i) => _i32[i * 14 + 3];
-  int top(int i) => _i32[i * 14 + 4];
-  int right(int i) => _i32[i * 14 + 5];
-  int bottom(int i) => _i32[i * 14 + 6];
-  int wire(int i) => _u32[i * 14 + 7];
-  int glyph(int i) => _u32[i * 14 + 8];
-  int target(int i) => _u32[i * 14 + 9];
-  int targetLeft(int i) => _i32[i * 14 + 10];
-  int targetTop(int i) => _i32[i * 14 + 11];
-  int targetRight(int i) => _i32[i * 14 + 12];
-  int targetBottom(int i) => _i32[i * 14 + 13];
-}
-
-/// One row of [LwDrawRows].
-extension type const LwDraw._((LwDrawRows, int) _r) {
-  LwDrawRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The object drawn. Rows of [LwObjectRows].
-  int get object => _r.$1.object(_r.$2);
-  LwObject? get objectRow {
-    final at = _r.$1.object(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int object(int i) => _u32[i * 14];
 
   /// Values: [LwDrawFlags].
-  LwDrawFlags get flags => LwDrawFlags(_r.$1.flags(_r.$2));
+  LwDrawFlags flags(int i) => LwDrawFlags(_u32[i * 14 + 1]);
 
   /// Values: [LwDrawPart].
-  LwDrawPart get part => LwDrawPart.values[_r.$1.part(_r.$2)];
+  LwDrawPart part(int i) => LwDrawPart.values[_u32[i * 14 + 2]];
 
   /// Left edge of what is drawn: the object's bounds, except where the flags say the row draws something else of the object.
-  int get left => _r.$1.left(_r.$2);
+  int left(int i) => _i32[i * 14 + 3];
 
   /// Top edge of what is drawn.
-  int get top => _r.$1.top(_r.$2);
+  int top(int i) => _i32[i * 14 + 4];
 
   /// Right edge of what is drawn.
-  int get right => _r.$1.right(_r.$2);
+  int right(int i) => _i32[i * 14 + 5];
 
   /// Bottom edge of what is drawn.
-  int get bottom => _r.$1.bottom(_r.$2);
+  int bottom(int i) => _i32[i * 14 + 6];
 
   /// For a wire-terminal square: the wire whose colour it takes; for a wire's signal: that wire; else LW_NONE. Rows of [LwWireRows].
-  int get wire => _r.$1.wire(_r.$2);
-  LwWire? get wireRow {
-    final at = _r.$1.wire(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.wires[at];
-  }
+  int wire(int i) => _u32[i * 14 + 7];
 
   /// For a glyph: the code of the picture drawn, as lw_terminal.glyph; else LW_NONE.
-  int get glyph => _r.$1.glyph(_r.$2);
+  int glyph(int i) => _u32[i * 14 + 8];
 
   /// For an arrow: the object it points at; else LW_NONE. Rows of [LwObjectRows].
-  int get target => _r.$1.target(_r.$2);
-  LwObject? get targetRow {
-    final at = _r.$1.target(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int target(int i) => _u32[i * 14 + 9];
 
   /// For an arrow: left edge of what it points at.
-  int get targetLeft => _r.$1.targetLeft(_r.$2);
+  int targetLeft(int i) => _i32[i * 14 + 10];
 
   /// For an arrow: top edge of what it points at.
-  int get targetTop => _r.$1.targetTop(_r.$2);
+  int targetTop(int i) => _i32[i * 14 + 11];
 
   /// For an arrow: right edge of what it points at.
-  int get targetRight => _r.$1.targetRight(_r.$2);
+  int targetRight(int i) => _i32[i * 14 + 12];
 
   /// For an arrow: bottom edge of what it points at.
-  int get targetBottom => _r.$1.targetBottom(_r.$2);
+  int targetBottom(int i) => _i32[i * 14 + 13];
 }
 
 /// Lists of numbers owned by rows of derived tables.
@@ -11092,18 +9498,9 @@ final class LwDerivedWordRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.derivedWords;
-  LwDerivedWord operator [](int i) => LwDerivedWord._((this, i));
-  Iterable<LwDerivedWord> get rows => Iterable.generate(length, (i) => this[i]);
-  int value(int i) => _u32[i * 1];
-}
-
-/// One row of [LwDerivedWordRows].
-extension type const LwDerivedWord._((LwDerivedWordRows, int) _r) {
-  LwDerivedWordRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// A number.
-  int get value => _r.$1.value(_r.$2);
+  int value(int i) => _u32[i * 1];
 }
 
 /// Lists of texts owned by rows of derived tables.
@@ -11115,19 +9512,9 @@ final class LwDerivedTextRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.derivedTexts;
-  LwDerivedText operator [](int i) => LwDerivedText._((this, i));
-  Iterable<LwDerivedText> get rows => Iterable.generate(length, (i) => this[i]);
-  LwSpan text(int i) => LwSpan(_u32[i * 2] << _wordBits | _u32[i * 2 + 1]);
-}
-
-/// One row of [LwDerivedTextRows].
-extension type const LwDerivedText._((LwDerivedTextRows, int) _r) {
-  LwDerivedTextRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// Platform code page.
-  LwSpan get text => _r.$1.text(_r.$2);
-  String get textText => _r.$1.document!.text(_r.$1.text(_r.$2));
+  LwSpan text(int i) => LwSpan(_u32[i * 2] << _wordBits | _u32[i * 2 + 1]);
 }
 
 /// What each dependency is called.
@@ -11139,22 +9526,10 @@ final class LwLinkNameRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.linkNames;
-  LwLinkName operator [](int i) => LwLinkName._((this, i));
-  Iterable<LwLinkName> get rows => Iterable.generate(length, (i) => this[i]);
-  int textsFirst(int i) => _u32[i * 2];
-  int textsCount(int i) => _u32[i * 2 + 1];
-}
-
-/// One row of [LwLinkNameRows].
-extension type const LwLinkName._((LwLinkNameRows, int) _r) {
-  LwLinkNameRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The name, outermost first; none when the link has no name. Of a link of kind DyOM, the name of the class, whose last part is the last component of the link's path, a name that ends in .lvclass; that component names the class where the link has no name. The method's name is the LW_LINK_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node that calls it. Rows of [LwTextRows].
-  int get textsFirst => _r.$1.textsFirst(_r.$2);
-  int get textsCount => _r.$1.textsCount(_r.$2);
-  LwText textsAt(int i) => _r.$1.document!.texts[textsFirst + i];
-  Iterable<LwText> get texts => Iterable.generate(textsCount, textsAt);
+  int textsFirst(int i) => _u32[i * 2];
+  int textsCount(int i) => _u32[i * 2 + 1];
 }
 
 /// Where each dependency's files are, as path components.
@@ -11166,47 +9541,23 @@ final class LwLinkPathRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.linkPaths;
-  LwLinkPath operator [](int i) => LwLinkPath._((this, i));
-  Iterable<LwLinkPath> get rows => Iterable.generate(length, (i) => this[i]);
-  int link(int i) => _u32[i * 6];
-  ({int first, int count}) rowsByLink(int value) => _rowsBy(link, value);
-  int part(int i) => _u32[i * 6 + 1];
-  int base(int i) => _u32[i * 6 + 2];
-  int partsFirst(int i) => _u32[i * 6 + 3];
-  int partsCount(int i) => _u32[i * 6 + 4];
-  bool inViLib(int i) => _u32[i * 6 + 5] != 0;
-}
-
-/// One row of [LwLinkPathRows].
-extension type const LwLinkPath._((LwLinkPathRows, int) _r) {
-  LwLinkPathRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The link. Rows of [LwLinkRows].
-  int get link => _r.$1.link(_r.$2);
-  LwLink? get linkRow {
-    final at = _r.$1.link(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.links[at];
-  }
+  int link(int i) => _u32[i * 6];
+  ({int first, int count}) rowsByLink(int value) => _rowsBy(link, value);
 
   /// The part that holds the path. Rows of [LwLinkPartRows].
-  int get part => _r.$1.part(_r.$2);
-  LwLinkPart? get partRow {
-    final at = _r.$1.part(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.linkParts[at];
-  }
+  int part(int i) => _u32[i * 6 + 1];
 
   /// Values: [LwPathBase].
-  LwPathBase get base => LwPathBase.values[_r.$1.base(_r.$2)];
+  LwPathBase base(int i) => LwPathBase.values[_u32[i * 6 + 2]];
 
   /// Its components, outermost first. Rows of [LwDerivedTextRows].
-  int get partsFirst => _r.$1.partsFirst(_r.$2);
-  int get partsCount => _r.$1.partsCount(_r.$2);
-  LwDerivedText partsAt(int i) => _r.$1.document!.derivedTexts[partsFirst + i];
-  Iterable<LwDerivedText> get parts => Iterable.generate(partsCount, partsAt);
+  int partsFirst(int i) => _u32[i * 6 + 3];
+  int partsCount(int i) => _u32[i * 6 + 4];
 
   /// 1 when it lies under LabVIEW's own library folder.
-  bool get inViLib => _r.$1.inViLib(_r.$2);
+  bool inViLib(int i) => _u32[i * 6 + 5] != 0;
 }
 
 /// What each type comes to: resolved, element, members.
@@ -11218,50 +9569,22 @@ final class LwTypeViewRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.typeViews;
-  LwTypeView operator [](int i) => LwTypeView._((this, i));
-  Iterable<LwTypeView> get rows => Iterable.generate(length, (i) => this[i]);
-  int resolved(int i) => _u32[i * 6];
-  int element(int i) => _u32[i * 6 + 1];
-  int membersFirst(int i) => _u32[i * 6 + 2];
-  int membersCount(int i) => _u32[i * 6 + 3];
-  int flags(int i) => _u32[i * 6 + 4];
-  int pool(int i) => _u32[i * 6 + 5];
-}
-
-/// One row of [LwTypeViewRows].
-extension type const LwTypeView._((LwTypeViewRows, int) _r) {
-  LwTypeViewRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// This type with every type definition around it removed; its own row when it is none. Rows of [LwTypeRows].
-  int get resolved => _r.$1.resolved(_r.$2);
-  LwType? get resolvedRow {
-    final at = _r.$1.resolved(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.types[at];
-  }
+  int resolved(int i) => _u32[i * 6];
 
   /// For an array (after resolved): its element; else LW_NONE. Rows of [LwTypeRows].
-  int get element => _r.$1.element(_r.$2);
-  LwType? get elementRow {
-    final at = _r.$1.element(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.types[at];
-  }
+  int element(int i) => _u32[i * 6 + 1];
 
   /// For a cluster or a connector pane (after resolved): its members or parameters, in order. Rows of [LwTypeMemberRows].
-  int get membersFirst => _r.$1.membersFirst(_r.$2);
-  int get membersCount => _r.$1.membersCount(_r.$2);
-  LwTypeMember membersAt(int i) => _r.$1.document!.typeMembers[membersFirst + i];
-  Iterable<LwTypeMember> get members => Iterable.generate(membersCount, membersAt);
+  int membersFirst(int i) => _u32[i * 6 + 2];
+  int membersCount(int i) => _u32[i * 6 + 3];
 
   /// Values: [LwTypeViewFlags].
-  LwTypeViewFlags get flags => LwTypeViewFlags(_r.$1.flags(_r.$2));
+  LwTypeViewFlags flags(int i) => LwTypeViewFlags(_u32[i * 6 + 4]);
 
   /// The pool that holds the type, or LW_NONE: a type index i of that pool, less than its types_count, is row types_first + i of LW_T_TYPE. Rows of [LwTypePoolRows].
-  int get pool => _r.$1.pool(_r.$2);
-  LwTypePool? get poolRow {
-    final at = _r.$1.pool(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.typePools[at];
-  }
+  int pool(int i) => _u32[i * 6 + 5];
 }
 
 /// The members of clusters and connector panes.
@@ -11273,22 +9596,9 @@ final class LwTypeMemberRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.typeMembers;
-  LwTypeMember operator [](int i) => LwTypeMember._((this, i));
-  Iterable<LwTypeMember> get rows => Iterable.generate(length, (i) => this[i]);
-  int type(int i) => _u32[i * 1];
-}
-
-/// One row of [LwTypeMemberRows].
-extension type const LwTypeMember._((LwTypeMemberRows, int) _r) {
-  LwTypeMemberRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// Its type, or LW_NONE when the index the file holds names no type. Rows of [LwTypeRows].
-  int get type => _r.$1.type(_r.$2);
-  LwType? get typeRow {
-    final at = _r.$1.type(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.types[at];
-  }
+  int type(int i) => _u32[i * 1];
 }
 
 /// The terminals of the connector pane.
@@ -11300,30 +9610,12 @@ final class LwPaneSlotRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.paneSlots;
-  LwPaneSlot operator [](int i) => LwPaneSlot._((this, i));
-  Iterable<LwPaneSlot> get rows => Iterable.generate(length, (i) => this[i]);
-  int type(int i) => _u32[i * 2];
-  int control(int i) => _u32[i * 2 + 1];
-}
-
-/// One row of [LwPaneSlotRows].
-extension type const LwPaneSlot._((LwPaneSlotRows, int) _r) {
-  LwPaneSlotRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// Its type, or LW_NONE when the slot is unused. Rows of [LwTypeRows].
-  int get type => _r.$1.type(_r.$2);
-  LwType? get typeRow {
-    final at = _r.$1.type(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.types[at];
-  }
+  int type(int i) => _u32[i * 2];
 
   /// The control wired to it, or LW_NONE. Rows of [LwControlRows].
-  int get control => _r.$1.control(_r.$2);
-  LwControl? get controlRow {
-    final at = _r.$1.control(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.controls[at];
-  }
+  int control(int i) => _u32[i * 2 + 1];
 }
 
 /// One row: what the file is.
@@ -11335,64 +9627,31 @@ final class LwSummaryRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.summaries;
-  LwSummary operator [](int i) => LwSummary._((this, i));
-  Iterable<LwSummary> get rows => Iterable.generate(length, (i) => this[i]);
-  LwSpan name(int i) => LwSpan(_u32[i * 11] << _wordBits | _u32[i * 11 + 1]);
-  LwSpan title(int i) => LwSpan(_u32[i * 11 + 2] << _wordBits | _u32[i * 11 + 3]);
-  int version(int i) => _u32[i * 11 + 4];
-  int librariesFirst(int i) => _u32[i * 11 + 5];
-  int librariesCount(int i) => _u32[i * 11 + 6];
-  int diagram(int i) => _u32[i * 11 + 7];
-  int panel(int i) => _u32[i * 11 + 8];
-  int textEncoding(int i) => _u32[i * 11 + 9];
-  int textEncodingBasis(int i) => _u32[i * 11 + 10];
-}
-
-/// One row of [LwSummaryRows].
-extension type const LwSummary._((LwSummaryRows, int) _r) {
-  LwSummaryRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The file's name as it records it, platform code page; empty for a library (LVAR).
-  LwSpan get name => _r.$1.name(_r.$2);
-  String get nameText => _r.$1.document!.text(_r.$1.name(_r.$2));
+  LwSpan name(int i) => LwSpan(_u32[i * 11] << _wordBits | _u32[i * 11 + 1]);
 
   /// Its window title, platform code page; empty when it has none, and for a library.
-  LwSpan get title => _r.$1.title(_r.$2);
-  String get titleText => _r.$1.document!.text(_r.$1.title(_r.$2));
+  LwSpan title(int i) => LwSpan(_u32[i * 11 + 2] << _wordBits | _u32[i * 11 + 3]);
 
   /// The LabVIEW that saved it, or LW_NONE. Rows of [LwVersionRows].
-  int get version => _r.$1.version(_r.$2);
-  LwVersion? get versionRow {
-    final at = _r.$1.version(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.versions[at];
-  }
+  int version(int i) => _u32[i * 11 + 4];
 
   /// The libraries that own it, outermost first. Rows of [LwDerivedTextRows].
-  int get librariesFirst => _r.$1.librariesFirst(_r.$2);
-  int get librariesCount => _r.$1.librariesCount(_r.$2);
-  LwDerivedText librariesAt(int i) => _r.$1.document!.derivedTexts[librariesFirst + i];
-  Iterable<LwDerivedText> get libraries => Iterable.generate(librariesCount, librariesAt);
+  int librariesFirst(int i) => _u32[i * 11 + 5];
+  int librariesCount(int i) => _u32[i * 11 + 6];
 
   /// The root of its main block diagram, or LW_NONE. Rows of [LwObjectRows].
-  int get diagram => _r.$1.diagram(_r.$2);
-  LwObject? get diagramRow {
-    final at = _r.$1.diagram(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int diagram(int i) => _u32[i * 11 + 7];
 
   /// The root of its main front panel, or LW_NONE. Rows of [LwObjectRows].
-  int get panel => _r.$1.panel(_r.$2);
-  LwObject? get panelRow {
-    final at = _r.$1.panel(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int panel(int i) => _u32[i * 11 + 8];
 
   /// The code page its texts are taken to be in. Values: [LwTextEncoding].
-  LwTextEncoding get textEncoding => LwTextEncoding.values[_r.$1.textEncoding(_r.$2)];
+  LwTextEncoding textEncoding(int i) => LwTextEncoding.values[_u32[i * 11 + 9]];
 
   /// Why. Values: [LwTextEncodingBasis].
-  LwTextEncodingBasis get textEncodingBasis => LwTextEncodingBasis.values[_r.$1.textEncodingBasis(_r.$2)];
+  LwTextEncodingBasis textEncodingBasis(int i) => LwTextEncodingBasis.values[_u32[i * 11 + 10]];
 }
 
 /// Every text that is not plain ASCII, as UTF-8.
@@ -11404,29 +9663,15 @@ final class LwUtf8TextRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.utf8Texts;
-  LwUtf8Text operator [](int i) => LwUtf8Text._((this, i));
-  Iterable<LwUtf8Text> get rows => Iterable.generate(length, (i) => this[i]);
+
+  /// The text as the file holds it.
   LwSpan source(int i) => LwSpan(_u32[i * 4] << _wordBits | _u32[i * 4 + 1]);
+
+  /// The same in UTF-8.
   LwSpan utf8(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
 
   /// The row of this key, or null.
-  LwUtf8Text? find(LwSpan source) => switch (_find((source.bits) << 0)) {
-    final i? => this[i],
-    null => null,
-  };
-}
-
-/// One row of [LwUtf8TextRows].
-extension type const LwUtf8Text._((LwUtf8TextRows, int) _r) {
-  LwUtf8TextRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
-
-  /// The text as the file holds it.
-  LwSpan get source => _r.$1.source(_r.$2);
-
-  /// The same in UTF-8.
-  LwSpan get utf8 => _r.$1.utf8(_r.$2);
-  String get utf8Text => _r.$1.document!.text(_r.$1.utf8(_r.$2));
+  int? find(LwSpan source) => _find((source.bits) << 0);
 }
 
 /// Per section, how much of it the library understands.
@@ -11438,38 +9683,21 @@ final class LwCoverageRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.coverages;
-  LwCoverage operator [](int i) => LwCoverage._((this, i));
-  Iterable<LwCoverage> get rows => Iterable.generate(length, (i) => this[i]);
-  int section(int i) => _u32[i * 5];
-  int bytes(int i) => _u32[i * 5 + 1];
-  int undecoded(int i) => _u32[i * 5 + 2];
-  int storedAt(int i) => _u32[i * 5 + 3];
-  int storedLen(int i) => _u32[i * 5 + 4];
-}
-
-/// One row of [LwCoverageRows].
-extension type const LwCoverage._((LwCoverageRows, int) _r) {
-  LwCoverageRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The section. Rows of [LwSectionRows].
-  int get section => _r.$1.section(_r.$2);
-  LwSection? get sectionRow {
-    final at = _r.$1.section(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.sections[at];
-  }
+  int section(int i) => _u32[i * 5];
 
   /// The length of its body, inflated; for a section that holds a file, the length of that file's LW_EMIT_INFLATED emission.
-  int get bytes => _r.$1.bytes(_r.$2);
+  int bytes(int i) => _u32[i * 5 + 1];
 
   /// How many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER. For a section that holds a file, the sum of the inner document's rows, at most `bytes`.
-  int get undecoded => _r.$1.undecoded(_r.$2);
+  int undecoded(int i) => _u32[i * 5 + 2];
 
   /// Where its stored bytes start in the bytes lw_parse was given, after the length word; 0 for a document an edit made.
-  int get storedAt => _r.$1.storedAt(_r.$2);
+  int storedAt(int i) => _u32[i * 5 + 3];
 
   /// How many stored bytes it has; 0 for a document an edit made.
-  int get storedLen => _r.$1.storedLen(_r.$2);
+  int storedLen(int i) => _u32[i * 5 + 4];
 }
 
 /// The texts objects carry besides their label.
@@ -11481,32 +9709,16 @@ final class LwObjectTextRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.objectTexts;
-  LwObjectText operator [](int i) => LwObjectText._((this, i));
-  Iterable<LwObjectText> get rows => Iterable.generate(length, (i) => this[i]);
-  int object(int i) => _u32[i * 4];
-  ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
-  int kind(int i) => _u32[i * 4 + 1];
-  LwSpan text(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
-}
-
-/// One row of [LwObjectTextRows].
-extension type const LwObjectText._((LwObjectTextRows, int) _r) {
-  LwObjectTextRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The object the text belongs to, after the rules that hand a text to the object it describes. Rows of [LwObjectRows].
-  int get object => _r.$1.object(_r.$2);
-  LwObject? get objectRow {
-    final at = _r.$1.object(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int object(int i) => _u32[i * 4];
+  ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
 
   /// Values: [LwObjectTextKind].
-  LwObjectTextKind get kind => LwObjectTextKind.values[_r.$1.kind(_r.$2)];
+  LwObjectTextKind kind(int i) => LwObjectTextKind.values[_u32[i * 4 + 1]];
 
   /// Platform code page.
-  LwSpan get text => _r.$1.text(_r.$2);
-  String get textText => _r.$1.document!.text(_r.$1.text(_r.$2));
+  LwSpan text(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
 }
 
 /// How each label is set.
@@ -11518,55 +9730,26 @@ final class LwLabelRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.labels;
-  LwLabel operator [](int i) => LwLabel._((this, i));
-  Iterable<LwLabel> get rows => Iterable.generate(length, (i) => this[i]);
-  int object(int i) => _u32[i * 7];
-  ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
-  int owner(int i) => _u32[i * 7 + 1];
-  int flags(int i) => _u32[i * 7 + 2];
-  int font(int i) => _u32[i * 7 + 3];
-  int runsFirst(int i) => _u32[i * 7 + 4];
-  int runsCount(int i) => _u32[i * 7 + 5];
-  int role(int i) => _u32[i * 7 + 6];
-}
-
-/// One row of [LwLabelRows].
-extension type const LwLabel._((LwLabelRows, int) _r) {
-  LwLabelRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The label. Rows of [LwObjectRows].
-  int get object => _r.$1.object(_r.$2);
-  LwObject? get objectRow {
-    final at = _r.$1.object(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int object(int i) => _u32[i * 7];
+  ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
 
   /// The object it labels: the label object's parent, never LW_NONE. Rows of [LwObjectRows].
-  int get owner => _r.$1.owner(_r.$2);
-  LwObject? get ownerRow {
-    final at = _r.$1.owner(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.objects[at];
-  }
+  int owner(int i) => _u32[i * 7 + 1];
 
   /// Values: [LwLabelFlags].
-  LwLabelFlags get flags => LwLabelFlags(_r.$1.flags(_r.$2));
+  LwLabelFlags flags(int i) => LwLabelFlags(_u32[i * 7 + 2]);
 
   /// The font of its first run, or LW_NONE. Rows of [LwFontRows].
-  int get font => _r.$1.font(_r.$2);
-  LwFont? get fontRow {
-    final at = _r.$1.font(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.fonts[at];
-  }
+  int font(int i) => _u32[i * 7 + 3];
 
   /// Its font runs. Rows of [LwTextRunRows].
-  int get runsFirst => _r.$1.runsFirst(_r.$2);
-  int get runsCount => _r.$1.runsCount(_r.$2);
-  LwTextRun runsAt(int i) => _r.$1.document!.textRuns[runsFirst + i];
-  Iterable<LwTextRun> get runs => Iterable.generate(runsCount, runsAt);
+  int runsFirst(int i) => _u32[i * 7 + 4];
+  int runsCount(int i) => _u32[i * 7 + 5];
 
   /// Its partRole attribute (0x0df), LW_NONE when it has none: 16 for its owner's label, 82 for its caption, which comes first where an owner has both; LW_NONE mostly on free labels, those a diagram frame or a pane holds. Other values, 11 the commonest, are not yet established.
-  int get role => _r.$1.role(_r.$2);
+  int role(int i) => _u32[i * 7 + 6];
 }
 
 /// The font runs of the labels.
@@ -11578,30 +9761,15 @@ final class LwTextRunRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.textRuns;
-  LwTextRun operator [](int i) => LwTextRun._((this, i));
-  Iterable<LwTextRun> get rows => Iterable.generate(length, (i) => this[i]);
-  int start(int i) => _u32[i * 3];
-  int font(int i) => _u32[i * 3 + 1];
-  int color(int i) => _u32[i * 3 + 2];
-}
-
-/// One row of [LwTextRunRows].
-extension type const LwTextRun._((LwTextRunRows, int) _r) {
-  LwTextRunRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The character the run begins at.
-  int get start => _r.$1.start(_r.$2);
+  int start(int i) => _u32[i * 3];
 
   /// Its font, or LW_NONE when the run names a font the table lacks. Rows of [LwFontRows].
-  int get font => _r.$1.font(_r.$2);
-  LwFont? get fontRow {
-    final at = _r.$1.font(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.fonts[at];
-  }
+  int font(int i) => _u32[i * 3 + 1];
 
   /// Its textColor attribute (0x29): 0x00RRGGBB; a value whose high byte is 0x01 is not yet decoded; LW_NONE when absent.
-  int get color => _r.$1.color(_r.$2);
+  int color(int i) => _u32[i * 3 + 2];
 }
 
 /// What the library knows of each section tag.
@@ -11615,44 +9783,27 @@ final class LwTagRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.tags;
-  LwTagRow operator [](int i) => LwTagRow._((this, i));
-  Iterable<LwTagRow> get rows => Iterable.generate(length, (i) => this[i]);
+
+  /// The section tag.
   int tag(int i) => _u32[i * 6];
+
+  /// The table that usually holds the head row of a section of this tag; lw_section.body_table is what does.
   LwTable? bodyTable(int i) {
     final t = _u16[i * 12 + 2];
     return t < LwTable.values.length ? LwTable.values[t] : null;
   }
 
+  /// Zero.
   int reserved(int i) => _u16[i * 12 + 3];
+
+  /// In the catalogue pool.
   String name(int i) => _catalogueText(_u32[i * 6 + 2], _u32[i * 6 + 3]);
+
+  /// In the catalogue pool.
   String doc(int i) => _catalogueText(_u32[i * 6 + 4], _u32[i * 6 + 5]);
 
   /// The row of this key, or null.
-  LwTagRow? find(int tag) => switch (_find((tag & 0xffffffff) << 0)) {
-    final i? => this[i],
-    null => null,
-  };
-}
-
-/// One row of [LwTagRows].
-extension type const LwTagRow._((LwTagRows, int) _r) {
-  LwTagRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
-
-  /// The section tag.
-  int get tag => _r.$1.tag(_r.$2);
-
-  /// The table that usually holds the head row of a section of this tag; lw_section.body_table is what does.
-  LwTable? get bodyTable => _r.$1.bodyTable(_r.$2);
-
-  /// Zero.
-  int get reserved => _r.$1.reserved(_r.$2);
-
-  /// In the catalogue pool.
-  String get name => _r.$1.name(_r.$2);
-
-  /// In the catalogue pool.
-  String get doc => _r.$1.doc(_r.$2);
+  int? find(int tag) => _find((tag & 0xffffffff) << 0);
 }
 
 /// What the library knows of each object class.
@@ -11666,45 +9817,27 @@ final class LwClassRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.classes;
-  LwClass operator [](int i) => LwClass._((this, i));
-  Iterable<LwClass> get rows => Iterable.generate(length, (i) => this[i]);
+
+  /// The class code.
   int code(int i) => _u16[i * 12];
-  int heap(int i) => _u16[i * 12 + 1];
-  int role(int i) => _u16[i * 12 + 2];
-  int standing(int i) => _u16[i * 12 + 3];
+
+  /// Values: [LwHeapKind].
+  LwHeapKind heap(int i) => LwHeapKind.values[_u16[i * 12 + 1]];
+
+  /// Values: [LwClassRole].
+  LwClassRole role(int i) => LwClassRole.values[_u16[i * 12 + 2]];
+
+  /// Values: [LwStanding].
+  LwStanding standing(int i) => LwStanding.values[_u16[i * 12 + 3]];
+
+  /// As a person reads it.
   String name(int i) => _catalogueText(_u32[i * 6 + 2], _u32[i * 6 + 3]);
+
+  /// As a program names it, lower case with underscores, unique within the heap and unchanged between versions of the library.
   String key(int i) => _catalogueText(_u32[i * 6 + 4], _u32[i * 6 + 5]);
 
   /// The row of this key, or null.
-  LwClass? find({required int code, required LwHeapKind heap}) =>
-      switch (_find((code & 0xffff) << 0 | (heap.value) << 16)) {
-        final i? => this[i],
-        null => null,
-      };
-}
-
-/// One row of [LwClassRows].
-extension type const LwClass._((LwClassRows, int) _r) {
-  LwClassRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
-
-  /// The class code.
-  int get code => _r.$1.code(_r.$2);
-
-  /// Values: [LwHeapKind].
-  LwHeapKind get heap => LwHeapKind.values[_r.$1.heap(_r.$2)];
-
-  /// Values: [LwClassRole].
-  LwClassRole get role => LwClassRole.values[_r.$1.role(_r.$2)];
-
-  /// Values: [LwStanding].
-  LwStanding get standing => LwStanding.values[_r.$1.standing(_r.$2)];
-
-  /// As a person reads it.
-  String get name => _r.$1.name(_r.$2);
-
-  /// As a program names it, lower case with underscores, unique within the heap and unchanged between versions of the library.
-  String get key => _r.$1.key(_r.$2);
+  int? find({required int code, required LwHeapKind heap}) => _find((code & 0xffff) << 0 | (heap.value) << 16);
 }
 
 /// What the library knows of each record id.
@@ -11718,41 +9851,24 @@ final class LwAttributeRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.attributes;
-  LwAttributeRow operator [](int i) => LwAttributeRow._((this, i));
-  Iterable<LwAttributeRow> get rows => Iterable.generate(length, (i) => this[i]);
+
+  /// The record id.
   int id(int i) => _u16[i * 8];
-  int space(int i) => _u16[i * 8 + 1];
-  int value(int i) => _u16[i * 8 + 2];
-  int standing(int i) => _u16[i * 8 + 3];
+
+  /// Values: [LwIdSpace].
+  LwIdSpace space(int i) => LwIdSpace.values[_u16[i * 8 + 1]];
+
+  /// Values: [LwValueKind].
+  LwValueKind value(int i) => LwValueKind.values[_u16[i * 8 + 2]];
+
+  /// Values: [LwStanding].
+  LwStanding standing(int i) => LwStanding.values[_u16[i * 8 + 3]];
+
+  /// In the catalogue pool.
   String name(int i) => _catalogueText(_u32[i * 4 + 2], _u32[i * 4 + 3]);
 
   /// The row of this key, or null.
-  LwAttributeRow? find({required int id, required LwIdSpace space}) =>
-      switch (_find((id & 0xffff) << 0 | (space.value) << 16)) {
-        final i? => this[i],
-        null => null,
-      };
-}
-
-/// One row of [LwAttributeRows].
-extension type const LwAttributeRow._((LwAttributeRows, int) _r) {
-  LwAttributeRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
-
-  /// The record id.
-  int get id => _r.$1.id(_r.$2);
-
-  /// Values: [LwIdSpace].
-  LwIdSpace get space => LwIdSpace.values[_r.$1.space(_r.$2)];
-
-  /// Values: [LwValueKind].
-  LwValueKind get value => LwValueKind.values[_r.$1.value(_r.$2)];
-
-  /// Values: [LwStanding].
-  LwStanding get standing => LwStanding.values[_r.$1.standing(_r.$2)];
-
-  /// In the catalogue pool.
-  String get name => _r.$1.name(_r.$2);
+  int? find({required int id, required LwIdSpace space}) => _find((id & 0xffff) << 0 | (space.value) << 16);
 }
 
 /// What the library knows of each type code.
@@ -11768,36 +9884,21 @@ final class LwTypeCodeRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.typeCodes;
-  LwTypeCodeRow operator [](int i) => LwTypeCodeRow._((this, i));
-  Iterable<LwTypeCodeRow> get rows => Iterable.generate(length, (i) => this[i]);
+
+  /// The type code.
   int code(int i) => _u8[i * 12];
-  int shape(int i) => _u8[i * 12 + 1];
-  int family(int i) => _u16[i * 6 + 1];
+
+  /// Values: [LwTypeShape].
+  LwTypeShape shape(int i) => LwTypeShape.values[_u8[i * 12 + 1]];
+
+  /// Values: [LwTypeFamily].
+  LwTypeFamily family(int i) => LwTypeFamily.values[_u16[i * 6 + 1]];
+
+  /// In the catalogue pool.
   String name(int i) => _catalogueText(_u32[i * 3 + 1], _u32[i * 3 + 2]);
 
   /// The row of this key, or null.
-  LwTypeCodeRow? find(int code) => switch (_find((code & 0xff) << 0)) {
-    final i? => this[i],
-    null => null,
-  };
-}
-
-/// One row of [LwTypeCodeRows].
-extension type const LwTypeCodeRow._((LwTypeCodeRows, int) _r) {
-  LwTypeCodeRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
-
-  /// The type code.
-  int get code => _r.$1.code(_r.$2);
-
-  /// Values: [LwTypeShape].
-  LwTypeShape get shape => LwTypeShape.values[_r.$1.shape(_r.$2)];
-
-  /// Values: [LwTypeFamily].
-  LwTypeFamily get family => LwTypeFamily.values[_r.$1.family(_r.$2)];
-
-  /// In the catalogue pool.
-  String get name => _r.$1.name(_r.$2);
+  int? find(int code) => _find((code & 0xff) << 0);
 }
 
 /// What the library knows of each kind of refnum type.
@@ -11809,28 +9910,15 @@ final class LwRefnumKindRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.refnumKinds;
-  LwRefnumKindRow operator [](int i) => LwRefnumKindRow._((this, i));
-  Iterable<LwRefnumKindRow> get rows => Iterable.generate(length, (i) => this[i]);
+
+  /// The code.
   int code(int i) => _u32[i * 3];
+
+  /// In the catalogue pool.
   String name(int i) => _catalogueText(_u32[i * 3 + 1], _u32[i * 3 + 2]);
 
   /// The row of this key, or null.
-  LwRefnumKindRow? find(int code) => switch (_find((code & 0xffffffff) << 0)) {
-    final i? => this[i],
-    null => null,
-  };
-}
-
-/// One row of [LwRefnumKindRows].
-extension type const LwRefnumKindRow._((LwRefnumKindRows, int) _r) {
-  LwRefnumKindRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
-
-  /// The code.
-  int get code => _r.$1.code(_r.$2);
-
-  /// In the catalogue pool.
-  String get name => _r.$1.name(_r.$2);
+  int? find(int code) => _find((code & 0xffffffff) << 0);
 }
 
 /// What the library knows of each flavour of measurement type.
@@ -11842,28 +9930,15 @@ final class LwMeasureFlavourRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.measureFlavours;
-  LwMeasureFlavourRow operator [](int i) => LwMeasureFlavourRow._((this, i));
-  Iterable<LwMeasureFlavourRow> get rows => Iterable.generate(length, (i) => this[i]);
+
+  /// The code.
   int code(int i) => _u32[i * 3];
+
+  /// In the catalogue pool.
   String name(int i) => _catalogueText(_u32[i * 3 + 1], _u32[i * 3 + 2]);
 
   /// The row of this key, or null.
-  LwMeasureFlavourRow? find(int code) => switch (_find((code & 0xffffffff) << 0)) {
-    final i? => this[i],
-    null => null,
-  };
-}
-
-/// One row of [LwMeasureFlavourRows].
-extension type const LwMeasureFlavourRow._((LwMeasureFlavourRows, int) _r) {
-  LwMeasureFlavourRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
-
-  /// The code.
-  int get code => _r.$1.code(_r.$2);
-
-  /// In the catalogue pool.
-  String get name => _r.$1.name(_r.$2);
+  int? find(int code) => _find((code & 0xffffffff) << 0);
 }
 
 /// What the library knows of each built-in function.
@@ -11875,32 +9950,18 @@ final class LwPrimitiveRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.primitives;
-  LwPrimitiveRow operator [](int i) => LwPrimitiveRow._((this, i));
-  Iterable<LwPrimitiveRow> get rows => Iterable.generate(length, (i) => this[i]);
-  int id(int i) => _u32[i * 4];
-  String name(int i) => _catalogueText(_u32[i * 4 + 1], _u32[i * 4 + 2]);
-  int basis(int i) => _u32[i * 4 + 3];
-
-  /// The row of this key, or null.
-  LwPrimitiveRow? find(int id) => switch (_find((id & 0xffffffff) << 0)) {
-    final i? => this[i],
-    null => null,
-  };
-}
-
-/// One row of [LwPrimitiveRows].
-extension type const LwPrimitiveRow._((LwPrimitiveRows, int) _r) {
-  LwPrimitiveRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The primResID attribute.
-  int get id => _r.$1.id(_r.$2);
+  int id(int i) => _u32[i * 4];
 
   /// In the catalogue pool.
-  String get name => _r.$1.name(_r.$2);
+  String name(int i) => _catalogueText(_u32[i * 4 + 1], _u32[i * 4 + 2]);
 
   /// How the name is known. Values: [LwNameBasis].
-  LwNameBasis get basis => LwNameBasis.values[_r.$1.basis(_r.$2)];
+  LwNameBasis basis(int i) => LwNameBasis.values[_u32[i * 4 + 3]];
+
+  /// The row of this key, or null.
+  int? find(int id) => _find((id & 0xffffffff) << 0);
 }
 
 /// Where wires meet each built-in function, measured.
@@ -11916,42 +9977,27 @@ final class LwPrimitiveTerminalRows extends LwRows {
   final Int16List _i16;
   @override
   LwTable get tableId => LwTable.primitiveTerminals;
-  LwPrimitiveTerminal operator [](int i) => LwPrimitiveTerminal._((this, i));
-  Iterable<LwPrimitiveTerminal> get rows => Iterable.generate(length, (i) => this[i]);
-  int id(int i) => _u32[i * 4];
-  int terminal(int i) => _u16[i * 8 + 2];
-  bool byClass(int i) => _u16[i * 8 + 3] != 0;
-  int width(int i) => _i16[i * 8 + 4];
-  int height(int i) => _i16[i * 8 + 5];
-  int dx(int i) => _i16[i * 8 + 6];
-  int dy(int i) => _i16[i * 8 + 7];
-}
-
-/// One row of [LwPrimitiveTerminalRows].
-extension type const LwPrimitiveTerminal._((LwPrimitiveTerminalRows, int) _r) {
-  LwPrimitiveTerminalRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// A key of LW_T_PRIMITIVE, or a diagram class code when by_class is 1.
-  int get id => _r.$1.id(_r.$2);
+  int id(int i) => _u32[i * 4];
 
   /// lw_terminal.index.
-  int get terminal => _r.$1.terminal(_r.$2);
+  int terminal(int i) => _u16[i * 8 + 2];
 
   /// 1 when id is a class code.
-  bool get byClass => _r.$1.byClass(_r.$2);
+  bool byClass(int i) => _u16[i * 8 + 3] != 0;
 
   /// Width of the icon.
-  int get width => _r.$1.width(_r.$2);
+  int width(int i) => _i16[i * 8 + 4];
 
   /// Height of the icon.
-  int get height => _r.$1.height(_r.$2);
+  int height(int i) => _i16[i * 8 + 5];
 
   /// X from the icon's left; INT16_MIN when not measured.
-  int get dx => _r.$1.dx(_r.$2);
+  int dx(int i) => _i16[i * 8 + 6];
 
   /// Y from the icon's top; INT16_MIN when not measured.
-  int get dy => _r.$1.dy(_r.$2);
+  int dy(int i) => _i16[i * 8 + 7];
 }
 
 /// The rules deviations and refusals name.
@@ -11965,44 +10011,27 @@ final class LwRuleRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.rules;
-  LwRuleRow operator [](int i) => LwRuleRow._((this, i));
-  Iterable<LwRuleRow> get rows => Iterable.generate(length, (i) => this[i]);
-  int rule(int i) => _u16[i * 12];
+
+  /// Values: [LwRule].
+  LwRule rule(int i) => LwRule.values[_u16[i * 12]];
+
+  /// The table whose rows it applies to.
   LwTable? table(int i) {
     final t = _u16[i * 12 + 1];
     return t < LwTable.values.length ? LwTable.values[t] : null;
   }
 
+  /// Zero.
   int reserved(int i) => _u32[i * 6 + 1];
+
+  /// In the catalogue pool.
   String name(int i) => _catalogueText(_u32[i * 6 + 2], _u32[i * 6 + 3]);
+
+  /// In the catalogue pool.
   String doc(int i) => _catalogueText(_u32[i * 6 + 4], _u32[i * 6 + 5]);
 
   /// The row of this key, or null.
-  LwRuleRow? find(LwRule rule) => switch (_find((rule.value) << 0)) {
-    final i? => this[i],
-    null => null,
-  };
-}
-
-/// One row of [LwRuleRows].
-extension type const LwRuleRow._((LwRuleRows, int) _r) {
-  LwRuleRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
-
-  /// Values: [LwRule].
-  LwRule get rule => LwRule.values[_r.$1.rule(_r.$2)];
-
-  /// The table whose rows it applies to.
-  LwTable? get table => _r.$1.table(_r.$2);
-
-  /// Zero.
-  int get reserved => _r.$1.reserved(_r.$2);
-
-  /// In the catalogue pool.
-  String get name => _r.$1.name(_r.$2);
-
-  /// In the catalogue pool.
-  String get doc => _r.$1.doc(_r.$2);
+  int? find(LwRule rule) => _find((rule.value) << 0);
 }
 
 /// Every value of every enumeration of the header, and of the enumerations the header names in comments.
@@ -12014,32 +10043,19 @@ final class LwEnumRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.enums;
-  LwEnum operator [](int i) => LwEnum._((this, i));
-  Iterable<LwEnum> get rows => Iterable.generate(length, (i) => this[i]);
-  String type(int i) => _catalogueText(_u32[i * 8], _u32[i * 8 + 1]);
-  String name(int i) => _catalogueText(_u32[i * 8 + 2], _u32[i * 8 + 3]);
-  String doc(int i) => _catalogueText(_u32[i * 8 + 4], _u32[i * 8 + 5]);
-  int value(int i) => _u32[i * 8 + 6];
-  bool isFlag(int i) => _u32[i * 8 + 7] != 0;
-}
-
-/// One row of [LwEnumRows].
-extension type const LwEnum._((LwEnumRows, int) _r) {
-  LwEnumRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
 
   /// The enumeration, as lw_field.values names it.
-  String get type => _r.$1.type(_r.$2);
+  String type(int i) => _catalogueText(_u32[i * 8], _u32[i * 8 + 1]);
 
   /// The value without the LW_ prefix, in lower case.
-  String get name => _r.$1.name(_r.$2);
+  String name(int i) => _catalogueText(_u32[i * 8 + 2], _u32[i * 8 + 3]);
 
   /// The header's comment for the value, or empty.
-  String get doc => _r.$1.doc(_r.$2);
+  String doc(int i) => _catalogueText(_u32[i * 8 + 4], _u32[i * 8 + 5]);
 
   /// The value; a negative one as its bits.
-  int get value => _r.$1.value(_r.$2);
+  int value(int i) => _u32[i * 8 + 6];
 
   /// 1 when the enumeration's values are bits to be combined.
-  bool get isFlag => _r.$1.isFlag(_r.$2);
+  bool isFlag(int i) => _u32[i * 8 + 7] != 0;
 }

@@ -31,7 +31,7 @@ final class ViImages {
     return ViImages(
       pngs: [
         for (var p = 0; p < pictures.length; p++)
-          if (pictures.form(p) == LwPictureForm.png.value)
+          if (pictures.form(p) == LwPictureForm.png)
             if (doc.extentOf(LwTable.pictures, p) case final extent
                 when extent != lwNone)
               EmbeddedPng(

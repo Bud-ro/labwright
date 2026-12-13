@@ -389,7 +389,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 951, sources: 568);
     var structures = 0;
     final border = <int>[];
     for (var row = 0; row < objects.length; row++) {
-      if (objects.heap(row) != LwHeapKind.diagram.value) continue;
+      if (objects.heap(row) != LwHeapKind.diagram) continue;
       final code = objects.classCode(row);
       if (code == kLvInPlaceElementClass.code) structures++;
       if (kLvInPlaceElementBorderClasses.contains(LwDiagramClass.of(code))) border.add(code);
@@ -421,7 +421,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 951, sources: 568);
     final doc = caller.doc;
     final paneOf = <int, (LvViUnit, int)>{};
     for (var node = 0; node < doc.nodes.length; node++) {
-      if (doc.nodes[node].kind != LwNodeKind.subVi) continue;
+      if (doc.nodes.kind(node) != LwNodeKind.subVi) continue;
       final name = _label(doc, doc.nodes.object(node));
       if (name == null) continue;
       final lower = name.toLowerCase();
@@ -459,7 +459,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 951, sources: 568);
     final paneOf = paneTerminalsOf(unit, clusterEndpoints);
     var anyTyped = false;
     for (var row = 0; row < doc.objects.length; row++) {
-      if (doc.objects.heap(row) == LwHeapKind.diagram.value && doc.objects.type(row) != lwNone) anyTyped = true;
+      if (doc.objects.heap(row) == LwHeapKind.diagram && doc.objects.type(row) != lwNone) anyTyped = true;
     }
     final registry = LvDeclarations();
     final mappingOf = <LvType, LvTypeMapping>{};
@@ -563,7 +563,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 951, sources: 568);
       bump('idx');
       final first = doc.nodes.terminalsFirst(node);
       final roles = [
-        for (var t = first; t < first + doc.nodes.terminalsCount(node); t++) doc.terminals.partFlags(t),
+        for (var t = first; t < first + doc.nodes.terminalsCount(node); t++) doc.terminals.partFlags(t).bits,
       ];
       bump(_indexArrayShape(roles) ? 'idx.regular' : 'idx.irregular');
       for (final role in roles) {
@@ -628,7 +628,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 951, sources: 568);
     final doc = unit.doc;
     final here = <String, int>{};
     for (var node = 0; node < doc.nodes.length; node++) {
-      final kind = doc.nodes[node].kind;
+      final kind = doc.nodes.kind(node);
       if (kind != LwNodeKind.primitive && kind != LwNodeKind.other && kind != LwNodeKind.xnode) continue;
       final classCode = doc.objects.classCode(doc.nodes.object(node));
       final what = doc.nodes.what(node);
@@ -650,7 +650,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 951, sources: 568);
   void censusCallPaneWidths(LvViUnit unit) {
     final doc = unit.doc;
     for (var node = 0; node < doc.nodes.length; node++) {
-      if (doc.nodes[node].kind != LwNodeKind.subVi) continue;
+      if (doc.nodes.kind(node) != LwNodeKind.subVi) continue;
       final object = doc.nodes.object(node);
       final name = _label(doc, object)?.toLowerCase();
       if (name == null || !(name.endsWith('.vi') || name.endsWith('.vim'))) continue;
@@ -666,7 +666,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 951, sources: 568);
     final doc = unit.doc;
     var here = 0;
     for (var node = 0; node < doc.nodes.length; node++) {
-      if (doc.nodes[node].kind != LwNodeKind.foreignCall) continue;
+      if (doc.nodes.kind(node) != LwNodeKind.foreignCall) continue;
       here++;
       bump('foreign.node');
       final library = lvForeignCallLibrary(doc, node);
@@ -724,7 +724,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 951, sources: 568);
 bool _isSinkPort(LvViUnit unit, int oid) {
   final doc = unit.doc;
   for (var t = 0; t < doc.terminals.length; t++) {
-    if (doc.objects.oid(doc.terminals.object(t)) == oid) return doc.terminals[t].direction == LwDirection.sink;
+    if (doc.objects.oid(doc.terminals.object(t)) == oid) return doc.terminals.direction(t) == LwDirection.sink;
   }
   return false;
 }
@@ -953,7 +953,7 @@ void main() {
     for (final name in snippets) {
       final doc = snippetDoc(name);
       for (var node = 0; node < doc.nodes.length; node++) {
-        final kind = doc.nodes[node].kind;
+        final kind = doc.nodes.kind(node);
         const lowered = {LwNodeKind.primitive, LwNodeKind.other, LwNodeKind.foreignCall, LwNodeKind.xnode};
         if (!lowered.contains(kind)) continue;
         final classCode = doc.objects.classCode(doc.nodes.object(node));

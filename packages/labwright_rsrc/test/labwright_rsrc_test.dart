@@ -14,12 +14,13 @@ Uint8List fixture() => rsrcImage([
 
 String sectionLine(RsrcDocument doc) => [
   for (var i = 0; i < doc.sections.length; i++)
-    '${fourccText(doc.sections.tag(i))}:${doc.sections.id(i)}:${doc.sections[i].bodyTable?.name}:'
-        '"${doc.sections[i].nameText}"',
+    '${fourccText(doc.sections.tag(i))}:${doc.sections.id(i)}:${doc.sections.bodyTable(i)?.name}:'
+        '"${doc.text(doc.sections.name(i))}"',
 ].join(' ');
 
 String textLine(RsrcDocument doc) => [
-  for (var i = 0; i < doc.textBlocks.length; i++) '${doc.textBlocks[i].form.name}:"${doc.textBlocks[i].textText}"',
+  for (var i = 0; i < doc.textBlocks.length; i++)
+    '${doc.textBlocks.form(i).name}:"${doc.text(doc.textBlocks.text(i))}"',
 ].join(' ');
 
 String Function() readThere(LwSharedDocument shared) => () {
@@ -40,7 +41,7 @@ void main() {
 
   test('a parsed file gives its tables by name', () {
     expect(
-      '${fourccText(doc.files.kind(0))} ${fourccText(doc.files[0].creator)} ${sectionLine(doc)}',
+      '${fourccText(doc.files.kind(0))} ${fourccText(doc.files.creator(0))} ${sectionLine(doc)}',
       'LVIN LBVW STRG:0:textBlocks:"" TITL:0:textBlocks:"" XTXT:3:opaques:"a name"',
     );
   });
@@ -71,13 +72,13 @@ void main() {
 
   test('a text that is not ASCII reads as its row of utf8Texts', () {
     expect(textLine(doc), 'counted:"A description" pascal:"Café € window"');
-    expect(doc.summaries[0].textEncoding, LwTextEncoding.windows1252);
-    expect(doc.utf8Texts[0].source, doc.textBlocks.text(1));
-    expect(utf8.decode(doc.bytes(doc.utf8Texts[0].utf8)), 'Café € window');
+    expect(doc.summaries.textEncoding(0), LwTextEncoding.windows1252);
+    expect(doc.utf8Texts.source(0), doc.textBlocks.text(1));
+    expect(utf8.decode(doc.bytes(doc.utf8Texts.utf8(0))), 'Café € window');
   });
 
   test('the bytes of a derived row are readable before any text is converted', () {
-    expect(utf8.decode(doc.bytes(doc.utf8Texts[0].utf8)), 'Café € window');
+    expect(utf8.decode(doc.bytes(doc.utf8Texts.utf8(0))), 'Café € window');
   });
 
   test('views handed out stay readable after their document is disposed', () {
@@ -106,7 +107,7 @@ void main() {
   });
 
   test('find returns the row whose key matches', () {
-    expect(doc.sections.find(tag: fourccOf('XTXT'), id: 3)?.rowIndex, 2);
+    expect(doc.sections.find(tag: fourccOf('XTXT'), id: 3), 2);
     expect(doc.sections.find(tag: 0, id: 0), isNull);
   });
 
@@ -175,38 +176,48 @@ void main() {
   });
 
   test('the catalogues are read without a document', () {
-    final tag = LwCatalogue.tags.find(LwTag.lvsr.code)!;
-    expect('${tag.name} ${LwTag.lvsr.row.bodyTable?.name}', 'LVSR saveRecords');
-    final rule = LwCatalogue.rules[LwRule.rowRange.value];
-    expect('${rule.name} ${rule.rule.name}', 'row_range rowRange');
+    final tags = LwCatalogue.tags;
+    final tag = tags.find(LwTag.lvsr.code)!;
+    expect('${tags.name(tag)} ${tags.bodyTable(LwTag.lvsr.row)?.name}', 'LVSR saveRecords');
+    final rules = LwCatalogue.rules;
+    expect('${rules.name(LwRule.rowRange.value)} ${rules.rule(LwRule.rowRange.value).name}', 'row_range rowRange');
     final values = LwCatalogue.enums;
     expect(values.type(0), 'lw_status');
   });
 
   test('each identifier names the catalogue row of its key, and a key the catalogue lacks names none', () {
     for (final v in LwTag.values) {
-      expect((LwTag.of(v.code), v.row.tag), (v, v.code));
+      expect((LwTag.of(v.code), LwCatalogue.tags.tag(v.row)), (v, v.code));
     }
     for (final v in LwDiagramClass.values) {
-      expect((LwDiagramClass.of(v.code), v.row.code, v.row.heap), (v, v.code, LwHeapKind.diagram));
+      expect(
+        (LwDiagramClass.of(v.code), LwCatalogue.classes.code(v.row), LwCatalogue.classes.heap(v.row)),
+        (v, v.code, LwHeapKind.diagram),
+      );
     }
     for (final v in LwPanelClass.values) {
-      expect((LwPanelClass.of(v.code), v.row.code, v.row.heap), (v, v.code, LwHeapKind.panel));
+      expect(
+        (LwPanelClass.of(v.code), LwCatalogue.classes.code(v.row), LwCatalogue.classes.heap(v.row)),
+        (v, v.code, LwHeapKind.panel),
+      );
     }
     for (final v in LwAttribute.values) {
-      expect((LwAttribute.of(v.space, v.id), v.row.id, v.row.space), (v, v.id, v.space));
+      expect(
+        (LwAttribute.of(v.space, v.id), LwCatalogue.attributes.id(v.row), LwCatalogue.attributes.space(v.row)),
+        (v, v.id, v.space),
+      );
     }
     for (final v in LwTypeCode.values) {
-      expect((LwTypeCode.of(v.code), v.row.code), (v, v.code));
+      expect((LwTypeCode.of(v.code), LwCatalogue.typeCodes.code(v.row)), (v, v.code));
     }
     for (final v in LwRefnumKind.values) {
-      expect((LwRefnumKind.of(v.code), v.row.code), (v, v.code));
+      expect((LwRefnumKind.of(v.code), LwCatalogue.refnumKinds.code(v.row)), (v, v.code));
     }
     for (final v in LwMeasureFlavour.values) {
-      expect((LwMeasureFlavour.of(v.code), v.row.code), (v, v.code));
+      expect((LwMeasureFlavour.of(v.code), LwCatalogue.measureFlavours.code(v.row)), (v, v.code));
     }
     for (final v in LwPrimitive.values) {
-      expect((LwPrimitive.of(v.code), v.row.id), (v, v.code));
+      expect((LwPrimitive.of(v.code), LwCatalogue.primitives.id(v.row)), (v, v.code));
     }
     expect([LwTag.of(fourccOf('XTXT')), LwPrimitive.of(0), LwAttribute.of(LwIdSpace.token, 0)], [null, null, null]);
   });

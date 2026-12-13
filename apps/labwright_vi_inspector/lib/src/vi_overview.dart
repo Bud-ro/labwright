@@ -96,7 +96,7 @@ class ViOverview {
     final versions = doc.versions;
     var hasPanel = false, hasDiagram = false;
     for (var o = 0; o < doc.objects.length; o++) {
-      if (doc.objects.heap(o) == LwHeapKind.panel.value) {
+      if (doc.objects.heap(o) == LwHeapKind.panel) {
         hasPanel = true;
       } else {
         hasDiagram = true;
@@ -152,8 +152,7 @@ List<String> subViNamesOf(RsrcDocument doc) {
   final names = <String>{};
   final nodes = doc.nodes;
   for (var n = 0; n < nodes.length; n++) {
-    if (nodes.kind(n) != LwNodeKind.subVi.value || nodes.what(n) == lwNone)
-      continue;
+    if (nodes.kind(n) != LwNodeKind.subVi || nodes.what(n) == lwNone) continue;
     if (doc.linkName(nodes.what(n)).lastOrNull case final name?)
       names.add(name);
   }

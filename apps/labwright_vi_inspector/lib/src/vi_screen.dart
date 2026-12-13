@@ -95,7 +95,7 @@ _Opened _open(Uint8List? bytes, String? viPath, int levelsUp) {
     return _Opened(
       ViOverview.of(doc),
       ViImages.of(doc),
-      doc.files.wrapper(0) == LwWrapper.png.value ? data : null,
+      doc.files.wrapper(0) == LwWrapper.png ? data : null,
       viPath == null
           ? const {}
           : resolveSubViIcons(
@@ -954,12 +954,12 @@ class _RecoverySummary extends StatelessWidget {
     final objects = doc.objects;
     var diagramObjects = 0, classified = 0, subViCalls = 0;
     for (var o = 0; o < objects.length; o++) {
-      if (objects.heap(o) != LwHeapKind.diagram.value) continue;
+      if (objects.heap(o) != LwHeapKind.diagram) continue;
       diagramObjects++;
-      if (objects.role(o) != LwClassRole.unknown.value) classified++;
+      if (objects.role(o) != LwClassRole.unknown) classified++;
     }
     for (var n = 0; n < doc.nodes.length; n++) {
-      if (doc.nodes.kind(n) == LwNodeKind.subVi.value) subViCalls++;
+      if (doc.nodes.kind(n) == LwNodeKind.subVi) subViCalls++;
     }
     final parts = <String>[
       '$diagramObjects BD objects',

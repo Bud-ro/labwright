@@ -44,7 +44,7 @@ Map<String, ViIcon> resolveSubViIcons(
       final paths = pathsOf[link] ?? const <int>[];
       ViIcon? icon;
       for (final path in paths) {
-        if (linkPaths.base(path) != LwPathBase.relative.value) continue;
+        if (linkPaths.base(path) != LwPathBase.relative) continue;
         final file = resolveViPath(viPath, [
           for (
             var t = linkPaths.partsFirst(path);
@@ -178,7 +178,7 @@ Set<String> subViWantedNamesOf(RsrcDocument doc) {
   final objects = doc.objects;
   return {
     for (var n = 0; n < nodes.length; n++)
-      if (nodes.kind(n) == LwNodeKind.subVi.value) ...[
+      if (nodes.kind(n) == LwNodeKind.subVi) ...[
         if (doc.text(objects.label(nodes.object(n))).trim() case final label
             when _isViFileName(label))
           label,

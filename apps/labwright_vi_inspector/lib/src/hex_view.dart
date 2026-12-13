@@ -37,9 +37,8 @@ Color _tableColor(LwTable table) => switch (table) {
   _ => spanColorRect,
 };
 
-LwIdSpace _spaceOf(LwRecordShape shape, int form) => switch (shape) {
-  LwRecordShape.bytes when LwRecordForm(form).has(LwRecordForm.opcode) =>
-    LwIdSpace.opcode,
+LwIdSpace _spaceOf(LwRecordShape shape, LwRecordForm form) => switch (shape) {
+  LwRecordShape.bytes when form.has(LwRecordForm.opcode) => LwIdSpace.opcode,
   LwRecordShape.number ||
   LwRecordShape.bytes ||
   LwRecordShape.object => LwIdSpace.attribute,
@@ -156,15 +155,19 @@ class _BlockHexViewState extends State<BlockHexView> {
         '${field.name} = ${fieldValueText(doc, rows, row, field)}  — ${field.doc}',
     ].join('\n');
     if (table == LwTable.records) {
-      final shape = LwRecordShape.values[doc.records.shape(row)];
+      final shape = doc.records.shape(row);
       final form = doc.records.form(row);
       final id = doc.records.id(row);
       final object = _objectOfRecord[row];
       final name = shape == LwRecordShape.object && object != null
-          ? (doc.objects[object].diagramClass?.row ??
-                    doc.objects[object].panelClass?.row)
-                ?.name
-          : LwAttribute.of(_spaceOf(shape, form), id)?.row.name;
+          ? classNameOf(
+              doc.objects.diagramClass(object)?.row ??
+                  doc.objects.panelClass(object)?.row,
+            )
+          : switch (LwAttribute.of(_spaceOf(shape, form), id)) {
+              final a? => LwCatalogue.attributes.name(a.row),
+              null => null,
+            };
       final value = switch (shape) {
         LwRecordShape.number => '${doc.records.value(row)}',
         LwRecordShape.object ||

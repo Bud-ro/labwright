@@ -321,7 +321,7 @@ class _FunctionEmitter {
   String run() {
     final doc = callable.unit.doc;
     for (var node = 0; node < doc.nodes.length; node++) {
-      if (doc.nodes[node].kind == LwNodeKind.foreignCall) {
+      if (doc.nodes.kind(node) == LwNodeKind.foreignCall) {
         lvRefuse(
           LvRefusalKind.foreignCall,
           lvForeignCallDetail(doc, node),

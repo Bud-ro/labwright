@@ -290,7 +290,7 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
 
   String _extra(_TypeSpan type) {
     final types = widget.document.types;
-    return switch (LwTypeShape.values[types.shape(type.row)]) {
+    return switch (types.shape(type.row)) {
       LwTypeShape.enum$ => '${types.textsCount(type.row)} items',
       LwTypeShape.cluster => '${types.wordsCount(type.row)} members',
       LwTypeShape.empty ||

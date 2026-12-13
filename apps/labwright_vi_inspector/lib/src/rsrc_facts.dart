@@ -2,10 +2,18 @@ import 'dart:typed_data';
 
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
-String? tagDoc(int tag) => LwTag.of(tag)?.row.doc;
+String? tagDoc(int tag) => switch (LwTag.of(tag)) {
+  final t? => LwCatalogue.tags.doc(t.row),
+  null => null,
+};
 
-String typeCodeName(int code) =>
-    LwTypeCode.of(code)?.row.name ?? '0x${code.toRadixString(16)}';
+String typeCodeName(int code) => switch (LwTypeCode.of(code)) {
+  final t? => LwCatalogue.typeCodes.name(t.row),
+  null => '0x${code.toRadixString(16)}',
+};
+
+String? classNameOf(int? row) =>
+    row == null ? null : LwCatalogue.classes.name(row);
 
 extension RsrcFacts on RsrcDocument {
   String fileKind() => fourccText(files.kind(0));
@@ -36,7 +44,7 @@ extension RsrcFacts on RsrcDocument {
   bool rendersWatermark() {
     final watermark = LwSaveStatus.evaluation | LwSaveStatus.student;
     for (var r = 0; r < saveRecords.length; r++) {
-      if (saveRecords[r].statusFlags.has(watermark)) return true;
+      if (saveRecords.statusFlags(r).has(watermark)) return true;
     }
     return false;
   }
@@ -91,7 +99,7 @@ extension RsrcFacts on RsrcDocument {
 
   String typeName(int type) {
     if (type == lwNone || type >= types.length) return '?';
-    final shape = LwTypeShape.values[types.shape(type)];
+    final shape = types.shape(type);
     final label = typeLabel(type);
     switch (shape) {
       case LwTypeShape.array:
@@ -186,7 +194,7 @@ List<int> mainHeapObjects(RsrcDocument doc, LwHeapKind kind) {
     final o = draws.object(d);
     if (o < first || o >= end) continue;
     drawn.add(o);
-    if (LwDrawFlags(draws.flags(d)).has(LwDrawFlags.label)) labels.add(o);
+    if (draws.flags(d).has(LwDrawFlags.label)) labels.add(o);
   }
   return (drawn, labels);
 }
@@ -266,15 +274,15 @@ String _numberText(int value) => value > _hexRadix
     : '$value';
 
 extension HeapFacts on RsrcDocument {
-  LwClass? _classRow(int object) {
-    final o = objects[object];
-    return o.diagramClass?.row ?? o.panelClass?.row;
-  }
+  int? _classRow(int object) =>
+      objects.diagramClass(object)?.row ?? objects.panelClass(object)?.row;
 
   String className(int object) =>
-      _classRow(object)?.name ??
+      classNameOf(_classRow(object)) ??
       'class 0x${objects.classCode(object).toRadixString(_hexRadix)}';
 
-  LwStanding classStanding(int object) =>
-      _classRow(object)?.standing ?? LwStanding.unnamed;
+  LwStanding classStanding(int object) => switch (_classRow(object)) {
+    final k? => LwCatalogue.classes.standing(k),
+    null => LwStanding.unnamed,
+  };
 }

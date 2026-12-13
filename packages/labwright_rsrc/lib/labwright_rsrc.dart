@@ -318,7 +318,7 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
   /// dimensions; null for any other constant, and for an array of booleans.
   List<num>? rowlessArrayNumbers(int row) {
     final c = constants;
-    if (LwConstantKind.of(c.kind(row)) != LwConstantKind.array || c.elementsCount(row) != 0 || c.integer(row) == 0) {
+    if (c.kind(row) != LwConstantKind.array || c.elementsCount(row) != 0 || c.integer(row) == 0) {
       return null;
     }
     final element = typeViews.element(c.type(row));

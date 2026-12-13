@@ -48,7 +48,7 @@ class _ViTypesViewState extends State<ViTypesView> {
       ..writeln();
     for (final type in named.take(_typeCap)) {
       final label = doc.typeLabel(type);
-      final shape = LwTypeShape.of(doc.types.shape(type));
+      final shape = doc.types.shape(type);
       if (shape == LwTypeShape.enum$) {
         final items = doc.typeTexts(type);
         final more = items.length > _itemCap ? ', …' : '';
@@ -84,7 +84,7 @@ class _ViTypesViewState extends State<ViTypesView> {
 
   static String shapeName(RsrcDocument doc, int type) => type == lwNone
       ? '?'
-      : LwTypeShape.of(doc.types.shape(type)) == LwTypeShape.array
+      : doc.types.shape(type) == LwTypeShape.array
       ? doc.typeName(type)
       : typeCodeName(doc.types.code(type));
 

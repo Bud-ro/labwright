@@ -27,11 +27,11 @@ int touch(RsrcDocument doc) {
   }
   final nodes = doc.nodes;
   for (var i = 0; i < nodes.length; i++) {
-    sum += nodes.kind(i) + nodes.terminalsCount(i);
+    sum += nodes.kind(i).value + nodes.terminalsCount(i);
   }
   final constants = doc.constants;
   for (var i = 0; i < constants.length; i++) {
-    sum += constants.kind(i) + constants.integer(i);
+    sum += constants.kind(i).value + constants.integer(i);
   }
   final controls = doc.controls;
   for (var i = 0; i < controls.length; i++) {
@@ -39,7 +39,7 @@ int touch(RsrcDocument doc) {
   }
   final draws = doc.draws;
   for (var i = 0; i < draws.length; i++) {
-    sum += draws.object(i) + draws.flags(i);
+    sum += draws.object(i) + draws.flags(i).bits;
   }
   return sum;
 }
@@ -53,55 +53,9 @@ int touchObjects(RsrcDocument doc) {
   return sum;
 }
 
-int touchHandles(RsrcDocument doc) {
-  var sum = 0;
-  final objects = doc.objects;
-  for (var i = 0; i < objects.length; i++) {
-    final o = objects[i];
-    sum += o.oid + o.left + o.label.len;
-  }
-  final wires = doc.wires;
-  for (var i = 0; i < wires.length; i++) {
-    final w = wires[i];
-    sum += w.object + w.segmentsCount;
-  }
-  final segments = doc.wireSegments;
-  for (var i = 0; i < segments.length; i++) {
-    final s = segments[i];
-    sum += s.fromX + s.toY;
-  }
-  final terminals = doc.terminals;
-  for (var i = 0; i < terminals.length; i++) {
-    final t = terminals[i];
-    sum += t.attachX + t.node;
-  }
-  final nodes = doc.nodes;
-  for (var i = 0; i < nodes.length; i++) {
-    final n = nodes[i];
-    sum += n.kind.value + n.terminalsCount;
-  }
-  final constants = doc.constants;
-  for (var i = 0; i < constants.length; i++) {
-    final c = constants[i];
-    sum += c.kind.value + c.integer;
-  }
-  final controls = doc.controls;
-  for (var i = 0; i < controls.length; i++) {
-    final c = controls[i];
-    sum += c.object + c.type;
-  }
-  final draws = doc.draws;
-  for (var i = 0; i < draws.length; i++) {
-    final d = draws[i];
-    sum += d.object + d.flags.bits;
-  }
-  return sum;
-}
-
 void main(List<String> args) {
-  final handles = args.contains('handles');
   final objectsOnly = args.contains('objects');
-  final touching = handles || objectsOnly || args.contains('touch');
+  final touching = objectsOnly || args.contains('touch');
   final files = corpusViFiles();
   for (var pass = 1; pass <= _passes; pass++) {
     final wall = Stopwatch()..start();
@@ -115,11 +69,7 @@ void main(List<String> args) {
         final doc = RsrcDocument.parse(bytes);
         parsed++;
         if (touching) {
-          sum += handles
-              ? touchHandles(doc)
-              : objectsOnly
-              ? touchObjects(doc)
-              : touch(doc);
+          sum += objectsOnly ? touchObjects(doc) : touch(doc);
         }
         doc.dispose();
       } on RsrcException {
@@ -131,8 +81,6 @@ void main(List<String> args) {
     stdout.writeln(
       '${objectsOnly
           ? 'parse+objects'
-          : handles
-          ? 'parse+touch by handles'
           : touching
           ? 'parse+touch'
           : 'parse'} pass $pass: files ${files.length} parsed $parsed '

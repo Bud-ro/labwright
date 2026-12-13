@@ -13,7 +13,7 @@ extension type const LvType._((RsrcDocument, int) _ref) {
 
   LwTypeCode? get code => LwTypeCode.of(rawCode);
 
-  LwTypeShape get shape => doc.types[row].shape;
+  LwTypeShape get shape => doc.types.shape(row);
 
   String? get label => doc.types.hasLabel(row) ? doc.text(doc.types.label(row)) : (isTypedef ? base?.label : null);
 
@@ -88,7 +88,7 @@ extension type const LvType._((RsrcDocument, int) _ref) {
 List<LvType> lvPoolTypes(RsrcDocument doc) {
   final pools = doc.typePools;
   for (var p = 0; p < pools.length; p++) {
-    if (pools[p].grammar != LwTypeGrammar.pool) continue;
+    if (pools.grammar(p) != LwTypeGrammar.pool) continue;
     final first = pools.typesFirst(p);
     return [for (var row = first; row < first + pools.typesCount(p); row++) LvType(doc, row)];
   }

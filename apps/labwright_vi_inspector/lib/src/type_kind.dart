@@ -12,7 +12,7 @@ final List<LwTypeFamily> _families = () {
   final out = List.filled(_codeCount, LwTypeFamily.other);
   final codes = LwCatalogue.typeCodes;
   for (var i = 0; i < codes.length; i++) {
-    out[codes.code(i)] = LwTypeFamily.values[codes.family(i)];
+    out[codes.code(i)] = codes.family(i);
   }
   return out;
 }();
