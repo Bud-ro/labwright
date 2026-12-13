@@ -121,6 +121,35 @@ fn wireDepthInRange(ctx: *Ctx) void {
     }
 }
 
+const array_code = 0x40;
+
+const TerminalTyping = enum(u64) { own_agrees, own_differs, part_agrees, part_differs };
+
+fn terminalTypesReadWireCodes(ctx: *Ctx) void {
+    const types = ctx.rows(.type);
+    const views = ctx.rows(.type_view);
+    const objects = ctx.rows(.object);
+    const terminals = ctx.rows(.terminal);
+    const ends = ctx.rows(.wire_end);
+    if (views.len != types.len) return;
+    for (ctx.rows(.wire)) |w| {
+        if (!w.known.type) continue;
+        const want: u8 = if (w.dimensions != 0) array_code else w.type_code;
+        for (w.ends.of(ends)) |e| {
+            if (e.terminal == .none) continue;
+            const t = e.terminal.at(terminals);
+            if (t.type == .none) continue;
+            const own = t.object.at(objects).type != .none;
+            const agrees = views[law.num(t.type)].resolved.at(types).code == want;
+            ctx.count(if (own) (if (agrees) TerminalTyping.own_agrees else .own_differs) else (if (agrees) TerminalTyping.part_agrees else .part_differs), 1);
+        }
+    }
+}
+
+fn terminalTypingName(v: u64) []const u8 {
+    return @tagName(@as(TerminalTyping, @fromBackingInt(v)));
+}
+
 fn structureFramesOwned(ctx: *Ctx) void {
     const f = ctx.rows(.frame);
     var owned: usize = 0;
@@ -811,6 +840,12 @@ pub const laws = [_]law.Law{
         .{ .key = "0xff", .count = 703 },
     } },
     .{ .name = "wire_depth_in_range", .statement = "every wire that records its type code records a depth from 1 to 6", .expect = .{ .documents = 2, .violations = 2, .reason = "two DCAF editor VIs each carry a wire whose lastSignalKind gives depth 7" }, .needs = &.{.wire}, .check = wireDepthInRange },
+    .{ .name = "terminal_types_read_wire_codes", .statement = "the ends of wires that record a type code, whose terminal has a type, by whether that type is the terminal object's own or its part's and whether it resolves to the code the wire records (an array when it records dimensions), equal the pinned table", .needs = &.{ .wire, .wire_end, .terminal, .object }, .reads = &.{ .type, .type_view }, .check = terminalTypesReadWireCodes, .key = .named, .key_name = terminalTypingName, .pins = &.{
+        .{ .key = "own_agrees", .count = 296932 },
+        .{ .key = "own_differs", .count = 31527 },
+        .{ .key = "part_agrees", .count = 617062 },
+        .{ .key = "part_differs", .count = 62415 },
+    } },
     .{ .name = "structure_frames_owned", .statement = "the frames are the structures' runs, each naming its structure and place, then the top frames; a structure shows and defaults to frames of its own", .needs = &.{ .structure, .frame }, .check = structureFramesOwned },
     .{ .name = "top_frames_are_diagrams", .statement = "every diagram root has one top frame, a frame object whose parent is that root", .needs = &.{ .frame, .object }, .check = topFramesAreDiagrams },
     .{ .name = "case_frames_reachable", .statement = "every frame of a case structure with selector values has values or is the default", .needs = &.{ .structure, .frame }, .check = caseFramesReachable },

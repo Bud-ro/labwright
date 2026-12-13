@@ -269,6 +269,13 @@ pub const Ctx = struct {
         return .{ .objects = c.objects, .at = r + 1, .end = c.objects[r].end };
     }
 
+    pub fn endType(c: *const Ctx, r: u32) u32 {
+        if (r == none) return none;
+        if (c.objects[r].type != none) return c.objects[r].type;
+        var parts = c.children(r);
+        return if (parts.next()) |part| c.objects[part].type else none;
+    }
+
     pub fn find(c: *const Ctx, oid: u32) u32 {
         return c.by_oid.get(oid) orelse none;
     }

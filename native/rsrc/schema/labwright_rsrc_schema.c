@@ -306,7 +306,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_terminal, index, LW_U32, 0, LW_NO_TABLE, "its place among the node's terminals") \
   P(lw_terminal, wire, 0, "the wire attached to it, or LW_NONE") \
   P(lw_terminal, stands_for, 0, "the object its dcoRef names, or LW_NONE") \
-  P(lw_terminal, type, 0, "its type, or LW_NONE") \
+  P(lw_terminal, type, 0, "its object's type, else that of the part that draws it (its first child); LW_NONE when neither records one") \
   E(lw_terminal, direction, LW_U8, 0, LW_NO_TABLE, "lw_direction: a sink by its objFlags or an indicator; a source for a control, a constant, or bit 0x1 of part_flags; a sink when part_flags is not 0; a source when the one end of its wire not a sink; else unknown") \
   E(lw_terminal, role, LW_U8, 0, LW_NO_TABLE, "lw_terminal_role") \
   E(lw_terminal, flags, LW_U8, 0, LW_NO_TABLE, "lw_terminal_flags") \
@@ -334,7 +334,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   N(lw_wire, reserved[0], "reserved0", LW_U8, 0, LW_NO_TABLE, "zero") \
   N(lw_wire, reserved[1], "reserved1", LW_U8, 0, LW_NO_TABLE, "zero") \
   N(lw_wire, reserved[2], "reserved2", LW_U8, 0, LW_NO_TABLE, "zero") \
-  P(lw_wire, type, 0, "what flows, taken from its ends, the source first; LW_NONE when no end has a type that fits the wire") \
+  P(lw_wire, type, 0, "what flows, taken from its ends, the source first, each end's object typed as lw_terminal.type is; LW_NONE when no end has a type that fits the wire") \
   P(lw_wire, frame, 0, "the frame that most closely encloses it") \
   P(lw_wire, inside, 0, "the node whose own inner diagram it is part of, or LW_NONE") \
   F(lw_wire, net, LW_U32, 0, LW_NO_TABLE, "a number shared by the wires that carry one value: wires joined through tunnels and wires that meet at a point or on a terminal") \

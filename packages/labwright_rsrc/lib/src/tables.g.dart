@@ -11670,7 +11670,7 @@ extension type const LwTerminal._((LwTerminalRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.objects[at];
   }
 
-  /// Its type, or LW_NONE. Rows of [LwTypeRows].
+  /// Its object's type, else that of the part that draws it (its first child); LW_NONE when neither records one. Rows of [LwTypeRows].
   int get type => _r.$1.type(_r.$2);
   LwType? get typeRow {
     final at = _r.$1.type(_r.$2);
@@ -11865,7 +11865,7 @@ extension type const LwWire._((LwWireRows, int) _r) {
   /// Zero.
   int get reserved2 => _r.$1.reserved2(_r.$2);
 
-  /// What flows, taken from its ends, the source first; LW_NONE when no end has a type that fits the wire. Rows of [LwTypeRows].
+  /// What flows, taken from its ends, the source first, each end's object typed as lw_terminal.type is; LW_NONE when no end has a type that fits the wire. Rows of [LwTypeRows].
   int get type => _r.$1.type(_r.$2);
   LwType? get typeRow {
     final at = _r.$1.type(_r.$2);

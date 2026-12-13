@@ -629,7 +629,7 @@ const Builder = struct {
             next[p.node] += 1;
             const e = p.holder;
             const n = b.o.nodes.items[p.node];
-            var t: rows.Terminal = .{ .object = e, .node = p.node, .index = row - n.terminals_first, .wire = none, .stands_for = none, .type = c.objects[e].type, .direction = @backingInt(directionOf(c, e, n.kind == @backingInt(Kind.constant))), .role = @backingInt(p.role), .flags = p.flags, .reserved = 0, .pair = none, .frame = b.facing(n, e), .border = b.border_of[e], .part_flags = 0, .glyph = c.facts[e].term_bmp orelse none, .name = .empty, .attach = .{ 0, 0 }, .rect = .{ 0, 0, 0, 0 } };
+            var t: rows.Terminal = .{ .object = e, .node = p.node, .index = row - n.terminals_first, .wire = none, .stands_for = none, .type = c.endType(e), .direction = @backingInt(directionOf(c, e, n.kind == @backingInt(Kind.constant))), .role = @backingInt(p.role), .flags = p.flags, .reserved = 0, .pair = none, .frame = b.facing(n, e), .border = b.border_of[e], .part_flags = 0, .glyph = c.facts[e].term_bmp orelse none, .name = .empty, .attach = .{ 0, 0 }, .rect = .{ 0, 0, 0, 0 } };
             if (c.firstRef(e, graph.ref_kind.dco)) |oid| t.stands_for = c.find(oid);
             var parts = c.children(e);
             if (parts.next()) |part| {

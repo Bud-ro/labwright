@@ -3026,7 +3026,7 @@ pub const Terminal = extern struct {
     wire: WireRow,
     /// the object its dcoRef names, or LW_NONE
     stands_for: ObjectRow,
-    /// its type, or LW_NONE
+    /// its object's type, else that of the part that draws it (its first child); LW_NONE when neither records one
     type: TypeRow,
     /// lw_direction: a sink by its objFlags or an indicator; a source for a control, a constant, or bit 0x1 of part_flags; a sink when part_flags is not 0; a source when the one end of its wire not a sink; else unknown
     direction: Direction,
@@ -3084,7 +3084,7 @@ pub const Wire = extern struct {
     reserved1: u8,
     /// zero
     reserved2: u8,
-    /// what flows, taken from its ends, the source first; LW_NONE when no end has a type that fits the wire
+    /// what flows, taken from its ends, the source first, each end's object typed as lw_terminal.type is; LW_NONE when no end has a type that fits the wire
     type: TypeRow,
     /// the frame that most closely encloses it
     frame: FrameRow,

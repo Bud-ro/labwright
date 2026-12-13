@@ -204,7 +204,7 @@ fn cluster(c: *const Ctx, t: *const Types, end: u32, array: bool) u32 {
     var row = end;
     for (0..parent_steps) |step| {
         if (row == none) return none;
-        const own = typeOf(c, row);
+        const own = if (step == 0) c.endType(row) else typeOf(c, row);
         const level = if (array) t.element(own) else own;
         if (t.clusterBase(level) != none) return if (array) own else level;
         if (!array and step == 0 and t.isArray(own) and t.dims(own) == 1) {
@@ -227,7 +227,7 @@ fn partsDims(c: *const Ctx, t: *const Types, ends: []const u32) ?u32 {
         }
     }
     if (answer != null) return answer;
-    for (ends) |e| if (t.refnumDims(typeOf(c, e)) == 0) return 0;
+    for (ends) |e| if (t.refnumDims(c.endType(e)) == 0) return 0;
     return null;
 }
 
@@ -266,7 +266,7 @@ fn refnumDimsRow(c: *const Ctx, t: *const Types, ends: []const u32, recorded: ?u
             while (it.next()) |part| if (t.refnumDims(typeOf(c, part)) == dims) return typeOf(c, part);
         }
     }
-    for (ends) |e| if (t.refnumDims(typeOf(c, e)) == dims) return typeOf(c, e);
+    for (ends) |e| if (t.refnumDims(c.endType(e)) == dims) return c.endType(e);
     return none;
 }
 
@@ -274,7 +274,7 @@ fn scalar(c: *const Ctx, t: *const Types, ends: []const u32) Reading {
     var out: Reading = .{};
     var first: u32 = none;
     for (ends) |e| {
-        const own = typeOf(c, e);
+        const own = c.endType(e);
         const base = t.through(own);
         if (base == none or t.isArray(base) or !t.says(base)) continue;
         if (first == none) {
@@ -287,7 +287,7 @@ fn scalar(c: *const Ctx, t: *const Types, ends: []const u32) Reading {
 
 fn matching(c: *const Ctx, t: *const Types, ends: []const u32, code: u8, array: bool) u32 {
     for (ends) |e| {
-        const own = typeOf(c, e);
+        const own = c.endType(e);
         const base = t.through(if (array) t.element(own) else own);
         if (base != none and t.code(base) == code) return own;
     }

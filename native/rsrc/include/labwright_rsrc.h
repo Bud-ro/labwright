@@ -1919,7 +1919,8 @@ typedef struct lw_terminal {
   uint32_t index;           /* its place among the node's terminals */
   lw_wire_row wire;         /* the wire attached to it, or LW_NONE */
   lw_object_row stands_for; /* the object its dcoRef names, or LW_NONE */
-  lw_type_row type;         /* its type, or LW_NONE */
+  lw_type_row type;         /* its object's type, else that of the part that draws it (its first child); LW_NONE
+                               when neither records one */
   lw_direction direction;   /* whether it produces or consumes the wire's value: a sink when its objFlags say
                                (LW_OBJECT_SINK, LW_OBJECT_INPUT) or it stands for an indicator; else a source
                                when it stands for a control, is a constant's or has bit LW_OBJECT_INDICATOR of
@@ -1976,8 +1977,8 @@ typedef struct lw_wire {
   lw_wire_known known;      /* which of type_code and dimensions the wire records */
   uint8_t depth;            /* the depth the wire records beside its type code, from which `dimensions` follows */
   uint8_t reserved[3];
-  lw_type_row type;         /* what flows, taken from its ends, the source first; LW_NONE when
-                               no end has a type that fits the wire */
+  lw_type_row type;         /* what flows, taken from its ends, the source first, each end's object typed as
+                               lw_terminal.type is; LW_NONE when no end has a type that fits the wire */
   lw_frame_row frame;       /* the frame that most closely encloses it */
   lw_node_row inside;       /* the node whose own inner diagram it is part of, or LW_NONE */
   uint32_t net;             /* a number shared by the wires that carry one value: wires joined through tunnels
