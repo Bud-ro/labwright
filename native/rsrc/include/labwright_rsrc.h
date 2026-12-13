@@ -30,8 +30,12 @@ extern "C" {
  * Tables come in three layers. The layer of a table is part of its description.
  *
  *   STORED     what the file says and cannot be worked out from anything else. These tables are
- *              complete: lw_emit writes the file from them alone, and for every file lw_parse
- *              accepts, lw_emit(lw_parse(x)) equals x once compressed sections are inflated.
+ *              complete: lw_emit writes the file from them alone. For every RSRC image x lw_parse
+ *              accepts, lw_emit in LW_EMIT_INFLATED form equals x with the stored bytes of each
+ *              compressed section (lw_section.compressed) replaced by the body they inflate to;
+ *              when no section is compressed, that is x itself. LW_EMIT_STORED compresses those
+ *              sections again, and its bytes need not equal x: what is promised of them is that
+ *              they parse to a document whose inflated form is the same.
  *              Bytes the library does not yet understand are still stored: a section it cannot
  *              read at all is one row of LW_T_OPAQUE, and a part of a structure it cannot read
  *              is a field of type LW_UNDECODED in that structure's row. Bytes it frames and can name
@@ -96,14 +100,18 @@ LW_API lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc **doc);
 LW_API const void *lw_rows(const lw_doc *doc, uint16_t table, uint32_t *count);
 
 /* The byte pool that every lw_span of this document points into. With a null document, the pool
- * the spans of catalogue rows point into. Asking for a derived table may lengthen a document's
+ * the spans of catalogue rows point into, which, like the catalogue rows, is valid for the life of
+ * the process. Asking for a derived table may lengthen a document's
  * pool: the bytes already there keep their offsets and every pointer handed out stays valid until
  * the document is released, but a span of a derived row may lie past the length an earlier call
  * gave, so call lw_pool again after lw_rows. */
 LW_API const uint8_t *lw_pool(const lw_doc *doc, size_t *len);
 
-/* The row of `table` whose key field equals `key`, or LW_NONE. Which field is the key is part of
- * the table's description: an object's id, a section's tag and id, a class's code. */
+/* The row of `table` whose key equals `key`, or LW_NONE. The fields that make the key are part of
+ * the table's description (lw_field.is_key): an object's id, a section's tag and id, a class's
+ * heap and code. With a null document, a catalogue table. A table that is not one of this
+ * library's, one without a key, or a document table with a null document finds nothing, as
+ * lw_rows of such a table is empty: lw_describe tells them apart before the call. */
 LW_API uint32_t lw_find(const lw_doc *doc, uint16_t table, uint64_t key);
 
 /* The document inside a section that holds a whole file (an Express VI instance, a library
@@ -119,7 +127,8 @@ LW_API void lw_release(const lw_doc *doc);
 /* ---- Writing --------------------------------------------------------------------------- */
 
 typedef enum lw_emit_form {
-  LW_EMIT_STORED,   /* compressed sections are compressed again; this is a file LabVIEW reads */
+  LW_EMIT_STORED,   /* compressed sections are compressed again; this is a file LabVIEW reads, whose bytes may
+                       differ from the parsed file's */
   LW_EMIT_INFLATED  /* compressed sections are written inflated; the form the round trip is stated in */
 } lw_emit_form;
 
@@ -159,30 +168,65 @@ typedef enum lw_layer { LW_STORED, LW_DERIVED, LW_CATALOGUE } lw_layer;
 
 typedef enum lw_field_type {
   LW_U8, LW_U16, LW_U32, LW_U64, LW_I16, LW_I32, LW_I64, LW_F32, LW_F64,
-  LW_FOURCC, /* uint32_t holding four characters, the first in the high byte */
-  LW_TABLE,  /* uint16_t naming a table; the uint32_t field after it is a row of that table */
+  LW_FOURCC, /* uint32_t holding four characters, the first in the high byte; with lw_field.refers, a key of
+                that catalogue table */
+  LW_TABLE,  /* uint16_t naming a table: the selector of the fields that hold a row of it */
   LW_TABLE_ID, /* uint16_t naming a table */
   LW_SPAN,   /* lw_span of bytes whose meaning the field's doc states */
   LW_UNDECODED, /* lw_span of bytes the library stores and writes back but does not understand */
-  LW_TEXT,   /* lw_span of text in the encoding the field's doc states */
+  LW_TEXT,   /* lw_span of text. With lw_field.refers, the bytes as the file holds them, in the code page
+                lw_summary.text_encoding names, and the row of that table found by lw_find with the span as
+                key holds them in UTF-8; a text with no such row is ASCII. Without, UTF-8 */
   LW_ROW,    /* uint32_t row of the table in lw_field.refers, or LW_NONE */
   LW_ROWS,   /* uint32_t first row and uint32_t count in the table in lw_field.refers: the two
                 members x_first and x_count of a row are one field named x */
-  LW_CODE,   /* an integer whose values are the keys of the catalogue table in lw_field.refers */
+  LW_CODE,   /* an unsigned integer of lw_field.size bytes whose values are keys of the catalogue table in
+                lw_field.refers, which need not hold them all */
   LW_CLASSED /* lw_span of bytes the library stores and writes back and whose kind the field's doc states,
                 but which it does not interpret */
 } lw_field_type;
 
+/* Bits of lw_field.flags. */
+typedef enum lw_field_flags {
+  LW_FIELD_NULLABLE = 1, /* an integer field that holds all ones (LW_NONE, LW_NO_TABLE, LW_NO_FIELD) when it
+                            has no value; an LW_ROW field may always hold LW_NONE */
+  LW_FIELD_OPEN = 2      /* the enumeration in lw_field.values names some of the values the field holds */
+} lw_field_flags;
+
+/* One meaning of a field whose meaning depends on its selector: it holds when the selector's
+ * value, masked, equals `value`. A case of type LW_ROWS or LW_SPAN reads this field and the
+ * field after it as one: first and count, or at and len. */
+typedef struct lw_case {
+  uint32_t value;
+  uint32_t mask;
+  uint8_t type;     /* lw_field_type */
+  uint8_t reserved;
+  uint16_t refers;  /* as lw_field.refers, for that type */
+} lw_case;
+
+/* Every pointer the description gives (names, docs, fields, cases) is static: valid for the life
+ * of the process. */
 typedef struct lw_field {
   const char *name;
   const char *doc;
   uint16_t offset;  /* in bytes from the start of the row */
   uint16_t size;    /* in bytes */
   uint8_t type;     /* lw_field_type */
-  uint8_t is_key;   /* this field is what lw_find matches */
-  uint16_t refers;  /* a table, for LW_ROW, LW_ROWS and LW_CODE; otherwise LW_NO_TABLE */
+  uint8_t is_key;   /* 0, or this field's part of the key lw_find matches: the key is the parts joined, part 1
+                       in the lowest bits and each next part above those before it, at their sizes. An integer
+                       is its bits as stored; an lw_span is at << 32 | len */
+  uint16_t refers;  /* a table, for LW_ROW, LW_ROWS, LW_CODE, LW_FOURCC and LW_TEXT as their types say;
+                       otherwise LW_NO_TABLE */
   const char *values; /* the name of the enumeration whose values an integer field holds, as rows of
                          LW_T_ENUM give them; null when it holds none */
+  uint16_t flags;   /* lw_field_flags */
+  uint16_t case_count;
+  const char *selector; /* the name of the field of the same row this one's meaning depends on, or null. The
+                           first of `cases` that holds gives this field's type and refers. When none holds: on
+                           an LW_ROW of refers LW_NO_TABLE, the selector is the LW_TABLE that names its table;
+                           on an LW_CODE, the selector holds the next part of the key it names; otherwise the
+                           field holds nothing, which is 0 or all ones */
+  const lw_case *cases;
 } lw_field;
 
 typedef struct lw_table_info {
@@ -196,8 +240,9 @@ typedef struct lw_table_info {
 } lw_table_info;
 
 /* Every table, with every field of its row. Together with the catalogue table LW_T_ENUM, which
- * lists every enumeration of this header, a binding for another language can be generated from
- * the library alone, or built at run time. Null when `table` is not a table of this library. */
+ * lists every enumeration of this header and, as the enumeration lw_sentinel, LW_NONE, LW_NO_TABLE
+ * and LW_NO_FIELD, a binding for another language can be generated from the library alone, or
+ * built at run time. Null when `table` is not a table of this library. */
 LW_API const lw_table_info *lw_describe(uint16_t table);
 
 LW_API uint16_t lw_table_count(void);
@@ -1842,7 +1887,7 @@ typedef enum lw_path_base {
   LW_PATH_OTHER             /* a form the library does not read: see the link part's bytes */
 } lw_path_base;
 
-/* What one dependency is called: its first qualified name. One row per link, in link order. */
+/* What one dependency is called: its first qualified name. One row per link, in link order. Key: link. */
 typedef struct lw_link_name {
   uint32_t link;            /* row of LW_T_LINK */
   uint32_t texts_first;     /* rows of LW_T_TEXT: the name, outermost first; none when the link has no name */
@@ -1927,7 +1972,7 @@ typedef struct lw_summary {
 
 /* One text of the document that holds a byte of 0x80 or more, read in the document's code page; a
  * text that is not valid in it is read as Windows-1252. One row per distinct span, ascending by
- * `source.at`. A text with no row is ASCII and is its own UTF-8. */
+ * `source.at`, then `source.len`. Key: `source`. A text with no row is ASCII and is its own UTF-8. */
 typedef struct lw_utf8_text {
   lw_span source;           /* the text as the file holds it */
   lw_span utf8;             /* text: the same in UTF-8 */
@@ -2026,7 +2071,7 @@ typedef struct lw_tag {
 } lw_tag;
 
 typedef struct lw_class {
-  uint16_t code;          /* key, as (heap << 16) | code */
+  uint16_t code;          /* key, with `heap` above it: (heap << 16) | code */
   uint16_t heap;          /* lw_heap_kind */
   uint16_t role;          /* lw_class_role */
   uint16_t standing;      /* lw_standing */
@@ -2053,7 +2098,7 @@ typedef enum lw_value_kind {
 } lw_value_kind;
 
 typedef struct lw_attribute {
-  uint16_t id;            /* key, as (space << 16) | id */
+  uint16_t id;            /* key, with `space` above it: (space << 16) | id */
   uint16_t space;         /* lw_id_space */
   uint16_t value;         /* lw_value_kind: how to read the record's value */
   uint16_t standing;      /* lw_standing */
@@ -2137,7 +2182,7 @@ typedef struct lw_enum_value {
   lw_span type;       /* the enumeration, as lw_field.values names it: "lw_record_shape" */
   lw_span name;       /* the value without the LW_ prefix, in lower case: "record_object" */
   lw_span doc;
-  uint32_t value;
+  uint32_t value;         /* the value; a negative one as its bits */
   uint32_t is_flag;       /* 1 when the enumeration's values are bits to be combined */
 } lw_enum_value;
 

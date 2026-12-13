@@ -25,6 +25,19 @@ final class LwRefusalStruct extends Struct {
   external int rule;
 }
 
+final class LwCaseStruct extends Struct {
+  @Uint32()
+  external int value;
+  @Uint32()
+  external int mask;
+  @Uint8()
+  external int type;
+  @Uint8()
+  external int reserved;
+  @Uint16()
+  external int refers;
+}
+
 final class LwFieldStruct extends Struct {
   external Pointer<Char> name;
   external Pointer<Char> doc;
@@ -39,6 +52,12 @@ final class LwFieldStruct extends Struct {
   @Uint16()
   external int refers;
   external Pointer<Char> values;
+  @Uint16()
+  external int flags;
+  @Uint16()
+  external int caseCount;
+  external Pointer<Char> selector;
+  external Pointer<LwCaseStruct> cases;
 }
 
 final class LwTableInfoStruct extends Struct {

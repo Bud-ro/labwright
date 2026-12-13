@@ -62,7 +62,7 @@ void main() {
       'body',
     ]);
     final name = sections.fields.firstWhere((f) => f.name == 'name');
-    expect((name.type, name.refers), (LwFieldType.text, null));
+    expect((name.type, name.refers), (LwFieldType.text, LwTable.utf8Texts));
     final body = lwDescribeTable(LwTable.opaques).fields.single;
     expect(body.type, LwFieldType.undecoded);
     final ends = lwDescribeTable(LwTable.wires).fields.firstWhere((f) => f.name == 'ends');

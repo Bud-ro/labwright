@@ -157,7 +157,7 @@ fn generic(doc: *const Doc) ?Refusal {
                 const bad: ?Rule = switch (@as(rows.FieldType, @fromBackingInt(f.type))) {
                     .row => blk: {
                         const v = read(u32, row, f.offset);
-                        break :blk if (v != rows.none and v >= doc.count(@fromBackingInt(f.refers))) .row_range else null;
+                        break :blk if (f.refers != rows.no_table and v != rows.none and v >= doc.count(@fromBackingInt(f.refers))) .row_range else null;
                     },
                     .rows => blk: {
                         const first: u64 = read(u32, row, f.offset);

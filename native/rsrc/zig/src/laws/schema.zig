@@ -224,6 +224,71 @@ fn derivedRunsAscend(ctx: *Ctx) void {
     ownedRunsAscend(ctx, .derived);
 }
 
+fn countOf(ctx: *Ctx, t: u16) u64 {
+    const table = Table.of(t) orelse return 0;
+    if (law.layerOf(table) == .catalogue) return (law.lw.catalogueRowBytes(table) catch law.oom()).len / law.lw.describe(table).row_size;
+    return (ctx.doc.?.rowBytes(table) catch law.oom()).len / law.lw.describe(table).row_size;
+}
+
+fn wordAt(row: []const u8, at: usize) u64 {
+    return std.mem.readInt(u32, row[at..][0..4], .native);
+}
+
+fn holds(ctx: *Ctx, t: Table, k: usize, f: rows.Field, row: []const u8, ty: u8, refers: u16) void {
+    const v = fieldValue(row, f);
+    const pool_len = ctx.doc.?.pool().len;
+    switch (ty) {
+        law.c.LW_ROW => if (v != law.none and v >= countOf(ctx, refers)) ctx.fail(t, @intCast(k), "{s} is {d}, past the {d} rows of table {d}", .{ std.mem.span(f.name), v, countOf(ctx, refers), refers }),
+        law.c.LW_ROWS => if (v + wordAt(row, f.offset + 4) > countOf(ctx, refers)) ctx.fail(t, @intCast(k), "{s} runs past table {d}", .{ std.mem.span(f.name), refers }),
+        law.c.LW_SPAN => if (v + wordAt(row, f.offset + 4) > pool_len) ctx.fail(t, @intCast(k), "{s} spans past the pool", .{std.mem.span(f.name)}),
+        else => {},
+    }
+}
+
+fn meanings(ctx: *Ctx, t: Table, raw: []const u8) void {
+    const info = rows.lw_describe(t.id()).?;
+    for (info.fields[0..info.field_count]) |f| {
+        const name = f.selector orelse continue;
+        const sel = for (info.fields[0..info.field_count]) |g| {
+            if (std.mem.eql(u8, std.mem.span(g.name), std.mem.span(name))) break g;
+        } else {
+            ctx.fail(t, law.none, "{s} names the selector {s}, which is no field", .{ std.mem.span(f.name), std.mem.span(name) });
+            continue;
+        };
+        const cases = if (f.cases) |cs| cs[0..f.case_count] else &.{};
+        var k: usize = 0;
+        while (k * info.row_size < raw.len) : (k += 1) {
+            const row = raw[k * info.row_size ..][0..info.row_size];
+            const s = fieldValue(row, sel);
+            const found = for (cases) |cs| {
+                if (s & cs.mask == cs.value) break cs;
+            } else null;
+            if (found) |cs| {
+                holds(ctx, t, k, f, row, cs.type, cs.refers);
+            } else if (f.type == law.c.LW_ROW and f.refers == law.lw.no_table) {
+                holds(ctx, t, k, f, row, law.c.LW_ROW, @intCast(s));
+            } else if (f.type != law.c.LW_CODE) {
+                const v = fieldValue(row, f);
+                if (v != 0 and v != law.none) ctx.fail(t, @intCast(k), "{s} is {d} where its selector {s}, {d}, gives it no meaning", .{ std.mem.span(f.name), v, std.mem.span(name), s });
+            }
+        }
+    }
+}
+
+fn selectedMeaningsHold(ctx: *Ctx, comptime layer: rows.Layer) void {
+    inline for (comptime std.enums.values(Table)) |t| {
+        if (comptime law.layerOfComptime(t) == layer) meanings(ctx, t, std.mem.sliceAsBytes(ctx.rows(t)));
+    }
+}
+
+fn storedMeaningsHold(ctx: *Ctx) void {
+    selectedMeaningsHold(ctx, .stored);
+}
+
+fn derivedMeaningsHold(ctx: *Ctx) void {
+    selectedMeaningsHold(ctx, .derived);
+}
+
 pub const laws = [_]law.Law{
     .{ .name = "rows_by_table", .statement = "the number of rows of each stored and derived table but the extents equals the pinned table", .needs = &.{.section}, .reads_layer = null, .reads = &all_tables, .check = rowsByTable, .key = .table, .pins = &.{
         .{ .key = "file", .count = 10217 },
@@ -314,13 +379,15 @@ pub const laws = [_]law.Law{
         .{ .key = "primitive", .count = 257 },
         .{ .key = "primitive_terminal", .count = 1717 },
         .{ .key = "rule", .count = 27 },
-        .{ .key = "enum", .count = 564 },
+        .{ .key = "enum", .count = 569 },
     } },
     .{ .name = "catalogue_spans_in_pool", .statement = "every text of a catalogue row lies in the catalogue pool", .needs = &.{.@"enum"}, .reads = &all_tables, .finish = catalogueSpansInPool },
     .{ .name = "stored_runs_ascend", .statement = "the runs one field of a stored table owns ascend and do not overlap", .needs = &.{.section}, .reads_layer = .stored, .check = storedRunsAscend },
     .{ .name = "derived_runs_ascend", .statement = "the runs one field of a derived table owns ascend and do not overlap", .needs = &.{ .object, .node }, .reads_layer = .derived, .check = derivedRunsAscend },
     .{ .name = "stored_enum_fields_named", .statement = "every stored field that holds an enumeration holds one of its values", .needs = &.{.section}, .reads_layer = .stored, .check = storedEnumFieldsNamed },
     .{ .name = "derived_enum_fields_named", .statement = "every derived field that holds an enumeration holds one of its values", .needs = &.{ .object, .node }, .reads_layer = .derived, .check = derivedEnumFieldsNamed },
+    .{ .name = "stored_selected_meanings_hold", .statement = "every stored field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{.section}, .reads = &all_tables, .check = storedMeaningsHold },
+    .{ .name = "derived_selected_meanings_hold", .statement = "every derived field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{ .object, .node }, .reads = &all_tables, .check = derivedMeaningsHold },
     .{ .name = "coverage_per_section", .statement = "coverage has one row per section, in order, and no section has more undecoded bytes than bytes", .needs = &.{ .coverage, .section }, .check = coveragePerSection },
     .{ .name = "undecoded_by_tag", .statement = "the number of undecoded bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = undecodedByTag, .key = .fourcc, .pins = &.{
         .{ .key = "BDHP", .count = 2087604 },

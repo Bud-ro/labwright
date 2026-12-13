@@ -273,32 +273,48 @@ pub fn table(doc: *const Doc, t: Table) Error!Raw {
     return .{ .ptr = if (block.count == 0) null else block.bytes.ptr, .count = block.count };
 }
 
+const max_key_parts = 4;
+const word_bits = 32;
+
+const KeyPart = struct { offset: u16, size: u16, span: bool };
+
+fn keyParts(info: *const rows.TableInfo, out: *[max_key_parts]KeyPart) usize {
+    var n: usize = 0;
+    for (info.fields[0..info.field_count]) |f| {
+        if (f.is_key == 0 or f.is_key > max_key_parts) continue;
+        out[f.is_key - 1] = .{ .offset = f.offset, .size = f.size, .span = f.type == @backingInt(rows.FieldType.span) };
+        n = @max(n, f.is_key);
+    }
+    return n;
+}
+
+fn partValue(row: [*]const u8, p: KeyPart) u64 {
+    const endian = @import("builtin").cpu.arch.endian();
+    const at = row + p.offset;
+    if (p.span) return @as(u64, std.mem.readInt(u32, at[0..4], endian)) << word_bits | std.mem.readInt(u32, at[4..8], endian);
+    return switch (p.size) {
+        1 => at[0],
+        2 => std.mem.readInt(u16, at[0..2], endian),
+        4 => std.mem.readInt(u32, at[0..4], endian),
+        else => std.mem.readInt(u64, at[0..8], endian),
+    };
+}
+
 fn findIn(t: Table, r: Raw, key: u64) ?u32 {
     const p = r.ptr orelse return null;
     const base: [*]const u8 = @ptrCast(p);
     const info = rows.lw_describe(t.id()).?;
-    const endian = @import("builtin").cpu.arch.endian();
-    if (t == .section or t == .class or t == .attribute) {
-        for (0..r.count) |k| {
-            const row = base + k * info.row_size;
-            const v: u64 = switch (t) {
-                .section => @as(u64, std.mem.readInt(u32, row[0..4], endian)) << 32 | std.mem.readInt(u32, row[4..8], endian),
-                else => @as(u64, std.mem.readInt(u16, row[2..4], endian)) << 16 | std.mem.readInt(u16, row[0..2], endian),
-            };
-            if (v == key) return @intCast(k);
-        }
-        return null;
-    }
-    const key_field = for (info.fields[0..info.field_count]) |f| {
-        if (f.is_key != 0) break f;
-    } else return null;
+    var parts: [max_key_parts]KeyPart = undefined;
+    const n = keyParts(info, &parts);
+    if (n == 0) return null;
     for (0..r.count) |k| {
-        const row = base + k * info.row_size + key_field.offset;
-        const v: u64 = switch (key_field.size) {
-            1 => row[0],
-            2 => std.mem.readInt(u16, row[0..2], endian),
-            else => std.mem.readInt(u32, row[0..4], endian),
-        };
+        const row = base + k * info.row_size;
+        var v: u64 = 0;
+        var shift: u32 = 0;
+        for (parts[0..n]) |part| {
+            if (shift < @bitSizeOf(u64)) v |= partValue(row, part) << @intCast(shift);
+            shift += @as(u32, part.size) * @bitSizeOf(u8);
+        }
         if (v == key) return @intCast(k);
     }
     return null;

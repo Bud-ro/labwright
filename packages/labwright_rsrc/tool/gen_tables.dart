@@ -20,15 +20,29 @@ const _tableMembers = {'length', 'rowBytes', 'document', 'tableId', 'field', 'ro
 const _renamed = {'field': 'field_index'};
 
 final class _Field {
-  _Field(this.name, this.doc, this.offset, this.size, this.type, this.isKey, this.refers, this.values);
+  _Field(
+    this.name,
+    this.doc,
+    this.offset,
+    this.size,
+    this.type,
+    this.keyPart,
+    this.refers,
+    this.values,
+    this.flags,
+    this.selector,
+  );
   final String name;
   final String doc;
   final int offset;
   final int size;
   final String type;
-  final bool isKey;
+  final int keyPart;
   final int refers;
   final String? values;
+  final int flags;
+  final String? selector;
+  bool get isKey => keyPart != 0;
   String get dart => _camel(_renamed[name] ?? name);
   String get upper => _pascal(_renamed[name] ?? name);
 }
@@ -146,9 +160,11 @@ String _sentence(String text) {
           info.fields[i].offset,
           info.fields[i].size,
           '${info.fields[i].type}',
-          info.fields[i].isKey != 0,
+          info.fields[i].isKey,
           info.fields[i].refers,
           info.fields[i].values == nullptr ? null : _string(info.fields[i].values),
+          info.fields[i].flags,
+          info.fields[i].selector == nullptr ? null : _string(info.fields[i].selector),
         ),
     ];
     tables.add(
@@ -176,12 +192,24 @@ String _sentence(String text) {
     for (final t in tables)
       _Table(t.index, t.base, t.rowType, t.doc, t.rowSize, layers[int.parse(t.layer)]!, [
         for (final f in t.fields)
-          _Field(f.name, f.doc, f.offset, f.size, types[int.parse(f.type)]!, f.isKey, f.refers, f.values),
+          _Field(
+            f.name,
+            f.doc,
+            f.offset,
+            f.size,
+            types[int.parse(f.type)]!,
+            f.keyPart,
+            f.refers,
+            f.values,
+            f.flags,
+            f.selector,
+          ),
       ]),
   ];
+  final open = byName['lw_field_flags']!.values.firstWhere((v) => v.name == 'field_open').value;
   for (final t in resolved) {
     for (final f in t.fields) {
-      if (f.type == 'code' && f.values != null && f.refers >= resolved.length) byName[f.values]!.isOpen = true;
+      if (f.values != null && f.flags & open != 0) byName[f.values]!.isOpen = true;
     }
   }
   _idEnums
@@ -219,7 +247,11 @@ String generateTables() {
   }
   out.writeln();
   for (final e in enums) {
-    _writeEnum(out, e);
+    if (e.type == _sentinels) {
+      _writeSentinels(out, e);
+    } else {
+      _writeEnum(out, e);
+    }
   }
   _writeTableEnum(out, tables, byType);
   _writeDocumentMixin(out, tables);
@@ -228,6 +260,19 @@ String generateTables() {
     _writeIdentifierEnum(out, e, byType);
   }
   return '$out$rows';
+}
+
+const _sentinels = 'lw_sentinel';
+
+String _bitsMask(_Field f) => '0x${((1 << (f.size * _bitsPerByte)) - 1).toRadixString(_hex)}';
+
+void _writeSentinels(StringBuffer out, _Enum e) {
+  for (final v in e.values) {
+    out
+      ..write(_docLine(v.doc, ''))
+      ..writeln('const int ${_camel('lw_${v.name}')} = 0x${v.value.toRadixString(_hex)};');
+  }
+  out.writeln();
 }
 
 void _writeEnum(StringBuffer out, _Enum e) {
@@ -505,12 +550,13 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
         final ids = referred == null ? null : _idEnums[referred.base];
         if (e == null && ids != null && ids.first.heap != null) {
           handle.writeln('  $dartType get ${f.dart} => $at;');
-          final heapEnum = byType[t.fields.firstWhere((h) => h.name == _heapField).values]!.dart;
+          final heap = t.fields.firstWhere((h) => h.name == f.selector);
+          final heapEnum = byType[heap.values]!.dart;
           for (final id in ids) {
             claim('${id.heap}Class');
             handle.writeln(
               '  ${id.dart}? get ${id.heap}Class => '
-              '_r.\$1.$_heapField(_r.\$2) == $heapEnum.${id.heap}.value ? ${id.dart}.of($at) : null;',
+              '_r.\$1.${heap.dart}(_r.\$2) == $heapEnum.${id.heap}.value ? ${id.dart}.of($at) : null;',
             );
           }
         } else if (e == null && ids != null) {
@@ -519,7 +565,7 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
           handle.writeln(
             e.isFlag
                 ? '  ${e.dart} get ${f.dart} => ${e.dart}($at);'
-                : '  ${e.dart}${e.isOpen ? '?' : ''} get ${f.dart} => ${e.dart}.of($at);',
+                : '  ${e.dart}${e.isOpen ? '?' : ''} get ${f.dart} => ${e.dart}.of($at${f.type.startsWith('i') ? ' & ${_bitsMask(f)}' : ''});',
           );
         } else {
           handle.writeln('  $dartType get ${f.dart} => $at;');
@@ -652,7 +698,7 @@ int _intAt(Pointer<Uint8> at, int size) => switch (size) {
 
 List<_IdEnum> _identifierEnums(_Table t, Map<String, _Enum> byType) {
   final keys = t.fields.where((f) => f.isKey).toList();
-  final key = keys.firstWhere((f) => f.values == null);
+  final key = keys.firstWhere((f) => f.keyPart == 1);
   final split = keys.where((f) => f.name == _heapField).firstOrNull;
   final space = keys.where((f) => f.name == _spaceField).firstOrNull;
   final nameField =
@@ -712,7 +758,8 @@ void _writeIdentifierEnum(StringBuffer out, _IdEnum e, Map<String, _Enum> byType
   final spaceEnum = spaced ? byType[t.fields.firstWhere((f) => f.name == _spaceField).values]!.dart : null;
   final spaceValues = spaced ? byType[t.fields.firstWhere((f) => f.name == _spaceField).values]! : null;
   int spaceValue(String name) => spaceValues!.values[spaceValues.dartNames.indexOf(name)].value;
-  int combined(_Member m) => spaced ? spaceValue(m.space!) << _spaceShift | m.key : m.key;
+  final shift = t.fields.firstWhere((f) => f.keyPart == 1).size * _bitsPerByte;
+  int combined(_Member m) => spaced ? spaceValue(m.space!) << shift | m.key : m.key;
   out
     ..writeln(
       '/// The keys of [LwCatalogue.${t.plural}]${e.heap == null ? '' : ' of the ${e.heap} heap'}, '
@@ -750,7 +797,7 @@ void _writeIdentifierEnum(StringBuffer out, _IdEnum e, Map<String, _Enum> byType
   }
   out.writeln(
     spaced
-        ? '  static ${e.dart}? of($spaceEnum space, int id) => switch (space.value << $_spaceShift | id) {'
+        ? '  static ${e.dart}? of($spaceEnum space, int id) => switch (space.value << $shift | id) {'
         : '  static ${e.dart}? of(int code) => switch (code) {',
   );
   for (final m in e.members) {
@@ -763,7 +810,6 @@ void _writeIdentifierEnum(StringBuffer out, _IdEnum e, Map<String, _Enum> byType
     ..writeln();
 }
 
-const _spaceShift = 16;
 const _hex = 16;
 const _tableLimit = 1 << 12;
 

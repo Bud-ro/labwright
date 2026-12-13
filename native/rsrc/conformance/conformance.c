@@ -527,6 +527,7 @@ static int derived_in_range(const lw_doc *doc) {
         switch (f->type) {
           case LW_ROW:
           case LW_ROWS: {
+            if (f->refers == LW_NO_TABLE) break;
             uint32_t limit = 0;
             lw_rows(doc, f->refers, &limit);
             memcpy(&a, row + f->offset, 4);
@@ -1145,7 +1146,7 @@ static int open_enum(lw_span type) {
     const lw_table_info *info = lw_describe(t);
     for (uint16_t f = 0; f < info->field_count; f++) {
       const lw_field *field = &info->fields[f];
-      if (field->type == LW_CODE && field->refers == LW_NO_TABLE && field->values && is_text(type, field->values)) return 1;
+      if ((field->flags & LW_FIELD_OPEN) && field->values && is_text(type, field->values)) return 1;
     }
   }
   return 0;
@@ -1168,7 +1169,7 @@ static int check_enums(void) {
     if (values[i].is_flag != values[first].is_flag) bad = 1;
     int repeated = 0;
     for (uint32_t j = first; j < i; j++) repeated |= values[j].value == values[i].value;
-    int misplaced = open_enum(values[i].type) ? repeated : values[i].value != i - first;
+    int misplaced = is_text(values[i].type, "lw_sentinel") ? 0 : open_enum(values[i].type) ? repeated : values[i].value != i - first;
     if (values[i].is_flag ? (values[i].value == 0 || repeated) : misplaced) {
       fprintf(stderr, "%.*s.%.*s has the value %u\n", (int)values[i].type.len, (const char *)catalogue_pool + values[i].type.at, (int)values[i].name.len,
               (const char *)catalogue_pool + values[i].name.at, values[i].value);

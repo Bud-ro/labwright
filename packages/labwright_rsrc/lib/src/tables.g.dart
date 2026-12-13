@@ -49,7 +49,7 @@ enum LwStatus {
 
 /// The values of `lw_emit_form`.
 enum LwEmitForm {
-  /// Compressed sections are compressed again; this is a file LabVIEW reads.
+  /// Compressed sections are compressed again; this is a file LabVIEW reads, whose bytes may differ from the parsed file's.
   stored(0),
 
   /// Compressed sections are written inflated; the form the round trip is stated in.
@@ -83,10 +83,10 @@ enum LwFieldType {
   f32(7),
   f64(8),
 
-  /// uint32_t holding four characters, the first in the high byte.
+  /// uint32_t holding four characters, the first in the high byte; with lw_field.refers, a key of that catalogue table.
   fourcc(9),
 
-  /// uint16_t naming a table; the uint32_t field after it is a row of that table.
+  /// uint16_t naming a table: the selector of the fields that hold a row of it.
   table(10),
 
   /// uint16_t naming a table.
@@ -98,7 +98,7 @@ enum LwFieldType {
   /// lw_span of bytes the library stores and writes back but does not understand.
   undecoded(13),
 
-  /// lw_span of text in the encoding the field's doc states.
+  /// lw_span of text. With lw_field.refers, the bytes as the file holds them, in the code page lw_summary.text_encoding names, and the row of that table found by lw_find with the span as key holds them in UTF-8; a text with no such row is ASCII. Without, UTF-8.
   text(14),
 
   /// uint32_t row of the table in lw_field.refers, or LW_NONE.
@@ -107,7 +107,7 @@ enum LwFieldType {
   /// uint32_t first row and uint32_t count in the table in lw_field.refers: the two members x_first and x_count of a row are one field named x.
   rows(16),
 
-  /// An integer whose values are the keys of the catalogue table in lw_field.refers.
+  /// An unsigned integer of lw_field.size bytes whose values are keys of the catalogue table in lw_field.refers, which need not hold them all.
   code(17),
 
   /// lw_span of bytes the library stores and writes back and whose kind the field's doc states, but which it does not interpret.
@@ -117,6 +117,26 @@ enum LwFieldType {
   final int value;
   static LwFieldType of(int value) => values[value];
 }
+
+/// The values of `lw_field_flags`.
+extension type const LwFieldFlags(int bits) {
+  /// An integer field that holds all ones (LW_NONE, LW_NO_TABLE, LW_NO_FIELD) when it has no value; an LW_ROW field may always hold LW_NONE.
+  static const nullable = LwFieldFlags(1);
+
+  /// The enumeration in lw_field.values names some of the values the field holds.
+  static const open = LwFieldFlags(2);
+  bool has(LwFieldFlags flag) => bits & flag.bits != 0;
+  LwFieldFlags operator |(LwFieldFlags other) => LwFieldFlags(bits | other.bits);
+}
+
+/// A row, or a uint32_t that has no value.
+const int lwNone = 0xffffffff;
+
+/// A table, or a uint16_t that has no value.
+const int lwNoTable = 0xffff;
+
+/// A field index that has no value.
+const int lwNoField = 0xffff;
 
 /// The values of `lw_wrapper`.
 enum LwWrapper {
@@ -7586,10 +7606,12 @@ final class LwVersionBuilder extends LwVersionRows {
 final class LwSaveRecordRows extends LwRows {
   LwSaveRecordRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
+      _i32 = _i32Of(rows.bytes),
       _u16 = _u16Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
   static const int rowSize = 136;
   final Uint32List _u32;
+  final Int32List _i32;
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.saveRecords;
@@ -7636,7 +7658,7 @@ final class LwSaveRecordRows extends LwRows {
   int flags12(int i) => _u32[i * 34 + 4];
   int stateFlags(int i) => _u32[i * 34 + 5];
   int unknown28(int i) => _u32[i * 34 + 6];
-  int executionSystem(int i) => _u32[i * 34 + 7];
+  int executionSystem(int i) => _i32[i * 34 + 7];
   int frontPanelGrid(int i) => _u32[i * 34 + 8];
   int blockDiagramGrid(int i) => _u32[i * 34 + 9];
   int unknown16(int i) => _u16[i * 68 + 20];
@@ -7730,7 +7752,7 @@ extension type const LwSaveRecord._((LwSaveRecordRows, int) _r) {
   int get unknown28 => _r.$1.unknown28(_r.$2);
 
   /// The execution system. Values: [LwViSystem].
-  LwViSystem? get executionSystem => LwViSystem.of(_r.$1.executionSystem(_r.$2));
+  LwViSystem? get executionSystem => LwViSystem.of(_r.$1.executionSystem(_r.$2) & 0xffffffff);
 
   /// Grid size.
   int get frontPanelGrid => _r.$1.frontPanelGrid(_r.$2);
@@ -7821,7 +7843,7 @@ final class LwSaveRecordBuilder extends LwSaveRecordRows {
   void setFlags12(int i, int value) => _u32[i * 34 + 4] = value;
   void setStateFlags(int i, int value) => _u32[i * 34 + 5] = value;
   void setUnknown28(int i, int value) => _u32[i * 34 + 6] = value;
-  void setExecutionSystem(int i, int value) => _u32[i * 34 + 7] = value;
+  void setExecutionSystem(int i, int value) => _i32[i * 34 + 7] = value;
   void setFrontPanelGrid(int i, int value) => _u32[i * 34 + 8] = value;
   void setBlockDiagramGrid(int i, int value) => _u32[i * 34 + 9] = value;
   void setUnknown16(int i, int value) => _u16[i * 68 + 20] = value;
@@ -13225,7 +13247,7 @@ extension type const LwClass._((LwClassRows, int) _r) {
   LwClassRows get rowTable => _r.$1;
   int get rowIndex => _r.$2;
 
-  /// The class code; key with heap, as (heap << 16) | code.
+  /// The class code.
   int get code => _r.$1.code(_r.$2);
 
   /// Values: [LwHeapKind].
@@ -13669,7 +13691,7 @@ extension type const LwEnum._((LwEnumRows, int) _r) {
   /// The header's comment for the value, or empty.
   String get doc => _r.$1.doc(_r.$2);
 
-  /// The value.
+  /// The value; a negative one as its bits.
   int get value => _r.$1.value(_r.$2);
 
   /// 1 when the enumeration's values are bits to be combined.

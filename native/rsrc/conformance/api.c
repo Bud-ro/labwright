@@ -680,6 +680,40 @@ static void catalogue(void) {
   EXPECT(n > 1 && lw_find(NULL, LW_T_ATTRIBUTE, (uint64_t)attributes[1].space << 16 | attributes[1].id) == 1);
   const lw_enum_value *values = lw_rows(NULL, LW_T_ENUM, &n);
   EXPECT(n > 0 && (uint64_t)values[n - 1].doc.at + values[n - 1].doc.len <= pool_len);
+  int sentinels = 0;
+  for (uint32_t i = 0; i < n; i++)
+    if (values[i].type.len == strlen("lw_sentinel") && !memcmp(pool + values[i].type.at, "lw_sentinel", values[i].type.len))
+      sentinels += (values[i].name.len == strlen("none") && !memcmp(pool + values[i].name.at, "none", 4) && values[i].value == LW_NONE) ||
+                   values[i].value == LW_NO_TABLE;
+  EXPECT(sentinels == 3);
+}
+
+static const lw_field *field_named(uint16_t table, const char *name) {
+  const lw_table_info *info = lw_describe(table);
+  for (uint16_t i = 0; i < info->field_count; i++)
+    if (!strcmp(info->fields[i].name, name)) return &info->fields[i];
+  return NULL;
+}
+
+static void description(void) {
+  const lw_field *what = field_named(LW_T_NODE, "what");
+  EXPECT(what && what->selector && !strcmp(what->selector, "kind") && (what->flags & LW_FIELD_NULLABLE) && what->case_count > 0);
+  int primitive = 0, sub_vi = 0;
+  for (uint16_t i = 0; what && i < what->case_count; i++) {
+    primitive |= what->cases[i].value == LW_NODE_PRIMITIVE && what->cases[i].type == LW_CODE && what->cases[i].refers == LW_T_PRIMITIVE;
+    sub_vi |= what->cases[i].value == LW_NODE_SUB_VI && what->cases[i].type == LW_ROW && what->cases[i].refers == LW_T_LINK;
+  }
+  EXPECT(primitive && sub_vi);
+  const lw_field *row = field_named(LW_T_DEVIATION, "row");
+  EXPECT(row && row->type == LW_ROW && row->refers == LW_NO_TABLE && !strcmp(row->selector, "table") && row->case_count == 0);
+  const lw_field *code = field_named(LW_T_OBJECT, "class_code");
+  EXPECT(code && code->type == LW_CODE && code->refers == LW_T_CLASS && !strcmp(code->selector, "heap"));
+  EXPECT(field_named(LW_T_SECTION, "id")->is_key == 1 && field_named(LW_T_SECTION, "tag")->is_key == 2);
+  EXPECT(field_named(LW_T_CLASS, "code")->is_key == 1 && field_named(LW_T_CLASS, "heap")->is_key == 2);
+  EXPECT(field_named(LW_T_PRIMITIVE_TERMINAL, "id")->is_key == 0);
+  EXPECT(field_named(LW_T_SECTION, "name")->refers == LW_T_UTF8_TEXT && field_named(LW_T_UTF8_TEXT, "utf8")->refers == LW_NO_TABLE);
+  EXPECT(field_named(LW_T_SAVE_RECORD, "execution_system")->flags & LW_FIELD_OPEN);
+  EXPECT(lw_find(NULL, LW_T_PRIMITIVE_TERMINAL, 0) == LW_NONE && lw_find(NULL, LW_T_COUNT_, 0) == LW_NONE);
 }
 
 static void refused(void) {
@@ -923,6 +957,8 @@ static void utf8_texts(void) {
     EXPECT(ns == 1 && sum[0].text_encoding == LW_ENCODING_WINDOWS_1252 && sum[0].text_encoding_basis == LW_ENCODING_BASIS_DETECTED);
     EXPECT(n == 1 && t[0].source.len == 4 && memcmp(pool + t[0].source.at, titl + 1, 4) == 0 && t[0].utf8.at == before &&
            after == before + 5 && t[0].utf8.len == 5 && memcmp(pool + t[0].utf8.at, "Caf\xc3\xa9", 5) == 0);
+    EXPECT(lw_find(d, LW_T_UTF8_TEXT, (uint64_t)sum[0].title.at << 32 | sum[0].title.len) == 0);
+    EXPECT(lw_find(d, LW_T_UTF8_TEXT, (uint64_t)sum[0].name.at << 32 | sum[0].name.len) == LW_NONE);
   }
   lw_release(d);
   free(img.p);
@@ -1111,6 +1147,7 @@ int main(void) {
   edits();
   misread_edits();
   catalogue();
+  description();
   refused();
   declared_sections();
   data_spaces();

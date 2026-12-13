@@ -16,6 +16,7 @@ pub const Status = row_types.Status;
 pub const Layer = row_types.Layer;
 pub const FieldType = row_types.FieldType;
 pub const Field = row_types.Field;
+pub const Case = row_types.Case;
 pub const TableInfo = row_types.TableInfo;
 pub const none = row_types.none;
 pub const no_table = row_types.no_table;
