@@ -1761,7 +1761,12 @@ typedef struct lw_object {
                              the pane's top left, plus the bounds it records, plus the pane's origin
                              (attribute 0xd0: top, then left; 0, 0 when absent), plus, in the pane of a
                              cluster, the tops and lefts the pane and its ancestors record, summed up to the
-                             first that records none. So placed, 97.7% of the members of the 23,941 cluster
+                             first that records none. A free label (class 0xa) of a member list keeps that
+                             place, and the chrome (class 0x9) and free labels of the member list of the
+                             pane whose parent is the panel root have that pane's recorded top left added
+                             too, as one screenshot aligned with its file shows; so placed, 94% of those
+                             labels and 85% of that chrome lie inside the pane, its other members placed as
+                             before. So placed, 97.7% of the members of the 23,941 cluster
                              panes of the corpus's VI and control files lie inside their pane, and all
                              members in 95.6% of those panes; the placement of the others is not yet
                              decoded. On a diagram, the bounded objects of a pane's member list (list

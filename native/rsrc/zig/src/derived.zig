@@ -257,8 +257,9 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                     w.pane_member = b.paneMember(owner);
                     if (w.pane_member and b.kind == .panel) {
                         const nested = b.parentClass(owner) == cat.fp.cluster;
-                        w.origin_top +%= o.pane_origin[0] +% if (nested) o.stored_top else 0;
-                        w.origin_left +%= o.pane_origin[1] +% if (nested) o.stored_left else 0;
+                        const cosmetic = b.parentClass(owner) == cat.fp.root and (rec.extent == cat.fp.chrome or rec.extent == cat.fp.text_label);
+                        w.origin_top +%= o.pane_origin[0] +% if (nested) o.stored_top else if (cosmetic) o.local[top] else 0;
+                        w.origin_left +%= o.pane_origin[1] +% if (nested) o.stored_left else if (cosmetic) o.local[left] else 0;
                     }
                 }
                 try b.objects.append(gpa, .{ .oid = rec.value, .record = i, .parent = owner, .end = row + 1, .class_code = @intCast(rec.extent), .heap = @backingInt(b.kind), .role = 0, .flags = 0, .bounds = @splat(0), .has_bounds = 0, .depth = b.depth(), .carries = 0, .carries_basis = @backingInt(CarriesBasis.unknown), .holds_terminals = 0, .label = .empty, .short_text = 0, .type = rows.none, .colors = @splat(rows.none) });
@@ -367,7 +368,7 @@ fn correct(b: *Builder, first: u32, end: u32) error{OutOfMemory}!void {
     const w = b.work.items;
     const label_class: u16 = if (b.kind == .diagram) cat.bd.text_label else cat.fp.text_label;
     for (first..end) |r| {
-        if (o[r].class_code != label_class or !w[r].bounded) continue;
+        if (o[r].class_code != label_class or !w[r].bounded or (b.kind == .panel and w[r].pane_member)) continue;
         const parent = o[r].parent;
         if (parent == rows.none or !w[parent].bounded) continue;
         const t = w[parent].abs[top];

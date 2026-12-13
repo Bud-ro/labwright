@@ -455,6 +455,7 @@ pub const bd = struct {
 };
 
 pub const fp = struct {
+    pub const chrome = 0x9;
     pub const text_label = 0xa;
     pub const pane = 0x11c;
     pub const root = 0x4c;
