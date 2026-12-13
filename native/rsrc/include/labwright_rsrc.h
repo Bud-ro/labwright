@@ -755,7 +755,9 @@ typedef struct lw_data_space {
   lw_span rest;           /* undecoded: what follows the last value the library could measure */
 } lw_data_space;
 
-/* One default value, flattened by its type. */
+/* One default value, flattened by its type. A type-map entry has one when it has HAS_SAVE_DATA without
+ * UNSTORED11 (0x800), when it has STORED_VALUE0, or when it stores some members of its cluster; which
+ * control an entry belongs to is not yet decoded. */
 typedef struct lw_data_slot {
   lw_type_map_entry_row entry; /* the entry it is the value of */
   lw_span before;         /* undecoded: bytes between the previous value and this one */
@@ -966,7 +968,9 @@ typedef enum lw_save_status : uint32_t {
   LW_SAVE_SHOW_FRONT_PANEL_ON_LOAD = 0x400, /* show the front panel when the VI is loaded */
   LW_SAVE_DYNAMIC_DISPATCH = 0x800, /* a dynamic-dispatch VI */
   LW_SAVE_BREAKPOINT_SET = 0x1000, /* suspend when called */
-  LW_SAVE_LIBRARY_PROTECTED = 0x2000, /* the owning library is locked against changes */
+  LW_SAVE_LIBRARY_PROTECTED = 0x2000, /* set in every file whose BDPW section's first digest is not the MD5 of no
+                                         bytes, and in some others; not every file it is set in has an owning
+                                         library, and what it means is not established */
   LW_SAVE_RUN_ON_OPEN = 0x4000, /* run the VI when it opens */
   LW_SAVE_SHOW_FRONT_PANEL_ON_CALL = 0x8000, /* show the front panel when the VI is called */
   LW_SAVE_BAD_COMPILE = 0x10000,
@@ -1740,7 +1744,10 @@ typedef enum lw_object_flags : uint32_t {
   LW_OBJECT_LABEL_NO_BACKING = 0x800,
   LW_OBJECT_INPUT = 0x4000,               /* a terminal that takes its wire's value */
   LW_OBJECT_SINK = 0x8000,                /* a terminal that takes its wire's value */
-  LW_OBJECT_CONCATENATE = 0x10000,        /* on Build Array: inputs are joined; on a loop condition: stop if true */
+  LW_OBJECT_CONCATENATE = 0x10000,        /* on Build Array: inputs are joined; on a loop condition: stop if true;
+                                             on a Bundle or Unbundle By Name node (class 0x63), set on Unbundle By
+                                             Name, as the directions of its terminals show: one sink where set, one
+                                             source and the rest sinks where clear, in 10,593 of 10,618 where set and 5,425 of 5,516 where clear */
   LW_OBJECT_TUNNEL_CENTRE_DOT = 0x300000,
   LW_OBJECT_CONVERT_LEGACY = 0x400000,
   LW_OBJECT_GLYPH_HIDDEN = 0x800000,      /* a terminal drawn without its glyph */
@@ -1880,15 +1887,17 @@ typedef enum lw_node_kind : uint32_t {
                              and DyOM for a class method call, else of kind IUVI. Where no link lists them, it
                              is the one link of those kinds that bears the call's label, which ends in .vi or
                              .vim: DyOM by a text part, the others by the last part of a name. A static VI
-                             reference labelled with the file's own name names no link */
+                             reference labelled with the file's own name, bare or qualified by its owning libraries,
+                             names no link */
   LW_NODE_STRUCTURE,      /* what: row of LW_T_STRUCTURE */
   LW_NODE_CONSTANT,       /* what: row of LW_T_CONSTANT */
   LW_NODE_FOREIGN_CALL,   /* a call into a shared library: see `text` and `path` */
   LW_NODE_PANEL_TERMINAL, /* stands for a control of the panel. what: row of LW_T_CONTROL, or LW_NONE. Its
                              object holds no label text: its caption is that control's label */
   LW_NODE_BORDER,         /* sits on the border of an in-place element structure and stands for one of its
-                             terminals. what: that row of LW_T_TERMINAL, or LW_NONE when it stands for none.
-                             variant: lw_border_kind */
+                             terminals. what: that row of LW_T_TERMINAL, or LW_NONE when it stands for none;
+                             only an array element or cluster member border node is given one. variant:
+                             lw_border_kind */
   LW_NODE_XNODE           /* an XNode, drawn as an image the file holds for it. what: row of LW_T_IMAGE of
                              that image, or LW_NONE */
 } lw_node_kind;
@@ -2007,7 +2016,8 @@ typedef enum lw_route_fidelity : uint8_t {
 /* One wire net. */
 typedef struct lw_wire {
   lw_object_row object;     /* the signal */
-  uint8_t type_code;        /* key of LW_T_TYPE_CODE: what flows, as the wire itself records it */
+  uint8_t type_code;        /* key of LW_T_TYPE_CODE: what flows, as the wire itself records it; for a scalar code,
+                               with `dimensions`, the whole type, all there is when type and net_type are LW_NONE */
   uint8_t dimensions;       /* array dimensions around that type */
   lw_route_fidelity fidelity;
   lw_wire_known known;      /* which of type_code and dimensions the wire records */
@@ -2103,7 +2113,9 @@ typedef struct lw_structure {
   lw_frame_row shown;       /* the frame the diagram shows, or LW_NONE; a flat sequence shows all its frames,
                                whatever this names. Whether an object is drawn, its lw_draw rows alone say */
   lw_frame_row default_frame; /* the frame taken when no case matches, or LW_NONE */
-  lw_span label;            /* text: what its selector label shows; empty when it has none */
+  lw_span label;            /* text: what its selector label shows; empty when it has none. The case frames of
+                               files saved by LabVIEW 8 and 9 hold no selector values in the form the library
+                               reads; for them this label, the shown frame's selector, is all that is decoded */
   uint32_t label_short;     /* that label when the file packs it in a number, as lw_object.short_text; else 0 */
 } lw_structure;
 
@@ -2196,7 +2208,9 @@ typedef struct lw_constant {
 
 typedef enum lw_range : uint8_t { LW_RANGE_MINIMUM = 1, LW_RANGE_MAXIMUM = 2 } lw_range;
 
-/* One control or indicator of a panel. */
+/* One control or indicator of a panel: one row per data container. The members of a cluster and the
+ * elements of an array have none; read their lw_object.type and carries, the lw_label rows they own
+ * and their rows of LW_T_OBJECT_TEXT. */
 typedef struct lw_control {
   lw_object_row object;     /* its data container */
   lw_object_row display;    /* the object that draws it, or LW_NONE. Its description and tip strip

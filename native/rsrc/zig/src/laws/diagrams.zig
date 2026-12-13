@@ -210,6 +210,28 @@ fn indexingSplitsNets(ctx: *Ctx) void {
     }
 }
 
+const by_name_class = 0x63;
+const by_name_unbundle = 0x10000;
+
+fn byNameDirections(ctx: *Ctx) void {
+    const objects = ctx.rows(.object);
+    const terminals = ctx.rows(.terminal);
+    for (ctx.rows(.node)) |n| {
+        const o = n.object.at(objects);
+        if (o.class_code != by_name_class) continue;
+        var sources: u32 = 0;
+        var sinks: u32 = 0;
+        for (n.terminals.of(terminals)) |t| switch (t.direction) {
+            .source => sources += 1,
+            .sink => sinks += 1,
+            else => {},
+        };
+        const set = @as(u32, @bitCast(o.flags)) & by_name_unbundle != 0;
+        const fits = if (set) sinks == 1 else sources == 1 and sinks + 1 == n.terminals.count;
+        ctx.count(@as(u64, @intFromBool(set)) * 2 + @intFromBool(fits), 1);
+    }
+}
+
 fn structureFramesOwned(ctx: *Ctx) void {
     const f = ctx.rows(.frame);
     var owned: usize = 0;
@@ -921,6 +943,12 @@ pub const laws = [_]law.Law{
         .{ .key = "1", .count = 1601 },
     } },
     .{ .name = "indexing_splits_nets", .statement = "the wires on the terminals of a border that has an indexing terminal (LW_TERMINAL_AUTO_INDEX) and on that terminal are in different nets", .needs = &.{ .terminal, .wire }, .check = indexingSplitsNets },
+    .{ .name = "by_name_directions", .statement = "the Bundle and Unbundle By Name nodes (class 0x63) by objFlags bit 0x10000 (2 when set) and whether their terminals fit (1): where it is set, exactly one sink; where clear, exactly one source and the rest sinks; equal the pinned table", .needs = &.{ .node, .object, .terminal }, .check = byNameDirections, .pins = &.{
+        .{ .key = "0", .count = 91 },
+        .{ .key = "1", .count = 5425 },
+        .{ .key = "2", .count = 25 },
+        .{ .key = "3", .count = 10593 },
+    } },
     .{ .name = "structure_frames_owned", .statement = "the frames are the structures' runs, each naming its structure and place, then the top frames; a structure shows and defaults to frames of its own", .needs = &.{ .structure, .frame }, .check = structureFramesOwned },
     .{ .name = "top_frames_are_diagrams", .statement = "every diagram root has one top frame, a frame object whose parent is that root", .needs = &.{ .frame, .object }, .check = topFramesAreDiagrams },
     .{ .name = "case_frames_reachable", .statement = "every frame of a case structure with selector values has values or is the default", .needs = &.{ .structure, .frame }, .check = caseFramesReachable },

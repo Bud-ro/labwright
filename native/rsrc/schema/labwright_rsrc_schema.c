@@ -326,7 +326,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define wire_FIELDS(F, N, R, E, P, X) \
   P(lw_wire, object, SORTED, "the signal") \
-  X(lw_wire, type_code, "type_code", LW_CODE, 0, LW_T_TYPE_CODE, NULL, 0, "known", CASES(wire_type_code_cases), "what flows, as the wire records it") \
+  X(lw_wire, type_code, "type_code", LW_CODE, 0, LW_T_TYPE_CODE, NULL, 0, "known", CASES(wire_type_code_cases), "what flows, as the wire records it; for a scalar code, with dimensions, the whole type, all there is when type and net_type are LW_NONE") \
   X(lw_wire, dimensions, "dimensions", LW_U8, 0, LW_NO_TABLE, NULL, 0, "known", CASES(wire_dimensions_cases), "array dimensions around that type") \
   E(lw_wire, fidelity, LW_U8, 0, LW_NO_TABLE, "lw_route_fidelity") \
   E(lw_wire, known, LW_U8, 0, LW_NO_TABLE, "lw_wire_known") \
@@ -383,7 +383,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   R(lw_structure, frames, "its frames in order") \
   P(lw_structure, shown, 0, "the frame the diagram shows, or LW_NONE; a flat sequence shows all its frames, whatever this names. Whether an object is drawn, its lw_draw rows alone say") \
   P(lw_structure, default_frame, 0, "the frame taken when no case matches, or LW_NONE") \
-  F(lw_structure, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "what its selector label shows, platform code page; empty when it has none") \
+  F(lw_structure, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "what its selector label shows, platform code page; empty when it has none. The case frames of files saved by LabVIEW 8 and 9 hold no selector values in the form the library reads; for them this label, the shown frame's selector, is all that is decoded") \
   F(lw_structure, label_short, LW_U32, 0, LW_NO_TABLE, "that label packed in a number, as lw_object.short_text; else 0")
 
 #define frame_FIELDS(F, N, R, E, P, X) \
@@ -1210,7 +1210,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     BIT(lw_save_status, LW_SAVE_SHOW_FRONT_PANEL_ON_LOAD, "show the front panel when the VI is loaded")
     BIT(lw_save_status, LW_SAVE_DYNAMIC_DISPATCH, "a dynamic-dispatch VI")
     BIT(lw_save_status, LW_SAVE_BREAKPOINT_SET, "suspend when called")
-    BIT(lw_save_status, LW_SAVE_LIBRARY_PROTECTED, "the owning library is locked against changes")
+    BIT(lw_save_status, LW_SAVE_LIBRARY_PROTECTED, "set in every file whose BDPW section's first digest is not the MD5 of no bytes, and in some others; not every file it is set in has an owning library, and what it means is not established")
     BIT(lw_save_status, LW_SAVE_RUN_ON_OPEN, "run the VI when it opens")
     BIT(lw_save_status, LW_SAVE_SHOW_FRONT_PANEL_ON_CALL, "show the front panel when the VI is called")
     BIT(lw_save_status, LW_SAVE_BAD_COMPILE, "")
@@ -1362,12 +1362,12 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_carries_basis, LW_CARRIES_CATALOGUE, "nothing in the file says; from what the library knows of the built-in function that produces it")
     VALUE(lw_node_kind, LW_NODE_OTHER, "what it is, is said by its object's class, the row of LW_T_CLASS")
     VALUE(lw_node_kind, LW_NODE_PRIMITIVE, "a built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when it has one form")
-    VALUE(lw_node_kind, LW_NODE_SUB_VI, "a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of its first descendant one lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. Where no link lists them, the one link of those kinds that bears the call's label, which ends in .vi or .vim. A static VI reference labelled with the file's own name names no link")
+    VALUE(lw_node_kind, LW_NODE_SUB_VI, "a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of its first descendant one lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. Where no link lists them, the one link of those kinds that bears the call's label, which ends in .vi or .vim. A static VI reference labelled with the file's own name, bare or qualified by its owning libraries, names no link")
     VALUE(lw_node_kind, LW_NODE_STRUCTURE, "what: row of LW_T_STRUCTURE")
     VALUE(lw_node_kind, LW_NODE_CONSTANT, "what: row of LW_T_CONSTANT")
     VALUE(lw_node_kind, LW_NODE_FOREIGN_CALL, "a call into a shared library: see `text` and `path`")
     VALUE(lw_node_kind, LW_NODE_PANEL_TERMINAL, "stands for a control of the panel. what: row of LW_T_CONTROL, or LW_NONE. Its object holds no label text: its caption is that control's label")
-    VALUE(lw_node_kind, LW_NODE_BORDER, "sits on the border of an in-place element structure and stands for one of its terminals. what: that row of LW_T_TERMINAL, or LW_NONE when it stands for none. variant: lw_border_kind")
+    VALUE(lw_node_kind, LW_NODE_BORDER, "sits on the border of an in-place element structure and stands for one of its terminals. what: that row of LW_T_TERMINAL, or LW_NONE when it stands for none; only an array element or cluster member border node is given one. variant: lw_border_kind")
     VALUE(lw_node_kind, LW_NODE_XNODE, "an XNode, drawn as an image the file holds for it. what: row of LW_T_IMAGE of that image, or LW_NONE")
     VALUE(lw_direction, LW_DIRECTION_UNKNOWN, "")
     VALUE(lw_direction, LW_SOURCE, "")
@@ -1462,7 +1462,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     BIT(lw_object_flags, LW_OBJECT_LABEL_NO_BACKING, "")
     BIT(lw_object_flags, LW_OBJECT_INPUT, "a terminal that takes its wire's value")
     BIT(lw_object_flags, LW_OBJECT_SINK, "a terminal that takes its wire's value")
-    BIT(lw_object_flags, LW_OBJECT_CONCATENATE, "on Build Array: inputs are joined; on a loop condition: stop if true")
+    BIT(lw_object_flags, LW_OBJECT_CONCATENATE, "on Build Array: inputs are joined; on a loop condition: stop if true; on a Bundle or Unbundle By Name node (class 0x63), set on Unbundle By Name, as the directions of its terminals show: one sink where set, one source and the rest sinks where clear, in 10,593 of 10,618 where set and 5,425 of 5,516 where clear")
     BIT(lw_object_flags, LW_OBJECT_TUNNEL_CENTRE_DOT, "")
     BIT(lw_object_flags, LW_OBJECT_CONVERT_LEGACY, "")
     BIT(lw_object_flags, LW_OBJECT_GLYPH_HIDDEN, "a terminal drawn without its glyph")

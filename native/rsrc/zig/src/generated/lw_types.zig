@@ -580,7 +580,7 @@ pub const SaveStatus = packed struct(u32) {
     dynamic_dispatch: bool = false,
     /// suspend when called
     breakpoint_set: bool = false,
-    /// the owning library is locked against changes
+    /// set in every file whose BDPW section's first digest is not the MD5 of no bytes, and in some others; not every file it is set in has an owning library, and what it means is not established
     library_protected: bool = false,
     /// run the VI when it opens
     run_on_open: bool = false,
@@ -897,7 +897,7 @@ pub const NodeKind = enum(u32) {
     other = 0,
     /// a built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when it has one form
     primitive = 1,
-    /// a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of its first descendant one lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. Where no link lists them, the one link of those kinds that bears the call's label, which ends in .vi or .vim. A static VI reference labelled with the file's own name names no link
+    /// a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of its first descendant one lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. Where no link lists them, the one link of those kinds that bears the call's label, which ends in .vi or .vim. A static VI reference labelled with the file's own name, bare or qualified by its owning libraries, names no link
     sub_vi = 2,
     /// what: row of LW_T_STRUCTURE
     structure = 3,
@@ -907,7 +907,7 @@ pub const NodeKind = enum(u32) {
     foreign_call = 5,
     /// stands for a control of the panel. what: row of LW_T_CONTROL, or LW_NONE. Its object holds no label text: its caption is that control's label
     panel_terminal = 6,
-    /// sits on the border of an in-place element structure and stands for one of its terminals. what: that row of LW_T_TERMINAL, or LW_NONE when it stands for none. variant: lw_border_kind
+    /// sits on the border of an in-place element structure and stands for one of its terminals. what: that row of LW_T_TERMINAL, or LW_NONE when it stands for none; only an array element or cluster member border node is given one. variant: lw_border_kind
     border = 7,
     /// an XNode, drawn as an image the file holds for it. what: row of LW_T_IMAGE of that image, or LW_NONE
     xnode = 8,
@@ -1122,7 +1122,7 @@ pub const ObjectFlags = packed struct(u32) {
     input: bool = false,
     /// a terminal that takes its wire's value
     sink: bool = false,
-    /// on Build Array: inputs are joined; on a loop condition: stop if true
+    /// on Build Array: inputs are joined; on a loop condition: stop if true; on a Bundle or Unbundle By Name node (class 0x63), set on Unbundle By Name, as the directions of its terminals show: one sink where set, one source and the rest sinks where clear, in 10,593 of 10,618 where set and 5,425 of 5,516 where clear
     concatenate: bool = false,
     _17: u3 = 0,
     tunnel_centre_dot: u2 = 0,
@@ -3070,7 +3070,7 @@ pub const Terminal = extern struct {
 pub const Wire = extern struct {
     /// the signal
     object: ObjectRow,
-    /// what flows, as the wire records it
+    /// what flows, as the wire records it; for a scalar code, with dimensions, the whole type, all there is when type and net_type are LW_NONE
     type_code: u8,
     /// array dimensions around that type
     dimensions: u8,
@@ -3200,7 +3200,7 @@ pub const Structure = extern struct {
     shown: FrameRow,
     /// the frame taken when no case matches, or LW_NONE
     default_frame: FrameRow,
-    /// what its selector label shows, platform code page; empty when it has none
+    /// what its selector label shows, platform code page; empty when it has none. The case frames of files saved by LabVIEW 8 and 9 hold no selector values in the form the library reads; for them this label, the shown frame's selector, is all that is decoded
     label: refs.TextSpan,
     /// that label packed in a number, as lw_object.short_text; else 0
     label_short: u32,
