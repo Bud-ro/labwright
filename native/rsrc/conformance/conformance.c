@@ -1049,6 +1049,7 @@ static void dump_doc(const lw_doc *doc, const char *name) {
             break;
           case LW_SPAN:
           case LW_UNDECODED:
+          case LW_CLASSED:
           case LW_TEXT:
             memcpy(&s, v, sizeof s);
             if ((uint64_t)s.at + s.len > pool_len) {
