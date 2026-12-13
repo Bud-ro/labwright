@@ -314,10 +314,38 @@ fn fieldRank(field: u16) u32 {
     return if (field == rows.no_field) 0 else @as(u32, field) + 1;
 }
 
-fn before(_: void, a: rows.Extent, b: rows.Extent) bool {
+const Depths = [Table.count]u8;
+
+fn deepen(depths: *Depths, owner: usize, f: u8, refers: u16) bool {
+    if (f != @backingInt(rows.FieldType.rows) or refers >= Table.count or refers == owner) return false;
+    if (depths[refers] > depths[owner] or depths[owner] >= Table.count) return false;
+    depths[refers] = depths[owner] + 1;
+    return true;
+}
+
+fn ownerDepths() Depths {
+    var depths: Depths = @splat(0);
+    var changed = true;
+    while (changed) {
+        changed = false;
+        for (0..Table.count) |t| {
+            const info = rows.lw_describe(@intCast(t)) orelse continue;
+            for (info.fields[0..info.field_count]) |f| {
+                if (deepen(&depths, t, f.type, f.refers)) changed = true;
+                for (if (f.cases) |cs| cs[0..f.case_count] else &.{}) |k| if (deepen(&depths, t, k.type, k.refers)) {
+                    changed = true;
+                };
+            }
+        }
+    }
+    return depths;
+}
+
+fn before(depths: *const Depths, a: rows.Extent, b: rows.Extent) bool {
     if (a.at != b.at) return a.at < b.at;
     if (a.len != b.len) return a.len > b.len;
     if (a.field != b.field and (a.field == rows.no_field or b.field == rows.no_field)) return fieldRank(a.field) < fieldRank(b.field);
+    if (depths[a.table] != depths[b.table]) return depths[a.table] < depths[b.table];
     if (a.table != b.table) return a.table < b.table;
     if (a.row != b.row) return a.row < b.row;
     return fieldRank(a.field) < fieldRank(b.field);
@@ -421,7 +449,8 @@ pub fn extents(doc: *const Doc) Error![]rows.Extent {
         if (word16[i] != rows.none) try extent(&list, .deviation, word16[i], d + parse.descriptor.word16, word);
     }
     if (p.devs.file[Rule.trailing_bytes.id()]) |t| try extent(&list, .deviation, dev_rows[Rule.trailing_bytes.id()], info + p.info_size, t.len);
-    std.mem.sort(rows.Extent, list.items, {}, before);
+    const depths = ownerDepths();
+    std.mem.sort(rows.Extent, list.items, &depths, before);
     return list.toOwnedSlice(gpa);
 }
 

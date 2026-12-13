@@ -300,7 +300,23 @@ pub const Named = struct {
 
 pub var named: Named = .{};
 
+pub var holds: [Table.count][Table.count]bool = @splat(@splat(false));
+
+fn holdRows(t: usize, f: u8, refers: u16) void {
+    if (f == @backingInt(rows.FieldType.rows) and refers < Table.count and refers != t) holds[t][refers] = true;
+}
+
 pub fn indexCatalogue() void {
+    for (0..Table.count) |t| {
+        const info = rows.lw_describe(@intCast(t)) orelse continue;
+        for (info.fields[0..info.field_count]) |f| {
+            holdRows(t, f.type, f.refers);
+            for (if (f.cases) |cs| cs[0..f.case_count] else &.{}) |k| holdRows(t, k.type, k.refers);
+        }
+    }
+    for (0..Table.count) |k| for (0..Table.count) |i| if (holds[i][k]) for (0..Table.count) |j| if (holds[k][j]) {
+        holds[i][j] = true;
+    };
     for (catalogue(.class), 0..) |k, i| {
         if (@backingInt(k.heap.value) < heap_kinds) class_row[@backingInt(k.heap.value)][k.code] = @intCast(i);
     }

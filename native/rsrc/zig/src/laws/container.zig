@@ -101,6 +101,19 @@ fn numberValuesEndTheirRows(ctx: *Ctx) void {
     }
 }
 
+fn holdersPlacedFirst(ctx: *Ctx) void {
+    const extents = ctx.rows(.extent);
+    var first: usize = 0;
+    for (extents, 0..) |e, i| {
+        if (e.field != law.lw.no_field) continue;
+        const f = extents[first];
+        if (f.at != e.at or f.len != e.len or f.field != law.lw.no_field) first = i;
+        for (extents[first..i], first..) |x, k| {
+            if (x.field == law.lw.no_field and law.holds[e.table.id()][x.table.id()]) ctx.fail(.extent, i, "a row of {s} after a row of {s}, which it holds, at extent {d}", .{ @tagName(e.table), @tagName(x.table), k });
+        }
+    }
+}
+
 fn faultsByReason(ctx: *Ctx) void {
     for (ctx.rows(.fault)) |f| ctx.count(f.reason, 1);
 }
@@ -286,6 +299,7 @@ pub const laws = [_]law.Law{
         .{ .key = "rule_type_length", .count = 38846 },
     } },
     .{ .name = "extents_place_rows", .statement = "every stored row has an extent; a field extent names a table whose fields are placed, and one of a field of bytes holds exactly those bytes of the inflated emission", .needs = &.{ .extent, .file }, .reads_layer = .stored, .check = extentsPlaceRows },
+    .{ .name = "holders_placed_first", .statement = "of the row extents of one range, none comes after one of a table whose rows it holds through a rows field, at any remove", .needs = &.{.extent}, .check = holdersPlacedFirst },
     .{ .name = "number_values_end_their_rows", .statement = "the value of a number record holding bytes is the last `extent` bytes of its row's extent, big-endian; the records so held equal the pinned count", .needs = &.{ .extent, .record }, .check = numberValuesEndTheirRows, .pins = &.{
         .{ .key = "1", .count = 24692558 },
     } },

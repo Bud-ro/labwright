@@ -1824,7 +1824,9 @@ typedef struct lw_reference {
  * the name table. Only the tables whose
  * lw_table_info.placed_fields is 1 have field extents, and not for every field; in a table whose
  * placed_fields is 0, a row's extent is where its fields lie, together. Extents of the same range
- * are in the order of their tables, then of their rows, which says nothing of which row holds which.
+ * are in the order of how deep their table lies under the tables that hold its rows through rows
+ * fields, the shallowest first, so that a row comes before the rows it holds; then of their tables,
+ * then of their rows.
  *
  * The container's own framing has no extent of its own: the extent of an LW_T_SECTION row covers
  * its length word and its body; the padding after a section, the info area, block list,
