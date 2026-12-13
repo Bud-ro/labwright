@@ -44,12 +44,12 @@ class LvLink {
 
 const LwTag _subViLinkTag = LwTag.libd;
 
-const LwLinkKind _subViLinkKind = LwLinkKind.iuvi;
+final int _subViLinkKind = fourccOf('IUVI');
 
 List<int> lvSubViLinkRows(RsrcDocument doc) {
   final sections = doc.sections;
   final tag = _subViLinkTag.code;
-  final kind = _subViLinkKind.code;
+  final kind = _subViLinkKind;
   for (var s = 0; s < sections.length; s++) {
     if (sections.tag(s) != tag) continue;
     if (sections.bodyTable(s) != LwTable.linkLists) return const [];

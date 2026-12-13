@@ -229,7 +229,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_link_list, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows the last link read")
 
 #define link_FIELDS(F, N, R, E, P, X)                                                                  \
-  F(lw_link, kind, LW_FOURCC, 0, LW_T_LINK_KIND, "the link kind")                            \
+  F(lw_link, kind, LW_FOURCC, 0, LW_NO_TABLE, "the link kind")                            \
   R(lw_link, parts, "its whole body in file order")
 
 #define link_part_FIELDS(F, N, R, E, P, X)                                                             \
@@ -567,11 +567,6 @@ static const lw_case primitive_terminal_id_cases[] = {
   E(lw_type_code, standing, LW_U16, 0, LW_NO_TABLE, "lw_standing")                           \
   E(lw_type_code, family, LW_U32, 0, LW_NO_TABLE, "lw_type_family")                       \
   F(lw_type_code, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
-
-#define link_kind_FIELDS(F, N, R, E, P, X)                                                             \
-  F(lw_link_kind, kind, LW_FOURCC, 1, LW_NO_TABLE, "the link kind")                          \
-  X(lw_link_kind, standing, "standing", LW_U32, 0, LW_NO_TABLE, VALUES(lw_standing), 0, NULL, NO_CASES, "lw_standing")                           \
-  F(lw_link_kind, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
 
 #define rule_info_FIELDS(F, N, R, E, P, X)                                                             \
   E(lw_rule_info, rule, LW_U16, 1, LW_NO_TABLE, "lw_rule")                                   \
@@ -1050,7 +1045,6 @@ TABLE(tag, lw_tag, 24)
 TABLE(class, lw_class, 24)
 TABLE(attribute, lw_attribute, 16)
 TABLE(type_code, lw_type_code, 16)
-TABLE(link_kind, lw_link_kind, 16)
 TABLE(named_code, lw_named_code, 16)
 TABLE(primitive, lw_primitive, 20)
 TABLE(primitive_terminal, lw_primitive_terminal, 16)
@@ -1750,7 +1744,6 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_CLASS, "class", class, lw_class, LW_CATALOGUE, "what the library knows of each object class")
     INFO(LW_T_ATTRIBUTE, "attribute", attribute, lw_attribute, LW_CATALOGUE, "what the library knows of each record id")
     INFO(LW_T_TYPE_CODE, "type_code", type_code, lw_type_code, LW_CATALOGUE, "what the library knows of each type code")
-    INFO(LW_T_LINK_KIND, "link_kind", link_kind, lw_link_kind, LW_CATALOGUE, "what the library knows of each link kind")
     INFO(LW_T_REFNUM_KIND, "refnum_kind", named_code, lw_named_code, LW_CATALOGUE, "what the library knows of each kind of refnum type")
     INFO(LW_T_MEASURE_FLAVOUR, "measure_flavour", named_code, lw_named_code, LW_CATALOGUE, "what the library knows of each flavour of measurement type")
     INFO(LW_T_PRIMITIVE, "primitive", primitive, lw_primitive, LW_CATALOGUE, "what the library knows of each built-in function")

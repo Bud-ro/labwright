@@ -163,8 +163,6 @@ pub const Table = enum(u16) {
     attribute,
     /// what the library knows of each type code
     type_code,
-    /// what the library knows of each link kind
-    link_kind,
     /// what the library knows of each kind of refnum type
     refnum_kind,
     /// what the library knows of each flavour of measurement type
@@ -178,7 +176,7 @@ pub const Table = enum(u16) {
     /// every value of every enumeration of the header, and of the enumerations the header names in comments
     @"enum",
 
-    pub const count = 88;
+    pub const count = 87;
     pub const stored_count = 49;
 
     pub fn of(raw: u16) ?Table {
@@ -275,7 +273,6 @@ pub const TagRow = refs.Ref(Table.tag, Tag);
 pub const ClassRow = refs.Ref(Table.class, Class);
 pub const AttributeRow = refs.Ref(Table.attribute, Attribute);
 pub const TypeCodeRow = refs.Ref(Table.type_code, TypeCode);
-pub const LinkKindRow = refs.Ref(Table.link_kind, LinkKind);
 pub const RefnumKindRow = refs.Ref(Table.refnum_kind, NamedCode);
 pub const MeasureFlavourRow = refs.Ref(Table.measure_flavour, MeasureFlavour);
 pub const PrimitiveRow = refs.Ref(Table.primitive, Primitive);
@@ -3353,30 +3350,6 @@ pub const TypeCode = extern struct {
     };
 };
 
-pub const LinkKind = extern struct {
-    /// the link kind
-    kind: u32,
-    /// lw_standing
-    standing: refs.Wide(u32, Standing),
-    /// in the catalogue pool
-    name: refs.CatalogueSpan,
-
-    pub const header_name = "lw_link_kind";
-    pub const sorted = [_][]const u8{};
-
-    /// The parts of the key `lw_find` matches, part 1 first.
-    pub const Key = struct {
-        kind: u32,
-
-        /// The key as `lw_find` takes it: part 1 in the lowest bits.
-        pub fn packed64(k: Key) u64 {
-            var v: u64 = 0;
-            v |= @as(u64, @as(u32, @bitCast(k.kind))) << 0;
-            return v;
-        }
-    };
-};
-
 pub const NamedCode = extern struct {
     /// the code
     code: u32,
@@ -3598,7 +3571,6 @@ pub fn Row(comptime t: Table) type {
         .class => Class,
         .attribute => Attribute,
         .type_code => TypeCode,
-        .link_kind => LinkKind,
         .refnum_kind => NamedCode,
         .measure_flavour => MeasureFlavour,
         .primitive => Primitive,
@@ -4533,12 +4505,6 @@ pub const plain = struct {
         name: Span = .empty,
     };
 
-    pub const LinkKind = extern struct {
-        kind: u32 = 0,
-        standing: u32 = 0,
-        name: Span = .empty,
-    };
-
     pub const NamedCode = extern struct {
         code: u32 = 0,
         standing: u32 = 0,
@@ -4659,7 +4625,6 @@ pub const plain = struct {
             .class => plain.Class,
             .attribute => plain.Attribute,
             .type_code => plain.TypeCode,
-            .link_kind => plain.LinkKind,
             .refnum_kind => plain.NamedCode,
             .measure_flavour => plain.NamedCode,
             .primitive => plain.Primitive,
@@ -4753,7 +4718,6 @@ pub fn Ref(comptime t: Table) type {
         .class => ClassRow,
         .attribute => AttributeRow,
         .type_code => TypeCodeRow,
-        .link_kind => LinkKindRow,
         .refnum_kind => RefnumKindRow,
         .measure_flavour => MeasureFlavourRow,
         .primitive => PrimitiveRow,

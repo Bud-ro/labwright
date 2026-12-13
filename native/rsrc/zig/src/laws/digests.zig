@@ -82,7 +82,6 @@ pub const pins = [_]Pin{
     .{ .table = "class", .rows = 247, .hash = 0xa5411a441a8cc912 },
     .{ .table = "attribute", .rows = 174, .hash = 0x615b11cc4b0319fa },
     .{ .table = "type_code", .rows = 58, .hash = 0x268bb1909815368f },
-    .{ .table = "link_kind", .rows = 52, .hash = 0xc2a11bdf31d7cd25 },
     .{ .table = "refnum_kind", .rows = 29, .hash = 0x5489665ed37dd244 },
     .{ .table = "measure_flavour", .rows = 19, .hash = 0xc466c5c2363dc24d },
     .{ .table = "primitive", .rows = 257, .hash = 0x6b4e0bc578b53693 },

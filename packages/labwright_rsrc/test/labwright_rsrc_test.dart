@@ -199,9 +199,6 @@ void main() {
     for (final v in LwTypeCode.values) {
       expect((LwTypeCode.of(v.code), v.row.code), (v, v.code));
     }
-    for (final v in LwLinkKind.values) {
-      expect((LwLinkKind.of(v.code), v.row.kind), (v, v.code));
-    }
     for (final v in LwRefnumKind.values) {
       expect((LwRefnumKind.of(v.code), v.row.code), (v, v.code));
     }

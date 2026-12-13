@@ -423,7 +423,6 @@ typedef enum lw_table : uint16_t {
   LW_T_CLASS,         /* lw_class         ... of each object class */
   LW_T_ATTRIBUTE,     /* lw_attribute     ... of each record id, by record shape */
   LW_T_TYPE_CODE,     /* lw_type_code     ... of each type code */
-  LW_T_LINK_KIND,     /* lw_link_kind     ... of each link kind */
   LW_T_REFNUM_KIND,   /* lw_named_code    ... of each kind of refnum type */
   LW_T_MEASURE_FLAVOUR, /* lw_named_code  ... of each flavour of measurement type */
   LW_T_PRIMITIVE,     /* lw_primitive     ... of each built-in function */
@@ -782,7 +781,7 @@ typedef struct lw_link_list {
 
 /* One thing the file depends on. */
 typedef struct lw_link {
-  uint32_t kind;          /* fourcc; key of LW_T_LINK_KIND */
+  uint32_t kind;          /* fourcc */
   lw_link_part_row parts_first; /* its whole body in file order */
   uint32_t parts_count;
 } lw_link;
@@ -2558,12 +2557,6 @@ typedef struct lw_named_code {
   uint32_t standing;      /* lw_standing */
   lw_span name;
 } lw_named_code;
-
-typedef struct lw_link_kind {
-  uint32_t kind;          /* key; fourcc */
-  uint32_t standing;      /* lw_standing */
-  lw_span name;
-} lw_link_kind;
 
 /* How the name of a built-in function is known. */
 typedef enum lw_name_basis : uint32_t {

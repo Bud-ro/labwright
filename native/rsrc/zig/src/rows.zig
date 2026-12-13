@@ -90,7 +90,6 @@ pub const Tag = types.plain.Tag;
 pub const Class = types.plain.Class;
 pub const Attribute = types.plain.Attribute;
 pub const TypeCode = types.plain.TypeCode;
-pub const LinkKind = types.plain.LinkKind;
 pub const NamedCode = types.plain.NamedCode;
 pub const Primitive = types.plain.Primitive;
 pub const PrimitiveTerminal = types.plain.PrimitiveTerminal;

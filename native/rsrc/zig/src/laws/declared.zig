@@ -91,16 +91,6 @@ fn linkListsWalked(ctx: *Ctx) void {
     }
 }
 
-fn linkKindsCatalogued(ctx: *Ctx) void {
-    const kinds = ctx.rows(.link_kind);
-    for (ctx.rows(.link)) |l| {
-        const known = for (kinds) |k| {
-            if (k.kind == l.kind) break true;
-        } else false;
-        if (!known) ctx.count(l.kind, 1);
-    }
-}
-
 fn bfalRecordsFramed(ctx: *Ctx) void {
     const blocks = ctx.rows(.number_block);
     const records = ctx.rows(.number_record);
@@ -792,7 +782,6 @@ pub const laws = [_]law.Law{
     .{ .name = "libn_clean", .statement = "no library name in a LIBN section holds a control character", .needs = &.{ .section, .text_block, .text }, .check = libnClean },
     .{ .name = "vins_directory", .statement = "the first VINS section lists, in order, the names of the LVIN files the others hold", .needs = &.{ .section, .text_block, .text }, .check = vinsDirectory },
     .{ .name = "link_lists_walked", .statement = "every link list is walked to its end", .needs = &.{.link_list}, .check = linkListsWalked },
-    .{ .name = "link_kinds_catalogued", .statement = "every link kind that occurs is catalogued; the uncatalogued kinds equal the pinned table", .needs = &.{ .link, .link_kind }, .check = linkKindsCatalogued, .key = .fourcc, .pins = &.{} },
     .{ .name = "bfal_records_framed", .statement = "every BFAL section is a count and that many records of two words and a byte, to its end, and the first word of each record is no less than the one before", .needs = &.{ .section, .number_block, .number_record }, .check = bfalRecordsFramed },
     .{ .name = "hbuf_texts", .statement = "every HBUF section is a list of texts, each a u32 length and the text, to its end", .needs = &.{ .section, .text_block }, .check = hbufTexts },
     .{ .name = "fpts_tag_stores", .statement = "every FPTS section is a diagram tag store, an oid and a tag count per object and their tags, read to its end", .needs = &.{ .section, .tag_store }, .check = fptsTagStores },

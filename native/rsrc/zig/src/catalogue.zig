@@ -6,7 +6,6 @@ const pool = @import("catalogue_pool.zig");
 
 pub const tags = pool.tags;
 pub const type_codes = pool.type_codes;
-pub const link_kinds = pool.link_kinds;
 pub const refnum_kinds = pool.refnum_kinds;
 pub const measure_flavours = pool.measure_flavours;
 
@@ -200,65 +199,6 @@ pub const type_code_entries = [_]pool.Entry(rows.TypeCode){
     code(.type_def),
     code(.poly_vi),
     code(.untyped),
-};
-
-fn kind(comptime fourcc: *const [4:0]u8, comptime standing: Standing) pool.Entry(rows.LinkKind) {
-    return .{ .row = .{ .kind = rows.fourcc(fourcc), .standing = @backingInt(standing), .name = .empty }, .texts = .{fourcc} };
-}
-
-pub const link_kind_entries = [_]pool.Entry(rows.LinkKind){
-    kind("AXDT", .shape_only),
-    kind("AXVT", .shape_only),
-    kind("BSVR", .shape_only),
-    kind("DDPI", .shape_only),
-    kind("DNCL", .shape_only),
-    kind("DNDA", .shape_only),
-    kind("DNVA", .shape_only),
-    kind("DNVC", .shape_only),
-    kind("DOPI", .shape_only),
-    kind("DRPI", .shape_only),
-    kind("DSDS", .shape_only),
-    kind("DSEF", .shape_only),
-    kind("DSSC", .shape_only),
-    kind("DSSV", .shape_only),
-    kind("DSVr", .shape_only),
-    kind("DyOM", .shape_only),
-    kind("EiVr", .shape_only),
-    kind("FPPI", .shape_only),
-    kind("GUGV", .shape_only),
-    kind("H2CC", .shape_only),
-    kind("HXCI", .shape_only),
-    kind("HpEr", .shape_only),
-    kind("HpVr", .shape_only),
-    kind("IUIV", .shape_only),
-    kind("IUVI", .inferred),
-    kind("IVOV", .inferred),
-    kind("NEXF", .shape_only),
-    kind("NSCR", .shape_only),
-    kind("PNOM", .shape_only),
-    kind("PUPV", .shape_only),
-    kind("RCFL", .shape_only),
-    kind("RVPI", .shape_only),
-    kind("SVVI", .shape_only),
-    kind("TCPI", .shape_only),
-    kind("TDCC", .shape_only),
-    kind("V2CC", .shape_only),
-    kind("VIAV", .shape_only),
-    kind("VICC", .shape_only),
-    kind("VIGV", .shape_only),
-    kind("VIIV", .shape_only),
-    kind("VILB", .inferred),
-    kind("VIPI", .shape_only),
-    kind("VIPR", .shape_only),
-    kind("VIPV", .shape_only),
-    kind("VIVI", .shape_only),
-    kind("VIVr", .shape_only),
-    kind("VIXC", .shape_only),
-    kind("VIXN", .shape_only),
-    kind("VRPI", .shape_only),
-    kind("XCXI", .shape_only),
-    kind("XNVI", .shape_only),
-    kind("XNXI", .shape_only),
 };
 
 fn named(comptime c: u32, comptime name: []const u8) pool.Entry(rows.NamedCode) {

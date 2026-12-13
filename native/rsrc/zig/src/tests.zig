@@ -834,10 +834,9 @@ test "a text holding a high byte is read into UTF-8 bytes the pool gains past it
     try testing.expectEqualStrings("Café", pool[texts[0].utf8.at..][0..texts[0].utf8.len]);
 }
 
-test "the tag, type code and link kind catalogues are read with no document" {
+test "the tag and type code catalogues are read with no document" {
     try testing.expect(abi.lw_find(null, Table.tag.id(), rows.fourcc("VCTP")) != rows.none);
     try testing.expect(abi.lw_find(null, Table.type_code.id(), 0xf1) != rows.none);
-    try testing.expect(abi.lw_find(null, Table.link_kind.id(), rows.fourcc("IUVI")) != rows.none);
 }
 
 test "objects, references and extents are derived on first request" {

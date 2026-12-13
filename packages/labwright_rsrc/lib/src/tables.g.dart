@@ -1899,7 +1899,6 @@ enum LwTable {
   classes(LwLayer.catalogue, 24),
   attributes(LwLayer.catalogue, 16),
   typeCodes(LwLayer.catalogue, 16),
-  linkKinds(LwLayer.catalogue, 16),
   refnumKinds(LwLayer.catalogue, 16),
   measureFlavours(LwLayer.catalogue, 16),
   primitives(LwLayer.catalogue, 20),
@@ -2254,12 +2253,6 @@ abstract final class LwCatalogue {
     _rowsOf(nullptr, LwTable.typeCodes, LwTypeCodeRows.rowSize),
   );
 
-  /// What the library knows of each link kind.
-  static final LwLinkKindRows linkKinds = LwLinkKindRows._(
-    null,
-    _rowsOf(nullptr, LwTable.linkKinds, LwLinkKindRows.rowSize),
-  );
-
   /// What the library knows of each kind of refnum type.
   static final LwRefnumKindRows refnumKinds = LwRefnumKindRows._(
     null,
@@ -2296,7 +2289,6 @@ abstract final class LwCatalogue {
     LwTable.classes => classes,
     LwTable.attributes => attributes,
     LwTable.typeCodes => typeCodes,
-    LwTable.linkKinds => linkKinds,
     LwTable.refnumKinds => refnumKinds,
     LwTable.measureFlavours => measureFlavours,
     LwTable.primitives => primitives,
@@ -4759,224 +4751,6 @@ enum LwTypeCode {
   ];
 }
 
-/// The keys of [LwCatalogue.linkKinds], each the row of that table it names.
-enum LwLinkKind {
-  /// AXDT.
-  axdt(0x41584454),
-
-  /// AXVT.
-  axvt(0x41585654),
-
-  /// BSVR.
-  bsvr(0x42535652),
-
-  /// DDPI.
-  ddpi(0x44445049),
-
-  /// DNCL.
-  dncl(0x444e434c),
-
-  /// DNDA.
-  dnda(0x444e4441),
-
-  /// DNVA.
-  dnva(0x444e5641),
-
-  /// DNVC.
-  dnvc(0x444e5643),
-
-  /// DOPI.
-  dopi(0x444f5049),
-
-  /// DRPI.
-  drpi(0x44525049),
-
-  /// DSDS.
-  dsds(0x44534453),
-
-  /// DSEF.
-  dsef(0x44534546),
-
-  /// DSSC.
-  dssc(0x44535343),
-
-  /// DSSV.
-  dssv(0x44535356),
-
-  /// DSVr.
-  dsvr(0x44535672),
-
-  /// DyOM.
-  dyom(0x44794f4d),
-
-  /// EiVr.
-  eivr(0x45695672),
-
-  /// FPPI.
-  fppi(0x46505049),
-
-  /// GUGV.
-  gugv(0x47554756),
-
-  /// H2CC.
-  h2cc(0x48324343),
-
-  /// HXCI.
-  hxci(0x48584349),
-
-  /// HpEr.
-  hper(0x48704572),
-
-  /// HpVr.
-  hpvr(0x48705672),
-
-  /// IUIV.
-  iuiv(0x49554956),
-
-  /// IUVI.
-  iuvi(0x49555649),
-
-  /// IVOV.
-  ivov(0x49564f56),
-
-  /// NEXF.
-  nexf(0x4e455846),
-
-  /// NSCR.
-  nscr(0x4e534352),
-
-  /// PNOM.
-  pnom(0x504e4f4d),
-
-  /// PUPV.
-  pupv(0x50555056),
-
-  /// RCFL.
-  rcfl(0x5243464c),
-
-  /// RVPI.
-  rvpi(0x52565049),
-
-  /// SVVI.
-  svvi(0x53565649),
-
-  /// TCPI.
-  tcpi(0x54435049),
-
-  /// TDCC.
-  tdcc(0x54444343),
-
-  /// V2CC.
-  v2cc(0x56324343),
-
-  /// VIAV.
-  viav(0x56494156),
-
-  /// VICC.
-  vicc(0x56494343),
-
-  /// VIGV.
-  vigv(0x56494756),
-
-  /// VIIV.
-  viiv(0x56494956),
-
-  /// VILB.
-  vilb(0x56494c42),
-
-  /// VIPI.
-  vipi(0x56495049),
-
-  /// VIPR.
-  vipr(0x56495052),
-
-  /// VIPV.
-  vipv(0x56495056),
-
-  /// VIVI.
-  vivi(0x56495649),
-
-  /// VIVr.
-  vivr(0x56495672),
-
-  /// VIXC.
-  vixc(0x56495843),
-
-  /// VIXN.
-  vixn(0x5649584e),
-
-  /// VRPI.
-  vrpi(0x56525049),
-
-  /// XCXI.
-  xcxi(0x58435849),
-
-  /// XNVI.
-  xnvi(0x584e5649),
-
-  /// XNXI.
-  xnxi(0x584e5849);
-
-  const LwLinkKind(this.code);
-  final int code;
-  LwLinkKindRow get row => LwCatalogue.linkKinds[index];
-  static LwLinkKind? of(int code) => switch (code) {
-    0x41584454 => axdt,
-    0x41585654 => axvt,
-    0x42535652 => bsvr,
-    0x44445049 => ddpi,
-    0x444e434c => dncl,
-    0x444e4441 => dnda,
-    0x444e5641 => dnva,
-    0x444e5643 => dnvc,
-    0x444f5049 => dopi,
-    0x44525049 => drpi,
-    0x44534453 => dsds,
-    0x44534546 => dsef,
-    0x44535343 => dssc,
-    0x44535356 => dssv,
-    0x44535672 => dsvr,
-    0x44794f4d => dyom,
-    0x45695672 => eivr,
-    0x46505049 => fppi,
-    0x47554756 => gugv,
-    0x48324343 => h2cc,
-    0x48584349 => hxci,
-    0x48704572 => hper,
-    0x48705672 => hpvr,
-    0x49554956 => iuiv,
-    0x49555649 => iuvi,
-    0x49564f56 => ivov,
-    0x4e455846 => nexf,
-    0x4e534352 => nscr,
-    0x504e4f4d => pnom,
-    0x50555056 => pupv,
-    0x5243464c => rcfl,
-    0x52565049 => rvpi,
-    0x53565649 => svvi,
-    0x54435049 => tcpi,
-    0x54444343 => tdcc,
-    0x56324343 => v2cc,
-    0x56494156 => viav,
-    0x56494343 => vicc,
-    0x56494756 => vigv,
-    0x56494956 => viiv,
-    0x56494c42 => vilb,
-    0x56495049 => vipi,
-    0x56495052 => vipr,
-    0x56495056 => vipv,
-    0x56495649 => vivi,
-    0x56495672 => vivr,
-    0x56495843 => vixc,
-    0x5649584e => vixn,
-    0x56525049 => vrpi,
-    0x58435849 => xcxi,
-    0x584e5649 => xnvi,
-    0x584e5849 => xnxi,
-    _ => null,
-  };
-}
-
 /// The keys of [LwCatalogue.refnumKinds], each the row of that table it names.
 enum LwRefnumKind {
   generic(0),
@@ -6944,7 +6718,7 @@ extension type const LwLink._((LwLinkRows, int) _r) {
   int get rowIndex => _r.$2;
 
   /// The link kind.
-  LwLinkKind? get kind => LwLinkKind.of(_r.$1.kind(_r.$2));
+  int get kind => _r.$1.kind(_r.$2);
 
   /// Its whole body in file order. Rows of [LwLinkPartRows].
   int get partsFirst => _r.$1.partsFirst(_r.$2);
@@ -12059,43 +11833,6 @@ extension type const LwTypeCodeRow._((LwTypeCodeRows, int) _r) {
 
   /// Values: [LwTypeFamily].
   LwTypeFamily get family => LwTypeFamily.values[_r.$1.family(_r.$2)];
-
-  /// In the catalogue pool.
-  String get name => _r.$1.name(_r.$2);
-}
-
-/// What the library knows of each link kind.
-final class LwLinkKindRows extends LwRows {
-  LwLinkKindRows._(RsrcDocument? document, _Rows rows)
-    : _u32 = _u32Of(rows.bytes),
-      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 16;
-  final Uint32List _u32;
-  @override
-  LwTable get tableId => LwTable.linkKinds;
-  LwLinkKindRow operator [](int i) => LwLinkKindRow._((this, i));
-  Iterable<LwLinkKindRow> get rows => Iterable.generate(length, (i) => this[i]);
-  int kind(int i) => _u32[i * 4];
-  int standing(int i) => _u32[i * 4 + 1];
-  String name(int i) => _catalogueText(_u32[i * 4 + 2], _u32[i * 4 + 3]);
-
-  /// The row of this key, or null.
-  LwLinkKindRow? find(int kind) => switch (_find((kind & 0xffffffff) << 0)) {
-    final i? => this[i],
-    null => null,
-  };
-}
-
-/// One row of [LwLinkKindRows].
-extension type const LwLinkKindRow._((LwLinkKindRows, int) _r) {
-  LwLinkKindRows get rowTable => _r.$1;
-  int get rowIndex => _r.$2;
-
-  /// The link kind.
-  int get kind => _r.$1.kind(_r.$2);
-
-  /// Values: [LwStanding].
-  LwStanding get standing => LwStanding.values[_r.$1.standing(_r.$2)];
 
   /// In the catalogue pool.
   String get name => _r.$1.name(_r.$2);

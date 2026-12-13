@@ -21,7 +21,6 @@ const sources = .{
     &rules.entries,
     &catalogue.tag_entries,
     &catalogue.type_code_entries,
-    &catalogue.link_kind_entries,
     &catalogue.refnum_kind_entries,
     &catalogue.measure_flavour_entries,
     &heap_catalogue.class_entries,
@@ -89,9 +88,8 @@ pub const bytes: [len]u8 = blk: {
 pub const rule_infos = place(0);
 pub const tags = place(1);
 pub const type_codes = place(2);
-pub const link_kinds = place(3);
-pub const refnum_kinds = place(4);
-pub const measure_flavours = place(5);
-pub const classes = place(6);
-pub const attributes = place(7);
-pub const primitive_rows = place(8);
+pub const refnum_kinds = place(3);
+pub const measure_flavours = place(4);
+pub const classes = place(5);
+pub const attributes = place(6);
+pub const primitive_rows = place(7);

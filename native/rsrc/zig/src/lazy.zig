@@ -259,7 +259,6 @@ pub fn catalogueRows(t: Table) error{OutOfMemory}!Raw {
         .rule => raw(&rules.catalogue),
         .tag => raw(&catalogue.tags),
         .type_code => raw(&catalogue.type_codes),
-        .link_kind => raw(&catalogue.link_kinds),
         .refnum_kind => raw(&catalogue.refnum_kinds),
         .measure_flavour => raw(&catalogue.measure_flavours),
         .class => raw(&heap_catalogue.classes),
