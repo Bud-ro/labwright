@@ -18,7 +18,8 @@ comptime {
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-    const types = generatedTypes(b);
+    const types = b.createModule(.{ .root_source_file = b.path(generated) });
+    types.addImport("refs", b.createModule(.{ .root_source_file = b.path("src/refs.zig") }));
     _ = configure(b, b.addModule("labwright_rsrc", .{ .root_source_file = b.path("src/lib.zig"), .target = target, .optimize = optimize, .link_libc = true, .pic = true }), types, target, optimize);
     const static = b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .static, .root_module = library(b, types, target, optimize) });
     const shared = b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .dynamic, .root_module = library(b, types, target, optimize) });
@@ -45,9 +46,16 @@ pub fn build(b: *std.Build) void {
     api.root_module.addIncludePath(b.path("../include"));
     api.root_module.addIncludePath(b.dependency("libdeflate", .{}).path("."));
     api.root_module.linkLibrary(static);
-    const test_step = b.step("test", "Run the unit tests and the C API tests");
+    const test_step = b.step("test", "Run the unit tests, the C API tests and the check that the generated rows are current");
     test_step.dependOn(&b.addRunArtifact(tests).step);
     test_step.dependOn(&b.addRunArtifact(api).step);
+    const gen_tool = generator(b);
+    const check = b.addRunArtifact(gen_tool);
+    check.addFileArg(b.path(generated));
+    test_step.dependOn(&check.step);
+    const update = b.addUpdateSourceFiles();
+    update.addCopyFileToSource(b.addRunArtifact(gen_tool).captureStdOut(.{ .basename = "lw_types.zig" }), generated);
+    b.step("gen", "Regenerate " ++ generated ++ " from lw_describe and LW_T_ENUM").dependOn(&update.step);
 }
 
 const c_flags = [_][]const u8{ "-std=c23", "-Wall", "-Wextra", "-Werror" };
@@ -60,15 +68,14 @@ fn header(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     return b.addTranslateC(.{ .root_source_file = b.path("../include/labwright_rsrc.h"), .target = target, .optimize = optimize }).createModule();
 }
 
-fn generatedTypes(b: *std.Build) *std.Build.Module {
+const generated = "src/generated/lw_types.zig";
+
+fn generator(b: *std.Build) *std.Build.Step.Compile {
     const gen = b.createModule(.{ .root_source_file = b.path("tool/gen_types.zig"), .target = b.graph.host, .optimize = .Debug, .link_libc = true });
     gen.addIncludePath(b.path("../include"));
     gen.addImport("c", header(b, b.graph.host, .Debug));
     gen.addCSourceFile(.{ .file = b.path("../schema/labwright_rsrc_schema.c"), .flags = &c_flags });
-    const run = b.addRunArtifact(b.addExecutable(.{ .name = "gen_types", .root_module = gen }));
-    const types = b.createModule(.{ .root_source_file = run.captureStdOut(.{ .basename = "lw_types.zig" }) });
-    types.addImport("refs", b.createModule(.{ .root_source_file = b.path("src/refs.zig") }));
-    return types;
+    return b.addExecutable(.{ .name = "gen_types", .root_module = gen });
 }
 
 fn configure(b: *std.Build, module: *std.Build.Module, types: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {

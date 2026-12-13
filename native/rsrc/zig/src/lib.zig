@@ -8,10 +8,12 @@ const emit_file = @import("emit.zig");
 const enums_file = @import("enums.zig");
 const lazy = @import("lazy.zig");
 
-/// Every row type, enumeration, flag set and row reference of the tables, generated at build time
-/// from `lw_describe` and `LW_T_ENUM`. A row is an `extern struct` laid out as the header's; its
-/// fields are named as `lw_describe` names them. A field that holds a row of a table is that
-/// table's row reference (`types.FrameRow`), a run of rows is a `Run`, an enumeration the field
+/// Every row type, enumeration, flag set and row reference of the tables, generated from
+/// `lw_describe` and `LW_T_ENUM` into `src/generated/lw_types.zig` by `zig build gen`, which
+/// `zig build test` checks is current. A row is an `extern struct` laid out as the header's; its
+/// fields are named as `lw_describe` names them: `lw_object.bounds[4]` is `left`, `top`, `right`
+/// and `bottom`, and `lw_wire.ends_first` with `ends_count` is `ends`, a `Run`. A field that holds
+/// a row of a table is that table's row reference (`types.FrameRow`), an enumeration the field
 /// holds is a Zig `enum` (non-exhaustive where the field may hold values it does not name), a set
 /// of flags a `packed struct` with a field per named bit, and a span says which pool it points into.
 /// A field whose meaning depends on another (`lw_field.selector`) is a plain integer.

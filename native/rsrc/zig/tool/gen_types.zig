@@ -219,7 +219,9 @@ pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
     var buffer: [1 << 16]u8 = undefined;
     var stdout: std.Io.File.Writer = .init(.stdout(), init.io, &buffer);
-    const out = &stdout.interface;
+    var text: std.Io.Writer.Allocating = .init(arena);
+    const args = try init.minimal.args.toSlice(arena);
+    const out = if (args.len > 1) &text.writer else &stdout.interface;
 
     const count = c.lw_table_count();
     const tables = try arena.alloc(*const c.lw_table_info, count);
@@ -284,4 +286,11 @@ pub fn main(init: std.process.Init) !void {
     for (g.enums) |e| try out.print("    if (comptime std.mem.eql(u8, c_name, \"{s}\")) return {s};\n", .{ e.c_name, try typeName(arena, e.c_name) });
     try out.print("    @compileError(c_name ++ \" is not an enumeration of the header\");\n}}\n\nconst std = @import(\"std\");\n", .{});
     try out.flush();
+    if (args.len > 1) {
+        const checked_in = try std.Io.Dir.cwd().readFileAlloc(init.io, args[1], arena, .limited(1 << 24));
+        if (!std.mem.eql(u8, checked_in, text.written())) {
+            std.debug.print("{s} is not what tool/gen_types.zig generates: run zig build gen\n", .{args[1]});
+            return error.Stale;
+        }
+    }
 }
