@@ -243,7 +243,9 @@ typedef enum lw_field_type {
 typedef enum lw_field_flags {
   LW_FIELD_NULLABLE = 1, /* an integer field that holds all ones (LW_NONE, LW_NO_TABLE, LW_NO_FIELD) when it
                             has no value; an LW_ROW field may always hold LW_NONE */
-  LW_FIELD_OPEN = 2      /* the enumeration in lw_field.values names some of the values the field holds */
+  LW_FIELD_OPEN = 2,     /* the enumeration in lw_field.values names some of the values the field holds */
+  LW_FIELD_SORTED = 4    /* the rows are in non-decreasing order of this field, so the rows that hold one value
+                            of it are found by bisection */
 } lw_field_flags;
 
 /* One meaning of a field whose meaning depends on its selector: it holds when the selector's

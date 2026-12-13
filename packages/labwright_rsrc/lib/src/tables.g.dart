@@ -125,6 +125,9 @@ extension type const LwFieldFlags(int bits) {
 
   /// The enumeration in lw_field.values names some of the values the field holds.
   static const open = LwFieldFlags(2);
+
+  /// The rows are in non-decreasing order of this field, so the rows that hold one value of it are found by bisection.
+  static const sorted = LwFieldFlags(4);
   bool has(LwFieldFlags flag) => bits & flag.bits != 0;
   LwFieldFlags operator |(LwFieldFlags other) => LwFieldFlags(bits | other.bits);
 }

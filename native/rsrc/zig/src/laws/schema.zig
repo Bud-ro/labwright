@@ -85,6 +85,29 @@ fn readPayload(space: law.types.IdSpace, id: u16) bool {
     return false;
 }
 
+fn sortedFieldsSorted(ctx: *Ctx) void {
+    inline for (comptime std.enums.values(Table)) |t| {
+        if (comptime law.layerOfComptime(t) != .catalogue and law.lw.Row(t).sorted.len != 0) {
+            const all = ctx.rows(t);
+            inline for (law.lw.Row(t).sorted) |name| {
+                for (1..@max(all.len, 1)) |i| {
+                    if (sortValue(@field(all[i], name)) < sortValue(@field(all[i - 1], name))) {
+                        ctx.fail(t, i, "{s} {d} follows {d}", .{ name, sortValue(@field(all[i], name)), sortValue(@field(all[i - 1], name)) });
+                        break;
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn sortValue(v: anytype) u64 {
+    return switch (@typeInfo(@TypeOf(v))) {
+        .@"enum" => @backingInt(v),
+        else => v,
+    };
+}
+
 fn undecodedPlaced(ctx: *Ctx) void {
     const s = ctx.rows(.section);
     var covered: u64 = 0;
@@ -441,7 +464,7 @@ pub const laws = [_]law.Law{
         .{ .key = "primitive", .count = 257 },
         .{ .key = "primitive_terminal", .count = 1717 },
         .{ .key = "rule", .count = 27 },
-        .{ .key = "enum", .count = 571 },
+        .{ .key = "enum", .count = 572 },
     } },
     .{ .name = "catalogue_spans_in_pool", .statement = "every text of a catalogue row lies in the catalogue pool", .needs = &.{.@"enum"}, .reads = &all_tables, .finish = catalogueSpansInPool },
     .{ .name = "stored_runs_ascend", .statement = "the runs one field of a stored table owns ascend and do not overlap", .needs = &.{.section}, .reads_layer = .stored, .check = storedRunsAscend },
@@ -451,6 +474,7 @@ pub const laws = [_]law.Law{
     .{ .name = "stored_selected_meanings_hold", .statement = "every stored field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{.section}, .reads = &all_tables, .check = storedMeaningsHold },
     .{ .name = "derived_selected_meanings_hold", .statement = "every derived field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{ .object, .node }, .reads = &all_tables, .check = derivedMeaningsHold },
     .{ .name = "coverage_per_section", .statement = "coverage has one row per section, in order, and no section has more undecoded bytes than bytes", .needs = &.{ .coverage, .section }, .check = coveragePerSection },
+    .{ .name = "sorted_fields_sorted", .statement = "the rows of every table are in non-decreasing order of every field the description marks LW_FIELD_SORTED", .needs = &.{}, .reads_layer = .derived, .check = sortedFieldsSorted },
     .{ .name = "undecoded_placed", .statement = "the undecoded bytes of the sections that hold no file are the bytes the field extents of undecoded fields and of the payloads of the byte records no attribute reads place", .needs = &.{ .coverage, .section, .record, .extent, .attribute }, .check = undecodedPlaced },
     .{ .name = "undecoded_accounted", .statement = "the undecoded bytes of the sections that hold no file sum to the lengths of every undecoded field of every stored row and the payloads of the byte records no attribute reads", .needs = &.{ .coverage, .section, .heap, .record, .attribute }, .reads_layer = .stored, .check = undecodedAccounted },
     .{ .name = "undecoded_by_tag", .statement = "the number of undecoded bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = undecodedByTag, .key = .fourcc, .pins = &.{

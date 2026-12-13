@@ -170,6 +170,29 @@ pub const Doc = opaque {
         return d.bytes(span);
     }
 
+    /// The rows of `t` whose `field` holds `value`, found by bisection: `field` is one whose rows are
+    /// in non-decreasing order (`LW_FIELD_SORTED`, `Row(t).sorted`). Fails as `rows` does.
+    pub fn rowsBy(d: *const Doc, comptime t: Table, comptime field: []const u8, value: @FieldType(Row(t), field)) RowsOf(t) {
+        comptime {
+            for (Row(t).sorted) |name| {
+                if (std.mem.eql(u8, name, field)) break;
+            } else @compileError(@tagName(t) ++ "." ++ field ++ " is not sorted");
+        }
+        const all = if (comptime t.isStored()) d.rows(t) else try d.rows(t);
+        const Order = struct {
+            fn below(key: u64, r: Row(t)) std.math.Order {
+                return std.math.order(key, sortKey(@field(r, field)));
+            }
+            fn above(key: u64, r: Row(t)) std.math.Order {
+                return if (sortKey(@field(r, field)) <= key) .gt else .lt;
+            }
+        };
+        const key = sortKey(value);
+        const lo = std.sort.lowerBound(Row(t), all, key, Order.below);
+        const hi = lo + std.sort.lowerBound(Row(t), all[lo..], key, Order.above);
+        return all[lo..hi];
+    }
+
     /// The row of `t` whose key is `key`, or `.none`.
     pub fn find(d: *const Doc, comptime t: Table, key: u64) Error!Ref(t) {
         return if (try lazy.find(d.of(), t, key)) |r| .of(r) else .none;
@@ -202,6 +225,13 @@ pub fn status(e: ParseError) Status {
         error.NoFileInside => .no_file_inside,
         error.Truncated => .truncated,
         error.Damaged => .damaged,
+    };
+}
+
+fn sortKey(v: anytype) u64 {
+    return switch (@typeInfo(@TypeOf(v))) {
+        .@"enum" => @backingInt(v),
+        else => v,
     };
 }
 

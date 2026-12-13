@@ -194,7 +194,15 @@ fn writeRow(g: *Gen, t: u16) !void {
         }
     }
     if (at != info.row_size) return error.Padding;
-    try g.out.print("\n    pub const header_name = \"{s}\";\n}};\n\n", .{c_name});
+    var sorted: std.ArrayList(u8) = .empty;
+    var count: usize = 0;
+    for (info.fields[0..info.field_count]) |f| {
+        if (f.flags & c.LW_FIELD_SORTED == 0) continue;
+        try sorted.print(g.arena, "{s}\"{s}\"", .{ if (count == 0) "" else ", ", std.mem.span(f.name) });
+        count += 1;
+    }
+    const pad = if (count > 1) " " else "";
+    try g.out.print("\n    pub const header_name = \"{s}\";\n    pub const sorted = [_][]const u8{{{s}{s}{s}}};\n}};\n\n", .{ c_name, pad, sorted.items, pad });
 }
 
 fn readEnums(arena: std.mem.Allocator) ![]Enum {

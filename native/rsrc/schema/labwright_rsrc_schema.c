@@ -62,7 +62,8 @@
 #define NAMED(S, m, n, T, key, ref, d) {n, d, AT(S, m, PLAIN(MEMBER(S, m))), (uint16_t)SZ(S, m), T, key, ref, NULL, 0, 0, NULL, NULL},
 #define ROWS(S, m, d) {#m, d, AT(S, m##_first, PLAIN(MEMBER(S, m##_count))), (uint16_t)(SZ(S, m##_first) + SZ(S, m##_count)), LW_ROWS, 0, REFERS(MEMBER(S, m##_first)), NULL, 0, 0, NULL, NULL},
 #define ENUM(S, m, T, key, ref, d) {#m, d, AT(S, m, CODED(MEMBER(S, m))), (uint16_t)SZ(S, m), T, key, ref, VALUES_OF(MEMBER(S, m)), OPENNESS(MEMBER(S, m)), 0, NULL, NULL},
-#define ROW(S, m, key, d) {#m, d, AT(S, m, REFERS(MEMBER(S, m)) != LW_NO_TABLE), (uint16_t)SZ(S, m), LW_ROW, key, REFERS(MEMBER(S, m)), NULL, 0, 0, NULL, NULL},
+#define SORTED (LW_FIELD_SORTED << 8)
+#define ROW(S, m, key, d) {#m, d, AT(S, m, REFERS(MEMBER(S, m)) != LW_NO_TABLE), (uint16_t)SZ(S, m), LW_ROW, (uint8_t)((key) & 0xff), REFERS(MEMBER(S, m)), NULL, (uint16_t)((key) >> 8), 0, NULL, NULL},
 #define EXTRA(...) EXTRA_(__VA_ARGS__)
 #define EXTRA_(S, m, n, T, key, ref, v, flags, sel, nc, cs, d) {n, d, AT(S, m, PLAIN(MEMBER(S, m))), (uint16_t)SZ(S, m), T, key, ref, v, flags, nc, sel, cs},
 
@@ -283,7 +284,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_extent, len, LW_U32, 0, LW_NO_TABLE, "how many bytes it takes")
 
 #define node_FIELDS(F, N, R, E, P, X) \
-  P(lw_node, object, 0, "the object") \
+  P(lw_node, object, SORTED, "the object") \
   E(lw_node, kind, LW_U32, 0, LW_NO_TABLE, "lw_node_kind") \
   X(lw_node, what, "what", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, "kind", CASES(node_what_cases), "by kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL, LW_T_TERMINAL or LW_T_IMAGE; LW_NONE when none") \
   F(lw_node, variant, LW_U32, 0, LW_NO_TABLE, "by kind: for a primitive, the word that selects which of its forms is drawn, 0 when it has one form; for a border node, lw_border_kind") \
@@ -299,7 +300,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define terminal_FIELDS(F, N, R, E, P, X) \
   P(lw_terminal, object, 0, "the object a wire end names") \
-  P(lw_terminal, node, 0, "the node that owns it") \
+  P(lw_terminal, node, SORTED, "the node that owns it") \
   F(lw_terminal, index, LW_U32, 0, LW_NO_TABLE, "its place among the node's terminals") \
   P(lw_terminal, wire, 0, "the wire attached to it, or LW_NONE") \
   P(lw_terminal, stands_for, 0, "the object its dcoRef names, or LW_NONE") \
@@ -322,7 +323,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   N(lw_terminal, rect[3], "bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge of the terminal")
 
 #define wire_FIELDS(F, N, R, E, P, X) \
-  P(lw_wire, object, 0, "the signal") \
+  P(lw_wire, object, SORTED, "the signal") \
   X(lw_wire, type_code, "type_code", LW_CODE, 0, LW_T_TYPE_CODE, NULL, 0, "known", CASES(wire_type_code_cases), "what flows, as the wire records it") \
   X(lw_wire, dimensions, "dimensions", LW_U8, 0, LW_NO_TABLE, NULL, 0, "known", CASES(wire_dimensions_cases), "array dimensions around that type") \
   E(lw_wire, fidelity, LW_U8, 0, LW_NO_TABLE, "lw_route_fidelity") \
@@ -375,7 +376,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   E(lw_wire_segment, to_junction, LW_U16, 0, LW_NO_TABLE, "lw_junction at to")
 
 #define structure_FIELDS(F, N, R, E, P, X) \
-  P(lw_structure, object, 0, "the object") \
+  P(lw_structure, object, SORTED, "the object") \
   E(lw_structure, kind, LW_U32, 0, LW_NO_TABLE, "lw_structure_kind") \
   R(lw_structure, frames, "its frames in order") \
   P(lw_structure, shown, 0, "the frame the diagram shows, or LW_NONE") \
@@ -385,7 +386,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define frame_FIELDS(F, N, R, E, P, X) \
   P(lw_frame, object, 0, "the object") \
-  P(lw_frame, structure, 0, "the structure; LW_NONE for the top frame of a diagram") \
+  P(lw_frame, structure, SORTED, "the structure; LW_NONE for the top frame of a diagram") \
   F(lw_frame, index, LW_U32, 0, LW_NO_TABLE, "its place among the structure's frames") \
   R(lw_frame, ranges, "the selector values that choose it") \
   E(lw_frame, flags, LW_U32, 0, LW_NO_TABLE, "lw_frame_flags")
@@ -422,7 +423,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_constant, fraction, LW_U64, 0, LW_NO_TABLE, "for a timestamp: the part of a second, in units of 2^-64 s")
 
 #define control_FIELDS(F, N, R, E, P, X) \
-  P(lw_control, object, 0, "its data container") \
+  P(lw_control, object, SORTED, "its data container") \
   P(lw_control, display, 0, "the object that draws it, or LW_NONE; its description and tip strip are object texts of it, never of `object`") \
   P(lw_control, type, 0, "its type, or LW_NONE") \
   X(lw_control, pane_terminal, "pane_terminal", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "its place on the connector pane, or LW_NONE") \
@@ -457,7 +458,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   R(lw_link_name, texts, "the name, outermost first; none when the link has no name")
 
 #define link_path_FIELDS(F, N, R, E, P, X) \
-  P(lw_link_path, link, 0, "the link") \
+  P(lw_link_path, link, SORTED, "the link") \
   P(lw_link_path, part, 0, "the part that holds the path") \
   E(lw_link_path, base, LW_U32, 0, LW_NO_TABLE, "lw_path_base") \
   R(lw_link_path, parts, "its components, outermost first") \
@@ -502,12 +503,12 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_coverage, stored_len, LW_U32, 0, LW_NO_TABLE, "how many stored bytes it has; 0 for a document an edit made")
 
 #define object_text_FIELDS(F, N, R, E, P, X) \
-  P(lw_object_text, object, 0, "the object the text belongs to, after the rules that hand a text to the object it describes") \
+  P(lw_object_text, object, SORTED, "the object the text belongs to, after the rules that hand a text to the object it describes") \
   E(lw_object_text, kind, LW_U32, 0, LW_NO_TABLE, "lw_object_text_kind") \
   F(lw_object_text, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page")
 
 #define label_FIELDS(F, N, R, E, P, X) \
-  P(lw_label, object, 0, "the label") \
+  P(lw_label, object, SORTED, "the label") \
   P(lw_label, owner, 0, "the object it labels, or LW_NONE") \
   E(lw_label, flags, LW_U32, 0, LW_NO_TABLE, "lw_label_flags") \
   P(lw_label, font, 0, "the font of its first run, or LW_NONE") \
@@ -1107,6 +1108,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_field_type, LW_CLASSED, "lw_span of bytes the library stores and writes back and whose kind the field's doc states, but which it does not interpret")
     BIT(lw_field_flags, LW_FIELD_NULLABLE, "an integer field that holds all ones (LW_NONE, LW_NO_TABLE, LW_NO_FIELD) when it has no value; an LW_ROW field may always hold LW_NONE")
     BIT(lw_field_flags, LW_FIELD_OPEN, "the enumeration in lw_field.values names some of the values the field holds")
+    BIT(lw_field_flags, LW_FIELD_SORTED, "the rows are in non-decreasing order of this field, so the rows that hold one value of it are found by bisection")
     SENTINEL(LW_NONE, "a row, or a uint32_t that has no value")
     SENTINEL(LW_NO_TABLE, "a table, or a uint16_t that has no value")
     SENTINEL(LW_NO_FIELD, "a field index that has no value")

@@ -73,9 +73,6 @@ fn xnodesDrawnFromImages(ctx: *Ctx) void {
     const sections = ctx.rows(.section);
     const images = ctx.rows(.image);
     const nodes = ctx.rows(.node);
-    var node_of = std.AutoHashMapUnmanaged(u32, u32).empty;
-    defer node_of.deinit(ctx.worker.gpa);
-    for (nodes, 0..) |n, i| node_of.put(ctx.worker.gpa, law.num(n.object), @intCast(i)) catch law.oom();
     for (objects, 0..) |o, i| {
         if (o.heap != .diagram or o.class_code != law.named.xnode_class) continue;
         var want: u32 = law.none;
@@ -95,10 +92,12 @@ fn xnodesDrawnFromImages(ctx: *Ctx) void {
             break;
         }
         ctx.count(state, 1);
-        const n = node_of.get(@intCast(i)) orelse {
+        const by = ctx.doc.?.rowsBy(.node, "object", .of(i)) catch law.oom();
+        if (by.len == 0) {
             ctx.fail(.object, i, "an XNode that is no node", .{});
             continue;
-        };
+        }
+        const n = by.ptr - nodes.ptr;
         if (nodes[n].kind != .xnode or nodes[n].what != want) ctx.fail(.node, n, "kind {d} what {d}; its image is row {d}", .{ nodes[n].kind, nodes[n].what, want });
     }
     for (nodes, 0..) |n, i| {

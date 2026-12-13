@@ -358,7 +358,9 @@ pub const FieldFlags = packed struct(u32) {
     nullable: bool = false,
     /// the enumeration in lw_field.values names some of the values the field holds
     open: bool = false,
-    _2: u30 = 0,
+    /// the rows are in non-decreasing order of this field, so the rows that hold one value of it are found by bisection
+    sorted: bool = false,
+    _3: u29 = 0,
 };
 
 pub const Wrapper = enum(u16) {
@@ -1459,6 +1461,7 @@ pub const File = extern struct {
     image_at: u32,
 
     pub const header_name = "lw_file";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Section = extern struct {
@@ -1480,6 +1483,7 @@ pub const Section = extern struct {
     body: u32,
 
     pub const header_name = "lw_section";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Opaque = extern struct {
@@ -1487,6 +1491,7 @@ pub const Opaque = extern struct {
     bytes: refs.BytesSpan,
 
     pub const header_name = "lw_opaque";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Deviation = extern struct {
@@ -1500,6 +1505,7 @@ pub const Deviation = extern struct {
     bytes: refs.BytesSpan,
 
     pub const header_name = "lw_deviation";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Word = extern struct {
@@ -1507,6 +1513,7 @@ pub const Word = extern struct {
     value: u32,
 
     pub const header_name = "lw_word";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Text = extern struct {
@@ -1514,6 +1521,7 @@ pub const Text = extern struct {
     text: refs.TextSpan,
 
     pub const header_name = "lw_text";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Heap = extern struct {
@@ -1525,6 +1533,7 @@ pub const Heap = extern struct {
     tail: refs.BytesSpan,
 
     pub const header_name = "lw_heap";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Record = extern struct {
@@ -1542,6 +1551,7 @@ pub const Record = extern struct {
     extent: u32,
 
     pub const header_name = "lw_record";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Item = extern struct {
@@ -1551,6 +1561,7 @@ pub const Item = extern struct {
     kind: ItemKind,
 
     pub const header_name = "lw_item";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const TypePool = extern struct {
@@ -1566,6 +1577,7 @@ pub const TypePool = extern struct {
     grammar: TypeGrammar,
 
     pub const header_name = "lw_type_pool";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Type = extern struct {
@@ -1595,6 +1607,7 @@ pub const Type = extern struct {
     rest: refs.BytesSpan,
 
     pub const header_name = "lw_type";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const TypeMap = extern struct {
@@ -1610,6 +1623,7 @@ pub const TypeMap = extern struct {
     entries: refs.Run(Table.type_map_entry, TypeMapEntry),
 
     pub const header_name = "lw_type_map";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const TypeMapEntry = extern struct {
@@ -1619,6 +1633,7 @@ pub const TypeMapEntry = extern struct {
     flags: TypeMapFlags,
 
     pub const header_name = "lw_type_map_entry";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const HeapTypes = extern struct {
@@ -1638,6 +1653,7 @@ pub const HeapTypes = extern struct {
     rest: refs.BytesSpan,
 
     pub const header_name = "lw_heap_types";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const DataSpace = extern struct {
@@ -1649,6 +1665,7 @@ pub const DataSpace = extern struct {
     rest: refs.BytesSpan,
 
     pub const header_name = "lw_data_space";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const DataSlot = extern struct {
@@ -1660,6 +1677,7 @@ pub const DataSlot = extern struct {
     value: refs.BytesSpan,
 
     pub const header_name = "lw_data_slot";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const LinkList = extern struct {
@@ -1681,6 +1699,7 @@ pub const LinkList = extern struct {
     rest: refs.BytesSpan,
 
     pub const header_name = "lw_link_list";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Link = extern struct {
@@ -1690,6 +1709,7 @@ pub const Link = extern struct {
     parts: refs.Run(Table.link_part, LinkPart),
 
     pub const header_name = "lw_link";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const LinkPart = extern struct {
@@ -1707,6 +1727,7 @@ pub const LinkPart = extern struct {
     skipped: refs.BytesSpan,
 
     pub const header_name = "lw_link_part";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const TextBlock = extern struct {
@@ -1728,6 +1749,7 @@ pub const TextBlock = extern struct {
     rest: refs.BytesSpan,
 
     pub const header_name = "lw_text_block";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const NumberBlock = extern struct {
@@ -1745,6 +1767,7 @@ pub const NumberBlock = extern struct {
     rest: refs.BytesSpan,
 
     pub const header_name = "lw_number_block";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const NumberRecord = extern struct {
@@ -1756,6 +1779,7 @@ pub const NumberRecord = extern struct {
     byte: u32,
 
     pub const header_name = "lw_number_record";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Digest = extern struct {
@@ -1775,6 +1799,7 @@ pub const Digest = extern struct {
     rest: refs.BytesSpan,
 
     pub const header_name = "lw_digest";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Version = extern struct {
@@ -1794,6 +1819,7 @@ pub const Version = extern struct {
     rest: refs.BytesSpan,
 
     pub const header_name = "lw_version";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const SaveRecord = extern struct {
@@ -1863,6 +1889,7 @@ pub const SaveRecord = extern struct {
     tail: refs.BytesSpan,
 
     pub const header_name = "lw_save_record";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const History = extern struct {
@@ -1894,6 +1921,7 @@ pub const History = extern struct {
     unknown36: u32,
 
     pub const header_name = "lw_history";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const FontTable = extern struct {
@@ -1913,6 +1941,7 @@ pub const FontTable = extern struct {
     rest: refs.BytesSpan,
 
     pub const header_name = "lw_font_table";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Font = extern struct {
@@ -1936,6 +1965,7 @@ pub const Font = extern struct {
     name: refs.TextSpan,
 
     pub const header_name = "lw_font";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const TypeRef = extern struct {
@@ -1951,6 +1981,7 @@ pub const TypeRef = extern struct {
     rest: refs.BytesSpan,
 
     pub const header_name = "lw_type_ref";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Icon = extern struct {
@@ -1962,6 +1993,7 @@ pub const Icon = extern struct {
     pixels: refs.BytesSpan,
 
     pub const header_name = "lw_icon";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Image = extern struct {
@@ -1999,6 +2031,7 @@ pub const Image = extern struct {
     trailer: refs.BytesSpan,
 
     pub const header_name = "lw_image";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Picture = extern struct {
@@ -2038,6 +2071,7 @@ pub const Picture = extern struct {
     rest: refs.BytesSpan,
 
     pub const header_name = "lw_picture";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const PictureChunk = extern struct {
@@ -2047,6 +2081,7 @@ pub const PictureChunk = extern struct {
     data: refs.BytesSpan,
 
     pub const header_name = "lw_picture_chunk";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Code = extern struct {
@@ -2090,6 +2125,7 @@ pub const Code = extern struct {
     image: refs.BytesSpan,
 
     pub const header_name = "lw_code";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const CodeRegion = extern struct {
@@ -2101,6 +2137,7 @@ pub const CodeRegion = extern struct {
     fixups: refs.Run(Table.code_fixup, CodeFixup),
 
     pub const header_name = "lw_code_region";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const CodeImport = extern struct {
@@ -2112,6 +2149,7 @@ pub const CodeImport = extern struct {
     fixups: refs.Run(Table.code_fixup, CodeFixup),
 
     pub const header_name = "lw_code_import";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const CodeFixup = extern struct {
@@ -2125,6 +2163,7 @@ pub const CodeFixup = extern struct {
     addend: u32,
 
     pub const header_name = "lw_code_fixup";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const TagStore = extern struct {
@@ -2142,6 +2181,7 @@ pub const TagStore = extern struct {
     rest: refs.BytesSpan,
 
     pub const header_name = "lw_tag_store";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const TagEntry = extern struct {
@@ -2153,6 +2193,7 @@ pub const TagEntry = extern struct {
     value: refs.BytesSpan,
 
     pub const header_name = "lw_tag_entry";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Variant = extern struct {
@@ -2174,6 +2215,7 @@ pub const Variant = extern struct {
     attributes: refs.Run(Table.variant, Variant),
 
     pub const header_name = "lw_variant";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const IconEdit = extern struct {
@@ -2211,6 +2253,7 @@ pub const IconEdit = extern struct {
     bytes: refs.Run(Table.word, Word),
 
     pub const header_name = "lw_icon_edit";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const IconLayer = extern struct {
@@ -2262,6 +2305,7 @@ pub const IconLayer = extern struct {
     picture: refs.BytesSpan,
 
     pub const header_name = "lw_icon_layer";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Print = extern struct {
@@ -2323,6 +2367,7 @@ pub const Print = extern struct {
     extra: refs.Run(Table.word, Word),
 
     pub const header_name = "lw_print";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Metafile = extern struct {
@@ -2376,6 +2421,7 @@ pub const Metafile = extern struct {
     rest: refs.BytesSpan,
 
     pub const header_name = "lw_metafile";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const MetafileRecord = extern struct {
@@ -2393,6 +2439,7 @@ pub const MetafileRecord = extern struct {
     windows_metafile: refs.BytesSpan,
 
     pub const header_name = "lw_metafile_record";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const TextRecord = extern struct {
@@ -2442,6 +2489,7 @@ pub const TextRecord = extern struct {
     runs: refs.Run(Table.text, Text),
 
     pub const header_name = "lw_text_record";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const CHeap = extern struct {
@@ -2455,6 +2503,7 @@ pub const CHeap = extern struct {
     values: refs.Run(Table.word, Word),
 
     pub const header_name = "lw_c_heap";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Directory = extern struct {
@@ -2472,6 +2521,7 @@ pub const Directory = extern struct {
     entries: refs.Run(Table.directory_entry, DirectoryEntry),
 
     pub const header_name = "lw_directory";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const DirectoryEntry = extern struct {
@@ -2495,6 +2545,7 @@ pub const DirectoryEntry = extern struct {
     name: refs.TextSpan,
 
     pub const header_name = "lw_directory_entry";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Fault = extern struct {
@@ -2506,6 +2557,7 @@ pub const Fault = extern struct {
     reason: FaultReason,
 
     pub const header_name = "lw_fault";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Object = extern struct {
@@ -2559,6 +2611,7 @@ pub const Object = extern struct {
     chrome: u32,
 
     pub const header_name = "lw_object";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Reference = extern struct {
@@ -2574,6 +2627,7 @@ pub const Reference = extern struct {
     kind: u32,
 
     pub const header_name = "lw_reference";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Extent = extern struct {
@@ -2589,6 +2643,7 @@ pub const Extent = extern struct {
     len: u32,
 
     pub const header_name = "lw_extent";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Node = extern struct {
@@ -2620,6 +2675,7 @@ pub const Node = extern struct {
     diagram: ObjectRow,
 
     pub const header_name = "lw_node";
+    pub const sorted = [_][]const u8{"object"};
 };
 
 pub const Terminal = extern struct {
@@ -2669,6 +2725,7 @@ pub const Terminal = extern struct {
     bottom: i32,
 
     pub const header_name = "lw_terminal";
+    pub const sorted = [_][]const u8{"node"};
 };
 
 pub const Wire = extern struct {
@@ -2718,6 +2775,7 @@ pub const Wire = extern struct {
     segments: refs.Run(Table.wire_segment, WireSegment),
 
     pub const header_name = "lw_wire";
+    pub const sorted = [_][]const u8{"object"};
 };
 
 pub const WireEnd = extern struct {
@@ -2761,6 +2819,7 @@ pub const WireEnd = extern struct {
     heading_y: i32,
 
     pub const header_name = "lw_wire_end";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const WireSegment = extern struct {
@@ -2778,6 +2837,7 @@ pub const WireSegment = extern struct {
     to_junction: Junction,
 
     pub const header_name = "lw_wire_segment";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Structure = extern struct {
@@ -2797,6 +2857,7 @@ pub const Structure = extern struct {
     label_short: u32,
 
     pub const header_name = "lw_structure";
+    pub const sorted = [_][]const u8{"object"};
 };
 
 pub const Frame = extern struct {
@@ -2812,6 +2873,7 @@ pub const Frame = extern struct {
     flags: FrameFlags,
 
     pub const header_name = "lw_frame";
+    pub const sorted = [_][]const u8{"structure"};
 };
 
 pub const CaseRange = extern struct {
@@ -2833,6 +2895,7 @@ pub const CaseRange = extern struct {
     order: u32,
 
     pub const header_name = "lw_case_range";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Constant = extern struct {
@@ -2876,6 +2939,7 @@ pub const Constant = extern struct {
     fraction: u64,
 
     pub const header_name = "lw_constant";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Control = extern struct {
@@ -2907,6 +2971,7 @@ pub const Control = extern struct {
     reserved2: u32,
 
     pub const header_name = "lw_control";
+    pub const sorted = [_][]const u8{"object"};
 };
 
 pub const Draw = extern struct {
@@ -2940,6 +3005,7 @@ pub const Draw = extern struct {
     target_bottom: i32,
 
     pub const header_name = "lw_draw";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const DerivedWord = extern struct {
@@ -2947,6 +3013,7 @@ pub const DerivedWord = extern struct {
     value: u32,
 
     pub const header_name = "lw_word";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const DerivedText = extern struct {
@@ -2954,6 +3021,7 @@ pub const DerivedText = extern struct {
     text: refs.TextSpan,
 
     pub const header_name = "lw_text";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const LinkName = extern struct {
@@ -2963,6 +3031,7 @@ pub const LinkName = extern struct {
     texts: refs.Run(Table.text, Text),
 
     pub const header_name = "lw_link_name";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const LinkPath = extern struct {
@@ -2978,6 +3047,7 @@ pub const LinkPath = extern struct {
     in_vi_lib: u32,
 
     pub const header_name = "lw_link_path";
+    pub const sorted = [_][]const u8{"link"};
 };
 
 pub const TypeView = extern struct {
@@ -2993,6 +3063,7 @@ pub const TypeView = extern struct {
     pool: TypePoolRow,
 
     pub const header_name = "lw_type_view";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const TypeMember = extern struct {
@@ -3000,6 +3071,7 @@ pub const TypeMember = extern struct {
     type: TypeRow,
 
     pub const header_name = "lw_type_member";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const PaneSlot = extern struct {
@@ -3009,6 +3081,7 @@ pub const PaneSlot = extern struct {
     control: ControlRow,
 
     pub const header_name = "lw_pane_slot";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Summary = extern struct {
@@ -3036,6 +3109,7 @@ pub const Summary = extern struct {
     text_encoding_basis: TextEncodingBasis,
 
     pub const header_name = "lw_summary";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Utf8Text = extern struct {
@@ -3045,6 +3119,7 @@ pub const Utf8Text = extern struct {
     utf8: refs.BytesSpan,
 
     pub const header_name = "lw_utf8_text";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Coverage = extern struct {
@@ -3060,6 +3135,7 @@ pub const Coverage = extern struct {
     stored_len: u32,
 
     pub const header_name = "lw_coverage";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const ObjectText = extern struct {
@@ -3071,6 +3147,7 @@ pub const ObjectText = extern struct {
     text: refs.TextSpan,
 
     pub const header_name = "lw_object_text";
+    pub const sorted = [_][]const u8{"object"};
 };
 
 pub const Label = extern struct {
@@ -3086,6 +3163,7 @@ pub const Label = extern struct {
     runs: refs.Run(Table.text_run, TextRun),
 
     pub const header_name = "lw_label";
+    pub const sorted = [_][]const u8{"object"};
 };
 
 pub const TextRun = extern struct {
@@ -3095,6 +3173,7 @@ pub const TextRun = extern struct {
     font: FontRow,
 
     pub const header_name = "lw_text_run";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Tag = extern struct {
@@ -3110,6 +3189,7 @@ pub const Tag = extern struct {
     doc: refs.CatalogueSpan,
 
     pub const header_name = "lw_tag";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Class = extern struct {
@@ -3127,6 +3207,7 @@ pub const Class = extern struct {
     key: refs.CatalogueSpan,
 
     pub const header_name = "lw_class";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Attribute = extern struct {
@@ -3142,6 +3223,7 @@ pub const Attribute = extern struct {
     name: refs.CatalogueSpan,
 
     pub const header_name = "lw_attribute";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const TypeCode = extern struct {
@@ -3157,6 +3239,7 @@ pub const TypeCode = extern struct {
     name: refs.CatalogueSpan,
 
     pub const header_name = "lw_type_code";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const LinkKind = extern struct {
@@ -3168,6 +3251,7 @@ pub const LinkKind = extern struct {
     name: refs.CatalogueSpan,
 
     pub const header_name = "lw_link_kind";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const NamedCode = extern struct {
@@ -3179,6 +3263,7 @@ pub const NamedCode = extern struct {
     name: refs.CatalogueSpan,
 
     pub const header_name = "lw_named_code";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const MeasureFlavour = extern struct {
@@ -3190,6 +3275,7 @@ pub const MeasureFlavour = extern struct {
     name: refs.CatalogueSpan,
 
     pub const header_name = "lw_named_code";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const Primitive = extern struct {
@@ -3203,6 +3289,7 @@ pub const Primitive = extern struct {
     basis: NameBasis,
 
     pub const header_name = "lw_primitive";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const PrimitiveTerminal = extern struct {
@@ -3222,6 +3309,7 @@ pub const PrimitiveTerminal = extern struct {
     dy: i16,
 
     pub const header_name = "lw_primitive_terminal";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const RuleInfo = extern struct {
@@ -3237,6 +3325,7 @@ pub const RuleInfo = extern struct {
     doc: refs.CatalogueSpan,
 
     pub const header_name = "lw_rule_info";
+    pub const sorted = [_][]const u8{};
 };
 
 pub const EnumValue = extern struct {
@@ -3252,6 +3341,7 @@ pub const EnumValue = extern struct {
     is_flag: u32,
 
     pub const header_name = "lw_enum_value";
+    pub const sorted = [_][]const u8{};
 };
 
 pub fn Row(comptime t: Table) type {
