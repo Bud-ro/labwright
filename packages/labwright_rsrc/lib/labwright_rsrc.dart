@@ -30,6 +30,17 @@ extension type const LwSpan(int bits) {
   bool get isEmpty => len == 0;
 }
 
+/// The characters packed in `lw_object.short_text` or `lw_constant.label_short`: the bytes from
+/// the highest non-zero one down; empty for 0.
+String lwShortText(int packed) {
+  final codes = <int>[];
+  for (var i = _fourccBytes - 1; i >= 0; i--) {
+    final code = packed >>> (i * _byteBits) & _byteMask;
+    if (code != 0 || codes.isNotEmpty) codes.add(code);
+  }
+  return String.fromCharCodes(codes);
+}
+
 String fourccText(int fourcc) =>
     String.fromCharCodes([for (var i = _fourccBytes - 1; i >= 0; i--) fourcc >>> (i * _byteBits) & _byteMask]);
 
@@ -84,6 +95,35 @@ abstract base class LwRows implements Finalizable {
   LwTable get tableId;
   List<String> get fieldNames;
   Object? field(int i, int f);
+
+  /// The rows from `first` up to `first + count` hold [value] in [name], found by bisection:
+  /// [name] is a field whose rows are in non-decreasing order ([LwFieldFlags.sorted]).
+  ({int first, int count}) rowsBy(String name, int value) {
+    final info = lwDescribeTable(tableId);
+    final f = info.fields.firstWhere((x) => x.name == name);
+    if (!f.flags.has(LwFieldFlags.sorted)) throw ArgumentError.value(name, 'name', 'not a sorted field');
+    final data = ByteData.sublistView(rowBytes);
+    int at(int i) => switch (f.size) {
+      1 => data.getUint8(i * info.rowSize + f.offset),
+      2 => data.getUint16(i * info.rowSize + f.offset, Endian.host),
+      _ => data.getUint32(i * info.rowSize + f.offset, Endian.host),
+    };
+    int bound(bool Function(int) below) {
+      var lo = 0, hi = length;
+      while (lo < hi) {
+        final mid = (lo + hi) >> 1;
+        if (below(at(mid))) {
+          lo = mid + 1;
+        } else {
+          hi = mid;
+        }
+      }
+      return lo;
+    }
+
+    final first = bound((v) => v < value);
+    return (first: first, count: bound((v) => v <= value) - first);
+  }
 }
 
 typedef _Rows = ({Uint8List bytes, int address});
@@ -146,8 +186,30 @@ void _check(int raw, String operation) {
   if (raw != LwStatus.ok.value) throw RsrcException(_status(raw), operation);
 }
 
+/// One meaning of a field whose meaning its selector gives: it holds when the selector's value,
+/// masked by [mask], equals [value].
+final class LwCaseInfo {
+  const LwCaseInfo._(this.value, this.mask, this.type, this.refers);
+  final int value;
+  final int mask;
+  final LwFieldType type;
+  final LwTable? refers;
+}
+
 final class LwFieldInfo {
-  const LwFieldInfo._(this.name, this.doc, this.offset, this.size, this.type, this.isKey, this.refers, this.values);
+  const LwFieldInfo._(
+    this.name,
+    this.doc,
+    this.offset,
+    this.size,
+    this.type,
+    this.isKey,
+    this.refers,
+    this.values,
+    this.flags,
+    this.selector,
+    this.cases,
+  );
   final String name;
   final String doc;
   final int offset;
@@ -156,6 +218,11 @@ final class LwFieldInfo {
   final bool isKey;
   final LwTable? refers;
   final String? values;
+  final LwFieldFlags flags;
+
+  /// The field of the same row this one's meaning depends on, or null.
+  final String? selector;
+  final List<LwCaseInfo> cases;
 }
 
 final class LwTableInfo {
@@ -196,6 +263,18 @@ LwTableInfo _describe(LwTable table) {
             field.isKey != 0,
             field.refers < LwTable.values.length ? LwTable.values[field.refers] : null,
             _cstrOrNull(field.values),
+            LwFieldFlags(field.flags),
+            _cstrOrNull(field.selector),
+            [
+              for (var k = 0; k < field.caseCount; k++)
+                if ((field.cases + k).ref case final c)
+                  LwCaseInfo._(
+                    c.value,
+                    c.mask,
+                    LwFieldType.of(c.type),
+                    c.refers < LwTable.values.length ? LwTable.values[c.refers] : null,
+                  ),
+            ],
           ),
     ],
   );

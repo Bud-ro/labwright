@@ -85,21 +85,6 @@ extension type const LvType._((RsrcDocument, int) _ref) {
   }
 }
 
-String lvUnpackShortText(int packed) {
-  final codes = <int>[];
-  for (var i = _packedBytes - 1; i >= 0; i--) {
-    final code = packed >> (i * _byteBits) & _byteMask;
-    if (code != 0 || codes.isNotEmpty) codes.add(code);
-  }
-  return String.fromCharCodes(codes);
-}
-
-const int _packedBytes = 4;
-
-const int _byteBits = 8;
-
-const int _byteMask = 0xff;
-
 List<LvType> lvPoolTypes(RsrcDocument doc) {
   final pools = doc.typePools;
   for (var p = 0; p < pools.length; p++) {

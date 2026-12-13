@@ -573,7 +573,7 @@ class _Builder {
   String? _label(int row) {
     final span = doc.objects.label(row);
     final short = doc.objects.shortText(row);
-    final text = (span.isEmpty && short != 0 ? lvUnpackShortText(short) : doc.text(span)).trim();
+    final text = (span.isEmpty && short != 0 ? lwShortText(short) : doc.text(span)).trim();
     return text.isEmpty ? null : text;
   }
 
@@ -875,7 +875,7 @@ class _Builder {
       constant: what == lwNone ? null : LvConstant(doc, what),
       label:
           (what == lwNone ? null : _text(doc.constants.label(what))) ??
-          (short == 0 ? null : _text0(lvUnpackShortText(short))),
+          (short == 0 ? null : _text0(lwShortText(short))),
     );
   }
 
@@ -1088,8 +1088,7 @@ class _Builder {
       inPlaceClusterPairs: clusterPairs,
       frames: [for (final frame in frameRows) _region(_oid(frames.object(frame)), frame)],
       displayedFrame: shown == lwNone ? frameRows.length : frames.index(shown),
-      displayedCase:
-          _text(structures.label(row)) ?? (selectorShort == 0 ? null : _text0(lvUnpackShortText(selectorShort))),
+      displayedCase: _text(structures.label(row)) ?? (selectorShort == 0 ? null : _text0(lwShortText(selectorShort))),
       selectorRanges: ranges,
       selectorStrings: strings,
       defaultFrame: defaultFrame == lwNone ? 0 : frames.index(defaultFrame),
@@ -1117,7 +1116,7 @@ class _Builder {
         }
       case LwCaseText.packedText:
         low = strings.length;
-        strings.add(lvUnpackShortText(ranges.low(r)));
+        strings.add(lwShortText(ranges.low(r)));
       case LwCaseText.number:
     }
     return LvSelectorRange(

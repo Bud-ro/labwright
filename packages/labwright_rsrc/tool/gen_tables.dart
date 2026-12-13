@@ -16,7 +16,18 @@ const _reserved = {
 const _signWords = {'+': 'plus', '-': 'minus'};
 const _enumMembers = {'values', 'index', 'hashCode', 'runtimeType', 'toString', 'noSuchMethod', 'value', 'bits', 'has'};
 final _enumNames = <String>{};
-const _tableMembers = {'length', 'rowBytes', 'document', 'tableId', 'field', 'rowSize', 'rowTable', 'rowIndex'};
+const _tableMembers = {
+  'length',
+  'rowBytes',
+  'document',
+  'tableId',
+  'field',
+  'rowSize',
+  'rowTable',
+  'rowIndex',
+  'rows',
+  'rowsBy',
+};
 const _renamed = {'field': 'field_index'};
 
 final class _Field {
@@ -31,6 +42,7 @@ final class _Field {
     this.values,
     this.flags,
     this.selector,
+    this.cases,
   );
   final String name;
   final String doc;
@@ -42,10 +54,21 @@ final class _Field {
   final String? values;
   final int flags;
   final String? selector;
+  final List<_Case> cases;
   bool get isKey => keyPart != 0;
   String get dart => _camel(_renamed[name] ?? name);
   String get upper => _pascal(_renamed[name] ?? name);
 }
+
+final class _Case {
+  _Case(this.value, this.mask, this.type, this.refers);
+  final int value;
+  final int mask;
+  final String type;
+  final int refers;
+}
+
+const _unselected = {'section.body', 'deviation.row', 'extent.row', 'primitive_terminal.id'};
 
 final class _Table {
   _Table(this.index, this.base, this.rowType, this.doc, this.rowSize, this.layer, this.fields);
@@ -165,6 +188,15 @@ String _sentence(String text) {
           info.fields[i].values == nullptr ? null : _string(info.fields[i].values),
           info.fields[i].flags,
           info.fields[i].selector == nullptr ? null : _string(info.fields[i].selector),
+          [
+            for (var k = 0; k < info.fields[i].caseCount; k++)
+              _Case(
+                info.fields[i].cases[k].value,
+                info.fields[i].cases[k].mask,
+                '${info.fields[i].cases[k].type}',
+                info.fields[i].cases[k].refers,
+              ),
+          ],
         ),
     ];
     tables.add(
@@ -203,6 +235,7 @@ String _sentence(String text) {
             f.values,
             f.flags,
             f.selector,
+            [for (final c in f.cases) _Case(c.value, c.mask, types[int.parse(c.type)]!, c.refers)],
           ),
       ]),
   ];
@@ -446,6 +479,12 @@ final class _Layout {
   }
 }
 
+const _everyBit = 0xffffffff;
+
+String _holds(_Field selector, _Case c) => c.mask == _everyBit
+    ? '_r.\$1.${selector.dart}(_r.\$2) == ${c.value}'
+    : '(_r.\$1.${selector.dart}(_r.\$2) & ${c.mask}) == ${c.value}';
+
 String _rowSizeExpr(_Table t) => 'static const int rowSize = ${t.rowSize};';
 
 String _refDoc(_Field f, List<_Table> tables, Map<String, _Enum> byType) {
@@ -484,6 +523,8 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
         claim(first);
         claim(count);
         claim('${f.dart}At');
+        final iterable = !_reserved.contains(f.dart);
+        if (iterable) claim(f.dart);
         methods
           ..writeln('  int $first(int i) => ${layout.read(f)};')
           ..writeln('  int $count(int i) => ${layout.read(f, _scalarSize('u32'))};');
@@ -493,6 +534,11 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
           ..writeln('  int get $count => _r.\$1.$count(_r.\$2);')
           ..writeln(
             '  ${referred!.handleName} ${f.dart}At(int i) => _r.\$1.document!.${referred.plural}[$first + i];',
+          )
+          ..write(
+            iterable
+                ? '  Iterable<${referred.handleName}> get ${f.dart} => Iterable.generate($count, ${f.dart}At);\n'
+                : '',
           );
         setters
           ..writeln('  void set${f.upper}First(int i, int value) => ${layout.write(f, 'value')};')
@@ -575,6 +621,12 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
                 ? '  ${e.dart} get ${f.dart} => ${e.dart}($at);'
                 : '  ${e.dart}${e.isOpen ? '?' : ''} get ${f.dart} => ${e.dart}.of($at${f.type.startsWith('i') ? ' & ${_bitsMask(f)}' : ''});',
           );
+        } else if (f.selector != null && f.cases.isNotEmpty && f.cases.every((c) => c.type == 'code')) {
+          final sel = t.fields.firstWhere((h) => h.name == f.selector);
+          final holds = [
+            for (final c in f.cases) _holds(sel, c),
+          ].join(' || ');
+          handle.writeln('  $dartType? get ${f.dart} => $holds ? $at : null;');
         } else {
           handle.writeln('  $dartType get ${f.dart} => $at;');
         }
@@ -588,6 +640,50 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
         }
         setters.writeln('  void set${f.upper}(int i, $dartType value) => ${layout.write(f, 'value')};');
         generic.writeln('      $i => ${f.dart}(i),');
+    }
+  }
+  for (var i = 0; i < t.fields.length; i++) {
+    final f = t.fields[i];
+    if (f.selector == null || f.cases.isEmpty || f.cases.every((c) => c.type == 'code')) continue;
+    if (_unselected.contains('${t.base}.${f.name}')) continue;
+    final sel = t.fields.firstWhere((h) => h.name == f.selector);
+    final selEnum = sel.values == null ? null : byType[sel.values];
+    final byTable = <int, int>{};
+    for (final c in f.cases) {
+      if (c.refers < tables.length) byTable[c.refers] = (byTable[c.refers] ?? 0) + 1;
+    }
+    for (final (k, c) in f.cases.indexed) {
+      final tag = selEnum?.values.indexWhere((v) => v.value == c.value);
+      final byRow = c.type == 'row' || c.type == 'rows' || c.type == 'code';
+      final suffix = byRow && c.refers < tables.length && byTable[c.refers] == 1
+          ? _pascal(tables[c.refers].base)
+          : tag != null && tag >= 0
+          ? _pascal(selEnum!.dartNames[tag])
+          : '$k';
+      final name = suffix == f.upper ? '${f.dart}OrNull' : '${f.dart}$suffix';
+      claim(name);
+      final holds = _holds(sel, c);
+      final raw = '_r.\$1.${f.dart}(_r.\$2)';
+      final referred = c.refers < tables.length ? tables[c.refers] : null;
+      switch (c.type) {
+        case 'row' when referred != null && !referred.catalogue:
+          handle
+            ..writeln('  ${referred.handleName}? get $name {')
+            ..writeln('    if (!($holds)) return null;')
+            ..writeln('    final at = $raw;')
+            ..writeln('    return at == lwNone ? null : _r.\$1.document!.${referred.plural}[at];')
+            ..writeln('  }');
+        case 'rows':
+          handle.writeln('  (int, int)? get $name => $holds ? ($raw, _r.\$1.${t.fields[i + 1].dart}(_r.\$2)) : null;');
+        case 'span' || 'text':
+          handle.writeln(
+            f.type == 'span' || f.type == 'text'
+                ? '  LwSpan? get $name => $holds ? $raw : null;'
+                : '  LwSpan? get $name => $holds ? LwSpan.of($raw, _r.\$1.${t.fields[i + 1].dart}(_r.\$2)) : null;',
+          );
+        default:
+          handle.writeln('  int? get $name => $holds ? $raw : null;');
+      }
     }
   }
   out
@@ -613,6 +709,7 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
     ..writeln('  @override')
     ..writeln("  List<String> get fieldNames => const [${t.fields.map((f) => "'${f.name}'").join(', ')}];")
     ..writeln('  ${t.handleName} operator [](int i) => ${t.handleName}._((this, i));')
+    ..writeln('  Iterable<${t.handleName}> get rows => Iterable.generate(length, (i) => this[i]);')
     ..write(methods)
     ..writeln('  @override')
     ..writeln('  Object? field(int i, int f) => switch (f) {')

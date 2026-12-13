@@ -375,22 +375,10 @@ final class DiagramScene {
 
 int? _color(int value) => value == lwNone ? null : value;
 
-const int _byteBits = 8;
 const int _typedefLimit = 16;
-const int _byteMask = 0xff;
-
-String sceneShortText(int packed) {
-  final codes = <int>[];
-  for (var v = packed; v != 0; v >>= _byteBits) {
-    codes.add(v & _byteMask);
-  }
-  return String.fromCharCodes(codes.reversed);
-}
 
 String sceneText(String label, int shortText) {
-  final text = label.isEmpty && shortText != 0
-      ? sceneShortText(shortText)
-      : label;
+  final text = label.isEmpty && shortText != 0 ? lwShortText(shortText) : label;
   return text.contains('\r')
       ? text.replaceAll('\r\n', '\n').replaceAll('\r', '\n')
       : text;
@@ -407,17 +395,17 @@ final class _SceneBuilder {
 
   DiagramScene build() {
     final rows = doc.objects;
-    final labelOf = <int, SceneLabel>{};
     final labels = doc.labels;
-    for (var l = 0; l < labels.length; l++) {
-      final o = labels.object(l);
-      if (!_inside(o)) continue;
-      final font = labels.font(l);
-      labelOf[o] = SceneLabel(
-        flags: LwLabelFlags(labels.flags(l)),
+    SceneLabel? labelOf(int o) {
+      final (:first, :count) = labels.rowsBy('object', o);
+      if (count == 0) return null;
+      final font = labels.font(first);
+      return SceneLabel(
+        flags: LwLabelFlags(labels.flags(first)),
         cellHeight: font == lwNone ? null : doc.fonts.resolvedSize(font),
       );
     }
+
     final draws = doc.draws;
     final drawOf = <int, (Rect, LwDrawFlags)>{};
     final order = <int>[];
@@ -482,13 +470,12 @@ final class _SceneBuilder {
     final indicatorOf = <int, bool>{};
     final nodes = doc.nodes;
     final controls = doc.controls;
-    final nodeOf = <int, SceneNode>{};
-    for (var n = 0; n < nodes.length; n++) {
-      final o = nodes.object(n);
-      if (!_inside(o)) continue;
+    SceneNode? nodeOf(int o) {
+      final (first: n, :count) = nodes.rowsBy('object', o);
+      if (count == 0) return null;
       final kind = LwNodeKind.of(nodes.kind(n));
       final what = nodes.what(n);
-      nodeOf[o] = SceneNode(
+      return SceneNode(
         kind: kind,
         what: what,
         variant: nodes.variant(n),
@@ -500,6 +487,7 @@ final class _SceneBuilder {
             : null,
       );
     }
+
     for (var n = 0; n < nodes.length; n++) {
       if (LwNodeKind.of(nodes.kind(n)) != LwNodeKind.panelTerminal) continue;
       final c = nodes.what(n);
@@ -532,13 +520,13 @@ final class _SceneBuilder {
       for (var o = root; o < end; o++)
         _object(
           o,
-          labelOf[o],
+          labelOf(o),
           drawOf[o],
           structureOf[o],
           frameObjects.contains(o) && !structureOf.containsKey(o),
           constantOf[o],
           indicatorOf[o],
-          nodeOf[o],
+          nodeOf(o),
           terminalRectOf[o],
         ),
     ];
@@ -869,7 +857,7 @@ final class _SceneBuilder {
       integer: constants.integer(c),
       number: constants.number(c),
       text: doc.text(constants.text(c)),
-      format: format == 0 ? null : sceneShortText(format),
+      format: format == 0 ? null : lwShortText(format),
       firstShown: constants.firstShown(c),
       elements: [
         for (var e = first; e < first + constants.elementsCount(c); e++)
