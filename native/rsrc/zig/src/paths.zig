@@ -2,13 +2,9 @@ const std = @import("std");
 const rows = @import("rows.zig");
 const be16 = rows.be16;
 const doc_file = @import("doc.zig");
-const types = @import("types.zig");
-const declared = @import("declared.zig");
 const links = @import("links.zig");
 const Doc = doc_file.Doc;
-const Table = rows.Table;
 const gpa = doc_file.gpa;
-const none = rows.none;
 
 pub const Base = enum(u32) { absolute, relative, not_a_path, unc, other };
 
@@ -19,10 +15,6 @@ const body = struct {
 };
 
 const vi_lib_prefix = "<vilib>";
-
-const tags = struct {
-    const conp = rows.fourcc("CONP");
-};
 
 fn baseOf(raw: u16) Base {
     return if (raw < @backingInt(Base.other)) @fromBackingInt(raw) else .other;
@@ -76,52 +68,4 @@ pub fn build(doc: *const Doc, texts: *std.ArrayList(rows.Text)) error{OutOfMemor
         }
     }
     return out.toOwnedSlice(gpa);
-}
-
-fn paneType(doc: *const Doc) ?struct { row: u32, pool: rows.TypePool } {
-    const pools = doc.get(.type_pool);
-    const words = doc.get(.word);
-    for (doc.get(.section)) |s| {
-        if (s.tag != tags.conp or s.body_table != Table.type_ref.id()) continue;
-        const ref = doc.get(.type_ref)[s.body];
-        switch (@as(declared.TypeRefForm, @fromBackingInt(ref.form))) {
-            .index => {
-                for (pools) |p| {
-                    if (p.grammar != @backingInt(types.Grammar.pool)) continue;
-                    if (ref.index < 1 or ref.index > p.top_count) return null;
-                    return .{ .row = p.types_first + words[p.top_first + ref.index - 1].value, .pool = p };
-                }
-                return null;
-            },
-            .pool => {
-                if (ref.pool == none) return null;
-                const p = pools[ref.pool];
-                if (p.top_count == 0) return null;
-                return .{ .row = p.types_first + words[p.top_first].value, .pool = p };
-            },
-            else => return null,
-        }
-    }
-    return null;
-}
-
-pub fn paneSlots(doc: *const Doc, controls: []const rows.Control) error{OutOfMemory}![]rows.PaneSlot {
-    const all = doc.get(.type);
-    const words = doc.get(.word);
-    const pane = paneType(doc) orelse return gpa.alloc(rows.PaneSlot, 0);
-    if (pane.row >= all.len or all[pane.row].shape != @backingInt(types.Shape.function)) return gpa.alloc(rows.PaneSlot, 0);
-    const f = all[pane.row];
-    const out = try gpa.alloc(rows.PaneSlot, f.words_count);
-    for (out, words[f.words_first..][0..f.words_count], 0..) |*slot, w, i| {
-        slot.* = .{ .type = none, .control = none };
-        if (w.value < pane.pool.types_count) {
-            const row = pane.pool.types_first + w.value;
-            if (all[row].code != @backingInt(types.Code.void_type)) slot.type = row;
-        }
-        for (controls, 0..) |ctl, k| if (ctl.pane_terminal == i) {
-            slot.control = @intCast(k);
-            break;
-        };
-    }
-    return out;
 }

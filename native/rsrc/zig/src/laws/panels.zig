@@ -4,6 +4,7 @@ const Ctx = law.Ctx;
 const c = law.c;
 
 const code_void = 0;
+const kind_library = law.fourcc("LVAR");
 const text_label = 0x000a;
 
 fn controlsOnPanels(ctx: *Ctx) void {
@@ -19,6 +20,11 @@ fn controlsOnPanels(ctx: *Ctx) void {
     for (p, 0..) |s, i| {
         if (s.control != .none and !s.control.at(controls).pane_terminal.is(i)) ctx.fail(.pane_slot, i, "control {d} is at pane slot {d}", .{ s.control, s.control.at(controls).pane_terminal });
     }
+}
+
+fn containersPaneless(ctx: *Ctx) void {
+    const slots = ctx.rows(.pane_slot);
+    if (ctx.rows(.file)[0].kind == kind_library and slots.len != 0) ctx.fail(.pane_slot, 0, "a library holds {d} pane slots", .{slots.len});
 }
 
 fn controlsDisplayed(ctx: *Ctx) void {
@@ -132,9 +138,10 @@ pub const laws = [_]law.Law{
     .{ .name = "pane_layout_precedes_members", .statement = "the bounds and the origin (attribute 0xd0) of a panel pane come before its member list (0x14e)", .needs = &.{ .object, .record, .heap }, .check = paneLayoutPrecedesMembers },
     .{ .name = "diagram_pane_members_inside", .statement = "nothing under a bounded member of the member list (0x14e) of a diagram pane, decorations (class 0x9) aside, that does not lie inside its pane is drawn", .needs = &.{ .object, .record, .heap, .draw }, .check = diagramPaneMembersInside },
     .{ .name = "controls_on_panels", .statement = "every control and its display are panel objects, and a control and its pane slot name each other", .needs = &.{ .control, .object, .pane_slot }, .check = controlsOnPanels },
+    .{ .name = "containers_paneless", .statement = "a library container (kind LVAR) has no pane slots", .needs = &.{ .file, .pane_slot }, .check = containersPaneless },
     .{ .name = "controls_displayed", .statement = "every control whose data object has a bounded control or container child has a display", .needs = &.{ .control, .object }, .check = controlsDisplayed },
     .{ .name = "hidden_labels_undrawn", .statement = "no draw row draws a label flagged hidden, and only text labels are", .needs = &.{ .draw, .object, .label }, .check = hiddenLabelsUndrawn },
-    .{ .name = "pane_slots_bound", .statement = "every connector pane slot of a non-void type is wired to a control", .expect = .{ .documents = 111, .violations = 491, .reason = "connector pane slots of a non-void type that the library binds to no control" }, .needs = &.{ .pane_slot, .type }, .check = paneSlotsBound },
+    .{ .name = "pane_slots_bound", .statement = "every connector pane slot of a non-void type is wired to a control", .expect = .{ .documents = 94, .violations = 393, .reason = "connector pane slots of a non-void type that the library binds to no control" }, .needs = &.{ .pane_slot, .type }, .check = paneSlotsBound },
     .{ .name = "pane_slot_types_agree", .statement = "a pane slot and its control have the same type", .expect = .{ .documents = 70, .violations = 333, .reason = "a pane slot and its control name different type rows of the same label; whether the rows describe one type is not yet decided" }, .needs = &.{ .pane_slot, .control }, .check = paneSlotTypesAgree },
     .{ .name = "pane_slot_labels_agree", .statement = "a pane slot's type and its control's type have the same label", .needs = &.{ .pane_slot, .control, .type }, .check = paneSlotLabelsAgree },
 };

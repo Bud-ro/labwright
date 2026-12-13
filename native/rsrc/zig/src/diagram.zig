@@ -242,7 +242,7 @@ fn wireUp(ctx: *const graph.Ctx, x: *const attach.Index, s: *const structures.Ou
     out.graph.blocks[3] = try block(rows.WireEnd, w.ends.items);
     out.graph.blocks[4] = try block(rows.WireSegment, w.segments.items);
     out.graph.blocks[5] = try block(rows.Control, p.rows);
-    const slots = try paths.paneSlots(ctx.doc, p.rows);
+    const slots = try controls.paneSlots(ctx.doc, p.rows);
     defer gpa.free(slots);
     out.graph.blocks[8] = try block(rows.PaneSlot, slots);
 }

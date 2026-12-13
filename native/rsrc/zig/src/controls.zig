@@ -14,6 +14,7 @@ const tags = struct {
     const cpmp = rows.fourcc("CPMp");
     const fptd = rows.fourcc("FPTD");
     const vctp = rows.fourcc("VCTP");
+    const library = rows.fourcc("LVAR");
 };
 
 const ddo_ref = 0x053;
@@ -98,6 +99,28 @@ fn typeRef(doc: *const doc_file.Doc, tag: u32) ?Resolved {
     }
 }
 
+fn paneType(doc: *const doc_file.Doc) ?Resolved {
+    if (doc.get(.file)[0].kind == tags.library) return null;
+    const pane = typeRef(doc, tags.conp) orelse return null;
+    return if (doc.get(.type)[pane.type].shape == @backingInt(types.Shape.function)) pane else null;
+}
+
+pub fn paneSlots(doc: *const doc_file.Doc, controls: []const rows.Control) error{OutOfMemory}![]rows.PaneSlot {
+    const pane = paneType(doc) orelse return gpa.alloc(rows.PaneSlot, 0);
+    const all = doc.get(.type);
+    const f = all[pane.type];
+    const out = try gpa.alloc(rows.PaneSlot, f.words_count);
+    for (out, doc.get(.word)[f.words_first..][0..f.words_count], 0..) |*slot, w, i| {
+        const row = pane.pool.at(w.value);
+        slot.* = .{ .type = if (row != none and all[row].code != @backingInt(types.Code.void_type)) row else none, .control = none };
+        for (controls, 0..) |ctl, k| if (ctl.pane_terminal == i) {
+            slot.control = @intCast(k);
+            break;
+        };
+    }
+    return out;
+}
+
 fn panelItems(doc: *const doc_file.Doc) ?struct { members: []const rows.Word, pool: PoolView, inline_pool: bool } {
     const ref = typeRef(doc, tags.fptd) orelse return null;
     const all = doc.get(.type);
@@ -127,11 +150,8 @@ fn typeName(c: *const Ctx, type_row: u32) ?[]const u8 {
 
 fn paneTerminals(c: *const Ctx, controls: []const u32, out: []u32) error{OutOfMemory}!void {
     const doc = c.doc;
-    const pane = typeRef(doc, tags.conp) orelse return;
-    const all = doc.get(.type);
-    const function = all[pane.type];
-    if (function.shape != @backingInt(types.Shape.function)) return;
-    const count = function.words_count;
+    const pane = paneType(doc) orelse return;
+    const count = doc.get(.type)[pane.type].words_count;
     if (firstSection(doc, tags.cpmp)) |s| {
         if (s.body_table != Table.number_block.id()) return;
         const map = doc.get(.number_block)[s.body];

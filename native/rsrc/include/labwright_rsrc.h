@@ -2291,7 +2291,7 @@ typedef struct lw_type_member {
   lw_type_row type;         /* LW_NONE when the index the file holds names no type */
 } lw_type_member;
 
-/* One terminal of the connector pane, in pane order. */
+/* One terminal of the connector pane, in pane order. A library (kind LVAR) has none. */
 typedef struct lw_pane_slot {
   lw_type_row type;         /* LW_NONE when the slot is unused */
   lw_control_row control;   /* the control wired to it, or LW_NONE */

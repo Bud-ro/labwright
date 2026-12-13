@@ -71,7 +71,7 @@ pub const pins = [_]Pin{
     .{ .table = "link_path", .rows = 146479, .hash = 0x03275968d55f6c0f },
     .{ .table = "type_view", .rows = 777070, .hash = 0x53768bc39a00b9a5 },
     .{ .table = "type_member", .rows = 1552458, .hash = 0xfb4e0f1aee1ea450 },
-    .{ .table = "pane_slot", .rows = 121925, .hash = 0x6f5f26771e7200f9 },
+    .{ .table = "pane_slot", .rows = 121644, .hash = 0xa1fb34df61409f5e },
     .{ .table = "summary", .rows = 10217, .hash = 0x37e5ff58110a9981 },
     .{ .table = "utf8_text", .rows = 4914, .hash = 0x32f89c397a4344fb },
     .{ .table = "coverage", .rows = 392511, .hash = 0x083aed57328cd4a5 },
