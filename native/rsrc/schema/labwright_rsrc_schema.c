@@ -301,7 +301,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_terminal, wire, 0, "the wire attached to it, or LW_NONE") \
   P(lw_terminal, stands_for, 0, "the object its dcoRef names, or LW_NONE") \
   P(lw_terminal, type, 0, "its type, or LW_NONE") \
-  E(lw_terminal, direction, LW_U8, 0, LW_NO_TABLE, "lw_direction") \
+  E(lw_terminal, direction, LW_U8, 0, LW_NO_TABLE, "lw_direction: a sink by its objFlags or an indicator; a source for a control, a constant, or bit 0x1 of part_flags; a sink when part_flags is not 0; a source when the one end of its wire not a sink; else unknown") \
   E(lw_terminal, role, LW_U8, 0, LW_NO_TABLE, "lw_terminal_role") \
   E(lw_terminal, flags, LW_U8, 0, LW_NO_TABLE, "lw_terminal_flags") \
   F(lw_terminal, reserved, LW_U8, 0, LW_NO_TABLE, "zero") \
@@ -338,7 +338,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   N(lw_wire, net_reserved[1], "net_reserved1", LW_U8, 0, LW_NO_TABLE, "zero") \
   N(lw_wire, net_reserved[2], "net_reserved2", LW_U8, 0, LW_NO_TABLE, "zero") \
   E(lw_wire, net_flags, LW_U32, 0, LW_NO_TABLE, "lw_net_flags") \
-  P(lw_wire, source, 0, "the end that drives it, or LW_NONE") \
+  P(lw_wire, source, 0, "the end that drives it: its one end not a sink, else its one source end; LW_NONE when neither") \
   R(lw_wire, ends, "its ends in record order") \
   R(lw_wire, segments, "its straight runs")
 
@@ -1444,7 +1444,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_draw_part, LW_PART_TEXT, "a label's or caption's text. A diagram label with no text of its own under a constant (an ancestor with a row of LW_T_CONSTANT) shows the nearest such constant's value")
     VALUE(lw_draw_part, LW_PART_ARROW, "the arrow from a label to what it is attached to")
     VALUE(lw_draw_part, LW_PART_STRIP, "the strip of a case selector, without its text")
-    BIT(lw_object_flags, LW_OBJECT_INDICATOR, "a control that shows a value and does not take one")
+    BIT(lw_object_flags, LW_OBJECT_INDICATOR, "a control that shows a value and does not take one; on the part that draws a terminal, observed set where the terminal gives its wire's value")
     BIT(lw_object_flags, LW_OBJECT_LABEL_HIDDEN, "")
     BIT(lw_object_flags, LW_OBJECT_LABEL_NO_BACKING, "")
     BIT(lw_object_flags, LW_OBJECT_INPUT, "a terminal that takes its wire's value")

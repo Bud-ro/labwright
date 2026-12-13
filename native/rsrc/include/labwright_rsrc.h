@@ -1719,7 +1719,10 @@ typedef enum lw_heap_kind : uint8_t {
 /* Bits of lw_object.flags and lw_terminal.part_flags whose meaning is known. A bit means what
  * its name says only on the kind of object the name speaks of. */
 typedef enum lw_object_flags : uint32_t {
-  LW_OBJECT_INDICATOR = 0x1,              /* a control that shows a value and does not take one */
+  LW_OBJECT_INDICATOR = 0x1,              /* a control that shows a value and does not take one. In the
+                                             part that draws a terminal (lw_terminal.part_flags): observed set
+                                             where the terminal gives its wire's value, as on the terminals
+                                             named "error out", and clear where it takes it */
   LW_OBJECT_LABEL_HIDDEN = 0x8,
   LW_OBJECT_LABEL_NO_BACKING = 0x800,
   LW_OBJECT_INPUT = 0x4000,               /* a terminal that takes its wire's value */
@@ -1896,7 +1899,12 @@ typedef struct lw_terminal {
   lw_wire_row wire;         /* the wire attached to it, or LW_NONE */
   lw_object_row stands_for; /* the object its dcoRef names, or LW_NONE */
   lw_type_row type;         /* its type, or LW_NONE */
-  lw_direction direction;   /* whether it produces or consumes the wire's value */
+  lw_direction direction;   /* whether it produces or consumes the wire's value: a sink when its objFlags say
+                               (LW_OBJECT_SINK, LW_OBJECT_INPUT) or it stands for an indicator; else a source
+                               when it stands for a control, is a constant's or has bit LW_OBJECT_INDICATOR of
+                               part_flags; else a sink when part_flags is not 0; else a source when it is the
+                               one end of its wire that is not a sink; else LW_DIRECTION_UNKNOWN. The reading
+                               of part_flags is what the corpus shows, not what the file states */
   lw_terminal_role role;
   lw_terminal_flags flags;
   uint8_t reserved;
@@ -1959,7 +1967,8 @@ typedef struct lw_wire {
                                lw_object.carries of the terminal that drives it; 0 when unknown */
   uint8_t net_reserved[3];
   lw_net_flags net_flags;
-  lw_wire_end_row source;   /* the wire end that drives it, or LW_NONE */
+  lw_wire_end_row source;   /* the wire end that drives it: its one end that is not a sink, else its one end
+                               that is a source; LW_NONE when it has neither */
   lw_wire_end_row ends_first;
   uint32_t ends_count;
   lw_wire_segment_row segments_first;

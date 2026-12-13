@@ -637,7 +637,7 @@ const in_place_node_terminal = 0x163;
 const in_place_left = 0x10000;
 const in_place_array_bits = 0x800000;
 const type_desc_index = 0x13a;
-const part_flags = 0x10000;
+const part_flags = 0x10001;
 const signal_cluster = 0x350;
 
 fn terminalByOid(ts: []const rows.Terminal, objects: []const rows.Object, oid: u32) u32 {

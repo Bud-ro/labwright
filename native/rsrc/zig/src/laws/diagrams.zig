@@ -319,6 +319,25 @@ fn terminalRoles(ctx: *Ctx) void {
     for (ctx.rows(.terminal)) |t| ctx.count(t.role, 1);
 }
 
+fn terminalDirections(ctx: *Ctx) void {
+    for (ctx.rows(.terminal)) |t| ctx.count(t.direction, 1);
+}
+
+fn sourcesOfWires(ctx: *Ctx) void {
+    const terminals = ctx.rows(.terminal);
+    const ends = ctx.rows(.wire_end);
+    for (ctx.rows(.wire), 0..) |w, i| {
+        var sources: u32 = 0;
+        for (w.ends.of(ends)) |e| {
+            const t = e.terminal.get(terminals) orelse continue;
+            sources += @intFromBool(t.direction == .source);
+        }
+        const source = w.source.get(ends);
+        if (sources > 1 or (source == null) != (sources == 0)) ctx.fail(.wire, i, "{d} source ends, source end {?d}", .{ sources, w.source.index() });
+        if (source) |e| if (e.terminal.get(terminals)) |t| if (t.direction != .source) ctx.fail(.wire, i, "its source end is not a source", .{});
+    }
+}
+
 fn constantKinds(ctx: *Ctx) void {
     for (ctx.rows(.constant)) |k| ctx.count(k.kind, 1);
 }
@@ -773,6 +792,12 @@ pub const laws = [_]law.Law{
         .{ .key = "structure_in_place", .count = 960 },
         .{ .key = "structure_math_script", .count = 1 },
     } },
+    .{ .name = "terminal_directions", .statement = "the number of terminals of each direction equals the pinned table", .needs = &.{.terminal}, .check = terminalDirections, .key = .enumeration, .key_enum = "lw_direction", .pins = &.{
+        .{ .key = "direction_unknown", .count = 478160 },
+        .{ .key = "source", .count = 574208 },
+        .{ .key = "sink", .count = 607008 },
+    } },
+    .{ .name = "wire_sources_are_sources", .statement = "a wire has at most one end whose terminal is a source, and its source is that end; an end with no terminal is a source only when it is the one end that is not a sink", .needs = &.{ .wire, .wire_end, .terminal }, .check = sourcesOfWires },
     .{ .name = "terminal_roles", .statement = "the number of terminals of each role equals the pinned table", .needs = &.{.terminal}, .check = terminalRoles, .key = .enumeration, .key_enum = "lw_terminal_role", .pins = &.{
         .{ .key = "terminal_plain", .count = 1091193 },
         .{ .key = "terminal_tunnel", .count = 437255 },

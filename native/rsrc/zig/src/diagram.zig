@@ -197,16 +197,23 @@ fn wireUp(ctx: *const graph.Ctx, x: *const attach.Index, s: *const structures.Ou
         if (e.terminal != none and n.terminals.items[e.terminal].wire == none) n.terminals.items[e.terminal].wire = e.wire;
     }
     for (w.wires.items) |*wire| {
-        var source: u32 = none;
-        var sources: u32 = 0;
-        for (w.ends.items[wire.ends_first..][0..wire.ends_count], 0..) |e, i| {
+        var open: [2]u32 = .{ none, none };
+        var opens: [2]u32 = .{ 0, 0 };
+        for (w.ends.items[wire.ends_first..][0..wire.ends_count], wire.ends_first..) |e, i| {
             if (e.object == none) continue;
-            if (!nodes.isSink(ctx, e.object)) {
-                sources += 1;
-                source = wire.ends_first + @as(u32, @intCast(i));
-            }
+            const d: nodes.Direction = if (e.terminal != none) @fromBackingInt(n.terminals.items[e.terminal].direction) else nodes.directionOf(ctx, e.object, false);
+            if (d == .sink) continue;
+            const known = @intFromBool(d == .source);
+            opens[0] += 1;
+            open[0] = @intCast(i);
+            opens[1] += known;
+            if (known == 1) open[1] = @intCast(i);
         }
-        if (sources == 1) wire.source = source;
+        const pick: ?u32 = if (opens[0] == 1) open[0] else if (opens[1] == 1) open[1] else null;
+        const at = pick orelse continue;
+        wire.source = at;
+        const t = w.ends.items[at].terminal;
+        if (t != none) n.terminals.items[t].direction = @backingInt(nodes.Direction.source);
     }
     const tv = carrier.Types.of(ctx);
     for (w.wires.items) |*wire| {

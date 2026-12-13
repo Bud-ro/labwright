@@ -143,6 +143,7 @@ pub const flag = struct {
     pub const sink = 0x8000;
     pub const input = 0x4000;
     pub const indicator = 0x1;
+    pub const part_gives = 0x1;
     pub const glyph_hidden = 0x800000;
     pub const tunnel_centre_dot = 0x300000;
     pub const tunnel_hollow = 0x1000000;

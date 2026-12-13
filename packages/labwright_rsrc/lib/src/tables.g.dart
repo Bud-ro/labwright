@@ -1323,7 +1323,7 @@ enum LwDrawPart {
 
 /// The values of `lw_object_flags`.
 extension type const LwObjectFlags(int bits) {
-  /// A control that shows a value and does not take one.
+  /// A control that shows a value and does not take one; on the part that draws a terminal, observed set where the terminal gives its wire's value.
   static const indicator = LwObjectFlags(1);
   static const labelHidden = LwObjectFlags(8);
   static const labelNoBacking = LwObjectFlags(2048);
@@ -11490,7 +11490,7 @@ extension type const LwTerminal._((LwTerminalRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.types[at];
   }
 
-  /// Values: [LwDirection].
+  /// A sink by its objFlags or an indicator; a source for a control, a constant, or bit 0x1 of part_flags; a sink when part_flags is not 0; a source when the one end of its wire not a sink; else unknown. Values: [LwDirection].
   LwDirection get direction => LwDirection.of(_r.$1.direction(_r.$2));
 
   /// Values: [LwTerminalRole].
@@ -11723,7 +11723,7 @@ extension type const LwWire._((LwWireRows, int) _r) {
   /// Values: [LwNetFlags].
   LwNetFlags get netFlags => LwNetFlags(_r.$1.netFlags(_r.$2));
 
-  /// The end that drives it, or LW_NONE. Rows of [LwWireEndRows].
+  /// The end that drives it: its one end not a sink, else its one source end; LW_NONE when neither. Rows of [LwWireEndRows].
   int get source => _r.$1.source(_r.$2);
   LwWireEnd? get sourceRow {
     final at = _r.$1.source(_r.$2);
