@@ -1764,10 +1764,14 @@ typedef struct lw_object {
                              first that records none. So placed, 97.7% of the members of the 23,941 cluster
                              panes of the corpus's VI and control files lie inside their pane, and all
                              members in 95.6% of those panes; the placement of the others is not yet
-                             decoded. On a diagram, in a pane, the numeric, boolean, enum or ring, path and
-                             string controls whose nearest bounded ancestor is the pane are moved together,
-                             with what they hold, so that the least of their tops and the least of their
-                             lefts are the pane's; the pane's other objects are not moved. In files saved
+                             decoded. On a diagram, the bounded objects of a pane's member list (list
+                             0x14e) but its decorations (class 0x9) are moved together, with what they hold,
+                             so that the least of their tops and the least of their lefts are the pane's;
+                             decorations are not moved. So placed, 99.8% of those members lie inside their
+                             pane, but for panes of 32 by 32 or 16 by 10, in which 11% do: these are seen
+                             to be panes of clusters shown as icons, and the flag that says so is not yet
+                             decoded. Nothing under a member that lies outside its diagram pane has an
+                             lw_draw row. In files saved
                              before LabVIEW 8.6, a diagram structure's children share its space: its bounds
                              are not added to theirs. Document bounds (opcode 0x5f) are not applied */
   uint16_t has_bounds;

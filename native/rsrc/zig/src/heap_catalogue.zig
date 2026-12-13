@@ -444,6 +444,7 @@ pub const attribute_entries = [_]pool.Entry(rows.Attribute){
 };
 
 pub const bd = struct {
+    pub const chrome = 0x9;
     pub const text_label = 0xa;
     pub const pane = 0x11c;
     pub const frame = 0x1b;
@@ -451,11 +452,6 @@ pub const bd = struct {
     pub const sequence_frame = 0x121;
     pub const terminal_holder = 0x15;
     pub const connector_terminal = 0x68;
-    pub const numeric = 0x50;
-    pub const boolean = 0x4f;
-    pub const enum_ring = 0x57;
-    pub const path = 0x5b;
-    pub const string = 0x51;
 };
 
 pub const fp = struct {

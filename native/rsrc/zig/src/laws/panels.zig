@@ -117,11 +117,52 @@ fn clusterPaneMembersInside(ctx: *Ctx) void {
     }
 }
 
+const decoration_class = 0x9;
+const icon_panes = [_][2]i32{ .{ 32, 32 }, .{ 16, 10 } };
+
+fn diagramPaneMembersInside(ctx: *Ctx) void {
+    const objects = ctx.rows(.object);
+    const records = ctx.heapRecords();
+    const drawn = ctx.worker.gpa.alloc(bool, objects.len) catch law.oom();
+    defer ctx.worker.gpa.free(drawn);
+    @memset(drawn, false);
+    for (ctx.rows(.draw)) |d| if (d.object != .none) {
+        drawn[law.num(d.object)] = true;
+    };
+    for (objects, 0..) |p, i| {
+        if (p.heap != .diagram or p.class_code != pane_class or !p.has_bounds.set) continue;
+        var icon = false;
+        for (icon_panes) |size| icon = icon or (p.right - p.left == size[0] and p.bottom - p.top == size[1]);
+        var it = law.ownRecords(records, p);
+        var list_end: u32 = 0;
+        while (it.next()) |k| {
+            const r = records[k];
+            if (r.shape == .list and r.id == pane_members) list_end = r.end;
+            if (r.shape != .object or k >= list_end) continue;
+            const m = for (objects[i + 1 .. p.end], i + 1..) |o, row| {
+                if (o.record.is(k)) break row;
+            } else continue;
+            const b = objects[m];
+            if (!b.has_bounds.set or b.class_code == decoration_class) continue;
+            const inside = b.left >= p.left and b.top >= p.top and b.right <= p.right and b.bottom <= p.bottom;
+            ctx.count(@as(u64, @intFromBool(inside)) + if (icon) @as(u64, 2) else 0, 1);
+            if (inside) continue;
+            for (drawn[m..b.end], m..) |x, row| if (x) ctx.fail(.object, row, "drawn, under member {d} that lies outside its diagram pane {d}", .{ m, i });
+        }
+    }
+}
+
 pub const laws = [_]law.Law{
     .{ .name = "pane_layout_precedes_members", .statement = "the bounds and the origin (attribute 0xd0) of a panel pane come before its member list (0x14e)", .needs = &.{ .object, .record, .heap }, .check = paneLayoutPrecedesMembers },
     .{ .name = "cluster_pane_members_inside", .statement = "the members of the panes of panel clusters that lie inside their pane (1) and those that do not (0) equal the pinned table", .needs = &.{ .object, .record, .heap }, .check = clusterPaneMembersInside, .pins = &.{
         .{ .key = "0", .count = 2684 },
         .{ .key = "1", .count = 94108 },
+    } },
+    .{ .name = "diagram_pane_members_inside", .statement = "the bounded members of the member lists (0x14e) of diagram panes, decorations (class 0x9) aside, that lie inside their pane (1) and those that do not (0), plus 2 in panes of 32 by 32 or 16 by 10, equal the pinned table; nothing under a member that does not is drawn", .needs = &.{ .object, .record, .heap, .draw }, .check = diagramPaneMembersInside, .pins = &.{
+        .{ .key = "0", .count = 38 },
+        .{ .key = "1", .count = 20243 },
+        .{ .key = "2", .count = 5040 },
+        .{ .key = "3", .count = 625 },
     } },
     .{ .name = "controls_on_panels", .statement = "every control and its display are panel objects, and a control and its pane slot name each other", .needs = &.{ .control, .object, .pane_slot }, .check = controlsOnPanels },
     .{ .name = "controls_displayed", .statement = "every control whose data object has a bounded control or container child has a display", .needs = &.{ .control, .object }, .check = controlsDisplayed },

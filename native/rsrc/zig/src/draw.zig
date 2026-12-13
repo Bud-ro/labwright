@@ -166,6 +166,13 @@ fn hiddenFrames(s: *State) error{OutOfMemory}!void {
     }
     for (c.objects, 0..) |obj, ri| {
         if (obj.class_code == class.xnode and c.isDiagram(@intCast(ri))) @memset(s.hidden[ri + 1 .. obj.end], true);
+        if (obj.class_code != class.pane or !c.isDiagram(@intCast(ri))) continue;
+        const box = c.bounds(@intCast(ri)) orelse continue;
+        var it = c.children(@intCast(ri));
+        while (it.next()) |k| {
+            const b = c.bounds(k) orelse continue;
+            if (b.left < box.left or b.top < box.top or b.right > box.right or b.bottom > box.bottom) hideSubtree(s, k);
+        }
     }
 }
 

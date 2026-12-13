@@ -790,7 +790,7 @@ pub const laws = [_]law.Law{
     .{ .name = "wire_ends_owned", .statement = "every wire end names its wire, an object of its oid and a terminal of a node on that object, and a wire's source is one of its ends", .needs = &.{ .wire, .wire_end, .terminal, .object }, .check = wireEndsOwned },
     .{ .name = "wire_segments_placed", .statement = "a wire with no route has no segments and a stubbed wire has some, every segment is horizontal or vertical, and an end's drawn point is a segment of its own wire, which every placed end has", .needs = &.{ .wire, .wire_end, .wire_segment }, .check = wireSegmentsPlaced },
     .{ .name = "constant_bodies_beside_labels", .statement = "an object under a constant whose shown label lies inside its bounds is drawn at a rectangle that with that label spans exactly those bounds; the number of such objects equals the pinned count", .needs = &.{ .object, .label, .draw }, .check = constantBodiesBesideLabels, .key = .hex, .pins = &.{
-        .{ .key = "0x0", .count = 4352 },
+        .{ .key = "0x0", .count = 5350 },
     } },
     .{ .name = "wire_fidelities", .statement = "the number of wires of each route fidelity equals the pinned table", .needs = &.{.wire}, .check = wireFidelities, .key = .enumeration, .key_enum = "lw_route_fidelity", .pins = &.{
         .{ .key = "route_none", .count = 23033 },
@@ -800,8 +800,8 @@ pub const laws = [_]law.Law{
     } },
     .{ .name = "wire_end_placements", .statement = "the number of wire ends of each placement equals the pinned table", .needs = &.{.wire_end}, .check = wireEndPlacements, .key = .enumeration, .key_enum = "lw_end_placement", .pins = &.{
         .{ .key = "end_none", .count = 58061 },
-        .{ .key = "end_route", .count = 768061 },
-        .{ .key = "end_face", .count = 142096 },
+        .{ .key = "end_route", .count = 768022 },
+        .{ .key = "end_face", .count = 142135 },
         .{ .key = "end_centre", .count = 32445 },
         .{ .key = "end_closing", .count = 2645 },
         .{ .key = "end_stub_straight", .count = 8954 },

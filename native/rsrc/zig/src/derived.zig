@@ -53,6 +53,7 @@ const Work = struct {
     abs: [4]i32 = @splat(0),
     local: [4]i16 = @splat(0),
     bounded: bool = false,
+    pane_member: bool = false,
     term_count: u32 = 0,
     type_desc: ?u32 = null,
     dco: ?u32 = null,
@@ -170,7 +171,7 @@ const Builder = struct {
     }
 
     fn paneMember(b: *const Builder, owner: u32) bool {
-        if (b.kind != .panel or b.objects.items[owner].class_code != cat.fp.pane) return false;
+        if (b.objects.items[owner].class_code != cat.fp.pane) return false;
         const top_scope = b.scopes.getLast();
         return top_scope.object == rows.none and top_scope.id == cat.fp.pane_members;
     }
@@ -253,7 +254,8 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                     const shared = b.shared_structure_space and b.kind == .diagram and o.bounded and classRole(b.kind, b.objects.items[owner].class_code) == .structure;
                     w.origin_top = if (shared) o.base_top else o.origin_top;
                     w.origin_left = if (shared) o.base_left else o.origin_left;
-                    if (b.paneMember(owner)) {
+                    w.pane_member = b.paneMember(owner);
+                    if (w.pane_member and b.kind == .panel) {
                         const nested = b.parentClass(owner) == cat.fp.cluster;
                         w.origin_top +%= o.pane_origin[0] +% if (nested) o.stored_top else 0;
                         w.origin_left +%= o.pane_origin[1] +% if (nested) o.stored_left else 0;
@@ -360,10 +362,6 @@ fn shift(b: *Builder, root: u32, d_top: i32, d_left: i32) void {
     }
 }
 
-fn isControlTerminal(class: u16) bool {
-    return class == cat.bd.numeric or class == cat.bd.boolean or class == cat.bd.enum_ring or class == cat.bd.path or class == cat.bd.string;
-}
-
 fn correct(b: *Builder, first: u32, end: u32) error{OutOfMemory}!void {
     const o = b.objects.items;
     const w = b.work.items;
@@ -393,26 +391,20 @@ fn correct(b: *Builder, first: u32, end: u32) error{OutOfMemory}!void {
         groups.deinit(gpa);
     }
     for (first..end) |r| {
-        if (!w[r].bounded or !isControlTerminal(o[r].class_code)) continue;
-        var p = o[r].parent;
-        const found: ?u32 = while (p != rows.none) : (p = o[p].parent) {
-            if (o[p].class_code == cat.bd.pane) break p;
-            if (isControlTerminal(o[p].class_code) or w[p].bounded) break null;
-        } else null;
-        const at = found orelse continue;
-        const entry = try groups.getOrPut(gpa, at);
+        if (!w[r].bounded or !w[r].pane_member or o[r].class_code == cat.bd.chrome) continue;
+        const entry = try groups.getOrPut(gpa, o[r].parent);
         if (!entry.found_existing) entry.value_ptr.* = .empty;
         try entry.value_ptr.append(gpa, @intCast(r));
     }
-    for (groups.keys(), groups.values()) |p, controls| {
+    for (groups.keys(), groups.values()) |p, members| {
         if (!w[p].bounded) continue;
-        var min_top: i32 = w[controls.items[0]].local[top];
-        var min_left: i32 = w[controls.items[0]].local[left];
-        for (controls.items) |c| {
+        var min_top: i32 = w[members.items[0]].local[top];
+        var min_left: i32 = w[members.items[0]].local[left];
+        for (members.items) |c| {
             min_top = @min(min_top, w[c].local[top]);
             min_left = @min(min_left, w[c].local[left]);
         }
-        for (controls.items) |c| {
+        for (members.items) |c| {
             const d_top = w[p].abs[top] +% w[c].local[top] -% min_top -% w[c].abs[top];
             const d_left = w[p].abs[left] +% w[c].local[left] -% min_left -% w[c].abs[left];
             shift(b, c, d_top, d_left);
