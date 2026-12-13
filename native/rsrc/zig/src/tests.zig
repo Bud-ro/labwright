@@ -264,6 +264,16 @@ test "a compressed section is written inflated, and stored again as a stream tha
     const inflated2 = try emitted(d2, .inflated);
     defer gpa.free(inflated2);
     try testing.expectEqualSlices(u8, plain, inflated2);
+    var e: *@import("edit.zig").Edit = undefined;
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(d, &e));
+    var sections = try gpa.dupe(rows.Section, d.get(.section));
+    defer gpa.free(sections);
+    sections[0].compressed = 2;
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.section.id(), sections.ptr, @intCast(sections.len)));
+    var edited: *Doc = undefined;
+    var refusal: rows.Refusal = undefined;
+    try testing.expectEqual(rows.Status.invalid_edit, abi.lw_edit_commit(e, &edited, &refusal));
+    try testing.expectEqual(rules.Rule.boolean.id(), refusal.rule);
 }
 
 test "the container's departures from its rules are deviations and are written back" {

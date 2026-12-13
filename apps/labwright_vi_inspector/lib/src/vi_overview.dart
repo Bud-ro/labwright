@@ -58,7 +58,7 @@ class ViOverview {
       byTag[tag] = (
         count: before.count + 1,
         bytes: before.bytes + doc.bodyLength(s),
-        compressed: before.compressed || doc.sections.compressed(s) != 0,
+        compressed: before.compressed || doc.sections.compressed(s),
       );
       if (doc.sections.bodyTable(s) == LwTable.files) {
         final inner = doc.open(s);
@@ -90,7 +90,7 @@ class ViOverview {
           (n) => n + 1,
           ifAbsent: () => 1,
         );
-        if (doc.types.hasLabel(t) != 0) named++;
+        if (doc.types.hasLabel(t)) named++;
       }
     }
     final versions = doc.versions;

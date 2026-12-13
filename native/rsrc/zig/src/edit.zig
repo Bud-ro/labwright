@@ -162,6 +162,11 @@ fn generic(doc: *const Doc) ?Refusal {
                         break :blk if (at + len > pool_len) .span_range else null;
                     },
                     .table, .table_id => if (read(u16, row, f.offset) >= Table.count) .table_code else null,
+                    .boolean => if (switch (f.size) {
+                        1 => row[f.offset],
+                        2 => read(u16, row, f.offset),
+                        else => read(u32, row, f.offset),
+                    } > 1) .boolean else null,
                     else => null,
                 };
                 if (bad) |rule| return .{ .table = t.id(), .field = @intCast(fi), .row = @intCast(r), .rule = rule.id() };
@@ -218,7 +223,6 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
             if (s.name.len > std.math.maxInt(u8)) return refuse(.section, "name", r, .name_order);
             name_seen[s.name_order] = true;
         }
-        if (s.compressed > 1) return refuse(.section, "compressed", r, .section_body);
         switch (Table.of(s.body_table) orelse return refuse(.section, "body_table", r, .section_body)) {
             .heap => {
                 if (s.body >= heap_owned.len or heap_owned[s.body] or heaps_rows[s.body].section != r) return refuse(.section, "body", r, .section_body);
@@ -262,7 +266,7 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
     }
     for (doc.get(.type), 0..) |t, r| {
         if (t.shape != @backingInt(types.shapeOf(t.code))) return refuse(.type, "shape", r, .typed_form);
-        if (t.has_label > 1 or t.flags & types.label_flag != 0) return refuse(.type, "flags", r, .typed_form);
+        if (t.flags & types.label_flag != 0) return refuse(.type, "flags", r, .typed_form);
         if (t.has_label == 0 and t.label.len != 0) return refuse(.type, "label", r, .typed_form);
     }
     for (heap_owned, 0..) |o, r| if (!o) return refuse(.heap, "section", r, .section_body);

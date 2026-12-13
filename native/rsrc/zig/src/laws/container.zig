@@ -130,7 +130,7 @@ fn storedBytesReproduce(ctx: *Ctx) void {
             continue;
         }
         const stored = input[cov.stored_at..][0..cov.stored_len];
-        const same = if (s.compressed != 0) blk: {
+        const same = if (s.compressed.set) blk: {
             if (stored.len < 4 or std.mem.readInt(u32, stored[0..4], .big) != body.len) break :blk false;
             const out = gpa.alloc(u8, body.len) catch law.oom();
             defer gpa.free(out);

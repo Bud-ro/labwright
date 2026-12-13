@@ -276,7 +276,7 @@ class _BlockHexViewState extends State<BlockHexView> {
     final bytes = _bytes;
     final rows = (bytes.length + _bytesPerRow - 1) ~/ _bytesPerRow;
     final tag = doc.sectionTag(widget.section);
-    final compressed = doc.sections.compressed(widget.section) != 0;
+    final compressed = doc.sections.compressed(widget.section);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

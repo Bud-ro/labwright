@@ -1653,41 +1653,44 @@ enum LwRule {
   /// A table field names a table that can hold the row.
   tableCode(14),
 
+  /// Every boolean field holds 0 or 1.
+  boolean(15),
+
   /// LW_T_FILE has exactly one row.
-  fileRow(15),
+  fileRow(16),
 
   /// The sections of one tag are contiguous.
-  blockOrder(16),
+  blockOrder(17),
 
   /// data_order numbers the sections 0 to n-1.
-  dataOrder(17),
+  dataOrder(18),
 
   /// name_order numbers the named sections 0 to n-1, and an unnamed section has an empty name.
-  nameOrder(18),
+  nameOrder(19),
 
   /// Each head row belongs to exactly one section and names it back.
-  sectionBody(19),
+  sectionBody(20),
 
   /// A deviation names a row of its rule's table, with bytes of the rule's size.
-  deviationTarget(20),
+  deviationTarget(21),
 
   /// The heaps, then the c heaps, own consecutive runs of records in section order.
-  heapRecords(21),
+  heapRecords(22),
 
   /// Scopes nest, and only an unclosed scope's record lies open at the end of its heap.
-  recordScope(22),
+  recordScope(23),
 
   /// A record's fields can be written as one record form.
-  recordForm(23),
+  recordForm(24),
 
   /// An item's kind and value fit the list that holds it.
-  itemForm(24),
+  itemForm(25),
 
   /// The rows of a typed section can be written as its body.
-  typedForm(25),
+  typedForm(26),
 
   /// A c heap holds one value per object or reference whose oid tag 0xfd stands bare, and four per number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164.
-  cHeapValues(26);
+  cHeapValues(27);
 
   const LwRule(this.value);
   final int value;
@@ -5937,7 +5940,7 @@ final class LwSectionRows extends LwRows {
   LwSpan name(int i) => LwSpan(_u32[i * 8 + 2] << _wordBits | _u32[i * 8 + 3]);
   int dataOrder(int i) => _u32[i * 8 + 4];
   int nameOrder(int i) => _u32[i * 8 + 5];
-  int compressed(int i) => _u16[i * 16 + 12];
+  bool compressed(int i) => _u16[i * 16 + 12] != 0;
   LwTable? bodyTable(int i) {
     final t = _u16[i * 16 + 13];
     return t < LwTable.values.length ? LwTable.values[t] : null;
@@ -5975,7 +5978,7 @@ extension type const LwSection._((LwSectionRows, int) _r) {
   int get nameOrder => _r.$1.nameOrder(_r.$2);
 
   /// 1 when stored as a big-endian u32, the inflated length, and a zlib stream.
-  int get compressed => _r.$1.compressed(_r.$2);
+  bool get compressed => _r.$1.compressed(_r.$2);
 
   /// The table that holds the head row.
   LwTable? get bodyTable => _r.$1.bodyTable(_r.$2);
@@ -6002,7 +6005,7 @@ final class LwSectionBuilder extends LwSectionRows {
 
   void setDataOrder(int i, int value) => _u32[i * 8 + 4] = value;
   void setNameOrder(int i, int value) => _u32[i * 8 + 5] = value;
-  void setCompressed(int i, int value) => _u16[i * 16 + 12] = value;
+  void setCompressed(int i, bool value) => _u16[i * 16 + 12] = value ? 1 : 0;
   void setBodyTable(int i, LwTable? value) => _u16[i * 16 + 13] = value?.index ?? lwNoTable;
   void setBody(int i, int value) => _u32[i * 8 + 7] = value;
 }
@@ -6424,7 +6427,7 @@ final class LwTypeRows extends LwRows {
   int code(int i) => _u8[i * 56];
   int flags(int i) => _u8[i * 56 + 1];
   int shape(int i) => _u8[i * 56 + 2];
-  int hasLabel(int i) => _u8[i * 56 + 3];
+  bool hasLabel(int i) => _u8[i * 56 + 3] != 0;
   LwSpan label(int i) => LwSpan(_u32[i * 14 + 1] << _wordBits | _u32[i * 14 + 2]);
   int a(int i) => _u32[i * 14 + 3];
   int b(int i) => _u32[i * 14 + 4];
@@ -6452,8 +6455,8 @@ extension type const LwType._((LwTypeRows, int) _r) {
   /// Values: [LwTypeShape].
   LwTypeShape get shape => LwTypeShape.values[_r.$1.shape(_r.$2)];
 
-  /// 1 when the type carries a label.
-  int get hasLabel => _r.$1.hasLabel(_r.$2);
+  /// 1 when the type carries a label, which may be empty: its flags byte says so apart from the label's length.
+  bool get hasLabel => _r.$1.hasLabel(_r.$2);
 
   /// Platform code page.
   LwSpan get label => _r.$1.label(_r.$2);
@@ -6502,7 +6505,7 @@ final class LwTypeBuilder extends LwTypeRows {
   void setCode(int i, int value) => _u8[i * 56] = value;
   void setFlags(int i, int value) => _u8[i * 56 + 1] = value;
   void setShape(int i, int value) => _u8[i * 56 + 2] = value;
-  void setHasLabel(int i, int value) => _u8[i * 56 + 3] = value;
+  void setHasLabel(int i, bool value) => _u8[i * 56 + 3] = value ? 1 : 0;
   void setLabel(int i, LwSpan value) {
     _u32[i * 14 + 1] = value.at;
     _u32[i * 14 + 2] = value.len;
@@ -6840,7 +6843,7 @@ final class LwLinkListRows extends LwRows {
   Iterable<LwLinkList> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 11];
   int version(int i) => _u16[i * 22 + 2];
-  int hasLibrary(int i) => _u16[i * 22 + 3];
+  bool hasLibrary(int i) => _u16[i * 22 + 3] != 0;
   int root(int i) => _u32[i * 11 + 2];
   LwSpan library(int i) => LwSpan(_u32[i * 11 + 3] << _wordBits | _u32[i * 11 + 4]);
   int wordsFirst(int i) => _u32[i * 11 + 5];
@@ -6865,8 +6868,8 @@ extension type const LwLinkList._((LwLinkListRows, int) _r) {
   /// The list's version word.
   int get version => _r.$1.version(_r.$2);
 
-  /// 1 when the library name and words are present.
-  int get hasLibrary => _r.$1.hasLibrary(_r.$2);
+  /// 1 when the library name and words are present; the name may be empty.
+  bool get hasLibrary => _r.$1.hasLibrary(_r.$2);
 
   /// The root four characters.
   int get root => _r.$1.root(_r.$2);
@@ -6902,7 +6905,7 @@ final class LwLinkListBuilder extends LwLinkListRows {
   }
   void setSection(int i, int value) => _u32[i * 11] = value;
   void setVersion(int i, int value) => _u16[i * 22 + 2] = value;
-  void setHasLibrary(int i, int value) => _u16[i * 22 + 3] = value;
+  void setHasLibrary(int i, bool value) => _u16[i * 22 + 3] = value ? 1 : 0;
   void setRoot(int i, int value) => _u32[i * 11 + 2] = value;
   void setLibrary(int i, LwSpan value) {
     _u32[i * 11 + 3] = value.at;

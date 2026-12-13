@@ -804,7 +804,7 @@ final class _SceneBuilder {
   String? _typeName(int row) {
     final types = doc.types;
     for (var hops = 0; hops < _typedefLimit && row != lwNone; hops++) {
-      if (types.hasLabel(row) != 0) {
+      if (types.hasLabel(row)) {
         final label = doc.text(types.label(row)).trim();
         return label.isEmpty ? null : label;
       }

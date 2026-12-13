@@ -1331,30 +1331,32 @@ pub const Rule = enum(u16) {
     span_range = 13,
     /// a table field names a table that can hold the row
     table_code = 14,
+    /// every boolean field holds 0 or 1
+    boolean = 15,
     /// LW_T_FILE has exactly one row
-    file_row = 15,
+    file_row = 16,
     /// the sections of one tag are contiguous
-    block_order = 16,
+    block_order = 17,
     /// data_order numbers the sections 0 to n-1
-    data_order = 17,
+    data_order = 18,
     /// name_order numbers the named sections 0 to n-1, and an unnamed section has an empty name
-    name_order = 18,
+    name_order = 19,
     /// each head row belongs to exactly one section and names it back
-    section_body = 19,
+    section_body = 20,
     /// a deviation names a row of its rule's table, with bytes of the rule's size
-    deviation_target = 20,
+    deviation_target = 21,
     /// the heaps, then the c heaps, own consecutive runs of records in section order
-    heap_records = 21,
+    heap_records = 22,
     /// scopes nest, and only an unclosed scope's record lies open at the end of its heap
-    record_scope = 22,
+    record_scope = 23,
     /// a record's fields can be written as one record form
-    record_form = 23,
+    record_form = 24,
     /// an item's kind and value fit the list that holds it
-    item_form = 24,
+    item_form = 25,
     /// the rows of a typed section can be written as its body
-    typed_form = 25,
+    typed_form = 26,
     /// a c heap holds one value per object or reference whose oid tag 0xfd stands bare, and four per number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164
-    c_heap_values = 26,
+    c_heap_values = 27,
 };
 
 pub const FaultReason = enum(u32) {
@@ -1480,7 +1482,7 @@ pub const Section = extern struct {
     /// its place in the name table; LW_NONE when unnamed
     name_order: u32,
     /// 1 when stored as a big-endian u32, the inflated length, and a zlib stream
-    compressed: u16,
+    compressed: refs.Flag(u16),
     /// the table that holds the head row
     body_table: Table,
     /// the head row; for LW_T_FILE the section's place among the sections of the document that hold a file
@@ -1605,8 +1607,8 @@ pub const Type = extern struct {
     flags: u8,
     /// lw_type_shape
     shape: TypeShape,
-    /// 1 when the type carries a label
-    has_label: u8,
+    /// 1 when the type carries a label, which may be empty: its flags byte says so apart from the label's length
+    has_label: refs.Flag(u8),
     /// platform code page
     label: refs.TextSpan,
     /// by shape
@@ -1703,8 +1705,8 @@ pub const LinkList = extern struct {
     section: SectionRow,
     /// the list's version word
     version: u16,
-    /// 1 when the library name and words are present
-    has_library: u16,
+    /// 1 when the library name and words are present; the name may be empty
+    has_library: refs.Flag(u16),
     /// the root four characters
     root: u32,
     /// the qualified name of the owning library

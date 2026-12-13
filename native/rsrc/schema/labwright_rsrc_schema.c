@@ -133,7 +133,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_section, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page; empty when the section has none") \
   F(lw_section, data_order, LW_U32, 0, LW_NO_TABLE, "its place among the sections in the data area") \
   X(lw_section, name_order, "name_order", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "its place in the name table; LW_NONE when unnamed") \
-  F(lw_section, compressed, LW_U16, 0, LW_NO_TABLE, "1 when stored as a big-endian u32, the inflated length, and a zlib stream")        \
+  F(lw_section, compressed, LW_BOOL, 0, LW_NO_TABLE, "1 when stored as a big-endian u32, the inflated length, and a zlib stream")        \
   F(lw_section, body_table, LW_TABLE, 0, LW_NO_TABLE, "the table that holds the head row")  \
   X(lw_section, body, "body", LW_ROW, 0, LW_NO_TABLE, NULL, 0, "body_table", CASES(section_body_cases), "the head row; for LW_T_FILE the section's place among the sections of the document that hold a file")
 
@@ -178,7 +178,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_type, code, LW_CODE, 0, LW_T_TYPE_CODE, "the type code")                              \
   F(lw_type, flags, LW_U8, 0, LW_NO_TABLE, "the flag byte without the has-label bit")        \
   E(lw_type, shape, LW_U8, 0, LW_NO_TABLE, "lw_type_shape")                                  \
-  F(lw_type, has_label, LW_U8, 0, LW_NO_TABLE, "1 when the type carries a label")            \
+  F(lw_type, has_label, LW_BOOL, 0, LW_NO_TABLE, "1 when the type carries a label, which may be empty: its flags byte says so apart from the label's length")            \
   F(lw_type, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page")                           \
   X(lw_type, a, "a", LW_U32, 0, LW_NO_TABLE, NULL, 0, "shape", CASES(type_a_cases), "by shape")                                          \
   X(lw_type, b, "b", LW_U32, 0, LW_NO_TABLE, NULL, 0, "shape", CASES(type_b_cases), "by shape")                                          \
@@ -221,7 +221,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 #define link_list_FIELDS(F, N, R, E, P, X)                                                             \
   P(lw_link_list, section, 0, "the LIvi, LIbd, LIfp or LIds section")  \
   F(lw_link_list, version, LW_U16, 0, LW_NO_TABLE, "the list's version word")                \
-  F(lw_link_list, has_library, LW_U16, 0, LW_NO_TABLE, "1 when the library name and words are present") \
+  F(lw_link_list, has_library, LW_BOOL, 0, LW_NO_TABLE, "1 when the library name and words are present; the name may be empty") \
   F(lw_link_list, root, LW_FOURCC, 0, LW_NO_TABLE, "the root four characters")               \
   F(lw_link_list, library, LW_TEXT, 0, LW_T_UTF8_TEXT, "the qualified name of the owning library") \
   R(lw_link_list, words, "numbers whose role is not known")                        \
@@ -1571,6 +1571,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_rule, LW_RULE_ROW_RANGE, "every row a field names lies inside its table")
     VALUE(lw_rule, LW_RULE_SPAN_RANGE, "every span lies inside the pool")
     VALUE(lw_rule, LW_RULE_TABLE_CODE, "a table field names a table that can hold the row")
+    VALUE(lw_rule, LW_RULE_BOOLEAN, "every boolean field holds 0 or 1")
     VALUE(lw_rule, LW_RULE_FILE_ROW, "LW_T_FILE has exactly one row")
     VALUE(lw_rule, LW_RULE_BLOCK_ORDER, "the sections of one tag are contiguous")
     VALUE(lw_rule, LW_RULE_DATA_ORDER, "data_order numbers the sections 0 to n-1")

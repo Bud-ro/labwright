@@ -15,7 +15,7 @@ extension type const LvType._((RsrcDocument, int) _ref) {
 
   LwTypeShape get shape => doc.types[row].shape;
 
-  String? get label => doc.types.hasLabel(row) == 0 ? (isTypedef ? base?.label : null) : doc.text(doc.types.label(row));
+  String? get label => doc.types.hasLabel(row) ? doc.text(doc.types.label(row)) : (isTypedef ? base?.label : null);
 
   int get a => doc.types.a(row);
 

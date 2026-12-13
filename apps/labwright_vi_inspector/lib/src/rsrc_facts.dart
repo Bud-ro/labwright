@@ -69,7 +69,7 @@ extension RsrcFacts on RsrcDocument {
   }
 
   String typeLabel(int type) =>
-      types.hasLabel(type) != 0 ? text(types.label(type)) : '';
+      types.hasLabel(type) ? text(types.label(type)) : '';
 
   List<String> typeTexts(int type) => [
     for (

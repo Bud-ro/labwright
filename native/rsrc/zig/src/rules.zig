@@ -18,6 +18,7 @@ pub const Rule = enum(u16) {
     row_range,
     span_range,
     table_code,
+    boolean,
     file_row,
     block_order,
     data_order,
@@ -53,7 +54,7 @@ pub const Rule = enum(u16) {
             .item_form => .item,
             .c_heap_values => .c_heap,
             .deviation_target => .deviation,
-            .row_range, .span_range, .table_code => null,
+            .row_range, .span_range, .table_code, .boolean => null,
         };
     }
 
@@ -130,6 +131,7 @@ pub const entries = [_]pool.Entry(rows.RuleInfo){
     info(.row_range, "row_range", "every row a field names lies inside its table"),
     info(.span_range, "span_range", "every span lies inside the pool"),
     info(.table_code, "table_code", "a table field names a table that can hold the row"),
+    info(.boolean, "boolean", "every boolean field holds 0 or 1"),
     info(.file_row, "file_row", "LW_T_FILE has exactly one row"),
     info(.block_order, "block_order", "the sections of one tag are contiguous"),
     info(.data_order, "data_order", "data_order numbers the sections 0 to n-1"),

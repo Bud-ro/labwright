@@ -179,6 +179,7 @@ typedef enum lw_rule : uint16_t {
   LW_RULE_ROW_RANGE,
   LW_RULE_SPAN_RANGE,
   LW_RULE_TABLE_CODE,
+  LW_RULE_BOOLEAN,
   LW_RULE_FILE_ROW,
   LW_RULE_BLOCK_ORDER,
   LW_RULE_DATA_ORDER,
@@ -684,7 +685,8 @@ typedef struct lw_type {
   uint8_t code;           /* key of LW_T_TYPE_CODE */
   uint8_t flags;          /* the flag byte without the has-label bit, which follows from `label` */
   lw_type_shape shape;    /* follows from code */
-  uint8_t has_label;
+  uint8_t has_label;      /* 1 when the type carries a label, which may be empty: its flags byte says so apart
+                             from the label's length */
   lw_span label;          /* text */
   uint32_t a;             /* by shape */
   uint32_t b;             /* by shape */
@@ -771,7 +773,8 @@ typedef struct lw_data_slot {
 typedef struct lw_link_list {
   lw_section_row section;
   uint16_t version;
-  uint16_t has_library;   /* 1 when the library name and words below are present in the file */
+  uint16_t has_library;   /* 1 when the library name and words below are present in the file; the name may be
+                             empty */
   uint32_t root;          /* fourcc */
   lw_span library;        /* text: the qualified name of the owning library */
   lw_word_row words_first; /* numbers whose role is not known */
