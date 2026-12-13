@@ -7014,7 +7014,7 @@ extension type const LwDataSlot._((LwDataSlotRows, int) _r) {
   /// Bytes between the previous value and this one.
   LwSpan get before => _r.$1.before(_r.$2);
 
-  /// The flattened value.
+  /// The flattened value; for an entry that stores only some members of its cluster, those members flattened end to end.
   LwSpan get value => _r.$1.value(_r.$2);
 }
 

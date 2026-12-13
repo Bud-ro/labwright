@@ -977,7 +977,19 @@ fn opaqueByTag(ctx: *Ctx) void {
     }
 }
 
+fn dataSpacesStopOnlyAtFaults(ctx: *Ctx) void {
+    const faults = ctx.rows(.fault);
+    const slots = ctx.rows(.data_slot);
+    for (ctx.rows(.data_space), 0..) |d, i| {
+        var stopped = false;
+        for (faults) |f| stopped = stopped or (f.section == d.section and f.reason == .data_space_stopped);
+        if ((d.rest.len != 0) != stopped) ctx.fail(.data_space, i, "{d} bytes of rest, stopped {}", .{ d.rest.len, stopped });
+        for (d.slots.of(slots), 0..) |s, k| if (s.before.len != 0) ctx.fail(.data_slot, d.slots.nth(k), "{d} bytes before its value", .{s.before.len});
+    }
+}
+
 pub const laws = [_]law.Law{
+    .{ .name = "data_spaces_stop_only_at_faults", .statement = "a data space has bytes after its last value exactly when its walk stopped (a fault of reason data_space_stopped on its section), and no slot has bytes before its value", .needs = &.{ .data_space, .data_slot, .fault }, .check = dataSpacesStopOnlyAtFaults },
     .{ .name = "save_stage_named", .statement = "the version of every save record has a named release stage", .needs = &.{.save_record}, .check = saveStageNamed },
     .{ .name = "version_stages", .statement = "the number of version records of each stage byte equals the pinned table", .needs = &.{.version}, .check = versionStages, .key = .hex, .pins = &.{
         .{ .key = "0x20", .count = 22 },

@@ -750,7 +750,8 @@ typedef struct lw_data_space {
 typedef struct lw_data_slot {
   lw_type_map_entry_row entry; /* the entry it is the value of */
   lw_span before;         /* undecoded: bytes between the previous value and this one */
-  lw_span value;          /* the flattened value */
+  lw_span value;          /* the flattened value; for an entry that stores only some members of its cluster,
+                             those members flattened end to end */
 } lw_data_slot;
 
 /* ---- STORED: link info ----------------------------------------------------------------- */

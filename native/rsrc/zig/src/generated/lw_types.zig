@@ -1851,7 +1851,7 @@ pub const DataSlot = extern struct {
     entry: TypeMapEntryRow,
     /// bytes between the previous value and this one
     before: refs.BytesSpan,
-    /// the flattened value
+    /// the flattened value; for an entry that stores only some members of its cluster, those members flattened end to end
     value: refs.BytesSpan,
 
     pub const header_name = "lw_data_slot";

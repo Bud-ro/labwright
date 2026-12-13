@@ -478,7 +478,7 @@ fn entry(w: *Walk, e: rows.TypeMapEntry, indexed: bool, at: usize) Error!Step {
             pos = try w.valueEnd(w.scope, try w.member(w.scope, index2, pos), pos, 0);
         }
     }
-    return .{ .end = pos, .slot = null };
+    return .{ .end = pos, .slot = if (pos != at) pos else null };
 }
 
 pub fn encode(v: *const types.View, d: rows.DataSpace, slots: []const rows.DataSlot, out: *Out) error{OutOfMemory}!void {

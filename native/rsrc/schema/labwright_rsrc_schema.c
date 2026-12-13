@@ -216,7 +216,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 #define data_slot_FIELDS(F, N, R, E, P, X)                                                             \
   P(lw_data_slot, entry, 0, "the entry it is the value of")     \
   F(lw_data_slot, before, LW_UNDECODED, 0, LW_NO_TABLE, "bytes between the previous value and this one") \
-  F(lw_data_slot, value, LW_SPAN, 0, LW_NO_TABLE, "the flattened value")
+  F(lw_data_slot, value, LW_SPAN, 0, LW_NO_TABLE, "the flattened value; for an entry that stores only some members of its cluster, those members flattened end to end")
 
 #define link_list_FIELDS(F, N, R, E, P, X)                                                             \
   P(lw_link_list, section, 0, "the LIvi, LIbd, LIfp or LIds section")  \
