@@ -14,10 +14,10 @@ fn controlsOnPanels(ctx: *Ctx) void {
         const at: u32 = @intCast(i);
         if (k.object.at(o).heap != .panel) ctx.fail(.control, at, "object {d} is not on a panel", .{k.object});
         if (k.display != .none and k.display.at(o).heap != .panel) ctx.fail(.control, at, "display {d} is not on a panel", .{k.display});
-        if (k.pane_terminal != law.none and (k.pane_terminal >= p.len or !p[k.pane_terminal].control.is(i))) ctx.fail(.control, at, "pane slot {d} does not name it back", .{k.pane_terminal});
+        if (k.pane_terminal != .none and (k.pane_terminal.get(p) == null or !k.pane_terminal.at(p).control.is(i))) ctx.fail(.control, at, "pane slot {d} does not name it back", .{k.pane_terminal});
     }
     for (p, 0..) |s, i| {
-        if (s.control != .none and s.control.at(controls).pane_terminal != i) ctx.fail(.pane_slot, i, "control {d} is at pane slot {d}", .{ s.control, s.control.at(controls).pane_terminal });
+        if (s.control != .none and !s.control.at(controls).pane_terminal.is(i)) ctx.fail(.pane_slot, i, "control {d} is at pane slot {d}", .{ s.control, s.control.at(controls).pane_terminal });
     }
 }
 

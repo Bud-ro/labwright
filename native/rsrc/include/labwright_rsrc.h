@@ -486,6 +486,7 @@ typedef enum lw_label_row : uint32_t { LW_NO_LABEL = LW_NONE } lw_label_row;
 typedef enum lw_text_run_row : uint32_t { LW_NO_TEXT_RUN = LW_NONE } lw_text_run_row;
 typedef enum lw_item_row : uint32_t { LW_NO_ITEM = LW_NONE } lw_item_row;
 typedef enum lw_image_row : uint32_t { LW_NO_IMAGE = LW_NONE } lw_image_row;
+typedef enum lw_pane_slot_row : uint32_t { LW_NO_PANE_SLOT = LW_NONE } lw_pane_slot_row;
 
 /* ---- STORED: the container ------------------------------------------------------------- */
 
@@ -2201,7 +2202,7 @@ typedef struct lw_control {
   lw_object_row display;    /* the object that draws it, or LW_NONE. Its description and tip strip
                                (LW_OBJECT_TEXT_HELP, LW_OBJECT_TEXT_TIP) are rows of this object, never of `object` */
   lw_type_row type;         /* its type, or LW_NONE */
-  uint32_t pane_terminal;   /* its place on the connector pane, or LW_NONE */
+  lw_pane_slot_row pane_terminal; /* its place on the connector pane, whose slot names this control, or LW_NONE */
   uint8_t indicator;
   lw_range range;           /* which of minimum and maximum it has */
   uint16_t reserved;

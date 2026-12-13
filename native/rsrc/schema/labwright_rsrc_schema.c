@@ -23,7 +23,7 @@
   X(x, wire_segment, WIRE_SEGMENT) X(x, structure, STRUCTURE) X(x, frame, FRAME)                            \
   X(x, case_range, CASE_RANGE) X(x, constant, CONSTANT) X(x, control, CONTROL)                              \
   X(x, derived_word, DERIVED_WORD) X(x, derived_text, DERIVED_TEXT) X(x, type_member, TYPE_MEMBER)          \
-  X(x, label, LABEL) X(x, text_run, TEXT_RUN) X(x, item, ITEM) X(x, image, IMAGE)
+  X(x, label, LABEL) X(x, text_run, TEXT_RUN) X(x, item, ITEM) X(x, image, IMAGE) X(x, pane_slot, PANE_SLOT)
 #define CODED_TYPES(X, x)                                                                                  \
   X(x, lw_rule) X(x, lw_wrapper) X(x, lw_record_shape) X(x, lw_record_form) X(x, lw_item_kind)              \
   X(x, lw_type_grammar) X(x, lw_type_shape) X(x, lw_type_map_form) X(x, lw_type_map_flags)                  \
@@ -428,7 +428,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_control, object, SORTED, "its data container") \
   P(lw_control, display, 0, "the object that draws it, or LW_NONE; its description and tip strip are object texts of it, never of `object`") \
   P(lw_control, type, 0, "its type, or LW_NONE") \
-  X(lw_control, pane_terminal, "pane_terminal", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "its place on the connector pane, or LW_NONE") \
+  P(lw_control, pane_terminal, 0, "its place on the connector pane, whose slot names this control, or LW_NONE") \
   F(lw_control, indicator, LW_BOOL, 0, LW_NO_TABLE, "1 for an indicator") \
   E(lw_control, range, LW_U8, 0, LW_NO_TABLE, "lw_range: which of minimum and maximum it has") \
   F(lw_control, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \

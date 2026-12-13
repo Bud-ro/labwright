@@ -12639,8 +12639,12 @@ extension type const LwControl._((LwControlRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.types[at];
   }
 
-  /// Its place on the connector pane, or LW_NONE.
+  /// Its place on the connector pane, whose slot names this control, or LW_NONE. Rows of [LwPaneSlotRows].
   int get paneTerminal => _r.$1.paneTerminal(_r.$2);
+  LwPaneSlot? get paneTerminalRow {
+    final at = _r.$1.paneTerminal(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.paneSlots[at];
+  }
 
   /// 1 for an indicator.
   bool get indicator => _r.$1.indicator(_r.$2);

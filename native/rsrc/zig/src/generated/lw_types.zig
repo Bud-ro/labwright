@@ -3298,8 +3298,8 @@ pub const Control = extern struct {
     display: ObjectRow,
     /// its type, or LW_NONE
     type: TypeRow,
-    /// its place on the connector pane, or LW_NONE
-    pane_terminal: u32,
+    /// its place on the connector pane, whose slot names this control, or LW_NONE
+    pane_terminal: PaneSlotRow,
     /// 1 for an indicator
     indicator: refs.Flag(u8),
     /// lw_range: which of minimum and maximum it has
