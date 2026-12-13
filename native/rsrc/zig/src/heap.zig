@@ -4,6 +4,7 @@ const be16 = rows.be16;
 const be32 = rows.be32;
 const rules = @import("rules.zig");
 const doc_file = @import("doc.zig");
+const derived = @import("derived.zig");
 const Builder = doc_file.Builder;
 const Record = rows.Record;
 const Item = rows.Item;
@@ -433,6 +434,8 @@ fn step(f: *Framer, p: usize, scopes: *std.ArrayList(u32)) (Stop || error{ OutOf
     }
     const records = &f.b.record;
     const row: u32 = @intCast(records.items.len);
+    const list: ?u16 = if (scopes.getLastOrNull()) |s| if (records.items[s].shape == @backingInt(Shape.list)) records.items[s].id else null else null;
+    if (rec.shape == @backingInt(Shape.number) and rec.value != 0 and derived.packsText(id, list)) f.b.packed_text_bound += @sizeOf(u32);
     rec.end = row + 1;
     try records.append(gpa, rec);
     if (opens(rec.shape)) try scopes.append(gpa, row);

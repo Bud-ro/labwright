@@ -136,10 +136,15 @@ pub const Result = struct {
     objects: []rows.Object,
     references: []rows.Reference,
     pool: ?[]u8,
+    spare_len: u32,
     packed_texts: []doc_file.PackedText,
 };
 
-const Packed = struct { pool: ?[]u8 = null, texts: []doc_file.PackedText = &.{} };
+const Packed = struct { pool: ?[]u8 = null, spare_len: u32 = 0, texts: []doc_file.PackedText = &.{} };
+
+pub fn packsText(id: u16, list: ?u16) bool {
+    return id == cat.attr.short_text or id == graph.attr.format_style or (list != null and @as(u8, @truncate(list.?)) == graph.group.selector_strings);
+}
 
 fn packedTexts(doc: *const Doc, values: *std.ArrayList(u32)) error{OutOfMemory}!Packed {
     std.mem.sortUnstable(u32, values.items, {}, std.sort.asc(u32));
@@ -153,9 +158,10 @@ fn packedTexts(doc: *const Doc, values: *std.ArrayList(u32)) error{OutOfMemory}!
     }
     if (n == 0) return .{};
     const base = doc.poolBytes();
-    const pool = try gpa.alloc(u8, base.len + extra);
-    errdefer gpa.free(pool);
-    @memcpy(pool[0..base.len], base);
+    const in_place = doc.owns_spare and doc.pool.?.spare().len >= extra;
+    const pool = if (in_place) doc.pool.?.bytes.ptr[0 .. base.len + extra] else try gpa.alloc(u8, base.len + extra);
+    errdefer if (!in_place) gpa.free(pool);
+    if (!in_place) @memcpy(pool[0..base.len], base);
     const texts = try gpa.alloc(doc_file.PackedText, n);
     var at: u32 = @intCast(base.len);
     for (values.items[0..n], texts) |v, *t| {
@@ -166,7 +172,7 @@ fn packedTexts(doc: *const Doc, values: *std.ArrayList(u32)) error{OutOfMemory}!
         t.* = .{ .value = v, .span = .{ .at = at, .len = @intCast(text.len) } };
         at += @intCast(text.len);
     }
-    return .{ .pool = pool, .texts = texts };
+    return if (in_place) .{ .spare_len = @intCast(extra), .texts = texts } else .{ .pool = pool, .texts = texts };
 }
 
 const Builder = struct {
@@ -304,8 +310,8 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
             .number => {
                 const value: u32 = if (form.flag_set) 1 else rec.value;
                 const scope = b.scopes.getLastOrNull();
-                const listed = scope != null and scope.?.object == rows.none and @as(u8, @truncate(scope.?.id)) == graph.group.selector_strings;
-                if (value != 0 and (listed or rec.id == cat.attr.short_text or rec.id == graph.attr.format_style)) try b.packed_values.append(gpa, value);
+                const list: ?u16 = if (scope != null and scope.?.object == rows.none) scope.?.id else null;
+                if (value != 0 and packsText(rec.id, list)) try b.packed_values.append(gpa, value);
                 if (owner == rows.none) continue;
                 if (capture.active and capture.owner == owner and capture.run_open and (rec.id == cat.font_run.start or rec.id == cat.font_run.font_id)) continue;
                 const w = &b.work.items[owner];
@@ -516,10 +522,10 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
         spans[k] = .{ .first = kind_first, .end = @intCast(b.objects.items.len) };
     }
     const packed_texts = try packedTexts(doc, &b.packed_values);
-    errdefer if (packed_texts.pool) |p| {
-        gpa.free(p);
+    errdefer {
+        if (packed_texts.pool) |p| gpa.free(p);
         gpa.free(packed_texts.texts);
-    };
+    }
     b.packed_texts = packed_texts.texts;
     const o = b.objects.items;
     const w = b.work.items;
@@ -573,7 +579,7 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     const objects = try b.objects.toOwnedSlice(gpa);
     errdefer gpa.free(objects);
     const references = try b.refs.toOwnedSlice(gpa);
-    return .{ .objects = objects, .references = references, .pool = packed_texts.pool, .packed_texts = packed_texts.texts };
+    return .{ .objects = objects, .references = references, .pool = packed_texts.pool, .spare_len = packed_texts.spare_len, .packed_texts = packed_texts.texts };
 }
 
 pub const Join = struct {

@@ -41,6 +41,7 @@ fn computeObjects(d: *Doc) Error!void {
         return e;
     };
     d.packed_texts = result.packed_texts;
+    @atomicStore(u32, &d.spare_len, result.spare_len, .release);
     @atomicStore(?*doc_file.Pool, &d.label_pool, label_pool, .release);
     d.tables[Table.object.id()] = objects;
     d.tables[Table.reference.id()] = references;

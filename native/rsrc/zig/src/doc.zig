@@ -57,6 +57,7 @@ pub const Block = struct {
 pub const Pool = struct {
     refs: Refs,
     bytes: []u8,
+    capacity: usize,
 
     pub fn retain(pool: *Pool) *Pool {
         _ = pool.refs.fetchAdd(1, .monotonic);
@@ -65,17 +66,25 @@ pub const Pool = struct {
 
     pub fn release(pool: *Pool) void {
         if (pool.refs.fetchSub(1, .acq_rel) != 1) return;
-        gpa.free(pool.bytes);
+        gpa.free(pool.bytes.ptr[0..pool.capacity]);
         gpa.destroy(pool);
     }
 
     pub fn create(bytes: []u8) error{OutOfMemory}!*Pool {
+        return withSpare(bytes, bytes.len);
+    }
+
+    pub fn withSpare(allocation: []u8, len: usize) error{OutOfMemory}!*Pool {
         const pool = gpa.create(Pool) catch {
-            gpa.free(bytes);
+            gpa.free(allocation);
             return error.OutOfMemory;
         };
-        pool.* = .{ .refs = .init(1), .bytes = bytes };
+        pool.* = .{ .refs = .init(1), .bytes = allocation[0..len], .capacity = allocation.len };
         return pool;
+    }
+
+    pub fn spare(pool: *const Pool) []u8 {
+        return pool.bytes.ptr[pool.bytes.len..pool.capacity];
     }
 };
 
@@ -137,6 +146,8 @@ pub const Doc = struct {
     tables: [Table.count]?*Block,
     pool: ?*Pool,
     inners: ?*Inners,
+    owns_spare: bool = false,
+    spare_len: u32 = 0,
     label_pool: ?*Pool = null,
     text_pool: ?*Pool = null,
     packed_texts: []const PackedText = &.{},
@@ -190,7 +201,10 @@ pub const Doc = struct {
     }
 
     pub fn publishedPool(doc: *const Doc) []const u8 {
-        const pool = @atomicLoad(?*Pool, &doc.text_pool, .acquire) orelse @atomicLoad(?*Pool, &doc.label_pool, .acquire) orelse return doc.poolBytes();
+        const pool = @atomicLoad(?*Pool, &doc.text_pool, .acquire) orelse @atomicLoad(?*Pool, &doc.label_pool, .acquire) orelse {
+            const base = doc.poolBytes();
+            return base.ptr[0 .. base.len + @atomicLoad(u32, &doc.spare_len, .acquire)];
+        };
         return pool.bytes;
     }
 
@@ -291,6 +305,7 @@ pub const Builder = struct {
     directory: std.ArrayList(rows.Directory) = .empty,
     directory_entry: std.ArrayList(rows.DirectoryEntry) = .empty,
     pool: std.ArrayList(u8) = .empty,
+    packed_text_bound: usize = 0,
     inners: std.ArrayList(*Doc) = .empty,
     stored_len: std.ArrayList(u32) = .empty,
     overrides: Overrides = .empty,
@@ -349,7 +364,13 @@ pub const Builder = struct {
                 doc.tables[t.id()] = try Block.fromSlice(rows.Row(t), items);
             }
         }
-        if (b.pool.items.len != 0) doc.pool = try Pool.create(try b.pool.toOwnedSlice(gpa));
+        if (b.pool.items.len != 0) {
+            const len = b.pool.items.len;
+            const allocation = try gpa.realloc(b.pool.allocatedSlice(), len + b.packed_text_bound);
+            b.pool = .empty;
+            doc.pool = try Pool.withSpare(allocation, len);
+            doc.owns_spare = true;
+        }
         doc.stored_len = try b.stored_len.toOwnedSlice(gpa);
         if (b.inners.items.len != 0) {
             const inners = try gpa.create(Inners);
