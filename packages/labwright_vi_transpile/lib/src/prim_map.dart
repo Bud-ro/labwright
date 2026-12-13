@@ -1353,8 +1353,9 @@ List<String>? _replaceArraySubset(LvPrimCall call) {
   final name = out.expression;
   if (name == null) return const [];
   final storage = out.type.elementListType;
+  final copy = out.type.numeric == null ? 'of' : 'fromList';
   return [
-    'final $storage $name = $storage.fromList(${array.expression})..[${index.expression}] = ${element.expression};',
+    'final $storage $name = $storage.$copy(${array.expression})..[${index.expression}] = ${element.expression};',
   ];
 }
 
