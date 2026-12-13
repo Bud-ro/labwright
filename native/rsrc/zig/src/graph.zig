@@ -333,7 +333,7 @@ pub const Ctx = struct {
         var it = c.children(r);
         while (it.next()) |k| {
             if (c.code(k) != class.text_label) continue;
-            if (c.trimmedLabel(k).len == 0 and c.objects[k].short_text == 0) continue;
+            if (c.trimmedLabel(k).len == 0) continue;
             return if (c.objects[k].flags & flag.label_hidden != 0) null else k;
         }
         return null;
@@ -659,7 +659,7 @@ pub fn init(doc: *const Doc, objects: []const rows.Object, references: []const r
         .objects = objects,
         .references = references,
         .records = doc.get(.record),
-        .pool = doc.poolBytes(),
+        .pool = doc.publishedPool(),
         .facts = facts,
         .ranges = &.{},
         .range_of = range_of,

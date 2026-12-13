@@ -198,16 +198,12 @@ pub fn framesOf(c: *const Ctx, r: u32, list: *std.ArrayList(u32)) error{OutOfMem
     }
 }
 
-const Label = struct { label: rows.Span = .empty, short: u32 = 0 };
-
-fn selectorLabel(c: *const Ctx, r: u32) Label {
+fn selectorLabel(c: *const Ctx, r: u32) rows.Span {
     var it = c.children(r);
     while (it.next()) |k| {
-        if (c.code(k) != class.case_selector_label) continue;
-        if (c.objects[k].label.len != 0) return .{ .label = c.trimmedLabelSpan(k) };
-        return .{ .short = c.objects[k].short_text };
+        if (c.code(k) == class.case_selector_label) return c.trimmedLabelSpan(k);
     }
-    return .{};
+    return .empty;
 }
 
 pub fn showsDisabled(c: *const Ctx, r: u32) bool {
@@ -264,6 +260,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
                         } else {
                             row.text_form = @backingInt(TextForm.packed_text);
                             row.low = @bitCast(str.packed_value);
+                            row.text = c.doc.packedText(str.packed_value);
                         }
                     }
                 }
@@ -287,7 +284,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
             const d = f.select_default orelse first_frame_default;
             if (d != no_default_frame and d < n) default_frame = first + d;
         }
-        try o.structures.append(gpa, .{ .object = r, .kind = @backingInt(kind), .frames_first = first, .frames_count = n, .shown = shown, .default_frame = default_frame, .label = selector.label, .label_short = selector.short });
+        try o.structures.append(gpa, .{ .object = r, .kind = @backingInt(kind), .frames_first = first, .frames_count = n, .shown = shown, .default_frame = default_frame, .label = selector });
     }
     for (c.objects, 0..) |obj, ri| {
         if (!c.isDiagram(@intCast(ri)) or obj.parent != none) continue;

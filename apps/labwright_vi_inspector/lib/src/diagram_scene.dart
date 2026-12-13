@@ -131,7 +131,6 @@ final class SceneObject {
     required this.carries,
     required this.carriesBasis,
     required this.text,
-    required this.shortText,
     required this.label,
     required this.drawRect,
     required this.flags,
@@ -164,7 +163,6 @@ final class SceneObject {
   final int carries;
   final LwCarriesBasis carriesBasis;
   final String text;
-  final int shortText;
   final SceneLabel? label;
   final Rect? drawRect;
   final LwDrawFlags flags;
@@ -377,12 +375,9 @@ int? _color(int value) => value == lwNone ? null : value;
 
 const int _typedefLimit = 16;
 
-String sceneText(String label, int shortText) {
-  final text = label.isEmpty && shortText != 0 ? lwShortText(shortText) : label;
-  return text.contains('\r')
-      ? text.replaceAll('\r\n', '\n').replaceAll('\r', '\n')
-      : text;
-}
+String sceneText(String label) => label.contains('\r')
+    ? label.replaceAll('\r\n', '\n').replaceAll('\r', '\n')
+    : label;
 
 final class _SceneBuilder {
   _SceneBuilder(this.doc, this.root) : end = doc.objects.end(root);
@@ -782,8 +777,7 @@ final class _SceneBuilder {
       chrome: _color(rows.chrome(o)),
       carries: rows.carries(o),
       carriesBasis: LwCarriesBasis.values[rows.carriesBasis(o)],
-      text: sceneText(doc.text(rows.label(o)), rows.shortText(o)),
-      shortText: rows.shortText(o),
+      text: sceneText(doc.text(rows.label(o))),
       label: label,
       drawRect: draw?.$1,
       flags: draw?.$2 ?? const LwDrawFlags(0),
@@ -860,7 +854,7 @@ final class _SceneBuilder {
       integer: constants.integer(c),
       number: constants.number(c),
       text: doc.text(constants.text(c)),
-      format: format == 0 ? null : lwShortText(format),
+      format: format.isEmpty ? null : doc.text(format),
       firstShown: constants.firstShown(c),
       elements: [
         for (var e = first; e < first + constants.elementsCount(c); e++)

@@ -137,7 +137,9 @@ pub const Doc = struct {
     tables: [Table.count]?*Block,
     pool: ?*Pool,
     inners: ?*Inners,
+    label_pool: ?*Pool = null,
     text_pool: ?*Pool = null,
+    packed_texts: []const PackedText = &.{},
     objects_once: Once = .{},
     extents_once: Once = .{},
     graph_once: Once = .{},
@@ -162,7 +164,9 @@ pub const Doc = struct {
         if (doc.refs.fetchSub(1, .acq_rel) != 1) return;
         for (doc.tables) |table| if (table) |block| block.release();
         if (doc.pool) |pool| pool.release();
+        if (doc.label_pool) |pool| pool.release();
         if (doc.text_pool) |pool| pool.release();
+        gpa.free(doc.packed_texts);
         if (doc.inners) |inners| inners.release();
         if (doc.ctx) |c| graph.destroy(c);
         gpa.free(doc.stored_len);
@@ -186,12 +190,16 @@ pub const Doc = struct {
     }
 
     pub fn publishedPool(doc: *const Doc) []const u8 {
-        const pool = @atomicLoad(?*Pool, &doc.text_pool, .acquire) orelse return doc.poolBytes();
+        const pool = @atomicLoad(?*Pool, &doc.text_pool, .acquire) orelse @atomicLoad(?*Pool, &doc.label_pool, .acquire) orelse return doc.poolBytes();
         return pool.bytes;
     }
 
     pub fn bytesOf(doc: *const Doc, span: Span) []const u8 {
-        return doc.poolBytes()[span.at..][0..span.len];
+        return doc.publishedPool()[span.at..][0..span.len];
+    }
+
+    pub fn packedText(doc: *const Doc, value: u32) Span {
+        return packedSpan(doc.packed_texts, value);
     }
 
     pub fn inner(doc: *const Doc, index: u32) ?*Doc {
@@ -210,6 +218,18 @@ pub const Doc = struct {
         return inners.docs.len;
     }
 };
+
+pub const PackedText = struct { value: u32, span: Span };
+
+pub fn packedSpan(all: []const PackedText, value: u32) Span {
+    var lo: usize = 0;
+    var hi: usize = all.len;
+    while (lo < hi) {
+        const mid = lo + (hi - lo) / 2;
+        if (all[mid].value < value) lo = mid + 1 else hi = mid;
+    }
+    return if (lo < all.len and all[lo].value == value) all[lo].span else .empty;
+}
 
 pub const Override = struct { span: Span, row: u32 };
 

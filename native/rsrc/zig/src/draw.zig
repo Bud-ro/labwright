@@ -760,7 +760,7 @@ fn captioned(s: *const State, r: u32) bool {
         class.text_label => o.flags & graph.flag.label_hidden == 0,
         else => switch (role(c, r)) {
             .structure, .node => false,
-            else => o.label.len != 0 or o.short_text != 0 or s.k.constant_of[r] != none,
+            else => o.label.len != 0 or s.k.constant_of[r] != none,
         },
     };
 }

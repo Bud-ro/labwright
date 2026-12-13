@@ -242,7 +242,7 @@ fn lessThan(_: void, a: Span, b: Span) bool {
 }
 
 pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, out: *std.ArrayList(Span)) error{OutOfMemory}!void {
-    const pool = doc.poolBytes();
+    const pool = doc.publishedPool();
     const endian = builtin.cpu.arch.endian();
     for (0..Table.count) |t| {
         if (t == Table.utf8_text.id()) continue;
@@ -294,7 +294,7 @@ pub fn build(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, e: E
     defer spans.deinit(gpa);
     try textSpans(doc, tables, &spans);
     if (spans.items.len == 0) return .{ .rows = &.{}, .pool = null };
-    const pool = doc.poolBytes();
+    const pool = doc.publishedPool();
     var bytes: std.ArrayList(u8) = .empty;
     defer bytes.deinit(gpa);
     try bytes.appendSlice(gpa, pool);

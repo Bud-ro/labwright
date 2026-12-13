@@ -6,7 +6,6 @@ const types = law.types;
 
 const label_len = 512;
 const max_ranges = 64;
-const packed_chars = 4;
 const hex_digits = 8;
 const default_suffix = ", Default";
 const default_word = "Default";
@@ -37,19 +36,6 @@ const Buffer = struct {
 
 fn isSpace(ch: u8) bool {
     return ch == ' ' or ch == '\t' or ch == '\r' or ch == '\n';
-}
-
-fn unpack(v: u32, out: *Buffer) void {
-    var started = false;
-    var i: usize = packed_chars;
-    while (i > 0) {
-        i -= 1;
-        const ch: u8 = @truncate(v >> @intCast(8 * i));
-        if (ch != 0 or started) {
-            out.add(&.{ch});
-            started = true;
-        }
-    }
 }
 
 fn canonical(in: []const u8, out: *Buffer) void {
@@ -170,7 +156,8 @@ fn selectorLabelsMatch(ctx: *Ctx) void {
         const shown = s.shown.at(frames);
         if (shown.ranges.count == 0 or shown.ranges.count > max_ranges) continue;
         var raw: Buffer = .{};
-        if (s.label.len != 0) raw.add(ctx.bytes(s.label)) else if (s.label_short != 0) unpack(s.label_short, &raw) else continue;
+        if (s.label.len == 0) continue;
+        raw.add(ctx.bytes(s.label));
         var want: Buffer = .{};
         canonical(raw.slice(), &want);
         if (std.mem.eql(u8, want.slice(), default_word)) {
@@ -202,7 +189,7 @@ fn selectorLabelsMatch(ctx: *Ctx) void {
             if (texts) {
                 if (r.text_form == .number or r.high_text.len != 0) break false;
                 var v: Buffer = .{};
-                if (r.text_form == .packed_text) unpack(@bitCast(r.low), &v) else v.add(ctx.bytes(r.text));
+                v.add(ctx.bytes(r.text));
                 for (v.slice()) |ch| blank = blank and isSpace(ch);
                 got.add("\"");
                 got.add(v.slice());

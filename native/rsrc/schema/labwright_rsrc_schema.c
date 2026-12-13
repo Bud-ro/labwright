@@ -264,7 +264,6 @@ static const lw_case primitive_terminal_id_cases[] = {
   E(lw_object, carries_basis, LW_U8, 0, LW_NO_TABLE, "lw_carries_basis: how `carries` is known") \
   F(lw_object, holds_terminals, LW_BOOL, 0, LW_NO_TABLE, "1 when it carries a list of terminals of its own, whatever its role") \
   F(lw_object, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "text as the file holds it, in the code page of the machine that saved it: the text of its own text record (opcode 0x22), as a label object holds, else, for a node, its label child's; empty when none") \
-  F(lw_object, short_text, LW_U32, 0, LW_NO_TABLE, "up to four characters packed, the first in the highest non-zero byte; 0 when none") \
   P(lw_object, type, 0, "its type, or LW_NONE")                           \
   X(lw_object, colors[0], "background", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE")     \
   X(lw_object, colors[1], "foreground", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE: the fgColor attribute (0x6f), not the colour of a label's text, which is lw_text_run.color")     \
@@ -383,8 +382,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   R(lw_structure, frames, "its frames in order") \
   P(lw_structure, shown, 0, "the frame the diagram shows, or LW_NONE; a flat sequence shows all its frames, whatever this names. Whether an object is drawn, its lw_draw rows alone say") \
   P(lw_structure, default_frame, 0, "the frame taken when no case matches, or LW_NONE") \
-  F(lw_structure, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "what its selector label shows, platform code page; empty when it has none. The case frames of files saved by LabVIEW 8 and 9 hold no selector values in the form the library reads; for them this label, the shown frame's selector, is all that is decoded") \
-  F(lw_structure, label_short, LW_U32, 0, LW_NO_TABLE, "that label packed in a number, as lw_object.short_text; else 0")
+  F(lw_structure, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "what its selector label shows, platform code page; empty when it has none. The case frames of files saved by LabVIEW 8 and 9 hold no selector values in the form the library reads; for them this label, the shown frame's selector, is all that is decoded")
 
 #define frame_FIELDS(F, N, R, E, P, X) \
   P(lw_frame, object, 0, "the object") \
@@ -415,8 +413,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_constant, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "a text or path body, platform code page") \
   F(lw_constant, raw, LW_SPAN, 0, LW_NO_TABLE, "the flattened value as the file holds it") \
   F(lw_constant, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "the label shown beside it, platform code page; empty when none") \
-  F(lw_constant, label_short, LW_U32, 0, LW_NO_TABLE, "that label packed in a number, as lw_object.short_text; else 0") \
-  F(lw_constant, format, LW_U32, 0, LW_NO_TABLE, "how it is shown: its formatStyle attribute, characters packed as short_text; 0 when none") \
+  F(lw_constant, format, LW_TEXT, 0, LW_T_UTF8_TEXT, "how it is shown: the characters its formatStyle attribute packs in a number; empty when none") \
   R(lw_constant, elements, "the elements of an array, or the members of a cluster") \
   R(lw_constant, dims, "the size of each dimension of an array") \
   R(lw_constant, parts, "for a path: its components, outermost first") \
@@ -1020,7 +1017,7 @@ TABLE(c_heap, lw_c_heap, 28)
 TABLE(directory, lw_directory, 28)
 TABLE(directory_entry, lw_directory_entry, 40)
 TABLE(fault, lw_fault, 12)
-TABLE(object, lw_object, 80)
+TABLE(object, lw_object, 76)
 TABLE(reference, lw_reference, 20)
 TABLE(extent, lw_extent, 16)
 TABLE(node, lw_node, 68)
@@ -1028,7 +1025,7 @@ TABLE(terminal, lw_terminal, 80)
 TABLE(wire, lw_wire, 60)
 TABLE(wire_end, lw_wire_end, 76)
 TABLE(wire_segment, lw_wire_segment, 20)
-TABLE(structure, lw_structure, 36)
+TABLE(structure, lw_structure, 32)
 TABLE(frame, lw_frame, 24)
 TABLE(case_range, lw_case_range, 32)
 TABLE(constant, lw_constant, 104)
@@ -1422,7 +1419,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     BIT(lw_frame_flags, LW_FRAME_DISABLED, "the frame of a disable structure whose code does not run")
     VALUE(lw_case_text, LW_CASE_NUMBER, "the selector is a number: low and high")
     VALUE(lw_case_text, LW_CASE_TEXT, "the selector is a string: `text`")
-    VALUE(lw_case_text, LW_CASE_PACKED_TEXT, "the selector is a string of up to four characters packed in `low`, as lw_object.short_text")
+    VALUE(lw_case_text, LW_CASE_PACKED_TEXT, "the selector is a string of up to four characters packed in `low`; `text` holds them, as lw_object.label")
     VALUE(lw_bound, LW_BOUND_SINGLE, "")
     VALUE(lw_bound, LW_BOUND_INCLUSIVE, "")
     VALUE(lw_bound, LW_BOUND_OPEN, "")

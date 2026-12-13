@@ -759,7 +759,7 @@ test "a node inside a node's own frame lies in the frame around that node; label
     try testing.expectEqual(3, rs[fs[0].ranges_first].low);
     try testing.expectEqual(1, rs[fs[0].ranges_first].order);
     try testing.expectEqual(0, rs[fs[1].ranges_first].order);
-    try testing.expectEqual(0x6162, objects[objectByOid(objects, 54)].short_text);
+    try testing.expectEqualStrings("ab", d.bytesOf(objects[objectByOid(objects, 54)].label));
 }
 
 const short_text_id = 0x022;
@@ -953,11 +953,10 @@ test "short-text labels, string ranges and a foreign call's library path are rea
     const ks = rowsOf(rows.Constant, d, .constant);
     const ns = rowsOf(rows.Node, d, .node);
     const texts = rowsOf(rows.Text, d, .derived_text);
-    try testing.expectEqual(0, ss[0].label.len);
-    try testing.expectEqual(0x54727565, ss[0].label_short);
+    try testing.expectEqualStrings("True", d.bytesOf(ss[0].label));
     try testing.expectEqualStrings("a", d.bytesOf(rs[0].text));
     try testing.expectEqualStrings("c", d.bytesOf(rs[0].high_text));
-    try testing.expectEqual(0x6e31, ks[0].label_short);
+    try testing.expectEqualStrings("n1", d.bytesOf(ks[0].label));
     for (ns) |n| {
         if (n.kind != @backingInt(nodes.Kind.foreign_call)) continue;
         try testing.expectEqual(@backingInt(@import("paths.zig").Base.absolute), n.path_base);

@@ -1199,7 +1199,7 @@ enum LwCaseText {
   /// The selector is a string: `text`.
   text(1),
 
-  /// The selector is a string of up to four characters packed in `low`, as lw_object.short_text.
+  /// The selector is a string of up to four characters packed in `low`; `text` holds them, as lw_object.label.
   packedText(2);
 
   const LwCaseText(this.value);
@@ -1868,7 +1868,7 @@ enum LwTable {
   directories(LwLayer.stored, 28),
   directoryEntries(LwLayer.stored, 40),
   faults(LwLayer.derived, 12),
-  objects(LwLayer.derived, 80),
+  objects(LwLayer.derived, 76),
   references(LwLayer.derived, 20),
   extents(LwLayer.derived, 16),
   nodes(LwLayer.derived, 68),
@@ -1876,7 +1876,7 @@ enum LwTable {
   wires(LwLayer.derived, 60),
   wireEnds(LwLayer.derived, 76),
   wireSegments(LwLayer.derived, 20),
-  structures(LwLayer.derived, 36),
+  structures(LwLayer.derived, 32),
   frames(LwLayer.derived, 24),
   caseRanges(LwLayer.derived, 32),
   constants(LwLayer.derived, 104),
@@ -10046,7 +10046,7 @@ final class LwObjectRows extends LwRows {
       _u8 = rows.bytes,
       _i32 = _i32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 80;
+  static const int rowSize = 76;
   final Uint32List _u32;
   final Uint16List _u16;
   final Uint8List _u8;
@@ -10055,30 +10055,29 @@ final class LwObjectRows extends LwRows {
   LwTable get tableId => LwTable.objects;
   LwObject operator [](int i) => LwObject._((this, i));
   Iterable<LwObject> get rows => Iterable.generate(length, (i) => this[i]);
-  int oid(int i) => _u32[i * 20];
-  int record(int i) => _u32[i * 20 + 1];
-  int parent(int i) => _u32[i * 20 + 2];
-  int end(int i) => _u32[i * 20 + 3];
-  int classCode(int i) => _u16[i * 40 + 8];
-  int heap(int i) => _u8[i * 80 + 18];
-  int role(int i) => _u8[i * 80 + 19];
-  int flags(int i) => _u32[i * 20 + 5];
-  int left(int i) => _i32[i * 20 + 6];
-  int top(int i) => _i32[i * 20 + 7];
-  int right(int i) => _i32[i * 20 + 8];
-  int bottom(int i) => _i32[i * 20 + 9];
-  bool hasBounds(int i) => _u16[i * 40 + 20] != 0;
-  int depth(int i) => _u16[i * 40 + 21];
-  int carries(int i) => _u8[i * 80 + 44];
-  int carriesBasis(int i) => _u8[i * 80 + 45];
-  bool holdsTerminals(int i) => _u16[i * 40 + 23] != 0;
-  LwSpan label(int i) => LwSpan(_u32[i * 20 + 12] << _wordBits | _u32[i * 20 + 13]);
-  int shortText(int i) => _u32[i * 20 + 14];
-  int type(int i) => _u32[i * 20 + 15];
-  int background(int i) => _u32[i * 20 + 16];
-  int foreground(int i) => _u32[i * 20 + 17];
-  int content(int i) => _u32[i * 20 + 18];
-  int chrome(int i) => _u32[i * 20 + 19];
+  int oid(int i) => _u32[i * 19];
+  int record(int i) => _u32[i * 19 + 1];
+  int parent(int i) => _u32[i * 19 + 2];
+  int end(int i) => _u32[i * 19 + 3];
+  int classCode(int i) => _u16[i * 38 + 8];
+  int heap(int i) => _u8[i * 76 + 18];
+  int role(int i) => _u8[i * 76 + 19];
+  int flags(int i) => _u32[i * 19 + 5];
+  int left(int i) => _i32[i * 19 + 6];
+  int top(int i) => _i32[i * 19 + 7];
+  int right(int i) => _i32[i * 19 + 8];
+  int bottom(int i) => _i32[i * 19 + 9];
+  bool hasBounds(int i) => _u16[i * 38 + 20] != 0;
+  int depth(int i) => _u16[i * 38 + 21];
+  int carries(int i) => _u8[i * 76 + 44];
+  int carriesBasis(int i) => _u8[i * 76 + 45];
+  bool holdsTerminals(int i) => _u16[i * 38 + 23] != 0;
+  LwSpan label(int i) => LwSpan(_u32[i * 19 + 12] << _wordBits | _u32[i * 19 + 13]);
+  int type(int i) => _u32[i * 19 + 14];
+  int background(int i) => _u32[i * 19 + 15];
+  int foreground(int i) => _u32[i * 19 + 16];
+  int content(int i) => _u32[i * 19 + 17];
+  int chrome(int i) => _u32[i * 19 + 18];
 
   /// The row of this key, or null.
   LwObject? find(int oid) => switch (_find((oid & 0xffffffff) << 0)) {
@@ -10160,9 +10159,6 @@ extension type const LwObject._((LwObjectRows, int) _r) {
   /// Text as the file holds it, in the code page of the machine that saved it: the text of its own text record (opcode 0x22), as a label object holds, else, for a node, its label child's; empty when none.
   LwSpan get label => _r.$1.label(_r.$2);
   String get labelText => _r.$1.document!.text(_r.$1.label(_r.$2));
-
-  /// Up to four characters packed, the first in the highest non-zero byte; 0 when none.
-  int get shortText => _r.$1.shortText(_r.$2);
 
   /// Its type, or LW_NONE. Rows of [LwTypeRows].
   int get type => _r.$1.type(_r.$2);
@@ -10831,21 +10827,20 @@ final class LwStructureRows extends LwRows {
   LwStructureRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 36;
+  static const int rowSize = 32;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.structures;
   LwStructure operator [](int i) => LwStructure._((this, i));
   Iterable<LwStructure> get rows => Iterable.generate(length, (i) => this[i]);
-  int object(int i) => _u32[i * 9];
+  int object(int i) => _u32[i * 8];
   ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
-  int kind(int i) => _u32[i * 9 + 1];
-  int framesFirst(int i) => _u32[i * 9 + 2];
-  int framesCount(int i) => _u32[i * 9 + 3];
-  int shown(int i) => _u32[i * 9 + 4];
-  int defaultFrame(int i) => _u32[i * 9 + 5];
-  LwSpan label(int i) => LwSpan(_u32[i * 9 + 6] << _wordBits | _u32[i * 9 + 7]);
-  int labelShort(int i) => _u32[i * 9 + 8];
+  int kind(int i) => _u32[i * 8 + 1];
+  int framesFirst(int i) => _u32[i * 8 + 2];
+  int framesCount(int i) => _u32[i * 8 + 3];
+  int shown(int i) => _u32[i * 8 + 4];
+  int defaultFrame(int i) => _u32[i * 8 + 5];
+  LwSpan label(int i) => LwSpan(_u32[i * 8 + 6] << _wordBits | _u32[i * 8 + 7]);
 }
 
 /// One row of [LwStructureRows].
@@ -10886,9 +10881,6 @@ extension type const LwStructure._((LwStructureRows, int) _r) {
   /// What its selector label shows, platform code page; empty when it has none. The case frames of files saved by LabVIEW 8 and 9 hold no selector values in the form the library reads; for them this label, the shown frame's selector, is all that is decoded.
   LwSpan get label => _r.$1.label(_r.$2);
   String get labelText => _r.$1.document!.text(_r.$1.label(_r.$2));
-
-  /// That label packed in a number, as lw_object.short_text; else 0.
-  int get labelShort => _r.$1.labelShort(_r.$2);
 }
 
 /// The frames of the structures.
@@ -11034,8 +11026,7 @@ final class LwConstantRows extends LwRows {
   LwSpan text(int i) => LwSpan(_u32[i * 26 + 8] << _wordBits | _u32[i * 26 + 9]);
   LwSpan raw(int i) => LwSpan(_u32[i * 26 + 10] << _wordBits | _u32[i * 26 + 11]);
   LwSpan label(int i) => LwSpan(_u32[i * 26 + 12] << _wordBits | _u32[i * 26 + 13]);
-  int labelShort(int i) => _u32[i * 26 + 14];
-  int format(int i) => _u32[i * 26 + 15];
+  LwSpan format(int i) => LwSpan(_u32[i * 26 + 14] << _wordBits | _u32[i * 26 + 15]);
   int elementsFirst(int i) => _u32[i * 26 + 16];
   int elementsCount(int i) => _u32[i * 26 + 17];
   int dimsFirst(int i) => _u32[i * 26 + 18];
@@ -11095,11 +11086,9 @@ extension type const LwConstant._((LwConstantRows, int) _r) {
   LwSpan get label => _r.$1.label(_r.$2);
   String get labelText => _r.$1.document!.text(_r.$1.label(_r.$2));
 
-  /// That label packed in a number, as lw_object.short_text; else 0.
-  int get labelShort => _r.$1.labelShort(_r.$2);
-
-  /// How it is shown: its formatStyle attribute, characters packed as short_text; 0 when none.
-  int get format => _r.$1.format(_r.$2);
+  /// How it is shown: the characters its formatStyle attribute packs in a number; empty when none.
+  LwSpan get format => _r.$1.format(_r.$2);
+  String get formatText => _r.$1.document!.text(_r.$1.format(_r.$2));
 
   /// The elements of an array, or the members of a cluster. Rows of [LwConstantRows].
   int get elementsFirst => _r.$1.elementsFirst(_r.$2);

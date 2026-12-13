@@ -30,17 +30,6 @@ extension type const LwSpan(int bits) {
   bool get isEmpty => len == 0;
 }
 
-/// The characters packed in `lw_object.short_text` or `lw_constant.label_short`: the bytes from
-/// the highest non-zero one down; empty for 0.
-String lwShortText(int packed) {
-  final codes = <int>[];
-  for (var i = _fourccBytes - 1; i >= 0; i--) {
-    final code = packed >>> (i * _byteBits) & _byteMask;
-    if (code != 0 || codes.isNotEmpty) codes.add(code);
-  }
-  return String.fromCharCodes(codes);
-}
-
 String fourccText(int fourcc) =>
     String.fromCharCodes([for (var i = _fourccBytes - 1; i >= 0; i--) fourcc >>> (i * _byteBits) & _byteMask]);
 

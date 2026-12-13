@@ -276,14 +276,6 @@ pub fn fourccText(v: u32) [4]u8 {
     return out;
 }
 
-/// The characters packed in `lw_object.short_text` or `lw_constant.label_short`, written to `buf`:
-/// the bytes from the highest non-zero one down; empty for 0.
-pub fn shortText(v: u32, buf: *[4]u8) []const u8 {
-    buf.* = fourccText(v);
-    const skip = @min(@clz(v) / 8, buf.len);
-    return buf[skip..];
-}
-
 pub fn catalogueText(span: CatalogueSpan) error{OutOfMemory}![]const u8 {
     return (try cataloguePool())[span.at..][0..span.len];
 }

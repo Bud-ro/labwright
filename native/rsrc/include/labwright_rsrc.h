@@ -155,10 +155,6 @@ typedef enum lw_emit_form : int32_t {
  * `cap` suffices, is LW_BAD_ARGUMENT. */
 LW_API lw_status lw_emit(const lw_doc *doc, lw_emit_form form, uint8_t *out, size_t cap, size_t *len);
 
-/* The characters packed in lw_object.short_text or lw_constant.label_short: the bytes from the
- * highest non-zero one down, written to `out` (which may be null). Returns how many, 0 for 0. */
-LW_API size_t lw_short_text(uint32_t packed, char out[4]);
-
 /* ---- Editing --------------------------------------------------------------------------- */
 
 /* The rules of the format that deviations and refusals name: keys of LW_T_RULE, whose rows say what
@@ -1818,9 +1814,9 @@ typedef struct lw_object {
   lw_span label;          /* text as the file holds it, in the code page of the machine that saved it: the text
                              of its own text record (opcode 0x22), as a label object holds, else, for a node,
                              its label child's; empty when none. A control's label
-                             is lw_control.label. When empty, `short_text` may hold it */
-  uint32_t short_text;    /* up to four characters packed in a number, the first in the highest non-zero byte; 0 when none.
-                             An object with no label is known by this; lw_short_text unpacks it */
+                             is lw_control.label. A label the file packs in a number (attribute 0x22, up to
+                             four characters, the first in the highest byte) is held as the span of those
+                             characters, which the library writes to the pool past its stored bytes */
   lw_type_row type;       /* its own, else that of the object it stands for; LW_NONE when none */
   uint32_t colors[4];     /* background, foreground, content, chrome as 0x00RRGGBB; LW_NONE when absent or
                              transparent. Foreground is the fgColor attribute (0x6f), not the colour of a
@@ -2127,7 +2123,6 @@ typedef struct lw_structure {
   lw_span label;            /* text: what its selector label shows; empty when it has none. The case frames of
                                files saved by LabVIEW 8 and 9 hold no selector values in the form the library
                                reads; for them this label, the shown frame's selector, is all that is decoded */
-  uint32_t label_short;     /* that label when the file packs it in a number, as lw_object.short_text; else 0 */
 } lw_structure;
 
 typedef enum lw_frame_flags : uint32_t {
@@ -2149,7 +2144,8 @@ typedef struct lw_frame {
 typedef enum lw_case_text : uint16_t {
   LW_CASE_NUMBER,           /* the selector is a number: low and high */
   LW_CASE_TEXT,             /* the selector is a string: `text` */
-  LW_CASE_PACKED_TEXT       /* the selector is a string of up to four characters packed in `low`, as lw_object.short_text */
+  LW_CASE_PACKED_TEXT       /* the selector is a string of up to four characters packed in `low`; `text` holds
+                               them, as lw_object.label */
 } lw_case_text;
 
 typedef enum lw_bound : uint8_t { LW_BOUND_SINGLE, LW_BOUND_INCLUSIVE, LW_BOUND_OPEN } lw_bound;
@@ -2203,9 +2199,9 @@ typedef struct lw_constant {
   lw_span text;
   lw_span raw;              /* the flattened value as the file holds it; empty when the file holds it as a number */
   lw_span label;            /* text: the label shown beside it; empty when none */
-  uint32_t label_short;     /* that label when the file packs it in a number, as lw_object.short_text; else 0 */
-  uint32_t format;          /* how it is shown: its formatStyle attribute, characters packed as short_text; 0 when none.
-                               A format string, when it has one, is a row of LW_T_OBJECT_TEXT. */
+  lw_span format;           /* text: how it is shown, the characters its formatStyle attribute (0x74) packs in a
+                               number, as lw_object.label; empty when none. A format string, when it has one,
+                               is a row of LW_T_OBJECT_TEXT. */
   lw_constant_row elements_first; /* in the order the file holds them */
   uint32_t elements_count;
   lw_derived_word_row dims_first; /* the size of each dimension */

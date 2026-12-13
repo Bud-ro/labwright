@@ -1090,9 +1090,7 @@ List<int> _endpoints(RsrcDocument doc, int wire) {
 }
 
 String? _label(RsrcDocument doc, int row) {
-  final span = doc.objects.label(row);
-  final short = doc.objects.shortText(row);
-  final text = (span.isEmpty && short != 0 ? lwShortText(short) : doc.text(span)).trim();
+  final text = doc.text(doc.objects.label(row)).trim();
   return text.isEmpty ? null : text;
 }
 

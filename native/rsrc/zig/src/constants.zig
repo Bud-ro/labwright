@@ -334,7 +334,7 @@ fn componentsFill(body: []const u8) bool {
 }
 
 fn blank(object: u32, type_row: u32) rows.Constant {
-    return .{ .object = object, .type = type_row, .kind = @backingInt(Kind.undecoded), .by_type = 0, .reserved = 0, .first_shown = 0, .integer = 0, .number = 0, .text = .empty, .raw = .empty, .label = .empty, .label_short = 0, .format = 0, .elements_first = 0, .elements_count = 0, .dims_first = 0, .dims_count = 0, .path_base = @backingInt(paths.Base.other) };
+    return .{ .object = object, .type = type_row, .kind = @backingInt(Kind.undecoded), .by_type = 0, .reserved = 0, .first_shown = 0, .integer = 0, .number = 0, .text = .empty, .raw = .empty, .label = .empty, .format = .empty, .elements_first = 0, .elements_count = 0, .dims_first = 0, .dims_count = 0, .path_base = @backingInt(paths.Base.other) };
 }
 
 fn printable(c: u8) bool {
@@ -353,22 +353,17 @@ pub fn pathBody(bytes: []const u8) ?Span {
     return .{ .at = path_head, .len = @intCast(end - path_head) };
 }
 
-const Shown = struct { label: rows.Span = .empty, short: u32 = 0 };
-
-fn shownLabel(c: *const Ctx, r: u32) Shown {
+fn shownLabel(c: *const Ctx, r: u32) rows.Span {
     var shells = c.children(r);
     while (shells.next()) |shell| {
         var parts = c.children(shell);
         while (parts.next()) |part| {
             if (c.code(part) != class.text_label) continue;
-            const label = c.objects[part].label;
-            if (label.len != 0) {
-                const t = graph.trimmedSpan(c, label);
-                if (t.len != 0) return .{ .label = t };
-            } else if (c.objects[part].short_text != 0) return .{ .short = c.objects[part].short_text };
+            const t = graph.trimmedSpan(c, c.objects[part].label);
+            if (t.len != 0) return t;
         }
     }
-    return .{};
+    return .empty;
 }
 
 fn firstShown(c: *const Ctx, r: u32) u32 {
@@ -408,10 +403,8 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
         const r: u32 = @intCast(ri);
         if (obj.class_code != class.constant or !c.isDiagram(r)) continue;
         var row = blank(r, obj.type);
-        const shown = shownLabel(c, r);
-        row.label = shown.label;
-        row.label_short = shown.short;
-        row.format = formatOf(c, r);
+        row.label = shownLabel(c, r);
+        row.format = c.doc.packedText(formatOf(c, r));
         row.first_shown = firstShown(c, r);
         constant_of[r] = @intCast(list.items.len);
         const rec_row = c.facts[r].const_value;

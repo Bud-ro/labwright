@@ -1028,7 +1028,7 @@ pub const CaseText = enum(u16) {
     number = 0,
     /// the selector is a string: `text`
     text = 1,
-    /// the selector is a string of up to four characters packed in `low`, as lw_object.short_text
+    /// the selector is a string of up to four characters packed in `low`; `text` holds them, as lw_object.label
     packed_text = 2,
 };
 
@@ -2617,8 +2617,6 @@ pub const Object = extern struct {
     holds_terminals: refs.Flag(u16),
     /// text as the file holds it, in the code page of the machine that saved it: the text of its own text record (opcode 0x22), as a label object holds, else, for a node, its label child's; empty when none
     label: refs.TextSpan,
-    /// up to four characters packed, the first in the highest non-zero byte; 0 when none
-    short_text: u32,
     /// its type, or LW_NONE
     type: TypeRow,
     /// 0x00RRGGBB or LW_NONE
@@ -2890,8 +2888,6 @@ pub const Structure = extern struct {
     default_frame: FrameRow,
     /// what its selector label shows, platform code page; empty when it has none. The case frames of files saved by LabVIEW 8 and 9 hold no selector values in the form the library reads; for them this label, the shown frame's selector, is all that is decoded
     label: refs.TextSpan,
-    /// that label packed in a number, as lw_object.short_text; else 0
-    label_short: u32,
 
     pub const header_name = "lw_structure";
     pub const sorted = [_][]const u8{"object"};
@@ -2958,10 +2954,8 @@ pub const Constant = extern struct {
     raw: refs.BytesSpan,
     /// the label shown beside it, platform code page; empty when none
     label: refs.TextSpan,
-    /// that label packed in a number, as lw_object.short_text; else 0
-    label_short: u32,
-    /// how it is shown: its formatStyle attribute, characters packed as short_text; 0 when none
-    format: u32,
+    /// how it is shown: the characters its formatStyle attribute packs in a number; empty when none
+    format: refs.TextSpan,
     /// the elements of an array, or the members of a cluster
     elements: refs.Run(Table.constant, Constant),
     /// the size of each dimension of an array
@@ -4237,7 +4231,6 @@ pub const plain = struct {
         carries_basis: u8 = 0,
         holds_terminals: u16 = 0,
         label: Span = .empty,
-        short_text: u32 = 0,
         type: u32 = std.math.maxInt(u32),
         colors: [4]u32 = @splat(0),
     };
@@ -4350,7 +4343,6 @@ pub const plain = struct {
         shown: u32 = std.math.maxInt(u32),
         default_frame: u32 = std.math.maxInt(u32),
         label: Span = .empty,
-        label_short: u32 = 0,
     };
 
     pub const Frame = extern struct {
@@ -4385,8 +4377,7 @@ pub const plain = struct {
         text: Span = .empty,
         raw: Span = .empty,
         label: Span = .empty,
-        label_short: u32 = 0,
-        format: u32 = 0,
+        format: Span = .empty,
         elements_first: u32 = 0,
         elements_count: u32 = 0,
         dims_first: u32 = 0,

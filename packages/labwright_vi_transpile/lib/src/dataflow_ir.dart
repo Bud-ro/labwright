@@ -570,12 +570,7 @@ class _Builder {
 
   int _port(int terminal) => _oid(doc.terminals.object(terminal));
 
-  String? _label(int row) {
-    final span = doc.objects.label(row);
-    final short = doc.objects.shortText(row);
-    final text = (span.isEmpty && short != 0 ? lwShortText(short) : doc.text(span)).trim();
-    return text.isEmpty ? null : text;
-  }
+  String? _label(int row) => _text(doc.objects.label(row));
 
   String? _typeName(int row) {
     final label = LvType.at(doc, doc.objects.type(row))?.label?.trim();
@@ -868,14 +863,11 @@ class _Builder {
     final port = _port(terminals.single);
     ownerOfPort[port] = _oid(object);
     final what = doc.nodes.what(node);
-    final short = what == lwNone ? 0 : doc.constants.labelShort(what);
     return LvConstUnit(
       oid: _oid(object),
       port: port,
       constant: what == lwNone ? null : LvConstant(doc, what),
-      label:
-          (what == lwNone ? null : _text(doc.constants.label(what))) ??
-          (short == 0 ? null : _text0(lwShortText(short))),
+      label: what == lwNone ? null : _text(doc.constants.label(what)),
     );
   }
 
@@ -1079,7 +1071,6 @@ class _Builder {
     for (final (:range, :frame) in stored) {
       ranges.add(_range(range, frame, strings));
     }
-    final selectorShort = structures.labelShort(row);
     return LvStructUnit(
       oid: _oid(object),
       kind: kind,
@@ -1088,7 +1079,7 @@ class _Builder {
       inPlaceClusterPairs: clusterPairs,
       frames: [for (final frame in frameRows) _region(_oid(frames.object(frame)), frame)],
       displayedFrame: shown == lwNone ? frameRows.length : frames.index(shown),
-      displayedCase: _text(structures.label(row)) ?? (selectorShort == 0 ? null : _text0(lwShortText(selectorShort))),
+      displayedCase: _text(structures.label(row)),
       selectorRanges: ranges,
       selectorStrings: strings,
       defaultFrame: defaultFrame == lwNone ? 0 : frames.index(defaultFrame),
@@ -1107,16 +1098,13 @@ class _Builder {
     var low = ranges.low(r);
     var high = range.textForm == LwCaseText.number ? ranges.high(r) : null;
     switch (range.textForm) {
-      case LwCaseText.text:
+      case LwCaseText.text || LwCaseText.packedText:
         low = strings.length;
         strings.add(doc.text(ranges.text(r)));
         if (!ranges.highText(r).isEmpty) {
           high = strings.length;
           strings.add(doc.text(ranges.highText(r)));
         }
-      case LwCaseText.packedText:
-        low = strings.length;
-        strings.add(lwShortText(ranges.low(r)));
       case LwCaseText.number:
     }
     return LvSelectorRange(

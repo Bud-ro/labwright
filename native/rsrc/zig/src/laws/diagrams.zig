@@ -739,7 +739,7 @@ fn shownLabel(ctx: *Ctx, o: law.Rows(.object), hidden: []const bool, r: law.type
     var it = law.children(law.types.Object, o, law.num(r));
     while (it.next()) |k| {
         if (o[k].heap != .diagram or o[k].class_code != law.named.text_label_class) continue;
-        if (std.mem.trim(u8, ctx.bytes(o[k].label), &std.ascii.whitespace).len == 0 and o[k].short_text == 0) continue;
+        if (std.mem.trim(u8, ctx.bytes(o[k].label), &std.ascii.whitespace).len == 0) continue;
         return if (hidden[k]) null else k;
     }
     return null;

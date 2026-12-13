@@ -92,13 +92,6 @@ pub export fn lw_emit(doc: ?*const Doc, form: c_int, out: ?[*]u8, cap: usize, le
     return .ok;
 }
 
-pub export fn lw_short_text(v: u32, out: ?*[4]u8) callconv(.c) usize {
-    var buf: [4]u8 = undefined;
-    const text = @import("lib.zig").shortText(v, &buf);
-    if (out) |o| @memcpy(o[0..text.len], text);
-    return text.len;
-}
-
 pub export fn lw_edit_begin(base: ?*const Doc, out: ?**edit.Edit) callconv(.c) Status {
     const d = base orelse return .bad_argument;
     const dst = out orelse return .bad_argument;

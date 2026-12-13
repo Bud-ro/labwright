@@ -135,7 +135,39 @@ const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, r
 pub const Result = struct {
     objects: []rows.Object,
     references: []rows.Reference,
+    pool: ?[]u8,
+    packed_texts: []doc_file.PackedText,
 };
+
+const Packed = struct { pool: ?[]u8 = null, texts: []doc_file.PackedText = &.{} };
+
+fn packedTexts(doc: *const Doc, values: *std.ArrayList(u32)) error{OutOfMemory}!Packed {
+    std.mem.sortUnstable(u32, values.items, {}, std.sort.asc(u32));
+    var n: usize = 0;
+    var extra: usize = 0;
+    for (values.items) |v| {
+        if (v == 0 or (n != 0 and values.items[n - 1] == v)) continue;
+        values.items[n] = v;
+        n += 1;
+        extra += 4 - @clz(v) / 8;
+    }
+    if (n == 0) return .{};
+    const base = doc.poolBytes();
+    const pool = try gpa.alloc(u8, base.len + extra);
+    errdefer gpa.free(pool);
+    @memcpy(pool[0..base.len], base);
+    const texts = try gpa.alloc(doc_file.PackedText, n);
+    var at: u32 = @intCast(base.len);
+    for (values.items[0..n], texts) |v, *t| {
+        var buf: [4]u8 = undefined;
+        std.mem.writeInt(u32, &buf, v, .big);
+        const text = buf[@clz(v) / 8 ..];
+        @memcpy(pool[at..][0..text.len], text);
+        t.* = .{ .value = v, .span = .{ .at = at, .len = @intCast(text.len) } };
+        at += @intCast(text.len);
+    }
+    return .{ .pool = pool, .texts = texts };
+}
 
 const Builder = struct {
     doc: *const Doc,
@@ -145,8 +177,11 @@ const Builder = struct {
     scopes: std.ArrayList(Scope) = .empty,
     kind: HeapKind = .diagram,
     shared_structure_space: bool = false,
+    packed_texts: []const doc_file.PackedText = &.{},
+    packed_values: std.ArrayList(u32) = .empty,
 
     fn deinit(b: *Builder) void {
+        b.packed_values.deinit(gpa);
         b.objects.deinit(gpa);
         b.work.deinit(gpa);
         b.refs.deinit(gpa);
@@ -250,7 +285,7 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                         w.origin_left +%= o.pane_origin[1] +% if (nested) o.stored_left else if (cosmetic) o.local[left] else 0;
                     }
                 }
-                try b.objects.append(gpa, .{ .oid = rec.value, .record = i, .parent = owner, .end = row + 1, .class_code = @intCast(rec.extent), .heap = @backingInt(b.kind), .role = 0, .flags = 0, .bounds = @splat(0), .has_bounds = 0, .depth = b.depth(), .carries = 0, .carries_basis = @backingInt(CarriesBasis.unknown), .holds_terminals = 0, .label = .empty, .short_text = 0, .type = rows.none, .colors = @splat(rows.none) });
+                try b.objects.append(gpa, .{ .oid = rec.value, .record = i, .parent = owner, .end = row + 1, .class_code = @intCast(rec.extent), .heap = @backingInt(b.kind), .role = 0, .flags = 0, .bounds = @splat(0), .has_bounds = 0, .depth = b.depth(), .carries = 0, .carries_basis = @backingInt(CarriesBasis.unknown), .holds_terminals = 0, .label = .empty, .type = rows.none, .colors = @splat(rows.none) });
                 try b.work.append(gpa, w);
                 try b.scopes.append(gpa, .{ .end = rec.end, .object = row, .closed = !form.unclosed });
             },
@@ -267,10 +302,13 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                 if (owner != rows.none and rec.id == cat.ref.dco_ref and b.work.items[owner].dco == null) b.work.items[owner].dco = rec.value;
             },
             .number => {
+                const value: u32 = if (form.flag_set) 1 else rec.value;
+                const scope = b.scopes.getLastOrNull();
+                const listed = scope != null and scope.?.object == rows.none and @as(u8, @truncate(scope.?.id)) == graph.group.selector_strings;
+                if (value != 0 and (listed or rec.id == cat.attr.short_text or rec.id == graph.attr.format_style)) try b.packed_values.append(gpa, value);
                 if (owner == rows.none) continue;
                 if (capture.active and capture.owner == owner and capture.run_open and (rec.id == cat.font_run.start or rec.id == cat.font_run.font_id)) continue;
                 const w = &b.work.items[owner];
-                const value: u32 = if (form.flag_set) 1 else rec.value;
                 if (rec.id == cat.fp.pane_origin and b.kind == .panel and b.scopes.getLast().object == owner) {
                     w.pane_origin = .{ @as(i16, @bitCast(@as(u16, @truncate(value >> 16)))), @as(i16, @bitCast(@as(u16, @truncate(value)))) };
                 } else if (rec.id == cat.attr.type_desc_index) {
@@ -446,7 +484,7 @@ fn bubbleLabels(b: *Builder, first: u32, end: u32) void {
         while (c < o[r].end) : (c = o[c].end) {
             if (o[c].class_code != label_class or w[c].label == .none) continue;
             if (w[c].label == .short) {
-                if (o[r].short_text == 0) o[r].short_text = w[c].short_text;
+                if (o[r].label.len == 0) o[r].label = doc_file.packedSpan(b.packed_texts, w[c].short_text);
                 break;
             }
             const t = trimmed(pool, w[c].span);
@@ -479,12 +517,18 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
         }
         spans[k] = .{ .first = kind_first, .end = @intCast(b.objects.items.len) };
     }
+    const packed_texts = try packedTexts(doc, &b.packed_values);
+    errdefer if (packed_texts.pool) |p| {
+        gpa.free(p);
+        gpa.free(packed_texts.texts);
+    };
+    b.packed_texts = packed_texts.texts;
     const o = b.objects.items;
     const w = b.work.items;
     for (o, w) |*obj, *x| {
         if (x.label == .caption) obj.label = x.span;
+        if (obj.label.len == 0 and x.short_text != 0) obj.label = doc_file.packedSpan(b.packed_texts, x.short_text);
         obj.flags = x.flags orelse 0;
-        obj.short_text = x.short_text;
         if (x.bounded) {
             obj.has_bounds = 1;
             obj.bounds = .{ x.abs[left], x.abs[top], x.abs[right], x.abs[bottom] };
@@ -531,7 +575,7 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     const objects = try b.objects.toOwnedSlice(gpa);
     errdefer gpa.free(objects);
     const references = try b.refs.toOwnedSlice(gpa);
-    return .{ .objects = objects, .references = references };
+    return .{ .objects = objects, .references = references, .pool = packed_texts.pool, .packed_texts = packed_texts.texts };
 }
 
 pub const Join = struct {

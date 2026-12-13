@@ -25,6 +25,13 @@ pub const Raw = struct { ptr: ?*const anyopaque, count: u32 };
 
 fn computeObjects(d: *Doc) Error!void {
     const result = try derived.compute(d);
+    errdefer gpa.free(result.packed_texts);
+    const label_pool = if (result.pool) |p| doc_file.Pool.create(p) catch |e| {
+        gpa.free(result.objects);
+        gpa.free(result.references);
+        return e;
+    } else null;
+    errdefer if (label_pool) |p| p.release();
     const objects = doc_file.Block.fromSlice(rows.Object, result.objects) catch |e| {
         gpa.free(result.references);
         return e;
@@ -33,6 +40,8 @@ fn computeObjects(d: *Doc) Error!void {
         objects.release();
         return e;
     };
+    d.packed_texts = result.packed_texts;
+    @atomicStore(?*doc_file.Pool, &d.label_pool, label_pool, .release);
     d.tables[Table.object.id()] = objects;
     d.tables[Table.reference.id()] = references;
 }
