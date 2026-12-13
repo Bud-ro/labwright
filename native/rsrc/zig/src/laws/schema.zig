@@ -172,6 +172,7 @@ fn sectionClassed(doc: *const law.Doc, reach: *const Reach, i: u32, s: rows.Sect
 
 fn innerClassed(doc: *const law.Doc, reach: *const Reach, section: u32) u64 {
     const inner = law.open(doc, section) orelse return 0;
+    defer inner.release();
     const s = law.rowsUntracked(inner, .section);
     var sum: u64 = 0;
     for (law.rowsUntracked(inner, .coverage)) |x| {
@@ -399,9 +400,9 @@ pub const laws = [_]law.Law{
         .{ .key = "type_member", .count = 1552458 },
         .{ .key = "pane_slot", .count = 121925 },
         .{ .key = "summary", .count = 10217 },
-        .{ .key = "utf8_text", .count = 4345 },
+        .{ .key = "utf8_text", .count = 4346 },
         .{ .key = "coverage", .count = 392511 },
-        .{ .key = "object_text", .count = 457513 },
+        .{ .key = "object_text", .count = 458106 },
         .{ .key = "label", .count = 526525 },
         .{ .key = "text_run", .count = 168365 },
     } },
@@ -416,7 +417,7 @@ pub const laws = [_]law.Law{
         .{ .key = "primitive", .count = 257 },
         .{ .key = "primitive_terminal", .count = 1717 },
         .{ .key = "rule", .count = 27 },
-        .{ .key = "enum", .count = 569 },
+        .{ .key = "enum", .count = 570 },
     } },
     .{ .name = "catalogue_spans_in_pool", .statement = "every text of a catalogue row lies in the catalogue pool", .needs = &.{.@"enum"}, .reads = &all_tables, .finish = catalogueSpansInPool },
     .{ .name = "stored_runs_ascend", .statement = "the runs one field of a stored table owns ascend and do not overlap", .needs = &.{.section}, .reads_layer = .stored, .check = storedRunsAscend },

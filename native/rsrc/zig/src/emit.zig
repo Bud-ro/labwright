@@ -14,7 +14,7 @@ const gpa = doc_file.gpa;
 
 pub const Form = enum(c_int) { stored, inflated };
 
-pub const Error = error{ OutOfMemory, TooLarge };
+pub const Error = error{ OutOfMemory, TooLarge, Damaged };
 
 const word = parse.word;
 const info_head = parse.info.entries;
@@ -159,7 +159,7 @@ fn payloadOf(doc: *const Doc, form: Form, s: rows.Section, devs: *const Deviatio
         const tb = typed.Tables.ofDoc(doc, &devs.overrides);
         typed.encode(&tb, s.body_table, s.body, &out) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
-            error.Invalid => return error.TooLarge,
+            error.Invalid => return error.Damaged,
         };
         const body = try out.toOwnedSlice(gpa);
         if (!compress) return .{ .len = body.len, .owned = body };
@@ -392,7 +392,7 @@ pub fn extents(doc: *const Doc) Error![]rows.Extent {
                 defer out.deinit(gpa);
                 typed.encode(&tb, s.body_table, s.body, &out) catch |e| switch (e) {
                     error.OutOfMemory => return error.OutOfMemory,
-                    error.Invalid => return error.TooLarge,
+                    error.Invalid => return error.Damaged,
                 };
             },
         }

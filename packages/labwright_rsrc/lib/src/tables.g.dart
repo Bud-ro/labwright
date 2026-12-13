@@ -36,7 +36,7 @@ enum LwStatus {
   /// The bytes begin as an RSRC file, or a PNG, but end before the end it gives itself.
   truncated(7),
 
-  /// The bytes begin as an RSRC file, or a PNG that carries one, but what follows does not hold together: an offset or count that points where nothing can be, a checksum that does not match.
+  /// The bytes begin as an RSRC file, or a PNG that carries one, but what follows does not hold together: an offset or count that points where nothing can be, a checksum that does not match; lw_emit: stored tables that do not describe a file, which no document lw_parse or lw_edit_commit gives has.
   damaged(8),
 
   /// A null pointer where one is needed; lw_open: a section that holds no file; lw_emit: a form that is not one.
@@ -1210,7 +1210,7 @@ enum LwBound {
 
 /// The values of `lw_constant_kind`.
 enum LwConstantKind {
-  /// Only `raw`.
+  /// Only `raw`. An empty `raw`: the object holds no constValue record (attribute 0x26c), and where its value is held is not yet decoded.
   undecoded(0),
 
   /// Integer.
@@ -1350,10 +1350,10 @@ extension type const LwObjectFlags(int bits) {
 
 /// The values of `lw_object_text_kind`.
 enum LwObjectTextKind {
-  /// Its description.
+  /// Its description: the first 0x19 slot of the tip strip object (class 0xc1) under it, empty slots counted. That this slot is the description is inferred from the texts (long, with <B> tags) and the manual's account of a description; the file does not name it.
   help(0),
 
-  /// Its tip strip.
+  /// Its tip strip: the second 0x19 slot of that tip strip object. That it is the tip strip is inferred from the texts (short, without tags) and the manual's account of a tip strip.
   tip(1),
 
   /// A format string for its value.
@@ -1366,7 +1366,10 @@ enum LwObjectTextKind {
   itemLabel(6),
 
   /// One item of an enum or ring, in order; one row per item.
-  item(7);
+  item(7),
+
+  /// A 0x19 text inside a list of an object other than a tip strip: names of the frames of some structures, rows of a listbox, entries of a graph legend; its role is not yet decoded.
+  listed(8);
 
   const LwObjectTextKind(this.value);
   final int value;
@@ -12939,11 +12942,11 @@ extension type const LwSummary._((LwSummaryRows, int) _r) {
   LwSummaryRows get rowTable => _r.$1;
   int get rowIndex => _r.$2;
 
-  /// The file's name as it records it, platform code page.
+  /// The file's name as it records it, platform code page; empty for a library (LVAR).
   LwSpan get name => _r.$1.name(_r.$2);
   String get nameText => _r.$1.document!.text(_r.$1.name(_r.$2));
 
-  /// Its window title, platform code page; empty when it has none.
+  /// Its window title, platform code page; empty when it has none, and for a library.
   LwSpan get title => _r.$1.title(_r.$2);
   String get titleText => _r.$1.document!.text(_r.$1.title(_r.$2));
 

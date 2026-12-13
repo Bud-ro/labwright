@@ -76,7 +76,8 @@ typedef enum lw_status {
   LW_TRUNCATED,         /* the bytes begin as an RSRC file, or a PNG, but end before the end it gives itself */
   LW_DAMAGED,           /* the bytes begin as an RSRC file, or a PNG that carries one, but what follows does not
                            hold together: an offset or count that points where nothing can be, a checksum that
-                           does not match */
+                           does not match; lw_emit: stored tables that do not describe a file, which no document
+                           lw_parse or lw_edit_commit gives has */
   LW_BAD_ARGUMENT       /* a null pointer where one is needed; lw_open: a section that holds no file;
                            lw_emit: a form that is not one */
 } lw_status;
@@ -142,6 +143,10 @@ typedef enum lw_emit_form {
  * cap 0 sizes the buffer. A `form` that is not a value of lw_emit_form, or a null `out` where
  * `cap` suffices, is LW_BAD_ARGUMENT. */
 LW_API lw_status lw_emit(const lw_doc *doc, lw_emit_form form, uint8_t *out, size_t cap, size_t *len);
+
+/* The characters packed in lw_object.short_text or lw_constant.label_short: the bytes from the
+ * highest non-zero one down, written to `out` (which may be null). Returns how many, 0 for 0. */
+LW_API size_t lw_short_text(uint32_t packed, char out[4]);
 
 /* ---- Editing --------------------------------------------------------------------------- */
 
@@ -1643,9 +1648,9 @@ typedef struct lw_object {
   uint16_t holds_terminals; /* 1 when it carries a list of terminals of its own, whatever its role */
   lw_span label;          /* text as the file holds it, in the code page of the machine that saved it: its
                              caption, else, for a node, its label child's; empty when none. A control's label
-                             is lw_control.label */
+                             is lw_control.label. When empty, `short_text` may hold it */
   uint32_t short_text;    /* up to four characters packed in a number, the first in the highest non-zero byte; 0 when none.
-                             An object with no label is known by this. */
+                             An object with no label is known by this; lw_short_text unpacks it */
   uint32_t type;          /* row of LW_T_TYPE: its own, else that of the object it stands for; LW_NONE when none */
   uint32_t colors[4];     /* background, foreground, content, chrome as 0x00RRGGBB; LW_NONE when absent or transparent */
 } lw_object;
@@ -1972,7 +1977,8 @@ typedef struct lw_case_range {
 } lw_case_range;
 
 typedef enum lw_constant_kind {
-  LW_CONSTANT_UNDECODED,    /* only `raw` */
+  LW_CONSTANT_UNDECODED,    /* only `raw`. An empty `raw`: the object holds no constValue record (attribute
+                               0x26c), and where its value is held is not yet decoded */
   LW_CONSTANT_INTEGER,      /* integer */
   LW_CONSTANT_FLOAT,        /* number */
   LW_CONSTANT_BOOLEAN,      /* integer: 0 or 1 */
@@ -2032,7 +2038,8 @@ typedef struct lw_control {
   double minimum;
   double maximum;
   uint32_t label;           /* row of LW_T_LABEL: the label of `display` whose partRole attribute is 16, else that
-                               of a child of `object`; LW_NONE when none. Its text is that of its object */
+                               of a child of `object`; LW_NONE when none. Its text is that of its object:
+                               lw_object.label, else lw_object.short_text */
   uint32_t reserved2;
 } lw_control;
 
@@ -2065,7 +2072,10 @@ typedef struct lw_link_name {
   uint32_t texts_count;
 } lw_link_name;
 
-/* Where a file of one dependency is. One row per path a link holds, in file order. */
+/* Where a file of one dependency is. One row per path a link holds, in file order. In a relative
+ * path each leading empty component goes up one level from the file that holds the link, the first
+ * to that file's folder, and the components after them go down from there; so read, the relative
+ * paths of files kept with their dependencies name files that exist. */
 typedef struct lw_link_path {
   uint32_t link;            /* row of LW_T_LINK */
   uint32_t part;            /* row of LW_T_LINK_PART that holds the path */
@@ -2129,8 +2139,8 @@ typedef enum lw_text_encoding_basis {
 } lw_text_encoding_basis;
 
 typedef struct lw_summary {
-  lw_span name;             /* text: the file's name as it records it */
-  lw_span title;            /* text: its window title; empty when it has none */
+  lw_span name;             /* text: the file's name as it records it; empty for a library (LVAR) */
+  lw_span title;            /* text: its window title; empty when it has none, and for a library */
   uint32_t version;         /* row of LW_T_VERSION: the LabVIEW that saved it, or LW_NONE */
   uint16_t major;           /* that version in numbers */
   uint8_t minor;
@@ -2163,14 +2173,22 @@ typedef struct lw_coverage {
 } lw_coverage;
 
 typedef enum lw_object_text_kind {
-  LW_OBJECT_TEXT_HELP,             /* its description */
-  LW_OBJECT_TEXT_TIP,              /* its tip strip */
+  LW_OBJECT_TEXT_HELP,             /* its description: the first 0x19 slot of the tip strip object (class 0xc1)
+                                      under it, empty slots counted. That this slot is the description is
+                                      inferred from the texts (long, with <B> tags) and the manual's account
+                                      of a description; the file does not name it */
+  LW_OBJECT_TEXT_TIP,              /* its tip strip: the second 0x19 slot of that tip strip object. That it is
+                                      the tip strip is inferred from the texts (short, without tags) and the
+                                      manual's account of a tip strip */
   LW_OBJECT_TEXT_FORMAT,           /* a format string for its value */
   LW_OBJECT_TEXT_PLOT_NAME,
   LW_OBJECT_TEXT_SYMBOL,           /* the function a foreign call names */
   LW_OBJECT_TEXT_METHOD,
   LW_OBJECT_TEXT_ITEM_LABEL,
-  LW_OBJECT_TEXT_ITEM       /* one item of an enum or ring, in order; one row per item */
+  LW_OBJECT_TEXT_ITEM,      /* one item of an enum or ring, in order; one row per item */
+  LW_OBJECT_TEXT_LISTED     /* a 0x19 text inside a list of an object other than a tip strip: names of the
+                               frames of some structures, rows of a listbox, entries of a graph legend; its
+                               role is not yet decoded */
 } lw_object_text_kind;
 
 /* One text an object carries besides its label. Rows of one object are contiguous and in the
@@ -2238,7 +2256,8 @@ typedef struct lw_draw {
 /* How sure the library is of a name it gives. */
 typedef enum lw_standing { LW_UNNAMED, LW_SHAPE_ONLY, LW_INFERRED, LW_CONFIRMED } lw_standing;
 
-/* In catalogue rows a span points into the catalogue pool: lw_pool with a null document. */
+/* In catalogue rows a span points into the catalogue pool: lw_pool with a null document, never a
+ * document's pool. */
 typedef struct lw_tag {
   uint32_t tag;           /* key; fourcc */
   uint16_t body_table;    /* the table that holds the head row of a section with this tag */

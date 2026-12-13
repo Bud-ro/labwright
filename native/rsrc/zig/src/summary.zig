@@ -12,6 +12,7 @@ const none = rows.none;
 
 const tags = struct {
     const title = rows.fourcc("TITL");
+    const library = rows.fourcc("LVAR");
     const libraries = rows.fourcc("LIBN");
     const vers = rows.fourcc("vers");
 };
@@ -72,8 +73,9 @@ pub fn build(doc: *const Doc, objects: []const rows.Object, texts: *std.ArrayLis
     out.text_encoding = @backingInt(verdict.encoding);
     out.text_encoding_basis = @backingInt(verdict.basis);
     const sections = doc.get(.section);
+    const library = doc.get(.file)[0].kind == tags.library;
     for (sections) |s| {
-        if (s.name_order == 0) out.name = s.name;
+        if (s.name_order == 0 and !library) out.name = s.name;
         if (s.tag == tags.vers and s.id == saving_version_id and s.body_table == Table.version.id() and out.version == none) out.version = s.body;
     }
     if (out.version != none) {
@@ -84,7 +86,7 @@ pub fn build(doc: *const Doc, objects: []const rows.Object, texts: *std.ArrayLis
         out.patch = @intCast(word >> version.patch_shift & version.nibble_mask);
     }
     const stored = doc.get(.text);
-    if (textBlockOf(doc, tags.title)) |t| {
+    if (if (library) null else textBlockOf(doc, tags.title)) |t| {
         out.title = if (t.text.len != 0) t.text else if (t.texts_count != 0) stored[t.texts_first].text else Span.empty;
     }
     out.libraries_first = @intCast(texts.items.len);

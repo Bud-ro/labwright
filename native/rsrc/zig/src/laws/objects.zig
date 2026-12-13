@@ -162,6 +162,12 @@ fn summaryNamesRoots(ctx: *Ctx) void {
     if (s[0].panel != law.none and (o[s[0].panel].parent != law.none or o[s[0].panel].heap != c.LW_HEAP_PANEL)) ctx.fail(.summary, 0, "panel {d} is not a panel root", .{s[0].panel});
 }
 
+fn librarySummariesUnnamed(ctx: *Ctx) void {
+    if (ctx.rows(.file)[0].kind != law.fourcc("LVAR")) return;
+    const s = ctx.rows(.summary)[0];
+    if (s.name.len != 0 or s.title.len != 0) ctx.fail(.summary, 0, "a library named {d} bytes, titled {d}", .{ s.name.len, s.title.len });
+}
+
 fn labelsOwned(ctx: *Ctx) void {
     const runs = ctx.rows(.text_run);
     const o = ctx.rows(.object);
@@ -185,6 +191,18 @@ fn objectTextsContiguous(ctx: *Ctx) void {
         if (i > 0 and t[i - 1].object == x.object) continue;
         if (seen[x.object]) ctx.fail(.object_text, @intCast(i), "the texts of object {d} resume", .{x.object});
         seen[x.object] = true;
+    }
+}
+
+fn objectTextKinds(ctx: *Ctx) void {
+    const t = ctx.rows(.object_text);
+    for (t, 0..) |x, i| {
+        ctx.count(x.kind, 1);
+        if (x.kind != c.LW_OBJECT_TEXT_HELP and x.kind != c.LW_OBJECT_TEXT_TIP) continue;
+        for (t[i + 1 ..]) |y| {
+            if (y.object != x.object) break;
+            if (y.kind == x.kind) ctx.fail(.object_text, @intCast(i), "object {d} has two texts of kind {d}", .{ x.object, x.kind });
+        }
     }
 }
 
@@ -267,8 +285,20 @@ pub const laws = [_]law.Law{
         .{ .key = "role_part", .count = 670961 },
     } },
     .{ .name = "summary_names_roots", .statement = "a document has one summary, whose diagram and panel are roots of their heaps", .needs = &.{ .summary, .object }, .check = summaryNamesRoots },
+    .{ .name = "library_summaries_unnamed", .statement = "the summary of a library has no name and no title", .needs = &.{ .file, .summary }, .check = librarySummariesUnnamed },
     .{ .name = "labels_owned", .statement = "a label and what it labels are in one heap, and its runs start in ascending order", .needs = &.{ .label, .text_run, .object }, .check = labelsOwned },
     .{ .name = "plot_names_text", .statement = "every plot name row is non-empty and holds no control byte", .needs = &.{.object_text}, .check = plotNamesText },
     .{ .name = "help_texts_text", .statement = "no help or tip row holds a byte below 0x20 aside from tab, line feed and carriage return", .needs = &.{.object_text}, .check = helpTextsText },
+    .{ .name = "object_text_kinds", .statement = "an object has at most one description and one tip, and the texts of each kind equal the pinned table", .needs = &.{.object_text}, .check = objectTextKinds, .key = .enumeration, .key_enum = "lw_object_text_kind", .pins = &.{
+        .{ .key = "object_text_help", .count = 60764 },
+        .{ .key = "object_text_tip", .count = 773 },
+        .{ .key = "object_text_format", .count = 4442 },
+        .{ .key = "object_text_plot_name", .count = 3013 },
+        .{ .key = "object_text_symbol", .count = 6766 },
+        .{ .key = "object_text_method", .count = 2737 },
+        .{ .key = "object_text_item_label", .count = 1177 },
+        .{ .key = "object_text_item", .count = 365749 },
+        .{ .key = "object_text_listed", .count = 12685 },
+    } },
     .{ .name = "object_texts_contiguous", .statement = "the texts of one object are contiguous rows", .needs = &.{ .object_text, .object }, .check = objectTextsContiguous },
 };

@@ -17,6 +17,7 @@ fn fatal(e: lazy.Error, t: ?Table) noreturn {
     const what = switch (e) {
         error.OutOfMemory => "out of memory",
         error.TooLarge => "a table or pool past 4 GiB",
+        error.Damaged => "stored tables that do not describe a file",
     };
     std.debug.panic("labwright_rsrc: {s} while computing {s}", .{ what, if (t) |x| @tagName(x) else "the catalogue pool" });
 }
@@ -89,6 +90,13 @@ pub export fn lw_emit(doc: ?*const Doc, form: c_int, out: ?[*]u8, cap: usize, le
     const dst = out orelse return .bad_argument;
     emit.write(&p, dst[0..total]) catch |e| return status(e);
     return .ok;
+}
+
+pub export fn lw_short_text(v: u32, out: ?*[4]u8) callconv(.c) usize {
+    var buf: [4]u8 = undefined;
+    const text = @import("lib.zig").shortText(v, &buf);
+    if (out) |o| @memcpy(o[0..text.len], text);
+    return text.len;
 }
 
 pub export fn lw_edit_begin(base: ?*const Doc, out: ?**edit.Edit) callconv(.c) Status {

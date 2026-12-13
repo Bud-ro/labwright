@@ -386,6 +386,19 @@ test "a section that holds a whole image is a nested document" {
     try testing.expectEqualStrings("inner", nested.bytesOf(nested.get(.@"opaque")[0].bytes));
 }
 
+test "the Zig API's open gives an owned document that outlives the outer one" {
+    const api = @import("lib.zig");
+    const inner = try (Image{ .sections = &.{.{ .tag = "XTXT", .payload = "inner" }} }).build();
+    defer gpa.free(inner);
+    const outer = try (Image{ .sections = &.{ .{ .tag = "VINS", .payload = "\x00\x00\x00\x01" }, .{ .tag = "VINS", .id = 1, .payload = inner } } }).build();
+    defer gpa.free(outer);
+    const d = try api.parse(outer);
+    const nested = d.open(1) orelse return error.TestUnexpectedResult;
+    defer nested.release();
+    d.release();
+    try testing.expectEqualStrings("inner", nested.bytes(nested.rows(.@"opaque")[0].bytes));
+}
+
 test "a PNG carries the image in its niVI chunk" {
     const image = try (Image{ .sections = &.{.{ .tag = "XTXT", .payload = "png" }} }).build();
     defer gpa.free(image);
@@ -938,7 +951,7 @@ test "the public module reads tables of every layer, texts in UTF-8 and the head
     defer gpa.free(img);
     const d = try api.parse(img);
     defer d.release();
-    try testing.expectEqual(1, (try d.rows(.file)).len);
+    try testing.expectEqual(1, d.rows(.file).len);
     const summary = (try d.rows(.summary))[0];
     try testing.expectEqualStrings("Caf\xc3\xa9", try d.text(summary.title));
     try testing.expectEqualStrings("Caf\xe9", d.bytes(summary.title));

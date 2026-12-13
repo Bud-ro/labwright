@@ -27,7 +27,7 @@ const Image = struct {
     fn of(ctx: *Ctx, doc: *const Doc) ?Image {
         return .{ .bytes = doc.emit(ctx.worker.gpa, .inflated) catch |e| switch (e) {
             error.OutOfMemory => law.oom(),
-            error.TooLarge => return null,
+            error.TooLarge, error.Damaged => return null,
         } };
     }
 

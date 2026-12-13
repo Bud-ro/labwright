@@ -74,6 +74,7 @@ fn vinsDirectory(ctx: *Ctx) void {
         if (k >= dir.texts_count) break;
         if (s.tag != tag_vins or s.body_table != law.Table.file.id()) continue;
         const inner = law.open(ctx.doc.?, @intCast(i)) orelse continue;
+        defer inner.release();
         const files = law.rowsUntracked(inner, .file);
         const summary = law.rowsUntracked(inner, .summary);
         const name = ctx.bytes(texts[dir.texts_first + k].text);
@@ -557,6 +558,7 @@ fn directoryMembers(ctx: *Ctx) void {
             ctx.count(e.kind, 1);
             if (sections[m].body_table != law.Table.file.id()) continue;
             const inner = law.open(ctx.doc.?, @intCast(m)) orelse continue;
+            defer inner.release();
             const files = law.rowsUntracked(inner, .file);
             const summary = law.rowsUntracked(inner, .summary);
             const versions = law.rowsUntracked(inner, .version);

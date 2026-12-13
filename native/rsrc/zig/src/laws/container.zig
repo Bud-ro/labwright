@@ -46,7 +46,7 @@ fn extentsPlaceRows(ctx: *Ctx) void {
     const gpa = ctx.worker.gpa;
     const image = doc.emit(gpa, .inflated) catch |e| switch (e) {
         error.OutOfMemory => law.oom(),
-        error.TooLarge => return ctx.fail(.file, 0, "the document does not emit", .{}),
+        error.TooLarge, error.Damaged => return ctx.fail(.file, 0, "the document does not emit", .{}),
     };
     defer gpa.free(image);
     var placed: [law.Table.count]std.DynamicBitSetUnmanaged = @splat(.{});

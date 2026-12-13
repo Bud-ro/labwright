@@ -11,7 +11,7 @@ const Table = rows.Table;
 const gpa = doc_file.gpa;
 const none = rows.none;
 
-pub const Kind = enum(u32) { help, tip, format, plot_name, symbol, method, item_label, item };
+pub const Kind = enum(u32) { help, tip, format, plot_name, symbol, method, item_label, item, listed };
 
 pub const LabelFlags = struct {
     pub const hidden = 1;
@@ -73,7 +73,7 @@ const Run = struct { start: u32, font: u32 };
 
 const RunSpan = struct { first: u32, count: u32 };
 
-const Scope = struct { end: u32, object: u32, closed: bool, id: u16 };
+const Scope = struct { end: u32, object: u32, closed: bool, id: u16, slots: u32 = 0 };
 
 const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false, first: usize = 0, start: u32 = 0, font: u32 = 0 };
 
@@ -104,12 +104,29 @@ const Walk = struct {
     }
 
     fn owner(w: *const Walk) u32 {
+        const s = w.ownerScope() orelse return none;
+        return s.object;
+    }
+
+    fn ownerScope(w: *const Walk) ?*Scope {
         var i = w.scopes.items.len;
         while (i > 0) {
             i -= 1;
-            if (w.scopes.items[i].object != none) return w.scopes.items[i].object;
+            if (w.scopes.items[i].object != none) return &w.scopes.items[i];
         }
-        return none;
+        return null;
+    }
+
+    fn inAnyList(w: *const Walk) bool {
+        const s = w.scopes.items;
+        return s.len != 0 and s[s.len - 1].object == none;
+    }
+
+    fn tipSlot(w: *const Walk, o: u32) ?u32 {
+        if (o == none or w.c.code(o) != tip_strip) return null;
+        const s = w.ownerScope().?;
+        s.slots += 1;
+        return s.slots - 1;
     }
 
     fn inEntryOf(w: *const Walk, list: u16) bool {
@@ -181,6 +198,7 @@ const Walk = struct {
                         continue;
                     }
                     if (rec.id == attr.label_mode and c.code(o) == graph.class.text_label and w.mode_of[o] == null) w.mode_of[o] = value;
+                    if (id_byte == opcode.description and rec.extent == 0) _ = w.tipSlot(o);
                 },
                 .bytes => {
                     if (o == none or !form.opcode or rec.extent == 0) continue;
@@ -191,9 +209,11 @@ const Walk = struct {
                     if (kind == .item_label and w.inEntryOf(plot_image_list)) continue;
                     var text: Span = .{ .at = rec.value, .len = rec.extent };
                     if (kind == .help) {
+                        if (w.tipSlot(o)) |slot| {
+                            if (slot != 0) kind = .tip;
+                        } else if (w.inAnyList()) kind = .listed;
                         text = graph.trimmedSpan(c, text);
                         if (text.len == 0) continue;
-                        if (c.code(o) == tip_strip) kind = .tip;
                     }
                     try w.found.append(gpa, .{ .object = o, .kind = kind, .record = i, .text = text });
                 },

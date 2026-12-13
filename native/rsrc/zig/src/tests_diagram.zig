@@ -1144,6 +1144,7 @@ const font_run_list = 0x25;
 const font_run_entry = 0x19;
 const description = 0x19;
 const tip_strip = 0xc1;
+const listed_group = 0x58;
 const panel_root = 0x7e;
 const panel_control = 0x12;
 const label_hidden = 0x08;
@@ -1151,7 +1152,7 @@ const mode_centred = 0x20;
 const mode_inset = 0x800000;
 const run_start = 3;
 
-test "a panel label carries its mode, flags and font runs; texts go to the object they describe; a hidden label is not drawn" {
+test "a panel label carries its mode, flags and font runs; a tip strip's first slot is the description and its second the tip, empty slots counted; a text in a list is listed; a hidden label is not drawn" {
     var bd: H = .{};
     defer bd.deinit();
     try bd.open(class.root, 1);
@@ -1162,7 +1163,6 @@ test "a panel label carries its mode, flags and font runs; texts go to the objec
     try fp.rect(null, 0, 0, 400, 400);
     try fp.open(panel_control, 101);
     try fp.rect(null, 10, 10, 30, 90);
-    try fp.opcode(description, " what it does ");
     try fp.open(class.text_label, 102);
     try fp.rect(null, -16, 0, 0, 40);
     try fp.number(obj_flags, 1, label_hidden);
@@ -1175,7 +1175,18 @@ test "a panel label carries its mode, flags and font runs; texts go to the objec
     try fp.close(font_run_list);
     try fp.end();
     try fp.open(tip_strip, 103);
+    try fp.opcode(description, " what it does ");
     try fp.opcode(description, "a tip");
+    try fp.end();
+    try fp.end();
+    try fp.open(panel_control, 104);
+    try fp.rect(null, 40, 10, 60, 90);
+    try fp.group(listed_group);
+    try fp.opcode(description, "a frame name");
+    try fp.close(listed_group);
+    try fp.open(tip_strip, 105);
+    try fp.number(description, 0, 0);
+    try fp.opcode(description, "only a tip");
     try fp.end();
     try fp.end();
     try fp.end();
@@ -1200,12 +1211,15 @@ test "a panel label carries its mode, flags and font runs; texts go to the objec
     try testing.expectEqual(1, labels[0].runs_count);
     try testing.expectEqual(run_start, runs[labels[0].runs_first].start);
     const texts = rowsOf(rows.ObjectText, d, .object_text);
-    try testing.expectEqual(2, texts.len);
-    for (texts) |t| try testing.expectEqual(control, t.object);
-    try testing.expectEqualStrings("what it does", d.bytesOf(texts[0].text));
-    try testing.expectEqual(@backingInt(texts_file.Kind.help), texts[0].kind);
-    try testing.expectEqualStrings("a tip", d.bytesOf(texts[1].text));
-    try testing.expectEqual(@backingInt(texts_file.Kind.tip), texts[1].kind);
+    const other = row.of(objects, 104);
+    const Want = struct { object: u32, kind: texts_file.Kind, text: []const u8 };
+    const want = [_]Want{ .{ .object = control, .kind = .help, .text = "what it does" }, .{ .object = control, .kind = .tip, .text = "a tip" }, .{ .object = other, .kind = .listed, .text = "a frame name" }, .{ .object = other, .kind = .tip, .text = "only a tip" } };
+    try testing.expectEqual(want.len, texts.len);
+    for (want, texts) |w, t| {
+        try testing.expectEqual(w.object, t.object);
+        try testing.expectEqual(@backingInt(w.kind), t.kind);
+        try testing.expectEqualStrings(w.text, d.bytesOf(t.text));
+    }
     const summary = rowsOf(rows.Summary, d, .summary);
     try testing.expectEqual(row.of(objects, 100), summary[0].panel);
     try testing.expectEqual(none, summary[0].diagram);

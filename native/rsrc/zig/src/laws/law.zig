@@ -162,7 +162,7 @@ pub fn rowsOf(w: *Worker, doc: ?*const Doc, comptime t: Table) Rows(t) {
     const d = doc orelse return &.{};
     const timed = !w.queried[t.id()];
     const t0 = if (timed) w.now() else 0;
-    const items = d.rows(t) catch oom();
+    const items = docRows(d, t);
     if (timed) {
         const spent = w.now() - t0;
         w.table_nanoseconds[t.id()] += spent;
@@ -354,7 +354,11 @@ pub fn idSpace(r: rows.Record) u16 {
 }
 
 pub fn rowsUntracked(doc: *const Doc, comptime t: Table) Rows(t) {
-    return doc.rows(t) catch oom();
+    return docRows(doc, t);
+}
+
+fn docRows(doc: *const Doc, comptime t: Table) Rows(t) {
+    return if (comptime t.isStored()) doc.rows(t) else doc.rows(t) catch oom();
 }
 
 pub fn open(doc: *const Doc, section: u32) ?*const Doc {

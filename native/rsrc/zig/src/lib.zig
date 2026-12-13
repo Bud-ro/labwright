@@ -29,6 +29,11 @@ pub fn Rows(comptime t: Table) type {
     return []align(row_align) const t.Row();
 }
 
+/// What `Doc.rows` gives for `t`: the rows of a stored table, or of a derived one or an error.
+pub fn RowsOf(comptime t: Table) type {
+    return if (t.isStored()) Rows(t) else Error!Rows(t);
+}
+
 pub const Doc = opaque {
     fn of(d: *const Doc) *doc_file.Doc {
         return @ptrCast(@alignCast(@constCast(d)));
@@ -46,11 +51,21 @@ pub const Doc = opaque {
         d.of().release();
     }
 
+    /// The document inside a section that holds a whole file, or null when the section holds none.
+    /// The caller owns it, as it owns a document `parse` gives, and releases it; it stays valid after
+    /// the outer document is released.
     pub fn open(d: *const Doc, section: u32) ?*Doc {
-        return from(d.of().openSection(section) orelse return null);
+        const inner = d.of().openSection(section) orelse return null;
+        inner.retain();
+        return from(inner);
     }
 
-    pub fn rows(d: *const Doc, comptime t: Table) Error!Rows(t) {
+    /// The rows of a stored table, which cannot fail, or of a derived table, computed on first
+    /// request; `error.OutOfMemory`, or `error.TooLarge` when a derived table or the pool would pass
+    /// 4 GiB. A catalogue table is read with `catalogue`.
+    pub fn rows(d: *const Doc, comptime t: Table) RowsOf(t) {
+        if (comptime layerOf(t) == .catalogue) @compileError(@tagName(t) ++ " is a catalogue table: read it with catalogue(." ++ @tagName(t) ++ ")");
+        if (comptime t.isStored()) return cast(t, lazy.held(d.of(), t));
         return cast(t, try lazy.table(d.of(), t));
     }
 
@@ -66,6 +81,8 @@ pub const Doc = opaque {
         return d.pool()[span.at..][0..span.len];
     }
 
+    /// A text span of this document's rows in UTF-8. A catalogue row's span is read with
+    /// `catalogueText`, never here.
     pub fn text(d: *const Doc, span: Span) Error![]const u8 {
         const all = try d.rows(.utf8_text);
         var lo: usize = 0;
@@ -83,6 +100,9 @@ pub const Doc = opaque {
         return lazy.find(d.of(), t, key);
     }
 
+    /// The file the stored tables describe, as `lw_emit` writes it. `error.TooLarge` when it would
+    /// pass 4 GiB; `error.Damaged` when the stored tables do not describe a file, which no document
+    /// that `parse` or an edit gives has.
     pub fn emit(d: *const Doc, gpa: std.mem.Allocator, form: EmitForm) EmitError![]u8 {
         var p = try emit_file.plan(d.of(), form);
         defer p.deinit();
@@ -93,6 +113,8 @@ pub const Doc = opaque {
     }
 };
 
+/// Parses a file as `lw_parse` does. `error.TooLarge` when a size the file gives passes what the
+/// library will allocate, or the file 4 GiB.
 pub fn parse(bytes: []const u8) ParseError!*Doc {
     return Doc.from(try parse_file.parseFile(bytes));
 }
@@ -131,6 +153,26 @@ pub fn catalogueRowBytes(t: Table) error{OutOfMemory}![]align(row_align) const u
 
 pub fn cataloguePool() error{OutOfMemory}![]const u8 {
     return enums_file.catalogueBytes();
+}
+
+/// A four-character code as the tables hold it, the first character in the high byte.
+pub fn fourcc(comptime s: *const [4]u8) u32 {
+    return row_types.fourcc(s);
+}
+
+/// The four characters of a code the tables hold.
+pub fn fourccText(v: u32) [4]u8 {
+    var out: [4]u8 = undefined;
+    std.mem.writeInt(u32, &out, v, .big);
+    return out;
+}
+
+/// The characters packed in `lw_object.short_text` or `lw_constant.label_short`, written to `buf`:
+/// the bytes from the highest non-zero one down; empty for 0.
+pub fn shortText(v: u32, buf: *[4]u8) []const u8 {
+    buf.* = fourccText(v);
+    const skip = @min(@clz(v) / 8, buf.len);
+    return buf[skip..];
 }
 
 pub fn catalogueText(span: Span) error{OutOfMemory}![]const u8 {

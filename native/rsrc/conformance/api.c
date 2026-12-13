@@ -737,6 +737,10 @@ static void refused(void) {
   uint8_t *out = malloc(len);
   EXPECT(out && lw_emit(d, LW_EMIT_INFLATED, out, len, NULL) == LW_OK && memcmp(out, img.p, len) == 0);
   free(out);
+  char packed[4];
+  EXPECT(lw_short_text(0x41424344u, packed) == 4 && memcmp(packed, "ABCD", 4) == 0);
+  EXPECT(lw_short_text(0x00004100u, packed) == 2 && packed[0] == 'A' && packed[1] == 0);
+  EXPECT(lw_short_text(0, packed) == 0 && lw_short_text(0x4142, NULL) == 2);
   lw_edit *e = NULL;
   lw_span at;
   lw_doc *made = NULL;

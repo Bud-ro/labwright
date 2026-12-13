@@ -7,7 +7,7 @@ const Span = rows.Span;
 const Refs = std.atomic.Value(u32);
 
 pub const gpa = std.heap.c_allocator;
-pub const DeriveError = error{ OutOfMemory, TooLarge };
+pub const DeriveError = error{ OutOfMemory, TooLarge, Damaged };
 pub const row_align = 4;
 
 comptime {

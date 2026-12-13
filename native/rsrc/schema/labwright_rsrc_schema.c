@@ -427,8 +427,8 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_pane_slot, control, LW_ROW, 0, LW_T_CONTROL, "the control wired to it, or LW_NONE")
 
 #define summary_FIELDS(F, N, R, E, P, X) \
-  F(lw_summary, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the file's name as it records it, platform code page") \
-  F(lw_summary, title, LW_TEXT, 0, LW_T_UTF8_TEXT, "its window title, platform code page; empty when it has none") \
+  F(lw_summary, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the file's name as it records it, platform code page; empty for a library (LVAR)") \
+  F(lw_summary, title, LW_TEXT, 0, LW_T_UTF8_TEXT, "its window title, platform code page; empty when it has none, and for a library") \
   F(lw_summary, version, LW_ROW, 0, LW_T_VERSION, "the LabVIEW that saved it, or LW_NONE") \
   F(lw_summary, major, LW_U16, 0, LW_NO_TABLE, "that version in numbers") \
   F(lw_summary, minor, LW_U8, 0, LW_NO_TABLE, "that version in numbers") \
@@ -1023,7 +1023,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_status, LW_INVALID_EDIT, "lw_edit_commit: the new tables do not describe a file; see lw_refusal")
     VALUE(lw_status, LW_NO_FILE_INSIDE, "the bytes are a PNG that carries no RSRC file")
     VALUE(lw_status, LW_TRUNCATED, "the bytes begin as an RSRC file, or a PNG, but end before the end it gives itself")
-    VALUE(lw_status, LW_DAMAGED, "the bytes begin as an RSRC file, or a PNG that carries one, but what follows does not hold together: an offset or count that points where nothing can be, a checksum that does not match")
+    VALUE(lw_status, LW_DAMAGED, "the bytes begin as an RSRC file, or a PNG that carries one, but what follows does not hold together: an offset or count that points where nothing can be, a checksum that does not match; lw_emit: stored tables that do not describe a file, which no document lw_parse or lw_edit_commit gives has")
     VALUE(lw_status, LW_BAD_ARGUMENT, "a null pointer where one is needed; lw_open: a section that holds no file; lw_emit: a form that is not one")
     VALUE(lw_emit_form, LW_EMIT_STORED, "compressed sections are compressed again; this is a file LabVIEW reads, whose bytes may differ from the parsed file's")
     VALUE(lw_emit_form, LW_EMIT_INFLATED, "compressed sections, of the document and of every document nested in it, are written inflated; the form the round trip and LW_T_EXTENT are stated in")
@@ -1362,7 +1362,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_bound, LW_BOUND_SINGLE, "")
     VALUE(lw_bound, LW_BOUND_INCLUSIVE, "")
     VALUE(lw_bound, LW_BOUND_OPEN, "")
-    VALUE(lw_constant_kind, LW_CONSTANT_UNDECODED, "only `raw`")
+    VALUE(lw_constant_kind, LW_CONSTANT_UNDECODED, "only `raw`. An empty `raw`: the object holds no constValue record (attribute 0x26c), and where its value is held is not yet decoded")
     VALUE(lw_constant_kind, LW_CONSTANT_INTEGER, "integer")
     VALUE(lw_constant_kind, LW_CONSTANT_FLOAT, "number")
     VALUE(lw_constant_kind, LW_CONSTANT_BOOLEAN, "integer: 0 or 1")
@@ -1404,14 +1404,15 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     BIT(lw_object_flags, LW_OBJECT_GLYPH_HIDDEN, "a terminal drawn without its glyph")
     BIT(lw_object_flags, LW_OBJECT_TUNNEL_HOLLOW, "on a case structure: the selector ignores letter case")
     BIT(lw_object_flags, LW_OBJECT_READ_LINES, "")
-    VALUE(lw_object_text_kind, LW_OBJECT_TEXT_HELP, "its description")
-    VALUE(lw_object_text_kind, LW_OBJECT_TEXT_TIP, "its tip strip")
+    VALUE(lw_object_text_kind, LW_OBJECT_TEXT_HELP, "its description: the first 0x19 slot of the tip strip object (class 0xc1) under it, empty slots counted. That this slot is the description is inferred from the texts (long, with <B> tags) and the manual's account of a description; the file does not name it")
+    VALUE(lw_object_text_kind, LW_OBJECT_TEXT_TIP, "its tip strip: the second 0x19 slot of that tip strip object. That it is the tip strip is inferred from the texts (short, without tags) and the manual's account of a tip strip")
     VALUE(lw_object_text_kind, LW_OBJECT_TEXT_FORMAT, "a format string for its value")
     VALUE(lw_object_text_kind, LW_OBJECT_TEXT_PLOT_NAME, "")
     VALUE(lw_object_text_kind, LW_OBJECT_TEXT_SYMBOL, "the function a foreign call names")
     VALUE(lw_object_text_kind, LW_OBJECT_TEXT_METHOD, "")
     VALUE(lw_object_text_kind, LW_OBJECT_TEXT_ITEM_LABEL, "")
     VALUE(lw_object_text_kind, LW_OBJECT_TEXT_ITEM, "one item of an enum or ring, in order; one row per item")
+    VALUE(lw_object_text_kind, LW_OBJECT_TEXT_LISTED, "a 0x19 text inside a list of an object other than a tip strip: names of the frames of some structures, rows of a listbox, entries of a graph legend; its role is not yet decoded")
     BIT(lw_label_flags, LW_LABEL_HIDDEN, "")
     BIT(lw_label_flags, LW_LABEL_CENTRED, "")
     BIT(lw_label_flags, LW_LABEL_INSET, "")

@@ -269,6 +269,10 @@ pub fn isCatalogue(t: Table) bool {
 pub fn table(doc: *const Doc, t: Table) Error!Raw {
     if (isCatalogue(t)) return catalogueRows(t);
     try ensure(doc, t);
+    return held(doc, t);
+}
+
+pub fn held(doc: *const Doc, t: Table) Raw {
     const block = doc.tables[t.id()] orelse return .{ .ptr = null, .count = 0 };
     return .{ .ptr = if (block.count == 0) null else block.bytes.ptr, .count = block.count };
 }
