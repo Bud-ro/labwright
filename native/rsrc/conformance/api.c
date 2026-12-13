@@ -1075,7 +1075,7 @@ static void diagram_tables(void) {
     EXPECT(nf == 2 && fr[0].object == 2 && fr[0].structure == 0 && fr[0].ranges_count == 0 && fr[1].object == 3 &&
            fr[1].index == 1 && fr[1].ranges_first == 0 && fr[1].ranges_count == 1);
     EXPECT(nr == 1 && cr[0].low == 5 && cr[0].low_bound == LW_BOUND_SINGLE && cr[0].text_form == LW_CASE_NUMBER);
-    EXPECT(nk == 1 && k[0].object == 4 && k[0].kind == LW_CONSTANT_BOOLEAN && k[0].integer == 1 && k[0].by_type == 0 &&
+    EXPECT(nk == 1 && k[0].object == 4 && k[0].kind == LW_CONSTANT_UNDECODED && k[0].integer == 0 && k[0].by_type == 0 &&
            nw == 0);
     uint32_t nn = 0, nt = 0, nwr = 0, ne = 0, ng = 0, nc = 0, np = 0;
     const lw_node *nodes = lw_rows(d, LW_T_NODE, &nn);

@@ -464,7 +464,7 @@ test "what a viewer shows leaves out the frames a structure hides, shallowest fi
     try testing.expectEqual(0, ds[0].flags & draw.Flags.disabled);
 }
 
-test "a constant without a type is read by a guess from the class that draws it" {
+test "a constant without a type is undecoded" {
     var h: H = .{};
     defer h.deinit();
     try h.open(class.root, 1);
@@ -486,9 +486,9 @@ test "a constant without a type is read by a guess from the class that draws it"
     const ns = rowsOf(rows.Node, d, .node);
     const ts = rowsOf(rows.Terminal, d, .terminal);
     try testing.expectEqual(1, ks.len);
-    try testing.expectEqual(@backingInt(constants.Kind.integer), ks[0].kind);
+    try testing.expectEqual(@backingInt(constants.Kind.undecoded), ks[0].kind);
     try testing.expectEqual(0, ks[0].by_type);
-    try testing.expectEqual(5, ks[0].integer);
+    try testing.expectEqual(0, ks[0].integer);
     try testing.expectEqual(@backingInt(nodes.Kind.constant), ns[0].kind);
     try testing.expectEqual(0, ns[0].what);
     try testing.expectEqual(1, ts.len);

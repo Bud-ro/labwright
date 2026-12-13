@@ -407,7 +407,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_constant, object, 0, "the constant node's object, which has no bounds while exactly one of its children has; for the k-th member of a cluster with an object, the object that the k-th reference of the member list (0x55) of its first cluster display (class 0x53) names; LW_NONE for an element of an array and for a member of a cluster that has no object") \
   P(lw_constant, type, 0, "its type, or LW_NONE") \
   E(lw_constant, kind, LW_U8, 0, LW_NO_TABLE, "lw_constant_kind") \
-  F(lw_constant, by_type, LW_BOOL, 0, LW_NO_TABLE, "1 when read by its type; 0 when it has no type or its value does not read by its type; kind is then LW_CONSTANT_UNDECODED or, for a constant with no type, a guess") \
+  F(lw_constant, by_type, LW_BOOL, 0, LW_NO_TABLE, "1 when read by its type; 0 when it has no type or its value does not read by its type; kind is then LW_CONSTANT_UNDECODED") \
   F(lw_constant, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
   F(lw_constant, first_shown, LW_U32, 0, LW_NO_TABLE, "for an array: the index of the element its display starts at, the arrayElementValue attribute in the array index group of its array object; 0 when none") \
   F(lw_constant, integer, LW_I64, 0, LW_NO_TABLE, "an integer or boolean value") \

@@ -3254,7 +3254,7 @@ pub const Constant = extern struct {
     type: TypeRow,
     /// lw_constant_kind
     kind: ConstantKind,
-    /// 1 when read by its type; 0 when it has no type or its value does not read by its type; kind is then LW_CONSTANT_UNDECODED or, for a constant with no type, a guess
+    /// 1 when read by its type; 0 when it has no type or its value does not read by its type; kind is then LW_CONSTANT_UNDECODED
     by_type: refs.Flag(u8),
     /// zero
     reserved: u16,

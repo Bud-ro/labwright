@@ -124,10 +124,6 @@ pub fn countedHead(rec: Record) usize {
     return counted_head + w.wordLen();
 }
 
-pub fn lengthEscaped(rec: Record) bool {
-    return countedHead(rec) != counted_head;
-}
-
 pub const wide_bit = 0x80;
 pub const wide_escape = [2]u8{ 0x80, 0x00 };
 pub const narrow_limit = 0x8000;

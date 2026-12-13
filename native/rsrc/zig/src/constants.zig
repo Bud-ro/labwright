@@ -5,7 +5,6 @@ const graph = @import("graph.zig");
 const types = @import("types.zig");
 const type_view = @import("type_view.zig");
 const paths = @import("paths.zig");
-const heap = @import("heap.zig");
 const Ctx = graph.Ctx;
 const class = graph.class;
 const Shape = rows.Shape;
@@ -29,28 +28,11 @@ const ext_len = 16;
 const path_count_at = 2;
 const path_body_head = 4;
 const max_scalar = 8;
-const int_certain_ceil = 0x800000;
-const sign_byte = 0x80;
-const double_floor = 1e-12;
-const double_ceil = 1e12;
-const zero_lengths = [_]usize{ 5, 9 };
-const guessed_text_len = 4;
-const guessed_text_payload = 8;
-const max_bool_bytes = 2;
-const item_depth = 16;
 const printable_first = 0x20;
 const printable_end = 0x7f;
-const long_head_min = 4;
-const short_string_min = 5;
-const rect_len = 8;
-const tiny_string = 2;
-const tiny_slack = 8;
-const printable_share_num = 9;
-const printable_share_den = 10;
 
 pub const path_magic = "PTH0";
 pub const path_head = 8;
-pub const path_type_relative = 1;
 pub const path_fixed = 12;
 
 pub const Out = struct {
@@ -371,61 +353,6 @@ pub fn pathBody(bytes: []const u8) ?Span {
     return .{ .at = path_head, .len = @intCast(end - path_head) };
 }
 
-pub fn relativePathBody(bytes: []const u8) ?Span {
-    if (bytes.len < path_fixed or !std.mem.eql(u8, bytes[0..path_magic.len], path_magic)) return null;
-    const content = std.mem.readInt(u32, bytes[4..8], .big);
-    const end = path_head + @as(u64, content);
-    if (end > bytes.len) return null;
-    const kind = std.mem.readInt(u16, bytes[8..10], .big);
-    const count = std.mem.readInt(u16, bytes[10..12], .big);
-    if (kind != path_type_relative or count < 1) return null;
-    var at: u64 = path_fixed;
-    for (0..count) |_| {
-        if (at >= end) return null;
-        const len = bytes[@intCast(at)];
-        if (at + 1 + len > end) return null;
-        at += 1 + len;
-    }
-    if (at != end) return null;
-    return .{ .at = path_head, .len = content };
-}
-
-fn subtreeHasItems(c: *const Ctx, r: u32, depth: u32) bool {
-    if (c.facts[r].string_table != none and @import("controls.zig").validItems(c.recordBytes(c.facts[r].string_table))) return true;
-    if (depth >= item_depth) return false;
-    var it = c.children(r);
-    while (it.next()) |k| if (subtreeHasItems(c, k, depth + 1)) return true;
-    return false;
-}
-
-pub fn walkText(c: *const Ctx, rec_row: u32) ?Span {
-    const rec = c.records[rec_row];
-    if (rec.shape != @backingInt(Shape.bytes)) return null;
-    const bytes = c.pool[rec.value..][0..rec.extent];
-    const escaped = heap.lengthEscaped(rec);
-    if (escaped) {
-        if (bytes.len < long_head_min) return null;
-        const len = std.mem.readInt(u32, bytes[0..word], .big);
-        const to = @min(word + @as(u64, len), bytes.len);
-        const str = bytes[word..@intCast(to)];
-        if (str.len == 0) return null;
-        var good: usize = 0;
-        for (str) |x| {
-            if (printable(x)) good += 1;
-        }
-        if (good * printable_share_den < str.len * printable_share_num) return null;
-        if (good != str.len or good == 0) return null;
-        return .{ .at = rec.value + word, .len = @intCast(str.len) };
-    }
-    if (rec.extent == rect_len or rec.extent < short_string_min) return null;
-    const len = std.mem.readInt(u32, bytes[0..word], .big);
-    if (len < 1 or @as(u64, len) + word > bytes.len) return null;
-    const slack = bytes.len - word - len;
-    if (len <= tiny_string and slack >= tiny_slack) return null;
-    for (bytes[word..][0..len]) |x| if (!printable(x)) return null;
-    return .{ .at = rec.value + word, .len = len };
-}
-
 const Shown = struct { label: rows.Span = .empty, short: u32 = 0 };
 
 fn shownLabel(c: *const Ctx, r: u32) Shown {
@@ -510,24 +437,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
             try list.append(gpa, row);
             continue;
         }
-        if (f.scalar) f.bytes = f.buf[4 - rec.extent ..];
-        if (obj.type != none) {
-            if (try b.typed(&row, f, obj.type)) row.by_type = 1;
-            try list.append(gpa, row);
-            continue;
-        }
-        row.kind = @backingInt(Kind.undecoded);
-        const walk = walkText(c, rec_row);
-        guess(c, r, f, &row);
-        if (row.kind == @backingInt(Kind.text) or row.kind == @backingInt(Kind.path)) {
-            if (walk) |w| row.text = w;
-        } else if (row.kind == @backingInt(Kind.undecoded)) {
-            if (walk) |w| {
-                row.kind = @backingInt(Kind.text);
-                row.text = w;
-            }
-        }
-        if (row.kind == @backingInt(Kind.path)) try b.pathParts(&row);
+        if (obj.type != none and try b.typed(&row, f, obj.type)) row.by_type = 1;
         try list.append(gpa, row);
     }
     var dims: std.ArrayList(rows.Word) = .empty;
@@ -589,63 +499,3 @@ fn memberObjects(c: *const Ctx, object: u32, members: []rows.Constant) void {
     }
 }
 
-fn guess(c: *const Ctx, r: u32, f: Flat, row: *rows.Constant) void {
-    var it = c.children(r);
-    const first_child = it.next() orelse return;
-    const carrier = c.code(first_child);
-    const flat = f.bytes;
-    switch (carrier) {
-        class.path => {
-            if (f.scalar) return;
-            const body = relativePathBody(flat) orelse return;
-            row.kind = @backingInt(Kind.path);
-            row.text = .{ .at = f.span.at + body.at, .len = body.len };
-        },
-        class.string => {
-            if (f.scalar or flat.len != guessed_text_payload) return;
-            if (std.mem.readInt(u32, flat[0..word], .big) != guessed_text_len) return;
-            for (flat[word..]) |x| if (!printable(x)) return;
-            row.kind = @backingInt(Kind.text);
-            row.text = .{ .at = f.span.at + word, .len = guessed_text_len };
-        },
-        class.boolean => {
-            if (!f.scalar or flat.len > max_bool_bytes) return;
-            var v: u32 = 0;
-            for (flat) |x| v = v << 8 | x;
-            if (v > 1) return;
-            row.kind = @backingInt(Kind.boolean);
-            row.integer = v;
-        },
-        class.enum_ring, class.type_definition, class.numeric => {
-            if (carrier != class.numeric and !subtreeHasItems(c, r, 0)) return;
-            if (f.scalar) {
-                var v: u64 = 0;
-                for (flat) |x| v = v << 8 | x;
-                if (v != 0 and (flat[0] >= sign_byte or v >= int_certain_ceil)) return;
-                row.kind = @backingInt(Kind.integer);
-                row.integer = @intCast(v);
-                return;
-            }
-            if (carrier != class.numeric) return;
-            for (zero_lengths) |n| {
-                if (flat.len == n and std.mem.allEqual(u8, flat, 0)) {
-                    row.kind = @backingInt(Kind.integer);
-                    row.integer = 0;
-                    return;
-                }
-            }
-            if (flat.len == f64_len) {
-                const v: f64 = @bitCast(std.mem.readInt(u64, flat[0..8], .big));
-                if (!std.math.isFinite(v)) return;
-                const a = @abs(v);
-                if (v == 0 or (a >= double_floor and a <= double_ceil)) {
-                    row.kind = @backingInt(Kind.float);
-                    row.number = v;
-                }
-            }
-        },
-        else => {},
-    }
-}
-
-const f64_len = 8;

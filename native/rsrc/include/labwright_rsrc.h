@@ -2181,10 +2181,10 @@ typedef struct lw_constant {
                                reference of the member list (0x55) of its first cluster display (class 0x53)
                                names; LW_NONE for an element of an array and for a member of a cluster that has
                                no object */
-  lw_type_row type;         /* LW_NONE when read without a type */
+  lw_type_row type;         /* LW_NONE when it has none */
   lw_constant_kind kind;
   uint8_t by_type;          /* 1 when read by its type; 0 when it has no type or its value does not read by its
-                               type; kind is then LW_CONSTANT_UNDECODED or, for a constant with no type, a guess */
+                               type; kind is then LW_CONSTANT_UNDECODED */
   uint16_t reserved;
   uint32_t first_shown;     /* for an array: the index of the element its display starts at */
   int64_t integer;

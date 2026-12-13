@@ -166,7 +166,6 @@ const int sinkFlag = 0x8000;
 const int fgColorAttribute = 0x06f;
 const int backgroundColorAttribute = 0x028;
 const int structColorAttribute = 0x119;
-const int constValueAttribute = 0x26c;
 const int signalDouble = 0x10a;
 const List<int> straightRightRoute = [2, 0x08];
 

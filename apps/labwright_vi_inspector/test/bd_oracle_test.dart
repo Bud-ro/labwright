@@ -515,32 +515,6 @@ void main() {
     }, tags: 'corpus');
   });
 
-  testWidgets('a recovered constant literal renders (vs a blank plate)', (
-    tester,
-  ) async {
-    List<int> build(int? literal) => [
-      ...open(0x7e, 1),
-      ...bounds(0, 0, 80, 220),
-      ...open(0x13, 2, tag: 0x1a),
-      if (literal != null) ...numberRecord(constValueAttribute, 2, literal),
-      ...open(0x50, 3, tag: 0x1b),
-      ...bounds(24, 24, 44, 150),
-      ...close(0x1b),
-      ...close(0x1a),
-      ...close(),
-    ];
-
-    await tester.runAsync(() async {
-      final withLiteral = await rasterRecords(build(1234));
-      final withoutLiteral = await rasterRecords(build(null));
-      final cmp = await compareToReference(
-        withLiteral!.image,
-        withoutLiteral!.image,
-      );
-      expect(cmp.comparison.meanAbsDiff, greaterThan(0));
-    });
-  });
-
   group('subVI icon rendering', () {
     test('subViWantedNamesOf picks subVI-call node filenames only', () {
       final doc = documentFromRecords(<int>[

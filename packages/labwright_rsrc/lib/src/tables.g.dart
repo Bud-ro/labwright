@@ -12487,7 +12487,7 @@ extension type const LwConstant._((LwConstantRows, int) _r) {
   /// Values: [LwConstantKind].
   LwConstantKind get kind => LwConstantKind.values[_r.$1.kind(_r.$2)];
 
-  /// 1 when read by its type; 0 when it has no type or its value does not read by its type; kind is then LW_CONSTANT_UNDECODED or, for a constant with no type, a guess.
+  /// 1 when read by its type; 0 when it has no type or its value does not read by its type; kind is then LW_CONSTANT_UNDECODED.
   bool get byType => _r.$1.byType(_r.$2);
 
   /// Zero.
