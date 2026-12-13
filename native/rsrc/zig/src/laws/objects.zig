@@ -2,7 +2,7 @@ const std = @import("std");
 const law = @import("law.zig");
 const Ctx = law.Ctx;
 const c = law.c;
-const rows = law.rows;
+const types = law.types;
 
 const class_shift = 16;
 const max_coordinate = 200000;
@@ -15,19 +15,19 @@ const delete = 0x7f;
 fn classesCatalogued(ctx: *Ctx) void {
     _ = ctx.rows(.class);
     for (ctx.rows(.object)) |o| {
-        if (law.classOf(o) == null) ctx.count(@as(u64, o.heap) << class_shift | o.class_code, 1);
+        if (law.classOf(o) == null) ctx.count(law.tallyKey(o.heap) << class_shift | o.class_code, 1);
     }
 }
 
 fn classesOccur(ctx: *Ctx) void {
-    for (ctx.rows(.object)) |o| ctx.count(@as(u64, o.heap) << class_shift | o.class_code, 1);
+    for (ctx.rows(.object)) |o| ctx.count(law.tallyKey(o.heap) << class_shift | o.class_code, 1);
 }
 
 fn classesOccurFinish(ctx: *Ctx) void {
     if (!law.pinned_run) return;
     for (ctx.rows(.class), 0..) |k, i| {
-        if (k.standing == c.LW_UNNAMED) continue;
-        if (!ctx.state.tallies.contains(@as(u64, k.heap) << class_shift | k.code)) ctx.fail(.class, @intCast(i), "{s} class 0x{x} \"{s}\" occurs in no document", .{ if (k.heap == c.LW_HEAP_DIAGRAM) "diagram" else "panel", k.code, law.catalogueText(k.name) });
+        if (k.standing == .unnamed) continue;
+        if (!ctx.state.tallies.contains(@as(u64, k.heap) << class_shift | k.code)) ctx.fail(.class, i, "{s} class 0x{x} \"{s}\" occurs in no document", .{ if (k.heap == c.LW_HEAP_DIAGRAM) "diagram" else "panel", k.code, law.catalogueText(k.name) });
     }
     ctx.state.tallies.clearRetainingCapacity();
 }
@@ -36,8 +36,8 @@ fn rolesFollowCatalogue(ctx: *Ctx) void {
     _ = ctx.rows(.class);
     for (ctx.rows(.object), 0..) |o, i| {
         const k = law.classOf(o) orelse continue;
-        if (k.role == c.LW_ROLE_UNKNOWN or o.role == k.role) continue;
-        ctx.fail(.object, @intCast(i), "a {s} with role {s}, its class's {s}", .{ law.catalogueText(k.key), law.enumName("lw_class_role", o.role) orelse "?", law.enumName("lw_class_role", k.role) orelse "?" });
+        if (k.role == c.LW_ROLE_UNKNOWN or law.tallyKey(o.role) == k.role) continue;
+        ctx.fail(.object, i, "a {s} with role {t}, its class's {s}", .{ law.catalogueText(k.key), o.role, law.enumName("lw_class_role", k.role) orelse "?" });
     }
 }
 
@@ -57,7 +57,7 @@ fn captionsLabel(ctx: *Ctx) void {
         while (it.next()) |k| {
             if (!law.isOpcode(records[k], law.named.caption)) continue;
             const text = ctx.bytes(.{ .at = records[k].value, .len = records[k].extent });
-            if (isCaptionText(text) and o.label.len == 0) ctx.fail(.object, @intCast(i), "a caption of {d} bytes and no label", .{text.len});
+            if (isCaptionText(text) and o.label.len == 0) ctx.fail(.object, i, "a caption of {d} bytes and no label", .{text.len});
             break;
         }
     }
@@ -66,20 +66,20 @@ fn captionsLabel(ctx: *Ctx) void {
 fn objectTreeNests(ctx: *Ctx) void {
     const o = ctx.rows(.object);
     for (o, 0..) |x, i| {
-        if (x.end <= i or x.end > o.len) ctx.fail(.object, @intCast(i), "end {d}", .{x.end});
-        if (x.parent == law.none) {
-            if (x.depth != 0) ctx.fail(.object, @intCast(i), "a root at depth {d}", .{x.depth});
+        if (x.end <= i or x.end > o.len) ctx.fail(.object, i, "end {d}", .{x.end});
+        if (x.parent == .none) {
+            if (x.depth != 0) ctx.fail(.object, i, "a root at depth {d}", .{x.depth});
             continue;
         }
-        const p = o[x.parent];
-        if (x.parent >= i or x.end > p.end) ctx.fail(.object, @intCast(i), "outside its parent {d}", .{x.parent});
-        if (x.depth != p.depth + 1) ctx.fail(.object, @intCast(i), "depth {d} under a parent at depth {d}", .{ x.depth, p.depth });
-        if (x.heap != p.heap) ctx.fail(.object, @intCast(i), "in heap {d} under a parent in heap {d}", .{ x.heap, p.heap });
+        const p = x.parent.at(o);
+        if (@backingInt(x.parent) >= i or x.end > p.end) ctx.fail(.object, i, "outside its parent {d}", .{x.parent});
+        if (x.depth != p.depth + 1) ctx.fail(.object, i, "depth {d} under a parent at depth {d}", .{ x.depth, p.depth });
+        if (x.heap != p.heap) ctx.fail(.object, i, "in heap {d} under a parent in heap {d}", .{ x.heap, p.heap });
     }
     for (0..o.len) |i| {
-        var it = law.children(rows.Object, o, @intCast(i));
+        var it = law.children(types.Object, o, @intCast(i));
         while (it.next()) |k| {
-            if (o[k].parent != i) ctx.fail(.object, k, "a child of {d} whose parent is {d}", .{ i, o[k].parent });
+            if (!o[k].parent.is(i)) ctx.fail(.object, k, "a child of {d} whose parent is {d}", .{ i, o[k].parent });
         }
     }
 }
@@ -103,9 +103,9 @@ fn objectIdsUnique(ctx: *Ctx) void {
 fn objectBoundsSane(ctx: *Ctx) void {
     for (ctx.rows(.object), 0..) |o, i| {
         if (o.has_bounds == 0) continue;
-        for (o.bounds) |b| {
+        for ([_]i32{ o.left, o.top, o.right, o.bottom }) |b| {
             if (b < -max_coordinate or b > max_coordinate) {
-                ctx.fail(.object, @intCast(i), "bounds {d} {d} {d} {d}", .{ o.bounds[0], o.bounds[1], o.bounds[2], o.bounds[3] });
+                ctx.fail(.object, i, "bounds {d} {d} {d} {d}", .{ o.left, o.top, o.right, o.bottom });
                 break;
             }
         }
@@ -114,18 +114,22 @@ fn objectBoundsSane(ctx: *Ctx) void {
 
 fn objectColorsRgb(ctx: *Ctx) void {
     for (ctx.rows(.object), 0..) |o, i| {
-        for (o.colors, 0..) |colour, k| {
-            if (colour != law.none and colour > rgb_max) ctx.fail(.object, @intCast(i), "colour {d} is 0x{x}", .{ k, colour });
+        for (colours(o), 0..) |colour, k| {
+            if (colour != law.none and colour > rgb_max) ctx.fail(.object, i, "colour {d} is 0x{x}", .{ k, colour });
         }
     }
 }
 
 fn objectColours(ctx: *Ctx) void {
     for (ctx.rows(.object)) |o| {
-        for (o.colors, 0..) |colour, k| {
-            if (colour != law.none) ctx.count(@as(u64, o.heap) << heap_shift | @as(u64, k) << slot_shift | @intFromBool(o.has_bounds != 0), 1);
+        for (colours(o), 0..) |colour, k| {
+            if (colour != law.none) ctx.count(law.tallyKey(o.heap) << heap_shift | @as(u64, k) << slot_shift | @intFromBool(o.has_bounds != 0), 1);
         }
     }
+}
+
+fn colours(o: types.Object) [4]u32 {
+    return .{ o.background, o.foreground, o.content, o.chrome };
 }
 
 fn objectsByHeap(ctx: *Ctx) void {
@@ -135,10 +139,10 @@ fn objectsByHeap(ctx: *Ctx) void {
 fn referencesResolve(ctx: *Ctx) void {
     const o = ctx.rows(.object);
     for (ctx.rows(.reference), 0..) |r, i| {
-        if (r.target == law.none) {
+        if (r.target == .none) {
             ctx.count(r.kind, 1);
-        } else if (o[r.target].oid != r.target_oid) {
-            ctx.fail(.reference, @intCast(i), "target {d} has oid {d}, not {d}", .{ r.target, o[r.target].oid, r.target_oid });
+        } else if (r.target.at(o).oid != r.target_oid) {
+            ctx.fail(.reference, i, "target {d} has oid {d}, not {d}", .{ r.target, r.target.at(o).oid, r.target_oid });
         }
     }
 }
@@ -148,7 +152,7 @@ fn boundedObjectsDrawn(ctx: *Ctx) void {
     const drawn = ctx.worker.gpa.alloc(bool, o.len) catch law.oom();
     defer ctx.worker.gpa.free(drawn);
     @memset(drawn, false);
-    for (ctx.rows(.draw)) |d| drawn[d.object] = true;
+    for (ctx.rows(.draw)) |d| drawn[@backingInt(d.object)] = true;
     for (o, drawn) |x, seen| {
         if (x.has_bounds != 0 and !seen) ctx.count(x.role, 1);
     }
@@ -158,8 +162,8 @@ fn summaryNamesRoots(ctx: *Ctx) void {
     const s = ctx.rows(.summary);
     const o = ctx.rows(.object);
     if (s.len != 1) return ctx.fail(.summary, law.none, "{d} rows", .{s.len});
-    if (s[0].diagram != law.none and (o[s[0].diagram].parent != law.none or o[s[0].diagram].heap != c.LW_HEAP_DIAGRAM)) ctx.fail(.summary, 0, "diagram {d} is not a diagram root", .{s[0].diagram});
-    if (s[0].panel != law.none and (o[s[0].panel].parent != law.none or o[s[0].panel].heap != c.LW_HEAP_PANEL)) ctx.fail(.summary, 0, "panel {d} is not a panel root", .{s[0].panel});
+    if (s[0].diagram.get(o)) |d| if (d.parent != .none or d.heap != .diagram) ctx.fail(.summary, 0, "diagram {d} is not a diagram root", .{s[0].diagram});
+    if (s[0].panel.get(o)) |p| if (p.parent != .none or p.heap != .panel) ctx.fail(.summary, 0, "panel {d} is not a panel root", .{s[0].panel});
 }
 
 fn librarySummariesUnnamed(ctx: *Ctx) void {
@@ -172,11 +176,10 @@ fn labelsOwned(ctx: *Ctx) void {
     const runs = ctx.rows(.text_run);
     const o = ctx.rows(.object);
     for (ctx.rows(.label), 0..) |l, i| {
-        if (l.owner != law.none and o[l.object].heap != o[l.owner].heap) ctx.fail(.label, @intCast(i), "labels object {d} of another heap", .{l.owner});
-        if (l.runs_count < 2) continue;
-        for (1..l.runs_count) |k| {
-            const at = l.runs_first + k;
-            if (runs[at].start <= runs[at - 1].start) ctx.fail(.text_run, @intCast(at), "starts at {d} after a run at {d}", .{ runs[at].start, runs[at - 1].start });
+        if (l.owner != .none and l.object.at(o).heap != l.owner.at(o).heap) ctx.fail(.label, i, "labels object {d} of another heap", .{l.owner});
+        const own = l.runs.of(runs);
+        for (1..@max(own.len, 1)) |k| {
+            if (own[k].start <= own[k - 1].start) ctx.fail(.text_run, @backingInt(l.runs.first) + @as(u32, @intCast(k)), "starts at {d} after a run at {d}", .{ own[k].start, own[k - 1].start });
         }
     }
 }
@@ -189,8 +192,8 @@ fn objectTextsContiguous(ctx: *Ctx) void {
     @memset(seen, false);
     for (t, 0..) |x, i| {
         if (i > 0 and t[i - 1].object == x.object) continue;
-        if (seen[x.object]) ctx.fail(.object_text, @intCast(i), "the texts of object {d} resume", .{x.object});
-        seen[x.object] = true;
+        if (seen[@backingInt(x.object)]) ctx.fail(.object_text, i, "the texts of object {d} resume", .{x.object});
+        seen[@backingInt(x.object)] = true;
     }
 }
 
@@ -198,21 +201,21 @@ fn objectTextKinds(ctx: *Ctx) void {
     const t = ctx.rows(.object_text);
     for (t, 0..) |x, i| {
         ctx.count(x.kind, 1);
-        if (x.kind != c.LW_OBJECT_TEXT_HELP and x.kind != c.LW_OBJECT_TEXT_TIP) continue;
+        if (x.kind != .help and x.kind != .tip) continue;
         for (t[i + 1 ..]) |y| {
             if (y.object != x.object) break;
-            if (y.kind == x.kind) ctx.fail(.object_text, @intCast(i), "object {d} has two texts of kind {d}", .{ x.object, x.kind });
+            if (y.kind == x.kind) ctx.fail(.object_text, i, "object {d} has two texts of kind {d}", .{ x.object, x.kind });
         }
     }
 }
 
 fn helpTextsText(ctx: *Ctx) void {
     for (ctx.rows(.object_text), 0..) |t, i| {
-        if (t.kind != c.LW_OBJECT_TEXT_HELP and t.kind != c.LW_OBJECT_TEXT_TIP) continue;
+        if (t.kind != .help and t.kind != .tip) continue;
         const bytes = ctx.bytes(t.text);
         for (bytes) |ch| if (ch < first_printable and ch != '\t' and ch != '\n' and ch != '\r') {
             var q: [256]u8 = undefined;
-            ctx.fail(.object_text, @intCast(i), "a help or tip of {d} bytes holds a control byte: \"{s}\"", .{ bytes.len, law.quote(&q, bytes) });
+            ctx.fail(.object_text, i, "a help or tip of {d} bytes holds a control byte: \"{s}\"", .{ bytes.len, law.quote(&q, bytes) });
             break;
         };
     }
@@ -220,12 +223,12 @@ fn helpTextsText(ctx: *Ctx) void {
 
 fn plotNamesText(ctx: *Ctx) void {
     for (ctx.rows(.object_text), 0..) |t, i| {
-        if (t.kind != c.LW_OBJECT_TEXT_PLOT_NAME) continue;
+        if (t.kind != .plot_name) continue;
         const bytes = ctx.bytes(t.text);
-        if (bytes.len == 0) ctx.fail(.object_text, @intCast(i), "an empty plot name", .{});
+        if (bytes.len == 0) ctx.fail(.object_text, i, "an empty plot name", .{});
         for (bytes) |ch| if (ch < first_printable or ch == delete) {
             var q: [256]u8 = undefined;
-            ctx.fail(.object_text, @intCast(i), "a plot name of {d} bytes holds a control byte: \"{s}\"", .{ bytes.len, law.quote(&q, bytes) });
+            ctx.fail(.object_text, i, "a plot name of {d} bytes holds a control byte: \"{s}\"", .{ bytes.len, law.quote(&q, bytes) });
             break;
         };
     }
@@ -234,8 +237,8 @@ fn plotNamesText(ctx: *Ctx) void {
 fn nodesNameTheirDiagram(ctx: *Ctx) void {
     const objects = ctx.rows(.object);
     for (ctx.rows(.node), 0..) |n, i| {
-        const g = n.diagram;
-        if (g >= objects.len or objects[g].parent != law.none or n.object < g or n.object >= objects[g].end) ctx.fail(.node, @intCast(i), "diagram {d} is not the root that holds it", .{g});
+        const g = n.diagram.get(objects);
+        if (g == null or g.?.parent != .none or @backingInt(n.object) < @backingInt(n.diagram) or @backingInt(n.object) >= g.?.end) ctx.fail(.node, i, "diagram {d} is not the root that holds it", .{n.diagram});
     }
 }
 

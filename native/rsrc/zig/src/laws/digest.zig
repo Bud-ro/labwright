@@ -81,12 +81,12 @@ fn tableHash(p: *const Plan, raw: []const u8, pool: []const u8) u64 {
         for (p.pieces[0..p.len]) |piece| switch (piece.part) {
             .plain => sink.put(row[piece.offset..][0..piece.size]),
             .span => {
-                const s = std.mem.bytesToValue(rows.Span, row[piece.offset..][0..@sizeOf(rows.Span)]);
+                const s = std.mem.bytesToValue(law.lw.BytesSpan, row[piece.offset..][0..@sizeOf(law.lw.BytesSpan)]);
                 sink.referred(pool, s.at, s.len);
             },
             .record_value => {
-                const r = std.mem.bytesToValue(rows.Record, row[0..@sizeOf(rows.Record)]);
-                if (r.shape == law.c.LW_RECORD_BYTES) sink.referred(pool, r.value, r.extent) else sink.put(std.mem.asBytes(&r.value));
+                const r = std.mem.bytesToValue(law.types.Record, row[0..@sizeOf(law.types.Record)]);
+                if (r.shape == .bytes) sink.referred(pool, r.value, r.extent) else sink.put(std.mem.asBytes(&r.value));
             },
         };
     }

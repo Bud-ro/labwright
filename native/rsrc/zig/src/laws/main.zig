@@ -95,8 +95,8 @@ const Pass = struct {
         if (depth >= max_depth) return;
         const sections = law.rowsOf(w, doc, .section);
         for (sections, 0..) |section, i| {
-            if (section.body_table != Table.file.id()) continue;
-            const inner = doc.open(@intCast(i)) orelse continue;
+            if (section.body_table != .file) continue;
+            const inner = doc.open(.of(i)) orelse continue;
             defer inner.release();
             const tag = law.fourccText(section.tag);
             const sub = std.fmt.allocPrint(w.gpa, "{s}#{s}:{d}", .{ path, &tag, section.id }) catch law.oom();

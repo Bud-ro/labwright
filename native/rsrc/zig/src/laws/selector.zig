@@ -2,7 +2,7 @@ const std = @import("std");
 const law = @import("law.zig");
 const Ctx = law.Ctx;
 const c = law.c;
-const rows = law.rows;
+const types = law.types;
 
 const label_len = 512;
 const max_ranges = 64;
@@ -147,20 +147,20 @@ fn numericLabel(s: []const u8) bool {
     return true;
 }
 
-fn renderNumber(r: rows.CaseRange, out: *Buffer) bool {
-    if (r.low_bound == c.LW_BOUND_SINGLE) {
+fn renderNumber(r: types.CaseRange, out: *Buffer) bool {
+    if (r.low_bound == .single) {
         out.print("{d}", .{r.low});
-    } else if (r.low_bound == c.LW_BOUND_INCLUSIVE and r.high_bound == c.LW_BOUND_INCLUSIVE) {
+    } else if (r.low_bound == .inclusive and r.high_bound == .inclusive) {
         if (@as(i64, r.high) == @as(i64, r.low) + 1) out.print("{d}, {d}", .{ r.low, r.high }) else out.print("{d}..{d}", .{ r.low, r.high });
-    } else if (r.low_bound == c.LW_BOUND_INCLUSIVE and r.high_bound == c.LW_BOUND_OPEN and r.high == std.math.maxInt(i32)) {
+    } else if (r.low_bound == .inclusive and r.high_bound == .open and r.high == std.math.maxInt(i32)) {
         out.print("{d}..", .{r.low});
-    } else if (r.low_bound == c.LW_BOUND_OPEN and r.high_bound == c.LW_BOUND_INCLUSIVE and r.low == std.math.minInt(i32)) {
+    } else if (r.low_bound == .open and r.high_bound == .inclusive and r.low == std.math.minInt(i32)) {
         out.print("..{d}", .{r.high});
     } else return false;
     return true;
 }
 
-fn lessOrder(_: void, a: rows.CaseRange, b: rows.CaseRange) bool {
+fn lessOrder(_: void, a: types.CaseRange, b: types.CaseRange) bool {
     return a.order < b.order;
 }
 
@@ -168,9 +168,9 @@ fn selectorLabelsMatch(ctx: *Ctx) void {
     const frames = ctx.rows(.frame);
     const all = ctx.rows(.case_range);
     for (ctx.rows(.structure), 0..) |s, i| {
-        if (s.kind != c.LW_STRUCTURE_CASE or s.shown == law.none) continue;
-        const shown = frames[s.shown];
-        if (shown.ranges_count == 0 or shown.ranges_count > max_ranges) continue;
+        if (s.kind != .case or s.shown == .none) continue;
+        const shown = s.shown.at(frames);
+        if (shown.ranges.count == 0 or shown.ranges.count > max_ranges) continue;
         var raw: Buffer = .{};
         if (s.label.len != 0) raw.add(ctx.bytes(s.label)) else if (s.label_short != 0) unpack(s.label_short, &raw) else continue;
         var want: Buffer = .{};
@@ -178,10 +178,10 @@ fn selectorLabelsMatch(ctx: *Ctx) void {
         if (std.mem.eql(u8, want.slice(), default_word)) {
             want.len = 0;
         } else if (std.mem.endsWith(u8, want.slice(), default_suffix)) want.len -= default_suffix.len;
-        var ranges: [max_ranges]rows.CaseRange = undefined;
-        const n = shown.ranges_count;
-        @memcpy(ranges[0..n], all[shown.ranges_first..][0..n]);
-        std.mem.sort(rows.CaseRange, ranges[0..n], {}, lessOrder);
+        var ranges: [max_ranges]types.CaseRange = undefined;
+        const n = shown.ranges.count;
+        @memcpy(ranges[0..n], shown.ranges.of(all));
+        std.mem.sort(types.CaseRange, ranges[0..n], {}, lessOrder);
         const w = want.slice();
         const is_true = std.mem.eql(u8, w, "True");
         const is_false = std.mem.eql(u8, w, "False");
@@ -190,23 +190,23 @@ fn selectorLabelsMatch(ctx: *Ctx) void {
         var quoted: [label_len]u8 = undefined;
         if (is_true or is_false or is_error or is_ok) {
             const set = is_true or is_error;
-            const agrees = n == 1 and ((!set and ranges[0].low_bound == c.LW_BOUND_OPEN and ranges[0].high_bound == c.LW_BOUND_INCLUSIVE) or
-                (ranges[0].low_bound == c.LW_BOUND_SINGLE and ranges[0].low == @intFromBool(set)));
+            const agrees = n == 1 and ((!set and ranges[0].low_bound == .open and ranges[0].high_bound == .inclusive) or
+                (ranges[0].low_bound == .single and ranges[0].low == @intFromBool(set)));
             if (agrees) {
-                ctx.count(@backingInt(if (is_true or is_false) Shape.boolean else Shape.@"error"), 1);
-            } else ctx.fail(.structure, @intCast(i), "label \"{s}\" over {d} ranges from {d}", .{ law.quote(&quoted, w), n, ranges[0].low });
+                ctx.count(if (is_true or is_false) Shape.boolean else Shape.@"error", 1);
+            } else ctx.fail(.structure, i, "label \"{s}\" over {d} ranges from {d}", .{ law.quote(&quoted, w), n, ranges[0].low });
             continue;
         }
         var texts = false;
-        for (ranges[0..n]) |r| texts = texts or r.text_form != c.LW_CASE_NUMBER;
+        for (ranges[0..n]) |r| texts = texts or r.text_form != .number;
         var got: Buffer = .{};
         var blank = true;
         const renderable = for (ranges[0..n], 0..) |r, k| {
             if (k > 0) got.add(", ");
             if (texts) {
-                if (r.text_form == c.LW_CASE_NUMBER or r.high_text.len != 0) break false;
+                if (r.text_form == .number or r.high_text.len != 0) break false;
                 var v: Buffer = .{};
-                if (r.text_form == c.LW_CASE_PACKED_TEXT) unpack(@bitCast(r.low), &v) else v.add(ctx.bytes(r.text));
+                if (r.text_form == .packed_text) unpack(@bitCast(r.low), &v) else v.add(ctx.bytes(r.text));
                 for (v.slice()) |ch| blank = blank and isSpace(ch);
                 got.add("\"");
                 got.add(v.slice());
@@ -219,12 +219,12 @@ fn selectorLabelsMatch(ctx: *Ctx) void {
         if (texts) {
             unescape(w, &alt);
             if (std.mem.eql(u8, got.slice(), w) or std.mem.eql(u8, got.slice(), alt.slice())) {
-                ctx.count(@backingInt(Shape.text), 1);
-            } else if (!blank) ctx.fail(.structure, @intCast(i), "label \"{s}\", shown frame's values {s}", .{ law.quote(&quoted, w), law.quote(&shown_text, got.slice()) });
+                ctx.count(Shape.text, 1);
+            } else if (!blank) ctx.fail(.structure, i, "label \"{s}\", shown frame's values {s}", .{ law.quote(&quoted, w), law.quote(&shown_text, got.slice()) });
         } else {
             if (std.mem.eql(u8, got.slice(), w) or (fromHex(w, &alt) and std.mem.eql(u8, got.slice(), alt.slice()))) {
-                ctx.count(@backingInt(Shape.number), 1);
-            } else if (numericLabel(w)) ctx.fail(.structure, @intCast(i), "label \"{s}\", shown frame's values {s}", .{ law.quote(&quoted, w), law.quote(&shown_text, got.slice()) });
+                ctx.count(Shape.number, 1);
+            } else if (numericLabel(w)) ctx.fail(.structure, i, "label \"{s}\", shown frame's values {s}", .{ law.quote(&quoted, w), law.quote(&shown_text, got.slice()) });
         }
     }
 }

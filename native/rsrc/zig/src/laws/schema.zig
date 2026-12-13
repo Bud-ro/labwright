@@ -52,7 +52,7 @@ fn enumFieldsNamed(ctx: *Ctx, comptime layer: rows.Layer) void {
                     for (fields[0..n]) |ef| {
                         const f = info.fields[ef.field];
                         const v = fieldValue(row, f);
-                        if (v >= enum_limit or ef.allowed >> @intCast(v) & 1 == 0) ctx.fail(t, @intCast(k), "{s} is {d}, no value of {s}", .{ std.mem.span(f.name), v, std.mem.span(f.values.?) });
+                        if (v >= enum_limit or ef.allowed >> @intCast(v) & 1 == 0) ctx.fail(t, k, "{s} is {d}, no value of {s}", .{ std.mem.span(f.name), v, std.mem.span(f.values.?) });
                     }
                 }
             }
@@ -73,14 +73,14 @@ fn coveragePerSection(ctx: *Ctx) void {
     const s = ctx.rows(.section);
     if (v.len != s.len) ctx.fail(.coverage, law.none, "{d} rows for {d} sections", .{ v.len, s.len });
     for (v, 0..) |x, i| {
-        if (x.section != i) ctx.fail(.coverage, @intCast(i), "names section {d}", .{x.section});
-        if (x.undecoded > x.bytes) ctx.fail(.coverage, @intCast(i), "{d} undecoded of {d} bytes", .{ x.undecoded, x.bytes });
+        if (!x.section.is(i)) ctx.fail(.coverage, i, "names section {d}", .{x.section});
+        if (x.undecoded > x.bytes) ctx.fail(.coverage, i, "{d} undecoded of {d} bytes", .{ x.undecoded, x.bytes });
     }
 }
 
-fn readPayload(space: u16, id: u16) bool {
+fn readPayload(space: law.types.IdSpace, id: u16) bool {
     for (law.catalogue(.attribute)) |a| {
-        if (a.space == space and a.id == id) return a.value != law.c.LW_VALUE_UNKNOWN and a.value != law.c.LW_VALUE_NUMBER;
+        if (a.space == space and a.id == id) return a.value != .unknown and a.value != .number;
     }
     return false;
 }
@@ -89,7 +89,8 @@ fn undecodedAccounted(ctx: *Ctx) void {
     const s = ctx.rows(.section);
     var covered: u64 = 0;
     for (ctx.rows(.coverage)) |x| {
-        if (x.section < s.len and s[x.section].body_table != Table.file.id()) covered += x.undecoded;
+        const sec = x.section.get(s) orelse continue;
+        if (sec.body_table != .file) covered += x.undecoded;
     }
     var held: u64 = 0;
     inline for (comptime std.enums.values(Table)) |t| {
@@ -99,16 +100,16 @@ fn undecodedAccounted(ctx: *Ctx) void {
             var k: usize = 0;
             while (k < raw.len) : (k += info.row_size) {
                 for (info.fields[0..info.field_count]) |f| {
-                    if (f.type == law.c.LW_UNDECODED) held += std.mem.bytesToValue(law.Span, raw[k + f.offset ..][0..@sizeOf(law.Span)]).len;
+                    if (f.type == law.c.LW_UNDECODED) held += std.mem.bytesToValue(law.lw.BytesSpan, raw[k + f.offset ..][0..@sizeOf(law.lw.BytesSpan)]).len;
                 }
             }
         }
     }
     const records = ctx.rows(.record);
     for (ctx.rows(.heap)) |h| {
-        for (records[h.records_first..][0..h.records_count]) |r| {
-            if (r.shape != law.c.LW_RECORD_BYTES) continue;
-            const space: u16 = if (r.form & law.c.LW_FORM_OPCODE != 0) law.c.LW_IDS_OPCODE else law.c.LW_IDS_ATTRIBUTE;
+        for (h.records.of(records)) |r| {
+            if (r.shape != .bytes) continue;
+            const space: law.types.IdSpace = if (r.form.opcode) .opcode else .attribute;
             if (!readPayload(space, r.id)) held += r.extent;
         }
     }
@@ -118,7 +119,7 @@ fn undecodedAccounted(ctx: *Ctx) void {
 fn undecodedByTag(ctx: *Ctx) void {
     const s = ctx.rows(.section);
     for (ctx.rows(.coverage)) |x| {
-        if (x.undecoded != 0 and x.section < s.len) ctx.count(s[x.section].tag, x.undecoded);
+        if (x.undecoded != 0) if (x.section.get(s)) |sec| ctx.count(sec.tag, x.undecoded);
     }
 }
 
@@ -154,7 +155,7 @@ fn storedClassed(doc: *const law.Doc, reach: *const Reach, table: u16, row: u32,
     var sum: u64 = 0;
     for (info.fields[0..info.field_count]) |f| {
         if (f.type != law.c.LW_CLASSED and f.type != law.c.LW_ROWS) continue;
-        const pair = std.mem.bytesToValue(rows.Span, at[f.offset..][0..@sizeOf(rows.Span)]);
+        const pair = std.mem.bytesToValue(law.lw.BytesSpan, at[f.offset..][0..@sizeOf(law.lw.BytesSpan)]);
         if (f.type == law.c.LW_CLASSED) {
             sum += pair.len;
         } else for (0..pair.len) |k| sum += storedClassed(doc, reach, f.refers, pair.at + @as(u32, @intCast(k)), depth + 1);
@@ -162,21 +163,21 @@ fn storedClassed(doc: *const law.Doc, reach: *const Reach, table: u16, row: u32,
     return sum;
 }
 
-fn sectionClassed(doc: *const law.Doc, reach: *const Reach, i: u32, s: rows.Section, x: rows.Coverage) u64 {
-    const found = if (s.body_table == Table.file.id())
+fn sectionClassed(doc: *const law.Doc, reach: *const Reach, i: law.types.SectionRow, s: law.types.Section, x: law.types.Coverage) u64 {
+    const found = if (s.body_table == .file)
         innerClassed(doc, reach, i)
     else
-        storedClassed(doc, reach, s.body_table, s.body, 0);
+        storedClassed(doc, reach, s.body_table.id(), s.body, 0);
     return @min(found, x.bytes - x.undecoded);
 }
 
-fn innerClassed(doc: *const law.Doc, reach: *const Reach, section: u32) u64 {
+fn innerClassed(doc: *const law.Doc, reach: *const Reach, section: law.types.SectionRow) u64 {
     const inner = law.open(doc, section) orelse return 0;
     defer inner.release();
     const s = law.rowsUntracked(inner, .section);
     var sum: u64 = 0;
     for (law.rowsUntracked(inner, .coverage)) |x| {
-        if (x.section < s.len) sum += sectionClassed(inner, reach, x.section, s[x.section], x);
+        if (x.section.get(s)) |sec| sum += sectionClassed(inner, reach, x.section, sec, x);
     }
     return sum;
 }
@@ -185,16 +186,16 @@ fn classedByTag(ctx: *Ctx) void {
     const reach = reachesClassed();
     const s = ctx.rows(.section);
     for (ctx.rows(.coverage)) |x| {
-        if (x.section >= s.len) continue;
-        const classed = sectionClassed(ctx.doc.?, &reach, x.section, s[x.section], x);
-        if (classed != 0) ctx.count(s[x.section].tag, classed);
+        const sec = x.section.get(s) orelse continue;
+        const classed = sectionClassed(ctx.doc.?, &reach, x.section, sec, x);
+        if (classed != 0) ctx.count(sec.tag, classed);
     }
 }
 
 fn bytesByTag(ctx: *Ctx) void {
     const s = ctx.rows(.section);
     for (ctx.rows(.coverage)) |x| {
-        if (x.section < s.len) ctx.count(s[x.section].tag, x.bytes);
+        if (x.section.get(s)) |sec| ctx.count(sec.tag, x.bytes);
     }
 }
 
@@ -220,8 +221,8 @@ fn catalogueSpansInPool(ctx: *Ctx) void {
             for (0..items.len) |k| {
                 for (info.fields[0..info.field_count]) |f| {
                     if (f.type != @backingInt(rows.FieldType.text) and f.type != @backingInt(rows.FieldType.span)) continue;
-                    const span = std.mem.bytesToValue(law.Span, raw[k * info.row_size + f.offset ..][0..@sizeOf(law.Span)]);
-                    if (@as(u64, span.at) + span.len > pool_len) ctx.fail(t, @intCast(k), "{s} {d}+{d} lies outside the catalogue pool of {d} bytes", .{ std.mem.span(f.name), span.at, span.len, pool_len });
+                    const span = std.mem.bytesToValue(law.lw.CatalogueSpan, raw[k * info.row_size + f.offset ..][0..@sizeOf(law.lw.CatalogueSpan)]);
+                    if (@as(u64, span.at) + span.len > pool_len) ctx.fail(t, k, "{s} {d}+{d} lies outside the catalogue pool of {d} bytes", .{ std.mem.span(f.name), span.at, span.len, pool_len });
                 }
             }
         }
@@ -245,7 +246,7 @@ fn ownedRunsAscend(ctx: *Ctx, comptime layer: rows.Layer) void {
                         const first = std.mem.readInt(u32, row[f.offset..][0..4], .native);
                         const n = std.mem.readInt(u32, row[f.offset + 4 ..][0..4], .native);
                         if (n == 0) continue;
-                        if (first < end) ctx.fail(t, @intCast(k), "{s} starts at {d}, inside the run before it, which ends at {d}", .{ std.mem.span(f.name), first, end });
+                        if (first < end) ctx.fail(t, k, "{s} starts at {d}, inside the run before it, which ends at {d}", .{ std.mem.span(f.name), first, end });
                         end = @as(u64, first) + n;
                     }
                 }
@@ -276,9 +277,9 @@ fn holds(ctx: *Ctx, t: Table, k: usize, f: rows.Field, row: []const u8, ty: u8, 
     const v = fieldValue(row, f);
     const pool_len = ctx.doc.?.pool().len;
     switch (ty) {
-        law.c.LW_ROW => if (v != law.none and v >= countOf(ctx, refers)) ctx.fail(t, @intCast(k), "{s} is {d}, past the {d} rows of table {d}", .{ std.mem.span(f.name), v, countOf(ctx, refers), refers }),
-        law.c.LW_ROWS => if (v + wordAt(row, f.offset + 4) > countOf(ctx, refers)) ctx.fail(t, @intCast(k), "{s} runs past table {d}", .{ std.mem.span(f.name), refers }),
-        law.c.LW_SPAN => if (v + wordAt(row, f.offset + 4) > pool_len) ctx.fail(t, @intCast(k), "{s} spans past the pool", .{std.mem.span(f.name)}),
+        law.c.LW_ROW => if (v != law.none and v >= countOf(ctx, refers)) ctx.fail(t, k, "{s} is {d}, past the {d} rows of table {d}", .{ std.mem.span(f.name), v, countOf(ctx, refers), refers }),
+        law.c.LW_ROWS => if (v + wordAt(row, f.offset + 4) > countOf(ctx, refers)) ctx.fail(t, k, "{s} runs past table {d}", .{ std.mem.span(f.name), refers }),
+        law.c.LW_SPAN => if (v + wordAt(row, f.offset + 4) > pool_len) ctx.fail(t, k, "{s} spans past the pool", .{std.mem.span(f.name)}),
         else => {},
     }
 }
@@ -307,7 +308,7 @@ fn meanings(ctx: *Ctx, t: Table, raw: []const u8) void {
                 holds(ctx, t, k, f, row, law.c.LW_ROW, @intCast(s));
             } else if (f.type != law.c.LW_CODE) {
                 const v = fieldValue(row, f);
-                if (v != 0 and v != law.none) ctx.fail(t, @intCast(k), "{s} is {d} where its selector {s}, {d}, gives it no meaning", .{ std.mem.span(f.name), v, std.mem.span(name), s });
+                if (v != 0 and v != law.none) ctx.fail(t, k, "{s} is {d} where its selector {s}, {d}, gives it no meaning", .{ std.mem.span(f.name), v, std.mem.span(name), s });
             }
         }
     }

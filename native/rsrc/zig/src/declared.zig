@@ -417,7 +417,7 @@ fn read(comptime layout: Layout, r: *R, b: *Builder, row: anytype) Error!void {
             };
             var k: usize = 0;
             while (k < n and (g.repeat.counter != .until_end or r.at < r.d.len)) : (k += 1) {
-                var e = std.mem.zeroes(g.table.Row());
+                var e = std.mem.zeroes(rows.Row(g.table));
                 const start = r.at;
                 try read(g.element, r, b, &e);
                 if (g.repeat.stride != 0) try r.zeros(start + g.repeat.stride - r.at);
@@ -439,14 +439,14 @@ fn push(list: anytype, value: anytype) error{OutOfMemory}!u32 {
     return at;
 }
 
-fn blank(comptime t: Table, section: u32, form: u32) t.Row() {
-    var row = std.mem.zeroes(t.Row());
+fn blank(comptime t: Table, section: u32, form: u32) rows.Row(t) {
+    var row = std.mem.zeroes(rows.Row(t));
     row.section = section;
-    if (@hasField(t.Row(), "form")) row.form = form;
+    if (@hasField(rows.Row(t), "form")) row.form = form;
     return row;
 }
 
-fn head(b: *Builder, r: *R, comptime t: Table, first: t.Row(), comptime layout: Layout) Error!Head {
+fn head(b: *Builder, r: *R, comptime t: Table, first: rows.Row(t), comptime layout: Layout) Error!Head {
     var row = first;
     try read(layout, r, b, &row);
     if (r.at != r.d.len) return error.Fault;
@@ -1118,12 +1118,12 @@ const W = struct {
         try w.int(.be32, s.len);
         try w.span(s);
     }
-    fn slice(w: W, comptime t: Table, first: u32, count: u32) error{Invalid}![]const t.Row() {
+    fn slice(w: W, comptime t: Table, first: u32, count: u32) error{Invalid}![]const rows.Row(t) {
         const all = w.tb.get(t);
         if (@as(u64, first) + count > all.len) return error.Invalid;
         return all[first..][0..count];
     }
-    fn element(w: W, comptime t: Table, comptime layout: Layout, row: t.Row(), index: usize) error{ OutOfMemory, Invalid }!void {
+    fn element(w: W, comptime t: Table, comptime layout: Layout, row: rows.Row(t), index: usize) error{ OutOfMemory, Invalid }!void {
         const at = w.out.at();
         try w.write(t, layout, row, @intCast(index));
         try w.out.mark(t, @intCast(index), at);
@@ -1188,7 +1188,7 @@ pub fn encode(tb: *const typed.Tables, table: Table, at: u32, out: *Out) error{ 
     return error.Invalid;
 }
 
-fn encodeRow(w: W, comptime t: Table, row: t.Row(), at: u32) error{ OutOfMemory, Invalid }!void {
+fn encodeRow(w: W, comptime t: Table, row: rows.Row(t), at: u32) error{ OutOfMemory, Invalid }!void {
     switch (t) {
         .c_heap => {
             const vs = try w.slice(.word, row.values_first, row.values_count);

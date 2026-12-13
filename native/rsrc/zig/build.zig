@@ -18,9 +18,10 @@ comptime {
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-    _ = configure(b, b.addModule("labwright_rsrc", .{ .root_source_file = b.path("src/lib.zig"), .target = target, .optimize = optimize, .link_libc = true, .pic = true }), target, optimize);
-    const static = b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .static, .root_module = library(b, target, optimize) });
-    const shared = b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .dynamic, .root_module = library(b, target, optimize) });
+    const types = generatedTypes(b);
+    _ = configure(b, b.addModule("labwright_rsrc", .{ .root_source_file = b.path("src/lib.zig"), .target = target, .optimize = optimize, .link_libc = true, .pic = true }), types, target, optimize);
+    const static = b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .static, .root_module = library(b, types, target, optimize) });
+    const shared = b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .dynamic, .root_module = library(b, types, target, optimize) });
     static.bundle_compiler_rt = true;
     static.bundle_ubsan_rt = true;
     if (target.result.ofmt == .elf) shared.setVersionScript(b.path("exports.map"));
@@ -30,7 +31,7 @@ pub fn build(b: *std.Build) void {
     b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.dependency("libdeflate", .{}).path("libdeflate.h"), .header, "libdeflate.h").step);
     const laws_optimize = b.option(std.builtin.OptimizeMode, "laws-optimize", "How the corpus laws and the library under them are compiled (default fast)") orelse .fast;
     const laws_module = b.createModule(.{ .root_source_file = b.path("src/laws/main.zig"), .target = target, .optimize = laws_optimize, .link_libc = true });
-    const laws_library = library(b, target, laws_optimize);
+    const laws_library = library(b, types, target, laws_optimize);
     laws_module.addImport("labwright_rsrc", laws_library);
     laws_module.addImport("c", laws_library.import_table.get("c").?);
     const laws = b.addExecutable(.{ .name = "laws", .root_module = laws_module });
@@ -38,9 +39,9 @@ pub fn build(b: *std.Build) void {
     run_laws.addPassthruArgs();
     b.step("laws", "Hold a directory of files to the corpus laws: zig build laws -- CORPUS_DIR").dependOn(&run_laws.step);
     b.step("laws-exe", "Build the corpus laws alone").dependOn(&b.addInstallArtifact(laws, .{}).step);
-    const tests = b.addTest(.{ .root_module = library(b, target, optimize) });
+    const tests = b.addTest(.{ .root_module = library(b, types, target, optimize) });
     const api = b.addExecutable(.{ .name = "api", .root_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true }) });
-    api.root_module.addCSourceFile(.{ .file = b.path("../conformance/api.c"), .flags = &.{ "-std=c23", "-Wall", "-Wextra", "-Werror" } });
+    api.root_module.addCSourceFile(.{ .file = b.path("../conformance/api.c"), .flags = &c_flags });
     api.root_module.addIncludePath(b.path("../include"));
     api.root_module.addIncludePath(b.dependency("libdeflate", .{}).path("."));
     api.root_module.linkLibrary(static);
@@ -49,14 +50,33 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(api).step);
 }
 
-fn library(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
-    return configure(b, b.createModule(.{ .root_source_file = b.path("src/root.zig"), .target = target, .optimize = optimize, .link_libc = true, .pic = true }), target, optimize);
+const c_flags = [_][]const u8{ "-std=c23", "-Wall", "-Wextra", "-Werror" };
+
+fn library(b: *std.Build, types: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
+    return configure(b, b.createModule(.{ .root_source_file = b.path("src/root.zig"), .target = target, .optimize = optimize, .link_libc = true, .pic = true }), types, target, optimize);
 }
 
-fn configure(b: *std.Build, module: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
+fn header(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
+    return b.addTranslateC(.{ .root_source_file = b.path("../include/labwright_rsrc.h"), .target = target, .optimize = optimize }).createModule();
+}
+
+fn generatedTypes(b: *std.Build) *std.Build.Module {
+    const gen = b.createModule(.{ .root_source_file = b.path("tool/gen_types.zig"), .target = b.graph.host, .optimize = .Debug, .link_libc = true });
+    gen.addIncludePath(b.path("../include"));
+    gen.addImport("c", header(b, b.graph.host, .Debug));
+    gen.addCSourceFile(.{ .file = b.path("../schema/labwright_rsrc_schema.c"), .flags = &c_flags });
+    const run = b.addRunArtifact(b.addExecutable(.{ .name = "gen_types", .root_module = gen }));
+    const types = b.createModule(.{ .root_source_file = run.captureStdOut(.{ .basename = "lw_types.zig" }) });
+    types.addImport("refs", b.createModule(.{ .root_source_file = b.path("src/refs.zig") }));
+    return types;
+}
+
+fn configure(b: *std.Build, module: *std.Build.Module, types: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
     module.addIncludePath(b.path("../include"));
-    module.addImport("c", b.addTranslateC(.{ .root_source_file = b.path("../include/labwright_rsrc.h"), .target = target, .optimize = optimize }).createModule());
-    module.addCSourceFile(.{ .file = b.path("../schema/labwright_rsrc_schema.c"), .flags = &.{ "-std=c23", "-Wall", "-Wextra", "-Werror", "-DLW_BUILD" } });
+    module.addImport("c", header(b, target, optimize));
+    module.addImport("lw_types", types);
+    module.addImport("refs", types.import_table.get("refs").?);
+    module.addCSourceFile(.{ .file = b.path("../schema/labwright_rsrc_schema.c"), .flags = &(c_flags ++ .{"-DLW_BUILD"}) });
     module.addCSourceFiles(.{
         .root = b.dependency("libdeflate", .{}).path("lib"),
         .files = &.{ "deflate_compress.c", "deflate_decompress.c", "zlib_compress.c", "zlib_decompress.c", "adler32.c", "crc32.c", "utils.c", "x86/cpu_features.c", "arm/cpu_features.c" },

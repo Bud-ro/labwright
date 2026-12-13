@@ -5,7 +5,7 @@ const enc = law.internal.encoding;
 const utf8 = law.internal.utf8;
 const rows = law.rows;
 const Table = law.Table;
-const Span = law.Span;
+const Span = law.lw.BytesSpan;
 const fallback_bit = 1;
 
 const all_tables = std.enums.values(Table)[0..Table.count].*;
@@ -32,11 +32,11 @@ fn keyName(key: u64) []const u8 {
 
 fn verdictOf(ctx: *Ctx) enc.Verdict {
     _ = ctx.rows(.section);
-    return enc.ofDocument(@ptrCast(@alignCast(ctx.doc.?)), ctx.rows(.object));
+    return enc.ofDocument(@ptrCast(@alignCast(ctx.doc.?)), @ptrCast(ctx.rows(.object)));
 }
 
 fn encodingByBasis(ctx: *Ctx) void {
-    for (ctx.rows(.summary)) |s| ctx.count(@as(u64, s.text_encoding_basis) << basis_shift | s.text_encoding, 1);
+    for (ctx.rows(.summary)) |s| ctx.count(law.tallyKey(s.text_encoding_basis) << basis_shift | law.tallyKey(s.text_encoding), 1);
 }
 
 fn encodingUncontested(ctx: *Ctx) void {
@@ -77,10 +77,10 @@ fn utf8TextOnePerSpan(ctx: *Ctx) void {
             i += 1;
             continue;
         }
-        if (r > 0 and r < table.len and !lessThan({}, table[r - 1].source, table[r].source)) ctx.fail(.utf8_text, @intCast(r), "the row does not follow the row before it", .{});
+        if (r > 0 and r < table.len and !lessThan({}, table[r - 1].source, table[r].source)) ctx.fail(.utf8_text, r, "the row does not follow the row before it", .{});
         if (i == spans.items.len or (r < table.len and lessThan({}, table[r].source, spans.items[i]))) {
             const why = if (utf8.hasHigh(ctx.bytes(table[r].source))) "is no text span" else "holds no byte of 0x80 or more";
-            ctx.fail(.utf8_text, @intCast(r), "the source {d}+{d} {s}", .{ table[r].source.at, table[r].source.len, why });
+            ctx.fail(.utf8_text, r, "the source {d}+{d} {s}", .{ table[r].source.at, table[r].source.len, why });
             r += 1;
             continue;
         }
@@ -96,20 +96,20 @@ fn utf8TextOnePerSpan(ctx: *Ctx) void {
 
 fn utf8TextValid(ctx: *Ctx) void {
     for (ctx.rows(.utf8_text), 0..) |t, r| {
-        if (!std.unicode.utf8ValidateSlice(ctx.bytes(t.utf8))) ctx.fail(.utf8_text, @intCast(r), "the text is not valid UTF-8", .{});
+        if (!std.unicode.utf8ValidateSlice(ctx.bytes(t.utf8))) ctx.fail(.utf8_text, r, "the text is not valid UTF-8", .{});
     }
 }
 
 fn utf8TextByEncoding(ctx: *Ctx) void {
     const summary = ctx.rows(.summary);
     if (summary.len == 0) return;
-    const e: enc.Encoding = @fromBackingInt(summary[0].text_encoding);
+    const e: enc.Encoding = @fromBackingInt(@backingInt(summary[0].text_encoding));
     var out: std.ArrayList(u8) = .empty;
     defer out.deinit(law.internal.doc.gpa);
     for (ctx.rows(.utf8_text), 0..) |t, r| {
         out.clearRetainingCapacity();
         const fallback = utf8.convert(e, ctx.bytes(t.source), &out) catch law.oom();
-        if (!std.mem.eql(u8, out.items, ctx.bytes(t.utf8))) ctx.fail(.utf8_text, @intCast(r), "the text is not its source read in {s}{s}", .{ @tagName(e), if (fallback) ", else Windows-1252" else "" });
+        if (!std.mem.eql(u8, out.items, ctx.bytes(t.utf8))) ctx.fail(.utf8_text, r, "the text is not its source read in {s}{s}", .{ @tagName(e), if (fallback) ", else Windows-1252" else "" });
         ctx.count(@as(u64, @backingInt(e)) << basis_shift | @intFromBool(fallback), 1);
     }
 }

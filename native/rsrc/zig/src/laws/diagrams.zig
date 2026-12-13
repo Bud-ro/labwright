@@ -12,11 +12,11 @@ fn nodeTerminalsOwned(ctx: *Ctx) void {
     const t = ctx.rows(.terminal);
     var next: u32 = 0;
     for (nodes, 0..) |d, i| {
-        if (d.terminals_count == 0) continue;
-        if (d.terminals_first != next) ctx.fail(.node, @intCast(i), "terminals start at {d}, not {d}", .{ d.terminals_first, next });
-        next = d.terminals_first + d.terminals_count;
-        for (t[d.terminals_first..][0..d.terminals_count], 0..) |x, k| {
-            if (x.node != i or x.index != k) ctx.fail(.terminal, @intCast(d.terminals_first + k), "node {d} index {d} in the run of node {d} at {d}", .{ x.node, x.index, i, k });
+        if (d.terminals.count == 0) continue;
+        if (!d.terminals.first.is(next)) ctx.fail(.node, i, "terminals start at {d}, not {d}", .{ d.terminals.first, next });
+        next = d.terminals.end();
+        for (d.terminals.of(t), 0..) |x, k| {
+            if (!x.node.is(i) or x.index != k) ctx.fail(.terminal, d.terminals.nth(k), "node {d} index {d} in the run of node {d} at {d}", .{ x.node, x.index, i, k });
         }
     }
     if (next != t.len) ctx.fail(.terminal, next, "{d} terminals after the last node's run", .{t.len - next});
@@ -27,14 +27,14 @@ fn wireEndsOwned(ctx: *Ctx) void {
     const t = ctx.rows(.terminal);
     const o = ctx.rows(.object);
     for (ctx.rows(.wire), 0..) |w, i| {
-        if (w.source != law.none and !law.inRun(w.source, w.ends_first, w.ends_count)) ctx.fail(.wire, @intCast(i), "source {d} is not one of its ends", .{w.source});
-        for (e[w.ends_first..][0..w.ends_count], 0..) |x, k| {
-            const at: u32 = @intCast(w.ends_first + k);
-            if (x.wire != i) ctx.fail(.wire_end, at, "names wire {d} in the run of wire {d}", .{ x.wire, i });
-            if (x.object != law.none and o[x.object].oid != x.oid) ctx.fail(.wire_end, at, "object {d} has oid {d}, not {d}", .{ x.object, o[x.object].oid, x.oid });
-            if (x.terminal == law.none) continue;
-            if (t[x.terminal].node == law.none) ctx.fail(.wire_end, at, "terminal {d} belongs to no node", .{x.terminal});
-            if (t[x.terminal].object != x.object) ctx.fail(.wire_end, at, "terminal {d} is object {d}, the end names {d}", .{ x.terminal, t[x.terminal].object, x.object });
+        if (w.source != .none and !w.ends.has(w.source)) ctx.fail(.wire, i, "source {d} is not one of its ends", .{w.source});
+        for (w.ends.of(e), 0..) |x, k| {
+            const at = w.ends.nth(k);
+            if (!x.wire.is(i)) ctx.fail(.wire_end, at, "names wire {d} in the run of wire {d}", .{ x.wire, i });
+            if (x.object != .none and x.object.at(o).oid != x.oid) ctx.fail(.wire_end, at, "object {d} has oid {d}, not {d}", .{ x.object, x.object.at(o).oid, x.oid });
+            if (x.terminal == .none) continue;
+            if (x.terminal.at(t).node == .none) ctx.fail(.wire_end, at, "terminal {d} belongs to no node", .{x.terminal});
+            if (x.terminal.at(t).object != x.object) ctx.fail(.wire_end, at, "terminal {d} is object {d}, the end names {d}", .{ x.terminal, x.terminal.at(t).object, x.object });
         }
     }
 }
@@ -43,14 +43,14 @@ fn wireSegmentsPlaced(ctx: *Ctx) void {
     const e = ctx.rows(.wire_end);
     const s = ctx.rows(.wire_segment);
     for (ctx.rows(.wire), 0..) |w, i| {
-        if ((w.fidelity == c.LW_ROUTE_NONE and w.segments_count != 0) or (w.fidelity == c.LW_ROUTE_STUB and w.segments_count == 0)) ctx.fail(.wire, @intCast(i), "fidelity {d} with {d} segments", .{ w.fidelity, w.segments_count });
-        for (s[w.segments_first..][0..w.segments_count], 0..) |g, k| {
-            if (g.from[0] != g.to[0] and g.from[1] != g.to[1]) ctx.fail(.wire_segment, @intCast(w.segments_first + k), "runs from {d},{d} to {d},{d}", .{ g.from[0], g.from[1], g.to[0], g.to[1] });
+        if ((w.fidelity == .none and w.segments.count != 0) or (w.fidelity == .stub and w.segments.count == 0)) ctx.fail(.wire, i, "fidelity {d} with {d} segments", .{ w.fidelity, w.segments.count });
+        for (w.segments.of(s), 0..) |g, k| {
+            if (g.from_x != g.to_x and g.from_y != g.to_y) ctx.fail(.wire_segment, w.segments.nth(k), "runs from {d},{d} to {d},{d}", .{ g.from_x, g.from_y, g.to_x, g.to_y });
         }
-        for (e[w.ends_first..][0..w.ends_count], 0..) |x, k| {
-            if (x.placed != c.LW_END_NONE and x.segment == law.none) ctx.fail(.wire_end, @intCast(w.ends_first + k), "placed {d} with no segment", .{x.placed});
-            if (x.segment == law.none) continue;
-            if (!law.inRun(x.segment, w.segments_first, w.segments_count) or x.segment_point > 1) ctx.fail(.wire_end, @intCast(w.ends_first + k), "segment {d} point {d} outside its wire's run", .{ x.segment, x.segment_point });
+        for (w.ends.of(e), 0..) |x, k| {
+            if (x.placed != .none and x.segment == .none) ctx.fail(.wire_end, w.ends.nth(k), "placed {d} with no segment", .{x.placed});
+            if (x.segment == .none) continue;
+            if (!w.segments.has(x.segment) or x.segment_point > 1) ctx.fail(.wire_end, w.ends.nth(k), "segment {d} point {d} outside its wire's run", .{ x.segment, x.segment_point });
         }
     }
 }
@@ -75,17 +75,17 @@ fn xnodesDrawnFromImages(ctx: *Ctx) void {
     const nodes = ctx.rows(.node);
     var node_of = std.AutoHashMapUnmanaged(u32, u32).empty;
     defer node_of.deinit(ctx.worker.gpa);
-    for (nodes, 0..) |n, i| node_of.put(ctx.worker.gpa, n.object, @intCast(i)) catch law.oom();
+    for (nodes, 0..) |n, i| node_of.put(ctx.worker.gpa, law.num(n.object), @intCast(i)) catch law.oom();
     for (objects, 0..) |o, i| {
-        if (o.heap != c.LW_HEAP_DIAGRAM or o.class_code != law.named.xnode_class) continue;
+        if (o.heap != .diagram or o.class_code != law.named.xnode_class) continue;
         var want: u32 = law.none;
         var state: XnodeImage = .no_attribute;
         var it = law.ownRecords(records, o);
         while (it.next()) |k| {
-            if (records[k].shape != c.LW_RECORD_NUMBER or !law.isAttribute(records[k], law.named.image_res_id)) continue;
+            if (records[k].shape != .number or !law.isAttribute(records[k], law.named.image_res_id)) continue;
             state = .no_image;
             for (images, 0..) |img, m| {
-                const s = sections[img.section];
+                const s = img.section.at(sections);
                 if (s.tag == law.fourcc("DSIM") and s.id == @as(i32, @bitCast(records[k].value))) {
                     want = @intCast(m);
                     state = .image;
@@ -94,15 +94,15 @@ fn xnodesDrawnFromImages(ctx: *Ctx) void {
             }
             break;
         }
-        ctx.count(@backingInt(state), 1);
+        ctx.count(state, 1);
         const n = node_of.get(@intCast(i)) orelse {
-            ctx.fail(.object, @intCast(i), "an XNode that is no node", .{});
+            ctx.fail(.object, i, "an XNode that is no node", .{});
             continue;
         };
-        if (nodes[n].kind != c.LW_NODE_XNODE or nodes[n].what != want) ctx.fail(.node, n, "kind {d} what {d}; its image is row {d}", .{ nodes[n].kind, nodes[n].what, want });
+        if (nodes[n].kind != .xnode or nodes[n].what != want) ctx.fail(.node, n, "kind {d} what {d}; its image is row {d}", .{ nodes[n].kind, nodes[n].what, want });
     }
     for (nodes, 0..) |n, i| {
-        if (n.kind == c.LW_NODE_XNODE and (objects[n.object].heap != c.LW_HEAP_DIAGRAM or objects[n.object].class_code != law.named.xnode_class)) ctx.fail(.node, @intCast(i), "an XNode node on an object of class 0x{x}", .{objects[n.object].class_code});
+        if (n.kind == .xnode and (n.object.at(objects).heap != .diagram or n.object.at(objects).class_code != law.named.xnode_class)) ctx.fail(.node, i, "an XNode node on an object of class 0x{x}", .{n.object.at(objects).class_code});
     }
 }
 
@@ -112,13 +112,13 @@ fn xnodeImageName(v: u64) []const u8 {
 
 fn wireTypeCodes(ctx: *Ctx) void {
     for (ctx.rows(.wire)) |w| {
-        if (w.known & c.LW_WIRE_TYPE != 0) ctx.count(w.type_code, 1);
+        if (w.known.type) ctx.count(w.type_code, 1);
     }
 }
 
 fn wireDepthInRange(ctx: *Ctx) void {
     for (ctx.rows(.wire), 0..) |w, i| {
-        if (w.known & c.LW_WIRE_TYPE != 0 and (w.depth < min_wire_depth or w.depth > max_wire_depth)) ctx.fail(.wire, @intCast(i), "depth {d}", .{w.depth});
+        if (w.known.type and (w.depth < min_wire_depth or w.depth > max_wire_depth)) ctx.fail(.wire, i, "depth {d}", .{w.depth});
     }
 }
 
@@ -126,15 +126,15 @@ fn structureFramesOwned(ctx: *Ctx) void {
     const f = ctx.rows(.frame);
     var owned: usize = 0;
     for (ctx.rows(.structure), 0..) |s, i| {
-        owned += s.frames_count;
-        for (f[s.frames_first..][0..s.frames_count], 0..) |x, k| {
-            if (x.structure != i or x.index != k) ctx.fail(.frame, @intCast(s.frames_first + k), "structure {d} index {d} in the run of structure {d} at {d}", .{ x.structure, x.index, i, k });
+        owned += s.frames.count;
+        for (s.frames.of(f), 0..) |x, k| {
+            if (!x.structure.is(i) or x.index != k) ctx.fail(.frame, s.frames.nth(k), "structure {d} index {d} in the run of structure {d} at {d}", .{ x.structure, x.index, i, k });
         }
-        if (s.shown != law.none and !law.inRun(s.shown, s.frames_first, s.frames_count)) ctx.fail(.structure, @intCast(i), "shows frame {d}, not one of its own", .{s.shown});
-        if (s.default_frame != law.none and !law.inRun(s.default_frame, s.frames_first, s.frames_count)) ctx.fail(.structure, @intCast(i), "defaults to frame {d}, not one of its own", .{s.default_frame});
+        if (s.shown != .none and !s.frames.has(s.shown)) ctx.fail(.structure, i, "shows frame {d}, not one of its own", .{s.shown});
+        if (s.default_frame != .none and !s.frames.has(s.default_frame)) ctx.fail(.structure, i, "defaults to frame {d}, not one of its own", .{s.default_frame});
     }
     var top: usize = 0;
-    for (f) |x| top += @intFromBool(x.structure == law.none);
+    for (f) |x| top += @intFromBool(x.structure == .none);
     if (owned + top != f.len) ctx.fail(.frame, law.none, "{d} frames, {d} owned by structures and {d} top frames", .{ f.len, owned, top });
 }
 
@@ -143,13 +143,13 @@ fn topFramesAreDiagrams(ctx: *Ctx) void {
     const o = ctx.rows(.object);
     var roots: usize = 0;
     var tops: usize = 0;
-    for (o) |x| roots += @intFromBool(x.parent == law.none and x.heap == c.LW_HEAP_DIAGRAM);
+    for (o) |x| roots += @intFromBool(x.parent == .none and x.heap == .diagram);
     for (f, 0..) |x, i| {
-        if (x.structure != law.none) continue;
+        if (x.structure != .none) continue;
         tops += 1;
-        const obj = o[x.object];
+        const obj = x.object.at(o);
         const p = obj.parent;
-        if (obj.role != c.LW_ROLE_FRAME or p == law.none or o[p].parent != law.none or o[p].heap != c.LW_HEAP_DIAGRAM) ctx.fail(.frame, @intCast(i), "a top frame on object {d}, not a frame whose parent is a diagram root", .{x.object});
+        if (obj.role != .frame or p == .none or p.at(o).parent != .none or p.at(o).heap != .diagram) ctx.fail(.frame, i, "a top frame on object {d}, not a frame whose parent is a diagram root", .{x.object});
     }
     if (tops != roots) ctx.fail(.frame, law.none, "{d} top frames for {d} diagram roots", .{ tops, roots });
 }
@@ -157,14 +157,14 @@ fn topFramesAreDiagrams(ctx: *Ctx) void {
 fn caseFramesReachable(ctx: *Ctx) void {
     const f = ctx.rows(.frame);
     for (ctx.rows(.structure), 0..) |s, i| {
-        if (s.kind != c.LW_STRUCTURE_CASE) continue;
-        const frames = f[s.frames_first..][0..s.frames_count];
+        if (s.kind != .case) continue;
+        const frames = s.frames.of(f);
         var ranged = false;
-        for (frames) |x| ranged = ranged or x.ranges_count != 0;
+        for (frames) |x| ranged = ranged or x.ranges.count != 0;
         if (!ranged) continue;
         for (frames, 0..) |x, k| {
-            const at: u32 = @intCast(s.frames_first + k);
-            if (x.ranges_count == 0 and at != s.default_frame) ctx.fail(.frame, at, "frame {d} of case structure {d} has no selector value and is not the default", .{ k, i });
+            const at = s.frames.nth(k);
+            if (x.ranges.count == 0 and at != s.default_frame) ctx.fail(.frame, at, "frame {d} of case structure {d} has no selector value and is not the default", .{ k, i });
         }
     }
 }
@@ -175,14 +175,14 @@ fn caseRangeCountsStated(ctx: *Ctx) void {
     const o = ctx.rows(.object);
     const records = ctx.rows(.record);
     for (ctx.rows(.structure), 0..) |s, i| {
-        if (s.kind != c.LW_STRUCTURE_CASE) continue;
+        if (s.kind != .case) continue;
         var ranges: u32 = 0;
-        for (f[s.frames_first..][0..s.frames_count]) |x| ranges += x.ranges_count;
+        for (s.frames.of(f)) |x| ranges += x.ranges.count;
         if (ranges == 0) continue;
-        var it = law.ownRecords(records, o[s.object]);
+        var it = law.ownRecords(records, s.object.at(o));
         while (it.next()) |k| {
             if (!law.isAttribute(records[k], law.named.select_count)) continue;
-            if (records[k].value != ranges) ctx.fail(.structure, @intCast(i), "selectNRightType says {d}, its frames hold {d} ranges", .{ records[k].value, ranges });
+            if (records[k].value != ranges) ctx.fail(.structure, i, "selectNRightType says {d}, its frames hold {d} ranges", .{ records[k].value, ranges });
             break;
         }
     }
@@ -198,21 +198,21 @@ fn nodeKindsLink(ctx: *Ctx) void {
         const w = d.what;
         const at: u32 = @intCast(i);
         switch (d.kind) {
-            c.LW_NODE_STRUCTURE => if (w >= s.len or s[w].object != d.object) ctx.fail(.node, at, "structure {d} is not its object", .{w}),
-            c.LW_NODE_CONSTANT => if (w >= k.len or k[w].object != d.object) ctx.fail(.node, at, "constant {d} is not its object", .{w}),
-            c.LW_NODE_PANEL_TERMINAL => if (w != law.none and (w >= controls.len or controls[w].diagram_terminal != i)) ctx.fail(.node, at, "control {d} does not name it back", .{w}),
-            c.LW_NODE_BORDER => if (w == law.none) {
+            .structure => if (w >= s.len or s[w].object != d.object) ctx.fail(.node, at, "structure {d} is not its object", .{w}),
+            .constant => if (w >= k.len or k[w].object != d.object) ctx.fail(.node, at, "constant {d} is not its object", .{w}),
+            .panel_terminal => if (w != law.none and (w >= controls.len or !controls[w].diagram_terminal.is(i))) ctx.fail(.node, at, "control {d} does not name it back", .{w}),
+            .border => if (w == law.none) {
                 for (t, 0..) |x, ti| if (x.border == d.object) {
                     ctx.fail(.node, at, "a border node that names no terminal, though terminal {d} lies on it", .{ti});
                     break;
                 };
-            } else if (w >= t.len or t[w].border == law.none) ctx.fail(.node, at, "terminal {d} is on no border", .{w}),
+            } else if (w >= t.len or t[w].border == .none) ctx.fail(.node, at, "terminal {d} is on no border", .{w}),
             else => {},
         }
     }
     for (controls, 0..) |x, i| {
         const n = x.diagram_terminal;
-        if (n != law.none and (nodes[n].kind != c.LW_NODE_PANEL_TERMINAL or nodes[n].what != i)) ctx.fail(.control, @intCast(i), "node {d} does not name it back", .{n});
+        if (n != .none and (n.at(nodes).kind != .panel_terminal or n.at(nodes).what != i)) ctx.fail(.control, i, "node {d} does not name it back", .{n});
     }
 }
 
@@ -237,12 +237,12 @@ fn calleeKind(class: u32, kind: u32) bool {
     };
 }
 
-fn bearsName(ctx: *Ctx, link: law.Table.link.Row(), name: []const u8) bool {
+fn bearsName(ctx: *Ctx, link: law.types.Link, name: []const u8) bool {
     const texts = ctx.rows(.text);
-    for (ctx.rows(.link_part)[link.parts_first..][0..link.parts_count]) |p| {
+    for (link.parts.of(ctx.rows(.link_part))) |p| {
         switch (p.kind) {
-            c.LW_LINK_TEXT => if (std.ascii.eqlIgnoreCase(ctx.bytes(p.bytes), name)) return true,
-            c.LW_LINK_NAME => if (p.extent != 0 and std.ascii.eqlIgnoreCase(ctx.bytes(texts[p.value + p.extent - 1].text), name)) return true,
+            .text => if (std.ascii.eqlIgnoreCase(ctx.bytes(p.bytes), name)) return true,
+            .name => if (p.extent != 0 and std.ascii.eqlIgnoreCase(ctx.bytes(texts[p.value + p.extent - 1].text), name)) return true,
             else => {},
         }
     }
@@ -254,22 +254,26 @@ fn subViCallsLinkTheirKind(ctx: *Ctx) void {
     const links = ctx.rows(.link);
     const own = ctx.bytes(ctx.rows(.summary)[0].name);
     for (ctx.rows(.node), 0..) |d, i| {
-        const obj = o[d.object];
-        if (obj.heap != c.LW_HEAP_DIAGRAM) continue;
-        if (obj.class_code == class_property_node and d.kind != c.LW_NODE_OTHER) ctx.fail(.node, @intCast(i), "a property node of kind {d}", .{d.kind});
-        if (d.kind != c.LW_NODE_SUB_VI or d.what == law.none) continue;
+        const obj = d.object.at(o);
+        if (obj.heap != .diagram) continue;
+        if (obj.class_code == class_property_node and d.kind != .other) ctx.fail(.node, i, "a property node of kind {d}", .{d.kind});
+        if (d.kind != .sub_vi or d.what == law.none) continue;
         const link = links[d.what];
         ctx.count(link.kind, 1);
         const label = std.mem.trim(u8, ctx.bytes(obj.label), &std.ascii.whitespace);
-        if (!calleeKind(obj.class_code, link.kind)) ctx.fail(.node, @intCast(i), "class {x} calls a link of kind {x}", .{ obj.class_code, link.kind });
-        if (!bearsName(ctx, link, label)) ctx.fail(.node, @intCast(i), "its link bears no name {s}", .{label});
-        if ((obj.class_code == class_static_vi_reference or obj.class_code == class_strict_static_vi_reference) and std.ascii.eqlIgnoreCase(label, own)) ctx.fail(.node, @intCast(i), "a static reference to its own file names link {d}", .{d.what});
+        if (!calleeKind(obj.class_code, link.kind)) ctx.fail(.node, i, "class {x} calls a link of kind {x}", .{ obj.class_code, link.kind });
+        if (!bearsName(ctx, link, label)) ctx.fail(.node, i, "its link bears no name {s}", .{label});
+        if ((obj.class_code == class_static_vi_reference or obj.class_code == class_strict_static_vi_reference) and std.ascii.eqlIgnoreCase(label, own)) ctx.fail(.node, i, "a static reference to its own file names link {d}", .{d.what});
     }
 }
 
-fn endHolds(e: law.Table.wire_end.Row(), p: [2]i32) bool {
-    const r = if (e.has & c.LW_WIRE_END_MEETS != 0) e.meets else if (e.has & c.LW_WIRE_END_ANCHOR != 0) e.anchor else return false;
+fn endHolds(e: law.types.WireEnd, p: [2]i32) bool {
+    const r: [4]i32 = if (e.has.meets) .{ e.meets_left, e.meets_top, e.meets_right, e.meets_bottom } else if (e.has.anchor) .{ e.anchor_left, e.anchor_top, e.anchor_right, e.anchor_bottom } else return false;
     return p[0] >= r[0] and p[0] <= r[2] and p[1] >= r[1] and p[1] <= r[3];
+}
+
+fn points(g: law.types.WireSegment) [2][2]i32 {
+    return .{ .{ g.from_x, g.from_y }, .{ g.to_x, g.to_y } };
 }
 
 fn leafEndsPlaced(ctx: *Ctx) void {
@@ -279,30 +283,30 @@ fn leafEndsPlaced(ctx: *Ctx) void {
     var leaves: std.AutoArrayHashMapUnmanaged([2]i32, u32) = .empty;
     defer leaves.deinit(gpa);
     for (ctx.rows(.wire)) |w| {
-        if (w.ends_count < 3 or w.segments_count == 0) continue;
+        if (w.ends.count < 3 or w.segments.count == 0) continue;
         leaves.clearRetainingCapacity();
-        for (segs[w.segments_first..][0..w.segments_count]) |g| {
-            for ([_][2]i32{ g.from, g.to }) |p| {
+        for (w.segments.of(segs)) |g| {
+            for (points(g)) |p| {
                 const entry = leaves.getOrPut(gpa, p) catch law.oom();
                 entry.value_ptr.* = if (entry.found_existing) entry.value_ptr.* + 1 else 1;
             }
         }
-        const own = ends[w.ends_first..][0..w.ends_count];
+        const own = w.ends.of(ends);
         for (own) |e| {
-            if (e.segment == law.none) continue;
-            const g = segs[e.segment];
-            if (leaves.getPtr(if (e.segment_point == 0) g.from else g.to)) |n| n.* = 0;
+            if (e.segment == .none) continue;
+            const g = e.segment.at(segs);
+            if (leaves.getPtr(points(g)[if (e.segment_point == 0) 0 else 1])) |n| n.* = 0;
         }
-        for (own, w.ends_first..) |e, i| {
-            if (e.placed != c.LW_END_NONE) continue;
+        for (own, law.num(w.ends.first)..) |e, i| {
+            if (e.placed != .none) continue;
             var held: u32 = 0;
             var shared = false;
             for (leaves.keys(), leaves.values()) |p, n| {
                 if (n != 1 or !endHolds(e, p)) continue;
                 held += 1;
-                for (own) |o| shared = shared or (o.placed == c.LW_END_NONE and !std.meta.eql(o, e) and endHolds(o, p));
+                for (own) |o| shared = shared or (o.placed == .none and !std.meta.eql(o, e) and endHolds(o, p));
             }
-            if (held == 1 and !shared) ctx.fail(.wire_end, @intCast(i), "is placed nowhere while one free leaf of its wire lies on it alone", .{});
+            if (held == 1 and !shared) ctx.fail(.wire_end, i, "is placed nowhere while one free leaf of its wire lies on it alone", .{});
         }
     }
 }
@@ -327,23 +331,24 @@ fn typedPathConstants(ctx: *Ctx) void {
     const types = ctx.rows(.type);
     const views = ctx.rows(.type_view);
     for (ctx.rows(.constant), 0..) |k, i| {
-        if (k.by_type == 0 or k.type == law.none or k.type >= views.len) continue;
-        const is_path = types[views[k.type].resolved].code == path_code;
-        if (k.kind == c.LW_CONSTANT_PATH and !is_path) ctx.fail(.constant, @intCast(i), "a path read by a type of code 0x{x}", .{types[views[k.type].resolved].code});
+        if (k.by_type == 0 or law.num(k.type) >= views.len) continue;
+        const code = views[law.num(k.type)].resolved.at(types).code;
+        const is_path = code == path_code;
+        if (k.kind == .path and !is_path) ctx.fail(.constant, i, "a path read by a type of code 0x{x}", .{code});
         if (!is_path) continue;
-        if (k.kind != c.LW_CONSTANT_PATH) {
-            ctx.fail(.constant, @intCast(i), "a constant of a path type read as kind {d}", .{k.kind});
+        if (k.kind != .path) {
+            ctx.fail(.constant, i, "a constant of a path type read as kind {d}", .{k.kind});
             continue;
         }
         const raw = ctx.bytes(k.raw);
-        if (raw.len < path_head or !std.mem.eql(u8, raw[0..path_magic.len], path_magic) or k.text.at != k.raw.at + path_head or k.text.len != k.raw.len - path_head) ctx.fail(.constant, @intCast(i), "its text is not the body of its flattened path", .{});
+        if (raw.len < path_head or !std.mem.eql(u8, raw[0..path_magic.len], path_magic) or k.text.at != k.raw.at + path_head or k.text.len != k.raw.len - path_head) ctx.fail(.constant, i, "its text is not the body of its flattened path", .{});
         ctx.count(0, 1);
     }
 }
 
 fn constantBooleansBinary(ctx: *Ctx) void {
     for (ctx.rows(.constant), 0..) |k, i| {
-        if (k.kind == c.LW_CONSTANT_BOOLEAN and k.integer != 0 and k.integer != 1) ctx.fail(.constant, @intCast(i), "a boolean of {d}", .{k.integer});
+        if (k.kind == .boolean and k.integer != 0 and k.integer != 1) ctx.fail(.constant, i, "a boolean of {d}", .{k.integer});
     }
 }
 
@@ -355,40 +360,40 @@ fn constantElementsOwned(ctx: *Ctx) void {
     for (k, 0..) |x, i| {
         const at: u32 = @intCast(i);
         switch (x.kind) {
-            c.LW_CONSTANT_ARRAY => {
-                var product: u64 = if (x.dims_count != 0) 1 else 0;
-                for (words[x.dims_first..][0..x.dims_count]) |w| product *= w.value;
+            .array => {
+                var product: u64 = if (x.dims.count != 0) 1 else 0;
+                for (x.dims.of(words)) |w| product *= w.value;
                 if (x.integer < 0 or @as(u64, @intCast(x.integer)) != product) ctx.fail(.constant, at, "an element count of {d} for dimensions whose product is {d}", .{ x.integer, product });
                 const rowless = product > c.LW_CONSTANT_ELEMENT_ROWS_MAX and elementSize(ctx, x.type) != null;
-                if (x.elements_count != (if (rowless) 0 else product)) ctx.fail(.constant, at, "{d} elements for dimensions whose product is {d}", .{ x.elements_count, product });
-                const element = if (x.type < views.len) views[x.type].element else law.none;
-                for (k[x.elements_first..][0..x.elements_count], 0..) |e, j| {
-                    if (e.type != element) ctx.fail(.constant, @intCast(x.elements_first + j), "an element of {d} of type {d}, not its element type {d}", .{ i, e.type, element });
+                if (x.elements.count != (if (rowless) 0 else product)) ctx.fail(.constant, at, "{d} elements for dimensions whose product is {d}", .{ x.elements.count, product });
+                const element: law.types.TypeRow = if (law.num(x.type) < views.len) law.viewOf(views, x.type).element else .none;
+                for (x.elements.of(k), 0..) |e, j| {
+                    if (e.type != element) ctx.fail(.constant, x.elements.nth(j), "an element of {d} of type {d}, not its element type {d}", .{ i, e.type, element });
                 }
             },
-            c.LW_CONSTANT_CLUSTER => {
-                if (x.dims_count != 0) ctx.fail(.constant, at, "a cluster with {d} dimensions", .{x.dims_count});
-                if (x.type >= views.len) {
+            .cluster => {
+                if (x.dims.count != 0) ctx.fail(.constant, at, "a cluster with {d} dimensions", .{x.dims.count});
+                if (law.num(x.type) >= views.len) {
                     ctx.fail(.constant, at, "a cluster of no type", .{});
                     continue;
                 }
-                const v = views[x.type];
-                if (v.members_count != x.elements_count) {
-                    ctx.fail(.constant, at, "{d} members for a type of {d}", .{ x.elements_count, v.members_count });
+                const v = law.viewOf(views, x.type);
+                if (v.members.count != x.elements.count) {
+                    ctx.fail(.constant, at, "{d} members for a type of {d}", .{ x.elements.count, v.members.count });
                     continue;
                 }
-                for (k[x.elements_first..][0..x.elements_count], members[v.members_first..][0..v.members_count], 0..) |e, m, j| {
-                    if (e.type != m.type) ctx.fail(.constant, @intCast(x.elements_first + j), "member {d} of {d} of type {d}, not {d}", .{ j, i, e.type, m.type });
+                for (x.elements.of(k), v.members.of(members), 0..) |e, m, j| {
+                    if (e.type != m.type) ctx.fail(.constant, x.elements.nth(j), "member {d} of {d} of type {d}, not {d}", .{ j, i, e.type, m.type });
                 }
             },
             else => {
-                if (x.elements_count != 0 or x.dims_count != 0) ctx.fail(.constant, at, "kind {d} with {d} elements and {d} dimensions", .{ x.kind, x.elements_count, x.dims_count });
+                if (x.elements.count != 0 or x.dims.count != 0) ctx.fail(.constant, at, "kind {d} with {d} elements and {d} dimensions", .{ x.kind, x.elements.count, x.dims.count });
                 continue;
             },
         }
-        for (k[x.elements_first..][0..x.elements_count], 0..) |e, j| {
-            if (e.object != law.none) ctx.fail(.constant, @intCast(x.elements_first + j), "an element of {d} with object {d}", .{ i, e.object });
-            if (e.by_type != 1) ctx.fail(.constant, @intCast(x.elements_first + j), "an element of {d} not read by its type", .{i});
+        for (x.elements.of(k), 0..) |e, j| {
+            if (e.object != .none) ctx.fail(.constant, x.elements.nth(j), "an element of {d} with object {d}", .{ i, e.object });
+            if (e.by_type != 1) ctx.fail(.constant, x.elements.nth(j), "an element of {d} not read by its type", .{i});
         }
     }
 }
@@ -414,13 +419,13 @@ fn numberSize(code: u8) ?u64 {
 
 const boolean_code = 0x21;
 
-fn elementSize(ctx: *Ctx, array_type: u32) ?u64 {
+fn elementSize(ctx: *Ctx, array_type: law.types.TypeRow) ?u64 {
     const types = ctx.rows(.type);
     const views = ctx.rows(.type_view);
-    if (array_type >= views.len) return null;
-    const element = views[array_type].element;
-    if (element >= views.len) return null;
-    const code = types[views[element].resolved].code;
+    if (law.num(array_type) >= views.len) return null;
+    const element = law.viewOf(views, array_type).element;
+    if (law.num(element) >= views.len) return null;
+    const code = law.viewOf(views, element).resolved.at(types).code;
     return if (code == boolean_code) boolean_len else numberSize(code);
 }
 
@@ -429,16 +434,16 @@ fn valueLen(ctx: *Ctx, k: anytype, x: anytype, depth: u32) ?u64 {
     const types = ctx.rows(.type);
     const views = ctx.rows(.type_view);
     switch (x.kind) {
-        c.LW_CONSTANT_INTEGER, c.LW_CONSTANT_FLOAT => return numberSize(types[views[x.type].resolved].code),
-        c.LW_CONSTANT_BOOLEAN => return boolean_len,
-        c.LW_CONSTANT_TEXT => return if (x.text.at == x.raw.at + word_len) word_len + @as(u64, x.text.len) else null,
-        c.LW_CONSTANT_PATH => return if (x.text.at == x.raw.at + path_head) path_head + @as(u64, x.text.len) else null,
-        c.LW_CONSTANT_TIMESTAMP => return timestamp_len,
-        c.LW_CONSTANT_REFNUM => return word_len,
-        c.LW_CONSTANT_ARRAY, c.LW_CONSTANT_CLUSTER => {
-            var at: u64 = x.raw.at + @as(u64, word_len) * x.dims_count;
-            if (x.kind == c.LW_CONSTANT_ARRAY and x.elements_count == 0 and x.integer != 0) return @as(u64, word_len) * x.dims_count + @as(u64, @intCast(x.integer)) * (elementSize(ctx, x.type) orelse return null);
-            for (k[x.elements_first..][0..x.elements_count]) |e| {
+        .integer, .float => return numberSize(law.viewOf(views, x.type).resolved.at(types).code),
+        .boolean => return boolean_len,
+        .text => return if (x.text.at == x.raw.at + word_len) word_len + @as(u64, x.text.len) else null,
+        .path => return if (x.text.at == x.raw.at + path_head) path_head + @as(u64, x.text.len) else null,
+        .timestamp => return timestamp_len,
+        .refnum => return word_len,
+        .array, .cluster => {
+            var at: u64 = x.raw.at + @as(u64, word_len) * x.dims.count;
+            if (x.kind == .array and x.elements.count == 0 and x.integer != 0) return @as(u64, word_len) * x.dims.count + @as(u64, @intCast(x.integer)) * (elementSize(ctx, x.type) orelse return null);
+            for (x.elements.of(k)) |e| {
                 if (e.raw.at != at) return null;
                 const n = valueLen(ctx, k, e, depth + 1) orelse return null;
                 if (n != e.raw.len) return null;
@@ -454,23 +459,23 @@ fn arrayElementsInRaw(ctx: *Ctx) void {
     const types = ctx.rows(.type);
     const views = ctx.rows(.type_view);
     for (ctx.rows(.constant), 0..) |x, i| {
-        if (x.kind != c.LW_CONSTANT_ARRAY or x.elements_count != 0 or x.integer == 0) continue;
+        if (x.kind != .array or x.elements.count != 0 or x.integer == 0) continue;
         const size = elementSize(ctx, x.type) orelse {
-            ctx.fail(.constant, @intCast(i), "{d} elements of no fixed size and no rows", .{x.integer});
+            ctx.fail(.constant, i, "{d} elements of no fixed size and no rows", .{x.integer});
             continue;
         };
-        const n = @as(u64, word_len) * x.dims_count + @as(u64, @intCast(x.integer)) * size;
-        if (x.raw.len != n) ctx.fail(.constant, @intCast(i), "{d} bytes hold {d} elements of {d} bytes", .{ x.raw.len, x.integer, size });
-        ctx.count(types[views[views[x.type].element].resolved].code, 1);
+        const n = @as(u64, word_len) * x.dims.count + @as(u64, @intCast(x.integer)) * size;
+        if (x.raw.len != n) ctx.fail(.constant, i, "{d} bytes hold {d} elements of {d} bytes", .{ x.raw.len, x.integer, size });
+        ctx.count(law.viewOf(views, law.viewOf(views, x.type).element).resolved.at(types).code, 1);
     }
 }
 
 fn constantRawIsValue(ctx: *Ctx) void {
     const k = ctx.rows(.constant);
     for (k, 0..) |x, i| {
-        if (x.by_type == 0 or x.raw.len == 0 or x.kind == c.LW_CONSTANT_UNDECODED or x.object == law.none) continue;
+        if (x.by_type == 0 or x.raw.len == 0 or x.kind == .undecoded or x.object == .none) continue;
         const n = valueLen(ctx, k, x, 0) orelse {
-            ctx.fail(.constant, @intCast(i), "its parts do not lie end to end in its {d} bytes", .{x.raw.len});
+            ctx.fail(.constant, i, "its parts do not lie end to end in its {d} bytes", .{x.raw.len});
             continue;
         };
         if (n == x.raw.len) continue;
@@ -479,7 +484,7 @@ fn constantRawIsValue(ctx: *Ctx) void {
             ctx.count(x.kind, 1);
             continue;
         }
-        ctx.fail(.constant, @intCast(i), "{d} bytes hold a value of {d}", .{ raw.len, n });
+        ctx.fail(.constant, i, "{d} bytes hold a value of {d}", .{ raw.len, n });
     }
 }
 
@@ -488,13 +493,13 @@ const seconds_2100: i64 = 6255590400;
 
 fn constantTimestampsDated(ctx: *Ctx) void {
     for (ctx.rows(.constant), 0..) |x, i| {
-        if (x.kind != c.LW_CONSTANT_TIMESTAMP) continue;
+        if (x.kind != .timestamp) continue;
         if (x.integer == 0 and x.fraction == 0) {
             ctx.count(0, 1);
             continue;
         }
         ctx.count(1, 1);
-        if (x.integer < seconds_1970 or x.integer >= seconds_2100) ctx.fail(.constant, @intCast(i), "{d} s after 1904", .{x.integer});
+        if (x.integer < seconds_1970 or x.integer >= seconds_2100) ctx.fail(.constant, i, "{d} s after 1904", .{x.integer});
     }
 }
 
@@ -505,8 +510,8 @@ fn constantPathParts(ctx: *Ctx) void {
     const texts = ctx.rows(.derived_text);
     for (ctx.rows(.constant), 0..) |x, i| {
         const at: u32 = @intCast(i);
-        if (x.kind != c.LW_CONSTANT_PATH) {
-            if (x.parts_count != 0) ctx.fail(.constant, at, "kind {d} with {d} parts", .{ x.kind, x.parts_count });
+        if (x.kind != .path) {
+            if (x.parts.count != 0) ctx.fail(.constant, at, "kind {d} with {d} parts", .{ x.kind, x.parts.count });
             continue;
         }
         const body = ctx.bytes(x.text);
@@ -517,10 +522,10 @@ fn constantPathParts(ctx: *Ctx) void {
         const count = std.mem.readInt(u16, body[path_count_at..][0..2], .big);
         const base = std.mem.readInt(u16, body[0..2], .big);
         const want: u32 = if (base < c.LW_PATH_OTHER) base else c.LW_PATH_OTHER;
-        if (x.path_base != want) ctx.fail(.constant, at, "base {d}, its body says {d}", .{ x.path_base, base });
-        if (x.parts_count != count) ctx.fail(.constant, at, "{d} parts, its body says {d}", .{ x.parts_count, count });
+        if (law.num(x.path_base) != want) ctx.fail(.constant, at, "base {d}, its body says {d}", .{ x.path_base, base });
+        if (x.parts.count != count) ctx.fail(.constant, at, "{d} parts, its body says {d}", .{ x.parts.count, count });
         var next: u64 = x.text.at + path_body_head;
-        for (texts[x.parts_first..][0..x.parts_count], 0..) |t, j| {
+        for (x.parts.of(texts), 0..) |t, j| {
             if (t.text.at != next + 1) ctx.fail(.constant, at, "part {d} at {d}, not {d}", .{ j, t.text.at, next + 1 });
             next = t.text.at + @as(u64, t.text.len);
         }
@@ -534,16 +539,16 @@ fn drawRowsGrouped(ctx: *Ctx) void {
     const done = ctx.worker.gpa.alloc(bool, o.len) catch law.oom();
     defer ctx.worker.gpa.free(done);
     @memset(done, false);
-    var root: u32 = law.none;
+    var root: law.types.ObjectRow = .none;
     var panels = false;
     for (ctx.rows(.draw), 0..) |d, i| {
         var r = d.object;
-        while (o[r].parent != law.none) r = o[r].parent;
+        while (r.at(o).parent != .none) r = r.at(o).parent;
         if (r == root) continue;
-        if (root != law.none) done[root] = true;
-        if (done[r]) ctx.fail(.draw, @intCast(i), "the diagram or panel of root {d} resumes", .{r});
-        if (o[r].heap == c.LW_HEAP_PANEL) panels = true;
-        if (panels and o[r].heap == c.LW_HEAP_DIAGRAM) ctx.fail(.draw, @intCast(i), "a diagram after a panel", .{});
+        if (root != .none) done[law.num(root)] = true;
+        if (done[law.num(r)]) ctx.fail(.draw, i, "the diagram or panel of root {d} resumes", .{r});
+        if (r.at(o).heap == .panel) panels = true;
+        if (panels and r.at(o).heap == .diagram) ctx.fail(.draw, i, "a diagram after a panel", .{});
         root = r;
     }
 }
@@ -551,18 +556,18 @@ fn drawRowsGrouped(ctx: *Ctx) void {
 fn drawRowsSayWhat(ctx: *Ctx) void {
     for (ctx.rows(.draw), 0..) |d, i| {
         const at: u32 = @intCast(i);
-        if ((d.wire != law.none) != (d.flags & c.LW_DRAW_WIRE_TERMINAL != 0)) ctx.fail(.draw, at, "flags 0x{x} and wire {d}", .{ d.flags, d.wire });
-        if (d.glyph != law.none and d.flags & c.LW_DRAW_GLYPH == 0) ctx.fail(.draw, at, "flags 0x{x} and glyph {d}", .{ d.flags, d.glyph });
-        if (d.target != law.none and d.part != c.LW_PART_ARROW) ctx.fail(.draw, at, "part {d} with a target", .{d.part});
+        if ((d.wire != .none) != d.flags.wire_terminal) ctx.fail(.draw, at, "flags 0x{x} and wire {d}", .{ law.tallyKey(d.flags), d.wire });
+        if (d.glyph != law.none and !d.flags.glyph) ctx.fail(.draw, at, "flags 0x{x} and glyph {d}", .{ law.tallyKey(d.flags), d.glyph });
+        if (d.target != .none and d.part != .arrow) ctx.fail(.draw, at, "part {d} with a target", .{d.part});
     }
 }
 
 fn selectorStripsOnStructures(ctx: *Ctx) void {
     const o = ctx.rows(.object);
     for (ctx.rows(.draw), 0..) |d, i| {
-        if (d.part != c.LW_PART_STRIP) continue;
-        const p = o[d.object].parent;
-        if (p == law.none or o[p].role != c.LW_ROLE_STRUCTURE) ctx.fail(.draw, @intCast(i), "a strip of object {d}, which no structure holds", .{d.object});
+        if (d.part != .strip) continue;
+        const p = d.object.at(o).parent;
+        if (p == .none or p.at(o).role != .structure) ctx.fail(.draw, i, "a strip of object {d}, which no structure holds", .{d.object});
     }
 }
 
@@ -572,16 +577,16 @@ fn linkPathsNameLinks(ctx: *Ctx) void {
     const paths = ctx.rows(.link_path);
     var at: usize = 0;
     for (links, 0..) |l, k| {
-        for (parts[l.parts_first..][0..l.parts_count], l.parts_first..) |part, p| {
-            if (part.kind != c.LW_LINK_PATH) continue;
-            if (at >= paths.len or paths[at].link != k or paths[at].part != p) {
-                ctx.fail(.link, @intCast(k), "path part {d} has no link path row in its place", .{p});
+        for (l.parts.of(parts), law.num(l.parts.first)..) |part, p| {
+            if (part.kind != .path) continue;
+            if (at >= paths.len or !paths[at].link.is(k) or !paths[at].part.is(p)) {
+                ctx.fail(.link, k, "path part {d} has no link path row in its place", .{p});
                 return;
             }
             at += 1;
         }
     }
-    if (at != paths.len) ctx.fail(.link_path, @intCast(at), "{d} rows for {d} path parts", .{ paths.len, at });
+    if (at != paths.len) ctx.fail(.link_path, at, "{d} rows for {d} path parts", .{ paths.len, at });
 }
 
 fn linkNamesNameLinks(ctx: *Ctx) void {
@@ -590,16 +595,16 @@ fn linkNamesNameLinks(ctx: *Ctx) void {
     const names = ctx.rows(.link_name);
     if (names.len != links.len) ctx.fail(.link_name, law.none, "{d} rows for {d} links", .{ names.len, links.len });
     for (names[0..@min(names.len, links.len)], links[0..@min(names.len, links.len)], 0..) |n, l, k| {
-        if (n.link != k) ctx.fail(.link_name, @intCast(k), "names link {d}", .{n.link});
+        if (!n.link.is(k)) ctx.fail(.link_name, k, "names link {d}", .{n.link});
         var first: u32 = 0;
         var count: u32 = 0;
-        for (parts[l.parts_first..][0..l.parts_count]) |part| {
-            if (part.kind != c.LW_LINK_NAME) continue;
+        for (l.parts.of(parts)) |part| {
+            if (part.kind != .name) continue;
             first = part.value;
             count = part.extent;
             break;
         }
-        if (n.texts_count != count or (count != 0 and n.texts_first != first)) ctx.fail(.link_name, @intCast(k), "texts {d}+{d}, its first name part {d}+{d}", .{ n.texts_first, n.texts_count, first, count });
+        if (n.texts.count != count or (count != 0 and !n.texts.first.is(first))) ctx.fail(.link_name, k, "texts {d}+{d}, its first name part {d}+{d}", .{ n.texts.first, n.texts.count, first, count });
     }
 }
 
@@ -623,7 +628,8 @@ fn basicSnippetRoutes(ctx: *Ctx) void {
     const g = ctx.rows(.wire_segment);
     if (g.len != basic_segments.len) ctx.fail(.wire_segment, law.none, "{d} segments, not {d}", .{ g.len, basic_segments.len });
     for (g[0..@min(g.len, basic_segments.len)], basic_segments[0..@min(g.len, basic_segments.len)], 0..) |have, want, i| {
-        if (!std.meta.eql(have.from, want.from) or !std.meta.eql(have.to, want.to)) ctx.fail(.wire_segment, @intCast(i), "runs {d},{d} to {d},{d}, not {d},{d} to {d},{d}", .{ have.from[0], have.from[1], have.to[0], have.to[1], want.from[0], want.from[1], want.to[0], want.to[1] });
+        const h = points(have);
+        if (!std.meta.eql(h[0], want.from) or !std.meta.eql(h[1], want.to)) ctx.fail(.wire_segment, i, "runs {d},{d} to {d},{d}, not {d},{d} to {d},{d}", .{ h[0][0], h[0][1], h[1][0], h[1][1], want.from[0], want.from[1], want.to[0], want.to[1] });
     }
 }
 
@@ -632,22 +638,26 @@ fn basicSnippetRoutesFinish(ctx: *Ctx) void {
     ctx.state.tallies.clearRetainingCapacity();
 }
 
-fn shownLabel(ctx: *Ctx, o: law.Rows(.object), hidden: []const bool, r: u32) ?u32 {
-    var it = law.children(rows.Object, o, r);
+fn shownLabel(ctx: *Ctx, o: law.Rows(.object), hidden: []const bool, r: law.types.ObjectRow) ?u32 {
+    var it = law.children(law.types.Object, o, law.num(r));
     while (it.next()) |k| {
-        if (o[k].heap != c.LW_HEAP_DIAGRAM or o[k].class_code != law.named.text_label_class) continue;
+        if (o[k].heap != .diagram or o[k].class_code != law.named.text_label_class) continue;
         if (std.mem.trim(u8, ctx.bytes(o[k].label), &std.ascii.whitespace).len == 0 and o[k].short_text == 0) continue;
         return if (hidden[k]) null else k;
     }
     return null;
 }
 
-fn underConstant(o: law.Rows(.object), r: u32) bool {
-    var p = o[r].parent;
-    while (p != law.none) : (p = o[p].parent) {
-        if (o[p].heap == c.LW_HEAP_DIAGRAM and o[p].class_code == law.named.constant_class) return true;
+fn underConstant(o: law.Rows(.object), r: law.types.ObjectRow) bool {
+    var p = r.at(o).parent;
+    while (p != .none) : (p = p.at(o).parent) {
+        if (p.at(o).heap == .diagram and p.at(o).class_code == law.named.constant_class) return true;
     }
     return false;
+}
+
+fn bounds(x: law.types.Object) [4]i32 {
+    return .{ x.left, x.top, x.right, x.bottom };
 }
 
 fn constantBodiesBesideLabels(ctx: *Ctx) void {
@@ -656,17 +666,17 @@ fn constantBodiesBesideLabels(ctx: *Ctx) void {
     defer ctx.worker.gpa.free(hidden);
     @memset(hidden, false);
     for (ctx.rows(.label)) |l| {
-        if (l.flags & c.LW_LABEL_HIDDEN != 0) hidden[l.object] = true;
+        if (l.flags.hidden) hidden[law.num(l.object)] = true;
     }
     for (ctx.rows(.draw), 0..) |d, i| {
-        if (d.part != c.LW_PART_WHOLE or d.flags & (c.LW_DRAW_SHELL_WRAP | c.LW_DRAW_GLYPH | c.LW_DRAW_WIRE_TERMINAL) != 0 or o[d.object].has_bounds == 0 or !underConstant(o, d.object)) continue;
-        const b = o[d.object].bounds;
-        const l = o[(shownLabel(ctx, o, hidden, d.object) orelse continue)].bounds;
+        if (d.part != .whole or d.flags.shell_wrap or d.flags.glyph or d.flags.wire_terminal or d.object.at(o).has_bounds == 0 or !underConstant(o, d.object)) continue;
+        const b = bounds(d.object.at(o));
+        const l = bounds(o[shownLabel(ctx, o, hidden, d.object) orelse continue]);
         if (l[0] < b[0] or l[1] < b[1] or l[2] > b[2] or l[3] > b[3]) continue;
         ctx.count(0, 1);
-        const r = d.rect;
+        const r = [4]i32{ d.left, d.top, d.right, d.bottom };
         const hull = [4]i32{ @min(r[0], l[0]), @min(r[1], l[1]), @max(r[2], l[2]), @max(r[3], l[3]) };
-        if (!std.meta.eql(hull, b)) ctx.fail(.draw, @intCast(i), "drawn at {d},{d},{d},{d} with its label at {d},{d},{d},{d}, which together span {d},{d},{d},{d}, not its bounds {d},{d},{d},{d}", .{ r[0], r[1], r[2], r[3], l[0], l[1], l[2], l[3], hull[0], hull[1], hull[2], hull[3], b[0], b[1], b[2], b[3] });
+        if (!std.meta.eql(hull, b)) ctx.fail(.draw, i, "drawn at {d},{d},{d},{d} with its label at {d},{d},{d},{d}, which together span {d},{d},{d},{d}, not its bounds {d},{d},{d},{d}", .{ r[0], r[1], r[2], r[3], l[0], l[1], l[2], l[3], hull[0], hull[1], hull[2], hull[3], b[0], b[1], b[2], b[3] });
     }
 }
 

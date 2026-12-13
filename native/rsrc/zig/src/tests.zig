@@ -171,7 +171,7 @@ test "every row type has the size and fields its description states" {
         const t: Table = @fromBackingInt(i);
         const info = rows.lw_describe(t.id()).?;
         try testing.expectEqualStrings(@tagName(t), std.mem.span(info.table));
-        try testing.expectEqual(@sizeOf(t.Row()), info.row_size);
+        try testing.expectEqual(@sizeOf(rows.Row(t)), info.row_size);
         try testing.expectEqual(@as(u8, if (t.isStored()) 0 else if (i < Table.tag.id()) 1 else 2), info.layer);
         var last: u16 = 0;
         for (info.fields[0..info.field_count], 0..) |f, k| {
@@ -393,7 +393,7 @@ test "the Zig API's open gives an owned document that outlives the outer one" {
     const outer = try (Image{ .sections = &.{ .{ .tag = "VINS", .payload = "\x00\x00\x00\x01" }, .{ .tag = "VINS", .id = 1, .payload = inner } } }).build();
     defer gpa.free(outer);
     const d = try api.parse(outer);
-    const nested = d.open(1) orelse return error.TestUnexpectedResult;
+    const nested = d.open(.of(1)) orelse return error.TestUnexpectedResult;
     defer nested.release();
     d.release();
     try testing.expectEqualStrings("inner", nested.bytes(nested.rows(.@"opaque")[0].bytes));
@@ -956,13 +956,12 @@ test "the public module reads tables of every layer, texts in UTF-8 and the head
     try testing.expectEqualStrings("Caf\xc3\xa9", try d.text(summary.title));
     try testing.expectEqualStrings("Caf\xe9", d.bytes(summary.title));
     try testing.expectEqual(0, (try d.rows(.node)).len);
-    const kind = api.Enum("lw_node_kind");
-    try testing.expectEqual(1, @backingInt(kind.node_primitive));
-    try testing.expectEqual(@backingInt(rules.FaultReason.c_heap_not_derived), @backingInt(api.Enum("lw_fault_reason").fault_c_heap_not_derived));
-    try testing.expectEqual(0x80000000, @backingInt(api.Enum("lw_save_status").save_broken_polymorphic_vi));
+    try testing.expectEqual(1, @backingInt(api.types.NodeKind.primitive));
+    try testing.expectEqual(@backingInt(rules.FaultReason.c_heap_not_derived), @backingInt(api.Enum("lw_fault_reason").c_heap_not_derived));
+    try testing.expectEqual(0x80000000, @as(u32, @bitCast(api.types.SaveStatus{ .broken_polymorphic_vi = true })));
     const primitives = try api.catalogue(.primitive);
-    try testing.expectEqual(5, try api.catalogueFind(.primitive, primitives[5].id));
-    try testing.expectEqual(null, d.open(0));
+    try testing.expectEqual(api.Ref(.primitive).of(5), try api.catalogueFind(.primitive, primitives[5].id));
+    try testing.expectEqual(null, d.open(.of(0)));
     try testing.expectEqual(api.Status.truncated, api.status(error.Truncated));
 }
 
@@ -973,7 +972,7 @@ test "every enumeration of the header and of LW_T_ENUM is a Zig enumeration" {
     var names: [256][]const u8 = undefined;
     var n: usize = 0;
     inline for (comptime @typeInfo(c).@"struct".decl_names) |d| {
-        if (comptime std.mem.startsWith(u8, d, "enum_lw_")) {
+        if (comptime std.mem.startsWith(u8, d, "enum_lw_") and !std.mem.endsWith(u8, d, "_row") and !std.mem.eql(u8, d, "enum_lw_table")) {
             _ = api.Enum(d["enum_".len..]);
             names[n] = d["enum_".len..];
             n += 1;

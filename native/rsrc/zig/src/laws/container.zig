@@ -7,7 +7,7 @@ const tag_bdhb = law.fourcc("BDHb");
 const tag_fphb = law.fourcc("FPHb");
 
 fn parseStatuses(ctx: *Ctx, status: law.Status) void {
-    ctx.count(@intCast(@backingInt(status)), 1);
+    ctx.count(@as(u32, @bitCast(@backingInt(status))), 1);
 }
 
 fn sectionsByTag(ctx: *Ctx) void {
@@ -27,13 +27,13 @@ fn deviationsByRule(ctx: *Ctx) void {
 fn sectionIdsAscend(ctx: *Ctx) void {
     const s = ctx.rows(.section);
     for (1..s.len) |i| {
-        if (s[i].tag == s[i - 1].tag and s[i].id <= s[i - 1].id) ctx.fail(.section, @intCast(i), "id {d} follows id {d}", .{ s[i].id, s[i - 1].id });
+        if (s[i].tag == s[i - 1].tag and s[i].id <= s[i - 1].id) ctx.fail(.section, i, "id {d} follows id {d}", .{ s[i].id, s[i - 1].id });
     }
 }
 
 fn heapSectionsAreHeaps(ctx: *Ctx) void {
     for (ctx.rows(.section), 0..) |s, i| {
-        if ((s.tag == tag_bdhb or s.tag == tag_fphb) and s.body_table != law.Table.heap.id()) ctx.fail(.section, @intCast(i), "a heap section held in table {d}", .{s.body_table});
+        if ((s.tag == tag_bdhb or s.tag == tag_fphb) and s.body_table != .heap) ctx.fail(.section, i, "a heap section held in table {t}", .{s.body_table});
     }
 }
 
@@ -59,18 +59,18 @@ fn extentsPlaceRows(ctx: *Ctx) void {
     }
     const pool = doc.pool();
     for (ctx.rows(.extent), 0..) |e, i| {
-        const info = law.rows.lw_describe(e.table) orelse return ctx.fail(.extent, @intCast(i), "names table {d}", .{e.table});
+        const info = law.lw.describe(e.table);
         if (e.field == law.lw.no_field) {
-            if (e.row < placed[e.table].bit_length) placed[e.table].set(e.row);
+            if (e.row < placed[e.table.id()].bit_length) placed[e.table.id()].set(e.row);
             continue;
         }
-        if (info.placed_fields == 0) ctx.fail(.extent, @intCast(i), "places field {d} of {s}, whose fields are not placed", .{ e.field, std.mem.span(info.table) });
+        if (info.placed_fields == 0) ctx.fail(.extent, i, "places field {d} of {s}, whose fields are not placed", .{ e.field, std.mem.span(info.table) });
         const f = info.fields[e.field];
         if (!spanField(f.type)) continue;
-        const raw = doc.rowBytes(law.Table.of(e.table).?) catch law.oom();
-        const span = std.mem.bytesToValue(law.Span, raw[@as(usize, e.row) * info.row_size + f.offset ..][0..@sizeOf(law.Span)]);
+        const raw = doc.rowBytes(e.table) catch law.oom();
+        const span = std.mem.bytesToValue(law.lw.BytesSpan, raw[@as(usize, e.row) * info.row_size + f.offset ..][0..@sizeOf(law.lw.BytesSpan)]);
         if (span.len != e.len or @as(u64, e.at) + e.len > image.len or !std.mem.eql(u8, pool[span.at..][0..span.len], image[e.at..][0..e.len]))
-            ctx.fail(.extent, @intCast(i), "{s}.{s} of row {d} is placed at {d}+{d}, which is not its {d} bytes", .{ std.mem.span(info.table), std.mem.span(f.name), e.row, e.at, e.len, span.len });
+            ctx.fail(.extent, i, "{s}.{s} of row {d} is placed at {d}+{d}, which is not its {d} bytes", .{ std.mem.span(info.table), std.mem.span(f.name), e.row, e.at, e.len, span.len });
     }
     for (placed, 0..) |p, t| {
         if (p.bit_length != 0 and p.count() != p.bit_length) ctx.fail(.extent, law.none, "{d} rows of {s} are placed nowhere", .{ p.bit_length - p.count(), std.mem.span(law.rows.lw_describe(@intCast(t)).?.table) });

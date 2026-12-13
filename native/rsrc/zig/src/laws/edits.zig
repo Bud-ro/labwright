@@ -3,7 +3,6 @@ const law = @import("law.zig");
 const Ctx = law.Ctx;
 const Doc = law.Doc;
 const Table = law.Table;
-const rows = law.rows;
 const abi = law.internal.abi;
 const parse = law.internal.parse;
 const Internal = law.internal.doc.Doc;
@@ -118,12 +117,12 @@ fn resizedOpaque(ctx: *Ctx) void {
     const opaques = ctx.rows(.@"opaque");
     if (ctx.file % opaque_sample != 0) return;
     const k = for (sections, 0..) |s, i| {
-        if (s.body_table == Table.@"opaque".id()) break i;
+        if (s.body_table == .@"opaque") break i;
     } else return;
     const base = Image.of(ctx, doc) orelse return ctx.fail(.file, 0, "the document does not emit", .{});
     defer base.free(ctx);
     const gpa = ctx.worker.gpa;
-    const copy = gpa.dupe(rows.Opaque, opaques) catch law.oom();
+    const copy = gpa.dupe(law.types.Opaque, opaques) catch law.oom();
     defer gpa.free(copy);
     const row = sections[k].body;
     const old = ctx.bytes(opaques[row].bytes);
@@ -136,19 +135,19 @@ fn resizedOpaque(ctx: *Ctx) void {
         if (how == .longer) wanted[old.len] = 0;
         var e: *law.internal.edit.Edit = undefined;
         if (abi.lw_edit_begin(internal(doc), &e) != .ok) law.oom();
-        var span: rows.Span = undefined;
+        var span: law.internal.rows.Span = undefined;
         if (abi.lw_edit_bytes(e, wanted.ptr, wanted.len, &span) != .ok) law.oom();
-        copy[row].bytes = span;
+        copy[row].bytes = .{ .at = span.at, .len = span.len };
         if (abi.lw_edit_table(e, Table.@"opaque".id(), copy.ptr, @intCast(copy.len)) != .ok) law.oom();
         var out: *Internal = undefined;
         var refusal: law.internal.rows.Refusal = undefined;
         if (abi.lw_edit_commit(e, &out, &refusal) != .ok) {
-            ctx.fail(.section, @intCast(k), "a {s} body is refused under rule {d}", .{ @tagName(how), refusal.rule });
+            ctx.fail(.section, k, "a {s} body is refused under rule {d}", .{ @tagName(how), refusal.rule });
             continue;
         }
         defer public(out).release();
         const edited = Image.of(ctx, public(out)) orelse {
-            ctx.fail(.section, @intCast(k), "a {s} body does not emit", .{@tagName(how)});
+            ctx.fail(.section, k, "a {s} body does not emit", .{@tagName(how)});
             continue;
         };
         defer edited.free(ctx);
@@ -161,10 +160,10 @@ fn checkSections(ctx: *Ctx, before: []const u8, after: []const u8, edited: u32, 
     const n = sectionCount(before);
     if (sectionCount(after) != n) return ctx.fail(.section, edited, "a {s} body emits {d} sections for {d}", .{ @tagName(how), sectionCount(after), n });
     for (0..n) |i| {
-        const a = body(before, @intCast(i)) orelse return ctx.fail(.section, @intCast(i), "the base emission has no body here", .{});
-        const b = body(after, @intCast(i)) orelse return ctx.fail(.section, @intCast(i), "the edited emission has no body here", .{});
+        const a = body(before, @intCast(i)) orelse return ctx.fail(.section, i, "the base emission has no body here", .{});
+        const b = body(after, @intCast(i)) orelse return ctx.fail(.section, i, "the edited emission has no body here", .{});
         const expected = if (i == edited) wanted else a;
-        if (!std.mem.eql(u8, expected, b)) ctx.fail(.section, @intCast(i), "a {s} body of section {d} changes this one: {d} bytes for {d}", .{ @tagName(how), edited, b.len, expected.len });
+        if (!std.mem.eql(u8, expected, b)) ctx.fail(.section, i, "a {s} body of section {d} changes this one: {d} bytes for {d}", .{ @tagName(how), edited, b.len, expected.len });
     }
 }
 
@@ -184,12 +183,12 @@ fn clean(text: []const u8) bool {
 fn linkNamesClean(ctx: *Ctx) void {
     const texts = ctx.rows(.text);
     for (ctx.rows(.link_name), 0..) |n, i| {
-        for (texts[n.texts_first..][0..n.texts_count], 0..) |t, k| {
+        for (n.texts.of(texts), 0..) |t, k| {
             const bytes = ctx.bytes(t.text);
-            if (bytes.len == 0) ctx.fail(.link_name, @intCast(i), "part {d} of the name is empty", .{k});
+            if (bytes.len == 0) ctx.fail(.link_name, i, "part {d} of the name is empty", .{k});
             if (!clean(bytes)) {
                 var q: [256]u8 = undefined;
-                ctx.fail(.link_name, @intCast(i), "part {d} of the name holds a control byte: \"{s}\"", .{ k, law.quote(&q, bytes) });
+                ctx.fail(.link_name, i, "part {d} of the name holds a control byte: \"{s}\"", .{ k, law.quote(&q, bytes) });
             }
         }
     }
@@ -198,14 +197,14 @@ fn linkNamesClean(ctx: *Ctx) void {
 fn linkPathsClean(ctx: *Ctx) void {
     const texts = ctx.rows(.derived_text);
     for (ctx.rows(.link_path), 0..) |p, i| {
-        var leading = p.base == law.c.LW_PATH_RELATIVE;
-        for (texts[p.parts_first..][0..p.parts_count], 0..) |t, k| {
+        var leading = p.base == .relative;
+        for (p.parts.of(texts), 0..) |t, k| {
             const bytes = ctx.bytes(t.text);
             leading = leading and bytes.len == 0;
-            if (bytes.len == 0 and !leading) ctx.fail(.link_path, @intCast(i), "component {d} of a path of base {d} is empty", .{ k, p.base });
+            if (bytes.len == 0 and !leading) ctx.fail(.link_path, i, "component {d} of a path of base {d} is empty", .{ k, p.base });
             if (!clean(bytes)) {
                 var q: [256]u8 = undefined;
-                ctx.fail(.link_path, @intCast(i), "component {d} of a path of base {d} holds a control byte: \"{s}\"", .{ k, p.base, law.quote(&q, bytes) });
+                ctx.fail(.link_path, i, "component {d} of a path of base {d} holds a control byte: \"{s}\"", .{ k, p.base, law.quote(&q, bytes) });
             }
         }
     }

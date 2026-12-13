@@ -24,7 +24,7 @@ fn stageNamed(version: u32) bool {
 
 fn saveStageNamed(ctx: *Ctx) void {
     for (ctx.rows(.save_record), 0..) |s, i| {
-        if (!stageNamed(s.version)) ctx.fail(.save_record, @intCast(i), "version 0x{x:0>8} has stage byte 0x{x:0>2}", .{ s.version, (s.version >> stage_shift) & byte_mask });
+        if (!stageNamed(s.version)) ctx.fail(.save_record, i, "version 0x{x:0>8} has stage byte 0x{x:0>2}", .{ s.version, (s.version >> stage_shift) & byte_mask });
     }
 }
 
@@ -36,12 +36,12 @@ fn libnClean(ctx: *Ctx) void {
     const blocks = ctx.rows(.text_block);
     const texts = ctx.rows(.text);
     for (ctx.rows(.section)) |s| {
-        if (s.tag != tag_libn or s.body_table != law.Table.text_block.id()) continue;
+        if (s.tag != tag_libn or s.body_table != .text_block) continue;
         const b = blocks[s.body];
-        for (b.texts_first..b.texts_first + b.texts_count) |k| {
+        for (law.num(b.texts.first)..b.texts.end()) |k| {
             for (ctx.bytes(texts[k].text), 0..) |ch, j| {
                 if (ch < first_printable or ch == delete) {
-                    ctx.fail(.text, @intCast(k), "byte 0x{x:0>2} at {d} of a library name", .{ ch, j });
+                    ctx.fail(.text, k, "byte 0x{x:0>2} at {d} of a library name", .{ ch, j });
                     break;
                 }
             }
@@ -57,33 +57,33 @@ fn vinsDirectory(ctx: *Ctx) void {
     var instances: u32 = 0;
     for (sections, 0..) |s, i| {
         if (s.tag != tag_vins) continue;
-        if (s.body_table == law.Table.file.id()) instances += 1 else if (directory == null) directory = i;
+        if (s.body_table == .file) instances += 1 else if (directory == null) directory = i;
     }
     const d = directory orelse {
         if (instances != 0) ctx.fail(.section, law.none, "{d} instances and no directory", .{instances});
         return;
     };
-    if (sections[d].body_table != law.Table.text_block.id() or blocks[sections[d].body].form != c.LW_TEXT_SLOTS) {
-        ctx.fail(.section, @intCast(d), "the directory is held in table {d}", .{sections[d].body_table});
+    if (sections[d].body_table != .text_block or blocks[sections[d].body].form != .slots) {
+        ctx.fail(.section, d, "the directory is held in table {d}", .{sections[d].body_table});
         return;
     }
     const dir = blocks[sections[d].body];
-    if (dir.texts_count != instances) ctx.fail(.text_block, sections[d].body, "{d} names for {d} instances", .{ dir.texts_count, instances });
+    if (dir.texts.count != instances) ctx.fail(.text_block, sections[d].body, "{d} names for {d} instances", .{ dir.texts.count, instances });
     var k: u32 = 0;
     for (sections, 0..) |s, i| {
-        if (k >= dir.texts_count) break;
-        if (s.tag != tag_vins or s.body_table != law.Table.file.id()) continue;
-        const inner = law.open(ctx.doc.?, @intCast(i)) orelse continue;
+        if (k >= dir.texts.count) break;
+        if (s.tag != tag_vins or s.body_table != .file) continue;
+        const inner = law.open(ctx.doc.?, .of(i)) orelse continue;
         defer inner.release();
         const files = law.rowsUntracked(inner, .file);
         const summary = law.rowsUntracked(inner, .summary);
-        const name = ctx.bytes(texts[dir.texts_first + k].text);
-        if (files.len != 0 and files[0].kind != kind_lvin) ctx.fail(.section, @intCast(i), "an instance of kind {s}", .{&law.fourccText(files[0].kind)});
+        const name = ctx.bytes(dir.texts.of(texts)[k].text);
+        if (files.len != 0 and files[0].kind != kind_lvin) ctx.fail(.section, i, "an instance of kind {s}", .{&law.fourccText(files[0].kind)});
         if (summary.len != 0) {
             const have = law.bytesIn(inner, summary[0].name);
             var a: [64]u8 = undefined;
             var b: [64]u8 = undefined;
-            if (!std.mem.eql(u8, name, have)) ctx.fail(.text, dir.texts_first + k, "the directory names \"{s}\", the instance \"{s}\"", .{ law.quote(&a, name), law.quote(&b, have) });
+            if (!std.mem.eql(u8, name, have)) ctx.fail(.text, dir.texts.nth(k), "the directory names \"{s}\", the instance \"{s}\"", .{ law.quote(&a, name), law.quote(&b, have) });
         }
         k += 1;
     }
@@ -91,7 +91,7 @@ fn vinsDirectory(ctx: *Ctx) void {
 
 fn linkListsWalked(ctx: *Ctx) void {
     for (ctx.rows(.link_list), 0..) |l, i| {
-        if (l.rest.len != 0) ctx.fail(.link_list, @intCast(i), "the walk stops {d} bytes short after {d} links", .{ l.rest.len, l.links_count });
+        if (l.rest.len != 0) ctx.fail(.link_list, i, "the walk stops {d} bytes short after {d} links", .{ l.rest.len, l.links.count });
     }
 }
 
@@ -110,14 +110,14 @@ fn bfalRecordsFramed(ctx: *Ctx) void {
     const records = ctx.rows(.number_record);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_bfal) continue;
-        if (s.body_table != law.Table.number_block.id() or blocks[s.body].form != c.LW_NUMBERS_RECORDS) {
-            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+        if (s.body_table != .number_block or blocks[s.body].form != .records) {
+            ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
         const b = blocks[s.body];
-        if (b.rest.len != 0) ctx.fail(.number_block, s.body, "{d} bytes after {d} records", .{ b.rest.len, b.records_count });
-        for (b.records_first + 1..b.records_first + b.records_count) |k| {
-            if (records[k].word < records[k - 1].word) ctx.fail(.number_record, @intCast(k), "word {d} after {d}", .{ records[k].word, records[k - 1].word });
+        if (b.rest.len != 0) ctx.fail(.number_block, s.body, "{d} bytes after {d} records", .{ b.rest.len, b.records.count });
+        for (law.num(b.records.first) + 1..b.records.end()) |k| {
+            if (records[k].word < records[k - 1].word) ctx.fail(.number_record, k, "word {d} after {d}", .{ records[k].word, records[k - 1].word });
         }
     }
 }
@@ -127,19 +127,19 @@ fn gcdiScopesNest(ctx: *Ctx) void {
     const records = ctx.rows(.number_record);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_gcdi) continue;
-        if (s.body_table != law.Table.number_block.id() or blocks[s.body].form != c.LW_NUMBERS_SCOPES) {
-            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+        if (s.body_table != .number_block or blocks[s.body].form != .scopes) {
+            ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
         const b = blocks[s.body];
-        if (b.rest.len != 0) ctx.fail(.number_block, s.body, "{d} bytes after {d} records", .{ b.rest.len, b.records_count });
+        if (b.rest.len != 0) ctx.fail(.number_block, s.body, "{d} bytes after {d} records", .{ b.rest.len, b.records.count });
         var depth: u32 = 0;
-        for (b.records_first..b.records_first + b.records_count) |k| {
+        for (law.num(b.records.first)..b.records.end()) |k| {
             switch (records[k].byte) {
                 c.LW_SCOPE_OPEN => depth += 1,
                 c.LW_SCOPE_CLOSE => {
                     if (depth == 0) {
-                        ctx.fail(.number_record, @intCast(k), "a close with no scope open", .{});
+                        ctx.fail(.number_record, k, "a close with no scope open", .{});
                         break;
                     }
                     depth -= 1;
@@ -156,10 +156,10 @@ const md5_of_nothing = [_]u8{ 0xd4, 0x1d, 0x8c, 0xd9, 0x8f, 0x00, 0xb2, 0x04, 0x
 fn firstDigestsOfNothing(ctx: *Ctx) void {
     const sections = ctx.rows(.section);
     for (ctx.rows(.digest)) |d| {
-        if (std.mem.eql(u8, ctx.bytes(d.digest), &md5_of_nothing)) ctx.count(sections[d.section].tag, 1);
+        if (std.mem.eql(u8, ctx.bytes(d.digest), &md5_of_nothing)) ctx.count(d.section.at(sections).tag, 1);
     }
     for (ctx.rows(.save_record)) |s| {
-        if (std.mem.eql(u8, ctx.bytes(s.digest96), &md5_of_nothing)) ctx.count(sections[s.section].tag, 1);
+        if (std.mem.eql(u8, ctx.bytes(s.digest96), &md5_of_nothing)) ctx.count(s.section.at(sections).tag, 1);
     }
 }
 
@@ -192,7 +192,7 @@ fn saveRecordTails(ctx: *Ctx) void {
 
 fn saveRecordGuids(ctx: *Ctx) void {
     for (ctx.rows(.save_record)) |s| {
-        for ([_]law.Span{ s.unknown52, s.unknown80, s.unknown120 }) |g| {
+        for ([_]law.lw.BytesSpan{ s.unknown52, s.unknown80, s.unknown120 }) |g| {
             if (g.len == guid_len) ctx.count(@backingInt(guidKind(ctx.bytes(g))), 1);
         }
     }
@@ -209,7 +209,7 @@ fn saveRecordDigests(ctx: *Ctx) void {
         if (s.digest144.len == 0) continue;
         const b = ctx.bytes(s.digest144);
         const kind: DigestKind = if (std.mem.eql(u8, b, &md5_of_nothing)) .of_nothing else if (std.mem.indexOfNone(u8, b, &.{0}) == null) .zero else .other;
-        ctx.count(@backingInt(kind), 1);
+        ctx.count(kind, 1);
     }
 }
 
@@ -229,13 +229,13 @@ const word = 4;
 fn metafileBitmapsFramed(ctx: *Ctx) void {
     for (ctx.rows(.metafile_record), 0..) |x, i| {
         if (x.type != emr_bit_blt and x.type != emr_stretch_dibits) continue;
-        if (x.words_count == 0 or x.parameters.len != 0) {
-            ctx.fail(.metafile_record, @intCast(i), "type {d} not framed", .{x.type});
+        if (x.words.count == 0 or x.parameters.len != 0) {
+            ctx.fail(.metafile_record, i, "type {d} not framed", .{x.type});
             continue;
         }
         ctx.count(x.type, 1);
         const info = ctx.bytes(x.bitmap_info);
-        if (info.len != 0 and (info.len < word or std.mem.readInt(u32, info[0..word], .little) != bitmap_header_len)) ctx.fail(.metafile_record, @intCast(i), "bitmap info of {d} bytes not led by the word 40", .{info.len});
+        if (info.len != 0 and (info.len < word or std.mem.readInt(u32, info[0..word], .little) != bitmap_header_len)) ctx.fail(.metafile_record, i, "bitmap info of {d} bytes not led by the word 40", .{info.len});
     }
 }
 
@@ -251,13 +251,13 @@ fn metafileCommentsFramed(ctx: *Ctx) void {
         const zeros = for (pad) |b| {
             if (b != 0) break false;
         } else true;
-        if (x.words_count != comment_words or pad.len >= word or !zeros) {
-            ctx.fail(.metafile_record, @intCast(i), "type {d} not framed", .{x.type});
+        if (x.words.count != comment_words or pad.len >= word or !zeros) {
+            ctx.fail(.metafile_record, i, "type {d} not framed", .{x.type});
             continue;
         }
         ctx.count(x.type, 1);
         const m = ctx.bytes(x.windows_metafile);
-        if (!std.mem.startsWith(u8, m, &wmf_head) or !std.mem.endsWith(u8, m, &wmf_end)) ctx.fail(.metafile_record, @intCast(i), "a Windows metafile of {d} bytes without its header or end record", .{m.len});
+        if (!std.mem.startsWith(u8, m, &wmf_head) or !std.mem.endsWith(u8, m, &wmf_end)) ctx.fail(.metafile_record, i, "a Windows metafile of {d} bytes without its header or end record", .{m.len});
     }
 }
 
@@ -291,14 +291,14 @@ fn metafileRecordsInWords(ctx: *Ctx) void {
     const records = ctx.rows(.metafile_record);
     const words = ctx.rows(.word);
     for (ctx.rows(.metafile)) |m| {
-        for (records[m.records_first..][0..m.records_count], m.records_first..) |x, i| {
-            const w = words[x.words_first..][0..x.words_count];
+        for (m.records.of(records), law.num(m.records.first)..) |x, i| {
+            const w = x.words.of(words);
             const agree = metafileWordsAgree(x.type, w) orelse continue;
             if (!agree or x.parameters.len != 0) {
-                ctx.fail(.metafile_record, @intCast(i), "type {d} not read as words", .{x.type});
+                ctx.fail(.metafile_record, i, "type {d} not read as words", .{x.type});
                 continue;
             }
-            if (x.type == emr_end and w[0].value != m.palette_entries) ctx.fail(.metafile_record, @intCast(i), "an end record of {d} palette entries in a metafile of {d}", .{ w[0].value, m.palette_entries });
+            if (x.type == emr_end and w[0].value != m.palette_entries) ctx.fail(.metafile_record, i, "an end record of {d} palette entries in a metafile of {d}", .{ w[0].value, m.palette_entries });
             ctx.count(x.type, 1);
         }
     }
@@ -315,7 +315,7 @@ fn historyWords(ctx: *Ctx) void {
 fn saveRecordWords(ctx: *Ctx) void {
     law.tallyFields(ctx, .save_record, &.{ "unknown40", "unknown48" });
     for (ctx.rows(.save_record), 0..) |s, i| {
-        if (s.unknown44 != s.unknown40) ctx.fail(.save_record, @intCast(i), "unknown44 0x{x} after unknown40 0x{x}", .{ s.unknown44, s.unknown40 });
+        if (s.unknown44 != s.unknown40) ctx.fail(.save_record, i, "unknown44 0x{x} after unknown40 0x{x}", .{ s.unknown44, s.unknown40 });
     }
 }
 
@@ -325,9 +325,9 @@ const image_length18_from = 22;
 fn imageLengthsFollow(ctx: *Ctx) void {
     const coverage = ctx.rows(.coverage);
     for (ctx.rows(.image), 0..) |m, i| {
-        if (m.form == c.LW_IMAGE_HEADER) continue;
-        const bytes = coverage[m.section].bytes;
-        if (m.length12 + image_length12_from != bytes or m.length18 + image_length18_from != bytes) ctx.fail(.image, @intCast(i), "lengths {d} and {d} in a body of {d} bytes", .{ m.length12, m.length18, bytes });
+        if (m.form == .header) continue;
+        const bytes = coverage[law.num(m.section)].bytes;
+        if (m.length12 + image_length12_from != bytes or m.length18 + image_length18_from != bytes) ctx.fail(.image, i, "lengths {d} and {d} in a body of {d} bytes", .{ m.length12, m.length18, bytes });
     }
 }
 
@@ -356,22 +356,20 @@ fn smallSections(ctx: *Ctx) void {
             else => continue,
         };
         ctx.count(s.tag, 1);
-        const held = if (s.tag == tag_hlpw) s.body_table == law.Table.text_block.id() and texts[s.body].form == c.LW_TEXT_COUNTED and texts[s.body].rest.len == 0 else s.body_table == law.Table.number_block.id() and numbers[s.body].rest.len == 0 and switch (s.tag) {
-            tag_gcpr => numbers[s.body].form == c.LW_NUMBERS_ZEROS and numbers[s.body].value == gcpr_zeros,
-            tag_flag => numbers[s.body].form == c.LW_NUMBERS_BYTES and numbers[s.body].words_count == 1 and std.mem.indexOfScalar(u32, &flag_values, words[numbers[s.body].words_first].value) != null,
-            else => numbers[s.body].form == c.LW_NUMBERS_LITTLE_WORDS and numbers[s.body].words_count == 1 and words[numbers[s.body].words_first].value == want.?,
+        const held = if (s.tag == tag_hlpw) s.body_table == .text_block and texts[s.body].form == .counted and texts[s.body].rest.len == 0 else s.body_table == .number_block and numbers[s.body].rest.len == 0 and switch (s.tag) {
+            tag_gcpr => numbers[s.body].form == .zeros and numbers[s.body].value == gcpr_zeros,
+            tag_flag => numbers[s.body].form == .bytes and numbers[s.body].words.count == 1 and std.mem.indexOfScalar(u32, &flag_values, numbers[s.body].words.first.at(words).value) != null,
+            else => numbers[s.body].form == .little_words and numbers[s.body].words.count == 1 and numbers[s.body].words.first.at(words).value == want.?,
         };
-        if (!held) ctx.fail(.section, @intCast(i), "a {s} section in table {d} that does not hold what the law states", .{ &law.fourccText(s.tag), s.body_table });
+        if (!held) ctx.fail(.section, i, "a {s} section in table {d} that does not hold what the law states", .{ &law.fourccText(s.tag), s.body_table });
     }
 }
 
 const tag_lpth = law.fourcc("LPTH");
 
-const SteppedSlot = enum(u16) { path_empty_tail = 2, basic_tail = 3, vi_reference = 6, typed_tail = 7, fixed_skip = 13, api_cache_head = 19, api_cache = 20, file_tail = 22, guid = 32, _ };
-
 fn linkWordsBySlot(ctx: *Ctx) void {
     for (ctx.rows(.link_part)) |p| {
-        switch (@as(SteppedSlot, @fromBackingInt(p.slot))) {
+        switch (p.slot) {
             .path_empty_tail, .basic_tail, .vi_reference, .typed_tail, .fixed_skip, .api_cache_head, .api_cache, .file_tail => ctx.count(p.slot, 1),
             else => {},
         }
@@ -399,8 +397,8 @@ fn isGuid(text: []const u8) bool {
 
 fn linkGuids(ctx: *Ctx) void {
     for (ctx.rows(.link_part), 0..) |p, i| {
-        if (p.slot != @backingInt(SteppedSlot.guid)) continue;
-        if (!isGuid(ctx.bytes(p.bytes))) ctx.fail(.link_part, @intCast(i), "a guid of {d} bytes that is not lowercase hexadecimal groups of 8, 4, 4, 4 and 12", .{p.bytes.len});
+        if (p.slot != .guid) continue;
+        if (!isGuid(ctx.bytes(p.bytes))) ctx.fail(.link_part, i, "a guid of {d} bytes that is not lowercase hexadecimal groups of 8, 4, 4, 4 and 12", .{p.bytes.len});
         ctx.count(p.slot, 1);
     }
 }
@@ -411,8 +409,8 @@ fn pathSections(ctx: *Ctx) void {
     const blocks = ctx.rows(.text_block);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_path) continue;
-        if (s.body_table != law.Table.text_block.id() or blocks[s.body].form != c.LW_TEXT_PATH or blocks[s.body].rest.len != 0) {
-            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+        if (s.body_table != .text_block or blocks[s.body].form != .path or blocks[s.body].rest.len != 0) {
+            ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
         ctx.count(blocks[s.body].value, 1);
@@ -427,13 +425,13 @@ fn rtmpPaths(ctx: *Ctx) void {
     const texts = ctx.rows(.text);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_rtmp) continue;
-        if (s.body_table != law.Table.text_block.id() or blocks[s.body].form != c.LW_TEXT_PATH or blocks[s.body].rest.len != 0 or blocks[s.body].texts_count == 0) {
-            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+        if (s.body_table != .text_block or blocks[s.body].form != .path or blocks[s.body].rest.len != 0 or blocks[s.body].texts.count == 0) {
+            ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
         const b = blocks[s.body];
-        const last = ctx.bytes(texts[b.texts_first + b.texts_count - 1].text);
-        if (!std.mem.endsWith(u8, last, run_time_menu)) ctx.fail(.section, @intCast(i), "a path to {s}", .{last});
+        const last = ctx.bytes(texts[b.texts.end() - 1].text);
+        if (!std.mem.endsWith(u8, last, run_time_menu)) ctx.fail(.section, i, "a path to {s}", .{last});
         ctx.count(b.value, 1);
     }
 }
@@ -445,12 +443,12 @@ fn stringListSections(ctx: *Ctx) void {
     const texts = ctx.rows(.text);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_string_list) continue;
-        if (s.body_table != law.Table.text_block.id() or blocks[s.body].form != c.LW_TEXT_SHORT_LIST or blocks[s.body].rest.len != 0) {
-            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+        if (s.body_table != .text_block or blocks[s.body].form != .short_list or blocks[s.body].rest.len != 0) {
+            ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
         const b = blocks[s.body];
-        for (texts[b.texts_first..][0..b.texts_count]) |t| ctx.count(@intFromBool(t.text.len != 0), 1);
+        for (b.texts.of(texts)) |t| ctx.count(@intFromBool(t.text.len != 0), 1);
     }
 }
 
@@ -461,17 +459,17 @@ fn gtmiPairs(ctx: *Ctx) void {
     const words = ctx.rows(.word);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_gtmi) continue;
-        if (s.body_table != law.Table.number_block.id() or blocks[s.body].rest.len != 0 or blocks[s.body].words_count == 0) {
-            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+        if (s.body_table != .number_block or blocks[s.body].rest.len != 0 or blocks[s.body].words.count == 0) {
+            ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
-        const w = words[blocks[s.body].words_first..][0..blocks[s.body].words_count];
+        const w = blocks[s.body].words.of(words);
         if (w.len != 1 + 2 * @as(u64, w[0].value)) {
-            ctx.fail(.section, @intCast(i), "a count of {d} in {d} words", .{ w[0].value, w.len });
+            ctx.fail(.section, i, "a count of {d} in {d} words", .{ w[0].value, w.len });
             continue;
         }
         var k: usize = 3;
-        while (k < w.len) : (k += 2) if (w[k].value <= w[k - 2].value) ctx.fail(.section, @intCast(i), "pair {d} does not rise", .{k / 2});
+        while (k < w.len) : (k += 2) if (w[k].value <= w[k - 2].value) ctx.fail(.section, i, "pair {d} does not rise", .{k / 2});
         ctx.count(w[0].value, 1);
     }
 }
@@ -490,13 +488,13 @@ fn hbinEntries(ctx: *Ctx) void {
     } else false;
     for (sections, 0..) |s, i| {
         if (s.tag != tag_hbin) continue;
-        if (s.body_table != law.Table.number_block.id() or blocks[s.body].rest.len != 0 or blocks[s.body].words_count < hbin_head) {
-            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+        if (s.body_table != .number_block or blocks[s.body].rest.len != 0 or blocks[s.body].words.count < hbin_head) {
+            ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
-        const w = words[blocks[s.body].words_first..][0..blocks[s.body].words_count];
-        if (w[0].value != hbin_lead or w.len != hbin_head + hbin_entry * @as(u64, w[1].value)) ctx.fail(.section, @intCast(i), "values {d} and {d} in {d} words", .{ w[0].value, w[1].value, w.len });
-        if (!buffered) ctx.fail(.section, @intCast(i), "no HBUF section beside it", .{});
+        const w = blocks[s.body].words.of(words);
+        if (w[0].value != hbin_lead or w.len != hbin_head + hbin_entry * @as(u64, w[1].value)) ctx.fail(.section, i, "values {d} and {d} in {d} words", .{ w[0].value, w[1].value, w.len });
+        if (!buffered) ctx.fail(.section, i, "no HBUF section beside it", .{});
         ctx.count(w[1].value, 1);
     }
 }
@@ -510,17 +508,17 @@ fn vimsPairs(ctx: *Ctx) void {
     const words = ctx.rows(.word);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_vims) continue;
-        if (s.body_table != law.Table.number_block.id() or blocks[s.body].rest.len != 0 or blocks[s.body].words_count < vims_head) {
-            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+        if (s.body_table != .number_block or blocks[s.body].rest.len != 0 or blocks[s.body].words.count < vims_head) {
+            ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
-        const w = words[blocks[s.body].words_first..][0..blocks[s.body].words_count];
+        const w = blocks[s.body].words.of(words);
         if (w[0].value != vims_none or w[1].value != 0 or w.len != vims_head + 2 * @as(u64, w[2].value)) {
-            ctx.fail(.section, @intCast(i), "values {d} {d} {d} in {d} halves", .{ w[0].value, w[1].value, w[2].value, w.len });
+            ctx.fail(.section, i, "values {d} {d} {d} in {d} halves", .{ w[0].value, w[1].value, w[2].value, w.len });
             continue;
         }
         var k: usize = vims_head;
-        while (k < w.len) : (k += 2) if ((w[k].value == vims_none) == (w[k + 1].value == vims_none)) ctx.fail(.section, @intCast(i), "pair {d} of {d} and {d}", .{ (k - vims_head) / 2, w[k].value, w[k + 1].value });
+        while (k < w.len) : (k += 2) if ((w[k].value == vims_none) == (w[k + 1].value == vims_none)) ctx.fail(.section, i, "pair {d} of {d} and {d}", .{ (k - vims_head) / 2, w[k].value, w[k + 1].value });
         ctx.count(w[2].value, 1);
     }
 }
@@ -539,34 +537,35 @@ fn directoryMembers(ctx: *Ctx) void {
     }
     for (sections, 0..) |s, i| {
         if (s.tag != tag_adir) continue;
-        if (s.body_table != law.Table.directory.id()) {
-            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+        if (s.body_table != .directory) {
+            ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
         const d = directories[s.body];
         if (d.version != directory_version or d.unknown0 != 0 or d.unknown12 != 0 or d.unknown16 != 0) ctx.fail(.directory, s.body, "version {d}, words {d} {d} {d}", .{ d.version, d.unknown0, d.unknown12, d.unknown16 });
-        if (d.entries_count != members) ctx.fail(.directory, s.body, "{d} entries for {d} UCRF sections", .{ d.entries_count, members });
-        for (entries[d.entries_first..][0..d.entries_count], d.entries_first..) |e, k| {
-            if (e.unknown16 != 0 or e.unknown20 != 0 or (e.version >> stage_shift) & byte_mask != @backingInt(Stage.release)) ctx.fail(.directory_entry, @intCast(k), "words {d} {d}, version 0x{x:0>8}", .{ e.unknown16, e.unknown20, e.version });
+        if (d.entries.count != members) ctx.fail(.directory, s.body, "{d} entries for {d} UCRF sections", .{ d.entries.count, members });
+        for (d.entries.of(entries), law.num(d.entries.first)..) |e, k| {
+            if (e.unknown16 != 0 or e.unknown20 != 0 or (e.version >> stage_shift) & byte_mask != @backingInt(Stage.release)) ctx.fail(.directory_entry, k, "words {d} {d}, version 0x{x:0>8}", .{ e.unknown16, e.unknown20, e.version });
             const m = for (sections, 0..) |u, j| {
                 if (u.tag == tag_ucrf and u.id == @as(i32, @bitCast(e.id))) break j;
             } else {
-                ctx.fail(.directory_entry, @intCast(k), "no UCRF section of id {d}", .{e.id});
+                ctx.fail(.directory_entry, k, "no UCRF section of id {d}", .{e.id});
                 continue;
             };
-            if (!std.mem.eql(u8, ctx.bytes(e.name), ctx.bytes(sections[m].name))) ctx.fail(.directory_entry, @intCast(k), "a name unlike that of UCRF section {d}", .{e.id});
+            if (!std.mem.eql(u8, ctx.bytes(e.name), ctx.bytes(sections[m].name))) ctx.fail(.directory_entry, k, "a name unlike that of UCRF section {d}", .{e.id});
             ctx.count(e.kind, 1);
-            if (sections[m].body_table != law.Table.file.id()) continue;
-            const inner = law.open(ctx.doc.?, @intCast(m)) orelse continue;
+            if (sections[m].body_table != .file) continue;
+            const inner = law.open(ctx.doc.?, .of(m)) orelse continue;
             defer inner.release();
             const files = law.rowsUntracked(inner, .file);
             const summary = law.rowsUntracked(inner, .summary);
             const versions = law.rowsUntracked(inner, .version);
-            if (files.len != 0 and files[0].kind != e.kind) ctx.fail(.directory_entry, @intCast(k), "kind {s}, the member's {s}", .{ &law.fourccText(e.kind), &law.fourccText(files[0].kind) });
-            if (summary.len == 0 or summary[0].version >= versions.len) {
-                ctx.fail(.directory_entry, @intCast(k), "a member without a version", .{});
-            } else if (versions[summary[0].version].version >> major_shift != e.version >> major_shift) {
-                ctx.fail(.directory_entry, @intCast(k), "version 0x{x:0>8}, the member's 0x{x:0>8}", .{ e.version, versions[summary[0].version].version });
+            if (files.len != 0 and files[0].kind != e.kind) ctx.fail(.directory_entry, k, "kind {s}, the member's {s}", .{ &law.fourccText(e.kind), &law.fourccText(files[0].kind) });
+            const version = if (summary.len == 0) null else summary[0].version.get(versions);
+            if (version == null) {
+                ctx.fail(.directory_entry, k, "a member without a version", .{});
+            } else if (version.?.version >> major_shift != e.version >> major_shift) {
+                ctx.fail(.directory_entry, k, "version 0x{x:0>8}, the member's 0x{x:0>8}", .{ e.version, version.?.version });
             }
         }
     }
@@ -581,16 +580,16 @@ fn fprtRectangles(ctx: *Ctx) void {
     const words = ctx.rows(.word);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_fprt) continue;
-        if (s.body_table != law.Table.number_block.id() or blocks[s.body].rest.len != 0 or blocks[s.body].words_count != fprt_values) {
-            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+        if (s.body_table != .number_block or blocks[s.body].rest.len != 0 or blocks[s.body].words.count != fprt_values) {
+            ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
-        const w = words[blocks[s.body].words_first..][0..fprt_values];
+        const w = blocks[s.body].words.of(words)[0..fprt_values];
         const top: i16 = @bitCast(@as(u16, @truncate(w[2].value)));
         const left: i16 = @bitCast(@as(u16, @truncate(w[3].value)));
         const bottom: i16 = @bitCast(@as(u16, @truncate(w[4].value)));
         const right: i16 = @bitCast(@as(u16, @truncate(w[5].value)));
-        if (w[1].value != 0 or top > bottom or left > right) ctx.fail(.section, @intCast(i), "values {d} {d} {d} {d} {d} {d}", .{ w[0].value, w[1].value, w[2].value, w[3].value, w[4].value, w[5].value });
+        if (w[1].value != 0 or top > bottom or left > right) ctx.fail(.section, i, "values {d} {d} {d} {d} {d} {d}", .{ w[0].value, w[1].value, w[2].value, w[3].value, w[4].value, w[5].value });
         ctx.count(w[0].value, 1);
     }
 }
@@ -600,14 +599,14 @@ fn lpthPaths(ctx: *Ctx) void {
     const words = ctx.rows(.word);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_lpth) continue;
-        if (s.body_table != law.Table.text_block.id() or blocks[s.body].form != c.LW_TEXT_PATHS) {
-            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+        if (s.body_table != .text_block or blocks[s.body].form != .paths) {
+            ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
         const b = blocks[s.body];
-        if (b.rest.len != 0) ctx.fail(.text_block, s.body, "{d} bytes after {d} paths", .{ b.rest.len, b.words_count / 2 });
-        var k = b.words_first;
-        while (k < b.words_first + b.words_count) : (k += 2) ctx.count(words[k].value, 1);
+        if (b.rest.len != 0) ctx.fail(.text_block, s.body, "{d} bytes after {d} paths", .{ b.rest.len, b.words.count / 2 });
+        var k = law.num(b.words.first);
+        while (k < b.words.end()) : (k += 2) ctx.count(words[k].value, 1);
     }
 }
 
@@ -615,10 +614,10 @@ fn tagValuesFramed(ctx: *Ctx) void {
     const stores = ctx.rows(.tag_store);
     const entries = ctx.rows(.tag_entry);
     for (stores) |s| {
-        if (s.form != c.LW_TAGS_VI) continue;
-        for (entries[s.entries_first..][0..s.entries_count], s.entries_first..) |e, i| {
-            if (e.variant_count > 1) ctx.fail(.tag_entry, @intCast(i), "{d} variants", .{e.variant_count});
-            if (e.variant_count == 0) ctx.count(s.framing, 1);
+        if (s.form != .vi) continue;
+        for (s.entries.of(entries), law.num(s.entries.first)..) |e, i| {
+            if (e.variant.count > 1) ctx.fail(.tag_entry, i, "{d} variants", .{e.variant.count});
+            if (e.variant.count == 0) ctx.count(s.framing, 1);
         }
     }
 }
@@ -634,7 +633,7 @@ const major_shift = 24;
 fn variantVersions(ctx: *Ctx) void {
     const saves = ctx.rows(.save_record);
     const major: ?u32 = if (saves.len != 0) saves[0].version >> major_shift else null;
-    for (ctx.rows(.variant)) |v| ctx.count(@backingInt(if (major == v.version >> major_shift) VariantVersion.saving_major else VariantVersion.other_major), 1);
+    for (ctx.rows(.variant)) |v| ctx.count(if (major == v.version >> major_shift) VariantVersion.saving_major else VariantVersion.other_major, 1);
 }
 
 const VariantString = enum(u64) { text, classed, framed };
@@ -661,23 +660,23 @@ fn variantStringsClassed(ctx: *Ctx) void {
     const words = ctx.rows(.word);
     const types = ctx.rows(.type);
     for (ctx.rows(.variant), 0..) |v, i| {
-        const string = v.pool_count == 1 and pools[v.pool_first].top_count == 1 and
-            types[pools[v.pool_first].types_first + words[pools[v.pool_first].top_first].value].code == string_code;
+        const string = v.pool.count == 1 and v.pool.first.at(pools).top.count == 1 and
+            types[law.num(v.pool.first.at(pools).types.first) + v.pool.first.at(pools).top.first.at(words).value].code == string_code;
         const data = ctx.bytes(v.data);
-        if (v.edits_count != 0) {
-            if (!string or data.len != string_length_bytes) ctx.fail(.variant, @intCast(i), "an icon edit of a value that is not a string's length word", .{}) else ctx.count(@backingInt(VariantString.framed), 1);
+        if (v.edits.count != 0) {
+            if (!string or data.len != string_length_bytes) ctx.fail(.variant, i, "an icon edit of a value that is not a string's length word", .{}) else ctx.count(VariantString.framed, 1);
             continue;
         }
         if (v.classed.len == 0) {
-            if (string and data.len >= string_length_bytes and !isText(data[string_length_bytes..])) ctx.fail(.variant, @intCast(i), "a string that is not text is not classed", .{});
-            if (string) ctx.count(@backingInt(VariantString.text), 1);
+            if (string and data.len >= string_length_bytes and !isText(data[string_length_bytes..])) ctx.fail(.variant, i, "a string that is not text is not classed", .{});
+            if (string) ctx.count(VariantString.text, 1);
             continue;
         }
         if (!string) {
-            ctx.fail(.variant, @intCast(i), "classed bytes of a value that is not a string", .{});
+            ctx.fail(.variant, i, "classed bytes of a value that is not a string", .{});
         } else if (data.len != string_length_bytes or std.mem.readInt(u32, data[0..string_length_bytes], .big) != v.classed.len or v.classed.at != v.data.at + string_length_bytes or isText(ctx.bytes(v.classed))) {
-            ctx.fail(.variant, @intCast(i), "classed bytes that are not a string's after its length word, or are text", .{});
-        } else ctx.count(@backingInt(VariantString.classed), 1);
+            ctx.fail(.variant, i, "classed bytes that are not a string's after its length word, or are text", .{});
+        } else ctx.count(VariantString.classed, 1);
     }
 }
 
@@ -694,29 +693,29 @@ fn iconEditsFramed(ctx: *Ctx) void {
     const entries = ctx.rows(.tag_entry);
     const variants = ctx.rows(.variant);
     for (variants, 0..) |v, i| {
-        if (v.edits_count > 1) ctx.fail(.variant, @intCast(i), "{d} icon edits", .{v.edits_count});
-        if (v.edits_count != 0 and v.classed.len != 0) ctx.fail(.variant, @intCast(i), "an icon edit and classed bytes", .{});
+        if (v.edits.count > 1) ctx.fail(.variant, i, "{d} icon edits", .{v.edits.count});
+        if (v.edits.count != 0 and v.classed.len != 0) ctx.fail(.variant, i, "an icon edit and classed bytes", .{});
     }
     var framed: u64 = 0;
     for (stores) |s| {
-        if (s.form != c.LW_TAGS_VI) continue;
-        for (entries[s.entries_first..][0..s.entries_count], s.entries_first..) |e, i| {
+        if (s.form != .vi) continue;
+        for (s.entries.of(entries), law.num(s.entries.first)..) |e, i| {
             const icon = std.mem.eql(u8, ctx.bytes(e.name), icon_tag);
-            if (e.variant_count == 0) {
-                if (icon) ctx.fail(.tag_entry, @intCast(i), "an icon editor value that is not a variant", .{});
+            if (e.variant.count == 0) {
+                if (icon) ctx.fail(.tag_entry, i, "an icon editor value that is not a variant", .{});
                 continue;
             }
-            const v = variants[e.variant_first];
+            const v = e.variant.first.at(variants);
             if (!icon) {
-                if (v.edits_count != 0) ctx.fail(.tag_entry, @intCast(i), "an icon edit under another tag", .{});
+                if (v.edits.count != 0) ctx.fail(.tag_entry, i, "an icon edit under another tag", .{});
                 continue;
             }
-            if (v.edits_count == 1) {
+            if (v.edits.count == 1) {
                 framed += 1;
-                ctx.count(@backingInt(IconValue.framed), 1);
+                ctx.count(IconValue.framed, 1);
             } else if (v.classed.len != 0) {
-                ctx.count(@backingInt(IconValue.classed), 1);
-            } else ctx.fail(.tag_entry, @intCast(i), "an icon editor value neither framed nor classed", .{});
+                ctx.count(IconValue.classed, 1);
+            } else ctx.fail(.tag_entry, i, "an icon editor value neither framed nor classed", .{});
         }
     }
     if (framed != ctx.rows(.icon_edit).len) ctx.fail(.icon_edit, law.none, "{d} rows for {d} framed values", .{ ctx.rows(.icon_edit).len, framed });
@@ -727,39 +726,39 @@ const bits_per_byte = 8;
 fn iconLayerForms(ctx: *Ctx) void {
     for (ctx.rows(.icon_layer), 0..) |l, i| {
         ctx.count(l.form, 1);
-        if (l.form == c.LW_ICON_PICTURE_OTHER) continue;
+        if (l.form == .other) continue;
         const rows_in: i64 = @as(i64, l.bottom) - l.top;
         const columns: i64 = @as(i64, l.right) - l.left;
         if (rows_in < 0 or columns < 0 or @as(i64, l.pixels.len) * bits_per_byte < rows_in * columns * l.depth)
-            ctx.fail(.icon_layer, @intCast(i), "{d} pixel bytes for {d} by {d} at depth {d}", .{ l.pixels.len, rows_in, columns, l.depth });
-        if (l.form == c.LW_ICON_PICTURE_PIXMAP and l.mask.len != 0) ctx.fail(.icon_layer, @intCast(i), "a mask without opcode 0x28", .{});
+            ctx.fail(.icon_layer, i, "{d} pixel bytes for {d} by {d} at depth {d}", .{ l.pixels.len, rows_in, columns, l.depth });
+        if (l.form == .pixmap and l.mask.len != 0) ctx.fail(.icon_layer, i, "a mask without opcode 0x28", .{});
     }
 }
 
 fn iconEditLayerCounts(ctx: *Ctx) void {
-    for (ctx.rows(.icon_edit)) |e| ctx.count(e.layers_count, 1);
+    for (ctx.rows(.icon_edit)) |e| ctx.count(e.layers.count, 1);
 }
 
 fn variantTypeCounts(ctx: *Ctx) void {
     const pools = ctx.rows(.type_pool);
     for (ctx.rows(.variant), 0..) |v, i| {
-        if (v.pool_count != 1) {
-            ctx.fail(.variant, @intCast(i), "{d} pools", .{v.pool_count});
+        if (v.pool.count != 1) {
+            ctx.fail(.variant, i, "{d} pools", .{v.pool.count});
             continue;
         }
-        const p = pools[v.pool_first];
-        if (p.grammar != c.LW_GRAMMAR_VARIANT or p.top_count > 1) ctx.fail(.variant, @intCast(i), "grammar {d}, {d} top-level types", .{ p.grammar, p.top_count });
-        ctx.count(p.types_count, 1);
+        const p = v.pool.first.at(pools);
+        if (p.grammar != .variant or p.top.count > 1) ctx.fail(.variant, i, "grammar {d}, {d} top-level types", .{ p.grammar, p.top.count });
+        ctx.count(p.types.count, 1);
     }
 }
 
 fn variantAttributeCounts(ctx: *Ctx) void {
     const variants = ctx.rows(.variant);
     for (variants, 0..) |v, i| {
-        for (variants[v.attributes_first..][0..v.attributes_count]) |a| {
-            if (a.attributes_count != 0) ctx.fail(.variant, @intCast(i), "an attribute with {d} attributes", .{a.attributes_count});
+        for (v.attributes.of(variants)) |a| {
+            if (a.attributes.count != 0) ctx.fail(.variant, i, "an attribute with {d} attributes", .{a.attributes.count});
         }
-        ctx.count(v.attributes_count, 1);
+        ctx.count(v.attributes.count, 1);
     }
 }
 
@@ -774,8 +773,8 @@ fn strSectionsFramed(ctx: *Ctx) void {
 fn strPascalStrings(ctx: *Ctx) void {
     const blocks = ctx.rows(.text_block);
     for (ctx.rows(.section), 0..) |s, i| {
-        if (s.tag != tag_str or s.body_table != law.Table.text_block.id()) continue;
-        if (blocks[s.body].form != c.LW_TEXT_PASCAL) ctx.fail(.section, @intCast(i), "text block of form {d}", .{blocks[s.body].form});
+        if (s.tag != tag_str or s.body_table != .text_block) continue;
+        if (blocks[s.body].form != .pascal) ctx.fail(.section, i, "text block of form {d}", .{blocks[s.body].form});
         ctx.count(@as(u32, @bitCast(s.id)), 1);
     }
 }
@@ -790,7 +789,7 @@ fn codeForms(ctx: *Ctx) void {
 
 fn codeImageWords(ctx: *Ctx) void {
     for (ctx.rows(.code)) |k| {
-        if (k.form == c.LW_CODE_IMAGE) ctx.count(k.unknown16, 1);
+        if (k.form == .image) ctx.count(k.unknown16, 1);
     }
 }
 
@@ -812,21 +811,21 @@ fn le(bytes: []const u8) u64 {
     return v;
 }
 
-fn codeListEntries(ctx: *Ctx, k: law.rows.Code, i: usize, start: u32) void {
+fn codeListEntries(ctx: *Ctx, k: law.types.Code, i: usize, start: u32) void {
     const entries = ctx.bytes(k.entries);
     var at: usize = 0;
     while (at + entry_len <= entries.len) : (at += entry_len) {
         const offset: u32 = @intCast(le(entries[at..][0..word]));
         const last = at + entry_len == entries.len;
         if (last != (offset == list_close)) {
-            ctx.fail(.code, @intCast(i), "entry {d} has offset word {d}", .{ at / entry_len, offset });
+            ctx.fail(.code, i, "entry {d} has offset word {d}", .{ at / entry_len, offset });
         } else if (!last and (offset < start or offset + word > k.table_at)) {
-            ctx.fail(.code, @intCast(i), "entry {d} at {d} outside the region from {d} to {d}", .{ at / entry_len, offset, start, k.table_at });
+            ctx.fail(.code, i, "entry {d} at {d} outside the region from {d} to {d}", .{ at / entry_len, offset, start, k.table_at });
         }
     }
 }
 
-fn codeListPages(ctx: *Ctx, k: law.rows.Code, i: usize, start: u32, region: []const u8) void {
+fn codeListPages(ctx: *Ctx, k: law.types.Code, i: usize, start: u32, region: []const u8) void {
     const pages = ctx.bytes(k.pages);
     const width = addressWidth(k.architecture);
     const n: usize = @intCast(le(pages[0..half]));
@@ -838,11 +837,11 @@ fn codeListPages(ctx: *Ctx, k: law.rows.Code, i: usize, start: u32, region: []co
             const place = page * page_bytes + @as(usize, @intCast(le(pages[at..][0..half])));
             at += half;
             if (place < start or place + width > k.table_at) {
-                ctx.fail(.code, @intCast(i), "page place {d} outside the region from {d} to {d}", .{ place, start, k.table_at });
+                ctx.fail(.code, i, "page place {d} outside the region from {d} to {d}", .{ place, start, k.table_at });
                 continue;
             }
             const value = le(region[place - start ..][0..width]);
-            if (value < start or value >= k.table_at) ctx.fail(.code, @intCast(i), "address {d} at {d} outside the region from {d} to {d}", .{ value, place, start, k.table_at });
+            if (value < start or value >= k.table_at) ctx.fail(.code, i, "address {d} at {d} outside the region from {d} to {d}", .{ value, place, start, k.table_at });
         }
     }
 }
@@ -850,9 +849,9 @@ fn codeListPages(ctx: *Ctx, k: law.rows.Code, i: usize, start: u32, region: []co
 fn codeListsFramed(ctx: *Ctx) void {
     const all = ctx.rows(.code_region);
     for (ctx.rows(.code), 0..) |k, i| {
-        if (k.form != c.LW_CODE_LISTS) continue;
-        const region = all[k.regions_first];
-        if (k.unknown0 < region.offset or k.unknown0 >= k.table_at) ctx.fail(.code, @intCast(i), "unknown0 {d} outside the region from {d} to {d}", .{ k.unknown0, region.offset, k.table_at });
+        if (k.form != .lists) continue;
+        const region = k.regions.first.at(all);
+        if (k.unknown0 < region.offset or k.unknown0 >= k.table_at) ctx.fail(.code, i, "unknown0 {d} outside the region from {d} to {d}", .{ k.unknown0, region.offset, k.table_at });
         codeListEntries(ctx, k, i, region.offset);
         codeListPages(ctx, k, i, region.offset, ctx.bytes(region.bytes));
     }
@@ -860,13 +859,13 @@ fn codeListsFramed(ctx: *Ctx) void {
 
 fn codeListHeads(ctx: *Ctx) void {
     for (ctx.rows(.code)) |k| {
-        if (k.form == c.LW_CODE_LISTS) ctx.count(k.unknown12, 1);
+        if (k.form == .lists) ctx.count(k.unknown12, 1);
     }
 }
 
 fn codeListClosings(ctx: *Ctx) void {
     for (ctx.rows(.code)) |k| {
-        if (k.form != c.LW_CODE_LISTS) continue;
+        if (k.form != .lists) continue;
         const entries = ctx.bytes(k.entries);
         ctx.count(le(entries[entries.len - word ..]), 1);
     }
@@ -874,21 +873,19 @@ fn codeListClosings(ctx: *Ctx) void {
 
 fn codeListTrailers(ctx: *Ctx) void {
     for (ctx.rows(.code)) |k| {
-        if (k.form == c.LW_CODE_LISTS) ctx.count(@as(u64, k.trailer_fill) * 2 + k.counted, 1);
+        if (k.form == .lists) ctx.count(@as(u64, k.trailer_fill) * 2 + k.counted, 1);
     }
 }
 
-fn fixupsInRegions(ctx: *Ctx, regions: []const law.rows.CodeRegion, first: u32, count: u32, bound: ?u32) void {
-    const fixups = ctx.rows(.code_fixup);
-    for (first..first + count) |j| {
-        const f = fixups[j];
+fn fixupsInRegions(ctx: *Ctx, regions: []const law.types.CodeRegion, run: law.lw.Run(.code_fixup), bound: ?u32) void {
+    for (run.of(ctx.rows(.code_fixup)), law.num(run.first)..) |f, j| {
         if (f.region >= regions.len) {
-            ctx.fail(.code_fixup, @intCast(j), "region {d} of {d}", .{ f.region, regions.len });
+            ctx.fail(.code_fixup, j, "region {d} of {d}", .{ f.region, regions.len });
         } else if (f.offset >= regions[f.region].bytes.len) {
-            ctx.fail(.code_fixup, @intCast(j), "offset {d} past a region of {d} bytes", .{ f.offset, regions[f.region].bytes.len });
+            ctx.fail(.code_fixup, j, "offset {d} past a region of {d} bytes", .{ f.offset, regions[f.region].bytes.len });
         }
         if (bound) |b| {
-            if (f.addend > b) ctx.fail(.code_fixup, @intCast(j), "addend {d} past a bound of {d} bytes", .{ f.addend, b });
+            if (f.addend > b) ctx.fail(.code_fixup, j, "addend {d} past a bound of {d} bytes", .{ f.addend, b });
         }
     }
 }
@@ -896,9 +893,9 @@ fn fixupsInRegions(ctx: *Ctx, regions: []const law.rows.CodeRegion, first: u32, 
 fn codeFixupsInTheirRegion(ctx: *Ctx) void {
     const all = ctx.rows(.code_region);
     for (ctx.rows(.code)) |k| {
-        if (k.form != c.LW_CODE_REGIONS) continue;
-        const regions = all[k.regions_first..][0..k.regions_count];
-        for (regions) |x| fixupsInRegions(ctx, regions, x.fixups_first, x.fixups_count, @intCast(x.bytes.len));
+        if (k.form != .regions) continue;
+        const regions = k.regions.of(all);
+        for (regions) |x| fixupsInRegions(ctx, regions, x.fixups, @intCast(x.bytes.len));
     }
 }
 
@@ -907,15 +904,15 @@ fn codeRegionsFramed(ctx: *Ctx) void {
     const imports = ctx.rows(.code_import);
     const texts = ctx.rows(.text);
     for (ctx.rows(.code), 0..) |k, i| {
-        if (k.form != c.LW_CODE_REGIONS) continue;
-        const regions = all[k.regions_first..][0..k.regions_count];
-        if (k.unknown0 < regions[0].offset or k.unknown0 >= k.table_at) ctx.fail(.code, @intCast(i), "unknown0 {d} outside the regions from {d} to {d}", .{ k.unknown0, regions[0].offset, k.table_at });
-        for (imports[k.imports_first..][0..k.imports_count]) |x| fixupsInRegions(ctx, regions, x.fixups_first, x.fixups_count, null);
-        for (regions) |x| fixupsInRegions(ctx, regions, x.fixups_first, x.fixups_count, k.table_at - x.offset);
-        for (k.texts_first..k.texts_first + k.texts_count) |j| {
+        if (k.form != .regions) continue;
+        const regions = k.regions.of(all);
+        if (k.unknown0 < regions[0].offset or k.unknown0 >= k.table_at) ctx.fail(.code, i, "unknown0 {d} outside the regions from {d} to {d}", .{ k.unknown0, regions[0].offset, k.table_at });
+        for (k.imports.of(imports)) |x| fixupsInRegions(ctx, regions, x.fixups, null);
+        for (regions) |x| fixupsInRegions(ctx, regions, x.fixups, k.table_at - x.offset);
+        for (law.num(k.texts.first)..k.texts.end()) |j| {
             for (ctx.bytes(texts[j].text)) |ch| {
                 if (ch < first_printable or ch >= delete) {
-                    ctx.fail(.text, @intCast(j), "byte {d}", .{ch});
+                    ctx.fail(.text, j, "byte {d}", .{ch});
                     break;
                 }
             }
@@ -923,11 +920,11 @@ fn codeRegionsFramed(ctx: *Ctx) void {
     }
 }
 
-fn callsFollowOpcode(ctx: *Ctx, regions: []const law.rows.CodeRegion, first: u32, count: u32) void {
-    for (ctx.rows(.code_fixup)[first..][0..count], first..) |f, j| {
+fn callsFollowOpcode(ctx: *Ctx, regions: []const law.types.CodeRegion, run: law.lw.Run(.code_fixup)) void {
+    for (run.of(ctx.rows(.code_fixup)), law.num(run.first)..) |f, j| {
         if (f.kind != call_kind or f.region >= regions.len) continue;
         const bytes = ctx.bytes(regions[f.region].bytes);
-        if (f.offset == 0 or f.offset > bytes.len or bytes[f.offset - 1] != call_opcode) ctx.fail(.code_fixup, @intCast(j), "kind {d} at offset {d} not after byte 0xe8", .{ f.kind, f.offset });
+        if (f.offset == 0 or f.offset > bytes.len or bytes[f.offset - 1] != call_opcode) ctx.fail(.code_fixup, j, "kind {d} at offset {d} not after byte 0xe8", .{ f.kind, f.offset });
     }
 }
 
@@ -935,10 +932,10 @@ fn codeCallFixups(ctx: *Ctx) void {
     const all = ctx.rows(.code_region);
     const imports = ctx.rows(.code_import);
     for (ctx.rows(.code)) |k| {
-        if (k.form != c.LW_CODE_REGIONS or k.architecture != arch_i386) continue;
-        const regions = all[k.regions_first..][0..k.regions_count];
-        for (imports[k.imports_first..][0..k.imports_count]) |x| callsFollowOpcode(ctx, regions, x.fixups_first, x.fixups_count);
-        for (regions) |x| callsFollowOpcode(ctx, regions, x.fixups_first, x.fixups_count);
+        if (k.form != .regions or k.architecture != arch_i386) continue;
+        const regions = k.regions.of(all);
+        for (k.imports.of(imports)) |x| callsFollowOpcode(ctx, regions, x.fixups);
+        for (regions) |x| callsFollowOpcode(ctx, regions, x.fixups);
     }
 }
 
@@ -953,8 +950,8 @@ fn hbufTexts(ctx: *Ctx) void {
     const blocks = ctx.rows(.text_block);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_hbuf) continue;
-        if (s.body_table != law.Table.text_block.id() or blocks[s.body].form != c.LW_TEXT_COUNTED_LIST) {
-            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+        if (s.body_table != .text_block or blocks[s.body].form != .counted_list) {
+            ctx.fail(.section, i, "held in table {d}", .{s.body_table});
         } else if (blocks[s.body].rest.len != 0) {
             ctx.fail(.text_block, s.body, "{d} bytes after the texts", .{blocks[s.body].rest.len});
         }
@@ -965,8 +962,8 @@ fn fptsTagStores(ctx: *Ctx) void {
     const stores = ctx.rows(.tag_store);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_fpts) continue;
-        if (s.body_table != law.Table.tag_store.id() or stores[s.body].form != c.LW_TAGS_DIAGRAM) {
-            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+        if (s.body_table != .tag_store or stores[s.body].form != .diagram) {
+            ctx.fail(.section, i, "held in table {d}", .{s.body_table});
         } else if (stores[s.body].rest.len != 0) {
             ctx.fail(.tag_store, s.body, "{d} bytes after the tags", .{stores[s.body].rest.len});
         }
@@ -976,7 +973,7 @@ fn fptsTagStores(ctx: *Ctx) void {
 fn opaqueByTag(ctx: *Ctx) void {
     _ = ctx.rows(.tag);
     for (ctx.rows(.section)) |s| {
-        if (s.body_table == law.Table.@"opaque".id()) ctx.count(s.tag, 1);
+        if (s.body_table == .@"opaque") ctx.count(s.tag, 1);
     }
 }
 

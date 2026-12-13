@@ -13,7 +13,7 @@ pub const row_align = 4;
 comptime {
     for (0..Table.stored_count + 1) |i| {
         const t: Table = @fromBackingInt(i);
-        if (@alignOf(t.Row()) != row_align) @compileError("a stored row is not 4-aligned");
+        if (@alignOf(rows.Row(t)) != row_align) @compileError("a stored row is not 4-aligned");
     }
 }
 
@@ -167,9 +167,9 @@ pub const Doc = struct {
         gpa.destroy(doc);
     }
 
-    pub fn get(doc: *const Doc, comptime t: Table) []const t.Row() {
+    pub fn get(doc: *const Doc, comptime t: Table) []const rows.Row(t) {
         const block = doc.tables[t.id()] orelse return &.{};
-        const ptr: [*]const t.Row() = @ptrCast(block.bytes.ptr);
+        const ptr: [*]const rows.Row(t) = @ptrCast(block.bytes.ptr);
         return ptr[0..block.count];
     }
 
@@ -322,7 +322,7 @@ pub const Builder = struct {
             const list = &@field(b, @tagName(t));
             if (list.items.len != 0) {
                 const items = try list.toOwnedSlice(gpa);
-                doc.tables[t.id()] = try Block.fromSlice(t.Row(), items);
+                doc.tables[t.id()] = try Block.fromSlice(rows.Row(t), items);
             }
         }
         if (b.pool.items.len != 0) doc.pool = try Pool.create(try b.pool.toOwnedSlice(gpa));

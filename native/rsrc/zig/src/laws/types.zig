@@ -2,7 +2,6 @@ const std = @import("std");
 const law = @import("law.zig");
 const Ctx = law.Ctx;
 const c = law.c;
-const rows = law.rows;
 
 const flavour_key = 1 << 32;
 
@@ -18,13 +17,13 @@ const pattern_shift = 16;
 
 fn heapTypesDecoded(ctx: *Ctx) void {
     for (ctx.rows(.heap_types), 0..) |h, i| {
-        if (h.form == c.LW_HEAP_TYPES_OTHER) ctx.fail(.heap_types, @intCast(i), "{d} bytes in no known form", .{h.rest.len});
+        if (h.form == .other) ctx.fail(.heap_types, i, "{d} bytes in no known form", .{h.rest.len});
     }
 }
 
-fn filePool(pools: law.Rows(.type_pool)) ?rows.TypePool {
+fn filePool(pools: law.Rows(.type_pool)) ?law.types.TypePool {
     for (pools) |p| {
-        if (p.grammar == c.LW_GRAMMAR_POOL) return p;
+        if (p.grammar == .pool) return p;
     }
     return null;
 }
@@ -32,8 +31,8 @@ fn filePool(pools: law.Rows(.type_pool)) ?rows.TypePool {
 fn heapTypesAtTail(ctx: *Ctx) void {
     const pool = filePool(ctx.rows(.type_pool)) orelse return;
     for (ctx.rows(.heap_types), 0..) |h, i| {
-        if (h.form != c.LW_HEAP_TYPES_COMPACT or pool.top_count == 0) continue;
-        if (@as(u64, h.b) + h.a - 1 != pool.top_count) ctx.fail(.heap_types, @intCast(i), "the run of {d} from position {d} ends short of the {d} top-level types", .{ h.a, h.b, pool.top_count });
+        if (h.form != .compact or pool.top.count == 0) continue;
+        if (@as(u64, h.b) + h.a - 1 != pool.top.count) ctx.fail(.heap_types, i, "the run of {d} from position {d} ends short of the {d} top-level types", .{ h.a, h.b, pool.top.count });
     }
 }
 
@@ -41,16 +40,16 @@ fn typeIndicesInPool(ctx: *Ctx) void {
     const types = ctx.rows(.type);
     const words = ctx.rows(.word);
     for (ctx.rows(.type_pool), 0..) |p, pi| {
-        const size = p.types_count;
-        for (words[p.top_first..][0..p.top_count], 0..) |w, k| {
-            if (w.value >= size) ctx.fail(.type_pool, @intCast(pi), "top-level entry {d} names type {d} of {d}", .{ k, w.value, size });
+        const size = p.types.count;
+        for (p.top.of(words), 0..) |w, k| {
+            if (w.value >= size) ctx.fail(.type_pool, pi, "top-level entry {d} names type {d} of {d}", .{ k, w.value, size });
         }
-        for (p.types_first..p.types_first + size + p.nested_count) |i| {
+        for (law.num(p.types.first)..p.types.end() + p.nested_count) |i| {
             const t = types[i];
             switch (t.shape) {
-                c.LW_TYPE_ARRAY, c.LW_TYPE_POINTER, c.LW_TYPE_HOLDER, c.LW_TYPE_BLOCK_OF => if (t.a >= size) ctx.fail(.type, @intCast(i), "names type {d} of {d}", .{ t.a, size }),
-                c.LW_TYPE_CLUSTER, c.LW_TYPE_FUNCTION, c.LW_TYPE_REFNUM, c.LW_TYPE_MAP => for (words[t.words_first..][0..t.words_count], 0..) |w, k| {
-                    if (w.value >= size) ctx.fail(.type, @intCast(i), "word {d} names type {d} of {d}", .{ k, w.value, size });
+                .array, .pointer, .holder, .block_of => if (t.a >= size) ctx.fail(.type, i, "names type {d} of {d}", .{ t.a, size }),
+                .cluster, .function, .refnum, .map => for (t.words.of(words), 0..) |w, k| {
+                    if (w.value >= size) ctx.fail(.type, i, "word {d} names type {d} of {d}", .{ k, w.value, size });
                 },
                 else => {},
             }
@@ -58,9 +57,9 @@ fn typeIndicesInPool(ctx: *Ctx) void {
     }
 }
 
-fn poolOf(pools: law.Rows(.type_pool), row: usize) ?rows.TypePool {
+fn poolOf(pools: law.Rows(.type_pool), row: usize) ?law.types.TypePool {
     for (pools) |p| {
-        if (law.inRun(@intCast(row), p.types_first, p.types_count + p.nested_count)) return p;
+        if (law.inRun(row, p.types.first, p.types.count + p.nested_count)) return p;
     }
     return null;
 }
@@ -68,12 +67,12 @@ fn poolOf(pools: law.Rows(.type_pool), row: usize) ?rows.TypePool {
 fn typedefBasesNested(ctx: *Ctx) void {
     const pools = ctx.rows(.type_pool);
     for (ctx.rows(.type), 0..) |t, i| {
-        if (t.shape != c.LW_TYPE_TYPEDEF) continue;
+        if (t.shape != .typedef) continue;
         const p = poolOf(pools, i) orelse {
-            ctx.fail(.type, @intCast(i), "a typedef in no pool", .{});
+            ctx.fail(.type, i, "a typedef in no pool", .{});
             continue;
         };
-        if (!law.inRun(t.b, p.types_first + p.types_count, p.nested_count)) ctx.fail(.type, @intCast(i), "its base is row {d}, not a nested row of its pool", .{t.b});
+        if (!law.inRun(t.b, p.types.end(), p.nested_count)) ctx.fail(.type, i, "its base is row {d}, not a nested row of its pool", .{t.b});
     }
 }
 
@@ -89,16 +88,16 @@ fn labelledTypes(ctx: *Ctx) void {
 
 fn enumTypesHaveItems(ctx: *Ctx) void {
     for (ctx.rows(.type), 0..) |t, i| {
-        if (t.shape == c.LW_TYPE_ENUM and t.texts_count == 0) ctx.fail(.type, @intCast(i), "an enum type with no items", .{});
+        if (t.shape == .@"enum" and t.texts.count == 0) ctx.fail(.type, i, "an enum type with no items", .{});
     }
 }
 
 fn emptyCompoundTypes(ctx: *Ctx) void {
     for (ctx.rows(.type)) |t| {
         const empty = switch (t.shape) {
-            c.LW_TYPE_CLUSTER, c.LW_TYPE_FUNCTION => t.words_count == 0,
-            c.LW_TYPE_ENUM => t.texts_count == 0,
-            c.LW_TYPE_ARRAY => t.words_count == 0,
+            .cluster, .function => t.words.count == 0,
+            .@"enum" => t.texts.count == 0,
+            .array => t.words.count == 0,
             else => false,
         };
         if (empty) ctx.count(t.shape, 1);
@@ -109,18 +108,18 @@ fn typeMapPositions(ctx: *Ctx) void {
     const entries = ctx.rows(.type_map_entry);
     const pools = ctx.rows(.type_pool);
     for (ctx.rows(.type_map), 0..) |m, i| {
-        if (m.pool == law.none) {
-            ctx.fail(.type_map, @intCast(i), "names no pool", .{});
+        if (m.pool == .none) {
+            ctx.fail(.type_map, i, "names no pool", .{});
             continue;
         }
-        const p = pools[m.pool];
-        for (entries[m.entries_first..][0..m.entries_count], 0..) |e, k| {
-            const at: u32 = @intCast(m.entries_first + k);
-            if (m.form == c.LW_TYPE_MAP_INDEXED) {
+        const p = m.pool.at(pools);
+        for (m.entries.of(entries), 0..) |e, k| {
+            const at: u32 = law.num(m.entries.first) + @as(u32, @intCast(k));
+            if (m.form == .indexed) {
                 if (e.type != m.first + k) ctx.fail(.type_map_entry, at, "position {d} where {d} follows", .{ e.type, m.first + k });
-                if (e.type == 0 or e.type > p.top_count) ctx.fail(.type_map_entry, at, "position {d} of {d} top-level types", .{ e.type, p.top_count });
-            } else if (e.type >= p.types_count) {
-                ctx.fail(.type_map_entry, at, "type {d} of {d}", .{ e.type, p.types_count });
+                if (e.type == 0 or e.type > p.top.count) ctx.fail(.type_map_entry, at, "position {d} of {d} top-level types", .{ e.type, p.top.count });
+            } else if (e.type >= p.types.count) {
+                ctx.fail(.type_map_entry, at, "type {d} of {d}", .{ e.type, p.types.count });
             }
         }
     }
@@ -136,7 +135,7 @@ fn typeCodesCatalogued(ctx: *Ctx) void {
             ctx.count(t.code, 1);
             continue;
         };
-        if (code.shape != t.shape) ctx.fail(.type, @intCast(i), "code 0x{x} has shape {d}, its catalogue row {d}", .{ t.code, t.shape, code.shape });
+        if (code.shape != t.shape) ctx.fail(.type, i, "code 0x{x} has shape {d}, its catalogue row {d}", .{ t.code, t.shape, code.shape });
     }
 }
 
@@ -173,9 +172,9 @@ fn familyException(code: u8) ?FamilyException {
 fn typeCodeFamilies(ctx: *Ctx) void {
     for (ctx.rows(.type_code), 0..) |t, i| {
         const listed = familyException(t.code) != null;
-        if (t.family == c.LW_FAMILY_OTHER and t.shape != c.LW_TYPE_OTHER and !listed) ctx.fail(.type_code, @intCast(i), "code 0x{x} of shape {d} is of no family and is not listed", .{ t.code, t.shape });
-        if (listed and t.family != c.LW_FAMILY_OTHER) ctx.fail(.type_code, @intCast(i), "code 0x{x} is listed as of no known family and has family {d}", .{ t.code, t.family });
-        if (t.family == c.LW_FAMILY_OTHER) ctx.count(t.code, 1);
+        if (t.family == .other and t.shape != .other and !listed) ctx.fail(.type_code, i, "code 0x{x} of shape {d} is of no family and is not listed", .{ t.code, t.shape });
+        if (listed and t.family != .other) ctx.fail(.type_code, i, "code 0x{x} is listed as of no known family and has family {d}", .{ t.code, t.family });
+        if (t.family == .other) ctx.count(t.code, 1);
     }
 }
 
@@ -192,20 +191,19 @@ fn typeViewsResolve(ctx: *Ctx) void {
     if (views.len != types.len) ctx.fail(.type_view, law.none, "{d} views of {d} types", .{ views.len, types.len });
     var next: u32 = 0;
     for (views[0..@min(views.len, types.len)], 0..) |v, i| {
-        if (v.members_first != next) ctx.fail(.type_view, @intCast(i), "members start at {d}, not {d}", .{ v.members_first, next });
-        next = v.members_first + v.members_count;
-        if (v.resolved >= types.len) {
-            ctx.fail(.type_view, @intCast(i), "resolved {d} of {d} types", .{ v.resolved, types.len });
+        if (!v.members.first.is(next)) ctx.fail(.type_view, i, "members start at {d}, not {d}", .{ v.members.first, next });
+        next = v.members.end();
+        const r = v.resolved.get(types) orelse {
+            ctx.fail(.type_view, i, "resolved {d} of {d} types", .{ v.resolved, types.len });
             continue;
-        }
+        };
         var row: u32 = @intCast(i);
         var hops: usize = 0;
-        while (types[row].shape == c.LW_TYPE_TYPEDEF and types[row].b < types.len and hops < types.len) : (hops += 1) row = types[row].b;
-        if (row != v.resolved) ctx.fail(.type_view, @intCast(i), "resolved {d}, the chain of bases ends at {d}", .{ v.resolved, row });
-        const r = types[v.resolved];
-        const broken = r.shape == c.LW_TYPE_TYPEDEF;
-        if (broken and r.b < types.len) ctx.fail(.type_view, @intCast(i), "resolved {d} is a typedef whose base {d} is a type", .{ v.resolved, r.b });
-        ctx.count(@backingInt(if (broken) ViewState.broken_chain else if (v.resolved == i) ViewState.own else ViewState.through_typedef), 1);
+        while (types[row].shape == .typedef and types[row].b < types.len and hops < types.len) : (hops += 1) row = types[row].b;
+        if (!v.resolved.is(row)) ctx.fail(.type_view, i, "resolved {d}, the chain of bases ends at {d}", .{ v.resolved, row });
+        const broken = r.shape == .typedef;
+        if (broken and r.b < types.len) ctx.fail(.type_view, i, "resolved {d} is a typedef whose base {d} is a type", .{ v.resolved, r.b });
+        ctx.count(if (broken) ViewState.broken_chain else if (v.resolved.is(i)) ViewState.own else ViewState.through_typedef, 1);
     }
     if (next != members.len) ctx.fail(.type_member, next, "{d} members after the last view's run", .{members.len - next});
 }
@@ -224,34 +222,34 @@ fn typeViewRowsInPool(ctx: *Ctx) void {
     const pools = ctx.rows(.type_pool);
     if (views.len != types.len) return;
     for (views, 0..) |v, i| {
-        const r = types[v.resolved];
-        const pool = poolOf(pools, v.resolved);
+        const r = v.resolved.at(types);
+        const pool = poolOf(pools, law.num(v.resolved));
         const expect = struct {
-            fn row(p: ?rows.TypePool, index: u32) u32 {
-                const q = p orelse return law.none;
-                return if (index < q.types_count) q.types_first + index else law.none;
+            fn row(p: ?law.types.TypePool, index: u32) law.types.TypeRow {
+                const q = p orelse return .none;
+                return if (index < q.types.count) .of(law.num(q.types.first) + index) else .none;
             }
         }.row;
-        if (r.shape == c.LW_TYPE_ARRAY) {
-            if (v.element != expect(pool, r.a)) ctx.fail(.type_view, @intCast(i), "element {d} where its pool names {d}", .{ v.element, expect(pool, r.a) });
-            ctx.count(@backingInt(if (v.element == law.none) ViewRow.element_none else ViewRow.element), 1);
-        } else if (v.element != law.none) ctx.fail(.type_view, @intCast(i), "element {d} of a type of shape {d}", .{ v.element, r.shape });
-        const compound = r.shape == c.LW_TYPE_CLUSTER or r.shape == c.LW_TYPE_FUNCTION;
-        const want: u32 = if (compound) r.words_count else 0;
-        if (v.members_count != want) {
-            ctx.fail(.type_view, @intCast(i), "{d} members where its type holds {d}", .{ v.members_count, want });
+        if (r.shape == .array) {
+            if (v.element != expect(pool, r.a)) ctx.fail(.type_view, i, "element {d} where its pool names {d}", .{ v.element, expect(pool, r.a) });
+            ctx.count(if (v.element == .none) ViewRow.element_none else ViewRow.element, 1);
+        } else if (v.element != .none) ctx.fail(.type_view, i, "element {d} of a type of shape {d}", .{ v.element, r.shape });
+        const compound = r.shape == .cluster or r.shape == .function;
+        const want: u32 = if (compound) r.words.count else 0;
+        if (v.members.count != want) {
+            ctx.fail(.type_view, i, "{d} members where its type holds {d}", .{ v.members.count, want });
             continue;
         }
-        for (members[v.members_first..][0..v.members_count], words[r.words_first..][0..want], 0..) |m, w, k| {
-            if (m.type != expect(pool, w.value)) ctx.fail(.type_member, @intCast(v.members_first + k), "type {d} where its pool names {d}", .{ m.type, expect(pool, w.value) });
-            ctx.count(@backingInt(if (m.type == law.none) ViewRow.member_none else ViewRow.member), 1);
+        for (v.members.of(members), r.words.of(words)[0..want], 0..) |m, w, k| {
+            if (m.type != expect(pool, w.value)) ctx.fail(.type_member, law.num(v.members.first) + @as(u32, @intCast(k)), "type {d} where its pool names {d}", .{ m.type, expect(pool, w.value) });
+            ctx.count(if (m.type == .none) ViewRow.member_none else ViewRow.member, 1);
         }
     }
 }
 
-fn resolvedCode(types: law.Rows(.type), views: law.Rows(.type_view), row: u32) ?u8 {
-    if (row == law.none) return null;
-    return types[views[row].resolved].code;
+fn resolvedCode(types: law.Rows(.type), views: law.Rows(.type_view), row: law.types.TypeRow) ?u8 {
+    if (row == .none) return null;
+    return views[law.num(row)].resolved.at(types).code;
 }
 
 fn errorClustersFlagged(ctx: *Ctx) void {
@@ -260,13 +258,13 @@ fn errorClustersFlagged(ctx: *Ctx) void {
     const members = ctx.rows(.type_member);
     if (views.len != types.len) return;
     for (views, 0..) |v, i| {
-        const m = members[v.members_first..][0..v.members_count];
-        const shaped = codeIs(types[v.resolved].code, .cluster) and m.len == error_cluster_members and
+        const m = v.members.of(members);
+        const shaped = codeIs(v.resolved.at(types).code, .cluster) and m.len == error_cluster_members and
             (codeIs(resolvedCode(types, views, m[0].type), .boolean) or codeIs(resolvedCode(types, views, m[0].type), .boolean_u16)) and
             codeIs(resolvedCode(types, views, m[1].type), .i32) and
             codeIs(resolvedCode(types, views, m[2].type), .string);
-        const flagged = v.flags & c.LW_TYPE_VIEW_ERROR_CLUSTER != 0;
-        if (shaped != flagged) ctx.fail(.type_view, @intCast(i), "flagged {} where the shape says {}", .{ flagged, shaped });
+        const flagged = v.flags.error_cluster;
+        if (shaped != flagged) ctx.fail(.type_view, i, "flagged {} where the shape says {}", .{ flagged, shaped });
         if (flagged) ctx.count(0, 1);
     }
 }
@@ -274,10 +272,10 @@ fn errorClustersFlagged(ctx: *Ctx) void {
 fn heldTypeCodes(ctx: *Ctx) void {
     const types = ctx.rows(.type);
     for (ctx.rows(.type_pool)) |p| {
-        for (types[p.types_first..][0 .. p.types_count + p.nested_count]) |t| {
-            if (t.shape != c.LW_TYPE_HOLDER and t.shape != c.LW_TYPE_BLOCK_OF) continue;
-            if (t.a >= p.types_count) continue;
-            ctx.count(@as(u64, t.code) << held_shift | types[p.types_first + t.a].code, 1);
+        for (types[law.num(p.types.first)..][0 .. p.types.count + p.nested_count]) |t| {
+            if (t.shape != .holder and t.shape != .block_of) continue;
+            if (t.a >= p.types.count) continue;
+            ctx.count(@as(u64, t.code) << held_shift | types[law.num(p.types.first) + t.a].code, 1);
         }
     }
 }
@@ -285,10 +283,10 @@ fn heldTypeCodes(ctx: *Ctx) void {
 fn typeIndexCounts(ctx: *Ctx) void {
     for (ctx.rows(.type), 0..) |t, i| {
         switch (t.shape) {
-            c.LW_TYPE_MAP => ctx.count(@as(u64, t.code) << held_shift | t.words_count, 1),
-            c.LW_TYPE_UNIT => {
-                if (t.words_count % 2 != 0) ctx.fail(.type, @intCast(i), "a unit type of {d} words", .{t.words_count});
-                ctx.count(@as(u64, t.code) << held_shift | t.words_count / 2, 1);
+            .map => ctx.count(@as(u64, t.code) << held_shift | t.words.count, 1),
+            .unit => {
+                if (t.words.count % 2 != 0) ctx.fail(.type, i, "a unit type of {d} words", .{t.words.count});
+                ctx.count(@as(u64, t.code) << held_shift | t.words.count / 2, 1);
             },
             else => {},
         }
@@ -297,15 +295,15 @@ fn typeIndexCounts(ctx: *Ctx) void {
 
 fn functionTrailers(ctx: *Ctx) void {
     for (ctx.rows(.type), 0..) |t, i| {
-        if (t.shape != c.LW_TYPE_FUNCTION) continue;
-        if (t.c == 0) ctx.fail(.type, @intCast(i), "a trailer of {d} bytes not read", .{t.rest.len});
+        if (t.shape != .function) continue;
+        if (t.c == 0) ctx.fail(.type, i, "a trailer of {d} bytes not read", .{t.rest.len});
         ctx.count(t.c, 1);
     }
 }
 
 fn functionPatterns(ctx: *Ctx) void {
     for (ctx.rows(.type)) |t| {
-        if (t.shape == c.LW_TYPE_FUNCTION and t.c != 0) ctx.count(@as(u64, t.b) << pattern_shift | t.words_count, 1);
+        if (t.shape == .function and t.c != 0) ctx.count(@as(u64, t.b) << pattern_shift | t.words.count, 1);
     }
 }
 
@@ -317,10 +315,10 @@ fn listLengthName(v: u64) []const u8 {
 
 fn functionTrailerLists(ctx: *Ctx) void {
     for (ctx.rows(.type)) |t| {
-        if (t.shape != c.LW_TYPE_FUNCTION or t.c == 0) continue;
-        const bytes = t.extra_count - t.words_count;
-        const length: ListLength = if (bytes == 0) .empty else if (bytes == t.words_count + 1) .one_more_than_parameters else .other;
-        ctx.count(@backingInt(length), 1);
+        if (t.shape != .function or t.c == 0) continue;
+        const bytes = t.extra.count - t.words.count;
+        const length: ListLength = if (bytes == 0) .empty else if (bytes == t.words.count + 1) .one_more_than_parameters else .other;
+        ctx.count(length, 1);
     }
 }
 
@@ -333,8 +331,8 @@ const item_ident_at = 2;
 
 fn refnumTails(ctx: *Ctx) void {
     for (ctx.rows(.type)) |t| {
-        if (t.shape != c.LW_TYPE_REFNUM) continue;
-        const state: TailState = if (t.extra_count != 0) .read else if (t.rest.len == 0) .none else .left;
+        if (t.shape != .refnum) continue;
+        const state: TailState = if (t.extra.count != 0) .read else if (t.rest.len == 0) .none else .left;
         ctx.count(@as(u64, t.a) << refnum_kind_shift | @backingInt(state), 1);
     }
 }
@@ -342,8 +340,8 @@ fn refnumTails(ctx: *Ctx) void {
 fn refnumTailValues(ctx: *Ctx) void {
     const words = ctx.rows(.word);
     for (ctx.rows(.type)) |t| {
-        if (t.shape != c.LW_TYPE_REFNUM or t.extra_count == 0) continue;
-        const extra = words[t.extra_first..][0..t.extra_count];
+        if (t.shape != .refnum or t.extra.count == 0) continue;
+        const extra = t.extra.of(words);
         const value: u64 = if (std.mem.indexOfScalar(u32, &tag_refnum_kinds, t.a) != null) 0 else if (t.a != control_kind) extra[0].value else if (extra.len > item_ident_at) extra[item_ident_at].value else 0;
         ctx.count(@as(u64, t.a) << value_shift | value, 1);
     }
@@ -356,7 +354,7 @@ const auto_ref_entry_words = 5;
 const auto_ref_ids = [_][]const u32{ &.{ 1, 4 }, &.{ 1, 2, 4 } };
 const assembly_version = ", Version=";
 
-fn autoRefIdsKnown(extra: []const rows.Word, n: usize) bool {
+fn autoRefIdsKnown(extra: []const law.types.Word, n: usize) bool {
     for (auto_ref_ids) |ids| {
         if (ids.len != n) continue;
         for (ids, 0..) |id, k| {
@@ -370,19 +368,19 @@ fn dotNetAutoRefTails(ctx: *Ctx) void {
     const words = ctx.rows(.word);
     const texts = ctx.rows(.text);
     for (ctx.rows(.type), 0..) |t, i| {
-        if (t.shape != c.LW_TYPE_REFNUM or (t.a != dot_net_kind and t.a != auto_ref_kind)) continue;
-        const extra = words[t.extra_first..][0..t.extra_count];
+        if (t.shape != .refnum or (t.a != dot_net_kind and t.a != auto_ref_kind)) continue;
+        const extra = t.extra.of(words);
         if (t.rest.len != 0 or extra.len == 0 or extra[0].value != 1) {
-            ctx.fail(.type, @intCast(i), "{d} bytes left, {d} words read", .{ t.rest.len, extra.len });
+            ctx.fail(.type, i, "{d} bytes left, {d} words read", .{ t.rest.len, extra.len });
             continue;
         }
         if (t.a == dot_net_kind) {
-            if (extra.len != 1 or t.texts_count != 1 or std.mem.indexOf(u8, ctx.bytes(texts[t.texts_first].text), assembly_version) == null) ctx.fail(.type, @intCast(i), "{d} words and {d} texts", .{ extra.len, t.texts_count });
-            ctx.count(@as(u64, t.a) << refnum_kind_shift | t.texts_count, 1);
+            if (extra.len != 1 or t.texts.count != 1 or std.mem.indexOf(u8, ctx.bytes(t.texts.first.at(texts).text), assembly_version) == null) ctx.fail(.type, i, "{d} words and {d} texts", .{ extra.len, t.texts.count });
+            ctx.count(@as(u64, t.a) << refnum_kind_shift | t.texts.count, 1);
             continue;
         }
         const n = (extra.len - auto_ref_bare) / auto_ref_entry_words;
-        if (!autoRefIdsKnown(extra, n)) ctx.fail(.type, @intCast(i), "{d} entries of other first words", .{n});
+        if (!autoRefIdsKnown(extra, n)) ctx.fail(.type, i, "{d} entries of other first words", .{n});
         ctx.count(@as(u64, t.a) << refnum_kind_shift | n, 1);
     }
 }
@@ -397,16 +395,16 @@ fn tagVersions(ctx: *Ctx) void {
     const words = ctx.rows(.word);
     const saves = ctx.rows(.save_record);
     for (ctx.rows(.type), 0..) |t, i| {
-        const refnum = t.shape == c.LW_TYPE_REFNUM and std.mem.indexOfScalar(u32, &tag_refnum_kinds, t.a) != null;
-        if (!refnum and t.shape != c.LW_TYPE_TAG) continue;
+        const refnum = t.shape == .refnum and std.mem.indexOfScalar(u32, &tag_refnum_kinds, t.a) != null;
+        if (!refnum and t.shape != .tag) continue;
         const texts: u32 = if (!refnum) 0 else if (t.a == visa_kind) 1 else 2;
-        if (t.extra_count == 0 or t.texts_count != texts or saves.len == 0) {
-            ctx.fail(.type, @intCast(i), "{d} words and {d} texts read", .{ t.extra_count, t.texts_count });
+        if (t.extra.count == 0 or t.texts.count != texts or saves.len == 0) {
+            ctx.fail(.type, i, "{d} words and {d} texts read", .{ t.extra.count, t.texts.count });
             continue;
         }
-        const version = words[t.extra_first + t.extra_count - 1].value;
-        if (version != saves[0].version) ctx.fail(.type, @intCast(i), "version 0x{x:0>8}, the save record's 0x{x:0>8}", .{ version, saves[0].version });
-        if (refnum) ctx.count(refnum_code << code_shift | @as(u64, t.a) << refnum_kind_shift | (t.extra_count - 1), 1) else ctx.count(tag_code << code_shift, 1);
+        const version = words[t.extra.end() - 1].value;
+        if (version != saves[0].version) ctx.fail(.type, i, "version 0x{x:0>8}, the save record's 0x{x:0>8}", .{ version, saves[0].version });
+        if (refnum) ctx.count(refnum_code << code_shift | @as(u64, t.a) << refnum_kind_shift | (t.extra.count - 1), 1) else ctx.count(tag_code << code_shift, 1);
     }
 }
 
@@ -414,16 +412,17 @@ fn refnumKindsCatalogued(ctx: *Ctx) void {
     const kinds = ctx.rows(.refnum_kind);
     const flavours = ctx.rows(.measure_flavour);
     for (ctx.rows(.type)) |t| {
-        if (t.shape == c.LW_TYPE_REFNUM and !catalogued(kinds, t.a)) ctx.count(t.a, 1);
-        if (t.shape == c.LW_TYPE_MEASURE and !catalogued(flavours, t.a)) ctx.count(flavour_key | @as(u64, t.a), 1);
+        if (t.shape == .refnum and !catalogued(kinds, t.a)) ctx.count(t.a, 1);
+        if (t.shape == .measure and !catalogued(flavours, t.a)) ctx.count(flavour_key | @as(u64, t.a), 1);
     }
 }
 
 fn typeViewsNameTheirPool(ctx: *Ctx) void {
     const pools = ctx.rows(.type_pool);
     for (ctx.rows(.type_view), 0..) |v, i| {
-        if (v.pool == law.none) continue;
-        if (v.pool >= pools.len or !law.inRun(@intCast(i), pools[v.pool].types_first, pools[v.pool].types_count + pools[v.pool].nested_count)) ctx.fail(.type_view, @intCast(i), "pool {d} does not hold the type", .{v.pool});
+        if (v.pool == .none) continue;
+        const p = v.pool.get(pools);
+        if (p == null or !law.inRun(i, p.?.types.first, p.?.types.count + p.?.nested_count)) ctx.fail(.type_view, i, "pool {d} does not hold the type", .{v.pool});
     }
 }
 

@@ -1,5 +1,6 @@
 const std = @import("std");
 const c = @import("c");
+const refs = @import("refs");
 const row_types = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const parse_file = @import("parse.zig");
@@ -7,8 +8,37 @@ const emit_file = @import("emit.zig");
 const enums_file = @import("enums.zig");
 const lazy = @import("lazy.zig");
 
-pub const Table = row_types.Table;
-pub const Span = row_types.Span;
+/// Every row type, enumeration, flag set and row reference of the tables, generated at build time
+/// from `lw_describe` and `LW_T_ENUM`. A row is an `extern struct` laid out as the header's; its
+/// fields are named as `lw_describe` names them. A field that holds a row of a table is that
+/// table's row reference (`types.FrameRow`), a run of rows is a `Run`, an enumeration the field
+/// holds is a Zig `enum` (non-exhaustive where the field may hold values it does not name), a set
+/// of flags a `packed struct` with a field per named bit, and a span says which pool it points into.
+/// A field whose meaning depends on another (`lw_field.selector`) is a plain integer.
+pub const types = @import("lw_types");
+pub const Table = types.Table;
+/// The row type of table `t`.
+pub const Row = types.Row;
+/// The row reference of table `t`: a row number or `.none`. `r.at(rows)` is the row, `r` not
+/// `.none`; `r.get(rows)` the row, or null when `r` is `.none` or past `rows`; `r.index()` the
+/// number, or null for `.none`; `r.is(i)` whether it is row `i`; `Ref(t).of(i)` the reference to
+/// row `i`.
+pub const Ref = types.Ref;
+/// The Zig type of an enumeration of the header, by the name `lw_field.values` gives it.
+pub const Enum = types.Enum;
+/// Rows `first` up to `first + count` of table `t`. `run.of(rows)` is those rows, `run.nth(k)` the
+/// reference to the `k`th of them, `run.end()` the number of the row after them and `run.has(r)`
+/// whether row `r` is one of them.
+pub fn Run(comptime t: Table) type {
+    return refs.Run(t, Row(t));
+}
+/// A text of a document in the code page of the file: `Doc.text` reads it in UTF-8, `Doc.bytes`
+/// as the file holds it.
+pub const TextSpan = refs.TextSpan;
+/// Bytes of a document's pool, read with `Doc.bytes`.
+pub const BytesSpan = refs.BytesSpan;
+/// Bytes of the catalogue pool, read with `catalogueText`.
+pub const CatalogueSpan = refs.CatalogueSpan;
 pub const Status = row_types.Status;
 pub const Layer = row_types.Layer;
 pub const FieldType = row_types.FieldType;
@@ -18,15 +48,44 @@ pub const TableInfo = row_types.TableInfo;
 pub const none = row_types.none;
 pub const no_table = row_types.no_table;
 pub const no_field = row_types.no_field;
-pub const row_align = doc_file.row_align;
+pub const row_align = refs.row_align;
 
 pub const ParseError = parse_file.FileError;
 pub const Error = lazy.Error;
 pub const EmitError = emit_file.Error;
 pub const EmitForm = emit_file.Form;
 
+comptime {
+    if (row_align != doc_file.row_align) @compileError("rows are not aligned as the document holds them");
+    @setEvalBranchQuota(100_000);
+    for (0..Table.count) |i| sameLayout(Row(@fromBackingInt(i)));
+}
+
+fn sameLayout(comptime R: type) void {
+    const H = @field(c, R.header_name);
+    const header = @typeInfo(H).@"struct".field_names;
+    if (@sizeOf(R) != @sizeOf(H)) @compileError(@typeName(R) ++ " is not the size of " ++ R.header_name);
+    for (@typeInfo(R).@"struct".field_names) |name| {
+        const at = @offsetOf(R, name);
+        const size = @sizeOf(@FieldType(R, name));
+        const h = for (header) |h| {
+            if (@offsetOf(H, h) <= at and at < @offsetOf(H, h) + @sizeOf(@FieldType(H, h))) break h;
+        } else @compileError(@typeName(R) ++ "." ++ name ++ " lies outside " ++ R.header_name);
+        const h_at = @offsetOf(H, h);
+        const T = @FieldType(H, h);
+        const element = @typeInfo(T) == .array and @sizeOf(@typeInfo(T).array.child) == size and (at - h_at) % size == 0;
+        var end = at;
+        for (header) |n| {
+            if (@offsetOf(H, n) == end and end < at + size) end += @sizeOf(@FieldType(H, n));
+        }
+        const joined = h_at == at and end == at + size;
+        if (!element and !joined) @compileError(@typeName(R) ++ "." ++ name ++ " is not where " ++ R.header_name ++ " holds it");
+    }
+}
+
+/// The rows of table `t`.
 pub fn Rows(comptime t: Table) type {
-    return []align(row_align) const t.Row();
+    return refs.Rows(Row(t));
 }
 
 /// What `Doc.rows` gives for `t`: the rows of a stored table, or of a derived one or an error.
@@ -54,8 +113,8 @@ pub const Doc = opaque {
     /// The document inside a section that holds a whole file, or null when the section holds none.
     /// The caller owns it, as it owns a document `parse` gives, and releases it; it stays valid after
     /// the outer document is released.
-    pub fn open(d: *const Doc, section: u32) ?*Doc {
-        const inner = d.of().openSection(section) orelse return null;
+    pub fn open(d: *const Doc, section: Ref(.section)) ?*Doc {
+        const inner = d.of().openSection(@backingInt(section)) orelse return null;
         inner.retain();
         return from(inner);
     }
@@ -77,13 +136,14 @@ pub const Doc = opaque {
         return d.of().publishedPool();
     }
 
-    pub fn bytes(d: *const Doc, span: Span) []const u8 {
+    /// The bytes of a `TextSpan` or a `BytesSpan` of this document's rows, as the pool holds them.
+    pub fn bytes(d: *const Doc, span: anytype) []const u8 {
+        comptime if (@TypeOf(span) != TextSpan and @TypeOf(span) != BytesSpan) @compileError("Doc.bytes reads a TextSpan or a BytesSpan; a CatalogueSpan is read with catalogueText");
         return d.pool()[span.at..][0..span.len];
     }
 
-    /// A text span of this document's rows in UTF-8. A catalogue row's span is read with
-    /// `catalogueText`, never here.
-    pub fn text(d: *const Doc, span: Span) Error![]const u8 {
+    /// A text of this document's rows in UTF-8.
+    pub fn text(d: *const Doc, span: TextSpan) Error![]const u8 {
         const all = try d.rows(.utf8_text);
         var lo: usize = 0;
         var hi: usize = all.len;
@@ -96,8 +156,9 @@ pub const Doc = opaque {
         return d.bytes(span);
     }
 
-    pub fn find(d: *const Doc, t: Table, key: u64) Error!?u32 {
-        return lazy.find(d.of(), t, key);
+    /// The row of `t` whose key is `key`, or `.none`.
+    pub fn find(d: *const Doc, comptime t: Table, key: u64) Error!Ref(t) {
+        return if (try lazy.find(d.of(), t, key)) |r| .of(r) else .none;
     }
 
     /// The file the stored tables describe, as `lw_emit` writes it. `error.TooLarge` when it would
@@ -132,7 +193,7 @@ pub fn status(e: ParseError) Status {
 
 fn cast(comptime t: Table, r: lazy.Raw) Rows(t) {
     const p = r.ptr orelse return &.{};
-    const many: [*]align(row_align) const t.Row() = @ptrCast(@alignCast(p));
+    const many: [*]align(row_align) const Row(t) = @ptrCast(@alignCast(p));
     return many[0..r.count];
 }
 
@@ -175,12 +236,13 @@ pub fn shortText(v: u32, buf: *[4]u8) []const u8 {
     return buf[skip..];
 }
 
-pub fn catalogueText(span: Span) error{OutOfMemory}![]const u8 {
+pub fn catalogueText(span: CatalogueSpan) error{OutOfMemory}![]const u8 {
     return (try cataloguePool())[span.at..][0..span.len];
 }
 
-pub fn catalogueFind(t: Table, key: u64) error{OutOfMemory}!?u32 {
-    return lazy.catalogueFind(t, key);
+/// The row of catalogue table `t` whose key is `key`, or `.none`.
+pub fn catalogueFind(comptime t: Table, key: u64) error{OutOfMemory}!Ref(t) {
+    return if (try lazy.catalogueFind(t, key)) |r| .of(r) else .none;
 }
 
 pub fn describe(t: Table) *const TableInfo {
@@ -189,38 +251,4 @@ pub fn describe(t: Table) *const TableInfo {
 
 pub fn layerOf(t: Table) Layer {
     return if (t.isStored()) .stored else if (lazy.isCatalogue(t)) .catalogue else .derived;
-}
-
-pub fn Enum(comptime name: []const u8) type {
-    if (comptime std.mem.eql(u8, name, "lw_sentinel")) @compileError("lw_sentinel is not an enumeration: LW_NO_TABLE and LW_NO_FIELD share a value; use none, no_table and no_field");
-    return HeaderEnum(name);
-}
-
-const header_prefix = "LW_";
-
-fn HeaderEnum(comptime name: []const u8) type {
-    comptime {
-        @setEvalBranchQuota(1_000_000);
-        const decls = @typeInfo(c).@"struct".decl_names;
-        const marker = "enum_" ++ name;
-        const at = for (decls, 0..) |d, i| {
-            if (std.mem.eql(u8, d, marker)) break i;
-        } else @compileError(name ++ " is not an enumeration of the header");
-        var first = at;
-        while (first > 0 and std.mem.startsWith(u8, decls[first - 1], header_prefix) and @typeInfo(@TypeOf(@field(c, decls[first - 1]))) == .int) first -= 1;
-        const count = at - first;
-        var names: [count][:0]const u8 = undefined;
-        var values: [count]u32 = undefined;
-        for (decls[first..at], &names, &values) |d, *n, *v| {
-            var lower: [d.len - header_prefix.len:0]u8 = undefined;
-            _ = std.ascii.lowerString(&lower, d[header_prefix.len..]);
-            const final = lower;
-            n.* = &final;
-            const x = @field(c, d);
-            v.* = if (@typeInfo(@TypeOf(x)).int.signedness == .signed) @bitCast(@as(i32, x)) else x;
-        }
-        const final_names = names;
-        const final_values = values;
-        return @Enum(u32, .nonexhaustive, &final_names, &final_values);
-    }
 }

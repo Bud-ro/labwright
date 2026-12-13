@@ -18,7 +18,7 @@ const enum_ring_class = 0x57;
 
 fn heapsFramedToEnd(ctx: *Ctx) void {
     for (ctx.rows(.heap), 0..) |h, i| {
-        if (h.tail.len != 0) ctx.fail(.heap, @intCast(i), "{d} bytes after the last framed record", .{h.tail.len});
+        if (h.tail.len != 0) ctx.fail(.heap, i, "{d} bytes after the last framed record", .{h.tail.len});
     }
 }
 
@@ -28,15 +28,15 @@ fn recordsByShape(ctx: *Ctx) void {
 
 fn recordForms(ctx: *Ctx) void {
     for (ctx.rows(.record)) |r| {
-        var bits: u8 = r.form;
+        var bits: u8 = @bitCast(r.form);
         while (bits != 0) : (bits &= bits - 1) ctx.count(@as(u64, 1) << @intCast(@ctz(bits)), 1);
     }
 }
 
 fn countedLengthWidths(ctx: *Ctx) void {
     for (ctx.rows(.record)) |r| {
-        if (r.shape != c.LW_RECORD_BYTES) continue;
-        const width = law.internal.heap.LengthWidth.written(r.extent, r.form & c.LW_FORM_LONG_LENGTH != 0);
+        if (r.shape != .bytes) continue;
+        const width = law.internal.heap.LengthWidth.written(r.extent, r.form.long_length);
         if (width != .byte) ctx.count(@as(u64, @backingInt(width)) << width_shift | r.id, 1);
     }
 }
@@ -45,11 +45,11 @@ fn itemsByKind(ctx: *Ctx) void {
     for (ctx.rows(.item)) |item| ctx.count(item.kind, 1);
 }
 
-fn uncatalogued(r: law.rows.Record) ?u16 {
-    if (r.shape == c.LW_RECORD_OBJECT) return null;
+fn uncatalogued(r: law.types.Record) ?law.types.IdSpace {
+    if (r.shape == .object) return null;
     const space = law.idSpace(r);
-    if (law.attribute_row[space][r.id] != law.no_row) return null;
-    if (space == c.LW_IDS_LIST and law.attribute_row[c.LW_IDS_TOKEN][r.id] != law.no_row) return null;
+    if (law.attributeRow(space, r.id) != law.no_row) return null;
+    if (space == .list and law.attributeRow(.token, r.id) != law.no_row) return null;
     return space;
 }
 
@@ -63,7 +63,7 @@ fn uncataloguedRecords(ctx: *Ctx) void {
 fn uncataloguedRecordIds(ctx: *Ctx) void {
     _ = ctx.rows(.attribute);
     for (ctx.heapRecords()) |r| {
-        if (uncatalogued(r)) |space| ctx.count(@as(u64, space) << space_shift | r.id, 1);
+        if (uncatalogued(r)) |space| ctx.count(law.tallyKey(space) << space_shift | r.id, 1);
     }
 }
 
@@ -81,7 +81,7 @@ fn signalKinds(ctx: *Ctx, comptime bad: fn (u32) bool, comptime what: []const u8
     _ = ctx.rows(.attribute);
     const records = ctx.rows(.record);
     for (ctx.rows(.object), 0..) |o, i| {
-        if (o.role != c.LW_ROLE_WIRE) continue;
+        if (o.role != .wire) continue;
         var it = law.ownRecords(records, o);
         while (it.next()) |k| {
             if (law.isAttribute(records[k], law.named.last_signal_kind) and bad(records[k].value)) ctx.fail(.record, k, "lastSignalKind 0x{x} of object {d} " ++ what, .{ records[k].value, i });
@@ -110,33 +110,33 @@ fn constValuesOnConstants(ctx: *Ctx) void {
     _ = ctx.rows(.class);
     const records = ctx.rows(.record);
     for (ctx.rows(.object), 0..) |o, i| {
-        if (o.heap != c.LW_HEAP_DIAGRAM) continue;
+        if (o.heap != .diagram) continue;
         var held: u32 = 0;
         var it = law.ownRecords(records, o);
         while (it.next()) |k| {
             if (law.isAttribute(records[k], law.named.const_value)) held += 1;
         }
-        if (held != 0 and o.class_code != law.named.constant_class) ctx.fail(.object, @intCast(i), "a constValue record on class 0x{x}", .{o.class_code});
-        if (held > 1) ctx.fail(.object, @intCast(i), "{d} constValue records", .{held});
+        if (held != 0 and o.class_code != law.named.constant_class) ctx.fail(.object, i, "a constValue record on class 0x{x}", .{o.class_code});
+        if (held > 1) ctx.fail(.object, i, "{d} constValue records", .{held});
     }
 }
 
 fn colourRecordsRgb(ctx: *Ctx) void {
     const attributes = ctx.rows(.attribute);
     for (ctx.heapRecords()) |r| {
-        if (r.shape != c.LW_RECORD_NUMBER) continue;
-        const row = law.attribute_row[c.LW_IDS_ATTRIBUTE][r.id];
-        if (row != law.no_row and attributes[row].value == c.LW_VALUE_COLOR and r.value > rgb_max) ctx.count(@as(u64, r.id) << byte_bits | r.value >> high_byte_shift, 1);
+        if (r.shape != .number) continue;
+        const row = law.attributeRow(.attribute, r.id);
+        if (row != law.no_row and attributes[row].value == .color and r.value > rgb_max) ctx.count(@as(u64, r.id) << byte_bits | r.value >> high_byte_shift, 1);
     }
 }
 
 fn eightByteListEntries(ctx: *Ctx) void {
     const records = ctx.heapRecords();
     for (records, 0..) |r, k| {
-        if (r.shape != c.LW_RECORD_LIST or !(r.id == ring_value_list or (r.id >= std_num_min_list and r.id <= std_num_inc_list))) continue;
-        var it = law.children(law.rows.Record, records, @intCast(k));
+        if (r.shape != .list or !(r.id == ring_value_list or (r.id >= std_num_min_list and r.id <= std_num_inc_list))) continue;
+        var it = law.children(law.types.Record, records, @intCast(k));
         while (it.next()) |j| {
-            if (records[j].shape == c.LW_RECORD_BYTES and records[j].extent != f64_bytes) ctx.fail(.record, j, "a bytes record of {d} bytes in list 0x{x}", .{ records[j].extent, r.id });
+            if (records[j].shape == .bytes and records[j].extent != f64_bytes) ctx.fail(.record, j, "a bytes record of {d} bytes in list 0x{x}", .{ records[j].extent, r.id });
         }
     }
 }
@@ -145,24 +145,24 @@ fn ringValueListsInRings(ctx: *Ctx) void {
     const records = ctx.heapRecords();
     var lists: u32 = 0;
     for (records) |r| {
-        if (r.shape == c.LW_RECORD_LIST and r.id == ring_value_list) lists += 1;
+        if (r.shape == .list and r.id == ring_value_list) lists += 1;
     }
     var owned: u32 = 0;
     for (ctx.rows(.object)) |o| {
         if (o.class_code != enum_ring_class) continue;
         var it = law.ownRecords(records, o);
         while (it.next()) |k| {
-            if (records[k].shape == c.LW_RECORD_LIST and records[k].id == ring_value_list) owned += 1;
+            if (records[k].shape == .list and records[k].id == ring_value_list) owned += 1;
         }
     }
     if (owned != lists) ctx.fail(.record, law.none, "{d} of {d} lists 0x1ea lie in an enum or ring", .{ owned, lists });
 }
 
-fn isBytesAttribute(r: law.rows.Record, id: u32) bool {
-    return r.shape == c.LW_RECORD_BYTES and law.isAttribute(r, id);
+fn isBytesAttribute(r: law.types.Record, id: u32) bool {
+    return r.shape == .bytes and law.isAttribute(r, id);
 }
 
-fn ownedBytesAttributes(ctx: *Ctx, heap: u8, class: u16, id: u32) u32 {
+fn ownedBytesAttributes(ctx: *Ctx, heap: law.types.HeapKind, class: u16, id: u32) u32 {
     const records = ctx.rows(.record);
     var owned: u32 = 0;
     for (ctx.rows(.object)) |o| {
@@ -186,10 +186,10 @@ fn oleCompoundFiles(ctx: *Ctx) void {
         if (!isBytesAttribute(r, ole_compound_file)) continue;
         files += 1;
         const b = ctx.bytes(.{ .at = r.value, .len = r.extent });
-        if (b.len % ole_sector != 0 or !std.mem.startsWith(u8, b, &ole_signature)) ctx.fail(.record, @intCast(k), "{d} bytes that are no compound file", .{r.extent});
+        if (b.len % ole_sector != 0 or !std.mem.startsWith(u8, b, &ole_signature)) ctx.fail(.record, k, "{d} bytes that are no compound file", .{r.extent});
         ctx.count(r.extent, 1);
     }
-    const owned = ownedBytesAttributes(ctx, c.LW_HEAP_PANEL, automation_refnum_class, ole_compound_file);
+    const owned = ownedBytesAttributes(ctx, .panel, automation_refnum_class, ole_compound_file);
     if (owned != files) ctx.fail(.record, law.none, "{d} of {d} records 0x117 lie in a panel object of class 0xaf", .{ owned, files });
 }
 
@@ -219,12 +219,12 @@ fn xcontrolVariants(ctx: *Ctx) void {
         if (!isBytesAttribute(r, xcontrol_variant)) continue;
         variants += 1;
         const count = variantTypeCount(ctx.bytes(.{ .at = r.value, .len = r.extent })) orelse {
-            ctx.fail(.record, @intCast(k), "{d} bytes that do not frame as a variant's types and top-level list", .{r.extent});
+            ctx.fail(.record, k, "{d} bytes that do not frame as a variant's types and top-level list", .{r.extent});
             continue;
         };
         ctx.count(count, 1);
     }
-    const owned = ownedBytesAttributes(ctx, c.LW_HEAP_PANEL, xcontrol_class, xcontrol_variant);
+    const owned = ownedBytesAttributes(ctx, .panel, xcontrol_class, xcontrol_variant);
     if (owned != variants) ctx.fail(.record, law.none, "{d} of {d} records 0x17c lie in a panel object of class 0x102", .{ owned, variants });
 }
 
@@ -243,10 +243,10 @@ fn dotnetTypeNames(ctx: *Ctx) void {
         const text = b.len >= 2 and b[b.len - 1] == 0 and for (b[0 .. b.len - 1]) |ch| {
             if (ch < printable_first or ch > printable_last) break false;
         } else true;
-        if (!text or std.mem.indexOf(u8, b, assembly_version) == null) ctx.fail(.record, @intCast(k), "{d} bytes that are no assembly-qualified type name ended by one zero byte", .{r.extent});
+        if (!text or std.mem.indexOf(u8, b, assembly_version) == null) ctx.fail(.record, k, "{d} bytes that are no assembly-qualified type name ended by one zero byte", .{r.extent});
         ctx.count(dotnet_type_name, 1);
     }
-    const owned = ownedBytesAttributes(ctx, c.LW_HEAP_DIAGRAM, invoke_parameter_class, dotnet_type_name);
+    const owned = ownedBytesAttributes(ctx, .diagram, invoke_parameter_class, dotnet_type_name);
     if (owned != names) ctx.fail(.record, law.none, "{d} of {d} records 0x23a lie in a diagram object of class 0x112", .{ owned, names });
 }
 
@@ -257,7 +257,7 @@ const menu_owner_class = 0x68;
 const menu_root_at = 24;
 const menu_root = "\x00\x00\x00\x08Menu Bar";
 
-fn ownedOpcodes(ctx: *Ctx, heap: u8, class: u16, id: u32) u32 {
+fn ownedOpcodes(ctx: *Ctx, heap: law.types.HeapKind, class: u16, id: u32) u32 {
     const records = ctx.rows(.record);
     var owned: u32 = 0;
     for (ctx.rows(.object)) |o| {
@@ -279,18 +279,18 @@ fn xnodeTextsAndMenus(ctx: *Ctx) void {
             const printable = for (ctx.bytes(.{ .at = r.value, .len = r.extent })) |ch| {
                 if (ch < printable_first or ch > printable_last) break false;
             } else true;
-            if (!printable) ctx.fail(.record, @intCast(k), "{d} bytes that are not printable ASCII", .{r.extent});
+            if (!printable) ctx.fail(.record, k, "{d} bytes that are not printable ASCII", .{r.extent});
             ctx.count(xnode_terminal_text, 1);
         } else if (law.isOpcode(r, menu)) {
             menus += 1;
             const b = ctx.bytes(.{ .at = r.value, .len = r.extent });
-            if (b.len < menu_root_at + menu_root.len or !std.mem.eql(u8, b[menu_root_at..][0..menu_root.len], menu_root)) ctx.fail(.record, @intCast(k), "{d} bytes without the root item at offset 24", .{r.extent});
+            if (b.len < menu_root_at + menu_root.len or !std.mem.eql(u8, b[menu_root_at..][0..menu_root.len], menu_root)) ctx.fail(.record, k, "{d} bytes without the root item at offset 24", .{r.extent});
             ctx.count(menu, 1);
         }
     }
-    const owned_texts = ownedOpcodes(ctx, c.LW_HEAP_DIAGRAM, xnode_terminal_class, xnode_terminal_text);
+    const owned_texts = ownedOpcodes(ctx, .diagram, xnode_terminal_class, xnode_terminal_text);
     if (owned_texts != texts) ctx.fail(.record, law.none, "{d} of {d} records 0x8c lie in a diagram object of class 0x106", .{ owned_texts, texts });
-    const owned_menus = ownedOpcodes(ctx, c.LW_HEAP_PANEL, menu_owner_class, menu);
+    const owned_menus = ownedOpcodes(ctx, .panel, menu_owner_class, menu);
     if (owned_menus != menus) ctx.fail(.record, law.none, "{d} of {d} records 0xfa lie in a panel object of class 0x68", .{ owned_menus, menus });
 }
 
@@ -300,18 +300,18 @@ const graph_class = 0x5e;
 const plot_image_slots = [_]u16{ 0x1f, 0x20, 0x21 };
 
 fn plotImageSlotsHold(ctx: *Ctx, records: law.Rows(.record), entry: u32) bool {
-    var it = law.children(law.rows.Record, records, entry);
+    var it = law.children(law.types.Record, records, entry);
     var n: usize = 0;
     while (it.next()) |k| : (n += 1) {
         const r = records[k];
         if (n >= plot_image_slots.len or r.id != plot_image_slots[n]) return false;
-        const opcode = r.form & c.LW_FORM_OPCODE != 0;
-        if (r.shape == c.LW_RECORD_BYTES and opcode) {
+        const opcode = r.form.opcode;
+        if (r.shape == .bytes and opcode) {
             ctx.count(r.id, 1);
             for (ctx.rows(.object_text)) |t| {
                 if (t.text.len != 0 and t.text.at == r.value) return false;
             }
-        } else if (r.shape != c.LW_RECORD_NUMBER or opcode) return false;
+        } else if (r.shape != .number or opcode) return false;
     }
     return n == plot_image_slots.len;
 }
@@ -320,39 +320,38 @@ fn plotImageLists(ctx: *Ctx) void {
     const records = ctx.heapRecords();
     var lists: u32 = 0;
     for (records, 0..) |r, k| {
-        if (r.shape != c.LW_RECORD_LIST or r.id != plot_image_list) continue;
+        if (r.shape != .list or r.id != plot_image_list) continue;
         lists += 1;
-        var it = law.children(law.rows.Record, records, @intCast(k));
+        var it = law.children(law.types.Record, records, @intCast(k));
         while (it.next()) |e| {
-            if (records[e].shape != c.LW_RECORD_LIST or records[e].id != entry_group or !plotImageSlotsHold(ctx, records, e)) ctx.fail(.record, e, "an entry of list 0x242 that does not hold the slots 0x1f, 0x20 and 0x21", .{});
+            if (records[e].shape != .list or records[e].id != entry_group or !plotImageSlotsHold(ctx, records, e)) ctx.fail(.record, e, "an entry of list 0x242 that does not hold the slots 0x1f, 0x20 and 0x21", .{});
         }
     }
     var owned: u32 = 0;
     for (ctx.rows(.object)) |o| {
-        if (o.heap != c.LW_HEAP_PANEL or o.class_code != graph_class) continue;
+        if (o.heap != .panel or o.class_code != graph_class) continue;
         var it = law.ownRecords(records, o);
         while (it.next()) |k| {
-            if (records[k].shape == c.LW_RECORD_LIST and records[k].id == plot_image_list) owned += 1;
+            if (records[k].shape == .list and records[k].id == plot_image_list) owned += 1;
         }
     }
     if (owned != lists) ctx.fail(.record, law.none, "{d} of {d} lists 0x242 lie in a panel object of class 0x5e", .{ owned, lists });
 }
 
 const four_value_ids = [_]u16{ 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163, 0x164 };
-const oid_forms = c.LW_FORM_BARE_OID | c.LW_FORM_VOID_OID;
 
 fn cHeapStreamsFrame(ctx: *Ctx) void {
     const records = ctx.rows(.record);
     const faults = ctx.rows(.fault);
     for (ctx.rows(.c_heap), 0..) |h, i| {
-        if (h.tail.len != 0) ctx.fail(.c_heap, @intCast(i), "{d} bytes after the last framed record", .{h.tail.len});
+        if (h.tail.len != 0) ctx.fail(.c_heap, i, "{d} bytes after the last framed record", .{h.tail.len});
         for (faults) |f| {
-            if (f.section == h.section and f.reason != @backingInt(law.lw.Enum("lw_fault_reason").fault_c_heap_not_derived)) ctx.fail(.c_heap, @intCast(i), "a fault of reason {d} at {d}", .{ f.reason, f.at });
+            if (f.section == h.section and f.reason != .c_heap_not_derived) ctx.fail(.c_heap, i, "a fault of reason {d} at {d}", .{ f.reason, f.at });
         }
-        for (records[h.records_first..][0..h.records_count], h.records_first..) |r, k| {
-            if (r.form & c.LW_FORM_UNCLOSED != 0) ctx.fail(.record, @intCast(k), "a scope left open", .{});
-            const holds = r.shape == c.LW_RECORD_OBJECT or r.shape == c.LW_RECORD_REFERENCE;
-            if (holds and @popCount(r.form & oid_forms) != 1) ctx.fail(.record, @intCast(k), "an object or reference of form {d}", .{r.form});
+        for (h.records.of(records), @backingInt(h.records.first)..) |r, k| {
+            if (r.form.unclosed) ctx.fail(.record, k, "a scope left open", .{});
+            const holds = r.shape == .object or r.shape == .reference;
+            if (holds and r.form.bare_oid == r.form.void_oid) ctx.fail(.record, k, "an object or reference of form {d}", .{law.tallyKey(r.form)});
         }
     }
 }
@@ -361,12 +360,12 @@ fn cHeapValuesCounted(ctx: *Ctx) void {
     const records = ctx.rows(.record);
     for (ctx.rows(.c_heap), 0..) |h, i| {
         var wanted: u64 = 0;
-        for (records[h.records_first..][0..h.records_count]) |r| {
-            if (r.form & c.LW_FORM_BARE_OID != 0) wanted += 1;
-            const blank = r.shape == c.LW_RECORD_NUMBER and r.extent == 0 and r.form & c.LW_FORM_FLAG_SET == 0;
+        for (h.records.of(records)) |r| {
+            if (r.form.bare_oid) wanted += 1;
+            const blank = r.shape == .number and r.extent == 0 and !r.form.flag_set;
             if (blank and std.mem.indexOfScalar(u16, &four_value_ids, r.id) != null) wanted += 4;
         }
-        if (wanted != h.values_count) ctx.fail(.c_heap, @intCast(i), "{d} values where its records call for {d}", .{ h.values_count, wanted });
+        if (wanted != h.values.count) ctx.fail(.c_heap, i, "{d} values where its records call for {d}", .{ h.values.count, wanted });
     }
 }
 
@@ -374,7 +373,7 @@ fn heapTypeIndicesInRun(ctx: *Ctx) void {
     _ = ctx.rows(.attribute);
     var run: ?u32 = null;
     for (ctx.rows(.heap_types)) |h| {
-        if (h.form == c.LW_HEAP_TYPES_COMPACT) run = h.a;
+        if (h.form == .compact) run = h.a;
     }
     const count = run orelse return;
     const records = ctx.rows(.record);

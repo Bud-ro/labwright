@@ -44,12 +44,12 @@ pub const Tables = struct {
         return .{ .t = .{ .types = doc.get(.type), .words = doc.get(.word), .texts = doc.get(.text), .pool = doc.poolBytes(), .overrides = overrides }, .doc = doc };
     }
 
-    pub fn get(tb: *const Tables, comptime t: Table) []const t.Row() {
+    pub fn get(tb: *const Tables, comptime t: Table) []const rows.Row(t) {
         if (tb.builder) |b| return @field(b, @tagName(t)).items;
         return tb.doc.?.get(t);
     }
 
-    pub fn one(tb: *const Tables, comptime t: Table, row: u32) error{Invalid}!t.Row() {
+    pub fn one(tb: *const Tables, comptime t: Table, row: u32) error{Invalid}!rows.Row(t) {
         const all = tb.get(t);
         return if (row < all.len) all[row] else error.Invalid;
     }
