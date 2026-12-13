@@ -911,6 +911,23 @@ static void utf8_texts(void) {
   free(img.p);
 }
 
+static void empty_tables(void) {
+  static const uint8_t strg[] = {0, 0, 0, 2, 'h', 'i'};
+  section secs[] = {{"STRG", 0, NULL, strg, sizeof strg}};
+  buf img = build((image){secs, 1, NULL, {0, 0, 32}, NULL, 0, 0, 0});
+  lw_doc *d = NULL;
+  EXPECT(lw_parse(img.p, img.len, &d) == LW_OK);
+  for (uint16_t t = 0; t < lw_table_count(); t++) {
+    uint32_t n = LW_NONE;
+    const void *rows = lw_rows(lw_describe(t)->layer == LW_CATALOGUE ? NULL : d, t, &n);
+    EXPECT((rows == NULL) == (n == 0));
+  }
+  uint32_t n = LW_NONE;
+  EXPECT(lw_rows(d, LW_T_UTF8_TEXT, &n) == NULL && n == 0);
+  lw_release(d);
+  free(img.p);
+}
+
 static void bare_tag_store(void) {
   static const uint8_t vers[] = {0x08, 0x60, 0x80, 0, 0, 0, 3, '8', '.', '6', 0};
   static const uint8_t vits[] = {0, 0, 0, 1, 0, 0, 0, 2, 'a', 'b', 0x08, 0x60, 0x80, 0, 0, 0, 0, 1,
@@ -1082,6 +1099,7 @@ int main(void) {
   data_spaces();
   data_space_stops();
   utf8_texts();
+  empty_tables();
   bare_tag_store();
   diagram_tables();
   rowless_arrays();

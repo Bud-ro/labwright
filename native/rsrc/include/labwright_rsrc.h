@@ -84,7 +84,8 @@ LW_API lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc **doc);
 
 /* The rows of one table and how many there are. The pointer stays valid while the caller holds
  * the document. Cast it to the table's row type. With a null document, a catalogue table.
- * A derived table is computed by the first call that asks for it. */
+ * A derived table is computed by the first call that asks for it. A table with no rows is a null
+ * pointer and a count of 0. */
 LW_API const void *lw_rows(const lw_doc *doc, uint16_t table, uint32_t *count);
 
 /* The byte pool that every lw_span of this document points into. With a null document, the pool

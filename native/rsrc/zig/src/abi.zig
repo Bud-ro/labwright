@@ -313,6 +313,7 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
         else => {},
     }
     const block = d.tables[table] orelse return null;
+    if (block.count == 0) return null;
     n = block.count;
     return block.bytes.ptr;
 }
