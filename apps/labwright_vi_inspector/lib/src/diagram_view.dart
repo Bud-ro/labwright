@@ -2351,7 +2351,6 @@ class BdDiagramPainter extends CustomPainter {
     {
       final selector = object.diagramClass == LwDiagramClass.caseSelectorLabel;
       if (selector || object.diagramClass == LwDiagramClass.textLabel) {
-        if (object.labelHidden) return;
         String? text = selector
             ? (object.text.trim().isEmpty ? null : object.text)
             : object.text.trim();

@@ -236,7 +236,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   E(lw_node, kind, LW_U32, 0, LW_NO_TABLE, lw_node_kind, "lw_node_kind") \
   X(lw_node, what, "what", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, "kind", CASES(node_what_cases), "by kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL, LW_T_TERMINAL or LW_T_IMAGE; LW_NONE when none") \
   F(lw_node, variant, LW_U32, 0, LW_NO_TABLE, "by kind: for a primitive, the word that selects which of its forms is drawn, 0 when it has one form; for a border node, lw_border_kind") \
-  F(lw_node, frame, LW_ROW, 0, LW_T_FRAME, "the frame that most closely encloses it") \
+  F(lw_node, frame, LW_ROW, 0, LW_T_FRAME, "the frame that most closely encloses it; for a node with `inside`, it may be a frame of that node's inner diagram") \
   F(lw_node, inside, LW_ROW, 0, LW_T_NODE, "the node whose own inner diagram it is part of, or LW_NONE") \
   R(lw_node, terminals, LW_T_TERMINAL, "its terminals, in the order it holds them") \
   F(lw_node, candidates, LW_U32, 0, LW_NO_TABLE, "sub-VI: how many links of the diagram bear the name the call was matched by") \
@@ -263,8 +263,8 @@ static const lw_case primitive_terminal_id_cases[] = {
   E(lw_terminal, part_flags, LW_U32, 0, LW_NO_TABLE, lw_object_flags, "the objFlags of the part that draws it, 0 when it has none") \
   X(lw_terminal, glyph, "glyph", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "the code of the picture drawn for it (its termBMPs attribute); LW_NONE when none") \
   F(lw_terminal, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the name of the cluster member or parameter it carries, platform code page; empty when none") \
-  N(lw_terminal, attach[0], "attach_x", LW_I32, 0, LW_NO_TABLE, "where a wire meets it, diagram coordinates") \
-  N(lw_terminal, attach[1], "attach_y", LW_I32, 0, LW_NO_TABLE, "where a wire meets it, diagram coordinates") \
+  N(lw_terminal, attach[0], "attach_x", LW_I32, 0, LW_NO_TABLE, "diagram coordinates: the centre of the rect (a shift register's moved 4 toward the inside of its loop), else for a built-in function's terminal the catalogue point on its icon; it need not be where a wire is drawn to") \
+  N(lw_terminal, attach[1], "attach_y", LW_I32, 0, LW_NO_TABLE, "diagram coordinates: as attach_x") \
   N(lw_terminal, rect[0], "left", LW_I32, 0, LW_NO_TABLE, "left edge of the terminal") \
   N(lw_terminal, rect[1], "top", LW_I32, 0, LW_NO_TABLE, "top edge of the terminal") \
   N(lw_terminal, rect[2], "right", LW_I32, 0, LW_NO_TABLE, "right edge of the terminal") \
@@ -1298,11 +1298,11 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_carries_basis, LW_CARRIES_CATALOGUE, "nothing in the file says; from what the library knows of the built-in function that produces it")
     VALUE(lw_node_kind, LW_NODE_OTHER, "")
     VALUE(lw_node_kind, LW_NODE_PRIMITIVE, "a built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when it has one form")
-    VALUE(lw_node_kind, LW_NODE_SUB_VI, "a call of another file. what: row of LW_T_LINK naming it, or LW_NONE")
+    VALUE(lw_node_kind, LW_NODE_SUB_VI, "a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is the one link of the LIbd section that bears the call's label, which ends in .vi or .vim: a link of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM, by a text part, for a class method call, else of kind IUVI by the last part of its name. A static VI reference labelled with the file's own name names no link")
     VALUE(lw_node_kind, LW_NODE_STRUCTURE, "what: row of LW_T_STRUCTURE")
     VALUE(lw_node_kind, LW_NODE_CONSTANT, "what: row of LW_T_CONSTANT")
     VALUE(lw_node_kind, LW_NODE_FOREIGN_CALL, "a call into a shared library: see `text` and `path`")
-    VALUE(lw_node_kind, LW_NODE_PANEL_TERMINAL, "stands for a control of the panel. what: row of LW_T_CONTROL, or LW_NONE")
+    VALUE(lw_node_kind, LW_NODE_PANEL_TERMINAL, "stands for a control of the panel. what: row of LW_T_CONTROL, or LW_NONE. Its object holds no label text: its caption is that control's label")
     VALUE(lw_node_kind, LW_NODE_BORDER, "sits on the border of an in-place element structure and stands for one of its terminals. what: that row of LW_T_TERMINAL, or LW_NONE when it stands for none. variant: lw_border_kind")
     VALUE(lw_node_kind, LW_NODE_XNODE, "an XNode, drawn as an image the file holds for it. what: row of LW_T_IMAGE of that image, or LW_NONE")
     VALUE(lw_direction, LW_DIRECTION_UNKNOWN, "")
@@ -1390,7 +1390,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     BIT(lw_draw_flags, LW_DRAW_LABEL, "a label of a panel")
     VALUE(lw_draw_part, LW_PART_WHOLE, "everything of the object not drawn by another row of it")
     VALUE(lw_draw_part, LW_PART_BACKING, "the filled box behind a label's text")
-    VALUE(lw_draw_part, LW_PART_TEXT, "a label's or caption's text")
+    VALUE(lw_draw_part, LW_PART_TEXT, "a label's or caption's text. A diagram label with no text of its own under a constant (an ancestor with a row of LW_T_CONSTANT) shows the nearest such constant's value")
     VALUE(lw_draw_part, LW_PART_ARROW, "the arrow from a label to what it is attached to")
     VALUE(lw_draw_part, LW_PART_STRIP, "the strip of a case selector, without its text")
     BIT(lw_object_flags, LW_OBJECT_INDICATOR, "a control that shows a value and does not take one")

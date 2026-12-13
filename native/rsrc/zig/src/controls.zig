@@ -252,7 +252,8 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
         if (display == none) {
             var it = c.children(r);
             while (it.next()) |k| {
-                if (c.objects[k].role == @backingInt(@import("heap_catalogue.zig").Role.control)) {
+                const role: @import("heap_catalogue.zig").Role = @fromBackingInt(c.objects[k].role);
+                if (role == .control or (role == .container and c.objects[k].has_bounds != 0)) {
                     display = k;
                     break;
                 }

@@ -477,7 +477,7 @@ fn panelDrawable(c: *const Ctx, r: u32) bool {
     if (b.width() <= 0 or b.width() >= max_extent or b.height() <= 0 or b.height() >= max_extent) return false;
     if (role(c, r) == .root) return false;
     const code = c.code(r);
-    if (code == class.text_label and b.left == 0 and b.bottom == 0) return false;
+    if (code == class.text_label and (c.objects[r].flags & graph.flag.label_hidden != 0 or (b.left == 0 and b.bottom == 0))) return false;
     if (code == class.chrome) return false;
     if (code == class.numeric_display or code == class.control_part or code == class.terminal_cluster or code == class.item_list) return !underControl(c, r);
     return true;
@@ -760,7 +760,8 @@ fn captioned(s: *const State, r: u32) bool {
     const c = s.c;
     const o = c.objects[r];
     return switch (c.code(r)) {
-        class.case_selector_label, class.text_label => true,
+        class.case_selector_label => true,
+        class.text_label => o.flags & graph.flag.label_hidden == 0,
         else => switch (role(c, r)) {
             .structure, .node => false,
             else => o.label.len != 0 or o.short_text != 0 or s.k.constant_of[r] != none,

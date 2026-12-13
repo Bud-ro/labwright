@@ -1151,7 +1151,7 @@ const mode_centred = 0x20;
 const mode_inset = 0x800000;
 const run_start = 3;
 
-test "a panel label carries its mode, flags and font runs; texts go to the object they describe; the panel is drawn back to front" {
+test "a panel label carries its mode, flags and font runs; texts go to the object they describe; a hidden label is not drawn" {
     var bd: H = .{};
     defer bd.deinit();
     try bd.open(class.root, 1);
@@ -1210,14 +1210,12 @@ test "a panel label carries its mode, flags and font runs; texts go to the objec
     try testing.expectEqual(row.of(objects, 100), summary[0].panel);
     try testing.expectEqual(none, summary[0].diagram);
     const ds = rowsOf(rows.Draw, d, .draw);
-    var seen_label = false;
+    var seen_control = false;
     for (ds) |x| {
-        if (x.object != label) continue;
-        seen_label = true;
-        try testing.expect(x.flags & draw.Flags.label != 0);
-        try testing.expectEqual(objects[label].bounds, x.rect);
+        try testing.expect(x.object != label);
+        if (x.object == control) seen_control = true;
     }
-    try testing.expect(seen_label);
+    try testing.expect(seen_control);
 }
 
 test "a diagram is painted with its wires before its nodes, and every class has a key unique within its heap" {

@@ -269,7 +269,44 @@ fn closesAll(ends: *const Ends, tree: *route.Tree, origin: Point) bool {
         if (ends.point[i] == null) continue;
         if (!claim(tree, origin, i, &.{ ends.strip[i], ends.point[i], ends.alt[i] })) return false;
     }
+    adopt(ends, tree, origin);
     return true;
+}
+
+fn holds(r: Rect, p: Point) bool {
+    return p.x >= r.left and p.x <= r.right and p.y >= r.top and p.y <= r.bottom;
+}
+
+fn onlyEndHolding(ends: *const Ends, owned: *const [max_ends]bool, p: Point) usize {
+    var hit: usize = 0;
+    for (1..ends.n) |i| {
+        if (ends.point[i] != null or owned[i]) continue;
+        const r = ends.rect[i] orelse ends.anchor[i] orelse continue;
+        if (!holds(r, p)) continue;
+        if (hit != 0) return 0;
+        hit = i;
+    }
+    return hit;
+}
+
+fn adopt(ends: *const Ends, tree: *route.Tree, origin: Point) void {
+    var owned: [max_ends]bool = @splat(false);
+    for (tree.owner[0..tree.runs]) |o| owned[o] = true;
+    var picks: [route.max_branch_runs + 1]u16 = undefined;
+    var changed = true;
+    while (changed) {
+        changed = false;
+        for (0..tree.runs) |k| {
+            const leaf = tree.leaf(@intCast(k));
+            picks[k] = if (tree.owner[k] != 0) 0 else @intCast(onlyEndHolding(ends, &owned, .{ .x = leaf.x +% origin.x, .y = leaf.y +% origin.y }));
+        }
+        for (0..tree.runs) |k| {
+            if (picks[k] == 0 or std.mem.count(u16, picks[0..tree.runs], &.{picks[k]}) != 1) continue;
+            tree.owner[k] = picks[k];
+            owned[picks[k]] = true;
+            changed = true;
+        }
+    }
 }
 
 pub fn reverseSolved(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) Fidelity {

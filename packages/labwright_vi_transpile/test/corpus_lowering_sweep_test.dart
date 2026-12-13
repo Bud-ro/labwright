@@ -13,7 +13,7 @@ import 'snippets.dart';
 
 const Map<String, String> kSnippetLoweringOutcomes = {
   'ClassChildren': 'wireType',
-  'ClassesInMemory': 'subViCall',
+  'ClassesInMemory': 'primitive',
   'Config_Dump': 'tunnelIndexing',
   'Config_Dump2': 'wireType',
   'Config_Escape': 'primitive',
@@ -84,6 +84,7 @@ const Map<String, int> kCorpusInPlaceElement = {
 };
 
 const Map<String, int> kSnippetPrimReviewList = {
+  'node class 0x8c': 20,
   'Join Numbers (primResID 1171)': 11,
   'node class 0x105': 16,
   'node class 0x6a': 12,
@@ -103,14 +104,14 @@ const ({int signals, int resolved, int unresolved}) kSnippetClusterWires = (
 const Map<String, String> kSnippetThreadedDifferences = <String, String>{};
 
 const Map<String, int> kCorpusLoweringSweep = {
-  'call': 4868,
+  'call': 4724,
   'call.calleeMissing': 539,
   'call.noPane': 111,
-  'call.paneMatched': 3844,
+  'call.paneMatched': 3833,
   'call.paneWidthMismatch': 78,
-  'call.unnamed': 139,
-  'call.via.link': 2937,
-  'call.via.name': 1096,
+  'call.unnamed': 6,
+  'call.via.link': 3047,
+  'call.via.name': 975,
   'call.via.vilib': 157,
   'clus': 135958,
   'clus.epTypeIdx': 163,
@@ -127,20 +128,20 @@ const Map<String, int> kCorpusLoweringSweep = {
   'clus.why.noneNoCluster': 39536,
   'clus.why.noneUntyped': 378,
   'clus.why.typed': 95275,
-  'clusType.pane.agrees.plain.ownPlain': 10683,
-  'clusType.pane.agrees.typedef.ownTypedef': 1996,
+  'clusType.pane.agrees.plain.ownPlain': 9853,
+  'clusType.pane.agrees.typedef.ownTypedef': 1905,
   'clusType.pane.disagrees.plain.ownPlain': 130,
   'clusType.pane.disagrees.plain.ownTypedef': 19,
-  'clusType.pane.disagrees.typedef.ownPlain': 14,
+  'clusType.pane.disagrees.typedef.ownPlain': 13,
   'clusType.pane.disagrees.typedef.ownTypedef': 42,
-  'clusType.pane.none': 13990,
-  'clusType.pane.one': 12884,
-  'clusType.paneAgrees': 12679,
-  'clusType.paneDisagrees': 205,
-  'clusType.paneWouldDecide': 13897,
-  'clusType.paneWouldDecide.plain': 11324,
-  'clusType.paneWouldDecide.typedef': 2573,
-  'clusType.paneWouldNotMap': 93,
+  'clusType.pane.none': 13313,
+  'clusType.pane.one': 11962,
+  'clusType.paneAgrees': 11758,
+  'clusType.paneDisagrees': 204,
+  'clusType.paneWouldDecide': 13221,
+  'clusType.paneWouldDecide.plain': 10773,
+  'clusType.paneWouldDecide.typedef': 2448,
+  'clusType.paneWouldNotMap': 92,
   'decl': 9947,
   'decl.anonymous': 3,
   'decl.cluster': 8347,
@@ -153,9 +154,9 @@ const Map<String, int> kCorpusLoweringSweep = {
   'exceptions.constantValue': 197,
   'exceptions.foreignCall': 114,
   'exceptions.lowered': 796,
-  'exceptions.primitive': 688,
+  'exceptions.primitive': 732,
   'exceptions.structure': 256,
-  'exceptions.subViCall': 325,
+  'exceptions.subViCall': 281,
   'exceptions.tunnelCoercion': 1,
   'exceptions.tunnelIndexing': 6,
   'exceptions.unboundValue': 2,
@@ -193,20 +194,20 @@ const Map<String, int> kCorpusLoweringSweep = {
   'ref.type.dims1': 5752,
   'ref.type.silent': 15274,
   'ref.undecided': 39256,
-  'term.calleeUntyped': 6612,
-  'term.dirAgree': 12948,
-  'term.resolved': 12948,
-  'term.typeAgree': 5906,
-  'term.typeDisagree': 430,
+  'term.calleeUntyped': 6589,
+  'term.dirAgree': 12900,
+  'term.resolved': 12900,
+  'term.typeAgree': 5885,
+  'term.typeDisagree': 426,
   'term.unresolved': 84,
-  'term.wired': 13032,
+  'term.wired': 12984,
   'threaded.caseSelector': 27,
   'threaded.constantValue': 197,
   'threaded.foreignCall': 114,
   'threaded.lowered': 796,
-  'threaded.primitive': 688,
+  'threaded.primitive': 732,
   'threaded.structure': 256,
-  'threaded.subViCall': 325,
+  'threaded.subViCall': 281,
   'threaded.tunnelCoercion': 1,
   'threaded.tunnelIndexing': 6,
   'threaded.unboundValue': 2,
@@ -218,9 +219,9 @@ const Map<String, int> kCorpusLoweringSweep = {
   'wt.cause.member.0x33': 23,
   'wt.cause.member.0x37': 4,
   'wt.cause.member.0xd': 2,
-  'wt.cause.noneNoCluster': 3376,
+  'wt.cause.noneNoCluster': 3378,
   'wt.cause.noneUntyped': 24,
-  'wt.cluster': 3460,
+  'wt.cluster': 3462,
   'wt.code0x0': 7,
   'wt.code0x33': 56,
   'wt.code0x37': 29,
@@ -231,7 +232,7 @@ const Map<String, int> kCorpusLoweringSweep = {
   'wt.code0xc': 2,
   'wt.code0xd': 6,
   'wt.code0xff': 103,
-  'wt.refnum': 617,
+  'wt.refnum': 616,
   'wt.sole.cluster': 1335,
   'wt.sole.code0x33': 4,
   'wt.sole.code0x37': 3,
@@ -244,37 +245,38 @@ const Map<String, int> kCorpusLoweringSweep = {
 };
 
 const Map<String, ({int vis, int nodes, int sole})> kCorpusPrimReviewList = {
-  'node class 0x34': (vis: 823, nodes: 1861, sole: 105),
-  'Close Reference (primResID 8011)': (vis: 781, nodes: 3089, sole: 50),
-  'node class 0xa9': (vis: 698, nodes: 2684, sole: 70),
-  'node class 0xd6': (vis: 415, nodes: 2657, sole: 35),
-  'To More Specific Class (primResID 8016)': (vis: 364, nodes: 859, sole: 75),
-  'Strip Path (primResID 1420)': (vis: 361, nodes: 846, sole: 16),
-  'node class 0xbd': (vis: 318, nodes: 628, sole: 30),
-  'node class 0xb6': (vis: 316, nodes: 760, sole: 21),
-  'Variant To Data (primResID 8003)': (vis: 272, nodes: 530, sole: 26),
-  'Open VI Reference (primResID 8010)': (vis: 254, nodes: 454, sole: 8),
+  'node class 0x8c': (vis: 1386, nodes: 8214, sole: 144),
+  'node class 0x34': (vis: 823, nodes: 1861, sole: 100),
+  'Close Reference (primResID 8011)': (vis: 781, nodes: 3089, sole: 15),
+  'node class 0xa9': (vis: 698, nodes: 2684, sole: 45),
+  'node class 0xd6': (vis: 415, nodes: 2657, sole: 7),
+  'To More Specific Class (primResID 8016)': (vis: 364, nodes: 859, sole: 55),
+  'Strip Path (primResID 1420)': (vis: 361, nodes: 846, sole: 11),
+  'node class 0xbd': (vis: 318, nodes: 628, sole: 28),
+  'node class 0xb6': (vis: 316, nodes: 760, sole: 18),
+  'Variant To Data (primResID 8003)': (vis: 272, nodes: 530, sole: 24),
+  'Open VI Reference (primResID 8010)': (vis: 254, nodes: 454, sole: 5),
   'node class 0x14a': (vis: 225, nodes: 385, sole: 0),
   'node class 0x170': (vis: 225, nodes: 385, sole: 0),
-  'node class 0xeb': (vis: 206, nodes: 234, sole: 8),
+  'node class 0xeb': (vis: 206, nodes: 234, sole: 7),
   'Unregister For Events (primResID 2076)': (vis: 188, nodes: 210, sole: 0),
   'Call Chain (primResID 1999)': (vis: 166, nodes: 167, sole: 80),
   'Search and Replace String (primResID 3914)': (vis: 157, nodes: 267, sole: 18),
   'Get Variant Attribute (primResID 8205)': (vis: 154, nodes: 308, sole: 47),
   'Enqueue Element (primResID 9111)': (vis: 153, nodes: 319, sole: 8),
   'Greater Or Equal? (primResID 1103)': (vis: 152, nodes: 213, sole: 18),
-  'Boolean To (0,1) (primResID 1167)': (vis: 151, nodes: 555, sole: 33),
+  'Boolean To (0,1) (primResID 1167)': (vis: 151, nodes: 555, sole: 30),
 };
 
 const ({int libraries, int entryPoints}) kCorpusForeignCalls = (libraries: 51, entryPoints: 482);
 
 const int kCorpusReviewListFloor = 150;
 
-const ({int identities, int nodes, int vis}) kCorpusPrimTotals = (identities: 240, nodes: 26919, vis: 12355);
+const ({int identities, int nodes, int vis}) kCorpusPrimTotals = (identities: 241, nodes: 35133, vis: 13741);
 
 const int kReviewListFloor = 10;
 
-const ({int identities, int nodes}) kReviewListTotals = (identities: 80, nodes: 275);
+const ({int identities, int nodes}) kReviewListTotals = (identities: 81, nodes: 295);
 
 const ({int vis, int sources}) kEmittedSources = (vis: 796, sources: 540);
 

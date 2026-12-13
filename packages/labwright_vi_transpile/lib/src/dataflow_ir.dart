@@ -619,7 +619,10 @@ class _Builder {
 
   LvLink? _linkOf(int node) {
     final what = doc.nodes.what(node);
-    return what == lwNone ? null : LvLink(doc, what);
+    if (what == lwNone) return null;
+    final link = LvLink(doc, what);
+    final name = _label(doc.nodes.object(node))?.toLowerCase();
+    return link.qualifiedName.lastOrNull?.toLowerCase() == name ? link : null;
   }
 
   /// The cluster type the callee's connector-pane control gives [endpoint], a sub-VI call port.

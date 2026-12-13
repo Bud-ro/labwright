@@ -991,7 +991,7 @@ enum LwNodeKind {
   /// A built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when it has one form.
   primitive(1),
 
-  /// A call of another file. what: row of LW_T_LINK naming it, or LW_NONE.
+  /// A call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is the one link of the LIbd section that bears the call's label, which ends in .vi or .vim: a link of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM, by a text part, for a class method call, else of kind IUVI by the last part of its name. A static VI reference labelled with the file's own name names no link.
   subVi(2),
 
   /// What: row of LW_T_STRUCTURE.
@@ -1003,7 +1003,7 @@ enum LwNodeKind {
   /// A call into a shared library: see `text` and `path`.
   foreignCall(5),
 
-  /// Stands for a control of the panel. what: row of LW_T_CONTROL, or LW_NONE.
+  /// Stands for a control of the panel. what: row of LW_T_CONTROL, or LW_NONE. Its object holds no label text: its caption is that control's label.
   panelTerminal(6),
 
   /// Sits on the border of an in-place element structure and stands for one of its terminals. what: that row of LW_T_TERMINAL, or LW_NONE when it stands for none. variant: lw_border_kind.
@@ -1306,7 +1306,7 @@ enum LwDrawPart {
   /// The filled box behind a label's text.
   backing(1),
 
-  /// A label's or caption's text.
+  /// A label's or caption's text. A diagram label with no text of its own under a constant (an ancestor with a row of LW_T_CONSTANT) shows the nearest such constant's value.
   text(2),
 
   /// The arrow from a label to what it is attached to.
@@ -11294,7 +11294,7 @@ extension type const LwNode._((LwNodeRows, int) _r) {
   /// By kind: for a primitive, the word that selects which of its forms is drawn, 0 when it has one form; for a border node, lw_border_kind.
   int get variant => _r.$1.variant(_r.$2);
 
-  /// The frame that most closely encloses it. Rows of [LwFrameRows].
+  /// The frame that most closely encloses it; for a node with `inside`, it may be a frame of that node's inner diagram. Rows of [LwFrameRows].
   int get frame => _r.$1.frame(_r.$2);
   LwFrame? get frameRow {
     final at = _r.$1.frame(_r.$2);
@@ -11514,10 +11514,10 @@ extension type const LwTerminal._((LwTerminalRows, int) _r) {
   LwSpan get name => _r.$1.name(_r.$2);
   String get nameText => _r.$1.document!.text(_r.$1.name(_r.$2));
 
-  /// Where a wire meets it, diagram coordinates.
+  /// Diagram coordinates: the centre of the rect (a shift register's moved 4 toward the inside of its loop), else for a built-in function's terminal the catalogue point on its icon; it need not be where a wire is drawn to.
   int get attachX => _r.$1.attachX(_r.$2);
 
-  /// Where a wire meets it, diagram coordinates.
+  /// Diagram coordinates: as attach_x.
   int get attachY => _r.$1.attachY(_r.$2);
 
   /// Left edge of the terminal.

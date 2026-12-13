@@ -220,6 +220,93 @@ fn nodeKinds(ctx: *Ctx) void {
     for (ctx.rows(.node)) |d| ctx.count(d.kind, 1);
 }
 
+const class_static_vi_reference = 0x32;
+const class_property_node = 0x8c;
+const class_polymorphic_vi_call = 0xc5;
+const class_strict_static_vi_reference = 0x103;
+const class_method_call = 0x104;
+const class_method_call_alt = 0x124;
+
+fn calleeKind(class: u32, kind: u32) bool {
+    if (kind == law.fourcc("IUVI")) return true;
+    return switch (class) {
+        class_polymorphic_vi_call => kind == law.fourcc("PUPV"),
+        class_strict_static_vi_reference => kind == law.fourcc("SVVI"),
+        class_method_call, class_method_call_alt => kind == law.fourcc("DyOM"),
+        else => false,
+    };
+}
+
+fn bearsName(ctx: *Ctx, link: law.Table.link.Row(), name: []const u8) bool {
+    const texts = ctx.rows(.text);
+    for (ctx.rows(.link_part)[link.parts_first..][0..link.parts_count]) |p| {
+        switch (p.kind) {
+            c.LW_LINK_TEXT => if (std.ascii.eqlIgnoreCase(ctx.bytes(p.bytes), name)) return true,
+            c.LW_LINK_NAME => if (p.extent != 0 and std.ascii.eqlIgnoreCase(ctx.bytes(texts[p.value + p.extent - 1].text), name)) return true,
+            else => {},
+        }
+    }
+    return false;
+}
+
+fn subViCallsLinkTheirKind(ctx: *Ctx) void {
+    const o = ctx.rows(.object);
+    const links = ctx.rows(.link);
+    const own = ctx.bytes(ctx.rows(.summary)[0].name);
+    for (ctx.rows(.node), 0..) |d, i| {
+        const obj = o[d.object];
+        if (obj.heap != c.LW_HEAP_DIAGRAM) continue;
+        if (obj.class_code == class_property_node and d.kind != c.LW_NODE_OTHER) ctx.fail(.node, @intCast(i), "a property node of kind {d}", .{d.kind});
+        if (d.kind != c.LW_NODE_SUB_VI or d.what == law.none) continue;
+        const link = links[d.what];
+        ctx.count(link.kind, 1);
+        const label = std.mem.trim(u8, ctx.bytes(obj.label), &std.ascii.whitespace);
+        if (!calleeKind(obj.class_code, link.kind)) ctx.fail(.node, @intCast(i), "class {x} calls a link of kind {x}", .{ obj.class_code, link.kind });
+        if (!bearsName(ctx, link, label)) ctx.fail(.node, @intCast(i), "its link bears no name {s}", .{label});
+        if ((obj.class_code == class_static_vi_reference or obj.class_code == class_strict_static_vi_reference) and std.ascii.eqlIgnoreCase(label, own)) ctx.fail(.node, @intCast(i), "a static reference to its own file names link {d}", .{d.what});
+    }
+}
+
+fn endHolds(e: law.Table.wire_end.Row(), p: [2]i32) bool {
+    const r = if (e.has & c.LW_WIRE_END_MEETS != 0) e.meets else if (e.has & c.LW_WIRE_END_ANCHOR != 0) e.anchor else return false;
+    return p[0] >= r[0] and p[0] <= r[2] and p[1] >= r[1] and p[1] <= r[3];
+}
+
+fn leafEndsPlaced(ctx: *Ctx) void {
+    const ends = ctx.rows(.wire_end);
+    const segs = ctx.rows(.wire_segment);
+    const gpa = ctx.worker.gpa;
+    var leaves: std.AutoArrayHashMapUnmanaged([2]i32, u32) = .empty;
+    defer leaves.deinit(gpa);
+    for (ctx.rows(.wire)) |w| {
+        if (w.ends_count < 3 or w.segments_count == 0) continue;
+        leaves.clearRetainingCapacity();
+        for (segs[w.segments_first..][0..w.segments_count]) |g| {
+            for ([_][2]i32{ g.from, g.to }) |p| {
+                const entry = leaves.getOrPut(gpa, p) catch law.oom();
+                entry.value_ptr.* = if (entry.found_existing) entry.value_ptr.* + 1 else 1;
+            }
+        }
+        const own = ends[w.ends_first..][0..w.ends_count];
+        for (own) |e| {
+            if (e.segment == law.none) continue;
+            const g = segs[e.segment];
+            if (leaves.getPtr(if (e.segment_point == 0) g.from else g.to)) |n| n.* = 0;
+        }
+        for (own, w.ends_first..) |e, i| {
+            if (e.placed != c.LW_END_NONE) continue;
+            var held: u32 = 0;
+            var shared = false;
+            for (leaves.keys(), leaves.values()) |p, n| {
+                if (n != 1 or !endHolds(e, p)) continue;
+                held += 1;
+                for (own) |o| shared = shared or (o.placed == c.LW_END_NONE and !std.meta.eql(o, e) and endHolds(o, p));
+            }
+            if (held == 1 and !shared) ctx.fail(.wire_end, @intCast(i), "is placed nowhere while one free leaf of its wire lies on it alone", .{});
+        }
+    }
+}
+
 fn structureKinds(ctx: *Ctx) void {
     for (ctx.rows(.structure)) |s| ctx.count(s.kind, 1);
 }
@@ -600,8 +687,8 @@ pub const laws = [_]law.Law{
         .{ .key = "route_stub", .count = 3900 },
     } },
     .{ .name = "wire_end_placements", .statement = "the number of wire ends of each placement equals the pinned table", .needs = &.{.wire_end}, .check = wireEndPlacements, .key = .enumeration, .key_enum = "lw_end_placement", .pins = &.{
-        .{ .key = "end_none", .count = 99522 },
-        .{ .key = "end_route", .count = 726600 },
+        .{ .key = "end_none", .count = 58061 },
+        .{ .key = "end_route", .count = 768061 },
         .{ .key = "end_face", .count = 142096 },
         .{ .key = "end_centre", .count = 32445 },
         .{ .key = "end_closing", .count = 2645 },
@@ -646,10 +733,17 @@ pub const laws = [_]law.Law{
     .{ .name = "case_frames_reachable", .statement = "every frame of a case structure with selector values has values or is the default", .needs = &.{ .structure, .frame }, .check = caseFramesReachable },
     .{ .name = "case_range_counts_stated", .statement = "the selectNRightType of a case structure counts the selector ranges of its frames", .needs = &.{ .structure, .frame, .object, .record, .attribute }, .check = caseRangeCountsStated },
     .{ .name = "node_kinds_link", .statement = "a structure, constant or panel terminal names the row it stands for, a border node names a terminal on a border or, when no terminal lies on it, none, and a control's diagram terminal names it back", .needs = &.{ .node, .structure, .constant, .control, .terminal }, .check = nodeKindsLink },
+    .{ .name = "sub_vi_calls_link_their_kind", .statement = "a call names a link of the kind its class calls, IUVI or, for a polymorphic VI PUPV, for a strict static reference SVVI, for a class method DyOM, that bears its label as the last part of a name or as a text; no static reference to the file itself names a link; no property node is a call; the calls of each link kind equal the pinned table", .needs = &.{ .node, .object, .link, .link_part, .text, .summary }, .check = subViCallsLinkTheirKind, .key = .fourcc, .pins = &.{
+        .{ .key = "DyOM", .count = 2353 },
+        .{ .key = "IUVI", .count = 33967 },
+        .{ .key = "PUPV", .count = 2195 },
+        .{ .key = "SVVI", .count = 161 },
+    } },
+    .{ .name = "leaf_ends_placed", .statement = "an end of a wire of three or more ends is placed when one leaf of its wire that no end is drawn at lies on its terminal box, else its anchor, and on no other unplaced end's", .needs = &.{ .wire, .wire_end, .wire_segment }, .check = leafEndsPlaced },
     .{ .name = "node_kinds", .statement = "the number of nodes of each kind equals the pinned table", .needs = &.{.node}, .check = nodeKinds, .key = .enumeration, .key_enum = "lw_node_kind", .pins = &.{
-        .{ .key = "node_other", .count = 44510 },
+        .{ .key = "node_other", .count = 53662 },
         .{ .key = "node_primitive", .count = 53515 },
-        .{ .key = "node_sub_vi", .count = 52138 },
+        .{ .key = "node_sub_vi", .count = 42986 },
         .{ .key = "node_structure", .count = 29015 },
         .{ .key = "node_constant", .count = 62272 },
         .{ .key = "node_foreign_call", .count = 1233 },

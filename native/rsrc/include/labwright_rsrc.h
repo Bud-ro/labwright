@@ -1628,7 +1628,14 @@ typedef struct lw_object {
   uint8_t heap;           /* lw_heap_kind */
   uint8_t role;           /* lw_class_role of its class, after the rules that promote an unknown class */
   uint32_t flags;         /* its objFlags attribute, 0 when it has none */
-  int32_t bounds[4];      /* left, top, right, bottom in the coordinates of its diagram or panel */
+  int32_t bounds[4];      /* left, top, right, bottom in the coordinates of its diagram or panel: the bounds the
+                             file records for it added to those of its bounded ancestors, a label's to its
+                             owner's and a flat sequence's frame holder's to the sequence's. In a pane, the
+                             numeric, boolean, enum or ring, path and string controls whose nearest bounded
+                             ancestor is the pane are moved together, with what they hold, so that the
+                             least of their tops and the least of their lefts are the pane's; the pane's other
+                             objects are not moved. A pane's origin (attribute 0xd0) and document bounds
+                             (opcode 0x5f) are not applied */
   uint16_t has_bounds;
   uint16_t depth;         /* how many objects enclose it */
   uint8_t carries;        /* key of LW_T_TYPE_CODE: the kind of data it holds or shows */
@@ -1721,11 +1728,17 @@ typedef enum lw_node_kind {
   LW_NODE_OTHER,
   LW_NODE_PRIMITIVE,      /* a built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects
                              which of its forms is drawn, 0 when it has one form */
-  LW_NODE_SUB_VI,         /* a call of another file. what: row of LW_T_LINK naming it, or LW_NONE */
+  LW_NODE_SUB_VI,         /* a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is
+                             the one link of the LIbd section that bears the call's label, which ends in .vi
+                             or .vim: a link of kind PUPV for a polymorphic VI call, SVVI for a strictly
+                             typed static VI reference and DyOM, by a text part, for a class method call,
+                             else of kind IUVI by the last part of its name. A static VI reference labelled
+                             with the file's own name names no link */
   LW_NODE_STRUCTURE,      /* what: row of LW_T_STRUCTURE */
   LW_NODE_CONSTANT,       /* what: row of LW_T_CONSTANT */
   LW_NODE_FOREIGN_CALL,   /* a call into a shared library: see `text` and `path` */
-  LW_NODE_PANEL_TERMINAL, /* stands for a control of the panel. what: row of LW_T_CONTROL, or LW_NONE */
+  LW_NODE_PANEL_TERMINAL, /* stands for a control of the panel. what: row of LW_T_CONTROL, or LW_NONE. Its
+                             object holds no label text: its caption is that control's label */
   LW_NODE_BORDER,         /* sits on the border of an in-place element structure and stands for one of its
                              terminals. what: that row of LW_T_TERMINAL, or LW_NONE when it stands for none.
                              variant: lw_border_kind */
@@ -1739,7 +1752,8 @@ typedef struct lw_node {
   uint32_t kind;            /* lw_node_kind */
   uint32_t what;            /* by kind */
   uint32_t variant;         /* by kind */
-  uint32_t frame;           /* row of LW_T_FRAME that most closely encloses it */
+  uint32_t frame;           /* row of LW_T_FRAME that most closely encloses it; for a node with `inside`, it may
+                               be a frame of that node's inner diagram */
   uint32_t inside;          /* row of LW_T_NODE whose own inner diagram it is part of; LW_NONE for a node of the
                                diagram proper */
   uint32_t terminals_first; /* rows of LW_T_TERMINAL, in the order the node holds them */
@@ -1800,7 +1814,11 @@ typedef struct lw_terminal {
   uint32_t part_flags;      /* the objFlags of the part that draws it, 0 when it has none */
   uint32_t glyph;           /* the code of the picture drawn for it (its termBMPs attribute); LW_NONE when none */
   lw_span name;             /* text: the name of the cluster member or parameter it carries; empty when none */
-  int32_t attach[2];        /* x, y where a wire meets it, in diagram coordinates */
+  int32_t attach[2];        /* x, y in diagram coordinates, when LW_TERMINAL_HAS_ATTACH: the centre of `rect` (a
+                               shift register's moved 4 toward the inside of its loop), else, for a terminal of a
+                               built-in function with no rect, the point LW_T_PRIMITIVE_TERMINAL gives on its icon.
+                               It need not be where a wire is drawn to: that is the drawn end of the wire's
+                               lw_wire_end */
   int32_t rect[4];          /* left, top, right, bottom of the terminal itself */
 } lw_terminal;
 
@@ -1918,6 +1936,8 @@ typedef struct lw_structure {
   uint32_t label_short;     /* that label when the file packs it in a number, as lw_object.short_text; else 0 */
 } lw_structure;
 
+/* A frame's object has no bounds. A frame of a flat sequence lies at the bounds of its object's
+ * parent, the sequence frame that holds it. */
 typedef struct lw_frame {
   uint32_t object;          /* row of LW_T_OBJECT */
   uint32_t structure;       /* row of LW_T_STRUCTURE; LW_NONE for the top frame of a diagram, which every
@@ -2190,7 +2210,9 @@ typedef struct lw_text_run {
 typedef enum lw_draw_part {
   LW_PART_WHOLE,            /* everything of the object not drawn by another row of it */
   LW_PART_BACKING,          /* the filled box behind a label's text */
-  LW_PART_TEXT,             /* a label's or caption's text */
+  LW_PART_TEXT,             /* a label's or caption's text. A diagram label with no text of its own under a
+                               constant (an ancestor with a row of LW_T_CONSTANT) shows the nearest such
+                               constant's value */
   LW_PART_ARROW,            /* the arrow from a label to what it is attached to */
   LW_PART_STRIP             /* the strip of a case selector, without its text */
 } lw_draw_part;

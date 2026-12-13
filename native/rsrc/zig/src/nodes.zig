@@ -56,7 +56,25 @@ const sequence_local = 0x2b;
 const tags = struct {
     const libd = rows.fourcc("LIbd");
     const iuvi = rows.fourcc("IUVI");
+    const pupv = rows.fourcc("PUPV");
+    const svvi = rows.fourcc("SVVI");
+    const dyom = rows.fourcc("DyOM");
 };
+
+const Callee = struct { kind: u32, by_text: bool = false };
+
+fn callees(code: u16) []const Callee {
+    return switch (code) {
+        class.polymorphic_vi_call => &.{ .{ .kind = tags.pupv }, .{ .kind = tags.iuvi } },
+        class.strict_static_vi_reference => &.{ .{ .kind = tags.svvi }, .{ .kind = tags.iuvi } },
+        class.class_method_call, class.class_method_call_alt => &.{ .{ .kind = tags.dyom, .by_text = true }, .{ .kind = tags.iuvi } },
+        else => &.{.{ .kind = tags.iuvi }},
+    };
+}
+
+fn isStaticReference(code: u16) bool {
+    return code == class.static_vi_reference or code == class.strict_static_vi_reference;
+}
 
 const vi_suffixes = [_][]const u8{ ".vi", ".vim" };
 
@@ -78,7 +96,7 @@ pub fn roleOf(code: u16) ?Role {
 
 pub fn isSubViCall(code: u16) bool {
     return switch (code) {
-        class.sub_vi_call, class.static_vi_reference, class.polymorphic_vi_call, class.class_method_call, class.strict_static_vi_reference, class.property_node, class.class_method_call_alt => true,
+        class.sub_vi_call, class.static_vi_reference, class.polymorphic_vi_call, class.class_method_call, class.strict_static_vi_reference, class.class_method_call_alt => true,
         else => false,
     };
 }
@@ -115,8 +133,24 @@ pub fn borderKind(code: u16) ?BorderKind {
     };
 }
 
-pub fn subViMatch(c: *const Ctx, name: []const u8) Match {
+pub fn subViMatch(c: *const Ctx, name: []const u8, code: u16) Match {
     if (!endsWithVi(name)) return .{};
+    if (isStaticReference(code) and std.ascii.eqlIgnoreCase(name, ownName(c))) return .{};
+    for (callees(code)) |callee| {
+        const m = matchIn(c, name, callee);
+        if (m.candidates != 0) return m;
+    }
+    return .{};
+}
+
+fn ownName(c: *const Ctx) []const u8 {
+    for (c.doc.get(.section)) |s| {
+        if (s.name_order == 0) return c.pool[s.name.at..][0..s.name.len];
+    }
+    return "";
+}
+
+fn matchIn(c: *const Ctx, name: []const u8, callee: Callee) Match {
     const doc = c.doc;
     const lists = doc.get(.link_list);
     const sections = doc.get(.section);
@@ -131,17 +165,28 @@ pub fn subViMatch(c: *const Ctx, name: []const u8) Match {
         const l = lists[s.body];
         for (l.links_first..l.links_first + l.links_count) |k| {
             const link = links[k];
-            if (link.kind != tags.iuvi) continue;
-            const link_name = links_file.firstName(parts, link) orelse continue;
-            if (link_name.count == 0) continue;
-            const last = texts[link_name.first + link_name.count - 1].text;
-            if (!std.ascii.eqlIgnoreCase(c.pool[last.at..][0..last.len], name)) continue;
+            if (link.kind != callee.kind) continue;
+            if (!(if (callee.by_text) textPart(c, parts, link, name) else lastName(c, parts, texts, link, name))) continue;
             count += 1;
             if (found == none) found = @intCast(k);
         }
         return .{ .link = if (count == 1) found else none, .candidates = count };
     }
     return .{};
+}
+
+fn lastName(c: *const Ctx, parts: []const rows.LinkPart, texts: []const rows.Text, link: rows.Link, name: []const u8) bool {
+    const link_name = links_file.firstName(parts, link) orelse return false;
+    if (link_name.count == 0) return false;
+    const last = texts[link_name.first + link_name.count - 1].text;
+    return std.ascii.eqlIgnoreCase(c.pool[last.at..][0..last.len], name);
+}
+
+fn textPart(c: *const Ctx, parts: []const rows.LinkPart, link: rows.Link, name: []const u8) bool {
+    for (parts[link.parts_first..][0..link.parts_count]) |p| {
+        if (p.kind == @backingInt(links_file.PartKind.text) and std.ascii.eqlIgnoreCase(c.pool[p.bytes.at..][0..p.bytes.len], name)) return true;
+    }
+    return false;
 }
 
 fn panelIndicator(c: *const Ctx, e: u32) ?bool {
@@ -631,7 +676,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out, k:
             variant = primitiveVariant(what, obj.flags);
         } else if (isSubViCall(code)) {
             kind = .sub_vi;
-            const m = subViMatch(c, c.trimmedLabel(r));
+            const m = subViMatch(c, c.trimmedLabel(r), code);
             what = m.link;
             candidates = m.candidates;
         } else if (code == class.xnode) {
