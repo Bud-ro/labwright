@@ -544,6 +544,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
             const first: u32 = @intCast(list.items.len);
             try list.appendSlice(gpa, b.elements.items[row.elements_first..][0..row.elements_count]);
             row.elements_first = first;
+            if (row.kind == @backingInt(Kind.cluster) and row.object != none) memberObjects(c, row.object, list.items[first..]);
         }
         list.items[i] = row;
     }
@@ -552,6 +553,33 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     const parts_owned = try parts.toOwnedSlice(gpa);
     errdefer gpa.free(parts_owned);
     return .{ .rows = try list.toOwnedSlice(gpa), .constant_of = constant_of, .dims = dims_owned, .parts = parts_owned };
+}
+
+const member_list = 0x55;
+
+fn memberObjects(c: *const Ctx, object: u32, members: []rows.Constant) void {
+    const display = for (object..c.objects[object].end) |d| {
+        if (c.code(@intCast(d)) == class.cluster) break d;
+    } else return;
+    const start = c.objects[display].record;
+    var k = start + 1;
+    while (k < c.records[start].end) : (k += 1) {
+        const rec = c.records[k];
+        if (rec.shape == @backingInt(Shape.object)) {
+            k = rec.end - 1;
+            continue;
+        }
+        if (rec.shape != @backingInt(Shape.list) or rec.id != member_list) continue;
+        var n: usize = 0;
+        for (c.records[k + 1 .. rec.end]) |x| n += @intFromBool(x.shape == @backingInt(Shape.reference));
+        if (n != members.len) return;
+        n = 0;
+        for (c.records[k + 1 .. rec.end]) |x| if (x.shape == @backingInt(Shape.reference)) {
+            members[n].object = c.findNear(@intCast(display), x.value);
+            n += 1;
+        };
+        return;
+    }
 }
 
 fn guess(c: *const Ctx, r: u32, f: Flat, row: *rows.Constant) void {

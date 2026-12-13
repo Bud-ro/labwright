@@ -12467,7 +12467,7 @@ extension type const LwConstant._((LwConstantRows, int) _r) {
   LwConstantRows get rowTable => _r.$1;
   int get rowIndex => _r.$2;
 
-  /// The constant node's object, which has no bounds while exactly one of its children has; LW_NONE for an element of an array. Rows of [LwObjectRows].
+  /// The constant node's object, which has no bounds while exactly one of its children has; for the k-th member of a cluster with an object, the object that the k-th reference of the member list (0x55) of its first cluster display (class 0x53) names; LW_NONE for an element of an array and for a member of a cluster that has no object. Rows of [LwObjectRows].
   int get object => _r.$1.object(_r.$2);
   LwObject? get objectRow {
     final at = _r.$1.object(_r.$2);

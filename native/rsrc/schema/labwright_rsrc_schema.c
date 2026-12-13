@@ -404,7 +404,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_case_range, order, LW_U32, 0, LW_NO_TABLE, "its place in the structure's list of ranges as the file holds it")
 
 #define constant_FIELDS(F, N, R, E, P, X) \
-  P(lw_constant, object, 0, "the constant node's object, which has no bounds while exactly one of its children has; LW_NONE for an element of an array") \
+  P(lw_constant, object, 0, "the constant node's object, which has no bounds while exactly one of its children has; for the k-th member of a cluster with an object, the object that the k-th reference of the member list (0x55) of its first cluster display (class 0x53) names; LW_NONE for an element of an array and for a member of a cluster that has no object") \
   P(lw_constant, type, 0, "its type, or LW_NONE") \
   E(lw_constant, kind, LW_U8, 0, LW_NO_TABLE, "lw_constant_kind") \
   F(lw_constant, by_type, LW_BOOL, 0, LW_NO_TABLE, "1 when read by its type, 0 when the reading is a guess") \

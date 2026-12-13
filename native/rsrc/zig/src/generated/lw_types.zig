@@ -3246,7 +3246,7 @@ pub const CaseRange = extern struct {
 };
 
 pub const Constant = extern struct {
-    /// the constant node's object, which has no bounds while exactly one of its children has; LW_NONE for an element of an array
+    /// the constant node's object, which has no bounds while exactly one of its children has; for the k-th member of a cluster with an object, the object that the k-th reference of the member list (0x55) of its first cluster display (class 0x53) names; LW_NONE for an element of an array and for a member of a cluster that has no object
     object: ObjectRow,
     /// its type, or LW_NONE
     type: TypeRow,

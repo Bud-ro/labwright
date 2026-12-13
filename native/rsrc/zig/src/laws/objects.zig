@@ -261,7 +261,13 @@ fn recordsAscendByHeap(ctx: *Ctx) void {
 
 fn constantObjectsUnbounded(ctx: *Ctx) void {
     const objects = ctx.rows(.object);
-    for (ctx.rows(.constant), 0..) |k, i| {
+    const constants = ctx.rows(.constant);
+    const member = ctx.worker.gpa.alloc(bool, constants.len) catch law.oom();
+    defer ctx.worker.gpa.free(member);
+    @memset(member, false);
+    for (constants) |k| @memset(member[law.num(k.elements.first)..][0..k.elements.count], true);
+    for (constants, member, 0..) |k, nested, i| {
+        if (nested) continue;
         const o = k.object.index() orelse continue;
         var bounded: u32 = 0;
         var ch = o + 1;
@@ -278,7 +284,7 @@ fn unversionedSummariesHaveNoMajor(ctx: *Ctx) void {
 
 pub const laws = [_]law.Law{
     .{ .name = "records_ascend_by_heap", .statement = "the objects of one heap ascend by the record that opens them", .needs = &.{.object}, .check = recordsAscendByHeap },
-    .{ .name = "constant_objects_unbounded", .statement = "the object of a constant has no bounds, and exactly one of its children has", .needs = &.{ .object, .constant }, .check = constantObjectsUnbounded },
+    .{ .name = "constant_objects_unbounded", .statement = "the object of a constant that is no element of another has no bounds, and exactly one of its children has", .needs = &.{ .object, .constant }, .check = constantObjectsUnbounded },
     .{ .name = "unversioned_summaries_have_no_major", .statement = "a summary with no version has major 0", .needs = &.{.summary}, .check = unversionedSummariesHaveNoMajor },
     .{ .name = "nodes_name_their_diagram", .statement = "the diagram a node names is the root object that holds it", .needs = &.{ .node, .object }, .check = nodesNameTheirDiagram },
     .{ .name = "classes_catalogued", .statement = "every object class that occurs is catalogued for its heap; the uncatalogued ones equal the pinned table", .needs = &.{ .object, .class }, .check = classesCatalogued, .key = .hex, .pins = &.{

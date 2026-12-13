@@ -2140,7 +2140,10 @@ typedef enum lw_constant_kind : uint8_t {
 
 typedef struct lw_constant {
   lw_object_row object;     /* the constant node's object, which has no bounds, while exactly one of its children
-                               has; LW_NONE for an element of an array */
+                               has; for the k-th member of a cluster with an object, the object that the k-th
+                               reference of the member list (0x55) of its first cluster display (class 0x53)
+                               names; LW_NONE for an element of an array and for a member of a cluster that has
+                               no object */
   lw_type_row type;         /* LW_NONE when read without a type */
   lw_constant_kind kind;
   uint8_t by_type;          /* 1 when read by its type; 0 when its type was missing and the reading is a guess */

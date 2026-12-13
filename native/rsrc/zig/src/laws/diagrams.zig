@@ -516,6 +516,7 @@ fn constantElementsOwned(ctx: *Ctx) void {
     const words = ctx.rows(.derived_word);
     const views = ctx.rows(.type_view);
     const members = ctx.rows(.type_member);
+    const objects = ctx.rows(.object);
     for (k, 0..) |x, i| {
         const at: u32 = @intCast(i);
         switch (x.kind) {
@@ -543,6 +544,9 @@ fn constantElementsOwned(ctx: *Ctx) void {
                 }
                 for (x.elements.of(k), v.members.of(members), 0..) |e, m, j| {
                     if (e.type != m.type) ctx.fail(.constant, x.elements.nth(j), "member {d} of {d} of type {d}, not {d}", .{ j, i, e.type, m.type });
+                    if (e.object == .none) continue;
+                    if (x.object == .none or e.object.at(objects).type != e.type) ctx.fail(.constant, x.elements.nth(j), "member {d} of {d} stands for object {d}, of type {d}", .{ j, i, e.object, e.object.at(objects).type });
+                    ctx.count(1, 1);
                 }
             },
             else => {
@@ -551,7 +555,7 @@ fn constantElementsOwned(ctx: *Ctx) void {
             },
         }
         for (x.elements.of(k), 0..) |e, j| {
-            if (e.object != .none) ctx.fail(.constant, x.elements.nth(j), "an element of {d} with object {d}", .{ i, e.object });
+            if (e.object != .none and x.kind != .cluster) ctx.fail(.constant, x.elements.nth(j), "an element of {d} with object {d}", .{ i, e.object });
             if (!e.by_type.set) ctx.fail(.constant, x.elements.nth(j), "an element of {d} not read by its type", .{i});
         }
     }
@@ -993,7 +997,9 @@ pub const laws = [_]law.Law{
         .{ .key = "0x0", .count = 1432 },
     } },
     .{ .name = "constant_booleans_binary", .statement = "every boolean constant is 0 or 1", .needs = &.{.constant}, .check = constantBooleansBinary },
-    .{ .name = "constant_elements_owned", .statement = "only an array or a cluster constant has elements: an array as many as the product of its dimensions, its element count, but none when that exceeds LW_CONSTANT_ELEMENT_ROWS_MAX and its element type is a number or a boolean, each of its element type; a cluster no dimensions and one per member of its type's view, each of that member's type; they stand for no object and are read by their types", .needs = &.{ .constant, .derived_word }, .reads = &.{ .type, .type_view, .type_member }, .check = constantElementsOwned },
+    .{ .name = "constant_elements_owned", .statement = "only an array or a cluster constant has elements: an array as many as the product of its dimensions, its element count, but none when that exceeds LW_CONSTANT_ELEMENT_ROWS_MAX and its element type is a number or a boolean, each of its element type; a cluster no dimensions and one per member of its type's view, each of that member's type; they are read by their types, and an array's elements and the members of a cluster with no object stand for no object, while a member that stands for one is of that object's type; the members that do equal the pinned count", .needs = &.{ .constant, .derived_word }, .reads = &.{ .type, .type_view, .type_member, .object }, .check = constantElementsOwned, .pins = &.{
+        .{ .key = "1", .count = 16289 },
+    } },
     .{ .name = "array_elements_in_raw", .statement = "an array constant given no rows for its elements holds them in its raw bytes after its dimensions, its element count times its element size; how many there are, by element type code, equals the pinned table", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = arrayElementsInRaw, .key = .hex, .pins = &.{
         .{ .key = "0x5", .count = 38 },
         .{ .key = "0xa", .count = 18 },
