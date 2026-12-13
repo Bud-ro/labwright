@@ -69,10 +69,10 @@ const Pass = struct {
         }
         const doc = parsed catch return;
         defer doc.release();
-        pass.document(w, doc, path, at, 0);
+        pass.document(w, doc, bytes, path, at, 0);
     }
 
-    fn document(pass: *Pass, w: *Worker, doc: *const Doc, path: []const u8, at: u32, depth: u32) void {
+    fn document(pass: *Pass, w: *Worker, doc: *const Doc, input: ?[]const u8, path: []const u8, at: u32, depth: u32) void {
         w.queried = @splat(false);
         w.documents += 1;
         if (depth > 0) w.nested += 1;
@@ -80,7 +80,7 @@ const Pass = struct {
             if (!pass.selected[i]) continue;
             const check = l.check orelse continue;
             const s = &w.states[i];
-            var ctx: law.Ctx = .{ .doc = doc, .path = path, .file = at, .law = l, .state = s, .worker = w };
+            var ctx: law.Ctx = .{ .doc = doc, .input = input, .path = path, .file = at, .law = l, .state = s, .worker = w };
             const t0 = w.now();
             const tables0 = w.spent_on_tables;
             inline for (comptime std.enums.values(Table)) |t| {
@@ -101,7 +101,7 @@ const Pass = struct {
             const tag = law.fourccText(section.tag);
             const sub = std.fmt.allocPrint(w.gpa, "{s}#{s}:{d}", .{ path, &tag, section.id }) catch law.oom();
             defer w.gpa.free(sub);
-            pass.document(w, inner, sub, at, depth + 1);
+            pass.document(w, inner, null, sub, at, depth + 1);
         }
     }
 };

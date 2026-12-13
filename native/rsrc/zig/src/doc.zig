@@ -152,6 +152,7 @@ pub const Doc = struct {
     ctx_once: Once = .{},
     ctx: ?*graph.Ctx = null,
     ctx_users: std.atomic.Value(u32) = .init(0),
+    stored_len: []const u32 = &.{},
 
     pub fn retain(doc: *Doc) void {
         _ = doc.refs.fetchAdd(1, .monotonic);
@@ -164,6 +165,7 @@ pub const Doc = struct {
         if (doc.text_pool) |pool| pool.release();
         if (doc.inners) |inners| inners.release();
         if (doc.ctx) |c| graph.destroy(c);
+        gpa.free(doc.stored_len);
         gpa.destroy(doc);
     }
 
@@ -270,6 +272,7 @@ pub const Builder = struct {
     directory_entry: std.ArrayList(rows.DirectoryEntry) = .empty,
     pool: std.ArrayList(u8) = .empty,
     inners: std.ArrayList(*Doc) = .empty,
+    stored_len: std.ArrayList(u32) = .empty,
     overrides: Overrides = .empty,
 
     pub const filled = [_]Table{ .file, .section, .@"opaque", .deviation, .heap, .record, .item, .fault, .word, .text, .type_pool, .type, .type_map, .type_map_entry, .heap_types, .data_space, .data_slot, .link_list, .link, .link_part, .text_block, .number_block, .number_record, .digest, .version, .save_record, .history, .font_table, .font, .type_ref, .icon, .image, .picture, .picture_chunk, .code, .code_region, .code_import, .code_fixup, .tag_store, .tag_entry, .variant, .icon_edit, .icon_layer, .print, .metafile, .metafile_record, .text_record, .c_heap, .directory, .directory_entry };
@@ -294,6 +297,7 @@ pub const Builder = struct {
         b.pool.deinit(gpa);
         for (b.inners.items) |d| d.release();
         b.inners.deinit(gpa);
+        b.stored_len.deinit(gpa);
     }
 
     pub fn bytes(b: *Builder, data: []const u8) error{ OutOfMemory, TooLarge }!Span {
@@ -326,6 +330,7 @@ pub const Builder = struct {
             }
         }
         if (b.pool.items.len != 0) doc.pool = try Pool.create(try b.pool.toOwnedSlice(gpa));
+        doc.stored_len = try b.stored_len.toOwnedSlice(gpa);
         if (b.inners.items.len != 0) {
             const inners = try gpa.create(Inners);
             inners.* = .{ .refs = .init(1), .docs = b.inners.toOwnedSlice(gpa) catch |e| {

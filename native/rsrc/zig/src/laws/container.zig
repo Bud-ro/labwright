@@ -81,6 +81,41 @@ fn faultsByReason(ctx: *Ctx) void {
     for (ctx.rows(.fault)) |f| ctx.count(f.reason, 1);
 }
 
+fn storedBytesReproduce(ctx: *Ctx) void {
+    const input = ctx.input orelse return;
+    const doc = ctx.doc.?;
+    const gpa = ctx.worker.gpa;
+    const image = doc.emit(gpa, .inflated) catch law.oom();
+    defer gpa.free(image);
+    const sections = ctx.rows(.section);
+    var inflater: law.internal.envelope.Inflater = .{};
+    defer inflater.deinit();
+    for (ctx.rows(.extent)) |e| {
+        if (e.table != .section or e.field != law.lw.no_field) continue;
+        const s = sections[e.row];
+        const cov = ctx.rows(.coverage)[e.row];
+        const body = image[e.at + 4 ..][0 .. e.len - 4];
+        if (cov.stored_at < 4 or @as(u64, cov.stored_at) + cov.stored_len > input.len or std.mem.readInt(u32, input[cov.stored_at - 4 ..][0..4], .big) != cov.stored_len) {
+            ctx.fail(.coverage, e.row, "stored at {d}+{d}, which the input does not frame", .{ cov.stored_at, cov.stored_len });
+            continue;
+        }
+        const stored = input[cov.stored_at..][0..cov.stored_len];
+        const same = if (s.compressed != 0) blk: {
+            if (stored.len < 4 or std.mem.readInt(u32, stored[0..4], .big) != body.len) break :blk false;
+            const out = gpa.alloc(u8, body.len) catch law.oom();
+            defer gpa.free(out);
+            break :blk (inflater.inflate(stored, out) catch law.oom()) and std.mem.eql(u8, out, body);
+        } else if (s.body_table == .file) blk: {
+            const inner = law.lw.parse(stored) catch break :blk false;
+            defer inner.release();
+            const again = inner.emit(gpa, .inflated) catch law.oom();
+            defer gpa.free(again);
+            break :blk std.mem.eql(u8, again, body);
+        } else std.mem.eql(u8, stored, body);
+        if (!same) ctx.fail(.coverage, e.row, "the stored bytes at {d}+{d} do not give the body", .{ cov.stored_at, cov.stored_len });
+    }
+}
+
 fn catalogued(tag: u32) law.Table {
     const r = law.lw.catalogueFind(.tag, tag) catch law.oom();
     return if (r.index()) |i| law.catalogue(.tag)[i].body_table else .@"opaque";
@@ -229,6 +264,7 @@ pub const laws = [_]law.Law{
     .{ .name = "extents_place_rows", .statement = "every stored row has an extent; a field extent names a table whose fields are placed, and one of a field of bytes holds exactly those bytes of the inflated emission", .needs = &.{ .extent, .file }, .reads_layer = .stored, .check = extentsPlaceRows },
     .{ .name = "section_ids_ascend", .statement = "the sections of one tag are listed with their ids ascending", .needs = &.{.section}, .check = sectionIdsAscend },
     .{ .name = "heap_sections_are_heaps", .statement = "every BDHb and FPHb section is read as a heap", .needs = &.{.section}, .check = heapSectionsAreHeaps },
+    .{ .name = "stored_bytes_reproduce", .statement = "for every section of a document lw_parse gave, the input bytes at its stored_at, after a length word that says stored_len, are its body, or, compressed, its inflated length and a zlib stream of it, or, holding a file, that file", .needs = &.{ .section, .coverage, .extent }, .check = storedBytesReproduce },
     .{ .name = "sections_as_catalogued", .statement = "a section is held in the table its tag's row of LW_T_TAG names, or as opaque; the sections of each tag held otherwise equal the pinned table", .needs = &.{.section}, .reads = &.{.tag}, .check = sectionsAsCatalogued, .key = .fourcc, .pins = &.{
         .{ .key = "STR ", .count = 54 },
         .{ .key = "VINS", .count = 340 },

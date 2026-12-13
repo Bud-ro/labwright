@@ -1876,7 +1876,7 @@ enum LwTable {
   paneSlots(LwLayer.derived, 8),
   summaries(LwLayer.derived, 48),
   utf8Texts(LwLayer.derived, 16),
-  coverages(LwLayer.derived, 12),
+  coverages(LwLayer.derived, 20),
   objectTexts(LwLayer.derived, 16),
   labels(LwLayer.derived, 24),
   textRuns(LwLayer.derived, 8),
@@ -13048,22 +13048,26 @@ final class LwCoverageRows extends LwRows {
   LwCoverageRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 12;
+  static const int rowSize = 20;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.coverages;
   @override
-  List<String> get fieldNames => const ['section', 'bytes', 'undecoded'];
+  List<String> get fieldNames => const ['section', 'bytes', 'undecoded', 'stored_at', 'stored_len'];
   LwCoverage operator [](int i) => LwCoverage._((this, i));
-  int section(int i) => _u32[i * 3];
-  int bytes(int i) => _u32[i * 3 + 1];
-  int undecoded(int i) => _u32[i * 3 + 2];
+  int section(int i) => _u32[i * 5];
+  int bytes(int i) => _u32[i * 5 + 1];
+  int undecoded(int i) => _u32[i * 5 + 2];
+  int storedAt(int i) => _u32[i * 5 + 3];
+  int storedLen(int i) => _u32[i * 5 + 4];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => section(i),
     1 => bytes(i),
     2 => undecoded(i),
-    _ => throw RangeError.range(f, 0, 2, 'f'),
+    3 => storedAt(i),
+    4 => storedLen(i),
+    _ => throw RangeError.range(f, 0, 4, 'f'),
   };
 }
 
@@ -13084,6 +13088,12 @@ extension type const LwCoverage._((LwCoverageRows, int) _r) {
 
   /// How many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER. For a section that holds a file, the sum of the inner document's rows, at most `bytes`.
   int get undecoded => _r.$1.undecoded(_r.$2);
+
+  /// Where its stored bytes start in the bytes lw_parse was given, after the length word; 0 for a document an edit made.
+  int get storedAt => _r.$1.storedAt(_r.$2);
+
+  /// How many stored bytes it has; 0 for a document an edit made.
+  int get storedLen => _r.$1.storedLen(_r.$2);
 }
 
 /// The texts objects carry besides their label.

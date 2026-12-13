@@ -385,7 +385,10 @@ pub fn extents(doc: *const Doc) Error![]rows.Extent {
         const body = pos + word;
         switch (Table.of(s.body_table) orelse .fault) {
             .heap => try heapExtents(doc, s.body, body, heap_length[s.body], &list, &scopes),
-            .@"opaque" => try extent(&list, .@"opaque", s.body, body, len),
+            .@"opaque" => {
+                try extent(&list, .@"opaque", s.body, body, len);
+                if (len != 0) try fieldExtent(&list, .@"opaque", s.body, "bytes", body, len);
+            },
             .file => {},
             else => if (typed.isTyped(s.body_table)) {
                 var out: typed.Out = .{ .marks = &list, .base = @intCast(body) };
@@ -406,8 +409,14 @@ pub fn extents(doc: *const Doc) Error![]rows.Extent {
     if (dev_rows[Rule.header_copy.id()] != rows.none) try extent(&list, .deviation, dev_rows[Rule.header_copy.id()], info, parse.header_len);
     if (dev_rows[Rule.reserved_words.id()] != rows.none) try extent(&list, .deviation, dev_rows[Rule.reserved_words.id()], info + parse.info.reserved, rules.reserved_len);
     const descriptors_at: u64 = info + info_head + @as(u64, p.blocks) * parse.block_entry.size;
-    for (0..sections.len) |i| {
+    const names_at = descriptors_at + sections.len * parse.descriptor.size;
+    var block: u64 = 0;
+    for (sections, 0..) |s, i| {
+        if (i != 0 and sections[i - 1].tag != s.tag) block += 1;
         const d = descriptors_at + i * parse.descriptor.size;
+        try fieldExtent(&list, .section, @intCast(i), "tag", info + info_head + block * parse.block_entry.size + parse.block_entry.tag, word);
+        try fieldExtent(&list, .section, @intCast(i), "id", d + parse.descriptor.id, word);
+        if (s.name.len != 0) try fieldExtent(&list, .section, @intCast(i), "name", names_at + p.name_offsets[i] + 1, s.name.len);
         if (word8[i] != rows.none) try extent(&list, .deviation, word8[i], d + parse.descriptor.word8, word);
         if (word16[i] != rows.none) try extent(&list, .deviation, word16[i], d + parse.descriptor.word16, word);
     }
@@ -422,6 +431,7 @@ fn heapExtents(doc: *const Doc, row: u32, body: u64, length_dev: u32, list: *Ext
     const items = doc.get(.item);
     const len = heap.bodyLen(records, items, h.tail.len);
     try extent(list, .heap, row, body, len);
+    if (h.tail.len != 0) try fieldExtent(list, .heap, row, "tail", body + len - h.tail.len, h.tail.len);
     if (length_dev != rows.none) try extent(list, .deviation, length_dev, body, heap.length_word);
     try heap.recordExtents(list, records, h.records_first, items, body + heap.length_word, scopes);
 }

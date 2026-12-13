@@ -65,7 +65,12 @@ pub fn isTyped(body_table: u16) bool {
 pub fn encode(tb: *const Tables, body_table: u16, row: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
     const at = out.at();
     try encodeBody(tb, body_table, row, out);
-    try out.mark(Table.of(body_table).?, row, at);
+    const t = Table.of(body_table).?;
+    switch (t) {
+        inline .heap_types, .data_space, .link_list, .picture => |k| try out.markField(k, row, "rest", out.at() - (try tb.one(k, row)).rest.len),
+        else => {},
+    }
+    try out.mark(t, row, at);
 }
 
 fn encodeBody(tb: *const Tables, body_table: u16, row: u32, out: *Out) error{ OutOfMemory, Invalid }!void {

@@ -86,6 +86,7 @@ pub const Worker = struct {
 
 pub const Ctx = struct {
     doc: ?*const Doc,
+    input: ?[]const u8 = null,
     path: []const u8,
     file: u32,
     law: *const Law,

@@ -4,6 +4,8 @@ const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
 const encoding = @import("encoding.zig");
 const heap_catalogue = @import("heap_catalogue.zig");
+const parse = @import("parse.zig");
+const rules = @import("rules.zig");
 const Doc = doc_file.Doc;
 const Span = rows.Span;
 const Table = rows.Table;
@@ -197,5 +199,30 @@ pub fn coverage(doc: *const Doc, lengths: []const u32, comptime inner: fn (*cons
         const records = if (s.body_table == Table.heap.id()) unreadPayloads(doc, s.body) else 0;
         o.* = .{ .section = @intCast(r), .bytes = len, .undecoded = @intCast(@min(stored + records, len)) };
     }
+    if (doc.stored_len.len == sections.len) try storedPlaces(doc, out);
     return out;
+}
+
+fn storedPlaces(doc: *const Doc, out: []rows.Coverage) error{OutOfMemory}!void {
+    const sections = doc.get(.section);
+    const gaps = try gpa.alloc(?u32, sections.len);
+    defer gpa.free(gaps);
+    @memset(gaps, null);
+    const order = try gpa.alloc(u32, sections.len);
+    defer gpa.free(order);
+    var pos: u32 = parse.data_offset;
+    for (doc.get(.deviation)) |d| switch (rules.Rule.of(d.rule) orelse continue) {
+        .section_gap => gaps[d.row] = d.bytes.len,
+        .data_lead => pos += d.bytes.len,
+        else => {},
+    };
+    for (sections, 0..) |s, r| order[s.data_order] = @intCast(r);
+    const image_at = doc.get(.file)[0].image_at;
+    for (order) |r| {
+        pos += parse.word;
+        out[r].stored_at = image_at + pos;
+        out[r].stored_len = doc.stored_len[r];
+        pos += doc.stored_len[r];
+        pos += gaps[r] orelse @intCast(parse.padLen(pos));
+    }
 }

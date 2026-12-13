@@ -1795,7 +1795,10 @@ typedef struct lw_reference {
  *
  * A field extent covers the field's own bytes and nothing else: a text without the length before
  * it, the bytes of an LW_RECORD_BYTES record (its `value` field) without the record's head. A
- * field that has no bytes of its own, or none at all, has no extent. Only the tables whose
+ * field that has no bytes of its own, or none at all, has no extent. A field extent lies inside its
+ * row's extent, but for the fields of LW_T_SECTION, which lie in the info area: its tag in the
+ * entry of its block, which the block's sections share, its id in its descriptor and its name in
+ * the name table. Only the tables whose
  * lw_table_info.placed_fields is 1 have field extents, and not for every field; in a table whose
  * placed_fields is 0, a row's extent is where its fields lie, together. Extents of the same range
  * are in the order of their tables, then of their rows, which says nothing of which row holds which.
@@ -2284,6 +2287,12 @@ typedef struct lw_coverage {
                                LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER. For
                                a section that holds a file, the sum of the inner document's rows, at most
                                `bytes` */
+  uint32_t stored_at;       /* where its stored bytes start in the bytes lw_parse was given (counting
+                               lw_file.image_at; for a document lw_open gives, in its section's inflated
+                               body), after the section's length word; 0 for a document an edit made */
+  uint32_t stored_len;      /* how many stored bytes it has, as lw_extent says: its body, or for a compressed
+                               section the inflated length word and the zlib stream; 0 for a document an
+                               edit made */
 } lw_coverage;
 
 typedef enum lw_object_text_kind : uint32_t {

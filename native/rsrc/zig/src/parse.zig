@@ -161,6 +161,7 @@ fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: rows.Wrappe
             const stored_len = be32(image, @intCast(pos));
             if (pos + word + stored_len > info_offset) return error.Damaged;
             descs[row] = .{ .row = row, .sec_rel = sec_rel, .stored_at = @intCast(pos + word), .stored_len = stored_len, .name_offset = be32(d, descriptor.name_offset) };
+            try b.stored_len.append(gpa, stored_len);
             b.section.appendAssumeCapacity(.{ .tag = tags[block], .id = @bitCast(be32(d, descriptor.id)), .name = .empty, .data_order = 0, .name_order = rows.none, .compressed = 0, .body_table = 0, .body = 0 });
             if (be32(d, descriptor.word8) != 0) try b.deviate(.descriptor_word8, .section, row, d[descriptor.word8..][0..word]);
             if (be32(d, descriptor.word16) != 0) try b.deviate(.descriptor_word16, .section, row, d[descriptor.word16..][0..word]);

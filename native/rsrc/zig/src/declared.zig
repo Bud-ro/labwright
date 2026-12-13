@@ -1523,6 +1523,7 @@ fn tagEntry(w: W, x: rows.TagEntry, framing: Framing, row: usize) error{ OutOfMe
         },
         _ => return error.Invalid,
     }
+    try w.out.markField(.tag_entry, @intCast(row), "value", w.out.at() - x.value.len);
     try w.out.mark(.tag_entry, @intCast(row), at);
 }
 

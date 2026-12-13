@@ -85,6 +85,29 @@ fn readPayload(space: law.types.IdSpace, id: u16) bool {
     return false;
 }
 
+fn undecodedPlaced(ctx: *Ctx) void {
+    const s = ctx.rows(.section);
+    var covered: u64 = 0;
+    for (ctx.rows(.coverage)) |x| {
+        const sec = x.section.get(s) orelse continue;
+        if (sec.body_table != .file) covered += x.undecoded;
+    }
+    const records = ctx.rows(.record);
+    const value_field = law.internal.rows.fieldIndex(.record, "value");
+    var placed: u64 = 0;
+    for (ctx.rows(.extent)) |e| {
+        if (e.field == law.lw.no_field) continue;
+        if (law.lw.describe(e.table).fields[e.field].type == law.c.LW_UNDECODED) {
+            placed += e.len;
+        } else if (e.table == .record and e.field == value_field) {
+            const r = records[e.row];
+            const space: law.types.IdSpace = if (r.form.opcode) .opcode else .attribute;
+            if (r.shape == .bytes and !readPayload(space, r.id)) placed += e.len;
+        }
+    }
+    if (covered != placed) ctx.fail(.coverage, law.none, "the sections count {d} undecoded bytes, field extents place {d}", .{ covered, placed });
+}
+
 fn undecodedAccounted(ctx: *Ctx) void {
     const s = ctx.rows(.section);
     var covered: u64 = 0;
@@ -428,6 +451,7 @@ pub const laws = [_]law.Law{
     .{ .name = "stored_selected_meanings_hold", .statement = "every stored field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{.section}, .reads = &all_tables, .check = storedMeaningsHold },
     .{ .name = "derived_selected_meanings_hold", .statement = "every derived field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{ .object, .node }, .reads = &all_tables, .check = derivedMeaningsHold },
     .{ .name = "coverage_per_section", .statement = "coverage has one row per section, in order, and no section has more undecoded bytes than bytes", .needs = &.{ .coverage, .section }, .check = coveragePerSection },
+    .{ .name = "undecoded_placed", .statement = "the undecoded bytes of the sections that hold no file are the bytes the field extents of undecoded fields and of the payloads of the byte records no attribute reads place", .needs = &.{ .coverage, .section, .record, .extent, .attribute }, .check = undecodedPlaced },
     .{ .name = "undecoded_accounted", .statement = "the undecoded bytes of the sections that hold no file sum to the lengths of every undecoded field of every stored row and the payloads of the byte records no attribute reads", .needs = &.{ .coverage, .section, .heap, .record, .attribute }, .reads_layer = .stored, .check = undecodedAccounted },
     .{ .name = "undecoded_by_tag", .statement = "the number of undecoded bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = undecodedByTag, .key = .fourcc, .pins = &.{
         .{ .key = "BDHP", .count = 2087604 },

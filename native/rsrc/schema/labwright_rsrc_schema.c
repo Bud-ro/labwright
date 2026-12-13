@@ -494,7 +494,9 @@ static const lw_case primitive_terminal_id_cases[] = {
 #define coverage_FIELDS(F, N, R, E, P, X) \
   P(lw_coverage, section, 0, "the section") \
   F(lw_coverage, bytes, LW_U32, 0, LW_NO_TABLE, "the length of its body, inflated") \
-  F(lw_coverage, undecoded, LW_U32, 0, LW_NO_TABLE, "how many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER. For a section that holds a file, the sum of the inner document's rows, at most `bytes`")
+  F(lw_coverage, undecoded, LW_U32, 0, LW_NO_TABLE, "how many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER. For a section that holds a file, the sum of the inner document's rows, at most `bytes`") \
+  F(lw_coverage, stored_at, LW_U32, 0, LW_NO_TABLE, "where its stored bytes start in the bytes lw_parse was given, after the length word; 0 for a document an edit made") \
+  F(lw_coverage, stored_len, LW_U32, 0, LW_NO_TABLE, "how many stored bytes it has; 0 for a document an edit made")
 
 #define object_text_FIELDS(F, N, R, E, P, X) \
   P(lw_object_text, object, 0, "the object the text belongs to, after the rules that hand a text to the object it describes") \
@@ -1035,7 +1037,7 @@ TABLE(type_member, lw_type_member, 4)
 TABLE(pane_slot, lw_pane_slot, 8)
 TABLE(summary, lw_summary, 48)
 TABLE(utf8_text, lw_utf8_text, 16)
-TABLE(coverage, lw_coverage, 12)
+TABLE(coverage, lw_coverage, 20)
 TABLE(object_text, lw_object_text, 16)
 TABLE(label, lw_label, 24)
 TABLE(text_run, lw_text_run, 8)
@@ -1642,7 +1644,9 @@ __attribute__((visibility("hidden"))) const uint32_t lw_schema_enum_value_count 
 
 #define PLACED(t) (1ull << (t))
 #define PLACED_FIELDS                                                                                          \
-  (PLACED(LW_T_FILE) | PLACED(LW_T_RECORD) | PLACED(LW_T_TYPE) | PLACED(LW_T_DATA_SLOT) | PLACED(LW_T_LINK_PART) | \
+  (PLACED(LW_T_FILE) | PLACED(LW_T_SECTION) | PLACED(LW_T_OPAQUE) | PLACED(LW_T_HEAP) | PLACED(LW_T_HEAP_TYPES) | PLACED(LW_T_DATA_SPACE) |      \
+   PLACED(LW_T_LINK_LIST) | PLACED(LW_T_PICTURE) | PLACED(LW_T_TAG_STORE) | PLACED(LW_T_TAG_ENTRY) | PLACED(LW_T_C_HEAP) | \
+   PLACED(LW_T_RECORD) | PLACED(LW_T_TYPE) | PLACED(LW_T_DATA_SLOT) | PLACED(LW_T_LINK_PART) | \
    PLACED(LW_T_TEXT_BLOCK) | PLACED(LW_T_NUMBER_BLOCK) | PLACED(LW_T_NUMBER_RECORD) | PLACED(LW_T_DIGEST) |         \
    PLACED(LW_T_VERSION) | PLACED(LW_T_SAVE_RECORD) | PLACED(LW_T_HISTORY) | PLACED(LW_T_FONT_TABLE) |              \
    PLACED(LW_T_FONT) | PLACED(LW_T_TYPE_REF) | PLACED(LW_T_ICON) | PLACED(LW_T_IMAGE) | PLACED(LW_T_PICTURE_CHUNK) | \

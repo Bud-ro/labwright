@@ -505,7 +505,8 @@ static int extents_nest(const lw_doc *doc, const uint8_t *image, size_t image_le
     uint64_t key = ((uint64_t)e[i].table + 1) << 32 | e[i].row;
     row_span *r = row_find(rows, cap, key);
     if (e[i].field != LW_NO_FIELD) {
-      if (e[i].field >= info->field_count || r->key != key || at < r->at || end > r->end || at < r->fields_end || e[i].len == 0 ||
+      int outside = e[i].table == LW_T_SECTION ? at < r->end : at < r->at || end > r->end;
+      if (e[i].field >= info->field_count || r->key != key || outside || at < r->fields_end || e[i].len == 0 ||
           !extent_holds_span(doc, &e[i], &info->fields[e[i].field], image))
         ok = 0;
       r->fields_end = end;
