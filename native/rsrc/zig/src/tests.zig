@@ -318,7 +318,8 @@ test "a c heap's stream frames into records whose objects and references hold no
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
     defer d.release();
-    try testing.expectEqual(0, d.count(.fault));
+    try testing.expectEqual(1, d.count(.fault));
+    try testing.expectEqual(@backingInt(rules.FaultReason.c_heap_not_derived), d.get(.fault)[0].reason);
     const h = d.get(.c_heap)[0];
     try testing.expectEqual(0, h.tail.len);
     try testing.expectEqual(c_values, h.values_count);

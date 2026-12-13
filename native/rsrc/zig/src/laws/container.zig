@@ -164,5 +164,6 @@ pub const laws = [_]law.Law{
         .{ .key = "link_undecoded", .count = 3 },
         .{ .key = "data_space_no_context", .count = 1 },
         .{ .key = "declared_undecoded", .count = 25 },
+        .{ .key = "c_heap_not_derived", .count = 158 },
     } },
 };

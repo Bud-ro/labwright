@@ -1679,7 +1679,8 @@ enum LwFaultReason {
   dataSpaceUndecoded(19),
   dataSpaceStopped(20),
   declaredUndecoded(21),
-  heapLengthWidth(22);
+  heapLengthWidth(22),
+  cHeapNotDerived(23);
 
   const LwFaultReason(this.value);
   final int value;

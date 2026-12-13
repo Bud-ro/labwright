@@ -1435,6 +1435,8 @@ typedef struct lw_directory_entry {
 
 /* ---- DERIVED --------------------------------------------------------------------------- */
 
+/* Where decoding stopped, and why. A heap of LW_T_C_HEAP is framed into records, but no object,
+ * node, wire or control is derived from it: its section has a fault of reason c_heap_not_derived. */
 typedef struct lw_fault {
   uint32_t section;       /* row of LW_T_SECTION */
   uint32_t at;            /* offset in the section's inflated body where decoding stopped */

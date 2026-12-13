@@ -347,7 +347,7 @@ fn cHeapStreamsFrame(ctx: *Ctx) void {
     for (ctx.rows(.c_heap), 0..) |h, i| {
         if (h.tail.len != 0) ctx.fail(.c_heap, @intCast(i), "{d} bytes after the last framed record", .{h.tail.len});
         for (faults) |f| {
-            if (f.section == h.section) ctx.fail(.c_heap, @intCast(i), "a fault of reason {d} at {d}", .{ f.reason, f.at });
+            if (f.section == h.section and f.reason != @backingInt(law.lw.rules.FaultReason.c_heap_not_derived)) ctx.fail(.c_heap, @intCast(i), "a fault of reason {d} at {d}", .{ f.reason, f.at });
         }
         for (records[h.records_first..][0..h.records_count], h.records_first..) |r, k| {
             if (r.form & c.LW_FORM_UNCLOSED != 0) ctx.fail(.record, @intCast(k), "a scope left open", .{});
@@ -424,7 +424,7 @@ pub const laws = [_]law.Law{
         .{ .key = "0x20", .count = 2 },
         .{ .key = "0x21", .count = 2 },
     } },
-    .{ .name = "c_heap_streams_frame", .statement = "the stream of every c heap reads to its end as heap records, with no fault and each scope it opens closed in it, and every object and reference in it holds no oid: its tag is 0xfd or 0xf8 alone", .needs = &.{ .c_heap, .record, .fault }, .check = cHeapStreamsFrame },
+    .{ .name = "c_heap_streams_frame", .statement = "the stream of every c heap reads to its end as heap records, with no fault but the one that says no object is derived from it, and each scope it opens closed in it, and every object and reference in it holds no oid: its tag is 0xfd or 0xf8 alone", .needs = &.{ .c_heap, .record, .fault }, .check = cHeapStreamsFrame },
     .{ .name = "c_heap_values_counted", .statement = "a c heap holds one value per object or reference whose tag 0xfd stands alone and four per number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164", .needs = &.{ .c_heap, .record }, .check = cHeapValuesCounted },
     .{ .name = "heaps_framed_to_end", .statement = "every heap is framed into records to its last byte", .needs = &.{.heap}, .check = heapsFramedToEnd },
     .{ .name = "records_by_shape", .statement = "the number of heap records of each shape equals the pinned table", .needs = &.{.record}, .check = recordsByShape, .key = .enumeration, .key_enum = "lw_record_shape", .pins = &.{

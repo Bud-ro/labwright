@@ -50,7 +50,7 @@ pub const pins = [_]Pin{
     .{ .table = "c_heap", .rows = 158, .hash = 0x7cb3a98bb6fc1379 },
     .{ .table = "directory", .rows = 34, .hash = 0x9683343635c87fd4 },
     .{ .table = "directory_entry", .rows = 403, .hash = 0x76b63a351afe57cd },
-    .{ .table = "fault", .rows = 29, .hash = 0xd7bc096694c999c2 },
+    .{ .table = "fault", .rows = 187, .hash = 0xe19b56b3b1438bc4 },
     .{ .table = "object", .rows = 6153726, .hash = 0x46b409bc8ec2c0fd },
     .{ .table = "reference", .rows = 3128221, .hash = 0xe068f58ac9a19776 },
     .{ .table = "extent", .rows = 66983587, .hash = 0x905328dc621a300d },
@@ -88,5 +88,5 @@ pub const pins = [_]Pin{
     .{ .table = "primitive", .rows = 257, .hash = 0x6b4e0bc578b53693 },
     .{ .table = "primitive_terminal", .rows = 1717, .hash = 0xe83bf5affc56f502 },
     .{ .table = "rule", .rows = 27, .hash = 0x437d9892c319c588 },
-    .{ .table = "enum", .rows = 563, .hash = 0x2784791ed7bfcc59 },
+    .{ .table = "enum", .rows = 564, .hash = 0xb2c830b81abaadaf },
 };

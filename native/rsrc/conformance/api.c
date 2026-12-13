@@ -10,6 +10,7 @@ enum { HEADER_LEN = 32, DATA_OFFSET = 32, PAD_UNIT = 4, BLOCK_LIST = 0x34, UNNAM
 enum { RULE_HEADER_COPY, RULE_RESERVED_WORDS, RULE_SECTION_GAP = 5, RULE_DESCRIPTOR_WORD16 = 7, RULE_HEAP_LENGTH = 8 };
 enum { RULE_DATA_ORDER = 17, RULE_SECTION_BODY = 19, RULE_RECORD_SCOPE = 22, RULE_RECORD_FORM = 23, RULE_COUNT = 27 };
 enum { REASON_HEAP_ITEM_TAG = 5, REASON_HEAP_CLOSE_MISMATCH = 10, REASON_DATA_SPACE_STOPPED = 20, DATA_SPACE_STOP = 16 };
+enum { REASON_C_HEAP_NOT_DERIVED = 23 };
 enum { FIELD_ID = 1, FIELD_EXTENT = 5 };
 enum { LONG_LIST_ROW = 16, REFERENCE_ROW = 12, TOKEN_ROW = 18, PAGE_TWO_SCOPE_ROW = 16, ID_BYTE_MASK = 0xff };
 enum { TAG_OID = 0xfd, TAG_NUMBER = 0xfe, OBJECT_ITEMS = 2 };
@@ -375,8 +376,9 @@ static void c_heap(void) {
   uint32_t n = 0, nf = 0, nh = 0;
   const lw_record *r = records(d, &n);
   const lw_c_heap *h = lw_rows(d, LW_T_C_HEAP, &nh);
-  lw_rows(d, LW_T_FAULT, &nf);
-  EXPECT(nh == 1 && nf == 0 && h[0].tail.len == 0 && h[0].values_count == C_VALUES);
+  const lw_fault *f = lw_rows(d, LW_T_FAULT, &nf);
+  EXPECT(nh == 1 && nf == 1 && f[0].section == 0 && f[0].reason == REASON_C_HEAP_NOT_DERIVED);
+  EXPECT(h[0].tail.len == 0 && h[0].values_count == C_VALUES);
   EXPECT(h[0].records_first == 0 && h[0].records_count == sizeof shapes && n == sizeof shapes);
   for (uint32_t i = 0; i < n && i < sizeof shapes; i++) EXPECT(r[i].shape == shapes[i]);
   EXPECT(r[0].form == FORM_BARE_OID && r[0].extent == 5 && r[0].end == 5);
