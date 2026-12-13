@@ -482,13 +482,13 @@ extension type const LwSaveStatus(int bits) {
   static const pooledReentrancy = LwSaveStatus(128);
   static const loadFrontPanel = LwSaveStatus(256);
 
-  /// The block diagram is not available.
+  /// The block diagram is not available; not observed set in any file.
   static const noBlockDiagram = LwSaveStatus(512);
 
   /// Show the front panel when the VI is loaded.
   static const showFrontPanelOnLoad = LwSaveStatus(1024);
 
-  /// A dynamic-dispatch VI.
+  /// A dynamic-dispatch VI; not observed set in any file.
   static const dynamicDispatch = LwSaveStatus(2048);
 
   /// Suspend when called.
@@ -732,7 +732,7 @@ enum LwViKind {
   /// A simulation subsystem.
   subsystem(10),
 
-  /// A polymorphic VI, whose instances are standard VIs named by CPST.
+  /// A polymorphic VI, whose instances are the files of its VIVI links; its CPST section holds one menu text per instance, not the instances' names.
   polymorphic(11),
 
   /// An XControl facade.
@@ -836,7 +836,7 @@ enum LwSaveTail {
 
 /// The values of `lw_type_ref_form`.
 enum LwTypeRefForm {
-  /// Index: a big-endian u16, the 1-based position in the file's top-level list.
+  /// Index: a big-endian u16, the 1-based position in the top-level list of the document's one VCTP pool.
   index$(0),
 
   /// Pool: the section's own type pool, whose one top-level type is the type.
@@ -11642,7 +11642,7 @@ extension type const LwTerminal._((LwTerminalRows, int) _r) {
   LwTerminalRows get rowTable => _r.$1;
   int get rowIndex => _r.$2;
 
-  /// The object a wire end names. Rows of [LwObjectRows].
+  /// The terminal's object: the one wire ends name. Rows of [LwObjectRows].
   int get object => _r.$1.object(_r.$2);
   LwObject? get objectRow {
     final at = _r.$1.object(_r.$2);
@@ -11656,7 +11656,7 @@ extension type const LwTerminal._((LwTerminalRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.nodes[at];
   }
 
-  /// Its place among the node's terminals.
+  /// Its place among the node's terminals; of a sub-VI call, the slot of the callee's connector pane it stands for. Where the callee's slot is unused, the terminal mostly has an empty name and the void type.
   int get index => _r.$1.index(_r.$2);
 
   /// The wire attached to it, or LW_NONE. Rows of [LwWireRows].
@@ -12906,7 +12906,7 @@ extension type const LwLinkName._((LwLinkNameRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.links[at];
   }
 
-  /// The name, outermost first; none when the link has no name. Of a link of kind DyOM, the name of the class, or none; the method's name is the LW_LINK_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node that calls it. Rows of [LwTextRows].
+  /// The name, outermost first; none when the link has no name. Of a link of kind DyOM, the name of the class, whose last part is the last component of the link's path, a name that ends in .lvclass; that component names the class where the link has no name. The method's name is the LW_LINK_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node that calls it. Rows of [LwTextRows].
   int get textsFirst => _r.$1.textsFirst(_r.$2);
   int get textsCount => _r.$1.textsCount(_r.$2);
   LwText textsAt(int i) => _r.$1.document!.texts[textsFirst + i];

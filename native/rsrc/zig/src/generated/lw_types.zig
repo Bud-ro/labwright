@@ -572,11 +572,11 @@ pub const SaveStatus = packed struct(u32) {
     close_after_call: bool = false,
     pooled_reentrancy: bool = false,
     load_front_panel: bool = false,
-    /// the block diagram is not available
+    /// the block diagram is not available; not observed set in any file
     no_block_diagram: bool = false,
     /// show the front panel when the VI is loaded
     show_front_panel_on_load: bool = false,
-    /// a dynamic-dispatch VI
+    /// a dynamic-dispatch VI; not observed set in any file
     dynamic_dispatch: bool = false,
     /// suspend when called
     breakpoint_set: bool = false,
@@ -753,7 +753,7 @@ pub const ViKind = enum(u16) {
     proxy_callee = 9,
     /// a simulation subsystem
     subsystem = 10,
-    /// a polymorphic VI, whose instances are standard VIs named by CPST
+    /// a polymorphic VI, whose instances are the files of its VIVI links; its CPST section holds one menu text per instance, not the instances' names
     polymorphic = 11,
     /// an XControl facade
     facade = 12,
@@ -800,7 +800,7 @@ pub const SaveTail = enum(u32) {
 };
 
 pub const TypeRefForm = enum(u32) {
-    /// index: a big-endian u16, the 1-based position in the file's top-level list
+    /// index: a big-endian u16, the 1-based position in the top-level list of the document's one VCTP pool
     index = 0,
     /// pool: the section's own type pool, whose one top-level type is the type
     pool = 1,
@@ -3018,11 +3018,11 @@ pub const Node = extern struct {
 };
 
 pub const Terminal = extern struct {
-    /// the object a wire end names
+    /// the terminal's object: the one wire ends name
     object: ObjectRow,
     /// the node that owns it
     node: NodeRow,
-    /// its place among the node's terminals
+    /// its place among the node's terminals; of a sub-VI call, the slot of the callee's connector pane it stands for. Where the callee's slot is unused, the terminal mostly has an empty name and the void type
     index: u32,
     /// the wire attached to it, or LW_NONE
     wire: WireRow,
@@ -3376,7 +3376,7 @@ pub const DerivedText = extern struct {
 pub const LinkName = extern struct {
     /// the link
     link: LinkRow,
-    /// the name, outermost first; none when the link has no name. Of a link of kind DyOM, the name of the class, or none; the method's name is the LW_LINK_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node that calls it
+    /// the name, outermost first; none when the link has no name. Of a link of kind DyOM, the name of the class, whose last part is the last component of the link's path, a name that ends in .lvclass; that component names the class where the link has no name. The method's name is the LW_LINK_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node that calls it
     texts: refs.Run(Table.text, Text),
 
     pub const header_name = "lw_link_name";

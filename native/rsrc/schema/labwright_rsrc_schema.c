@@ -301,9 +301,9 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_node, diagram, 0, "the root of the heap it is in")
 
 #define terminal_FIELDS(F, N, R, E, P, X) \
-  P(lw_terminal, object, 0, "the object a wire end names") \
+  P(lw_terminal, object, 0, "the terminal's object: the one wire ends name") \
   P(lw_terminal, node, SORTED, "the node that owns it") \
-  F(lw_terminal, index, LW_U32, 0, LW_NO_TABLE, "its place among the node's terminals") \
+  F(lw_terminal, index, LW_U32, 0, LW_NO_TABLE, "its place among the node's terminals; of a sub-VI call, the slot of the callee's connector pane it stands for. Where the callee's slot is unused, the terminal mostly has an empty name and the void type") \
   P(lw_terminal, wire, 0, "the wire attached to it, or LW_NONE") \
   P(lw_terminal, stands_for, 0, "the object its dcoRef names, or LW_NONE") \
   P(lw_terminal, type, 0, "its object's type, else that of the part that draws it (its first child); LW_NONE when neither records one") \
@@ -457,7 +457,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define link_name_FIELDS(F, N, R, E, P, X) \
   P(lw_link_name, link, 1, "the link") \
-  R(lw_link_name, texts, "the name, outermost first; none when the link has no name. Of a link of kind DyOM, the name of the class, or none; the method's name is the LW_LINK_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node that calls it")
+  R(lw_link_name, texts, "the name, outermost first; none when the link has no name. Of a link of kind DyOM, the name of the class, whose last part is the last component of the link's path, a name that ends in .lvclass; that component names the class where the link has no name. The method's name is the LW_LINK_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node that calls it")
 
 #define link_path_FIELDS(F, N, R, E, P, X) \
   P(lw_link_path, link, SORTED, "the link") \
@@ -1206,9 +1206,9 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     BIT(lw_save_status, LW_SAVE_CLOSE_AFTER_CALL, "close the front panel after the VI runs, if it was closed before the call")
     BIT(lw_save_status, LW_SAVE_POOLED_REENTRANCY, "")
     BIT(lw_save_status, LW_SAVE_LOAD_FRONT_PANEL, "")
-    BIT(lw_save_status, LW_SAVE_NO_BLOCK_DIAGRAM, "the block diagram is not available")
+    BIT(lw_save_status, LW_SAVE_NO_BLOCK_DIAGRAM, "the block diagram is not available; not observed set in any file")
     BIT(lw_save_status, LW_SAVE_SHOW_FRONT_PANEL_ON_LOAD, "show the front panel when the VI is loaded")
-    BIT(lw_save_status, LW_SAVE_DYNAMIC_DISPATCH, "a dynamic-dispatch VI")
+    BIT(lw_save_status, LW_SAVE_DYNAMIC_DISPATCH, "a dynamic-dispatch VI; not observed set in any file")
     BIT(lw_save_status, LW_SAVE_BREAKPOINT_SET, "suspend when called")
     BIT(lw_save_status, LW_SAVE_LIBRARY_PROTECTED, "set in every file whose BDPW section's first digest is not the MD5 of no bytes, and in some others; not every file it is set in has an owning library, and what it means is not established")
     BIT(lw_save_status, LW_SAVE_RUN_ON_OPEN, "run the VI when it opens")
@@ -1299,7 +1299,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_vi_kind, LW_VI_KIND_PROXY_CALLER, "a proxy-caller VI")
     VALUE(lw_vi_kind, LW_VI_KIND_PROXY_CALLEE, "a proxy-callee VI")
     VALUE(lw_vi_kind, LW_VI_KIND_SUBSYSTEM, "a simulation subsystem")
-    VALUE(lw_vi_kind, LW_VI_KIND_POLYMORPHIC, "a polymorphic VI, whose instances are standard VIs named by CPST")
+    VALUE(lw_vi_kind, LW_VI_KIND_POLYMORPHIC, "a polymorphic VI, whose instances are the files of its VIVI links; its CPST section holds one menu text per instance, not the instances' names")
     VALUE(lw_vi_kind, LW_VI_KIND_FACADE, "an XControl facade")
     VALUE(lw_vi_kind, LW_VI_KIND_METHOD, "an XControl method")
     VALUE(lw_vi_system, LW_VI_SYSTEM_SAME_AS_CALLER, "")
@@ -1321,7 +1321,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_save_tail, LW_SAVE_TAIL_GUID_WORDS, "those words and unknown120, then unknown136 and unknown140")
     VALUE(lw_save_tail, LW_SAVE_TAIL_DIGEST, "those, then digest144")
     VALUE(lw_save_tail, LW_SAVE_TAIL_OTHER, "tail: what follows digest96 takes none of these forms")
-    VALUE(lw_type_ref_form, LW_TYPE_REF_INDEX, "index: a big-endian u16, the 1-based position in the file's top-level list")
+    VALUE(lw_type_ref_form, LW_TYPE_REF_INDEX, "index: a big-endian u16, the 1-based position in the top-level list of the document's one VCTP pool")
     VALUE(lw_type_ref_form, LW_TYPE_REF_POOL, "pool: the section's own type pool, whose one top-level type is the type")
     VALUE(lw_type_ref_form, LW_TYPE_REF_PREFIXED, "a big-endian u16 equal to the body's length, then rest")
     VALUE(lw_image_form, LW_IMAGE_HEADER, "the geometry alone")

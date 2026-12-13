@@ -130,7 +130,8 @@ LW_API uint32_t lw_find(const lw_doc *doc, lw_table table, uint64_t key);
 
 /* The document inside a section that holds a whole file (an Express VI instance, a library
  * member): a section whose body_table is LW_T_FILE. `section` is a row of LW_T_SECTION; any other
- * section is LW_BAD_ARGUMENT. The
+ * section is LW_BAD_ARGUMENT. A section of a VI that holds a file is unnamed, and the libraries of
+ * the summary of the document it holds are those of the VI's, then the VI's name, then "Instance". The
  * inner document is owned by the outer one and needs no release of its own; a caller that
  * wants it to outlive the outer one retains it and releases it like any other. (The Zig module's
  * Doc.open differs: the document it gives is held by the caller, who releases it.) */
@@ -964,9 +965,9 @@ typedef enum lw_save_status : uint32_t {
   LW_SAVE_CLOSE_AFTER_CALL = 0x40, /* close the front panel after the VI runs, if it was closed before the call */
   LW_SAVE_POOLED_REENTRANCY = 0x80,
   LW_SAVE_LOAD_FRONT_PANEL = 0x100,
-  LW_SAVE_NO_BLOCK_DIAGRAM = 0x200, /* the block diagram is not available */
+  LW_SAVE_NO_BLOCK_DIAGRAM = 0x200, /* the block diagram is not available; not observed set in any file */
   LW_SAVE_SHOW_FRONT_PANEL_ON_LOAD = 0x400, /* show the front panel when the VI is loaded */
-  LW_SAVE_DYNAMIC_DISPATCH = 0x800, /* a dynamic-dispatch VI */
+  LW_SAVE_DYNAMIC_DISPATCH = 0x800, /* a dynamic-dispatch VI; not observed set in any file */
   LW_SAVE_BREAKPOINT_SET = 0x1000, /* suspend when called */
   LW_SAVE_LIBRARY_PROTECTED = 0x2000, /* set in every file whose BDPW section's first digest is not the MD5 of no
                                          bytes, and in some others; not every file it is set in has an owning
@@ -1087,7 +1088,8 @@ typedef enum lw_vi_kind : uint16_t {
   LW_VI_KIND_PROXY_CALLER = 8, /* a proxy-caller VI */
   LW_VI_KIND_PROXY_CALLEE = 9, /* a proxy-callee VI */
   LW_VI_KIND_SUBSYSTEM = 10, /* a simulation subsystem */
-  LW_VI_KIND_POLYMORPHIC = 11, /* a polymorphic VI, whose instances are standard VIs named by CPST */
+  LW_VI_KIND_POLYMORPHIC = 11, /* a polymorphic VI, whose instances are the files of its VIVI links; its CPST
+                                  section holds one menu text per instance, not the instances' names */
   LW_VI_KIND_FACADE = 12, /* an XControl facade */
   LW_VI_KIND_METHOD = 13 /* an XControl method */
 } lw_vi_kind;
@@ -1211,13 +1213,16 @@ typedef struct lw_font {
 } lw_font;
 
 typedef enum lw_type_ref_form : uint32_t {
-  LW_TYPE_REF_INDEX,      /* index: a big-endian u16, the 1-based position in the file's top-level list */
+  LW_TYPE_REF_INDEX,      /* index: a big-endian u16, the 1-based position in the top-level list of the
+                             document's one VCTP pool */
   LW_TYPE_REF_POOL,       /* pool: the section's own type pool, whose one top-level type is the type */
   LW_TYPE_REF_PREFIXED    /* a big-endian u16 equal to the body's length, then rest */
 } lw_type_ref_form;
 
 /* A section that names one type: the connector pane's (CONP, CPC2, CPD2) or the front panel's
- * datalog type (FPTD). */
+ * datalog type (FPTD). Of a control, a global or a polymorphic VI (lw_save_record.vi_type), CONP
+ * names a type that is not a function wherever the document has a VCTP section to resolve it in,
+ * and the document has no pane slots. */
 typedef struct lw_type_ref {
   lw_section_row section;
   lw_type_ref_form form;
@@ -1957,9 +1962,11 @@ typedef enum lw_terminal_flags : uint8_t {
 
 /* One place a wire can attach. */
 typedef struct lw_terminal {
-  lw_object_row object;
+  lw_object_row object;     /* the terminal's object: the one wire ends name */
   lw_node_row node;         /* the node that owns it */
-  uint32_t index;           /* its place among the node's terminals */
+  uint32_t index;           /* its place among the node's terminals; of a sub-VI call, the slot of the callee's
+                               connector pane it stands for. Where the callee's slot is unused, the terminal
+                               mostly has an empty name and the void type */
   lw_wire_row wire;         /* the wire attached to it, or LW_NONE */
   lw_object_row stands_for; /* the object its dcoRef names, or LW_NONE */
   lw_type_row type;         /* its object's type, else that of the part that draws it (its first child); LW_NONE
@@ -2252,18 +2259,20 @@ typedef enum lw_draw_flags : uint32_t {
 typedef struct lw_link_name {
   lw_link_row link;
   lw_text_row texts_first;  /* the name, outermost first; none when the link has no name. Of a link of kind DyOM,
-                               the name of the class, or none; the method's name is the LW_LINK_TEXT part of
-                               slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node that calls it */
+                               the name of the class, whose last part is the last component of the link's path,
+                               a name that ends in .lvclass; that component names the class where the link has
+                               no name. The method's name is the LW_LINK_TEXT part of slot
+                               LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node that calls it */
   uint32_t texts_count;
 } lw_link_name;
 
 /* Where a file of one dependency is. One row per path a link holds, in file order. In a relative
  * path each leading empty component goes up one level from the file that holds the link, the first
  * to that file's folder, and the components after them go down from there; so read, the relative
- * paths of files kept with their dependencies name files that exist. Where a relative path whose
- * first component is not empty is rooted is not yet decoded; such paths are held by links of kinds
- * IUVI, VIVI, NEXF, DSEF, DNDA and DNVA, the first component of most of those of IUVI and VIVI a
- * name that ends in .vi. */
+ * paths of files kept with their dependencies name files that exist. A relative path whose first
+ * component is not empty names no folder: of a link of kind IUVI or VIVI, that component is the
+ * summary name of a document nested in the linking one; of a link of kind NEXF, DSEF, DNDA or DNVA,
+ * it is the path's one component, a bare library or assembly name, as kernel32.dll or mscorlib. */
 typedef struct lw_link_path {
   lw_link_row link;
   lw_link_part_row part;    /* the link part that holds the path */
