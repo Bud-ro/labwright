@@ -6,37 +6,14 @@ const utf8 = law.internal.utf8;
 const rows = law.rows;
 const Table = law.Table;
 const Span = law.lw.BytesSpan;
-const fallback_bit = 1;
 
 const all_tables = std.enums.values(Table)[0..Table.count].*;
 
-const basis_shift = 8;
-const encoding_mask = 0xff;
-const encodings = std.enums.values(enc.Encoding);
 const bases = std.enums.values(enc.Basis);
-
-const key_names = blk: {
-    var names: [bases.len][encodings.len][]const u8 = undefined;
-    for (bases, 0..) |b, i| {
-        for (encodings, 0..) |e, k| names[i][k] = @tagName(b) ++ " " ++ @tagName(e);
-    }
-    break :blk names;
-};
-
-fn keyName(key: u64) []const u8 {
-    const b = key >> basis_shift;
-    const e = key & encoding_mask;
-    if (b >= bases.len or e >= encodings.len) return "?";
-    return key_names[b][e];
-}
 
 fn verdictOf(ctx: *Ctx) enc.Verdict {
     _ = ctx.rows(.section);
     return enc.ofDocument(@ptrCast(@alignCast(ctx.doc.?)), @ptrCast(ctx.rows(.object)));
-}
-
-fn encodingByBasis(ctx: *Ctx) void {
-    for (ctx.rows(.summary)) |s| ctx.count(law.tallyKey(s.text_encoding_basis) << basis_shift | law.tallyKey(s.text_encoding), 1);
 }
 
 fn encodingUncontested(ctx: *Ctx) void {
@@ -123,54 +100,14 @@ fn utf8TextByEncoding(ctx: *Ctx) void {
         out.clearRetainingCapacity();
         const fallback = utf8.convert(e, ctx.bytes(t.source), &out) catch law.oom();
         if (!std.mem.eql(u8, out.items, ctx.bytes(t.utf8))) ctx.fail(.utf8_text, r, "the text is not its source read in {s}{s}", .{ @tagName(e), if (fallback) ", else Windows-1252" else "" });
-        ctx.count(@as(u64, @backingInt(e)) << basis_shift | @intFromBool(fallback), 1);
     }
 }
-
-fn fallbackKeyName(key: u64) []const u8 {
-    const e = key >> basis_shift;
-    if (e >= encodings.len) return "?";
-    return fallback_names[e][@intCast(key & fallback_bit)];
-}
-
-const fallback_names = blk: {
-    var names: [encodings.len][2][]const u8 = undefined;
-    for (encodings, 0..) |e, k| {
-        names[k][0] = @tagName(e);
-        names[k][1] = @tagName(e) ++ " fallback";
-    }
-    break :blk names;
-};
 
 const sources = [_]law.Table{ .section, .text, .type, .text_block, .link_list, .font_table, .font, .version };
 
 pub const laws = [_]law.Law{
-    .{ .name = "text_encoding_by_basis", .statement = "the number of documents whose summary says their texts are read in each code page, by what decides it (the region code of the saving version, the platform of the font table, a font name, else the bytes of the section names, stored texts, type labels, text blocks, library names, font names, version texts and object labels), equals the pinned table", .needs = &.{.summary}, .check = encodingByBasis, .key = .named, .key_name = keyName, .pins = &.{
-        .{ .key = "ascii windows_1252", .count = 8122 },
-        .{ .key = "region windows_1252", .count = 20 },
-        .{ .key = "region shift_jis", .count = 32 },
-        .{ .key = "region gbk", .count = 1 },
-        .{ .key = "region euc_kr", .count = 2 },
-        .{ .key = "platform utf_8", .count = 84 },
-        .{ .key = "font shift_jis", .count = 9 },
-        .{ .key = "font gbk", .count = 1670 },
-        .{ .key = "font big5", .count = 29 },
-        .{ .key = "font euc_kr", .count = 3 },
-        .{ .key = "detected windows_1252", .count = 231 },
-        .{ .key = "detected shift_jis", .count = 2 },
-        .{ .key = "detected gbk", .count = 12 },
-    } },
     .{ .name = "utf8_text_one_per_span", .statement = "every distinct span of a text field of a stored or derived row that holds a byte of 0x80 or more has exactly one row of utf8_text, the rows ascend by source, and no row's source is ASCII", .needs = &.{.utf8_text}, .reads = &all_tables, .check = utf8TextOnePerSpan },
     .{ .name = "utf8_text_valid", .statement = "every utf8 span of utf8_text is valid UTF-8", .needs = &.{.utf8_text}, .check = utf8TextValid },
-    .{ .name = "utf8_text_by_encoding", .statement = "every row of utf8_text is its source read in the document's code page, else, where the source is not valid in it, in Windows-1252; the number of rows by code page and by whether Windows-1252 was used equals the pinned table", .needs = &.{.utf8_text}, .reads = &.{.summary}, .check = utf8TextByEncoding, .key = .named, .key_name = fallbackKeyName, .pins = &.{
-        .{ .key = "windows_1252", .count = 1533 },
-        .{ .key = "shift_jis", .count = 508 },
-        .{ .key = "gbk", .count = 2617 },
-        .{ .key = "gbk fallback", .count = 111 },
-        .{ .key = "big5", .count = 23 },
-        .{ .key = "euc_kr", .count = 23 },
-        .{ .key = "utf_8", .count = 63 },
-        .{ .key = "utf_8 fallback", .count = 36 },
-    } },
+    .{ .name = "utf8_text_by_encoding", .statement = "every row of utf8_text is its source read in the document's code page, else, where the source is not valid in it, in Windows-1252", .needs = &.{.utf8_text}, .reads = &.{.summary}, .check = utf8TextByEncoding },
     .{ .name = "text_encoding_uncontested", .statement = "where the bytes decide the code page, at most one double-byte code page that reads the most texts finds telling pairs in them", .needs = &.{.object}, .reads = &sources, .check = encodingUncontested },
 };

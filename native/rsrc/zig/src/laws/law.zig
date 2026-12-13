@@ -30,7 +30,7 @@ const byte_mask = 0xff;
 
 pub const Rows = lw.Rows;
 
-pub const KeyForm = enum { number, hex, fourcc, enumeration, table, named, field };
+pub const KeyForm = enum { number, hex, fourcc, enumeration, table };
 
 pub const Pin = struct { key: []const u8, count: u64 };
 
@@ -49,7 +49,6 @@ pub const Law = struct {
     pins: ?[]const Pin = null,
     key: KeyForm = .number,
     key_enum: []const u8 = "",
-    key_name: ?*const fn (u64) []const u8 = null,
 };
 
 pub const Example = struct { file: u32, seq: u32, text: []const u8 };
@@ -394,26 +393,4 @@ pub fn open(doc: *const Doc, section: lw.Ref(.section)) ?*const Doc {
 
 pub fn layerOfComptime(comptime t: Table) rows.Layer {
     return comptime lw.layerOf(t);
-}
-
-pub const field_shift = 32;
-
-pub fn tallyFields(ctx: *Ctx, comptime t: Table, names: []const []const u8) void {
-    const info = rows.lw_describe(t.id()) orelse return;
-    const raw = std.mem.sliceAsBytes(ctx.rows(t));
-    for (info.fields[0..info.field_count], 0..) |f, fi| {
-        for (names) |n| {
-            if (!std.mem.eql(u8, std.mem.span(f.name), n)) continue;
-            var at: usize = 0;
-            while (at < raw.len) : (at += info.row_size) {
-                const w = raw[at + f.offset ..];
-                const v: u64 = switch (f.size) {
-                    1 => w[0],
-                    2 => std.mem.readInt(u16, w[0..2], .native),
-                    else => std.mem.readInt(u32, w[0..4], .native),
-                };
-                ctx.count(@as(u64, fi) << field_shift | v, 1);
-            }
-        }
-    }
 }

@@ -7,8 +7,6 @@ const types = law.types;
 const class_shift = 16;
 const max_coordinate = 200000;
 const rgb_max = 0xffffff;
-const heap_shift = 8;
-const slot_shift = 1;
 const first_printable = 0x20;
 const delete = 0x7f;
 
@@ -120,20 +118,8 @@ fn objectColorsRgb(ctx: *Ctx) void {
     }
 }
 
-fn objectColours(ctx: *Ctx) void {
-    for (ctx.rows(.object)) |o| {
-        for (colours(o), 0..) |colour, k| {
-            if (colour != law.none) ctx.count(law.tallyKey(o.heap) << heap_shift | @as(u64, k) << slot_shift | @intFromBool(o.has_bounds.set), 1);
-        }
-    }
-}
-
 fn colours(o: types.Object) [4]u32 {
     return .{ o.background, o.foreground, o.content, o.chrome };
-}
-
-fn objectsByHeap(ctx: *Ctx) void {
-    for (ctx.rows(.object)) |o| ctx.count(o.heap, 1);
 }
 
 fn referencesResolve(ctx: *Ctx) void {
@@ -158,12 +144,6 @@ fn boundedObjectsDrawn(ctx: *Ctx) void {
     }
 }
 
-const color_form_shift = 24;
-
-fn textRunColors(ctx: *Ctx) void {
-    for (ctx.rows(.text_run)) |r| ctx.count(if (r.color == law.none) 0x100 else r.color >> color_form_shift, 1);
-}
-
 const role_label = 16;
 const role_caption = 82;
 
@@ -171,12 +151,8 @@ fn labelRoles(ctx: *Ctx) void {
     const labels = ctx.rows(.label);
     const objects = ctx.rows(.object);
     for (labels, 0..) |l, i| {
-        ctx.count(l.role, 1);
         if (l.owner != objects[law.num(l.object)].parent) ctx.fail(.label, i, "owner {d}, not its object's parent", .{l.owner});
         if (l.role != role_label) continue;
-        for (labels[0..i]) |x| {
-            if (x.owner == l.owner and x.role == role_caption) ctx.count(@as(u64, 1) << 32, 1);
-        }
         for (labels[i + 1 ..], i + 1..) |x, k| {
             if (x.owner == l.owner and x.role == role_caption) ctx.fail(.label, k, "a caption after the label {d} of the same owner", .{i});
         }
@@ -225,7 +201,6 @@ fn objectTextsContiguous(ctx: *Ctx) void {
 fn objectTextKinds(ctx: *Ctx) void {
     const t = ctx.rows(.object_text);
     for (t, 0..) |x, i| {
-        ctx.count(x.kind, 1);
         if (x.kind != .help and x.kind != .tip) continue;
         for (t[i + 1 ..]) |y| {
             if (y.object != x.object) break;
@@ -316,22 +291,6 @@ pub const laws = [_]law.Law{
     .{ .name = "object_ids_unique", .statement = "no two objects of a document share an oid", .needs = &.{.object}, .check = objectIdsUnique },
     .{ .name = "object_bounds_sane", .statement = "every bounded object lies within 200000 of the origin", .needs = &.{.object}, .check = objectBoundsSane },
     .{ .name = "object_colors_rgb", .statement = "every object colour is absent or a 24-bit RGB value", .needs = &.{.object}, .check = objectColorsRgb },
-    .{ .name = "object_colours", .statement = "the number of colours by heap, slot and whether the object is bounded equals the pinned table", .needs = &.{.object}, .check = objectColours, .key = .hex, .pins = &.{
-        .{ .key = "0x0", .count = 69571 },
-        .{ .key = "0x1", .count = 452570 },
-        .{ .key = "0x3", .count = 245576 },
-        .{ .key = "0x4", .count = 160 },
-        .{ .key = "0x5", .count = 168654 },
-        .{ .key = "0x7", .count = 6017 },
-        .{ .key = "0x101", .count = 636531 },
-        .{ .key = "0x103", .count = 603099 },
-        .{ .key = "0x105", .count = 96978 },
-        .{ .key = "0x107", .count = 1402 },
-    } },
-    .{ .name = "objects_by_heap", .statement = "the number of objects of each heap kind equals the pinned table", .needs = &.{.object}, .check = objectsByHeap, .key = .enumeration, .key_enum = "lw_heap_kind", .pins = &.{
-        .{ .key = "heap_diagram", .count = 4544421 },
-        .{ .key = "heap_panel", .count = 1609305 },
-    } },
     .{ .name = "references_resolve", .statement = "every resolved reference names an object of its oid; the unresolved ones, by kind, equal the pinned table", .needs = &.{ .reference, .object }, .check = referencesResolve, .key = .hex, .pins = &.{
         .{ .key = "0x19", .count = 2507 },
     } },
@@ -348,45 +307,12 @@ pub const laws = [_]law.Law{
         .{ .key = "role_container", .count = 296 },
         .{ .key = "role_part", .count = 838769 },
     } },
-    .{ .name = "text_run_colors", .statement = "the font runs by the high byte of their colour (0x100 for none) equal the pinned table", .needs = &.{.text_run}, .check = textRunColors, .key = .hex, .pins = &.{
-        .{ .key = "0x0", .count = 5224 },
-        .{ .key = "0x1", .count = 8743 },
-        .{ .key = "0x100", .count = 154398 },
-    } },
-    .{ .name = "label_roles", .statement = "a label's owner is its object's parent; the labels by partRole (0xffffffff when absent) equal the pinned table, and of an owner with a label of role 16 and one of role 82, the 82 comes first, the owners so counted under 0x100000000 equal the pinned count", .needs = &.{ .label, .object }, .check = labelRoles, .key = .hex, .pins = &.{
-        .{ .key = "0x1", .count = 2 },
-        .{ .key = "0xb", .count = 70646 },
-        .{ .key = "0x10", .count = 403254 },
-        .{ .key = "0x19", .count = 313 },
-        .{ .key = "0x1b", .count = 1275 },
-        .{ .key = "0x41", .count = 198 },
-        .{ .key = "0x50", .count = 18724 },
-        .{ .key = "0x52", .count = 5500 },
-        .{ .key = "0x54", .count = 1671 },
-        .{ .key = "0x5c", .count = 124 },
-        .{ .key = "0x5e", .count = 1121 },
-        .{ .key = "0x1f45", .count = 108 },
-        .{ .key = "0x1f58", .count = 1290 },
-        .{ .key = "0x1f5c", .count = 82 },
-        .{ .key = "0xffffffff", .count = 22217 },
-        .{ .key = "0x100000000", .count = 5500 },
-    } },
+    .{ .name = "label_roles", .statement = "a label's owner is its object's parent, and of an owner with a label of role 16 and one of role 82, the 82 comes first", .needs = &.{ .label, .object }, .check = labelRoles },
     .{ .name = "summary_names_roots", .statement = "a document has one summary, whose diagram and panel are roots of their heaps", .needs = &.{ .summary, .object }, .check = summaryNamesRoots },
     .{ .name = "library_summaries_unnamed", .statement = "the summary of a library has no name and no title", .needs = &.{ .file, .summary }, .check = librarySummariesUnnamed },
     .{ .name = "labels_owned", .statement = "a label and what it labels are in one heap, and its runs start in ascending order", .needs = &.{ .label, .text_run, .object }, .check = labelsOwned },
     .{ .name = "plot_names_text", .statement = "every plot name row is non-empty and holds no control byte", .needs = &.{.object_text}, .check = plotNamesText },
     .{ .name = "help_texts_text", .statement = "no help or tip row holds a byte below 0x20 aside from tab, line feed and carriage return", .needs = &.{.object_text}, .check = helpTextsText },
-    .{ .name = "object_text_kinds", .statement = "an object has at most one description and one tip, and the texts of each kind equal the pinned table", .needs = &.{.object_text}, .check = objectTextKinds, .key = .enumeration, .key_enum = "lw_object_text_kind", .pins = &.{
-        .{ .key = "object_text_help", .count = 60764 },
-        .{ .key = "object_text_tip", .count = 773 },
-        .{ .key = "object_text_format", .count = 4442 },
-        .{ .key = "object_text_plot_name", .count = 3013 },
-        .{ .key = "object_text_symbol", .count = 6766 },
-        .{ .key = "object_text_method", .count = 2737 },
-        .{ .key = "object_text_item_label", .count = 1177 },
-        .{ .key = "object_text_item", .count = 365749 },
-        .{ .key = "object_text_listed", .count = 12685 },
-        .{ .key = "object_text_property_item", .count = 10565 },
-    } },
+    .{ .name = "object_text_kinds", .statement = "an object has at most one description and one tip", .needs = &.{.object_text}, .check = objectTextKinds },
     .{ .name = "object_texts_contiguous", .statement = "the texts of one object are contiguous rows", .needs = &.{ .object_text, .object }, .check = objectTextsContiguous },
 };

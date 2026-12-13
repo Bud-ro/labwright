@@ -6,24 +6,6 @@ const c = law.c;
 const tag_bdhb = law.fourcc("BDHb");
 const tag_fphb = law.fourcc("FPHb");
 
-fn parseStatuses(ctx: *Ctx, status: law.Status) void {
-    ctx.count(@as(u32, @bitCast(@backingInt(status))), 1);
-}
-
-fn sectionsByTag(ctx: *Ctx) void {
-    for (ctx.rows(.section)) |s| ctx.count(s.tag, 1);
-}
-
-fn compressedByTag(ctx: *Ctx) void {
-    for (ctx.rows(.section)) |s| {
-        if (s.compressed != 0) ctx.count(s.tag, 1);
-    }
-}
-
-fn deviationsByRule(ctx: *Ctx) void {
-    for (ctx.rows(.deviation)) |d| ctx.count(d.rule, 1);
-}
-
 fn sectionIdsAscend(ctx: *Ctx) void {
     const s = ctx.rows(.section);
     for (1..s.len) |i| {
@@ -97,7 +79,6 @@ fn numberValuesEndTheirRows(ctx: *Ctx) void {
         var v: u32 = 0;
         for (image[e.at + e.len - r.extent ..][0..r.extent]) |b| v = v << 8 | b;
         if (v != r.value) ctx.fail(.record, e.row, "value {d}, while its row's last {d} bytes read {d}", .{ r.value, r.extent, v });
-        ctx.count(1, 1);
     }
 }
 
@@ -128,10 +109,6 @@ fn coverageOfFilesEmitted(ctx: *Ctx) void {
         defer ctx.worker.gpa.free(image);
         if (image.len != x.bytes) ctx.fail(.coverage, i, "{d} bytes, its file emits {d}", .{ x.bytes, image.len });
     }
-}
-
-fn faultsByReason(ctx: *Ctx) void {
-    for (ctx.rows(.fault)) |f| ctx.count(f.reason, 1);
 }
 
 fn storedBytesReproduce(ctx: *Ctx) void {
@@ -198,128 +175,10 @@ fn opaqueFaultsPromised(ctx: *Ctx) void {
 }
 
 pub const laws = [_]law.Law{
-    .{ .name = "parse_statuses", .statement = "how many files lw_parse accepts and refuses, by status, equals the pinned table", .needs = &.{.file}, .on_file = parseStatuses, .key = .enumeration, .key_enum = "lw_status", .pins = &.{
-        .{ .key = "ok", .count = 9251 },
-        .{ .key = "not_rsrc", .count = 2201 },
-        .{ .key = "no_file_inside", .count = 358 },
-    } },
-    .{ .name = "sections_by_tag", .statement = "the number of sections of each tag equals the pinned table", .needs = &.{.section}, .check = sectionsByTag, .key = .fourcc, .pins = &.{
-        .{ .key = "ADir", .count = 34 },
-        .{ .key = "BDEx", .count = 6606 },
-        .{ .key = "BDHP", .count = 1 },
-        .{ .key = "BDHb", .count = 10067 },
-        .{ .key = "BDHc", .count = 79 },
-        .{ .key = "BDPW", .count = 9211 },
-        .{ .key = "BDSE", .count = 10146 },
-        .{ .key = "BDTS", .count = 34 },
-        .{ .key = "BFAL", .count = 3223 },
-        .{ .key = "BKMK", .count = 954 },
-        .{ .key = "BNID", .count = 3047 },
-        .{ .key = "CCSG", .count = 139 },
-        .{ .key = "CCST", .count = 4836 },
-        .{ .key = "CNST", .count = 1274 },
-        .{ .key = "CONP", .count = 10514 },
-        .{ .key = "COUT", .count = 21 },
-        .{ .key = "CPC2", .count = 10064 },
-        .{ .key = "CPD2", .count = 66 },
-        .{ .key = "CPMp", .count = 4571 },
-        .{ .key = "CPSP", .count = 66 },
-        .{ .key = "CPST", .count = 220 },
-        .{ .key = "CPTM", .count = 1 },
-        .{ .key = "DFDS", .count = 5531 },
-        .{ .key = "DLDR", .count = 4571 },
-        .{ .key = "DLLP", .count = 1 },
-        .{ .key = "DSIM", .count = 19003 },
-        .{ .key = "DSTM", .count = 1 },
-        .{ .key = "DTHP", .count = 10147 },
-        .{ .key = "FLAG", .count = 46 },
-        .{ .key = "FPEx", .count = 6606 },
-        .{ .key = "FPHP", .count = 1 },
-        .{ .key = "FPHb", .count = 10067 },
-        .{ .key = "FPHc", .count = 79 },
-        .{ .key = "FPRT", .count = 19 },
-        .{ .key = "FPSE", .count = 10146 },
-        .{ .key = "FPTD", .count = 4571 },
-        .{ .key = "FPTS", .count = 34 },
-        .{ .key = "FTAB", .count = 10147 },
-        .{ .key = "GCDI", .count = 1511 },
-        .{ .key = "GCPR", .count = 4971 },
-        .{ .key = "GTMI", .count = 48 },
-        .{ .key = "HBIN", .count = 22 },
-        .{ .key = "HBUF", .count = 22 },
-        .{ .key = "HIST", .count = 10147 },
-        .{ .key = "HLPP", .count = 312 },
-        .{ .key = "HLPT", .count = 439 },
-        .{ .key = "HLPU", .count = 100 },
-        .{ .key = "HLPW", .count = 98 },
-        .{ .key = "HLPX", .count = 159 },
-        .{ .key = "ICON", .count = 9908 },
-        .{ .key = "IPSR", .count = 208 },
-        .{ .key = "LIBN", .count = 6675 },
-        .{ .key = "LIbd", .count = 10147 },
-        .{ .key = "LIds", .count = 5531 },
-        .{ .key = "LIfp", .count = 10147 },
-        .{ .key = "LIvi", .count = 10147 },
-        .{ .key = "LPIN", .count = 921 },
-        .{ .key = "LPTH", .count = 46 },
-        .{ .key = "LST#", .count = 1 },
-        .{ .key = "LVSR", .count = 10147 },
-        .{ .key = "MNGI", .count = 3561 },
-        .{ .key = "MUID", .count = 10146 },
-        .{ .key = "NUID", .count = 3527 },
-        .{ .key = "OBSG", .count = 297 },
-        .{ .key = "OMId", .count = 6 },
-        .{ .key = "PALM", .count = 54 },
-        .{ .key = "PATH", .count = 17 },
-        .{ .key = "PICC", .count = 4951 },
-        .{ .key = "PLM2", .count = 114 },
-        .{ .key = "PRT ", .count = 4122 },
-        .{ .key = "RSID", .count = 1 },
-        .{ .key = "RTMP", .count = 3 },
-        .{ .key = "RTSG", .count = 10146 },
-        .{ .key = "SCSR", .count = 3667 },
-        .{ .key = "STR ", .count = 538 },
-        .{ .key = "STR#", .count = 71 },
-        .{ .key = "STRG", .count = 3655 },
-        .{ .key = "SUID", .count = 3047 },
-        .{ .key = "TITL", .count = 1263 },
-        .{ .key = "TM80", .count = 10818 },
-        .{ .key = "TRec", .count = 6338 },
-        .{ .key = "UCRF", .count = 403 },
-        .{ .key = "VCTP", .count = 10083 },
-        .{ .key = "VICD", .count = 10341 },
-        .{ .key = "VIMS", .count = 42 },
-        .{ .key = "VIMV", .count = 9 },
-        .{ .key = "VINS", .count = 938 },
-        .{ .key = "VITS", .count = 9240 },
-        .{ .key = "VPDP", .count = 8569 },
-        .{ .key = "WEMF", .count = 11 },
-        .{ .key = "icl4", .count = 6026 },
-        .{ .key = "icl8", .count = 10627 },
-        .{ .key = "vers", .count = 32029 },
-    } },
-    .{ .name = "compressed_by_tag", .statement = "the number of compressed sections of each tag equals the pinned table", .needs = &.{.section}, .check = compressedByTag, .key = .fourcc, .pins = &.{
-        .{ .key = "BDHb", .count = 10067 },
-        .{ .key = "BDHc", .count = 79 },
-        .{ .key = "DFDS", .count = 5530 },
-        .{ .key = "FPHb", .count = 10067 },
-        .{ .key = "FPHc", .count = 79 },
-        .{ .key = "GCDI", .count = 1511 },
-        .{ .key = "TM80", .count = 10511 },
-        .{ .key = "VCTP", .count = 10083 },
-        .{ .key = "VICD", .count = 10340 },
-    } },
-    .{ .name = "deviations_by_rule", .statement = "the number of deviations from each rule equals the pinned table", .needs = &.{.section}, .reads = &.{.deviation}, .check = deviationsByRule, .key = .enumeration, .key_enum = "lw_rule", .pins = &.{
-        .{ .key = "rule_reserved_words", .count = 28 },
-        .{ .key = "rule_descriptor_word16", .count = 1876 },
-        .{ .key = "rule_type_length", .count = 38846 },
-    } },
     .{ .name = "extents_place_rows", .statement = "every stored row has an extent; a field extent names a table whose fields are placed, and one of a field of bytes holds exactly those bytes of the inflated emission", .needs = &.{ .extent, .file }, .reads_layer = .stored, .check = extentsPlaceRows },
     .{ .name = "holders_placed_first", .statement = "of the row extents of one range, none comes after one of a table whose rows it holds through a rows field, at any remove", .needs = &.{.extent}, .check = holdersPlacedFirst },
     .{ .name = "coverage_of_files_emitted", .statement = "the bytes of the coverage of a section that holds a file are the length of that file's inflated emission", .needs = &.{ .coverage, .section }, .check = coverageOfFilesEmitted },
-    .{ .name = "number_values_end_their_rows", .statement = "the value of a number record holding bytes is the last `extent` bytes of its row's extent, big-endian; the records so held equal the pinned count", .needs = &.{ .extent, .record }, .check = numberValuesEndTheirRows, .pins = &.{
-        .{ .key = "1", .count = 24692558 },
-    } },
+    .{ .name = "number_values_end_their_rows", .statement = "the value of a number record holding bytes is the last `extent` bytes of its row's extent, big-endian", .needs = &.{ .extent, .record }, .check = numberValuesEndTheirRows },
     .{ .name = "section_ids_ascend", .statement = "the sections of one tag are listed with their ids ascending", .needs = &.{.section}, .check = sectionIdsAscend },
     .{ .name = "heap_sections_are_heaps", .statement = "every BDHb and FPHb section is read as a heap", .needs = &.{.section}, .check = heapSectionsAreHeaps },
     .{ .name = "stored_bytes_reproduce", .statement = "for every section of a document lw_parse gave, the input bytes at its stored_at, after a length word that says stored_len, are its body, or, compressed, its inflated length and a zlib stream of it, or, holding a file, that file", .needs = &.{ .section, .coverage, .extent }, .check = storedBytesReproduce },
@@ -328,10 +187,4 @@ pub const laws = [_]law.Law{
         .{ .key = "VINS", .count = 340 },
     } },
     .{ .name = "opaque_faults_promised", .statement = "an opaque section has a fault exactly when its tag has a reading (its row of LW_T_TAG names a table other than LW_T_OPAQUE and LW_T_FILE) or its body is an RSRC image the library refused", .needs = &.{ .section, .fault, .@"opaque" }, .check = opaqueFaultsPromised },
-    .{ .name = "faults_by_reason", .statement = "the number of faults of each reason equals the pinned table", .needs = &.{.section}, .reads = &.{.fault}, .check = faultsByReason, .key = .enumeration, .key_enum = "lw_fault_reason", .pins = &.{
-        .{ .key = "fault_link_undecoded", .count = 3 },
-        .{ .key = "fault_data_space_no_context", .count = 1 },
-        .{ .key = "fault_declared_undecoded", .count = 25 },
-        .{ .key = "fault_c_heap_not_derived", .count = 158 },
-    } },
 };

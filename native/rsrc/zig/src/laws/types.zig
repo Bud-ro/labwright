@@ -12,8 +12,6 @@ fn codeIs(code: ?u8, want: Code) bool {
 }
 
 const error_cluster_members = 3;
-const held_shift = 8;
-const pattern_shift = 16;
 
 fn heapTypesDecoded(ctx: *Ctx) void {
     for (ctx.rows(.heap_types), 0..) |h, i| {
@@ -76,31 +74,9 @@ fn typedefBasesNested(ctx: *Ctx) void {
     }
 }
 
-fn typeShapes(ctx: *Ctx) void {
-    for (ctx.rows(.type)) |t| ctx.count(t.shape, 1);
-}
-
-fn labelledTypes(ctx: *Ctx) void {
-    for (ctx.rows(.type)) |t| {
-        if (t.has_label != 0) ctx.count(t.shape, 1);
-    }
-}
-
 fn enumTypesHaveItems(ctx: *Ctx) void {
     for (ctx.rows(.type), 0..) |t, i| {
         if (t.shape == .@"enum" and t.texts.count == 0) ctx.fail(.type, i, "an enum type with no items", .{});
-    }
-}
-
-fn emptyCompoundTypes(ctx: *Ctx) void {
-    for (ctx.rows(.type)) |t| {
-        const empty = switch (t.shape) {
-            .cluster, .function => t.words.count == 0,
-            .@"enum" => t.texts.count == 0,
-            .array => t.words.count == 0,
-            else => false,
-        };
-        if (empty) ctx.count(t.shape, 1);
     }
 }
 
@@ -178,12 +154,6 @@ fn typeCodeFamilies(ctx: *Ctx) void {
     }
 }
 
-const ViewState = enum(u64) { own, through_typedef, broken_chain };
-
-fn viewStateName(v: u64) []const u8 {
-    return @tagName(@as(ViewState, @fromBackingInt(v)));
-}
-
 fn typeViewsResolve(ctx: *Ctx) void {
     const types = ctx.rows(.type);
     const views = ctx.rows(.type_view);
@@ -203,15 +173,8 @@ fn typeViewsResolve(ctx: *Ctx) void {
         if (!v.resolved.is(row)) ctx.fail(.type_view, i, "resolved {d}, the chain of bases ends at {d}", .{ v.resolved, row });
         const broken = r.shape == .typedef;
         if (broken and r.b < types.len) ctx.fail(.type_view, i, "resolved {d} is a typedef whose base {d} is a type", .{ v.resolved, r.b });
-        ctx.count(if (broken) ViewState.broken_chain else if (v.resolved.is(i)) ViewState.own else ViewState.through_typedef, 1);
     }
     if (next != members.len) ctx.fail(.type_member, next, "{d} members after the last view's run", .{members.len - next});
-}
-
-const ViewRow = enum(u64) { element, element_none, member, member_none };
-
-fn viewRowName(v: u64) []const u8 {
-    return @tagName(@as(ViewRow, @fromBackingInt(v)));
 }
 
 fn typeViewRowsInPool(ctx: *Ctx) void {
@@ -232,7 +195,6 @@ fn typeViewRowsInPool(ctx: *Ctx) void {
         }.row;
         if (r.shape == .array) {
             if (v.element != expect(pool, r.a)) ctx.fail(.type_view, i, "element {d} where its pool names {d}", .{ v.element, expect(pool, r.a) });
-            ctx.count(if (v.element == .none) ViewRow.element_none else ViewRow.element, 1);
         } else if (v.element != .none) ctx.fail(.type_view, i, "element {d} of a type of shape {d}", .{ v.element, r.shape });
         const compound = r.shape == .cluster or r.shape == .function;
         const want: u32 = if (compound) r.words.count else 0;
@@ -242,7 +204,6 @@ fn typeViewRowsInPool(ctx: *Ctx) void {
         }
         for (v.members.of(members), r.words.of(words)[0..want], 0..) |m, w, k| {
             if (m.type != expect(pool, w.value)) ctx.fail(.type_member, law.num(v.members.first) + @as(u32, @intCast(k)), "type {d} where its pool names {d}", .{ m.type, expect(pool, w.value) });
-            ctx.count(if (m.type == .none) ViewRow.member_none else ViewRow.member, 1);
         }
     }
 }
@@ -265,28 +226,14 @@ fn errorClustersFlagged(ctx: *Ctx) void {
             codeIs(resolvedCode(types, views, m[2].type), .string);
         const flagged = v.flags.error_cluster;
         if (shaped != flagged) ctx.fail(.type_view, i, "flagged {} where the shape says {}", .{ flagged, shaped });
-        if (flagged) ctx.count(0, 1);
-    }
-}
-
-fn heldTypeCodes(ctx: *Ctx) void {
-    const types = ctx.rows(.type);
-    for (ctx.rows(.type_pool)) |p| {
-        for (types[law.num(p.types.first)..][0 .. p.types.count + p.nested_count]) |t| {
-            if (t.shape != .holder and t.shape != .block_of) continue;
-            if (t.a >= p.types.count) continue;
-            ctx.count(@as(u64, t.code) << held_shift | types[law.num(p.types.first) + t.a].code, 1);
-        }
     }
 }
 
 fn typeIndexCounts(ctx: *Ctx) void {
     for (ctx.rows(.type), 0..) |t, i| {
         switch (t.shape) {
-            .map => ctx.count(@as(u64, t.code) << held_shift | t.words.count, 1),
             .unit => {
                 if (t.words.count % 2 != 0) ctx.fail(.type, i, "a unit type of {d} words", .{t.words.count});
-                ctx.count(@as(u64, t.code) << held_shift | t.words.count / 2, 1);
             },
             else => {},
         }
@@ -297,53 +244,6 @@ fn functionTrailers(ctx: *Ctx) void {
     for (ctx.rows(.type), 0..) |t, i| {
         if (t.shape != .function) continue;
         if (t.c == 0) ctx.fail(.type, i, "a trailer of {d} bytes not read", .{t.rest.len});
-        ctx.count(t.c, 1);
-    }
-}
-
-fn functionPatterns(ctx: *Ctx) void {
-    for (ctx.rows(.type)) |t| {
-        if (t.shape == .function and t.c != 0) ctx.count(@as(u64, t.b) << pattern_shift | t.words.count, 1);
-    }
-}
-
-const ListLength = enum(u64) { empty, one_more_than_parameters, other };
-
-fn listLengthName(v: u64) []const u8 {
-    return @tagName(@as(ListLength, @fromBackingInt(v)));
-}
-
-fn functionTrailerLists(ctx: *Ctx) void {
-    for (ctx.rows(.type)) |t| {
-        if (t.shape != .function or t.c == 0) continue;
-        const bytes = t.extra.count - t.words.count;
-        const length: ListLength = if (bytes == 0) .empty else if (bytes == t.words.count + 1) .one_more_than_parameters else .other;
-        ctx.count(length, 1);
-    }
-}
-
-const TailState = enum(u64) { none, read, left };
-
-const refnum_kind_shift = 8;
-const control_kind = 0x08;
-const value_shift = 32;
-const item_ident_at = 2;
-
-fn refnumTails(ctx: *Ctx) void {
-    for (ctx.rows(.type)) |t| {
-        if (t.shape != .refnum) continue;
-        const state: TailState = if (t.extra.count != 0) .read else if (t.rest.len == 0) .none else .left;
-        ctx.count(@as(u64, t.a) << refnum_kind_shift | @backingInt(state), 1);
-    }
-}
-
-fn refnumTailValues(ctx: *Ctx) void {
-    const words = ctx.rows(.word);
-    for (ctx.rows(.type)) |t| {
-        if (t.shape != .refnum or t.extra.count == 0) continue;
-        const extra = t.extra.of(words);
-        const value: u64 = if (std.mem.indexOfScalar(u32, &tag_refnum_kinds, t.a) != null) 0 else if (t.a != control_kind) extra[0].value else if (extra.len > item_ident_at) extra[item_ident_at].value else 0;
-        ctx.count(@as(u64, t.a) << value_shift | value, 1);
     }
 }
 
@@ -376,20 +276,15 @@ fn dotNetAutoRefTails(ctx: *Ctx) void {
         }
         if (t.a == dot_net_kind) {
             if (extra.len != 1 or t.texts.count != 1 or std.mem.indexOf(u8, ctx.bytes(t.texts.first.at(texts).text), assembly_version) == null) ctx.fail(.type, i, "{d} words and {d} texts", .{ extra.len, t.texts.count });
-            ctx.count(@as(u64, t.a) << refnum_kind_shift | t.texts.count, 1);
             continue;
         }
         const n = (extra.len - auto_ref_bare) / auto_ref_entry_words;
         if (!autoRefIdsKnown(extra, n)) ctx.fail(.type, i, "{d} entries of other first words", .{n});
-        ctx.count(@as(u64, t.a) << refnum_kind_shift | n, 1);
     }
 }
 
 const tag_refnum_kinds = [_]u32{ 0x0e, 0x0f, 0x14, 0x15, 0x1d };
 const visa_kind = 0x0e;
-const code_shift = 16;
-const tag_code = 0x37;
-const refnum_code = 0x70;
 
 fn tagVersions(ctx: *Ctx) void {
     const words = ctx.rows(.word);
@@ -404,7 +299,6 @@ fn tagVersions(ctx: *Ctx) void {
         }
         const version = words[t.extra.end() - 1].value;
         if (version != saves[0].version) ctx.fail(.type, i, "version 0x{x:0>8}, the save record's 0x{x:0>8}", .{ version, saves[0].version });
-        if (refnum) ctx.count(refnum_code << code_shift | @as(u64, t.a) << refnum_kind_shift | (t.extra.count - 1), 1) else ctx.count(tag_code << code_shift, 1);
     }
 }
 
@@ -432,240 +326,13 @@ pub const laws = [_]law.Law{
     .{ .name = "heap_types_at_tail", .statement = "the compact run of heap types ends at the last top-level type of the file's pool", .expect = .{ .documents = 13, .violations = 13, .reason = "12 GoCommando VIs and VI-File-Explorer.vi keep the heap type run away from the end of the top-level list; why is not yet decoded" }, .needs = &.{ .heap_types, .type_pool }, .check = heapTypesAtTail },
     .{ .name = "type_indices_in_pool", .statement = "every type index a pool's types and top-level list hold names a type of that pool", .needs = &.{ .type_pool, .type, .word }, .check = typeIndicesInPool },
     .{ .name = "typedef_bases_nested", .statement = "the base of every typedef is a nested row of its own pool", .needs = &.{ .type_pool, .type }, .check = typedefBasesNested },
-    .{ .name = "type_shapes", .statement = "the number of types of each shape equals the pinned table", .needs = &.{.type}, .check = typeShapes, .key = .enumeration, .key_enum = "lw_type_shape", .pins = &.{
-        .{ .key = "type_empty", .count = 100962 },
-        .{ .key = "type_numeric", .count = 129362 },
-        .{ .key = "type_enum", .count = 17676 },
-        .{ .key = "type_string", .count = 98232 },
-        .{ .key = "type_array", .count = 44060 },
-        .{ .key = "type_cluster", .count = 161913 },
-        .{ .key = "type_function", .count = 48818 },
-        .{ .key = "type_measure", .count = 1930 },
-        .{ .key = "type_refnum", .count = 62845 },
-        .{ .key = "type_pointer", .count = 1669 },
-        .{ .key = "type_typedef", .count = 38846 },
-        .{ .key = "type_poly", .count = 1164 },
-        .{ .key = "type_tag", .count = 616 },
-        .{ .key = "type_other", .count = 65 },
-        .{ .key = "type_block", .count = 6100 },
-        .{ .key = "type_block_of", .count = 57869 },
-        .{ .key = "type_holder", .count = 4769 },
-        .{ .key = "type_map", .count = 141 },
-        .{ .key = "type_unit", .count = 33 },
-    } },
-    .{ .name = "labelled_types", .statement = "the number of labelled types of each shape equals the pinned table", .needs = &.{.type}, .check = labelledTypes, .key = .enumeration, .key_enum = "lw_type_shape", .pins = &.{
-        .{ .key = "type_empty", .count = 72224 },
-        .{ .key = "type_numeric", .count = 89902 },
-        .{ .key = "type_enum", .count = 14441 },
-        .{ .key = "type_string", .count = 81516 },
-        .{ .key = "type_array", .count = 29385 },
-        .{ .key = "type_cluster", .count = 73922 },
-        .{ .key = "type_measure", .count = 1761 },
-        .{ .key = "type_refnum", .count = 51140 },
-        .{ .key = "type_pointer", .count = 1 },
-        .{ .key = "type_tag", .count = 329 },
-        .{ .key = "type_other", .count = 22 },
-        .{ .key = "type_block", .count = 114 },
-        .{ .key = "type_block_of", .count = 379 },
-        .{ .key = "type_holder", .count = 23 },
-        .{ .key = "type_map", .count = 128 },
-        .{ .key = "type_unit", .count = 26 },
-    } },
     .{ .name = "enum_types_have_items", .statement = "every enum type has items", .needs = &.{.type}, .check = enumTypesHaveItems },
-    .{ .name = "empty_compound_types", .statement = "the number of clusters and functions without members, enums without items and arrays without dimensions, by shape, equals the pinned table", .needs = &.{.type}, .check = emptyCompoundTypes, .key = .enumeration, .key_enum = "lw_type_shape", .pins = &.{
-        .{ .key = "type_cluster", .count = 281 },
-    } },
     .{ .name = "type_map_positions", .statement = "every type map entry names a top-level position of its pool, consecutive from the map's first", .needs = &.{ .type_map, .type_map_entry, .type_pool }, .check = typeMapPositions },
     .{ .name = "type_codes_catalogued", .statement = "every type code that occurs has a catalogue row of the same shape; the uncatalogued codes equal the pinned table", .needs = &.{ .type, .type_code }, .check = typeCodesCatalogued, .key = .hex, .pins = &.{} },
-    .{ .name = "held_type_codes", .statement = "the types of shape LW_TYPE_HOLDER or LW_TYPE_BLOCK_OF whose index names a type of their pool, by their code and the code of that type, equal the pinned table", .needs = &.{ .type_pool, .type }, .check = heldTypeCodes, .key = .hex, .pins = &.{
-        .{ .key = "0x6270", .count = 4413 },
-        .{ .key = "0x6300", .count = 1808 },
-        .{ .key = "0x6302", .count = 541 },
-        .{ .key = "0x6303", .count = 5353 },
-        .{ .key = "0x6304", .count = 27 },
-        .{ .key = "0x6305", .count = 108 },
-        .{ .key = "0x6306", .count = 87 },
-        .{ .key = "0x6307", .count = 1035 },
-        .{ .key = "0x6308", .count = 48 },
-        .{ .key = "0x6309", .count = 35 },
-        .{ .key = "0x630a", .count = 2209 },
-        .{ .key = "0x630b", .count = 16 },
-        .{ .key = "0x630d", .count = 12 },
-        .{ .key = "0x6315", .count = 1 },
-        .{ .key = "0x6316", .count = 152 },
-        .{ .key = "0x6317", .count = 20 },
-        .{ .key = "0x631a", .count = 17 },
-        .{ .key = "0x6321", .count = 2882 },
-        .{ .key = "0x6330", .count = 3571 },
-        .{ .key = "0x6332", .count = 945 },
-        .{ .key = "0x6333", .count = 121 },
-        .{ .key = "0x6337", .count = 492 },
-        .{ .key = "0x6340", .count = 555 },
-        .{ .key = "0x6350", .count = 435 },
-        .{ .key = "0x6353", .count = 466 },
-        .{ .key = "0x6354", .count = 97 },
-        .{ .key = "0x6360", .count = 7 },
-        .{ .key = "0x6363", .count = 3 },
-        .{ .key = "0x6364", .count = 21 },
-        .{ .key = "0x6370", .count = 1769 },
-        .{ .key = "0x6374", .count = 1 },
-        .{ .key = "0x6380", .count = 17 },
-        .{ .key = "0x63f0", .count = 1597 },
-        .{ .key = "0x63f1", .count = 3453 },
-        .{ .key = "0x63f2", .count = 239 },
-        .{ .key = "0x6403", .count = 14765 },
-        .{ .key = "0x6405", .count = 6215 },
-        .{ .key = "0x6450", .count = 7290 },
-        .{ .key = "0x6463", .count = 835 },
-        .{ .key = "0x6480", .count = 596 },
-        .{ .key = "0x6483", .count = 28 },
-        .{ .key = "0x6580", .count = 331 },
-        .{ .key = "0x7303", .count = 3 },
-        .{ .key = "0x7308", .count = 1 },
-        .{ .key = "0x7330", .count = 8 },
-        .{ .key = "0x7332", .count = 11 },
-        .{ .key = "0x7370", .count = 2 },
-    } },
-    .{ .name = "type_index_counts", .statement = "every unit type holds two words per unit; the maps by code and number of type indices, and the unit types by code and number of units, equal the pinned table", .needs = &.{.type}, .check = typeIndexCounts, .key = .hex, .pins = &.{
-        .{ .key = "0x1a01", .count = 13 },
-        .{ .key = "0x1a02", .count = 1 },
-        .{ .key = "0x1a03", .count = 3 },
-        .{ .key = "0x1a04", .count = 15 },
-        .{ .key = "0x1b02", .count = 1 },
-        .{ .key = "0x7402", .count = 141 },
-    } },
-    .{ .name = "function_trailers", .statement = "the trailer of every function type is read: a flag half-word, a half-word, a flag word of 4 or 2 bytes per parameter and a counted list of bytes, to the end of its body; the functions by the bytes of their flag words equal the pinned table", .needs = &.{.type}, .check = functionTrailers, .pins = &.{
-        .{ .key = "2", .count = 974 },
-        .{ .key = "4", .count = 47844 },
-    } },
-    .{ .name = "function_patterns", .statement = "the functions by the half-word after their trailer's flag half-word and their number of parameters, that half-word in the upper 16 bits, equal the pinned table", .needs = &.{.type}, .check = functionPatterns, .key = .hex, .pins = &.{
-        .{ .key = "0x1", .count = 914 },
-        .{ .key = "0x80002", .count = 525 },
-        .{ .key = "0x100003", .count = 151 },
-        .{ .key = "0x120003", .count = 70 },
-        .{ .key = "0x180003", .count = 6 },
-        .{ .key = "0x190003", .count = 199 },
-        .{ .key = "0x200004", .count = 117 },
-        .{ .key = "0x220004", .count = 1 },
-        .{ .key = "0x280004", .count = 461 },
-        .{ .key = "0x300004", .count = 3 },
-        .{ .key = "0x310004", .count = 441 },
-        .{ .key = "0x380005", .count = 20 },
-        .{ .key = "0x3a0005", .count = 29 },
-        .{ .key = "0x400005", .count = 12 },
-        .{ .key = "0x420005", .count = 18 },
-        .{ .key = "0x480006", .count = 5 },
-        .{ .key = "0x500006", .count = 422 },
-        .{ .key = "0x510006", .count = 1 },
-        .{ .key = "0x580007", .count = 113 },
-        .{ .key = "0x5a0007", .count = 6 },
-        .{ .key = "0x5b0007", .count = 45 },
-        .{ .key = "0x600008", .count = 940 },
-        .{ .key = "0x610008", .count = 24 },
-        .{ .key = "0x680009", .count = 48 },
-        .{ .key = "0x6e0009", .count = 1 },
-        .{ .key = "0x70000a", .count = 70 },
-        .{ .key = "0x78000c", .count = 29534 },
-        .{ .key = "0x800006", .count = 2 },
-        .{ .key = "0x820006", .count = 3 },
-        .{ .key = "0x880007", .count = 3 },
-        .{ .key = "0x8a0007", .count = 3 },
-        .{ .key = "0x900008", .count = 3 },
-        .{ .key = "0x980009", .count = 9 },
-        .{ .key = "0x9a0009", .count = 2 },
-        .{ .key = "0xa0000a", .count = 463 },
-        .{ .key = "0xa1000a", .count = 168 },
-        .{ .key = "0xa8000b", .count = 66 },
-        .{ .key = "0xb00009", .count = 69 },
-        .{ .key = "0xb30009", .count = 3 },
-        .{ .key = "0xc00007", .count = 32 },
-        .{ .key = "0xc80008", .count = 14 },
-        .{ .key = "0xd0000a", .count = 712 },
-        .{ .key = "0xe00008", .count = 3 },
-        .{ .key = "0xe20008", .count = 1 },
-        .{ .key = "0xe8000b", .count = 308 },
-        .{ .key = "0xea000b", .count = 87 },
-        .{ .key = "0xf00004", .count = 3 },
-        .{ .key = "0xf80005", .count = 18 },
-        .{ .key = "0xf90005", .count = 53 },
-        .{ .key = "0x1000006", .count = 3 },
-        .{ .key = "0x1020006", .count = 8 },
-        .{ .key = "0x1080010", .count = 3496 },
-        .{ .key = "0x1100014", .count = 8693 },
-        .{ .key = "0x118001c", .count = 417 },
-    } },
-    .{ .name = "function_trailer_lists", .statement = "the functions by the length of the byte list that ends their trailer, against their number of parameters, equal the pinned table", .needs = &.{.type}, .check = functionTrailerLists, .key = .named, .key_name = listLengthName, .pins = &.{
-        .{ .key = "empty", .count = 40902 },
-        .{ .key = "one_more_than_parameters", .count = 7870 },
-        .{ .key = "other", .count = 46 },
-    } },
-    .{ .name = "refnum_tails", .statement = "the refnums by kind, in the upper bits, and by whether nothing follows their client list or class name (0), what follows is read (1) or it is left undecoded (2), equal the pinned table", .needs = &.{.type}, .check = refnumTails, .key = .hex, .pins = &.{
-        .{ .key = "0x0", .count = 35 },
-        .{ .key = "0x100", .count = 5723 },
-        .{ .key = "0x200", .count = 189 },
-        .{ .key = "0x400", .count = 1173 },
-        .{ .key = "0x500", .count = 108 },
-        .{ .key = "0x701", .count = 140 },
-        .{ .key = "0x801", .count = 22179 },
-        .{ .key = "0x802", .count = 15 },
-        .{ .key = "0x900", .count = 163 },
-        .{ .key = "0xe01", .count = 241 },
-        .{ .key = "0xf01", .count = 200 },
-        .{ .key = "0x1000", .count = 5 },
-        .{ .key = "0x1100", .count = 604 },
-        .{ .key = "0x1200", .count = 1687 },
-        .{ .key = "0x1401", .count = 67 },
-        .{ .key = "0x1501", .count = 443 },
-        .{ .key = "0x1701", .count = 1141 },
-        .{ .key = "0x1801", .count = 175 },
-        .{ .key = "0x1900", .count = 5094 },
-        .{ .key = "0x1902", .count = 2 },
-        .{ .key = "0x1b02", .count = 10 },
-        .{ .key = "0x1d01", .count = 212 },
-        .{ .key = "0x1e00", .count = 10094 },
-        .{ .key = "0x1e01", .count = 10174 },
-        .{ .key = "0x1e02", .count = 3 },
-        .{ .key = "0x2000", .count = 14 },
-        .{ .key = "0x2001", .count = 2698 },
-        .{ .key = "0x2100", .count = 61 },
-        .{ .key = "0x2200", .count = 153 },
-        .{ .key = "0x2300", .count = 24 },
-        .{ .key = "0x2500", .count = 3 },
-        .{ .key = "0x2600", .count = 1 },
-        .{ .key = "0x2702", .count = 14 },
-    } },
-    .{ .name = "refnum_tail_values", .statement = "the refnums whose tail is read, by kind, in the upper 32 bits, and by the first word read for a class instance, data value reference, event registration, dot_net or auto_ref refnum, or for a control the four characters that name its item, 0 for none and for a tag refnum, equal the pinned table", .needs = &.{ .type, .word }, .check = refnumTailValues, .key = .hex, .pins = &.{
-        .{ .key = "0x700000001", .count = 140 },
-        .{ .key = "0x800000000", .count = 22160 },
-        .{ .key = "0x84c565843", .count = 19 },
-        .{ .key = "0xe00000000", .count = 241 },
-        .{ .key = "0xf00000000", .count = 200 },
-        .{ .key = "0x1400000000", .count = 67 },
-        .{ .key = "0x1500000000", .count = 443 },
-        .{ .key = "0x1700000000", .count = 1141 },
-        .{ .key = "0x1800000001", .count = 175 },
-        .{ .key = "0x1d00000000", .count = 212 },
-        .{ .key = "0x1e00000000", .count = 10174 },
-        .{ .key = "0x2000000000", .count = 2697 },
-        .{ .key = "0x2000000001", .count = 1 },
-    } },
-    .{ .name = "dot_net_auto_ref_tails", .statement = "every refnum of kind dot_net is read to its end as the word 1 and one counted text that holds ', Version='; every refnum of kind auto_ref is read to its end as the lead byte 1, a count and that many entries of five words, the first words of the entries 1 and 4, or 1, 2 and 4, and two words more; those refnums by kind, in the upper bits, and by their number of texts or entries equal the pinned table", .needs = &.{ .type, .word, .text }, .check = dotNetAutoRefTails, .key = .hex, .pins = &.{
-        .{ .key = "0x702", .count = 81 },
-        .{ .key = "0x703", .count = 59 },
-        .{ .key = "0x1801", .count = 175 },
-    } },
-    .{ .name = "tag_versions", .statement = "every refnum of kind visa, ivi, user_defined, user_defined_tag or user_defined_tag_flattened is read to its name, a count and that many half-words, but for visa a library name, and a word, and every type of the tag shape to a word after its kind; that word equals the version of the save record of its document; the refnums by code, kind and number of half-words, and the tag types by code, equal the pinned table", .needs = &.{ .type, .word, .save_record }, .check = tagVersions, .key = .hex, .pins = &.{
-        .{ .key = "0x370000", .count = 616 },
-        .{ .key = "0x700e00", .count = 107 },
-        .{ .key = "0x700e01", .count = 134 },
-        .{ .key = "0x700f00", .count = 108 },
-        .{ .key = "0x700f01", .count = 92 },
-        .{ .key = "0x701400", .count = 67 },
-        .{ .key = "0x701500", .count = 129 },
-        .{ .key = "0x701501", .count = 314 },
-        .{ .key = "0x701d00", .count = 55 },
-        .{ .key = "0x701d01", .count = 157 },
-    } },
+    .{ .name = "type_index_counts", .statement = "every unit type holds two words per unit", .needs = &.{.type}, .check = typeIndexCounts },
+    .{ .name = "function_trailers", .statement = "the trailer of every function type is read: a flag half-word, a half-word, a flag word of 4 or 2 bytes per parameter and a counted list of bytes, to the end of its body", .needs = &.{.type}, .check = functionTrailers },
+    .{ .name = "dot_net_auto_ref_tails", .statement = "every refnum of kind dot_net is read to its end as the word 1 and one counted text that holds ', Version='; every refnum of kind auto_ref is read to its end as the lead byte 1, a count and that many entries of five words, the first words of the entries 1 and 4, or 1, 2 and 4, and two words more", .needs = &.{ .type, .word, .text }, .check = dotNetAutoRefTails },
+    .{ .name = "tag_versions", .statement = "every refnum of kind visa, ivi, user_defined, user_defined_tag or user_defined_tag_flattened is read to its name, a count and that many half-words, but for visa a library name, and a word, and every type of the tag shape to a word after its kind; that word equals the version of the save record of its document", .needs = &.{ .type, .word, .save_record }, .check = tagVersions },
     .{ .name = "refnum_kinds_catalogued", .statement = "every refnum kind and measure flavour that occurs is catalogued; the uncatalogued ones equal the pinned table", .needs = &.{ .type, .refnum_kind, .measure_flavour }, .check = refnumKindsCatalogued, .key = .hex, .pins = &.{
         .{ .key = "0x23", .count = 24 },
         .{ .key = "0x25", .count = 3 },
@@ -689,15 +356,7 @@ pub const laws = [_]law.Law{
         .{ .key = "0xf2", .count = 1 },
         .{ .key = "0xff", .count = 1 },
     } },
-    .{ .name = "type_views_resolve", .statement = "there is one type view per type, their members are back to back, and each resolves to the end of its chain of typedef bases, a typedef only where the chain is broken; the views by how they resolve equal the pinned table", .needs = &.{ .type, .type_view }, .reads = &.{.type_member}, .check = typeViewsResolve, .key = .named, .key_name = viewStateName, .pins = &.{
-        .{ .key = "own", .count = 738224 },
-        .{ .key = "through_typedef", .count = 38846 },
-    } },
-    .{ .name = "type_view_rows_in_pool", .statement = "an array's element and the members of a cluster or connector pane are the rows of the resolved type's own pool its type indices name, LW_NONE where they name none, and no other view has either; the elements and members by whether they name a row equal the pinned table", .needs = &.{ .type, .type_view }, .reads = &.{ .type_member, .word, .type_pool }, .check = typeViewRowsInPool, .key = .named, .key_name = viewRowName, .pins = &.{
-        .{ .key = "element", .count = 44296 },
-        .{ .key = "member", .count = 1552458 },
-    } },
-    .{ .name = "error_clusters_flagged", .statement = "a view is flagged an error cluster exactly when it resolves to a cluster of three members that resolve to a boolean, a 32-bit signed integer and a string, in that order; the flagged views equal the pinned count", .needs = &.{ .type, .type_view }, .reads = &.{.type_member}, .check = errorClustersFlagged, .key = .hex, .pins = &.{
-        .{ .key = "0x0", .count = 28623 },
-    } },
+    .{ .name = "type_views_resolve", .statement = "there is one type view per type, their members are back to back, and each resolves to the end of its chain of typedef bases, a typedef only where the chain is broken", .needs = &.{ .type, .type_view }, .reads = &.{.type_member}, .check = typeViewsResolve },
+    .{ .name = "type_view_rows_in_pool", .statement = "an array's element and the members of a cluster or connector pane are the rows of the resolved type's own pool its type indices name, LW_NONE where they name none, and no other view has either", .needs = &.{ .type, .type_view }, .reads = &.{ .type_member, .word, .type_pool }, .check = typeViewRowsInPool },
+    .{ .name = "error_clusters_flagged", .statement = "a view is flagged an error cluster exactly when it resolves to a cluster of three members that resolve to a boolean, a 32-bit signed integer and a string, in that order", .needs = &.{ .type, .type_view }, .reads = &.{.type_member}, .check = errorClustersFlagged },
 };

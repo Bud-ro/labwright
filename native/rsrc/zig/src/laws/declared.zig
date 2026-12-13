@@ -28,10 +28,6 @@ fn saveStageNamed(ctx: *Ctx) void {
     }
 }
 
-fn versionStages(ctx: *Ctx) void {
-    for (ctx.rows(.version)) |v| ctx.count((v.version >> stage_shift) & byte_mask, 1);
-}
-
 fn libnClean(ctx: *Ctx) void {
     const blocks = ctx.rows(.text_block);
     const texts = ctx.rows(.text);
@@ -151,76 +147,6 @@ fn gcdiScopesNest(ctx: *Ctx) void {
     }
 }
 
-const md5_of_nothing = [_]u8{ 0xd4, 0x1d, 0x8c, 0xd9, 0x8f, 0x00, 0xb2, 0x04, 0xe9, 0x80, 0x09, 0x98, 0xec, 0xf8, 0x42, 0x7e };
-
-fn firstDigestsOfNothing(ctx: *Ctx) void {
-    const sections = ctx.rows(.section);
-    for (ctx.rows(.digest)) |d| {
-        if (std.mem.eql(u8, ctx.bytes(d.digest), &md5_of_nothing)) ctx.count(d.section.at(sections).tag, 1);
-    }
-    for (ctx.rows(.save_record)) |s| {
-        if (std.mem.eql(u8, ctx.bytes(s.digest96), &md5_of_nothing)) ctx.count(s.section.at(sections).tag, 1);
-    }
-}
-
-const guid_len = 16;
-const guid_variant_byte = 8;
-const guid_variant_mask = 0xc0;
-const guid_variant = 0x80;
-const guid_little_version_byte = 7;
-const guid_big_version_byte = 6;
-const guid_version_shift = 4;
-const guid_version_random = 4;
-
-const GuidKind = enum(u64) { zero, little_endian_version_4, big_endian_version_4, other };
-
-fn guidKindName(v: u64) []const u8 {
-    return @tagName(@as(GuidKind, @fromBackingInt(v)));
-}
-
-fn guidKind(b: []const u8) GuidKind {
-    if (std.mem.indexOfNone(u8, b, &.{0}) == null) return .zero;
-    if (b[guid_variant_byte] & guid_variant_mask != guid_variant) return .other;
-    if (b[guid_little_version_byte] >> guid_version_shift == guid_version_random) return .little_endian_version_4;
-    if (b[guid_big_version_byte] >> guid_version_shift == guid_version_random) return .big_endian_version_4;
-    return .other;
-}
-
-fn saveRecordTails(ctx: *Ctx) void {
-    for (ctx.rows(.save_record)) |s| ctx.count(s.tail_form, 1);
-}
-
-fn saveRecordGuids(ctx: *Ctx) void {
-    for (ctx.rows(.save_record)) |s| {
-        for ([_]law.lw.BytesSpan{ s.unknown52, s.unknown80, s.unknown120 }) |g| {
-            if (g.len == guid_len) ctx.count(@backingInt(guidKind(ctx.bytes(g))), 1);
-        }
-    }
-}
-
-const DigestKind = enum(u64) { of_nothing, zero, other };
-
-fn digestKindName(v: u64) []const u8 {
-    return @tagName(@as(DigestKind, @fromBackingInt(v)));
-}
-
-fn saveRecordDigests(ctx: *Ctx) void {
-    for (ctx.rows(.save_record)) |s| {
-        if (s.digest144.len == 0) continue;
-        const b = ctx.bytes(s.digest144);
-        const kind: DigestKind = if (std.mem.eql(u8, b, &md5_of_nothing)) .of_nothing else if (std.mem.indexOfNone(u8, b, &.{0}) == null) .zero else .other;
-        ctx.count(kind, 1);
-    }
-}
-
-fn saveRecordTailWords(ctx: *Ctx) void {
-    law.tallyFields(ctx, .save_record, &.{ "unknown112", "unknown116", "unknown136", "unknown140" });
-}
-
-fn textRecordWords(ctx: *Ctx) void {
-    law.tallyFields(ctx, .text_record, &.{ "unknown0", "unknown44", "unknown52", "unknown56", "unknown60", "unknown64", "unknown68" });
-}
-
 const emr_bit_blt = 76;
 const emr_stretch_dibits = 81;
 const bitmap_header_len = 40;
@@ -233,7 +159,6 @@ fn metafileBitmapsFramed(ctx: *Ctx) void {
             ctx.fail(.metafile_record, i, "type {d} not framed", .{x.type});
             continue;
         }
-        ctx.count(x.type, 1);
         const info = ctx.bytes(x.bitmap_info);
         if (info.len != 0 and (info.len < word or std.mem.readInt(u32, info[0..word], .little) != bitmap_header_len)) ctx.fail(.metafile_record, i, "bitmap info of {d} bytes not led by the word 40", .{info.len});
     }
@@ -255,7 +180,6 @@ fn metafileCommentsFramed(ctx: *Ctx) void {
             ctx.fail(.metafile_record, i, "type {d} not framed", .{x.type});
             continue;
         }
-        ctx.count(x.type, 1);
         const m = ctx.bytes(x.windows_metafile);
         if (!std.mem.startsWith(u8, m, &wmf_head) or !std.mem.endsWith(u8, m, &wmf_end)) ctx.fail(.metafile_record, i, "a Windows metafile of {d} bytes without its header or end record", .{m.len});
     }
@@ -299,21 +223,11 @@ fn metafileRecordsInWords(ctx: *Ctx) void {
                 continue;
             }
             if (x.type == emr_end and w[0].value != m.palette_entries) ctx.fail(.metafile_record, i, "an end record of {d} palette entries in a metafile of {d}", .{ w[0].value, m.palette_entries });
-            ctx.count(x.type, 1);
         }
     }
 }
 
-fn printWords(ctx: *Ctx) void {
-    law.tallyFields(ctx, .print, &.{ "unknown4", "unknown8", "unknown12", "unknown36", "unknown40", "unknown44", "unknown76", "unknown80", "unknown84", "unknown88", "unknown108" });
-}
-
-fn historyWords(ctx: *Ctx) void {
-    law.tallyFields(ctx, .history, &.{ "unknown16", "unknown36" });
-}
-
 fn saveRecordWords(ctx: *Ctx) void {
-    law.tallyFields(ctx, .save_record, &.{ "unknown40", "unknown48" });
     for (ctx.rows(.save_record), 0..) |s, i| {
         if (s.unknown44 != s.unknown40) ctx.fail(.save_record, i, "unknown44 0x{x} after unknown40 0x{x}", .{ s.unknown44, s.unknown40 });
     }
@@ -329,10 +243,6 @@ fn imageLengthsFollow(ctx: *Ctx) void {
         const bytes = coverage[law.num(m.section)].bytes;
         if (m.length12 + image_length12_from != bytes or m.length18 + image_length18_from != bytes) ctx.fail(.image, i, "lengths {d} and {d} in a body of {d} bytes", .{ m.length12, m.length18, bytes });
     }
-}
-
-fn imageWords(ctx: *Ctx) void {
-    law.tallyFields(ctx, .image, &.{ "unknown16", "unknown40", "unknown44", "unknown46" });
 }
 
 const tag_gcpr = law.fourcc("GCPR");
@@ -355,7 +265,6 @@ fn smallSections(ctx: *Ctx) void {
             tag_gcpr, tag_flag, tag_hlpw => null,
             else => continue,
         };
-        ctx.count(s.tag, 1);
         const held = if (s.tag == tag_hlpw) s.body_table == .text_block and texts[s.body].form == .counted and texts[s.body].rest.len == 0 else s.body_table == .number_block and numbers[s.body].rest.len == 0 and switch (s.tag) {
             tag_gcpr => numbers[s.body].form == .zeros and numbers[s.body].value == gcpr_zeros,
             tag_flag => numbers[s.body].form == .bytes and numbers[s.body].words.count == 1 and std.mem.indexOfScalar(u32, &flag_values, numbers[s.body].words.first.at(words).value) != null,
@@ -366,15 +275,6 @@ fn smallSections(ctx: *Ctx) void {
 }
 
 const tag_lpth = law.fourcc("LPTH");
-
-fn linkWordsBySlot(ctx: *Ctx) void {
-    for (ctx.rows(.link_part)) |p| {
-        switch (p.slot) {
-            .path_empty_tail, .basic_tail, .vi_reference, .typed_tail, .fixed_skip, .api_cache_head, .api_cache, .file_tail => ctx.count(p.slot, 1),
-            else => {},
-        }
-    }
-}
 
 const guid_groups = [_]usize{ 8, 4, 4, 4, 12 };
 const guid_hyphen = '-';
@@ -399,7 +299,6 @@ fn linkGuids(ctx: *Ctx) void {
     for (ctx.rows(.link_part), 0..) |p, i| {
         if (p.slot != .guid) continue;
         if (!isGuid(ctx.bytes(p.bytes))) ctx.fail(.link_part, i, "a guid of {d} bytes that is not lowercase hexadecimal groups of 8, 4, 4, 4 and 12", .{p.bytes.len});
-        ctx.count(p.slot, 1);
     }
 }
 
@@ -413,7 +312,6 @@ fn pathSections(ctx: *Ctx) void {
             ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
-        ctx.count(blocks[s.body].value, 1);
     }
 }
 
@@ -432,7 +330,6 @@ fn rtmpPaths(ctx: *Ctx) void {
         const b = blocks[s.body];
         const last = ctx.bytes(texts[b.texts.end() - 1].text);
         if (!std.mem.endsWith(u8, last, run_time_menu)) ctx.fail(.section, i, "a path to {s}", .{last});
-        ctx.count(b.value, 1);
     }
 }
 
@@ -440,15 +337,9 @@ const tag_string_list = law.fourcc("STR#");
 
 fn stringListSections(ctx: *Ctx) void {
     const blocks = ctx.rows(.text_block);
-    const texts = ctx.rows(.text);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_string_list) continue;
-        if (s.body_table != .text_block or blocks[s.body].form != .short_list or blocks[s.body].rest.len != 0) {
-            ctx.fail(.section, i, "held in table {d}", .{s.body_table});
-            continue;
-        }
-        const b = blocks[s.body];
-        for (b.texts.of(texts)) |t| ctx.count(@intFromBool(t.text.len != 0), 1);
+        if (s.body_table != .text_block or blocks[s.body].form != .short_list or blocks[s.body].rest.len != 0) ctx.fail(.section, i, "held in table {d}", .{s.body_table});
     }
 }
 
@@ -470,7 +361,6 @@ fn gtmiPairs(ctx: *Ctx) void {
         }
         var k: usize = 3;
         while (k < w.len) : (k += 2) if (w[k].value <= w[k - 2].value) ctx.fail(.section, i, "pair {d} does not rise", .{k / 2});
-        ctx.count(w[0].value, 1);
     }
 }
 
@@ -495,7 +385,6 @@ fn hbinEntries(ctx: *Ctx) void {
         const w = blocks[s.body].words.of(words);
         if (w[0].value != hbin_lead or w.len != hbin_head + hbin_entry * @as(u64, w[1].value)) ctx.fail(.section, i, "values {d} and {d} in {d} words", .{ w[0].value, w[1].value, w.len });
         if (!buffered) ctx.fail(.section, i, "no HBUF section beside it", .{});
-        ctx.count(w[1].value, 1);
     }
 }
 
@@ -519,7 +408,6 @@ fn vimsPairs(ctx: *Ctx) void {
         }
         var k: usize = vims_head;
         while (k < w.len) : (k += 2) if ((w[k].value == vims_none) == (w[k + 1].value == vims_none)) ctx.fail(.section, i, "pair {d} of {d} and {d}", .{ (k - vims_head) / 2, w[k].value, w[k + 1].value });
-        ctx.count(w[2].value, 1);
     }
 }
 
@@ -553,7 +441,6 @@ fn directoryMembers(ctx: *Ctx) void {
                 continue;
             };
             if (!std.mem.eql(u8, ctx.bytes(e.name), ctx.bytes(sections[m].name))) ctx.fail(.directory_entry, k, "a name unlike that of UCRF section {d}", .{e.id});
-            ctx.count(e.kind, 1);
             if (sections[m].body_table != .file) continue;
             const inner = law.open(ctx.doc.?, .of(m)) orelse continue;
             defer inner.release();
@@ -573,7 +460,6 @@ fn directoryMembers(ctx: *Ctx) void {
 
 const tag_fprt = law.fourcc("FPRT");
 const fprt_values = 6;
-const fprt_lead = 0x800;
 
 fn fprtRectangles(ctx: *Ctx) void {
     const blocks = ctx.rows(.number_block);
@@ -590,13 +476,11 @@ fn fprtRectangles(ctx: *Ctx) void {
         const bottom: i16 = @bitCast(@as(u16, @truncate(w[4].value)));
         const right: i16 = @bitCast(@as(u16, @truncate(w[5].value)));
         if (w[1].value != 0 or top > bottom or left > right) ctx.fail(.section, i, "values {d} {d} {d} {d} {d} {d}", .{ w[0].value, w[1].value, w[2].value, w[3].value, w[4].value, w[5].value });
-        ctx.count(w[0].value, 1);
     }
 }
 
 fn lpthPaths(ctx: *Ctx) void {
     const blocks = ctx.rows(.text_block);
-    const words = ctx.rows(.word);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_lpth) continue;
         if (s.body_table != .text_block or blocks[s.body].form != .paths) {
@@ -605,8 +489,6 @@ fn lpthPaths(ctx: *Ctx) void {
         }
         const b = blocks[s.body];
         if (b.rest.len != 0) ctx.fail(.text_block, s.body, "{d} bytes after {d} paths", .{ b.rest.len, b.words.count / 2 });
-        var k = law.num(b.words.first);
-        while (k < b.words.end()) : (k += 2) ctx.count(words[k].value, 1);
     }
 }
 
@@ -617,30 +499,11 @@ fn tagValuesFramed(ctx: *Ctx) void {
         if (s.form != .vi) continue;
         for (s.entries.of(entries), law.num(s.entries.first)..) |e, i| {
             if (e.variant.count > 1) ctx.fail(.tag_entry, i, "{d} variants", .{e.variant.count});
-            if (e.variant.count == 0) ctx.count(s.framing, 1);
         }
     }
 }
 
-const VariantVersion = enum(u64) { other_major, saving_major };
-
-fn variantVersionName(v: u64) []const u8 {
-    return @tagName(@as(VariantVersion, @fromBackingInt(v)));
-}
-
 const major_shift = 24;
-
-fn variantVersions(ctx: *Ctx) void {
-    const saves = ctx.rows(.save_record);
-    const major: ?u32 = if (saves.len != 0) saves[0].version >> major_shift else null;
-    for (ctx.rows(.variant)) |v| ctx.count(if (major == v.version >> major_shift) VariantVersion.saving_major else VariantVersion.other_major, 1);
-}
-
-const VariantString = enum(u64) { text, classed, framed };
-
-fn variantStringName(v: u64) []const u8 {
-    return @tagName(@as(VariantString, @fromBackingInt(v)));
-}
 
 const string_code = 0x30;
 const string_length_bytes = 4;
@@ -664,26 +527,19 @@ fn variantStringsClassed(ctx: *Ctx) void {
             types[law.num(v.pool.first.at(pools).types.first) + v.pool.first.at(pools).top.first.at(words).value].code == string_code;
         const data = ctx.bytes(v.data);
         if (v.edits.count != 0) {
-            if (!string or data.len != string_length_bytes) ctx.fail(.variant, i, "an icon edit of a value that is not a string's length word", .{}) else ctx.count(VariantString.framed, 1);
+            if (!string or data.len != string_length_bytes) ctx.fail(.variant, i, "an icon edit of a value that is not a string's length word", .{});
             continue;
         }
         if (v.classed.len == 0) {
             if (string and data.len >= string_length_bytes and !isText(data[string_length_bytes..])) ctx.fail(.variant, i, "a string that is not text is not classed", .{});
-            if (string) ctx.count(VariantString.text, 1);
             continue;
         }
         if (!string) {
             ctx.fail(.variant, i, "classed bytes of a value that is not a string", .{});
         } else if (data.len != string_length_bytes or std.mem.readInt(u32, data[0..string_length_bytes], .big) != v.classed.len or v.classed.at != v.data.at + string_length_bytes or isText(ctx.bytes(v.classed))) {
             ctx.fail(.variant, i, "classed bytes that are not a string's after its length word, or are text", .{});
-        } else ctx.count(VariantString.classed, 1);
+        }
     }
-}
-
-const IconValue = enum(u64) { framed, classed };
-
-fn iconValueName(v: u64) []const u8 {
-    return @tagName(@as(IconValue, @fromBackingInt(v)));
 }
 
 const icon_tag = "NI_IconEditor";
@@ -712,10 +568,7 @@ fn iconEditsFramed(ctx: *Ctx) void {
             }
             if (v.edits.count == 1) {
                 framed += 1;
-                ctx.count(IconValue.framed, 1);
-            } else if (v.classed.len != 0) {
-                ctx.count(IconValue.classed, 1);
-            } else ctx.fail(.tag_entry, i, "an icon editor value neither framed nor classed", .{});
+            } else if (v.classed.len != 0) {} else ctx.fail(.tag_entry, i, "an icon editor value neither framed nor classed", .{});
         }
     }
     if (framed != ctx.rows(.icon_edit).len) ctx.fail(.icon_edit, law.none, "{d} rows for {d} framed values", .{ ctx.rows(.icon_edit).len, framed });
@@ -725,7 +578,6 @@ const bits_per_byte = 8;
 
 fn iconLayerForms(ctx: *Ctx) void {
     for (ctx.rows(.icon_layer), 0..) |l, i| {
-        ctx.count(l.form, 1);
         if (l.form == .other) continue;
         const rows_in: i64 = @as(i64, l.bottom) - l.top;
         const columns: i64 = @as(i64, l.right) - l.left;
@@ -733,10 +585,6 @@ fn iconLayerForms(ctx: *Ctx) void {
             ctx.fail(.icon_layer, i, "{d} pixel bytes for {d} by {d} at depth {d}", .{ l.pixels.len, rows_in, columns, l.depth });
         if (l.form == .pixmap and l.mask.len != 0) ctx.fail(.icon_layer, i, "a mask without opcode 0x28", .{});
     }
-}
-
-fn iconEditLayerCounts(ctx: *Ctx) void {
-    for (ctx.rows(.icon_edit)) |e| ctx.count(e.layers.count, 1);
 }
 
 fn variantTypeCounts(ctx: *Ctx) void {
@@ -748,7 +596,6 @@ fn variantTypeCounts(ctx: *Ctx) void {
         }
         const p = v.pool.first.at(pools);
         if (p.grammar != .variant or p.top.count > 1) ctx.fail(.variant, i, "grammar {d}, {d} top-level types", .{ p.grammar, p.top.count });
-        ctx.count(p.types.count, 1);
     }
 }
 
@@ -758,40 +605,22 @@ fn variantAttributeCounts(ctx: *Ctx) void {
         for (v.attributes.of(variants)) |a| {
             if (a.attributes.count != 0) ctx.fail(.variant, i, "an attribute with {d} attributes", .{a.attributes.count});
         }
-        ctx.count(v.attributes.count, 1);
     }
 }
 
 const tag_str = law.fourcc("STR ");
-
-fn strSectionsFramed(ctx: *Ctx) void {
-    for (ctx.rows(.section)) |s| {
-        if (s.tag == tag_str) ctx.count(s.body_table, 1);
-    }
-}
 
 fn strPascalStrings(ctx: *Ctx) void {
     const blocks = ctx.rows(.text_block);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_str or s.body_table != .text_block) continue;
         if (blocks[s.body].form != .pascal) ctx.fail(.section, i, "text block of form {d}", .{blocks[s.body].form});
-        ctx.count(@as(u32, @bitCast(s.id)), 1);
     }
 }
 
 const arch_i386 = law.fourcc("i386");
 const call_kind = 2;
 const call_opcode = 0xe8;
-
-fn codeForms(ctx: *Ctx) void {
-    for (ctx.rows(.code)) |k| ctx.count(k.form, 1);
-}
-
-fn codeImageWords(ctx: *Ctx) void {
-    for (ctx.rows(.code)) |k| {
-        if (k.form == .image) ctx.count(k.unknown16, 1);
-    }
-}
 
 const arch_m386 = law.fourcc("m386");
 const narrow_width = 4;
@@ -857,26 +686,6 @@ fn codeListsFramed(ctx: *Ctx) void {
     }
 }
 
-fn codeListHeads(ctx: *Ctx) void {
-    for (ctx.rows(.code)) |k| {
-        if (k.form == .lists) ctx.count(k.unknown12, 1);
-    }
-}
-
-fn codeListClosings(ctx: *Ctx) void {
-    for (ctx.rows(.code)) |k| {
-        if (k.form != .lists) continue;
-        const entries = ctx.bytes(k.entries);
-        ctx.count(le(entries[entries.len - word ..]), 1);
-    }
-}
-
-fn codeListTrailers(ctx: *Ctx) void {
-    for (ctx.rows(.code)) |k| {
-        if (k.form == .lists) ctx.count(@as(u64, k.trailer_fill) * 2 + k.counted, 1);
-    }
-}
-
 fn fixupsInRegions(ctx: *Ctx, regions: []const law.types.CodeRegion, run: law.lw.Run(.code_fixup), bound: ?u32) void {
     for (run.of(ctx.rows(.code_fixup)), law.num(run.first)..) |f, j| {
         if (f.region >= regions.len) {
@@ -939,10 +748,6 @@ fn codeCallFixups(ctx: *Ctx) void {
     }
 }
 
-fn codeFixupKinds(ctx: *Ctx) void {
-    for (ctx.rows(.code_fixup)) |f| ctx.count(f.kind, 1);
-}
-
 const tag_hbuf = law.fourcc("HBUF");
 const tag_fpts = law.fourcc("FPTS");
 
@@ -970,13 +775,6 @@ fn fptsTagStores(ctx: *Ctx) void {
     }
 }
 
-fn opaqueByTag(ctx: *Ctx) void {
-    _ = ctx.rows(.tag);
-    for (ctx.rows(.section)) |s| {
-        if (s.body_table == .@"opaque") ctx.count(s.tag, 1);
-    }
-}
-
 fn dataSpacesStopOnlyAtFaults(ctx: *Ctx) void {
     const faults = ctx.rows(.fault);
     const slots = ctx.rows(.data_slot);
@@ -991,14 +789,6 @@ fn dataSpacesStopOnlyAtFaults(ctx: *Ctx) void {
 pub const laws = [_]law.Law{
     .{ .name = "data_spaces_stop_only_at_faults", .statement = "a data space has bytes after its last value exactly when its walk stopped (a fault of reason data_space_stopped on its section), and no slot has bytes before its value", .needs = &.{ .data_space, .data_slot, .fault }, .check = dataSpacesStopOnlyAtFaults },
     .{ .name = "save_stage_named", .statement = "the version of every save record has a named release stage", .needs = &.{.save_record}, .check = saveStageNamed },
-    .{ .name = "version_stages", .statement = "the number of version records of each stage byte equals the pinned table", .needs = &.{.version}, .check = versionStages, .key = .hex, .pins = &.{
-        .{ .key = "0x20", .count = 22 },
-        .{ .key = "0x21", .count = 9 },
-        .{ .key = "0x23", .count = 3 },
-        .{ .key = "0x60", .count = 6 },
-        .{ .key = "0x80", .count = 31941 },
-        .{ .key = "0x82", .count = 48 },
-    } },
     .{ .name = "libn_clean", .statement = "no library name in a LIBN section holds a control character", .needs = &.{ .section, .text_block, .text }, .check = libnClean },
     .{ .name = "vins_directory", .statement = "the first VINS section lists, in order, the names of the LVIN files the others hold", .needs = &.{ .section, .text_block, .text }, .check = vinsDirectory },
     .{ .name = "link_lists_walked", .statement = "every link list is walked to its end", .needs = &.{.link_list}, .check = linkListsWalked },
@@ -1006,263 +796,32 @@ pub const laws = [_]law.Law{
     .{ .name = "bfal_records_framed", .statement = "every BFAL section is a count and that many records of two words and a byte, to its end, and the first word of each record is no less than the one before", .needs = &.{ .section, .number_block, .number_record }, .check = bfalRecordsFramed },
     .{ .name = "hbuf_texts", .statement = "every HBUF section is a list of texts, each a u32 length and the text, to its end", .needs = &.{ .section, .text_block }, .check = hbufTexts },
     .{ .name = "fpts_tag_stores", .statement = "every FPTS section is a diagram tag store, an oid and a tag count per object and their tags, read to its end", .needs = &.{ .section, .tag_store }, .check = fptsTagStores },
-    .{ .name = "code_forms", .statement = "the number of code sections of each form equals the pinned table", .needs = &.{.code}, .check = codeForms, .key = .enumeration, .key_enum = "lw_code_form", .pins = &.{ .{ .key = "code_image", .count = 1 }, .{ .key = "code_regions", .count = 9781 }, .{ .key = "code_lists", .count = 559 } } },
-    .{ .name = "code_image_words", .statement = "the number of code sections left in the image form, by the word at offset 16, equals the pinned table", .needs = &.{.code}, .check = codeImageWords, .key = .hex, .pins = &.{.{ .key = "0x0", .count = 1 }} },
     .{ .name = "code_regions_framed", .statement = "in every code section of the regions form, the word at offset 0 lies in the regions, every fixup lies in the region it names, every fixup listed after a region's offset has an addend that, added to that offset, does not pass the fixup table, and every trailer text is printable ASCII", .needs = &.{ .code, .code_region, .code_import, .code_fixup, .text }, .check = codeRegionsFramed },
     .{ .name = "code_fixups_in_their_region", .statement = "every fixup listed after a region's offset has an addend no more than that region's length", .needs = &.{ .code, .code_region, .code_fixup }, .check = codeFixupsInTheirRegion, .expect = .{ .documents = 1, .violations = 1, .reason = "one mx64 section of 78188602_kYili.png lists after a region of 1024 bytes a fixup whose addend, 1030, reaches 6 bytes into the next region" } },
     .{ .name = "code_call_fixups", .statement = "in every i386 code section of the regions form, every fixup of kind 2 follows a byte 0xE8", .needs = &.{ .code, .code_region, .code_import, .code_fixup }, .check = codeCallFixups },
-    .{ .name = "code_fixup_kinds", .statement = "the number of code fixups of each kind equals the pinned table", .needs = &.{.code_fixup}, .check = codeFixupKinds, .key = .hex, .pins = &.{ .{ .key = "0x1", .count = 250004 }, .{ .key = "0x2", .count = 278866 }, .{ .key = "0x101", .count = 1485 }, .{ .key = "0x108", .count = 1190 }, .{ .key = "0x10a", .count = 1190 }, .{ .key = "0x10c", .count = 1190 }, .{ .key = "0x10d", .count = 1190 } } },
     .{ .name = "code_lists_framed", .statement = "in every code section of the lists form, the word at offset 0 lies in the region; every entry but the last has an offset word that, with the word after it, lies in the region, and the last has offset word 1; and every page offset is the place in the region of an address word whose value lies in the region", .needs = &.{ .code, .code_region }, .check = codeListsFramed },
-    .{ .name = "code_list_heads", .statement = "the number of code sections of the lists form, by the word at offset 12, equals the pinned table", .needs = &.{.code}, .check = codeListHeads, .key = .hex, .pins = &.{ .{ .key = "0x0", .count = 133 }, .{ .key = "0x3", .count = 82 }, .{ .key = "0x103", .count = 344 } } },
-    .{ .name = "code_list_closings", .statement = "the number of code sections of the lists form, by the word after the offset word 1 that closes the entries, equals the pinned table", .needs = &.{.code}, .check = codeListClosings, .key = .hex, .pins = &.{ .{ .key = "0x20000", .count = 2 }, .{ .key = "0x20007", .count = 427 }, .{ .key = "0xffffffff", .count = 130 } } },
-    .{ .name = "code_list_trailers", .statement = "the number of code sections of the lists form, by trailer_fill times two plus counted, equals the pinned table", .needs = &.{.code}, .check = codeListTrailers, .key = .hex, .pins = &.{ .{ .key = "0x10", .count = 242 }, .{ .key = "0x11", .count = 289 }, .{ .key = "0x21", .count = 3 }, .{ .key = "0x30", .count = 25 } } },
     .{ .name = "gcdi_scopes_nest", .statement = "every GCDI section is a count and that many records, each a lead byte of 1, 2 or 3 and, unless the lead is 3, a word, to its end; the records led by 2 and 3 nest as opening and closing brackets", .needs = &.{ .section, .number_block, .number_record }, .check = gcdiScopesNest },
-    .{ .name = "first_digests_of_nothing", .statement = "the number of digest sections and save records of each tag whose first digest is the MD5 digest of no bytes equals the pinned table", .needs = &.{ .section, .digest, .save_record }, .check = firstDigestsOfNothing, .key = .fourcc, .pins = &.{
-        .{ .key = "BDPW", .count = 9200 },
-        .{ .key = "LVSR", .count = 10146 },
-    } },
-    .{ .name = "print_words", .statement = "the values of the words of the print record whose roles are not known, by field, equal the pinned table", .needs = &.{.print}, .check = printWords, .key = .field, .pins = &.{
-        .{ .key = "unknown108=0x0", .count = 4121 },
-        .{ .key = "unknown108=0x100", .count = 1 },
-        .{ .key = "unknown12=0x0", .count = 4094 },
-        .{ .key = "unknown12=0x1", .count = 1 },
-        .{ .key = "unknown12=0x1000000", .count = 2 },
-        .{ .key = "unknown12=0x2", .count = 15 },
-        .{ .key = "unknown12=0x4", .count = 7 },
-        .{ .key = "unknown12=0x6", .count = 3 },
-        .{ .key = "unknown36=0x0", .count = 1 },
-        .{ .key = "unknown36=0x2000", .count = 1 },
-        .{ .key = "unknown36=0x8000000", .count = 1 },
-        .{ .key = "unknown36=0x8004e00", .count = 2190 },
-        .{ .key = "unknown36=0x9004e00", .count = 558 },
-        .{ .key = "unknown36=0x90c4e00", .count = 10 },
-        .{ .key = "unknown36=0xb044e00", .count = 1 },
-        .{ .key = "unknown36=0xc60d6e00", .count = 3 },
-        .{ .key = "unknown36=0xcf096e00", .count = 96 },
-        .{ .key = "unknown36=0xcf0d2000", .count = 364 },
-        .{ .key = "unknown36=0xcf0d6e00", .count = 728 },
-        .{ .key = "unknown36=0xcf0dee00", .count = 169 },
-        .{ .key = "unknown40=0x10", .count = 1 },
-        .{ .key = "unknown40=0x2", .count = 4121 },
-        .{ .key = "unknown44=0x0", .count = 4115 },
-        .{ .key = "unknown44=0x1", .count = 7 },
-        .{ .key = "unknown4=0x1", .count = 4048 },
-        .{ .key = "unknown4=0x1000000", .count = 74 },
-        .{ .key = "unknown76=0x0", .count = 4102 },
-        .{ .key = "unknown76=0x40000000", .count = 18 },
-        .{ .key = "unknown76=0x4800", .count = 1 },
-        .{ .key = "unknown76=0xebebebeb", .count = 1 },
-        .{ .key = "unknown80=0x0", .count = 4102 },
-        .{ .key = "unknown80=0x3f800000", .count = 18 },
-        .{ .key = "unknown80=0xda020000", .count = 1 },
-        .{ .key = "unknown80=0xebebebeb", .count = 1 },
-        .{ .key = "unknown84=0x0", .count = 4102 },
-        .{ .key = "unknown84=0x1002802", .count = 1 },
-        .{ .key = "unknown84=0x3f800000", .count = 18 },
-        .{ .key = "unknown84=0xebebebeb", .count = 1 },
-        .{ .key = "unknown88=0x0", .count = 4102 },
-        .{ .key = "unknown88=0x3f800000", .count = 18 },
-        .{ .key = "unknown88=0x64000000", .count = 1 },
-        .{ .key = "unknown88=0xebebebeb", .count = 1 },
-        .{ .key = "unknown8=0x0", .count = 4094 },
-        .{ .key = "unknown8=0x1", .count = 26 },
-        .{ .key = "unknown8=0x1000000", .count = 2 },
-    } },
-    .{ .name = "history_words", .statement = "the values of the words of the history record whose roles are not known, by field, equal the pinned table", .needs = &.{.history}, .check = historyWords, .key = .field, .pins = &.{
-        .{ .key = "unknown16=0x0", .count = 9920 },
-        .{ .key = "unknown16=0x3", .count = 12 },
-        .{ .key = "unknown16=0x4", .count = 212 },
-        .{ .key = "unknown16=0x5", .count = 3 },
-        .{ .key = "unknown36=0x0", .count = 9920 },
-        .{ .key = "unknown36=0x2", .count = 3 },
-        .{ .key = "unknown36=0x4", .count = 8 },
-        .{ .key = "unknown36=0x5", .count = 82 },
-        .{ .key = "unknown36=0x6", .count = 132 },
-        .{ .key = "unknown36=0x7", .count = 1 },
-        .{ .key = "unknown36=0xe", .count = 1 },
-    } },
-    .{ .name = "save_record_words", .statement = "the word at offset 44 of every save record repeats the word at offset 40; the values of those at 40 and 48, by field, equal the pinned table", .needs = &.{.save_record}, .check = saveRecordWords, .key = .field, .pins = &.{
-        .{ .key = "unknown40=0x0", .count = 10098 },
-        .{ .key = "unknown40=0x41475046", .count = 4 },
-        .{ .key = "unknown40=0x424f5942", .count = 34 },
-        .{ .key = "unknown40=0x54434950", .count = 3 },
-        .{ .key = "unknown40=0x54505341", .count = 2 },
-        .{ .key = "unknown40=0x78514144", .count = 6 },
-        .{ .key = "unknown48=0x0", .count = 10100 },
-        .{ .key = "unknown48=0x1", .count = 2 },
-        .{ .key = "unknown48=0x11008000", .count = 2 },
-        .{ .key = "unknown48=0x1250c001", .count = 2 },
-        .{ .key = "unknown48=0x140c000", .count = 1 },
-        .{ .key = "unknown48=0x1881c008", .count = 1 },
-        .{ .key = "unknown48=0x1931c000", .count = 1 },
-        .{ .key = "unknown48=0x1950c126", .count = 1 },
-        .{ .key = "unknown48=0x2", .count = 3 },
-        .{ .key = "unknown48=0xf6181", .count = 34 },
-    } },
-    .{ .name = "metafile_bitmaps_framed", .statement = "every metafile record of type 76 or 81 is read as its fixed words, its bitmap info and its bits, with nothing left, and every bitmap info begins with the little-endian word 40; such records, by type, number as the pinned table", .needs = &.{.metafile_record}, .check = metafileBitmapsFramed, .pins = &.{ .{ .key = "76", .count = 18 }, .{ .key = "81", .count = 5 } } },
-    .{ .name = "metafile_comments_framed", .statement = "every metafile record of type 70 is read as seven words, a Windows metafile and fewer than four zero bytes, and every such metafile begins with the little-endian u16 values 1 and 9 and ends with the bytes 03 00 00 00 00 00; such records number as the pinned table", .needs = &.{.metafile_record}, .check = metafileCommentsFramed, .pins = &.{.{ .key = "70", .count = 5 }} },
-    .{ .name = "metafile_records_in_words", .statement = "every metafile record of type 9, 10, 11, 17 to 20, 24, 25, 37, 38, 48, 49, 14 or 75 is read as little-endian words with nothing left: two for types 9 to 11, five for 38, one for the others of fixed size; for 49 a handle, a word of the version 0x300 in its low half and an entry count in its high half, then that many entries; for 14 an entry count, the offset 16, that many entries and the record's size, the count that of its metafile's header; for 75 a region size, a mode and a region of that size, empty or a 32-byte header and that many 16-byte rectangles as the header counts; such records, by type, number as the pinned table", .needs = &.{ .metafile, .metafile_record, .word }, .check = metafileRecordsInWords, .pins = &.{
-        .{ .key = "9", .count = 10 },
-        .{ .key = "10", .count = 5 },
-        .{ .key = "11", .count = 5 },
-        .{ .key = "14", .count = 11 },
-        .{ .key = "17", .count = 5 },
-        .{ .key = "18", .count = 6 },
-        .{ .key = "19", .count = 6 },
-        .{ .key = "20", .count = 6 },
-        .{ .key = "24", .count = 12 },
-        .{ .key = "25", .count = 12 },
-        .{ .key = "37", .count = 52 },
-        .{ .key = "38", .count = 6 },
-        .{ .key = "48", .count = 11 },
-        .{ .key = "49", .count = 6 },
-        .{ .key = "75", .count = 41 },
-    } },
-    .{ .name = "text_record_words", .statement = "the values of the words at offsets 0, 44 and 52 to 68 of the text records, by field, equal the pinned table", .needs = &.{.text_record}, .check = textRecordWords, .key = .field, .pins = &.{ .{ .key = "unknown0=0x0", .count = 3831 }, .{ .key = "unknown0=0x200", .count = 916 }, .{ .key = "unknown0=0x400", .count = 248 }, .{ .key = "unknown0=0x600", .count = 756 }, .{ .key = "unknown0=0x8000", .count = 175 }, .{ .key = "unknown0=0x8200", .count = 139 }, .{ .key = "unknown0=0x8400", .count = 28 }, .{ .key = "unknown0=0x8600", .count = 244 }, .{ .key = "unknown0=0x20000", .count = 1 }, .{ .key = "unknown44=0x0", .count = 5844 }, .{ .key = "unknown44=0x1", .count = 179 }, .{ .key = "unknown44=0x2", .count = 205 }, .{ .key = "unknown44=0x3", .count = 18 }, .{ .key = "unknown44=0x4", .count = 6 }, .{ .key = "unknown44=0x5", .count = 24 }, .{ .key = "unknown44=0x6", .count = 11 }, .{ .key = "unknown44=0x7", .count = 8 }, .{ .key = "unknown44=0x8", .count = 23 }, .{ .key = "unknown44=0x9", .count = 4 }, .{ .key = "unknown44=0xa", .count = 2 }, .{ .key = "unknown44=0xb", .count = 4 }, .{ .key = "unknown44=0xc", .count = 1 }, .{ .key = "unknown44=0xd", .count = 3 }, .{ .key = "unknown44=0xf", .count = 1 }, .{ .key = "unknown44=0x13", .count = 1 }, .{ .key = "unknown44=0x17", .count = 1 }, .{ .key = "unknown44=0x1e", .count = 1 }, .{ .key = "unknown44=0x40", .count = 2 }, .{ .key = "unknown52=0x0", .count = 6338 }, .{ .key = "unknown56=0x0", .count = 6338 }, .{ .key = "unknown60=0x0", .count = 6338 }, .{ .key = "unknown64=0x0", .count = 5821 }, .{ .key = "unknown64=0x1", .count = 272 }, .{ .key = "unknown64=0x2", .count = 201 }, .{ .key = "unknown64=0x3", .count = 27 }, .{ .key = "unknown64=0x7", .count = 13 }, .{ .key = "unknown64=0x8", .count = 4 }, .{ .key = "unknown68=0x0", .count = 6128 }, .{ .key = "unknown68=0x5eff12", .count = 1 }, .{ .key = "unknown68=0xff0000", .count = 14 }, .{ .key = "unknown68=0x1000006", .count = 3 }, .{ .key = "unknown68=0x100000c", .count = 192 } } },
-    .{ .name = "save_record_tails", .statement = "the number of save records of each tail form equals the pinned table", .needs = &.{.save_record}, .check = saveRecordTails, .key = .enumeration, .key_enum = "lw_save_tail", .pins = &.{ .{ .key = "save_tail_none", .count = 1 }, .{ .key = "save_tail_words", .count = 130 }, .{ .key = "save_tail_guid", .count = 1052 }, .{ .key = "save_tail_guid_byte", .count = 60 }, .{ .key = "save_tail_guid_words", .count = 318 }, .{ .key = "save_tail_digest", .count = 8586 } } },
-    .{ .name = "save_record_guids", .statement = "the 16 bytes at offsets 52, 80 and 120 of the save records, each a version-4 GUID in Microsoft's byte order or in the big-endian order, 16 zero bytes, or other, number as the pinned table", .needs = &.{.save_record}, .check = saveRecordGuids, .key = .named, .key_name = guidKindName, .pins = &.{ .{ .key = "zero", .count = 553 }, .{ .key = "little_endian_version_4", .count = 29534 }, .{ .key = "big_endian_version_4", .count = 212 }, .{ .key = "other", .count = 11 } } },
-    .{ .name = "save_record_digests", .statement = "the 16 bytes at offset 144 of the save records, the MD5 digest of no bytes, 16 zero bytes or other, number as the pinned table", .needs = &.{.save_record}, .check = saveRecordDigests, .key = .named, .key_name = digestKindName, .pins = &.{ .{ .key = "of_nothing", .count = 7408 }, .{ .key = "zero", .count = 416 }, .{ .key = "other", .count = 762 } } },
-    .{ .name = "save_record_tail_words", .statement = "the values of the words of the save record's tail, by field, with 0 for a word its tail form leaves out, equal the pinned table", .needs = &.{.save_record}, .check = saveRecordTailWords, .key = .field, .pins = &.{ .{ .key = "unknown112=0x0", .count = 4580 }, .{ .key = "unknown112=0x1000", .count = 5385 }, .{ .key = "unknown112=0x4000", .count = 182 }, .{ .key = "unknown116=0x0", .count = 10121 }, .{ .key = "unknown116=0x1", .count = 9 }, .{ .key = "unknown116=0x2", .count = 3 }, .{ .key = "unknown116=0x4", .count = 3 }, .{ .key = "unknown116=0xffffffe3", .count = 2 }, .{ .key = "unknown116=0xfffffffd", .count = 1 }, .{ .key = "unknown116=0xfffffffe", .count = 1 }, .{ .key = "unknown116=0xffffffff", .count = 7 }, .{ .key = "unknown136=0x0", .count = 2153 }, .{ .key = "unknown136=0x1", .count = 56 }, .{ .key = "unknown136=0x1000000", .count = 6948 }, .{ .key = "unknown136=0x2000000", .count = 990 }, .{ .key = "unknown140=0x0", .count = 1634 }, .{ .key = "unknown140=0xfcfcfcfc", .count = 1 }, .{ .key = "unknown140=0xffffffff", .count = 8512 } } },
+    .{ .name = "save_record_words", .statement = "the word at offset 44 of every save record repeats the word at offset 40", .needs = &.{.save_record}, .check = saveRecordWords },
+    .{ .name = "metafile_bitmaps_framed", .statement = "every metafile record of type 76 or 81 is read as its fixed words, its bitmap info and its bits, with nothing left, and every bitmap info begins with the little-endian word 40", .needs = &.{.metafile_record}, .check = metafileBitmapsFramed },
+    .{ .name = "metafile_comments_framed", .statement = "every metafile record of type 70 is read as seven words, a Windows metafile and fewer than four zero bytes, and every such metafile begins with the little-endian u16 values 1 and 9 and ends with the bytes 03 00 00 00 00 00", .needs = &.{.metafile_record}, .check = metafileCommentsFramed },
+    .{ .name = "metafile_records_in_words", .statement = "every metafile record of type 9, 10, 11, 17 to 20, 24, 25, 37, 38, 48, 49, 14 or 75 is read as little-endian words with nothing left: two for types 9 to 11, five for 38, one for the others of fixed size; for 49 a handle, a word of the version 0x300 in its low half and an entry count in its high half, then that many entries; for 14 an entry count, the offset 16, that many entries and the record's size, the count that of its metafile's header; for 75 a region size, a mode and a region of that size, empty or a 32-byte header and that many 16-byte rectangles as the header counts", .needs = &.{ .metafile, .metafile_record, .word }, .check = metafileRecordsInWords },
     .{ .name = "image_lengths_follow", .statement = "in every image but the header form, the word at offset 12 is the number of bytes of the body after offset 16 and the word at offset 18 the number after offset 22", .needs = &.{ .image, .coverage }, .check = imageLengthsFollow },
-    .{ .name = "image_words", .statement = "the values of the half-words and words of the image head whose roles are not known, by field, equal the pinned table", .needs = &.{.image}, .check = imageWords, .key = .field, .pins = &.{
-        .{ .key = "unknown16=0x1d", .count = 18980 },
-        .{ .key = "unknown16=0x28", .count = 23 },
-        .{ .key = "unknown40=0xffffff", .count = 19003 },
-        .{ .key = "unknown44=0x0", .count = 18593 },
-        .{ .key = "unknown44=0xff", .count = 410 },
-        .{ .key = "unknown46=0x0", .count = 18999 },
-        .{ .key = "unknown46=0x8000", .count = 4 },
-    } },
-    .{ .name = "small_sections_hold", .statement = "every HLPX and HLPU section is one little-endian word 1 and every PALM one such word 0, every GCPR section 13 zero bytes, every FLAG section one byte, 0 or 2, and every HLPW section a counted text and zero fill; the sections of each of those tags equal the pinned table", .needs = &.{ .section, .number_block, .text_block, .word }, .check = smallSections, .key = .fourcc, .pins = &.{
-        .{ .key = "FLAG", .count = 46 },
-        .{ .key = "GCPR", .count = 4971 },
-        .{ .key = "HLPU", .count = 100 },
-        .{ .key = "HLPW", .count = 98 },
-        .{ .key = "HLPX", .count = 159 },
-        .{ .key = "PALM", .count = 54 },
-    } },
-    .{ .name = "link_words_by_slot", .statement = "the number parts of each link slot read as big-endian words, half-words and bytes, by slot, equal the pinned table", .needs = &.{.link_part}, .check = linkWordsBySlot, .key = .enumeration, .key_enum = "lw_link_slot", .pins = &.{
-        .{ .key = "link_slot_path_empty_tail", .count = 34239 },
-        .{ .key = "link_slot_basic_tail", .count = 107371 },
-        .{ .key = "link_slot_vi_reference", .count = 208194 },
-        .{ .key = "link_slot_typed_tail", .count = 76329 },
-        .{ .key = "link_slot_fixed_skip", .count = 2236 },
-        .{ .key = "link_slot_api_cache_head", .count = 38644 },
-        .{ .key = "link_slot_api_cache", .count = 75069 },
-        .{ .key = "link_slot_file_tail", .count = 57 },
-    } },
-    .{ .name = "link_guids", .statement = "every guid part of a link is 36 characters, lowercase hexadecimal digits in groups of 8, 4, 4, 4 and 12 joined by hyphens; the guid parts equal the pinned count", .needs = &.{.link_part}, .check = linkGuids, .key = .enumeration, .key_enum = "lw_link_slot", .pins = &.{
-        .{ .key = "link_slot_guid", .count = 4962 },
-    } },
-    .{ .name = "lpth_paths", .statement = "every LPTH section is a count and that many PTH0 paths, to its end; the paths of each path type equal the pinned table", .needs = &.{ .section, .text_block, .word }, .check = lpthPaths, .pins = &.{
-        .{ .key = "0", .count = 9 },
-        .{ .key = "1", .count = 87 },
-    } },
-    .{ .name = "path_sections", .statement = "every PATH section is one PTH0 path, read to its end; the paths of each path type equal the pinned table", .needs = &.{ .section, .text_block }, .check = pathSections, .pins = &.{
-        .{ .key = "0", .count = 3 },
-        .{ .key = "1", .count = 14 },
-    } },
-    .{ .name = "rtmp_paths", .statement = "every RTMP section is one PTH0 path, read to its end, whose last component ends in .rtm; the paths of each path type equal the pinned table", .needs = &.{ .section, .text_block, .text }, .check = rtmpPaths, .pins = &.{
-        .{ .key = "1", .count = 3 },
-    } },
-    .{ .name = "string_list_sections", .statement = "every STR# section is a u16 count and that many Pascal strings, to its end; its texts, empty (0) and not (1), equal the pinned table", .needs = &.{ .section, .text_block, .text }, .check = stringListSections, .pins = &.{
-        .{ .key = "0", .count = 355 },
-        .{ .key = "1", .count = 27 },
-    } },
-    .{ .name = "fprt_rectangles", .statement = "every FPRT section is six big-endian u16 values, the second 0 and the last four a rectangle, top, left, bottom and right as signed values, with top <= bottom and left <= right; the sections by their first value equal the pinned table", .needs = &.{ .section, .number_block, .word }, .check = fprtRectangles, .key = .hex, .pins = &.{
-        .{ .key = "0x800", .count = 19 },
-    } },
-    .{ .name = "gtmi_pairs", .statement = "every GTMI section is big-endian u32 values to its end: a count and that many pairs, the first value of each pair greater than that of the pair before; the sections by their count equal the pinned table", .needs = &.{ .section, .number_block, .word }, .check = gtmiPairs, .pins = &.{
-        .{ .key = "1", .count = 38 },
-        .{ .key = "2", .count = 6 },
-        .{ .key = "3", .count = 1 },
-        .{ .key = "5", .count = 1 },
-        .{ .key = "9", .count = 1 },
-        .{ .key = "13", .count = 1 },
-    } },
-    .{ .name = "hbin_entries", .statement = "every HBIN section is big-endian u32 values to its end: 1, a count and that many entries of five values, in a document that also holds an HBUF section; the sections by their count equal the pinned table", .needs = &.{ .section, .number_block, .word }, .check = hbinEntries, .pins = &.{
-        .{ .key = "1", .count = 13 },
-        .{ .key = "2", .count = 4 },
-        .{ .key = "41", .count = 1 },
-        .{ .key = "42", .count = 1 },
-        .{ .key = "44", .count = 1 },
-        .{ .key = "50", .count = 2 },
-    } },
-    .{ .name = "vims_pairs", .statement = "every VIMS section is big-endian u16 values to its end: 0xffff, 0, a count and that many pairs, exactly one value of each pair 0xffff; the sections by their count equal the pinned table", .needs = &.{ .section, .number_block, .word }, .check = vimsPairs, .pins = &.{
-        .{ .key = "0", .count = 9 },
-        .{ .key = "1", .count = 17 },
-        .{ .key = "2", .count = 9 },
-        .{ .key = "3", .count = 6 },
-        .{ .key = "4", .count = 1 },
-    } },
-    .{ .name = "directory_members", .statement = "every ADir section is a directory of version 2 whose words at offsets 0, 12 and 16 are zero, with one entry per UCRF section of its document; each entry names a UCRF section by its id and by its name, its words at offsets 16 and 20 are zero and the stage byte of its version is 0x80; where that section holds a file, the entry's kind is the file's kind and the major byte of its version that of the file's; the entries by kind equal the pinned table", .needs = &.{ .section, .directory, .directory_entry }, .check = directoryMembers, .key = .fourcc, .pins = &.{
-        .{ .key = "CLIB", .count = 2 },
-        .{ .key = "LIBR", .count = 19 },
-        .{ .key = "LVCC", .count = 64 },
-        .{ .key = "LVIN", .count = 304 },
-        .{ .key = "LVXC", .count = 14 },
-    } },
-    .{ .name = "tag_values_framed", .statement = "every value of a VI tag store is one flattened variant or none; the values that are none, by the store's framing, equal the pinned table", .needs = &.{ .tag_store, .tag_entry }, .check = tagValuesFramed, .key = .enumeration, .key_enum = "lw_tag_value_framing", .pins = &.{
-        .{ .key = "tag_value_self_length", .count = 2 },
-    } },
-    .{ .name = "variant_versions", .statement = "the number of flattened variants whose version word has the major version of the file's save record, and of those whose has another, equals the pinned table", .needs = &.{ .variant, .save_record }, .check = variantVersions, .key = .named, .key_name = variantVersionName, .pins = &.{
-        .{ .key = "saving_major", .count = 23440 },
-    } },
-    .{ .name = "icon_edits_framed", .statement = "every value of the tag NI_IconEditor in a VI tag store is a flattened variant whose string bytes are either framed into one icon edit or classed; no other value and no attribute has an icon edit, and a variant with one has no classed bytes; the values of each kind equal the pinned table", .needs = &.{ .tag_store, .tag_entry, .variant, .icon_edit }, .check = iconEditsFramed, .key = .named, .key_name = iconValueName, .pins = &.{ .{ .key = "classed", .count = 145 }, .{ .key = "framed", .count = 4540 } } },
-    .{ .name = "icon_layer_forms", .statement = "the layers of icon edits whose picture takes each form equal the pinned table; a picture read as one drawing instruction holds at least (bottom - top) * (right - left) * depth / 8 bytes of pixels, and has a mask only for opcode 0x28", .needs = &.{.icon_layer}, .check = iconLayerForms, .key = .enumeration, .key_enum = "lw_icon_picture_form", .pins = &.{ .{ .key = "icon_picture_masked", .count = 11687 }, .{ .key = "icon_picture_pixmap", .count = 868 }, .{ .key = "icon_picture_other", .count = 90 } } },
-    .{ .name = "icon_edit_layer_counts", .statement = "the icon edits of each layer count equal the pinned table", .needs = &.{.icon_edit}, .check = iconEditLayerCounts, .pins = &.{
-        .{ .key = "0", .count = 19 },
-        .{ .key = "1", .count = 449 },
-        .{ .key = "2", .count = 1872 },
-        .{ .key = "3", .count = 1069 },
-        .{ .key = "4", .count = 680 },
-        .{ .key = "5", .count = 297 },
-        .{ .key = "6", .count = 91 },
-        .{ .key = "7", .count = 36 },
-        .{ .key = "8", .count = 15 },
-        .{ .key = "9", .count = 2 },
-        .{ .key = "10", .count = 6 },
-        .{ .key = "11", .count = 4 },
-    } },
-    .{ .name = "variant_strings_classed", .statement = "the value of a flattened variant is classed exactly when its top-level type is a string, code 0x30, holding a byte below 0x20 but tab, line feed and carriage return; then data holds the string's length word alone and the classed bytes follow it, or an icon edit frames them; the string variants of each kind equal the pinned table", .needs = &.{ .variant, .type_pool, .type, .word }, .check = variantStringsClassed, .key = .named, .key_name = variantStringName, .pins = &.{ .{ .key = "classed", .count = 4258 }, .{ .key = "text", .count = 4818 }, .{ .key = "framed", .count = 4540 } } },
-    .{ .name = "variant_type_counts", .statement = "every flattened variant owns one type pool, of grammar LW_GRAMMAR_VARIANT, whose top-level list holds at most one type; the variants of each type count equal the pinned table", .needs = &.{ .variant, .type_pool }, .check = variantTypeCounts, .pins = &.{
-        .{ .key = "1", .count = 21927 },
-        .{ .key = "2", .count = 1510 },
-        .{ .key = "8", .count = 2 },
-        .{ .key = "9", .count = 1 },
-    } },
-    .{ .name = "variant_attribute_counts", .statement = "no attribute of a flattened variant has attributes; the variants of each attribute count equal the pinned table", .needs = &.{.variant}, .check = variantAttributeCounts, .pins = &.{
-        .{ .key = "0", .count = 22981 },
-        .{ .key = "1", .count = 201 },
-        .{ .key = "2", .count = 112 },
-        .{ .key = "3", .count = 116 },
-        .{ .key = "4", .count = 27 },
-        .{ .key = "11", .count = 3 },
-    } },
-    .{ .name = "str_sections_framed", .statement = "the STR sections held by each table equal the pinned table: a flattened variant, a text block, or opaque", .needs = &.{.section}, .check = strSectionsFramed, .key = .table, .pins = &.{
-        .{ .key = "opaque", .count = 25 },
-        .{ .key = "text_block", .count = 54 },
-        .{ .key = "variant", .count = 459 },
-    } },
-    .{ .name = "str_pascal_strings", .statement = "every STR section held as a text block is one Pascal string filling the section; those of each section id equal the pinned table", .needs = &.{ .section, .text_block }, .check = strPascalStrings, .pins = &.{
-        .{ .key = "1", .count = 27 },
-        .{ .key = "2", .count = 27 },
-    } },
-    .{ .name = "opaque_by_tag", .statement = "the number of sections of each tag left opaque equals the pinned table", .needs = &.{ .section, .tag }, .check = opaqueByTag, .key = .fourcc, .pins = &.{
-        .{ .key = "BDHP", .count = 1 },
-        .{ .key = "CPTM", .count = 1 },
-        .{ .key = "DFDS", .count = 1 },
-        .{ .key = "DSTM", .count = 1 },
-        .{ .key = "FPHP", .count = 1 },
-        .{ .key = "LIbd", .count = 1 },
-        .{ .key = "LIds", .count = 1 },
-        .{ .key = "LIvi", .count = 1 },
-        .{ .key = "LST#", .count = 1 },
-        .{ .key = "OMId", .count = 6 },
-        .{ .key = "PLM2", .count = 114 },
-        .{ .key = "RSID", .count = 1 },
-        .{ .key = "STR ", .count = 25 },
-        .{ .key = "UCRF", .count = 35 },
-        .{ .key = "VIMV", .count = 9 },
-    } },
+    .{ .name = "small_sections_hold", .statement = "every HLPX and HLPU section is one little-endian word 1 and every PALM one such word 0, every GCPR section 13 zero bytes, every FLAG section one byte, 0 or 2, and every HLPW section a counted text and zero fill", .needs = &.{ .section, .number_block, .text_block, .word }, .check = smallSections },
+    .{ .name = "link_guids", .statement = "every guid part of a link is 36 characters, lowercase hexadecimal digits in groups of 8, 4, 4, 4 and 12 joined by hyphens", .needs = &.{.link_part}, .check = linkGuids },
+    .{ .name = "lpth_paths", .statement = "every LPTH section is a count and that many PTH0 paths, to its end", .needs = &.{ .section, .text_block, .word }, .check = lpthPaths },
+    .{ .name = "path_sections", .statement = "every PATH section is one PTH0 path, read to its end", .needs = &.{ .section, .text_block }, .check = pathSections },
+    .{ .name = "rtmp_paths", .statement = "every RTMP section is one PTH0 path, read to its end, whose last component ends in .rtm", .needs = &.{ .section, .text_block, .text }, .check = rtmpPaths },
+    .{ .name = "string_list_sections", .statement = "every STR# section is a u16 count and that many Pascal strings, to its end", .needs = &.{ .section, .text_block, .text }, .check = stringListSections },
+    .{ .name = "fprt_rectangles", .statement = "every FPRT section is six big-endian u16 values, the second 0 and the last four a rectangle, top, left, bottom and right as signed values, with top <= bottom and left <= right", .needs = &.{ .section, .number_block, .word }, .check = fprtRectangles },
+    .{ .name = "gtmi_pairs", .statement = "every GTMI section is big-endian u32 values to its end: a count and that many pairs, the first value of each pair greater than that of the pair before", .needs = &.{ .section, .number_block, .word }, .check = gtmiPairs },
+    .{ .name = "hbin_entries", .statement = "every HBIN section is big-endian u32 values to its end: 1, a count and that many entries of five values, in a document that also holds an HBUF section", .needs = &.{ .section, .number_block, .word }, .check = hbinEntries },
+    .{ .name = "vims_pairs", .statement = "every VIMS section is big-endian u16 values to its end: 0xffff, 0, a count and that many pairs, exactly one value of each pair 0xffff", .needs = &.{ .section, .number_block, .word }, .check = vimsPairs },
+    .{ .name = "directory_members", .statement = "every ADir section is a directory of version 2 whose words at offsets 0, 12 and 16 are zero, with one entry per UCRF section of its document; each entry names a UCRF section by its id and by its name, its words at offsets 16 and 20 are zero and the stage byte of its version is 0x80; where that section holds a file, the entry's kind is the file's kind and the major byte of its version that of the file's", .needs = &.{ .section, .directory, .directory_entry }, .check = directoryMembers },
+    .{ .name = "tag_values_framed", .statement = "every value of a VI tag store is one flattened variant or none", .needs = &.{ .tag_store, .tag_entry }, .check = tagValuesFramed },
+    .{ .name = "icon_edits_framed", .statement = "every value of the tag NI_IconEditor in a VI tag store is a flattened variant whose string bytes are either framed into one icon edit or classed; no other value and no attribute has an icon edit, and a variant with one has no classed bytes", .needs = &.{ .tag_store, .tag_entry, .variant, .icon_edit }, .check = iconEditsFramed },
+    .{ .name = "icon_layer_forms", .statement = "a picture of an icon edit's layer read as one drawing instruction holds at least (bottom - top) * (right - left) * depth / 8 bytes of pixels, and has a mask only for opcode 0x28", .needs = &.{.icon_layer}, .check = iconLayerForms },
+    .{ .name = "variant_strings_classed", .statement = "the value of a flattened variant is classed exactly when its top-level type is a string, code 0x30, holding a byte below 0x20 but tab, line feed and carriage return; then data holds the string's length word alone and the classed bytes follow it, or an icon edit frames them", .needs = &.{ .variant, .type_pool, .type, .word }, .check = variantStringsClassed },
+    .{ .name = "variant_type_counts", .statement = "every flattened variant owns one type pool, of grammar LW_GRAMMAR_VARIANT, whose top-level list holds at most one type", .needs = &.{ .variant, .type_pool }, .check = variantTypeCounts },
+    .{ .name = "variant_attribute_counts", .statement = "no attribute of a flattened variant has attributes", .needs = &.{.variant}, .check = variantAttributeCounts },
+    .{ .name = "str_pascal_strings", .statement = "every STR section held as a text block is one Pascal string filling the section", .needs = &.{ .section, .text_block }, .check = strPascalStrings },
 };

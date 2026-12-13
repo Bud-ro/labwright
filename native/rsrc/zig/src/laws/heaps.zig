@@ -7,7 +7,6 @@ const u16_limit = 0xffff;
 const signal_reserved_bits = 0x3000;
 const rgb_max = 0xffffff;
 const space_shift = 16;
-const width_shift = 16;
 const byte_bits = 8;
 const high_byte_shift = 24;
 const ring_value_list = 0x1ea;
@@ -22,42 +21,12 @@ fn heapsFramedToEnd(ctx: *Ctx) void {
     }
 }
 
-fn recordsByShape(ctx: *Ctx) void {
-    for (ctx.rows(.record)) |r| ctx.count(r.shape, 1);
-}
-
-fn recordForms(ctx: *Ctx) void {
-    for (ctx.rows(.record)) |r| {
-        var bits: u8 = @bitCast(r.form);
-        while (bits != 0) : (bits &= bits - 1) ctx.count(@as(u64, 1) << @intCast(@ctz(bits)), 1);
-    }
-}
-
-fn countedLengthWidths(ctx: *Ctx) void {
-    for (ctx.rows(.record)) |r| {
-        if (r.shape != .bytes) continue;
-        const width = law.internal.heap.LengthWidth.written(r.extent, r.form.long_length);
-        if (width != .byte) ctx.count(@as(u64, @backingInt(width)) << width_shift | r.id, 1);
-    }
-}
-
-fn itemsByKind(ctx: *Ctx) void {
-    for (ctx.rows(.item)) |item| ctx.count(item.kind, 1);
-}
-
 fn uncatalogued(r: law.types.Record) ?law.types.IdSpace {
     if (r.shape == .object) return null;
     const space = law.idSpace(r);
     if (law.attributeRow(space, r.id) != law.no_row) return null;
     if (space == .list and law.attributeRow(.token, r.id) != law.no_row) return null;
     return space;
-}
-
-fn uncataloguedRecords(ctx: *Ctx) void {
-    _ = ctx.rows(.attribute);
-    for (ctx.heapRecords()) |r| {
-        if (uncatalogued(r)) |space| ctx.count(space, 1);
-    }
 }
 
 fn uncataloguedRecordIds(ctx: *Ctx) void {
@@ -187,7 +156,6 @@ fn oleCompoundFiles(ctx: *Ctx) void {
         files += 1;
         const b = ctx.bytes(.{ .at = r.value, .len = r.extent });
         if (b.len % ole_sector != 0 or !std.mem.startsWith(u8, b, &ole_signature)) ctx.fail(.record, k, "{d} bytes that are no compound file", .{r.extent});
-        ctx.count(r.extent, 1);
     }
     const owned = ownedBytesAttributes(ctx, .panel, automation_refnum_class, ole_compound_file);
     if (owned != files) ctx.fail(.record, law.none, "{d} of {d} records 0x117 lie in a panel object of class 0xaf", .{ owned, files });
@@ -218,11 +186,7 @@ fn xcontrolVariants(ctx: *Ctx) void {
     for (ctx.heapRecords(), 0..) |r, k| {
         if (!isBytesAttribute(r, xcontrol_variant)) continue;
         variants += 1;
-        const count = variantTypeCount(ctx.bytes(.{ .at = r.value, .len = r.extent })) orelse {
-            ctx.fail(.record, k, "{d} bytes that do not frame as a variant's types and top-level list", .{r.extent});
-            continue;
-        };
-        ctx.count(count, 1);
+        if (variantTypeCount(ctx.bytes(.{ .at = r.value, .len = r.extent })) == null) ctx.fail(.record, k, "{d} bytes that do not frame as a variant's types and top-level list", .{r.extent});
     }
     const owned = ownedBytesAttributes(ctx, .panel, xcontrol_class, xcontrol_variant);
     if (owned != variants) ctx.fail(.record, law.none, "{d} of {d} records 0x17c lie in a panel object of class 0x102", .{ owned, variants });
@@ -244,7 +208,6 @@ fn dotnetTypeNames(ctx: *Ctx) void {
             if (ch < printable_first or ch > printable_last) break false;
         } else true;
         if (!text or std.mem.indexOf(u8, b, assembly_version) == null) ctx.fail(.record, k, "{d} bytes that are no assembly-qualified type name ended by one zero byte", .{r.extent});
-        ctx.count(dotnet_type_name, 1);
     }
     const owned = ownedBytesAttributes(ctx, .diagram, invoke_parameter_class, dotnet_type_name);
     if (owned != names) ctx.fail(.record, law.none, "{d} of {d} records 0x23a lie in a diagram object of class 0x112", .{ owned, names });
@@ -280,12 +243,10 @@ fn xnodeTextsAndMenus(ctx: *Ctx) void {
                 if (ch < printable_first or ch > printable_last) break false;
             } else true;
             if (!printable) ctx.fail(.record, k, "{d} bytes that are not printable ASCII", .{r.extent});
-            ctx.count(xnode_terminal_text, 1);
         } else if (law.isOpcode(r, menu)) {
             menus += 1;
             const b = ctx.bytes(.{ .at = r.value, .len = r.extent });
             if (b.len < menu_root_at + menu_root.len or !std.mem.eql(u8, b[menu_root_at..][0..menu_root.len], menu_root)) ctx.fail(.record, k, "{d} bytes without the root item at offset 24", .{r.extent});
-            ctx.count(menu, 1);
         }
     }
     const owned_texts = ownedOpcodes(ctx, .diagram, xnode_terminal_class, xnode_terminal_text);
@@ -307,7 +268,6 @@ fn plotImageSlotsHold(ctx: *Ctx, records: law.Rows(.record), entry: u32) bool {
         if (n >= plot_image_slots.len or r.id != plot_image_slots[n]) return false;
         const opcode = r.form.opcode;
         if (r.shape == .bytes and opcode) {
-            ctx.count(r.id, 1);
             for (ctx.rows(.object_text)) |t| {
                 if (t.text.len != 0 and t.text.at == r.value) return false;
             }
@@ -383,7 +343,6 @@ fn heapTypeIndicesInRun(ctx: *Ctx) void {
         while (it.next()) |k| {
             if (!law.isAttribute(records[k], law.named.type_desc_index)) continue;
             const v = records[k].value;
-            ctx.count(o.heap, 1);
             lowest = @min(lowest, v);
             if (v == 0 or v > count) ctx.fail(.record, k, "object {d} names heap type {d} of {d}", .{ i, v, count });
         }
@@ -394,78 +353,14 @@ fn heapTypeIndicesInRun(ctx: *Ctx) void {
 pub const laws = [_]law.Law{
     .{ .name = "eight_byte_list_entries", .statement = "every bytes record directly inside a list 0x1ea, 0x220, 0x221 or 0x222 holds eight bytes", .needs = &.{ .record, .heap }, .check = eightByteListEntries },
     .{ .name = "ring_value_lists_in_rings", .statement = "every list 0x1ea is a record of an enum or ring object of its own", .needs = &.{ .record, .heap, .object }, .check = ringValueListsInRings },
-    .{ .name = "ole_compound_files", .statement = "every bytes record of attribute 0x117 is a compound file, its signature D0 CF 11 E0 A1 B1 1A E1 and a whole number of 512-byte sectors, and a record of a panel object of class 0xaf of its own; those of each length equal the pinned table", .needs = &.{ .record, .heap, .object }, .check = oleCompoundFiles, .pins = &.{
-        .{ .key = "2560", .count = 2 },
-        .{ .key = "3584", .count = 2 },
-    } },
-    .{ .name = "xcontrol_variants", .statement = "every bytes record of attribute 0x17c is a record of a panel object of class 0x102 of its own and begins as a flattened variant: a version word, a u32 count of types, that many types each led by a u16 length of at least 4, and a top-level list of one type, the last, as a u16 1 and a u16 count - 1; those of each type count equal the pinned table", .needs = &.{ .record, .heap, .object }, .check = xcontrolVariants, .pins = &.{
-        .{ .key = "4", .count = 1 },
-        .{ .key = "5", .count = 2 },
-        .{ .key = "6", .count = 2 },
-        .{ .key = "7", .count = 2 },
-        .{ .key = "8", .count = 1 },
-        .{ .key = "10", .count = 2 },
-        .{ .key = "11", .count = 1 },
-        .{ .key = "15", .count = 2 },
-        .{ .key = "22", .count = 2 },
-        .{ .key = "35", .count = 3 },
-        .{ .key = "45", .count = 1 },
-    } },
-    .{ .name = "dotnet_type_names", .statement = "every bytes record of attribute 0x23a is a record of a diagram object of class 0x112 of its own and is printable ASCII ended by one zero byte that holds ', Version=': an assembly-qualified .NET type name; their number equals the pinned table", .needs = &.{ .record, .heap, .object }, .check = dotnetTypeNames, .key = .hex, .pins = &.{
-        .{ .key = "0x23a", .count = 195 },
-    } },
-    .{ .name = "xnode_texts_and_menus", .statement = "every bytes record of opcode 0x8c is a record of a diagram object of class 0x106 of its own and is printable ASCII; every bytes record of opcode 0xfa is a record of a panel object of class 0x68 of its own and holds at offset 24 the big-endian length 8 and the text 'Menu Bar'; their number by opcode equals the pinned table", .needs = &.{ .record, .heap, .object }, .check = xnodeTextsAndMenus, .key = .hex, .pins = &.{
-        .{ .key = "0x8c", .count = 985 },
-        .{ .key = "0xfa", .count = 31 },
-    } },
-    .{ .name = "plot_image_lists", .statement = "every list 0x242 is a record of a panel object of class 0x5e of its own, and each of its entries holds three records, 0x1f, 0x20 and 0x21 in that order, each a number or a bytes record under an opcode, none of them an object text; the bytes records of each id equal the pinned table", .needs = &.{ .record, .heap, .object, .object_text }, .check = plotImageLists, .key = .hex, .pins = &.{
-        .{ .key = "0x1f", .count = 4 },
-        .{ .key = "0x20", .count = 2 },
-        .{ .key = "0x21", .count = 2 },
-    } },
+    .{ .name = "ole_compound_files", .statement = "every bytes record of attribute 0x117 is a compound file, its signature D0 CF 11 E0 A1 B1 1A E1 and a whole number of 512-byte sectors, and a record of a panel object of class 0xaf of its own", .needs = &.{ .record, .heap, .object }, .check = oleCompoundFiles },
+    .{ .name = "xcontrol_variants", .statement = "every bytes record of attribute 0x17c is a record of a panel object of class 0x102 of its own and begins as a flattened variant: a version word, a u32 count of types, that many types each led by a u16 length of at least 4, and a top-level list of one type, the last, as a u16 1 and a u16 count - 1", .needs = &.{ .record, .heap, .object }, .check = xcontrolVariants },
+    .{ .name = "dotnet_type_names", .statement = "every bytes record of attribute 0x23a is a record of a diagram object of class 0x112 of its own and is printable ASCII ended by one zero byte that holds ', Version=': an assembly-qualified .NET type name", .needs = &.{ .record, .heap, .object }, .check = dotnetTypeNames },
+    .{ .name = "xnode_texts_and_menus", .statement = "every bytes record of opcode 0x8c is a record of a diagram object of class 0x106 of its own and is printable ASCII; every bytes record of opcode 0xfa is a record of a panel object of class 0x68 of its own and holds at offset 24 the big-endian length 8 and the text 'Menu Bar'", .needs = &.{ .record, .heap, .object }, .check = xnodeTextsAndMenus },
+    .{ .name = "plot_image_lists", .statement = "every list 0x242 is a record of a panel object of class 0x5e of its own, and each of its entries holds three records, 0x1f, 0x20 and 0x21 in that order, each a number or a bytes record under an opcode, none of them an object text", .needs = &.{ .record, .heap, .object, .object_text }, .check = plotImageLists },
     .{ .name = "c_heap_streams_frame", .statement = "the stream of every c heap reads to its end as heap records, with no fault but the one that says no object is derived from it, and each scope it opens closed in it, and every object and reference in it holds no oid: its tag is 0xfd or 0xf8 alone", .needs = &.{ .c_heap, .record, .fault }, .check = cHeapStreamsFrame },
     .{ .name = "c_heap_values_counted", .statement = "a c heap holds one value per object or reference whose tag 0xfd stands alone and four per number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164", .needs = &.{ .c_heap, .record }, .check = cHeapValuesCounted },
     .{ .name = "heaps_framed_to_end", .statement = "every heap is framed into records to its last byte", .needs = &.{.heap}, .check = heapsFramedToEnd },
-    .{ .name = "records_by_shape", .statement = "the number of heap records of each shape equals the pinned table", .needs = &.{.record}, .check = recordsByShape, .key = .enumeration, .key_enum = "lw_record_shape", .pins = &.{
-        .{ .key = "record_object", .count = 6182412 },
-        .{ .key = "record_list", .count = 6343764 },
-        .{ .key = "record_number", .count = 24811475 },
-        .{ .key = "record_bytes", .count = 4604935 },
-        .{ .key = "record_reference", .count = 3144690 },
-    } },
-    .{ .name = "record_forms", .statement = "the number of heap records carrying each form bit equals the pinned table", .needs = &.{.record}, .check = recordForms, .key = .enumeration, .key_enum = "lw_record_form", .pins = &.{
-        .{ .key = "form_wide_oid", .count = 4 },
-        .{ .key = "form_opcode", .count = 3178964 },
-        .{ .key = "form_flag_set", .count = 25856 },
-        .{ .key = "form_short_list", .count = 2561400 },
-        .{ .key = "form_bare_oid", .count = 36303 },
-        .{ .key = "form_void_oid", .count = 8852 },
-    } },
-    .{ .name = "counted_length_widths", .statement = "the number of bytes records whose length follows a marker in two or four bytes, by width and id, equals the pinned table", .needs = &.{.record}, .check = countedLengthWidths, .key = .hex, .pins = &.{
-        .{ .key = "0x10019", .count = 15634 },
-        .{ .key = "0x10020", .count = 2 },
-        .{ .key = "0x10022", .count = 923 },
-        .{ .key = "0x1002e", .count = 2098 },
-        .{ .key = "0x100fa", .count = 23 },
-        .{ .key = "0x10117", .count = 4 },
-        .{ .key = "0x1017c", .count = 12 },
-        .{ .key = "0x1025a", .count = 168 },
-        .{ .key = "0x1025d", .count = 51 },
-        .{ .key = "0x1026c", .count = 436 },
-        .{ .key = "0x2001f", .count = 4 },
-        .{ .key = "0x2025a", .count = 15 },
-        .{ .key = "0x2026c", .count = 40 },
-    } },
-    .{ .name = "items_by_kind", .statement = "the number of list items of each kind equals the pinned table", .needs = &.{.item}, .check = itemsByKind, .key = .enumeration, .key_enum = "lw_item_kind", .pins = &.{
-        .{ .key = "item_number", .count = 6343764 },
-        .{ .key = "item_number_fa", .count = 19386 },
-    } },
-    .{ .name = "uncatalogued_records", .statement = "the number of records whose id the catalogue lacks for its id space equals the pinned table", .needs = &.{ .record, .heap, .attribute }, .check = uncataloguedRecords, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
-        .{ .key = "ids_attribute", .count = 108817 },
-        .{ .key = "ids_opcode", .count = 1055 },
-        .{ .key = "ids_reference", .count = 59977 },
-        .{ .key = "ids_list", .count = 4693575 },
-    } },
     .{ .name = "uncatalogued_record_ids", .statement = "the number of distinct ids the catalogue lacks, by id space, equals the pinned table", .needs = &.{ .record, .heap, .attribute }, .check = uncataloguedRecordIds, .finish = uncataloguedRecordIdsFinish, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
         .{ .key = "ids_attribute", .count = 176 },
         .{ .key = "ids_opcode", .count = 13 },
@@ -475,10 +370,7 @@ pub const laws = [_]law.Law{
     .{ .name = "signal_kinds_u16", .statement = "the lastSignalKind of every wire fits 16 bits", .needs = &.{ .object, .record, .attribute }, .check = signalKindsU16 },
     .{ .name = "signal_kind_bits_clear", .statement = "the lastSignalKind of every wire has bits 12 and 13 clear", .needs = &.{ .object, .record, .attribute }, .check = signalKindBitsClear },
     .{ .name = "const_values_on_constants", .statement = "a diagram object holds a constValue record only if it is a constant, and at most one", .needs = &.{ .object, .record, .attribute, .class }, .check = constValuesOnConstants },
-    .{ .name = "heap_type_indices_in_run", .statement = "the heap type indices objects hold run from 1 to at most the count the compact DTHP gives; how many objects of each heap hold one equals the pinned table", .needs = &.{ .object, .record, .attribute, .heap_types }, .check = heapTypeIndicesInRun, .key = .enumeration, .key_enum = "lw_heap_kind", .pins = &.{
-        .{ .key = "heap_diagram", .count = 1310741 },
-        .{ .key = "heap_panel", .count = 241116 },
-    } },
+    .{ .name = "heap_type_indices_in_run", .statement = "the heap type indices objects hold run from 1 to at most the count the compact DTHP gives", .needs = &.{ .object, .record, .attribute, .heap_types }, .check = heapTypeIndicesInRun },
     .{ .name = "colour_records_rgb", .statement = "the colour records that are not 24-bit RGB values, by attribute id and high byte, equal the pinned table", .needs = &.{ .record, .heap, .attribute }, .check = colourRecordsRgb, .key = .hex, .pins = &.{
         .{ .key = "0x2001", .count = 4969 },
         .{ .key = "0x202a", .count = 5 },

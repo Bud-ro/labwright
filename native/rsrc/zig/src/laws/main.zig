@@ -132,13 +132,6 @@ fn listFiles(arena: std.mem.Allocator, io: std.Io, root: []const u8) ![]const []
     return paths.items;
 }
 
-fn fieldText(buffer: []u8, l: *const Law, key: u64) []const u8 {
-    const info = law.rows.lw_describe(l.needs[0].id()) orelse return buffer[0..0];
-    const index = key >> law.field_shift;
-    if (index >= info.field_count) return std.fmt.bufPrint(buffer, "{d}", .{key}) catch buffer[0..0];
-    return std.fmt.bufPrint(buffer, "{s}=0x{x}", .{ std.mem.span(info.fields[index].name), key & std.math.maxInt(u32) }) catch buffer[0..0];
-}
-
 fn keyText(buffer: []u8, l: *const Law, key: u64) []const u8 {
     return switch (l.key) {
         .fourcc => std.fmt.bufPrint(buffer, "{s}", .{&law.fourccText(@truncate(key))}) catch buffer[0..0],
@@ -146,8 +139,6 @@ fn keyText(buffer: []u8, l: *const Law, key: u64) []const u8 {
         .enumeration => if (law.enumName(l.key_enum, key)) |name| name else std.fmt.bufPrint(buffer, "{d}", .{key}) catch buffer[0..0],
         .number => std.fmt.bufPrint(buffer, "{d}", .{key}) catch buffer[0..0],
         .table => if (Table.of(@intCast(key))) |t| @tagName(t) else std.fmt.bufPrint(buffer, "{d}", .{key}) catch buffer[0..0],
-        .named => l.key_name.?(key),
-        .field => fieldText(buffer, l, key),
     };
 }
 

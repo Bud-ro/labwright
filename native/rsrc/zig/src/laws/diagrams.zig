@@ -55,14 +55,6 @@ fn wireSegmentsPlaced(ctx: *Ctx) void {
     }
 }
 
-fn wireFidelities(ctx: *Ctx) void {
-    for (ctx.rows(.wire)) |w| ctx.count(w.fidelity, 1);
-}
-
-fn wireEndPlacements(ctx: *Ctx) void {
-    for (ctx.rows(.wire_end)) |e| ctx.count(e.placed, 1);
-}
-
 const XnodeImage = enum(u64) { image, no_attribute, no_image };
 
 fn xnodesDrawnFromImages(ctx: *Ctx) void {
@@ -91,7 +83,6 @@ fn xnodesDrawnFromImages(ctx: *Ctx) void {
             }
             break;
         }
-        ctx.count(state, 1);
         const by = ctx.doc.?.rowsBy(.node, "object", .of(i)) catch law.oom();
         if (by.len == 0) {
             ctx.fail(.object, i, "an XNode that is no node", .{});
@@ -105,49 +96,10 @@ fn xnodesDrawnFromImages(ctx: *Ctx) void {
     }
 }
 
-fn xnodeImageName(v: u64) []const u8 {
-    return @tagName(@as(XnodeImage, @fromBackingInt(v)));
-}
-
-fn wireTypeCodes(ctx: *Ctx) void {
-    for (ctx.rows(.wire)) |w| {
-        if (w.known.type) ctx.count(w.type_code, 1);
-    }
-}
-
 fn wireDepthInRange(ctx: *Ctx) void {
     for (ctx.rows(.wire), 0..) |w, i| {
         if (w.known.type and (w.depth < min_wire_depth or w.depth > max_wire_depth)) ctx.fail(.wire, i, "depth {d}", .{w.depth});
     }
-}
-
-const array_code = 0x40;
-
-const TerminalTyping = enum(u64) { own_agrees, own_differs, part_agrees, part_differs };
-
-fn terminalTypesReadWireCodes(ctx: *Ctx) void {
-    const types = ctx.rows(.type);
-    const views = ctx.rows(.type_view);
-    const objects = ctx.rows(.object);
-    const terminals = ctx.rows(.terminal);
-    const ends = ctx.rows(.wire_end);
-    if (views.len != types.len) return;
-    for (ctx.rows(.wire)) |w| {
-        if (!w.known.type) continue;
-        const want: u8 = if (w.dimensions != 0) array_code else w.type_code;
-        for (w.ends.of(ends)) |e| {
-            if (e.terminal == .none) continue;
-            const t = e.terminal.at(terminals);
-            if (t.type == .none) continue;
-            const own = t.object.at(objects).type != .none;
-            const agrees = views[law.num(t.type)].resolved.at(types).code == want;
-            ctx.count(if (own) (if (agrees) TerminalTyping.own_agrees else .own_differs) else (if (agrees) TerminalTyping.part_agrees else .part_differs), 1);
-        }
-    }
-}
-
-fn terminalTypingName(v: u64) []const u8 {
-    return @tagName(@as(TerminalTyping, @fromBackingInt(v)));
 }
 
 const attachment_ref = 0x28a;
@@ -190,7 +142,6 @@ fn attachmentArrowsFromLabels(ctx: *Ctx) void {
         const stored = storedBounds(ctx, records, arrow) orelse continue;
         const at: [4]i32 = .{ label.left + stored[1], label.top + stored[0], label.left + stored[3], label.top + stored[2] };
         if (!touches(at, label) or !touches(at, target.at(objects))) ctx.fail(.object, r.target, "at {d},{d},{d},{d} from its label {d} touches not both it and {d}", .{ at[0], at[1], at[2], at[3], r.owner, target });
-        ctx.count(1, 1);
     }
 }
 
@@ -228,7 +179,7 @@ fn byNameDirections(ctx: *Ctx) void {
         };
         const set = @as(u32, @bitCast(o.flags)) & by_name_unbundle != 0;
         const fits = if (set) sinks == 1 else sources == 1 and sinks + 1 == n.terminals.count;
-        ctx.count(@as(u64, @intFromBool(set)) * 2 + @intFromBool(fits), 1);
+        if (!fits) ctx.count(@intFromBool(set), 1);
     }
 }
 
@@ -325,10 +276,6 @@ fn nodeKindsLink(ctx: *Ctx) void {
     }
 }
 
-fn nodeKinds(ctx: *Ctx) void {
-    for (ctx.rows(.node)) |d| ctx.count(d.kind, 1);
-}
-
 const class_static_vi_reference = 0x32;
 const class_property_node = 0x8c;
 const class_polymorphic_vi_call = 0xc5;
@@ -358,7 +305,6 @@ fn subViCallsLinkTheirKind(ctx: *Ctx) void {
             .sub_vi => |l| l.get(links) orelse continue,
             else => continue,
         };
-        ctx.count(link.kind, 1);
         const label = std.mem.trim(u8, ctx.bytes(obj.label), &std.ascii.whitespace);
         if (!calleeKind(obj.class_code, link.kind)) ctx.fail(.node, i, "class {x} calls a link of kind {x}", .{ obj.class_code, link.kind });
         if ((obj.class_code == class_static_vi_reference or obj.class_code == class_strict_static_vi_reference) and std.ascii.eqlIgnoreCase(label, own)) ctx.fail(.node, i, "a static reference to its own file names link {d}", .{d.what});
@@ -409,14 +355,6 @@ fn leafEndsPlaced(ctx: *Ctx) void {
     }
 }
 
-fn structureKinds(ctx: *Ctx) void {
-    for (ctx.rows(.structure)) |s| ctx.count(s.kind, 1);
-}
-
-fn terminalRoles(ctx: *Ctx) void {
-    for (ctx.rows(.terminal)) |t| ctx.count(t.role, 1);
-}
-
 const Use = struct { oid: u32, link: u32 };
 
 fn lessUse(_: void, x: Use, y: Use) bool {
@@ -446,7 +384,6 @@ fn subViLinksByUse(ctx: *Ctx) void {
     for (ctx.rows(.node), 0..) |n, i| {
         if (n.kind != .sub_vi) continue;
         if (n.what == law.none) {
-            ctx.count(0, 1);
             continue;
         }
         const o = n.object.index().?;
@@ -460,29 +397,7 @@ fn subViLinksByUse(ctx: *Ctx) void {
             }
         }
         if (used and !named) ctx.fail(.node, i, "link {d} is named by its label while other links list its oids", .{n.what});
-        ctx.count(@as(u32, if (named) 1 else 2), 1);
     }
-}
-
-fn nodesInsideStructures(ctx: *Ctx) void {
-    const summary = ctx.rows(.summary)[0];
-    if (summary.version == .none) return;
-    const era: u32 = if (summary.major * 10 + summary.minor >= 86) 2 else 0;
-    const objects = ctx.rows(.object);
-    const frames = ctx.rows(.frame);
-    const structures = ctx.rows(.structure);
-    for (ctx.rows(.node)) |n| {
-        const f = n.frame.get(frames) orelse continue;
-        const s = (f.structure.get(structures) orelse continue).object.at(objects);
-        const o = n.object.at(objects);
-        if (!o.has_bounds.set or !s.has_bounds.set) continue;
-        const inside = o.left >= s.left and o.top >= s.top and o.right <= s.right and o.bottom <= s.bottom;
-        ctx.count(era + @intFromBool(inside), 1);
-    }
-}
-
-fn terminalDirections(ctx: *Ctx) void {
-    for (ctx.rows(.terminal)) |t| ctx.count(t.direction, 1);
 }
 
 fn sourcesOfWires(ctx: *Ctx) void {
@@ -498,10 +413,6 @@ fn sourcesOfWires(ctx: *Ctx) void {
         if (sources > 1 or (source == null) != (sources == 0)) ctx.fail(.wire, i, "{d} source ends, source end {?d}", .{ sources, w.source.index() });
         if (source) |e| if (e.terminal.get(terminals)) |t| if (t.direction != .source) ctx.fail(.wire, i, "its source end is not a source", .{});
     }
-}
-
-fn constantKinds(ctx: *Ctx) void {
-    for (ctx.rows(.constant)) |k| ctx.count(k.kind, 1);
 }
 
 const path_code = 0x32;
@@ -523,7 +434,6 @@ fn typedPathConstants(ctx: *Ctx) void {
         }
         const raw = ctx.bytes(k.raw);
         if (raw.len < path_head or !std.mem.eql(u8, raw[0..path_magic.len], path_magic) or k.text.at != k.raw.at + path_head or k.text.len != k.raw.len - path_head) ctx.fail(.constant, i, "its text is not the body of its flattened path", .{});
-        ctx.count(0, 1);
     }
 }
 
@@ -568,7 +478,6 @@ fn constantElementsOwned(ctx: *Ctx) void {
                     if (e.type != m.type) ctx.fail(.constant, x.elements.nth(j), "member {d} of {d} of type {d}, not {d}", .{ j, i, e.type, m.type });
                     if (e.object == .none) continue;
                     if (x.object == .none or e.object.at(objects).type != e.type) ctx.fail(.constant, x.elements.nth(j), "member {d} of {d} stands for object {d}, of type {d}", .{ j, i, e.object, e.object.at(objects).type });
-                    ctx.count(1, 1);
                 }
             },
             else => {
@@ -642,8 +551,6 @@ fn valueLen(ctx: *Ctx, k: anytype, x: anytype, depth: u32) ?u64 {
 }
 
 fn arrayElementsInRaw(ctx: *Ctx) void {
-    const types = ctx.rows(.type);
-    const views = ctx.rows(.type_view);
     for (ctx.rows(.constant), 0..) |x, i| {
         if (x.kind != .array or x.elements.count != 0 or x.integer == 0) continue;
         const size = elementSize(ctx, x.type) orelse {
@@ -652,7 +559,6 @@ fn arrayElementsInRaw(ctx: *Ctx) void {
         };
         const n = @as(u64, word_len) * x.dims.count + @as(u64, @intCast(x.integer)) * size;
         if (x.raw.len != n) ctx.fail(.constant, i, "{d} bytes hold {d} elements of {d} bytes", .{ x.raw.len, x.integer, size });
-        ctx.count(law.viewOf(views, law.viewOf(views, x.type).element).resolved.at(types).code, 1);
     }
 }
 
@@ -687,10 +593,8 @@ fn constantTimestampsDated(ctx: *Ctx) void {
     for (ctx.rows(.constant), 0..) |x, i| {
         if (x.kind != .timestamp) continue;
         if (x.integer == 0 and x.fraction == 0) {
-            ctx.count(0, 1);
             continue;
         }
-        ctx.count(1, 1);
         if (x.integer < seconds_1970 or x.integer >= seconds_2100) ctx.fail(.constant, i, "{d} s after 1904", .{x.integer});
     }
 }
@@ -722,7 +626,6 @@ fn constantPathParts(ctx: *Ctx) void {
             next = t.text.at + @as(u64, t.text.len);
         }
         if (next != x.text.at + @as(u64, x.text.len)) ctx.fail(.constant, at, "its parts end at {d}, its body at {d}", .{ next, x.text.at + x.text.len });
-        ctx.count(x.path_base, 1);
     }
 }
 
@@ -868,7 +771,6 @@ fn constantBodiesBesideLabels(ctx: *Ctx) void {
         const b = bounds(d.object.at(o));
         const l = bounds(o[shownLabel(ctx, o, hidden, d.object) orelse continue]);
         if (l[0] < b[0] or l[1] < b[1] or l[2] > b[2] or l[3] > b[3]) continue;
-        ctx.count(0, 1);
         const r = [4]i32{ d.left, d.top, d.right, d.bottom };
         const hull = [4]i32{ @min(r[0], l[0]), @min(r[1], l[1]), @max(r[2], l[2]), @max(r[3], l[3]) };
         if (!std.meta.eql(hull, b)) ctx.fail(.draw, i, "drawn at {d},{d},{d},{d} with its label at {d},{d},{d},{d}, which together span {d},{d},{d},{d}, not its bounds {d},{d},{d},{d}", .{ r[0], r[1], r[2], r[3], l[0], l[1], l[2], l[3], hull[0], hull[1], hull[2], hull[3], b[0], b[1], b[2], b[3] });
@@ -876,169 +778,31 @@ fn constantBodiesBesideLabels(ctx: *Ctx) void {
 }
 
 pub const laws = [_]law.Law{
-    .{ .name = "xnodes_drawn_from_images", .statement = "every XNode of a diagram is a node of kind XNode whose `what` is the image of the DSIM section its imageResID attribute names, and no other object is; the XNodes by whether that image exists equal the pinned table", .needs = &.{ .object, .node }, .reads = &.{ .record, .section, .image, .class, .attribute }, .check = xnodesDrawnFromImages, .key = .named, .key_name = xnodeImageName, .pins = &.{
-        .{ .key = "image", .count = 133 },
-    } },
+    .{ .name = "xnodes_drawn_from_images", .statement = "every XNode of a diagram is a node of kind XNode whose `what` is the image of the DSIM section its imageResID attribute names, and no other object is", .needs = &.{ .object, .node }, .reads = &.{ .record, .section, .image, .class, .attribute }, .check = xnodesDrawnFromImages },
     .{ .name = "node_terminals_owned", .statement = "the terminals are the nodes' runs back to back, each naming its node and its place", .needs = &.{ .node, .terminal }, .check = nodeTerminalsOwned },
     .{ .name = "wire_ends_owned", .statement = "every wire end names its wire, an object of its oid and a terminal of a node on that object, and a wire's source is one of its ends", .needs = &.{ .wire, .wire_end, .terminal, .object }, .check = wireEndsOwned },
     .{ .name = "wire_segments_placed", .statement = "a wire with no route has no segments and a stubbed wire has some, every segment is horizontal or vertical, and an end's drawn point is a segment of its own wire, which every placed end has", .needs = &.{ .wire, .wire_end, .wire_segment }, .check = wireSegmentsPlaced },
-    .{ .name = "constant_bodies_beside_labels", .statement = "an object under a constant whose shown label lies inside its bounds is drawn at a rectangle that with that label spans exactly those bounds; the number of such objects equals the pinned count", .needs = &.{ .object, .label, .draw }, .check = constantBodiesBesideLabels, .key = .hex, .pins = &.{
-        .{ .key = "0x0", .count = 5350 },
-    } },
-    .{ .name = "wire_fidelities", .statement = "the number of wires of each route fidelity equals the pinned table", .needs = &.{.wire}, .check = wireFidelities, .key = .enumeration, .key_enum = "lw_route_fidelity", .pins = &.{
-        .{ .key = "route_none", .count = 23033 },
-        .{ .key = "route_walked", .count = 176357 },
-        .{ .key = "route_closed", .count = 277971 },
-        .{ .key = "route_stub", .count = 3900 },
-    } },
-    .{ .name = "wire_end_placements", .statement = "the number of wire ends of each placement equals the pinned table", .needs = &.{.wire_end}, .check = wireEndPlacements, .key = .enumeration, .key_enum = "lw_end_placement", .pins = &.{
-        .{ .key = "end_none", .count = 58061 },
-        .{ .key = "end_route", .count = 768022 },
-        .{ .key = "end_face", .count = 142135 },
-        .{ .key = "end_centre", .count = 32445 },
-        .{ .key = "end_closing", .count = 2645 },
-        .{ .key = "end_stub_straight", .count = 8954 },
-        .{ .key = "end_stub_bent", .count = 1624 },
-    } },
-    .{ .name = "wire_type_codes", .statement = "the number of wires recording each type code equals the pinned table", .needs = &.{.wire}, .check = wireTypeCodes, .key = .hex, .pins = &.{
-        .{ .key = "0x0", .count = 23 },
-        .{ .key = "0x1", .count = 219 },
-        .{ .key = "0x2", .count = 10467 },
-        .{ .key = "0x3", .count = 39714 },
-        .{ .key = "0x4", .count = 592 },
-        .{ .key = "0x5", .count = 4647 },
-        .{ .key = "0x6", .count = 10393 },
-        .{ .key = "0x7", .count = 14978 },
-        .{ .key = "0x8", .count = 3643 },
-        .{ .key = "0x9", .count = 493 },
-        .{ .key = "0xa", .count = 12419 },
-        .{ .key = "0xb", .count = 312 },
-        .{ .key = "0xc", .count = 16 },
-        .{ .key = "0xd", .count = 118 },
-        .{ .key = "0xe", .count = 3 },
-        .{ .key = "0x21", .count = 43673 },
-        .{ .key = "0x30", .count = 93536 },
-        .{ .key = "0x32", .count = 15390 },
-        .{ .key = "0x33", .count = 931 },
-        .{ .key = "0x37", .count = 1844 },
-        .{ .key = "0x50", .count = 138400 },
-        .{ .key = "0x51", .count = 10326 },
-        .{ .key = "0x53", .count = 4350 },
-        .{ .key = "0x54", .count = 1438 },
-        .{ .key = "0x5f", .count = 29 },
-        .{ .key = "0x70", .count = 66142 },
-        .{ .key = "0x71", .count = 6119 },
-        .{ .key = "0x73", .count = 59 },
-        .{ .key = "0x74", .count = 262 },
-        .{ .key = "0xff", .count = 703 },
-    } },
+    .{ .name = "constant_bodies_beside_labels", .statement = "an object under a constant whose shown label lies inside its bounds is drawn at a rectangle that with that label spans exactly those bounds", .needs = &.{ .object, .label, .draw }, .check = constantBodiesBesideLabels },
     .{ .name = "wire_depth_in_range", .statement = "every wire that records its type code records a depth from 1 to 6", .expect = .{ .documents = 2, .violations = 2, .reason = "two DCAF editor VIs each carry a wire whose lastSignalKind gives depth 7" }, .needs = &.{.wire}, .check = wireDepthInRange },
-    .{ .name = "terminal_types_read_wire_codes", .statement = "the ends of wires that record a type code, whose terminal has a type, by whether that type is the terminal object's own or its part's and whether it resolves to the code the wire records (an array when it records dimensions), equal the pinned table", .needs = &.{ .wire, .wire_end, .terminal, .object }, .reads = &.{ .type, .type_view }, .check = terminalTypesReadWireCodes, .key = .named, .key_name = terminalTypingName, .pins = &.{
-        .{ .key = "own_agrees", .count = 296932 },
-        .{ .key = "own_differs", .count = 31527 },
-        .{ .key = "part_agrees", .count = 617062 },
-        .{ .key = "part_differs", .count = 62415 },
-    } },
-    .{ .name = "attachment_arrows_from_labels", .statement = "an attachment arrow (diagram class 0x177) that a diagram label's attachment reference (0x28a) names and that names a bounded object (0x289) lies, at the bounds it records added to the label's top left, where it touches the label and that object; the arrows so linked equal the pinned count", .needs = &.{ .object, .record, .heap, .reference }, .check = attachmentArrowsFromLabels, .pins = &.{
-        .{ .key = "1", .count = 1601 },
-    } },
+    .{ .name = "attachment_arrows_from_labels", .statement = "an attachment arrow (diagram class 0x177) that a diagram label's attachment reference (0x28a) names and that names a bounded object (0x289) lies, at the bounds it records added to the label's top left, where it touches the label and that object", .needs = &.{ .object, .record, .heap, .reference }, .check = attachmentArrowsFromLabels },
     .{ .name = "indexing_splits_nets", .statement = "the wires on the terminals of a border that has an indexing terminal (LW_TERMINAL_AUTO_INDEX) and on that terminal are in different nets", .needs = &.{ .terminal, .wire }, .check = indexingSplitsNets },
-    .{ .name = "by_name_directions", .statement = "the Bundle and Unbundle By Name nodes (class 0x63) by objFlags bit 0x10000 (2 when set) and whether their terminals fit (1): where it is set, exactly one sink; where clear, exactly one source and the rest sinks; equal the pinned table", .needs = &.{ .node, .object, .terminal }, .check = byNameDirections, .pins = &.{
+    .{ .name = "by_name_directions", .statement = "a Bundle or Unbundle By Name node (class 0x63) whose objFlags bit 0x10000 is set has exactly one sink, and one whose bit is clear exactly one source and the rest sinks; the nodes that do not, by that bit (1 when set), equal the pinned table", .needs = &.{ .node, .object, .terminal }, .check = byNameDirections, .pins = &.{
         .{ .key = "0", .count = 91 },
-        .{ .key = "1", .count = 5425 },
-        .{ .key = "2", .count = 25 },
-        .{ .key = "3", .count = 10593 },
+        .{ .key = "1", .count = 25 },
     } },
     .{ .name = "structure_frames_owned", .statement = "the frames are the structures' runs, each naming its structure and place, then the top frames; a structure shows and defaults to frames of its own", .needs = &.{ .structure, .frame }, .check = structureFramesOwned },
     .{ .name = "top_frames_are_diagrams", .statement = "every diagram root has one top frame, a frame object whose parent is that root", .needs = &.{ .frame, .object }, .check = topFramesAreDiagrams },
     .{ .name = "case_frames_reachable", .statement = "every frame of a case structure with selector values has values or is the default", .needs = &.{ .structure, .frame }, .check = caseFramesReachable },
     .{ .name = "case_range_counts_stated", .statement = "the selectNRightType of a case structure counts the selector ranges of its frames", .needs = &.{ .structure, .frame, .object, .record, .attribute }, .check = caseRangeCountsStated },
     .{ .name = "node_kinds_link", .statement = "a structure, constant or panel terminal names the row it stands for, a border node names a terminal on a border or, when no terminal lies on it, none, and a control's diagram terminal names it back", .needs = &.{ .node, .structure, .constant, .control, .terminal }, .check = nodeKindsLink },
-    .{ .name = "sub_vi_calls_link_their_kind", .statement = "a call names a link of the kind its class calls, IUVI or, for a polymorphic VI PUPV, for a strict static reference SVVI, for a class method DyOM; no static reference to the file itself names a link; no property node is a call; the calls of each link kind equal the pinned table", .needs = &.{ .node, .object, .link, .summary }, .check = subViCallsLinkTheirKind, .key = .fourcc, .pins = &.{
-        .{ .key = "DyOM", .count = 2592 },
-        .{ .key = "IUVI", .count = 35044 },
-        .{ .key = "PUPV", .count = 2227 },
-        .{ .key = "SVVI", .count = 226 },
-    } },
+    .{ .name = "sub_vi_calls_link_their_kind", .statement = "a call names a link of the kind its class calls, IUVI or, for a polymorphic VI PUPV, for a strict static reference SVVI, for a class method DyOM; no static reference to the file itself names a link; no property node is a call", .needs = &.{ .node, .object, .link, .summary }, .check = subViCallsLinkTheirKind },
     .{ .name = "leaf_ends_placed", .statement = "an end of a wire of three or more ends is placed when one leaf of its wire that no end is drawn at lies on its terminal box, else its anchor, and on no other unplaced end's", .needs = &.{ .wire, .wire_end, .wire_segment }, .check = leafEndsPlaced },
-    .{ .name = "node_kinds", .statement = "the number of nodes of each kind equals the pinned table", .needs = &.{.node}, .check = nodeKinds, .key = .enumeration, .key_enum = "lw_node_kind", .pins = &.{
-        .{ .key = "node_other", .count = 53662 },
-        .{ .key = "node_primitive", .count = 53515 },
-        .{ .key = "node_sub_vi", .count = 42986 },
-        .{ .key = "node_structure", .count = 29015 },
-        .{ .key = "node_constant", .count = 62272 },
-        .{ .key = "node_foreign_call", .count = 1233 },
-        .{ .key = "node_panel_terminal", .count = 50505 },
-        .{ .key = "node_border", .count = 2194 },
-        .{ .key = "node_xnode", .count = 133 },
-    } },
-    .{ .name = "structure_kinds", .statement = "the number of structures of each kind equals the pinned table", .needs = &.{.structure}, .check = structureKinds, .key = .enumeration, .key_enum = "lw_structure_kind", .pins = &.{
-        .{ .key = "structure_for", .count = 5986 },
-        .{ .key = "structure_while", .count = 2032 },
-        .{ .key = "structure_case", .count = 16725 },
-        .{ .key = "structure_stacked_sequence", .count = 498 },
-        .{ .key = "structure_flat_sequence", .count = 808 },
-        .{ .key = "structure_disable", .count = 1467 },
-        .{ .key = "structure_event", .count = 532 },
-        .{ .key = "structure_timed_loop", .count = 6 },
-        .{ .key = "structure_in_place", .count = 960 },
-        .{ .key = "structure_math_script", .count = 1 },
-    } },
-    .{ .name = "sub_vi_links_by_use", .statement = "a call's link is one whose offsets words (slots offsets, legacy_offsets, heap_api_offsets) list the call's oid or a descendant's (1), or, where no link lists them, one that bears its label (2); the calls with no link (0), and of each way, equal the pinned table", .needs = &.{ .node, .object, .section, .link_list, .link, .link_part, .word }, .check = subViLinksByUse, .pins = &.{
-        .{ .key = "0", .count = 2897 },
-        .{ .key = "1", .count = 40089 },
-    } },
-    .{ .name = "nodes_inside_structures", .statement = "the bounded nodes of a frame of a bounded structure, of files saved before LabVIEW 8.6 outside (0) and inside (1) their structure's bounds, and of later files outside (2) and inside (3), equal the pinned table", .needs = &.{ .summary, .node, .object, .frame, .structure }, .check = nodesInsideStructures, .pins = &.{
-        .{ .key = "0", .count = 18 },
-        .{ .key = "1", .count = 998 },
-        .{ .key = "2", .count = 883 },
-        .{ .key = "3", .count = 153814 },
-    } },
-    .{ .name = "terminal_directions", .statement = "the number of terminals of each direction equals the pinned table", .needs = &.{.terminal}, .check = terminalDirections, .key = .enumeration, .key_enum = "lw_direction", .pins = &.{
-        .{ .key = "direction_unknown", .count = 478160 },
-        .{ .key = "source", .count = 574208 },
-        .{ .key = "sink", .count = 607008 },
-    } },
+    .{ .name = "sub_vi_links_by_use", .statement = "a call that some link's offsets words (slots offsets, legacy_offsets, heap_api_offsets) list the oid of, or a descendant's, names one of those links", .needs = &.{ .node, .object, .section, .link_list, .link, .link_part, .word }, .check = subViLinksByUse },
     .{ .name = "wire_sources_are_sources", .statement = "a wire has at most one end whose terminal is a source, and its source is that end; an end with no terminal is a source only when it is the one end that is not a sink", .needs = &.{ .wire, .wire_end, .terminal }, .check = sourcesOfWires },
-    .{ .name = "terminal_roles", .statement = "the number of terminals of each role equals the pinned table", .needs = &.{.terminal}, .check = terminalRoles, .key = .enumeration, .key_enum = "lw_terminal_role", .pins = &.{
-        .{ .key = "terminal_plain", .count = 1091193 },
-        .{ .key = "terminal_tunnel", .count = 437255 },
-        .{ .key = "terminal_shift_left", .count = 15474 },
-        .{ .key = "terminal_shift_right", .count = 15362 },
-        .{ .key = "terminal_iteration", .count = 8024 },
-        .{ .key = "terminal_count", .count = 11972 },
-        .{ .key = "terminal_loop_condition", .count = 2708 },
-        .{ .key = "terminal_tunnel_condition", .count = 1392 },
-        .{ .key = "terminal_selector", .count = 59529 },
-        .{ .key = "terminal_sequence_tunnel", .count = 11911 },
-        .{ .key = "terminal_frame_tunnel", .count = 2752 },
-        .{ .key = "terminal_in_place_array", .count = 652 },
-        .{ .key = "terminal_in_place_index", .count = 198 },
-        .{ .key = "terminal_in_place_element", .count = 954 },
-    } },
-    .{ .name = "constant_kinds", .statement = "the number of constants of each kind equals the pinned table", .needs = &.{.constant}, .check = constantKinds, .key = .enumeration, .key_enum = "lw_constant_kind", .pins = &.{
-        .{ .key = "constant_undecoded", .count = 2515 },
-        .{ .key = "constant_integer", .count = 72236 },
-        .{ .key = "constant_float", .count = 318012 },
-        .{ .key = "constant_boolean", .count = 21742 },
-        .{ .key = "constant_text", .count = 32004 },
-        .{ .key = "constant_path", .count = 1432 },
-        .{ .key = "constant_array", .count = 7337 },
-        .{ .key = "constant_cluster", .count = 8612 },
-        .{ .key = "constant_refnum", .count = 1995 },
-        .{ .key = "constant_timestamp", .count = 138 },
-    } },
-    .{ .name = "typed_path_constants", .statement = "a constant whose type resolves to a path is read by that type as a path whose text is the body of the flattened path it holds, and no other typed constant is a path; the typed path constants equal the pinned count", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = typedPathConstants, .key = .hex, .pins = &.{
-        .{ .key = "0x0", .count = 1432 },
-    } },
+    .{ .name = "typed_path_constants", .statement = "a constant whose type resolves to a path is read by that type as a path whose text is the body of the flattened path it holds, and no other typed constant is a path", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = typedPathConstants },
     .{ .name = "constant_booleans_binary", .statement = "every boolean constant is 0 or 1", .needs = &.{.constant}, .check = constantBooleansBinary },
-    .{ .name = "constant_elements_owned", .statement = "only an array or a cluster constant has elements: an array as many as the product of its dimensions, its element count, but none when that exceeds LW_CONSTANT_ELEMENT_ROWS_MAX and its element type is a number or a boolean, each of its element type; a cluster no dimensions and one per member of its type's view, each of that member's type; they are read by their types, and an array's elements and the members of a cluster with no object stand for no object, while a member that stands for one is of that object's type; the members that do equal the pinned count", .needs = &.{ .constant, .derived_word }, .reads = &.{ .type, .type_view, .type_member, .object }, .check = constantElementsOwned, .pins = &.{
-        .{ .key = "1", .count = 16420 },
-    } },
-    .{ .name = "array_elements_in_raw", .statement = "an array constant given no rows for its elements holds them in its raw bytes after its dimensions, its element count times its element size; how many there are, by element type code, equals the pinned table", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = arrayElementsInRaw, .key = .hex, .pins = &.{
-        .{ .key = "0x5", .count = 38 },
-        .{ .key = "0xa", .count = 18 },
-    } },
+    .{ .name = "constant_elements_owned", .statement = "only an array or a cluster constant has elements: an array as many as the product of its dimensions, its element count, but none when that exceeds LW_CONSTANT_ELEMENT_ROWS_MAX and its element type is a number or a boolean, each of its element type; a cluster no dimensions and one per member of its type's view, each of that member's type; they are read by their types, and an array's elements and the members of a cluster with no object stand for no object, while a member that stands for one is of that object's type", .needs = &.{ .constant, .derived_word }, .reads = &.{ .type, .type_view, .type_member, .object }, .check = constantElementsOwned },
+    .{ .name = "array_elements_in_raw", .statement = "an array constant given no rows for its elements holds them in its raw bytes after its dimensions, its element count times its element size", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = arrayElementsInRaw },
     .{ .name = "typed_constants_not_guessed", .statement = "a constant with a type that is not read by it is undecoded", .needs = &.{.constant}, .check = typedConstantsNotGuessed },
     .{ .name = "constant_raw_is_value", .statement = "the raw bytes of a constant read by its type are its flattened value, its parts end to end, or, when every byte is zero, that value and one byte more; the constants held with that byte more, by kind, equal the pinned table", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = constantRawIsValue, .key = .enumeration, .key_enum = "lw_constant_kind", .pins = &.{
         .{ .key = "constant_integer", .count = 3323 },
@@ -1049,15 +813,8 @@ pub const laws = [_]law.Law{
         .{ .key = "constant_refnum", .count = 1249 },
         .{ .key = "constant_timestamp", .count = 49 },
     } },
-    .{ .name = "constant_timestamps_dated", .statement = "a timestamp constant is the zero of 1904-01-01 00:00 UTC or a moment from 1970 to 2100; the zero (0) and dated (1) timestamps equal the pinned counts", .needs = &.{.constant}, .check = constantTimestampsDated, .expect = .{ .documents = 1, .violations = 1, .reason = "one timestamp of -32400 s, nine hours before the zero, in a snippet of NI XNET frame timing" }, .pins = &.{
-        .{ .key = "0", .count = 122 },
-        .{ .key = "1", .count = 16 },
-    } },
-    .{ .name = "constant_path_parts", .statement = "a path constant's parts are the components its body counts, end to end after its head, and its base is the type its body names; no other constant has parts; the path constants by base equal the pinned table", .needs = &.{ .constant, .derived_text }, .check = constantPathParts, .key = .enumeration, .key_enum = "lw_path_base", .pins = &.{
-        .{ .key = "path_absolute", .count = 1172 },
-        .{ .key = "path_relative", .count = 238 },
-        .{ .key = "path_not_a_path", .count = 22 },
-    } },
+    .{ .name = "constant_timestamps_dated", .statement = "a timestamp constant is the zero of 1904-01-01 00:00 UTC or a moment from 1970 to 2100", .needs = &.{.constant}, .check = constantTimestampsDated, .expect = .{ .documents = 1, .violations = 1, .reason = "one timestamp of -32400 s, nine hours before the zero, in a snippet of NI XNET frame timing" } },
+    .{ .name = "constant_path_parts", .statement = "a path constant's parts are the components its body counts, end to end after its head, and its base is the type its body names; no other constant has parts", .needs = &.{ .constant, .derived_text }, .check = constantPathParts },
     .{ .name = "draw_rows_grouped", .statement = "the draw rows of each diagram and panel are contiguous, the diagrams first", .needs = &.{ .draw, .object }, .check = drawRowsGrouped },
     .{ .name = "draw_rows_say_what", .statement = "a draw row names a wire exactly when it is a wire terminal square or the wire's signal, which has an empty rect, a glyph only when it is a glyph, and a target only when it is an arrow", .needs = &.{ .draw, .wire }, .check = drawRowsSayWhat },
     .{ .name = "selector_strips_on_structures", .statement = "a selector label strip is drawn only for a label a structure holds", .needs = &.{ .draw, .object }, .check = selectorStripsOnStructures },

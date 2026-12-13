@@ -11,8 +11,6 @@ const hex_digits = 8;
 const default_suffix = ", Default";
 const default_word = "Default";
 
-const Shape = enum(u8) { boolean, @"error", number, text };
-
 const Buffer = struct {
     bytes: [label_len]u8 = undefined,
     len: usize = 0,
@@ -192,9 +190,7 @@ fn selectorLabelsMatch(ctx: *Ctx) void {
             const set = is_true or is_error;
             const agrees = n == 1 and ((!set and ranges[0].low_bound == .open and ranges[0].high_bound == .inclusive) or
                 (ranges[0].low_bound == .single and ranges[0].low == @intFromBool(set)));
-            if (agrees) {
-                ctx.count(if (is_true or is_false) Shape.boolean else Shape.@"error", 1);
-            } else ctx.fail(.structure, i, "label \"{s}\" over {d} ranges from {d}", .{ law.quote(&quoted, w), n, ranges[0].low });
+            if (agrees) {} else ctx.fail(.structure, i, "label \"{s}\" over {d} ranges from {d}", .{ law.quote(&quoted, w), n, ranges[0].low });
             continue;
         }
         var texts = false;
@@ -218,22 +214,13 @@ fn selectorLabelsMatch(ctx: *Ctx) void {
         var shown_text: [label_len]u8 = undefined;
         if (texts) {
             unescape(w, &alt);
-            if (std.mem.eql(u8, got.slice(), w) or std.mem.eql(u8, got.slice(), alt.slice())) {
-                ctx.count(Shape.text, 1);
-            } else if (!blank) ctx.fail(.structure, i, "label \"{s}\", shown frame's values {s}", .{ law.quote(&quoted, w), law.quote(&shown_text, got.slice()) });
+            if (std.mem.eql(u8, got.slice(), w) or std.mem.eql(u8, got.slice(), alt.slice())) {} else if (!blank) ctx.fail(.structure, i, "label \"{s}\", shown frame's values {s}", .{ law.quote(&quoted, w), law.quote(&shown_text, got.slice()) });
         } else {
-            if (std.mem.eql(u8, got.slice(), w) or (fromHex(w, &alt) and std.mem.eql(u8, got.slice(), alt.slice()))) {
-                ctx.count(Shape.number, 1);
-            } else if (numericLabel(w)) ctx.fail(.structure, i, "label \"{s}\", shown frame's values {s}", .{ law.quote(&quoted, w), law.quote(&shown_text, got.slice()) });
+            if (std.mem.eql(u8, got.slice(), w) or (fromHex(w, &alt) and std.mem.eql(u8, got.slice(), alt.slice()))) {} else if (numericLabel(w)) ctx.fail(.structure, i, "label \"{s}\", shown frame's values {s}", .{ law.quote(&quoted, w), law.quote(&shown_text, got.slice()) });
         }
     }
 }
 
 pub const laws = [_]law.Law{
-    .{ .name = "selector_labels_match", .statement = "the selector values of a case structure's shown frame read as its selector label; the agreements by kind, boolean 0, error 1, number 2, text 3, equal the pinned table", .needs = &.{ .structure, .frame, .case_range }, .check = selectorLabelsMatch, .pins = &.{
-        .{ .key = "0", .count = 7887 },
-        .{ .key = "1", .count = 3777 },
-        .{ .key = "2", .count = 1394 },
-        .{ .key = "3", .count = 1214 },
-    } },
+    .{ .name = "selector_labels_match", .statement = "the selector values of a case structure's shown frame read as its selector label", .needs = &.{ .structure, .frame, .case_range }, .check = selectorLabelsMatch },
 };

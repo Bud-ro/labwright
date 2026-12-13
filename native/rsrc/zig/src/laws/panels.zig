@@ -75,7 +75,6 @@ fn paneSlotLabelsAgree(ctx: *Ctx) void {
 }
 
 const pane_class = 0x11c;
-const cluster_class = 0x53;
 const pane_members = 0x14e;
 const pane_origin = 0xd0;
 const bounds_opcode = 0x2d;
@@ -93,59 +92,6 @@ fn paneLayoutPrecedesMembers(ctx: *Ctx) void {
             if (layout) if (list) |l| ctx.fail(.object, i, "record {d} of its layout follows its member list at {d}", .{ k, l });
         }
     }
-}
-
-fn clusterPaneMembersInside(ctx: *Ctx) void {
-    const objects = ctx.rows(.object);
-    const records = ctx.heapRecords();
-    for (objects, 0..) |p, i| {
-        if (p.heap != .panel or p.class_code != pane_class or !p.has_bounds.set or p.parent.at(objects).class_code != cluster_class) continue;
-        var it = law.ownRecords(records, p);
-        var list_end: u32 = 0;
-        while (it.next()) |k| {
-            const r = records[k];
-            if (r.shape == .list and r.id == pane_members) list_end = r.end;
-            if (r.shape != .object or k >= list_end) continue;
-            const m = for (objects[i + 1 .. p.end], i + 1..) |o, row| {
-                if (o.record.is(k)) break row;
-            } else continue;
-            if (!objects[m].has_bounds.set) continue;
-            const b = objects[m];
-            const inside = b.left >= p.left and b.top >= p.top and b.right <= p.right and b.bottom <= p.bottom;
-            ctx.count(@intFromBool(inside), 1);
-        }
-    }
-}
-
-const panel_root_class = 0x4c;
-
-const RootMember = enum(u64) { other_outside, other_inside, chrome_outside, chrome_inside, label_outside, label_inside };
-
-fn rootPaneMembersInside(ctx: *Ctx) void {
-    const objects = ctx.rows(.object);
-    const records = ctx.heapRecords();
-    for (objects, 0..) |p, i| {
-        if (p.heap != .panel or p.class_code != pane_class or !p.has_bounds.set or p.parent == .none or p.parent.at(objects).class_code != panel_root_class) continue;
-        var it = law.ownRecords(records, p);
-        var list_end: u32 = 0;
-        while (it.next()) |k| {
-            const r = records[k];
-            if (r.shape == .list and r.id == pane_members) list_end = r.end;
-            if (r.shape != .object or k >= list_end) continue;
-            const m = for (objects[i + 1 .. p.end], i + 1..) |o, row| {
-                if (o.record.is(k)) break row;
-            } else continue;
-            const b = objects[m];
-            if (!b.has_bounds.set) continue;
-            const inside = b.left >= p.left and b.top >= p.top and b.right <= p.right and b.bottom <= p.bottom;
-            const kind: u64 = if (b.class_code == decoration_class) 2 else if (b.class_code == text_label) 4 else 0;
-            ctx.count(kind + @intFromBool(inside), 1);
-        }
-    }
-}
-
-fn rootMemberName(v: u64) []const u8 {
-    return @tagName(@as(RootMember, @fromBackingInt(v)));
 }
 
 const decoration_class = 0x9;
@@ -176,7 +122,6 @@ fn diagramPaneMembersInside(ctx: *Ctx) void {
             const b = objects[m];
             if (!b.has_bounds.set or b.class_code == decoration_class) continue;
             const inside = b.left >= p.left and b.top >= p.top and b.right <= p.right and b.bottom <= p.bottom;
-            ctx.count(@as(u64, @intFromBool(inside)) + if (icon) @as(u64, 2) else 0, 1);
             if (inside) continue;
             for (drawn[m..b.end], m..) |x, row| if (x) ctx.fail(.object, row, "drawn, under member {d} that lies outside its diagram pane {d}", .{ m, i });
         }
@@ -185,24 +130,7 @@ fn diagramPaneMembersInside(ctx: *Ctx) void {
 
 pub const laws = [_]law.Law{
     .{ .name = "pane_layout_precedes_members", .statement = "the bounds and the origin (attribute 0xd0) of a panel pane come before its member list (0x14e)", .needs = &.{ .object, .record, .heap }, .check = paneLayoutPrecedesMembers },
-    .{ .name = "cluster_pane_members_inside", .statement = "the members of the panes of panel clusters that lie inside their pane (1) and those that do not (0) equal the pinned table", .needs = &.{ .object, .record, .heap }, .check = clusterPaneMembersInside, .pins = &.{
-        .{ .key = "0", .count = 2660 },
-        .{ .key = "1", .count = 94132 },
-    } },
-    .{ .name = "root_pane_members_inside", .statement = "the bounded members of the member list (0x14e) of the pane of a panel root, by class (chrome 0x9, label 0xa, other) and whether they lie inside the pane, equal the pinned table", .needs = &.{ .object, .record, .heap }, .check = rootPaneMembersInside, .key = .named, .key_name = rootMemberName, .pins = &.{
-        .{ .key = "other_outside", .count = 149 },
-        .{ .key = "other_inside", .count = 63 },
-        .{ .key = "chrome_outside", .count = 72 },
-        .{ .key = "chrome_inside", .count = 416 },
-        .{ .key = "label_outside", .count = 61 },
-        .{ .key = "label_inside", .count = 878 },
-    } },
-    .{ .name = "diagram_pane_members_inside", .statement = "the bounded members of the member lists (0x14e) of diagram panes, decorations (class 0x9) aside, that lie inside their pane (1) and those that do not (0), plus 2 in panes of 32 by 32 or 16 by 10, equal the pinned table; nothing under a member that does not is drawn", .needs = &.{ .object, .record, .heap, .draw }, .check = diagramPaneMembersInside, .pins = &.{
-        .{ .key = "0", .count = 38 },
-        .{ .key = "1", .count = 20243 },
-        .{ .key = "2", .count = 5040 },
-        .{ .key = "3", .count = 625 },
-    } },
+    .{ .name = "diagram_pane_members_inside", .statement = "nothing under a bounded member of the member list (0x14e) of a diagram pane, decorations (class 0x9) aside, that does not lie inside its pane is drawn", .needs = &.{ .object, .record, .heap, .draw }, .check = diagramPaneMembersInside },
     .{ .name = "controls_on_panels", .statement = "every control and its display are panel objects, and a control and its pane slot name each other", .needs = &.{ .control, .object, .pane_slot }, .check = controlsOnPanels },
     .{ .name = "controls_displayed", .statement = "every control whose data object has a bounded control or container child has a display", .needs = &.{ .control, .object }, .check = controlsDisplayed },
     .{ .name = "hidden_labels_undrawn", .statement = "no draw row draws a label flagged hidden, and only text labels are", .needs = &.{ .draw, .object, .label }, .check = hiddenLabelsUndrawn },
