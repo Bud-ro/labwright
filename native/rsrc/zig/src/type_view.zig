@@ -97,6 +97,11 @@ pub fn build(doc: *const Doc) error{OutOfMemory}!Views {
             else => {},
         }
     }
+    for (pools.pools, 0..) |pool, p| {
+        const end = @min(@as(u64, pool.types_first) + pool.types_count + pool.nested_count, views.len);
+        if (pool.types_first >= end) continue;
+        for (views[pool.types_first..@intCast(end)]) |*v| v.pool = @intCast(p);
+    }
     var out: Views = .{};
     errdefer out.release();
     views_owned = false;

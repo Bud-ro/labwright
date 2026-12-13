@@ -242,7 +242,8 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_node, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "foreign call: the symbol called, platform code page") \
   F(lw_node, path, LW_SPAN, 0, LW_NO_TABLE, "foreign call: the library, as a path body") \
   E(lw_node, path_base, LW_U32, 0, LW_NO_TABLE, lw_path_base, "lw_path_base of path") \
-  R(lw_node, path_parts, LW_T_DERIVED_TEXT, "the components of path, outermost first")
+  R(lw_node, path_parts, LW_T_DERIVED_TEXT, "the components of path, outermost first") \
+  F(lw_node, diagram, LW_ROW, 0, LW_T_OBJECT, "the root of the heap it is in")
 
 #define terminal_FIELDS(F, N, R, E, P, X) \
   F(lw_terminal, object, LW_ROW, 0, LW_T_OBJECT, "the object a wire end names") \
@@ -414,7 +415,8 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_type_view, resolved, LW_ROW, 0, LW_T_TYPE, "this type with every type definition around it removed; its own row when it is none") \
   F(lw_type_view, element, LW_ROW, 0, LW_T_TYPE, "for an array (after resolved): its element; else LW_NONE") \
   R(lw_type_view, members, LW_T_TYPE_MEMBER, "for a cluster or a connector pane (after resolved): its members or parameters, in order") \
-  E(lw_type_view, flags, LW_U32, 0, LW_NO_TABLE, lw_type_view_flags, "lw_type_view_flags")
+  E(lw_type_view, flags, LW_U32, 0, LW_NO_TABLE, lw_type_view_flags, "lw_type_view_flags") \
+  F(lw_type_view, pool, LW_ROW, 0, LW_T_TYPE_POOL, "the pool that holds the type, or LW_NONE: a type index i of that pool, less than its types_count, is row types_first + i of LW_T_TYPE")
 
 #define type_member_FIELDS(F, N, R, E, P, X) \
   F(lw_type_member, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE when the index the file holds names no type")
@@ -962,7 +964,7 @@ TABLE(fault, lw_fault, 12)
 TABLE(object, lw_object, 80)
 TABLE(reference, lw_reference, 20)
 TABLE(extent, lw_extent, 16)
-TABLE(node, lw_node, 64)
+TABLE(node, lw_node, 68)
 TABLE(terminal, lw_terminal, 80)
 TABLE(wire, lw_wire, 60)
 TABLE(wire_end, lw_wire_end, 76)
@@ -979,7 +981,7 @@ TABLE(derived_word, lw_word, 4)
 TABLE(derived_text, lw_text, 8)
 TABLE(link_name, lw_link_name, 12)
 TABLE(link_path, lw_link_path, 24)
-TABLE(type_view, lw_type_view, 20)
+TABLE(type_view, lw_type_view, 24)
 TABLE(type_member, lw_type_member, 4)
 TABLE(pane_slot, lw_pane_slot, 8)
 TABLE(summary, lw_summary, 48)

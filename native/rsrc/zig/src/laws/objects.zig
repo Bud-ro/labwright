@@ -213,7 +213,16 @@ fn plotNamesText(ctx: *Ctx) void {
     }
 }
 
+fn nodesNameTheirDiagram(ctx: *Ctx) void {
+    const objects = ctx.rows(.object);
+    for (ctx.rows(.node), 0..) |n, i| {
+        const g = n.diagram;
+        if (g >= objects.len or objects[g].parent != law.none or n.object < g or n.object >= objects[g].end) ctx.fail(.node, @intCast(i), "diagram {d} is not the root that holds it", .{g});
+    }
+}
+
 pub const laws = [_]law.Law{
+    .{ .name = "nodes_name_their_diagram", .statement = "the diagram a node names is the root object that holds it", .needs = &.{ .node, .object }, .check = nodesNameTheirDiagram },
     .{ .name = "classes_catalogued", .statement = "every object class that occurs is catalogued for its heap; the uncatalogued ones equal the pinned table", .needs = &.{ .object, .class }, .check = classesCatalogued, .key = .hex, .pins = &.{
         .{ .key = "0x189", .count = 9 },
         .{ .key = "0x18a", .count = 18 },

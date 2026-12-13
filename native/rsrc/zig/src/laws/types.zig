@@ -419,7 +419,16 @@ fn refnumKindsCatalogued(ctx: *Ctx) void {
     }
 }
 
+fn typeViewsNameTheirPool(ctx: *Ctx) void {
+    const pools = ctx.rows(.type_pool);
+    for (ctx.rows(.type_view), 0..) |v, i| {
+        if (v.pool == law.none) continue;
+        if (v.pool >= pools.len or !law.inRun(@intCast(i), pools[v.pool].types_first, pools[v.pool].types_count + pools[v.pool].nested_count)) ctx.fail(.type_view, @intCast(i), "pool {d} does not hold the type", .{v.pool});
+    }
+}
+
 pub const laws = [_]law.Law{
+    .{ .name = "type_views_name_their_pool", .statement = "the pool a type view names holds its type", .needs = &.{ .type_view, .type_pool }, .check = typeViewsNameTheirPool },
     .{ .name = "heap_types_decoded", .statement = "every DTHP section is in a known form", .expect = .{ .documents = 1, .violations = 1, .reason = "the DTHP of a LabVIEW 7.0 save is in a form not yet decoded" }, .needs = &.{.heap_types}, .check = heapTypesDecoded },
     .{ .name = "heap_types_at_tail", .statement = "the compact run of heap types ends at the last top-level type of the file's pool", .expect = .{ .documents = 13, .violations = 13, .reason = "12 GoCommando VIs and VI-File-Explorer.vi keep the heap type run away from the end of the top-level list; why is not yet decoded" }, .needs = &.{ .heap_types, .type_pool }, .check = heapTypesAtTail },
     .{ .name = "type_indices_in_pool", .statement = "every type index a pool's types and top-level list hold names a type of that pool", .needs = &.{ .type_pool, .type, .word }, .check = typeIndicesInPool },

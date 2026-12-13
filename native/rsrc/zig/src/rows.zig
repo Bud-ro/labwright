@@ -325,7 +325,7 @@ pub const Fault = extern struct { section: u32, at: u32, reason: u32 };
 pub const Object = extern struct { oid: u32, record: u32, parent: u32, end: u32, class_code: u16, heap: u8, role: u8, flags: u32, bounds: [4]i32, has_bounds: u16, depth: u16, carries: u8, carries_basis: u8, holds_terminals: u16, label: Span, short_text: u32, type: u32, colors: [4]u32 };
 pub const Reference = extern struct { owner: u32, record: u32, target_oid: u32, target: u32, kind: u32 };
 pub const Extent = extern struct { table: u16, field: u16, row: u32, at: u32, len: u32 };
-pub const Node = extern struct { object: u32, kind: u32, what: u32, variant: u32, frame: u32, inside: u32, terminals_first: u32, terminals_count: u32, candidates: u32, text: Span, path: Span, path_base: u32, path_parts_first: u32, path_parts_count: u32 };
+pub const Node = extern struct { object: u32, kind: u32, what: u32, variant: u32, frame: u32, inside: u32, terminals_first: u32, terminals_count: u32, candidates: u32, text: Span, path: Span, path_base: u32, path_parts_first: u32, path_parts_count: u32, diagram: u32 = none };
 pub const Terminal = extern struct { object: u32, node: u32, index: u32, wire: u32, stands_for: u32, type: u32, direction: u8, role: u8, flags: u8, reserved: u8, pair: u32, frame: u32, border: u32, part_flags: u32, glyph: u32, name: Span, attach: [2]i32, rect: [4]i32 };
 pub const Wire = extern struct { object: u32, type_code: u8, dimensions: u8, fidelity: u8, known: u8, depth: u8, reserved: [3]u8, type: u32, frame: u32, inside: u32, net: u32 = none, net_type: u32 = none, net_carries: u8 = 0, net_reserved: [3]u8 = @splat(0), net_flags: u32 = 0, source: u32, ends_first: u32, ends_count: u32, segments_first: u32, segments_count: u32 };
 pub const WireEnd = extern struct { wire: u32, terminal: u32, object: u32, oid: u32, type: u32, has: u32 = 0, anchor: [4]i32 = @splat(0), meets: [4]i32 = @splat(0), segment: u32 = none, segment_point: u32 = 0, placed: u32 = 0, heading: [2]i32 = @splat(0) };
@@ -338,7 +338,7 @@ pub const Control = extern struct { object: u32, display: u32, type: u32, pane_t
 pub const Draw = extern struct { object: u32, flags: u32, part: u32 = 0, rect: [4]i32, wire: u32 = none, glyph: u32 = none, target: u32 = none, target_rect: [4]i32 = @splat(0) };
 pub const LinkName = extern struct { link: u32, texts_first: u32, texts_count: u32 };
 pub const LinkPath = extern struct { link: u32, part: u32, base: u32, parts_first: u32, parts_count: u32, in_vi_lib: u32 };
-pub const TypeView = extern struct { resolved: u32, element: u32, members_first: u32, members_count: u32, flags: u32 };
+pub const TypeView = extern struct { resolved: u32, element: u32, members_first: u32, members_count: u32, flags: u32, pool: u32 = none };
 pub const TypeMember = extern struct { type: u32 };
 pub const PaneSlot = extern struct { type: u32, control: u32 };
 pub const Summary = extern struct { name: Span, title: Span, version: u32, major: u16, minor: u8, patch: u8, libraries_first: u32, libraries_count: u32, diagram: u32, panel: u32, text_encoding: u32, text_encoding_basis: u32 };

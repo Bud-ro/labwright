@@ -60,15 +60,7 @@ extension RsrcFacts on RsrcDocument {
     return extent == lwNone ? 0 : extents.at(extent);
   }
 
-  int poolOf(int type) {
-    for (var p = 0; p < typePools.length; p++) {
-      final first = typePools.typesFirst(p);
-      if (type >= first &&
-          type < first + typePools.typesCount(p) + typePools.nestedCount(p))
-        return p;
-    }
-    return lwNone;
-  }
+  int poolOf(int type) => typeViews.pool(type);
 
   int typeAtIndex(int type, int index) {
     final pool = poolOf(type);

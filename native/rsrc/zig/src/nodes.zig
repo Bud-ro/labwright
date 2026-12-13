@@ -175,6 +175,12 @@ fn inPlaceFrame(c: *const Ctx, s: *const structures.Out, r: u32) bool {
     return st.kind == @backingInt(structures.Kind.in_place);
 }
 
+fn rootOf(c: *const Ctx, r: u32) u32 {
+    var at = r;
+    while (c.objects[at].parent != none) at = c.objects[at].parent;
+    return at;
+}
+
 pub fn insideOf(c: *const Ctx, s: *const structures.Out, node_of: []const u32, r: u32) u32 {
     var p = c.parent(r);
     while (p != none) : (p = c.parent(p)) {
@@ -246,7 +252,7 @@ const Builder = struct {
     fn open(b: *Builder, r: u32, kind: Kind, what: u32, frame: u32) error{OutOfMemory}!u32 {
         const row: u32 = @intCast(b.o.nodes.items.len);
         b.o.node_of[r] = row;
-        try b.o.nodes.append(gpa, .{ .object = r, .kind = @backingInt(kind), .what = what, .variant = 0, .frame = frame, .inside = insideOf(b.c, b.s, b.o.node_of, r), .terminals_first = 0, .terminals_count = 0, .candidates = 0, .text = .empty, .path = .empty, .path_base = @backingInt(paths.Base.other), .path_parts_first = 0, .path_parts_count = 0 });
+        try b.o.nodes.append(gpa, .{ .object = r, .kind = @backingInt(kind), .what = what, .variant = 0, .frame = frame, .inside = insideOf(b.c, b.s, b.o.node_of, r), .terminals_first = 0, .terminals_count = 0, .candidates = 0, .text = .empty, .path = .empty, .path_base = @backingInt(paths.Base.other), .path_parts_first = 0, .path_parts_count = 0, .diagram = rootOf(b.c, r) });
         return row;
     }
 

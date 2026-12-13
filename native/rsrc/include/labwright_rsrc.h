@@ -1600,6 +1600,7 @@ typedef struct lw_node {
   uint32_t path_base;       /* lw_path_base of `path` */
   uint32_t path_parts_first; /* rows of LW_T_DERIVED_TEXT: the components of `path`, outermost first */
   uint32_t path_parts_count;
+  uint32_t diagram;         /* row of LW_T_OBJECT: the root of the heap it is in */
 } lw_node;
 
 typedef enum lw_direction { LW_DIRECTION_UNKNOWN, LW_SOURCE, LW_SINK } lw_direction;
@@ -1912,6 +1913,8 @@ typedef struct lw_type_view {
   uint32_t members_first;   /* for a cluster or a connector pane (after `resolved`): rows of LW_T_TYPE_MEMBER */
   uint32_t members_count;
   uint32_t flags;           /* lw_type_view_flags */
+  uint32_t pool;            /* row of LW_T_TYPE_POOL that holds the type, or LW_NONE: a type index i of that pool,
+                               less than its types_count, is row types_first + i of LW_T_TYPE */
 } lw_type_view;
 
 typedef enum lw_type_view_flags {

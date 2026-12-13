@@ -1819,7 +1819,7 @@ enum LwTable {
   objects(LwLayer.derived, 80),
   references(LwLayer.derived, 20),
   extents(LwLayer.derived, 16),
-  nodes(LwLayer.derived, 64),
+  nodes(LwLayer.derived, 68),
   terminals(LwLayer.derived, 80),
   wires(LwLayer.derived, 60),
   wireEnds(LwLayer.derived, 76),
@@ -1834,7 +1834,7 @@ enum LwTable {
   derivedTexts(LwLayer.derived, 8),
   linkNames(LwLayer.derived, 12),
   linkPaths(LwLayer.derived, 24),
-  typeViews(LwLayer.derived, 20),
+  typeViews(LwLayer.derived, 24),
   typeMembers(LwLayer.derived, 4),
   paneSlots(LwLayer.derived, 8),
   summaries(LwLayer.derived, 48),
@@ -11179,7 +11179,7 @@ final class LwNodeRows extends LwRows {
   LwNodeRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 64;
+  static const int rowSize = 68;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.nodes;
@@ -11197,22 +11197,24 @@ final class LwNodeRows extends LwRows {
     'path',
     'path_base',
     'path_parts',
+    'diagram',
   ];
   LwNode operator [](int i) => LwNode._((this, i));
-  int object(int i) => _u32[i * 16];
-  int kind(int i) => _u32[i * 16 + 1];
-  int what(int i) => _u32[i * 16 + 2];
-  int variant(int i) => _u32[i * 16 + 3];
-  int frame(int i) => _u32[i * 16 + 4];
-  int inside(int i) => _u32[i * 16 + 5];
-  int terminalsFirst(int i) => _u32[i * 16 + 6];
-  int terminalsCount(int i) => _u32[i * 16 + 7];
-  int candidates(int i) => _u32[i * 16 + 8];
-  LwSpan text(int i) => LwSpan(_u32[i * 16 + 9] << _wordBits | _u32[i * 16 + 10]);
-  LwSpan path(int i) => LwSpan(_u32[i * 16 + 11] << _wordBits | _u32[i * 16 + 12]);
-  int pathBase(int i) => _u32[i * 16 + 13];
-  int pathPartsFirst(int i) => _u32[i * 16 + 14];
-  int pathPartsCount(int i) => _u32[i * 16 + 15];
+  int object(int i) => _u32[i * 17];
+  int kind(int i) => _u32[i * 17 + 1];
+  int what(int i) => _u32[i * 17 + 2];
+  int variant(int i) => _u32[i * 17 + 3];
+  int frame(int i) => _u32[i * 17 + 4];
+  int inside(int i) => _u32[i * 17 + 5];
+  int terminalsFirst(int i) => _u32[i * 17 + 6];
+  int terminalsCount(int i) => _u32[i * 17 + 7];
+  int candidates(int i) => _u32[i * 17 + 8];
+  LwSpan text(int i) => LwSpan(_u32[i * 17 + 9] << _wordBits | _u32[i * 17 + 10]);
+  LwSpan path(int i) => LwSpan(_u32[i * 17 + 11] << _wordBits | _u32[i * 17 + 12]);
+  int pathBase(int i) => _u32[i * 17 + 13];
+  int pathPartsFirst(int i) => _u32[i * 17 + 14];
+  int pathPartsCount(int i) => _u32[i * 17 + 15];
+  int diagram(int i) => _u32[i * 17 + 16];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => object(i),
@@ -11227,7 +11229,8 @@ final class LwNodeRows extends LwRows {
     9 => path(i),
     10 => pathBase(i),
     11 => (pathPartsFirst(i), pathPartsCount(i)),
-    _ => throw RangeError.range(f, 0, 11, 'f'),
+    12 => diagram(i),
+    _ => throw RangeError.range(f, 0, 12, 'f'),
   };
 }
 
@@ -11288,6 +11291,13 @@ extension type const LwNode._((LwNodeRows, int) _r) {
   int get pathPartsFirst => _r.$1.pathPartsFirst(_r.$2);
   int get pathPartsCount => _r.$1.pathPartsCount(_r.$2);
   LwDerivedText pathPartsAt(int i) => _r.$1.document!.derivedTexts[pathPartsFirst + i];
+
+  /// The root of the heap it is in. Rows of [LwObjectRows].
+  int get diagram => _r.$1.diagram(_r.$2);
+  LwObject? get diagramRow {
+    final at = _r.$1.diagram(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.objects[at];
+  }
 }
 
 /// Where wires attach.
@@ -12694,25 +12704,27 @@ final class LwTypeViewRows extends LwRows {
   LwTypeViewRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 20;
+  static const int rowSize = 24;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.typeViews;
   @override
-  List<String> get fieldNames => const ['resolved', 'element', 'members', 'flags'];
+  List<String> get fieldNames => const ['resolved', 'element', 'members', 'flags', 'pool'];
   LwTypeView operator [](int i) => LwTypeView._((this, i));
-  int resolved(int i) => _u32[i * 5];
-  int element(int i) => _u32[i * 5 + 1];
-  int membersFirst(int i) => _u32[i * 5 + 2];
-  int membersCount(int i) => _u32[i * 5 + 3];
-  int flags(int i) => _u32[i * 5 + 4];
+  int resolved(int i) => _u32[i * 6];
+  int element(int i) => _u32[i * 6 + 1];
+  int membersFirst(int i) => _u32[i * 6 + 2];
+  int membersCount(int i) => _u32[i * 6 + 3];
+  int flags(int i) => _u32[i * 6 + 4];
+  int pool(int i) => _u32[i * 6 + 5];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => resolved(i),
     1 => element(i),
     2 => (membersFirst(i), membersCount(i)),
     3 => flags(i),
-    _ => throw RangeError.range(f, 0, 3, 'f'),
+    4 => pool(i),
+    _ => throw RangeError.range(f, 0, 4, 'f'),
   };
 }
 
@@ -12742,6 +12754,13 @@ extension type const LwTypeView._((LwTypeViewRows, int) _r) {
 
   /// Values: [LwTypeViewFlags].
   LwTypeViewFlags get flags => LwTypeViewFlags(_r.$1.flags(_r.$2));
+
+  /// The pool that holds the type, or LW_NONE: a type index i of that pool, less than its types_count, is row types_first + i of LW_T_TYPE. Rows of [LwTypePoolRows].
+  int get pool => _r.$1.pool(_r.$2);
+  LwTypePool? get poolRow {
+    final at = _r.$1.pool(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.typePools[at];
+  }
 }
 
 /// The members of clusters and connector panes.
