@@ -40,7 +40,7 @@ pub fn build(b: *std.Build) void {
     b.step("laws-exe", "Build the corpus laws alone").dependOn(&b.addInstallArtifact(laws, .{}).step);
     const tests = b.addTest(.{ .root_module = library(b, target, optimize) });
     const api = b.addExecutable(.{ .name = "api", .root_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true }) });
-    api.root_module.addCSourceFile(.{ .file = b.path("../conformance/api.c"), .flags = &.{ "-std=c11", "-Wall", "-Wextra", "-Werror" } });
+    api.root_module.addCSourceFile(.{ .file = b.path("../conformance/api.c"), .flags = &.{ "-std=c23", "-Wall", "-Wextra", "-Werror" } });
     api.root_module.addIncludePath(b.path("../include"));
     api.root_module.addIncludePath(b.dependency("libdeflate", .{}).path("."));
     api.root_module.linkLibrary(static);
@@ -56,7 +56,7 @@ fn library(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builti
 fn configure(b: *std.Build, module: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
     module.addIncludePath(b.path("../include"));
     module.addImport("c", b.addTranslateC(.{ .root_source_file = b.path("../include/labwright_rsrc.h"), .target = target, .optimize = optimize }).createModule());
-    module.addCSourceFile(.{ .file = b.path("../schema/labwright_rsrc_schema.c"), .flags = &.{ "-std=c11", "-Wall", "-Wextra", "-Werror", "-DLW_BUILD" } });
+    module.addCSourceFile(.{ .file = b.path("../schema/labwright_rsrc_schema.c"), .flags = &.{ "-std=c23", "-Wall", "-Wextra", "-Werror", "-DLW_BUILD" } });
     module.addCSourceFiles(.{
         .root = b.dependency("libdeflate", .{}).path("lib"),
         .files = &.{ "deflate_compress.c", "deflate_decompress.c", "zlib_compress.c", "zlib_decompress.c", "adler32.c", "crc32.c", "utils.c", "x86/cpu_features.c", "arm/cpu_features.c" },

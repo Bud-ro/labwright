@@ -8,7 +8,7 @@ const c = @import("c");
 const EnumValue = rows.EnumValue;
 const Span = rows.Span;
 
-const SchemaValue = extern struct { type: [*:0]const u8, name: [*:0]const u8, doc: [*:0]const u8, value: u32, is_flag: u32 };
+const SchemaValue = extern struct { type: [*:0]const u8, name: [*:0]const u8, doc: [*:0]const u8, value: u32, is_flag: u8, size: u8, is_signed: u8, reserved: u8 };
 
 extern const lw_schema_enum_values: SchemaValue;
 extern const lw_schema_enum_value_count: u32;

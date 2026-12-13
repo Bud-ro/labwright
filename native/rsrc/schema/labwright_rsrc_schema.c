@@ -11,23 +11,71 @@
 #define EVERY_BIT UINT32_MAX
 #define COUNT(a) ((uint16_t)(sizeof(a) / sizeof((a)[0])))
 
-#define FIELD(S, m, T, key, ref, d) {#m, d, (uint16_t)offsetof(S, m), (uint16_t)SZ(S, m), T, key, ref, NULL, 0, 0, NULL, NULL},
-#define NAMED(S, m, n, T, key, ref, d) {n, d, (uint16_t)offsetof(S, m), (uint16_t)SZ(S, m), T, key, ref, NULL, 0, 0, NULL, NULL},
-#define ROWS(S, m, ref, d) {#m, d, (uint16_t)offsetof(S, m##_first), (uint16_t)(SZ(S, m##_first) + SZ(S, m##_count)), LW_ROWS, 0, ref, NULL, 0, 0, NULL, NULL},
-#define ENUM(S, m, T, key, ref, e, d) {#m, d, (uint16_t)offsetof(S, m), (uint16_t)SZ(S, m), T, key, ref, VALUES(e), 0, 0, NULL, NULL},
-#define PRIVATE(S, m, T, key, ref, e, d) {#m, d, (uint16_t)offsetof(S, m), (uint16_t)SZ(S, m), T, key, ref, e, 0, 0, NULL, NULL},
+#define ROW_TYPES(X, x)                                                                                    \
+  X(x, section, SECTION) X(x, word, WORD) X(x, text, TEXT) X(x, record, RECORD) X(x, type_pool, TYPE_POOL)   \
+  X(x, type, TYPE) X(x, type_map_entry, TYPE_MAP_ENTRY) X(x, data_slot, DATA_SLOT) X(x, link, LINK)          \
+  X(x, link_part, LINK_PART) X(x, number_record, NUMBER_RECORD) X(x, version, VERSION) X(x, font, FONT)      \
+  X(x, picture, PICTURE) X(x, picture_chunk, PICTURE_CHUNK) X(x, code_region, CODE_REGION)                  \
+  X(x, code_import, CODE_IMPORT) X(x, code_fixup, CODE_FIXUP) X(x, tag_entry, TAG_ENTRY)                    \
+  X(x, variant, VARIANT) X(x, icon_edit, ICON_EDIT) X(x, icon_layer, ICON_LAYER)                            \
+  X(x, metafile_record, METAFILE_RECORD) X(x, directory_entry, DIRECTORY_ENTRY) X(x, object, OBJECT)        \
+  X(x, node, NODE) X(x, terminal, TERMINAL) X(x, wire, WIRE) X(x, wire_end, WIRE_END)                       \
+  X(x, wire_segment, WIRE_SEGMENT) X(x, structure, STRUCTURE) X(x, frame, FRAME)                            \
+  X(x, case_range, CASE_RANGE) X(x, constant, CONSTANT) X(x, control, CONTROL)                              \
+  X(x, derived_word, DERIVED_WORD) X(x, derived_text, DERIVED_TEXT) X(x, type_member, TYPE_MEMBER)          \
+  X(x, label, LABEL) X(x, text_run, TEXT_RUN)
+#define CODED_TYPES(X, x)                                                                                  \
+  X(x, lw_rule) X(x, lw_wrapper) X(x, lw_record_shape) X(x, lw_record_form) X(x, lw_item_kind)              \
+  X(x, lw_type_grammar) X(x, lw_type_shape) X(x, lw_type_map_form) X(x, lw_type_map_flags)                  \
+  X(x, lw_heap_types_form) X(x, lw_link_part_kind) X(x, lw_link_slot) X(x, lw_text_form)                    \
+  X(x, lw_number_form) X(x, lw_digest_form) X(x, lw_save_status) X(x, lw_vi_options) X(x, lw_vi_window)     \
+  X(x, lw_vi_buttons) X(x, lw_vi_panel) X(x, lw_vi_state) X(x, lw_vi_priority) X(x, lw_vi_kind)             \
+  X(x, lw_vi_system) X(x, lw_vi_style) X(x, lw_save_tail) X(x, lw_type_ref_form) X(x, lw_image_form)        \
+  X(x, lw_picture_form) X(x, lw_code_form) X(x, lw_tag_store_form) X(x, lw_tag_value_framing)               \
+  X(x, lw_icon_picture_form) X(x, lw_fault_reason) X(x, lw_carries_basis) X(x, lw_class_role)               \
+  X(x, lw_heap_kind) X(x, lw_object_flags) X(x, lw_node_kind) X(x, lw_path_base) X(x, lw_direction)         \
+  X(x, lw_terminal_role) X(x, lw_terminal_flags) X(x, lw_net_flags) X(x, lw_wire_known)                     \
+  X(x, lw_route_fidelity) X(x, lw_end_placement) X(x, lw_wire_end_has) X(x, lw_junction)                    \
+  X(x, lw_structure_kind) X(x, lw_frame_flags) X(x, lw_case_text) X(x, lw_bound) X(x, lw_constant_kind)     \
+  X(x, lw_range) X(x, lw_draw_flags) X(x, lw_type_view_flags) X(x, lw_text_encoding)                        \
+  X(x, lw_text_encoding_basis) X(x, lw_object_text_kind) X(x, lw_label_flags) X(x, lw_draw_part)            \
+  X(x, lw_standing) X(x, lw_id_space) X(x, lw_value_kind) X(x, lw_type_family) X(x, lw_name_basis)
+#define OPEN_TYPES(X, x) X(x, lw_vi_system) X(x, lw_vi_priority) X(x, lw_vi_kind) X(x, lw_vi_style)
+
+#define AS_REFERS(x, t, T) lw_##t##_row: LW_T_##T,
+#define AS_NAME(x, e) e: #e,
+#define AS_ONE(x, e) e: 1,
+#define AS_OPEN(x, e) e: LW_FIELD_OPEN,
+#define COUNT_ROW(x, t, T) +_Generic((x), lw_##t##_row: 1, default: 0)
+#define COUNT_CODED(x, e) +_Generic((x), e: 1, default: 0)
+
+#define MEMBER(S, m) (((S *)0)->m)
+#define MUST(c) (0 * sizeof(char[(c) ? 1 : -1]))
+#define REFERS(x) _Generic((x), ROW_TYPES(AS_REFERS, x) default: LW_NO_TABLE)
+#define CODED(x) _Generic((x), CODED_TYPES(AS_ONE, x) default: 0)
+#define VALUES_OF(x) _Generic((x), CODED_TYPES(AS_NAME, x) default: NULL)
+#define OPENNESS(x) _Generic((x), OPEN_TYPES(AS_OPEN, x) default: 0)
+#define PLAIN(x) ((0 ROW_TYPES(COUNT_ROW, x) CODED_TYPES(COUNT_CODED, x)) != 1 || _Generic((x), int32_t: 1, default: 0))
+#define AT(S, m, c) (uint16_t)(offsetof(S, m) + MUST(c))
+
+#define FIELD(S, m, T, key, ref, d) {#m, d, AT(S, m, PLAIN(MEMBER(S, m))), (uint16_t)SZ(S, m), T, key, ref, NULL, 0, 0, NULL, NULL},
+#define NAMED(S, m, n, T, key, ref, d) {n, d, AT(S, m, PLAIN(MEMBER(S, m))), (uint16_t)SZ(S, m), T, key, ref, NULL, 0, 0, NULL, NULL},
+#define ROWS(S, m, d) {#m, d, AT(S, m##_first, PLAIN(MEMBER(S, m##_count))), (uint16_t)(SZ(S, m##_first) + SZ(S, m##_count)), LW_ROWS, 0, REFERS(MEMBER(S, m##_first)), NULL, 0, 0, NULL, NULL},
+#define ENUM(S, m, T, key, ref, d) {#m, d, AT(S, m, CODED(MEMBER(S, m))), (uint16_t)SZ(S, m), T, key, ref, VALUES_OF(MEMBER(S, m)), OPENNESS(MEMBER(S, m)), 0, NULL, NULL},
+#define ROW(S, m, key, d) {#m, d, AT(S, m, REFERS(MEMBER(S, m)) != LW_NO_TABLE), (uint16_t)SZ(S, m), LW_ROW, key, REFERS(MEMBER(S, m)), NULL, 0, 0, NULL, NULL},
 #define EXTRA(...) EXTRA_(__VA_ARGS__)
-#define EXTRA_(S, m, n, T, key, ref, v, flags, sel, nc, cs, d) {n, d, (uint16_t)offsetof(S, m), (uint16_t)SZ(S, m), T, key, ref, v, flags, nc, sel, cs},
+#define EXTRA_(S, m, n, T, key, ref, v, flags, sel, nc, cs, d) {n, d, AT(S, m, PLAIN(MEMBER(S, m))), (uint16_t)SZ(S, m), T, key, ref, v, flags, nc, sel, cs},
 
 #define FIELD_SIZE(S, m, T, key, ref, d) +SZ(S, m)
 #define NAMED_SIZE(S, m, n, T, key, ref, d) +SZ(S, m)
-#define ROWS_SIZE(S, m, ref, d) +SZ(S, m##_first) + SZ(S, m##_count)
-#define ENUM_SIZE(S, m, T, key, ref, e, d) +SZ(S, m)
+#define ROWS_SIZE(S, m, d) +SZ(S, m##_first) + SZ(S, m##_count)
+#define ENUM_SIZE(S, m, T, key, ref, d) +SZ(S, m)
+#define ROW_SIZE(S, m, key, d) +SZ(S, m)
 #define EXTRA_SIZE(S, m, ...) +SZ(S, m)
 
 #define TABLE(name, S, SIZE)                                                                              \
-  static const lw_field name##_fields[] = {name##_FIELDS(FIELD, NAMED, ROWS, ENUM, PRIVATE, EXTRA)};      \
-  _Static_assert(0 name##_FIELDS(FIELD_SIZE, NAMED_SIZE, ROWS_SIZE, ENUM_SIZE, ENUM_SIZE, EXTRA_SIZE) == sizeof(S), \
+  static const lw_field name##_fields[] = {name##_FIELDS(FIELD, NAMED, ROWS, ENUM, ROW, EXTRA)};          \
+  _Static_assert(0 name##_FIELDS(FIELD_SIZE, NAMED_SIZE, ROWS_SIZE, ENUM_SIZE, ROW_SIZE, EXTRA_SIZE) == sizeof(S), \
                  #S " has padding or a field the description leaves out");                               \
   _Static_assert(sizeof(S) == (SIZE), #S " is not the size the description expects");
 
@@ -70,7 +118,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_file, kind, LW_FOURCC, 0, LW_NO_TABLE, "LVIN a VI, LVCC a control, LVAR a library, LMNU a menu") \
   F(lw_file, creator, LW_FOURCC, 0, LW_NO_TABLE, "the program that wrote the file")           \
   F(lw_file, format, LW_U16, 0, LW_NO_TABLE, "the format version word of the header")        \
-  E(lw_file, wrapper, LW_U16, 0, LW_NO_TABLE, lw_wrapper, "lw_wrapper: what the RSRC image was found inside") \
+  E(lw_file, wrapper, LW_U16, 0, LW_NO_TABLE, "lw_wrapper: what the RSRC image was found inside") \
   F(lw_file, image_at, LW_U32, 0, LW_NO_TABLE, "where the RSRC image starts in the bytes lw_parse was given: 0 unwrapped, the niVI chunk's data in a PNG, 0 for a nested document")
 
 #define section_FIELDS(F, N, R, E, P, X)                                                               \
@@ -87,7 +135,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_opaque, bytes, LW_UNDECODED, 0, LW_NO_TABLE, "the body of the section")
 
 #define deviation_FIELDS(F, N, R, E, P, X)                                                             \
-  E(lw_deviation, rule, LW_CODE, 0, LW_T_RULE, lw_rule, "the rule the file breaks")                   \
+  E(lw_deviation, rule, LW_CODE, 0, LW_T_RULE, "the rule the file breaks")                   \
   F(lw_deviation, table, LW_TABLE, 0, LW_NO_TABLE, "the table of the row the rule applies to") \
   X(lw_deviation, row, "row", LW_ROW, 0, LW_NO_TABLE, NULL, 0, "table", NO_CASES, "that row")                                    \
   F(lw_deviation, bytes, LW_SPAN, 0, LW_NO_TABLE, "what the file holds in place of what the rule implies")
@@ -97,109 +145,109 @@ static const lw_case primitive_terminal_id_cases[] = {
 #define text_FIELDS(F, N, R, E, P, X) F(lw_text, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page")
 
 #define heap_FIELDS(F, N, R, E, P, X)                                                                  \
-  F(lw_heap, section, LW_ROW, 0, LW_T_SECTION, "the BDHb or FPHb section")                   \
-  R(lw_heap, records, LW_T_RECORD, "its records in file order")                              \
+  P(lw_heap, section, 0, "the BDHb or FPHb section")                   \
+  R(lw_heap, records, "its records in file order")                              \
   F(lw_heap, tail, LW_UNDECODED, 0, LW_NO_TABLE, "what follows the last record that could be framed")
 
 #define record_FIELDS(F, N, R, E, P, X)                                                                \
   F(lw_record, end, LW_U32, 0, LW_NO_TABLE, "one past the last row inside its scope")        \
   F(lw_record, id, LW_U16, 0, LW_NO_TABLE, "the 10-bit id: page in bits 8-9. Its row of LW_T_ATTRIBUTE, if any, has the key (space << 16) | id, the space being the lw_id_space of its shape and form; an LW_RECORD_OBJECT's id is in none of them")                \
-  E(lw_record, shape, LW_U8, 0, LW_NO_TABLE, lw_record_shape, "lw_record_shape")                              \
-  E(lw_record, form, LW_U8, 0, LW_NO_TABLE, lw_record_form, "lw_record_form bits")                           \
+  E(lw_record, shape, LW_U8, 0, LW_NO_TABLE, "lw_record_shape")                              \
+  E(lw_record, form, LW_U8, 0, LW_NO_TABLE, "lw_record_form bits")                           \
   X(lw_record, value, "value", LW_U32, 0, LW_NO_TABLE, NULL, 0, "shape", CASES(record_value_cases), "by shape")                                    \
   F(lw_record, extent, LW_U32, 0, LW_NO_TABLE, "by shape")
 
 #define item_FIELDS(F, N, R, E, P, X)                                                                  \
   F(lw_item, value, LW_U32, 0, LW_NO_TABLE, "a number or an oid")                            \
-  E(lw_item, kind, LW_U32, 0, LW_NO_TABLE, lw_item_kind, "lw_item_kind")
+  E(lw_item, kind, LW_U32, 0, LW_NO_TABLE, "lw_item_kind")
 
 #define type_pool_FIELDS(F, N, R, E, P, X)                                                             \
-  F(lw_type_pool, section, LW_ROW, 0, LW_T_SECTION, "the section that holds the pool")      \
-  R(lw_type_pool, types, LW_T_TYPE, "the pool in pool order")                                \
+  P(lw_type_pool, section, 0, "the section that holds the pool")      \
+  R(lw_type_pool, types, "the pool in pool order")                                \
   F(lw_type_pool, nested_count, LW_U32, 0, LW_NO_TABLE, "base types nested inside typedefs after the pool") \
-  R(lw_type_pool, top, LW_T_WORD, "the top-level list, each a type index")                   \
-  E(lw_type_pool, grammar, LW_U32, 0, LW_NO_TABLE, lw_type_grammar, "lw_type_grammar")
+  R(lw_type_pool, top, "the top-level list, each a type index")                   \
+  E(lw_type_pool, grammar, LW_U32, 0, LW_NO_TABLE, "lw_type_grammar")
 
 #define type_FIELDS(F, N, R, E, P, X)                                                                  \
   F(lw_type, code, LW_CODE, 0, LW_T_TYPE_CODE, "the type code")                              \
   F(lw_type, flags, LW_U8, 0, LW_NO_TABLE, "the flag byte without the has-label bit")        \
-  E(lw_type, shape, LW_U8, 0, LW_NO_TABLE, lw_type_shape, "lw_type_shape")                                  \
+  E(lw_type, shape, LW_U8, 0, LW_NO_TABLE, "lw_type_shape")                                  \
   F(lw_type, has_label, LW_U8, 0, LW_NO_TABLE, "1 when the type carries a label")            \
   F(lw_type, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page")                           \
   X(lw_type, a, "a", LW_U32, 0, LW_NO_TABLE, NULL, 0, "shape", CASES(type_a_cases), "by shape")                                          \
   X(lw_type, b, "b", LW_U32, 0, LW_NO_TABLE, NULL, 0, "shape", CASES(type_b_cases), "by shape")                                          \
   X(lw_type, c, "c", LW_U32, 0, LW_NO_TABLE, NULL, 0, "shape", CASES(type_c_cases), "by shape")                                          \
-  R(lw_type, words, LW_T_WORD, "by shape")                                                   \
-  R(lw_type, texts, LW_T_TEXT, "by shape")                                                   \
-  R(lw_type, extra, LW_T_WORD, "by shape")                                                   \
+  R(lw_type, words, "by shape")                                                   \
+  R(lw_type, texts, "by shape")                                                   \
+  R(lw_type, extra, "by shape")                                                   \
   F(lw_type, rest, LW_UNDECODED, 0, LW_NO_TABLE, "the part of the body not read")
 
 #define type_map_FIELDS(F, N, R, E, P, X)                                                              \
-  F(lw_type_map, section, LW_ROW, 0, LW_T_SECTION, "the TM80 section")                       \
-  E(lw_type_map, form, LW_U32, 0, LW_NO_TABLE, lw_type_map_form, "lw_type_map_form")                           \
-  F(lw_type_map, pool, LW_ROW, 0, LW_T_TYPE_POOL, "the pool its entries index")              \
+  P(lw_type_map, section, 0, "the TM80 section")                       \
+  E(lw_type_map, form, LW_U32, 0, LW_NO_TABLE, "lw_type_map_form")                           \
+  P(lw_type_map, pool, 0, "the pool its entries index")              \
   F(lw_type_map, first, LW_U32, 0, LW_NO_TABLE, "indexed form: the top-level position of its first entry") \
-  R(lw_type_map, entries, LW_T_TYPE_MAP_ENTRY, "its entries")
+  R(lw_type_map, entries, "its entries")
 
 #define type_map_entry_FIELDS(F, N, R, E, P, X)                                                        \
   F(lw_type_map_entry, type, LW_U32, 0, LW_NO_TABLE, "top-level position or type index, by form") \
-  E(lw_type_map_entry, flags, LW_U32, 0, LW_NO_TABLE, lw_type_map_flags, "lw_type_map_flags")
+  E(lw_type_map_entry, flags, LW_U32, 0, LW_NO_TABLE, "lw_type_map_flags")
 
 #define heap_types_FIELDS(F, N, R, E, P, X)                                                            \
-  F(lw_heap_types, section, LW_ROW, 0, LW_T_SECTION, "the DTHP section")                     \
-  E(lw_heap_types, form, LW_U32, 0, LW_NO_TABLE, lw_heap_types_form, "lw_heap_types_form")                       \
+  P(lw_heap_types, section, 0, "the DTHP section")                     \
+  E(lw_heap_types, form, LW_U32, 0, LW_NO_TABLE, "lw_heap_types_form")                       \
   F(lw_heap_types, a, LW_U32, 0, LW_NO_TABLE, "by form")                                     \
   F(lw_heap_types, b, LW_U32, 0, LW_NO_TABLE, "by form")                                     \
-  F(lw_heap_types, pool, LW_ROW, 0, LW_T_TYPE_POOL, "the section's own pool, or LW_NONE")    \
-  R(lw_heap_types, words, LW_T_WORD, "by form")                                              \
+  P(lw_heap_types, pool, 0, "the section's own pool, or LW_NONE")    \
+  R(lw_heap_types, words, "by form")                                              \
   F(lw_heap_types, rest, LW_UNDECODED, 0, LW_NO_TABLE, "the part of the body not read")
 
 #define data_space_FIELDS(F, N, R, E, P, X)                                                            \
-  F(lw_data_space, section, LW_ROW, 0, LW_T_SECTION, "the DFDS section")                     \
-  R(lw_data_space, slots, LW_T_DATA_SLOT, "its default values")                              \
+  P(lw_data_space, section, 0, "the DFDS section")                     \
+  R(lw_data_space, slots, "its default values")                              \
   F(lw_data_space, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows the last value measured")
 
 #define data_slot_FIELDS(F, N, R, E, P, X)                                                             \
-  F(lw_data_slot, entry, LW_ROW, 0, LW_T_TYPE_MAP_ENTRY, "the entry it is the value of")     \
+  P(lw_data_slot, entry, 0, "the entry it is the value of")     \
   F(lw_data_slot, before, LW_UNDECODED, 0, LW_NO_TABLE, "bytes between the previous value and this one") \
   F(lw_data_slot, value, LW_SPAN, 0, LW_NO_TABLE, "the flattened value")
 
 #define link_list_FIELDS(F, N, R, E, P, X)                                                             \
-  F(lw_link_list, section, LW_ROW, 0, LW_T_SECTION, "the LIvi, LIbd, LIfp or LIds section")  \
+  P(lw_link_list, section, 0, "the LIvi, LIbd, LIfp or LIds section")  \
   F(lw_link_list, version, LW_U16, 0, LW_NO_TABLE, "the list's version word")                \
   F(lw_link_list, has_library, LW_U16, 0, LW_NO_TABLE, "1 when the library name and words are present") \
   F(lw_link_list, root, LW_FOURCC, 0, LW_NO_TABLE, "the root four characters")               \
   F(lw_link_list, library, LW_TEXT, 0, LW_T_UTF8_TEXT, "the qualified name of the owning library") \
-  R(lw_link_list, words, LW_T_WORD, "numbers whose role is not known")                        \
-  R(lw_link_list, links, LW_T_LINK, "its dependencies")                                      \
+  R(lw_link_list, words, "numbers whose role is not known")                        \
+  R(lw_link_list, links, "its dependencies")                                      \
   F(lw_link_list, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows the last link read")
 
 #define link_FIELDS(F, N, R, E, P, X)                                                                  \
   F(lw_link, kind, LW_FOURCC, 0, LW_T_LINK_KIND, "the link kind")                            \
-  R(lw_link, parts, LW_T_LINK_PART, "its whole body in file order")
+  R(lw_link, parts, "its whole body in file order")
 
 #define link_part_FIELDS(F, N, R, E, P, X)                                                             \
-  E(lw_link_part, kind, LW_U16, 0, LW_NO_TABLE, lw_link_part_kind, "lw_link_part_kind")                         \
-  E(lw_link_part, slot, LW_U16, 0, LW_NO_TABLE, lw_link_slot, "lw_link_slot")                              \
+  E(lw_link_part, kind, LW_U16, 0, LW_NO_TABLE, "lw_link_part_kind")                         \
+  E(lw_link_part, slot, LW_U16, 0, LW_NO_TABLE, "lw_link_slot")                              \
   X(lw_link_part, value, "value", LW_U32, 0, LW_NO_TABLE, NULL, 0, "kind", CASES(link_part_value_cases), "by kind")                                  \
   F(lw_link_part, extent, LW_U32, 0, LW_NO_TABLE, "by kind")                                 \
   F(lw_link_part, bytes, LW_SPAN, 0, LW_NO_TABLE, "by kind")                                 \
   F(lw_link_part, skipped, LW_UNDECODED, 0, LW_NO_TABLE, "bytes the grammar steps over")
 
 #define fault_FIELDS(F, N, R, E, P, X)                                                                 \
-  F(lw_fault, section, LW_ROW, 0, LW_T_SECTION, "the section that could not be decoded")     \
+  P(lw_fault, section, 0, "the section that could not be decoded")     \
   F(lw_fault, at, LW_U32, 0, LW_NO_TABLE, "offset in the section's inflated body: as lw_fault_reason says, else 0") \
-  E(lw_fault, reason, LW_U32, 0, LW_NO_TABLE, lw_fault_reason, "lw_fault_reason")
+  E(lw_fault, reason, LW_U32, 0, LW_NO_TABLE, "lw_fault_reason")
 
 #define object_FIELDS(F, N, R, E, P, X)                                                                \
   F(lw_object, oid, LW_U32, 1, LW_NO_TABLE, "the object id")                                 \
-  F(lw_object, record, LW_ROW, 0, LW_T_RECORD, "the record that opens it")                   \
-  F(lw_object, parent, LW_ROW, 0, LW_T_OBJECT, "its parent, or LW_NONE at the root")         \
+  P(lw_object, record, 0, "the record that opens it")                   \
+  P(lw_object, parent, 0, "its parent, or LW_NONE at the root")         \
   F(lw_object, end, LW_U32, 0, LW_NO_TABLE, "one past its last descendant")                  \
   X(lw_object, class_code, "class_code", LW_CODE, 0, LW_T_CLASS, NULL, 0, "heap", NO_CASES, "its class")                              \
-  E(lw_object, heap, LW_U8, 0, LW_NO_TABLE, lw_heap_kind, "lw_heap_kind")                                  \
-  E(lw_object, role, LW_U8, 0, LW_NO_TABLE, lw_class_role, "lw_class_role")                                 \
-  E(lw_object, flags, LW_U32, 0, LW_NO_TABLE, lw_object_flags, "its objFlags attribute; lw_object_flags names the bits whose meaning is known")                      \
+  E(lw_object, heap, LW_U8, 0, LW_NO_TABLE, "lw_heap_kind")                                  \
+  E(lw_object, role, LW_U8, 0, LW_NO_TABLE, "lw_class_role")                                 \
+  E(lw_object, flags, LW_U32, 0, LW_NO_TABLE, "its objFlags attribute; lw_object_flags names the bits whose meaning is known")                      \
   N(lw_object, bounds[0], "left", LW_I32, 0, LW_NO_TABLE, "left edge")                       \
   N(lw_object, bounds[1], "top", LW_I32, 0, LW_NO_TABLE, "top edge")                         \
   N(lw_object, bounds[2], "right", LW_I32, 0, LW_NO_TABLE, "right edge")                     \
@@ -207,21 +255,21 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_object, has_bounds, LW_U16, 0, LW_NO_TABLE, "1 when the bounds are known")            \
   F(lw_object, depth, LW_U16, 0, LW_NO_TABLE, "how many objects enclose it")                 \
   F(lw_object, carries, LW_CODE, 0, LW_T_TYPE_CODE, "the kind of data it holds or shows")    \
-  E(lw_object, carries_basis, LW_U8, 0, LW_NO_TABLE, lw_carries_basis, "lw_carries_basis: how `carries` is known") \
+  E(lw_object, carries_basis, LW_U8, 0, LW_NO_TABLE, "lw_carries_basis: how `carries` is known") \
   F(lw_object, holds_terminals, LW_U16, 0, LW_NO_TABLE, "1 when it carries a list of terminals of its own, whatever its role") \
   F(lw_object, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "text as the file holds it, in the code page of the machine that saved it: its caption, else, for a node, its label child's; empty when none") \
   F(lw_object, short_text, LW_U32, 0, LW_NO_TABLE, "up to four characters packed, the first in the highest non-zero byte; 0 when none") \
-  F(lw_object, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE")                           \
+  P(lw_object, type, 0, "its type, or LW_NONE")                           \
   X(lw_object, colors[0], "background", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE")     \
   X(lw_object, colors[1], "foreground", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE")     \
   X(lw_object, colors[2], "content", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE")        \
   X(lw_object, colors[3], "chrome", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE")
 
 #define reference_FIELDS(F, N, R, E, P, X)                                                             \
-  F(lw_reference, owner, LW_ROW, 0, LW_T_OBJECT, "the object that refers")                   \
-  F(lw_reference, record, LW_ROW, 0, LW_T_RECORD, "the record that refers")                  \
+  P(lw_reference, owner, 0, "the object that refers")                   \
+  P(lw_reference, record, 0, "the record that refers")                  \
   F(lw_reference, target_oid, LW_U32, 0, LW_NO_TABLE, "the oid it names")                    \
-  F(lw_reference, target, LW_ROW, 0, LW_T_OBJECT, "the object with that oid, or LW_NONE")    \
+  P(lw_reference, target, 0, "the object with that oid, or LW_NONE")    \
   F(lw_reference, kind, LW_U32, 0, LW_NO_TABLE, "the record's id")
 
 #define extent_FIELDS(F, N, R, E, P, X)                                                                \
@@ -232,35 +280,35 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_extent, len, LW_U32, 0, LW_NO_TABLE, "how many bytes it takes")
 
 #define node_FIELDS(F, N, R, E, P, X) \
-  F(lw_node, object, LW_ROW, 0, LW_T_OBJECT, "the object") \
-  E(lw_node, kind, LW_U32, 0, LW_NO_TABLE, lw_node_kind, "lw_node_kind") \
+  P(lw_node, object, 0, "the object") \
+  E(lw_node, kind, LW_U32, 0, LW_NO_TABLE, "lw_node_kind") \
   X(lw_node, what, "what", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, "kind", CASES(node_what_cases), "by kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL, LW_T_TERMINAL or LW_T_IMAGE; LW_NONE when none") \
   F(lw_node, variant, LW_U32, 0, LW_NO_TABLE, "by kind: for a primitive, the word that selects which of its forms is drawn, 0 when it has one form; for a border node, lw_border_kind") \
-  F(lw_node, frame, LW_ROW, 0, LW_T_FRAME, "the frame that most closely encloses it; for a node with `inside`, it may be a frame of that node's inner diagram") \
-  F(lw_node, inside, LW_ROW, 0, LW_T_NODE, "the node whose own inner diagram it is part of, or LW_NONE") \
-  R(lw_node, terminals, LW_T_TERMINAL, "its terminals, in the order it holds them") \
+  P(lw_node, frame, 0, "the frame that most closely encloses it; for a node with `inside`, it may be a frame of that node's inner diagram") \
+  P(lw_node, inside, 0, "the node whose own inner diagram it is part of, or LW_NONE") \
+  R(lw_node, terminals, "its terminals, in the order it holds them") \
   F(lw_node, candidates, LW_U32, 0, LW_NO_TABLE, "sub-VI: how many links of the diagram bear the name the call was matched by") \
   F(lw_node, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "foreign call: the symbol called, platform code page") \
   F(lw_node, path, LW_SPAN, 0, LW_NO_TABLE, "foreign call: the library, as a path body") \
-  E(lw_node, path_base, LW_U32, 0, LW_NO_TABLE, lw_path_base, "lw_path_base of path") \
-  R(lw_node, path_parts, LW_T_DERIVED_TEXT, "the components of path, outermost first") \
-  F(lw_node, diagram, LW_ROW, 0, LW_T_OBJECT, "the root of the heap it is in")
+  E(lw_node, path_base, LW_U32, 0, LW_NO_TABLE, "lw_path_base of path") \
+  R(lw_node, path_parts, "the components of path, outermost first") \
+  P(lw_node, diagram, 0, "the root of the heap it is in")
 
 #define terminal_FIELDS(F, N, R, E, P, X) \
-  F(lw_terminal, object, LW_ROW, 0, LW_T_OBJECT, "the object a wire end names") \
-  F(lw_terminal, node, LW_ROW, 0, LW_T_NODE, "the node that owns it") \
+  P(lw_terminal, object, 0, "the object a wire end names") \
+  P(lw_terminal, node, 0, "the node that owns it") \
   F(lw_terminal, index, LW_U32, 0, LW_NO_TABLE, "its place among the node's terminals") \
-  F(lw_terminal, wire, LW_ROW, 0, LW_T_WIRE, "the wire attached to it, or LW_NONE") \
-  F(lw_terminal, stands_for, LW_ROW, 0, LW_T_OBJECT, "the object its dcoRef names, or LW_NONE") \
-  F(lw_terminal, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE") \
-  E(lw_terminal, direction, LW_U8, 0, LW_NO_TABLE, lw_direction, "lw_direction") \
-  E(lw_terminal, role, LW_U8, 0, LW_NO_TABLE, lw_terminal_role, "lw_terminal_role") \
-  E(lw_terminal, flags, LW_U8, 0, LW_NO_TABLE, lw_terminal_flags, "lw_terminal_flags") \
+  P(lw_terminal, wire, 0, "the wire attached to it, or LW_NONE") \
+  P(lw_terminal, stands_for, 0, "the object its dcoRef names, or LW_NONE") \
+  P(lw_terminal, type, 0, "its type, or LW_NONE") \
+  E(lw_terminal, direction, LW_U8, 0, LW_NO_TABLE, "lw_direction") \
+  E(lw_terminal, role, LW_U8, 0, LW_NO_TABLE, "lw_terminal_role") \
+  E(lw_terminal, flags, LW_U8, 0, LW_NO_TABLE, "lw_terminal_flags") \
   F(lw_terminal, reserved, LW_U8, 0, LW_NO_TABLE, "zero") \
-  F(lw_terminal, pair, LW_ROW, 0, LW_T_TERMINAL, "the terminal it works with, or LW_NONE") \
-  F(lw_terminal, frame, LW_ROW, 0, LW_T_FRAME, "the frame it faces: the inner side's frame on a structure's border, else its node's frame") \
-  F(lw_terminal, border, LW_ROW, 0, LW_T_OBJECT, "the border object of a structure it is one side of, or LW_NONE") \
-  E(lw_terminal, part_flags, LW_U32, 0, LW_NO_TABLE, lw_object_flags, "the objFlags of the part that draws it, 0 when it has none") \
+  P(lw_terminal, pair, 0, "the terminal it works with, or LW_NONE") \
+  P(lw_terminal, frame, 0, "the frame it faces: the inner side's frame on a structure's border, else its node's frame") \
+  P(lw_terminal, border, 0, "the border object of a structure it is one side of, or LW_NONE") \
+  E(lw_terminal, part_flags, LW_U32, 0, LW_NO_TABLE, "the objFlags of the part that draws it, 0 when it has none") \
   X(lw_terminal, glyph, "glyph", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "the code of the picture drawn for it (its termBMPs attribute); LW_NONE when none") \
   F(lw_terminal, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the name of the cluster member or parameter it carries, platform code page; empty when none") \
   N(lw_terminal, attach[0], "attach_x", LW_I32, 0, LW_NO_TABLE, "diagram coordinates: the centre of the rect (a shift register's moved 4 toward the inside of its loop), else for a built-in function's terminal the catalogue point on its icon; it need not be where a wire is drawn to") \
@@ -271,36 +319,36 @@ static const lw_case primitive_terminal_id_cases[] = {
   N(lw_terminal, rect[3], "bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge of the terminal")
 
 #define wire_FIELDS(F, N, R, E, P, X) \
-  F(lw_wire, object, LW_ROW, 0, LW_T_OBJECT, "the signal") \
+  P(lw_wire, object, 0, "the signal") \
   X(lw_wire, type_code, "type_code", LW_CODE, 0, LW_T_TYPE_CODE, NULL, 0, "known", CASES(wire_type_code_cases), "what flows, as the wire records it") \
   X(lw_wire, dimensions, "dimensions", LW_U8, 0, LW_NO_TABLE, NULL, 0, "known", CASES(wire_dimensions_cases), "array dimensions around that type") \
-  E(lw_wire, fidelity, LW_U8, 0, LW_NO_TABLE, lw_route_fidelity, "lw_route_fidelity") \
-  E(lw_wire, known, LW_U8, 0, LW_NO_TABLE, lw_wire_known, "lw_wire_known") \
+  E(lw_wire, fidelity, LW_U8, 0, LW_NO_TABLE, "lw_route_fidelity") \
+  E(lw_wire, known, LW_U8, 0, LW_NO_TABLE, "lw_wire_known") \
   F(lw_wire, depth, LW_U8, 0, LW_NO_TABLE, "the depth the wire records beside its type code") \
   N(lw_wire, reserved[0], "reserved0", LW_U8, 0, LW_NO_TABLE, "zero") \
   N(lw_wire, reserved[1], "reserved1", LW_U8, 0, LW_NO_TABLE, "zero") \
   N(lw_wire, reserved[2], "reserved2", LW_U8, 0, LW_NO_TABLE, "zero") \
-  F(lw_wire, type, LW_ROW, 0, LW_T_TYPE, "what flows, taken from its ends, the source first; LW_NONE when no end has a type that fits the wire") \
-  F(lw_wire, frame, LW_ROW, 0, LW_T_FRAME, "the frame that most closely encloses it") \
-  F(lw_wire, inside, LW_ROW, 0, LW_T_NODE, "the node whose own inner diagram it is part of, or LW_NONE") \
+  P(lw_wire, type, 0, "what flows, taken from its ends, the source first; LW_NONE when no end has a type that fits the wire") \
+  P(lw_wire, frame, 0, "the frame that most closely encloses it") \
+  P(lw_wire, inside, 0, "the node whose own inner diagram it is part of, or LW_NONE") \
   F(lw_wire, net, LW_U32, 0, LW_NO_TABLE, "a number shared by the wires that carry one value: wires joined through tunnels and wires that meet at a point or on a terminal") \
-  F(lw_wire, net_type, LW_ROW, 0, LW_T_TYPE, "what flows through the net, taken from any wire of it that says, else from the end that drives one of its wires, else from any end; LW_NONE when nothing says") \
+  P(lw_wire, net_type, 0, "what flows through the net, taken from any wire of it that says, else from the end that drives one of its wires, else from any end; LW_NONE when nothing says") \
   F(lw_wire, net_carries, LW_CODE, 0, LW_T_TYPE_CODE, "the kind of data in the net when no type row says, as lw_object.carries of the terminal that drives it; 0 when unknown") \
   N(lw_wire, net_reserved[0], "net_reserved0", LW_U8, 0, LW_NO_TABLE, "zero") \
   N(lw_wire, net_reserved[1], "net_reserved1", LW_U8, 0, LW_NO_TABLE, "zero") \
   N(lw_wire, net_reserved[2], "net_reserved2", LW_U8, 0, LW_NO_TABLE, "zero") \
-  E(lw_wire, net_flags, LW_U32, 0, LW_NO_TABLE, lw_net_flags, "lw_net_flags") \
-  F(lw_wire, source, LW_ROW, 0, LW_T_WIRE_END, "the end that drives it, or LW_NONE") \
-  R(lw_wire, ends, LW_T_WIRE_END, "its ends in record order") \
-  R(lw_wire, segments, LW_T_WIRE_SEGMENT, "its straight runs")
+  E(lw_wire, net_flags, LW_U32, 0, LW_NO_TABLE, "lw_net_flags") \
+  P(lw_wire, source, 0, "the end that drives it, or LW_NONE") \
+  R(lw_wire, ends, "its ends in record order") \
+  R(lw_wire, segments, "its straight runs")
 
 #define wire_end_FIELDS(F, N, R, E, P, X) \
-  F(lw_wire_end, wire, LW_ROW, 0, LW_T_WIRE, "the wire") \
-  F(lw_wire_end, terminal, LW_ROW, 0, LW_T_TERMINAL, "the terminal it names, or LW_NONE") \
-  F(lw_wire_end, object, LW_ROW, 0, LW_T_OBJECT, "the object it names, or LW_NONE") \
+  P(lw_wire_end, wire, 0, "the wire") \
+  P(lw_wire_end, terminal, 0, "the terminal it names, or LW_NONE") \
+  P(lw_wire_end, object, 0, "the object it names, or LW_NONE") \
   F(lw_wire_end, oid, LW_U32, 0, LW_NO_TABLE, "the oid it names") \
-  F(lw_wire_end, type, LW_ROW, 0, LW_T_TYPE, "what this end says flows, read as the wire's type is; LW_NONE when it says nothing that fits the wire") \
-  E(lw_wire_end, has, LW_U32, 0, LW_NO_TABLE, lw_wire_end_has, "which of anchor and meets are known") \
+  P(lw_wire_end, type, 0, "what this end says flows, read as the wire's type is; LW_NONE when it says nothing that fits the wire") \
+  E(lw_wire_end, has, LW_U32, 0, LW_NO_TABLE, "which of anchor and meets are known") \
   N(lw_wire_end, anchor[0], "anchor_left", LW_I32, 0, LW_NO_TABLE, "left edge of the thing the end is on: the node's icon, the structure's border piece, the constant") \
   N(lw_wire_end, anchor[1], "anchor_top", LW_I32, 0, LW_NO_TABLE, "top edge of the thing the end is on") \
   N(lw_wire_end, anchor[2], "anchor_right", LW_I32, 0, LW_NO_TABLE, "right edge of the thing the end is on") \
@@ -309,9 +357,9 @@ static const lw_case primitive_terminal_id_cases[] = {
   N(lw_wire_end, meets[1], "meets_top", LW_I32, 0, LW_NO_TABLE, "top edge of the small box where the wire arrives") \
   N(lw_wire_end, meets[2], "meets_right", LW_I32, 0, LW_NO_TABLE, "right edge of the small box where the wire arrives") \
   N(lw_wire_end, meets[3], "meets_bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge of the small box where the wire arrives") \
-  F(lw_wire_end, segment, LW_ROW, 0, LW_T_WIRE_SEGMENT, "the segment whose point is this end's drawn end, or LW_NONE") \
+  P(lw_wire_end, segment, 0, "the segment whose point is this end's drawn end, or LW_NONE") \
   F(lw_wire_end, segment_point, LW_U32, 0, LW_NO_TABLE, "0 when that point is the segment's `from`, 1 when it is its `to`") \
-  E(lw_wire_end, placed, LW_U32, 0, LW_NO_TABLE, lw_end_placement, "lw_end_placement: how the wire's drawn end at this end was placed") \
+  E(lw_wire_end, placed, LW_U32, 0, LW_NO_TABLE, "lw_end_placement: how the wire's drawn end at this end was placed") \
   N(lw_wire_end, heading[0], "heading_x", LW_I32, 0, LW_NO_TABLE, "x step of -1, 0 or 1 of the direction the wire travels as it arrives here") \
   N(lw_wire_end, heading[1], "heading_y", LW_I32, 0, LW_NO_TABLE, "y step of -1, 0 or 1 of the direction the wire travels as it arrives here")
 
@@ -320,39 +368,39 @@ static const lw_case primitive_terminal_id_cases[] = {
   N(lw_wire_segment, from[1], "from_y", LW_I32, 0, LW_NO_TABLE, "diagram coordinates") \
   N(lw_wire_segment, to[0], "to_x", LW_I32, 0, LW_NO_TABLE, "diagram coordinates") \
   N(lw_wire_segment, to[1], "to_y", LW_I32, 0, LW_NO_TABLE, "diagram coordinates") \
-  E(lw_wire_segment, from_junction, LW_U16, 0, LW_NO_TABLE, lw_junction, "lw_junction at from") \
-  E(lw_wire_segment, to_junction, LW_U16, 0, LW_NO_TABLE, lw_junction, "lw_junction at to")
+  E(lw_wire_segment, from_junction, LW_U16, 0, LW_NO_TABLE, "lw_junction at from") \
+  E(lw_wire_segment, to_junction, LW_U16, 0, LW_NO_TABLE, "lw_junction at to")
 
 #define structure_FIELDS(F, N, R, E, P, X) \
-  F(lw_structure, object, LW_ROW, 0, LW_T_OBJECT, "the object") \
-  E(lw_structure, kind, LW_U32, 0, LW_NO_TABLE, lw_structure_kind, "lw_structure_kind") \
-  R(lw_structure, frames, LW_T_FRAME, "its frames in order") \
-  F(lw_structure, shown, LW_ROW, 0, LW_T_FRAME, "the frame the diagram shows, or LW_NONE") \
-  F(lw_structure, default_frame, LW_ROW, 0, LW_T_FRAME, "the frame taken when no case matches, or LW_NONE") \
+  P(lw_structure, object, 0, "the object") \
+  E(lw_structure, kind, LW_U32, 0, LW_NO_TABLE, "lw_structure_kind") \
+  R(lw_structure, frames, "its frames in order") \
+  P(lw_structure, shown, 0, "the frame the diagram shows, or LW_NONE") \
+  P(lw_structure, default_frame, 0, "the frame taken when no case matches, or LW_NONE") \
   F(lw_structure, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "what its selector label shows, platform code page; empty when it has none") \
   F(lw_structure, label_short, LW_U32, 0, LW_NO_TABLE, "that label packed in a number, as lw_object.short_text; else 0")
 
 #define frame_FIELDS(F, N, R, E, P, X) \
-  F(lw_frame, object, LW_ROW, 0, LW_T_OBJECT, "the object") \
-  F(lw_frame, structure, LW_ROW, 0, LW_T_STRUCTURE, "the structure; LW_NONE for the top frame of a diagram") \
+  P(lw_frame, object, 0, "the object") \
+  P(lw_frame, structure, 0, "the structure; LW_NONE for the top frame of a diagram") \
   F(lw_frame, index, LW_U32, 0, LW_NO_TABLE, "its place among the structure's frames") \
-  R(lw_frame, ranges, LW_T_CASE_RANGE, "the selector values that choose it") \
-  E(lw_frame, flags, LW_U32, 0, LW_NO_TABLE, lw_frame_flags, "lw_frame_flags")
+  R(lw_frame, ranges, "the selector values that choose it") \
+  E(lw_frame, flags, LW_U32, 0, LW_NO_TABLE, "lw_frame_flags")
 
 #define case_range_FIELDS(F, N, R, E, P, X) \
   F(lw_case_range, low, LW_I32, 0, LW_NO_TABLE, "low end") \
   F(lw_case_range, high, LW_I32, 0, LW_NO_TABLE, "high end") \
-  E(lw_case_range, low_bound, LW_U8, 0, LW_NO_TABLE, lw_bound, "lw_bound") \
-  E(lw_case_range, high_bound, LW_U8, 0, LW_NO_TABLE, lw_bound, "lw_bound") \
-  E(lw_case_range, text_form, LW_U16, 0, LW_NO_TABLE, lw_case_text, "lw_case_text") \
+  E(lw_case_range, low_bound, LW_U8, 0, LW_NO_TABLE, "lw_bound") \
+  E(lw_case_range, high_bound, LW_U8, 0, LW_NO_TABLE, "lw_bound") \
+  E(lw_case_range, text_form, LW_U16, 0, LW_NO_TABLE, "lw_case_text") \
   F(lw_case_range, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "the string, or the low end of a range of strings, platform code page") \
   F(lw_case_range, high_text, LW_TEXT, 0, LW_T_UTF8_TEXT, "the high end of a range of strings; empty for a single string") \
   F(lw_case_range, order, LW_U32, 0, LW_NO_TABLE, "its place in the structure's list of ranges as the file holds it")
 
 #define constant_FIELDS(F, N, R, E, P, X) \
-  F(lw_constant, object, LW_ROW, 0, LW_T_OBJECT, "the object, or LW_NONE for an element of an array") \
-  F(lw_constant, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE") \
-  E(lw_constant, kind, LW_U8, 0, LW_NO_TABLE, lw_constant_kind, "lw_constant_kind") \
+  P(lw_constant, object, 0, "the object, or LW_NONE for an element of an array") \
+  P(lw_constant, type, 0, "its type, or LW_NONE") \
+  E(lw_constant, kind, LW_U8, 0, LW_NO_TABLE, "lw_constant_kind") \
   F(lw_constant, by_type, LW_U8, 0, LW_NO_TABLE, "1 when read by its type, 0 when the reading is a guess") \
   F(lw_constant, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
   F(lw_constant, first_shown, LW_U32, 0, LW_NO_TABLE, "for an array: the index of the element its display starts at, the arrayElementValue attribute in the array index group of its array object; 0 when none") \
@@ -363,117 +411,117 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_constant, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "the label shown beside it, platform code page; empty when none") \
   F(lw_constant, label_short, LW_U32, 0, LW_NO_TABLE, "that label packed in a number, as lw_object.short_text; else 0") \
   F(lw_constant, format, LW_U32, 0, LW_NO_TABLE, "how it is shown: its formatStyle attribute, characters packed as short_text; 0 when none") \
-  R(lw_constant, elements, LW_T_CONSTANT, "the elements of an array, or the members of a cluster") \
-  R(lw_constant, dims, LW_T_DERIVED_WORD, "the size of each dimension of an array") \
-  R(lw_constant, parts, LW_T_DERIVED_TEXT, "for a path: its components, outermost first") \
-  E(lw_constant, path_base, LW_U32, 0, LW_NO_TABLE, lw_path_base, "for a path: lw_path_base") \
+  R(lw_constant, elements, "the elements of an array, or the members of a cluster") \
+  R(lw_constant, dims, "the size of each dimension of an array") \
+  R(lw_constant, parts, "for a path: its components, outermost first") \
+  E(lw_constant, path_base, LW_U32, 0, LW_NO_TABLE, "for a path: lw_path_base") \
   F(lw_constant, reserved2, LW_U32, 0, LW_NO_TABLE, "zero") \
   F(lw_constant, fraction, LW_U64, 0, LW_NO_TABLE, "for a timestamp: the part of a second, in units of 2^-64 s")
 
 #define control_FIELDS(F, N, R, E, P, X) \
-  F(lw_control, object, LW_ROW, 0, LW_T_OBJECT, "its data container") \
-  F(lw_control, display, LW_ROW, 0, LW_T_OBJECT, "the object that draws it, or LW_NONE") \
-  F(lw_control, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE") \
+  P(lw_control, object, 0, "its data container") \
+  P(lw_control, display, 0, "the object that draws it, or LW_NONE") \
+  P(lw_control, type, 0, "its type, or LW_NONE") \
   X(lw_control, pane_terminal, "pane_terminal", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "its place on the connector pane, or LW_NONE") \
   F(lw_control, indicator, LW_U8, 0, LW_NO_TABLE, "1 for an indicator") \
-  E(lw_control, range, LW_U8, 0, LW_NO_TABLE, lw_range, "lw_range: which of minimum and maximum it has") \
+  E(lw_control, range, LW_U8, 0, LW_NO_TABLE, "lw_range: which of minimum and maximum it has") \
   F(lw_control, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
-  R(lw_control, items, LW_T_DERIVED_TEXT, "the items of an enum or ring") \
-  F(lw_control, diagram_terminal, LW_ROW, 0, LW_T_NODE, "the node that stands for it on the diagram, or LW_NONE") \
+  R(lw_control, items, "the items of an enum or ring") \
+  P(lw_control, diagram_terminal, 0, "the node that stands for it on the diagram, or LW_NONE") \
   F(lw_control, minimum, LW_F64, 0, LW_NO_TABLE, "numeric range") \
   F(lw_control, maximum, LW_F64, 0, LW_NO_TABLE, "numeric range") \
-  F(lw_control, label, LW_ROW, 0, LW_T_LABEL, "its label: the label of `display` whose partRole is 16, else that of a child of `object`; LW_NONE when none") \
+  P(lw_control, label, 0, "its label: the label of `display` whose partRole is 16, else that of a child of `object`; LW_NONE when none") \
   F(lw_control, reserved2, LW_U32, 0, LW_NO_TABLE, "zero")
 
 #define draw_FIELDS(F, N, R, E, P, X) \
-  F(lw_draw, object, LW_ROW, 0, LW_T_OBJECT, "the object drawn") \
-  E(lw_draw, flags, LW_U32, 0, LW_NO_TABLE, lw_draw_flags, "lw_draw_flags") \
-  E(lw_draw, part, LW_U32, 0, LW_NO_TABLE, lw_draw_part, "lw_draw_part") \
+  P(lw_draw, object, 0, "the object drawn") \
+  E(lw_draw, flags, LW_U32, 0, LW_NO_TABLE, "lw_draw_flags") \
+  E(lw_draw, part, LW_U32, 0, LW_NO_TABLE, "lw_draw_part") \
   N(lw_draw, rect[0], "left", LW_I32, 0, LW_NO_TABLE, "left edge of what is drawn: the object's bounds, except where the flags say the row draws something else of the object") \
   N(lw_draw, rect[1], "top", LW_I32, 0, LW_NO_TABLE, "top edge of what is drawn") \
   N(lw_draw, rect[2], "right", LW_I32, 0, LW_NO_TABLE, "right edge of what is drawn") \
   N(lw_draw, rect[3], "bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge of what is drawn") \
-  F(lw_draw, wire, LW_ROW, 0, LW_T_WIRE, "for a wire-terminal square: the wire whose colour it takes; else LW_NONE") \
+  P(lw_draw, wire, 0, "for a wire-terminal square: the wire whose colour it takes; else LW_NONE") \
   X(lw_draw, glyph, "glyph", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "for a glyph: the code of the picture drawn, as lw_terminal.glyph; else LW_NONE") \
-  F(lw_draw, target, LW_ROW, 0, LW_T_OBJECT, "for an arrow: the object it points at; else LW_NONE") \
+  P(lw_draw, target, 0, "for an arrow: the object it points at; else LW_NONE") \
   N(lw_draw, target_rect[0], "target_left", LW_I32, 0, LW_NO_TABLE, "for an arrow: left edge of what it points at") \
   N(lw_draw, target_rect[1], "target_top", LW_I32, 0, LW_NO_TABLE, "for an arrow: top edge of what it points at") \
   N(lw_draw, target_rect[2], "target_right", LW_I32, 0, LW_NO_TABLE, "for an arrow: right edge of what it points at") \
   N(lw_draw, target_rect[3], "target_bottom", LW_I32, 0, LW_NO_TABLE, "for an arrow: bottom edge of what it points at")
 
 #define link_name_FIELDS(F, N, R, E, P, X) \
-  F(lw_link_name, link, LW_ROW, 1, LW_T_LINK, "the link") \
-  R(lw_link_name, texts, LW_T_TEXT, "the name, outermost first; none when the link has no name")
+  P(lw_link_name, link, 1, "the link") \
+  R(lw_link_name, texts, "the name, outermost first; none when the link has no name")
 
 #define link_path_FIELDS(F, N, R, E, P, X) \
-  F(lw_link_path, link, LW_ROW, 0, LW_T_LINK, "the link") \
-  F(lw_link_path, part, LW_ROW, 0, LW_T_LINK_PART, "the part that holds the path") \
-  E(lw_link_path, base, LW_U32, 0, LW_NO_TABLE, lw_path_base, "lw_path_base") \
-  R(lw_link_path, parts, LW_T_DERIVED_TEXT, "its components, outermost first") \
+  P(lw_link_path, link, 0, "the link") \
+  P(lw_link_path, part, 0, "the part that holds the path") \
+  E(lw_link_path, base, LW_U32, 0, LW_NO_TABLE, "lw_path_base") \
+  R(lw_link_path, parts, "its components, outermost first") \
   F(lw_link_path, in_vi_lib, LW_U32, 0, LW_NO_TABLE, "1 when it lies under LabVIEW's own library folder")
 
 #define type_view_FIELDS(F, N, R, E, P, X) \
-  F(lw_type_view, resolved, LW_ROW, 0, LW_T_TYPE, "this type with every type definition around it removed; its own row when it is none") \
-  F(lw_type_view, element, LW_ROW, 0, LW_T_TYPE, "for an array (after resolved): its element; else LW_NONE") \
-  R(lw_type_view, members, LW_T_TYPE_MEMBER, "for a cluster or a connector pane (after resolved): its members or parameters, in order") \
-  E(lw_type_view, flags, LW_U32, 0, LW_NO_TABLE, lw_type_view_flags, "lw_type_view_flags") \
-  F(lw_type_view, pool, LW_ROW, 0, LW_T_TYPE_POOL, "the pool that holds the type, or LW_NONE: a type index i of that pool, less than its types_count, is row types_first + i of LW_T_TYPE")
+  P(lw_type_view, resolved, 0, "this type with every type definition around it removed; its own row when it is none") \
+  P(lw_type_view, element, 0, "for an array (after resolved): its element; else LW_NONE") \
+  R(lw_type_view, members, "for a cluster or a connector pane (after resolved): its members or parameters, in order") \
+  E(lw_type_view, flags, LW_U32, 0, LW_NO_TABLE, "lw_type_view_flags") \
+  P(lw_type_view, pool, 0, "the pool that holds the type, or LW_NONE: a type index i of that pool, less than its types_count, is row types_first + i of LW_T_TYPE")
 
 #define type_member_FIELDS(F, N, R, E, P, X) \
-  F(lw_type_member, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE when the index the file holds names no type")
+  P(lw_type_member, type, 0, "its type, or LW_NONE when the index the file holds names no type")
 
 #define pane_slot_FIELDS(F, N, R, E, P, X) \
-  F(lw_pane_slot, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE when the slot is unused") \
-  F(lw_pane_slot, control, LW_ROW, 0, LW_T_CONTROL, "the control wired to it, or LW_NONE")
+  P(lw_pane_slot, type, 0, "its type, or LW_NONE when the slot is unused") \
+  P(lw_pane_slot, control, 0, "the control wired to it, or LW_NONE")
 
 #define summary_FIELDS(F, N, R, E, P, X) \
   F(lw_summary, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the file's name as it records it, platform code page; empty for a library (LVAR)") \
   F(lw_summary, title, LW_TEXT, 0, LW_T_UTF8_TEXT, "its window title, platform code page; empty when it has none, and for a library") \
-  F(lw_summary, version, LW_ROW, 0, LW_T_VERSION, "the LabVIEW that saved it, or LW_NONE") \
+  P(lw_summary, version, 0, "the LabVIEW that saved it, or LW_NONE") \
   F(lw_summary, major, LW_U16, 0, LW_NO_TABLE, "that version in numbers") \
   F(lw_summary, minor, LW_U8, 0, LW_NO_TABLE, "that version in numbers") \
   F(lw_summary, patch, LW_U8, 0, LW_NO_TABLE, "that version in numbers") \
-  R(lw_summary, libraries, LW_T_DERIVED_TEXT, "the libraries that own it, outermost first") \
-  F(lw_summary, diagram, LW_ROW, 0, LW_T_OBJECT, "the root of its main block diagram, or LW_NONE") \
-  F(lw_summary, panel, LW_ROW, 0, LW_T_OBJECT, "the root of its main front panel, or LW_NONE") \
-  E(lw_summary, text_encoding, LW_U32, 0, LW_NO_TABLE, lw_text_encoding, "lw_text_encoding: the code page its texts are taken to be in") \
-  E(lw_summary, text_encoding_basis, LW_U32, 0, LW_NO_TABLE, lw_text_encoding_basis, "lw_text_encoding_basis: why")
+  R(lw_summary, libraries, "the libraries that own it, outermost first") \
+  P(lw_summary, diagram, 0, "the root of its main block diagram, or LW_NONE") \
+  P(lw_summary, panel, 0, "the root of its main front panel, or LW_NONE") \
+  E(lw_summary, text_encoding, LW_U32, 0, LW_NO_TABLE, "lw_text_encoding: the code page its texts are taken to be in") \
+  E(lw_summary, text_encoding_basis, LW_U32, 0, LW_NO_TABLE, "lw_text_encoding_basis: why")
 
 #define utf8_text_FIELDS(F, N, R, E, P, X) \
   F(lw_utf8_text, source, LW_SPAN, 1, LW_NO_TABLE, "the text as the file holds it") \
   F(lw_utf8_text, utf8, LW_TEXT, 0, LW_NO_TABLE, "the same in UTF-8")
 
 #define coverage_FIELDS(F, N, R, E, P, X) \
-  F(lw_coverage, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  P(lw_coverage, section, 0, "the section") \
   F(lw_coverage, bytes, LW_U32, 0, LW_NO_TABLE, "the length of its body, inflated") \
   F(lw_coverage, undecoded, LW_U32, 0, LW_NO_TABLE, "how many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER. For a section that holds a file, the sum of the inner document's rows, at most `bytes`")
 
 #define object_text_FIELDS(F, N, R, E, P, X) \
-  F(lw_object_text, object, LW_ROW, 0, LW_T_OBJECT, "the object the text belongs to, after the rules that hand a text to the object it describes") \
-  E(lw_object_text, kind, LW_U32, 0, LW_NO_TABLE, lw_object_text_kind, "lw_object_text_kind") \
+  P(lw_object_text, object, 0, "the object the text belongs to, after the rules that hand a text to the object it describes") \
+  E(lw_object_text, kind, LW_U32, 0, LW_NO_TABLE, "lw_object_text_kind") \
   F(lw_object_text, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page")
 
 #define label_FIELDS(F, N, R, E, P, X) \
-  F(lw_label, object, LW_ROW, 0, LW_T_OBJECT, "the label") \
-  F(lw_label, owner, LW_ROW, 0, LW_T_OBJECT, "the object it labels, or LW_NONE") \
-  E(lw_label, flags, LW_U32, 0, LW_NO_TABLE, lw_label_flags, "lw_label_flags") \
-  F(lw_label, font, LW_ROW, 0, LW_T_FONT, "the font of its first run, or LW_NONE") \
-  R(lw_label, runs, LW_T_TEXT_RUN, "its font runs")
+  P(lw_label, object, 0, "the label") \
+  P(lw_label, owner, 0, "the object it labels, or LW_NONE") \
+  E(lw_label, flags, LW_U32, 0, LW_NO_TABLE, "lw_label_flags") \
+  P(lw_label, font, 0, "the font of its first run, or LW_NONE") \
+  R(lw_label, runs, "its font runs")
 
 #define text_run_FIELDS(F, N, R, E, P, X) \
   F(lw_text_run, start, LW_U32, 0, LW_NO_TABLE, "the character the run begins at") \
-  F(lw_text_run, font, LW_ROW, 0, LW_T_FONT, "its font, or LW_NONE when the run names a font the table lacks")
+  P(lw_text_run, font, 0, "its font, or LW_NONE when the run names a font the table lacks")
 
 #define named_code_FIELDS(F, N, R, E, P, X) \
   F(lw_named_code, code, LW_U32, 1, LW_NO_TABLE, "the code") \
-  E(lw_named_code, standing, LW_U32, 0, LW_NO_TABLE, lw_standing, "lw_standing") \
+  X(lw_named_code, standing, "standing", LW_U32, 0, LW_NO_TABLE, VALUES(lw_standing), 0, NULL, NO_CASES, "lw_standing") \
   F(lw_named_code, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
 
 #define primitive_FIELDS(F, N, R, E, P, X) \
   F(lw_primitive, id, LW_U32, 1, LW_NO_TABLE, "the primResID attribute") \
-  E(lw_primitive, standing, LW_U32, 0, LW_NO_TABLE, lw_standing, "lw_standing") \
+  X(lw_primitive, standing, "standing", LW_U32, 0, LW_NO_TABLE, VALUES(lw_standing), 0, NULL, NO_CASES, "lw_standing") \
   F(lw_primitive, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool") \
-  E(lw_primitive, basis, LW_U32, 0, LW_NO_TABLE, lw_name_basis, "lw_name_basis: how the name is known")
+  E(lw_primitive, basis, LW_U32, 0, LW_NO_TABLE, "lw_name_basis: how the name is known")
 
 #define primitive_terminal_FIELDS(F, N, R, E, P, X) \
   X(lw_primitive_terminal, id, "id", LW_U32, 0, LW_NO_TABLE, NULL, 0, "by_class", CASES(primitive_terminal_id_cases), "a key of LW_T_PRIMITIVE, or a diagram class code when by_class is 1") \
@@ -493,33 +541,33 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define class_FIELDS(F, N, R, E, P, X)                                                                 \
   F(lw_class, code, LW_U16, 1, LW_NO_TABLE, "the class code")                                \
-  E(lw_class, heap, LW_U16, 2, LW_NO_TABLE, lw_heap_kind, "lw_heap_kind")                                  \
-  E(lw_class, role, LW_U16, 0, LW_NO_TABLE, lw_class_role, "lw_class_role")                                 \
-  E(lw_class, standing, LW_U16, 0, LW_NO_TABLE, lw_standing, "lw_standing")                               \
+  X(lw_class, heap, "heap", LW_U16, 2, LW_NO_TABLE, VALUES(lw_heap_kind), 0, NULL, NO_CASES, "lw_heap_kind")                                  \
+  X(lw_class, role, "role", LW_U16, 0, LW_NO_TABLE, VALUES(lw_class_role), 0, NULL, NO_CASES, "lw_class_role")                                 \
+  E(lw_class, standing, LW_U16, 0, LW_NO_TABLE, "lw_standing")                               \
   F(lw_class, name, LW_TEXT, 0, LW_NO_TABLE, "as a person reads it") \
   F(lw_class, key, LW_TEXT, 0, LW_NO_TABLE, "as a program names it, lower case with underscores, unique within the heap and unchanged between versions of the library")
 
 #define attribute_FIELDS(F, N, R, E, P, X)                                                             \
   F(lw_attribute, id, LW_U16, 1, LW_NO_TABLE, "the record id")                               \
-  E(lw_attribute, space, LW_U16, 2, LW_NO_TABLE, lw_id_space, "lw_id_space")                              \
-  E(lw_attribute, value, LW_U16, 0, LW_NO_TABLE, lw_value_kind, "lw_value_kind")                            \
-  E(lw_attribute, standing, LW_U16, 0, LW_NO_TABLE, lw_standing, "lw_standing")                           \
+  E(lw_attribute, space, LW_U16, 2, LW_NO_TABLE, "lw_id_space")                              \
+  E(lw_attribute, value, LW_U16, 0, LW_NO_TABLE, "lw_value_kind")                            \
+  E(lw_attribute, standing, LW_U16, 0, LW_NO_TABLE, "lw_standing")                           \
   F(lw_attribute, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
 
 #define type_code_FIELDS(F, N, R, E, P, X)                                                             \
   F(lw_type_code, code, LW_U8, 1, LW_NO_TABLE, "the type code")                              \
-  E(lw_type_code, shape, LW_U8, 0, LW_NO_TABLE, lw_type_shape, "lw_type_shape")                             \
-  E(lw_type_code, standing, LW_U16, 0, LW_NO_TABLE, lw_standing, "lw_standing")                           \
-  E(lw_type_code, family, LW_U32, 0, LW_NO_TABLE, lw_type_family, "lw_type_family")                       \
+  E(lw_type_code, shape, LW_U8, 0, LW_NO_TABLE, "lw_type_shape")                             \
+  E(lw_type_code, standing, LW_U16, 0, LW_NO_TABLE, "lw_standing")                           \
+  E(lw_type_code, family, LW_U32, 0, LW_NO_TABLE, "lw_type_family")                       \
   F(lw_type_code, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
 
 #define link_kind_FIELDS(F, N, R, E, P, X)                                                             \
   F(lw_link_kind, kind, LW_FOURCC, 1, LW_NO_TABLE, "the link kind")                          \
-  E(lw_link_kind, standing, LW_U32, 0, LW_NO_TABLE, lw_standing, "lw_standing")                           \
+  X(lw_link_kind, standing, "standing", LW_U32, 0, LW_NO_TABLE, VALUES(lw_standing), 0, NULL, NO_CASES, "lw_standing")                           \
   F(lw_link_kind, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
 
 #define rule_info_FIELDS(F, N, R, E, P, X)                                                             \
-  E(lw_rule_info, rule, LW_U16, 1, LW_NO_TABLE, lw_rule, "lw_rule")                                   \
+  E(lw_rule_info, rule, LW_U16, 1, LW_NO_TABLE, "lw_rule")                                   \
   X(lw_rule_info, table, "table", LW_TABLE_ID, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "the table whose rows it applies to")       \
   F(lw_rule_info, reserved, LW_U32, 0, LW_NO_TABLE, "zero")                                  \
   F(lw_rule_info, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")                                 \
@@ -533,21 +581,21 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_enum_value, is_flag, LW_U32, 0, LW_NO_TABLE, "1 when the enumeration's values are bits to be combined")
 
 #define text_block_FIELDS(F, N, R, E, P, X) \
-  F(lw_text_block, section, LW_ROW, 0, LW_T_SECTION, "the section") \
-  E(lw_text_block, form, LW_U32, 0, LW_NO_TABLE, lw_text_form, "lw_text_form") \
+  P(lw_text_block, section, 0, "the section") \
+  E(lw_text_block, form, LW_U32, 0, LW_NO_TABLE, "lw_text_form") \
   X(lw_text_block, value, "value", LW_U32, 0, LW_NO_TABLE, NULL, 0, "form", CASES(text_block_value_cases), "by form") \
   F(lw_text_block, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "by form") \
-  R(lw_text_block, texts, LW_T_TEXT, "by form") \
-  R(lw_text_block, words, LW_T_WORD, "by form") \
+  R(lw_text_block, texts, "by form") \
+  R(lw_text_block, words, "by form") \
   F(lw_text_block, slack, LW_U32, 0, LW_NO_TABLE, "zero bytes after the text") \
   F(lw_text_block, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows")
 
 #define number_block_FIELDS(F, N, R, E, P, X) \
-  F(lw_number_block, section, LW_ROW, 0, LW_T_SECTION, "the section") \
-  E(lw_number_block, form, LW_U32, 0, LW_NO_TABLE, lw_number_form, "lw_number_form") \
+  P(lw_number_block, section, 0, "the section") \
+  E(lw_number_block, form, LW_U32, 0, LW_NO_TABLE, "lw_number_form") \
   X(lw_number_block, value, "value", LW_U32, 0, LW_NO_TABLE, NULL, 0, "form", CASES(number_block_value_cases), "by form") \
-  R(lw_number_block, words, LW_T_WORD, "the numbers") \
-  R(lw_number_block, records, LW_T_NUMBER_RECORD, "by form") \
+  R(lw_number_block, words, "the numbers") \
+  R(lw_number_block, records, "by form") \
   F(lw_number_block, rest, LW_UNDECODED, 0, LW_NO_TABLE, "by form")
 
 #define number_record_FIELDS(F, N, R, E, P, X) \
@@ -556,8 +604,8 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_number_record, byte, LW_U32, 0, LW_NO_TABLE, "by form: the byte after the two words, role not known, or the lead, lw_number_scope")
 
 #define digest_FIELDS(F, N, R, E, P, X) \
-  F(lw_digest, section, LW_ROW, 0, LW_T_SECTION, "the section") \
-  E(lw_digest, form, LW_U32, 0, LW_NO_TABLE, lw_digest_form, "lw_digest_form") \
+  P(lw_digest, section, 0, "the section") \
+  E(lw_digest, form, LW_U32, 0, LW_NO_TABLE, "lw_digest_form") \
   F(lw_digest, version, LW_U32, 0, LW_NO_TABLE, "the version word") \
   F(lw_digest, digest, LW_CLASSED, 0, LW_NO_TABLE, "the first 16-byte digest, whose input is not known") \
   F(lw_digest, second, LW_CLASSED, 0, LW_NO_TABLE, "the second 16-byte digest; empty when the section holds one") \
@@ -565,7 +613,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_digest, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows the third digest")
 
 #define version_FIELDS(F, N, R, E, P, X) \
-  F(lw_version, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  P(lw_version, section, 0, "the section") \
   F(lw_version, version, LW_U32, 0, LW_NO_TABLE, "the version word") \
   F(lw_version, region, LW_U16, 0, LW_NO_TABLE, "the region code") \
   F(lw_version, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
@@ -574,31 +622,31 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_version, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows")
 
 #define save_record_FIELDS(F, N, R, E, P, X) \
-  F(lw_save_record, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  P(lw_save_record, section, 0, "the section") \
   F(lw_save_record, version, LW_U32, 0, LW_NO_TABLE, "the saving version") \
-  E(lw_save_record, status_flags, LW_U32, 0, LW_NO_TABLE, lw_save_status, "lw_save_status") \
-  E(lw_save_record, option_flags, LW_U32, 0, LW_NO_TABLE, lw_vi_options, "lw_vi_options") \
+  E(lw_save_record, status_flags, LW_U32, 0, LW_NO_TABLE, "lw_save_status") \
+  E(lw_save_record, option_flags, LW_U32, 0, LW_NO_TABLE, "lw_vi_options") \
   F(lw_save_record, flags12, LW_U32, 0, LW_NO_TABLE, "further option bits") \
-  E(lw_save_record, state_flags, LW_U32, 0, LW_NO_TABLE, lw_vi_state, "lw_vi_state, and bits whose meaning is not known") \
+  E(lw_save_record, state_flags, LW_U32, 0, LW_NO_TABLE, "lw_vi_state, and bits whose meaning is not known") \
   F(lw_save_record, unknown28, LW_U32, 0, LW_NO_TABLE, "role not known") \
-  X(lw_save_record, execution_system, "execution_system", LW_I32, 0, LW_NO_TABLE, VALUES(lw_vi_system), LW_FIELD_OPEN, NULL, NO_CASES, "lw_vi_system: the execution system") \
+  E(lw_save_record, execution_system, LW_I32, 0, LW_NO_TABLE, "lw_vi_system: the execution system") \
   F(lw_save_record, front_panel_grid, LW_U32, 0, LW_NO_TABLE, "grid size") \
   F(lw_save_record, block_diagram_grid, LW_U32, 0, LW_NO_TABLE, "grid size") \
   F(lw_save_record, unknown16, LW_U16, 0, LW_NO_TABLE, "role not known") \
-  E(lw_save_record, window_flags, LW_U16, 0, LW_NO_TABLE, lw_vi_window, "lw_vi_window, and bits whose meaning is not known") \
-  E(lw_save_record, hidden_buttons, LW_U16, 0, LW_NO_TABLE, lw_vi_buttons, "lw_vi_buttons: the toolbar buttons hidden, and bits whose meaning is not known") \
-  E(lw_save_record, front_panel_flags, LW_U16, 0, LW_NO_TABLE, lw_vi_panel, "lw_vi_panel, and bits whose meaning is not known") \
-  X(lw_save_record, priority, "priority", LW_U16, 0, LW_NO_TABLE, VALUES(lw_vi_priority), LW_FIELD_OPEN, NULL, NO_CASES, "lw_vi_priority: the execution priority") \
-  X(lw_save_record, vi_type, "vi_type", LW_U16, 0, LW_NO_TABLE, VALUES(lw_vi_kind), LW_FIELD_OPEN, NULL, NO_CASES, "lw_vi_kind: the kind of VI") \
+  E(lw_save_record, window_flags, LW_U16, 0, LW_NO_TABLE, "lw_vi_window, and bits whose meaning is not known") \
+  E(lw_save_record, hidden_buttons, LW_U16, 0, LW_NO_TABLE, "lw_vi_buttons: the toolbar buttons hidden, and bits whose meaning is not known") \
+  E(lw_save_record, front_panel_flags, LW_U16, 0, LW_NO_TABLE, "lw_vi_panel, and bits whose meaning is not known") \
+  E(lw_save_record, priority, LW_U16, 0, LW_NO_TABLE, "lw_vi_priority: the execution priority") \
+  E(lw_save_record, vi_type, LW_U16, 0, LW_NO_TABLE, "lw_vi_kind: the kind of VI") \
   F(lw_save_record, region, LW_U16, 0, LW_NO_TABLE, "the region code of the saving LabVIEW, as the version section of id 4 gives it") \
-  X(lw_save_record, control_style, "control_style", LW_U16, 0, LW_NO_TABLE, VALUES(lw_vi_style), LW_FIELD_OPEN, NULL, NO_CASES, "lw_vi_style: the style of new controls") \
+  E(lw_save_record, control_style, LW_U16, 0, LW_NO_TABLE, "lw_vi_style: the style of new controls") \
   F(lw_save_record, unknown40, LW_U32, 0, LW_NO_TABLE, "role not known: zero or four characters") \
   F(lw_save_record, unknown44, LW_U32, 0, LW_NO_TABLE, "the same word again") \
   F(lw_save_record, unknown48, LW_U32, 0, LW_NO_TABLE, "role not known") \
   F(lw_save_record, unknown52, LW_SPAN, 0, LW_NO_TABLE, "16 bytes, role not known: a version-4 GUID or zeros in all but the records law save_record_guids counts as other") \
   F(lw_save_record, unknown80, LW_SPAN, 0, LW_NO_TABLE, "16 bytes like unknown52") \
   F(lw_save_record, digest96, LW_CLASSED, 0, LW_NO_TABLE, "the 16-byte digest at offset 96, whose input is not known; empty when the record ends there") \
-  E(lw_save_record, tail_form, LW_U32, 0, LW_NO_TABLE, lw_save_tail, "lw_save_tail") \
+  E(lw_save_record, tail_form, LW_U32, 0, LW_NO_TABLE, "lw_save_tail") \
   F(lw_save_record, unknown112, LW_U32, 0, LW_NO_TABLE, "the word at offset 112, role not known") \
   F(lw_save_record, unknown116, LW_U32, 0, LW_NO_TABLE, "the word at offset 116, role not known") \
   F(lw_save_record, unknown136, LW_U32, 0, LW_NO_TABLE, "the byte or word at offset 136, role not known") \
@@ -608,7 +656,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_save_record, tail, LW_UNDECODED, 0, LW_NO_TABLE, "what follows that digest, when it takes none of the tail forms")
 
 #define history_FIELDS(F, N, R, E, P, X) \
-  F(lw_history, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  P(lw_history, section, 0, "the section") \
   F(lw_history, format_version, LW_U32, 0, LW_NO_TABLE, "the format") \
   F(lw_history, flags, LW_U32, 0, LW_NO_TABLE, "history bits") \
   F(lw_history, revision, LW_U32, 0, LW_NO_TABLE, "revision number") \
@@ -623,12 +671,12 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_history, unknown36, LW_U32, 0, LW_NO_TABLE, "role not known")
 
 #define font_table_FIELDS(F, N, R, E, P, X) \
-  F(lw_font_table, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  P(lw_font_table, section, 0, "the section") \
   F(lw_font_table, version, LW_U16, 0, LW_NO_TABLE, "the format") \
   F(lw_font_table, platform, LW_U16, 0, LW_NO_TABLE, "the saving platform") \
   F(lw_font_table, predefined_slots, LW_U16, 0, LW_NO_TABLE, "leading predefined slots") \
   F(lw_font_table, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
-  R(lw_font_table, fonts, LW_T_FONT, "its fonts") \
+  R(lw_font_table, fonts, "its fonts") \
   F(lw_font_table, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows the names")
 
 #define font_FIELDS(F, N, R, E, P, X) \
@@ -643,26 +691,26 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_font, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page")
 
 #define type_ref_FIELDS(F, N, R, E, P, X) \
-  F(lw_type_ref, section, LW_ROW, 0, LW_T_SECTION, "the section") \
-  E(lw_type_ref, form, LW_U32, 0, LW_NO_TABLE, lw_type_ref_form, "lw_type_ref_form") \
+  P(lw_type_ref, section, 0, "the section") \
+  E(lw_type_ref, form, LW_U32, 0, LW_NO_TABLE, "lw_type_ref_form") \
   F(lw_type_ref, index, LW_U32, 0, LW_NO_TABLE, "1-based top-level position") \
-  F(lw_type_ref, pool, LW_ROW, 0, LW_T_TYPE_POOL, "its own pool") \
+  P(lw_type_ref, pool, 0, "its own pool") \
   F(lw_type_ref, rest, LW_UNDECODED, 0, LW_NO_TABLE, "by form")
 
 #define icon_FIELDS(F, N, R, E, P, X) \
-  F(lw_icon, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  P(lw_icon, section, 0, "the section") \
   F(lw_icon, bits, LW_U32, 0, LW_NO_TABLE, "bits per pixel") \
   F(lw_icon, pixels, LW_SPAN, 0, LW_NO_TABLE, "32 by 32 palette indices")
 
 #define image_FIELDS(F, N, R, E, P, X) \
-  F(lw_image, section, LW_ROW, 0, LW_T_SECTION, "the section") \
-  E(lw_image, form, LW_U32, 0, LW_NO_TABLE, lw_image_form, "lw_image_form") \
+  P(lw_image, section, 0, "the section") \
+  E(lw_image, form, LW_U32, 0, LW_NO_TABLE, "lw_image_form") \
   F(lw_image, width, LW_U16, 0, LW_NO_TABLE, "width") \
   F(lw_image, height, LW_U16, 0, LW_NO_TABLE, "height") \
   F(lw_image, depth, LW_U16, 0, LW_NO_TABLE, "bits per pixel") \
   F(lw_image, unknown16, LW_U16, 0, LW_NO_TABLE, "the half-word at offset 16, role not known") \
   F(lw_image, pixel_bytes, LW_I32, 0, LW_NO_TABLE, "raster size") \
-  F(lw_image, picture, LW_ROW, 0, LW_T_PICTURE, "its PNG") \
+  P(lw_image, picture, 0, "its PNG") \
   F(lw_image, length12, LW_U32, 0, LW_NO_TABLE, "the number of bytes after offset 16") \
   F(lw_image, length18, LW_U32, 0, LW_NO_TABLE, "the number of bytes after offset 22") \
   F(lw_image, unknown40, LW_U32, 0, LW_NO_TABLE, "the word at offset 40, role not known") \
@@ -673,8 +721,8 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_image, trailer, LW_UNDECODED, 0, LW_NO_TABLE, "what follows")
 
 #define picture_FIELDS(F, N, R, E, P, X) \
-  F(lw_picture, section, LW_ROW, 0, LW_T_SECTION, "the section") \
-  E(lw_picture, form, LW_U32, 0, LW_NO_TABLE, lw_picture_form, "lw_picture_form") \
+  P(lw_picture, section, 0, "the section") \
+  E(lw_picture, form, LW_U32, 0, LW_NO_TABLE, "lw_picture_form") \
   F(lw_picture, width, LW_U32, 0, LW_NO_TABLE, "width") \
   F(lw_picture, height, LW_U32, 0, LW_NO_TABLE, "height") \
   F(lw_picture, ticks_per_second, LW_U32, 0, LW_NO_TABLE, "MNG") \
@@ -688,7 +736,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_picture, filter, LW_U16, 0, LW_NO_TABLE, "PNG") \
   F(lw_picture, interlace, LW_U16, 0, LW_NO_TABLE, "PNG") \
   F(lw_picture, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
-  R(lw_picture, chunks, LW_T_PICTURE_CHUNK, "its chunks") \
+  R(lw_picture, chunks, "its chunks") \
   F(lw_picture, rest, LW_UNDECODED, 0, LW_NO_TABLE, "after the end chunk")
 
 #define picture_chunk_FIELDS(F, N, R, E, P, X) \
@@ -696,8 +744,8 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_picture_chunk, data, LW_SPAN, 0, LW_NO_TABLE, "chunk data")
 
 #define code_FIELDS(F, N, R, E, P, X) \
-  F(lw_code, section, LW_ROW, 0, LW_T_SECTION, "the section") \
-  E(lw_code, form, LW_U32, 0, LW_NO_TABLE, lw_code_form, "lw_code_form") \
+  P(lw_code, section, 0, "the section") \
+  E(lw_code, form, LW_U32, 0, LW_NO_TABLE, "lw_code_form") \
   F(lw_code, architecture, LW_FOURCC, 0, LW_NO_TABLE, "the target") \
   F(lw_code, unknown0, LW_U32, 0, LW_NO_TABLE, "the word at offset 0, role not known; in the regions form an offset in a region") \
   F(lw_code, table_at, LW_U32, 0, LW_NO_TABLE, "the word at offset 8; in the regions and lists forms where the fixup table begins") \
@@ -709,9 +757,9 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_code, trailer_unknown4, LW_U32, 0, LW_NO_TABLE, "regions and lists forms: the word after CODE, role not known") \
   F(lw_code, trailer_fill, LW_U32, 0, LW_NO_TABLE, "lists form: zero bytes between trailer_unknown4 and the trailer's offset, a multiple of four") \
   F(lw_code, counted, LW_U32, 0, LW_NO_TABLE, "lists form: 1 when the trailer ends with a count of texts, 0 when it ends with the trailer's offset") \
-  R(lw_code, regions, LW_T_CODE_REGION, "its regions") \
-  R(lw_code, imports, LW_T_CODE_IMPORT, "the imports of its fixup table") \
-  R(lw_code, texts, LW_T_TEXT, "the trailer's texts, role not known") \
+  R(lw_code, regions, "its regions") \
+  R(lw_code, imports, "the imports of its fixup table") \
+  R(lw_code, texts, "the trailer's texts, role not known") \
   F(lw_code, entries, LW_SPAN, 0, LW_NO_TABLE, "lists form: the list at table_at, eight bytes an entry: an offset word into the region and two half-words, role not known; the entry whose offset word is 1 closes it and is the last") \
   F(lw_code, pages, LW_SPAN, 0, LW_NO_TABLE, "lists form: a half-word count of 64 KiB pages, then for each page a half-word count and that many half-word offsets in it, each the place of an address word in the region whose value is an offset into the region") \
   F(lw_code, image, LW_UNDECODED, 0, LW_NO_TABLE, "image form: after the header")
@@ -719,12 +767,12 @@ static const lw_case primitive_terminal_id_cases[] = {
 #define code_region_FIELDS(F, N, R, E, P, X) \
   F(lw_code_region, offset, LW_U32, 0, LW_NO_TABLE, "where it begins in the section") \
   F(lw_code_region, bytes, LW_CLASSED, 0, LW_NO_TABLE, "machine code and data for the section's architecture") \
-  R(lw_code_region, fixups, LW_T_CODE_FIXUP, "the fixups listed after its offset, whose addends added to it do not pass the fixup table")
+  R(lw_code_region, fixups, "the fixups listed after its offset, whose addends added to it do not pass the fixup table")
 
 #define code_import_FIELDS(F, N, R, E, P, X) \
   F(lw_code_import, id, LW_U16, 0, LW_NO_TABLE, "the first half-word, role not known") \
   F(lw_code_import, group, LW_U16, 0, LW_NO_TABLE, "the second half-word, role not known") \
-  R(lw_code_import, fixups, LW_T_CODE_FIXUP, "its fixups")
+  R(lw_code_import, fixups, "its fixups")
 
 #define code_fixup_FIELDS(F, N, R, E, P, X) \
   F(lw_code_fixup, kind, LW_U16, 0, LW_NO_TABLE, "the first half-word, role not known") \
@@ -734,31 +782,31 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 
 #define tag_store_FIELDS(F, N, R, E, P, X) \
-  F(lw_tag_store, section, LW_ROW, 0, LW_T_SECTION, "the section") \
-  E(lw_tag_store, form, LW_U32, 0, LW_NO_TABLE, lw_tag_store_form, "lw_tag_store_form") \
-  E(lw_tag_store, framing, LW_U32, 0, LW_NO_TABLE, lw_tag_value_framing, "lw_tag_value_framing") \
-  R(lw_tag_store, objects, LW_T_WORD, "oid and tag count per object") \
-  R(lw_tag_store, entries, LW_T_TAG_ENTRY, "its tags") \
+  P(lw_tag_store, section, 0, "the section") \
+  E(lw_tag_store, form, LW_U32, 0, LW_NO_TABLE, "lw_tag_store_form") \
+  E(lw_tag_store, framing, LW_U32, 0, LW_NO_TABLE, "lw_tag_value_framing") \
+  R(lw_tag_store, objects, "oid and tag count per object") \
+  R(lw_tag_store, entries, "its tags") \
   F(lw_tag_store, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows")
 
 #define tag_entry_FIELDS(F, N, R, E, P, X) \
   F(lw_tag_entry, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page") \
-  R(lw_tag_entry, variant, LW_T_VARIANT, "the value, one row, when framed") \
+  R(lw_tag_entry, variant, "the value, one row, when framed") \
   F(lw_tag_entry, value, LW_UNDECODED, 0, LW_NO_TABLE, "the framed value, when the library does not frame it")
 
 #define variant_FIELDS(F, N, R, E, P, X) \
-  F(lw_variant, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  P(lw_variant, section, 0, "the section") \
   F(lw_variant, version, LW_U32, 0, LW_NO_TABLE, "the version word, as lw_version.version") \
-  R(lw_variant, pool, LW_T_TYPE_POOL, "its types and top-level list, one row") \
+  R(lw_variant, pool, "its types and top-level list, one row") \
   F(lw_variant, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page: an attribute's name") \
   F(lw_variant, data, LW_SPAN, 0, LW_NO_TABLE, "the value of the top-level type, flattened by it") \
   F(lw_variant, classed, LW_CLASSED, 0, LW_NO_TABLE, "a string with a byte below 0x20 but tab, line feed and carriage return: its bytes after the length word, which data then holds alone") \
-  R(lw_variant, edits, LW_T_ICON_EDIT, "the icon edit that frames the string's bytes, for a value of the tag NI_IconEditor") \
-  R(lw_variant, attributes, LW_T_VARIANT, "its attributes")
+  R(lw_variant, edits, "the icon edit that frames the string's bytes, for a value of the tag NI_IconEditor") \
+  R(lw_variant, attributes, "its attributes")
 
 #define icon_edit_FIELDS(F, N, R, E, P, X) \
   F(lw_icon_edit, version, LW_TEXT, 0, LW_T_UTF8_TEXT, "ASCII: the version before the carriage return") \
-  R(lw_icon_edit, class, LW_T_TEXT, "the parts of the qualified name of its class") \
+  R(lw_icon_edit, class, "the parts of the qualified name of its class") \
   F(lw_icon_edit, class_major, LW_U16, 0, LW_NO_TABLE, "the class version") \
   F(lw_icon_edit, class_minor, LW_U16, 0, LW_NO_TABLE, "the class version") \
   F(lw_icon_edit, class_fix, LW_U16, 0, LW_NO_TABLE, "the class version") \
@@ -766,16 +814,16 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_icon_edit, unknown0, LW_U16, 0, LW_NO_TABLE, "the first half-word of the object's data, role not known") \
   F(lw_icon_edit, unknown2, LW_U16, 0, LW_NO_TABLE, "the second half-word of the object's data, role not known") \
   F(lw_icon_edit, path_type, LW_U32, 0, LW_NO_TABLE, "the path's type half-word") \
-  R(lw_icon_edit, path, LW_T_TEXT, "the path's components") \
+  R(lw_icon_edit, path, "the path's components") \
   F(lw_icon_edit, composite, LW_CLASSED, 0, LW_NO_TABLE, "the picture after the path: LabVIEW picture drawing instructions, not read") \
-  R(lw_icon_edit, layers, LW_T_ICON_LAYER, "its layers, in file order") \
-  R(lw_icon_edit, texts, LW_T_TEXT, "the four texts after the layers, roles not known") \
-  R(lw_icon_edit, words, LW_T_WORD, "the four words after the texts, roles not known") \
+  R(lw_icon_edit, layers, "its layers, in file order") \
+  R(lw_icon_edit, texts, "the four texts after the layers, roles not known") \
+  R(lw_icon_edit, words, "the four words after the texts, roles not known") \
   F(lw_icon_edit, font, LW_TEXT, 0, LW_T_UTF8_TEXT, "the font name") \
-  R(lw_icon_edit, bytes, LW_T_WORD, "the five bytes after the font name, one per row, roles not known")
+  R(lw_icon_edit, bytes, "the five bytes after the font name, one per row, roles not known")
 
 #define icon_layer_FIELDS(F, N, R, E, P, X) \
-  R(lw_icon_layer, class, LW_T_TEXT, "the parts of the qualified name of its class") \
+  R(lw_icon_layer, class, "the parts of the qualified name of its class") \
   F(lw_icon_layer, class_major, LW_U16, 0, LW_NO_TABLE, "the class version") \
   F(lw_icon_layer, class_minor, LW_U16, 0, LW_NO_TABLE, "the class version") \
   F(lw_icon_layer, class_fix, LW_U16, 0, LW_NO_TABLE, "the class version") \
@@ -786,7 +834,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_icon_layer, unknown_end0, LW_U8, 0, LW_NO_TABLE, "the first byte after the name, role not known") \
   F(lw_icon_layer, unknown_end1, LW_U8, 0, LW_NO_TABLE, "the second byte after the name, role not known") \
   F(lw_icon_layer, unknown_end2, LW_U16, 0, LW_NO_TABLE, "the half-word after those, role not known") \
-  E(lw_icon_layer, form, LW_U32, 0, LW_NO_TABLE, lw_icon_picture_form, "lw_icon_picture_form") \
+  E(lw_icon_layer, form, LW_U32, 0, LW_NO_TABLE, "lw_icon_picture_form") \
   F(lw_icon_layer, top, LW_I16, 0, LW_NO_TABLE, "the rectangle the pixels fill") \
   F(lw_icon_layer, left, LW_I16, 0, LW_NO_TABLE, "the rectangle the pixels fill") \
   F(lw_icon_layer, bottom, LW_I16, 0, LW_NO_TABLE, "the rectangle the pixels fill") \
@@ -800,7 +848,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_icon_layer, picture, LW_CLASSED, 0, LW_NO_TABLE, "LW_ICON_PICTURE_OTHER: the whole picture, not read")
 
 #define print_FIELDS(F, N, R, E, P, X) \
-  F(lw_print, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  P(lw_print, section, 0, "the section") \
   F(lw_print, zero0, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
   F(lw_print, unknown4, LW_U32, 0, LW_NO_TABLE, "role not known: 1, or 0x01000000 in some records") \
   F(lw_print, zero16, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
@@ -827,10 +875,10 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_print, unknown84, LW_U32, 0, LW_NO_TABLE, "role not known") \
   F(lw_print, unknown88, LW_U32, 0, LW_NO_TABLE, "role not known") \
   F(lw_print, unknown108, LW_U32, 0, LW_NO_TABLE, "role not known") \
-  R(lw_print, extra, LW_T_WORD, "words after the record")
+  R(lw_print, extra, "words after the record")
 
 #define metafile_FIELDS(F, N, R, E, P, X) \
-  F(lw_metafile, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  P(lw_metafile, section, 0, "the section") \
   F(lw_metafile, bounds_left, LW_I32, 0, LW_NO_TABLE, "device units") \
   F(lw_metafile, bounds_top, LW_I32, 0, LW_NO_TABLE, "device units") \
   F(lw_metafile, bounds_right, LW_I32, 0, LW_NO_TABLE, "device units") \
@@ -852,19 +900,19 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_metafile, device_width_mm, LW_U32, 0, LW_NO_TABLE, "device width in mm") \
   F(lw_metafile, device_height_mm, LW_U32, 0, LW_NO_TABLE, "device height in mm") \
   F(lw_metafile, header_rest, LW_UNDECODED, 0, LW_NO_TABLE, "rest of the header") \
-  R(lw_metafile, records, LW_T_METAFILE_RECORD, "its records") \
+  R(lw_metafile, records, "its records") \
   F(lw_metafile, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows the end record")
 
 #define metafile_record_FIELDS(F, N, R, E, P, X) \
   F(lw_metafile_record, type, LW_U32, 0, LW_NO_TABLE, "record type") \
   F(lw_metafile_record, parameters, LW_UNDECODED, 0, LW_NO_TABLE, "the parameters not read") \
-  R(lw_metafile_record, words, LW_T_WORD, "the fixed fields of a bitmap record or a public comment record, or all of a record read as words") \
+  R(lw_metafile_record, words, "the fixed fields of a bitmap record or a public comment record, or all of a record read as words") \
   F(lw_metafile_record, bitmap_info, LW_CLASSED, 0, LW_NO_TABLE, "the DIB header and colour table of a bitmap record, not read") \
   F(lw_metafile_record, bits, LW_CLASSED, 0, LW_NO_TABLE, "the DIB pixels of a bitmap record, not read") \
   F(lw_metafile_record, windows_metafile, LW_CLASSED, 0, LW_NO_TABLE, "the Windows metafile of a public comment record, not read")
 
 #define text_record_FIELDS(F, N, R, E, P, X) \
-  F(lw_text_record, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  P(lw_text_record, section, 0, "the section") \
   F(lw_text_record, unknown8, LW_U32, 0, LW_NO_TABLE, "role not known") \
   F(lw_text_record, background, LW_U32, 0, LW_NO_TABLE, "0x00RRGGBB") \
   F(lw_text_record, zero36, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
@@ -885,21 +933,21 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_text_record, unknown60, LW_U32, 0, LW_NO_TABLE, "the word at offset 60, role not known") \
   F(lw_text_record, unknown64, LW_U32, 0, LW_NO_TABLE, "the word at offset 64, role not known") \
   F(lw_text_record, unknown68, LW_U32, 0, LW_NO_TABLE, "the word at offset 68, role not known") \
-  R(lw_text_record, runs, LW_T_TEXT, "its runs")
+  R(lw_text_record, runs, "its runs")
 
 #define c_heap_FIELDS(F, N, R, E, P, X) \
-  F(lw_c_heap, section, LW_ROW, 0, LW_T_SECTION, "the section") \
-  R(lw_c_heap, records, LW_T_RECORD, "the records of the stream") \
+  P(lw_c_heap, section, 0, "the section") \
+  R(lw_c_heap, records, "the records of the stream") \
   F(lw_c_heap, tail, LW_UNDECODED, 0, LW_NO_TABLE, "what follows the last record of the stream that could be framed") \
-  R(lw_c_heap, values, LW_T_WORD, "the values of the table, in order")
+  R(lw_c_heap, values, "the values of the table, in order")
 
 #define directory_FIELDS(F, N, R, E, P, X) \
-  F(lw_directory, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  P(lw_directory, section, 0, "the section") \
   F(lw_directory, unknown0, LW_U32, 0, LW_NO_TABLE, "the word at offset 0, role not known") \
   F(lw_directory, version, LW_U32, 0, LW_NO_TABLE, "the format") \
   F(lw_directory, unknown12, LW_U32, 0, LW_NO_TABLE, "the word at offset 12, role not known") \
   F(lw_directory, unknown16, LW_U32, 0, LW_NO_TABLE, "the word at offset 16, role not known") \
-  R(lw_directory, entries, LW_T_DIRECTORY_ENTRY, "its entries")
+  R(lw_directory, entries, "its entries")
 
 #define directory_entry_FIELDS(F, N, R, E, P, X) \
   F(lw_directory_entry, id, LW_U32, 0, LW_NO_TABLE, "the id of the UCRF section of the member") \
@@ -1007,12 +1055,15 @@ typedef struct lw_schema_enum_value {
   const char *name;
   const char *doc;
   uint32_t value;
-  uint32_t is_flag;
+  uint8_t is_flag;
+  uint8_t size;
+  uint8_t is_signed;
+  uint8_t reserved;
 } lw_schema_enum_value;
 
-#define VALUE(e, c, d) {&#e[0 * sizeof(enum e)], #c, d, (uint32_t)(c), 0},
-#define BIT(e, c, d) {&#e[0 * sizeof(enum e)], #c, d, (uint32_t)(c), 1},
-#define SENTINEL(c, d) {"lw_sentinel", #c, d, (uint32_t)(c), 0},
+#define VALUE(e, c, d) {#e, #c, d, (uint32_t)(c), 0, sizeof(enum e), (enum e)-1 < (enum e)1, 0},
+#define BIT(e, c, d) {#e, #c, d, (uint32_t)(c), 1, sizeof(enum e), (enum e)-1 < (enum e)1, 0},
+#define SENTINEL(c, d) {"lw_sentinel", #c, d, (uint32_t)(c), 0, sizeof(uint32_t), 0, 0},
 
 __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_values[] = {
     VALUE(lw_status, LW_OK, "")

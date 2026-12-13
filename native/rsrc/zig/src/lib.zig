@@ -207,7 +207,7 @@ fn HeaderEnum(comptime name: []const u8) type {
             if (std.mem.eql(u8, d, marker)) break i;
         } else @compileError(name ++ " is not an enumeration of the header");
         var first = at;
-        while (first > 0 and std.mem.startsWith(u8, decls[first - 1], header_prefix) and @TypeOf(@field(c, decls[first - 1])) == c_int) first -= 1;
+        while (first > 0 and std.mem.startsWith(u8, decls[first - 1], header_prefix) and @typeInfo(@TypeOf(@field(c, decls[first - 1]))) == .int) first -= 1;
         const count = at - first;
         var names: [count][:0]const u8 = undefined;
         var values: [count]u32 = undefined;
@@ -216,7 +216,8 @@ fn HeaderEnum(comptime name: []const u8) type {
             _ = std.ascii.lowerString(&lower, d[header_prefix.len..]);
             const final = lower;
             n.* = &final;
-            v.* = @bitCast(@as(c_int, @field(c, d)));
+            const x = @field(c, d);
+            v.* = if (@typeInfo(@TypeOf(x)).int.signedness == .signed) @bitCast(@as(i32, x)) else x;
         }
         const final_names = names;
         const final_values = values;
