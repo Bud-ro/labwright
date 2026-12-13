@@ -1794,7 +1794,9 @@ typedef struct lw_object {
   uint32_t short_text;    /* up to four characters packed in a number, the first in the highest non-zero byte; 0 when none.
                              An object with no label is known by this; lw_short_text unpacks it */
   lw_type_row type;       /* its own, else that of the object it stands for; LW_NONE when none */
-  uint32_t colors[4];     /* background, foreground, content, chrome as 0x00RRGGBB; LW_NONE when absent or transparent */
+  uint32_t colors[4];     /* background, foreground, content, chrome as 0x00RRGGBB; LW_NONE when absent or
+                             transparent. Foreground is the fgColor attribute (0x6f), not the colour of a
+                             label's text, which is lw_text_run.color */
 } lw_object;
 
 typedef struct lw_reference {
@@ -2365,6 +2367,8 @@ typedef struct lw_label {
 typedef struct lw_text_run {
   uint32_t start;           /* the character the run begins at */
   lw_font_row font;         /* LW_NONE when the run names a font the table lacks */
+  uint32_t color;           /* its textColor attribute (0x29): 0x00RRGGBB; a value whose high byte is 0x01 is not
+                               yet decoded; LW_NONE when absent */
 } lw_text_run;
 
 /* What a viewer shows, in the order to paint it, for each diagram and each panel. An object

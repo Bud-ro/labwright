@@ -72,13 +72,13 @@ fn kindOf(id: u8) ?Kind {
 
 const Found = struct { object: u32, kind: Kind, record: u32, text: Span };
 
-const Run = struct { start: u32, font: u32 };
+const Run = struct { start: u32, font: u32, color: u32 };
 
 const RunSpan = struct { first: u32, count: u32 };
 
 const Scope = struct { end: u32, object: u32, closed: bool, id: u16, slots: u32 = 0 };
 
-const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false, first: usize = 0, start: u32 = 0, font: u32 = 0 };
+const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false, first: usize = 0, start: u32 = 0, font: u32 = 0, color: u32 = none };
 
 pub const Out = struct {
     texts: []rows.ObjectText,
@@ -145,7 +145,7 @@ const Walk = struct {
     fn close(w: *Walk, cap: *Capture) void {
         cap.depth -= 1;
         if (cap.run_open and cap.depth == 1) {
-            w.runs.appendAssumeCapacity(.{ .start = cap.start, .font = cap.font });
+            w.runs.appendAssumeCapacity(.{ .start = cap.start, .font = cap.font, .color = cap.color });
             cap.run_open = false;
         }
         if (cap.depth != 0) return;
@@ -187,6 +187,7 @@ const Walk = struct {
                             cap.run_open = true;
                             cap.start = 0;
                             cap.font = 0;
+                            cap.color = none;
                             try w.runs.ensureUnusedCapacity(gpa, 1);
                         }
                     }
@@ -196,8 +197,12 @@ const Walk = struct {
                 .number => {
                     if (o == none) continue;
                     const value: u32 = if (form.flag_set) 1 else rec.value;
-                    if (cap.active and cap.owner == o and cap.run_open and (rec.id == cat.font_run.start or rec.id == cat.font_run.font_id)) {
-                        if (rec.id == cat.font_run.start) cap.start = value else cap.font = value;
+                    if (cap.active and cap.owner == o and cap.run_open and (rec.id == cat.font_run.start or rec.id == cat.font_run.font_id or rec.id == cat.font_run.text_color)) {
+                        switch (rec.id) {
+                            cat.font_run.start => cap.start = value,
+                            cat.font_run.font_id => cap.font = value,
+                            else => cap.color = value,
+                        }
                         continue;
                     }
                     if (rec.id == attr.label_mode and c.code(o) == graph.class.text_label and w.mode_of[o] == null) w.mode_of[o] = value;
@@ -358,7 +363,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
         }
         const own = runs_of[r];
         const first: u32 = @intCast(runs.items.len);
-        for (w.runs.items[own.first..][0..own.count]) |run| try runs.append(gpa, .{ .start = run.start, .font = fontRow(table, run.font) });
+        for (w.runs.items[own.first..][0..own.count]) |run| try runs.append(gpa, .{ .start = run.start, .font = fontRow(table, run.font), .color = run.color });
         const font = if (own.count != 0) runs.items[first].font else none;
         if (font != none and fonts[font].weight == bold_weight) flags |= LabelFlags.bold;
         try labels.append(gpa, .{ .object = r, .owner = o.parent, .flags = flags, .font = font, .runs_first = first, .runs_count = own.count });

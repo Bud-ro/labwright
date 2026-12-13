@@ -1888,7 +1888,7 @@ enum LwTable {
   coverages(LwLayer.derived, 20),
   objectTexts(LwLayer.derived, 16),
   labels(LwLayer.derived, 24),
-  textRuns(LwLayer.derived, 8),
+  textRuns(LwLayer.derived, 12),
   tags(LwLayer.catalogue, 24),
   classes(LwLayer.catalogue, 24),
   attributes(LwLayer.catalogue, 16),
@@ -4084,7 +4084,7 @@ enum LwAttribute {
   field23(LwIdSpace.attribute, 35),
   contentColor(LwIdSpace.attribute, 36),
   backgroundColor(LwIdSpace.attribute, 40),
-  value29(LwIdSpace.attribute, 41),
+  textColor(LwIdSpace.attribute, 41),
   plotColor(LwIdSpace.attribute, 42),
   borderColor(LwIdSpace.attribute, 43),
   bufValue(LwIdSpace.attribute, 46),
@@ -4266,7 +4266,7 @@ enum LwAttribute {
     35 => field23,
     36 => contentColor,
     40 => backgroundColor,
-    41 => value29,
+    41 => textColor,
     42 => plotColor,
     43 => borderColor,
     46 => bufValue,
@@ -11250,7 +11250,7 @@ extension type const LwObject._((LwObjectRows, int) _r) {
   /// 0x00RRGGBB or LW_NONE.
   int get background => _r.$1.background(_r.$2);
 
-  /// 0x00RRGGBB or LW_NONE.
+  /// 0x00RRGGBB or LW_NONE: the fgColor attribute (0x6f), not the colour of a label's text, which is lw_text_run.color.
   int get foreground => _r.$1.foreground(_r.$2);
 
   /// 0x00RRGGBB or LW_NONE.
@@ -13431,21 +13431,23 @@ final class LwTextRunRows extends LwRows {
   LwTextRunRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 8;
+  static const int rowSize = 12;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.textRuns;
   @override
-  List<String> get fieldNames => const ['start', 'font'];
+  List<String> get fieldNames => const ['start', 'font', 'color'];
   LwTextRun operator [](int i) => LwTextRun._((this, i));
   Iterable<LwTextRun> get rows => Iterable.generate(length, (i) => this[i]);
-  int start(int i) => _u32[i * 2];
-  int font(int i) => _u32[i * 2 + 1];
+  int start(int i) => _u32[i * 3];
+  int font(int i) => _u32[i * 3 + 1];
+  int color(int i) => _u32[i * 3 + 2];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => start(i),
     1 => font(i),
-    _ => throw RangeError.range(f, 0, 1, 'f'),
+    2 => color(i),
+    _ => throw RangeError.range(f, 0, 2, 'f'),
   };
 }
 
@@ -13463,6 +13465,9 @@ extension type const LwTextRun._((LwTextRunRows, int) _r) {
     final at = _r.$1.font(_r.$2);
     return at == lwNone ? null : _r.$1.document!.fonts[at];
   }
+
+  /// Its textColor attribute (0x29): 0x00RRGGBB; a value whose high byte is 0x01 is not yet decoded; LW_NONE when absent.
+  int get color => _r.$1.color(_r.$2);
 }
 
 /// What the library knows of each section tag.

@@ -232,7 +232,7 @@ pub const Utf8Text = extern struct { source: Span, utf8: Span };
 pub const Coverage = extern struct { section: u32, bytes: u32, undecoded: u32, stored_at: u32 = 0, stored_len: u32 = 0 };
 pub const ObjectText = extern struct { object: u32, kind: u32, text: Span };
 pub const Label = extern struct { object: u32, owner: u32, flags: u32, font: u32, runs_first: u32, runs_count: u32 };
-pub const TextRun = extern struct { start: u32, font: u32 };
+pub const TextRun = extern struct { start: u32, font: u32, color: u32 = none };
 pub const NamedCode = extern struct { code: u32, standing: u32, name: Span };
 pub const Tag = extern struct { tag: u32, body_table: u16, reserved: u16, name: Span, doc: Span };
 pub const Class = extern struct { code: u16, heap: u16, role: u16, standing: u16, name: Span, key: Span };

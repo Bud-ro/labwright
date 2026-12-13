@@ -267,7 +267,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_object, short_text, LW_U32, 0, LW_NO_TABLE, "up to four characters packed, the first in the highest non-zero byte; 0 when none") \
   P(lw_object, type, 0, "its type, or LW_NONE")                           \
   X(lw_object, colors[0], "background", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE")     \
-  X(lw_object, colors[1], "foreground", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE")     \
+  X(lw_object, colors[1], "foreground", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE: the fgColor attribute (0x6f), not the colour of a label's text, which is lw_text_run.color")     \
   X(lw_object, colors[2], "content", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE")        \
   X(lw_object, colors[3], "chrome", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE")
 
@@ -518,7 +518,8 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define text_run_FIELDS(F, N, R, E, P, X) \
   F(lw_text_run, start, LW_U32, 0, LW_NO_TABLE, "the character the run begins at") \
-  P(lw_text_run, font, 0, "its font, or LW_NONE when the run names a font the table lacks")
+  P(lw_text_run, font, 0, "its font, or LW_NONE when the run names a font the table lacks") \
+  X(lw_text_run, color, "color", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "its textColor attribute (0x29): 0x00RRGGBB; a value whose high byte is 0x01 is not yet decoded; LW_NONE when absent")
 
 #define named_code_FIELDS(F, N, R, E, P, X) \
   F(lw_named_code, code, LW_U32, 1, LW_NO_TABLE, "the code") \
@@ -1046,7 +1047,7 @@ TABLE(utf8_text, lw_utf8_text, 16)
 TABLE(coverage, lw_coverage, 20)
 TABLE(object_text, lw_object_text, 16)
 TABLE(label, lw_label, 24)
-TABLE(text_run, lw_text_run, 8)
+TABLE(text_run, lw_text_run, 12)
 TABLE(tag, lw_tag, 24)
 TABLE(class, lw_class, 24)
 TABLE(attribute, lw_attribute, 16)

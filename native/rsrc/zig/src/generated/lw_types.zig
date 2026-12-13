@@ -2879,7 +2879,7 @@ pub const Object = extern struct {
     type: TypeRow,
     /// 0x00RRGGBB or LW_NONE
     background: u32,
-    /// 0x00RRGGBB or LW_NONE
+    /// 0x00RRGGBB or LW_NONE: the fgColor attribute (0x6f), not the colour of a label's text, which is lw_text_run.color
     foreground: u32,
     /// 0x00RRGGBB or LW_NONE
     content: u32,
@@ -3542,6 +3542,8 @@ pub const TextRun = extern struct {
     start: u32,
     /// its font, or LW_NONE when the run names a font the table lacks
     font: FontRow,
+    /// its textColor attribute (0x29): 0x00RRGGBB; a value whose high byte is 0x01 is not yet decoded; LW_NONE when absent
+    color: u32,
 
     pub const header_name = "lw_text_run";
     pub const sorted = [_][]const u8{};

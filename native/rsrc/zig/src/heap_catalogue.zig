@@ -277,7 +277,7 @@ pub const attribute_entries = [_]pool.Entry(rows.Attribute){
     attribute(.attribute, 0x023, .number, .shape_only, "field23"),
     attribute(.attribute, 0x024, .color, .confirmed, "contentColor"),
     attribute(.attribute, 0x028, .color, .confirmed, "backgroundColor"),
-    attribute(.attribute, 0x029, .number, .shape_only, "value29"),
+    attribute(.attribute, 0x029, .number, .inferred, "textColor"),
     attribute(.attribute, 0x02a, .color, .inferred, "plotColor"),
     attribute(.attribute, 0x02b, .color, .inferred, "borderColor"),
     attribute(.attribute, 0x02e, .number, .shape_only, "bufValue"),
@@ -498,4 +498,5 @@ pub const group = struct {
 pub const font_run = struct {
     pub const start = 0x027;
     pub const font_id = 0x028;
+    pub const text_color = 0x029;
 };

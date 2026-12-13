@@ -158,6 +158,12 @@ fn boundedObjectsDrawn(ctx: *Ctx) void {
     }
 }
 
+const color_form_shift = 24;
+
+fn textRunColors(ctx: *Ctx) void {
+    for (ctx.rows(.text_run)) |r| ctx.count(if (r.color == law.none) 0x100 else r.color >> color_form_shift, 1);
+}
+
 fn summaryNamesRoots(ctx: *Ctx) void {
     const s = ctx.rows(.summary);
     const o = ctx.rows(.object);
@@ -316,6 +322,11 @@ pub const laws = [_]law.Law{
         .{ .key = "role_pane", .count = 1 },
         .{ .key = "role_container", .count = 296 },
         .{ .key = "role_part", .count = 670956 },
+    } },
+    .{ .name = "text_run_colors", .statement = "the font runs by the high byte of their colour (0x100 for none) equal the pinned table", .needs = &.{.text_run}, .check = textRunColors, .key = .hex, .pins = &.{
+        .{ .key = "0x0", .count = 5224 },
+        .{ .key = "0x1", .count = 8743 },
+        .{ .key = "0x100", .count = 154398 },
     } },
     .{ .name = "summary_names_roots", .statement = "a document has one summary, whose diagram and panel are roots of their heaps", .needs = &.{ .summary, .object }, .check = summaryNamesRoots },
     .{ .name = "library_summaries_unnamed", .statement = "the summary of a library has no name and no title", .needs = &.{ .file, .summary }, .check = librarySummariesUnnamed },
