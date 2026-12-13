@@ -729,6 +729,7 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
         const name = tv.bytesOf(l.library);
         try out.append(gpa, @truncate(name.len));
         try out.appendSlice(gpa, name);
+        try out.markField(.link_list, row, "library", out.at() - name.len);
         if ((1 + name.len) & 1 != 0) try out.append(gpa, 0);
         try types.encodeWords16(tv, out, l.words_first, l.words_count);
     }

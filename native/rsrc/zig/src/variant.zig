@@ -176,9 +176,10 @@ pub fn encode(tb: Tables, row: u32, out: *Out) error{ OutOfMemory, Invalid }!voi
     const attributes = try encodeBody(tb, row, false, out);
     for (row + 1..row + 1 + attributes) |a| {
         const name = tb.variants[a].name;
+        const at = out.at();
         try types.put32(out, name.len);
         try out.appendSlice(gpa, tb.t.bytesOf(name));
-        const at = out.at();
+        try out.markField(.variant, @intCast(a), "name", out.at() - name.len);
         _ = try encodeBody(tb, @intCast(a), true, out);
         try out.mark(.variant, @intCast(a), at);
     }

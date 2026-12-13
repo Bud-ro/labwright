@@ -77,6 +77,30 @@ fn extentsPlaceRows(ctx: *Ctx) void {
     }
 }
 
+fn numberValuesEndTheirRows(ctx: *Ctx) void {
+    const doc = ctx.doc.?;
+    const gpa = ctx.worker.gpa;
+    const image = doc.emit(gpa, .inflated) catch |e| switch (e) {
+        error.OutOfMemory => law.oom(),
+        error.TooLarge, error.Damaged => return ctx.fail(.file, 0, "the document does not emit", .{}),
+    };
+    defer gpa.free(image);
+    const records = ctx.rows(.record);
+    for (ctx.rows(.extent), 0..) |e, i| {
+        if (e.table != .record or e.field != law.lw.no_field) continue;
+        const r = records[e.row];
+        if (r.shape != .number or r.extent == 0 or r.form.flag_set) continue;
+        if (r.extent > e.len or @as(u64, e.at) + e.len > image.len) {
+            ctx.fail(.extent, i, "record {d} of {d} value bytes in {d}", .{ e.row, r.extent, e.len });
+            continue;
+        }
+        var v: u32 = 0;
+        for (image[e.at + e.len - r.extent ..][0..r.extent]) |b| v = v << 8 | b;
+        if (v != r.value) ctx.fail(.record, e.row, "value {d}, while its row's last {d} bytes read {d}", .{ r.value, r.extent, v });
+        ctx.count(1, 1);
+    }
+}
+
 fn faultsByReason(ctx: *Ctx) void {
     for (ctx.rows(.fault)) |f| ctx.count(f.reason, 1);
 }
@@ -262,6 +286,9 @@ pub const laws = [_]law.Law{
         .{ .key = "rule_type_length", .count = 38846 },
     } },
     .{ .name = "extents_place_rows", .statement = "every stored row has an extent; a field extent names a table whose fields are placed, and one of a field of bytes holds exactly those bytes of the inflated emission", .needs = &.{ .extent, .file }, .reads_layer = .stored, .check = extentsPlaceRows },
+    .{ .name = "number_values_end_their_rows", .statement = "the value of a number record holding bytes is the last `extent` bytes of its row's extent, big-endian; the records so held equal the pinned count", .needs = &.{ .extent, .record }, .check = numberValuesEndTheirRows, .pins = &.{
+        .{ .key = "1", .count = 24692558 },
+    } },
     .{ .name = "section_ids_ascend", .statement = "the sections of one tag are listed with their ids ascending", .needs = &.{.section}, .check = sectionIdsAscend },
     .{ .name = "heap_sections_are_heaps", .statement = "every BDHb and FPHb section is read as a heap", .needs = &.{.section}, .check = heapSectionsAreHeaps },
     .{ .name = "stored_bytes_reproduce", .statement = "for every section of a document lw_parse gave, the input bytes at its stored_at, after a length word that says stored_len, are its body, or, compressed, its inflated length and a zlib stream of it, or, holding a file, that file", .needs = &.{ .section, .coverage, .extent }, .check = storedBytesReproduce },

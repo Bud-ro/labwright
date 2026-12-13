@@ -972,6 +972,7 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
     if (t.has_label != 0) {
         const label = v.bytesOf(t.label);
         try putPascal(out, label);
+        try out.markField(.type, row, "label", out.at() - label.len);
         if ((1 + label.len) & 1 != 0) try out.append(gpa, 0);
     }
     if (v.overrides.get(doc_file.overrideKey(.type_length, row))) |o| {

@@ -307,6 +307,7 @@ pub fn encode(tb: Tables, row: u32, out: *Out) error{ OutOfMemory, Invalid }!voi
         try putPicture(tb, out, l, @intCast(i));
         try types.put32(out, l.name.len);
         try out.appendSlice(gpa, tb.v.bytesOf(l.name));
+        try out.markField(.icon_layer, @intCast(i), "name", out.at() - l.name.len);
         try out.append(gpa, l.unknown_end0);
         try out.append(gpa, l.unknown_end1);
         try types.put16(out, l.unknown_end2);

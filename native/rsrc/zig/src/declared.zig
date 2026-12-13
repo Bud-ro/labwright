@@ -1380,8 +1380,10 @@ fn listsEncode(w: W, k: rows.Code, at: u32, start: usize) error{ OutOfMemory, In
     try w.element(.code_region, layouts.code_region, regions[0], k.regions_first);
     if (k.table_at != w.out.at() - start) return error.Invalid;
     try w.span(k.entries);
+    try w.out.markField(.code, at, "entries", w.out.at() - k.entries.len);
     try w.out.appendNTimes(gpa, 0, width);
     try w.span(k.pages);
+    try w.out.markField(.code, at, "pages", w.out.at() - k.pages.len);
     try w.out.appendNTimes(gpa, 0, k.fill);
     if (trailer != w.out.at() - start) return error.Invalid;
     try w.bytes(code.trailer_tag);
@@ -1493,6 +1495,7 @@ fn tagStoreEncode(w: W, s: rows.TagStore, at: u32) error{ OutOfMemory, Invalid }
 fn tagEntry(w: W, x: rows.TagEntry, framing: Framing, row: usize) error{ OutOfMemory, Invalid }!void {
     const at = w.out.at();
     try w.counted(x.name);
+    try w.out.markField(.tag_entry, @intCast(row), "name", w.out.at() - x.name.len);
     if (x.variant_count != 0) {
         if (x.variant_count != 1 or x.value.len != 0) return error.Invalid;
         const tables: variant.Tables = .{ .t = &w.tb.t, .variants = w.tb.get(.variant), .pools = w.tb.get(.type_pool), .edits = w.tb.get(.icon_edit), .layers = w.tb.get(.icon_layer) };

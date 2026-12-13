@@ -53,7 +53,7 @@ pub const pins = [_]Pin{
     .{ .table = "fault", .rows = 187, .hash = 0xe19b56b3b1438bc4 },
     .{ .table = "object", .rows = 6153726, .hash = 0xf68937188e11b718 },
     .{ .table = "reference", .rows = 3128221, .hash = 0xe068f58ac9a19776 },
-    .{ .table = "extent", .rows = 72977067, .hash = 0x0072169a45dc2a49 },
+    .{ .table = "extent", .rows = 73434495, .hash = 0xf87c616d9989cd3e },
     .{ .table = "node", .rows = 295515, .hash = 0xf85c3ce4259d7f43 },
     .{ .table = "terminal", .rows = 1659376, .hash = 0xc492fe845c42c578 },
     .{ .table = "wire", .rows = 481261, .hash = 0x3cce48c761eba861 },

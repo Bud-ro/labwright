@@ -1815,7 +1815,10 @@ typedef struct lw_reference {
  *
  * A field extent covers the field's own bytes and nothing else: a text without the length before
  * it, the bytes of an LW_RECORD_BYTES record (its `value` field) without the record's head. A
- * field that has no bytes of its own, or none at all, has no extent. A field extent lies inside its
+ * field that has no bytes of its own, or none at all, has no extent. Two fields with bytes have none
+ * either: lw_font.name, whose bytes follow the font entries of their table, outside the font's row
+ * extent, and the value of an LW_RECORD_NUMBER record, which is the last `extent` bytes of the
+ * record's row extent, big-endian. A field extent lies inside its
  * row's extent, but for the fields of LW_T_SECTION, which lie in the info area: its tag in the
  * entry of its block, which the block's sections share, its id in its descriptor and its name in
  * the name table. Only the tables whose
