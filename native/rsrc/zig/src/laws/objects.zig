@@ -315,7 +315,7 @@ pub const laws = [_]law.Law{
         .{ .key = "role_decoration", .count = 197351 },
         .{ .key = "role_pane", .count = 1 },
         .{ .key = "role_container", .count = 296 },
-        .{ .key = "role_part", .count = 670961 },
+        .{ .key = "role_part", .count = 670956 },
     } },
     .{ .name = "summary_names_roots", .statement = "a document has one summary, whose diagram and panel are roots of their heaps", .needs = &.{ .summary, .object }, .check = summaryNamesRoots },
     .{ .name = "library_summaries_unnamed", .statement = "the summary of a library has no name and no title", .needs = &.{ .file, .summary }, .check = librarySummariesUnnamed },

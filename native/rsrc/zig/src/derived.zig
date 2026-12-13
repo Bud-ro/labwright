@@ -44,6 +44,9 @@ const LabelState = enum(u8) { none, caption, short };
 const Work = struct {
     origin_top: i32 = 0,
     origin_left: i32 = 0,
+    stored_top: i32 = 0,
+    stored_left: i32 = 0,
+    pane_origin: [2]i32 = @splat(0),
     abs: [4]i32 = @splat(0),
     local: [4]i16 = @splat(0),
     bounded: bool = false,
@@ -133,7 +136,7 @@ const left = 1;
 const bottom = 2;
 const right = 3;
 
-const Scope = struct { end: u32, object: u32, closed: bool };
+const Scope = struct { end: u32, object: u32, closed: bool, id: u16 = 0 };
 
 const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false };
 
@@ -155,6 +158,17 @@ const Builder = struct {
         b.work.deinit(gpa);
         b.refs.deinit(gpa);
         b.scopes.deinit(gpa);
+    }
+
+    fn parentClass(b: *const Builder, r: u32) ?u16 {
+        const p = b.objects.items[r].parent;
+        return if (p == rows.none) null else b.objects.items[p].class_code;
+    }
+
+    fn paneMember(b: *const Builder, owner: u32) bool {
+        if (b.kind != .panel or b.objects.items[owner].class_code != cat.fp.pane) return false;
+        const top_scope = b.scopes.getLast();
+        return top_scope.object == rows.none and top_scope.id == cat.fp.pane_members;
     }
 
     fn cur(b: *const Builder) u32 {
@@ -231,8 +245,14 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                 const row: u32 = @intCast(b.objects.items.len);
                 var w: Work = .{};
                 if (owner != rows.none) {
-                    w.origin_top = b.work.items[owner].origin_top;
-                    w.origin_left = b.work.items[owner].origin_left;
+                    const o = &b.work.items[owner];
+                    w.origin_top = o.origin_top;
+                    w.origin_left = o.origin_left;
+                    if (b.paneMember(owner)) {
+                        const nested = b.parentClass(owner) == cat.fp.cluster;
+                        w.origin_top +%= o.pane_origin[0] +% if (nested) o.stored_top else 0;
+                        w.origin_left +%= o.pane_origin[1] +% if (nested) o.stored_left else 0;
+                    }
                 }
                 try b.objects.append(gpa, .{ .oid = rec.value, .record = i, .parent = owner, .end = row + 1, .class_code = @intCast(rec.extent), .heap = @backingInt(b.kind), .role = 0, .flags = 0, .bounds = @splat(0), .has_bounds = 0, .depth = b.depth(), .carries = 0, .carries_basis = @backingInt(CarriesBasis.unknown), .holds_terminals = 0, .label = .empty, .short_text = 0, .type = rows.none, .colors = @splat(rows.none) });
                 try b.work.append(gpa, w);
@@ -244,7 +264,7 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                     if (id_byte == cat.group.entry and capture.depth == 2) capture.run_open = true;
                 }
                 if (owner != rows.none and !capture.active and id_byte == cat.group.font_run_list) capture = .{ .active = true, .owner = owner, .depth = 1 };
-                try b.scopes.append(gpa, .{ .end = rec.end, .object = rows.none, .closed = !form.unclosed });
+                try b.scopes.append(gpa, .{ .end = rec.end, .object = rows.none, .closed = !form.unclosed, .id = rec.id });
             },
             .reference => {
                 try b.refs.append(gpa, .{ .owner = owner, .record = i, .target_oid = rec.value, .target = rows.none, .kind = rec.id });
@@ -255,7 +275,9 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                 if (capture.active and capture.owner == owner and capture.run_open and (rec.id == cat.font_run.start or rec.id == cat.font_run.font_id)) continue;
                 const w = &b.work.items[owner];
                 const value: u32 = if (form.flag_set) 1 else rec.value;
-                if (rec.id == cat.attr.type_desc_index) {
+                if (rec.id == cat.fp.pane_origin and b.kind == .panel and b.scopes.getLast().object == owner) {
+                    w.pane_origin = .{ @as(i16, @bitCast(@as(u16, @truncate(value >> 16)))), @as(i16, @bitCast(@as(u16, @truncate(value)))) };
+                } else if (rec.id == cat.attr.type_desc_index) {
                     if (w.type_desc == null) w.type_desc = value;
                 } else if (rec.id == cat.attr.obj_flags) {
                     if (w.flags == null) w.flags = value;
@@ -285,8 +307,13 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                     for (&local, 0..) |*e, k| e.* = std.mem.readInt(i16, payload[k * 2 ..][0..2], .big);
                     w.local = local;
                     w.bounded = true;
-                    const t = w.origin_top +% local[top];
-                    const l = w.origin_left +% local[left];
+                    const p = b.objects.items[owner].parent;
+                    const parent: Work = if (p == rows.none) .{} else b.work.items[p];
+                    w.stored_top = local[top] +% if (parent.bounded) parent.stored_top else 0;
+                    w.stored_left = local[left] +% if (parent.bounded) parent.stored_left else 0;
+                    const window = b.kind == .panel and b.objects.items[owner].class_code == cat.fp.pane and b.parentClass(owner) == cat.fp.root;
+                    const t = if (window) 0 else w.origin_top +% local[top];
+                    const l = if (window) 0 else w.origin_left +% local[left];
                     w.origin_top = t;
                     w.origin_left = l;
                     w.abs = .{ t, l, t +% local[bottom] -% local[top], l +% local[right] -% local[left] };
@@ -326,9 +353,8 @@ fn shift(b: *Builder, root: u32, d_top: i32, d_left: i32) void {
     }
 }
 
-fn isControlTerminal(kind: HeapKind, class: u16) bool {
-    if (kind == .diagram) return class == cat.bd.numeric or class == cat.bd.boolean or class == cat.bd.enum_ring or class == cat.bd.path or class == cat.bd.string;
-    return class == cat.fp.numeric or class == cat.fp.boolean or class == cat.fp.enum_ring or class == cat.fp.path or class == cat.fp.string;
+fn isControlTerminal(class: u16) bool {
+    return class == cat.bd.numeric or class == cat.bd.boolean or class == cat.bd.enum_ring or class == cat.bd.path or class == cat.bd.string;
 }
 
 fn correct(b: *Builder, first: u32, end: u32) error{OutOfMemory}!void {
@@ -353,18 +379,18 @@ fn correct(b: *Builder, first: u32, end: u32) error{OutOfMemory}!void {
             }
         }
     }
-    const pane: u16 = if (b.kind == .diagram) cat.bd.pane else cat.fp.pane;
+    if (b.kind == .panel) return;
     var groups: std.AutoArrayHashMapUnmanaged(u32, std.ArrayList(u32)) = .empty;
     defer {
         for (groups.values()) |*l| l.deinit(gpa);
         groups.deinit(gpa);
     }
     for (first..end) |r| {
-        if (!w[r].bounded or !isControlTerminal(b.kind, o[r].class_code)) continue;
+        if (!w[r].bounded or !isControlTerminal(o[r].class_code)) continue;
         var p = o[r].parent;
         const found: ?u32 = while (p != rows.none) : (p = o[p].parent) {
-            if (o[p].class_code == pane) break p;
-            if (isControlTerminal(b.kind, o[p].class_code) or w[p].bounded) break null;
+            if (o[p].class_code == cat.bd.pane) break p;
+            if (isControlTerminal(o[p].class_code) or w[p].bounded) break null;
         } else null;
         const at = found orelse continue;
         const entry = try groups.getOrPut(gpa, at);

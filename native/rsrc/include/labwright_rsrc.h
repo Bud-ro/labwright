@@ -1751,11 +1751,20 @@ typedef struct lw_object {
   lw_object_flags flags;  /* its objFlags attribute, 0 when it has none */
   int32_t bounds[4];      /* left, top, right, bottom in the coordinates of its diagram or panel: the bounds the
                              file records for it added to those of its bounded ancestors, a label's to its
-                             owner's and a flat sequence's frame holder's to the sequence's. In a pane, the
-                             numeric, boolean, enum or ring, path and string controls whose nearest bounded
-                             ancestor is the pane are moved together, with what they hold, so that the
-                             least of their tops and the least of their lefts are the pane's; the pane's other
-                             objects are not moved. A pane's origin (attribute 0xd0) and document bounds
+                             owner's and a flat sequence's frame holder's to the sequence's. On a panel, the
+                             pane whose parent is the panel root lies at 0, 0, the position it records not
+                             applied, so that panel coordinates are those of the window's content, as a
+                             screenshot of it shows; an object of a pane's member list (list 0x14e) lies at
+                             the pane's top left, plus the bounds it records, plus the pane's origin
+                             (attribute 0xd0: top, then left; 0, 0 when absent), plus, in the pane of a
+                             cluster, the tops and lefts the pane and its ancestors record, summed up to the
+                             first that records none. So placed, 97.7% of the members of the 23,941 cluster
+                             panes of the corpus's VI and control files lie inside their pane, and all
+                             members in 95.6% of those panes; the placement of the others is not yet
+                             decoded. On a diagram, in a pane, the numeric, boolean, enum or ring, path and
+                             string controls whose nearest bounded ancestor is the pane are moved together,
+                             with what they hold, so that the least of their tops and the least of their
+                             lefts are the pane's; the pane's other objects are not moved. Document bounds
                              (opcode 0x5f) are not applied */
   uint16_t has_bounds;
   uint16_t depth;         /* how many objects enclose it */

@@ -74,7 +74,55 @@ fn paneSlotLabelsAgree(ctx: *Ctx) void {
     }
 }
 
+const pane_class = 0x11c;
+const cluster_class = 0x53;
+const pane_members = 0x14e;
+const pane_origin = 0xd0;
+const bounds_opcode = 0x2d;
+
+fn paneLayoutPrecedesMembers(ctx: *Ctx) void {
+    const records = ctx.heapRecords();
+    for (ctx.rows(.object), 0..) |o, i| {
+        if (o.heap != .panel or o.class_code != pane_class) continue;
+        var list: ?u32 = null;
+        var it = law.ownRecords(records, o);
+        while (it.next()) |k| {
+            const r = records[k];
+            if (r.shape == .list and r.id == pane_members and list == null) list = k;
+            const layout = (r.shape == .bytes and r.form.opcode and r.id == bounds_opcode) or (r.shape == .number and r.id == pane_origin);
+            if (layout) if (list) |l| ctx.fail(.object, i, "record {d} of its layout follows its member list at {d}", .{ k, l });
+        }
+    }
+}
+
+fn clusterPaneMembersInside(ctx: *Ctx) void {
+    const objects = ctx.rows(.object);
+    const records = ctx.heapRecords();
+    for (objects, 0..) |p, i| {
+        if (p.heap != .panel or p.class_code != pane_class or p.has_bounds == 0 or p.parent.at(objects).class_code != cluster_class) continue;
+        var it = law.ownRecords(records, p);
+        var list_end: u32 = 0;
+        while (it.next()) |k| {
+            const r = records[k];
+            if (r.shape == .list and r.id == pane_members) list_end = r.end;
+            if (r.shape != .object or k >= list_end) continue;
+            const m = for (objects[i + 1 .. p.end], i + 1..) |o, row| {
+                if (o.record.is(k)) break row;
+            } else continue;
+            if (objects[m].has_bounds == 0) continue;
+            const b = objects[m];
+            const inside = b.left >= p.left and b.top >= p.top and b.right <= p.right and b.bottom <= p.bottom;
+            ctx.count(@intFromBool(inside), 1);
+        }
+    }
+}
+
 pub const laws = [_]law.Law{
+    .{ .name = "pane_layout_precedes_members", .statement = "the bounds and the origin (attribute 0xd0) of a panel pane come before its member list (0x14e)", .needs = &.{ .object, .record, .heap }, .check = paneLayoutPrecedesMembers },
+    .{ .name = "cluster_pane_members_inside", .statement = "the members of the panes of panel clusters that lie inside their pane (1) and those that do not (0) equal the pinned table", .needs = &.{ .object, .record, .heap }, .check = clusterPaneMembersInside, .pins = &.{
+        .{ .key = "0", .count = 2684 },
+        .{ .key = "1", .count = 94108 },
+    } },
     .{ .name = "controls_on_panels", .statement = "every control and its display are panel objects, and a control and its pane slot name each other", .needs = &.{ .control, .object, .pane_slot }, .check = controlsOnPanels },
     .{ .name = "controls_displayed", .statement = "every control whose data object has a bounded control or container child has a display", .needs = &.{ .control, .object }, .check = controlsDisplayed },
     .{ .name = "hidden_labels_undrawn", .statement = "no draw row draws a label flagged hidden, and only text labels are", .needs = &.{ .draw, .object, .label }, .check = hiddenLabelsUndrawn },
