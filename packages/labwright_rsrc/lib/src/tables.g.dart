@@ -5877,8 +5877,6 @@ final class LwFileRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.files;
-  @override
-  List<String> get fieldNames => const ['kind', 'creator', 'format', 'wrapper', 'image_at'];
   LwFile operator [](int i) => LwFile._((this, i));
   Iterable<LwFile> get rows => Iterable.generate(length, (i) => this[i]);
   int kind(int i) => _u32[i * 4];
@@ -5886,15 +5884,6 @@ final class LwFileRows extends LwRows {
   int format(int i) => _u16[i * 8 + 4];
   int wrapper(int i) => _u16[i * 8 + 5];
   int imageAt(int i) => _u32[i * 4 + 3];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => kind(i),
-    1 => creator(i),
-    2 => format(i),
-    3 => wrapper(i),
-    4 => imageAt(i),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
-  };
 }
 
 /// One row of [LwFileRows].
@@ -5947,17 +5936,6 @@ final class LwSectionRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.sections;
-  @override
-  List<String> get fieldNames => const [
-    'tag',
-    'id',
-    'name',
-    'data_order',
-    'name_order',
-    'compressed',
-    'body_table',
-    'body',
-  ];
   LwSection operator [](int i) => LwSection._((this, i));
   Iterable<LwSection> get rows => Iterable.generate(length, (i) => this[i]);
   int tag(int i) => _u32[i * 8];
@@ -5972,18 +5950,6 @@ final class LwSectionRows extends LwRows {
   }
 
   int body(int i) => _u32[i * 8 + 7];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => tag(i),
-    1 => id(i),
-    2 => name(i),
-    3 => dataOrder(i),
-    4 => nameOrder(i),
-    5 => compressed(i),
-    6 => _u16[i * 16 + 13],
-    7 => body(i),
-    _ => throw RangeError.range(f, 0, 7, 'f'),
-  };
 }
 
 /// One row of [LwSectionRows].
@@ -6049,16 +6015,9 @@ final class LwOpaqueRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.opaques;
-  @override
-  List<String> get fieldNames => const ['bytes'];
   LwOpaque operator [](int i) => LwOpaque._((this, i));
   Iterable<LwOpaque> get rows => Iterable.generate(length, (i) => this[i]);
   LwSpan bytes(int i) => LwSpan(_u32[i * 2] << _wordBits | _u32[i * 2 + 1]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => bytes(i),
-    _ => throw RangeError.range(f, 0, 0, 'f'),
-  };
 }
 
 /// One row of [LwOpaqueRows].
@@ -6096,8 +6055,6 @@ final class LwDeviationRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.deviations;
-  @override
-  List<String> get fieldNames => const ['rule', 'table', 'row', 'bytes'];
   LwDeviation operator [](int i) => LwDeviation._((this, i));
   Iterable<LwDeviation> get rows => Iterable.generate(length, (i) => this[i]);
   int rule(int i) => _u16[i * 8];
@@ -6108,14 +6065,6 @@ final class LwDeviationRows extends LwRows {
 
   int row(int i) => _u32[i * 4 + 1];
   LwSpan bytes(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => rule(i),
-    1 => _u16[i * 8 + 1],
-    2 => row(i),
-    3 => bytes(i),
-    _ => throw RangeError.range(f, 0, 3, 'f'),
-  };
 }
 
 /// One row of [LwDeviationRows].
@@ -6163,16 +6112,9 @@ final class LwWordRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.words;
-  @override
-  List<String> get fieldNames => const ['value'];
   LwWord operator [](int i) => LwWord._((this, i));
   Iterable<LwWord> get rows => Iterable.generate(length, (i) => this[i]);
   int value(int i) => _u32[i * 1];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => value(i),
-    _ => throw RangeError.range(f, 0, 0, 'f'),
-  };
 }
 
 /// One row of [LwWordRows].
@@ -6205,16 +6147,9 @@ final class LwTextRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.texts;
-  @override
-  List<String> get fieldNames => const ['text'];
   LwText operator [](int i) => LwText._((this, i));
   Iterable<LwText> get rows => Iterable.generate(length, (i) => this[i]);
   LwSpan text(int i) => LwSpan(_u32[i * 2] << _wordBits | _u32[i * 2 + 1]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => text(i),
-    _ => throw RangeError.range(f, 0, 0, 'f'),
-  };
 }
 
 /// One row of [LwTextRows].
@@ -6251,21 +6186,12 @@ final class LwHeapRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.heaps;
-  @override
-  List<String> get fieldNames => const ['section', 'records', 'tail'];
   LwHeap operator [](int i) => LwHeap._((this, i));
   Iterable<LwHeap> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 5];
   int recordsFirst(int i) => _u32[i * 5 + 1];
   int recordsCount(int i) => _u32[i * 5 + 2];
   LwSpan tail(int i) => LwSpan(_u32[i * 5 + 3] << _wordBits | _u32[i * 5 + 4]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => (recordsFirst(i), recordsCount(i)),
-    2 => tail(i),
-    _ => throw RangeError.range(f, 0, 2, 'f'),
-  };
 }
 
 /// One row of [LwHeapRows].
@@ -6321,8 +6247,6 @@ final class LwRecordRows extends LwRows {
   final Uint8List _u8;
   @override
   LwTable get tableId => LwTable.records;
-  @override
-  List<String> get fieldNames => const ['end', 'id', 'shape', 'form', 'value', 'extent'];
   LwRecord operator [](int i) => LwRecord._((this, i));
   Iterable<LwRecord> get rows => Iterable.generate(length, (i) => this[i]);
   int end(int i) => _u32[i * 4];
@@ -6331,16 +6255,6 @@ final class LwRecordRows extends LwRows {
   int form(int i) => _u8[i * 16 + 7];
   int value(int i) => _u32[i * 4 + 2];
   int extent(int i) => _u32[i * 4 + 3];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => end(i),
-    1 => id(i),
-    2 => shape(i),
-    3 => form(i),
-    4 => value(i),
-    5 => extent(i),
-    _ => throw RangeError.range(f, 0, 5, 'f'),
-  };
 }
 
 /// One row of [LwRecordRows].
@@ -6399,18 +6313,10 @@ final class LwItemRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.items;
-  @override
-  List<String> get fieldNames => const ['value', 'kind'];
   LwItem operator [](int i) => LwItem._((this, i));
   Iterable<LwItem> get rows => Iterable.generate(length, (i) => this[i]);
   int value(int i) => _u32[i * 2];
   int kind(int i) => _u32[i * 2 + 1];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => value(i),
-    1 => kind(i),
-    _ => throw RangeError.range(f, 0, 1, 'f'),
-  };
 }
 
 /// One row of [LwItemRows].
@@ -6447,8 +6353,6 @@ final class LwTypePoolRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.typePools;
-  @override
-  List<String> get fieldNames => const ['section', 'types', 'nested_count', 'top', 'grammar'];
   LwTypePool operator [](int i) => LwTypePool._((this, i));
   Iterable<LwTypePool> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 7];
@@ -6458,15 +6362,6 @@ final class LwTypePoolRows extends LwRows {
   int topFirst(int i) => _u32[i * 7 + 4];
   int topCount(int i) => _u32[i * 7 + 5];
   int grammar(int i) => _u32[i * 7 + 6];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => (typesFirst(i), typesCount(i)),
-    2 => nestedCount(i),
-    3 => (topFirst(i), topCount(i)),
-    4 => grammar(i),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
-  };
 }
 
 /// One row of [LwTypePoolRows].
@@ -6529,21 +6424,6 @@ final class LwTypeRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.types;
-  @override
-  List<String> get fieldNames => const [
-    'code',
-    'flags',
-    'shape',
-    'has_label',
-    'label',
-    'a',
-    'b',
-    'c',
-    'words',
-    'texts',
-    'extra',
-    'rest',
-  ];
   LwType operator [](int i) => LwType._((this, i));
   Iterable<LwType> get rows => Iterable.generate(length, (i) => this[i]);
   int code(int i) => _u8[i * 56];
@@ -6561,22 +6441,6 @@ final class LwTypeRows extends LwRows {
   int extraFirst(int i) => _u32[i * 14 + 10];
   int extraCount(int i) => _u32[i * 14 + 11];
   LwSpan rest(int i) => LwSpan(_u32[i * 14 + 12] << _wordBits | _u32[i * 14 + 13]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => code(i),
-    1 => flags(i),
-    2 => shape(i),
-    3 => hasLabel(i),
-    4 => label(i),
-    5 => a(i),
-    6 => b(i),
-    7 => c(i),
-    8 => (wordsFirst(i), wordsCount(i)),
-    9 => (textsFirst(i), textsCount(i)),
-    10 => (extraFirst(i), extraCount(i)),
-    11 => rest(i),
-    _ => throw RangeError.range(f, 0, 11, 'f'),
-  };
 }
 
 /// One row of [LwTypeRows].
@@ -6699,8 +6563,6 @@ final class LwTypeMapRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.typeMaps;
-  @override
-  List<String> get fieldNames => const ['section', 'form', 'pool', 'first', 'entries'];
   LwTypeMap operator [](int i) => LwTypeMap._((this, i));
   Iterable<LwTypeMap> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 6];
@@ -6709,15 +6571,6 @@ final class LwTypeMapRows extends LwRows {
   int first(int i) => _u32[i * 6 + 3];
   int entriesFirst(int i) => _u32[i * 6 + 4];
   int entriesCount(int i) => _u32[i * 6 + 5];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => form(i),
-    2 => pool(i),
-    3 => first(i),
-    4 => (entriesFirst(i), entriesCount(i)),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
-  };
 }
 
 /// One row of [LwTypeMapRows].
@@ -6778,18 +6631,10 @@ final class LwTypeMapEntryRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.typeMapEntries;
-  @override
-  List<String> get fieldNames => const ['type', 'flags'];
   LwTypeMapEntry operator [](int i) => LwTypeMapEntry._((this, i));
   Iterable<LwTypeMapEntry> get rows => Iterable.generate(length, (i) => this[i]);
   int type(int i) => _u32[i * 2];
   int flags(int i) => _u32[i * 2 + 1];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => type(i),
-    1 => flags(i),
-    _ => throw RangeError.range(f, 0, 1, 'f'),
-  };
 }
 
 /// One row of [LwTypeMapEntryRows].
@@ -6826,8 +6671,6 @@ final class LwHeapTypesRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.heapTypes;
-  @override
-  List<String> get fieldNames => const ['section', 'form', 'a', 'b', 'pool', 'words', 'rest'];
   LwHeapTypes operator [](int i) => LwHeapTypes._((this, i));
   Iterable<LwHeapTypes> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 9];
@@ -6838,17 +6681,6 @@ final class LwHeapTypesRows extends LwRows {
   int wordsFirst(int i) => _u32[i * 9 + 5];
   int wordsCount(int i) => _u32[i * 9 + 6];
   LwSpan rest(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => form(i),
-    2 => a(i),
-    3 => b(i),
-    4 => pool(i),
-    5 => (wordsFirst(i), wordsCount(i)),
-    6 => rest(i),
-    _ => throw RangeError.range(f, 0, 6, 'f'),
-  };
 }
 
 /// One row of [LwHeapTypesRows].
@@ -6920,21 +6752,12 @@ final class LwDataSpaceRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.dataSpaces;
-  @override
-  List<String> get fieldNames => const ['section', 'slots', 'rest'];
   LwDataSpace operator [](int i) => LwDataSpace._((this, i));
   Iterable<LwDataSpace> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 5];
   int slotsFirst(int i) => _u32[i * 5 + 1];
   int slotsCount(int i) => _u32[i * 5 + 2];
   LwSpan rest(int i) => LwSpan(_u32[i * 5 + 3] << _wordBits | _u32[i * 5 + 4]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => (slotsFirst(i), slotsCount(i)),
-    2 => rest(i),
-    _ => throw RangeError.range(f, 0, 2, 'f'),
-  };
 }
 
 /// One row of [LwDataSpaceRows].
@@ -6986,20 +6809,11 @@ final class LwDataSlotRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.dataSlots;
-  @override
-  List<String> get fieldNames => const ['entry', 'before', 'value'];
   LwDataSlot operator [](int i) => LwDataSlot._((this, i));
   Iterable<LwDataSlot> get rows => Iterable.generate(length, (i) => this[i]);
   int entry(int i) => _u32[i * 5];
   LwSpan before(int i) => LwSpan(_u32[i * 5 + 1] << _wordBits | _u32[i * 5 + 2]);
   LwSpan value(int i) => LwSpan(_u32[i * 5 + 3] << _wordBits | _u32[i * 5 + 4]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => entry(i),
-    1 => before(i),
-    2 => value(i),
-    _ => throw RangeError.range(f, 0, 2, 'f'),
-  };
 }
 
 /// One row of [LwDataSlotRows].
@@ -7053,17 +6867,6 @@ final class LwLinkListRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.linkLists;
-  @override
-  List<String> get fieldNames => const [
-    'section',
-    'version',
-    'has_library',
-    'root',
-    'library',
-    'words',
-    'links',
-    'rest',
-  ];
   LwLinkList operator [](int i) => LwLinkList._((this, i));
   Iterable<LwLinkList> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 11];
@@ -7076,18 +6879,6 @@ final class LwLinkListRows extends LwRows {
   int linksFirst(int i) => _u32[i * 11 + 7];
   int linksCount(int i) => _u32[i * 11 + 8];
   LwSpan rest(int i) => LwSpan(_u32[i * 11 + 9] << _wordBits | _u32[i * 11 + 10]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => version(i),
-    2 => hasLibrary(i),
-    3 => root(i),
-    4 => library(i),
-    5 => (wordsFirst(i), wordsCount(i)),
-    6 => (linksFirst(i), linksCount(i)),
-    7 => rest(i),
-    _ => throw RangeError.range(f, 0, 7, 'f'),
-  };
 }
 
 /// One row of [LwLinkListRows].
@@ -7168,19 +6959,11 @@ final class LwLinkRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.links;
-  @override
-  List<String> get fieldNames => const ['kind', 'parts'];
   LwLink operator [](int i) => LwLink._((this, i));
   Iterable<LwLink> get rows => Iterable.generate(length, (i) => this[i]);
   int kind(int i) => _u32[i * 3];
   int partsFirst(int i) => _u32[i * 3 + 1];
   int partsCount(int i) => _u32[i * 3 + 2];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => kind(i),
-    1 => (partsFirst(i), partsCount(i)),
-    _ => throw RangeError.range(f, 0, 1, 'f'),
-  };
 }
 
 /// One row of [LwLinkRows].
@@ -7223,8 +7006,6 @@ final class LwLinkPartRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.linkParts;
-  @override
-  List<String> get fieldNames => const ['kind', 'slot', 'value', 'extent', 'bytes', 'skipped'];
   LwLinkPart operator [](int i) => LwLinkPart._((this, i));
   Iterable<LwLinkPart> get rows => Iterable.generate(length, (i) => this[i]);
   int kind(int i) => _u16[i * 14];
@@ -7233,16 +7014,6 @@ final class LwLinkPartRows extends LwRows {
   int extent(int i) => _u32[i * 7 + 2];
   LwSpan bytes(int i) => LwSpan(_u32[i * 7 + 3] << _wordBits | _u32[i * 7 + 4]);
   LwSpan skipped(int i) => LwSpan(_u32[i * 7 + 5] << _wordBits | _u32[i * 7 + 6]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => kind(i),
-    1 => slot(i),
-    2 => value(i),
-    3 => extent(i),
-    4 => bytes(i),
-    5 => skipped(i),
-    _ => throw RangeError.range(f, 0, 5, 'f'),
-  };
 }
 
 /// One row of [LwLinkPartRows].
@@ -7308,8 +7079,6 @@ final class LwTextBlockRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.textBlocks;
-  @override
-  List<String> get fieldNames => const ['section', 'form', 'value', 'text', 'texts', 'words', 'slack', 'rest'];
   LwTextBlock operator [](int i) => LwTextBlock._((this, i));
   Iterable<LwTextBlock> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 12];
@@ -7322,18 +7091,6 @@ final class LwTextBlockRows extends LwRows {
   int wordsCount(int i) => _u32[i * 12 + 8];
   int slack(int i) => _u32[i * 12 + 9];
   LwSpan rest(int i) => LwSpan(_u32[i * 12 + 10] << _wordBits | _u32[i * 12 + 11]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => form(i),
-    2 => value(i),
-    3 => text(i),
-    4 => (textsFirst(i), textsCount(i)),
-    5 => (wordsFirst(i), wordsCount(i)),
-    6 => slack(i),
-    7 => rest(i),
-    _ => throw RangeError.range(f, 0, 7, 'f'),
-  };
 }
 
 /// One row of [LwTextBlockRows].
@@ -7416,8 +7173,6 @@ final class LwNumberBlockRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.numberBlocks;
-  @override
-  List<String> get fieldNames => const ['section', 'form', 'value', 'words', 'records', 'rest'];
   LwNumberBlock operator [](int i) => LwNumberBlock._((this, i));
   Iterable<LwNumberBlock> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 9];
@@ -7428,16 +7183,6 @@ final class LwNumberBlockRows extends LwRows {
   int recordsFirst(int i) => _u32[i * 9 + 5];
   int recordsCount(int i) => _u32[i * 9 + 6];
   LwSpan rest(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => form(i),
-    2 => value(i),
-    3 => (wordsFirst(i), wordsCount(i)),
-    4 => (recordsFirst(i), recordsCount(i)),
-    5 => rest(i),
-    _ => throw RangeError.range(f, 0, 5, 'f'),
-  };
 }
 
 /// One row of [LwNumberBlockRows].
@@ -7506,20 +7251,11 @@ final class LwNumberRecordRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.numberRecords;
-  @override
-  List<String> get fieldNames => const ['word', 'second', 'byte'];
   LwNumberRecord operator [](int i) => LwNumberRecord._((this, i));
   Iterable<LwNumberRecord> get rows => Iterable.generate(length, (i) => this[i]);
   int word(int i) => _u32[i * 3];
   int second(int i) => _u32[i * 3 + 1];
   int byte(int i) => _u32[i * 3 + 2];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => word(i),
-    1 => second(i),
-    2 => byte(i),
-    _ => throw RangeError.range(f, 0, 2, 'f'),
-  };
 }
 
 /// One row of [LwNumberRecordRows].
@@ -7560,8 +7296,6 @@ final class LwDigestRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.digests;
-  @override
-  List<String> get fieldNames => const ['section', 'form', 'version', 'digest', 'second', 'third', 'rest'];
   LwDigest operator [](int i) => LwDigest._((this, i));
   Iterable<LwDigest> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 11];
@@ -7571,17 +7305,6 @@ final class LwDigestRows extends LwRows {
   LwSpan second(int i) => LwSpan(_u32[i * 11 + 5] << _wordBits | _u32[i * 11 + 6]);
   LwSpan third(int i) => LwSpan(_u32[i * 11 + 7] << _wordBits | _u32[i * 11 + 8]);
   LwSpan rest(int i) => LwSpan(_u32[i * 11 + 9] << _wordBits | _u32[i * 11 + 10]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => form(i),
-    2 => version(i),
-    3 => digest(i),
-    4 => second(i),
-    5 => third(i),
-    6 => rest(i),
-    _ => throw RangeError.range(f, 0, 6, 'f'),
-  };
 }
 
 /// One row of [LwDigestRows].
@@ -7659,16 +7382,6 @@ final class LwVersionRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.versions;
-  @override
-  List<String> get fieldNames => const [
-    'section',
-    'version',
-    'region',
-    'reserved',
-    'version_text',
-    'info_text',
-    'rest',
-  ];
   LwVersion operator [](int i) => LwVersion._((this, i));
   Iterable<LwVersion> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 9];
@@ -7678,17 +7391,6 @@ final class LwVersionRows extends LwRows {
   LwSpan versionText(int i) => LwSpan(_u32[i * 9 + 3] << _wordBits | _u32[i * 9 + 4]);
   LwSpan infoText(int i) => LwSpan(_u32[i * 9 + 5] << _wordBits | _u32[i * 9 + 6]);
   LwSpan rest(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => version(i),
-    2 => region(i),
-    3 => reserved(i),
-    4 => versionText(i),
-    5 => infoText(i),
-    6 => rest(i),
-    _ => throw RangeError.range(f, 0, 6, 'f'),
-  };
 }
 
 /// One row of [LwVersionRows].
@@ -7766,41 +7468,6 @@ final class LwSaveRecordRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.saveRecords;
-  @override
-  List<String> get fieldNames => const [
-    'section',
-    'version',
-    'status_flags',
-    'option_flags',
-    'flags12',
-    'state_flags',
-    'unknown28',
-    'execution_system',
-    'front_panel_grid',
-    'block_diagram_grid',
-    'unknown16',
-    'window_flags',
-    'hidden_buttons',
-    'front_panel_flags',
-    'priority',
-    'vi_type',
-    'region',
-    'control_style',
-    'unknown40',
-    'unknown44',
-    'unknown48',
-    'unknown52',
-    'unknown80',
-    'digest96',
-    'tail_form',
-    'unknown112',
-    'unknown116',
-    'unknown136',
-    'unknown140',
-    'unknown120',
-    'digest144',
-    'tail',
-  ];
   LwSaveRecord operator [](int i) => LwSaveRecord._((this, i));
   Iterable<LwSaveRecord> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 34];
@@ -7835,42 +7502,6 @@ final class LwSaveRecordRows extends LwRows {
   LwSpan unknown120(int i) => LwSpan(_u32[i * 34 + 28] << _wordBits | _u32[i * 34 + 29]);
   LwSpan digest144(int i) => LwSpan(_u32[i * 34 + 30] << _wordBits | _u32[i * 34 + 31]);
   LwSpan tail(int i) => LwSpan(_u32[i * 34 + 32] << _wordBits | _u32[i * 34 + 33]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => version(i),
-    2 => statusFlags(i),
-    3 => optionFlags(i),
-    4 => flags12(i),
-    5 => stateFlags(i),
-    6 => unknown28(i),
-    7 => executionSystem(i),
-    8 => frontPanelGrid(i),
-    9 => blockDiagramGrid(i),
-    10 => unknown16(i),
-    11 => windowFlags(i),
-    12 => hiddenButtons(i),
-    13 => frontPanelFlags(i),
-    14 => priority(i),
-    15 => viType(i),
-    16 => region(i),
-    17 => controlStyle(i),
-    18 => unknown40(i),
-    19 => unknown44(i),
-    20 => unknown48(i),
-    21 => unknown52(i),
-    22 => unknown80(i),
-    23 => digest96(i),
-    24 => tailForm(i),
-    25 => unknown112(i),
-    26 => unknown116(i),
-    27 => unknown136(i),
-    28 => unknown140(i),
-    29 => unknown120(i),
-    30 => digest144(i),
-    31 => tail(i),
-    _ => throw RangeError.range(f, 0, 31, 'f'),
-  };
 }
 
 /// One row of [LwSaveRecordRows].
@@ -8056,22 +7687,6 @@ final class LwHistoryRows extends LwRows {
   final Int16List _i16;
   @override
   LwTable get tableId => LwTable.histories;
-  @override
-  List<String> get fieldNames => const [
-    'section',
-    'format_version',
-    'flags',
-    'revision',
-    'reserved12',
-    'reserved28',
-    'reserved32',
-    'top',
-    'left',
-    'bottom',
-    'right',
-    'unknown16',
-    'unknown36',
-  ];
   LwHistory operator [](int i) => LwHistory._((this, i));
   Iterable<LwHistory> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 11];
@@ -8087,23 +7702,6 @@ final class LwHistoryRows extends LwRows {
   int right(int i) => _i16[i * 22 + 17];
   int unknown16(int i) => _u32[i * 11 + 9];
   int unknown36(int i) => _u32[i * 11 + 10];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => formatVersion(i),
-    2 => flags(i),
-    3 => revision(i),
-    4 => reserved12(i),
-    5 => reserved28(i),
-    6 => reserved32(i),
-    7 => top(i),
-    8 => left(i),
-    9 => bottom(i),
-    10 => right(i),
-    11 => unknown16(i),
-    12 => unknown36(i),
-    _ => throw RangeError.range(f, 0, 12, 'f'),
-  };
 }
 
 /// One row of [LwHistoryRows].
@@ -8190,16 +7788,6 @@ final class LwFontTableRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.fontTables;
-  @override
-  List<String> get fieldNames => const [
-    'section',
-    'version',
-    'platform',
-    'predefined_slots',
-    'reserved',
-    'fonts',
-    'rest',
-  ];
   LwFontTable operator [](int i) => LwFontTable._((this, i));
   Iterable<LwFontTable> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 7];
@@ -8210,17 +7798,6 @@ final class LwFontTableRows extends LwRows {
   int fontsFirst(int i) => _u32[i * 7 + 3];
   int fontsCount(int i) => _u32[i * 7 + 4];
   LwSpan rest(int i) => LwSpan(_u32[i * 7 + 5] << _wordBits | _u32[i * 7 + 6]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => version(i),
-    2 => platform(i),
-    3 => predefinedSlots(i),
-    4 => reserved(i),
-    5 => (fontsFirst(i), fontsCount(i)),
-    6 => rest(i),
-    _ => throw RangeError.range(f, 0, 6, 'f'),
-  };
 }
 
 /// One row of [LwFontTableRows].
@@ -8292,18 +7869,6 @@ final class LwFontRows extends LwRows {
   final Uint8List _u8;
   @override
   LwTable get tableId => LwTable.fonts;
-  @override
-  List<String> get fieldNames => const [
-    'name_offset',
-    'size',
-    'flags',
-    'style',
-    'weight',
-    'resolved_size',
-    'metric_a',
-    'metric_b',
-    'name',
-  ];
   LwFont operator [](int i) => LwFont._((this, i));
   Iterable<LwFont> get rows => Iterable.generate(length, (i) => this[i]);
   int nameOffset(int i) => _u32[i * 6];
@@ -8315,19 +7880,6 @@ final class LwFontRows extends LwRows {
   int metricA(int i) => _u16[i * 12 + 6];
   int metricB(int i) => _u16[i * 12 + 7];
   LwSpan name(int i) => LwSpan(_u32[i * 6 + 4] << _wordBits | _u32[i * 6 + 5]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => nameOffset(i),
-    1 => size(i),
-    2 => flags(i),
-    3 => style(i),
-    4 => weight(i),
-    5 => resolvedSize(i),
-    6 => metricA(i),
-    7 => metricB(i),
-    8 => name(i),
-    _ => throw RangeError.range(f, 0, 8, 'f'),
-  };
 }
 
 /// One row of [LwFontRows].
@@ -8396,8 +7948,6 @@ final class LwTypeRefRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.typeRefs;
-  @override
-  List<String> get fieldNames => const ['section', 'form', 'index', 'pool', 'rest'];
   LwTypeRef operator [](int i) => LwTypeRef._((this, i));
   Iterable<LwTypeRef> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 6];
@@ -8405,15 +7955,6 @@ final class LwTypeRefRows extends LwRows {
   int index(int i) => _u32[i * 6 + 2];
   int pool(int i) => _u32[i * 6 + 3];
   LwSpan rest(int i) => LwSpan(_u32[i * 6 + 4] << _wordBits | _u32[i * 6 + 5]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => form(i),
-    2 => index(i),
-    3 => pool(i),
-    4 => rest(i),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
-  };
 }
 
 /// One row of [LwTypeRefRows].
@@ -8473,20 +8014,11 @@ final class LwIconRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.icons;
-  @override
-  List<String> get fieldNames => const ['section', 'bits', 'pixels'];
   LwIcon operator [](int i) => LwIcon._((this, i));
   Iterable<LwIcon> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 4];
   int bits(int i) => _u32[i * 4 + 1];
   LwSpan pixels(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => bits(i),
-    2 => pixels(i),
-    _ => throw RangeError.range(f, 0, 2, 'f'),
-  };
 }
 
 /// One row of [LwIconRows].
@@ -8538,25 +8070,6 @@ final class LwImageRows extends LwRows {
   final Int32List _i32;
   @override
   LwTable get tableId => LwTable.images;
-  @override
-  List<String> get fieldNames => const [
-    'section',
-    'form',
-    'width',
-    'height',
-    'depth',
-    'unknown16',
-    'pixel_bytes',
-    'picture',
-    'length12',
-    'length18',
-    'unknown40',
-    'unknown44',
-    'unknown46',
-    'head',
-    'pixels',
-    'trailer',
-  ];
   LwImage operator [](int i) => LwImage._((this, i));
   Iterable<LwImage> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 16];
@@ -8575,26 +8088,6 @@ final class LwImageRows extends LwRows {
   LwSpan head(int i) => LwSpan(_u32[i * 16 + 10] << _wordBits | _u32[i * 16 + 11]);
   LwSpan pixels(int i) => LwSpan(_u32[i * 16 + 12] << _wordBits | _u32[i * 16 + 13]);
   LwSpan trailer(int i) => LwSpan(_u32[i * 16 + 14] << _wordBits | _u32[i * 16 + 15]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => form(i),
-    2 => width(i),
-    3 => height(i),
-    4 => depth(i),
-    5 => unknown16(i),
-    6 => pixelBytes(i),
-    7 => picture(i),
-    8 => length12(i),
-    9 => length18(i),
-    10 => unknown40(i),
-    11 => unknown44(i),
-    12 => unknown46(i),
-    13 => head(i),
-    14 => pixels(i),
-    15 => trailer(i),
-    _ => throw RangeError.range(f, 0, 15, 'f'),
-  };
 }
 
 /// One row of [LwImageRows].
@@ -8708,26 +8201,6 @@ final class LwPictureRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.pictures;
-  @override
-  List<String> get fieldNames => const [
-    'section',
-    'form',
-    'width',
-    'height',
-    'ticks_per_second',
-    'layer_count',
-    'frame_count',
-    'play_time',
-    'simplicity_profile',
-    'bit_depth',
-    'colour_type',
-    'compression',
-    'filter',
-    'interlace',
-    'reserved',
-    'chunks',
-    'rest',
-  ];
   LwPicture operator [](int i) => LwPicture._((this, i));
   Iterable<LwPicture> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 16];
@@ -8748,27 +8221,6 @@ final class LwPictureRows extends LwRows {
   int chunksFirst(int i) => _u32[i * 16 + 12];
   int chunksCount(int i) => _u32[i * 16 + 13];
   LwSpan rest(int i) => LwSpan(_u32[i * 16 + 14] << _wordBits | _u32[i * 16 + 15]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => form(i),
-    2 => width(i),
-    3 => height(i),
-    4 => ticksPerSecond(i),
-    5 => layerCount(i),
-    6 => frameCount(i),
-    7 => playTime(i),
-    8 => simplicityProfile(i),
-    9 => bitDepth(i),
-    10 => colourType(i),
-    11 => compression(i),
-    12 => filter(i),
-    13 => interlace(i),
-    14 => reserved(i),
-    15 => (chunksFirst(i), chunksCount(i)),
-    16 => rest(i),
-    _ => throw RangeError.range(f, 0, 16, 'f'),
-  };
 }
 
 /// One row of [LwPictureRows].
@@ -8876,18 +8328,10 @@ final class LwPictureChunkRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.pictureChunks;
-  @override
-  List<String> get fieldNames => const ['type', 'data'];
   LwPictureChunk operator [](int i) => LwPictureChunk._((this, i));
   Iterable<LwPictureChunk> get rows => Iterable.generate(length, (i) => this[i]);
   int type(int i) => _u32[i * 3];
   LwSpan data(int i) => LwSpan(_u32[i * 3 + 1] << _wordBits | _u32[i * 3 + 2]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => type(i),
-    1 => data(i),
-    _ => throw RangeError.range(f, 0, 1, 'f'),
-  };
 }
 
 /// One row of [LwPictureChunkRows].
@@ -8927,28 +8371,6 @@ final class LwCodeRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.codes;
-  @override
-  List<String> get fieldNames => const [
-    'section',
-    'form',
-    'architecture',
-    'unknown0',
-    'table_at',
-    'unknown12',
-    'unknown16',
-    'unknown24',
-    'unknown28',
-    'fill',
-    'trailer_unknown4',
-    'trailer_fill',
-    'counted',
-    'regions',
-    'imports',
-    'texts',
-    'entries',
-    'pages',
-    'image',
-  ];
   LwCode operator [](int i) => LwCode._((this, i));
   Iterable<LwCode> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 25];
@@ -8973,29 +8395,6 @@ final class LwCodeRows extends LwRows {
   LwSpan entries(int i) => LwSpan(_u32[i * 25 + 19] << _wordBits | _u32[i * 25 + 20]);
   LwSpan pages(int i) => LwSpan(_u32[i * 25 + 21] << _wordBits | _u32[i * 25 + 22]);
   LwSpan image(int i) => LwSpan(_u32[i * 25 + 23] << _wordBits | _u32[i * 25 + 24]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => form(i),
-    2 => architecture(i),
-    3 => unknown0(i),
-    4 => tableAt(i),
-    5 => unknown12(i),
-    6 => unknown16(i),
-    7 => unknown24(i),
-    8 => unknown28(i),
-    9 => fill(i),
-    10 => trailerUnknown4(i),
-    11 => trailerFill(i),
-    12 => counted(i),
-    13 => (regionsFirst(i), regionsCount(i)),
-    14 => (importsFirst(i), importsCount(i)),
-    15 => (textsFirst(i), textsCount(i)),
-    16 => entries(i),
-    17 => pages(i),
-    18 => image(i),
-    _ => throw RangeError.range(f, 0, 18, 'f'),
-  };
 }
 
 /// One row of [LwCodeRows].
@@ -9127,21 +8526,12 @@ final class LwCodeRegionRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.codeRegions;
-  @override
-  List<String> get fieldNames => const ['offset', 'bytes', 'fixups'];
   LwCodeRegion operator [](int i) => LwCodeRegion._((this, i));
   Iterable<LwCodeRegion> get rows => Iterable.generate(length, (i) => this[i]);
   int offset(int i) => _u32[i * 5];
   LwSpan bytes(int i) => LwSpan(_u32[i * 5 + 1] << _wordBits | _u32[i * 5 + 2]);
   int fixupsFirst(int i) => _u32[i * 5 + 3];
   int fixupsCount(int i) => _u32[i * 5 + 4];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => offset(i),
-    1 => bytes(i),
-    2 => (fixupsFirst(i), fixupsCount(i)),
-    _ => throw RangeError.range(f, 0, 2, 'f'),
-  };
 }
 
 /// One row of [LwCodeRegionRows].
@@ -9192,21 +8582,12 @@ final class LwCodeImportRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.codeImports;
-  @override
-  List<String> get fieldNames => const ['id', 'group', 'fixups'];
   LwCodeImport operator [](int i) => LwCodeImport._((this, i));
   Iterable<LwCodeImport> get rows => Iterable.generate(length, (i) => this[i]);
   int id(int i) => _u16[i * 6];
   int group(int i) => _u16[i * 6 + 1];
   int fixupsFirst(int i) => _u32[i * 3 + 1];
   int fixupsCount(int i) => _u32[i * 3 + 2];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => id(i),
-    1 => group(i),
-    2 => (fixupsFirst(i), fixupsCount(i)),
-    _ => throw RangeError.range(f, 0, 2, 'f'),
-  };
 }
 
 /// One row of [LwCodeImportRows].
@@ -9253,22 +8634,12 @@ final class LwCodeFixupRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.codeFixups;
-  @override
-  List<String> get fieldNames => const ['kind', 'region', 'offset', 'addend'];
   LwCodeFixup operator [](int i) => LwCodeFixup._((this, i));
   Iterable<LwCodeFixup> get rows => Iterable.generate(length, (i) => this[i]);
   int kind(int i) => _u16[i * 6];
   int region(int i) => _u16[i * 6 + 1];
   int offset(int i) => _u32[i * 3 + 1];
   int addend(int i) => _u32[i * 3 + 2];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => kind(i),
-    1 => region(i),
-    2 => offset(i),
-    3 => addend(i),
-    _ => throw RangeError.range(f, 0, 3, 'f'),
-  };
 }
 
 /// One row of [LwCodeFixupRows].
@@ -9313,8 +8684,6 @@ final class LwTagStoreRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.tagStores;
-  @override
-  List<String> get fieldNames => const ['section', 'form', 'framing', 'objects', 'entries', 'rest'];
   LwTagStore operator [](int i) => LwTagStore._((this, i));
   Iterable<LwTagStore> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 9];
@@ -9325,16 +8694,6 @@ final class LwTagStoreRows extends LwRows {
   int entriesFirst(int i) => _u32[i * 9 + 5];
   int entriesCount(int i) => _u32[i * 9 + 6];
   LwSpan rest(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => form(i),
-    2 => framing(i),
-    3 => (objectsFirst(i), objectsCount(i)),
-    4 => (entriesFirst(i), entriesCount(i)),
-    5 => rest(i),
-    _ => throw RangeError.range(f, 0, 5, 'f'),
-  };
 }
 
 /// One row of [LwTagStoreRows].
@@ -9402,21 +8761,12 @@ final class LwTagEntryRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.tagEntries;
-  @override
-  List<String> get fieldNames => const ['name', 'variant', 'value'];
   LwTagEntry operator [](int i) => LwTagEntry._((this, i));
   Iterable<LwTagEntry> get rows => Iterable.generate(length, (i) => this[i]);
   LwSpan name(int i) => LwSpan(_u32[i * 6] << _wordBits | _u32[i * 6 + 1]);
   int variantFirst(int i) => _u32[i * 6 + 2];
   int variantCount(int i) => _u32[i * 6 + 3];
   LwSpan value(int i) => LwSpan(_u32[i * 6 + 4] << _wordBits | _u32[i * 6 + 5]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => name(i),
-    1 => (variantFirst(i), variantCount(i)),
-    2 => value(i),
-    _ => throw RangeError.range(f, 0, 2, 'f'),
-  };
 }
 
 /// One row of [LwTagEntryRows].
@@ -9469,8 +8819,6 @@ final class LwVariantRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.variants;
-  @override
-  List<String> get fieldNames => const ['section', 'version', 'pool', 'name', 'data', 'classed', 'edits', 'attributes'];
   LwVariant operator [](int i) => LwVariant._((this, i));
   Iterable<LwVariant> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 14];
@@ -9484,18 +8832,6 @@ final class LwVariantRows extends LwRows {
   int editsCount(int i) => _u32[i * 14 + 11];
   int attributesFirst(int i) => _u32[i * 14 + 12];
   int attributesCount(int i) => _u32[i * 14 + 13];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => version(i),
-    2 => (poolFirst(i), poolCount(i)),
-    3 => name(i),
-    4 => data(i),
-    5 => classed(i),
-    6 => (editsFirst(i), editsCount(i)),
-    7 => (attributesFirst(i), attributesCount(i)),
-    _ => throw RangeError.range(f, 0, 7, 'f'),
-  };
 }
 
 /// One row of [LwVariantRows].
@@ -9587,25 +8923,6 @@ final class LwIconEditRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.iconEdits;
-  @override
-  List<String> get fieldNames => const [
-    'version',
-    'class',
-    'class_major',
-    'class_minor',
-    'class_fix',
-    'class_build',
-    'unknown0',
-    'unknown2',
-    'path_type',
-    'path',
-    'composite',
-    'layers',
-    'texts',
-    'words',
-    'font',
-    'bytes',
-  ];
   LwIconEdit operator [](int i) => LwIconEdit._((this, i));
   Iterable<LwIconEdit> get rows => Iterable.generate(length, (i) => this[i]);
   LwSpan version(int i) => LwSpan(_u32[i * 22] << _wordBits | _u32[i * 22 + 1]);
@@ -9630,26 +8947,6 @@ final class LwIconEditRows extends LwRows {
   LwSpan font(int i) => LwSpan(_u32[i * 22 + 18] << _wordBits | _u32[i * 22 + 19]);
   int bytesFirst(int i) => _u32[i * 22 + 20];
   int bytesCount(int i) => _u32[i * 22 + 21];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => version(i),
-    1 => (classFirst(i), classCount(i)),
-    2 => classMajor(i),
-    3 => classMinor(i),
-    4 => classFix(i),
-    5 => classBuild(i),
-    6 => unknown0(i),
-    7 => unknown2(i),
-    8 => pathType(i),
-    9 => (pathFirst(i), pathCount(i)),
-    10 => composite(i),
-    11 => (layersFirst(i), layersCount(i)),
-    12 => (textsFirst(i), textsCount(i)),
-    13 => (wordsFirst(i), wordsCount(i)),
-    14 => font(i),
-    15 => (bytesFirst(i), bytesCount(i)),
-    _ => throw RangeError.range(f, 0, 15, 'f'),
-  };
 }
 
 /// One row of [LwIconEditRows].
@@ -9787,32 +9084,6 @@ final class LwIconLayerRows extends LwRows {
   final Int16List _i16;
   @override
   LwTable get tableId => LwTable.iconLayers;
-  @override
-  List<String> get fieldNames => const [
-    'class',
-    'class_major',
-    'class_minor',
-    'class_fix',
-    'class_build',
-    'unknown0',
-    'unknown4',
-    'name',
-    'unknown_end0',
-    'unknown_end1',
-    'unknown_end2',
-    'form',
-    'top',
-    'left',
-    'bottom',
-    'right',
-    'depth',
-    'unknown28',
-    'unknown20',
-    'unknown24',
-    'pixels',
-    'mask',
-    'picture',
-  ];
   LwIconLayer operator [](int i) => LwIconLayer._((this, i));
   Iterable<LwIconLayer> get rows => Iterable.generate(length, (i) => this[i]);
   int classFirst(int i) => _u32[i * 21];
@@ -9839,33 +9110,6 @@ final class LwIconLayerRows extends LwRows {
   LwSpan pixels(int i) => LwSpan(_u32[i * 21 + 15] << _wordBits | _u32[i * 21 + 16]);
   LwSpan mask(int i) => LwSpan(_u32[i * 21 + 17] << _wordBits | _u32[i * 21 + 18]);
   LwSpan picture(int i) => LwSpan(_u32[i * 21 + 19] << _wordBits | _u32[i * 21 + 20]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => (classFirst(i), classCount(i)),
-    1 => classMajor(i),
-    2 => classMinor(i),
-    3 => classFix(i),
-    4 => classBuild(i),
-    5 => unknown0(i),
-    6 => unknown4(i),
-    7 => name(i),
-    8 => unknownEnd0(i),
-    9 => unknownEnd1(i),
-    10 => unknownEnd2(i),
-    11 => form(i),
-    12 => top(i),
-    13 => left(i),
-    14 => bottom(i),
-    15 => right(i),
-    16 => depth(i),
-    17 => unknown28(i),
-    18 => unknown20(i),
-    19 => unknown24(i),
-    20 => pixels(i),
-    21 => mask(i),
-    22 => picture(i),
-    _ => throw RangeError.range(f, 0, 22, 'f'),
-  };
 }
 
 /// One row of [LwIconLayerRows].
@@ -10009,37 +9253,6 @@ final class LwPrintRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.prints;
-  @override
-  List<String> get fieldNames => const [
-    'section',
-    'zero0',
-    'unknown4',
-    'zero16',
-    'zero24',
-    'pixels_per_point',
-    'margin_top',
-    'margin_left',
-    'margin_bottom',
-    'margin_right',
-    'half116',
-    'printable_height_pixels',
-    'printable_width_pixels',
-    'printable_height_points',
-    'printable_width_points',
-    'printable_height_points_again',
-    'printable_width_points_again',
-    'unknown8',
-    'unknown12',
-    'unknown36',
-    'unknown40',
-    'unknown44',
-    'unknown76',
-    'unknown80',
-    'unknown84',
-    'unknown88',
-    'unknown108',
-    'extra',
-  ];
   LwPrint operator [](int i) => LwPrint._((this, i));
   Iterable<LwPrint> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 26];
@@ -10071,38 +9284,6 @@ final class LwPrintRows extends LwRows {
   int unknown108(int i) => _u32[i * 26 + 23];
   int extraFirst(int i) => _u32[i * 26 + 24];
   int extraCount(int i) => _u32[i * 26 + 25];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => zero0(i),
-    2 => unknown4(i),
-    3 => zero16(i),
-    4 => zero24(i),
-    5 => pixelsPerPoint(i),
-    6 => marginTop(i),
-    7 => marginLeft(i),
-    8 => marginBottom(i),
-    9 => marginRight(i),
-    10 => half116(i),
-    11 => printableHeightPixels(i),
-    12 => printableWidthPixels(i),
-    13 => printableHeightPoints(i),
-    14 => printableWidthPoints(i),
-    15 => printableHeightPointsAgain(i),
-    16 => printableWidthPointsAgain(i),
-    17 => unknown8(i),
-    18 => unknown12(i),
-    19 => unknown36(i),
-    20 => unknown40(i),
-    21 => unknown44(i),
-    22 => unknown76(i),
-    23 => unknown80(i),
-    24 => unknown84(i),
-    25 => unknown88(i),
-    26 => unknown108(i),
-    27 => (extraFirst(i), extraCount(i)),
-    _ => throw RangeError.range(f, 0, 27, 'f'),
-  };
 }
 
 /// One row of [LwPrintRows].
@@ -10255,33 +9436,6 @@ final class LwMetafileRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.metafiles;
-  @override
-  List<String> get fieldNames => const [
-    'section',
-    'bounds_left',
-    'bounds_top',
-    'bounds_right',
-    'bounds_bottom',
-    'frame_left',
-    'frame_top',
-    'frame_right',
-    'frame_bottom',
-    'version',
-    'file_bytes',
-    'record_count',
-    'handle_count',
-    'reserved',
-    'description_length',
-    'description_offset',
-    'palette_entries',
-    'device_width',
-    'device_height',
-    'device_width_mm',
-    'device_height_mm',
-    'header_rest',
-    'records',
-    'rest',
-  ];
   LwMetafile operator [](int i) => LwMetafile._((this, i));
   Iterable<LwMetafile> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 26];
@@ -10309,34 +9463,6 @@ final class LwMetafileRows extends LwRows {
   int recordsFirst(int i) => _u32[i * 26 + 22];
   int recordsCount(int i) => _u32[i * 26 + 23];
   LwSpan rest(int i) => LwSpan(_u32[i * 26 + 24] << _wordBits | _u32[i * 26 + 25]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => boundsLeft(i),
-    2 => boundsTop(i),
-    3 => boundsRight(i),
-    4 => boundsBottom(i),
-    5 => frameLeft(i),
-    6 => frameTop(i),
-    7 => frameRight(i),
-    8 => frameBottom(i),
-    9 => version(i),
-    10 => fileBytes(i),
-    11 => recordCount(i),
-    12 => handleCount(i),
-    13 => reserved(i),
-    14 => descriptionLength(i),
-    15 => descriptionOffset(i),
-    16 => paletteEntries(i),
-    17 => deviceWidth(i),
-    18 => deviceHeight(i),
-    19 => deviceWidthMm(i),
-    20 => deviceHeightMm(i),
-    21 => headerRest(i),
-    22 => (recordsFirst(i), recordsCount(i)),
-    23 => rest(i),
-    _ => throw RangeError.range(f, 0, 23, 'f'),
-  };
 }
 
 /// One row of [LwMetafileRows].
@@ -10476,8 +9602,6 @@ final class LwMetafileRecordRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.metafileRecords;
-  @override
-  List<String> get fieldNames => const ['type', 'parameters', 'words', 'bitmap_info', 'bits', 'windows_metafile'];
   LwMetafileRecord operator [](int i) => LwMetafileRecord._((this, i));
   Iterable<LwMetafileRecord> get rows => Iterable.generate(length, (i) => this[i]);
   int type(int i) => _u32[i * 11];
@@ -10487,16 +9611,6 @@ final class LwMetafileRecordRows extends LwRows {
   LwSpan bitmapInfo(int i) => LwSpan(_u32[i * 11 + 5] << _wordBits | _u32[i * 11 + 6]);
   LwSpan bits(int i) => LwSpan(_u32[i * 11 + 7] << _wordBits | _u32[i * 11 + 8]);
   LwSpan windowsMetafile(int i) => LwSpan(_u32[i * 11 + 9] << _wordBits | _u32[i * 11 + 10]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => type(i),
-    1 => parameters(i),
-    2 => (wordsFirst(i), wordsCount(i)),
-    3 => bitmapInfo(i),
-    4 => bits(i),
-    5 => windowsMetafile(i),
-    _ => throw RangeError.range(f, 0, 5, 'f'),
-  };
 }
 
 /// One row of [LwMetafileRecordRows].
@@ -10570,31 +9684,6 @@ final class LwTextRecordRows extends LwRows {
   final Int16List _i16;
   @override
   LwTable get tableId => LwTable.textRecords;
-  @override
-  List<String> get fieldNames => const [
-    'section',
-    'unknown8',
-    'background',
-    'zero36',
-    'top',
-    'left',
-    'bottom',
-    'right',
-    'unknown0',
-    'unknown4',
-    'unknown20',
-    'unknown24',
-    'unknown28',
-    'unknown32',
-    'unknown44',
-    'unknown48',
-    'unknown52',
-    'unknown56',
-    'unknown60',
-    'unknown64',
-    'unknown68',
-    'runs',
-  ];
   LwTextRecord operator [](int i) => LwTextRecord._((this, i));
   Iterable<LwTextRecord> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 21];
@@ -10620,32 +9709,6 @@ final class LwTextRecordRows extends LwRows {
   int unknown68(int i) => _u32[i * 21 + 18];
   int runsFirst(int i) => _u32[i * 21 + 19];
   int runsCount(int i) => _u32[i * 21 + 20];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => unknown8(i),
-    2 => background(i),
-    3 => zero36(i),
-    4 => top(i),
-    5 => left(i),
-    6 => bottom(i),
-    7 => right(i),
-    8 => unknown0(i),
-    9 => unknown4(i),
-    10 => unknown20(i),
-    11 => unknown24(i),
-    12 => unknown28(i),
-    13 => unknown32(i),
-    14 => unknown44(i),
-    15 => unknown48(i),
-    16 => unknown52(i),
-    17 => unknown56(i),
-    18 => unknown60(i),
-    19 => unknown64(i),
-    20 => unknown68(i),
-    21 => (runsFirst(i), runsCount(i)),
-    _ => throw RangeError.range(f, 0, 21, 'f'),
-  };
 }
 
 /// One row of [LwTextRecordRows].
@@ -10770,8 +9833,6 @@ final class LwCHeapRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.cHeaps;
-  @override
-  List<String> get fieldNames => const ['section', 'records', 'tail', 'values'];
   LwCHeap operator [](int i) => LwCHeap._((this, i));
   Iterable<LwCHeap> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 7];
@@ -10780,14 +9841,6 @@ final class LwCHeapRows extends LwRows {
   LwSpan tail(int i) => LwSpan(_u32[i * 7 + 3] << _wordBits | _u32[i * 7 + 4]);
   int valuesFirst(int i) => _u32[i * 7 + 5];
   int valuesCount(int i) => _u32[i * 7 + 6];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => (recordsFirst(i), recordsCount(i)),
-    2 => tail(i),
-    3 => (valuesFirst(i), valuesCount(i)),
-    _ => throw RangeError.range(f, 0, 3, 'f'),
-  };
 }
 
 /// One row of [LwCHeapRows].
@@ -10848,8 +9901,6 @@ final class LwDirectoryRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.directories;
-  @override
-  List<String> get fieldNames => const ['section', 'unknown0', 'version', 'unknown12', 'unknown16', 'entries'];
   LwDirectory operator [](int i) => LwDirectory._((this, i));
   Iterable<LwDirectory> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 7];
@@ -10859,16 +9910,6 @@ final class LwDirectoryRows extends LwRows {
   int unknown16(int i) => _u32[i * 7 + 4];
   int entriesFirst(int i) => _u32[i * 7 + 5];
   int entriesCount(int i) => _u32[i * 7 + 6];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => unknown0(i),
-    2 => version(i),
-    3 => unknown12(i),
-    4 => unknown16(i),
-    5 => (entriesFirst(i), entriesCount(i)),
-    _ => throw RangeError.range(f, 0, 5, 'f'),
-  };
 }
 
 /// One row of [LwDirectoryRows].
@@ -10929,18 +9970,6 @@ final class LwDirectoryEntryRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.directoryEntries;
-  @override
-  List<String> get fieldNames => const [
-    'id',
-    'kind',
-    'version',
-    'unknown12',
-    'unknown16',
-    'unknown20',
-    'unknown24',
-    'unknown28',
-    'name',
-  ];
   LwDirectoryEntry operator [](int i) => LwDirectoryEntry._((this, i));
   Iterable<LwDirectoryEntry> get rows => Iterable.generate(length, (i) => this[i]);
   int id(int i) => _u32[i * 10];
@@ -10952,19 +9981,6 @@ final class LwDirectoryEntryRows extends LwRows {
   int unknown24(int i) => _u32[i * 10 + 6];
   int unknown28(int i) => _u32[i * 10 + 7];
   LwSpan name(int i) => LwSpan(_u32[i * 10 + 8] << _wordBits | _u32[i * 10 + 9]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => id(i),
-    1 => kind(i),
-    2 => version(i),
-    3 => unknown12(i),
-    4 => unknown16(i),
-    5 => unknown20(i),
-    6 => unknown24(i),
-    7 => unknown28(i),
-    8 => name(i),
-    _ => throw RangeError.range(f, 0, 8, 'f'),
-  };
 }
 
 /// One row of [LwDirectoryEntryRows].
@@ -11033,20 +10049,11 @@ final class LwFaultRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.faults;
-  @override
-  List<String> get fieldNames => const ['section', 'at', 'reason'];
   LwFault operator [](int i) => LwFault._((this, i));
   Iterable<LwFault> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 3];
   int at(int i) => _u32[i * 3 + 1];
   int reason(int i) => _u32[i * 3 + 2];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => at(i),
-    2 => reason(i),
-    _ => throw RangeError.range(f, 0, 2, 'f'),
-  };
 }
 
 /// One row of [LwFaultRows].
@@ -11083,33 +10090,6 @@ final class LwObjectRows extends LwRows {
   final Int32List _i32;
   @override
   LwTable get tableId => LwTable.objects;
-  @override
-  List<String> get fieldNames => const [
-    'oid',
-    'record',
-    'parent',
-    'end',
-    'class_code',
-    'heap',
-    'role',
-    'flags',
-    'left',
-    'top',
-    'right',
-    'bottom',
-    'has_bounds',
-    'depth',
-    'carries',
-    'carries_basis',
-    'holds_terminals',
-    'label',
-    'short_text',
-    'type',
-    'background',
-    'foreground',
-    'content',
-    'chrome',
-  ];
   LwObject operator [](int i) => LwObject._((this, i));
   Iterable<LwObject> get rows => Iterable.generate(length, (i) => this[i]);
   int oid(int i) => _u32[i * 20];
@@ -11136,34 +10116,6 @@ final class LwObjectRows extends LwRows {
   int foreground(int i) => _u32[i * 20 + 17];
   int content(int i) => _u32[i * 20 + 18];
   int chrome(int i) => _u32[i * 20 + 19];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => oid(i),
-    1 => record(i),
-    2 => parent(i),
-    3 => end(i),
-    4 => classCode(i),
-    5 => heap(i),
-    6 => role(i),
-    7 => flags(i),
-    8 => left(i),
-    9 => top(i),
-    10 => right(i),
-    11 => bottom(i),
-    12 => hasBounds(i),
-    13 => depth(i),
-    14 => carries(i),
-    15 => carriesBasis(i),
-    16 => holdsTerminals(i),
-    17 => label(i),
-    18 => shortText(i),
-    19 => type(i),
-    20 => background(i),
-    21 => foreground(i),
-    22 => content(i),
-    23 => chrome(i),
-    _ => throw RangeError.range(f, 0, 23, 'f'),
-  };
 }
 
 /// One row of [LwObjectRows].
@@ -11272,8 +10224,6 @@ final class LwReferenceRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.references;
-  @override
-  List<String> get fieldNames => const ['owner', 'record', 'target_oid', 'target', 'kind'];
   LwReference operator [](int i) => LwReference._((this, i));
   Iterable<LwReference> get rows => Iterable.generate(length, (i) => this[i]);
   int owner(int i) => _u32[i * 5];
@@ -11281,15 +10231,6 @@ final class LwReferenceRows extends LwRows {
   int targetOid(int i) => _u32[i * 5 + 2];
   int target(int i) => _u32[i * 5 + 3];
   int kind(int i) => _u32[i * 5 + 4];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => owner(i),
-    1 => record(i),
-    2 => targetOid(i),
-    3 => target(i),
-    4 => kind(i),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
-  };
 }
 
 /// One row of [LwReferenceRows].
@@ -11336,8 +10277,6 @@ final class LwExtentRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.extents;
-  @override
-  List<String> get fieldNames => const ['table', 'field', 'row', 'at', 'len'];
   LwExtent operator [](int i) => LwExtent._((this, i));
   Iterable<LwExtent> get rows => Iterable.generate(length, (i) => this[i]);
   LwTable? table(int i) {
@@ -11349,15 +10288,6 @@ final class LwExtentRows extends LwRows {
   int row(int i) => _u32[i * 4 + 1];
   int at(int i) => _u32[i * 4 + 2];
   int len(int i) => _u32[i * 4 + 3];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => _u16[i * 8],
-    1 => fieldIndex(i),
-    2 => row(i),
-    3 => at(i),
-    4 => len(i),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
-  };
 }
 
 /// One row of [LwExtentRows].
@@ -11390,22 +10320,6 @@ final class LwNodeRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.nodes;
-  @override
-  List<String> get fieldNames => const [
-    'object',
-    'kind',
-    'what',
-    'variant',
-    'frame',
-    'inside',
-    'terminals',
-    'candidates',
-    'text',
-    'path',
-    'path_base',
-    'path_parts',
-    'diagram',
-  ];
   LwNode operator [](int i) => LwNode._((this, i));
   Iterable<LwNode> get rows => Iterable.generate(length, (i) => this[i]);
   int object(int i) => _u32[i * 17];
@@ -11423,23 +10337,6 @@ final class LwNodeRows extends LwRows {
   int pathPartsFirst(int i) => _u32[i * 17 + 14];
   int pathPartsCount(int i) => _u32[i * 17 + 15];
   int diagram(int i) => _u32[i * 17 + 16];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => object(i),
-    1 => kind(i),
-    2 => what(i),
-    3 => variant(i),
-    4 => frame(i),
-    5 => inside(i),
-    6 => (terminalsFirst(i), terminalsCount(i)),
-    7 => candidates(i),
-    8 => text(i),
-    9 => path(i),
-    10 => pathBase(i),
-    11 => (pathPartsFirst(i), pathPartsCount(i)),
-    12 => diagram(i),
-    _ => throw RangeError.range(f, 0, 12, 'f'),
-  };
 }
 
 /// One row of [LwNodeRows].
@@ -11560,31 +10457,6 @@ final class LwTerminalRows extends LwRows {
   final Int32List _i32;
   @override
   LwTable get tableId => LwTable.terminals;
-  @override
-  List<String> get fieldNames => const [
-    'object',
-    'node',
-    'index',
-    'wire',
-    'stands_for',
-    'type',
-    'direction',
-    'role',
-    'flags',
-    'reserved',
-    'pair',
-    'frame',
-    'border',
-    'part_flags',
-    'glyph',
-    'name',
-    'attach_x',
-    'attach_y',
-    'left',
-    'top',
-    'right',
-    'bottom',
-  ];
   LwTerminal operator [](int i) => LwTerminal._((this, i));
   Iterable<LwTerminal> get rows => Iterable.generate(length, (i) => this[i]);
   int object(int i) => _u32[i * 20];
@@ -11609,32 +10481,6 @@ final class LwTerminalRows extends LwRows {
   int top(int i) => _i32[i * 20 + 17];
   int right(int i) => _i32[i * 20 + 18];
   int bottom(int i) => _i32[i * 20 + 19];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => object(i),
-    1 => node(i),
-    2 => index(i),
-    3 => wire(i),
-    4 => standsFor(i),
-    5 => type(i),
-    6 => direction(i),
-    7 => role(i),
-    8 => flags(i),
-    9 => reserved(i),
-    10 => pair(i),
-    11 => frame(i),
-    12 => border(i),
-    13 => partFlags(i),
-    14 => glyph(i),
-    15 => name(i),
-    16 => attachX(i),
-    17 => attachY(i),
-    18 => left(i),
-    19 => top(i),
-    20 => right(i),
-    21 => bottom(i),
-    _ => throw RangeError.range(f, 0, 21, 'f'),
-  };
 }
 
 /// One row of [LwTerminalRows].
@@ -11753,31 +10599,6 @@ final class LwWireRows extends LwRows {
   final Uint8List _u8;
   @override
   LwTable get tableId => LwTable.wires;
-  @override
-  List<String> get fieldNames => const [
-    'object',
-    'type_code',
-    'dimensions',
-    'fidelity',
-    'known',
-    'depth',
-    'reserved0',
-    'reserved1',
-    'reserved2',
-    'type',
-    'frame',
-    'inside',
-    'net',
-    'net_type',
-    'net_carries',
-    'net_reserved0',
-    'net_reserved1',
-    'net_reserved2',
-    'net_flags',
-    'source',
-    'ends',
-    'segments',
-  ];
   LwWire operator [](int i) => LwWire._((this, i));
   Iterable<LwWire> get rows => Iterable.generate(length, (i) => this[i]);
   int object(int i) => _u32[i * 15];
@@ -11804,32 +10625,6 @@ final class LwWireRows extends LwRows {
   int endsCount(int i) => _u32[i * 15 + 12];
   int segmentsFirst(int i) => _u32[i * 15 + 13];
   int segmentsCount(int i) => _u32[i * 15 + 14];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => object(i),
-    1 => typeCode(i),
-    2 => dimensions(i),
-    3 => fidelity(i),
-    4 => known(i),
-    5 => depth(i),
-    6 => reserved0(i),
-    7 => reserved1(i),
-    8 => reserved2(i),
-    9 => type(i),
-    10 => frame(i),
-    11 => inside(i),
-    12 => net(i),
-    13 => netType(i),
-    14 => netCarries(i),
-    15 => netReserved0(i),
-    16 => netReserved1(i),
-    17 => netReserved2(i),
-    18 => netFlags(i),
-    19 => source(i),
-    20 => (endsFirst(i), endsCount(i)),
-    21 => (segmentsFirst(i), segmentsCount(i)),
-    _ => throw RangeError.range(f, 0, 21, 'f'),
-  };
 }
 
 /// One row of [LwWireRows].
@@ -11946,28 +10741,6 @@ final class LwWireEndRows extends LwRows {
   final Int32List _i32;
   @override
   LwTable get tableId => LwTable.wireEnds;
-  @override
-  List<String> get fieldNames => const [
-    'wire',
-    'terminal',
-    'object',
-    'oid',
-    'type',
-    'has',
-    'anchor_left',
-    'anchor_top',
-    'anchor_right',
-    'anchor_bottom',
-    'meets_left',
-    'meets_top',
-    'meets_right',
-    'meets_bottom',
-    'segment',
-    'segment_point',
-    'placed',
-    'heading_x',
-    'heading_y',
-  ];
   LwWireEnd operator [](int i) => LwWireEnd._((this, i));
   Iterable<LwWireEnd> get rows => Iterable.generate(length, (i) => this[i]);
   int wire(int i) => _u32[i * 19];
@@ -11989,29 +10762,6 @@ final class LwWireEndRows extends LwRows {
   int placed(int i) => _u32[i * 19 + 16];
   int headingX(int i) => _i32[i * 19 + 17];
   int headingY(int i) => _i32[i * 19 + 18];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => wire(i),
-    1 => terminal(i),
-    2 => object(i),
-    3 => oid(i),
-    4 => type(i),
-    5 => has(i),
-    6 => anchorLeft(i),
-    7 => anchorTop(i),
-    8 => anchorRight(i),
-    9 => anchorBottom(i),
-    10 => meetsLeft(i),
-    11 => meetsTop(i),
-    12 => meetsRight(i),
-    13 => meetsBottom(i),
-    14 => segment(i),
-    15 => segmentPoint(i),
-    16 => placed(i),
-    17 => headingX(i),
-    18 => headingY(i),
-    _ => throw RangeError.range(f, 0, 18, 'f'),
-  };
 }
 
 /// One row of [LwWireEndRows].
@@ -12108,8 +10858,6 @@ final class LwWireSegmentRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.wireSegments;
-  @override
-  List<String> get fieldNames => const ['from_x', 'from_y', 'to_x', 'to_y', 'from_junction', 'to_junction'];
   LwWireSegment operator [](int i) => LwWireSegment._((this, i));
   Iterable<LwWireSegment> get rows => Iterable.generate(length, (i) => this[i]);
   int fromX(int i) => _i32[i * 5];
@@ -12118,16 +10866,6 @@ final class LwWireSegmentRows extends LwRows {
   int toY(int i) => _i32[i * 5 + 3];
   int fromJunction(int i) => _u16[i * 10 + 8];
   int toJunction(int i) => _u16[i * 10 + 9];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => fromX(i),
-    1 => fromY(i),
-    2 => toX(i),
-    3 => toY(i),
-    4 => fromJunction(i),
-    5 => toJunction(i),
-    _ => throw RangeError.range(f, 0, 5, 'f'),
-  };
 }
 
 /// One row of [LwWireSegmentRows].
@@ -12163,8 +10901,6 @@ final class LwStructureRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.structures;
-  @override
-  List<String> get fieldNames => const ['object', 'kind', 'frames', 'shown', 'default_frame', 'label', 'label_short'];
   LwStructure operator [](int i) => LwStructure._((this, i));
   Iterable<LwStructure> get rows => Iterable.generate(length, (i) => this[i]);
   int object(int i) => _u32[i * 9];
@@ -12175,17 +10911,6 @@ final class LwStructureRows extends LwRows {
   int defaultFrame(int i) => _u32[i * 9 + 5];
   LwSpan label(int i) => LwSpan(_u32[i * 9 + 6] << _wordBits | _u32[i * 9 + 7]);
   int labelShort(int i) => _u32[i * 9 + 8];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => object(i),
-    1 => kind(i),
-    2 => (framesFirst(i), framesCount(i)),
-    3 => shown(i),
-    4 => defaultFrame(i),
-    5 => label(i),
-    6 => labelShort(i),
-    _ => throw RangeError.range(f, 0, 6, 'f'),
-  };
 }
 
 /// One row of [LwStructureRows].
@@ -12240,8 +10965,6 @@ final class LwFrameRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.frames;
-  @override
-  List<String> get fieldNames => const ['object', 'structure', 'index', 'ranges', 'flags'];
   LwFrame operator [](int i) => LwFrame._((this, i));
   Iterable<LwFrame> get rows => Iterable.generate(length, (i) => this[i]);
   int object(int i) => _u32[i * 6];
@@ -12250,15 +10973,6 @@ final class LwFrameRows extends LwRows {
   int rangesFirst(int i) => _u32[i * 6 + 3];
   int rangesCount(int i) => _u32[i * 6 + 4];
   int flags(int i) => _u32[i * 6 + 5];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => object(i),
-    1 => structure(i),
-    2 => index(i),
-    3 => (rangesFirst(i), rangesCount(i)),
-    4 => flags(i),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
-  };
 }
 
 /// One row of [LwFrameRows].
@@ -12308,17 +11022,6 @@ final class LwCaseRangeRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.caseRanges;
-  @override
-  List<String> get fieldNames => const [
-    'low',
-    'high',
-    'low_bound',
-    'high_bound',
-    'text_form',
-    'text',
-    'high_text',
-    'order',
-  ];
   LwCaseRange operator [](int i) => LwCaseRange._((this, i));
   Iterable<LwCaseRange> get rows => Iterable.generate(length, (i) => this[i]);
   int low(int i) => _i32[i * 8];
@@ -12329,18 +11032,6 @@ final class LwCaseRangeRows extends LwRows {
   LwSpan text(int i) => LwSpan(_u32[i * 8 + 3] << _wordBits | _u32[i * 8 + 4]);
   LwSpan highText(int i) => LwSpan(_u32[i * 8 + 5] << _wordBits | _u32[i * 8 + 6]);
   int order(int i) => _u32[i * 8 + 7];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => low(i),
-    1 => high(i),
-    2 => lowBound(i),
-    3 => highBound(i),
-    4 => textForm(i),
-    5 => text(i),
-    6 => highText(i),
-    7 => order(i),
-    _ => throw RangeError.range(f, 0, 7, 'f'),
-  };
 }
 
 /// One row of [LwCaseRangeRows].
@@ -12394,28 +11085,6 @@ final class LwConstantRows extends LwRows {
   final Uint64List _u64;
   @override
   LwTable get tableId => LwTable.constants;
-  @override
-  List<String> get fieldNames => const [
-    'object',
-    'type',
-    'kind',
-    'by_type',
-    'reserved',
-    'first_shown',
-    'integer',
-    'number',
-    'text',
-    'raw',
-    'label',
-    'label_short',
-    'format',
-    'elements',
-    'dims',
-    'parts',
-    'path_base',
-    'reserved2',
-    'fraction',
-  ];
   LwConstant operator [](int i) => LwConstant._((this, i));
   Iterable<LwConstant> get rows => Iterable.generate(length, (i) => this[i]);
   int object(int i) => _u32[i * 26];
@@ -12440,29 +11109,6 @@ final class LwConstantRows extends LwRows {
   int pathBase(int i) => _u32[i * 26 + 22];
   int reserved2(int i) => _u32[i * 26 + 23];
   int fraction(int i) => _u64[i * 13 + 12];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => object(i),
-    1 => type(i),
-    2 => kind(i),
-    3 => byType(i),
-    4 => reserved(i),
-    5 => firstShown(i),
-    6 => integer(i),
-    7 => number(i),
-    8 => text(i),
-    9 => raw(i),
-    10 => label(i),
-    11 => labelShort(i),
-    12 => format(i),
-    13 => (elementsFirst(i), elementsCount(i)),
-    14 => (dimsFirst(i), dimsCount(i)),
-    15 => (partsFirst(i), partsCount(i)),
-    16 => pathBase(i),
-    17 => reserved2(i),
-    18 => fraction(i),
-    _ => throw RangeError.range(f, 0, 18, 'f'),
-  };
 }
 
 /// One row of [LwConstantRows].
@@ -12562,22 +11208,6 @@ final class LwControlRows extends LwRows {
   final Float64List _f64;
   @override
   LwTable get tableId => LwTable.controls;
-  @override
-  List<String> get fieldNames => const [
-    'object',
-    'display',
-    'type',
-    'pane_terminal',
-    'indicator',
-    'range',
-    'reserved',
-    'items',
-    'diagram_terminal',
-    'minimum',
-    'maximum',
-    'label',
-    'reserved2',
-  ];
   LwControl operator [](int i) => LwControl._((this, i));
   Iterable<LwControl> get rows => Iterable.generate(length, (i) => this[i]);
   int object(int i) => _u32[i * 14];
@@ -12594,23 +11224,6 @@ final class LwControlRows extends LwRows {
   double maximum(int i) => _f64[i * 7 + 5];
   int label(int i) => _u32[i * 14 + 12];
   int reserved2(int i) => _u32[i * 14 + 13];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => object(i),
-    1 => display(i),
-    2 => type(i),
-    3 => paneTerminal(i),
-    4 => indicator(i),
-    5 => range(i),
-    6 => reserved(i),
-    7 => (itemsFirst(i), itemsCount(i)),
-    8 => diagramTerminal(i),
-    9 => minimum(i),
-    10 => maximum(i),
-    11 => label(i),
-    12 => reserved2(i),
-    _ => throw RangeError.range(f, 0, 12, 'f'),
-  };
 }
 
 /// One row of [LwControlRows].
@@ -12696,23 +11309,6 @@ final class LwDrawRows extends LwRows {
   final Int32List _i32;
   @override
   LwTable get tableId => LwTable.draws;
-  @override
-  List<String> get fieldNames => const [
-    'object',
-    'flags',
-    'part',
-    'left',
-    'top',
-    'right',
-    'bottom',
-    'wire',
-    'glyph',
-    'target',
-    'target_left',
-    'target_top',
-    'target_right',
-    'target_bottom',
-  ];
   LwDraw operator [](int i) => LwDraw._((this, i));
   Iterable<LwDraw> get rows => Iterable.generate(length, (i) => this[i]);
   int object(int i) => _u32[i * 14];
@@ -12729,24 +11325,6 @@ final class LwDrawRows extends LwRows {
   int targetTop(int i) => _i32[i * 14 + 11];
   int targetRight(int i) => _i32[i * 14 + 12];
   int targetBottom(int i) => _i32[i * 14 + 13];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => object(i),
-    1 => flags(i),
-    2 => part(i),
-    3 => left(i),
-    4 => top(i),
-    5 => right(i),
-    6 => bottom(i),
-    7 => wire(i),
-    8 => glyph(i),
-    9 => target(i),
-    10 => targetLeft(i),
-    11 => targetTop(i),
-    12 => targetRight(i),
-    13 => targetBottom(i),
-    _ => throw RangeError.range(f, 0, 13, 'f'),
-  };
 }
 
 /// One row of [LwDrawRows].
@@ -12818,16 +11396,9 @@ final class LwDerivedWordRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.derivedWords;
-  @override
-  List<String> get fieldNames => const ['value'];
   LwDerivedWord operator [](int i) => LwDerivedWord._((this, i));
   Iterable<LwDerivedWord> get rows => Iterable.generate(length, (i) => this[i]);
   int value(int i) => _u32[i * 1];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => value(i),
-    _ => throw RangeError.range(f, 0, 0, 'f'),
-  };
 }
 
 /// One row of [LwDerivedWordRows].
@@ -12848,16 +11419,9 @@ final class LwDerivedTextRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.derivedTexts;
-  @override
-  List<String> get fieldNames => const ['text'];
   LwDerivedText operator [](int i) => LwDerivedText._((this, i));
   Iterable<LwDerivedText> get rows => Iterable.generate(length, (i) => this[i]);
   LwSpan text(int i) => LwSpan(_u32[i * 2] << _wordBits | _u32[i * 2 + 1]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => text(i),
-    _ => throw RangeError.range(f, 0, 0, 'f'),
-  };
 }
 
 /// One row of [LwDerivedTextRows].
@@ -12879,19 +11443,11 @@ final class LwLinkNameRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.linkNames;
-  @override
-  List<String> get fieldNames => const ['link', 'texts'];
   LwLinkName operator [](int i) => LwLinkName._((this, i));
   Iterable<LwLinkName> get rows => Iterable.generate(length, (i) => this[i]);
   int link(int i) => _u32[i * 3];
   int textsFirst(int i) => _u32[i * 3 + 1];
   int textsCount(int i) => _u32[i * 3 + 2];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => link(i),
-    1 => (textsFirst(i), textsCount(i)),
-    _ => throw RangeError.range(f, 0, 1, 'f'),
-  };
 }
 
 /// One row of [LwLinkNameRows].
@@ -12922,8 +11478,6 @@ final class LwLinkPathRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.linkPaths;
-  @override
-  List<String> get fieldNames => const ['link', 'part', 'base', 'parts', 'in_vi_lib'];
   LwLinkPath operator [](int i) => LwLinkPath._((this, i));
   Iterable<LwLinkPath> get rows => Iterable.generate(length, (i) => this[i]);
   int link(int i) => _u32[i * 6];
@@ -12932,15 +11486,6 @@ final class LwLinkPathRows extends LwRows {
   int partsFirst(int i) => _u32[i * 6 + 3];
   int partsCount(int i) => _u32[i * 6 + 4];
   bool inViLib(int i) => _u32[i * 6 + 5] != 0;
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => link(i),
-    1 => part(i),
-    2 => base(i),
-    3 => (partsFirst(i), partsCount(i)),
-    4 => inViLib(i),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
-  };
 }
 
 /// One row of [LwLinkPathRows].
@@ -12984,8 +11529,6 @@ final class LwTypeViewRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.typeViews;
-  @override
-  List<String> get fieldNames => const ['resolved', 'element', 'members', 'flags', 'pool'];
   LwTypeView operator [](int i) => LwTypeView._((this, i));
   Iterable<LwTypeView> get rows => Iterable.generate(length, (i) => this[i]);
   int resolved(int i) => _u32[i * 6];
@@ -12994,15 +11537,6 @@ final class LwTypeViewRows extends LwRows {
   int membersCount(int i) => _u32[i * 6 + 3];
   int flags(int i) => _u32[i * 6 + 4];
   int pool(int i) => _u32[i * 6 + 5];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => resolved(i),
-    1 => element(i),
-    2 => (membersFirst(i), membersCount(i)),
-    3 => flags(i),
-    4 => pool(i),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
-  };
 }
 
 /// One row of [LwTypeViewRows].
@@ -13050,16 +11584,9 @@ final class LwTypeMemberRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.typeMembers;
-  @override
-  List<String> get fieldNames => const ['type'];
   LwTypeMember operator [](int i) => LwTypeMember._((this, i));
   Iterable<LwTypeMember> get rows => Iterable.generate(length, (i) => this[i]);
   int type(int i) => _u32[i * 1];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => type(i),
-    _ => throw RangeError.range(f, 0, 0, 'f'),
-  };
 }
 
 /// One row of [LwTypeMemberRows].
@@ -13084,18 +11611,10 @@ final class LwPaneSlotRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.paneSlots;
-  @override
-  List<String> get fieldNames => const ['type', 'control'];
   LwPaneSlot operator [](int i) => LwPaneSlot._((this, i));
   Iterable<LwPaneSlot> get rows => Iterable.generate(length, (i) => this[i]);
   int type(int i) => _u32[i * 2];
   int control(int i) => _u32[i * 2 + 1];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => type(i),
-    1 => control(i),
-    _ => throw RangeError.range(f, 0, 1, 'f'),
-  };
 }
 
 /// One row of [LwPaneSlotRows].
@@ -13131,20 +11650,6 @@ final class LwSummaryRows extends LwRows {
   final Uint8List _u8;
   @override
   LwTable get tableId => LwTable.summaries;
-  @override
-  List<String> get fieldNames => const [
-    'name',
-    'title',
-    'version',
-    'major',
-    'minor',
-    'patch',
-    'libraries',
-    'diagram',
-    'panel',
-    'text_encoding',
-    'text_encoding_basis',
-  ];
   LwSummary operator [](int i) => LwSummary._((this, i));
   Iterable<LwSummary> get rows => Iterable.generate(length, (i) => this[i]);
   LwSpan name(int i) => LwSpan(_u32[i * 12] << _wordBits | _u32[i * 12 + 1]);
@@ -13159,21 +11664,6 @@ final class LwSummaryRows extends LwRows {
   int panel(int i) => _u32[i * 12 + 9];
   int textEncoding(int i) => _u32[i * 12 + 10];
   int textEncodingBasis(int i) => _u32[i * 12 + 11];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => name(i),
-    1 => title(i),
-    2 => version(i),
-    3 => major(i),
-    4 => minor(i),
-    5 => patch(i),
-    6 => (librariesFirst(i), librariesCount(i)),
-    7 => diagram(i),
-    8 => panel(i),
-    9 => textEncoding(i),
-    10 => textEncodingBasis(i),
-    _ => throw RangeError.range(f, 0, 10, 'f'),
-  };
 }
 
 /// One row of [LwSummaryRows].
@@ -13241,18 +11731,10 @@ final class LwUtf8TextRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.utf8Texts;
-  @override
-  List<String> get fieldNames => const ['source', 'utf8'];
   LwUtf8Text operator [](int i) => LwUtf8Text._((this, i));
   Iterable<LwUtf8Text> get rows => Iterable.generate(length, (i) => this[i]);
   LwSpan source(int i) => LwSpan(_u32[i * 4] << _wordBits | _u32[i * 4 + 1]);
   LwSpan utf8(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => source(i),
-    1 => utf8(i),
-    _ => throw RangeError.range(f, 0, 1, 'f'),
-  };
 }
 
 /// One row of [LwUtf8TextRows].
@@ -13277,8 +11759,6 @@ final class LwCoverageRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.coverages;
-  @override
-  List<String> get fieldNames => const ['section', 'bytes', 'undecoded', 'stored_at', 'stored_len'];
   LwCoverage operator [](int i) => LwCoverage._((this, i));
   Iterable<LwCoverage> get rows => Iterable.generate(length, (i) => this[i]);
   int section(int i) => _u32[i * 5];
@@ -13286,15 +11766,6 @@ final class LwCoverageRows extends LwRows {
   int undecoded(int i) => _u32[i * 5 + 2];
   int storedAt(int i) => _u32[i * 5 + 3];
   int storedLen(int i) => _u32[i * 5 + 4];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => section(i),
-    1 => bytes(i),
-    2 => undecoded(i),
-    3 => storedAt(i),
-    4 => storedLen(i),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
-  };
 }
 
 /// One row of [LwCoverageRows].
@@ -13331,20 +11802,11 @@ final class LwObjectTextRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.objectTexts;
-  @override
-  List<String> get fieldNames => const ['object', 'kind', 'text'];
   LwObjectText operator [](int i) => LwObjectText._((this, i));
   Iterable<LwObjectText> get rows => Iterable.generate(length, (i) => this[i]);
   int object(int i) => _u32[i * 4];
   int kind(int i) => _u32[i * 4 + 1];
   LwSpan text(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => object(i),
-    1 => kind(i),
-    2 => text(i),
-    _ => throw RangeError.range(f, 0, 2, 'f'),
-  };
 }
 
 /// One row of [LwObjectTextRows].
@@ -13376,8 +11838,6 @@ final class LwLabelRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.labels;
-  @override
-  List<String> get fieldNames => const ['object', 'owner', 'flags', 'font', 'runs', 'role'];
   LwLabel operator [](int i) => LwLabel._((this, i));
   Iterable<LwLabel> get rows => Iterable.generate(length, (i) => this[i]);
   int object(int i) => _u32[i * 7];
@@ -13387,16 +11847,6 @@ final class LwLabelRows extends LwRows {
   int runsFirst(int i) => _u32[i * 7 + 4];
   int runsCount(int i) => _u32[i * 7 + 5];
   int role(int i) => _u32[i * 7 + 6];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => object(i),
-    1 => owner(i),
-    2 => flags(i),
-    3 => font(i),
-    4 => (runsFirst(i), runsCount(i)),
-    5 => role(i),
-    _ => throw RangeError.range(f, 0, 5, 'f'),
-  };
 }
 
 /// One row of [LwLabelRows].
@@ -13447,20 +11897,11 @@ final class LwTextRunRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.textRuns;
-  @override
-  List<String> get fieldNames => const ['start', 'font', 'color'];
   LwTextRun operator [](int i) => LwTextRun._((this, i));
   Iterable<LwTextRun> get rows => Iterable.generate(length, (i) => this[i]);
   int start(int i) => _u32[i * 3];
   int font(int i) => _u32[i * 3 + 1];
   int color(int i) => _u32[i * 3 + 2];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => start(i),
-    1 => font(i),
-    2 => color(i),
-    _ => throw RangeError.range(f, 0, 2, 'f'),
-  };
 }
 
 /// One row of [LwTextRunRows].
@@ -13493,8 +11934,6 @@ final class LwTagRows extends LwRows {
   final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.tags;
-  @override
-  List<String> get fieldNames => const ['tag', 'body_table', 'reserved', 'name', 'doc'];
   LwTagRow operator [](int i) => LwTagRow._((this, i));
   Iterable<LwTagRow> get rows => Iterable.generate(length, (i) => this[i]);
   int tag(int i) => _u32[i * 6];
@@ -13506,15 +11945,6 @@ final class LwTagRows extends LwRows {
   int reserved(int i) => _u16[i * 12 + 3];
   String name(int i) => _catalogueText(_u32[i * 6 + 2], _u32[i * 6 + 3]);
   String doc(int i) => _catalogueText(_u32[i * 6 + 4], _u32[i * 6 + 5]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => tag(i),
-    1 => _u16[i * 12 + 2],
-    2 => reserved(i),
-    3 => name(i),
-    4 => doc(i),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
-  };
 }
 
 /// One row of [LwTagRows].
@@ -13549,8 +11979,6 @@ final class LwClassRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.classes;
-  @override
-  List<String> get fieldNames => const ['code', 'heap', 'role', 'standing', 'name', 'key'];
   LwClass operator [](int i) => LwClass._((this, i));
   Iterable<LwClass> get rows => Iterable.generate(length, (i) => this[i]);
   int code(int i) => _u16[i * 12];
@@ -13559,16 +11987,6 @@ final class LwClassRows extends LwRows {
   int standing(int i) => _u16[i * 12 + 3];
   String name(int i) => _catalogueText(_u32[i * 6 + 2], _u32[i * 6 + 3]);
   String key(int i) => _catalogueText(_u32[i * 6 + 4], _u32[i * 6 + 5]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => code(i),
-    1 => heap(i),
-    2 => role(i),
-    3 => standing(i),
-    4 => name(i),
-    5 => key(i),
-    _ => throw RangeError.range(f, 0, 5, 'f'),
-  };
 }
 
 /// One row of [LwClassRows].
@@ -13606,8 +12024,6 @@ final class LwAttributeRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.attributes;
-  @override
-  List<String> get fieldNames => const ['id', 'space', 'value', 'standing', 'name'];
   LwAttributeRow operator [](int i) => LwAttributeRow._((this, i));
   Iterable<LwAttributeRow> get rows => Iterable.generate(length, (i) => this[i]);
   int id(int i) => _u16[i * 8];
@@ -13615,15 +12031,6 @@ final class LwAttributeRows extends LwRows {
   int value(int i) => _u16[i * 8 + 2];
   int standing(int i) => _u16[i * 8 + 3];
   String name(int i) => _catalogueText(_u32[i * 4 + 2], _u32[i * 4 + 3]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => id(i),
-    1 => space(i),
-    2 => value(i),
-    3 => standing(i),
-    4 => name(i),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
-  };
 }
 
 /// One row of [LwAttributeRows].
@@ -13660,8 +12067,6 @@ final class LwTypeCodeRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.typeCodes;
-  @override
-  List<String> get fieldNames => const ['code', 'shape', 'standing', 'family', 'name'];
   LwTypeCodeRow operator [](int i) => LwTypeCodeRow._((this, i));
   Iterable<LwTypeCodeRow> get rows => Iterable.generate(length, (i) => this[i]);
   int code(int i) => _u8[i * 16];
@@ -13669,15 +12074,6 @@ final class LwTypeCodeRows extends LwRows {
   int standing(int i) => _u16[i * 8 + 1];
   int family(int i) => _u32[i * 4 + 1];
   String name(int i) => _catalogueText(_u32[i * 4 + 2], _u32[i * 4 + 3]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => code(i),
-    1 => shape(i),
-    2 => standing(i),
-    3 => family(i),
-    4 => name(i),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
-  };
 }
 
 /// One row of [LwTypeCodeRows].
@@ -13710,20 +12106,11 @@ final class LwLinkKindRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.linkKinds;
-  @override
-  List<String> get fieldNames => const ['kind', 'standing', 'name'];
   LwLinkKindRow operator [](int i) => LwLinkKindRow._((this, i));
   Iterable<LwLinkKindRow> get rows => Iterable.generate(length, (i) => this[i]);
   int kind(int i) => _u32[i * 4];
   int standing(int i) => _u32[i * 4 + 1];
   String name(int i) => _catalogueText(_u32[i * 4 + 2], _u32[i * 4 + 3]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => kind(i),
-    1 => standing(i),
-    2 => name(i),
-    _ => throw RangeError.range(f, 0, 2, 'f'),
-  };
 }
 
 /// One row of [LwLinkKindRows].
@@ -13750,20 +12137,11 @@ final class LwRefnumKindRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.refnumKinds;
-  @override
-  List<String> get fieldNames => const ['code', 'standing', 'name'];
   LwRefnumKindRow operator [](int i) => LwRefnumKindRow._((this, i));
   Iterable<LwRefnumKindRow> get rows => Iterable.generate(length, (i) => this[i]);
   int code(int i) => _u32[i * 4];
   int standing(int i) => _u32[i * 4 + 1];
   String name(int i) => _catalogueText(_u32[i * 4 + 2], _u32[i * 4 + 3]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => code(i),
-    1 => standing(i),
-    2 => name(i),
-    _ => throw RangeError.range(f, 0, 2, 'f'),
-  };
 }
 
 /// One row of [LwRefnumKindRows].
@@ -13790,20 +12168,11 @@ final class LwMeasureFlavourRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.measureFlavours;
-  @override
-  List<String> get fieldNames => const ['code', 'standing', 'name'];
   LwMeasureFlavourRow operator [](int i) => LwMeasureFlavourRow._((this, i));
   Iterable<LwMeasureFlavourRow> get rows => Iterable.generate(length, (i) => this[i]);
   int code(int i) => _u32[i * 4];
   int standing(int i) => _u32[i * 4 + 1];
   String name(int i) => _catalogueText(_u32[i * 4 + 2], _u32[i * 4 + 3]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => code(i),
-    1 => standing(i),
-    2 => name(i),
-    _ => throw RangeError.range(f, 0, 2, 'f'),
-  };
 }
 
 /// One row of [LwMeasureFlavourRows].
@@ -13830,22 +12199,12 @@ final class LwPrimitiveRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.primitives;
-  @override
-  List<String> get fieldNames => const ['id', 'standing', 'name', 'basis'];
   LwPrimitiveRow operator [](int i) => LwPrimitiveRow._((this, i));
   Iterable<LwPrimitiveRow> get rows => Iterable.generate(length, (i) => this[i]);
   int id(int i) => _u32[i * 5];
   int standing(int i) => _u32[i * 5 + 1];
   String name(int i) => _catalogueText(_u32[i * 5 + 2], _u32[i * 5 + 3]);
   int basis(int i) => _u32[i * 5 + 4];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => id(i),
-    1 => standing(i),
-    2 => name(i),
-    3 => basis(i),
-    _ => throw RangeError.range(f, 0, 3, 'f'),
-  };
 }
 
 /// One row of [LwPrimitiveRows].
@@ -13879,8 +12238,6 @@ final class LwPrimitiveTerminalRows extends LwRows {
   final Int16List _i16;
   @override
   LwTable get tableId => LwTable.primitiveTerminals;
-  @override
-  List<String> get fieldNames => const ['id', 'terminal', 'by_class', 'width', 'height', 'dx', 'dy'];
   LwPrimitiveTerminal operator [](int i) => LwPrimitiveTerminal._((this, i));
   Iterable<LwPrimitiveTerminal> get rows => Iterable.generate(length, (i) => this[i]);
   int id(int i) => _u32[i * 4];
@@ -13890,17 +12247,6 @@ final class LwPrimitiveTerminalRows extends LwRows {
   int height(int i) => _i16[i * 8 + 5];
   int dx(int i) => _i16[i * 8 + 6];
   int dy(int i) => _i16[i * 8 + 7];
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => id(i),
-    1 => terminal(i),
-    2 => byClass(i),
-    3 => width(i),
-    4 => height(i),
-    5 => dx(i),
-    6 => dy(i),
-    _ => throw RangeError.range(f, 0, 6, 'f'),
-  };
 }
 
 /// One row of [LwPrimitiveTerminalRows].
@@ -13941,8 +12287,6 @@ final class LwRuleRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.rules;
-  @override
-  List<String> get fieldNames => const ['rule', 'table', 'reserved', 'name', 'doc'];
   LwRuleRow operator [](int i) => LwRuleRow._((this, i));
   Iterable<LwRuleRow> get rows => Iterable.generate(length, (i) => this[i]);
   int rule(int i) => _u16[i * 12];
@@ -13954,15 +12298,6 @@ final class LwRuleRows extends LwRows {
   int reserved(int i) => _u32[i * 6 + 1];
   String name(int i) => _catalogueText(_u32[i * 6 + 2], _u32[i * 6 + 3]);
   String doc(int i) => _catalogueText(_u32[i * 6 + 4], _u32[i * 6 + 5]);
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => rule(i),
-    1 => _u16[i * 12 + 1],
-    2 => reserved(i),
-    3 => name(i),
-    4 => doc(i),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
-  };
 }
 
 /// One row of [LwRuleRows].
@@ -13995,8 +12330,6 @@ final class LwEnumRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.enums;
-  @override
-  List<String> get fieldNames => const ['type', 'name', 'doc', 'value', 'is_flag'];
   LwEnum operator [](int i) => LwEnum._((this, i));
   Iterable<LwEnum> get rows => Iterable.generate(length, (i) => this[i]);
   String type(int i) => _catalogueText(_u32[i * 8], _u32[i * 8 + 1]);
@@ -14004,15 +12337,6 @@ final class LwEnumRows extends LwRows {
   String doc(int i) => _catalogueText(_u32[i * 8 + 4], _u32[i * 8 + 5]);
   int value(int i) => _u32[i * 8 + 6];
   bool isFlag(int i) => _u32[i * 8 + 7] != 0;
-  @override
-  Object? field(int i, int f) => switch (f) {
-    0 => type(i),
-    1 => name(i),
-    2 => doc(i),
-    3 => value(i),
-    4 => isFlag(i),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
-  };
 }
 
 /// One row of [LwEnumRows].

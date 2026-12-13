@@ -147,13 +147,13 @@ class _BlockHexViewState extends State<BlockHexView> {
         depth: depth,
         color: _tableColor(table),
         title:
-            '${'  ' * depth}${f.name} = ${fieldValueText(doc, rows, row, f, field)}',
+            '${'  ' * depth}${f.name} = ${fieldValueText(doc, rows, row, f)}',
         detail: f.doc,
       );
     }
     final detail = [
-      for (final (f, field) in info.fields.indexed)
-        '${field.name} = ${fieldValueText(doc, rows, row, field, f)}  — ${field.doc}',
+      for (final field in info.fields)
+        '${field.name} = ${fieldValueText(doc, rows, row, field)}  — ${field.doc}',
     ].join('\n');
     if (table == LwTable.records) {
       final shape = LwRecordShape.values[doc.records.shape(row)];
@@ -258,11 +258,11 @@ class _BlockHexViewState extends State<BlockHexView> {
           const SizedBox(height: 8),
         ],
         if (rows != null)
-          for (final (f, field) in info.fields.indexed)
+          for (final field in info.fields)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Text(
-                '${field.name}: ${fieldValueText(doc, rows, row, field, f)}',
+                '${field.name}: ${fieldValueText(doc, rows, row, field)}',
                 style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
               ),
             ),

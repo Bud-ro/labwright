@@ -93,8 +93,6 @@ abstract base class LwRows implements Finalizable {
   final int length;
   final int _address;
   LwTable get tableId;
-  List<String> get fieldNames;
-  Object? field(int i, int f);
 
   /// The rows from `first` up to `first + count` hold [value] in [name], found by bisection:
   /// [name] is a field whose rows are in non-decreasing order ([LwFieldFlags.sorted]).

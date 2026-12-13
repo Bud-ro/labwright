@@ -205,53 +205,67 @@ String? savingVersionOf(RsrcDocument doc) =>
 
 const int _textPreview = 48;
 const int _hexRadix = 16;
+const int _spanLenAt = 4;
 
 String fieldValueText(
   RsrcDocument doc,
   LwRows rows,
   int row,
   LwFieldInfo field,
-  int index,
 ) {
-  final value = rows.field(row, index);
+  final data = ByteData.sublistView(rows.rowBytes);
+  final at = row * rows.tableId.rowSize + field.offset;
+  int word(int k) => data.getUint32(at + k, Endian.host);
   switch (field.type) {
     case LwFieldType.text:
-      final span = LwSpan(value as int);
-      final text = doc.text(span);
+      final text = doc.text(LwSpan.of(word(0), word(_spanLenAt)));
       return '"${text.length > _textPreview ? '${text.substring(0, _textPreview)}…' : text}"';
-    case LwFieldType.span || LwFieldType.undecoded:
-      final span = LwSpan(value as int);
-      return span.isEmpty ? '(none)' : '${span.len} B';
+    case LwFieldType.span || LwFieldType.undecoded || LwFieldType.classed:
+      final len = word(_spanLenAt);
+      return len == 0 ? '(none)' : '$len B';
     case LwFieldType.fourcc:
-      return fourccText(value as int);
+      return fourccText(word(0));
     case LwFieldType.row:
+      final value = word(0);
       return value == lwNone
           ? 'none'
           : '${field.refers?.name ?? 'row'} #$value';
     case LwFieldType.rows:
-      final (first, count) = value as (int, int);
+      final count = word(_spanLenAt);
       return count == 0
           ? '(none)'
-          : '${field.refers?.name ?? 'rows'} #$first +$count';
+          : '${field.refers?.name ?? 'rows'} #${word(0)} +$count';
+    case LwFieldType.bool:
+      return '${data.getUint8(at) != 0}';
+    case LwFieldType.f32:
+      return '${data.getFloat32(at, Endian.host)}';
+    case LwFieldType.f64:
+      return '${data.getFloat64(at, Endian.host)}';
+    case LwFieldType.i16 || LwFieldType.i32 || LwFieldType.i64:
+      return _numberText(switch (field.size) {
+        2 => data.getInt16(at, Endian.host),
+        4 => data.getInt32(at, Endian.host),
+        _ => data.getInt64(at, Endian.host),
+      });
     case LwFieldType.u8 ||
         LwFieldType.u16 ||
         LwFieldType.u32 ||
         LwFieldType.u64 ||
-        LwFieldType.i16 ||
-        LwFieldType.i32 ||
-        LwFieldType.i64 ||
-        LwFieldType.f32 ||
-        LwFieldType.f64 ||
         LwFieldType.table ||
         LwFieldType.tableId ||
-        LwFieldType.code ||
-        LwFieldType.classed ||
-        LwFieldType.bool:
-      return value is int && value > _hexRadix
-          ? '$value (0x${value.toRadixString(_hexRadix)})'
-          : '$value';
+        LwFieldType.code:
+      return _numberText(switch (field.size) {
+        1 => data.getUint8(at),
+        2 => data.getUint16(at, Endian.host),
+        4 => word(0),
+        _ => data.getUint64(at, Endian.host),
+      });
   }
 }
+
+String _numberText(int value) => value > _hexRadix
+    ? '$value (0x${value.toRadixString(_hexRadix)})'
+    : '$value';
 
 extension HeapFacts on RsrcDocument {
   LwClass? _classRow(int object) {

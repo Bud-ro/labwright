@@ -21,7 +21,6 @@ const _tableMembers = {
   'rowBytes',
   'document',
   'tableId',
-  'field',
   'rowSize',
   'rowTable',
   'rowIndex',
@@ -509,7 +508,6 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
   final methods = StringBuffer();
   final handle = StringBuffer();
   final setters = StringBuffer();
-  final generic = StringBuffer();
   for (var i = 0; i < t.fields.length; i++) {
     final f = t.fields[i];
     final own = f.values == null ? f.doc : f.doc.replaceFirst(RegExp('^${f.values}:?'), '').trim();
@@ -546,7 +544,6 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
           ..writeln(
             '  void set${f.upper}Count(int i, int value) => ${layout.write(f, 'value', _scalarSize('u32'))};',
           );
-        generic.writeln('      $i => ($first(i), $count(i)),');
       case 'text' when t.catalogue:
         claim(f.dart);
         methods.writeln(
@@ -556,7 +553,6 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
         handle
           ..write(doc)
           ..writeln('  String get ${f.dart} => $at;');
-        generic.writeln('      $i => ${f.dart}(i),');
       case 'span' || 'undecoded' || 'classed' || 'text':
         claim(f.dart);
         methods.writeln(
@@ -574,7 +570,6 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
           '  void set${f.upper}(int i, LwSpan value) { ${layout.write(f, 'value.at')}; '
           '${layout.write(f, 'value.len', _scalarSize('u32'))}; }',
         );
-        generic.writeln('      $i => ${f.dart}(i),');
       case 'bool':
         claim(f.dart);
         methods.writeln('  bool ${f.dart}(int i) => ${layout.read(f)} != 0;');
@@ -582,7 +577,6 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
           ..write(doc)
           ..writeln('  bool get ${f.dart} => $at;');
         setters.writeln('  void set${f.upper}(int i, bool value) => ${layout.write(f, 'value ? 1 : 0')};');
-        generic.writeln('      $i => ${f.dart}(i),');
       case 'table' || 'table_id':
         claim(f.dart);
         methods
@@ -596,7 +590,6 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
         setters.writeln(
           '  void set${f.upper}(int i, LwTable? value) => ${layout.write(f, 'value?.index ?? lwNoTable')};',
         );
-        generic.writeln('      $i => ${layout.read(f)},');
       default:
         claim(f.dart);
         final dartType = f.type == 'f32' || f.type == 'f64' ? 'double' : 'int';
@@ -642,7 +635,6 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
             ..writeln('  }');
         }
         setters.writeln('  void set${f.upper}(int i, $dartType value) => ${layout.write(f, 'value')};');
-        generic.writeln('      $i => ${f.dart}(i),');
     }
   }
   for (var i = 0; i < t.fields.length; i++) {
@@ -709,16 +701,9 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
   out
     ..writeln('  @override')
     ..writeln('  LwTable get tableId => LwTable.${t.plural};')
-    ..writeln('  @override')
-    ..writeln("  List<String> get fieldNames => const [${t.fields.map((f) => "'${f.name}'").join(', ')}];")
     ..writeln('  ${t.handleName} operator [](int i) => ${t.handleName}._((this, i));')
     ..writeln('  Iterable<${t.handleName}> get rows => Iterable.generate(length, (i) => this[i]);')
     ..write(methods)
-    ..writeln('  @override')
-    ..writeln('  Object? field(int i, int f) => switch (f) {')
-    ..write(generic)
-    ..writeln('      _ => throw RangeError.range(f, 0, ${t.fields.length - 1}, \'f\'),')
-    ..writeln('    };')
     ..writeln('}')
     ..writeln()
     ..write(_docLine('one row of [${t.className}]', ''))
