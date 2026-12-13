@@ -1805,11 +1805,10 @@ typedef struct lw_object {
                              it, which these do not apply; it has no lw_draw row of its own, the label's
                              LW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied */
   uint16_t has_bounds;    /* 1 when the file records bounds for it; they may be empty, as a wire's are */
-  uint16_t depth;         /* how many objects enclose it */
   uint8_t carries;        /* key of LW_T_TYPE_CODE: the kind of data it holds or shows, when carries_basis is
                              not LW_CARRIES_UNKNOWN; else 0, which is no key */
   lw_carries_basis carries_basis; /* how `carries` is known */
-  uint16_t holds_terminals; /* 1 when it carries a list of terminals of its own, whatever its role */
+  uint32_t depth;         /* how many objects enclose it */
   lw_span label;          /* text as the file holds it, in the code page of the machine that saved it: the text
                              of its own text record (opcode 0x22), as a label object holds, else, for a node,
                              its label child's; empty when none. A control's label
@@ -2253,9 +2252,8 @@ typedef enum lw_draw_flags : uint32_t {
 } lw_draw_flags;
 
 /* What one dependency is called: its first qualified name. One row per link, in link order, so row i
- * names link i. Key: link. */
+ * names link i. */
 typedef struct lw_link_name {
-  lw_link_row link;
   lw_text_row texts_first;  /* the name, outermost first; none when the link has no name. Of a link of kind DyOM,
                                the name of the class, whose last part is the last component of the link's path,
                                a name that ends in .lvclass; that component names the class where the link has
@@ -2337,9 +2335,6 @@ typedef struct lw_summary {
   lw_span name;             /* text: the file's name as it records it; empty for a library (LVAR) */
   lw_span title;            /* text: its window title; empty when it has none, and for a library */
   lw_version_row version;   /* the LabVIEW that saved it, or LW_NONE */
-  uint16_t major;           /* that version in numbers; 0 when `version` is LW_NONE */
-  uint8_t minor;
-  uint8_t patch;
   lw_derived_text_row libraries_first; /* the libraries that own it, outermost first */
   uint32_t libraries_count;
   lw_object_row diagram;    /* the root of its main block diagram, or LW_NONE */
@@ -2519,7 +2514,7 @@ typedef struct lw_attribute {
 } lw_attribute;
 
 /* What kind of data a type code stands for, as a viewer or a code generator sorts them. */
-typedef enum lw_type_family : uint32_t {
+typedef enum lw_type_family : uint16_t {
   LW_FAMILY_OTHER,
   LW_FAMILY_VOID,
   LW_FAMILY_INTEGER,      /* signed and unsigned integers of every width */
@@ -2546,7 +2541,6 @@ typedef enum lw_type_family : uint32_t {
 typedef struct lw_type_code {
   uint8_t code;           /* key */
   lw_type_shape shape;
-  lw_standing standing;
   lw_type_family family;
   lw_span name;
 } lw_type_code;
@@ -2554,7 +2548,6 @@ typedef struct lw_type_code {
 /* A number the format uses as a code, and its name. */
 typedef struct lw_named_code {
   uint32_t code;          /* key */
-  uint32_t standing;      /* lw_standing */
   lw_span name;
 } lw_named_code;
 
@@ -2569,7 +2562,6 @@ typedef enum lw_name_basis : uint32_t {
 
 typedef struct lw_primitive {
   uint32_t id;              /* key: the primResID attribute */
-  uint32_t standing;        /* lw_standing */
   lw_span name;
   lw_name_basis basis;      /* how the name is known */
 } lw_primitive;

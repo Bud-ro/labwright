@@ -285,7 +285,7 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                         w.origin_left +%= o.pane_origin[1] +% if (nested) o.stored_left else if (cosmetic) o.local[left] else 0;
                     }
                 }
-                try b.objects.append(gpa, .{ .oid = rec.value, .record = i, .parent = owner, .end = row + 1, .class_code = @intCast(rec.extent), .heap = @backingInt(b.kind), .role = 0, .flags = 0, .bounds = @splat(0), .has_bounds = 0, .depth = b.depth(), .carries = 0, .carries_basis = @backingInt(CarriesBasis.unknown), .holds_terminals = 0, .label = .empty, .type = rows.none, .colors = @splat(rows.none) });
+                try b.objects.append(gpa, .{ .oid = rec.value, .record = i, .parent = owner, .end = row + 1, .class_code = @intCast(rec.extent), .heap = @backingInt(b.kind), .role = 0, .flags = 0, .bounds = @splat(0), .has_bounds = 0, .carries = 0, .carries_basis = @backingInt(CarriesBasis.unknown), .depth = b.depth(), .label = .empty, .type = rows.none, .colors = @splat(rows.none) });
                 try b.work.append(gpa, w);
                 try b.scopes.append(gpa, .{ .end = rec.end, .object = row, .closed = !form.unclosed });
             },
@@ -450,11 +450,9 @@ fn roles(b: *Builder, first: u32, end: u32) void {
     const o = b.objects.items;
     const w = b.work.items;
     for (first..end) |r| {
-        const holds = w[r].term_count >= 1;
         var role = classRole(b.kind, o[r].class_code);
-        if (role == .unknown and holds) role = .terminal_cluster;
+        if (role == .unknown and w[r].term_count >= 1) role = .terminal_cluster;
         o[r].role = @backingInt(role);
-        o[r].holds_terminals = @intFromBool(holds);
     }
 }
 

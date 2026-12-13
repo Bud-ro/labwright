@@ -1225,7 +1225,7 @@ pub const NameBasis = enum(u32) {
     terminal_names = 4,
 };
 
-pub const TypeFamily = enum(u32) {
+pub const TypeFamily = enum(u16) {
     other = 0,
     void = 1,
     /// signed and unsigned integers of every width
@@ -2604,14 +2604,12 @@ pub const Object = extern struct {
     bottom: i32,
     /// 1 when the file records bounds for it; they may be empty, as a wire's are
     has_bounds: refs.Flag(u16),
-    /// how many objects enclose it
-    depth: u16,
     /// the kind of data it holds or shows: a key of LW_T_TYPE_CODE when carries_basis says how it is known, else 0
     carries: u8,
     /// lw_carries_basis: how `carries` is known
     carries_basis: CarriesBasis,
-    /// 1 when it carries a list of terminals of its own, whatever its role
-    holds_terminals: refs.Flag(u16),
+    /// how many objects enclose it
+    depth: u32,
     /// text as the file holds it, in the code page of the machine that saved it: the text of its own text record (opcode 0x22), as a label object holds, else, for a node, its label child's; empty when none
     label: refs.TextSpan,
     /// its type, or LW_NONE
@@ -3053,25 +3051,11 @@ pub const DerivedText = extern struct {
 };
 
 pub const LinkName = extern struct {
-    /// the link
-    link: LinkRow,
     /// the name, outermost first; none when the link has no name. Of a link of kind DyOM, the name of the class, whose last part is the last component of the link's path, a name that ends in .lvclass; that component names the class where the link has no name. The method's name is the LW_LINK_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node that calls it
     texts: refs.Run(Table.text, Text),
 
     pub const header_name = "lw_link_name";
     pub const sorted = [_][]const u8{};
-
-    /// The parts of the key `lw_find` matches, part 1 first.
-    pub const Key = struct {
-        link: LinkRow,
-
-        /// The key as `lw_find` takes it: part 1 in the lowest bits.
-        pub fn packed64(k: Key) u64 {
-            var v: u64 = 0;
-            v |= @as(u64, @as(u32, @backingInt(k.link))) << 0;
-            return v;
-        }
-    };
 };
 
 pub const LinkPath = extern struct {
@@ -3131,12 +3115,6 @@ pub const Summary = extern struct {
     title: refs.TextSpan,
     /// the LabVIEW that saved it, or LW_NONE
     version: VersionRow,
-    /// that version in numbers; 0 when `version` is LW_NONE
-    major: u16,
-    /// that version in numbers
-    minor: u8,
-    /// that version in numbers
-    patch: u8,
     /// the libraries that own it, outermost first
     libraries: refs.Run(Table.derived_text, DerivedText),
     /// the root of its main block diagram, or LW_NONE
@@ -3327,8 +3305,6 @@ pub const TypeCode = extern struct {
     code: u8,
     /// lw_type_shape
     shape: TypeShape,
-    /// lw_standing
-    standing: Standing,
     /// lw_type_family
     family: TypeFamily,
     /// in the catalogue pool
@@ -3353,8 +3329,6 @@ pub const TypeCode = extern struct {
 pub const NamedCode = extern struct {
     /// the code
     code: u32,
-    /// lw_standing
-    standing: refs.Wide(u32, Standing),
     /// in the catalogue pool
     name: refs.CatalogueSpan,
 
@@ -3377,8 +3351,6 @@ pub const NamedCode = extern struct {
 pub const MeasureFlavour = extern struct {
     /// the code
     code: u32,
-    /// lw_standing
-    standing: refs.Wide(u32, Standing),
     /// in the catalogue pool
     name: refs.CatalogueSpan,
 
@@ -3401,8 +3373,6 @@ pub const MeasureFlavour = extern struct {
 pub const Primitive = extern struct {
     /// the primResID attribute
     id: u32,
-    /// lw_standing
-    standing: refs.Wide(u32, Standing),
     /// in the catalogue pool
     name: refs.CatalogueSpan,
     /// lw_name_basis: how the name is known
@@ -4198,10 +4168,9 @@ pub const plain = struct {
         flags: u32 = 0,
         bounds: [4]i32 = @splat(0),
         has_bounds: u16 = 0,
-        depth: u16 = 0,
         carries: u8 = 0,
         carries_basis: u8 = 0,
-        holds_terminals: u16 = 0,
+        depth: u32 = 0,
         label: Span = .empty,
         type: u32 = std.math.maxInt(u32),
         colors: [4]u32 = @splat(0),
@@ -4390,7 +4359,6 @@ pub const plain = struct {
     };
 
     pub const LinkName = extern struct {
-        link: u32 = std.math.maxInt(u32),
         texts_first: u32 = 0,
         texts_count: u32 = 0,
     };
@@ -4426,9 +4394,6 @@ pub const plain = struct {
         name: Span = .empty,
         title: Span = .empty,
         version: u32 = std.math.maxInt(u32),
-        major: u16 = 0,
-        minor: u8 = 0,
-        patch: u8 = 0,
         libraries_first: u32 = 0,
         libraries_count: u32 = 0,
         diagram: u32 = std.math.maxInt(u32),
@@ -4500,20 +4465,17 @@ pub const plain = struct {
     pub const TypeCode = extern struct {
         code: u8 = 0,
         shape: u8 = 0,
-        standing: u16 = 0,
-        family: u32 = 0,
+        family: u16 = 0,
         name: Span = .empty,
     };
 
     pub const NamedCode = extern struct {
         code: u32 = 0,
-        standing: u32 = 0,
         name: Span = .empty,
     };
 
     pub const Primitive = extern struct {
         id: u32 = 0,
-        standing: u32 = 0,
         name: Span = .empty,
         basis: u32 = 0,
     };

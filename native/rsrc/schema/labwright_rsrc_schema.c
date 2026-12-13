@@ -259,10 +259,9 @@ static const lw_case primitive_terminal_id_cases[] = {
   N(lw_object, bounds[2], "right", LW_I32, 0, LW_NO_TABLE, "right edge")                     \
   N(lw_object, bounds[3], "bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge")                   \
   F(lw_object, has_bounds, LW_BOOL, 0, LW_NO_TABLE, "1 when the file records bounds for it; they may be empty, as a wire's are")            \
-  F(lw_object, depth, LW_U16, 0, LW_NO_TABLE, "how many objects enclose it")                 \
   X(lw_object, carries, "carries", LW_U8, 0, LW_NO_TABLE, NULL, 0, "carries_basis", CASES(carries_cases), "the kind of data it holds or shows: a key of LW_T_TYPE_CODE when carries_basis says how it is known, else 0") \
   E(lw_object, carries_basis, LW_U8, 0, LW_NO_TABLE, "lw_carries_basis: how `carries` is known") \
-  F(lw_object, holds_terminals, LW_BOOL, 0, LW_NO_TABLE, "1 when it carries a list of terminals of its own, whatever its role") \
+  F(lw_object, depth, LW_U32, 0, LW_NO_TABLE, "how many objects enclose it") \
   F(lw_object, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "text as the file holds it, in the code page of the machine that saved it: the text of its own text record (opcode 0x22), as a label object holds, else, for a node, its label child's; empty when none") \
   P(lw_object, type, 0, "its type, or LW_NONE")                           \
   X(lw_object, colors[0], "background", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE")     \
@@ -453,7 +452,6 @@ static const lw_case primitive_terminal_id_cases[] = {
   N(lw_draw, target_rect[3], "target_bottom", LW_I32, 0, LW_NO_TABLE, "for an arrow: bottom edge of what it points at")
 
 #define link_name_FIELDS(F, N, R, E, P, X) \
-  P(lw_link_name, link, 1, "the link") \
   R(lw_link_name, texts, "the name, outermost first; none when the link has no name. Of a link of kind DyOM, the name of the class, whose last part is the last component of the link's path, a name that ends in .lvclass; that component names the class where the link has no name. The method's name is the LW_LINK_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node that calls it")
 
 #define link_path_FIELDS(F, N, R, E, P, X) \
@@ -481,9 +479,6 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_summary, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the file's name as it records it, platform code page; empty for a library (LVAR)") \
   F(lw_summary, title, LW_TEXT, 0, LW_T_UTF8_TEXT, "its window title, platform code page; empty when it has none, and for a library") \
   P(lw_summary, version, 0, "the LabVIEW that saved it, or LW_NONE") \
-  F(lw_summary, major, LW_U16, 0, LW_NO_TABLE, "that version in numbers; 0 when `version` is LW_NONE") \
-  F(lw_summary, minor, LW_U8, 0, LW_NO_TABLE, "that version in numbers") \
-  F(lw_summary, patch, LW_U8, 0, LW_NO_TABLE, "that version in numbers") \
   R(lw_summary, libraries, "the libraries that own it, outermost first") \
   P(lw_summary, diagram, 0, "the root of its main block diagram, or LW_NONE") \
   P(lw_summary, panel, 0, "the root of its main front panel, or LW_NONE") \
@@ -521,12 +516,10 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define named_code_FIELDS(F, N, R, E, P, X) \
   F(lw_named_code, code, LW_U32, 1, LW_NO_TABLE, "the code") \
-  X(lw_named_code, standing, "standing", LW_U32, 0, LW_NO_TABLE, VALUES(lw_standing), 0, NULL, NO_CASES, "lw_standing") \
   F(lw_named_code, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
 
 #define primitive_FIELDS(F, N, R, E, P, X) \
   F(lw_primitive, id, LW_U32, 1, LW_NO_TABLE, "the primResID attribute") \
-  X(lw_primitive, standing, "standing", LW_U32, 0, LW_NO_TABLE, VALUES(lw_standing), 0, NULL, NO_CASES, "lw_standing") \
   F(lw_primitive, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool") \
   E(lw_primitive, basis, LW_U32, 0, LW_NO_TABLE, "lw_name_basis: how the name is known")
 
@@ -564,8 +557,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 #define type_code_FIELDS(F, N, R, E, P, X)                                                             \
   F(lw_type_code, code, LW_U8, 1, LW_NO_TABLE, "the type code")                              \
   E(lw_type_code, shape, LW_U8, 0, LW_NO_TABLE, "lw_type_shape")                             \
-  E(lw_type_code, standing, LW_U16, 0, LW_NO_TABLE, "lw_standing")                           \
-  E(lw_type_code, family, LW_U32, 0, LW_NO_TABLE, "lw_type_family")                       \
+  E(lw_type_code, family, LW_U16, 0, LW_NO_TABLE, "lw_type_family")                       \
   F(lw_type_code, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
 
 #define rule_info_FIELDS(F, N, R, E, P, X)                                                             \
@@ -1030,12 +1022,12 @@ TABLE(draw, lw_draw, 56)
 #define derived_text_FIELDS(F, N, R, E, P, X) F(lw_text, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page")
 TABLE(derived_word, lw_word, 4)
 TABLE(derived_text, lw_text, 8)
-TABLE(link_name, lw_link_name, 12)
+TABLE(link_name, lw_link_name, 8)
 TABLE(link_path, lw_link_path, 24)
 TABLE(type_view, lw_type_view, 24)
 TABLE(type_member, lw_type_member, 4)
 TABLE(pane_slot, lw_pane_slot, 8)
-TABLE(summary, lw_summary, 48)
+TABLE(summary, lw_summary, 44)
 TABLE(utf8_text, lw_utf8_text, 16)
 TABLE(coverage, lw_coverage, 20)
 TABLE(object_text, lw_object_text, 16)
@@ -1044,9 +1036,9 @@ TABLE(text_run, lw_text_run, 12)
 TABLE(tag, lw_tag, 24)
 TABLE(class, lw_class, 24)
 TABLE(attribute, lw_attribute, 16)
-TABLE(type_code, lw_type_code, 16)
-TABLE(named_code, lw_named_code, 16)
-TABLE(primitive, lw_primitive, 20)
+TABLE(type_code, lw_type_code, 12)
+TABLE(named_code, lw_named_code, 12)
+TABLE(primitive, lw_primitive, 16)
 TABLE(primitive_terminal, lw_primitive_terminal, 16)
 TABLE(rule_info, lw_rule_info, 24)
 TABLE(enum_value, lw_enum_value, 32)

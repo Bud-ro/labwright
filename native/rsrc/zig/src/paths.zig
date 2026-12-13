@@ -40,9 +40,9 @@ pub fn names(doc: *const Doc) error{OutOfMemory}![]rows.LinkName {
     const parts = doc.get(.link_part);
     const all = doc.get(.link);
     const out = try gpa.alloc(rows.LinkName, all.len);
-    for (all, out, 0..) |link, *o, k| {
+    for (all, out) |link, *o| {
         const name = links.firstName(parts, link) orelse links.Name{ .first = 0, .count = 0 };
-        o.* = .{ .link = @intCast(k), .texts_first = name.first, .texts_count = name.count };
+        o.* = .{ .texts_first = name.first, .texts_count = name.count };
     }
     return out;
 }

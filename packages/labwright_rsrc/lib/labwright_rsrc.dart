@@ -16,6 +16,12 @@ const int _fourccBytes = 4;
 const int _byteBits = 8;
 const int _byteMask = 0xff;
 const int _dimensionBytes = 4;
+const int _majorShift = 24;
+const int _minorShift = 20;
+const int _patchShift = 16;
+const int _nibbleBits = 4;
+const int _nibbleMask = 0xf;
+const int _decimal = 10;
 const Map<LwTypeCode, int> _numberSizes = {
   LwTypeCode.i8: 1, LwTypeCode.u8: 1, LwTypeCode.enumU8: 1, //
   LwTypeCode.i16: 2, LwTypeCode.u16: 2, LwTypeCode.enumU16: 2, //
@@ -32,6 +38,15 @@ extension type const LwSpan(int bits) {
 
 String fourccText(int fourcc) =>
     String.fromCharCodes([for (var i = _fourccBytes - 1; i >= 0; i--) fourcc >>> (i * _byteBits) & _byteMask]);
+
+({int major, int minor, int patch}) lwVersionNumbers(int version) {
+  final bcd = version >>> _majorShift & _byteMask;
+  return (
+    major: (bcd >>> _nibbleBits) * _decimal + (bcd & _nibbleMask),
+    minor: version >>> _minorShift & _nibbleMask,
+    patch: version >>> _patchShift & _nibbleMask,
+  );
+}
 
 int fourccOf(String text) {
   if (text.length != _fourccBytes) throw ArgumentError.value(text, 'text', 'not four characters');

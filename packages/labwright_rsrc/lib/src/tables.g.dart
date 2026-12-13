@@ -1884,12 +1884,12 @@ enum LwTable {
   draws(LwLayer.derived, 56),
   derivedWords(LwLayer.derived, 4),
   derivedTexts(LwLayer.derived, 8),
-  linkNames(LwLayer.derived, 12),
+  linkNames(LwLayer.derived, 8),
   linkPaths(LwLayer.derived, 24),
   typeViews(LwLayer.derived, 24),
   typeMembers(LwLayer.derived, 4),
   paneSlots(LwLayer.derived, 8),
-  summaries(LwLayer.derived, 48),
+  summaries(LwLayer.derived, 44),
   utf8Texts(LwLayer.derived, 16),
   coverages(LwLayer.derived, 20),
   objectTexts(LwLayer.derived, 16),
@@ -1898,10 +1898,10 @@ enum LwTable {
   tags(LwLayer.catalogue, 24),
   classes(LwLayer.catalogue, 24),
   attributes(LwLayer.catalogue, 16),
-  typeCodes(LwLayer.catalogue, 16),
-  refnumKinds(LwLayer.catalogue, 16),
-  measureFlavours(LwLayer.catalogue, 16),
-  primitives(LwLayer.catalogue, 20),
+  typeCodes(LwLayer.catalogue, 12),
+  refnumKinds(LwLayer.catalogue, 12),
+  measureFlavours(LwLayer.catalogue, 12),
+  primitives(LwLayer.catalogue, 16),
   primitiveTerminals(LwLayer.catalogue, 16),
   rules(LwLayer.catalogue, 24),
   enums(LwLayer.catalogue, 32);
@@ -9842,10 +9842,9 @@ final class LwObjectRows extends LwRows {
   int right(int i) => _i32[i * 19 + 8];
   int bottom(int i) => _i32[i * 19 + 9];
   bool hasBounds(int i) => _u16[i * 38 + 20] != 0;
-  int depth(int i) => _u16[i * 38 + 21];
-  int carries(int i) => _u8[i * 76 + 44];
-  int carriesBasis(int i) => _u8[i * 76 + 45];
-  bool holdsTerminals(int i) => _u16[i * 38 + 23] != 0;
+  int carries(int i) => _u8[i * 76 + 42];
+  int carriesBasis(int i) => _u8[i * 76 + 43];
+  int depth(int i) => _u32[i * 19 + 11];
   LwSpan label(int i) => LwSpan(_u32[i * 19 + 12] << _wordBits | _u32[i * 19 + 13]);
   int type(int i) => _u32[i * 19 + 14];
   int background(int i) => _u32[i * 19 + 15];
@@ -9916,9 +9915,6 @@ extension type const LwObject._((LwObjectRows, int) _r) {
   /// 1 when the file records bounds for it; they may be empty, as a wire's are.
   bool get hasBounds => _r.$1.hasBounds(_r.$2);
 
-  /// How many objects enclose it.
-  int get depth => _r.$1.depth(_r.$2);
-
   /// The kind of data it holds or shows: a key of LW_T_TYPE_CODE when carries_basis says how it is known, else 0.
   int? get carries => _r.$1.carriesBasis(_r.$2) == 1 || _r.$1.carriesBasis(_r.$2) == 2 || _r.$1.carriesBasis(_r.$2) == 3
       ? _r.$1.carries(_r.$2)
@@ -9927,8 +9923,8 @@ extension type const LwObject._((LwObjectRows, int) _r) {
   /// How `carries` is known. Values: [LwCarriesBasis].
   LwCarriesBasis get carriesBasis => LwCarriesBasis.values[_r.$1.carriesBasis(_r.$2)];
 
-  /// 1 when it carries a list of terminals of its own, whatever its role.
-  bool get holdsTerminals => _r.$1.holdsTerminals(_r.$2);
+  /// How many objects enclose it.
+  int get depth => _r.$1.depth(_r.$2);
 
   /// Text as the file holds it, in the code page of the machine that saved it: the text of its own text record (opcode 0x22), as a label object holds, else, for a node, its label child's; empty when none.
   LwSpan get label => _r.$1.label(_r.$2);
@@ -11139,34 +11135,20 @@ final class LwLinkNameRows extends LwRows {
   LwLinkNameRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 12;
+  static const int rowSize = 8;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.linkNames;
   LwLinkName operator [](int i) => LwLinkName._((this, i));
   Iterable<LwLinkName> get rows => Iterable.generate(length, (i) => this[i]);
-  int link(int i) => _u32[i * 3];
-  int textsFirst(int i) => _u32[i * 3 + 1];
-  int textsCount(int i) => _u32[i * 3 + 2];
-
-  /// The row of this key, or null.
-  LwLinkName? find(int link) => switch (_find((link & 0xffffffff) << 0)) {
-    final i? => this[i],
-    null => null,
-  };
+  int textsFirst(int i) => _u32[i * 2];
+  int textsCount(int i) => _u32[i * 2 + 1];
 }
 
 /// One row of [LwLinkNameRows].
 extension type const LwLinkName._((LwLinkNameRows, int) _r) {
   LwLinkNameRows get rowTable => _r.$1;
   int get rowIndex => _r.$2;
-
-  /// The link. Rows of [LwLinkRows].
-  int get link => _r.$1.link(_r.$2);
-  LwLink? get linkRow {
-    final at = _r.$1.link(_r.$2);
-    return at == lwNone ? null : _r.$1.document!.links[at];
-  }
 
   /// The name, outermost first; none when the link has no name. Of a link of kind DyOM, the name of the class, whose last part is the last component of the link's path, a name that ends in .lvclass; that component names the class where the link has no name. The method's name is the LW_LINK_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node that calls it. Rows of [LwTextRows].
   int get textsFirst => _r.$1.textsFirst(_r.$2);
@@ -11348,29 +11330,22 @@ extension type const LwPaneSlot._((LwPaneSlotRows, int) _r) {
 final class LwSummaryRows extends LwRows {
   LwSummaryRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
-      _u16 = _u16Of(rows.bytes),
-      _u8 = rows.bytes,
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 48;
+  static const int rowSize = 44;
   final Uint32List _u32;
-  final Uint16List _u16;
-  final Uint8List _u8;
   @override
   LwTable get tableId => LwTable.summaries;
   LwSummary operator [](int i) => LwSummary._((this, i));
   Iterable<LwSummary> get rows => Iterable.generate(length, (i) => this[i]);
-  LwSpan name(int i) => LwSpan(_u32[i * 12] << _wordBits | _u32[i * 12 + 1]);
-  LwSpan title(int i) => LwSpan(_u32[i * 12 + 2] << _wordBits | _u32[i * 12 + 3]);
-  int version(int i) => _u32[i * 12 + 4];
-  int major(int i) => _u16[i * 24 + 10];
-  int minor(int i) => _u8[i * 48 + 22];
-  int patch(int i) => _u8[i * 48 + 23];
-  int librariesFirst(int i) => _u32[i * 12 + 6];
-  int librariesCount(int i) => _u32[i * 12 + 7];
-  int diagram(int i) => _u32[i * 12 + 8];
-  int panel(int i) => _u32[i * 12 + 9];
-  int textEncoding(int i) => _u32[i * 12 + 10];
-  int textEncodingBasis(int i) => _u32[i * 12 + 11];
+  LwSpan name(int i) => LwSpan(_u32[i * 11] << _wordBits | _u32[i * 11 + 1]);
+  LwSpan title(int i) => LwSpan(_u32[i * 11 + 2] << _wordBits | _u32[i * 11 + 3]);
+  int version(int i) => _u32[i * 11 + 4];
+  int librariesFirst(int i) => _u32[i * 11 + 5];
+  int librariesCount(int i) => _u32[i * 11 + 6];
+  int diagram(int i) => _u32[i * 11 + 7];
+  int panel(int i) => _u32[i * 11 + 8];
+  int textEncoding(int i) => _u32[i * 11 + 9];
+  int textEncodingBasis(int i) => _u32[i * 11 + 10];
 }
 
 /// One row of [LwSummaryRows].
@@ -11392,15 +11367,6 @@ extension type const LwSummary._((LwSummaryRows, int) _r) {
     final at = _r.$1.version(_r.$2);
     return at == lwNone ? null : _r.$1.document!.versions[at];
   }
-
-  /// That version in numbers; 0 when `version` is LW_NONE.
-  int get major => _r.$1.major(_r.$2);
-
-  /// That version in numbers.
-  int get minor => _r.$1.minor(_r.$2);
-
-  /// That version in numbers.
-  int get patch => _r.$1.patch(_r.$2);
 
   /// The libraries that own it, outermost first. Rows of [LwDerivedTextRows].
   int get librariesFirst => _r.$1.librariesFirst(_r.$2);
@@ -11796,7 +11762,7 @@ final class LwTypeCodeRows extends LwRows {
       _u16 = _u16Of(rows.bytes),
       _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 16;
+  static const int rowSize = 12;
   final Uint8List _u8;
   final Uint16List _u16;
   final Uint32List _u32;
@@ -11804,11 +11770,10 @@ final class LwTypeCodeRows extends LwRows {
   LwTable get tableId => LwTable.typeCodes;
   LwTypeCodeRow operator [](int i) => LwTypeCodeRow._((this, i));
   Iterable<LwTypeCodeRow> get rows => Iterable.generate(length, (i) => this[i]);
-  int code(int i) => _u8[i * 16];
-  int shape(int i) => _u8[i * 16 + 1];
-  int standing(int i) => _u16[i * 8 + 1];
-  int family(int i) => _u32[i * 4 + 1];
-  String name(int i) => _catalogueText(_u32[i * 4 + 2], _u32[i * 4 + 3]);
+  int code(int i) => _u8[i * 12];
+  int shape(int i) => _u8[i * 12 + 1];
+  int family(int i) => _u16[i * 6 + 1];
+  String name(int i) => _catalogueText(_u32[i * 3 + 1], _u32[i * 3 + 2]);
 
   /// The row of this key, or null.
   LwTypeCodeRow? find(int code) => switch (_find((code & 0xff) << 0)) {
@@ -11828,9 +11793,6 @@ extension type const LwTypeCodeRow._((LwTypeCodeRows, int) _r) {
   /// Values: [LwTypeShape].
   LwTypeShape get shape => LwTypeShape.values[_r.$1.shape(_r.$2)];
 
-  /// Values: [LwStanding].
-  LwStanding get standing => LwStanding.values[_r.$1.standing(_r.$2)];
-
   /// Values: [LwTypeFamily].
   LwTypeFamily get family => LwTypeFamily.values[_r.$1.family(_r.$2)];
 
@@ -11843,15 +11805,14 @@ final class LwRefnumKindRows extends LwRows {
   LwRefnumKindRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 16;
+  static const int rowSize = 12;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.refnumKinds;
   LwRefnumKindRow operator [](int i) => LwRefnumKindRow._((this, i));
   Iterable<LwRefnumKindRow> get rows => Iterable.generate(length, (i) => this[i]);
-  int code(int i) => _u32[i * 4];
-  int standing(int i) => _u32[i * 4 + 1];
-  String name(int i) => _catalogueText(_u32[i * 4 + 2], _u32[i * 4 + 3]);
+  int code(int i) => _u32[i * 3];
+  String name(int i) => _catalogueText(_u32[i * 3 + 1], _u32[i * 3 + 2]);
 
   /// The row of this key, or null.
   LwRefnumKindRow? find(int code) => switch (_find((code & 0xffffffff) << 0)) {
@@ -11868,9 +11829,6 @@ extension type const LwRefnumKindRow._((LwRefnumKindRows, int) _r) {
   /// The code.
   int get code => _r.$1.code(_r.$2);
 
-  /// Values: [LwStanding].
-  LwStanding get standing => LwStanding.values[_r.$1.standing(_r.$2)];
-
   /// In the catalogue pool.
   String get name => _r.$1.name(_r.$2);
 }
@@ -11880,15 +11838,14 @@ final class LwMeasureFlavourRows extends LwRows {
   LwMeasureFlavourRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 16;
+  static const int rowSize = 12;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.measureFlavours;
   LwMeasureFlavourRow operator [](int i) => LwMeasureFlavourRow._((this, i));
   Iterable<LwMeasureFlavourRow> get rows => Iterable.generate(length, (i) => this[i]);
-  int code(int i) => _u32[i * 4];
-  int standing(int i) => _u32[i * 4 + 1];
-  String name(int i) => _catalogueText(_u32[i * 4 + 2], _u32[i * 4 + 3]);
+  int code(int i) => _u32[i * 3];
+  String name(int i) => _catalogueText(_u32[i * 3 + 1], _u32[i * 3 + 2]);
 
   /// The row of this key, or null.
   LwMeasureFlavourRow? find(int code) => switch (_find((code & 0xffffffff) << 0)) {
@@ -11905,9 +11862,6 @@ extension type const LwMeasureFlavourRow._((LwMeasureFlavourRows, int) _r) {
   /// The code.
   int get code => _r.$1.code(_r.$2);
 
-  /// Values: [LwStanding].
-  LwStanding get standing => LwStanding.values[_r.$1.standing(_r.$2)];
-
   /// In the catalogue pool.
   String get name => _r.$1.name(_r.$2);
 }
@@ -11917,16 +11871,15 @@ final class LwPrimitiveRows extends LwRows {
   LwPrimitiveRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 20;
+  static const int rowSize = 16;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.primitives;
   LwPrimitiveRow operator [](int i) => LwPrimitiveRow._((this, i));
   Iterable<LwPrimitiveRow> get rows => Iterable.generate(length, (i) => this[i]);
-  int id(int i) => _u32[i * 5];
-  int standing(int i) => _u32[i * 5 + 1];
-  String name(int i) => _catalogueText(_u32[i * 5 + 2], _u32[i * 5 + 3]);
-  int basis(int i) => _u32[i * 5 + 4];
+  int id(int i) => _u32[i * 4];
+  String name(int i) => _catalogueText(_u32[i * 4 + 1], _u32[i * 4 + 2]);
+  int basis(int i) => _u32[i * 4 + 3];
 
   /// The row of this key, or null.
   LwPrimitiveRow? find(int id) => switch (_find((id & 0xffffffff) << 0)) {
@@ -11942,9 +11895,6 @@ extension type const LwPrimitiveRow._((LwPrimitiveRows, int) _r) {
 
   /// The primResID attribute.
   int get id => _r.$1.id(_r.$2);
-
-  /// Values: [LwStanding].
-  LwStanding get standing => LwStanding.values[_r.$1.standing(_r.$2)];
 
   /// In the catalogue pool.
   String get name => _r.$1.name(_r.$2);

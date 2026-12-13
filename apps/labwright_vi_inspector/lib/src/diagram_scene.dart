@@ -587,7 +587,13 @@ final class _SceneBuilder {
                   ),
           ),
       ],
-      doc.summaries.length == 0 ? null : doc.summaries.major(0),
+      doc.summaries.length == 0
+          ? null
+          : doc.summaries.version(0) == lwNone
+          ? 0
+          : lwVersionNumbers(
+              doc.versions.version(doc.summaries.version(0)),
+            ).major,
     );
   }
 

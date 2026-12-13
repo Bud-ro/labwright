@@ -270,16 +270,9 @@ fn constantObjectsUnbounded(ctx: *Ctx) void {
     }
 }
 
-fn unversionedSummariesHaveNoMajor(ctx: *Ctx) void {
-    for (ctx.rows(.summary), 0..) |s, i| {
-        if (s.version == .none and s.major != 0) ctx.fail(.summary, i, "major {d} with no version", .{s.major});
-    }
-}
-
 pub const laws = [_]law.Law{
     .{ .name = "records_ascend_by_heap", .statement = "the objects of one heap ascend by the record that opens them", .needs = &.{.object}, .check = recordsAscendByHeap },
     .{ .name = "constant_objects_unbounded", .statement = "the object of a constant that is no element of another has no bounds, and exactly one of its children has", .needs = &.{ .object, .constant }, .check = constantObjectsUnbounded },
-    .{ .name = "unversioned_summaries_have_no_major", .statement = "a summary with no version has major 0", .needs = &.{.summary}, .check = unversionedSummariesHaveNoMajor },
     .{ .name = "nodes_name_their_diagram", .statement = "the diagram a node names is the root object that holds it", .needs = &.{ .node, .object }, .check = nodesNameTheirDiagram },
     .{ .name = "classes_catalogued", .statement = "every object class that occurs is catalogued for its heap; the uncatalogued ones equal the pinned table", .needs = &.{ .object, .class }, .check = classesCatalogued, .key = .hex, .pins = &.{
         .{ .key = "0x18a", .count = 18 },

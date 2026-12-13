@@ -194,14 +194,12 @@ List<int> mainHeapObjects(RsrcDocument doc, LwHeapKind kind) {
 String versionText(int major, int minor, int patch) =>
     patch == 0 ? '$major.$minor' : '$major.$minor.$patch';
 
-String? savingVersionOf(RsrcDocument doc) =>
-    doc.summaries.length == 0 || doc.summaries.version(0) == lwNone
-    ? null
-    : versionText(
-        doc.summaries.major(0),
-        doc.summaries.minor(0),
-        doc.summaries.patch(0),
-      );
+String? savingVersionOf(RsrcDocument doc) {
+  if (doc.summaries.length == 0 || doc.summaries.version(0) == lwNone)
+    return null;
+  final v = lwVersionNumbers(doc.versions.version(doc.summaries.version(0)));
+  return versionText(v.major, v.minor, v.patch);
+}
 
 const int _textPreview = 48;
 const int _hexRadix = 16;

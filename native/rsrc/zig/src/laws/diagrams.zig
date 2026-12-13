@@ -692,7 +692,6 @@ fn linkNamesNameLinks(ctx: *Ctx) void {
     const names = ctx.rows(.link_name);
     if (names.len != links.len) ctx.fail(.link_name, law.none, "{d} rows for {d} links", .{ names.len, links.len });
     for (names[0..@min(names.len, links.len)], links[0..@min(names.len, links.len)], 0..) |n, l, k| {
-        if (!n.link.is(k)) ctx.fail(.link_name, k, "names link {d}", .{n.link});
         var first: u32 = 0;
         var count: u32 = 0;
         for (l.parts.of(parts)) |part| {

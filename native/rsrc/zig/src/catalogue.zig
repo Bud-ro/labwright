@@ -1,7 +1,6 @@
 const rows = @import("rows.zig");
 const types = @import("types.zig");
 const Table = rows.Table;
-const Standing = rows.Standing;
 const pool = @import("catalogue_pool.zig");
 
 pub const tags = pool.tags;
@@ -137,7 +136,7 @@ pub const tag_entries = [_]pool.Entry(rows.Tag){
 };
 
 fn code(comptime c: types.Code) pool.Entry(rows.TypeCode) {
-    return .{ .row = .{ .code = @backingInt(c), .shape = @backingInt(types.shapeOf(@backingInt(c))), .standing = @backingInt(Standing.inferred), .family = @backingInt(types.familyOf(@backingInt(c))), .name = .empty }, .texts = .{@tagName(c)} };
+    return .{ .row = .{ .code = @backingInt(c), .shape = @backingInt(types.shapeOf(@backingInt(c))), .family = @backingInt(types.familyOf(@backingInt(c))), .name = .empty }, .texts = .{@tagName(c)} };
 }
 
 pub const type_code_entries = [_]pool.Entry(rows.TypeCode){
@@ -202,7 +201,7 @@ pub const type_code_entries = [_]pool.Entry(rows.TypeCode){
 };
 
 fn named(comptime c: u32, comptime name: []const u8) pool.Entry(rows.NamedCode) {
-    return .{ .row = .{ .code = c, .standing = @backingInt(Standing.inferred), .name = .empty }, .texts = .{name} };
+    return .{ .row = .{ .code = c, .name = .empty }, .texts = .{name} };
 }
 
 pub const refnum_kind_entries = [_]pool.Entry(rows.NamedCode){

@@ -21,16 +21,6 @@ const tags = struct {
 
 const saving_version_id = 4;
 
-pub const version = struct {
-    pub const major_shift = 24;
-    pub const minor_shift = 20;
-    pub const patch_shift = 16;
-    pub const byte_mask = 0xff;
-    pub const nibble_mask = 0xf;
-    pub const bcd_base = 16;
-    pub const decimal_base = 10;
-};
-
 fn textBlockOf(doc: *const Doc, tag: u32) ?rows.TextBlock {
     for (doc.get(.section)) |s| {
         if (s.tag != tag) continue;
@@ -70,7 +60,7 @@ fn mainRoot(doc: *const Doc, objects: []const rows.Object, kind: graph.HeapKind)
 }
 
 pub fn build(doc: *const Doc, objects: []const rows.Object, texts: *std.ArrayList(rows.Text)) error{OutOfMemory}!rows.Summary {
-    var out: rows.Summary = .{ .name = .empty, .title = .empty, .version = none, .major = 0, .minor = 0, .patch = 0, .libraries_first = 0, .libraries_count = 0, .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = 0, .text_encoding_basis = 0 };
+    var out: rows.Summary = .{ .name = .empty, .title = .empty, .version = none, .libraries_first = 0, .libraries_count = 0, .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = 0, .text_encoding_basis = 0 };
     const verdict = encoding.ofDocument(doc, objects);
     out.text_encoding = @backingInt(verdict.encoding);
     out.text_encoding_basis = @backingInt(verdict.basis);
@@ -79,13 +69,6 @@ pub fn build(doc: *const Doc, objects: []const rows.Object, texts: *std.ArrayLis
     for (sections) |s| {
         if (s.name_order == 0 and !library) out.name = s.name;
         if (s.tag == tags.vers and s.id == saving_version_id and s.body_table == Table.version.id() and out.version == none) out.version = s.body;
-    }
-    if (out.version != none) {
-        const word = doc.get(.version)[out.version].version;
-        const bcd = word >> version.major_shift & version.byte_mask;
-        out.major = @intCast(bcd / version.bcd_base * version.decimal_base + bcd % version.bcd_base);
-        out.minor = @intCast(word >> version.minor_shift & version.nibble_mask);
-        out.patch = @intCast(word >> version.patch_shift & version.nibble_mask);
     }
     const stored = doc.get(.text);
     if (if (library) null else textBlockOf(doc, tags.title)) |t| {
