@@ -286,7 +286,7 @@ static uint32_t field_u32(const uint8_t *row, const lw_field *f) {
 
 static void compute_has_undecoded(void) {
   for (int pass = 0; pass < LW_T_COUNT_; pass++) {
-    for (uint16_t t = 0; t < lw_table_count(); t++) {
+    for (lw_table t = 0; t < lw_table_count(); t++) {
       const lw_table_info *info = lw_describe(t);
       for (uint16_t i = 0; i < info->field_count; i++) {
         const lw_field *f = &info->fields[i];
@@ -298,7 +298,7 @@ static void compute_has_undecoded(void) {
   }
 }
 
-static uint64_t stored_sum(const lw_doc *doc, uint8_t want, uint16_t table, uint32_t row) {
+static uint64_t stored_sum(const lw_doc *doc, lw_field_type want, lw_table table, uint32_t row) {
   if (table >= LW_T_COUNT_ || !has_undecoded[table] || table == LW_T_TYPE_POOL) return 0;
   const lw_table_info *info = lw_describe(table);
   uint32_t count = 0;
@@ -392,7 +392,7 @@ static void fail(const char *path, int depth, int check, const char *what) {
 static int identity_edit(const lw_doc *doc, lw_doc **out) {
   lw_edit *e;
   if (lw_edit_begin(doc, &e) != LW_OK) return 0;
-  for (uint16_t t = 0; t < lw_table_count(); t++) {
+  for (lw_table t = 0; t < lw_table_count(); t++) {
     const lw_table_info *info = lw_describe(t);
     if (info->layer != LW_STORED) continue;
     uint32_t n = 0;
@@ -536,7 +536,7 @@ static double seconds_between(const struct timespec *a, const struct timespec *b
 static int derived_in_range(const lw_doc *doc) {
   size_t pool_len = 0;
   int ok = 1;
-  for (uint16_t t = 0; t < lw_table_count(); t++) {
+  for (lw_table t = 0; t < lw_table_count(); t++) {
     const lw_table_info *info = lw_describe(t);
     if (info->layer != LW_DERIVED) continue;
     uint32_t n = 0;
@@ -955,11 +955,11 @@ static void summary(double wall) {
   }
   printf("%-6s %10s %8s %14" PRIu64 " %14" PRIu64 " %7.2f%% %14" PRIu64 "\n", "all", "", "", total, und, total ? 100.0 * (double)und / (double)total : 0.0, cls);
   double derived = 0;
-  for (uint16_t t = 0; t < lw_table_count(); t++) derived += derived_seconds[t];
+  for (lw_table t = 0; t < lw_table_count(); t++) derived += derived_seconds[t];
   printf("parse time %.3f s  derived time %.3f s  wall %.3f s\n", parse_seconds, derived, wall);
   if (derived > 0) {
     printf("derived tables, in the order requested:");
-    for (uint16_t t = 0; t < lw_table_count(); t++)
+    for (lw_table t = 0; t < lw_table_count(); t++)
       if (lw_describe(t)->layer == LW_DERIVED) printf(" %s %" PRIu64 " rows %.3f s;", lw_describe(t)->table, derived_rows[t], derived_seconds[t]);
     printf("\n");
   }
@@ -993,7 +993,7 @@ static void dump_doc(const lw_doc *doc, const char *name) {
   size_t doc_pool_len = 0, catalogue_pool_len = 0;
   const uint8_t *catalogue_pool = lw_pool(NULL, &catalogue_pool_len);
   printf("document %s\n", name);
-  for (uint16_t t = 0; t < lw_table_count(); t++) {
+  for (lw_table t = 0; t < lw_table_count(); t++) {
     const lw_table_info *info = lw_describe(t);
     const int in_catalogue = info->layer == LW_CATALOGUE;
     uint32_t n = 0;
@@ -1152,7 +1152,7 @@ static int is_text(lw_span a, const char *b) {
 
 static int catalogue_spans_in_pool(void) {
   int bad = 0;
-  for (uint16_t t = 0; t < lw_table_count(); t++) {
+  for (lw_table t = 0; t < lw_table_count(); t++) {
     const lw_table_info *info = lw_describe(t);
     if (info->layer != LW_CATALOGUE) continue;
     uint32_t n = 0;
@@ -1173,7 +1173,7 @@ static int catalogue_spans_in_pool(void) {
 }
 
 static int open_enum(lw_span type) {
-  for (uint16_t t = 0; t < lw_table_count(); t++) {
+  for (lw_table t = 0; t < lw_table_count(); t++) {
     const lw_table_info *info = lw_describe(t);
     for (uint16_t f = 0; f < info->field_count; f++) {
       const lw_field *field = &info->fields[f];
@@ -1207,7 +1207,7 @@ static int check_enums(void) {
       bad = 1;
     }
   }
-  for (uint16_t t = 0; t < lw_table_count(); t++) {
+  for (lw_table t = 0; t < lw_table_count(); t++) {
     const lw_table_info *info = lw_describe(t);
     for (uint16_t f = 0; f < info->field_count; f++) {
       const char *e = info->fields[f].values;

@@ -661,7 +661,7 @@ static void catalogue(void) {
          (uint64_t)rules[LW_RULE_HEAP_LENGTH].name.at + rules[LW_RULE_HEAP_LENGTH].name.len <= pool_len &&
          memcmp(pool + rules[LW_RULE_HEAP_LENGTH].name.at, "heap_length", strlen("heap_length")) == 0);
   EXPECT(lw_find(NULL, LW_T_RULE, LW_RULE_SECTION_GAP) == LW_RULE_SECTION_GAP);
-  for (uint16_t t = LW_T_TAG; t < LW_T_COUNT_; t++) {
+  for (lw_table t = LW_T_TAG; t < LW_T_COUNT_; t++) {
     uint32_t rows = 0;
     EXPECT(lw_rows(NULL, t, &rows) != NULL && rows > 0);
   }
@@ -683,7 +683,7 @@ static void catalogue(void) {
   EXPECT(sentinels == 3);
 }
 
-static const lw_field *field_named(uint16_t table, const char *name) {
+static const lw_field *field_named(lw_table table, const char *name) {
   const lw_table_info *info = lw_describe(table);
   for (uint16_t i = 0; i < info->field_count; i++)
     if (!strcmp(info->fields[i].name, name)) return &info->fields[i];
@@ -759,7 +759,7 @@ static void refused(void) {
   free(img.p);
 }
 
-static uint16_t field_of(uint16_t table, const char *name) {
+static uint16_t field_of(lw_table table, const char *name) {
   const lw_table_info *info = lw_describe(table);
   for (uint16_t i = 0; i < info->field_count; i++)
     if (!strcmp(info->fields[i].name, name)) return i;
@@ -1000,7 +1000,7 @@ static void empty_tables(void) {
   buf img = build((image){secs, 1, NULL, {0, 0, 32}, NULL, 0, 0, 0});
   lw_doc *d = NULL;
   EXPECT(lw_parse(img.p, img.len, &d) == LW_OK);
-  for (uint16_t t = 0; t < lw_table_count(); t++) {
+  for (lw_table t = 0; t < lw_table_count(); t++) {
     uint32_t n = LW_NONE;
     const void *rows = lw_rows(lw_describe(t)->layer == LW_CATALOGUE ? NULL : d, t, &n);
     EXPECT((rows == NULL) == (n == 0));

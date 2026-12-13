@@ -283,7 +283,7 @@ pub const PrimitiveTerminalRow = refs.Ref(Table.primitive_terminal, PrimitiveTer
 pub const RuleRow = refs.Ref(Table.rule, RuleInfo);
 pub const EnumRow = refs.Ref(Table.@"enum", EnumValue);
 
-pub const Status = enum(u32) {
+pub const Status = enum(i32) {
     ok = 0,
     /// the bytes are not an RSRC file, nor a PNG that carries one
     not_rsrc = 1,
@@ -305,7 +305,7 @@ pub const Status = enum(u32) {
     _,
 };
 
-pub const EmitForm = enum(u32) {
+pub const EmitForm = enum(i32) {
     /// compressed sections are compressed again; this is a file LabVIEW reads, whose bytes may differ from the parsed file's
     stored = 0,
     /// compressed sections, of the document and of every document nested in it, are written inflated; the form the round trip and LW_T_EXTENT are stated in
@@ -313,14 +313,14 @@ pub const EmitForm = enum(u32) {
     _,
 };
 
-pub const Layer = enum(u32) {
+pub const Layer = enum(u8) {
     stored = 0,
     derived = 1,
     catalogue = 2,
     _,
 };
 
-pub const FieldType = enum(u32) {
+pub const FieldType = enum(u8) {
     u8 = 0,
     u16 = 1,
     u32 = 2,
@@ -355,14 +355,14 @@ pub const FieldType = enum(u32) {
     _,
 };
 
-pub const FieldFlags = packed struct(u32) {
+pub const FieldFlags = packed struct(u16) {
     /// an integer field that holds all ones (LW_NONE, LW_NO_TABLE, LW_NO_FIELD) when it has no value; an LW_ROW field may always hold LW_NONE
     nullable: bool = false,
     /// the enumeration in lw_field.values names some of the values the field holds
     open: bool = false,
     /// the rows are in non-decreasing order of this field, so the rows that hold one value of it are found by bisection
     sorted: bool = false,
-    _3: u29 = 0,
+    _3: u13 = 0,
 };
 
 pub const Wrapper = enum(u16) {

@@ -23,7 +23,7 @@
   X(x, wire_segment, WIRE_SEGMENT) X(x, structure, STRUCTURE) X(x, frame, FRAME)                            \
   X(x, case_range, CASE_RANGE) X(x, constant, CONSTANT) X(x, control, CONTROL)                              \
   X(x, derived_word, DERIVED_WORD) X(x, derived_text, DERIVED_TEXT) X(x, type_member, TYPE_MEMBER)          \
-  X(x, label, LABEL) X(x, text_run, TEXT_RUN)
+  X(x, label, LABEL) X(x, text_run, TEXT_RUN) X(x, item, ITEM) X(x, image, IMAGE)
 #define CODED_TYPES(X, x)                                                                                  \
   X(x, lw_rule) X(x, lw_wrapper) X(x, lw_record_shape) X(x, lw_record_form) X(x, lw_item_kind)              \
   X(x, lw_type_grammar) X(x, lw_type_shape) X(x, lw_type_map_form) X(x, lw_type_map_flags)                  \
@@ -1759,7 +1759,7 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_ENUM, "enum", enum_value, lw_enum_value, LW_CATALOGUE, "every value of every enumeration of the header, and of the enumerations the header names in comments")
 };
 
-LW_API const lw_table_info *lw_describe(uint16_t table) {
+LW_API const lw_table_info *lw_describe(lw_table table) {
   return table < LW_T_COUNT_ ? &tables[table] : NULL;
 }
 

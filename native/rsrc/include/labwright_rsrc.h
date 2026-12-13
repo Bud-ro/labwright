@@ -65,10 +65,12 @@ extern "C" {
 
 typedef struct lw_doc lw_doc;
 typedef struct lw_edit lw_edit;
+enum lw_table : uint16_t;
+typedef enum lw_table lw_table;
 
-/* Functions take and return enumerations as int, which is 32 bits on every platform the library
- * builds for. */
-typedef enum lw_status {
+/* Every enumeration has a fixed underlying type: the functions take and return lw_status and
+ * lw_emit_form as int32_t, and lw_table as uint16_t. */
+typedef enum lw_status : int32_t {
   LW_OK = 0,
   LW_NOT_RSRC,          /* the bytes are not an RSRC file, nor a PNG that carries one */
   LW_TOO_LARGE,         /* a size in the file exceeds what the library will allocate */
@@ -109,7 +111,7 @@ LW_API lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc **doc);
  * pointer and a count of 0. When the memory a derived table needs cannot be had, lw_rows, and
  * lw_find and lw_pool where they need it, end the process with a message on standard error: they
  * never return a partial table, nor an empty one in its place. */
-LW_API const void *lw_rows(const lw_doc *doc, uint16_t table, uint32_t *count);
+LW_API const void *lw_rows(const lw_doc *doc, lw_table table, uint32_t *count);
 
 /* The byte pool that every lw_span of this document points into, and its length (`len` may be
  * null). With a null document, the pool the spans of catalogue rows point into, which, like the catalogue rows, is valid for the life of
@@ -124,7 +126,7 @@ LW_API const uint8_t *lw_pool(const lw_doc *doc, size_t *len);
  * heap and code. A catalogue table is searched whatever `doc` is, null included. A table that is not one of this
  * library's, one without a key, or a document table with a null document finds nothing, as
  * lw_rows of such a table is empty: lw_describe tells them apart before the call. */
-LW_API uint32_t lw_find(const lw_doc *doc, uint16_t table, uint64_t key);
+LW_API uint32_t lw_find(const lw_doc *doc, lw_table table, uint64_t key);
 
 /* The document inside a section that holds a whole file (an Express VI instance, a library
  * member): a section whose body_table is LW_T_FILE. `section` is a row of LW_T_SECTION; any other
@@ -139,7 +141,7 @@ LW_API void lw_release(const lw_doc *doc);
 
 /* ---- Writing --------------------------------------------------------------------------- */
 
-typedef enum lw_emit_form {
+typedef enum lw_emit_form : int32_t {
   LW_EMIT_STORED,   /* compressed sections are compressed again; this is a file LabVIEW reads, whose bytes may
                        differ from the parsed file's */
   LW_EMIT_INFLATED  /* compressed sections, of the document and of every document nested in it, are written
@@ -192,7 +194,7 @@ typedef enum lw_rule : uint16_t {
 
 /* Why lw_edit_commit refused. */
 typedef struct lw_refusal {
-  uint16_t table;  /* the table that holds the offending row */
+  lw_table table;  /* the table that holds the offending row */
   uint16_t field;  /* its field, as an index into lw_table_info.fields */
   uint32_t row;
   uint32_t rule;   /* lw_rule */
@@ -206,7 +208,7 @@ LW_API lw_status lw_edit_begin(const lw_doc *base, lw_edit **edit);
 LW_API lw_status lw_edit_bytes(lw_edit *edit, const uint8_t *bytes, size_t len, lw_span *at);
 
 /* Replaces one stored table. The rows are copied. Tables not replaced are shared with `base`. */
-LW_API lw_status lw_edit_table(lw_edit *edit, uint16_t table, const void *rows, uint32_t count);
+LW_API lw_status lw_edit_table(lw_edit *edit, lw_table table, const void *rows, uint32_t count);
 
 /* Checks the new tables against each other (every reference in range, every count consistent,
  * every rule of the format that the stored tables must satisfy) and makes the document.
@@ -217,9 +219,9 @@ LW_API void lw_edit_abort(lw_edit *edit);
 
 /* ---- Describing ------------------------------------------------------------------------ */
 
-typedef enum lw_layer { LW_STORED, LW_DERIVED, LW_CATALOGUE } lw_layer;
+typedef enum lw_layer : uint8_t { LW_STORED, LW_DERIVED, LW_CATALOGUE } lw_layer;
 
-typedef enum lw_field_type {
+typedef enum lw_field_type : uint8_t {
   LW_U8, LW_U16, LW_U32, LW_U64, LW_I16, LW_I32, LW_I64, LW_F32, LW_F64,
   LW_FOURCC, /* uint32_t holding four characters, the first in the high byte; with lw_field.refers, a key of
                 that catalogue table */
@@ -241,7 +243,7 @@ typedef enum lw_field_type {
 } lw_field_type;
 
 /* Bits of lw_field.flags. */
-typedef enum lw_field_flags {
+typedef enum lw_field_flags : uint16_t {
   LW_FIELD_NULLABLE = 1, /* an integer field that holds all ones (LW_NONE, LW_NO_TABLE, LW_NO_FIELD) when it
                             has no value; an LW_ROW field may always hold LW_NONE */
   LW_FIELD_OPEN = 2,     /* the enumeration in lw_field.values names some of the values the field holds */
@@ -255,9 +257,9 @@ typedef enum lw_field_flags {
 typedef struct lw_case {
   uint32_t value;
   uint32_t mask;
-  uint8_t type;     /* lw_field_type */
+  lw_field_type type;
   uint8_t reserved;
-  uint16_t refers;  /* as lw_field.refers, for that type */
+  lw_table refers;  /* as lw_field.refers, for that type */
 } lw_case;
 
 /* Every pointer the description gives (names, docs, fields, cases) is static: valid for the life
@@ -267,15 +269,15 @@ typedef struct lw_field {
   const char *doc;
   uint16_t offset;  /* in bytes from the start of the row */
   uint16_t size;    /* in bytes */
-  uint8_t type;     /* lw_field_type */
+  lw_field_type type;
   uint8_t is_key;   /* 0, or this field's part of the key lw_find matches: the key is the parts joined, part 1
                        in the lowest bits and each next part above those before it, at their sizes. An integer
                        is its bits as stored; an lw_span is at << 32 | len */
-  uint16_t refers;  /* a table, for LW_ROW, LW_ROWS, LW_CODE, LW_FOURCC and LW_TEXT as their types say;
+  lw_table refers;  /* a table, for LW_ROW, LW_ROWS, LW_CODE, LW_FOURCC and LW_TEXT as their types say;
                        otherwise LW_NO_TABLE */
   const char *values; /* the name of the enumeration whose values an integer field holds, as rows of
                          LW_T_ENUM give them; null when it holds none */
-  uint16_t flags;   /* lw_field_flags */
+  lw_field_flags flags;
   uint16_t case_count;
   const char *selector; /* the name of the field of the same row this one's meaning depends on, or null. The
                            first of `cases` that holds gives this field's type and refers. When none holds: on
@@ -292,7 +294,7 @@ typedef struct lw_table_info {
   const lw_field *fields;
   uint16_t field_count;
   uint16_t row_size;
-  uint8_t layer;    /* lw_layer */
+  lw_layer layer;
   uint8_t placed_fields; /* 1 when LW_T_EXTENT may place single fields of this table's rows, 0 when it
                             places only whole rows: see lw_extent */
 } lw_table_info;
@@ -302,7 +304,7 @@ typedef struct lw_table_info {
  * those as the tables and lw_field.refers) and, as the enumeration lw_sentinel, LW_NONE,
  * LW_NO_TABLE and LW_NO_FIELD, a binding for another language can be generated from the library
  * alone, or built at run time. Null when `table` is not a table of this library. */
-LW_API const lw_table_info *lw_describe(uint16_t table);
+LW_API const lw_table_info *lw_describe(lw_table table);
 
 LW_API uint16_t lw_table_count(void);
 
@@ -479,6 +481,8 @@ typedef enum lw_derived_text_row : uint32_t { LW_NO_DERIVED_TEXT = LW_NONE } lw_
 typedef enum lw_type_member_row : uint32_t { LW_NO_TYPE_MEMBER = LW_NONE } lw_type_member_row;
 typedef enum lw_label_row : uint32_t { LW_NO_LABEL = LW_NONE } lw_label_row;
 typedef enum lw_text_run_row : uint32_t { LW_NO_TEXT_RUN = LW_NONE } lw_text_run_row;
+typedef enum lw_item_row : uint32_t { LW_NO_ITEM = LW_NONE } lw_item_row;
+typedef enum lw_image_row : uint32_t { LW_NO_IMAGE = LW_NONE } lw_image_row;
 
 /* ---- STORED: the container ------------------------------------------------------------- */
 
@@ -899,7 +903,7 @@ typedef struct lw_number_block {
 
 /* The lead byte of a record of form LW_NUMBERS_SCOPES. The records that open and close scopes nest as
  * brackets. */
-typedef enum lw_number_scope {
+typedef enum lw_number_scope : uint32_t {
   LW_SCOPE_NONE,          /* no record leads with it */
   LW_SCOPE_ITEM,          /* a word follows */
   LW_SCOPE_OPEN,          /* a word follows; opens a scope */
@@ -2261,7 +2265,7 @@ typedef struct lw_pane_slot {
 } lw_pane_slot;
 
 /* Which data an in-place element border node works on. */
-typedef enum lw_border_kind {
+typedef enum lw_border_kind : uint32_t {
   LW_BORDER_OTHER, LW_BORDER_ARRAY_ELEMENT, LW_BORDER_CLUSTER_MEMBER
 } lw_border_kind;
 
