@@ -3384,12 +3384,12 @@ pub const LinkName = extern struct {
 
     /// The parts of the key `lw_find` matches, part 1 first.
     pub const Key = struct {
-        link: u32,
+        link: LinkRow,
 
         /// The key as `lw_find` takes it: part 1 in the lowest bits.
         pub fn packed64(k: Key) u64 {
             var v: u64 = 0;
-            v |= @as(u64, @as(u32, @bitCast(k.link))) << 0;
+            v |= @as(u64, @as(u32, @backingInt(k.link))) << 0;
             return v;
         }
     };
@@ -3484,12 +3484,12 @@ pub const Utf8Text = extern struct {
 
     /// The parts of the key `lw_find` matches, part 1 first.
     pub const Key = struct {
-        source: u64,
+        source: refs.BytesSpan,
 
         /// The key as `lw_find` takes it: part 1 in the lowest bits.
         pub fn packed64(k: Key) u64 {
             var v: u64 = 0;
-            v |= @as(u64, @as(u64, @bitCast(k.source))) << 0;
+            v |= @as(u64, (@as(u64, k.source.at) << 32 | k.source.len)) << 0;
             return v;
         }
     };

@@ -228,7 +228,14 @@ fn writeRow(g: *Gen, t: u16) !void {
     try g.out.print("}};\n\n", .{});
 }
 
-fn keyType(g: *Gen, f: c.lw_field) ![]const u8 {
+fn keyType(g: *Gen, info: *const c.lw_table_info, f: c.lw_field) ![]const u8 {
+    switch (kindOf(g, info, f)) {
+        .ref => return refName(g.arena, g.tableName(f.refers)),
+        .text => return "refs.TextSpan",
+        .bytes => return "refs.BytesSpan",
+        .catalogue => return "refs.CatalogueSpan",
+        else => {},
+    }
     if (f.values) |v| if (g.enumNamed(std.mem.span(v))) |e| if (!e.is_flag) return typeName(g.arena, e.c_name);
     return plainType(f);
 }
@@ -247,13 +254,14 @@ fn writeKey(g: *Gen, t: u16) !void {
     const parts = keyParts(g.tables[t], &buf);
     if (parts.len == 0) return;
     try g.out.print("\n    /// The parts of the key `lw_find` matches, part 1 first.\n    pub const Key = struct {{\n", .{});
-    for (parts) |f| try g.out.print("        {f}: {s},\n", .{ std.zig.fmtIdP(std.mem.span(f.name)), try keyType(g, f) });
+    for (parts) |f| try g.out.print("        {f}: {s},\n", .{ std.zig.fmtIdP(std.mem.span(f.name)), try keyType(g, g.tables[t], f) });
     try g.out.print("\n        /// The key as `lw_find` takes it: part 1 in the lowest bits.\n        pub fn packed64(k: Key) u64 {{\n            var v: u64 = 0;\n", .{});
     var shift: u32 = 0;
     for (parts) |f| {
         const part = try std.fmt.allocPrint(g.arena, "k.{f}", .{std.zig.fmtIdP(std.mem.span(f.name))});
         const bits = @as(u32, f.size) * bits_per_byte;
-        const raw = if ((try keyType(g, f)).len != plainType(f).len or !std.mem.eql(u8, try keyType(g, f), plainType(f))) try std.fmt.allocPrint(g.arena, "@as(u{d}, @backingInt({s}))", .{ bits, part }) else try std.fmt.allocPrint(g.arena, "@as(u{d}, @bitCast({s}))", .{ bits, part });
+        const typed = try keyType(g, g.tables[t], f);
+        const raw = if (std.mem.startsWith(u8, typed, "refs.")) try std.fmt.allocPrint(g.arena, "(@as(u64, {s}.at) << 32 | {s}.len)", .{ part, part }) else if (!std.mem.eql(u8, typed, plainType(f))) try std.fmt.allocPrint(g.arena, "@as(u{d}, @backingInt({s}))", .{ bits, part }) else try std.fmt.allocPrint(g.arena, "@as(u{d}, @bitCast({s}))", .{ bits, part });
         if (shift < 64) try g.out.print("            v |= @as(u64, {s}) << {d};\n", .{ raw, shift });
         shift += bits;
     }
