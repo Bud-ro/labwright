@@ -164,7 +164,7 @@
   F(lw_object, carries, LW_CODE, 0, LW_T_TYPE_CODE, "the kind of data it holds or shows")    \
   E(lw_object, carries_basis, LW_U8, 0, LW_NO_TABLE, lw_carries_basis, "lw_carries_basis: how `carries` is known") \
   F(lw_object, holds_terminals, LW_U16, 0, LW_NO_TABLE, "1 when it carries a list of terminals of its own, whatever its role") \
-  F(lw_object, label, LW_TEXT, 0, LW_NO_TABLE, "text as the file holds it, in the code page of the machine that saved it: its caption, else its label child's; empty when none") \
+  F(lw_object, label, LW_TEXT, 0, LW_NO_TABLE, "text as the file holds it, in the code page of the machine that saved it: its caption, else, for a node, its label child's; empty when none") \
   F(lw_object, short_text, LW_U32, 0, LW_NO_TABLE, "up to four characters packed, the first in the highest non-zero byte; 0 when none") \
   F(lw_object, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE")                           \
   N(lw_object, colors[0], "background", LW_U32, 0, LW_NO_TABLE, "0x00RRGGBB or LW_NONE")     \
@@ -335,7 +335,9 @@
   R(lw_control, items, LW_T_DERIVED_TEXT, "the items of an enum or ring") \
   F(lw_control, diagram_terminal, LW_ROW, 0, LW_T_NODE, "the node that stands for it on the diagram, or LW_NONE") \
   F(lw_control, minimum, LW_F64, 0, LW_NO_TABLE, "numeric range") \
-  F(lw_control, maximum, LW_F64, 0, LW_NO_TABLE, "numeric range")
+  F(lw_control, maximum, LW_F64, 0, LW_NO_TABLE, "numeric range") \
+  F(lw_control, label, LW_ROW, 0, LW_T_LABEL, "its label: the label of `display` whose partRole is 16, else that of a child of `object`; LW_NONE when none") \
+  F(lw_control, reserved2, LW_U32, 0, LW_NO_TABLE, "zero")
 
 #define draw_FIELDS(F, N, R, E, P) \
   F(lw_draw, object, LW_ROW, 0, LW_T_OBJECT, "the object drawn") \
@@ -925,7 +927,7 @@ TABLE(structure, lw_structure, 36)
 TABLE(frame, lw_frame, 24)
 TABLE(case_range, lw_case_range, 32)
 TABLE(constant, lw_constant, 104)
-TABLE(control, lw_control, 48)
+TABLE(control, lw_control, 56)
 TABLE(draw, lw_draw, 56)
 #define derived_word_FIELDS(F, N, R, E, P) F(lw_word, value, LW_U32, 0, LW_NO_TABLE, "a number")
 #define derived_text_FIELDS(F, N, R, E, P) F(lw_text, text, LW_TEXT, 0, LW_NO_TABLE, "platform code page")

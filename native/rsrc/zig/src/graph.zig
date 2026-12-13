@@ -111,6 +111,11 @@ pub const attr = struct {
     pub const type_desc_index = 0x13a;
     pub const format_style = 0x074;
     pub const array_element_value = 0x019;
+    pub const part_role = 0x0df;
+};
+
+pub const part_role = struct {
+    pub const label = 16;
 };
 
 pub const opcode = struct {

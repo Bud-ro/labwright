@@ -1807,7 +1807,7 @@ enum LwTable {
   frames(LwLayer.derived, 24),
   caseRanges(LwLayer.derived, 32),
   constants(LwLayer.derived, 104),
-  controls(LwLayer.derived, 48),
+  controls(LwLayer.derived, 56),
   draws(LwLayer.derived, 56),
   derivedWords(LwLayer.derived, 4),
   derivedTexts(LwLayer.derived, 8),
@@ -11008,7 +11008,7 @@ extension type const LwObject._((LwObjectRows, int) _r) {
   /// 1 when it carries a list of terminals of its own, whatever its role.
   int get holdsTerminals => _r.$1.holdsTerminals(_r.$2);
 
-  /// Text as the file holds it, in the code page of the machine that saved it: its caption, else its label child's; empty when none.
+  /// Text as the file holds it, in the code page of the machine that saved it: its caption, else, for a node, its label child's; empty when none.
   LwSpan get label => _r.$1.label(_r.$2);
   String get labelText => _r.$1.document!.text(_r.$1.label(_r.$2));
 
@@ -12259,7 +12259,7 @@ final class LwControlRows extends LwRows {
       _u16 = _u16Of(rows.bytes),
       _f64 = _f64Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 48;
+  static const int rowSize = 56;
   final Uint32List _u32;
   final Uint8List _u8;
   final Uint16List _u16;
@@ -12279,20 +12279,24 @@ final class LwControlRows extends LwRows {
     'diagram_terminal',
     'minimum',
     'maximum',
+    'label',
+    'reserved2',
   ];
   LwControl operator [](int i) => LwControl._((this, i));
-  int object(int i) => _u32[i * 12];
-  int display(int i) => _u32[i * 12 + 1];
-  int type(int i) => _u32[i * 12 + 2];
-  int paneTerminal(int i) => _u32[i * 12 + 3];
-  int indicator(int i) => _u8[i * 48 + 16];
-  int range(int i) => _u8[i * 48 + 17];
-  int reserved(int i) => _u16[i * 24 + 9];
-  int itemsFirst(int i) => _u32[i * 12 + 5];
-  int itemsCount(int i) => _u32[i * 12 + 6];
-  int diagramTerminal(int i) => _u32[i * 12 + 7];
-  double minimum(int i) => _f64[i * 6 + 4];
-  double maximum(int i) => _f64[i * 6 + 5];
+  int object(int i) => _u32[i * 14];
+  int display(int i) => _u32[i * 14 + 1];
+  int type(int i) => _u32[i * 14 + 2];
+  int paneTerminal(int i) => _u32[i * 14 + 3];
+  int indicator(int i) => _u8[i * 56 + 16];
+  int range(int i) => _u8[i * 56 + 17];
+  int reserved(int i) => _u16[i * 28 + 9];
+  int itemsFirst(int i) => _u32[i * 14 + 5];
+  int itemsCount(int i) => _u32[i * 14 + 6];
+  int diagramTerminal(int i) => _u32[i * 14 + 7];
+  double minimum(int i) => _f64[i * 7 + 4];
+  double maximum(int i) => _f64[i * 7 + 5];
+  int label(int i) => _u32[i * 14 + 12];
+  int reserved2(int i) => _u32[i * 14 + 13];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => object(i),
@@ -12306,7 +12310,9 @@ final class LwControlRows extends LwRows {
     8 => diagramTerminal(i),
     9 => minimum(i),
     10 => maximum(i),
-    _ => throw RangeError.range(f, 0, 10, 'f'),
+    11 => label(i),
+    12 => reserved2(i),
+    _ => throw RangeError.range(f, 0, 12, 'f'),
   };
 }
 
@@ -12365,6 +12371,16 @@ extension type const LwControl._((LwControlRows, int) _r) {
 
   /// Numeric range.
   double get maximum => _r.$1.maximum(_r.$2);
+
+  /// Its label: the label of `display` whose partRole is 16, else that of a child of `object`; LW_NONE when none. Rows of [LwLabelRows].
+  int get label => _r.$1.label(_r.$2);
+  LwLabel? get labelRow {
+    final at = _r.$1.label(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.labels[at];
+  }
+
+  /// Zero.
+  int get reserved2 => _r.$1.reserved2(_r.$2);
 }
 
 /// What a viewer shows, in the order to paint it, for each diagram and each panel.

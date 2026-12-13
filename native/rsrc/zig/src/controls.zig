@@ -341,3 +341,39 @@ pub fn parseItems(c: *const Ctx, r: u32, out: *std.ArrayList(rows.Text)) error{O
         i += len;
     }
 }
+
+fn partRole(c: *const Ctx, r: u32) ?u32 {
+    const open = c.objects[r].record;
+    var k = open + 1;
+    while (k < c.records[open].end) {
+        const rec = c.records[k];
+        if (rec.shape == @backingInt(rows.Shape.object)) {
+            k = rec.end;
+            continue;
+        }
+        if (rec.shape == @backingInt(rows.Shape.number) and rec.id == graph.attr.part_role) return rec.value;
+        k += 1;
+    }
+    return null;
+}
+
+pub fn labelAll(c: *const Ctx, list: []rows.Control, labels: []const rows.Label) error{OutOfMemory}!void {
+    const of_owner = try gpa.alloc(u32, c.objects.len);
+    defer gpa.free(of_owner);
+    @memset(of_owner, none);
+    for (labels, 0..) |l, k| {
+        if (l.owner != none and of_owner[l.owner] == none and partRole(c, l.object) == graph.part_role.label) of_owner[l.owner] = @intCast(k);
+    }
+    for (list) |*row| {
+        if (row.display != none and of_owner[row.display] != none) {
+            row.label = of_owner[row.display];
+            continue;
+        }
+        var it = c.children(row.object);
+        while (it.next()) |k| {
+            if (of_owner[k] == none) continue;
+            row.label = of_owner[k];
+            break;
+        }
+    }
+}

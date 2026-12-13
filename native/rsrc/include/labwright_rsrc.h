@@ -1461,7 +1461,8 @@ typedef struct lw_object {
   uint8_t carries_basis;  /* lw_carries_basis: how `carries` is known */
   uint16_t holds_terminals; /* 1 when it carries a list of terminals of its own, whatever its role */
   lw_span label;          /* text as the file holds it, in the code page of the machine that saved it: its
-                             caption, else its label child's; empty when none */
+                             caption, else, for a node, its label child's; empty when none. A control's label
+                             is lw_control.label */
   uint32_t short_text;    /* up to four characters packed in a number, the first in the highest non-zero byte; 0 when none.
                              An object with no label is known by this. */
   uint32_t type;          /* row of LW_T_TYPE: its own, else that of the object it stands for; LW_NONE when none */
@@ -1812,6 +1813,9 @@ typedef struct lw_control {
   uint32_t diagram_terminal;/* row of LW_T_NODE that stands for it on the diagram, or LW_NONE */
   double minimum;
   double maximum;
+  uint32_t label;           /* row of LW_T_LABEL: the label of `display` whose partRole attribute is 16, else that
+                               of a child of `object`; LW_NONE when none. Its text is that of its object */
+  uint32_t reserved2;
 } lw_control;
 
 /* How a wire forks at a point; LW_JUNCTION_NONE where it only turns or ends. */

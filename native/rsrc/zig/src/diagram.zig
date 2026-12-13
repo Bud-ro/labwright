@@ -100,6 +100,10 @@ pub fn summaryOf(doc: *const Doc) error{OutOfMemory}!Summary {
 fn textBlocks(ctx: *const graph.Ctx) error{OutOfMemory}!Texts {
     var t = try texts_file.build(ctx);
     defer t.deinit();
+    return textBlocksOf(&t);
+}
+
+fn textBlocksOf(t: *const texts_file.Out) error{OutOfMemory}!Texts {
     var out: Texts = .{};
     errdefer out.release();
     out.blocks[0] = try block(rows.ObjectText, t.texts);
@@ -171,7 +175,10 @@ pub fn compute(ctx: *const graph.Ctx, reach: Reach) error{OutOfMemory}!Result {
     for (k.rows) |*row| {
         if (row.parts_count != 0) row.parts_first += parts_base;
     }
-    out.texts = try textBlocks(ctx);
+    var t = try texts_file.build(ctx);
+    defer t.deinit();
+    out.texts = try textBlocksOf(&t);
+    try controls.labelAll(ctx, p.rows, t.labels);
     out.structures = try structureBlocks(&s);
     out.constants = try constantBlocks(&k);
     if (reach == .all) try wireUp(ctx, &x, &s, &k, &p, &n, &out);
