@@ -25,7 +25,7 @@ const _tableMembers = {
   'rowTable',
   'rowIndex',
   'rows',
-  'rowsBy',
+  'find',
 };
 const _renamed = {'field': 'field_index'};
 
@@ -238,6 +238,7 @@ String _sentence(String text) {
       ]),
   ];
   final open = byName['lw_field_flags']!.values.firstWhere((v) => v.name == 'field_open').value;
+  _sorted = byName['lw_field_flags']!.values.firstWhere((v) => v.name == 'field_sorted').value;
   for (final t in resolved) {
     for (final f in t.fields) {
       if (f.values != null && f.flags & open != 0) byName[f.values]!.isOpen = true;
@@ -294,6 +295,23 @@ String generateTables() {
 }
 
 const _sentinels = 'lw_sentinel';
+var _sorted = 0;
+String _find(_Table t, Map<String, _Enum> byType) {
+  final parts = t.fields.where((f) => f.isKey).toList()..sort((a, b) => a.keyPart - b.keyPart);
+  if (parts.isEmpty) return '';
+  final params = <String>[], packed = <String>[];
+  var shift = 0;
+  for (final f in parts) {
+    final span = f.type == 'span' || f.type == 'text', e = f.values == null ? null : byType[f.values]!.dart;
+    params.add('${span ? 'LwSpan' : e ?? 'int'} ${f.dart}');
+    final read = span ? '.bits' : (e == null ? ' & ${_bitsMask(f)}' : '.value');
+    packed.add('(${f.dart}$read) << $shift');
+    shift += f.size * _bitsPerByte;
+  }
+  final list = parts.length == 1 ? params.single : '{${params.map((p) => 'required $p').join(', ')}}';
+  final row = '_find(${packed.join(' | ')})';
+  return '  /// The row of this key, or null.\n  ${t.handleName}? find($list) => switch ($row) { final i? => this[i], null => null };\n';
+}
 
 String _bitsMask(_Field f) => '0x${((1 << (f.size * _bitsPerByte)) - 1).toRadixString(_hex)}';
 
@@ -411,11 +429,6 @@ void _writeCatalogue(StringBuffer out, List<_Table> tables) {
   out
     ..writeln("    _ => throw ArgumentError.value(table, 'table', 'not a catalogue table'),")
     ..writeln('  };')
-    ..writeln('  /// The row of a catalogue [table] whose key field equals [key].')
-    ..writeln('  static int? find(LwTable table, int key) {')
-    ..writeln('    final row = lwFind(nullptr, table.index, key);')
-    ..writeln('    return row == lwNone ? null : row;')
-    ..writeln('  }')
     ..writeln('}')
     ..writeln();
 }
@@ -592,6 +605,9 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
         claim(f.dart);
         final dartType = f.type == 'f32' || f.type == 'f64' ? 'double' : 'int';
         methods.writeln('  $dartType ${f.dart}(int i) => ${layout.read(f)};');
+        if (f.flags & _sorted != 0) {
+          methods.writeln('  ({int first, int count}) rowsBy${f.upper}(int value) => _rowsBy(${f.dart}, value);');
+        }
         handle.write(doc);
         final ids = referred == null ? null : _idEnums[referred.base];
         if (e == null && ids != null && ids.first.heap != null) {
@@ -658,6 +674,7 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
     ..writeln('  ${t.handleName} operator [](int i) => ${t.handleName}._((this, i));')
     ..writeln('  Iterable<${t.handleName}> get rows => Iterable.generate(length, (i) => this[i]);')
     ..write(methods)
+    ..write(_find(t, byType))
     ..writeln('}')
     ..writeln()
     ..write(_docLine('one row of [${t.className}]', ''))

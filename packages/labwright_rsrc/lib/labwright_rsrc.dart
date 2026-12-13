@@ -94,27 +94,17 @@ abstract base class LwRows implements Finalizable {
   final int _address;
   LwTable get tableId;
 
-  /// The rows from `first` up to `first + count` hold [value] in [name], found by bisection:
-  /// [name] is a field whose rows are in non-decreasing order ([LwFieldFlags.sorted]).
-  ({int first, int count}) rowsBy(String name, int value) {
-    final info = lwDescribeTable(tableId);
-    final f = info.fields.firstWhere((x) => x.name == name);
-    if (!f.flags.has(LwFieldFlags.sorted)) throw ArgumentError.value(name, 'name', 'not a sorted field');
-    final data = ByteData.sublistView(rowBytes);
-    int at(int i) => switch (f.size) {
-      1 => data.getUint8(i * info.rowSize + f.offset),
-      2 => data.getUint16(i * info.rowSize + f.offset, Endian.host),
-      _ => data.getUint32(i * info.rowSize + f.offset, Endian.host),
-    };
+  int? _find(int key) {
+    final row = lwFind(document?._live ?? nullptr, tableId.index, key);
+    return row == lwNone ? null : row;
+  }
+
+  ({int first, int count}) _rowsBy(int Function(int) at, int value) {
     int bound(bool Function(int) below) {
       var lo = 0, hi = length;
       while (lo < hi) {
         final mid = (lo + hi) >> 1;
-        if (below(at(mid))) {
-          lo = mid + 1;
-        } else {
-          hi = mid;
-        }
+        below(at(mid)) ? lo = mid + 1 : hi = mid;
       }
       return lo;
     }
@@ -372,11 +362,6 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
     }
     if (lo < rows.length && rows.source(lo) == span) return utf8.decode(bytes(rows.utf8(lo)));
     return String.fromCharCodes(bytes(span));
-  }
-
-  int? find(LwTable table, int key) {
-    final row = lwFind(_live, table.index, key);
-    return row == lwNone ? null : row;
   }
 
   RsrcDocument open(int section) {

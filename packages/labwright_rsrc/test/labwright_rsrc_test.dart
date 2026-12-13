@@ -106,8 +106,8 @@ void main() {
   });
 
   test('find returns the row whose key matches', () {
-    expect(doc.find(LwTable.sections, fourccOf('XTXT') << 32 | 3), 2);
-    expect(doc.find(LwTable.sections, 0), isNull);
+    expect(doc.sections.find(tag: fourccOf('XTXT'), id: 3)?.rowIndex, 2);
+    expect(doc.sections.find(tag: 0, id: 0), isNull);
   });
 
   test('the inflated emission is the file, and the stored one parses to it', () {
@@ -175,8 +175,8 @@ void main() {
   });
 
   test('the catalogues are read without a document', () {
-    final tag = LwCatalogue.find(LwTable.tags, LwTag.lvsr.code)!;
-    expect('${LwCatalogue.tags[tag].name} ${LwTag.lvsr.row.bodyTable?.name}', 'LVSR saveRecords');
+    final tag = LwCatalogue.tags.find(LwTag.lvsr.code)!;
+    expect('${tag.name} ${LwTag.lvsr.row.bodyTable?.name}', 'LVSR saveRecords');
     final rule = LwCatalogue.rules[LwRule.rowRange.value];
     expect('${rule.name} ${rule.rule.name}', 'row_range rowRange');
     final values = LwCatalogue.enums;

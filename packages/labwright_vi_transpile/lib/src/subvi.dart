@@ -128,5 +128,5 @@ class LvViUnit {
   LvType? paneType(int paneIndex) =>
       paneIndex < 0 || paneIndex >= doc.paneSlots.length ? null : LvType.at(doc, doc.paneSlots.type(paneIndex));
 
-  int? rowOf(int oid) => doc.find(LwTable.objects, oid);
+  int? rowOf(int oid) => doc.objects.find(oid)?.rowIndex;
 }

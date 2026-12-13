@@ -397,7 +397,7 @@ final class _SceneBuilder {
     final rows = doc.objects;
     final labels = doc.labels;
     SceneLabel? labelOf(int o) {
-      final (:first, :count) = labels.rowsBy('object', o);
+      final (:first, :count) = labels.rowsByObject(o);
       if (count == 0) return null;
       final font = labels.font(first);
       return SceneLabel(
@@ -471,7 +471,7 @@ final class _SceneBuilder {
     final nodes = doc.nodes;
     final controls = doc.controls;
     SceneNode? nodeOf(int o) {
-      final (first: n, :count) = nodes.rowsBy('object', o);
+      final (first: n, :count) = nodes.rowsByObject(o);
       if (count == 0) return null;
       final kind = LwNodeKind.values[nodes.kind(n)];
       final what = nodes.what(n);

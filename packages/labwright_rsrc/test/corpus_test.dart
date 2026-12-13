@@ -22,7 +22,7 @@ void main() {
       }
       final nodes = doc.nodes;
       for (final n in nodes.rows) {
-        final (:first, :count) = nodes.rowsBy('object', n.object);
+        final (:first, :count) = nodes.rowsByObject(n.object);
         expect(
           [for (var i = first; i < first + count; i++) i],
           [

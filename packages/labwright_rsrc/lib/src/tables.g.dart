@@ -2302,12 +2302,6 @@ abstract final class LwCatalogue {
     LwTable.enums => enums,
     _ => throw ArgumentError.value(table, 'table', 'not a catalogue table'),
   };
-
-  /// The row of a catalogue [table] whose key field equals [key].
-  static int? find(LwTable table, int key) {
-    final row = lwFind(nullptr, table.index, key);
-    return row == lwNone ? null : row;
-  }
 }
 
 /// The keys of [LwCatalogue.tags], each the row of that table it names.
@@ -5950,6 +5944,13 @@ final class LwSectionRows extends LwRows {
   }
 
   int body(int i) => _u32[i * 8 + 7];
+
+  /// The row of this key, or null.
+  LwSection? find({required int id, required int tag}) =>
+      switch (_find((id & 0xffffffff) << 0 | (tag & 0xffffffff) << 32)) {
+        final i? => this[i],
+        null => null,
+      };
 }
 
 /// One row of [LwSectionRows].
@@ -10075,6 +10076,12 @@ final class LwObjectRows extends LwRows {
   int foreground(int i) => _u32[i * 20 + 17];
   int content(int i) => _u32[i * 20 + 18];
   int chrome(int i) => _u32[i * 20 + 19];
+
+  /// The row of this key, or null.
+  LwObject? find(int oid) => switch (_find((oid & 0xffffffff) << 0)) {
+    final i? => this[i],
+    null => null,
+  };
 }
 
 /// One row of [LwObjectRows].
@@ -10282,6 +10289,7 @@ final class LwNodeRows extends LwRows {
   LwNode operator [](int i) => LwNode._((this, i));
   Iterable<LwNode> get rows => Iterable.generate(length, (i) => this[i]);
   int object(int i) => _u32[i * 17];
+  ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
   int kind(int i) => _u32[i * 17 + 1];
   int what(int i) => _u32[i * 17 + 2];
   int variant(int i) => _u32[i * 17 + 3];
@@ -10383,6 +10391,7 @@ final class LwTerminalRows extends LwRows {
   Iterable<LwTerminal> get rows => Iterable.generate(length, (i) => this[i]);
   int object(int i) => _u32[i * 20];
   int node(int i) => _u32[i * 20 + 1];
+  ({int first, int count}) rowsByNode(int value) => _rowsBy(node, value);
   int index(int i) => _u32[i * 20 + 2];
   int wire(int i) => _u32[i * 20 + 3];
   int standsFor(int i) => _u32[i * 20 + 4];
@@ -10524,6 +10533,7 @@ final class LwWireRows extends LwRows {
   LwWire operator [](int i) => LwWire._((this, i));
   Iterable<LwWire> get rows => Iterable.generate(length, (i) => this[i]);
   int object(int i) => _u32[i * 15];
+  ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
   int typeCode(int i) => _u8[i * 60 + 4];
   int dimensions(int i) => _u8[i * 60 + 5];
   int fidelity(int i) => _u8[i * 60 + 6];
@@ -10825,6 +10835,7 @@ final class LwStructureRows extends LwRows {
   LwStructure operator [](int i) => LwStructure._((this, i));
   Iterable<LwStructure> get rows => Iterable.generate(length, (i) => this[i]);
   int object(int i) => _u32[i * 9];
+  ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
   int kind(int i) => _u32[i * 9 + 1];
   int framesFirst(int i) => _u32[i * 9 + 2];
   int framesCount(int i) => _u32[i * 9 + 3];
@@ -10890,6 +10901,7 @@ final class LwFrameRows extends LwRows {
   Iterable<LwFrame> get rows => Iterable.generate(length, (i) => this[i]);
   int object(int i) => _u32[i * 6];
   int structure(int i) => _u32[i * 6 + 1];
+  ({int first, int count}) rowsByStructure(int value) => _rowsBy(structure, value);
   int index(int i) => _u32[i * 6 + 2];
   int rangesFirst(int i) => _u32[i * 6 + 3];
   int rangesCount(int i) => _u32[i * 6 + 4];
@@ -11132,6 +11144,7 @@ final class LwControlRows extends LwRows {
   LwControl operator [](int i) => LwControl._((this, i));
   Iterable<LwControl> get rows => Iterable.generate(length, (i) => this[i]);
   int object(int i) => _u32[i * 14];
+  ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
   int display(int i) => _u32[i * 14 + 1];
   int type(int i) => _u32[i * 14 + 2];
   int paneTerminal(int i) => _u32[i * 14 + 3];
@@ -11369,6 +11382,12 @@ final class LwLinkNameRows extends LwRows {
   int link(int i) => _u32[i * 3];
   int textsFirst(int i) => _u32[i * 3 + 1];
   int textsCount(int i) => _u32[i * 3 + 2];
+
+  /// The row of this key, or null.
+  LwLinkName? find(int link) => switch (_find((link & 0xffffffff) << 0)) {
+    final i? => this[i],
+    null => null,
+  };
 }
 
 /// One row of [LwLinkNameRows].
@@ -11402,6 +11421,7 @@ final class LwLinkPathRows extends LwRows {
   LwLinkPath operator [](int i) => LwLinkPath._((this, i));
   Iterable<LwLinkPath> get rows => Iterable.generate(length, (i) => this[i]);
   int link(int i) => _u32[i * 6];
+  ({int first, int count}) rowsByLink(int value) => _rowsBy(link, value);
   int part(int i) => _u32[i * 6 + 1];
   int base(int i) => _u32[i * 6 + 2];
   int partsFirst(int i) => _u32[i * 6 + 3];
@@ -11656,6 +11676,12 @@ final class LwUtf8TextRows extends LwRows {
   Iterable<LwUtf8Text> get rows => Iterable.generate(length, (i) => this[i]);
   LwSpan source(int i) => LwSpan(_u32[i * 4] << _wordBits | _u32[i * 4 + 1]);
   LwSpan utf8(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
+
+  /// The row of this key, or null.
+  LwUtf8Text? find(LwSpan source) => switch (_find((source.bits) << 0)) {
+    final i? => this[i],
+    null => null,
+  };
 }
 
 /// One row of [LwUtf8TextRows].
@@ -11726,6 +11752,7 @@ final class LwObjectTextRows extends LwRows {
   LwObjectText operator [](int i) => LwObjectText._((this, i));
   Iterable<LwObjectText> get rows => Iterable.generate(length, (i) => this[i]);
   int object(int i) => _u32[i * 4];
+  ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
   int kind(int i) => _u32[i * 4 + 1];
   LwSpan text(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
 }
@@ -11762,6 +11789,7 @@ final class LwLabelRows extends LwRows {
   LwLabel operator [](int i) => LwLabel._((this, i));
   Iterable<LwLabel> get rows => Iterable.generate(length, (i) => this[i]);
   int object(int i) => _u32[i * 7];
+  ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
   int owner(int i) => _u32[i * 7 + 1];
   int flags(int i) => _u32[i * 7 + 2];
   int font(int i) => _u32[i * 7 + 3];
@@ -11866,6 +11894,12 @@ final class LwTagRows extends LwRows {
   int reserved(int i) => _u16[i * 12 + 3];
   String name(int i) => _catalogueText(_u32[i * 6 + 2], _u32[i * 6 + 3]);
   String doc(int i) => _catalogueText(_u32[i * 6 + 4], _u32[i * 6 + 5]);
+
+  /// The row of this key, or null.
+  LwTagRow? find(int tag) => switch (_find((tag & 0xffffffff) << 0)) {
+    final i? => this[i],
+    null => null,
+  };
 }
 
 /// One row of [LwTagRows].
@@ -11908,6 +11942,13 @@ final class LwClassRows extends LwRows {
   int standing(int i) => _u16[i * 12 + 3];
   String name(int i) => _catalogueText(_u32[i * 6 + 2], _u32[i * 6 + 3]);
   String key(int i) => _catalogueText(_u32[i * 6 + 4], _u32[i * 6 + 5]);
+
+  /// The row of this key, or null.
+  LwClass? find({required int code, required LwHeapKind heap}) =>
+      switch (_find((code & 0xffff) << 0 | (heap.value) << 16)) {
+        final i? => this[i],
+        null => null,
+      };
 }
 
 /// One row of [LwClassRows].
@@ -11952,6 +11993,13 @@ final class LwAttributeRows extends LwRows {
   int value(int i) => _u16[i * 8 + 2];
   int standing(int i) => _u16[i * 8 + 3];
   String name(int i) => _catalogueText(_u32[i * 4 + 2], _u32[i * 4 + 3]);
+
+  /// The row of this key, or null.
+  LwAttributeRow? find({required int id, required LwIdSpace space}) =>
+      switch (_find((id & 0xffff) << 0 | (space.value) << 16)) {
+        final i? => this[i],
+        null => null,
+      };
 }
 
 /// One row of [LwAttributeRows].
@@ -11995,6 +12043,12 @@ final class LwTypeCodeRows extends LwRows {
   int standing(int i) => _u16[i * 8 + 1];
   int family(int i) => _u32[i * 4 + 1];
   String name(int i) => _catalogueText(_u32[i * 4 + 2], _u32[i * 4 + 3]);
+
+  /// The row of this key, or null.
+  LwTypeCodeRow? find(int code) => switch (_find((code & 0xff) << 0)) {
+    final i? => this[i],
+    null => null,
+  };
 }
 
 /// One row of [LwTypeCodeRows].
@@ -12032,6 +12086,12 @@ final class LwLinkKindRows extends LwRows {
   int kind(int i) => _u32[i * 4];
   int standing(int i) => _u32[i * 4 + 1];
   String name(int i) => _catalogueText(_u32[i * 4 + 2], _u32[i * 4 + 3]);
+
+  /// The row of this key, or null.
+  LwLinkKindRow? find(int kind) => switch (_find((kind & 0xffffffff) << 0)) {
+    final i? => this[i],
+    null => null,
+  };
 }
 
 /// One row of [LwLinkKindRows].
@@ -12063,6 +12123,12 @@ final class LwRefnumKindRows extends LwRows {
   int code(int i) => _u32[i * 4];
   int standing(int i) => _u32[i * 4 + 1];
   String name(int i) => _catalogueText(_u32[i * 4 + 2], _u32[i * 4 + 3]);
+
+  /// The row of this key, or null.
+  LwRefnumKindRow? find(int code) => switch (_find((code & 0xffffffff) << 0)) {
+    final i? => this[i],
+    null => null,
+  };
 }
 
 /// One row of [LwRefnumKindRows].
@@ -12094,6 +12160,12 @@ final class LwMeasureFlavourRows extends LwRows {
   int code(int i) => _u32[i * 4];
   int standing(int i) => _u32[i * 4 + 1];
   String name(int i) => _catalogueText(_u32[i * 4 + 2], _u32[i * 4 + 3]);
+
+  /// The row of this key, or null.
+  LwMeasureFlavourRow? find(int code) => switch (_find((code & 0xffffffff) << 0)) {
+    final i? => this[i],
+    null => null,
+  };
 }
 
 /// One row of [LwMeasureFlavourRows].
@@ -12126,6 +12198,12 @@ final class LwPrimitiveRows extends LwRows {
   int standing(int i) => _u32[i * 5 + 1];
   String name(int i) => _catalogueText(_u32[i * 5 + 2], _u32[i * 5 + 3]);
   int basis(int i) => _u32[i * 5 + 4];
+
+  /// The row of this key, or null.
+  LwPrimitiveRow? find(int id) => switch (_find((id & 0xffffffff) << 0)) {
+    final i? => this[i],
+    null => null,
+  };
 }
 
 /// One row of [LwPrimitiveRows].
@@ -12219,6 +12297,12 @@ final class LwRuleRows extends LwRows {
   int reserved(int i) => _u32[i * 6 + 1];
   String name(int i) => _catalogueText(_u32[i * 6 + 2], _u32[i * 6 + 3]);
   String doc(int i) => _catalogueText(_u32[i * 6 + 4], _u32[i * 6 + 5]);
+
+  /// The row of this key, or null.
+  LwRuleRow? find(LwRule rule) => switch (_find((rule.value) << 0)) {
+    final i? => this[i],
+    null => null,
+  };
 }
 
 /// One row of [LwRuleRows].

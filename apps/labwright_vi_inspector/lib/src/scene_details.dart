@@ -5,8 +5,7 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwDiagramClass,
         LwNameBasis,
         LwPrimitiveRow,
-        LwStanding,
-        LwTable;
+        LwStanding;
 
 import 'diagram_scene.dart';
 
@@ -20,10 +19,7 @@ LwStanding diagramClassStanding(int classCode) =>
     LwDiagramClass.of(classCode)?.row.standing ?? LwStanding.unnamed;
 
 LwPrimitiveRow? _primitiveRow(int primResId) =>
-    switch (LwCatalogue.find(LwTable.primitives, primResId)) {
-      final row? => LwCatalogue.primitives[row],
-      null => null,
-    };
+    LwCatalogue.primitives.find(primResId);
 
 String? primitiveName(int primResId) => _primitiveRow(primResId)?.name;
 
