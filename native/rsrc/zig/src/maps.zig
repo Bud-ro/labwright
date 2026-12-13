@@ -67,14 +67,14 @@ pub fn decodeMap(b: *Builder, data: []const u8, base: u32, section: u32, file_po
         }
         if (at != data.len) return error.Fault;
     } else {
-        var d = types.Decoder.forGrammar(b, data, base, .@"inline");
+        var d = types.Decoder.forGrammar(b, data, base, types.pre86_inline);
         defer d.deinit();
         const types_first: u32 = @intCast(b.type.items.len);
         const n = be16(data, inline_count_at);
         const end = try d.run(inline_descriptors_at, n);
         try d.bases();
         const pool: u32 = @intCast(b.type_pool.items.len);
-        try b.type_pool.append(gpa, .{ .section = section, .types_first = types_first, .types_count = n, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - n, .top_first = @intCast(b.word.items.len), .top_count = 0, .grammar = @backingInt(Grammar.@"inline") });
+        try b.type_pool.append(gpa, .{ .section = section, .types_first = types_first, .types_count = n, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - n, .top_first = @intCast(b.word.items.len), .top_count = 0, .grammar = @backingInt(types.pre86_inline) });
         row.form = @backingInt(MapForm.@"inline");
         row.pool = pool;
         const count = canonicalWord(data, end) orelse return error.Fault;
@@ -112,7 +112,7 @@ pub fn encodeMap(v: *const types.View, pools: []const rows.TypePool, entries: []
             const pool_at = out.at();
             try types.put16(out, 0);
             try types.put16(out, p.types_count);
-            try types.encodeRun(v, out, p.types_first, p.types_count, .@"inline");
+            try types.encodeRun(v, out, p.types_first, p.types_count, types.pre86_inline);
             try out.mark(.type_pool, m.pool, pool_at);
             try putPacked(out, m.entries_count);
             for (run, 0..) |e, i| {
@@ -136,7 +136,7 @@ pub fn decodeHeapTypes(b: *Builder, data: []const u8, base: u32, section: u32) t
         row.a = be16(data, 0);
         row.b = be16(data, compact_first_at);
     } else if (isInline(data) and types.framesPool(data)) {
-        var d = types.Decoder.forGrammar(b, data, base, .@"inline");
+        var d = types.Decoder.forGrammar(b, data, base, types.pre86_inline);
         defer d.deinit();
         const types_first: u32 = @intCast(b.type.items.len);
         const n = be32(data, 0);
@@ -145,7 +145,7 @@ pub fn decodeHeapTypes(b: *Builder, data: []const u8, base: u32, section: u32) t
         if (top.end != data.len) return error.Fault;
         try d.bases();
         row.pool = @intCast(b.type_pool.items.len);
-        try b.type_pool.append(gpa, .{ .section = section, .types_first = types_first, .types_count = n, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - n, .top_first = top.first, .top_count = 0, .grammar = @backingInt(Grammar.@"inline") });
+        try b.type_pool.append(gpa, .{ .section = section, .types_first = types_first, .types_count = n, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - n, .top_first = top.first, .top_count = 0, .grammar = @backingInt(types.pre86_inline) });
         row.form = @backingInt(HeapTypesForm.@"inline");
         row.words_first = top.first;
         row.words_count = top.count;
@@ -169,7 +169,7 @@ pub fn encodeHeapTypes(v: *const types.View, pools: []const rows.TypePool, h: ro
             const p = pools[h.pool];
             const pool_at = out.at();
             try types.put32(out, p.types_count);
-            try types.encodeRun(v, out, p.types_first, p.types_count, .@"inline");
+            try types.encodeRun(v, out, p.types_first, p.types_count, types.pre86_inline);
             try out.mark(.type_pool, h.pool, pool_at);
             try types.encodeWords16(v, out, h.words_first, h.words_count);
         },

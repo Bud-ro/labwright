@@ -328,7 +328,7 @@ fn heaps(doc: *const Doc) error{OutOfMemory}!?Refusal {
     for (doc.get(.c_heap), 0..) |h, hr| {
         if (h.records_first != running) return refuse(.c_heap, "records", hr, .heap_records);
         running += h.records_count;
-        if (try recordRun(doc, h.records_first, h.records_count, h.tail, .c, &stack)) |r| return r;
+        if (try recordRun(doc, h.records_first, h.records_count, h.tail, .pre90_c, &stack)) |r| return r;
         if (h.values_count != heap.valuesCalledFor(records[h.records_first..][0..h.records_count])) return refuse(.c_heap, "values", hr, .c_heap_values);
     }
     if (running != records.len) return refuse(.heap, "records", doc.count(.heap) -| 1, .heap_records);
@@ -402,8 +402,8 @@ fn itemFits(item: rows.Item, short: bool, encoding: heap.Encoding) bool {
     return switch (@as(ItemKind, @fromBackingInt(item.kind))) {
         .number => item.value <= std.math.maxInt(u16),
         .number_fa => !short and item.value <= std.math.maxInt(u16),
-        .oid => !short and encoding == .c4 and item.value < heap.narrow_limit,
-        .wide_oid => !short and encoding == .c4,
+        .oid => !short and encoding != .pre90_c and item.value < heap.narrow_limit,
+        .wide_oid => !short and encoding != .pre90_c,
         _ => false,
     };
 }
@@ -413,16 +413,16 @@ fn recordForm(rec: rows.Record, items: []const rows.Item, pool_len: usize, encod
     const form: Form = @bitCast(rec.form);
     const page = heap.pageOf(rec.id);
     const allowed: Form = switch (@as(Shape, @fromBackingInt(rec.shape))) {
-        .object => if (encoding == .c) .{ .bare_oid = true, .void_oid = true, .unclosed = true } else .{ .wide_oid = true, .unclosed = true },
+        .object => if (encoding == .pre90_c) .{ .bare_oid = true, .void_oid = true, .unclosed = true } else .{ .wide_oid = true, .unclosed = true },
         .list => .{ .short_list = true, .unclosed = true },
         .number => .{ .flag_set = true },
         .bytes => .{ .long_length = true, .opcode = true },
-        .reference => if (encoding == .c) .{ .bare_oid = true, .void_oid = true } else .{ .wide_oid = true },
+        .reference => if (encoding == .pre90_c) .{ .bare_oid = true, .void_oid = true } else .{ .wide_oid = true },
         .token => .{},
         _ => return "shape",
     };
     if (@as(u8, @bitCast(form)) & ~@as(u8, @bitCast(allowed)) != 0) return "form";
-    if (encoding == .c and (rec.shape == @backingInt(Shape.object) or rec.shape == @backingInt(Shape.reference))) {
+    if (encoding == .pre90_c and (rec.shape == @backingInt(Shape.object) or rec.shape == @backingInt(Shape.reference))) {
         if (form.bare_oid == form.void_oid) return "form";
         if (rec.value != 0) return "value";
     }

@@ -180,7 +180,7 @@ fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: rows.Wrappe
     var inflated_total: u64 = 0;
     for (descs) |d| try readBody(b, scratch, image[d.stored_at..][0..d.stored_len], d.row, depth, &inflated_total);
     try typed.convert(b);
-    try heap.frameCHeaps(b, &scratch.scopes);
+    try heap.pre90FrameCHeaps(b, &scratch.scopes);
     for (b.c_heap.items) |h| try b.fault.append(gpa, .{ .section = h.section, .at = 0, .reason = @backingInt(rules.FaultReason.c_heap_not_derived) });
 }
 

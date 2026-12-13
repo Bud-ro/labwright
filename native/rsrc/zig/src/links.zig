@@ -94,6 +94,8 @@ pub const Slot = enum(u16) {
     }
 };
 
+const pre86_legacy_offsets = Slot.legacy_offsets;
+
 pub const header = struct {
     pub const root_at = 2;
     pub const name_at = 6;
@@ -171,6 +173,10 @@ const Cursor = struct {
 
     fn from(c: *const Cursor, major: u8, minor: u8, patch: u8) bool {
         return c.version.from(major, minor, patch);
+    }
+
+    fn pre80(c: *const Cursor) bool {
+        return !c.from(8, 0, 0);
     }
 
     fn span(c: *const Cursor, at: usize, len: usize) Span {
@@ -370,7 +376,7 @@ const Cursor = struct {
     }
 
     fn typed(c: *Cursor) Error!void {
-        if (!c.from(8, 0, 0)) return error.Stop;
+        if (c.pre80()) return error.Stop;
         try c.basic();
         try c.twoWord(.two_word);
         try c.viReference();
@@ -384,7 +390,7 @@ const Cursor = struct {
 
     fn heapToVi(c: *Cursor) Error!void {
         try c.offsetSave();
-        if (!c.from(8, 6, 0)) try c.offsets(.legacy_offsets);
+        if (!c.from(8, 6, 0)) try c.offsets(pre86_legacy_offsets);
         if (c.from(8, 2, 0)) try c.pathRecord(.heap_path);
     }
 
@@ -401,7 +407,7 @@ const Cursor = struct {
 
     fn apiCache(c: *Cursor) Error!void {
         try c.pad(4);
-        try c.numbers(.api_cache_head, if (c.from(8, 0, 0)) 8 else 4);
+        try c.numbers(.api_cache_head, if (c.pre80()) 4 else 8);
         if (!c.from(8, 0, 4)) try c.numbers(.api_cache, 4);
         try c.numbers(.api_cache, 1);
         if (c.from(8, 1, 0)) try c.numbers(.api_cache, 1);
@@ -555,7 +561,7 @@ const Cursor = struct {
                 if (c.from(8, 6, 0)) try c.numbers(.fixed_skip, 12);
             },
             rows.fourcc("VIXN"), rows.fourcc("VIXC") => {
-                if (c.from(8, 0, 0)) try c.basic() else try c.offsetSave();
+                if (c.pre80()) try c.offsetSave() else try c.basic();
                 try c.numbers(.fixed_skip, 12);
             },
             rows.fourcc("VIGV") => {

@@ -581,7 +581,7 @@ const Builder = struct {
             if (t.glyph == none and t.border != none) t.glyph = c.facts[t.border].term_bmp orelse none;
             const child = b.x.dcoChild(e);
             const attach_rect = b.x.attachRect(e);
-            const rect = attach_rect orelse if (c.code(e) == class.panel_terminal and !c.predates_terms) c.bounds(e) else if (child) |d| d.rect else null;
+            const rect = attach_rect orelse if (c.code(e) == class.panel_terminal and !c.pre86_without_terms) c.bounds(e) else if (child) |d| d.rect else null;
             if (rect) |r| {
                 t.rect = .{ r.left, r.top, r.right, r.bottom };
                 t.flags |= Flags.has_rect;

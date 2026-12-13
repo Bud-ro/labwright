@@ -153,10 +153,10 @@ pub fn pageOf(id: u16) u8 {
     return @intCast(id >> page_shift);
 }
 
-pub const Encoding = enum { c4, c };
+pub const Encoding = enum { c4, pre90_c };
 
 pub fn isListTag(byte: u8, encoding: Encoding) bool {
-    return byte == tag.short or byte == tag.oid or byte == tag.number or (encoding == .c and byte == tag.void_oid);
+    return byte == tag.short or byte == tag.oid or byte == tag.number or (encoding == .pre90_c and byte == tag.void_oid);
 }
 
 pub fn oidWritten(form: Form) bool {
@@ -224,12 +224,12 @@ const Framer = struct {
     }
 
     fn holdsOid(f: *const Framer, at: usize) bool {
-        return f.body[at] == tag.oid or (f.encoding == .c and f.body[at] == tag.void_oid);
+        return f.body[at] == tag.oid or (f.encoding == .pre90_c and f.body[at] == tag.void_oid);
     }
 
     fn held(f: *Framer, tag_at: usize) Stop!Held {
         const t = f.body[tag_at];
-        if (f.encoding == .c) return .{ .value = 0, .form = .{ .bare_oid = t == tag.oid, .void_oid = t == tag.void_oid }, .len = 0 };
+        if (f.encoding == .pre90_c) return .{ .value = 0, .form = .{ .bare_oid = t == tag.oid, .void_oid = t == tag.void_oid }, .len = 0 };
         const o = try f.oid(tag_at + 1);
         return .{ .value = o.value, .form = .{ .wide_oid = o.wide and o.value < narrow_limit }, .len = o.len };
     }
@@ -261,7 +261,7 @@ const Framer = struct {
                 return f.stop(.heap_truncated);
             }
             const item_tag = body[pos];
-            if (item_tag == tag.oid and f.encoding == .c4) {
+            if (item_tag == tag.oid and f.encoding != .pre90_c) {
                 const o = f.oid(pos + 1) catch |e| {
                     items.shrinkRetainingCapacity(first);
                     return e;
@@ -363,10 +363,10 @@ pub fn frame(b: *Builder, body: []const u8, section: u32, scopes: *std.ArrayList
     try b.heap.append(gpa, .{ .section = section, .records_first = r.first, .records_count = r.count, .tail = tail });
 }
 
-pub fn frameCHeaps(b: *Builder, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!void {
+pub fn pre90FrameCHeaps(b: *Builder, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!void {
     for (b.c_heap.items) |*h| {
         const stream = h.tail;
-        var f: Framer = .{ .b = b, .body = b.pool.items[stream.at..][0..stream.len], .encoding = .c, .in_pool = stream.at };
+        var f: Framer = .{ .b = b, .body = b.pool.items[stream.at..][0..stream.len], .encoding = .pre90_c, .in_pool = stream.at };
         const r = try frameRun(&f, 0, scopes);
         h.records_first = r.first;
         h.records_count = r.count;

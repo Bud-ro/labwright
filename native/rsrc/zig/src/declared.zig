@@ -119,9 +119,18 @@ const emf = struct {
 };
 
 const version_8_0: u32 = 0x08000000;
-pub const version_8_6: u32 = 0x08600000;
+const version_8_6: u32 = 0x08600000;
 const version_15_0: u32 = 0x15000000;
-pub const version_mask: u32 = 0xfff00000;
+const version_mask: u32 = 0xfff00000;
+
+pub fn pre86(version: u32) bool {
+    return version & version_mask < version_8_6;
+}
+
+const pre80_prefixed = TypeRefForm.prefixed;
+const pre80_self_length = Framing.self_length;
+const pre90_c_heap = Table.c_heap;
+const pre86_text_record = Table.text_record;
 
 const Int = enum {
     u8,
@@ -521,8 +530,8 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
         tagOf("STR ") => try variantSection(b, &r, section, ctx),
         tagOf("PRT ") => try head(b, &r, .print, blank(.print, section, 0), layouts.print),
         tagOf("WEMF") => try metafileDecode(b, &r, section),
-        tagOf("TRec") => try head(b, &r, .text_record, blank(.text_record, section, 0), layouts.text_record),
-        tagOf("BDHc"), tagOf("FPHc") => try cHeapDecode(b, &r, section),
+        tagOf("TRec") => try head(b, &r, pre86_text_record, blank(pre86_text_record, section, 0), layouts.text_record),
+        tagOf("BDHc"), tagOf("FPHc") => try pre90CHeapDecode(b, &r, section),
         tagOf("ADir") => try directoryDecode(b, &r, section),
         else => null,
     };
@@ -547,7 +556,7 @@ fn saveRecordDecode(b: *Builder, r: *R, section: u32) Error!Head {
     return .{ .table = .save_record, .row = try push(&b.save_record, s) };
 }
 
-fn cHeapDecode(b: *Builder, r: *R, section: u32) Error!Head {
+fn pre90CHeapDecode(b: *Builder, r: *R, section: u32) Error!Head {
     if (r.d.len < 2 * word) return error.Fault;
     const table_len = std.mem.readInt(u32, r.d[r.d.len - word ..][0..word], .big);
     if (table_len % half != 0 or table_len > r.d.len - 2 * word) return error.Fault;
@@ -662,13 +671,13 @@ fn typeRef(b: *Builder, r: *R, section: u32, tag: u32, ctx: Context) Error!Head 
     if (data.len == half) {
         t.index = try r.int(.be16);
     } else if (data.len >= half and std.mem.readInt(u16, data[0..half], .big) == data.len) {
-        t.form = @backingInt(TypeRefForm.prefixed);
+        t.form = @backingInt(pre80_prefixed);
         _ = try r.int(.be16);
         t.rest = r.rest();
     } else {
         if (tag == tagOf("CPD2")) return error.Fault;
         const v = ctx.version orelse return error.Fault;
-        const grammar: types.Grammar = if (v & version_mask >= version_8_6) .pool else .@"inline";
+        const grammar: types.Grammar = if (pre86(v)) types.pre86_inline else .pool;
         t.form = @backingInt(TypeRefForm.pool);
         t.pool = types.decodePoolIn(b, data, r.base, section, grammar) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
@@ -742,7 +751,7 @@ fn pictureDecode(b: *Builder, r: *R, section: u32) Error!u32 {
 
 fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error!Head {
     const v = ctx.version orelse return error.Fault;
-    const framing: Framing = if (v & version_mask >= version_15_0) .length else if (v & version_mask >= version_8_0) .bare else .self_length;
+    const framing: Framing = if (v & version_mask >= version_15_0) .length else if (v & version_mask >= version_8_0) .bare else pre80_self_length;
     var s = blank(.tag_store, section, @backingInt(if (diagram) TagStoreForm.diagram else TagStoreForm.vi));
     s.framing = @backingInt(framing);
     s.objects_first = @intCast(b.word.items.len);
@@ -775,7 +784,7 @@ fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error
                         e.value = try r.span(len);
                     }
                 },
-                .self_length => {
+                pre80_self_length => {
                     const len = try r.int(.be32);
                     if (len < word) return error.Fault;
                     e.value = try r.span(len - word);
@@ -1190,7 +1199,7 @@ pub fn encode(tb: *const typed.Tables, table: Table, at: u32, out: *Out) error{ 
 
 fn encodeRow(w: W, comptime t: Table, row: rows.Row(t), at: u32) error{ OutOfMemory, Invalid }!void {
     switch (t) {
-        .c_heap => {
+        pre90_c_heap => {
             const vs = try w.slice(.word, row.values_first, row.values_count);
             const records = try w.slice(.record, row.records_first, row.records_count);
             const items = w.tb.get(.item);
@@ -1249,7 +1258,7 @@ fn encodeRow(w: W, comptime t: Table, row: rows.Row(t), at: u32) error{ OutOfMem
         },
         .type_ref => switch (@as(TypeRefForm, @fromBackingInt(row.form))) {
             .index => try w.write(t, &.{int(.be16, "index")}, row, at),
-            .prefixed => {
+            pre80_prefixed => {
                 try w.int(.be16, half + row.rest.len);
                 try w.write(t, &.{rest("rest")}, row, at);
             },
@@ -1520,7 +1529,7 @@ fn tagEntry(w: W, x: rows.TagEntry, framing: Framing, row: usize) error{ OutOfMe
     switch (framing) {
         .bare => try w.span(x.value),
         .length => try w.counted(x.value),
-        .self_length => {
+        pre80_self_length => {
             try w.int(.be32, word + x.value.len);
             try w.span(x.value);
         },

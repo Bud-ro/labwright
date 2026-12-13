@@ -246,7 +246,7 @@ pub const Ctx = struct {
     ref_start: []u32,
     ref_rows: []u32,
     by_oid: std.AutoHashMapUnmanaged(u32, u32) = .empty,
-    predates_terms: bool,
+    pre86_without_terms: bool,
 
     pub fn deinit(c: *Ctx) void {
         gpa.free(c.facts);
@@ -665,7 +665,7 @@ pub fn init(doc: *const Doc, objects: []const rows.Object, references: []const r
         .range_of = range_of,
         .ref_start = ref_start,
         .ref_rows = ref_rows,
-        .predates_terms = if (v) |w| w & declared.version_mask < declared.version_8_6 else false,
+        .pre86_without_terms = if (v) |w| declared.pre86(w) else false,
     };
     errdefer c.by_oid.deinit(gpa);
     @memset(ref_start, 0);

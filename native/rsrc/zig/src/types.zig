@@ -13,6 +13,8 @@ pub const Shape = enum(u8) { empty, numeric, enumeration, string, array, cluster
 
 pub const Grammar = enum(u32) { pool, @"inline", variant, _ };
 
+pub const pre86_inline = Grammar.@"inline";
+
 pub const Code = enum(u8) {
     void_type = 0x00,
     i8 = 0x01,
@@ -221,7 +223,7 @@ pub const Decoder = struct {
     }
 
     pub fn forGrammar(b: *Builder, data: []const u8, base: u32, grammar: Grammar) Decoder {
-        return .{ .b = b, .data = data, .base = base, .numeric_property = grammar != .@"inline", .enum_property = grammar == .pool };
+        return .{ .b = b, .data = data, .base = base, .numeric_property = grammar != pre86_inline, .enum_property = grammar == .pool };
     }
 
     fn fail(d: *Decoder, at: usize) Fault {
@@ -900,7 +902,7 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
     const texts = v.texts[t.texts_first..][0..t.texts_count];
     switch (@as(Shape, @fromBackingInt(t.shape))) {
         .empty => {},
-        .numeric => if (grammar != .@"inline") try out.append(gpa, @truncate(t.a)),
+        .numeric => if (grammar != pre86_inline) try out.append(gpa, @truncate(t.a)),
         .enumeration => {
             try put16(out, t.texts_count);
             for (texts, 0..) |x, i| try pascalRow(v, out, x, t.texts_first + i);
@@ -930,7 +932,7 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
             if (t.words_count % 2 != 0) return error.Invalid;
             try put16(out, t.words_count / 2);
             for (words, 0..) |w, i| try word16(out, w, t.words_first + i);
-            if (grammar != .@"inline") try out.append(gpa, @truncate(t.a));
+            if (grammar != pre86_inline) try out.append(gpa, @truncate(t.a));
         },
         .measure, .pointer, .holder => try put16(out, t.a),
         .refnum => {
@@ -1033,6 +1035,6 @@ pub fn encodePool(v: *const View, p: rows.TypePool, out: *Out) error{ OutOfMemor
 pub fn encodePoolOnly(v: *const View, p: rows.TypePool, out: *Out) error{ OutOfMemory, Invalid }!void {
     try put32(out, p.types_count);
     const grammar: Grammar = @fromBackingInt(p.grammar);
-    if (grammar != .pool and grammar != .@"inline") return error.Invalid;
+    if (grammar != .pool and grammar != pre86_inline) return error.Invalid;
     try encodeRun(v, out, p.types_first, p.types_count, grammar);
 }

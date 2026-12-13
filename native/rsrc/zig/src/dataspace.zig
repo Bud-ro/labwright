@@ -77,6 +77,10 @@ pub const Version = struct {
     pub fn atLeast(v: Version, o: Version) bool {
         return v.major > o.major or (v.major == o.major and v.minor >= o.minor);
     }
+
+    fn pre86(v: Version) bool {
+        return !v.atLeast(pooled_variant);
+    }
 };
 
 const width = struct {
@@ -211,7 +215,7 @@ const Walk = struct {
                 .boolean, .boolean_u16 => return w.fixed(at, scalarWidth(t.code)),
                 .c_string => return w.fixed(at, width.handle),
                 .variant => return w.variantEnd(at, depth + 1),
-                else => return if (w.version.atLeast(Version.pooled_variant)) at else w.fixed(at, width.handle),
+                else => return if (w.version.pre86()) w.fixed(at, width.handle) else at,
             },
             .numeric, .enumeration => return w.fixed(at, scalarWidth(t.code)),
             .string => return if (code == .path) w.pathEnd(at) else w.counted(at),

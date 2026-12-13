@@ -182,7 +182,7 @@ const Builder = struct {
     refs: std.ArrayList(rows.Reference) = .empty,
     scopes: std.ArrayList(Scope) = .empty,
     kind: HeapKind = .diagram,
-    shared_structure_space: bool = false,
+    pre86_shared_structure_space: bool = false,
     packed_texts: []const doc_file.PackedText = &.{},
     packed_values: std.ArrayList(u32) = .empty,
 
@@ -280,7 +280,7 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                 var w: Work = .{};
                 if (owner != rows.none) {
                     const o = &b.work.items[owner];
-                    const shared = b.shared_structure_space and b.kind == .diagram and o.bounded and classRole(b.kind, b.objects.items[owner].class_code) == .structure;
+                    const shared = b.pre86_shared_structure_space and b.kind == .diagram and o.bounded and classRole(b.kind, b.objects.items[owner].class_code) == .structure;
                     w.origin_top = if (shared) o.base_top else o.origin_top;
                     w.origin_left = if (shared) o.base_left else o.origin_left;
                     w.pane_member = b.paneMember(owner);
@@ -501,7 +501,7 @@ fn bubbleLabels(b: *Builder, first: u32, end: u32) void {
 
 pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     const version = graph.versionWord(doc);
-    var b: Builder = .{ .doc = doc, .shared_structure_space = if (version) |v| v & declared.version_mask < declared.version_8_6 else false };
+    var b: Builder = .{ .doc = doc, .pre86_shared_structure_space = if (version) |v| declared.pre86(v) else false };
     defer b.deinit();
     const sections = doc.get(.section);
     const heaps = doc.get(.heap);

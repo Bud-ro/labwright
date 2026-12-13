@@ -53,7 +53,7 @@ pub const Index = struct {
 
     pub fn constantBounds(x: *const Index, e: u32) ?Rect {
         const c = x.c;
-        if (c.predates_terms) return null;
+        if (c.pre86_without_terms) return null;
         const k = x.endpointConstant(e);
         if (k == none) return null;
         var it = c.children(k);
@@ -63,7 +63,7 @@ pub const Index = struct {
 
     pub fn constantElementBounds(x: *const Index, e: u32) ?Rect {
         const c = x.c;
-        if (c.predates_terms) return null;
+        if (c.pre86_without_terms) return null;
         const k = x.endpointConstant(e);
         if (k == none) return null;
         var it = c.children(k);
@@ -84,7 +84,7 @@ pub const Index = struct {
 
     pub fn terminalBounds(x: *const Index, e: u32) ?Rect {
         const c = x.c;
-        if (c.predates_terms) return null;
+        if (c.pre86_without_terms) return null;
         const t = x.endpointTerminal(e);
         if (t == none) return null;
         const rel = c.facts[t].term_bounds orelse return null;
@@ -94,7 +94,7 @@ pub const Index = struct {
 
     pub fn dcoChild(x: *const Index, e: u32) ?DcoChild {
         const c = x.c;
-        if (c.predates_terms) return null;
+        if (c.pre86_without_terms) return null;
         if (e == none or c.code(e) != class.terminal_holder or c.bounds(e) != null) return null;
         var part: u32 = none;
         var it = c.children(e);
@@ -121,7 +121,7 @@ pub const Index = struct {
         const c = x.c;
         var rect = attach_rect;
         if (rect == null) {
-            if (c.predates_terms) return null;
+            if (c.pre86_without_terms) return null;
             if (e == none or c.code(e) != class.panel_terminal) return null;
             rect = c.bounds(e) orelse return null;
         }
