@@ -91,35 +91,33 @@ extension RsrcFacts on RsrcDocument {
 
   String typeName(int type) {
     if (type == lwNone || type >= types.length) return '?';
-    final shape = LwTypeShape.of(types.shape(type));
+    final shape = LwTypeShape.values[types.shape(type)];
     final label = typeLabel(type);
     switch (shape) {
-      case LwTypeShape.typeArray:
+      case LwTypeShape.array:
         final element = typeAtIndex(type, types.a(type));
         return '${element == lwNone ? '?' : typeName(element)}${'[]' * types.wordsCount(type)}';
-      case LwTypeShape.typeCluster ||
-              LwTypeShape.typeTypedef ||
-              LwTypeShape.typeEnum
+      case LwTypeShape.cluster || LwTypeShape.typedef || LwTypeShape.enum$
           when label.isNotEmpty:
         return label;
-      case LwTypeShape.typeEmpty ||
-          LwTypeShape.typeNumeric ||
-          LwTypeShape.typeEnum ||
-          LwTypeShape.typeString ||
-          LwTypeShape.typeCluster ||
-          LwTypeShape.typeFunction ||
-          LwTypeShape.typeMeasure ||
-          LwTypeShape.typeRefnum ||
-          LwTypeShape.typePointer ||
-          LwTypeShape.typeTypedef ||
-          LwTypeShape.typePoly ||
-          LwTypeShape.typeTag ||
-          LwTypeShape.typeOther ||
-          LwTypeShape.typeBlock ||
-          LwTypeShape.typeBlockOf ||
-          LwTypeShape.typeHolder ||
-          LwTypeShape.typeMap ||
-          LwTypeShape.typeUnit:
+      case LwTypeShape.empty ||
+          LwTypeShape.numeric ||
+          LwTypeShape.enum$ ||
+          LwTypeShape.string ||
+          LwTypeShape.cluster ||
+          LwTypeShape.function ||
+          LwTypeShape.measure ||
+          LwTypeShape.refnum ||
+          LwTypeShape.pointer ||
+          LwTypeShape.typedef ||
+          LwTypeShape.poly ||
+          LwTypeShape.tag ||
+          LwTypeShape.other ||
+          LwTypeShape.block ||
+          LwTypeShape.blockOf ||
+          LwTypeShape.holder ||
+          LwTypeShape.map ||
+          LwTypeShape.unit:
         return typeCodeName(types.code(type));
     }
   }

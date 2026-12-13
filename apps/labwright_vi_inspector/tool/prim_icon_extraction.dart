@@ -229,7 +229,7 @@ String? iconReviewKeyOf(
 
 bool insideDisableStructure(DiagramScene table, SceneObject o) {
   for (var a = table.parentOf(o); a != null; a = table.parentOf(a)) {
-    if (a.structure?.kind == LwStructureKind.structureDisable) return true;
+    if (a.structure?.kind == LwStructureKind.disable) return true;
   }
   return false;
 }

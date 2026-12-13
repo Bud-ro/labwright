@@ -9,16 +9,16 @@ const Color _grey = Color(0xFF8A8A8A);
 const int _codeCount = 256;
 
 final List<LwTypeFamily> _families = () {
-  final out = List.filled(_codeCount, LwTypeFamily.familyOther);
+  final out = List.filled(_codeCount, LwTypeFamily.other);
   final codes = LwCatalogue.typeCodes;
   for (var i = 0; i < codes.length; i++) {
-    out[codes.code(i)] = LwTypeFamily.of(codes.family(i));
+    out[codes.code(i)] = LwTypeFamily.values[codes.family(i)];
   }
   return out;
 }();
 
 LwTypeFamily typeFamily(int code) =>
-    code >= 0 && code < _codeCount ? _families[code] : LwTypeFamily.familyOther;
+    code >= 0 && code < _codeCount ? _families[code] : LwTypeFamily.other;
 
 enum TypeKind {
   numericFloat(Color(0xFFFF6600), Color(0xFFE8732A)),
@@ -44,31 +44,31 @@ enum TypeKind {
   bool get known => this != unknown;
 
   static TypeKind ofCode(int code) => switch (typeFamily(code)) {
-    LwTypeFamily.familyInteger => numericInt,
-    LwTypeFamily.familyFloat || LwTypeFamily.familyComplex => numericFloat,
-    LwTypeFamily.familyEnum => enumRing,
-    LwTypeFamily.familyBoolean => boolean,
-    LwTypeFamily.familyString => string,
-    LwTypeFamily.familyPath => path,
-    LwTypeFamily.familyCluster => cluster,
-    LwTypeFamily.familyArray => array,
-    LwTypeFamily.familyRefnum => refnum,
-    LwTypeFamily.familyOther ||
-    LwTypeFamily.familyVoid ||
-    LwTypeFamily.familyFixedPoint ||
-    LwTypeFamily.familyPicture ||
-    LwTypeFamily.familyTimestamp ||
-    LwTypeFamily.familyVariant ||
-    LwTypeFamily.familyWaveform ||
-    LwTypeFamily.familyClass ||
-    LwTypeFamily.familyFunction ||
-    LwTypeFamily.familyTypedef ||
-    LwTypeFamily.familyTag => unknown,
+    LwTypeFamily.integer => numericInt,
+    LwTypeFamily.float || LwTypeFamily.complex => numericFloat,
+    LwTypeFamily.enum$ => enumRing,
+    LwTypeFamily.boolean => boolean,
+    LwTypeFamily.string => string,
+    LwTypeFamily.path => path,
+    LwTypeFamily.cluster => cluster,
+    LwTypeFamily.array => array,
+    LwTypeFamily.refnum => refnum,
+    LwTypeFamily.other ||
+    LwTypeFamily.void$ ||
+    LwTypeFamily.fixedPoint ||
+    LwTypeFamily.picture ||
+    LwTypeFamily.timestamp ||
+    LwTypeFamily.variant ||
+    LwTypeFamily.waveform ||
+    LwTypeFamily.class$ ||
+    LwTypeFamily.function ||
+    LwTypeFamily.typedef ||
+    LwTypeFamily.tag => unknown,
   };
 
   static TypeKind of(SceneObject object) {
     if (object.carriesBasis == LwCarriesBasis.unknown) return unknown;
-    if (typeFamily(object.carries) == LwTypeFamily.familyFunction &&
+    if (typeFamily(object.carries) == LwTypeFamily.function &&
         object.carriesBasis == LwCarriesBasis.evidence) {
       return function;
     }

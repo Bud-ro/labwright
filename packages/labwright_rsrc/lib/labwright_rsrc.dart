@@ -180,7 +180,7 @@ _Rows _builderRows(int byteCount) {
   return (bytes: rows.asTypedList(byteCount, finalizer: calloc.nativeFree), address: rows.address);
 }
 
-LwStatus _status(int raw) => LwStatus.of(raw);
+LwStatus _status(int raw) => LwStatus.values[raw];
 
 void _check(int raw, String operation) {
   if (raw != LwStatus.ok.value) throw RsrcException(_status(raw), operation);
@@ -250,7 +250,7 @@ LwTableInfo _describe(LwTable table) {
     info.name.cast<Utf8>().toDartString(),
     info.doc.cast<Utf8>().toDartString(),
     info.rowSize,
-    LwLayer.of(info.layer),
+    LwLayer.values[info.layer],
     [
       for (var f = 0; f < info.fieldCount; f++)
         if ((info.fields + f).ref case final field)
@@ -259,7 +259,7 @@ LwTableInfo _describe(LwTable table) {
             field.doc.cast<Utf8>().toDartString(),
             field.offset,
             field.size,
-            LwFieldType.of(field.type),
+            LwFieldType.values[field.type],
             field.isKey != 0,
             field.refers < LwTable.values.length ? LwTable.values[field.refers] : null,
             _cstrOrNull(field.values),
@@ -271,7 +271,7 @@ LwTableInfo _describe(LwTable table) {
                   LwCaseInfo._(
                     c.value,
                     c.mask,
-                    LwFieldType.of(c.type),
+                    LwFieldType.values[c.type],
                     c.refers < LwTable.values.length ? LwTable.values[c.refers] : null,
                   ),
             ],
@@ -409,6 +409,10 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
     return LwSharedDocument._(_doc.address);
   }
 
+  /// Releases this object's hold on the native document and drops its cached views; using this
+  /// object afterwards throws a [StateError], and a second call does nothing. Row views and pool
+  /// bytes handed out earlier each pin the document, so its memory is freed only once they, too, are
+  /// unreachable.
   void dispose() {
     if (_doc == nullptr) return;
     _releaser.detach(this);
@@ -451,7 +455,12 @@ final class LwEdit {
     if (status == LwStatus.invalidEdit.value) {
       final r = _refusal.ref;
       return LwRefused(
-        LwRefusal(r.table < LwTable.values.length ? LwTable.values[r.table] : null, r.field, r.row, LwRule.of(r.rule)),
+        LwRefusal(
+          r.table < LwTable.values.length ? LwTable.values[r.table] : null,
+          r.field,
+          r.row,
+          LwRule.values[r.rule],
+        ),
       );
     }
     _check(status, 'lw_edit_commit');

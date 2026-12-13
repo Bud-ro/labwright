@@ -950,12 +950,12 @@ class _Builder {
   }
 
   static const Map<LwStructureKind, LvStructureKind> _kinds = {
-    LwStructureKind.structureFor: LvStructureKind.forLoop,
-    LwStructureKind.structureWhile: LvStructureKind.whileLoop,
-    LwStructureKind.structureCase: LvStructureKind.caseStructure,
-    LwStructureKind.structureDisable: LvStructureKind.disableStructure,
-    LwStructureKind.structureFlatSequence: LvStructureKind.flatSequence,
-    LwStructureKind.structureInPlace: LvStructureKind.inPlaceElement,
+    LwStructureKind.for$: LvStructureKind.forLoop,
+    LwStructureKind.while$: LvStructureKind.whileLoop,
+    LwStructureKind.case$: LvStructureKind.caseStructure,
+    LwStructureKind.disable: LvStructureKind.disableStructure,
+    LwStructureKind.flatSequence: LvStructureKind.flatSequence,
+    LwStructureKind.inPlace: LvStructureKind.inPlaceElement,
   };
 
   static LvTerminalRole? _roleOf(LwTerminalRole role, LvStructureKind kind) => switch (role) {

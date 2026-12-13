@@ -64,30 +64,28 @@ WireStyle? _measured(int depth, LwTypeCode code) => switch ((depth, code)) {
 };
 
 bool _numeric(int code) => switch (typeFamily(code)) {
-  LwTypeFamily.familyInteger ||
-  LwTypeFamily.familyFloat ||
-  LwTypeFamily.familyComplex => true,
-  LwTypeFamily.familyOther ||
-  LwTypeFamily.familyVoid ||
-  LwTypeFamily.familyFixedPoint ||
-  LwTypeFamily.familyEnum ||
-  LwTypeFamily.familyBoolean ||
-  LwTypeFamily.familyString ||
-  LwTypeFamily.familyPath ||
-  LwTypeFamily.familyPicture ||
-  LwTypeFamily.familyTimestamp ||
-  LwTypeFamily.familyArray ||
-  LwTypeFamily.familyCluster ||
-  LwTypeFamily.familyVariant ||
-  LwTypeFamily.familyWaveform ||
-  LwTypeFamily.familyRefnum ||
-  LwTypeFamily.familyClass ||
-  LwTypeFamily.familyFunction ||
-  LwTypeFamily.familyTypedef ||
-  LwTypeFamily.familyTag => false,
+  LwTypeFamily.integer || LwTypeFamily.float || LwTypeFamily.complex => true,
+  LwTypeFamily.other ||
+  LwTypeFamily.void$ ||
+  LwTypeFamily.fixedPoint ||
+  LwTypeFamily.enum$ ||
+  LwTypeFamily.boolean ||
+  LwTypeFamily.string ||
+  LwTypeFamily.path ||
+  LwTypeFamily.picture ||
+  LwTypeFamily.timestamp ||
+  LwTypeFamily.array ||
+  LwTypeFamily.cluster ||
+  LwTypeFamily.variant ||
+  LwTypeFamily.waveform ||
+  LwTypeFamily.refnum ||
+  LwTypeFamily.class$ ||
+  LwTypeFamily.function ||
+  LwTypeFamily.typedef ||
+  LwTypeFamily.tag => false,
 };
 
-bool _boolean(int code) => typeFamily(code) == LwTypeFamily.familyBoolean;
+bool _boolean(int code) => typeFamily(code) == LwTypeFamily.boolean;
 
 WireStyle? _estimate(int code, int depth) {
   if (_numeric(code)) {
@@ -106,27 +104,25 @@ WireStyle? _estimate(int code, int depth) {
     };
   }
   if (switch (typeFamily(code)) {
-    LwTypeFamily.familyString ||
-    LwTypeFamily.familyPath ||
-    LwTypeFamily.familyTag => true,
-    LwTypeFamily.familyOther ||
-    LwTypeFamily.familyVoid ||
-    LwTypeFamily.familyInteger ||
-    LwTypeFamily.familyFloat ||
-    LwTypeFamily.familyComplex ||
-    LwTypeFamily.familyFixedPoint ||
-    LwTypeFamily.familyEnum ||
-    LwTypeFamily.familyBoolean ||
-    LwTypeFamily.familyPicture ||
-    LwTypeFamily.familyTimestamp ||
-    LwTypeFamily.familyArray ||
-    LwTypeFamily.familyCluster ||
-    LwTypeFamily.familyVariant ||
-    LwTypeFamily.familyWaveform ||
-    LwTypeFamily.familyRefnum ||
-    LwTypeFamily.familyClass ||
-    LwTypeFamily.familyFunction ||
-    LwTypeFamily.familyTypedef => false,
+    LwTypeFamily.string || LwTypeFamily.path || LwTypeFamily.tag => true,
+    LwTypeFamily.other ||
+    LwTypeFamily.void$ ||
+    LwTypeFamily.integer ||
+    LwTypeFamily.float ||
+    LwTypeFamily.complex ||
+    LwTypeFamily.fixedPoint ||
+    LwTypeFamily.enum$ ||
+    LwTypeFamily.boolean ||
+    LwTypeFamily.picture ||
+    LwTypeFamily.timestamp ||
+    LwTypeFamily.array ||
+    LwTypeFamily.cluster ||
+    LwTypeFamily.variant ||
+    LwTypeFamily.waveform ||
+    LwTypeFamily.refnum ||
+    LwTypeFamily.class$ ||
+    LwTypeFamily.function ||
+    LwTypeFamily.typedef => false,
   }) {
     return switch (depth) {
       _textDepth => WireStyle.zigzag,
@@ -135,7 +131,7 @@ WireStyle? _estimate(int code, int depth) {
       _ => null,
     };
   }
-  if (typeFamily(code) == LwTypeFamily.familyCluster) {
+  if (typeFamily(code) == LwTypeFamily.cluster) {
     return switch (depth) {
       _clusterDepth => WireStyle.braid,
       _wideDepth => WireStyle.braidWide,
@@ -145,10 +141,10 @@ WireStyle? _estimate(int code, int depth) {
   if (LwTypeCode.of(code) == LwTypeCode.clusterVariant) {
     return depth == _wideDepth ? WireStyle.braidDenseWide : null;
   }
-  if (typeFamily(code) == LwTypeFamily.familyVariant) {
+  if (typeFamily(code) == LwTypeFamily.variant) {
     return depth == _clusterDepth ? WireStyle.braidDense : null;
   }
-  if (typeFamily(code) == LwTypeFamily.familyRefnum) {
+  if (typeFamily(code) == LwTypeFamily.refnum) {
     return switch (depth) {
       _scalarDepth => WireStyle.solid1px,
       _textDepth => WireStyle.solid2px,
@@ -198,33 +194,31 @@ const Color _pathColor = Color(0xFF006666);
 const Color _functionColor = Color(0xFFE8C547);
 
 Color typeCodeColor(int code) => switch (typeFamily(code)) {
-  LwTypeFamily.familyFloat || LwTypeFamily.familyComplex => _floatColor,
-  LwTypeFamily.familyInteger || LwTypeFamily.familyEnum => _integerColor,
-  LwTypeFamily.familyString => _stringColor,
-  LwTypeFamily.familyBoolean => _booleanColor,
-  LwTypeFamily.familyPath => _pathColor,
-  LwTypeFamily.familyOther ||
-  LwTypeFamily.familyVoid ||
-  LwTypeFamily.familyFixedPoint ||
-  LwTypeFamily.familyPicture ||
-  LwTypeFamily.familyTimestamp ||
-  LwTypeFamily.familyArray ||
-  LwTypeFamily.familyCluster ||
-  LwTypeFamily.familyVariant ||
-  LwTypeFamily.familyWaveform ||
-  LwTypeFamily.familyRefnum ||
-  LwTypeFamily.familyClass ||
-  LwTypeFamily.familyFunction ||
-  LwTypeFamily.familyTypedef ||
-  LwTypeFamily.familyTag => kWireUnresolved,
+  LwTypeFamily.float || LwTypeFamily.complex => _floatColor,
+  LwTypeFamily.integer || LwTypeFamily.enum$ => _integerColor,
+  LwTypeFamily.string => _stringColor,
+  LwTypeFamily.boolean => _booleanColor,
+  LwTypeFamily.path => _pathColor,
+  LwTypeFamily.other ||
+  LwTypeFamily.void$ ||
+  LwTypeFamily.fixedPoint ||
+  LwTypeFamily.picture ||
+  LwTypeFamily.timestamp ||
+  LwTypeFamily.array ||
+  LwTypeFamily.cluster ||
+  LwTypeFamily.variant ||
+  LwTypeFamily.waveform ||
+  LwTypeFamily.refnum ||
+  LwTypeFamily.class$ ||
+  LwTypeFamily.function ||
+  LwTypeFamily.typedef ||
+  LwTypeFamily.tag => kWireUnresolved,
 };
 
 Color clusterTint(List<int> members, {required bool errorCluster}) =>
     errorCluster
     ? kWireErrorCluster
-    : members.any(
-        (m) => !_numeric(m) && typeFamily(m) != LwTypeFamily.familyEnum,
-      )
+    : members.any((m) => !_numeric(m) && typeFamily(m) != LwTypeFamily.enum$)
     ? _stringColor
     : kWireUnresolved;
 
@@ -245,8 +239,8 @@ Color sceneTypeColor(SceneType type) {
 Color? _signalColor(SceneWire wire) {
   if (!wire.known.has(LwWireKnown.type)) return null;
   final code = wire.typeCode;
-  if (typeFamily(code) == LwTypeFamily.familyRefnum) return kWireRefnum;
-  if (typeFamily(code) == LwTypeFamily.familyFunction) return _functionColor;
+  if (typeFamily(code) == LwTypeFamily.refnum) return kWireRefnum;
+  if (typeFamily(code) == LwTypeFamily.function) return _functionColor;
   return typeCodeColor(code);
 }
 

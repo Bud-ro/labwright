@@ -23,11 +23,11 @@ extension type const LvType._((RsrcDocument, int) _ref) {
 
   bool get isCluster => code == LwTypeCode.cluster;
 
-  bool get isArray => shape == LwTypeShape.typeArray;
+  bool get isArray => shape == LwTypeShape.array;
 
   bool get isRefnum => code == LwTypeCode.refnum;
 
-  bool get isTypedef => code == LwTypeCode.typeDef && shape == LwTypeShape.typeTypedef;
+  bool get isTypedef => code == LwTypeCode.typeDef && shape == LwTypeShape.typedef;
 
   List<String> get texts {
     final texts = doc.texts;
@@ -51,11 +51,11 @@ extension type const LvType._((RsrcDocument, int) _ref) {
     ];
   }
 
-  List<LvType> get members => shape == LwTypeShape.typeCluster ? _viewMembers : const [];
+  List<LvType> get members => shape == LwTypeShape.cluster ? _viewMembers : const [];
 
-  List<LvType> get parameters => shape == LwTypeShape.typeFunction ? _viewMembers : const [];
+  List<LvType> get parameters => shape == LwTypeShape.function ? _viewMembers : const [];
 
-  List<String> get items => shape == LwTypeShape.typeEnum ? texts : const [];
+  List<String> get items => shape == LwTypeShape.enum$ ? texts : const [];
 
   LvType? get base => isTypedef ? at(doc, b) : null;
 

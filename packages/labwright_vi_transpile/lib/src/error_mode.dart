@@ -50,7 +50,7 @@ LvSignature lvSignature(List<LvTerminal> terminals, LvErrorMode mode) {
 }
 
 List<LvTerminal> lvTerminals(LvType? conpane) {
-  if (conpane == null || conpane.shape != LwTypeShape.typeFunction) return const [];
+  if (conpane == null || conpane.shape != LwTypeShape.function) return const [];
   final parameters = conpane.parameters;
   if (parameters.length != conpane.memberCount) return const [];
   return [

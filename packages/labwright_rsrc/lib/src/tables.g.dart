@@ -44,7 +44,7 @@ enum LwStatus {
 
   const LwStatus(this.value);
   final int value;
-  static LwStatus of(int value) => values[value];
+  static LwStatus? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_emit_form`.
@@ -57,7 +57,7 @@ enum LwEmitForm {
 
   const LwEmitForm(this.value);
   final int value;
-  static LwEmitForm of(int value) => values[value];
+  static LwEmitForm? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_layer`.
@@ -68,7 +68,7 @@ enum LwLayer {
 
   const LwLayer(this.value);
   final int value;
-  static LwLayer of(int value) => values[value];
+  static LwLayer? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_field_type`.
@@ -118,7 +118,7 @@ enum LwFieldType {
 
   const LwFieldType(this.value);
   final int value;
-  static LwFieldType of(int value) => values[value];
+  static LwFieldType? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_field_flags`.
@@ -154,7 +154,7 @@ enum LwWrapper {
 
   const LwWrapper(this.value);
   final int value;
-  static LwWrapper of(int value) => values[value];
+  static LwWrapper? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_record_shape`.
@@ -179,7 +179,7 @@ enum LwRecordShape {
 
   const LwRecordShape(this.value);
   final int value;
-  static LwRecordShape of(int value) => values[value];
+  static LwRecordShape? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_record_form`.
@@ -226,7 +226,7 @@ enum LwItemKind {
 
   const LwItemKind(this.value);
   final int value;
-  static LwItemKind of(int value) => values[value];
+  static LwItemKind? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_type_grammar`.
@@ -242,71 +242,71 @@ enum LwTypeGrammar {
 
   const LwTypeGrammar(this.value);
   final int value;
-  static LwTypeGrammar of(int value) => values[value];
+  static LwTypeGrammar? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_type_shape`.
 enum LwTypeShape {
   /// Nothing more.
-  typeEmpty(0),
+  empty(0),
 
   /// A: the property byte (pool grammar only).
-  typeNumeric(1),
+  numeric(1),
 
   /// A: the property byte. texts: the items.
-  typeEnum(2),
+  enum$(2),
 
   /// A: the maximum length, UINT32_MAX when unbounded.
-  typeString(3),
+  string(3),
 
   /// A: type index of the element. words: one size per dimension.
-  typeArray(4),
+  array(4),
 
   /// Words: type index of each member.
-  typeCluster(5),
+  cluster(5),
 
   /// Words: type index of each parameter. a: the trailer's flag half-word. b: the half-word after it, of which each value goes with one number of parameters. c: the bytes of each parameter's flag word, 4 or 2; 0 when the trailer is not read, and rest holds it. extra: each parameter's flag word, then one word per byte of the counted list that ends the trailer; the roles of those flags and bytes are not known.
-  typeFunction(6),
+  function(6),
 
   /// A: the flavour, key of LW_T_MEASURE_FLAVOUR.
-  typeMeasure(7),
+  measure(7),
 
   /// A: the kind, key of LW_T_REFNUM_KIND. b: 1 when a client list is present. words: type index of each client. texts: the qualified name of the class, for a class instance; the parts of the item's name, for a control; the type name, for a dot_net refnum; the name and, but for visa, the library name, for a tag refnum, one of kind visa, ivi, user_defined, user_defined_tag or user_defined_tag_flattened. extra, by kind, when what follows is read: a control's flag half-word and item half-word, then, when the item half-word is not 0, the four characters that name the item; the byte after a class instance's name or a data value reference's client list; an event registration's half-word before its count, then per event a half-word, a word and a half-word; the word before a dot_net refnum's counted type name; an auto_ref refnum's lead byte, then the big-endian words after its count byte, five per entry and two more; a tag refnum's counted half-words, then the version of the LabVIEW that saved the document, as lw_save_record.version. rest: what follows when it is not read, and what follows a tag refnum's version.
-  typeRefnum(8),
+  refnum(8),
 
   /// A: type index of the target.
-  typePointer(9),
+  pointer(9),
 
   /// A: the flag word. b: row of LW_T_TYPE holding the base. texts: the parts of its name.
-  typeTypedef(10),
+  typedef(10),
 
   /// A: the id.
-  typePoly(11),
+  poly(11),
 
   /// A: the kind. b: the four bytes before it, whose meaning is not known. extra: the big-endian word after the kind, when the body holds one: the version of the LabVIEW that saved the document, as lw_save_record.version. rest: what follows it.
-  typeTag(12),
+  tag(12),
 
   /// Rest: the whole body.
-  typeOther(13),
+  other(13),
 
   /// A: the size of its value in bytes, as the data-space walk reads it.
-  typeBlock(14),
+  block(14),
 
   /// A: type index of the type it holds. b: the word before that index, which the data-space walk reads as the size in bytes of an aligned block's value and as the number of elements of a repeated block's.
-  typeBlockOf(15),
+  blockOf(15),
 
   /// A: type index of the type it holds.
-  typeHolder(16),
+  holder(16),
 
   /// Words: type index of each type it holds.
-  typeMap(17),
+  map(17),
 
   /// A: the property byte (not in the inline grammar). words: two half-words per unit, as stored, whose roles are not established.
-  typeUnit(18);
+  unit(18);
 
   const LwTypeShape(this.value);
   final int value;
-  static LwTypeShape of(int value) => values[value];
+  static LwTypeShape? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_type_map_form`.
@@ -316,7 +316,7 @@ enum LwTypeMapForm {
 
   const LwTypeMapForm(this.value);
   final int value;
-  static LwTypeMapForm of(int value) => values[value];
+  static LwTypeMapForm? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_heap_types_form`.
@@ -335,7 +335,7 @@ enum LwHeapTypesForm {
 
   const LwHeapTypesForm(this.value);
   final int value;
-  static LwHeapTypesForm of(int value) => values[value];
+  static LwHeapTypesForm? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_link_part_kind`.
@@ -360,7 +360,7 @@ enum LwLinkPartKind {
 
   const LwLinkPartKind(this.value);
   final int value;
-  static LwLinkPartKind of(int value) => values[value];
+  static LwLinkPartKind? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_text_form`.
@@ -397,7 +397,7 @@ enum LwTextForm {
 
   const LwTextForm(this.value);
   final int value;
-  static LwTextForm of(int value) => values[value];
+  static LwTextForm? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_number_form`.
@@ -431,7 +431,7 @@ enum LwNumberForm {
 
   const LwNumberForm(this.value);
   final int value;
-  static LwNumberForm of(int value) => values[value];
+  static LwNumberForm? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_number_scope`.
@@ -450,7 +450,7 @@ enum LwNumberScope {
 
   const LwNumberScope(this.value);
   final int value;
-  static LwNumberScope of(int value) => values[value];
+  static LwNumberScope? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_digest_form`.
@@ -463,7 +463,7 @@ enum LwDigestForm {
 
   const LwDigestForm(this.value);
   final int value;
-  static LwDigestForm of(int value) => values[value];
+  static LwDigestForm? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_save_status`.
@@ -831,23 +831,23 @@ enum LwSaveTail {
 
   const LwSaveTail(this.value);
   final int value;
-  static LwSaveTail of(int value) => values[value];
+  static LwSaveTail? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_type_ref_form`.
 enum LwTypeRefForm {
   /// Index: a big-endian u16, the 1-based position in the file's top-level list.
-  typeRefIndex(0),
+  index$(0),
 
   /// Pool: the section's own type pool, whose one top-level type is the type.
-  typeRefPool(1),
+  pool(1),
 
   /// A big-endian u16 equal to the body's length, then rest.
-  typeRefPrefixed(2);
+  prefixed(2);
 
   const LwTypeRefForm(this.value);
   final int value;
-  static LwTypeRefForm of(int value) => values[value];
+  static LwTypeRefForm? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_image_form`.
@@ -866,7 +866,7 @@ enum LwImageForm {
 
   const LwImageForm(this.value);
   final int value;
-  static LwImageForm of(int value) => values[value];
+  static LwImageForm? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_picture_form`.
@@ -876,7 +876,7 @@ enum LwPictureForm {
 
   const LwPictureForm(this.value);
   final int value;
-  static LwPictureForm of(int value) => values[value];
+  static LwPictureForm? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_code_form`.
@@ -892,7 +892,7 @@ enum LwCodeForm {
 
   const LwCodeForm(this.value);
   final int value;
-  static LwCodeForm of(int value) => values[value];
+  static LwCodeForm? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_tag_store_form`.
@@ -905,7 +905,7 @@ enum LwTagStoreForm {
 
   const LwTagStoreForm(this.value);
   final int value;
-  static LwTagStoreForm of(int value) => values[value];
+  static LwTagStoreForm? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_icon_picture_form`.
@@ -921,7 +921,7 @@ enum LwIconPictureForm {
 
   const LwIconPictureForm(this.value);
   final int value;
-  static LwIconPictureForm of(int value) => values[value];
+  static LwIconPictureForm? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_tag_value_framing`.
@@ -937,7 +937,7 @@ enum LwTagValueFraming {
 
   const LwTagValueFraming(this.value);
   final int value;
-  static LwTagValueFraming of(int value) => values[value];
+  static LwTagValueFraming? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_class_role`.
@@ -958,7 +958,7 @@ enum LwClassRole {
 
   const LwClassRole(this.value);
   final int value;
-  static LwClassRole of(int value) => values[value];
+  static LwClassRole? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_heap_kind`.
@@ -971,7 +971,7 @@ enum LwHeapKind {
 
   const LwHeapKind(this.value);
   final int value;
-  static LwHeapKind of(int value) => values[value];
+  static LwHeapKind? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_carries_basis`.
@@ -990,7 +990,7 @@ enum LwCarriesBasis {
 
   const LwCarriesBasis(this.value);
   final int value;
-  static LwCarriesBasis of(int value) => values[value];
+  static LwCarriesBasis? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_node_kind`.
@@ -1024,7 +1024,7 @@ enum LwNodeKind {
 
   const LwNodeKind(this.value);
   final int value;
-  static LwNodeKind of(int value) => values[value];
+  static LwNodeKind? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_direction`.
@@ -1035,7 +1035,7 @@ enum LwDirection {
 
   const LwDirection(this.value);
   final int value;
-  static LwDirection of(int value) => values[value];
+  static LwDirection? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_terminal_role`.
@@ -1071,7 +1071,7 @@ enum LwTerminalRole {
 
   const LwTerminalRole(this.value);
   final int value;
-  static LwTerminalRole of(int value) => values[value];
+  static LwTerminalRole? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_terminal_flags`.
@@ -1122,7 +1122,7 @@ enum LwRouteFidelity {
 
   const LwRouteFidelity(this.value);
   final int value;
-  static LwRouteFidelity of(int value) => values[value];
+  static LwRouteFidelity? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_wire_end_has`.
@@ -1161,26 +1161,26 @@ enum LwEndPlacement {
 
   const LwEndPlacement(this.value);
   final int value;
-  static LwEndPlacement of(int value) => values[value];
+  static LwEndPlacement? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_structure_kind`.
 enum LwStructureKind {
-  structureOther(0),
-  structureFor(1),
-  structureWhile(2),
-  structureCase(3),
-  structureStackedSequence(4),
-  structureFlatSequence(5),
-  structureDisable(6),
-  structureEvent(7),
-  structureTimedLoop(8),
-  structureInPlace(9),
-  structureMathScript(10);
+  other(0),
+  for$(1),
+  while$(2),
+  case$(3),
+  stackedSequence(4),
+  flatSequence(5),
+  disable(6),
+  event(7),
+  timedLoop(8),
+  inPlace(9),
+  mathScript(10);
 
   const LwStructureKind(this.value);
   final int value;
-  static LwStructureKind of(int value) => values[value];
+  static LwStructureKind? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_frame_flags`.
@@ -1204,7 +1204,7 @@ enum LwCaseText {
 
   const LwCaseText(this.value);
   final int value;
-  static LwCaseText of(int value) => values[value];
+  static LwCaseText? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_bound`.
@@ -1215,7 +1215,7 @@ enum LwBound {
 
   const LwBound(this.value);
   final int value;
-  static LwBound of(int value) => values[value];
+  static LwBound? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_constant_kind`.
@@ -1252,7 +1252,7 @@ enum LwConstantKind {
 
   const LwConstantKind(this.value);
   final int value;
-  static LwConstantKind of(int value) => values[value];
+  static LwConstantKind? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_range`.
@@ -1276,7 +1276,7 @@ enum LwJunction {
 
   const LwJunction(this.value);
   final int value;
-  static LwJunction of(int value) => values[value];
+  static LwJunction? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_draw_flags`.
@@ -1327,7 +1327,7 @@ enum LwDrawPart {
 
   const LwDrawPart(this.value);
   final int value;
-  static LwDrawPart of(int value) => values[value];
+  static LwDrawPart? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_object_flags`.
@@ -1386,7 +1386,7 @@ enum LwObjectTextKind {
 
   const LwObjectTextKind(this.value);
   final int value;
-  static LwObjectTextKind of(int value) => values[value];
+  static LwObjectTextKind? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_label_flags`.
@@ -1412,7 +1412,7 @@ enum LwPathBase {
 
   const LwPathBase(this.value);
   final int value;
-  static LwPathBase of(int value) => values[value];
+  static LwPathBase? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_border_kind`.
@@ -1423,7 +1423,7 @@ enum LwBorderKind {
 
   const LwBorderKind(this.value);
   final int value;
-  static LwBorderKind of(int value) => values[value];
+  static LwBorderKind? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_text_encoding`.
@@ -1446,7 +1446,7 @@ enum LwTextEncoding {
 
   const LwTextEncoding(this.value);
   final int value;
-  static LwTextEncoding of(int value) => values[value];
+  static LwTextEncoding? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_text_encoding_basis`.
@@ -1468,7 +1468,7 @@ enum LwTextEncodingBasis {
 
   const LwTextEncodingBasis(this.value);
   final int value;
-  static LwTextEncodingBasis of(int value) => values[value];
+  static LwTextEncodingBasis? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_standing`.
@@ -1480,7 +1480,7 @@ enum LwStanding {
 
   const LwStanding(this.value);
   final int value;
-  static LwStanding of(int value) => values[value];
+  static LwStanding? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_name_basis`.
@@ -1502,50 +1502,50 @@ enum LwNameBasis {
 
   const LwNameBasis(this.value);
   final int value;
-  static LwNameBasis of(int value) => values[value];
+  static LwNameBasis? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_type_family`.
 enum LwTypeFamily {
-  familyOther(0),
-  familyVoid(1),
+  other(0),
+  void$(1),
 
   /// Signed and unsigned integers of every width.
-  familyInteger(2),
+  integer(2),
 
   /// Real floating point numbers of every width.
-  familyFloat(3),
-  familyComplex(4),
-  familyFixedPoint(5),
+  float(3),
+  complex(4),
+  fixedPoint(5),
 
   /// An integer with named values.
-  familyEnum(6),
-  familyBoolean(7),
-  familyString(8),
-  familyPath(9),
-  familyPicture(10),
-  familyTimestamp(11),
-  familyArray(12),
-  familyCluster(13),
-  familyVariant(14),
+  enum$(6),
+  boolean(7),
+  string(8),
+  path(9),
+  picture(10),
+  timestamp(11),
+  array(12),
+  cluster(13),
+  variant(14),
 
   /// Waveforms and digital data.
-  familyWaveform(15),
-  familyRefnum(16),
+  waveform(15),
+  refnum(16),
 
   /// An object of a LabVIEW class.
-  familyClass(17),
+  class$(17),
 
   /// A connector pane.
-  familyFunction(18),
-  familyTypedef(19),
+  function(18),
+  typedef(19),
 
   /// Names of channels, tasks, resources and the like.
-  familyTag(20);
+  tag(20);
 
   const LwTypeFamily(this.value);
   final int value;
-  static LwTypeFamily of(int value) => values[value];
+  static LwTypeFamily? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_type_view_flags`.
@@ -1575,35 +1575,35 @@ enum LwIdSpace {
 
   const LwIdSpace(this.value);
   final int value;
-  static LwIdSpace of(int value) => values[value];
+  static LwIdSpace? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_value_kind`.
 enum LwValueKind {
-  valueUnknown(0),
-  valueNumber(1),
-  valueFlag(2),
-  valueColor(3),
-  valueEnum(4),
-  valueOrdinal(5),
-  valueCoordinate(6),
-  valueSize(7),
-  valuePoint(8),
-  valuePackedText(9),
-  valueRect(10),
-  valueF64(11),
-  valueOid(12),
-  valueText(13),
-  valueStringTable(14),
-  valuePath(15),
-  valueFlattened(16),
+  unknown(0),
+  number(1),
+  flag(2),
+  color(3),
+  enum$(4),
+  ordinal(5),
+  coordinate(6),
+  size(7),
+  point(8),
+  packedText(9),
+  rect(10),
+  f64(11),
+  oid(12),
+  text(13),
+  stringTable(14),
+  path(15),
+  flattened(16),
 
   /// A number, or bytes: the compressed table of a wire's segments, which the wire derivation reads.
-  valueWireTable(17);
+  wireTable(17);
 
   const LwValueKind(this.value);
   final int value;
-  static LwValueKind of(int value) => values[value];
+  static LwValueKind? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_rule`.
@@ -1691,7 +1691,7 @@ enum LwRule {
 
   const LwRule(this.value);
   final int value;
-  static LwRule of(int value) => values[value];
+  static LwRule? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_fault_reason`.
@@ -1753,7 +1753,7 @@ enum LwFaultReason {
 
   const LwFaultReason(this.value);
   final int value;
-  static LwFaultReason of(int value) => values[value];
+  static LwFaultReason? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_link_slot`.
@@ -1794,7 +1794,7 @@ enum LwLinkSlot {
 
   const LwLinkSlot(this.value);
   final int value;
-  static LwLinkSlot of(int value) => values[value];
+  static LwLinkSlot? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_type_map_flags`.
@@ -5912,7 +5912,7 @@ extension type const LwFile._((LwFileRows, int) _r) {
   int get format => _r.$1.format(_r.$2);
 
   /// What the RSRC image was found inside. Values: [LwWrapper].
-  LwWrapper get wrapper => LwWrapper.of(_r.$1.wrapper(_r.$2));
+  LwWrapper get wrapper => LwWrapper.values[_r.$1.wrapper(_r.$2)];
 
   /// Where the RSRC image starts in the bytes lw_parse was given: 0 unwrapped, the niVI chunk's data in a PNG (its length the big-endian u32 at image_at - 8), 0 for a nested document.
   int get imageAt => _r.$1.imageAt(_r.$2);
@@ -6124,7 +6124,7 @@ extension type const LwDeviation._((LwDeviationRows, int) _r) {
   int get rowIndex => _r.$2;
 
   /// The rule the file breaks. A key of [LwRuleRows]. Values: [LwRule].
-  LwRule get rule => LwRule.of(_r.$1.rule(_r.$2));
+  LwRule get rule => LwRule.values[_r.$1.rule(_r.$2)];
 
   /// The table of the row the rule applies to.
   LwTable? get table => _r.$1.table(_r.$2);
@@ -6355,7 +6355,7 @@ extension type const LwRecord._((LwRecordRows, int) _r) {
   int get id => _r.$1.id(_r.$2);
 
   /// Values: [LwRecordShape].
-  LwRecordShape get shape => LwRecordShape.of(_r.$1.shape(_r.$2));
+  LwRecordShape get shape => LwRecordShape.values[_r.$1.shape(_r.$2)];
 
   /// Bits. Values: [LwRecordForm].
   LwRecordForm get form => LwRecordForm(_r.$1.form(_r.$2));
@@ -6422,7 +6422,7 @@ extension type const LwItem._((LwItemRows, int) _r) {
   int get value => _r.$1.value(_r.$2);
 
   /// Values: [LwItemKind].
-  LwItemKind get kind => LwItemKind.of(_r.$1.kind(_r.$2));
+  LwItemKind get kind => LwItemKind.values[_r.$1.kind(_r.$2)];
 }
 
 /// Rows of [LwItemRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6497,7 +6497,7 @@ extension type const LwTypePool._((LwTypePoolRows, int) _r) {
   Iterable<LwWord> get top => Iterable.generate(topCount, topAt);
 
   /// Values: [LwTypeGrammar].
-  LwTypeGrammar get grammar => LwTypeGrammar.of(_r.$1.grammar(_r.$2));
+  LwTypeGrammar get grammar => LwTypeGrammar.values[_r.$1.grammar(_r.$2)];
 }
 
 /// Rows of [LwTypePoolRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6591,7 +6591,7 @@ extension type const LwType._((LwTypeRows, int) _r) {
   int get flags => _r.$1.flags(_r.$2);
 
   /// Values: [LwTypeShape].
-  LwTypeShape get shape => LwTypeShape.of(_r.$1.shape(_r.$2));
+  LwTypeShape get shape => LwTypeShape.values[_r.$1.shape(_r.$2)];
 
   /// 1 when the type carries a label.
   int get hasLabel => _r.$1.hasLabel(_r.$2);
@@ -6629,32 +6629,32 @@ extension type const LwType._((LwTypeRows, int) _r) {
 
   /// The part of the body not read.
   LwSpan get rest => _r.$1.rest(_r.$2);
-  int? get aTypeNumeric => _r.$1.shape(_r.$2) == 1 ? _r.$1.a(_r.$2) : null;
-  int? get aTypeEnum => _r.$1.shape(_r.$2) == 2 ? _r.$1.a(_r.$2) : null;
-  int? get aTypeString => _r.$1.shape(_r.$2) == 3 ? _r.$1.a(_r.$2) : null;
-  int? get aTypeArray => _r.$1.shape(_r.$2) == 4 ? _r.$1.a(_r.$2) : null;
-  int? get aTypeFunction => _r.$1.shape(_r.$2) == 6 ? _r.$1.a(_r.$2) : null;
+  int? get aNumeric => _r.$1.shape(_r.$2) == 1 ? _r.$1.a(_r.$2) : null;
+  int? get aEnum$ => _r.$1.shape(_r.$2) == 2 ? _r.$1.a(_r.$2) : null;
+  int? get aString => _r.$1.shape(_r.$2) == 3 ? _r.$1.a(_r.$2) : null;
+  int? get aArray => _r.$1.shape(_r.$2) == 4 ? _r.$1.a(_r.$2) : null;
+  int? get aFunction => _r.$1.shape(_r.$2) == 6 ? _r.$1.a(_r.$2) : null;
   int? get aMeasureFlavour => _r.$1.shape(_r.$2) == 7 ? _r.$1.a(_r.$2) : null;
   int? get aRefnumKind => _r.$1.shape(_r.$2) == 8 ? _r.$1.a(_r.$2) : null;
-  int? get aTypePointer => _r.$1.shape(_r.$2) == 9 ? _r.$1.a(_r.$2) : null;
-  int? get aTypeTypedef => _r.$1.shape(_r.$2) == 10 ? _r.$1.a(_r.$2) : null;
-  int? get aTypePoly => _r.$1.shape(_r.$2) == 11 ? _r.$1.a(_r.$2) : null;
-  int? get aTypeTag => _r.$1.shape(_r.$2) == 12 ? _r.$1.a(_r.$2) : null;
-  int? get aTypeBlock => _r.$1.shape(_r.$2) == 14 ? _r.$1.a(_r.$2) : null;
-  int? get aTypeBlockOf => _r.$1.shape(_r.$2) == 15 ? _r.$1.a(_r.$2) : null;
-  int? get aTypeHolder => _r.$1.shape(_r.$2) == 16 ? _r.$1.a(_r.$2) : null;
-  int? get aTypeUnit => _r.$1.shape(_r.$2) == 18 ? _r.$1.a(_r.$2) : null;
-  int? get bTypeFunction => _r.$1.shape(_r.$2) == 6 ? _r.$1.b(_r.$2) : null;
-  int? get bTypeRefnum => _r.$1.shape(_r.$2) == 8 ? _r.$1.b(_r.$2) : null;
+  int? get aPointer => _r.$1.shape(_r.$2) == 9 ? _r.$1.a(_r.$2) : null;
+  int? get aTypedef => _r.$1.shape(_r.$2) == 10 ? _r.$1.a(_r.$2) : null;
+  int? get aPoly => _r.$1.shape(_r.$2) == 11 ? _r.$1.a(_r.$2) : null;
+  int? get aTag => _r.$1.shape(_r.$2) == 12 ? _r.$1.a(_r.$2) : null;
+  int? get aBlock => _r.$1.shape(_r.$2) == 14 ? _r.$1.a(_r.$2) : null;
+  int? get aBlockOf => _r.$1.shape(_r.$2) == 15 ? _r.$1.a(_r.$2) : null;
+  int? get aHolder => _r.$1.shape(_r.$2) == 16 ? _r.$1.a(_r.$2) : null;
+  int? get aUnit => _r.$1.shape(_r.$2) == 18 ? _r.$1.a(_r.$2) : null;
+  int? get bFunction => _r.$1.shape(_r.$2) == 6 ? _r.$1.b(_r.$2) : null;
+  int? get bRefnum => _r.$1.shape(_r.$2) == 8 ? _r.$1.b(_r.$2) : null;
   LwType? get bType {
     if (!(_r.$1.shape(_r.$2) == 10)) return null;
     final at = _r.$1.b(_r.$2);
     return at == lwNone ? null : _r.$1.document!.types[at];
   }
 
-  int? get bTypeTag => _r.$1.shape(_r.$2) == 12 ? _r.$1.b(_r.$2) : null;
-  int? get bTypeBlockOf => _r.$1.shape(_r.$2) == 15 ? _r.$1.b(_r.$2) : null;
-  int? get cTypeFunction => _r.$1.shape(_r.$2) == 6 ? _r.$1.c(_r.$2) : null;
+  int? get bTag => _r.$1.shape(_r.$2) == 12 ? _r.$1.b(_r.$2) : null;
+  int? get bBlockOf => _r.$1.shape(_r.$2) == 15 ? _r.$1.b(_r.$2) : null;
+  int? get cFunction => _r.$1.shape(_r.$2) == 6 ? _r.$1.c(_r.$2) : null;
 }
 
 /// Rows of [LwTypeRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6733,7 +6733,7 @@ extension type const LwTypeMap._((LwTypeMapRows, int) _r) {
   }
 
   /// Values: [LwTypeMapForm].
-  LwTypeMapForm get form => LwTypeMapForm.of(_r.$1.form(_r.$2));
+  LwTypeMapForm get form => LwTypeMapForm.values[_r.$1.form(_r.$2)];
 
   /// The pool its entries index. Rows of [LwTypePoolRows].
   int get pool => _r.$1.pool(_r.$2);
@@ -6864,7 +6864,7 @@ extension type const LwHeapTypes._((LwHeapTypesRows, int) _r) {
   }
 
   /// Values: [LwHeapTypesForm].
-  LwHeapTypesForm get form => LwHeapTypesForm.of(_r.$1.form(_r.$2));
+  LwHeapTypesForm get form => LwHeapTypesForm.values[_r.$1.form(_r.$2)];
 
   /// By form.
   int get a => _r.$1.a(_r.$2);
@@ -7251,10 +7251,10 @@ extension type const LwLinkPart._((LwLinkPartRows, int) _r) {
   int get rowIndex => _r.$2;
 
   /// Values: [LwLinkPartKind].
-  LwLinkPartKind get kind => LwLinkPartKind.of(_r.$1.kind(_r.$2));
+  LwLinkPartKind get kind => LwLinkPartKind.values[_r.$1.kind(_r.$2)];
 
   /// Values: [LwLinkSlot].
-  LwLinkSlot get slot => LwLinkSlot.of(_r.$1.slot(_r.$2));
+  LwLinkSlot get slot => LwLinkSlot.values[_r.$1.slot(_r.$2)];
 
   /// By kind.
   int get value => _r.$1.value(_r.$2);
@@ -7349,7 +7349,7 @@ extension type const LwTextBlock._((LwTextBlockRows, int) _r) {
   }
 
   /// Values: [LwTextForm].
-  LwTextForm get form => LwTextForm.of(_r.$1.form(_r.$2));
+  LwTextForm get form => LwTextForm.values[_r.$1.form(_r.$2)];
 
   /// By form.
   int get value => _r.$1.value(_r.$2);
@@ -7453,7 +7453,7 @@ extension type const LwNumberBlock._((LwNumberBlockRows, int) _r) {
   }
 
   /// Values: [LwNumberForm].
-  LwNumberForm get form => LwNumberForm.of(_r.$1.form(_r.$2));
+  LwNumberForm get form => LwNumberForm.values[_r.$1.form(_r.$2)];
 
   /// By form.
   int get value => _r.$1.value(_r.$2);
@@ -7597,7 +7597,7 @@ extension type const LwDigest._((LwDigestRows, int) _r) {
   }
 
   /// Values: [LwDigestForm].
-  LwDigestForm get form => LwDigestForm.of(_r.$1.form(_r.$2));
+  LwDigestForm get form => LwDigestForm.values[_r.$1.form(_r.$2)];
 
   /// The version word.
   int get version => _r.$1.version(_r.$2);
@@ -7955,7 +7955,7 @@ extension type const LwSaveRecord._((LwSaveRecordRows, int) _r) {
   LwSpan get digest96 => _r.$1.digest96(_r.$2);
 
   /// Values: [LwSaveTail].
-  LwSaveTail get tailForm => LwSaveTail.of(_r.$1.tailForm(_r.$2));
+  LwSaveTail get tailForm => LwSaveTail.values[_r.$1.tailForm(_r.$2)];
 
   /// The word at offset 112, role not known.
   int get unknown112 => _r.$1.unknown112(_r.$2);
@@ -8429,7 +8429,7 @@ extension type const LwTypeRef._((LwTypeRefRows, int) _r) {
   }
 
   /// Values: [LwTypeRefForm].
-  LwTypeRefForm get form => LwTypeRefForm.of(_r.$1.form(_r.$2));
+  LwTypeRefForm get form => LwTypeRefForm.values[_r.$1.form(_r.$2)];
 
   /// 1-based top-level position.
   int get index => _r.$1.index(_r.$2);
@@ -8610,7 +8610,7 @@ extension type const LwImage._((LwImageRows, int) _r) {
   }
 
   /// Values: [LwImageForm].
-  LwImageForm get form => LwImageForm.of(_r.$1.form(_r.$2));
+  LwImageForm get form => LwImageForm.values[_r.$1.form(_r.$2)];
 
   /// Width.
   int get width => _r.$1.width(_r.$2);
@@ -8784,7 +8784,7 @@ extension type const LwPicture._((LwPictureRows, int) _r) {
   }
 
   /// Values: [LwPictureForm].
-  LwPictureForm get form => LwPictureForm.of(_r.$1.form(_r.$2));
+  LwPictureForm get form => LwPictureForm.values[_r.$1.form(_r.$2)];
 
   /// Width.
   int get width => _r.$1.width(_r.$2);
@@ -9011,7 +9011,7 @@ extension type const LwCode._((LwCodeRows, int) _r) {
   }
 
   /// Values: [LwCodeForm].
-  LwCodeForm get form => LwCodeForm.of(_r.$1.form(_r.$2));
+  LwCodeForm get form => LwCodeForm.values[_r.$1.form(_r.$2)];
 
   /// The target.
   int get architecture => _r.$1.architecture(_r.$2);
@@ -9350,10 +9350,10 @@ extension type const LwTagStore._((LwTagStoreRows, int) _r) {
   }
 
   /// Values: [LwTagStoreForm].
-  LwTagStoreForm get form => LwTagStoreForm.of(_r.$1.form(_r.$2));
+  LwTagStoreForm get form => LwTagStoreForm.values[_r.$1.form(_r.$2)];
 
   /// Values: [LwTagValueFraming].
-  LwTagValueFraming get framing => LwTagValueFraming.of(_r.$1.framing(_r.$2));
+  LwTagValueFraming get framing => LwTagValueFraming.values[_r.$1.framing(_r.$2)];
 
   /// Oid and tag count per object. Rows of [LwWordRows].
   int get objectsFirst => _r.$1.objectsFirst(_r.$2);
@@ -9910,7 +9910,7 @@ extension type const LwIconLayer._((LwIconLayerRows, int) _r) {
   int get unknownEnd2 => _r.$1.unknownEnd2(_r.$2);
 
   /// Values: [LwIconPictureForm].
-  LwIconPictureForm get form => LwIconPictureForm.of(_r.$1.form(_r.$2));
+  LwIconPictureForm get form => LwIconPictureForm.values[_r.$1.form(_r.$2)];
 
   /// The rectangle the pixels fill.
   int get top => _r.$1.top(_r.$2);
@@ -11065,7 +11065,7 @@ extension type const LwFault._((LwFaultRows, int) _r) {
   int get at => _r.$1.at(_r.$2);
 
   /// Values: [LwFaultReason].
-  LwFaultReason get reason => LwFaultReason.of(_r.$1.reason(_r.$2));
+  LwFaultReason get reason => LwFaultReason.values[_r.$1.reason(_r.$2)];
 }
 
 /// The objects the heap records describe, as a tree.
@@ -11199,10 +11199,10 @@ extension type const LwObject._((LwObjectRows, int) _r) {
       _r.$1.heap(_r.$2) == LwHeapKind.panel.value ? LwPanelClass.of(_r.$1.classCode(_r.$2)) : null;
 
   /// Values: [LwHeapKind].
-  LwHeapKind get heap => LwHeapKind.of(_r.$1.heap(_r.$2));
+  LwHeapKind get heap => LwHeapKind.values[_r.$1.heap(_r.$2)];
 
   /// Values: [LwClassRole].
-  LwClassRole get role => LwClassRole.of(_r.$1.role(_r.$2));
+  LwClassRole get role => LwClassRole.values[_r.$1.role(_r.$2)];
 
   /// Its objFlags attribute; lw_object_flags names the bits whose meaning is known. Values: [LwObjectFlags].
   LwObjectFlags get flags => LwObjectFlags(_r.$1.flags(_r.$2));
@@ -11231,7 +11231,7 @@ extension type const LwObject._((LwObjectRows, int) _r) {
       : null;
 
   /// How `carries` is known. Values: [LwCarriesBasis].
-  LwCarriesBasis get carriesBasis => LwCarriesBasis.of(_r.$1.carriesBasis(_r.$2));
+  LwCarriesBasis get carriesBasis => LwCarriesBasis.values[_r.$1.carriesBasis(_r.$2)];
 
   /// 1 when it carries a list of terminals of its own, whatever its role.
   bool get holdsTerminals => _r.$1.holdsTerminals(_r.$2);
@@ -11455,7 +11455,7 @@ extension type const LwNode._((LwNodeRows, int) _r) {
   }
 
   /// Values: [LwNodeKind].
-  LwNodeKind get kind => LwNodeKind.of(_r.$1.kind(_r.$2));
+  LwNodeKind get kind => LwNodeKind.values[_r.$1.kind(_r.$2)];
 
   /// By kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL, LW_T_TERMINAL or LW_T_IMAGE; LW_NONE when none.
   int get what => _r.$1.what(_r.$2);
@@ -11494,7 +11494,7 @@ extension type const LwNode._((LwNodeRows, int) _r) {
   LwSpan get path => _r.$1.path(_r.$2);
 
   /// Of path. Values: [LwPathBase].
-  LwPathBase get pathBase => LwPathBase.of(_r.$1.pathBase(_r.$2));
+  LwPathBase get pathBase => LwPathBase.values[_r.$1.pathBase(_r.$2)];
 
   /// The components of path, outermost first. Rows of [LwDerivedTextRows].
   int get pathPartsFirst => _r.$1.pathPartsFirst(_r.$2);
@@ -11681,10 +11681,10 @@ extension type const LwTerminal._((LwTerminalRows, int) _r) {
   }
 
   /// A sink by its objFlags or an indicator; a source for a control, a constant, or bit 0x1 of part_flags; a sink when part_flags is not 0; a source when the one end of its wire not a sink; else unknown. Values: [LwDirection].
-  LwDirection get direction => LwDirection.of(_r.$1.direction(_r.$2));
+  LwDirection get direction => LwDirection.values[_r.$1.direction(_r.$2)];
 
   /// Values: [LwTerminalRole].
-  LwTerminalRole get role => LwTerminalRole.of(_r.$1.role(_r.$2));
+  LwTerminalRole get role => LwTerminalRole.values[_r.$1.role(_r.$2)];
 
   /// Values: [LwTerminalFlags].
   LwTerminalFlags get flags => LwTerminalFlags(_r.$1.flags(_r.$2));
@@ -11851,7 +11851,7 @@ extension type const LwWire._((LwWireRows, int) _r) {
   int get dimensions => _r.$1.dimensions(_r.$2);
 
   /// Values: [LwRouteFidelity].
-  LwRouteFidelity get fidelity => LwRouteFidelity.of(_r.$1.fidelity(_r.$2));
+  LwRouteFidelity get fidelity => LwRouteFidelity.values[_r.$1.fidelity(_r.$2)];
 
   /// Values: [LwWireKnown].
   LwWireKnown get known => LwWireKnown(_r.$1.known(_r.$2));
@@ -12088,7 +12088,7 @@ extension type const LwWireEnd._((LwWireEndRows, int) _r) {
   int get segmentPoint => _r.$1.segmentPoint(_r.$2);
 
   /// How the wire's drawn end at this end was placed. Values: [LwEndPlacement].
-  LwEndPlacement get placed => LwEndPlacement.of(_r.$1.placed(_r.$2));
+  LwEndPlacement get placed => LwEndPlacement.values[_r.$1.placed(_r.$2)];
 
   /// X step of -1, 0 or 1 of the direction the wire travels as it arrives here.
   int get headingX => _r.$1.headingX(_r.$2);
@@ -12148,10 +12148,10 @@ extension type const LwWireSegment._((LwWireSegmentRows, int) _r) {
   int get toY => _r.$1.toY(_r.$2);
 
   /// At from. Values: [LwJunction].
-  LwJunction get fromJunction => LwJunction.of(_r.$1.fromJunction(_r.$2));
+  LwJunction get fromJunction => LwJunction.values[_r.$1.fromJunction(_r.$2)];
 
   /// At to. Values: [LwJunction].
-  LwJunction get toJunction => LwJunction.of(_r.$1.toJunction(_r.$2));
+  LwJunction get toJunction => LwJunction.values[_r.$1.toJunction(_r.$2)];
 }
 
 /// Loops, cases, sequences.
@@ -12201,7 +12201,7 @@ extension type const LwStructure._((LwStructureRows, int) _r) {
   }
 
   /// Values: [LwStructureKind].
-  LwStructureKind get kind => LwStructureKind.of(_r.$1.kind(_r.$2));
+  LwStructureKind get kind => LwStructureKind.values[_r.$1.kind(_r.$2)];
 
   /// Its frames in order. Rows of [LwFrameRows].
   int get framesFirst => _r.$1.framesFirst(_r.$2);
@@ -12355,13 +12355,13 @@ extension type const LwCaseRange._((LwCaseRangeRows, int) _r) {
   int get high => _r.$1.high(_r.$2);
 
   /// Values: [LwBound].
-  LwBound get lowBound => LwBound.of(_r.$1.lowBound(_r.$2));
+  LwBound get lowBound => LwBound.values[_r.$1.lowBound(_r.$2)];
 
   /// Values: [LwBound].
-  LwBound get highBound => LwBound.of(_r.$1.highBound(_r.$2));
+  LwBound get highBound => LwBound.values[_r.$1.highBound(_r.$2)];
 
   /// Values: [LwCaseText].
-  LwCaseText get textForm => LwCaseText.of(_r.$1.textForm(_r.$2));
+  LwCaseText get textForm => LwCaseText.values[_r.$1.textForm(_r.$2)];
 
   /// The string, or the low end of a range of strings, platform code page.
   LwSpan get text => _r.$1.text(_r.$2);
@@ -12485,7 +12485,7 @@ extension type const LwConstant._((LwConstantRows, int) _r) {
   }
 
   /// Values: [LwConstantKind].
-  LwConstantKind get kind => LwConstantKind.of(_r.$1.kind(_r.$2));
+  LwConstantKind get kind => LwConstantKind.values[_r.$1.kind(_r.$2)];
 
   /// 1 when read by its type; 0 when not read by its type: the type is missing or one the typed reader does not read.
   bool get byType => _r.$1.byType(_r.$2);
@@ -12538,7 +12538,7 @@ extension type const LwConstant._((LwConstantRows, int) _r) {
   Iterable<LwDerivedText> get parts => Iterable.generate(partsCount, partsAt);
 
   /// For a path: lw_path_base. Values: [LwPathBase].
-  LwPathBase get pathBase => LwPathBase.of(_r.$1.pathBase(_r.$2));
+  LwPathBase get pathBase => LwPathBase.values[_r.$1.pathBase(_r.$2)];
 
   /// Zero.
   int get reserved2 => _r.$1.reserved2(_r.$2);
@@ -12761,7 +12761,7 @@ extension type const LwDraw._((LwDrawRows, int) _r) {
   LwDrawFlags get flags => LwDrawFlags(_r.$1.flags(_r.$2));
 
   /// Values: [LwDrawPart].
-  LwDrawPart get part => LwDrawPart.of(_r.$1.part(_r.$2));
+  LwDrawPart get part => LwDrawPart.values[_r.$1.part(_r.$2)];
 
   /// Left edge of what is drawn: the object's bounds, except where the flags say the row draws something else of the object.
   int get left => _r.$1.left(_r.$2);
@@ -12959,7 +12959,7 @@ extension type const LwLinkPath._((LwLinkPathRows, int) _r) {
   }
 
   /// Values: [LwPathBase].
-  LwPathBase get base => LwPathBase.of(_r.$1.base(_r.$2));
+  LwPathBase get base => LwPathBase.values[_r.$1.base(_r.$2)];
 
   /// Its components, outermost first. Rows of [LwDerivedTextRows].
   int get partsFirst => _r.$1.partsFirst(_r.$2);
@@ -13222,10 +13222,10 @@ extension type const LwSummary._((LwSummaryRows, int) _r) {
   }
 
   /// The code page its texts are taken to be in. Values: [LwTextEncoding].
-  LwTextEncoding get textEncoding => LwTextEncoding.of(_r.$1.textEncoding(_r.$2));
+  LwTextEncoding get textEncoding => LwTextEncoding.values[_r.$1.textEncoding(_r.$2)];
 
   /// Why. Values: [LwTextEncodingBasis].
-  LwTextEncodingBasis get textEncodingBasis => LwTextEncodingBasis.of(_r.$1.textEncodingBasis(_r.$2));
+  LwTextEncodingBasis get textEncodingBasis => LwTextEncodingBasis.values[_r.$1.textEncodingBasis(_r.$2)];
 }
 
 /// Every text that is not plain ASCII, as UTF-8.
@@ -13356,7 +13356,7 @@ extension type const LwObjectText._((LwObjectTextRows, int) _r) {
   }
 
   /// Values: [LwObjectTextKind].
-  LwObjectTextKind get kind => LwObjectTextKind.of(_r.$1.kind(_r.$2));
+  LwObjectTextKind get kind => LwObjectTextKind.values[_r.$1.kind(_r.$2)];
 
   /// Platform code page.
   LwSpan get text => _r.$1.text(_r.$2);
@@ -13571,13 +13571,13 @@ extension type const LwClass._((LwClassRows, int) _r) {
   int get code => _r.$1.code(_r.$2);
 
   /// Values: [LwHeapKind].
-  LwHeapKind get heap => LwHeapKind.of(_r.$1.heap(_r.$2));
+  LwHeapKind get heap => LwHeapKind.values[_r.$1.heap(_r.$2)];
 
   /// Values: [LwClassRole].
-  LwClassRole get role => LwClassRole.of(_r.$1.role(_r.$2));
+  LwClassRole get role => LwClassRole.values[_r.$1.role(_r.$2)];
 
   /// Values: [LwStanding].
-  LwStanding get standing => LwStanding.of(_r.$1.standing(_r.$2));
+  LwStanding get standing => LwStanding.values[_r.$1.standing(_r.$2)];
 
   /// As a person reads it.
   String get name => _r.$1.name(_r.$2);
@@ -13626,13 +13626,13 @@ extension type const LwAttributeRow._((LwAttributeRows, int) _r) {
   int get id => _r.$1.id(_r.$2);
 
   /// Values: [LwIdSpace].
-  LwIdSpace get space => LwIdSpace.of(_r.$1.space(_r.$2));
+  LwIdSpace get space => LwIdSpace.values[_r.$1.space(_r.$2)];
 
   /// Values: [LwValueKind].
-  LwValueKind get value => LwValueKind.of(_r.$1.value(_r.$2));
+  LwValueKind get value => LwValueKind.values[_r.$1.value(_r.$2)];
 
   /// Values: [LwStanding].
-  LwStanding get standing => LwStanding.of(_r.$1.standing(_r.$2));
+  LwStanding get standing => LwStanding.values[_r.$1.standing(_r.$2)];
 
   /// In the catalogue pool.
   String get name => _r.$1.name(_r.$2);
@@ -13680,13 +13680,13 @@ extension type const LwTypeCodeRow._((LwTypeCodeRows, int) _r) {
   int get code => _r.$1.code(_r.$2);
 
   /// Values: [LwTypeShape].
-  LwTypeShape get shape => LwTypeShape.of(_r.$1.shape(_r.$2));
+  LwTypeShape get shape => LwTypeShape.values[_r.$1.shape(_r.$2)];
 
   /// Values: [LwStanding].
-  LwStanding get standing => LwStanding.of(_r.$1.standing(_r.$2));
+  LwStanding get standing => LwStanding.values[_r.$1.standing(_r.$2)];
 
   /// Values: [LwTypeFamily].
-  LwTypeFamily get family => LwTypeFamily.of(_r.$1.family(_r.$2));
+  LwTypeFamily get family => LwTypeFamily.values[_r.$1.family(_r.$2)];
 
   /// In the catalogue pool.
   String get name => _r.$1.name(_r.$2);
@@ -13726,7 +13726,7 @@ extension type const LwLinkKindRow._((LwLinkKindRows, int) _r) {
   int get kind => _r.$1.kind(_r.$2);
 
   /// Values: [LwStanding].
-  LwStanding get standing => LwStanding.of(_r.$1.standing(_r.$2));
+  LwStanding get standing => LwStanding.values[_r.$1.standing(_r.$2)];
 
   /// In the catalogue pool.
   String get name => _r.$1.name(_r.$2);
@@ -13766,7 +13766,7 @@ extension type const LwRefnumKindRow._((LwRefnumKindRows, int) _r) {
   int get code => _r.$1.code(_r.$2);
 
   /// Values: [LwStanding].
-  LwStanding get standing => LwStanding.of(_r.$1.standing(_r.$2));
+  LwStanding get standing => LwStanding.values[_r.$1.standing(_r.$2)];
 
   /// In the catalogue pool.
   String get name => _r.$1.name(_r.$2);
@@ -13806,7 +13806,7 @@ extension type const LwMeasureFlavourRow._((LwMeasureFlavourRows, int) _r) {
   int get code => _r.$1.code(_r.$2);
 
   /// Values: [LwStanding].
-  LwStanding get standing => LwStanding.of(_r.$1.standing(_r.$2));
+  LwStanding get standing => LwStanding.values[_r.$1.standing(_r.$2)];
 
   /// In the catalogue pool.
   String get name => _r.$1.name(_r.$2);
@@ -13848,13 +13848,13 @@ extension type const LwPrimitiveRow._((LwPrimitiveRows, int) _r) {
   int get id => _r.$1.id(_r.$2);
 
   /// Values: [LwStanding].
-  LwStanding get standing => LwStanding.of(_r.$1.standing(_r.$2));
+  LwStanding get standing => LwStanding.values[_r.$1.standing(_r.$2)];
 
   /// In the catalogue pool.
   String get name => _r.$1.name(_r.$2);
 
   /// How the name is known. Values: [LwNameBasis].
-  LwNameBasis get basis => LwNameBasis.of(_r.$1.basis(_r.$2));
+  LwNameBasis get basis => LwNameBasis.values[_r.$1.basis(_r.$2)];
 }
 
 /// Where wires meet each built-in function, measured.
@@ -13962,7 +13962,7 @@ extension type const LwRuleRow._((LwRuleRows, int) _r) {
   int get rowIndex => _r.$2;
 
   /// Values: [LwRule].
-  LwRule get rule => LwRule.of(_r.$1.rule(_r.$2));
+  LwRule get rule => LwRule.values[_r.$1.rule(_r.$2)];
 
   /// The table whose rows it applies to.
   LwTable? get table => _r.$1.table(_r.$2);

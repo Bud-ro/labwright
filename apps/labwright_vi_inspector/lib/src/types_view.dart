@@ -49,11 +49,11 @@ class _ViTypesViewState extends State<ViTypesView> {
     for (final type in named.take(_typeCap)) {
       final label = doc.typeLabel(type);
       final shape = LwTypeShape.of(doc.types.shape(type));
-      if (shape == LwTypeShape.typeEnum) {
+      if (shape == LwTypeShape.enum$) {
         final items = doc.typeTexts(type);
         final more = items.length > _itemCap ? ', …' : '';
         out.writeln('enum $label { ${items.take(_itemCap).join(', ')}$more }');
-      } else if (shape == LwTypeShape.typeCluster &&
+      } else if (shape == LwTypeShape.cluster &&
           doc.types.wordsCount(type) > 0) {
         final members = doc.typeWords(type);
         final fields = members
@@ -84,7 +84,7 @@ class _ViTypesViewState extends State<ViTypesView> {
 
   static String shapeName(RsrcDocument doc, int type) => type == lwNone
       ? '?'
-      : LwTypeShape.of(doc.types.shape(type)) == LwTypeShape.typeArray
+      : LwTypeShape.of(doc.types.shape(type)) == LwTypeShape.array
       ? doc.typeName(type)
       : typeCodeName(doc.types.code(type));
 

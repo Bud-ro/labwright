@@ -86,27 +86,25 @@ String? typeCodeGlyph(int code) => switch (LwTypeCode.of(code)) {
 };
 
 bool _flatNumeric(int? code) => switch (typeFamily(code ?? 0)) {
-  LwTypeFamily.familyInteger ||
-  LwTypeFamily.familyEnum ||
-  LwTypeFamily.familyFloat => true,
-  LwTypeFamily.familyOther ||
-  LwTypeFamily.familyVoid ||
-  LwTypeFamily.familyComplex ||
-  LwTypeFamily.familyFixedPoint ||
-  LwTypeFamily.familyBoolean ||
-  LwTypeFamily.familyString ||
-  LwTypeFamily.familyPath ||
-  LwTypeFamily.familyPicture ||
-  LwTypeFamily.familyTimestamp ||
-  LwTypeFamily.familyArray ||
-  LwTypeFamily.familyCluster ||
-  LwTypeFamily.familyVariant ||
-  LwTypeFamily.familyWaveform ||
-  LwTypeFamily.familyRefnum ||
-  LwTypeFamily.familyClass ||
-  LwTypeFamily.familyFunction ||
-  LwTypeFamily.familyTypedef ||
-  LwTypeFamily.familyTag => false,
+  LwTypeFamily.integer || LwTypeFamily.enum$ || LwTypeFamily.float => true,
+  LwTypeFamily.other ||
+  LwTypeFamily.void$ ||
+  LwTypeFamily.complex ||
+  LwTypeFamily.fixedPoint ||
+  LwTypeFamily.boolean ||
+  LwTypeFamily.string ||
+  LwTypeFamily.path ||
+  LwTypeFamily.picture ||
+  LwTypeFamily.timestamp ||
+  LwTypeFamily.array ||
+  LwTypeFamily.cluster ||
+  LwTypeFamily.variant ||
+  LwTypeFamily.waveform ||
+  LwTypeFamily.refnum ||
+  LwTypeFamily.class$ ||
+  LwTypeFamily.function ||
+  LwTypeFamily.typedef ||
+  LwTypeFamily.tag => false,
 };
 
 List<int>? sceneArrayDims(SceneConstant? constant) =>

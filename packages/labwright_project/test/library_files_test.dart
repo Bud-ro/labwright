@@ -159,7 +159,7 @@ void main() {
       final fileName = File(path).uri.pathSegments.last;
       final own = [
         for (var row = 0; row < doc.types.length; row++)
-          if (doc.types[row].shape == LwTypeShape.typeTypedef)
+          if (doc.types[row].shape == LwTypeShape.typedef)
             if (_texts(doc, row) case [..., final owner, final name] when owner == fileName && name == item.name)
               doc.types.b(row),
       ];

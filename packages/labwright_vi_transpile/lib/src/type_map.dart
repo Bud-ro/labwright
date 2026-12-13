@@ -389,7 +389,7 @@ String lvArrayFreeze(LvTypeMapping element, String builder) =>
   LvDeclarations? declarations,
 ) {
   final members = type.members;
-  if (type.shape != LwTypeShape.typeCluster || members.length != type.memberCount) {
+  if (type.shape != LwTypeShape.cluster || members.length != type.memberCount) {
     return (
       members: members,
       mapped: const [],
@@ -600,7 +600,7 @@ bool _isEnumCode(LwTypeCode? code) =>
     code == LwTypeCode.enumU8 || code == LwTypeCode.enumU16 || code == LwTypeCode.enumU32;
 
 bool isLvErrorCluster(LvType type) {
-  if (type.shape != LwTypeShape.typeCluster || type.memberCount != 3) return false;
+  if (type.shape != LwTypeShape.cluster || type.memberCount != 3) return false;
   final members = type.members;
   if (members.length != 3) return false;
   const shape = [

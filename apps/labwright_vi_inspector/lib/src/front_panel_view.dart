@@ -47,7 +47,7 @@ class _FrontPanelViewState extends State<FrontPanelView> {
 
   late final Map<LwClassRole, int> _counts = countBy(
     _drawable,
-    (o) => LwClassRole.of(_doc!.objects.role(o)),
+    (o) => LwClassRole.values[_doc!.objects.role(o)],
   );
 
   late final Map<int, int> _controlOf = {
@@ -312,7 +312,7 @@ class FrontPanelPainter extends CustomPainter {
         _paintLabel(canvas, o, rect);
         continue;
       }
-      final role = LwClassRole.of(objects.role(o));
+      final role = LwClassRole.values[objects.role(o)];
       final roleColor = panelRoleColor(role);
       final background = _rgb(objects.background(o));
       final (Color? fillColor, Color strokeColor) = switch (role) {
@@ -429,7 +429,7 @@ class _FpDetailsCard extends StatelessWidget {
     final cls = doc.className(o);
     final standing = doc.classStanding(o);
     final conf = standing == LwStanding.confirmed ? '' : ' (${standing.name})';
-    final role = LwClassRole.of(objects.role(o));
+    final role = LwClassRole.values[objects.role(o)];
     final label = doc.text(objects.label(o)).trim();
     final type = objects.type(o);
     final c = control;

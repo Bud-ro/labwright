@@ -58,7 +58,7 @@ GlobalHatchOffset deriveHatchOffset({
   final score = List.generate(4, (_) => List.filled(4, 0));
   var samples = 0;
   for (final frame in scene.drawable) {
-    if (frame.structure?.kind != LwStructureKind.structureCase) continue;
+    if (frame.structure?.kind != LwStructureKind.case$) continue;
     if (errorOids.contains(frame.oid) != errorStyle) continue;
     final bounds = frame.bounds;
     if (bounds == null) continue;

@@ -1472,11 +1472,11 @@ class BdDiagramPainter extends CustomPainter {
   }
 
   static const Set<LwStructureKind> _glyphStructures = {
-    LwStructureKind.structureFor,
-    LwStructureKind.structureWhile,
-    LwStructureKind.structureCase,
-    LwStructureKind.structureFlatSequence,
-    LwStructureKind.structureDisable,
+    LwStructureKind.for$,
+    LwStructureKind.while$,
+    LwStructureKind.case$,
+    LwStructureKind.flatSequence,
+    LwStructureKind.disable,
   };
 
   void _paintGlyph(Canvas canvas, SceneMark item) {
@@ -1544,16 +1544,16 @@ class BdDiagramPainter extends CustomPainter {
       }
       if (object.isFrame) return;
       switch (object.structure?.kind) {
-        case LwStructureKind.structureFor:
+        case LwStructureKind.for$:
           _drawForLoopBorder(canvas, rect, disabled: structDisabled);
-        case LwStructureKind.structureWhile:
+        case LwStructureKind.while$:
           _drawWhileLoopBand(
             canvas,
             rect,
             structColor,
             disabled: structDisabled,
           );
-        case LwStructureKind.structureCase:
+        case LwStructureKind.case$:
           _drawStructureHatchBorder(
             canvas,
             rect,
@@ -1570,9 +1570,9 @@ class BdDiagramPainter extends CustomPainter {
               oid: object.oid,
             );
           }
-        case LwStructureKind.structureFlatSequence:
+        case LwStructureKind.flatSequence:
           _drawFlatSequenceBorder(canvas, rect, object);
-        case LwStructureKind.structureDisable:
+        case LwStructureKind.disable:
           if (object.structure!.shownDisabled) {
             final grey = _solidNoAa(
               _dimFor(object.oid, const Color(0xFF999999)),
@@ -1632,12 +1632,12 @@ class BdDiagramPainter extends CustomPainter {
               black,
             );
           }
-        case LwStructureKind.structureOther ||
-            LwStructureKind.structureStackedSequence ||
-            LwStructureKind.structureEvent ||
-            LwStructureKind.structureTimedLoop ||
-            LwStructureKind.structureInPlace ||
-            LwStructureKind.structureMathScript ||
+        case LwStructureKind.other ||
+            LwStructureKind.stackedSequence ||
+            LwStructureKind.event ||
+            LwStructureKind.timedLoop ||
+            LwStructureKind.inPlace ||
+            LwStructureKind.mathScript ||
             null:
           final frame =
               structColor ??

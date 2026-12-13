@@ -290,26 +290,26 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
 
   String _extra(_TypeSpan type) {
     final types = widget.document.types;
-    return switch (LwTypeShape.of(types.shape(type.row))) {
-      LwTypeShape.typeEnum => '${types.textsCount(type.row)} items',
-      LwTypeShape.typeCluster => '${types.wordsCount(type.row)} members',
-      LwTypeShape.typeEmpty ||
-      LwTypeShape.typeNumeric ||
-      LwTypeShape.typeString ||
-      LwTypeShape.typeArray ||
-      LwTypeShape.typeFunction ||
-      LwTypeShape.typeMeasure ||
-      LwTypeShape.typeRefnum ||
-      LwTypeShape.typePointer ||
-      LwTypeShape.typeTypedef ||
-      LwTypeShape.typePoly ||
-      LwTypeShape.typeTag ||
-      LwTypeShape.typeOther ||
-      LwTypeShape.typeBlock ||
-      LwTypeShape.typeBlockOf ||
-      LwTypeShape.typeHolder ||
-      LwTypeShape.typeMap ||
-      LwTypeShape.typeUnit => '',
+    return switch (LwTypeShape.values[types.shape(type.row)]) {
+      LwTypeShape.enum$ => '${types.textsCount(type.row)} items',
+      LwTypeShape.cluster => '${types.wordsCount(type.row)} members',
+      LwTypeShape.empty ||
+      LwTypeShape.numeric ||
+      LwTypeShape.string ||
+      LwTypeShape.array ||
+      LwTypeShape.function ||
+      LwTypeShape.measure ||
+      LwTypeShape.refnum ||
+      LwTypeShape.pointer ||
+      LwTypeShape.typedef ||
+      LwTypeShape.poly ||
+      LwTypeShape.tag ||
+      LwTypeShape.other ||
+      LwTypeShape.block ||
+      LwTypeShape.blockOf ||
+      LwTypeShape.holder ||
+      LwTypeShape.map ||
+      LwTypeShape.unit => '',
     };
   }
 

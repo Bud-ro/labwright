@@ -122,6 +122,8 @@ String _plural(String snake) {
   return '${snake}s';
 }
 
+String _escaped(String name) => _reserved.contains(name) || _enumMembers.contains(name) ? '$name\$' : name;
+
 List<String> _valueNames(List<String> names) {
   var prefix = names.first.split('_');
   for (final name in names.skip(1)) {
@@ -133,11 +135,10 @@ List<String> _valueNames(List<String> names) {
     prefix = prefix.sublist(0, k);
   }
   if (names.length > 1 && prefix.isNotEmpty) {
-    final stripped = [for (final n in names) _camel(n.split('_').skip(prefix.length).join('_'))];
-    final usable = stripped.every(
-      (n) => !_reserved.contains(n) && !_enumMembers.contains(n) && !n.startsWith(RegExp('[0-9]')),
-    );
-    if (usable) return stripped;
+    final stripped = [
+      for (final n in names) _escaped(_camel(n.split('_').skip(prefix.length).join('_'))),
+    ];
+    if (stripped.every((n) => !n.startsWith(RegExp('[0-9]')))) return stripped;
   }
   final whole = [for (final n in names) _camel(n)];
   for (final n in whole) {
@@ -345,7 +346,7 @@ void _writeEnum(StringBuffer out, _Enum e) {
       ..writeln('    _ => null,')
       ..writeln('  };');
   } else {
-    out.writeln('  static ${e.dart} of(int value) => values[value];');
+    out.writeln('  static ${e.dart}? of(int value) => value >= 0 && value < values.length ? values[value] : null;');
   }
   out
     ..writeln('}')
@@ -619,7 +620,9 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
           handle.writeln(
             e.isFlag
                 ? '  ${e.dart} get ${f.dart} => ${e.dart}($at);'
-                : '  ${e.dart}${e.isOpen ? '?' : ''} get ${f.dart} => ${e.dart}.of($at${f.type.startsWith('i') ? ' & ${_bitsMask(f)}' : ''});',
+                : e.isOpen
+                ? '  ${e.dart}? get ${f.dart} => ${e.dart}.of($at${f.type.startsWith('i') ? ' & ${_bitsMask(f)}' : ''});'
+                : '  ${e.dart} get ${f.dart} => ${e.dart}.values[$at${f.type.startsWith('i') ? ' & ${_bitsMask(f)}' : ''}];',
           );
         } else if (f.selector != null && f.cases.isNotEmpty && f.cases.every((c) => c.type == 'code')) {
           final sel = t.fields.firstWhere((h) => h.name == f.selector);
