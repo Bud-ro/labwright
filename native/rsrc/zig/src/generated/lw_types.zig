@@ -1102,7 +1102,7 @@ pub const DrawPart = enum(u32) {
     backing = 1,
     /// a label's or caption's text. A diagram label with no text of its own under a constant (an ancestor with a row of LW_T_CONSTANT) shows the nearest such constant's value
     text = 2,
-    /// the arrow from a label to what it is attached to
+    /// the arrow from a label to what it is attached to, the only row that draws the attachment arrow object (diagram class 0x177)
     arrow = 3,
     /// the strip of a case selector, without its text
     strip = 4,

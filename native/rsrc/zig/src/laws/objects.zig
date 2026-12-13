@@ -312,7 +312,7 @@ pub const laws = [_]law.Law{
         .{ .key = "role_terminal", .count = 356884 },
         .{ .key = "role_terminal_cluster", .count = 143359 },
         .{ .key = "role_wire", .count = 69571 },
-        .{ .key = "role_decoration", .count = 197349 },
+        .{ .key = "role_decoration", .count = 201076 },
         .{ .key = "role_pane", .count = 1 },
         .{ .key = "role_container", .count = 296 },
         .{ .key = "role_part", .count = 670956 },

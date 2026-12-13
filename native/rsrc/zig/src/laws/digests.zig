@@ -64,7 +64,7 @@ pub const pins = [_]Pin{
     .{ .table = "case_range", .rows = 41797, .hash = 0xf081bd7a2c2f84a8 },
     .{ .table = "constant", .rows = 465764, .hash = 0xadbbaed667dd4194 },
     .{ .table = "control", .rows = 51506, .hash = 0xb559f749a8a41d26 },
-    .{ .table = "draw", .rows = 1147598, .hash = 0x9cfa95752919fbc5 },
+    .{ .table = "draw", .rows = 1143871, .hash = 0x17faf3b85c036d36 },
     .{ .table = "derived_word", .rows = 8813, .hash = 0x327b901e9128ca92 },
     .{ .table = "derived_text", .rows = 586312, .hash = 0x97c0b86f2e06c37f },
     .{ .table = "link_name", .rows = 107371, .hash = 0xa51fc9cbf14d4742 },
@@ -88,5 +88,5 @@ pub const pins = [_]Pin{
     .{ .table = "primitive", .rows = 257, .hash = 0x6b4e0bc578b53693 },
     .{ .table = "primitive_terminal", .rows = 1717, .hash = 0xe83bf5affc56f502 },
     .{ .table = "rule", .rows = 27, .hash = 0x437d9892c319c588 },
-    .{ .table = "enum", .rows = 573, .hash = 0x7cbde1a3daa6c0dc },
+    .{ .table = "enum", .rows = 573, .hash = 0x197f8c7b6a47070a },
 };

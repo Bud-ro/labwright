@@ -1773,7 +1773,10 @@ typedef struct lw_object {
                              decoded. Nothing under a member that lies outside its diagram pane has an
                              lw_draw row. In files saved
                              before LabVIEW 8.6, a diagram structure's children share its space: its bounds
-                             are not added to theirs. Document bounds (opcode 0x5f) are not applied */
+                             are not added to theirs. An attachment arrow (diagram class 0x177) records bounds
+                             relative to the top left of the label whose attachment reference (0x28a) names
+                             it, which these do not apply; it has no lw_draw row of its own, the label's
+                             LW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied */
   uint16_t has_bounds;
   uint16_t depth;         /* how many objects enclose it */
   uint8_t carries;        /* key of LW_T_TYPE_CODE: the kind of data it holds or shows, when carries_basis is
@@ -2367,7 +2370,8 @@ typedef enum lw_draw_part : uint32_t {
   LW_PART_TEXT,             /* a label's or caption's text. A diagram label with no text of its own under a
                                constant (an ancestor with a row of LW_T_CONSTANT) shows the nearest such
                                constant's value */
-  LW_PART_ARROW,            /* the arrow from a label to what it is attached to */
+  LW_PART_ARROW,            /* the arrow from a label to what it is attached to, the only row that draws the
+                               attachment arrow object (diagram class 0x177) */
   LW_PART_STRIP             /* the strip of a case selector, without its text */
 } lw_draw_part;
 

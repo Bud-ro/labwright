@@ -578,7 +578,6 @@ void main() {
       'PNG CRC32.png': 0.60,
       'crc32_lookup_table.png': 0.56,
       'Excel_Read_XLSX.png': 0.60,
-      'decorations_only.png': 0.60,
       'Excel_Cell_to_RowCol.png': 0.58,
       'ReverseBitsVim.png': 0.58,
     };

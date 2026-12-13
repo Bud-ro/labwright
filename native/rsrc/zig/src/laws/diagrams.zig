@@ -150,6 +150,50 @@ fn terminalTypingName(v: u64) []const u8 {
     return @tagName(@as(TerminalTyping, @fromBackingInt(v)));
 }
 
+const attachment_ref = 0x28a;
+const attached_object_ref = 0x289;
+const attachment_arrow_class = 0x177;
+const bounds_opcode = 0x2d;
+const rect_bytes = 8;
+
+fn storedBounds(ctx: *Ctx, records: law.Rows(.record), o: law.types.Object) ?[4]i32 {
+    var it = law.ownRecords(records, o);
+    while (it.next()) |k| {
+        const r = records[k];
+        if (r.shape != .bytes or !r.form.opcode or @as(u8, @truncate(r.id)) != bounds_opcode or r.extent != rect_bytes) continue;
+        const b = ctx.bytes(.{ .at = r.value, .len = r.extent });
+        if (b.len != rect_bytes) return null;
+        var v: [4]i32 = undefined;
+        for (&v, 0..) |*x, i| x.* = std.mem.readInt(i16, b[i * 2 ..][0..2], .big);
+        return v;
+    }
+    return null;
+}
+
+fn touches(a: [4]i32, o: law.types.Object) bool {
+    return a[0] <= o.right and o.left <= a[2] and a[1] <= o.bottom and o.top <= a[3];
+}
+
+fn attachmentArrowsFromLabels(ctx: *Ctx) void {
+    const objects = ctx.rows(.object);
+    const records = ctx.heapRecords();
+    const refs = ctx.rows(.reference);
+    for (refs) |r| {
+        if (r.kind != attachment_ref or r.owner == .none or r.target == .none) continue;
+        const label = r.owner.at(objects);
+        const arrow = r.target.at(objects);
+        if (label.heap != .diagram or arrow.class_code != attachment_arrow_class or !label.has_bounds.set) continue;
+        const target = for (refs) |x| {
+            if (x.kind == attached_object_ref and x.owner == r.target) break x.target;
+        } else continue;
+        if (target == .none or !target.at(objects).has_bounds.set) continue;
+        const stored = storedBounds(ctx, records, arrow) orelse continue;
+        const at: [4]i32 = .{ label.left + stored[1], label.top + stored[0], label.left + stored[3], label.top + stored[2] };
+        if (!touches(at, label) or !touches(at, target.at(objects))) ctx.fail(.object, r.target, "at {d},{d},{d},{d} from its label {d} touches not both it and {d}", .{ at[0], at[1], at[2], at[3], r.owner, target });
+        ctx.count(1, 1);
+    }
+}
+
 fn structureFramesOwned(ctx: *Ctx) void {
     const f = ctx.rows(.frame);
     var owned: usize = 0;
@@ -845,6 +889,9 @@ pub const laws = [_]law.Law{
         .{ .key = "own_differs", .count = 31527 },
         .{ .key = "part_agrees", .count = 617062 },
         .{ .key = "part_differs", .count = 62415 },
+    } },
+    .{ .name = "attachment_arrows_from_labels", .statement = "an attachment arrow (diagram class 0x177) that a diagram label's attachment reference (0x28a) names and that names a bounded object (0x289) lies, at the bounds it records added to the label's top left, where it touches the label and that object; the arrows so linked equal the pinned count", .needs = &.{ .object, .record, .heap, .reference }, .check = attachmentArrowsFromLabels, .pins = &.{
+        .{ .key = "1", .count = 1601 },
     } },
     .{ .name = "structure_frames_owned", .statement = "the frames are the structures' runs, each naming its structure and place, then the top frames; a structure shows and defaults to frames of its own", .needs = &.{ .structure, .frame }, .check = structureFramesOwned },
     .{ .name = "top_frames_are_diagrams", .statement = "every diagram root has one top frame, a frame object whose parent is that root", .needs = &.{ .frame, .object }, .check = topFramesAreDiagrams },

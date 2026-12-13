@@ -1452,7 +1452,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_draw_part, LW_PART_WHOLE, "everything of the object not drawn by another row of it")
     VALUE(lw_draw_part, LW_PART_BACKING, "the filled box behind a label's text")
     VALUE(lw_draw_part, LW_PART_TEXT, "a label's or caption's text. A diagram label with no text of its own under a constant (an ancestor with a row of LW_T_CONSTANT) shows the nearest such constant's value")
-    VALUE(lw_draw_part, LW_PART_ARROW, "the arrow from a label to what it is attached to")
+    VALUE(lw_draw_part, LW_PART_ARROW, "the arrow from a label to what it is attached to, the only row that draws the attachment arrow object (diagram class 0x177)")
     VALUE(lw_draw_part, LW_PART_STRIP, "the strip of a case selector, without its text")
     BIT(lw_object_flags, LW_OBJECT_INDICATOR, "a control that shows a value and does not take one; on the part that draws a terminal, observed set where the terminal gives its wire's value")
     BIT(lw_object_flags, LW_OBJECT_LABEL_HIDDEN, "")

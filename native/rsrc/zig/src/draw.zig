@@ -37,7 +37,6 @@ const overlap_parts = 5;
 const far_away = 1 << 30;
 const ancestor_limit = 64;
 const cluster_limit = 8;
-const structure_limit = 16;
 const terminal_limit = 8;
 const shell_width = 40;
 const shell_height = 24;
@@ -338,16 +337,6 @@ fn escapesStructure(c: *const Ctx, r: u32) bool {
     return false;
 }
 
-fn nestedInStructure(c: *const Ctx, r: u32) bool {
-    var p = c.parent(r);
-    var depth: u32 = 0;
-    while (p != none and depth < structure_limit) : (depth += 1) {
-        if (role(c, p) == .structure and c.parent(p) != none) return true;
-        p = c.parent(p);
-    }
-    return false;
-}
-
 fn drawable(s: *const State, r: u32) bool {
     const c = s.c;
     const b = c.bounds(r) orelse return false;
@@ -355,7 +344,7 @@ fn drawable(s: *const State, r: u32) bool {
     if (role(c, r) != .wire and !b.positive()) return false;
     if (b.width() >= max_extent or b.height() >= max_extent) return false;
     if (s.hidden[r] or c.code(r) == class.wire) return false;
-    if (c.code(r) == class.attachment_arrow and (b.left < 0 or b.top < 0 or nestedInStructure(c, r))) return false;
+    if (c.code(r) == class.attachment_arrow) return false;
     if (escapesConstant(c, r) or escapesStructure(c, r)) return false;
     if (isTextLabelClass(c.code(r)) and b.left == 0 and b.bottom == 0) return false;
     return !scaffolding(c, r);
