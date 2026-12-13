@@ -94,14 +94,14 @@ fn build() error{OutOfMemory}!Built {
     return .{ .values = out, .bytes = bytes };
 }
 
-fn once() ?Built {
+fn once() error{OutOfMemory}!Built {
     while (true) {
         const s = state.load(.acquire);
         if (s == done) return built;
         if (s == idle and state.cmpxchgStrong(idle, busy, .acquire, .monotonic) == null) {
-            built = build() catch {
+            built = build() catch |e| {
                 state.store(idle, .release);
-                return null;
+                return e;
             };
             state.store(done, .release);
             return built;
@@ -110,10 +110,10 @@ fn once() ?Built {
     }
 }
 
-pub fn values() ?[]const EnumValue {
-    return if (once()) |b| b.values else null;
+pub fn values() error{OutOfMemory}![]const EnumValue {
+    return (try once()).values;
 }
 
-pub fn catalogueBytes() ?[]const u8 {
-    return if (once()) |b| b.bytes else null;
+pub fn catalogueBytes() error{OutOfMemory}![]const u8 {
+    return (try once()).bytes;
 }

@@ -7,6 +7,7 @@ const Span = rows.Span;
 const Refs = std.atomic.Value(u32);
 
 pub const gpa = std.heap.c_allocator;
+pub const DeriveError = error{ OutOfMemory, TooLarge };
 pub const row_align = 4;
 
 comptime {
@@ -102,13 +103,16 @@ pub const Once = struct {
     const busy = 1;
     const done = 2;
 
-    pub fn run(o: *Once, doc: *Doc, comptime f: fn (*Doc) error{ OutOfMemory, TooLarge }!void) void {
+    pub fn run(o: *Once, doc: *Doc, comptime f: fn (*Doc) DeriveError!void) DeriveError!void {
         while (true) {
             const s = o.state.load(.acquire);
             if (s == done) return;
             if (s == idle and o.state.cmpxchgStrong(idle, busy, .acquire, .monotonic) == null) {
-                const ok = if (f(doc)) |_| true else |_| false;
-                o.state.store(if (ok) done else idle, .release);
+                f(doc) catch |e| {
+                    o.state.store(idle, .release);
+                    return e;
+                };
+                o.state.store(done, .release);
                 return;
             }
             std.atomic.spinLoopHint();

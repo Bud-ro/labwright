@@ -177,12 +177,13 @@ fn unreadPayloads(doc: *const Doc, heap: u32) u64 {
     return sum;
 }
 
-pub fn coverage(doc: *const Doc, lengths: []const u32, comptime inner: fn (*const Doc, u32) u64) error{OutOfMemory}![]rows.Coverage {
+pub fn coverage(doc: *const Doc, lengths: []const u32, comptime inner: fn (*const Doc, u32) doc_file.DeriveError!u64) doc_file.DeriveError![]rows.Coverage {
     const sections = doc.get(.section);
     const reach = reachesUndecoded();
     const out = try gpa.alloc(rows.Coverage, sections.len);
+    errdefer gpa.free(out);
     for (sections, out, lengths, 0..) |s, *o, len, r| {
-        const stored = if (s.body_table == Table.file.id()) inner(doc, @intCast(r)) else storedSum(doc, &reach, s.body_table, s.body, 0);
+        const stored = if (s.body_table == Table.file.id()) try inner(doc, @intCast(r)) else storedSum(doc, &reach, s.body_table, s.body, 0);
         const records = if (s.body_table == Table.heap.id()) unreadPayloads(doc, s.body) else 0;
         o.* = .{ .section = @intCast(r), .bytes = len, .undecoded = @intCast(@min(stored + records, len)) };
     }

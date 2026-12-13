@@ -1,0 +1,274 @@
+const std = @import("std");
+const rows = @import("rows.zig");
+const rules = @import("rules.zig");
+const catalogue = @import("catalogue.zig");
+const heap_catalogue = @import("heap_catalogue.zig");
+const doc_file = @import("doc.zig");
+const graph = @import("graph.zig");
+const emit = @import("emit.zig");
+const derived = @import("derived.zig");
+const diagram = @import("diagram.zig");
+const primitives = @import("primitives.zig");
+const enums = @import("enums.zig");
+const summary = @import("summary.zig");
+const utf8 = @import("utf8.zig");
+const encoding = @import("encoding.zig");
+const type_view = @import("type_view.zig");
+const gpa = doc_file.gpa;
+const Doc = doc_file.Doc;
+const Once = doc_file.Once;
+const Table = rows.Table;
+
+pub const Error = doc_file.DeriveError;
+
+pub const Raw = struct { ptr: ?*const anyopaque, count: u32 };
+
+fn computeObjects(d: *Doc) Error!void {
+    const result = try derived.compute(d);
+    const objects = doc_file.Block.fromSlice(rows.Object, result.objects) catch |e| {
+        gpa.free(result.references);
+        return e;
+    };
+    const references = doc_file.Block.fromSlice(rows.Reference, result.references) catch |e| {
+        objects.release();
+        return e;
+    };
+    d.tables[Table.object.id()] = objects;
+    d.tables[Table.reference.id()] = references;
+}
+
+fn store(d: *Doc, group: anytype) void {
+    const G = @TypeOf(group.*);
+    for (G.tables, &group.blocks) |t, *b| {
+        d.tables[t.id()] = b.*;
+        b.* = null;
+    }
+}
+
+fn offer(d: *Doc, once: *Once, group: anytype) void {
+    if (!once.claim()) return;
+    store(d, group);
+    once.finish();
+}
+
+fn stored(comptime build: anytype) fn (*Doc) Error!void {
+    return struct {
+        fn run(d: *Doc) Error!void {
+            var group = try build(d);
+            store(d, &group);
+        }
+    }.run;
+}
+
+const computeLinks = stored(diagram.links);
+const computeTypeViews = stored(type_view.build);
+const computeSummary = stored(diagram.summaryOf);
+const ctx_released = std.math.maxInt(u32);
+
+fn buildCtx(d: *Doc) Error!void {
+    d.ctx = try graph.create(d);
+}
+
+const CtxUser = enum { texts, structures, constants, graph, other };
+
+const Shared = struct {
+    ctx: *graph.Ctx,
+    own: bool,
+
+    fn acquire(d: *Doc) Error!Shared {
+        while (true) {
+            const n = d.ctx_users.load(.acquire);
+            if (n == ctx_released) return .{ .ctx = try graph.create(d), .own = true };
+            if (d.ctx_users.cmpxchgWeak(n, n + 1, .acq_rel, .monotonic) == null) break;
+        }
+        d.ctx_once.run(d, buildCtx) catch |e| {
+            _ = d.ctx_users.fetchSub(1, .acq_rel);
+            return e;
+        };
+        return .{ .ctx = d.ctx.?, .own = false };
+    }
+
+    fn release(s: Shared, d: *Doc, user: CtxUser) void {
+        if (s.own) return graph.destroy(s.ctx);
+        if (d.ctx_users.fetchSub(1, .acq_rel) != 1) return;
+        const onces = [_]struct { CtxUser, *const Once }{ .{ .texts, &d.texts_once }, .{ .structures, &d.structures_once }, .{ .constants, &d.constants_once }, .{ .graph, &d.graph_once } };
+        for (onces) |o| if (o[0] != user and !o[1].isDone()) return;
+        if (d.ctx_users.cmpxchgStrong(0, ctx_released, .acq_rel, .monotonic) != null) return;
+        if (d.ctx) |c| graph.destroy(c);
+        d.ctx = null;
+    }
+};
+
+fn sharedGroup(comptime build: anytype, comptime user: CtxUser) fn (*Doc) Error!void {
+    return struct {
+        fn run(d: *Doc) Error!void {
+            const s = try Shared.acquire(d);
+            defer s.release(d, user);
+            var group = try build(s.ctx);
+            store(d, &group);
+        }
+    }.run;
+}
+
+const computeTexts = sharedGroup(diagram.textsOf, .texts);
+const computeStructures = sharedGroup(diagram.structuresOf, .structures);
+
+fn computeGroups(d: *Doc, reach: diagram.Reach, user: CtxUser) Error!diagram.Result {
+    const s = try Shared.acquire(d);
+    defer s.release(d, user);
+    var result = try diagram.compute(s.ctx, reach);
+    errdefer result.release();
+    offer(d, &d.links_once, &result.links);
+    offer(d, &d.summary_once, &result.summary);
+    offer(d, &d.texts_once, &result.texts);
+    offer(d, &d.structures_once, &result.structures);
+    if (user != .constants) offer(d, &d.constants_once, &result.constants);
+    try d.links_once.run(d, computeLinks);
+    try d.summary_once.run(d, computeSummary);
+    try d.texts_once.run(d, computeTexts);
+    try d.structures_once.run(d, computeStructures);
+    if (user != .constants) try d.constants_once.run(d, computeConstants);
+    return result;
+}
+
+fn computeConstants(d: *Doc) Error!void {
+    var result = try computeGroups(d, .texts, .constants);
+    defer result.release();
+    store(d, &result.constants);
+}
+
+fn computeGraph(d: *Doc) Error!void {
+    var result = try computeGroups(d, .all, .graph);
+    defer result.release();
+    store(d, &result.graph);
+}
+
+fn computeUtf8(d: *Doc) Error!void {
+    var tables = d.tables;
+    var result: diagram.Result = .{};
+    defer result.release();
+    if (!d.graph_once.isDone()) {
+        result = try computeGroups(d, .texts, .other);
+        tables = d.tables;
+        for (diagram.Graph.tables, result.graph.blocks) |t, b| {
+            if (tables[t.id()] == null) tables[t.id()] = b;
+        }
+    }
+    const s = d.get(.summary);
+    const e: encoding.Encoding = if (s.len == 0) .windows_1252 else @fromBackingInt(s[0].text_encoding);
+    const built = try utf8.build(d, &tables, e);
+    const block = doc_file.Block.fromSlice(rows.Utf8Text, built.rows) catch |err| {
+        if (built.pool) |p| gpa.free(p);
+        return err;
+    };
+    if (built.pool) |p| {
+        const pool = doc_file.Pool.create(p) catch |err| {
+            block.release();
+            return err;
+        };
+        @atomicStore(?*doc_file.Pool, &d.text_pool, pool, .release);
+    }
+    d.tables[Table.utf8_text.id()] = block;
+}
+
+const primitive_terminals = blk: {
+    @setEvalBranchQuota(1_000_000);
+    var out: [primitives.offsets.len]rows.PrimitiveTerminal = undefined;
+    for (primitives.offsets, &out) |o, *t| {
+        const by_class = o.key < 0;
+        t.* = .{ .id = @intCast(if (by_class) -o.key else o.key), .terminal = o.terminal, .by_class = @intFromBool(by_class), .size = .{ o.width, o.height }, .offset = .{ o.dx, o.dy } };
+    }
+    break :blk out;
+};
+
+fn computeExtents(d: *Doc) Error!void {
+    const list = try emit.extents(d);
+    d.tables[Table.extent.id()] = try doc_file.Block.fromSlice(rows.Extent, list);
+}
+
+fn innerCoverage(doc: *const Doc, section: u32) Error!u64 {
+    const s = doc.get(.section)[section];
+    const inner = doc.inner(s.body) orelse return 0;
+    try ensure(inner, .coverage);
+    var sum: u64 = 0;
+    for (inner.get(.coverage)) |c| sum += c.undecoded;
+    return sum;
+}
+
+fn computeCoverage(d: *Doc) Error!void {
+    const lengths = try emit.bodyLengths(d);
+    defer gpa.free(lengths);
+    d.tables[Table.coverage.id()] = try doc_file.Block.fromSlice(rows.Coverage, try summary.coverage(d, lengths, innerCoverage));
+}
+
+fn mut(doc: *const Doc) *Doc {
+    return @constCast(doc);
+}
+
+pub fn ensure(doc: *const Doc, t: Table) Error!void {
+    const d = mut(doc);
+    switch (t) {
+        .object, .reference => try d.objects_once.run(d, computeObjects),
+        .extent => try d.extents_once.run(d, computeExtents),
+        .coverage => try d.coverage_once.run(d, computeCoverage),
+        .link_name, .link_path => try d.links_once.run(d, computeLinks),
+        .type_view, .type_member => try d.type_view_once.run(d, computeTypeViews),
+        .summary => {
+            try d.objects_once.run(d, computeObjects);
+            try d.summary_once.run(d, computeSummary);
+        },
+        .object_text, .label, .text_run => {
+            try d.objects_once.run(d, computeObjects);
+            try d.texts_once.run(d, computeTexts);
+        },
+        .structure, .frame, .case_range => {
+            try d.objects_once.run(d, computeObjects);
+            try d.structures_once.run(d, computeStructures);
+        },
+        .constant, .derived_word => {
+            try d.objects_once.run(d, computeObjects);
+            try d.constants_once.run(d, computeConstants);
+        },
+        .node, .terminal, .wire, .wire_end, .wire_segment, .control, .draw, .derived_text, .pane_slot => {
+            try d.objects_once.run(d, computeObjects);
+            try d.graph_once.run(d, computeGraph);
+        },
+        .utf8_text => {
+            try d.objects_once.run(d, computeObjects);
+            try d.utf8_once.run(d, computeUtf8);
+        },
+        else => {},
+    }
+}
+
+fn raw(items: anytype) Raw {
+    return .{ .ptr = if (items.len == 0) null else items.ptr, .count = @intCast(items.len) };
+}
+
+pub fn catalogueRows(t: Table) error{OutOfMemory}!Raw {
+    return switch (t) {
+        .rule => raw(&rules.catalogue),
+        .tag => raw(&catalogue.tags),
+        .type_code => raw(&catalogue.type_codes),
+        .link_kind => raw(&catalogue.link_kinds),
+        .refnum_kind => raw(&catalogue.refnum_kinds),
+        .measure_flavour => raw(&catalogue.measure_flavours),
+        .class => raw(&heap_catalogue.classes),
+        .attribute => raw(&heap_catalogue.attributes),
+        .primitive => raw(&primitives.primitives),
+        .primitive_terminal => raw(&primitive_terminals),
+        .@"enum" => raw(try enums.values()),
+        else => .{ .ptr = null, .count = 0 },
+    };
+}
+
+pub fn isCatalogue(t: Table) bool {
+    return @backingInt(t) >= @backingInt(Table.tag);
+}
+
+pub fn table(doc: *const Doc, t: Table) Error!Raw {
+    if (isCatalogue(t)) return catalogueRows(t);
+    try ensure(doc, t);
+    const block = doc.tables[t.id()] orelse return .{ .ptr = null, .count = 0 };
+    return .{ .ptr = if (block.count == 0) null else block.bytes.ptr, .count = block.count };
+}
