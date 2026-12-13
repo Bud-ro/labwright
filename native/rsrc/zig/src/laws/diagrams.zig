@@ -237,18 +237,6 @@ fn calleeKind(class: u32, kind: u32) bool {
     };
 }
 
-fn bearsName(ctx: *Ctx, link: law.types.Link, name: []const u8) bool {
-    const texts = ctx.rows(.text);
-    for (link.parts.of(ctx.rows(.link_part))) |p| {
-        switch (p.kind) {
-            .text => if (std.ascii.eqlIgnoreCase(ctx.bytes(p.bytes), name)) return true,
-            .name => if (p.extent != 0 and std.ascii.eqlIgnoreCase(ctx.bytes(texts[p.value + p.extent - 1].text), name)) return true,
-            else => {},
-        }
-    }
-    return false;
-}
-
 fn subViCallsLinkTheirKind(ctx: *Ctx) void {
     const o = ctx.rows(.object);
     const links = ctx.rows(.link);
@@ -262,7 +250,6 @@ fn subViCallsLinkTheirKind(ctx: *Ctx) void {
         ctx.count(link.kind, 1);
         const label = std.mem.trim(u8, ctx.bytes(obj.label), &std.ascii.whitespace);
         if (!calleeKind(obj.class_code, link.kind)) ctx.fail(.node, i, "class {x} calls a link of kind {x}", .{ obj.class_code, link.kind });
-        if (!bearsName(ctx, link, label)) ctx.fail(.node, i, "its link bears no name {s}", .{label});
         if ((obj.class_code == class_static_vi_reference or obj.class_code == class_strict_static_vi_reference) and std.ascii.eqlIgnoreCase(label, own)) ctx.fail(.node, i, "a static reference to its own file names link {d}", .{d.what});
     }
 }
@@ -317,6 +304,53 @@ fn structureKinds(ctx: *Ctx) void {
 
 fn terminalRoles(ctx: *Ctx) void {
     for (ctx.rows(.terminal)) |t| ctx.count(t.role, 1);
+}
+
+const Use = struct { oid: u32, link: u32 };
+
+fn lessUse(_: void, x: Use, y: Use) bool {
+    return x.oid < y.oid;
+}
+
+fn subViLinksByUse(ctx: *Ctx) void {
+    const gpa = ctx.worker.gpa;
+    const sections = ctx.rows(.section);
+    const links = ctx.rows(.link);
+    const parts = ctx.rows(.link_part);
+    const words = ctx.rows(.word);
+    const objects = ctx.rows(.object);
+    var uses: std.ArrayList(Use) = .empty;
+    defer uses.deinit(gpa);
+    for (ctx.rows(.link_list)) |l| {
+        if (l.section.at(sections).tag != law.fourcc("LIbd")) continue;
+        for (0..l.links.count) |k| {
+            const row: u32 = @backingInt(l.links.nth(k));
+            for (links[row].parts.of(parts)) |p| {
+                if (p.kind != .words or (p.slot != .offsets and p.slot != .legacy_offsets and p.slot != .heap_api_offsets)) continue;
+                for (words[p.value..][0..p.extent]) |w| uses.append(gpa, .{ .oid = w.value, .link = row }) catch law.oom();
+            }
+        }
+    }
+    std.mem.sort(Use, uses.items, {}, lessUse);
+    for (ctx.rows(.node), 0..) |n, i| {
+        if (n.kind != .sub_vi) continue;
+        if (n.what == law.none) {
+            ctx.count(0, 1);
+            continue;
+        }
+        const o = n.object.index().?;
+        var named = false;
+        var used = false;
+        for (objects[o..objects[o].end]) |d| {
+            for (uses.items) |u| {
+                if (u.oid != d.oid) continue;
+                used = true;
+                named = named or u.link == n.what;
+            }
+        }
+        if (used and !named) ctx.fail(.node, i, "link {d} is named by its label while other links list its oids", .{n.what});
+        ctx.count(@as(u32, if (named) 1 else 2), 1);
+    }
 }
 
 fn terminalDirections(ctx: *Ctx) void {
@@ -762,11 +796,11 @@ pub const laws = [_]law.Law{
     .{ .name = "case_frames_reachable", .statement = "every frame of a case structure with selector values has values or is the default", .needs = &.{ .structure, .frame }, .check = caseFramesReachable },
     .{ .name = "case_range_counts_stated", .statement = "the selectNRightType of a case structure counts the selector ranges of its frames", .needs = &.{ .structure, .frame, .object, .record, .attribute }, .check = caseRangeCountsStated },
     .{ .name = "node_kinds_link", .statement = "a structure, constant or panel terminal names the row it stands for, a border node names a terminal on a border or, when no terminal lies on it, none, and a control's diagram terminal names it back", .needs = &.{ .node, .structure, .constant, .control, .terminal }, .check = nodeKindsLink },
-    .{ .name = "sub_vi_calls_link_their_kind", .statement = "a call names a link of the kind its class calls, IUVI or, for a polymorphic VI PUPV, for a strict static reference SVVI, for a class method DyOM, that bears its label as the last part of a name or as a text; no static reference to the file itself names a link; no property node is a call; the calls of each link kind equal the pinned table", .needs = &.{ .node, .object, .link, .link_part, .text, .summary }, .check = subViCallsLinkTheirKind, .key = .fourcc, .pins = &.{
-        .{ .key = "DyOM", .count = 2353 },
-        .{ .key = "IUVI", .count = 33967 },
-        .{ .key = "PUPV", .count = 2195 },
-        .{ .key = "SVVI", .count = 161 },
+    .{ .name = "sub_vi_calls_link_their_kind", .statement = "a call names a link of the kind its class calls, IUVI or, for a polymorphic VI PUPV, for a strict static reference SVVI, for a class method DyOM; no static reference to the file itself names a link; no property node is a call; the calls of each link kind equal the pinned table", .needs = &.{ .node, .object, .link, .summary }, .check = subViCallsLinkTheirKind, .key = .fourcc, .pins = &.{
+        .{ .key = "DyOM", .count = 2592 },
+        .{ .key = "IUVI", .count = 35044 },
+        .{ .key = "PUPV", .count = 2227 },
+        .{ .key = "SVVI", .count = 226 },
     } },
     .{ .name = "leaf_ends_placed", .statement = "an end of a wire of three or more ends is placed when one leaf of its wire that no end is drawn at lies on its terminal box, else its anchor, and on no other unplaced end's", .needs = &.{ .wire, .wire_end, .wire_segment }, .check = leafEndsPlaced },
     .{ .name = "node_kinds", .statement = "the number of nodes of each kind equals the pinned table", .needs = &.{.node}, .check = nodeKinds, .key = .enumeration, .key_enum = "lw_node_kind", .pins = &.{
@@ -791,6 +825,10 @@ pub const laws = [_]law.Law{
         .{ .key = "structure_timed_loop", .count = 6 },
         .{ .key = "structure_in_place", .count = 960 },
         .{ .key = "structure_math_script", .count = 1 },
+    } },
+    .{ .name = "sub_vi_links_by_use", .statement = "a call's link is one whose offsets words (slots offsets, legacy_offsets, heap_api_offsets) list the call's oid or a descendant's (1), or, where no link lists them, one that bears its label (2); the calls with no link (0), and of each way, equal the pinned table", .needs = &.{ .node, .object, .section, .link_list, .link, .link_part, .word }, .check = subViLinksByUse, .pins = &.{
+        .{ .key = "0", .count = 2897 },
+        .{ .key = "1", .count = 40089 },
     } },
     .{ .name = "terminal_directions", .statement = "the number of terminals of each direction equals the pinned table", .needs = &.{.terminal}, .check = terminalDirections, .key = .enumeration, .key_enum = "lw_direction", .pins = &.{
         .{ .key = "direction_unknown", .count = 478160 },

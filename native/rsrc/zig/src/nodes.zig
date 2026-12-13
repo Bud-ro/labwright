@@ -133,9 +133,85 @@ pub fn borderKind(code: u16) ?BorderKind {
     };
 }
 
-pub fn subViMatch(c: *const Ctx, name: []const u8, code: u16) Match {
-    if (!endsWithVi(name)) return .{};
+const Use = struct { oid: u32, link: u32 };
+
+fn lessUse(_: void, a: Use, b: Use) bool {
+    return a.oid < b.oid or (a.oid == b.oid and a.link < b.link);
+}
+
+pub const Uses = struct {
+    items: []Use = &.{},
+
+    pub fn of(c: *const Ctx) error{OutOfMemory}!Uses {
+        const doc = c.doc;
+        const lists = doc.get(.link_list);
+        const links = doc.get(.link);
+        const parts = doc.get(.link_part);
+        const words = doc.get(.word);
+        var out: std.ArrayList(Use) = .empty;
+        errdefer out.deinit(gpa);
+        for (doc.get(.section)) |sec| {
+            if (sec.tag != tags.libd or sec.body_table != Table.link_list.id()) continue;
+            const l = lists[sec.body];
+            for (l.links_first..l.links_first + l.links_count) |k| {
+                const link = links[k];
+                for (parts[link.parts_first..][0..link.parts_count]) |p| {
+                    if (p.kind != @backingInt(links_file.PartKind.words)) continue;
+                    switch (@as(links_file.Slot, @fromBackingInt(p.slot))) {
+                        .offsets, .legacy_offsets, .heap_api_offsets => {},
+                        else => continue,
+                    }
+                    for (words[p.value..][0..p.extent]) |w| try out.append(gpa, .{ .oid = w.value, .link = @intCast(k) });
+                }
+            }
+        }
+        std.mem.sort(Use, out.items, {}, lessUse);
+        return .{ .items = try out.toOwnedSlice(gpa) };
+    }
+
+    pub fn deinit(u: *Uses) void {
+        gpa.free(u.items);
+    }
+
+    fn linksOf(u: Uses, oid: u32) []const Use {
+        const lo = std.sort.lowerBound(Use, u.items, oid, struct {
+            fn order(key: u32, x: Use) std.math.Order {
+                return std.math.order(key, x.oid);
+            }
+        }.order);
+        var hi = lo;
+        while (hi < u.items.len and u.items[hi].oid == oid) hi += 1;
+        return u.items[lo..hi];
+    }
+};
+
+fn usedBy(c: *const Ctx, uses: Uses, r: u32, code: u16) Match {
+    var d = r;
+    while (d < c.objects[r].end) : (d += 1) {
+        const hits = uses.linksOf(c.objects[d].oid);
+        if (hits.len == 0) continue;
+        const links = c.doc.get(.link);
+        for (callees(code)) |callee| {
+            var found: u32 = none;
+            var count: u32 = 0;
+            for (hits, 0..) |h, i| {
+                if (links[h.link].kind != callee.kind or (i > 0 and hits[i - 1].link == h.link)) continue;
+                count += 1;
+                found = h.link;
+            }
+            if (count != 0) return .{ .link = if (count == 1) found else none, .candidates = count };
+        }
+        return .{};
+    }
+    return .{};
+}
+
+pub fn subViMatch(c: *const Ctx, uses: Uses, r: u32, code: u16) Match {
+    const name = c.trimmedLabel(r);
     if (isStaticReference(code) and std.ascii.eqlIgnoreCase(name, ownName(c))) return .{};
+    const used = usedBy(c, uses, r, code);
+    if (used.candidates != 0) return used;
+    if (!endsWithVi(name)) return .{};
     for (callees(code)) |callee| {
         const m = matchIn(c, name, callee);
         if (m.candidates != 0) return m;
@@ -638,6 +714,8 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out, k:
     }
     var b: Builder = .{ .c = c, .x = x, .s = s, .o = &o, .owner = owner, .role_of = role_of, .border_of = border_of, .anchor_of = anchor_of, .right_of = right_of };
     defer b.deinit();
+    var uses = try Uses.of(c);
+    defer uses.deinit();
     for (c.objects, 0..) |obj, ri| {
         const r: u32 = @intCast(ri);
         if (!c.isDiagram(r)) continue;
@@ -686,7 +764,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out, k:
             variant = primitiveVariant(what, obj.flags);
         } else if (isSubViCall(code)) {
             kind = .sub_vi;
-            const m = subViMatch(c, c.trimmedLabel(r), code);
+            const m = subViMatch(c, uses, r, code);
             what = m.link;
             candidates = m.candidates;
         } else if (code == class.xnode) {

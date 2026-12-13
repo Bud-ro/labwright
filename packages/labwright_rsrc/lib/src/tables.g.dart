@@ -992,7 +992,7 @@ enum LwNodeKind {
   /// A built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when it has one form.
   primitive(1),
 
-  /// A call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is the one link of the LIbd section that bears the call's label, which ends in .vi or .vim: a link of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM, by a text part, for a class method call, else of kind IUVI by the last part of its name. A static VI reference labelled with the file's own name names no link.
+  /// A call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of its first descendant one lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. Where no link lists them, the one link of those kinds that bears the call's label, which ends in .vi or .vim. A static VI reference labelled with the file's own name names no link.
   subVi(2),
 
   /// What: row of LW_T_STRUCTURE.
@@ -11332,7 +11332,7 @@ extension type const LwNode._((LwNodeRows, int) _r) {
   int get terminalsCount => _r.$1.terminalsCount(_r.$2);
   LwTerminal terminalsAt(int i) => _r.$1.document!.terminals[terminalsFirst + i];
 
-  /// Sub-VI: how many links of the diagram bear the name the call was matched by.
+  /// Sub-VI: how many links of the kind chosen list the call's oids or, where none does, bear the name the call was matched by; above 1, what is LW_NONE.
   int get candidates => _r.$1.candidates(_r.$2);
 
   /// Foreign call: the symbol called, platform code page.
