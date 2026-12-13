@@ -889,7 +889,7 @@ class _Builder {
       oid: oid,
       name: _typeName(object),
       isIndicator: terminal != null && _isSinkTerminal(terminal),
-      bounds: objects.hasBounds(object) == 0 ? null : (left: objects.left(object), top: objects.top(object)),
+      bounds: !objects.hasBounds(object) ? null : (left: objects.left(object), top: objects.top(object)),
     );
   }
 

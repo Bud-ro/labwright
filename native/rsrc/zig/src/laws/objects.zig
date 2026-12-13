@@ -27,7 +27,7 @@ fn classesOccurFinish(ctx: *Ctx) void {
     if (!law.pinned_run) return;
     for (ctx.rows(.class), 0..) |k, i| {
         if (k.standing == .unnamed) continue;
-        if (!ctx.state.tallies.contains(@as(u64, k.heap) << class_shift | k.code)) ctx.fail(.class, i, "{s} class 0x{x} \"{s}\" occurs in no document", .{ if (k.heap == c.LW_HEAP_DIAGRAM) "diagram" else "panel", k.code, law.catalogueText(k.name) });
+        if (!ctx.state.tallies.contains(law.tallyKey(k.heap.value) << class_shift | k.code)) ctx.fail(.class, i, "{s} class 0x{x} \"{s}\" occurs in no document", .{ @tagName(k.heap.value), k.code, law.catalogueText(k.name) });
     }
     ctx.state.tallies.clearRetainingCapacity();
 }
@@ -36,8 +36,8 @@ fn rolesFollowCatalogue(ctx: *Ctx) void {
     _ = ctx.rows(.class);
     for (ctx.rows(.object), 0..) |o, i| {
         const k = law.classOf(o) orelse continue;
-        if (k.role == c.LW_ROLE_UNKNOWN or law.tallyKey(o.role) == k.role) continue;
-        ctx.fail(.object, i, "a {s} with role {t}, its class's {s}", .{ law.catalogueText(k.key), o.role, law.enumName("lw_class_role", k.role) orelse "?" });
+        if (k.role.value == .unknown or o.role == k.role.value) continue;
+        ctx.fail(.object, i, "a {s} with role {t}, its class's {t}", .{ law.catalogueText(k.key), o.role, k.role.value });
     }
 }
 
@@ -102,7 +102,7 @@ fn objectIdsUnique(ctx: *Ctx) void {
 
 fn objectBoundsSane(ctx: *Ctx) void {
     for (ctx.rows(.object), 0..) |o, i| {
-        if (o.has_bounds == 0) continue;
+        if (!o.has_bounds.set) continue;
         for ([_]i32{ o.left, o.top, o.right, o.bottom }) |b| {
             if (b < -max_coordinate or b > max_coordinate) {
                 ctx.fail(.object, i, "bounds {d} {d} {d} {d}", .{ o.left, o.top, o.right, o.bottom });
@@ -123,7 +123,7 @@ fn objectColorsRgb(ctx: *Ctx) void {
 fn objectColours(ctx: *Ctx) void {
     for (ctx.rows(.object)) |o| {
         for (colours(o), 0..) |colour, k| {
-            if (colour != law.none) ctx.count(law.tallyKey(o.heap) << heap_shift | @as(u64, k) << slot_shift | @intFromBool(o.has_bounds != 0), 1);
+            if (colour != law.none) ctx.count(law.tallyKey(o.heap) << heap_shift | @as(u64, k) << slot_shift | @intFromBool(o.has_bounds.set), 1);
         }
     }
 }
@@ -154,7 +154,7 @@ fn boundedObjectsDrawn(ctx: *Ctx) void {
     @memset(drawn, false);
     for (ctx.rows(.draw)) |d| drawn[@backingInt(d.object)] = true;
     for (o, drawn) |x, seen| {
-        if (x.has_bounds != 0 and !seen) ctx.count(x.role, 1);
+        if (x.has_bounds.set and !seen) ctx.count(x.role, 1);
     }
 }
 
@@ -259,8 +259,8 @@ fn constantObjectsUnbounded(ctx: *Ctx) void {
         const o = k.object.index() orelse continue;
         var bounded: u32 = 0;
         var ch = o + 1;
-        while (ch < objects[o].end) : (ch = objects[ch].end) bounded += objects[ch].has_bounds;
-        if (objects[o].has_bounds != 0 or bounded != 1) ctx.fail(.constant, i, "its object has bounds {d} and {d} bounded children", .{ objects[o].has_bounds, bounded });
+        while (ch < objects[o].end) : (ch = objects[ch].end) bounded += @intFromBool(objects[ch].has_bounds.set);
+        if (objects[o].has_bounds.set or bounded != 1) ctx.fail(.constant, i, "its object has bounds {} and {d} bounded children", .{ objects[o].has_bounds.set, bounded });
     }
 }
 

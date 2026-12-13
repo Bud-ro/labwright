@@ -88,6 +88,17 @@ fn tagName(arena: std.mem.Allocator, prefix: []const u8, name: []const u8) ![]co
     return std.ascii.allocLowerString(arena, name[prefix.len..]);
 }
 
+fn tagNames(arena: std.mem.Allocator, e: Enum) ![]const []const u8 {
+    const prefix = commonPrefix(e);
+    const own = try std.fmt.allocPrint(arena, "{s}_", .{e.c_name[type_prefix.len..]});
+    const tags = try arena.alloc([]const u8, e.values.len);
+    for (tags, e.values) |*t, v| t.* = try tagName(arena, prefix, v.name);
+    const stripped = try arena.alloc([]const u8, tags.len);
+    for (stripped, tags) |*s, t| s.* = if (std.mem.startsWith(u8, t, own) and t.len > own.len and !std.ascii.isDigit(t[own.len])) t[own.len..] else t;
+    for (stripped, 0..) |s, i| for (stripped[0..i]) |before| if (std.mem.eql(u8, s, before)) return tags;
+    return stripped;
+}
+
 fn backing(e: Enum) u16 {
     return @as(u16, e.size) * bits_per_byte;
 }
@@ -98,25 +109,28 @@ fn writeDoc(out: *std.Io.Writer, indent: []const u8, doc: []const u8) !void {
 }
 
 fn writeEnum(g: *Gen, e: Enum) !void {
-    const prefix = commonPrefix(e);
+    const names = try tagNames(g.arena, e);
     const name = try typeName(g.arena, e.c_name);
     const int = if (e.is_signed) "i" else "u";
     if (e.is_flag) {
         try g.out.print("pub const {s} = packed struct({s}{d}) {{\n", .{ name, int, backing(e) });
         var at: u16 = 0;
-        const sorted = try g.arena.dupe(Value, e.values);
-        std.mem.sort(Value, sorted, {}, struct {
-            fn lt(_: void, a: Value, b: Value) bool {
-                return a.value < b.value;
+        const Named = struct { v: Value, tag: []const u8 };
+        const sorted = try g.arena.alloc(Named, e.values.len);
+        for (sorted, e.values, names) |*s, v, t| s.* = .{ .v = v, .tag = t };
+        std.mem.sort(Named, sorted, {}, struct {
+            fn lt(_: void, a: Named, b: Named) bool {
+                return a.v.value < b.v.value;
             }
         }.lt);
-        for (sorted) |v| {
+        for (sorted) |named| {
+            const v = named.v;
             const low: u16 = @ctz(v.value);
             const width: u16 = @popCount(v.value);
             if (low < at) return error.OverlappingBits;
             if (low > at) try g.out.print("    _{d}: u{d} = 0,\n", .{ at, low - at });
             try writeDoc(g.out, "    ", v.doc);
-            const tag = try tagName(g.arena, prefix, v.name);
+            const tag = named.tag;
             if (width == 1) try g.out.print("    {f}: bool = false,\n", .{std.zig.fmtIdP(tag)}) else try g.out.print("    {f}: u{d} = 0,\n", .{ std.zig.fmtIdP(tag), width });
             at = low + width;
         }
@@ -125,9 +139,8 @@ fn writeEnum(g: *Gen, e: Enum) !void {
         return;
     }
     try g.out.print("pub const {s} = enum({s}{d}) {{\n", .{ name, int, backing(e) });
-    for (e.values) |v| {
+    for (e.values, names) |v, tag| {
         try writeDoc(g.out, "    ", v.doc);
-        const tag = try tagName(g.arena, prefix, v.name);
         if (e.is_signed) {
             try g.out.print("    {f} = {d},\n", .{ std.zig.fmtIdP(tag), @as(i32, @bitCast(v.value)) });
         } else try g.out.print("    {f} = {d},\n", .{ std.zig.fmtIdP(tag), v.value });
@@ -136,7 +149,7 @@ fn writeEnum(g: *Gen, e: Enum) !void {
     try g.out.print("}};\n\n", .{});
 }
 
-const Kind = enum { plain, ref, run, coded, table, text, bytes, catalogue };
+const Kind = enum { plain, ref, run, coded, wide, boolean, table, text, bytes, catalogue };
 
 fn kindOf(g: *const Gen, info: *const c.lw_table_info, f: c.lw_field) Kind {
     const catalogue = info.layer == c.LW_CATALOGUE;
@@ -146,10 +159,14 @@ fn kindOf(g: *const Gen, info: *const c.lw_table_info, f: c.lw_field) Kind {
         c.LW_ROWS => return .run,
         else => {},
     }
+    if (f.type == c.LW_BOOL) return .boolean;
     if (f.selector != null) return .plain;
     if (f.type == c.LW_ROW and f.refers != no_table) return .ref;
     if ((f.type == c.LW_TABLE or f.type == c.LW_TABLE_ID) and f.flags & c.LW_FIELD_NULLABLE == 0) return .table;
-    if (f.values) |v| if (g.enumNamed(std.mem.span(v))) |e| if (e.size == f.size) return .coded;
+    if (f.values) |v| if (g.enumNamed(std.mem.span(v))) |e| {
+        if (e.size == f.size) return .coded;
+        if (e.size < f.size and !e.is_flag) return .wide;
+    };
     return .plain;
 }
 
@@ -187,6 +204,8 @@ fn writeRow(g: *Gen, t: u16) !void {
             .ref => try g.out.print("    {f}: {s},\n", .{ name, try refName(g.arena, g.tableName(f.refers)) }),
             .run => try g.out.print("    {f}: refs.Run(Table.{f}, {s}),\n", .{ name, std.zig.fmtIdP(g.tableName(f.refers)), try g.rowName(f.refers) }),
             .coded => try g.out.print("    {f}: {s},\n", .{ name, try typeName(g.arena, std.mem.span(f.values.?)) }),
+            .wide => try g.out.print("    {f}: refs.Wide({s}, {s}),\n", .{ name, plainType(f), try typeName(g.arena, std.mem.span(f.values.?)) }),
+            .boolean => try g.out.print("    {f}: refs.Flag({s}),\n", .{ name, plainType(f) }),
             .table => try g.out.print("    {f}: Table,\n", .{name}),
             .text => try g.out.print("    {f}: refs.TextSpan,\n", .{name}),
             .bytes => try g.out.print("    {f}: refs.BytesSpan,\n", .{name}),
@@ -237,7 +256,10 @@ pub fn main(init: std.process.Init) !void {
     var g: Gen = .{ .arena = arena, .out = out, .enums = try readEnums(arena), .tables = tables };
 
     for (tables) |info| for (info.fields[0..info.field_count]) |f| {
-        if (kindOf(&g, info, f) != .coded) continue;
+        switch (kindOf(&g, info, f)) {
+            .coded, .wide => {},
+            else => continue,
+        }
         const e = g.enumNamed(std.mem.span(f.values.?)).?;
         e.held = true;
         if (f.flags & c.LW_FIELD_OPEN != 0) e.open = true;

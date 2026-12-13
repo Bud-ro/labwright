@@ -207,7 +207,7 @@ Rect rowContentRect(
   var minX = 1 << 30, minY = 1 << 30, maxX = -(1 << 30), maxY = -(1 << 30);
   var any = false;
   for (final o in rows) {
-    if (objects.hasBounds(o) == 0) continue;
+    if (!objects.hasBounds(o)) continue;
     any = true;
     minX = math.min(minX, objects.left(o));
     minY = math.min(minY, objects.top(o));

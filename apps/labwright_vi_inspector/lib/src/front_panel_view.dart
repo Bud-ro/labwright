@@ -127,7 +127,7 @@ class _FrontPanelViewState extends State<FrontPanelView> {
             ListTile(
               dense: true,
               leading: Icon(
-                controls.indicator(c) != 0 ? Icons.output : Icons.input,
+                controls.indicator(c) ? Icons.output : Icons.input,
                 size: 16,
               ),
               title: Text(_controlTitle(c)),
@@ -342,7 +342,7 @@ class FrontPanelPainter extends CustomPainter {
     for (final member in members) {
       canvas.drawRect(_rectOf(member).inflate(1.5), memberPaint);
     }
-    if (selected case final o? when objects.hasBounds(o) != 0) {
+    if (selected case final o? when objects.hasBounds(o)) {
       canvas.drawRect(
         _rectOf(o).inflate(1),
         Paint()
@@ -440,13 +440,13 @@ class _FpDetailsCard extends StatelessWidget {
       subtitle:
           '$cls$conf · ${role.name} · class 0x${objects.classCode(o).toRadixString(16)} · oid ${objects.oid(o)}'
           '${type != lwNone ? ' · ${doc.typeName(type)}' : ''}'
-          '${objects.hasBounds(o) != 0 ? ' · ${objects.right(o) - objects.left(o)}×${objects.bottom(o) - objects.top(o)} @(${objects.left(o)},${objects.top(o)})' : ''}'
+          '${objects.hasBounds(o) ? ' · ${objects.right(o) - objects.left(o)}×${objects.bottom(o) - objects.top(o)} @(${objects.left(o)},${objects.top(o)})' : ''}'
           '${parent != lwNone ? ' · parent ${objects.oid(parent)}' : ''}',
       details: [
         if (c != null) ...[
           detailLine(
             'data object',
-            '${doc.controls.indicator(c) != 0 ? 'indicator' : 'control'}'
+            '${doc.controls.indicator(c) ? 'indicator' : 'control'}'
                 '${doc.controls.paneTerminal(c) == lwNone ? ' · not on the pane' : ' · pane terminal ${doc.controls.paneTerminal(c)}'}',
           ),
           if (doc.controls.itemsCount(c) > 0)

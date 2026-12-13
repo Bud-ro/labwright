@@ -62,6 +62,14 @@ pub fn Run(comptime t: anytype, comptime R: type) type {
     };
 }
 
+pub fn Flag(comptime T: type) type {
+    return packed struct(T) { set: bool, _: @Int(.unsigned, @bitSizeOf(T) - 1) = 0 };
+}
+
+pub fn Wide(comptime T: type, comptime E: type) type {
+    return packed struct(T) { value: E, _: @Int(.unsigned, @bitSizeOf(T) - @bitSizeOf(E)) = 0 };
+}
+
 pub const TextSpan = extern struct { at: u32, len: u32 };
 pub const BytesSpan = extern struct { at: u32, len: u32 };
 pub const CatalogueSpan = extern struct { at: u32, len: u32 };

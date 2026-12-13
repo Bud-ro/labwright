@@ -247,7 +247,8 @@ String fieldValueText(
         LwFieldType.table ||
         LwFieldType.tableId ||
         LwFieldType.code ||
-        LwFieldType.classed:
+        LwFieldType.classed ||
+        LwFieldType.bool:
       return value is int && value > _hexRadix
           ? '$value (0x${value.toRadixString(_hexRadix)})'
           : '$value';

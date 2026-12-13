@@ -363,7 +363,7 @@ fn nodesInsideStructures(ctx: *Ctx) void {
         const f = n.frame.get(frames) orelse continue;
         const s = (f.structure.get(structures) orelse continue).object.at(objects);
         const o = n.object.at(objects);
-        if (o.has_bounds == 0 or s.has_bounds == 0) continue;
+        if (!o.has_bounds.set or !s.has_bounds.set) continue;
         const inside = o.left >= s.left and o.top >= s.top and o.right <= s.right and o.bottom <= s.bottom;
         ctx.count(era + @intFromBool(inside), 1);
     }
@@ -400,7 +400,7 @@ fn typedPathConstants(ctx: *Ctx) void {
     const types = ctx.rows(.type);
     const views = ctx.rows(.type_view);
     for (ctx.rows(.constant), 0..) |k, i| {
-        if (k.by_type == 0 or law.num(k.type) >= views.len) continue;
+        if (!k.by_type.set or law.num(k.type) >= views.len) continue;
         const code = views[law.num(k.type)].resolved.at(types).code;
         const is_path = code == path_code;
         if (k.kind == .path and !is_path) ctx.fail(.constant, i, "a path read by a type of code 0x{x}", .{code});
@@ -462,7 +462,7 @@ fn constantElementsOwned(ctx: *Ctx) void {
         }
         for (x.elements.of(k), 0..) |e, j| {
             if (e.object != .none) ctx.fail(.constant, x.elements.nth(j), "an element of {d} with object {d}", .{ i, e.object });
-            if (e.by_type != 1) ctx.fail(.constant, x.elements.nth(j), "an element of {d} not read by its type", .{i});
+            if (!e.by_type.set) ctx.fail(.constant, x.elements.nth(j), "an element of {d} not read by its type", .{i});
         }
     }
 }
@@ -542,7 +542,7 @@ fn arrayElementsInRaw(ctx: *Ctx) void {
 fn constantRawIsValue(ctx: *Ctx) void {
     const k = ctx.rows(.constant);
     for (k, 0..) |x, i| {
-        if (x.by_type == 0 or x.raw.len == 0 or x.kind == .undecoded or x.object == .none) continue;
+        if (!x.by_type.set or x.raw.len == 0 or x.kind == .undecoded or x.object == .none) continue;
         const n = valueLen(ctx, k, x, 0) orelse {
             ctx.fail(.constant, i, "its parts do not lie end to end in its {d} bytes", .{x.raw.len});
             continue;
@@ -741,7 +741,7 @@ fn constantBodiesBesideLabels(ctx: *Ctx) void {
         if (l.flags.hidden) hidden[law.num(l.object)] = true;
     }
     for (ctx.rows(.draw), 0..) |d, i| {
-        if (d.part != .whole or d.flags.shell_wrap or d.flags.glyph or d.flags.wire_terminal or d.object.at(o).has_bounds == 0 or !underConstant(o, d.object)) continue;
+        if (d.part != .whole or d.flags.shell_wrap or d.flags.glyph or d.flags.wire_terminal or !d.object.at(o).has_bounds.set or !underConstant(o, d.object)) continue;
         const b = bounds(d.object.at(o));
         const l = bounds(o[shownLabel(ctx, o, hidden, d.object) orelse continue]);
         if (l[0] < b[0] or l[1] < b[1] or l[2] > b[2] or l[3] > b[3]) continue;

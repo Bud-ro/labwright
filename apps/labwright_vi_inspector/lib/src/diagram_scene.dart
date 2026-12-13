@@ -504,7 +504,7 @@ final class _SceneBuilder {
       if (LwNodeKind.of(nodes.kind(n)) != LwNodeKind.panelTerminal) continue;
       final c = nodes.what(n);
       if (c == lwNone) continue;
-      indicatorOf[nodes.object(n)] = controls.indicator(c) != 0;
+      indicatorOf[nodes.object(n)] = controls.indicator(c);
     }
     final borderRoleOf = <int, LwTerminalRole>{};
     final terminals = doc.terminals;
@@ -776,7 +776,7 @@ final class _SceneBuilder {
       end: rows.end(o) - root,
       classCode: rows.classCode(o),
       role: LwClassRole.of(rows.role(o)),
-      bounds: rows.hasBounds(o) == 0
+      bounds: !rows.hasBounds(o)
           ? null
           : Rect.fromLTRB(
               rows.left(o).toDouble(),

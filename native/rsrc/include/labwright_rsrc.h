@@ -235,8 +235,9 @@ typedef enum lw_field_type {
                 members x_first and x_count of a row are one field named x */
   LW_CODE,   /* an unsigned integer of lw_field.size bytes whose values are keys of the catalogue table in
                 lw_field.refers, which need not hold them all */
-  LW_CLASSED /* lw_span of bytes the library stores and writes back and whose kind the field's doc states,
+  LW_CLASSED, /* lw_span of bytes the library stores and writes back and whose kind the field's doc states,
                 but which it does not interpret */
+  LW_BOOL    /* an unsigned integer of lw_field.size bytes that holds 0, false, or 1, true */
 } lw_field_type;
 
 /* Bits of lw_field.flags. */

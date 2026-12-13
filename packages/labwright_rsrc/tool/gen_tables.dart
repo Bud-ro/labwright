@@ -405,7 +405,7 @@ String _scalar(_Field f) => switch (f.type) {
   'u8' || 'u16' || 'u32' || 'u64' || 'i16' || 'i32' || 'i64' || 'f32' || 'f64' => f.type,
   'fourcc' || 'row' || 'span' || 'undecoded' || 'classed' || 'text' || 'rows' => 'u32',
   'table' || 'table_id' => 'u16',
-  'code' => 'u${f.size * _bitsPerByte}',
+  'code' || 'bool' => 'u${f.size * _bitsPerByte}',
   _ => throw StateError('no scalar for ${f.type}'),
 };
 
@@ -527,6 +527,14 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
           '  void set${f.upper}(int i, LwSpan value) { ${layout.write(f, 'value.at')}; '
           '${layout.write(f, 'value.len', _scalarSize('u32'))}; }',
         );
+        generic.writeln('      $i => ${f.dart}(i),');
+      case 'bool':
+        claim(f.dart);
+        methods.writeln('  bool ${f.dart}(int i) => ${layout.read(f)} != 0;');
+        handle
+          ..write(doc)
+          ..writeln('  bool get ${f.dart} => $at;');
+        setters.writeln('  void set${f.upper}(int i, bool value) => ${layout.write(f, 'value ? 1 : 0')};');
         generic.writeln('      $i => ${f.dart}(i),');
       case 'table' || 'table_id':
         claim(f.dart);

@@ -20,7 +20,7 @@ fn enumFieldsOf(t: Table, out: []EnumField) usize {
         var fits = true;
         for (law.catalogue(.@"enum")) |v| {
             if (!std.mem.eql(u8, law.catalogueText(v.type), std.mem.span(values))) continue;
-            flag = flag or v.is_flag != 0;
+            flag = flag or v.is_flag.set;
             if (v.value >= enum_limit) fits = false else allowed |= @as(u64, 1) << @intCast(v.value);
         }
         if (flag or !fits or n == out.len) continue;
@@ -464,7 +464,7 @@ pub const laws = [_]law.Law{
         .{ .key = "primitive", .count = 257 },
         .{ .key = "primitive_terminal", .count = 1717 },
         .{ .key = "rule", .count = 27 },
-        .{ .key = "enum", .count = 572 },
+        .{ .key = "enum", .count = 573 },
     } },
     .{ .name = "catalogue_spans_in_pool", .statement = "every text of a catalogue row lies in the catalogue pool", .needs = &.{.@"enum"}, .reads = &all_tables, .finish = catalogueSpansInPool },
     .{ .name = "stored_runs_ascend", .statement = "the runs one field of a stored table owns ascend and do not overlap", .needs = &.{.section}, .reads_layer = .stored, .check = storedRunsAscend },

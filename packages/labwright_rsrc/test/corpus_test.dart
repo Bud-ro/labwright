@@ -35,6 +35,7 @@ Object? describedField(LwTableInfoStruct info, ByteData data, int i, int f) {
     LwFieldType.classed ||
     LwFieldType.text => data.getUint32(at, Endian.host) << _wordBits | data.getUint32(at + _rowsCountAt, Endian.host),
     LwFieldType.rows => (data.getUint32(at, Endian.host), data.getUint32(at + _rowsCountAt, Endian.host)),
+    LwFieldType.bool => unsigned() != 0,
     _ => unsigned(),
   };
 }

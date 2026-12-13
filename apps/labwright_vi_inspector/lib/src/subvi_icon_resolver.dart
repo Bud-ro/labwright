@@ -61,7 +61,7 @@ Map<String, ViIcon> resolveSubViIcons(
         remaining.remove(fileName!.toLowerCase());
         continue;
       }
-      if (paths.any((path) => linkPaths.inViLib(path) != 0)) {
+      if (paths.any(linkPaths.inViLib)) {
         remaining.remove(fileName!.toLowerCase());
         continue;
       }

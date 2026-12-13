@@ -111,7 +111,10 @@ enum LwFieldType {
   code(17),
 
   /// lw_span of bytes the library stores and writes back and whose kind the field's doc states, but which it does not interpret.
-  classed(18);
+  classed(18),
+
+  /// An unsigned integer of lw_field.size bytes that holds 0, false, or 1, true.
+  bool(19);
 
   const LwFieldType(this.value);
   final int value;
@@ -10985,11 +10988,11 @@ final class LwObjectRows extends LwRows {
   int top(int i) => _i32[i * 20 + 7];
   int right(int i) => _i32[i * 20 + 8];
   int bottom(int i) => _i32[i * 20 + 9];
-  int hasBounds(int i) => _u16[i * 40 + 20];
+  bool hasBounds(int i) => _u16[i * 40 + 20] != 0;
   int depth(int i) => _u16[i * 40 + 21];
   int carries(int i) => _u8[i * 80 + 44];
   int carriesBasis(int i) => _u8[i * 80 + 45];
-  int holdsTerminals(int i) => _u16[i * 40 + 23];
+  bool holdsTerminals(int i) => _u16[i * 40 + 23] != 0;
   LwSpan label(int i) => LwSpan(_u32[i * 20 + 12] << _wordBits | _u32[i * 20 + 13]);
   int shortText(int i) => _u32[i * 20 + 14];
   int type(int i) => _u32[i * 20 + 15];
@@ -11081,7 +11084,7 @@ extension type const LwObject._((LwObjectRows, int) _r) {
   int get bottom => _r.$1.bottom(_r.$2);
 
   /// 1 when the bounds are known.
-  int get hasBounds => _r.$1.hasBounds(_r.$2);
+  bool get hasBounds => _r.$1.hasBounds(_r.$2);
 
   /// How many objects enclose it.
   int get depth => _r.$1.depth(_r.$2);
@@ -11093,7 +11096,7 @@ extension type const LwObject._((LwObjectRows, int) _r) {
   LwCarriesBasis get carriesBasis => LwCarriesBasis.of(_r.$1.carriesBasis(_r.$2));
 
   /// 1 when it carries a list of terminals of its own, whatever its role.
-  int get holdsTerminals => _r.$1.holdsTerminals(_r.$2);
+  bool get holdsTerminals => _r.$1.holdsTerminals(_r.$2);
 
   /// Text as the file holds it, in the code page of the machine that saved it: its caption, else, for a node, its label child's; empty when none.
   LwSpan get label => _r.$1.label(_r.$2);
@@ -12225,7 +12228,7 @@ final class LwConstantRows extends LwRows {
   int object(int i) => _u32[i * 26];
   int type(int i) => _u32[i * 26 + 1];
   int kind(int i) => _u8[i * 104 + 8];
-  int byType(int i) => _u8[i * 104 + 9];
+  bool byType(int i) => _u8[i * 104 + 9] != 0;
   int reserved(int i) => _u16[i * 52 + 5];
   int firstShown(int i) => _u32[i * 26 + 3];
   int integer(int i) => _i64[i * 13 + 2];
@@ -12292,7 +12295,7 @@ extension type const LwConstant._((LwConstantRows, int) _r) {
   LwConstantKind get kind => LwConstantKind.of(_r.$1.kind(_r.$2));
 
   /// 1 when read by its type, 0 when the reading is a guess.
-  int get byType => _r.$1.byType(_r.$2);
+  bool get byType => _r.$1.byType(_r.$2);
 
   /// Zero.
   int get reserved => _r.$1.reserved(_r.$2);
@@ -12384,7 +12387,7 @@ final class LwControlRows extends LwRows {
   int display(int i) => _u32[i * 14 + 1];
   int type(int i) => _u32[i * 14 + 2];
   int paneTerminal(int i) => _u32[i * 14 + 3];
-  int indicator(int i) => _u8[i * 56 + 16];
+  bool indicator(int i) => _u8[i * 56 + 16] != 0;
   int range(int i) => _u8[i * 56 + 17];
   int reserved(int i) => _u16[i * 28 + 9];
   int itemsFirst(int i) => _u32[i * 14 + 5];
@@ -12443,7 +12446,7 @@ extension type const LwControl._((LwControlRows, int) _r) {
   int get paneTerminal => _r.$1.paneTerminal(_r.$2);
 
   /// 1 for an indicator.
-  int get indicator => _r.$1.indicator(_r.$2);
+  bool get indicator => _r.$1.indicator(_r.$2);
 
   /// Which of minimum and maximum it has. Values: [LwRange].
   LwRange get range => LwRange(_r.$1.range(_r.$2));
@@ -12720,7 +12723,7 @@ final class LwLinkPathRows extends LwRows {
   int base(int i) => _u32[i * 6 + 2];
   int partsFirst(int i) => _u32[i * 6 + 3];
   int partsCount(int i) => _u32[i * 6 + 4];
-  int inViLib(int i) => _u32[i * 6 + 5];
+  bool inViLib(int i) => _u32[i * 6 + 5] != 0;
   @override
   Object? field(int i, int f) => switch (f) {
     0 => link(i),
@@ -12760,7 +12763,7 @@ extension type const LwLinkPath._((LwLinkPathRows, int) _r) {
   LwDerivedText partsAt(int i) => _r.$1.document!.derivedTexts[partsFirst + i];
 
   /// 1 when it lies under LabVIEW's own library folder.
-  int get inViLib => _r.$1.inViLib(_r.$2);
+  bool get inViLib => _r.$1.inViLib(_r.$2);
 }
 
 /// What each type comes to: resolved, element, members.
@@ -13642,7 +13645,7 @@ final class LwPrimitiveTerminalRows extends LwRows {
   LwPrimitiveTerminal operator [](int i) => LwPrimitiveTerminal._((this, i));
   int id(int i) => _u32[i * 4];
   int terminal(int i) => _u16[i * 8 + 2];
-  int byClass(int i) => _u16[i * 8 + 3];
+  bool byClass(int i) => _u16[i * 8 + 3] != 0;
   int width(int i) => _i16[i * 8 + 4];
   int height(int i) => _i16[i * 8 + 5];
   int dx(int i) => _i16[i * 8 + 6];
@@ -13672,7 +13675,7 @@ extension type const LwPrimitiveTerminal._((LwPrimitiveTerminalRows, int) _r) {
   int get terminal => _r.$1.terminal(_r.$2);
 
   /// 1 when id is a class code.
-  int get byClass => _r.$1.byClass(_r.$2);
+  bool get byClass => _r.$1.byClass(_r.$2);
 
   /// Width of the icon.
   int get width => _r.$1.width(_r.$2);
@@ -13758,7 +13761,7 @@ final class LwEnumRows extends LwRows {
   String name(int i) => _catalogueText(_u32[i * 8 + 2], _u32[i * 8 + 3]);
   String doc(int i) => _catalogueText(_u32[i * 8 + 4], _u32[i * 8 + 5]);
   int value(int i) => _u32[i * 8 + 6];
-  int isFlag(int i) => _u32[i * 8 + 7];
+  bool isFlag(int i) => _u32[i * 8 + 7] != 0;
   @override
   Object? field(int i, int f) => switch (f) {
     0 => type(i),
@@ -13788,5 +13791,5 @@ extension type const LwEnum._((LwEnumRows, int) _r) {
   int get value => _r.$1.value(_r.$2);
 
   /// 1 when the enumeration's values are bits to be combined.
-  int get isFlag => _r.$1.isFlag(_r.$2);
+  bool get isFlag => _r.$1.isFlag(_r.$2);
 }

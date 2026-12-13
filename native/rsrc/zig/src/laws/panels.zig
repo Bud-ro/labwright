@@ -28,7 +28,7 @@ fn controlsDisplayed(ctx: *Ctx) void {
         var child = @backingInt(k.object) + 1;
         while (child < k.object.at(o).end) : (child = o[child].end) {
             const drawn = o[child].role == .control or o[child].role == .container;
-            if (drawn and o[child].has_bounds != 0) break ctx.fail(.control, i, "no display, while its object's child {d} is a bounded control or container", .{child});
+            if (drawn and o[child].has_bounds.set) break ctx.fail(.control, i, "no display, while its object's child {d} is a bounded control or container", .{child});
         }
     }
 }
@@ -99,7 +99,7 @@ fn clusterPaneMembersInside(ctx: *Ctx) void {
     const objects = ctx.rows(.object);
     const records = ctx.heapRecords();
     for (objects, 0..) |p, i| {
-        if (p.heap != .panel or p.class_code != pane_class or p.has_bounds == 0 or p.parent.at(objects).class_code != cluster_class) continue;
+        if (p.heap != .panel or p.class_code != pane_class or !p.has_bounds.set or p.parent.at(objects).class_code != cluster_class) continue;
         var it = law.ownRecords(records, p);
         var list_end: u32 = 0;
         while (it.next()) |k| {
@@ -109,7 +109,7 @@ fn clusterPaneMembersInside(ctx: *Ctx) void {
             const m = for (objects[i + 1 .. p.end], i + 1..) |o, row| {
                 if (o.record.is(k)) break row;
             } else continue;
-            if (objects[m].has_bounds == 0) continue;
+            if (!objects[m].has_bounds.set) continue;
             const b = objects[m];
             const inside = b.left >= p.left and b.top >= p.top and b.right <= p.right and b.bottom <= p.bottom;
             ctx.count(@intFromBool(inside), 1);

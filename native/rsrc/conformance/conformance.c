@@ -1067,6 +1067,7 @@ static void dump_doc(const lw_doc *doc, const char *name) {
             printf("%u", u32);
             break;
           case LW_CODE:
+          case LW_BOOL:
             u32 = 0;
             if (f->size == 1) {
               memcpy(&u8, v, 1);

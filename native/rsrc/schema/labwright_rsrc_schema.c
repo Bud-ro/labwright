@@ -256,11 +256,11 @@ static const lw_case primitive_terminal_id_cases[] = {
   N(lw_object, bounds[1], "top", LW_I32, 0, LW_NO_TABLE, "top edge")                         \
   N(lw_object, bounds[2], "right", LW_I32, 0, LW_NO_TABLE, "right edge")                     \
   N(lw_object, bounds[3], "bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge")                   \
-  F(lw_object, has_bounds, LW_U16, 0, LW_NO_TABLE, "1 when the bounds are known")            \
+  F(lw_object, has_bounds, LW_BOOL, 0, LW_NO_TABLE, "1 when the bounds are known")            \
   F(lw_object, depth, LW_U16, 0, LW_NO_TABLE, "how many objects enclose it")                 \
   X(lw_object, carries, "carries", LW_U8, 0, LW_NO_TABLE, NULL, 0, "carries_basis", CASES(carries_cases), "the kind of data it holds or shows: a key of LW_T_TYPE_CODE when carries_basis says how it is known, else 0") \
   E(lw_object, carries_basis, LW_U8, 0, LW_NO_TABLE, "lw_carries_basis: how `carries` is known") \
-  F(lw_object, holds_terminals, LW_U16, 0, LW_NO_TABLE, "1 when it carries a list of terminals of its own, whatever its role") \
+  F(lw_object, holds_terminals, LW_BOOL, 0, LW_NO_TABLE, "1 when it carries a list of terminals of its own, whatever its role") \
   F(lw_object, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "text as the file holds it, in the code page of the machine that saved it: its caption, else, for a node, its label child's; empty when none") \
   F(lw_object, short_text, LW_U32, 0, LW_NO_TABLE, "up to four characters packed, the first in the highest non-zero byte; 0 when none") \
   P(lw_object, type, 0, "its type, or LW_NONE")                           \
@@ -405,7 +405,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_constant, object, 0, "the constant node's object, which has no bounds while exactly one of its children has; LW_NONE for an element of an array") \
   P(lw_constant, type, 0, "its type, or LW_NONE") \
   E(lw_constant, kind, LW_U8, 0, LW_NO_TABLE, "lw_constant_kind") \
-  F(lw_constant, by_type, LW_U8, 0, LW_NO_TABLE, "1 when read by its type, 0 when the reading is a guess") \
+  F(lw_constant, by_type, LW_BOOL, 0, LW_NO_TABLE, "1 when read by its type, 0 when the reading is a guess") \
   F(lw_constant, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
   F(lw_constant, first_shown, LW_U32, 0, LW_NO_TABLE, "for an array: the index of the element its display starts at, the arrayElementValue attribute in the array index group of its array object; 0 when none") \
   F(lw_constant, integer, LW_I64, 0, LW_NO_TABLE, "an integer or boolean value") \
@@ -427,7 +427,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_control, display, 0, "the object that draws it, or LW_NONE; its description and tip strip are object texts of it, never of `object`") \
   P(lw_control, type, 0, "its type, or LW_NONE") \
   X(lw_control, pane_terminal, "pane_terminal", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "its place on the connector pane, or LW_NONE") \
-  F(lw_control, indicator, LW_U8, 0, LW_NO_TABLE, "1 for an indicator") \
+  F(lw_control, indicator, LW_BOOL, 0, LW_NO_TABLE, "1 for an indicator") \
   E(lw_control, range, LW_U8, 0, LW_NO_TABLE, "lw_range: which of minimum and maximum it has") \
   F(lw_control, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
   R(lw_control, items, "the items of an enum or ring; of a boolean, the texts of its button") \
@@ -462,7 +462,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_link_path, part, 0, "the part that holds the path") \
   E(lw_link_path, base, LW_U32, 0, LW_NO_TABLE, "lw_path_base") \
   R(lw_link_path, parts, "its components, outermost first") \
-  F(lw_link_path, in_vi_lib, LW_U32, 0, LW_NO_TABLE, "1 when it lies under LabVIEW's own library folder")
+  F(lw_link_path, in_vi_lib, LW_BOOL, 0, LW_NO_TABLE, "1 when it lies under LabVIEW's own library folder")
 
 #define type_view_FIELDS(F, N, R, E, P, X) \
   P(lw_type_view, resolved, 0, "this type with every type definition around it removed; its own row when it is none") \
@@ -532,7 +532,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 #define primitive_terminal_FIELDS(F, N, R, E, P, X) \
   X(lw_primitive_terminal, id, "id", LW_U32, 0, LW_NO_TABLE, NULL, 0, "by_class", CASES(primitive_terminal_id_cases), "a key of LW_T_PRIMITIVE, or a diagram class code when by_class is 1") \
   F(lw_primitive_terminal, terminal, LW_U16, 0, LW_NO_TABLE, "lw_terminal.index") \
-  F(lw_primitive_terminal, by_class, LW_U16, 0, LW_NO_TABLE, "1 when id is a class code") \
+  F(lw_primitive_terminal, by_class, LW_BOOL, 0, LW_NO_TABLE, "1 when id is a class code") \
   N(lw_primitive_terminal, size[0], "width", LW_I16, 0, LW_NO_TABLE, "width of the icon") \
   N(lw_primitive_terminal, size[1], "height", LW_I16, 0, LW_NO_TABLE, "height of the icon") \
   N(lw_primitive_terminal, offset[0], "dx", LW_I16, 0, LW_NO_TABLE, "x from the icon's left; INT16_MIN when not measured") \
@@ -584,7 +584,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_enum_value, name, LW_TEXT, 0, LW_NO_TABLE, "the value without the LW_ prefix, in lower case") \
   F(lw_enum_value, doc, LW_TEXT, 0, LW_NO_TABLE, "the header's comment for the value, or empty") \
   F(lw_enum_value, value, LW_U32, 0, LW_NO_TABLE, "the value; a negative one as its bits") \
-  F(lw_enum_value, is_flag, LW_U32, 0, LW_NO_TABLE, "1 when the enumeration's values are bits to be combined")
+  F(lw_enum_value, is_flag, LW_BOOL, 0, LW_NO_TABLE, "1 when the enumeration's values are bits to be combined")
 
 #define text_block_FIELDS(F, N, R, E, P, X) \
   P(lw_text_block, section, 0, "the section") \
@@ -1106,6 +1106,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_field_type, LW_ROWS, "uint32_t first row and uint32_t count in the table in lw_field.refers: the two members x_first and x_count of a row are one field named x")
     VALUE(lw_field_type, LW_CODE, "an unsigned integer of lw_field.size bytes whose values are keys of the catalogue table in lw_field.refers, which need not hold them all")
     VALUE(lw_field_type, LW_CLASSED, "lw_span of bytes the library stores and writes back and whose kind the field's doc states, but which it does not interpret")
+    VALUE(lw_field_type, LW_BOOL, "an unsigned integer of lw_field.size bytes that holds 0, false, or 1, true")
     BIT(lw_field_flags, LW_FIELD_NULLABLE, "an integer field that holds all ones (LW_NONE, LW_NO_TABLE, LW_NO_FIELD) when it has no value; an LW_ROW field may always hold LW_NONE")
     BIT(lw_field_flags, LW_FIELD_OPEN, "the enumeration in lw_field.values names some of the values the field holds")
     BIT(lw_field_flags, LW_FIELD_SORTED, "the rows are in non-decreasing order of this field, so the rows that hold one value of it are found by bisection")

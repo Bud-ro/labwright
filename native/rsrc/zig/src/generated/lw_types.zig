@@ -350,6 +350,8 @@ pub const FieldType = enum(u32) {
     code = 17,
     /// lw_span of bytes the library stores and writes back and whose kind the field's doc states, but which it does not interpret
     classed = 18,
+    /// an unsigned integer of lw_field.size bytes that holds 0, false, or 1, true
+    bool = 19,
     _,
 };
 
@@ -910,7 +912,7 @@ pub const NodeKind = enum(u32) {
 };
 
 pub const Direction = enum(u8) {
-    direction_unknown = 0,
+    unknown = 0,
     source = 1,
     sink = 2,
 };
@@ -2586,7 +2588,7 @@ pub const Object = extern struct {
     /// bottom edge
     bottom: i32,
     /// 1 when the bounds are known
-    has_bounds: u16,
+    has_bounds: refs.Flag(u16),
     /// how many objects enclose it
     depth: u16,
     /// the kind of data it holds or shows: a key of LW_T_TYPE_CODE when carries_basis says how it is known, else 0
@@ -2594,7 +2596,7 @@ pub const Object = extern struct {
     /// lw_carries_basis: how `carries` is known
     carries_basis: CarriesBasis,
     /// 1 when it carries a list of terminals of its own, whatever its role
-    holds_terminals: u16,
+    holds_terminals: refs.Flag(u16),
     /// text as the file holds it, in the code page of the machine that saved it: its caption, else, for a node, its label child's; empty when none
     label: refs.TextSpan,
     /// up to four characters packed, the first in the highest non-zero byte; 0 when none
@@ -2906,7 +2908,7 @@ pub const Constant = extern struct {
     /// lw_constant_kind
     kind: ConstantKind,
     /// 1 when read by its type, 0 when the reading is a guess
-    by_type: u8,
+    by_type: refs.Flag(u8),
     /// zero
     reserved: u16,
     /// for an array: the index of the element its display starts at, the arrayElementValue attribute in the array index group of its array object; 0 when none
@@ -2952,7 +2954,7 @@ pub const Control = extern struct {
     /// its place on the connector pane, or LW_NONE
     pane_terminal: u32,
     /// 1 for an indicator
-    indicator: u8,
+    indicator: refs.Flag(u8),
     /// lw_range: which of minimum and maximum it has
     range: Range,
     /// zero
@@ -3044,7 +3046,7 @@ pub const LinkPath = extern struct {
     /// its components, outermost first
     parts: refs.Run(Table.derived_text, DerivedText),
     /// 1 when it lies under LabVIEW's own library folder
-    in_vi_lib: u32,
+    in_vi_lib: refs.Flag(u32),
 
     pub const header_name = "lw_link_path";
     pub const sorted = [_][]const u8{"link"};
@@ -3196,9 +3198,9 @@ pub const Class = extern struct {
     /// the class code
     code: u16,
     /// lw_heap_kind
-    heap: u16,
+    heap: refs.Wide(u16, HeapKind),
     /// lw_class_role
-    role: u16,
+    role: refs.Wide(u16, ClassRole),
     /// lw_standing
     standing: Standing,
     /// as a person reads it
@@ -3246,7 +3248,7 @@ pub const LinkKind = extern struct {
     /// the link kind
     kind: u32,
     /// lw_standing
-    standing: u32,
+    standing: refs.Wide(u32, Standing),
     /// in the catalogue pool
     name: refs.CatalogueSpan,
 
@@ -3258,7 +3260,7 @@ pub const NamedCode = extern struct {
     /// the code
     code: u32,
     /// lw_standing
-    standing: u32,
+    standing: refs.Wide(u32, Standing),
     /// in the catalogue pool
     name: refs.CatalogueSpan,
 
@@ -3270,7 +3272,7 @@ pub const MeasureFlavour = extern struct {
     /// the code
     code: u32,
     /// lw_standing
-    standing: u32,
+    standing: refs.Wide(u32, Standing),
     /// in the catalogue pool
     name: refs.CatalogueSpan,
 
@@ -3282,7 +3284,7 @@ pub const Primitive = extern struct {
     /// the primResID attribute
     id: u32,
     /// lw_standing
-    standing: u32,
+    standing: refs.Wide(u32, Standing),
     /// in the catalogue pool
     name: refs.CatalogueSpan,
     /// lw_name_basis: how the name is known
@@ -3298,7 +3300,7 @@ pub const PrimitiveTerminal = extern struct {
     /// lw_terminal.index
     terminal: u16,
     /// 1 when id is a class code
-    by_class: u16,
+    by_class: refs.Flag(u16),
     /// width of the icon
     width: i16,
     /// height of the icon
@@ -3338,7 +3340,7 @@ pub const EnumValue = extern struct {
     /// the value; a negative one as its bits
     value: u32,
     /// 1 when the enumeration's values are bits to be combined
-    is_flag: u32,
+    is_flag: refs.Flag(u32),
 
     pub const header_name = "lw_enum_value";
     pub const sorted = [_][]const u8{};

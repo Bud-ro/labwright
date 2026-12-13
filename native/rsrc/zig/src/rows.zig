@@ -248,7 +248,7 @@ pub const Standing = enum(u16) { unnamed, shape_only, inferred, confirmed };
 
 pub const Refusal = extern struct { table: u16, field: u16, row: u32, rule: u32 };
 
-pub const FieldType = enum(u8) { u8, u16, u32, u64, i16, i32, i64, f32, f64, fourcc, table, table_id, span, undecoded, text, row, rows, code, classed };
+pub const FieldType = enum(u8) { u8, u16, u32, u64, i16, i32, i64, f32, f64, fourcc, table, table_id, span, undecoded, text, row, rows, code, classed, boolean };
 
 pub const Case = extern struct { value: u32, mask: u32, type: u8, reserved: u8, refers: u16 };
 

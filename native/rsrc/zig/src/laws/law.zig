@@ -302,7 +302,7 @@ pub var named: Named = .{};
 
 pub fn indexCatalogue() void {
     for (catalogue(.class), 0..) |k, i| {
-        if (k.heap < heap_kinds) class_row[k.heap][k.code] = @intCast(i);
+        if (@backingInt(k.heap.value) < heap_kinds) class_row[@backingInt(k.heap.value)][k.code] = @intCast(i);
     }
     for (catalogue(.attribute), 0..) |a, i| {
         if (@backingInt(a.space) < id_spaces) attribute_row[@backingInt(a.space)][a.id] = @intCast(i);
@@ -344,7 +344,7 @@ pub fn isOpcode(r: types.Record, id: u32) bool {
 
 fn classKeyed(heap: u16, key: []const u8) u32 {
     for (catalogue(.class)) |k| {
-        if (k.heap == heap and std.mem.eql(u8, catalogueText(k.key), key)) return k.code;
+        if (@backingInt(k.heap.value) == heap and std.mem.eql(u8, catalogueText(k.key), key)) return k.code;
     }
     return none;
 }

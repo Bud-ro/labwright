@@ -36,7 +36,7 @@ class LvLink {
       final first = paths.partsFirst(p);
       return LvPath(base, [
         for (var i = first; i < first + paths.partsCount(p); i++) doc.text(doc.derivedTexts.text(i)),
-      ], inViLib: paths.inViLib(p) != 0);
+      ], inViLib: paths.inViLib(p));
     }
     return null;
   }();
