@@ -353,6 +353,23 @@ fn subViLinksByUse(ctx: *Ctx) void {
     }
 }
 
+fn nodesInsideStructures(ctx: *Ctx) void {
+    const summary = ctx.rows(.summary)[0];
+    if (summary.version == .none) return;
+    const era: u32 = if (summary.major * 10 + summary.minor >= 86) 2 else 0;
+    const objects = ctx.rows(.object);
+    const frames = ctx.rows(.frame);
+    const structures = ctx.rows(.structure);
+    for (ctx.rows(.node)) |n| {
+        const f = n.frame.get(frames) orelse continue;
+        const s = (f.structure.get(structures) orelse continue).object.at(objects);
+        const o = n.object.at(objects);
+        if (o.has_bounds == 0 or s.has_bounds == 0) continue;
+        const inside = o.left >= s.left and o.top >= s.top and o.right <= s.right and o.bottom <= s.bottom;
+        ctx.count(era + @intFromBool(inside), 1);
+    }
+}
+
 fn terminalDirections(ctx: *Ctx) void {
     for (ctx.rows(.terminal)) |t| ctx.count(t.direction, 1);
 }
@@ -607,9 +624,12 @@ fn drawRowsGrouped(ctx: *Ctx) void {
 }
 
 fn drawRowsSayWhat(ctx: *Ctx) void {
+    const wires = ctx.rows(.wire);
     for (ctx.rows(.draw), 0..) |d, i| {
         const at: u32 = @intCast(i);
-        if ((d.wire != .none) != d.flags.wire_terminal) ctx.fail(.draw, at, "flags 0x{x} and wire {d}", .{ law.tallyKey(d.flags), d.wire });
+        const signal = if (d.wire.get(wires)) |w| w.object == d.object else false;
+        if (signal and (d.left | d.top | d.right | d.bottom) != 0) ctx.fail(.draw, at, "the signal of wire {d} drawn with a rect", .{d.wire});
+        if ((d.wire != .none) != (d.flags.wire_terminal or signal)) ctx.fail(.draw, at, "flags 0x{x} and wire {d}", .{ law.tallyKey(d.flags), d.wire });
         if (d.glyph != law.none and !d.flags.glyph) ctx.fail(.draw, at, "flags 0x{x} and glyph {d}", .{ law.tallyKey(d.flags), d.glyph });
         if (d.target != .none and d.part != .arrow) ctx.fail(.draw, at, "part {d} with a target", .{d.part});
     }
@@ -830,6 +850,12 @@ pub const laws = [_]law.Law{
         .{ .key = "0", .count = 2897 },
         .{ .key = "1", .count = 40089 },
     } },
+    .{ .name = "nodes_inside_structures", .statement = "the bounded nodes of a frame of a bounded structure, of files saved before LabVIEW 8.6 outside (0) and inside (1) their structure's bounds, and of later files outside (2) and inside (3), equal the pinned table", .needs = &.{ .summary, .node, .object, .frame, .structure }, .check = nodesInsideStructures, .pins = &.{
+        .{ .key = "0", .count = 18 },
+        .{ .key = "1", .count = 998 },
+        .{ .key = "2", .count = 883 },
+        .{ .key = "3", .count = 153814 },
+    } },
     .{ .name = "terminal_directions", .statement = "the number of terminals of each direction equals the pinned table", .needs = &.{.terminal}, .check = terminalDirections, .key = .enumeration, .key_enum = "lw_direction", .pins = &.{
         .{ .key = "direction_unknown", .count = 478160 },
         .{ .key = "source", .count = 574208 },
@@ -892,7 +918,7 @@ pub const laws = [_]law.Law{
         .{ .key = "path_not_a_path", .count = 22 },
     } },
     .{ .name = "draw_rows_grouped", .statement = "the draw rows of each diagram and panel are contiguous, the diagrams first", .needs = &.{ .draw, .object }, .check = drawRowsGrouped },
-    .{ .name = "draw_rows_say_what", .statement = "a draw row names a wire exactly when it is a wire terminal square, a glyph only when it is a glyph, and a target only when it is an arrow", .needs = &.{.draw}, .check = drawRowsSayWhat },
+    .{ .name = "draw_rows_say_what", .statement = "a draw row names a wire exactly when it is a wire terminal square or the wire's signal, which has an empty rect, a glyph only when it is a glyph, and a target only when it is an arrow", .needs = &.{ .draw, .wire }, .check = drawRowsSayWhat },
     .{ .name = "selector_strips_on_structures", .statement = "a selector label strip is drawn only for a label a structure holds", .needs = &.{ .draw, .object }, .check = selectorStripsOnStructures },
     .{ .name = "link_paths_name_links", .statement = "there is one link path per path part of a link, in link and part order", .needs = &.{ .link, .link_part, .link_path }, .check = linkPathsNameLinks },
     .{ .name = "link_names_name_links", .statement = "there is one link name per link, in link order, holding the texts of its first name part, none when it has none", .needs = &.{ .link, .link_part, .link_name }, .check = linkNamesNameLinks },

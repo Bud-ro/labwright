@@ -1370,7 +1370,10 @@ enum LwObjectTextKind {
   item(7),
 
   /// A 0x19 text inside a list of an object other than a tip strip: names of the frames of some structures, rows of a listbox, entries of a graph legend; its role is not yet decoded.
-  listed(8);
+  listed(8),
+
+  /// The name of a property item (class 0x110) of a diagram: its propItemName attribute (0x231), as App.UserName.
+  propertyItem(9);
 
   const LwObjectTextKind(this.value);
   final int value;
@@ -11080,8 +11083,8 @@ extension type const LwObject._((LwObjectRows, int) _r) {
   /// How many objects enclose it.
   int get depth => _r.$1.depth(_r.$2);
 
-  /// The kind of data it holds or shows. A key of [LwTypeCodeRows].
-  LwTypeCode? get carries => LwTypeCode.of(_r.$1.carries(_r.$2));
+  /// The kind of data it holds or shows: a key of LW_T_TYPE_CODE when carries_basis says how it is known, else 0.
+  int get carries => _r.$1.carries(_r.$2);
 
   /// How `carries` is known. Values: [LwCarriesBasis].
   LwCarriesBasis get carriesBasis => LwCarriesBasis.of(_r.$1.carriesBasis(_r.$2));
@@ -11526,7 +11529,7 @@ extension type const LwTerminal._((LwTerminalRows, int) _r) {
   /// The objFlags of the part that draws it, 0 when it has none. Values: [LwObjectFlags].
   LwObjectFlags get partFlags => LwObjectFlags(_r.$1.partFlags(_r.$2));
 
-  /// The code of the picture drawn for it (its termBMPs attribute); LW_NONE when none.
+  /// The code of the picture drawn for it (its termBMPs attribute, else its part's, else its border object's); LW_NONE when none.
   int get glyph => _r.$1.glyph(_r.$2);
 
   /// The name of the cluster member or parameter it carries, platform code page; empty when none.
@@ -12567,7 +12570,7 @@ extension type const LwDraw._((LwDrawRows, int) _r) {
   /// Bottom edge of what is drawn.
   int get bottom => _r.$1.bottom(_r.$2);
 
-  /// For a wire-terminal square: the wire whose colour it takes; else LW_NONE. Rows of [LwWireRows].
+  /// For a wire-terminal square: the wire whose colour it takes; for a wire's signal: that wire; else LW_NONE. Rows of [LwWireRows].
   int get wire => _r.$1.wire(_r.$2);
   LwWire? get wireRow {
     final at = _r.$1.wire(_r.$2);

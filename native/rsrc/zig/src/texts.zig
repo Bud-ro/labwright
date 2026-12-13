@@ -11,7 +11,7 @@ const Table = rows.Table;
 const gpa = doc_file.gpa;
 const none = rows.none;
 
-pub const Kind = enum(u32) { help, tip, format, plot_name, symbol, method, item_label, item, listed };
+pub const Kind = enum(u32) { help, tip, format, plot_name, symbol, method, item_label, item, listed, property_item };
 
 pub const LabelFlags = struct {
     pub const hidden = 1;
@@ -32,7 +32,10 @@ const opcode = struct {
 
 const attr = struct {
     const label_mode = 0x021;
+    const prop_item_name = 0x231;
 };
+
+const property_item = 0x110;
 
 const mode = struct {
     const centred = 0x20;
@@ -201,6 +204,10 @@ const Walk = struct {
                     if (id_byte == opcode.description and rec.extent == 0) _ = w.tipSlot(o);
                 },
                 .bytes => {
+                    if (o != none and !form.opcode and rec.id == attr.prop_item_name and rec.extent != 0 and c.code(o) == property_item and c.isDiagram(o)) {
+                        try w.found.append(gpa, .{ .object = o, .kind = .property_item, .record = i, .text = .{ .at = rec.value, .len = rec.extent } });
+                        continue;
+                    }
                     if (o == none or !form.opcode or rec.extent == 0) continue;
                     var kind = kindOf(id_byte) orelse continue;
                     if (kind == .plot_name and w.inEntryOf(graph_value_list)) continue;

@@ -80,6 +80,9 @@
   _Static_assert(sizeof(S) == (SIZE), #S " is not the size the description expects");
 
 static const lw_case section_body_cases[] = {{LW_T_FILE, EVERY_BIT, LW_U32, 0, LW_NO_TABLE}};
+static const lw_case carries_cases[] = {
+    {LW_CARRIES_TYPE, EVERY_BIT, LW_CODE, 0, LW_T_TYPE_CODE}, {LW_CARRIES_EVIDENCE, EVERY_BIT, LW_CODE, 0, LW_T_TYPE_CODE},
+    {LW_CARRIES_CATALOGUE, EVERY_BIT, LW_CODE, 0, LW_T_TYPE_CODE}};
 static const lw_case record_value_cases[] = {
     {LW_RECORD_OBJECT, EVERY_BIT, LW_U32, 0, LW_NO_TABLE},  {LW_RECORD_LIST, EVERY_BIT, LW_ROWS, 0, LW_T_ITEM},
     {LW_RECORD_NUMBER, EVERY_BIT, LW_U32, 0, LW_NO_TABLE},  {LW_RECORD_BYTES, EVERY_BIT, LW_SPAN, 0, LW_NO_TABLE},
@@ -254,7 +257,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   N(lw_object, bounds[3], "bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge")                   \
   F(lw_object, has_bounds, LW_U16, 0, LW_NO_TABLE, "1 when the bounds are known")            \
   F(lw_object, depth, LW_U16, 0, LW_NO_TABLE, "how many objects enclose it")                 \
-  F(lw_object, carries, LW_CODE, 0, LW_T_TYPE_CODE, "the kind of data it holds or shows")    \
+  X(lw_object, carries, "carries", LW_U8, 0, LW_NO_TABLE, NULL, 0, "carries_basis", CASES(carries_cases), "the kind of data it holds or shows: a key of LW_T_TYPE_CODE when carries_basis says how it is known, else 0") \
   E(lw_object, carries_basis, LW_U8, 0, LW_NO_TABLE, "lw_carries_basis: how `carries` is known") \
   F(lw_object, holds_terminals, LW_U16, 0, LW_NO_TABLE, "1 when it carries a list of terminals of its own, whatever its role") \
   F(lw_object, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "text as the file holds it, in the code page of the machine that saved it: its caption, else, for a node, its label child's; empty when none") \
@@ -309,7 +312,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_terminal, frame, 0, "the frame it faces: the inner side's frame on a structure's border, else its node's frame") \
   P(lw_terminal, border, 0, "the border object of a structure it is one side of, or LW_NONE") \
   E(lw_terminal, part_flags, LW_U32, 0, LW_NO_TABLE, "the objFlags of the part that draws it, 0 when it has none") \
-  X(lw_terminal, glyph, "glyph", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "the code of the picture drawn for it (its termBMPs attribute); LW_NONE when none") \
+  X(lw_terminal, glyph, "glyph", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "the code of the picture drawn for it (its termBMPs attribute, else its part's, else its border object's); LW_NONE when none") \
   F(lw_terminal, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the name of the cluster member or parameter it carries, platform code page; empty when none") \
   N(lw_terminal, attach[0], "attach_x", LW_I32, 0, LW_NO_TABLE, "diagram coordinates: the centre of the rect (a shift register's moved 4 toward the inside of its loop), else for a built-in function's terminal the catalogue point on its icon; it need not be where a wire is drawn to") \
   N(lw_terminal, attach[1], "attach_y", LW_I32, 0, LW_NO_TABLE, "diagram coordinates: as attach_x") \
@@ -441,7 +444,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   N(lw_draw, rect[1], "top", LW_I32, 0, LW_NO_TABLE, "top edge of what is drawn") \
   N(lw_draw, rect[2], "right", LW_I32, 0, LW_NO_TABLE, "right edge of what is drawn") \
   N(lw_draw, rect[3], "bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge of what is drawn") \
-  P(lw_draw, wire, 0, "for a wire-terminal square: the wire whose colour it takes; else LW_NONE") \
+  P(lw_draw, wire, 0, "for a wire-terminal square: the wire whose colour it takes; for a wire's signal: that wire; else LW_NONE") \
   X(lw_draw, glyph, "glyph", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "for a glyph: the code of the picture drawn, as lw_terminal.glyph; else LW_NONE") \
   P(lw_draw, target, 0, "for an arrow: the object it points at; else LW_NONE") \
   N(lw_draw, target_rect[0], "target_left", LW_I32, 0, LW_NO_TABLE, "for an arrow: left edge of what it points at") \
@@ -1466,6 +1469,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_object_text_kind, LW_OBJECT_TEXT_ITEM_LABEL, "")
     VALUE(lw_object_text_kind, LW_OBJECT_TEXT_ITEM, "one item of an enum or ring, in order; one row per item")
     VALUE(lw_object_text_kind, LW_OBJECT_TEXT_LISTED, "a 0x19 text inside a list of an object other than a tip strip: names of the frames of some structures, rows of a listbox, entries of a graph legend; its role is not yet decoded")
+    VALUE(lw_object_text_kind, LW_OBJECT_TEXT_PROPERTY_ITEM, "the name of a property item (class 0x110) of a diagram: its propItemName attribute (0x231), as App.UserName")
     BIT(lw_label_flags, LW_LABEL_HIDDEN, "")
     BIT(lw_label_flags, LW_LABEL_CENTRED, "")
     BIT(lw_label_flags, LW_LABEL_INSET, "")

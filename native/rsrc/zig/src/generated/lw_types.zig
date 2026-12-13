@@ -1146,6 +1146,8 @@ pub const ObjectTextKind = enum(u32) {
     item = 7,
     /// a 0x19 text inside a list of an object other than a tip strip: names of the frames of some structures, rows of a listbox, entries of a graph legend; its role is not yet decoded
     listed = 8,
+    /// the name of a property item (class 0x110) of a diagram: its propItemName attribute (0x231), as App.UserName
+    property_item = 9,
 };
 
 pub const LabelFlags = packed struct(u32) {
@@ -2535,7 +2537,7 @@ pub const Object = extern struct {
     has_bounds: u16,
     /// how many objects enclose it
     depth: u16,
-    /// the kind of data it holds or shows
+    /// the kind of data it holds or shows: a key of LW_T_TYPE_CODE when carries_basis says how it is known, else 0
     carries: u8,
     /// lw_carries_basis: how `carries` is known
     carries_basis: CarriesBasis,
@@ -2649,7 +2651,7 @@ pub const Terminal = extern struct {
     border: ObjectRow,
     /// the objFlags of the part that draws it, 0 when it has none
     part_flags: ObjectFlags,
-    /// the code of the picture drawn for it (its termBMPs attribute); LW_NONE when none
+    /// the code of the picture drawn for it (its termBMPs attribute, else its part's, else its border object's); LW_NONE when none
     glyph: u32,
     /// the name of the cluster member or parameter it carries, platform code page; empty when none
     name: refs.TextSpan,
@@ -2922,7 +2924,7 @@ pub const Draw = extern struct {
     right: i32,
     /// bottom edge of what is drawn
     bottom: i32,
-    /// for a wire-terminal square: the wire whose colour it takes; else LW_NONE
+    /// for a wire-terminal square: the wire whose colour it takes; for a wire's signal: that wire; else LW_NONE
     wire: WireRow,
     /// for a glyph: the code of the picture drawn, as lw_terminal.glyph; else LW_NONE
     glyph: u32,

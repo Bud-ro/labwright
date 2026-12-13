@@ -6,6 +6,7 @@ const cat = @import("heap_catalogue.zig");
 const types = @import("types.zig");
 const primitives = @import("primitives.zig");
 const graph = @import("graph.zig");
+const declared = @import("declared.zig");
 const Doc = doc_file.Doc;
 const Table = rows.Table;
 const Span = rows.Span;
@@ -46,6 +47,8 @@ const Work = struct {
     origin_left: i32 = 0,
     stored_top: i32 = 0,
     stored_left: i32 = 0,
+    base_top: i32 = 0,
+    base_left: i32 = 0,
     pane_origin: [2]i32 = @splat(0),
     abs: [4]i32 = @splat(0),
     local: [4]i16 = @splat(0),
@@ -152,6 +155,7 @@ const Builder = struct {
     refs: std.ArrayList(rows.Reference) = .empty,
     scopes: std.ArrayList(Scope) = .empty,
     kind: HeapKind = .diagram,
+    shared_structure_space: bool = false,
 
     fn deinit(b: *Builder) void {
         b.objects.deinit(gpa);
@@ -246,8 +250,9 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                 var w: Work = .{};
                 if (owner != rows.none) {
                     const o = &b.work.items[owner];
-                    w.origin_top = o.origin_top;
-                    w.origin_left = o.origin_left;
+                    const shared = b.shared_structure_space and b.kind == .diagram and o.bounded and classRole(b.kind, b.objects.items[owner].class_code) == .structure;
+                    w.origin_top = if (shared) o.base_top else o.origin_top;
+                    w.origin_left = if (shared) o.base_left else o.origin_left;
                     if (b.paneMember(owner)) {
                         const nested = b.parentClass(owner) == cat.fp.cluster;
                         w.origin_top +%= o.pane_origin[0] +% if (nested) o.stored_top else 0;
@@ -312,6 +317,8 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                     w.stored_top = local[top] +% if (parent.bounded) parent.stored_top else 0;
                     w.stored_left = local[left] +% if (parent.bounded) parent.stored_left else 0;
                     const window = b.kind == .panel and b.objects.items[owner].class_code == cat.fp.pane and b.parentClass(owner) == cat.fp.root;
+                    w.base_top = w.origin_top;
+                    w.base_left = w.origin_left;
                     const t = if (window) 0 else w.origin_top +% local[top];
                     const l = if (window) 0 else w.origin_left +% local[left];
                     w.origin_top = t;
@@ -488,7 +495,8 @@ fn bubbleLabels(b: *Builder, first: u32, end: u32) void {
 }
 
 pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
-    var b: Builder = .{ .doc = doc };
+    const version = graph.versionWord(doc);
+    var b: Builder = .{ .doc = doc, .shared_structure_space = if (version) |v| v & declared.version_mask < declared.version_8_6 else false };
     defer b.deinit();
     const sections = doc.get(.section);
     const heaps = doc.get(.heap);

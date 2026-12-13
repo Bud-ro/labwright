@@ -347,7 +347,7 @@ fn drawable(s: *const State, r: u32) bool {
     if (b.bottom < b.top or b.right < b.left) return false;
     if (role(c, r) != .wire and !b.positive()) return false;
     if (b.width() >= max_extent or b.height() >= max_extent) return false;
-    if (s.hidden[r]) return false;
+    if (s.hidden[r] or c.code(r) == class.wire) return false;
     if (c.code(r) == class.attachment_arrow and (b.left < 0 or b.top < 0 or nestedInStructure(c, r))) return false;
     if (escapesConstant(c, r) or escapesStructure(c, r)) return false;
     if (isTextLabelClass(c.code(r)) and b.left == 0 and b.bottom == 0) return false;
@@ -638,7 +638,11 @@ fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, 
     defer ranked.deinit(gpa);
     try out.ensureUnusedCapacity(gpa, depth_order.len);
     for (depth_order) |r| if (phaseOf(s, visible, r) == .decoration) out.appendAssumeCapacity(drawRow(s, r));
-    for (s.w.wires.items, visible) |w, v| if (v) try out.append(gpa, drawRow(s, w.object));
+    for (s.w.wires.items, visible, 0..) |w, v, i| if (v) {
+        var row = drawRow(s, w.object);
+        row.wire = @intCast(i);
+        try out.append(gpa, row);
+    };
     for (depth_order) |r| {
         if (phaseOf(s, visible, r) != .structure) continue;
         try out.append(gpa, drawRow(s, r));

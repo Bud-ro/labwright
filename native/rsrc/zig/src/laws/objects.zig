@@ -307,11 +307,11 @@ pub const laws = [_]law.Law{
     .{ .name = "bounded_objects_drawn", .statement = "the bounded objects with no draw row, by role, equal the pinned table", .needs = &.{ .object, .draw }, .check = boundedObjectsDrawn, .key = .enumeration, .key_enum = "lw_class_role", .pins = &.{
         .{ .key = "role_unknown", .count = 1384 },
         .{ .key = "role_root", .count = 10067 },
-        .{ .key = "role_structure", .count = 28426 },
-        .{ .key = "role_node", .count = 66642 },
-        .{ .key = "role_terminal", .count = 364992 },
+        .{ .key = "role_structure", .count = 28396 },
+        .{ .key = "role_node", .count = 66338 },
+        .{ .key = "role_terminal", .count = 365016 },
         .{ .key = "role_terminal_cluster", .count = 143359 },
-        .{ .key = "role_wire", .count = 39538 },
+        .{ .key = "role_wire", .count = 69571 },
         .{ .key = "role_decoration", .count = 197351 },
         .{ .key = "role_pane", .count = 1 },
         .{ .key = "role_container", .count = 296 },
@@ -332,6 +332,7 @@ pub const laws = [_]law.Law{
         .{ .key = "object_text_item_label", .count = 1177 },
         .{ .key = "object_text_item", .count = 365749 },
         .{ .key = "object_text_listed", .count = 12685 },
+        .{ .key = "object_text_property_item", .count = 10565 },
     } },
     .{ .name = "object_texts_contiguous", .statement = "the texts of one object are contiguous rows", .needs = &.{ .object_text, .object }, .check = objectTextsContiguous },
 };

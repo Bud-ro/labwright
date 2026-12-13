@@ -1764,11 +1764,13 @@ typedef struct lw_object {
                              decoded. On a diagram, in a pane, the numeric, boolean, enum or ring, path and
                              string controls whose nearest bounded ancestor is the pane are moved together,
                              with what they hold, so that the least of their tops and the least of their
-                             lefts are the pane's; the pane's other objects are not moved. Document bounds
-                             (opcode 0x5f) are not applied */
+                             lefts are the pane's; the pane's other objects are not moved. In files saved
+                             before LabVIEW 8.6, a diagram structure's children share its space: its bounds
+                             are not added to theirs. Document bounds (opcode 0x5f) are not applied */
   uint16_t has_bounds;
   uint16_t depth;         /* how many objects enclose it */
-  uint8_t carries;        /* key of LW_T_TYPE_CODE: the kind of data it holds or shows */
+  uint8_t carries;        /* key of LW_T_TYPE_CODE: the kind of data it holds or shows, when carries_basis is
+                             not LW_CARRIES_UNKNOWN; else 0, which is no key */
   lw_carries_basis carries_basis; /* how `carries` is known */
   uint16_t holds_terminals; /* 1 when it carries a list of terminals of its own, whatever its role */
   lw_span label;          /* text as the file holds it, in the code page of the machine that saved it: its
@@ -1931,7 +1933,8 @@ typedef struct lw_terminal {
   lw_object_row border;     /* the tunnel, shift register or other border object of a
                                structure that this terminal is one side of; LW_NONE when it is not on a border */
   lw_object_flags part_flags; /* the objFlags of the part that draws it, 0 when it has none */
-  uint32_t glyph;           /* the code of the picture drawn for it (its termBMPs attribute); LW_NONE when none */
+  uint32_t glyph;           /* the code of the picture drawn for it (its termBMPs attribute, else that of the
+                               part that draws it, else that of its `border` object); LW_NONE when none */
   lw_span name;             /* text: the name of the cluster member or parameter it carries; empty when none */
   int32_t attach[2];        /* x, y in diagram coordinates, when LW_TERMINAL_HAS_ATTACH: the centre of `rect` (a
                                shift register's moved 4 toward the inside of its loop), else, for a terminal of a
@@ -2309,9 +2312,11 @@ typedef enum lw_object_text_kind : uint32_t {
   LW_OBJECT_TEXT_METHOD,
   LW_OBJECT_TEXT_ITEM_LABEL,
   LW_OBJECT_TEXT_ITEM,      /* one item of an enum or ring, in order; one row per item */
-  LW_OBJECT_TEXT_LISTED     /* a 0x19 text inside a list of an object other than a tip strip: names of the
+  LW_OBJECT_TEXT_LISTED,    /* a 0x19 text inside a list of an object other than a tip strip: names of the
                                frames of some structures, rows of a listbox, entries of a graph legend; its
                                role is not yet decoded */
+  LW_OBJECT_TEXT_PROPERTY_ITEM /* the name of a property item (class 0x110) of a diagram: its propItemName
+                               attribute (0x231), as App.UserName */
 } lw_object_text_kind;
 
 /* One text an object carries besides its label. Rows of one object are contiguous and in the
@@ -2360,7 +2365,8 @@ typedef enum lw_draw_part : uint32_t {
 
 /* An object is one row unless its parts are painted at different times; then it has one row per
  * part, each at its place in the order. The signal object of a wire has a row with an empty `rect`
- * at the place in the order its wire is painted. Every tab page has rows; which page a tab control
+ * at the place in the order its wire is painted; the wire objects (class 0x1d) that hold the parts
+ * of a wire have none. Every tab page has rows; which page a tab control
  * shows is not yet decoded. */
 typedef struct lw_draw {
   lw_object_row object;
@@ -2370,7 +2376,8 @@ typedef struct lw_draw {
                                the flags say the row draws something else of the object, and for an object
                                under a constant whose shown label lies inside its bounds, the frame or parts
                                beside that label */
-  lw_wire_row wire;         /* for a wire-terminal square: the wire whose colour it takes; else LW_NONE */
+  lw_wire_row wire;         /* for a wire-terminal square: the wire whose colour it takes; for a wire's signal:
+                               that wire; else LW_NONE */
   uint32_t glyph;           /* for a glyph: the code of the picture drawn, as lw_terminal.glyph; else LW_NONE */
   lw_object_row target;     /* for an arrow: the object it points at; else LW_NONE */
   int32_t target_rect[4];   /* for an arrow: left, top, right, bottom of what it points at */
