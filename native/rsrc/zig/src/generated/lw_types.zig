@@ -3926,6 +3926,1071 @@ pub fn Row(comptime t: Table) type {
     };
 }
 
+pub const plain = struct {
+    pub const Span = extern struct {
+        at: u32 = 0,
+        len: u32 = 0,
+
+        pub const empty: Span = .{};
+    };
+
+    pub const File = extern struct {
+        kind: u32 = 0,
+        creator: u32 = 0,
+        format: u16 = 0,
+        wrapper: u16 = 0,
+        image_at: u32 = 0,
+    };
+
+    pub const Section = extern struct {
+        tag: u32 = 0,
+        id: i32 = 0,
+        name: Span = .empty,
+        data_order: u32 = 0,
+        name_order: u32 = std.math.maxInt(u32),
+        compressed: u16 = 0,
+        body_table: u16 = 0,
+        body: u32 = 0,
+    };
+
+    pub const Opaque = extern struct {
+        bytes: Span = .empty,
+    };
+
+    pub const Deviation = extern struct {
+        rule: u16 = 0,
+        table: u16 = 0,
+        row: u32 = 0,
+        bytes: Span = .empty,
+    };
+
+    pub const Word = extern struct {
+        value: u32 = 0,
+    };
+
+    pub const Text = extern struct {
+        text: Span = .empty,
+    };
+
+    pub const Heap = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        records_first: u32 = 0,
+        records_count: u32 = 0,
+        tail: Span = .empty,
+    };
+
+    pub const Record = extern struct {
+        end: u32 = 0,
+        id: u16 = 0,
+        shape: u8 = 0,
+        form: u8 = 0,
+        value: u32 = 0,
+        extent: u32 = 0,
+    };
+
+    pub const Item = extern struct {
+        value: u32 = 0,
+        kind: u32 = 0,
+    };
+
+    pub const TypePool = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        types_first: u32 = 0,
+        types_count: u32 = 0,
+        nested_count: u32 = 0,
+        top_first: u32 = 0,
+        top_count: u32 = 0,
+        grammar: u32 = 0,
+    };
+
+    pub const Type = extern struct {
+        code: u8 = 0,
+        flags: u8 = 0,
+        shape: u8 = 0,
+        has_label: u8 = 0,
+        label: Span = .empty,
+        a: u32 = 0,
+        b: u32 = 0,
+        c: u32 = 0,
+        words_first: u32 = 0,
+        words_count: u32 = 0,
+        texts_first: u32 = 0,
+        texts_count: u32 = 0,
+        extra_first: u32 = 0,
+        extra_count: u32 = 0,
+        rest: Span = .empty,
+    };
+
+    pub const TypeMap = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        form: u32 = 0,
+        pool: u32 = std.math.maxInt(u32),
+        first: u32 = 0,
+        entries_first: u32 = 0,
+        entries_count: u32 = 0,
+    };
+
+    pub const TypeMapEntry = extern struct {
+        type: u32 = 0,
+        flags: u32 = 0,
+    };
+
+    pub const HeapTypes = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        form: u32 = 0,
+        a: u32 = 0,
+        b: u32 = 0,
+        pool: u32 = std.math.maxInt(u32),
+        words_first: u32 = 0,
+        words_count: u32 = 0,
+        rest: Span = .empty,
+    };
+
+    pub const DataSpace = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        slots_first: u32 = 0,
+        slots_count: u32 = 0,
+        rest: Span = .empty,
+    };
+
+    pub const DataSlot = extern struct {
+        entry: u32 = std.math.maxInt(u32),
+        before: Span = .empty,
+        value: Span = .empty,
+    };
+
+    pub const LinkList = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        version: u16 = 0,
+        has_library: u16 = 0,
+        root: u32 = 0,
+        library: Span = .empty,
+        words_first: u32 = 0,
+        words_count: u32 = 0,
+        links_first: u32 = 0,
+        links_count: u32 = 0,
+        rest: Span = .empty,
+    };
+
+    pub const Link = extern struct {
+        kind: u32 = 0,
+        parts_first: u32 = 0,
+        parts_count: u32 = 0,
+    };
+
+    pub const LinkPart = extern struct {
+        kind: u16 = 0,
+        slot: u16 = 0,
+        value: u32 = 0,
+        extent: u32 = 0,
+        bytes: Span = .empty,
+        skipped: Span = .empty,
+    };
+
+    pub const TextBlock = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        form: u32 = 0,
+        value: u32 = 0,
+        text: Span = .empty,
+        texts_first: u32 = 0,
+        texts_count: u32 = 0,
+        words_first: u32 = 0,
+        words_count: u32 = 0,
+        slack: u32 = 0,
+        rest: Span = .empty,
+    };
+
+    pub const NumberBlock = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        form: u32 = 0,
+        value: u32 = 0,
+        words_first: u32 = 0,
+        words_count: u32 = 0,
+        records_first: u32 = 0,
+        records_count: u32 = 0,
+        rest: Span = .empty,
+    };
+
+    pub const NumberRecord = extern struct {
+        word: u32 = 0,
+        second: u32 = 0,
+        byte: u32 = 0,
+    };
+
+    pub const Digest = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        form: u32 = 0,
+        version: u32 = 0,
+        digest: Span = .empty,
+        second: Span = .empty,
+        third: Span = .empty,
+        rest: Span = .empty,
+    };
+
+    pub const Version = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        version: u32 = 0,
+        region: u16 = 0,
+        reserved: u16 = 0,
+        version_text: Span = .empty,
+        info_text: Span = .empty,
+        rest: Span = .empty,
+    };
+
+    pub const SaveRecord = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        version: u32 = 0,
+        status_flags: u32 = 0,
+        option_flags: u32 = 0,
+        flags12: u32 = 0,
+        state_flags: u32 = 0,
+        unknown28: u32 = 0,
+        execution_system: i32 = 0,
+        front_panel_grid: u32 = 0,
+        block_diagram_grid: u32 = 0,
+        unknown16: u16 = 0,
+        window_flags: u16 = 0,
+        hidden_buttons: u16 = 0,
+        front_panel_flags: u16 = 0,
+        priority: u16 = 0,
+        vi_type: u16 = 0,
+        region: u16 = 0,
+        control_style: u16 = 0,
+        unknown40: u32 = 0,
+        unknown44: u32 = 0,
+        unknown48: u32 = 0,
+        unknown52: Span = .empty,
+        unknown80: Span = .empty,
+        digest96: Span = .empty,
+        tail_form: u32 = 0,
+        unknown112: u32 = 0,
+        unknown116: u32 = 0,
+        unknown136: u32 = 0,
+        unknown140: u32 = 0,
+        unknown120: Span = .empty,
+        digest144: Span = .empty,
+        tail: Span = .empty,
+    };
+
+    pub const History = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        format_version: u32 = 0,
+        flags: u32 = 0,
+        revision: u32 = 0,
+        reserved12: u32 = 0,
+        reserved28: u32 = 0,
+        reserved32: u32 = 0,
+        top: i16 = 0,
+        left: i16 = 0,
+        bottom: i16 = 0,
+        right: i16 = 0,
+        unknown16: u32 = 0,
+        unknown36: u32 = 0,
+    };
+
+    pub const FontTable = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        version: u16 = 0,
+        platform: u16 = 0,
+        predefined_slots: u16 = 0,
+        reserved: u16 = 0,
+        fonts_first: u32 = 0,
+        fonts_count: u32 = 0,
+        rest: Span = .empty,
+    };
+
+    pub const Font = extern struct {
+        name_offset: u32 = 0,
+        size: u16 = 0,
+        flags: u8 = 0,
+        style: u8 = 0,
+        weight: u16 = 0,
+        resolved_size: u16 = 0,
+        metric_a: u16 = 0,
+        metric_b: u16 = 0,
+        name: Span = .empty,
+    };
+
+    pub const TypeRef = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        form: u32 = 0,
+        index: u32 = 0,
+        pool: u32 = std.math.maxInt(u32),
+        rest: Span = .empty,
+    };
+
+    pub const Icon = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        bits: u32 = 0,
+        pixels: Span = .empty,
+    };
+
+    pub const Image = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        form: u32 = 0,
+        width: u16 = 0,
+        height: u16 = 0,
+        depth: u16 = 0,
+        unknown16: u16 = 0,
+        pixel_bytes: i32 = 0,
+        picture: u32 = std.math.maxInt(u32),
+        length12: u32 = 0,
+        length18: u32 = 0,
+        unknown40: u32 = 0,
+        unknown44: u16 = 0,
+        unknown46: u16 = 0,
+        head: Span = .empty,
+        pixels: Span = .empty,
+        trailer: Span = .empty,
+    };
+
+    pub const Picture = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        form: u32 = 0,
+        width: u32 = 0,
+        height: u32 = 0,
+        ticks_per_second: u32 = 0,
+        layer_count: u32 = 0,
+        frame_count: u32 = 0,
+        play_time: u32 = 0,
+        simplicity_profile: u32 = 0,
+        bit_depth: u16 = 0,
+        colour_type: u16 = 0,
+        compression: u16 = 0,
+        filter: u16 = 0,
+        interlace: u16 = 0,
+        reserved: u16 = 0,
+        chunks_first: u32 = 0,
+        chunks_count: u32 = 0,
+        rest: Span = .empty,
+    };
+
+    pub const PictureChunk = extern struct {
+        type: u32 = 0,
+        data: Span = .empty,
+    };
+
+    pub const Code = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        form: u32 = 0,
+        architecture: u32 = 0,
+        unknown0: u32 = 0,
+        table_at: u32 = 0,
+        unknown12: u32 = 0,
+        unknown16: u32 = 0,
+        unknown24: u32 = 0,
+        unknown28: u32 = 0,
+        fill: u32 = 0,
+        trailer_unknown4: u32 = 0,
+        trailer_fill: u32 = 0,
+        counted: u32 = 0,
+        regions_first: u32 = 0,
+        regions_count: u32 = 0,
+        imports_first: u32 = 0,
+        imports_count: u32 = 0,
+        texts_first: u32 = 0,
+        texts_count: u32 = 0,
+        entries: Span = .empty,
+        pages: Span = .empty,
+        image: Span = .empty,
+    };
+
+    pub const CodeRegion = extern struct {
+        offset: u32 = 0,
+        bytes: Span = .empty,
+        fixups_first: u32 = 0,
+        fixups_count: u32 = 0,
+    };
+
+    pub const CodeImport = extern struct {
+        id: u16 = 0,
+        group: u16 = 0,
+        fixups_first: u32 = 0,
+        fixups_count: u32 = 0,
+    };
+
+    pub const CodeFixup = extern struct {
+        kind: u16 = 0,
+        region: u16 = 0,
+        offset: u32 = 0,
+        addend: u32 = 0,
+    };
+
+    pub const TagStore = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        form: u32 = 0,
+        framing: u32 = 0,
+        objects_first: u32 = 0,
+        objects_count: u32 = 0,
+        entries_first: u32 = 0,
+        entries_count: u32 = 0,
+        rest: Span = .empty,
+    };
+
+    pub const TagEntry = extern struct {
+        name: Span = .empty,
+        variant_first: u32 = 0,
+        variant_count: u32 = 0,
+        value: Span = .empty,
+    };
+
+    pub const Variant = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        version: u32 = 0,
+        pool_first: u32 = 0,
+        pool_count: u32 = 0,
+        name: Span = .empty,
+        data: Span = .empty,
+        classed: Span = .empty,
+        edits_first: u32 = 0,
+        edits_count: u32 = 0,
+        attributes_first: u32 = 0,
+        attributes_count: u32 = 0,
+    };
+
+    pub const IconEdit = extern struct {
+        version: Span = .empty,
+        class_first: u32 = 0,
+        class_count: u32 = 0,
+        class_major: u16 = 0,
+        class_minor: u16 = 0,
+        class_fix: u16 = 0,
+        class_build: u16 = 0,
+        unknown0: u16 = 0,
+        unknown2: u16 = 0,
+        path_type: u32 = 0,
+        path_first: u32 = 0,
+        path_count: u32 = 0,
+        composite: Span = .empty,
+        layers_first: u32 = 0,
+        layers_count: u32 = 0,
+        texts_first: u32 = 0,
+        texts_count: u32 = 0,
+        words_first: u32 = 0,
+        words_count: u32 = 0,
+        font: Span = .empty,
+        bytes_first: u32 = 0,
+        bytes_count: u32 = 0,
+    };
+
+    pub const IconLayer = extern struct {
+        class_first: u32 = 0,
+        class_count: u32 = 0,
+        class_major: u16 = 0,
+        class_minor: u16 = 0,
+        class_fix: u16 = 0,
+        class_build: u16 = 0,
+        unknown0: i32 = 0,
+        unknown4: i32 = 0,
+        name: Span = .empty,
+        unknown_end0: u8 = 0,
+        unknown_end1: u8 = 0,
+        unknown_end2: u16 = 0,
+        form: u32 = 0,
+        top: i16 = 0,
+        left: i16 = 0,
+        bottom: i16 = 0,
+        right: i16 = 0,
+        depth: u16 = 0,
+        unknown28: u16 = 0,
+        unknown20: u32 = 0,
+        unknown24: u32 = 0,
+        pixels: Span = .empty,
+        mask: Span = .empty,
+        picture: Span = .empty,
+    };
+
+    pub const Print = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        zero0: u32 = 0,
+        unknown4: u32 = 0,
+        zero16: u32 = 0,
+        zero24: u32 = 0,
+        pixels_per_point: u32 = 0,
+        margin_top: u32 = 0,
+        margin_left: u32 = 0,
+        margin_bottom: u32 = 0,
+        margin_right: u32 = 0,
+        half116: u32 = 0,
+        printable_height_pixels: u16 = 0,
+        printable_width_pixels: u16 = 0,
+        printable_height_points: u16 = 0,
+        printable_width_points: u16 = 0,
+        printable_height_points_again: u16 = 0,
+        printable_width_points_again: u16 = 0,
+        unknown8: u32 = 0,
+        unknown12: u32 = 0,
+        unknown36: u32 = 0,
+        unknown40: u32 = 0,
+        unknown44: u32 = 0,
+        unknown76: u32 = 0,
+        unknown80: u32 = 0,
+        unknown84: u32 = 0,
+        unknown88: u32 = 0,
+        unknown108: u32 = 0,
+        extra_first: u32 = 0,
+        extra_count: u32 = 0,
+    };
+
+    pub const Metafile = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        bounds_left: i32 = 0,
+        bounds_top: i32 = 0,
+        bounds_right: i32 = 0,
+        bounds_bottom: i32 = 0,
+        frame_left: i32 = 0,
+        frame_top: i32 = 0,
+        frame_right: i32 = 0,
+        frame_bottom: i32 = 0,
+        version: u32 = 0,
+        file_bytes: u32 = 0,
+        record_count: u32 = 0,
+        handle_count: u16 = 0,
+        reserved: u16 = 0,
+        description_length: u32 = 0,
+        description_offset: u32 = 0,
+        palette_entries: u32 = 0,
+        device_width: u32 = 0,
+        device_height: u32 = 0,
+        device_width_mm: u32 = 0,
+        device_height_mm: u32 = 0,
+        header_rest: Span = .empty,
+        records_first: u32 = 0,
+        records_count: u32 = 0,
+        rest: Span = .empty,
+    };
+
+    pub const MetafileRecord = extern struct {
+        type: u32 = 0,
+        parameters: Span = .empty,
+        words_first: u32 = 0,
+        words_count: u32 = 0,
+        bitmap_info: Span = .empty,
+        bits: Span = .empty,
+        windows_metafile: Span = .empty,
+    };
+
+    pub const TextRecord = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        unknown8: u32 = 0,
+        background: u32 = 0,
+        zero36: u32 = 0,
+        top: i16 = 0,
+        left: i16 = 0,
+        bottom: i16 = 0,
+        right: i16 = 0,
+        unknown0: u32 = 0,
+        unknown4: u32 = 0,
+        unknown20: u32 = 0,
+        unknown24: u32 = 0,
+        unknown28: u32 = 0,
+        unknown32: u32 = 0,
+        unknown44: u32 = 0,
+        unknown48: u32 = 0,
+        unknown52: u32 = 0,
+        unknown56: u32 = 0,
+        unknown60: u32 = 0,
+        unknown64: u32 = 0,
+        unknown68: u32 = 0,
+        runs_first: u32 = 0,
+        runs_count: u32 = 0,
+    };
+
+    pub const CHeap = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        records_first: u32 = 0,
+        records_count: u32 = 0,
+        tail: Span = .empty,
+        values_first: u32 = 0,
+        values_count: u32 = 0,
+    };
+
+    pub const Directory = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        unknown0: u32 = 0,
+        version: u32 = 0,
+        unknown12: u32 = 0,
+        unknown16: u32 = 0,
+        entries_first: u32 = 0,
+        entries_count: u32 = 0,
+    };
+
+    pub const DirectoryEntry = extern struct {
+        id: u32 = 0,
+        kind: u32 = 0,
+        version: u32 = 0,
+        unknown12: u32 = 0,
+        unknown16: u32 = 0,
+        unknown20: u32 = 0,
+        unknown24: u32 = 0,
+        unknown28: u32 = 0,
+        name: Span = .empty,
+    };
+
+    pub const Fault = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        at: u32 = 0,
+        reason: u32 = 0,
+    };
+
+    pub const Object = extern struct {
+        oid: u32 = 0,
+        record: u32 = std.math.maxInt(u32),
+        parent: u32 = std.math.maxInt(u32),
+        end: u32 = 0,
+        class_code: u16 = 0,
+        heap: u8 = 0,
+        role: u8 = 0,
+        flags: u32 = 0,
+        bounds: [4]i32 = @splat(0),
+        has_bounds: u16 = 0,
+        depth: u16 = 0,
+        carries: u8 = 0,
+        carries_basis: u8 = 0,
+        holds_terminals: u16 = 0,
+        label: Span = .empty,
+        short_text: u32 = 0,
+        type: u32 = std.math.maxInt(u32),
+        colors: [4]u32 = @splat(0),
+    };
+
+    pub const Reference = extern struct {
+        owner: u32 = std.math.maxInt(u32),
+        record: u32 = std.math.maxInt(u32),
+        target_oid: u32 = 0,
+        target: u32 = std.math.maxInt(u32),
+        kind: u32 = 0,
+    };
+
+    pub const Extent = extern struct {
+        table: u16 = 0,
+        field: u16 = std.math.maxInt(u16),
+        row: u32 = 0,
+        at: u32 = 0,
+        len: u32 = 0,
+    };
+
+    pub const Node = extern struct {
+        object: u32 = std.math.maxInt(u32),
+        kind: u32 = 0,
+        what: u32 = std.math.maxInt(u32),
+        variant: u32 = 0,
+        frame: u32 = std.math.maxInt(u32),
+        inside: u32 = std.math.maxInt(u32),
+        terminals_first: u32 = 0,
+        terminals_count: u32 = 0,
+        candidates: u32 = 0,
+        text: Span = .empty,
+        path: Span = .empty,
+        path_base: u32 = 0,
+        path_parts_first: u32 = 0,
+        path_parts_count: u32 = 0,
+        diagram: u32 = std.math.maxInt(u32),
+    };
+
+    pub const Terminal = extern struct {
+        object: u32 = std.math.maxInt(u32),
+        node: u32 = std.math.maxInt(u32),
+        index: u32 = 0,
+        wire: u32 = std.math.maxInt(u32),
+        stands_for: u32 = std.math.maxInt(u32),
+        type: u32 = std.math.maxInt(u32),
+        direction: u8 = 0,
+        role: u8 = 0,
+        flags: u8 = 0,
+        reserved: u8 = 0,
+        pair: u32 = std.math.maxInt(u32),
+        frame: u32 = std.math.maxInt(u32),
+        border: u32 = std.math.maxInt(u32),
+        part_flags: u32 = 0,
+        glyph: u32 = std.math.maxInt(u32),
+        name: Span = .empty,
+        attach: [2]i32 = @splat(0),
+        rect: [4]i32 = @splat(0),
+    };
+
+    pub const Wire = extern struct {
+        object: u32 = std.math.maxInt(u32),
+        type_code: u8 = 0,
+        dimensions: u8 = 0,
+        fidelity: u8 = 0,
+        known: u8 = 0,
+        depth: u8 = 0,
+        reserved: [3]u8 = @splat(0),
+        type: u32 = std.math.maxInt(u32),
+        frame: u32 = std.math.maxInt(u32),
+        inside: u32 = std.math.maxInt(u32),
+        net: u32 = 0,
+        net_type: u32 = std.math.maxInt(u32),
+        net_carries: u8 = 0,
+        net_reserved: [3]u8 = @splat(0),
+        net_flags: u32 = 0,
+        source: u32 = std.math.maxInt(u32),
+        ends_first: u32 = 0,
+        ends_count: u32 = 0,
+        segments_first: u32 = 0,
+        segments_count: u32 = 0,
+    };
+
+    pub const WireEnd = extern struct {
+        wire: u32 = std.math.maxInt(u32),
+        terminal: u32 = std.math.maxInt(u32),
+        object: u32 = std.math.maxInt(u32),
+        oid: u32 = 0,
+        type: u32 = std.math.maxInt(u32),
+        has: u32 = 0,
+        anchor: [4]i32 = @splat(0),
+        meets: [4]i32 = @splat(0),
+        segment: u32 = std.math.maxInt(u32),
+        segment_point: u32 = 0,
+        placed: u32 = 0,
+        heading: [2]i32 = @splat(0),
+    };
+
+    pub const WireSegment = extern struct {
+        from: [2]i32 = @splat(0),
+        to: [2]i32 = @splat(0),
+        from_junction: u16 = 0,
+        to_junction: u16 = 0,
+    };
+
+    pub const Structure = extern struct {
+        object: u32 = std.math.maxInt(u32),
+        kind: u32 = 0,
+        frames_first: u32 = 0,
+        frames_count: u32 = 0,
+        shown: u32 = std.math.maxInt(u32),
+        default_frame: u32 = std.math.maxInt(u32),
+        label: Span = .empty,
+        label_short: u32 = 0,
+    };
+
+    pub const Frame = extern struct {
+        object: u32 = std.math.maxInt(u32),
+        structure: u32 = std.math.maxInt(u32),
+        index: u32 = 0,
+        ranges_first: u32 = 0,
+        ranges_count: u32 = 0,
+        flags: u32 = 0,
+    };
+
+    pub const CaseRange = extern struct {
+        low: i32 = 0,
+        high: i32 = 0,
+        low_bound: u8 = 0,
+        high_bound: u8 = 0,
+        text_form: u16 = 0,
+        text: Span = .empty,
+        high_text: Span = .empty,
+        order: u32 = 0,
+    };
+
+    pub const Constant = extern struct {
+        object: u32 = std.math.maxInt(u32),
+        type: u32 = std.math.maxInt(u32),
+        kind: u8 = 0,
+        by_type: u8 = 0,
+        reserved: u16 = 0,
+        first_shown: u32 = 0,
+        integer: i64 = 0,
+        number: f64 = 0,
+        text: Span = .empty,
+        raw: Span = .empty,
+        label: Span = .empty,
+        label_short: u32 = 0,
+        format: u32 = 0,
+        elements_first: u32 = 0,
+        elements_count: u32 = 0,
+        dims_first: u32 = 0,
+        dims_count: u32 = 0,
+        parts_first: u32 = 0,
+        parts_count: u32 = 0,
+        path_base: u32 = 0,
+        reserved2: u32 = 0,
+        fraction: u64 = 0,
+    };
+
+    pub const Control = extern struct {
+        object: u32 = std.math.maxInt(u32),
+        display: u32 = std.math.maxInt(u32),
+        type: u32 = std.math.maxInt(u32),
+        pane_terminal: u32 = std.math.maxInt(u32),
+        indicator: u8 = 0,
+        range: u8 = 0,
+        reserved: u16 = 0,
+        items_first: u32 = 0,
+        items_count: u32 = 0,
+        diagram_terminal: u32 = std.math.maxInt(u32),
+        minimum: f64 = 0,
+        maximum: f64 = 0,
+        label: u32 = std.math.maxInt(u32),
+        reserved2: u32 = 0,
+    };
+
+    pub const Draw = extern struct {
+        object: u32 = std.math.maxInt(u32),
+        flags: u32 = 0,
+        part: u32 = 0,
+        rect: [4]i32 = @splat(0),
+        wire: u32 = std.math.maxInt(u32),
+        glyph: u32 = std.math.maxInt(u32),
+        target: u32 = std.math.maxInt(u32),
+        target_rect: [4]i32 = @splat(0),
+    };
+
+    pub const LinkName = extern struct {
+        link: u32 = std.math.maxInt(u32),
+        texts_first: u32 = 0,
+        texts_count: u32 = 0,
+    };
+
+    pub const LinkPath = extern struct {
+        link: u32 = std.math.maxInt(u32),
+        part: u32 = std.math.maxInt(u32),
+        base: u32 = 0,
+        parts_first: u32 = 0,
+        parts_count: u32 = 0,
+        in_vi_lib: u32 = 0,
+    };
+
+    pub const TypeView = extern struct {
+        resolved: u32 = std.math.maxInt(u32),
+        element: u32 = std.math.maxInt(u32),
+        members_first: u32 = 0,
+        members_count: u32 = 0,
+        flags: u32 = 0,
+        pool: u32 = std.math.maxInt(u32),
+    };
+
+    pub const TypeMember = extern struct {
+        type: u32 = std.math.maxInt(u32),
+    };
+
+    pub const PaneSlot = extern struct {
+        type: u32 = std.math.maxInt(u32),
+        control: u32 = std.math.maxInt(u32),
+    };
+
+    pub const Summary = extern struct {
+        name: Span = .empty,
+        title: Span = .empty,
+        version: u32 = std.math.maxInt(u32),
+        major: u16 = 0,
+        minor: u8 = 0,
+        patch: u8 = 0,
+        libraries_first: u32 = 0,
+        libraries_count: u32 = 0,
+        diagram: u32 = std.math.maxInt(u32),
+        panel: u32 = std.math.maxInt(u32),
+        text_encoding: u32 = 0,
+        text_encoding_basis: u32 = 0,
+    };
+
+    pub const Utf8Text = extern struct {
+        source: Span = .empty,
+        utf8: Span = .empty,
+    };
+
+    pub const Coverage = extern struct {
+        section: u32 = std.math.maxInt(u32),
+        bytes: u32 = 0,
+        undecoded: u32 = 0,
+        stored_at: u32 = 0,
+        stored_len: u32 = 0,
+    };
+
+    pub const ObjectText = extern struct {
+        object: u32 = std.math.maxInt(u32),
+        kind: u32 = 0,
+        text: Span = .empty,
+    };
+
+    pub const Label = extern struct {
+        object: u32 = std.math.maxInt(u32),
+        owner: u32 = std.math.maxInt(u32),
+        flags: u32 = 0,
+        font: u32 = std.math.maxInt(u32),
+        runs_first: u32 = 0,
+        runs_count: u32 = 0,
+        role: u32 = std.math.maxInt(u32),
+    };
+
+    pub const TextRun = extern struct {
+        start: u32 = 0,
+        font: u32 = std.math.maxInt(u32),
+        color: u32 = std.math.maxInt(u32),
+    };
+
+    pub const Tag = extern struct {
+        tag: u32 = 0,
+        body_table: u16 = 0,
+        reserved: u16 = 0,
+        name: Span = .empty,
+        doc: Span = .empty,
+    };
+
+    pub const Class = extern struct {
+        code: u16 = 0,
+        heap: u16 = 0,
+        role: u16 = 0,
+        standing: u16 = 0,
+        name: Span = .empty,
+        key: Span = .empty,
+    };
+
+    pub const Attribute = extern struct {
+        id: u16 = 0,
+        space: u16 = 0,
+        value: u16 = 0,
+        standing: u16 = 0,
+        name: Span = .empty,
+    };
+
+    pub const TypeCode = extern struct {
+        code: u8 = 0,
+        shape: u8 = 0,
+        standing: u16 = 0,
+        family: u32 = 0,
+        name: Span = .empty,
+    };
+
+    pub const LinkKind = extern struct {
+        kind: u32 = 0,
+        standing: u32 = 0,
+        name: Span = .empty,
+    };
+
+    pub const NamedCode = extern struct {
+        code: u32 = 0,
+        standing: u32 = 0,
+        name: Span = .empty,
+    };
+
+    pub const Primitive = extern struct {
+        id: u32 = 0,
+        standing: u32 = 0,
+        name: Span = .empty,
+        basis: u32 = 0,
+    };
+
+    pub const PrimitiveTerminal = extern struct {
+        id: u32 = 0,
+        terminal: u16 = 0,
+        by_class: u16 = 0,
+        size: [2]i16 = @splat(0),
+        offset: [2]i16 = @splat(0),
+    };
+
+    pub const RuleInfo = extern struct {
+        rule: u16 = 0,
+        table: u16 = std.math.maxInt(u16),
+        reserved: u32 = 0,
+        name: Span = .empty,
+        doc: Span = .empty,
+    };
+
+    pub const EnumValue = extern struct {
+        type: Span = .empty,
+        name: Span = .empty,
+        doc: Span = .empty,
+        value: u32 = 0,
+        is_flag: u32 = 0,
+    };
+
+    pub fn Row(comptime t: Table) type {
+        return switch (t) {
+            .file => plain.File,
+            .section => plain.Section,
+            .@"opaque" => plain.Opaque,
+            .deviation => plain.Deviation,
+            .word => plain.Word,
+            .text => plain.Text,
+            .heap => plain.Heap,
+            .record => plain.Record,
+            .item => plain.Item,
+            .type_pool => plain.TypePool,
+            .type => plain.Type,
+            .type_map => plain.TypeMap,
+            .type_map_entry => plain.TypeMapEntry,
+            .heap_types => plain.HeapTypes,
+            .data_space => plain.DataSpace,
+            .data_slot => plain.DataSlot,
+            .link_list => plain.LinkList,
+            .link => plain.Link,
+            .link_part => plain.LinkPart,
+            .text_block => plain.TextBlock,
+            .number_block => plain.NumberBlock,
+            .number_record => plain.NumberRecord,
+            .digest => plain.Digest,
+            .version => plain.Version,
+            .save_record => plain.SaveRecord,
+            .history => plain.History,
+            .font_table => plain.FontTable,
+            .font => plain.Font,
+            .type_ref => plain.TypeRef,
+            .icon => plain.Icon,
+            .image => plain.Image,
+            .picture => plain.Picture,
+            .picture_chunk => plain.PictureChunk,
+            .code => plain.Code,
+            .code_region => plain.CodeRegion,
+            .code_import => plain.CodeImport,
+            .code_fixup => plain.CodeFixup,
+            .tag_store => plain.TagStore,
+            .tag_entry => plain.TagEntry,
+            .variant => plain.Variant,
+            .icon_edit => plain.IconEdit,
+            .icon_layer => plain.IconLayer,
+            .print => plain.Print,
+            .metafile => plain.Metafile,
+            .metafile_record => plain.MetafileRecord,
+            .text_record => plain.TextRecord,
+            .c_heap => plain.CHeap,
+            .directory => plain.Directory,
+            .directory_entry => plain.DirectoryEntry,
+            .fault => plain.Fault,
+            .object => plain.Object,
+            .reference => plain.Reference,
+            .extent => plain.Extent,
+            .node => plain.Node,
+            .terminal => plain.Terminal,
+            .wire => plain.Wire,
+            .wire_end => plain.WireEnd,
+            .wire_segment => plain.WireSegment,
+            .structure => plain.Structure,
+            .frame => plain.Frame,
+            .case_range => plain.CaseRange,
+            .constant => plain.Constant,
+            .control => plain.Control,
+            .draw => plain.Draw,
+            .derived_word => plain.Word,
+            .derived_text => plain.Text,
+            .link_name => plain.LinkName,
+            .link_path => plain.LinkPath,
+            .type_view => plain.TypeView,
+            .type_member => plain.TypeMember,
+            .pane_slot => plain.PaneSlot,
+            .summary => plain.Summary,
+            .utf8_text => plain.Utf8Text,
+            .coverage => plain.Coverage,
+            .object_text => plain.ObjectText,
+            .label => plain.Label,
+            .text_run => plain.TextRun,
+            .tag => plain.Tag,
+            .class => plain.Class,
+            .attribute => plain.Attribute,
+            .type_code => plain.TypeCode,
+            .link_kind => plain.LinkKind,
+            .refnum_kind => plain.NamedCode,
+            .measure_flavour => plain.NamedCode,
+            .primitive => plain.Primitive,
+            .primitive_terminal => plain.PrimitiveTerminal,
+            .rule => plain.RuleInfo,
+            .@"enum" => plain.EnumValue,
+        };
+    }
+};
+
 pub fn Ref(comptime t: Table) type {
     return switch (t) {
         .file => FileRow,

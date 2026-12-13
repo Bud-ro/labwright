@@ -8,6 +8,7 @@ extern const lw_schema_enum_value_count: u32;
 
 const header_prefix = "LW_";
 const type_prefix = "lw_";
+const struct_prefix = "struct_";
 const sentinel = "lw_sentinel";
 const no_table = std.math.maxInt(u16);
 const bits_per_byte = 8;
@@ -354,6 +355,68 @@ fn writeCases(g: *Gen, t: u16, f: c.lw_field) !void {
     }
 }
 
+fn writePlainType(out: *std.Io.Writer, comptime T: type) !void {
+    switch (@typeInfo(T)) {
+        .int => |i| try out.print("{c}{d}", .{ @as(u8, if (i.signedness == .signed) 'i' else 'u'), i.bits }),
+        .float => |f| try out.print("f{d}", .{f.bits}),
+        .array => |a| {
+            try out.print("[{d}]", .{a.len});
+            try writePlainType(out, a.child);
+        },
+        .@"struct" => if (T == c.lw_span) try out.print("Span", .{}) else return error.UnknownField,
+        else => return error.UnknownField,
+    }
+}
+
+fn plainDefault(info: *const c.lw_table_info, comptime T: type, name: []const u8) []const u8 {
+    switch (@typeInfo(T)) {
+        .array => return "@splat(0)",
+        .@"struct" => return ".empty",
+        else => {},
+    }
+    if (std.mem.endsWith(u8, name, "_first") or std.mem.endsWith(u8, name, "_count")) return "0";
+    for (info.fields[0..info.field_count]) |f| {
+        if (!std.mem.eql(u8, std.mem.span(f.name), name)) continue;
+        if ((f.type == c.LW_ROW and f.refers != no_table) or f.flags & c.LW_FIELD_NULLABLE != 0) return "std.math.maxInt(" ++ @typeName(T) ++ ")";
+    }
+    return "0";
+}
+
+fn writePlain(g: *Gen, info: *const c.lw_table_info) !void {
+    const c_name = std.mem.span(info.name);
+    @setEvalBranchQuota(1 << 20);
+    inline for (@typeInfo(c).@"struct".decl_names) |d| {
+        if (comptime !std.mem.startsWith(u8, d, struct_prefix ++ type_prefix)) continue;
+        const H = @field(c, d);
+        if (comptime @typeInfo(H) != .@"struct") continue;
+        if (std.mem.eql(u8, d[struct_prefix.len..], c_name)) {
+            try g.out.print("    pub const {s} = extern struct {{\n", .{try typeName(g.arena, c_name)});
+            const fields = @typeInfo(H).@"struct";
+            inline for (fields.field_names, fields.field_types) |name, T| {
+                try g.out.print("        {f}: ", .{std.zig.fmtIdP(name)});
+                try writePlainType(g.out, T);
+                try g.out.print(" = {s},\n", .{plainDefault(info, T, name)});
+            }
+            try g.out.print("    }};\n\n", .{});
+            return;
+        }
+    }
+    return error.NoHeaderStruct;
+}
+
+fn writePlainRows(g: *Gen) !void {
+    try g.out.print("pub const plain = struct {{\n    pub const Span = extern struct {{\n        at: u32 = 0,\n        len: u32 = 0,\n\n        pub const empty: Span = .{{}};\n    }};\n\n", .{});
+    for (g.tables, 0..) |info, i| {
+        const seen = for (g.tables[0..i]) |before| {
+            if (std.mem.eql(u8, std.mem.span(before.name), std.mem.span(info.name))) break true;
+        } else false;
+        if (!seen) try writePlain(g, info);
+    }
+    try g.out.print("    pub fn Row(comptime t: Table) type {{\n        return switch (t) {{\n", .{});
+    for (g.tables) |info| try g.out.print("            .{f} => plain.{s},\n", .{ std.zig.fmtIdP(std.mem.span(info.table)), try typeName(g.arena, std.mem.span(info.name)) });
+    try g.out.print("        }};\n    }}\n}};\n\n", .{});
+}
+
 fn readEnums(arena: std.mem.Allocator) ![]Enum {
     const first: [*]const SchemaValue = @ptrCast(&lw_schema_enum_values);
     const all = first[0..lw_schema_enum_value_count];
@@ -437,6 +500,8 @@ pub fn main(init: std.process.Init) !void {
     try out.print("pub fn Row(comptime t: Table) type {{\n    return switch (t) {{\n", .{});
     for (tables, 0..) |info, i| try out.print("        .{f} => {s},\n", .{ std.zig.fmtIdP(std.mem.span(info.table)), try g.rowName(@intCast(i)) });
     try out.print("    }};\n}}\n\n", .{});
+
+    try writePlainRows(&g);
 
     try out.print("pub fn Ref(comptime t: Table) type {{\n    return switch (t) {{\n", .{});
     for (tables) |info| try out.print("        .{f} => {s},\n", .{ std.zig.fmtIdP(std.mem.span(info.table)), try refName(arena, std.mem.span(info.table)) });
