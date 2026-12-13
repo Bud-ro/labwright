@@ -150,6 +150,7 @@ pub fn layerOf(t: Table) Layer {
 }
 
 pub fn Enum(comptime name: []const u8) type {
+    if (comptime std.mem.eql(u8, name, "lw_sentinel")) @compileError("lw_sentinel is not an enumeration: LW_NO_TABLE and LW_NO_FIELD share a value; use none, no_table and no_field");
     return HeaderEnum(name);
 }
 
@@ -173,7 +174,7 @@ fn HeaderEnum(comptime name: []const u8) type {
             _ = std.ascii.lowerString(&lower, d[header_prefix.len..]);
             const final = lower;
             n.* = &final;
-            v.* = @field(c, d);
+            v.* = @bitCast(@as(c_int, @field(c, d)));
         }
         const final_names = names;
         const final_values = values;

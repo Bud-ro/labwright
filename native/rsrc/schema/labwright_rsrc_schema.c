@@ -1024,7 +1024,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_status, LW_NO_FILE_INSIDE, "the bytes are a PNG that carries no RSRC file")
     VALUE(lw_status, LW_TRUNCATED, "the bytes begin as an RSRC file, or a PNG, but end before the end it gives itself")
     VALUE(lw_status, LW_DAMAGED, "the bytes begin as an RSRC file, or a PNG that carries one, but what follows does not hold together: an offset or count that points where nothing can be, a checksum that does not match")
-    VALUE(lw_status, LW_BAD_ARGUMENT, "a null pointer where one is needed; lw_open: a section that holds no file")
+    VALUE(lw_status, LW_BAD_ARGUMENT, "a null pointer where one is needed; lw_open: a section that holds no file; lw_emit: a form that is not one")
     VALUE(lw_emit_form, LW_EMIT_STORED, "compressed sections are compressed again; this is a file LabVIEW reads, whose bytes may differ from the parsed file's")
     VALUE(lw_emit_form, LW_EMIT_INFLATED, "compressed sections, of the document and of every document nested in it, are written inflated; the form the round trip and LW_T_EXTENT are stated in")
     VALUE(lw_layer, LW_STORED, "")

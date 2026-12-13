@@ -77,7 +77,8 @@ typedef enum lw_status {
   LW_DAMAGED,           /* the bytes begin as an RSRC file, or a PNG that carries one, but what follows does not
                            hold together: an offset or count that points where nothing can be, a checksum that
                            does not match */
-  LW_BAD_ARGUMENT       /* a null pointer where one is needed; lw_open: a section that holds no file */
+  LW_BAD_ARGUMENT       /* a null pointer where one is needed; lw_open: a section that holds no file;
+                           lw_emit: a form that is not one */
 } lw_status;
 
 /* A run of bytes in the document's pool. */
@@ -136,9 +137,10 @@ typedef enum lw_emit_form {
                        inflated; the form the round trip and LW_T_EXTENT are stated in */
 } lw_emit_form;
 
-/* Writes the file the document's stored tables describe. Sets *len to its size. If `cap` is
- * smaller, writes nothing and returns LW_BUFFER_TOO_SMALL, so a first call with cap 0 sizes
- * the buffer. */
+/* Writes the file the document's stored tables describe. Sets *len to its size; `len` may be
+ * null. If `cap` is smaller, writes nothing and returns LW_BUFFER_TOO_SMALL, so a first call with
+ * cap 0 sizes the buffer. A `form` that is not a value of lw_emit_form, or a null `out` where
+ * `cap` suffices, is LW_BAD_ARGUMENT. */
 LW_API lw_status lw_emit(const lw_doc *doc, lw_emit_form form, uint8_t *out, size_t cap, size_t *len);
 
 /* ---- Editing --------------------------------------------------------------------------- */
@@ -183,6 +185,8 @@ typedef struct lw_refusal {
   uint32_t rule;   /* lw_rule */
 } lw_refusal;
 
+/* In every function of an edit, a null pointer where one is needed is LW_BAD_ARGUMENT: the edit,
+ * the base, the place for a result, or the bytes or rows when their length or count is not 0. */
 LW_API lw_status lw_edit_begin(const lw_doc *base, lw_edit **edit);
 
 /* Adds bytes to the pool of the document being made and sets *at to where they are. */

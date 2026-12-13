@@ -106,10 +106,10 @@ pub fn parseBytes(bytes: []const u8) !*Doc {
 
 fn emitted(d: *const Doc, form: @import("emit.zig").Form) ![]u8 {
     var len: usize = 0;
-    try testing.expectEqual(rows.Status.buffer_too_small, abi.lw_emit(d, form, null, 0, &len));
+    try testing.expectEqual(rows.Status.buffer_too_small, abi.lw_emit(d, @backingInt(form), null, 0, &len));
     const out = try gpa.alloc(u8, len);
     errdefer gpa.free(out);
-    try testing.expectEqual(rows.Status.ok, abi.lw_emit(d, form, out.ptr, out.len, &len));
+    try testing.expectEqual(rows.Status.ok, abi.lw_emit(d, @backingInt(form), out.ptr, out.len, &len));
     return out;
 }
 
@@ -946,9 +946,32 @@ test "the public module reads tables of every layer, texts in UTF-8 and the head
     const kind = api.Enum("lw_node_kind");
     try testing.expectEqual(1, @backingInt(kind.node_primitive));
     try testing.expectEqual(@backingInt(rules.FaultReason.c_heap_not_derived), @backingInt(api.Enum("lw_fault_reason").fault_c_heap_not_derived));
+    try testing.expectEqual(0x80000000, @backingInt(api.Enum("lw_save_status").save_broken_polymorphic_vi));
     const primitives = try api.catalogue(.primitive);
     try testing.expectEqual(5, try api.catalogueFind(.primitive, primitives[5].id));
     try testing.expectEqual(null, d.open(0));
     try testing.expectEqual(api.Status.truncated, api.status(error.Truncated));
 }
 
+test "every enumeration of the header and of LW_T_ENUM is a Zig enumeration" {
+    const api = @import("lib.zig");
+    const c = @import("c");
+    @setEvalBranchQuota(1_000_000);
+    var names: [256][]const u8 = undefined;
+    var n: usize = 0;
+    inline for (comptime @typeInfo(c).@"struct".decl_names) |d| {
+        if (comptime std.mem.startsWith(u8, d, "enum_lw_")) {
+            _ = api.Enum(d["enum_".len..]);
+            names[n] = d["enum_".len..];
+            n += 1;
+        }
+    }
+    const pool = try api.cataloguePool();
+    for (try api.catalogue(.@"enum")) |v| {
+        const t = pool[v.type.at..][0..v.type.len];
+        if (std.mem.eql(u8, t, "lw_sentinel")) continue;
+        for (names[0..n]) |name| {
+            if (std.mem.eql(u8, name, t)) break;
+        } else return error.TestUnexpectedResult;
+    }
+}

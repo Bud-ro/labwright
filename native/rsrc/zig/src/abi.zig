@@ -78,29 +78,30 @@ pub export fn lw_release(doc: ?*const Doc) callconv(.c) void {
     if (doc) |d| mut(d).release();
 }
 
-pub export fn lw_emit(doc: ?*const Doc, form: emit.Form, out: ?[*]u8, cap: usize, len: ?*usize) callconv(.c) Status {
+pub export fn lw_emit(doc: ?*const Doc, form: c_int, out: ?[*]u8, cap: usize, len: ?*usize) callconv(.c) Status {
     const d = doc orelse return .bad_argument;
-    var p = emit.plan(d, form) catch |e| return status(e);
+    const f = std.enums.fromInt(emit.Form, form) orelse return .bad_argument;
+    var p = emit.plan(d, f) catch |e| return status(e);
     defer p.deinit();
     const total: usize = @intCast(p.total);
     if (len) |l| l.* = total;
     if (cap < total) return .buffer_too_small;
-    const dst = out orelse return .buffer_too_small;
+    const dst = out orelse return .bad_argument;
     emit.write(&p, dst[0..total]) catch |e| return status(e);
     return .ok;
 }
 
 pub export fn lw_edit_begin(base: ?*const Doc, out: ?**edit.Edit) callconv(.c) Status {
-    const d = base orelse return .invalid_edit;
-    const dst = out orelse return .invalid_edit;
+    const d = base orelse return .bad_argument;
+    const dst = out orelse return .bad_argument;
     dst.* = edit.Edit.begin(mut(d)) catch return .out_of_memory;
     return .ok;
 }
 
 pub export fn lw_edit_bytes(e: ?*edit.Edit, bytes: ?[*]const u8, len: usize, at: ?*Span) callconv(.c) Status {
-    const ed = e orelse return .invalid_edit;
-    const dst = at orelse return .invalid_edit;
-    const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .invalid_edit)[0..len];
+    const ed = e orelse return .bad_argument;
+    const dst = at orelse return .bad_argument;
+    const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .bad_argument)[0..len];
     const span = ed.bytes(src);
     if (span.at == rows.none) return .out_of_memory;
     dst.* = span;
@@ -108,15 +109,15 @@ pub export fn lw_edit_bytes(e: ?*edit.Edit, bytes: ?[*]const u8, len: usize, at:
 }
 
 pub export fn lw_edit_table(e: ?*edit.Edit, table: u16, data: ?*const anyopaque, count: u32) callconv(.c) Status {
-    const ed = e orelse return .invalid_edit;
+    const ed = e orelse return .bad_argument;
     return ed.table(table, data, count);
 }
 
 pub export fn lw_edit_commit(e: ?*edit.Edit, out: ?**Doc, refusal: ?*rows.Refusal) callconv(.c) Status {
-    const ed = e orelse return .invalid_edit;
+    const ed = e orelse return .bad_argument;
     const dst = out orelse {
         ed.abort();
-        return .invalid_edit;
+        return .bad_argument;
     };
     return ed.commit(dst, refusal);
 }

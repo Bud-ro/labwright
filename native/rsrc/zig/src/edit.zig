@@ -67,7 +67,7 @@ pub const Edit = struct {
         if (!t.isStored()) return .invalid_edit;
         const size = @as(u64, count) * rows.rowSize(t);
         if (size > std.math.maxInt(u32)) return .too_large;
-        if (size != 0 and data == null) return .invalid_edit;
+        if (size != 0 and data == null) return .bad_argument;
         const src: []const u8 = if (size == 0) &.{} else @as([*]const u8, @ptrCast(data.?))[0..@intCast(size)];
         const block = Block.copy(src, count) catch return .out_of_memory;
         if (e.tables[raw]) |old| old.release();

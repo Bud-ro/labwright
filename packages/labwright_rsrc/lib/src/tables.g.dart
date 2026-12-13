@@ -39,7 +39,7 @@ enum LwStatus {
   /// The bytes begin as an RSRC file, or a PNG that carries one, but what follows does not hold together: an offset or count that points where nothing can be, a checksum that does not match.
   damaged(8),
 
-  /// A null pointer where one is needed; lw_open: a section that holds no file.
+  /// A null pointer where one is needed; lw_open: a section that holds no file; lw_emit: a form that is not one.
   badArgument(9);
 
   const LwStatus(this.value);
