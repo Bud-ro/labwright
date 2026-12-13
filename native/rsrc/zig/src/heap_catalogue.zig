@@ -14,7 +14,7 @@ fn class(comptime code: u16, comptime heap: u16, comptime role: Role, comptime s
 
 pub const class_entries = [_]pool.Entry(rows.Class){
     class(0x0009, 0, .decoration, .inferred, "Chrome", "chrome"),
-    class(0x000a, 0, .terminal, .confirmed, "Label", "text_label"),
+    class(0x000a, 0, .part, .confirmed, "Label", "text_label"),
     class(0x000b, 0, .terminal, .inferred, "Control part", "control_part"),
     class(0x000c, 0, .terminal_cluster, .confirmed, "Terminal cluster", "terminal_cluster"),
     class(0x000d, 0, .terminal, .confirmed, "Enum/ring item list", "item_list"),
