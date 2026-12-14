@@ -8,7 +8,7 @@ import 'package:labwright_rsrc/src/native.dart';
 
 const output = 'lib/src/tables.g.dart';
 const barrels = {'lib/labwright_rsrc.dart': 'hide', 'lib/edit.dart': 'show'};
-const _editApi = ['LwEdit', 'LwCommit', 'LwCommitted', 'LwRefused', 'LwRefusal'];
+const _editApi = ['RsrcDocumentEdit', 'LwEdit', 'LwCommit', 'LwCommitted', 'LwRefused', 'LwRefusal'];
 const _bitsPerByte = 8;
 const _reserved = {
   'assert', 'break', 'case', 'catch', 'class', 'const', 'continue', 'default', 'do', 'else', 'enum', 'extends', //
@@ -393,12 +393,12 @@ void _writeTableEnum(StringBuffer out, List<_Table> tables, Map<String, _Enum> b
 void _writeDocumentMixin(StringBuffer out, List<_Table> tables) {
   out
     ..writeln('mixin _LwDocumentTables {')
-    ..writeln('  T _view<T extends LwRows>(LwTable table, int rowSize, T Function(RsrcDocument, _Rows) make);');
+    ..writeln('  T _table<T extends LwRows>(LwTable table, int rowSize, T Function(RsrcDocument, _Rows) make);');
   for (final t in tables.where((t) => !t.catalog)) {
     out
       ..write(_docLine(t.doc, '  '))
       ..writeln(
-        '  ${t.className} get ${t.plural} => _view(LwTable.${t.plural}, ${t.className}.rowSize, ${t.className}._);',
+        '  ${t.className} get ${t.plural} => _table(LwTable.${t.plural}, ${t.className}.rowSize, ${t.className}._);',
       );
   }
   out
@@ -510,15 +510,22 @@ String _refDoc(_Field f, List<_Table> tables, Map<String, _Enum> byType) {
 Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<String, _Enum> byType) {
   final layout = _Layout(t);
   final names = <String>{};
-  void claim(String name) {
+  void claimShown(String name) {
     if (_tableMembers.contains(name) || !names.add(name) || _reserved.contains(name)) {
       throw StateError('${t.rowType}: the member $name clashes');
     }
   }
 
-  final methods = StringBuffer();
+  final shown = StringBuffer();
   final setters = StringBuffer();
-  for (final f in t.fields.where((f) => f.flags & _roleUnknown == 0 && !f.name.contains(_padding))) {
+  for (final f in t.fields) {
+    final hidden = f.flags & _roleUnknown != 0 || f.name.contains(_padding);
+    if (hidden && !t.stored) continue;
+    final methods = hidden ? StringBuffer() : shown;
+    void claim(String name) {
+      if (!hidden) claimShown(name);
+    }
+
     final own = f.values == null ? f.doc : f.doc.replaceFirst(RegExp('^${f.values}(:|\$)'), '').trim();
     methods.write(_docLine([own, _refDoc(f, tables, byType)].where((s) => s.isNotEmpty).join('. '), '  '));
     final e = f.values == null ? null : byType[f.values]!;
@@ -613,14 +620,19 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
   out
     ..writeln('  @override')
     ..writeln('  LwTable get tableId => LwTable.${t.plural};')
-    ..write(methods)
+    ..write(shown)
     ..write(_find(t, byType))
     ..writeln('}')
     ..writeln();
   if (!t.stored) return layout.lists;
   out
     ..write(
-      _docLine('rows of [${t.className}] in native memory the builder owns, to replace that table in an [LwEdit]', ''),
+      _docLine(
+        'rows of [${t.className}] in native memory the builder owns, to replace that table in an [LwEdit]. A builder '
+            'sets every field, those the rows do not read among them: fields whose role is not known and reserved '
+            'fields',
+        '',
+      ),
     )
     ..writeln('final class ${t.builderName} extends ${t.className} {')
     ..writeln(

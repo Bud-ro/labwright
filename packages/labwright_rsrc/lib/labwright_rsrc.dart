@@ -2,6 +2,7 @@
 
 export 'src/rsrc.dart'
     hide
+        RsrcDocumentEdit,
         LwEdit,
         LwCommit,
         LwCommitted,

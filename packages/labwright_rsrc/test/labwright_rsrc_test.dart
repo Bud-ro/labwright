@@ -153,6 +153,11 @@ void main() {
     expect('${refusal.table?.name} ${refusal.row} ${refusal.rule.name}', 'textBlocks 0 rowRange');
   });
 
+  test('a builder sets a field the rows do not read', () {
+    final history = LwHistoryBuilder(1)..setReserved12(0, 0x01020304);
+    expect(ByteData.sublistView(history.rowBytes).getUint32(16, Endian.host), 0x01020304);
+  });
+
   test('an aborted edit makes nothing', () {
     final edit = doc.edit()..abort();
     expect(edit.commit, throwsStateError);

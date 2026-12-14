@@ -311,14 +311,14 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
 
   Pointer<LwDocHandle> _doc;
   Uint8List? _pool;
-  final List<LwRows?> _views = List.filled(LwTable.values.length, null);
+  final List<LwRows?> _tables = List.filled(LwTable.values.length, null);
 
   /// The bytes every span of the document's rows points into.
   Uint8List get pool => _pool ??= _poolOf(_live);
 
   @override
-  T _view<T extends LwRows>(LwTable table, int rowSize, T Function(RsrcDocument, _Rows) make) =>
-      (_views[table.index] ??= () {
+  T _table<T extends LwRows>(LwTable table, int rowSize, T Function(RsrcDocument, _Rows) make) =>
+      (_tables[table.index] ??= () {
             final rows = make(this, _rowsOf(_live, table, rowSize));
             lwPool(_doc, _scratch.cast());
             if (_scratch.value != _pool?.length) _pool = null;
@@ -414,9 +414,6 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
     return out.asTypedList(len, finalizer: malloc.nativeFree);
   }
 
-  /// An edit that starts from this document.
-  LwEdit edit() => LwEdit._(this);
-
   /// A hold on this document to send to another isolate.
   LwSharedDocument share() {
     lwRetain(_live);
@@ -424,7 +421,7 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
   }
 
   /// Releases this object's hold on the native document and drops its cached views; using this
-  /// object afterwards throws a [StateError], and a second call does nothing. Row views and pool
+  /// object afterwards throws a [StateError], and a second call does nothing. Table rows and pool
   /// bytes handed out earlier each pin the document, so its memory is freed only once they, too, are
   /// unreachable.
   void dispose() {
@@ -432,9 +429,15 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
     _releaser.detach(this);
     lwRelease(_doc);
     _doc = nullptr;
-    _views.fillRange(0, _views.length, null);
+    _tables.fillRange(0, _tables.length, null);
     _pool = null;
   }
+}
+
+/// What the edit import adds to [RsrcDocument].
+extension RsrcDocumentEdit on RsrcDocument {
+  /// An edit that starts from this document.
+  LwEdit edit() => LwEdit._(this);
 }
 
 /// Replacements of whole tables of a document, committed together into a new document.

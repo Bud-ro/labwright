@@ -2064,240 +2064,240 @@ enum LwTable {
 }
 
 mixin _LwDocumentTables {
-  T _view<T extends LwRows>(LwTable table, int rowSize, T Function(RsrcDocument, _Rows) make);
+  T _table<T extends LwRows>(LwTable table, int rowSize, T Function(RsrcDocument, _Rows) make);
 
   /// The file as a whole; one row. The file as a whole. Offsets, sizes, the second copy of the header and all padding are not here: lw_emit works them out.
-  LwFileRows get files => _view(LwTable.files, LwFileRows.rowSize, LwFileRows._);
+  LwFileRows get files => _table(LwTable.files, LwFileRows.rowSize, LwFileRows._);
 
   /// Every section, block by block in the order the file lists them. One section. Key: tag and id together, as (tag << 32) | (uint32_t)id.
-  LwSectionRows get sections => _view(LwTable.sections, LwSectionRows.rowSize, LwSectionRows._);
+  LwSectionRows get sections => _table(LwTable.sections, LwSectionRows.rowSize, LwSectionRows._);
 
   /// The body of a section the library does not read. The body of a section the library carries without reading.
-  LwOpaqueRows get opaques => _view(LwTable.opaques, LwOpaqueRows.rowSize, LwOpaqueRows._);
+  LwOpaqueRows get opaques => _table(LwTable.opaques, LwOpaqueRows.rowSize, LwOpaqueRows._);
 
   /// Where the file breaks a rule lw_emit would apply. A place where the file does not hold what the format's rules imply. lw_emit applies every rule except where a row here says otherwise, so a file that follows the rules has no rows.
-  LwDeviationRows get deviations => _view(LwTable.deviations, LwDeviationRows.rowSize, LwDeviationRows._);
+  LwDeviationRows get deviations => _table(LwTable.deviations, LwDeviationRows.rowSize, LwDeviationRows._);
 
   /// Lists of numbers owned by rows of other tables.
-  LwWordRows get words => _view(LwTable.words, LwWordRows.rowSize, LwWordRows._);
+  LwWordRows get words => _table(LwTable.words, LwWordRows.rowSize, LwWordRows._);
 
   /// Lists of texts owned by rows of other tables.
-  LwTextRows get texts => _view(LwTable.texts, LwTextRows.rowSize, LwTextRows._);
+  LwTextRows get texts => _table(LwTable.texts, LwTextRows.rowSize, LwTextRows._);
 
   /// One per BDHb or FPHb section.
-  LwHeapRows get heaps => _view(LwTable.heaps, LwHeapRows.rowSize, LwHeapRows._);
+  LwHeapRows get heaps => _table(LwTable.heaps, LwHeapRows.rowSize, LwHeapRows._);
 
   /// Every record of every heap, in file order. One record of a heap. A heap is a stream of records; some open a scope that later records sit inside, which makes the stream a tree. The record that closes a scope is not a row: it follows from the one that opened it. In an lw_heap's body, after its big-endian u32 length, a record begins with a lead byte and an id byte, and its id is the lead's low two bits (the page) above the id byte. A lead of 0x04 to 0x06 is an LW_RECORD_NUMBER of no value bytes. A lead above 0x1f whose low nibble is 4 to 6 is an attribute: of high nibble 0xc an LW_RECORD_BYTES, whose third byte is its length, or 0xff and a big-endian u16, or 0xfe and a big-endian u32, and then its bytes; of any other an LW_RECORD_NUMBER, followed by its value, big-endian, in as many bytes as the high nibble says (2: one, 4: two, 6: three, 8: four; 0 and 0xe none, 0xe being LW_FORM_FLAG_SET). A lead of 0x10 to 0x13 whose fourth byte is an item tag opens a scope: an LW_RECORD_OBJECT when its third byte is 2 and the items are 0xfe and the class code (big-endian u16), then 0xfd and the oid; else an LW_RECORD_LIST of as many items as its third byte says, big-endian u16 numbers after one 0xfb, or each a tag and a value (0xfd an oid; 0xfe, or 0xfa, a big-endian u16). A lead of 0x14 to 0x17 whose third byte is 1 and fourth 0xfd is an LW_RECORD_REFERENCE, the oid after it. An oid is a big-endian u16 below 0x8000, else 0x80 0x00 and a big-endian u32. A lead of 0x08 to 0x0b closes the open scope of that page and id byte and is no row; any other lead up to 0x1f is an LW_RECORD_TOKEN of those two bytes. An lw_c_heap differs where lw_record_form says.
-  LwRecordRows get records => _view(LwTable.records, LwRecordRows.rowSize, LwRecordRows._);
+  LwRecordRows get records => _table(LwTable.records, LwRecordRows.rowSize, LwRecordRows._);
 
   /// The items of records that are lists.
-  LwItemRows get items => _view(LwTable.items, LwItemRows.rowSize, LwItemRows._);
+  LwItemRows get items => _table(LwTable.items, LwItemRows.rowSize, LwItemRows._);
 
   /// One per type pool.
-  LwTypePoolRows get typePools => _view(LwTable.typePools, LwTypePoolRows.rowSize, LwTypePoolRows._);
+  LwTypePoolRows get typePools => _table(LwTable.typePools, LwTypePoolRows.rowSize, LwTypePoolRows._);
 
   /// One type descriptor.
-  LwTypeRows get types => _view(LwTable.types, LwTypeRows.rowSize, LwTypeRows._);
+  LwTypeRows get types => _table(LwTable.types, LwTypeRows.rowSize, LwTypeRows._);
 
   /// One per TM80 section. Which top-level types have a default value in the data space, and how it is stored.
-  LwTypeMapRows get typeMaps => _view(LwTable.typeMaps, LwTypeMapRows.rowSize, LwTypeMapRows._);
+  LwTypeMapRows get typeMaps => _table(LwTable.typeMaps, LwTypeMapRows.rowSize, LwTypeMapRows._);
 
   /// One per entry of a type map.
   LwTypeMapEntryRows get typeMapEntries =>
-      _view(LwTable.typeMapEntries, LwTypeMapEntryRows.rowSize, LwTypeMapEntryRows._);
+      _table(LwTable.typeMapEntries, LwTypeMapEntryRows.rowSize, LwTypeMapEntryRows._);
 
   /// One per DTHP section. Where the types that heap objects name begin.
-  LwHeapTypesRows get heapTypes => _view(LwTable.heapTypes, LwHeapTypesRows.rowSize, LwHeapTypesRows._);
+  LwHeapTypesRows get heapTypes => _table(LwTable.heapTypes, LwHeapTypesRows.rowSize, LwHeapTypesRows._);
 
   /// One per DFDS section.
-  LwDataSpaceRows get dataSpaces => _view(LwTable.dataSpaces, LwDataSpaceRows.rowSize, LwDataSpaceRows._);
+  LwDataSpaceRows get dataSpaces => _table(LwTable.dataSpaces, LwDataSpaceRows.rowSize, LwDataSpaceRows._);
 
   /// One default value, flattened by its type. A type-map entry has none when it has UNSTORED3, UNSTORED10 or UNSTORED11; else, with HAS_SAVE_DATA or STORED_VALUE0, its whole value, read by the entry's type; else, for a cluster entry, some of its members end to end: with FRONT_PANEL_OPERATION member 2 (0-based) in a file saved before LabVIEW 10.0 and member 1 from 10.0, with CHART_HISTORY members 1 to 3. Before 10.0 every control and every diagram constant names its entry by its tdOffset attribute (0x127); from 10.0 none does, most entries are blocks of the compiled data space, and which control or constant an entry belongs to is not yet decoded.
-  LwDataSlotRows get dataSlots => _view(LwTable.dataSlots, LwDataSlotRows.rowSize, LwDataSlotRows._);
+  LwDataSlotRows get dataSlots => _table(LwTable.dataSlots, LwDataSlotRows.rowSize, LwDataSlotRows._);
 
   /// One per link info section. The links of a list are consecutive rows, and the lists cover LW_T_LINK in order.
-  LwLinkListRows get linkLists => _view(LwTable.linkLists, LwLinkListRows.rowSize, LwLinkListRows._);
+  LwLinkListRows get linkLists => _table(LwTable.linkLists, LwLinkListRows.rowSize, LwLinkListRows._);
 
   /// One thing the file depends on. The links of a list are consecutive rows, and the lists cover the table in order.
-  LwLinkRows get links => _view(LwTable.links, LwLinkRows.rowSize, LwLinkRows._);
+  LwLinkRows get links => _table(LwTable.links, LwLinkRows.rowSize, LwLinkRows._);
 
   /// The pieces of a dependency's body, in file order.
-  LwLinkPartRows get linkParts => _view(LwTable.linkParts, LwLinkPartRows.rowSize, LwLinkPartRows._);
+  LwLinkPartRows get linkParts => _table(LwTable.linkParts, LwLinkPartRows.rowSize, LwLinkPartRows._);
 
   /// One per section that holds texts. A section made of texts.
-  LwTextBlockRows get textBlocks => _view(LwTable.textBlocks, LwTextBlockRows.rowSize, LwTextBlockRows._);
+  LwTextBlockRows get textBlocks => _table(LwTable.textBlocks, LwTextBlockRows.rowSize, LwTextBlockRows._);
 
   /// One per section that holds numbers. A section made of numbers: tables of object ids, small fixed records, counted lists.
-  LwNumberBlockRows get numberBlocks => _view(LwTable.numberBlocks, LwNumberBlockRows.rowSize, LwNumberBlockRows._);
+  LwNumberBlockRows get numberBlocks => _table(LwTable.numberBlocks, LwNumberBlockRows.rowSize, LwNumberBlockRows._);
 
   /// One record of a number block of form LW_NUMBERS_RECORDS or LW_NUMBERS_SCOPES.
   LwNumberRecordRows get numberRecords =>
-      _view(LwTable.numberRecords, LwNumberRecordRows.rowSize, LwNumberRecordRows._);
+      _table(LwTable.numberRecords, LwNumberRecordRows.rowSize, LwNumberRecordRows._);
 
   /// One per digest section. A section of 16-byte digests whose inputs are not known.
-  LwDigestRows get digests => _view(LwTable.digests, LwDigestRows.rowSize, LwDigestRows._);
+  LwDigestRows get digests => _table(LwTable.digests, LwDigestRows.rowSize, LwDigestRows._);
 
   /// One per vers section. A version record.
-  LwVersionRows get versions => _view(LwTable.versions, LwVersionRows.rowSize, LwVersionRows._);
+  LwVersionRows get versions => _table(LwTable.versions, LwVersionRows.rowSize, LwVersionRows._);
 
   /// One per LVSR section. The save record: a version word, the VI's kind, its settings and its status bits. Integers are big-endian in the file.
-  LwSaveRecordRows get saveRecords => _view(LwTable.saveRecords, LwSaveRecordRows.rowSize, LwSaveRecordRows._);
+  LwSaveRecordRows get saveRecords => _table(LwTable.saveRecords, LwSaveRecordRows.rowSize, LwSaveRecordRows._);
 
   /// One per HIST section. The revision history record. Integers are big-endian in the file.
-  LwHistoryRows get histories => _view(LwTable.histories, LwHistoryRows.rowSize, LwHistoryRows._);
+  LwHistoryRows get histories => _table(LwTable.histories, LwHistoryRows.rowSize, LwHistoryRows._);
 
   /// One per FTAB section. The font table the heaps' text runs name fonts from. Integers are big-endian in the file.
-  LwFontTableRows get fontTables => _view(LwTable.fontTables, LwFontTableRows.rowSize, LwFontTableRows._);
+  LwFontTableRows get fontTables => _table(LwTable.fontTables, LwFontTableRows.rowSize, LwFontTableRows._);
 
   /// One font of a font table. Its name follows the records as a Pascal string, the names packed in the order of the fonts that have one.
-  LwFontRows get fonts => _view(LwTable.fonts, LwFontRows.rowSize, LwFontRows._);
+  LwFontRows get fonts => _table(LwTable.fonts, LwFontRows.rowSize, LwFontRows._);
 
   /// A section that names one type: the connector pane's (CONP, CPC2, CPD2) or the front panel's datalog type (FPTD). Of a control, a global or a polymorphic VI (lw_save_record.vi_type), CONP names a type that is not a function wherever the document has a VCTP section to resolve it in; it is lw_summary.connector.
-  LwTypeRefRows get typeRefs => _view(LwTable.typeRefs, LwTypeRefRows.rowSize, LwTypeRefRows._);
+  LwTypeRefRows get typeRefs => _table(LwTable.typeRefs, LwTypeRefRows.rowSize, LwTypeRefRows._);
 
   /// One per icon section. A 32 by 32 icon of palette indices, rows top to bottom.
-  LwIconRows get icons => _view(LwTable.icons, LwIconRows.rowSize, LwIconRows._);
+  LwIconRows get icons => _table(LwTable.icons, LwIconRows.rowSize, LwIconRows._);
 
   /// One per DSIM section. A data-space image. The head repeats the geometry and holds zero words; lw_emit writes those.
-  LwImageRows get images => _view(LwTable.images, LwImageRows.rowSize, LwImageRows._);
+  LwImageRows get images => _table(LwTable.images, LwImageRows.rowSize, LwImageRows._);
 
   /// A PNG or MNG stream. Its signature, chunk lengths and checksums are not stored.
-  LwPictureRows get pictures => _view(LwTable.pictures, LwPictureRows.rowSize, LwPictureRows._);
+  LwPictureRows get pictures => _table(LwTable.pictures, LwPictureRows.rowSize, LwPictureRows._);
 
   /// One chunk of a picture.
   LwPictureChunkRows get pictureChunks =>
-      _view(LwTable.pictureChunks, LwPictureChunkRows.rowSize, LwPictureChunkRows._);
+      _table(LwTable.pictureChunks, LwPictureChunkRows.rowSize, LwPictureChunkRows._);
 
   /// One per VICD section. Compiled code for one architecture. Integers are little-endian in the file but architecture. The header is five words, unknown0, architecture, table_at, unknown12 and unknown16, and the characters "code". In LW_CODE_IMAGE, image holds what follows. LW_CODE_REGIONS is read for the architectures i386 and m386, whose address words are 4 bytes, and wx64, mx64 and AM64, whose address words are 8; what follows the header is: unknown24, unknown28, an address word of zero, and the offset of the trailer as an address word; fill zero bytes, then the regions back to back up to table_at; the fixup table: the word 0xBADEEBAD, the number of imports, the number of regions, two zero words and each region's offset; each import as its two half-words, a count and that many fixups; and each region's offset again, a count and that many fixups; the trailer: the characters "CODE", trailer_unknown4, two address words of zero, the trailer's offset again, a count of texts, and each text as a word of its length and its bytes, padded with zero bytes to a multiple of four. LW_CODE_LISTS is read for the same architectures; what follows the header is: unknown24 and unknown28 when unknown12 has bit 0x100, an address word of zero, and the offset of the trailer as an address word; one region, up to table_at; entries: eight bytes an entry, an offset word that lies in the region and two half-words, up to and including the first entry whose offset word is 1; an address word of zero; pages: a half-word count of 64 KiB pages and, for each page in turn, a half-word count and that many half-word offsets within the page, each the place in the region of an address word whose value is an offset into the region; fill zero bytes up to the trailer; the trailer: the characters "CODE", trailer_unknown4, trailer_fill zero bytes, the trailer's offset again as an address word, and, when counted is 1, a count of texts and the texts as in LW_CODE_REGIONS. Offsets are from the start of the section. The library frames every count, offset and word of those layouts; it classes the bytes of the regions as machine code and data for the architecture and does not interpret them.
-  LwCodeRows get codes => _view(LwTable.codes, LwCodeRows.rowSize, LwCodeRows._);
+  LwCodeRows get codes => _table(LwTable.codes, LwCodeRows.rowSize, LwCodeRows._);
 
   /// One region of a code section of form LW_CODE_REGIONS, or the one region of a code section of form LW_CODE_LISTS, which lists no fixups.
-  LwCodeRegionRows get codeRegions => _view(LwTable.codeRegions, LwCodeRegionRows.rowSize, LwCodeRegionRows._);
+  LwCodeRegionRows get codeRegions => _table(LwTable.codeRegions, LwCodeRegionRows.rowSize, LwCodeRegionRows._);
 
   /// One import of a code section's fixup table: two half-words that are framed but whose roles are not known, and the fixups listed after them.
-  LwCodeImportRows get codeImports => _view(LwTable.codeImports, LwCodeImportRows.rowSize, LwCodeImportRows._);
+  LwCodeImportRows get codeImports => _table(LwTable.codeImports, LwCodeImportRows.rowSize, LwCodeImportRows._);
 
   /// One fixup of a code section. One fixup: a place in a region and the words the table gives it.
-  LwCodeFixupRows get codeFixups => _view(LwTable.codeFixups, LwCodeFixupRows.rowSize, LwCodeFixupRows._);
+  LwCodeFixupRows get codeFixups => _table(LwTable.codeFixups, LwCodeFixupRows.rowSize, LwCodeFixupRows._);
 
   /// One per VITS, BDTS or FPTS section. A store of (name, value) tags.
-  LwTagStoreRows get tagStores => _view(LwTable.tagStores, LwTagStoreRows.rowSize, LwTagStoreRows._);
+  LwTagStoreRows get tagStores => _table(LwTable.tagStores, LwTagStoreRows.rowSize, LwTagStoreRows._);
 
   /// One tag: a name and a flattened variant.
-  LwTagEntryRows get tagEntries => _view(LwTable.tagEntries, LwTagEntryRows.rowSize, LwTagEntryRows._);
+  LwTagEntryRows get tagEntries => _table(LwTable.tagEntries, LwTagEntryRows.rowSize, LwTagEntryRows._);
 
   /// One per STR  section, per flattened variant a tag holds, and per attribute. A flattened variant: the version word of the LabVIEW that flattened it, its own types, the value of its top-level type flattened by that type, and its attributes, each a u32-counted name and a variant.
-  LwVariantRows get variants => _view(LwTable.variants, LwVariantRows.rowSize, LwVariantRows._);
+  LwVariantRows get variants => _table(LwTable.variants, LwVariantRows.rowSize, LwVariantRows._);
 
   /// One per value of the tag NI_IconEditor the library frames. The document of the icon editor, as a VI keeps it in its tag NI_IconEditor: the bytes of a string variant after its length word, in the one form the library frames. Integers are big-endian. The bytes are the version text, a carriage return and a zero byte, then a flattened object of one class level: the u32 1, the count of levels; the qualified name of its class as a byte that counts the bytes after it to the end of the name, each part as a Pascal string, and a zero byte; zero bytes up to a multiple of four from the count; the class version as four u16; the u32 length of the object's data; that data: unknown0 and unknown2 as u16; a path, the characters "PTH0", the u32 length of what follows, the u16 path type, a u16 count and the components as Pascal strings; the composite picture, u32-counted; a u32 count of layers and the layers, each a flattened object of the same shape whose data lw_icon_layer describes; four u32-counted texts; four u32 words; the font name, u32-counted; five bytes.
-  LwIconEditRows get iconEdits => _view(LwTable.iconEdits, LwIconEditRows.rowSize, LwIconEditRows._);
+  LwIconEditRows get iconEdits => _table(LwTable.iconEdits, LwIconEditRows.rowSize, LwIconEditRows._);
 
   /// One layer of an icon edit. Its data is unknown0 and unknown4 as i32, its picture, u32-counted, its name, u32-counted, unknown_end0, unknown_end1 and unknown_end2 as u16. A picture of form LW_ICON_PICTURE_PIXMAP or LW_ICON_PICTURE_MASKED is one drawing instruction: the u16 opcode, the u32 length of what follows, the u32 length of the pixels, top, left, bottom and right as i16, depth as u16, unknown20 and unknown24 as u32, unknown28 as u16, the pixels and, for 0x28, the mask.
-  LwIconLayerRows get iconLayers => _view(LwTable.iconLayers, LwIconLayerRows.rowSize, LwIconLayerRows._);
+  LwIconLayerRows get iconLayers => _table(LwTable.iconLayers, LwIconLayerRows.rowSize, LwIconLayerRows._);
 
   /// One per PRT section. Print settings. Integers and floats are little-endian in the file; a float is held as the bits of an IEEE single.
-  LwPrintRows get prints => _view(LwTable.prints, LwPrintRows.rowSize, LwPrintRows._);
+  LwPrintRows get prints => _table(LwTable.prints, LwPrintRows.rowSize, LwPrintRows._);
 
   /// One per WEMF section. A Windows enhanced metafile. Integers are little-endian in the file.
-  LwMetafileRows get metafiles => _view(LwTable.metafiles, LwMetafileRows.rowSize, LwMetafileRows._);
+  LwMetafileRows get metafiles => _table(LwTable.metafiles, LwMetafileRows.rowSize, LwMetafileRows._);
 
   /// One record of a metafile after its header. A record of type 76 (EMR_BITBLT) or 81 (EMR_STRETCHDIBITS) of the open specification [MS-EMF] is read, when its offsets place its bitmap right after its fixed fields, as those fields (23 or 18 little-endian words, in the specification's order), the bitmap's header and color table (bitmap_info), and its pixels (bits). A record of type 70 (EMR_COMMENT) whose data is a public comment holding a Windows metafile (identifier GDIC, comment type 0x80000001) is read, when its sizes agree, as seven little-endian words (the data size, the identifier, the comment type, three words not interpreted and the metafile's size), the metafile (windows_metafile), and the bytes that pad the record (parameters). A record of type 9, 10 or 11 (EMR_SETWINDOWEXTEX, EMR_SETWINDOWORGEX, EMR_SETVIEWPORTEXTEX) of two words, 17 to 20, 24, 25, 37 or 48 (EMR_SETMAPMODE, EMR_SETBKMODE, EMR_SETPOLYFILLMODE, EMR_SETROP2, EMR_SETTEXTCOLOR, EMR_SETBKCOLOR, EMR_SELECTOBJECT, EMR_SELECTPALETTE) of one, or 38 (EMR_CREATEPEN) of five, is read as those little-endian words. So, when its sizes agree, is a record of type 49 (EMR_CREATEPALETTE): a handle, the palette's version 0x300 and entry count as the low and high halves of one word, and each entry; of type 14 (EMR_EOF): the entry count, the offset 16, each palette entry and the record's size; and of type 75 (EMR_EXTSELECTCLIPRGN): the region's size, the mode and the region, a 32-byte header and its rectangles, as words. Other records keep their parameters.
   LwMetafileRecordRows get metafileRecords =>
-      _view(LwTable.metafileRecords, LwMetafileRecordRows.rowSize, LwMetafileRecordRows._);
+      _table(LwTable.metafileRecords, LwMetafileRecordRows.rowSize, LwMetafileRecordRows._);
 
   /// One per TRec section. A text record. Integers are big-endian in the file.
-  LwTextRecordRows get textRecords => _view(LwTable.textRecords, LwTextRecordRows.rowSize, LwTextRecordRows._);
+  LwTextRecordRows get textRecords => _table(LwTable.textRecords, LwTextRecordRows.rowSize, LwTextRecordRows._);
 
   /// A heap in the c encoding, a BDHc or FPHc section: a big-endian u32 counting the bytes after it, a stream of records, a table of big-endian u16 values, and a big-endian u32 giving the table's length in bytes. The stream is read by the rules of lw_heap's records, except that an object or reference holds no oid (LW_FORM_BARE_OID, LW_FORM_VOID_OID).
-  LwCHeapRows get cHeaps => _view(LwTable.cHeaps, LwCHeapRows.rowSize, LwCHeapRows._);
+  LwCHeapRows get cHeaps => _table(LwTable.cHeaps, LwCHeapRows.rowSize, LwCHeapRows._);
 
   /// A library's directory, an ADir section: big-endian u32 words, the second the characters adir, then a big-endian u32 count and that many entries.
-  LwDirectoryRows get directories => _view(LwTable.directories, LwDirectoryRows.rowSize, LwDirectoryRows._);
+  LwDirectoryRows get directories => _table(LwTable.directories, LwDirectoryRows.rowSize, LwDirectoryRows._);
 
   /// One entry of a directory: eight big-endian u32 words and a Pascal string, then zero bytes to a multiple of four bytes from the start of the section.
   LwDirectoryEntryRows get directoryEntries =>
-      _view(LwTable.directoryEntries, LwDirectoryEntryRows.rowSize, LwDirectoryEntryRows._);
+      _table(LwTable.directoryEntries, LwDirectoryEntryRows.rowSize, LwDirectoryEntryRows._);
 
   /// What could not be decoded, and why. Where decoding stopped, and why. A heap of LW_T_C_HEAP (BDHc, FPHc) is framed into records and a BDHP or FPHP heap is held opaque, but no object, node, wire or control is derived from either: each such section has a fault of reason LW_FAULT_OLDER_FORM_NOT_DERIVED.
-  LwFaultRows get faults => _view(LwTable.faults, LwFaultRows.rowSize, LwFaultRows._);
+  LwFaultRows get faults => _table(LwTable.faults, LwFaultRows.rowSize, LwFaultRows._);
 
   /// The objects the heap records describe, as a tree. One object of a diagram or panel: a node, a wire, a terminal, a control, a label. Rows are in the order the heaps hold them, so an object's descendants are the rows after it up to `end`, and its children are found by starting at the row after it and stepping to each one's `end`; the rows of one heap ascend by `record`, so the object a record opens is found by bisection. Key: oid, which is unique across both heaps of a file.
-  LwObjectRows get objects => _view(LwTable.objects, LwObjectRows.rowSize, LwObjectRows._);
+  LwObjectRows get objects => _table(LwTable.objects, LwObjectRows.rowSize, LwObjectRows._);
 
   /// Every reference from one object to another.
-  LwReferenceRows get references => _view(LwTable.references, LwReferenceRows.rowSize, LwReferenceRows._);
+  LwReferenceRows get references => _table(LwTable.references, LwReferenceRows.rowSize, LwReferenceRows._);
 
   /// Where each stored row lies in the emitted file. Where one stored row lies in the file lw_emit writes in the LW_EMIT_INFLATED form, and where single fields of it lie. Rows are in file order, a row before its fields. Every stored row of the document has at least one extent of its own (field LW_NO_FIELD), which covers all that is written for it, the length words and padding of its parts included; a row that writes nothing, as a code region or a number block of no bytes, has an extent of length 0. A field extent covers the field's own bytes and nothing else: a text without the length before it, the bytes of an LW_RECORD_BYTES record (its `value` field) without the record's head, which lw_coverage counts undecoded when the record's id has no row of LW_T_ATTRIBUTE or one of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER, or for a defaultData record (0x25a) as lw_coverage.undecoded says. A field that has no bytes of its own, or none at all, has no extent. Two fields with bytes have none either: lw_font.name, whose bytes follow the font entries of their table, outside the font's row extent, and the value of an LW_RECORD_NUMBER record, which is the last `extent` bytes of the record's row extent, big-endian. A field extent lies inside its row's extent, but for the fields of LW_T_SECTION, which lie in the info area: its tag in the entry of its block, which the block's sections share, its id in its descriptor and its name in the name table. Only the tables whose lw_table_info.placed_fields is 1 have field extents, and not for every field; in a table whose placed_fields is 0, a row's extent is where its fields lie, together. Extents of the same range are in the order of how deep their table lies under the tables that hold its rows through rows fields, the shallowest first, so that a row comes before the rows it holds; then of their tables, then of their rows. The container's own framing has no extent of its own: the extent of an LW_T_SECTION row covers its length word and its body; the padding after a section, the info area, block list, descriptors and name table lie in the extent of the LW_T_FILE row alone, but where a row of LW_T_DEVIATION (one of rule LW_RULE_SECTION_GAP among them) stands for some of them, which has its own extent. The rows of a document nested in a section (LW_T_FILE) are not here: the inner document's own LW_T_EXTENT places them in its own emission, which is the section's body inflated. A consumer that holds the bytes given to lw_parse maps each section to its stored bytes so: the image starts at lw_file.image_at; the first section starts at offset 32 of the image, plus the length of the bytes of the deviation of rule LW_RULE_DATA_LEAD when there is one; the sections follow in data_order, each a big-endian u32 length and that many stored bytes, then as many bytes as the section's deviation of rule LW_RULE_SECTION_GAP holds when it has one, else zeros up to the next offset of the image that is a multiple of 4; the info area starts where the last section's padding ends. When lw_section.compressed is 0 the stored bytes are the body. When it is 1 they are a big-endian u32, the length of the body inflated, then a zlib stream (RFC 1950) that inflates to the body; that word, the stream and the padding after them are not in the LW_EMIT_INFLATED form. Byte k of a section's body is byte `at` + 4 + k of the emission, `at` that of the section's row extent; a byte of a compressed section has no stored position of its own. Which of the two a section is, lw_section.compressed says: the stored bytes are not to be sniffed. A document lw_open gives was parsed from its section's inflated body.
-  LwExtentRows get extents => _view(LwTable.extents, LwExtentRows.rowSize, LwExtentRows._);
+  LwExtentRows get extents => _table(LwTable.extents, LwExtentRows.rowSize, LwExtentRows._);
 
   /// What data flows through on a diagram. One thing on a diagram that data flows through.
-  LwNodeRows get nodes => _view(LwTable.nodes, LwNodeRows.rowSize, LwNodeRows._);
+  LwNodeRows get nodes => _table(LwTable.nodes, LwNodeRows.rowSize, LwNodeRows._);
 
   /// Where wires attach. One place a wire can attach.
-  LwTerminalRows get terminals => _view(LwTable.terminals, LwTerminalRows.rowSize, LwTerminalRows._);
+  LwTerminalRows get terminals => _table(LwTable.terminals, LwTerminalRows.rowSize, LwTerminalRows._);
 
   /// One wire net.
-  LwWireRows get wires => _view(LwTable.wires, LwWireRows.rowSize, LwWireRows._);
+  LwWireRows get wires => _table(LwTable.wires, LwWireRows.rowSize, LwWireRows._);
 
   /// The ends of the wires.
-  LwWireEndRows get wireEnds => _view(LwTable.wireEnds, LwWireEndRows.rowSize, LwWireEndRows._);
+  LwWireEndRows get wireEnds => _table(LwTable.wireEnds, LwWireEndRows.rowSize, LwWireEndRows._);
 
   /// The straight runs of the wires as a viewer draws them. One straight run of a wire, in diagram coordinates, as a viewer draws it: the route the file holds, moved and trimmed to meet what its ends are on. A route that is a single point is one segment whose ends are equal.
-  LwWireSegmentRows get wireSegments => _view(LwTable.wireSegments, LwWireSegmentRows.rowSize, LwWireSegmentRows._);
+  LwWireSegmentRows get wireSegments => _table(LwTable.wireSegments, LwWireSegmentRows.rowSize, LwWireSegmentRows._);
 
   /// Loops, cases, sequences.
-  LwStructureRows get structures => _view(LwTable.structures, LwStructureRows.rowSize, LwStructureRows._);
+  LwStructureRows get structures => _table(LwTable.structures, LwStructureRows.rowSize, LwStructureRows._);
 
   /// The frames of the structures. A frame's object has no bounds. A frame of a flat sequence lies at the bounds of its object's parent, the sequence frame that holds it.
-  LwFrameRows get frames => _view(LwTable.frames, LwFrameRows.rowSize, LwFrameRows._);
+  LwFrameRows get frames => _table(LwTable.frames, LwFrameRows.rowSize, LwFrameRows._);
 
   /// The selector values of the frames.
-  LwCaseRangeRows get caseRanges => _view(LwTable.caseRanges, LwCaseRangeRows.rowSize, LwCaseRangeRows._);
+  LwCaseRangeRows get caseRanges => _table(LwTable.caseRanges, LwCaseRangeRows.rowSize, LwCaseRangeRows._);
 
   /// The constants of the diagrams, read by their types, then the default values of the controls (lw_control.default_value), then the elements and members of both.
-  LwConstantRows get constants => _view(LwTable.constants, LwConstantRows.rowSize, LwConstantRows._);
+  LwConstantRows get constants => _table(LwTable.constants, LwConstantRows.rowSize, LwConstantRows._);
 
   /// The controls and indicators of a panel. One control or indicator of a panel: one row per data container. The members of a cluster and the elements of an array have none; read their lw_object.type and carries, the lw_label rows they own and their rows of LW_T_OBJECT_TEXT. A control file (LVCC) is observed to have at most one. Its connector (lw_summary.connector) is observed to be a typedef whose base is the control's type where its save record has LW_SAVE_TYPEDEF, and the control's own type row where it has neither LW_SAVE_TYPEDEF nor LW_SAVE_STRICT_TYPEDEF.
-  LwControlRows get controls => _view(LwTable.controls, LwControlRows.rowSize, LwControlRows._);
+  LwControlRows get controls => _table(LwTable.controls, LwControlRows.rowSize, LwControlRows._);
 
   /// What a viewer shows, in the order to paint it, for each diagram and each panel. An object is one row unless its parts are painted at different times; then it has one row per part, each at its place in the order. The signal object of a wire has a row with an empty `rect` at the place in the order its wire is painted; the wire objects (class 0x1d) that hold the parts of a wire have none. Every tab page has rows; which page a tab control shows is not yet decoded.
-  LwDrawRows get draws => _view(LwTable.draws, LwDrawRows.rowSize, LwDrawRows._);
+  LwDrawRows get draws => _table(LwTable.draws, LwDrawRows.rowSize, LwDrawRows._);
 
   /// Lists of numbers owned by rows of derived tables.
-  LwDerivedWordRows get derivedWords => _view(LwTable.derivedWords, LwDerivedWordRows.rowSize, LwDerivedWordRows._);
+  LwDerivedWordRows get derivedWords => _table(LwTable.derivedWords, LwDerivedWordRows.rowSize, LwDerivedWordRows._);
 
   /// Lists of texts owned by rows of derived tables.
-  LwDerivedTextRows get derivedTexts => _view(LwTable.derivedTexts, LwDerivedTextRows.rowSize, LwDerivedTextRows._);
+  LwDerivedTextRows get derivedTexts => _table(LwTable.derivedTexts, LwDerivedTextRows.rowSize, LwDerivedTextRows._);
 
   /// What one dependency is called: its first qualified name. One row per link, in link order, so row i names link i.
-  LwLinkNameRows get linkNames => _view(LwTable.linkNames, LwLinkNameRows.rowSize, LwLinkNameRows._);
+  LwLinkNameRows get linkNames => _table(LwTable.linkNames, LwLinkNameRows.rowSize, LwLinkNameRows._);
 
   /// Where each dependency's files are, as path components. One row per path a link holds, in part order: the first, of slot LW_LINK_SLOT_BASIC_PATH, is the target file; one of slot LW_LINK_SLOT_HEAP_PATH is the file of the library that owns the target, empty when none is recorded. In a relative path each leading empty component goes up one level from the file that holds the link, the first to that file's folder, and the components after them go down from there; a path is observed to continue past a .lvclass or .llb file to a member inside it. A relative path whose first component is not empty names no folder: of a link of kind IUVI or VIVI, that component is the summary name of a document nested in the linking one; of a link of kind NEXF, DSEF, DNDA or DNVA, it is the path's one component, a bare library or assembly name, as kernel32.dll or mscorlib. A relative path in a document nested in another is observed to resolve against the outer file's path followed by the instance, as a folder, and some one level higher.
-  LwLinkPathRows get linkPaths => _view(LwTable.linkPaths, LwLinkPathRows.rowSize, LwLinkPathRows._);
+  LwLinkPathRows get linkPaths => _table(LwTable.linkPaths, LwLinkPathRows.rowSize, LwLinkPathRows._);
 
   /// What each type comes to once the rows it points at are followed: resolved, element, members. One row per row of LW_T_TYPE.
-  LwTypeViewRows get typeViews => _view(LwTable.typeViews, LwTypeViewRows.rowSize, LwTypeViewRows._);
+  LwTypeViewRows get typeViews => _table(LwTable.typeViews, LwTypeViewRows.rowSize, LwTypeViewRows._);
 
   /// The members of clusters and the parameters of functions, in order. The members of the view of lw_summary.connector, when that is a function, are the slots of the connector pane.
-  LwTypeMemberRows get typeMembers => _view(LwTable.typeMembers, LwTypeMemberRows.rowSize, LwTypeMemberRows._);
+  LwTypeMemberRows get typeMembers => _table(LwTable.typeMembers, LwTypeMemberRows.rowSize, LwTypeMemberRows._);
 
   /// One row: what the file is.
-  LwSummaryRows get summaries => _view(LwTable.summaries, LwSummaryRows.rowSize, LwSummaryRows._);
+  LwSummaryRows get summaries => _table(LwTable.summaries, LwSummaryRows.rowSize, LwSummaryRows._);
 
   /// Every text that is not plain ASCII, as UTF-8. One text of the document that holds a byte of 0x80 or more, read in the document's code page; a text that is not valid in it is read as Windows-1252. One row per distinct span, ascending by `source.at`, then `source.len`. Key: `source`. A text with no row is ASCII and is its own UTF-8.
-  LwUtf8TextRows get utf8Texts => _view(LwTable.utf8Texts, LwUtf8TextRows.rowSize, LwUtf8TextRows._);
+  LwUtf8TextRows get utf8Texts => _table(LwTable.utf8Texts, LwUtf8TextRows.rowSize, LwUtf8TextRows._);
 
   /// How much of one section the library understands. One row per section, in section order.
-  LwCoverageRows get coverages => _view(LwTable.coverages, LwCoverageRows.rowSize, LwCoverageRows._);
+  LwCoverageRows get coverages => _table(LwTable.coverages, LwCoverageRows.rowSize, LwCoverageRows._);
 
   /// The texts objects carry besides their label. One text an object carries besides its label. Rows of one object are contiguous and in the order the file holds them.
-  LwObjectTextRows get objectTexts => _view(LwTable.objectTexts, LwObjectTextRows.rowSize, LwObjectTextRows._);
+  LwObjectTextRows get objectTexts => _table(LwTable.objectTexts, LwObjectTextRows.rowSize, LwObjectTextRows._);
 
   /// How one label is set. One row per label object.
-  LwLabelRows get labels => _view(LwTable.labels, LwLabelRows.rowSize, LwLabelRows._);
+  LwLabelRows get labels => _table(LwTable.labels, LwLabelRows.rowSize, LwLabelRows._);
 
   /// The font runs of the labels.
-  LwTextRunRows get textRuns => _view(LwTable.textRuns, LwTextRunRows.rowSize, LwTextRunRows._);
+  LwTextRunRows get textRuns => _table(LwTable.textRuns, LwTextRunRows.rowSize, LwTextRunRows._);
 
   /// The rows of [table], which is a stored or derived table.
   LwRows rowsOf(LwTable table) => switch (table) {
@@ -5815,7 +5815,7 @@ final class LwFileRows extends LwRows {
   int imageAt(int i) => _u32[i * 4 + 3];
 }
 
-/// Rows of [LwFileRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwFileRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwFileBuilder extends LwFileRows {
   LwFileBuilder(int length) : super._(null, _builderRows(length * LwFileRows.rowSize));
   factory LwFileBuilder.of(LwFileRows rows, {int? length}) {
@@ -5876,7 +5876,7 @@ final class LwSectionRows extends LwRows {
   int? find({required int id, required int tag}) => _find((id & 0xffffffff) << 0 | (tag & 0xffffffff) << 32);
 }
 
-/// Rows of [LwSectionRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwSectionRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwSectionBuilder extends LwSectionRows {
   LwSectionBuilder(int length) : super._(null, _builderRows(length * LwSectionRows.rowSize));
   factory LwSectionBuilder.of(LwSectionRows rows, {int? length}) {
@@ -5913,7 +5913,7 @@ final class LwOpaqueRows extends LwRows {
   LwSpan bytes(int i) => LwSpan(_u32[i * 2] << _wordBits | _u32[i * 2 + 1]);
 }
 
-/// Rows of [LwOpaqueRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwOpaqueRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwOpaqueBuilder extends LwOpaqueRows {
   LwOpaqueBuilder(int length) : super._(null, _builderRows(length * LwOpaqueRows.rowSize));
   factory LwOpaqueBuilder.of(LwOpaqueRows rows, {int? length}) {
@@ -5956,7 +5956,7 @@ final class LwDeviationRows extends LwRows {
   LwSpan bytes(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
 }
 
-/// Rows of [LwDeviationRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwDeviationRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwDeviationBuilder extends LwDeviationRows {
   LwDeviationBuilder(int length) : super._(null, _builderRows(length * LwDeviationRows.rowSize));
   factory LwDeviationBuilder.of(LwDeviationRows rows, {int? length}) {
@@ -5988,7 +5988,7 @@ final class LwWordRows extends LwRows {
   int value(int i) => _u32[i * 1];
 }
 
-/// Rows of [LwWordRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwWordRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwWordBuilder extends LwWordRows {
   LwWordBuilder(int length) : super._(null, _builderRows(length * LwWordRows.rowSize));
   factory LwWordBuilder.of(LwWordRows rows, {int? length}) {
@@ -6014,7 +6014,7 @@ final class LwTextRows extends LwRows {
   LwSpan text(int i) => LwSpan(_u32[i * 2] << _wordBits | _u32[i * 2 + 1]);
 }
 
-/// Rows of [LwTextRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwTextRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwTextBuilder extends LwTextRows {
   LwTextBuilder(int length) : super._(null, _builderRows(length * LwTextRows.rowSize));
   factory LwTextBuilder.of(LwTextRows rows, {int? length}) {
@@ -6050,7 +6050,7 @@ final class LwHeapRows extends LwRows {
   LwSpan tail(int i) => LwSpan(_u32[i * 5 + 3] << _wordBits | _u32[i * 5 + 4]);
 }
 
-/// Rows of [LwHeapRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwHeapRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwHeapBuilder extends LwHeapRows {
   LwHeapBuilder(int length) : super._(null, _builderRows(length * LwHeapRows.rowSize));
   factory LwHeapBuilder.of(LwHeapRows rows, {int? length}) {
@@ -6101,7 +6101,7 @@ final class LwRecordRows extends LwRows {
   int extent(int i) => _u32[i * 4 + 3];
 }
 
-/// Rows of [LwRecordRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwRecordRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwRecordBuilder extends LwRecordRows {
   LwRecordBuilder(int length) : super._(null, _builderRows(length * LwRecordRows.rowSize));
   factory LwRecordBuilder.of(LwRecordRows rows, {int? length}) {
@@ -6135,7 +6135,7 @@ final class LwItemRows extends LwRows {
   LwItemKind kind(int i) => LwItemKind.values[_u32[i * 2 + 1]];
 }
 
-/// Rows of [LwItemRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwItemRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwItemBuilder extends LwItemRows {
   LwItemBuilder(int length) : super._(null, _builderRows(length * LwItemRows.rowSize));
   factory LwItemBuilder.of(LwItemRows rows, {int? length}) {
@@ -6176,7 +6176,7 @@ final class LwTypePoolRows extends LwRows {
   LwTypeGrammar grammar(int i) => LwTypeGrammar.values[_u32[i * 7 + 6]];
 }
 
-/// Rows of [LwTypePoolRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwTypePoolRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwTypePoolBuilder extends LwTypePoolRows {
   LwTypePoolBuilder(int length) : super._(null, _builderRows(length * LwTypePoolRows.rowSize));
   factory LwTypePoolBuilder.of(LwTypePoolRows rows, {int? length}) {
@@ -6249,7 +6249,7 @@ final class LwTypeRows extends LwRows {
   LwSpan rest(int i) => LwSpan(_u32[i * 14 + 12] << _wordBits | _u32[i * 14 + 13]);
 }
 
-/// Rows of [LwTypeRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwTypeRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwTypeBuilder extends LwTypeRows {
   LwTypeBuilder(int length) : super._(null, _builderRows(length * LwTypeRows.rowSize));
   factory LwTypeBuilder.of(LwTypeRows rows, {int? length}) {
@@ -6309,7 +6309,7 @@ final class LwTypeMapRows extends LwRows {
   int entriesCount(int i) => _u32[i * 6 + 5];
 }
 
-/// Rows of [LwTypeMapRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwTypeMapRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwTypeMapBuilder extends LwTypeMapRows {
   LwTypeMapBuilder(int length) : super._(null, _builderRows(length * LwTypeMapRows.rowSize));
   factory LwTypeMapBuilder.of(LwTypeMapRows rows, {int? length}) {
@@ -6343,7 +6343,7 @@ final class LwTypeMapEntryRows extends LwRows {
   LwTypeMapFlags flags(int i) => LwTypeMapFlags(_u32[i * 2 + 1]);
 }
 
-/// Rows of [LwTypeMapEntryRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwTypeMapEntryRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwTypeMapEntryBuilder extends LwTypeMapEntryRows {
   LwTypeMapEntryBuilder(int length) : super._(null, _builderRows(length * LwTypeMapEntryRows.rowSize));
   factory LwTypeMapEntryBuilder.of(LwTypeMapEntryRows rows, {int? length}) {
@@ -6389,7 +6389,7 @@ final class LwHeapTypesRows extends LwRows {
   LwSpan rest(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
 }
 
-/// Rows of [LwHeapTypesRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwHeapTypesRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwHeapTypesBuilder extends LwHeapTypesRows {
   LwHeapTypesBuilder(int length) : super._(null, _builderRows(length * LwHeapTypesRows.rowSize));
   factory LwHeapTypesBuilder.of(LwHeapTypesRows rows, {int? length}) {
@@ -6432,7 +6432,7 @@ final class LwDataSpaceRows extends LwRows {
   LwSpan rest(int i) => LwSpan(_u32[i * 5 + 3] << _wordBits | _u32[i * 5 + 4]);
 }
 
-/// Rows of [LwDataSpaceRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwDataSpaceRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwDataSpaceBuilder extends LwDataSpaceRows {
   LwDataSpaceBuilder(int length) : super._(null, _builderRows(length * LwDataSpaceRows.rowSize));
   factory LwDataSpaceBuilder.of(LwDataSpaceRows rows, {int? length}) {
@@ -6470,7 +6470,7 @@ final class LwDataSlotRows extends LwRows {
   LwSpan value(int i) => LwSpan(_u32[i * 5 + 3] << _wordBits | _u32[i * 5 + 4]);
 }
 
-/// Rows of [LwDataSlotRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwDataSlotRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwDataSlotBuilder extends LwDataSlotRows {
   LwDataSlotBuilder(int length) : super._(null, _builderRows(length * LwDataSlotRows.rowSize));
   factory LwDataSlotBuilder.of(LwDataSlotRows rows, {int? length}) {
@@ -6530,7 +6530,7 @@ final class LwLinkListRows extends LwRows {
   LwSpan rest(int i) => LwSpan(_u32[i * 11 + 9] << _wordBits | _u32[i * 11 + 10]);
 }
 
-/// Rows of [LwLinkListRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwLinkListRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwLinkListBuilder extends LwLinkListRows {
   LwLinkListBuilder(int length) : super._(null, _builderRows(length * LwLinkListRows.rowSize));
   factory LwLinkListBuilder.of(LwLinkListRows rows, {int? length}) {
@@ -6576,7 +6576,7 @@ final class LwLinkRows extends LwRows {
   int partsCount(int i) => _u32[i * 3 + 2];
 }
 
-/// Rows of [LwLinkRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwLinkRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwLinkBuilder extends LwLinkRows {
   LwLinkBuilder(int length) : super._(null, _builderRows(length * LwLinkRows.rowSize));
   factory LwLinkBuilder.of(LwLinkRows rows, {int? length}) {
@@ -6621,7 +6621,7 @@ final class LwLinkPartRows extends LwRows {
   LwSpan skipped(int i) => LwSpan(_u32[i * 7 + 5] << _wordBits | _u32[i * 7 + 6]);
 }
 
-/// Rows of [LwLinkPartRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwLinkPartRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwLinkPartBuilder extends LwLinkPartRows {
   LwLinkPartBuilder(int length) : super._(null, _builderRows(length * LwLinkPartRows.rowSize));
   factory LwLinkPartBuilder.of(LwLinkPartRows rows, {int? length}) {
@@ -6685,7 +6685,7 @@ final class LwTextBlockRows extends LwRows {
   LwSpan rest(int i) => LwSpan(_u32[i * 12 + 10] << _wordBits | _u32[i * 12 + 11]);
 }
 
-/// Rows of [LwTextBlockRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwTextBlockRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwTextBlockBuilder extends LwTextBlockRows {
   LwTextBlockBuilder(int length) : super._(null, _builderRows(length * LwTextBlockRows.rowSize));
   factory LwTextBlockBuilder.of(LwTextBlockRows rows, {int? length}) {
@@ -6744,7 +6744,7 @@ final class LwNumberBlockRows extends LwRows {
   LwSpan rest(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
 }
 
-/// Rows of [LwNumberBlockRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwNumberBlockRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwNumberBlockBuilder extends LwNumberBlockRows {
   LwNumberBlockBuilder(int length) : super._(null, _builderRows(length * LwNumberBlockRows.rowSize));
   factory LwNumberBlockBuilder.of(LwNumberBlockRows rows, {int? length}) {
@@ -6771,10 +6771,12 @@ final class LwNumberRecordRows extends LwRows {
   LwNumberRecordRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       _u8 = rows.bytes,
+      _u16 = _u16Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
   static const int rowSize = 12;
   final Uint32List _u32;
   final Uint8List _u8;
+  final Uint16List _u16;
   @override
   LwTable get tableId => LwTable.numberRecords;
 
@@ -6785,7 +6787,7 @@ final class LwNumberRecordRows extends LwRows {
   LwNumberScope scope(int i) => LwNumberScope.values[_u8[i * 12 + 9]];
 }
 
-/// Rows of [LwNumberRecordRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwNumberRecordRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwNumberRecordBuilder extends LwNumberRecordRows {
   LwNumberRecordBuilder(int length) : super._(null, _builderRows(length * LwNumberRecordRows.rowSize));
   factory LwNumberRecordBuilder.of(LwNumberRecordRows rows, {int? length}) {
@@ -6795,7 +6797,10 @@ final class LwNumberRecordBuilder extends LwNumberRecordRows {
     return builder;
   }
   void setWord(int i, int value) => _u32[i * 3] = value;
+  void setSecond(int i, int value) => _u32[i * 3 + 1] = value;
+  void setByte(int i, int value) => _u8[i * 12 + 8] = value;
   void setScope(int i, int value) => _u8[i * 12 + 9] = value;
+  void setReserved(int i, int value) => _u16[i * 6 + 5] = value;
 }
 
 /// One per digest section. A section of 16-byte digests whose inputs are not known.
@@ -6830,7 +6835,7 @@ final class LwDigestRows extends LwRows {
   LwSpan rest(int i) => LwSpan(_u32[i * 11 + 9] << _wordBits | _u32[i * 11 + 10]);
 }
 
-/// Rows of [LwDigestRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwDigestRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwDigestBuilder extends LwDigestRows {
   LwDigestBuilder(int length) : super._(null, _builderRows(length * LwDigestRows.rowSize));
   factory LwDigestBuilder.of(LwDigestRows rows, {int? length}) {
@@ -6894,7 +6899,7 @@ final class LwVersionRows extends LwRows {
   LwSpan rest(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
 }
 
-/// Rows of [LwVersionRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwVersionRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwVersionBuilder extends LwVersionRows {
   LwVersionBuilder(int length) : super._(null, _builderRows(length * LwVersionRows.rowSize));
   factory LwVersionBuilder.of(LwVersionRows rows, {int? length}) {
@@ -6906,6 +6911,7 @@ final class LwVersionBuilder extends LwVersionRows {
   void setSection(int i, int value) => _u32[i * 9] = value;
   void setVersion(int i, int value) => _u32[i * 9 + 1] = value;
   void setRegion(int i, int value) => _u16[i * 18 + 4] = value;
+  void setReserved(int i, int value) => _u16[i * 18 + 5] = value;
   void setVersionText(int i, LwSpan value) {
     _u32[i * 9 + 3] = value.at;
     _u32[i * 9 + 4] = value.len;
@@ -6997,7 +7003,7 @@ final class LwSaveRecordRows extends LwRows {
   LwSpan tail(int i) => LwSpan(_u32[i * 34 + 32] << _wordBits | _u32[i * 34 + 33]);
 }
 
-/// Rows of [LwSaveRecordRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwSaveRecordRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwSaveRecordBuilder extends LwSaveRecordRows {
   LwSaveRecordBuilder(int length) : super._(null, _builderRows(length * LwSaveRecordRows.rowSize));
   factory LwSaveRecordBuilder.of(LwSaveRecordRows rows, {int? length}) {
@@ -7012,9 +7018,11 @@ final class LwSaveRecordBuilder extends LwSaveRecordRows {
   void setOptionFlags(int i, int value) => _u32[i * 34 + 3] = value;
   void setFlags12(int i, int value) => _u32[i * 34 + 4] = value;
   void setStateFlags(int i, int value) => _u32[i * 34 + 5] = value;
+  void setUnknown28(int i, int value) => _u32[i * 34 + 6] = value;
   void setExecutionSystem(int i, int value) => _i32[i * 34 + 7] = value;
   void setFrontPanelGrid(int i, int value) => _u32[i * 34 + 8] = value;
   void setBlockDiagramGrid(int i, int value) => _u32[i * 34 + 9] = value;
+  void setUnknown16(int i, int value) => _u16[i * 68 + 20] = value;
   void setWindowFlags(int i, int value) => _u16[i * 68 + 21] = value;
   void setHiddenButtons(int i, int value) => _u16[i * 68 + 22] = value;
   void setFrontPanelFlags(int i, int value) => _u16[i * 68 + 23] = value;
@@ -7022,12 +7030,34 @@ final class LwSaveRecordBuilder extends LwSaveRecordRows {
   void setViType(int i, int value) => _u16[i * 68 + 25] = value;
   void setRegion(int i, int value) => _u16[i * 68 + 26] = value;
   void setControlStyle(int i, int value) => _u16[i * 68 + 27] = value;
+  void setUnknown40(int i, int value) => _u32[i * 34 + 14] = value;
+  void setUnknown44(int i, int value) => _u32[i * 34 + 15] = value;
+  void setUnknown48(int i, int value) => _u32[i * 34 + 16] = value;
+  void setUnknown52(int i, LwSpan value) {
+    _u32[i * 34 + 17] = value.at;
+    _u32[i * 34 + 18] = value.len;
+  }
+
+  void setUnknown80(int i, LwSpan value) {
+    _u32[i * 34 + 19] = value.at;
+    _u32[i * 34 + 20] = value.len;
+  }
+
   void setDigest96(int i, LwSpan value) {
     _u32[i * 34 + 21] = value.at;
     _u32[i * 34 + 22] = value.len;
   }
 
   void setTailForm(int i, int value) => _u32[i * 34 + 23] = value;
+  void setUnknown112(int i, int value) => _u32[i * 34 + 24] = value;
+  void setUnknown116(int i, int value) => _u32[i * 34 + 25] = value;
+  void setUnknown136(int i, int value) => _u32[i * 34 + 26] = value;
+  void setUnknown140(int i, int value) => _u32[i * 34 + 27] = value;
+  void setUnknown120(int i, LwSpan value) {
+    _u32[i * 34 + 28] = value.at;
+    _u32[i * 34 + 29] = value.len;
+  }
+
   void setDigest144(int i, LwSpan value) {
     _u32[i * 34 + 30] = value.at;
     _u32[i * 34 + 31] = value.len;
@@ -7043,9 +7073,11 @@ final class LwSaveRecordBuilder extends LwSaveRecordRows {
 final class LwHistoryRows extends LwRows {
   LwHistoryRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
+      _i16 = _i16Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
   static const int rowSize = 44;
   final Uint32List _u32;
+  final Int16List _i16;
   @override
   LwTable get tableId => LwTable.histories;
 
@@ -7062,7 +7094,7 @@ final class LwHistoryRows extends LwRows {
   int revision(int i) => _u32[i * 11 + 3];
 }
 
-/// Rows of [LwHistoryRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwHistoryRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwHistoryBuilder extends LwHistoryRows {
   LwHistoryBuilder(int length) : super._(null, _builderRows(length * LwHistoryRows.rowSize));
   factory LwHistoryBuilder.of(LwHistoryRows rows, {int? length}) {
@@ -7075,6 +7107,15 @@ final class LwHistoryBuilder extends LwHistoryRows {
   void setFormatVersion(int i, int value) => _u32[i * 11 + 1] = value;
   void setFlags(int i, int value) => _u32[i * 11 + 2] = value;
   void setRevision(int i, int value) => _u32[i * 11 + 3] = value;
+  void setReserved12(int i, int value) => _u32[i * 11 + 4] = value;
+  void setReserved28(int i, int value) => _u32[i * 11 + 5] = value;
+  void setReserved32(int i, int value) => _u32[i * 11 + 6] = value;
+  void setTop(int i, int value) => _i16[i * 22 + 14] = value;
+  void setLeft(int i, int value) => _i16[i * 22 + 15] = value;
+  void setBottom(int i, int value) => _i16[i * 22 + 16] = value;
+  void setRight(int i, int value) => _i16[i * 22 + 17] = value;
+  void setUnknown16(int i, int value) => _u32[i * 11 + 9] = value;
+  void setUnknown36(int i, int value) => _u32[i * 11 + 10] = value;
 }
 
 /// One per FTAB section. The font table the heaps' text runs name fonts from. Integers are big-endian in the file.
@@ -7109,7 +7150,7 @@ final class LwFontTableRows extends LwRows {
   LwSpan rest(int i) => LwSpan(_u32[i * 7 + 5] << _wordBits | _u32[i * 7 + 6]);
 }
 
-/// Rows of [LwFontTableRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwFontTableRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwFontTableBuilder extends LwFontTableRows {
   LwFontTableBuilder(int length) : super._(null, _builderRows(length * LwFontTableRows.rowSize));
   factory LwFontTableBuilder.of(LwFontTableRows rows, {int? length}) {
@@ -7122,6 +7163,7 @@ final class LwFontTableBuilder extends LwFontTableRows {
   void setVersion(int i, int value) => _u16[i * 14 + 2] = value;
   void setPlatform(int i, int value) => _u16[i * 14 + 3] = value;
   void setPredefinedSlots(int i, int value) => _u16[i * 14 + 4] = value;
+  void setReserved(int i, int value) => _u16[i * 14 + 5] = value;
   void setFontsFirst(int i, int value) => _u32[i * 7 + 3] = value;
   void setFontsCount(int i, int value) => _u32[i * 7 + 4] = value;
   void setRest(int i, LwSpan value) {
@@ -7163,7 +7205,7 @@ final class LwFontRows extends LwRows {
   LwSpan name(int i) => LwSpan(_u32[i * 6 + 4] << _wordBits | _u32[i * 6 + 5]);
 }
 
-/// Rows of [LwFontRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwFontRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwFontBuilder extends LwFontRows {
   LwFontBuilder(int length) : super._(null, _builderRows(length * LwFontRows.rowSize));
   factory LwFontBuilder.of(LwFontRows rows, {int? length}) {
@@ -7174,9 +7216,12 @@ final class LwFontBuilder extends LwFontRows {
   }
   void setNameOffset(int i, int value) => _u32[i * 6] = value;
   void setSize(int i, int value) => _u16[i * 12 + 2] = value;
+  void setFlags(int i, int value) => _u8[i * 24 + 6] = value;
   void setStyle(int i, int value) => _u8[i * 24 + 7] = value;
   void setWeight(int i, int value) => _u16[i * 12 + 4] = value;
   void setResolvedSize(int i, int value) => _u16[i * 12 + 5] = value;
+  void setMetricA(int i, int value) => _u16[i * 12 + 6] = value;
+  void setMetricB(int i, int value) => _u16[i * 12 + 7] = value;
   void setName(int i, LwSpan value) {
     _u32[i * 6 + 4] = value.at;
     _u32[i * 6 + 5] = value.len;
@@ -7209,7 +7254,7 @@ final class LwTypeRefRows extends LwRows {
   LwSpan rest(int i) => LwSpan(_u32[i * 6 + 4] << _wordBits | _u32[i * 6 + 5]);
 }
 
-/// Rows of [LwTypeRefRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwTypeRefRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwTypeRefBuilder extends LwTypeRefRows {
   LwTypeRefBuilder(int length) : super._(null, _builderRows(length * LwTypeRefRows.rowSize));
   factory LwTypeRefBuilder.of(LwTypeRefRows rows, {int? length}) {
@@ -7248,7 +7293,7 @@ final class LwIconRows extends LwRows {
   LwSpan pixels(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
 }
 
-/// Rows of [LwIconRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwIconRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwIconBuilder extends LwIconRows {
   LwIconBuilder(int length) : super._(null, _builderRows(length * LwIconRows.rowSize));
   factory LwIconBuilder.of(LwIconRows rows, {int? length}) {
@@ -7316,7 +7361,7 @@ final class LwImageRows extends LwRows {
   LwSpan trailer(int i) => LwSpan(_u32[i * 16 + 14] << _wordBits | _u32[i * 16 + 15]);
 }
 
-/// Rows of [LwImageRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwImageRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwImageBuilder extends LwImageRows {
   LwImageBuilder(int length) : super._(null, _builderRows(length * LwImageRows.rowSize));
   factory LwImageBuilder.of(LwImageRows rows, {int? length}) {
@@ -7330,10 +7375,14 @@ final class LwImageBuilder extends LwImageRows {
   void setWidth(int i, int value) => _u16[i * 32 + 4] = value;
   void setHeight(int i, int value) => _u16[i * 32 + 5] = value;
   void setDepth(int i, int value) => _u16[i * 32 + 6] = value;
+  void setUnknown16(int i, int value) => _u16[i * 32 + 7] = value;
   void setPixelBytes(int i, int value) => _i32[i * 16 + 4] = value;
   void setPicture(int i, int value) => _u32[i * 16 + 5] = value;
   void setLength12(int i, int value) => _u32[i * 16 + 6] = value;
   void setLength18(int i, int value) => _u32[i * 16 + 7] = value;
+  void setUnknown40(int i, int value) => _u32[i * 16 + 8] = value;
+  void setUnknown44(int i, int value) => _u16[i * 32 + 18] = value;
+  void setUnknown46(int i, int value) => _u16[i * 32 + 19] = value;
   void setHead(int i, LwSpan value) {
     _u32[i * 16 + 10] = value.at;
     _u32[i * 16 + 11] = value.len;
@@ -7412,7 +7461,7 @@ final class LwPictureRows extends LwRows {
   LwSpan rest(int i) => LwSpan(_u32[i * 16 + 14] << _wordBits | _u32[i * 16 + 15]);
 }
 
-/// Rows of [LwPictureRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwPictureRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwPictureBuilder extends LwPictureRows {
   LwPictureBuilder(int length) : super._(null, _builderRows(length * LwPictureRows.rowSize));
   factory LwPictureBuilder.of(LwPictureRows rows, {int? length}) {
@@ -7435,6 +7484,7 @@ final class LwPictureBuilder extends LwPictureRows {
   void setCompression(int i, int value) => _u16[i * 32 + 20] = value;
   void setFilter(int i, int value) => _u16[i * 32 + 21] = value;
   void setInterlace(int i, int value) => _u16[i * 32 + 22] = value;
+  void setReserved(int i, int value) => _u16[i * 32 + 23] = value;
   void setChunksFirst(int i, int value) => _u32[i * 16 + 12] = value;
   void setChunksCount(int i, int value) => _u32[i * 16 + 13] = value;
   void setRest(int i, LwSpan value) {
@@ -7460,7 +7510,7 @@ final class LwPictureChunkRows extends LwRows {
   LwSpan data(int i) => LwSpan(_u32[i * 3 + 1] << _wordBits | _u32[i * 3 + 2]);
 }
 
-/// Rows of [LwPictureChunkRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwPictureChunkRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwPictureChunkBuilder extends LwPictureChunkRows {
   LwPictureChunkBuilder(int length) : super._(null, _builderRows(length * LwPictureChunkRows.rowSize));
   factory LwPictureChunkBuilder.of(LwPictureChunkRows rows, {int? length}) {
@@ -7529,7 +7579,7 @@ final class LwCodeRows extends LwRows {
   LwSpan image(int i) => LwSpan(_u32[i * 25 + 23] << _wordBits | _u32[i * 25 + 24]);
 }
 
-/// Rows of [LwCodeRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwCodeRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwCodeBuilder extends LwCodeRows {
   LwCodeBuilder(int length) : super._(null, _builderRows(length * LwCodeRows.rowSize));
   factory LwCodeBuilder.of(LwCodeRows rows, {int? length}) {
@@ -7541,8 +7591,14 @@ final class LwCodeBuilder extends LwCodeRows {
   void setSection(int i, int value) => _u32[i * 25] = value;
   void setForm(int i, int value) => _u32[i * 25 + 1] = value;
   void setArchitecture(int i, int value) => _u32[i * 25 + 2] = value;
+  void setUnknown0(int i, int value) => _u32[i * 25 + 3] = value;
   void setTableAt(int i, int value) => _u32[i * 25 + 4] = value;
+  void setUnknown12(int i, int value) => _u32[i * 25 + 5] = value;
+  void setUnknown16(int i, int value) => _u32[i * 25 + 6] = value;
+  void setUnknown24(int i, int value) => _u32[i * 25 + 7] = value;
+  void setUnknown28(int i, int value) => _u32[i * 25 + 8] = value;
   void setFill(int i, int value) => _u32[i * 25 + 9] = value;
+  void setTrailerUnknown4(int i, int value) => _u32[i * 25 + 10] = value;
   void setTrailerFill(int i, int value) => _u32[i * 25 + 11] = value;
   void setCounted(int i, int value) => _u32[i * 25 + 12] = value;
   void setRegionsFirst(int i, int value) => _u32[i * 25 + 13] = value;
@@ -7551,6 +7607,11 @@ final class LwCodeBuilder extends LwCodeRows {
   void setImportsCount(int i, int value) => _u32[i * 25 + 16] = value;
   void setTextsFirst(int i, int value) => _u32[i * 25 + 17] = value;
   void setTextsCount(int i, int value) => _u32[i * 25 + 18] = value;
+  void setEntries(int i, LwSpan value) {
+    _u32[i * 25 + 19] = value.at;
+    _u32[i * 25 + 20] = value.len;
+  }
+
   void setPages(int i, LwSpan value) {
     _u32[i * 25 + 21] = value.at;
     _u32[i * 25 + 22] = value.len;
@@ -7583,7 +7644,7 @@ final class LwCodeRegionRows extends LwRows {
   int fixupsCount(int i) => _u32[i * 5 + 4];
 }
 
-/// Rows of [LwCodeRegionRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwCodeRegionRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwCodeRegionBuilder extends LwCodeRegionRows {
   LwCodeRegionBuilder(int length) : super._(null, _builderRows(length * LwCodeRegionRows.rowSize));
   factory LwCodeRegionBuilder.of(LwCodeRegionRows rows, {int? length}) {
@@ -7605,9 +7666,11 @@ final class LwCodeRegionBuilder extends LwCodeRegionRows {
 /// One import of a code section's fixup table: two half-words that are framed but whose roles are not known, and the fixups listed after them.
 final class LwCodeImportRows extends LwRows {
   LwCodeImportRows._(RsrcDocument? document, _Rows rows)
-    : _u32 = _u32Of(rows.bytes),
+    : _u16 = _u16Of(rows.bytes),
+      _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
   static const int rowSize = 12;
+  final Uint16List _u16;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.codeImports;
@@ -7617,7 +7680,7 @@ final class LwCodeImportRows extends LwRows {
   int fixupsCount(int i) => _u32[i * 3 + 2];
 }
 
-/// Rows of [LwCodeImportRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwCodeImportRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwCodeImportBuilder extends LwCodeImportRows {
   LwCodeImportBuilder(int length) : super._(null, _builderRows(length * LwCodeImportRows.rowSize));
   factory LwCodeImportBuilder.of(LwCodeImportRows rows, {int? length}) {
@@ -7626,6 +7689,8 @@ final class LwCodeImportBuilder extends LwCodeImportRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
+  void setId(int i, int value) => _u16[i * 6] = value;
+  void setGroup(int i, int value) => _u16[i * 6 + 1] = value;
   void setFixupsFirst(int i, int value) => _u32[i * 3 + 1] = value;
   void setFixupsCount(int i, int value) => _u32[i * 3 + 2] = value;
 }
@@ -7649,7 +7714,7 @@ final class LwCodeFixupRows extends LwRows {
   int offset(int i) => _u32[i * 3 + 1];
 }
 
-/// Rows of [LwCodeFixupRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwCodeFixupRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwCodeFixupBuilder extends LwCodeFixupRows {
   LwCodeFixupBuilder(int length) : super._(null, _builderRows(length * LwCodeFixupRows.rowSize));
   factory LwCodeFixupBuilder.of(LwCodeFixupRows rows, {int? length}) {
@@ -7658,8 +7723,10 @@ final class LwCodeFixupBuilder extends LwCodeFixupRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
+  void setKind(int i, int value) => _u16[i * 6] = value;
   void setRegion(int i, int value) => _u16[i * 6 + 1] = value;
   void setOffset(int i, int value) => _u32[i * 3 + 1] = value;
+  void setAddend(int i, int value) => _u32[i * 3 + 2] = value;
 }
 
 /// One per VITS, BDTS or FPTS section. A store of (name, value) tags.
@@ -7693,7 +7760,7 @@ final class LwTagStoreRows extends LwRows {
   LwSpan rest(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
 }
 
-/// Rows of [LwTagStoreRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwTagStoreRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwTagStoreBuilder extends LwTagStoreRows {
   LwTagStoreBuilder(int length) : super._(null, _builderRows(length * LwTagStoreRows.rowSize));
   factory LwTagStoreBuilder.of(LwTagStoreRows rows, {int? length}) {
@@ -7736,7 +7803,7 @@ final class LwTagEntryRows extends LwRows {
   LwSpan value(int i) => LwSpan(_u32[i * 6 + 4] << _wordBits | _u32[i * 6 + 5]);
 }
 
-/// Rows of [LwTagEntryRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwTagEntryRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwTagEntryBuilder extends LwTagEntryRows {
   LwTagEntryBuilder(int length) : super._(null, _builderRows(length * LwTagEntryRows.rowSize));
   factory LwTagEntryBuilder.of(LwTagEntryRows rows, {int? length}) {
@@ -7796,7 +7863,7 @@ final class LwVariantRows extends LwRows {
   int attributesCount(int i) => _u32[i * 14 + 13];
 }
 
-/// Rows of [LwVariantRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwVariantRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwVariantBuilder extends LwVariantRows {
   LwVariantBuilder(int length) : super._(null, _builderRows(length * LwVariantRows.rowSize));
   factory LwVariantBuilder.of(LwVariantRows rows, {int? length}) {
@@ -7900,7 +7967,7 @@ final class LwIconEditRows extends LwRows {
   int bytesCount(int i) => _u32[i * 22 + 21];
 }
 
-/// Rows of [LwIconEditRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwIconEditRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwIconEditBuilder extends LwIconEditRows {
   LwIconEditBuilder(int length) : super._(null, _builderRows(length * LwIconEditRows.rowSize));
   factory LwIconEditBuilder.of(LwIconEditRows rows, {int? length}) {
@@ -7920,6 +7987,8 @@ final class LwIconEditBuilder extends LwIconEditRows {
   void setClassMinor(int i, int value) => _u16[i * 44 + 9] = value;
   void setClassFix(int i, int value) => _u16[i * 44 + 10] = value;
   void setClassBuild(int i, int value) => _u16[i * 44 + 11] = value;
+  void setUnknown0(int i, int value) => _u16[i * 44 + 12] = value;
+  void setUnknown2(int i, int value) => _u16[i * 44 + 13] = value;
   void setPathType(int i, int value) => _u32[i * 22 + 7] = value;
   void setPathFirst(int i, int value) => _u32[i * 22 + 8] = value;
   void setPathCount(int i, int value) => _u32[i * 22 + 9] = value;
@@ -7948,11 +8017,15 @@ final class LwIconLayerRows extends LwRows {
   LwIconLayerRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       _u16 = _u16Of(rows.bytes),
+      _i32 = _i32Of(rows.bytes),
+      _u8 = rows.bytes,
       _i16 = _i16Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
   static const int rowSize = 84;
   final Uint32List _u32;
   final Uint16List _u16;
+  final Int32List _i32;
+  final Uint8List _u8;
   final Int16List _i16;
   @override
   LwTable get tableId => LwTable.iconLayers;
@@ -8007,7 +8080,7 @@ final class LwIconLayerRows extends LwRows {
   LwSpan picture(int i) => LwSpan(_u32[i * 21 + 19] << _wordBits | _u32[i * 21 + 20]);
 }
 
-/// Rows of [LwIconLayerRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwIconLayerRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwIconLayerBuilder extends LwIconLayerRows {
   LwIconLayerBuilder(int length) : super._(null, _builderRows(length * LwIconLayerRows.rowSize));
   factory LwIconLayerBuilder.of(LwIconLayerRows rows, {int? length}) {
@@ -8022,17 +8095,25 @@ final class LwIconLayerBuilder extends LwIconLayerRows {
   void setClassMinor(int i, int value) => _u16[i * 42 + 5] = value;
   void setClassFix(int i, int value) => _u16[i * 42 + 6] = value;
   void setClassBuild(int i, int value) => _u16[i * 42 + 7] = value;
+  void setUnknown0(int i, int value) => _i32[i * 21 + 4] = value;
+  void setUnknown4(int i, int value) => _i32[i * 21 + 5] = value;
   void setName(int i, LwSpan value) {
     _u32[i * 21 + 6] = value.at;
     _u32[i * 21 + 7] = value.len;
   }
 
+  void setUnknownEnd0(int i, int value) => _u8[i * 84 + 32] = value;
+  void setUnknownEnd1(int i, int value) => _u8[i * 84 + 33] = value;
+  void setUnknownEnd2(int i, int value) => _u16[i * 42 + 17] = value;
   void setForm(int i, int value) => _u32[i * 21 + 9] = value;
   void setTop(int i, int value) => _i16[i * 42 + 20] = value;
   void setLeft(int i, int value) => _i16[i * 42 + 21] = value;
   void setBottom(int i, int value) => _i16[i * 42 + 22] = value;
   void setRight(int i, int value) => _i16[i * 42 + 23] = value;
   void setDepth(int i, int value) => _u16[i * 42 + 24] = value;
+  void setUnknown28(int i, int value) => _u16[i * 42 + 25] = value;
+  void setUnknown20(int i, int value) => _u32[i * 21 + 13] = value;
+  void setUnknown24(int i, int value) => _u32[i * 21 + 14] = value;
   void setPixels(int i, LwSpan value) {
     _u32[i * 21 + 15] = value.at;
     _u32[i * 21 + 16] = value.len;
@@ -8116,7 +8197,7 @@ final class LwPrintRows extends LwRows {
   int extraCount(int i) => _u32[i * 26 + 25];
 }
 
-/// Rows of [LwPrintRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwPrintRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwPrintBuilder extends LwPrintRows {
   LwPrintBuilder(int length) : super._(null, _builderRows(length * LwPrintRows.rowSize));
   factory LwPrintBuilder.of(LwPrintRows rows, {int? length}) {
@@ -8127,6 +8208,7 @@ final class LwPrintBuilder extends LwPrintRows {
   }
   void setSection(int i, int value) => _u32[i * 26] = value;
   void setZero0(int i, int value) => _u32[i * 26 + 1] = value;
+  void setUnknown4(int i, int value) => _u32[i * 26 + 2] = value;
   void setZero16(int i, int value) => _u32[i * 26 + 3] = value;
   void setZero24(int i, int value) => _u32[i * 26 + 4] = value;
   void setPixelsPerPoint(int i, double value) => _f32[i * 26 + 5] = value;
@@ -8141,6 +8223,16 @@ final class LwPrintBuilder extends LwPrintRows {
   void setPrintableWidthPoints(int i, int value) => _u16[i * 52 + 25] = value;
   void setPrintableHeightPointsAgain(int i, int value) => _u16[i * 52 + 26] = value;
   void setPrintableWidthPointsAgain(int i, int value) => _u16[i * 52 + 27] = value;
+  void setUnknown8(int i, int value) => _u32[i * 26 + 14] = value;
+  void setUnknown12(int i, int value) => _u32[i * 26 + 15] = value;
+  void setUnknown36(int i, int value) => _u32[i * 26 + 16] = value;
+  void setUnknown40(int i, int value) => _u32[i * 26 + 17] = value;
+  void setUnknown44(int i, int value) => _u32[i * 26 + 18] = value;
+  void setUnknown76(int i, int value) => _u32[i * 26 + 19] = value;
+  void setUnknown80(int i, int value) => _u32[i * 26 + 20] = value;
+  void setUnknown84(int i, int value) => _u32[i * 26 + 21] = value;
+  void setUnknown88(int i, int value) => _u32[i * 26 + 22] = value;
+  void setUnknown108(int i, int value) => _u32[i * 26 + 23] = value;
   void setExtraFirst(int i, int value) => _u32[i * 26 + 24] = value;
   void setExtraCount(int i, int value) => _u32[i * 26 + 25] = value;
 }
@@ -8230,7 +8322,7 @@ final class LwMetafileRows extends LwRows {
   LwSpan rest(int i) => LwSpan(_u32[i * 26 + 24] << _wordBits | _u32[i * 26 + 25]);
 }
 
-/// Rows of [LwMetafileRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwMetafileRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwMetafileBuilder extends LwMetafileRows {
   LwMetafileBuilder(int length) : super._(null, _builderRows(length * LwMetafileRows.rowSize));
   factory LwMetafileBuilder.of(LwMetafileRows rows, {int? length}) {
@@ -8252,6 +8344,7 @@ final class LwMetafileBuilder extends LwMetafileRows {
   void setFileBytes(int i, int value) => _u32[i * 26 + 10] = value;
   void setRecordCount(int i, int value) => _u32[i * 26 + 11] = value;
   void setHandleCount(int i, int value) => _u16[i * 52 + 24] = value;
+  void setReserved(int i, int value) => _u16[i * 52 + 25] = value;
   void setDescriptionLength(int i, int value) => _u32[i * 26 + 13] = value;
   void setDescriptionOffset(int i, int value) => _u32[i * 26 + 14] = value;
   void setPaletteEntries(int i, int value) => _u32[i * 26 + 15] = value;
@@ -8302,7 +8395,7 @@ final class LwMetafileRecordRows extends LwRows {
   LwSpan windowsMetafile(int i) => LwSpan(_u32[i * 11 + 9] << _wordBits | _u32[i * 11 + 10]);
 }
 
-/// Rows of [LwMetafileRecordRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwMetafileRecordRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwMetafileRecordBuilder extends LwMetafileRecordRows {
   LwMetafileRecordBuilder(int length) : super._(null, _builderRows(length * LwMetafileRecordRows.rowSize));
   factory LwMetafileRecordBuilder.of(LwMetafileRecordRows rows, {int? length}) {
@@ -8376,7 +8469,7 @@ final class LwTextRecordRows extends LwRows {
   List<String> runs(int i) => _texts(LwTable.texts, runsFirst(i), runsCount(i));
 }
 
-/// Rows of [LwTextRecordRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwTextRecordRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwTextRecordBuilder extends LwTextRecordRows {
   LwTextRecordBuilder(int length) : super._(null, _builderRows(length * LwTextRecordRows.rowSize));
   factory LwTextRecordBuilder.of(LwTextRecordRows rows, {int? length}) {
@@ -8386,12 +8479,26 @@ final class LwTextRecordBuilder extends LwTextRecordRows {
     return builder;
   }
   void setSection(int i, int value) => _u32[i * 21] = value;
+  void setUnknown8(int i, int value) => _u32[i * 21 + 1] = value;
   void setBackground(int i, int value) => _u32[i * 21 + 2] = value;
   void setZero36(int i, int value) => _u32[i * 21 + 3] = value;
   void setTop(int i, int value) => _i16[i * 42 + 8] = value;
   void setLeft(int i, int value) => _i16[i * 42 + 9] = value;
   void setBottom(int i, int value) => _i16[i * 42 + 10] = value;
   void setRight(int i, int value) => _i16[i * 42 + 11] = value;
+  void setUnknown0(int i, int value) => _u32[i * 21 + 6] = value;
+  void setUnknown4(int i, int value) => _u32[i * 21 + 7] = value;
+  void setUnknown20(int i, int value) => _u32[i * 21 + 8] = value;
+  void setUnknown24(int i, int value) => _u32[i * 21 + 9] = value;
+  void setUnknown28(int i, int value) => _u32[i * 21 + 10] = value;
+  void setUnknown32(int i, int value) => _u32[i * 21 + 11] = value;
+  void setUnknown44(int i, int value) => _u32[i * 21 + 12] = value;
+  void setUnknown48(int i, int value) => _u32[i * 21 + 13] = value;
+  void setUnknown52(int i, int value) => _u32[i * 21 + 14] = value;
+  void setUnknown56(int i, int value) => _u32[i * 21 + 15] = value;
+  void setUnknown60(int i, int value) => _u32[i * 21 + 16] = value;
+  void setUnknown64(int i, int value) => _u32[i * 21 + 17] = value;
+  void setUnknown68(int i, int value) => _u32[i * 21 + 18] = value;
   void setRunsFirst(int i, int value) => _u32[i * 21 + 19] = value;
   void setRunsCount(int i, int value) => _u32[i * 21 + 20] = value;
 }
@@ -8421,7 +8528,7 @@ final class LwCHeapRows extends LwRows {
   int valuesCount(int i) => _u32[i * 7 + 6];
 }
 
-/// Rows of [LwCHeapRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwCHeapRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwCHeapBuilder extends LwCHeapRows {
   LwCHeapBuilder(int length) : super._(null, _builderRows(length * LwCHeapRows.rowSize));
   factory LwCHeapBuilder.of(LwCHeapRows rows, {int? length}) {
@@ -8463,7 +8570,7 @@ final class LwDirectoryRows extends LwRows {
   int entriesCount(int i) => _u32[i * 7 + 6];
 }
 
-/// Rows of [LwDirectoryRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwDirectoryRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwDirectoryBuilder extends LwDirectoryRows {
   LwDirectoryBuilder(int length) : super._(null, _builderRows(length * LwDirectoryRows.rowSize));
   factory LwDirectoryBuilder.of(LwDirectoryRows rows, {int? length}) {
@@ -8473,7 +8580,10 @@ final class LwDirectoryBuilder extends LwDirectoryRows {
     return builder;
   }
   void setSection(int i, int value) => _u32[i * 7] = value;
+  void setUnknown0(int i, int value) => _u32[i * 7 + 1] = value;
   void setVersion(int i, int value) => _u32[i * 7 + 2] = value;
+  void setUnknown12(int i, int value) => _u32[i * 7 + 3] = value;
+  void setUnknown16(int i, int value) => _u32[i * 7 + 4] = value;
   void setEntriesFirst(int i, int value) => _u32[i * 7 + 5] = value;
   void setEntriesCount(int i, int value) => _u32[i * 7 + 6] = value;
 }
@@ -8501,7 +8611,7 @@ final class LwDirectoryEntryRows extends LwRows {
   LwSpan name(int i) => LwSpan(_u32[i * 10 + 8] << _wordBits | _u32[i * 10 + 9]);
 }
 
-/// Rows of [LwDirectoryEntryRows] in native memory the builder owns, to replace that table in an [LwEdit].
+/// Rows of [LwDirectoryEntryRows] in native memory the builder owns, to replace that table in an [LwEdit]. A builder sets every field, those the rows do not read among them: fields whose role is not known and reserved fields.
 final class LwDirectoryEntryBuilder extends LwDirectoryEntryRows {
   LwDirectoryEntryBuilder(int length) : super._(null, _builderRows(length * LwDirectoryEntryRows.rowSize));
   factory LwDirectoryEntryBuilder.of(LwDirectoryEntryRows rows, {int? length}) {
@@ -8513,6 +8623,11 @@ final class LwDirectoryEntryBuilder extends LwDirectoryEntryRows {
   void setId(int i, int value) => _u32[i * 10] = value;
   void setKind(int i, int value) => _u32[i * 10 + 1] = value;
   void setVersion(int i, int value) => _u32[i * 10 + 2] = value;
+  void setUnknown12(int i, int value) => _u32[i * 10 + 3] = value;
+  void setUnknown16(int i, int value) => _u32[i * 10 + 4] = value;
+  void setUnknown20(int i, int value) => _u32[i * 10 + 5] = value;
+  void setUnknown24(int i, int value) => _u32[i * 10 + 6] = value;
+  void setUnknown28(int i, int value) => _u32[i * 10 + 7] = value;
   void setName(int i, LwSpan value) {
     _u32[i * 10 + 8] = value.at;
     _u32[i * 10 + 9] = value.len;
