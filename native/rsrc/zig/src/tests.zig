@@ -918,7 +918,7 @@ test "a class-instance refnum holds the qualified name of its class as texts, an
     try testing.expectEqual(1, ts[1].extra_count);
 }
 
-test "a link's path is read into components, and the connector pane into its slots" {
+test "a link's path is read into components, and the connector pane is the function CONP names" {
     const vctp = [_]u8{ 0, 0, 0, 3 } ++
         [_]u8{ 0, 5, 0, 0x0a, 0x00 } ++
         [_]u8{ 0, 4, 0, 0x00 } ++
@@ -945,11 +945,15 @@ test "a link's path is read into components, and the connector pane into its slo
     try testing.expectEqual(1, paths[0].in_vi_lib);
     const texts: [*]const rows.Text = @ptrCast(@alignCast(abi.lw_rows(d, Table.derived_text.id(), &n).?));
     try testing.expectEqualStrings("x.lvlib", d.bytesOf(texts[paths[0].parts_first + 1].text));
-    const slots: [*]const rows.PaneSlot = @ptrCast(@alignCast(abi.lw_rows(d, Table.pane_slot.id(), &n).?));
-    try testing.expectEqual(2, n);
-    try testing.expectEqual(0, slots[0].type);
-    try testing.expectEqual(rows.none, slots[1].type);
-    try testing.expectEqual(rows.none, slots[0].control);
+    const summary: [*]const rows.Summary = @ptrCast(@alignCast(abi.lw_rows(d, Table.summary.id(), &n).?));
+    try testing.expectEqual(2, summary[0].connector);
+    const views: [*]const rows.TypeView = @ptrCast(@alignCast(abi.lw_rows(d, Table.type_view.id(), &n).?));
+    const members: [*]const rows.TypeMember = @ptrCast(@alignCast(abi.lw_rows(d, Table.type_member.id(), &n).?));
+    const pane = views[summary[0].connector];
+    try testing.expectEqual(2, pane.members_count);
+    try testing.expectEqual(0, members[pane.members_first].type);
+    try testing.expectEqual(1, members[pane.members_first + 1].type);
+    try testing.expectEqual(0, members[pane.members_first].flags);
 }
 
 test "the refnum kind and measure flavour catalogues, and the codes only signals record, are read with no document" {

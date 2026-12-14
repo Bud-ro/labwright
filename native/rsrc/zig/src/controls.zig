@@ -3,17 +3,11 @@ const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
 const types = @import("types.zig");
-const declared = @import("declared.zig");
+const summary = @import("summary.zig");
 const Ctx = graph.Ctx;
 const Table = rows.Table;
 const gpa = doc_file.gpa;
 const none = rows.none;
-
-const tags = struct {
-    const conp = rows.fourcc("CONP");
-    const vctp = rows.fourcc("VCTP");
-    const library = rows.fourcc("LVAR");
-};
 
 const ddo_ref = 0x053;
 const bubble_depth = 12;
@@ -37,87 +31,12 @@ pub const Out = struct {
     }
 };
 
-fn firstSection(doc: *const doc_file.Doc, tag: u32) ?rows.Section {
-    for (doc.get(.section)) |s| {
-        if (s.tag == tag) return s;
-    }
-    return null;
-}
-
-const PoolView = struct {
-    types_first: u32,
-    types_count: u32,
-    top_first: u32,
-    top_count: u32,
-
-    fn of(p: rows.TypePool) PoolView {
-        return .{ .types_first = p.types_first, .types_count = p.types_count, .top_first = p.top_first, .top_count = p.top_count };
-    }
-
-    fn at(v: PoolView, index: u32) u32 {
-        return if (index < v.types_count) v.types_first + index else none;
-    }
-};
-
-fn viPool(doc: *const doc_file.Doc) ?PoolView {
-    const s = firstSection(doc, tags.vctp) orelse return null;
-    if (s.body_table != Table.type_pool.id()) return null;
-    return PoolView.of(doc.get(.type_pool)[s.body]);
-}
-
-fn topType(doc: *const doc_file.Doc, p: PoolView, position: u32) u32 {
-    if (position >= p.top_count) return none;
-    return p.at(doc.get(.word)[p.top_first + position].value);
-}
-
-const Resolved = struct { type: u32, pool: PoolView };
-
-fn typeRef(doc: *const doc_file.Doc, tag: u32) ?Resolved {
-    const s = firstSection(doc, tag) orelse return null;
-    if (s.body_table != Table.type_ref.id()) return null;
-    const t = doc.get(.type_ref)[s.body];
-    switch (@as(declared.TypeRefForm, @fromBackingInt(t.form))) {
-        .index => {
-            const p = viPool(doc) orelse return null;
-            if (t.index == 0) return null;
-            const row = topType(doc, p, t.index - 1);
-            return if (row == none) null else .{ .type = row, .pool = p };
-        },
-        .pool => {
-            if (t.pool == none) return null;
-            const p = PoolView.of(doc.get(.type_pool)[t.pool]);
-            const row = topType(doc, p, 0);
-            return if (row == none) null else .{ .type = row, .pool = p };
-        },
-        else => return null,
-    }
-}
-
-fn paneType(doc: *const doc_file.Doc) ?Resolved {
-    if (doc.get(.file)[0].kind == tags.library) return null;
-    const pane = typeRef(doc, tags.conp) orelse return null;
-    return if (doc.get(.type)[pane.type].shape == @backingInt(types.Shape.function)) pane else null;
-}
-
-pub fn paneSlots(doc: *const doc_file.Doc, controls: []const rows.Control) error{OutOfMemory}![]rows.PaneSlot {
-    const pane = paneType(doc) orelse return gpa.alloc(rows.PaneSlot, 0);
-    const all = doc.get(.type);
-    const f = all[pane.type];
-    const out = try gpa.alloc(rows.PaneSlot, f.words_count);
-    for (out, doc.get(.word)[f.words_first..][0..f.words_count], 0..) |*slot, w, i| {
-        const row = pane.pool.at(w.value);
-        slot.* = .{ .type = if (row != none and all[row].code != @backingInt(types.Code.void_type)) row else none, .control = none };
-        for (controls, 0..) |ctl, k| if (ctl.pane_terminal == i) {
-            slot.control = @intCast(k);
-            break;
-        };
-    }
-    return out;
-}
-
 fn paneTerminals(c: *const Ctx, controls: []const u32, out: []u32) void {
-    const pane = paneType(c.doc) orelse return;
-    const count = c.doc.get(.type)[pane.type].words_count;
+    const connector = summary.connector(c.doc);
+    if (connector == none) return;
+    const pane = c.doc.get(.type)[connector];
+    if (pane.shape != @backingInt(types.Shape.function)) return;
+    const count = pane.words_count;
     var unnumbered: u32 = 0;
     var unnumbered_at: u32 = none;
     for (controls, 0..) |r, k| {
@@ -171,7 +90,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
                 }
             }
         }
-        var row: rows.Control = .{ .object = r, .display = display, .type = obj.type, .pane_terminal = none, .indicator = @intCast(obj.flags & graph.flag.indicator), .range = 0, .reserved = 0, .minimum = 0, .maximum = 0, .items_first = @intCast(items.items.len), .items_count = 0, .diagram_terminal = none, .default_value = none };
+        var row: rows.Control = .{ .object = r, .display = display, .type = obj.type, .pane_index = none, .indicator = @intCast(obj.flags & graph.flag.indicator), .range = 0, .reserved = 0, .minimum = 0, .maximum = 0, .items_first = @intCast(items.items.len), .items_count = 0, .diagram_terminal = none, .default_value = none };
         if (display != none) {
             const f = c.facts[display];
             if (f.std_min) |v| {
@@ -196,7 +115,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     defer gpa.free(panes);
     @memset(panes, none);
     paneTerminals(c, typed.items, panes);
-    for (panes, typed_rows.items) |p, row| list.items[row].pane_terminal = p;
+    for (panes, typed_rows.items) |p, row| list.items[row].pane_index = p;
     const texts = try items.toOwnedSlice(gpa);
     errdefer gpa.free(texts);
     return .{ .rows = try list.toOwnedSlice(gpa), .control_of = control_of, .items = texts };

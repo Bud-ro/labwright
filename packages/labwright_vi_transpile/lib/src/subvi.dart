@@ -114,19 +114,32 @@ class LvViUnit {
   /// The block diagram's sub-VI link entries: each callee's qualified name and path record.
   late final List<LvLink> links = _links ?? [for (final row in lvSubViLinkRows(doc)) LvLink(doc, row)];
 
-  late final int paneWidth = _paneWidth ?? doc.paneSlots.length;
+  late final int paneWidth = _paneWidth ?? paneSlotCount(doc);
 
   /// The oid of the block-diagram terminal of the control behind pane terminal [paneIndex].
   int? paneTerminal(int paneIndex) {
-    if (paneIndex < 0 || paneIndex >= paneWidth || paneIndex >= doc.paneSlots.length) return null;
-    final control = doc.paneSlots.control(paneIndex);
-    if (control == lwNone) return null;
-    final node = doc.controls.diagramTerminal(control);
-    return node == lwNone ? null : doc.objects.oid(doc.nodes.object(node));
+    if (paneIndex < 0 || paneIndex >= paneWidth) return null;
+    final controls = doc.controls;
+    for (var c = 0; c < controls.length; c++) {
+      if (controls.paneIndex(c) != paneIndex) continue;
+      final node = controls.diagramTerminal(c);
+      return node == lwNone ? null : doc.objects.oid(doc.nodes.object(node));
+    }
+    return null;
   }
 
-  LvType? paneType(int paneIndex) =>
-      paneIndex < 0 || paneIndex >= doc.paneSlots.length ? null : LvType.at(doc, doc.paneSlots.type(paneIndex));
+  LvType? paneType(int paneIndex) {
+    if (paneIndex < 0 || paneIndex >= paneSlotCount(doc)) return null;
+    final type = doc.typeMembers.type(doc.typeViews.membersFirst(doc.summaries.connector(0)) + paneIndex);
+    return type == lwNone || doc.types.code(type) == LwTypeCode.voidType.value ? null : LvType.at(doc, type);
+  }
 
   int? rowOf(int oid) => doc.objects.find(oid);
+}
+
+/// The number of slots on [doc]'s connector pane: the parameters of its connector when that is a function.
+int paneSlotCount(RsrcDocument doc) {
+  final connector = doc.summaries.connector(0);
+  if (connector == lwNone || doc.types.shape(connector) != LwTypeShape.function) return 0;
+  return doc.typeViews.membersCount(connector);
 }

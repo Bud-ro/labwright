@@ -410,7 +410,6 @@ typedef enum lw_table : uint16_t {
   LW_T_LINK_PATH,     /* lw_link_path     where each dependency's files are, as path components */
   LW_T_TYPE_VIEW,     /* lw_type_view     what each type comes to: resolved, element, members */
   LW_T_TYPE_MEMBER,   /* lw_type_member   the members of clusters and connector panes */
-  LW_T_PANE_SLOT,     /* lw_pane_slot     the terminals of the connector pane */
   LW_T_SUMMARY,       /* lw_summary       one row: what the file is */
   LW_T_UTF8_TEXT,     /* lw_utf8_text     every text that is not plain ASCII, as UTF-8 */
   LW_T_COVERAGE,      /* lw_coverage      per section, how much of it the library understands */
@@ -483,7 +482,6 @@ typedef enum lw_label_row : uint32_t { LW_NO_LABEL = LW_NONE } lw_label_row;
 typedef enum lw_text_run_row : uint32_t { LW_NO_TEXT_RUN = LW_NONE } lw_text_run_row;
 typedef enum lw_item_row : uint32_t { LW_NO_ITEM = LW_NONE } lw_item_row;
 typedef enum lw_image_row : uint32_t { LW_NO_IMAGE = LW_NONE } lw_image_row;
-typedef enum lw_pane_slot_row : uint32_t { LW_NO_PANE_SLOT = LW_NONE } lw_pane_slot_row;
 
 /* ---- STORED: the container ------------------------------------------------------------- */
 
@@ -638,11 +636,14 @@ typedef enum lw_type_shape : uint8_t {
   LW_TYPE_STRING,         /* a: the maximum length, UINT32_MAX when unbounded */
   LW_TYPE_ARRAY,          /* a: type index of the element. words: one size per dimension */
   LW_TYPE_CLUSTER,        /* words: type index of each member */
-  LW_TYPE_FUNCTION,       /* words: type index of each parameter. a: the trailer's flag half-word. b: the half-word
-                             after it, of which each value goes with one number of parameters. c: the bytes of each
-                             parameter's flag word, 4 or 2; 0 when the trailer is not read, and rest holds it. extra:
-                             each parameter's flag word, then one word per byte of the counted list that ends the
-                             trailer; the roles of those flags and bytes are not known */
+  LW_TYPE_FUNCTION,       /* words: type index of each parameter. a: the trailer's flag half-word. b: the connector
+                             pattern word: the pattern is 4800 + (b >> 3), as the manual numbers them from 4800 to
+                             4835, and no function type of the corpus holds one above; b & 7 turns it, 1 a quarter
+                             turn clockwise and 2 a half turn, as the terminals of call sites lie; 3 and 6 are
+                             observed on function types no pane names, and what they stand for is not established.
+                             c: the bytes of each parameter's flag word, 4 or 2; 0 when the trailer is not read, and
+                             rest holds it. extra: each parameter's flag word (lw_parameter_flags), then one word per
+                             byte of the counted list that ends the trailer, whose role is not known */
   LW_TYPE_MEASURE,        /* a: the flavour, key of LW_T_MEASURE_FLAVOUR */
   LW_TYPE_REFNUM,         /* a: the kind, key of LW_T_REFNUM_KIND. b: 1 when a client list is present. words: type
                              index of each client. texts: the qualified name of the class, for a class instance; the
@@ -1236,8 +1237,8 @@ typedef enum lw_type_ref_form : uint32_t {
 
 /* A section that names one type: the connector pane's (CONP, CPC2, CPD2) or the front panel's
  * datalog type (FPTD). Of a control, a global or a polymorphic VI (lw_save_record.vi_type), CONP
- * names a type that is not a function wherever the document has a VCTP section to resolve it in,
- * and the document has no pane slots. */
+ * names a type that is not a function wherever the document has a VCTP section to resolve it in;
+ * it is lw_summary.connector. */
 typedef struct lw_type_ref {
   lw_section_row section;
   lw_type_ref_form form;
@@ -2259,10 +2260,11 @@ typedef struct lw_control {
   lw_object_row display;    /* the object that draws it, or LW_NONE. Its description and tip strip
                                (LW_OBJECT_TEXT_HELP, LW_OBJECT_TEXT_TIP) are rows of this object, never of `object` */
   lw_type_row type;         /* its type, or LW_NONE */
-  lw_pane_slot_row pane_terminal; /* its slot on the connector pane, the one its conNum attribute (0x044)
-                               numbers; slot 0 when it has no conNum and is the panel's one such control; LW_NONE
-                               when its conNum is 255, numbers no slot or is shared with another control, and when
-                               it has no typeDesc attribute (0x13a) */
+  uint32_t pane_index;      /* its slot on the connector pane: the index of its member among the members of the view
+                               of lw_summary.connector, the one its conNum attribute (0x044) numbers; 0 when it has no
+                               conNum and is the panel's one such control; LW_NONE when its conNum is 255, numbers no
+                               member or is shared with another control, when it has no typeDesc attribute (0x13a),
+                               and when the connector is no function */
   uint8_t indicator;
   lw_range range;           /* which of minimum and maximum it has */
   uint16_t reserved;
@@ -2344,16 +2346,28 @@ typedef struct lw_type_view {
                                less than its types_count, is row types_first + i of LW_T_TYPE */
 } lw_type_view;
 
-/* One member of a cluster or one parameter of a connector pane, in order. */
+/* Bits of a function parameter's flag word (lw_type_member.flags). */
+typedef enum lw_parameter_flags : uint32_t {
+  LW_PARAMETER_OUTPUT = 0x100,      /* an output: the control on its slot is an indicator */
+  LW_PARAMETER_BIT9 = 0x200,        /* observed; what it stands for is not established */
+  LW_PARAMETER_BIT10 = 0x400,       /* observed only on outputs; the low byte of the word then names the slot of an
+                                       input, mostly of the same type; what it stands for is not established */
+  LW_PARAMETER_RECOMMENDED = 0x800, /* recommended */
+  LW_PARAMETER_REQUIRED = 0x1000,   /* required; a parameter with neither this nor RECOMMENDED is observed, and
+                                       whether it reads as optional is not established */
+  LW_PARAMETER_BIT15 = 0x8000,      /* observed only on parameters of a class type; what it stands for is not
+                                       established */
+  LW_PARAMETER_BIT16 = 0x10000,     /* observed; what it stands for is not established */
+  LW_PARAMETER_BIT17 = 0x20000      /* observed; what it stands for is not established */
+} lw_parameter_flags;
+
+/* One member of a cluster or one parameter of a function, in order. The members of the view of
+ * lw_summary.connector, when that is a function, are the slots of the connector pane. */
 typedef struct lw_type_member {
   lw_type_row type;         /* LW_NONE when the index the file holds names no type */
+  lw_parameter_flags flags; /* for a parameter of a function, its flag word as the trailer holds it; 0 for a member
+                               of a cluster and where the trailer is not read */
 } lw_type_member;
-
-/* One terminal of the connector pane, in pane order. A library (kind LVAR) has none. */
-typedef struct lw_pane_slot {
-  lw_type_row type;         /* LW_NONE when the slot is unused */
-  lw_control_row control;   /* the control whose pane_terminal names it, or LW_NONE */
-} lw_pane_slot;
 
 /* Which data an in-place element border node works on. */
 typedef enum lw_border_kind : uint32_t {
@@ -2391,6 +2405,10 @@ typedef struct lw_summary {
   lw_object_row panel;      /* the root of its main front panel, or LW_NONE */
   lw_text_encoding text_encoding; /* the code page its texts are taken to be in */
   lw_text_encoding_basis text_encoding_basis; /* why */
+  lw_type_row connector;    /* the type its CONP section names: for a VI, a function whose parameters, the members of
+                               its view, are the slots of the connector pane in order; in a control, a global or a
+                               polymorphic VI it is not a function. LW_NONE when it has no CONP section that names a
+                               type, and for a library (LVAR) */
 } lw_summary;
 
 /* One text of the document that holds a byte of 0x80 or more, read in the document's code page; a

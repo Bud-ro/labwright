@@ -239,7 +239,7 @@ pub fn ensure(doc: *const Doc, t: Table) Error!void {
             try d.objects_once.run(d, computeObjects);
             try d.constants_once.run(d, computeConstants);
         },
-        .node, .terminal, .wire, .wire_end, .wire_segment, .control, .draw, .derived_text, .pane_slot => {
+        .node, .terminal, .wire, .wire_end, .wire_segment, .control, .draw, .derived_text => {
             try d.objects_once.run(d, computeObjects);
             try d.graph_once.run(d, computeGraph);
         },

@@ -24,7 +24,7 @@ pub const summary_tables = [_]Table{.summary};
 pub const text_tables = [_]Table{ .object_text, .label, .text_run };
 pub const structure_tables = [_]Table{ .structure, .frame, .case_range };
 pub const constant_tables = [_]Table{ .constant, .derived_word };
-pub const graph_tables = [_]Table{ .node, .terminal, .wire, .wire_end, .wire_segment, .control, .draw, .derived_text, .pane_slot };
+pub const graph_tables = [_]Table{ .node, .terminal, .wire, .wire_end, .wire_segment, .control, .draw, .derived_text };
 
 pub fn Blocks(comptime group: []const Table) type {
     return struct {
@@ -243,7 +243,4 @@ fn wireUp(ctx: *const graph.Ctx, x: *const attach.Index, s: *const structures.Ou
     out.graph.blocks[3] = try block(rows.WireEnd, w.ends.items);
     out.graph.blocks[4] = try block(rows.WireSegment, w.segments.items);
     out.graph.blocks[5] = try block(rows.Control, p.rows);
-    const slots = try controls.paneSlots(ctx.doc, p.rows);
-    defer gpa.free(slots);
-    out.graph.blocks[8] = try block(rows.PaneSlot, slots);
 }

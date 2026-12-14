@@ -23,7 +23,7 @@
   X(x, wire_segment, WIRE_SEGMENT) X(x, structure, STRUCTURE) X(x, frame, FRAME)                            \
   X(x, case_range, CASE_RANGE) X(x, constant, CONSTANT) X(x, control, CONTROL)                              \
   X(x, derived_word, DERIVED_WORD) X(x, derived_text, DERIVED_TEXT) X(x, type_member, TYPE_MEMBER)          \
-  X(x, label, LABEL) X(x, text_run, TEXT_RUN) X(x, item, ITEM) X(x, image, IMAGE) X(x, pane_slot, PANE_SLOT)
+  X(x, label, LABEL) X(x, text_run, TEXT_RUN) X(x, item, ITEM) X(x, image, IMAGE)
 #define CODED_TYPES(X, x)                                                                                  \
   X(x, lw_rule) X(x, lw_wrapper) X(x, lw_record_shape) X(x, lw_record_form) X(x, lw_item_kind)              \
   X(x, lw_type_grammar) X(x, lw_type_shape) X(x, lw_type_map_form) X(x, lw_type_map_flags)                  \
@@ -37,7 +37,7 @@
   X(x, lw_terminal_role) X(x, lw_terminal_flags) X(x, lw_net_flags) X(x, lw_wire_known)                     \
   X(x, lw_route_fidelity) X(x, lw_end_placement) X(x, lw_wire_end_has) X(x, lw_junction)                    \
   X(x, lw_structure_kind) X(x, lw_frame_flags) X(x, lw_case_text) X(x, lw_bound) X(x, lw_constant_kind)     \
-  X(x, lw_range) X(x, lw_draw_flags) X(x, lw_type_view_flags) X(x, lw_text_encoding)                        \
+  X(x, lw_range) X(x, lw_draw_flags) X(x, lw_type_view_flags) X(x, lw_parameter_flags) X(x, lw_text_encoding)                        \
   X(x, lw_text_encoding_basis) X(x, lw_object_text_kind) X(x, lw_label_flags) X(x, lw_draw_part)            \
   X(x, lw_standing) X(x, lw_id_space) X(x, lw_value_kind) X(x, lw_type_family) X(x, lw_name_basis)
 #define OPEN_TYPES(X, x) X(x, lw_vi_system) X(x, lw_vi_priority) X(x, lw_vi_kind) X(x, lw_vi_style)
@@ -423,7 +423,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_control, object, SORTED, "its data container") \
   P(lw_control, display, 0, "the object that draws it, or LW_NONE; its description and tip strip are object texts of it, never of `object`") \
   P(lw_control, type, 0, "its type, or LW_NONE") \
-  P(lw_control, pane_terminal, 0, "its slot on the connector pane, the one its conNum attribute (0x044) numbers; slot 0 when it has no conNum and is the panel's one such control; LW_NONE when its conNum is 255, numbers no slot or is shared with another control, and when it has no typeDesc attribute (0x13a)") \
+  F(lw_control, pane_index, LW_U32, 0, LW_NO_TABLE, "its slot on the connector pane: the index of its member among the members of the view of lw_summary.connector, the one its conNum attribute (0x044) numbers; 0 when it has no conNum and is the panel's one such control; LW_NONE when its conNum is 255, numbers no member or is shared with another control, when it has no typeDesc attribute (0x13a), and when the connector is no function") \
   F(lw_control, indicator, LW_BOOL, 0, LW_NO_TABLE, "1 for an indicator") \
   E(lw_control, range, LW_U8, 0, LW_NO_TABLE, "lw_range: which of minimum and maximum it has") \
   F(lw_control, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
@@ -468,11 +468,9 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_type_view, pool, 0, "the pool that holds the type, or LW_NONE: a type index i of that pool, less than its types_count, is row types_first + i of LW_T_TYPE")
 
 #define type_member_FIELDS(F, N, R, E, P, X) \
-  P(lw_type_member, type, 0, "its type, or LW_NONE when the index the file holds names no type")
+  P(lw_type_member, type, 0, "its type, or LW_NONE when the index the file holds names no type") \
+  E(lw_type_member, flags, LW_U32, 0, LW_NO_TABLE, "lw_parameter_flags: for a parameter of a function, its flag word as the trailer holds it; 0 for a member of a cluster and where the trailer is not read")
 
-#define pane_slot_FIELDS(F, N, R, E, P, X) \
-  P(lw_pane_slot, type, 0, "its type, or LW_NONE when the slot is unused") \
-  P(lw_pane_slot, control, 0, "the control whose pane_terminal names it, or LW_NONE")
 
 #define summary_FIELDS(F, N, R, E, P, X) \
   F(lw_summary, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the file's name as it records it; empty for a library (LVAR)") \
@@ -482,7 +480,8 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_summary, diagram, 0, "the root of its main block diagram, or LW_NONE") \
   P(lw_summary, panel, 0, "the root of its main front panel, or LW_NONE") \
   E(lw_summary, text_encoding, LW_U32, 0, LW_NO_TABLE, "lw_text_encoding: the code page its texts are taken to be in") \
-  E(lw_summary, text_encoding_basis, LW_U32, 0, LW_NO_TABLE, "lw_text_encoding_basis: why")
+  E(lw_summary, text_encoding_basis, LW_U32, 0, LW_NO_TABLE, "lw_text_encoding_basis: why") \
+  P(lw_summary, connector, 0, "the type its CONP section names: for a VI, a function whose parameters, the members of its view, are the slots of the connector pane in order; in a control, a global or a polymorphic VI it is not a function. LW_NONE when it has no CONP section that names a type, and for a library (LVAR)")
 
 #define utf8_text_FIELDS(F, N, R, E, P, X) \
   F(lw_utf8_text, source, LW_SPAN, 1, LW_NO_TABLE, "the text as the file holds it") \
@@ -1024,9 +1023,8 @@ TABLE(derived_text, lw_text, 8)
 TABLE(link_name, lw_link_name, 8)
 TABLE(link_path, lw_link_path, 24)
 TABLE(type_view, lw_type_view, 24)
-TABLE(type_member, lw_type_member, 4)
-TABLE(pane_slot, lw_pane_slot, 8)
-TABLE(summary, lw_summary, 44)
+TABLE(type_member, lw_type_member, 8)
+TABLE(summary, lw_summary, 48)
 TABLE(utf8_text, lw_utf8_text, 16)
 TABLE(coverage, lw_coverage, 20)
 TABLE(object_text, lw_object_text, 16)
@@ -1129,7 +1127,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_type_shape, LW_TYPE_STRING, "a: the maximum length, UINT32_MAX when unbounded")
     VALUE(lw_type_shape, LW_TYPE_ARRAY, "a: type index of the element. words: one size per dimension")
     VALUE(lw_type_shape, LW_TYPE_CLUSTER, "words: type index of each member")
-    VALUE(lw_type_shape, LW_TYPE_FUNCTION, "words: type index of each parameter. a: the trailer's flag half-word. b: the half-word after it, of which each value goes with one number of parameters. c: the bytes of each parameter's flag word, 4 or 2; 0 when the trailer is not read, and rest holds it. extra: each parameter's flag word, then one word per byte of the counted list that ends the trailer; the roles of those flags and bytes are not known")
+    VALUE(lw_type_shape, LW_TYPE_FUNCTION, "words: type index of each parameter. a: the trailer's flag half-word. b: the connector pattern word: the pattern is 4800 + (b >> 3), as the manual numbers them from 4800 to 4835, and no function type of the corpus holds one above; b & 7 turns it, 1 a quarter turn clockwise and 2 a half turn, as the terminals of call sites lie; 3 and 6 are observed on function types no pane names, and what they stand for is not established. c: the bytes of each parameter's flag word, 4 or 2; 0 when the trailer is not read, and rest holds it. extra: each parameter's flag word (lw_parameter_flags), then one word per byte of the counted list that ends the trailer, whose role is not known")
     VALUE(lw_type_shape, LW_TYPE_MEASURE, "a: the flavour, key of LW_T_MEASURE_FLAVOUR")
     VALUE(lw_type_shape, LW_TYPE_REFNUM, "a: the kind, key of LW_T_REFNUM_KIND. b: 1 when a client list is present. words: type index of each client. texts: the qualified name of the class, for a class instance; the parts of the item's name, for a control; the type name, for a dot_net refnum; the name and, but for visa, the library name, for a tag refnum, one of kind visa, ivi, user_defined, user_defined_tag or user_defined_tag_flattened. extra, by kind, when what follows is read: a control's flag half-word and item half-word, then, when the item half-word is not 0, the four characters that name the item; the byte after a class instance's name or a data value reference's client list; an event registration's half-word before its count, then per event a half-word, a word and a half-word; the word before a dot_net refnum's counted type name; an auto_ref refnum's lead byte, then the big-endian words after its count byte, five per entry and two more; a tag refnum's counted half-words, then the version of the LabVIEW that saved the document, as lw_save_record.version. rest: what follows when it is not read, and what follows a tag refnum's version")
     VALUE(lw_type_shape, LW_TYPE_POINTER, "a: type index of the target")
@@ -1518,6 +1516,14 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_type_family, LW_FAMILY_TYPEDEF, "")
     VALUE(lw_type_family, LW_FAMILY_TAG, "names of channels, tasks, resources and the like")
     BIT(lw_type_view_flags, LW_TYPE_VIEW_ERROR_CLUSTER, "a cluster of a boolean, a 32-bit integer and a string: an error")
+    BIT(lw_parameter_flags, LW_PARAMETER_OUTPUT, "an output: the control on its slot is an indicator")
+    BIT(lw_parameter_flags, LW_PARAMETER_BIT9, "observed; what it stands for is not established")
+    BIT(lw_parameter_flags, LW_PARAMETER_BIT10, "observed only on outputs; the low byte of the word then names the slot of an input, mostly of the same type; what it stands for is not established")
+    BIT(lw_parameter_flags, LW_PARAMETER_RECOMMENDED, "recommended")
+    BIT(lw_parameter_flags, LW_PARAMETER_REQUIRED, "required; a parameter with neither this nor RECOMMENDED is observed, and whether it reads as optional is not established")
+    BIT(lw_parameter_flags, LW_PARAMETER_BIT15, "observed only on parameters of a class type; what it stands for is not established")
+    BIT(lw_parameter_flags, LW_PARAMETER_BIT16, "observed; what it stands for is not established")
+    BIT(lw_parameter_flags, LW_PARAMETER_BIT17, "observed; what it stands for is not established")
     VALUE(lw_id_space, LW_IDS_ATTRIBUTE, "LW_RECORD_NUMBER, and LW_RECORD_BYTES without LW_FORM_OPCODE")
     VALUE(lw_id_space, LW_IDS_OPCODE, "LW_RECORD_BYTES with LW_FORM_OPCODE")
     VALUE(lw_id_space, LW_IDS_REFERENCE, "LW_RECORD_REFERENCE")
@@ -1726,8 +1732,7 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_LINK_NAME, "link_name", link_name, lw_link_name, LW_DERIVED, "what each dependency is called: row i names link i")
     INFO(LW_T_LINK_PATH, "link_path", link_path, lw_link_path, LW_DERIVED, "where each dependency's files are, as path components. A link's rows are in part order; the first, of slot LW_LINK_SLOT_BASIC_PATH, is the target file; one of slot LW_LINK_SLOT_HEAP_PATH is the file of the library that owns the target, empty when none is recorded. A relative path in a document nested in another is observed to resolve against the outer file's path followed by the instance, as a folder, and some one level higher")
     INFO(LW_T_TYPE_VIEW, "type_view", type_view, lw_type_view, LW_DERIVED, "what each type comes to: resolved, element, members; one row per row of LW_T_TYPE")
-    INFO(LW_T_TYPE_MEMBER, "type_member", type_member, lw_type_member, LW_DERIVED, "the members of clusters and connector panes")
-    INFO(LW_T_PANE_SLOT, "pane_slot", pane_slot, lw_pane_slot, LW_DERIVED, "the terminals of the connector pane, in pane order; a library (LVAR) has none")
+    INFO(LW_T_TYPE_MEMBER, "type_member", type_member, lw_type_member, LW_DERIVED, "the members of clusters and the parameters of functions, in order; the members of the view of lw_summary.connector, when that is a function, are the slots of the connector pane")
     INFO(LW_T_SUMMARY, "summary", summary, lw_summary, LW_DERIVED, "one row: what the file is")
     INFO(LW_T_UTF8_TEXT, "utf8_text", utf8_text, lw_utf8_text, LW_DERIVED, "every text that is not plain ASCII, as UTF-8")
     INFO(LW_T_COVERAGE, "coverage", coverage, lw_coverage, LW_DERIVED, "per section, how much of it the library understands")

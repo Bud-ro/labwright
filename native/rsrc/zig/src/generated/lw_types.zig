@@ -139,10 +139,8 @@ pub const Table = enum(u16) {
     link_path,
     /// what each type comes to: resolved, element, members; one row per row of LW_T_TYPE
     type_view,
-    /// the members of clusters and connector panes
+    /// the members of clusters and the parameters of functions, in order; the members of the view of lw_summary.connector, when that is a function, are the slots of the connector pane
     type_member,
-    /// the terminals of the connector pane, in pane order; a library (LVAR) has none
-    pane_slot,
     /// one row: what the file is
     summary,
     /// every text that is not plain ASCII, as UTF-8
@@ -176,7 +174,7 @@ pub const Table = enum(u16) {
     /// every value of every enumeration of the header, and of the enumerations the header names in comments
     @"enum",
 
-    pub const count = 87;
+    pub const count = 86;
     pub const stored_count = 49;
 
     pub fn of(raw: u16) ?Table {
@@ -262,7 +260,6 @@ pub const LinkNameRow = refs.Ref(Table.link_name, LinkName);
 pub const LinkPathRow = refs.Ref(Table.link_path, LinkPath);
 pub const TypeViewRow = refs.Ref(Table.type_view, TypeView);
 pub const TypeMemberRow = refs.Ref(Table.type_member, TypeMember);
-pub const PaneSlotRow = refs.Ref(Table.pane_slot, PaneSlot);
 pub const SummaryRow = refs.Ref(Table.summary, Summary);
 pub const Utf8TextRow = refs.Ref(Table.utf8_text, Utf8Text);
 pub const CoverageRow = refs.Ref(Table.coverage, Coverage);
@@ -435,7 +432,7 @@ pub const TypeShape = enum(u8) {
     array = 4,
     /// words: type index of each member
     cluster = 5,
-    /// words: type index of each parameter. a: the trailer's flag half-word. b: the half-word after it, of which each value goes with one number of parameters. c: the bytes of each parameter's flag word, 4 or 2; 0 when the trailer is not read, and rest holds it. extra: each parameter's flag word, then one word per byte of the counted list that ends the trailer; the roles of those flags and bytes are not known
+    /// words: type index of each parameter. a: the trailer's flag half-word. b: the connector pattern word: the pattern is 4800 + (b >> 3), as the manual numbers them from 4800 to 4835, and no function type of the corpus holds one above; b & 7 turns it, 1 a quarter turn clockwise and 2 a half turn, as the terminals of call sites lie; 3 and 6 are observed on function types no pane names, and what they stand for is not established. c: the bytes of each parameter's flag word, 4 or 2; 0 when the trailer is not read, and rest holds it. extra: each parameter's flag word (lw_parameter_flags), then one word per byte of the counted list that ends the trailer, whose role is not known
     function = 6,
     /// a: the flavour, key of LW_T_MEASURE_FLAVOUR
     measure = 7,
@@ -1266,6 +1263,28 @@ pub const TypeViewFlags = packed struct(u32) {
     /// a cluster of a boolean, a 32-bit integer and a string: an error
     error_cluster: bool = false,
     _1: u31 = 0,
+};
+
+pub const ParameterFlags = packed struct(u32) {
+    _0: u8 = 0,
+    /// an output: the control on its slot is an indicator
+    output: bool = false,
+    /// observed; what it stands for is not established
+    bit9: bool = false,
+    /// observed only on outputs; the low byte of the word then names the slot of an input, mostly of the same type; what it stands for is not established
+    bit10: bool = false,
+    /// recommended
+    recommended: bool = false,
+    /// required; a parameter with neither this nor RECOMMENDED is observed, and whether it reads as optional is not established
+    required: bool = false,
+    _13: u2 = 0,
+    /// observed only on parameters of a class type; what it stands for is not established
+    bit15: bool = false,
+    /// observed; what it stands for is not established
+    bit16: bool = false,
+    /// observed; what it stands for is not established
+    bit17: bool = false,
+    _18: u14 = 0,
 };
 
 pub const IdSpace = enum(u16) {
@@ -3022,8 +3041,8 @@ pub const Control = extern struct {
     display: ObjectRow,
     /// its type, or LW_NONE
     type: TypeRow,
-    /// its slot on the connector pane, the one its conNum attribute (0x044) numbers; slot 0 when it has no conNum and is the panel's one such control; LW_NONE when its conNum is 255, numbers no slot or is shared with another control, and when it has no typeDesc attribute (0x13a)
-    pane_terminal: PaneSlotRow,
+    /// its slot on the connector pane: the index of its member among the members of the view of lw_summary.connector, the one its conNum attribute (0x044) numbers; 0 when it has no conNum and is the panel's one such control; LW_NONE when its conNum is 255, numbers no member or is shared with another control, when it has no typeDesc attribute (0x13a), and when the connector is no function
+    pane_index: u32,
     /// 1 for an indicator
     indicator: refs.Flag(u8),
     /// lw_range: which of minimum and maximum it has
@@ -3140,18 +3159,10 @@ pub const TypeView = extern struct {
 pub const TypeMember = extern struct {
     /// its type, or LW_NONE when the index the file holds names no type
     type: TypeRow,
+    /// lw_parameter_flags: for a parameter of a function, its flag word as the trailer holds it; 0 for a member of a cluster and where the trailer is not read
+    flags: ParameterFlags,
 
     pub const header_name = "lw_type_member";
-    pub const sorted = [_][]const u8{};
-};
-
-pub const PaneSlot = extern struct {
-    /// its type, or LW_NONE when the slot is unused
-    type: TypeRow,
-    /// the control whose pane_terminal names it, or LW_NONE
-    control: ControlRow,
-
-    pub const header_name = "lw_pane_slot";
     pub const sorted = [_][]const u8{};
 };
 
@@ -3172,6 +3183,8 @@ pub const Summary = extern struct {
     text_encoding: TextEncoding,
     /// lw_text_encoding_basis: why
     text_encoding_basis: TextEncodingBasis,
+    /// the type its CONP section names: for a VI, a function whose parameters, the members of its view, are the slots of the connector pane in order; in a control, a global or a polymorphic VI it is not a function. LW_NONE when it has no CONP section that names a type, and for a library (LVAR)
+    connector: TypeRow,
 
     pub const header_name = "lw_summary";
     pub const sorted = [_][]const u8{};
@@ -3577,7 +3590,6 @@ pub fn Row(comptime t: Table) type {
         .link_path => LinkPath,
         .type_view => TypeView,
         .type_member => TypeMember,
-        .pane_slot => PaneSlot,
         .summary => Summary,
         .utf8_text => Utf8Text,
         .coverage => Coverage,
@@ -4380,7 +4392,7 @@ pub const plain = struct {
         object: u32 = std.math.maxInt(u32),
         display: u32 = std.math.maxInt(u32),
         type: u32 = std.math.maxInt(u32),
-        pane_terminal: u32 = std.math.maxInt(u32),
+        pane_index: u32 = 0,
         indicator: u8 = 0,
         range: u8 = 0,
         reserved: u16 = 0,
@@ -4429,11 +4441,7 @@ pub const plain = struct {
 
     pub const TypeMember = extern struct {
         type: u32 = std.math.maxInt(u32),
-    };
-
-    pub const PaneSlot = extern struct {
-        type: u32 = std.math.maxInt(u32),
-        control: u32 = std.math.maxInt(u32),
+        flags: u32 = 0,
     };
 
     pub const Summary = extern struct {
@@ -4446,6 +4454,7 @@ pub const plain = struct {
         panel: u32 = std.math.maxInt(u32),
         text_encoding: u32 = 0,
         text_encoding_basis: u32 = 0,
+        connector: u32 = std.math.maxInt(u32),
     };
 
     pub const Utf8Text = extern struct {
@@ -4622,7 +4631,6 @@ pub const plain = struct {
             .link_path => plain.LinkPath,
             .type_view => plain.TypeView,
             .type_member => plain.TypeMember,
-            .pane_slot => plain.PaneSlot,
             .summary => plain.Summary,
             .utf8_text => plain.Utf8Text,
             .coverage => plain.Coverage,
@@ -4715,7 +4723,6 @@ pub fn Ref(comptime t: Table) type {
         .link_path => LinkPathRow,
         .type_view => TypeViewRow,
         .type_member => TypeMemberRow,
-        .pane_slot => PaneSlotRow,
         .summary => SummaryRow,
         .utf8_text => Utf8TextRow,
         .coverage => CoverageRow,
@@ -4804,6 +4811,7 @@ pub fn Enum(comptime c_name: []const u8) type {
     if (comptime std.mem.eql(u8, c_name, "lw_name_basis")) return NameBasis;
     if (comptime std.mem.eql(u8, c_name, "lw_type_family")) return TypeFamily;
     if (comptime std.mem.eql(u8, c_name, "lw_type_view_flags")) return TypeViewFlags;
+    if (comptime std.mem.eql(u8, c_name, "lw_parameter_flags")) return ParameterFlags;
     if (comptime std.mem.eql(u8, c_name, "lw_id_space")) return IdSpace;
     if (comptime std.mem.eql(u8, c_name, "lw_value_kind")) return ValueKind;
     if (comptime std.mem.eql(u8, c_name, "lw_rule")) return Rule;

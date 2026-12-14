@@ -557,7 +557,7 @@ test "a control has its display, range and indicator bit, and the diagram node t
     try testing.expectEqual(3, cs[0].range);
     try testing.expectEqual(-2.5, cs[0].minimum);
     try testing.expectEqual(10, cs[0].maximum);
-    try testing.expectEqual(none, cs[0].pane_terminal);
+    try testing.expectEqual(none, cs[0].pane_index);
     try testing.expectEqual(0, cs[0].diagram_terminal);
     try testing.expectEqual(@backingInt(nodes.Kind.panel_terminal), ns[0].kind);
     try testing.expectEqual(0, ns[0].what);

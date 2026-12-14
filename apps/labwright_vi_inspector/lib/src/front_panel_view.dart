@@ -135,8 +135,8 @@ class _FrontPanelViewState extends State<FrontPanelView> {
                 [
                   if (controls.type(c) != lwNone)
                     doc.typeName(controls.type(c)),
-                  if (controls.paneTerminal(c) != lwNone)
-                    'pane ${controls.paneTerminal(c)}',
+                  if (controls.paneIndex(c) != lwNone)
+                    'pane ${controls.paneIndex(c)}',
                 ].join(' · '),
               ),
               onTap: () => _select(
@@ -446,7 +446,7 @@ class _FpDetailsCard extends StatelessWidget {
           detailLine(
             'data object',
             '${doc.controls.indicator(c) ? 'indicator' : 'control'}'
-                '${doc.controls.paneTerminal(c) == lwNone ? ' · not on the pane' : ' · pane terminal ${doc.controls.paneTerminal(c)}'}',
+                '${doc.controls.paneIndex(c) == lwNone ? ' · not on the pane' : ' · pane terminal ${doc.controls.paneIndex(c)}'}',
           ),
           if (doc.controls.itemsCount(c) > 0)
             detailLine(

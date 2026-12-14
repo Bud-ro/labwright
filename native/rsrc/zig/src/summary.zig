@@ -6,6 +6,7 @@ const encoding = @import("encoding.zig");
 const heap_catalogue = @import("heap_catalogue.zig");
 const parse = @import("parse.zig");
 const rules = @import("rules.zig");
+const declared = @import("declared.zig");
 const Doc = doc_file.Doc;
 const Span = rows.Span;
 const Table = rows.Table;
@@ -13,6 +14,8 @@ const gpa = doc_file.gpa;
 const none = rows.none;
 
 const tags = struct {
+    const conp = rows.fourcc("CONP");
+    const vctp = rows.fourcc("VCTP");
     const title = rows.fourcc("TITL");
     const library = rows.fourcc("LVAR");
     const libraries = rows.fourcc("LIBN");
@@ -20,6 +23,39 @@ const tags = struct {
 };
 
 const saving_version_id = 4;
+
+fn firstSection(doc: *const Doc, tag: u32) ?rows.Section {
+    for (doc.get(.section)) |s| {
+        if (s.tag == tag) return s;
+    }
+    return null;
+}
+
+fn topType(doc: *const Doc, pool: rows.TypePool, position: u32) u32 {
+    if (position >= pool.top_count) return none;
+    const index = doc.get(.word)[pool.top_first + position].value;
+    return if (index < pool.types_count) pool.types_first + index else none;
+}
+
+fn typeRef(doc: *const Doc, tag: u32) u32 {
+    const s = firstSection(doc, tag) orelse return none;
+    if (s.body_table != Table.type_ref.id()) return none;
+    const t = doc.get(.type_ref)[s.body];
+    switch (@as(declared.TypeRefForm, @fromBackingInt(t.form))) {
+        .index => {
+            const pools = firstSection(doc, tags.vctp) orelse return none;
+            if (pools.body_table != Table.type_pool.id() or t.index == 0) return none;
+            return topType(doc, doc.get(.type_pool)[pools.body], t.index - 1);
+        },
+        .pool => return if (t.pool == none) none else topType(doc, doc.get(.type_pool)[t.pool], 0),
+        else => return none,
+    }
+}
+
+pub fn connector(doc: *const Doc) u32 {
+    if (doc.get(.file)[0].kind == tags.library) return none;
+    return typeRef(doc, tags.conp);
+}
 
 fn textBlockOf(doc: *const Doc, tag: u32) ?rows.TextBlock {
     for (doc.get(.section)) |s| {
@@ -60,7 +96,7 @@ fn mainRoot(doc: *const Doc, objects: []const rows.Object, kind: graph.HeapKind)
 }
 
 pub fn build(doc: *const Doc, objects: []const rows.Object, texts: *std.ArrayList(rows.Text)) error{OutOfMemory}!rows.Summary {
-    var out: rows.Summary = .{ .name = .empty, .title = .empty, .version = none, .libraries_first = 0, .libraries_count = 0, .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = 0, .text_encoding_basis = 0 };
+    var out: rows.Summary = .{ .name = .empty, .title = .empty, .version = none, .libraries_first = 0, .libraries_count = 0, .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = 0, .text_encoding_basis = 0, .connector = connector(doc) };
     const verdict = encoding.ofDocument(doc, objects);
     out.text_encoding = @backingInt(verdict.encoding);
     out.text_encoding_basis = @backingInt(verdict.basis);

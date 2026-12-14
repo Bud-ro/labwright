@@ -330,7 +330,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 926, sources: 569);
     final path = index[name.toLowerCase()];
     if (path == null) return null;
     try {
-      return RsrcDocument.parse(File(path).readAsBytesSync()).paneSlots.length;
+      return paneSlotCount(RsrcDocument.parse(File(path).readAsBytesSync()));
     } on RsrcException {
       return null;
     }

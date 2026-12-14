@@ -7,24 +7,33 @@ const code_void = 0;
 const kind_library = law.fourcc("LVAR");
 const text_label = 0x000a;
 
+fn paneMembers(ctx: *Ctx) []const law.types.TypeMember {
+    const connector = ctx.rows(.summary)[0].connector;
+    if (connector == .none or connector.at(ctx.rows(.type)).shape != .function) return &.{};
+    return law.viewOf(ctx.rows(.type_view), connector).members.of(ctx.rows(.type_member));
+}
+
 fn controlsOnPanels(ctx: *Ctx) void {
     const controls = ctx.rows(.control);
     const o = ctx.rows(.object);
-    const p = ctx.rows(.pane_slot);
+    const members = paneMembers(ctx);
     for (controls, 0..) |k, i| {
         const at: u32 = @intCast(i);
         if (k.object.at(o).heap != .panel) ctx.fail(.control, at, "object {d} is not on a panel", .{k.object});
         if (k.display != .none and k.display.at(o).heap != .panel) ctx.fail(.control, at, "display {d} is not on a panel", .{k.display});
-        if (k.pane_terminal != .none and (k.pane_terminal.get(p) == null or !k.pane_terminal.at(p).control.is(i))) ctx.fail(.control, at, "pane slot {d} does not name it back", .{k.pane_terminal});
-    }
-    for (p, 0..) |s, i| {
-        if (s.control != .none and !s.control.at(controls).pane_terminal.is(i)) ctx.fail(.pane_slot, i, "control {d} is at pane slot {d}", .{ s.control, s.control.at(controls).pane_terminal });
+        if (k.pane_index == law.none) continue;
+        if (k.pane_index >= members.len) ctx.fail(.control, at, "pane index {d} of {d} members", .{ k.pane_index, members.len });
+        for (controls[0..i]) |other| if (other.pane_index == k.pane_index) ctx.fail(.control, at, "pane index {d} shared", .{k.pane_index});
     }
 }
 
 fn containersPaneless(ctx: *Ctx) void {
-    const slots = ctx.rows(.pane_slot);
-    if (ctx.rows(.file)[0].kind == kind_library and slots.len != 0) ctx.fail(.pane_slot, 0, "a library holds {d} pane slots", .{slots.len});
+    if (ctx.rows(.file)[0].kind == kind_library and ctx.rows(.summary)[0].connector != .none) ctx.fail(.summary, 0, "a library has a connector", .{});
+}
+
+fn controlAt(controls: law.Rows(.control), index: usize) ?law.types.Control {
+    for (controls) |k| if (k.pane_index == index) return k;
+    return null;
 }
 
 fn controlsDisplayed(ctx: *Ctx) void {
@@ -55,8 +64,17 @@ fn hiddenLabelsUndrawn(ctx: *Ctx) void {
 
 fn paneSlotsBound(ctx: *Ctx) void {
     const types = ctx.rows(.type);
-    for (ctx.rows(.pane_slot), 0..) |s, i| {
-        if (s.type != .none and s.type.at(types).code != code_void and s.control == .none) ctx.fail(.pane_slot, i, "type {d} and no control", .{s.type});
+    const controls = ctx.rows(.control);
+    for (paneMembers(ctx), 0..) |m, i| {
+        if (m.type != .none and m.type.at(types).code != code_void and controlAt(controls, i) == null) ctx.fail(.type_member, law.none, "slot {d} of type {d} and no control", .{ i, m.type });
+    }
+}
+
+fn paneOutputsAreIndicators(ctx: *Ctx) void {
+    const controls = ctx.rows(.control);
+    for (paneMembers(ctx), 0..) |m, i| {
+        const k = controlAt(controls, i) orelse continue;
+        if (m.flags.output != k.indicator.set) ctx.fail(.type_member, law.none, "slot {d}: output {}, its control an indicator {}", .{ i, m.flags.output, k.indicator.set });
     }
 }
 
@@ -69,16 +87,16 @@ fn pre86PaneSlotTypesAlike(ctx: *Ctx) void {
     if (!pre86InlineTypes(ctx)) return;
     const controls = ctx.rows(.control);
     const types = ctx.rows(.type);
-    for (ctx.rows(.pane_slot), 0..) |s, i| {
-        if (s.control == .none or s.type == .none) continue;
-        const ct = s.control.at(controls).type;
-        if (ct == .none) {
-            ctx.fail(.pane_slot, i, "its control {d} has no type", .{s.control});
+    for (paneMembers(ctx), 0..) |m, i| {
+        if (m.type == .none or m.type.at(types).code == code_void) continue;
+        const k = controlAt(controls, i) orelse continue;
+        if (k.type == .none) {
+            ctx.fail(.type_member, law.none, "slot {d}: its control has no type", .{i});
             continue;
         }
-        const a = s.type.at(types);
-        const b = ct.at(types);
-        if (a.code != b.code or !std.mem.eql(u8, ctx.bytes(a.label), ctx.bytes(b.label))) ctx.fail(.pane_slot, i, "type {d} of code {d}, its control's {d} of code {d}", .{ s.type, a.code, ct, b.code });
+        const a = m.type.at(types);
+        const b = k.type.at(types);
+        if (a.code != b.code or !std.mem.eql(u8, ctx.bytes(a.label), ctx.bytes(b.label))) ctx.fail(.type_member, law.none, "slot {d}: type {d} of code {d}, its control's {d} of code {d}", .{ i, m.type, a.code, k.type, b.code });
     }
 }
 
@@ -100,21 +118,26 @@ fn pre86LabelsNameTypes(ctx: *Ctx) void {
 fn paneSlotTypesAgree(ctx: *Ctx) void {
     if (pre86InlineTypes(ctx)) return;
     const controls = ctx.rows(.control);
-    for (ctx.rows(.pane_slot), 0..) |s, i| {
-        if (s.control != .none and s.type != .none and s.control.at(controls).type != s.type) ctx.fail(.pane_slot, i, "type {d}, its control {d} type {d}", .{ s.type, s.control, s.control.at(controls).type });
+    const types = ctx.rows(.type);
+    for (paneMembers(ctx), 0..) |m, i| {
+        if (m.type == .none or m.type.at(types).code == code_void) continue;
+        const k = controlAt(controls, i) orelse continue;
+        if (k.type != m.type) ctx.fail(.type_member, law.none, "slot {d}: type {d}, its control's type {d}", .{ i, m.type, k.type });
     }
 }
 
 fn paneSlotLabelsAgree(ctx: *Ctx) void {
     const controls = ctx.rows(.control);
     const types = ctx.rows(.type);
-    for (ctx.rows(.pane_slot), 0..) |s, i| {
-        if (s.control == .none or s.type == .none or s.control.at(controls).type == .none) continue;
-        const a = ctx.bytes(s.type.at(types).label);
-        const b = ctx.bytes(s.control.at(controls).type.at(types).label);
+    for (paneMembers(ctx), 0..) |m, i| {
+        if (m.type == .none or m.type.at(types).code == code_void) continue;
+        const k = controlAt(controls, i) orelse continue;
+        if (k.type == .none) continue;
+        const a = ctx.bytes(m.type.at(types).label);
+        const b = ctx.bytes(k.type.at(types).label);
         var x: [64]u8 = undefined;
         var y: [64]u8 = undefined;
-        if (!std.mem.eql(u8, a, b)) ctx.fail(.pane_slot, i, "labelled \"{s}\", its control's type \"{s}\"", .{ law.quote(&x, a), law.quote(&y, b) });
+        if (!std.mem.eql(u8, a, b)) ctx.fail(.type_member, law.none, "slot {d} labelled \"{s}\", its control's type \"{s}\"", .{ i, law.quote(&x, a), law.quote(&y, b) });
     }
 }
 
@@ -228,15 +251,16 @@ fn diagramPaneMembersInside(ctx: *Ctx) void {
 pub const laws = [_]law.Law{
     .{ .name = "pane_layout_precedes_members", .statement = "the bounds and the origin (attribute 0xd0) of a panel pane come before its member list (0x14e)", .needs = &.{ .object, .record, .heap }, .check = paneLayoutPrecedesMembers },
     .{ .name = "diagram_pane_members_inside", .statement = "nothing under a bounded member of the member list (0x14e) of a diagram pane, decorations (class 0x9) aside, that does not lie inside its pane is drawn", .needs = &.{ .object, .record, .heap, .draw }, .check = diagramPaneMembersInside },
-    .{ .name = "controls_on_panels", .statement = "every control and its display are panel objects, and a control and its pane slot name each other", .needs = &.{ .control, .object, .pane_slot }, .check = controlsOnPanels },
+    .{ .name = "controls_on_panels", .statement = "every control and its display are panel objects, and the pane index of a control names a member of the connector's view that no other control names", .needs = &.{ .control, .object, .summary, .type, .type_view, .type_member }, .check = controlsOnPanels },
     .{ .name = "control_defaults_owned", .statement = "a control's default value is a constant of the control's data container and type", .needs = &.{ .control, .constant }, .check = controlDefaultsOwned },
     .{ .name = "control_defaults_agree", .statement = "a control whose data container holds both a defaultData record (0x25a) and a tdOffset (0x127) naming a type-map entry with a data slot holds the same value in both", .needs = &.{ .control, .object, .record, .heap, .type_map, .data_slot }, .check = controlDefaultsAgree },
-    .{ .name = "containers_paneless", .statement = "a library container (kind LVAR) has no pane slots", .needs = &.{ .file, .pane_slot }, .check = containersPaneless },
+    .{ .name = "containers_paneless", .statement = "a library container (kind LVAR) has no connector", .needs = &.{ .file, .summary }, .check = containersPaneless },
     .{ .name = "controls_displayed", .statement = "every control whose data object has a bounded control or container child has a display", .needs = &.{ .control, .object }, .check = controlsDisplayed },
     .{ .name = "hidden_labels_undrawn", .statement = "no draw row draws a label flagged hidden, and only text labels are", .needs = &.{ .draw, .object, .label }, .check = hiddenLabelsUndrawn },
-    .{ .name = "pane_slots_bound", .statement = "every connector pane slot of a non-void type is wired to a control", .expect = .{ .documents = 65, .violations = 364, .reason = "connector pane slots of a non-void type in documents with an FPHc panel and no control row" }, .needs = &.{ .pane_slot, .type }, .check = paneSlotsBound },
-    .{ .name = "pane_slot_types_agree", .statement = "a pane slot and its control have the same type", .expect = .{ .documents = 25, .violations = 31, .reason = "a pane slot and its control name different type rows of the same label; whether the rows describe one type is not yet decided" }, .needs = &.{ .pane_slot, .control, .heap_types }, .check = paneSlotTypesAgree },
-    .{ .name = "pre86_pane_slot_types_alike", .statement = "in a document whose heap types are in the inline form of LabVIEW 8.0 and 8.5, a pane slot's type and its control's type have the same code and label", .needs = &.{ .pane_slot, .control, .type, .heap_types }, .check = pre86PaneSlotTypesAlike },
+    .{ .name = "pane_slots_bound", .statement = "every connector pane slot, a member of the connector's view, of a non-void type has a control", .expect = .{ .documents = 65, .violations = 364, .reason = "connector pane slots of a non-void type in documents with an FPHc panel and no control row" }, .needs = &.{ .control, .summary, .type, .type_view, .type_member }, .check = paneSlotsBound },
+    .{ .name = "pane_outputs_are_indicators", .statement = "a connector pane slot with a control is an output (LW_PARAMETER_OUTPUT) exactly when its control is an indicator", .needs = &.{ .control, .summary, .type, .type_view, .type_member }, .check = paneOutputsAreIndicators },
+    .{ .name = "pane_slot_types_agree", .statement = "a pane slot and its control have the same type", .expect = .{ .documents = 25, .violations = 31, .reason = "a pane slot and its control name different type rows of the same label; whether the rows describe one type is not yet decided" }, .needs = &.{ .control, .summary, .type, .type_view, .type_member, .heap_types }, .check = paneSlotTypesAgree },
+    .{ .name = "pre86_pane_slot_types_alike", .statement = "in a document whose heap types are in the inline form of LabVIEW 8.0 and 8.5, a pane slot's type and its control's type have the same code and label", .needs = &.{ .control, .summary, .type, .type_view, .type_member, .heap_types }, .check = pre86PaneSlotTypesAlike },
     .{ .name = "pre86_labels_name_types", .statement = "in a document whose heap types are in the inline form of LabVIEW 8.0 and 8.5, a control whose label has text and whose type has a label has the same text in both", .needs = &.{ .control, .type, .label, .object, .heap_types }, .check = pre86LabelsNameTypes },
-    .{ .name = "pane_slot_labels_agree", .statement = "a pane slot's type and its control's type have the same label", .needs = &.{ .pane_slot, .control, .type }, .check = paneSlotLabelsAgree },
+    .{ .name = "pane_slot_labels_agree", .statement = "a pane slot's type and its control's type have the same label", .needs = &.{ .control, .summary, .type, .type_view, .type_member }, .check = paneSlotLabelsAgree },
 };

@@ -122,7 +122,7 @@ class ViOverview {
       components: components,
       hasFrontPanel: hasPanel,
       hasBlockDiagram: hasDiagram,
-      hasConnectorPane: doc.paneSlots.length > 0,
+      hasConnectorPane: _hasConnectorPane(doc),
       hasLinks: doc.links.length > 0,
     );
   }
@@ -157,4 +157,11 @@ List<String> subViNamesOf(RsrcDocument doc) {
       names.add(name);
   }
   return names.toList();
+}
+
+bool _hasConnectorPane(RsrcDocument doc) {
+  final connector = doc.summaries.connector(0);
+  return connector != lwNone &&
+      doc.types.shape(connector) == LwTypeShape.function &&
+      doc.typeViews.membersCount(connector) > 0;
 }

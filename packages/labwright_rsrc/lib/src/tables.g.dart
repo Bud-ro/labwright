@@ -265,7 +265,7 @@ enum LwTypeShape {
   /// Words: type index of each member.
   cluster(5),
 
-  /// Words: type index of each parameter. a: the trailer's flag half-word. b: the half-word after it, of which each value goes with one number of parameters. c: the bytes of each parameter's flag word, 4 or 2; 0 when the trailer is not read, and rest holds it. extra: each parameter's flag word, then one word per byte of the counted list that ends the trailer; the roles of those flags and bytes are not known.
+  /// Words: type index of each parameter. a: the trailer's flag half-word. b: the connector pattern word: the pattern is 4800 + (b >> 3), as the manual numbers them from 4800 to 4835, and no function type of the corpus holds one above; b & 7 turns it, 1 a quarter turn clockwise and 2 a half turn, as the terminals of call sites lie; 3 and 6 are observed on function types no pane names, and what they stand for is not established. c: the bytes of each parameter's flag word, 4 or 2; 0 when the trailer is not read, and rest holds it. extra: each parameter's flag word (lw_parameter_flags), then one word per byte of the counted list that ends the trailer, whose role is not known.
   function(6),
 
   /// A: the flavour, key of LW_T_MEASURE_FLAVOUR.
@@ -1565,6 +1565,35 @@ extension type const LwTypeViewFlags(int bits) {
   LwTypeViewFlags operator |(LwTypeViewFlags other) => LwTypeViewFlags(bits | other.bits);
 }
 
+/// The values of `lw_parameter_flags`.
+extension type const LwParameterFlags(int bits) {
+  /// An output: the control on its slot is an indicator.
+  static const output = LwParameterFlags(256);
+
+  /// Observed; what it stands for is not established.
+  static const bit9 = LwParameterFlags(512);
+
+  /// Observed only on outputs; the low byte of the word then names the slot of an input, mostly of the same type; what it stands for is not established.
+  static const bit10 = LwParameterFlags(1024);
+
+  /// Recommended.
+  static const recommended = LwParameterFlags(2048);
+
+  /// Required; a parameter with neither this nor RECOMMENDED is observed, and whether it reads as optional is not established.
+  static const required = LwParameterFlags(4096);
+
+  /// Observed only on parameters of a class type; what it stands for is not established.
+  static const bit15 = LwParameterFlags(32768);
+
+  /// Observed; what it stands for is not established.
+  static const bit16 = LwParameterFlags(65536);
+
+  /// Observed; what it stands for is not established.
+  static const bit17 = LwParameterFlags(131072);
+  bool has(LwParameterFlags flag) => bits & flag.bits != 0;
+  LwParameterFlags operator |(LwParameterFlags other) => LwParameterFlags(bits | other.bits);
+}
+
 /// The values of `lw_id_space`.
 enum LwIdSpace {
   /// LW_RECORD_NUMBER, and LW_RECORD_BYTES without LW_FORM_OPCODE.
@@ -1980,9 +2009,8 @@ enum LwTable {
   linkNames(LwLayer.derived, 8),
   linkPaths(LwLayer.derived, 24),
   typeViews(LwLayer.derived, 24),
-  typeMembers(LwLayer.derived, 4),
-  paneSlots(LwLayer.derived, 8),
-  summaries(LwLayer.derived, 44),
+  typeMembers(LwLayer.derived, 8),
+  summaries(LwLayer.derived, 48),
   utf8Texts(LwLayer.derived, 16),
   coverages(LwLayer.derived, 20),
   objectTexts(LwLayer.derived, 16),
@@ -2219,11 +2247,8 @@ mixin _LwDocumentTables {
   /// What each type comes to: resolved, element, members; one row per row of LW_T_TYPE.
   LwTypeViewRows get typeViews => _view(LwTable.typeViews, LwTypeViewRows.rowSize, LwTypeViewRows._);
 
-  /// The members of clusters and connector panes.
+  /// The members of clusters and the parameters of functions, in order; the members of the view of lw_summary.connector, when that is a function, are the slots of the connector pane.
   LwTypeMemberRows get typeMembers => _view(LwTable.typeMembers, LwTypeMemberRows.rowSize, LwTypeMemberRows._);
-
-  /// The terminals of the connector pane, in pane order; a library (LVAR) has none.
-  LwPaneSlotRows get paneSlots => _view(LwTable.paneSlots, LwPaneSlotRows.rowSize, LwPaneSlotRows._);
 
   /// One row: what the file is.
   LwSummaryRows get summaries => _view(LwTable.summaries, LwSummaryRows.rowSize, LwSummaryRows._);
@@ -2315,7 +2340,6 @@ mixin _LwDocumentTables {
     LwTable.linkPaths => linkPaths,
     LwTable.typeViews => typeViews,
     LwTable.typeMembers => typeMembers,
-    LwTable.paneSlots => paneSlots,
     LwTable.summaries => summaries,
     LwTable.utf8Texts => utf8Texts,
     LwTable.coverages => coverages,
@@ -9103,8 +9127,8 @@ final class LwControlRows extends LwRows {
   /// Its type, or LW_NONE. Rows of [LwTypeRows].
   int type(int i) => _u32[i * 14 + 2];
 
-  /// Its slot on the connector pane, the one its conNum attribute (0x044) numbers; slot 0 when it has no conNum and is the panel's one such control; LW_NONE when its conNum is 255, numbers no slot or is shared with another control, and when it has no typeDesc attribute (0x13a). Rows of [LwPaneSlotRows].
-  int paneTerminal(int i) => _u32[i * 14 + 3];
+  /// Its slot on the connector pane: the index of its member among the members of the view of lw_summary.connector, the one its conNum attribute (0x044) numbers; 0 when it has no conNum and is the panel's one such control; LW_NONE when its conNum is 255, numbers no member or is shared with another control, when it has no typeDesc attribute (0x13a), and when the connector is no function.
+  int paneIndex(int i) => _u32[i * 14 + 3];
 
   /// 1 for an indicator.
   bool indicator(int i) => _u8[i * 56 + 16] != 0;
@@ -9285,35 +9309,21 @@ final class LwTypeViewRows extends LwRows {
   int pool(int i) => _u32[i * 6 + 5];
 }
 
-/// The members of clusters and connector panes.
+/// The members of clusters and the parameters of functions, in order; the members of the view of lw_summary.connector, when that is a function, are the slots of the connector pane.
 final class LwTypeMemberRows extends LwRows {
   LwTypeMemberRows._(RsrcDocument? document, _Rows rows)
-    : _u32 = _u32Of(rows.bytes),
-      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 4;
-  final Uint32List _u32;
-  @override
-  LwTable get tableId => LwTable.typeMembers;
-
-  /// Its type, or LW_NONE when the index the file holds names no type. Rows of [LwTypeRows].
-  int type(int i) => _u32[i * 1];
-}
-
-/// The terminals of the connector pane, in pane order; a library (LVAR) has none.
-final class LwPaneSlotRows extends LwRows {
-  LwPaneSlotRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
   static const int rowSize = 8;
   final Uint32List _u32;
   @override
-  LwTable get tableId => LwTable.paneSlots;
+  LwTable get tableId => LwTable.typeMembers;
 
-  /// Its type, or LW_NONE when the slot is unused. Rows of [LwTypeRows].
+  /// Its type, or LW_NONE when the index the file holds names no type. Rows of [LwTypeRows].
   int type(int i) => _u32[i * 2];
 
-  /// The control whose pane_terminal names it, or LW_NONE. Rows of [LwControlRows].
-  int control(int i) => _u32[i * 2 + 1];
+  /// For a parameter of a function, its flag word as the trailer holds it; 0 for a member of a cluster and where the trailer is not read. Values: [LwParameterFlags].
+  LwParameterFlags flags(int i) => LwParameterFlags(_u32[i * 2 + 1]);
 }
 
 /// One row: what the file is.
@@ -9321,35 +9331,38 @@ final class LwSummaryRows extends LwRows {
   LwSummaryRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 44;
+  static const int rowSize = 48;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.summaries;
 
   /// The file's name as it records it; empty for a library (LVAR).
-  LwSpan name(int i) => LwSpan(_u32[i * 11] << _wordBits | _u32[i * 11 + 1]);
+  LwSpan name(int i) => LwSpan(_u32[i * 12] << _wordBits | _u32[i * 12 + 1]);
 
   /// Its window title; empty when it has none, and for a library.
-  LwSpan title(int i) => LwSpan(_u32[i * 11 + 2] << _wordBits | _u32[i * 11 + 3]);
+  LwSpan title(int i) => LwSpan(_u32[i * 12 + 2] << _wordBits | _u32[i * 12 + 3]);
 
   /// The LabVIEW that saved it, or LW_NONE. Rows of [LwVersionRows].
-  int version(int i) => _u32[i * 11 + 4];
+  int version(int i) => _u32[i * 12 + 4];
 
   /// The libraries that own it, outermost first. Rows of [LwDerivedTextRows].
-  int librariesFirst(int i) => _u32[i * 11 + 5];
-  int librariesCount(int i) => _u32[i * 11 + 6];
+  int librariesFirst(int i) => _u32[i * 12 + 5];
+  int librariesCount(int i) => _u32[i * 12 + 6];
 
   /// The root of its main block diagram, or LW_NONE. Rows of [LwObjectRows].
-  int diagram(int i) => _u32[i * 11 + 7];
+  int diagram(int i) => _u32[i * 12 + 7];
 
   /// The root of its main front panel, or LW_NONE. Rows of [LwObjectRows].
-  int panel(int i) => _u32[i * 11 + 8];
+  int panel(int i) => _u32[i * 12 + 8];
 
   /// The code page its texts are taken to be in. Values: [LwTextEncoding].
-  LwTextEncoding textEncoding(int i) => LwTextEncoding.values[_u32[i * 11 + 9]];
+  LwTextEncoding textEncoding(int i) => LwTextEncoding.values[_u32[i * 12 + 9]];
 
   /// Why. Values: [LwTextEncodingBasis].
-  LwTextEncodingBasis textEncodingBasis(int i) => LwTextEncodingBasis.values[_u32[i * 11 + 10]];
+  LwTextEncodingBasis textEncodingBasis(int i) => LwTextEncodingBasis.values[_u32[i * 12 + 10]];
+
+  /// The type its CONP section names: for a VI, a function whose parameters, the members of its view, are the slots of the connector pane in order; in a control, a global or a polymorphic VI it is not a function. LW_NONE when it has no CONP section that names a type, and for a library (LVAR). Rows of [LwTypeRows].
+  int connector(int i) => _u32[i * 12 + 11];
 }
 
 /// Every text that is not plain ASCII, as UTF-8.

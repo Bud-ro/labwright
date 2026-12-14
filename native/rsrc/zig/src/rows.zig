@@ -79,7 +79,6 @@ pub const LinkName = types.plain.LinkName;
 pub const LinkPath = types.plain.LinkPath;
 pub const TypeView = types.plain.TypeView;
 pub const TypeMember = types.plain.TypeMember;
-pub const PaneSlot = types.plain.PaneSlot;
 pub const Summary = types.plain.Summary;
 pub const Utf8Text = types.plain.Utf8Text;
 pub const Coverage = types.plain.Coverage;

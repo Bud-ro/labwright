@@ -70,9 +70,8 @@ pub const pins = [_]Pin{
     .{ .table = "link_name", .rows = 107371, .hash = 0x61598a6368af1058 },
     .{ .table = "link_path", .rows = 146479, .hash = 0xa43db660702aec3e },
     .{ .table = "type_view", .rows = 777070, .hash = 0x53768bc39a00b9a5 },
-    .{ .table = "type_member", .rows = 1552458, .hash = 0xfb4e0f1aee1ea450 },
-    .{ .table = "pane_slot", .rows = 121644, .hash = 0x5473d5fd1772452d },
-    .{ .table = "summary", .rows = 10217, .hash = 0x75751f474c940305 },
+    .{ .table = "type_member", .rows = 1552458, .hash = 0xa308fa42a1aff14f },
+    .{ .table = "summary", .rows = 10217, .hash = 0xb26fe36a7560de3e },
     .{ .table = "utf8_text", .rows = 4924, .hash = 0x605309aba1a38cb0 },
     .{ .table = "coverage", .rows = 392511, .hash = 0xf8d1439a78c9e5fc },
     .{ .table = "object_text", .rows = 468671, .hash = 0x715a3ec20f8d72fa },
@@ -87,5 +86,5 @@ pub const pins = [_]Pin{
     .{ .table = "primitive", .rows = 257, .hash = 0x744e1d560988fcde },
     .{ .table = "primitive_terminal", .rows = 1717, .hash = 0xe83bf5affc56f502 },
     .{ .table = "rule", .rows = 28, .hash = 0x3ac06d68ea5c9464 },
-    .{ .table = "enum", .rows = 578, .hash = 0x42dd7c5117f4af73 },
+    .{ .table = "enum", .rows = 586, .hash = 0xaa8dcaa8a6f84e61 },
 };
