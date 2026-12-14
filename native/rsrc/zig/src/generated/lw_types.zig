@@ -1228,7 +1228,20 @@ pub const NameBasis = enum(u32) {
     terminal_names = 4,
 };
 
-pub const TypeFamily = enum(u16) {
+pub const NumericKind = enum(u8) {
+    /// not a number: a boolean, or a code whose values have no fixed width
+    none = 0,
+    /// a two's-complement integer
+    signed = 1,
+    /// an unsigned integer, the value of an enum among them
+    unsigned = 2,
+    /// a binary floating-point number; of 16 bytes, extended precision
+    float = 3,
+    /// two floating-point numbers of half the width each, in an order not yet established
+    complex = 4,
+};
+
+pub const TypeFamily = enum(u8) {
     other = 0,
     void = 1,
     /// signed and unsigned integers of every width
@@ -2999,10 +3012,10 @@ pub const Constant = extern struct {
     type: TypeRow,
     /// lw_constant_kind
     kind: ConstantKind,
-    /// 1 when read by its type; 0 when it has no type or its value does not read by its type; kind is then LW_CONSTANT_UNDECODED
-    by_type: refs.Flag(u8),
     /// zero
-    reserved: u16,
+    reserved: u8,
+    /// zero
+    reserved2: u16,
     /// for an array: the index of the element its display starts at, the arrayElementValue attribute in the array index group of its array object; 0 when none
     first_shown: u32,
     /// an integer or boolean value
@@ -3026,7 +3039,7 @@ pub const Constant = extern struct {
     /// for a path: lw_path_base
     path_base: PathBase,
     /// zero
-    reserved2: u32,
+    reserved3: u32,
     /// for a timestamp: the part of a second, in units of 2^-64 s
     fraction: u64,
 
@@ -3363,8 +3376,10 @@ pub const Attribute = extern struct {
 pub const TypeCode = extern struct {
     /// the type code
     code: u8,
-    /// lw_type_shape
-    shape: TypeShape,
+    /// the bytes of one flattened value of the code, big-endian; 0 where the code fixes none
+    width: u8,
+    /// lw_numeric_kind: what kind of number its values are
+    numeric: NumericKind,
     /// lw_type_family
     family: TypeFamily,
     /// in the catalogue pool
@@ -4368,8 +4383,8 @@ pub const plain = struct {
         object: u32 = std.math.maxInt(u32),
         type: u32 = std.math.maxInt(u32),
         kind: u8 = 0,
-        by_type: u8 = 0,
-        reserved: u16 = 0,
+        reserved: u8 = 0,
+        reserved2: u16 = 0,
         first_shown: u32 = 0,
         integer: i64 = 0,
         number: f64 = 0,
@@ -4384,7 +4399,7 @@ pub const plain = struct {
         parts_first: u32 = 0,
         parts_count: u32 = 0,
         path_base: u32 = 0,
-        reserved2: u32 = 0,
+        reserved3: u32 = 0,
         fraction: u64 = 0,
     };
 
@@ -4519,8 +4534,9 @@ pub const plain = struct {
 
     pub const TypeCode = extern struct {
         code: u8 = 0,
-        shape: u8 = 0,
-        family: u16 = 0,
+        width: u8 = 0,
+        numeric: u8 = 0,
+        family: u8 = 0,
         name: Span = .empty,
     };
 
@@ -4809,6 +4825,7 @@ pub fn Enum(comptime c_name: []const u8) type {
     if (comptime std.mem.eql(u8, c_name, "lw_text_encoding_basis")) return TextEncodingBasis;
     if (comptime std.mem.eql(u8, c_name, "lw_standing")) return Standing;
     if (comptime std.mem.eql(u8, c_name, "lw_name_basis")) return NameBasis;
+    if (comptime std.mem.eql(u8, c_name, "lw_numeric_kind")) return NumericKind;
     if (comptime std.mem.eql(u8, c_name, "lw_type_family")) return TypeFamily;
     if (comptime std.mem.eql(u8, c_name, "lw_type_view_flags")) return TypeViewFlags;
     if (comptime std.mem.eql(u8, c_name, "lw_parameter_flags")) return ParameterFlags;

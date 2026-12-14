@@ -422,7 +422,7 @@ fn typedPathConstants(ctx: *Ctx) void {
     const types = ctx.rows(.type);
     const views = ctx.rows(.type_view);
     for (ctx.rows(.constant), 0..) |k, i| {
-        if (!k.by_type.set or law.num(k.type) >= views.len) continue;
+        if (k.kind == .undecoded or law.num(k.type) >= views.len) continue;
         const code = views[law.num(k.type)].resolved.at(types).code;
         const is_path = code == path_code;
         if (k.kind == .path and !is_path) ctx.fail(.constant, i, "a path read by a type of code 0x{x}", .{code});
@@ -486,7 +486,7 @@ fn constantElementsOwned(ctx: *Ctx) void {
         }
         for (x.elements.of(k), 0..) |e, j| {
             if (e.object != .none and x.kind != .cluster) ctx.fail(.constant, x.elements.nth(j), "an element of {d} with object {d}", .{ i, e.object });
-            if (!e.by_type.set) ctx.fail(.constant, x.elements.nth(j), "an element of {d} not read by its type", .{i});
+            if (e.kind == .undecoded) ctx.fail(.constant, x.elements.nth(j), "an element of {d} not read by its type", .{i});
         }
     }
 }
@@ -563,7 +563,7 @@ fn arrayElementsInRaw(ctx: *Ctx) void {
 
 fn typedConstantsNotGuessed(ctx: *Ctx) void {
     for (ctx.rows(.constant), 0..) |x, i| {
-        if (x.type != .none and !x.by_type.set and x.kind != .undecoded) ctx.fail(.constant, i, "a constant of type {d} not read by it, of kind {d}", .{ x.type, x.kind });
+        if (x.type == .none and x.kind != .undecoded) ctx.fail(.constant, i, "a constant of no type, of kind {d}", .{x.kind});
     }
 }
 
@@ -591,7 +591,7 @@ fn constantRawIsValue(ctx: *Ctx) void {
     const o = ctx.rows(.object);
     const records = ctx.heapRecords();
     for (k, 0..) |x, i| {
-        if (!x.by_type.set or x.raw.len == 0 or x.kind == .undecoded or x.object == .none) continue;
+        if (x.raw.len == 0 or x.kind == .undecoded or x.object == .none) continue;
         const n = valueLen(ctx, k, x, 0) orelse {
             ctx.fail(.constant, i, "its parts do not lie end to end in its {d} bytes", .{x.raw.len});
             continue;
@@ -869,7 +869,7 @@ pub const laws = [_]law.Law{
     .{ .name = "constant_booleans_binary", .statement = "every boolean constant is 0 or 1", .needs = &.{.constant}, .check = constantBooleansBinary },
     .{ .name = "constant_elements_owned", .statement = "only an array or a cluster constant has elements: an array as many as the product of its dimensions, its element count, but none when that exceeds LW_CONSTANT_ELEMENT_ROWS_MAX and its element type is a number or a boolean, each of its element type; a cluster no dimensions and one per member of its type's view, each of that member's type; they are read by their types, and an array's elements and the members of a cluster with no object stand for no object, while a member that stands for one is of that object's type", .needs = &.{ .constant, .derived_word }, .reads = &.{ .type, .type_view, .type_member, .object }, .check = constantElementsOwned },
     .{ .name = "array_elements_in_raw", .statement = "an array constant given no rows for its elements holds them in its raw bytes after its dimensions, its element count times its element size", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = arrayElementsInRaw },
-    .{ .name = "typed_constants_not_guessed", .statement = "a constant with a type that is not read by it is undecoded", .needs = &.{.constant}, .check = typedConstantsNotGuessed },
+    .{ .name = "untyped_constants_undecoded", .statement = "a constant with no type is undecoded: no value is read without a type", .needs = &.{.constant}, .check = typedConstantsNotGuessed },
     .{ .name = "constant_raw_is_value", .statement = "the raw bytes of a constant read by its type are its flattened value, its parts end to end, and the bytes the file holds for it, but one byte 0x00 the file holds after a value whose every byte is zero; the constants held with that byte more, by kind, equal the pinned table", .needs = &.{ .constant, .object, .record, .heap }, .reads = &.{ .type, .type_view, .type_map, .data_slot }, .check = constantRawIsValue, .key = .enumeration, .key_enum = "lw_constant_kind", .pins = &.{
         .{ .key = "constant_integer", .count = 3323 },
         .{ .key = "constant_float", .count = 378 },

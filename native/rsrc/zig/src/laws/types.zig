@@ -103,15 +103,12 @@ fn typeMapPositions(ctx: *Ctx) void {
 
 fn typeCodesCatalogued(ctx: *Ctx) void {
     const codes = ctx.rows(.type_code);
+    var shapes: [256]?law.types.TypeShape = @splat(null);
     for (ctx.rows(.type), 0..) |t, i| {
-        const found = for (codes) |code| {
-            if (code.code == t.code) break code;
-        } else null;
-        const code = found orelse {
-            ctx.count(t.code, 1);
-            continue;
-        };
-        if (code.shape != t.shape) ctx.fail(.type, i, "code 0x{x} has shape {d}, its catalogue row {d}", .{ t.code, t.shape, code.shape });
+        if (shapes[t.code]) |shape| {
+            if (shape != t.shape) ctx.fail(.type, i, "code 0x{x} has shape {d}, another of its rows {d}", .{ t.code, t.shape, shape });
+        } else shapes[t.code] = t.shape;
+        if (!catalogued(codes, t.code)) ctx.count(t.code, 1);
     }
 }
 
@@ -136,6 +133,10 @@ const families_not_known = [_]FamilyException{
     .{ .code = 0x80, .reason = "a pointer of no stated target; what data it stands for is not yet decoded" },
     .{ .code = 0x83, .reason = "a pointer to a type of the pool; what data it stands for is not yet decoded" },
     .{ .code = 0xf2, .reason = "a polymorphic VI's selector; what data it stands for is not yet decoded" },
+    .{ .code = 0x51, .reason = "its body is not yet decoded" },
+    .{ .code = 0x5e, .reason = "its body is not yet decoded" },
+    .{ .code = 0x61, .reason = "its body is not yet decoded" },
+    .{ .code = 0xff, .reason = "its body is not yet decoded" },
 };
 
 fn familyException(code: u8) ?FamilyException {
@@ -148,7 +149,7 @@ fn familyException(code: u8) ?FamilyException {
 fn typeCodeFamilies(ctx: *Ctx) void {
     for (ctx.rows(.type_code), 0..) |t, i| {
         const listed = familyException(t.code) != null;
-        if (t.family == .other and t.shape != .other and !listed) ctx.fail(.type_code, i, "code 0x{x} of shape {d} is of no family and is not listed", .{ t.code, t.shape });
+        if (t.family == .other and !listed) ctx.fail(.type_code, i, "code 0x{x} is of no family and is not listed", .{t.code});
         if (listed and t.family != .other) ctx.fail(.type_code, i, "code 0x{x} is listed as of no known family and has family {d}", .{ t.code, t.family });
         if (t.family == .other) ctx.count(t.code, 1);
     }
@@ -328,7 +329,7 @@ pub const laws = [_]law.Law{
     .{ .name = "typedef_bases_nested", .statement = "the base of every typedef is a nested row of its own pool", .needs = &.{ .type_pool, .type }, .check = typedefBasesNested },
     .{ .name = "enum_types_have_items", .statement = "every enum type has items", .needs = &.{.type}, .check = enumTypesHaveItems },
     .{ .name = "type_map_positions", .statement = "every type map entry names a top-level position of its pool, consecutive from the map's first", .needs = &.{ .type_map, .type_map_entry, .type_pool }, .check = typeMapPositions },
-    .{ .name = "type_codes_catalogued", .statement = "every type code that occurs has a catalogue row of the same shape; the uncatalogued codes equal the pinned table", .needs = &.{ .type, .type_code }, .check = typeCodesCatalogued, .key = .hex, .pins = &.{} },
+    .{ .name = "type_codes_catalogued", .statement = "every row of a type code has the same shape; the codes that occur with no catalogue row equal the pinned table", .needs = &.{ .type, .type_code }, .check = typeCodesCatalogued, .key = .hex, .pins = &.{} },
     .{ .name = "type_index_counts", .statement = "every unit type holds two words per unit", .needs = &.{.type}, .check = typeIndexCounts },
     .{ .name = "function_trailers", .statement = "the trailer of every function type is read: a flag half-word, a half-word, a flag word of 4 or 2 bytes per parameter and a counted list of bytes, to the end of its body", .needs = &.{.type}, .check = functionTrailers },
     .{ .name = "dot_net_auto_ref_tails", .statement = "every refnum of kind dot_net is read to its end as the word 1 and one counted text that holds ', Version='; every refnum of kind auto_ref is read to its end as the lead byte 1, a count and that many entries of five words, the first words of the entries 1 and 4, or 1, 2 and 4, and two words more", .needs = &.{ .type, .word, .text }, .check = dotNetAutoRefTails },
@@ -339,7 +340,7 @@ pub const laws = [_]law.Law{
         .{ .key = "0x26", .count = 1 },
         .{ .key = "0x27", .count = 14 },
     } },
-    .{ .name = "type_code_families", .statement = "no catalogued type code of a known shape is of no family unless it is listed with the reason its family is not known, and no listed code has a family; the codes of no family equal the pinned table", .needs = &.{.type_code}, .finish = typeCodeFamilies, .key = .hex, .pins = &.{
+    .{ .name = "type_code_families", .statement = "no catalogued type code is of no family unless it is listed with the reason its family is not known, and no listed code has a family; the codes of no family equal the pinned table", .needs = &.{.type_code}, .finish = typeCodeFamilies, .key = .hex, .pins = &.{
         .{ .key = "0x51", .count = 1 },
         .{ .key = "0x54", .count = 1 },
         .{ .key = "0x5e", .count = 1 },

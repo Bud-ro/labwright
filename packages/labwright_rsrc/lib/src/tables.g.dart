@@ -1514,6 +1514,28 @@ enum LwNameBasis {
   static LwNameBasis? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
+/// The values of `lw_numeric_kind`.
+enum LwNumericKind {
+  /// Not a number: a boolean, or a code whose values have no fixed width.
+  none(0),
+
+  /// A two's-complement integer.
+  signed(1),
+
+  /// An unsigned integer, the value of an enum among them.
+  unsigned(2),
+
+  /// A binary floating-point number; of 16 bytes, extended precision.
+  float(3),
+
+  /// Two floating-point numbers of half the width each, in an order not yet established.
+  complex(4);
+
+  const LwNumericKind(this.value);
+  final int value;
+  static LwNumericKind? of(int value) => value >= 0 && value < values.length ? values[value] : null;
+}
+
 /// The values of `lw_type_family`.
 enum LwTypeFamily {
   other(0),
@@ -9060,9 +9082,6 @@ final class LwConstantRows extends LwRows {
   /// Values: [LwConstantKind].
   LwConstantKind kind(int i) => LwConstantKind.values[_u8[i * 104 + 8]];
 
-  /// 1 when read by its type; 0 when it has no type or its value does not read by its type; kind is then LW_CONSTANT_UNDECODED.
-  bool byType(int i) => _u8[i * 104 + 9] != 0;
-
   /// For an array: the index of the element its display starts at, the arrayElementValue attribute in the array index group of its array object; 0 when none.
   int firstShown(int i) => _u32[i * 26 + 3];
 
@@ -9583,12 +9602,10 @@ final class LwAttributeRows extends LwRows {
 final class LwTypeCodeRows extends LwRows {
   LwTypeCodeRows._(RsrcDocument? document, _Rows rows)
     : _u8 = rows.bytes,
-      _u16 = _u16Of(rows.bytes),
       _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
   static const int rowSize = 12;
   final Uint8List _u8;
-  final Uint16List _u16;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.typeCodes;
@@ -9596,11 +9613,14 @@ final class LwTypeCodeRows extends LwRows {
   /// The type code.
   int code(int i) => _u8[i * 12];
 
-  /// Values: [LwTypeShape].
-  LwTypeShape shape(int i) => LwTypeShape.values[_u8[i * 12 + 1]];
+  /// The bytes of one flattened value of the code, big-endian; 0 where the code fixes none.
+  int width(int i) => _u8[i * 12 + 1];
+
+  /// What kind of number its values are. Values: [LwNumericKind].
+  LwNumericKind numeric(int i) => LwNumericKind.values[_u8[i * 12 + 2]];
 
   /// Values: [LwTypeFamily].
-  LwTypeFamily family(int i) => LwTypeFamily.values[_u16[i * 6 + 1]];
+  LwTypeFamily family(int i) => LwTypeFamily.values[_u8[i * 12 + 3]];
 
   /// In the catalogue pool.
   String name(int i) => _catalogueText(_u32[i * 3 + 1], _u32[i * 3 + 2]);

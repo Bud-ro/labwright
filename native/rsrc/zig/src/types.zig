@@ -115,6 +115,32 @@ pub const RefnumKind = enum(u16) {
 
 pub const MeasureFlavour = enum(u32) { time_stamp = 6, _ };
 
+pub const Numeric = enum(u8) { none, signed, unsigned, float, complex };
+
+pub const Scalar = struct { width: u8, numeric: Numeric };
+
+pub fn scalarOf(code: u8) Scalar {
+    return switch (@as(Code, @fromBackingInt(code))) {
+        .i8 => .{ .width = 1, .numeric = .signed },
+        .i16 => .{ .width = 2, .numeric = .signed },
+        .i32 => .{ .width = 4, .numeric = .signed },
+        .i64 => .{ .width = 8, .numeric = .signed },
+        .u8, .enum_u8 => .{ .width = 1, .numeric = .unsigned },
+        .u16, .enum_u16 => .{ .width = 2, .numeric = .unsigned },
+        .u32, .enum_u32 => .{ .width = 4, .numeric = .unsigned },
+        .u64 => .{ .width = 8, .numeric = .unsigned },
+        .sgl, .unit_sgl => .{ .width = 4, .numeric = .float },
+        .dbl, .unit_dbl => .{ .width = 8, .numeric = .float },
+        .ext, .unit_ext => .{ .width = 16, .numeric = .float },
+        .complex_sgl, .unit_complex_sgl => .{ .width = 8, .numeric = .complex },
+        .complex_dbl, .unit_complex_dbl => .{ .width = 16, .numeric = .complex },
+        .complex_ext, .unit_complex_ext => .{ .width = 32, .numeric = .complex },
+        .boolean => .{ .width = 1, .numeric = .none },
+        .boolean_u16 => .{ .width = 2, .numeric = .none },
+        else => .{ .width = 0, .numeric = .none },
+    };
+}
+
 pub fn shapeOf(code: u8) Shape {
     return switch (@as(Code, @fromBackingInt(code))) {
         .void_type, .boolean_u16, .boolean, .c_string, .variant, .ptr => .empty,

@@ -59,12 +59,11 @@ const Flat = struct {
 };
 
 fn sizeOf(code: u8) ?usize {
-    return switch (@as(Code, @fromBackingInt(code))) {
-        .i8, .u8, .enum_u8 => 1,
-        .i16, .u16, .enum_u16 => 2,
-        .i32, .u32, .enum_u32, .sgl, .unit_sgl => 4,
-        .i64, .u64, .dbl, .unit_dbl => 8,
-        else => null,
+    const s = types.scalarOf(code);
+    return switch (s.numeric) {
+        .signed, .unsigned => s.width,
+        .float => if (s.width <= max_scalar) s.width else null,
+        .none, .complex => null,
     };
 }
 
@@ -76,10 +75,7 @@ fn fixedSize(all: []const rows.Type, type_row: u32) ?usize {
 }
 
 fn signedCode(code: u8) bool {
-    return switch (@as(Code, @fromBackingInt(code))) {
-        .i8, .i16, .i32, .i64 => true,
-        else => false,
-    };
+    return types.scalarOf(code).numeric == .signed;
 }
 
 const Number = union(enum) { int: i64, float: f64 };
@@ -97,10 +93,7 @@ fn numberAt(b: []const u8, code: u8, size: usize) Number {
 }
 
 fn floating(code: u8) bool {
-    return switch (@as(Code, @fromBackingInt(code))) {
-        .sgl, .dbl, .unit_sgl, .unit_dbl => true,
-        else => false,
-    };
+    return types.scalarOf(code).numeric == .float;
 }
 
 fn setNumber(row: *rows.Constant, n: Number) void {
@@ -288,9 +281,7 @@ const Builder = struct {
 
     fn reserve(b: *Builder, type_row: u32, count: usize) error{OutOfMemory}!usize {
         const first = b.elements.items.len;
-        var e = blank(none, type_row);
-        e.by_type = 1;
-        try b.elements.appendNTimes(gpa, e, count);
+        try b.elements.appendNTimes(gpa, blank(none, type_row), count);
         return first;
     }
 
@@ -343,7 +334,7 @@ fn componentsFill(body: []const u8) bool {
 }
 
 fn blank(object: u32, type_row: u32) rows.Constant {
-    return .{ .object = object, .type = type_row, .kind = @backingInt(Kind.undecoded), .by_type = 0, .reserved = 0, .first_shown = 0, .integer = 0, .number = 0, .text = .empty, .raw = .empty, .label = .empty, .format = .empty, .elements_first = 0, .elements_count = 0, .dims_first = 0, .dims_count = 0, .path_base = @backingInt(paths.Base.none) };
+    return .{ .object = object, .type = type_row, .kind = @backingInt(Kind.undecoded), .reserved = 0, .reserved2 = 0, .first_shown = 0, .integer = 0, .number = 0, .text = .empty, .raw = .empty, .label = .empty, .format = .empty, .elements_first = 0, .elements_count = 0, .dims_first = 0, .dims_count = 0, .path_base = @backingInt(paths.Base.none) };
 }
 
 fn printable(c: u8) bool {
@@ -429,12 +420,12 @@ fn stored(b: *Builder, row: *rows.Constant, rec_row: u32) error{OutOfMemory}!voi
         f.bytes = c.pool[rec.value..][0..rec.extent];
         row.raw = f.span;
     } else return;
-    if (row.type != none and try b.typed(row, f, row.type)) row.by_type = 1;
+    if (row.type != none) _ = try b.typed(row, f, row.type);
 }
 
 fn slotted(b: *Builder, row: *rows.Constant, span: Span) error{OutOfMemory}!void {
     row.raw = span;
-    if (row.type != none and try b.typed(row, .{ .bytes = b.c.pool[span.at..][0..span.len], .span = span, .scalar = false }, row.type)) row.by_type = 1;
+    if (row.type != none) _ = try b.typed(row, .{ .bytes = b.c.pool[span.at..][0..span.len], .span = span, .scalar = false }, row.type);
 }
 
 pub fn isControl(c: *const Ctx, r: u32) bool {
@@ -466,10 +457,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
             try stored(&b, &row, rec_row);
         } else if (pre100DefaultValue(c, r)) |d| switch (d) {
             .slot => |span| try slotted(&b, &row, span),
-            .unstored => {
-                row.kind = @backingInt(Kind.type_default);
-                row.by_type = 1;
-            },
+            .unstored => row.kind = @backingInt(Kind.type_default),
         };
         try list.append(gpa, row);
     }

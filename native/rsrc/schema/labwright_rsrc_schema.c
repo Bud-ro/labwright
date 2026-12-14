@@ -39,7 +39,7 @@
   X(x, lw_structure_kind) X(x, lw_frame_flags) X(x, lw_case_text) X(x, lw_bound) X(x, lw_constant_kind)     \
   X(x, lw_range) X(x, lw_draw_flags) X(x, lw_type_view_flags) X(x, lw_parameter_flags) X(x, lw_text_encoding)                        \
   X(x, lw_text_encoding_basis) X(x, lw_object_text_kind) X(x, lw_label_flags) X(x, lw_draw_part)            \
-  X(x, lw_standing) X(x, lw_id_space) X(x, lw_value_kind) X(x, lw_type_family) X(x, lw_name_basis)
+  X(x, lw_standing) X(x, lw_id_space) X(x, lw_value_kind) X(x, lw_type_family) X(x, lw_numeric_kind) X(x, lw_name_basis)
 #define OPEN_TYPES(X, x) X(x, lw_vi_system) X(x, lw_vi_priority) X(x, lw_vi_kind) X(x, lw_vi_style)
 
 #define AS_REFERS(x, t, T) lw_##t##_row: LW_T_##T,
@@ -403,8 +403,8 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_constant, object, 0, "the constant node's object, which has no bounds while exactly one of its children has; for the k-th member of a cluster with an object, the object that the k-th reference of the member list (0x55) of its first cluster display (class 0x53) names; for the default value of a control, the control's data container (its lw_control.object); LW_NONE for an element of an array and for a member of a cluster that has no object") \
   P(lw_constant, type, 0, "its type, or LW_NONE") \
   E(lw_constant, kind, LW_U8, 0, LW_NO_TABLE, "lw_constant_kind") \
-  F(lw_constant, by_type, LW_BOOL, 0, LW_NO_TABLE, "1 when read by its type; 0 when it has no type or its value does not read by its type; kind is then LW_CONSTANT_UNDECODED") \
-  F(lw_constant, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
+  F(lw_constant, reserved, LW_U8, 0, LW_NO_TABLE, "zero") \
+  F(lw_constant, reserved2, LW_U16, 0, LW_NO_TABLE, "zero") \
   F(lw_constant, first_shown, LW_U32, 0, LW_NO_TABLE, "for an array: the index of the element its display starts at, the arrayElementValue attribute in the array index group of its array object; 0 when none") \
   F(lw_constant, integer, LW_I64, 0, LW_NO_TABLE, "an integer or boolean value") \
   F(lw_constant, number, LW_F64, 0, LW_NO_TABLE, "a floating-point value; for an extended-precision value (type code 0x0b), the nearest double; raw is exact") \
@@ -416,7 +416,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   R(lw_constant, dims, "the size of each dimension of an array") \
   R(lw_constant, parts, "for a path: its components, outermost first") \
   E(lw_constant, path_base, LW_U32, 0, LW_NO_TABLE, "for a path: lw_path_base") \
-  F(lw_constant, reserved2, LW_U32, 0, LW_NO_TABLE, "zero") \
+  F(lw_constant, reserved3, LW_U32, 0, LW_NO_TABLE, "zero") \
   F(lw_constant, fraction, LW_U64, 0, LW_NO_TABLE, "for a timestamp: the part of a second, in units of 2^-64 s")
 
 #define control_FIELDS(F, N, R, E, P, X) \
@@ -554,8 +554,9 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define type_code_FIELDS(F, N, R, E, P, X)                                                             \
   F(lw_type_code, code, LW_U8, 1, LW_NO_TABLE, "the type code")                              \
-  E(lw_type_code, shape, LW_U8, 0, LW_NO_TABLE, "lw_type_shape")                             \
-  E(lw_type_code, family, LW_U16, 0, LW_NO_TABLE, "lw_type_family")                       \
+  F(lw_type_code, width, LW_U8, 0, LW_NO_TABLE, "the bytes of one flattened value of the code, big-endian; 0 where the code fixes none") \
+  E(lw_type_code, numeric, LW_U8, 0, LW_NO_TABLE, "lw_numeric_kind: what kind of number its values are") \
+  E(lw_type_code, family, LW_U8, 0, LW_NO_TABLE, "lw_type_family")                       \
   F(lw_type_code, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
 
 #define rule_info_FIELDS(F, N, R, E, P, X)                                                             \
@@ -1494,6 +1495,11 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_name_basis, LW_NAME_ADJACENCY, "the position of the id among neighbouring ids whose names are known")
     VALUE(lw_name_basis, LW_NAME_REVIEW, "an icon review")
     VALUE(lw_name_basis, LW_NAME_TERMINAL_NAMES, "the names the files give the id's terminals, matched to the terminal list of one documented function")
+    VALUE(lw_numeric_kind, LW_NUMERIC_NONE, "not a number: a boolean, or a code whose values have no fixed width")
+    VALUE(lw_numeric_kind, LW_NUMERIC_SIGNED, "a two's-complement integer")
+    VALUE(lw_numeric_kind, LW_NUMERIC_UNSIGNED, "an unsigned integer, the value of an enum among them")
+    VALUE(lw_numeric_kind, LW_NUMERIC_FLOAT, "a binary floating-point number; of 16 bytes, extended precision")
+    VALUE(lw_numeric_kind, LW_NUMERIC_COMPLEX, "two floating-point numbers of half the width each, in an order not yet established")
     VALUE(lw_type_family, LW_FAMILY_OTHER, "")
     VALUE(lw_type_family, LW_FAMILY_VOID, "")
     VALUE(lw_type_family, LW_FAMILY_INTEGER, "signed and unsigned integers of every width")

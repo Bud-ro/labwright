@@ -487,7 +487,6 @@ test "a constant without a type is undecoded" {
     const ts = rowsOf(rows.Terminal, d, .terminal);
     try testing.expectEqual(1, ks.len);
     try testing.expectEqual(@backingInt(constants.Kind.undecoded), ks[0].kind);
-    try testing.expectEqual(0, ks[0].by_type);
     try testing.expectEqual(0, ks[0].integer);
     try testing.expectEqual(@backingInt(nodes.Kind.constant), ns[0].kind);
     try testing.expectEqual(0, ns[0].what);
@@ -1059,7 +1058,6 @@ test "a cluster constant has one element per member, read by its type, and a tim
     const ks = rowsOf(rows.Constant, d, .constant);
     try testing.expectEqual(3, ks.len);
     try testing.expectEqual(@backingInt(constants.Kind.cluster), ks[0].kind);
-    try testing.expectEqual(1, ks[0].by_type);
     try testing.expectEqual(2, ks[0].elements_count);
     const members = ks[ks[0].elements_first..][0..2];
     try testing.expectEqual(@backingInt(constants.Kind.integer), members[0].kind);

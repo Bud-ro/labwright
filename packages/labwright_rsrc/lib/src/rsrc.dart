@@ -22,12 +22,7 @@ const int _patchShift = 16;
 const int _nibbleBits = 4;
 const int _nibbleMask = 0xf;
 const int _decimal = 10;
-const Map<LwTypeCode, int> _numberSizes = {
-  LwTypeCode.i8: 1, LwTypeCode.u8: 1, LwTypeCode.enumU8: 1, //
-  LwTypeCode.i16: 2, LwTypeCode.u16: 2, LwTypeCode.enumU16: 2, //
-  LwTypeCode.i32: 4, LwTypeCode.u32: 4, LwTypeCode.enumU32: 4, LwTypeCode.sgl: 4, //
-  LwTypeCode.i64: 8, LwTypeCode.u64: 8, LwTypeCode.dbl: 8,
-};
+const int _widestNumber = 8;
 
 /// A run of bytes of a document's pool: its offset and length packed in one integer.
 extension type const LwSpan(int bits) {
@@ -342,22 +337,24 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
     }
     final element = typeViews.element(c.type(row));
     if (element == lwNone) return null;
-    final code = LwTypeCode.of(types.code(typeViews.resolved(element)));
-    final size = _numberSizes[code];
-    if (code == null || size == null) return null;
+    final codes = LwCatalogue.typeCodes;
+    final code = codes.find(types.code(typeViews.resolved(element)));
+    if (code == null) return null;
+    final size = codes.width(code), numeric = codes.numeric(code);
+    if (size > _widestNumber || numeric == LwNumericKind.none || numeric == LwNumericKind.complex) return null;
     final raw = c.raw(row);
     final data = ByteData.sublistView(pool, raw.at + _dimensionBytes * c.dimsCount(row), raw.at + raw.len);
     return [
       for (var i = 0; i < c.integer(row); i++)
-        switch (code) {
-          LwTypeCode.sgl => data.getFloat32(i * size),
-          LwTypeCode.dbl => data.getFloat64(i * size),
-          LwTypeCode.i8 => data.getInt8(i * size),
-          LwTypeCode.i16 => data.getInt16(i * size),
-          LwTypeCode.i32 => data.getInt32(i * size),
-          LwTypeCode.i64 || LwTypeCode.u64 => data.getInt64(i * size),
-          LwTypeCode.u16 || LwTypeCode.enumU16 => data.getUint16(i * size),
-          LwTypeCode.u32 || LwTypeCode.enumU32 => data.getUint32(i * size),
+        switch ((numeric, size)) {
+          (LwNumericKind.float, 4) => data.getFloat32(i * size),
+          (LwNumericKind.float, _) => data.getFloat64(i * size),
+          (LwNumericKind.signed, 1) => data.getInt8(i * size),
+          (LwNumericKind.signed, 2) => data.getInt16(i * size),
+          (LwNumericKind.signed, 4) => data.getInt32(i * size),
+          (_, 8) => data.getInt64(i * size),
+          (_, 2) => data.getUint16(i * size),
+          (_, 4) => data.getUint32(i * size),
           _ => data.getUint8(i * size),
         },
     ];

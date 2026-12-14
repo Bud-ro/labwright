@@ -2219,9 +2219,8 @@ typedef struct lw_constant {
                                cluster that has no object */
   lw_type_row type;         /* LW_NONE when it has none */
   lw_constant_kind kind;
-  uint8_t by_type;          /* 1 when read by its type; 0 when it has no type or its value does not read by its
-                               type; kind is then LW_CONSTANT_UNDECODED */
-  uint16_t reserved;
+  uint8_t reserved;
+  uint16_t reserved2;
   uint32_t first_shown;     /* for an array: the index of the element its display starts at */
   int64_t integer;
   double number;            /* for an extended-precision value (type code 0x0b), the nearest double; raw is exact */
@@ -2245,7 +2244,7 @@ typedef struct lw_constant {
   lw_derived_text_row parts_first; /* for a path: its components, outermost first */
   uint32_t parts_count;
   lw_path_base path_base;   /* for a path: how it is rooted */
-  uint32_t reserved2;
+  uint32_t reserved3;
   uint64_t fraction;        /* for a timestamp: the part of a second, in units of 2^-64 s */
 } lw_constant;
 
@@ -2582,7 +2581,7 @@ typedef struct lw_attribute {
 } lw_attribute;
 
 /* What kind of data a type code stands for, as a viewer or a code generator sorts them. */
-typedef enum lw_type_family : uint16_t {
+typedef enum lw_type_family : uint8_t {
   LW_FAMILY_OTHER,
   LW_FAMILY_VOID,
   LW_FAMILY_INTEGER,      /* signed and unsigned integers of every width */
@@ -2606,9 +2605,19 @@ typedef enum lw_type_family : uint16_t {
   LW_FAMILY_TAG           /* names of channels, tasks, resources and the like */
 } lw_type_family;
 
+/* What kind of number a type code's values are. */
+typedef enum lw_numeric_kind : uint8_t {
+  LW_NUMERIC_NONE,        /* not a number: a boolean, or a code whose values have no fixed width */
+  LW_NUMERIC_SIGNED,      /* a two's-complement integer */
+  LW_NUMERIC_UNSIGNED,    /* an unsigned integer, the value of an enum among them */
+  LW_NUMERIC_FLOAT,       /* a binary floating-point number; of 16 bytes, extended precision */
+  LW_NUMERIC_COMPLEX      /* two floating-point numbers of half the width each, in an order not yet established */
+} lw_numeric_kind;
+
 typedef struct lw_type_code {
   uint8_t code;           /* key */
-  lw_type_shape shape;
+  uint8_t width;          /* the bytes of one flattened value of the code, big-endian; 0 where the code fixes none */
+  lw_numeric_kind numeric;
   lw_type_family family;
   lw_span name;
 } lw_type_code;

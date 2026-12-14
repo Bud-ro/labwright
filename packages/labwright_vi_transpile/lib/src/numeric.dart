@@ -1,5 +1,7 @@
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
+const int _bitsPerByte = 8;
+
 enum LvArithmeticHazard {
   unsignedCompare(
     operators: ['<', '<=', '>', '>='],
@@ -22,21 +24,19 @@ enum LvArithmeticHazard {
 }
 
 enum LvNumericKind {
-  i8(code: LwTypeCode.i8, glyph: 'I8', bits: 8, signed: true, typedListType: 'Int8List'),
-  i16(code: LwTypeCode.i16, glyph: 'I16', bits: 16, signed: true, typedListType: 'Int16List'),
-  i32(code: LwTypeCode.i32, glyph: 'I32', bits: 32, signed: true, typedListType: 'Int32List'),
+  i8(code: LwTypeCode.i8, glyph: 'I8', typedListType: 'Int8List'),
+  i16(code: LwTypeCode.i16, glyph: 'I16', typedListType: 'Int16List'),
+  i32(code: LwTypeCode.i32, glyph: 'I32', typedListType: 'Int32List'),
 
-  i64(code: LwTypeCode.i64, glyph: 'I64', bits: 64, signed: true, typedListType: 'Int64List'),
+  i64(code: LwTypeCode.i64, glyph: 'I64', typedListType: 'Int64List'),
 
-  u8(code: LwTypeCode.u8, glyph: 'U8', bits: 8, signed: false, typedListType: 'Uint8List'),
-  u16(code: LwTypeCode.u16, glyph: 'U16', bits: 16, signed: false, typedListType: 'Uint16List'),
-  u32(code: LwTypeCode.u32, glyph: 'U32', bits: 32, signed: false, typedListType: 'Uint32List'),
+  u8(code: LwTypeCode.u8, glyph: 'U8', typedListType: 'Uint8List'),
+  u16(code: LwTypeCode.u16, glyph: 'U16', typedListType: 'Uint16List'),
+  u32(code: LwTypeCode.u32, glyph: 'U32', typedListType: 'Uint32List'),
 
   u64(
     code: LwTypeCode.u64,
     glyph: 'U64',
-    bits: 64,
-    signed: false,
     typedListType: 'Uint64List',
     hazards: [
       LvArithmeticHazard.unsignedCompare,
@@ -49,38 +49,27 @@ enum LvNumericKind {
   sgl(
     code: LwTypeCode.sgl,
     glyph: 'SGL',
-    bits: 32,
-    signed: true,
-    isFloat: true,
     typedListType: 'Float32List',
     hazards: [LvArithmeticHazard.floatNarrowing],
   ),
 
-  dbl(code: LwTypeCode.dbl, glyph: 'DBL', bits: 64, signed: true, isFloat: true, typedListType: 'Float64List');
+  dbl(code: LwTypeCode.dbl, glyph: 'DBL', typedListType: 'Float64List');
 
-  const LvNumericKind({
-    required this.code,
-    required this.glyph,
-    required this.bits,
-    required this.signed,
-    required this.typedListType,
-    this.isFloat = false,
-    this.hazards = const [],
-  });
+  const LvNumericKind({required this.code, required this.glyph, required this.typedListType, this.hazards = const []});
 
   final LwTypeCode code;
 
   final String glyph;
 
-  final int bits;
-
-  final bool signed;
-
-  final bool isFloat;
-
   final String typedListType;
 
   final List<LvArithmeticHazard> hazards;
+
+  int get bits => LwCatalogue.typeCodes.width(code.row) * _bitsPerByte;
+
+  bool get isFloat => LwCatalogue.typeCodes.numeric(code.row) == LwNumericKind.float;
+
+  bool get signed => LwCatalogue.typeCodes.numeric(code.row) != LwNumericKind.unsigned;
 
   bool get needsWrap => wrap('x') != 'x';
 

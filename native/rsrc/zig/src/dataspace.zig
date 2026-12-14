@@ -121,14 +121,8 @@ fn specialMembers(flags: u32, version: Version) []const u8 {
 }
 
 fn scalarWidth(code: u8) u8 {
-    return switch (@as(Code, @fromBackingInt(code))) {
-        .i8, .u8, .enum_u8, .boolean => 1,
-        .i16, .u16, .enum_u16, .boolean_u16 => 2,
-        .i32, .u32, .sgl, .enum_u32, .unit_sgl => 4,
-        .i64, .u64, .dbl, .complex_sgl, .unit_dbl, .unit_complex_sgl => 8,
-        .ext, .complex_dbl, .unit_ext, .unit_complex_dbl => 16,
-        else => width.widest,
-    };
+    const bytes = types.scalarOf(code).width;
+    return if (bytes == 0) width.widest else bytes;
 }
 
 fn sampleWidth(flavor: Flavor) ?u8 {
