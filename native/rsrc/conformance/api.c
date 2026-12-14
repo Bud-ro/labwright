@@ -545,7 +545,7 @@ static void expect_refused(const lw_doc *base, const lw_record *recs, uint32_t n
                            uint32_t row, uint16_t field, int line) {
   lw_edit *e = NULL;
   lw_doc *edited = NULL;
-  lw_refusal refusal = {0, 0, 0, 0};
+  lw_refusal refusal = {0, 0, 0, 0, 0};
   expect(lw_edit_begin(base, &e) == LW_OK, "edit begins", line);
   expect(lw_edit_table(e, LW_T_RECORD, recs, n) == LW_OK, "records replaced", line);
   expect(lw_edit_table(e, LW_T_ITEM, items, ni) == LW_OK, "items replaced", line);
@@ -638,7 +638,7 @@ static void misread_edits(void) {
     tail_recs[1].shape = leads_pair ? LW_RECORD_TOKEN : LW_RECORD_NUMBER;
     lw_edit *e = NULL;
     lw_doc *edited = NULL;
-    lw_refusal refusal = {0, 0, 0, 0};
+    lw_refusal refusal = {0, 0, 0, 0, 0};
     EXPECT(lw_edit_begin(base, &e) == LW_OK);
     EXPECT(lw_edit_table(e, LW_T_HEAP, &tail_heap, 1) == LW_OK);
     EXPECT(lw_edit_table(e, LW_T_RECORD, tail_recs, 2) == LW_OK);

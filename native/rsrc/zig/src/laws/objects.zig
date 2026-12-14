@@ -25,7 +25,7 @@ fn classesOccurFinish(ctx: *Ctx) void {
     if (!law.pinned_run) return;
     for (ctx.rows(.class), 0..) |k, i| {
         if (k.standing == .unnamed) continue;
-        if (!ctx.state.tallies.contains(law.tallyKey(k.heap.value) << class_shift | k.code)) ctx.fail(.class, i, "{s} class 0x{x} \"{s}\" occurs in no document", .{ @tagName(k.heap.value), k.code, law.catalogText(k.name) });
+        if (!ctx.state.tallies.contains(law.tallyKey(k.heap) << class_shift | k.code)) ctx.fail(.class, i, "{s} class 0x{x} \"{s}\" occurs in no document", .{ @tagName(k.heap), k.code, law.catalogText(k.name) });
     }
     ctx.state.tallies.clearRetainingCapacity();
 }
@@ -34,8 +34,8 @@ fn rolesFollowCatalog(ctx: *Ctx) void {
     _ = ctx.rows(.class);
     for (ctx.rows(.object), 0..) |o, i| {
         const k = law.classOf(o) orelse continue;
-        if (k.role.value == .unknown or o.role == k.role.value) continue;
-        ctx.fail(.object, i, "a {s} with role {t}, its class's {t}", .{ law.catalogText(k.key), o.role, k.role.value });
+        if (k.role == .unknown or o.role == k.role) continue;
+        ctx.fail(.object, i, "a {s} with role {t}, its class's {t}", .{ law.catalogText(k.key), o.role, k.role });
     }
 }
 

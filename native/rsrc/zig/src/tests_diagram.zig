@@ -552,7 +552,7 @@ test "a control has its display, range and indicator bit, and the diagram node t
     const objects = rowsOf(rows.Object, d, .object);
     try testing.expectEqual(1, cs.len);
     try testing.expectEqual(101, objects[cs[0].display].oid);
-    try testing.expectEqual(1, cs[0].indicator);
+    try testing.expect(cs[0].indicator);
     try testing.expectEqual(3, cs[0].range);
     try testing.expectEqual(-2.5, cs[0].minimum);
     try testing.expectEqual(10, cs[0].maximum);
@@ -827,7 +827,7 @@ test "an in-place element border node stands for the array terminal it works on"
     for (ns) |n| {
         if (n.kind != @backingInt(nodes.Kind.border)) continue;
         borders += 1;
-        try testing.expectEqual(@backingInt(nodes.BorderKind.array_element), n.variant);
+        try testing.expectEqual(@backingInt(nodes.BorderKind.array_element), n.border);
         const anchor: u32 = if (objects[n.object].oid == 90) 81 else 82;
         try testing.expectEqual(terminalByOid(ts, objects, anchor), n.what);
     }

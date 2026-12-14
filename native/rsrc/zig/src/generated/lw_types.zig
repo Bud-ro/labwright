@@ -535,7 +535,7 @@ pub const NumberForm = enum(u32) {
     little_words = 8,
 };
 
-pub const NumberScope = enum(u32) {
+pub const NumberScope = enum(u8) {
     /// no record leads with it
     none = 0,
     /// a word follows
@@ -544,7 +544,6 @@ pub const NumberScope = enum(u32) {
     open = 2,
     /// no word follows; closes the scope opened last
     close = 3,
-    _,
 };
 
 pub const DigestForm = enum(u32) {
@@ -1185,7 +1184,6 @@ pub const BorderKind = enum(u32) {
     other = 0,
     array_element = 1,
     cluster_member = 2,
-    _,
 };
 
 pub const TextEncoding = enum(u32) {
@@ -1882,8 +1880,12 @@ pub const NumberRecord = extern struct {
     word: u32,
     /// by form: the second word, role not known, or zero
     second: u32,
-    /// by form: the byte after the two words, role not known, or the lead, lw_number_scope
-    byte: u32,
+    /// by form: the byte after the two words, role not known, or zero
+    byte: u8,
+    /// by form: the lead, or LW_SCOPE_NONE
+    scope: NumberScope,
+    /// zero
+    reserved: u16,
 
     pub const header_name = "lw_number_record";
     pub const sorted = [_][]const u8{};
@@ -2773,8 +2775,10 @@ pub const Node = extern struct {
     kind: NodeKind,
     /// by kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL, LW_T_TERMINAL or LW_T_IMAGE; LW_NONE when none
     what: u32,
-    /// by kind: for a primitive, the word that selects which of its forms is drawn, 0 when it has one form; for a border node, lw_border_kind
+    /// for a primitive, the word that selects which of its forms is drawn, 0 when it has one form; 0 for other kinds
     variant: u32,
+    /// for a border node, which data it works on; LW_BORDER_OTHER for other kinds
+    border: BorderKind,
     /// the frame that most closely encloses it; for a node with `inside`, it may be a frame of that node's inner diagram
     frame: FrameRow,
     /// the node whose own inner diagram it is part of, or LW_NONE. Being inside one does not hide a node
@@ -3219,7 +3223,7 @@ pub const Utf8Text = extern struct {
     utf8: refs.BytesSpan,
 
     pub const header_name = "lw_utf8_text";
-    pub const sorted = [_][]const u8{};
+    pub const sorted = [_][]const u8{"source"};
 
     /// The parts of the key `lw_find` matches, part 1 first.
     pub const Key = struct {
@@ -3247,7 +3251,7 @@ pub const Coverage = extern struct {
     stored_len: u32,
 
     pub const header_name = "lw_coverage";
-    pub const sorted = [_][]const u8{};
+    pub const sorted = [_][]const u8{"section"};
 };
 
 pub const ObjectText = extern struct {
@@ -3324,11 +3328,13 @@ pub const Class = extern struct {
     /// the class code
     code: u16,
     /// lw_heap_kind
-    heap: refs.Wide(u16, HeapKind),
+    heap: HeapKind,
     /// lw_class_role
-    role: refs.Wide(u16, ClassRole),
+    role: ClassRole,
     /// lw_standing
     standing: Standing,
+    /// zero
+    reserved: u16,
     /// as a person reads it
     name: refs.CatalogSpan,
     /// as a program names it, lower case with underscores, unique within the heap and unchanged between versions of the library
@@ -3346,7 +3352,7 @@ pub const Class = extern struct {
         pub fn packed64(k: Key) u64 {
             var v: u64 = 0;
             v |= @as(u64, @as(u16, @bitCast(k.code))) << 0;
-            v |= @as(u64, @as(u16, @backingInt(k.heap))) << 16;
+            v |= @as(u64, @as(u8, @backingInt(k.heap))) << 16;
             return v;
         }
     };
@@ -3495,13 +3501,13 @@ pub const PrimitiveTerminal = extern struct {
     dy: i16,
 
     pub const header_name = "lw_primitive_terminal";
-    pub const sorted = [_][]const u8{};
+    pub const sorted = [_][]const u8{"id"};
 };
 
 pub const RuleInfo = extern struct {
     /// lw_rule
     rule: Rule,
-    /// the table whose rows it applies to
+    /// the table whose rows it applies to; LW_NO_TABLE for a rule every table's rows obey
     table: u16,
     /// zero
     reserved: u32,
@@ -3714,7 +3720,7 @@ pub const plain = struct {
         code: u8 = 0,
         flags: u8 = 0,
         shape: u8 = 0,
-        has_label: u8 = 0,
+        has_label: bool = false,
         label: Span = .empty,
         a: u32 = 0,
         b: u32 = 0,
@@ -3821,7 +3827,9 @@ pub const plain = struct {
     pub const NumberRecord = extern struct {
         word: u32 = 0,
         second: u32 = 0,
-        byte: u32 = 0,
+        byte: u8 = 0,
+        scope: u8 = 0,
+        reserved: u16 = 0,
     };
 
     pub const Digest = extern struct {
@@ -4280,6 +4288,7 @@ pub const plain = struct {
         kind: u32 = 0,
         what: u32 = std.math.maxInt(u32),
         variant: u32 = 0,
+        border: u32 = 0,
         frame: u32 = std.math.maxInt(u32),
         inside: u32 = std.math.maxInt(u32),
         terminals_first: u32 = 0,
@@ -4416,8 +4425,8 @@ pub const plain = struct {
         object: u32 = std.math.maxInt(u32),
         display: u32 = std.math.maxInt(u32),
         type: u32 = std.math.maxInt(u32),
-        pane_index: u32 = 0,
-        indicator: u8 = 0,
+        pane_index: u32 = std.math.maxInt(u32),
+        indicator: bool = false,
         range: u8 = 0,
         reserved: u16 = 0,
         items_first: u32 = 0,
@@ -4526,9 +4535,10 @@ pub const plain = struct {
 
     pub const Class = extern struct {
         code: u16 = 0,
-        heap: u16 = 0,
-        role: u16 = 0,
+        heap: u8 = 0,
+        role: u8 = 0,
         standing: u16 = 0,
+        reserved: u16 = 0,
         name: Span = .empty,
         key: Span = .empty,
     };

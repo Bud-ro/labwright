@@ -1123,8 +1123,7 @@ class _Builder {
       for (final border in _nodesByFrame[frame] ?? const <int>[])
         if (doc.nodes.kind(border) == LwNodeKind.border) border,
     ];
-    final modelled =
-        borders.isNotEmpty && borders.every((border) => doc.nodes.variant(border) != LwBorderKind.other.value);
+    final modelled = borders.isNotEmpty && borders.every((border) => doc.nodes.border(border) != LwBorderKind.other);
     if (frame == null || !modelled) {
       lvRefuse(
         LvRefusalKind.structure,

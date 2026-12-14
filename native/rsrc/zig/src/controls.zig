@@ -90,7 +90,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
                 }
             }
         }
-        var row: rows.Control = .{ .object = r, .display = display, .type = obj.type, .pane_index = none, .indicator = @intCast(obj.flags & graph.flag.indicator), .range = 0, .reserved = 0, .minimum = 0, .maximum = 0, .items_first = @intCast(items.items.len), .items_count = 0, .diagram_terminal = none, .default_value = none };
+        var row: rows.Control = .{ .object = r, .display = display, .type = obj.type, .pane_index = none, .indicator = obj.flags & graph.flag.indicator != 0, .range = 0, .reserved = 0, .minimum = 0, .maximum = 0, .items_first = @intCast(items.items.len), .items_count = 0, .diagram_terminal = none, .default_value = none };
         if (display != none) {
             const f = c.facts[display];
             if (f.std_min) |v| {

@@ -601,7 +601,7 @@ fn scopes(b: *Builder, r: *R, section: u32) Error!Head {
             .close => 0,
             .none, _ => return error.Fault,
         };
-        try b.number_record.append(gpa, .{ .word = value, .second = 0, .byte = lead });
+        try b.number_record.append(gpa, .{ .word = value, .second = 0, .byte = 0, .scope = @intCast(lead), .reserved = 0 });
     }
     row.rest = r.rest();
     return .{ .table = .number_block, .row = try push(&b.number_block, row) };
@@ -1415,15 +1415,15 @@ fn textsEncode(w: W, k: rows.Code) error{ OutOfMemory, Invalid }!void {
     }
 }
 
-const scope_close: Layout = &.{int(.u8, "byte")};
-const scope_word: Layout = &.{ int(.u8, "byte"), int(.be32, "word") };
+const scope_close: Layout = &.{int(.u8, "scope")};
+const scope_word: Layout = &.{ int(.u8, "scope"), int(.be32, "word") };
 
 fn scopesEncode(w: W, n: rows.NumberBlock, at: u32) error{ OutOfMemory, Invalid }!void {
     const all = try w.slice(.number_record, n.records_first, n.records_count);
     try w.int(.be32, all.len);
     for (all, n.records_first..) |x, i| {
-        if (x.second != 0) return error.Invalid;
-        switch (@as(Scope, @fromBackingInt(std.math.cast(u8, x.byte) orelse return error.Invalid))) {
+        if (x.second != 0 or x.byte != 0) return error.Invalid;
+        switch (@as(Scope, @fromBackingInt(x.scope))) {
             .item, .open => try w.element(.number_record, scope_word, x, i),
             .close => if (x.word != 0) return error.Invalid else try w.element(.number_record, scope_close, x, i),
             .none, _ => return error.Invalid,

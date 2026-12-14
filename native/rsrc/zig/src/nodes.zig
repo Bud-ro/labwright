@@ -269,7 +269,7 @@ fn typeName(c: *const Ctx, type_row: u32) Span {
     for (0..typedef_depth) |_| {
         if (row == none or row >= types.len) return .empty;
         const t = types[row];
-        if (t.has_label != 0) return graph.trimmedSpan(c, t.label);
+        if (t.has_label) return graph.trimmedSpan(c, t.label);
         if (t.shape != @backingInt(types_file.Shape.typedef)) return .empty;
         row = t.b;
     }
@@ -320,7 +320,7 @@ const Builder = struct {
     fn open(b: *Builder, r: u32, kind: Kind, what: u32, frame: u32) error{OutOfMemory}!u32 {
         const row: u32 = @intCast(b.o.nodes.items.len);
         b.o.node_of[r] = row;
-        try b.o.nodes.append(gpa, .{ .object = r, .kind = @backingInt(kind), .what = what, .variant = 0, .frame = frame, .inside = insideOf(b.c, b.s, b.o.node_of, r), .terminals_first = 0, .terminals_count = 0, .text = .empty, .path = .empty, .path_base = @backingInt(paths.Base.none), .path_parts_first = 0, .path_parts_count = 0, .diagram = rootOf(b.c, r) });
+        try b.o.nodes.append(gpa, .{ .object = r, .kind = @backingInt(kind), .what = what, .variant = 0, .border = @backingInt(BorderKind.other), .frame = frame, .inside = insideOf(b.c, b.s, b.o.node_of, r), .terminals_first = 0, .terminals_count = 0, .text = .empty, .path = .empty, .path_base = @backingInt(paths.Base.none), .path_parts_first = 0, .path_parts_count = 0, .diagram = rootOf(b.c, r) });
         return row;
     }
 
@@ -686,6 +686,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out, k:
         var kind: Kind = .other;
         var what: u32 = none;
         var variant: u32 = 0;
+        var border: BorderKind = .other;
         if (code == class.primitive) {
             kind = .primitive;
             what = c.facts[r].prim_res orelse none;
@@ -704,11 +705,12 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out, k:
         } else if (borderKind(code)) |bk| {
             if (inPlaceFrame(c, s, r)) {
                 kind = .border;
-                variant = @backingInt(bk);
+                border = bk;
             }
         }
         const n = try b.open(r, kind, what, frame);
         o.nodes.items[n].variant = variant;
+        o.nodes.items[n].border = @backingInt(border);
         if (kind == .foreign_call) {
             const f = c.facts[r];
             if (f.symbol != none) {

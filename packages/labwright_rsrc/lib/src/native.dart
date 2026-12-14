@@ -21,8 +21,10 @@ final class LwRefusalStruct extends Struct {
   external int field;
   @Uint32()
   external int row;
-  @Uint32()
+  @Uint16()
   external int rule;
+  @Uint16()
+  external int reserved;
 }
 
 final class LwCaseStruct extends Struct {

@@ -2024,7 +2024,7 @@ enum LwTable {
   objects(LwLayer.derived, 76),
   references(LwLayer.derived, 20),
   extents(LwLayer.derived, 16),
-  nodes(LwLayer.derived, 64),
+  nodes(LwLayer.derived, 68),
   terminals(LwLayer.derived, 80),
   wires(LwLayer.derived, 60),
   wireEnds(LwLayer.derived, 76),
@@ -6770,17 +6770,19 @@ final class LwNumberBlockBuilder extends LwNumberBlockRows {
 final class LwNumberRecordRows extends LwRows {
   LwNumberRecordRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
+      _u8 = rows.bytes,
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
   static const int rowSize = 12;
   final Uint32List _u32;
+  final Uint8List _u8;
   @override
   LwTable get tableId => LwTable.numberRecords;
 
   /// The first word: by form.
   int word(int i) => _u32[i * 3];
 
-  /// By form: the byte after the two words, role not known, or the lead, lw_number_scope.
-  int byte(int i) => _u32[i * 3 + 2];
+  /// By form: the lead, or LW_SCOPE_NONE. Values: [LwNumberScope].
+  LwNumberScope scope(int i) => LwNumberScope.values[_u8[i * 12 + 9]];
 }
 
 /// Rows of [LwNumberRecordRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -6793,7 +6795,7 @@ final class LwNumberRecordBuilder extends LwNumberRecordRows {
     return builder;
   }
   void setWord(int i, int value) => _u32[i * 3] = value;
-  void setByte(int i, int value) => _u32[i * 3 + 2] = value;
+  void setScope(int i, int value) => _u8[i * 12 + 9] = value;
 }
 
 /// One per digest section. A section of 16-byte digests whose inputs are not known.
@@ -7493,14 +7495,8 @@ final class LwCodeRows extends LwRows {
   /// The target.
   int architecture(int i) => _u32[i * 25 + 2];
 
-  /// The word at offset 0, role not known; in the regions form an offset in a region.
-  int unknown0(int i) => _u32[i * 25 + 3];
-
   /// The word at offset 8: the offset where the regions end, and where the fixup table begins in the regions form and the entries in the lists form.
   int tableAt(int i) => _u32[i * 25 + 4];
-
-  /// The word at offset 12, role not known.
-  int unknown12(int i) => _u32[i * 25 + 5];
 
   /// Regions form: zero bytes before the first region; lists form: zero bytes between the pages and the trailer.
   int fill(int i) => _u32[i * 25 + 9];
@@ -7526,9 +7522,6 @@ final class LwCodeRows extends LwRows {
   /// The texts [textsFirst] and [textsCount] name, as [RsrcDocument.text] reads them.
   List<String> texts(int i) => _texts(LwTable.texts, textsFirst(i), textsCount(i));
 
-  /// Lists form: the list at table_at, eight bytes an entry: an offset word into the region and two half-words, role not known; the entry whose offset word is 1 closes it and is the last.
-  LwSpan entries(int i) => LwSpan(_u32[i * 25 + 19] << _wordBits | _u32[i * 25 + 20]);
-
   /// Lists form: a half-word count of 64 KiB pages, then for each page a half-word count and that many half-word offsets in it, each the place of an address word in the region whose value is an offset into the region.
   LwSpan pages(int i) => LwSpan(_u32[i * 25 + 21] << _wordBits | _u32[i * 25 + 22]);
 
@@ -7548,9 +7541,7 @@ final class LwCodeBuilder extends LwCodeRows {
   void setSection(int i, int value) => _u32[i * 25] = value;
   void setForm(int i, int value) => _u32[i * 25 + 1] = value;
   void setArchitecture(int i, int value) => _u32[i * 25 + 2] = value;
-  void setUnknown0(int i, int value) => _u32[i * 25 + 3] = value;
   void setTableAt(int i, int value) => _u32[i * 25 + 4] = value;
-  void setUnknown12(int i, int value) => _u32[i * 25 + 5] = value;
   void setFill(int i, int value) => _u32[i * 25 + 9] = value;
   void setTrailerFill(int i, int value) => _u32[i * 25 + 11] = value;
   void setCounted(int i, int value) => _u32[i * 25 + 12] = value;
@@ -7560,11 +7551,6 @@ final class LwCodeBuilder extends LwCodeRows {
   void setImportsCount(int i, int value) => _u32[i * 25 + 16] = value;
   void setTextsFirst(int i, int value) => _u32[i * 25 + 17] = value;
   void setTextsCount(int i, int value) => _u32[i * 25 + 18] = value;
-  void setEntries(int i, LwSpan value) {
-    _u32[i * 25 + 19] = value.at;
-    _u32[i * 25 + 20] = value.len;
-  }
-
   void setPages(int i, LwSpan value) {
     _u32[i * 25 + 21] = value.at;
     _u32[i * 25 + 22] = value.len;
@@ -8701,52 +8687,55 @@ final class LwNodeRows extends LwRows {
   LwNodeRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 64;
+  static const int rowSize = 68;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.nodes;
 
   /// The object. Rows of [LwObjectRows].
-  int object(int i) => _u32[i * 16];
+  int object(int i) => _u32[i * 17];
   ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
 
   /// Values: [LwNodeKind].
-  LwNodeKind kind(int i) => LwNodeKind.values[_u32[i * 16 + 1]];
+  LwNodeKind kind(int i) => LwNodeKind.values[_u32[i * 17 + 1]];
 
   /// By kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL, LW_T_TERMINAL or LW_T_IMAGE; LW_NONE when none.
-  int what(int i) => _u32[i * 16 + 2];
+  int what(int i) => _u32[i * 17 + 2];
 
-  /// By kind: for a primitive, the word that selects which of its forms is drawn, 0 when it has one form; for a border node, lw_border_kind.
-  int variant(int i) => _u32[i * 16 + 3];
+  /// For a primitive, the word that selects which of its forms is drawn, 0 when it has one form; 0 for other kinds.
+  int variant(int i) => _u32[i * 17 + 3];
+
+  /// For a border node, which data it works on; LW_BORDER_OTHER for other kinds. Values: [LwBorderKind].
+  LwBorderKind border(int i) => LwBorderKind.values[_u32[i * 17 + 4]];
 
   /// The frame that most closely encloses it; for a node with `inside`, it may be a frame of that node's inner diagram. Rows of [LwFrameRows].
-  int frame(int i) => _u32[i * 16 + 4];
+  int frame(int i) => _u32[i * 17 + 5];
 
   /// The node whose own inner diagram it is part of, or LW_NONE. Being inside one does not hide a node. Rows of [LwNodeRows].
-  int inside(int i) => _u32[i * 16 + 5];
+  int inside(int i) => _u32[i * 17 + 6];
 
   /// Its terminals, in the order it holds them. Rows of [LwTerminalRows].
-  int terminalsFirst(int i) => _u32[i * 16 + 6];
-  int terminalsCount(int i) => _u32[i * 16 + 7];
+  int terminalsFirst(int i) => _u32[i * 17 + 7];
+  int terminalsCount(int i) => _u32[i * 17 + 8];
 
   /// Foreign call: the symbol called.
-  LwSpan text(int i) => LwSpan(_u32[i * 16 + 8] << _wordBits | _u32[i * 16 + 9]);
+  LwSpan text(int i) => LwSpan(_u32[i * 17 + 9] << _wordBits | _u32[i * 17 + 10]);
 
   /// Foreign call: the library, as a path body.
-  LwSpan path(int i) => LwSpan(_u32[i * 16 + 10] << _wordBits | _u32[i * 16 + 11]);
+  LwSpan path(int i) => LwSpan(_u32[i * 17 + 11] << _wordBits | _u32[i * 17 + 12]);
 
   /// lw_path_base of path. Values: [LwPathBase].
-  LwPathBase pathBase(int i) => LwPathBase.values[_u32[i * 16 + 12]];
+  LwPathBase pathBase(int i) => LwPathBase.values[_u32[i * 17 + 13]];
 
   /// The components of path, outermost first. Rows of [LwDerivedTextRows].
-  int pathPartsFirst(int i) => _u32[i * 16 + 13];
-  int pathPartsCount(int i) => _u32[i * 16 + 14];
+  int pathPartsFirst(int i) => _u32[i * 17 + 14];
+  int pathPartsCount(int i) => _u32[i * 17 + 15];
 
   /// The texts [pathPartsFirst] and [pathPartsCount] name, as [RsrcDocument.text] reads them.
   List<String> pathParts(int i) => _texts(LwTable.derivedTexts, pathPartsFirst(i), pathPartsCount(i));
 
   /// The root of the heap it is in. Rows of [LwObjectRows].
-  int diagram(int i) => _u32[i * 16 + 15];
+  int diagram(int i) => _u32[i * 17 + 16];
 }
 
 /// Where wires attach. One place a wire can attach.
@@ -9469,6 +9458,7 @@ final class LwCoverageRows extends LwRows {
 
   /// The section. Rows of [LwSectionRows].
   int section(int i) => _u32[i * 5];
+  ({int first, int count}) rowsBySection(int value) => _rowsBy(section, value);
 
   /// The length of its body, inflated; for a section that holds a file, the length of that file's LW_EMIT_INFLATED emission.
   int bytes(int i) => _u32[i * 5 + 1];
@@ -9590,10 +9580,12 @@ final class LwTagRows extends LwRows {
 final class LwClassRows extends LwRows {
   LwClassRows._(RsrcDocument? document, _Rows rows)
     : _u16 = _u16Of(rows.bytes),
+      _u8 = rows.bytes,
       _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
   static const int rowSize = 24;
   final Uint16List _u16;
+  final Uint8List _u8;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.classes;
@@ -9602,13 +9594,13 @@ final class LwClassRows extends LwRows {
   int code(int i) => _u16[i * 12];
 
   /// Values: [LwHeapKind].
-  LwHeapKind heap(int i) => LwHeapKind.values[_u16[i * 12 + 1]];
+  LwHeapKind heap(int i) => LwHeapKind.values[_u8[i * 24 + 2]];
 
   /// Values: [LwClassRole].
-  LwClassRole role(int i) => LwClassRole.values[_u16[i * 12 + 2]];
+  LwClassRole role(int i) => LwClassRole.values[_u8[i * 24 + 3]];
 
   /// Values: [LwStanding].
-  LwStanding standing(int i) => LwStanding.values[_u16[i * 12 + 3]];
+  LwStanding standing(int i) => LwStanding.values[_u16[i * 12 + 2]];
 
   /// As a person reads it.
   String name(int i) => _catalogText(_u32[i * 6 + 2], _u32[i * 6 + 3]);
@@ -9761,6 +9753,7 @@ final class LwPrimitiveTerminalRows extends LwRows {
 
   /// A key of LW_T_PRIMITIVE, or a diagram class code when by_class is 1.
   int id(int i) => _u32[i * 4];
+  ({int first, int count}) rowsById(int value) => _rowsBy(id, value);
 
   /// lw_terminal.index.
   int terminal(int i) => _u16[i * 8 + 2];
@@ -9796,7 +9789,7 @@ final class LwRuleRows extends LwRows {
   /// Values: [LwRule].
   LwRule rule(int i) => LwRule.values[_u16[i * 12]];
 
-  /// The table whose rows it applies to.
+  /// The table whose rows it applies to; LW_NO_TABLE for a rule every table's rows obey.
   LwTable? table(int i) {
     final t = _u16[i * 12 + 1];
     return t < LwTable.values.length ? LwTable.values[t] : null;

@@ -302,6 +302,7 @@ fn writePlainType(out: *std.Io.Writer, comptime T: type) !void {
     switch (@typeInfo(T)) {
         .int => |i| try out.print("{c}{d}", .{ @as(u8, if (i.signedness == .signed) 'i' else 'u'), i.bits }),
         .float => |f| try out.print("f{d}", .{f.bits}),
+        .bool => try out.print("bool", .{}),
         .array => |a| {
             try out.print("[{d}]", .{a.len});
             try writePlainType(out, a.child);
@@ -315,6 +316,7 @@ fn plainDefault(info: *const c.lw_table_info, comptime T: type, name: []const u8
     switch (@typeInfo(T)) {
         .array => return "@splat(0)",
         .@"struct" => return ".empty",
+        .bool => return "false",
         else => {},
     }
     if (std.mem.endsWith(u8, name, "_first") or std.mem.endsWith(u8, name, "_count")) return "0";

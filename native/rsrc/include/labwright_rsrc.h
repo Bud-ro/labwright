@@ -3,6 +3,11 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#ifndef __cplusplus
+#if __STDC_VERSION__ < 202311L
+#include <stdbool.h>
+#endif
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -195,7 +200,8 @@ typedef struct lw_refusal {
   lw_table table;  /* the table that holds the offending row */
   uint16_t field;  /* its field, as an index into lw_table_info.fields */
   uint32_t row;
-  uint32_t rule;   /* lw_rule */
+  lw_rule rule;
+  uint16_t reserved; /* zero */
 } lw_refusal;
 
 /* In every function of an edit, a null pointer where one is needed is LW_BAD_ARGUMENT: the edit,
@@ -238,7 +244,8 @@ typedef enum lw_field_type : uint8_t {
                 lw_field.refers, which need not hold them all */
   LW_CLASSED, /* lw_span of bytes the library stores and writes back and whose kind the field's doc states,
                 but which it does not interpret */
-  LW_BOOL    /* an unsigned integer of lw_field.size bytes that holds 0, false, or 1, true */
+  LW_BOOL    /* an unsigned integer of lw_field.size bytes that holds 0, false, or 1, true: a bool when it is one
+                byte, a uint16_t or uint32_t when it is two or four */
 } lw_field_type;
 
 /* Bits of lw_field.flags. */
@@ -693,7 +700,7 @@ typedef struct lw_type {
   uint8_t code;           /* key of LW_T_TYPE_CODE */
   uint8_t flags;          /* the flag byte without the has-label bit, which is has_label */
   lw_type_shape shape;    /* follows from code */
-  uint8_t has_label;      /* 1 when the type carries a label, which may be empty: its flags byte says so apart
+  bool has_label;         /* 1 when the type carries a label, which may be empty: its flags byte says so apart
                              from the label's length */
   lw_span label;          /* text */
   uint32_t a;             /* by shape */
@@ -940,7 +947,7 @@ typedef struct lw_number_block {
 
 /* The lead byte of a record of form LW_NUMBERS_SCOPES. The records that open and close scopes nest as
  * brackets. */
-typedef enum lw_number_scope : uint32_t {
+typedef enum lw_number_scope : uint8_t {
   LW_SCOPE_NONE,          /* no record leads with it */
   LW_SCOPE_ITEM,          /* a word follows */
   LW_SCOPE_OPEN,          /* a word follows; opens a scope */
@@ -952,8 +959,10 @@ typedef struct lw_number_record {
   uint32_t word;          /* the first word. LW_NUMBERS_RECORDS: never less than the previous record's.
                              LW_NUMBERS_SCOPES: the word after the lead, zero after LW_SCOPE_CLOSE */
   uint32_t second;        /* LW_NUMBERS_RECORDS: the second word, whose role is not known. LW_NUMBERS_SCOPES: zero */
-  uint32_t byte;          /* LW_NUMBERS_RECORDS: the byte after the two words, whose role is not known.
-                             LW_NUMBERS_SCOPES: the lead, lw_number_scope */
+  uint8_t byte;           /* LW_NUMBERS_RECORDS: the byte after the two words, whose role is not known.
+                             LW_NUMBERS_SCOPES: zero */
+  lw_number_scope scope;  /* LW_NUMBERS_SCOPES: the lead. LW_NUMBERS_RECORDS: LW_SCOPE_NONE */
+  uint16_t reserved;      /* zero */
 } lw_number_record;
 
 typedef enum lw_digest_form : uint32_t {
@@ -1919,7 +1928,7 @@ typedef struct lw_extent {
 typedef enum lw_node_kind : uint32_t {
   LW_NODE_OTHER,            /* what it is, is said by its object's class, the row of LW_T_CLASS */
   LW_NODE_PRIMITIVE,      /* a built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects
-                             which of its forms is drawn, 0 when it has one form */
+                             which of its forms is drawn */
   LW_NODE_SUB_VI,         /* a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is
                              one of the LIbd section whose offsets words (parts of slot LW_LINK_SLOT_OFFSETS,
                              LW_LINK_SLOT_LEGACY_OFFSETS or LW_LINK_SLOT_HEAP_API_OFFSETS) list the oid of the
@@ -1935,8 +1944,8 @@ typedef enum lw_node_kind : uint32_t {
                              object holds no label text: its caption is that control's label */
   LW_NODE_BORDER,         /* sits on the border of an in-place element structure and stands for one of its
                              terminals. what: that row of LW_T_TERMINAL, or LW_NONE when it stands for none;
-                             only an array element or cluster member border node is given one. variant:
-                             lw_border_kind */
+                             only an array element or cluster member border node is given one. border:
+                             which data it works on */
   LW_NODE_XNODE,          /* an XNode, drawn as an image the file holds for it. what: row of LW_T_IMAGE of
                              that image, or LW_NONE */
   LW_NODE_VARIABLE        /* a local or global variable (class 0x32): one terminal that reads or writes the
@@ -1945,6 +1954,11 @@ typedef enum lw_node_kind : uint32_t {
                              labeled with a VI's name, mostly the file's own. Which control it names is not yet
                              decoded */
 } lw_node_kind;
+
+/* Which data an in-place element border node works on. */
+typedef enum lw_border_kind : uint32_t {
+  LW_BORDER_OTHER, LW_BORDER_ARRAY_ELEMENT, LW_BORDER_CLUSTER_MEMBER
+} lw_border_kind;
 
 typedef enum lw_path_base : uint32_t {
   LW_PATH_ABSOLUTE, LW_PATH_RELATIVE, LW_PATH_NOT_A_PATH, LW_PATH_UNC,
@@ -1957,7 +1971,9 @@ typedef struct lw_node {
   lw_object_row object;
   lw_node_kind kind;
   uint32_t what;            /* by kind */
-  uint32_t variant;         /* by kind */
+  uint32_t variant;         /* LW_NODE_PRIMITIVE: the word that selects which of its forms is drawn, 0 when it has
+                               one form; 0 for other kinds */
+  lw_border_kind border;    /* LW_NODE_BORDER: which data it works on; LW_BORDER_OTHER for other kinds */
   lw_frame_row frame;       /* the frame that most closely encloses it; for a node with `inside`, it may
                                be a frame of that node's inner diagram */
   lw_node_row inside;       /* the node whose own inner diagram it is part of; LW_NONE for a node of the
@@ -2035,7 +2051,7 @@ typedef struct lw_terminal {
                                built-in function with no rect, the point LW_T_PRIMITIVE_TERMINAL gives on its icon.
                                It need not be where a wire is drawn to: that is the drawn end of the wire's
                                lw_wire_end */
-  int32_t rect[4];          /* left, top, right, bottom of the terminal itself */
+  int32_t rect[4];          /* left, top, right, bottom of the terminal itself, when LW_TERMINAL_HAS_RECT */
 } lw_terminal;
 
 typedef enum lw_net_flags : uint32_t {
@@ -2285,7 +2301,7 @@ typedef struct lw_control {
                                conNum and is the panel's one such control; LW_NONE when its conNum is 255, numbers no
                                member or is shared with another control, when it has no typeDesc attribute (0x13a),
                                and when the connector is no function */
-  uint8_t indicator;
+  bool indicator;           /* 1 for an indicator, 0 for a control */
   lw_range range;           /* which of minimum and maximum it has */
   uint16_t reserved;
   lw_derived_text_row items_first; /* the items of an enum or ring; of a boolean, the texts of its button (1, 2 or 4
@@ -2392,11 +2408,6 @@ typedef struct lw_type_member {
   lw_parameter_flags flags; /* for a parameter of a function, its flag word as the trailer holds it; 0 for a member
                                of a cluster and where the trailer is not read */
 } lw_type_member;
-
-/* Which data an in-place element border node works on. */
-typedef enum lw_border_kind : uint32_t {
-  LW_BORDER_OTHER, LW_BORDER_ARRAY_ELEMENT, LW_BORDER_CLUSTER_MEMBER
-} lw_border_kind;
 
 /* The code page of a document's texts. A file stores its texts as bytes in the code page of the
  * machine that saved it and names that code page nowhere; these say which one the library takes it
@@ -2577,9 +2588,10 @@ typedef struct lw_tag {
 
 typedef struct lw_class {
   uint16_t code;          /* key, with `heap` above it: (heap << 16) | code */
-  uint16_t heap;          /* lw_heap_kind */
-  uint16_t role;          /* lw_class_role */
+  lw_heap_kind heap;
+  lw_class_role role;
   lw_standing standing;
+  uint16_t reserved;      /* zero */
   lw_span name;       /* as a person reads it: "case structure" */
   lw_span key;        /* as a program names it, lower case with underscores, unique within the heap and
                              unchanged between versions of the library: "case_structure" */
@@ -2674,7 +2686,8 @@ typedef struct lw_primitive {
 } lw_primitive;
 
 /* Where a wire meets a terminal of a node drawn at one size. Not in any file: measured.
- * An axis that was not measured is INT16_MIN. */
+ * An axis that was not measured is INT16_MIN. Rows ascend by id, then by_class, terminal, width
+ * and height, so the rows of one id are found by bisection. */
 typedef struct lw_primitive_terminal {
   uint32_t id;              /* key of LW_T_PRIMITIVE; or, when by_class is 1, the class code of a diagram node */
   uint16_t terminal;        /* lw_terminal.index */
@@ -2694,7 +2707,7 @@ typedef struct lw_enum_value {
 
 typedef struct lw_rule_info {
   lw_rule rule;           /* key */
-  lw_table table;         /* the table whose rows it applies to */
+  lw_table table;         /* the table whose rows it applies to; LW_NO_TABLE for a rule every table's rows obey */
   uint32_t reserved;
   lw_span name;
   lw_span doc;

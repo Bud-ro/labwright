@@ -188,14 +188,22 @@ fn computeUtf8(d: *Doc) Error!void {
 }
 
 const primitive_terminals = blk: {
-    @setEvalBranchQuota(1_000_000);
+    @setEvalBranchQuota(10_000_000);
     var out: [primitives.offsets.len]rows.PrimitiveTerminal = undefined;
     for (primitives.offsets, &out) |o, *t| {
         const by_class = o.key < 0;
         t.* = .{ .id = @intCast(if (by_class) -o.key else o.key), .terminal = o.terminal, .by_class = @intFromBool(by_class), .size = .{ o.width, o.height }, .offset = .{ o.dx, o.dy } };
     }
+    std.mem.sort(rows.PrimitiveTerminal, &out, {}, primitiveTerminalBefore);
     break :blk out;
 };
+
+fn primitiveTerminalBefore(_: void, a: rows.PrimitiveTerminal, b: rows.PrimitiveTerminal) bool {
+    const ka = .{ a.id, a.by_class, a.terminal, a.size[0], a.size[1] };
+    const kb = .{ b.id, b.by_class, b.terminal, b.size[0], b.size[1] };
+    inline for (ka, kb) |x, y| if (x != y) return x < y;
+    return false;
+}
 
 fn computeExtents(d: *Doc) Error!void {
     const list = try emit.extents(d);

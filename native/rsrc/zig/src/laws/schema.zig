@@ -124,6 +124,7 @@ fn sortedFieldsSorted(ctx: *Ctx) void {
 fn sortValue(v: anytype) u64 {
     return switch (@typeInfo(@TypeOf(v))) {
         .@"enum" => @backingInt(v),
+        .@"struct" => @as(u64, v.at) << 32 | v.len,
         else => v,
     };
 }
@@ -357,12 +358,12 @@ fn unknownRolesPlaced(ctx: *Ctx) void {
 
 pub const laws = [_]law.Law{
     .{ .name = "unknown_roles_placed", .statement = "the bytes placed under fields whose role is not known (LW_FIELD_ROLE_UNKNOWN), by table, equal the pinned table", .needs = &.{.extent}, .check = unknownRolesPlaced, .key = .table, .pins = &.{
-        .{ .key = "number_record", .count = 748204 },
+        .{ .key = "number_record", .count = 935255 },
         .{ .key = "save_record", .count = 820066 },
         .{ .key = "history", .count = 284116 },
         .{ .key = "font", .count = 260055 },
         .{ .key = "image", .count = 152828 },
-        .{ .key = "code", .count = 163724 },
+        .{ .key = "code", .count = 439212 },
         .{ .key = "code_import", .count = 366068 },
         .{ .key = "code_fixup", .count = 3210690 },
         .{ .key = "print", .count = 181368 },

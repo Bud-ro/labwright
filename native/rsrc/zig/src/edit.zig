@@ -267,7 +267,7 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
     for (doc.get(.type), 0..) |t, r| {
         if (t.shape != @backingInt(types.shapeOf(t.code))) return refuse(.type, "shape", r, .typed_form);
         if (t.flags & types.label_flag != 0) return refuse(.type, "flags", r, .typed_form);
-        if (t.has_label == 0 and t.label.len != 0) return refuse(.type, "label", r, .typed_form);
+        if (!t.has_label and t.label.len != 0) return refuse(.type, "label", r, .typed_form);
     }
     for (heap_owned, 0..) |o, r| if (!o) return refuse(.heap, "section", r, .section_body);
     for (opaque_owned, 0..) |o, r| if (!o) return refuse(.@"opaque", "bytes", r, .section_body);

@@ -116,7 +116,7 @@ pub const ItemKind = enum(u32) { number, oid, wide_oid, number_fa, _ };
 
 pub const Standing = enum(u16) { unnamed, shape_only, inferred, confirmed };
 
-pub const Refusal = extern struct { table: u16, field: u16, row: u32, rule: u32 };
+pub const Refusal = extern struct { table: u16, field: u16, row: u32, rule: u16, reserved: u16 = 0 };
 
 pub const FieldType = enum(u8) { u8, u16, u32, u64, i16, i32, i64, f32, f64, fourcc, table, table_id, span, undecoded, text, row, rows, code, classed, boolean };
 
@@ -154,4 +154,12 @@ pub fn be32(b: []const u8, at: usize) u32 {
 
 pub fn fourcc(comptime s: *const [4]u8) u32 {
     return std.mem.readInt(u32, s, .big);
+}
+
+comptime {
+    const H = @import("c").lw_refusal;
+    if (@sizeOf(Refusal) != @sizeOf(H)) @compileError("Refusal is not the size of lw_refusal");
+    for (.{ "table", "field", "row", "rule", "reserved" }) |name| {
+        if (@offsetOf(Refusal, name) != @offsetOf(H, name)) @compileError("Refusal." ++ name ++ " lies elsewhere than in lw_refusal");
+    }
 }
