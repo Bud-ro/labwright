@@ -80,7 +80,7 @@ void main() {
             'type codes ${hex(unaccounted)} appear in the corpus but are neither mapped, '
             'internal, nor on the review list — add them to kUnmappedTypeCodes with a note',
       );
-      expect(rootUnmapped.difference({for (final code in kUnmappedTypeCodes.keys) code.code}), isEmpty);
+      expect(rootUnmapped.difference({for (final code in kUnmappedTypeCodes.keys) code.value}), isEmpty);
       expect(
         counts[3],
         lessThan(100),

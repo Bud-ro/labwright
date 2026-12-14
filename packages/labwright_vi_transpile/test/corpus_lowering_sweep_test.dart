@@ -387,7 +387,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 926, sources: 569);
     for (var row = 0; row < objects.length; row++) {
       if (objects.heap(row) != LwHeapKind.diagram) continue;
       final code = objects.classCode(row);
-      if (code == kLvInPlaceElementClass.code) structures++;
+      if (code == kLvInPlaceElementClass.value) structures++;
       if (kLvInPlaceElementBorderClasses.contains(LwDiagramClass.of(code))) border.add(code);
     }
     if (structures == 0) return;
@@ -403,11 +403,11 @@ const ({int vis, int sources}) kEmittedSources = (vis: 926, sources: 569);
         refusal != null &&
         refusal.kind == LvRefusalKind.structure &&
         row != null &&
-        objects.classCode(row) == kLvInPlaceElementClass.code;
+        objects.classCode(row) == kLvInPlaceElementClass.value;
     if (!blocked) return;
     bump('ipe.blocked');
     bump(
-      border.every((code) => code == kLvDataValueRefBorderClass.code)
+      border.every((code) => code == kLvDataValueRefBorderClass.value)
           ? 'ipe.blocked.identifiedOnly'
           : 'ipe.blocked.undecodedAccess',
     );

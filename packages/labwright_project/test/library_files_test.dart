@@ -164,7 +164,7 @@ void main() {
               doc.types.b(row),
       ];
       expect(own, isNotEmpty, reason: '$path: the typedef named ${item.name} under the class');
-      expect(own.every((base) => doc.types.code(base) == LwTypeCode.cluster.code), isTrue, reason: path);
+      expect(own.every((base) => doc.types.code(base) == LwTypeCode.cluster.value), isTrue, reason: path);
       final shapes = {for (final base in own) _memberCodes(doc, base).join(',')};
       expect(shapes, hasLength(1), reason: '$path: every copy of the private data agrees');
       doc.dispose();
@@ -185,7 +185,7 @@ void main() {
       }
       final types = doc.types;
       for (var row = 0; row < types.length; row++) {
-        if (types.code(row) != LwTypeCode.refnum.code || types.a(row) != LwRefnumKind.classInstance.code) continue;
+        if (types.code(row) != LwTypeCode.refnum.value || types.a(row) != LwRefnumKind.classInstance.value) continue;
         final name = _texts(doc, row);
         if (name.isEmpty) {
           unnamed++;

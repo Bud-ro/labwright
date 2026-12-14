@@ -274,8 +274,10 @@ String _numberText(int value) => value > _hexRadix
     : '$value';
 
 extension HeapFacts on RsrcDocument {
-  int? _classRow(int object) =>
-      objects.diagramClass(object)?.row ?? objects.panelClass(object)?.row;
+  int? _classRow(int object) => LwCatalogue.classes.find(
+    code: objects.classCode(object),
+    heap: objects.heap(object),
+  );
 
   String className(int object) =>
       classNameOf(_classRow(object)) ??

@@ -86,7 +86,7 @@ void main() {
     ]) {
       expect(mapLvType(poolOf([scalar(code)]).single).status, LvMapStatus.internal);
     }
-    expect(kUnmappedTypeCodes.keys.every((code) => lvTypeCodeIsAccountedFor(code.code)), isTrue);
+    expect(kUnmappedTypeCodes.keys.every((code) => lvTypeCodeIsAccountedFor(code.value)), isTrue);
   });
 
   test('arrays: exact-width storage per element, flat N-D, builder grows then freezes', () {
@@ -105,7 +105,7 @@ void main() {
     ];
     for (final (element, dims, expected) in rows) {
       final types = poolOf([scalar(element), array(0, dims)]);
-      expect(mapLvType(types[1]).dartType, expected, reason: '${dims}D of 0x${element.code.toRadixString(16)}');
+      expect(mapLvType(types[1]).dartType, expected, reason: '${dims}D of 0x${element.value.toRadixString(16)}');
     }
     final ext = poolOf([scalar(LwTypeCode.ext), array(0, 1)]);
     expect(mapLvType(ext[1]).status, LvMapStatus.unmapped);
@@ -224,10 +224,10 @@ final double volts;
 
   test('typedefs are nominal over a cluster or enum, transparent over a scalar', () {
     final rows = <(List<int>, String, String)>[
-      ([0x40, LwTypeCode.u64.code, 0], 'Tick Count', 'int'),
-      ([0x40, LwTypeCode.string.code, 0xff, 0xff, 0xff, 0xff], 'Device Name', 'String'),
-      ([0x40, LwTypeCode.cluster.code, 0, 0], 'WPI_PWMDeadband.ctl', 'WpiPwmdeadband'),
-      ([0x40, LwTypeCode.enumU16.code, 0, 1, ...pascal('PWM'), 0], 'Motor Type', 'MotorType'),
+      ([0x40, LwTypeCode.u64.value, 0], 'Tick Count', 'int'),
+      ([0x40, LwTypeCode.string.value, 0xff, 0xff, 0xff, 0xff], 'Device Name', 'String'),
+      ([0x40, LwTypeCode.cluster.value, 0, 0], 'WPI_PWMDeadband.ctl', 'WpiPwmdeadband'),
+      ([0x40, LwTypeCode.enumU16.value, 0, 1, ...pascal('PWM'), 0], 'Motor Type', 'MotorType'),
     ];
     for (final (baseBody, name, expected) in rows) {
       final types = poolOf([typeDef(baseBody, name)]);
@@ -241,7 +241,7 @@ final double volts;
     List<LvType> copy(String label, LwTypeCode memberCode, {List<String>? components}) => poolOf([
       scalar(memberCode, name: 'Count'),
       typeDef(
-        [0x40, LwTypeCode.cluster.code, 0, 1, 0, 0],
+        [0x40, LwTypeCode.cluster.value, 0, 1, 0, 0],
         label,
         components: components ?? ['Lib.lvlib', 'Settings.ctl'],
       ),
@@ -399,7 +399,7 @@ final double volts;
         for (var i = 0; i < codes.length; i++) scalar(codes[i], name: const ['status', 'code', 'source'][i]),
         cluster([0, 1, 2], name: 'error out'),
       ]);
-      final wire = lvClusterWireType(signal(LwTypeCode.cluster.code | (3 + dims) << 8), types.last);
+      final wire = lvClusterWireType(signal(LwTypeCode.cluster.value | (3 + dims) << 8), types.last);
       expect(wire.isErrorCluster, expected, reason: '$codes ${dims}D');
     }
   });

@@ -48,7 +48,7 @@ final int _subViLinkKind = fourccOf('IUVI');
 
 List<int> lvSubViLinkRows(RsrcDocument doc) {
   final sections = doc.sections;
-  final tag = _subViLinkTag.code;
+  final tag = _subViLinkTag.value;
   final kind = _subViLinkKind;
   for (var s = 0; s < sections.length; s++) {
     if (sections.tag(s) != tag) continue;

@@ -166,7 +166,7 @@ enum LvNodeClass {
 
   final LvClassNameBasis basis;
 
-  int get code => diagramClass.code;
+  int get code => diagramClass.value;
 
   static LvNodeClass? ofCode(int code) => _byClass[LwDiagramClass.of(code)];
 

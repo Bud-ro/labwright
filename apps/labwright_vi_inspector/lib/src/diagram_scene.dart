@@ -442,8 +442,7 @@ final class _SceneBuilder {
           for (var f = first; f < first + count; f++) frames.object(f) - root,
         ],
         shownDisabled:
-            shown != lwNone &&
-            frames.flags(shown).has(LwFrameFlags.frameDisabled),
+            shown != lwNone && frames.flags(shown).has(LwFrameFlags.disabled),
         shown: shown == lwNone || shown < first || shown >= first + count
             ? null
             : shown - first,
@@ -606,7 +605,7 @@ final class _SceneBuilder {
   }
 
   bool _errorCluster(int row) =>
-      doc.typeViews.flags(row).has(LwTypeViewFlags.typeViewErrorCluster);
+      doc.typeViews.flags(row).has(LwTypeViewFlags.errorCluster);
 
   SceneType? _type(int row, {bool element = true}) {
     if (row == lwNone) return null;

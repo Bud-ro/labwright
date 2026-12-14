@@ -1748,7 +1748,7 @@ class BdDiagramPainter extends CustomPainter {
       return;
     }
     final kind = TypeKind.of(object);
-    final artType = object.typeCode ?? kind.artCode?.code;
+    final artType = object.typeCode ?? kind.artCode?.value;
     if (artType != null &&
         isIndicator != null &&
         box.width == 32 &&

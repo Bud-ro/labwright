@@ -110,6 +110,6 @@ bool _flatNumeric(int? code) => switch (typeFamily(code ?? 0)) {
 List<int>? sceneArrayDims(SceneConstant? constant) =>
     sceneArrayNumbers(constant) != null ||
         (constant?.kind == LwConstantKind.array &&
-            constant?.elementCode == LwTypeCode.string.code)
+            constant?.elementCode == LwTypeCode.string.value)
     ? constant!.dims
     : null;

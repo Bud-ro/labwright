@@ -324,7 +324,8 @@ void main() {
                 b.width != _terminalArtWidth ||
                 b.height != _terminalArtHeight ||
                 (o.indicator == true) != indicator ||
-                (o.typeCode ?? TypeKind.of(o).artCode?.code) != dataType.code) {
+                (o.typeCode ?? TypeKind.of(o).artCode?.value) !=
+                    dataType.value) {
               continue;
             }
             final top = b.top.toInt(), left = b.left.toInt();
@@ -347,7 +348,7 @@ void main() {
             bestDiff,
             0,
             reason:
-                '$name type 0x${dataType.code.toRadixString(16)} terminal art',
+                '$name type 0x${dataType.value.toRadixString(16)} terminal art',
           );
         }
         scene.dispose();

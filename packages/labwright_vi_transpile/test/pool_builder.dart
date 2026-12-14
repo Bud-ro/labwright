@@ -11,7 +11,7 @@ List<int> _descriptor(int code, List<int> body, {String? name}) {
 }
 
 bool _within(LwTypeCode? code, LwTypeCode first, LwTypeCode last) =>
-    code != null && code.code >= first.code && code.code <= last.code;
+    code != null && code.value >= first.value && code.value <= last.value;
 
 List<int> _bodyOf(LwTypeCode? code) => switch (code) {
   _ when _within(code, LwTypeCode.i8, LwTypeCode.complexExt) => const [0],
@@ -23,19 +23,19 @@ List<int> _bodyOf(LwTypeCode? code) => switch (code) {
   _ => const [],
 };
 
-List<int> scalar(LwTypeCode code, {String? name}) => _descriptor(code.code, _bodyOf(code), name: name);
+List<int> scalar(LwTypeCode code, {String? name}) => _descriptor(code.value, _bodyOf(code), name: name);
 
 List<int> measureData(LwMeasureFlavour flavor, {String? name}) =>
-    _descriptor(LwTypeCode.measureData.code, [flavor.code >> 8 & 0xff, flavor.code & 0xff], name: name);
+    _descriptor(LwTypeCode.measureData.value, [flavor.value >> 8 & 0xff, flavor.value & 0xff], name: name);
 
-List<int> function(List<int> parameters) => _descriptor(LwTypeCode.function.code, [
+List<int> function(List<int> parameters) => _descriptor(LwTypeCode.function.value, [
   parameters.length >> 8 & 0xff,
   parameters.length & 0xff,
   for (final p in parameters) ...[p >> 8 & 0xff, p & 0xff],
 ]);
 
 List<int> cluster(List<int> members, {String? name}) => _descriptor(
-  LwTypeCode.cluster.code,
+  LwTypeCode.cluster.value,
   [
     members.length >> 8 & 0xff,
     members.length & 0xff,
@@ -46,10 +46,10 @@ List<int> cluster(List<int> members, {String? name}) => _descriptor(
 
 List<int> enumeration(List<String> items, {LwTypeCode code = LwTypeCode.enumU16, String? name}) {
   final body = [items.length >> 8 & 0xff, items.length & 0xff, for (final item in items) ...pascal(item)];
-  return _descriptor(code.code, [...body, if (body.length.isOdd) 0, 0], name: name);
+  return _descriptor(code.value, [...body, if (body.length.isOdd) 0, 0], name: name);
 }
 
-List<int> array(int elementIndex, int dimCount) => _descriptor(LwTypeCode.array.code, [
+List<int> array(int elementIndex, int dimCount) => _descriptor(LwTypeCode.array.value, [
   dimCount >> 8 & 0xff,
   dimCount & 0xff,
   for (var i = 0; i < dimCount; i++) ...[0xff, 0xff, 0xff, 0xff],
@@ -63,7 +63,7 @@ List<int> typeDef(List<int> baseBody, String name, {List<String>? components}) {
   final base = _descriptor(baseBody[1], baseBody.sublist(2), name: name);
   base[1] += 4;
   final qualified = components ?? [name];
-  return _descriptor(LwTypeCode.typeDef.code, [
+  return _descriptor(LwTypeCode.typeDef.value, [
     0, 0, 0, 0, //
     0, 0, 0, qualified.length,
     for (final component in qualified) ...pascal(component),

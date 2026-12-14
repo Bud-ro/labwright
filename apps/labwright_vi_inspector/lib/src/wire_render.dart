@@ -256,4 +256,4 @@ Color? wireColor(SceneWire wire) {
 }
 
 bool wireCarriesErrorCluster(SceneWire wire) =>
-    wire.netFlags.has(LwNetFlags.netError);
+    wire.netFlags.has(LwNetFlags.error);

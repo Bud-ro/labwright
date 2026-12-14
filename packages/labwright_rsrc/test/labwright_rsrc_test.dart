@@ -177,7 +177,7 @@ void main() {
 
   test('the catalogues are read without a document', () {
     final tags = LwCatalogue.tags;
-    final tag = tags.find(LwTag.lvsr.code)!;
+    final tag = tags.find(LwTag.lvsr.value)!;
     expect('${tags.name(tag)} ${tags.bodyTable(LwTag.lvsr.row)?.name}', 'LVSR saveRecords');
     final rules = LwCatalogue.rules;
     expect('${rules.name(LwRule.rowRange.value)} ${rules.rule(LwRule.rowRange.value).name}', 'row_range rowRange');
@@ -187,37 +187,37 @@ void main() {
 
   test('each identifier names the catalogue row of its key, and a key the catalogue lacks names none', () {
     for (final v in LwTag.values) {
-      expect((LwTag.of(v.code), LwCatalogue.tags.tag(v.row)), (v, v.code));
+      expect((LwTag.of(v.value), LwCatalogue.tags.tag(v.row)), (v, v.value));
     }
     for (final v in LwDiagramClass.values) {
       expect(
-        (LwDiagramClass.of(v.code), LwCatalogue.classes.code(v.row), LwCatalogue.classes.heap(v.row)),
-        (v, v.code, LwHeapKind.diagram),
+        (LwDiagramClass.of(v.value), LwCatalogue.classes.code(v.row), LwCatalogue.classes.heap(v.row)),
+        (v, v.value, LwHeapKind.diagram),
       );
     }
     for (final v in LwPanelClass.values) {
       expect(
-        (LwPanelClass.of(v.code), LwCatalogue.classes.code(v.row), LwCatalogue.classes.heap(v.row)),
-        (v, v.code, LwHeapKind.panel),
+        (LwPanelClass.of(v.value), LwCatalogue.classes.code(v.row), LwCatalogue.classes.heap(v.row)),
+        (v, v.value, LwHeapKind.panel),
       );
     }
     for (final v in LwAttribute.values) {
       expect(
-        (LwAttribute.of(v.space, v.id), LwCatalogue.attributes.id(v.row), LwCatalogue.attributes.space(v.row)),
-        (v, v.id, v.space),
+        (LwAttribute.of(v.space, v.value), LwCatalogue.attributes.id(v.row), LwCatalogue.attributes.space(v.row)),
+        (v, v.value, v.space),
       );
     }
     for (final v in LwTypeCode.values) {
-      expect((LwTypeCode.of(v.code), LwCatalogue.typeCodes.code(v.row)), (v, v.code));
+      expect((LwTypeCode.of(v.value), LwCatalogue.typeCodes.code(v.row)), (v, v.value));
     }
     for (final v in LwRefnumKind.values) {
-      expect((LwRefnumKind.of(v.code), LwCatalogue.refnumKinds.code(v.row)), (v, v.code));
+      expect((LwRefnumKind.of(v.value), LwCatalogue.refnumKinds.code(v.row)), (v, v.value));
     }
     for (final v in LwMeasureFlavour.values) {
-      expect((LwMeasureFlavour.of(v.code), LwCatalogue.measureFlavours.code(v.row)), (v, v.code));
+      expect((LwMeasureFlavour.of(v.value), LwCatalogue.measureFlavours.code(v.row)), (v, v.value));
     }
     for (final v in LwPrimitive.values) {
-      expect((LwPrimitive.of(v.code), LwCatalogue.primitives.id(v.row)), (v, v.code));
+      expect((LwPrimitive.of(v.value), LwCatalogue.primitives.id(v.row)), (v, v.value));
     }
     expect([LwTag.of(fourccOf('XTXT')), LwPrimitive.of(0), LwAttribute.of(LwIdSpace.token, 0)], [null, null, null]);
   });

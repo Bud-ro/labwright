@@ -93,7 +93,7 @@ final class _Enum {
   final bool isFlag;
   bool isOpen = false;
   final List<_Value> values = [];
-  late final List<String> dartNames = _valueNames(values.map((v) => v.name).toList());
+  late final List<String> dartNames = _valueNames(type, values.map((v) => v.name).toList());
   String get dart => _pascal(type);
 }
 
@@ -117,7 +117,11 @@ String _plural(String snake) {
 
 String _escaped(String name) => _reserved.contains(name) || _enumMembers.contains(name) ? '$name\$' : name;
 
-List<String> _valueNames(List<String> names) {
+List<String> _valueNames(String type, List<String> all) {
+  final own = '${type.substring(_lwPrefix.length).replaceFirst(RegExp(r'_flags$'), '')}_';
+  final names = [
+    for (final n in all) n.startsWith(own) && !n.startsWith(RegExp('$own[0-9]')) ? n.substring(own.length) : n,
+  ];
   var prefix = names.first.split('_');
   for (final name in names.skip(1)) {
     final words = name.split('_');
@@ -235,6 +239,7 @@ String _sentence(String text) {
   ];
   final open = byName['lw_field_flags']!.values.firstWhere((v) => v.name == 'field_open').value;
   _sorted = byName['lw_field_flags']!.values.firstWhere((v) => v.name == 'field_sorted').value;
+  _roleUnknown = byName['lw_field_flags']!.values.firstWhere((v) => v.name == 'field_role_unknown').value;
   for (final t in resolved) {
     for (final f in t.fields) {
       if (f.values != null && f.flags & open != 0) byName[f.values]!.isOpen = true;
@@ -292,6 +297,9 @@ String generateTables() {
 
 const _sentinels = 'lw_sentinel';
 var _sorted = 0;
+var _roleUnknown = 0;
+const _lwPrefix = 'lw_';
+const _padding = 'reserved';
 String _find(_Table t, Map<String, _Enum> byType) {
   final parts = t.fields.where((f) => f.isKey).toList()..sort((a, b) => a.keyPart - b.keyPart);
   if (parts.isEmpty) return '';
@@ -507,7 +515,7 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
 
   final methods = StringBuffer();
   final setters = StringBuffer();
-  for (final f in t.fields) {
+  for (final f in t.fields.where((f) => f.flags & _roleUnknown == 0 && !f.name.contains(_padding))) {
     final own = f.values == null ? f.doc : f.doc.replaceFirst(RegExp('^${f.values}(:|\$)'), '').trim();
     methods.write(_docLine([own, _refDoc(f, tables, byType)].where((s) => s.isNotEmpty).join('. '), '  '));
     final e = f.values == null ? null : byType[f.values]!;
@@ -568,19 +576,6 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
         });
         if (f.flags & _sorted != 0) {
           methods.writeln('  ({int first, int count}) rowsBy${f.upper}(int value) => _rowsBy(${f.dart}, value);');
-        }
-        final referred = f.refers < tables.length ? tables[f.refers] : null;
-        final ids = referred == null ? null : _idEnums[referred.base];
-        if (e == null && ids != null && ids.first.heap != null) {
-          final heap = t.fields.firstWhere((h) => h.name == f.selector);
-          final heapEnum = byType[heap.values]!.dart;
-          for (final id in ids) {
-            claim('${id.heap}Class');
-            methods.writeln(
-              '  ${id.dart}? ${id.heap}Class(int i) => '
-              '${heap.dart}(i) == $heapEnum.${id.heap} ? ${id.dart}.of(${f.dart}(i)) : null;',
-            );
-          }
         }
         setters.writeln(
           '  void set${f.upper}(int i, $dartType value) => ${layout.write(f, 'value')};',
@@ -765,8 +760,8 @@ void _writeIdentifierEnum(StringBuffer out, _IdEnum e, Map<String, _Enum> byType
       ..writeln('  ${m.name}($args)${i == e.members.length - 1 ? ';' : ','}');
   }
   out
-    ..writeln(spaced ? '  const ${e.dart}(this.space, this.id);' : '  const ${e.dart}(this.code);')
-    ..writeln(spaced ? '  final $spaceEnum space;\n  final int id;' : '  final int code;')
+    ..writeln(spaced ? '  const ${e.dart}(this.space, this.value);' : '  const ${e.dart}(this.value);')
+    ..writeln(spaced ? '  final $spaceEnum space;\n  final int value;' : '  final int value;')
     ..writeln(
       e.contiguous
           ? '  int get row => index${e.firstRow == 0 ? '' : ' + ${e.firstRow}'};'
