@@ -116,7 +116,7 @@ extern "C" {
  *   record its table reads, or of the part its name begins with (trailer_unknown_4 lies at offset 4
  *   of the trailer): unknown_n bytes whose role is not known, zero_n bytes that are zero in every
  *   record observed, digest_96, flags_12 and length_12 bytes whose kind is known and whose role is
- *   not. LW_FIELD_FLAG_ROLE_UNKNOWN marks exactly the fields whose role is not known: the unknown_
+ *   not; a rectangle whose role is not known is unknown_rect_top and so on (lw_history). LW_FIELD_FLAG_ROLE_UNKNOWN marks exactly the fields whose role is not known: the unknown_
  *   and zero_ fields, and the runs and spans whose comment says so. A field named reserved, or
  *   reserved_1, reserved_2 and on where a row has several, is padding the file does not hold, and is
  *   zero. Undecoded bytes that follow or lie between what a row reads are named rest, but where a row
