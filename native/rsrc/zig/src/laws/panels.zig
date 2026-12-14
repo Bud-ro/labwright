@@ -118,6 +118,59 @@ fn paneSlotLabelsAgree(ctx: *Ctx) void {
     }
 }
 
+const default_data = 0x25a;
+const td_offset = 0x127;
+
+fn storedValue(ctx: *Ctx, r: law.types.Record, buf: *[4]u8) []const u8 {
+    if (r.shape == .bytes) return ctx.bytes(.{ .at = r.value, .len = r.extent });
+    std.mem.writeInt(u32, buf, r.value, .big);
+    return buf[4 - @min(r.extent, 4) ..];
+}
+
+fn slotValue(ctx: *Ctx, entry: u32) ?[]const u8 {
+    for (ctx.rows(.data_slot)) |s| if (s.entry.is(entry)) return ctx.bytes(s.value);
+    return null;
+}
+
+fn sameValue(a: []const u8, b: []const u8) bool {
+    if (std.mem.eql(u8, a, b)) return true;
+    const short = if (a.len < b.len) a else b;
+    const long = if (a.len < b.len) b else a;
+    return long.len <= 4 and std.mem.allEqual(u8, long[0 .. long.len - short.len], 0) and std.mem.eql(u8, long[long.len - short.len ..], short);
+}
+
+fn controlDefaultsOwned(ctx: *Ctx) void {
+    const constants = ctx.rows(.constant);
+    for (ctx.rows(.control), 0..) |k, i| {
+        const v = k.default_value.get(constants) orelse continue;
+        if (v.object != k.object or v.type != k.type) ctx.fail(.control, i, "default value {d} of object {d} and type {d}", .{ k.default_value, v.object, v.type });
+    }
+}
+
+fn controlDefaultsAgree(ctx: *Ctx) void {
+    const maps = ctx.rows(.type_map);
+    if (maps.len != 1) return;
+    const records = ctx.heapRecords();
+    const o = ctx.rows(.object);
+    for (ctx.rows(.control), 0..) |k, i| {
+        var stored: ?law.types.Record = null;
+        var offset: ?u32 = null;
+        var it = law.ownRecords(records, k.object.at(o));
+        while (it.next()) |x| {
+            const r = records[x];
+            if (stored == null and r.id == default_data and (r.shape == .number or r.shape == .bytes)) stored = r;
+            if (offset == null and r.id == td_offset and r.shape == .number) offset = r.value;
+        }
+        const s = stored orelse continue;
+        const n = offset orelse continue;
+        if (n >= maps[0].entries.count) continue;
+        const slot = slotValue(ctx, maps[0].entries.first.index().? + n) orelse continue;
+        var buf: [4]u8 = undefined;
+        const value = storedValue(ctx, s, &buf);
+        if (!sameValue(value, slot)) ctx.fail(.control, i, "defaultData of {d} bytes, its slot of {d}", .{ value.len, slot.len });
+    }
+}
+
 const pane_class = 0x11c;
 const pane_members = 0x14e;
 const pane_origin = 0xd0;
@@ -176,6 +229,8 @@ pub const laws = [_]law.Law{
     .{ .name = "pane_layout_precedes_members", .statement = "the bounds and the origin (attribute 0xd0) of a panel pane come before its member list (0x14e)", .needs = &.{ .object, .record, .heap }, .check = paneLayoutPrecedesMembers },
     .{ .name = "diagram_pane_members_inside", .statement = "nothing under a bounded member of the member list (0x14e) of a diagram pane, decorations (class 0x9) aside, that does not lie inside its pane is drawn", .needs = &.{ .object, .record, .heap, .draw }, .check = diagramPaneMembersInside },
     .{ .name = "controls_on_panels", .statement = "every control and its display are panel objects, and a control and its pane slot name each other", .needs = &.{ .control, .object, .pane_slot }, .check = controlsOnPanels },
+    .{ .name = "control_defaults_owned", .statement = "a control's default value is a constant of the control's data container and type", .needs = &.{ .control, .constant }, .check = controlDefaultsOwned },
+    .{ .name = "control_defaults_agree", .statement = "a control whose data container holds both a defaultData record (0x25a) and a tdOffset (0x127) naming a type-map entry with a data slot holds the same value in both", .needs = &.{ .control, .object, .record, .heap, .type_map, .data_slot }, .check = controlDefaultsAgree },
     .{ .name = "containers_paneless", .statement = "a library container (kind LVAR) has no pane slots", .needs = &.{ .file, .pane_slot }, .check = containersPaneless },
     .{ .name = "controls_displayed", .statement = "every control whose data object has a bounded control or container child has a display", .needs = &.{ .control, .object }, .check = controlsDisplayed },
     .{ .name = "hidden_labels_undrawn", .statement = "no draw row draws a label flagged hidden, and only text labels are", .needs = &.{ .draw, .object, .label }, .check = hiddenLabelsUndrawn },

@@ -109,6 +109,7 @@ pub const attr = struct {
     pub const select_default_case = 0x254;
     pub const const_value = 0x26c;
     pub const td_offset = 0x127;
+    pub const default_data = 0x25a;
     pub const type_desc_index = 0x13a;
     pub const format_style = 0x074;
     pub const array_element_value = 0x019;
@@ -201,6 +202,7 @@ pub const Facts = struct {
     signal_kind: ?u32 = null,
     const_value: u32 = none,
     pre100_td_offset: ?u32 = null,
+    default_data: u32 = none,
     format_style: u32 = 0,
     first_shown: u32 = 0,
     con_num: ?u32 = null,
@@ -527,8 +529,18 @@ fn scanHeap(c: *Ctx, kind: HeapKind, first_record: u32, count: u32, next_object:
                     continue;
                 }
                 if (kind == .panel) {
-                    if (rec.id == attr.con_num and code == panel_class.dco) {
-                        if (f.con_num == null) f.con_num = intValue(c, i);
+                    if (code == panel_class.dco and (rec.id == attr.con_num or rec.id == attr.td_offset or rec.id == attr.default_data)) {
+                        switch (rec.id) {
+                            attr.con_num => if (f.con_num == null) {
+                                f.con_num = intValue(c, i);
+                            },
+                            attr.td_offset => if (f.pre100_td_offset == null and rec.shape == @backingInt(Shape.number)) {
+                                f.pre100_td_offset = rec.value;
+                            },
+                            else => if (f.default_data == none and (rec.shape == @backingInt(Shape.number) or rec.shape == @backingInt(Shape.bytes))) {
+                                f.default_data = i;
+                            },
+                        }
                     } else if ((rec.id == attr.std_num_min or rec.id == attr.std_num_max) and (code == panel_class.numeric or code == panel_class.enum_ring)) {
                         if (rec.shape != @backingInt(Shape.bytes) or rec.extent != f64_bytes) continue;
                         const v: f64 = @bitCast(std.mem.readInt(u64, c.pool[rec.value..][0..f64_bytes], .big));

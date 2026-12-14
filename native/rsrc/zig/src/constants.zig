@@ -38,6 +38,7 @@ pub const path_fixed = 12;
 pub const Out = struct {
     rows: []rows.Constant = &.{},
     constant_of: []u32 = &.{},
+    control_defaults: []u32 = &.{},
     dims: []rows.Word = &.{},
     parts: []rows.Text = &.{},
 
@@ -46,6 +47,7 @@ pub const Out = struct {
         gpa.free(o.dims);
         gpa.free(o.parts);
         gpa.free(o.constant_of);
+        gpa.free(o.control_defaults);
     }
 };
 
@@ -403,6 +405,32 @@ fn pre100DefaultValue(c: *const Ctx, r: u32) ?Span {
     return if (at < slots.len and slots[at].entry == entry) slots[at].value else null;
 }
 
+fn stored(b: *Builder, row: *rows.Constant, rec_row: u32) error{OutOfMemory}!void {
+    const c = b.c;
+    const rec = c.records[rec_row];
+    var f: Flat = .{ .bytes = &.{}, .span = .empty, .scalar = rec.shape == @backingInt(Shape.number) };
+    if (f.scalar) {
+        const form: Form = @bitCast(rec.form);
+        if (rec.extent == 0 or form.flag_set) return;
+        std.mem.writeInt(u32, &f.buf, rec.value, .big);
+        f.bytes = f.buf[4 - rec.extent ..];
+    } else if (rec.shape == @backingInt(Shape.bytes)) {
+        f.span = .{ .at = rec.value, .len = rec.extent };
+        f.bytes = c.pool[rec.value..][0..rec.extent];
+        row.raw = f.span;
+    } else return;
+    if (row.type != none and try b.typed(row, f, row.type)) row.by_type = 1;
+}
+
+fn slotted(b: *Builder, row: *rows.Constant, span: Span) error{OutOfMemory}!void {
+    row.raw = span;
+    if (row.type != none and try b.typed(row, .{ .bytes = b.c.pool[span.at..][0..span.len], .span = span, .scalar = false }, row.type)) row.by_type = 1;
+}
+
+pub fn isControl(c: *const Ctx, r: u32) bool {
+    return !c.isDiagram(r) and c.objects[r].class_code == graph.panel_class.dco;
+}
+
 pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     var b: Builder = .{ .c = c, .pools = .{ .pools = c.doc.get(.type_pool) } };
     defer b.elements.deinit(gpa);
@@ -413,6 +441,8 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     const constant_of = try gpa.alloc(u32, c.objects.len);
     errdefer gpa.free(constant_of);
     @memset(constant_of, none);
+    var defaults: std.ArrayList(u32) = .empty;
+    defer defaults.deinit(gpa);
     for (c.objects, 0..) |obj, ri| {
         const r: u32 = @intCast(ri);
         if (obj.class_code != class.constant or !c.isDiagram(r)) continue;
@@ -422,33 +452,25 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
         row.first_shown = firstShown(c, r);
         constant_of[r] = @intCast(list.items.len);
         const rec_row = c.facts[r].const_value;
-        if (rec_row == none) {
-            if (pre100DefaultValue(c, r)) |span| {
-                row.raw = span;
-                if (obj.type != none and try b.typed(&row, .{ .bytes = c.pool[span.at..][0..span.len], .span = span, .scalar = false }, obj.type)) row.by_type = 1;
-            }
-            try list.append(gpa, row);
-            continue;
-        }
-        const rec = c.records[rec_row];
-        var f: Flat = .{ .bytes = &.{}, .span = .empty, .scalar = rec.shape == @backingInt(Shape.number) };
-        if (f.scalar) {
-            const form: Form = @bitCast(rec.form);
-            if (rec.extent == 0 or form.flag_set) {
-                try list.append(gpa, row);
-                continue;
-            }
-            std.mem.writeInt(u32, &f.buf, rec.value, .big);
-            f.bytes = f.buf[4 - rec.extent ..];
-        } else if (rec.shape == @backingInt(Shape.bytes)) {
-            f.span = .{ .at = rec.value, .len = rec.extent };
-            f.bytes = c.pool[rec.value..][0..rec.extent];
-            row.raw = f.span;
+        if (rec_row != none) {
+            try stored(&b, &row, rec_row);
+        } else if (pre100DefaultValue(c, r)) |span| try slotted(&b, &row, span);
+        try list.append(gpa, row);
+    }
+    for (c.objects, 0..) |obj, ri| {
+        const r: u32 = @intCast(ri);
+        if (!isControl(c, r)) continue;
+        var row = blank(r, obj.type);
+        const rec_row = c.facts[r].default_data;
+        if (rec_row != none) {
+            try stored(&b, &row, rec_row);
+        } else if (pre100DefaultValue(c, r)) |span| {
+            try slotted(&b, &row, span);
         } else {
-            try list.append(gpa, row);
+            try defaults.append(gpa, none);
             continue;
         }
-        if (obj.type != none and try b.typed(&row, f, obj.type)) row.by_type = 1;
+        try defaults.append(gpa, @intCast(list.items.len));
         try list.append(gpa, row);
     }
     var dims: std.ArrayList(rows.Word) = .empty;
@@ -472,7 +494,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
             const first: u32 = @intCast(list.items.len);
             try list.appendSlice(gpa, b.elements.items[row.elements_first..][0..row.elements_count]);
             row.elements_first = first;
-            if (row.kind == @backingInt(Kind.cluster) and row.object != none) memberObjects(c, row.object, list.items[first..]);
+            if (row.kind == @backingInt(Kind.cluster) and row.object != none and c.isDiagram(row.object)) memberObjects(c, row.object, list.items[first..]);
         }
         list.items[i] = row;
     }
@@ -480,7 +502,9 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     errdefer gpa.free(dims_owned);
     const parts_owned = try parts.toOwnedSlice(gpa);
     errdefer gpa.free(parts_owned);
-    return .{ .rows = try list.toOwnedSlice(gpa), .constant_of = constant_of, .dims = dims_owned, .parts = parts_owned };
+    const defaults_owned = try defaults.toOwnedSlice(gpa);
+    errdefer gpa.free(defaults_owned);
+    return .{ .rows = try list.toOwnedSlice(gpa), .constant_of = constant_of, .control_defaults = defaults_owned, .dims = dims_owned, .parts = parts_owned };
 }
 
 const member_list = 0x55;

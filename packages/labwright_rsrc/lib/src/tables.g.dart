@@ -2173,7 +2173,7 @@ mixin _LwDocumentTables {
   /// The selector values of the frames.
   LwCaseRangeRows get caseRanges => _view(LwTable.caseRanges, LwCaseRangeRows.rowSize, LwCaseRangeRows._);
 
-  /// The constants of a diagram, read by their types.
+  /// The constants of the diagrams, read by their types, then the default values of the controls (lw_control.default_value), then the elements and members of both.
   LwConstantRows get constants => _view(LwTable.constants, LwConstantRows.rowSize, LwConstantRows._);
 
   /// The controls and indicators of a panel. A control file (LVCC) mostly has one; its CONP type is the typedef that wraps it, not its type row.
@@ -8987,7 +8987,7 @@ final class LwCaseRangeRows extends LwRows {
   int order(int i) => _u32[i * 8 + 7];
 }
 
-/// The constants of a diagram, read by their types.
+/// The constants of the diagrams, read by their types, then the default values of the controls (lw_control.default_value), then the elements and members of both.
 final class LwConstantRows extends LwRows {
   LwConstantRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -9005,7 +9005,7 @@ final class LwConstantRows extends LwRows {
   @override
   LwTable get tableId => LwTable.constants;
 
-  /// The constant node's object, which has no bounds while exactly one of its children has; for the k-th member of a cluster with an object, the object that the k-th reference of the member list (0x55) of its first cluster display (class 0x53) names; LW_NONE for an element of an array and for a member of a cluster that has no object. Rows of [LwObjectRows].
+  /// The constant node's object, which has no bounds while exactly one of its children has; for the k-th member of a cluster with an object, the object that the k-th reference of the member list (0x55) of its first cluster display (class 0x53) names; for the default value of a control, the control's data container (its lw_control.object); LW_NONE for an element of an array and for a member of a cluster that has no object. Rows of [LwObjectRows].
   int object(int i) => _u32[i * 26];
 
   /// Its type, or LW_NONE. Rows of [LwTypeRows].
@@ -9105,6 +9105,9 @@ final class LwControlRows extends LwRows {
 
   /// Its label: the label of `display` whose partRole is 16, else that of a child of `object`; LW_NONE when none. Rows of [LwLabelRows].
   int label(int i) => _u32[i * 14 + 12];
+
+  /// Its default value: a row of LW_T_CONSTANT whose object is `object`, read by `type`, from its defaultData attribute (0x25a) on `object`, a number or the flattened value; in a file saved before LabVIEW 10.0 without one, from the data slot of the type-map entry its tdOffset attribute (0x127) names, a 0-based place among the entries of the file's one type map. LW_NONE when the file stores none: its value is then the default value of its type. Rows of [LwConstantRows].
+  int defaultValue(int i) => _u32[i * 14 + 13];
 }
 
 /// What a viewer shows, in the order to paint it, for each diagram and each panel.

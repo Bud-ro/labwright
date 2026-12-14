@@ -364,7 +364,7 @@ pub const attribute_entries = [_]pool.Entry(rows.Attribute){
     attribute(.attribute, 0x23a, .unknown, .inferred, "dotNetTypeName"),
     attribute(.attribute, 0x254, .@"enum", .inferred, "selectDefaultCase"),
     attribute(.attribute, 0x255, .@"enum", .inferred, "selectNRightType"),
-    attribute(.attribute, 0x25a, .number, .inferred, "defaultData"),
+    attribute(.attribute, 0x25a, .flattened, .inferred, "defaultData"),
     attribute(.attribute, 0x25c, .number, .inferred, "parForIndexDistribution"),
     attribute(.attribute, 0x25d, .number, .inferred, "stateData"),
     attribute(.attribute, 0x25e, .point, .inferred, "minButSize"),

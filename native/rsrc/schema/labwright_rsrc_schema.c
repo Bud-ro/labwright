@@ -400,7 +400,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_case_range, order, LW_U32, 0, LW_NO_TABLE, "its place in the structure's list of ranges as the file holds it")
 
 #define constant_FIELDS(F, N, R, E, P, X) \
-  P(lw_constant, object, 0, "the constant node's object, which has no bounds while exactly one of its children has; for the k-th member of a cluster with an object, the object that the k-th reference of the member list (0x55) of its first cluster display (class 0x53) names; LW_NONE for an element of an array and for a member of a cluster that has no object") \
+  P(lw_constant, object, 0, "the constant node's object, which has no bounds while exactly one of its children has; for the k-th member of a cluster with an object, the object that the k-th reference of the member list (0x55) of its first cluster display (class 0x53) names; for the default value of a control, the control's data container (its lw_control.object); LW_NONE for an element of an array and for a member of a cluster that has no object") \
   P(lw_constant, type, 0, "its type, or LW_NONE") \
   E(lw_constant, kind, LW_U8, 0, LW_NO_TABLE, "lw_constant_kind") \
   F(lw_constant, by_type, LW_BOOL, 0, LW_NO_TABLE, "1 when read by its type; 0 when it has no type or its value does not read by its type; kind is then LW_CONSTANT_UNDECODED") \
@@ -432,7 +432,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_control, minimum, LW_F64, 0, LW_NO_TABLE, "numeric range") \
   F(lw_control, maximum, LW_F64, 0, LW_NO_TABLE, "numeric range") \
   P(lw_control, label, 0, "its label: the label of `display` whose partRole is 16, else that of a child of `object`; LW_NONE when none") \
-  F(lw_control, reserved2, LW_U32, 0, LW_NO_TABLE, "zero")
+  P(lw_control, default_value, 0, "its default value: a row of LW_T_CONSTANT whose object is `object`, read by `type`, from its defaultData attribute (0x25a) on `object`, a number or the flattened value; in a file saved before LabVIEW 10.0 without one, from the data slot of the type-map entry its tdOffset attribute (0x127) names, a 0-based place among the entries of the file's one type map. LW_NONE when the file stores none: its value is then the default value of its type")
 
 #define draw_FIELDS(F, N, R, E, P, X) \
   P(lw_draw, object, 0, "the object drawn") \
@@ -1717,7 +1717,7 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_STRUCTURE, "structure", structure, lw_structure, LW_DERIVED, "loops, cases, sequences")
     INFO(LW_T_FRAME, "frame", frame, lw_frame, LW_DERIVED, "the frames of the structures")
     INFO(LW_T_CASE_RANGE, "case_range", case_range, lw_case_range, LW_DERIVED, "the selector values of the frames")
-    INFO(LW_T_CONSTANT, "constant", constant, lw_constant, LW_DERIVED, "the constants of a diagram, read by their types")
+    INFO(LW_T_CONSTANT, "constant", constant, lw_constant, LW_DERIVED, "the constants of the diagrams, read by their types, then the default values of the controls (lw_control.default_value), then the elements and members of both")
     INFO(LW_T_CONTROL, "control", control, lw_control, LW_DERIVED, "the controls and indicators of a panel. A control file (LVCC) mostly has one; its CONP type is the typedef that wraps it, not its type row")
     INFO(LW_T_DRAW, "draw", draw, lw_draw, LW_DERIVED, "what a viewer shows, in the order to paint it, for each diagram and each panel")
     INFO(LW_T_DERIVED_WORD, "derived_word", derived_word, lw_word, LW_DERIVED, "lists of numbers owned by rows of derived tables")

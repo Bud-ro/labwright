@@ -151,6 +151,7 @@ pub fn compute(ctx: *const graph.Ctx, reach: Reach) error{OutOfMemory}!Result {
     defer k.deinit();
     var p = try controls.build(ctx);
     defer p.deinit();
+    for (p.rows, k.control_defaults) |*row, v| row.default_value = v;
     var n = try nodes.build(ctx, &x, &s, &k);
     defer n.deinit();
     var texts: std.ArrayList(rows.Text) = .empty;

@@ -401,7 +401,7 @@ typedef enum lw_table : uint16_t {
   LW_T_STRUCTURE,     /* lw_structure     loops, cases, sequences */
   LW_T_FRAME,         /* lw_frame         the frames of the structures */
   LW_T_CASE_RANGE,    /* lw_case_range    the selector values of the frames */
-  LW_T_CONSTANT,      /* lw_constant      the constants of a diagram, read by their types */
+  LW_T_CONSTANT,      /* lw_constant      the constants of the diagrams, then the default values of the controls, then their elements and members */
   LW_T_CONTROL,       /* lw_control       the controls and indicators of a panel */
   LW_T_DRAW,          /* lw_draw          what a viewer shows, back to front */
   LW_T_DERIVED_WORD,  /* lw_word          lists of numbers owned by rows of derived tables */
@@ -2199,8 +2199,9 @@ typedef struct lw_constant {
   lw_object_row object;     /* the constant node's object, which has no bounds, while exactly one of its children
                                has; for the k-th member of a cluster with an object, the object that the k-th
                                reference of the member list (0x55) of its first cluster display (class 0x53)
-                               names; LW_NONE for an element of an array and for a member of a cluster that has
-                               no object */
+                               names; for the default value of a control, the control's data container (its
+                               lw_control.object); LW_NONE for an element of an array and for a member of a
+                               cluster that has no object */
   lw_type_row type;         /* LW_NONE when it has none */
   lw_constant_kind kind;
   uint8_t by_type;          /* 1 when read by its type; 0 when it has no type or its value does not read by its
@@ -2257,7 +2258,12 @@ typedef struct lw_control {
   lw_label_row label;       /* the label of `display` whose partRole attribute is 16, else that
                                of a child of `object`; LW_NONE when none. Its text is that of its object:
                                lw_object.label, else lw_object.short_text */
-  uint32_t reserved2;
+  lw_constant_row default_value; /* its default value: a row of LW_T_CONSTANT whose object
+                               is `object`, read by `type`, from its defaultData attribute (0x25a) on `object`, a
+                               number or the flattened value; in a file saved before LabVIEW 10.0 without one, from
+                               the data slot of the type-map entry its tdOffset attribute (0x127) names, a 0-based
+                               place among the entries of the file's one type map. LW_NONE when the file stores
+                               none: its value is then the default value of its type */
 } lw_control;
 
 typedef enum lw_draw_flags : uint32_t {
