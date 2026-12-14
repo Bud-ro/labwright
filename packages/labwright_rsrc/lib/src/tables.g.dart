@@ -246,7 +246,8 @@ enum LwFieldType {
 extension type const LwFieldFlags(int bits) {
   /// An integer field that holds all ones (LW_NONE, LW_NO_TABLE, LW_NO_FIELD) when it has no value.
   ///
-  /// An LW_ROW field does not carry the flag: one holds LW_NONE where it names no row, as its doc says.
+  /// An LW_FIELD_TYPE_ROW field does not carry the flag: one holds LW_NONE where it names no row, as its
+  /// doc says.
   static const nullable = LwFieldFlags(1);
 
   /// The enumeration in lw_field.values names some of the values the field holds.
@@ -310,34 +311,34 @@ enum LwRecordShape {
   static LwRecordShape? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
-/// The values of `lw_record_form`.
-extension type const LwRecordForm(int bits) {
+/// The values of `lw_record_flags`.
+extension type const LwRecordFlags(int bits) {
   /// A length is written in the next wider of its three forms than it needs.
-  static const longLength = LwRecordForm(1);
+  static const longLength = LwRecordFlags(1);
 
   /// The oid of an object or reference fits two bytes and is written in six.
-  static const wideOid = LwRecordForm(2);
+  static const wideOid = LwRecordFlags(2);
 
   /// The scope this record opens is never closed.
-  static const unclosed = LwRecordForm(4);
+  static const unclosed = LwRecordFlags(4);
 
-  /// LW_RECORD_BYTES whose id is an opcode, not an attribute id.
-  static const opcode = LwRecordForm(8);
+  /// LW_RECORD_SHAPE_BYTES whose id is an opcode, not an attribute id.
+  static const opcode = LwRecordFlags(8);
 
-  /// LW_RECORD_NUMBER of no bytes that stands for 1, not 0.
-  static const flagSet = LwRecordForm(16);
+  /// LW_RECORD_SHAPE_NUMBER of no bytes that stands for 1, not 0.
+  static const one = LwRecordFlags(16);
 
-  /// LW_RECORD_LIST whose items share one tag byte.
-  static const shortList = LwRecordForm(32);
+  /// LW_RECORD_SHAPE_LIST whose items share one tag byte.
+  static const shortList = LwRecordFlags(32);
 
   /// An object or reference of lw_c_heap whose tag 0xfd has no oid after it; value: 0.
-  static const bareOid = LwRecordForm(64);
+  static const bareOid = LwRecordFlags(64);
 
   /// An object or reference of lw_c_heap with the tag 0xf8 in place of 0xfd and no oid after it; value:
   /// 0.
-  static const voidOid = LwRecordForm(128);
-  bool has(LwRecordForm flag) => bits & flag.bits != 0;
-  LwRecordForm operator |(LwRecordForm other) => LwRecordForm(bits | other.bits);
+  static const voidOid = LwRecordFlags(128);
+  bool has(LwRecordFlags flag) => bits & flag.bits != 0;
+  LwRecordFlags operator |(LwRecordFlags other) => LwRecordFlags(bits | other.bits);
 }
 
 /// The values of `lw_item_kind`.
@@ -350,7 +351,7 @@ enum LwItemKind {
   /// Written in six.
   wideOid(2),
 
-  /// A number under the item tag 0xfa, whose difference from LW_ITEM_NUMBER is not known.
+  /// A number under the item tag 0xfa, whose difference from LW_ITEM_KIND_NUMBER is not known.
   numberFa(3);
 
   const LwItemKind(this.value);
@@ -498,14 +499,14 @@ enum LwTypeMapForm {
 /// The values of `lw_type_map_flags`.
 extension type const LwTypeMapFlags(int bits) {
   /// The entry's whole value is stored.
-  static const storedValue0 = LwTypeMapFlags(1);
+  static const wholeValue = LwTypeMapFlags(1);
 
   /// A cluster entry of which one member is stored: member 2 (0-based) before LabVIEW 10.0, member 1 from
   /// 10.0.
-  static const frontPanelOperation = LwTypeMapFlags(4);
+  static const panelOperation = LwTypeMapFlags(4);
 
   /// No value is stored.
-  static const unstored3 = LwTypeMapFlags(8);
+  static const bit3 = LwTypeMapFlags(8);
 
   /// A cluster entry of which members 1 to 3 are stored.
   static const chartHistory = LwTypeMapFlags(16);
@@ -520,14 +521,14 @@ extension type const LwTypeMapFlags(int bits) {
   static const firstMemberSkipped = LwTypeMapFlags(512);
 
   /// No value is stored.
-  static const unstored10 = LwTypeMapFlags(1024);
+  static const bit10 = LwTypeMapFlags(1024);
 
   /// No value is stored; before LabVIEW 10.0, the value of the constant that names the entry is the
   /// default value of its type.
-  static const unstored11 = LwTypeMapFlags(2048);
+  static const bit11 = LwTypeMapFlags(2048);
 
-  /// The entry's whole value is stored, unless it has LW_TYPE_MAP_FLAG_UNSTORED3,
-  /// LW_TYPE_MAP_FLAG_UNSTORED10 or LW_TYPE_MAP_FLAG_UNSTORED11.
+  /// The entry's whole value is stored, unless it has LW_TYPE_MAP_FLAG_BIT3, LW_TYPE_MAP_FLAG_BIT10 or
+  /// LW_TYPE_MAP_FLAG_BIT11.
   static const hasSaveData = LwTypeMapFlags(8192);
   bool has(LwTypeMapFlags flag) => bits & flag.bits != 0;
   LwTypeMapFlags operator |(LwTypeMapFlags other) => LwTypeMapFlags(bits | other.bits);
@@ -692,7 +693,7 @@ enum LwLinkSlot {
   /// The GUID of a VIVI link, as 36 characters.
   guid(32),
 
-  /// The counted bytes of an API cache, held as LW_LINK_SKIP; role not established.
+  /// The counted bytes of an API cache, held as LW_LINK_PART_KIND_SKIP; role not established.
   apiCacheData(33);
 
   const LwLinkSlot(this.value);
@@ -818,212 +819,212 @@ enum LwDigestForm {
   static LwDigestForm? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
-/// The values of `lw_save_status`.
-extension type const LwSaveStatus(int bits) {
-  static const badSignal = LwSaveStatus(1);
-  static const badNode = LwSaveStatus(2);
-  static const badSubViLink = LwSaveStatus(4);
-  static const badSubVi = LwSaveStatus(8);
-  static const notReservable = LwSaveStatus(16);
+/// The values of `lw_vi_status_flags`.
+extension type const LwViStatusFlags(int bits) {
+  static const badSignal = LwViStatusFlags(1);
+  static const badNode = LwViStatusFlags(2);
+  static const badSubViLink = LwViStatusFlags(4);
+  static const badSubVi = LwViStatusFlags(8);
+  static const notReservable = LwViStatusFlags(16);
 
   /// Several instances of the VI may run in parallel.
-  static const reentrant = LwSaveStatus(32);
+  static const reentrant = LwViStatusFlags(32);
 
   /// Close the front panel after the VI runs, if it was closed before the call.
-  static const closeAfterCall = LwSaveStatus(64);
-  static const pooledReentrancy = LwSaveStatus(128);
-  static const loadFrontPanel = LwSaveStatus(256);
+  static const closeAfterCall = LwViStatusFlags(64);
+  static const pooledReentrancy = LwViStatusFlags(128);
+  static const loadPanel = LwViStatusFlags(256);
 
   /// The block diagram is not available; not observed set in any file.
-  static const noBlockDiagram = LwSaveStatus(512);
+  static const noDiagram = LwViStatusFlags(512);
 
   /// Show the front panel when the VI is loaded.
-  static const showFrontPanelOnLoad = LwSaveStatus(1024);
+  static const showPanelOnLoad = LwViStatusFlags(1024);
 
   /// A dynamic-dispatch VI; not observed set in any file.
-  static const dynamicDispatch = LwSaveStatus(2048);
+  static const dynamicDispatch = LwViStatusFlags(2048);
 
   /// Suspend when called.
-  static const breakpointSet = LwSaveStatus(4096);
+  static const breakpointSet = LwViStatusFlags(4096);
 
   /// Set in every file whose BDPW section's first digest is not the MD5 of no bytes, and in some others;
   /// not every file it is set in has an owning library, and what it means is not established.
-  static const libraryProtected = LwSaveStatus(8192);
+  static const libraryProtected = LwViStatusFlags(8192);
 
   /// Run the VI when it opens.
-  static const runOnOpen = LwSaveStatus(16384);
+  static const runOnOpen = LwViStatusFlags(16384);
 
   /// Show the front panel when the VI is called.
-  static const showFrontPanelOnCall = LwSaveStatus(32768);
-  static const badCompile = LwSaveStatus(65536);
+  static const showPanelOnCall = LwViStatusFlags(32768);
+  static const badCompile = LwViStatusFlags(65536);
 
   /// A subroutine-priority VI; priority is then LW_VI_PRIORITY_SUBROUTINE.
-  static const subroutine = LwSaveStatus(131072);
-  static const recordDataSpace = LwSaveStatus(262144);
-  static const compilerBug = LwSaveStatus(524288);
+  static const subroutine = LwViStatusFlags(131072);
+  static const recordDataSpace = LwViStatusFlags(262144);
+  static const compilerBug = LwViStatusFlags(524288);
 
   /// A typedef control.
-  static const typedef = LwSaveStatus(1048576);
+  static const typedef = LwViStatusFlags(1048576);
 
   /// A strict-typedef control.
-  static const strictTypedef = LwSaveStatus(2097152);
-  static const badDataDisplayObject = LwSaveStatus(4194304);
-  static const controlEditChanged = LwSaveStatus(8388608);
-  static const saveParallel = LwSaveStatus(16777216);
+  static const strictTypedef = LwViStatusFlags(2097152);
+  static const badDataDisplayObject = LwViStatusFlags(4194304);
+  static const controlEditChanged = LwViStatusFlags(8388608);
+  static const saveParallel = LwViStatusFlags(16777216);
 
   /// The owning library has a problem that stops the VI running.
-  static const libraryIssuesNoRun = LwSaveStatus(33554432);
-  static const allowAutoPreallocation = LwSaveStatus(67108864);
+  static const libraryIssuesNoRun = LwViStatusFlags(33554432);
+  static const allowAutoPreallocation = LwViStatusFlags(67108864);
 
   /// Saved by an evaluation copy: its pictures carry a watermark.
-  static const evaluation = LwSaveStatus(134217728);
+  static const evaluation = LwViStatusFlags(134217728);
 
   /// Saved by a student copy: its pictures carry a watermark.
-  static const student = LwSaveStatus(268435456);
-  static const hasInsaneItems = LwSaveStatus(536870912);
-  static const propertyTypeIssues = LwSaveStatus(1073741824);
-  static const brokenPolymorphicVi = LwSaveStatus(2147483648);
-  bool has(LwSaveStatus flag) => bits & flag.bits != 0;
-  LwSaveStatus operator |(LwSaveStatus other) => LwSaveStatus(bits | other.bits);
+  static const student = LwViStatusFlags(268435456);
+  static const hasInsaneItems = LwViStatusFlags(536870912);
+  static const propertyTypeIssues = LwViStatusFlags(1073741824);
+  static const brokenPolymorphicVi = LwViStatusFlags(2147483648);
+  bool has(LwViStatusFlags flag) => bits & flag.bits != 0;
+  LwViStatusFlags operator |(LwViStatusFlags other) => LwViStatusFlags(bits | other.bits);
 }
 
-/// The values of `lw_vi_options`.
-extension type const LwViOptions(int bits) {
-  static const taggedAndNotEdited = LwViOptions(1);
-  static const hideInstanceViCaption = LwViOptions(2);
+/// The values of `lw_vi_option_flags`.
+extension type const LwViOptionFlags(int bits) {
+  static const taggedAndNotEdited = LwViOptionFlags(1);
+  static const hideInstanceViCaption = LwViOptionFlags(2);
 
   /// Hidden from the hierarchy window and the unopened-sub-VI lists.
-  static const systemVi = LwViOptions(4);
-  static const visibleVi = LwViOptions(8);
-  static const debugWindowVi = LwViOptions(16);
-  static const templateMask = LwViOptions(32);
+  static const systemVi = LwViOptionFlags(4);
+  static const visibleVi = LwViOptionFlags(8);
+  static const debugWindowVi = LwViOptionFlags(16);
+  static const templateMask = LwViOptionFlags(32);
 
   /// Transactions are disabled: the VI is a template.
-  static const suppressTransaction = LwViOptions(64);
+  static const suppressTransaction = LwViOptionFlags(64);
 
   /// A dynamic-dispatch VI that always calls its parent.
-  static const alwaysCallsParent = LwViOptions(128);
-  static const undoRedoChangedNoTypes = LwViOptions(256);
+  static const alwaysCallsParent = LwViOptionFlags(128);
+  static const undoRedoChangedNoTypes = LwViOptionFlags(256);
 
   /// The diagram is safe to inline.
-  static const inlinableDiagram = LwViOptions(512);
+  static const inlinableDiagram = LwViOptionFlags(512);
 
   /// The compiled code is saved in a separate file.
-  static const sourceOnly = LwViOptions(1024);
+  static const sourceOnly = LwViOptionFlags(1024);
 
   /// Inline into static callers when the diagram allows.
-  static const inlineIfPossible = LwViOptions(2048);
-  static const transactionFailing = LwViOptions(4096);
+  static const inlineIfPossible = LwViOptionFlags(2048);
+  static const transactionFailing = LwViOptionFlags(4096);
 
   /// SSE optimization disabled.
-  static const sseOptimizationOff = LwViOptions(8192);
-  static const studentOnly = LwViOptions(16384);
-  static const evaluationOnly = LwViOptions(32768);
+  static const sseOptimizationOff = LwViOptionFlags(8192);
+  static const studentOnly = LwViOptionFlags(16384);
+  static const evaluationOnly = LwViOptionFlags(32768);
 
   /// A polymorphic VI that adapts to the wired type.
-  static const allowPolymorphicTypeAdapt = LwViOptions(65536);
+  static const allowPolymorphicTypeAdapt = LwViOptionFlags(65536);
 
   /// Inlined into static callers.
-  static const shouldInline = LwViOptions(131072);
-  static const recalculateFrontPanelDataSpace = LwViOptions(262144);
+  static const shouldInline = LwViOptionFlags(131072);
+  static const recalculatePanelDataSpace = LwViOptionFlags(262144);
 
   /// Not set in the corpus, whose polymorphic VIs are of kind LW_VI_KIND_POLYMORPHIC instead.
-  static const polymorphicVi = LwViOptions(524288);
-  static const canPassClassToDll = LwViOptions(1048576);
-  static const undoRedoInProgress = LwViOptions(2097152);
+  static const polymorphicVi = LwViOptionFlags(524288);
+  static const canPassClassToDll = LwViOptionFlags(1048576);
+  static const undoRedoInProgress = LwViOptionFlags(2097152);
 
   /// Draw the instance icon rather than the polymorphic VI's.
-  static const drawInstanceIcon = LwViOptions(4194304);
+  static const drawInstanceIcon = LwViOptionFlags(4194304);
 
   /// Show the polymorphic selector when the VI is dropped on a diagram.
-  static const showPolymorphicSelector = LwViOptions(8388608);
+  static const showPolymorphicSelector = LwViOptionFlags(8388608);
 
   /// Clear charts and other indicators when called.
-  static const clearIndicatorsOnCall = LwViOptions(16777216);
-  static const defaultGrownView = LwViOptions(33554432);
-  static const doNotClone = LwViOptions(67108864);
-  static const privateDataForClass = LwViOptions(134217728);
+  static const clearIndicatorsOnCall = LwViOptionFlags(16777216);
+  static const defaultGrownView = LwViOptionFlags(33554432);
+  static const doNotClone = LwViOptionFlags(67108864);
+  static const privateDataForClass = LwViOptionFlags(134217728);
 
   /// An instance VI of an Express VI.
-  static const instanceVi = LwViOptions(268435456);
+  static const instanceVi = LwViOptionFlags(268435456);
 
   /// Automatic error handling.
-  static const defaultErrorHandling = LwViOptions(536870912);
-  static const remotePanel = LwViOptions(1073741824);
-  static const suppressInstanceHalo = LwViOptions(2147483648);
-  bool has(LwViOptions flag) => bits & flag.bits != 0;
-  LwViOptions operator |(LwViOptions other) => LwViOptions(bits | other.bits);
+  static const defaultErrorHandling = LwViOptionFlags(536870912);
+  static const remotePanel = LwViOptionFlags(1073741824);
+  static const suppressInstanceHalo = LwViOptionFlags(2147483648);
+  bool has(LwViOptionFlags flag) => bits & flag.bits != 0;
+  LwViOptionFlags operator |(LwViOptionFlags other) => LwViOptionFlags(bits | other.bits);
 }
 
-/// The values of `lw_vi_window`.
-extension type const LwViWindow(int bits) {
+/// The values of `lw_vi_window_flags`.
+extension type const LwViWindowFlags(int bits) {
   /// Floating, or hidden when LabVIEW is not the active application; bit 9 repeats it.
-  static const floating = LwViWindow(2);
+  static const floating = LwViWindowFlags(2);
 
   /// The user may close the window.
-  static const canClose = LwViWindow(8);
+  static const canClose = LwViWindowFlags(8);
 
   /// The user may resize the window.
-  static const canResize = LwViWindow(16);
+  static const canResize = LwViWindowFlags(16);
 
   /// The user may minimize the window.
-  static const canMinimize = LwViWindow(32);
+  static const canMinimize = LwViWindowFlags(32);
 
   /// The window runs transparently.
-  static const transparent = LwViWindow(64);
-  static const floating9 = LwViWindow(512);
-  bool has(LwViWindow flag) => bits & flag.bits != 0;
-  LwViWindow operator |(LwViWindow other) => LwViWindow(bits | other.bits);
+  static const transparent = LwViWindowFlags(64);
+  static const bit9 = LwViWindowFlags(512);
+  bool has(LwViWindowFlags flag) => bits & flag.bits != 0;
+  LwViWindowFlags operator |(LwViWindowFlags other) => LwViWindowFlags(bits | other.bits);
 }
 
-/// The values of `lw_vi_buttons`.
-extension type const LwViButtons(int bits) {
-  static const run = LwViButtons(1);
-  static const runContinuously = LwViButtons(32);
-  static const abort = LwViButtons(128);
-  bool has(LwViButtons flag) => bits & flag.bits != 0;
-  LwViButtons operator |(LwViButtons other) => LwViButtons(bits | other.bits);
+/// The values of `lw_vi_hidden_button_flags`.
+extension type const LwViHiddenButtonFlags(int bits) {
+  static const run = LwViHiddenButtonFlags(1);
+  static const runContinuously = LwViHiddenButtonFlags(32);
+  static const abort = LwViHiddenButtonFlags(128);
+  bool has(LwViHiddenButtonFlags flag) => bits & flag.bits != 0;
+  LwViHiddenButtonFlags operator |(LwViHiddenButtonFlags other) => LwViHiddenButtonFlags(bits | other.bits);
 }
 
-/// The values of `lw_vi_panel`.
-extension type const LwViPanel(int bits) {
-  static const verticalScrollBar = LwViPanel(1);
-  static const horizontalScrollBar = LwViPanel(2);
-  static const titleBar = LwViPanel(4);
+/// The values of `lw_vi_panel_flags`.
+extension type const LwViPanelFlags(int bits) {
+  static const verticalScrollBar = LwViPanelFlags(1);
+  static const horizontalScrollBar = LwViPanelFlags(2);
+  static const titleBar = LwViPanelFlags(4);
 
   /// Show the toolbar while the VI runs.
-  static const toolbar = LwViPanel(8);
+  static const toolbar = LwViPanelFlags(8);
 
   /// Show the menu bar while the VI runs.
-  static const menuBar = LwViPanel(16);
+  static const menuBar = LwViPanelFlags(16);
 
   /// Center the window when the VI runs.
-  static const autoCenter = LwViPanel(32);
+  static const autoCenter = LwViPanelFlags(32);
 
   /// Maximize the window when the VI runs.
-  static const sizeToScreen = LwViPanel(64);
+  static const sizeToScreen = LwViPanelFlags(64);
 
   /// No default run-time shortcut menus on front-panel objects.
-  static const noRuntimePopup = LwViPanel(128);
+  static const noRuntimePopup = LwViPanelFlags(128);
 
   /// Highlight the Boolean control whose shortcut key is Enter.
-  static const markReturnButton = LwViPanel(256);
+  static const markReturnButton = LwViPanelFlags(256);
 
   /// Keep the window's proportions across monitor resolutions.
-  static const scaleProportionally = LwViPanel(1024);
-  bool has(LwViPanel flag) => bits & flag.bits != 0;
-  LwViPanel operator |(LwViPanel other) => LwViPanel(bits | other.bits);
+  static const scaleProportionally = LwViPanelFlags(1024);
+  bool has(LwViPanelFlags flag) => bits & flag.bits != 0;
+  LwViPanelFlags operator |(LwViPanelFlags other) => LwViPanelFlags(bits | other.bits);
 }
 
-/// The values of `lw_vi_state`.
-extension type const LwViState(int bits) {
+/// The values of `lw_vi_state_flags`.
+extension type const LwViStateFlags(int bits) {
   /// Breakpoints, probes, highlighting and single-stepping are allowed.
-  static const debugCapable = LwViState(512);
+  static const debugCapable = LwViStateFlags(512);
 
   /// Print the front panel every time the VI completes.
-  static const printAfterExecution = LwViState(32768);
-  bool has(LwViState flag) => bits & flag.bits != 0;
-  LwViState operator |(LwViState other) => LwViState(bits | other.bits);
+  static const printAfterExecution = LwViStateFlags(32768);
+  bool has(LwViStateFlags flag) => bits & flag.bits != 0;
+  LwViStateFlags operator |(LwViStateFlags other) => LwViStateFlags(bits | other.bits);
 }
 
 /// The values of `lw_vi_priority`.
@@ -1034,7 +1035,7 @@ enum LwViPriority {
   high(3),
   timeCritical(4),
 
-  /// Set together with LW_SAVE_SUBROUTINE.
+  /// Set together with LW_VI_STATUS_FLAG_SUBROUTINE.
   subroutine(5);
 
   const LwViPriority(this.value);
@@ -1116,8 +1117,8 @@ enum LwViKind {
   };
 }
 
-/// The values of `lw_vi_system`.
-enum LwViSystem {
+/// The values of `lw_vi_execution_system`.
+enum LwViExecutionSystem {
   sameAsCaller(4294967295),
   userInterface(0),
   standard(1),
@@ -1126,9 +1127,9 @@ enum LwViSystem {
   other1(4),
   other2(5);
 
-  const LwViSystem(this.value);
+  const LwViExecutionSystem(this.value);
   final int value;
-  static LwViSystem? of(int value) => switch (value) {
+  static LwViExecutionSystem? of(int value) => switch (value) {
     4294967295 => sameAsCaller,
     0 => userInterface,
     1 => standard,
@@ -1140,17 +1141,17 @@ enum LwViSystem {
   };
 }
 
-/// The values of `lw_vi_style`.
-enum LwViStyle {
+/// The values of `lw_vi_control_style`.
+enum LwViControlStyle {
   modern(0),
   classic(1),
   system(2),
   silver(3),
   nxg(4);
 
-  const LwViStyle(this.value);
+  const LwViControlStyle(this.value);
   final int value;
-  static LwViStyle? of(int value) => switch (value) {
+  static LwViControlStyle? of(int value) => switch (value) {
     0 => modern,
     1 => classic,
     2 => system,
@@ -1160,8 +1161,8 @@ enum LwViStyle {
   };
 }
 
-/// The values of `lw_save_tail`.
-enum LwSaveTail {
+/// The values of `lw_save_tail_form`.
+enum LwSaveTailForm {
   /// Nothing follows digest96.
   none(0),
 
@@ -1183,9 +1184,9 @@ enum LwSaveTail {
   /// Tail: what follows digest96 takes none of these forms.
   other(6);
 
-  const LwSaveTail(this.value);
+  const LwSaveTailForm(this.value);
   final int value;
-  static LwSaveTail? of(int value) => value >= 0 && value < values.length ? values[value] : null;
+  static LwSaveTailForm? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_type_ref_form`.
@@ -1435,13 +1436,20 @@ extension type const LwObjectFlags(int bits) {
   /// where set, one source and the rest sinks where clear, in 10,598 of 10,618 where set and 5,425 of
   /// 5,516 where clear.
   static const concatenate = LwObjectFlags(65536);
-  static const tunnelCenterDot = LwObjectFlags(3145728);
+
+  /// On a tunnel, together with LW_OBJECT_FLAG_BIT21: it is drawn with a center dot
+  /// (LW_DRAW_FLAG_CENTER_DOT); alone, not established.
+  static const bit20 = LwObjectFlags(1048576);
+
+  /// On a tunnel, together with LW_OBJECT_FLAG_BIT20: it is drawn with a center dot; alone, not
+  /// established.
+  static const bit21 = LwObjectFlags(2097152);
   static const convertLegacy = LwObjectFlags(4194304);
 
   /// A terminal drawn without its glyph.
   static const glyphHidden = LwObjectFlags(8388608);
 
-  /// On a tunnel: it is drawn hollow (LW_DRAW_HOLLOW).
+  /// On a tunnel: it is drawn hollow (LW_DRAW_FLAG_HOLLOW).
   static const tunnelHollow = LwObjectFlags(16777216);
 
   /// The same bit on a case structure: read as the manual's Case Insensitive Match of string selector
@@ -1504,8 +1512,8 @@ enum LwNodeKind {
   /// A local or global variable (class 0x32): one terminal that reads or writes the value of a control.
   ///
   /// What: row of LW_T_LINK, of kind IUVI, of the global VI whose control it is, chosen as for
-  /// LW_NODE_SUB_VI; LW_NONE for one with no link, which is labeled with a VI's name, mostly the file's
-  /// own. Which control it names is not yet decoded.
+  /// LW_NODE_KIND_SUB_VI; LW_NONE for one with no link, which is labeled with a VI's name, mostly the
+  /// file's own. Which control it names is not yet decoded.
   variable(9);
 
   const LwNodeKind(this.value);
@@ -1610,16 +1618,16 @@ extension type const LwNetFlags(int bits) {
   LwNetFlags operator |(LwNetFlags other) => LwNetFlags(bits | other.bits);
 }
 
-/// The values of `lw_wire_known`.
-extension type const LwWireKnown(int bits) {
-  static const type = LwWireKnown(1);
-  static const dimensions = LwWireKnown(2);
+/// The values of `lw_wire_flags`.
+extension type const LwWireFlags(int bits) {
+  static const hasTypeCode = LwWireFlags(1);
+  static const hasDimensions = LwWireFlags(2);
 
   /// Its ends have types that name different classes or different shapes, so `type` is one reading among
   /// several.
-  static const endsDisagree = LwWireKnown(4);
-  bool has(LwWireKnown flag) => bits & flag.bits != 0;
-  LwWireKnown operator |(LwWireKnown other) => LwWireKnown(bits | other.bits);
+  static const endsDisagree = LwWireFlags(4);
+  bool has(LwWireFlags flag) => bits & flag.bits != 0;
+  LwWireFlags operator |(LwWireFlags other) => LwWireFlags(bits | other.bits);
 }
 
 /// The values of `lw_route_fidelity`.
@@ -1673,16 +1681,16 @@ enum LwEndPlacement {
   static LwEndPlacement? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
-/// The values of `lw_wire_end_has`.
-extension type const LwWireEndHas(int bits) {
-  static const anchor = LwWireEndHas(1);
-  static const meets = LwWireEndHas(2);
+/// The values of `lw_wire_end_flags`.
+extension type const LwWireEndFlags(int bits) {
+  static const hasAnchor = LwWireEndFlags(1);
+  static const hasMeets = LwWireEndFlags(2);
 
   /// The face of `anchor` the wire heads for lies behind its last turn: a viewer whose picture of the
   /// thing is smaller than `anchor` drops the last run if its picture's face is behind too.
-  static const behind = LwWireEndHas(4);
-  bool has(LwWireEndHas flag) => bits & flag.bits != 0;
-  LwWireEndHas operator |(LwWireEndHas other) => LwWireEndHas(bits | other.bits);
+  static const behind = LwWireEndFlags(4);
+  bool has(LwWireEndFlags flag) => bits & flag.bits != 0;
+  LwWireEndFlags operator |(LwWireEndFlags other) => LwWireEndFlags(bits | other.bits);
 }
 
 /// The values of `lw_junction`.
@@ -1728,8 +1736,8 @@ extension type const LwFrameFlags(int bits) {
   LwFrameFlags operator |(LwFrameFlags other) => LwFrameFlags(bits | other.bits);
 }
 
-/// The values of `lw_case_text`.
-enum LwCaseText {
+/// The values of `lw_case_text_form`.
+enum LwCaseTextForm {
   /// The selector is a number: low and high.
   number(0),
 
@@ -1740,9 +1748,9 @@ enum LwCaseText {
   /// lw_object.label.
   packedText(2);
 
-  const LwCaseText(this.value);
+  const LwCaseTextForm(this.value);
   final int value;
-  static LwCaseText? of(int value) => value >= 0 && value < values.length ? values[value] : null;
+  static LwCaseTextForm? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_bound`.
@@ -1801,12 +1809,11 @@ enum LwConstantKind {
   /// The default value of its type.
   ///
   /// A constant of a file saved before LabVIEW 10.0 with no constValue attribute (0x26c) whose tdOffset
-  /// attribute (0x127) names a type-map entry with LW_TYPE_MAP_FLAG_UNSTORED11 and no data slot; raw is
-  /// empty.
+  /// attribute (0x127) names a type-map entry with LW_TYPE_MAP_FLAG_BIT11 and no data slot; raw is empty.
   typeDefault(10),
 
-  /// elements_*: two rows of LW_T_CONSTANT of kind LW_CONSTANT_FLOAT and type LW_NONE, the real part,
-  /// then the imaginary part.
+  /// elements_*: two rows of LW_T_CONSTANT of kind LW_CONSTANT_KIND_FLOAT and type LW_NONE, the real
+  /// part, then the imaginary part.
   complex(11);
 
   const LwConstantKind(this.value);
@@ -1814,12 +1821,12 @@ enum LwConstantKind {
   static LwConstantKind? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
-/// The values of `lw_range`.
-extension type const LwRange(int bits) {
-  static const minimum = LwRange(1);
-  static const maximum = LwRange(2);
-  bool has(LwRange flag) => bits & flag.bits != 0;
-  LwRange operator |(LwRange other) => LwRange(bits | other.bits);
+/// The values of `lw_control_flags`.
+extension type const LwControlFlags(int bits) {
+  static const hasMinimum = LwControlFlags(1);
+  static const hasMaximum = LwControlFlags(2);
+  bool has(LwControlFlags flag) => bits & flag.bits != 0;
+  LwControlFlags operator |(LwControlFlags other) => LwControlFlags(bits | other.bits);
 }
 
 /// The values of `lw_draw_flags`.
@@ -1848,8 +1855,8 @@ extension type const LwDrawFlags(int bits) {
   /// inside the shell; which cell it is, is not yet decoded.
   static const shellWrap = LwDrawFlags(64);
 
-  /// A label of a panel, drawn by a row of LW_PART_WHOLE; a diagram label's text is a row of
-  /// LW_PART_TEXT.
+  /// A label of a panel, drawn by a row of LW_DRAW_PART_WHOLE; a diagram label's text is a row of
+  /// LW_DRAW_PART_TEXT.
   static const label = LwDrawFlags(128);
   bool has(LwDrawFlags flag) => bits & flag.bits != 0;
   LwDrawFlags operator |(LwDrawFlags other) => LwDrawFlags(bits | other.bits);
@@ -1878,8 +1885,8 @@ extension type const LwParameterFlags(int bits) {
   /// Recommended.
   static const recommended = LwParameterFlags(2048);
 
-  /// Required; a parameter with neither this nor LW_PARAMETER_RECOMMENDED is observed, and whether it
-  /// reads as optional is not established.
+  /// Required; a parameter with neither this nor LW_PARAMETER_FLAG_RECOMMENDED is observed, and whether
+  /// it reads as optional is not established.
   static const required = LwParameterFlags(4096);
 
   /// Observed only on parameters of a class type; what it stands for is not established.
@@ -2030,19 +2037,19 @@ enum LwStanding {
 
 /// The values of `lw_id_space`.
 enum LwIdSpace {
-  /// LW_RECORD_NUMBER, and LW_RECORD_BYTES without LW_FORM_OPCODE.
+  /// LW_RECORD_SHAPE_NUMBER, and LW_RECORD_SHAPE_BYTES without LW_RECORD_FLAG_OPCODE.
   attribute(0),
 
-  /// LW_RECORD_BYTES with LW_FORM_OPCODE.
+  /// LW_RECORD_SHAPE_BYTES with LW_RECORD_FLAG_OPCODE.
   opcode(1),
 
-  /// LW_RECORD_REFERENCE.
+  /// LW_RECORD_SHAPE_REFERENCE.
   reference(2),
 
-  /// LW_RECORD_LIST.
+  /// LW_RECORD_SHAPE_LIST.
   list(3),
 
-  /// LW_RECORD_TOKEN.
+  /// LW_RECORD_SHAPE_TOKEN.
   token(4);
 
   const LwIdSpace(this.value);
@@ -2299,19 +2306,19 @@ mixin _LwDocumentTables {
   ///
   /// In an lw_heap's body, after its big-endian u32 length, a record begins with a lead byte and an id
   /// byte, and its id is the lead's low two bits (the page) above the id byte. A lead of 0x04 to 0x06 is
-  /// an LW_RECORD_NUMBER of no value bytes. A lead above 0x1f whose low nibble is 4 to 6 is an attribute:
-  /// of high nibble 0xc an LW_RECORD_BYTES, whose third byte is its length, or 0xff and a big-endian u16,
-  /// or 0xfe and a big-endian u32, and then its bytes; of any other an LW_RECORD_NUMBER, followed by its
-  /// value, big-endian, in as many bytes as the high nibble says (2: one, 4: two, 6: three, 8: four; 0
-  /// and 0xe none, 0xe being LW_FORM_FLAG_SET). A lead of 0x10 to 0x13 whose fourth byte is an item tag
-  /// opens a scope: an LW_RECORD_OBJECT when its third byte is 2 and the items are 0xfe and the class
-  /// code (big-endian u16), then 0xfd and the oid; else an LW_RECORD_LIST of as many items as its third
-  /// byte says, big-endian u16 numbers after one 0xfb, or each a tag and a value (0xfd an oid; 0xfe, or
-  /// 0xfa, a big-endian u16). A lead of 0x14 to 0x17 whose third byte is 1 and fourth 0xfd is an
-  /// LW_RECORD_REFERENCE, the oid after it. An oid is a big-endian u16 below 0x8000, else 0x80 0x00 and a
-  /// big-endian u32. A lead of 0x08 to 0x0b closes the open scope of that page and id byte and is no row;
-  /// any other lead up to 0x1f is an LW_RECORD_TOKEN of those two bytes. An lw_c_heap differs where
-  /// lw_record_form says.
+  /// an LW_RECORD_SHAPE_NUMBER of no value bytes. A lead above 0x1f whose low nibble is 4 to 6 is an
+  /// attribute: of high nibble 0xc an LW_RECORD_SHAPE_BYTES, whose third byte is its length, or 0xff and
+  /// a big-endian u16, or 0xfe and a big-endian u32, and then its bytes; of any other an
+  /// LW_RECORD_SHAPE_NUMBER, followed by its value, big-endian, in as many bytes as the high nibble says
+  /// (2: one, 4: two, 6: three, 8: four; 0 and 0xe none, 0xe being LW_RECORD_FLAG_ONE). A lead of 0x10 to
+  /// 0x13 whose fourth byte is an item tag opens a scope: an LW_RECORD_SHAPE_OBJECT when its third byte
+  /// is 2 and the items are 0xfe and the class code (big-endian u16), then 0xfd and the oid; else an
+  /// LW_RECORD_SHAPE_LIST of as many items as its third byte says, big-endian u16 numbers after one 0xfb,
+  /// or each a tag and a value (0xfd an oid; 0xfe, or 0xfa, a big-endian u16). A lead of 0x14 to 0x17
+  /// whose third byte is 1 and fourth 0xfd is an LW_RECORD_SHAPE_REFERENCE, the oid after it. An oid is a
+  /// big-endian u16 below 0x8000, else 0x80 0x00 and a big-endian u32. A lead of 0x08 to 0x0b closes the
+  /// open scope of that page and id byte and is no row; any other lead up to 0x1f is an
+  /// LW_RECORD_SHAPE_TOKEN of those two bytes. An lw_c_heap differs where lw_record_flags says.
   LwRecordRows get records => _table(LwTable.records, LwRecordRows.rowSize, LwRecordRows._);
 
   /// One item of a record that is a list.
@@ -2338,14 +2345,14 @@ mixin _LwDocumentTables {
 
   /// One default value, flattened by its type.
   ///
-  /// A type-map entry has none when it has LW_TYPE_MAP_FLAG_UNSTORED3, LW_TYPE_MAP_FLAG_UNSTORED10 or
-  /// LW_TYPE_MAP_FLAG_UNSTORED11; else, with LW_TYPE_MAP_FLAG_HAS_SAVE_DATA or
-  /// LW_TYPE_MAP_FLAG_STORED_VALUE0, its whole value, read by the entry's type; else, for a cluster
-  /// entry, some of its members end to end: with LW_TYPE_MAP_FLAG_FRONT_PANEL_OPERATION member 2
-  /// (0-based) in a file saved before LabVIEW 10.0 and member 1 from 10.0, with
-  /// LW_TYPE_MAP_FLAG_CHART_HISTORY members 1 to 3. Before 10.0 every control and every diagram constant
-  /// names its entry by its tdOffset attribute (0x127); from 10.0 none does, most entries are blocks of
-  /// the compiled data space, and which control or constant an entry belongs to is not yet decoded.
+  /// A type-map entry has none when it has LW_TYPE_MAP_FLAG_BIT3, LW_TYPE_MAP_FLAG_BIT10 or
+  /// LW_TYPE_MAP_FLAG_BIT11; else, with LW_TYPE_MAP_FLAG_HAS_SAVE_DATA or LW_TYPE_MAP_FLAG_WHOLE_VALUE,
+  /// its whole value, read by the entry's type; else, for a cluster entry, some of its members end to
+  /// end: with LW_TYPE_MAP_FLAG_PANEL_OPERATION member 2 (0-based) in a file saved before LabVIEW 10.0
+  /// and member 1 from 10.0, with LW_TYPE_MAP_FLAG_CHART_HISTORY members 1 to 3. Before 10.0 every
+  /// control and every diagram constant names its entry by its tdOffset attribute (0x127); from 10.0 none
+  /// does, most entries are blocks of the compiled data space, and which control or constant an entry
+  /// belongs to is not yet decoded.
   LwDataSlotRows get dataSlots => _table(LwTable.dataSlots, LwDataSlotRows.rowSize, LwDataSlotRows._);
 
   /// One list of the file's dependencies.
@@ -2367,7 +2374,7 @@ mixin _LwDocumentTables {
   /// A section made of numbers: tables of object ids, small fixed records, counted lists.
   LwNumberBlockRows get numberBlocks => _table(LwTable.numberBlocks, LwNumberBlockRows.rowSize, LwNumberBlockRows._);
 
-  /// One record of a number block of form LW_NUMBERS_RECORDS or LW_NUMBERS_SCOPES.
+  /// One record of a number block of form LW_NUMBER_FORM_RECORDS or LW_NUMBER_FORM_SCOPES.
   LwNumberRecordRows get numberRecords =>
       _table(LwTable.numberRecords, LwNumberRecordRows.rowSize, LwNumberRecordRows._);
 
@@ -2427,16 +2434,16 @@ mixin _LwDocumentTables {
   /// Integers are little-endian in the file but architecture.
   ///
   /// The header is five words, unknown0, architecture, table_at, unknown12 and unknown16, and the
-  /// characters "code". In LW_CODE_IMAGE, image holds what follows. LW_CODE_REGIONS is read for the
-  /// architectures i386 and m386, whose address words are 4 bytes, and wx64, mx64 and AM64, whose address
-  /// words are 8; what follows the header is: unknown24, unknown28, an address word of zero, and the
-  /// offset of the trailer as an address word; fill zero bytes, then the regions back to back up to
+  /// characters "code". In LW_CODE_FORM_IMAGE, image holds what follows. LW_CODE_FORM_REGIONS is read for
+  /// the architectures i386 and m386, whose address words are 4 bytes, and wx64, mx64 and AM64, whose
+  /// address words are 8; what follows the header is: unknown24, unknown28, an address word of zero, and
+  /// the offset of the trailer as an address word; fill zero bytes, then the regions back to back up to
   /// table_at; the fixup table: the word 0xBADEEBAD, the number of imports, the number of regions, two
   /// zero words and each region's offset; each import as its two half-words, a count and that many
   /// fixups; and each region's offset again, a count and that many fixups; the trailer: the characters
   /// "CODE", trailer_unknown4, two address words of zero, the trailer's offset again, a count of texts,
   /// and each text as a word of its length and its bytes, padded with zero bytes to a multiple of four.
-  /// LW_CODE_LISTS is read for the same architectures; what follows the header is: unknown24 and
+  /// LW_CODE_FORM_LISTS is read for the same architectures; what follows the header is: unknown24 and
   /// unknown28 when unknown12 has bit 0x100, an address word of zero, and the offset of the trailer as an
   /// address word; one region, up to table_at; entries: eight bytes an entry, an offset word that lies in
   /// the region and two half-words, up to and including the first entry whose offset word is 1; an
@@ -2445,13 +2452,13 @@ mixin _LwDocumentTables {
   /// address word whose value is an offset into the region; fill zero bytes up to the trailer; the
   /// trailer: the characters "CODE", trailer_unknown4, trailer_fill zero bytes, the trailer's offset
   /// again as an address word, and, when counted is 1, a count of texts and the texts as in
-  /// LW_CODE_REGIONS. Offsets are from the start of the section. The library frames every count, offset
-  /// and word of those layouts; it classes the bytes of the regions as machine code and data for the
-  /// architecture and does not interpret them.
+  /// LW_CODE_FORM_REGIONS. Offsets are from the start of the section. The library frames every count,
+  /// offset and word of those layouts; it classes the bytes of the regions as machine code and data for
+  /// the architecture and does not interpret them.
   LwCodeRows get codes => _table(LwTable.codes, LwCodeRows.rowSize, LwCodeRows._);
 
-  /// One region of a code section of form LW_CODE_REGIONS, or the one region of a code section of form
-  /// LW_CODE_LISTS, which lists no fixups.
+  /// One region of a code section of form LW_CODE_FORM_REGIONS, or the one region of a code section of
+  /// form LW_CODE_FORM_LISTS, which lists no fixups.
   LwCodeRegionRows get codeRegions => _table(LwTable.codeRegions, LwCodeRegionRows.rowSize, LwCodeRegionRows._);
 
   /// One import of a code section's fixup table: two half-words that are framed but whose roles are not
@@ -2490,10 +2497,10 @@ mixin _LwDocumentTables {
   /// One layer of an icon edit.
   ///
   /// Its data is unknown0 and unknown4 as i32, its picture, u32-counted, its name, u32-counted,
-  /// unknown_end0, unknown_end1 and unknown_end2 as u16. A picture of form LW_ICON_PICTURE_PIXMAP or
-  /// LW_ICON_PICTURE_MASKED is one drawing instruction: the u16 opcode, the u32 length of what follows,
-  /// the u32 length of the pixels, top, left, bottom and right as i16, depth as u16, unknown20 and
-  /// unknown24 as u32, unknown28 as u16, the pixels and, for 0x28, the mask.
+  /// unknown_end0, unknown_end1 and unknown_end2 as u16. A picture of form LW_ICON_PICTURE_FORM_PIXMAP or
+  /// LW_ICON_PICTURE_FORM_MASKED is one drawing instruction: the u16 opcode, the u32 length of what
+  /// follows, the u32 length of the pixels, top, left, bottom and right as i16, depth as u16, unknown20
+  /// and unknown24 as u32, unknown28 as u16, the pixels and, for 0x28, the mask.
   LwIconLayerRows get iconLayers => _table(LwTable.iconLayers, LwIconLayerRows.rowSize, LwIconLayerRows._);
 
   /// Print settings.
@@ -2538,7 +2545,7 @@ mixin _LwDocumentTables {
   /// in bytes.
   ///
   /// The stream is read by the rules of lw_heap's records, except that an object or reference holds no
-  /// oid (LW_FORM_BARE_OID, LW_FORM_VOID_OID).
+  /// oid (LW_RECORD_FLAG_BARE_OID, LW_RECORD_FLAG_VOID_OID).
   LwCHeapRows get cHeaps => _table(LwTable.cHeaps, LwCHeapRows.rowSize, LwCHeapRows._);
 
   /// A library's directory, an ADir section: big-endian u32 words, the second the characters adir, then a
@@ -2554,7 +2561,7 @@ mixin _LwDocumentTables {
   ///
   /// A heap of LW_T_C_HEAP (BDHc, FPHc) is framed into records and a BDHP or FPHP heap is held opaque,
   /// but no object, node, wire or control is derived from either: each such section has a fault of reason
-  /// LW_FAULT_OLDER_FORM_NOT_DERIVED.
+  /// LW_FAULT_REASON_OLDER_FORM_NOT_DERIVED.
   LwFaultRows get faults => _table(LwTable.faults, LwFaultRows.rowSize, LwFaultRows._);
 
   /// One object of a diagram or panel: a node, a wire, a terminal, a control, a label.
@@ -2568,8 +2575,8 @@ mixin _LwDocumentTables {
   /// One reference from one object to another.
   LwReferenceRows get references => _table(LwTable.references, LwReferenceRows.rowSize, LwReferenceRows._);
 
-  /// Where one stored row lies in the file lw_emit writes in the LW_EMIT_INFLATED form, and where single
-  /// fields of it lie.
+  /// Where one stored row lies in the file lw_emit writes in the LW_EMIT_FORM_INFLATED form, and where
+  /// single fields of it lie.
   ///
   /// Rows are in file order, a row before its fields. Every stored row of the document has at least one
   /// extent of its own (field LW_NO_FIELD), which covers all that is written for it, the length words and
@@ -2577,20 +2584,20 @@ mixin _LwDocumentTables {
   /// bytes, has an extent of length 0.
   ///
   /// A field extent covers the field's own bytes and nothing else: a text without the length before it,
-  /// the bytes of an LW_RECORD_BYTES record (its `value` field) without the record's head, which
+  /// the bytes of an LW_RECORD_SHAPE_BYTES record (its `value` field) without the record's head, which
   /// lw_coverage counts undecoded when the record's id has no row of LW_T_ATTRIBUTE or one of value kind
-  /// LW_VALUE_UNKNOWN or LW_VALUE_NUMBER, or for a defaultData record (0x25a) as lw_coverage.undecoded
-  /// says. A field that has no bytes of its own, or none at all, has no extent. Two fields with bytes
-  /// have none either: lw_font.name, whose bytes follow the font entries of their table, outside the
-  /// font's row extent, and the value of an LW_RECORD_NUMBER record, which is the last `extent` bytes of
-  /// the record's row extent, big-endian. A field extent lies inside its row's extent, but for the fields
-  /// of LW_T_SECTION, which lie in the info area: its tag in the entry of its block, which the block's
-  /// sections share, its id in its descriptor and its name in the name table. Only the tables whose
-  /// lw_table_info.placed_fields is 1 have field extents, and not for every field; in a table whose
-  /// placed_fields is 0, a row's extent is where its fields lie, together. Extents of the same range are
-  /// in the order of how deep their table lies under the tables that hold its rows through rows fields,
-  /// the shallowest first, so that a row comes before the rows it holds; then of their tables, then of
-  /// their rows.
+  /// LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER, or for a defaultData record (0x25a) as
+  /// lw_coverage.undecoded says. A field that has no bytes of its own, or none at all, has no extent. Two
+  /// fields with bytes have none either: lw_font.name, whose bytes follow the font entries of their
+  /// table, outside the font's row extent, and the value of an LW_RECORD_SHAPE_NUMBER record, which is
+  /// the last `extent` bytes of the record's row extent, big-endian. A field extent lies inside its row's
+  /// extent, but for the fields of LW_T_SECTION, which lie in the info area: its tag in the entry of its
+  /// block, which the block's sections share, its id in its descriptor and its name in the name table.
+  /// Only the tables whose lw_table_info.placed_fields is 1 have field extents, and not for every field;
+  /// in a table whose placed_fields is 0, a row's extent is where its fields lie, together. Extents of
+  /// the same range are in the order of how deep their table lies under the tables that hold its rows
+  /// through rows fields, the shallowest first, so that a row comes before the rows it holds; then of
+  /// their tables, then of their rows.
   ///
   /// The container's own framing has no extent of its own: the extent of an LW_T_SECTION row covers its
   /// length word and its body; the padding after a section, the info area, block list, descriptors and
@@ -2607,10 +2614,10 @@ mixin _LwDocumentTables {
   /// offset of the image that is a multiple of 4; the info area starts where the last section's padding
   /// ends. When lw_section.compressed is 0 the stored bytes are the body. When it is 1 they are a
   /// big-endian u32, the length of the body inflated, then a zlib stream (RFC 1950) that inflates to the
-  /// body; that word, the stream and the padding after them are not in the LW_EMIT_INFLATED form. Byte k
-  /// of a section's body is byte `at` + 4 + k of the emission, `at` that of the section's row extent; a
-  /// byte of a compressed section has no stored position of its own. Which of the two a section is,
-  /// lw_section.compressed says: the stored bytes are not to be sniffed. A document lw_open gives was
+  /// body; that word, the stream and the padding after them are not in the LW_EMIT_FORM_INFLATED form.
+  /// Byte k of a section's body is byte `at` + 4 + k of the emission, `at` that of the section's row
+  /// extent; a byte of a compressed section has no stored position of its own. Which of the two a section
+  /// is, lw_section.compressed says: the stored bytes are not to be sniffed. A document lw_open gives was
   /// parsed from its section's inflated body.
   LwExtentRows get extents => _table(LwTable.extents, LwExtentRows.rowSize, LwExtentRows._);
 
@@ -2655,8 +2662,8 @@ mixin _LwDocumentTables {
   /// The members of a cluster and the elements of an array have none; read their lw_object.type and
   /// carries, the lw_label rows they own and their rows of LW_T_OBJECT_TEXT. A control file (LVCC) is
   /// observed to have at most one. Its connector (lw_summary.connector) is observed to be a typedef whose
-  /// base is the control's type where its save record has LW_SAVE_TYPEDEF, and the control's own type row
-  /// where it has neither LW_SAVE_TYPEDEF nor LW_SAVE_STRICT_TYPEDEF.
+  /// base is the control's type where its save record has LW_VI_STATUS_FLAG_TYPEDEF, and the control's
+  /// own type row where it has neither LW_VI_STATUS_FLAG_TYPEDEF nor LW_VI_STATUS_FLAG_STRICT_TYPEDEF.
   LwControlRows get controls => _table(LwTable.controls, LwControlRows.rowSize, LwControlRows._);
 
   /// What a viewer shows, in the order to paint it, for each diagram and each panel.
@@ -3225,7 +3232,7 @@ enum LwTag {
   vimv(0x56494d56),
 
   /// The instance VIs of Express VIs, each a whole RSRC file; the section of the lowest id is a text
-  /// block of slots (LW_TEXT_SLOTS).
+  /// block of slots (LW_TEXT_FORM_SLOTS).
   vins(0x56494e53),
 
   /// VI tag store.
@@ -6563,19 +6570,19 @@ final class LwHeapBuilder extends LwHeapRows {
 ///
 /// In an lw_heap's body, after its big-endian u32 length, a record begins with a lead byte and an id
 /// byte, and its id is the lead's low two bits (the page) above the id byte. A lead of 0x04 to 0x06 is
-/// an LW_RECORD_NUMBER of no value bytes. A lead above 0x1f whose low nibble is 4 to 6 is an attribute:
-/// of high nibble 0xc an LW_RECORD_BYTES, whose third byte is its length, or 0xff and a big-endian u16,
-/// or 0xfe and a big-endian u32, and then its bytes; of any other an LW_RECORD_NUMBER, followed by its
-/// value, big-endian, in as many bytes as the high nibble says (2: one, 4: two, 6: three, 8: four; 0
-/// and 0xe none, 0xe being LW_FORM_FLAG_SET). A lead of 0x10 to 0x13 whose fourth byte is an item tag
-/// opens a scope: an LW_RECORD_OBJECT when its third byte is 2 and the items are 0xfe and the class
-/// code (big-endian u16), then 0xfd and the oid; else an LW_RECORD_LIST of as many items as its third
-/// byte says, big-endian u16 numbers after one 0xfb, or each a tag and a value (0xfd an oid; 0xfe, or
-/// 0xfa, a big-endian u16). A lead of 0x14 to 0x17 whose third byte is 1 and fourth 0xfd is an
-/// LW_RECORD_REFERENCE, the oid after it. An oid is a big-endian u16 below 0x8000, else 0x80 0x00 and a
-/// big-endian u32. A lead of 0x08 to 0x0b closes the open scope of that page and id byte and is no row;
-/// any other lead up to 0x1f is an LW_RECORD_TOKEN of those two bytes. An lw_c_heap differs where
-/// lw_record_form says.
+/// an LW_RECORD_SHAPE_NUMBER of no value bytes. A lead above 0x1f whose low nibble is 4 to 6 is an
+/// attribute: of high nibble 0xc an LW_RECORD_SHAPE_BYTES, whose third byte is its length, or 0xff and
+/// a big-endian u16, or 0xfe and a big-endian u32, and then its bytes; of any other an
+/// LW_RECORD_SHAPE_NUMBER, followed by its value, big-endian, in as many bytes as the high nibble says
+/// (2: one, 4: two, 6: three, 8: four; 0 and 0xe none, 0xe being LW_RECORD_FLAG_ONE). A lead of 0x10 to
+/// 0x13 whose fourth byte is an item tag opens a scope: an LW_RECORD_SHAPE_OBJECT when its third byte
+/// is 2 and the items are 0xfe and the class code (big-endian u16), then 0xfd and the oid; else an
+/// LW_RECORD_SHAPE_LIST of as many items as its third byte says, big-endian u16 numbers after one 0xfb,
+/// or each a tag and a value (0xfd an oid; 0xfe, or 0xfa, a big-endian u16). A lead of 0x14 to 0x17
+/// whose third byte is 1 and fourth 0xfd is an LW_RECORD_SHAPE_REFERENCE, the oid after it. An oid is a
+/// big-endian u16 below 0x8000, else 0x80 0x00 and a big-endian u32. A lead of 0x08 to 0x0b closes the
+/// open scope of that page and id byte and is no row; any other lead up to 0x1f is an
+/// LW_RECORD_SHAPE_TOKEN of those two bytes. An lw_c_heap differs where lw_record_flags says.
 final class LwRecordRows extends LwRows {
   LwRecordRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -6595,20 +6602,20 @@ final class LwRecordRows extends LwRows {
   /// Which attribute, reference, list or object slot this is: a 10-bit id, its page in bits 8 and 9.
   ///
   /// Its row of LW_T_ATTRIBUTE, if any, has the key (space << 16) | id, the space being the lw_id_space
-  /// of its shape and form; an LW_RECORD_OBJECT's id is in none of them.
+  /// of its shape and form; an LW_RECORD_SHAPE_OBJECT's id is in none of them.
   int id(int i) => _u16[i * 8 + 2];
 
   /// Values: [LwRecordShape].
   LwRecordShape shape(int i) => LwRecordShape.values[_u8[i * 16 + 6]];
 
-  /// Values: [LwRecordForm].
-  LwRecordForm form(int i) => LwRecordForm(_u8[i * 16 + 7]);
+  /// Values: [LwRecordFlags].
+  LwRecordFlags form(int i) => LwRecordFlags(_u8[i * 16 + 7]);
 
   /// By shape.
   ///
-  /// The bytes of an LW_RECORD_BYTES record are undecoded when its id has no row of LW_T_ATTRIBUTE or one
-  /// of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER, and those of a defaultData record (0x25a) as
-  /// lw_coverage.undecoded says.
+  /// The bytes of an LW_RECORD_SHAPE_BYTES record are undecoded when its id has no row of LW_T_ATTRIBUTE
+  /// or one of value kind LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER, and those of a defaultData
+  /// record (0x25a) as lw_coverage.undecoded says.
   int value(int i) => _u32[i * 4 + 2];
 
   /// By shape.
@@ -7017,14 +7024,14 @@ final class LwDataSpaceBuilder extends LwDataSpaceRows {
 
 /// One default value, flattened by its type.
 ///
-/// A type-map entry has none when it has LW_TYPE_MAP_FLAG_UNSTORED3, LW_TYPE_MAP_FLAG_UNSTORED10 or
-/// LW_TYPE_MAP_FLAG_UNSTORED11; else, with LW_TYPE_MAP_FLAG_HAS_SAVE_DATA or
-/// LW_TYPE_MAP_FLAG_STORED_VALUE0, its whole value, read by the entry's type; else, for a cluster
-/// entry, some of its members end to end: with LW_TYPE_MAP_FLAG_FRONT_PANEL_OPERATION member 2
-/// (0-based) in a file saved before LabVIEW 10.0 and member 1 from 10.0, with
-/// LW_TYPE_MAP_FLAG_CHART_HISTORY members 1 to 3. Before 10.0 every control and every diagram constant
-/// names its entry by its tdOffset attribute (0x127); from 10.0 none does, most entries are blocks of
-/// the compiled data space, and which control or constant an entry belongs to is not yet decoded.
+/// A type-map entry has none when it has LW_TYPE_MAP_FLAG_BIT3, LW_TYPE_MAP_FLAG_BIT10 or
+/// LW_TYPE_MAP_FLAG_BIT11; else, with LW_TYPE_MAP_FLAG_HAS_SAVE_DATA or LW_TYPE_MAP_FLAG_WHOLE_VALUE,
+/// its whole value, read by the entry's type; else, for a cluster entry, some of its members end to
+/// end: with LW_TYPE_MAP_FLAG_PANEL_OPERATION member 2 (0-based) in a file saved before LabVIEW 10.0
+/// and member 1 from 10.0, with LW_TYPE_MAP_FLAG_CHART_HISTORY members 1 to 3. Before 10.0 every
+/// control and every diagram constant names its entry by its tdOffset attribute (0x127); from 10.0 none
+/// does, most entries are blocks of the compiled data space, and which control or constant an entry
+/// belongs to is not yet decoded.
 final class LwDataSlotRows extends LwRows {
   LwDataSlotRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -7376,7 +7383,7 @@ final class LwNumberBlockBuilder extends LwNumberBlockRows {
   }
 }
 
-/// One record of a number block of form LW_NUMBERS_RECORDS or LW_NUMBERS_SCOPES.
+/// One record of a number block of form LW_NUMBER_FORM_RECORDS or LW_NUMBER_FORM_SCOPES.
 final class LwNumberRecordRows extends LwRows {
   LwNumberRecordRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -7392,13 +7399,13 @@ final class LwNumberRecordRows extends LwRows {
 
   /// The first word.
   ///
-  /// LW_NUMBERS_RECORDS: never less than the previous record's. LW_NUMBERS_SCOPES: the word after the
-  /// lead, zero after LW_SCOPE_CLOSE.
+  /// LW_NUMBER_FORM_RECORDS: never less than the previous record's. LW_NUMBER_FORM_SCOPES: the word after
+  /// the lead, zero after LW_NUMBER_SCOPE_CLOSE.
   int word(int i) => _u32[i * 3];
 
-  /// LW_NUMBERS_SCOPES: the lead.
+  /// LW_NUMBER_FORM_SCOPES: the lead.
   ///
-  /// LW_NUMBERS_RECORDS: LW_SCOPE_NONE. Values: [LwNumberScope].
+  /// LW_NUMBER_FORM_RECORDS: LW_NUMBER_SCOPE_NONE. Values: [LwNumberScope].
   LwNumberScope scope(int i) => LwNumberScope.values[_u8[i * 12 + 9]];
 }
 
@@ -7438,7 +7445,7 @@ final class LwDigestRows extends LwRows {
   /// Values: [LwDigestForm].
   LwDigestForm form(int i) => LwDigestForm.values[_u32[i * 11 + 1]];
 
-  /// LW_DIGEST_VERSIONED: the version word.
+  /// LW_DIGEST_FORM_VERSIONED: the version word.
   int version(int i) => _u32[i * 11 + 2];
 
   /// The first 16-byte digest, whose input is not known.
@@ -7577,24 +7584,24 @@ final class LwSaveRecordRows extends LwRows {
   /// names holds.
   int version(int i) => _u32[i * 34 + 1];
 
-  /// Values: [LwSaveStatus].
-  LwSaveStatus statusFlags(int i) => LwSaveStatus(_u32[i * 34 + 2]);
+  /// Values: [LwViStatusFlags].
+  LwViStatusFlags statusFlags(int i) => LwViStatusFlags(_u32[i * 34 + 2]);
 
-  /// Values: [LwViOptions].
-  LwViOptions optionFlags(int i) => LwViOptions(_u32[i * 34 + 3]);
+  /// Values: [LwViOptionFlags].
+  LwViOptionFlags optionFlags(int i) => LwViOptionFlags(_u32[i * 34 + 3]);
 
   /// Further option bits.
   int flags12(int i) => _u32[i * 34 + 4];
 
   /// With bits whose meaning is not known.
   ///
-  /// Values: [LwViState].
-  LwViState stateFlags(int i) => LwViState(_u32[i * 34 + 5]);
+  /// Values: [LwViStateFlags].
+  LwViStateFlags stateFlags(int i) => LwViStateFlags(_u32[i * 34 + 5]);
 
   /// The execution system.
   ///
-  /// Values: [LwViSystem].
-  LwViSystem? executionSystem(int i) => LwViSystem.of(_i32[i * 34 + 7] & 0xffffffff);
+  /// Values: [LwViExecutionSystem].
+  LwViExecutionSystem? executionSystem(int i) => LwViExecutionSystem.of(_i32[i * 34 + 7] & 0xffffffff);
 
   /// The front panel's grid size.
   int frontPanelGrid(int i) => _u32[i * 34 + 8];
@@ -7604,18 +7611,18 @@ final class LwSaveRecordRows extends LwRows {
 
   /// With bits whose meaning is not known.
   ///
-  /// Values: [LwViWindow].
-  LwViWindow windowFlags(int i) => LwViWindow(_u16[i * 68 + 21]);
+  /// Values: [LwViWindowFlags].
+  LwViWindowFlags windowFlags(int i) => LwViWindowFlags(_u16[i * 68 + 21]);
 
   /// The toolbar buttons hidden, and bits whose meaning is not known.
   ///
-  /// Values: [LwViButtons].
-  LwViButtons hiddenButtons(int i) => LwViButtons(_u16[i * 68 + 22]);
+  /// Values: [LwViHiddenButtonFlags].
+  LwViHiddenButtonFlags hiddenButtons(int i) => LwViHiddenButtonFlags(_u16[i * 68 + 22]);
 
   /// With bits whose meaning is not known.
   ///
-  /// Values: [LwViPanel].
-  LwViPanel frontPanelFlags(int i) => LwViPanel(_u16[i * 68 + 23]);
+  /// Values: [LwViPanelFlags].
+  LwViPanelFlags frontPanelFlags(int i) => LwViPanelFlags(_u16[i * 68 + 23]);
 
   /// The execution priority.
   ///
@@ -7632,22 +7639,22 @@ final class LwSaveRecordRows extends LwRows {
 
   /// The style of new controls.
   ///
-  /// Values: [LwViStyle].
-  LwViStyle? controlStyle(int i) => LwViStyle.of(_u16[i * 68 + 27]);
+  /// Values: [LwViControlStyle].
+  LwViControlStyle? controlStyle(int i) => LwViControlStyle.of(_u16[i * 68 + 27]);
 
   /// The 16-byte digest at offset 96, whose input is not known; empty when the record ends there.
   LwSpan digest96(int i) => LwSpan(_u32[i * 34 + 21] << _wordBits | _u32[i * 34 + 22]);
 
   /// Which of the fields below follow digest96.
   ///
-  /// Values: [LwSaveTail].
-  LwSaveTail tailForm(int i) => LwSaveTail.values[_u32[i * 34 + 23]];
+  /// Values: [LwSaveTailForm].
+  LwSaveTailForm tailForm(int i) => LwSaveTailForm.values[_u32[i * 34 + 23]];
 
-  /// LW_SAVE_TAIL_DIGEST, the 16 bytes at offset 144: the MD5 digest of no bytes, 16 zero bytes or
+  /// LW_SAVE_TAIL_FORM_DIGEST, the 16 bytes at offset 144: the MD5 digest of no bytes, 16 zero bytes or
   /// another digest whose input is not known.
   LwSpan digest144(int i) => LwSpan(_u32[i * 34 + 30] << _wordBits | _u32[i * 34 + 31]);
 
-  /// LW_SAVE_TAIL_OTHER, what follows digest96.
+  /// LW_SAVE_TAIL_FORM_OTHER, what follows digest96.
   LwSpan tail(int i) => LwSpan(_u32[i * 34 + 32] << _wordBits | _u32[i * 34 + 33]);
 }
 
@@ -7917,15 +7924,15 @@ final class LwTypeRefRows extends LwRows {
   /// Values: [LwTypeRefForm].
   LwTypeRefForm form(int i) => LwTypeRefForm.values[_u32[i * 6 + 1]];
 
-  /// LW_TYPE_REF_INDEX: the 1-based position in the top-level list of the document's one VCTP pool.
+  /// LW_TYPE_REF_FORM_INDEX: the 1-based position in the top-level list of the document's one VCTP pool.
   int index(int i) => _u32[i * 6 + 2];
 
-  /// LW_TYPE_REF_POOL: the section's own pool; otherwise LW_NONE.
+  /// LW_TYPE_REF_FORM_POOL: the section's own pool; otherwise LW_NONE.
   ///
   /// Rows of [LwTypePoolRows].
   int pool(int i) => _u32[i * 6 + 3];
 
-  /// LW_TYPE_REF_PREFIXED, the bytes after the length.
+  /// LW_TYPE_REF_FORM_PREFIXED, the bytes after the length.
   LwSpan rest(int i) => LwSpan(_u32[i * 6 + 4] << _wordBits | _u32[i * 6 + 5]);
 }
 
@@ -8034,17 +8041,17 @@ final class LwImageRows extends LwRows {
   /// Rows of [LwPictureRows].
   int picture(int i) => _u32[i * 16 + 5];
 
-  /// Not LW_IMAGE_HEADER: the word at offset 12, the number of bytes after it.
+  /// Not LW_IMAGE_FORM_HEADER: the word at offset 12, the number of bytes after it.
   int length12(int i) => _u32[i * 16 + 6];
 
-  /// Not LW_IMAGE_HEADER: the word at offset 18, the number of bytes after it.
+  /// Not LW_IMAGE_FORM_HEADER: the word at offset 18, the number of bytes after it.
   int length18(int i) => _u32[i * 16 + 7];
 
-  /// LW_IMAGE_HEADER, the 6 bytes after the geometry.
+  /// LW_IMAGE_FORM_HEADER, the 6 bytes after the geometry.
   LwSpan head(int i) => LwSpan(_u32[i * 16 + 10] << _wordBits | _u32[i * 16 + 11]);
 
-  /// LW_IMAGE_RASTER, width * height * depth / 8 bytes of pixels, whose channel order and row padding are
-  /// not known.
+  /// LW_IMAGE_FORM_RASTER, width * height * depth / 8 bytes of pixels, whose channel order and row
+  /// padding are not known.
   LwSpan pixels(int i) => LwSpan(_u32[i * 16 + 12] << _wordBits | _u32[i * 16 + 13]);
 
   /// What follows the PNG or the pixels.
@@ -8235,16 +8242,16 @@ final class LwPictureChunkBuilder extends LwPictureChunkRows {
 /// Integers are little-endian in the file but architecture.
 ///
 /// The header is five words, unknown0, architecture, table_at, unknown12 and unknown16, and the
-/// characters "code". In LW_CODE_IMAGE, image holds what follows. LW_CODE_REGIONS is read for the
-/// architectures i386 and m386, whose address words are 4 bytes, and wx64, mx64 and AM64, whose address
-/// words are 8; what follows the header is: unknown24, unknown28, an address word of zero, and the
-/// offset of the trailer as an address word; fill zero bytes, then the regions back to back up to
+/// characters "code". In LW_CODE_FORM_IMAGE, image holds what follows. LW_CODE_FORM_REGIONS is read for
+/// the architectures i386 and m386, whose address words are 4 bytes, and wx64, mx64 and AM64, whose
+/// address words are 8; what follows the header is: unknown24, unknown28, an address word of zero, and
+/// the offset of the trailer as an address word; fill zero bytes, then the regions back to back up to
 /// table_at; the fixup table: the word 0xBADEEBAD, the number of imports, the number of regions, two
 /// zero words and each region's offset; each import as its two half-words, a count and that many
 /// fixups; and each region's offset again, a count and that many fixups; the trailer: the characters
 /// "CODE", trailer_unknown4, two address words of zero, the trailer's offset again, a count of texts,
 /// and each text as a word of its length and its bytes, padded with zero bytes to a multiple of four.
-/// LW_CODE_LISTS is read for the same architectures; what follows the header is: unknown24 and
+/// LW_CODE_FORM_LISTS is read for the same architectures; what follows the header is: unknown24 and
 /// unknown28 when unknown12 has bit 0x100, an address word of zero, and the offset of the trailer as an
 /// address word; one region, up to table_at; entries: eight bytes an entry, an offset word that lies in
 /// the region and two half-words, up to and including the first entry whose offset word is 1; an
@@ -8253,9 +8260,9 @@ final class LwPictureChunkBuilder extends LwPictureChunkRows {
 /// address word whose value is an offset into the region; fill zero bytes up to the trailer; the
 /// trailer: the characters "CODE", trailer_unknown4, trailer_fill zero bytes, the trailer's offset
 /// again as an address word, and, when counted is 1, a count of texts and the texts as in
-/// LW_CODE_REGIONS. Offsets are from the start of the section. The library frames every count, offset
-/// and word of those layouts; it classes the bytes of the regions as machine code and data for the
-/// architecture and does not interpret them.
+/// LW_CODE_FORM_REGIONS. Offsets are from the start of the section. The library frames every count,
+/// offset and word of those layouts; it classes the bytes of the regions as machine code and data for
+/// the architecture and does not interpret them.
 final class LwCodeRows extends LwRows {
   LwCodeRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -8275,18 +8282,18 @@ final class LwCodeRows extends LwRows {
   int architecture(int i) => _u32[i * 25 + 2];
 
   /// The word at offset 8: the offset where the regions end, and where the fixup table begins in
-  /// LW_CODE_REGIONS and the entries in LW_CODE_LISTS.
+  /// LW_CODE_FORM_REGIONS and the entries in LW_CODE_FORM_LISTS.
   int tableAt(int i) => _u32[i * 25 + 4];
 
-  /// LW_CODE_REGIONS: how many zero bytes lie between the header and the first region; LW_CODE_LISTS: how
-  /// many lie between the pages and the trailer.
+  /// LW_CODE_FORM_REGIONS: how many zero bytes lie between the header and the first region;
+  /// LW_CODE_FORM_LISTS: how many lie between the pages and the trailer.
   int fill(int i) => _u32[i * 25 + 9];
 
-  /// LW_CODE_LISTS: how many zero bytes lie between trailer_unknown4 and the trailer's offset, a multiple
-  /// of four.
+  /// LW_CODE_FORM_LISTS: how many zero bytes lie between trailer_unknown4 and the trailer's offset, a
+  /// multiple of four.
   int trailerFill(int i) => _u32[i * 25 + 11];
 
-  /// LW_CODE_LISTS: 1 when the trailer ends with a count of texts, 0 when it ends with the trailer's
+  /// LW_CODE_FORM_LISTS: 1 when the trailer ends with a count of texts, 0 when it ends with the trailer's
   /// offset.
   int counted(int i) => _u32[i * 25 + 12];
 
@@ -8302,12 +8309,12 @@ final class LwCodeRows extends LwRows {
   int importsFirst(int i) => _u32[i * 25 + 15];
   int importsCount(int i) => _u32[i * 25 + 16];
 
-  /// LW_CODE_LISTS: a half-word count of 64 KiB pages, then for each page a half-word count and that many
-  /// half-word offsets in it, each the place of an address word in the region whose value is an offset
-  /// into the region.
+  /// LW_CODE_FORM_LISTS: a half-word count of 64 KiB pages, then for each page a half-word count and that
+  /// many half-word offsets in it, each the place of an address word in the region whose value is an
+  /// offset into the region.
   LwSpan pages(int i) => LwSpan(_u32[i * 25 + 21] << _wordBits | _u32[i * 25 + 22]);
 
-  /// LW_CODE_IMAGE, what follows the header.
+  /// LW_CODE_FORM_IMAGE, what follows the header.
   LwSpan image(int i) => LwSpan(_u32[i * 25 + 23] << _wordBits | _u32[i * 25 + 24]);
 }
 
@@ -8358,8 +8365,8 @@ final class LwCodeBuilder extends LwCodeRows {
   }
 }
 
-/// One region of a code section of form LW_CODE_REGIONS, or the one region of a code section of form
-/// LW_CODE_LISTS, which lists no fixups.
+/// One region of a code section of form LW_CODE_FORM_REGIONS, or the one region of a code section of
+/// form LW_CODE_FORM_LISTS, which lists no fixups.
 final class LwCodeRegionRows extends LwRows {
   LwCodeRegionRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -8500,7 +8507,7 @@ final class LwTagStoreRows extends LwRows {
   /// Values: [LwTagValueFraming].
   LwTagValueFraming framing(int i) => LwTagValueFraming.values[_u32[i * 9 + 2]];
 
-  /// LW_TAGS_DIAGRAM: an oid and a tag count per object, two words each.
+  /// LW_TAG_STORE_FORM_DIAGRAM: an oid and a tag count per object, two words each.
   ///
   /// Rows of [LwWordRows].
   int objectsFirst(int i) => _u32[i * 9 + 3];
@@ -8607,7 +8614,7 @@ final class LwVariantRows extends LwRows {
   /// The version word, as lw_version.version.
   int version(int i) => _u32[i * 14 + 1];
 
-  /// Its types and top-level list, one row of grammar LW_GRAMMAR_VARIANT.
+  /// Its types and top-level list, one row of grammar LW_TYPE_GRAMMAR_VARIANT.
   ///
   /// Rows of [LwTypePoolRows].
   int poolFirst(int i) => _u32[i * 14 + 2];
@@ -8798,10 +8805,10 @@ final class LwIconEditBuilder extends LwIconEditRows {
 /// One layer of an icon edit.
 ///
 /// Its data is unknown0 and unknown4 as i32, its picture, u32-counted, its name, u32-counted,
-/// unknown_end0, unknown_end1 and unknown_end2 as u16. A picture of form LW_ICON_PICTURE_PIXMAP or
-/// LW_ICON_PICTURE_MASKED is one drawing instruction: the u16 opcode, the u32 length of what follows,
-/// the u32 length of the pixels, top, left, bottom and right as i16, depth as u16, unknown20 and
-/// unknown24 as u32, unknown28 as u16, the pixels and, for 0x28, the mask.
+/// unknown_end0, unknown_end1 and unknown_end2 as u16. A picture of form LW_ICON_PICTURE_FORM_PIXMAP or
+/// LW_ICON_PICTURE_FORM_MASKED is one drawing instruction: the u16 opcode, the u32 length of what
+/// follows, the u32 length of the pixels, top, left, bottom and right as i16, depth as u16, unknown20
+/// and unknown24 as u32, unknown28 as u16, the pixels and, for 0x28, the mask.
 final class LwIconLayerRows extends LwRows {
   LwIconLayerRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -8864,10 +8871,10 @@ final class LwIconLayerRows extends LwRows {
   /// The pixels, whose row layout is not established.
   LwSpan pixels(int i) => LwSpan(_u32[i * 21 + 15] << _wordBits | _u32[i * 21 + 16]);
 
-  /// LW_ICON_PICTURE_MASKED, what follows the pixels.
+  /// LW_ICON_PICTURE_FORM_MASKED, what follows the pixels.
   LwSpan mask(int i) => LwSpan(_u32[i * 21 + 17] << _wordBits | _u32[i * 21 + 18]);
 
-  /// LW_ICON_PICTURE_OTHER, the whole picture.
+  /// LW_ICON_PICTURE_FORM_OTHER, the whole picture.
   LwSpan picture(int i) => LwSpan(_u32[i * 21 + 19] << _wordBits | _u32[i * 21 + 20]);
 }
 
@@ -9347,7 +9354,7 @@ final class LwTextRecordBuilder extends LwTextRecordRows {
 /// in bytes.
 ///
 /// The stream is read by the rules of lw_heap's records, except that an object or reference holds no
-/// oid (LW_FORM_BARE_OID, LW_FORM_VOID_OID).
+/// oid (LW_RECORD_FLAG_BARE_OID, LW_RECORD_FLAG_VOID_OID).
 final class LwCHeapRows extends LwRows {
   LwCHeapRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -9500,7 +9507,7 @@ final class LwDirectoryEntryBuilder extends LwDirectoryEntryRows {
 ///
 /// A heap of LW_T_C_HEAP (BDHc, FPHc) is framed into records and a BDHP or FPHP heap is held opaque,
 /// but no object, node, wire or control is derived from either: each such section has a fault of reason
-/// LW_FAULT_OLDER_FORM_NOT_DERIVED.
+/// LW_FAULT_REASON_OLDER_FORM_NOT_DERIVED.
 final class LwFaultRows extends LwRows {
   LwFaultRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -9596,8 +9603,8 @@ final class LwObjectRows extends LwRows {
   /// its diagram pane has an lw_draw row. In files saved before LabVIEW 8.6, a diagram structure's
   /// children share its space: its bounds are not added to theirs. An attachment arrow (diagram class
   /// 0x177) records bounds relative to the top left of the label whose attachment reference (0x28a) names
-  /// it, which these do not apply; it has no lw_draw row of its own, the label's LW_PART_ARROW row draws
-  /// it. Document bounds (opcode 0x5f) are not applied.
+  /// it, which these do not apply; it has no lw_draw row of its own, the label's LW_DRAW_PART_ARROW row
+  /// draws it. Document bounds (opcode 0x5f) are not applied.
   int boundsLeft(int i) => _i32[i * 19 + 6];
 
   /// In the coordinates of its diagram or panel: the bounds the file records for it added to those of its
@@ -9619,8 +9626,8 @@ final class LwObjectRows extends LwRows {
   /// its diagram pane has an lw_draw row. In files saved before LabVIEW 8.6, a diagram structure's
   /// children share its space: its bounds are not added to theirs. An attachment arrow (diagram class
   /// 0x177) records bounds relative to the top left of the label whose attachment reference (0x28a) names
-  /// it, which these do not apply; it has no lw_draw row of its own, the label's LW_PART_ARROW row draws
-  /// it. Document bounds (opcode 0x5f) are not applied.
+  /// it, which these do not apply; it has no lw_draw row of its own, the label's LW_DRAW_PART_ARROW row
+  /// draws it. Document bounds (opcode 0x5f) are not applied.
   int boundsTop(int i) => _i32[i * 19 + 7];
 
   /// In the coordinates of its diagram or panel: the bounds the file records for it added to those of its
@@ -9642,8 +9649,8 @@ final class LwObjectRows extends LwRows {
   /// its diagram pane has an lw_draw row. In files saved before LabVIEW 8.6, a diagram structure's
   /// children share its space: its bounds are not added to theirs. An attachment arrow (diagram class
   /// 0x177) records bounds relative to the top left of the label whose attachment reference (0x28a) names
-  /// it, which these do not apply; it has no lw_draw row of its own, the label's LW_PART_ARROW row draws
-  /// it. Document bounds (opcode 0x5f) are not applied.
+  /// it, which these do not apply; it has no lw_draw row of its own, the label's LW_DRAW_PART_ARROW row
+  /// draws it. Document bounds (opcode 0x5f) are not applied.
   int boundsRight(int i) => _i32[i * 19 + 8];
 
   /// In the coordinates of its diagram or panel: the bounds the file records for it added to those of its
@@ -9665,15 +9672,15 @@ final class LwObjectRows extends LwRows {
   /// its diagram pane has an lw_draw row. In files saved before LabVIEW 8.6, a diagram structure's
   /// children share its space: its bounds are not added to theirs. An attachment arrow (diagram class
   /// 0x177) records bounds relative to the top left of the label whose attachment reference (0x28a) names
-  /// it, which these do not apply; it has no lw_draw row of its own, the label's LW_PART_ARROW row draws
-  /// it. Document bounds (opcode 0x5f) are not applied.
+  /// it, which these do not apply; it has no lw_draw row of its own, the label's LW_DRAW_PART_ARROW row
+  /// draws it. Document bounds (opcode 0x5f) are not applied.
   int boundsBottom(int i) => _i32[i * 19 + 9];
 
   /// 1 when the file records bounds for it; they may be empty, as a wire's are.
   bool hasBounds(int i) => _u16[i * 38 + 20] != 0;
 
-  /// The kind of data it holds or shows, when carries_basis is not LW_CARRIES_UNKNOWN; else 0, which is
-  /// no key.
+  /// The kind of data it holds or shows, when carries_basis is not LW_CARRIES_BASIS_UNKNOWN; else 0,
+  /// which is no key.
   int carries(int i) => _u8[i * 76 + 42];
 
   /// How `carries` is known.
@@ -9759,8 +9766,8 @@ final class LwReferenceRows extends LwRows {
   int kind(int i) => _u32[i * 5 + 4];
 }
 
-/// Where one stored row lies in the file lw_emit writes in the LW_EMIT_INFLATED form, and where single
-/// fields of it lie.
+/// Where one stored row lies in the file lw_emit writes in the LW_EMIT_FORM_INFLATED form, and where
+/// single fields of it lie.
 ///
 /// Rows are in file order, a row before its fields. Every stored row of the document has at least one
 /// extent of its own (field LW_NO_FIELD), which covers all that is written for it, the length words and
@@ -9768,20 +9775,20 @@ final class LwReferenceRows extends LwRows {
 /// bytes, has an extent of length 0.
 ///
 /// A field extent covers the field's own bytes and nothing else: a text without the length before it,
-/// the bytes of an LW_RECORD_BYTES record (its `value` field) without the record's head, which
+/// the bytes of an LW_RECORD_SHAPE_BYTES record (its `value` field) without the record's head, which
 /// lw_coverage counts undecoded when the record's id has no row of LW_T_ATTRIBUTE or one of value kind
-/// LW_VALUE_UNKNOWN or LW_VALUE_NUMBER, or for a defaultData record (0x25a) as lw_coverage.undecoded
-/// says. A field that has no bytes of its own, or none at all, has no extent. Two fields with bytes
-/// have none either: lw_font.name, whose bytes follow the font entries of their table, outside the
-/// font's row extent, and the value of an LW_RECORD_NUMBER record, which is the last `extent` bytes of
-/// the record's row extent, big-endian. A field extent lies inside its row's extent, but for the fields
-/// of LW_T_SECTION, which lie in the info area: its tag in the entry of its block, which the block's
-/// sections share, its id in its descriptor and its name in the name table. Only the tables whose
-/// lw_table_info.placed_fields is 1 have field extents, and not for every field; in a table whose
-/// placed_fields is 0, a row's extent is where its fields lie, together. Extents of the same range are
-/// in the order of how deep their table lies under the tables that hold its rows through rows fields,
-/// the shallowest first, so that a row comes before the rows it holds; then of their tables, then of
-/// their rows.
+/// LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER, or for a defaultData record (0x25a) as
+/// lw_coverage.undecoded says. A field that has no bytes of its own, or none at all, has no extent. Two
+/// fields with bytes have none either: lw_font.name, whose bytes follow the font entries of their
+/// table, outside the font's row extent, and the value of an LW_RECORD_SHAPE_NUMBER record, which is
+/// the last `extent` bytes of the record's row extent, big-endian. A field extent lies inside its row's
+/// extent, but for the fields of LW_T_SECTION, which lie in the info area: its tag in the entry of its
+/// block, which the block's sections share, its id in its descriptor and its name in the name table.
+/// Only the tables whose lw_table_info.placed_fields is 1 have field extents, and not for every field;
+/// in a table whose placed_fields is 0, a row's extent is where its fields lie, together. Extents of
+/// the same range are in the order of how deep their table lies under the tables that hold its rows
+/// through rows fields, the shallowest first, so that a row comes before the rows it holds; then of
+/// their tables, then of their rows.
 ///
 /// The container's own framing has no extent of its own: the extent of an LW_T_SECTION row covers its
 /// length word and its body; the padding after a section, the info area, block list, descriptors and
@@ -9798,10 +9805,10 @@ final class LwReferenceRows extends LwRows {
 /// offset of the image that is a multiple of 4; the info area starts where the last section's padding
 /// ends. When lw_section.compressed is 0 the stored bytes are the body. When it is 1 they are a
 /// big-endian u32, the length of the body inflated, then a zlib stream (RFC 1950) that inflates to the
-/// body; that word, the stream and the padding after them are not in the LW_EMIT_INFLATED form. Byte k
-/// of a section's body is byte `at` + 4 + k of the emission, `at` that of the section's row extent; a
-/// byte of a compressed section has no stored position of its own. Which of the two a section is,
-/// lw_section.compressed says: the stored bytes are not to be sniffed. A document lw_open gives was
+/// body; that word, the stream and the padding after them are not in the LW_EMIT_FORM_INFLATED form.
+/// Byte k of a section's body is byte `at` + 4 + k of the emission, `at` that of the section's row
+/// extent; a byte of a compressed section has no stored position of its own. Which of the two a section
+/// is, lw_section.compressed says: the stored bytes are not to be sniffed. A document lw_open gives was
 /// parsed from its section's inflated body.
 final class LwExtentRows extends LwRows {
   LwExtentRows._(RsrcDocument? document, _Rows rows)
@@ -9856,11 +9863,11 @@ final class LwNodeRows extends LwRows {
   /// LW_T_TERMINAL or LW_T_IMAGE; LW_NONE when none.
   int what(int i) => _u32[i * 17 + 2];
 
-  /// LW_NODE_PRIMITIVE: the word that selects which of its forms is drawn, 0 when it has one form; 0 for
-  /// other kinds.
+  /// LW_NODE_KIND_PRIMITIVE: the word that selects which of its forms is drawn, 0 when it has one form; 0
+  /// for other kinds.
   int variant(int i) => _u32[i * 17 + 3];
 
-  /// LW_NODE_BORDER: which data it works on; LW_BORDER_OTHER for other kinds.
+  /// LW_NODE_KIND_BORDER: which data it works on; LW_BORDER_KIND_OTHER for other kinds.
   ///
   /// Values: [LwBorderKind].
   LwBorderKind border(int i) => LwBorderKind.values[_u32[i * 17 + 4]];
@@ -9957,10 +9964,10 @@ final class LwTerminalRows extends LwRows {
   int type(int i) => _u32[i * 20 + 5];
 
   /// Whether it produces or consumes the wire's value: a sink when it stands for an indicator or its
-  /// objFlags hold LW_OBJECT_SINK; else a source when it stands for a control or has bit
-  /// LW_OBJECT_INDICATOR of part_flags; else a sink when its objFlags hold LW_OBJECT_INPUT; else a source
-  /// when it is a constant's; else a sink when part_flags is not 0; else a source when it is the one end
-  /// of its wire that is not a sink; else LW_DIRECTION_UNKNOWN.
+  /// objFlags hold LW_OBJECT_FLAG_SINK; else a source when it stands for a control or has bit
+  /// LW_OBJECT_FLAG_INDICATOR of part_flags; else a sink when its objFlags hold LW_OBJECT_FLAG_INPUT;
+  /// else a source when it is a constant's; else a sink when part_flags is not 0; else a source when it
+  /// is the one end of its wire that is not a sink; else LW_DIRECTION_UNKNOWN.
   ///
   /// The reading of part_flags is what the corpus shows, not what the file states. Values: [LwDirection].
   LwDirection direction(int i) => LwDirection.values[_u8[i * 80 + 24]];
@@ -10001,30 +10008,30 @@ final class LwTerminalRows extends LwRows {
   /// The name of the cluster member or parameter it carries; empty when none.
   LwSpan name(int i) => LwSpan(_u32[i * 20 + 12] << _wordBits | _u32[i * 20 + 13]);
 
-  /// In diagram coordinates, when LW_TERMINAL_HAS_ATTACH: the center of `rect` (a shift register's moved
-  /// 4 toward the inside of its loop), else, for a terminal of a built-in function with no rect, the
-  /// point LW_T_PRIMITIVE_TERMINAL gives on its icon.
+  /// In diagram coordinates, when LW_TERMINAL_FLAG_HAS_ATTACH: the center of `rect` (a shift register's
+  /// moved 4 toward the inside of its loop), else, for a terminal of a built-in function with no rect,
+  /// the point LW_T_PRIMITIVE_TERMINAL gives on its icon.
   ///
   /// It need not be where a wire is drawn to: that is the drawn end of the wire's lw_wire_end.
   int attachX(int i) => _i32[i * 20 + 14];
 
-  /// In diagram coordinates, when LW_TERMINAL_HAS_ATTACH: the center of `rect` (a shift register's moved
-  /// 4 toward the inside of its loop), else, for a terminal of a built-in function with no rect, the
-  /// point LW_T_PRIMITIVE_TERMINAL gives on its icon.
+  /// In diagram coordinates, when LW_TERMINAL_FLAG_HAS_ATTACH: the center of `rect` (a shift register's
+  /// moved 4 toward the inside of its loop), else, for a terminal of a built-in function with no rect,
+  /// the point LW_T_PRIMITIVE_TERMINAL gives on its icon.
   ///
   /// It need not be where a wire is drawn to: that is the drawn end of the wire's lw_wire_end.
   int attachY(int i) => _i32[i * 20 + 15];
 
-  /// The terminal itself, when LW_TERMINAL_HAS_RECT.
+  /// The terminal itself, when LW_TERMINAL_FLAG_HAS_RECT.
   int rectLeft(int i) => _i32[i * 20 + 16];
 
-  /// The terminal itself, when LW_TERMINAL_HAS_RECT.
+  /// The terminal itself, when LW_TERMINAL_FLAG_HAS_RECT.
   int rectTop(int i) => _i32[i * 20 + 17];
 
-  /// The terminal itself, when LW_TERMINAL_HAS_RECT.
+  /// The terminal itself, when LW_TERMINAL_FLAG_HAS_RECT.
   int rectRight(int i) => _i32[i * 20 + 18];
 
-  /// The terminal itself, when LW_TERMINAL_HAS_RECT.
+  /// The terminal itself, when LW_TERMINAL_FLAG_HAS_RECT.
   int rectBottom(int i) => _i32[i * 20 + 19];
 }
 
@@ -10060,8 +10067,8 @@ final class LwWireRows extends LwRows {
 
   /// Which of type_code and dimensions the wire records.
   ///
-  /// Values: [LwWireKnown].
-  LwWireKnown known(int i) => LwWireKnown(_u8[i * 60 + 7]);
+  /// Values: [LwWireFlags].
+  LwWireFlags known(int i) => LwWireFlags(_u8[i * 60 + 7]);
 
   /// The depth the wire records beside its type code, from which `dimensions` follows.
   int depth(int i) => _u8[i * 60 + 8];
@@ -10083,8 +10090,8 @@ final class LwWireRows extends LwRows {
   int inside(int i) => _u32[i * 15 + 5];
 
   /// A number shared by the wires that carry one value: wires joined through tunnels and wires that meet
-  /// at a point or on a terminal, but not through a terminal with LW_TERMINAL_AUTO_INDEX, nor at a point
-  /// on one.
+  /// at a point or on a terminal, but not through a terminal with LW_TERMINAL_FLAG_AUTO_INDEX, nor at a
+  /// point on one.
   int net(int i) => _u32[i * 15 + 6];
 
   /// What flows through the net, taken from any wire of it that says, else from the end that drives one
@@ -10159,8 +10166,8 @@ final class LwWireEndRows extends LwRows {
   /// Which of anchor and meets are known, and whether the face the wire heads for lies behind its last
   /// turn.
   ///
-  /// Values: [LwWireEndHas].
-  LwWireEndHas has(int i) => LwWireEndHas(_u32[i * 19 + 5]);
+  /// Values: [LwWireEndFlags].
+  LwWireEndFlags has(int i) => LwWireEndFlags(_u32[i * 19 + 5]);
 
   /// The thing the end is on: the node's icon, the structure's border piece, the constant.
   int anchorLeft(int i) => _i32[i * 19 + 6];
@@ -10351,8 +10358,8 @@ final class LwCaseRangeRows extends LwRows {
   /// Values: [LwBound].
   LwBound highBound(int i) => LwBound.values[_u8[i * 32 + 9]];
 
-  /// Values: [LwCaseText].
-  LwCaseText textForm(int i) => LwCaseText.values[_u16[i * 16 + 5]];
+  /// Values: [LwCaseTextForm].
+  LwCaseTextForm textForm(int i) => LwCaseTextForm.values[_u16[i * 16 + 5]];
 
   /// The string, or the low end of a range of strings.
   LwSpan text(int i) => LwSpan(_u32[i * 8 + 3] << _wordBits | _u32[i * 8 + 4]);
@@ -10422,8 +10429,8 @@ final class LwConstantRows extends LwRows {
   /// raw leaves that byte out of a value read by its type. A constant with no constValue attribute
   /// (0x26c), as files of LabVIEW 8.0 to 9.0 hold them, holds the value of the default data its tdOffset
   /// attribute (0x127) names, a 0-based place among the entries of the file's one type map; empty when
-  /// that entry has no data slot, and the kind is then LW_CONSTANT_TYPE_DEFAULT where the entry has
-  /// LW_TYPE_MAP_FLAG_UNSTORED11.
+  /// that entry has no data slot, and the kind is then LW_CONSTANT_KIND_TYPE_DEFAULT where the entry has
+  /// LW_TYPE_MAP_FLAG_BIT11.
   LwSpan raw(int i) => LwSpan(_u32[i * 26 + 10] << _wordBits | _u32[i * 26 + 11]);
 
   /// The label shown beside it; empty when none.
@@ -10471,8 +10478,8 @@ final class LwConstantRows extends LwRows {
 /// The members of a cluster and the elements of an array have none; read their lw_object.type and
 /// carries, the lw_label rows they own and their rows of LW_T_OBJECT_TEXT. A control file (LVCC) is
 /// observed to have at most one. Its connector (lw_summary.connector) is observed to be a typedef whose
-/// base is the control's type where its save record has LW_SAVE_TYPEDEF, and the control's own type row
-/// where it has neither LW_SAVE_TYPEDEF nor LW_SAVE_STRICT_TYPEDEF.
+/// base is the control's type where its save record has LW_VI_STATUS_FLAG_TYPEDEF, and the control's
+/// own type row where it has neither LW_VI_STATUS_FLAG_TYPEDEF nor LW_VI_STATUS_FLAG_STRICT_TYPEDEF.
 final class LwControlRows extends LwRows {
   LwControlRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -10494,8 +10501,8 @@ final class LwControlRows extends LwRows {
 
   /// The object that draws it, or LW_NONE.
   ///
-  /// Its description and tip strip (LW_OBJECT_TEXT_HELP, LW_OBJECT_TEXT_TIP) are rows of this object,
-  /// never of `object`. Rows of [LwObjectRows].
+  /// Its description and tip strip (LW_OBJECT_TEXT_KIND_HELP, LW_OBJECT_TEXT_KIND_TIP) are rows of this
+  /// object, never of `object`. Rows of [LwObjectRows].
   int display(int i) => _u32[i * 14 + 1];
 
   /// Its type, or LW_NONE.
@@ -10514,8 +10521,8 @@ final class LwControlRows extends LwRows {
 
   /// Which of minimum and maximum it has.
   ///
-  /// Values: [LwRange].
-  LwRange range(int i) => LwRange(_u8[i * 56 + 17]);
+  /// Values: [LwControlFlags].
+  LwControlFlags range(int i) => LwControlFlags(_u8[i * 56 + 17]);
 
   /// The items of an enum or ring; of a boolean, the texts of its button (1, 2 or 4 of them).
   ///
@@ -10533,10 +10540,10 @@ final class LwControlRows extends LwRows {
   /// Rows of [LwNodeRows].
   int diagramTerminal(int i) => _u32[i * 14 + 7];
 
-  /// The minimum, when range has LW_RANGE_MINIMUM.
+  /// The minimum, when range has LW_CONTROL_FLAG_HAS_MINIMUM.
   double minimum(int i) => _f64[i * 7 + 4];
 
-  /// The maximum, when range has LW_RANGE_MAXIMUM.
+  /// The maximum, when range has LW_CONTROL_FLAG_HAS_MAXIMUM.
   double maximum(int i) => _f64[i * 7 + 5];
 
   /// The label of `display` whose partRole attribute is 16, else that of a child of `object`; LW_NONE
@@ -10677,8 +10684,8 @@ final class LwLinkNameRows extends LwRows {
   ///
   /// Of a link of kind DyOM, the name of the class, whose last part is the last component of the link's
   /// path, a name that ends in .lvclass; that component names the class where the link has no name. The
-  /// method's name is the LW_LINK_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of
-  /// the node that calls it. Rows of [LwTextRows].
+  /// method's name is the LW_LINK_PART_KIND_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the
+  /// label of the node that calls it. Rows of [LwTextRows].
   int textsFirst(int i) => _u32[i * 2];
   int textsCount(int i) => _u32[i * 2 + 1];
 
@@ -10897,17 +10904,18 @@ final class LwCoverageRows extends LwRows {
   ({int first, int count}) rowsBySection(int value) => _rowsBy(section, value);
 
   /// The length of its body, inflated; for a section that holds a file, the length of that file's
-  /// LW_EMIT_INFLATED emission.
+  /// LW_EMIT_FORM_INFLATED emission.
   int bytes(int i) => _u32[i * 5 + 1];
 
-  /// How many of those the library stores without understanding: fields of type LW_UNDECODED, and the
-  /// bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of value kind
-  /// LW_VALUE_UNKNOWN or LW_VALUE_NUMBER, and of each defaultData record (attribute 0x25a) from which no
-  /// control's default value of a kind other than LW_CONSTANT_UNDECODED was read.
+  /// How many of those the library stores without understanding: fields of type LW_FIELD_TYPE_UNDECODED,
+  /// and the bytes of LW_RECORD_SHAPE_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of
+  /// value kind LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER, and of each defaultData record (attribute
+  /// 0x25a) from which no control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED was
+  /// read.
   ///
   /// A value is read only when the walk of its type consumes all of its bytes, the one 0x00 after an
   /// all-zero value included; one that reads only in part, as a cluster with a member the library cannot
-  /// read, is LW_CONSTANT_UNDECODED and all its bytes count. A data slot's value is framed by the
+  /// read, is LW_CONSTANT_KIND_UNDECODED and all its bytes count. A data slot's value is framed by the
   /// data-space walk by its entry's type and does not count. For a section that holds a file, the sum of
   /// the inner document's rows, at most `bytes`.
   int undecoded(int i) => _u32[i * 5 + 2];
@@ -11293,7 +11301,8 @@ final class LwEnumRows extends LwRows {
   /// The enumeration, as lw_field.values names it: "lw_record_shape".
   String type(int i) => _catalogText(_u32[i * 8], _u32[i * 8 + 1]);
 
-  /// The value without the LW_ prefix, in lower case: "record_object".
+  /// The value's name after its enumeration's prefix, in lower case: "object" for LW_RECORD_SHAPE_OBJECT;
+  /// of lw_sentinel, after LW_: "none".
   String name(int i) => _catalogText(_u32[i * 8 + 2], _u32[i * 8 + 3]);
 
   /// The header's comment for the value, or empty.

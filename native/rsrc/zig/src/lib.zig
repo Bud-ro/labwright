@@ -181,7 +181,7 @@ pub const Doc = opaque {
     }
 
     /// The rows of `t` whose `field` holds `value`, found by bisection: `field` is one whose rows are
-    /// in non-decreasing order (`LW_FIELD_SORTED`, `Row(t).sorted`). Fails as `rows` does.
+    /// in non-decreasing order (`LW_FIELD_FLAG_SORTED`, `Row(t).sorted`). Fails as `rows` does.
     pub fn rowsBy(d: *const Doc, comptime t: Table, comptime field: []const u8, value: @FieldType(Row(t), field)) RowsOf(t) {
         comptime {
             for (Row(t).sorted) |name| {

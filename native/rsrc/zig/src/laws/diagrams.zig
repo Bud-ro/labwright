@@ -98,7 +98,7 @@ fn xnodesDrawnFromImages(ctx: *Ctx) void {
 
 fn wireDepthInRange(ctx: *Ctx) void {
     for (ctx.rows(.wire), 0..) |w, i| {
-        if (w.known.type and (w.depth < min_wire_depth or w.depth > max_wire_depth)) ctx.fail(.wire, i, "depth {d}", .{w.depth});
+        if (w.known.has_type_code and (w.depth < min_wire_depth or w.depth > max_wire_depth)) ctx.fail(.wire, i, "depth {d}", .{w.depth});
     }
 }
 
@@ -311,7 +311,7 @@ fn subViCallsLinkTheirKind(ctx: *Ctx) void {
 }
 
 fn endHolds(e: law.types.WireEnd, p: [2]i32) bool {
-    const r: [4]i32 = if (e.has.meets) .{ e.meets_left, e.meets_top, e.meets_right, e.meets_bottom } else if (e.has.anchor) .{ e.anchor_left, e.anchor_top, e.anchor_right, e.anchor_bottom } else return false;
+    const r: [4]i32 = if (e.has.has_meets) .{ e.meets_left, e.meets_top, e.meets_right, e.meets_bottom } else if (e.has.has_anchor) .{ e.anchor_left, e.anchor_top, e.anchor_right, e.anchor_bottom } else return false;
     return p[0] >= r[0] and p[0] <= r[2] and p[1] >= r[1] and p[1] <= r[3];
 }
 
@@ -733,7 +733,7 @@ fn constantPathParts(ctx: *Ctx) void {
         }
         const count = std.mem.readInt(u16, body[path_count_at..][0..2], .big);
         const base = std.mem.readInt(u16, body[0..2], .big);
-        const want: u32 = if (base < c.LW_PATH_OTHER) base else c.LW_PATH_OTHER;
+        const want: u32 = if (base < c.LW_PATH_BASE_OTHER) base else c.LW_PATH_BASE_OTHER;
         if (law.num(x.path_base) != want) ctx.fail(.constant, at, "base {d}, its body says {d}", .{ x.path_base, base });
         if (x.parts.count != count) ctx.fail(.constant, at, "{d} parts, its body says {d}", .{ x.parts.count, count });
         var next: u64 = x.text.at + path_body_head;
@@ -900,7 +900,7 @@ pub const laws = [_]law.Law{
     .{ .name = "constant_bodies_beside_labels", .statement = "an object under a constant whose shown label lies inside its bounds is drawn at a rectangle that with that label spans exactly those bounds", .needs = &.{ .object, .label, .draw }, .check = constantBodiesBesideLabels },
     .{ .name = "wire_depth_in_range", .statement = "every wire that records its type code records a depth from 1 to 6", .expect = .{ .documents = 2, .violations = 2, .reason = "two DCAF editor VIs each carry a wire whose lastSignalKind gives depth 7" }, .needs = &.{.wire}, .check = wireDepthInRange },
     .{ .name = "attachment_arrows_from_labels", .statement = "an attachment arrow (diagram class 0x177) that a diagram label's attachment reference (0x28a) names and that names a bounded object (0x289) lies, at the bounds it records added to the label's top left, where it touches the label and that object", .needs = &.{ .object, .record, .heap, .reference }, .check = attachmentArrowsFromLabels },
-    .{ .name = "indexing_splits_nets", .statement = "the wires on the terminals of a border that has an indexing terminal (LW_TERMINAL_AUTO_INDEX) and on that terminal are in different nets", .needs = &.{ .terminal, .wire }, .check = indexingSplitsNets },
+    .{ .name = "indexing_splits_nets", .statement = "the wires on the terminals of a border that has an indexing terminal (LW_TERMINAL_FLAG_AUTO_INDEX) and on that terminal are in different nets", .needs = &.{ .terminal, .wire }, .check = indexingSplitsNets },
     .{ .name = "by_name_directions", .statement = "a Bundle or Unbundle By Name node (class 0x63) whose objFlags bit 0x10000 is set has exactly one sink, and one whose bit is clear exactly one source and the rest sinks; the nodes that do not, by that bit (1 when set), equal the pinned table", .needs = &.{ .node, .object, .terminal }, .check = byNameDirections, .pins = &.{
         .{ .key = "0", .count = 91 },
         .{ .key = "1", .count = 20 },
@@ -920,16 +920,16 @@ pub const laws = [_]law.Law{
     .{ .name = "array_elements_in_raw", .statement = "an array constant given no rows for its elements holds them in its raw bytes after its dimensions, its element count times its element size where its element type is of a fixed size; only within a control's default value is such an array of an element type of no fixed size", .needs = &.{.constant}, .reads = &.{ .type, .type_view, .control }, .check = arrayElementsInRaw },
     .{ .name = "untyped_constants_undecoded", .statement = "a constant with no type is undecoded, but for the two parts of a complex constant: no value is read without a type", .needs = &.{.constant}, .check = typedConstantsNotGuessed },
     .{ .name = "constant_raw_is_value", .statement = "the raw bytes of a constant read by its type are its flattened value, its parts end to end, and the bytes the file holds for it, but one byte 0x00 the file holds after a value whose every byte is zero; the constants held with that byte more, by kind, equal the pinned table; within a control's default value, a value holding an array of elements of no fixed size has no element rows to measure it by and is not checked", .needs = &.{ .constant, .object, .record, .heap }, .reads = &.{ .type, .type_view, .type_map, .data_slot, .control }, .check = constantRawIsValue, .key = .enumeration, .key_enum = "lw_constant_kind", .pins = &.{
-        .{ .key = "constant_integer", .count = 3323 },
-        .{ .key = "constant_float", .count = 378 },
-        .{ .key = "constant_text", .count = 1998 },
-        .{ .key = "constant_array", .count = 2169 },
-        .{ .key = "constant_cluster", .count = 2172 },
-        .{ .key = "constant_refnum", .count = 1249 },
-        .{ .key = "constant_timestamp", .count = 49 },
-        .{ .key = "constant_complex", .count = 11 },
+        .{ .key = "integer", .count = 3323 },
+        .{ .key = "float", .count = 378 },
+        .{ .key = "text", .count = 1998 },
+        .{ .key = "array", .count = 2169 },
+        .{ .key = "cluster", .count = 2172 },
+        .{ .key = "refnum", .count = 1249 },
+        .{ .key = "timestamp", .count = 49 },
+        .{ .key = "complex", .count = 11 },
     } },
-    .{ .name = "pre100_unstored_constants_zero", .statement = "a diagram constant that holds a defaultData record (0x25a) and whose tdOffset (0x127) names a type-map entry with UNSTORED11 (0x800) and no data slot holds zero bytes there; the constants of each record shape equal the pinned table", .needs = &.{ .constant, .object, .record, .heap, .type_map, .type_map_entry, .data_slot }, .check = pre100UnstoredConstantsZero, .expect = .{ .documents = 1, .violations = 1, .reason = "a variant constant whose defaultData holds 20 bytes that are not all zero; whether they are the flattened empty variant is not established" }, .key = .enumeration, .key_enum = "lw_record_shape", .pins = &.{ .{ .key = "record_number", .count = 7 }, .{ .key = "record_bytes", .count = 25 } } },
+    .{ .name = "pre100_unstored_constants_zero", .statement = "a diagram constant that holds a defaultData record (0x25a) and whose tdOffset (0x127) names a type-map entry with UNSTORED11 (0x800) and no data slot holds zero bytes there; the constants of each record shape equal the pinned table", .needs = &.{ .constant, .object, .record, .heap, .type_map, .type_map_entry, .data_slot }, .check = pre100UnstoredConstantsZero, .expect = .{ .documents = 1, .violations = 1, .reason = "a variant constant whose defaultData holds 20 bytes that are not all zero; whether they are the flattened empty variant is not established" }, .key = .enumeration, .key_enum = "lw_record_shape", .pins = &.{ .{ .key = "number", .count = 7 }, .{ .key = "bytes", .count = 25 } } },
     .{ .name = "constant_timestamps_dated", .statement = "a timestamp constant is the zero of 1904-01-01 00:00 UTC or a moment from 1970 to 2100", .needs = &.{.constant}, .check = constantTimestampsDated, .expect = .{ .documents = 4, .violations = 7, .reason = "one timestamp of -32400 s, nine hours before the zero, in a snippet of NI XNET frame timing, two waveform t0 constants of -9582782400 s, read from the default data of a LabVIEW 9.0 snippet, and four control default values of -9593251200 s, 1600-01-01 00:00 UTC, in two VIs" } },
     .{ .name = "constant_path_parts", .statement = "a path constant's parts are the components its body counts, end to end after its head, and its base is the type its body names; no other constant has parts", .needs = &.{ .constant, .derived_text }, .check = constantPathParts },
     .{ .name = "draw_rows_grouped", .statement = "the draw rows of each diagram and panel are contiguous, the diagrams first", .needs = &.{ .draw, .object }, .check = drawRowsGrouped },

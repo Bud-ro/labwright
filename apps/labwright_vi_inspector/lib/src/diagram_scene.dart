@@ -256,7 +256,7 @@ final class SceneWire {
   final int oid;
   final int typeCode;
   final int dimensions;
-  final LwWireKnown known;
+  final LwWireFlags known;
   final LwRouteFidelity fidelity;
   final int? source;
   final List<SceneWireEnd> ends;
@@ -685,7 +685,7 @@ final class _SceneBuilder {
   SceneWireEnd _end(LwWireEndRows ends, int e, LwTerminalRows terminals) {
     final oid = ends.oid(e);
     final has = ends.has(e);
-    final anchor = has.has(LwWireEndHas.anchor)
+    final anchor = has.has(LwWireEndFlags.hasAnchor)
         ? Rect.fromLTRB(
             ends.anchorLeft(e).toDouble(),
             ends.anchorTop(e).toDouble(),
@@ -693,7 +693,7 @@ final class _SceneBuilder {
             ends.anchorBottom(e).toDouble(),
           )
         : null;
-    final meets = has.has(LwWireEndHas.meets)
+    final meets = has.has(LwWireEndFlags.hasMeets)
         ? Rect.fromLTRB(
             ends.meetsLeft(e).toDouble(),
             ends.meetsTop(e).toDouble(),
@@ -706,7 +706,7 @@ final class _SceneBuilder {
       ends.headingX(e).toDouble(),
       ends.headingY(e).toDouble(),
     );
-    final behind = has.has(LwWireEndHas.behind);
+    final behind = has.has(LwWireEndFlags.behind);
     final t = ends.terminal(e);
     if (t == lwNone) {
       return SceneWireEnd(

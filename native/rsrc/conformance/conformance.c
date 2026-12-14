@@ -290,8 +290,8 @@ static void compute_has_undecoded(void) {
       const lw_table_info *info = lw_describe(t);
       for (uint16_t i = 0; i < info->field_count; i++) {
         const lw_field *f = &info->fields[i];
-        if (f->type == LW_UNDECODED || f->type == LW_CLASSED ||
-            (f->type == LW_ROWS && f->refers < LW_T_COUNT_ && has_undecoded[f->refers]))
+        if (f->type == LW_FIELD_TYPE_UNDECODED || f->type == LW_FIELD_TYPE_CLASSED ||
+            (f->type == LW_FIELD_TYPE_ROWS && f->refers < LW_T_COUNT_ && has_undecoded[f->refers]))
           has_undecoded[t] = 1;
       }
     }
@@ -312,7 +312,7 @@ static uint64_t stored_sum(const lw_doc *doc, lw_field_type want, lw_table table
       lw_span s;
       memcpy(&s, r + f->offset, sizeof s);
       sum += s.len;
-    } else if (f->type == LW_ROWS) {
+    } else if (f->type == LW_FIELD_TYPE_ROWS) {
       uint32_t first = field_u32(r, f), n;
       memcpy(&n, r + f->offset + sizeof(uint32_t), sizeof n);
       for (uint32_t k = 0; k < n; k++) sum += stored_sum(doc, want, f->refers, first + k);
@@ -330,7 +330,7 @@ static void compute_payload_kinds(void) {
   uint32_t n = 0;
   const lw_attribute *a = lw_rows(NULL, LW_T_ATTRIBUTE, &n);
   for (uint32_t i = 0; i < n; i++)
-    if (a[i].space == LW_IDS_ATTRIBUTE || a[i].space == LW_IDS_OPCODE) payload_kind[a[i].space == LW_IDS_OPCODE][a[i].id] = (uint8_t)a[i].value;
+    if (a[i].space == LW_ID_SPACE_ATTRIBUTE || a[i].space == LW_ID_SPACE_OPCODE) payload_kind[a[i].space == LW_ID_SPACE_OPCODE][a[i].id] = (uint8_t)a[i].value;
 }
 
 static uint64_t pooled_rest(const lw_doc *doc, uint32_t section) {
@@ -353,7 +353,7 @@ static int default_read(const lw_doc *doc, uint32_t at) {
   const lw_constant *k = lw_rows(doc, LW_T_CONSTANT, &kn);
   const lw_object *o = lw_rows(doc, LW_T_OBJECT, &on);
   for (uint32_t i = 0; i < kn; i++)
-    if (k[i].object < on && o[k[i].object].heap != LW_HEAP_DIAGRAM && k[i].kind != LW_CONSTANT_UNDECODED && k[i].raw.len &&
+    if (k[i].object < on && o[k[i].object].heap != LW_HEAP_KIND_DIAGRAM && k[i].kind != LW_CONSTANT_KIND_UNDECODED && k[i].raw.len &&
         k[i].raw.at == at)
       return 1;
   return 0;
@@ -366,10 +366,10 @@ static void record_payloads(const lw_doc *doc, uint32_t heap, uint64_t *undecode
   if (heap >= hn) return;
   for (uint32_t k = 0; k < heaps[heap].records_count && heaps[heap].records_first + k < rn; k++) {
     const lw_record *r = &records[heaps[heap].records_first + k];
-    if (r->shape != LW_RECORD_BYTES) continue;
-    int opcode = (r->form & LW_FORM_OPCODE) != 0;
+    if (r->shape != LW_RECORD_SHAPE_BYTES) continue;
+    int opcode = (r->form & LW_RECORD_FLAG_OPCODE) != 0;
     uint8_t kind = payload_kind[opcode][r->id];
-    if (kind == NO_ATTRIBUTE || kind == LW_VALUE_UNKNOWN || kind == LW_VALUE_NUMBER ||
+    if (kind == NO_ATTRIBUTE || kind == LW_VALUE_KIND_UNKNOWN || kind == LW_VALUE_KIND_NUMBER ||
         (!opcode && r->id == DEFAULT_DATA && !default_read(doc, r->value)))
       *undecoded += r->extent;
   }
@@ -381,15 +381,15 @@ static void c_heap_payloads(const lw_doc *doc, uint32_t c_heap, uint64_t *classe
   const lw_record *records = lw_rows(doc, LW_T_RECORD, &rn);
   if (c_heap >= hn) return;
   for (uint32_t k = 0; k < heaps[c_heap].records_count && heaps[c_heap].records_first + k < rn; k++)
-    if (records[heaps[c_heap].records_first + k].shape == LW_RECORD_BYTES) *classed += records[heaps[c_heap].records_first + k].extent;
+    if (records[heaps[c_heap].records_first + k].shape == LW_RECORD_SHAPE_BYTES) *classed += records[heaps[c_heap].records_first + k].extent;
 }
 
 static uint8_t *emit_alloc(const lw_doc *doc, lw_emit_form form, size_t *len) {
   size_t need = 0;
   lw_status st = lw_emit(doc, form, NULL, 0, &need);
-  if (st != LW_BUFFER_TOO_SMALL && st != LW_OK) return NULL;
+  if (st != LW_STATUS_BUFFER_TOO_SMALL && st != LW_STATUS_OK) return NULL;
   uint8_t *out = malloc(need ? need : 1);
-  if (lw_emit(doc, form, out, need, len) != LW_OK) {
+  if (lw_emit(doc, form, out, need, len) != LW_STATUS_OK) {
     free(out);
     return NULL;
   }
@@ -407,26 +407,26 @@ static void fail(const char *path, int depth, int check, const char *what) {
 
 static int identity_edit(const lw_doc *doc, lw_doc **out) {
   lw_edit *e;
-  if (lw_edit_begin(doc, &e) != LW_OK) return 0;
+  if (lw_edit_begin(doc, &e) != LW_STATUS_OK) return 0;
   for (lw_table t = 0; t < lw_table_count(); t++) {
     const lw_table_info *info = lw_describe(t);
-    if (info->layer != LW_STORED) continue;
+    if (info->layer != LW_LAYER_STORED) continue;
     uint32_t n = 0;
     const void *rows = lw_rows(doc, t, &n);
     void *copy = malloc(n ? (size_t)n * info->row_size : 1);
     if (n) memcpy(copy, rows, (size_t)n * info->row_size);
     lw_status st = lw_edit_table(e, t, copy, n);
     free(copy);
-    if (st != LW_OK) {
+    if (st != LW_STATUS_OK) {
       lw_edit_abort(e);
       return 0;
     }
   }
   lw_refusal refusal;
   lw_status st = lw_edit_commit(e, out, &refusal);
-  if (st == LW_INVALID_EDIT)
+  if (st == LW_STATUS_INVALID_EDIT)
     fprintf(stderr, "refusal table %u field %u row %u rule %u\n", refusal.table, refusal.field, refusal.row, refusal.rule);
-  return st == LW_OK;
+  return st == LW_STATUS_OK;
 }
 
 static void account(const lw_doc *doc, const uint8_t *img, size_t len, int depth) {
@@ -449,8 +449,8 @@ static void account(const lw_doc *doc, const uint8_t *img, size_t len, int depth
     ts->sections++;
     if (sections[i].body_table == LW_T_OPAQUE) ts->opaque++;
     ts->total += body_len;
-    ts->undecoded += stored_sum(doc, LW_UNDECODED, sections[i].body_table, sections[i].body) + pooled_rest(doc, i);
-    ts->classed += stored_sum(doc, LW_CLASSED, sections[i].body_table, sections[i].body);
+    ts->undecoded += stored_sum(doc, LW_FIELD_TYPE_UNDECODED, sections[i].body_table, sections[i].body) + pooled_rest(doc, i);
+    ts->classed += stored_sum(doc, LW_FIELD_TYPE_CLASSED, sections[i].body_table, sections[i].body);
     if (sections[i].body_table == LW_T_HEAP) record_payloads(doc, sections[i].body, &ts->undecoded);
     if (sections[i].body_table == LW_T_C_HEAP) c_heap_payloads(doc, sections[i].body, &ts->classed);
   }
@@ -490,7 +490,7 @@ static row_span *row_find(row_span *map, size_t cap, uint64_t key) {
 }
 
 static int extent_holds_span(const lw_doc *doc, const lw_extent *e, const lw_field *f, const uint8_t *image) {
-  if (f->type != LW_SPAN && f->type != LW_TEXT && f->type != LW_UNDECODED && f->type != LW_CLASSED) return 1;
+  if (f->type != LW_FIELD_TYPE_SPAN && f->type != LW_FIELD_TYPE_TEXT && f->type != LW_FIELD_TYPE_UNDECODED && f->type != LW_FIELD_TYPE_CLASSED) return 1;
   const lw_table_info *info = lw_describe(e->table);
   uint32_t rows_in = 0;
   const uint8_t *rows = lw_rows(doc, e->table, &rows_in);
@@ -516,7 +516,7 @@ static int extents_nest(const lw_doc *doc, const uint8_t *image, size_t image_le
     const lw_table_info *info = lw_describe(e[i].table);
     uint32_t rows_in = 0;
     lw_rows(doc, e[i].table, &rows_in);
-    if (end > image_len || !info || info->layer != LW_STORED || e[i].row >= rows_in) ok = 0;
+    if (end > image_len || !info || info->layer != LW_LAYER_STORED || e[i].row >= rows_in) ok = 0;
     if (!ok) break;
     uint64_t key = ((uint64_t)e[i].table + 1) << 32 | e[i].row;
     row_span *r = row_find(rows, cap, key);
@@ -554,7 +554,7 @@ static int derived_in_range(const lw_doc *doc) {
   int ok = 1;
   for (lw_table t = 0; t < lw_table_count(); t++) {
     const lw_table_info *info = lw_describe(t);
-    if (info->layer != LW_DERIVED) continue;
+    if (info->layer != LW_LAYER_DERIVED) continue;
     uint32_t n = 0;
     struct timespec t0, t1;
     clock_gettime(CLOCK_MONOTONIC, &t0);
@@ -571,13 +571,13 @@ static int derived_in_range(const lw_doc *doc) {
         uint32_t a, b;
         uint16_t u16;
         switch (f->type) {
-          case LW_ROW:
-          case LW_ROWS: {
+          case LW_FIELD_TYPE_ROW:
+          case LW_FIELD_TYPE_ROWS: {
             if (f->refers == LW_NO_TABLE) break;
             uint32_t limit = 0;
             lw_rows(doc, f->refers, &limit);
             memcpy(&a, row + f->offset, 4);
-            if (f->type == LW_ROW) {
+            if (f->type == LW_FIELD_TYPE_ROW) {
               if (a != LW_NONE && a >= limit) ok = 0;
             } else {
               memcpy(&b, row + f->offset + 4, 4);
@@ -585,15 +585,15 @@ static int derived_in_range(const lw_doc *doc) {
             }
             break;
           }
-          case LW_SPAN:
-          case LW_UNDECODED:
-          case LW_TEXT:
+          case LW_FIELD_TYPE_SPAN:
+          case LW_FIELD_TYPE_UNDECODED:
+          case LW_FIELD_TYPE_TEXT:
             memcpy(&a, row + f->offset, 4);
             memcpy(&b, row + f->offset + 4, 4);
             if ((uint64_t)a + b > pool_len) ok = 0;
             break;
-          case LW_TABLE:
-          case LW_TABLE_ID:
+          case LW_FIELD_TYPE_TABLE:
+          case LW_FIELD_TYPE_TABLE_ID:
             memcpy(&u16, row + f->offset, 2);
             if (u16 >= lw_table_count()) ok = 0;
             break;
@@ -623,7 +623,7 @@ static int shift_pairs(const lw_doc *doc) {
   const lw_node *nd = lw_rows(doc, LW_T_NODE, &nn);
   uint32_t shifts = 0;
   for (uint32_t t = 0; t < nt; t++)
-    if (te[t].role == LW_TERMINAL_SHIFT_LEFT || te[t].role == LW_TERMINAL_SHIFT_RIGHT) shifts++;
+    if (te[t].role == LW_TERMINAL_ROLE_SHIFT_LEFT || te[t].role == LW_TERMINAL_ROLE_SHIFT_RIGHT) shifts++;
   if (!shifts) return 1;
   const lw_object *ob = lw_rows(doc, LW_T_OBJECT, &no);
   const lw_reference *rf = lw_rows(doc, LW_T_REFERENCE, &nr);
@@ -637,9 +637,9 @@ static int shift_pairs(const lw_doc *doc) {
   int ok = 1;
   for (uint32_t t = 0; t < nt; t++) {
     uint8_t role = te[t].role;
-    if (role != LW_TERMINAL_SHIFT_LEFT && role != LW_TERMINAL_SHIFT_RIGHT) continue;
+    if (role != LW_TERMINAL_ROLE_SHIFT_LEFT && role != LW_TERMINAL_ROLE_SHIFT_RIGHT) continue;
     sr_terminals++;
-    uint8_t other = role == LW_TERMINAL_SHIFT_LEFT ? LW_TERMINAL_SHIFT_RIGHT : LW_TERMINAL_SHIFT_LEFT;
+    uint8_t other = role == LW_TERMINAL_ROLE_SHIFT_LEFT ? LW_TERMINAL_ROLE_SHIFT_RIGHT : LW_TERMINAL_ROLE_SHIFT_LEFT;
     if (te[t].pair != LW_NONE) {
       sr_paired++;
       const lw_terminal *p = &te[te[t].pair];
@@ -679,7 +679,7 @@ static int ends_read(const lw_doc *doc) {
       if (e->type == LW_NONE) continue;
       typed_ends++;
       if (e->type != wi[i].type) ends_unlike_wire++;
-      if (!(wi[i].known & LW_WIRE_TYPE) || e->object == LW_NONE) ok = 0;
+      if (!(wi[i].known & LW_WIRE_FLAG_HAS_TYPE_CODE) || e->object == LW_NONE) ok = 0;
     }
     if (wi[i].source == LW_NONE || wi[i].type_code == CODE_REFNUM || wi[i].type_code == CODE_TYPED_REFNUM) continue;
     uint32_t own = en[wi[i].source].type;
@@ -703,7 +703,7 @@ static int framed(const lw_doc *doc) {
   for (uint32_t i = 0; i < nw; i++) {
     if (wi[i].frame == LW_NONE) unframed_wires++;
     if (wi[i].inside != LW_NONE) inner_wires++;
-    if (wi[i].known & LW_WIRE_ENDS_DISAGREE) disagreeing_wires++;
+    if (wi[i].known & LW_WIRE_FLAG_ENDS_DISAGREE) disagreeing_wires++;
   }
   return unframed_nodes + unframed_wires == before;
 }
@@ -720,7 +720,7 @@ static int check_doc(const lw_doc *doc, const uint8_t *img, size_t len, const ch
   }
   account(doc, img, len, depth);
   size_t e1_len = 0;
-  uint8_t *e1 = emit_alloc(doc, LW_EMIT_INFLATED, &e1_len);
+  uint8_t *e1 = emit_alloc(doc, LW_EMIT_FORM_INFLATED, &e1_len);
   if (!same(e1, e1_len, expected.p, expected.len)) {
     fail(path, depth, CHECK_INFLATED, "emit inflated differs from the reference inflation");
     failed = 1;
@@ -749,7 +749,7 @@ static int check_doc(const lw_doc *doc, const uint8_t *img, size_t len, const ch
     lw_doc *d2 = NULL;
     size_t e2_len = 0;
     uint8_t *e2 = NULL;
-    if (lw_parse(e1, e1_len, &d2) == LW_OK) e2 = emit_alloc(d2, LW_EMIT_INFLATED, &e2_len);
+    if (lw_parse(e1, e1_len, &d2) == LW_STATUS_OK) e2 = emit_alloc(d2, LW_EMIT_FORM_INFLATED, &e2_len);
     if (!same(e2, e2_len, e1, e1_len)) {
       fail(path, depth, CHECK_REPARSE, "parse(emit inflated) emits different bytes");
       failed = 1;
@@ -758,12 +758,12 @@ static int check_doc(const lw_doc *doc, const uint8_t *img, size_t len, const ch
     lw_release(d2);
   }
   size_t s_len = 0;
-  uint8_t *s = emit_alloc(doc, LW_EMIT_STORED, &s_len);
+  uint8_t *s = emit_alloc(doc, LW_EMIT_FORM_STORED, &s_len);
   {
     lw_doc *d3 = NULL;
     size_t e3_len = 0;
     uint8_t *e3 = NULL;
-    if (s && lw_parse(s, s_len, &d3) == LW_OK) e3 = emit_alloc(d3, LW_EMIT_INFLATED, &e3_len);
+    if (s && lw_parse(s, s_len, &d3) == LW_STATUS_OK) e3 = emit_alloc(d3, LW_EMIT_FORM_INFLATED, &e3_len);
     if (!same(e3, e3_len, expected.p, expected.len)) {
       fail(path, depth, CHECK_STORED, "parse(emit stored) does not inflate to the reference");
       failed = 1;
@@ -776,7 +776,7 @@ static int check_doc(const lw_doc *doc, const uint8_t *img, size_t len, const ch
     lw_doc *d4 = NULL;
     size_t e4_len = 0;
     uint8_t *e4 = NULL;
-    if (identity_edit(doc, &d4)) e4 = emit_alloc(d4, LW_EMIT_INFLATED, &e4_len);
+    if (identity_edit(doc, &d4)) e4 = emit_alloc(d4, LW_EMIT_FORM_INFLATED, &e4_len);
     if (!same(e4, e4_len, e1, e1_len)) {
       fail(path, depth, CHECK_EDIT, "an identity edit emits different bytes");
       failed = 1;
@@ -797,7 +797,7 @@ static int check_doc(const lw_doc *doc, const uint8_t *img, size_t len, const ch
       const desc *d = NULL;
       for (size_t k = 0; k < l.n; k++)
         if (l.d[k].tag == sections[i].tag && l.d[k].id == sections[i].id) d = &l.d[k];
-      if (lw_open(doc, i, &inner) != LW_OK || !d) {
+      if (lw_open(doc, i, &inner) != LW_STATUS_OK || !d) {
         fail(path, depth, CHECK_NESTED, "a nested document cannot be opened");
         failed = 1;
         continue;
@@ -853,10 +853,10 @@ static void check_file(const char *path) {
   lw_status st = lw_parse(bytes, len, &doc);
   clock_gettime(CLOCK_MONOTONIC, &t1);
   parse_seconds += (double)(t1.tv_sec - t0.tv_sec) + (double)(t1.tv_nsec - t0.tv_nsec) / 1e9;
-  if (st == LW_NOT_RSRC) S.not_rsrc++;
-  if (st == LW_TOO_LARGE) S.too_large++;
-  if (st == LW_OUT_OF_MEMORY) S.out_of_memory++;
-  if (st == LW_OK) {
+  if (st == LW_STATUS_NOT_RSRC) S.not_rsrc++;
+  if (st == LW_STATUS_TOO_LARGE) S.too_large++;
+  if (st == LW_STATUS_OUT_OF_MEMORY) S.out_of_memory++;
+  if (st == LW_STATUS_OK) {
     S.accepted++;
     if (derived_only) {
       if (!derived_in_range(doc)) {
@@ -976,7 +976,7 @@ static void summary(double wall) {
   if (derived > 0) {
     printf("derived tables, in the order requested:");
     for (lw_table t = 0; t < lw_table_count(); t++)
-      if (lw_describe(t)->layer == LW_DERIVED) printf(" %s %" PRIu64 " rows %.3f s;", lw_describe(t)->table, derived_rows[t], derived_seconds[t]);
+      if (lw_describe(t)->layer == LW_LAYER_DERIVED) printf(" %s %" PRIu64 " rows %.3f s;", lw_describe(t)->table, derived_rows[t], derived_seconds[t]);
     printf("\n");
   }
 }
@@ -1002,7 +1002,7 @@ static void print_text(const uint8_t *p, uint32_t len) {
 static int bytes_record(const uint8_t *row) {
   lw_record rec;
   memcpy(&rec, row, sizeof rec);
-  return rec.shape == LW_RECORD_BYTES;
+  return rec.shape == LW_RECORD_SHAPE_BYTES;
 }
 
 static void dump_doc(const lw_doc *doc, const char *name) {
@@ -1011,7 +1011,7 @@ static void dump_doc(const lw_doc *doc, const char *name) {
   printf("document %s\n", name);
   for (lw_table t = 0; t < lw_table_count(); t++) {
     const lw_table_info *info = lw_describe(t);
-    const int in_catalog = info->layer == LW_CATALOG;
+    const int in_catalog = info->layer == LW_LAYER_CATALOG;
     uint32_t n = 0;
     const uint8_t *rows = lw_rows(doc, t, &n);
     const uint8_t *doc_pool = lw_pool(doc, &doc_pool_len);
@@ -1037,53 +1037,53 @@ static void dump_doc(const lw_doc *doc, const char *name) {
         char cc[5];
         printf(" %s=", f->name);
         switch (f->type) {
-          case LW_U8:
+          case LW_FIELD_TYPE_U8:
             memcpy(&u8, v, 1);
             printf("%u", u8);
             break;
-          case LW_U16:
-          case LW_TABLE:
-          case LW_TABLE_ID:
+          case LW_FIELD_TYPE_U16:
+          case LW_FIELD_TYPE_TABLE:
+          case LW_FIELD_TYPE_TABLE_ID:
             memcpy(&u16, v, 2);
             printf("%u", u16);
             break;
-          case LW_U64:
+          case LW_FIELD_TYPE_U64:
             memcpy(&u64, v, 8);
             printf("%" PRIu64, u64);
             break;
-          case LW_I16:
+          case LW_FIELD_TYPE_I16:
             memcpy(&i16, v, 2);
             printf("%d", i16);
             break;
-          case LW_I32:
+          case LW_FIELD_TYPE_I32:
             memcpy(&i32, v, 4);
             printf("%d", i32);
             break;
-          case LW_I64:
+          case LW_FIELD_TYPE_I64:
             memcpy(&i64, v, 8);
             printf("%" PRId64, i64);
             break;
-          case LW_F32:
+          case LW_FIELD_TYPE_F32:
             memcpy(&f32, v, 4);
             printf("%.9g", (double)f32);
             break;
-          case LW_F64:
+          case LW_FIELD_TYPE_F64:
             memcpy(&f64, v, 8);
             printf("%.17g", f64);
             break;
-          case LW_FOURCC:
+          case LW_FIELD_TYPE_FOURCC:
             memcpy(&u32, v, 4);
             fourcc(u32, cc);
             printf("%s", cc);
             break;
-          case LW_ROWS:
+          case LW_FIELD_TYPE_ROWS:
             memcpy(&u32, v, 4);
             printf("%u+", u32);
             memcpy(&u32, v + 4, 4);
             printf("%u", u32);
             break;
-          case LW_CODE:
-          case LW_BOOL:
+          case LW_FIELD_TYPE_CODE:
+          case LW_FIELD_TYPE_BOOL:
             u32 = 0;
             if (f->size == 1) {
               memcpy(&u8, v, 1);
@@ -1095,14 +1095,14 @@ static void dump_doc(const lw_doc *doc, const char *name) {
               memcpy(&u32, v, 4);
             printf("%u", u32);
             break;
-          case LW_SPAN:
-          case LW_UNDECODED:
-          case LW_CLASSED:
-          case LW_TEXT:
+          case LW_FIELD_TYPE_SPAN:
+          case LW_FIELD_TYPE_UNDECODED:
+          case LW_FIELD_TYPE_CLASSED:
+          case LW_FIELD_TYPE_TEXT:
             memcpy(&s, v, sizeof s);
             if ((uint64_t)s.at + s.len > pool_len) {
               printf("<out of pool>");
-            } else if (f->type == LW_TEXT) {
+            } else if (f->type == LW_FIELD_TYPE_TEXT) {
               print_text(pool + s.at, s.len);
             } else {
               printf("%u:", s.len);
@@ -1131,7 +1131,7 @@ static void dump_doc(const lw_doc *doc, const char *name) {
   const lw_section *sections = lw_rows(doc, LW_T_SECTION, &n);
   for (uint32_t i = 0; i < n; i++) {
     lw_doc *inner;
-    if (sections[i].body_table == LW_T_FILE && lw_open(doc, i, &inner) == LW_OK) {
+    if (sections[i].body_table == LW_T_FILE && lw_open(doc, i, &inner) == LW_STATUS_OK) {
       char sub[256];
       snprintf(sub, sizeof sub, "%s/%u", name, i);
       dump_doc(inner, sub);
@@ -1146,7 +1146,7 @@ static int dump(const char *path) {
   lw_doc *doc;
   lw_status st = lw_parse(bytes, len, &doc);
   free(bytes);
-  if (st != LW_OK) {
+  if (st != LW_STATUS_OK) {
     printf("status %d\n", st);
     return 1;
   }
@@ -1170,13 +1170,13 @@ static int catalog_spans_in_pool(void) {
   int bad = 0;
   for (lw_table t = 0; t < lw_table_count(); t++) {
     const lw_table_info *info = lw_describe(t);
-    if (info->layer != LW_CATALOG) continue;
+    if (info->layer != LW_LAYER_CATALOG) continue;
     uint32_t n = 0;
     const uint8_t *rows = lw_rows(NULL, t, &n);
     for (uint32_t r = 0; r < n; r++)
       for (uint16_t i = 0; i < info->field_count; i++) {
         const lw_field *f = &info->fields[i];
-        if (f->type != LW_TEXT && f->type != LW_SPAN) continue;
+        if (f->type != LW_FIELD_TYPE_TEXT && f->type != LW_FIELD_TYPE_SPAN) continue;
         lw_span s;
         memcpy(&s, rows + (size_t)r * info->row_size + f->offset, sizeof s);
         if ((uint64_t)s.at + s.len > catalog_pool_len) {
@@ -1193,7 +1193,7 @@ static int open_enum(lw_span type) {
     const lw_table_info *info = lw_describe(t);
     for (uint16_t f = 0; f < info->field_count; f++) {
       const lw_field *field = &info->fields[f];
-      if ((field->flags & LW_FIELD_OPEN) && field->values && is_text(type, field->values)) return 1;
+      if ((field->flags & LW_FIELD_FLAG_OPEN) && field->values && is_text(type, field->values)) return 1;
     }
   }
   return 0;

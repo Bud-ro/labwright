@@ -438,7 +438,7 @@ fn pre100DefaultValue(c: *const Ctx, r: u32) ?Pre100Default {
         }
     }.order);
     if (at < slots.len and slots[at].entry == entry) return .{ .slot = slots[at].value };
-    return if (c.doc.get(.type_map_entry)[entry].flags & @backingInt(@import("dataspace.zig").Flag.unstored11) != 0) .unstored else null;
+    return if (c.doc.get(.type_map_entry)[entry].flags & @backingInt(@import("dataspace.zig").Flag.bit11) != 0) .unstored else null;
 }
 
 fn stored(b: *Builder, row: *rows.Constant, rec_row: u32) error{OutOfMemory}!void {

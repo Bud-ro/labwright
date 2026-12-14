@@ -71,33 +71,10 @@ fn refName(arena: std.mem.Allocator, table: []const u8) ![]const u8 {
     return std.fmt.allocPrint(arena, "{s}Row", .{try pascal(arena, table)});
 }
 
-fn commonPrefix(e: Enum) []const u8 {
-    if (e.values.len > 1) {
-        var n = e.values[0].name.len;
-        for (e.values[1..]) |v| n = @min(n, std.mem.indexOfDiff(u8, e.values[0].name, v.name) orelse n);
-        while (n > 0 and e.values[0].name[n - 1] != '_') n -= 1;
-        return e.values[0].name[0..n];
-    }
-    const name = e.values[0].name;
-    var n: usize = 0;
-    while (n < name.len and n < e.c_name.len and std.ascii.toUpper(e.c_name[n]) == name[n]) n += 1;
-    while (n > 0 and name[n - 1] != '_') n -= 1;
-    return name[0..n];
-}
-
-fn tagName(arena: std.mem.Allocator, prefix: []const u8, name: []const u8) ![]const u8 {
-    return std.ascii.allocLowerString(arena, name[prefix.len..]);
-}
-
 fn tagNames(arena: std.mem.Allocator, e: Enum) ![]const []const u8 {
-    const prefix = commonPrefix(e);
-    const own = try std.fmt.allocPrint(arena, "{s}_", .{e.c_name[type_prefix.len..]});
     const tags = try arena.alloc([]const u8, e.values.len);
-    for (tags, e.values) |*t, v| t.* = try tagName(arena, prefix, v.name);
-    const stripped = try arena.alloc([]const u8, tags.len);
-    for (stripped, tags) |*s, t| s.* = if (std.mem.startsWith(u8, t, own) and t.len > own.len and !std.ascii.isDigit(t[own.len])) t[own.len..] else t;
-    for (stripped, 0..) |s, i| for (stripped[0..i]) |before| if (std.mem.eql(u8, s, before)) return tags;
-    return stripped;
+    for (tags, e.values) |*t, v| t.* = v.name;
+    return tags;
 }
 
 fn backing(e: Enum) u16 {
@@ -197,17 +174,17 @@ fn writeEnum(g: *Gen, e: Enum) !void {
 const Kind = enum { plain, ref, run, coded, wide, boolean, table, text, bytes, catalog };
 
 fn kindOf(g: *const Gen, info: *const c.lw_table_info, f: c.lw_field) Kind {
-    const catalog = info.layer == c.LW_CATALOG;
+    const catalog = info.layer == c.LW_LAYER_CATALOG;
     switch (f.type) {
-        c.LW_SPAN, c.LW_UNDECODED, c.LW_CLASSED => return if (catalog) .catalog else .bytes,
-        c.LW_TEXT => return if (catalog) .catalog else if (f.refers == no_table) .bytes else .text,
-        c.LW_ROWS => return .run,
+        c.LW_FIELD_TYPE_SPAN, c.LW_FIELD_TYPE_UNDECODED, c.LW_FIELD_TYPE_CLASSED => return if (catalog) .catalog else .bytes,
+        c.LW_FIELD_TYPE_TEXT => return if (catalog) .catalog else if (f.refers == no_table) .bytes else .text,
+        c.LW_FIELD_TYPE_ROWS => return .run,
         else => {},
     }
-    if (f.type == c.LW_BOOL) return .boolean;
+    if (f.type == c.LW_FIELD_TYPE_BOOL) return .boolean;
     if (f.selector != null) return .plain;
-    if (f.type == c.LW_ROW and f.refers != no_table) return .ref;
-    if ((f.type == c.LW_TABLE or f.type == c.LW_TABLE_ID) and f.flags & c.LW_FIELD_NULLABLE == 0) return .table;
+    if (f.type == c.LW_FIELD_TYPE_ROW and f.refers != no_table) return .ref;
+    if ((f.type == c.LW_FIELD_TYPE_TABLE or f.type == c.LW_FIELD_TYPE_TABLE_ID) and f.flags & c.LW_FIELD_FLAG_NULLABLE == 0) return .table;
     if (f.values) |v| if (g.enumNamed(std.mem.span(v))) |e| {
         if (e.size == f.size) return .coded;
         if (e.size < f.size and !e.is_flag) return .wide;
@@ -217,14 +194,14 @@ fn kindOf(g: *const Gen, info: *const c.lw_table_info, f: c.lw_field) Kind {
 
 fn plainType(f: c.lw_field) []const u8 {
     return switch (f.type) {
-        c.LW_U8 => "u8",
-        c.LW_U16, c.LW_TABLE, c.LW_TABLE_ID => "u16",
-        c.LW_U64 => "u64",
-        c.LW_I16 => "i16",
-        c.LW_I32 => "i32",
-        c.LW_I64 => "i64",
-        c.LW_F32 => "f32",
-        c.LW_F64 => "f64",
+        c.LW_FIELD_TYPE_U8 => "u8",
+        c.LW_FIELD_TYPE_U16, c.LW_FIELD_TYPE_TABLE, c.LW_FIELD_TYPE_TABLE_ID => "u16",
+        c.LW_FIELD_TYPE_U64 => "u64",
+        c.LW_FIELD_TYPE_I16 => "i16",
+        c.LW_FIELD_TYPE_I32 => "i32",
+        c.LW_FIELD_TYPE_I64 => "i64",
+        c.LW_FIELD_TYPE_F32 => "f32",
+        c.LW_FIELD_TYPE_F64 => "f64",
         else => switch (f.size) {
             1 => "u8",
             2 => "u16",
@@ -261,7 +238,7 @@ fn writeRow(g: *Gen, t: u16) !void {
     var sorted: std.ArrayList(u8) = .empty;
     var count: usize = 0;
     for (info.fields[0..info.field_count]) |f| {
-        if (f.flags & c.LW_FIELD_SORTED == 0) continue;
+        if (f.flags & c.LW_FIELD_FLAG_SORTED == 0) continue;
         try sorted.print(g.arena, "{s}\"{s}\"", .{ if (count == 0) "" else ", ", std.mem.span(f.name) });
         count += 1;
     }
@@ -314,7 +291,7 @@ fn writeKey(g: *Gen, t: u16) !void {
 
 fn writeCodedKey(g: *Gen, t: u16, f: c.lw_field) !void {
     const info = g.tables[t];
-    if (f.type != c.LW_CODE or f.refers == no_table or f.case_count != 0) return;
+    if (f.type != c.LW_FIELD_TYPE_CODE or f.refers == no_table or f.case_count != 0) return;
     const selector = std.mem.span(f.selector orelse return);
     var buf: [4]c.lw_field = undefined;
     const parts = keyParts(g.tables[f.refers], &buf);
@@ -351,7 +328,7 @@ fn plainDefault(info: *const c.lw_table_info, comptime T: type, name: []const u8
     if (std.mem.endsWith(u8, name, "_first") or std.mem.endsWith(u8, name, "_count")) return "0";
     for (info.fields[0..info.field_count]) |f| {
         if (!std.mem.eql(u8, std.mem.span(f.name), name)) continue;
-        if ((f.type == c.LW_ROW and f.refers != no_table) or f.flags & c.LW_FIELD_NULLABLE != 0) return "std.math.maxInt(" ++ @typeName(T) ++ ")";
+        if ((f.type == c.LW_FIELD_TYPE_ROW and f.refers != no_table) or f.flags & c.LW_FIELD_FLAG_NULLABLE != 0) return "std.math.maxInt(" ++ @typeName(T) ++ ")";
     }
     return "0";
 }
@@ -429,11 +406,11 @@ pub fn main(init: std.process.Init) !void {
         }
         const e = g.enumNamed(std.mem.span(f.values.?)).?;
         e.held = true;
-        if (f.flags & c.LW_FIELD_OPEN != 0) e.open = true;
+        if (f.flags & c.LW_FIELD_FLAG_OPEN != 0) e.open = true;
     };
 
     var stored: usize = 0;
-    while (stored < count and tables[stored].layer == c.LW_STORED) stored += 1;
+    while (stored < count and tables[stored].layer == c.LW_LAYER_STORED) stored += 1;
 
     try out.print("const refs = @import(\"refs\");\n\n", .{});
     try out.print("pub const Table = enum(u16) {{\n", .{});

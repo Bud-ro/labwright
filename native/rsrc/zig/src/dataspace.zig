@@ -12,15 +12,15 @@ const gpa = doc_file.gpa;
 const Out = types.Out;
 
 pub const Flag = enum(u32) {
-    stored_value0 = 0x0001,
-    front_panel_operation = 0x0004,
-    unstored3 = 0x0008,
+    whole_value = 0x0001,
+    panel_operation = 0x0004,
+    bit3 = 0x0008,
     chart_history = 0x0010,
     member3_stored = 0x0020,
     member2_stored = 0x0040,
     first_member_skipped = 0x0200,
-    unstored10 = 0x0400,
-    unstored11 = 0x0800,
+    bit10 = 0x0400,
+    bit11 = 0x0800,
     has_save_data = 0x2000,
 
     fn in(f: Flag, flags: u32) bool {
@@ -113,7 +113,7 @@ const third = [_]u8{3};
 const second = [_]u8{2};
 
 fn specialMembers(flags: u32, version: Version) []const u8 {
-    if (Flag.front_panel_operation.in(flags)) return if (version.atLeast(Version.operation_member_1)) &operation_late else &operation_early;
+    if (Flag.panel_operation.in(flags)) return if (version.atLeast(Version.operation_member_1)) &operation_late else &operation_early;
     if (Flag.chart_history.in(flags)) return &history;
     if (Flag.member3_stored.in(flags)) return &third;
     if (Flag.member2_stored.in(flags)) return &second;
@@ -447,7 +447,7 @@ const Step = struct { end: usize, slot: ?usize };
 
 fn entry(w: *Walk, e: rows.TypeMapEntry, indexed: bool, at: usize) Error!Step {
     const flags = e.flags;
-    if (Flag.unstored3.in(flags) or Flag.unstored10.in(flags) or Flag.unstored11.in(flags)) return .{ .end = at, .slot = null };
+    if (Flag.bit3.in(flags) or Flag.bit10.in(flags) or Flag.bit11.in(flags)) return .{ .end = at, .slot = null };
     var index = e.type;
     if (indexed) {
         const listed = w.top_count orelse return w.fail(at);
@@ -455,7 +455,7 @@ fn entry(w: *Walk, e: rows.TypeMapEntry, indexed: bool, at: usize) Error!Step {
         index = w.b.word.items[w.top_first + e.type - 1].value;
     }
     const row = try w.member(w.scope, index, at);
-    if (Flag.has_save_data.in(flags) or Flag.stored_value0.in(flags)) {
+    if (Flag.has_save_data.in(flags) or Flag.whole_value.in(flags)) {
         const end = try w.valueEnd(w.scope, row, at, 0);
         return .{ .end = end, .slot = end };
     }

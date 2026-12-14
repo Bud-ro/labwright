@@ -773,7 +773,7 @@ class _Builder {
     return readings.first;
   }
 
-  bool _endsDisagree(int wire) => doc.wires.known(wire).has(LwWireKnown.endsDisagree);
+  bool _endsDisagree(int wire) => doc.wires.known(wire).has(LwWireFlags.endsDisagree);
 
   List<String> _classAt(LvType? type, {required bool array}) =>
       (array ? type?.element ?? type : type)?.resolved?.className ?? const [];
@@ -1095,16 +1095,16 @@ class _Builder {
   LvSelectorRange _range(int r, int frame, List<String> strings) {
     final ranges = doc.caseRanges;
     var low = ranges.low(r);
-    var high = ranges.textForm(r) == LwCaseText.number ? ranges.high(r) : null;
+    var high = ranges.textForm(r) == LwCaseTextForm.number ? ranges.high(r) : null;
     switch (ranges.textForm(r)) {
-      case LwCaseText.text || LwCaseText.packedText:
+      case LwCaseTextForm.text || LwCaseTextForm.packedText:
         low = strings.length;
         strings.add(doc.text(ranges.text(r)));
         if (!ranges.highText(r).isEmpty) {
           high = strings.length;
           strings.add(doc.text(ranges.highText(r)));
         }
-      case LwCaseText.number:
+      case LwCaseTextForm.number:
     }
     return LvSelectorRange(
       low: low,

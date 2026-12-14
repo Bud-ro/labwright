@@ -24,20 +24,20 @@
   "records; some open a scope that later records sit inside, which makes the stream a tree. The record " \
   "that closes a scope is not a row: it follows from the one that opened it.\n\nIn an lw_heap's body, " \
   "after its big-endian u32 length, a record begins with a lead byte and an id byte, and its id is the " \
-  "lead's low two bits (the page) above the id byte. A lead of 0x04 to 0x06 is an LW_RECORD_NUMBER of " \
-  "no value bytes. A lead above 0x1f whose low nibble is 4 to 6 is an attribute: of high nibble 0xc an " \
-  "LW_RECORD_BYTES, whose third byte is its length, or 0xff and a big-endian u16, or 0xfe and a " \
-  "big-endian u32, and then its bytes; of any other an LW_RECORD_NUMBER, followed by its value, " \
-  "big-endian, in as many bytes as the high nibble says (2: one, 4: two, 6: three, 8: four; 0 and 0xe " \
-  "none, 0xe being LW_FORM_FLAG_SET). A lead of 0x10 to 0x13 whose fourth byte is an item tag opens a " \
-  "scope: an LW_RECORD_OBJECT when its third byte is 2 and the items are 0xfe and the class code " \
-  "(big-endian u16), then 0xfd and the oid; else an LW_RECORD_LIST of as many items as its third byte " \
-  "says, big-endian u16 numbers after one 0xfb, or each a tag and a value (0xfd an oid; 0xfe, or 0xfa, " \
-  "a big-endian u16). A lead of 0x14 to 0x17 whose third byte is 1 and fourth 0xfd is an " \
-  "LW_RECORD_REFERENCE, the oid after it. An oid is a big-endian u16 below 0x8000, else 0x80 0x00 and " \
-  "a big-endian u32. A lead of 0x08 to 0x0b closes the open scope of that page and id byte and is no " \
-  "row; any other lead up to 0x1f is an LW_RECORD_TOKEN of those two bytes. An lw_c_heap differs where " \
-  "lw_record_form says."
+  "lead's low two bits (the page) above the id byte. A lead of 0x04 to 0x06 is an " \
+  "LW_RECORD_SHAPE_NUMBER of no value bytes. A lead above 0x1f whose low nibble is 4 to 6 is an " \
+  "attribute: of high nibble 0xc an LW_RECORD_SHAPE_BYTES, whose third byte is its length, or 0xff and " \
+  "a big-endian u16, or 0xfe and a big-endian u32, and then its bytes; of any other an " \
+  "LW_RECORD_SHAPE_NUMBER, followed by its value, big-endian, in as many bytes as the high nibble says " \
+  "(2: one, 4: two, 6: three, 8: four; 0 and 0xe none, 0xe being LW_RECORD_FLAG_ONE). A lead of 0x10 " \
+  "to 0x13 whose fourth byte is an item tag opens a scope: an LW_RECORD_SHAPE_OBJECT when its third " \
+  "byte is 2 and the items are 0xfe and the class code (big-endian u16), then 0xfd and the oid; else " \
+  "an LW_RECORD_SHAPE_LIST of as many items as its third byte says, big-endian u16 numbers after one " \
+  "0xfb, or each a tag and a value (0xfd an oid; 0xfe, or 0xfa, a big-endian u16). A lead of 0x14 to " \
+  "0x17 whose third byte is 1 and fourth 0xfd is an LW_RECORD_SHAPE_REFERENCE, the oid after it. An " \
+  "oid is a big-endian u16 below 0x8000, else 0x80 0x00 and a big-endian u32. A lead of 0x08 to 0x0b " \
+  "closes the open scope of that page and id byte and is no row; any other lead up to 0x1f is an " \
+  "LW_RECORD_SHAPE_TOKEN of those two bytes. An lw_c_heap differs where lw_record_flags says."
 #define LW_DOC_LW_T_ITEM \
   "One item of a record that is a list."
 #define LW_DOC_LW_T_TYPE_POOL \
@@ -54,14 +54,14 @@
   "The default values of a data space."
 #define LW_DOC_LW_T_DATA_SLOT \
   "One default value, flattened by its type. A type-map entry has none when it has " \
-  "LW_TYPE_MAP_FLAG_UNSTORED3, LW_TYPE_MAP_FLAG_UNSTORED10 or LW_TYPE_MAP_FLAG_UNSTORED11; else, with " \
-  "LW_TYPE_MAP_FLAG_HAS_SAVE_DATA or LW_TYPE_MAP_FLAG_STORED_VALUE0, its whole value, read by the " \
+  "LW_TYPE_MAP_FLAG_BIT3, LW_TYPE_MAP_FLAG_BIT10 or LW_TYPE_MAP_FLAG_BIT11; else, with " \
+  "LW_TYPE_MAP_FLAG_HAS_SAVE_DATA or LW_TYPE_MAP_FLAG_WHOLE_VALUE, its whole value, read by the " \
   "entry's type; else, for a cluster entry, some of its members end to end: with " \
-  "LW_TYPE_MAP_FLAG_FRONT_PANEL_OPERATION member 2 (0-based) in a file saved before LabVIEW 10.0 and " \
-  "member 1 from 10.0, with LW_TYPE_MAP_FLAG_CHART_HISTORY members 1 to 3. Before 10.0 every control " \
-  "and every diagram constant names its entry by its tdOffset attribute (0x127); from 10.0 none does, " \
-  "most entries are blocks of the compiled data space, and which control or constant an entry belongs " \
-  "to is not yet decoded."
+  "LW_TYPE_MAP_FLAG_PANEL_OPERATION member 2 (0-based) in a file saved before LabVIEW 10.0 and member " \
+  "1 from 10.0, with LW_TYPE_MAP_FLAG_CHART_HISTORY members 1 to 3. Before 10.0 every control and " \
+  "every diagram constant names its entry by its tdOffset attribute (0x127); from 10.0 none does, most " \
+  "entries are blocks of the compiled data space, and which control or constant an entry belongs to is " \
+  "not yet decoded."
 #define LW_DOC_LW_T_LINK_LIST \
   "One list of the file's dependencies. The links of a list are consecutive rows, and the lists cover " \
   "LW_T_LINK in order."
@@ -75,7 +75,7 @@
 #define LW_DOC_LW_T_NUMBER_BLOCK \
   "A section made of numbers: tables of object ids, small fixed records, counted lists."
 #define LW_DOC_LW_T_NUMBER_RECORD \
-  "One record of a number block of form LW_NUMBERS_RECORDS or LW_NUMBERS_SCOPES."
+  "One record of a number block of form LW_NUMBER_FORM_RECORDS or LW_NUMBER_FORM_SCOPES."
 #define LW_DOC_LW_T_DIGEST \
   "A section of 16-byte digests whose inputs are not known."
 #define LW_DOC_LW_T_VERSION \
@@ -106,16 +106,16 @@
 #define LW_DOC_LW_T_CODE \
   "Compiled code for one architecture. Integers are little-endian in the file but architecture.\n\nThe " \
   "header is five words, unknown0, architecture, table_at, unknown12 and unknown16, and the characters " \
-  "\"code\". In LW_CODE_IMAGE, image holds what follows. LW_CODE_REGIONS is read for the architectures " \
-  "i386 and m386, whose address words are 4 bytes, and wx64, mx64 and AM64, whose address words are 8; " \
-  "what follows the header is: unknown24, unknown28, an address word of zero, and the offset of the " \
-  "trailer as an address word; fill zero bytes, then the regions back to back up to table_at; the " \
-  "fixup table: the word 0xBADEEBAD, the number of imports, the number of regions, two zero words and " \
-  "each region's offset; each import as its two half-words, a count and that many fixups; and each " \
-  "region's offset again, a count and that many fixups; the trailer: the characters \"CODE\", " \
-  "trailer_unknown4, two address words of zero, the trailer's offset again, a count of texts, and each " \
-  "text as a word of its length and its bytes, padded with zero bytes to a multiple of four. " \
-  "LW_CODE_LISTS is read for the same architectures; what follows the header is: unknown24 and " \
+  "\"code\". In LW_CODE_FORM_IMAGE, image holds what follows. LW_CODE_FORM_REGIONS is read for the " \
+  "architectures i386 and m386, whose address words are 4 bytes, and wx64, mx64 and AM64, whose " \
+  "address words are 8; what follows the header is: unknown24, unknown28, an address word of zero, and " \
+  "the offset of the trailer as an address word; fill zero bytes, then the regions back to back up to " \
+  "table_at; the fixup table: the word 0xBADEEBAD, the number of imports, the number of regions, two " \
+  "zero words and each region's offset; each import as its two half-words, a count and that many " \
+  "fixups; and each region's offset again, a count and that many fixups; the trailer: the characters " \
+  "\"CODE\", trailer_unknown4, two address words of zero, the trailer's offset again, a count of texts, " \
+  "and each text as a word of its length and its bytes, padded with zero bytes to a multiple of four. " \
+  "LW_CODE_FORM_LISTS is read for the same architectures; what follows the header is: unknown24 and " \
   "unknown28 when unknown12 has bit 0x100, an address word of zero, and the offset of the trailer as " \
   "an address word; one region, up to table_at; entries: eight bytes an entry, an offset word that " \
   "lies in the region and two half-words, up to and including the first entry whose offset word is 1; " \
@@ -124,12 +124,12 @@
   "address word whose value is an offset into the region; fill zero bytes up to the trailer; the " \
   "trailer: the characters \"CODE\", trailer_unknown4, trailer_fill zero bytes, the trailer's offset " \
   "again as an address word, and, when counted is 1, a count of texts and the texts as in " \
-  "LW_CODE_REGIONS. Offsets are from the start of the section. The library frames every count, offset " \
-  "and word of those layouts; it classes the bytes of the regions as machine code and data for the " \
-  "architecture and does not interpret them."
+  "LW_CODE_FORM_REGIONS. Offsets are from the start of the section. The library frames every count, " \
+  "offset and word of those layouts; it classes the bytes of the regions as machine code and data for " \
+  "the architecture and does not interpret them."
 #define LW_DOC_LW_T_CODE_REGION \
-  "One region of a code section of form LW_CODE_REGIONS, or the one region of a code section of form " \
-  "LW_CODE_LISTS, which lists no fixups."
+  "One region of a code section of form LW_CODE_FORM_REGIONS, or the one region of a code section of " \
+  "form LW_CODE_FORM_LISTS, which lists no fixups."
 #define LW_DOC_LW_T_CODE_IMPORT \
   "One import of a code section's fixup table: two half-words that are framed but whose roles are not " \
   "known, and the fixups listed after them."
@@ -159,9 +159,10 @@
 #define LW_DOC_LW_T_ICON_LAYER \
   "One layer of an icon edit. Its data is unknown0 and unknown4 as i32, its picture, u32-counted, its " \
   "name, u32-counted, unknown_end0, unknown_end1 and unknown_end2 as u16. A picture of form " \
-  "LW_ICON_PICTURE_PIXMAP or LW_ICON_PICTURE_MASKED is one drawing instruction: the u16 opcode, the " \
-  "u32 length of what follows, the u32 length of the pixels, top, left, bottom and right as i16, depth " \
-  "as u16, unknown20 and unknown24 as u32, unknown28 as u16, the pixels and, for 0x28, the mask."
+  "LW_ICON_PICTURE_FORM_PIXMAP or LW_ICON_PICTURE_FORM_MASKED is one drawing instruction: the u16 " \
+  "opcode, the u32 length of what follows, the u32 length of the pixels, top, left, bottom and right " \
+  "as i16, depth as u16, unknown20 and unknown24 as u32, unknown28 as u16, the pixels and, for 0x28, " \
+  "the mask."
 #define LW_DOC_LW_T_PRINT \
   "Print settings. Integers and floats are little-endian in the file; a float is held as the bits of " \
   "an IEEE single. 28 zero bytes follow unknown44, and 8 follow half116."
@@ -190,7 +191,7 @@
   "A heap in the c encoding, a BDHc or FPHc section: a big-endian u32 counting the bytes after it, a " \
   "stream of records, a table of big-endian u16 values, and a big-endian u32 giving the table's length " \
   "in bytes. The stream is read by the rules of lw_heap's records, except that an object or reference " \
-  "holds no oid (LW_FORM_BARE_OID, LW_FORM_VOID_OID)."
+  "holds no oid (LW_RECORD_FLAG_BARE_OID, LW_RECORD_FLAG_VOID_OID)."
 #define LW_DOC_LW_T_DIRECTORY \
   "A library's directory, an ADir section: big-endian u32 words, the second the characters adir, then " \
   "a big-endian u32 count and that many entries."
@@ -200,7 +201,7 @@
 #define LW_DOC_LW_T_FAULT \
   "Where decoding stopped, and why. A heap of LW_T_C_HEAP (BDHc, FPHc) is framed into records and a " \
   "BDHP or FPHP heap is held opaque, but no object, node, wire or control is derived from either: each " \
-  "such section has a fault of reason LW_FAULT_OLDER_FORM_NOT_DERIVED."
+  "such section has a fault of reason LW_FAULT_REASON_OLDER_FORM_NOT_DERIVED."
 #define LW_DOC_LW_T_OBJECT \
   "One object of a diagram or panel: a node, a wire, a terminal, a control, a label. Rows are in the " \
   "order the heaps hold them, so an object's descendants are the rows after it up to `end`, and its " \
@@ -210,44 +211,44 @@
 #define LW_DOC_LW_T_REFERENCE \
   "One reference from one object to another."
 #define LW_DOC_LW_T_EXTENT \
-  "Where one stored row lies in the file lw_emit writes in the LW_EMIT_INFLATED form, and where single " \
-  "fields of it lie. Rows are in file order, a row before its fields. Every stored row of the document " \
-  "has at least one extent of its own (field LW_NO_FIELD), which covers all that is written for it, " \
-  "the length words and padding of its parts included; a row that writes nothing, as a code region or " \
-  "a number block of no bytes, has an extent of length 0.\n\nA field extent covers the field's own bytes " \
-  "and nothing else: a text without the length before it, the bytes of an LW_RECORD_BYTES record (its " \
-  "`value` field) without the record's head, which lw_coverage counts undecoded when the record's id " \
-  "has no row of LW_T_ATTRIBUTE or one of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER, or for a " \
-  "defaultData record (0x25a) as lw_coverage.undecoded says. A field that has no bytes of its own, or " \
-  "none at all, has no extent. Two fields with bytes have none either: lw_font.name, whose bytes " \
-  "follow the font entries of their table, outside the font's row extent, and the value of an " \
-  "LW_RECORD_NUMBER record, which is the last `extent` bytes of the record's row extent, big-endian. A " \
-  "field extent lies inside its row's extent, but for the fields of LW_T_SECTION, which lie in the " \
-  "info area: its tag in the entry of its block, which the block's sections share, its id in its " \
-  "descriptor and its name in the name table. Only the tables whose lw_table_info.placed_fields is 1 " \
-  "have field extents, and not for every field; in a table whose placed_fields is 0, a row's extent is " \
-  "where its fields lie, together. Extents of the same range are in the order of how deep their table " \
-  "lies under the tables that hold its rows through rows fields, the shallowest first, so that a row " \
-  "comes before the rows it holds; then of their tables, then of their rows.\n\nThe container's own " \
-  "framing has no extent of its own: the extent of an LW_T_SECTION row covers its length word and its " \
-  "body; the padding after a section, the info area, block list, descriptors and name table lie in the " \
-  "extent of the LW_T_FILE row alone, but where a row of LW_T_DEVIATION (one of rule " \
-  "LW_RULE_SECTION_GAP among them) stands for some of them, which has its own extent. The rows of a " \
-  "document nested in a section (LW_T_FILE) are not here: the inner document's own LW_T_EXTENT places " \
-  "them in its own emission, which is the section's body inflated.\n\nA consumer that holds the bytes " \
-  "given to lw_parse maps each section to its stored bytes so: the image starts at lw_file.image_at; " \
-  "the first section starts at offset 32 of the image, plus the length of the bytes of the deviation " \
-  "of rule LW_RULE_DATA_LEAD when there is one; the sections follow in data_order, each a big-endian " \
-  "u32 length and that many stored bytes, then as many bytes as the section's deviation of rule " \
-  "LW_RULE_SECTION_GAP holds when it has one, else zeros up to the next offset of the image that is a " \
-  "multiple of 4; the info area starts where the last section's padding ends. When " \
-  "lw_section.compressed is 0 the stored bytes are the body. When it is 1 they are a big-endian u32, " \
-  "the length of the body inflated, then a zlib stream (RFC 1950) that inflates to the body; that " \
-  "word, the stream and the padding after them are not in the LW_EMIT_INFLATED form. Byte k of a " \
-  "section's body is byte `at` + 4 + k of the emission, `at` that of the section's row extent; a byte " \
-  "of a compressed section has no stored position of its own. Which of the two a section is, " \
-  "lw_section.compressed says: the stored bytes are not to be sniffed. A document lw_open gives was " \
-  "parsed from its section's inflated body."
+  "Where one stored row lies in the file lw_emit writes in the LW_EMIT_FORM_INFLATED form, and where " \
+  "single fields of it lie. Rows are in file order, a row before its fields. Every stored row of the " \
+  "document has at least one extent of its own (field LW_NO_FIELD), which covers all that is written " \
+  "for it, the length words and padding of its parts included; a row that writes nothing, as a code " \
+  "region or a number block of no bytes, has an extent of length 0.\n\nA field extent covers the field's " \
+  "own bytes and nothing else: a text without the length before it, the bytes of an " \
+  "LW_RECORD_SHAPE_BYTES record (its `value` field) without the record's head, which lw_coverage " \
+  "counts undecoded when the record's id has no row of LW_T_ATTRIBUTE or one of value kind " \
+  "LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER, or for a defaultData record (0x25a) as " \
+  "lw_coverage.undecoded says. A field that has no bytes of its own, or none at all, has no extent. " \
+  "Two fields with bytes have none either: lw_font.name, whose bytes follow the font entries of their " \
+  "table, outside the font's row extent, and the value of an LW_RECORD_SHAPE_NUMBER record, which is " \
+  "the last `extent` bytes of the record's row extent, big-endian. A field extent lies inside its " \
+  "row's extent, but for the fields of LW_T_SECTION, which lie in the info area: its tag in the entry " \
+  "of its block, which the block's sections share, its id in its descriptor and its name in the name " \
+  "table. Only the tables whose lw_table_info.placed_fields is 1 have field extents, and not for every " \
+  "field; in a table whose placed_fields is 0, a row's extent is where its fields lie, together. " \
+  "Extents of the same range are in the order of how deep their table lies under the tables that hold " \
+  "its rows through rows fields, the shallowest first, so that a row comes before the rows it holds; " \
+  "then of their tables, then of their rows.\n\nThe container's own framing has no extent of its own: " \
+  "the extent of an LW_T_SECTION row covers its length word and its body; the padding after a section, " \
+  "the info area, block list, descriptors and name table lie in the extent of the LW_T_FILE row alone, " \
+  "but where a row of LW_T_DEVIATION (one of rule LW_RULE_SECTION_GAP among them) stands for some of " \
+  "them, which has its own extent. The rows of a document nested in a section (LW_T_FILE) are not " \
+  "here: the inner document's own LW_T_EXTENT places them in its own emission, which is the section's " \
+  "body inflated.\n\nA consumer that holds the bytes given to lw_parse maps each section to its stored " \
+  "bytes so: the image starts at lw_file.image_at; the first section starts at offset 32 of the image, " \
+  "plus the length of the bytes of the deviation of rule LW_RULE_DATA_LEAD when there is one; the " \
+  "sections follow in data_order, each a big-endian u32 length and that many stored bytes, then as " \
+  "many bytes as the section's deviation of rule LW_RULE_SECTION_GAP holds when it has one, else zeros " \
+  "up to the next offset of the image that is a multiple of 4; the info area starts where the last " \
+  "section's padding ends. When lw_section.compressed is 0 the stored bytes are the body. When it is 1 " \
+  "they are a big-endian u32, the length of the body inflated, then a zlib stream (RFC 1950) that " \
+  "inflates to the body; that word, the stream and the padding after them are not in the " \
+  "LW_EMIT_FORM_INFLATED form. Byte k of a section's body is byte `at` + 4 + k of the emission, `at` " \
+  "that of the section's row extent; a byte of a compressed section has no stored position of its own. " \
+  "Which of the two a section is, lw_section.compressed says: the stored bytes are not to be sniffed. " \
+  "A document lw_open gives was parsed from its section's inflated body."
 #define LW_DOC_LW_T_NODE \
   "One thing on a diagram that data flows through."
 #define LW_DOC_LW_T_TERMINAL \
@@ -275,8 +276,8 @@
   "elements of an array have none; read their lw_object.type and carries, the lw_label rows they own " \
   "and their rows of LW_T_OBJECT_TEXT. A control file (LVCC) is observed to have at most one. Its " \
   "connector (lw_summary.connector) is observed to be a typedef whose base is the control's type where " \
-  "its save record has LW_SAVE_TYPEDEF, and the control's own type row where it has neither " \
-  "LW_SAVE_TYPEDEF nor LW_SAVE_STRICT_TYPEDEF."
+  "its save record has LW_VI_STATUS_FLAG_TYPEDEF, and the control's own type row where it has neither " \
+  "LW_VI_STATUS_FLAG_TYPEDEF nor LW_VI_STATUS_FLAG_STRICT_TYPEDEF."
 #define LW_DOC_LW_T_DRAW \
   "What a viewer shows, in the order to paint it, for each diagram and each panel. An object is one " \
   "row unless its parts are painted at different times; then it has one row per part, each at its " \
@@ -405,13 +406,13 @@
 #define LW_DOC_lw_record__id \
   "which attribute, reference, list or object slot this is: a 10-bit id, its page in bits 8 and 9. Its " \
   "row of LW_T_ATTRIBUTE, if any, has the key (space << 16) | id, the space being the lw_id_space of " \
-  "its shape and form; an LW_RECORD_OBJECT's id is in none of them"
+  "its shape and form; an LW_RECORD_SHAPE_OBJECT's id is in none of them"
 #define LW_DOC_lw_record__shape ""
 #define LW_DOC_lw_record__form ""
 #define LW_DOC_lw_record__value \
-  "by shape. The bytes of an LW_RECORD_BYTES record are undecoded when its id has no row of " \
-  "LW_T_ATTRIBUTE or one of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER, and those of a defaultData " \
-  "record (0x25a) as lw_coverage.undecoded says"
+  "by shape. The bytes of an LW_RECORD_SHAPE_BYTES record are undecoded when its id has no row of " \
+  "LW_T_ATTRIBUTE or one of value kind LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER, and those of a " \
+  "defaultData record (0x25a) as lw_coverage.undecoded says"
 #define LW_DOC_lw_record__extent \
   "by shape"
 #define LW_DOC_lw_item__value \
@@ -542,20 +543,21 @@
 #define LW_DOC_lw_number_block__rest \
   "what follows the numbers the form describes"
 #define LW_DOC_lw_number_record__word \
-  "the first word. LW_NUMBERS_RECORDS: never less than the previous record's. LW_NUMBERS_SCOPES: the " \
-  "word after the lead, zero after LW_SCOPE_CLOSE"
+  "the first word. LW_NUMBER_FORM_RECORDS: never less than the previous record's. " \
+  "LW_NUMBER_FORM_SCOPES: the word after the lead, zero after LW_NUMBER_SCOPE_CLOSE"
 #define LW_DOC_lw_number_record__second \
-  "LW_NUMBERS_RECORDS: the second word, whose role is not known. LW_NUMBERS_SCOPES: zero"
+  "LW_NUMBER_FORM_RECORDS: the second word, whose role is not known. LW_NUMBER_FORM_SCOPES: zero"
 #define LW_DOC_lw_number_record__byte \
-  "LW_NUMBERS_RECORDS: the byte after the two words, whose role is not known. LW_NUMBERS_SCOPES: zero"
+  "LW_NUMBER_FORM_RECORDS: the byte after the two words, whose role is not known. " \
+  "LW_NUMBER_FORM_SCOPES: zero"
 #define LW_DOC_lw_number_record__scope \
-  "LW_NUMBERS_SCOPES: the lead. LW_NUMBERS_RECORDS: LW_SCOPE_NONE"
+  "LW_NUMBER_FORM_SCOPES: the lead. LW_NUMBER_FORM_RECORDS: LW_NUMBER_SCOPE_NONE"
 #define LW_DOC_lw_number_record__reserved \
   "zero"
 #define LW_DOC_lw_digest__section ""
 #define LW_DOC_lw_digest__form ""
 #define LW_DOC_lw_digest__version \
-  "LW_DIGEST_VERSIONED: the version word"
+  "LW_DIGEST_FORM_VERSIONED: the version word"
 #define LW_DOC_lw_digest__digest \
   "the first 16-byte digest, whose input is not known"
 #define LW_DOC_lw_digest__second \
@@ -632,17 +634,17 @@
 #define LW_DOC_lw_save_record__unknown116 \
   "the big-endian word at offset 116, whose role is not known"
 #define LW_DOC_lw_save_record__unknown136 \
-  "LW_SAVE_TAIL_GUID_BYTE: the byte at offset 136; LW_SAVE_TAIL_GUID_WORDS and LW_SAVE_TAIL_DIGEST: " \
-  "the big-endian word there; its role is not known"
+  "LW_SAVE_TAIL_FORM_GUID_BYTE: the byte at offset 136; LW_SAVE_TAIL_FORM_GUID_WORDS and " \
+  "LW_SAVE_TAIL_FORM_DIGEST: the big-endian word there; its role is not known"
 #define LW_DOC_lw_save_record__unknown140 \
   "the big-endian word at offset 140, whose role is not known"
 #define LW_DOC_lw_save_record__unknown120 \
   "the 16 bytes at offset 120, like unknown52"
 #define LW_DOC_lw_save_record__digest144 \
-  "LW_SAVE_TAIL_DIGEST, the 16 bytes at offset 144: the MD5 digest of no bytes, 16 zero bytes or " \
+  "LW_SAVE_TAIL_FORM_DIGEST, the 16 bytes at offset 144: the MD5 digest of no bytes, 16 zero bytes or " \
   "another digest whose input is not known"
 #define LW_DOC_lw_save_record__tail \
-  "LW_SAVE_TAIL_OTHER, what follows digest96"
+  "LW_SAVE_TAIL_FORM_OTHER, what follows digest96"
 #define LW_DOC_lw_history__section ""
 #define LW_DOC_lw_history__format_version \
   "the record's format"
@@ -702,11 +704,11 @@
 #define LW_DOC_lw_type_ref__section ""
 #define LW_DOC_lw_type_ref__form ""
 #define LW_DOC_lw_type_ref__index \
-  "LW_TYPE_REF_INDEX: the 1-based position in the top-level list of the document's one VCTP pool"
+  "LW_TYPE_REF_FORM_INDEX: the 1-based position in the top-level list of the document's one VCTP pool"
 #define LW_DOC_lw_type_ref__pool \
-  "LW_TYPE_REF_POOL: the section's own pool; otherwise LW_NONE"
+  "LW_TYPE_REF_FORM_POOL: the section's own pool; otherwise LW_NONE"
 #define LW_DOC_lw_type_ref__rest \
-  "LW_TYPE_REF_PREFIXED, the bytes after the length"
+  "LW_TYPE_REF_FORM_PREFIXED, the bytes after the length"
 #define LW_DOC_lw_icon__section ""
 #define LW_DOC_lw_icon__depth \
   "bits per pixel: 8, 4 or 1"
@@ -723,26 +725,26 @@
 #define LW_DOC_lw_image__depth \
   "bits per pixel"
 #define LW_DOC_lw_image__unknown16 \
-  "not LW_IMAGE_HEADER: the half-word at offset 16, whose role is not known"
+  "not LW_IMAGE_FORM_HEADER: the half-word at offset 16, whose role is not known"
 #define LW_DOC_lw_image__pixel_bytes \
   "the raster's size in bytes; another value before a PNG"
 #define LW_DOC_lw_image__picture \
   "the PNG forms: the PNG; otherwise LW_NONE"
 #define LW_DOC_lw_image__length12 \
-  "not LW_IMAGE_HEADER: the word at offset 12, the number of bytes after it"
+  "not LW_IMAGE_FORM_HEADER: the word at offset 12, the number of bytes after it"
 #define LW_DOC_lw_image__length18 \
-  "not LW_IMAGE_HEADER: the word at offset 18, the number of bytes after it"
+  "not LW_IMAGE_FORM_HEADER: the word at offset 18, the number of bytes after it"
 #define LW_DOC_lw_image__unknown40 \
-  "not LW_IMAGE_HEADER: the word at offset 40, whose role is not known"
+  "not LW_IMAGE_FORM_HEADER: the word at offset 40, whose role is not known"
 #define LW_DOC_lw_image__unknown44 \
-  "not LW_IMAGE_HEADER: the half-word at offset 44, whose role is not known"
+  "not LW_IMAGE_FORM_HEADER: the half-word at offset 44, whose role is not known"
 #define LW_DOC_lw_image__unknown46 \
-  "LW_IMAGE_PADDED_PNG: the half-word at offset 46, whose role is not known"
+  "LW_IMAGE_FORM_PADDED_PNG: the half-word at offset 46, whose role is not known"
 #define LW_DOC_lw_image__head \
-  "LW_IMAGE_HEADER, the 6 bytes after the geometry"
+  "LW_IMAGE_FORM_HEADER, the 6 bytes after the geometry"
 #define LW_DOC_lw_image__pixels \
-  "LW_IMAGE_RASTER, width * height * depth / 8 bytes of pixels, whose channel order and row padding " \
-  "are not known"
+  "LW_IMAGE_FORM_RASTER, width * height * depth / 8 bytes of pixels, whose channel order and row " \
+  "padding are not known"
 #define LW_DOC_lw_image__trailer \
   "what follows the PNG or the pixels"
 #define LW_DOC_lw_picture__section ""
@@ -786,31 +788,32 @@
 #define LW_DOC_lw_code__architecture \
   "the target"
 #define LW_DOC_lw_code__unknown0 \
-  "the word at offset 0, whose role is not known; in LW_CODE_REGIONS, an offset that lies in a region"
+  "the word at offset 0, whose role is not known; in LW_CODE_FORM_REGIONS, an offset that lies in a " \
+  "region"
 #define LW_DOC_lw_code__table_at \
   "the word at offset 8: the offset where the regions end, and where the fixup table begins in " \
-  "LW_CODE_REGIONS and the entries in LW_CODE_LISTS"
+  "LW_CODE_FORM_REGIONS and the entries in LW_CODE_FORM_LISTS"
 #define LW_DOC_lw_code__unknown12 \
   "the word at offset 12, whose role is not known"
 #define LW_DOC_lw_code__unknown16 \
   "the word at offset 16, whose role is not known"
 #define LW_DOC_lw_code__unknown24 \
-  "LW_CODE_REGIONS, and LW_CODE_LISTS when unknown12 has bit 0x100: the word at offset 24, whose role " \
-  "is not known"
+  "LW_CODE_FORM_REGIONS, and LW_CODE_FORM_LISTS when unknown12 has bit 0x100: the word at offset 24, " \
+  "whose role is not known"
 #define LW_DOC_lw_code__unknown28 \
-  "LW_CODE_REGIONS, and LW_CODE_LISTS when unknown12 has bit 0x100: the word at offset 28, whose role " \
-  "is not known"
+  "LW_CODE_FORM_REGIONS, and LW_CODE_FORM_LISTS when unknown12 has bit 0x100: the word at offset 28, " \
+  "whose role is not known"
 #define LW_DOC_lw_code__fill \
-  "LW_CODE_REGIONS: how many zero bytes lie between the header and the first region; LW_CODE_LISTS: " \
-  "how many lie between the pages and the trailer"
+  "LW_CODE_FORM_REGIONS: how many zero bytes lie between the header and the first region; " \
+  "LW_CODE_FORM_LISTS: how many lie between the pages and the trailer"
 #define LW_DOC_lw_code__trailer_unknown4 \
-  "LW_CODE_REGIONS and LW_CODE_LISTS: the word after \"CODE\", whose role is not known"
+  "LW_CODE_FORM_REGIONS and LW_CODE_FORM_LISTS: the word after \"CODE\", whose role is not known"
 #define LW_DOC_lw_code__trailer_fill \
-  "LW_CODE_LISTS: how many zero bytes lie between trailer_unknown4 and the trailer's offset, a " \
+  "LW_CODE_FORM_LISTS: how many zero bytes lie between trailer_unknown4 and the trailer's offset, a " \
   "multiple of four"
 #define LW_DOC_lw_code__counted \
-  "LW_CODE_LISTS: 1 when the trailer ends with a count of texts, 0 when it ends with the trailer's " \
-  "offset"
+  "LW_CODE_FORM_LISTS: 1 when the trailer ends with a count of texts, 0 when it ends with the " \
+  "trailer's offset"
 #define LW_DOC_lw_code__regions \
   "its regions, in file order"
 #define LW_DOC_lw_code__imports \
@@ -818,14 +821,14 @@
 #define LW_DOC_lw_code__texts \
   "the trailer's texts, printable ASCII, whose role is not known"
 #define LW_DOC_lw_code__entries \
-  "LW_CODE_LISTS: the list at table_at, eight bytes an entry: an offset word into the region and two " \
-  "half-words whose roles are not known; the entry whose offset word is 1 closes it and is the last"
+  "LW_CODE_FORM_LISTS: the list at table_at, eight bytes an entry: an offset word into the region and " \
+  "two half-words whose roles are not known; the entry whose offset word is 1 closes it and is the last"
 #define LW_DOC_lw_code__pages \
-  "LW_CODE_LISTS: a half-word count of 64 KiB pages, then for each page a half-word count and that " \
-  "many half-word offsets in it, each the place of an address word in the region whose value is an " \
-  "offset into the region"
+  "LW_CODE_FORM_LISTS: a half-word count of 64 KiB pages, then for each page a half-word count and " \
+  "that many half-word offsets in it, each the place of an address word in the region whose value is " \
+  "an offset into the region"
 #define LW_DOC_lw_code__image \
-  "LW_CODE_IMAGE, what follows the header"
+  "LW_CODE_FORM_IMAGE, what follows the header"
 #define LW_DOC_lw_code_region__offset \
   "where it begins in the section"
 #define LW_DOC_lw_code_region__bytes \
@@ -851,7 +854,7 @@
 #define LW_DOC_lw_tag_store__form ""
 #define LW_DOC_lw_tag_store__framing ""
 #define LW_DOC_lw_tag_store__objects \
-  "LW_TAGS_DIAGRAM: an oid and a tag count per object, two words each"
+  "LW_TAG_STORE_FORM_DIAGRAM: an oid and a tag count per object, two words each"
 #define LW_DOC_lw_tag_store__entries \
   "its tags"
 #define LW_DOC_lw_tag_store__rest \
@@ -866,7 +869,7 @@
 #define LW_DOC_lw_variant__version \
   "the version word, as lw_version.version"
 #define LW_DOC_lw_variant__pool \
-  "its types and top-level list, one row of grammar LW_GRAMMAR_VARIANT"
+  "its types and top-level list, one row of grammar LW_TYPE_GRAMMAR_VARIANT"
 #define LW_DOC_lw_variant__name \
   "an attribute's name; empty for a variant that is no attribute"
 #define LW_DOC_lw_variant__data \
@@ -954,9 +957,9 @@
 #define LW_DOC_lw_icon_layer__pixels \
   "the pixels, whose row layout is not established"
 #define LW_DOC_lw_icon_layer__mask \
-  "LW_ICON_PICTURE_MASKED, what follows the pixels"
+  "LW_ICON_PICTURE_FORM_MASKED, what follows the pixels"
 #define LW_DOC_lw_icon_layer__picture \
-  "LW_ICON_PICTURE_OTHER, the whole picture"
+  "LW_ICON_PICTURE_FORM_OTHER, the whole picture"
 #define LW_DOC_lw_print__section ""
 #define LW_DOC_lw_print__zero0 \
   "a word that is zero in the usual record"
@@ -1190,7 +1193,7 @@
   "LabVIEW 8.6, a diagram structure's children share its space: its bounds are not added to theirs. An " \
   "attachment arrow (diagram class 0x177) records bounds relative to the top left of the label whose " \
   "attachment reference (0x28a) names it, which these do not apply; it has no lw_draw row of its own, " \
-  "the label's LW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied"
+  "the label's LW_DRAW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied"
 #define LW_DOC_lw_object__bounds_top \
   "in the coordinates of its diagram or panel: the bounds the file records for it added to those of " \
   "its bounded ancestors, a label's to its owner's and a flat sequence's frame holder's to the " \
@@ -1211,7 +1214,7 @@
   "LabVIEW 8.6, a diagram structure's children share its space: its bounds are not added to theirs. An " \
   "attachment arrow (diagram class 0x177) records bounds relative to the top left of the label whose " \
   "attachment reference (0x28a) names it, which these do not apply; it has no lw_draw row of its own, " \
-  "the label's LW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied"
+  "the label's LW_DRAW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied"
 #define LW_DOC_lw_object__bounds_right \
   "in the coordinates of its diagram or panel: the bounds the file records for it added to those of " \
   "its bounded ancestors, a label's to its owner's and a flat sequence's frame holder's to the " \
@@ -1232,7 +1235,7 @@
   "LabVIEW 8.6, a diagram structure's children share its space: its bounds are not added to theirs. An " \
   "attachment arrow (diagram class 0x177) records bounds relative to the top left of the label whose " \
   "attachment reference (0x28a) names it, which these do not apply; it has no lw_draw row of its own, " \
-  "the label's LW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied"
+  "the label's LW_DRAW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied"
 #define LW_DOC_lw_object__bounds_bottom \
   "in the coordinates of its diagram or panel: the bounds the file records for it added to those of " \
   "its bounded ancestors, a label's to its owner's and a flat sequence's frame holder's to the " \
@@ -1253,12 +1256,12 @@
   "LabVIEW 8.6, a diagram structure's children share its space: its bounds are not added to theirs. An " \
   "attachment arrow (diagram class 0x177) records bounds relative to the top left of the label whose " \
   "attachment reference (0x28a) names it, which these do not apply; it has no lw_draw row of its own, " \
-  "the label's LW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied"
+  "the label's LW_DRAW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied"
 #define LW_DOC_lw_object__has_bounds \
   "1 when the file records bounds for it; they may be empty, as a wire's are"
 #define LW_DOC_lw_object__carries \
-  "the kind of data it holds or shows, when carries_basis is not LW_CARRIES_UNKNOWN; else 0, which is " \
-  "no key"
+  "the kind of data it holds or shows, when carries_basis is not LW_CARRIES_BASIS_UNKNOWN; else 0, " \
+  "which is no key"
 #define LW_DOC_lw_object__carries_basis \
   "how `carries` is known"
 #define LW_DOC_lw_object__depth \
@@ -1312,10 +1315,10 @@
   "by kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL, " \
   "LW_T_TERMINAL or LW_T_IMAGE; LW_NONE when none"
 #define LW_DOC_lw_node__variant \
-  "LW_NODE_PRIMITIVE: the word that selects which of its forms is drawn, 0 when it has one form; 0 for " \
-  "other kinds"
+  "LW_NODE_KIND_PRIMITIVE: the word that selects which of its forms is drawn, 0 when it has one form; " \
+  "0 for other kinds"
 #define LW_DOC_lw_node__border \
-  "LW_NODE_BORDER: which data it works on; LW_BORDER_OTHER for other kinds"
+  "LW_NODE_KIND_BORDER: which data it works on; LW_BORDER_KIND_OTHER for other kinds"
 #define LW_DOC_lw_node__frame \
   "the frame that most closely encloses it; for a node with `inside`, it may be a frame of that node's " \
   "inner diagram"
@@ -1352,11 +1355,11 @@
   "the class the callee's pane slot declares"
 #define LW_DOC_lw_terminal__direction \
   "whether it produces or consumes the wire's value: a sink when it stands for an indicator or its " \
-  "objFlags hold LW_OBJECT_SINK; else a source when it stands for a control or has bit " \
-  "LW_OBJECT_INDICATOR of part_flags; else a sink when its objFlags hold LW_OBJECT_INPUT; else a " \
-  "source when it is a constant's; else a sink when part_flags is not 0; else a source when it is the " \
-  "one end of its wire that is not a sink; else LW_DIRECTION_UNKNOWN. The reading of part_flags is " \
-  "what the corpus shows, not what the file states"
+  "objFlags hold LW_OBJECT_FLAG_SINK; else a source when it stands for a control or has bit " \
+  "LW_OBJECT_FLAG_INDICATOR of part_flags; else a sink when its objFlags hold LW_OBJECT_FLAG_INPUT; " \
+  "else a source when it is a constant's; else a sink when part_flags is not 0; else a source when it " \
+  "is the one end of its wire that is not a sink; else LW_DIRECTION_UNKNOWN. The reading of part_flags " \
+  "is what the corpus shows, not what the file states"
 #define LW_DOC_lw_terminal__role ""
 #define LW_DOC_lw_terminal__flags ""
 #define LW_DOC_lw_terminal__reserved \
@@ -1378,23 +1381,23 @@
 #define LW_DOC_lw_terminal__name \
   "the name of the cluster member or parameter it carries; empty when none"
 #define LW_DOC_lw_terminal__attach_x \
-  "in diagram coordinates, when LW_TERMINAL_HAS_ATTACH: the center of `rect` (a shift register's moved " \
-  "4 toward the inside of its loop), else, for a terminal of a built-in function with no rect, the " \
-  "point LW_T_PRIMITIVE_TERMINAL gives on its icon. It need not be where a wire is drawn to: that is " \
-  "the drawn end of the wire's lw_wire_end"
+  "in diagram coordinates, when LW_TERMINAL_FLAG_HAS_ATTACH: the center of `rect` (a shift register's " \
+  "moved 4 toward the inside of its loop), else, for a terminal of a built-in function with no rect, " \
+  "the point LW_T_PRIMITIVE_TERMINAL gives on its icon. It need not be where a wire is drawn to: that " \
+  "is the drawn end of the wire's lw_wire_end"
 #define LW_DOC_lw_terminal__attach_y \
-  "in diagram coordinates, when LW_TERMINAL_HAS_ATTACH: the center of `rect` (a shift register's moved " \
-  "4 toward the inside of its loop), else, for a terminal of a built-in function with no rect, the " \
-  "point LW_T_PRIMITIVE_TERMINAL gives on its icon. It need not be where a wire is drawn to: that is " \
-  "the drawn end of the wire's lw_wire_end"
+  "in diagram coordinates, when LW_TERMINAL_FLAG_HAS_ATTACH: the center of `rect` (a shift register's " \
+  "moved 4 toward the inside of its loop), else, for a terminal of a built-in function with no rect, " \
+  "the point LW_T_PRIMITIVE_TERMINAL gives on its icon. It need not be where a wire is drawn to: that " \
+  "is the drawn end of the wire's lw_wire_end"
 #define LW_DOC_lw_terminal__rect_left \
-  "the terminal itself, when LW_TERMINAL_HAS_RECT"
+  "the terminal itself, when LW_TERMINAL_FLAG_HAS_RECT"
 #define LW_DOC_lw_terminal__rect_top \
-  "the terminal itself, when LW_TERMINAL_HAS_RECT"
+  "the terminal itself, when LW_TERMINAL_FLAG_HAS_RECT"
 #define LW_DOC_lw_terminal__rect_right \
-  "the terminal itself, when LW_TERMINAL_HAS_RECT"
+  "the terminal itself, when LW_TERMINAL_FLAG_HAS_RECT"
 #define LW_DOC_lw_terminal__rect_bottom \
-  "the terminal itself, when LW_TERMINAL_HAS_RECT"
+  "the terminal itself, when LW_TERMINAL_FLAG_HAS_RECT"
 #define LW_DOC_lw_wire__object \
   "the signal"
 #define LW_DOC_lw_wire__type_code \
@@ -1422,8 +1425,8 @@
   "the node whose own inner diagram it is part of, or LW_NONE"
 #define LW_DOC_lw_wire__net \
   "a number shared by the wires that carry one value: wires joined through tunnels and wires that meet " \
-  "at a point or on a terminal, but not through a terminal with LW_TERMINAL_AUTO_INDEX, nor at a point " \
-  "on one"
+  "at a point or on a terminal, but not through a terminal with LW_TERMINAL_FLAG_AUTO_INDEX, nor at a " \
+  "point on one"
 #define LW_DOC_lw_wire__net_type \
   "what flows through the net, taken from any wire of it that says, else from the end that drives one " \
   "of its wires, else from any end; LW_NONE when nothing says"
@@ -1560,8 +1563,8 @@
   "byte out of a value read by its type. A constant with no constValue attribute (0x26c), as files of " \
   "LabVIEW 8.0 to 9.0 hold them, holds the value of the default data its tdOffset attribute (0x127) " \
   "names, a 0-based place among the entries of the file's one type map; empty when that entry has no " \
-  "data slot, and the kind is then LW_CONSTANT_TYPE_DEFAULT where the entry has " \
-  "LW_TYPE_MAP_FLAG_UNSTORED11"
+  "data slot, and the kind is then LW_CONSTANT_KIND_TYPE_DEFAULT where the entry has " \
+  "LW_TYPE_MAP_FLAG_BIT11"
 #define LW_DOC_lw_constant__label \
   "the label shown beside it; empty when none"
 #define LW_DOC_lw_constant__format \
@@ -1583,8 +1586,8 @@
 #define LW_DOC_lw_control__object \
   "its data container"
 #define LW_DOC_lw_control__display \
-  "the object that draws it, or LW_NONE. Its description and tip strip (LW_OBJECT_TEXT_HELP, " \
-  "LW_OBJECT_TEXT_TIP) are rows of this object, never of `object`"
+  "the object that draws it, or LW_NONE. Its description and tip strip (LW_OBJECT_TEXT_KIND_HELP, " \
+  "LW_OBJECT_TEXT_KIND_TIP) are rows of this object, never of `object`"
 #define LW_DOC_lw_control__type \
   "its type, or LW_NONE"
 #define LW_DOC_lw_control__pane_index \
@@ -1606,9 +1609,9 @@
 #define LW_DOC_lw_control__diagram_terminal \
   "the node that stands for it on the diagram, or LW_NONE"
 #define LW_DOC_lw_control__minimum \
-  "the minimum, when range has LW_RANGE_MINIMUM"
+  "the minimum, when range has LW_CONTROL_FLAG_HAS_MINIMUM"
 #define LW_DOC_lw_control__maximum \
-  "the maximum, when range has LW_RANGE_MAXIMUM"
+  "the maximum, when range has LW_CONTROL_FLAG_HAS_MAXIMUM"
 #define LW_DOC_lw_control__label \
   "the label of `display` whose partRole attribute is 16, else that of a child of `object`; LW_NONE " \
   "when none. Its text is that of its object: lw_object.label"
@@ -1622,8 +1625,9 @@
 #define LW_DOC_lw_link_name__texts \
   "the name, outermost first; none when the link has no name. Of a link of kind DyOM, the name of the " \
   "class, whose last part is the last component of the link's path, a name that ends in .lvclass; that " \
-  "component names the class where the link has no name. The method's name is the LW_LINK_TEXT part of " \
-  "slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node that calls it"
+  "component names the class where the link has no name. The method's name is the " \
+  "LW_LINK_PART_KIND_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node " \
+  "that calls it"
 #define LW_DOC_lw_link_path__link \
   "the link it is a path of"
 #define LW_DOC_lw_link_path__part \
@@ -1675,17 +1679,17 @@
 #define LW_DOC_lw_coverage__section ""
 #define LW_DOC_lw_coverage__bytes \
   "the length of its body, inflated; for a section that holds a file, the length of that file's " \
-  "LW_EMIT_INFLATED emission"
+  "LW_EMIT_FORM_INFLATED emission"
 #define LW_DOC_lw_coverage__undecoded \
-  "how many of those the library stores without understanding: fields of type LW_UNDECODED, and the " \
-  "bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of value kind " \
-  "LW_VALUE_UNKNOWN or LW_VALUE_NUMBER, and of each defaultData record (attribute 0x25a) from which no " \
-  "control's default value of a kind other than LW_CONSTANT_UNDECODED was read. A value is read only " \
-  "when the walk of its type consumes all of its bytes, the one 0x00 after an all-zero value included; " \
-  "one that reads only in part, as a cluster with a member the library cannot read, is " \
-  "LW_CONSTANT_UNDECODED and all its bytes count. A data slot's value is framed by the data-space walk " \
-  "by its entry's type and does not count. For a section that holds a file, the sum of the inner " \
-  "document's rows, at most `bytes`"
+  "how many of those the library stores without understanding: fields of type LW_FIELD_TYPE_UNDECODED, " \
+  "and the bytes of LW_RECORD_SHAPE_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of " \
+  "value kind LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER, and of each defaultData record (attribute " \
+  "0x25a) from which no control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED was " \
+  "read. A value is read only when the walk of its type consumes all of its bytes, the one 0x00 after " \
+  "an all-zero value included; one that reads only in part, as a cluster with a member the library " \
+  "cannot read, is LW_CONSTANT_KIND_UNDECODED and all its bytes count. A data slot's value is framed " \
+  "by the data-space walk by its entry's type and does not count. For a section that holds a file, the " \
+  "sum of the inner document's rows, at most `bytes`"
 #define LW_DOC_lw_coverage__stored_at \
   "where its stored bytes start in the bytes lw_parse was given (counting lw_file.image_at; for a " \
   "document lw_open gives, in its section's inflated body), after the section's length word; 0 for a " \
@@ -1814,7 +1818,8 @@
 #define LW_DOC_lw_enum_value__type \
   "the enumeration, as lw_field.values names it: \"lw_record_shape\""
 #define LW_DOC_lw_enum_value__name \
-  "the value without the LW_ prefix, in lower case: \"record_object\""
+  "the value's name after its enumeration's prefix, in lower case: \"object\" for " \
+  "LW_RECORD_SHAPE_OBJECT; of lw_sentinel, after LW_: \"none\""
 #define LW_DOC_lw_enum_value__doc \
   "the header's comment for the value, or empty"
 #define LW_DOC_lw_enum_value__value \
@@ -1836,33 +1841,33 @@
   "a table, or a uint16_t that has no value"
 #define LW_DOC_LW_NO_FIELD \
   "a field index that has no value"
-#define LW_DOC_LW_OK ""
-#define LW_DOC_LW_NOT_RSRC \
+#define LW_DOC_LW_STATUS_OK ""
+#define LW_DOC_LW_STATUS_NOT_RSRC \
   "the bytes are not an RSRC file, nor a PNG that carries one"
-#define LW_DOC_LW_TOO_LARGE \
+#define LW_DOC_LW_STATUS_TOO_LARGE \
   "a size in the file exceeds what the library will allocate"
-#define LW_DOC_LW_OUT_OF_MEMORY ""
-#define LW_DOC_LW_BUFFER_TOO_SMALL \
+#define LW_DOC_LW_STATUS_OUT_OF_MEMORY ""
+#define LW_DOC_LW_STATUS_BUFFER_TOO_SMALL \
   "lw_emit: *len holds the size needed"
-#define LW_DOC_LW_INVALID_EDIT \
+#define LW_DOC_LW_STATUS_INVALID_EDIT \
   "lw_edit_commit: the new tables do not describe a file; see lw_refusal"
-#define LW_DOC_LW_NO_FILE_INSIDE \
+#define LW_DOC_LW_STATUS_NO_FILE_INSIDE \
   "the bytes are a PNG that carries no RSRC file"
-#define LW_DOC_LW_TRUNCATED \
+#define LW_DOC_LW_STATUS_TRUNCATED \
   "the bytes begin as an RSRC file, or a PNG, but end before the end it gives itself; bytes that are a " \
   "non-empty proper prefix of the six-byte RSRC magic included"
-#define LW_DOC_LW_DAMAGED \
+#define LW_DOC_LW_STATUS_DAMAGED \
   "the bytes begin as an RSRC file, or a PNG that carries one, but what follows does not hold " \
   "together: an offset or count that points where nothing can be, a checksum that does not match; " \
   "lw_emit: stored tables that do not describe a file, which no document lw_parse or lw_edit_commit " \
   "gives has"
-#define LW_DOC_LW_BAD_ARGUMENT \
+#define LW_DOC_LW_STATUS_BAD_ARGUMENT \
   "a null pointer where one is needed; lw_open: a section that holds no file; lw_emit: a form that is " \
   "not one"
-#define LW_DOC_LW_EMIT_STORED \
+#define LW_DOC_LW_EMIT_FORM_STORED \
   "compressed sections are compressed again; this is a file LabVIEW reads, whose bytes may differ from " \
   "the parsed file's"
-#define LW_DOC_LW_EMIT_INFLATED \
+#define LW_DOC_LW_EMIT_FORM_INFLATED \
   "compressed sections, of the document and of every document nested in it, are written inflated; the " \
   "form the round trip and LW_T_EXTENT are stated in"
 #define LW_DOC_LW_RULE_HEADER_COPY \
@@ -1926,116 +1931,117 @@
   "a c heap holds one value per object or reference whose oid tag 0xfd stands bare, and four per " \
   "number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, " \
   "0x10d, 0x129, 0x163 or 0x164"
-#define LW_DOC_LW_STORED ""
-#define LW_DOC_LW_DERIVED ""
-#define LW_DOC_LW_CATALOG ""
-#define LW_DOC_LW_U8 ""
-#define LW_DOC_LW_U16 ""
-#define LW_DOC_LW_U32 ""
-#define LW_DOC_LW_U64 ""
-#define LW_DOC_LW_I16 ""
-#define LW_DOC_LW_I32 ""
-#define LW_DOC_LW_I64 ""
-#define LW_DOC_LW_F32 ""
-#define LW_DOC_LW_F64 ""
-#define LW_DOC_LW_FOURCC \
+#define LW_DOC_LW_LAYER_STORED ""
+#define LW_DOC_LW_LAYER_DERIVED ""
+#define LW_DOC_LW_LAYER_CATALOG ""
+#define LW_DOC_LW_FIELD_TYPE_U8 ""
+#define LW_DOC_LW_FIELD_TYPE_U16 ""
+#define LW_DOC_LW_FIELD_TYPE_U32 ""
+#define LW_DOC_LW_FIELD_TYPE_U64 ""
+#define LW_DOC_LW_FIELD_TYPE_I16 ""
+#define LW_DOC_LW_FIELD_TYPE_I32 ""
+#define LW_DOC_LW_FIELD_TYPE_I64 ""
+#define LW_DOC_LW_FIELD_TYPE_F32 ""
+#define LW_DOC_LW_FIELD_TYPE_F64 ""
+#define LW_DOC_LW_FIELD_TYPE_FOURCC \
   "uint32_t holding four characters, the first in the high byte; with lw_field.refers, a key of that " \
   "catalog table"
-#define LW_DOC_LW_TABLE \
+#define LW_DOC_LW_FIELD_TYPE_TABLE \
   "uint16_t naming a table: the selector of the fields that hold a row of it"
-#define LW_DOC_LW_TABLE_ID \
+#define LW_DOC_LW_FIELD_TYPE_TABLE_ID \
   "uint16_t naming a table"
-#define LW_DOC_LW_SPAN \
+#define LW_DOC_LW_FIELD_TYPE_SPAN \
   "lw_span of bytes whose meaning the field's doc states"
-#define LW_DOC_LW_UNDECODED \
+#define LW_DOC_LW_FIELD_TYPE_UNDECODED \
   "lw_span of bytes the library stores and writes back but does not understand"
-#define LW_DOC_LW_TEXT \
+#define LW_DOC_LW_FIELD_TYPE_TEXT \
   "lw_span of text. With lw_field.refers, the bytes as the file holds them, in the code page " \
   "lw_summary.text_encoding names, and the row of that table found by lw_find with the span as key " \
   "holds them in UTF-8, read as Windows-1252 where they are not valid in that code page; a text with " \
   "no such row is ASCII. Without, UTF-8"
-#define LW_DOC_LW_ROW \
+#define LW_DOC_LW_FIELD_TYPE_ROW \
   "uint32_t row of the table in lw_field.refers, or LW_NONE"
-#define LW_DOC_LW_ROWS \
+#define LW_DOC_LW_FIELD_TYPE_ROWS \
   "uint32_t first row and uint32_t count in the table in lw_field.refers: the two members x_first and " \
   "x_count of a row are one field named x"
-#define LW_DOC_LW_CODE \
+#define LW_DOC_LW_FIELD_TYPE_CODE \
   "an unsigned integer of lw_field.size bytes whose values are keys of the catalog table in " \
   "lw_field.refers, which need not hold them all"
-#define LW_DOC_LW_CLASSED \
+#define LW_DOC_LW_FIELD_TYPE_CLASSED \
   "lw_span of bytes the library stores and writes back and whose kind the field's doc states, but " \
   "which it does not interpret"
-#define LW_DOC_LW_BOOL \
+#define LW_DOC_LW_FIELD_TYPE_BOOL \
   "an unsigned integer of lw_field.size bytes that holds 0, false, or 1, true: a bool when it is one " \
   "byte, a uint16_t or uint32_t when it is two or four"
-#define LW_DOC_LW_FIELD_NULLABLE \
+#define LW_DOC_LW_FIELD_FLAG_NULLABLE \
   "an integer field that holds all ones (LW_NONE, LW_NO_TABLE, LW_NO_FIELD) when it has no value. An " \
-  "LW_ROW field does not carry the flag: one holds LW_NONE where it names no row, as its doc says"
-#define LW_DOC_LW_FIELD_OPEN \
+  "LW_FIELD_TYPE_ROW field does not carry the flag: one holds LW_NONE where it names no row, as its " \
+  "doc says"
+#define LW_DOC_LW_FIELD_FLAG_OPEN \
   "the enumeration in lw_field.values names some of the values the field holds"
-#define LW_DOC_LW_FIELD_SORTED \
+#define LW_DOC_LW_FIELD_FLAG_SORTED \
   "the rows are in non-decreasing order of this field, so the rows that hold one value of it are found " \
   "by bisection"
-#define LW_DOC_LW_FIELD_ROLE_UNKNOWN \
+#define LW_DOC_LW_FIELD_FLAG_ROLE_UNKNOWN \
   "a field of a stored table whose bytes the library reads and writes back but whose role is not " \
   "known; lw_coverage does not count it undecoded"
 #define LW_DOC_LW_WRAPPER_NONE ""
 #define LW_DOC_LW_WRAPPER_PNG ""
-#define LW_DOC_LW_RECORD_OBJECT \
+#define LW_DOC_LW_RECORD_SHAPE_OBJECT \
   "opens an object. value: its oid. extent: its class code"
-#define LW_DOC_LW_RECORD_LIST \
+#define LW_DOC_LW_RECORD_SHAPE_LIST \
   "opens a list scope. value: first row of LW_T_ITEM. extent: item count"
-#define LW_DOC_LW_RECORD_NUMBER \
+#define LW_DOC_LW_RECORD_SHAPE_NUMBER \
   "an attribute. value: the number. extent: bytes it took, 0 to 4"
-#define LW_DOC_LW_RECORD_BYTES \
+#define LW_DOC_LW_RECORD_SHAPE_BYTES \
   "an attribute. value: offset in the pool. extent: length"
-#define LW_DOC_LW_RECORD_REFERENCE \
+#define LW_DOC_LW_RECORD_SHAPE_REFERENCE \
   "names another object. value: its oid. extent: 0"
-#define LW_DOC_LW_RECORD_TOKEN \
+#define LW_DOC_LW_RECORD_SHAPE_TOKEN \
   "two bytes that open nothing. value: the first of them"
-#define LW_DOC_LW_FORM_LONG_LENGTH \
+#define LW_DOC_LW_RECORD_FLAG_LONG_LENGTH \
   "a length is written in the next wider of its three forms than it needs"
-#define LW_DOC_LW_FORM_WIDE_OID \
+#define LW_DOC_LW_RECORD_FLAG_WIDE_OID \
   "the oid of an object or reference fits two bytes and is written in six"
-#define LW_DOC_LW_FORM_UNCLOSED \
+#define LW_DOC_LW_RECORD_FLAG_UNCLOSED \
   "the scope this record opens is never closed"
-#define LW_DOC_LW_FORM_OPCODE \
-  "LW_RECORD_BYTES whose id is an opcode, not an attribute id"
-#define LW_DOC_LW_FORM_FLAG_SET \
-  "LW_RECORD_NUMBER of no bytes that stands for 1, not 0"
-#define LW_DOC_LW_FORM_SHORT_LIST \
-  "LW_RECORD_LIST whose items share one tag byte"
-#define LW_DOC_LW_FORM_BARE_OID \
+#define LW_DOC_LW_RECORD_FLAG_OPCODE \
+  "LW_RECORD_SHAPE_BYTES whose id is an opcode, not an attribute id"
+#define LW_DOC_LW_RECORD_FLAG_ONE \
+  "LW_RECORD_SHAPE_NUMBER of no bytes that stands for 1, not 0"
+#define LW_DOC_LW_RECORD_FLAG_SHORT_LIST \
+  "LW_RECORD_SHAPE_LIST whose items share one tag byte"
+#define LW_DOC_LW_RECORD_FLAG_BARE_OID \
   "an object or reference of lw_c_heap whose tag 0xfd has no oid after it; value: 0"
-#define LW_DOC_LW_FORM_VOID_OID \
+#define LW_DOC_LW_RECORD_FLAG_VOID_OID \
   "an object or reference of lw_c_heap with the tag 0xf8 in place of 0xfd and no oid after it; value: 0"
-#define LW_DOC_LW_ITEM_NUMBER ""
-#define LW_DOC_LW_ITEM_OID \
+#define LW_DOC_LW_ITEM_KIND_NUMBER ""
+#define LW_DOC_LW_ITEM_KIND_OID \
   "written in two bytes"
-#define LW_DOC_LW_ITEM_WIDE_OID \
+#define LW_DOC_LW_ITEM_KIND_WIDE_OID \
   "written in six"
-#define LW_DOC_LW_ITEM_NUMBER_FA \
-  "a number under the item tag 0xfa, whose difference from LW_ITEM_NUMBER is not known"
-#define LW_DOC_LW_GRAMMAR_POOL \
+#define LW_DOC_LW_ITEM_KIND_NUMBER_FA \
+  "a number under the item tag 0xfa, whose difference from LW_ITEM_KIND_NUMBER is not known"
+#define LW_DOC_LW_TYPE_GRAMMAR_POOL \
   "LabVIEW 8.6 and later: one pool per file, in VCTP"
-#define LW_DOC_LW_GRAMMAR_INLINE \
+#define LW_DOC_LW_TYPE_GRAMMAR_INLINE \
   "earlier: each section that needs types carries its own"
-#define LW_DOC_LW_GRAMMAR_VARIANT \
+#define LW_DOC_LW_TYPE_GRAMMAR_VARIANT \
   "a flattened variant's own: a numeric type carries its property byte and an enumeration none; the " \
   "top-level list's count and indices are packed words"
-#define LW_DOC_LW_TYPE_EMPTY \
+#define LW_DOC_LW_TYPE_SHAPE_EMPTY \
   "nothing more"
-#define LW_DOC_LW_TYPE_NUMERIC \
+#define LW_DOC_LW_TYPE_SHAPE_NUMERIC \
   "a: the property byte (pool grammar only)"
-#define LW_DOC_LW_TYPE_ENUM \
+#define LW_DOC_LW_TYPE_SHAPE_ENUM \
   "a: the property byte. texts: the items"
-#define LW_DOC_LW_TYPE_STRING \
+#define LW_DOC_LW_TYPE_SHAPE_STRING \
   "a: the maximum length, UINT32_MAX when unbounded"
-#define LW_DOC_LW_TYPE_ARRAY \
+#define LW_DOC_LW_TYPE_SHAPE_ARRAY \
   "a: type index of the element. words: one size per dimension"
-#define LW_DOC_LW_TYPE_CLUSTER \
+#define LW_DOC_LW_TYPE_SHAPE_CLUSTER \
   "words: type index of each member"
-#define LW_DOC_LW_TYPE_FUNCTION \
+#define LW_DOC_LW_TYPE_SHAPE_FUNCTION \
   "words: type index of each parameter. a: the trailer's flag half-word. b: the connector pattern " \
   "word: the pattern is 4800 + (b >> 3), as the manual numbers them from 4800 to 4835, and no function " \
   "type of the corpus holds one above; b & 7 turns it, 1 a quarter turn clockwise and 2 a half turn, " \
@@ -2043,9 +2049,9 @@
   "they stand for is not established. c: the bytes of each parameter's flag word, 4 or 2; 0 when the " \
   "trailer is not read, and rest holds it. extra: each parameter's flag word (lw_parameter_flags), " \
   "then one word per byte of the counted list that ends the trailer, whose role is not known"
-#define LW_DOC_LW_TYPE_MEASURE \
+#define LW_DOC_LW_TYPE_SHAPE_MEASURE \
   "a: the flavor, key of LW_T_MEASURE_FLAVOR"
-#define LW_DOC_LW_TYPE_REFNUM \
+#define LW_DOC_LW_TYPE_SHAPE_REFNUM \
   "a: the kind, key of LW_T_REFNUM_KIND. b: 1 when a client list is present. words: type index of each " \
   "client. texts: the qualified name of the class, for a class instance; the parts of the item's name, " \
   "for a control; the type name, for a dot_net refnum; the name and, but for visa, the library name, " \
@@ -2058,19 +2064,19 @@
   "big-endian words after its count byte, five per entry and two more; a tag refnum's counted " \
   "half-words, then the version of the LabVIEW that saved the document, as lw_save_record.version. " \
   "rest: what follows when it is not read, and what follows a tag refnum's version"
-#define LW_DOC_LW_TYPE_POINTER \
+#define LW_DOC_LW_TYPE_SHAPE_POINTER \
   "a: type index of the target"
-#define LW_DOC_LW_TYPE_TYPEDEF \
+#define LW_DOC_LW_TYPE_SHAPE_TYPEDEF \
   "a: the flag word. b: row of LW_T_TYPE holding the base. texts: the parts of its name. A typedef row " \
   "carries no label: the label shown is its base's. A pool may hold a second typedef of the same name " \
   "whose base is the plain integer of an enum's width, with no labels; it is read as stored"
-#define LW_DOC_LW_TYPE_POLY \
+#define LW_DOC_LW_TYPE_SHAPE_POLY \
   "a: the id"
-#define LW_DOC_LW_TYPE_TAG \
+#define LW_DOC_LW_TYPE_SHAPE_TAG \
   "a: the kind. b: the four bytes before it, whose meaning is not known. extra: the big-endian word " \
   "after the kind, when the body holds one: the version of the LabVIEW that saved the document, as " \
   "lw_save_record.version. rest: what follows it"
-#define LW_DOC_LW_TYPE_OTHER \
+#define LW_DOC_LW_TYPE_SHAPE_OTHER \
   "rest: the whole body. Of a fixed-point type (code 0x5f), 56 bytes: a flag byte, of which what bit " \
   "0x08 stands for is not established; a byte whose bit 0x40 is set for a signed type; a big-endian " \
   "u16, the word length in bits; an i32, the integer word length; then its minimum, its maximum and " \
@@ -2078,26 +2084,26 @@
   "an i32 integer word length and an i64 mantissa, whose value is the mantissa times 2 to the power of " \
   "the integer word length less the word length; in every such type of the corpus they are the range " \
   "and step its lengths and sign give"
-#define LW_DOC_LW_TYPE_BLOCK \
+#define LW_DOC_LW_TYPE_SHAPE_BLOCK \
   "a: the size of its value in bytes, as the data-space walk reads it"
-#define LW_DOC_LW_TYPE_BLOCK_OF \
+#define LW_DOC_LW_TYPE_SHAPE_BLOCK_OF \
   "a: type index of the type it holds. b: the word before that index, which the data-space walk reads " \
   "as the size in bytes of an aligned block's value and as the number of elements of a repeated block's"
-#define LW_DOC_LW_TYPE_HOLDER \
+#define LW_DOC_LW_TYPE_SHAPE_HOLDER \
   "a: type index of the type it holds"
-#define LW_DOC_LW_TYPE_MAP \
+#define LW_DOC_LW_TYPE_SHAPE_MAP \
   "words: type index of each type it holds"
-#define LW_DOC_LW_TYPE_UNIT \
+#define LW_DOC_LW_TYPE_SHAPE_UNIT \
   "a: the property byte (not in the inline grammar). words: two half-words per unit, as stored, whose " \
   "roles are not established"
-#define LW_DOC_LW_TYPE_MAP_INDEXED ""
-#define LW_DOC_LW_TYPE_MAP_INLINE ""
-#define LW_DOC_LW_TYPE_MAP_FLAG_STORED_VALUE0 \
+#define LW_DOC_LW_TYPE_MAP_FORM_INDEXED ""
+#define LW_DOC_LW_TYPE_MAP_FORM_INLINE ""
+#define LW_DOC_LW_TYPE_MAP_FLAG_WHOLE_VALUE \
   "the entry's whole value is stored"
-#define LW_DOC_LW_TYPE_MAP_FLAG_FRONT_PANEL_OPERATION \
+#define LW_DOC_LW_TYPE_MAP_FLAG_PANEL_OPERATION \
   "a cluster entry of which one member is stored: member 2 (0-based) before LabVIEW 10.0, member 1 " \
   "from 10.0"
-#define LW_DOC_LW_TYPE_MAP_FLAG_UNSTORED3 \
+#define LW_DOC_LW_TYPE_MAP_FLAG_BIT3 \
   "no value is stored"
 #define LW_DOC_LW_TYPE_MAP_FLAG_CHART_HISTORY \
   "a cluster entry of which members 1 to 3 are stored"
@@ -2107,34 +2113,34 @@
   "read as a cluster entry of which member 2 is stored; set in no entry of the corpus"
 #define LW_DOC_LW_TYPE_MAP_FLAG_FIRST_MEMBER_SKIPPED \
   "read as leaving out the first of the members a cluster entry stores; set in no entry of the corpus"
-#define LW_DOC_LW_TYPE_MAP_FLAG_UNSTORED10 \
+#define LW_DOC_LW_TYPE_MAP_FLAG_BIT10 \
   "no value is stored"
-#define LW_DOC_LW_TYPE_MAP_FLAG_UNSTORED11 \
+#define LW_DOC_LW_TYPE_MAP_FLAG_BIT11 \
   "no value is stored; before LabVIEW 10.0, the value of the constant that names the entry is the " \
   "default value of its type"
 #define LW_DOC_LW_TYPE_MAP_FLAG_HAS_SAVE_DATA \
-  "the entry's whole value is stored, unless it has LW_TYPE_MAP_FLAG_UNSTORED3, " \
-  "LW_TYPE_MAP_FLAG_UNSTORED10 or LW_TYPE_MAP_FLAG_UNSTORED11"
-#define LW_DOC_LW_HEAP_TYPES_COMPACT \
+  "the entry's whole value is stored, unless it has LW_TYPE_MAP_FLAG_BIT3, LW_TYPE_MAP_FLAG_BIT10 or " \
+  "LW_TYPE_MAP_FLAG_BIT11"
+#define LW_DOC_LW_HEAP_TYPES_FORM_COMPACT \
   "a: how many types the heaps use. b: 1-based top-level position of the first"
-#define LW_DOC_LW_HEAP_TYPES_WORD \
+#define LW_DOC_LW_HEAP_TYPES_FORM_WORD \
   "a: one word whose role is not known"
-#define LW_DOC_LW_HEAP_TYPES_INLINE \
+#define LW_DOC_LW_HEAP_TYPES_FORM_INLINE \
   "pool: this section's own pool. words: one type index per heap type; an object's typeDescIndex " \
   "(attribute 0x13a) is a 1-based position in words"
-#define LW_DOC_LW_HEAP_TYPES_OTHER \
+#define LW_DOC_LW_HEAP_TYPES_FORM_OTHER \
   "rest: the whole body"
-#define LW_DOC_LW_LINK_NAME \
+#define LW_DOC_LW_LINK_PART_KIND_NAME \
   "a qualified name. value: first row of LW_T_TEXT. extent: count"
-#define LW_DOC_LW_LINK_PATH \
+#define LW_DOC_LW_LINK_PART_KIND_PATH \
   "value: the path's four-character form. bytes: its body"
-#define LW_DOC_LW_LINK_TEXT \
+#define LW_DOC_LW_LINK_PART_KIND_TEXT \
   "bytes: text"
-#define LW_DOC_LW_LINK_NUMBER \
+#define LW_DOC_LW_LINK_PART_KIND_NUMBER \
   "value: a number. extent: bytes it took"
-#define LW_DOC_LW_LINK_WORDS \
+#define LW_DOC_LW_LINK_PART_KIND_WORDS \
   "value: first row of LW_T_WORD. extent: count"
-#define LW_DOC_LW_LINK_SKIP \
+#define LW_DOC_LW_LINK_PART_KIND_SKIP \
   "skipped: bytes the grammar steps over; of slot LW_LINK_SLOT_API_CACHE_DATA, the bytes after a " \
   "big-endian u32 that counts them"
 #define LW_DOC_LW_LINK_SLOT_BASIC_NAME \
@@ -2204,193 +2210,193 @@
 #define LW_DOC_LW_LINK_SLOT_GUID \
   "the GUID of a VIVI link, as 36 characters"
 #define LW_DOC_LW_LINK_SLOT_API_CACHE_DATA \
-  "the counted bytes of an API cache, held as LW_LINK_SKIP; role not established"
-#define LW_DOC_LW_TEXT_PASCAL \
+  "the counted bytes of an API cache, held as LW_LINK_PART_KIND_SKIP; role not established"
+#define LW_DOC_LW_TEXT_FORM_PASCAL \
   "text: one Pascal string"
-#define LW_DOC_LW_TEXT_COUNTED \
+#define LW_DOC_LW_TEXT_FORM_COUNTED \
   "text: a u32 length and the text. slack: zero bytes after it"
-#define LW_DOC_LW_TEXT_PATH \
+#define LW_DOC_LW_TEXT_FORM_PATH \
   "a PTH0 path. value: its path type. texts: its components"
-#define LW_DOC_LW_TEXT_LIST \
+#define LW_DOC_LW_TEXT_FORM_LIST \
   "a u32 count and one Pascal string per text"
-#define LW_DOC_LW_TEXT_SYMBOLS \
+#define LW_DOC_LW_TEXT_FORM_SYMBOLS \
   "a u32 count, then that many names and that many values, each a u32 length and text. texts: the " \
   "names, then the values"
-#define LW_DOC_LW_TEXT_BOOKMARKS \
+#define LW_DOC_LW_TEXT_FORM_BOOKMARKS \
   "two counted tables of entries, each a u32 length and text, the first table's entries led by two " \
   "words and the second's by one. value: the first table's entry count. words: the leading words in " \
   "file order. texts: the entries' texts in file order"
-#define LW_DOC_LW_TEXT_SLOTS \
+#define LW_DOC_LW_TEXT_FORM_SLOTS \
   "a u32 count and one 256-byte slot per text, holding a Pascal string and zero fill"
-#define LW_DOC_LW_TEXT_PATHS \
+#define LW_DOC_LW_TEXT_FORM_PATHS \
   "a u32 count and that many PTH0 paths, each the magic, a u32 length of what follows it, a u16 path " \
   "type and a u16-counted list of Pascal strings. words: per path, its type and its component count. " \
   "texts: the components in file order"
-#define LW_DOC_LW_TEXT_COUNTED_LIST \
+#define LW_DOC_LW_TEXT_FORM_COUNTED_LIST \
   "texts: each a u32 length and the text, to the end of the section"
-#define LW_DOC_LW_TEXT_SHORT_LIST \
+#define LW_DOC_LW_TEXT_FORM_SHORT_LIST \
   "a u16 count and one Pascal string per text"
-#define LW_DOC_LW_NUMBERS_WORDS \
+#define LW_DOC_LW_NUMBER_FORM_WORDS \
   "words: big-endian u32 words from the start of the body; rest follows them"
-#define LW_DOC_LW_NUMBERS_COUNTED \
+#define LW_DOC_LW_NUMBER_FORM_COUNTED \
   "a big-endian u32 count, then words: that many big-endian u32 words"
-#define LW_DOC_LW_NUMBERS_HALVES \
+#define LW_DOC_LW_NUMBER_FORM_HALVES \
   "words: big-endian u16 words that fill the body"
-#define LW_DOC_LW_NUMBERS_LITTLE_COUNTED \
+#define LW_DOC_LW_NUMBER_FORM_LITTLE_COUNTED \
   "a little-endian u16 count, then words: that many little-endian u16 words"
-#define LW_DOC_LW_NUMBERS_RECORDS \
+#define LW_DOC_LW_NUMBER_FORM_RECORDS \
   "a big-endian u32 count, then records: that many lw_number_record of two big-endian u32 words and a " \
   "byte"
-#define LW_DOC_LW_NUMBERS_SCOPES \
+#define LW_DOC_LW_NUMBER_FORM_SCOPES \
   "a big-endian u32 count, then records: that many lw_number_record of a lead byte (lw_number_scope) " \
   "and, unless the lead closes a scope, a big-endian u32 word"
-#define LW_DOC_LW_NUMBERS_ZEROS \
+#define LW_DOC_LW_NUMBER_FORM_ZEROS \
   "value: how many zero bytes lead the body; rest follows them"
-#define LW_DOC_LW_NUMBERS_BYTES \
+#define LW_DOC_LW_NUMBER_FORM_BYTES \
   "words: the bytes that fill the body"
-#define LW_DOC_LW_NUMBERS_LITTLE_WORDS \
+#define LW_DOC_LW_NUMBER_FORM_LITTLE_WORDS \
   "words: little-endian u32 words from the start of the body; rest follows them"
-#define LW_DOC_LW_SCOPE_NONE \
+#define LW_DOC_LW_NUMBER_SCOPE_NONE \
   "no record leads with it"
-#define LW_DOC_LW_SCOPE_ITEM \
+#define LW_DOC_LW_NUMBER_SCOPE_ITEM \
   "a word follows"
-#define LW_DOC_LW_SCOPE_OPEN \
+#define LW_DOC_LW_NUMBER_SCOPE_OPEN \
   "a word follows; opens a scope"
-#define LW_DOC_LW_SCOPE_CLOSE \
+#define LW_DOC_LW_NUMBER_SCOPE_CLOSE \
   "no word follows; closes the scope opened last"
-#define LW_DOC_LW_DIGEST_PLAIN \
+#define LW_DOC_LW_DIGEST_FORM_PLAIN \
   "the digests alone"
-#define LW_DOC_LW_DIGEST_VERSIONED \
+#define LW_DOC_LW_DIGEST_FORM_VERSIONED \
   "a little-endian u32 version, then the digests"
-#define LW_DOC_LW_SAVE_BAD_SIGNAL ""
-#define LW_DOC_LW_SAVE_BAD_NODE ""
-#define LW_DOC_LW_SAVE_BAD_SUB_VI_LINK ""
-#define LW_DOC_LW_SAVE_BAD_SUB_VI ""
-#define LW_DOC_LW_SAVE_NOT_RESERVABLE ""
-#define LW_DOC_LW_SAVE_REENTRANT \
+#define LW_DOC_LW_VI_STATUS_FLAG_BAD_SIGNAL ""
+#define LW_DOC_LW_VI_STATUS_FLAG_BAD_NODE ""
+#define LW_DOC_LW_VI_STATUS_FLAG_BAD_SUB_VI_LINK ""
+#define LW_DOC_LW_VI_STATUS_FLAG_BAD_SUB_VI ""
+#define LW_DOC_LW_VI_STATUS_FLAG_NOT_RESERVABLE ""
+#define LW_DOC_LW_VI_STATUS_FLAG_REENTRANT \
   "several instances of the VI may run in parallel"
-#define LW_DOC_LW_SAVE_CLOSE_AFTER_CALL \
+#define LW_DOC_LW_VI_STATUS_FLAG_CLOSE_AFTER_CALL \
   "close the front panel after the VI runs, if it was closed before the call"
-#define LW_DOC_LW_SAVE_POOLED_REENTRANCY ""
-#define LW_DOC_LW_SAVE_LOAD_FRONT_PANEL ""
-#define LW_DOC_LW_SAVE_NO_BLOCK_DIAGRAM \
+#define LW_DOC_LW_VI_STATUS_FLAG_POOLED_REENTRANCY ""
+#define LW_DOC_LW_VI_STATUS_FLAG_LOAD_PANEL ""
+#define LW_DOC_LW_VI_STATUS_FLAG_NO_DIAGRAM \
   "the block diagram is not available; not observed set in any file"
-#define LW_DOC_LW_SAVE_SHOW_FRONT_PANEL_ON_LOAD \
+#define LW_DOC_LW_VI_STATUS_FLAG_SHOW_PANEL_ON_LOAD \
   "show the front panel when the VI is loaded"
-#define LW_DOC_LW_SAVE_DYNAMIC_DISPATCH \
+#define LW_DOC_LW_VI_STATUS_FLAG_DYNAMIC_DISPATCH \
   "a dynamic-dispatch VI; not observed set in any file"
-#define LW_DOC_LW_SAVE_BREAKPOINT_SET \
+#define LW_DOC_LW_VI_STATUS_FLAG_BREAKPOINT_SET \
   "suspend when called"
-#define LW_DOC_LW_SAVE_LIBRARY_PROTECTED \
+#define LW_DOC_LW_VI_STATUS_FLAG_LIBRARY_PROTECTED \
   "set in every file whose BDPW section's first digest is not the MD5 of no bytes, and in some others; " \
   "not every file it is set in has an owning library, and what it means is not established"
-#define LW_DOC_LW_SAVE_RUN_ON_OPEN \
+#define LW_DOC_LW_VI_STATUS_FLAG_RUN_ON_OPEN \
   "run the VI when it opens"
-#define LW_DOC_LW_SAVE_SHOW_FRONT_PANEL_ON_CALL \
+#define LW_DOC_LW_VI_STATUS_FLAG_SHOW_PANEL_ON_CALL \
   "show the front panel when the VI is called"
-#define LW_DOC_LW_SAVE_BAD_COMPILE ""
-#define LW_DOC_LW_SAVE_SUBROUTINE \
+#define LW_DOC_LW_VI_STATUS_FLAG_BAD_COMPILE ""
+#define LW_DOC_LW_VI_STATUS_FLAG_SUBROUTINE \
   "a subroutine-priority VI; priority is then LW_VI_PRIORITY_SUBROUTINE"
-#define LW_DOC_LW_SAVE_RECORD_DATA_SPACE ""
-#define LW_DOC_LW_SAVE_COMPILER_BUG ""
-#define LW_DOC_LW_SAVE_TYPEDEF \
+#define LW_DOC_LW_VI_STATUS_FLAG_RECORD_DATA_SPACE ""
+#define LW_DOC_LW_VI_STATUS_FLAG_COMPILER_BUG ""
+#define LW_DOC_LW_VI_STATUS_FLAG_TYPEDEF \
   "a typedef control"
-#define LW_DOC_LW_SAVE_STRICT_TYPEDEF \
+#define LW_DOC_LW_VI_STATUS_FLAG_STRICT_TYPEDEF \
   "a strict-typedef control"
-#define LW_DOC_LW_SAVE_BAD_DATA_DISPLAY_OBJECT ""
-#define LW_DOC_LW_SAVE_CONTROL_EDIT_CHANGED ""
-#define LW_DOC_LW_SAVE_SAVE_PARALLEL ""
-#define LW_DOC_LW_SAVE_LIBRARY_ISSUES_NO_RUN \
+#define LW_DOC_LW_VI_STATUS_FLAG_BAD_DATA_DISPLAY_OBJECT ""
+#define LW_DOC_LW_VI_STATUS_FLAG_CONTROL_EDIT_CHANGED ""
+#define LW_DOC_LW_VI_STATUS_FLAG_SAVE_PARALLEL ""
+#define LW_DOC_LW_VI_STATUS_FLAG_LIBRARY_ISSUES_NO_RUN \
   "the owning library has a problem that stops the VI running"
-#define LW_DOC_LW_SAVE_ALLOW_AUTO_PREALLOCATION ""
-#define LW_DOC_LW_SAVE_EVALUATION \
+#define LW_DOC_LW_VI_STATUS_FLAG_ALLOW_AUTO_PREALLOCATION ""
+#define LW_DOC_LW_VI_STATUS_FLAG_EVALUATION \
   "saved by an evaluation copy: its pictures carry a watermark"
-#define LW_DOC_LW_SAVE_STUDENT \
+#define LW_DOC_LW_VI_STATUS_FLAG_STUDENT \
   "saved by a student copy: its pictures carry a watermark"
-#define LW_DOC_LW_SAVE_HAS_INSANE_ITEMS ""
-#define LW_DOC_LW_SAVE_PROPERTY_TYPE_ISSUES ""
-#define LW_DOC_LW_SAVE_BROKEN_POLYMORPHIC_VI ""
-#define LW_DOC_LW_VI_OPTION_TAGGED_AND_NOT_EDITED ""
-#define LW_DOC_LW_VI_OPTION_HIDE_INSTANCE_VI_CAPTION ""
-#define LW_DOC_LW_VI_OPTION_SYSTEM_VI \
+#define LW_DOC_LW_VI_STATUS_FLAG_HAS_INSANE_ITEMS ""
+#define LW_DOC_LW_VI_STATUS_FLAG_PROPERTY_TYPE_ISSUES ""
+#define LW_DOC_LW_VI_STATUS_FLAG_BROKEN_POLYMORPHIC_VI ""
+#define LW_DOC_LW_VI_OPTION_FLAG_TAGGED_AND_NOT_EDITED ""
+#define LW_DOC_LW_VI_OPTION_FLAG_HIDE_INSTANCE_VI_CAPTION ""
+#define LW_DOC_LW_VI_OPTION_FLAG_SYSTEM_VI \
   "hidden from the hierarchy window and the unopened-sub-VI lists"
-#define LW_DOC_LW_VI_OPTION_VISIBLE_VI ""
-#define LW_DOC_LW_VI_OPTION_DEBUG_WINDOW_VI ""
-#define LW_DOC_LW_VI_OPTION_TEMPLATE_MASK ""
-#define LW_DOC_LW_VI_OPTION_SUPPRESS_TRANSACTION \
+#define LW_DOC_LW_VI_OPTION_FLAG_VISIBLE_VI ""
+#define LW_DOC_LW_VI_OPTION_FLAG_DEBUG_WINDOW_VI ""
+#define LW_DOC_LW_VI_OPTION_FLAG_TEMPLATE_MASK ""
+#define LW_DOC_LW_VI_OPTION_FLAG_SUPPRESS_TRANSACTION \
   "transactions are disabled: the VI is a template"
-#define LW_DOC_LW_VI_OPTION_ALWAYS_CALLS_PARENT \
+#define LW_DOC_LW_VI_OPTION_FLAG_ALWAYS_CALLS_PARENT \
   "a dynamic-dispatch VI that always calls its parent"
-#define LW_DOC_LW_VI_OPTION_UNDO_REDO_CHANGED_NO_TYPES ""
-#define LW_DOC_LW_VI_OPTION_INLINABLE_DIAGRAM \
+#define LW_DOC_LW_VI_OPTION_FLAG_UNDO_REDO_CHANGED_NO_TYPES ""
+#define LW_DOC_LW_VI_OPTION_FLAG_INLINABLE_DIAGRAM \
   "the diagram is safe to inline"
-#define LW_DOC_LW_VI_OPTION_SOURCE_ONLY \
+#define LW_DOC_LW_VI_OPTION_FLAG_SOURCE_ONLY \
   "the compiled code is saved in a separate file"
-#define LW_DOC_LW_VI_OPTION_INLINE_IF_POSSIBLE \
+#define LW_DOC_LW_VI_OPTION_FLAG_INLINE_IF_POSSIBLE \
   "inline into static callers when the diagram allows"
-#define LW_DOC_LW_VI_OPTION_TRANSACTION_FAILING ""
-#define LW_DOC_LW_VI_OPTION_SSE_OPTIMIZATION_OFF \
+#define LW_DOC_LW_VI_OPTION_FLAG_TRANSACTION_FAILING ""
+#define LW_DOC_LW_VI_OPTION_FLAG_SSE_OPTIMIZATION_OFF \
   "SSE optimization disabled"
-#define LW_DOC_LW_VI_OPTION_STUDENT_ONLY ""
-#define LW_DOC_LW_VI_OPTION_EVALUATION_ONLY ""
-#define LW_DOC_LW_VI_OPTION_ALLOW_POLYMORPHIC_TYPE_ADAPT \
+#define LW_DOC_LW_VI_OPTION_FLAG_STUDENT_ONLY ""
+#define LW_DOC_LW_VI_OPTION_FLAG_EVALUATION_ONLY ""
+#define LW_DOC_LW_VI_OPTION_FLAG_ALLOW_POLYMORPHIC_TYPE_ADAPT \
   "a polymorphic VI that adapts to the wired type"
-#define LW_DOC_LW_VI_OPTION_SHOULD_INLINE \
+#define LW_DOC_LW_VI_OPTION_FLAG_SHOULD_INLINE \
   "inlined into static callers"
-#define LW_DOC_LW_VI_OPTION_RECALCULATE_FRONT_PANEL_DATA_SPACE ""
-#define LW_DOC_LW_VI_OPTION_POLYMORPHIC_VI \
+#define LW_DOC_LW_VI_OPTION_FLAG_RECALCULATE_PANEL_DATA_SPACE ""
+#define LW_DOC_LW_VI_OPTION_FLAG_POLYMORPHIC_VI \
   "not set in the corpus, whose polymorphic VIs are of kind LW_VI_KIND_POLYMORPHIC instead"
-#define LW_DOC_LW_VI_OPTION_CAN_PASS_CLASS_TO_DLL ""
-#define LW_DOC_LW_VI_OPTION_UNDO_REDO_IN_PROGRESS ""
-#define LW_DOC_LW_VI_OPTION_DRAW_INSTANCE_ICON \
+#define LW_DOC_LW_VI_OPTION_FLAG_CAN_PASS_CLASS_TO_DLL ""
+#define LW_DOC_LW_VI_OPTION_FLAG_UNDO_REDO_IN_PROGRESS ""
+#define LW_DOC_LW_VI_OPTION_FLAG_DRAW_INSTANCE_ICON \
   "draw the instance icon rather than the polymorphic VI's"
-#define LW_DOC_LW_VI_OPTION_SHOW_POLYMORPHIC_SELECTOR \
+#define LW_DOC_LW_VI_OPTION_FLAG_SHOW_POLYMORPHIC_SELECTOR \
   "show the polymorphic selector when the VI is dropped on a diagram"
-#define LW_DOC_LW_VI_OPTION_CLEAR_INDICATORS_ON_CALL \
+#define LW_DOC_LW_VI_OPTION_FLAG_CLEAR_INDICATORS_ON_CALL \
   "clear charts and other indicators when called"
-#define LW_DOC_LW_VI_OPTION_DEFAULT_GROWN_VIEW ""
-#define LW_DOC_LW_VI_OPTION_DO_NOT_CLONE ""
-#define LW_DOC_LW_VI_OPTION_PRIVATE_DATA_FOR_CLASS ""
-#define LW_DOC_LW_VI_OPTION_INSTANCE_VI \
+#define LW_DOC_LW_VI_OPTION_FLAG_DEFAULT_GROWN_VIEW ""
+#define LW_DOC_LW_VI_OPTION_FLAG_DO_NOT_CLONE ""
+#define LW_DOC_LW_VI_OPTION_FLAG_PRIVATE_DATA_FOR_CLASS ""
+#define LW_DOC_LW_VI_OPTION_FLAG_INSTANCE_VI \
   "an instance VI of an Express VI"
-#define LW_DOC_LW_VI_OPTION_DEFAULT_ERROR_HANDLING \
+#define LW_DOC_LW_VI_OPTION_FLAG_DEFAULT_ERROR_HANDLING \
   "automatic error handling"
-#define LW_DOC_LW_VI_OPTION_REMOTE_PANEL ""
-#define LW_DOC_LW_VI_OPTION_SUPPRESS_INSTANCE_HALO ""
-#define LW_DOC_LW_VI_WINDOW_FLOATING \
+#define LW_DOC_LW_VI_OPTION_FLAG_REMOTE_PANEL ""
+#define LW_DOC_LW_VI_OPTION_FLAG_SUPPRESS_INSTANCE_HALO ""
+#define LW_DOC_LW_VI_WINDOW_FLAG_FLOATING \
   "floating, or hidden when LabVIEW is not the active application; bit 9 repeats it"
-#define LW_DOC_LW_VI_WINDOW_CAN_CLOSE \
+#define LW_DOC_LW_VI_WINDOW_FLAG_CAN_CLOSE \
   "the user may close the window"
-#define LW_DOC_LW_VI_WINDOW_CAN_RESIZE \
+#define LW_DOC_LW_VI_WINDOW_FLAG_CAN_RESIZE \
   "the user may resize the window"
-#define LW_DOC_LW_VI_WINDOW_CAN_MINIMIZE \
+#define LW_DOC_LW_VI_WINDOW_FLAG_CAN_MINIMIZE \
   "the user may minimize the window"
-#define LW_DOC_LW_VI_WINDOW_TRANSPARENT \
+#define LW_DOC_LW_VI_WINDOW_FLAG_TRANSPARENT \
   "the window runs transparently"
-#define LW_DOC_LW_VI_WINDOW_FLOATING9 ""
-#define LW_DOC_LW_VI_BUTTON_RUN ""
-#define LW_DOC_LW_VI_BUTTON_RUN_CONTINUOUSLY ""
-#define LW_DOC_LW_VI_BUTTON_ABORT ""
-#define LW_DOC_LW_VI_PANEL_VERTICAL_SCROLL_BAR ""
-#define LW_DOC_LW_VI_PANEL_HORIZONTAL_SCROLL_BAR ""
-#define LW_DOC_LW_VI_PANEL_TITLE_BAR ""
-#define LW_DOC_LW_VI_PANEL_TOOLBAR \
+#define LW_DOC_LW_VI_WINDOW_FLAG_BIT9 ""
+#define LW_DOC_LW_VI_HIDDEN_BUTTON_FLAG_RUN ""
+#define LW_DOC_LW_VI_HIDDEN_BUTTON_FLAG_RUN_CONTINUOUSLY ""
+#define LW_DOC_LW_VI_HIDDEN_BUTTON_FLAG_ABORT ""
+#define LW_DOC_LW_VI_PANEL_FLAG_VERTICAL_SCROLL_BAR ""
+#define LW_DOC_LW_VI_PANEL_FLAG_HORIZONTAL_SCROLL_BAR ""
+#define LW_DOC_LW_VI_PANEL_FLAG_TITLE_BAR ""
+#define LW_DOC_LW_VI_PANEL_FLAG_TOOLBAR \
   "show the toolbar while the VI runs"
-#define LW_DOC_LW_VI_PANEL_MENU_BAR \
+#define LW_DOC_LW_VI_PANEL_FLAG_MENU_BAR \
   "show the menu bar while the VI runs"
-#define LW_DOC_LW_VI_PANEL_AUTO_CENTER \
+#define LW_DOC_LW_VI_PANEL_FLAG_AUTO_CENTER \
   "center the window when the VI runs"
-#define LW_DOC_LW_VI_PANEL_SIZE_TO_SCREEN \
+#define LW_DOC_LW_VI_PANEL_FLAG_SIZE_TO_SCREEN \
   "maximize the window when the VI runs"
-#define LW_DOC_LW_VI_PANEL_NO_RUNTIME_POPUP \
+#define LW_DOC_LW_VI_PANEL_FLAG_NO_RUNTIME_POPUP \
   "no default run-time shortcut menus on front-panel objects"
-#define LW_DOC_LW_VI_PANEL_MARK_RETURN_BUTTON \
+#define LW_DOC_LW_VI_PANEL_FLAG_MARK_RETURN_BUTTON \
   "highlight the Boolean control whose shortcut key is Enter"
-#define LW_DOC_LW_VI_PANEL_SCALE_PROPORTIONALLY \
+#define LW_DOC_LW_VI_PANEL_FLAG_SCALE_PROPORTIONALLY \
   "keep the window's proportions across monitor resolutions"
-#define LW_DOC_LW_VI_STATE_DEBUG_CAPABLE \
+#define LW_DOC_LW_VI_STATE_FLAG_DEBUG_CAPABLE \
   "breakpoints, probes, highlighting and single-stepping are allowed"
-#define LW_DOC_LW_VI_STATE_PRINT_AFTER_EXECUTION \
+#define LW_DOC_LW_VI_STATE_FLAG_PRINT_AFTER_EXECUTION \
   "print the front panel every time the VI completes"
 #define LW_DOC_LW_VI_PRIORITY_BACKGROUND ""
 #define LW_DOC_LW_VI_PRIORITY_NORMAL ""
@@ -2398,7 +2404,7 @@
 #define LW_DOC_LW_VI_PRIORITY_HIGH ""
 #define LW_DOC_LW_VI_PRIORITY_TIME_CRITICAL ""
 #define LW_DOC_LW_VI_PRIORITY_SUBROUTINE \
-  "set together with LW_SAVE_SUBROUTINE"
+  "set together with LW_VI_STATUS_FLAG_SUBROUTINE"
 #define LW_DOC_LW_VI_KIND_DIALOG \
   "a dialog-box VI"
 #define LW_DOC_LW_VI_KIND_PROBE \
@@ -2428,169 +2434,174 @@
   "an XControl facade"
 #define LW_DOC_LW_VI_KIND_METHOD \
   "an XControl method"
-#define LW_DOC_LW_VI_SYSTEM_SAME_AS_CALLER ""
-#define LW_DOC_LW_VI_SYSTEM_USER_INTERFACE ""
-#define LW_DOC_LW_VI_SYSTEM_STANDARD ""
-#define LW_DOC_LW_VI_SYSTEM_INSTRUMENT_IO ""
-#define LW_DOC_LW_VI_SYSTEM_DATA_ACQUISITION ""
-#define LW_DOC_LW_VI_SYSTEM_OTHER1 ""
-#define LW_DOC_LW_VI_SYSTEM_OTHER2 ""
-#define LW_DOC_LW_VI_STYLE_MODERN ""
-#define LW_DOC_LW_VI_STYLE_CLASSIC ""
-#define LW_DOC_LW_VI_STYLE_SYSTEM ""
-#define LW_DOC_LW_VI_STYLE_SILVER ""
-#define LW_DOC_LW_VI_STYLE_NXG ""
-#define LW_DOC_LW_SAVE_TAIL_NONE \
+#define LW_DOC_LW_VI_EXECUTION_SYSTEM_SAME_AS_CALLER ""
+#define LW_DOC_LW_VI_EXECUTION_SYSTEM_USER_INTERFACE ""
+#define LW_DOC_LW_VI_EXECUTION_SYSTEM_STANDARD ""
+#define LW_DOC_LW_VI_EXECUTION_SYSTEM_INSTRUMENT_IO ""
+#define LW_DOC_LW_VI_EXECUTION_SYSTEM_DATA_ACQUISITION ""
+#define LW_DOC_LW_VI_EXECUTION_SYSTEM_OTHER1 ""
+#define LW_DOC_LW_VI_EXECUTION_SYSTEM_OTHER2 ""
+#define LW_DOC_LW_VI_CONTROL_STYLE_MODERN ""
+#define LW_DOC_LW_VI_CONTROL_STYLE_CLASSIC ""
+#define LW_DOC_LW_VI_CONTROL_STYLE_SYSTEM ""
+#define LW_DOC_LW_VI_CONTROL_STYLE_SILVER ""
+#define LW_DOC_LW_VI_CONTROL_STYLE_NXG ""
+#define LW_DOC_LW_SAVE_TAIL_FORM_NONE \
   "nothing follows digest96"
-#define LW_DOC_LW_SAVE_TAIL_WORDS \
+#define LW_DOC_LW_SAVE_TAIL_FORM_WORDS \
   "unknown112 and unknown116"
-#define LW_DOC_LW_SAVE_TAIL_GUID \
+#define LW_DOC_LW_SAVE_TAIL_FORM_GUID \
   "those words, then unknown120"
-#define LW_DOC_LW_SAVE_TAIL_GUID_BYTE \
+#define LW_DOC_LW_SAVE_TAIL_FORM_GUID_BYTE \
   "those, then unknown136 as one byte"
-#define LW_DOC_LW_SAVE_TAIL_GUID_WORDS \
+#define LW_DOC_LW_SAVE_TAIL_FORM_GUID_WORDS \
   "those words and unknown120, then unknown136 and unknown140"
-#define LW_DOC_LW_SAVE_TAIL_DIGEST \
+#define LW_DOC_LW_SAVE_TAIL_FORM_DIGEST \
   "those, then digest144"
-#define LW_DOC_LW_SAVE_TAIL_OTHER \
+#define LW_DOC_LW_SAVE_TAIL_FORM_OTHER \
   "tail: what follows digest96 takes none of these forms"
-#define LW_DOC_LW_TYPE_REF_INDEX \
+#define LW_DOC_LW_TYPE_REF_FORM_INDEX \
   "index: a big-endian u16, the 1-based position in the top-level list of the document's one VCTP pool"
-#define LW_DOC_LW_TYPE_REF_POOL \
+#define LW_DOC_LW_TYPE_REF_FORM_POOL \
   "pool: the section's own type pool, whose one top-level type is the type"
-#define LW_DOC_LW_TYPE_REF_PREFIXED \
+#define LW_DOC_LW_TYPE_REF_FORM_PREFIXED \
   "a big-endian u16 equal to the body's length, then rest"
-#define LW_DOC_LW_IMAGE_HEADER \
+#define LW_DOC_LW_IMAGE_FORM_HEADER \
   "the geometry alone"
-#define LW_DOC_LW_IMAGE_PNG \
+#define LW_DOC_LW_IMAGE_FORM_PNG \
   "the head and six more bytes, then a PNG"
-#define LW_DOC_LW_IMAGE_PADDED_PNG \
+#define LW_DOC_LW_IMAGE_FORM_PADDED_PNG \
   "the head and eight more bytes, then a PNG"
-#define LW_DOC_LW_IMAGE_RASTER \
+#define LW_DOC_LW_IMAGE_FORM_RASTER \
   "the head and six more bytes, then pixels"
-#define LW_DOC_LW_PICTURE_PNG ""
-#define LW_DOC_LW_PICTURE_MNG ""
-#define LW_DOC_LW_CODE_IMAGE \
+#define LW_DOC_LW_PICTURE_FORM_PNG ""
+#define LW_DOC_LW_PICTURE_FORM_MNG ""
+#define LW_DOC_LW_CODE_FORM_IMAGE \
   "image: what follows the header, not read"
-#define LW_DOC_LW_CODE_REGIONS \
+#define LW_DOC_LW_CODE_FORM_REGIONS \
   "regions, a fixup table and a trailer, framed as lw_code describes"
-#define LW_DOC_LW_CODE_LISTS \
+#define LW_DOC_LW_CODE_FORM_LISTS \
   "one region, a list of entries, a list of pages and a trailer, framed as lw_code describes"
-#define LW_DOC_LW_TAGS_VI \
+#define LW_DOC_LW_TAG_STORE_FORM_VI \
   "entries: the VI's tags"
-#define LW_DOC_LW_TAGS_DIAGRAM \
+#define LW_DOC_LW_TAG_STORE_FORM_DIAGRAM \
   "BDTS and FPTS. objects: an oid and a tag count per object. entries: their tags in turn"
-#define LW_DOC_LW_TAG_VALUE_BARE \
+#define LW_DOC_LW_TAG_VALUE_FRAMING_BARE \
   "the flattened variant alone"
-#define LW_DOC_LW_TAG_VALUE_LENGTH \
+#define LW_DOC_LW_TAG_VALUE_FRAMING_LENGTH \
   "a big-endian u32 length, then the flattened variant"
-#define LW_DOC_LW_TAG_VALUE_SELF_LENGTH \
+#define LW_DOC_LW_TAG_VALUE_FRAMING_SELF_LENGTH \
   "a big-endian u32 length that counts its own four bytes, then the value"
-#define LW_DOC_LW_ICON_PICTURE_OTHER \
+#define LW_DOC_LW_ICON_PICTURE_FORM_OTHER \
   "picture: the whole picture, not read"
-#define LW_DOC_LW_ICON_PICTURE_PIXMAP \
+#define LW_DOC_LW_ICON_PICTURE_FORM_PIXMAP \
   "one drawing instruction of opcode 0x1d: the pixel head and pixels"
-#define LW_DOC_LW_ICON_PICTURE_MASKED \
+#define LW_DOC_LW_ICON_PICTURE_FORM_MASKED \
   "one drawing instruction of opcode 0x28: the pixel head, pixels and mask"
-#define LW_DOC_LW_FAULT_HEAP_TOO_SHORT ""
-#define LW_DOC_LW_FAULT_HEAP_TRUNCATED \
+#define LW_DOC_LW_FAULT_REASON_HEAP_TOO_SHORT ""
+#define LW_DOC_LW_FAULT_REASON_HEAP_TRUNCATED \
   "framing of the heap stopped at lw_fault.at"
-#define LW_DOC_LW_FAULT_HEAP_UNKNOWN_LEAD \
+#define LW_DOC_LW_FAULT_REASON_HEAP_UNKNOWN_LEAD \
   "framing of the heap stopped at lw_fault.at"
-#define LW_DOC_LW_FAULT_HEAP_MARKER \
+#define LW_DOC_LW_FAULT_REASON_HEAP_MARKER \
   "framing of the heap stopped at lw_fault.at"
-#define LW_DOC_LW_FAULT_HEAP_LIST_LEAD \
+#define LW_DOC_LW_FAULT_REASON_HEAP_LIST_LEAD \
   "framing of the heap stopped at lw_fault.at"
-#define LW_DOC_LW_FAULT_HEAP_ITEM_TAG \
+#define LW_DOC_LW_FAULT_REASON_HEAP_ITEM_TAG \
   "framing of the heap stopped at lw_fault.at"
-#define LW_DOC_LW_FAULT_HEAP_WIDE_ESCAPE \
+#define LW_DOC_LW_FAULT_REASON_HEAP_WIDE_ESCAPE \
   "framing of the heap stopped at lw_fault.at"
-#define LW_DOC_LW_FAULT_HEAP_REFERENCE_FORM \
+#define LW_DOC_LW_FAULT_REASON_HEAP_REFERENCE_FORM \
   "framing of the heap stopped at lw_fault.at"
-#define LW_DOC_LW_FAULT_HEAP_CLOSE_LIST \
+#define LW_DOC_LW_FAULT_REASON_HEAP_CLOSE_LIST \
   "framing of the heap stopped at lw_fault.at"
-#define LW_DOC_LW_FAULT_HEAP_CLOSE_UNOPENED \
+#define LW_DOC_LW_FAULT_REASON_HEAP_CLOSE_UNOPENED \
   "framing of the heap stopped at lw_fault.at"
-#define LW_DOC_LW_FAULT_HEAP_CLOSE_MISMATCH \
+#define LW_DOC_LW_FAULT_REASON_HEAP_CLOSE_MISMATCH \
   "framing of the heap stopped at lw_fault.at"
-#define LW_DOC_LW_FAULT_NESTED_FILE_REFUSED ""
-#define LW_DOC_LW_FAULT_TYPES_UNDECODED ""
-#define LW_DOC_LW_FAULT_REENCODE_DIFFERS \
+#define LW_DOC_LW_FAULT_REASON_NESTED_FILE_REFUSED ""
+#define LW_DOC_LW_FAULT_REASON_TYPES_UNDECODED ""
+#define LW_DOC_LW_FAULT_REASON_REENCODE_DIFFERS \
   "lw_fault.at is the first byte where the re-encoded rows differ from the body"
-#define LW_DOC_LW_FAULT_TYPE_MAP_UNDECODED ""
-#define LW_DOC_LW_FAULT_HEAP_TYPES_UNDECODED ""
-#define LW_DOC_LW_FAULT_LINK_UNDECODED ""
-#define LW_DOC_LW_FAULT_LINK_STOPPED \
+#define LW_DOC_LW_FAULT_REASON_TYPE_MAP_UNDECODED ""
+#define LW_DOC_LW_FAULT_REASON_HEAP_TYPES_UNDECODED ""
+#define LW_DOC_LW_FAULT_REASON_LINK_UNDECODED ""
+#define LW_DOC_LW_FAULT_REASON_LINK_STOPPED \
   "the walk of the links stopped at lw_fault.at"
-#define LW_DOC_LW_FAULT_DATA_SPACE_NO_CONTEXT ""
-#define LW_DOC_LW_FAULT_DATA_SPACE_UNDECODED ""
-#define LW_DOC_LW_FAULT_DATA_SPACE_STOPPED \
+#define LW_DOC_LW_FAULT_REASON_DATA_SPACE_NO_CONTEXT ""
+#define LW_DOC_LW_FAULT_REASON_DATA_SPACE_UNDECODED ""
+#define LW_DOC_LW_FAULT_REASON_DATA_SPACE_STOPPED \
   "the walk of the default values stopped at lw_fault.at"
-#define LW_DOC_LW_FAULT_DECLARED_UNDECODED ""
-#define LW_DOC_LW_FAULT_HEAP_LENGTH_WIDTH \
+#define LW_DOC_LW_FAULT_REASON_DECLARED_UNDECODED ""
+#define LW_DOC_LW_FAULT_REASON_HEAP_LENGTH_WIDTH \
   "framing of the heap stopped at lw_fault.at"
-#define LW_DOC_LW_FAULT_OLDER_FORM_NOT_DERIVED \
+#define LW_DOC_LW_FAULT_REASON_OLDER_FORM_NOT_DERIVED \
   "a heap in the BDHc/FPHc or BDHP/FPHP form, which the derived tables do not read: no object is " \
   "derived from it"
-#define LW_DOC_LW_CARRIES_UNKNOWN \
+#define LW_DOC_LW_CARRIES_BASIS_UNKNOWN \
   "nothing says; `carries` is 0"
-#define LW_DOC_LW_CARRIES_TYPE \
+#define LW_DOC_LW_CARRIES_BASIS_TYPE \
   "from its type"
-#define LW_DOC_LW_CARRIES_EVIDENCE \
+#define LW_DOC_LW_CARRIES_BASIS_EVIDENCE \
   "it has no type; from the records it holds: a format string, a path, items, a symbol"
-#define LW_DOC_LW_CARRIES_CATALOG \
+#define LW_DOC_LW_CARRIES_BASIS_CATALOG \
   "nothing in the file says; from what the library knows of the built-in function that produces it"
-#define LW_DOC_LW_ROLE_UNKNOWN ""
-#define LW_DOC_LW_ROLE_ROOT ""
-#define LW_DOC_LW_ROLE_STRUCTURE ""
-#define LW_DOC_LW_ROLE_FRAME ""
-#define LW_DOC_LW_ROLE_NODE ""
-#define LW_DOC_LW_ROLE_TERMINAL ""
-#define LW_DOC_LW_ROLE_TERMINAL_CLUSTER ""
-#define LW_DOC_LW_ROLE_WIRE ""
-#define LW_DOC_LW_ROLE_DECORATION ""
-#define LW_DOC_LW_ROLE_PANE ""
-#define LW_DOC_LW_ROLE_CONTAINER ""
-#define LW_DOC_LW_ROLE_CONTROL ""
-#define LW_DOC_LW_ROLE_PART ""
-#define LW_DOC_LW_HEAP_DIAGRAM \
+#define LW_DOC_LW_CLASS_ROLE_UNKNOWN ""
+#define LW_DOC_LW_CLASS_ROLE_ROOT ""
+#define LW_DOC_LW_CLASS_ROLE_STRUCTURE ""
+#define LW_DOC_LW_CLASS_ROLE_FRAME ""
+#define LW_DOC_LW_CLASS_ROLE_NODE ""
+#define LW_DOC_LW_CLASS_ROLE_TERMINAL ""
+#define LW_DOC_LW_CLASS_ROLE_TERMINAL_CLUSTER ""
+#define LW_DOC_LW_CLASS_ROLE_WIRE ""
+#define LW_DOC_LW_CLASS_ROLE_DECORATION ""
+#define LW_DOC_LW_CLASS_ROLE_PANE ""
+#define LW_DOC_LW_CLASS_ROLE_CONTAINER ""
+#define LW_DOC_LW_CLASS_ROLE_CONTROL ""
+#define LW_DOC_LW_CLASS_ROLE_PART ""
+#define LW_DOC_LW_HEAP_KIND_DIAGRAM \
   "the block diagram: the heap of a BDHb section, or of a BDHc section"
-#define LW_DOC_LW_HEAP_PANEL \
+#define LW_DOC_LW_HEAP_KIND_PANEL \
   "the front panel: the heap of an FPHb section, or of an FPHc section"
-#define LW_DOC_LW_OBJECT_INDICATOR \
+#define LW_DOC_LW_OBJECT_FLAG_INDICATOR \
   "a control that shows a value and does not take one. In the part that draws a terminal " \
   "(lw_terminal.part_flags): observed set where the terminal gives its wire's value, as on the " \
   "terminals named \"error out\", and clear where it takes it"
-#define LW_DOC_LW_OBJECT_LABEL_HIDDEN ""
-#define LW_DOC_LW_OBJECT_LABEL_NO_BACKING ""
-#define LW_DOC_LW_OBJECT_INPUT \
+#define LW_DOC_LW_OBJECT_FLAG_LABEL_HIDDEN ""
+#define LW_DOC_LW_OBJECT_FLAG_LABEL_NO_BACKING ""
+#define LW_DOC_LW_OBJECT_FLAG_INPUT \
   "a terminal that takes its wire's value, unless the part that draws it has bit 0x1 " \
   "(lw_terminal.part_flags): the 85 of the 5,402 terminals with this bit that have it, all unwired, " \
   "give theirs"
-#define LW_DOC_LW_OBJECT_SINK \
+#define LW_DOC_LW_OBJECT_FLAG_SINK \
   "a terminal that takes its wire's value"
-#define LW_DOC_LW_OBJECT_CONCATENATE \
+#define LW_DOC_LW_OBJECT_FLAG_CONCATENATE \
   "on Build Array: inputs are joined; on a loop condition: stop if true; on a Bundle or Unbundle By " \
   "Name node (class 0x63), set on Unbundle By Name, as the directions of its terminals show: one sink " \
   "where set, one source and the rest sinks where clear, in 10,598 of 10,618 where set and 5,425 of " \
   "5,516 where clear"
-#define LW_DOC_LW_OBJECT_TUNNEL_CENTER_DOT ""
-#define LW_DOC_LW_OBJECT_CONVERT_LEGACY ""
-#define LW_DOC_LW_OBJECT_GLYPH_HIDDEN \
+#define LW_DOC_LW_OBJECT_FLAG_BIT20 \
+  "on a tunnel, together with LW_OBJECT_FLAG_BIT21: it is drawn with a center dot " \
+  "(LW_DRAW_FLAG_CENTER_DOT); alone, not established"
+#define LW_DOC_LW_OBJECT_FLAG_BIT21 \
+  "on a tunnel, together with LW_OBJECT_FLAG_BIT20: it is drawn with a center dot; alone, not " \
+  "established"
+#define LW_DOC_LW_OBJECT_FLAG_CONVERT_LEGACY ""
+#define LW_DOC_LW_OBJECT_FLAG_GLYPH_HIDDEN \
   "a terminal drawn without its glyph"
-#define LW_DOC_LW_OBJECT_TUNNEL_HOLLOW \
-  "on a tunnel: it is drawn hollow (LW_DRAW_HOLLOW)"
-#define LW_DOC_LW_OBJECT_CASE_INSENSITIVE \
+#define LW_DOC_LW_OBJECT_FLAG_TUNNEL_HOLLOW \
+  "on a tunnel: it is drawn hollow (LW_DRAW_FLAG_HOLLOW)"
+#define LW_DOC_LW_OBJECT_FLAG_CASE_INSENSITIVE \
   "the same bit on a case structure: read as the manual's Case Insensitive Match of string selector " \
   "values; observed set also on case structures whose selector values are all numbers, and on some " \
   "with none"
-#define LW_DOC_LW_OBJECT_READ_LINES ""
-#define LW_DOC_LW_NODE_OTHER \
+#define LW_DOC_LW_OBJECT_FLAG_READ_LINES ""
+#define LW_DOC_LW_NODE_KIND_OTHER \
   "what it is, is said by its object's class, the row of LW_T_CLASS"
-#define LW_DOC_LW_NODE_PRIMITIVE \
+#define LW_DOC_LW_NODE_KIND_PRIMITIVE \
   "a built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms " \
   "is drawn, 0 when it has one form"
-#define LW_DOC_LW_NODE_SUB_VI \
+#define LW_DOC_LW_NODE_KIND_SUB_VI \
   "a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd " \
   "section whose offsets words (parts of slot LW_LINK_SLOT_OFFSETS, LW_LINK_SLOT_LEGACY_OFFSETS or " \
   "LW_LINK_SLOT_HEAP_API_OFFSETS) list the oid of the call, else of the first of its descendants that " \
@@ -2598,101 +2609,101 @@
   "a strictly typed static VI reference and DyOM for a class method call, else of kind IUVI. A " \
   "strictly typed static VI reference labeled with the file's own name, bare or qualified by its " \
   "owning libraries, names no link"
-#define LW_DOC_LW_NODE_STRUCTURE \
+#define LW_DOC_LW_NODE_KIND_STRUCTURE \
   "what: row of LW_T_STRUCTURE"
-#define LW_DOC_LW_NODE_CONSTANT \
+#define LW_DOC_LW_NODE_KIND_CONSTANT \
   "what: row of LW_T_CONSTANT"
-#define LW_DOC_LW_NODE_FOREIGN_CALL \
+#define LW_DOC_LW_NODE_KIND_FOREIGN_CALL \
   "a call into a shared library: see `text` and `path`"
-#define LW_DOC_LW_NODE_PANEL_TERMINAL \
+#define LW_DOC_LW_NODE_KIND_PANEL_TERMINAL \
   "stands for a control of the panel. what: row of LW_T_CONTROL, or LW_NONE. Its object holds no label " \
   "text: its caption is that control's label"
-#define LW_DOC_LW_NODE_BORDER \
+#define LW_DOC_LW_NODE_KIND_BORDER \
   "sits on the border of an in-place element structure and stands for one of its terminals. what: that " \
   "row of LW_T_TERMINAL, or LW_NONE when it stands for none; only an array element or cluster member " \
   "border node is given one. border: which data it works on"
-#define LW_DOC_LW_NODE_XNODE \
+#define LW_DOC_LW_NODE_KIND_XNODE \
   "an XNode, drawn as an image the file holds for it. what: row of LW_T_IMAGE of that image, or LW_NONE"
-#define LW_DOC_LW_NODE_VARIABLE \
+#define LW_DOC_LW_NODE_KIND_VARIABLE \
   "a local or global variable (class 0x32): one terminal that reads or writes the value of a control. " \
   "what: row of LW_T_LINK, of kind IUVI, of the global VI whose control it is, chosen as for " \
-  "LW_NODE_SUB_VI; LW_NONE for one with no link, which is labeled with a VI's name, mostly the file's " \
-  "own. Which control it names is not yet decoded"
-#define LW_DOC_LW_BORDER_OTHER ""
-#define LW_DOC_LW_BORDER_ARRAY_ELEMENT ""
-#define LW_DOC_LW_BORDER_CLUSTER_MEMBER ""
-#define LW_DOC_LW_PATH_ABSOLUTE ""
-#define LW_DOC_LW_PATH_RELATIVE ""
-#define LW_DOC_LW_PATH_NOT_A_PATH ""
-#define LW_DOC_LW_PATH_UNC ""
-#define LW_DOC_LW_PATH_OTHER \
+  "LW_NODE_KIND_SUB_VI; LW_NONE for one with no link, which is labeled with a VI's name, mostly the " \
+  "file's own. Which control it names is not yet decoded"
+#define LW_DOC_LW_BORDER_KIND_OTHER ""
+#define LW_DOC_LW_BORDER_KIND_ARRAY_ELEMENT ""
+#define LW_DOC_LW_BORDER_KIND_CLUSTER_MEMBER ""
+#define LW_DOC_LW_PATH_BASE_ABSOLUTE ""
+#define LW_DOC_LW_PATH_BASE_RELATIVE ""
+#define LW_DOC_LW_PATH_BASE_NOT_A_PATH ""
+#define LW_DOC_LW_PATH_BASE_UNC ""
+#define LW_DOC_LW_PATH_BASE_OTHER \
   "a form the library does not read: see the link part's bytes"
-#define LW_DOC_LW_PATH_NONE \
+#define LW_DOC_LW_PATH_BASE_NONE \
   "no path: the row has none, or its part is a PTH0 of no bytes"
 #define LW_DOC_LW_DIRECTION_UNKNOWN ""
-#define LW_DOC_LW_SOURCE ""
-#define LW_DOC_LW_SINK ""
-#define LW_DOC_LW_TERMINAL_PLAIN ""
-#define LW_DOC_LW_TERMINAL_TUNNEL ""
-#define LW_DOC_LW_TERMINAL_SHIFT_LEFT \
+#define LW_DOC_LW_DIRECTION_SOURCE ""
+#define LW_DOC_LW_DIRECTION_SINK ""
+#define LW_DOC_LW_TERMINAL_ROLE_PLAIN ""
+#define LW_DOC_LW_TERMINAL_ROLE_TUNNEL ""
+#define LW_DOC_LW_TERMINAL_ROLE_SHIFT_LEFT \
   "the side of a shift register that gives the previous iteration's value"
-#define LW_DOC_LW_TERMINAL_SHIFT_RIGHT \
+#define LW_DOC_LW_TERMINAL_ROLE_SHIFT_RIGHT \
   "the side that takes this iteration's"
-#define LW_DOC_LW_TERMINAL_ITERATION ""
-#define LW_DOC_LW_TERMINAL_COUNT ""
-#define LW_DOC_LW_TERMINAL_LOOP_CONDITION \
+#define LW_DOC_LW_TERMINAL_ROLE_ITERATION ""
+#define LW_DOC_LW_TERMINAL_ROLE_COUNT ""
+#define LW_DOC_LW_TERMINAL_ROLE_LOOP_CONDITION \
   "stops or continues a loop"
-#define LW_DOC_LW_TERMINAL_TUNNEL_CONDITION \
+#define LW_DOC_LW_TERMINAL_ROLE_TUNNEL_CONDITION \
   "decides whether a conditional tunnel takes this iteration's value"
-#define LW_DOC_LW_TERMINAL_SELECTOR ""
-#define LW_DOC_LW_TERMINAL_SEQUENCE_TUNNEL \
+#define LW_DOC_LW_TERMINAL_ROLE_SELECTOR ""
+#define LW_DOC_LW_TERMINAL_ROLE_SEQUENCE_TUNNEL \
   "on the border of a stacked sequence"
-#define LW_DOC_LW_TERMINAL_FRAME_TUNNEL \
+#define LW_DOC_LW_TERMINAL_ROLE_FRAME_TUNNEL \
   "on the border between frames of a flat sequence"
-#define LW_DOC_LW_TERMINAL_IN_PLACE_ARRAY \
+#define LW_DOC_LW_TERMINAL_ROLE_IN_PLACE_ARRAY \
   "border nodes of an in-place element structure"
-#define LW_DOC_LW_TERMINAL_IN_PLACE_INDEX ""
-#define LW_DOC_LW_TERMINAL_IN_PLACE_ELEMENT ""
-#define LW_DOC_LW_TERMINAL_AUTO_INDEX \
+#define LW_DOC_LW_TERMINAL_ROLE_IN_PLACE_INDEX ""
+#define LW_DOC_LW_TERMINAL_ROLE_IN_PLACE_ELEMENT ""
+#define LW_DOC_LW_TERMINAL_FLAG_AUTO_INDEX \
   "a tunnel that indexes an array per iteration"
-#define LW_DOC_LW_TERMINAL_HAS_ATTACH ""
-#define LW_DOC_LW_TERMINAL_HAS_RECT ""
-#define LW_DOC_LW_TERMINAL_INVERTED \
+#define LW_DOC_LW_TERMINAL_FLAG_HAS_ATTACH ""
+#define LW_DOC_LW_TERMINAL_FLAG_HAS_RECT ""
+#define LW_DOC_LW_TERMINAL_FLAG_INVERTED \
   "a condition that acts when false"
-#define LW_DOC_LW_NET_ERROR \
+#define LW_DOC_LW_NET_FLAG_ERROR \
   "some end of the net is an error cluster"
-#define LW_DOC_LW_WIRE_TYPE ""
-#define LW_DOC_LW_WIRE_DIMENSIONS ""
-#define LW_DOC_LW_WIRE_ENDS_DISAGREE \
+#define LW_DOC_LW_WIRE_FLAG_HAS_TYPE_CODE ""
+#define LW_DOC_LW_WIRE_FLAG_HAS_DIMENSIONS ""
+#define LW_DOC_LW_WIRE_FLAG_ENDS_DISAGREE \
   "its ends have types that name different classes or different shapes, so `type` is one reading among " \
   "several"
-#define LW_DOC_LW_ROUTE_NONE \
+#define LW_DOC_LW_ROUTE_FIDELITY_NONE \
   "no segments: only the ends are known, whether the file holds no route or one the library did not " \
   "place. The geometry of the terminals of files saved by LabVIEW 8.0 to 8.5 is not yet decoded"
-#define LW_DOC_LW_ROUTE_WALKED \
+#define LW_DOC_LW_ROUTE_FIDELITY_WALKED \
   "placed from one end; the far end was not checked"
-#define LW_DOC_LW_ROUTE_CLOSED \
+#define LW_DOC_LW_ROUTE_FIDELITY_CLOSED \
   "placed, and it arrives at the far end"
-#define LW_DOC_LW_ROUTE_STUB \
+#define LW_DOC_LW_ROUTE_FIDELITY_STUB \
   "the file gives no usable route; the segments are short legs drawn at the ends"
-#define LW_DOC_LW_END_NONE \
+#define LW_DOC_LW_END_PLACEMENT_NONE \
   "the wire has no segment at this end"
-#define LW_DOC_LW_END_ROUTE \
+#define LW_DOC_LW_END_PLACEMENT_ROUTE \
   "where the route in the file puts it"
-#define LW_DOC_LW_END_FACE \
+#define LW_DOC_LW_END_PLACEMENT_FACE \
   "on a face of `anchor`, or of a part inside it, that the wire meets: put there, not where the route " \
   "in the file ends"
-#define LW_DOC_LW_END_CENTER \
+#define LW_DOC_LW_END_PLACEMENT_CENTER \
   "at the middle of `anchor`: the head of a wire that leaves an icon"
-#define LW_DOC_LW_END_CLOSING \
+#define LW_DOC_LW_END_PLACEMENT_CLOSING \
   "one step past the route's own end, in the direction that closes it onto `anchor`"
-#define LW_DOC_LW_END_STUB_STRAIGHT \
+#define LW_DOC_LW_END_PLACEMENT_STUB_STRAIGHT \
   "the end of a straight stub"
-#define LW_DOC_LW_END_STUB_BENT \
+#define LW_DOC_LW_END_PLACEMENT_STUB_BENT \
   "the end of a stub with a bend"
-#define LW_DOC_LW_WIRE_END_ANCHOR ""
-#define LW_DOC_LW_WIRE_END_MEETS ""
-#define LW_DOC_LW_WIRE_END_BEHIND \
+#define LW_DOC_LW_WIRE_END_FLAG_HAS_ANCHOR ""
+#define LW_DOC_LW_WIRE_END_FLAG_HAS_MEETS ""
+#define LW_DOC_LW_WIRE_END_FLAG_BEHIND \
   "the face of `anchor` the wire heads for lies behind its last turn: a viewer whose picture of the " \
   "thing is smaller than `anchor` drops the last run if its picture's face is behind too"
 #define LW_DOC_LW_JUNCTION_NONE ""
@@ -2702,836 +2713,838 @@
 #define LW_DOC_LW_JUNCTION_UP_DOWN ""
 #define LW_DOC_LW_JUNCTION_ORIGIN \
   "several runs leave the wire's first point"
-#define LW_DOC_LW_STRUCTURE_OTHER ""
-#define LW_DOC_LW_STRUCTURE_FOR ""
-#define LW_DOC_LW_STRUCTURE_WHILE ""
-#define LW_DOC_LW_STRUCTURE_CASE ""
-#define LW_DOC_LW_STRUCTURE_STACKED_SEQUENCE ""
-#define LW_DOC_LW_STRUCTURE_FLAT_SEQUENCE ""
-#define LW_DOC_LW_STRUCTURE_DISABLE ""
-#define LW_DOC_LW_STRUCTURE_EVENT ""
-#define LW_DOC_LW_STRUCTURE_TIMED_LOOP ""
-#define LW_DOC_LW_STRUCTURE_IN_PLACE ""
-#define LW_DOC_LW_STRUCTURE_MATH_SCRIPT ""
-#define LW_DOC_LW_FRAME_DISABLED \
+#define LW_DOC_LW_STRUCTURE_KIND_OTHER ""
+#define LW_DOC_LW_STRUCTURE_KIND_FOR ""
+#define LW_DOC_LW_STRUCTURE_KIND_WHILE ""
+#define LW_DOC_LW_STRUCTURE_KIND_CASE ""
+#define LW_DOC_LW_STRUCTURE_KIND_STACKED_SEQUENCE ""
+#define LW_DOC_LW_STRUCTURE_KIND_FLAT_SEQUENCE ""
+#define LW_DOC_LW_STRUCTURE_KIND_DISABLE ""
+#define LW_DOC_LW_STRUCTURE_KIND_EVENT ""
+#define LW_DOC_LW_STRUCTURE_KIND_TIMED_LOOP ""
+#define LW_DOC_LW_STRUCTURE_KIND_IN_PLACE ""
+#define LW_DOC_LW_STRUCTURE_KIND_MATH_SCRIPT ""
+#define LW_DOC_LW_FRAME_FLAG_DISABLED \
   "the frame of a disable structure whose code does not run"
-#define LW_DOC_LW_CASE_NUMBER \
+#define LW_DOC_LW_CASE_TEXT_FORM_NUMBER \
   "the selector is a number: low and high"
-#define LW_DOC_LW_CASE_TEXT \
+#define LW_DOC_LW_CASE_TEXT_FORM_TEXT \
   "the selector is a string: `text`"
-#define LW_DOC_LW_CASE_PACKED_TEXT \
+#define LW_DOC_LW_CASE_TEXT_FORM_PACKED_TEXT \
   "the selector is a string of up to four characters packed in `low`; `text` holds them, as " \
   "lw_object.label"
 #define LW_DOC_LW_BOUND_SINGLE ""
 #define LW_DOC_LW_BOUND_INCLUSIVE ""
 #define LW_DOC_LW_BOUND_OPEN ""
-#define LW_DOC_LW_CONSTANT_UNDECODED \
+#define LW_DOC_LW_CONSTANT_KIND_UNDECODED \
   "only `raw`: the value, which the library does not read by its type; empty where the file holds it " \
   "as a number, and where the library finds no value for it, which no diagram constant of the corpus is"
-#define LW_DOC_LW_CONSTANT_INTEGER \
+#define LW_DOC_LW_CONSTANT_KIND_INTEGER \
   "integer"
-#define LW_DOC_LW_CONSTANT_FLOAT \
+#define LW_DOC_LW_CONSTANT_KIND_FLOAT \
   "number"
-#define LW_DOC_LW_CONSTANT_BOOLEAN \
+#define LW_DOC_LW_CONSTANT_KIND_BOOLEAN \
   "integer: 0 or 1"
-#define LW_DOC_LW_CONSTANT_TEXT \
+#define LW_DOC_LW_CONSTANT_KIND_TEXT \
   "text"
-#define LW_DOC_LW_CONSTANT_PATH \
+#define LW_DOC_LW_CONSTANT_KIND_PATH \
   "text: a path body. parts_*: its components. path_base"
-#define LW_DOC_LW_CONSTANT_ARRAY \
+#define LW_DOC_LW_CONSTANT_KIND_ARRAY \
   "integer: its element count. dims_*: its dimensions. elements_*: one row of LW_T_CONSTANT per " \
   "element, except none for more than LW_CONSTANT_ELEMENT_ROWS_MAX elements of a fixed-size type (a " \
   "number or a boolean), and none for an array within a control's default value " \
   "(lw_control.default_value); raw then holds them after the dimensions, read by the element type"
-#define LW_DOC_LW_CONSTANT_CLUSTER \
+#define LW_DOC_LW_CONSTANT_KIND_CLUSTER \
   "elements_*: one row of LW_T_CONSTANT per member, in member order"
-#define LW_DOC_LW_CONSTANT_REFNUM \
+#define LW_DOC_LW_CONSTANT_KIND_REFNUM \
   "integer: the refnum the file holds"
-#define LW_DOC_LW_CONSTANT_TIMESTAMP \
+#define LW_DOC_LW_CONSTANT_KIND_TIMESTAMP \
   "integer: whole seconds since 1904-01-01 00:00 UTC. fraction: the part of a second"
-#define LW_DOC_LW_CONSTANT_TYPE_DEFAULT \
+#define LW_DOC_LW_CONSTANT_KIND_TYPE_DEFAULT \
   "the default value of its type. A constant of a file saved before LabVIEW 10.0 with no constValue " \
   "attribute (0x26c) whose tdOffset attribute (0x127) names a type-map entry with " \
-  "LW_TYPE_MAP_FLAG_UNSTORED11 and no data slot; raw is empty"
-#define LW_DOC_LW_CONSTANT_COMPLEX \
-  "elements_*: two rows of LW_T_CONSTANT of kind LW_CONSTANT_FLOAT and type LW_NONE, the real part, " \
-  "then the imaginary part"
-#define LW_DOC_LW_RANGE_MINIMUM ""
-#define LW_DOC_LW_RANGE_MAXIMUM ""
-#define LW_DOC_LW_DRAW_DISABLED \
+  "LW_TYPE_MAP_FLAG_BIT11 and no data slot; raw is empty"
+#define LW_DOC_LW_CONSTANT_KIND_COMPLEX \
+  "elements_*: two rows of LW_T_CONSTANT of kind LW_CONSTANT_KIND_FLOAT and type LW_NONE, the real " \
+  "part, then the imaginary part"
+#define LW_DOC_LW_CONTROL_FLAG_HAS_MINIMUM ""
+#define LW_DOC_LW_CONTROL_FLAG_HAS_MAXIMUM ""
+#define LW_DOC_LW_DRAW_FLAG_DISABLED \
   "inside a disabled frame"
-#define LW_DOC_LW_DRAW_ERROR_CASE \
+#define LW_DOC_LW_DRAW_FLAG_ERROR_CASE \
   "a case frame chosen by an error"
-#define LW_DOC_LW_DRAW_HOLLOW \
+#define LW_DOC_LW_DRAW_FLAG_HOLLOW \
   "a tunnel drawn hollow"
-#define LW_DOC_LW_DRAW_CENTER_DOT \
+#define LW_DOC_LW_DRAW_FLAG_CENTER_DOT \
   "a tunnel drawn with a center dot"
-#define LW_DOC_LW_DRAW_WIRE_TERMINAL \
+#define LW_DOC_LW_DRAW_FLAG_WIRE_TERMINAL \
   "a border terminal drawn as the square a visible wire attaches to"
-#define LW_DOC_LW_DRAW_GLYPH \
+#define LW_DOC_LW_DRAW_FLAG_GLYPH \
   "a terminal drawn as a glyph on a structure's border"
-#define LW_DOC_LW_DRAW_SHELL_WRAP \
+#define LW_DOC_LW_DRAW_FLAG_SHELL_WRAP \
   "one of the rectangles an array shell wraps its elements in; `rect` is that rectangle. The object of " \
   "an array's element is drawn once, on one cell: cell k lies k element sizes on from it inside the " \
   "shell; which cell it is, is not yet decoded"
-#define LW_DOC_LW_DRAW_LABEL \
-  "a label of a panel, drawn by a row of LW_PART_WHOLE; a diagram label's text is a row of LW_PART_TEXT"
-#define LW_DOC_LW_TYPE_VIEW_ERROR_CLUSTER \
+#define LW_DOC_LW_DRAW_FLAG_LABEL \
+  "a label of a panel, drawn by a row of LW_DRAW_PART_WHOLE; a diagram label's text is a row of " \
+  "LW_DRAW_PART_TEXT"
+#define LW_DOC_LW_TYPE_VIEW_FLAG_ERROR_CLUSTER \
   "a cluster of a boolean, a 32-bit integer and a string: an error"
-#define LW_DOC_LW_PARAMETER_OUTPUT \
+#define LW_DOC_LW_PARAMETER_FLAG_OUTPUT \
   "an output: the control on its slot is an indicator"
-#define LW_DOC_LW_PARAMETER_BIT9 \
+#define LW_DOC_LW_PARAMETER_FLAG_BIT9 \
   "observed; what it stands for is not established"
-#define LW_DOC_LW_PARAMETER_BIT10 \
+#define LW_DOC_LW_PARAMETER_FLAG_BIT10 \
   "observed only on outputs; the low byte of the word then names the slot of an input, mostly of the " \
   "same type; what it stands for is not established"
-#define LW_DOC_LW_PARAMETER_RECOMMENDED \
+#define LW_DOC_LW_PARAMETER_FLAG_RECOMMENDED \
   "recommended"
-#define LW_DOC_LW_PARAMETER_REQUIRED \
-  "required; a parameter with neither this nor LW_PARAMETER_RECOMMENDED is observed, and whether it " \
-  "reads as optional is not established"
-#define LW_DOC_LW_PARAMETER_BIT15 \
+#define LW_DOC_LW_PARAMETER_FLAG_REQUIRED \
+  "required; a parameter with neither this nor LW_PARAMETER_FLAG_RECOMMENDED is observed, and whether " \
+  "it reads as optional is not established"
+#define LW_DOC_LW_PARAMETER_FLAG_BIT15 \
   "observed only on parameters of a class type; what it stands for is not established"
-#define LW_DOC_LW_PARAMETER_BIT16 \
+#define LW_DOC_LW_PARAMETER_FLAG_BIT16 \
   "observed; what it stands for is not established"
-#define LW_DOC_LW_PARAMETER_BIT17 \
+#define LW_DOC_LW_PARAMETER_FLAG_BIT17 \
   "observed; what it stands for is not established"
-#define LW_DOC_LW_ENCODING_WINDOWS_1252 \
+#define LW_DOC_LW_TEXT_ENCODING_WINDOWS_1252 \
   "code page 1252"
-#define LW_DOC_LW_ENCODING_SHIFT_JIS \
+#define LW_DOC_LW_TEXT_ENCODING_SHIFT_JIS \
   "code page 932"
-#define LW_DOC_LW_ENCODING_GBK \
+#define LW_DOC_LW_TEXT_ENCODING_GBK \
   "code page 936"
-#define LW_DOC_LW_ENCODING_BIG5 \
+#define LW_DOC_LW_TEXT_ENCODING_BIG5 \
   "code page 950"
-#define LW_DOC_LW_ENCODING_EUC_KR \
+#define LW_DOC_LW_TEXT_ENCODING_EUC_KR \
   "code page 949"
-#define LW_DOC_LW_ENCODING_UTF_8 ""
-#define LW_DOC_LW_ENCODING_BASIS_ASCII \
+#define LW_DOC_LW_TEXT_ENCODING_UTF_8 ""
+#define LW_DOC_LW_TEXT_ENCODING_BASIS_ASCII \
   "no text holds a byte of 0x80 or more; the encoding is Windows-1252"
-#define LW_DOC_LW_ENCODING_BASIS_REGION \
+#define LW_DOC_LW_TEXT_ENCODING_BASIS_REGION \
   "lw_save_record.region names a locale"
-#define LW_DOC_LW_ENCODING_BASIS_PLATFORM \
+#define LW_DOC_LW_TEXT_ENCODING_BASIS_PLATFORM \
   "the platform of the font table is one whose texts are UTF-8"
-#define LW_DOC_LW_ENCODING_BASIS_FONT \
+#define LW_DOC_LW_TEXT_ENCODING_BASIS_FONT \
   "a font of the font table has a name that belongs to one locale"
-#define LW_DOC_LW_ENCODING_BASIS_DETECTED \
+#define LW_DOC_LW_TEXT_ENCODING_BASIS_DETECTED \
   "the bytes of its texts: a guess"
-#define LW_DOC_LW_OBJECT_TEXT_HELP \
+#define LW_DOC_LW_OBJECT_TEXT_KIND_HELP \
   "its description: the first 0x19 slot of the tip strip object (class 0xc1) under it, empty slots " \
   "counted. That this slot is the description is inferred from the texts (long, with <B> tags) and the " \
   "manual's account of a description; the file does not name it"
-#define LW_DOC_LW_OBJECT_TEXT_TIP \
+#define LW_DOC_LW_OBJECT_TEXT_KIND_TIP \
   "its tip strip: the second 0x19 slot of that tip strip object. That it is the tip strip is inferred " \
   "from the texts (short, without tags) and the manual's account of a tip strip"
-#define LW_DOC_LW_OBJECT_TEXT_FORMAT \
+#define LW_DOC_LW_OBJECT_TEXT_KIND_FORMAT \
   "a format string for its value"
-#define LW_DOC_LW_OBJECT_TEXT_PLOT_NAME ""
-#define LW_DOC_LW_OBJECT_TEXT_SYMBOL \
+#define LW_DOC_LW_OBJECT_TEXT_KIND_PLOT_NAME ""
+#define LW_DOC_LW_OBJECT_TEXT_KIND_SYMBOL \
   "the function a foreign call names"
-#define LW_DOC_LW_OBJECT_TEXT_METHOD ""
-#define LW_DOC_LW_OBJECT_TEXT_ITEM_LABEL ""
-#define LW_DOC_LW_OBJECT_TEXT_ITEM \
+#define LW_DOC_LW_OBJECT_TEXT_KIND_METHOD ""
+#define LW_DOC_LW_OBJECT_TEXT_KIND_ITEM_LABEL ""
+#define LW_DOC_LW_OBJECT_TEXT_KIND_ITEM \
   "one item of an enum or ring, in order; one row per item"
-#define LW_DOC_LW_OBJECT_TEXT_LISTED \
+#define LW_DOC_LW_OBJECT_TEXT_KIND_LISTED \
   "a 0x19 text inside a list of an object other than a tip strip: names of the frames of some " \
   "structures, rows of a listbox, entries of a graph legend; its role is not yet decoded"
-#define LW_DOC_LW_OBJECT_TEXT_PROPERTY_ITEM \
+#define LW_DOC_LW_OBJECT_TEXT_KIND_PROPERTY_ITEM \
   "the name of a property item (class 0x110) of a diagram: its propItemName attribute (0x231), as " \
   "App.UserName"
-#define LW_DOC_LW_LABEL_HIDDEN ""
-#define LW_DOC_LW_LABEL_CENTERED ""
-#define LW_DOC_LW_LABEL_INSET ""
-#define LW_DOC_LW_LABEL_NO_BACKING ""
-#define LW_DOC_LW_LABEL_BOLD ""
-#define LW_DOC_LW_PART_WHOLE \
+#define LW_DOC_LW_LABEL_FLAG_HIDDEN ""
+#define LW_DOC_LW_LABEL_FLAG_CENTERED ""
+#define LW_DOC_LW_LABEL_FLAG_INSET ""
+#define LW_DOC_LW_LABEL_FLAG_NO_BACKING ""
+#define LW_DOC_LW_LABEL_FLAG_BOLD ""
+#define LW_DOC_LW_DRAW_PART_WHOLE \
   "everything of the object not drawn by another row of it"
-#define LW_DOC_LW_PART_BACKING \
+#define LW_DOC_LW_DRAW_PART_BACKING \
   "the filled box behind a label's text"
-#define LW_DOC_LW_PART_TEXT \
+#define LW_DOC_LW_DRAW_PART_TEXT \
   "a label's or caption's text. A diagram label with no text of its own under a constant (an ancestor " \
   "with a row of LW_T_CONSTANT) shows the nearest such constant's value"
-#define LW_DOC_LW_PART_ARROW \
+#define LW_DOC_LW_DRAW_PART_ARROW \
   "the arrow from a label to what it is attached to, the only row that draws the attachment arrow " \
   "object (diagram class 0x177)"
-#define LW_DOC_LW_PART_STRIP \
+#define LW_DOC_LW_DRAW_PART_STRIP \
   "the strip of a case selector, without its text"
-#define LW_DOC_LW_UNNAMED ""
-#define LW_DOC_LW_SHAPE_ONLY ""
-#define LW_DOC_LW_INFERRED ""
-#define LW_DOC_LW_CONFIRMED ""
-#define LW_DOC_LW_IDS_ATTRIBUTE \
-  "LW_RECORD_NUMBER, and LW_RECORD_BYTES without LW_FORM_OPCODE"
-#define LW_DOC_LW_IDS_OPCODE \
-  "LW_RECORD_BYTES with LW_FORM_OPCODE"
-#define LW_DOC_LW_IDS_REFERENCE \
-  "LW_RECORD_REFERENCE"
-#define LW_DOC_LW_IDS_LIST \
-  "LW_RECORD_LIST"
-#define LW_DOC_LW_IDS_TOKEN \
-  "LW_RECORD_TOKEN"
-#define LW_DOC_LW_VALUE_UNKNOWN ""
-#define LW_DOC_LW_VALUE_NUMBER ""
-#define LW_DOC_LW_VALUE_FLAG ""
-#define LW_DOC_LW_VALUE_COLOR ""
-#define LW_DOC_LW_VALUE_ENUM ""
-#define LW_DOC_LW_VALUE_ORDINAL ""
-#define LW_DOC_LW_VALUE_COORDINATE ""
-#define LW_DOC_LW_VALUE_SIZE ""
-#define LW_DOC_LW_VALUE_POINT ""
-#define LW_DOC_LW_VALUE_PACKED_TEXT ""
-#define LW_DOC_LW_VALUE_RECT ""
-#define LW_DOC_LW_VALUE_F64 ""
-#define LW_DOC_LW_VALUE_OID ""
-#define LW_DOC_LW_VALUE_TEXT ""
-#define LW_DOC_LW_VALUE_STRING_TABLE ""
-#define LW_DOC_LW_VALUE_PATH ""
-#define LW_DOC_LW_VALUE_FLATTENED ""
-#define LW_DOC_LW_VALUE_WIRE_TABLE \
+#define LW_DOC_LW_STANDING_UNNAMED ""
+#define LW_DOC_LW_STANDING_SHAPE_ONLY ""
+#define LW_DOC_LW_STANDING_INFERRED ""
+#define LW_DOC_LW_STANDING_CONFIRMED ""
+#define LW_DOC_LW_ID_SPACE_ATTRIBUTE \
+  "LW_RECORD_SHAPE_NUMBER, and LW_RECORD_SHAPE_BYTES without LW_RECORD_FLAG_OPCODE"
+#define LW_DOC_LW_ID_SPACE_OPCODE \
+  "LW_RECORD_SHAPE_BYTES with LW_RECORD_FLAG_OPCODE"
+#define LW_DOC_LW_ID_SPACE_REFERENCE \
+  "LW_RECORD_SHAPE_REFERENCE"
+#define LW_DOC_LW_ID_SPACE_LIST \
+  "LW_RECORD_SHAPE_LIST"
+#define LW_DOC_LW_ID_SPACE_TOKEN \
+  "LW_RECORD_SHAPE_TOKEN"
+#define LW_DOC_LW_VALUE_KIND_UNKNOWN ""
+#define LW_DOC_LW_VALUE_KIND_NUMBER ""
+#define LW_DOC_LW_VALUE_KIND_FLAG ""
+#define LW_DOC_LW_VALUE_KIND_COLOR ""
+#define LW_DOC_LW_VALUE_KIND_ENUM ""
+#define LW_DOC_LW_VALUE_KIND_ORDINAL ""
+#define LW_DOC_LW_VALUE_KIND_COORDINATE ""
+#define LW_DOC_LW_VALUE_KIND_SIZE ""
+#define LW_DOC_LW_VALUE_KIND_POINT ""
+#define LW_DOC_LW_VALUE_KIND_PACKED_TEXT ""
+#define LW_DOC_LW_VALUE_KIND_RECT ""
+#define LW_DOC_LW_VALUE_KIND_F64 ""
+#define LW_DOC_LW_VALUE_KIND_OID ""
+#define LW_DOC_LW_VALUE_KIND_TEXT ""
+#define LW_DOC_LW_VALUE_KIND_STRING_TABLE ""
+#define LW_DOC_LW_VALUE_KIND_PATH ""
+#define LW_DOC_LW_VALUE_KIND_FLATTENED ""
+#define LW_DOC_LW_VALUE_KIND_WIRE_TABLE \
   "a number, or bytes: the compressed table of a wire's segments, which the wire derivation reads"
-#define LW_DOC_LW_FAMILY_OTHER ""
-#define LW_DOC_LW_FAMILY_VOID ""
-#define LW_DOC_LW_FAMILY_INTEGER \
+#define LW_DOC_LW_TYPE_FAMILY_OTHER ""
+#define LW_DOC_LW_TYPE_FAMILY_VOID ""
+#define LW_DOC_LW_TYPE_FAMILY_INTEGER \
   "signed and unsigned integers of every width"
-#define LW_DOC_LW_FAMILY_FLOAT \
+#define LW_DOC_LW_TYPE_FAMILY_FLOAT \
   "real floating point numbers of every width"
-#define LW_DOC_LW_FAMILY_COMPLEX ""
-#define LW_DOC_LW_FAMILY_FIXED_POINT ""
-#define LW_DOC_LW_FAMILY_ENUM \
+#define LW_DOC_LW_TYPE_FAMILY_COMPLEX ""
+#define LW_DOC_LW_TYPE_FAMILY_FIXED_POINT ""
+#define LW_DOC_LW_TYPE_FAMILY_ENUM \
   "an integer with named values"
-#define LW_DOC_LW_FAMILY_BOOLEAN ""
-#define LW_DOC_LW_FAMILY_STRING ""
-#define LW_DOC_LW_FAMILY_PATH ""
-#define LW_DOC_LW_FAMILY_PICTURE ""
-#define LW_DOC_LW_FAMILY_TIMESTAMP ""
-#define LW_DOC_LW_FAMILY_ARRAY ""
-#define LW_DOC_LW_FAMILY_CLUSTER ""
-#define LW_DOC_LW_FAMILY_VARIANT ""
-#define LW_DOC_LW_FAMILY_WAVEFORM \
+#define LW_DOC_LW_TYPE_FAMILY_BOOLEAN ""
+#define LW_DOC_LW_TYPE_FAMILY_STRING ""
+#define LW_DOC_LW_TYPE_FAMILY_PATH ""
+#define LW_DOC_LW_TYPE_FAMILY_PICTURE ""
+#define LW_DOC_LW_TYPE_FAMILY_TIMESTAMP ""
+#define LW_DOC_LW_TYPE_FAMILY_ARRAY ""
+#define LW_DOC_LW_TYPE_FAMILY_CLUSTER ""
+#define LW_DOC_LW_TYPE_FAMILY_VARIANT ""
+#define LW_DOC_LW_TYPE_FAMILY_WAVEFORM \
   "waveforms and digital data"
-#define LW_DOC_LW_FAMILY_REFNUM ""
-#define LW_DOC_LW_FAMILY_CLASS \
+#define LW_DOC_LW_TYPE_FAMILY_REFNUM ""
+#define LW_DOC_LW_TYPE_FAMILY_CLASS \
   "an object of a LabVIEW class"
-#define LW_DOC_LW_FAMILY_FUNCTION \
+#define LW_DOC_LW_TYPE_FAMILY_FUNCTION \
   "a connector pane"
-#define LW_DOC_LW_FAMILY_TYPEDEF ""
-#define LW_DOC_LW_FAMILY_TAG \
+#define LW_DOC_LW_TYPE_FAMILY_TYPEDEF ""
+#define LW_DOC_LW_TYPE_FAMILY_TAG \
   "names of channels, tasks, resources and the like"
-#define LW_DOC_LW_NUMERIC_NONE \
+#define LW_DOC_LW_NUMERIC_KIND_NONE \
   "not a number: a boolean, or a code whose values have no fixed width"
-#define LW_DOC_LW_NUMERIC_SIGNED \
+#define LW_DOC_LW_NUMERIC_KIND_SIGNED \
   "a two's-complement integer"
-#define LW_DOC_LW_NUMERIC_UNSIGNED \
+#define LW_DOC_LW_NUMERIC_KIND_UNSIGNED \
   "an unsigned integer, the value of an enum among them"
-#define LW_DOC_LW_NUMERIC_FLOAT \
+#define LW_DOC_LW_NUMERIC_KIND_FLOAT \
   "a binary floating-point number; of 16 bytes, extended precision"
-#define LW_DOC_LW_NUMERIC_COMPLEX \
+#define LW_DOC_LW_NUMERIC_KIND_COMPLEX \
   "two floating-point numbers of half the width each, the real part, then the imaginary part"
-#define LW_DOC_LW_NAME_NONE \
+#define LW_DOC_LW_NAME_BASIS_NONE \
   "the id has no name"
-#define LW_DOC_LW_NAME_CORPUS_LABEL \
+#define LW_DOC_LW_NAME_BASIS_CORPUS_LABEL \
   "a label the corpus attaches to nodes with the id"
-#define LW_DOC_LW_NAME_ADJACENCY \
+#define LW_DOC_LW_NAME_BASIS_ADJACENCY \
   "the position of the id among neighboring ids whose names are known"
-#define LW_DOC_LW_NAME_REVIEW \
+#define LW_DOC_LW_NAME_BASIS_REVIEW \
   "an icon review"
-#define LW_DOC_LW_NAME_TERMINAL_NAMES \
+#define LW_DOC_LW_NAME_BASIS_TERMINAL_NAMES \
   "the names the files give the id's terminals, matched to the terminal list of one documented function"
 
 #define LW_ENUM_VALUES(VALUE, BIT, SENTINEL) \
-  SENTINEL(LW_NONE) \
-  SENTINEL(LW_NO_TABLE) \
-  SENTINEL(LW_NO_FIELD) \
-  VALUE(lw_status, LW_OK) \
-  VALUE(lw_status, LW_NOT_RSRC) \
-  VALUE(lw_status, LW_TOO_LARGE) \
-  VALUE(lw_status, LW_OUT_OF_MEMORY) \
-  VALUE(lw_status, LW_BUFFER_TOO_SMALL) \
-  VALUE(lw_status, LW_INVALID_EDIT) \
-  VALUE(lw_status, LW_NO_FILE_INSIDE) \
-  VALUE(lw_status, LW_TRUNCATED) \
-  VALUE(lw_status, LW_DAMAGED) \
-  VALUE(lw_status, LW_BAD_ARGUMENT) \
-  VALUE(lw_emit_form, LW_EMIT_STORED) \
-  VALUE(lw_emit_form, LW_EMIT_INFLATED) \
-  VALUE(lw_rule, LW_RULE_HEADER_COPY) \
-  VALUE(lw_rule, LW_RULE_RESERVED_WORDS) \
-  VALUE(lw_rule, LW_RULE_DATA_SIZE) \
-  VALUE(lw_rule, LW_RULE_DATA_LEAD) \
-  VALUE(lw_rule, LW_RULE_TRAILING_BYTES) \
-  VALUE(lw_rule, LW_RULE_SECTION_GAP) \
-  VALUE(lw_rule, LW_RULE_DESCRIPTOR_WORD8) \
-  VALUE(lw_rule, LW_RULE_DESCRIPTOR_WORD16) \
-  VALUE(lw_rule, LW_RULE_HEAP_LENGTH) \
-  VALUE(lw_rule, LW_RULE_TYPE_LENGTH) \
-  VALUE(lw_rule, LW_RULE_LINK_COUNT) \
-  VALUE(lw_rule, LW_RULE_LINK_TERMINATOR) \
-  VALUE(lw_rule, LW_RULE_ROW_RANGE) \
-  VALUE(lw_rule, LW_RULE_SPAN_RANGE) \
-  VALUE(lw_rule, LW_RULE_TABLE_CODE) \
-  VALUE(lw_rule, LW_RULE_BOOLEAN) \
-  VALUE(lw_rule, LW_RULE_FILE_ROW) \
-  VALUE(lw_rule, LW_RULE_BLOCK_ORDER) \
-  VALUE(lw_rule, LW_RULE_DATA_ORDER) \
-  VALUE(lw_rule, LW_RULE_NAME_ORDER) \
-  VALUE(lw_rule, LW_RULE_SECTION_BODY) \
-  VALUE(lw_rule, LW_RULE_DEVIATION_TARGET) \
-  VALUE(lw_rule, LW_RULE_HEAP_RECORDS) \
-  VALUE(lw_rule, LW_RULE_RECORD_SCOPE) \
-  VALUE(lw_rule, LW_RULE_RECORD_FORM) \
-  VALUE(lw_rule, LW_RULE_ITEM_FORM) \
-  VALUE(lw_rule, LW_RULE_TYPED_FORM) \
-  VALUE(lw_rule, LW_RULE_C_HEAP_VALUES) \
-  VALUE(lw_layer, LW_STORED) \
-  VALUE(lw_layer, LW_DERIVED) \
-  VALUE(lw_layer, LW_CATALOG) \
-  VALUE(lw_field_type, LW_U8) \
-  VALUE(lw_field_type, LW_U16) \
-  VALUE(lw_field_type, LW_U32) \
-  VALUE(lw_field_type, LW_U64) \
-  VALUE(lw_field_type, LW_I16) \
-  VALUE(lw_field_type, LW_I32) \
-  VALUE(lw_field_type, LW_I64) \
-  VALUE(lw_field_type, LW_F32) \
-  VALUE(lw_field_type, LW_F64) \
-  VALUE(lw_field_type, LW_FOURCC) \
-  VALUE(lw_field_type, LW_TABLE) \
-  VALUE(lw_field_type, LW_TABLE_ID) \
-  VALUE(lw_field_type, LW_SPAN) \
-  VALUE(lw_field_type, LW_UNDECODED) \
-  VALUE(lw_field_type, LW_TEXT) \
-  VALUE(lw_field_type, LW_ROW) \
-  VALUE(lw_field_type, LW_ROWS) \
-  VALUE(lw_field_type, LW_CODE) \
-  VALUE(lw_field_type, LW_CLASSED) \
-  VALUE(lw_field_type, LW_BOOL) \
-  BIT(lw_field_flags, LW_FIELD_NULLABLE) \
-  BIT(lw_field_flags, LW_FIELD_OPEN) \
-  BIT(lw_field_flags, LW_FIELD_SORTED) \
-  BIT(lw_field_flags, LW_FIELD_ROLE_UNKNOWN) \
-  VALUE(lw_wrapper, LW_WRAPPER_NONE) \
-  VALUE(lw_wrapper, LW_WRAPPER_PNG) \
-  VALUE(lw_record_shape, LW_RECORD_OBJECT) \
-  VALUE(lw_record_shape, LW_RECORD_LIST) \
-  VALUE(lw_record_shape, LW_RECORD_NUMBER) \
-  VALUE(lw_record_shape, LW_RECORD_BYTES) \
-  VALUE(lw_record_shape, LW_RECORD_REFERENCE) \
-  VALUE(lw_record_shape, LW_RECORD_TOKEN) \
-  BIT(lw_record_form, LW_FORM_LONG_LENGTH) \
-  BIT(lw_record_form, LW_FORM_WIDE_OID) \
-  BIT(lw_record_form, LW_FORM_UNCLOSED) \
-  BIT(lw_record_form, LW_FORM_OPCODE) \
-  BIT(lw_record_form, LW_FORM_FLAG_SET) \
-  BIT(lw_record_form, LW_FORM_SHORT_LIST) \
-  BIT(lw_record_form, LW_FORM_BARE_OID) \
-  BIT(lw_record_form, LW_FORM_VOID_OID) \
-  VALUE(lw_item_kind, LW_ITEM_NUMBER) \
-  VALUE(lw_item_kind, LW_ITEM_OID) \
-  VALUE(lw_item_kind, LW_ITEM_WIDE_OID) \
-  VALUE(lw_item_kind, LW_ITEM_NUMBER_FA) \
-  VALUE(lw_type_grammar, LW_GRAMMAR_POOL) \
-  VALUE(lw_type_grammar, LW_GRAMMAR_INLINE) \
-  VALUE(lw_type_grammar, LW_GRAMMAR_VARIANT) \
-  VALUE(lw_type_shape, LW_TYPE_EMPTY) \
-  VALUE(lw_type_shape, LW_TYPE_NUMERIC) \
-  VALUE(lw_type_shape, LW_TYPE_ENUM) \
-  VALUE(lw_type_shape, LW_TYPE_STRING) \
-  VALUE(lw_type_shape, LW_TYPE_ARRAY) \
-  VALUE(lw_type_shape, LW_TYPE_CLUSTER) \
-  VALUE(lw_type_shape, LW_TYPE_FUNCTION) \
-  VALUE(lw_type_shape, LW_TYPE_MEASURE) \
-  VALUE(lw_type_shape, LW_TYPE_REFNUM) \
-  VALUE(lw_type_shape, LW_TYPE_POINTER) \
-  VALUE(lw_type_shape, LW_TYPE_TYPEDEF) \
-  VALUE(lw_type_shape, LW_TYPE_POLY) \
-  VALUE(lw_type_shape, LW_TYPE_TAG) \
-  VALUE(lw_type_shape, LW_TYPE_OTHER) \
-  VALUE(lw_type_shape, LW_TYPE_BLOCK) \
-  VALUE(lw_type_shape, LW_TYPE_BLOCK_OF) \
-  VALUE(lw_type_shape, LW_TYPE_HOLDER) \
-  VALUE(lw_type_shape, LW_TYPE_MAP) \
-  VALUE(lw_type_shape, LW_TYPE_UNIT) \
-  VALUE(lw_type_map_form, LW_TYPE_MAP_INDEXED) \
-  VALUE(lw_type_map_form, LW_TYPE_MAP_INLINE) \
-  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_STORED_VALUE0) \
-  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_FRONT_PANEL_OPERATION) \
-  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_UNSTORED3) \
-  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_CHART_HISTORY) \
-  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_MEMBER3_STORED) \
-  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_MEMBER2_STORED) \
-  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_FIRST_MEMBER_SKIPPED) \
-  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_UNSTORED10) \
-  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_UNSTORED11) \
-  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_HAS_SAVE_DATA) \
-  VALUE(lw_heap_types_form, LW_HEAP_TYPES_COMPACT) \
-  VALUE(lw_heap_types_form, LW_HEAP_TYPES_WORD) \
-  VALUE(lw_heap_types_form, LW_HEAP_TYPES_INLINE) \
-  VALUE(lw_heap_types_form, LW_HEAP_TYPES_OTHER) \
-  VALUE(lw_link_part_kind, LW_LINK_NAME) \
-  VALUE(lw_link_part_kind, LW_LINK_PATH) \
-  VALUE(lw_link_part_kind, LW_LINK_TEXT) \
-  VALUE(lw_link_part_kind, LW_LINK_NUMBER) \
-  VALUE(lw_link_part_kind, LW_LINK_WORDS) \
-  VALUE(lw_link_part_kind, LW_LINK_SKIP) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_BASIC_NAME) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_BASIC_PATH) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_PATH_EMPTY_TAIL) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_BASIC_TAIL) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_TWO_WORD) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_VI_REFERENCE_FLAG) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_VI_REFERENCE) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_TYPED_TAIL) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_OFFSETS) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_LEGACY_OFFSETS) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_HEAP_PATH) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_SUB_VI_NAME) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_FLAG) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_FIXED_SKIP) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_NAME) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_PATH) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_BOOLEAN) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_STRING) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_COUNT) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_API_CACHE_HEAD) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_API_CACHE) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_HEAP_API_OFFSETS) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_FILE_TAIL) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_ASSEMBLY_PATH) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_ASSEMBLY_NAME) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_FUNCTION_NAME) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_TYPE_DESCRIPTOR) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_TOP_INDEX) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_OWNERS) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_LENGTH) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_TAG) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_NAME) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_GUID) \
-  VALUE(lw_link_slot, LW_LINK_SLOT_API_CACHE_DATA) \
-  VALUE(lw_text_form, LW_TEXT_PASCAL) \
-  VALUE(lw_text_form, LW_TEXT_COUNTED) \
-  VALUE(lw_text_form, LW_TEXT_PATH) \
-  VALUE(lw_text_form, LW_TEXT_LIST) \
-  VALUE(lw_text_form, LW_TEXT_SYMBOLS) \
-  VALUE(lw_text_form, LW_TEXT_BOOKMARKS) \
-  VALUE(lw_text_form, LW_TEXT_SLOTS) \
-  VALUE(lw_text_form, LW_TEXT_PATHS) \
-  VALUE(lw_text_form, LW_TEXT_COUNTED_LIST) \
-  VALUE(lw_text_form, LW_TEXT_SHORT_LIST) \
-  VALUE(lw_number_form, LW_NUMBERS_WORDS) \
-  VALUE(lw_number_form, LW_NUMBERS_COUNTED) \
-  VALUE(lw_number_form, LW_NUMBERS_HALVES) \
-  VALUE(lw_number_form, LW_NUMBERS_LITTLE_COUNTED) \
-  VALUE(lw_number_form, LW_NUMBERS_RECORDS) \
-  VALUE(lw_number_form, LW_NUMBERS_SCOPES) \
-  VALUE(lw_number_form, LW_NUMBERS_ZEROS) \
-  VALUE(lw_number_form, LW_NUMBERS_BYTES) \
-  VALUE(lw_number_form, LW_NUMBERS_LITTLE_WORDS) \
-  VALUE(lw_number_scope, LW_SCOPE_NONE) \
-  VALUE(lw_number_scope, LW_SCOPE_ITEM) \
-  VALUE(lw_number_scope, LW_SCOPE_OPEN) \
-  VALUE(lw_number_scope, LW_SCOPE_CLOSE) \
-  VALUE(lw_digest_form, LW_DIGEST_PLAIN) \
-  VALUE(lw_digest_form, LW_DIGEST_VERSIONED) \
-  BIT(lw_save_status, LW_SAVE_BAD_SIGNAL) \
-  BIT(lw_save_status, LW_SAVE_BAD_NODE) \
-  BIT(lw_save_status, LW_SAVE_BAD_SUB_VI_LINK) \
-  BIT(lw_save_status, LW_SAVE_BAD_SUB_VI) \
-  BIT(lw_save_status, LW_SAVE_NOT_RESERVABLE) \
-  BIT(lw_save_status, LW_SAVE_REENTRANT) \
-  BIT(lw_save_status, LW_SAVE_CLOSE_AFTER_CALL) \
-  BIT(lw_save_status, LW_SAVE_POOLED_REENTRANCY) \
-  BIT(lw_save_status, LW_SAVE_LOAD_FRONT_PANEL) \
-  BIT(lw_save_status, LW_SAVE_NO_BLOCK_DIAGRAM) \
-  BIT(lw_save_status, LW_SAVE_SHOW_FRONT_PANEL_ON_LOAD) \
-  BIT(lw_save_status, LW_SAVE_DYNAMIC_DISPATCH) \
-  BIT(lw_save_status, LW_SAVE_BREAKPOINT_SET) \
-  BIT(lw_save_status, LW_SAVE_LIBRARY_PROTECTED) \
-  BIT(lw_save_status, LW_SAVE_RUN_ON_OPEN) \
-  BIT(lw_save_status, LW_SAVE_SHOW_FRONT_PANEL_ON_CALL) \
-  BIT(lw_save_status, LW_SAVE_BAD_COMPILE) \
-  BIT(lw_save_status, LW_SAVE_SUBROUTINE) \
-  BIT(lw_save_status, LW_SAVE_RECORD_DATA_SPACE) \
-  BIT(lw_save_status, LW_SAVE_COMPILER_BUG) \
-  BIT(lw_save_status, LW_SAVE_TYPEDEF) \
-  BIT(lw_save_status, LW_SAVE_STRICT_TYPEDEF) \
-  BIT(lw_save_status, LW_SAVE_BAD_DATA_DISPLAY_OBJECT) \
-  BIT(lw_save_status, LW_SAVE_CONTROL_EDIT_CHANGED) \
-  BIT(lw_save_status, LW_SAVE_SAVE_PARALLEL) \
-  BIT(lw_save_status, LW_SAVE_LIBRARY_ISSUES_NO_RUN) \
-  BIT(lw_save_status, LW_SAVE_ALLOW_AUTO_PREALLOCATION) \
-  BIT(lw_save_status, LW_SAVE_EVALUATION) \
-  BIT(lw_save_status, LW_SAVE_STUDENT) \
-  BIT(lw_save_status, LW_SAVE_HAS_INSANE_ITEMS) \
-  BIT(lw_save_status, LW_SAVE_PROPERTY_TYPE_ISSUES) \
-  BIT(lw_save_status, LW_SAVE_BROKEN_POLYMORPHIC_VI) \
-  BIT(lw_vi_options, LW_VI_OPTION_TAGGED_AND_NOT_EDITED) \
-  BIT(lw_vi_options, LW_VI_OPTION_HIDE_INSTANCE_VI_CAPTION) \
-  BIT(lw_vi_options, LW_VI_OPTION_SYSTEM_VI) \
-  BIT(lw_vi_options, LW_VI_OPTION_VISIBLE_VI) \
-  BIT(lw_vi_options, LW_VI_OPTION_DEBUG_WINDOW_VI) \
-  BIT(lw_vi_options, LW_VI_OPTION_TEMPLATE_MASK) \
-  BIT(lw_vi_options, LW_VI_OPTION_SUPPRESS_TRANSACTION) \
-  BIT(lw_vi_options, LW_VI_OPTION_ALWAYS_CALLS_PARENT) \
-  BIT(lw_vi_options, LW_VI_OPTION_UNDO_REDO_CHANGED_NO_TYPES) \
-  BIT(lw_vi_options, LW_VI_OPTION_INLINABLE_DIAGRAM) \
-  BIT(lw_vi_options, LW_VI_OPTION_SOURCE_ONLY) \
-  BIT(lw_vi_options, LW_VI_OPTION_INLINE_IF_POSSIBLE) \
-  BIT(lw_vi_options, LW_VI_OPTION_TRANSACTION_FAILING) \
-  BIT(lw_vi_options, LW_VI_OPTION_SSE_OPTIMIZATION_OFF) \
-  BIT(lw_vi_options, LW_VI_OPTION_STUDENT_ONLY) \
-  BIT(lw_vi_options, LW_VI_OPTION_EVALUATION_ONLY) \
-  BIT(lw_vi_options, LW_VI_OPTION_ALLOW_POLYMORPHIC_TYPE_ADAPT) \
-  BIT(lw_vi_options, LW_VI_OPTION_SHOULD_INLINE) \
-  BIT(lw_vi_options, LW_VI_OPTION_RECALCULATE_FRONT_PANEL_DATA_SPACE) \
-  BIT(lw_vi_options, LW_VI_OPTION_POLYMORPHIC_VI) \
-  BIT(lw_vi_options, LW_VI_OPTION_CAN_PASS_CLASS_TO_DLL) \
-  BIT(lw_vi_options, LW_VI_OPTION_UNDO_REDO_IN_PROGRESS) \
-  BIT(lw_vi_options, LW_VI_OPTION_DRAW_INSTANCE_ICON) \
-  BIT(lw_vi_options, LW_VI_OPTION_SHOW_POLYMORPHIC_SELECTOR) \
-  BIT(lw_vi_options, LW_VI_OPTION_CLEAR_INDICATORS_ON_CALL) \
-  BIT(lw_vi_options, LW_VI_OPTION_DEFAULT_GROWN_VIEW) \
-  BIT(lw_vi_options, LW_VI_OPTION_DO_NOT_CLONE) \
-  BIT(lw_vi_options, LW_VI_OPTION_PRIVATE_DATA_FOR_CLASS) \
-  BIT(lw_vi_options, LW_VI_OPTION_INSTANCE_VI) \
-  BIT(lw_vi_options, LW_VI_OPTION_DEFAULT_ERROR_HANDLING) \
-  BIT(lw_vi_options, LW_VI_OPTION_REMOTE_PANEL) \
-  BIT(lw_vi_options, LW_VI_OPTION_SUPPRESS_INSTANCE_HALO) \
-  BIT(lw_vi_window, LW_VI_WINDOW_FLOATING) \
-  BIT(lw_vi_window, LW_VI_WINDOW_CAN_CLOSE) \
-  BIT(lw_vi_window, LW_VI_WINDOW_CAN_RESIZE) \
-  BIT(lw_vi_window, LW_VI_WINDOW_CAN_MINIMIZE) \
-  BIT(lw_vi_window, LW_VI_WINDOW_TRANSPARENT) \
-  BIT(lw_vi_window, LW_VI_WINDOW_FLOATING9) \
-  BIT(lw_vi_buttons, LW_VI_BUTTON_RUN) \
-  BIT(lw_vi_buttons, LW_VI_BUTTON_RUN_CONTINUOUSLY) \
-  BIT(lw_vi_buttons, LW_VI_BUTTON_ABORT) \
-  BIT(lw_vi_panel, LW_VI_PANEL_VERTICAL_SCROLL_BAR) \
-  BIT(lw_vi_panel, LW_VI_PANEL_HORIZONTAL_SCROLL_BAR) \
-  BIT(lw_vi_panel, LW_VI_PANEL_TITLE_BAR) \
-  BIT(lw_vi_panel, LW_VI_PANEL_TOOLBAR) \
-  BIT(lw_vi_panel, LW_VI_PANEL_MENU_BAR) \
-  BIT(lw_vi_panel, LW_VI_PANEL_AUTO_CENTER) \
-  BIT(lw_vi_panel, LW_VI_PANEL_SIZE_TO_SCREEN) \
-  BIT(lw_vi_panel, LW_VI_PANEL_NO_RUNTIME_POPUP) \
-  BIT(lw_vi_panel, LW_VI_PANEL_MARK_RETURN_BUTTON) \
-  BIT(lw_vi_panel, LW_VI_PANEL_SCALE_PROPORTIONALLY) \
-  BIT(lw_vi_state, LW_VI_STATE_DEBUG_CAPABLE) \
-  BIT(lw_vi_state, LW_VI_STATE_PRINT_AFTER_EXECUTION) \
-  VALUE(lw_vi_priority, LW_VI_PRIORITY_BACKGROUND) \
-  VALUE(lw_vi_priority, LW_VI_PRIORITY_NORMAL) \
-  VALUE(lw_vi_priority, LW_VI_PRIORITY_ABOVE_NORMAL) \
-  VALUE(lw_vi_priority, LW_VI_PRIORITY_HIGH) \
-  VALUE(lw_vi_priority, LW_VI_PRIORITY_TIME_CRITICAL) \
-  VALUE(lw_vi_priority, LW_VI_PRIORITY_SUBROUTINE) \
-  VALUE(lw_vi_kind, LW_VI_KIND_DIALOG) \
-  VALUE(lw_vi_kind, LW_VI_KIND_PROBE) \
-  VALUE(lw_vi_kind, LW_VI_KIND_STANDARD) \
-  VALUE(lw_vi_kind, LW_VI_KIND_CLIPBOARD) \
-  VALUE(lw_vi_kind, LW_VI_KIND_GLOBAL) \
-  VALUE(lw_vi_kind, LW_VI_KIND_HIERARCHY) \
-  VALUE(lw_vi_kind, LW_VI_KIND_CONTROL) \
-  VALUE(lw_vi_kind, LW_VI_KIND_CONFIG) \
-  VALUE(lw_vi_kind, LW_VI_KIND_PROXY_CALLER) \
-  VALUE(lw_vi_kind, LW_VI_KIND_PROXY_CALLEE) \
-  VALUE(lw_vi_kind, LW_VI_KIND_SUBSYSTEM) \
-  VALUE(lw_vi_kind, LW_VI_KIND_POLYMORPHIC) \
-  VALUE(lw_vi_kind, LW_VI_KIND_FACADE) \
-  VALUE(lw_vi_kind, LW_VI_KIND_METHOD) \
-  VALUE(lw_vi_system, LW_VI_SYSTEM_SAME_AS_CALLER) \
-  VALUE(lw_vi_system, LW_VI_SYSTEM_USER_INTERFACE) \
-  VALUE(lw_vi_system, LW_VI_SYSTEM_STANDARD) \
-  VALUE(lw_vi_system, LW_VI_SYSTEM_INSTRUMENT_IO) \
-  VALUE(lw_vi_system, LW_VI_SYSTEM_DATA_ACQUISITION) \
-  VALUE(lw_vi_system, LW_VI_SYSTEM_OTHER1) \
-  VALUE(lw_vi_system, LW_VI_SYSTEM_OTHER2) \
-  VALUE(lw_vi_style, LW_VI_STYLE_MODERN) \
-  VALUE(lw_vi_style, LW_VI_STYLE_CLASSIC) \
-  VALUE(lw_vi_style, LW_VI_STYLE_SYSTEM) \
-  VALUE(lw_vi_style, LW_VI_STYLE_SILVER) \
-  VALUE(lw_vi_style, LW_VI_STYLE_NXG) \
-  VALUE(lw_save_tail, LW_SAVE_TAIL_NONE) \
-  VALUE(lw_save_tail, LW_SAVE_TAIL_WORDS) \
-  VALUE(lw_save_tail, LW_SAVE_TAIL_GUID) \
-  VALUE(lw_save_tail, LW_SAVE_TAIL_GUID_BYTE) \
-  VALUE(lw_save_tail, LW_SAVE_TAIL_GUID_WORDS) \
-  VALUE(lw_save_tail, LW_SAVE_TAIL_DIGEST) \
-  VALUE(lw_save_tail, LW_SAVE_TAIL_OTHER) \
-  VALUE(lw_type_ref_form, LW_TYPE_REF_INDEX) \
-  VALUE(lw_type_ref_form, LW_TYPE_REF_POOL) \
-  VALUE(lw_type_ref_form, LW_TYPE_REF_PREFIXED) \
-  VALUE(lw_image_form, LW_IMAGE_HEADER) \
-  VALUE(lw_image_form, LW_IMAGE_PNG) \
-  VALUE(lw_image_form, LW_IMAGE_PADDED_PNG) \
-  VALUE(lw_image_form, LW_IMAGE_RASTER) \
-  VALUE(lw_picture_form, LW_PICTURE_PNG) \
-  VALUE(lw_picture_form, LW_PICTURE_MNG) \
-  VALUE(lw_code_form, LW_CODE_IMAGE) \
-  VALUE(lw_code_form, LW_CODE_REGIONS) \
-  VALUE(lw_code_form, LW_CODE_LISTS) \
-  VALUE(lw_tag_store_form, LW_TAGS_VI) \
-  VALUE(lw_tag_store_form, LW_TAGS_DIAGRAM) \
-  VALUE(lw_tag_value_framing, LW_TAG_VALUE_BARE) \
-  VALUE(lw_tag_value_framing, LW_TAG_VALUE_LENGTH) \
-  VALUE(lw_tag_value_framing, LW_TAG_VALUE_SELF_LENGTH) \
-  VALUE(lw_icon_picture_form, LW_ICON_PICTURE_OTHER) \
-  VALUE(lw_icon_picture_form, LW_ICON_PICTURE_PIXMAP) \
-  VALUE(lw_icon_picture_form, LW_ICON_PICTURE_MASKED) \
-  VALUE(lw_fault_reason, LW_FAULT_HEAP_TOO_SHORT) \
-  VALUE(lw_fault_reason, LW_FAULT_HEAP_TRUNCATED) \
-  VALUE(lw_fault_reason, LW_FAULT_HEAP_UNKNOWN_LEAD) \
-  VALUE(lw_fault_reason, LW_FAULT_HEAP_MARKER) \
-  VALUE(lw_fault_reason, LW_FAULT_HEAP_LIST_LEAD) \
-  VALUE(lw_fault_reason, LW_FAULT_HEAP_ITEM_TAG) \
-  VALUE(lw_fault_reason, LW_FAULT_HEAP_WIDE_ESCAPE) \
-  VALUE(lw_fault_reason, LW_FAULT_HEAP_REFERENCE_FORM) \
-  VALUE(lw_fault_reason, LW_FAULT_HEAP_CLOSE_LIST) \
-  VALUE(lw_fault_reason, LW_FAULT_HEAP_CLOSE_UNOPENED) \
-  VALUE(lw_fault_reason, LW_FAULT_HEAP_CLOSE_MISMATCH) \
-  VALUE(lw_fault_reason, LW_FAULT_NESTED_FILE_REFUSED) \
-  VALUE(lw_fault_reason, LW_FAULT_TYPES_UNDECODED) \
-  VALUE(lw_fault_reason, LW_FAULT_REENCODE_DIFFERS) \
-  VALUE(lw_fault_reason, LW_FAULT_TYPE_MAP_UNDECODED) \
-  VALUE(lw_fault_reason, LW_FAULT_HEAP_TYPES_UNDECODED) \
-  VALUE(lw_fault_reason, LW_FAULT_LINK_UNDECODED) \
-  VALUE(lw_fault_reason, LW_FAULT_LINK_STOPPED) \
-  VALUE(lw_fault_reason, LW_FAULT_DATA_SPACE_NO_CONTEXT) \
-  VALUE(lw_fault_reason, LW_FAULT_DATA_SPACE_UNDECODED) \
-  VALUE(lw_fault_reason, LW_FAULT_DATA_SPACE_STOPPED) \
-  VALUE(lw_fault_reason, LW_FAULT_DECLARED_UNDECODED) \
-  VALUE(lw_fault_reason, LW_FAULT_HEAP_LENGTH_WIDTH) \
-  VALUE(lw_fault_reason, LW_FAULT_OLDER_FORM_NOT_DERIVED) \
-  VALUE(lw_carries_basis, LW_CARRIES_UNKNOWN) \
-  VALUE(lw_carries_basis, LW_CARRIES_TYPE) \
-  VALUE(lw_carries_basis, LW_CARRIES_EVIDENCE) \
-  VALUE(lw_carries_basis, LW_CARRIES_CATALOG) \
-  VALUE(lw_class_role, LW_ROLE_UNKNOWN) \
-  VALUE(lw_class_role, LW_ROLE_ROOT) \
-  VALUE(lw_class_role, LW_ROLE_STRUCTURE) \
-  VALUE(lw_class_role, LW_ROLE_FRAME) \
-  VALUE(lw_class_role, LW_ROLE_NODE) \
-  VALUE(lw_class_role, LW_ROLE_TERMINAL) \
-  VALUE(lw_class_role, LW_ROLE_TERMINAL_CLUSTER) \
-  VALUE(lw_class_role, LW_ROLE_WIRE) \
-  VALUE(lw_class_role, LW_ROLE_DECORATION) \
-  VALUE(lw_class_role, LW_ROLE_PANE) \
-  VALUE(lw_class_role, LW_ROLE_CONTAINER) \
-  VALUE(lw_class_role, LW_ROLE_CONTROL) \
-  VALUE(lw_class_role, LW_ROLE_PART) \
-  VALUE(lw_heap_kind, LW_HEAP_DIAGRAM) \
-  VALUE(lw_heap_kind, LW_HEAP_PANEL) \
-  BIT(lw_object_flags, LW_OBJECT_INDICATOR) \
-  BIT(lw_object_flags, LW_OBJECT_LABEL_HIDDEN) \
-  BIT(lw_object_flags, LW_OBJECT_LABEL_NO_BACKING) \
-  BIT(lw_object_flags, LW_OBJECT_INPUT) \
-  BIT(lw_object_flags, LW_OBJECT_SINK) \
-  BIT(lw_object_flags, LW_OBJECT_CONCATENATE) \
-  BIT(lw_object_flags, LW_OBJECT_TUNNEL_CENTER_DOT) \
-  BIT(lw_object_flags, LW_OBJECT_CONVERT_LEGACY) \
-  BIT(lw_object_flags, LW_OBJECT_GLYPH_HIDDEN) \
-  BIT(lw_object_flags, LW_OBJECT_TUNNEL_HOLLOW) \
-  BIT(lw_object_flags, LW_OBJECT_CASE_INSENSITIVE) \
-  BIT(lw_object_flags, LW_OBJECT_READ_LINES) \
-  VALUE(lw_node_kind, LW_NODE_OTHER) \
-  VALUE(lw_node_kind, LW_NODE_PRIMITIVE) \
-  VALUE(lw_node_kind, LW_NODE_SUB_VI) \
-  VALUE(lw_node_kind, LW_NODE_STRUCTURE) \
-  VALUE(lw_node_kind, LW_NODE_CONSTANT) \
-  VALUE(lw_node_kind, LW_NODE_FOREIGN_CALL) \
-  VALUE(lw_node_kind, LW_NODE_PANEL_TERMINAL) \
-  VALUE(lw_node_kind, LW_NODE_BORDER) \
-  VALUE(lw_node_kind, LW_NODE_XNODE) \
-  VALUE(lw_node_kind, LW_NODE_VARIABLE) \
-  VALUE(lw_border_kind, LW_BORDER_OTHER) \
-  VALUE(lw_border_kind, LW_BORDER_ARRAY_ELEMENT) \
-  VALUE(lw_border_kind, LW_BORDER_CLUSTER_MEMBER) \
-  VALUE(lw_path_base, LW_PATH_ABSOLUTE) \
-  VALUE(lw_path_base, LW_PATH_RELATIVE) \
-  VALUE(lw_path_base, LW_PATH_NOT_A_PATH) \
-  VALUE(lw_path_base, LW_PATH_UNC) \
-  VALUE(lw_path_base, LW_PATH_OTHER) \
-  VALUE(lw_path_base, LW_PATH_NONE) \
-  VALUE(lw_direction, LW_DIRECTION_UNKNOWN) \
-  VALUE(lw_direction, LW_SOURCE) \
-  VALUE(lw_direction, LW_SINK) \
-  VALUE(lw_terminal_role, LW_TERMINAL_PLAIN) \
-  VALUE(lw_terminal_role, LW_TERMINAL_TUNNEL) \
-  VALUE(lw_terminal_role, LW_TERMINAL_SHIFT_LEFT) \
-  VALUE(lw_terminal_role, LW_TERMINAL_SHIFT_RIGHT) \
-  VALUE(lw_terminal_role, LW_TERMINAL_ITERATION) \
-  VALUE(lw_terminal_role, LW_TERMINAL_COUNT) \
-  VALUE(lw_terminal_role, LW_TERMINAL_LOOP_CONDITION) \
-  VALUE(lw_terminal_role, LW_TERMINAL_TUNNEL_CONDITION) \
-  VALUE(lw_terminal_role, LW_TERMINAL_SELECTOR) \
-  VALUE(lw_terminal_role, LW_TERMINAL_SEQUENCE_TUNNEL) \
-  VALUE(lw_terminal_role, LW_TERMINAL_FRAME_TUNNEL) \
-  VALUE(lw_terminal_role, LW_TERMINAL_IN_PLACE_ARRAY) \
-  VALUE(lw_terminal_role, LW_TERMINAL_IN_PLACE_INDEX) \
-  VALUE(lw_terminal_role, LW_TERMINAL_IN_PLACE_ELEMENT) \
-  BIT(lw_terminal_flags, LW_TERMINAL_AUTO_INDEX) \
-  BIT(lw_terminal_flags, LW_TERMINAL_HAS_ATTACH) \
-  BIT(lw_terminal_flags, LW_TERMINAL_HAS_RECT) \
-  BIT(lw_terminal_flags, LW_TERMINAL_INVERTED) \
-  BIT(lw_net_flags, LW_NET_ERROR) \
-  BIT(lw_wire_known, LW_WIRE_TYPE) \
-  BIT(lw_wire_known, LW_WIRE_DIMENSIONS) \
-  BIT(lw_wire_known, LW_WIRE_ENDS_DISAGREE) \
-  VALUE(lw_route_fidelity, LW_ROUTE_NONE) \
-  VALUE(lw_route_fidelity, LW_ROUTE_WALKED) \
-  VALUE(lw_route_fidelity, LW_ROUTE_CLOSED) \
-  VALUE(lw_route_fidelity, LW_ROUTE_STUB) \
-  VALUE(lw_end_placement, LW_END_NONE) \
-  VALUE(lw_end_placement, LW_END_ROUTE) \
-  VALUE(lw_end_placement, LW_END_FACE) \
-  VALUE(lw_end_placement, LW_END_CENTER) \
-  VALUE(lw_end_placement, LW_END_CLOSING) \
-  VALUE(lw_end_placement, LW_END_STUB_STRAIGHT) \
-  VALUE(lw_end_placement, LW_END_STUB_BENT) \
-  BIT(lw_wire_end_has, LW_WIRE_END_ANCHOR) \
-  BIT(lw_wire_end_has, LW_WIRE_END_MEETS) \
-  BIT(lw_wire_end_has, LW_WIRE_END_BEHIND) \
-  VALUE(lw_junction, LW_JUNCTION_NONE) \
-  VALUE(lw_junction, LW_JUNCTION_CROSS) \
-  VALUE(lw_junction, LW_JUNCTION_DOWN_RIGHT) \
-  VALUE(lw_junction, LW_JUNCTION_UP_RIGHT) \
-  VALUE(lw_junction, LW_JUNCTION_UP_DOWN) \
-  VALUE(lw_junction, LW_JUNCTION_ORIGIN) \
-  VALUE(lw_structure_kind, LW_STRUCTURE_OTHER) \
-  VALUE(lw_structure_kind, LW_STRUCTURE_FOR) \
-  VALUE(lw_structure_kind, LW_STRUCTURE_WHILE) \
-  VALUE(lw_structure_kind, LW_STRUCTURE_CASE) \
-  VALUE(lw_structure_kind, LW_STRUCTURE_STACKED_SEQUENCE) \
-  VALUE(lw_structure_kind, LW_STRUCTURE_FLAT_SEQUENCE) \
-  VALUE(lw_structure_kind, LW_STRUCTURE_DISABLE) \
-  VALUE(lw_structure_kind, LW_STRUCTURE_EVENT) \
-  VALUE(lw_structure_kind, LW_STRUCTURE_TIMED_LOOP) \
-  VALUE(lw_structure_kind, LW_STRUCTURE_IN_PLACE) \
-  VALUE(lw_structure_kind, LW_STRUCTURE_MATH_SCRIPT) \
-  BIT(lw_frame_flags, LW_FRAME_DISABLED) \
-  VALUE(lw_case_text, LW_CASE_NUMBER) \
-  VALUE(lw_case_text, LW_CASE_TEXT) \
-  VALUE(lw_case_text, LW_CASE_PACKED_TEXT) \
-  VALUE(lw_bound, LW_BOUND_SINGLE) \
-  VALUE(lw_bound, LW_BOUND_INCLUSIVE) \
-  VALUE(lw_bound, LW_BOUND_OPEN) \
-  VALUE(lw_constant_kind, LW_CONSTANT_UNDECODED) \
-  VALUE(lw_constant_kind, LW_CONSTANT_INTEGER) \
-  VALUE(lw_constant_kind, LW_CONSTANT_FLOAT) \
-  VALUE(lw_constant_kind, LW_CONSTANT_BOOLEAN) \
-  VALUE(lw_constant_kind, LW_CONSTANT_TEXT) \
-  VALUE(lw_constant_kind, LW_CONSTANT_PATH) \
-  VALUE(lw_constant_kind, LW_CONSTANT_ARRAY) \
-  VALUE(lw_constant_kind, LW_CONSTANT_CLUSTER) \
-  VALUE(lw_constant_kind, LW_CONSTANT_REFNUM) \
-  VALUE(lw_constant_kind, LW_CONSTANT_TIMESTAMP) \
-  VALUE(lw_constant_kind, LW_CONSTANT_TYPE_DEFAULT) \
-  VALUE(lw_constant_kind, LW_CONSTANT_COMPLEX) \
-  BIT(lw_range, LW_RANGE_MINIMUM) \
-  BIT(lw_range, LW_RANGE_MAXIMUM) \
-  BIT(lw_draw_flags, LW_DRAW_DISABLED) \
-  BIT(lw_draw_flags, LW_DRAW_ERROR_CASE) \
-  BIT(lw_draw_flags, LW_DRAW_HOLLOW) \
-  BIT(lw_draw_flags, LW_DRAW_CENTER_DOT) \
-  BIT(lw_draw_flags, LW_DRAW_WIRE_TERMINAL) \
-  BIT(lw_draw_flags, LW_DRAW_GLYPH) \
-  BIT(lw_draw_flags, LW_DRAW_SHELL_WRAP) \
-  BIT(lw_draw_flags, LW_DRAW_LABEL) \
-  BIT(lw_type_view_flags, LW_TYPE_VIEW_ERROR_CLUSTER) \
-  BIT(lw_parameter_flags, LW_PARAMETER_OUTPUT) \
-  BIT(lw_parameter_flags, LW_PARAMETER_BIT9) \
-  BIT(lw_parameter_flags, LW_PARAMETER_BIT10) \
-  BIT(lw_parameter_flags, LW_PARAMETER_RECOMMENDED) \
-  BIT(lw_parameter_flags, LW_PARAMETER_REQUIRED) \
-  BIT(lw_parameter_flags, LW_PARAMETER_BIT15) \
-  BIT(lw_parameter_flags, LW_PARAMETER_BIT16) \
-  BIT(lw_parameter_flags, LW_PARAMETER_BIT17) \
-  VALUE(lw_text_encoding, LW_ENCODING_WINDOWS_1252) \
-  VALUE(lw_text_encoding, LW_ENCODING_SHIFT_JIS) \
-  VALUE(lw_text_encoding, LW_ENCODING_GBK) \
-  VALUE(lw_text_encoding, LW_ENCODING_BIG5) \
-  VALUE(lw_text_encoding, LW_ENCODING_EUC_KR) \
-  VALUE(lw_text_encoding, LW_ENCODING_UTF_8) \
-  VALUE(lw_text_encoding_basis, LW_ENCODING_BASIS_ASCII) \
-  VALUE(lw_text_encoding_basis, LW_ENCODING_BASIS_REGION) \
-  VALUE(lw_text_encoding_basis, LW_ENCODING_BASIS_PLATFORM) \
-  VALUE(lw_text_encoding_basis, LW_ENCODING_BASIS_FONT) \
-  VALUE(lw_text_encoding_basis, LW_ENCODING_BASIS_DETECTED) \
-  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_HELP) \
-  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_TIP) \
-  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_FORMAT) \
-  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_PLOT_NAME) \
-  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_SYMBOL) \
-  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_METHOD) \
-  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_ITEM_LABEL) \
-  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_ITEM) \
-  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_LISTED) \
-  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_PROPERTY_ITEM) \
-  BIT(lw_label_flags, LW_LABEL_HIDDEN) \
-  BIT(lw_label_flags, LW_LABEL_CENTERED) \
-  BIT(lw_label_flags, LW_LABEL_INSET) \
-  BIT(lw_label_flags, LW_LABEL_NO_BACKING) \
-  BIT(lw_label_flags, LW_LABEL_BOLD) \
-  VALUE(lw_draw_part, LW_PART_WHOLE) \
-  VALUE(lw_draw_part, LW_PART_BACKING) \
-  VALUE(lw_draw_part, LW_PART_TEXT) \
-  VALUE(lw_draw_part, LW_PART_ARROW) \
-  VALUE(lw_draw_part, LW_PART_STRIP) \
-  VALUE(lw_standing, LW_UNNAMED) \
-  VALUE(lw_standing, LW_SHAPE_ONLY) \
-  VALUE(lw_standing, LW_INFERRED) \
-  VALUE(lw_standing, LW_CONFIRMED) \
-  VALUE(lw_id_space, LW_IDS_ATTRIBUTE) \
-  VALUE(lw_id_space, LW_IDS_OPCODE) \
-  VALUE(lw_id_space, LW_IDS_REFERENCE) \
-  VALUE(lw_id_space, LW_IDS_LIST) \
-  VALUE(lw_id_space, LW_IDS_TOKEN) \
-  VALUE(lw_value_kind, LW_VALUE_UNKNOWN) \
-  VALUE(lw_value_kind, LW_VALUE_NUMBER) \
-  VALUE(lw_value_kind, LW_VALUE_FLAG) \
-  VALUE(lw_value_kind, LW_VALUE_COLOR) \
-  VALUE(lw_value_kind, LW_VALUE_ENUM) \
-  VALUE(lw_value_kind, LW_VALUE_ORDINAL) \
-  VALUE(lw_value_kind, LW_VALUE_COORDINATE) \
-  VALUE(lw_value_kind, LW_VALUE_SIZE) \
-  VALUE(lw_value_kind, LW_VALUE_POINT) \
-  VALUE(lw_value_kind, LW_VALUE_PACKED_TEXT) \
-  VALUE(lw_value_kind, LW_VALUE_RECT) \
-  VALUE(lw_value_kind, LW_VALUE_F64) \
-  VALUE(lw_value_kind, LW_VALUE_OID) \
-  VALUE(lw_value_kind, LW_VALUE_TEXT) \
-  VALUE(lw_value_kind, LW_VALUE_STRING_TABLE) \
-  VALUE(lw_value_kind, LW_VALUE_PATH) \
-  VALUE(lw_value_kind, LW_VALUE_FLATTENED) \
-  VALUE(lw_value_kind, LW_VALUE_WIRE_TABLE) \
-  VALUE(lw_type_family, LW_FAMILY_OTHER) \
-  VALUE(lw_type_family, LW_FAMILY_VOID) \
-  VALUE(lw_type_family, LW_FAMILY_INTEGER) \
-  VALUE(lw_type_family, LW_FAMILY_FLOAT) \
-  VALUE(lw_type_family, LW_FAMILY_COMPLEX) \
-  VALUE(lw_type_family, LW_FAMILY_FIXED_POINT) \
-  VALUE(lw_type_family, LW_FAMILY_ENUM) \
-  VALUE(lw_type_family, LW_FAMILY_BOOLEAN) \
-  VALUE(lw_type_family, LW_FAMILY_STRING) \
-  VALUE(lw_type_family, LW_FAMILY_PATH) \
-  VALUE(lw_type_family, LW_FAMILY_PICTURE) \
-  VALUE(lw_type_family, LW_FAMILY_TIMESTAMP) \
-  VALUE(lw_type_family, LW_FAMILY_ARRAY) \
-  VALUE(lw_type_family, LW_FAMILY_CLUSTER) \
-  VALUE(lw_type_family, LW_FAMILY_VARIANT) \
-  VALUE(lw_type_family, LW_FAMILY_WAVEFORM) \
-  VALUE(lw_type_family, LW_FAMILY_REFNUM) \
-  VALUE(lw_type_family, LW_FAMILY_CLASS) \
-  VALUE(lw_type_family, LW_FAMILY_FUNCTION) \
-  VALUE(lw_type_family, LW_FAMILY_TYPEDEF) \
-  VALUE(lw_type_family, LW_FAMILY_TAG) \
-  VALUE(lw_numeric_kind, LW_NUMERIC_NONE) \
-  VALUE(lw_numeric_kind, LW_NUMERIC_SIGNED) \
-  VALUE(lw_numeric_kind, LW_NUMERIC_UNSIGNED) \
-  VALUE(lw_numeric_kind, LW_NUMERIC_FLOAT) \
-  VALUE(lw_numeric_kind, LW_NUMERIC_COMPLEX) \
-  VALUE(lw_name_basis, LW_NAME_NONE) \
-  VALUE(lw_name_basis, LW_NAME_CORPUS_LABEL) \
-  VALUE(lw_name_basis, LW_NAME_ADJACENCY) \
-  VALUE(lw_name_basis, LW_NAME_REVIEW) \
-  VALUE(lw_name_basis, LW_NAME_TERMINAL_NAMES)
+  SENTINEL(LW_NONE, "none") \
+  SENTINEL(LW_NO_TABLE, "no_table") \
+  SENTINEL(LW_NO_FIELD, "no_field") \
+  VALUE(lw_status, LW_STATUS_OK, "ok") \
+  VALUE(lw_status, LW_STATUS_NOT_RSRC, "not_rsrc") \
+  VALUE(lw_status, LW_STATUS_TOO_LARGE, "too_large") \
+  VALUE(lw_status, LW_STATUS_OUT_OF_MEMORY, "out_of_memory") \
+  VALUE(lw_status, LW_STATUS_BUFFER_TOO_SMALL, "buffer_too_small") \
+  VALUE(lw_status, LW_STATUS_INVALID_EDIT, "invalid_edit") \
+  VALUE(lw_status, LW_STATUS_NO_FILE_INSIDE, "no_file_inside") \
+  VALUE(lw_status, LW_STATUS_TRUNCATED, "truncated") \
+  VALUE(lw_status, LW_STATUS_DAMAGED, "damaged") \
+  VALUE(lw_status, LW_STATUS_BAD_ARGUMENT, "bad_argument") \
+  VALUE(lw_emit_form, LW_EMIT_FORM_STORED, "stored") \
+  VALUE(lw_emit_form, LW_EMIT_FORM_INFLATED, "inflated") \
+  VALUE(lw_rule, LW_RULE_HEADER_COPY, "header_copy") \
+  VALUE(lw_rule, LW_RULE_RESERVED_WORDS, "reserved_words") \
+  VALUE(lw_rule, LW_RULE_DATA_SIZE, "data_size") \
+  VALUE(lw_rule, LW_RULE_DATA_LEAD, "data_lead") \
+  VALUE(lw_rule, LW_RULE_TRAILING_BYTES, "trailing_bytes") \
+  VALUE(lw_rule, LW_RULE_SECTION_GAP, "section_gap") \
+  VALUE(lw_rule, LW_RULE_DESCRIPTOR_WORD8, "descriptor_word8") \
+  VALUE(lw_rule, LW_RULE_DESCRIPTOR_WORD16, "descriptor_word16") \
+  VALUE(lw_rule, LW_RULE_HEAP_LENGTH, "heap_length") \
+  VALUE(lw_rule, LW_RULE_TYPE_LENGTH, "type_length") \
+  VALUE(lw_rule, LW_RULE_LINK_COUNT, "link_count") \
+  VALUE(lw_rule, LW_RULE_LINK_TERMINATOR, "link_terminator") \
+  VALUE(lw_rule, LW_RULE_ROW_RANGE, "row_range") \
+  VALUE(lw_rule, LW_RULE_SPAN_RANGE, "span_range") \
+  VALUE(lw_rule, LW_RULE_TABLE_CODE, "table_code") \
+  VALUE(lw_rule, LW_RULE_BOOLEAN, "boolean") \
+  VALUE(lw_rule, LW_RULE_FILE_ROW, "file_row") \
+  VALUE(lw_rule, LW_RULE_BLOCK_ORDER, "block_order") \
+  VALUE(lw_rule, LW_RULE_DATA_ORDER, "data_order") \
+  VALUE(lw_rule, LW_RULE_NAME_ORDER, "name_order") \
+  VALUE(lw_rule, LW_RULE_SECTION_BODY, "section_body") \
+  VALUE(lw_rule, LW_RULE_DEVIATION_TARGET, "deviation_target") \
+  VALUE(lw_rule, LW_RULE_HEAP_RECORDS, "heap_records") \
+  VALUE(lw_rule, LW_RULE_RECORD_SCOPE, "record_scope") \
+  VALUE(lw_rule, LW_RULE_RECORD_FORM, "record_form") \
+  VALUE(lw_rule, LW_RULE_ITEM_FORM, "item_form") \
+  VALUE(lw_rule, LW_RULE_TYPED_FORM, "typed_form") \
+  VALUE(lw_rule, LW_RULE_C_HEAP_VALUES, "c_heap_values") \
+  VALUE(lw_layer, LW_LAYER_STORED, "stored") \
+  VALUE(lw_layer, LW_LAYER_DERIVED, "derived") \
+  VALUE(lw_layer, LW_LAYER_CATALOG, "catalog") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_U8, "u8") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_U16, "u16") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_U32, "u32") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_U64, "u64") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_I16, "i16") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_I32, "i32") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_I64, "i64") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_F32, "f32") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_F64, "f64") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_FOURCC, "fourcc") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_TABLE, "table") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_TABLE_ID, "table_id") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_SPAN, "span") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_UNDECODED, "undecoded") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_TEXT, "text") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_ROW, "row") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_ROWS, "rows") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_CODE, "code") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_CLASSED, "classed") \
+  VALUE(lw_field_type, LW_FIELD_TYPE_BOOL, "bool") \
+  BIT(lw_field_flags, LW_FIELD_FLAG_NULLABLE, "nullable") \
+  BIT(lw_field_flags, LW_FIELD_FLAG_OPEN, "open") \
+  BIT(lw_field_flags, LW_FIELD_FLAG_SORTED, "sorted") \
+  BIT(lw_field_flags, LW_FIELD_FLAG_ROLE_UNKNOWN, "role_unknown") \
+  VALUE(lw_wrapper, LW_WRAPPER_NONE, "none") \
+  VALUE(lw_wrapper, LW_WRAPPER_PNG, "png") \
+  VALUE(lw_record_shape, LW_RECORD_SHAPE_OBJECT, "object") \
+  VALUE(lw_record_shape, LW_RECORD_SHAPE_LIST, "list") \
+  VALUE(lw_record_shape, LW_RECORD_SHAPE_NUMBER, "number") \
+  VALUE(lw_record_shape, LW_RECORD_SHAPE_BYTES, "bytes") \
+  VALUE(lw_record_shape, LW_RECORD_SHAPE_REFERENCE, "reference") \
+  VALUE(lw_record_shape, LW_RECORD_SHAPE_TOKEN, "token") \
+  BIT(lw_record_flags, LW_RECORD_FLAG_LONG_LENGTH, "long_length") \
+  BIT(lw_record_flags, LW_RECORD_FLAG_WIDE_OID, "wide_oid") \
+  BIT(lw_record_flags, LW_RECORD_FLAG_UNCLOSED, "unclosed") \
+  BIT(lw_record_flags, LW_RECORD_FLAG_OPCODE, "opcode") \
+  BIT(lw_record_flags, LW_RECORD_FLAG_ONE, "one") \
+  BIT(lw_record_flags, LW_RECORD_FLAG_SHORT_LIST, "short_list") \
+  BIT(lw_record_flags, LW_RECORD_FLAG_BARE_OID, "bare_oid") \
+  BIT(lw_record_flags, LW_RECORD_FLAG_VOID_OID, "void_oid") \
+  VALUE(lw_item_kind, LW_ITEM_KIND_NUMBER, "number") \
+  VALUE(lw_item_kind, LW_ITEM_KIND_OID, "oid") \
+  VALUE(lw_item_kind, LW_ITEM_KIND_WIDE_OID, "wide_oid") \
+  VALUE(lw_item_kind, LW_ITEM_KIND_NUMBER_FA, "number_fa") \
+  VALUE(lw_type_grammar, LW_TYPE_GRAMMAR_POOL, "pool") \
+  VALUE(lw_type_grammar, LW_TYPE_GRAMMAR_INLINE, "inline") \
+  VALUE(lw_type_grammar, LW_TYPE_GRAMMAR_VARIANT, "variant") \
+  VALUE(lw_type_shape, LW_TYPE_SHAPE_EMPTY, "empty") \
+  VALUE(lw_type_shape, LW_TYPE_SHAPE_NUMERIC, "numeric") \
+  VALUE(lw_type_shape, LW_TYPE_SHAPE_ENUM, "enum") \
+  VALUE(lw_type_shape, LW_TYPE_SHAPE_STRING, "string") \
+  VALUE(lw_type_shape, LW_TYPE_SHAPE_ARRAY, "array") \
+  VALUE(lw_type_shape, LW_TYPE_SHAPE_CLUSTER, "cluster") \
+  VALUE(lw_type_shape, LW_TYPE_SHAPE_FUNCTION, "function") \
+  VALUE(lw_type_shape, LW_TYPE_SHAPE_MEASURE, "measure") \
+  VALUE(lw_type_shape, LW_TYPE_SHAPE_REFNUM, "refnum") \
+  VALUE(lw_type_shape, LW_TYPE_SHAPE_POINTER, "pointer") \
+  VALUE(lw_type_shape, LW_TYPE_SHAPE_TYPEDEF, "typedef") \
+  VALUE(lw_type_shape, LW_TYPE_SHAPE_POLY, "poly") \
+  VALUE(lw_type_shape, LW_TYPE_SHAPE_TAG, "tag") \
+  VALUE(lw_type_shape, LW_TYPE_SHAPE_OTHER, "other") \
+  VALUE(lw_type_shape, LW_TYPE_SHAPE_BLOCK, "block") \
+  VALUE(lw_type_shape, LW_TYPE_SHAPE_BLOCK_OF, "block_of") \
+  VALUE(lw_type_shape, LW_TYPE_SHAPE_HOLDER, "holder") \
+  VALUE(lw_type_shape, LW_TYPE_SHAPE_MAP, "map") \
+  VALUE(lw_type_shape, LW_TYPE_SHAPE_UNIT, "unit") \
+  VALUE(lw_type_map_form, LW_TYPE_MAP_FORM_INDEXED, "indexed") \
+  VALUE(lw_type_map_form, LW_TYPE_MAP_FORM_INLINE, "inline") \
+  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_WHOLE_VALUE, "whole_value") \
+  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_PANEL_OPERATION, "panel_operation") \
+  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_BIT3, "bit3") \
+  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_CHART_HISTORY, "chart_history") \
+  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_MEMBER3_STORED, "member3_stored") \
+  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_MEMBER2_STORED, "member2_stored") \
+  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_FIRST_MEMBER_SKIPPED, "first_member_skipped") \
+  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_BIT10, "bit10") \
+  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_BIT11, "bit11") \
+  BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_HAS_SAVE_DATA, "has_save_data") \
+  VALUE(lw_heap_types_form, LW_HEAP_TYPES_FORM_COMPACT, "compact") \
+  VALUE(lw_heap_types_form, LW_HEAP_TYPES_FORM_WORD, "word") \
+  VALUE(lw_heap_types_form, LW_HEAP_TYPES_FORM_INLINE, "inline") \
+  VALUE(lw_heap_types_form, LW_HEAP_TYPES_FORM_OTHER, "other") \
+  VALUE(lw_link_part_kind, LW_LINK_PART_KIND_NAME, "name") \
+  VALUE(lw_link_part_kind, LW_LINK_PART_KIND_PATH, "path") \
+  VALUE(lw_link_part_kind, LW_LINK_PART_KIND_TEXT, "text") \
+  VALUE(lw_link_part_kind, LW_LINK_PART_KIND_NUMBER, "number") \
+  VALUE(lw_link_part_kind, LW_LINK_PART_KIND_WORDS, "words") \
+  VALUE(lw_link_part_kind, LW_LINK_PART_KIND_SKIP, "skip") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_BASIC_NAME, "basic_name") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_BASIC_PATH, "basic_path") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_PATH_EMPTY_TAIL, "path_empty_tail") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_BASIC_TAIL, "basic_tail") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_TWO_WORD, "two_word") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_VI_REFERENCE_FLAG, "vi_reference_flag") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_VI_REFERENCE, "vi_reference") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_TYPED_TAIL, "typed_tail") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_OFFSETS, "offsets") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_LEGACY_OFFSETS, "legacy_offsets") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_HEAP_PATH, "heap_path") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_SUB_VI_NAME, "sub_vi_name") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_FLAG, "flag") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_FIXED_SKIP, "fixed_skip") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_NAME, "name") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_PATH, "path") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_BOOLEAN, "boolean") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_STRING, "string") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_COUNT, "count") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_API_CACHE_HEAD, "api_cache_head") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_API_CACHE, "api_cache") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_HEAP_API_OFFSETS, "heap_api_offsets") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_FILE_TAIL, "file_tail") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_ASSEMBLY_PATH, "assembly_path") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_ASSEMBLY_NAME, "assembly_name") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_FUNCTION_NAME, "function_name") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_TYPE_DESCRIPTOR, "type_descriptor") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_TOP_INDEX, "top_index") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_OWNERS, "member_owners") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_LENGTH, "member_length") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_TAG, "member_tag") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_NAME, "member_name") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_GUID, "guid") \
+  VALUE(lw_link_slot, LW_LINK_SLOT_API_CACHE_DATA, "api_cache_data") \
+  VALUE(lw_text_form, LW_TEXT_FORM_PASCAL, "pascal") \
+  VALUE(lw_text_form, LW_TEXT_FORM_COUNTED, "counted") \
+  VALUE(lw_text_form, LW_TEXT_FORM_PATH, "path") \
+  VALUE(lw_text_form, LW_TEXT_FORM_LIST, "list") \
+  VALUE(lw_text_form, LW_TEXT_FORM_SYMBOLS, "symbols") \
+  VALUE(lw_text_form, LW_TEXT_FORM_BOOKMARKS, "bookmarks") \
+  VALUE(lw_text_form, LW_TEXT_FORM_SLOTS, "slots") \
+  VALUE(lw_text_form, LW_TEXT_FORM_PATHS, "paths") \
+  VALUE(lw_text_form, LW_TEXT_FORM_COUNTED_LIST, "counted_list") \
+  VALUE(lw_text_form, LW_TEXT_FORM_SHORT_LIST, "short_list") \
+  VALUE(lw_number_form, LW_NUMBER_FORM_WORDS, "words") \
+  VALUE(lw_number_form, LW_NUMBER_FORM_COUNTED, "counted") \
+  VALUE(lw_number_form, LW_NUMBER_FORM_HALVES, "halves") \
+  VALUE(lw_number_form, LW_NUMBER_FORM_LITTLE_COUNTED, "little_counted") \
+  VALUE(lw_number_form, LW_NUMBER_FORM_RECORDS, "records") \
+  VALUE(lw_number_form, LW_NUMBER_FORM_SCOPES, "scopes") \
+  VALUE(lw_number_form, LW_NUMBER_FORM_ZEROS, "zeros") \
+  VALUE(lw_number_form, LW_NUMBER_FORM_BYTES, "bytes") \
+  VALUE(lw_number_form, LW_NUMBER_FORM_LITTLE_WORDS, "little_words") \
+  VALUE(lw_number_scope, LW_NUMBER_SCOPE_NONE, "none") \
+  VALUE(lw_number_scope, LW_NUMBER_SCOPE_ITEM, "item") \
+  VALUE(lw_number_scope, LW_NUMBER_SCOPE_OPEN, "open") \
+  VALUE(lw_number_scope, LW_NUMBER_SCOPE_CLOSE, "close") \
+  VALUE(lw_digest_form, LW_DIGEST_FORM_PLAIN, "plain") \
+  VALUE(lw_digest_form, LW_DIGEST_FORM_VERSIONED, "versioned") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_BAD_SIGNAL, "bad_signal") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_BAD_NODE, "bad_node") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_BAD_SUB_VI_LINK, "bad_sub_vi_link") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_BAD_SUB_VI, "bad_sub_vi") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_NOT_RESERVABLE, "not_reservable") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_REENTRANT, "reentrant") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_CLOSE_AFTER_CALL, "close_after_call") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_POOLED_REENTRANCY, "pooled_reentrancy") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_LOAD_PANEL, "load_panel") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_NO_DIAGRAM, "no_diagram") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_SHOW_PANEL_ON_LOAD, "show_panel_on_load") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_DYNAMIC_DISPATCH, "dynamic_dispatch") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_BREAKPOINT_SET, "breakpoint_set") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_LIBRARY_PROTECTED, "library_protected") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_RUN_ON_OPEN, "run_on_open") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_SHOW_PANEL_ON_CALL, "show_panel_on_call") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_BAD_COMPILE, "bad_compile") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_SUBROUTINE, "subroutine") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_RECORD_DATA_SPACE, "record_data_space") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_COMPILER_BUG, "compiler_bug") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_TYPEDEF, "typedef") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_STRICT_TYPEDEF, "strict_typedef") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_BAD_DATA_DISPLAY_OBJECT, "bad_data_display_object") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_CONTROL_EDIT_CHANGED, "control_edit_changed") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_SAVE_PARALLEL, "save_parallel") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_LIBRARY_ISSUES_NO_RUN, "library_issues_no_run") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_ALLOW_AUTO_PREALLOCATION, "allow_auto_preallocation") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_EVALUATION, "evaluation") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_STUDENT, "student") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_HAS_INSANE_ITEMS, "has_insane_items") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_PROPERTY_TYPE_ISSUES, "property_type_issues") \
+  BIT(lw_vi_status_flags, LW_VI_STATUS_FLAG_BROKEN_POLYMORPHIC_VI, "broken_polymorphic_vi") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_TAGGED_AND_NOT_EDITED, "tagged_and_not_edited") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_HIDE_INSTANCE_VI_CAPTION, "hide_instance_vi_caption") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_SYSTEM_VI, "system_vi") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_VISIBLE_VI, "visible_vi") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_DEBUG_WINDOW_VI, "debug_window_vi") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_TEMPLATE_MASK, "template_mask") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_SUPPRESS_TRANSACTION, "suppress_transaction") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_ALWAYS_CALLS_PARENT, "always_calls_parent") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_UNDO_REDO_CHANGED_NO_TYPES, "undo_redo_changed_no_types") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_INLINABLE_DIAGRAM, "inlinable_diagram") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_SOURCE_ONLY, "source_only") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_INLINE_IF_POSSIBLE, "inline_if_possible") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_TRANSACTION_FAILING, "transaction_failing") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_SSE_OPTIMIZATION_OFF, "sse_optimization_off") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_STUDENT_ONLY, "student_only") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_EVALUATION_ONLY, "evaluation_only") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_ALLOW_POLYMORPHIC_TYPE_ADAPT, "allow_polymorphic_type_adapt") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_SHOULD_INLINE, "should_inline") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_RECALCULATE_PANEL_DATA_SPACE, "recalculate_panel_data_space") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_POLYMORPHIC_VI, "polymorphic_vi") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_CAN_PASS_CLASS_TO_DLL, "can_pass_class_to_dll") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_UNDO_REDO_IN_PROGRESS, "undo_redo_in_progress") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_DRAW_INSTANCE_ICON, "draw_instance_icon") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_SHOW_POLYMORPHIC_SELECTOR, "show_polymorphic_selector") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_CLEAR_INDICATORS_ON_CALL, "clear_indicators_on_call") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_DEFAULT_GROWN_VIEW, "default_grown_view") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_DO_NOT_CLONE, "do_not_clone") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_PRIVATE_DATA_FOR_CLASS, "private_data_for_class") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_INSTANCE_VI, "instance_vi") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_DEFAULT_ERROR_HANDLING, "default_error_handling") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_REMOTE_PANEL, "remote_panel") \
+  BIT(lw_vi_option_flags, LW_VI_OPTION_FLAG_SUPPRESS_INSTANCE_HALO, "suppress_instance_halo") \
+  BIT(lw_vi_window_flags, LW_VI_WINDOW_FLAG_FLOATING, "floating") \
+  BIT(lw_vi_window_flags, LW_VI_WINDOW_FLAG_CAN_CLOSE, "can_close") \
+  BIT(lw_vi_window_flags, LW_VI_WINDOW_FLAG_CAN_RESIZE, "can_resize") \
+  BIT(lw_vi_window_flags, LW_VI_WINDOW_FLAG_CAN_MINIMIZE, "can_minimize") \
+  BIT(lw_vi_window_flags, LW_VI_WINDOW_FLAG_TRANSPARENT, "transparent") \
+  BIT(lw_vi_window_flags, LW_VI_WINDOW_FLAG_BIT9, "bit9") \
+  BIT(lw_vi_hidden_button_flags, LW_VI_HIDDEN_BUTTON_FLAG_RUN, "run") \
+  BIT(lw_vi_hidden_button_flags, LW_VI_HIDDEN_BUTTON_FLAG_RUN_CONTINUOUSLY, "run_continuously") \
+  BIT(lw_vi_hidden_button_flags, LW_VI_HIDDEN_BUTTON_FLAG_ABORT, "abort") \
+  BIT(lw_vi_panel_flags, LW_VI_PANEL_FLAG_VERTICAL_SCROLL_BAR, "vertical_scroll_bar") \
+  BIT(lw_vi_panel_flags, LW_VI_PANEL_FLAG_HORIZONTAL_SCROLL_BAR, "horizontal_scroll_bar") \
+  BIT(lw_vi_panel_flags, LW_VI_PANEL_FLAG_TITLE_BAR, "title_bar") \
+  BIT(lw_vi_panel_flags, LW_VI_PANEL_FLAG_TOOLBAR, "toolbar") \
+  BIT(lw_vi_panel_flags, LW_VI_PANEL_FLAG_MENU_BAR, "menu_bar") \
+  BIT(lw_vi_panel_flags, LW_VI_PANEL_FLAG_AUTO_CENTER, "auto_center") \
+  BIT(lw_vi_panel_flags, LW_VI_PANEL_FLAG_SIZE_TO_SCREEN, "size_to_screen") \
+  BIT(lw_vi_panel_flags, LW_VI_PANEL_FLAG_NO_RUNTIME_POPUP, "no_runtime_popup") \
+  BIT(lw_vi_panel_flags, LW_VI_PANEL_FLAG_MARK_RETURN_BUTTON, "mark_return_button") \
+  BIT(lw_vi_panel_flags, LW_VI_PANEL_FLAG_SCALE_PROPORTIONALLY, "scale_proportionally") \
+  BIT(lw_vi_state_flags, LW_VI_STATE_FLAG_DEBUG_CAPABLE, "debug_capable") \
+  BIT(lw_vi_state_flags, LW_VI_STATE_FLAG_PRINT_AFTER_EXECUTION, "print_after_execution") \
+  VALUE(lw_vi_priority, LW_VI_PRIORITY_BACKGROUND, "background") \
+  VALUE(lw_vi_priority, LW_VI_PRIORITY_NORMAL, "normal") \
+  VALUE(lw_vi_priority, LW_VI_PRIORITY_ABOVE_NORMAL, "above_normal") \
+  VALUE(lw_vi_priority, LW_VI_PRIORITY_HIGH, "high") \
+  VALUE(lw_vi_priority, LW_VI_PRIORITY_TIME_CRITICAL, "time_critical") \
+  VALUE(lw_vi_priority, LW_VI_PRIORITY_SUBROUTINE, "subroutine") \
+  VALUE(lw_vi_kind, LW_VI_KIND_DIALOG, "dialog") \
+  VALUE(lw_vi_kind, LW_VI_KIND_PROBE, "probe") \
+  VALUE(lw_vi_kind, LW_VI_KIND_STANDARD, "standard") \
+  VALUE(lw_vi_kind, LW_VI_KIND_CLIPBOARD, "clipboard") \
+  VALUE(lw_vi_kind, LW_VI_KIND_GLOBAL, "global") \
+  VALUE(lw_vi_kind, LW_VI_KIND_HIERARCHY, "hierarchy") \
+  VALUE(lw_vi_kind, LW_VI_KIND_CONTROL, "control") \
+  VALUE(lw_vi_kind, LW_VI_KIND_CONFIG, "config") \
+  VALUE(lw_vi_kind, LW_VI_KIND_PROXY_CALLER, "proxy_caller") \
+  VALUE(lw_vi_kind, LW_VI_KIND_PROXY_CALLEE, "proxy_callee") \
+  VALUE(lw_vi_kind, LW_VI_KIND_SUBSYSTEM, "subsystem") \
+  VALUE(lw_vi_kind, LW_VI_KIND_POLYMORPHIC, "polymorphic") \
+  VALUE(lw_vi_kind, LW_VI_KIND_FACADE, "facade") \
+  VALUE(lw_vi_kind, LW_VI_KIND_METHOD, "method") \
+  VALUE(lw_vi_execution_system, LW_VI_EXECUTION_SYSTEM_SAME_AS_CALLER, "same_as_caller") \
+  VALUE(lw_vi_execution_system, LW_VI_EXECUTION_SYSTEM_USER_INTERFACE, "user_interface") \
+  VALUE(lw_vi_execution_system, LW_VI_EXECUTION_SYSTEM_STANDARD, "standard") \
+  VALUE(lw_vi_execution_system, LW_VI_EXECUTION_SYSTEM_INSTRUMENT_IO, "instrument_io") \
+  VALUE(lw_vi_execution_system, LW_VI_EXECUTION_SYSTEM_DATA_ACQUISITION, "data_acquisition") \
+  VALUE(lw_vi_execution_system, LW_VI_EXECUTION_SYSTEM_OTHER1, "other1") \
+  VALUE(lw_vi_execution_system, LW_VI_EXECUTION_SYSTEM_OTHER2, "other2") \
+  VALUE(lw_vi_control_style, LW_VI_CONTROL_STYLE_MODERN, "modern") \
+  VALUE(lw_vi_control_style, LW_VI_CONTROL_STYLE_CLASSIC, "classic") \
+  VALUE(lw_vi_control_style, LW_VI_CONTROL_STYLE_SYSTEM, "system") \
+  VALUE(lw_vi_control_style, LW_VI_CONTROL_STYLE_SILVER, "silver") \
+  VALUE(lw_vi_control_style, LW_VI_CONTROL_STYLE_NXG, "nxg") \
+  VALUE(lw_save_tail_form, LW_SAVE_TAIL_FORM_NONE, "none") \
+  VALUE(lw_save_tail_form, LW_SAVE_TAIL_FORM_WORDS, "words") \
+  VALUE(lw_save_tail_form, LW_SAVE_TAIL_FORM_GUID, "guid") \
+  VALUE(lw_save_tail_form, LW_SAVE_TAIL_FORM_GUID_BYTE, "guid_byte") \
+  VALUE(lw_save_tail_form, LW_SAVE_TAIL_FORM_GUID_WORDS, "guid_words") \
+  VALUE(lw_save_tail_form, LW_SAVE_TAIL_FORM_DIGEST, "digest") \
+  VALUE(lw_save_tail_form, LW_SAVE_TAIL_FORM_OTHER, "other") \
+  VALUE(lw_type_ref_form, LW_TYPE_REF_FORM_INDEX, "index") \
+  VALUE(lw_type_ref_form, LW_TYPE_REF_FORM_POOL, "pool") \
+  VALUE(lw_type_ref_form, LW_TYPE_REF_FORM_PREFIXED, "prefixed") \
+  VALUE(lw_image_form, LW_IMAGE_FORM_HEADER, "header") \
+  VALUE(lw_image_form, LW_IMAGE_FORM_PNG, "png") \
+  VALUE(lw_image_form, LW_IMAGE_FORM_PADDED_PNG, "padded_png") \
+  VALUE(lw_image_form, LW_IMAGE_FORM_RASTER, "raster") \
+  VALUE(lw_picture_form, LW_PICTURE_FORM_PNG, "png") \
+  VALUE(lw_picture_form, LW_PICTURE_FORM_MNG, "mng") \
+  VALUE(lw_code_form, LW_CODE_FORM_IMAGE, "image") \
+  VALUE(lw_code_form, LW_CODE_FORM_REGIONS, "regions") \
+  VALUE(lw_code_form, LW_CODE_FORM_LISTS, "lists") \
+  VALUE(lw_tag_store_form, LW_TAG_STORE_FORM_VI, "vi") \
+  VALUE(lw_tag_store_form, LW_TAG_STORE_FORM_DIAGRAM, "diagram") \
+  VALUE(lw_tag_value_framing, LW_TAG_VALUE_FRAMING_BARE, "bare") \
+  VALUE(lw_tag_value_framing, LW_TAG_VALUE_FRAMING_LENGTH, "length") \
+  VALUE(lw_tag_value_framing, LW_TAG_VALUE_FRAMING_SELF_LENGTH, "self_length") \
+  VALUE(lw_icon_picture_form, LW_ICON_PICTURE_FORM_OTHER, "other") \
+  VALUE(lw_icon_picture_form, LW_ICON_PICTURE_FORM_PIXMAP, "pixmap") \
+  VALUE(lw_icon_picture_form, LW_ICON_PICTURE_FORM_MASKED, "masked") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_HEAP_TOO_SHORT, "heap_too_short") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_HEAP_TRUNCATED, "heap_truncated") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_HEAP_UNKNOWN_LEAD, "heap_unknown_lead") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_HEAP_MARKER, "heap_marker") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_HEAP_LIST_LEAD, "heap_list_lead") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_HEAP_ITEM_TAG, "heap_item_tag") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_HEAP_WIDE_ESCAPE, "heap_wide_escape") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_HEAP_REFERENCE_FORM, "heap_reference_form") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_HEAP_CLOSE_LIST, "heap_close_list") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_HEAP_CLOSE_UNOPENED, "heap_close_unopened") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_HEAP_CLOSE_MISMATCH, "heap_close_mismatch") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_NESTED_FILE_REFUSED, "nested_file_refused") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_TYPES_UNDECODED, "types_undecoded") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_REENCODE_DIFFERS, "reencode_differs") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_TYPE_MAP_UNDECODED, "type_map_undecoded") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_HEAP_TYPES_UNDECODED, "heap_types_undecoded") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_LINK_UNDECODED, "link_undecoded") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_LINK_STOPPED, "link_stopped") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_DATA_SPACE_NO_CONTEXT, "data_space_no_context") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_DATA_SPACE_UNDECODED, "data_space_undecoded") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_DATA_SPACE_STOPPED, "data_space_stopped") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_DECLARED_UNDECODED, "declared_undecoded") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_HEAP_LENGTH_WIDTH, "heap_length_width") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_OLDER_FORM_NOT_DERIVED, "older_form_not_derived") \
+  VALUE(lw_carries_basis, LW_CARRIES_BASIS_UNKNOWN, "unknown") \
+  VALUE(lw_carries_basis, LW_CARRIES_BASIS_TYPE, "type") \
+  VALUE(lw_carries_basis, LW_CARRIES_BASIS_EVIDENCE, "evidence") \
+  VALUE(lw_carries_basis, LW_CARRIES_BASIS_CATALOG, "catalog") \
+  VALUE(lw_class_role, LW_CLASS_ROLE_UNKNOWN, "unknown") \
+  VALUE(lw_class_role, LW_CLASS_ROLE_ROOT, "root") \
+  VALUE(lw_class_role, LW_CLASS_ROLE_STRUCTURE, "structure") \
+  VALUE(lw_class_role, LW_CLASS_ROLE_FRAME, "frame") \
+  VALUE(lw_class_role, LW_CLASS_ROLE_NODE, "node") \
+  VALUE(lw_class_role, LW_CLASS_ROLE_TERMINAL, "terminal") \
+  VALUE(lw_class_role, LW_CLASS_ROLE_TERMINAL_CLUSTER, "terminal_cluster") \
+  VALUE(lw_class_role, LW_CLASS_ROLE_WIRE, "wire") \
+  VALUE(lw_class_role, LW_CLASS_ROLE_DECORATION, "decoration") \
+  VALUE(lw_class_role, LW_CLASS_ROLE_PANE, "pane") \
+  VALUE(lw_class_role, LW_CLASS_ROLE_CONTAINER, "container") \
+  VALUE(lw_class_role, LW_CLASS_ROLE_CONTROL, "control") \
+  VALUE(lw_class_role, LW_CLASS_ROLE_PART, "part") \
+  VALUE(lw_heap_kind, LW_HEAP_KIND_DIAGRAM, "diagram") \
+  VALUE(lw_heap_kind, LW_HEAP_KIND_PANEL, "panel") \
+  BIT(lw_object_flags, LW_OBJECT_FLAG_INDICATOR, "indicator") \
+  BIT(lw_object_flags, LW_OBJECT_FLAG_LABEL_HIDDEN, "label_hidden") \
+  BIT(lw_object_flags, LW_OBJECT_FLAG_LABEL_NO_BACKING, "label_no_backing") \
+  BIT(lw_object_flags, LW_OBJECT_FLAG_INPUT, "input") \
+  BIT(lw_object_flags, LW_OBJECT_FLAG_SINK, "sink") \
+  BIT(lw_object_flags, LW_OBJECT_FLAG_CONCATENATE, "concatenate") \
+  BIT(lw_object_flags, LW_OBJECT_FLAG_BIT20, "bit20") \
+  BIT(lw_object_flags, LW_OBJECT_FLAG_BIT21, "bit21") \
+  BIT(lw_object_flags, LW_OBJECT_FLAG_CONVERT_LEGACY, "convert_legacy") \
+  BIT(lw_object_flags, LW_OBJECT_FLAG_GLYPH_HIDDEN, "glyph_hidden") \
+  BIT(lw_object_flags, LW_OBJECT_FLAG_TUNNEL_HOLLOW, "tunnel_hollow") \
+  BIT(lw_object_flags, LW_OBJECT_FLAG_CASE_INSENSITIVE, "case_insensitive") \
+  BIT(lw_object_flags, LW_OBJECT_FLAG_READ_LINES, "read_lines") \
+  VALUE(lw_node_kind, LW_NODE_KIND_OTHER, "other") \
+  VALUE(lw_node_kind, LW_NODE_KIND_PRIMITIVE, "primitive") \
+  VALUE(lw_node_kind, LW_NODE_KIND_SUB_VI, "sub_vi") \
+  VALUE(lw_node_kind, LW_NODE_KIND_STRUCTURE, "structure") \
+  VALUE(lw_node_kind, LW_NODE_KIND_CONSTANT, "constant") \
+  VALUE(lw_node_kind, LW_NODE_KIND_FOREIGN_CALL, "foreign_call") \
+  VALUE(lw_node_kind, LW_NODE_KIND_PANEL_TERMINAL, "panel_terminal") \
+  VALUE(lw_node_kind, LW_NODE_KIND_BORDER, "border") \
+  VALUE(lw_node_kind, LW_NODE_KIND_XNODE, "xnode") \
+  VALUE(lw_node_kind, LW_NODE_KIND_VARIABLE, "variable") \
+  VALUE(lw_border_kind, LW_BORDER_KIND_OTHER, "other") \
+  VALUE(lw_border_kind, LW_BORDER_KIND_ARRAY_ELEMENT, "array_element") \
+  VALUE(lw_border_kind, LW_BORDER_KIND_CLUSTER_MEMBER, "cluster_member") \
+  VALUE(lw_path_base, LW_PATH_BASE_ABSOLUTE, "absolute") \
+  VALUE(lw_path_base, LW_PATH_BASE_RELATIVE, "relative") \
+  VALUE(lw_path_base, LW_PATH_BASE_NOT_A_PATH, "not_a_path") \
+  VALUE(lw_path_base, LW_PATH_BASE_UNC, "unc") \
+  VALUE(lw_path_base, LW_PATH_BASE_OTHER, "other") \
+  VALUE(lw_path_base, LW_PATH_BASE_NONE, "none") \
+  VALUE(lw_direction, LW_DIRECTION_UNKNOWN, "unknown") \
+  VALUE(lw_direction, LW_DIRECTION_SOURCE, "source") \
+  VALUE(lw_direction, LW_DIRECTION_SINK, "sink") \
+  VALUE(lw_terminal_role, LW_TERMINAL_ROLE_PLAIN, "plain") \
+  VALUE(lw_terminal_role, LW_TERMINAL_ROLE_TUNNEL, "tunnel") \
+  VALUE(lw_terminal_role, LW_TERMINAL_ROLE_SHIFT_LEFT, "shift_left") \
+  VALUE(lw_terminal_role, LW_TERMINAL_ROLE_SHIFT_RIGHT, "shift_right") \
+  VALUE(lw_terminal_role, LW_TERMINAL_ROLE_ITERATION, "iteration") \
+  VALUE(lw_terminal_role, LW_TERMINAL_ROLE_COUNT, "count") \
+  VALUE(lw_terminal_role, LW_TERMINAL_ROLE_LOOP_CONDITION, "loop_condition") \
+  VALUE(lw_terminal_role, LW_TERMINAL_ROLE_TUNNEL_CONDITION, "tunnel_condition") \
+  VALUE(lw_terminal_role, LW_TERMINAL_ROLE_SELECTOR, "selector") \
+  VALUE(lw_terminal_role, LW_TERMINAL_ROLE_SEQUENCE_TUNNEL, "sequence_tunnel") \
+  VALUE(lw_terminal_role, LW_TERMINAL_ROLE_FRAME_TUNNEL, "frame_tunnel") \
+  VALUE(lw_terminal_role, LW_TERMINAL_ROLE_IN_PLACE_ARRAY, "in_place_array") \
+  VALUE(lw_terminal_role, LW_TERMINAL_ROLE_IN_PLACE_INDEX, "in_place_index") \
+  VALUE(lw_terminal_role, LW_TERMINAL_ROLE_IN_PLACE_ELEMENT, "in_place_element") \
+  BIT(lw_terminal_flags, LW_TERMINAL_FLAG_AUTO_INDEX, "auto_index") \
+  BIT(lw_terminal_flags, LW_TERMINAL_FLAG_HAS_ATTACH, "has_attach") \
+  BIT(lw_terminal_flags, LW_TERMINAL_FLAG_HAS_RECT, "has_rect") \
+  BIT(lw_terminal_flags, LW_TERMINAL_FLAG_INVERTED, "inverted") \
+  BIT(lw_net_flags, LW_NET_FLAG_ERROR, "error") \
+  BIT(lw_wire_flags, LW_WIRE_FLAG_HAS_TYPE_CODE, "has_type_code") \
+  BIT(lw_wire_flags, LW_WIRE_FLAG_HAS_DIMENSIONS, "has_dimensions") \
+  BIT(lw_wire_flags, LW_WIRE_FLAG_ENDS_DISAGREE, "ends_disagree") \
+  VALUE(lw_route_fidelity, LW_ROUTE_FIDELITY_NONE, "none") \
+  VALUE(lw_route_fidelity, LW_ROUTE_FIDELITY_WALKED, "walked") \
+  VALUE(lw_route_fidelity, LW_ROUTE_FIDELITY_CLOSED, "closed") \
+  VALUE(lw_route_fidelity, LW_ROUTE_FIDELITY_STUB, "stub") \
+  VALUE(lw_end_placement, LW_END_PLACEMENT_NONE, "none") \
+  VALUE(lw_end_placement, LW_END_PLACEMENT_ROUTE, "route") \
+  VALUE(lw_end_placement, LW_END_PLACEMENT_FACE, "face") \
+  VALUE(lw_end_placement, LW_END_PLACEMENT_CENTER, "center") \
+  VALUE(lw_end_placement, LW_END_PLACEMENT_CLOSING, "closing") \
+  VALUE(lw_end_placement, LW_END_PLACEMENT_STUB_STRAIGHT, "stub_straight") \
+  VALUE(lw_end_placement, LW_END_PLACEMENT_STUB_BENT, "stub_bent") \
+  BIT(lw_wire_end_flags, LW_WIRE_END_FLAG_HAS_ANCHOR, "has_anchor") \
+  BIT(lw_wire_end_flags, LW_WIRE_END_FLAG_HAS_MEETS, "has_meets") \
+  BIT(lw_wire_end_flags, LW_WIRE_END_FLAG_BEHIND, "behind") \
+  VALUE(lw_junction, LW_JUNCTION_NONE, "none") \
+  VALUE(lw_junction, LW_JUNCTION_CROSS, "cross") \
+  VALUE(lw_junction, LW_JUNCTION_DOWN_RIGHT, "down_right") \
+  VALUE(lw_junction, LW_JUNCTION_UP_RIGHT, "up_right") \
+  VALUE(lw_junction, LW_JUNCTION_UP_DOWN, "up_down") \
+  VALUE(lw_junction, LW_JUNCTION_ORIGIN, "origin") \
+  VALUE(lw_structure_kind, LW_STRUCTURE_KIND_OTHER, "other") \
+  VALUE(lw_structure_kind, LW_STRUCTURE_KIND_FOR, "for") \
+  VALUE(lw_structure_kind, LW_STRUCTURE_KIND_WHILE, "while") \
+  VALUE(lw_structure_kind, LW_STRUCTURE_KIND_CASE, "case") \
+  VALUE(lw_structure_kind, LW_STRUCTURE_KIND_STACKED_SEQUENCE, "stacked_sequence") \
+  VALUE(lw_structure_kind, LW_STRUCTURE_KIND_FLAT_SEQUENCE, "flat_sequence") \
+  VALUE(lw_structure_kind, LW_STRUCTURE_KIND_DISABLE, "disable") \
+  VALUE(lw_structure_kind, LW_STRUCTURE_KIND_EVENT, "event") \
+  VALUE(lw_structure_kind, LW_STRUCTURE_KIND_TIMED_LOOP, "timed_loop") \
+  VALUE(lw_structure_kind, LW_STRUCTURE_KIND_IN_PLACE, "in_place") \
+  VALUE(lw_structure_kind, LW_STRUCTURE_KIND_MATH_SCRIPT, "math_script") \
+  BIT(lw_frame_flags, LW_FRAME_FLAG_DISABLED, "disabled") \
+  VALUE(lw_case_text_form, LW_CASE_TEXT_FORM_NUMBER, "number") \
+  VALUE(lw_case_text_form, LW_CASE_TEXT_FORM_TEXT, "text") \
+  VALUE(lw_case_text_form, LW_CASE_TEXT_FORM_PACKED_TEXT, "packed_text") \
+  VALUE(lw_bound, LW_BOUND_SINGLE, "single") \
+  VALUE(lw_bound, LW_BOUND_INCLUSIVE, "inclusive") \
+  VALUE(lw_bound, LW_BOUND_OPEN, "open") \
+  VALUE(lw_constant_kind, LW_CONSTANT_KIND_UNDECODED, "undecoded") \
+  VALUE(lw_constant_kind, LW_CONSTANT_KIND_INTEGER, "integer") \
+  VALUE(lw_constant_kind, LW_CONSTANT_KIND_FLOAT, "float") \
+  VALUE(lw_constant_kind, LW_CONSTANT_KIND_BOOLEAN, "boolean") \
+  VALUE(lw_constant_kind, LW_CONSTANT_KIND_TEXT, "text") \
+  VALUE(lw_constant_kind, LW_CONSTANT_KIND_PATH, "path") \
+  VALUE(lw_constant_kind, LW_CONSTANT_KIND_ARRAY, "array") \
+  VALUE(lw_constant_kind, LW_CONSTANT_KIND_CLUSTER, "cluster") \
+  VALUE(lw_constant_kind, LW_CONSTANT_KIND_REFNUM, "refnum") \
+  VALUE(lw_constant_kind, LW_CONSTANT_KIND_TIMESTAMP, "timestamp") \
+  VALUE(lw_constant_kind, LW_CONSTANT_KIND_TYPE_DEFAULT, "type_default") \
+  VALUE(lw_constant_kind, LW_CONSTANT_KIND_COMPLEX, "complex") \
+  BIT(lw_control_flags, LW_CONTROL_FLAG_HAS_MINIMUM, "has_minimum") \
+  BIT(lw_control_flags, LW_CONTROL_FLAG_HAS_MAXIMUM, "has_maximum") \
+  BIT(lw_draw_flags, LW_DRAW_FLAG_DISABLED, "disabled") \
+  BIT(lw_draw_flags, LW_DRAW_FLAG_ERROR_CASE, "error_case") \
+  BIT(lw_draw_flags, LW_DRAW_FLAG_HOLLOW, "hollow") \
+  BIT(lw_draw_flags, LW_DRAW_FLAG_CENTER_DOT, "center_dot") \
+  BIT(lw_draw_flags, LW_DRAW_FLAG_WIRE_TERMINAL, "wire_terminal") \
+  BIT(lw_draw_flags, LW_DRAW_FLAG_GLYPH, "glyph") \
+  BIT(lw_draw_flags, LW_DRAW_FLAG_SHELL_WRAP, "shell_wrap") \
+  BIT(lw_draw_flags, LW_DRAW_FLAG_LABEL, "label") \
+  BIT(lw_type_view_flags, LW_TYPE_VIEW_FLAG_ERROR_CLUSTER, "error_cluster") \
+  BIT(lw_parameter_flags, LW_PARAMETER_FLAG_OUTPUT, "output") \
+  BIT(lw_parameter_flags, LW_PARAMETER_FLAG_BIT9, "bit9") \
+  BIT(lw_parameter_flags, LW_PARAMETER_FLAG_BIT10, "bit10") \
+  BIT(lw_parameter_flags, LW_PARAMETER_FLAG_RECOMMENDED, "recommended") \
+  BIT(lw_parameter_flags, LW_PARAMETER_FLAG_REQUIRED, "required") \
+  BIT(lw_parameter_flags, LW_PARAMETER_FLAG_BIT15, "bit15") \
+  BIT(lw_parameter_flags, LW_PARAMETER_FLAG_BIT16, "bit16") \
+  BIT(lw_parameter_flags, LW_PARAMETER_FLAG_BIT17, "bit17") \
+  VALUE(lw_text_encoding, LW_TEXT_ENCODING_WINDOWS_1252, "windows_1252") \
+  VALUE(lw_text_encoding, LW_TEXT_ENCODING_SHIFT_JIS, "shift_jis") \
+  VALUE(lw_text_encoding, LW_TEXT_ENCODING_GBK, "gbk") \
+  VALUE(lw_text_encoding, LW_TEXT_ENCODING_BIG5, "big5") \
+  VALUE(lw_text_encoding, LW_TEXT_ENCODING_EUC_KR, "euc_kr") \
+  VALUE(lw_text_encoding, LW_TEXT_ENCODING_UTF_8, "utf_8") \
+  VALUE(lw_text_encoding_basis, LW_TEXT_ENCODING_BASIS_ASCII, "ascii") \
+  VALUE(lw_text_encoding_basis, LW_TEXT_ENCODING_BASIS_REGION, "region") \
+  VALUE(lw_text_encoding_basis, LW_TEXT_ENCODING_BASIS_PLATFORM, "platform") \
+  VALUE(lw_text_encoding_basis, LW_TEXT_ENCODING_BASIS_FONT, "font") \
+  VALUE(lw_text_encoding_basis, LW_TEXT_ENCODING_BASIS_DETECTED, "detected") \
+  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_KIND_HELP, "help") \
+  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_KIND_TIP, "tip") \
+  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_KIND_FORMAT, "format") \
+  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_KIND_PLOT_NAME, "plot_name") \
+  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_KIND_SYMBOL, "symbol") \
+  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_KIND_METHOD, "method") \
+  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_KIND_ITEM_LABEL, "item_label") \
+  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_KIND_ITEM, "item") \
+  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_KIND_LISTED, "listed") \
+  VALUE(lw_object_text_kind, LW_OBJECT_TEXT_KIND_PROPERTY_ITEM, "property_item") \
+  BIT(lw_label_flags, LW_LABEL_FLAG_HIDDEN, "hidden") \
+  BIT(lw_label_flags, LW_LABEL_FLAG_CENTERED, "centered") \
+  BIT(lw_label_flags, LW_LABEL_FLAG_INSET, "inset") \
+  BIT(lw_label_flags, LW_LABEL_FLAG_NO_BACKING, "no_backing") \
+  BIT(lw_label_flags, LW_LABEL_FLAG_BOLD, "bold") \
+  VALUE(lw_draw_part, LW_DRAW_PART_WHOLE, "whole") \
+  VALUE(lw_draw_part, LW_DRAW_PART_BACKING, "backing") \
+  VALUE(lw_draw_part, LW_DRAW_PART_TEXT, "text") \
+  VALUE(lw_draw_part, LW_DRAW_PART_ARROW, "arrow") \
+  VALUE(lw_draw_part, LW_DRAW_PART_STRIP, "strip") \
+  VALUE(lw_standing, LW_STANDING_UNNAMED, "unnamed") \
+  VALUE(lw_standing, LW_STANDING_SHAPE_ONLY, "shape_only") \
+  VALUE(lw_standing, LW_STANDING_INFERRED, "inferred") \
+  VALUE(lw_standing, LW_STANDING_CONFIRMED, "confirmed") \
+  VALUE(lw_id_space, LW_ID_SPACE_ATTRIBUTE, "attribute") \
+  VALUE(lw_id_space, LW_ID_SPACE_OPCODE, "opcode") \
+  VALUE(lw_id_space, LW_ID_SPACE_REFERENCE, "reference") \
+  VALUE(lw_id_space, LW_ID_SPACE_LIST, "list") \
+  VALUE(lw_id_space, LW_ID_SPACE_TOKEN, "token") \
+  VALUE(lw_value_kind, LW_VALUE_KIND_UNKNOWN, "unknown") \
+  VALUE(lw_value_kind, LW_VALUE_KIND_NUMBER, "number") \
+  VALUE(lw_value_kind, LW_VALUE_KIND_FLAG, "flag") \
+  VALUE(lw_value_kind, LW_VALUE_KIND_COLOR, "color") \
+  VALUE(lw_value_kind, LW_VALUE_KIND_ENUM, "enum") \
+  VALUE(lw_value_kind, LW_VALUE_KIND_ORDINAL, "ordinal") \
+  VALUE(lw_value_kind, LW_VALUE_KIND_COORDINATE, "coordinate") \
+  VALUE(lw_value_kind, LW_VALUE_KIND_SIZE, "size") \
+  VALUE(lw_value_kind, LW_VALUE_KIND_POINT, "point") \
+  VALUE(lw_value_kind, LW_VALUE_KIND_PACKED_TEXT, "packed_text") \
+  VALUE(lw_value_kind, LW_VALUE_KIND_RECT, "rect") \
+  VALUE(lw_value_kind, LW_VALUE_KIND_F64, "f64") \
+  VALUE(lw_value_kind, LW_VALUE_KIND_OID, "oid") \
+  VALUE(lw_value_kind, LW_VALUE_KIND_TEXT, "text") \
+  VALUE(lw_value_kind, LW_VALUE_KIND_STRING_TABLE, "string_table") \
+  VALUE(lw_value_kind, LW_VALUE_KIND_PATH, "path") \
+  VALUE(lw_value_kind, LW_VALUE_KIND_FLATTENED, "flattened") \
+  VALUE(lw_value_kind, LW_VALUE_KIND_WIRE_TABLE, "wire_table") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_OTHER, "other") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_VOID, "void") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_INTEGER, "integer") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_FLOAT, "float") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_COMPLEX, "complex") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_FIXED_POINT, "fixed_point") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_ENUM, "enum") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_BOOLEAN, "boolean") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_STRING, "string") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_PATH, "path") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_PICTURE, "picture") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_TIMESTAMP, "timestamp") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_ARRAY, "array") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_CLUSTER, "cluster") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_VARIANT, "variant") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_WAVEFORM, "waveform") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_REFNUM, "refnum") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_CLASS, "class") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_FUNCTION, "function") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_TYPEDEF, "typedef") \
+  VALUE(lw_type_family, LW_TYPE_FAMILY_TAG, "tag") \
+  VALUE(lw_numeric_kind, LW_NUMERIC_KIND_NONE, "none") \
+  VALUE(lw_numeric_kind, LW_NUMERIC_KIND_SIGNED, "signed") \
+  VALUE(lw_numeric_kind, LW_NUMERIC_KIND_UNSIGNED, "unsigned") \
+  VALUE(lw_numeric_kind, LW_NUMERIC_KIND_FLOAT, "float") \
+  VALUE(lw_numeric_kind, LW_NUMERIC_KIND_COMPLEX, "complex") \
+  VALUE(lw_name_basis, LW_NAME_BASIS_NONE, "none") \
+  VALUE(lw_name_basis, LW_NAME_BASIS_CORPUS_LABEL, "corpus_label") \
+  VALUE(lw_name_basis, LW_NAME_BASIS_ADJACENCY, "adjacency") \
+  VALUE(lw_name_basis, LW_NAME_BASIS_REVIEW, "review") \
+  VALUE(lw_name_basis, LW_NAME_BASIS_TERMINAL_NAMES, "terminal_names")
 
 #endif

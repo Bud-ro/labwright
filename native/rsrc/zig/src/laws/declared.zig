@@ -122,8 +122,8 @@ fn gcdiScopesNest(ctx: *Ctx) void {
         var depth: u32 = 0;
         for (law.num(b.records.first)..b.records.end()) |k| {
             switch (records[k].byte) {
-                c.LW_SCOPE_OPEN => depth += 1,
-                c.LW_SCOPE_CLOSE => {
+                c.LW_NUMBER_SCOPE_OPEN => depth += 1,
+                c.LW_NUMBER_SCOPE_CLOSE => {
                     if (depth == 0) {
                         ctx.fail(.number_record, k, "a close with no scope open", .{});
                         break;
@@ -810,7 +810,7 @@ pub const laws = [_]law.Law{
     .{ .name = "icon_edits_framed", .statement = "every value of the tag NI_IconEditor in a VI tag store is a flattened variant whose string bytes are either framed into one icon edit or classed; no other value and no attribute has an icon edit, and a variant with one has no classed bytes", .needs = &.{ .tag_store, .tag_entry, .variant, .icon_edit }, .check = iconEditsFramed },
     .{ .name = "icon_layer_forms", .statement = "a picture of an icon edit's layer read as one drawing instruction holds at least (bottom - top) * (right - left) * depth / 8 bytes of pixels, and has a mask only for opcode 0x28", .needs = &.{.icon_layer}, .check = iconLayerForms },
     .{ .name = "variant_strings_classed", .statement = "the value of a flattened variant is classed exactly when its top-level type is a string, code 0x30, holding a byte below 0x20 but tab, line feed and carriage return; then data holds the string's length word alone and the classed bytes follow it, or an icon edit frames them", .needs = &.{ .variant, .type_pool, .type, .word }, .check = variantStringsClassed },
-    .{ .name = "variant_type_counts", .statement = "every flattened variant owns one type pool, of grammar LW_GRAMMAR_VARIANT, whose top-level list holds at most one type", .needs = &.{ .variant, .type_pool }, .check = variantTypeCounts },
+    .{ .name = "variant_type_counts", .statement = "every flattened variant owns one type pool, of grammar LW_TYPE_GRAMMAR_VARIANT, whose top-level list holds at most one type", .needs = &.{ .variant, .type_pool }, .check = variantTypeCounts },
     .{ .name = "variant_attribute_counts", .statement = "no attribute of a flattened variant has attributes", .needs = &.{.variant}, .check = variantAttributeCounts },
     .{ .name = "str_pascal_strings", .statement = "every STR section held as a text block is one Pascal string filling the section", .needs = &.{ .section, .text_block }, .check = strPascalStrings },
 };

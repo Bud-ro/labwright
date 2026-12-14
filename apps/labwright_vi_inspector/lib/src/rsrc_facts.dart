@@ -42,7 +42,7 @@ extension RsrcFacts on RsrcDocument {
   }
 
   bool rendersWatermark() {
-    final watermark = LwSaveStatus.evaluation | LwSaveStatus.student;
+    final watermark = LwViStatusFlags.evaluation | LwViStatusFlags.student;
     for (var r = 0; r < saveRecords.length; r++) {
       if (saveRecords.statusFlags(r).has(watermark)) return true;
     }

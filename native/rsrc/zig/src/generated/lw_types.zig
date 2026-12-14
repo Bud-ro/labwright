@@ -30,19 +30,19 @@ pub const Table = enum(u16) {
     ///
     /// In an lw_heap's body, after its big-endian u32 length, a record begins with a lead byte and an id
     /// byte, and its id is the lead's low two bits (the page) above the id byte. A lead of 0x04 to 0x06 is
-    /// an LW_RECORD_NUMBER of no value bytes. A lead above 0x1f whose low nibble is 4 to 6 is an
-    /// attribute: of high nibble 0xc an LW_RECORD_BYTES, whose third byte is its length, or 0xff and a
-    /// big-endian u16, or 0xfe and a big-endian u32, and then its bytes; of any other an LW_RECORD_NUMBER,
-    /// followed by its value, big-endian, in as many bytes as the high nibble says (2: one, 4: two, 6:
-    /// three, 8: four; 0 and 0xe none, 0xe being LW_FORM_FLAG_SET). A lead of 0x10 to 0x13 whose fourth
-    /// byte is an item tag opens a scope: an LW_RECORD_OBJECT when its third byte is 2 and the items are
-    /// 0xfe and the class code (big-endian u16), then 0xfd and the oid; else an LW_RECORD_LIST of as many
-    /// items as its third byte says, big-endian u16 numbers after one 0xfb, or each a tag and a value
-    /// (0xfd an oid; 0xfe, or 0xfa, a big-endian u16). A lead of 0x14 to 0x17 whose third byte is 1 and
-    /// fourth 0xfd is an LW_RECORD_REFERENCE, the oid after it. An oid is a big-endian u16 below 0x8000,
-    /// else 0x80 0x00 and a big-endian u32. A lead of 0x08 to 0x0b closes the open scope of that page and
-    /// id byte and is no row; any other lead up to 0x1f is an LW_RECORD_TOKEN of those two bytes. An
-    /// lw_c_heap differs where lw_record_form says.
+    /// an LW_RECORD_SHAPE_NUMBER of no value bytes. A lead above 0x1f whose low nibble is 4 to 6 is an
+    /// attribute: of high nibble 0xc an LW_RECORD_SHAPE_BYTES, whose third byte is its length, or 0xff and
+    /// a big-endian u16, or 0xfe and a big-endian u32, and then its bytes; of any other an
+    /// LW_RECORD_SHAPE_NUMBER, followed by its value, big-endian, in as many bytes as the high nibble says
+    /// (2: one, 4: two, 6: three, 8: four; 0 and 0xe none, 0xe being LW_RECORD_FLAG_ONE). A lead of 0x10
+    /// to 0x13 whose fourth byte is an item tag opens a scope: an LW_RECORD_SHAPE_OBJECT when its third
+    /// byte is 2 and the items are 0xfe and the class code (big-endian u16), then 0xfd and the oid; else
+    /// an LW_RECORD_SHAPE_LIST of as many items as its third byte says, big-endian u16 numbers after one
+    /// 0xfb, or each a tag and a value (0xfd an oid; 0xfe, or 0xfa, a big-endian u16). A lead of 0x14 to
+    /// 0x17 whose third byte is 1 and fourth 0xfd is an LW_RECORD_SHAPE_REFERENCE, the oid after it. An
+    /// oid is a big-endian u16 below 0x8000, else 0x80 0x00 and a big-endian u32. A lead of 0x08 to 0x0b
+    /// closes the open scope of that page and id byte and is no row; any other lead up to 0x1f is an
+    /// LW_RECORD_SHAPE_TOKEN of those two bytes. An lw_c_heap differs where lw_record_flags says.
     record,
     /// One item of a record that is a list.
     item,
@@ -60,14 +60,14 @@ pub const Table = enum(u16) {
     data_space,
     /// One default value, flattened by its type.
     ///
-    /// A type-map entry has none when it has LW_TYPE_MAP_FLAG_UNSTORED3, LW_TYPE_MAP_FLAG_UNSTORED10 or
-    /// LW_TYPE_MAP_FLAG_UNSTORED11; else, with LW_TYPE_MAP_FLAG_HAS_SAVE_DATA or
-    /// LW_TYPE_MAP_FLAG_STORED_VALUE0, its whole value, read by the entry's type; else, for a cluster
-    /// entry, some of its members end to end: with LW_TYPE_MAP_FLAG_FRONT_PANEL_OPERATION member 2
-    /// (0-based) in a file saved before LabVIEW 10.0 and member 1 from 10.0, with
-    /// LW_TYPE_MAP_FLAG_CHART_HISTORY members 1 to 3. Before 10.0 every control and every diagram constant
-    /// names its entry by its tdOffset attribute (0x127); from 10.0 none does, most entries are blocks of
-    /// the compiled data space, and which control or constant an entry belongs to is not yet decoded.
+    /// A type-map entry has none when it has LW_TYPE_MAP_FLAG_BIT3, LW_TYPE_MAP_FLAG_BIT10 or
+    /// LW_TYPE_MAP_FLAG_BIT11; else, with LW_TYPE_MAP_FLAG_HAS_SAVE_DATA or LW_TYPE_MAP_FLAG_WHOLE_VALUE,
+    /// its whole value, read by the entry's type; else, for a cluster entry, some of its members end to
+    /// end: with LW_TYPE_MAP_FLAG_PANEL_OPERATION member 2 (0-based) in a file saved before LabVIEW 10.0
+    /// and member 1 from 10.0, with LW_TYPE_MAP_FLAG_CHART_HISTORY members 1 to 3. Before 10.0 every
+    /// control and every diagram constant names its entry by its tdOffset attribute (0x127); from 10.0
+    /// none does, most entries are blocks of the compiled data space, and which control or constant an
+    /// entry belongs to is not yet decoded.
     data_slot,
     /// One list of the file's dependencies.
     ///
@@ -83,7 +83,7 @@ pub const Table = enum(u16) {
     text_block,
     /// A section made of numbers: tables of object ids, small fixed records, counted lists.
     number_block,
-    /// One record of a number block of form LW_NUMBERS_RECORDS or LW_NUMBERS_SCOPES.
+    /// One record of a number block of form LW_NUMBER_FORM_RECORDS or LW_NUMBER_FORM_SCOPES.
     number_record,
     /// A section of 16-byte digests whose inputs are not known.
     digest,
@@ -129,30 +129,30 @@ pub const Table = enum(u16) {
     /// Integers are little-endian in the file but architecture.
     ///
     /// The header is five words, unknown0, architecture, table_at, unknown12 and unknown16, and the
-    /// characters "code". In LW_CODE_IMAGE, image holds what follows. LW_CODE_REGIONS is read for the
-    /// architectures i386 and m386, whose address words are 4 bytes, and wx64, mx64 and AM64, whose
-    /// address words are 8; what follows the header is: unknown24, unknown28, an address word of zero, and
-    /// the offset of the trailer as an address word; fill zero bytes, then the regions back to back up to
-    /// table_at; the fixup table: the word 0xBADEEBAD, the number of imports, the number of regions, two
-    /// zero words and each region's offset; each import as its two half-words, a count and that many
-    /// fixups; and each region's offset again, a count and that many fixups; the trailer: the characters
-    /// "CODE", trailer_unknown4, two address words of zero, the trailer's offset again, a count of texts,
-    /// and each text as a word of its length and its bytes, padded with zero bytes to a multiple of four.
-    /// LW_CODE_LISTS is read for the same architectures; what follows the header is: unknown24 and
-    /// unknown28 when unknown12 has bit 0x100, an address word of zero, and the offset of the trailer as
-    /// an address word; one region, up to table_at; entries: eight bytes an entry, an offset word that
-    /// lies in the region and two half-words, up to and including the first entry whose offset word is 1;
-    /// an address word of zero; pages: a half-word count of 64 KiB pages and, for each page in turn, a
-    /// half-word count and that many half-word offsets within the page, each the place in the region of an
-    /// address word whose value is an offset into the region; fill zero bytes up to the trailer; the
-    /// trailer: the characters "CODE", trailer_unknown4, trailer_fill zero bytes, the trailer's offset
-    /// again as an address word, and, when counted is 1, a count of texts and the texts as in
-    /// LW_CODE_REGIONS. Offsets are from the start of the section. The library frames every count, offset
-    /// and word of those layouts; it classes the bytes of the regions as machine code and data for the
-    /// architecture and does not interpret them.
+    /// characters "code". In LW_CODE_FORM_IMAGE, image holds what follows. LW_CODE_FORM_REGIONS is read
+    /// for the architectures i386 and m386, whose address words are 4 bytes, and wx64, mx64 and AM64,
+    /// whose address words are 8; what follows the header is: unknown24, unknown28, an address word of
+    /// zero, and the offset of the trailer as an address word; fill zero bytes, then the regions back to
+    /// back up to table_at; the fixup table: the word 0xBADEEBAD, the number of imports, the number of
+    /// regions, two zero words and each region's offset; each import as its two half-words, a count and
+    /// that many fixups; and each region's offset again, a count and that many fixups; the trailer: the
+    /// characters "CODE", trailer_unknown4, two address words of zero, the trailer's offset again, a count
+    /// of texts, and each text as a word of its length and its bytes, padded with zero bytes to a multiple
+    /// of four. LW_CODE_FORM_LISTS is read for the same architectures; what follows the header is:
+    /// unknown24 and unknown28 when unknown12 has bit 0x100, an address word of zero, and the offset of
+    /// the trailer as an address word; one region, up to table_at; entries: eight bytes an entry, an
+    /// offset word that lies in the region and two half-words, up to and including the first entry whose
+    /// offset word is 1; an address word of zero; pages: a half-word count of 64 KiB pages and, for each
+    /// page in turn, a half-word count and that many half-word offsets within the page, each the place in
+    /// the region of an address word whose value is an offset into the region; fill zero bytes up to the
+    /// trailer; the trailer: the characters "CODE", trailer_unknown4, trailer_fill zero bytes, the
+    /// trailer's offset again as an address word, and, when counted is 1, a count of texts and the texts
+    /// as in LW_CODE_FORM_REGIONS. Offsets are from the start of the section. The library frames every
+    /// count, offset and word of those layouts; it classes the bytes of the regions as machine code and
+    /// data for the architecture and does not interpret them.
     code,
-    /// One region of a code section of form LW_CODE_REGIONS, or the one region of a code section of form
-    /// LW_CODE_LISTS, which lists no fixups.
+    /// One region of a code section of form LW_CODE_FORM_REGIONS, or the one region of a code section of
+    /// form LW_CODE_FORM_LISTS, which lists no fixups.
     code_region,
     /// One import of a code section's fixup table: two half-words that are framed but whose roles are not
     /// known, and the fixups listed after them.
@@ -184,10 +184,10 @@ pub const Table = enum(u16) {
     /// One layer of an icon edit.
     ///
     /// Its data is unknown0 and unknown4 as i32, its picture, u32-counted, its name, u32-counted,
-    /// unknown_end0, unknown_end1 and unknown_end2 as u16. A picture of form LW_ICON_PICTURE_PIXMAP or
-    /// LW_ICON_PICTURE_MASKED is one drawing instruction: the u16 opcode, the u32 length of what follows,
-    /// the u32 length of the pixels, top, left, bottom and right as i16, depth as u16, unknown20 and
-    /// unknown24 as u32, unknown28 as u16, the pixels and, for 0x28, the mask.
+    /// unknown_end0, unknown_end1 and unknown_end2 as u16. A picture of form LW_ICON_PICTURE_FORM_PIXMAP
+    /// or LW_ICON_PICTURE_FORM_MASKED is one drawing instruction: the u16 opcode, the u32 length of what
+    /// follows, the u32 length of the pixels, top, left, bottom and right as i16, depth as u16, unknown20
+    /// and unknown24 as u32, unknown28 as u16, the pixels and, for 0x28, the mask.
     icon_layer,
     /// Print settings.
     ///
@@ -226,7 +226,7 @@ pub const Table = enum(u16) {
     /// in bytes.
     ///
     /// The stream is read by the rules of lw_heap's records, except that an object or reference holds no
-    /// oid (LW_FORM_BARE_OID, LW_FORM_VOID_OID).
+    /// oid (LW_RECORD_FLAG_BARE_OID, LW_RECORD_FLAG_VOID_OID).
     c_heap,
     /// A library's directory, an ADir section: big-endian u32 words, the second the characters adir, then
     /// a big-endian u32 count and that many entries.
@@ -238,7 +238,7 @@ pub const Table = enum(u16) {
     ///
     /// A heap of LW_T_C_HEAP (BDHc, FPHc) is framed into records and a BDHP or FPHP heap is held opaque,
     /// but no object, node, wire or control is derived from either: each such section has a fault of
-    /// reason LW_FAULT_OLDER_FORM_NOT_DERIVED.
+    /// reason LW_FAULT_REASON_OLDER_FORM_NOT_DERIVED.
     fault,
     /// One object of a diagram or panel: a node, a wire, a terminal, a control, a label.
     ///
@@ -249,8 +249,8 @@ pub const Table = enum(u16) {
     object,
     /// One reference from one object to another.
     reference,
-    /// Where one stored row lies in the file lw_emit writes in the LW_EMIT_INFLATED form, and where single
-    /// fields of it lie.
+    /// Where one stored row lies in the file lw_emit writes in the LW_EMIT_FORM_INFLATED form, and where
+    /// single fields of it lie.
     ///
     /// Rows are in file order, a row before its fields. Every stored row of the document has at least one
     /// extent of its own (field LW_NO_FIELD), which covers all that is written for it, the length words
@@ -258,20 +258,20 @@ pub const Table = enum(u16) {
     /// no bytes, has an extent of length 0.
     ///
     /// A field extent covers the field's own bytes and nothing else: a text without the length before it,
-    /// the bytes of an LW_RECORD_BYTES record (its `value` field) without the record's head, which
+    /// the bytes of an LW_RECORD_SHAPE_BYTES record (its `value` field) without the record's head, which
     /// lw_coverage counts undecoded when the record's id has no row of LW_T_ATTRIBUTE or one of value kind
-    /// LW_VALUE_UNKNOWN or LW_VALUE_NUMBER, or for a defaultData record (0x25a) as lw_coverage.undecoded
-    /// says. A field that has no bytes of its own, or none at all, has no extent. Two fields with bytes
-    /// have none either: lw_font.name, whose bytes follow the font entries of their table, outside the
-    /// font's row extent, and the value of an LW_RECORD_NUMBER record, which is the last `extent` bytes of
-    /// the record's row extent, big-endian. A field extent lies inside its row's extent, but for the
-    /// fields of LW_T_SECTION, which lie in the info area: its tag in the entry of its block, which the
-    /// block's sections share, its id in its descriptor and its name in the name table. Only the tables
-    /// whose lw_table_info.placed_fields is 1 have field extents, and not for every field; in a table
-    /// whose placed_fields is 0, a row's extent is where its fields lie, together. Extents of the same
-    /// range are in the order of how deep their table lies under the tables that hold its rows through
-    /// rows fields, the shallowest first, so that a row comes before the rows it holds; then of their
-    /// tables, then of their rows.
+    /// LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER, or for a defaultData record (0x25a) as
+    /// lw_coverage.undecoded says. A field that has no bytes of its own, or none at all, has no extent.
+    /// Two fields with bytes have none either: lw_font.name, whose bytes follow the font entries of their
+    /// table, outside the font's row extent, and the value of an LW_RECORD_SHAPE_NUMBER record, which is
+    /// the last `extent` bytes of the record's row extent, big-endian. A field extent lies inside its
+    /// row's extent, but for the fields of LW_T_SECTION, which lie in the info area: its tag in the entry
+    /// of its block, which the block's sections share, its id in its descriptor and its name in the name
+    /// table. Only the tables whose lw_table_info.placed_fields is 1 have field extents, and not for every
+    /// field; in a table whose placed_fields is 0, a row's extent is where its fields lie, together.
+    /// Extents of the same range are in the order of how deep their table lies under the tables that hold
+    /// its rows through rows fields, the shallowest first, so that a row comes before the rows it holds;
+    /// then of their tables, then of their rows.
     ///
     /// The container's own framing has no extent of its own: the extent of an LW_T_SECTION row covers its
     /// length word and its body; the padding after a section, the info area, block list, descriptors and
@@ -288,9 +288,9 @@ pub const Table = enum(u16) {
     /// next offset of the image that is a multiple of 4; the info area starts where the last section's
     /// padding ends. When lw_section.compressed is 0 the stored bytes are the body. When it is 1 they are
     /// a big-endian u32, the length of the body inflated, then a zlib stream (RFC 1950) that inflates to
-    /// the body; that word, the stream and the padding after them are not in the LW_EMIT_INFLATED form.
-    /// Byte k of a section's body is byte `at` + 4 + k of the emission, `at` that of the section's row
-    /// extent; a byte of a compressed section has no stored position of its own. Which of the two a
+    /// the body; that word, the stream and the padding after them are not in the LW_EMIT_FORM_INFLATED
+    /// form. Byte k of a section's body is byte `at` + 4 + k of the emission, `at` that of the section's
+    /// row extent; a byte of a compressed section has no stored position of its own. Which of the two a
     /// section is, lw_section.compressed says: the stored bytes are not to be sniffed. A document lw_open
     /// gives was parsed from its section's inflated body.
     extent,
@@ -326,8 +326,9 @@ pub const Table = enum(u16) {
     /// The members of a cluster and the elements of an array have none; read their lw_object.type and
     /// carries, the lw_label rows they own and their rows of LW_T_OBJECT_TEXT. A control file (LVCC) is
     /// observed to have at most one. Its connector (lw_summary.connector) is observed to be a typedef
-    /// whose base is the control's type where its save record has LW_SAVE_TYPEDEF, and the control's own
-    /// type row where it has neither LW_SAVE_TYPEDEF nor LW_SAVE_STRICT_TYPEDEF.
+    /// whose base is the control's type where its save record has LW_VI_STATUS_FLAG_TYPEDEF, and the
+    /// control's own type row where it has neither LW_VI_STATUS_FLAG_TYPEDEF nor
+    /// LW_VI_STATUS_FLAG_STRICT_TYPEDEF.
     control,
     /// What a viewer shows, in the order to paint it, for each diagram and each panel.
     ///
@@ -682,7 +683,8 @@ pub const FieldType = enum(u8) {
 pub const FieldFlags = packed struct(u16) {
     /// an integer field that holds all ones (LW_NONE, LW_NO_TABLE, LW_NO_FIELD) when it has no value.
     ///
-    /// An LW_ROW field does not carry the flag: one holds LW_NONE where it names no row, as its doc says
+    /// An LW_FIELD_TYPE_ROW field does not carry the flag: one holds LW_NONE where it names no row, as its
+    /// doc says
     nullable: bool = false,
     /// the enumeration in lw_field.values names some of the values the field holds
     open: bool = false,
@@ -727,18 +729,18 @@ pub const RecordShape = enum(u8) {
     token = 5,
 };
 
-pub const RecordForm = packed struct(u8) {
+pub const RecordFlags = packed struct(u8) {
     /// a length is written in the next wider of its three forms than it needs
     long_length: bool = false,
     /// the oid of an object or reference fits two bytes and is written in six
     wide_oid: bool = false,
     /// the scope this record opens is never closed
     unclosed: bool = false,
-    /// LW_RECORD_BYTES whose id is an opcode, not an attribute id
+    /// LW_RECORD_SHAPE_BYTES whose id is an opcode, not an attribute id
     opcode: bool = false,
-    /// LW_RECORD_NUMBER of no bytes that stands for 1, not 0
-    flag_set: bool = false,
-    /// LW_RECORD_LIST whose items share one tag byte
+    /// LW_RECORD_SHAPE_NUMBER of no bytes that stands for 1, not 0
+    one: bool = false,
+    /// LW_RECORD_SHAPE_LIST whose items share one tag byte
     short_list: bool = false,
     /// an object or reference of lw_c_heap whose tag 0xfd has no oid after it; value: 0
     bare_oid: bool = false,
@@ -753,7 +755,7 @@ pub const ItemKind = enum(u32) {
     oid = 1,
     /// written in six
     wide_oid = 2,
-    /// a number under the item tag 0xfa, whose difference from LW_ITEM_NUMBER is not known
+    /// a number under the item tag 0xfa, whose difference from LW_ITEM_KIND_NUMBER is not known
     number_fa = 3,
 };
 
@@ -861,13 +863,13 @@ pub const TypeMapForm = enum(u32) {
 
 pub const TypeMapFlags = packed struct(u32) {
     /// the entry's whole value is stored
-    stored_value0: bool = false,
+    whole_value: bool = false,
     _1: u1 = 0,
     /// a cluster entry of which one member is stored: member 2 (0-based) before LabVIEW 10.0, member 1
     /// from 10.0
-    front_panel_operation: bool = false,
+    panel_operation: bool = false,
     /// no value is stored
-    unstored3: bool = false,
+    bit3: bool = false,
     /// a cluster entry of which members 1 to 3 are stored
     chart_history: bool = false,
     /// read as a cluster entry of which member 3 is stored; set in no entry of the corpus
@@ -878,13 +880,13 @@ pub const TypeMapFlags = packed struct(u32) {
     /// read as leaving out the first of the members a cluster entry stores; set in no entry of the corpus
     first_member_skipped: bool = false,
     /// no value is stored
-    unstored10: bool = false,
+    bit10: bool = false,
     /// no value is stored; before LabVIEW 10.0, the value of the constant that names the entry is the
     /// default value of its type
-    unstored11: bool = false,
+    bit11: bool = false,
     _12: u1 = 0,
-    /// the entry's whole value is stored, unless it has LW_TYPE_MAP_FLAG_UNSTORED3,
-    /// LW_TYPE_MAP_FLAG_UNSTORED10 or LW_TYPE_MAP_FLAG_UNSTORED11
+    /// the entry's whole value is stored, unless it has LW_TYPE_MAP_FLAG_BIT3, LW_TYPE_MAP_FLAG_BIT10 or
+    /// LW_TYPE_MAP_FLAG_BIT11
     has_save_data: bool = false,
     _14: u18 = 0,
 };
@@ -996,7 +998,7 @@ pub const LinkSlot = enum(u16) {
     member_name = 31,
     /// the GUID of a VIVI link, as 36 characters
     guid = 32,
-    /// the counted bytes of an API cache, held as LW_LINK_SKIP; role not established
+    /// the counted bytes of an API cache, held as LW_LINK_PART_KIND_SKIP; role not established
     api_cache_data = 33,
 };
 
@@ -1077,7 +1079,7 @@ pub const DigestForm = enum(u32) {
     versioned = 1,
 };
 
-pub const SaveStatus = packed struct(u32) {
+pub const ViStatusFlags = packed struct(u32) {
     bad_signal: bool = false,
     bad_node: bool = false,
     bad_sub_vi_link: bool = false,
@@ -1088,11 +1090,11 @@ pub const SaveStatus = packed struct(u32) {
     /// close the front panel after the VI runs, if it was closed before the call
     close_after_call: bool = false,
     pooled_reentrancy: bool = false,
-    load_front_panel: bool = false,
+    load_panel: bool = false,
     /// the block diagram is not available; not observed set in any file
-    no_block_diagram: bool = false,
+    no_diagram: bool = false,
     /// show the front panel when the VI is loaded
-    show_front_panel_on_load: bool = false,
+    show_panel_on_load: bool = false,
     /// a dynamic-dispatch VI; not observed set in any file
     dynamic_dispatch: bool = false,
     /// suspend when called
@@ -1103,7 +1105,7 @@ pub const SaveStatus = packed struct(u32) {
     /// run the VI when it opens
     run_on_open: bool = false,
     /// show the front panel when the VI is called
-    show_front_panel_on_call: bool = false,
+    show_panel_on_call: bool = false,
     bad_compile: bool = false,
     /// a subroutine-priority VI; priority is then LW_VI_PRIORITY_SUBROUTINE
     subroutine: bool = false,
@@ -1128,7 +1130,7 @@ pub const SaveStatus = packed struct(u32) {
     broken_polymorphic_vi: bool = false,
 };
 
-pub const ViOptions = packed struct(u32) {
+pub const ViOptionFlags = packed struct(u32) {
     tagged_and_not_edited: bool = false,
     hide_instance_vi_caption: bool = false,
     /// hidden from the hierarchy window and the unopened-sub-VI lists
@@ -1156,7 +1158,7 @@ pub const ViOptions = packed struct(u32) {
     allow_polymorphic_type_adapt: bool = false,
     /// inlined into static callers
     should_inline: bool = false,
-    recalculate_front_panel_data_space: bool = false,
+    recalculate_panel_data_space: bool = false,
     /// not set in the corpus, whose polymorphic VIs are of kind LW_VI_KIND_POLYMORPHIC instead
     polymorphic_vi: bool = false,
     can_pass_class_to_dll: bool = false,
@@ -1178,7 +1180,7 @@ pub const ViOptions = packed struct(u32) {
     suppress_instance_halo: bool = false,
 };
 
-pub const ViWindow = packed struct(u16) {
+pub const ViWindowFlags = packed struct(u16) {
     _0: u1 = 0,
     /// floating, or hidden when LabVIEW is not the active application; bit 9 repeats it
     floating: bool = false,
@@ -1192,11 +1194,11 @@ pub const ViWindow = packed struct(u16) {
     /// the window runs transparently
     transparent: bool = false,
     _7: u2 = 0,
-    floating9: bool = false,
+    bit9: bool = false,
     _10: u6 = 0,
 };
 
-pub const ViButtons = packed struct(u16) {
+pub const ViHiddenButtonFlags = packed struct(u16) {
     run: bool = false,
     _1: u4 = 0,
     run_continuously: bool = false,
@@ -1205,7 +1207,7 @@ pub const ViButtons = packed struct(u16) {
     _8: u8 = 0,
 };
 
-pub const ViPanel = packed struct(u16) {
+pub const ViPanelFlags = packed struct(u16) {
     vertical_scroll_bar: bool = false,
     horizontal_scroll_bar: bool = false,
     title_bar: bool = false,
@@ -1227,7 +1229,7 @@ pub const ViPanel = packed struct(u16) {
     _11: u5 = 0,
 };
 
-pub const ViState = packed struct(u32) {
+pub const ViStateFlags = packed struct(u32) {
     _0: u9 = 0,
     /// breakpoints, probes, highlighting and single-stepping are allowed
     debug_capable: bool = false,
@@ -1243,7 +1245,7 @@ pub const ViPriority = enum(u16) {
     above_normal = 2,
     high = 3,
     time_critical = 4,
-    /// set together with LW_SAVE_SUBROUTINE
+    /// set together with LW_VI_STATUS_FLAG_SUBROUTINE
     subroutine = 5,
     _,
 };
@@ -1281,7 +1283,7 @@ pub const ViKind = enum(u16) {
     _,
 };
 
-pub const ViSystem = enum(i32) {
+pub const ViExecutionSystem = enum(i32) {
     same_as_caller = -1,
     user_interface = 0,
     standard = 1,
@@ -1292,7 +1294,7 @@ pub const ViSystem = enum(i32) {
     _,
 };
 
-pub const ViStyle = enum(u16) {
+pub const ViControlStyle = enum(u16) {
     modern = 0,
     classic = 1,
     system = 2,
@@ -1301,7 +1303,7 @@ pub const ViStyle = enum(u16) {
     _,
 };
 
-pub const SaveTail = enum(u32) {
+pub const SaveTailForm = enum(u32) {
     /// nothing follows digest96
     none = 0,
     /// unknown112 and unknown116
@@ -1479,11 +1481,16 @@ pub const ObjectFlags = packed struct(u32) {
     /// 5,516 where clear
     concatenate: bool = false,
     _17: u3 = 0,
-    tunnel_center_dot: u2 = 0,
+    /// on a tunnel, together with LW_OBJECT_FLAG_BIT21: it is drawn with a center dot
+    /// (LW_DRAW_FLAG_CENTER_DOT); alone, not established
+    bit20: bool = false,
+    /// on a tunnel, together with LW_OBJECT_FLAG_BIT20: it is drawn with a center dot; alone, not
+    /// established
+    bit21: bool = false,
     convert_legacy: bool = false,
     /// a terminal drawn without its glyph
     glyph_hidden: bool = false,
-    /// on a tunnel: it is drawn hollow (LW_DRAW_HOLLOW)
+    /// on a tunnel: it is drawn hollow (LW_DRAW_FLAG_HOLLOW)
     tunnel_hollow: bool = false,
     _25: u1 = 0,
     read_lines: bool = false,
@@ -1538,8 +1545,8 @@ pub const NodeKind = enum(u32) {
     /// a local or global variable (class 0x32): one terminal that reads or writes the value of a control.
     ///
     /// what: row of LW_T_LINK, of kind IUVI, of the global VI whose control it is, chosen as for
-    /// LW_NODE_SUB_VI; LW_NONE for one with no link, which is labeled with a VI's name, mostly the file's
-    /// own. Which control it names is not yet decoded
+    /// LW_NODE_KIND_SUB_VI; LW_NONE for one with no link, which is labeled with a VI's name, mostly the
+    /// file's own. Which control it names is not yet decoded
     variable = 9,
 };
 
@@ -1606,9 +1613,9 @@ pub const NetFlags = packed struct(u32) {
     _1: u31 = 0,
 };
 
-pub const WireKnown = packed struct(u8) {
-    type: bool = false,
-    dimensions: bool = false,
+pub const WireFlags = packed struct(u8) {
+    has_type_code: bool = false,
+    has_dimensions: bool = false,
     /// its ends have types that name different classes or different shapes, so `type` is one reading among
     /// several
     ends_disagree: bool = false,
@@ -1647,9 +1654,9 @@ pub const EndPlacement = enum(u32) {
     stub_bent = 6,
 };
 
-pub const WireEndHas = packed struct(u32) {
-    anchor: bool = false,
-    meets: bool = false,
+pub const WireEndFlags = packed struct(u32) {
+    has_anchor: bool = false,
+    has_meets: bool = false,
     /// the face of `anchor` the wire heads for lies behind its last turn: a viewer whose picture of the
     /// thing is smaller than `anchor` drops the last run if its picture's face is behind too
     behind: bool = false,
@@ -1686,7 +1693,7 @@ pub const FrameFlags = packed struct(u32) {
     _1: u31 = 0,
 };
 
-pub const CaseText = enum(u16) {
+pub const CaseTextForm = enum(u16) {
     /// the selector is a number: low and high
     number = 0,
     /// the selector is a string: `text`
@@ -1737,17 +1744,16 @@ pub const ConstantKind = enum(u8) {
     /// the default value of its type.
     ///
     /// A constant of a file saved before LabVIEW 10.0 with no constValue attribute (0x26c) whose tdOffset
-    /// attribute (0x127) names a type-map entry with LW_TYPE_MAP_FLAG_UNSTORED11 and no data slot; raw is
-    /// empty
+    /// attribute (0x127) names a type-map entry with LW_TYPE_MAP_FLAG_BIT11 and no data slot; raw is empty
     type_default = 10,
-    /// elements_*: two rows of LW_T_CONSTANT of kind LW_CONSTANT_FLOAT and type LW_NONE, the real part,
-    /// then the imaginary part
+    /// elements_*: two rows of LW_T_CONSTANT of kind LW_CONSTANT_KIND_FLOAT and type LW_NONE, the real
+    /// part, then the imaginary part
     complex = 11,
 };
 
-pub const Range = packed struct(u8) {
-    minimum: bool = false,
-    maximum: bool = false,
+pub const ControlFlags = packed struct(u8) {
+    has_minimum: bool = false,
+    has_maximum: bool = false,
     _2: u6 = 0,
 };
 
@@ -1769,8 +1775,8 @@ pub const DrawFlags = packed struct(u32) {
     /// The object of an array's element is drawn once, on one cell: cell k lies k element sizes on from it
     /// inside the shell; which cell it is, is not yet decoded
     shell_wrap: bool = false,
-    /// a label of a panel, drawn by a row of LW_PART_WHOLE; a diagram label's text is a row of
-    /// LW_PART_TEXT
+    /// a label of a panel, drawn by a row of LW_DRAW_PART_WHOLE; a diagram label's text is a row of
+    /// LW_DRAW_PART_TEXT
     label: bool = false,
     _8: u24 = 0,
 };
@@ -1792,8 +1798,8 @@ pub const ParameterFlags = packed struct(u32) {
     bit10: bool = false,
     /// recommended
     recommended: bool = false,
-    /// required; a parameter with neither this nor LW_PARAMETER_RECOMMENDED is observed, and whether it
-    /// reads as optional is not established
+    /// required; a parameter with neither this nor LW_PARAMETER_FLAG_RECOMMENDED is observed, and whether
+    /// it reads as optional is not established
     required: bool = false,
     _13: u2 = 0,
     /// observed only on parameters of a class type; what it stands for is not established
@@ -1895,15 +1901,15 @@ pub const Standing = enum(u16) {
 };
 
 pub const IdSpace = enum(u16) {
-    /// LW_RECORD_NUMBER, and LW_RECORD_BYTES without LW_FORM_OPCODE
+    /// LW_RECORD_SHAPE_NUMBER, and LW_RECORD_SHAPE_BYTES without LW_RECORD_FLAG_OPCODE
     attribute = 0,
-    /// LW_RECORD_BYTES with LW_FORM_OPCODE
+    /// LW_RECORD_SHAPE_BYTES with LW_RECORD_FLAG_OPCODE
     opcode = 1,
-    /// LW_RECORD_REFERENCE
+    /// LW_RECORD_SHAPE_REFERENCE
     reference = 2,
-    /// LW_RECORD_LIST
+    /// LW_RECORD_SHAPE_LIST
     list = 3,
-    /// LW_RECORD_TOKEN
+    /// LW_RECORD_SHAPE_TOKEN
     token = 4,
 };
 
@@ -2100,15 +2106,15 @@ pub const Record = extern struct {
     /// which attribute, reference, list or object slot this is: a 10-bit id, its page in bits 8 and 9.
     ///
     /// Its row of LW_T_ATTRIBUTE, if any, has the key (space << 16) | id, the space being the lw_id_space
-    /// of its shape and form; an LW_RECORD_OBJECT's id is in none of them
+    /// of its shape and form; an LW_RECORD_SHAPE_OBJECT's id is in none of them
     id: u16,
     shape: RecordShape,
-    form: RecordForm,
+    form: RecordFlags,
     /// by shape.
     ///
-    /// The bytes of an LW_RECORD_BYTES record are undecoded when its id has no row of LW_T_ATTRIBUTE or
-    /// one of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER, and those of a defaultData record (0x25a) as
-    /// lw_coverage.undecoded says
+    /// The bytes of an LW_RECORD_SHAPE_BYTES record are undecoded when its id has no row of LW_T_ATTRIBUTE
+    /// or one of value kind LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER, and those of a defaultData
+    /// record (0x25a) as lw_coverage.undecoded says
     value: u32,
     /// by shape
     extent: u32,
@@ -2327,20 +2333,20 @@ pub const NumberBlock = extern struct {
 pub const NumberRecord = extern struct {
     /// the first word.
     ///
-    /// LW_NUMBERS_RECORDS: never less than the previous record's. LW_NUMBERS_SCOPES: the word after the
-    /// lead, zero after LW_SCOPE_CLOSE
+    /// LW_NUMBER_FORM_RECORDS: never less than the previous record's. LW_NUMBER_FORM_SCOPES: the word
+    /// after the lead, zero after LW_NUMBER_SCOPE_CLOSE
     word: u32,
-    /// LW_NUMBERS_RECORDS: the second word, whose role is not known.
+    /// LW_NUMBER_FORM_RECORDS: the second word, whose role is not known.
     ///
-    /// LW_NUMBERS_SCOPES: zero
+    /// LW_NUMBER_FORM_SCOPES: zero
     second: u32,
-    /// LW_NUMBERS_RECORDS: the byte after the two words, whose role is not known.
+    /// LW_NUMBER_FORM_RECORDS: the byte after the two words, whose role is not known.
     ///
-    /// LW_NUMBERS_SCOPES: zero
+    /// LW_NUMBER_FORM_SCOPES: zero
     byte: u8,
-    /// LW_NUMBERS_SCOPES: the lead.
+    /// LW_NUMBER_FORM_SCOPES: the lead.
     ///
-    /// LW_NUMBERS_RECORDS: LW_SCOPE_NONE
+    /// LW_NUMBER_FORM_RECORDS: LW_NUMBER_SCOPE_NONE
     scope: NumberScope,
     /// zero
     reserved: u16,
@@ -2352,7 +2358,7 @@ pub const NumberRecord = extern struct {
 pub const Digest = extern struct {
     section: SectionRow,
     form: DigestForm,
-    /// LW_DIGEST_VERSIONED: the version word
+    /// LW_DIGEST_FORM_VERSIONED: the version word
     version: u32,
     /// the first 16-byte digest, whose input is not known
     digest: refs.BytesSpan,
@@ -2392,16 +2398,16 @@ pub const SaveRecord = extern struct {
     /// corpus; not the full version of the LabVIEW that saved the file, which the row lw_summary.version
     /// names holds
     version: u32,
-    status_flags: SaveStatus,
-    option_flags: ViOptions,
+    status_flags: ViStatusFlags,
+    option_flags: ViOptionFlags,
     /// further option bits
     flags12: u32,
     /// with bits whose meaning is not known
-    state_flags: ViState,
+    state_flags: ViStateFlags,
     /// a word whose role is not known
     unknown28: u32,
     /// the execution system
-    execution_system: ViSystem,
+    execution_system: ViExecutionSystem,
     /// the front panel's grid size
     front_panel_grid: u32,
     /// the block diagram's grid size
@@ -2409,11 +2415,11 @@ pub const SaveRecord = extern struct {
     /// a word whose role is not known
     unknown16: u16,
     /// with bits whose meaning is not known
-    window_flags: ViWindow,
+    window_flags: ViWindowFlags,
     /// the toolbar buttons hidden, and bits whose meaning is not known
-    hidden_buttons: ViButtons,
+    hidden_buttons: ViHiddenButtonFlags,
     /// with bits whose meaning is not known
-    front_panel_flags: ViPanel,
+    front_panel_flags: ViPanelFlags,
     /// the execution priority
     priority: ViPriority,
     /// the kind of VI
@@ -2421,7 +2427,7 @@ pub const SaveRecord = extern struct {
     /// the region code of the saving LabVIEW, as the version section of id 4 gives it
     region: u16,
     /// the style of new controls
-    control_style: ViStyle,
+    control_style: ViControlStyle,
     /// a word whose role is not known: zero or four characters
     unknown40: u32,
     /// the same word again
@@ -2436,22 +2442,22 @@ pub const SaveRecord = extern struct {
     /// the 16-byte digest at offset 96, whose input is not known; empty when the record ends there
     digest96: refs.BytesSpan,
     /// which of the fields below follow digest96
-    tail_form: SaveTail,
+    tail_form: SaveTailForm,
     /// the big-endian word at offset 112, whose role is not known
     unknown112: u32,
     /// the big-endian word at offset 116, whose role is not known
     unknown116: u32,
-    /// LW_SAVE_TAIL_GUID_BYTE: the byte at offset 136; LW_SAVE_TAIL_GUID_WORDS and LW_SAVE_TAIL_DIGEST:
-    /// the big-endian word there; its role is not known
+    /// LW_SAVE_TAIL_FORM_GUID_BYTE: the byte at offset 136; LW_SAVE_TAIL_FORM_GUID_WORDS and
+    /// LW_SAVE_TAIL_FORM_DIGEST: the big-endian word there; its role is not known
     unknown136: u32,
     /// the big-endian word at offset 140, whose role is not known
     unknown140: u32,
     /// the 16 bytes at offset 120, like unknown52
     unknown120: refs.BytesSpan,
-    /// LW_SAVE_TAIL_DIGEST, the 16 bytes at offset 144: the MD5 digest of no bytes, 16 zero bytes or
+    /// LW_SAVE_TAIL_FORM_DIGEST, the 16 bytes at offset 144: the MD5 digest of no bytes, 16 zero bytes or
     /// another digest whose input is not known
     digest144: refs.BytesSpan,
-    /// LW_SAVE_TAIL_OTHER, what follows digest96
+    /// LW_SAVE_TAIL_FORM_OTHER, what follows digest96
     tail: refs.BytesSpan,
 
     pub const header_name = "lw_save_record";
@@ -2535,11 +2541,11 @@ pub const Font = extern struct {
 pub const TypeRef = extern struct {
     section: SectionRow,
     form: TypeRefForm,
-    /// LW_TYPE_REF_INDEX: the 1-based position in the top-level list of the document's one VCTP pool
+    /// LW_TYPE_REF_FORM_INDEX: the 1-based position in the top-level list of the document's one VCTP pool
     index: u32,
-    /// LW_TYPE_REF_POOL: the section's own pool; otherwise LW_NONE
+    /// LW_TYPE_REF_FORM_POOL: the section's own pool; otherwise LW_NONE
     pool: TypePoolRow,
-    /// LW_TYPE_REF_PREFIXED, the bytes after the length
+    /// LW_TYPE_REF_FORM_PREFIXED, the bytes after the length
     rest: refs.BytesSpan,
 
     pub const header_name = "lw_type_ref";
@@ -2570,26 +2576,26 @@ pub const Image = extern struct {
     height: u16,
     /// bits per pixel
     depth: u16,
-    /// not LW_IMAGE_HEADER: the half-word at offset 16, whose role is not known
+    /// not LW_IMAGE_FORM_HEADER: the half-word at offset 16, whose role is not known
     unknown16: u16,
     /// the raster's size in bytes; another value before a PNG
     pixel_bytes: i32,
     /// the PNG forms: the PNG; otherwise LW_NONE
     picture: PictureRow,
-    /// not LW_IMAGE_HEADER: the word at offset 12, the number of bytes after it
+    /// not LW_IMAGE_FORM_HEADER: the word at offset 12, the number of bytes after it
     length12: u32,
-    /// not LW_IMAGE_HEADER: the word at offset 18, the number of bytes after it
+    /// not LW_IMAGE_FORM_HEADER: the word at offset 18, the number of bytes after it
     length18: u32,
-    /// not LW_IMAGE_HEADER: the word at offset 40, whose role is not known
+    /// not LW_IMAGE_FORM_HEADER: the word at offset 40, whose role is not known
     unknown40: u32,
-    /// not LW_IMAGE_HEADER: the half-word at offset 44, whose role is not known
+    /// not LW_IMAGE_FORM_HEADER: the half-word at offset 44, whose role is not known
     unknown44: u16,
-    /// LW_IMAGE_PADDED_PNG: the half-word at offset 46, whose role is not known
+    /// LW_IMAGE_FORM_PADDED_PNG: the half-word at offset 46, whose role is not known
     unknown46: u16,
-    /// LW_IMAGE_HEADER, the 6 bytes after the geometry
+    /// LW_IMAGE_FORM_HEADER, the 6 bytes after the geometry
     head: refs.BytesSpan,
-    /// LW_IMAGE_RASTER, width * height * depth / 8 bytes of pixels, whose channel order and row padding
-    /// are not known
+    /// LW_IMAGE_FORM_RASTER, width * height * depth / 8 bytes of pixels, whose channel order and row
+    /// padding are not known
     pixels: refs.BytesSpan,
     /// what follows the PNG or the pixels
     trailer: refs.BytesSpan,
@@ -2651,31 +2657,32 @@ pub const Code = extern struct {
     form: CodeForm,
     /// the target
     architecture: u32,
-    /// the word at offset 0, whose role is not known; in LW_CODE_REGIONS, an offset that lies in a region
+    /// the word at offset 0, whose role is not known; in LW_CODE_FORM_REGIONS, an offset that lies in a
+    /// region
     unknown0: u32,
     /// the word at offset 8: the offset where the regions end, and where the fixup table begins in
-    /// LW_CODE_REGIONS and the entries in LW_CODE_LISTS
+    /// LW_CODE_FORM_REGIONS and the entries in LW_CODE_FORM_LISTS
     table_at: u32,
     /// the word at offset 12, whose role is not known
     unknown12: u32,
     /// the word at offset 16, whose role is not known
     unknown16: u32,
-    /// LW_CODE_REGIONS, and LW_CODE_LISTS when unknown12 has bit 0x100: the word at offset 24, whose role
-    /// is not known
+    /// LW_CODE_FORM_REGIONS, and LW_CODE_FORM_LISTS when unknown12 has bit 0x100: the word at offset 24,
+    /// whose role is not known
     unknown24: u32,
-    /// LW_CODE_REGIONS, and LW_CODE_LISTS when unknown12 has bit 0x100: the word at offset 28, whose role
-    /// is not known
+    /// LW_CODE_FORM_REGIONS, and LW_CODE_FORM_LISTS when unknown12 has bit 0x100: the word at offset 28,
+    /// whose role is not known
     unknown28: u32,
-    /// LW_CODE_REGIONS: how many zero bytes lie between the header and the first region; LW_CODE_LISTS:
-    /// how many lie between the pages and the trailer
+    /// LW_CODE_FORM_REGIONS: how many zero bytes lie between the header and the first region;
+    /// LW_CODE_FORM_LISTS: how many lie between the pages and the trailer
     fill: u32,
-    /// LW_CODE_REGIONS and LW_CODE_LISTS: the word after "CODE", whose role is not known
+    /// LW_CODE_FORM_REGIONS and LW_CODE_FORM_LISTS: the word after "CODE", whose role is not known
     trailer_unknown4: u32,
-    /// LW_CODE_LISTS: how many zero bytes lie between trailer_unknown4 and the trailer's offset, a
+    /// LW_CODE_FORM_LISTS: how many zero bytes lie between trailer_unknown4 and the trailer's offset, a
     /// multiple of four
     trailer_fill: u32,
-    /// LW_CODE_LISTS: 1 when the trailer ends with a count of texts, 0 when it ends with the trailer's
-    /// offset
+    /// LW_CODE_FORM_LISTS: 1 when the trailer ends with a count of texts, 0 when it ends with the
+    /// trailer's offset
     counted: u32,
     /// its regions, in file order
     regions: refs.Run(Table.code_region, CodeRegion),
@@ -2683,14 +2690,15 @@ pub const Code = extern struct {
     imports: refs.Run(Table.code_import, CodeImport),
     /// the trailer's texts, printable ASCII, whose role is not known
     texts: refs.Run(Table.text, Text),
-    /// LW_CODE_LISTS: the list at table_at, eight bytes an entry: an offset word into the region and two
-    /// half-words whose roles are not known; the entry whose offset word is 1 closes it and is the last
+    /// LW_CODE_FORM_LISTS: the list at table_at, eight bytes an entry: an offset word into the region and
+    /// two half-words whose roles are not known; the entry whose offset word is 1 closes it and is the
+    /// last
     entries: refs.BytesSpan,
-    /// LW_CODE_LISTS: a half-word count of 64 KiB pages, then for each page a half-word count and that
-    /// many half-word offsets in it, each the place of an address word in the region whose value is an
-    /// offset into the region
+    /// LW_CODE_FORM_LISTS: a half-word count of 64 KiB pages, then for each page a half-word count and
+    /// that many half-word offsets in it, each the place of an address word in the region whose value is
+    /// an offset into the region
     pages: refs.BytesSpan,
-    /// LW_CODE_IMAGE, what follows the header
+    /// LW_CODE_FORM_IMAGE, what follows the header
     image: refs.BytesSpan,
 
     pub const header_name = "lw_code";
@@ -2741,7 +2749,7 @@ pub const TagStore = extern struct {
     section: SectionRow,
     form: TagStoreForm,
     framing: TagValueFraming,
-    /// LW_TAGS_DIAGRAM: an oid and a tag count per object, two words each
+    /// LW_TAG_STORE_FORM_DIAGRAM: an oid and a tag count per object, two words each
     objects: refs.Run(Table.word, Word),
     /// its tags
     entries: refs.Run(Table.tag_entry, TagEntry),
@@ -2768,7 +2776,7 @@ pub const Variant = extern struct {
     section: SectionRow,
     /// the version word, as lw_version.version
     version: u32,
-    /// its types and top-level list, one row of grammar LW_GRAMMAR_VARIANT
+    /// its types and top-level list, one row of grammar LW_TYPE_GRAMMAR_VARIANT
     pool: refs.Run(Table.type_pool, TypePool),
     /// an attribute's name; empty for a variant that is no attribute
     name: refs.TextSpan,
@@ -2868,9 +2876,9 @@ pub const IconLayer = extern struct {
     unknown24: u32,
     /// the pixels, whose row layout is not established
     pixels: refs.BytesSpan,
-    /// LW_ICON_PICTURE_MASKED, what follows the pixels
+    /// LW_ICON_PICTURE_FORM_MASKED, what follows the pixels
     mask: refs.BytesSpan,
-    /// LW_ICON_PICTURE_OTHER, the whole picture
+    /// LW_ICON_PICTURE_FORM_OTHER, the whole picture
     picture: refs.BytesSpan,
 
     pub const header_name = "lw_icon_layer";
@@ -3160,7 +3168,7 @@ pub const Object = extern struct {
     /// LabVIEW 8.6, a diagram structure's children share its space: its bounds are not added to theirs. An
     /// attachment arrow (diagram class 0x177) records bounds relative to the top left of the label whose
     /// attachment reference (0x28a) names it, which these do not apply; it has no lw_draw row of its own,
-    /// the label's LW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied
+    /// the label's LW_DRAW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied
     bounds_left: i32,
     /// in the coordinates of its diagram or panel: the bounds the file records for it added to those of
     /// its bounded ancestors, a label's to its owner's and a flat sequence's frame holder's to the
@@ -3183,7 +3191,7 @@ pub const Object = extern struct {
     /// LabVIEW 8.6, a diagram structure's children share its space: its bounds are not added to theirs. An
     /// attachment arrow (diagram class 0x177) records bounds relative to the top left of the label whose
     /// attachment reference (0x28a) names it, which these do not apply; it has no lw_draw row of its own,
-    /// the label's LW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied
+    /// the label's LW_DRAW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied
     bounds_top: i32,
     /// in the coordinates of its diagram or panel: the bounds the file records for it added to those of
     /// its bounded ancestors, a label's to its owner's and a flat sequence's frame holder's to the
@@ -3206,7 +3214,7 @@ pub const Object = extern struct {
     /// LabVIEW 8.6, a diagram structure's children share its space: its bounds are not added to theirs. An
     /// attachment arrow (diagram class 0x177) records bounds relative to the top left of the label whose
     /// attachment reference (0x28a) names it, which these do not apply; it has no lw_draw row of its own,
-    /// the label's LW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied
+    /// the label's LW_DRAW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied
     bounds_right: i32,
     /// in the coordinates of its diagram or panel: the bounds the file records for it added to those of
     /// its bounded ancestors, a label's to its owner's and a flat sequence's frame holder's to the
@@ -3229,12 +3237,12 @@ pub const Object = extern struct {
     /// LabVIEW 8.6, a diagram structure's children share its space: its bounds are not added to theirs. An
     /// attachment arrow (diagram class 0x177) records bounds relative to the top left of the label whose
     /// attachment reference (0x28a) names it, which these do not apply; it has no lw_draw row of its own,
-    /// the label's LW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied
+    /// the label's LW_DRAW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied
     bounds_bottom: i32,
     /// 1 when the file records bounds for it; they may be empty, as a wire's are
     has_bounds: refs.Flag(u16),
-    /// the kind of data it holds or shows, when carries_basis is not LW_CARRIES_UNKNOWN; else 0, which is
-    /// no key
+    /// the kind of data it holds or shows, when carries_basis is not LW_CARRIES_BASIS_UNKNOWN; else 0,
+    /// which is no key
     carries: u8,
     /// how `carries` is known
     carries_basis: CarriesBasis,
@@ -3332,10 +3340,10 @@ pub const Node = extern struct {
     /// by kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL,
     /// LW_T_TERMINAL or LW_T_IMAGE; LW_NONE when none
     what: u32,
-    /// LW_NODE_PRIMITIVE: the word that selects which of its forms is drawn, 0 when it has one form; 0 for
-    /// other kinds
+    /// LW_NODE_KIND_PRIMITIVE: the word that selects which of its forms is drawn, 0 when it has one form;
+    /// 0 for other kinds
     variant: u32,
-    /// LW_NODE_BORDER: which data it works on; LW_BORDER_OTHER for other kinds
+    /// LW_NODE_KIND_BORDER: which data it works on; LW_BORDER_KIND_OTHER for other kinds
     border: BorderKind,
     /// the frame that most closely encloses it; for a node with `inside`, it may be a frame of that node's
     /// inner diagram
@@ -3382,10 +3390,10 @@ pub const Terminal = extern struct {
     /// the callee's pane slot declares
     type: TypeRow,
     /// whether it produces or consumes the wire's value: a sink when it stands for an indicator or its
-    /// objFlags hold LW_OBJECT_SINK; else a source when it stands for a control or has bit
-    /// LW_OBJECT_INDICATOR of part_flags; else a sink when its objFlags hold LW_OBJECT_INPUT; else a
-    /// source when it is a constant's; else a sink when part_flags is not 0; else a source when it is the
-    /// one end of its wire that is not a sink; else LW_DIRECTION_UNKNOWN.
+    /// objFlags hold LW_OBJECT_FLAG_SINK; else a source when it stands for a control or has bit
+    /// LW_OBJECT_FLAG_INDICATOR of part_flags; else a sink when its objFlags hold LW_OBJECT_FLAG_INPUT;
+    /// else a source when it is a constant's; else a sink when part_flags is not 0; else a source when it
+    /// is the one end of its wire that is not a sink; else LW_DIRECTION_UNKNOWN.
     ///
     /// The reading of part_flags is what the corpus shows, not what the file states
     direction: Direction,
@@ -3409,25 +3417,25 @@ pub const Terminal = extern struct {
     glyph: u32,
     /// the name of the cluster member or parameter it carries; empty when none
     name: refs.TextSpan,
-    /// in diagram coordinates, when LW_TERMINAL_HAS_ATTACH: the center of `rect` (a shift register's moved
-    /// 4 toward the inside of its loop), else, for a terminal of a built-in function with no rect, the
-    /// point LW_T_PRIMITIVE_TERMINAL gives on its icon.
+    /// in diagram coordinates, when LW_TERMINAL_FLAG_HAS_ATTACH: the center of `rect` (a shift register's
+    /// moved 4 toward the inside of its loop), else, for a terminal of a built-in function with no rect,
+    /// the point LW_T_PRIMITIVE_TERMINAL gives on its icon.
     ///
     /// It need not be where a wire is drawn to: that is the drawn end of the wire's lw_wire_end
     attach_x: i32,
-    /// in diagram coordinates, when LW_TERMINAL_HAS_ATTACH: the center of `rect` (a shift register's moved
-    /// 4 toward the inside of its loop), else, for a terminal of a built-in function with no rect, the
-    /// point LW_T_PRIMITIVE_TERMINAL gives on its icon.
+    /// in diagram coordinates, when LW_TERMINAL_FLAG_HAS_ATTACH: the center of `rect` (a shift register's
+    /// moved 4 toward the inside of its loop), else, for a terminal of a built-in function with no rect,
+    /// the point LW_T_PRIMITIVE_TERMINAL gives on its icon.
     ///
     /// It need not be where a wire is drawn to: that is the drawn end of the wire's lw_wire_end
     attach_y: i32,
-    /// the terminal itself, when LW_TERMINAL_HAS_RECT
+    /// the terminal itself, when LW_TERMINAL_FLAG_HAS_RECT
     rect_left: i32,
-    /// the terminal itself, when LW_TERMINAL_HAS_RECT
+    /// the terminal itself, when LW_TERMINAL_FLAG_HAS_RECT
     rect_top: i32,
-    /// the terminal itself, when LW_TERMINAL_HAS_RECT
+    /// the terminal itself, when LW_TERMINAL_FLAG_HAS_RECT
     rect_right: i32,
-    /// the terminal itself, when LW_TERMINAL_HAS_RECT
+    /// the terminal itself, when LW_TERMINAL_FLAG_HAS_RECT
     rect_bottom: i32,
 
     pub const header_name = "lw_terminal";
@@ -3444,7 +3452,7 @@ pub const Wire = extern struct {
     dimensions: u8,
     fidelity: RouteFidelity,
     /// which of type_code and dimensions the wire records
-    known: WireKnown,
+    known: WireFlags,
     /// the depth the wire records beside its type code, from which `dimensions` follows
     depth: u8,
     /// zero
@@ -3461,8 +3469,8 @@ pub const Wire = extern struct {
     /// the node whose own inner diagram it is part of, or LW_NONE
     inside: NodeRow,
     /// a number shared by the wires that carry one value: wires joined through tunnels and wires that meet
-    /// at a point or on a terminal, but not through a terminal with LW_TERMINAL_AUTO_INDEX, nor at a point
-    /// on one
+    /// at a point or on a terminal, but not through a terminal with LW_TERMINAL_FLAG_AUTO_INDEX, nor at a
+    /// point on one
     net: u32,
     /// what flows through the net, taken from any wire of it that says, else from the end that drives one
     /// of its wires, else from any end; LW_NONE when nothing says
@@ -3502,7 +3510,7 @@ pub const WireEnd = extern struct {
     type: TypeRow,
     /// which of anchor and meets are known, and whether the face the wire heads for lies behind its last
     /// turn
-    has: WireEndHas,
+    has: WireEndFlags,
     /// the thing the end is on: the node's icon, the structure's border piece, the constant
     anchor_left: i32,
     /// the thing the end is on: the node's icon, the structure's border piece, the constant
@@ -3596,7 +3604,7 @@ pub const CaseRange = extern struct {
     high: i32,
     low_bound: Bound,
     high_bound: Bound,
-    text_form: CaseText,
+    text_form: CaseTextForm,
     /// the string, or the low end of a range of strings
     text: refs.TextSpan,
     /// the high end of a range of strings; empty for a single string
@@ -3638,8 +3646,8 @@ pub const Constant = extern struct {
     /// raw leaves that byte out of a value read by its type. A constant with no constValue attribute
     /// (0x26c), as files of LabVIEW 8.0 to 9.0 hold them, holds the value of the default data its tdOffset
     /// attribute (0x127) names, a 0-based place among the entries of the file's one type map; empty when
-    /// that entry has no data slot, and the kind is then LW_CONSTANT_TYPE_DEFAULT where the entry has
-    /// LW_TYPE_MAP_FLAG_UNSTORED11
+    /// that entry has no data slot, and the kind is then LW_CONSTANT_KIND_TYPE_DEFAULT where the entry has
+    /// LW_TYPE_MAP_FLAG_BIT11
     raw: refs.BytesSpan,
     /// the label shown beside it; empty when none
     label: refs.TextSpan,
@@ -3671,8 +3679,8 @@ pub const Control = extern struct {
     object: ObjectRow,
     /// the object that draws it, or LW_NONE.
     ///
-    /// Its description and tip strip (LW_OBJECT_TEXT_HELP, LW_OBJECT_TEXT_TIP) are rows of this object,
-    /// never of `object`
+    /// Its description and tip strip (LW_OBJECT_TEXT_KIND_HELP, LW_OBJECT_TEXT_KIND_TIP) are rows of this
+    /// object, never of `object`
     display: ObjectRow,
     /// its type, or LW_NONE
     type: TypeRow,
@@ -3684,7 +3692,7 @@ pub const Control = extern struct {
     /// 1 for an indicator, 0 for a control
     indicator: refs.Flag(u8),
     /// which of minimum and maximum it has
-    range: Range,
+    range: ControlFlags,
     /// zero
     reserved: u16,
     /// the items of an enum or ring; of a boolean, the texts of its button (1, 2 or 4 of them).
@@ -3695,9 +3703,9 @@ pub const Control = extern struct {
     items: refs.Run(Table.derived_text, DerivedText),
     /// the node that stands for it on the diagram, or LW_NONE
     diagram_terminal: NodeRow,
-    /// the minimum, when range has LW_RANGE_MINIMUM
+    /// the minimum, when range has LW_CONTROL_FLAG_HAS_MINIMUM
     minimum: f64,
-    /// the maximum, when range has LW_RANGE_MAXIMUM
+    /// the maximum, when range has LW_CONTROL_FLAG_HAS_MAXIMUM
     maximum: f64,
     /// the label of `display` whose partRole attribute is 16, else that of a child of `object`; LW_NONE
     /// when none.
@@ -3779,8 +3787,8 @@ pub const LinkName = extern struct {
     ///
     /// Of a link of kind DyOM, the name of the class, whose last part is the last component of the link's
     /// path, a name that ends in .lvclass; that component names the class where the link has no name. The
-    /// method's name is the LW_LINK_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of
-    /// the node that calls it
+    /// method's name is the LW_LINK_PART_KIND_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the
+    /// label of the node that calls it
     texts: refs.Run(Table.text, Text),
 
     pub const header_name = "lw_link_name";
@@ -3882,16 +3890,17 @@ pub const Utf8Text = extern struct {
 pub const Coverage = extern struct {
     section: SectionRow,
     /// the length of its body, inflated; for a section that holds a file, the length of that file's
-    /// LW_EMIT_INFLATED emission
+    /// LW_EMIT_FORM_INFLATED emission
     bytes: u32,
-    /// how many of those the library stores without understanding: fields of type LW_UNDECODED, and the
-    /// bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of value kind
-    /// LW_VALUE_UNKNOWN or LW_VALUE_NUMBER, and of each defaultData record (attribute 0x25a) from which no
-    /// control's default value of a kind other than LW_CONSTANT_UNDECODED was read.
+    /// how many of those the library stores without understanding: fields of type LW_FIELD_TYPE_UNDECODED,
+    /// and the bytes of LW_RECORD_SHAPE_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of
+    /// value kind LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER, and of each defaultData record (attribute
+    /// 0x25a) from which no control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED was
+    /// read.
     ///
     /// A value is read only when the walk of its type consumes all of its bytes, the one 0x00 after an
     /// all-zero value included; one that reads only in part, as a cluster with a member the library cannot
-    /// read, is LW_CONSTANT_UNDECODED and all its bytes count. A data slot's value is framed by the
+    /// read, is LW_CONSTANT_KIND_UNDECODED and all its bytes count. A data slot's value is framed by the
     /// data-space walk by its entry's type and does not count. For a section that holds a file, the sum of
     /// the inner document's rows, at most `bytes`
     undecoded: u32,
@@ -4178,7 +4187,8 @@ pub const RuleInfo = extern struct {
 pub const EnumValue = extern struct {
     /// the enumeration, as lw_field.values names it: "lw_record_shape"
     type: refs.CatalogSpan,
-    /// the value without the LW_ prefix, in lower case: "record_object"
+    /// the value's name after its enumeration's prefix, in lower case: "object" for
+    /// LW_RECORD_SHAPE_OBJECT; of lw_sentinel, after LW_: "none"
     name: refs.CatalogSpan,
     /// the header's comment for the value, or empty
     doc: refs.CatalogSpan,
@@ -5429,7 +5439,7 @@ pub fn Enum(comptime c_name: []const u8) type {
     if (comptime std.mem.eql(u8, c_name, "lw_field_flags")) return FieldFlags;
     if (comptime std.mem.eql(u8, c_name, "lw_wrapper")) return Wrapper;
     if (comptime std.mem.eql(u8, c_name, "lw_record_shape")) return RecordShape;
-    if (comptime std.mem.eql(u8, c_name, "lw_record_form")) return RecordForm;
+    if (comptime std.mem.eql(u8, c_name, "lw_record_flags")) return RecordFlags;
     if (comptime std.mem.eql(u8, c_name, "lw_item_kind")) return ItemKind;
     if (comptime std.mem.eql(u8, c_name, "lw_type_grammar")) return TypeGrammar;
     if (comptime std.mem.eql(u8, c_name, "lw_type_shape")) return TypeShape;
@@ -5442,17 +5452,17 @@ pub fn Enum(comptime c_name: []const u8) type {
     if (comptime std.mem.eql(u8, c_name, "lw_number_form")) return NumberForm;
     if (comptime std.mem.eql(u8, c_name, "lw_number_scope")) return NumberScope;
     if (comptime std.mem.eql(u8, c_name, "lw_digest_form")) return DigestForm;
-    if (comptime std.mem.eql(u8, c_name, "lw_save_status")) return SaveStatus;
-    if (comptime std.mem.eql(u8, c_name, "lw_vi_options")) return ViOptions;
-    if (comptime std.mem.eql(u8, c_name, "lw_vi_window")) return ViWindow;
-    if (comptime std.mem.eql(u8, c_name, "lw_vi_buttons")) return ViButtons;
-    if (comptime std.mem.eql(u8, c_name, "lw_vi_panel")) return ViPanel;
-    if (comptime std.mem.eql(u8, c_name, "lw_vi_state")) return ViState;
+    if (comptime std.mem.eql(u8, c_name, "lw_vi_status_flags")) return ViStatusFlags;
+    if (comptime std.mem.eql(u8, c_name, "lw_vi_option_flags")) return ViOptionFlags;
+    if (comptime std.mem.eql(u8, c_name, "lw_vi_window_flags")) return ViWindowFlags;
+    if (comptime std.mem.eql(u8, c_name, "lw_vi_hidden_button_flags")) return ViHiddenButtonFlags;
+    if (comptime std.mem.eql(u8, c_name, "lw_vi_panel_flags")) return ViPanelFlags;
+    if (comptime std.mem.eql(u8, c_name, "lw_vi_state_flags")) return ViStateFlags;
     if (comptime std.mem.eql(u8, c_name, "lw_vi_priority")) return ViPriority;
     if (comptime std.mem.eql(u8, c_name, "lw_vi_kind")) return ViKind;
-    if (comptime std.mem.eql(u8, c_name, "lw_vi_system")) return ViSystem;
-    if (comptime std.mem.eql(u8, c_name, "lw_vi_style")) return ViStyle;
-    if (comptime std.mem.eql(u8, c_name, "lw_save_tail")) return SaveTail;
+    if (comptime std.mem.eql(u8, c_name, "lw_vi_execution_system")) return ViExecutionSystem;
+    if (comptime std.mem.eql(u8, c_name, "lw_vi_control_style")) return ViControlStyle;
+    if (comptime std.mem.eql(u8, c_name, "lw_save_tail_form")) return SaveTailForm;
     if (comptime std.mem.eql(u8, c_name, "lw_type_ref_form")) return TypeRefForm;
     if (comptime std.mem.eql(u8, c_name, "lw_image_form")) return ImageForm;
     if (comptime std.mem.eql(u8, c_name, "lw_picture_form")) return PictureForm;
@@ -5472,17 +5482,17 @@ pub fn Enum(comptime c_name: []const u8) type {
     if (comptime std.mem.eql(u8, c_name, "lw_terminal_role")) return TerminalRole;
     if (comptime std.mem.eql(u8, c_name, "lw_terminal_flags")) return TerminalFlags;
     if (comptime std.mem.eql(u8, c_name, "lw_net_flags")) return NetFlags;
-    if (comptime std.mem.eql(u8, c_name, "lw_wire_known")) return WireKnown;
+    if (comptime std.mem.eql(u8, c_name, "lw_wire_flags")) return WireFlags;
     if (comptime std.mem.eql(u8, c_name, "lw_route_fidelity")) return RouteFidelity;
     if (comptime std.mem.eql(u8, c_name, "lw_end_placement")) return EndPlacement;
-    if (comptime std.mem.eql(u8, c_name, "lw_wire_end_has")) return WireEndHas;
+    if (comptime std.mem.eql(u8, c_name, "lw_wire_end_flags")) return WireEndFlags;
     if (comptime std.mem.eql(u8, c_name, "lw_junction")) return Junction;
     if (comptime std.mem.eql(u8, c_name, "lw_structure_kind")) return StructureKind;
     if (comptime std.mem.eql(u8, c_name, "lw_frame_flags")) return FrameFlags;
-    if (comptime std.mem.eql(u8, c_name, "lw_case_text")) return CaseText;
+    if (comptime std.mem.eql(u8, c_name, "lw_case_text_form")) return CaseTextForm;
     if (comptime std.mem.eql(u8, c_name, "lw_bound")) return Bound;
     if (comptime std.mem.eql(u8, c_name, "lw_constant_kind")) return ConstantKind;
-    if (comptime std.mem.eql(u8, c_name, "lw_range")) return Range;
+    if (comptime std.mem.eql(u8, c_name, "lw_control_flags")) return ControlFlags;
     if (comptime std.mem.eql(u8, c_name, "lw_draw_flags")) return DrawFlags;
     if (comptime std.mem.eql(u8, c_name, "lw_type_view_flags")) return TypeViewFlags;
     if (comptime std.mem.eql(u8, c_name, "lw_parameter_flags")) return ParameterFlags;

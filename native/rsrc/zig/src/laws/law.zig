@@ -326,11 +326,11 @@ pub fn indexCatalog() void {
         .last_signal_kind = attributeNamed("lastSignalKind"),
         .const_value = attributeNamed("constValue"),
         .select_count = attributeNamed("selectNRightType"),
-        .constant_class = classKeyed(c.LW_HEAP_DIAGRAM, "constant"),
-        .text_label_class = classKeyed(c.LW_HEAP_DIAGRAM, "text_label"),
+        .constant_class = classKeyed(c.LW_HEAP_KIND_DIAGRAM, "constant"),
+        .text_label_class = classKeyed(c.LW_HEAP_KIND_DIAGRAM, "text_label"),
         .type_desc_index = attributeNamed("typeDescIndex"),
         .caption = opcodeNamed("caption"),
-        .xnode_class = classKeyed(c.LW_HEAP_DIAGRAM, "xnode"),
+        .xnode_class = classKeyed(c.LW_HEAP_KIND_DIAGRAM, "xnode"),
         .image_res_id = attributeNamed("imageResID"),
     };
 }

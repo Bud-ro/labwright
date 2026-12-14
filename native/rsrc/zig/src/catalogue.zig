@@ -122,7 +122,7 @@ pub const tag_entries = [_]pool.Entry(rows.Tag){
     tag("VICD", .code, "Compiled code for one target architecture: regions of machine code and data, a fixup table and a trailer"),
     tag("VIMS", .number_block, "Big-endian u16 values: 0xffff, 0, a count and that many pairs, one value of each pair 0xffff"),
     tag("VIMV", .@"opaque", "Not decoded"),
-    tag("VINS", .file, "The instance VIs of Express VIs, each a whole RSRC file; the section of the lowest id is a text block of slots (LW_TEXT_SLOTS)"),
+    tag("VINS", .file, "The instance VIs of Express VIs, each a whole RSRC file; the section of the lowest id is a text block of slots (LW_TEXT_FORM_SLOTS)"),
     tag("VITS", .tag_store, "VI tag store"),
     tag("VPDP", .number_block, "VI property data record"),
     tag("WEMF", .metafile, "Windows enhanced metafile"),

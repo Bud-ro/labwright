@@ -96,7 +96,7 @@ final class _Enum {
   final bool isFlag;
   bool isOpen = false;
   final List<_Value> values = [];
-  late final List<String> dartNames = _valueNames(type, values.map((v) => v.name).toList());
+  late final List<String> dartNames = _valueNames(values.map((v) => v.name).toList());
   String get dart => _pascal(type);
 }
 
@@ -120,32 +120,7 @@ String _plural(String snake) {
 
 String _escaped(String name) => _reserved.contains(name) || _enumMembers.contains(name) ? '$name\$' : name;
 
-List<String> _valueNames(String type, List<String> all) {
-  final own = '${type.substring(_lwPrefix.length).replaceFirst(RegExp(r'_flags$'), '')}_';
-  final names = [
-    for (final n in all) n.startsWith(own) && !n.startsWith(RegExp('$own[0-9]')) ? n.substring(own.length) : n,
-  ];
-  var prefix = names.first.split('_');
-  for (final name in names.skip(1)) {
-    final words = name.split('_');
-    var k = 0;
-    while (k < prefix.length && k < words.length - 1 && prefix[k] == words[k]) {
-      k++;
-    }
-    prefix = prefix.sublist(0, k);
-  }
-  if (names.length > 1 && prefix.isNotEmpty) {
-    final stripped = [
-      for (final n in names) _escaped(_camel(n.split('_').skip(prefix.length).join('_'))),
-    ];
-    if (stripped.every((n) => !n.startsWith(RegExp('[0-9]')))) return stripped;
-  }
-  final whole = [for (final n in names) _camel(n)];
-  for (final n in whole) {
-    if (_reserved.contains(n) || _enumMembers.contains(n)) throw StateError('the enumeration value $n clashes');
-  }
-  return whole;
-}
+List<String> _valueNames(List<String> all) => [for (final n in all) _escaped(_camel(n))];
 
 String _string(Pointer<Char> p) => p == nullptr ? '' : p.cast<Utf8>().toDartString();
 
@@ -271,9 +246,9 @@ String _sentence(String text) {
           ),
       ]),
   ];
-  final open = byName['lw_field_flags']!.values.firstWhere((v) => v.name == 'field_open').value;
-  _sorted = byName['lw_field_flags']!.values.firstWhere((v) => v.name == 'field_sorted').value;
-  _roleUnknown = byName['lw_field_flags']!.values.firstWhere((v) => v.name == 'field_role_unknown').value;
+  final open = byName['lw_field_flags']!.values.firstWhere((v) => v.name == 'open').value;
+  _sorted = byName['lw_field_flags']!.values.firstWhere((v) => v.name == 'sorted').value;
+  _roleUnknown = byName['lw_field_flags']!.values.firstWhere((v) => v.name == 'role_unknown').value;
   for (final t in resolved) {
     for (final f in t.fields) {
       if (f.values != null && f.flags & open != 0) byName[f.values]!.isOpen = true;
@@ -332,7 +307,6 @@ String generateTables() {
 const _sentinels = 'lw_sentinel';
 var _sorted = 0;
 var _roleUnknown = 0;
-const _lwPrefix = 'lw_';
 const _padding = 'reserved';
 String _find(_Table t, Map<String, _Enum> byType) {
   final parts = t.fields.where((f) => f.isKey).toList()..sort((a, b) => a.keyPart - b.keyPart);

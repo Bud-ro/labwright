@@ -37,8 +37,8 @@ Color _tableColor(LwTable table) => switch (table) {
   _ => spanColorRect,
 };
 
-LwIdSpace _spaceOf(LwRecordShape shape, LwRecordForm form) => switch (shape) {
-  LwRecordShape.bytes when form.has(LwRecordForm.opcode) => LwIdSpace.opcode,
+LwIdSpace _spaceOf(LwRecordShape shape, LwRecordFlags form) => switch (shape) {
+  LwRecordShape.bytes when form.has(LwRecordFlags.opcode) => LwIdSpace.opcode,
   LwRecordShape.number ||
   LwRecordShape.bytes ||
   LwRecordShape.object => LwIdSpace.attribute,

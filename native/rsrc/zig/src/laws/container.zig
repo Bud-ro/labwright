@@ -71,7 +71,7 @@ fn numberValuesEndTheirRows(ctx: *Ctx) void {
     for (ctx.rows(.extent), 0..) |e, i| {
         if (e.table != .record or e.field != law.lw.no_field) continue;
         const r = records[e.row];
-        if (r.shape != .number or r.extent == 0 or r.form.flag_set) continue;
+        if (r.shape != .number or r.extent == 0 or r.form.one) continue;
         if (r.extent > e.len or @as(u64, e.at) + e.len > image.len) {
             ctx.fail(.extent, i, "record {d} of {d} value bytes in {d}", .{ e.row, r.extent, e.len });
             continue;

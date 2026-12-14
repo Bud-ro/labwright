@@ -392,8 +392,8 @@ class FrontPanelPainter extends CustomPainter {
 }
 
 String? formatControlRange(double minimum, double maximum, int range) {
-  final hasMin = range & LwRange.minimum.bits != 0;
-  final hasMax = range & LwRange.maximum.bits != 0;
+  final hasMin = range & LwControlFlags.hasMinimum.bits != 0;
+  final hasMax = range & LwControlFlags.hasMaximum.bits != 0;
   if (!hasMin && !hasMax) return null;
   String number(double v) =>
       v == v.roundToDouble() ? v.toInt().toString() : v.toString();

@@ -203,9 +203,9 @@ fn storedClassed(doc: *const law.Doc, reach: *const Reach, table: u16, row: u32,
     const at = base[@as(usize, row) * info.row_size ..][0..info.row_size];
     var sum: u64 = 0;
     for (info.fields[0..info.field_count]) |f| {
-        if (f.type != law.c.LW_CLASSED and f.type != law.c.LW_ROWS) continue;
+        if (f.type != law.c.LW_FIELD_TYPE_CLASSED and f.type != law.c.LW_FIELD_TYPE_ROWS) continue;
         const pair = std.mem.bytesToValue(law.lw.BytesSpan, at[f.offset..][0..@sizeOf(law.lw.BytesSpan)]);
-        if (f.type == law.c.LW_CLASSED) {
+        if (f.type == law.c.LW_FIELD_TYPE_CLASSED) {
             sum += pair.len;
         } else for (0..pair.len) |k| sum += storedClassed(doc, reach, f.refers, pair.at + @as(u32, @intCast(k)), depth + 1);
     }
@@ -357,7 +357,7 @@ fn unknownRolesPlaced(ctx: *Ctx) void {
 }
 
 pub const laws = [_]law.Law{
-    .{ .name = "unknown_roles_placed", .statement = "the bytes placed under fields whose role is not known (LW_FIELD_ROLE_UNKNOWN), by table, equal the pinned table", .needs = &.{.extent}, .check = unknownRolesPlaced, .key = .table, .pins = &.{
+    .{ .name = "unknown_roles_placed", .statement = "the bytes placed under fields whose role is not known (LW_FIELD_FLAG_ROLE_UNKNOWN), by table, equal the pinned table", .needs = &.{.extent}, .check = unknownRolesPlaced, .key = .table, .pins = &.{
         .{ .key = "number_record", .count = 935255 },
         .{ .key = "save_record", .count = 820066 },
         .{ .key = "history", .count = 284116 },
@@ -379,9 +379,9 @@ pub const laws = [_]law.Law{
     .{ .name = "stored_selected_meanings_hold", .statement = "every stored field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{.section}, .reads = &all_tables, .check = storedMeaningsHold },
     .{ .name = "derived_selected_meanings_hold", .statement = "every derived field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{ .object, .node }, .reads = &all_tables, .check = derivedMeaningsHold },
     .{ .name = "coverage_per_section", .statement = "coverage has one row per section, in order, and no section has more undecoded bytes than bytes", .needs = &.{ .coverage, .section }, .check = coveragePerSection },
-    .{ .name = "sorted_fields_sorted", .statement = "the rows of every table are in non-decreasing order of every field the description marks LW_FIELD_SORTED", .needs = &.{}, .reads_layer = .derived, .check = sortedFieldsSorted },
-    .{ .name = "undecoded_placed", .statement = "the undecoded bytes of the sections that hold no file are the bytes the field extents of undecoded fields and of the payloads of the byte records no attribute reads place, a defaultData payload (0x25a) being read only where a control's default value of a kind other than LW_CONSTANT_UNDECODED was read from it", .needs = &.{ .coverage, .section, .record, .extent, .attribute, .constant, .object }, .check = undecodedPlaced },
-    .{ .name = "undecoded_accounted", .statement = "the undecoded bytes of the sections that hold no file sum to the lengths of every undecoded field of every stored row and the payloads of the byte records no attribute reads, a defaultData payload (0x25a) being read only where a control's default value of a kind other than LW_CONSTANT_UNDECODED was read from it", .needs = &.{ .coverage, .section, .heap, .record, .attribute, .constant, .object }, .reads_layer = .stored, .check = undecodedAccounted },
+    .{ .name = "sorted_fields_sorted", .statement = "the rows of every table are in non-decreasing order of every field the description marks LW_FIELD_FLAG_SORTED", .needs = &.{}, .reads_layer = .derived, .check = sortedFieldsSorted },
+    .{ .name = "undecoded_placed", .statement = "the undecoded bytes of the sections that hold no file are the bytes the field extents of undecoded fields and of the payloads of the byte records no attribute reads place, a defaultData payload (0x25a) being read only where a control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED was read from it", .needs = &.{ .coverage, .section, .record, .extent, .attribute, .constant, .object }, .check = undecodedPlaced },
+    .{ .name = "undecoded_accounted", .statement = "the undecoded bytes of the sections that hold no file sum to the lengths of every undecoded field of every stored row and the payloads of the byte records no attribute reads, a defaultData payload (0x25a) being read only where a control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED was read from it", .needs = &.{ .coverage, .section, .heap, .record, .attribute, .constant, .object }, .reads_layer = .stored, .check = undecodedAccounted },
     .{ .name = "undecoded_by_tag", .statement = "the number of undecoded bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = undecodedByTag, .key = .fourcc, .pins = &.{
         .{ .key = "BDHP", .count = 2087604 },
         .{ .key = "BDHb", .count = 284665 },

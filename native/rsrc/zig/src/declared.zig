@@ -23,7 +23,7 @@ pub const PictureForm = enum(u32) { png, mng, _ };
 pub const TagStoreForm = enum(u32) { vi, diagram, _ };
 pub const Framing = enum(u32) { bare, length, self_length, _ };
 pub const CodeForm = enum(u32) { image, regions, lists, _ };
-pub const SaveTail = enum(u32) { none, words, guid, guid_byte, guid_words, digest, other, _ };
+pub const SaveTailForm = enum(u32) { none, words, guid, guid_byte, guid_words, digest, other, _ };
 
 const word = 4;
 const half = 2;
@@ -68,7 +68,7 @@ const save_tail = struct {
     const digest = guid_words + digest_len;
 };
 
-fn saveTailLayout(comptime f: SaveTail) Layout {
+fn saveTailLayout(comptime f: SaveTailForm) Layout {
     const words: []const Field = &.{ int(.be32, "unknown112"), int(.be32, "unknown116") };
     const guid = words ++ &[_]Field{bytes("unknown120", digest_len)};
     return switch (f) {
@@ -540,7 +540,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
 fn saveRecordDecode(b: *Builder, r: *R, section: u32) Error!Head {
     var s = blank(.save_record, section, 0);
     try read(layouts.save_record, r, b, &s);
-    const form: SaveTail = if (r.left() == 0) .none else if (s.digest96.len == 0) .other else switch (r.left()) {
+    const form: SaveTailForm = if (r.left() == 0) .none else if (s.digest96.len == 0) .other else switch (r.left()) {
         save_tail.words => .words,
         save_tail.guid => .guid,
         save_tail.guid_byte => .guid_byte,
@@ -1290,7 +1290,7 @@ fn encodeRow(w: W, comptime t: Table, row: rows.Row(t), at: u32) error{ OutOfMem
         .code => try codeEncode(w, row, at),
         .save_record => {
             try w.write(t, layouts.save_record, row, at);
-            switch (@as(SaveTail, @fromBackingInt(row.tail_form))) {
+            switch (@as(SaveTailForm, @fromBackingInt(row.tail_form))) {
                 _ => return error.Invalid,
                 inline else => |f| try w.write(t, comptime saveTailLayout(f), row, at),
             }

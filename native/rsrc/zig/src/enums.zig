@@ -13,8 +13,6 @@ const SchemaValue = extern struct { type: [*:0]const u8, name: [*:0]const u8, do
 extern const lw_schema_enum_values: SchemaValue;
 extern const lw_schema_enum_value_count: u32;
 
-const header_prefix = "LW_";
-
 fn declared(comptime E: type, comptime prefix: []const u8) void {
     @setEvalBranchQuota(100_000);
     for (@typeInfo(E).@"enum".field_names) |name| {
@@ -28,7 +26,7 @@ fn declared(comptime E: type, comptime prefix: []const u8) void {
 
 comptime {
     declared(rules.Rule, "LW_RULE_");
-    declared(rules.FaultReason, "LW_FAULT_");
+    declared(rules.FaultReason, "LW_FAULT_REASON_");
     declared(links.Slot, "LW_LINK_SLOT_");
     declared(dataspace.Flag, "LW_TYPE_MAP_FLAG_");
 }
@@ -51,7 +49,7 @@ fn build() error{OutOfMemory}!Built {
         const t = std.mem.span(v.type);
         if (!std.mem.eql(u8, t, last_type)) extra += t.len;
         last_type = t;
-        extra += std.mem.span(v.name).len - header_prefix.len + std.mem.span(v.doc).len;
+        extra += std.mem.span(v.name).len + std.mem.span(v.doc).len;
     }
     const gpa = std.heap.c_allocator;
     const bytes = try gpa.alloc(u8, pool.len + extra);
@@ -69,10 +67,10 @@ fn build() error{OutOfMemory}!Built {
             at += @intCast(t.len);
         }
         last_type = t;
-        const upper = std.mem.span(v.name)[header_prefix.len..];
-        _ = std.ascii.lowerString(bytes[at..][0..upper.len], upper);
-        const name: Span = .{ .at = at, .len = @intCast(upper.len) };
-        at += @intCast(upper.len);
+        const member = std.mem.span(v.name);
+        @memcpy(bytes[at..][0..member.len], member);
+        const name: Span = .{ .at = at, .len = @intCast(member.len) };
+        at += @intCast(member.len);
         const doc_text = std.mem.span(v.doc);
         @memcpy(bytes[at..][0..doc_text.len], doc_text);
         const doc: Span = .{ .at = at, .len = @intCast(doc_text.len) };

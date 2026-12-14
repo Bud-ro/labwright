@@ -393,7 +393,7 @@ fn cHeapValuesCounted(ctx: *Ctx) void {
         var wanted: u64 = 0;
         for (h.records.of(records)) |r| {
             if (r.form.bare_oid) wanted += 1;
-            const blank = r.shape == .number and r.extent == 0 and !r.form.flag_set;
+            const blank = r.shape == .number and r.extent == 0 and !r.form.one;
             if (blank and std.mem.indexOfScalar(u16, &four_value_ids, r.id) != null) wanted += 4;
         }
         if (wanted != h.values.count) ctx.fail(.c_heap, i, "{d} values where its records call for {d}", .{ h.values.count, wanted });
@@ -431,7 +431,7 @@ fn olderFormsFaulted(ctx: *Ctx) void {
     for (sections, 0..) |s, i| {
         const older = std.mem.indexOfScalar(u32, &older_forms, s.tag) != null;
         var n: u32 = 0;
-        for (faults) |f| n += @intFromBool(@intFromEnum(f.section) == i and f.reason == .older_form_not_derived);
+        for (faults) |f| n += @intFromBool(@backingInt(f.section) == i and f.reason == .older_form_not_derived);
         if (n != @intFromBool(older)) ctx.fail(.section, i, "{d} faults of reason older_form_not_derived", .{n});
         const t = law.fourccText(s.tag);
         heaps += @intFromBool(std.mem.eql(u8, t[0..3], "BDH") or std.mem.eql(u8, t[0..3], "FPH"));
@@ -454,10 +454,10 @@ pub const laws = [_]law.Law{
     .{ .name = "c_heap_values_counted", .statement = "a c heap holds one value per object or reference whose tag 0xfd stands alone and four per number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164", .needs = &.{ .c_heap, .record }, .check = cHeapValuesCounted },
     .{ .name = "heaps_framed_to_end", .statement = "every heap is framed into records to its last byte", .needs = &.{.heap}, .check = heapsFramedToEnd },
     .{ .name = "uncataloged_record_ids", .statement = "the number of distinct ids the catalog lacks, by id space, equals the pinned table", .needs = &.{ .record, .heap, .attribute }, .check = uncatalogedRecordIds, .finish = uncatalogedRecordIdsFinish, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
-        .{ .key = "ids_attribute", .count = 176 },
-        .{ .key = "ids_opcode", .count = 13 },
-        .{ .key = "ids_reference", .count = 37 },
-        .{ .key = "ids_list", .count = 96 },
+        .{ .key = "attribute", .count = 176 },
+        .{ .key = "opcode", .count = 13 },
+        .{ .key = "reference", .count = 37 },
+        .{ .key = "list", .count = 96 },
     } },
     .{ .name = "signal_kinds_u16", .statement = "the lastSignalKind of every wire fits 16 bits", .needs = &.{ .object, .record, .attribute }, .check = signalKindsU16 },
     .{ .name = "signal_kind_bits_clear", .statement = "the lastSignalKind of every wire has bits 12 and 13 clear", .needs = &.{ .object, .record, .attribute }, .check = signalKindBitsClear },

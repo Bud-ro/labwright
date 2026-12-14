@@ -660,8 +660,8 @@ test "the enumerations are read with no document, and every field's enumeration 
     var record_object = false;
     var header_copy = false;
     for (values) |v| {
-        if (std.mem.eql(u8, abi.catalogText(v.type), "lw_record_shape") and std.mem.eql(u8, abi.catalogText(v.name), "record_object")) record_object = true;
-        if (std.mem.eql(u8, abi.catalogText(v.type), "lw_rule") and std.mem.eql(u8, abi.catalogText(v.name), "rule_header_copy")) header_copy = true;
+        if (std.mem.eql(u8, abi.catalogText(v.type), "lw_record_shape") and std.mem.eql(u8, abi.catalogText(v.name), "object")) record_object = true;
+        if (std.mem.eql(u8, abi.catalogText(v.type), "lw_rule") and std.mem.eql(u8, abi.catalogText(v.name), "header_copy")) header_copy = true;
     }
     try testing.expect(record_object and header_copy);
     for (0..Table.count) |i| {
@@ -979,7 +979,7 @@ test "the public module reads tables of every layer, texts in UTF-8 and the head
     try testing.expectEqual(0, (try d.rows(.node)).len);
     try testing.expectEqual(1, @backingInt(api.types.NodeKind.primitive));
     try testing.expectEqual(@backingInt(rules.FaultReason.older_form_not_derived), @backingInt(api.Enum("lw_fault_reason").older_form_not_derived));
-    try testing.expectEqual(0x80000000, @as(u32, @bitCast(api.types.SaveStatus{ .broken_polymorphic_vi = true })));
+    try testing.expectEqual(0x80000000, @as(u32, @bitCast(api.types.ViStatusFlags{ .broken_polymorphic_vi = true })));
     const primitives = try api.catalog(.primitive);
     try testing.expectEqual(primitives[5].id, (try api.catalogFind(.primitive, .{ .id = primitives[5].id })).?.id);
     const objects = try d.rows(.object);

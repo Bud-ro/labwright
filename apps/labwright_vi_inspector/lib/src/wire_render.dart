@@ -154,7 +154,8 @@ WireStyle? _estimate(int code, int depth) {
   return null;
 }
 
-WireStyle? measuredWireStyle(SceneWire wire) => wire.known.has(LwWireKnown.type)
+WireStyle? measuredWireStyle(SceneWire wire) =>
+    wire.known.has(LwWireFlags.hasTypeCode)
     ? switch (LwTypeCode.of(wire.typeCode)) {
         final code? => _measured(wire.depth, code),
         null => null,
@@ -162,7 +163,7 @@ WireStyle? measuredWireStyle(SceneWire wire) => wire.known.has(LwWireKnown.type)
     : null;
 
 WireStyle wireStyle(SceneWire wire) {
-  final typed = wire.known.has(LwWireKnown.type);
+  final typed = wire.known.has(LwWireFlags.hasTypeCode);
   var style = measuredWireStyle(wire);
   if (style == null && typed) {
     final estimate = _estimate(wire.typeCode, wire.depth);
@@ -172,7 +173,7 @@ WireStyle wireStyle(SceneWire wire) {
       style = estimate;
     }
   }
-  final dims = typed && wire.known.has(LwWireKnown.dimensions)
+  final dims = typed && wire.known.has(LwWireFlags.hasDimensions)
       ? wire.dimensions
       : 0;
   return style ??
@@ -237,7 +238,7 @@ Color sceneTypeColor(SceneType type) {
 }
 
 Color? _signalColor(SceneWire wire) {
-  if (!wire.known.has(LwWireKnown.type)) return null;
+  if (!wire.known.has(LwWireFlags.hasTypeCode)) return null;
   final code = wire.typeCode;
   if (typeFamily(code) == LwTypeFamily.refnum) return kWireRefnum;
   if (typeFamily(code) == LwTypeFamily.function) return _functionColor;
