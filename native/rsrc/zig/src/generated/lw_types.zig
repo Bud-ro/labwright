@@ -2975,7 +2975,7 @@ pub const Control = extern struct {
     display: ObjectRow,
     /// its type, or LW_NONE
     type: TypeRow,
-    /// its place on the connector pane, whose slot names this control, or LW_NONE
+    /// its slot on the connector pane, the one its conNum attribute (0x044) numbers; slot 0 when it has no conNum and is the panel's one such control; LW_NONE when its conNum is 255, numbers no slot or is shared with another control, and when it has no typeDesc attribute (0x13a)
     pane_terminal: PaneSlotRow,
     /// 1 for an indicator
     indicator: refs.Flag(u8),
@@ -3101,7 +3101,7 @@ pub const TypeMember = extern struct {
 pub const PaneSlot = extern struct {
     /// its type, or LW_NONE when the slot is unused
     type: TypeRow,
-    /// the control wired to it, or LW_NONE
+    /// the control whose pane_terminal names it, or LW_NONE
     control: ControlRow,
 
     pub const header_name = "lw_pane_slot";

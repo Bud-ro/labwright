@@ -9402,7 +9402,7 @@ final class LwControlRows extends LwRows {
   /// Its type, or LW_NONE. Rows of [LwTypeRows].
   int type(int i) => _u32[i * 14 + 2];
 
-  /// Its place on the connector pane, whose slot names this control, or LW_NONE. Rows of [LwPaneSlotRows].
+  /// Its slot on the connector pane, the one its conNum attribute (0x044) numbers; slot 0 when it has no conNum and is the panel's one such control; LW_NONE when its conNum is 255, numbers no slot or is shared with another control, and when it has no typeDesc attribute (0x13a). Rows of [LwPaneSlotRows].
   int paneTerminal(int i) => _u32[i * 14 + 3];
 
   /// 1 for an indicator.
@@ -9614,7 +9614,7 @@ final class LwPaneSlotRows extends LwRows {
   /// Its type, or LW_NONE when the slot is unused. Rows of [LwTypeRows].
   int type(int i) => _u32[i * 2];
 
-  /// The control wired to it, or LW_NONE. Rows of [LwControlRows].
+  /// The control whose pane_terminal names it, or LW_NONE. Rows of [LwControlRows].
   int control(int i) => _u32[i * 2 + 1];
 }
 

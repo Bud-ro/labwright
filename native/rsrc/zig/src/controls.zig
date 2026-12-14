@@ -11,17 +11,11 @@ const none = rows.none;
 
 const tags = struct {
     const conp = rows.fourcc("CONP");
-    const cpmp = rows.fourcc("CPMp");
-    const fptd = rows.fourcc("FPTD");
     const vctp = rows.fourcc("VCTP");
     const library = rows.fourcc("LVAR");
 };
 
 const ddo_ref = 0x053;
-const unwired = 0xffff;
-const data_log = 0x0001;
-const record_members = 2;
-const items_member = 1;
 const bubble_depth = 12;
 const printable_first = 0x20;
 const printable_end = 0x7f;
@@ -76,7 +70,7 @@ fn topType(doc: *const doc_file.Doc, p: PoolView, position: u32) u32 {
     return p.at(doc.get(.word)[p.top_first + position].value);
 }
 
-const Resolved = struct { type: u32, pool: PoolView, inline_pool: bool };
+const Resolved = struct { type: u32, pool: PoolView };
 
 fn typeRef(doc: *const doc_file.Doc, tag: u32) ?Resolved {
     const s = firstSection(doc, tag) orelse return null;
@@ -87,13 +81,13 @@ fn typeRef(doc: *const doc_file.Doc, tag: u32) ?Resolved {
             const p = viPool(doc) orelse return null;
             if (t.index == 0) return null;
             const row = topType(doc, p, t.index - 1);
-            return if (row == none) null else .{ .type = row, .pool = p, .inline_pool = false };
+            return if (row == none) null else .{ .type = row, .pool = p };
         },
         .pool => {
             if (t.pool == none) return null;
             const p = PoolView.of(doc.get(.type_pool)[t.pool]);
             const row = topType(doc, p, 0);
-            return if (row == none) null else .{ .type = row, .pool = p, .inline_pool = true };
+            return if (row == none) null else .{ .type = row, .pool = p };
         },
         else => return null,
     }
@@ -121,52 +115,9 @@ pub fn paneSlots(doc: *const doc_file.Doc, controls: []const rows.Control) error
     return out;
 }
 
-fn panelItems(doc: *const doc_file.Doc) ?struct { members: []const rows.Word, pool: PoolView, inline_pool: bool } {
-    const ref = typeRef(doc, tags.fptd) orelse return null;
-    const all = doc.get(.type);
-    const words = doc.get(.word);
-    const refnum = all[ref.type];
-    if (refnum.shape != @backingInt(types.Shape.refnum) or refnum.a != data_log or refnum.words_count != 1) return null;
-    const record_row = ref.pool.at(words[refnum.words_first].value);
-    if (record_row == none) return null;
-    const record = all[record_row];
-    if (record.shape != @backingInt(types.Shape.cluster) or record.words_count != record_members) return null;
-    const items_row = ref.pool.at(words[record.words_first + items_member].value);
-    if (items_row == none) return null;
-    const items = all[items_row];
-    if (items.shape != @backingInt(types.Shape.cluster)) return null;
-    return .{ .members = words[items.words_first..][0..items.words_count], .pool = ref.pool, .inline_pool = ref.inline_pool };
-}
-
-fn typeName(c: *const Ctx, type_row: u32) ?[]const u8 {
-    if (type_row == none) return null;
-    const all = c.doc.get(.type);
-    var t = all[type_row];
-    if (t.has_label == 0 and t.shape == @backingInt(types.Shape.typedef) and t.b < all.len) t = all[t.b];
-    if (t.has_label == 0) return null;
-    const text = std.mem.trim(u8, c.pool[t.label.at..][0..t.label.len], &std.ascii.whitespace);
-    return if (text.len == 0) null else text;
-}
-
-fn paneTerminals(c: *const Ctx, controls: []const u32, out: []u32) error{OutOfMemory}!void {
-    const doc = c.doc;
-    const pane = paneType(doc) orelse return;
-    const count = doc.get(.type)[pane.type].words_count;
-    if (firstSection(doc, tags.cpmp)) |s| {
-        if (s.body_table != Table.number_block.id()) return;
-        const map = doc.get(.number_block)[s.body];
-        const words = doc.get(.word)[map.words_first..][0..map.words_count];
-        const items = try dataItems(c, controls);
-        defer gpa.free(items);
-        for (0..count) |i| {
-            if (i >= words.len or words[i].value == unwired) continue;
-            const w = words[i].value;
-            if (w >= items.len or items[w] == none) continue;
-            const k = items[w];
-            if (out[k] == none) out[k] = @intCast(i);
-        }
-        return;
-    }
+fn paneTerminals(c: *const Ctx, controls: []const u32, out: []u32) void {
+    const pane = paneType(c.doc) orelse return;
+    const count = c.doc.get(.type)[pane.type].words_count;
     var unnumbered: u32 = 0;
     var unnumbered_at: u32 = none;
     for (controls, 0..) |r, k| {
@@ -190,65 +141,6 @@ fn paneTerminals(c: *const Ctx, controls: []const u32, out: []u32) error{OutOfMe
             if (out[unnumbered_at] == none) out[unnumbered_at] = 0;
         }
     }
-}
-
-fn dataItems(c: *const Ctx, controls: []const u32) error{OutOfMemory}![]u32 {
-    const n = controls.len;
-    const reversed = try gpa.alloc(u32, n);
-    defer gpa.free(reversed);
-    for (0..n) |k| reversed[k] = @intCast(n - 1 - k);
-    const items = panelItems(c.doc) orelse {
-        const out = try gpa.alloc(u32, n);
-        @memcpy(out, reversed);
-        return out;
-    };
-    const bound = try gpa.alloc(bool, n);
-    defer gpa.free(bound);
-    @memset(bound, false);
-    const out = try gpa.alloc(u32, items.members.len);
-    const all = c.doc.get(.type);
-    for (items.members, 0..) |m, i| {
-        out[i] = none;
-        const member_row = items.pool.at(m.value);
-        if (member_row == none) continue;
-        const member = all[member_row];
-        const named = if (member.has_label == 0 and member.shape == @backingInt(types.Shape.typedef) and member.b < all.len) all[member.b] else member;
-        const member_label: ?[]const u8 = if (named.has_label != 0) c.pool[named.label.at..][0..named.label.len] else null;
-        const Match = struct {
-            fn sameType(cc: *const Ctx, r: u32, row: u32, inline_pool: bool) bool {
-                return inline_pool or cc.objects[r].type == row;
-            }
-            fn sameName(cc: *const Ctx, r: u32, label: ?[]const u8) bool {
-                const l = label orelse return false;
-                const name = typeName(cc, cc.objects[r].type) orelse return false;
-                return std.mem.eql(u8, name, l);
-            }
-        };
-        var hit: u32 = none;
-        const positional: u32 = if (i < n and !bound[reversed[i]]) reversed[i] else none;
-        if (positional != none and Match.sameType(c, controls[positional], member_row, items.inline_pool) and Match.sameName(c, controls[positional], member_label)) {
-            hit = positional;
-        } else {
-            for (reversed) |k| {
-                if (!bound[k] and Match.sameType(c, controls[k], member_row, items.inline_pool) and Match.sameName(c, controls[k], member_label)) {
-                    hit = k;
-                    break;
-                }
-            }
-            if (hit == none and positional != none and Match.sameType(c, controls[positional], member_row, items.inline_pool)) hit = positional;
-            if (hit == none) {
-                for (reversed) |k| {
-                    if (!bound[k] and Match.sameName(c, controls[k], member_label)) {
-                        hit = k;
-                        break;
-                    }
-                }
-            }
-        }
-        if (hit != none) bound[hit] = true;
-        out[i] = hit;
-    }
-    return out;
 }
 
 pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
@@ -303,7 +195,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     const panes = try gpa.alloc(u32, typed.items.len);
     defer gpa.free(panes);
     @memset(panes, none);
-    try paneTerminals(c, typed.items, panes);
+    paneTerminals(c, typed.items, panes);
     for (panes, typed_rows.items) |p, row| list.items[row].pane_terminal = p;
     const texts = try items.toOwnedSlice(gpa);
     errdefer gpa.free(texts);

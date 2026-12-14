@@ -2230,7 +2230,10 @@ typedef struct lw_control {
   lw_object_row display;    /* the object that draws it, or LW_NONE. Its description and tip strip
                                (LW_OBJECT_TEXT_HELP, LW_OBJECT_TEXT_TIP) are rows of this object, never of `object` */
   lw_type_row type;         /* its type, or LW_NONE */
-  lw_pane_slot_row pane_terminal; /* its place on the connector pane, whose slot names this control, or LW_NONE */
+  lw_pane_slot_row pane_terminal; /* its slot on the connector pane, the one its conNum attribute (0x044)
+                               numbers; slot 0 when it has no conNum and is the panel's one such control; LW_NONE
+                               when its conNum is 255, numbers no slot or is shared with another control, and when
+                               it has no typeDesc attribute (0x13a) */
   uint8_t indicator;
   lw_range range;           /* which of minimum and maximum it has */
   uint16_t reserved;
@@ -2311,7 +2314,7 @@ typedef struct lw_type_member {
 /* One terminal of the connector pane, in pane order. A library (kind LVAR) has none. */
 typedef struct lw_pane_slot {
   lw_type_row type;         /* LW_NONE when the slot is unused */
-  lw_control_row control;   /* the control wired to it, or LW_NONE */
+  lw_control_row control;   /* the control whose pane_terminal names it, or LW_NONE */
 } lw_pane_slot;
 
 /* Which data an in-place element border node works on. */

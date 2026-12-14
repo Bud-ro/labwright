@@ -424,7 +424,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_control, object, SORTED, "its data container") \
   P(lw_control, display, 0, "the object that draws it, or LW_NONE; its description and tip strip are object texts of it, never of `object`") \
   P(lw_control, type, 0, "its type, or LW_NONE") \
-  P(lw_control, pane_terminal, 0, "its place on the connector pane, whose slot names this control, or LW_NONE") \
+  P(lw_control, pane_terminal, 0, "its slot on the connector pane, the one its conNum attribute (0x044) numbers; slot 0 when it has no conNum and is the panel's one such control; LW_NONE when its conNum is 255, numbers no slot or is shared with another control, and when it has no typeDesc attribute (0x13a)") \
   F(lw_control, indicator, LW_BOOL, 0, LW_NO_TABLE, "1 for an indicator") \
   E(lw_control, range, LW_U8, 0, LW_NO_TABLE, "lw_range: which of minimum and maximum it has") \
   F(lw_control, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
@@ -473,7 +473,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define pane_slot_FIELDS(F, N, R, E, P, X) \
   P(lw_pane_slot, type, 0, "its type, or LW_NONE when the slot is unused") \
-  P(lw_pane_slot, control, 0, "the control wired to it, or LW_NONE")
+  P(lw_pane_slot, control, 0, "the control whose pane_terminal names it, or LW_NONE")
 
 #define summary_FIELDS(F, N, R, E, P, X) \
   F(lw_summary, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the file's name as it records it, platform code page; empty for a library (LVAR)") \
