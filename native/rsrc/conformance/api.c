@@ -217,15 +217,15 @@ static void every_record_form(void) {
   EXPECT(n == sizeof shapes);
   for (uint32_t i = 0; i < n && i < sizeof shapes; i++) EXPECT(r[i].shape == shapes[i]);
   EXPECT(r[0].end == n && r[0].value == 5 && r[0].extent == 0x123);
-  EXPECT((r[6].form & LW_RECORD_FLAG_ONE) && r[6].value == 1);
-  EXPECT(r[8].form & LW_RECORD_FLAG_OPCODE);
-  EXPECT(r[9].form & LW_RECORD_FLAG_LONG_LENGTH);
-  EXPECT(!(r[10].form & LW_RECORD_FLAG_LONG_LENGTH) && r[10].extent == 255);
-  EXPECT((r[11].form & LW_RECORD_FLAG_LONG_LENGTH) && r[11].extent == 256);
-  EXPECT(r[13].form & LW_RECORD_FLAG_WIDE_OID);
-  EXPECT(!(r[14].form & LW_RECORD_FLAG_WIDE_OID) && r[14].value == 0x10000);
-  EXPECT(r[15].form & LW_RECORD_FLAG_SHORT_LIST);
-  EXPECT(r[18].value == 0x00 && r[20].value == 0x1d && (r[21].form & LW_RECORD_FLAG_WIDE_OID));
+  EXPECT((r[6].flags & LW_RECORD_FLAG_ONE) && r[6].value == 1);
+  EXPECT(r[8].flags & LW_RECORD_FLAG_OPCODE);
+  EXPECT(r[9].flags & LW_RECORD_FLAG_LONG_LENGTH);
+  EXPECT(!(r[10].flags & LW_RECORD_FLAG_LONG_LENGTH) && r[10].extent == 255);
+  EXPECT((r[11].flags & LW_RECORD_FLAG_LONG_LENGTH) && r[11].extent == 256);
+  EXPECT(r[13].flags & LW_RECORD_FLAG_WIDE_OID);
+  EXPECT(!(r[14].flags & LW_RECORD_FLAG_WIDE_OID) && r[14].value == 0x10000);
+  EXPECT(r[15].flags & LW_RECORD_FLAG_SHORT_LIST);
+  EXPECT(r[18].value == 0x00 && r[20].value == 0x1d && (r[21].flags & LW_RECORD_FLAG_WIDE_OID));
   EXPECT(ni == 5 && items[4].kind == LW_ITEM_KIND_WIDE_OID && items[4].value == 0x20000);
   EXPECT(lw_find(d, LW_T_SECTION, (uint64_t)0x53545247u << 32 | 3) == 1);
   EXPECT(lw_find(d, LW_T_SECTION, 0) == LW_NONE);
@@ -319,8 +319,8 @@ static void framing_stops(void) {
   const lw_item *items = lw_rows(d, LW_T_ITEM, &ni);
   lw_rows(d, LW_T_FAULT, &nf);
   EXPECT(n == 2 && nf == 0 && ni == 2);
-  EXPECT(r[0].shape == LW_RECORD_SHAPE_OBJECT && (r[0].form & LW_RECORD_FLAG_UNCLOSED) && r[0].end == 2);
-  EXPECT(r[1].shape == LW_RECORD_SHAPE_LIST && !(r[1].form & LW_RECORD_FLAG_UNCLOSED) && r[1].end == 2);
+  EXPECT(r[0].shape == LW_RECORD_SHAPE_OBJECT && (r[0].flags & LW_RECORD_FLAG_UNCLOSED) && r[0].end == 2);
+  EXPECT(r[1].shape == LW_RECORD_SHAPE_LIST && !(r[1].flags & LW_RECORD_FLAG_UNCLOSED) && r[1].end == 2);
   EXPECT(items[0].kind == LW_ITEM_KIND_NUMBER && items[0].value == 0x1f4);
   EXPECT(items[1].kind == LW_ITEM_KIND_NUMBER_FA && items[1].value == 3);
   lw_release(d);
@@ -337,7 +337,7 @@ static void framing_stops(void) {
   r = records(d, &n);
   const lw_fault *f = lw_rows(d, LW_T_FAULT, &nf);
   const lw_heap *h = lw_rows(d, LW_T_HEAP, &ni);
-  EXPECT(n == 1 && (r[0].form & LW_RECORD_FLAG_UNCLOSED) && r[0].end == 1 && h[0].tail.len == 11);
+  EXPECT(n == 1 && (r[0].flags & LW_RECORD_FLAG_UNCLOSED) && r[0].end == 1 && h[0].rest.len == 11);
   EXPECT(nf == 1 && f[0].reason == LW_FAULT_REASON_HEAP_ITEM_TAG && f[0].at == 4 + 9);
   lw_release(d);
   free(img.p);
@@ -373,11 +373,11 @@ static void c_heap(void) {
   const lw_c_heap *h = lw_rows(d, LW_T_C_HEAP, &nh);
   const lw_fault *f = lw_rows(d, LW_T_FAULT, &nf);
   EXPECT(nh == 1 && nf == 1 && f[0].section == 0 && f[0].reason == LW_FAULT_REASON_OLDER_FORM_NOT_DERIVED);
-  EXPECT(h[0].tail.len == 0 && h[0].values_count == C_VALUES);
+  EXPECT(h[0].rest.len == 0 && h[0].values_count == C_VALUES);
   EXPECT(h[0].records_first == 0 && h[0].records_count == sizeof shapes && n == sizeof shapes);
   for (uint32_t i = 0; i < n && i < sizeof shapes; i++) EXPECT(r[i].shape == shapes[i]);
-  EXPECT(r[0].form == LW_RECORD_FLAG_BARE_OID && r[0].extent == 5 && r[0].end == 5);
-  EXPECT(r[2].form == LW_RECORD_FLAG_BARE_OID && r[3].form == LW_RECORD_FLAG_VOID_OID && r[4].form == LW_RECORD_FLAG_VOID_OID);
+  EXPECT(r[0].flags == LW_RECORD_FLAG_BARE_OID && r[0].extent == 5 && r[0].end == 5);
+  EXPECT(r[2].flags == LW_RECORD_FLAG_BARE_OID && r[3].flags == LW_RECORD_FLAG_VOID_OID && r[4].flags == LW_RECORD_FLAG_VOID_OID);
   lw_edit *e;
   lw_c_heap fewer = h[0];
   fewer.values_count--;
@@ -495,7 +495,7 @@ static void edits(void) {
   if (list < n) {
     lw_record held = recs[list];
     recs[list].extent = 0;
-    recs[list].form = held.form & ~LW_RECORD_FLAG_SHORT_LIST;
+    recs[list].flags = held.flags & ~LW_RECORD_FLAG_SHORT_LIST;
     EXPECT(lw_edit_begin(base, &e) == LW_STATUS_OK);
     EXPECT(lw_edit_table(e, LW_T_RECORD, recs, n) == LW_STATUS_OK);
     EXPECT(lw_edit_commit(e, &edited, &refusal) == LW_STATUS_INVALID_EDIT);
@@ -554,7 +554,7 @@ static void expect_refused(const lw_doc *base, const lw_record *recs, uint32_t n
   expect(st == LW_STATUS_INVALID_EDIT, "edit refused", line);
   expect(refusal.rule == LW_RULE_RECORD_FORM && refusal.table == LW_T_RECORD, "refused by record_form", line);
   expect(refusal.row == row, "refused at the row", line);
-  expect(refusal.field == field, "refused at the field", line);
+  expect(refusal.field_index == field, "refused at the field", line);
 }
 
 #define EXPECT_REFUSED(row, field) expect_refused(base, recs, n, items, ni, (row), (field), __LINE__)
@@ -577,7 +577,7 @@ static void misread_edits(void) {
   memcpy(items, base_item_rows, base_items * sizeof *items);
   items[base_items] = (lw_item){1, LW_ITEM_KIND_NUMBER};
   items[base_items + 1] = (lw_item){5, LW_ITEM_KIND_OID};
-  EXPECT(recs[LONG_LIST_ROW].shape == LW_RECORD_SHAPE_LIST && !(recs[LONG_LIST_ROW].form & LW_RECORD_FLAG_SHORT_LIST));
+  EXPECT(recs[LONG_LIST_ROW].shape == LW_RECORD_SHAPE_LIST && !(recs[LONG_LIST_ROW].flags & LW_RECORD_FLAG_SHORT_LIST));
 
   lw_record kept = recs[LONG_LIST_ROW];
   recs[LONG_LIST_ROW].extent = 0;
@@ -626,12 +626,12 @@ static void misread_edits(void) {
   img = build((image){s, 1, NULL, {0, 0, 32}, NULL, 0, 0, 0});
   base = round_trip(img);
   const lw_heap *h = lw_rows(base, LW_T_HEAP, &n);
-  EXPECT(n == 1 && h[0].tail.len == sizeof marker_tail - 6);
+  EXPECT(n == 1 && h[0].rest.len == sizeof marker_tail - 6);
   base_recs = records(base, &n);
-  EXPECT(n == 1 && (base_recs[0].form & LW_RECORD_FLAG_UNCLOSED));
+  EXPECT(n == 1 && (base_recs[0].flags & LW_RECORD_FLAG_UNCLOSED));
   lw_record tail_recs[2] = {base_recs[0], {0}};
   tail_recs[0].end = 2;
-  tail_recs[1] = (lw_record){.end = 2, .id = 0, .shape = LW_RECORD_SHAPE_TOKEN, .form = 0, .value = 0, .extent = 0};
+  tail_recs[1] = (lw_record){.end = 2, .id = 0, .shape = LW_RECORD_SHAPE_TOKEN, .flags = 0, .value = 0, .extent = 0};
   lw_heap tail_heap = h[0];
   tail_heap.records_count = 2;
   for (int leads_pair = 1; leads_pair >= 0; leads_pair--) {
@@ -645,7 +645,7 @@ static void misread_edits(void) {
     lw_status st = lw_edit_commit(e, &edited, &refusal);
     if (st == LW_STATUS_OK) lw_release(edited);
     EXPECT(st == (leads_pair ? LW_STATUS_INVALID_EDIT : LW_STATUS_OK));
-    if (leads_pair) EXPECT(refusal.rule == LW_RULE_RECORD_FORM && refusal.row == 1 && refusal.field == FIELD_ID);
+    if (leads_pair) EXPECT(refusal.rule == LW_RULE_RECORD_FORM && refusal.row == 1 && refusal.field_index == FIELD_ID);
   }
   lw_release(base);
   free(img.p);
@@ -672,7 +672,7 @@ static void catalog(void) {
   const lw_class *classes = lw_rows(NULL, LW_T_CLASS, &n);
   EXPECT(n > 1 && lw_find(NULL, LW_T_CLASS, (uint64_t)classes[1].heap << 16 | classes[1].code) == 1);
   const lw_attribute *attributes = lw_rows(NULL, LW_T_ATTRIBUTE, &n);
-  EXPECT(n > 1 && lw_find(NULL, LW_T_ATTRIBUTE, (uint64_t)attributes[1].space << 16 | attributes[1].id) == 1);
+  EXPECT(n > 1 && lw_find(NULL, LW_T_ATTRIBUTE, (uint64_t)attributes[1].id_space << 16 | attributes[1].id) == 1);
   const lw_enum_value *values = lw_rows(NULL, LW_T_ENUM, &n);
   EXPECT(n > 0 && (uint64_t)values[n - 1].doc.at + values[n - 1].doc.len <= pool_len);
   int sentinels = 0;
@@ -800,22 +800,22 @@ static void declared_sections(void) {
   uint32_t ne = 0;
   const lw_extent *ex = lw_rows(d, LW_T_EXTENT, &ne);
   int marked = 0;
-  for (uint32_t i = 0; i < ne; i++) marked += ex[i].table == LW_T_TEXT && ex[i].field == LW_NO_FIELD;
+  for (uint32_t i = 0; i < ne; i++) marked += ex[i].table == LW_T_TEXT && ex[i].field_index == LW_NO_FIELD;
   EXPECT(marked == 2);
   static const char *const header_fields[] = {"format", "kind", "creator"};
   static const uint32_t header_lens[] = {2, 4, 4};
   for (uint32_t k = 0; k < 3; k++)
-    EXPECT(k + 1 < ne && ex[k + 1].table == LW_T_FILE && ex[k + 1].field == field_of(LW_T_FILE, header_fields[k]) &&
+    EXPECT(k + 1 < ne && ex[k + 1].table == LW_T_FILE && ex[k + 1].field_index == field_of(LW_T_FILE, header_fields[k]) &&
            ex[k + 1].len == header_lens[k]);
   static const char *const version_fields[] = {"version", "region", "version_text"};
   static const uint32_t version_lens[] = {4, 2, 3};
   static const uint32_t version_skips[] = {0, 0, 1};
   uint32_t at = 0;
   while (at < ne && ex[at].table != LW_T_VERSION) at++;
-  EXPECT(at + 3 < ne && ex[at].field == LW_NO_FIELD && ex[at].len == sizeof vers);
+  EXPECT(at + 3 < ne && ex[at].field_index == LW_NO_FIELD && ex[at].len == sizeof vers);
   for (uint32_t k = 0, pos = at < ne ? ex[at].at : 0; at + 3 < ne && k < 3; pos += version_lens[k], k++) {
     pos += version_skips[k];
-    EXPECT(ex[at + 1 + k].table == LW_T_VERSION && ex[at + 1 + k].field == field_of(LW_T_VERSION, version_fields[k]) &&
+    EXPECT(ex[at + 1 + k].table == LW_T_VERSION && ex[at + 1 + k].field_index == field_of(LW_T_VERSION, version_fields[k]) &&
            ex[at + 1 + k].at == pos && ex[at + 1 + k].len == version_lens[k]);
   }
   for (uint32_t k = at + 4; k < ne; k++) EXPECT(ex[k].table != LW_T_VERSION);
@@ -825,14 +825,14 @@ static void declared_sections(void) {
   const size_t lens[] = {sizeof titl, sizeof strg, sizeof muid, sizeof libn, sizeof vers, sizeof icon};
   EXPECT(nc == 6);
   for (uint32_t k = 0; k < nc && k < 6; k++)
-    EXPECT(cov[k].section == k && cov[k].bytes == lens[k] && cov[k].undecoded == undecoded[k]);
+    EXPECT(cov[k].section == k && cov[k].inflated_len == lens[k] && cov[k].undecoded == undecoded[k]);
   uint32_t no = 1, nl = 1, ns = 0, nd = 0;
   lw_rows(d, LW_T_OBJECT, &no);
   lw_rows(d, LW_T_LABEL, &nl);
   const lw_summary *sum = lw_rows(d, LW_T_SUMMARY, &ns);
   const lw_text *dt = lw_rows(d, LW_T_DERIVED_TEXT, &nd);
   EXPECT(no == 0 && nl == 0 && ns == 1 && sum[0].diagram == LW_NONE && sum[0].panel == LW_NONE &&
-         sum[0].version == LW_NONE && sum[0].title.len == 3 && memcmp(pool + sum[0].title.at, "abc", 3) == 0);
+         sum[0].version_row == LW_NONE && sum[0].title.len == 3 && memcmp(pool + sum[0].title.at, "abc", 3) == 0);
   EXPECT(sum[0].libraries_first == 0 && sum[0].libraries_count == 2 && nd == 2 && dt[1].text.len == 2 &&
          memcmp(pool + dt[1].text.at, "yz", 2) == 0);
   EXPECT(sum[0].text_encoding == LW_TEXT_ENCODING_WINDOWS_1252 && sum[0].text_encoding_basis == LW_TEXT_ENCODING_BASIS_ASCII);
@@ -907,14 +907,14 @@ static void data_spaces(void) {
   size_t pool_len = 0;
   const uint8_t *pool = lw_pool(d, &pool_len);
   EXPECT(n == 1 && ds[0].section == 3 && ds[0].slots_count == 1 && ds[0].rest.len == 0 && ns == 1);
-  EXPECT(slots[0].entry == 0 && slots[0].before.len == 0 && slots[0].value.len == sizeof dfds &&
+  EXPECT(slots[0].entry == 0 && slots[0].rest.len == 0 && slots[0].value.len == sizeof dfds &&
          memcmp(pool + slots[0].value.at, dfds, sizeof dfds) == 0);
   uint32_t ne = 0;
   const lw_extent *ex = lw_rows(d, LW_T_EXTENT, &ne);
   int marked = 0;
   for (uint32_t i = 0; i < ne; i++)
     marked += ex[i].table == LW_T_DATA_SLOT && ex[i].row == 0 && ex[i].len == 4 &&
-              (ex[i].field == LW_NO_FIELD || ex[i].field == field_of(LW_T_DATA_SLOT, "value"));
+              (ex[i].field_index == LW_NO_FIELD || ex[i].field_index == field_of(LW_T_DATA_SLOT, "value"));
   EXPECT(marked == 2);
   lw_edit *e = NULL;
   lw_data_slot slot = slots[0];
@@ -1022,14 +1022,14 @@ static void bare_tag_store(void) {
     const lw_tag_entry *te = lw_rows(d, LW_T_TAG_ENTRY, &ne);
     lw_rows(d, LW_T_FAULT, &nf);
     EXPECT(s[0].body_table == LW_T_TAG_STORE && nf == 0);
-    EXPECT(n == 1 && ts[0].framing == LW_TAG_VALUE_FRAMING_BARE && ts[0].entries_count == 1 && ts[0].rest.len == 1 && ne == 1);
+    EXPECT(n == 1 && ts[0].value_framing == LW_TAG_VALUE_FRAMING_BARE && ts[0].entries_count == 1 && ts[0].rest.len == 1 && ne == 1);
     EXPECT(te[0].name.len == 2 && te[0].variant_count == 1 && te[0].value.len == 0);
     uint32_t nv = 0, np = 0;
     const lw_variant *v = lw_rows(d, LW_T_VARIANT, &nv);
     const lw_type_pool *p = lw_rows(d, LW_T_TYPE_POOL, &np);
     EXPECT(nv == 1 && te[0].variant_first == 0 && v[0].version == 0x08608000 && v[0].data.len == 4 && v[0].attributes_count == 0 &&
            v[0].pool_count == 1 && v[0].pool_first < np && p[v[0].pool_first].grammar == LW_TYPE_GRAMMAR_VARIANT &&
-           p[v[0].pool_first].types_count == 1 && p[v[0].pool_first].top_count == 1);
+           p[v[0].pool_first].types_count == 1 && p[v[0].pool_first].top_types_count == 1);
   }
   lw_release(d);
   free(img.p);

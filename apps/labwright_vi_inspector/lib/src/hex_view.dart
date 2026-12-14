@@ -156,7 +156,7 @@ class _BlockHexViewState extends State<BlockHexView> {
     ].join('\n');
     if (table == LwTable.records) {
       final shape = doc.records.shape(row);
-      final form = doc.records.form(row);
+      final form = doc.records.flags(row);
       final id = doc.records.id(row);
       final object = _objectOfRecord[row];
       final name = shape == LwRecordShape.object && object != null

@@ -418,7 +418,7 @@ pub const RefIter = struct {
         while (it.i < it.list.len) {
             const ref = it.c.references[it.list[it.i]];
             it.i += 1;
-            if (ref.kind == it.kind) return ref.target_oid;
+            if (ref.record_id == it.kind) return ref.target_oid;
         }
         return null;
     }
@@ -431,7 +431,7 @@ const tags = struct {
 };
 
 fn numberValue(rec: rows.Record) u32 {
-    const form: Form = @bitCast(rec.form);
+    const form: Form = @bitCast(rec.flags);
     return if (form.flag_set) 1 else rec.value;
 }
 
@@ -464,7 +464,7 @@ fn scanHeap(c: *Ctx, kind: HeapKind, first_record: u32, count: u32, next_object:
         }
         if (i == last) break;
         const rec = c.records[i];
-        const form: Form = @bitCast(rec.form);
+        const form: Form = @bitCast(rec.flags);
         var owner: u32 = none;
         var k = scopes.items.len;
         while (k > 0) {

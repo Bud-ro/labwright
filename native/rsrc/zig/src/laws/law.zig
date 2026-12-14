@@ -259,7 +259,7 @@ pub fn ownRecords(records: Rows(.record), object: types.Object) OwnRecords {
 }
 
 pub fn isAttribute(r: types.Record, id: u32) bool {
-    return r.id == id and (r.shape == .number or (r.shape == .bytes and !r.form.opcode));
+    return r.id == id and (r.shape == .number or (r.shape == .bytes and !r.flags.opcode));
 }
 
 pub fn quote(buffer: []u8, text: []const u8) []const u8 {
@@ -320,7 +320,7 @@ pub fn indexCatalog() void {
         if (@backingInt(k.heap) < heap_kinds) class_row[@backingInt(k.heap)][k.code] = @intCast(i);
     }
     for (catalog(.attribute), 0..) |a, i| {
-        if (@backingInt(a.space) < id_spaces) attribute_row[@backingInt(a.space)][a.id] = @intCast(i);
+        if (@backingInt(a.id_space) < id_spaces) attribute_row[@backingInt(a.id_space)][a.id] = @intCast(i);
     }
     named = .{
         .last_signal_kind = attributeNamed("lastSignalKind"),
@@ -341,20 +341,20 @@ pub fn attributeRow(space: types.IdSpace, id: u16) u16 {
 
 fn attributeNamed(name: []const u8) u32 {
     for (catalog(.attribute)) |a| {
-        if (a.space == .attribute and std.mem.eql(u8, catalogText(a.name), name)) return a.id;
+        if (a.id_space == .attribute and std.mem.eql(u8, catalogText(a.name), name)) return a.id;
     }
     return none;
 }
 
 fn opcodeNamed(name: []const u8) u32 {
     for (catalog(.attribute)) |a| {
-        if (a.space == .opcode and std.mem.eql(u8, catalogText(a.name), name)) return a.id;
+        if (a.id_space == .opcode and std.mem.eql(u8, catalogText(a.name), name)) return a.id;
     }
     return none;
 }
 
 pub fn isOpcode(r: types.Record, id: u32) bool {
-    return r.shape == .bytes and r.form.opcode and r.id & byte_mask == id;
+    return r.shape == .bytes and r.flags.opcode and r.id & byte_mask == id;
 }
 
 fn classKeyed(heap: u16, key: []const u8) u32 {
@@ -372,7 +372,7 @@ pub fn classOf(o: types.Object) ?types.Class {
 pub fn idSpace(r: types.Record) types.IdSpace {
     return switch (r.shape) {
         .number => .attribute,
-        .bytes => if (r.form.opcode) .opcode else .attribute,
+        .bytes => if (r.flags.opcode) .opcode else .attribute,
         .reference => .reference,
         .list => .list,
         .object, .token => .token,

@@ -74,7 +74,7 @@ fn coveragePerSection(ctx: *Ctx) void {
     if (v.len != s.len) ctx.fail(.coverage, law.none, "{d} rows for {d} sections", .{ v.len, s.len });
     for (v, 0..) |x, i| {
         if (!x.section.is(i)) ctx.fail(.coverage, i, "names section {d}", .{x.section});
-        if (x.undecoded > x.bytes) ctx.fail(.coverage, i, "{d} undecoded of {d} bytes", .{ x.undecoded, x.bytes });
+        if (x.undecoded > x.inflated_len) ctx.fail(.coverage, i, "{d} undecoded of {d} bytes", .{ x.undecoded, x.inflated_len });
     }
 }
 
@@ -92,7 +92,7 @@ fn readDefaults(ctx: *Ctx) std.ArrayList(u32) {
 }
 
 fn payloadRead(read: []const u32, r: law.types.Record) bool {
-    const space: law.types.IdSpace = if (r.form.opcode) .opcode else .attribute;
+    const space: law.types.IdSpace = if (r.flags.opcode) .opcode else .attribute;
     if (!readPayload(space, r.id)) return false;
     if (space != .attribute or r.id != default_data) return true;
     return std.mem.indexOfScalar(u32, read, r.value) != null;
@@ -100,7 +100,7 @@ fn payloadRead(read: []const u32, r: law.types.Record) bool {
 
 fn readPayload(space: law.types.IdSpace, id: u16) bool {
     for (law.catalog(.attribute)) |a| {
-        if (a.space == space and a.id == id) return a.value != .unknown and a.value != .number;
+        if (a.id_space == space and a.id == id) return a.value_kind != .unknown and a.value_kind != .number;
     }
     return false;
 }
@@ -142,10 +142,10 @@ fn undecodedPlaced(ctx: *Ctx) void {
     const value_field = law.internal.rows.fieldIndex(.record, "value");
     var placed: u64 = 0;
     for (ctx.rows(.extent)) |e| {
-        if (e.field == law.lw.no_field) continue;
-        if (law.lw.describe(e.table).fields[e.field].type == .undecoded) {
+        if (e.field_index == law.lw.no_field) continue;
+        if (law.lw.describe(e.table).fields[e.field_index].type == .undecoded) {
             placed += e.len;
-        } else if (e.table == .record and e.field == value_field) {
+        } else if (e.table == .record and e.field_index == value_field) {
             const r = records[e.row];
             if (r.shape == .bytes and !payloadRead(read.items, r)) placed += e.len;
         }
@@ -350,8 +350,8 @@ fn derivedMeaningsHold(ctx: *Ctx) void {
 
 fn unknownRolesPlaced(ctx: *Ctx) void {
     for (ctx.rows(.extent)) |e| {
-        if (e.field == law.lw.no_field) continue;
-        const f = law.lw.describe(e.table).fields[e.field];
+        if (e.field_index == law.lw.no_field) continue;
+        const f = law.lw.describe(e.table).fields[e.field_index];
         if (@as(law.types.FieldFlags, @bitCast(f.flags)).role_unknown) ctx.count(e.table, e.len);
     }
 }

@@ -122,7 +122,7 @@ pub const LengthWidth = enum(u8) {
 };
 
 pub fn countedHead(rec: Record) usize {
-    const form: Form = @bitCast(rec.form);
+    const form: Form = @bitCast(rec.flags);
     const w = LengthWidth.written(rec.extent, form.long_length);
     return counted_head + w.wordLen();
 }
@@ -168,7 +168,7 @@ fn oidTag(form: Form) u8 {
 }
 
 pub fn pairLead(rec: Record) ?u8 {
-    const form: Form = @bitCast(rec.form);
+    const form: Form = @bitCast(rec.flags);
     return switch (@as(Shape, @fromBackingInt(rec.shape))) {
         .token => @truncate(rec.value),
         .number => if (rec.extent == 0 and !form.flag_set) @as(u8, @backingInt(ValueNibble.clear)) << lead.nibble_bits | (lead.attribute_low_first + pageOf(rec.id)) else null,
@@ -240,7 +240,7 @@ const Framer = struct {
         const first_tag = body[p + list_tag_at];
         if (n == object_items and first_tag == tag.number and p + object_oid_at <= body.len and f.holdsOid(p + object_oid_tag_at)) {
             const o = try f.held(p + object_oid_tag_at);
-            rec.* = .{ .end = 0, .id = id, .shape = @backingInt(Shape.object), .form = @bitCast(o.form), .value = o.value, .extent = be16(body, p + object_class_at) };
+            rec.* = .{ .end = 0, .id = id, .shape = @backingInt(Shape.object), .flags = @bitCast(o.form), .value = o.value, .extent = be16(body, p + object_class_at) };
             return object_oid_at + o.len;
         }
         const items = &f.b.item;
@@ -251,7 +251,7 @@ const Framer = struct {
             if (p + len > body.len) return f.stop(.heap_truncated);
             for (0..n) |i| items.appendAssumeCapacity(.{ .value = be16(body, p + list_items_at + i * short_item_len), .kind = @backingInt(ItemKind.number) });
             const form: Form = .{ .short_list = true };
-            rec.* = .{ .end = 0, .id = id, .shape = @backingInt(Shape.list), .form = @bitCast(form), .value = first, .extent = n };
+            rec.* = .{ .end = 0, .id = id, .shape = @backingInt(Shape.list), .flags = @bitCast(form), .value = first, .extent = n };
             return len;
         }
         var pos = p + list_tag_at;
@@ -280,13 +280,13 @@ const Framer = struct {
                 return f.stop(.heap_item_tag);
             }
         }
-        rec.* = .{ .end = 0, .id = id, .shape = @backingInt(Shape.list), .form = 0, .value = first, .extent = n };
+        rec.* = .{ .end = 0, .id = id, .shape = @backingInt(Shape.list), .flags = 0, .value = first, .extent = n };
         return pos - p;
     }
 
     fn reference(f: *Framer, p: usize, id: u16, rec: *Record) Stop!usize {
         const o = try f.held(p + list_tag_at);
-        rec.* = .{ .end = 0, .id = id, .shape = @backingInt(Shape.reference), .form = @bitCast(o.form), .value = o.value, .extent = 0 };
+        rec.* = .{ .end = 0, .id = id, .shape = @backingInt(Shape.reference), .flags = @bitCast(o.form), .value = o.value, .extent = 0 };
         return reference_oid_at + o.len;
     }
 
@@ -297,7 +297,7 @@ const Framer = struct {
         for (body[p + pair_len ..][0..width]) |byte| v = v << 8 | byte;
         if (flag_set) v = flag_set_value;
         const form: Form = .{ .flag_set = flag_set };
-        rec.* = .{ .end = 0, .id = id, .shape = @backingInt(Shape.number), .form = @bitCast(form), .value = v, .extent = width };
+        rec.* = .{ .end = 0, .id = id, .shape = @backingInt(Shape.number), .flags = @bitCast(form), .value = v, .extent = width };
         return pair_len + width;
     }
 
@@ -319,7 +319,7 @@ const Framer = struct {
         if (p + head + len > body.len) return f.stop(.heap_truncated);
         const span: rows.Span = if (f.in_pool) |base| .{ .at = base + @as(u32, @intCast(p + head)), .len = @intCast(len) } else try f.b.bytes(body[p + head ..][0..len]);
         const form: Form = .{ .long_length = long, .opcode = l == lead.counted_opcode };
-        rec.* = .{ .end = 0, .id = id, .shape = @backingInt(Shape.bytes), .form = @bitCast(form), .value = span.at, .extent = span.len };
+        rec.* = .{ .end = 0, .id = id, .shape = @backingInt(Shape.bytes), .flags = @bitCast(form), .value = span.at, .extent = span.len };
         return head + len;
     }
 };
@@ -346,9 +346,9 @@ fn frameRun(f: *Framer, start: usize, scopes: *std.ArrayList(u32)) error{ OutOfM
     const end: u32 = @intCast(records.len);
     for (scopes.items) |open| {
         records[open].end = end;
-        var form: Form = @bitCast(records[open].form);
+        var form: Form = @bitCast(records[open].flags);
         form.unclosed = true;
-        records[open].form = @bitCast(form);
+        records[open].flags = @bitCast(form);
     }
     return .{ .first = first, .count = end - first, .end = p, .stopped = stopped };
 }
@@ -360,18 +360,18 @@ pub fn frame(b: *Builder, body: []const u8, section: u32, scopes: *std.ArrayList
     const r = try frameRun(&f, length_word, scopes);
     const tail = if (r.end < body.len) try b.bytes(body[r.end..]) else rows.Span.empty;
     if (r.stopped) try b.fault.append(gpa, .{ .section = section, .at = @intCast(r.end), .reason = @backingInt(f.reason) });
-    try b.heap.append(gpa, .{ .section = section, .records_first = r.first, .records_count = r.count, .tail = tail });
+    try b.heap.append(gpa, .{ .section = section, .records_first = r.first, .records_count = r.count, .rest = tail });
 }
 
 pub fn pre90FrameCHeaps(b: *Builder, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!void {
     for (b.c_heap.items) |*h| {
-        const stream = h.tail;
+        const stream = h.rest;
         var f: Framer = .{ .b = b, .body = b.pool.items[stream.at..][0..stream.len], .encoding = .pre90_c, .in_pool = stream.at };
         const r = try frameRun(&f, 0, scopes);
         h.records_first = r.first;
         h.records_count = r.count;
-        h.tail = .{ .at = stream.at + @as(u32, @intCast(r.end)), .len = stream.len - @as(u32, @intCast(r.end)) };
-        if (h.tail.len == 0) h.tail = rows.Span.empty;
+        h.rest = .{ .at = stream.at + @as(u32, @intCast(r.end)), .len = stream.len - @as(u32, @intCast(r.end)) };
+        if (h.rest.len == 0) h.rest = rows.Span.empty;
         if (r.stopped) try b.fault.append(gpa, .{ .section = h.section, .at = @intCast(length_word + r.end), .reason = @backingInt(f.reason) });
     }
 }
@@ -399,7 +399,7 @@ fn step(f: *Framer, p: usize, scopes: *std.ArrayList(u32)) (Stop || error{ OutOf
             if (listed) {
                 len = try f.list(p, id, &rec);
             } else {
-                rec = .{ .end = 0, .id = id, .shape = @backingInt(Shape.token), .form = 0, .value = l, .extent = 0 };
+                rec = .{ .end = 0, .id = id, .shape = @backingInt(Shape.token), .flags = 0, .value = l, .extent = 0 };
                 len = pair_len;
             }
         } else if (l >= lead.reference_first and l <= lead.reference_last) {
@@ -412,12 +412,12 @@ fn step(f: *Framer, p: usize, scopes: *std.ArrayList(u32)) (Stop || error{ OutOf
             } else if (listed) {
                 return f.stop(.heap_list_lead);
             } else {
-                rec = .{ .end = 0, .id = id, .shape = @backingInt(Shape.token), .form = 0, .value = l, .extent = 0 };
+                rec = .{ .end = 0, .id = id, .shape = @backingInt(Shape.token), .flags = 0, .value = l, .extent = 0 };
                 len = pair_len;
             }
         } else {
             if (listed) return f.stop(.heap_list_lead);
-            rec = .{ .end = 0, .id = id, .shape = @backingInt(Shape.token), .form = 0, .value = l, .extent = 0 };
+            rec = .{ .end = 0, .id = id, .shape = @backingInt(Shape.token), .flags = 0, .value = l, .extent = 0 };
             len = pair_len;
         }
     } else {
@@ -465,7 +465,7 @@ fn heldLen(rec: Record, form: Form) usize {
 }
 
 pub fn recordLen(rec: Record, items: []const Item) usize {
-    const form: Form = @bitCast(rec.form);
+    const form: Form = @bitCast(rec.flags);
     return switch (@as(Shape, @fromBackingInt(rec.shape))) {
         .object => object_oid_at + heldLen(rec, form),
         .list => blk: {
@@ -501,7 +501,7 @@ fn putOid(out: []u8, at: usize, value: u32, wide: bool) usize {
 }
 
 pub fn writeRecord(out: []u8, rec: Record, items: []const Item, pool: []const u8) usize {
-    const form: Form = @bitCast(rec.form);
+    const form: Form = @bitCast(rec.flags);
     const page = pageOf(rec.id);
     out[1] = @truncate(rec.id);
     switch (@as(Shape, @fromBackingInt(rec.shape))) {
@@ -589,7 +589,7 @@ pub fn bodyLen(records: []const Record, items: []const Item, tail_len: usize) us
     var len: usize = length_word + tail_len;
     for (records) |rec| {
         len += recordLen(rec, items);
-        if (opens(rec.shape) and !@as(Form, @bitCast(rec.form)).unclosed) len += pair_len;
+        if (opens(rec.shape) and !@as(Form, @bitCast(rec.flags)).unclosed) len += pair_len;
     }
     return len;
 }
@@ -614,7 +614,7 @@ fn closeUntil(out: []u8, start: usize, row: u32, first: u32, records: []const Re
         const open = records[top - first];
         if (open.end > row) break;
         _ = scopes.pop();
-        if (@as(Form, @bitCast(open.form)).unclosed) continue;
+        if (@as(Form, @bitCast(open.flags)).unclosed) continue;
         out[pos] = closeLead(open);
         out[pos + 1] = @truncate(open.id);
         pos += pair_len;
@@ -646,7 +646,7 @@ pub const four_values = 4;
 pub fn valuesCalledFor(records: []const Record) u64 {
     var n: u64 = 0;
     for (records) |rec| {
-        const form: Form = @bitCast(rec.form);
+        const form: Form = @bitCast(rec.flags);
         switch (@as(Shape, @fromBackingInt(rec.shape))) {
             .object, .reference => if (form.bare_oid) {
                 n += 1;
@@ -667,14 +667,14 @@ pub fn recordExtents(list: *std.ArrayList(rows.Extent), records: []const Record,
         const r: u32 = first + @as(u32, @intCast(i));
         pos += closes(records, first, r, scopes);
         const n = recordLen(rec, items);
-        try list.append(gpa, .{ .table = rows.Table.record.id(), .field = rows.no_field, .row = r, .at = @intCast(pos), .len = @intCast(n) });
-        if (rec.shape == @backingInt(Shape.bytes) and rec.extent != 0) try list.append(gpa, .{ .table = rows.Table.record.id(), .field = rows.fieldIndex(.record, "value"), .row = r, .at = @intCast(pos + countedHead(rec)), .len = rec.extent });
+        try list.append(gpa, .{ .table = rows.Table.record.id(), .field_index = rows.no_field, .row = r, .at = @intCast(pos), .len = @intCast(n) });
+        if (rec.shape == @backingInt(Shape.bytes) and rec.extent != 0) try list.append(gpa, .{ .table = rows.Table.record.id(), .field_index = rows.fieldIndex(.record, "value"), .row = r, .at = @intCast(pos + countedHead(rec)), .len = rec.extent });
         if (rec.shape == @backingInt(Shape.list)) {
-            const form: Form = @bitCast(rec.form);
+            const form: Form = @bitCast(rec.flags);
             var at: u64 = pos + @as(u64, if (form.short_list) list_items_at else list_tag_at);
             for (items[rec.value..][0..rec.extent], 0..) |item, k| {
                 const item_len: u64 = if (form.short_list) short_item_len else itemLen(item);
-                try list.append(gpa, .{ .table = rows.Table.item.id(), .field = rows.no_field, .row = rec.value + @as(u32, @intCast(k)), .at = @intCast(at), .len = @intCast(item_len) });
+                try list.append(gpa, .{ .table = rows.Table.item.id(), .field_index = rows.no_field, .row = rec.value + @as(u32, @intCast(k)), .at = @intCast(at), .len = @intCast(item_len) });
                 at += item_len;
             }
         }
@@ -689,7 +689,7 @@ fn closes(records: []const Record, first: u32, row: u32, scopes: *std.ArrayList(
         const open = records[t - first];
         if (open.end > row) break;
         _ = scopes.pop();
-        if (!@as(Form, @bitCast(open.form)).unclosed) n += pair_len;
+        if (!@as(Form, @bitCast(open.flags)).unclosed) n += pair_len;
     }
     return n;
 }

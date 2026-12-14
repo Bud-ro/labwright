@@ -263,7 +263,7 @@ pub const class_entries = [_]pool.Entry(rows.Class){
 };
 
 fn attribute(comptime space: Space, comptime id: u16, comptime value: ValueKind, comptime standing: rows.Standing, comptime name: []const u8) pool.Entry(rows.Attribute) {
-    return .{ .row = .{ .id = id, .space = @backingInt(space), .value = @backingInt(value), .standing = @backingInt(standing), .name = .empty }, .texts = .{name} };
+    return .{ .row = .{ .id = id, .id_space = @backingInt(space), .value_kind = @backingInt(value), .standing = @backingInt(standing), .name = .empty }, .texts = .{name} };
 }
 
 pub const attribute_entries = [_]pool.Entry(rows.Attribute){

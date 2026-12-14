@@ -65,7 +65,7 @@ pub fn build(doc: *const Doc, texts: *std.ArrayList(rows.Text)) error{OutOfMemor
                 const head = texts.items[first].text;
                 in_vi_lib = @intFromBool(std.mem.startsWith(u8, pool[head.at..][0..head.len], vi_lib_prefix));
             }
-            try out.append(gpa, .{ .link = @intCast(k), .part = @intCast(p), .base = @backingInt(base), .parts_first = first, .parts_count = count, .in_vi_lib = in_vi_lib });
+            try out.append(gpa, .{ .link = @intCast(k), .link_part = @intCast(p), .path_base = @backingInt(base), .components_first = first, .components_count = count, .in_vi_lib = in_vi_lib });
         }
     }
     return out.toOwnedSlice(gpa);

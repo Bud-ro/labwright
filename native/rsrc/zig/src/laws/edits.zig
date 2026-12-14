@@ -197,14 +197,14 @@ fn linkNamesClean(ctx: *Ctx) void {
 fn linkPathsClean(ctx: *Ctx) void {
     const texts = ctx.rows(.derived_text);
     for (ctx.rows(.link_path), 0..) |p, i| {
-        var leading = p.base == .relative;
-        for (p.parts.of(texts), 0..) |t, k| {
+        var leading = p.path_base == .relative;
+        for (p.components.of(texts), 0..) |t, k| {
             const bytes = ctx.bytes(t.text);
             leading = leading and bytes.len == 0;
-            if (bytes.len == 0 and !leading) ctx.fail(.link_path, i, "component {d} of a path of base {d} is empty", .{ k, p.base });
+            if (bytes.len == 0 and !leading) ctx.fail(.link_path, i, "component {d} of a path of base {d} is empty", .{ k, p.path_base });
             if (!clean(bytes)) {
                 var q: [256]u8 = undefined;
-                ctx.fail(.link_path, i, "component {d} of a path of base {d} holds a control byte: \"{s}\"", .{ k, p.base, law.quote(&q, bytes) });
+                ctx.fail(.link_path, i, "component {d} of a path of base {d} holds a control byte: \"{s}\"", .{ k, p.path_base, law.quote(&q, bytes) });
             }
         }
     }

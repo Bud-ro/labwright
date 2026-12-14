@@ -154,7 +154,7 @@ void main() {
   });
 
   test('a builder sets a field the rows do not read', () {
-    final history = LwHistoryBuilder(1)..setReserved12(0, 0x01020304);
+    final history = LwHistoryBuilder(1)..setZero12(0, 0x01020304);
     expect(ByteData.sublistView(history.rowBytes).getUint32(16, Endian.host), 0x01020304);
   });
 
@@ -209,7 +209,7 @@ void main() {
     }
     for (final v in LwAttribute.values) {
       expect(
-        (LwAttribute.of(v.space, v.value), LwCatalog.attributes.id(v.row), LwCatalog.attributes.space(v.row)),
+        (LwAttribute.of(v.space, v.value), LwCatalog.attributes.id(v.row), LwCatalog.attributes.idSpace(v.row)),
         (v, v.value, v.space),
       );
     }

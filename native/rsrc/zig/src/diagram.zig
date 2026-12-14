@@ -160,15 +160,15 @@ pub fn compute(ctx: *const graph.Ctx, reach: Reach) error{OutOfMemory}!Result {
     const pool = doc.poolBytes();
     for (n.nodes.items) |*node| {
         if (node.path.len == 0) continue;
-        node.path_parts_first = @intCast(texts.items.len);
+        node.path_components_first = @intCast(texts.items.len);
         const base = try paths.decode(pool[node.path.at..][0..node.path.len], node.path.at, &texts);
         node.path_base = @backingInt(base);
-        node.path_parts_count = @as(u32, @intCast(texts.items.len)) - node.path_parts_first;
+        node.path_components_count = @as(u32, @intCast(texts.items.len)) - node.path_components_first;
     }
     const parts_base: u32 = @intCast(texts.items.len);
     try texts.appendSlice(gpa, k.parts);
     for (k.rows) |*row| {
-        if (row.parts_count != 0) row.parts_first += parts_base;
+        if (row.path_components_count != 0) row.path_components_first += parts_base;
     }
     var t = try texts_file.build(ctx);
     defer t.deinit();
@@ -231,7 +231,7 @@ fn wireUp(ctx: *const graph.Ctx, x: *const attach.Index, s: *const structures.Ou
     for (w.wires.items) |*wire| {
         const reading = carrier.wireType(ctx, &tv, wire.*, w.ends.items[wire.ends_first..][0..wire.ends_count]);
         wire.type = reading.type;
-        if (reading.disagree) wire.known |= wires.Known.ends_disagree;
+        if (reading.disagree) wire.flags |= wires.Known.ends_disagree;
         for (w.ends.items[wire.ends_first..][0..wire.ends_count]) |*e| e.type = carrier.endType(ctx, &tv, wire.*, e.*);
         wire.inside = nodes.insideOf(ctx, s, n.node_of, wire.object);
     }
@@ -246,7 +246,7 @@ fn wireUp(ctx: *const graph.Ctx, x: *const attach.Index, s: *const structures.Ou
         while (it.next()) |oid| {
             const d = ctx.find(oid);
             if (d == none or p.control_of[d] == none) continue;
-            p.rows[p.control_of[d]].diagram_terminal = @intCast(row);
+            p.rows[p.control_of[d]].terminal_node = @intCast(row);
         }
     }
     out.graph.blocks[6] = try Block.fromSlice(rows.Draw, try draw.build(ctx, x, k, &w, n.terminals.items));

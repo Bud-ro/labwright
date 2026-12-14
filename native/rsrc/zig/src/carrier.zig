@@ -297,7 +297,7 @@ fn matching(c: *const Ctx, t: *const Types, ends: []const u32, code: u8, array: 
 pub const Reading = struct { type: u32 = none, disagree: bool = false };
 
 pub fn wireType(c: *const Ctx, t: *const Types, wire: rows.Wire, ends: []const rows.WireEnd) Reading {
-    if (wire.known & wires.Known.type_code == 0) return .{};
+    if (wire.flags & wires.Known.type_code == 0) return .{};
     var order: Ends = .{};
     if (wire.source != none) order.add(ends[wire.source - wire.ends_first].object);
     for (ends) |e| order.add(e.object);
@@ -305,12 +305,12 @@ pub fn wireType(c: *const Ctx, t: *const Types, wire: rows.Wire, ends: []const r
 }
 
 pub fn endType(c: *const Ctx, t: *const Types, wire: rows.Wire, end: rows.WireEnd) u32 {
-    if (wire.known & wires.Known.type_code == 0 or end.object == none) return none;
+    if (wire.flags & wires.Known.type_code == 0 or end.object == none) return none;
     return read(c, t, wire, &.{end.object}).type;
 }
 
 fn read(c: *const Ctx, t: *const Types, wire: rows.Wire, list: []const u32) Reading {
-    const recorded: ?u32 = if (wire.known & wires.Known.dimensions != 0) wire.dimensions else null;
+    const recorded: ?u32 = if (wire.flags & wires.Known.dimensions != 0) wire.dimensions else null;
     const array = (recorded orelse 0) > 0;
     const code: Code = @fromBackingInt(wire.type_code);
     switch (code) {

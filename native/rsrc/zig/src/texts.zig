@@ -173,7 +173,7 @@ const Walk = struct {
             }
             if (i == last) break;
             const rec = c.records[i];
-            const form: Form = @bitCast(rec.form);
+            const form: Form = @bitCast(rec.flags);
             const id_byte: u8 = @truncate(rec.id);
             const o = w.owner();
             switch (@as(Shape, @fromBackingInt(rec.shape))) {
@@ -372,7 +372,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
         for (w.runs.items[own.first..][0..own.count]) |run| try runs.append(gpa, .{ .start = run.start, .font = fontRow(table, run.font), .color = run.color });
         const font = if (own.count != 0) runs.items[first].font else none;
         if (font != none and fonts[font].weight == bold_weight) flags |= LabelFlags.bold;
-        try labels.append(gpa, .{ .object = r, .owner = o.parent, .flags = flags, .font = font, .runs_first = first, .runs_count = own.count, .role = role_of[r] orelse none });
+        try labels.append(gpa, .{ .object = r, .owner = o.parent, .flags = flags, .font = font, .runs_first = first, .runs_count = own.count, .part_role = role_of[r] orelse none });
     }
     const t = try texts.toOwnedSlice(gpa);
     errdefer gpa.free(t);

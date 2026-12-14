@@ -330,7 +330,7 @@ static void compute_payload_kinds(void) {
   uint32_t n = 0;
   const lw_attribute *a = lw_rows(NULL, LW_T_ATTRIBUTE, &n);
   for (uint32_t i = 0; i < n; i++)
-    if (a[i].space == LW_ID_SPACE_ATTRIBUTE || a[i].space == LW_ID_SPACE_OPCODE) payload_kind[a[i].space == LW_ID_SPACE_OPCODE][a[i].id] = (uint8_t)a[i].value;
+    if (a[i].id_space == LW_ID_SPACE_ATTRIBUTE || a[i].id_space == LW_ID_SPACE_OPCODE) payload_kind[a[i].id_space == LW_ID_SPACE_OPCODE][a[i].id] = (uint8_t)a[i].value_kind;
 }
 
 static uint64_t pooled_rest(const lw_doc *doc, uint32_t section) {
@@ -367,7 +367,7 @@ static void record_payloads(const lw_doc *doc, uint32_t heap, uint64_t *undecode
   for (uint32_t k = 0; k < heaps[heap].records_count && heaps[heap].records_first + k < rn; k++) {
     const lw_record *r = &records[heaps[heap].records_first + k];
     if (r->shape != LW_RECORD_SHAPE_BYTES) continue;
-    int opcode = (r->form & LW_RECORD_FLAG_OPCODE) != 0;
+    int opcode = (r->flags & LW_RECORD_FLAG_OPCODE) != 0;
     uint8_t kind = payload_kind[opcode][r->id];
     if (kind == NO_ATTRIBUTE || kind == LW_VALUE_KIND_UNKNOWN || kind == LW_VALUE_KIND_NUMBER ||
         (!opcode && r->id == DEFAULT_DATA && !default_read(doc, r->value)))
@@ -425,7 +425,7 @@ static int identity_edit(const lw_doc *doc, lw_doc **out) {
   lw_refusal refusal;
   lw_status st = lw_edit_commit(e, out, &refusal);
   if (st == LW_STATUS_INVALID_EDIT)
-    fprintf(stderr, "refusal table %u field %u row %u rule %u\n", refusal.table, refusal.field, refusal.row, refusal.rule);
+    fprintf(stderr, "refusal table %u field %u row %u rule %u\n", refusal.table, refusal.field_index, refusal.row, refusal.rule);
   return st == LW_STATUS_OK;
 }
 
@@ -467,12 +467,12 @@ static void account(const lw_doc *doc, const uint8_t *img, size_t len, int depth
   for (uint32_t i = 0; i < hn; i++) {
     S.heaps++;
     S.records += heaps[i].records_count;
-    if (heaps[i].tail.len) {
+    if (heaps[i].rest.len) {
       S.tails++;
-      S.tail_bytes += heaps[i].tail.len;
+      S.tail_bytes += heaps[i].rest.len;
       if (!depth) {
         S.top_tails++;
-        S.top_tail_bytes += heaps[i].tail.len;
+        S.top_tail_bytes += heaps[i].rest.len;
       }
     }
   }
@@ -520,10 +520,10 @@ static int extents_nest(const lw_doc *doc, const uint8_t *image, size_t image_le
     if (!ok) break;
     uint64_t key = ((uint64_t)e[i].table + 1) << 32 | e[i].row;
     row_span *r = row_find(rows, cap, key);
-    if (e[i].field != LW_NO_FIELD) {
+    if (e[i].field_index != LW_NO_FIELD) {
       int outside = e[i].table == LW_T_SECTION ? at < r->end : at < r->at || end > r->end;
-      if (e[i].field >= info->field_count || r->key != key || outside || at < r->fields_end || e[i].len == 0 ||
-          !extent_holds_span(doc, &e[i], &info->fields[e[i].field], image))
+      if (e[i].field_index >= info->field_count || r->key != key || outside || at < r->fields_end || e[i].len == 0 ||
+          !extent_holds_span(doc, &e[i], &info->fields[e[i].field_index], image))
         ok = 0;
       r->fields_end = end;
       continue;
@@ -679,7 +679,7 @@ static int ends_read(const lw_doc *doc) {
       if (e->type == LW_NONE) continue;
       typed_ends++;
       if (e->type != wi[i].type) ends_unlike_wire++;
-      if (!(wi[i].known & LW_WIRE_FLAG_HAS_TYPE_CODE) || e->object == LW_NONE) ok = 0;
+      if (!(wi[i].flags & LW_WIRE_FLAG_HAS_TYPE_CODE) || e->object == LW_NONE) ok = 0;
     }
     if (wi[i].source == LW_NONE || wi[i].type_code == CODE_REFNUM || wi[i].type_code == CODE_TYPED_REFNUM) continue;
     uint32_t own = en[wi[i].source].type;
@@ -703,7 +703,7 @@ static int framed(const lw_doc *doc) {
   for (uint32_t i = 0; i < nw; i++) {
     if (wi[i].frame == LW_NONE) unframed_wires++;
     if (wi[i].inside != LW_NONE) inner_wires++;
-    if (wi[i].known & LW_WIRE_FLAG_ENDS_DISAGREE) disagreeing_wires++;
+    if (wi[i].flags & LW_WIRE_FLAG_ENDS_DISAGREE) disagreeing_wires++;
   }
   return unframed_nodes + unframed_wires == before;
 }

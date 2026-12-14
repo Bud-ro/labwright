@@ -243,9 +243,8 @@ const Parser = struct {
         const listed = names.items.len == n and for (names.items) |e| {
             if (e.len == 0 or !identifier(e)) break false;
         } else true;
-        if (!listed and own.len != 0) return p.fail(line);
-        for (0..n) |k| {
-            const element = if (listed) names.items[k] else try std.fmt.allocPrint(p.arena, "{d}", .{k});
+        if (!listed) return p.fail(line);
+        for (names.items) |element| {
             const field = try std.fmt.allocPrint(p.arena, "{s}_{s}", .{ member, element });
             try out.append(p.arena, .{ .key = try p.key(name, field), .doc = doc });
         }

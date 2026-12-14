@@ -90,8 +90,8 @@ pub fn build(doc: *const Doc) error{OutOfMemory}!Views {
             .array => v.element = pools.indexed(r, t.a),
             .cluster, .function => {
                 if (@as(u64, t.words_first) + t.words_count > words.len) continue;
-                const flagged = t.shape == @backingInt(Shape.function) and t.c != 0 and t.extra_count >= t.words_count and @as(u64, t.extra_first) + t.extra_count <= words.len;
-                for (words[t.words_first..][0..t.words_count], 0..) |w, k| try members.append(gpa, .{ .type = pools.indexed(r, w.value), .flags = if (flagged) words[t.extra_first + k].value else 0 });
+                const flagged = t.shape == @backingInt(Shape.function) and t.c != 0 and t.extra_words_count >= t.words_count and @as(u64, t.extra_words_first) + t.extra_words_count <= words.len;
+                for (words[t.words_first..][0..t.words_count], 0..) |w, k| try members.append(gpa, .{ .type = pools.indexed(r, w.value), .flags = if (flagged) words[t.extra_words_first + k].value else 0 });
                 v.members_count = t.words_count;
                 if (errorCluster(all, r, members.items[first..])) v.flags |= Flags.error_cluster;
             },

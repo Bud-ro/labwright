@@ -189,7 +189,7 @@ String lvForeignCallDetail(RsrcDocument doc, int node) {
 }
 
 String? lvForeignCallLibrary(RsrcDocument doc, int node) {
-  final parts = doc.nodes.pathParts(node);
+  final parts = doc.nodes.pathComponents(node);
   return parts.isEmpty ? null : parts.join(r'\');
 }
 
@@ -243,7 +243,8 @@ class LvConstant {
         final first = constants.elementsFirst(row), count = constants.elementsCount(row);
         final kinds = {for (var e = first; e < first + count; e++) constants.kind(e)};
         final dims = [
-          for (var d = 0; d < constants.dimsCount(row); d++) doc.derivedWords.value(constants.dimsFirst(row) + d),
+          for (var d = 0; d < constants.dimensionsCount(row); d++)
+            doc.derivedWords.value(constants.dimensionsFirst(row) + d),
         ];
         final rowless = doc.rowlessArrayNumbers(row);
         if (rowless != null) {
@@ -663,8 +664,8 @@ class _Builder {
         if (ends.object(e) == lwNone) {
           lvRefuse(
             LvRefusalKind.endpointBinding,
-            'signal endpoint ${ends.oid(e)} resolves to no heap object',
-            oid: ends.oid(e),
+            'signal endpoint ${ends.objectOid(e)} resolves to no heap object',
+            oid: ends.objectOid(e),
           );
         }
       }
@@ -773,7 +774,7 @@ class _Builder {
     return readings.first;
   }
 
-  bool _endsDisagree(int wire) => doc.wires.known(wire).has(LwWireFlags.endsDisagree);
+  bool _endsDisagree(int wire) => doc.wires.flags(wire).has(LwWireFlags.endsDisagree);
 
   List<String> _classAt(LvType? type, {required bool array}) =>
       (array ? type?.element ?? type : type)?.resolved?.className ?? const [];

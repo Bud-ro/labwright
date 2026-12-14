@@ -44,8 +44,8 @@ Map<String, ViIcon> resolveSubViIcons(
       final paths = pathsOf[link] ?? const <int>[];
       ViIcon? icon;
       for (final path in paths) {
-        if (linkPaths.base(path) != LwPathBase.relative) continue;
-        final file = resolveViPath(viPath, linkPaths.parts(path));
+        if (linkPaths.pathBase(path) != LwPathBase.relative) continue;
+        final file = resolveViPath(viPath, linkPaths.components(path));
         icon = file == null ? null : decodeViFileIcon(file);
         if (icon != null) break;
       }

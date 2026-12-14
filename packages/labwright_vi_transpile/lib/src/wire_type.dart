@@ -45,12 +45,12 @@ extension LvSignalCode on LvSignal {
 }
 
 LvSignal? lvSignalOf(RsrcDocument doc, int wire) {
-  final known = doc.wires.known(wire);
+  final known = doc.wires.flags(wire);
   if (!known.has(LwWireFlags.hasTypeCode)) return null;
   return (
     typeCode: doc.wires.typeCode(wire),
     arrayDims: known.has(LwWireFlags.hasDimensions) ? doc.wires.dimensions(wire) : null,
-    depth: doc.wires.depth(wire),
+    depth: doc.wires.typeDepth(wire),
   );
 }
 

@@ -26,7 +26,6 @@ const _tableMembers = {
   'rowSize',
   'find',
 };
-const _renamed = {'field': 'field_index', 'class': 'class_name'};
 const _textTables = {'text', 'derived_text'};
 
 final class _Field {
@@ -55,8 +54,8 @@ final class _Field {
   final String? selector;
   final List<_Case> cases;
   bool get isKey => keyPart != 0;
-  String get dart => _camel(_renamed[name] ?? name);
-  String get upper => _pascal(_renamed[name] ?? name);
+  String get dart => _camel(name);
+  String get upper => _pascal(name);
 }
 
 final class _Case {
@@ -703,7 +702,7 @@ final class _IdEnum {
 }
 
 const _heapField = 'heap';
-const _spaceField = 'space';
+const _spaceField = 'id_space';
 const _keyName = 'key';
 const _hashMark = '#';
 const _hashWord = 'List';

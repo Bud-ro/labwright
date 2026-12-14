@@ -109,8 +109,8 @@ pub const Table = enum(u16) {
     /// A section that names one type: the connector pane's (CONP, CPC2, CPD2) or the front panel's datalog
     /// type (FPTD).
     ///
-    /// Of a control, a global or a polymorphic VI (lw_save_record.vi_type), CONP names a type that is not
-    /// a function wherever the document has a VCTP section to resolve it in; it is lw_summary.connector.
+    /// Of a control, a global or a polymorphic VI (lw_save_record.kind), CONP names a type that is not a
+    /// function wherever the document has a VCTP section to resolve it in; it is lw_summary.connector.
     type_ref,
     /// A 32 by 32 icon of palette indices, rows top to bottom.
     icon,
@@ -128,28 +128,28 @@ pub const Table = enum(u16) {
     ///
     /// Integers are little-endian in the file but architecture.
     ///
-    /// The header is five words, unknown0, architecture, table_at, unknown12 and unknown16, and the
+    /// The header is five words, unknown_0, architecture, table_at, unknown_12 and unknown_16, and the
     /// characters "code". In LW_CODE_FORM_IMAGE, image holds what follows. LW_CODE_FORM_REGIONS is read
     /// for the architectures i386 and m386, whose address words are 4 bytes, and wx64, mx64 and AM64,
-    /// whose address words are 8; what follows the header is: unknown24, unknown28, an address word of
+    /// whose address words are 8; what follows the header is: unknown_24, unknown_28, an address word of
     /// zero, and the offset of the trailer as an address word; fill zero bytes, then the regions back to
     /// back up to table_at; the fixup table: the word 0xBADEEBAD, the number of imports, the number of
     /// regions, two zero words and each region's offset; each import as its two half-words, a count and
     /// that many fixups; and each region's offset again, a count and that many fixups; the trailer: the
-    /// characters "CODE", trailer_unknown4, two address words of zero, the trailer's offset again, a count
-    /// of texts, and each text as a word of its length and its bytes, padded with zero bytes to a multiple
-    /// of four. LW_CODE_FORM_LISTS is read for the same architectures; what follows the header is:
-    /// unknown24 and unknown28 when unknown12 has bit 0x100, an address word of zero, and the offset of
-    /// the trailer as an address word; one region, up to table_at; entries: eight bytes an entry, an
-    /// offset word that lies in the region and two half-words, up to and including the first entry whose
-    /// offset word is 1; an address word of zero; pages: a half-word count of 64 KiB pages and, for each
-    /// page in turn, a half-word count and that many half-word offsets within the page, each the place in
-    /// the region of an address word whose value is an offset into the region; fill zero bytes up to the
-    /// trailer; the trailer: the characters "CODE", trailer_unknown4, trailer_fill zero bytes, the
-    /// trailer's offset again as an address word, and, when counted is 1, a count of texts and the texts
-    /// as in LW_CODE_FORM_REGIONS. Offsets are from the start of the section. The library frames every
-    /// count, offset and word of those layouts; it classes the bytes of the regions as machine code and
-    /// data for the architecture and does not interpret them.
+    /// characters "CODE", trailer_unknown_4, two address words of zero, the trailer's offset again, a
+    /// count of texts, and each text as a word of its length and its bytes, padded with zero bytes to a
+    /// multiple of four. LW_CODE_FORM_LISTS is read for the same architectures; what follows the header
+    /// is: unknown_24 and unknown_28 when unknown_12 has bit 0x100, an address word of zero, and the
+    /// offset of the trailer as an address word; one region, up to table_at; entries: eight bytes an
+    /// entry, an offset word that lies in the region and two half-words, up to and including the first
+    /// entry whose offset word is 1; an address word of zero; pages: a half-word count of 64 KiB pages
+    /// and, for each page in turn, a half-word count and that many half-word offsets within the page, each
+    /// the place in the region of an address word whose value is an offset into the region; fill zero
+    /// bytes up to the trailer; the trailer: the characters "CODE", trailer_unknown_4, trailer_fill zero
+    /// bytes, the trailer's offset again as an address word, and, when counted is 1, a count of texts and
+    /// the texts as in LW_CODE_FORM_REGIONS. Offsets are from the start of the section. The library frames
+    /// every count, offset and word of those layouts; it classes the bytes of the regions as machine code
+    /// and data for the architecture and does not interpret them.
     code,
     /// One region of a code section of form LW_CODE_FORM_REGIONS, or the one region of a code section of
     /// form LW_CODE_FORM_LISTS, which lists no fixups.
@@ -175,24 +175,25 @@ pub const Table = enum(u16) {
     /// flattened object of one class level: the u32 1, the count of levels; the qualified name of its
     /// class as a byte that counts the bytes after it to the end of the name, each part as a Pascal
     /// string, and a zero byte; zero bytes up to a multiple of four from the count; the class version as
-    /// four u16; the u32 length of the object's data; that data: unknown0 and unknown2 as u16; a path, the
-    /// characters "PTH0", the u32 length of what follows, the u16 path type, a u16 count and the
-    /// components as Pascal strings; the composite picture, u32-counted; a u32 count of layers and the
+    /// four u16; the u32 length of the object's data; that data: data_unknown_0 and data_unknown_2 as u16;
+    /// a path, the characters "PTH0", the u32 length of what follows, the u16 path type, a u16 count and
+    /// the components as Pascal strings; the composite picture, u32-counted; a u32 count of layers and the
     /// layers, each a flattened object of the same shape whose data lw_icon_layer describes; four
     /// u32-counted texts; four u32 words; the font name, u32-counted; five bytes.
     icon_edit,
     /// One layer of an icon edit.
     ///
-    /// Its data is unknown0 and unknown4 as i32, its picture, u32-counted, its name, u32-counted,
-    /// unknown_end0, unknown_end1 and unknown_end2 as u16. A picture of form LW_ICON_PICTURE_FORM_PIXMAP
-    /// or LW_ICON_PICTURE_FORM_MASKED is one drawing instruction: the u16 opcode, the u32 length of what
-    /// follows, the u32 length of the pixels, top, left, bottom and right as i16, depth as u16, unknown20
-    /// and unknown24 as u32, unknown28 as u16, the pixels and, for 0x28, the mask.
+    /// Its data is unknown_0 and unknown_4 as i32, its picture, u32-counted, its name, u32-counted,
+    /// end_unknown_0, end_unknown_1 and end_unknown_2 as u16. A picture of form
+    /// LW_ICON_PICTURE_FORM_PIXMAP or LW_ICON_PICTURE_FORM_MASKED is one drawing instruction: the u16
+    /// opcode, the u32 length of what follows, the u32 length of the pixels, rect_top, rect_left,
+    /// rect_bottom and rect_right as i16, depth as u16, picture_unknown_20 and picture_unknown_24 as u32,
+    /// picture_unknown_28 as u16, the pixels and, for 0x28, the mask.
     icon_layer,
     /// Print settings.
     ///
     /// Integers and floats are little-endian in the file; a float is held as the bits of an IEEE single.
-    /// 28 zero bytes follow unknown44, and 8 follow half116.
+    /// 28 zero bytes follow unknown_44, and 8 follow unknown_116.
     print,
     /// A Windows enhanced metafile.
     ///
@@ -1304,19 +1305,19 @@ pub const ViControlStyle = enum(u16) {
 };
 
 pub const SaveTailForm = enum(u32) {
-    /// nothing follows digest96
+    /// nothing follows digest_96
     none = 0,
-    /// unknown112 and unknown116
+    /// unknown_112 and unknown_116
     words = 1,
-    /// those words, then unknown120
+    /// those words, then unknown_120
     guid = 2,
-    /// those, then unknown136 as one byte
+    /// those, then unknown_136 as one byte
     guid_byte = 3,
-    /// those words and unknown120, then unknown136 and unknown140
+    /// those words and unknown_120, then unknown_136 and unknown_140
     guid_words = 4,
-    /// those, then digest144
+    /// those, then digest_144
     digest = 5,
-    /// tail: what follows digest96 takes none of these forms
+    /// rest: what follows digest_96 takes none of these forms
     other = 6,
 };
 
@@ -1724,16 +1725,16 @@ pub const ConstantKind = enum(u8) {
     text = 4,
     /// text: a path body.
     ///
-    /// parts_*: its components. path_base
+    /// path_components: its components. path_base
     path = 5,
     /// integer: its element count.
     ///
-    /// dims_*: its dimensions. elements_*: one row of LW_T_CONSTANT per element, except none for more than
-    /// LW_CONSTANT_ELEMENT_ROWS_MAX elements of a fixed-size type (a number or a boolean), and none for an
-    /// array within a control's default value (lw_control.default_value); raw then holds them after the
-    /// dimensions, read by the element type
+    /// dimensions: its dimensions. elements: one row of LW_T_CONSTANT per element, except none for more
+    /// than LW_CONSTANT_ELEMENT_ROWS_MAX elements of a fixed-size type (a number or a boolean), and none
+    /// for an array within a control's default value (lw_control.default_value); raw then holds them after
+    /// the dimensions, read by the element type
     array = 6,
-    /// elements_*: one row of LW_T_CONSTANT per member, in member order
+    /// elements: one row of LW_T_CONSTANT per member, in member order
     cluster = 7,
     /// integer: the refnum the file holds
     refnum = 8,
@@ -1746,8 +1747,8 @@ pub const ConstantKind = enum(u8) {
     /// A constant of a file saved before LabVIEW 10.0 with no constValue attribute (0x26c) whose tdOffset
     /// attribute (0x127) names a type-map entry with LW_TYPE_MAP_FLAG_BIT11 and no data slot; raw is empty
     type_default = 10,
-    /// elements_*: two rows of LW_T_CONSTANT of kind LW_CONSTANT_KIND_FLOAT and type LW_NONE, the real
-    /// part, then the imaginary part
+    /// elements: two rows of LW_T_CONSTANT of kind LW_CONSTANT_KIND_FLOAT and type LW_NONE, the real part,
+    /// then the imaginary part
     complex = 11,
 };
 
@@ -2094,7 +2095,7 @@ pub const Heap = extern struct {
     /// its records in file order
     records: refs.Run(Table.record, Record),
     /// what follows the last record the library could frame
-    tail: refs.BytesSpan,
+    rest: refs.BytesSpan,
 
     pub const header_name = "lw_heap";
     pub const sorted = [_][]const u8{};
@@ -2109,7 +2110,7 @@ pub const Record = extern struct {
     /// of its shape and form; an LW_RECORD_SHAPE_OBJECT's id is in none of them
     id: u16,
     shape: RecordShape,
-    form: RecordFlags,
+    flags: RecordFlags,
     /// by shape.
     ///
     /// The bytes of an LW_RECORD_SHAPE_BYTES record are undecoded when its id has no row of LW_T_ATTRIBUTE
@@ -2141,7 +2142,7 @@ pub const TypePool = extern struct {
     /// the rows after those: base types nested inside typedefs
     nested_count: u32,
     /// the top-level list, each a type index of this pool
-    top: refs.Run(Table.word, Word),
+    top_types: refs.Run(Table.word, Word),
     grammar: TypeGrammar,
 
     pub const header_name = "lw_type_pool";
@@ -2171,7 +2172,7 @@ pub const Type = extern struct {
     /// by shape
     texts: refs.Run(Table.text, Text),
     /// by shape
-    extra: refs.Run(Table.word, Word),
+    extra_words: refs.Run(Table.word, Word),
     /// the part of the body the library does not read
     rest: refs.BytesSpan,
 
@@ -2185,7 +2186,7 @@ pub const TypeMap = extern struct {
     /// the pool its entries index: the file's pool, or in the inline form this section's own
     pool: TypePoolRow,
     /// indexed form: the 1-based top-level position its first entry describes
-    first: u32,
+    first_position: u32,
     /// its entries
     entries: refs.Run(Table.type_map_entry, TypeMapEntry),
 
@@ -2194,9 +2195,9 @@ pub const TypeMap = extern struct {
 };
 
 pub const TypeMapEntry = extern struct {
-    /// indexed form: 1-based position in the pool's top-level list, which is the map's `first` plus this
-    /// entry's place in the map; inline form: type index
-    type: u32,
+    /// indexed form: 1-based position in the pool's top-level list, which is the map's `first_position`
+    /// plus this entry's place in the map; inline form: type index
+    type_index: u32,
     flags: TypeMapFlags,
 
     pub const header_name = "lw_type_map_entry";
@@ -2236,7 +2237,7 @@ pub const DataSlot = extern struct {
     /// the entry it is the value of
     entry: TypeMapEntryRow,
     /// bytes between the previous value and this one
-    before: refs.BytesSpan,
+    rest: refs.BytesSpan,
     /// the flattened value; for a cluster entry that stores only some of its members, those members
     /// flattened end to end
     value: refs.BytesSpan,
@@ -2288,7 +2289,7 @@ pub const LinkPart = extern struct {
     /// by kind: a path's body, or a text
     bytes: refs.BytesSpan,
     /// bytes the grammar steps over
-    skipped: refs.BytesSpan,
+    rest: refs.BytesSpan,
 
     pub const header_name = "lw_link_part";
     pub const sorted = [_][]const u8{};
@@ -2339,11 +2340,11 @@ pub const NumberRecord = extern struct {
     /// LW_NUMBER_FORM_RECORDS: the second word, whose role is not known.
     ///
     /// LW_NUMBER_FORM_SCOPES: zero
-    second: u32,
+    unknown_4: u32,
     /// LW_NUMBER_FORM_RECORDS: the byte after the two words, whose role is not known.
     ///
     /// LW_NUMBER_FORM_SCOPES: zero
-    byte: u8,
+    unknown_8: u8,
     /// LW_NUMBER_FORM_SCOPES: the lead.
     ///
     /// LW_NUMBER_FORM_RECORDS: LW_NUMBER_SCOPE_NONE
@@ -2395,70 +2396,70 @@ pub const Version = extern struct {
 pub const SaveRecord = extern struct {
     section: SectionRow,
     /// a version word laid out as lw_version.version, whose patch digit is 0 in every document of the
-    /// corpus; not the full version of the LabVIEW that saved the file, which the row lw_summary.version
-    /// names holds
+    /// corpus; not the full version of the LabVIEW that saved the file, which the row
+    /// lw_summary.version_row names holds
     version: u32,
     status_flags: ViStatusFlags,
     option_flags: ViOptionFlags,
     /// further option bits
-    flags12: u32,
+    flags_12: u32,
     /// with bits whose meaning is not known
     state_flags: ViStateFlags,
     /// a word whose role is not known
-    unknown28: u32,
+    unknown_28: u32,
     /// the execution system
     execution_system: ViExecutionSystem,
     /// the front panel's grid size
-    front_panel_grid: u32,
+    panel_grid: u32,
     /// the block diagram's grid size
-    block_diagram_grid: u32,
+    diagram_grid: u32,
     /// a word whose role is not known
-    unknown16: u16,
+    unknown_16: u16,
     /// with bits whose meaning is not known
     window_flags: ViWindowFlags,
     /// the toolbar buttons hidden, and bits whose meaning is not known
-    hidden_buttons: ViHiddenButtonFlags,
+    hidden_button_flags: ViHiddenButtonFlags,
     /// with bits whose meaning is not known
-    front_panel_flags: ViPanelFlags,
+    panel_flags: ViPanelFlags,
     /// the execution priority
     priority: ViPriority,
     /// the kind of VI
-    vi_type: ViKind,
+    kind: ViKind,
     /// the region code of the saving LabVIEW, as the version section of id 4 gives it
     region: u16,
     /// the style of new controls
     control_style: ViControlStyle,
     /// a word whose role is not known: zero or four characters
-    unknown40: u32,
+    unknown_40: u32,
     /// the same word again
-    unknown44: u32,
+    unknown_44: u32,
     /// a word whose role is not known
-    unknown48: u32,
+    unknown_48: u32,
     /// 16 bytes whose role is not known: a version-4 GUID, in Microsoft's byte order or in the big-endian
     /// order, or 16 zero bytes, in all but a few records
-    unknown52: refs.BytesSpan,
-    /// 16 bytes like unknown52
-    unknown80: refs.BytesSpan,
+    unknown_52: refs.BytesSpan,
+    /// 16 bytes like unknown_52
+    unknown_80: refs.BytesSpan,
     /// the 16-byte digest at offset 96, whose input is not known; empty when the record ends there
-    digest96: refs.BytesSpan,
-    /// which of the fields below follow digest96
+    digest_96: refs.BytesSpan,
+    /// which of the fields below follow digest_96
     tail_form: SaveTailForm,
     /// the big-endian word at offset 112, whose role is not known
-    unknown112: u32,
+    unknown_112: u32,
     /// the big-endian word at offset 116, whose role is not known
-    unknown116: u32,
+    unknown_116: u32,
     /// LW_SAVE_TAIL_FORM_GUID_BYTE: the byte at offset 136; LW_SAVE_TAIL_FORM_GUID_WORDS and
     /// LW_SAVE_TAIL_FORM_DIGEST: the big-endian word there; its role is not known
-    unknown136: u32,
+    unknown_136: u32,
     /// the big-endian word at offset 140, whose role is not known
-    unknown140: u32,
-    /// the 16 bytes at offset 120, like unknown52
-    unknown120: refs.BytesSpan,
+    unknown_140: u32,
+    /// the 16 bytes at offset 120, like unknown_52
+    unknown_120: refs.BytesSpan,
     /// LW_SAVE_TAIL_FORM_DIGEST, the 16 bytes at offset 144: the MD5 digest of no bytes, 16 zero bytes or
     /// another digest whose input is not known
-    digest144: refs.BytesSpan,
-    /// LW_SAVE_TAIL_FORM_OTHER, what follows digest96
-    tail: refs.BytesSpan,
+    digest_144: refs.BytesSpan,
+    /// LW_SAVE_TAIL_FORM_OTHER, what follows digest_96
+    rest: refs.BytesSpan,
 
     pub const header_name = "lw_save_record";
     pub const sorted = [_][]const u8{};
@@ -2473,23 +2474,23 @@ pub const History = extern struct {
     /// the revision number
     revision: u32,
     /// a word that is zero in the usual record
-    reserved12: u32,
+    zero_12: u32,
     /// a word that is zero in the usual record
-    reserved28: u32,
+    zero_28: u32,
     /// a word that is zero in the usual record
-    reserved32: u32,
+    zero_32: u32,
     /// the top of a rectangle whose role is not known
-    top: i16,
+    unknown_rect_top: i16,
     /// the left of that rectangle
-    left: i16,
+    unknown_rect_left: i16,
     /// the bottom of that rectangle
-    bottom: i16,
+    unknown_rect_bottom: i16,
     /// the right of that rectangle
-    right: i16,
+    unknown_rect_right: i16,
     /// a word whose role is not known
-    unknown16: u32,
+    unknown_16: u32,
     /// a word whose role is not known
-    unknown36: u32,
+    unknown_36: u32,
 
     pub const header_name = "lw_history";
     pub const sorted = [_][]const u8{};
@@ -2520,7 +2521,7 @@ pub const Font = extern struct {
     /// the point size
     size: u16,
     /// bits whose roles are not known
-    flags: u8,
+    unknown_6: u8,
     /// style bits
     style: u8,
     /// the weight
@@ -2528,9 +2529,9 @@ pub const Font = extern struct {
     /// the pixel size it renders at
     resolved_size: u16,
     /// a metric whose role is not known
-    metric_a: u16,
+    unknown_12: u16,
     /// a metric whose role is not known
-    metric_b: u16,
+    unknown_14: u16,
     /// the font's name; empty when it has none
     name: refs.TextSpan,
 
@@ -2577,28 +2578,28 @@ pub const Image = extern struct {
     /// bits per pixel
     depth: u16,
     /// not LW_IMAGE_FORM_HEADER: the half-word at offset 16, whose role is not known
-    unknown16: u16,
+    unknown_16: u16,
     /// the raster's size in bytes; another value before a PNG
     pixel_bytes: i32,
     /// the PNG forms: the PNG; otherwise LW_NONE
     picture: PictureRow,
     /// not LW_IMAGE_FORM_HEADER: the word at offset 12, the number of bytes after it
-    length12: u32,
+    length_12: u32,
     /// not LW_IMAGE_FORM_HEADER: the word at offset 18, the number of bytes after it
-    length18: u32,
+    length_18: u32,
     /// not LW_IMAGE_FORM_HEADER: the word at offset 40, whose role is not known
-    unknown40: u32,
+    unknown_40: u32,
     /// not LW_IMAGE_FORM_HEADER: the half-word at offset 44, whose role is not known
-    unknown44: u16,
+    unknown_44: u16,
     /// LW_IMAGE_FORM_PADDED_PNG: the half-word at offset 46, whose role is not known
-    unknown46: u16,
+    unknown_46: u16,
     /// LW_IMAGE_FORM_HEADER, the 6 bytes after the geometry
     head: refs.BytesSpan,
     /// LW_IMAGE_FORM_RASTER, width * height * depth / 8 bytes of pixels, whose channel order and row
     /// padding are not known
     pixels: refs.BytesSpan,
     /// what follows the PNG or the pixels
-    trailer: refs.BytesSpan,
+    rest: refs.BytesSpan,
 
     pub const header_name = "lw_image";
     pub const sorted = [_][]const u8{};
@@ -2659,26 +2660,26 @@ pub const Code = extern struct {
     architecture: u32,
     /// the word at offset 0, whose role is not known; in LW_CODE_FORM_REGIONS, an offset that lies in a
     /// region
-    unknown0: u32,
+    unknown_0: u32,
     /// the word at offset 8: the offset where the regions end, and where the fixup table begins in
     /// LW_CODE_FORM_REGIONS and the entries in LW_CODE_FORM_LISTS
     table_at: u32,
     /// the word at offset 12, whose role is not known
-    unknown12: u32,
+    unknown_12: u32,
     /// the word at offset 16, whose role is not known
-    unknown16: u32,
-    /// LW_CODE_FORM_REGIONS, and LW_CODE_FORM_LISTS when unknown12 has bit 0x100: the word at offset 24,
+    unknown_16: u32,
+    /// LW_CODE_FORM_REGIONS, and LW_CODE_FORM_LISTS when unknown_12 has bit 0x100: the word at offset 24,
     /// whose role is not known
-    unknown24: u32,
-    /// LW_CODE_FORM_REGIONS, and LW_CODE_FORM_LISTS when unknown12 has bit 0x100: the word at offset 28,
+    unknown_24: u32,
+    /// LW_CODE_FORM_REGIONS, and LW_CODE_FORM_LISTS when unknown_12 has bit 0x100: the word at offset 28,
     /// whose role is not known
-    unknown28: u32,
+    unknown_28: u32,
     /// LW_CODE_FORM_REGIONS: how many zero bytes lie between the header and the first region;
     /// LW_CODE_FORM_LISTS: how many lie between the pages and the trailer
     fill: u32,
     /// LW_CODE_FORM_REGIONS and LW_CODE_FORM_LISTS: the word after "CODE", whose role is not known
-    trailer_unknown4: u32,
-    /// LW_CODE_FORM_LISTS: how many zero bytes lie between trailer_unknown4 and the trailer's offset, a
+    trailer_unknown_4: u32,
+    /// LW_CODE_FORM_LISTS: how many zero bytes lie between trailer_unknown_4 and the trailer's offset, a
     /// multiple of four
     trailer_fill: u32,
     /// LW_CODE_FORM_LISTS: 1 when the trailer ends with a count of texts, 0 when it ends with the
@@ -2699,7 +2700,7 @@ pub const Code = extern struct {
     /// an offset into the region
     pages: refs.BytesSpan,
     /// LW_CODE_FORM_IMAGE, what follows the header
-    image: refs.BytesSpan,
+    rest: refs.BytesSpan,
 
     pub const header_name = "lw_code";
     pub const sorted = [_][]const u8{};
@@ -2710,8 +2711,8 @@ pub const CodeRegion = extern struct {
     offset: u32,
     /// machine code and data for the section's architecture
     bytes: refs.BytesSpan,
-    /// those the table lists after this region's offset, whose addends, added to that offset, do not pass
-    /// the fixup table
+    /// those the table lists after this region's offset, whose unknown_8 words, added to that offset, do
+    /// not pass the fixup table
     fixups: refs.Run(Table.code_fixup, CodeFixup),
 
     pub const header_name = "lw_code_region";
@@ -2720,9 +2721,9 @@ pub const CodeRegion = extern struct {
 
 pub const CodeImport = extern struct {
     /// the first half-word, whose role is not known
-    id: u16,
+    unknown_0: u16,
     /// the second half-word, whose role is not known
-    group: u16,
+    unknown_2: u16,
     /// its fixups
     fixups: refs.Run(Table.code_fixup, CodeFixup),
 
@@ -2731,15 +2732,15 @@ pub const CodeImport = extern struct {
 };
 
 pub const CodeFixup = extern struct {
-    /// the first half-word, whose role is not known; in i386 sections a fixup of kind 2 follows a byte
-    /// 0xE8
-    kind: u16,
+    /// the first half-word, whose role is not known; in i386 sections a fixup whose unknown_0 is 2 follows
+    /// a byte 0xE8
+    unknown_0: u16,
     /// the region the place lies in, counting the section's regions from 0
     region: u16,
     /// where the place lies, from the start of that region
     offset: u32,
     /// the third word, whose role is not known but for the bound lw_code_region.fixups states
-    addend: u32,
+    unknown_8: u32,
 
     pub const header_name = "lw_code_fixup";
     pub const sorted = [_][]const u8{};
@@ -2748,7 +2749,7 @@ pub const CodeFixup = extern struct {
 pub const TagStore = extern struct {
     section: SectionRow,
     form: TagStoreForm,
-    framing: TagValueFraming,
+    value_framing: TagValueFraming,
     /// LW_TAG_STORE_FORM_DIAGRAM: an oid and a tag count per object, two words each
     objects: refs.Run(Table.word, Word),
     /// its tags
@@ -2800,7 +2801,7 @@ pub const IconEdit = extern struct {
     /// the version, in ASCII, before the carriage return
     version: refs.TextSpan,
     /// the parts of the qualified name of its class
-    class: refs.Run(Table.text, Text),
+    class_name_parts: refs.Run(Table.text, Text),
     /// the major part of the class version
     class_major: u16,
     /// the minor part of the class version
@@ -2810,13 +2811,13 @@ pub const IconEdit = extern struct {
     /// the build part of the class version
     class_build: u16,
     /// the first half-word of the object's data, whose role is not known
-    unknown0: u16,
+    data_unknown_0: u16,
     /// the second half-word of the object's data, whose role is not known
-    unknown2: u16,
+    data_unknown_2: u16,
     /// the path's type half-word
     path_type: u32,
     /// the path's components
-    path: refs.Run(Table.text, Text),
+    path_components: refs.Run(Table.text, Text),
     /// the picture after the path, LabVIEW picture drawing instructions
     composite: refs.BytesSpan,
     /// its layers, in file order
@@ -2828,7 +2829,7 @@ pub const IconEdit = extern struct {
     /// the font name
     font: refs.TextSpan,
     /// the five bytes after the font name, one per row, whose roles are not known
-    bytes: refs.Run(Table.word, Word),
+    end_bytes: refs.Run(Table.word, Word),
 
     pub const header_name = "lw_icon_edit";
     pub const sorted = [_][]const u8{};
@@ -2836,7 +2837,7 @@ pub const IconEdit = extern struct {
 
 pub const IconLayer = extern struct {
     /// the parts of the qualified name of its class
-    class: refs.Run(Table.text, Text),
+    class_name_parts: refs.Run(Table.text, Text),
     /// the major part of the class version
     class_major: u16,
     /// the minor part of the class version
@@ -2846,34 +2847,34 @@ pub const IconLayer = extern struct {
     /// the build part of the class version
     class_build: u16,
     /// the first signed word of its data, whose role is not known
-    unknown0: i32,
+    unknown_0: i32,
     /// the second signed word of its data, whose role is not known
-    unknown4: i32,
+    unknown_4: i32,
     /// the layer's name
     name: refs.TextSpan,
     /// the first byte after the name, whose role is not known
-    unknown_end0: u8,
+    end_unknown_0: u8,
     /// the second byte after the name, whose role is not known
-    unknown_end1: u8,
+    end_unknown_1: u8,
     /// the half-word after those two bytes, whose role is not known
-    unknown_end2: u16,
-    form: IconPictureForm,
+    end_unknown_2: u16,
+    picture_form: IconPictureForm,
     /// the top of the rectangle the pixels fill
-    top: i16,
+    rect_top: i16,
     /// the left of the rectangle the pixels fill
-    left: i16,
+    rect_left: i16,
     /// the bottom of the rectangle the pixels fill
-    bottom: i16,
+    rect_bottom: i16,
     /// the right of the rectangle the pixels fill
-    right: i16,
+    rect_right: i16,
     /// bits per pixel
     depth: u16,
     /// the half-word at offset 28 of the instruction, whose role is not known
-    unknown28: u16,
+    picture_unknown_28: u16,
     /// the word at offset 20 of the instruction, whose role is not known
-    unknown20: u32,
+    picture_unknown_20: u32,
     /// the word at offset 24 of the instruction, whose role is not known
-    unknown24: u32,
+    picture_unknown_24: u32,
     /// the pixels, whose row layout is not established
     pixels: refs.BytesSpan,
     /// LW_ICON_PICTURE_FORM_MASKED, what follows the pixels
@@ -2888,13 +2889,13 @@ pub const IconLayer = extern struct {
 pub const Print = extern struct {
     section: SectionRow,
     /// a word that is zero in the usual record
-    zero0: u32,
+    zero_0: u32,
     /// a word whose role is not known: 1, or 0x01000000 in some records
-    unknown4: u32,
+    unknown_4: u32,
     /// a word that is zero in the usual record
-    zero16: u32,
+    zero_16: u32,
     /// a word that is zero in the usual record
-    zero24: u32,
+    zero_24: u32,
     /// how many pixels make a point
     pixels_per_point: f32,
     /// the top margin
@@ -2906,7 +2907,7 @@ pub const Print = extern struct {
     /// the right margin
     margin_right: f32,
     /// a float that is one half in the usual record
-    half116: f32,
+    unknown_116: f32,
     /// the printable area's height in pixels
     printable_height_pixels: u16,
     /// the printable area's width in pixels
@@ -2920,27 +2921,27 @@ pub const Print = extern struct {
     /// the printable area's width in points, a second time
     printable_width_points_again: u16,
     /// a word whose role is not known
-    unknown8: u32,
+    unknown_8: u32,
     /// a word whose role is not known
-    unknown12: u32,
+    unknown_12: u32,
     /// a word whose role is not known
-    unknown36: u32,
+    unknown_36: u32,
     /// a word whose role is not known; big-endian in the file
-    unknown40: u32,
+    unknown_40: u32,
     /// a word whose role is not known; big-endian in the file
-    unknown44: u32,
+    unknown_44: u32,
     /// a word whose role is not known
-    unknown76: u32,
+    unknown_76: u32,
     /// a word whose role is not known
-    unknown80: u32,
+    unknown_80: u32,
     /// a word whose role is not known
-    unknown84: u32,
+    unknown_84: u32,
     /// a word whose role is not known
-    unknown88: u32,
+    unknown_88: u32,
     /// a word whose role is not known
-    unknown108: u32,
+    unknown_108: u32,
     /// big-endian u32 words after the record
-    extra: refs.Run(Table.word, Word),
+    extra_words: refs.Run(Table.word, Word),
 
     pub const header_name = "lw_print";
     pub const sorted = [_][]const u8{};
@@ -2969,7 +2970,7 @@ pub const Metafile = extern struct {
     /// the size the header states
     file_bytes: u32,
     /// the record count the header states
-    record_count: u32,
+    header_record_count: u32,
     /// the number of handles the header states
     handle_count: u16,
     /// zero
@@ -3003,7 +3004,7 @@ pub const MetafileRecord = extern struct {
     /// the record type
     type: u32,
     /// what of the record's parameters is not read
-    parameters: refs.BytesSpan,
+    rest: refs.BytesSpan,
     /// the fixed fields of a bitmap record or a public comment record, or all of a record read as words
     words: refs.Run(Table.word, Word),
     /// a bitmap record, the DIB header and color table its words place; empty when none
@@ -3020,45 +3021,45 @@ pub const MetafileRecord = extern struct {
 pub const TextRecord = extern struct {
     section: SectionRow,
     /// a word whose role is not known
-    unknown8: u32,
+    unknown_8: u32,
     /// the background color as 0x00RRGGBB
     background: u32,
     /// a word that is zero in the usual record
-    zero36: u32,
+    zero_36: u32,
     /// the top of a rectangle
-    top: i16,
+    rect_top: i16,
     /// the left of that rectangle
-    left: i16,
+    rect_left: i16,
     /// the bottom of that rectangle
-    bottom: i16,
+    rect_bottom: i16,
     /// the right of that rectangle
-    right: i16,
+    rect_right: i16,
     /// the word at offset 0, whose role is not known
-    unknown0: u32,
+    unknown_0: u32,
     /// the word at offset 4, whose role is not known
-    unknown4: u32,
+    unknown_4: u32,
     /// the word at offset 20, whose role is not known
-    unknown20: u32,
+    unknown_20: u32,
     /// the word at offset 24, whose role is not known
-    unknown24: u32,
+    unknown_24: u32,
     /// the word at offset 28, whose role is not known
-    unknown28: u32,
+    unknown_28: u32,
     /// the word at offset 32, whose role is not known
-    unknown32: u32,
+    unknown_32: u32,
     /// the word at offset 44, whose role is not known
-    unknown44: u32,
+    unknown_44: u32,
     /// the word at offset 48, whose role is not known
-    unknown48: u32,
+    unknown_48: u32,
     /// the word at offset 52, whose role is not known
-    unknown52: u32,
+    unknown_52: u32,
     /// the word at offset 56, whose role is not known
-    unknown56: u32,
+    unknown_56: u32,
     /// the word at offset 60, whose role is not known
-    unknown60: u32,
+    unknown_60: u32,
     /// the word at offset 64, whose role is not known
-    unknown64: u32,
+    unknown_64: u32,
     /// the word at offset 68, whose role is not known
-    unknown68: u32,
+    unknown_68: u32,
     /// the runs, each a u32 length and text
     runs: refs.Run(Table.text, Text),
 
@@ -3071,7 +3072,7 @@ pub const CHeap = extern struct {
     /// the records of the stream
     records: refs.Run(Table.record, Record),
     /// what follows the last record of the stream the library could frame
-    tail: refs.BytesSpan,
+    rest: refs.BytesSpan,
     /// the values of the table, in order
     values: refs.Run(Table.word, Word),
 
@@ -3082,13 +3083,13 @@ pub const CHeap = extern struct {
 pub const Directory = extern struct {
     section: SectionRow,
     /// the word at offset 0, whose role is not known
-    unknown0: u32,
+    unknown_0: u32,
     /// the word after adir: the directory's format
     version: u32,
     /// the word at offset 12, whose role is not known
-    unknown12: u32,
+    unknown_12: u32,
     /// the word at offset 16, whose role is not known
-    unknown16: u32,
+    unknown_16: u32,
     /// its entries
     entries: refs.Run(Table.directory_entry, DirectoryEntry),
 
@@ -3104,15 +3105,15 @@ pub const DirectoryEntry = extern struct {
     /// the member's lw_save_record.version, where the member has one
     version: u32,
     /// the word at offset 12, whose role is not known
-    unknown12: u32,
+    unknown_12: u32,
     /// the word at offset 16, whose role is not known
-    unknown16: u32,
+    unknown_16: u32,
     /// the word at offset 20, whose role is not known
-    unknown20: u32,
+    unknown_20: u32,
     /// the word at offset 24, whose role is not known
-    unknown24: u32,
+    unknown_24: u32,
     /// the word at offset 28, whose role is not known
-    unknown28: u32,
+    unknown_28: u32,
     /// the member's name, as its UCRF section is named
     name: refs.TextSpan,
 
@@ -3253,9 +3254,9 @@ pub const Object = extern struct {
     /// by its number attribute 0x12d (LabVIEW 8.5 and earlier), that section's one run, else, for a node,
     /// its label child's; empty when none, and when the TRec section holds no run or more than one.
     ///
-    /// A control's label is lw_control.label. A label the file packs in a number (attribute 0x22, up to
-    /// four characters, the first in the highest byte) is held as the span of those characters, which the
-    /// library writes to the pool past its stored bytes
+    /// A control's label is lw_control.label_row. A label the file packs in a number (attribute 0x22, up
+    /// to four characters, the first in the highest byte) is held as the span of those characters, which
+    /// the library writes to the pool past its stored bytes
     label: refs.TextSpan,
     /// its type: its own, else that of the object it stands for; LW_NONE when none
     type: TypeRow,
@@ -3311,7 +3312,7 @@ pub const Reference = extern struct {
     /// the object with that oid, or LW_NONE when no object has it
     target: ObjectRow,
     /// the record's id: see LW_T_ATTRIBUTE
-    kind: u32,
+    record_id: u32,
 
     pub const header_name = "lw_reference";
     pub const sorted = [_][]const u8{};
@@ -3321,7 +3322,7 @@ pub const Extent = extern struct {
     /// the table of the stored row
     table: Table,
     /// index into lw_describe(table)->fields, or LW_NO_FIELD for the row as a whole
-    field: u16,
+    field_index: u16,
     /// the stored row
     row: u32,
     /// where it starts in the inflated emission
@@ -3361,7 +3362,7 @@ pub const Node = extern struct {
     /// how `path` is rooted
     path_base: PathBase,
     /// the components of `path`, outermost first
-    path_parts: refs.Run(Table.derived_text, DerivedText),
+    path_components: refs.Run(Table.derived_text, DerivedText),
     /// the root of the heap it is in
     diagram: ObjectRow,
 
@@ -3450,17 +3451,15 @@ pub const Wire = extern struct {
     type_code: u8,
     /// array dimensions around that type
     dimensions: u8,
-    fidelity: RouteFidelity,
+    route_fidelity: RouteFidelity,
     /// which of type_code and dimensions the wire records
-    known: WireFlags,
+    flags: WireFlags,
     /// the depth the wire records beside its type code, from which `dimensions` follows
-    depth: u8,
-    /// zero
-    reserved_0: u8,
+    type_depth: u8,
     /// zero
     reserved_1: u8,
     /// zero
-    reserved_2: u8,
+    reserved_2: u16,
     /// what flows, taken from its ends, the source first, each end's object typed as lw_terminal.type is;
     /// LW_NONE when no end has a type that fits the wire
     type: TypeRow,
@@ -3479,11 +3478,9 @@ pub const Wire = extern struct {
     /// it; 0 when unknown
     net_carries: u8,
     /// zero
-    net_reserved_0: u8,
+    reserved_3: u8,
     /// zero
-    net_reserved_1: u8,
-    /// zero
-    net_reserved_2: u8,
+    reserved_4: u16,
     net_flags: NetFlags,
     /// the wire end that drives it: its one end that is not a sink, else its one end that is a source;
     /// LW_NONE when it has neither
@@ -3505,12 +3502,12 @@ pub const WireEnd = extern struct {
     /// the object the end names, or LW_NONE when no object has that oid
     object: ObjectRow,
     /// the oid it names
-    oid: u32,
+    object_oid: u32,
     /// what this end says flows, read as lw_wire.type is; LW_NONE when it says nothing that fits the wire
     type: TypeRow,
     /// which of anchor and meets are known, and whether the face the wire heads for lies behind its last
     /// turn
-    has: WireEndFlags,
+    flags: WireEndFlags,
     /// the thing the end is on: the node's icon, the structure's border piece, the constant
     anchor_left: i32,
     /// the thing the end is on: the node's icon, the structure's border piece, the constant
@@ -3532,7 +3529,7 @@ pub const WireEnd = extern struct {
     /// 0 when that point is the segment's `from`, 1 when it is its `to`
     segment_point: u32,
     /// how the wire's drawn end at this end was placed
-    placed: EndPlacement,
+    placement: EndPlacement,
     /// steps of -1, 0 or 1, the direction the wire travels as it arrives here
     heading_x: i32,
     /// steps of -1, 0 or 1, the direction the wire travels as it arrives here
@@ -3627,9 +3624,9 @@ pub const Constant = extern struct {
     type: TypeRow,
     kind: ConstantKind,
     /// zero
-    reserved: u8,
+    reserved_1: u8,
     /// zero
-    reserved2: u16,
+    reserved_2: u16,
     /// for an array: the index of the element its display starts at, the arrayElementValue attribute in
     /// the array index group of its array object; 0 when none
     first_shown: u32,
@@ -3660,13 +3657,13 @@ pub const Constant = extern struct {
     /// the file holds them
     elements: refs.Run(Table.constant, Constant),
     /// the size of each dimension of an array
-    dims: refs.Run(Table.derived_word, DerivedWord),
+    dimensions: refs.Run(Table.derived_word, DerivedWord),
     /// for a path: its components, outermost first
-    parts: refs.Run(Table.derived_text, DerivedText),
+    path_components: refs.Run(Table.derived_text, DerivedText),
     /// for a path: how it is rooted
     path_base: PathBase,
     /// zero
-    reserved3: u32,
+    reserved_3: u32,
     /// for a timestamp: the part of a second, in units of 2^-64 s
     fraction: u64,
 
@@ -3692,7 +3689,7 @@ pub const Control = extern struct {
     /// 1 for an indicator, 0 for a control
     indicator: refs.Flag(u8),
     /// which of minimum and maximum it has
-    range: ControlFlags,
+    flags: ControlFlags,
     /// zero
     reserved: u16,
     /// the items of an enum or ring; of a boolean, the texts of its button (1, 2 or 4 of them).
@@ -3702,7 +3699,7 @@ pub const Control = extern struct {
     /// list has its item indices as values, and an enum never has one
     items: refs.Run(Table.derived_text, DerivedText),
     /// the node that stands for it on the diagram, or LW_NONE
-    diagram_terminal: NodeRow,
+    terminal_node: NodeRow,
     /// the minimum, when range has LW_CONTROL_FLAG_HAS_MINIMUM
     minimum: f64,
     /// the maximum, when range has LW_CONTROL_FLAG_HAS_MAXIMUM
@@ -3711,7 +3708,7 @@ pub const Control = extern struct {
     /// when none.
     ///
     /// Its text is that of its object: lw_object.label
-    label: LabelRow,
+    label_row: LabelRow,
     /// its default value: a row of LW_T_CONSTANT whose object is `object`, read by `type`, from its
     /// defaultData attribute (0x25a) on `object`, a number or the flattened value; in a file saved before
     /// LabVIEW 10.0 without one, from the data slot of the type-map entry its tdOffset attribute (0x127)
@@ -3799,10 +3796,10 @@ pub const LinkPath = extern struct {
     /// the link it is a path of
     link: LinkRow,
     /// the link part that holds the path
-    part: LinkPartRow,
-    base: PathBase,
+    link_part: LinkPartRow,
+    path_base: PathBase,
     /// its components, outermost first
-    parts: refs.Run(Table.derived_text, DerivedText),
+    components: refs.Run(Table.derived_text, DerivedText),
     /// 1 when it lies under LabVIEW's own library folder
     in_vi_lib: refs.Flag(u32),
 
@@ -3843,7 +3840,7 @@ pub const Summary = extern struct {
     /// its window title; empty when it has none, and for a library
     title: refs.TextSpan,
     /// the LabVIEW that saved it, or LW_NONE
-    version: VersionRow,
+    version_row: VersionRow,
     /// the libraries that own it, outermost first
     libraries: refs.Run(Table.derived_text, DerivedText),
     /// the root of its main block diagram, or LW_NONE
@@ -3891,7 +3888,7 @@ pub const Coverage = extern struct {
     section: SectionRow,
     /// the length of its body, inflated; for a section that holds a file, the length of that file's
     /// LW_EMIT_FORM_INFLATED emission
-    bytes: u32,
+    inflated_len: u32,
     /// how many of those the library stores without understanding: fields of type LW_FIELD_TYPE_UNDECODED,
     /// and the bytes of LW_RECORD_SHAPE_BYTES records whose id has no row of LW_T_ATTRIBUTE or a row of
     /// value kind LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER, and of each defaultData record (attribute
@@ -3902,7 +3899,7 @@ pub const Coverage = extern struct {
     /// all-zero value included; one that reads only in part, as a cluster with a member the library cannot
     /// read, is LW_CONSTANT_KIND_UNDECODED and all its bytes count. A data slot's value is framed by the
     /// data-space walk by its entry's type and does not count. For a section that holds a file, the sum of
-    /// the inner document's rows, at most `bytes`
+    /// the inner document's rows, at most `inflated_len`
     undecoded: u32,
     /// where its stored bytes start in the bytes lw_parse was given (counting lw_file.image_at; for a
     /// document lw_open gives, in its section's inflated body), after the section's length word; 0 for a
@@ -3942,7 +3939,7 @@ pub const Label = extern struct {
     /// frame or a pane holds.
     ///
     /// Other values, 11 the commonest, are not yet established
-    role: u32,
+    part_role: u32,
 
     pub const header_name = "lw_label";
     pub const sorted = [_][]const u8{"object"};
@@ -4023,9 +4020,9 @@ pub const Class = extern struct {
 pub const Attribute = extern struct {
     /// the record id; with `space` above it, (space << 16) | id, the key
     id: u16,
-    space: IdSpace,
+    id_space: IdSpace,
     /// how to read the record's value
-    value: ValueKind,
+    value_kind: ValueKind,
     standing: Standing,
     name: refs.CatalogSpan,
 
@@ -4035,13 +4032,13 @@ pub const Attribute = extern struct {
     /// The parts of the key `lw_find` matches, part 1 first.
     pub const Key = struct {
         id: u16,
-        space: IdSpace,
+        id_space: IdSpace,
 
         /// The key as `lw_find` takes it: part 1 in the lowest bits.
         pub fn packed64(k: Key) u64 {
             var v: u64 = 0;
             v |= @as(u64, @as(u16, @bitCast(k.id))) << 0;
-            v |= @as(u64, @as(u16, @backingInt(k.space))) << 16;
+            v |= @as(u64, @as(u16, @backingInt(k.id_space))) << 16;
             return v;
         }
     };
@@ -4053,7 +4050,7 @@ pub const TypeCode = extern struct {
     /// the bytes of one flattened value of the code, big-endian; 0 where the code fixes none
     width: u8,
     /// what kind of number its values are
-    numeric: NumericKind,
+    numeric_kind: NumericKind,
     family: TypeFamily,
     name: refs.CatalogSpan,
 
@@ -4120,7 +4117,7 @@ pub const Primitive = extern struct {
     id: u32,
     name: refs.CatalogSpan,
     /// how the name is known
-    basis: NameBasis,
+    name_basis: NameBasis,
 
     pub const header_name = "lw_primitive";
     pub const sorted = [_][]const u8{};
@@ -4142,7 +4139,7 @@ pub const PrimitiveTerminal = extern struct {
     /// a key of LW_T_PRIMITIVE; or, when by_class is 1, the class code of a diagram node
     id: u32,
     /// lw_terminal.index
-    terminal: u16,
+    terminal_index: u16,
     /// 1 when id is a class code
     by_class: refs.Flag(u16),
     /// of the icon
@@ -4342,14 +4339,14 @@ pub const plain = struct {
         section: u32 = std.math.maxInt(u32),
         records_first: u32 = 0,
         records_count: u32 = 0,
-        tail: Span = .empty,
+        rest: Span = .empty,
     };
 
     pub const Record = extern struct {
         end: u32 = 0,
         id: u16 = 0,
         shape: u8 = 0,
-        form: u8 = 0,
+        flags: u8 = 0,
         value: u32 = 0,
         extent: u32 = 0,
     };
@@ -4364,8 +4361,8 @@ pub const plain = struct {
         types_first: u32 = 0,
         types_count: u32 = 0,
         nested_count: u32 = 0,
-        top_first: u32 = 0,
-        top_count: u32 = 0,
+        top_types_first: u32 = 0,
+        top_types_count: u32 = 0,
         grammar: u32 = 0,
     };
 
@@ -4382,8 +4379,8 @@ pub const plain = struct {
         words_count: u32 = 0,
         texts_first: u32 = 0,
         texts_count: u32 = 0,
-        extra_first: u32 = 0,
-        extra_count: u32 = 0,
+        extra_words_first: u32 = 0,
+        extra_words_count: u32 = 0,
         rest: Span = .empty,
     };
 
@@ -4391,13 +4388,13 @@ pub const plain = struct {
         section: u32 = std.math.maxInt(u32),
         form: u32 = 0,
         pool: u32 = std.math.maxInt(u32),
-        first: u32 = 0,
+        first_position: u32 = 0,
         entries_first: u32 = 0,
         entries_count: u32 = 0,
     };
 
     pub const TypeMapEntry = extern struct {
-        type: u32 = 0,
+        type_index: u32 = 0,
         flags: u32 = 0,
     };
 
@@ -4421,7 +4418,7 @@ pub const plain = struct {
 
     pub const DataSlot = extern struct {
         entry: u32 = std.math.maxInt(u32),
-        before: Span = .empty,
+        rest: Span = .empty,
         value: Span = .empty,
     };
 
@@ -4450,7 +4447,7 @@ pub const plain = struct {
         value: u32 = 0,
         extent: u32 = 0,
         bytes: Span = .empty,
-        skipped: Span = .empty,
+        rest: Span = .empty,
     };
 
     pub const TextBlock = extern struct {
@@ -4479,8 +4476,8 @@ pub const plain = struct {
 
     pub const NumberRecord = extern struct {
         word: u32 = 0,
-        second: u32 = 0,
-        byte: u8 = 0,
+        unknown_4: u32 = 0,
+        unknown_8: u8 = 0,
         scope: u8 = 0,
         reserved: u16 = 0,
     };
@@ -4510,34 +4507,34 @@ pub const plain = struct {
         version: u32 = 0,
         status_flags: u32 = 0,
         option_flags: u32 = 0,
-        flags12: u32 = 0,
+        flags_12: u32 = 0,
         state_flags: u32 = 0,
-        unknown28: u32 = 0,
+        unknown_28: u32 = 0,
         execution_system: i32 = 0,
-        front_panel_grid: u32 = 0,
-        block_diagram_grid: u32 = 0,
-        unknown16: u16 = 0,
+        panel_grid: u32 = 0,
+        diagram_grid: u32 = 0,
+        unknown_16: u16 = 0,
         window_flags: u16 = 0,
-        hidden_buttons: u16 = 0,
-        front_panel_flags: u16 = 0,
+        hidden_button_flags: u16 = 0,
+        panel_flags: u16 = 0,
         priority: u16 = 0,
-        vi_type: u16 = 0,
+        kind: u16 = 0,
         region: u16 = 0,
         control_style: u16 = 0,
-        unknown40: u32 = 0,
-        unknown44: u32 = 0,
-        unknown48: u32 = 0,
-        unknown52: Span = .empty,
-        unknown80: Span = .empty,
-        digest96: Span = .empty,
+        unknown_40: u32 = 0,
+        unknown_44: u32 = 0,
+        unknown_48: u32 = 0,
+        unknown_52: Span = .empty,
+        unknown_80: Span = .empty,
+        digest_96: Span = .empty,
         tail_form: u32 = 0,
-        unknown112: u32 = 0,
-        unknown116: u32 = 0,
-        unknown136: u32 = 0,
-        unknown140: u32 = 0,
-        unknown120: Span = .empty,
-        digest144: Span = .empty,
-        tail: Span = .empty,
+        unknown_112: u32 = 0,
+        unknown_116: u32 = 0,
+        unknown_136: u32 = 0,
+        unknown_140: u32 = 0,
+        unknown_120: Span = .empty,
+        digest_144: Span = .empty,
+        rest: Span = .empty,
     };
 
     pub const History = extern struct {
@@ -4545,15 +4542,15 @@ pub const plain = struct {
         format_version: u32 = 0,
         flags: u32 = 0,
         revision: u32 = 0,
-        reserved12: u32 = 0,
-        reserved28: u32 = 0,
-        reserved32: u32 = 0,
-        top: i16 = 0,
-        left: i16 = 0,
-        bottom: i16 = 0,
-        right: i16 = 0,
-        unknown16: u32 = 0,
-        unknown36: u32 = 0,
+        zero_12: u32 = 0,
+        zero_28: u32 = 0,
+        zero_32: u32 = 0,
+        unknown_rect_top: i16 = 0,
+        unknown_rect_left: i16 = 0,
+        unknown_rect_bottom: i16 = 0,
+        unknown_rect_right: i16 = 0,
+        unknown_16: u32 = 0,
+        unknown_36: u32 = 0,
     };
 
     pub const FontTable = extern struct {
@@ -4570,12 +4567,12 @@ pub const plain = struct {
     pub const Font = extern struct {
         name_offset: u32 = 0,
         size: u16 = 0,
-        flags: u8 = 0,
+        unknown_6: u8 = 0,
         style: u8 = 0,
         weight: u16 = 0,
         resolved_size: u16 = 0,
-        metric_a: u16 = 0,
-        metric_b: u16 = 0,
+        unknown_12: u16 = 0,
+        unknown_14: u16 = 0,
         name: Span = .empty,
     };
 
@@ -4599,17 +4596,17 @@ pub const plain = struct {
         width: u16 = 0,
         height: u16 = 0,
         depth: u16 = 0,
-        unknown16: u16 = 0,
+        unknown_16: u16 = 0,
         pixel_bytes: i32 = 0,
         picture: u32 = std.math.maxInt(u32),
-        length12: u32 = 0,
-        length18: u32 = 0,
-        unknown40: u32 = 0,
-        unknown44: u16 = 0,
-        unknown46: u16 = 0,
+        length_12: u32 = 0,
+        length_18: u32 = 0,
+        unknown_40: u32 = 0,
+        unknown_44: u16 = 0,
+        unknown_46: u16 = 0,
         head: Span = .empty,
         pixels: Span = .empty,
-        trailer: Span = .empty,
+        rest: Span = .empty,
     };
 
     pub const Picture = extern struct {
@@ -4642,14 +4639,14 @@ pub const plain = struct {
         section: u32 = std.math.maxInt(u32),
         form: u32 = 0,
         architecture: u32 = 0,
-        unknown0: u32 = 0,
+        unknown_0: u32 = 0,
         table_at: u32 = 0,
-        unknown12: u32 = 0,
-        unknown16: u32 = 0,
-        unknown24: u32 = 0,
-        unknown28: u32 = 0,
+        unknown_12: u32 = 0,
+        unknown_16: u32 = 0,
+        unknown_24: u32 = 0,
+        unknown_28: u32 = 0,
         fill: u32 = 0,
-        trailer_unknown4: u32 = 0,
+        trailer_unknown_4: u32 = 0,
         trailer_fill: u32 = 0,
         counted: u32 = 0,
         regions_first: u32 = 0,
@@ -4660,7 +4657,7 @@ pub const plain = struct {
         texts_count: u32 = 0,
         entries: Span = .empty,
         pages: Span = .empty,
-        image: Span = .empty,
+        rest: Span = .empty,
     };
 
     pub const CodeRegion = extern struct {
@@ -4671,23 +4668,23 @@ pub const plain = struct {
     };
 
     pub const CodeImport = extern struct {
-        id: u16 = 0,
-        group: u16 = 0,
+        unknown_0: u16 = 0,
+        unknown_2: u16 = 0,
         fixups_first: u32 = 0,
         fixups_count: u32 = 0,
     };
 
     pub const CodeFixup = extern struct {
-        kind: u16 = 0,
+        unknown_0: u16 = 0,
         region: u16 = 0,
         offset: u32 = 0,
-        addend: u32 = 0,
+        unknown_8: u32 = 0,
     };
 
     pub const TagStore = extern struct {
         section: u32 = std.math.maxInt(u32),
         form: u32 = 0,
-        framing: u32 = 0,
+        value_framing: u32 = 0,
         objects_first: u32 = 0,
         objects_count: u32 = 0,
         entries_first: u32 = 0,
@@ -4718,17 +4715,17 @@ pub const plain = struct {
 
     pub const IconEdit = extern struct {
         version: Span = .empty,
-        class_first: u32 = 0,
-        class_count: u32 = 0,
+        class_name_parts_first: u32 = 0,
+        class_name_parts_count: u32 = 0,
         class_major: u16 = 0,
         class_minor: u16 = 0,
         class_fix: u16 = 0,
         class_build: u16 = 0,
-        unknown0: u16 = 0,
-        unknown2: u16 = 0,
+        data_unknown_0: u16 = 0,
+        data_unknown_2: u16 = 0,
         path_type: u32 = 0,
-        path_first: u32 = 0,
-        path_count: u32 = 0,
+        path_components_first: u32 = 0,
+        path_components_count: u32 = 0,
         composite: Span = .empty,
         layers_first: u32 = 0,
         layers_count: u32 = 0,
@@ -4737,32 +4734,32 @@ pub const plain = struct {
         words_first: u32 = 0,
         words_count: u32 = 0,
         font: Span = .empty,
-        bytes_first: u32 = 0,
-        bytes_count: u32 = 0,
+        end_bytes_first: u32 = 0,
+        end_bytes_count: u32 = 0,
     };
 
     pub const IconLayer = extern struct {
-        class_first: u32 = 0,
-        class_count: u32 = 0,
+        class_name_parts_first: u32 = 0,
+        class_name_parts_count: u32 = 0,
         class_major: u16 = 0,
         class_minor: u16 = 0,
         class_fix: u16 = 0,
         class_build: u16 = 0,
-        unknown0: i32 = 0,
-        unknown4: i32 = 0,
+        unknown_0: i32 = 0,
+        unknown_4: i32 = 0,
         name: Span = .empty,
-        unknown_end0: u8 = 0,
-        unknown_end1: u8 = 0,
-        unknown_end2: u16 = 0,
-        form: u32 = 0,
-        top: i16 = 0,
-        left: i16 = 0,
-        bottom: i16 = 0,
-        right: i16 = 0,
+        end_unknown_0: u8 = 0,
+        end_unknown_1: u8 = 0,
+        end_unknown_2: u16 = 0,
+        picture_form: u32 = 0,
+        rect_top: i16 = 0,
+        rect_left: i16 = 0,
+        rect_bottom: i16 = 0,
+        rect_right: i16 = 0,
         depth: u16 = 0,
-        unknown28: u16 = 0,
-        unknown20: u32 = 0,
-        unknown24: u32 = 0,
+        picture_unknown_28: u16 = 0,
+        picture_unknown_20: u32 = 0,
+        picture_unknown_24: u32 = 0,
         pixels: Span = .empty,
         mask: Span = .empty,
         picture: Span = .empty,
@@ -4770,34 +4767,34 @@ pub const plain = struct {
 
     pub const Print = extern struct {
         section: u32 = std.math.maxInt(u32),
-        zero0: u32 = 0,
-        unknown4: u32 = 0,
-        zero16: u32 = 0,
-        zero24: u32 = 0,
+        zero_0: u32 = 0,
+        unknown_4: u32 = 0,
+        zero_16: u32 = 0,
+        zero_24: u32 = 0,
         pixels_per_point: u32 = 0,
         margin_top: u32 = 0,
         margin_left: u32 = 0,
         margin_bottom: u32 = 0,
         margin_right: u32 = 0,
-        half116: u32 = 0,
+        unknown_116: u32 = 0,
         printable_height_pixels: u16 = 0,
         printable_width_pixels: u16 = 0,
         printable_height_points: u16 = 0,
         printable_width_points: u16 = 0,
         printable_height_points_again: u16 = 0,
         printable_width_points_again: u16 = 0,
-        unknown8: u32 = 0,
-        unknown12: u32 = 0,
-        unknown36: u32 = 0,
-        unknown40: u32 = 0,
-        unknown44: u32 = 0,
-        unknown76: u32 = 0,
-        unknown80: u32 = 0,
-        unknown84: u32 = 0,
-        unknown88: u32 = 0,
-        unknown108: u32 = 0,
-        extra_first: u32 = 0,
-        extra_count: u32 = 0,
+        unknown_8: u32 = 0,
+        unknown_12: u32 = 0,
+        unknown_36: u32 = 0,
+        unknown_40: u32 = 0,
+        unknown_44: u32 = 0,
+        unknown_76: u32 = 0,
+        unknown_80: u32 = 0,
+        unknown_84: u32 = 0,
+        unknown_88: u32 = 0,
+        unknown_108: u32 = 0,
+        extra_words_first: u32 = 0,
+        extra_words_count: u32 = 0,
     };
 
     pub const Metafile = extern struct {
@@ -4812,7 +4809,7 @@ pub const plain = struct {
         frame_bottom: i32 = 0,
         version: u32 = 0,
         file_bytes: u32 = 0,
-        record_count: u32 = 0,
+        header_record_count: u32 = 0,
         handle_count: u16 = 0,
         reserved: u16 = 0,
         description_length: u32 = 0,
@@ -4830,7 +4827,7 @@ pub const plain = struct {
 
     pub const MetafileRecord = extern struct {
         type: u32 = 0,
-        parameters: Span = .empty,
+        rest: Span = .empty,
         words_first: u32 = 0,
         words_count: u32 = 0,
         bitmap_info: Span = .empty,
@@ -4840,26 +4837,26 @@ pub const plain = struct {
 
     pub const TextRecord = extern struct {
         section: u32 = std.math.maxInt(u32),
-        unknown8: u32 = 0,
+        unknown_8: u32 = 0,
         background: u32 = 0,
-        zero36: u32 = 0,
-        top: i16 = 0,
-        left: i16 = 0,
-        bottom: i16 = 0,
-        right: i16 = 0,
-        unknown0: u32 = 0,
-        unknown4: u32 = 0,
-        unknown20: u32 = 0,
-        unknown24: u32 = 0,
-        unknown28: u32 = 0,
-        unknown32: u32 = 0,
-        unknown44: u32 = 0,
-        unknown48: u32 = 0,
-        unknown52: u32 = 0,
-        unknown56: u32 = 0,
-        unknown60: u32 = 0,
-        unknown64: u32 = 0,
-        unknown68: u32 = 0,
+        zero_36: u32 = 0,
+        rect_top: i16 = 0,
+        rect_left: i16 = 0,
+        rect_bottom: i16 = 0,
+        rect_right: i16 = 0,
+        unknown_0: u32 = 0,
+        unknown_4: u32 = 0,
+        unknown_20: u32 = 0,
+        unknown_24: u32 = 0,
+        unknown_28: u32 = 0,
+        unknown_32: u32 = 0,
+        unknown_44: u32 = 0,
+        unknown_48: u32 = 0,
+        unknown_52: u32 = 0,
+        unknown_56: u32 = 0,
+        unknown_60: u32 = 0,
+        unknown_64: u32 = 0,
+        unknown_68: u32 = 0,
         runs_first: u32 = 0,
         runs_count: u32 = 0,
     };
@@ -4868,17 +4865,17 @@ pub const plain = struct {
         section: u32 = std.math.maxInt(u32),
         records_first: u32 = 0,
         records_count: u32 = 0,
-        tail: Span = .empty,
+        rest: Span = .empty,
         values_first: u32 = 0,
         values_count: u32 = 0,
     };
 
     pub const Directory = extern struct {
         section: u32 = std.math.maxInt(u32),
-        unknown0: u32 = 0,
+        unknown_0: u32 = 0,
         version: u32 = 0,
-        unknown12: u32 = 0,
-        unknown16: u32 = 0,
+        unknown_12: u32 = 0,
+        unknown_16: u32 = 0,
         entries_first: u32 = 0,
         entries_count: u32 = 0,
     };
@@ -4887,11 +4884,11 @@ pub const plain = struct {
         id: u32 = 0,
         kind: u32 = 0,
         version: u32 = 0,
-        unknown12: u32 = 0,
-        unknown16: u32 = 0,
-        unknown20: u32 = 0,
-        unknown24: u32 = 0,
-        unknown28: u32 = 0,
+        unknown_12: u32 = 0,
+        unknown_16: u32 = 0,
+        unknown_20: u32 = 0,
+        unknown_24: u32 = 0,
+        unknown_28: u32 = 0,
         name: Span = .empty,
     };
 
@@ -4925,12 +4922,12 @@ pub const plain = struct {
         record: u32 = std.math.maxInt(u32),
         target_oid: u32 = 0,
         target: u32 = std.math.maxInt(u32),
-        kind: u32 = 0,
+        record_id: u32 = 0,
     };
 
     pub const Extent = extern struct {
         table: u16 = 0,
-        field: u16 = std.math.maxInt(u16),
+        field_index: u16 = std.math.maxInt(u16),
         row: u32 = 0,
         at: u32 = 0,
         len: u32 = 0,
@@ -4949,8 +4946,8 @@ pub const plain = struct {
         text: Span = .empty,
         path: Span = .empty,
         path_base: u32 = 0,
-        path_parts_first: u32 = 0,
-        path_parts_count: u32 = 0,
+        path_components_first: u32 = 0,
+        path_components_count: u32 = 0,
         diagram: u32 = std.math.maxInt(u32),
     };
 
@@ -4979,17 +4976,19 @@ pub const plain = struct {
         object: u32 = std.math.maxInt(u32),
         type_code: u8 = 0,
         dimensions: u8 = 0,
-        fidelity: u8 = 0,
-        known: u8 = 0,
-        depth: u8 = 0,
-        reserved: [3]u8 = @splat(0),
+        route_fidelity: u8 = 0,
+        flags: u8 = 0,
+        type_depth: u8 = 0,
+        reserved_1: u8 = 0,
+        reserved_2: u16 = 0,
         type: u32 = std.math.maxInt(u32),
         frame: u32 = std.math.maxInt(u32),
         inside: u32 = std.math.maxInt(u32),
         net: u32 = 0,
         net_type: u32 = std.math.maxInt(u32),
         net_carries: u8 = 0,
-        net_reserved: [3]u8 = @splat(0),
+        reserved_3: u8 = 0,
+        reserved_4: u16 = 0,
         net_flags: u32 = 0,
         source: u32 = std.math.maxInt(u32),
         ends_first: u32 = 0,
@@ -5002,14 +5001,14 @@ pub const plain = struct {
         wire: u32 = std.math.maxInt(u32),
         terminal: u32 = std.math.maxInt(u32),
         object: u32 = std.math.maxInt(u32),
-        oid: u32 = 0,
+        object_oid: u32 = 0,
         type: u32 = std.math.maxInt(u32),
-        has: u32 = 0,
+        flags: u32 = 0,
         anchor: [4]i32 = @splat(0),
         meets: [4]i32 = @splat(0),
         segment: u32 = std.math.maxInt(u32),
         segment_point: u32 = 0,
-        placed: u32 = 0,
+        placement: u32 = 0,
         heading: [2]i32 = @splat(0),
     };
 
@@ -5054,8 +5053,8 @@ pub const plain = struct {
         object: u32 = std.math.maxInt(u32),
         type: u32 = std.math.maxInt(u32),
         kind: u8 = 0,
-        reserved: u8 = 0,
-        reserved2: u16 = 0,
+        reserved_1: u8 = 0,
+        reserved_2: u16 = 0,
         first_shown: u32 = 0,
         integer: i64 = 0,
         number: f64 = 0,
@@ -5065,12 +5064,12 @@ pub const plain = struct {
         format: Span = .empty,
         elements_first: u32 = 0,
         elements_count: u32 = 0,
-        dims_first: u32 = 0,
-        dims_count: u32 = 0,
-        parts_first: u32 = 0,
-        parts_count: u32 = 0,
+        dimensions_first: u32 = 0,
+        dimensions_count: u32 = 0,
+        path_components_first: u32 = 0,
+        path_components_count: u32 = 0,
         path_base: u32 = 0,
-        reserved3: u32 = 0,
+        reserved_3: u32 = 0,
         fraction: u64 = 0,
     };
 
@@ -5080,14 +5079,14 @@ pub const plain = struct {
         type: u32 = std.math.maxInt(u32),
         pane_index: u32 = std.math.maxInt(u32),
         indicator: bool = false,
-        range: u8 = 0,
+        flags: u8 = 0,
         reserved: u16 = 0,
         items_first: u32 = 0,
         items_count: u32 = 0,
-        diagram_terminal: u32 = std.math.maxInt(u32),
+        terminal_node: u32 = std.math.maxInt(u32),
         minimum: f64 = 0,
         maximum: f64 = 0,
-        label: u32 = std.math.maxInt(u32),
+        label_row: u32 = std.math.maxInt(u32),
         default_value: u32 = std.math.maxInt(u32),
     };
 
@@ -5109,10 +5108,10 @@ pub const plain = struct {
 
     pub const LinkPath = extern struct {
         link: u32 = std.math.maxInt(u32),
-        part: u32 = std.math.maxInt(u32),
-        base: u32 = 0,
-        parts_first: u32 = 0,
-        parts_count: u32 = 0,
+        link_part: u32 = std.math.maxInt(u32),
+        path_base: u32 = 0,
+        components_first: u32 = 0,
+        components_count: u32 = 0,
         in_vi_lib: u32 = 0,
     };
 
@@ -5133,7 +5132,7 @@ pub const plain = struct {
     pub const Summary = extern struct {
         name: Span = .empty,
         title: Span = .empty,
-        version: u32 = std.math.maxInt(u32),
+        version_row: u32 = std.math.maxInt(u32),
         libraries_first: u32 = 0,
         libraries_count: u32 = 0,
         diagram: u32 = std.math.maxInt(u32),
@@ -5150,7 +5149,7 @@ pub const plain = struct {
 
     pub const Coverage = extern struct {
         section: u32 = std.math.maxInt(u32),
-        bytes: u32 = 0,
+        inflated_len: u32 = 0,
         undecoded: u32 = 0,
         stored_at: u32 = 0,
         stored_len: u32 = 0,
@@ -5169,7 +5168,7 @@ pub const plain = struct {
         font: u32 = std.math.maxInt(u32),
         runs_first: u32 = 0,
         runs_count: u32 = 0,
-        role: u32 = std.math.maxInt(u32),
+        part_role: u32 = std.math.maxInt(u32),
     };
 
     pub const TextRun = extern struct {
@@ -5198,8 +5197,8 @@ pub const plain = struct {
 
     pub const Attribute = extern struct {
         id: u16 = 0,
-        space: u16 = 0,
-        value: u16 = 0,
+        id_space: u16 = 0,
+        value_kind: u16 = 0,
         standing: u16 = 0,
         name: Span = .empty,
     };
@@ -5207,7 +5206,7 @@ pub const plain = struct {
     pub const TypeCode = extern struct {
         code: u8 = 0,
         width: u8 = 0,
-        numeric: u8 = 0,
+        numeric_kind: u8 = 0,
         family: u8 = 0,
         name: Span = .empty,
     };
@@ -5220,12 +5219,12 @@ pub const plain = struct {
     pub const Primitive = extern struct {
         id: u32 = 0,
         name: Span = .empty,
-        basis: u32 = 0,
+        name_basis: u32 = 0,
     };
 
     pub const PrimitiveTerminal = extern struct {
         id: u32 = 0,
-        terminal: u16 = 0,
+        terminal_index: u16 = 0,
         by_class: u16 = 0,
         size: [2]i16 = @splat(0),
         offset: [2]i16 = @splat(0),

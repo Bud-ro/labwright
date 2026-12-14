@@ -54,16 +54,16 @@ fn isInline(data: []const u8) bool {
 
 pub fn decodeMap(b: *Builder, data: []const u8, base: u32, section: u32, file_pool: u32) types.Error!u32 {
     const entries_first: u32 = @intCast(b.type_map_entry.items.len);
-    var row: rows.TypeMap = .{ .section = section, .form = @backingInt(MapForm.indexed), .pool = file_pool, .first = 0, .entries_first = entries_first, .entries_count = 0 };
+    var row: rows.TypeMap = .{ .section = section, .form = @backingInt(MapForm.indexed), .pool = file_pool, .first_position = 0, .entries_first = entries_first, .entries_count = 0 };
     if (!isInline(data)) {
         const count = canonicalWord(data, 0) orelse return error.Fault;
         if (count.value > data.len / packed_word.short_len) return error.Fault;
         const shift = canonicalWord(data, count.end) orelse return error.Fault;
-        row.first = shift.value;
+        row.first_position = shift.value;
         var at = shift.end;
         for (0..count.value) |i| {
             const flags = canonicalWord(data, at) orelse return error.Fault;
-            try b.type_map_entry.append(gpa, .{ .type = shift.value + @as(u32, @intCast(i)), .flags = flags.value });
+            try b.type_map_entry.append(gpa, .{ .type_index = shift.value + @as(u32, @intCast(i)), .flags = flags.value });
             at = flags.end;
         }
         if (at != data.len) return error.Fault;
@@ -75,7 +75,7 @@ pub fn decodeMap(b: *Builder, data: []const u8, base: u32, section: u32, file_po
         const end = try d.run(inline_descriptors_at, n);
         try d.bases();
         const pool: u32 = @intCast(b.type_pool.items.len);
-        try b.type_pool.append(gpa, .{ .section = section, .types_first = types_first, .types_count = n, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - n, .top_first = @intCast(b.word.items.len), .top_count = 0, .grammar = @backingInt(types.pre86_inline) });
+        try b.type_pool.append(gpa, .{ .section = section, .types_first = types_first, .types_count = n, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - n, .top_types_first = @intCast(b.word.items.len), .top_types_count = 0, .grammar = @backingInt(types.pre86_inline) });
         row.form = @backingInt(MapForm.@"inline");
         row.pool = pool;
         const count = canonicalWord(data, end) orelse return error.Fault;
@@ -84,7 +84,7 @@ pub fn decodeMap(b: *Builder, data: []const u8, base: u32, section: u32, file_po
         for (0..count.value) |_| {
             const index = canonicalWord(data, at) orelse return error.Fault;
             const flags = canonicalWord(data, index.end) orelse return error.Fault;
-            try b.type_map_entry.append(gpa, .{ .type = index.value, .flags = flags.value });
+            try b.type_map_entry.append(gpa, .{ .type_index = index.value, .flags = flags.value });
             at = flags.end;
         }
         if (at != data.len) return error.Fault;
@@ -100,7 +100,7 @@ pub fn encodeMap(v: *const types.View, pools: []const rows.TypePool, entries: []
     switch (@as(MapForm, @fromBackingInt(m.form))) {
         .indexed => {
             try putPacked(out, m.entries_count);
-            try putPacked(out, m.first);
+            try putPacked(out, m.first_position);
             for (run, 0..) |e, i| {
                 const at = out.at();
                 try putPacked(out, e.flags);
@@ -118,7 +118,7 @@ pub fn encodeMap(v: *const types.View, pools: []const rows.TypePool, entries: []
             try putPacked(out, m.entries_count);
             for (run, 0..) |e, i| {
                 const at = out.at();
-                try putPacked(out, e.type);
+                try putPacked(out, e.type_index);
                 try putPacked(out, e.flags);
                 try out.mark(.type_map_entry, m.entries_first + @as(u32, @intCast(i)), at);
             }
@@ -146,7 +146,7 @@ pub fn decodeHeapTypes(b: *Builder, data: []const u8, base: u32, section: u32) t
         if (top.end != data.len) return error.Fault;
         try d.bases();
         row.pool = @intCast(b.type_pool.items.len);
-        try b.type_pool.append(gpa, .{ .section = section, .types_first = types_first, .types_count = n, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - n, .top_first = top.first, .top_count = 0, .grammar = @backingInt(types.pre86_inline) });
+        try b.type_pool.append(gpa, .{ .section = section, .types_first = types_first, .types_count = n, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - n, .top_types_first = top.first, .top_types_count = 0, .grammar = @backingInt(types.pre86_inline) });
         row.form = @backingInt(pre86_inline_heap_types);
         row.words_first = top.first;
         row.words_count = top.count;

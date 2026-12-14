@@ -76,8 +76,7 @@ extern "C" {
  *   named x, and its comment is x_first's.
  *   An array member's comment begins with the names of its elements, separated by commas and ended
  *   by a colon, and the rest is the comment of each element. The description gives one field per
- *   element, named the member's name, an underscore and the element's name; an array whose comment
- *   lists no names (only reserved padding) has elements named by their index.
+ *   element, named the member's name, an underscore and the element's name.
  *   An enumeration whose comment begins "Bits of" is a set of flags, and its name ends in _flags.
  *   The values of an enumeration lw_x are named LW_X_ and a name, those of a set of flags
  *   lw_x_flags LW_X_FLAG_ and a name, and a binding names a value by that name alone. A bit whose
@@ -237,7 +236,7 @@ typedef enum lw_rule : uint16_t {
 /* Why lw_edit_commit refused. */
 typedef struct lw_refusal {
   lw_table table;  /* the table that holds the offending row */
-  uint16_t field;  /* its field, as an index into lw_table_info.fields */
+  uint16_t field_index;  /* its field, as an index into lw_table_info.fields */
   uint32_t row;
   lw_rule rule;
   uint16_t reserved; /* zero */
@@ -590,7 +589,7 @@ typedef struct lw_heap {
   lw_section_row section;
   lw_record_row records_first; /* its records in file order */
   uint32_t records_count;
-  lw_span tail;           /* undecoded: what follows the last record the library could frame */
+  lw_span rest;           /* undecoded: what follows the last record the library could frame */
 } lw_heap;
 
 typedef enum lw_record_shape : uint8_t {
@@ -602,7 +601,7 @@ typedef enum lw_record_shape : uint8_t {
   LW_RECORD_SHAPE_TOKEN         /* two bytes that open nothing. value: the first of them */
 } lw_record_shape;
 
-/* Bits of lw_record.form. All are clear in a record of lw_heap written the usual way. */
+/* Bits of lw_record.flags. All are clear in a record of lw_heap written the usual way. */
 typedef enum lw_record_flags : uint8_t {
   LW_RECORD_FLAG_LONG_LENGTH = 1,  /* a length is written in the next wider of its three forms than it needs */
   LW_RECORD_FLAG_WIDE_OID = 2,     /* the oid of an object or reference fits two bytes and is written in six */
@@ -641,7 +640,7 @@ typedef struct lw_record {
                              being the lw_id_space of its shape and form; an LW_RECORD_SHAPE_OBJECT's id is in none of
                              them */
   lw_record_shape shape;
-  lw_record_flags form;
+  lw_record_flags flags;
   uint32_t value;         /* by shape. The bytes of an LW_RECORD_SHAPE_BYTES record are undecoded when its id has no
                              row of LW_T_ATTRIBUTE or one of value kind LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER, and
                              those of a defaultData record (0x25a) as lw_coverage.undecoded says */
@@ -676,8 +675,8 @@ typedef struct lw_type_pool {
   lw_type_row types_first; /* the pool, in pool order. A type index i of this pool is row types_first + i. */
   uint32_t types_count;
   uint32_t nested_count;  /* the rows after those: base types nested inside typedefs */
-  lw_word_row top_first;  /* the top-level list, each a type index of this pool */
-  uint32_t top_count;
+  lw_word_row top_types_first;  /* the top-level list, each a type index of this pool */
+  uint32_t top_types_count;
   lw_type_grammar grammar;
 } lw_type_pool;
 
@@ -753,8 +752,8 @@ typedef struct lw_type {
   uint32_t words_count;
   lw_text_row texts_first; /* by shape */
   uint32_t texts_count;
-  lw_word_row extra_first; /* by shape */
-  uint32_t extra_count;
+  lw_word_row extra_words_first; /* by shape */
+  uint32_t extra_words_count;
   lw_span rest;           /* undecoded: the part of the body the library does not read */
 } lw_type;
 
@@ -765,7 +764,7 @@ typedef struct lw_type_map {
   lw_section_row section;
   lw_type_map_form form;
   lw_type_pool_row pool;  /* the pool its entries index: the file's pool, or in the inline form this section's own */
-  uint32_t first;         /* indexed form: the 1-based top-level position its first entry describes */
+  uint32_t first_position;         /* indexed form: the 1-based top-level position its first entry describes */
   lw_type_map_entry_row entries_first; /* its entries */
   uint32_t entries_count;
 } lw_type_map;
@@ -794,8 +793,8 @@ typedef enum lw_type_map_flags : uint32_t {
 
 /* One entry of a type map. */
 typedef struct lw_type_map_entry {
-  uint32_t type;          /* indexed form: 1-based position in the pool's top-level list, which is the map's
-                             `first` plus this entry's place in the map; inline form: type index */
+  uint32_t type_index;          /* indexed form: 1-based position in the pool's top-level list, which is the map's
+                             `first_position` plus this entry's place in the map; inline form: type index */
   lw_type_map_flags flags;
 } lw_type_map_entry;
 
@@ -837,7 +836,7 @@ typedef struct lw_data_space {
  * belongs to is not yet decoded. */
 typedef struct lw_data_slot {
   lw_type_map_entry_row entry; /* the entry it is the value of */
-  lw_span before;         /* undecoded: bytes between the previous value and this one */
+  lw_span rest;         /* undecoded: bytes between the previous value and this one */
   lw_span value;          /* the flattened value; for a cluster entry that stores only some of its members,
                              those members flattened end to end */
 } lw_data_slot;
@@ -923,7 +922,7 @@ typedef struct lw_link_part {
   uint32_t value;         /* by kind */
   uint32_t extent;        /* by kind */
   lw_span bytes;          /* by kind: a path's body, or a text */
-  lw_span skipped;        /* undecoded: bytes the grammar steps over */
+  lw_span rest;        /* undecoded: bytes the grammar steps over */
 } lw_link_part;
 
 /* ==== STORED: declared sections ========================================================== */
@@ -1006,8 +1005,8 @@ typedef enum lw_number_scope : uint8_t {
 typedef struct lw_number_record {
   uint32_t word;          /* the first word. LW_NUMBER_FORM_RECORDS: never less than the previous record's.
                              LW_NUMBER_FORM_SCOPES: the word after the lead, zero after LW_NUMBER_SCOPE_CLOSE */
-  uint32_t second;        /* LW_NUMBER_FORM_RECORDS: the second word, whose role is not known. LW_NUMBER_FORM_SCOPES: zero */
-  uint8_t byte;           /* LW_NUMBER_FORM_RECORDS: the byte after the two words, whose role is not known.
+  uint32_t unknown_4;        /* LW_NUMBER_FORM_RECORDS: the second word, whose role is not known. LW_NUMBER_FORM_SCOPES: zero */
+  uint8_t unknown_8;           /* LW_NUMBER_FORM_RECORDS: the byte after the two words, whose role is not known.
                              LW_NUMBER_FORM_SCOPES: zero */
   lw_number_scope scope;  /* LW_NUMBER_FORM_SCOPES: the lead. LW_NUMBER_FORM_RECORDS: LW_NUMBER_SCOPE_NONE */
   uint16_t reserved;      /* zero */
@@ -1125,14 +1124,14 @@ typedef enum lw_vi_window_flags : uint16_t {
   LW_VI_WINDOW_FLAG_BIT9 = 0x200
 } lw_vi_window_flags;
 
-/* Bits of lw_save_record.hidden_buttons, the toolbar buttons hidden while the VI runs, whose name is known. */
+/* Bits of lw_save_record.hidden_button_flags, the toolbar buttons hidden while the VI runs, whose name is known. */
 typedef enum lw_vi_hidden_button_flags : uint16_t {
   LW_VI_HIDDEN_BUTTON_FLAG_RUN = 0x1,
   LW_VI_HIDDEN_BUTTON_FLAG_RUN_CONTINUOUSLY = 0x20,
   LW_VI_HIDDEN_BUTTON_FLAG_ABORT = 0x80
 } lw_vi_hidden_button_flags;
 
-/* Bits of lw_save_record.front_panel_flags whose name is known. */
+/* Bits of lw_save_record.panel_flags whose name is known. */
 typedef enum lw_vi_panel_flags : uint16_t {
   LW_VI_PANEL_FLAG_VERTICAL_SCROLL_BAR = 0x1,
   LW_VI_PANEL_FLAG_HORIZONTAL_SCROLL_BAR = 0x2,
@@ -1162,7 +1161,7 @@ typedef enum lw_vi_priority : uint16_t {
   LW_VI_PRIORITY_SUBROUTINE = 5 /* set together with LW_VI_STATUS_FLAG_SUBROUTINE */
 } lw_vi_priority;
 
-/* The values of lw_save_record.vi_type that have a name; the file may hold others. */
+/* The values of lw_save_record.kind that have a name; the file may hold others. */
 typedef enum lw_vi_kind : uint16_t {
   LW_VI_KIND_DIALOG = 0, /* a dialog-box VI */
   LW_VI_KIND_PROBE = 1, /* a custom-probe VI */
@@ -1203,13 +1202,13 @@ typedef enum lw_vi_control_style : uint16_t {
 
 /* What follows the digest at offset 96 of a save record. */
 typedef enum lw_save_tail_form : uint32_t {
-  LW_SAVE_TAIL_FORM_NONE,       /* nothing follows digest96 */
-  LW_SAVE_TAIL_FORM_WORDS,      /* unknown112 and unknown116 */
-  LW_SAVE_TAIL_FORM_GUID,       /* those words, then unknown120 */
-  LW_SAVE_TAIL_FORM_GUID_BYTE,  /* those, then unknown136 as one byte */
-  LW_SAVE_TAIL_FORM_GUID_WORDS, /* those words and unknown120, then unknown136 and unknown140 */
-  LW_SAVE_TAIL_FORM_DIGEST,     /* those, then digest144 */
-  LW_SAVE_TAIL_FORM_OTHER       /* tail: what follows digest96 takes none of these forms */
+  LW_SAVE_TAIL_FORM_NONE,       /* nothing follows digest_96 */
+  LW_SAVE_TAIL_FORM_WORDS,      /* unknown_112 and unknown_116 */
+  LW_SAVE_TAIL_FORM_GUID,       /* those words, then unknown_120 */
+  LW_SAVE_TAIL_FORM_GUID_BYTE,  /* those, then unknown_136 as one byte */
+  LW_SAVE_TAIL_FORM_GUID_WORDS, /* those words and unknown_120, then unknown_136 and unknown_140 */
+  LW_SAVE_TAIL_FORM_DIGEST,     /* those, then digest_144 */
+  LW_SAVE_TAIL_FORM_OTHER       /* rest: what follows digest_96 takes none of these forms */
 } lw_save_tail_form;
 
 /* The save record: a version word, the VI's kind, its settings and its status bits. Integers
@@ -1218,41 +1217,41 @@ typedef struct lw_save_record {
   lw_section_row section;
   uint32_t version;       /* a version word laid out as lw_version.version, whose patch digit is 0 in every
                              document of the corpus; not the full version of the LabVIEW that saved the file,
-                             which the row lw_summary.version names holds */
+                             which the row lw_summary.version_row names holds */
   lw_vi_status_flags status_flags;
   lw_vi_option_flags option_flags;
-  uint32_t flags12;       /* further option bits */
+  uint32_t flags_12;       /* further option bits */
   lw_vi_state_flags state_flags; /* with bits whose meaning is not known */
-  uint32_t unknown28;     /* a word whose role is not known */
+  uint32_t unknown_28;     /* a word whose role is not known */
   lw_vi_execution_system execution_system; /* the execution system */
-  uint32_t front_panel_grid; /* the front panel's grid size */
-  uint32_t block_diagram_grid; /* the block diagram's grid size */
-  uint16_t unknown16;     /* a word whose role is not known */
+  uint32_t panel_grid; /* the front panel's grid size */
+  uint32_t diagram_grid; /* the block diagram's grid size */
+  uint16_t unknown_16;     /* a word whose role is not known */
   lw_vi_window_flags window_flags; /* with bits whose meaning is not known */
-  lw_vi_hidden_button_flags hidden_buttons; /* the toolbar buttons hidden, and bits whose meaning is not known */
-  lw_vi_panel_flags front_panel_flags; /* with bits whose meaning is not known */
+  lw_vi_hidden_button_flags hidden_button_flags; /* the toolbar buttons hidden, and bits whose meaning is not known */
+  lw_vi_panel_flags panel_flags; /* with bits whose meaning is not known */
   lw_vi_priority priority; /* the execution priority */
-  lw_vi_kind vi_type;     /* the kind of VI */
+  lw_vi_kind kind;     /* the kind of VI */
   uint16_t region;        /* the region code of the saving LabVIEW, as the version section of id 4 gives it */
   lw_vi_control_style control_style; /* the style of new controls */
-  uint32_t unknown40;     /* a word whose role is not known: zero or four characters */
-  uint32_t unknown44;     /* the same word again */
-  uint32_t unknown48;     /* a word whose role is not known */
-  lw_span unknown52;      /* 16 bytes whose role is not known: a version-4 GUID, in Microsoft's byte order or in
+  uint32_t unknown_40;     /* a word whose role is not known: zero or four characters */
+  uint32_t unknown_44;     /* the same word again */
+  uint32_t unknown_48;     /* a word whose role is not known */
+  lw_span unknown_52;      /* 16 bytes whose role is not known: a version-4 GUID, in Microsoft's byte order or in
                              the big-endian order, or 16 zero bytes, in all but a few records */
-  lw_span unknown80;      /* 16 bytes like unknown52 */
-  lw_span digest96;       /* classed: the 16-byte digest at offset 96, whose input is not known; empty when the
+  lw_span unknown_80;      /* 16 bytes like unknown_52 */
+  lw_span digest_96;       /* classed: the 16-byte digest at offset 96, whose input is not known; empty when the
                              record ends there */
-  lw_save_tail_form tail_form; /* which of the fields below follow digest96 */
-  uint32_t unknown112;    /* the big-endian word at offset 112, whose role is not known */
-  uint32_t unknown116;    /* the big-endian word at offset 116, whose role is not known */
-  uint32_t unknown136;    /* LW_SAVE_TAIL_FORM_GUID_BYTE: the byte at offset 136; LW_SAVE_TAIL_FORM_GUID_WORDS and
+  lw_save_tail_form tail_form; /* which of the fields below follow digest_96 */
+  uint32_t unknown_112;    /* the big-endian word at offset 112, whose role is not known */
+  uint32_t unknown_116;    /* the big-endian word at offset 116, whose role is not known */
+  uint32_t unknown_136;    /* LW_SAVE_TAIL_FORM_GUID_BYTE: the byte at offset 136; LW_SAVE_TAIL_FORM_GUID_WORDS and
                              LW_SAVE_TAIL_FORM_DIGEST: the big-endian word there; its role is not known */
-  uint32_t unknown140;    /* the big-endian word at offset 140, whose role is not known */
-  lw_span unknown120;     /* the 16 bytes at offset 120, like unknown52 */
-  lw_span digest144;      /* classed: LW_SAVE_TAIL_FORM_DIGEST, the 16 bytes at offset 144: the MD5 digest of no bytes,
+  uint32_t unknown_140;    /* the big-endian word at offset 140, whose role is not known */
+  lw_span unknown_120;     /* the 16 bytes at offset 120, like unknown_52 */
+  lw_span digest_144;      /* classed: LW_SAVE_TAIL_FORM_DIGEST, the 16 bytes at offset 144: the MD5 digest of no bytes,
                              16 zero bytes or another digest whose input is not known */
-  lw_span tail;           /* undecoded: LW_SAVE_TAIL_FORM_OTHER, what follows digest96 */
+  lw_span rest;           /* undecoded: LW_SAVE_TAIL_FORM_OTHER, what follows digest_96 */
 } lw_save_record;
 
 
@@ -1262,15 +1261,15 @@ typedef struct lw_history {
   uint32_t format_version; /* the record's format */
   uint32_t flags;         /* history bits */
   uint32_t revision;      /* the revision number */
-  uint32_t reserved12;    /* a word that is zero in the usual record */
-  uint32_t reserved28;    /* a word that is zero in the usual record */
-  uint32_t reserved32;    /* a word that is zero in the usual record */
-  int16_t top;            /* the top of a rectangle whose role is not known */
-  int16_t left;           /* the left of that rectangle */
-  int16_t bottom;         /* the bottom of that rectangle */
-  int16_t right;          /* the right of that rectangle */
-  uint32_t unknown16;     /* a word whose role is not known */
-  uint32_t unknown36;     /* a word whose role is not known */
+  uint32_t zero_12;    /* a word that is zero in the usual record */
+  uint32_t zero_28;    /* a word that is zero in the usual record */
+  uint32_t zero_32;    /* a word that is zero in the usual record */
+  int16_t unknown_rect_top;            /* the top of a rectangle whose role is not known */
+  int16_t unknown_rect_left;           /* the left of that rectangle */
+  int16_t unknown_rect_bottom;         /* the bottom of that rectangle */
+  int16_t unknown_rect_right;          /* the right of that rectangle */
+  uint32_t unknown_16;     /* a word whose role is not known */
+  uint32_t unknown_36;     /* a word whose role is not known */
 } lw_history;
 
 /* The font table the heaps' text runs name fonts from. Integers are big-endian in the file. */
@@ -1290,12 +1289,12 @@ typedef struct lw_font_table {
 typedef struct lw_font {
   uint32_t name_offset;   /* where its name lies from the start of the body; 0 when it has none */
   uint16_t size;          /* the point size */
-  uint8_t flags;          /* bits whose roles are not known */
+  uint8_t unknown_6;          /* bits whose roles are not known */
   uint8_t style;          /* style bits */
   uint16_t weight;        /* the weight */
   uint16_t resolved_size; /* the pixel size it renders at */
-  uint16_t metric_a;      /* a metric whose role is not known */
-  uint16_t metric_b;      /* a metric whose role is not known */
+  uint16_t unknown_12;      /* a metric whose role is not known */
+  uint16_t unknown_14;      /* a metric whose role is not known */
   lw_span name;           /* text: the font's name; empty when it has none */
 } lw_font;
 
@@ -1307,7 +1306,7 @@ typedef enum lw_type_ref_form : uint32_t {
 } lw_type_ref_form;
 
 /* A section that names one type: the connector pane's (CONP, CPC2, CPD2) or the front panel's
- * datalog type (FPTD). Of a control, a global or a polymorphic VI (lw_save_record.vi_type), CONP
+ * datalog type (FPTD). Of a control, a global or a polymorphic VI (lw_save_record.kind), CONP
  * names a type that is not a function wherever the document has a VCTP section to resolve it in;
  * it is lw_summary.connector. */
 typedef struct lw_type_ref {
@@ -1343,18 +1342,18 @@ typedef struct lw_image {
   uint16_t width;         /* the width the head records */
   uint16_t height;        /* the height the head records */
   uint16_t depth;         /* bits per pixel */
-  uint16_t unknown16;     /* not LW_IMAGE_FORM_HEADER: the half-word at offset 16, whose role is not known */
+  uint16_t unknown_16;     /* not LW_IMAGE_FORM_HEADER: the half-word at offset 16, whose role is not known */
   int32_t pixel_bytes;    /* the raster's size in bytes; another value before a PNG */
   lw_picture_row picture; /* the PNG forms: the PNG; otherwise LW_NONE */
-  uint32_t length12;      /* not LW_IMAGE_FORM_HEADER: the word at offset 12, the number of bytes after it */
-  uint32_t length18;      /* not LW_IMAGE_FORM_HEADER: the word at offset 18, the number of bytes after it */
-  uint32_t unknown40;     /* not LW_IMAGE_FORM_HEADER: the word at offset 40, whose role is not known */
-  uint16_t unknown44;     /* not LW_IMAGE_FORM_HEADER: the half-word at offset 44, whose role is not known */
-  uint16_t unknown46;     /* LW_IMAGE_FORM_PADDED_PNG: the half-word at offset 46, whose role is not known */
+  uint32_t length_12;      /* not LW_IMAGE_FORM_HEADER: the word at offset 12, the number of bytes after it */
+  uint32_t length_18;      /* not LW_IMAGE_FORM_HEADER: the word at offset 18, the number of bytes after it */
+  uint32_t unknown_40;     /* not LW_IMAGE_FORM_HEADER: the word at offset 40, whose role is not known */
+  uint16_t unknown_44;     /* not LW_IMAGE_FORM_HEADER: the half-word at offset 44, whose role is not known */
+  uint16_t unknown_46;     /* LW_IMAGE_FORM_PADDED_PNG: the half-word at offset 46, whose role is not known */
   lw_span head;           /* undecoded: LW_IMAGE_FORM_HEADER, the 6 bytes after the geometry */
   lw_span pixels;         /* classed: LW_IMAGE_FORM_RASTER, width * height * depth / 8 bytes of pixels, whose channel
                              order and row padding are not known */
-  lw_span trailer;        /* undecoded: what follows the PNG or the pixels */
+  lw_span rest;        /* undecoded: what follows the PNG or the pixels */
 } lw_image;
 
 typedef enum lw_picture_form : uint32_t { LW_PICTURE_FORM_PNG, LW_PICTURE_FORM_MNG } lw_picture_form;
@@ -1395,20 +1394,20 @@ typedef enum lw_code_form : uint32_t {
 
 /* Compiled code for one architecture. Integers are little-endian in the file but architecture.
  *
- * The header is five words, unknown0, architecture, table_at, unknown12 and unknown16, and the
+ * The header is five words, unknown_0, architecture, table_at, unknown_12 and unknown_16, and the
  * characters "code". In LW_CODE_FORM_IMAGE, image holds what follows. LW_CODE_FORM_REGIONS is read for the
  * architectures i386 and m386, whose address words are 4 bytes, and wx64, mx64 and AM64, whose
  * address words are 8; what follows the header is:
- *   unknown24, unknown28, an address word of zero, and the offset of the trailer as an address word;
+ *   unknown_24, unknown_28, an address word of zero, and the offset of the trailer as an address word;
  *   fill zero bytes, then the regions back to back up to table_at;
  *   the fixup table: the word 0xBADEEBAD, the number of imports, the number of regions, two zero
  *   words and each region's offset; each import as its two half-words, a count and that many
  *   fixups; and each region's offset again, a count and that many fixups;
- *   the trailer: the characters "CODE", trailer_unknown4, two address words of zero, the trailer's
+ *   the trailer: the characters "CODE", trailer_unknown_4, two address words of zero, the trailer's
  *   offset again, a count of texts, and each text as a word of its length and its bytes, padded
  *   with zero bytes to a multiple of four.
  * LW_CODE_FORM_LISTS is read for the same architectures; what follows the header is:
- *   unknown24 and unknown28 when unknown12 has bit 0x100, an address word of zero, and the offset of
+ *   unknown_24 and unknown_28 when unknown_12 has bit 0x100, an address word of zero, and the offset of
  *   the trailer as an address word;
  *   one region, up to table_at;
  *   entries: eight bytes an entry, an offset word that lies in the region and two half-words, up to
@@ -1418,7 +1417,7 @@ typedef enum lw_code_form : uint32_t {
  *   many half-word offsets within the page, each the place in the region of an address word whose
  *   value is an offset into the region;
  *   fill zero bytes up to the trailer;
- *   the trailer: the characters "CODE", trailer_unknown4, trailer_fill zero bytes, the trailer's
+ *   the trailer: the characters "CODE", trailer_unknown_4, trailer_fill zero bytes, the trailer's
  *   offset again as an address word, and, when counted is 1, a count of texts and the texts as in
  *   LW_CODE_FORM_REGIONS.
  * Offsets are from the start of the section. The library frames every count, offset and word of
@@ -1428,20 +1427,20 @@ typedef struct lw_code {
   lw_section_row section;
   lw_code_form form;
   uint32_t architecture;  /* fourcc: the target */
-  uint32_t unknown0;      /* the word at offset 0, whose role is not known; in LW_CODE_FORM_REGIONS, an offset that
+  uint32_t unknown_0;      /* the word at offset 0, whose role is not known; in LW_CODE_FORM_REGIONS, an offset that
                              lies in a region */
   uint32_t table_at;      /* the word at offset 8: the offset where the regions end, and where the fixup table
                              begins in LW_CODE_FORM_REGIONS and the entries in LW_CODE_FORM_LISTS */
-  uint32_t unknown12;     /* the word at offset 12, whose role is not known */
-  uint32_t unknown16;     /* the word at offset 16, whose role is not known */
-  uint32_t unknown24;     /* LW_CODE_FORM_REGIONS, and LW_CODE_FORM_LISTS when unknown12 has bit 0x100: the word at
+  uint32_t unknown_12;     /* the word at offset 12, whose role is not known */
+  uint32_t unknown_16;     /* the word at offset 16, whose role is not known */
+  uint32_t unknown_24;     /* LW_CODE_FORM_REGIONS, and LW_CODE_FORM_LISTS when unknown_12 has bit 0x100: the word at
                              offset 24, whose role is not known */
-  uint32_t unknown28;     /* LW_CODE_FORM_REGIONS, and LW_CODE_FORM_LISTS when unknown12 has bit 0x100: the word at offset
+  uint32_t unknown_28;     /* LW_CODE_FORM_REGIONS, and LW_CODE_FORM_LISTS when unknown_12 has bit 0x100: the word at offset
                              28, whose role is not known */
   uint32_t fill;          /* LW_CODE_FORM_REGIONS: how many zero bytes lie between the header and the first region;
                              LW_CODE_FORM_LISTS: how many lie between the pages and the trailer */
-  uint32_t trailer_unknown4; /* LW_CODE_FORM_REGIONS and LW_CODE_FORM_LISTS: the word after "CODE", whose role is not known */
-  uint32_t trailer_fill;  /* LW_CODE_FORM_LISTS: how many zero bytes lie between trailer_unknown4 and the trailer's
+  uint32_t trailer_unknown_4; /* LW_CODE_FORM_REGIONS and LW_CODE_FORM_LISTS: the word after "CODE", whose role is not known */
+  uint32_t trailer_fill;  /* LW_CODE_FORM_LISTS: how many zero bytes lie between trailer_unknown_4 and the trailer's
                              offset, a multiple of four */
   uint32_t counted;       /* LW_CODE_FORM_LISTS: 1 when the trailer ends with a count of texts, 0 when it ends with
                              the trailer's offset */
@@ -1457,7 +1456,7 @@ typedef struct lw_code {
   lw_span pages;          /* LW_CODE_FORM_LISTS: a half-word count of 64 KiB pages, then for each page a half-word count
                              and that many half-word offsets in it, each the place of an address word in the region
                              whose value is an offset into the region */
-  lw_span image;          /* undecoded: LW_CODE_FORM_IMAGE, what follows the header */
+  lw_span rest;          /* undecoded: LW_CODE_FORM_IMAGE, what follows the header */
 } lw_code;
 
 /* One region of a code section of form LW_CODE_FORM_REGIONS, or the one region of a code section of form
@@ -1466,15 +1465,15 @@ typedef struct lw_code_region {
   uint32_t offset;        /* where it begins in the section */
   lw_span bytes;          /* classed: machine code and data for the section's architecture */
   lw_code_fixup_row fixups_first; /* those the table lists after this region's offset, whose
-                             addends, added to that offset, do not pass the fixup table */
+                             unknown_8 words, added to that offset, do not pass the fixup table */
   uint32_t fixups_count;
 } lw_code_region;
 
 /* One import of a code section's fixup table: two half-words that are framed but whose roles are
  * not known, and the fixups listed after them. */
 typedef struct lw_code_import {
-  uint16_t id;            /* the first half-word, whose role is not known */
-  uint16_t group;         /* the second half-word, whose role is not known */
+  uint16_t unknown_0;            /* the first half-word, whose role is not known */
+  uint16_t unknown_2;         /* the second half-word, whose role is not known */
   lw_code_fixup_row fixups_first; /* its fixups */
   uint32_t fixups_count;
 } lw_code_import;
@@ -1482,11 +1481,11 @@ typedef struct lw_code_import {
 /* One fixup of an import or a region of a code section: a place in a region and the words the
  * table gives it. */
 typedef struct lw_code_fixup {
-  uint16_t kind;          /* the first half-word, whose role is not known; in i386 sections a fixup of kind 2
-                             follows a byte 0xE8 */
+  uint16_t unknown_0;          /* the first half-word, whose role is not known; in i386 sections a fixup whose
+                             unknown_0 is 2 follows a byte 0xE8 */
   uint16_t region;        /* the region the place lies in, counting the section's regions from 0 */
   uint32_t offset;        /* where the place lies, from the start of that region */
-  uint32_t addend;        /* the third word, whose role is not known but for the bound lw_code_region.fixups states */
+  uint32_t unknown_8;        /* the third word, whose role is not known but for the bound lw_code_region.fixups states */
 } lw_code_fixup;
 
 
@@ -1505,7 +1504,7 @@ typedef enum lw_tag_value_framing : uint32_t {
 typedef struct lw_tag_store {
   lw_section_row section;
   lw_tag_store_form form;
-  lw_tag_value_framing framing;
+  lw_tag_value_framing value_framing;
   lw_word_row objects_first; /* LW_TAG_STORE_FORM_DIAGRAM: an oid and a tag count per object, two words each */
   uint32_t objects_count;
   lw_tag_entry_row entries_first; /* its tags */
@@ -1546,23 +1545,23 @@ typedef struct lw_variant {
  *   the u32 1, the count of levels; the qualified name of its class as a byte that counts the bytes after it to the
  *   end of the name, each part as a Pascal string, and a zero byte; zero bytes up to a multiple of four from the
  *   count; the class version as four u16; the u32 length of the object's data;
- *   that data: unknown0 and unknown2 as u16; a path, the characters "PTH0", the u32 length of what follows, the u16
+ *   that data: data_unknown_0 and data_unknown_2 as u16; a path, the characters "PTH0", the u32 length of what follows, the u16
  *   path type, a u16 count and the components as Pascal strings; the composite picture, u32-counted; a u32 count
  *   of layers and the layers, each a flattened object of the same shape whose data lw_icon_layer describes; four
  *   u32-counted texts; four u32 words; the font name, u32-counted; five bytes. */
 typedef struct lw_icon_edit {
   lw_span version;        /* text: the version, in ASCII, before the carriage return */
-  lw_text_row class_first; /* the parts of the qualified name of its class */
-  uint32_t class_count;
+  lw_text_row class_name_parts_first; /* the parts of the qualified name of its class */
+  uint32_t class_name_parts_count;
   uint16_t class_major;   /* the major part of the class version */
   uint16_t class_minor;   /* the minor part of the class version */
   uint16_t class_fix;     /* the fix part of the class version */
   uint16_t class_build;   /* the build part of the class version */
-  uint16_t unknown0;      /* the first half-word of the object's data, whose role is not known */
-  uint16_t unknown2;      /* the second half-word of the object's data, whose role is not known */
+  uint16_t data_unknown_0;      /* the first half-word of the object's data, whose role is not known */
+  uint16_t data_unknown_2;      /* the second half-word of the object's data, whose role is not known */
   uint32_t path_type;     /* the path's type half-word */
-  lw_text_row path_first; /* the path's components */
-  uint32_t path_count;
+  lw_text_row path_components_first; /* the path's components */
+  uint32_t path_components_count;
   lw_span composite;      /* classed: the picture after the path, LabVIEW picture drawing instructions */
   lw_icon_layer_row layers_first; /* its layers, in file order */
   uint32_t layers_count;
@@ -1571,9 +1570,9 @@ typedef struct lw_icon_edit {
   lw_word_row words_first; /* the four words after the texts, whose roles are not known */
   uint32_t words_count;
   lw_span font;           /* text: the font name */
-  lw_word_row bytes_first; /* the five bytes after the font name, one per row, whose roles are not
+  lw_word_row end_bytes_first; /* the five bytes after the font name, one per row, whose roles are not
                              known */
-  uint32_t bytes_count;
+  uint32_t end_bytes_count;
 } lw_icon_edit;
 
 typedef enum lw_icon_picture_form : uint32_t {
@@ -1582,70 +1581,71 @@ typedef enum lw_icon_picture_form : uint32_t {
   LW_ICON_PICTURE_FORM_MASKED  /* one drawing instruction of opcode 0x28: the pixel head, pixels and mask */
 } lw_icon_picture_form;
 
-/* One layer of an icon edit. Its data is unknown0 and unknown4 as i32, its picture, u32-counted, its name,
- * u32-counted, unknown_end0, unknown_end1 and unknown_end2 as u16. A picture of form LW_ICON_PICTURE_FORM_PIXMAP or
+/* One layer of an icon edit. Its data is unknown_0 and unknown_4 as i32, its picture, u32-counted, its name,
+ * u32-counted, end_unknown_0, end_unknown_1 and end_unknown_2 as u16. A picture of form LW_ICON_PICTURE_FORM_PIXMAP or
  * LW_ICON_PICTURE_FORM_MASKED is one drawing instruction: the u16 opcode, the u32 length of what follows, the u32 length
- * of the pixels, top, left, bottom and right as i16, depth as u16, unknown20 and unknown24 as u32, unknown28 as
+ * of the pixels, rect_top, rect_left, rect_bottom and rect_right as i16, depth as u16, picture_unknown_20 and
+ * picture_unknown_24 as u32, picture_unknown_28 as
  * u16, the pixels and, for 0x28, the mask. */
 typedef struct lw_icon_layer {
-  lw_text_row class_first; /* the parts of the qualified name of its class */
-  uint32_t class_count;
+  lw_text_row class_name_parts_first; /* the parts of the qualified name of its class */
+  uint32_t class_name_parts_count;
   uint16_t class_major;   /* the major part of the class version */
   uint16_t class_minor;   /* the minor part of the class version */
   uint16_t class_fix;     /* the fix part of the class version */
   uint16_t class_build;   /* the build part of the class version */
-  int32_t unknown0;       /* the first signed word of its data, whose role is not known */
-  int32_t unknown4;       /* the second signed word of its data, whose role is not known */
+  int32_t unknown_0;       /* the first signed word of its data, whose role is not known */
+  int32_t unknown_4;       /* the second signed word of its data, whose role is not known */
   lw_span name;           /* text: the layer's name */
-  uint8_t unknown_end0;   /* the first byte after the name, whose role is not known */
-  uint8_t unknown_end1;   /* the second byte after the name, whose role is not known */
-  uint16_t unknown_end2;  /* the half-word after those two bytes, whose role is not known */
-  lw_icon_picture_form form;
-  int16_t top;            /* the top of the rectangle the pixels fill */
-  int16_t left;           /* the left of the rectangle the pixels fill */
-  int16_t bottom;         /* the bottom of the rectangle the pixels fill */
-  int16_t right;          /* the right of the rectangle the pixels fill */
+  uint8_t end_unknown_0;   /* the first byte after the name, whose role is not known */
+  uint8_t end_unknown_1;   /* the second byte after the name, whose role is not known */
+  uint16_t end_unknown_2;  /* the half-word after those two bytes, whose role is not known */
+  lw_icon_picture_form picture_form;
+  int16_t rect_top;            /* the top of the rectangle the pixels fill */
+  int16_t rect_left;           /* the left of the rectangle the pixels fill */
+  int16_t rect_bottom;         /* the bottom of the rectangle the pixels fill */
+  int16_t rect_right;          /* the right of the rectangle the pixels fill */
   uint16_t depth;         /* bits per pixel */
-  uint16_t unknown28;     /* the half-word at offset 28 of the instruction, whose role is not known */
-  uint32_t unknown20;     /* the word at offset 20 of the instruction, whose role is not known */
-  uint32_t unknown24;     /* the word at offset 24 of the instruction, whose role is not known */
+  uint16_t picture_unknown_28;     /* the half-word at offset 28 of the instruction, whose role is not known */
+  uint32_t picture_unknown_20;     /* the word at offset 20 of the instruction, whose role is not known */
+  uint32_t picture_unknown_24;     /* the word at offset 24 of the instruction, whose role is not known */
   lw_span pixels;         /* classed: the pixels, whose row layout is not established */
   lw_span mask;           /* classed: LW_ICON_PICTURE_FORM_MASKED, what follows the pixels */
   lw_span picture;        /* classed: LW_ICON_PICTURE_FORM_OTHER, the whole picture */
 } lw_icon_layer;
 
 /* Print settings. Integers and floats are little-endian in the file; a float is held as the bits
- * of an IEEE single. 28 zero bytes follow unknown44, and 8 follow half116. */
+ * of an IEEE single. 28 zero bytes follow unknown_44, and 8 follow unknown_116. */
 typedef struct lw_print {
   lw_section_row section;
-  uint32_t zero0;         /* a word that is zero in the usual record */
-  uint32_t unknown4;      /* a word whose role is not known: 1, or 0x01000000 in some records */
-  uint32_t zero16;        /* a word that is zero in the usual record */
-  uint32_t zero24;        /* a word that is zero in the usual record */
+  uint32_t zero_0;         /* a word that is zero in the usual record */
+  uint32_t unknown_4;      /* a word whose role is not known: 1, or 0x01000000 in some records */
+  uint32_t zero_16;        /* a word that is zero in the usual record */
+  uint32_t zero_24;        /* a word that is zero in the usual record */
   uint32_t pixels_per_point; /* float bits: how many pixels make a point */
   uint32_t margin_top;    /* float bits: the top margin */
   uint32_t margin_left;   /* float bits: the left margin */
   uint32_t margin_bottom; /* float bits: the bottom margin */
   uint32_t margin_right;  /* float bits: the right margin */
-  uint32_t half116;       /* float bits: a float that is one half in the usual record */
+  uint32_t unknown_116;       /* float bits: a float that is one half in the usual record */
   uint16_t printable_height_pixels; /* the printable area's height in pixels */
   uint16_t printable_width_pixels; /* the printable area's width in pixels */
   uint16_t printable_height_points; /* the printable area's height in points */
   uint16_t printable_width_points; /* the printable area's width in points */
   uint16_t printable_height_points_again; /* the printable area's height in points, a second time */
   uint16_t printable_width_points_again; /* the printable area's width in points, a second time */
-  uint32_t unknown8;      /* a word whose role is not known */
-  uint32_t unknown12;     /* a word whose role is not known */
-  uint32_t unknown36;     /* a word whose role is not known */
-  uint32_t unknown40;     /* a word whose role is not known; big-endian in the file */
-  uint32_t unknown44;     /* a word whose role is not known; big-endian in the file */
-  uint32_t unknown76;     /* a word whose role is not known */
-  uint32_t unknown80;     /* a word whose role is not known */
-  uint32_t unknown84;     /* a word whose role is not known */
-  uint32_t unknown88;     /* a word whose role is not known */
-  uint32_t unknown108;    /* a word whose role is not known */
-  lw_word_row extra_first; /* big-endian u32 words after the record */
-  uint32_t extra_count;
+  uint32_t unknown_8;      /* a word whose role is not known */
+  uint32_t unknown_12;     /* a word whose role is not known */
+  uint32_t unknown_36;     /* a word whose role is not known */
+  uint32_t unknown_40;     /* a word whose role is not known; big-endian in the file */
+  uint32_t unknown_44;     /* a word whose role is not known; big-endian in the file */
+  uint32_t unknown_76;     /* a word whose role is not known */
+  uint32_t unknown_80;     /* a word whose role is not known */
+  uint32_t unknown_84;     /* a word whose role is not known */
+  uint32_t unknown_88;     /* a word whose role is not known */
+  uint32_t unknown_108;    /* a word whose role is not known */
+  lw_word_row extra_words_first; /* big-endian u32 words after the record */
+  uint32_t extra_words_count;
 } lw_print;
 
 /* A Windows enhanced metafile. Integers are little-endian in the file. */
@@ -1661,7 +1661,7 @@ typedef struct lw_metafile {
   int32_t frame_bottom;   /* the bottom of the frame, in hundredths of a millimeter */
   uint32_t version;       /* the version the header states */
   uint32_t file_bytes;    /* the size the header states */
-  uint32_t record_count;  /* the record count the header states */
+  uint32_t header_record_count;  /* the record count the header states */
   uint16_t handle_count;  /* the number of handles the header states */
   uint16_t reserved;      /* zero */
   uint32_t description_length; /* the length of the description */
@@ -1695,7 +1695,7 @@ typedef struct lw_metafile {
  * parameters. */
 typedef struct lw_metafile_record {
   uint32_t type;          /* the record type */
-  lw_span parameters;     /* undecoded: what of the record's parameters is not read */
+  lw_span rest;     /* undecoded: what of the record's parameters is not read */
   lw_word_row words_first; /* the fixed fields of a bitmap record or a public comment record,
                              or all of a record read as words */
   uint32_t words_count;
@@ -1709,26 +1709,26 @@ typedef struct lw_metafile_record {
 /* A text record. Integers are big-endian in the file. */
 typedef struct lw_text_record {
   lw_section_row section;
-  uint32_t unknown8;      /* a word whose role is not known */
+  uint32_t unknown_8;      /* a word whose role is not known */
   uint32_t background;    /* the background color as 0x00RRGGBB */
-  uint32_t zero36;        /* a word that is zero in the usual record */
-  int16_t top;            /* the top of a rectangle */
-  int16_t left;           /* the left of that rectangle */
-  int16_t bottom;         /* the bottom of that rectangle */
-  int16_t right;          /* the right of that rectangle */
-  uint32_t unknown0;      /* the word at offset 0, whose role is not known */
-  uint32_t unknown4;      /* the word at offset 4, whose role is not known */
-  uint32_t unknown20;     /* the word at offset 20, whose role is not known */
-  uint32_t unknown24;     /* the word at offset 24, whose role is not known */
-  uint32_t unknown28;     /* the word at offset 28, whose role is not known */
-  uint32_t unknown32;     /* the word at offset 32, whose role is not known */
-  uint32_t unknown44;     /* the word at offset 44, whose role is not known */
-  uint32_t unknown48;     /* the word at offset 48, whose role is not known */
-  uint32_t unknown52;     /* the word at offset 52, whose role is not known */
-  uint32_t unknown56;     /* the word at offset 56, whose role is not known */
-  uint32_t unknown60;     /* the word at offset 60, whose role is not known */
-  uint32_t unknown64;     /* the word at offset 64, whose role is not known */
-  uint32_t unknown68;     /* the word at offset 68, whose role is not known */
+  uint32_t zero_36;        /* a word that is zero in the usual record */
+  int16_t rect_top;            /* the top of a rectangle */
+  int16_t rect_left;           /* the left of that rectangle */
+  int16_t rect_bottom;         /* the bottom of that rectangle */
+  int16_t rect_right;          /* the right of that rectangle */
+  uint32_t unknown_0;      /* the word at offset 0, whose role is not known */
+  uint32_t unknown_4;      /* the word at offset 4, whose role is not known */
+  uint32_t unknown_20;     /* the word at offset 20, whose role is not known */
+  uint32_t unknown_24;     /* the word at offset 24, whose role is not known */
+  uint32_t unknown_28;     /* the word at offset 28, whose role is not known */
+  uint32_t unknown_32;     /* the word at offset 32, whose role is not known */
+  uint32_t unknown_44;     /* the word at offset 44, whose role is not known */
+  uint32_t unknown_48;     /* the word at offset 48, whose role is not known */
+  uint32_t unknown_52;     /* the word at offset 52, whose role is not known */
+  uint32_t unknown_56;     /* the word at offset 56, whose role is not known */
+  uint32_t unknown_60;     /* the word at offset 60, whose role is not known */
+  uint32_t unknown_64;     /* the word at offset 64, whose role is not known */
+  uint32_t unknown_68;     /* the word at offset 68, whose role is not known */
   lw_text_row runs_first; /* the runs, each a u32 length and text */
   uint32_t runs_count;
 } lw_text_record;
@@ -1741,7 +1741,7 @@ typedef struct lw_c_heap {
   lw_section_row section;
   lw_record_row records_first; /* the records of the stream */
   uint32_t records_count;
-  lw_span tail;           /* undecoded: what follows the last record of the stream the library could frame */
+  lw_span rest;           /* undecoded: what follows the last record of the stream the library could frame */
   lw_word_row values_first; /* the values of the table, in order */
   uint32_t values_count;
 } lw_c_heap;
@@ -1750,10 +1750,10 @@ typedef struct lw_c_heap {
  * then a big-endian u32 count and that many entries. */
 typedef struct lw_directory {
   lw_section_row section;
-  uint32_t unknown0;      /* the word at offset 0, whose role is not known */
+  uint32_t unknown_0;      /* the word at offset 0, whose role is not known */
   uint32_t version;       /* the word after adir: the directory's format */
-  uint32_t unknown12;     /* the word at offset 12, whose role is not known */
-  uint32_t unknown16;     /* the word at offset 16, whose role is not known */
+  uint32_t unknown_12;     /* the word at offset 12, whose role is not known */
+  uint32_t unknown_16;     /* the word at offset 16, whose role is not known */
   lw_directory_entry_row entries_first; /* its entries */
   uint32_t entries_count;
 } lw_directory;
@@ -1764,11 +1764,11 @@ typedef struct lw_directory_entry {
   uint32_t id;            /* the id of the UCRF section that holds the member it names */
   uint32_t kind;          /* fourcc: the member's kind, as lw_file.kind gives it for a member that is a file */
   uint32_t version;       /* the member's lw_save_record.version, where the member has one */
-  uint32_t unknown12;     /* the word at offset 12, whose role is not known */
-  uint32_t unknown16;     /* the word at offset 16, whose role is not known */
-  uint32_t unknown20;     /* the word at offset 20, whose role is not known */
-  uint32_t unknown24;     /* the word at offset 24, whose role is not known */
-  uint32_t unknown28;     /* the word at offset 28, whose role is not known */
+  uint32_t unknown_12;     /* the word at offset 12, whose role is not known */
+  uint32_t unknown_16;     /* the word at offset 16, whose role is not known */
+  uint32_t unknown_20;     /* the word at offset 20, whose role is not known */
+  uint32_t unknown_24;     /* the word at offset 24, whose role is not known */
+  uint32_t unknown_28;     /* the word at offset 28, whose role is not known */
   lw_span name;           /* text: the member's name, as its UCRF section is named */
 } lw_directory_entry;
 
@@ -1913,7 +1913,7 @@ typedef struct lw_object {
                              that instead names a TRec section by its number attribute 0x12d (LabVIEW 8.5 and
                              earlier), that section's one run, else, for a node, its label child's; empty when
                              none, and when the TRec section holds no run or more than one. A control's label
-                             is lw_control.label. A label the file packs in a number (attribute 0x22, up to
+                             is lw_control.label_row. A label the file packs in a number (attribute 0x22, up to
                              four characters, the first in the highest byte) is held as the span of those
                              characters, which the library writes to the pool past its stored bytes */
   lw_type_row type;       /* its type: its own, else that of the object it stands for; LW_NONE when none */
@@ -1928,7 +1928,7 @@ typedef struct lw_reference {
   lw_record_row record;   /* the record that refers */
   uint32_t target_oid;    /* the oid it names */
   lw_object_row target;   /* the object with that oid, or LW_NONE when no object has it */
-  uint32_t kind;          /* the record's id: see LW_T_ATTRIBUTE */
+  uint32_t record_id;          /* the record's id: see LW_T_ATTRIBUTE */
 } lw_reference;
 
 /* Where one stored row lies in the file lw_emit writes in the LW_EMIT_FORM_INFLATED form, and where
@@ -1976,7 +1976,7 @@ typedef struct lw_reference {
  * lw_open gives was parsed from its section's inflated body. */
 typedef struct lw_extent {
   lw_table table;         /* the table of the stored row */
-  uint16_t field;         /* index into lw_describe(table)->fields, or LW_NO_FIELD for the row as a whole */
+  uint16_t field_index;         /* index into lw_describe(table)->fields, or LW_NO_FIELD for the row as a whole */
   uint32_t row;           /* the stored row */
   uint32_t at;            /* where it starts in the inflated emission */
   uint32_t len;           /* how many bytes it takes */
@@ -2041,8 +2041,8 @@ typedef struct lw_node {
   lw_span text;             /* foreign call: the symbol called */
   lw_span path;             /* foreign call: the library, as a path body */
   lw_path_base path_base;   /* how `path` is rooted */
-  lw_derived_text_row path_parts_first; /* the components of `path`, outermost first */
-  uint32_t path_parts_count;
+  lw_derived_text_row path_components_first; /* the components of `path`, outermost first */
+  uint32_t path_components_count;
   lw_object_row diagram;    /* the root of the heap it is in */
 } lw_node;
 
@@ -2118,7 +2118,7 @@ typedef enum lw_net_flags : uint32_t {
   LW_NET_FLAG_ERROR = 1          /* some end of the net is an error cluster */
 } lw_net_flags;
 
-/* Bits of lw_wire.known. */
+/* Bits of lw_wire.flags. */
 typedef enum lw_wire_flags : uint8_t {
   LW_WIRE_FLAG_HAS_TYPE_CODE = 1,
   LW_WIRE_FLAG_HAS_DIMENSIONS = 2,
@@ -2143,10 +2143,11 @@ typedef struct lw_wire {
   uint8_t type_code;        /* key of LW_T_TYPE_CODE: what flows, as the wire itself records it; for a scalar code,
                                with `dimensions`, the whole type, all there is when type and net_type are LW_NONE */
   uint8_t dimensions;       /* array dimensions around that type */
-  lw_route_fidelity fidelity;
-  lw_wire_flags known;      /* which of type_code and dimensions the wire records */
-  uint8_t depth;            /* the depth the wire records beside its type code, from which `dimensions` follows */
-  uint8_t reserved[3];    /* 0, 1, 2: zero */
+  lw_route_fidelity route_fidelity;
+  lw_wire_flags flags;      /* which of type_code and dimensions the wire records */
+  uint8_t type_depth;            /* the depth the wire records beside its type code, from which `dimensions` follows */
+  uint8_t reserved_1;       /* zero */
+  uint16_t reserved_2;      /* zero */
   lw_type_row type;         /* what flows, taken from its ends, the source first, each end's object typed as
                                lw_terminal.type is; LW_NONE when no end has a type that fits the wire */
   lw_frame_row frame;       /* the frame that most closely encloses it */
@@ -2159,7 +2160,8 @@ typedef struct lw_wire {
                                nothing says */
   uint8_t net_carries;      /* key of LW_T_TYPE_CODE: the kind of data in the net when no type row says, as
                                lw_object.carries of the terminal that drives it; 0 when unknown */
-  uint8_t net_reserved[3]; /* 0, 1, 2: zero */
+  uint8_t reserved_3;       /* zero */
+  uint16_t reserved_4;      /* zero */
   lw_net_flags net_flags;
   lw_wire_end_row source;   /* the wire end that drives it: its one end that is not a sink, else its one end
                                that is a source; LW_NONE when it has neither */
@@ -2182,7 +2184,7 @@ typedef enum lw_end_placement : uint32_t {
   LW_END_PLACEMENT_STUB_BENT          /* the end of a stub with a bend */
 } lw_end_placement;
 
-/* Bits of lw_wire_end.has. */
+/* Bits of lw_wire_end.flags. */
 typedef enum lw_wire_end_flags : uint32_t {
   LW_WIRE_END_FLAG_HAS_ANCHOR = 1,
   LW_WIRE_END_FLAG_HAS_MEETS = 2,
@@ -2196,17 +2198,17 @@ typedef struct lw_wire_end {
   lw_wire_row wire;         /* the wire it is an end of */
   lw_terminal_row terminal; /* the terminal it names, or LW_NONE when it names none */
   lw_object_row object;     /* the object the end names, or LW_NONE when no object has that oid */
-  uint32_t oid;             /* the oid it names */
+  uint32_t object_oid;             /* the oid it names */
   lw_type_row type;         /* what this end says flows, read as lw_wire.type is; LW_NONE when
                                it says nothing that fits the wire */
-  lw_wire_end_flags has;      /* which of anchor and meets are known, and whether the face the wire heads for lies
+  lw_wire_end_flags flags;      /* which of anchor and meets are known, and whether the face the wire heads for lies
                                behind its last turn */
   int32_t anchor[4];        /* left, top, right, bottom: the thing the end is on: the node's icon, the structure's
                                border piece, the constant */
   int32_t meets[4];         /* left, top, right, bottom: the small box on it where the wire arrives */
   lw_wire_segment_row segment; /* the wire segment whose point is this end's drawn end, or LW_NONE */
   uint32_t segment_point;   /* 0 when that point is the segment's `from`, 1 when it is its `to` */
-  lw_end_placement placed;  /* how the wire's drawn end at this end was placed */
+  lw_end_placement placement;  /* how the wire's drawn end at this end was placed */
   int32_t heading[2];       /* x, y: steps of -1, 0 or 1, the direction the wire travels as it arrives here */
 } lw_wire_end;
 
@@ -2292,19 +2294,19 @@ typedef enum lw_constant_kind : uint8_t {
   LW_CONSTANT_KIND_FLOAT,        /* number */
   LW_CONSTANT_KIND_BOOLEAN,      /* integer: 0 or 1 */
   LW_CONSTANT_KIND_TEXT,         /* text */
-  LW_CONSTANT_KIND_PATH,         /* text: a path body. parts_*: its components. path_base */
-  LW_CONSTANT_KIND_ARRAY,        /* integer: its element count. dims_*: its dimensions. elements_*: one row of LW_T_CONSTANT
+  LW_CONSTANT_KIND_PATH,         /* text: a path body. path_components: its components. path_base */
+  LW_CONSTANT_KIND_ARRAY,        /* integer: its element count. dimensions: its dimensions. elements: one row of LW_T_CONSTANT
                                per element, except none for more than LW_CONSTANT_ELEMENT_ROWS_MAX elements of a
                                fixed-size type (a number or a boolean), and none for an array within a control's
                                default value (lw_control.default_value); raw then holds them after the dimensions,
                                read by the element type */
-  LW_CONSTANT_KIND_CLUSTER,      /* elements_*: one row of LW_T_CONSTANT per member, in member order */
+  LW_CONSTANT_KIND_CLUSTER,      /* elements: one row of LW_T_CONSTANT per member, in member order */
   LW_CONSTANT_KIND_REFNUM,       /* integer: the refnum the file holds */
   LW_CONSTANT_KIND_TIMESTAMP,    /* integer: whole seconds since 1904-01-01 00:00 UTC. fraction: the part of a second */
   LW_CONSTANT_KIND_TYPE_DEFAULT, /* the default value of its type. A constant of a file saved before LabVIEW 10.0 with no
                                constValue attribute (0x26c) whose tdOffset attribute (0x127) names a type-map entry
                                with LW_TYPE_MAP_FLAG_BIT11 and no data slot; raw is empty */
-  LW_CONSTANT_KIND_COMPLEX       /* elements_*: two rows of LW_T_CONSTANT of kind LW_CONSTANT_KIND_FLOAT and type LW_NONE, the
+  LW_CONSTANT_KIND_COMPLEX       /* elements: two rows of LW_T_CONSTANT of kind LW_CONSTANT_KIND_FLOAT and type LW_NONE, the
                                real part, then the imaginary part */
 } lw_constant_kind;
 
@@ -2322,8 +2324,8 @@ typedef struct lw_constant {
                                cluster that has no object */
   lw_type_row type;         /* its type, or LW_NONE when it has none */
   lw_constant_kind kind;
-  uint8_t reserved;         /* zero */
-  uint16_t reserved2;       /* zero */
+  uint8_t reserved_1;         /* zero */
+  uint16_t reserved_2;       /* zero */
   uint32_t first_shown;     /* for an array: the index of the element its display starts at, the arrayElementValue
                                attribute in the array index group of its array object; 0 when none */
   int64_t integer;          /* an integer or boolean value */
@@ -2345,16 +2347,16 @@ typedef struct lw_constant {
   lw_constant_row elements_first; /* the elements of an array, the members of a cluster or the parts of a complex
                                      number, in the order the file holds them */
   uint32_t elements_count;
-  lw_derived_word_row dims_first; /* the size of each dimension of an array */
-  uint32_t dims_count;
-  lw_derived_text_row parts_first; /* for a path: its components, outermost first */
-  uint32_t parts_count;
+  lw_derived_word_row dimensions_first; /* the size of each dimension of an array */
+  uint32_t dimensions_count;
+  lw_derived_text_row path_components_first; /* for a path: its components, outermost first */
+  uint32_t path_components_count;
   lw_path_base path_base;   /* for a path: how it is rooted */
-  uint32_t reserved3;       /* zero */
+  uint32_t reserved_3;       /* zero */
   uint64_t fraction;        /* for a timestamp: the part of a second, in units of 2^-64 s */
 } lw_constant;
 
-/* Bits of lw_control.range. */
+/* Bits of lw_control.flags. */
 typedef enum lw_control_flags : uint8_t { LW_CONTROL_FLAG_HAS_MINIMUM = 1, LW_CONTROL_FLAG_HAS_MAXIMUM = 2 } lw_control_flags;
 
 /* One control or indicator of a panel: one row per data container. The members of a cluster and the
@@ -2374,7 +2376,7 @@ typedef struct lw_control {
                                member or is shared with another control, when it has no typeDesc attribute (0x13a),
                                and when the connector is no function */
   bool indicator;           /* 1 for an indicator, 0 for a control */
-  lw_control_flags range;           /* which of minimum and maximum it has */
+  lw_control_flags flags;           /* which of minimum and maximum it has */
   uint16_t reserved;        /* zero */
   lw_derived_text_row items_first; /* the items of an enum or ring; of a boolean, the texts of its button (1, 2 or 4
                                of them). The values of a ring's items are its list 0x1ea (ring_values), one record
@@ -2382,10 +2384,10 @@ typedef struct lw_control {
                                holding the double; a ring without that list has its item indices as values, and an
                                enum never has one */
   uint32_t items_count;
-  lw_node_row diagram_terminal; /* the node that stands for it on the diagram, or LW_NONE */
+  lw_node_row terminal_node; /* the node that stands for it on the diagram, or LW_NONE */
   double minimum;           /* the minimum, when range has LW_CONTROL_FLAG_HAS_MINIMUM */
   double maximum;           /* the maximum, when range has LW_CONTROL_FLAG_HAS_MAXIMUM */
-  lw_label_row label;       /* the label of `display` whose partRole attribute is 16, else that
+  lw_label_row label_row;       /* the label of `display` whose partRole attribute is 16, else that
                                of a child of `object`; LW_NONE when none. Its text is that of its object:
                                lw_object.label */
   lw_constant_row default_value; /* its default value: a row of LW_T_CONSTANT whose object
@@ -2436,10 +2438,10 @@ typedef struct lw_link_name {
  * followed by the instance, as a folder, and some one level higher. */
 typedef struct lw_link_path {
   lw_link_row link;         /* the link it is a path of */
-  lw_link_part_row part;    /* the link part that holds the path */
-  lw_path_base base;
-  lw_derived_text_row parts_first; /* its components, outermost first */
-  uint32_t parts_count;
+  lw_link_part_row link_part;    /* the link part that holds the path */
+  lw_path_base path_base;
+  lw_derived_text_row components_first; /* its components, outermost first */
+  uint32_t components_count;
   uint32_t in_vi_lib;       /* 1 when it lies under LabVIEW's own library folder */
 } lw_link_path;
 
@@ -2508,7 +2510,7 @@ typedef enum lw_text_encoding_basis : uint32_t {
 typedef struct lw_summary {
   lw_span name;             /* text: the file's name as it records it; empty for a library (LVAR) */
   lw_span title;            /* text: its window title; empty when it has none, and for a library */
-  lw_version_row version;   /* the LabVIEW that saved it, or LW_NONE */
+  lw_version_row version_row;   /* the LabVIEW that saved it, or LW_NONE */
   lw_derived_text_row libraries_first; /* the libraries that own it, outermost first */
   uint32_t libraries_count;
   lw_object_row diagram;    /* the root of its main block diagram, or LW_NONE */
@@ -2532,7 +2534,7 @@ typedef struct lw_utf8_text {
 /* How much of one section the library understands. One row per section, in section order. */
 typedef struct lw_coverage {
   lw_section_row section;
-  uint32_t bytes;           /* the length of its body, inflated; for a section that holds a file, the length
+  uint32_t inflated_len;           /* the length of its body, inflated; for a section that holds a file, the length
                                of that file's LW_EMIT_FORM_INFLATED emission */
   uint32_t undecoded;       /* how many of those the library stores without understanding: fields of type
                                LW_FIELD_TYPE_UNDECODED, and the bytes of LW_RECORD_SHAPE_BYTES records whose id has no row of
@@ -2543,7 +2545,7 @@ typedef struct lw_coverage {
                                that reads only in part, as a cluster with a member the library cannot read, is
                                LW_CONSTANT_KIND_UNDECODED and all its bytes count. A data slot's value is framed by the
                                data-space walk by its entry's type and does not count. For a section that holds a
-                               file, the sum of the inner document's rows, at most `bytes` */
+                               file, the sum of the inner document's rows, at most `inflated_len` */
   uint32_t stored_at;       /* where its stored bytes start in the bytes lw_parse was given (counting
                                lw_file.image_at; for a document lw_open gives, in its section's inflated
                                body), after the section's length word; 0 for a document an edit made */
@@ -2599,7 +2601,7 @@ typedef struct lw_label {
   lw_font_row font;         /* the font of its first run, or LW_NONE */
   lw_text_run_row runs_first; /* its font runs */
   uint32_t runs_count;
-  uint32_t role;            /* its partRole attribute (0x0df), LW_NONE when it has none: 16 for its owner's label,
+  uint32_t part_role;            /* its partRole attribute (0x0df), LW_NONE when it has none: 16 for its owner's label,
                                82 for its caption, which comes first where an owner has both; LW_NONE mostly on
                                free labels, those a diagram frame or a pane holds. Other values, 11 the commonest,
                                are not yet established */
@@ -2695,8 +2697,8 @@ typedef enum lw_value_kind : uint16_t {
 /* What the library knows of one record id, by the id space of the record's shape. */
 typedef struct lw_attribute {
   uint16_t id;            /* the record id; with `space` above it, (space << 16) | id, the key */
-  lw_id_space space;
-  lw_value_kind value;    /* how to read the record's value */
+  lw_id_space id_space;
+  lw_value_kind value_kind;    /* how to read the record's value */
   lw_standing standing;
   lw_span name;
 } lw_attribute;
@@ -2739,7 +2741,7 @@ typedef enum lw_numeric_kind : uint8_t {
 typedef struct lw_type_code {
   uint8_t code;           /* the type code */
   uint8_t width;          /* the bytes of one flattened value of the code, big-endian; 0 where the code fixes none */
-  lw_numeric_kind numeric; /* what kind of number its values are */
+  lw_numeric_kind numeric_kind; /* what kind of number its values are */
   lw_type_family family;
   lw_span name;
 } lw_type_code;
@@ -2763,7 +2765,7 @@ typedef enum lw_name_basis : uint32_t {
 typedef struct lw_primitive {
   uint32_t id;              /* the primResID attribute, which is the key */
   lw_span name;
-  lw_name_basis basis;      /* how the name is known */
+  lw_name_basis name_basis;      /* how the name is known */
 } lw_primitive;
 
 /* Where a wire meets a terminal of a node drawn at one size. Not in any file: measured.
@@ -2771,7 +2773,7 @@ typedef struct lw_primitive {
  * and height, so the rows of one id are found by bisection. */
 typedef struct lw_primitive_terminal {
   uint32_t id;              /* a key of LW_T_PRIMITIVE; or, when by_class is 1, the class code of a diagram node */
-  uint16_t terminal;        /* lw_terminal.index */
+  uint16_t terminal_index;        /* lw_terminal.index */
   uint16_t by_class;        /* 1 when id is a class code */
   int16_t size[2];          /* width, height: of the icon */
   int16_t offset[2];        /* x, y: from the icon's left top; INT16_MIN on an axis that was not measured */

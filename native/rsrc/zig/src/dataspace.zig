@@ -148,8 +148,8 @@ const Walk = struct {
     base: u32,
     version: Version,
     scope: Scope,
-    top_first: u32 = 0,
-    top_count: ?u32 = null,
+    top_types_first: u32 = 0,
+    top_types_count: ?u32 = null,
     steps: *u64,
     flattened: bool = false,
     fault_at: usize = 0,
@@ -268,9 +268,9 @@ const Walk = struct {
             const named = maps.packedWord(w.data, at) orelse return w.fail(at);
             at = named.end;
             if (named.value != 0) {
-                const listed = w.top_count orelse return w.fail(at);
+                const listed = w.top_types_count orelse return w.fail(at);
                 if (named.value > listed) return w.fail(at);
-                const row = try w.member(w.scope, w.b.word.items[w.top_first + named.value - 1].value, at);
+                const row = try w.member(w.scope, w.b.word.items[w.top_types_first + named.value - 1].value, at);
                 at = try w.valueEnd(w.scope, row, at, depth + 1);
             }
         } else {
@@ -412,8 +412,8 @@ pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, context: C
     var w: Walk = .{ .b = b, .data = data, .base = base, .version = Version.of(context.version), .scope = .{ .first = p.types_first, .count = p.types_count }, .steps = steps };
     const pooled = p.grammar == @backingInt(types.Grammar.pool);
     if (pooled) {
-        w.top_first = p.top_first;
-        w.top_count = p.top_count;
+        w.top_types_first = p.top_types_first;
+        w.top_types_count = p.top_types_count;
     }
     const indexed = m.form == @backingInt(maps.MapForm.indexed);
     const slots_first: u32 = @intCast(b.data_slot.items.len);
@@ -430,7 +430,7 @@ pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, context: C
             },
         };
         if (step.slot) |value_end| {
-            try b.data_slot.append(gpa, .{ .entry = m.entries_first + @as(u32, @intCast(i)), .before = .{ .at = base + @as(u32, @intCast(last_end)), .len = @intCast(at - last_end) }, .value = .{ .at = base + @as(u32, @intCast(at)), .len = @intCast(value_end - at) } });
+            try b.data_slot.append(gpa, .{ .entry = m.entries_first + @as(u32, @intCast(i)), .rest = .{ .at = base + @as(u32, @intCast(last_end)), .len = @intCast(at - last_end) }, .value = .{ .at = base + @as(u32, @intCast(at)), .len = @intCast(value_end - at) } });
             last_end = value_end;
         }
         at = step.end;
@@ -448,11 +448,11 @@ const Step = struct { end: usize, slot: ?usize };
 fn entry(w: *Walk, e: rows.TypeMapEntry, indexed: bool, at: usize) Error!Step {
     const flags = e.flags;
     if (Flag.bit3.in(flags) or Flag.bit10.in(flags) or Flag.bit11.in(flags)) return .{ .end = at, .slot = null };
-    var index = e.type;
+    var index = e.type_index;
     if (indexed) {
-        const listed = w.top_count orelse return w.fail(at);
-        if (e.type == 0 or e.type > listed) return w.fail(at);
-        index = w.b.word.items[w.top_first + e.type - 1].value;
+        const listed = w.top_types_count orelse return w.fail(at);
+        if (e.type_index == 0 or e.type_index > listed) return w.fail(at);
+        index = w.b.word.items[w.top_types_first + e.type_index - 1].value;
     }
     const row = try w.member(w.scope, index, at);
     if (Flag.has_save_data.in(flags) or Flag.whole_value.in(flags)) {
@@ -479,8 +479,8 @@ fn entry(w: *Walk, e: rows.TypeMapEntry, indexed: bool, at: usize) Error!Step {
 pub fn encode(v: *const types.View, d: rows.DataSpace, slots: []const rows.DataSlot, out: *Out) error{OutOfMemory}!void {
     for (slots[d.slots_first..][0..d.slots_count], 0..) |s, i| {
         const at = out.at();
-        try out.appendSlice(gpa, v.bytesOf(s.before));
-        try out.markField(.data_slot, d.slots_first + @as(u32, @intCast(i)), "before", at);
+        try out.appendSlice(gpa, v.bytesOf(s.rest));
+        try out.markField(.data_slot, d.slots_first + @as(u32, @intCast(i)), "rest", at);
         const value_at = out.at();
         try out.appendSlice(gpa, v.bytesOf(s.value));
         try out.markField(.data_slot, d.slots_first + @as(u32, @intCast(i)), "value", value_at);

@@ -191,7 +191,7 @@ const Cursor = struct {
 
     fn part(c: *Cursor, slot: Slot, value: u32, extent: u32, bytes: Span) error{OutOfMemory}!void {
         c.padded = false;
-        try c.b.link_part.append(gpa, .{ .kind = @backingInt(slot.kind().?), .slot = @backingInt(slot), .value = value, .extent = extent, .bytes = bytes, .skipped = .empty });
+        try c.b.link_part.append(gpa, .{ .kind = @backingInt(slot.kind().?), .slot = @backingInt(slot), .value = value, .extent = extent, .bytes = bytes, .rest = .empty });
     }
 
     fn skip(c: *Cursor, slot: Slot, n: usize) Error!void {
@@ -200,14 +200,14 @@ const Cursor = struct {
         const parts = c.b.link_part.items;
         if (!c.padded and slot.pad() == 0 and parts.len > c.first_part and parts[parts.len - 1].slot == @backingInt(slot)) {
             const last = &parts[parts.len - 1];
-            if (last.skipped.at + last.skipped.len == c.base + c.at) {
-                last.skipped.len += @intCast(n);
+            if (last.rest.at + last.rest.len == c.base + c.at) {
+                last.rest.len += @intCast(n);
                 c.at += n;
                 return;
             }
         }
         try c.part(slot, 0, 0, .empty);
-        c.b.link_part.items[c.b.link_part.items.len - 1].skipped = c.span(c.at, n);
+        c.b.link_part.items[c.b.link_part.items.len - 1].rest = c.span(c.at, n);
         c.at += n;
     }
 
@@ -332,7 +332,7 @@ const Cursor = struct {
         if (n > limit.string) return error.Stop;
         try c.need(4 + @as(usize, n));
         try c.part(slot, 0, 0, .empty);
-        c.b.link_part.items[c.b.link_part.items.len - 1].skipped = c.span(c.at + 4, n);
+        c.b.link_part.items[c.b.link_part.items.len - 1].rest = c.span(c.at + 4, n);
         c.at += 4 + @as(usize, n);
     }
 
@@ -765,7 +765,7 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
             }
             const skips = framing == .skip or framing == .counted_skip;
             if (skips and p.bytes.len != 0) return error.Invalid;
-            if (!skips and p.skipped.len != 0) return error.Invalid;
+            if (!skips and p.rest.len != 0) return error.Invalid;
             const bytes = tv.bytesOf(p.bytes);
             const part_at = out.at();
             switch (framing) {
@@ -823,13 +823,13 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
                     for (tv.words[p.value..][0..p.extent], 0..) |w, wi| try types.word32(out, w, p.value + wi);
                 },
                 .counted_skip => {
-                    try types.put32(out, p.skipped.len);
-                    try out.appendSlice(gpa, tv.bytesOf(p.skipped));
-                    try out.markField(.link_part, link.parts_first + @as(u32, @intCast(pi)), "skipped", out.at() - p.skipped.len);
+                    try types.put32(out, p.rest.len);
+                    try out.appendSlice(gpa, tv.bytesOf(p.rest));
+                    try out.markField(.link_part, link.parts_first + @as(u32, @intCast(pi)), "rest", out.at() - p.rest.len);
                 },
                 .skip => {
-                    try out.appendSlice(gpa, tv.bytesOf(p.skipped));
-                    try out.markField(.link_part, link.parts_first + @as(u32, @intCast(pi)), "skipped", out.at() - p.skipped.len);
+                    try out.appendSlice(gpa, tv.bytesOf(p.rest));
+                    try out.markField(.link_part, link.parts_first + @as(u32, @intCast(pi)), "rest", out.at() - p.rest.len);
                 },
             }
             try out.mark(.link_part, link.parts_first + @as(u32, @intCast(pi)), part_at);

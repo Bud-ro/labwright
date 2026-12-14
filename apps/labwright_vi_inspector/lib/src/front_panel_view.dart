@@ -457,7 +457,7 @@ class _FpDetailsCard extends StatelessWidget {
           if (formatControlRange(
                 doc.controls.minimum(c),
                 doc.controls.maximum(c),
-                doc.controls.range(c).bits,
+                doc.controls.flags(c).bits,
               )
               case final text?)
             detailLine('range', text),

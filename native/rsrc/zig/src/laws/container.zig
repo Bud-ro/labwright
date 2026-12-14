@@ -42,12 +42,12 @@ fn extentsPlaceRows(ctx: *Ctx) void {
     const pool = doc.pool();
     for (ctx.rows(.extent), 0..) |e, i| {
         const info = law.lw.describe(e.table);
-        if (e.field == law.lw.no_field) {
+        if (e.field_index == law.lw.no_field) {
             if (e.row < placed[e.table.id()].bit_length) placed[e.table.id()].set(e.row);
             continue;
         }
-        if (info.placed_fields == 0) ctx.fail(.extent, i, "places field {d} of {s}, whose fields are not placed", .{ e.field, std.mem.span(info.table) });
-        const f = info.fields[e.field];
+        if (info.placed_fields == 0) ctx.fail(.extent, i, "places field {d} of {s}, whose fields are not placed", .{ e.field_index, std.mem.span(info.table) });
+        const f = info.fields[e.field_index];
         if (!spanField(f.type)) continue;
         const raw = doc.rowBytes(e.table) catch law.oom();
         const span = std.mem.bytesToValue(law.lw.BytesSpan, raw[@as(usize, e.row) * info.row_size + f.offset ..][0..@sizeOf(law.lw.BytesSpan)]);
@@ -69,9 +69,9 @@ fn numberValuesEndTheirRows(ctx: *Ctx) void {
     defer gpa.free(image);
     const records = ctx.rows(.record);
     for (ctx.rows(.extent), 0..) |e, i| {
-        if (e.table != .record or e.field != law.lw.no_field) continue;
+        if (e.table != .record or e.field_index != law.lw.no_field) continue;
         const r = records[e.row];
-        if (r.shape != .number or r.extent == 0 or r.form.one) continue;
+        if (r.shape != .number or r.extent == 0 or r.flags.one) continue;
         if (r.extent > e.len or @as(u64, e.at) + e.len > image.len) {
             ctx.fail(.extent, i, "record {d} of {d} value bytes in {d}", .{ e.row, r.extent, e.len });
             continue;
@@ -86,11 +86,11 @@ fn holdersPlacedFirst(ctx: *Ctx) void {
     const extents = ctx.rows(.extent);
     var first: usize = 0;
     for (extents, 0..) |e, i| {
-        if (e.field != law.lw.no_field) continue;
+        if (e.field_index != law.lw.no_field) continue;
         const f = extents[first];
-        if (f.at != e.at or f.len != e.len or f.field != law.lw.no_field) first = i;
+        if (f.at != e.at or f.len != e.len or f.field_index != law.lw.no_field) first = i;
         for (extents[first..i], first..) |x, k| {
-            if (x.field == law.lw.no_field and law.holds[e.table.id()][x.table.id()]) ctx.fail(.extent, i, "a row of {s} after a row of {s}, which it holds, at extent {d}", .{ @tagName(e.table), @tagName(x.table), k });
+            if (x.field_index == law.lw.no_field and law.holds[e.table.id()][x.table.id()]) ctx.fail(.extent, i, "a row of {s} after a row of {s}, which it holds, at extent {d}", .{ @tagName(e.table), @tagName(x.table), k });
         }
     }
 }
@@ -107,7 +107,7 @@ fn coverageOfFilesEmitted(ctx: *Ctx) void {
             error.TooLarge, error.Damaged => continue,
         };
         defer ctx.worker.gpa.free(image);
-        if (image.len != x.bytes) ctx.fail(.coverage, i, "{d} bytes, its file emits {d}", .{ x.bytes, image.len });
+        if (image.len != x.inflated_len) ctx.fail(.coverage, i, "{d} bytes, its file emits {d}", .{ x.inflated_len, image.len });
     }
 }
 
@@ -121,7 +121,7 @@ fn storedBytesReproduce(ctx: *Ctx) void {
     var inflater: law.internal.envelope.Inflater = .{};
     defer inflater.deinit();
     for (ctx.rows(.extent)) |e| {
-        if (e.table != .section or e.field != law.lw.no_field) continue;
+        if (e.table != .section or e.field_index != law.lw.no_field) continue;
         const s = sections[e.row];
         const cov = ctx.rows(.coverage)[e.row];
         const body = image[e.at + 4 ..][0 .. e.len - 4];

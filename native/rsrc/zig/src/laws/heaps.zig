@@ -17,7 +17,7 @@ const enum_ring_class = 0x57;
 
 fn heapsFramedToEnd(ctx: *Ctx) void {
     for (ctx.rows(.heap), 0..) |h, i| {
-        if (h.tail.len != 0) ctx.fail(.heap, i, "{d} bytes after the last framed record", .{h.tail.len});
+        if (h.rest.len != 0) ctx.fail(.heap, i, "{d} bytes after the last framed record", .{h.rest.len});
     }
 }
 
@@ -95,7 +95,7 @@ fn colorRecordsRgb(ctx: *Ctx) void {
     for (ctx.heapRecords()) |r| {
         if (r.shape != .number) continue;
         const row = law.attributeRow(.attribute, r.id);
-        if (row != law.no_row and attributes[row].value == .color and r.value > rgb_max) ctx.count(@as(u64, r.id) << byte_bits | r.value >> high_byte_shift, 1);
+        if (row != law.no_row and attributes[row].value_kind == .color and r.value > rgb_max) ctx.count(@as(u64, r.id) << byte_bits | r.value >> high_byte_shift, 1);
     }
 }
 
@@ -142,7 +142,7 @@ fn ringItems(ctx: *Ctx, records: law.Rows(.record), objects: law.Rows(.object), 
         var it = law.ownRecords(records, objects[d]);
         while (it.next()) |k| {
             const r = records[k];
-            if (r.shape == .bytes and r.form.opcode and r.id & 0xff == string_table_opcode and out.count == 0) {
+            if (r.shape == .bytes and r.flags.opcode and r.id & 0xff == string_table_opcode and out.count == 0) {
                 const b = ctx.bytes(.{ .at = r.value, .len = r.extent });
                 var i: usize = 0;
                 while (i < b.len) : (i += 1 + @as(usize, b[i])) out.count += 1;
@@ -337,7 +337,7 @@ fn plotImageSlotsHold(ctx: *Ctx, records: law.Rows(.record), entry: u32) bool {
     while (it.next()) |k| : (n += 1) {
         const r = records[k];
         if (n >= plot_image_slots.len or r.id != plot_image_slots[n]) return false;
-        const opcode = r.form.opcode;
+        const opcode = r.flags.opcode;
         if (r.shape == .bytes and opcode) {
             for (ctx.rows(.object_text)) |t| {
                 if (t.text.len != 0 and t.text.at == r.value) return false;
@@ -375,14 +375,14 @@ fn cHeapStreamsFrame(ctx: *Ctx) void {
     const records = ctx.rows(.record);
     const faults = ctx.rows(.fault);
     for (ctx.rows(.c_heap), 0..) |h, i| {
-        if (h.tail.len != 0) ctx.fail(.c_heap, i, "{d} bytes after the last framed record", .{h.tail.len});
+        if (h.rest.len != 0) ctx.fail(.c_heap, i, "{d} bytes after the last framed record", .{h.rest.len});
         for (faults) |f| {
             if (f.section == h.section and f.reason != .older_form_not_derived) ctx.fail(.c_heap, i, "a fault of reason {d} at {d}", .{ f.reason, f.at });
         }
         for (h.records.of(records), @backingInt(h.records.first)..) |r, k| {
-            if (r.form.unclosed) ctx.fail(.record, k, "a scope left open", .{});
+            if (r.flags.unclosed) ctx.fail(.record, k, "a scope left open", .{});
             const holds = r.shape == .object or r.shape == .reference;
-            if (holds and r.form.bare_oid == r.form.void_oid) ctx.fail(.record, k, "an object or reference of form {d}", .{law.tallyKey(r.form)});
+            if (holds and r.flags.bare_oid == r.flags.void_oid) ctx.fail(.record, k, "an object or reference of form {d}", .{law.tallyKey(r.flags)});
         }
     }
 }
@@ -392,8 +392,8 @@ fn cHeapValuesCounted(ctx: *Ctx) void {
     for (ctx.rows(.c_heap), 0..) |h, i| {
         var wanted: u64 = 0;
         for (h.records.of(records)) |r| {
-            if (r.form.bare_oid) wanted += 1;
-            const blank = r.shape == .number and r.extent == 0 and !r.form.one;
+            if (r.flags.bare_oid) wanted += 1;
+            const blank = r.shape == .number and r.extent == 0 and !r.flags.one;
             if (blank and std.mem.indexOfScalar(u16, &four_value_ids, r.id) != null) wanted += 4;
         }
         if (wanted != h.values.count) ctx.fail(.c_heap, i, "{d} values where its records call for {d}", .{ h.values.count, wanted });

@@ -346,10 +346,10 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
     final codes = LwCatalog.typeCodes;
     final code = codes.find(types.code(typeViews.resolved(element)));
     if (code == null) return null;
-    final size = codes.width(code), numeric = codes.numeric(code);
+    final size = codes.width(code), numeric = codes.numericKind(code);
     if (size > _widestNumber || numeric == LwNumericKind.none || numeric == LwNumericKind.complex) return null;
     final raw = c.raw(row);
-    final data = ByteData.sublistView(pool, raw.at + _dimensionBytes * c.dimsCount(row), raw.at + raw.len);
+    final data = ByteData.sublistView(pool, raw.at + _dimensionBytes * c.dimensionsCount(row), raw.at + raw.len);
     return [
       for (var i = 0; i < c.integer(row); i++)
         switch ((numeric, size)) {

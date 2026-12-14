@@ -118,35 +118,35 @@ fn picture(r: *R, len: usize) ?Picture {
 fn layer(b: *Builder, r: *R) error{OutOfMemory}!?rows.IconLayer {
     const c = (try class(b, r)) orelse return null;
     var l: rows.IconLayer = std.mem.zeroes(rows.IconLayer);
-    l.class_first = c.first;
-    l.class_count = c.count;
+    l.class_name_parts_first = c.first;
+    l.class_name_parts_count = c.count;
     l.class_major = c.version[0];
     l.class_minor = c.version[1];
     l.class_fix = c.version[2];
     l.class_build = c.version[3];
     const inner: R = .{ .d = r.d[0..c.end], .base = r.base, .at = r.at };
     var q = inner;
-    l.unknown0 = @bitCast(q.be32() orelse return null);
-    l.unknown4 = @bitCast(q.be32() orelse return null);
+    l.unknown_0 = @bitCast(q.be32() orelse return null);
+    l.unknown_4 = @bitCast(q.be32() orelse return null);
     const len = q.be32() orelse return null;
     if (!q.need(len)) return null;
     const p = picture(&q, len) orelse return null;
-    l.form = @backingInt(p.form);
-    l.top = p.top;
-    l.left = p.left;
-    l.bottom = p.bottom;
-    l.right = p.right;
+    l.picture_form = @backingInt(p.form);
+    l.rect_top = p.top;
+    l.rect_left = p.left;
+    l.rect_bottom = p.bottom;
+    l.rect_right = p.right;
     l.depth = p.depth;
-    l.unknown20 = p.unknown20;
-    l.unknown24 = p.unknown24;
-    l.unknown28 = p.unknown28;
+    l.picture_unknown_20 = p.unknown20;
+    l.picture_unknown_24 = p.unknown24;
+    l.picture_unknown_28 = p.unknown28;
     l.pixels = p.pixels;
     l.mask = p.mask;
     l.picture = p.picture;
     l.name = q.counted() orelse return null;
-    l.unknown_end0 = q.byte() orelse return null;
-    l.unknown_end1 = q.byte() orelse return null;
-    l.unknown_end2 = q.be16() orelse return null;
+    l.end_unknown_0 = q.byte() orelse return null;
+    l.end_unknown_1 = q.byte() orelse return null;
+    l.end_unknown_2 = q.be16() orelse return null;
     if (q.at != c.end) return null;
     r.at = c.end;
     return l;
@@ -169,14 +169,14 @@ fn frameRows(b: *Builder, d: []const u8, base: u32) error{OutOfMemory}!?u32 {
     r.at = end + 2;
     const c = (try class(b, &r)) orelse return null;
     if (c.end != d.len) return null;
-    e.class_first = c.first;
-    e.class_count = c.count;
+    e.class_name_parts_first = c.first;
+    e.class_name_parts_count = c.count;
     e.class_major = c.version[0];
     e.class_minor = c.version[1];
     e.class_fix = c.version[2];
     e.class_build = c.version[3];
-    e.unknown0 = r.be16() orelse return null;
-    e.unknown2 = r.be16() orelse return null;
+    e.data_unknown_0 = r.be16() orelse return null;
+    e.data_unknown_2 = r.be16() orelse return null;
     const magic = r.span(path_magic.len) orelse return null;
     if (!std.mem.eql(u8, d[magic.at - base ..][0..path_magic.len], path_magic)) return null;
     const path_len = r.be32() orelse return null;
@@ -184,13 +184,13 @@ fn frameRows(b: *Builder, d: []const u8, base: u32) error{OutOfMemory}!?u32 {
     const path_end = r.at + path_len;
     e.path_type = r.be16() orelse return null;
     const components = r.be16() orelse return null;
-    e.path_first = @intCast(b.text.items.len);
+    e.path_components_first = @intCast(b.text.items.len);
     for (0..components) |_| {
         const n = r.byte() orelse return null;
         try b.text.append(gpa, .{ .text = r.span(n) orelse return null });
     }
     if (r.at != path_end) return null;
-    e.path_count = components;
+    e.path_components_count = components;
     e.composite = r.counted() orelse return null;
     const layers = r.be32() orelse return null;
     if (layers > d.len) return null;
@@ -204,9 +204,9 @@ fn frameRows(b: *Builder, d: []const u8, base: u32) error{OutOfMemory}!?u32 {
     for (0..trailer_words) |_| try b.word.append(gpa, .{ .value = r.be32() orelse return null });
     e.words_count = trailer_words;
     e.font = r.counted() orelse return null;
-    e.bytes_first = @intCast(b.word.items.len);
+    e.end_bytes_first = @intCast(b.word.items.len);
     for (0..trailer_bytes) |_| try b.word.append(gpa, .{ .value = r.byte() orelse return null });
-    e.bytes_count = trailer_bytes;
+    e.end_bytes_count = trailer_bytes;
     if (r.at != d.len) return null;
     const row: u32 = @intCast(b.icon_edit.items.len);
     try b.icon_edit.append(gpa, e);
@@ -247,7 +247,7 @@ fn patchLength(out: *Out, len_at: usize) void {
 }
 
 fn putPicture(tb: Tables, out: *Out, l: rows.IconLayer, row: u32) error{ OutOfMemory, Invalid }!void {
-    const form: PictureForm = std.enums.fromInt(PictureForm, l.form) orelse return error.Invalid;
+    const form: PictureForm = std.enums.fromInt(PictureForm, l.picture_form) orelse return error.Invalid;
     if (form == .other) {
         try types.put32(out, l.picture.len);
         try out.appendSlice(gpa, tb.v.bytesOf(l.picture));
@@ -260,11 +260,11 @@ fn putPicture(tb: Tables, out: *Out, l: rows.IconLayer, row: u32) error{ OutOfMe
     try types.put16(out, @backingInt(if (form == .pixmap) Opcode.pixmap else Opcode.masked));
     try types.put32(out, @intCast(body));
     try types.put32(out, l.pixels.len);
-    for ([_]i16{ l.top, l.left, l.bottom, l.right }) |v| try types.put16(out, @as(u16, @bitCast(v)));
+    for ([_]i16{ l.rect_top, l.rect_left, l.rect_bottom, l.rect_right }) |v| try types.put16(out, @as(u16, @bitCast(v)));
     try types.put16(out, l.depth);
-    try types.put32(out, l.unknown20);
-    try types.put32(out, l.unknown24);
-    try types.put16(out, l.unknown28);
+    try types.put32(out, l.picture_unknown_20);
+    try types.put32(out, l.picture_unknown_24);
+    try types.put16(out, l.picture_unknown_28);
     try out.appendSlice(gpa, tb.v.bytesOf(l.pixels));
     try out.markField(.icon_layer, row, "pixels", out.at() - l.pixels.len);
     try out.appendSlice(gpa, tb.v.bytesOf(l.mask));
@@ -278,17 +278,17 @@ pub fn encode(tb: Tables, row: u32, out: *Out) error{ OutOfMemory, Invalid }!voi
     try out.appendSlice(gpa, tb.v.bytesOf(e.version));
     try out.append(gpa, carriage_return);
     try out.append(gpa, 0);
-    const len_at = try putClass(tb, out, e.class_first, e.class_count, .{ e.class_major, e.class_minor, e.class_fix, e.class_build });
-    try types.put16(out, e.unknown0);
-    try types.put16(out, e.unknown2);
+    const len_at = try putClass(tb, out, e.class_name_parts_first, e.class_name_parts_count, .{ e.class_major, e.class_minor, e.class_fix, e.class_build });
+    try types.put16(out, e.data_unknown_0);
+    try types.put16(out, e.data_unknown_2);
     try out.appendSlice(gpa, path_magic);
-    if (@as(u64, e.path_first) + e.path_count > tb.v.texts.len) return error.Invalid;
+    if (@as(u64, e.path_components_first) + e.path_components_count > tb.v.texts.len) return error.Invalid;
     var path_len: usize = 2 * half;
-    for (tb.v.texts[e.path_first..][0..e.path_count]) |t| path_len += 1 + t.text.len;
+    for (tb.v.texts[e.path_components_first..][0..e.path_components_count]) |t| path_len += 1 + t.text.len;
     try types.put32(out, @intCast(path_len));
     try types.put16(out, e.path_type);
-    try types.put16(out, e.path_count);
-    for (tb.v.texts[e.path_first..][0..e.path_count], e.path_first..) |t, i| {
+    try types.put16(out, e.path_components_count);
+    for (tb.v.texts[e.path_components_first..][0..e.path_components_count], e.path_components_first..) |t, i| {
         if (t.text.len > std.math.maxInt(u8)) return error.Invalid;
         const at = out.at();
         try out.append(gpa, @intCast(t.text.len));
@@ -301,22 +301,22 @@ pub fn encode(tb: Tables, row: u32, out: *Out) error{ OutOfMemory, Invalid }!voi
     try types.put32(out, e.layers_count);
     for (tb.layers[e.layers_first..][0..e.layers_count], e.layers_first..) |l, i| {
         const at = out.at();
-        const layer_len_at = try putClass(tb, out, l.class_first, l.class_count, .{ l.class_major, l.class_minor, l.class_fix, l.class_build });
-        try types.put32(out, @bitCast(l.unknown0));
-        try types.put32(out, @bitCast(l.unknown4));
+        const layer_len_at = try putClass(tb, out, l.class_name_parts_first, l.class_name_parts_count, .{ l.class_major, l.class_minor, l.class_fix, l.class_build });
+        try types.put32(out, @bitCast(l.unknown_0));
+        try types.put32(out, @bitCast(l.unknown_4));
         try putPicture(tb, out, l, @intCast(i));
         try types.put32(out, l.name.len);
         try out.appendSlice(gpa, tb.v.bytesOf(l.name));
         try out.markField(.icon_layer, @intCast(i), "name", out.at() - l.name.len);
-        try out.append(gpa, l.unknown_end0);
-        try out.append(gpa, l.unknown_end1);
-        try types.put16(out, l.unknown_end2);
+        try out.append(gpa, l.end_unknown_0);
+        try out.append(gpa, l.end_unknown_1);
+        try types.put16(out, l.end_unknown_2);
         patchLength(out, layer_len_at);
         try out.mark(.icon_layer, @intCast(i), at);
     }
-    if (e.texts_count != trailer_texts or e.words_count != trailer_words or e.bytes_count != trailer_bytes) return error.Invalid;
+    if (e.texts_count != trailer_texts or e.words_count != trailer_words or e.end_bytes_count != trailer_bytes) return error.Invalid;
     if (@as(u64, e.texts_first) + e.texts_count > tb.v.texts.len) return error.Invalid;
-    if (@as(u64, e.words_first) + e.words_count > tb.v.words.len or @as(u64, e.bytes_first) + e.bytes_count > tb.v.words.len) return error.Invalid;
+    if (@as(u64, e.words_first) + e.words_count > tb.v.words.len or @as(u64, e.end_bytes_first) + e.end_bytes_count > tb.v.words.len) return error.Invalid;
     for (tb.v.texts[e.texts_first..][0..e.texts_count], e.texts_first..) |t, i| {
         const at = out.at();
         try types.put32(out, t.text.len);
@@ -330,7 +330,7 @@ pub fn encode(tb: Tables, row: u32, out: *Out) error{ OutOfMemory, Invalid }!voi
     }
     try types.put32(out, e.font.len);
     try out.appendSlice(gpa, tb.v.bytesOf(e.font));
-    for (tb.v.words[e.bytes_first..][0..e.bytes_count], e.bytes_first..) |w, i| {
+    for (tb.v.words[e.end_bytes_first..][0..e.end_bytes_count], e.end_bytes_first..) |w, i| {
         const at = out.at();
         try out.append(gpa, @truncate(w.value));
         try out.mark(.word, @intCast(i), at);

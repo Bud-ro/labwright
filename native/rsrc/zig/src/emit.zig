@@ -171,7 +171,7 @@ fn payloadOf(doc: *const Doc, form: Form, s: rows.Section, devs: *const Deviatio
         .heap => {
             const h = doc.get(.heap)[s.body];
             const records = doc.get(.record)[h.records_first..][0..h.records_count];
-            const len = heap.bodyLen(records, doc.get(.item), h.tail.len);
+            const len = heap.bodyLen(records, doc.get(.item), h.rest.len);
             if (!compress) return .{ .len = len };
             const body = try gpa.alloc(u8, len);
             defer gpa.free(body);
@@ -204,7 +204,7 @@ fn writeHeap(doc: *const Doc, row: u32, out: []u8, devs: *const Deviations, scop
     const h = doc.get(.heap)[row];
     const records = doc.get(.record)[h.records_first..][0..h.records_count];
     const length = if (devs.heap_length[row]) |span| doc.bytesOf(span) else null;
-    try heap.writeBody(out, h.records_first, records, doc.get(.item), doc.poolBytes(), doc.bytesOf(h.tail), length, scopes);
+    try heap.writeBody(out, h.records_first, records, doc.get(.item), doc.poolBytes(), doc.bytesOf(h.rest), length, scopes);
 }
 
 fn put32(out: []u8, at: usize, v: u64) void {
@@ -303,11 +303,11 @@ pub fn write(p: *const Plan, out: []u8) error{OutOfMemory}!void {
 const Extents = std.ArrayList(rows.Extent);
 
 fn extent(list: *Extents, table: Table, row: u32, at: u64, len: u64) error{OutOfMemory}!void {
-    try list.append(gpa, .{ .table = table.id(), .field = rows.no_field, .row = row, .at = @intCast(at), .len = @intCast(len) });
+    try list.append(gpa, .{ .table = table.id(), .field_index = rows.no_field, .row = row, .at = @intCast(at), .len = @intCast(len) });
 }
 
 fn fieldExtent(list: *Extents, table: Table, row: u32, comptime name: []const u8, at: u64, len: u64) error{OutOfMemory}!void {
-    try list.append(gpa, .{ .table = table.id(), .field = rows.fieldIndex(table, name), .row = row, .at = @intCast(at), .len = @intCast(len) });
+    try list.append(gpa, .{ .table = table.id(), .field_index = rows.fieldIndex(table, name), .row = row, .at = @intCast(at), .len = @intCast(len) });
 }
 
 fn fieldRank(field: u16) u32 {
@@ -344,11 +344,11 @@ fn ownerDepths() Depths {
 fn before(depths: *const Depths, a: rows.Extent, b: rows.Extent) bool {
     if (a.at != b.at) return a.at < b.at;
     if (a.len != b.len) return a.len > b.len;
-    if (a.field != b.field and (a.field == rows.no_field or b.field == rows.no_field)) return fieldRank(a.field) < fieldRank(b.field);
+    if (a.field_index != b.field_index and (a.field_index == rows.no_field or b.field_index == rows.no_field)) return fieldRank(a.field_index) < fieldRank(b.field_index);
     if (depths[a.table] != depths[b.table]) return depths[a.table] < depths[b.table];
     if (a.table != b.table) return a.table < b.table;
     if (a.row != b.row) return a.row < b.row;
-    return fieldRank(a.field) < fieldRank(b.field);
+    return fieldRank(a.field_index) < fieldRank(b.field_index);
 }
 
 pub fn bodyLengths(doc: *const Doc) Error![]u32 {
@@ -458,9 +458,9 @@ fn heapExtents(doc: *const Doc, row: u32, body: u64, length_dev: u32, list: *Ext
     const h = doc.get(.heap)[row];
     const records = doc.get(.record)[h.records_first..][0..h.records_count];
     const items = doc.get(.item);
-    const len = heap.bodyLen(records, items, h.tail.len);
+    const len = heap.bodyLen(records, items, h.rest.len);
     try extent(list, .heap, row, body, len);
-    if (h.tail.len != 0) try fieldExtent(list, .heap, row, "tail", body + len - h.tail.len, h.tail.len);
+    if (h.rest.len != 0) try fieldExtent(list, .heap, row, "rest", body + len - h.rest.len, h.rest.len);
     if (length_dev != rows.none) try extent(list, .deviation, length_dev, body, heap.length_word);
     try heap.recordExtents(list, records, h.records_first, items, body + heap.length_word, scopes);
 }

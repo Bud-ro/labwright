@@ -7,5 +7,5 @@ extension PrimOpNames on PrimOp {
 
   String get opName => LwCatalog.primitives.name(row);
 
-  LwNameBasis get basis => LwCatalog.primitives.basis(row);
+  LwNameBasis get basis => LwCatalog.primitives.nameBasis(row);
 }

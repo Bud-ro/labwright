@@ -90,15 +90,15 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
                 }
             }
         }
-        var row: rows.Control = .{ .object = r, .display = display, .type = obj.type, .pane_index = none, .indicator = obj.flags & graph.flag.indicator != 0, .range = 0, .reserved = 0, .minimum = 0, .maximum = 0, .items_first = @intCast(items.items.len), .items_count = 0, .diagram_terminal = none, .default_value = none };
+        var row: rows.Control = .{ .object = r, .display = display, .type = obj.type, .pane_index = none, .indicator = obj.flags & graph.flag.indicator != 0, .flags = 0, .reserved = 0, .minimum = 0, .maximum = 0, .items_first = @intCast(items.items.len), .items_count = 0, .terminal_node = none, .default_value = none };
         if (display != none) {
             const f = c.facts[display];
             if (f.std_min) |v| {
-                row.range |= Range.minimum;
+                row.flags |= Range.minimum;
                 row.minimum = v;
             }
             if (f.std_max) |v| {
-                row.range |= Range.maximum;
+                row.flags |= Range.maximum;
                 row.maximum = v;
             }
             const source = itemSource(c, display);
@@ -198,13 +198,13 @@ pub fn labelAll(c: *const Ctx, list: []rows.Control, labels: []const rows.Label)
     }
     for (list) |*row| {
         if (row.display != none and of_owner[row.display] != none) {
-            row.label = of_owner[row.display];
+            row.label_row = of_owner[row.display];
             continue;
         }
         var it = c.children(row.object);
         while (it.next()) |k| {
             if (of_owner[k] == none) continue;
-            row.label = of_owner[k];
+            row.label_row = of_owner[k];
             break;
         }
     }

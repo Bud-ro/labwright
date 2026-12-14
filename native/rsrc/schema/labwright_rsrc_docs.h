@@ -92,7 +92,7 @@
   "order of the fonts that have one."
 #define LW_DOC_LW_T_TYPE_REF \
   "A section that names one type: the connector pane's (CONP, CPC2, CPD2) or the front panel's datalog " \
-  "type (FPTD). Of a control, a global or a polymorphic VI (lw_save_record.vi_type), CONP names a type " \
+  "type (FPTD). Of a control, a global or a polymorphic VI (lw_save_record.kind), CONP names a type " \
   "that is not a function wherever the document has a VCTP section to resolve it in; it is " \
   "lw_summary.connector."
 #define LW_DOC_LW_T_ICON \
@@ -105,28 +105,28 @@
   "One chunk of a picture after its header."
 #define LW_DOC_LW_T_CODE \
   "Compiled code for one architecture. Integers are little-endian in the file but architecture.\n\nThe " \
-  "header is five words, unknown0, architecture, table_at, unknown12 and unknown16, and the characters " \
-  "\"code\". In LW_CODE_FORM_IMAGE, image holds what follows. LW_CODE_FORM_REGIONS is read for the " \
-  "architectures i386 and m386, whose address words are 4 bytes, and wx64, mx64 and AM64, whose " \
-  "address words are 8; what follows the header is: unknown24, unknown28, an address word of zero, and " \
-  "the offset of the trailer as an address word; fill zero bytes, then the regions back to back up to " \
-  "table_at; the fixup table: the word 0xBADEEBAD, the number of imports, the number of regions, two " \
-  "zero words and each region's offset; each import as its two half-words, a count and that many " \
-  "fixups; and each region's offset again, a count and that many fixups; the trailer: the characters " \
-  "\"CODE\", trailer_unknown4, two address words of zero, the trailer's offset again, a count of texts, " \
-  "and each text as a word of its length and its bytes, padded with zero bytes to a multiple of four. " \
-  "LW_CODE_FORM_LISTS is read for the same architectures; what follows the header is: unknown24 and " \
-  "unknown28 when unknown12 has bit 0x100, an address word of zero, and the offset of the trailer as " \
-  "an address word; one region, up to table_at; entries: eight bytes an entry, an offset word that " \
-  "lies in the region and two half-words, up to and including the first entry whose offset word is 1; " \
-  "an address word of zero; pages: a half-word count of 64 KiB pages and, for each page in turn, a " \
-  "half-word count and that many half-word offsets within the page, each the place in the region of an " \
-  "address word whose value is an offset into the region; fill zero bytes up to the trailer; the " \
-  "trailer: the characters \"CODE\", trailer_unknown4, trailer_fill zero bytes, the trailer's offset " \
-  "again as an address word, and, when counted is 1, a count of texts and the texts as in " \
-  "LW_CODE_FORM_REGIONS. Offsets are from the start of the section. The library frames every count, " \
-  "offset and word of those layouts; it classes the bytes of the regions as machine code and data for " \
-  "the architecture and does not interpret them."
+  "header is five words, unknown_0, architecture, table_at, unknown_12 and unknown_16, and the " \
+  "characters \"code\". In LW_CODE_FORM_IMAGE, image holds what follows. LW_CODE_FORM_REGIONS is read " \
+  "for the architectures i386 and m386, whose address words are 4 bytes, and wx64, mx64 and AM64, " \
+  "whose address words are 8; what follows the header is: unknown_24, unknown_28, an address word of " \
+  "zero, and the offset of the trailer as an address word; fill zero bytes, then the regions back to " \
+  "back up to table_at; the fixup table: the word 0xBADEEBAD, the number of imports, the number of " \
+  "regions, two zero words and each region's offset; each import as its two half-words, a count and " \
+  "that many fixups; and each region's offset again, a count and that many fixups; the trailer: the " \
+  "characters \"CODE\", trailer_unknown_4, two address words of zero, the trailer's offset again, a " \
+  "count of texts, and each text as a word of its length and its bytes, padded with zero bytes to a " \
+  "multiple of four. LW_CODE_FORM_LISTS is read for the same architectures; what follows the header " \
+  "is: unknown_24 and unknown_28 when unknown_12 has bit 0x100, an address word of zero, and the " \
+  "offset of the trailer as an address word; one region, up to table_at; entries: eight bytes an " \
+  "entry, an offset word that lies in the region and two half-words, up to and including the first " \
+  "entry whose offset word is 1; an address word of zero; pages: a half-word count of 64 KiB pages " \
+  "and, for each page in turn, a half-word count and that many half-word offsets within the page, each " \
+  "the place in the region of an address word whose value is an offset into the region; fill zero " \
+  "bytes up to the trailer; the trailer: the characters \"CODE\", trailer_unknown_4, trailer_fill zero " \
+  "bytes, the trailer's offset again as an address word, and, when counted is 1, a count of texts and " \
+  "the texts as in LW_CODE_FORM_REGIONS. Offsets are from the start of the section. The library frames " \
+  "every count, offset and word of those layouts; it classes the bytes of the regions as machine code " \
+  "and data for the architecture and does not interpret them."
 #define LW_DOC_LW_T_CODE_REGION \
   "One region of a code section of form LW_CODE_FORM_REGIONS, or the one region of a code section of " \
   "form LW_CODE_FORM_LISTS, which lists no fixups."
@@ -151,21 +151,21 @@
   "level: the u32 1, the count of levels; the qualified name of its class as a byte that counts the " \
   "bytes after it to the end of the name, each part as a Pascal string, and a zero byte; zero bytes up " \
   "to a multiple of four from the count; the class version as four u16; the u32 length of the object's " \
-  "data; that data: unknown0 and unknown2 as u16; a path, the characters \"PTH0\", the u32 length of " \
-  "what follows, the u16 path type, a u16 count and the components as Pascal strings; the composite " \
-  "picture, u32-counted; a u32 count of layers and the layers, each a flattened object of the same " \
-  "shape whose data lw_icon_layer describes; four u32-counted texts; four u32 words; the font name, " \
-  "u32-counted; five bytes."
+  "data; that data: data_unknown_0 and data_unknown_2 as u16; a path, the characters \"PTH0\", the u32 " \
+  "length of what follows, the u16 path type, a u16 count and the components as Pascal strings; the " \
+  "composite picture, u32-counted; a u32 count of layers and the layers, each a flattened object of " \
+  "the same shape whose data lw_icon_layer describes; four u32-counted texts; four u32 words; the font " \
+  "name, u32-counted; five bytes."
 #define LW_DOC_LW_T_ICON_LAYER \
-  "One layer of an icon edit. Its data is unknown0 and unknown4 as i32, its picture, u32-counted, its " \
-  "name, u32-counted, unknown_end0, unknown_end1 and unknown_end2 as u16. A picture of form " \
+  "One layer of an icon edit. Its data is unknown_0 and unknown_4 as i32, its picture, u32-counted, " \
+  "its name, u32-counted, end_unknown_0, end_unknown_1 and end_unknown_2 as u16. A picture of form " \
   "LW_ICON_PICTURE_FORM_PIXMAP or LW_ICON_PICTURE_FORM_MASKED is one drawing instruction: the u16 " \
-  "opcode, the u32 length of what follows, the u32 length of the pixels, top, left, bottom and right " \
-  "as i16, depth as u16, unknown20 and unknown24 as u32, unknown28 as u16, the pixels and, for 0x28, " \
-  "the mask."
+  "opcode, the u32 length of what follows, the u32 length of the pixels, rect_top, rect_left, " \
+  "rect_bottom and rect_right as i16, depth as u16, picture_unknown_20 and picture_unknown_24 as u32, " \
+  "picture_unknown_28 as u16, the pixels and, for 0x28, the mask."
 #define LW_DOC_LW_T_PRINT \
   "Print settings. Integers and floats are little-endian in the file; a float is held as the bits of " \
-  "an IEEE single. 28 zero bytes follow unknown44, and 8 follow half116."
+  "an IEEE single. 28 zero bytes follow unknown_44, and 8 follow unknown_116."
 #define LW_DOC_LW_T_METAFILE \
   "A Windows enhanced metafile. Integers are little-endian in the file."
 #define LW_DOC_LW_T_METAFILE_RECORD \
@@ -399,7 +399,7 @@
 #define LW_DOC_lw_heap__section ""
 #define LW_DOC_lw_heap__records \
   "its records in file order"
-#define LW_DOC_lw_heap__tail \
+#define LW_DOC_lw_heap__rest \
   "what follows the last record the library could frame"
 #define LW_DOC_lw_record__end \
   "one past the last row inside this record's scope; own row + 1 if it opens none"
@@ -408,7 +408,7 @@
   "row of LW_T_ATTRIBUTE, if any, has the key (space << 16) | id, the space being the lw_id_space of " \
   "its shape and form; an LW_RECORD_SHAPE_OBJECT's id is in none of them"
 #define LW_DOC_lw_record__shape ""
-#define LW_DOC_lw_record__form ""
+#define LW_DOC_lw_record__flags ""
 #define LW_DOC_lw_record__value \
   "by shape. The bytes of an LW_RECORD_SHAPE_BYTES record are undecoded when its id has no row of " \
   "LW_T_ATTRIBUTE or one of value kind LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER, and those of a " \
@@ -423,7 +423,7 @@
   "the pool, in pool order. A type index i of this pool is row types_first + i."
 #define LW_DOC_lw_type_pool__nested_count \
   "the rows after those: base types nested inside typedefs"
-#define LW_DOC_lw_type_pool__top \
+#define LW_DOC_lw_type_pool__top_types \
   "the top-level list, each a type index of this pool"
 #define LW_DOC_lw_type_pool__grammar ""
 #define LW_DOC_lw_type__code \
@@ -447,7 +447,7 @@
   "by shape"
 #define LW_DOC_lw_type__texts \
   "by shape"
-#define LW_DOC_lw_type__extra \
+#define LW_DOC_lw_type__extra_words \
   "by shape"
 #define LW_DOC_lw_type__rest \
   "the part of the body the library does not read"
@@ -455,13 +455,13 @@
 #define LW_DOC_lw_type_map__form ""
 #define LW_DOC_lw_type_map__pool \
   "the pool its entries index: the file's pool, or in the inline form this section's own"
-#define LW_DOC_lw_type_map__first \
+#define LW_DOC_lw_type_map__first_position \
   "indexed form: the 1-based top-level position its first entry describes"
 #define LW_DOC_lw_type_map__entries \
   "its entries"
-#define LW_DOC_lw_type_map_entry__type \
-  "indexed form: 1-based position in the pool's top-level list, which is the map's `first` plus this " \
-  "entry's place in the map; inline form: type index"
+#define LW_DOC_lw_type_map_entry__type_index \
+  "indexed form: 1-based position in the pool's top-level list, which is the map's `first_position` " \
+  "plus this entry's place in the map; inline form: type index"
 #define LW_DOC_lw_type_map_entry__flags ""
 #define LW_DOC_lw_heap_types__section ""
 #define LW_DOC_lw_heap_types__form ""
@@ -482,7 +482,7 @@
   "what follows the last value the library could measure"
 #define LW_DOC_lw_data_slot__entry \
   "the entry it is the value of"
-#define LW_DOC_lw_data_slot__before \
+#define LW_DOC_lw_data_slot__rest \
   "bytes between the previous value and this one"
 #define LW_DOC_lw_data_slot__value \
   "the flattened value; for a cluster entry that stores only some of its members, those members " \
@@ -516,7 +516,7 @@
   "by kind"
 #define LW_DOC_lw_link_part__bytes \
   "by kind: a path's body, or a text"
-#define LW_DOC_lw_link_part__skipped \
+#define LW_DOC_lw_link_part__rest \
   "bytes the grammar steps over"
 #define LW_DOC_lw_text_block__section ""
 #define LW_DOC_lw_text_block__form ""
@@ -545,9 +545,9 @@
 #define LW_DOC_lw_number_record__word \
   "the first word. LW_NUMBER_FORM_RECORDS: never less than the previous record's. " \
   "LW_NUMBER_FORM_SCOPES: the word after the lead, zero after LW_NUMBER_SCOPE_CLOSE"
-#define LW_DOC_lw_number_record__second \
+#define LW_DOC_lw_number_record__unknown_4 \
   "LW_NUMBER_FORM_RECORDS: the second word, whose role is not known. LW_NUMBER_FORM_SCOPES: zero"
-#define LW_DOC_lw_number_record__byte \
+#define LW_DOC_lw_number_record__unknown_8 \
   "LW_NUMBER_FORM_RECORDS: the byte after the two words, whose role is not known. " \
   "LW_NUMBER_FORM_SCOPES: zero"
 #define LW_DOC_lw_number_record__scope \
@@ -582,69 +582,69 @@
 #define LW_DOC_lw_save_record__section ""
 #define LW_DOC_lw_save_record__version \
   "a version word laid out as lw_version.version, whose patch digit is 0 in every document of the " \
-  "corpus; not the full version of the LabVIEW that saved the file, which the row lw_summary.version " \
-  "names holds"
+  "corpus; not the full version of the LabVIEW that saved the file, which the row " \
+  "lw_summary.version_row names holds"
 #define LW_DOC_lw_save_record__status_flags ""
 #define LW_DOC_lw_save_record__option_flags ""
-#define LW_DOC_lw_save_record__flags12 \
+#define LW_DOC_lw_save_record__flags_12 \
   "further option bits"
 #define LW_DOC_lw_save_record__state_flags \
   "with bits whose meaning is not known"
-#define LW_DOC_lw_save_record__unknown28 \
+#define LW_DOC_lw_save_record__unknown_28 \
   "a word whose role is not known"
 #define LW_DOC_lw_save_record__execution_system \
   "the execution system"
-#define LW_DOC_lw_save_record__front_panel_grid \
+#define LW_DOC_lw_save_record__panel_grid \
   "the front panel's grid size"
-#define LW_DOC_lw_save_record__block_diagram_grid \
+#define LW_DOC_lw_save_record__diagram_grid \
   "the block diagram's grid size"
-#define LW_DOC_lw_save_record__unknown16 \
+#define LW_DOC_lw_save_record__unknown_16 \
   "a word whose role is not known"
 #define LW_DOC_lw_save_record__window_flags \
   "with bits whose meaning is not known"
-#define LW_DOC_lw_save_record__hidden_buttons \
+#define LW_DOC_lw_save_record__hidden_button_flags \
   "the toolbar buttons hidden, and bits whose meaning is not known"
-#define LW_DOC_lw_save_record__front_panel_flags \
+#define LW_DOC_lw_save_record__panel_flags \
   "with bits whose meaning is not known"
 #define LW_DOC_lw_save_record__priority \
   "the execution priority"
-#define LW_DOC_lw_save_record__vi_type \
+#define LW_DOC_lw_save_record__kind \
   "the kind of VI"
 #define LW_DOC_lw_save_record__region \
   "the region code of the saving LabVIEW, as the version section of id 4 gives it"
 #define LW_DOC_lw_save_record__control_style \
   "the style of new controls"
-#define LW_DOC_lw_save_record__unknown40 \
+#define LW_DOC_lw_save_record__unknown_40 \
   "a word whose role is not known: zero or four characters"
-#define LW_DOC_lw_save_record__unknown44 \
+#define LW_DOC_lw_save_record__unknown_44 \
   "the same word again"
-#define LW_DOC_lw_save_record__unknown48 \
+#define LW_DOC_lw_save_record__unknown_48 \
   "a word whose role is not known"
-#define LW_DOC_lw_save_record__unknown52 \
+#define LW_DOC_lw_save_record__unknown_52 \
   "16 bytes whose role is not known: a version-4 GUID, in Microsoft's byte order or in the big-endian " \
   "order, or 16 zero bytes, in all but a few records"
-#define LW_DOC_lw_save_record__unknown80 \
-  "16 bytes like unknown52"
-#define LW_DOC_lw_save_record__digest96 \
+#define LW_DOC_lw_save_record__unknown_80 \
+  "16 bytes like unknown_52"
+#define LW_DOC_lw_save_record__digest_96 \
   "the 16-byte digest at offset 96, whose input is not known; empty when the record ends there"
 #define LW_DOC_lw_save_record__tail_form \
-  "which of the fields below follow digest96"
-#define LW_DOC_lw_save_record__unknown112 \
+  "which of the fields below follow digest_96"
+#define LW_DOC_lw_save_record__unknown_112 \
   "the big-endian word at offset 112, whose role is not known"
-#define LW_DOC_lw_save_record__unknown116 \
+#define LW_DOC_lw_save_record__unknown_116 \
   "the big-endian word at offset 116, whose role is not known"
-#define LW_DOC_lw_save_record__unknown136 \
+#define LW_DOC_lw_save_record__unknown_136 \
   "LW_SAVE_TAIL_FORM_GUID_BYTE: the byte at offset 136; LW_SAVE_TAIL_FORM_GUID_WORDS and " \
   "LW_SAVE_TAIL_FORM_DIGEST: the big-endian word there; its role is not known"
-#define LW_DOC_lw_save_record__unknown140 \
+#define LW_DOC_lw_save_record__unknown_140 \
   "the big-endian word at offset 140, whose role is not known"
-#define LW_DOC_lw_save_record__unknown120 \
-  "the 16 bytes at offset 120, like unknown52"
-#define LW_DOC_lw_save_record__digest144 \
+#define LW_DOC_lw_save_record__unknown_120 \
+  "the 16 bytes at offset 120, like unknown_52"
+#define LW_DOC_lw_save_record__digest_144 \
   "LW_SAVE_TAIL_FORM_DIGEST, the 16 bytes at offset 144: the MD5 digest of no bytes, 16 zero bytes or " \
   "another digest whose input is not known"
-#define LW_DOC_lw_save_record__tail \
-  "LW_SAVE_TAIL_FORM_OTHER, what follows digest96"
+#define LW_DOC_lw_save_record__rest \
+  "LW_SAVE_TAIL_FORM_OTHER, what follows digest_96"
 #define LW_DOC_lw_history__section ""
 #define LW_DOC_lw_history__format_version \
   "the record's format"
@@ -652,23 +652,23 @@
   "history bits"
 #define LW_DOC_lw_history__revision \
   "the revision number"
-#define LW_DOC_lw_history__reserved12 \
+#define LW_DOC_lw_history__zero_12 \
   "a word that is zero in the usual record"
-#define LW_DOC_lw_history__reserved28 \
+#define LW_DOC_lw_history__zero_28 \
   "a word that is zero in the usual record"
-#define LW_DOC_lw_history__reserved32 \
+#define LW_DOC_lw_history__zero_32 \
   "a word that is zero in the usual record"
-#define LW_DOC_lw_history__top \
+#define LW_DOC_lw_history__unknown_rect_top \
   "the top of a rectangle whose role is not known"
-#define LW_DOC_lw_history__left \
+#define LW_DOC_lw_history__unknown_rect_left \
   "the left of that rectangle"
-#define LW_DOC_lw_history__bottom \
+#define LW_DOC_lw_history__unknown_rect_bottom \
   "the bottom of that rectangle"
-#define LW_DOC_lw_history__right \
+#define LW_DOC_lw_history__unknown_rect_right \
   "the right of that rectangle"
-#define LW_DOC_lw_history__unknown16 \
+#define LW_DOC_lw_history__unknown_16 \
   "a word whose role is not known"
-#define LW_DOC_lw_history__unknown36 \
+#define LW_DOC_lw_history__unknown_36 \
   "a word whose role is not known"
 #define LW_DOC_lw_font_table__section ""
 #define LW_DOC_lw_font_table__version \
@@ -687,7 +687,7 @@
   "where its name lies from the start of the body; 0 when it has none"
 #define LW_DOC_lw_font__size \
   "the point size"
-#define LW_DOC_lw_font__flags \
+#define LW_DOC_lw_font__unknown_6 \
   "bits whose roles are not known"
 #define LW_DOC_lw_font__style \
   "style bits"
@@ -695,9 +695,9 @@
   "the weight"
 #define LW_DOC_lw_font__resolved_size \
   "the pixel size it renders at"
-#define LW_DOC_lw_font__metric_a \
+#define LW_DOC_lw_font__unknown_12 \
   "a metric whose role is not known"
-#define LW_DOC_lw_font__metric_b \
+#define LW_DOC_lw_font__unknown_14 \
   "a metric whose role is not known"
 #define LW_DOC_lw_font__name \
   "the font's name; empty when it has none"
@@ -724,28 +724,28 @@
   "the height the head records"
 #define LW_DOC_lw_image__depth \
   "bits per pixel"
-#define LW_DOC_lw_image__unknown16 \
+#define LW_DOC_lw_image__unknown_16 \
   "not LW_IMAGE_FORM_HEADER: the half-word at offset 16, whose role is not known"
 #define LW_DOC_lw_image__pixel_bytes \
   "the raster's size in bytes; another value before a PNG"
 #define LW_DOC_lw_image__picture \
   "the PNG forms: the PNG; otherwise LW_NONE"
-#define LW_DOC_lw_image__length12 \
+#define LW_DOC_lw_image__length_12 \
   "not LW_IMAGE_FORM_HEADER: the word at offset 12, the number of bytes after it"
-#define LW_DOC_lw_image__length18 \
+#define LW_DOC_lw_image__length_18 \
   "not LW_IMAGE_FORM_HEADER: the word at offset 18, the number of bytes after it"
-#define LW_DOC_lw_image__unknown40 \
+#define LW_DOC_lw_image__unknown_40 \
   "not LW_IMAGE_FORM_HEADER: the word at offset 40, whose role is not known"
-#define LW_DOC_lw_image__unknown44 \
+#define LW_DOC_lw_image__unknown_44 \
   "not LW_IMAGE_FORM_HEADER: the half-word at offset 44, whose role is not known"
-#define LW_DOC_lw_image__unknown46 \
+#define LW_DOC_lw_image__unknown_46 \
   "LW_IMAGE_FORM_PADDED_PNG: the half-word at offset 46, whose role is not known"
 #define LW_DOC_lw_image__head \
   "LW_IMAGE_FORM_HEADER, the 6 bytes after the geometry"
 #define LW_DOC_lw_image__pixels \
   "LW_IMAGE_FORM_RASTER, width * height * depth / 8 bytes of pixels, whose channel order and row " \
   "padding are not known"
-#define LW_DOC_lw_image__trailer \
+#define LW_DOC_lw_image__rest \
   "what follows the PNG or the pixels"
 #define LW_DOC_lw_picture__section ""
 #define LW_DOC_lw_picture__form ""
@@ -787,29 +787,29 @@
 #define LW_DOC_lw_code__form ""
 #define LW_DOC_lw_code__architecture \
   "the target"
-#define LW_DOC_lw_code__unknown0 \
+#define LW_DOC_lw_code__unknown_0 \
   "the word at offset 0, whose role is not known; in LW_CODE_FORM_REGIONS, an offset that lies in a " \
   "region"
 #define LW_DOC_lw_code__table_at \
   "the word at offset 8: the offset where the regions end, and where the fixup table begins in " \
   "LW_CODE_FORM_REGIONS and the entries in LW_CODE_FORM_LISTS"
-#define LW_DOC_lw_code__unknown12 \
+#define LW_DOC_lw_code__unknown_12 \
   "the word at offset 12, whose role is not known"
-#define LW_DOC_lw_code__unknown16 \
+#define LW_DOC_lw_code__unknown_16 \
   "the word at offset 16, whose role is not known"
-#define LW_DOC_lw_code__unknown24 \
-  "LW_CODE_FORM_REGIONS, and LW_CODE_FORM_LISTS when unknown12 has bit 0x100: the word at offset 24, " \
+#define LW_DOC_lw_code__unknown_24 \
+  "LW_CODE_FORM_REGIONS, and LW_CODE_FORM_LISTS when unknown_12 has bit 0x100: the word at offset 24, " \
   "whose role is not known"
-#define LW_DOC_lw_code__unknown28 \
-  "LW_CODE_FORM_REGIONS, and LW_CODE_FORM_LISTS when unknown12 has bit 0x100: the word at offset 28, " \
+#define LW_DOC_lw_code__unknown_28 \
+  "LW_CODE_FORM_REGIONS, and LW_CODE_FORM_LISTS when unknown_12 has bit 0x100: the word at offset 28, " \
   "whose role is not known"
 #define LW_DOC_lw_code__fill \
   "LW_CODE_FORM_REGIONS: how many zero bytes lie between the header and the first region; " \
   "LW_CODE_FORM_LISTS: how many lie between the pages and the trailer"
-#define LW_DOC_lw_code__trailer_unknown4 \
+#define LW_DOC_lw_code__trailer_unknown_4 \
   "LW_CODE_FORM_REGIONS and LW_CODE_FORM_LISTS: the word after \"CODE\", whose role is not known"
 #define LW_DOC_lw_code__trailer_fill \
-  "LW_CODE_FORM_LISTS: how many zero bytes lie between trailer_unknown4 and the trailer's offset, a " \
+  "LW_CODE_FORM_LISTS: how many zero bytes lie between trailer_unknown_4 and the trailer's offset, a " \
   "multiple of four"
 #define LW_DOC_lw_code__counted \
   "LW_CODE_FORM_LISTS: 1 when the trailer ends with a count of texts, 0 when it ends with the " \
@@ -827,32 +827,33 @@
   "LW_CODE_FORM_LISTS: a half-word count of 64 KiB pages, then for each page a half-word count and " \
   "that many half-word offsets in it, each the place of an address word in the region whose value is " \
   "an offset into the region"
-#define LW_DOC_lw_code__image \
+#define LW_DOC_lw_code__rest \
   "LW_CODE_FORM_IMAGE, what follows the header"
 #define LW_DOC_lw_code_region__offset \
   "where it begins in the section"
 #define LW_DOC_lw_code_region__bytes \
   "machine code and data for the section's architecture"
 #define LW_DOC_lw_code_region__fixups \
-  "those the table lists after this region's offset, whose addends, added to that offset, do not pass " \
-  "the fixup table"
-#define LW_DOC_lw_code_import__id \
+  "those the table lists after this region's offset, whose unknown_8 words, added to that offset, do " \
+  "not pass the fixup table"
+#define LW_DOC_lw_code_import__unknown_0 \
   "the first half-word, whose role is not known"
-#define LW_DOC_lw_code_import__group \
+#define LW_DOC_lw_code_import__unknown_2 \
   "the second half-word, whose role is not known"
 #define LW_DOC_lw_code_import__fixups \
   "its fixups"
-#define LW_DOC_lw_code_fixup__kind \
-  "the first half-word, whose role is not known; in i386 sections a fixup of kind 2 follows a byte 0xE8"
+#define LW_DOC_lw_code_fixup__unknown_0 \
+  "the first half-word, whose role is not known; in i386 sections a fixup whose unknown_0 is 2 follows " \
+  "a byte 0xE8"
 #define LW_DOC_lw_code_fixup__region \
   "the region the place lies in, counting the section's regions from 0"
 #define LW_DOC_lw_code_fixup__offset \
   "where the place lies, from the start of that region"
-#define LW_DOC_lw_code_fixup__addend \
+#define LW_DOC_lw_code_fixup__unknown_8 \
   "the third word, whose role is not known but for the bound lw_code_region.fixups states"
 #define LW_DOC_lw_tag_store__section ""
 #define LW_DOC_lw_tag_store__form ""
-#define LW_DOC_lw_tag_store__framing ""
+#define LW_DOC_lw_tag_store__value_framing ""
 #define LW_DOC_lw_tag_store__objects \
   "LW_TAG_STORE_FORM_DIAGRAM: an oid and a tag count per object, two words each"
 #define LW_DOC_lw_tag_store__entries \
@@ -885,7 +886,7 @@
   "its attributes, none of which has attributes of its own"
 #define LW_DOC_lw_icon_edit__version \
   "the version, in ASCII, before the carriage return"
-#define LW_DOC_lw_icon_edit__class \
+#define LW_DOC_lw_icon_edit__class_name_parts \
   "the parts of the qualified name of its class"
 #define LW_DOC_lw_icon_edit__class_major \
   "the major part of the class version"
@@ -895,13 +896,13 @@
   "the fix part of the class version"
 #define LW_DOC_lw_icon_edit__class_build \
   "the build part of the class version"
-#define LW_DOC_lw_icon_edit__unknown0 \
+#define LW_DOC_lw_icon_edit__data_unknown_0 \
   "the first half-word of the object's data, whose role is not known"
-#define LW_DOC_lw_icon_edit__unknown2 \
+#define LW_DOC_lw_icon_edit__data_unknown_2 \
   "the second half-word of the object's data, whose role is not known"
 #define LW_DOC_lw_icon_edit__path_type \
   "the path's type half-word"
-#define LW_DOC_lw_icon_edit__path \
+#define LW_DOC_lw_icon_edit__path_components \
   "the path's components"
 #define LW_DOC_lw_icon_edit__composite \
   "the picture after the path, LabVIEW picture drawing instructions"
@@ -913,9 +914,9 @@
   "the four words after the texts, whose roles are not known"
 #define LW_DOC_lw_icon_edit__font \
   "the font name"
-#define LW_DOC_lw_icon_edit__bytes \
+#define LW_DOC_lw_icon_edit__end_bytes \
   "the five bytes after the font name, one per row, whose roles are not known"
-#define LW_DOC_lw_icon_layer__class \
+#define LW_DOC_lw_icon_layer__class_name_parts \
   "the parts of the qualified name of its class"
 #define LW_DOC_lw_icon_layer__class_major \
   "the major part of the class version"
@@ -925,34 +926,34 @@
   "the fix part of the class version"
 #define LW_DOC_lw_icon_layer__class_build \
   "the build part of the class version"
-#define LW_DOC_lw_icon_layer__unknown0 \
+#define LW_DOC_lw_icon_layer__unknown_0 \
   "the first signed word of its data, whose role is not known"
-#define LW_DOC_lw_icon_layer__unknown4 \
+#define LW_DOC_lw_icon_layer__unknown_4 \
   "the second signed word of its data, whose role is not known"
 #define LW_DOC_lw_icon_layer__name \
   "the layer's name"
-#define LW_DOC_lw_icon_layer__unknown_end0 \
+#define LW_DOC_lw_icon_layer__end_unknown_0 \
   "the first byte after the name, whose role is not known"
-#define LW_DOC_lw_icon_layer__unknown_end1 \
+#define LW_DOC_lw_icon_layer__end_unknown_1 \
   "the second byte after the name, whose role is not known"
-#define LW_DOC_lw_icon_layer__unknown_end2 \
+#define LW_DOC_lw_icon_layer__end_unknown_2 \
   "the half-word after those two bytes, whose role is not known"
-#define LW_DOC_lw_icon_layer__form ""
-#define LW_DOC_lw_icon_layer__top \
+#define LW_DOC_lw_icon_layer__picture_form ""
+#define LW_DOC_lw_icon_layer__rect_top \
   "the top of the rectangle the pixels fill"
-#define LW_DOC_lw_icon_layer__left \
+#define LW_DOC_lw_icon_layer__rect_left \
   "the left of the rectangle the pixels fill"
-#define LW_DOC_lw_icon_layer__bottom \
+#define LW_DOC_lw_icon_layer__rect_bottom \
   "the bottom of the rectangle the pixels fill"
-#define LW_DOC_lw_icon_layer__right \
+#define LW_DOC_lw_icon_layer__rect_right \
   "the right of the rectangle the pixels fill"
 #define LW_DOC_lw_icon_layer__depth \
   "bits per pixel"
-#define LW_DOC_lw_icon_layer__unknown28 \
+#define LW_DOC_lw_icon_layer__picture_unknown_28 \
   "the half-word at offset 28 of the instruction, whose role is not known"
-#define LW_DOC_lw_icon_layer__unknown20 \
+#define LW_DOC_lw_icon_layer__picture_unknown_20 \
   "the word at offset 20 of the instruction, whose role is not known"
-#define LW_DOC_lw_icon_layer__unknown24 \
+#define LW_DOC_lw_icon_layer__picture_unknown_24 \
   "the word at offset 24 of the instruction, whose role is not known"
 #define LW_DOC_lw_icon_layer__pixels \
   "the pixels, whose row layout is not established"
@@ -961,13 +962,13 @@
 #define LW_DOC_lw_icon_layer__picture \
   "LW_ICON_PICTURE_FORM_OTHER, the whole picture"
 #define LW_DOC_lw_print__section ""
-#define LW_DOC_lw_print__zero0 \
+#define LW_DOC_lw_print__zero_0 \
   "a word that is zero in the usual record"
-#define LW_DOC_lw_print__unknown4 \
+#define LW_DOC_lw_print__unknown_4 \
   "a word whose role is not known: 1, or 0x01000000 in some records"
-#define LW_DOC_lw_print__zero16 \
+#define LW_DOC_lw_print__zero_16 \
   "a word that is zero in the usual record"
-#define LW_DOC_lw_print__zero24 \
+#define LW_DOC_lw_print__zero_24 \
   "a word that is zero in the usual record"
 #define LW_DOC_lw_print__pixels_per_point \
   "how many pixels make a point"
@@ -979,7 +980,7 @@
   "the bottom margin"
 #define LW_DOC_lw_print__margin_right \
   "the right margin"
-#define LW_DOC_lw_print__half116 \
+#define LW_DOC_lw_print__unknown_116 \
   "a float that is one half in the usual record"
 #define LW_DOC_lw_print__printable_height_pixels \
   "the printable area's height in pixels"
@@ -993,27 +994,27 @@
   "the printable area's height in points, a second time"
 #define LW_DOC_lw_print__printable_width_points_again \
   "the printable area's width in points, a second time"
-#define LW_DOC_lw_print__unknown8 \
+#define LW_DOC_lw_print__unknown_8 \
   "a word whose role is not known"
-#define LW_DOC_lw_print__unknown12 \
+#define LW_DOC_lw_print__unknown_12 \
   "a word whose role is not known"
-#define LW_DOC_lw_print__unknown36 \
+#define LW_DOC_lw_print__unknown_36 \
   "a word whose role is not known"
-#define LW_DOC_lw_print__unknown40 \
+#define LW_DOC_lw_print__unknown_40 \
   "a word whose role is not known; big-endian in the file"
-#define LW_DOC_lw_print__unknown44 \
+#define LW_DOC_lw_print__unknown_44 \
   "a word whose role is not known; big-endian in the file"
-#define LW_DOC_lw_print__unknown76 \
+#define LW_DOC_lw_print__unknown_76 \
   "a word whose role is not known"
-#define LW_DOC_lw_print__unknown80 \
+#define LW_DOC_lw_print__unknown_80 \
   "a word whose role is not known"
-#define LW_DOC_lw_print__unknown84 \
+#define LW_DOC_lw_print__unknown_84 \
   "a word whose role is not known"
-#define LW_DOC_lw_print__unknown88 \
+#define LW_DOC_lw_print__unknown_88 \
   "a word whose role is not known"
-#define LW_DOC_lw_print__unknown108 \
+#define LW_DOC_lw_print__unknown_108 \
   "a word whose role is not known"
-#define LW_DOC_lw_print__extra \
+#define LW_DOC_lw_print__extra_words \
   "big-endian u32 words after the record"
 #define LW_DOC_lw_metafile__section ""
 #define LW_DOC_lw_metafile__bounds_left \
@@ -1036,7 +1037,7 @@
   "the version the header states"
 #define LW_DOC_lw_metafile__file_bytes \
   "the size the header states"
-#define LW_DOC_lw_metafile__record_count \
+#define LW_DOC_lw_metafile__header_record_count \
   "the record count the header states"
 #define LW_DOC_lw_metafile__handle_count \
   "the number of handles the header states"
@@ -1064,7 +1065,7 @@
   "what follows the end record"
 #define LW_DOC_lw_metafile_record__type \
   "the record type"
-#define LW_DOC_lw_metafile_record__parameters \
+#define LW_DOC_lw_metafile_record__rest \
   "what of the record's parameters is not read"
 #define LW_DOC_lw_metafile_record__words \
   "the fixed fields of a bitmap record or a public comment record, or all of a record read as words"
@@ -1075,63 +1076,63 @@
 #define LW_DOC_lw_metafile_record__windows_metafile \
   "a public comment record, the Windows metafile its words place; empty when none"
 #define LW_DOC_lw_text_record__section ""
-#define LW_DOC_lw_text_record__unknown8 \
+#define LW_DOC_lw_text_record__unknown_8 \
   "a word whose role is not known"
 #define LW_DOC_lw_text_record__background \
   "the background color as 0x00RRGGBB"
-#define LW_DOC_lw_text_record__zero36 \
+#define LW_DOC_lw_text_record__zero_36 \
   "a word that is zero in the usual record"
-#define LW_DOC_lw_text_record__top \
+#define LW_DOC_lw_text_record__rect_top \
   "the top of a rectangle"
-#define LW_DOC_lw_text_record__left \
+#define LW_DOC_lw_text_record__rect_left \
   "the left of that rectangle"
-#define LW_DOC_lw_text_record__bottom \
+#define LW_DOC_lw_text_record__rect_bottom \
   "the bottom of that rectangle"
-#define LW_DOC_lw_text_record__right \
+#define LW_DOC_lw_text_record__rect_right \
   "the right of that rectangle"
-#define LW_DOC_lw_text_record__unknown0 \
+#define LW_DOC_lw_text_record__unknown_0 \
   "the word at offset 0, whose role is not known"
-#define LW_DOC_lw_text_record__unknown4 \
+#define LW_DOC_lw_text_record__unknown_4 \
   "the word at offset 4, whose role is not known"
-#define LW_DOC_lw_text_record__unknown20 \
+#define LW_DOC_lw_text_record__unknown_20 \
   "the word at offset 20, whose role is not known"
-#define LW_DOC_lw_text_record__unknown24 \
+#define LW_DOC_lw_text_record__unknown_24 \
   "the word at offset 24, whose role is not known"
-#define LW_DOC_lw_text_record__unknown28 \
+#define LW_DOC_lw_text_record__unknown_28 \
   "the word at offset 28, whose role is not known"
-#define LW_DOC_lw_text_record__unknown32 \
+#define LW_DOC_lw_text_record__unknown_32 \
   "the word at offset 32, whose role is not known"
-#define LW_DOC_lw_text_record__unknown44 \
+#define LW_DOC_lw_text_record__unknown_44 \
   "the word at offset 44, whose role is not known"
-#define LW_DOC_lw_text_record__unknown48 \
+#define LW_DOC_lw_text_record__unknown_48 \
   "the word at offset 48, whose role is not known"
-#define LW_DOC_lw_text_record__unknown52 \
+#define LW_DOC_lw_text_record__unknown_52 \
   "the word at offset 52, whose role is not known"
-#define LW_DOC_lw_text_record__unknown56 \
+#define LW_DOC_lw_text_record__unknown_56 \
   "the word at offset 56, whose role is not known"
-#define LW_DOC_lw_text_record__unknown60 \
+#define LW_DOC_lw_text_record__unknown_60 \
   "the word at offset 60, whose role is not known"
-#define LW_DOC_lw_text_record__unknown64 \
+#define LW_DOC_lw_text_record__unknown_64 \
   "the word at offset 64, whose role is not known"
-#define LW_DOC_lw_text_record__unknown68 \
+#define LW_DOC_lw_text_record__unknown_68 \
   "the word at offset 68, whose role is not known"
 #define LW_DOC_lw_text_record__runs \
   "the runs, each a u32 length and text"
 #define LW_DOC_lw_c_heap__section ""
 #define LW_DOC_lw_c_heap__records \
   "the records of the stream"
-#define LW_DOC_lw_c_heap__tail \
+#define LW_DOC_lw_c_heap__rest \
   "what follows the last record of the stream the library could frame"
 #define LW_DOC_lw_c_heap__values \
   "the values of the table, in order"
 #define LW_DOC_lw_directory__section ""
-#define LW_DOC_lw_directory__unknown0 \
+#define LW_DOC_lw_directory__unknown_0 \
   "the word at offset 0, whose role is not known"
 #define LW_DOC_lw_directory__version \
   "the word after adir: the directory's format"
-#define LW_DOC_lw_directory__unknown12 \
+#define LW_DOC_lw_directory__unknown_12 \
   "the word at offset 12, whose role is not known"
-#define LW_DOC_lw_directory__unknown16 \
+#define LW_DOC_lw_directory__unknown_16 \
   "the word at offset 16, whose role is not known"
 #define LW_DOC_lw_directory__entries \
   "its entries"
@@ -1141,15 +1142,15 @@
   "the member's kind, as lw_file.kind gives it for a member that is a file"
 #define LW_DOC_lw_directory_entry__version \
   "the member's lw_save_record.version, where the member has one"
-#define LW_DOC_lw_directory_entry__unknown12 \
+#define LW_DOC_lw_directory_entry__unknown_12 \
   "the word at offset 12, whose role is not known"
-#define LW_DOC_lw_directory_entry__unknown16 \
+#define LW_DOC_lw_directory_entry__unknown_16 \
   "the word at offset 16, whose role is not known"
-#define LW_DOC_lw_directory_entry__unknown20 \
+#define LW_DOC_lw_directory_entry__unknown_20 \
   "the word at offset 20, whose role is not known"
-#define LW_DOC_lw_directory_entry__unknown24 \
+#define LW_DOC_lw_directory_entry__unknown_24 \
   "the word at offset 24, whose role is not known"
-#define LW_DOC_lw_directory_entry__unknown28 \
+#define LW_DOC_lw_directory_entry__unknown_28 \
   "the word at offset 28, whose role is not known"
 #define LW_DOC_lw_directory_entry__name \
   "the member's name, as its UCRF section is named"
@@ -1271,8 +1272,8 @@
   "record (opcode 0x22), as a label object holds, else, for a label that instead names a TRec section " \
   "by its number attribute 0x12d (LabVIEW 8.5 and earlier), that section's one run, else, for a node, " \
   "its label child's; empty when none, and when the TRec section holds no run or more than one. A " \
-  "control's label is lw_control.label. A label the file packs in a number (attribute 0x22, up to four " \
-  "characters, the first in the highest byte) is held as the span of those characters, which the " \
+  "control's label is lw_control.label_row. A label the file packs in a number (attribute 0x22, up to " \
+  "four characters, the first in the highest byte) is held as the span of those characters, which the " \
   "library writes to the pool past its stored bytes"
 #define LW_DOC_lw_object__type \
   "its type: its own, else that of the object it stands for; LW_NONE when none"
@@ -1296,11 +1297,11 @@
   "the oid it names"
 #define LW_DOC_lw_reference__target \
   "the object with that oid, or LW_NONE when no object has it"
-#define LW_DOC_lw_reference__kind \
+#define LW_DOC_lw_reference__record_id \
   "the record's id: see LW_T_ATTRIBUTE"
 #define LW_DOC_lw_extent__table \
   "the table of the stored row"
-#define LW_DOC_lw_extent__field \
+#define LW_DOC_lw_extent__field_index \
   "index into lw_describe(table)->fields, or LW_NO_FIELD for the row as a whole"
 #define LW_DOC_lw_extent__row \
   "the stored row"
@@ -1333,7 +1334,7 @@
   "foreign call: the library, as a path body"
 #define LW_DOC_lw_node__path_base \
   "how `path` is rooted"
-#define LW_DOC_lw_node__path_parts \
+#define LW_DOC_lw_node__path_components \
   "the components of `path`, outermost first"
 #define LW_DOC_lw_node__diagram \
   "the root of the heap it is in"
@@ -1405,13 +1406,11 @@
   "all there is when type and net_type are LW_NONE"
 #define LW_DOC_lw_wire__dimensions \
   "array dimensions around that type"
-#define LW_DOC_lw_wire__fidelity ""
-#define LW_DOC_lw_wire__known \
+#define LW_DOC_lw_wire__route_fidelity ""
+#define LW_DOC_lw_wire__flags \
   "which of type_code and dimensions the wire records"
-#define LW_DOC_lw_wire__depth \
+#define LW_DOC_lw_wire__type_depth \
   "the depth the wire records beside its type code, from which `dimensions` follows"
-#define LW_DOC_lw_wire__reserved_0 \
-  "zero"
 #define LW_DOC_lw_wire__reserved_1 \
   "zero"
 #define LW_DOC_lw_wire__reserved_2 \
@@ -1433,11 +1432,9 @@
 #define LW_DOC_lw_wire__net_carries \
   "the kind of data in the net when no type row says, as lw_object.carries of the terminal that drives " \
   "it; 0 when unknown"
-#define LW_DOC_lw_wire__net_reserved_0 \
+#define LW_DOC_lw_wire__reserved_3 \
   "zero"
-#define LW_DOC_lw_wire__net_reserved_1 \
-  "zero"
-#define LW_DOC_lw_wire__net_reserved_2 \
+#define LW_DOC_lw_wire__reserved_4 \
   "zero"
 #define LW_DOC_lw_wire__net_flags ""
 #define LW_DOC_lw_wire__source \
@@ -1453,11 +1450,11 @@
   "the terminal it names, or LW_NONE when it names none"
 #define LW_DOC_lw_wire_end__object \
   "the object the end names, or LW_NONE when no object has that oid"
-#define LW_DOC_lw_wire_end__oid \
+#define LW_DOC_lw_wire_end__object_oid \
   "the oid it names"
 #define LW_DOC_lw_wire_end__type \
   "what this end says flows, read as lw_wire.type is; LW_NONE when it says nothing that fits the wire"
-#define LW_DOC_lw_wire_end__has \
+#define LW_DOC_lw_wire_end__flags \
   "which of anchor and meets are known, and whether the face the wire heads for lies behind its last " \
   "turn"
 #define LW_DOC_lw_wire_end__anchor_left \
@@ -1480,7 +1477,7 @@
   "the wire segment whose point is this end's drawn end, or LW_NONE"
 #define LW_DOC_lw_wire_end__segment_point \
   "0 when that point is the segment's `from`, 1 when it is its `to`"
-#define LW_DOC_lw_wire_end__placed \
+#define LW_DOC_lw_wire_end__placement \
   "how the wire's drawn end at this end was placed"
 #define LW_DOC_lw_wire_end__heading_x \
   "steps of -1, 0 or 1, the direction the wire travels as it arrives here"
@@ -1543,9 +1540,9 @@
 #define LW_DOC_lw_constant__type \
   "its type, or LW_NONE when it has none"
 #define LW_DOC_lw_constant__kind ""
-#define LW_DOC_lw_constant__reserved \
+#define LW_DOC_lw_constant__reserved_1 \
   "zero"
-#define LW_DOC_lw_constant__reserved2 \
+#define LW_DOC_lw_constant__reserved_2 \
   "zero"
 #define LW_DOC_lw_constant__first_shown \
   "for an array: the index of the element its display starts at, the arrayElementValue attribute in " \
@@ -1573,13 +1570,13 @@
 #define LW_DOC_lw_constant__elements \
   "the elements of an array, the members of a cluster or the parts of a complex number, in the order " \
   "the file holds them"
-#define LW_DOC_lw_constant__dims \
+#define LW_DOC_lw_constant__dimensions \
   "the size of each dimension of an array"
-#define LW_DOC_lw_constant__parts \
+#define LW_DOC_lw_constant__path_components \
   "for a path: its components, outermost first"
 #define LW_DOC_lw_constant__path_base \
   "for a path: how it is rooted"
-#define LW_DOC_lw_constant__reserved3 \
+#define LW_DOC_lw_constant__reserved_3 \
   "zero"
 #define LW_DOC_lw_constant__fraction \
   "for a timestamp: the part of a second, in units of 2^-64 s"
@@ -1597,7 +1594,7 @@
   "another control, when it has no typeDesc attribute (0x13a), and when the connector is no function"
 #define LW_DOC_lw_control__indicator \
   "1 for an indicator, 0 for a control"
-#define LW_DOC_lw_control__range \
+#define LW_DOC_lw_control__flags \
   "which of minimum and maximum it has"
 #define LW_DOC_lw_control__reserved \
   "zero"
@@ -1606,13 +1603,13 @@
   "of a ring's items are its list 0x1ea (ring_values), one record per item in item order: a number, or " \
   "for a ring of type DBL (code 0x0a) eight bytes holding the double; a ring without that list has its " \
   "item indices as values, and an enum never has one"
-#define LW_DOC_lw_control__diagram_terminal \
+#define LW_DOC_lw_control__terminal_node \
   "the node that stands for it on the diagram, or LW_NONE"
 #define LW_DOC_lw_control__minimum \
   "the minimum, when range has LW_CONTROL_FLAG_HAS_MINIMUM"
 #define LW_DOC_lw_control__maximum \
   "the maximum, when range has LW_CONTROL_FLAG_HAS_MAXIMUM"
-#define LW_DOC_lw_control__label \
+#define LW_DOC_lw_control__label_row \
   "the label of `display` whose partRole attribute is 16, else that of a child of `object`; LW_NONE " \
   "when none. Its text is that of its object: lw_object.label"
 #define LW_DOC_lw_control__default_value \
@@ -1630,10 +1627,10 @@
   "that calls it"
 #define LW_DOC_lw_link_path__link \
   "the link it is a path of"
-#define LW_DOC_lw_link_path__part \
+#define LW_DOC_lw_link_path__link_part \
   "the link part that holds the path"
-#define LW_DOC_lw_link_path__base ""
-#define LW_DOC_lw_link_path__parts \
+#define LW_DOC_lw_link_path__path_base ""
+#define LW_DOC_lw_link_path__components \
   "its components, outermost first"
 #define LW_DOC_lw_link_path__in_vi_lib \
   "1 when it lies under LabVIEW's own library folder"
@@ -1656,7 +1653,7 @@
   "the file's name as it records it; empty for a library (LVAR)"
 #define LW_DOC_lw_summary__title \
   "its window title; empty when it has none, and for a library"
-#define LW_DOC_lw_summary__version \
+#define LW_DOC_lw_summary__version_row \
   "the LabVIEW that saved it, or LW_NONE"
 #define LW_DOC_lw_summary__libraries \
   "the libraries that own it, outermost first"
@@ -1677,7 +1674,7 @@
 #define LW_DOC_lw_utf8_text__utf8 \
   "the same in UTF-8"
 #define LW_DOC_lw_coverage__section ""
-#define LW_DOC_lw_coverage__bytes \
+#define LW_DOC_lw_coverage__inflated_len \
   "the length of its body, inflated; for a section that holds a file, the length of that file's " \
   "LW_EMIT_FORM_INFLATED emission"
 #define LW_DOC_lw_coverage__undecoded \
@@ -1689,7 +1686,7 @@
   "an all-zero value included; one that reads only in part, as a cluster with a member the library " \
   "cannot read, is LW_CONSTANT_KIND_UNDECODED and all its bytes count. A data slot's value is framed " \
   "by the data-space walk by its entry's type and does not count. For a section that holds a file, the " \
-  "sum of the inner document's rows, at most `bytes`"
+  "sum of the inner document's rows, at most `inflated_len`"
 #define LW_DOC_lw_coverage__stored_at \
   "where its stored bytes start in the bytes lw_parse was given (counting lw_file.image_at; for a " \
   "document lw_open gives, in its section's inflated body), after the section's length word; 0 for a " \
@@ -1711,7 +1708,7 @@
   "the font of its first run, or LW_NONE"
 #define LW_DOC_lw_label__runs \
   "its font runs"
-#define LW_DOC_lw_label__role \
+#define LW_DOC_lw_label__part_role \
   "its partRole attribute (0x0df), LW_NONE when it has none: 16 for its owner's label, 82 for its " \
   "caption, which comes first where an owner has both; LW_NONE mostly on free labels, those a diagram " \
   "frame or a pane holds. Other values, 11 the commonest, are not yet established"
@@ -1780,8 +1777,8 @@
   "versions of the library: \"case_structure\""
 #define LW_DOC_lw_attribute__id \
   "the record id; with `space` above it, (space << 16) | id, the key"
-#define LW_DOC_lw_attribute__space ""
-#define LW_DOC_lw_attribute__value \
+#define LW_DOC_lw_attribute__id_space ""
+#define LW_DOC_lw_attribute__value_kind \
   "how to read the record's value"
 #define LW_DOC_lw_attribute__standing ""
 #define LW_DOC_lw_attribute__name ""
@@ -1789,7 +1786,7 @@
   "the type code"
 #define LW_DOC_lw_type_code__width \
   "the bytes of one flattened value of the code, big-endian; 0 where the code fixes none"
-#define LW_DOC_lw_type_code__numeric \
+#define LW_DOC_lw_type_code__numeric_kind \
   "what kind of number its values are"
 #define LW_DOC_lw_type_code__family ""
 #define LW_DOC_lw_type_code__name ""
@@ -1799,11 +1796,11 @@
 #define LW_DOC_lw_primitive__id \
   "the primResID attribute, which is the key"
 #define LW_DOC_lw_primitive__name ""
-#define LW_DOC_lw_primitive__basis \
+#define LW_DOC_lw_primitive__name_basis \
   "how the name is known"
 #define LW_DOC_lw_primitive_terminal__id \
   "a key of LW_T_PRIMITIVE; or, when by_class is 1, the class code of a diagram node"
-#define LW_DOC_lw_primitive_terminal__terminal \
+#define LW_DOC_lw_primitive_terminal__terminal_index \
   "lw_terminal.index"
 #define LW_DOC_lw_primitive_terminal__by_class \
   "1 when id is a class code"
@@ -2447,19 +2444,19 @@
 #define LW_DOC_LW_VI_CONTROL_STYLE_SILVER ""
 #define LW_DOC_LW_VI_CONTROL_STYLE_NXG ""
 #define LW_DOC_LW_SAVE_TAIL_FORM_NONE \
-  "nothing follows digest96"
+  "nothing follows digest_96"
 #define LW_DOC_LW_SAVE_TAIL_FORM_WORDS \
-  "unknown112 and unknown116"
+  "unknown_112 and unknown_116"
 #define LW_DOC_LW_SAVE_TAIL_FORM_GUID \
-  "those words, then unknown120"
+  "those words, then unknown_120"
 #define LW_DOC_LW_SAVE_TAIL_FORM_GUID_BYTE \
-  "those, then unknown136 as one byte"
+  "those, then unknown_136 as one byte"
 #define LW_DOC_LW_SAVE_TAIL_FORM_GUID_WORDS \
-  "those words and unknown120, then unknown136 and unknown140"
+  "those words and unknown_120, then unknown_136 and unknown_140"
 #define LW_DOC_LW_SAVE_TAIL_FORM_DIGEST \
-  "those, then digest144"
+  "those, then digest_144"
 #define LW_DOC_LW_SAVE_TAIL_FORM_OTHER \
-  "tail: what follows digest96 takes none of these forms"
+  "rest: what follows digest_96 takes none of these forms"
 #define LW_DOC_LW_TYPE_REF_FORM_INDEX \
   "index: a big-endian u16, the 1-based position in the top-level list of the document's one VCTP pool"
 #define LW_DOC_LW_TYPE_REF_FORM_POOL \
@@ -2748,14 +2745,14 @@
 #define LW_DOC_LW_CONSTANT_KIND_TEXT \
   "text"
 #define LW_DOC_LW_CONSTANT_KIND_PATH \
-  "text: a path body. parts_*: its components. path_base"
+  "text: a path body. path_components: its components. path_base"
 #define LW_DOC_LW_CONSTANT_KIND_ARRAY \
-  "integer: its element count. dims_*: its dimensions. elements_*: one row of LW_T_CONSTANT per " \
+  "integer: its element count. dimensions: its dimensions. elements: one row of LW_T_CONSTANT per " \
   "element, except none for more than LW_CONSTANT_ELEMENT_ROWS_MAX elements of a fixed-size type (a " \
   "number or a boolean), and none for an array within a control's default value " \
   "(lw_control.default_value); raw then holds them after the dimensions, read by the element type"
 #define LW_DOC_LW_CONSTANT_KIND_CLUSTER \
-  "elements_*: one row of LW_T_CONSTANT per member, in member order"
+  "elements: one row of LW_T_CONSTANT per member, in member order"
 #define LW_DOC_LW_CONSTANT_KIND_REFNUM \
   "integer: the refnum the file holds"
 #define LW_DOC_LW_CONSTANT_KIND_TIMESTAMP \
@@ -2765,8 +2762,8 @@
   "attribute (0x26c) whose tdOffset attribute (0x127) names a type-map entry with " \
   "LW_TYPE_MAP_FLAG_BIT11 and no data slot; raw is empty"
 #define LW_DOC_LW_CONSTANT_KIND_COMPLEX \
-  "elements_*: two rows of LW_T_CONSTANT of kind LW_CONSTANT_KIND_FLOAT and type LW_NONE, the real " \
-  "part, then the imaginary part"
+  "elements: two rows of LW_T_CONSTANT of kind LW_CONSTANT_KIND_FLOAT and type LW_NONE, the real part, " \
+  "then the imaginary part"
 #define LW_DOC_LW_CONTROL_FLAG_HAS_MINIMUM ""
 #define LW_DOC_LW_CONTROL_FLAG_HAS_MAXIMUM ""
 #define LW_DOC_LW_DRAW_FLAG_DISABLED \

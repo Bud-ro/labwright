@@ -589,10 +589,10 @@ final class _SceneBuilder {
       ],
       doc.summaries.length == 0
           ? null
-          : doc.summaries.version(0) == lwNone
+          : doc.summaries.versionRow(0) == lwNone
           ? 0
           : lwVersionNumbers(
-              doc.versions.version(doc.summaries.version(0)),
+              doc.versions.version(doc.summaries.versionRow(0)),
             ).major,
     );
   }
@@ -639,14 +639,14 @@ final class _SceneBuilder {
               oid: doc.objects.oid(wires.object(w)),
               typeCode: wires.typeCode(w),
               dimensions: wires.dimensions(w),
-              known: wires.known(w),
-              depth: wires.depth(w),
+              known: wires.flags(w),
+              depth: wires.typeDepth(w),
               type: _type(wires.type(w)),
               net: wires.net(w),
               netType: _type(wires.netType(w)),
               netCarries: wires.netCarries(w),
               netFlags: wires.netFlags(w),
-              fidelity: wires.fidelity(w),
+              fidelity: wires.routeFidelity(w),
               source: wires.source(w) == lwNone
                   ? null
                   : wires.source(w) - wires.endsFirst(w),
@@ -683,8 +683,8 @@ final class _SceneBuilder {
   }
 
   SceneWireEnd _end(LwWireEndRows ends, int e, LwTerminalRows terminals) {
-    final oid = ends.oid(e);
-    final has = ends.has(e);
+    final oid = ends.objectOid(e);
+    final has = ends.flags(e);
     final anchor = has.has(LwWireEndFlags.hasAnchor)
         ? Rect.fromLTRB(
             ends.anchorLeft(e).toDouble(),
@@ -701,7 +701,7 @@ final class _SceneBuilder {
             ends.meetsBottom(e).toDouble(),
           )
         : null;
-    final placed = ends.placed(e);
+    final placed = ends.placement(e);
     final heading = Offset(
       ends.headingX(e).toDouble(),
       ends.headingY(e).toDouble(),
@@ -838,13 +838,13 @@ final class _SceneBuilder {
   SceneConstant _constant(LwConstantRows constants, int c) {
     final format = constants.format(c);
     final first = constants.elementsFirst(c);
-    final dimsFirst = constants.dimsFirst(c);
+    final dimsFirst = constants.dimensionsFirst(c);
     return SceneConstant(
       kind: constants.kind(c),
       pathBase: constants.kind(c) == LwConstantKind.path
           ? constants.pathBase(c)
           : null,
-      pathParts: constants.parts(c),
+      pathParts: constants.pathComponents(c),
       elementCode: constants.type(c) == lwNone
           ? null
           : _elementCode(constants.type(c)),
@@ -860,7 +860,11 @@ final class _SceneBuilder {
           _rowlessElement(n),
       ],
       dims: [
-        for (var d = dimsFirst; d < dimsFirst + constants.dimsCount(c); d++)
+        for (
+          var d = dimsFirst;
+          d < dimsFirst + constants.dimensionsCount(c);
+          d++
+        )
           doc.derivedWords.value(d),
       ],
     );

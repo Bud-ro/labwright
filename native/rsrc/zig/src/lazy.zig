@@ -192,15 +192,15 @@ const primitive_terminals = blk: {
     var out: [primitives.offsets.len]rows.PrimitiveTerminal = undefined;
     for (primitives.offsets, &out) |o, *t| {
         const by_class = o.key < 0;
-        t.* = .{ .id = @intCast(if (by_class) -o.key else o.key), .terminal = o.terminal, .by_class = @intFromBool(by_class), .size = .{ o.width, o.height }, .offset = .{ o.dx, o.dy } };
+        t.* = .{ .id = @intCast(if (by_class) -o.key else o.key), .terminal_index = o.terminal, .by_class = @intFromBool(by_class), .size = .{ o.width, o.height }, .offset = .{ o.dx, o.dy } };
     }
     std.mem.sort(rows.PrimitiveTerminal, &out, {}, primitiveTerminalBefore);
     break :blk out;
 };
 
 fn primitiveTerminalBefore(_: void, a: rows.PrimitiveTerminal, b: rows.PrimitiveTerminal) bool {
-    const ka = .{ a.id, a.by_class, a.terminal, a.size[0], a.size[1] };
-    const kb = .{ b.id, b.by_class, b.terminal, b.size[0], b.size[1] };
+    const ka = .{ a.id, a.by_class, a.terminal_index, a.size[0], a.size[1] };
+    const kb = .{ b.id, b.by_class, b.terminal_index, b.size[0], b.size[1] };
     inline for (ka, kb) |x, y| if (x != y) return x < y;
     return false;
 }

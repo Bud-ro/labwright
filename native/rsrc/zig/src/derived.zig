@@ -274,7 +274,7 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
         }
         if (i == last) break;
         const rec = records[i];
-        const form: Form = @bitCast(rec.form);
+        const form: Form = @bitCast(rec.flags);
         const id_byte: u8 = @truncate(rec.id);
         const owner = b.cur();
         switch (@as(Shape, @fromBackingInt(rec.shape))) {
@@ -307,7 +307,7 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                 try b.scopes.append(gpa, .{ .end = rec.end, .object = rows.none, .closed = !form.unclosed, .id = rec.id });
             },
             .reference => {
-                try b.refs.append(gpa, .{ .owner = owner, .record = i, .target_oid = rec.value, .target = rows.none, .kind = rec.id });
+                try b.refs.append(gpa, .{ .owner = owner, .record = i, .target_oid = rec.value, .target = rows.none, .record_id = rec.id });
                 if (owner != rows.none and rec.id == cat.ref.dco_ref and b.work.items[owner].dco == null) b.work.items[owner].dco = rec.value;
             },
             .number => {
@@ -596,14 +596,14 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
 pub const Join = struct {
     resolvable: bool = false,
     base: i64 = 0,
-    top_first: u32 = 0,
-    top_count: u32 = 0,
+    top_types_first: u32 = 0,
+    top_types_count: u32 = 0,
     pool: rows.TypePool = undefined,
 
     fn resolve(j: Join, doc: *const Doc, idx: u32) u32 {
         const ti = j.base + idx;
-        if (ti < 0 or ti >= j.top_count) return rows.none;
-        const pi = doc.get(.word)[j.top_first + @as(u32, @intCast(ti))].value;
+        if (ti < 0 or ti >= j.top_types_count) return rows.none;
+        const pi = doc.get(.word)[j.top_types_first + @as(u32, @intCast(ti))].value;
         return if (pi < j.pool.types_count) j.pool.types_first + pi else rows.none;
     }
 };
@@ -623,10 +623,10 @@ pub fn typeJoin(doc: *const Doc) Join {
         }
     }
     const d = dthp orelse return j;
-    if (d.form == @backingInt(maps.pre86_inline_heap_types)) return if (d.pool == rows.none) j else .{ .resolvable = true, .base = -1, .top_first = d.words_first, .top_count = d.words_count, .pool = doc.get(.type_pool)[d.pool] };
+    if (d.form == @backingInt(maps.pre86_inline_heap_types)) return if (d.pool == rows.none) j else .{ .resolvable = true, .base = -1, .top_types_first = d.words_first, .top_types_count = d.words_count, .pool = doc.get(.type_pool)[d.pool] };
     const p = pool orelse return j;
-    if (d.form != 0 or p.types_count == 0 or p.top_count == 0) return j;
-    return .{ .resolvable = true, .base = @as(i64, d.b) - first_heap_type, .top_first = p.top_first, .top_count = p.top_count, .pool = p };
+    if (d.form != 0 or p.types_count == 0 or p.top_types_count == 0) return j;
+    return .{ .resolvable = true, .base = @as(i64, d.b) - first_heap_type, .top_types_first = p.top_types_first, .top_types_count = p.top_types_count, .pool = p };
 }
 
 fn pre86TextRecordText(doc: *const Doc, id: u32) Span {

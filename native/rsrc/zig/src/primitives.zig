@@ -9,7 +9,7 @@ pub const unknown_offset = -0x8000;
 pub const Basis = enum(u32) { none, corpus_label, adjacency, review, terminal_names };
 
 fn primitive(comptime id: u32, comptime basis: Basis, comptime name: []const u8) pool.Entry(rows.Primitive) {
-    return .{ .row = .{ .id = id, .name = .empty, .basis = @backingInt(basis) }, .texts = .{name} };
+    return .{ .row = .{ .id = id, .name = .empty, .name_basis = @backingInt(basis) }, .texts = .{name} };
 }
 
 pub const Produces = struct { id: u32, code: types.Code };

@@ -117,12 +117,12 @@ const Placer = struct {
 
     fn anchorOf(p: *const Placer, wire: rows.Wire, i: usize) ?Rect {
         const e = p.end(wire, i);
-        return if (e.has & wires.EndHas.anchor != 0) rectOf(e.anchor) else null;
+        return if (e.flags & wires.EndHas.anchor != 0) rectOf(e.anchor) else null;
     }
 
     fn meetsOf(p: *const Placer, wire: rows.Wire, i: usize) ?Rect {
         const e = p.end(wire, i);
-        return if (e.has & wires.EndHas.meets != 0) rectOf(e.meets) else null;
+        return if (e.flags & wires.EndHas.meets != 0) rectOf(e.meets) else null;
     }
 
     fn owner(p: *const Placer, e: u32) u32 {
@@ -501,7 +501,7 @@ const Placer = struct {
 
     fn recordTree(p: *Placer, wire: rows.Wire, nodes: []const wires.PathNode) void {
         const ends = p.w.ends.items[wire.ends_first..][0..wire.ends_count];
-        ends[0].placed = @backingInt(Placement.route);
+        ends[0].placement = @backingInt(Placement.route);
         ends[0].segment = wire.segments_first;
         if (nodes.len >= 2 and !nodes[1].starts_run) {
             const h = travel(nodes[1].p, nodes[0].p);
@@ -515,7 +515,7 @@ const Placer = struct {
             const from = if (inner) nodes[j - 1].p else n.p;
             if (!last or n.leaf_end == 0 or n.leaf_end >= ends.len) continue;
             const e = &ends[n.leaf_end];
-            e.placed = @backingInt(Placement.route);
+            e.placement = @backingInt(Placement.route);
             e.segment = seg - 1;
             e.segment_point = 1;
             const h = travel(from, n.p);
@@ -532,10 +532,10 @@ const Placer = struct {
         for (p.tips, 0..) |t, k| {
             if (t.end >= ends.len) continue;
             const e = &ends[t.end];
-            e.placed = @backingInt(t.placed);
+            e.placement = @backingInt(t.placed);
             e.segment = if (k == 0) wire.segments_first else wire.segments_first + wire.segments_count - 1;
             e.segment_point = @intCast(k);
-            if (t.behind) e.has |= wires.EndHas.behind;
+            if (t.behind) e.flags |= wires.EndHas.behind;
             const at = if (k == 0) run[0] else run[run.len - 1];
             const from = if (run.len < 2) at else if (k == 0) run[1] else run[run.len - 2];
             const h = t.heading orelse travel(from, at);
@@ -544,7 +544,7 @@ const Placer = struct {
                 .stub_straight => true,
                 else => false,
             };
-            if (stub and (at.x -% from.x) *% h.x +% (at.y -% from.y) *% h.y < 0 and p.heap.isIcon(if (e.has & wires.EndHas.anchor != 0) rectOf(e.anchor) else null)) e.has |= wires.EndHas.behind;
+            if (stub and (at.x -% from.x) *% h.x +% (at.y -% from.y) *% h.y < 0 and p.heap.isIcon(if (e.flags & wires.EndHas.anchor != 0) rectOf(e.anchor) else null)) e.flags |= wires.EndHas.behind;
         }
     }
 
@@ -668,7 +668,7 @@ pub fn finish(c: *const Ctx, x: *const attach.Index, w: *wires.Out, drawn: []con
         try p.emit(&w.segments, if (path.kind == .tree) shapes.items else null);
         wire.segments_count = @as(u32, @intCast(w.segments.items.len)) - wire.segments_first;
         if (!hidden) {
-            if (stub) wire.fidelity = @backingInt(wires.Fidelity.stub) else if (wire.segments_count == 0) wire.fidelity = @backingInt(wires.Fidelity.none);
+            if (stub) wire.route_fidelity = @backingInt(wires.Fidelity.stub) else if (wire.segments_count == 0) wire.route_fidelity = @backingInt(wires.Fidelity.none);
         }
         p.record(wire.*, if (path.kind == .tree) nodes else null);
     }

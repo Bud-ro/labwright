@@ -197,11 +197,11 @@ fn patchAnchors(s: *const State, w: *wires.Out) void {
             const meets = s.x.attachRect(e.object);
             const resolved = if (meets != null and meets.?.positive()) meets else reanchor(s, e.object);
             const r = resolved orelse {
-                e.has &= ~@as(u32, wires.EndHas.anchor);
+                e.flags &= ~@as(u32, wires.EndHas.anchor);
                 e.anchor = @splat(0);
                 continue;
             };
-            e.has |= wires.EndHas.anchor;
+            e.flags |= wires.EndHas.anchor;
             e.anchor = .{ r.left, r.top, r.right, r.bottom };
             path.patched = true;
             if (i == 0) path.source_patched = true;
@@ -704,7 +704,7 @@ fn annotate(s: *const State, visible: []const bool, out: []rows.Draw) error{OutO
     for (s.w.wires.items, visible, 0..) |w, v, wi| {
         if (!v) continue;
         for (s.w.ends.items[w.ends_first..][0..w.ends_count]) |e| {
-            if (e.object == none or e.has & wires.EndHas.anchor == 0) continue;
+            if (e.object == none or e.flags & wires.EndHas.anchor == 0) continue;
             if (e.anchor[2] -% e.anchor[0] <= 0 and e.anchor[3] -% e.anchor[1] <= 0) continue;
             const at = s.x.attachRect(e.object) orelse continue;
             try square.put(gpa, rectOf(at), @intCast(wi));

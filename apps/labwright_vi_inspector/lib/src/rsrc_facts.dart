@@ -168,9 +168,9 @@ String versionText(int major, int minor, int patch) =>
     patch == 0 ? '$major.$minor' : '$major.$minor.$patch';
 
 String? savingVersionOf(RsrcDocument doc) {
-  if (doc.summaries.length == 0 || doc.summaries.version(0) == lwNone)
+  if (doc.summaries.length == 0 || doc.summaries.versionRow(0) == lwNone)
     return null;
-  final v = lwVersionNumbers(doc.versions.version(doc.summaries.version(0)));
+  final v = lwVersionNumbers(doc.versions.version(doc.summaries.versionRow(0)));
   return versionText(v.major, v.minor, v.patch);
 }
 

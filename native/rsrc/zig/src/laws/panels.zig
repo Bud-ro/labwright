@@ -106,8 +106,8 @@ fn pre86LabelsNameTypes(ctx: *Ctx) void {
     const objects = ctx.rows(.object);
     const labels = ctx.rows(.label);
     for (ctx.rows(.control), 0..) |k, i| {
-        if (k.label == .none or k.type == .none or !k.type.at(types).has_label.set) continue;
-        const text = ctx.bytes(k.label.at(labels).object.at(objects).label);
+        if (k.label_row == .none or k.type == .none or !k.type.at(types).has_label.set) continue;
+        const text = ctx.bytes(k.label_row.at(labels).object.at(objects).label);
         const name = ctx.bytes(k.type.at(types).label);
         var x: [64]u8 = undefined;
         var y: [64]u8 = undefined;
@@ -208,7 +208,7 @@ fn paneLayoutPrecedesMembers(ctx: *Ctx) void {
         while (it.next()) |k| {
             const r = records[k];
             if (r.shape == .list and r.id == pane_members and list == null) list = k;
-            const layout = (r.shape == .bytes and r.form.opcode and r.id == bounds_opcode) or (r.shape == .number and r.id == pane_origin);
+            const layout = (r.shape == .bytes and r.flags.opcode and r.id == bounds_opcode) or (r.shape == .number and r.id == pane_origin);
             if (layout) if (list) |l| ctx.fail(.object, i, "record {d} of its layout follows its member list at {d}", .{ k, l });
         }
     }

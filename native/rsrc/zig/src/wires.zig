@@ -364,14 +364,14 @@ fn corners(r: Rect) [4]i32 {
 }
 
 fn endRow(x: *const attach.Index, w: u32, e: u32, oid: u32) rows.WireEnd {
-    var row: rows.WireEnd = .{ .wire = w, .terminal = none, .object = e, .oid = oid, .type = none };
+    var row: rows.WireEnd = .{ .wire = w, .terminal = none, .object = e, .object_oid = oid, .type = none };
     if (e == none) return row;
     if (x.anchor(e)) |a| {
-        row.has |= EndHas.anchor;
+        row.flags |= EndHas.anchor;
         row.anchor = corners(a);
     }
     if (x.attachRect(e)) |m| {
-        row.has |= EndHas.meets;
+        row.flags |= EndHas.meets;
         row.meets = corners(m);
     }
     return row;
@@ -383,7 +383,7 @@ pub fn tableBytes(c: *const Ctx, row: u32, buf: *[4]u8) ?[]const u8 {
     switch (@as(Shape, @fromBackingInt(rec.shape))) {
         .bytes => return c.pool[rec.value..][0..rec.extent],
         .number => {
-            const form: rows.Form = @bitCast(rec.form);
+            const form: rows.Form = @bitCast(rec.flags);
             if (rec.extent == 0 or form.flag_set) return null;
             std.mem.writeInt(u32, buf, rec.value, .big);
             return buf[4 - rec.extent ..];
@@ -413,14 +413,14 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out) er
         const f = c.facts[r];
         const w: u32 = @intCast(o.wires.items.len);
         o.wire_of[r] = w;
-        var row: rows.Wire = .{ .object = r, .type_code = 0, .dimensions = 0, .fidelity = @backingInt(Fidelity.none), .known = 0, .depth = 0, .reserved = @splat(0), .type = none, .frame = nodes.frameOf(c, s, r), .inside = none, .net = none, .source = none, .ends_first = @intCast(o.ends.items.len), .ends_count = 0, .segments_first = @intCast(o.segments.items.len), .segments_count = 0 };
+        var row: rows.Wire = .{ .object = r, .type_code = 0, .dimensions = 0, .route_fidelity = @backingInt(Fidelity.none), .flags = 0, .type_depth = 0, .type = none, .frame = nodes.frameOf(c, s, r), .inside = none, .net = none, .source = none, .ends_first = @intCast(o.ends.items.len), .ends_count = 0, .segments_first = @intCast(o.segments.items.len), .segments_count = 0 };
         if (f.signal_kind) |k| {
             row.type_code = @truncate(k & type_mask);
-            row.depth = @intCast((k >> depth_shift) & depth_mask);
-            row.known |= Known.type_code;
+            row.type_depth = @intCast((k >> depth_shift) & depth_mask);
+            row.flags |= Known.type_code;
             if (arrayDims(k)) |d| {
                 row.dimensions = @intCast(d);
-                row.known |= Known.dimensions;
+                row.flags |= Known.dimensions;
             } else o.unknown_dims += 1;
         }
         ends.n = 0;
@@ -441,7 +441,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out) er
                 fill(x, ends);
                 var fidelity = twoPoints(x, two, ends, bends);
                 if (fidelity == .none and closesOnMeasuredAxis(x, two, ends, bends)) fidelity = .closed;
-                row.fidelity = @backingInt(fidelity);
+                row.route_fidelity = @backingInt(fidelity);
                 if (fidelity != .none) {
                     path = .{ .kind = .points, .first = @intCast(o.nodes.items.len), .closing = bends.closing_step, .slack = bends.head_slack, .face = bends.face };
                     for (bends.slice(), 0..) |p, k| try o.nodes.append(gpa, .{ .p = p, .starts_run = k == 0 });
@@ -459,7 +459,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out) er
                         }
                     }
                 }
-                row.fidelity = @backingInt(fidelity);
+                row.route_fidelity = @backingInt(fidelity);
                 if (fidelity != .none) {
                     path = .{ .kind = .tree, .first = @intCast(o.nodes.items.len), .head_walk = path.head_walk };
                     for (0..tree.runs) |k| {

@@ -69,16 +69,16 @@ const save_tail = struct {
 };
 
 fn saveTailLayout(comptime f: SaveTailForm) Layout {
-    const words: []const Field = &.{ int(.be32, "unknown112"), int(.be32, "unknown116") };
-    const guid = words ++ &[_]Field{bytes("unknown120", digest_len)};
+    const words: []const Field = &.{ int(.be32, "unknown_112"), int(.be32, "unknown_116") };
+    const guid = words ++ &[_]Field{bytes("unknown_120", digest_len)};
     return switch (f) {
         .none => &.{},
         .words => words,
         .guid => guid,
-        .guid_byte => guid ++ &[_]Field{int(.u8, "unknown136")},
-        .guid_words => guid ++ &[_]Field{ int(.be32, "unknown136"), int(.be32, "unknown140") },
-        .digest => guid ++ &[_]Field{ int(.be32, "unknown136"), int(.be32, "unknown140"), bytes("digest144", digest_len) },
-        .other, _ => &.{rest("tail")},
+        .guid_byte => guid ++ &[_]Field{int(.u8, "unknown_136")},
+        .guid_words => guid ++ &[_]Field{ int(.be32, "unknown_136"), int(.be32, "unknown_140") },
+        .digest => guid ++ &[_]Field{ int(.be32, "unknown_136"), int(.be32, "unknown_140"), bytes("digest_144", digest_len) },
+        .other, _ => &.{rest("rest")},
     };
 }
 
@@ -219,7 +219,7 @@ fn many(comptime table: Table, comptime rows_name: []const u8, comptime repeat: 
 const pascal_text: Layout = &.{pascal("text")};
 const counted_text: Layout = &.{counted("text")};
 const word32: Layout = &.{int(.be32, "value")};
-const number_record: Layout = &.{ int(.be32, "word"), int(.be32, "second"), int(.u8, "byte") };
+const number_record: Layout = &.{ int(.be32, "word"), int(.be32, "unknown_4"), int(.u8, "unknown_8") };
 
 fn textLayout(comptime f: TextForm) Layout {
     return switch (f) {
@@ -263,57 +263,57 @@ fn digestLayout(comptime f: DigestForm) Layout {
 
 const layouts = struct {
     const version: Layout = &.{ int(.be32, "version"), int(.be16, "region"), pascal("version_text"), pascal("info_text"), rest("rest") };
-    const save_record: Layout = &(ints(.be32, &.{ "version", "status_flags", "option_flags", "flags12" }) ++
-        ints(.be16, &.{ "unknown16", "window_flags", "hidden_buttons", "front_panel_flags" }) ++
-        ints(.be32, &.{ "state_flags", "unknown28" }) ++
-        ints(.be16, &.{ "priority", "vi_type" }) ++
+    const save_record: Layout = &(ints(.be32, &.{ "version", "status_flags", "option_flags", "flags_12" }) ++
+        ints(.be16, &.{ "unknown_16", "window_flags", "hidden_button_flags", "panel_flags" }) ++
+        ints(.be32, &.{ "state_flags", "unknown_28" }) ++
+        ints(.be16, &.{ "priority", "kind" }) ++
         [_]Field{int(.be32, "execution_system")} ++
-        ints(.be32, &.{ "unknown40", "unknown44", "unknown48" }) ++
-        [_]Field{bytes("unknown52", 16)} ++
-        ints(.be32, &.{ "front_panel_grid", "block_diagram_grid" }) ++
+        ints(.be32, &.{ "unknown_40", "unknown_44", "unknown_48" }) ++
+        [_]Field{bytes("unknown_52", 16)} ++
+        ints(.be32, &.{ "panel_grid", "diagram_grid" }) ++
         ints(.be16, &.{ "region", "control_style" }) ++
-        [_]Field{ bytes("unknown80", 16), maybe("digest96", digest_len) });
-    const history: Layout = &(ints(.be32, &.{ "format_version", "flags", "revision", "reserved12" }) ++
-        [_]Field{int(.be32, "unknown16")} ++
-        ints(.be16, &.{ "top", "left", "bottom", "right" }) ++
-        ints(.be32, &.{ "reserved28", "reserved32" }) ++
-        [_]Field{int(.be32, "unknown36")});
+        [_]Field{ bytes("unknown_80", 16), maybe("digest_96", digest_len) });
+    const history: Layout = &(ints(.be32, &.{ "format_version", "flags", "revision", "zero_12" }) ++
+        [_]Field{int(.be32, "unknown_16")} ++
+        ints(.be16, &.{ "unknown_rect_top", "unknown_rect_left", "unknown_rect_bottom", "unknown_rect_right" }) ++
+        ints(.be32, &.{ "zero_28", "zero_32" }) ++
+        [_]Field{int(.be32, "unknown_36")});
     const font_table: Layout = &(ints(.be16, &.{ "version", "platform", "predefined_slots" }) ++
         [_]Field{many(.font, "fonts", .{ .counter = .{ .prefix = .be16 } }, font)});
-    const font: Layout = &([_]Field{ int(.be32, "name_offset"), int(.be16, "size"), int(.u8, "flags"), int(.u8, "style") } ++
-        ints(.be16, &.{ "weight", "resolved_size", "metric_a", "metric_b" }));
+    const font: Layout = &([_]Field{ int(.be32, "name_offset"), int(.be16, "size"), int(.u8, "unknown_6"), int(.u8, "style") } ++
+        ints(.be16, &.{ "weight", "resolved_size", "unknown_12", "unknown_14" }));
     const icon: Layout = &.{rest("pixels")};
     const image_head: Layout = &.{ zeros(word), int(.be16, "width"), int(.be16, "height"), int(.be16, "depth") };
     const image_short: Layout = image_head ++ &[_]Field{bytes("head", image.short_head)};
-    const image_long: Layout = image_head ++ &[_]Field{ zeros(image.zero10), int(.be32, "length12"), int(.be16, "unknown16"), int(.be32, "length18"), int(.be32, "pixel_bytes"), zeros(word), again(.be16, "width"), again(.be16, "height"), again(.be16, "depth"), zeros(word) };
-    const image_gap: Layout = &.{ int(.be32, "unknown40"), int(.be16, "unknown44") };
-    const image_padded_gap: Layout = &.{ int(.be32, "unknown40"), int(.be16, "unknown44"), int(.be16, "unknown46") };
+    const image_long: Layout = image_head ++ &[_]Field{ zeros(image.zero10), int(.be32, "length_12"), int(.be16, "unknown_16"), int(.be32, "length_18"), int(.be32, "pixel_bytes"), zeros(word), again(.be16, "width"), again(.be16, "height"), again(.be16, "depth"), zeros(word) };
+    const image_gap: Layout = &.{ int(.be32, "unknown_40"), int(.be16, "unknown_44") };
+    const image_padded_gap: Layout = &.{ int(.be32, "unknown_40"), int(.be16, "unknown_44"), int(.be16, "unknown_46") };
     const png: Layout = &(ints(.be32, &.{ "width", "height" }) ++ ints(.u8, &.{ "bit_depth", "color_type", "compression", "filter", "interlace" }));
     const mng: Layout = &ints(.be32, &.{ "width", "height", "ticks_per_second", "layer_count", "frame_count", "play_time", "simplicity_profile" });
-    const code_head: Layout = &.{ int(.le32, "unknown0"), int(.be32, "architecture"), int(.le32, "table_at"), int(.le32, "unknown12"), int(.le32, "unknown16"), magic(code.head_tag) };
-    const code_words: Layout = &.{ int(.le32, "unknown24"), int(.le32, "unknown28") };
+    const code_head: Layout = &.{ int(.le32, "unknown_0"), int(.be32, "architecture"), int(.le32, "table_at"), int(.le32, "unknown_12"), int(.le32, "unknown_16"), magic(code.head_tag) };
+    const code_words: Layout = &.{ int(.le32, "unknown_24"), int(.le32, "unknown_28") };
     const code_region: Layout = &.{rest("bytes")};
-    const code_import: Layout = &.{ int(.le16, "id"), int(.le16, "group") };
-    const code_fixup: Layout = &.{ int(.le16, "kind"), int(.le16, "region"), int(.le32, "offset"), int(.le32, "addend") };
-    const print: Layout = &(ints(.le32, &.{ "zero0", "unknown4", "unknown8", "unknown12", "zero16" }) ++
+    const code_import: Layout = &.{ int(.le16, "unknown_0"), int(.le16, "unknown_2") };
+    const code_fixup: Layout = &.{ int(.le16, "unknown_0"), int(.le16, "region"), int(.le32, "offset"), int(.le32, "unknown_8") };
+    const print: Layout = &(ints(.le32, &.{ "zero_0", "unknown_4", "unknown_8", "unknown_12", "zero_16" }) ++
         ints(.le16, &.{ "printable_height_pixels", "printable_width_pixels" }) ++
-        [_]Field{int(.le32, "zero24")} ++
+        [_]Field{int(.le32, "zero_24")} ++
         ints(.le16, &.{ "printable_height_points", "printable_width_points" }) ++
-        ints(.le32, &.{ "pixels_per_point", "unknown36" }) ++
-        ints(.be32, &.{ "unknown40", "unknown44" }) ++
+        ints(.le32, &.{ "pixels_per_point", "unknown_36" }) ++
+        ints(.be32, &.{ "unknown_40", "unknown_44" }) ++
         [_]Field{zeros(print_zeros48)} ++
-        ints(.le32, &.{ "unknown76", "unknown80", "unknown84", "unknown88", "margin_top", "margin_left", "margin_bottom", "margin_right", "unknown108" }) ++
+        ints(.le32, &.{ "unknown_76", "unknown_80", "unknown_84", "unknown_88", "margin_top", "margin_left", "margin_bottom", "margin_right", "unknown_108" }) ++
         ints(.le16, &.{ "printable_height_points_again", "printable_width_points_again" }) ++
-        [_]Field{ int(.le32, "half116"), zeros(print_zeros120), many(.word, "extra", .{ .counter = .until_end }, word32) });
+        [_]Field{ int(.le32, "unknown_116"), zeros(print_zeros120), many(.word, "extra_words", .{ .counter = .until_end }, word32) });
     const metafile: Layout = &(ints(.le32, &.{ "bounds_left", "bounds_top", "bounds_right", "bounds_bottom", "frame_left", "frame_top", "frame_right", "frame_bottom" }) ++
-        [_]Field{ magic(emf_signature), int(.le32, "version"), int(.le32, "file_bytes"), unmarked(int(.le32, "record_count")), unmarked(int(.le16, "handle_count")), zeros(half) } ++
+        [_]Field{ magic(emf_signature), int(.le32, "version"), int(.le32, "file_bytes"), unmarked(int(.le32, "header_record_count")), unmarked(int(.le16, "handle_count")), zeros(half) } ++
         ints(.le32, &.{ "description_length", "description_offset", "palette_entries", "device_width", "device_height", "device_width_mm", "device_height_mm" }));
-    const text_record: Layout = &(ints(.be32, &.{ "unknown0", "unknown4", "unknown8" }) ++
-        ints(.be16, &.{ "top", "left", "bottom", "right" }) ++
-        ints(.be32, &.{ "unknown20", "unknown24", "unknown28", "unknown32", "zero36", "background", "unknown44", "unknown48", "unknown52", "unknown56", "unknown60", "unknown64", "unknown68" }) ++
+    const text_record: Layout = &(ints(.be32, &.{ "unknown_0", "unknown_4", "unknown_8" }) ++
+        ints(.be16, &.{ "rect_top", "rect_left", "rect_bottom", "rect_right" }) ++
+        ints(.be32, &.{ "unknown_20", "unknown_24", "unknown_28", "unknown_32", "zero_36", "background", "unknown_44", "unknown_48", "unknown_52", "unknown_56", "unknown_60", "unknown_64", "unknown_68" }) ++
         [_]Field{many(.text, "runs", .{ .counter = .until_end }, counted_text)});
-    const directory: Layout = &.{ int(.be32, "unknown0"), magic(directory_magic), int(.be32, "version"), int(.be32, "unknown12"), int(.be32, "unknown16") };
-    const directory_entry: Layout = &(ints(.be32, &.{ "id", "kind", "version", "unknown12", "unknown16", "unknown20", "unknown24", "unknown28" }) ++
+    const directory: Layout = &.{ int(.be32, "unknown_0"), magic(directory_magic), int(.be32, "version"), int(.be32, "unknown_12"), int(.be32, "unknown_16") };
+    const directory_entry: Layout = &(ints(.be32, &.{ "id", "kind", "version", "unknown_12", "unknown_16", "unknown_20", "unknown_24", "unknown_28" }) ++
         [_]Field{pascal("name")});
 };
 
@@ -540,7 +540,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
 fn saveRecordDecode(b: *Builder, r: *R, section: u32) Error!Head {
     var s = blank(.save_record, section, 0);
     try read(layouts.save_record, r, b, &s);
-    const form: SaveTailForm = if (r.left() == 0) .none else if (s.digest96.len == 0) .other else switch (r.left()) {
+    const form: SaveTailForm = if (r.left() == 0) .none else if (s.digest_96.len == 0) .other else switch (r.left()) {
         save_tail.words => .words,
         save_tail.guid => .guid,
         save_tail.guid_byte => .guid_byte,
@@ -562,7 +562,7 @@ fn pre90CHeapDecode(b: *Builder, r: *R, section: u32) Error!Head {
     if (table_len % half != 0 or table_len > r.d.len - 2 * word) return error.Fault;
     var row = blank(.c_heap, section, 0);
     if (try r.int(.be32) != r.left()) return error.Fault;
-    row.tail = try r.span(r.left() - table_len - word);
+    row.rest = try r.span(r.left() - table_len - word);
     row.values_first = @intCast(b.word.items.len);
     var table: R = .{ .d = r.d[0 .. r.d.len - word], .base = r.base, .at = r.at };
     while (table.left() != 0) try b.word.append(gpa, .{ .value = try table.int(.be16) });
@@ -601,7 +601,7 @@ fn scopes(b: *Builder, r: *R, section: u32) Error!Head {
             .close => 0,
             .none, _ => return error.Fault,
         };
-        try b.number_record.append(gpa, .{ .word = value, .second = 0, .byte = 0, .scope = @intCast(lead), .reserved = 0 });
+        try b.number_record.append(gpa, .{ .word = value, .unknown_4 = 0, .unknown_8 = 0, .scope = @intCast(lead), .reserved = 0 });
     }
     row.rest = r.rest();
     return .{ .table = .number_block, .row = try push(&b.number_block, row) };
@@ -706,7 +706,7 @@ fn imageDecode(b: *Builder, r: *R, section: u32) Error!Head {
         if (m.pixel_bytes < 0 or @as(u64, @intCast(m.pixel_bytes)) != size) return error.Fault;
         m.pixels = try r.span(@intCast(size));
     }
-    m.trailer = r.rest();
+    m.rest = r.rest();
     return .{ .table = .image, .row = try push(&b.image, m) };
 }
 
@@ -753,7 +753,7 @@ fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error
     const v = ctx.version orelse return error.Fault;
     const framing: Framing = if (v & version_mask >= version_15_0) .length else if (v & version_mask >= version_8_0) .bare else pre80_self_length;
     var s = blank(.tag_store, section, @backingInt(if (diagram) TagStoreForm.diagram else TagStoreForm.vi));
-    s.framing = @backingInt(framing);
+    s.value_framing = @backingInt(framing);
     s.objects_first = @intCast(b.word.items.len);
     s.entries_first = @intCast(b.tag_entry.items.len);
     const n = try r.int(.be32);
@@ -861,7 +861,7 @@ fn metafileComment(b: *Builder, r: *const R, x: *rows.MetafileRecord, params: Sp
     x.words_count = emf_comment.words;
     const metafile_from = params.at + emf_comment.words * word;
     x.windows_metafile = spanOf(metafile_from, metafile_size);
-    x.parameters = spanOf(metafile_from + metafile_size, params.len - emf_comment.words * word - metafile_size);
+    x.rest = spanOf(metafile_from + metafile_size, params.len - emf_comment.words * word - metafile_size);
 }
 
 const EmfWordRecord = enum(u32) {
@@ -911,7 +911,7 @@ fn emfWordsFramed(kind: EmfWordRecord, d: []const u8) bool {
 }
 
 fn metafileRecord(b: *Builder, r: *const R, kind: u32, params: Span) Error!rows.MetafileRecord {
-    var x: rows.MetafileRecord = .{ .type = kind, .parameters = params, .words_first = @intCast(b.word.items.len), .words_count = 0, .bitmap_info = .empty, .bits = .empty, .windows_metafile = .empty };
+    var x: rows.MetafileRecord = .{ .type = kind, .rest = params, .words_first = @intCast(b.word.items.len), .words_count = 0, .bitmap_info = .empty, .bits = .empty, .windows_metafile = .empty };
     if (kind == emf_comment.kind) {
         try metafileComment(b, r, &x, params);
         return x;
@@ -920,7 +920,7 @@ fn metafileRecord(b: *Builder, r: *const R, kind: u32, params: Span) Error!rows.
     if (d.len != 0 and emfWordsFramed(@fromBackingInt(@intCast(kind)), d)) {
         for (0..d.len / word) |k| try b.word.append(gpa, .{ .value = emfWord(d, k) });
         x.words_count = @intCast(d.len / word);
-        x.parameters = .empty;
+        x.rest = .empty;
         return x;
     }
     const bitmap = emf_bitmap.of(kind) orelse return x;
@@ -938,7 +938,7 @@ fn metafileRecord(b: *Builder, r: *const R, kind: u32, params: Span) Error!rows.
     const info_from = params.at + bitmap.words * word;
     x.bitmap_info = spanOf(info_from, info_len);
     x.bits = spanOf(info_from + info_len, bits_len);
-    x.parameters = .empty;
+    x.rest = .empty;
     return x;
 }
 
@@ -985,7 +985,7 @@ fn codeDecode(b: *Builder, r: *R, section: u32) Error!Head {
             }
         }
     }
-    k.image = r.rest();
+    k.rest = r.rest();
     return .{ .table = .code, .row = try push(&b.code, k) };
 }
 
@@ -1044,7 +1044,7 @@ fn regionsDecode(b: *Builder, r: *R, k: *rows.Code, width: usize) Error!void {
     }
     if (t.at != trailer_at) return error.Fault;
     try t.constant(code.trailer_tag);
-    k.trailer_unknown4 = try t.int(.le32);
+    k.trailer_unknown_4 = try t.int(.le32);
     try t.zeros(2 * width);
     if (try t.int(.le32) != trailer_at) return error.Fault;
     try t.zeros(width - word);
@@ -1067,7 +1067,7 @@ fn textsDecode(b: *Builder, t: *R, k: *rows.Code) Error!void {
 
 fn listsDecode(b: *Builder, r: *R, k: *rows.Code, width: usize) Error!void {
     const d = r.d;
-    if (k.unknown12 & code.words_flag != 0) try read(layouts.code_words, r, b, k);
+    if (k.unknown_12 & code.words_flag != 0) try read(layouts.code_words, r, b, k);
     try r.zeros(width);
     const trailer_at = try r.int(.le32);
     try r.zeros(width - word);
@@ -1090,7 +1090,7 @@ fn listsDecode(b: *Builder, r: *R, k: *rows.Code, width: usize) Error!void {
     k.fill = @intCast(trailer_at - r.at);
     try r.zeros(k.fill);
     try r.constant(code.trailer_tag);
-    k.trailer_unknown4 = try r.int(.le32);
+    k.trailer_unknown_4 = try r.int(.le32);
     const fill_at = r.at;
     while (try r.int(.le32) == 0) {}
     if (std.mem.readInt(u32, d[r.at - word ..][0..word], .little) != trailer_at) return error.Fault;
@@ -1212,10 +1212,10 @@ fn encodeRow(w: W, comptime t: Table, row: rows.Row(t), at: u32) error{ OutOfMem
             defer open.deinit(gpa);
             try heap.writeBody(w.out.list.items[start..][0..body_len], row.records_first, records, items, pool, &.{}, null, &open);
             if (w.out.marks) |m| try heap.recordExtents(m, records, row.records_first, items, @as(u64, w.out.base) + start + heap.length_word, &open);
-            const total = @as(u64, body_len) - word + row.tail.len + half * vs.len + word;
+            const total = @as(u64, body_len) - word + row.rest.len + half * vs.len + word;
             if (total > std.math.maxInt(u32)) return error.Invalid;
             std.mem.writeInt(u32, w.out.list.items[start..][0..word], @intCast(total), .big);
-            try w.write(t, &.{rest("tail")}, row, at);
+            try w.write(t, &.{rest("rest")}, row, at);
             for (vs, row.values_first..) |x, i| {
                 if (x.value > std.math.maxInt(u16)) return error.Invalid;
                 try w.element(.word, half_word, x, i);
@@ -1281,7 +1281,7 @@ fn encodeRow(w: W, comptime t: Table, row: rows.Row(t), at: u32) error{ OutOfMem
                 try pictureEncode(w, pic);
                 try w.out.mark(.picture, row.picture, pic_at);
             }
-            try w.write(t, &.{rest("trailer")}, row, at);
+            try w.write(t, &.{rest("rest")}, row, at);
         },
         .picture => {
             try pictureEncode(w, row);
@@ -1306,9 +1306,9 @@ fn encodeRow(w: W, comptime t: Table, row: rows.Row(t), at: u32) error{ OutOfMem
                 const rec_at = w.out.at();
                 const words = try w.slice(.word, x.words_first, x.words_count);
                 try w.write(.metafile_record, &.{int(.le32, "type")}, x, @intCast(i));
-                try w.int(.le32, emf.record_head + word * words.len + x.bitmap_info.len + x.bits.len + x.windows_metafile.len + x.parameters.len);
+                try w.int(.le32, emf.record_head + word * words.len + x.bitmap_info.len + x.bits.len + x.windows_metafile.len + x.rest.len);
                 for (words, x.words_first..) |v, k| try w.element(.word, &.{int(.le32, "value")}, v, k);
-                try w.write(.metafile_record, &.{ rest("bitmap_info"), rest("bits"), rest("windows_metafile"), rest("parameters") }, x, @intCast(i));
+                try w.write(.metafile_record, &.{ rest("bitmap_info"), rest("bits"), rest("windows_metafile"), rest("rest") }, x, @intCast(i));
                 try w.out.mark(.metafile_record, @intCast(i), rec_at);
             }
             try w.write(t, &.{rest("rest")}, row, at);
@@ -1326,7 +1326,7 @@ fn codeEncode(w: W, k: rows.Code, at: u32) error{ OutOfMemory, Invalid }!void {
     const start = w.out.at();
     try w.write(.code, layouts.code_head, k, at);
     switch (@as(CodeForm, @fromBackingInt(k.form))) {
-        .image => return w.write(.code, &.{rest("image")}, k, at),
+        .image => return w.write(.code, &.{rest("rest")}, k, at),
         .regions => {},
         .lists => return listsEncode(w, k, at, start),
         _ => return error.Invalid,
@@ -1366,7 +1366,7 @@ fn codeEncode(w: W, k: rows.Code, at: u32) error{ OutOfMemory, Invalid }!void {
     }
     if (trailer != w.out.at() - start) return error.Invalid;
     try w.bytes(code.trailer_tag);
-    try w.write(.code, &.{int(.le32, "trailer_unknown4")}, k, at);
+    try w.write(.code, &.{int(.le32, "trailer_unknown_4")}, k, at);
     try w.out.appendNTimes(gpa, 0, 2 * width);
     try w.int(.le32, trailer);
     try w.out.appendNTimes(gpa, 0, width - word);
@@ -1381,7 +1381,7 @@ fn listsEncode(w: W, k: rows.Code, at: u32, start: usize) error{ OutOfMemory, In
     _ = try w.slice(.text, k.texts_first, k.texts_count);
     const trailer: u64 = @as(u64, k.table_at) + k.entries.len + width + k.pages.len + k.fill;
     if (trailer > std.math.maxInt(u32)) return error.Invalid;
-    if (k.unknown12 & code.words_flag != 0) try w.write(.code, layouts.code_words, k, at);
+    if (k.unknown_12 & code.words_flag != 0) try w.write(.code, layouts.code_words, k, at);
     try w.out.appendNTimes(gpa, 0, width);
     try w.int(.le32, trailer);
     try w.out.appendNTimes(gpa, 0, width - word);
@@ -1396,7 +1396,7 @@ fn listsEncode(w: W, k: rows.Code, at: u32, start: usize) error{ OutOfMemory, In
     try w.out.appendNTimes(gpa, 0, k.fill);
     if (trailer != w.out.at() - start) return error.Invalid;
     try w.bytes(code.trailer_tag);
-    try w.write(.code, &.{int(.le32, "trailer_unknown4")}, k, at);
+    try w.write(.code, &.{int(.le32, "trailer_unknown_4")}, k, at);
     try w.out.appendNTimes(gpa, 0, k.trailer_fill);
     try w.int(.le32, trailer);
     try w.out.appendNTimes(gpa, 0, width - word);
@@ -1422,7 +1422,7 @@ fn scopesEncode(w: W, n: rows.NumberBlock, at: u32) error{ OutOfMemory, Invalid 
     const all = try w.slice(.number_record, n.records_first, n.records_count);
     try w.int(.be32, all.len);
     for (all, n.records_first..) |x, i| {
-        if (x.second != 0 or x.byte != 0) return error.Invalid;
+        if (x.unknown_4 != 0 or x.unknown_8 != 0) return error.Invalid;
         switch (@as(Scope, @fromBackingInt(x.scope))) {
             .item, .open => try w.element(.number_record, scope_word, x, i),
             .close => if (x.word != 0) return error.Invalid else try w.element(.number_record, scope_close, x, i),
@@ -1479,7 +1479,7 @@ fn bookmarksEncode(w: W, t: rows.TextBlock, at: u32) error{ OutOfMemory, Invalid
 
 fn tagStoreEncode(w: W, s: rows.TagStore, at: u32) error{ OutOfMemory, Invalid }!void {
     const entries = try w.slice(.tag_entry, s.entries_first, s.entries_count);
-    const framing: Framing = @fromBackingInt(s.framing);
+    const framing: Framing = @fromBackingInt(s.value_framing);
     if (s.form == @backingInt(TagStoreForm.diagram)) {
         const objs = try w.slice(.word, s.objects_first, s.objects_count);
         if (objs.len % 2 != 0) return error.Invalid;

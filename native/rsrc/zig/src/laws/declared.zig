@@ -121,7 +121,7 @@ fn gcdiScopesNest(ctx: *Ctx) void {
         if (b.rest.len != 0) ctx.fail(.number_block, s.body, "{d} bytes after {d} records", .{ b.rest.len, b.records.count });
         var depth: u32 = 0;
         for (law.num(b.records.first)..b.records.end()) |k| {
-            switch (records[k].byte) {
+            switch (records[k].unknown_8) {
                 c.LW_NUMBER_SCOPE_OPEN => depth += 1,
                 c.LW_NUMBER_SCOPE_CLOSE => {
                     if (depth == 0) {
@@ -145,7 +145,7 @@ const word = 4;
 fn metafileBitmapsFramed(ctx: *Ctx) void {
     for (ctx.rows(.metafile_record), 0..) |x, i| {
         if (x.type != emr_bit_blt and x.type != emr_stretch_dibits) continue;
-        if (x.words.count == 0 or x.parameters.len != 0) {
+        if (x.words.count == 0 or x.rest.len != 0) {
             ctx.fail(.metafile_record, i, "type {d} not framed", .{x.type});
             continue;
         }
@@ -162,7 +162,7 @@ const wmf_end = [_]u8{ 0x03, 0x00, 0x00, 0x00, 0x00, 0x00 };
 fn metafileCommentsFramed(ctx: *Ctx) void {
     for (ctx.rows(.metafile_record), 0..) |x, i| {
         if (x.type != emr_comment) continue;
-        const pad = ctx.bytes(x.parameters);
+        const pad = ctx.bytes(x.rest);
         const zeros = for (pad) |b| {
             if (b != 0) break false;
         } else true;
@@ -208,7 +208,7 @@ fn metafileRecordsInWords(ctx: *Ctx) void {
         for (m.records.of(records), law.num(m.records.first)..) |x, i| {
             const w = x.words.of(words);
             const agree = metafileWordsAgree(x.type, w) orelse continue;
-            if (!agree or x.parameters.len != 0) {
+            if (!agree or x.rest.len != 0) {
                 ctx.fail(.metafile_record, i, "type {d} not read as words", .{x.type});
                 continue;
             }
@@ -219,7 +219,7 @@ fn metafileRecordsInWords(ctx: *Ctx) void {
 
 fn saveRecordWords(ctx: *Ctx) void {
     for (ctx.rows(.save_record), 0..) |s, i| {
-        if (s.unknown44 != s.unknown40) ctx.fail(.save_record, i, "unknown44 0x{x} after unknown40 0x{x}", .{ s.unknown44, s.unknown40 });
+        if (s.unknown_44 != s.unknown_40) ctx.fail(.save_record, i, "unknown_44 0x{x} after unknown_40 0x{x}", .{ s.unknown_44, s.unknown_40 });
     }
 }
 
@@ -230,8 +230,8 @@ fn imageLengthsFollow(ctx: *Ctx) void {
     const coverage = ctx.rows(.coverage);
     for (ctx.rows(.image), 0..) |m, i| {
         if (m.form == .header) continue;
-        const bytes = coverage[law.num(m.section)].bytes;
-        if (m.length12 + image_length12_from != bytes or m.length18 + image_length18_from != bytes) ctx.fail(.image, i, "lengths {d} and {d} in a body of {d} bytes", .{ m.length12, m.length18, bytes });
+        const bytes = coverage[law.num(m.section)].inflated_len;
+        if (m.length_12 + image_length12_from != bytes or m.length_18 + image_length18_from != bytes) ctx.fail(.image, i, "lengths {d} and {d} in a body of {d} bytes", .{ m.length_12, m.length_18, bytes });
     }
 }
 
@@ -420,10 +420,10 @@ fn directoryMembers(ctx: *Ctx) void {
             continue;
         }
         const d = directories[s.body];
-        if (d.version != directory_version or d.unknown0 != 0 or d.unknown12 != 0 or d.unknown16 != 0) ctx.fail(.directory, s.body, "version {d}, words {d} {d} {d}", .{ d.version, d.unknown0, d.unknown12, d.unknown16 });
+        if (d.version != directory_version or d.unknown_0 != 0 or d.unknown_12 != 0 or d.unknown_16 != 0) ctx.fail(.directory, s.body, "version {d}, words {d} {d} {d}", .{ d.version, d.unknown_0, d.unknown_12, d.unknown_16 });
         if (d.entries.count != members) ctx.fail(.directory, s.body, "{d} entries for {d} UCRF sections", .{ d.entries.count, members });
         for (d.entries.of(entries), law.num(d.entries.first)..) |e, k| {
-            if (e.unknown16 != 0 or e.unknown20 != 0 or (e.version >> stage_shift) & byte_mask != @backingInt(Stage.release)) ctx.fail(.directory_entry, k, "words {d} {d}, version 0x{x:0>8}", .{ e.unknown16, e.unknown20, e.version });
+            if (e.unknown_16 != 0 or e.unknown_20 != 0 or (e.version >> stage_shift) & byte_mask != @backingInt(Stage.release)) ctx.fail(.directory_entry, k, "words {d} {d}, version 0x{x:0>8}", .{ e.unknown_16, e.unknown_20, e.version });
             const m = for (sections, 0..) |u, j| {
                 if (u.tag == tag_ucrf and u.id == @as(i32, @bitCast(e.id))) break j;
             } else {
@@ -438,7 +438,7 @@ fn directoryMembers(ctx: *Ctx) void {
             const summary = law.rowsUntracked(inner, .summary);
             const versions = law.rowsUntracked(inner, .version);
             if (files.len != 0 and files[0].kind != e.kind) ctx.fail(.directory_entry, k, "kind {s}, the member's {s}", .{ &law.fourccText(e.kind), &law.fourccText(files[0].kind) });
-            const version = if (summary.len == 0) null else summary[0].version.get(versions);
+            const version = if (summary.len == 0) null else summary[0].version_row.get(versions);
             if (version == null) {
                 ctx.fail(.directory_entry, k, "a member without a version", .{});
             } else if (version.?.version >> major_shift != e.version >> major_shift) {
@@ -513,8 +513,8 @@ fn variantStringsClassed(ctx: *Ctx) void {
     const words = ctx.rows(.word);
     const types = ctx.rows(.type);
     for (ctx.rows(.variant), 0..) |v, i| {
-        const string = v.pool.count == 1 and v.pool.first.at(pools).top.count == 1 and
-            types[law.num(v.pool.first.at(pools).types.first) + v.pool.first.at(pools).top.first.at(words).value].code == string_code;
+        const string = v.pool.count == 1 and v.pool.first.at(pools).top_types.count == 1 and
+            types[law.num(v.pool.first.at(pools).types.first) + v.pool.first.at(pools).top_types.first.at(words).value].code == string_code;
         const data = ctx.bytes(v.data);
         if (v.edits.count != 0) {
             if (!string or data.len != string_length_bytes) ctx.fail(.variant, i, "an icon edit of a value that is not a string's length word", .{});
@@ -568,12 +568,12 @@ const bits_per_byte = 8;
 
 fn iconLayerForms(ctx: *Ctx) void {
     for (ctx.rows(.icon_layer), 0..) |l, i| {
-        if (l.form == .other) continue;
-        const rows_in: i64 = @as(i64, l.bottom) - l.top;
-        const columns: i64 = @as(i64, l.right) - l.left;
+        if (l.picture_form == .other) continue;
+        const rows_in: i64 = @as(i64, l.rect_bottom) - l.rect_top;
+        const columns: i64 = @as(i64, l.rect_right) - l.rect_left;
         if (rows_in < 0 or columns < 0 or @as(i64, l.pixels.len) * bits_per_byte < rows_in * columns * l.depth)
             ctx.fail(.icon_layer, i, "{d} pixel bytes for {d} by {d} at depth {d}", .{ l.pixels.len, rows_in, columns, l.depth });
-        if (l.form == .pixmap and l.mask.len != 0) ctx.fail(.icon_layer, i, "a mask without opcode 0x28", .{});
+        if (l.picture_form == .pixmap and l.mask.len != 0) ctx.fail(.icon_layer, i, "a mask without opcode 0x28", .{});
     }
 }
 
@@ -585,7 +585,7 @@ fn variantTypeCounts(ctx: *Ctx) void {
             continue;
         }
         const p = v.pool.first.at(pools);
-        if (p.grammar != .variant or p.top.count > 1) ctx.fail(.variant, i, "grammar {d}, {d} top-level types", .{ p.grammar, p.top.count });
+        if (p.grammar != .variant or p.top_types.count > 1) ctx.fail(.variant, i, "grammar {d}, {d} top-level types", .{ p.grammar, p.top_types.count });
     }
 }
 
@@ -670,7 +670,7 @@ fn codeListsFramed(ctx: *Ctx) void {
     for (ctx.rows(.code), 0..) |k, i| {
         if (k.form != .lists) continue;
         const region = k.regions.first.at(all);
-        if (k.unknown0 < region.offset or k.unknown0 >= k.table_at) ctx.fail(.code, i, "unknown0 {d} outside the region from {d} to {d}", .{ k.unknown0, region.offset, k.table_at });
+        if (k.unknown_0 < region.offset or k.unknown_0 >= k.table_at) ctx.fail(.code, i, "unknown_0 {d} outside the region from {d} to {d}", .{ k.unknown_0, region.offset, k.table_at });
         codeListEntries(ctx, k, i, region.offset);
         codeListPages(ctx, k, i, region.offset, ctx.bytes(region.bytes));
     }
@@ -684,7 +684,7 @@ fn fixupsInRegions(ctx: *Ctx, regions: []const law.types.CodeRegion, run: law.lw
             ctx.fail(.code_fixup, j, "offset {d} past a region of {d} bytes", .{ f.offset, regions[f.region].bytes.len });
         }
         if (bound) |b| {
-            if (f.addend > b) ctx.fail(.code_fixup, j, "addend {d} past a bound of {d} bytes", .{ f.addend, b });
+            if (f.unknown_8 > b) ctx.fail(.code_fixup, j, "addend {d} past a bound of {d} bytes", .{ f.unknown_8, b });
         }
     }
 }
@@ -705,7 +705,7 @@ fn codeRegionsFramed(ctx: *Ctx) void {
     for (ctx.rows(.code), 0..) |k, i| {
         if (k.form != .regions) continue;
         const regions = k.regions.of(all);
-        if (k.unknown0 < regions[0].offset or k.unknown0 >= k.table_at) ctx.fail(.code, i, "unknown0 {d} outside the regions from {d} to {d}", .{ k.unknown0, regions[0].offset, k.table_at });
+        if (k.unknown_0 < regions[0].offset or k.unknown_0 >= k.table_at) ctx.fail(.code, i, "unknown_0 {d} outside the regions from {d} to {d}", .{ k.unknown_0, regions[0].offset, k.table_at });
         for (k.imports.of(imports)) |x| fixupsInRegions(ctx, regions, x.fixups, null);
         for (regions) |x| fixupsInRegions(ctx, regions, x.fixups, k.table_at - x.offset);
         for (law.num(k.texts.first)..k.texts.end()) |j| {
@@ -721,9 +721,9 @@ fn codeRegionsFramed(ctx: *Ctx) void {
 
 fn callsFollowOpcode(ctx: *Ctx, regions: []const law.types.CodeRegion, run: law.lw.Run(.code_fixup)) void {
     for (run.of(ctx.rows(.code_fixup)), law.num(run.first)..) |f, j| {
-        if (f.kind != call_kind or f.region >= regions.len) continue;
+        if (f.unknown_0 != call_kind or f.region >= regions.len) continue;
         const bytes = ctx.bytes(regions[f.region].bytes);
-        if (f.offset == 0 or f.offset > bytes.len or bytes[f.offset - 1] != call_opcode) ctx.fail(.code_fixup, j, "kind {d} at offset {d} not after byte 0xe8", .{ f.kind, f.offset });
+        if (f.offset == 0 or f.offset > bytes.len or bytes[f.offset - 1] != call_opcode) ctx.fail(.code_fixup, j, "kind {d} at offset {d} not after byte 0xe8", .{ f.unknown_0, f.offset });
     }
 }
 
@@ -772,7 +772,7 @@ fn dataSpacesStopOnlyAtFaults(ctx: *Ctx) void {
         var stopped = false;
         for (faults) |f| stopped = stopped or (f.section == d.section and f.reason == .data_space_stopped);
         if ((d.rest.len != 0) != stopped) ctx.fail(.data_space, i, "{d} bytes of rest, stopped {}", .{ d.rest.len, stopped });
-        for (d.slots.of(slots), 0..) |s, k| if (s.before.len != 0) ctx.fail(.data_slot, d.slots.nth(k), "{d} bytes before its value", .{s.before.len});
+        for (d.slots.of(slots), 0..) |s, k| if (s.rest.len != 0) ctx.fail(.data_slot, d.slots.nth(k), "{d} bytes before its value", .{s.rest.len});
     }
 }
 

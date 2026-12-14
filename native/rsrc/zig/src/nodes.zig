@@ -320,7 +320,7 @@ const Builder = struct {
     fn open(b: *Builder, r: u32, kind: Kind, what: u32, frame: u32) error{OutOfMemory}!u32 {
         const row: u32 = @intCast(b.o.nodes.items.len);
         b.o.node_of[r] = row;
-        try b.o.nodes.append(gpa, .{ .object = r, .kind = @backingInt(kind), .what = what, .variant = 0, .border = @backingInt(BorderKind.other), .frame = frame, .inside = insideOf(b.c, b.s, b.o.node_of, r), .terminals_first = 0, .terminals_count = 0, .text = .empty, .path = .empty, .path_base = @backingInt(paths.Base.none), .path_parts_first = 0, .path_parts_count = 0, .diagram = rootOf(b.c, r) });
+        try b.o.nodes.append(gpa, .{ .object = r, .kind = @backingInt(kind), .what = what, .variant = 0, .border = @backingInt(BorderKind.other), .frame = frame, .inside = insideOf(b.c, b.s, b.o.node_of, r), .terminals_first = 0, .terminals_count = 0, .text = .empty, .path = .empty, .path_base = @backingInt(paths.Base.none), .path_components_first = 0, .path_components_count = 0, .diagram = rootOf(b.c, r) });
         return row;
     }
 
@@ -534,7 +534,7 @@ const Builder = struct {
     fn orphans(b: *Builder) error{OutOfMemory}!void {
         const c = b.c;
         for (c.references) |ref| {
-            if (ref.kind != graph.ref_kind.child or ref.owner == none or ref.target == none) continue;
+            if (ref.record_id != graph.ref_kind.child or ref.owner == none or ref.target == none) continue;
             const h = ref.target;
             if (b.owner[h] != none or c.code(h) != class.terminal_holder or c.code(ref.owner) == class.signal) continue;
             if (c.range_of[h] != c.range_of[ref.owner]) continue;

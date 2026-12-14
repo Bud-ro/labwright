@@ -29,8 +29,8 @@ fn filePool(pools: law.Rows(.type_pool)) ?law.types.TypePool {
 fn heapTypesAtTail(ctx: *Ctx) void {
     const pool = filePool(ctx.rows(.type_pool)) orelse return;
     for (ctx.rows(.heap_types), 0..) |h, i| {
-        if (h.form != .compact or pool.top.count == 0) continue;
-        if (@as(u64, h.b) + h.a - 1 != pool.top.count) ctx.fail(.heap_types, i, "the run of {d} from position {d} ends short of the {d} top-level types", .{ h.a, h.b, pool.top.count });
+        if (h.form != .compact or pool.top_types.count == 0) continue;
+        if (@as(u64, h.b) + h.a - 1 != pool.top_types.count) ctx.fail(.heap_types, i, "the run of {d} from position {d} ends short of the {d} top-level types", .{ h.a, h.b, pool.top_types.count });
     }
 }
 
@@ -39,7 +39,7 @@ fn typeIndicesInPool(ctx: *Ctx) void {
     const words = ctx.rows(.word);
     for (ctx.rows(.type_pool), 0..) |p, pi| {
         const size = p.types.count;
-        for (p.top.of(words), 0..) |w, k| {
+        for (p.top_types.of(words), 0..) |w, k| {
             if (w.value >= size) ctx.fail(.type_pool, pi, "top-level entry {d} names type {d} of {d}", .{ k, w.value, size });
         }
         for (law.num(p.types.first)..p.types.end() + p.nested_count) |i| {
@@ -92,10 +92,10 @@ fn typeMapPositions(ctx: *Ctx) void {
         for (m.entries.of(entries), 0..) |e, k| {
             const at: u32 = law.num(m.entries.first) + @as(u32, @intCast(k));
             if (m.form == .indexed) {
-                if (e.type != m.first + k) ctx.fail(.type_map_entry, at, "position {d} where {d} follows", .{ e.type, m.first + k });
-                if (e.type == 0 or e.type > p.top.count) ctx.fail(.type_map_entry, at, "position {d} of {d} top-level types", .{ e.type, p.top.count });
-            } else if (e.type >= p.types.count) {
-                ctx.fail(.type_map_entry, at, "type {d} of {d}", .{ e.type, p.types.count });
+                if (e.type_index != m.first_position + k) ctx.fail(.type_map_entry, at, "position {d} where {d} follows", .{ e.type_index, m.first_position + k });
+                if (e.type_index == 0 or e.type_index > p.top_types.count) ctx.fail(.type_map_entry, at, "position {d} of {d} top-level types", .{ e.type_index, p.top_types.count });
+            } else if (e.type_index >= p.types.count) {
+                ctx.fail(.type_map_entry, at, "type {d} of {d}", .{ e.type_index, p.types.count });
             }
         }
     }
@@ -270,7 +270,7 @@ fn dotNetAutoRefTails(ctx: *Ctx) void {
     const texts = ctx.rows(.text);
     for (ctx.rows(.type), 0..) |t, i| {
         if (t.shape != .refnum or (t.a != dot_net_kind and t.a != auto_ref_kind)) continue;
-        const extra = t.extra.of(words);
+        const extra = t.extra_words.of(words);
         if (t.rest.len != 0 or extra.len == 0 or extra[0].value != 1) {
             ctx.fail(.type, i, "{d} bytes left, {d} words read", .{ t.rest.len, extra.len });
             continue;
@@ -294,11 +294,11 @@ fn tagVersions(ctx: *Ctx) void {
         const refnum = t.shape == .refnum and std.mem.indexOfScalar(u32, &tag_refnum_kinds, t.a) != null;
         if (!refnum and t.shape != .tag) continue;
         const texts: u32 = if (!refnum) 0 else if (t.a == visa_kind) 1 else 2;
-        if (t.extra.count == 0 or t.texts.count != texts or saves.len == 0) {
-            ctx.fail(.type, i, "{d} words and {d} texts read", .{ t.extra.count, t.texts.count });
+        if (t.extra_words.count == 0 or t.texts.count != texts or saves.len == 0) {
+            ctx.fail(.type, i, "{d} words and {d} texts read", .{ t.extra_words.count, t.texts.count });
             continue;
         }
-        const version = words[t.extra.end() - 1].value;
+        const version = words[t.extra_words.end() - 1].value;
         if (version != saves[0].version) ctx.fail(.type, i, "version 0x{x:0>8}, the save record's 0x{x:0>8}", .{ version, saves[0].version });
     }
 }

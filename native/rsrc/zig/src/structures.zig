@@ -128,7 +128,7 @@ pub fn selectors(c: *const Ctx, list: u32, out: *std.ArrayList(Selector)) error{
             },
             .number => {
                 if (open_entry) {
-                    const form: Form = @bitCast(rec.form);
+                    const form: Form = @bitCast(rec.flags);
                     const v: u32 = if (form.flag_set) 1 else rec.value;
                     switch (rec.id) {
                         range_attr.low => cur.low = signedAt(v, rec.extent),
@@ -166,13 +166,13 @@ pub fn poolStrings(c: *const Ctx, list: u32, out: *std.ArrayList(PoolString)) er
                 i = rec.end - 1;
             },
             .bytes => {
-                const form: Form = @bitCast(rec.form);
+                const form: Form = @bitCast(rec.flags);
                 if (!form.opcode) continue;
                 if (form.long_length or rec.extent + text_record_head > std.math.maxInt(u8)) continue;
                 try out.append(gpa, .{ .span = .{ .at = rec.value, .len = rec.extent }, .packed_value = 0, .is_span = true });
             },
             .number => {
-                const form: Form = @bitCast(rec.form);
+                const form: Form = @bitCast(rec.flags);
                 const v: u32 = if (form.flag_set) 1 else rec.value;
                 try out.append(gpa, .{ .span = .empty, .packed_value = v, .is_span = false });
             },

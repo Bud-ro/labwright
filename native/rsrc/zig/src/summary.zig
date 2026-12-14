@@ -31,8 +31,8 @@ fn firstSection(doc: *const Doc, tag: u32) ?rows.Section {
 }
 
 fn topType(doc: *const Doc, pool: rows.TypePool, position: u32) u32 {
-    if (position >= pool.top_count) return none;
-    const index = doc.get(.word)[pool.top_first + position].value;
+    if (position >= pool.top_types_count) return none;
+    const index = doc.get(.word)[pool.top_types_first + position].value;
     return if (index < pool.types_count) pool.types_first + index else none;
 }
 
@@ -95,12 +95,12 @@ fn mainRoot(doc: *const Doc, objects: []const rows.Object, kind: graph.HeapKind)
 }
 
 pub fn build(doc: *const Doc, objects: []const rows.Object, texts: *std.ArrayList(rows.Text)) error{OutOfMemory}!rows.Summary {
-    var out: rows.Summary = .{ .name = .empty, .title = .empty, .version = none, .libraries_first = 0, .libraries_count = 0, .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = 0, .text_encoding_basis = 0, .connector = connector(doc) };
+    var out: rows.Summary = .{ .name = .empty, .title = .empty, .version_row = none, .libraries_first = 0, .libraries_count = 0, .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = 0, .text_encoding_basis = 0, .connector = connector(doc) };
     const sections = doc.get(.section);
     const library = doc.get(.file)[0].kind == tags.library;
     for (sections) |s| {
         if (s.name_order == 0 and !library) out.name = s.name;
-        if (s.tag == tags.vers and s.id == saving_version_id and s.body_table == Table.version.id() and out.version == none) out.version = s.body;
+        if (s.tag == tags.vers and s.id == saving_version_id and s.body_table == Table.version.id() and out.version_row == none) out.version_row = s.body;
     }
     const stored = doc.get(.text);
     if (if (library) null else textBlockOf(doc, tags.title)) |t| {
@@ -168,14 +168,14 @@ const payload_id_limit = 0x400;
 const read: [2][payload_id_limit]bool = blk: {
     var t: [2][payload_id_limit]bool = .{ @splat(false), @splat(false) };
     for (heap_catalog.attribute_entries) |e| {
-        const space: heap_catalog.Space = @fromBackingInt(e.row.space);
+        const space: heap_catalog.Space = @fromBackingInt(e.row.id_space);
         const at: usize = switch (space) {
             .attribute => 0,
             .opcode => 1,
             else => continue,
         };
         if (e.row.id >= payload_id_limit) @compileError("an attribute id passes the payload table");
-        const value: heap_catalog.ValueKind = @fromBackingInt(e.row.value);
+        const value: heap_catalog.ValueKind = @fromBackingInt(e.row.value_kind);
         t[at][e.row.id] = value != .unknown and value != .number;
     }
     break :blk t;
@@ -192,7 +192,7 @@ fn unreadPayloads(doc: *const Doc, heap: u32, read_defaults: []const u32) u64 {
     var sum: u64 = 0;
     for (records[@min(h.records_first, stop)..stop]) |r| {
         if (r.shape != @backingInt(rows.Shape.bytes)) continue;
-        const form: rows.Form = @bitCast(r.form);
+        const form: rows.Form = @bitCast(r.flags);
         const default = !form.opcode and r.id == default_data and std.sort.binarySearch(u32, read_defaults, r.value, struct {
             fn order(v: u32, x: u32) std.math.Order {
                 return std.math.order(v, x);
@@ -219,7 +219,7 @@ pub fn coverage(doc: *const Doc, lengths: []const u32, read_defaults: []const u3
     for (sections, out, lengths, pooled, 0..) |s, *o, len, pool, r| {
         const stored = if (s.body_table == Table.file.id()) try inner(doc, @intCast(r)) else storedSum(doc, &reach, s.body_table, s.body, 0) + pool;
         const records = if (s.body_table == Table.heap.id()) unreadPayloads(doc, s.body, read_defaults) else 0;
-        o.* = .{ .section = @intCast(r), .bytes = len, .undecoded = @intCast(@min(stored + records, len)) };
+        o.* = .{ .section = @intCast(r), .inflated_len = len, .undecoded = @intCast(@min(stored + records, len)) };
     }
     if (doc.stored_len.len == sections.len) try storedPlaces(doc, out);
     return out;

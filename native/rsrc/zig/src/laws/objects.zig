@@ -126,7 +126,7 @@ fn referencesResolve(ctx: *Ctx) void {
     const o = ctx.rows(.object);
     for (ctx.rows(.reference), 0..) |r, i| {
         if (r.target == .none) {
-            ctx.count(r.kind, 1);
+            ctx.count(r.record_id, 1);
         } else if (r.target.at(o).oid != r.target_oid) {
             ctx.fail(.reference, i, "target {d} has oid {d}, not {d}", .{ r.target, r.target.at(o).oid, r.target_oid });
         }
@@ -152,9 +152,9 @@ fn labelRoles(ctx: *Ctx) void {
     const objects = ctx.rows(.object);
     for (labels, 0..) |l, i| {
         if (l.owner != objects[law.num(l.object)].parent) ctx.fail(.label, i, "owner {d}, not its object's parent", .{l.owner});
-        if (l.role != role_label) continue;
+        if (l.part_role != role_label) continue;
         for (labels[i + 1 ..], i + 1..) |x, k| {
-            if (x.owner == l.owner and x.role == role_caption) ctx.fail(.label, k, "a caption after the label {d} of the same owner", .{i});
+            if (x.owner == l.owner and x.part_role == role_caption) ctx.fail(.label, k, "a caption after the label {d} of the same owner", .{i});
         }
     }
 }

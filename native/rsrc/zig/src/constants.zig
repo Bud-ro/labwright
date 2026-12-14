@@ -252,8 +252,8 @@ const Builder = struct {
                 }
                 if (count > end - at.*) return false;
                 row.kind = @backingInt(Kind.array);
-                row.dims_first = @intCast(dims_first);
-                row.dims_count = dims;
+                row.dimensions_first = @intCast(dims_first);
+                row.dimensions_count = dims;
                 row.integer = @intCast(count);
                 if (count > element_rows_max and depth < max_depth) {
                     if (fixedSize(all, element)) |size| {
@@ -334,8 +334,8 @@ const Builder = struct {
         if (row.text.len == 0) return;
         const first: u32 = @intCast(b.parts.items.len);
         const base = try paths.decode(b.c.pool[row.text.at..][0..row.text.len], row.text.at, &b.parts);
-        row.parts_first = first;
-        row.parts_count = @as(u32, @intCast(b.parts.items.len)) - first;
+        row.path_components_first = first;
+        row.path_components_count = @as(u32, @intCast(b.parts.items.len)) - first;
         row.path_base = @backingInt(base);
     }
 };
@@ -369,7 +369,7 @@ fn componentsFill(body: []const u8) bool {
 }
 
 fn blank(object: u32, type_row: u32) rows.Constant {
-    return .{ .object = object, .type = type_row, .kind = @backingInt(Kind.undecoded), .reserved = 0, .reserved2 = 0, .first_shown = 0, .integer = 0, .number = 0, .text = .empty, .raw = .empty, .label = .empty, .format = .empty, .elements_first = 0, .elements_count = 0, .dims_first = 0, .dims_count = 0, .path_base = @backingInt(paths.Base.none) };
+    return .{ .object = object, .type = type_row, .kind = @backingInt(Kind.undecoded), .reserved_1 = 0, .reserved_2 = 0, .first_shown = 0, .integer = 0, .number = 0, .text = .empty, .raw = .empty, .label = .empty, .format = .empty, .elements_first = 0, .elements_count = 0, .dimensions_first = 0, .dimensions_count = 0, .path_base = @backingInt(paths.Base.none) };
 }
 
 fn printable(c: u8) bool {
@@ -446,7 +446,7 @@ fn stored(b: *Builder, row: *rows.Constant, rec_row: u32) error{OutOfMemory}!voi
     const rec = c.records[rec_row];
     var f: Flat = .{ .bytes = &.{}, .span = .empty, .scalar = rec.shape == @backingInt(Shape.number) };
     if (f.scalar) {
-        const form: Form = @bitCast(rec.form);
+        const form: Form = @bitCast(rec.flags);
         if (rec.extent == 0 or form.flag_set) return;
         std.mem.writeInt(u32, &f.buf, rec.value, .big);
         f.bytes = f.buf[4 - rec.extent ..];
@@ -546,15 +546,15 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     var i: usize = 0;
     while (i < list.items.len) : (i += 1) {
         var row = list.items[i];
-        if (row.dims_count != 0) {
+        if (row.dimensions_count != 0) {
             const first: u32 = @intCast(dims.items.len);
-            try dims.appendSlice(gpa, b.dims.items[row.dims_first..][0..row.dims_count]);
-            row.dims_first = first;
+            try dims.appendSlice(gpa, b.dims.items[row.dimensions_first..][0..row.dimensions_count]);
+            row.dimensions_first = first;
         }
-        if (row.parts_count != 0) {
+        if (row.path_components_count != 0) {
             const first: u32 = @intCast(parts.items.len);
-            try parts.appendSlice(gpa, b.parts.items[row.parts_first..][0..row.parts_count]);
-            row.parts_first = first;
+            try parts.appendSlice(gpa, b.parts.items[row.path_components_first..][0..row.path_components_count]);
+            row.path_components_first = first;
         }
         if (row.elements_count != 0) {
             const first: u32 = @intCast(list.items.len);

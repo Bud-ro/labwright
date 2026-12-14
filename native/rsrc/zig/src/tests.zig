@@ -195,7 +195,7 @@ test "every record form frames into one row and is written back byte for byte" {
     try testing.expectEqual(0, d.count(.fault));
     try testing.expectEqual(0, d.count(.deviation));
     const h = d.get(.heap)[0];
-    try testing.expectEqual(0, h.tail.len);
+    try testing.expectEqual(0, h.rest.len);
     const recs = d.get(.record);
     try testing.expectEqual(h.records_count, recs.len);
     try testing.expectEqual(recs.len, recs[0].end);
@@ -206,7 +206,7 @@ test "every record form frames into one row and is written back byte for byte" {
     for (shapes, 0..) |s, i| try testing.expectEqual(@backingInt(s), recs[i].shape);
     const form = struct {
         fn of(r: rows.Record) rows.Form {
-            return @bitCast(r.form);
+            return @bitCast(r.flags);
         }
     };
     try testing.expect(form.of(recs[6]).flag_set);
@@ -331,7 +331,7 @@ test "a c heap's stream frames into records whose objects and references hold no
     try testing.expectEqual(1, d.count(.fault));
     try testing.expectEqual(@backingInt(rules.FaultReason.older_form_not_derived), d.get(.fault)[0].reason);
     const h = d.get(.c_heap)[0];
-    try testing.expectEqual(0, h.tail.len);
+    try testing.expectEqual(0, h.rest.len);
     try testing.expectEqual(c_values, h.values_count);
     const recs = d.get(.record)[h.records_first..][0..h.records_count];
     const shapes = [_]rows.Shape{ .object, .number, .reference, .reference, .object };
@@ -339,11 +339,11 @@ test "a c heap's stream frames into records whose objects and references hold no
     for (shapes, recs) |s, r| try testing.expectEqual(@backingInt(s), r.shape);
     const bare: u8 = @bitCast(rows.Form{ .bare_oid = true });
     const empty: u8 = @bitCast(rows.Form{ .void_oid = true });
-    try testing.expectEqual(bare, recs[0].form);
+    try testing.expectEqual(bare, recs[0].flags);
     try testing.expectEqual(5, recs[0].extent);
-    try testing.expectEqual(bare, recs[2].form);
-    try testing.expectEqual(empty, recs[3].form);
-    try testing.expectEqual(empty, recs[4].form);
+    try testing.expectEqual(bare, recs[2].flags);
+    try testing.expectEqual(empty, recs[3].flags);
+    try testing.expectEqual(empty, recs[4].flags);
     try testing.expectEqual(5, recs[0].end);
     var e: *@import("edit.zig").Edit = undefined;
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(d, &e));
@@ -367,9 +367,9 @@ test "framing stops where no record form fits, leaving open scopes unclosed and 
     defer d.release();
     const recs = d.get(.record);
     try testing.expectEqual(1, recs.len);
-    try testing.expect(@as(rows.Form, @bitCast(recs[0].form)).unclosed);
+    try testing.expect(@as(rows.Form, @bitCast(recs[0].flags)).unclosed);
     try testing.expectEqual(1, recs[0].end);
-    try testing.expectEqual(11, d.get(.heap)[0].tail.len);
+    try testing.expectEqual(11, d.get(.heap)[0].rest.len);
     const f = d.get(.fault)[0];
     try testing.expectEqual(@backingInt(rules.FaultReason.heap_item_tag), f.reason);
     try testing.expectEqual(heap.length_word + 9, f.at);
@@ -577,7 +577,7 @@ fn sameRows(a: *const Doc, b: *const Doc) !void {
         try testing.expectEqual(x.end, y.end);
         try testing.expectEqual(x.id, y.id);
         try testing.expectEqual(x.shape, y.shape);
-        try testing.expectEqual(x.form, y.form);
+        try testing.expectEqual(x.flags, y.flags);
         try testing.expectEqual(x.extent, y.extent);
         switch (@as(rows.Shape, @fromBackingInt(x.shape))) {
             .list => for (a.get(.item)[x.value..][0..x.extent], b.get(.item)[y.value..][0..y.extent]) |p, q| {
@@ -614,7 +614,7 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
         const r = &recs[random.uintLessThan(usize, recs.len)];
         switch (random.uintLessThan(u8, 6)) {
             0 => r.id = random.uintAtMost(u16, heap.max_id),
-            1 => r.form = random.int(u8),
+            1 => r.flags = random.int(u8),
             2 => r.value = random.uintLessThan(u32, fuzz_value_span),
             3 => r.extent = random.uintLessThan(u32, fuzz_extent_span),
             4 => r.shape = random.uintAtMost(u8, @backingInt(rows.Shape.token)),
@@ -734,7 +734,7 @@ test "type, map, data space and link sections become typed rows and are written 
     try testing.expectEqual(4, dev.row);
     const entries = d.get(.type_map_entry);
     try testing.expectEqual(2, entries.len);
-    try testing.expectEqual(1, entries[0].type);
+    try testing.expectEqual(1, entries[0].type_index);
     try testing.expectEqual(0x2000, entries[0].flags);
     const slot = d.get(.data_slot)[0];
     try testing.expectEqualSlices(u8, &dfds, d.bytesOf(slot.value));
@@ -809,7 +809,7 @@ test "coverage gives each section's inflated body length and the bytes its rows 
     try testing.expectEqual(lens.len, n);
     for (coverage[0..n], lens, undecoded, 0..) |c, len, u, k| {
         try testing.expectEqual(k, c.section);
-        try testing.expectEqual(len, c.bytes);
+        try testing.expectEqual(len, c.inflated_len);
         try testing.expectEqual(u, c.undecoded);
     }
 }
@@ -863,7 +863,7 @@ test "objects, references and extents are derived on first request" {
     try testing.expectEqual(Table.file.id(), extents[0].table);
     try testing.expectEqual(image.len, extents[0].len);
     var records: u32 = 0;
-    for (extents[0..n]) |e| records += @intFromBool(e.table == Table.record.id() and e.field == rows.no_field);
+    for (extents[0..n]) |e| records += @intFromBool(e.table == Table.record.id() and e.field_index == rows.no_field);
     try testing.expectEqual(d.count(.record), records);
 }
 
@@ -879,18 +879,18 @@ test "the file header's fields and a declared row's written fields are marked as
     const header = [_]Want{ .{ .table = .file, .field = "format", .len = 2 }, .{ .table = .file, .field = "kind", .len = 4 }, .{ .table = .file, .field = "creator", .len = 4 } };
     for (header, 1..) |w, k| {
         try testing.expectEqual(w.table.id(), extents[k].table);
-        try testing.expectEqual(rows.fieldIndex(w.table, w.field), extents[k].field);
+        try testing.expectEqual(rows.fieldIndex(w.table, w.field), extents[k].field_index);
         try testing.expectEqual(w.len, extents[k].len);
     }
     const fields = [_]Want{ .{ .table = .version, .field = "version", .len = 4 }, .{ .table = .version, .field = "region", .len = 2 }, .{ .table = .version, .field = "version_text", .len = 3, .skip = 1 } };
     var at: usize = 0;
     while (extents[at].table != Table.version.id()) at += 1;
-    try testing.expectEqual(rows.no_field, extents[at].field);
+    try testing.expectEqual(rows.no_field, extents[at].field_index);
     try testing.expectEqual(vers.len, extents[at].len);
     var pos = extents[at].at;
     for (fields, at + 1..) |w, k| {
         pos += w.skip;
-        try testing.expectEqual(rows.fieldIndex(w.table, w.field), extents[k].field);
+        try testing.expectEqual(rows.fieldIndex(w.table, w.field), extents[k].field_index);
         try testing.expectEqual(pos, extents[k].at);
         try testing.expectEqual(w.len, extents[k].len);
         pos += w.len;
@@ -915,7 +915,7 @@ test "a class-instance refnum holds the qualified name of its class as texts, an
     try testing.expectEqual(1, ts[1].texts_count);
     try testing.expectEqualStrings("LabVIEW Object", d.bytesOf(texts[ts[1].texts_first].text));
     try testing.expectEqual(0, ts[1].rest.len);
-    try testing.expectEqual(1, ts[1].extra_count);
+    try testing.expectEqual(1, ts[1].extra_words_count);
 }
 
 test "a link's path is read into components, and the connector pane is the function CONP names" {
@@ -940,11 +940,11 @@ test "a link's path is read into components, and the connector pane is the funct
     var n: u32 = 0;
     const paths: [*]const rows.LinkPath = @ptrCast(@alignCast(abi.lw_rows(d, Table.link_path.id(), &n).?));
     try testing.expectEqual(1, n);
-    try testing.expectEqual(@backingInt(@import("paths.zig").Base.relative), paths[0].base);
-    try testing.expectEqual(2, paths[0].parts_count);
+    try testing.expectEqual(@backingInt(@import("paths.zig").Base.relative), paths[0].path_base);
+    try testing.expectEqual(2, paths[0].components_count);
     try testing.expectEqual(1, paths[0].in_vi_lib);
     const texts: [*]const rows.Text = @ptrCast(@alignCast(abi.lw_rows(d, Table.derived_text.id(), &n).?));
-    try testing.expectEqualStrings("x.lvlib", d.bytesOf(texts[paths[0].parts_first + 1].text));
+    try testing.expectEqualStrings("x.lvlib", d.bytesOf(texts[paths[0].components_first + 1].text));
     const summary: [*]const rows.Summary = @ptrCast(@alignCast(abi.lw_rows(d, Table.summary.id(), &n).?));
     try testing.expectEqual(2, summary[0].connector);
     const views: [*]const rows.TypeView = @ptrCast(@alignCast(abi.lw_rows(d, Table.type_view.id(), &n).?));

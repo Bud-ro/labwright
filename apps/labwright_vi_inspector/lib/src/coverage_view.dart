@@ -255,7 +255,7 @@ List<TagCoverage> tagCoverage(RsrcDocument doc) {
       tag: before.tag,
       sections: before.sections + 1,
       opaque: before.opaque + (table == LwTable.opaques ? 1 : 0),
-      bytes: before.bytes + coverage.bytes(c),
+      bytes: before.bytes + coverage.inflatedLen(c),
       undecoded: before.undecoded + coverage.undecoded(c),
     );
   }

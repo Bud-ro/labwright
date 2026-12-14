@@ -25,7 +25,7 @@ String? primitiveName(int primResId) =>
 
 LwNameBasis? primitiveBasis(int primResId) =>
     switch (LwCatalog.primitives.find(primResId)) {
-      final r? => LwCatalog.primitives.basis(r),
+      final r? => LwCatalog.primitives.nameBasis(r),
       null => null,
     };
 

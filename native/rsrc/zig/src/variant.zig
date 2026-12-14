@@ -89,7 +89,7 @@ const Frame = struct {
             value_row = types_first + index.value;
         }
         const pool: u32 = @intCast(b.type_pool.items.len);
-        try b.type_pool.append(gpa, .{ .section = f.section, .types_first = types_first, .types_count = count, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - count, .top_first = top_first, .top_count = top.value, .grammar = @backingInt(types.Grammar.variant) });
+        try b.type_pool.append(gpa, .{ .section = f.section, .types_first = types_first, .types_count = count, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - count, .top_types_first = top_first, .top_types_count = top.value, .grammar = @backingInt(types.Grammar.variant) });
         const data_at = at;
         if (value_row) |r| at = (try dataspace.ownValueEnd(b, f.data, f.base, f.version, types_first, count, r, at, f.steps)) orelse return null;
         const attributes = f.be32(at) orelse return null;
@@ -147,14 +147,14 @@ fn encodeBody(tb: Tables, row: u32, nested: bool, out: *Out) error{ OutOfMemory,
     if (x.pool_count != 1 or x.pool_first >= tb.pools.len) return error.Invalid;
     if (x.attributes_count != 0 and (x.attributes_first != row + 1 or @as(u64, x.attributes_first) + x.attributes_count > tb.variants.len)) return error.Invalid;
     const p = tb.pools[x.pool_first];
-    if (p.grammar != @backingInt(types.Grammar.variant) or p.top_count > max_top or @as(u64, p.top_first) + p.top_count > tb.t.words.len) return error.Invalid;
+    if (p.grammar != @backingInt(types.Grammar.variant) or p.top_types_count > max_top or @as(u64, p.top_types_first) + p.top_types_count > tb.t.words.len) return error.Invalid;
     if (@as(u64, p.types_first) + p.types_count > tb.t.types.len) return error.Invalid;
     try types.put32(out, x.version);
     const pool_at = out.at();
     try types.put32(out, p.types_count);
     try types.encodeRun(tb.t, out, p.types_first, p.types_count, .variant);
-    try maps.putPacked(out, p.top_count);
-    for (tb.t.words[p.top_first..][0..p.top_count], p.top_first..) |w, i| {
+    try maps.putPacked(out, p.top_types_count);
+    for (tb.t.words[p.top_types_first..][0..p.top_types_count], p.top_types_first..) |w, i| {
         const at = out.at();
         try maps.putPacked(out, w.value);
         try out.mark(.word, @intCast(i), at);

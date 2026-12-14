@@ -217,15 +217,15 @@ test "a wire has its ends in record order, its source by the sink rule and its r
     try testing.expectEqual(1, ws.len);
     try testing.expectEqual(0x0a, ws[0].type_code);
     try testing.expectEqual(0, ws[0].dimensions);
-    try testing.expectEqual(@backingInt(wires.Fidelity.closed), ws[0].fidelity);
+    try testing.expectEqual(@backingInt(wires.Fidelity.closed), ws[0].route_fidelity);
     try testing.expectEqual(2, ws[0].ends_count);
-    try testing.expectEqual(13, es[0].oid);
-    try testing.expectEqual(31, es[1].oid);
+    try testing.expectEqual(13, es[0].object_oid);
+    try testing.expectEqual(31, es[1].object_oid);
     try testing.expectEqual(1, es[0].terminal);
     try testing.expectEqual(ws[0].ends_first, ws[0].source);
     try testing.expectEqual(ws[0].type, es[0].type);
     try testing.expectEqual(ws[0].type, es[1].type);
-    try testing.expectEqual(wires.EndHas.anchor | wires.EndHas.meets, es[0].has);
+    try testing.expectEqual(wires.EndHas.anchor | wires.EndHas.meets, es[0].flags);
     try testing.expectEqual([4]i32{ 0, 0, 32, 32 }, es[0].anchor);
     try testing.expectEqual([4]i32{ 24, 2, 32, 10 }, es[0].meets);
     try testing.expectEqual([4]i32{ 100, 0, 132, 32 }, es[1].anchor);
@@ -333,7 +333,7 @@ test "a route walked back from its tail slides its head onto the terminal a sub-
     defer d.release();
     const ws = rowsOf(rows.Wire, d, .wire);
     const ss = rowsOf(rows.WireSegment, d, .wire_segment);
-    try testing.expectEqual(@backingInt(wires.Fidelity.walked), ws[0].fidelity);
+    try testing.expectEqual(@backingInt(wires.Fidelity.walked), ws[0].route_fidelity);
     try testing.expectEqual(3, ws[0].segments_count);
     try testing.expectEqual([2]i32{ 28, 12 }, ss[ws[0].segments_first].from);
     try testing.expectEqual([2]i32{ 38, 12 }, ss[ws[0].segments_first].to);
@@ -376,7 +376,7 @@ test "a route from a constant closes on a primitive's terminal whose closing coo
     const d = try image(h.b.items, null);
     defer d.release();
     const ws = rowsOf(rows.Wire, d, .wire);
-    try testing.expectEqual(@backingInt(wires.Fidelity.closed), ws[0].fidelity);
+    try testing.expectEqual(@backingInt(wires.Fidelity.closed), ws[0].route_fidelity);
     try testing.expectEqual(1, ws[0].segments_count);
     const ss = rowsOf(rows.WireSegment, d, .wire_segment);
     try testing.expectEqual([2]i32{ 16, 10 }, ss[ws[0].segments_first].from);
@@ -553,11 +553,11 @@ test "a control has its display, range and indicator bit, and the diagram node t
     try testing.expectEqual(1, cs.len);
     try testing.expectEqual(101, objects[cs[0].display].oid);
     try testing.expect(cs[0].indicator);
-    try testing.expectEqual(3, cs[0].range);
+    try testing.expectEqual(3, cs[0].flags);
     try testing.expectEqual(-2.5, cs[0].minimum);
     try testing.expectEqual(10, cs[0].maximum);
     try testing.expectEqual(none, cs[0].pane_index);
-    try testing.expectEqual(0, cs[0].diagram_terminal);
+    try testing.expectEqual(0, cs[0].terminal_node);
     try testing.expectEqual(@backingInt(nodes.Kind.panel_terminal), ns[0].kind);
     try testing.expectEqual(0, ns[0].what);
 }
@@ -894,7 +894,7 @@ test "a terminal names the member its part carries, and a cluster wire carries t
     try testing.expectEqual(part_flags, ts[t].part_flags);
     try testing.expectEqualStrings("x", d.bytesOf(ts[t].name));
     try testing.expectEqual(1, ws.len);
-    try testing.expectEqual(3, ws[0].depth);
+    try testing.expectEqual(3, ws[0].type_depth);
     try testing.expectEqual(0, ws[0].dimensions);
     try testing.expectEqual(ws[0].ends_first + 1, ws[0].source);
     try testing.expectEqual(0x50, types[ws[0].type].code);
@@ -959,8 +959,8 @@ test "short-text labels, string ranges and a foreign call's library path are rea
     for (ns) |n| {
         if (n.kind != @backingInt(nodes.Kind.foreign_call)) continue;
         try testing.expectEqual(@backingInt(@import("paths.zig").Base.absolute), n.path_base);
-        try testing.expectEqual(2, n.path_parts_count);
-        try testing.expectEqualStrings("x.d", d.bytesOf(texts[n.path_parts_first + 1].text));
+        try testing.expectEqual(2, n.path_components_count);
+        try testing.expectEqualStrings("x.d", d.bytesOf(texts[n.path_components_first + 1].text));
     }
 }
 
@@ -1010,7 +1010,7 @@ test "a cluster wire whose ends carry different clusters says its ends disagree 
     const ws = rowsOf(rows.Wire, d, .wire);
     const types = rowsOf(rows.Type, d, .type);
     const es = rowsOf(rows.WireEnd, d, .wire_end);
-    try testing.expect(ws[0].known & wires.Known.ends_disagree != 0);
+    try testing.expect(ws[0].flags & wires.Known.ends_disagree != 0);
     try testing.expectEqualStrings("pt", d.bytesOf(types[ws[0].type].label));
     try testing.expectEqualStrings("pt", d.bytesOf(types[es[0].type].label));
     try testing.expectEqualStrings("qt", d.bytesOf(types[es[1].type].label));
@@ -1318,11 +1318,11 @@ test "a wire end says how its drawn end was placed and which way the wire arrive
     const d = try image(h.b.items, null);
     defer d.release();
     const es = rowsOf(rows.WireEnd, d, .wire_end);
-    try testing.expectEqual(@backingInt(wires.Placement.center), es[0].placed);
+    try testing.expectEqual(@backingInt(wires.Placement.center), es[0].placement);
     try testing.expectEqual([2]i32{ -1, 0 }, es[0].heading);
-    try testing.expectEqual(@backingInt(wires.Placement.route), es[1].placed);
+    try testing.expectEqual(@backingInt(wires.Placement.route), es[1].placement);
     try testing.expectEqual([2]i32{ 1, 0 }, es[1].heading);
-    for (es) |e| try testing.expect(e.has & wires.EndHas.behind == 0);
+    for (es) |e| try testing.expect(e.flags & wires.EndHas.behind == 0);
     const w = rowsOf(rows.Wire, d, .wire)[0];
     try testing.expectEqual(w.segments_first, es[0].segment);
     try testing.expectEqual(0, es[0].segment_point);

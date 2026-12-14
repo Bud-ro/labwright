@@ -29,9 +29,9 @@ class LvLink {
     final paths = doc.linkPaths;
     for (var p = 0; p < paths.length; p++) {
       if (paths.link(p) != row) continue;
-      final base = paths.base(p);
+      final base = paths.pathBase(p);
       if (base == LwPathBase.other || base == LwPathBase.none) return null;
-      return LvPath(base, paths.parts(p), inViLib: paths.inViLib(p));
+      return LvPath(base, paths.components(p), inViLib: paths.inViLib(p));
     }
     return null;
   }();
@@ -117,7 +117,7 @@ class LvViUnit {
     final controls = doc.controls;
     for (var c = 0; c < controls.length; c++) {
       if (controls.paneIndex(c) != paneIndex) continue;
-      final node = controls.diagramTerminal(c);
+      final node = controls.terminalNode(c);
       return node == lwNone ? null : doc.objects.oid(doc.nodes.object(node));
     }
     return null;
