@@ -28,7 +28,7 @@
 #define CODED_TYPES(X, x)                                                                                  \
   X(x, lw_rule) X(x, lw_wrapper) X(x, lw_record_shape) X(x, lw_record_flags) X(x, lw_item_kind)              \
   X(x, lw_type_grammar) X(x, lw_type_shape) X(x, lw_type_map_form) X(x, lw_type_map_flags)                  \
-  X(x, lw_heap_types_form) X(x, lw_link_part_kind) X(x, lw_link_slot) X(x, lw_text_form)                    \
+  X(x, lw_heap_type_list_form) X(x, lw_link_part_kind) X(x, lw_link_slot) X(x, lw_text_form)                    \
   X(x, lw_number_form) X(x, lw_number_scope) X(x, lw_digest_form) X(x, lw_vi_status_flags) X(x, lw_vi_option_flags) X(x, lw_vi_window_flags)     \
   X(x, lw_vi_hidden_button_flags) X(x, lw_vi_panel_flags) X(x, lw_vi_state_flags) X(x, lw_vi_priority) X(x, lw_vi_kind)             \
   X(x, lw_vi_execution_system) X(x, lw_vi_control_style) X(x, lw_save_tail_form) X(x, lw_type_ref_form) X(x, lw_image_form)        \
@@ -144,7 +144,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_opaque, bytes, LW_FIELD_TYPE_UNDECODED, 0, LW_NO_TABLE)
 
 #define deviation_FIELDS(F, A, R, E, P, X)                                                             \
-  E(lw_deviation, rule, LW_FIELD_TYPE_CODE, 0, LW_T_RULE)                   \
+  E(lw_deviation, rule, LW_FIELD_TYPE_CODE, 0, LW_T_RULE_INFO)                   \
   F(lw_deviation, table, LW_FIELD_TYPE_TABLE, 0, LW_NO_TABLE) \
   X(lw_deviation, row, LW_FIELD_TYPE_ROW, 0, LW_NO_TABLE, NULL, 0, "table", NO_CASES)                                    \
   F(lw_deviation, bytes, LW_FIELD_TYPE_SPAN, 0, LW_NO_TABLE)
@@ -202,14 +202,14 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_type_map_entry, type_index, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
   E(lw_type_map_entry, flags, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE)
 
-#define heap_types_FIELDS(F, A, R, E, P, X)                                                            \
-  P(lw_heap_types, section, 0)                     \
-  E(lw_heap_types, form, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE)                       \
-  F(lw_heap_types, a, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE)                                     \
-  F(lw_heap_types, b, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE)                                     \
-  P(lw_heap_types, pool, NULLABLE)    \
-  R(lw_heap_types, words, 0)                                              \
-  F(lw_heap_types, rest, LW_FIELD_TYPE_UNDECODED, 0, LW_NO_TABLE)
+#define heap_type_list_FIELDS(F, A, R, E, P, X)                                                            \
+  P(lw_heap_type_list, section, 0)                     \
+  E(lw_heap_type_list, form, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE)                       \
+  F(lw_heap_type_list, a, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE)                                     \
+  F(lw_heap_type_list, b, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE)                                     \
+  P(lw_heap_type_list, pool, NULLABLE)    \
+  R(lw_heap_type_list, words, 0)                                              \
+  F(lw_heap_type_list, rest, LW_FIELD_TYPE_UNDECODED, 0, LW_NO_TABLE)
 
 #define data_space_FIELDS(F, A, R, E, P, X)                                                            \
   P(lw_data_space, section, 0)                     \
@@ -971,7 +971,7 @@ TABLE(type_pool, lw_type_pool, 28)
 TABLE(type, lw_type, 56)
 TABLE(type_map, lw_type_map, 24)
 TABLE(type_map_entry, lw_type_map_entry, 8)
-TABLE(heap_types, lw_heap_types, 36)
+TABLE(heap_type_list, lw_heap_type_list, 36)
 TABLE(data_space, lw_data_space, 20)
 TABLE(data_slot, lw_data_slot, 20)
 TABLE(link_list, lw_link_list, 44)
@@ -1067,7 +1067,7 @@ __attribute__((visibility("hidden"))) const uint32_t lw_schema_enum_value_count 
 
 #define PLACED(t) (1ull << (t))
 #define PLACED_FIELDS                                                                                          \
-  (PLACED(LW_T_FILE) | PLACED(LW_T_SECTION) | PLACED(LW_T_OPAQUE) | PLACED(LW_T_HEAP) | PLACED(LW_T_HEAP_TYPES) | PLACED(LW_T_DATA_SPACE) |      \
+  (PLACED(LW_T_FILE) | PLACED(LW_T_SECTION) | PLACED(LW_T_OPAQUE) | PLACED(LW_T_HEAP) | PLACED(LW_T_HEAP_TYPE_LIST) | PLACED(LW_T_DATA_SPACE) |      \
    PLACED(LW_T_LINK_LIST) | PLACED(LW_T_PICTURE) | PLACED(LW_T_TAG_STORE) | PLACED(LW_T_TAG_ENTRY) | PLACED(LW_T_C_HEAP) | \
    PLACED(LW_T_RECORD) | PLACED(LW_T_TYPE) | PLACED(LW_T_DATA_SLOT) | PLACED(LW_T_LINK_PART) | \
    PLACED(LW_T_TEXT_BLOCK) | PLACED(LW_T_NUMBER_BLOCK) | PLACED(LW_T_NUMBER_RECORD) | PLACED(LW_T_DIGEST) |         \
@@ -1095,7 +1095,7 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_TYPE, "type", type, lw_type, LW_LAYER_STORED)
     INFO(LW_T_TYPE_MAP, "type_map", type_map, lw_type_map, LW_LAYER_STORED)
     INFO(LW_T_TYPE_MAP_ENTRY, "type_map_entry", type_map_entry, lw_type_map_entry, LW_LAYER_STORED)
-    INFO(LW_T_HEAP_TYPES, "heap_types", heap_types, lw_heap_types, LW_LAYER_STORED)
+    INFO(LW_T_HEAP_TYPE_LIST, "heap_type_list", heap_type_list, lw_heap_type_list, LW_LAYER_STORED)
     INFO(LW_T_DATA_SPACE, "data_space", data_space, lw_data_space, LW_LAYER_STORED)
     INFO(LW_T_DATA_SLOT, "data_slot", data_slot, lw_data_slot, LW_LAYER_STORED)
     INFO(LW_T_LINK_LIST, "link_list", link_list, lw_link_list, LW_LAYER_STORED)
@@ -1166,8 +1166,8 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_MEASURE_FLAVOR, "measure_flavor", named_code, lw_named_code, LW_LAYER_CATALOG)
     INFO(LW_T_PRIMITIVE, "primitive", primitive, lw_primitive, LW_LAYER_CATALOG)
     INFO(LW_T_PRIMITIVE_TERMINAL, "primitive_terminal", primitive_terminal, lw_primitive_terminal, LW_LAYER_CATALOG)
-    INFO(LW_T_RULE, "rule", rule_info, lw_rule_info, LW_LAYER_CATALOG)
-    INFO(LW_T_ENUM, "enum", enum_value, lw_enum_value, LW_LAYER_CATALOG)
+    INFO(LW_T_RULE_INFO, "rule_info", rule_info, lw_rule_info, LW_LAYER_CATALOG)
+    INFO(LW_T_ENUM_VALUE, "enum_value", enum_value, lw_enum_value, LW_LAYER_CATALOG)
 };
 
 LW_API const lw_table_info *lw_describe(lw_table table) {

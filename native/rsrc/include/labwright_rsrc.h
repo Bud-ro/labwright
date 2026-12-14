@@ -64,7 +64,7 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  *
  * The comments of this header are the documentation of the library: lw_describe and the catalog
- * table LW_T_ENUM give them, generated from this header, and so do the bindings. They follow these
+ * table LW_T_ENUM_VALUE give them, generated from this header, and so do the bindings. They follow these
  * rules, which the generator relies on.
  *
  *   A struct's or an enumeration's comment ends on the line before its typedef. The comment of a
@@ -233,7 +233,7 @@ LW_API lw_status lw_emit(const lw_doc *doc, lw_emit_form form, uint8_t *out, siz
 
 /* ---- Editing --------------------------------------------------------------------------- */
 
-/* The rules of the format that deviations and refusals name: keys of LW_T_RULE, whose rows say what
+/* The rules of the format that deviations and refusals name: keys of LW_T_RULE_INFO, whose rows say what
  * each one is. */
 typedef enum lw_rule : uint16_t {
   LW_RULE_HEADER_COPY,    /* the info area begins with a copy of the 32-byte file header; bytes: the copy the file
@@ -369,7 +369,7 @@ typedef struct lw_field {
   lw_table refers;  /* a table, for LW_FIELD_TYPE_ROW, LW_FIELD_TYPE_ROWS, LW_FIELD_TYPE_CODE, LW_FIELD_TYPE_FOURCC and LW_FIELD_TYPE_TEXT as their types say;
                        otherwise LW_NO_TABLE */
   const char *values; /* the name of the enumeration whose values an integer field holds, as rows of
-                         LW_T_ENUM give them; null when it holds none */
+                         LW_T_ENUM_VALUE give them; null when it holds none */
   lw_field_flags flags;
   uint16_t case_count;
   const char *selector; /* the name of the field of the same row this one's meaning depends on, or null. The
@@ -392,7 +392,7 @@ typedef struct lw_table_info {
                             places only whole rows: see lw_extent */
 } lw_table_info;
 
-/* Every table, with every field of its row. Together with the catalog table LW_T_ENUM, a binding
+/* Every table, with every field of its row. Together with the catalog table LW_T_ENUM_VALUE, a binding
  * for another language can be generated from the library alone, or built at run time. Null when
  * `table` is not a table of this library. */
 LW_API const lw_table_info *lw_describe(lw_table table);
@@ -435,7 +435,7 @@ typedef enum lw_table : uint16_t {
   LW_T_TYPE,          /* lw_type */
   LW_T_TYPE_MAP,      /* lw_type_map */
   LW_T_TYPE_MAP_ENTRY, /* lw_type_map_entry */
-  LW_T_HEAP_TYPES,    /* lw_heap_types */
+  LW_T_HEAP_TYPE_LIST,    /* lw_heap_type_list */
   LW_T_DATA_SPACE,    /* lw_data_space */
   LW_T_DATA_SLOT,     /* lw_data_slot */
 
@@ -514,8 +514,8 @@ typedef enum lw_table : uint16_t {
   LW_T_MEASURE_FLAVOR, /* lw_named_code: what the library knows of each flavor of measurement type */
   LW_T_PRIMITIVE,     /* lw_primitive */
   LW_T_PRIMITIVE_TERMINAL, /* lw_primitive_terminal */
-  LW_T_RULE,          /* lw_rule_info */
-  LW_T_ENUM,          /* lw_enum_value */
+  LW_T_RULE_INFO,          /* lw_rule_info */
+  LW_T_ENUM_VALUE,          /* lw_enum_value */
 
   LW_T_COUNT_
 } lw_table;
@@ -618,10 +618,12 @@ typedef struct lw_deviation {
   lw_span bytes;          /* what the file holds in place of what the rule implies */
 } lw_deviation;
 
+/* The row of LW_T_WORD and of LW_T_DERIVED_WORD, which share it. */
 typedef struct lw_word {
   uint32_t value;         /* a number of a list a row owns */
 } lw_word;
 
+/* The row of LW_T_TEXT and of LW_T_DERIVED_TEXT, which share it. */
 typedef struct lw_text {
   lw_span text;           /* text: one text of a list a row owns */
 } lw_text;
@@ -844,25 +846,25 @@ typedef struct lw_type_map_entry {
   lw_type_map_flags flags;
 } lw_type_map_entry;
 
-typedef enum lw_heap_types_form : uint32_t {
-  LW_HEAP_TYPES_FORM_COMPACT,  /* a: how many types the heaps use. b: top-level position of the first, counted from 1 */
-  LW_HEAP_TYPES_FORM_WORD,     /* a: one word whose role is not known */
-  LW_HEAP_TYPES_FORM_INLINE,   /* pool: this section's own pool. words: one type index per heap type; an object's
+typedef enum lw_heap_type_list_form : uint32_t {
+  LW_HEAP_TYPE_LIST_FORM_COMPACT,  /* a: how many types the heaps use. b: top-level position of the first, counted from 1 */
+  LW_HEAP_TYPE_LIST_FORM_WORD,     /* a: one word whose role is not known */
+  LW_HEAP_TYPE_LIST_FORM_INLINE,   /* pool: this section's own pool. words: one type index per heap type; an object's
                              typeDescIndex (attribute 0x13a) is a position in words, counted from 1 */
-  LW_HEAP_TYPES_FORM_OTHER     /* rest: the whole body */
-} lw_heap_types_form;
+  LW_HEAP_TYPE_LIST_FORM_OTHER     /* rest: the whole body */
+} lw_heap_type_list_form;
 
 /* Where the types that heap objects name begin. */
-typedef struct lw_heap_types {
+typedef struct lw_heap_type_list {
   lw_section_row section;
-  lw_heap_types_form form;
+  lw_heap_type_list_form form;
   uint32_t a;             /* by form */
   uint32_t b;             /* by form */
   lw_type_pool_row pool;  /* the section's own pool, or LW_NONE */
   lw_word_row words_first; /* by form */
   uint32_t words_count;
   lw_span rest;           /* undecoded: the part of the body the library does not read */
-} lw_heap_types;
+} lw_heap_type_list;
 
 /* The default values of a data space. */
 typedef struct lw_data_space {
@@ -1836,7 +1838,7 @@ typedef enum lw_fault_reason : uint32_t {
   LW_FAULT_REASON_TYPES_UNDECODED,
   LW_FAULT_REASON_REENCODE_DIFFERS,         /* lw_fault.at is the first byte where the re-encoded rows differ from the body */
   LW_FAULT_REASON_TYPE_MAP_UNDECODED,
-  LW_FAULT_REASON_HEAP_TYPES_UNDECODED,
+  LW_FAULT_REASON_HEAP_TYPE_LIST_UNDECODED,
   LW_FAULT_REASON_LINK_UNDECODED,
   LW_FAULT_REASON_LINK_STOPPED,             /* the walk of the links stopped at lw_fault.at */
   LW_FAULT_REASON_DATA_SPACE_NO_CONTEXT,
@@ -2789,7 +2791,8 @@ typedef struct lw_type_code {
   lw_span name;
 } lw_type_code;
 
-/* A number the format uses as a code, and its name. */
+/* A number the format uses as a code, and its name: the row of LW_T_REFNUM_KIND and of
+ * LW_T_MEASURE_FLAVOR, which share it. */
 typedef struct lw_named_code {
   uint32_t code;          /* the code */
   lw_span name;

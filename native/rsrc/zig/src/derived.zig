@@ -610,12 +610,12 @@ pub const Join = struct {
 
 pub fn typeJoin(doc: *const Doc) Join {
     const j: Join = .{};
-    var dthp: ?rows.HeapTypes = null;
+    var dthp: ?rows.HeapTypeList = null;
     var pool: ?rows.TypePool = null;
     for (doc.get(.section)) |s| {
         if (s.tag == tags.dthp and dthp == null) {
-            if (s.body_table != Table.heap_types.id()) return j;
-            dthp = doc.get(.heap_types)[s.body];
+            if (s.body_table != Table.heap_type_list.id()) return j;
+            dthp = doc.get(.heap_type_list)[s.body];
         }
         if (s.tag == tags.vctp and pool == null) {
             if (s.body_table != Table.type_pool.id()) return j;

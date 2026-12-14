@@ -14,8 +14,8 @@ fn codeIs(code: ?u8, want: Code) bool {
 const error_cluster_members = 3;
 
 fn heapTypesDecoded(ctx: *Ctx) void {
-    for (ctx.rows(.heap_types), 0..) |h, i| {
-        if (h.form == .other) ctx.fail(.heap_types, i, "{d} bytes in no known form", .{h.rest.len});
+    for (ctx.rows(.heap_type_list), 0..) |h, i| {
+        if (h.form == .other) ctx.fail(.heap_type_list, i, "{d} bytes in no known form", .{h.rest.len});
     }
 }
 
@@ -28,9 +28,9 @@ fn filePool(pools: law.Rows(.type_pool)) ?law.types.TypePool {
 
 fn heapTypesAtTail(ctx: *Ctx) void {
     const pool = filePool(ctx.rows(.type_pool)) orelse return;
-    for (ctx.rows(.heap_types), 0..) |h, i| {
+    for (ctx.rows(.heap_type_list), 0..) |h, i| {
         if (h.form != .compact or pool.top_types.count == 0) continue;
-        if (@as(u64, h.b) + h.a - 1 != pool.top_types.count) ctx.fail(.heap_types, i, "the run of {d} from position {d} ends short of the {d} top-level types", .{ h.a, h.b, pool.top_types.count });
+        if (@as(u64, h.b) + h.a - 1 != pool.top_types.count) ctx.fail(.heap_type_list, i, "the run of {d} from position {d} ends short of the {d} top-level types", .{ h.a, h.b, pool.top_types.count });
     }
 }
 
@@ -323,8 +323,8 @@ fn typeViewsNameTheirPool(ctx: *Ctx) void {
 
 pub const laws = [_]law.Law{
     .{ .name = "type_views_name_their_pool", .statement = "the pool a type view names holds its type", .needs = &.{ .type_view, .type_pool }, .check = typeViewsNameTheirPool },
-    .{ .name = "heap_types_decoded", .statement = "every DTHP section is in a known form", .expect = .{ .documents = 1, .violations = 1, .reason = "the DTHP of a LabVIEW 7.0 save is in a form not yet decoded" }, .needs = &.{.heap_types}, .check = heapTypesDecoded },
-    .{ .name = "heap_types_at_tail", .statement = "the compact run of heap types ends at the last top-level type of the file's pool", .expect = .{ .documents = 13, .violations = 13, .reason = "12 GoCommando VIs and VI-File-Explorer.vi keep the heap type run away from the end of the top-level list; why is not yet decoded" }, .needs = &.{ .heap_types, .type_pool }, .check = heapTypesAtTail },
+    .{ .name = "heap_types_decoded", .statement = "every DTHP section is in a known form", .expect = .{ .documents = 1, .violations = 1, .reason = "the DTHP of a LabVIEW 7.0 save is in a form not yet decoded" }, .needs = &.{.heap_type_list}, .check = heapTypesDecoded },
+    .{ .name = "heap_types_at_tail", .statement = "the compact run of heap types ends at the last top-level type of the file's pool", .expect = .{ .documents = 13, .violations = 13, .reason = "12 GoCommando VIs and VI-File-Explorer.vi keep the heap type run away from the end of the top-level list; why is not yet decoded" }, .needs = &.{ .heap_type_list, .type_pool }, .check = heapTypesAtTail },
     .{ .name = "type_indices_in_pool", .statement = "every type index a pool's types and top-level list hold names a type of that pool", .needs = &.{ .type_pool, .type, .word }, .check = typeIndicesInPool },
     .{ .name = "typedef_bases_nested", .statement = "the base of every typedef is a nested row of its own pool", .needs = &.{ .type_pool, .type }, .check = typedefBasesNested },
     .{ .name = "enum_types_have_items", .statement = "every enum type has items", .needs = &.{.type}, .check = enumTypesHaveItems },

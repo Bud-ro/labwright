@@ -246,7 +246,7 @@ List<TagCoverage> tagCoverage(LwDocument doc) {
   for (var c = 0; c < coverage.length; c++) {
     final s = coverage.section(c);
     final table = sections.bodyTable(s);
-    if (table == LwTable.files) continue;
+    if (table == LwTable.file) continue;
     final tag = sections.tag(s);
     final before =
         byTag[tag] ??

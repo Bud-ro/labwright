@@ -9,7 +9,7 @@ const enums_file = @import("enums.zig");
 const lazy = @import("lazy.zig");
 
 /// Every row type, enumeration, flag set and row reference of the tables, generated from
-/// `lw_describe` and `LW_T_ENUM` into `src/generated/lw_types.zig` by `zig build gen`, which
+/// `lw_describe` and `LW_T_ENUM_VALUE` into `src/generated/lw_types.zig` by `zig build gen`, which
 /// `zig build test` checks is current. A row is an `extern struct` laid out as the header's; its
 /// fields are named as `lw_describe` names them: `lw_object.bounds[4]` is `left`, `top`, `right`
 /// and `bottom`, and `lw_wire.ends_first` with `ends_count` is `ends`, a `Run`. A field that holds

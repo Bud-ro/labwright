@@ -79,7 +79,7 @@ fn paneOutputsAreIndicators(ctx: *Ctx) void {
 }
 
 fn pre86InlineTypes(ctx: *Ctx) bool {
-    for (ctx.rows(.heap_types)) |h| if (h.form == .@"inline") return true;
+    for (ctx.rows(.heap_type_list)) |h| if (h.form == .@"inline") return true;
     return false;
 }
 
@@ -259,8 +259,8 @@ pub const laws = [_]law.Law{
     .{ .name = "hidden_labels_undrawn", .statement = "no draw row draws a label flagged hidden, and only text labels are", .needs = &.{ .draw, .object, .label }, .check = hiddenLabelsUndrawn },
     .{ .name = "pane_slots_bound", .statement = "every connector pane slot, a member of the connector's view, of a non-void type has a control", .expect = .{ .documents = 65, .violations = 364, .reason = "connector pane slots of a non-void type in documents with an FPHc panel and no control row" }, .needs = &.{ .control, .summary, .type, .type_view, .type_member }, .check = paneSlotsBound },
     .{ .name = "pane_outputs_are_indicators", .statement = "a connector pane slot with a control is an output (LW_PARAMETER_FLAG_OUTPUT) exactly when its control is an indicator", .needs = &.{ .control, .summary, .type, .type_view, .type_member }, .check = paneOutputsAreIndicators },
-    .{ .name = "pane_slot_types_agree", .statement = "a pane slot and its control have the same type", .expect = .{ .documents = 25, .violations = 31, .reason = "a pane slot and its control name different type rows of the same label; whether the rows describe one type is not yet decided" }, .needs = &.{ .control, .summary, .type, .type_view, .type_member, .heap_types }, .check = paneSlotTypesAgree },
-    .{ .name = "pre86_pane_slot_types_alike", .statement = "in a document whose heap types are in the inline form of LabVIEW 8.0 and 8.5, a pane slot's type and its control's type have the same code and label", .needs = &.{ .control, .summary, .type, .type_view, .type_member, .heap_types }, .check = pre86PaneSlotTypesAlike },
-    .{ .name = "pre86_labels_name_types", .statement = "in a document whose heap types are in the inline form of LabVIEW 8.0 and 8.5, a control whose label has text and whose type has a label has the same text in both", .needs = &.{ .control, .type, .label, .object, .heap_types }, .check = pre86LabelsNameTypes },
+    .{ .name = "pane_slot_types_agree", .statement = "a pane slot and its control have the same type", .expect = .{ .documents = 25, .violations = 31, .reason = "a pane slot and its control name different type rows of the same label; whether the rows describe one type is not yet decided" }, .needs = &.{ .control, .summary, .type, .type_view, .type_member, .heap_type_list }, .check = paneSlotTypesAgree },
+    .{ .name = "pre86_pane_slot_types_alike", .statement = "in a document whose heap types are in the inline form of LabVIEW 8.0 and 8.5, a pane slot's type and its control's type have the same code and label", .needs = &.{ .control, .summary, .type, .type_view, .type_member, .heap_type_list }, .check = pre86PaneSlotTypesAlike },
+    .{ .name = "pre86_labels_name_types", .statement = "in a document whose heap types are in the inline form of LabVIEW 8.0 and 8.5, a control whose label has text and whose type has a label has the same text in both", .needs = &.{ .control, .type, .label, .object, .heap_type_list }, .check = pre86LabelsNameTypes },
     .{ .name = "pane_slot_labels_agree", .statement = "a pane slot's type and its control's type have the same label", .needs = &.{ .control, .summary, .type, .type_view, .type_member }, .check = paneSlotLabelsAgree },
 };

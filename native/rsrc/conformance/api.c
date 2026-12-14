@@ -654,13 +654,13 @@ static void misread_edits(void) {
 
 static void catalog(void) {
   uint32_t n = 0;
-  const lw_rule_info *rules = lw_rows(NULL, LW_T_RULE, &n);
+  const lw_rule_info *rules = lw_rows(NULL, LW_T_RULE_INFO, &n);
   size_t pool_len = 0;
   const uint8_t *pool = lw_pool(NULL, &pool_len);
   EXPECT(n == LW_RULE_C_HEAP_VALUES + 1 && pool && rules[LW_RULE_HEAP_LENGTH].name.len == strlen("heap_length") &&
          (uint64_t)rules[LW_RULE_HEAP_LENGTH].name.at + rules[LW_RULE_HEAP_LENGTH].name.len <= pool_len &&
          memcmp(pool + rules[LW_RULE_HEAP_LENGTH].name.at, "heap_length", strlen("heap_length")) == 0);
-  EXPECT(lw_find(NULL, LW_T_RULE, LW_RULE_SECTION_GAP) == LW_RULE_SECTION_GAP);
+  EXPECT(lw_find(NULL, LW_T_RULE_INFO, LW_RULE_SECTION_GAP) == LW_RULE_SECTION_GAP);
   for (lw_table t = LW_T_TAG; t < LW_T_COUNT_; t++) {
     uint32_t rows = 0;
     EXPECT(lw_rows(NULL, t, &rows) != NULL && rows > 0);
@@ -673,7 +673,7 @@ static void catalog(void) {
   EXPECT(n > 1 && lw_find(NULL, LW_T_CLASS, (uint64_t)classes[1].heap << 16 | classes[1].code) == 1);
   const lw_attribute *attributes = lw_rows(NULL, LW_T_ATTRIBUTE, &n);
   EXPECT(n > 1 && lw_find(NULL, LW_T_ATTRIBUTE, (uint64_t)attributes[1].id_space << 16 | attributes[1].id) == 1);
-  const lw_enum_value *values = lw_rows(NULL, LW_T_ENUM, &n);
+  const lw_enum_value *values = lw_rows(NULL, LW_T_ENUM_VALUE, &n);
   EXPECT(n > 0 && (uint64_t)values[n - 1].doc.at + values[n - 1].doc.len <= pool_len);
   int sentinels = 0;
   for (uint32_t i = 0; i < n; i++)

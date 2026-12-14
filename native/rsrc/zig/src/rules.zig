@@ -96,7 +96,7 @@ pub const FaultReason = enum(u32) {
     types_undecoded,
     reencode_differs,
     type_map_undecoded,
-    heap_types_undecoded,
+    heap_type_list_undecoded,
     link_undecoded,
     link_stopped,
     data_space_no_context,

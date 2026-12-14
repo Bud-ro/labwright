@@ -66,7 +66,7 @@ pub fn build(b: *std.Build) void {
     gen_after_docs.step.dependOn(&docs_update.step);
     const update = b.addUpdateSourceFiles();
     update.addCopyFileToSource(b.addRunArtifact(gen_after_docs).captureStdOut(.{ .basename = "lw_types.zig" }), generated);
-    b.step("gen", "Regenerate " ++ docs ++ " from the header's comments, then " ++ generated ++ " from lw_describe and LW_T_ENUM").dependOn(&update.step);
+    b.step("gen", "Regenerate " ++ docs ++ " from the header's comments, then " ++ generated ++ " from lw_describe and LW_T_ENUM_VALUE").dependOn(&update.step);
 }
 
 const header_path = "../include/labwright_rsrc.h";

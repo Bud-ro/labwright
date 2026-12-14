@@ -125,7 +125,7 @@ class LvViUnit {
 
   LvType? paneType(int paneIndex) {
     if (paneIndex < 0 || paneIndex >= paneSlotCount(doc)) return null;
-    final type = doc.typeMembers.type(doc.typeViews.membersFirst(doc.summaries.connector(0)) + paneIndex);
+    final type = doc.typeMembers.type(doc.typeViews.membersFirst(doc.summary.connector(0)) + paneIndex);
     return type == lwNone || doc.types.code(type) == LwTypeCode.voidType.value ? null : LvType.at(doc, type);
   }
 
@@ -137,7 +137,7 @@ class LvViUnit {
 
 /// The number of slots on [doc]'s connector pane: the parameters of its connector when that is a function.
 int paneSlotCount(LwDocument doc) {
-  final connector = doc.summaries.connector(0);
+  final connector = doc.summary.connector(0);
   if (connector == lwNone || doc.types.shape(connector) != LwTypeShape.function) return 0;
   return doc.typeViews.membersCount(connector);
 }

@@ -438,7 +438,7 @@ void _pathsOf(LwDocument doc, List<(LwPathBase, List<String>)> out) {
   }
   final sections = doc.sections;
   for (var s = 0; s < sections.length; s++) {
-    if (sections.bodyTable(s) != LwTable.files) continue;
+    if (sections.bodyTable(s) != LwTable.file) continue;
     final inner = doc.open(s);
     _pathsOf(inner, out);
     inner.dispose();

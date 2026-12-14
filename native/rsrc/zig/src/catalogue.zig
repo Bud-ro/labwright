@@ -50,7 +50,7 @@ pub const tag_entries = [_]pool.Entry(rows.Tag){
     tag("DNm#", .@"opaque", "Listed by the LabVIEW wiki"),
     tag("DSIM", .image, "Data-space image"),
     tag("DSTM", .@"opaque", "Predecessor of tm80 whose type descriptors are stored inline"),
-    tag("DTHP", .heap_types, "Locates the heap type-descriptor index range within the vctp top-level list"),
+    tag("DTHP", .heap_type_list, "Locates the heap type-descriptor index range within the vctp top-level list"),
     tag("ERRH", .@"opaque", "Listed by the LabVIEW wiki"),
     tag("FDFL", .@"opaque", "Listed by the LabVIEW wiki"),
     tag("FLAG", .number_block, "LabVIEW 4.0 and older"),

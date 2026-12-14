@@ -716,8 +716,8 @@ bool isSnippetBytes(Uint8List bytes) {
   final document = documentOfBytes(bytes);
   if (document == null) return false;
   try {
-    return document.files.length > 0 &&
-        document.files.wrapper(0) == LwWrapper.png;
+    return document.file.length > 0 &&
+        document.file.wrapper(0) == LwWrapper.png;
   } finally {
     document.dispose();
   }

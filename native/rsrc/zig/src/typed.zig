@@ -55,7 +55,7 @@ pub const Tables = struct {
     }
 };
 
-pub const heads = [_]Table{ .type_pool, .type_map, .heap_types, .data_space, .link_list } ++ declared.heads;
+pub const heads = [_]Table{ .type_pool, .type_map, .heap_type_list, .data_space, .link_list } ++ declared.heads;
 
 pub fn isTyped(body_table: u16) bool {
     const t = Table.of(body_table) orelse return false;
@@ -67,7 +67,7 @@ pub fn encode(tb: *const Tables, body_table: u16, row: u32, out: *Out) error{ Ou
     try encodeBody(tb, body_table, row, out);
     const t = Table.of(body_table).?;
     switch (t) {
-        inline .heap_types, .data_space, .link_list, .picture => |k| try out.markField(k, row, "rest", out.at() - (try tb.one(k, row)).rest.len),
+        inline .heap_type_list, .data_space, .link_list, .picture => |k| try out.markField(k, row, "rest", out.at() - (try tb.one(k, row)).rest.len),
         else => {},
     }
     try out.mark(t, row, at);
@@ -77,7 +77,7 @@ fn encodeBody(tb: *const Tables, body_table: u16, row: u32, out: *Out) error{ Ou
     switch (Table.of(body_table) orelse return error.Invalid) {
         .type_pool => try types.encodePool(&tb.t, try tb.one(.type_pool, row), out),
         .type_map => try maps.encodeMap(&tb.t, tb.get(.type_pool), tb.get(.type_map_entry), try tb.one(.type_map, row), out),
-        .heap_types => try maps.encodeHeapTypes(&tb.t, tb.get(.type_pool), try tb.one(.heap_types, row), out),
+        .heap_type_list => try maps.encodeHeapTypes(&tb.t, tb.get(.type_pool), try tb.one(.heap_type_list, row), out),
         .data_space => try dataspace.encode(&tb.t, try tb.one(.data_space, row), tb.get(.data_slot), out),
         .link_list => {
             if (row >= tb.get(.link_list).len) return error.Invalid;
@@ -208,8 +208,8 @@ pub fn convert(b: *Builder) error{OutOfMemory}!void {
         if (b.section.items[row].tag != tag.dthp or !c.isOpaque(row)) continue;
         const span = c.body(row);
         const m = b.mark();
-        const head = try c.tried(row, m, maps.decodeHeapTypes(b, b.pool.items[span.at..][0..span.len], span.at, row), .heap_types_undecoded) orelse continue;
-        _ = try c.adopt(row, .heap_types, head, m);
+        const head = try c.tried(row, m, maps.decodeHeapTypes(b, b.pool.items[span.at..][0..span.len], span.at, row), .heap_type_list_undecoded) orelse continue;
+        _ = try c.adopt(row, .heap_type_list, head, m);
     }
     const own = firstVersion(b.section.items, b.@"opaque".items, b.version.items, b.pool.items);
     for (0..n) |i| {

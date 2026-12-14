@@ -16,9 +16,9 @@ String? classNameOf(int row) =>
     row == lwNone ? null : LwCatalog.classes.name(row);
 
 extension RsrcFacts on LwDocument {
-  String fileKind() => lwFourccText(files.kind(0));
+  String fileKind() => lwFourccText(file.kind(0));
 
-  String fileCreator() => lwFourccText(files.creator(0));
+  String fileCreator() => lwFourccText(file.creator(0));
 
   String sectionTag(int section) => lwFourccText(sections.tag(section));
 
@@ -36,7 +36,7 @@ extension RsrcFacts on LwDocument {
 
   int bodyLength(int section) {
     final table = sections.bodyTable(section);
-    if (table == LwTable.files) return open(section).extents.len(0);
+    if (table == LwTable.file) return open(section).extents.len(0);
     final extent = extentOf(table, sections.body(section));
     return extent == lwNone ? 0 : extents.len(extent);
   }
@@ -53,7 +53,7 @@ extension RsrcFacts on LwDocument {
 
   Uint8List sectionBody(int section) {
     final table = sections.bodyTable(section);
-    if (table == LwTable.files) return open(section).inflatedImage();
+    if (table == LwTable.file) return open(section).inflatedImage();
     final extent = extentOf(table, sections.body(section));
     if (extent == lwNone) return Uint8List(0);
     final at = extents.at(extent);
@@ -130,21 +130,21 @@ String? _nonEmpty(LwDocument doc, LwSpan span) =>
     span.isEmpty ? null : doc.text(span);
 
 String? fileNameOf(LwDocument doc) =>
-    doc.summaries.length == 0 ? null : _nonEmpty(doc, doc.summaries.name(0));
+    doc.summary.length == 0 ? null : _nonEmpty(doc, doc.summary.name(0));
 
 String? windowTitleOf(LwDocument doc) =>
-    doc.summaries.length == 0 ? null : _nonEmpty(doc, doc.summaries.title(0));
+    doc.summary.length == 0 ? null : _nonEmpty(doc, doc.summary.title(0));
 
 List<String> owningLibrariesOf(LwDocument doc) {
-  if (doc.summaries.length == 0) return const [];
-  return doc.summaries.libraries(0);
+  if (doc.summary.length == 0) return const [];
+  return doc.summary.libraries(0);
 }
 
 List<int> mainHeapObjects(LwDocument doc, LwHeapKind kind) {
-  if (doc.summaries.length == 0) return const [];
+  if (doc.summary.length == 0) return const [];
   final root = kind == LwHeapKind.panel
-      ? doc.summaries.panel(0)
-      : doc.summaries.diagram(0);
+      ? doc.summary.panel(0)
+      : doc.summary.diagram(0);
   if (root == lwNone) return const [];
   return [for (var o = root; o < doc.objects.end(root); o++) o];
 }
@@ -168,9 +168,9 @@ String versionText(int major, int minor, int patch) =>
     patch == 0 ? '$major.$minor' : '$major.$minor.$patch';
 
 String? savingVersionOf(LwDocument doc) {
-  if (doc.summaries.length == 0 || doc.summaries.versionRow(0) == lwNone)
+  if (doc.summary.length == 0 || doc.summary.versionRow(0) == lwNone)
     return null;
-  final v = lwVersionNumbers(doc.versions.version(doc.summaries.versionRow(0)));
+  final v = lwVersionNumbers(doc.versions.version(doc.summary.versionRow(0)));
   return versionText(v.major, v.minor, v.patch);
 }
 

@@ -33,7 +33,7 @@ Color _tableColor(LwTable table) => switch (table) {
   LwTable.records => spanColorOther,
   LwTable.opaques => spanColorUnframed,
   LwTable.types => spanColorContainer,
-  LwTable.sections || LwTable.files => spanColorHeader,
+  LwTable.sections || LwTable.file => spanColorHeader,
   _ => spanColorRect,
 };
 
@@ -79,7 +79,7 @@ class _BlockHexViewState extends State<BlockHexView> {
     final doc = _doc;
     final section = widget.section;
     _bytes = doc.sectionBody(section);
-    final nested = doc.sections.bodyTable(section) == LwTable.files;
+    final nested = doc.sections.bodyTable(section) == LwTable.file;
     _undecoded = section < doc.coverages.length
         ? doc.coverages.undecoded(section)
         : 0;
@@ -237,7 +237,7 @@ class _BlockHexViewState extends State<BlockHexView> {
     final info = lwDescribeTable(table);
     final row = doc.sections.body(section);
     final icon = table == LwTable.icons ? iconAt(doc, row) : null;
-    final rows = table == LwTable.files ? null : doc.rowsOf(table);
+    final rows = table == LwTable.file ? null : doc.rowsOf(table);
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [

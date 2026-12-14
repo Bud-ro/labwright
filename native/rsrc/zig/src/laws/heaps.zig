@@ -403,7 +403,7 @@ fn cHeapValuesCounted(ctx: *Ctx) void {
 fn heapTypeIndicesInRun(ctx: *Ctx) void {
     _ = ctx.rows(.attribute);
     var run: ?u32 = null;
-    for (ctx.rows(.heap_types)) |h| {
+    for (ctx.rows(.heap_type_list)) |h| {
         if (h.form == .compact) run = h.a;
     }
     const count = run orelse return;
@@ -462,7 +462,7 @@ pub const laws = [_]law.Law{
     .{ .name = "signal_kinds_u16", .statement = "the lastSignalKind of every wire fits 16 bits", .needs = &.{ .object, .record, .attribute }, .check = signalKindsU16 },
     .{ .name = "signal_kind_bits_clear", .statement = "the lastSignalKind of every wire has bits 12 and 13 clear", .needs = &.{ .object, .record, .attribute }, .check = signalKindBitsClear },
     .{ .name = "const_values_on_constants", .statement = "a diagram object holds a constValue record only if it is a constant, and at most one", .needs = &.{ .object, .record, .attribute, .class }, .check = constValuesOnConstants },
-    .{ .name = "heap_type_indices_in_run", .statement = "the heap type indices objects hold run from 1 to at most the count the compact DTHP gives", .needs = &.{ .object, .record, .attribute, .heap_types }, .check = heapTypeIndicesInRun },
+    .{ .name = "heap_type_indices_in_run", .statement = "the heap type indices objects hold run from 1 to at most the count the compact DTHP gives", .needs = &.{ .object, .record, .attribute, .heap_type_list }, .check = heapTypeIndicesInRun },
     .{ .name = "color_records_rgb", .statement = "the color records that are not 24-bit RGB values, by attribute id and high byte, equal the pinned table", .needs = &.{ .record, .heap, .attribute }, .check = colorRecordsRgb, .key = .hex, .pins = &.{
         .{ .key = "0x2001", .count = 4969 },
         .{ .key = "0x202a", .count = 5 },

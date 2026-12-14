@@ -18,7 +18,7 @@ fn enumFieldsOf(t: Table, out: []EnumField) usize {
         var allowed: u64 = 0;
         var flag = false;
         var fits = true;
-        for (law.catalog(.@"enum")) |v| {
+        for (law.catalog(.enum_value)) |v| {
             if (!std.mem.eql(u8, law.catalogText(v.type), std.mem.span(values))) continue;
             flag = flag or v.is_flag.set;
             if (v.value >= enum_limit) fits = false else allowed |= @as(u64, 1) << @intCast(v.value);
@@ -395,7 +395,7 @@ pub const laws = [_]law.Law{
         .{ .key = "directory", .count = 408 },
         .{ .key = "directory_entry", .count = 8060 },
     } },
-    .{ .name = "catalog_spans_in_pool", .statement = "every text of a catalog row lies in the catalog pool", .needs = &.{.@"enum"}, .reads = &all_tables, .finish = catalogSpansInPool },
+    .{ .name = "catalog_spans_in_pool", .statement = "every text of a catalog row lies in the catalog pool", .needs = &.{.enum_value}, .reads = &all_tables, .finish = catalogSpansInPool },
     .{ .name = "stored_runs_ascend", .statement = "the runs one field of a stored table owns ascend and do not overlap", .needs = &.{.section}, .reads_layer = .stored, .check = storedRunsAscend },
     .{ .name = "derived_runs_ascend", .statement = "the runs one field of a derived table owns ascend and do not overlap", .needs = &.{ .object, .node }, .reads_layer = .derived, .check = derivedRunsAscend },
     .{ .name = "stored_enum_fields_named", .statement = "every stored field that holds an enumeration holds one of its values", .needs = &.{.section}, .reads_layer = .stored, .check = storedEnumFieldsNamed },

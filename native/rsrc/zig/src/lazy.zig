@@ -284,7 +284,7 @@ fn raw(items: anytype) Raw {
 
 pub fn catalogRows(t: Table) error{OutOfMemory}!Raw {
     return switch (t) {
-        .rule => raw(&rules.catalog),
+        .rule_info => raw(&rules.catalog),
         .tag => raw(&catalog.tags),
         .type_code => raw(&catalog.type_codes),
         .refnum_kind => raw(&catalog.refnum_kinds),
@@ -293,7 +293,7 @@ pub fn catalogRows(t: Table) error{OutOfMemory}!Raw {
         .attribute => raw(&heap_catalog.attributes),
         .primitive => raw(&primitives.primitives),
         .primitive_terminal => raw(&primitive_terminals),
-        .@"enum" => raw(try enums.values()),
+        .enum_value => raw(try enums.values()),
         else => .{ .ptr = null, .count = 0 },
     };
 }

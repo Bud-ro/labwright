@@ -647,15 +647,15 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
 
 test "the rule catalog is read with no document" {
     var n: u32 = 0;
-    const first: [*]const rows.RuleInfo = @ptrCast(@alignCast(abi.lw_rows(null, Table.rule.id(), &n).?));
+    const first: [*]const rows.RuleInfo = @ptrCast(@alignCast(abi.lw_rows(null, Table.rule_info.id(), &n).?));
     try testing.expectEqual(rules.Rule.count, n);
     try testing.expectEqualStrings("heap_length", abi.catalogText(first[rules.Rule.heap_length.id()].name));
-    try testing.expectEqual(rules.Rule.section_gap.id(), abi.lw_find(null, Table.rule.id(), rules.Rule.section_gap.id()));
+    try testing.expectEqual(rules.Rule.section_gap.id(), abi.lw_find(null, Table.rule_info.id(), rules.Rule.section_gap.id()));
 }
 
 test "the enumerations are read with no document, and every field's enumeration is among them" {
     var n: u32 = 0;
-    const all: [*]const rows.EnumValue = @ptrCast(@alignCast(abi.lw_rows(null, Table.@"enum".id(), &n).?));
+    const all: [*]const rows.EnumValue = @ptrCast(@alignCast(abi.lw_rows(null, Table.enum_value.id(), &n).?));
     const values = all[0..n];
     var record_object = false;
     var header_copy = false;
@@ -717,7 +717,7 @@ test "type, map, data space and link sections become typed rows and are written 
     const d = try expectRoundTrip(image);
     defer d.release();
     try testing.expectEqual(0, d.count(.fault));
-    const want = [_]Table{ .version, .type_pool, .type_map, .data_space, .heap_types, .link_list };
+    const want = [_]Table{ .version, .type_pool, .type_map, .data_space, .heap_type_list, .link_list };
     for (d.get(.section), want) |s, t| try testing.expectEqual(t.id(), s.body_table);
     try testing.expectEqual(0, d.count(.@"opaque"));
     try testing.expectEqualStrings("21.0", d.bytesOf(d.get(.version)[0].version_text));
@@ -738,7 +738,7 @@ test "type, map, data space and link sections become typed rows and are written 
     try testing.expectEqual(0x2000, entries[0].flags);
     const slot = d.get(.data_slot)[0];
     try testing.expectEqualSlices(u8, &dfds, d.bytesOf(slot.value));
-    const ht = d.get(.heap_types)[0];
+    const ht = d.get(.heap_type_list)[0];
     try testing.expectEqual(5, ht.a);
     try testing.expectEqual(1, ht.b);
     const link = d.get(.link)[0];
@@ -988,7 +988,7 @@ test "the public module reads tables of every layer, texts in UTF-8 and the head
     try testing.expectEqual(api.Status.truncated, api.status(error.Truncated));
 }
 
-test "every enumeration of the header and of LW_T_ENUM is a Zig enumeration" {
+test "every enumeration of the header and of LW_T_ENUM_VALUE is a Zig enumeration" {
     const api = @import("lib.zig");
     const c = @import("c");
     @setEvalBranchQuota(1_000_000);
@@ -1002,7 +1002,7 @@ test "every enumeration of the header and of LW_T_ENUM is a Zig enumeration" {
         }
     }
     const pool = try api.catalogPool();
-    for (try api.catalog(.@"enum")) |v| {
+    for (try api.catalog(.enum_value)) |v| {
         const t = pool[v.type.at..][0..v.type.len];
         if (std.mem.eql(u8, t, "lw_sentinel")) continue;
         for (names[0..n]) |name| {

@@ -42,7 +42,7 @@ void main() {
 
   test('a parsed file gives its tables by name', () {
     expect(
-      '${lwFourccText(doc.files.kind(0))} ${lwFourccText(doc.files.creator(0))} ${sectionLine(doc)}',
+      '${lwFourccText(doc.file.kind(0))} ${lwFourccText(doc.file.creator(0))} ${sectionLine(doc)}',
       'LVIN LBVW STRG:0:textBlocks:"" TITL:0:textBlocks:"" XTXT:3:opaques:"a name"',
     );
   });
@@ -73,7 +73,7 @@ void main() {
 
   test('a text that is not ASCII reads as its row of utf8Texts', () {
     expect(textLine(doc), 'counted:"A description" pascal:"Café € window"');
-    expect(doc.summaries.textEncoding(0), LwTextEncoding.windows1252);
+    expect(doc.summary.textEncoding(0), LwTextEncoding.windows1252);
     expect(doc.utf8Texts.source(0), doc.textBlocks.text(1));
     expect(utf8.decode(doc.bytes(doc.utf8Texts.utf8(0))), 'Café € window');
   });
@@ -185,9 +185,9 @@ void main() {
     final tags = LwCatalog.tags;
     final tag = tags.find(LwTag.lvsr.value);
     expect('${tags.name(tag)} ${tags.bodyTable(LwTag.lvsr.row)?.name}', 'LVSR saveRecords');
-    final rules = LwCatalog.rules;
+    final rules = LwCatalog.ruleInfos;
     expect('${rules.name(LwRule.rowRange.value)} ${rules.rule(LwRule.rowRange.value).name}', 'row_range rowRange');
-    final values = LwCatalog.enums;
+    final values = LwCatalog.enumValues;
     expect('${values.type(0)} ${values.name(0)}', 'lw_sentinel none');
   });
 

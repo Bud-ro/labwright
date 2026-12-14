@@ -60,7 +60,7 @@ class ViOverview {
         bytes: before.bytes + doc.bodyLength(s),
         compressed: before.compressed || doc.sections.compressed(s),
       );
-      if (doc.sections.bodyTable(s) == LwTable.files) {
+      if (doc.sections.bodyTable(s) == LwTable.file) {
         final inner = doc.open(s);
         final name = doc.sections.name(s).isEmpty
             ? fileNameOf(inner)
@@ -105,7 +105,7 @@ class ViOverview {
     return ViOverview(
       kind: doc.fileKind(),
       creator: doc.fileCreator(),
-      format: doc.files.format(0),
+      format: doc.file.format(0),
       tags: doc.tagsInOrder(),
       name: fileNameOf(doc),
       versionText: versions.length == 0
@@ -160,7 +160,7 @@ List<String> subViNamesOf(LwDocument doc) {
 }
 
 bool _hasConnectorPane(LwDocument doc) {
-  final connector = doc.summaries.connector(0);
+  final connector = doc.summary.connector(0);
   return connector != lwNone &&
       doc.types.shape(connector) == LwTypeShape.function &&
       doc.typeViews.membersCount(connector) > 0;

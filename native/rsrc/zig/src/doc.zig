@@ -268,7 +268,7 @@ pub const Builder = struct {
     type: std.ArrayList(rows.Type) = .empty,
     type_map: std.ArrayList(rows.TypeMap) = .empty,
     type_map_entry: std.ArrayList(rows.TypeMapEntry) = .empty,
-    heap_types: std.ArrayList(rows.HeapTypes) = .empty,
+    heap_type_list: std.ArrayList(rows.HeapTypeList) = .empty,
     data_space: std.ArrayList(rows.DataSpace) = .empty,
     data_slot: std.ArrayList(rows.DataSlot) = .empty,
     link_list: std.ArrayList(rows.LinkList) = .empty,
@@ -310,7 +310,7 @@ pub const Builder = struct {
     stored_len: std.ArrayList(u32) = .empty,
     overrides: Overrides = .empty,
 
-    pub const filled = [_]Table{ .file, .section, .@"opaque", .deviation, .heap, .record, .item, .fault, .word, .text, .type_pool, .type, .type_map, .type_map_entry, .heap_types, .data_space, .data_slot, .link_list, .link, .link_part, .text_block, .number_block, .number_record, .digest, .version, .save_record, .history, .font_table, .font, .type_ref, .icon, .image, .picture, .picture_chunk, .code, .code_region, .code_import, .code_fixup, .tag_store, .tag_entry, .variant, .icon_edit, .icon_layer, .print, .metafile, .metafile_record, .text_record, .c_heap, .directory, .directory_entry };
+    pub const filled = [_]Table{ .file, .section, .@"opaque", .deviation, .heap, .record, .item, .fault, .word, .text, .type_pool, .type, .type_map, .type_map_entry, .heap_type_list, .data_space, .data_slot, .link_list, .link, .link_part, .text_block, .number_block, .number_record, .digest, .version, .save_record, .history, .font_table, .font, .type_ref, .icon, .image, .picture, .picture_chunk, .code, .code_region, .code_import, .code_fixup, .tag_store, .tag_entry, .variant, .icon_edit, .icon_layer, .print, .metafile, .metafile_record, .text_record, .c_heap, .directory, .directory_entry };
 
     pub const Marks = [filled.len]usize;
 

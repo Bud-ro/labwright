@@ -48,7 +48,7 @@
   "Which top-level types have a default value in the data space, and how it is stored."
 #define LW_DOC_LW_T_TYPE_MAP_ENTRY \
   "One entry of a type map."
-#define LW_DOC_LW_T_HEAP_TYPES \
+#define LW_DOC_LW_T_HEAP_TYPE_LIST \
   "Where the types that heap objects name begin."
 #define LW_DOC_LW_T_DATA_SPACE \
   "The default values of a data space."
@@ -344,9 +344,9 @@
   "Where a wire meets a terminal of a node drawn at one size. Not in any file: measured. An axis that " \
   "was not measured is LW_NOT_MEASURED. Rows ascend by id, then by_class, terminal_index, width and " \
   "height, so the rows of one id are found by bisection."
-#define LW_DOC_LW_T_RULE \
+#define LW_DOC_LW_T_RULE_INFO \
   "What the library knows of one rule that deviations and refusals name."
-#define LW_DOC_LW_T_ENUM \
+#define LW_DOC_LW_T_ENUM_VALUE \
   "One value of one enumeration of this header: of every enumeration but lw_table and the row types " \
   "(lw_section_row and the like), and, as the enumeration lw_sentinel, LW_NONE, LW_NO_TABLE and " \
   "LW_NO_FIELD. Rows of one enumeration are contiguous and in declaration order, and the enumerations " \
@@ -464,17 +464,17 @@
   "indexed form: position in the pool's top-level list, counted from 1, which is the map's " \
   "`first_position` plus this entry's place in the map; inline form: type index, counted from 0"
 #define LW_DOC_lw_type_map_entry__flags ""
-#define LW_DOC_lw_heap_types__section ""
-#define LW_DOC_lw_heap_types__form ""
-#define LW_DOC_lw_heap_types__a \
+#define LW_DOC_lw_heap_type_list__section ""
+#define LW_DOC_lw_heap_type_list__form ""
+#define LW_DOC_lw_heap_type_list__a \
   "by form"
-#define LW_DOC_lw_heap_types__b \
+#define LW_DOC_lw_heap_type_list__b \
   "by form"
-#define LW_DOC_lw_heap_types__pool \
+#define LW_DOC_lw_heap_type_list__pool \
   "the section's own pool, or LW_NONE"
-#define LW_DOC_lw_heap_types__words \
+#define LW_DOC_lw_heap_type_list__words \
   "by form"
-#define LW_DOC_lw_heap_types__rest \
+#define LW_DOC_lw_heap_type_list__rest \
   "the part of the body the library does not read"
 #define LW_DOC_lw_data_space__section ""
 #define LW_DOC_lw_data_space__slots \
@@ -2120,14 +2120,14 @@
 #define LW_DOC_LW_TYPE_MAP_FLAG_HAS_SAVE_DATA \
   "the entry's whole value is stored, unless it has LW_TYPE_MAP_FLAG_BIT3, LW_TYPE_MAP_FLAG_BIT10 or " \
   "LW_TYPE_MAP_FLAG_BIT11"
-#define LW_DOC_LW_HEAP_TYPES_FORM_COMPACT \
+#define LW_DOC_LW_HEAP_TYPE_LIST_FORM_COMPACT \
   "a: how many types the heaps use. b: top-level position of the first, counted from 1"
-#define LW_DOC_LW_HEAP_TYPES_FORM_WORD \
+#define LW_DOC_LW_HEAP_TYPE_LIST_FORM_WORD \
   "a: one word whose role is not known"
-#define LW_DOC_LW_HEAP_TYPES_FORM_INLINE \
+#define LW_DOC_LW_HEAP_TYPE_LIST_FORM_INLINE \
   "pool: this section's own pool. words: one type index per heap type; an object's typeDescIndex " \
   "(attribute 0x13a) is a position in words, counted from 1"
-#define LW_DOC_LW_HEAP_TYPES_FORM_OTHER \
+#define LW_DOC_LW_HEAP_TYPE_LIST_FORM_OTHER \
   "rest: the whole body"
 #define LW_DOC_LW_LINK_PART_KIND_NAME \
   "a qualified name. value: first row of LW_T_TEXT. extent: count"
@@ -2524,7 +2524,7 @@
 #define LW_DOC_LW_FAULT_REASON_REENCODE_DIFFERS \
   "lw_fault.at is the first byte where the re-encoded rows differ from the body"
 #define LW_DOC_LW_FAULT_REASON_TYPE_MAP_UNDECODED ""
-#define LW_DOC_LW_FAULT_REASON_HEAP_TYPES_UNDECODED ""
+#define LW_DOC_LW_FAULT_REASON_HEAP_TYPE_LIST_UNDECODED ""
 #define LW_DOC_LW_FAULT_REASON_LINK_UNDECODED ""
 #define LW_DOC_LW_FAULT_REASON_LINK_STOPPED \
   "the walk of the links stopped at lw_fault.at"
@@ -3075,10 +3075,10 @@
   BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_BIT10, "bit10") \
   BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_BIT11, "bit11") \
   BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_HAS_SAVE_DATA, "has_save_data") \
-  VALUE(lw_heap_types_form, LW_HEAP_TYPES_FORM_COMPACT, "compact") \
-  VALUE(lw_heap_types_form, LW_HEAP_TYPES_FORM_WORD, "word") \
-  VALUE(lw_heap_types_form, LW_HEAP_TYPES_FORM_INLINE, "inline") \
-  VALUE(lw_heap_types_form, LW_HEAP_TYPES_FORM_OTHER, "other") \
+  VALUE(lw_heap_type_list_form, LW_HEAP_TYPE_LIST_FORM_COMPACT, "compact") \
+  VALUE(lw_heap_type_list_form, LW_HEAP_TYPE_LIST_FORM_WORD, "word") \
+  VALUE(lw_heap_type_list_form, LW_HEAP_TYPE_LIST_FORM_INLINE, "inline") \
+  VALUE(lw_heap_type_list_form, LW_HEAP_TYPE_LIST_FORM_OTHER, "other") \
   VALUE(lw_link_part_kind, LW_LINK_PART_KIND_NAME, "name") \
   VALUE(lw_link_part_kind, LW_LINK_PART_KIND_PATH, "path") \
   VALUE(lw_link_part_kind, LW_LINK_PART_KIND_TEXT, "text") \
@@ -3303,7 +3303,7 @@
   VALUE(lw_fault_reason, LW_FAULT_REASON_TYPES_UNDECODED, "types_undecoded") \
   VALUE(lw_fault_reason, LW_FAULT_REASON_REENCODE_DIFFERS, "reencode_differs") \
   VALUE(lw_fault_reason, LW_FAULT_REASON_TYPE_MAP_UNDECODED, "type_map_undecoded") \
-  VALUE(lw_fault_reason, LW_FAULT_REASON_HEAP_TYPES_UNDECODED, "heap_types_undecoded") \
+  VALUE(lw_fault_reason, LW_FAULT_REASON_HEAP_TYPE_LIST_UNDECODED, "heap_type_list_undecoded") \
   VALUE(lw_fault_reason, LW_FAULT_REASON_LINK_UNDECODED, "link_undecoded") \
   VALUE(lw_fault_reason, LW_FAULT_REASON_LINK_STOPPED, "link_stopped") \
   VALUE(lw_fault_reason, LW_FAULT_REASON_DATA_SPACE_NO_CONTEXT, "data_space_no_context") \

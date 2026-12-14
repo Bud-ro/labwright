@@ -10,8 +10,8 @@ const Grammar = types.Grammar;
 const Out = types.Out;
 
 pub const MapForm = enum(u32) { indexed, @"inline", _ };
-pub const HeapTypesForm = enum(u32) { compact, word, @"inline", other, _ };
-pub const pre86_inline_heap_types = HeapTypesForm.@"inline";
+pub const HeapTypeListForm = enum(u32) { compact, word, @"inline", other, _ };
+pub const pre86_inline_heap_types = HeapTypeListForm.@"inline";
 
 pub const packed_word = struct {
     pub const short_len = 2;
@@ -128,12 +128,12 @@ pub fn encodeMap(v: *const types.View, pools: []const rows.TypePool, entries: []
 }
 
 pub fn decodeHeapTypes(b: *Builder, data: []const u8, base: u32, section: u32) types.Error!u32 {
-    var row: rows.HeapTypes = .{ .section = section, .form = @backingInt(HeapTypesForm.other), .a = 0, .b = 0, .pool = rows.none, .words_first = @intCast(b.word.items.len), .words_count = 0, .rest = .empty };
+    var row: rows.HeapTypeList = .{ .section = section, .form = @backingInt(HeapTypeListForm.other), .a = 0, .b = 0, .pool = rows.none, .words_first = @intCast(b.word.items.len), .words_count = 0, .rest = .empty };
     if (data.len == word_len) {
-        row.form = @backingInt(HeapTypesForm.word);
+        row.form = @backingInt(HeapTypeListForm.word);
         row.a = be16(data, 0);
     } else if (data.len == compact_len) {
-        row.form = @backingInt(HeapTypesForm.compact);
+        row.form = @backingInt(HeapTypeListForm.compact);
         row.a = be16(data, 0);
         row.b = be16(data, compact_first_at);
     } else if (isInline(data) and types.framesPool(data)) {
@@ -153,13 +153,13 @@ pub fn decodeHeapTypes(b: *Builder, data: []const u8, base: u32, section: u32) t
     } else {
         row.rest = .{ .at = base, .len = @intCast(data.len) };
     }
-    const index: u32 = @intCast(b.heap_types.items.len);
-    try b.heap_types.append(gpa, row);
+    const index: u32 = @intCast(b.heap_type_list.items.len);
+    try b.heap_type_list.append(gpa, row);
     return index;
 }
 
-pub fn encodeHeapTypes(v: *const types.View, pools: []const rows.TypePool, h: rows.HeapTypes, out: *Out) error{ OutOfMemory, Invalid }!void {
-    switch (@as(HeapTypesForm, @fromBackingInt(h.form))) {
+pub fn encodeHeapTypes(v: *const types.View, pools: []const rows.TypePool, h: rows.HeapTypeList, out: *Out) error{ OutOfMemory, Invalid }!void {
+    switch (@as(HeapTypeListForm, @fromBackingInt(h.form))) {
         .word => try types.put16(out, h.a),
         .compact => {
             try types.put16(out, h.a);

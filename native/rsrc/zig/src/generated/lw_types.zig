@@ -55,7 +55,7 @@ pub const Table = enum(u16) {
     /// One entry of a type map.
     type_map_entry,
     /// Where the types that heap objects name begin.
-    heap_types,
+    heap_type_list,
     /// The default values of a data space.
     data_space,
     /// One default value, flattened by its type.
@@ -409,14 +409,14 @@ pub const Table = enum(u16) {
     /// then by_class, terminal_index, width and height, so the rows of one id are found by bisection.
     primitive_terminal,
     /// What the library knows of one rule that deviations and refusals name.
-    rule,
+    rule_info,
     /// One value of one enumeration of this header: of every enumeration but lw_table and the row types
     /// (lw_section_row and the like), and, as the enumeration lw_sentinel, LW_NONE, LW_NO_TABLE and
     /// LW_NO_FIELD.
     ///
     /// Rows of one enumeration are contiguous and in declaration order, and the enumerations are in the
     /// order the header declares them.
-    @"enum",
+    enum_value,
 
     pub const count = 86;
     pub const stored_count = 49;
@@ -447,7 +447,7 @@ pub const TypePoolRow = refs.Ref(Table.type_pool, TypePool);
 pub const TypeRow = refs.Ref(Table.type, Type);
 pub const TypeMapRow = refs.Ref(Table.type_map, TypeMap);
 pub const TypeMapEntryRow = refs.Ref(Table.type_map_entry, TypeMapEntry);
-pub const HeapTypesRow = refs.Ref(Table.heap_types, HeapTypes);
+pub const HeapTypeListRow = refs.Ref(Table.heap_type_list, HeapTypeList);
 pub const DataSpaceRow = refs.Ref(Table.data_space, DataSpace);
 pub const DataSlotRow = refs.Ref(Table.data_slot, DataSlot);
 pub const LinkListRow = refs.Ref(Table.link_list, LinkList);
@@ -518,8 +518,8 @@ pub const RefnumKindRow = refs.Ref(Table.refnum_kind, RefnumKind);
 pub const MeasureFlavorRow = refs.Ref(Table.measure_flavor, MeasureFlavor);
 pub const PrimitiveRow = refs.Ref(Table.primitive, Primitive);
 pub const PrimitiveTerminalRow = refs.Ref(Table.primitive_terminal, PrimitiveTerminal);
-pub const RuleRow = refs.Ref(Table.rule, RuleInfo);
-pub const EnumRow = refs.Ref(Table.@"enum", EnumValue);
+pub const RuleInfoRow = refs.Ref(Table.rule_info, RuleInfo);
+pub const EnumValueRow = refs.Ref(Table.enum_value, EnumValue);
 
 pub const Status = enum(i32) {
     ok = 0,
@@ -884,7 +884,7 @@ pub const TypeMapFlags = packed struct(u32) {
     _14: u18 = 0,
 };
 
-pub const HeapTypesForm = enum(u32) {
+pub const HeapTypeListForm = enum(u32) {
     /// a: how many types the heaps use.
     ///
     /// b: top-level position of the first, counted from 1
@@ -1402,7 +1402,7 @@ pub const FaultReason = enum(u32) {
     /// lw_fault.at is the first byte where the re-encoded rows differ from the body
     reencode_differs = 13,
     type_map_undecoded = 14,
-    heap_types_undecoded = 15,
+    heap_type_list_undecoded = 15,
     link_undecoded = 16,
     /// the walk of the links stopped at lw_fault.at
     link_stopped = 17,
@@ -2198,9 +2198,9 @@ pub const TypeMapEntry = extern struct {
     pub const sorted = [_][]const u8{};
 };
 
-pub const HeapTypes = extern struct {
+pub const HeapTypeList = extern struct {
     section: SectionRow,
-    form: HeapTypesForm,
+    form: HeapTypeListForm,
     /// by form
     a: u32,
     /// by form
@@ -2212,7 +2212,7 @@ pub const HeapTypes = extern struct {
     /// the part of the body the library does not read
     rest: refs.BytesSpan,
 
-    pub const header_name = "lw_heap_types";
+    pub const header_name = "lw_heap_type_list";
     pub const sorted = [_][]const u8{};
 };
 
@@ -4208,7 +4208,7 @@ pub fn Row(comptime t: Table) type {
         .type => Type,
         .type_map => TypeMap,
         .type_map_entry => TypeMapEntry,
-        .heap_types => HeapTypes,
+        .heap_type_list => HeapTypeList,
         .data_space => DataSpace,
         .data_slot => DataSlot,
         .link_list => LinkList,
@@ -4279,8 +4279,8 @@ pub fn Row(comptime t: Table) type {
         .measure_flavor => MeasureFlavor,
         .primitive => Primitive,
         .primitive_terminal => PrimitiveTerminal,
-        .rule => RuleInfo,
-        .@"enum" => EnumValue,
+        .rule_info => RuleInfo,
+        .enum_value => EnumValue,
     };
 }
 
@@ -4393,7 +4393,7 @@ pub const plain = struct {
         flags: u32 = 0,
     };
 
-    pub const HeapTypes = extern struct {
+    pub const HeapTypeList = extern struct {
         section: u32 = std.math.maxInt(u32),
         form: u32 = 0,
         a: u32 = 0,
@@ -5253,7 +5253,7 @@ pub const plain = struct {
             .type => plain.Type,
             .type_map => plain.TypeMap,
             .type_map_entry => plain.TypeMapEntry,
-            .heap_types => plain.HeapTypes,
+            .heap_type_list => plain.HeapTypeList,
             .data_space => plain.DataSpace,
             .data_slot => plain.DataSlot,
             .link_list => plain.LinkList,
@@ -5324,8 +5324,8 @@ pub const plain = struct {
             .measure_flavor => plain.NamedCode,
             .primitive => plain.Primitive,
             .primitive_terminal => plain.PrimitiveTerminal,
-            .rule => plain.RuleInfo,
-            .@"enum" => plain.EnumValue,
+            .rule_info => plain.RuleInfo,
+            .enum_value => plain.EnumValue,
         };
     }
 };
@@ -5345,7 +5345,7 @@ pub fn Ref(comptime t: Table) type {
         .type => TypeRow,
         .type_map => TypeMapRow,
         .type_map_entry => TypeMapEntryRow,
-        .heap_types => HeapTypesRow,
+        .heap_type_list => HeapTypeListRow,
         .data_space => DataSpaceRow,
         .data_slot => DataSlotRow,
         .link_list => LinkListRow,
@@ -5416,8 +5416,8 @@ pub fn Ref(comptime t: Table) type {
         .measure_flavor => MeasureFlavorRow,
         .primitive => PrimitiveRow,
         .primitive_terminal => PrimitiveTerminalRow,
-        .rule => RuleRow,
-        .@"enum" => EnumRow,
+        .rule_info => RuleInfoRow,
+        .enum_value => EnumValueRow,
     };
 }
 
@@ -5436,7 +5436,7 @@ pub fn Enum(comptime c_name: []const u8) type {
     if (comptime std.mem.eql(u8, c_name, "lw_type_shape")) return TypeShape;
     if (comptime std.mem.eql(u8, c_name, "lw_type_map_form")) return TypeMapForm;
     if (comptime std.mem.eql(u8, c_name, "lw_type_map_flags")) return TypeMapFlags;
-    if (comptime std.mem.eql(u8, c_name, "lw_heap_types_form")) return HeapTypesForm;
+    if (comptime std.mem.eql(u8, c_name, "lw_heap_type_list_form")) return HeapTypeListForm;
     if (comptime std.mem.eql(u8, c_name, "lw_link_part_kind")) return LinkPartKind;
     if (comptime std.mem.eql(u8, c_name, "lw_link_slot")) return LinkSlot;
     if (comptime std.mem.eql(u8, c_name, "lw_text_form")) return TextForm;

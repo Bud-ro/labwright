@@ -926,7 +926,7 @@ static int by_tag(const void *a, const void *b) {
 
 static const char *rule_name(uint32_t rule) {
   uint32_t n = 0;
-  const lw_rule_info *rules = lw_rows(NULL, LW_T_RULE, &n);
+  const lw_rule_info *rules = lw_rows(NULL, LW_T_RULE_INFO, &n);
   for (uint32_t i = 0; i < n; i++)
     if (rules[i].rule == rule) {
       static char name[256];
@@ -1206,7 +1206,7 @@ static int check_enums(void) {
   uint32_t n = 0;
   catalog_pool = lw_pool(NULL, &catalog_pool_len);
   if (catalog_spans_in_pool()) return 1;
-  const lw_enum_value *values = lw_rows(NULL, LW_T_ENUM, &n);
+  const lw_enum_value *values = lw_rows(NULL, LW_T_ENUM_VALUE, &n);
   int bad = 0;
   for (uint32_t i = 0; i < n; i++) {
     uint32_t first = i;
@@ -1235,7 +1235,7 @@ static int check_enums(void) {
       uint32_t i = 0;
       while (i < n && !is_text(values[i].type, e)) i++;
       if (i == n) {
-        fprintf(stderr, "%s.%s names the enumeration %s, which LW_T_ENUM does not list\n", info->table, info->fields[f].name, e);
+        fprintf(stderr, "%s.%s names the enumeration %s, which LW_T_ENUM_VALUE does not list\n", info->table, info->fields[f].name, e);
         bad = 1;
       }
     }

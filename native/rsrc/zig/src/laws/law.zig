@@ -189,7 +189,7 @@ pub fn catalogText(span: lw.CatalogSpan) []const u8 {
 }
 
 pub fn enumName(type_name: []const u8, value: u64) ?[]const u8 {
-    for (catalog(.@"enum")) |v| {
+    for (catalog(.enum_value)) |v| {
         if (v.value == value and std.mem.eql(u8, catalogText(v.type), type_name)) return catalogText(v.name);
     }
     return null;

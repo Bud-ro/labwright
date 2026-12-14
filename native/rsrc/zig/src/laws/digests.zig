@@ -14,7 +14,7 @@ pub const pins = [_]Pin{
     .{ .table = "type", .rows = 777070, .hash = 0xd96f286520008a0f },
     .{ .table = "type_map", .rows = 10818, .hash = 0x66b7cb2d16c0ce99 },
     .{ .table = "type_map_entry", .rows = 567037, .hash = 0xcde6aee8d2dfb80a },
-    .{ .table = "heap_types", .rows = 10147, .hash = 0x5ea9b58145f598fd },
+    .{ .table = "heap_type_list", .rows = 10147, .hash = 0x5ea9b58145f598fd },
     .{ .table = "data_space", .rows = 5530, .hash = 0x630869d92796cac3 },
     .{ .table = "data_slot", .rows = 67136, .hash = 0x9a0f218c05d610d9 },
     .{ .table = "link_list", .rows = 35969, .hash = 0x8f16832013f16bd9 },
@@ -85,6 +85,6 @@ pub const pins = [_]Pin{
     .{ .table = "measure_flavor", .rows = 19, .hash = 0x6de3501b6642fa45 },
     .{ .table = "primitive", .rows = 257, .hash = 0x744e1d560988fcde },
     .{ .table = "primitive_terminal", .rows = 1717, .hash = 0x0e127718a630a6c5 },
-    .{ .table = "rule", .rows = 28, .hash = 0x3ac06d68ea5c9464 },
-    .{ .table = "enum", .rows = 595, .hash = 0x52d02c1e35f8a247 },
+    .{ .table = "rule_info", .rows = 28, .hash = 0x3ac06d68ea5c9464 },
+    .{ .table = "enum_value", .rows = 595, .hash = 0x5a45d22ed0593f12 },
 };

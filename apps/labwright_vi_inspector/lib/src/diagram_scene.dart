@@ -328,8 +328,8 @@ final class DiagramScene {
   }) => DiagramScene._(objects, drawn, const [], const [], const {}, const {});
 
   factory DiagramScene.of(LwDocument doc) {
-    if (doc.summaries.length == 0) return empty;
-    final root = doc.summaries.diagram(0);
+    if (doc.summary.length == 0) return empty;
+    final root = doc.summary.diagram(0);
     if (root == lwNone) return empty;
     return _SceneBuilder(doc, root).build();
   }
@@ -587,12 +587,12 @@ final class _SceneBuilder {
                   ),
           ),
       ],
-      doc.summaries.length == 0
+      doc.summary.length == 0
           ? null
-          : doc.summaries.versionRow(0) == lwNone
+          : doc.summary.versionRow(0) == lwNone
           ? 0
           : lwVersionNumbers(
-              doc.versions.version(doc.summaries.versionRow(0)),
+              doc.versions.version(doc.summary.versionRow(0)),
             ).major,
     );
   }

@@ -21,7 +21,7 @@ export 'src/rsrc.dart'
         LwTypeBuilder,
         LwTypeMapBuilder,
         LwTypeMapEntryBuilder,
-        LwHeapTypesBuilder,
+        LwHeapTypeListBuilder,
         LwDataSpaceBuilder,
         LwDataSlotBuilder,
         LwLinkListBuilder,

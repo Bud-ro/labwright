@@ -95,7 +95,7 @@ _Opened _open(Uint8List? bytes, String? viPath, int levelsUp) {
     return _Opened(
       ViOverview.of(doc),
       ViImages.of(doc),
-      doc.files.wrapper(0) == LwWrapper.png ? data : null,
+      doc.file.wrapper(0) == LwWrapper.png ? data : null,
       viPath == null
           ? const {}
           : resolveSubViIcons(
