@@ -31,7 +31,7 @@ pub const Table = enum(u16) {
     heap_types,
     /// one per DFDS section
     data_space,
-    /// one default value
+    /// one default value, flattened by its type. A type-map entry has none when it has UNSTORED3, UNSTORED10 or UNSTORED11; else, with HAS_SAVE_DATA or STORED_VALUE0, its whole value, read by the entry's type; else, for a cluster entry, some of its members end to end: with FRONT_PANEL_OPERATION member 2 (0-based) in a file saved before LabVIEW 10.0 and member 1 from 10.0, with CHART_HISTORY members 1 to 3. Before 10.0 every control and every diagram constant names its entry by its tdOffset attribute (0x127); from 10.0 none does, most entries are blocks of the compiled data space, and which control or constant an entry belongs to is not yet decoded
     data_slot,
     /// one per link info section. The links of a list are consecutive rows, and the lists cover LW_T_LINK in order
     link_list,
@@ -1474,18 +1474,28 @@ pub const LinkSlot = enum(u16) {
 };
 
 pub const TypeMapFlags = packed struct(u32) {
+    /// the entry's whole value is stored
     stored_value0: bool = false,
     _1: u1 = 0,
+    /// a cluster entry of which one member is stored: member 2 (0-based) before LabVIEW 10.0, member 1 from 10.0
     front_panel_operation: bool = false,
+    /// no value is stored
     unstored3: bool = false,
+    /// a cluster entry of which members 1 to 3 are stored
     chart_history: bool = false,
+    /// read as a cluster entry of which member 3 is stored; set in no entry of the corpus
     member3_stored: bool = false,
+    /// read as a cluster entry of which member 2 is stored; set in no entry of the corpus
     member2_stored: bool = false,
     _7: u2 = 0,
+    /// read as leaving out the first of the members a cluster entry stores; set in no entry of the corpus
     first_member_skipped: bool = false,
+    /// no value is stored
     unstored10: bool = false,
+    /// no value is stored; before LabVIEW 10.0, the value of the constant that names the entry is the default value of its type
     unstored11: bool = false,
     _12: u1 = 0,
+    /// the entry's whole value is stored, unless it has UNSTORED3, UNSTORED10 or UNSTORED11
     has_save_data: bool = false,
     _14: u18 = 0,
 };
@@ -1729,7 +1739,7 @@ pub const DataSlot = extern struct {
     entry: TypeMapEntryRow,
     /// bytes between the previous value and this one
     before: refs.BytesSpan,
-    /// the flattened value; for an entry that stores only some members of its cluster, those members flattened end to end
+    /// the flattened value; for a cluster entry that stores only some of its members, those members flattened end to end
     value: refs.BytesSpan,
 
     pub const header_name = "lw_data_slot";

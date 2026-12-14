@@ -711,16 +711,23 @@ typedef struct lw_type_map {
 
 /* Bits of lw_type_map_entry.flags whose role is named; the others are carried as they are. */
 typedef enum lw_type_map_flags : uint32_t {
-  LW_TYPE_MAP_FLAG_STORED_VALUE0 = 0x0001,
-  LW_TYPE_MAP_FLAG_FRONT_PANEL_OPERATION = 0x0004,
-  LW_TYPE_MAP_FLAG_UNSTORED3 = 0x0008,
-  LW_TYPE_MAP_FLAG_CHART_HISTORY = 0x0010,
-  LW_TYPE_MAP_FLAG_MEMBER3_STORED = 0x0020,
-  LW_TYPE_MAP_FLAG_MEMBER2_STORED = 0x0040,
-  LW_TYPE_MAP_FLAG_FIRST_MEMBER_SKIPPED = 0x0200,
-  LW_TYPE_MAP_FLAG_UNSTORED10 = 0x0400,
-  LW_TYPE_MAP_FLAG_UNSTORED11 = 0x0800,
-  LW_TYPE_MAP_FLAG_HAS_SAVE_DATA = 0x2000
+  LW_TYPE_MAP_FLAG_STORED_VALUE0 = 0x0001,        /* the entry's whole value is stored */
+  LW_TYPE_MAP_FLAG_FRONT_PANEL_OPERATION = 0x0004, /* a cluster entry of which one member is stored: member 2
+                                                     (0-based) before LabVIEW 10.0, member 1 from 10.0 */
+  LW_TYPE_MAP_FLAG_UNSTORED3 = 0x0008,            /* no value is stored */
+  LW_TYPE_MAP_FLAG_CHART_HISTORY = 0x0010,        /* a cluster entry of which members 1 to 3 are stored */
+  LW_TYPE_MAP_FLAG_MEMBER3_STORED = 0x0020,       /* read as a cluster entry of which member 3 is stored; set in no
+                                                     entry of the corpus */
+  LW_TYPE_MAP_FLAG_MEMBER2_STORED = 0x0040,       /* read as a cluster entry of which member 2 is stored; set in no
+                                                     entry of the corpus */
+  LW_TYPE_MAP_FLAG_FIRST_MEMBER_SKIPPED = 0x0200, /* read as leaving out the first of the members a cluster entry
+                                                     stores; set in no entry of the corpus */
+  LW_TYPE_MAP_FLAG_UNSTORED10 = 0x0400,           /* no value is stored */
+  LW_TYPE_MAP_FLAG_UNSTORED11 = 0x0800,           /* no value is stored; before LabVIEW 10.0, the value of the
+                                                     constant that names the entry is the default value of its
+                                                     type */
+  LW_TYPE_MAP_FLAG_HAS_SAVE_DATA = 0x2000         /* the entry's whole value is stored, unless it has UNSTORED3,
+                                                     UNSTORED10 or UNSTORED11 */
 } lw_type_map_flags;
 
 typedef struct lw_type_map_entry {
@@ -756,13 +763,17 @@ typedef struct lw_data_space {
   lw_span rest;           /* undecoded: what follows the last value the library could measure */
 } lw_data_space;
 
-/* One default value, flattened by its type. A type-map entry has one when it has HAS_SAVE_DATA without
- * UNSTORED11 (0x800), when it has STORED_VALUE0, or when it stores some members of its cluster; which
- * control an entry belongs to is not yet decoded. */
+/* One default value, flattened by its type. A type-map entry has none when it has UNSTORED3, UNSTORED10 or
+ * UNSTORED11; else, with HAS_SAVE_DATA or STORED_VALUE0, its whole value, read by the entry's type; else,
+ * for a cluster entry, some of its members end to end: with FRONT_PANEL_OPERATION member 2 (0-based) in a
+ * file saved before LabVIEW 10.0 and member 1 from 10.0, with CHART_HISTORY members 1 to 3. Before 10.0
+ * every control and every diagram constant names its entry by its tdOffset attribute (0x127); from 10.0
+ * none does, most entries are blocks of the compiled data space, and which control or constant an entry
+ * belongs to is not yet decoded. */
 typedef struct lw_data_slot {
   lw_type_map_entry_row entry; /* the entry it is the value of */
   lw_span before;         /* undecoded: bytes between the previous value and this one */
-  lw_span value;          /* the flattened value; for an entry that stores only some members of its cluster,
+  lw_span value;          /* the flattened value; for a cluster entry that stores only some of its members,
                              those members flattened end to end */
 } lw_data_slot;
 

@@ -1876,15 +1876,34 @@ enum LwLinkSlot {
 
 /// The values of `lw_type_map_flags`.
 extension type const LwTypeMapFlags(int bits) {
+  /// The entry's whole value is stored.
   static const storedValue0 = LwTypeMapFlags(1);
+
+  /// A cluster entry of which one member is stored: member 2 (0-based) before LabVIEW 10.0, member 1 from 10.0.
   static const frontPanelOperation = LwTypeMapFlags(4);
+
+  /// No value is stored.
   static const unstored3 = LwTypeMapFlags(8);
+
+  /// A cluster entry of which members 1 to 3 are stored.
   static const chartHistory = LwTypeMapFlags(16);
+
+  /// Read as a cluster entry of which member 3 is stored; set in no entry of the corpus.
   static const member3Stored = LwTypeMapFlags(32);
+
+  /// Read as a cluster entry of which member 2 is stored; set in no entry of the corpus.
   static const member2Stored = LwTypeMapFlags(64);
+
+  /// Read as leaving out the first of the members a cluster entry stores; set in no entry of the corpus.
   static const firstMemberSkipped = LwTypeMapFlags(512);
+
+  /// No value is stored.
   static const unstored10 = LwTypeMapFlags(1024);
+
+  /// No value is stored; before LabVIEW 10.0, the value of the constant that names the entry is the default value of its type.
   static const unstored11 = LwTypeMapFlags(2048);
+
+  /// The entry's whole value is stored, unless it has UNSTORED3, UNSTORED10 or UNSTORED11.
   static const hasSaveData = LwTypeMapFlags(8192);
   bool has(LwTypeMapFlags flag) => bits & flag.bits != 0;
   LwTypeMapFlags operator |(LwTypeMapFlags other) => LwTypeMapFlags(bits | other.bits);
@@ -2034,7 +2053,7 @@ mixin _LwDocumentTables {
   /// One per DFDS section.
   LwDataSpaceRows get dataSpaces => _view(LwTable.dataSpaces, LwDataSpaceRows.rowSize, LwDataSpaceRows._);
 
-  /// One default value.
+  /// One default value, flattened by its type. A type-map entry has none when it has UNSTORED3, UNSTORED10 or UNSTORED11; else, with HAS_SAVE_DATA or STORED_VALUE0, its whole value, read by the entry's type; else, for a cluster entry, some of its members end to end: with FRONT_PANEL_OPERATION member 2 (0-based) in a file saved before LabVIEW 10.0 and member 1 from 10.0, with CHART_HISTORY members 1 to 3. Before 10.0 every control and every diagram constant names its entry by its tdOffset attribute (0x127); from 10.0 none does, most entries are blocks of the compiled data space, and which control or constant an entry belongs to is not yet decoded.
   LwDataSlotRows get dataSlots => _view(LwTable.dataSlots, LwDataSlotRows.rowSize, LwDataSlotRows._);
 
   /// One per link info section. The links of a list are consecutive rows, and the lists cover LW_T_LINK in order.
@@ -6371,7 +6390,7 @@ final class LwDataSpaceBuilder extends LwDataSpaceRows {
   }
 }
 
-/// One default value.
+/// One default value, flattened by its type. A type-map entry has none when it has UNSTORED3, UNSTORED10 or UNSTORED11; else, with HAS_SAVE_DATA or STORED_VALUE0, its whole value, read by the entry's type; else, for a cluster entry, some of its members end to end: with FRONT_PANEL_OPERATION member 2 (0-based) in a file saved before LabVIEW 10.0 and member 1 from 10.0, with CHART_HISTORY members 1 to 3. Before 10.0 every control and every diagram constant names its entry by its tdOffset attribute (0x127); from 10.0 none does, most entries are blocks of the compiled data space, and which control or constant an entry belongs to is not yet decoded.
 final class LwDataSlotRows extends LwRows {
   LwDataSlotRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -6387,7 +6406,7 @@ final class LwDataSlotRows extends LwRows {
   /// Bytes between the previous value and this one.
   LwSpan before(int i) => LwSpan(_u32[i * 5 + 1] << _wordBits | _u32[i * 5 + 2]);
 
-  /// The flattened value; for an entry that stores only some members of its cluster, those members flattened end to end.
+  /// The flattened value; for a cluster entry that stores only some of its members, those members flattened end to end.
   LwSpan value(int i) => LwSpan(_u32[i * 5 + 3] << _wordBits | _u32[i * 5 + 4]);
 }
 

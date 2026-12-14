@@ -87,5 +87,5 @@ pub const pins = [_]Pin{
     .{ .table = "primitive", .rows = 257, .hash = 0x744e1d560988fcde },
     .{ .table = "primitive_terminal", .rows = 1717, .hash = 0xe83bf5affc56f502 },
     .{ .table = "rule", .rows = 28, .hash = 0x3ac06d68ea5c9464 },
-    .{ .table = "enum", .rows = 578, .hash = 0x4b9e86388eb7a1e4 },
+    .{ .table = "enum", .rows = 578, .hash = 0x42dd7c5117f4af73 },
 };

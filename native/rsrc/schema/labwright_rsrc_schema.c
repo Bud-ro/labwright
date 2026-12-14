@@ -216,7 +216,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 #define data_slot_FIELDS(F, N, R, E, P, X)                                                             \
   P(lw_data_slot, entry, 0, "the entry it is the value of")     \
   F(lw_data_slot, before, LW_UNDECODED, 0, LW_NO_TABLE, "bytes between the previous value and this one") \
-  F(lw_data_slot, value, LW_SPAN, 0, LW_NO_TABLE, "the flattened value; for an entry that stores only some members of its cluster, those members flattened end to end")
+  F(lw_data_slot, value, LW_SPAN, 0, LW_NO_TABLE, "the flattened value; for a cluster entry that stores only some of its members, those members flattened end to end")
 
 #define link_list_FIELDS(F, N, R, E, P, X)                                                             \
   P(lw_link_list, section, 0, "the LIvi, LIbd, LIfp or LIds section")  \
@@ -1626,16 +1626,16 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_TAG, "the tag byte of a member's name record; role not established")
     VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_NAME, "the member's name")
     VALUE(lw_link_slot, LW_LINK_SLOT_GUID, "the GUID of a VIVI link, as 36 characters")
-    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_STORED_VALUE0, "")
-    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_FRONT_PANEL_OPERATION, "")
-    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_UNSTORED3, "")
-    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_CHART_HISTORY, "")
-    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_MEMBER3_STORED, "")
-    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_MEMBER2_STORED, "")
-    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_FIRST_MEMBER_SKIPPED, "")
-    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_UNSTORED10, "")
-    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_UNSTORED11, "")
-    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_HAS_SAVE_DATA, "")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_STORED_VALUE0, "the entry's whole value is stored")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_FRONT_PANEL_OPERATION, "a cluster entry of which one member is stored: member 2 (0-based) before LabVIEW 10.0, member 1 from 10.0")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_UNSTORED3, "no value is stored")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_CHART_HISTORY, "a cluster entry of which members 1 to 3 are stored")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_MEMBER3_STORED, "read as a cluster entry of which member 3 is stored; set in no entry of the corpus")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_MEMBER2_STORED, "read as a cluster entry of which member 2 is stored; set in no entry of the corpus")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_FIRST_MEMBER_SKIPPED, "read as leaving out the first of the members a cluster entry stores; set in no entry of the corpus")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_UNSTORED10, "no value is stored")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_UNSTORED11, "no value is stored; before LabVIEW 10.0, the value of the constant that names the entry is the default value of its type")
+    BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_HAS_SAVE_DATA, "the entry's whole value is stored, unless it has UNSTORED3, UNSTORED10 or UNSTORED11")
 };
 
 __attribute__((visibility("hidden"))) const uint32_t lw_schema_enum_value_count = COUNT(lw_schema_enum_values);
@@ -1672,7 +1672,7 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_TYPE_MAP_ENTRY, "type_map_entry", type_map_entry, lw_type_map_entry, LW_STORED, "one per entry of a type map")
     INFO(LW_T_HEAP_TYPES, "heap_types", heap_types, lw_heap_types, LW_STORED, "one per DTHP section")
     INFO(LW_T_DATA_SPACE, "data_space", data_space, lw_data_space, LW_STORED, "one per DFDS section")
-    INFO(LW_T_DATA_SLOT, "data_slot", data_slot, lw_data_slot, LW_STORED, "one default value")
+    INFO(LW_T_DATA_SLOT, "data_slot", data_slot, lw_data_slot, LW_STORED, "one default value, flattened by its type. A type-map entry has none when it has UNSTORED3, UNSTORED10 or UNSTORED11; else, with HAS_SAVE_DATA or STORED_VALUE0, its whole value, read by the entry's type; else, for a cluster entry, some of its members end to end: with FRONT_PANEL_OPERATION member 2 (0-based) in a file saved before LabVIEW 10.0 and member 1 from 10.0, with CHART_HISTORY members 1 to 3. Before 10.0 every control and every diagram constant names its entry by its tdOffset attribute (0x127); from 10.0 none does, most entries are blocks of the compiled data space, and which control or constant an entry belongs to is not yet decoded")
     INFO(LW_T_LINK_LIST, "link_list", link_list, lw_link_list, LW_STORED, "one per link info section. The links of a list are consecutive rows, and the lists cover LW_T_LINK in order")
     INFO(LW_T_LINK, "link", link, lw_link, LW_STORED, "one dependency; a list's links are consecutive rows")
     INFO(LW_T_LINK_PART, "link_part", link_part, lw_link_part, LW_STORED, "the pieces of a dependency's body, in file order")
