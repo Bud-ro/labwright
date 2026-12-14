@@ -2175,10 +2175,10 @@ typedef struct lw_case_range {
 } lw_case_range;
 
 typedef enum lw_constant_kind : uint8_t {
-  LW_CONSTANT_UNDECODED,    /* only `raw`. An empty `raw`: the object holds no constValue record (attribute
-                               0x26c), and where its value is held is not yet decoded. A complex constant is
-                               one: the corpus holds only complex zeros, so the order of its parts is not yet
-                               established */
+  LW_CONSTANT_UNDECODED,    /* only `raw`: the value, which the library does not read by its type; empty where the
+                               file holds it as a number, and where the library finds no value for it, which no
+                               diagram constant of the corpus is. A complex constant is one: the corpus holds only
+                               complex zeros, so the order of its parts is not yet established */
   LW_CONSTANT_INTEGER,      /* integer */
   LW_CONSTANT_FLOAT,        /* number */
   LW_CONSTANT_BOOLEAN,      /* integer: 0 or 1 */
@@ -2189,7 +2189,10 @@ typedef enum lw_constant_kind : uint8_t {
                                fixed-size type (a number or a boolean); raw then holds them after the dimensions */
   LW_CONSTANT_CLUSTER,      /* elements_*: one row of LW_T_CONSTANT per member, in member order */
   LW_CONSTANT_REFNUM,       /* integer: the refnum the file holds */
-  LW_CONSTANT_TIMESTAMP     /* integer: whole seconds since 1904-01-01 00:00 UTC. fraction: the part of a second */
+  LW_CONSTANT_TIMESTAMP,    /* integer: whole seconds since 1904-01-01 00:00 UTC. fraction: the part of a second */
+  LW_CONSTANT_TYPE_DEFAULT  /* the default value of its type. A constant of a file saved before LabVIEW 10.0 with no
+                               constValue attribute (0x26c) whose tdOffset attribute (0x127) names a type-map entry
+                               with UNSTORED11 (0x800) and no data slot; raw is empty */
 } lw_constant_kind;
 
 /* The most elements of a fixed-size type an array constant is given rows of LW_T_CONSTANT for. */
@@ -2215,7 +2218,8 @@ typedef struct lw_constant {
                                A constant with no constValue attribute (0x26c), as files of LabVIEW 8.0 to 9.0
                                hold them, holds the value of the default data its tdOffset attribute (0x127) names, a
                                0-based place among the entries of the file's one type map; empty when that entry
-                               has no data slot */
+                               has no data slot, and the kind is then LW_CONSTANT_TYPE_DEFAULT where the entry has
+                               UNSTORED11 (0x800) */
   lw_span label;            /* text: the label shown beside it; empty when none */
   lw_span format;           /* text: how it is shown, the characters its formatStyle attribute (0x74) packs in a
                                number, as lw_object.label; empty when none. A format string, when it has one,

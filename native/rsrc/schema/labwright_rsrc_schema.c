@@ -409,7 +409,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_constant, integer, LW_I64, 0, LW_NO_TABLE, "an integer or boolean value") \
   F(lw_constant, number, LW_F64, 0, LW_NO_TABLE, "a floating-point value; for an extended-precision value (type code 0x0b), the nearest double; raw is exact") \
   F(lw_constant, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "a text or path body") \
-  F(lw_constant, raw, LW_SPAN, 0, LW_NO_TABLE, "the flattened value as the file holds it. A constant with no constValue attribute (0x26c), as files of LabVIEW 8.0 to 9.0 hold them, holds the value of the default data its tdOffset attribute (0x127) names, a 0-based place among the entries of the file's one type map; empty when that entry has no data slot") \
+  F(lw_constant, raw, LW_SPAN, 0, LW_NO_TABLE, "the flattened value as the file holds it. A constant with no constValue attribute (0x26c), as files of LabVIEW 8.0 to 9.0 hold them, holds the value of the default data its tdOffset attribute (0x127) names, a 0-based place among the entries of the file's one type map; empty when that entry has no data slot, and the kind is then LW_CONSTANT_TYPE_DEFAULT where the entry has UNSTORED11 (0x800)") \
   F(lw_constant, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "the label shown beside it; empty when none") \
   F(lw_constant, format, LW_TEXT, 0, LW_T_UTF8_TEXT, "how it is shown: the characters its formatStyle attribute packs in a number; empty when none") \
   R(lw_constant, elements, "the elements of an array, or the members of a cluster") \
@@ -1409,7 +1409,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_bound, LW_BOUND_SINGLE, "")
     VALUE(lw_bound, LW_BOUND_INCLUSIVE, "")
     VALUE(lw_bound, LW_BOUND_OPEN, "")
-    VALUE(lw_constant_kind, LW_CONSTANT_UNDECODED, "only `raw`. An empty `raw`: the object holds no constValue record (attribute 0x26c), and where its value is held is not yet decoded. A complex constant is one: the corpus holds only complex zeros, so the order of its parts is not yet established")
+    VALUE(lw_constant_kind, LW_CONSTANT_UNDECODED, "only `raw`: the value, which the library does not read by its type; empty where the file holds it as a number, and where the library finds no value for it, which no diagram constant of the corpus is. A complex constant is one: the corpus holds only complex zeros, so the order of its parts is not yet established")
     VALUE(lw_constant_kind, LW_CONSTANT_INTEGER, "integer")
     VALUE(lw_constant_kind, LW_CONSTANT_FLOAT, "number")
     VALUE(lw_constant_kind, LW_CONSTANT_BOOLEAN, "integer: 0 or 1")
@@ -1419,6 +1419,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_constant_kind, LW_CONSTANT_CLUSTER, "elements_*: one row of LW_T_CONSTANT per member, in member order")
     VALUE(lw_constant_kind, LW_CONSTANT_REFNUM, "integer: the refnum the file holds")
     VALUE(lw_constant_kind, LW_CONSTANT_TIMESTAMP, "integer: whole seconds since 1904-01-01 00:00 UTC. fraction: the part of a second")
+    VALUE(lw_constant_kind, LW_CONSTANT_TYPE_DEFAULT, "the default value of its type. A constant of a file saved before LabVIEW 10.0 with no constValue attribute (0x26c) whose tdOffset attribute (0x127) names a type-map entry with UNSTORED11 (0x800) and no data slot; raw is empty")
     BIT(lw_range, LW_RANGE_MINIMUM, "")
     BIT(lw_range, LW_RANGE_MAXIMUM, "")
     VALUE(lw_junction, LW_JUNCTION_NONE, "")

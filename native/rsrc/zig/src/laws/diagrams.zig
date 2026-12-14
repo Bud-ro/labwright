@@ -588,6 +588,47 @@ fn constantRawIsValue(ctx: *Ctx) void {
 const seconds_1970: i64 = 2082844800;
 const seconds_2100: i64 = 6255590400;
 
+const default_data = 0x25a;
+const td_offset = 0x127;
+const unstored11 = 0x0800;
+
+fn pre100UnstoredConstantsZero(ctx: *Ctx) void {
+    const maps = ctx.rows(.type_map);
+    if (maps.len != 1) return;
+    const entries = ctx.rows(.type_map_entry);
+    const slots = ctx.rows(.data_slot);
+    const records = ctx.heapRecords();
+    const o = ctx.rows(.object);
+    for (ctx.rows(.constant), 0..) |k, i| {
+        const object = k.object.get(o) orelse continue;
+        if (object.heap != .diagram) continue;
+        var value: ?law.types.Record = null;
+        var offset: ?u32 = null;
+        var it = law.ownRecords(records, object);
+        while (it.next()) |x| {
+            const r = records[x];
+            if (value == null and r.id == default_data and (r.shape == .number or r.shape == .bytes)) value = r;
+            if (offset == null and r.id == td_offset and r.shape == .number) offset = r.value;
+        }
+        const v = value orelse continue;
+        const n = offset orelse continue;
+        if (n >= maps[0].entries.count) continue;
+        const entry = maps[0].entries.first.index().? + n;
+        if (@as(u32, @bitCast(entries[entry].flags)) & unstored11 == 0) continue;
+        const slotted = for (slots) |s| {
+            if (s.entry.is(entry)) break true;
+        } else false;
+        if (slotted) continue;
+        const zero = switch (v.shape) {
+            .number => v.value == 0,
+            .bytes => std.mem.allEqual(u8, ctx.bytes(.{ .at = v.value, .len = v.extent }), 0),
+            else => false,
+        };
+        ctx.count(v.shape, 1);
+        if (!zero) ctx.fail(.constant, i, "a defaultData {t} that is not zero", .{v.shape});
+    }
+}
+
 fn constantTimestampsDated(ctx: *Ctx) void {
     for (ctx.rows(.constant), 0..) |x, i| {
         if (x.kind != .timestamp) continue;
@@ -811,6 +852,7 @@ pub const laws = [_]law.Law{
         .{ .key = "constant_refnum", .count = 1249 },
         .{ .key = "constant_timestamp", .count = 49 },
     } },
+    .{ .name = "pre100_unstored_constants_zero", .statement = "a diagram constant that holds a defaultData record (0x25a) and whose tdOffset (0x127) names a type-map entry with UNSTORED11 (0x800) and no data slot holds zero bytes there; the constants of each record shape equal the pinned table", .needs = &.{ .constant, .object, .record, .heap, .type_map, .type_map_entry, .data_slot }, .check = pre100UnstoredConstantsZero, .expect = .{ .documents = 1, .violations = 1, .reason = "a variant constant whose defaultData holds 20 bytes that are not all zero; whether they are the flattened empty variant is not established" }, .key = .enumeration, .key_enum = "lw_record_shape", .pins = &.{ .{ .key = "record_number", .count = 7 }, .{ .key = "record_bytes", .count = 25 } } },
     .{ .name = "constant_timestamps_dated", .statement = "a timestamp constant is the zero of 1904-01-01 00:00 UTC or a moment from 1970 to 2100", .needs = &.{.constant}, .check = constantTimestampsDated, .expect = .{ .documents = 4, .violations = 7, .reason = "one timestamp of -32400 s, nine hours before the zero, in a snippet of NI XNET frame timing, two waveform t0 constants of -9582782400 s, read from the default data of a LabVIEW 9.0 snippet, and four control default values of -9593251200 s, 1600-01-01 00:00 UTC, in two VIs" } },
     .{ .name = "constant_path_parts", .statement = "a path constant's parts are the components its body counts, end to end after its head, and its base is the type its body names; no other constant has parts", .needs = &.{ .constant, .derived_text }, .check = constantPathParts },
     .{ .name = "draw_rows_grouped", .statement = "the draw rows of each diagram and panel are contiguous, the diagrams first", .needs = &.{ .draw, .object }, .check = drawRowsGrouped },

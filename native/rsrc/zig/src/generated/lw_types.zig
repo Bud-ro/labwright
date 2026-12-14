@@ -1038,7 +1038,7 @@ pub const Bound = enum(u8) {
 };
 
 pub const ConstantKind = enum(u8) {
-    /// only `raw`. An empty `raw`: the object holds no constValue record (attribute 0x26c), and where its value is held is not yet decoded. A complex constant is one: the corpus holds only complex zeros, so the order of its parts is not yet established
+    /// only `raw`: the value, which the library does not read by its type; empty where the file holds it as a number, and where the library finds no value for it, which no diagram constant of the corpus is. A complex constant is one: the corpus holds only complex zeros, so the order of its parts is not yet established
     undecoded = 0,
     /// integer
     integer = 1,
@@ -1058,6 +1058,8 @@ pub const ConstantKind = enum(u8) {
     refnum = 8,
     /// integer: whole seconds since 1904-01-01 00:00 UTC. fraction: the part of a second
     timestamp = 9,
+    /// the default value of its type. A constant of a file saved before LabVIEW 10.0 with no constValue attribute (0x26c) whose tdOffset attribute (0x127) names a type-map entry with UNSTORED11 (0x800) and no data slot; raw is empty
+    type_default = 10,
 };
 
 pub const Range = packed struct(u8) {
@@ -2980,7 +2982,7 @@ pub const Constant = extern struct {
     number: f64,
     /// a text or path body
     text: refs.TextSpan,
-    /// the flattened value as the file holds it. A constant with no constValue attribute (0x26c), as files of LabVIEW 8.0 to 9.0 hold them, holds the value of the default data its tdOffset attribute (0x127) names, a 0-based place among the entries of the file's one type map; empty when that entry has no data slot
+    /// the flattened value as the file holds it. A constant with no constValue attribute (0x26c), as files of LabVIEW 8.0 to 9.0 hold them, holds the value of the default data its tdOffset attribute (0x127) names, a 0-based place among the entries of the file's one type map; empty when that entry has no data slot, and the kind is then LW_CONSTANT_TYPE_DEFAULT where the entry has UNSTORED11 (0x800)
     raw: refs.BytesSpan,
     /// the label shown beside it; empty when none
     label: refs.TextSpan,

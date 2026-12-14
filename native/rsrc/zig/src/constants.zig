@@ -14,7 +14,7 @@ const Code = types.Code;
 const gpa = doc_file.gpa;
 const none = rows.none;
 
-pub const Kind = enum(u8) { undecoded, integer, float, boolean, text, path, array, cluster, refnum, timestamp };
+pub const Kind = enum(u8) { undecoded, integer, float, boolean, text, path, array, cluster, refnum, timestamp, type_default };
 
 const word = 4;
 const max_dims = 8;
@@ -391,7 +391,9 @@ fn formatOf(c: *const Ctx, r: u32) u32 {
     return last;
 }
 
-fn pre100DefaultValue(c: *const Ctx, r: u32) ?Span {
+const Pre100Default = union(enum) { slot: Span, unstored };
+
+fn pre100DefaultValue(c: *const Ctx, r: u32) ?Pre100Default {
     const offset = c.facts[r].pre100_td_offset orelse return null;
     const maps = c.doc.get(.type_map);
     if (maps.len != 1 or offset >= maps[0].entries_count) return null;
@@ -402,7 +404,8 @@ fn pre100DefaultValue(c: *const Ctx, r: u32) ?Span {
             return std.math.order(e, s.entry);
         }
     }.order);
-    return if (at < slots.len and slots[at].entry == entry) slots[at].value else null;
+    if (at < slots.len and slots[at].entry == entry) return .{ .slot = slots[at].value };
+    return if (c.doc.get(.type_map_entry)[entry].flags & @backingInt(@import("dataspace.zig").Flag.unstored11) != 0) .unstored else null;
 }
 
 fn stored(b: *Builder, row: *rows.Constant, rec_row: u32) error{OutOfMemory}!void {
@@ -454,7 +457,13 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
         const rec_row = c.facts[r].const_value;
         if (rec_row != none) {
             try stored(&b, &row, rec_row);
-        } else if (pre100DefaultValue(c, r)) |span| try slotted(&b, &row, span);
+        } else if (pre100DefaultValue(c, r)) |d| switch (d) {
+            .slot => |span| try slotted(&b, &row, span),
+            .unstored => {
+                row.kind = @backingInt(Kind.type_default);
+                row.by_type = 1;
+            },
+        };
         try list.append(gpa, row);
     }
     for (c.objects, 0..) |obj, ri| {
@@ -464,8 +473,12 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
         const rec_row = c.facts[r].default_data;
         if (rec_row != none) {
             try stored(&b, &row, rec_row);
-        } else if (pre100DefaultValue(c, r)) |span| {
-            try slotted(&b, &row, span);
+        } else if (pre100DefaultValue(c, r)) |d| switch (d) {
+            .slot => |span| try slotted(&b, &row, span),
+            .unstored => {
+                try defaults.append(gpa, none);
+                continue;
+            },
         } else {
             try defaults.append(gpa, none);
             continue;

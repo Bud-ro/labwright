@@ -1223,7 +1223,7 @@ enum LwBound {
 
 /// The values of `lw_constant_kind`.
 enum LwConstantKind {
-  /// Only `raw`. An empty `raw`: the object holds no constValue record (attribute 0x26c), and where its value is held is not yet decoded. A complex constant is one: the corpus holds only complex zeros, so the order of its parts is not yet established.
+  /// Only `raw`: the value, which the library does not read by its type; empty where the file holds it as a number, and where the library finds no value for it, which no diagram constant of the corpus is. A complex constant is one: the corpus holds only complex zeros, so the order of its parts is not yet established.
   undecoded(0),
 
   /// Integer.
@@ -1251,7 +1251,10 @@ enum LwConstantKind {
   refnum(8),
 
   /// Integer: whole seconds since 1904-01-01 00:00 UTC. fraction: the part of a second.
-  timestamp(9);
+  timestamp(9),
+
+  /// The default value of its type. A constant of a file saved before LabVIEW 10.0 with no constValue attribute (0x26c) whose tdOffset attribute (0x127) names a type-map entry with UNSTORED11 (0x800) and no data slot; raw is empty.
+  typeDefault(10);
 
   const LwConstantKind(this.value);
   final int value;
@@ -9029,7 +9032,7 @@ final class LwConstantRows extends LwRows {
   /// A text or path body.
   LwSpan text(int i) => LwSpan(_u32[i * 26 + 8] << _wordBits | _u32[i * 26 + 9]);
 
-  /// The flattened value as the file holds it. A constant with no constValue attribute (0x26c), as files of LabVIEW 8.0 to 9.0 hold them, holds the value of the default data its tdOffset attribute (0x127) names, a 0-based place among the entries of the file's one type map; empty when that entry has no data slot.
+  /// The flattened value as the file holds it. A constant with no constValue attribute (0x26c), as files of LabVIEW 8.0 to 9.0 hold them, holds the value of the default data its tdOffset attribute (0x127) names, a 0-based place among the entries of the file's one type map; empty when that entry has no data slot, and the kind is then LW_CONSTANT_TYPE_DEFAULT where the entry has UNSTORED11 (0x800).
   LwSpan raw(int i) => LwSpan(_u32[i * 26 + 10] << _wordBits | _u32[i * 26 + 11]);
 
   /// The label shown beside it; empty when none.
