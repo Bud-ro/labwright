@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:labwright_rsrc/edit.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:labwright_rsrc/testing.dart';
 import 'package:test/test.dart';

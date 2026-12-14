@@ -11,6 +11,9 @@ void main() {
       File(output).readAsStringSync(),
       reason: 'run dart run tool/gen_tables.dart',
     );
+    for (final MapEntry(key: path, value: combinator) in barrels.entries) {
+      expect(await formatted(generateBarrel(combinator)), File(path).readAsStringSync(), reason: path);
+    }
   });
 
   test('formatting keeps text outside ASCII', () async {
