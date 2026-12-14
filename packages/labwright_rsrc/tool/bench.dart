@@ -11,7 +11,7 @@ int touch(RsrcDocument doc) {
   var sum = 0;
   final objects = doc.objects;
   for (var i = 0; i < objects.length; i++) {
-    sum += objects.oid(i) + objects.left(i) + objects.label(i).len;
+    sum += objects.oid(i) + objects.boundsLeft(i) + objects.label(i).len;
   }
   final wires = doc.wires;
   for (var i = 0; i < wires.length; i++) {
@@ -48,7 +48,7 @@ int touchObjects(RsrcDocument doc) {
   var sum = 0;
   final objects = doc.objects;
   for (var i = 0; i < objects.length; i++) {
-    sum += objects.oid(i) + objects.left(i) + objects.label(i).len;
+    sum += objects.oid(i) + objects.boundsLeft(i) + objects.label(i).len;
   }
   return sum;
 }

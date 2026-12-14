@@ -123,7 +123,7 @@ fn storedBounds(ctx: *Ctx, records: law.Rows(.record), o: law.types.Object) ?[4]
 }
 
 fn touches(a: [4]i32, o: law.types.Object) bool {
-    return a[0] <= o.right and o.left <= a[2] and a[1] <= o.bottom and o.top <= a[3];
+    return a[0] <= o.bounds_right and o.bounds_left <= a[2] and a[1] <= o.bounds_bottom and o.bounds_top <= a[3];
 }
 
 fn attachmentArrowsFromLabels(ctx: *Ctx) void {
@@ -140,7 +140,7 @@ fn attachmentArrowsFromLabels(ctx: *Ctx) void {
         } else continue;
         if (target == .none or !target.at(objects).has_bounds.set) continue;
         const stored = storedBounds(ctx, records, arrow) orelse continue;
-        const at: [4]i32 = .{ label.left + stored[1], label.top + stored[0], label.left + stored[3], label.top + stored[2] };
+        const at: [4]i32 = .{ label.bounds_left + stored[1], label.bounds_top + stored[0], label.bounds_left + stored[3], label.bounds_top + stored[2] };
         if (!touches(at, label) or !touches(at, target.at(objects))) ctx.fail(.object, r.target, "at {d},{d},{d},{d} from its label {d} touches not both it and {d}", .{ at[0], at[1], at[2], at[3], r.owner, target });
     }
 }
@@ -769,7 +769,7 @@ fn drawRowsSayWhat(ctx: *Ctx) void {
     for (ctx.rows(.draw), 0..) |d, i| {
         const at: u32 = @intCast(i);
         const signal = if (d.wire.get(wires)) |w| w.object == d.object else false;
-        if (signal and (d.left | d.top | d.right | d.bottom) != 0) ctx.fail(.draw, at, "the signal of wire {d} drawn with a rect", .{d.wire});
+        if (signal and (d.rect_left | d.rect_top | d.rect_right | d.rect_bottom) != 0) ctx.fail(.draw, at, "the signal of wire {d} drawn with a rect", .{d.wire});
         if ((d.wire != .none) != (d.flags.wire_terminal or signal)) ctx.fail(.draw, at, "flags 0x{x} and wire {d}", .{ law.tallyKey(d.flags), d.wire });
         if (d.glyph != law.none and !d.flags.glyph) ctx.fail(.draw, at, "flags 0x{x} and glyph {d}", .{ law.tallyKey(d.flags), d.glyph });
         if (d.target != .none and d.part != .arrow) ctx.fail(.draw, at, "part {d} with a target", .{d.part});
@@ -870,7 +870,7 @@ fn underConstant(o: law.Rows(.object), r: law.types.ObjectRow) bool {
 }
 
 fn bounds(x: law.types.Object) [4]i32 {
-    return .{ x.left, x.top, x.right, x.bottom };
+    return .{ x.bounds_left, x.bounds_top, x.bounds_right, x.bounds_bottom };
 }
 
 fn constantBodiesBesideLabels(ctx: *Ctx) void {
@@ -886,7 +886,7 @@ fn constantBodiesBesideLabels(ctx: *Ctx) void {
         const b = bounds(d.object.at(o));
         const l = bounds(o[shownLabel(ctx, o, hidden, d.object) orelse continue]);
         if (l[0] < b[0] or l[1] < b[1] or l[2] > b[2] or l[3] > b[3]) continue;
-        const r = [4]i32{ d.left, d.top, d.right, d.bottom };
+        const r = [4]i32{ d.rect_left, d.rect_top, d.rect_right, d.rect_bottom };
         const hull = [4]i32{ @min(r[0], l[0]), @min(r[1], l[1]), @max(r[2], l[2]), @max(r[3], l[3]) };
         if (!std.meta.eql(hull, b)) ctx.fail(.draw, i, "drawn at {d},{d},{d},{d} with its label at {d},{d},{d},{d}, which together span {d},{d},{d},{d}, not its bounds {d},{d},{d},{d}", .{ r[0], r[1], r[2], r[3], l[0], l[1], l[2], l[3], hull[0], hull[1], hull[2], hull[3], b[0], b[1], b[2], b[3] });
     }

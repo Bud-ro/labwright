@@ -162,7 +162,38 @@ String _spanText(Pointer<Uint8> at) {
   return utf8.decode(Uint8List.sublistView(_catalogPool, words[0], words[0] + words[1]));
 }
 
-String _docLine(String text, String indent) => text.isEmpty ? '' : '$indent/// ${_sentence(text)}\n';
+const _docWidth = 100;
+
+String _docLine(String text, String indent) {
+  if (text.trim().isEmpty) return '';
+  final paragraphs = text.trim().split('\n\n');
+  final first = paragraphs.first;
+  final end = first.indexOf('. ');
+  final summary = end < 0 ? first : first.substring(0, end + 1);
+  final rest = [if (end >= 0) first.substring(end + 2), ...paragraphs.skip(1)];
+  final out = StringBuffer(_wrapped(_sentence(summary), indent));
+  for (final p in rest.where((p) => p.trim().isNotEmpty)) {
+    out
+      ..writeln('$indent///')
+      ..write(_wrapped(_sentence(p), indent));
+  }
+  return out.toString();
+}
+
+String _wrapped(String text, String indent) {
+  final out = StringBuffer();
+  var line = '';
+  for (final word in text.split(' ').where((w) => w.isNotEmpty)) {
+    if (line.isNotEmpty && line.length + 1 + word.length > _docWidth) {
+      out.writeln('$indent/// $line');
+      line = word;
+    } else {
+      line = line.isEmpty ? word : '$line $word';
+    }
+  }
+  if (line.isNotEmpty) out.writeln('$indent/// $line');
+  return out.toString();
+}
 
 String _sentence(String text) {
   final t = text.trim();

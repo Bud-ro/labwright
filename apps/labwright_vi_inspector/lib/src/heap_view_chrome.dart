@@ -209,10 +209,10 @@ Rect rowContentRect(
   for (final o in rows) {
     if (!objects.hasBounds(o)) continue;
     any = true;
-    minX = math.min(minX, objects.left(o));
-    minY = math.min(minY, objects.top(o));
-    maxX = math.max(maxX, objects.right(o));
-    maxY = math.max(maxY, objects.bottom(o));
+    minX = math.min(minX, objects.boundsLeft(o));
+    minY = math.min(minY, objects.boundsTop(o));
+    maxX = math.max(maxX, objects.boundsRight(o));
+    maxY = math.max(maxY, objects.boundsBottom(o));
   }
   if (!any) return Rect.zero;
   return Rect.fromLTRB(

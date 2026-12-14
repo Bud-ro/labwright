@@ -188,7 +188,7 @@ void main() {
     final rules = LwCatalog.rules;
     expect('${rules.name(LwRule.rowRange.value)} ${rules.rule(LwRule.rowRange.value).name}', 'row_range rowRange');
     final values = LwCatalog.enums;
-    expect(values.type(0), 'lw_status');
+    expect('${values.type(0)} ${values.name(0)}', 'lw_sentinel none');
   });
 
   test('each identifier names the catalog row of its key, and a key the catalog lacks names none', () {

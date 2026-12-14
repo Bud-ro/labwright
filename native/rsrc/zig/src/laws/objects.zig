@@ -101,9 +101,9 @@ fn objectIdsUnique(ctx: *Ctx) void {
 fn objectBoundsSane(ctx: *Ctx) void {
     for (ctx.rows(.object), 0..) |o, i| {
         if (!o.has_bounds.set) continue;
-        for ([_]i32{ o.left, o.top, o.right, o.bottom }) |b| {
+        for ([_]i32{ o.bounds_left, o.bounds_top, o.bounds_right, o.bounds_bottom }) |b| {
             if (b < -max_coordinate or b > max_coordinate) {
-                ctx.fail(.object, i, "bounds {d} {d} {d} {d}", .{ o.left, o.top, o.right, o.bottom });
+                ctx.fail(.object, i, "bounds {d} {d} {d} {d}", .{ o.bounds_left, o.bounds_top, o.bounds_right, o.bounds_bottom });
                 break;
             }
         }
@@ -119,7 +119,7 @@ fn objectColorsRgb(ctx: *Ctx) void {
 }
 
 fn colors(o: types.Object) [4]u32 {
-    return .{ o.background, o.foreground, o.content, o.chrome };
+    return .{ o.colors_background, o.colors_foreground, o.colors_content, o.colors_chrome };
 }
 
 fn referencesResolve(ctx: *Ctx) void {

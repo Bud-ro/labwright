@@ -415,10 +415,10 @@ final class _SceneBuilder {
       if (!_inside(o)) continue;
       final flags = draws.flags(d);
       final rect = Rect.fromLTRB(
-        draws.left(d).toDouble(),
-        draws.top(d).toDouble(),
-        draws.right(d).toDouble(),
-        draws.bottom(d).toDouble(),
+        draws.rectLeft(d).toDouble(),
+        draws.rectTop(d).toDouble(),
+        draws.rectRight(d).toDouble(),
+        draws.rectBottom(d).toDouble(),
       );
       rowsInOrder.add((o, rect, flags, draws.part(d), d));
       if (flags.has(LwDrawFlags.shellWrap) ||
@@ -502,10 +502,10 @@ final class _SceneBuilder {
       terminalRectOf.putIfAbsent(
         terminals.object(t),
         () => Rect.fromLTRB(
-          terminals.left(t).toDouble(),
-          terminals.top(t).toDouble(),
-          terminals.right(t).toDouble(),
-          terminals.bottom(t).toDouble(),
+          terminals.rectLeft(t).toDouble(),
+          terminals.rectTop(t).toDouble(),
+          terminals.rectRight(t).toDouble(),
+          terminals.rectBottom(t).toDouble(),
         ),
       );
     }
@@ -580,10 +580,10 @@ final class _SceneBuilder {
             targetRect: draws.target(d) == lwNone
                 ? null
                 : Rect.fromLTRB(
-                    draws.targetLeft(d).toDouble(),
-                    draws.targetTop(d).toDouble(),
-                    draws.targetRight(d).toDouble(),
-                    draws.targetBottom(d).toDouble(),
+                    draws.targetRectLeft(d).toDouble(),
+                    draws.targetRectTop(d).toDouble(),
+                    draws.targetRectRight(d).toDouble(),
+                    draws.targetRectBottom(d).toDouble(),
                   ),
           ),
       ],
@@ -725,10 +725,10 @@ final class _SceneBuilder {
       oid: oid,
       rect: flags.has(LwTerminalFlags.hasRect)
           ? Rect.fromLTRB(
-              terminals.left(t).toDouble(),
-              terminals.top(t).toDouble(),
-              terminals.right(t).toDouble(),
-              terminals.bottom(t).toDouble(),
+              terminals.rectLeft(t).toDouble(),
+              terminals.rectTop(t).toDouble(),
+              terminals.rectRight(t).toDouble(),
+              terminals.rectBottom(t).toDouble(),
             )
           : null,
       attach: flags.has(LwTerminalFlags.hasAttach)
@@ -770,16 +770,16 @@ final class _SceneBuilder {
       bounds: !rows.hasBounds(o)
           ? null
           : Rect.fromLTRB(
-              rows.left(o).toDouble(),
-              rows.top(o).toDouble(),
-              rows.right(o).toDouble(),
-              rows.bottom(o).toDouble(),
+              rows.boundsLeft(o).toDouble(),
+              rows.boundsTop(o).toDouble(),
+              rows.boundsRight(o).toDouble(),
+              rows.boundsBottom(o).toDouble(),
             ),
       objFlags: rows.flags(o).bits,
-      background: _color(rows.background(o)),
-      foreground: _color(rows.foreground(o)),
-      content: _color(rows.content(o)),
-      chrome: _color(rows.chrome(o)),
+      background: _color(rows.colorsBackground(o)),
+      foreground: _color(rows.colorsForeground(o)),
+      content: _color(rows.colorsContent(o)),
+      chrome: _color(rows.colorsChrome(o)),
       carries: rows.carries(o),
       carriesBasis: rows.carriesBasis(o),
       text: sceneText(doc.text(rows.label(o))),

@@ -49,13 +49,31 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run the unit tests, the C API tests and the check that the generated rows are current");
     test_step.dependOn(&b.addRunArtifact(tests).step);
     test_step.dependOn(&b.addRunArtifact(api).step);
+    const docs_tool = docsGenerator(b);
+    const docs_check = b.addRunArtifact(docs_tool);
+    docs_check.addFileArg(b.path(header_path));
+    docs_check.addFileArg(b.path(docs));
+    test_step.dependOn(&docs_check.step);
     const gen_tool = generator(b);
     const check = b.addRunArtifact(gen_tool);
     check.addFileArg(b.path(generated));
     test_step.dependOn(&check.step);
+    const docs_run = b.addRunArtifact(docs_tool);
+    docs_run.addFileArg(b.path(header_path));
+    const docs_update = b.addUpdateSourceFiles();
+    docs_update.addCopyFileToSource(docs_run.captureStdOut(.{ .basename = "labwright_rsrc_docs.h" }), docs);
+    const gen_after_docs = generator(b);
+    gen_after_docs.step.dependOn(&docs_update.step);
     const update = b.addUpdateSourceFiles();
-    update.addCopyFileToSource(b.addRunArtifact(gen_tool).captureStdOut(.{ .basename = "lw_types.zig" }), generated);
-    b.step("gen", "Regenerate " ++ generated ++ " from lw_describe and LW_T_ENUM").dependOn(&update.step);
+    update.addCopyFileToSource(b.addRunArtifact(gen_after_docs).captureStdOut(.{ .basename = "lw_types.zig" }), generated);
+    b.step("gen", "Regenerate " ++ docs ++ " from the header's comments, then " ++ generated ++ " from lw_describe and LW_T_ENUM").dependOn(&update.step);
+}
+
+const header_path = "../include/labwright_rsrc.h";
+const docs = "../schema/labwright_rsrc_docs.h";
+
+fn docsGenerator(b: *std.Build) *std.Build.Step.Compile {
+    return b.addExecutable(.{ .name = "gen_docs", .root_module = b.createModule(.{ .root_source_file = b.path("tool/gen_docs.zig"), .target = b.graph.host, .optimize = .Debug }) });
 }
 
 const c_flags = [_][]const u8{ "-std=c23", "-Wall", "-Wextra", "-Werror" };
@@ -81,6 +99,7 @@ fn generator(b: *std.Build) *std.Build.Step.Compile {
 fn configure(b: *std.Build, module: *std.Build.Module, types: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
     module.addIncludePath(b.path("../include"));
     module.addImport("c", header(b, target, optimize));
+    module.addImport("docs", b.addTranslateC(.{ .root_source_file = b.path(docs), .target = target, .optimize = optimize }).createModule());
     module.addImport("lw_types", types);
     module.addImport("refs", types.import_table.get("refs").?);
     module.addCSourceFile(.{ .file = b.path("../schema/labwright_rsrc_schema.c"), .flags = &(c_flags ++ .{"-DLW_BUILD"}) });

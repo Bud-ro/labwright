@@ -104,9 +104,38 @@ fn backing(e: Enum) u16 {
     return @as(u16, e.size) * bits_per_byte;
 }
 
+const doc_width = 100;
+const paragraph_break = "\n\n";
+const sentence_end = ". ";
+
+fn writeWrapped(out: *std.Io.Writer, indent: []const u8, text: []const u8) !void {
+    var line: usize = 0;
+    var words = std.mem.tokenizeScalar(u8, text, ' ');
+    while (words.next()) |w| {
+        if (line != 0 and line + 1 + w.len > doc_width) {
+            try out.print("\n", .{});
+            line = 0;
+        }
+        if (line == 0) {
+            try out.print("{s}/// {s}", .{ indent, w });
+        } else try out.print(" {s}", .{w});
+        line += w.len + 1;
+    }
+    if (line != 0) try out.print("\n", .{});
+}
+
 fn writeDoc(out: *std.Io.Writer, indent: []const u8, doc: []const u8) !void {
     if (doc.len == 0) return;
-    try out.print("{s}/// {s}\n", .{ indent, doc });
+    const first = std.mem.indexOf(u8, doc, paragraph_break) orelse doc.len;
+    const summary = if (std.mem.indexOf(u8, doc[0..first], sentence_end)) |end| end + 1 else first;
+    try writeWrapped(out, indent, doc[0..summary]);
+    var rest = std.mem.trim(u8, doc[summary..], " \n");
+    while (rest.len != 0) {
+        const end = std.mem.indexOf(u8, rest, paragraph_break) orelse rest.len;
+        try out.print("{s}///\n", .{indent});
+        try writeWrapped(out, indent, rest[0..end]);
+        rest = std.mem.trim(u8, rest[end..], " \n");
+    }
 }
 
 fn writeEnum(g: *Gen, e: Enum) !void {

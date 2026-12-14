@@ -229,7 +229,7 @@ fn diagramPaneMembersInside(ctx: *Ctx) void {
     for (objects, 0..) |p, i| {
         if (p.heap != .diagram or p.class_code != pane_class or !p.has_bounds.set) continue;
         var icon = false;
-        for (icon_panes) |size| icon = icon or (p.right - p.left == size[0] and p.bottom - p.top == size[1]);
+        for (icon_panes) |size| icon = icon or (p.bounds_right - p.bounds_left == size[0] and p.bounds_bottom - p.bounds_top == size[1]);
         var it = law.ownRecords(records, p);
         var list_end: u32 = 0;
         while (it.next()) |k| {
@@ -241,7 +241,7 @@ fn diagramPaneMembersInside(ctx: *Ctx) void {
             } else continue;
             const b = objects[m];
             if (!b.has_bounds.set or b.class_code == decoration_class) continue;
-            const inside = b.left >= p.left and b.top >= p.top and b.right <= p.right and b.bottom <= p.bottom;
+            const inside = b.bounds_left >= p.bounds_left and b.bounds_top >= p.bounds_top and b.bounds_right <= p.bounds_right and b.bounds_bottom <= p.bounds_bottom;
             if (inside) continue;
             for (drawn[m..b.end], m..) |x, row| if (x) ctx.fail(.object, row, "drawn, under member {d} that lies outside its diagram pane {d}", .{ m, i });
         }

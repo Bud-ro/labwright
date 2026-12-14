@@ -223,15 +223,15 @@ class _FrontPanelViewState extends State<FrontPanelView> {
     int? hit;
     var bestArea = double.infinity;
     for (final o in _drawable) {
-      if (x < objects.left(o) ||
-          x > objects.right(o) ||
-          y < objects.top(o) ||
-          y > objects.bottom(o)) {
+      if (x < objects.boundsLeft(o) ||
+          x > objects.boundsRight(o) ||
+          y < objects.boundsTop(o) ||
+          y > objects.boundsBottom(o)) {
         continue;
       }
       final area =
-          ((objects.right(o) - objects.left(o)) *
-                  (objects.bottom(o) - objects.top(o)))
+          ((objects.boundsRight(o) - objects.boundsLeft(o)) *
+                  (objects.boundsBottom(o) - objects.boundsTop(o)))
               .toDouble();
       if (area <= bestArea) {
         bestArea = area;
@@ -291,10 +291,10 @@ class FrontPanelPainter extends CustomPainter {
   Rect _rectOf(int o) {
     final objects = document.objects;
     return Rect.fromLTRB(
-      objects.left(o) - origin.dx,
-      objects.top(o) - origin.dy,
-      objects.right(o) - origin.dx,
-      objects.bottom(o) - origin.dy,
+      objects.boundsLeft(o) - origin.dx,
+      objects.boundsTop(o) - origin.dy,
+      objects.boundsRight(o) - origin.dx,
+      objects.boundsBottom(o) - origin.dy,
     );
   }
 
@@ -313,12 +313,12 @@ class FrontPanelPainter extends CustomPainter {
       }
       final role = objects.role(o);
       final roleColor = panelRoleColor(role);
-      final background = _rgb(objects.background(o));
+      final background = _rgb(objects.colorsBackground(o));
       final (Color? fillColor, Color strokeColor) = switch (role) {
         LwClassRole.pane => (background ?? const Color(0xFFF5F5F5), roleColor),
         LwClassRole.control => (
           background ?? Colors.white,
-          _rgb(objects.chrome(o)) ?? roleColor,
+          _rgb(objects.colorsChrome(o)) ?? roleColor,
         ),
         LwClassRole.container || LwClassRole.part => (background, roleColor),
         LwClassRole.unknown ||
@@ -356,14 +356,14 @@ class FrontPanelPainter extends CustomPainter {
     final objects = document.objects;
     final text = document.text(objects.label(o)).trim();
     if (text.isEmpty) return;
-    if (_rgb(objects.background(o)) case final color?) {
+    if (_rgb(objects.colorsBackground(o)) case final color?) {
       canvas.drawRect(rect, Paint()..color = color);
     }
     final painter = TextPainter(
       text: TextSpan(
         text: text,
         style: TextStyle(
-          color: _rgb(objects.foreground(o)) ?? Colors.black,
+          color: _rgb(objects.colorsForeground(o)) ?? Colors.black,
           fontSize: _labelFontSize,
         ),
       ),
@@ -439,7 +439,7 @@ class _FpDetailsCard extends StatelessWidget {
       subtitle:
           '$cls$conf · ${role.name} · class 0x${objects.classCode(o).toRadixString(16)} · oid ${objects.oid(o)}'
           '${type != lwNone ? ' · ${doc.typeName(type)}' : ''}'
-          '${objects.hasBounds(o) ? ' · ${objects.right(o) - objects.left(o)}×${objects.bottom(o) - objects.top(o)} @(${objects.left(o)},${objects.top(o)})' : ''}'
+          '${objects.hasBounds(o) ? ' · ${objects.boundsRight(o) - objects.boundsLeft(o)}×${objects.boundsBottom(o) - objects.boundsTop(o)} @(${objects.boundsLeft(o)},${objects.boundsTop(o)})' : ''}'
           '${parent != lwNone ? ' · parent ${objects.oid(parent)}' : ''}',
       details: [
         if (c != null) ...[
