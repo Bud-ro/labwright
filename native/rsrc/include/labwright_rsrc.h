@@ -1515,8 +1515,7 @@ typedef struct lw_tag_store {
 /* One tag: a name and a flattened variant. */
 typedef struct lw_tag_entry {
   lw_span name;           /* text: the tag's name */
-  lw_variant_row variant_first; /* the value, one row, when the library frames it; none otherwise */
-  uint32_t variant_count;
+  lw_variant_row variant;  /* the value, when the library frames it; LW_NONE otherwise */
   lw_span value;          /* undecoded: the value, framed as its store says, when the library does not frame it */
 } lw_tag_entry;
 
@@ -1525,16 +1524,14 @@ typedef struct lw_tag_entry {
 typedef struct lw_variant {
   lw_section_row section;
   uint32_t version;       /* the version word, as lw_version.version */
-  lw_type_pool_row pool_first; /* its types and top-level list, one row of grammar LW_TYPE_GRAMMAR_VARIANT */
-  uint32_t pool_count;
+  lw_type_pool_row pool;  /* its types and top-level list, a pool of grammar LW_TYPE_GRAMMAR_VARIANT */
   lw_span name;           /* text: an attribute's name; empty for a variant that is no attribute */
   lw_span data;           /* the value of the one top-level type, flattened by it; empty when the list is empty */
   lw_span classed;        /* classed: when the top-level type's code is 0x30, a string, and one of its bytes is
                              below 0x20 but tab, line feed and carriage return, the string's bytes after its length
                              word, which data then holds alone, unless an icon edit frames them; empty otherwise */
-  lw_icon_edit_row edits_first; /* the icon edit that frames the string's bytes after its length word,
-                             for a value of the tag NI_IconEditor the library frames; none otherwise */
-  uint32_t edits_count;
+  lw_icon_edit_row icon_edit; /* the icon edit that frames the string's bytes after its length word, for a
+                             value of the tag NI_IconEditor the library frames; LW_NONE otherwise */
   lw_variant_row attributes_first; /* its attributes, none of which has attributes of its own */
   uint32_t attributes_count;
 } lw_variant;
@@ -1950,9 +1947,9 @@ typedef struct lw_reference {
  * the name table. Only the tables whose
  * lw_table_info.placed_fields is 1 have field extents, and not for every field; in a table whose
  * placed_fields is 0, a row's extent is where its fields lie, together. Extents of the same range
- * are in the order of how deep their table lies under the tables that hold its rows through rows
- * fields, the shallowest first, so that a row comes before the rows it holds; then of their tables,
- * then of their rows.
+ * are in the order of how deep their table lies under the stored tables that hold its rows, through
+ * runs or through row fields other than a section's, the shallowest first, so that a row comes before
+ * the rows it holds; then of their tables, then of their rows.
  *
  * The container's own framing has no extent of its own: the extent of an LW_T_SECTION row covers
  * its length word and its body; the padding after a section, the info area, block list,

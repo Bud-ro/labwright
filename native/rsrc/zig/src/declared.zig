@@ -767,7 +767,7 @@ fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error
             try b.word.append(gpa, .{ .value = tags });
         }
         for (0..tags) |_| {
-            var e: rows.TagEntry = .{ .name = try r.counted(), .variant_first = 0, .variant_count = 0, .value = .empty };
+            var e: rows.TagEntry = .{ .name = try r.counted(), .variant = rows.none, .value = .empty };
             const icon = !diagram and std.mem.eql(u8, r.d[e.name.at - r.base ..][0..e.name.len], icon_edit.tag_name);
             switch (framing) {
                 .length => {
@@ -777,8 +777,7 @@ fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error
                     if (diagram) {
                         e.value = try r.span(len);
                     } else if (try variant.decode(b, r.d[0..end], r.base, section, v, r.at, true, icon, ctx.steps)) |f| {
-                        e.variant_first = f.row;
-                        e.variant_count = 1;
+                        e.variant = f.row;
                         r.at = end;
                     } else {
                         e.value = try r.span(len);
@@ -793,8 +792,7 @@ fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error
                     const end = (try dataspace.flattenedEnd(b, r.d, r.base, v, r.at, ctx.steps)) orelse return error.Fault;
                     e.value = try r.span(end - r.at);
                 } else if (try variant.decode(b, r.d, r.base, section, v, r.at, false, icon, ctx.steps)) |f| {
-                    e.variant_first = f.row;
-                    e.variant_count = 1;
+                    e.variant = f.row;
                     r.at = f.end;
                 } else {
                     const end = (try dataspace.flattenedEnd(b, r.d, r.base, v, r.at, ctx.steps)) orelse return error.Fault;
@@ -1505,20 +1503,20 @@ fn tagEntry(w: W, x: rows.TagEntry, framing: Framing, row: usize) error{ OutOfMe
     const at = w.out.at();
     try w.counted(x.name);
     try w.out.markField(.tag_entry, @intCast(row), "name", w.out.at() - x.name.len);
-    if (x.variant_count != 0) {
-        if (x.variant_count != 1 or x.value.len != 0) return error.Invalid;
+    if (x.variant != rows.none) {
+        if (x.value.len != 0) return error.Invalid;
         const tables: variant.Tables = .{ .t = &w.tb.t, .variants = w.tb.get(.variant), .pools = w.tb.get(.type_pool), .edits = w.tb.get(.icon_edit), .layers = w.tb.get(.icon_layer) };
         switch (framing) {
             .bare => {
                 const v_at = w.out.at();
-                try variant.encode(tables, x.variant_first, w.out);
-                try w.out.mark(.variant, x.variant_first, v_at);
+                try variant.encode(tables, x.variant, w.out);
+                try w.out.mark(.variant, x.variant, v_at);
             },
             .length => {
                 const length_at = w.out.at();
                 try w.int(.be32, 0);
-                try variant.encode(tables, x.variant_first, w.out);
-                try w.out.mark(.variant, x.variant_first, length_at + word);
+                try variant.encode(tables, x.variant, w.out);
+                try w.out.mark(.variant, x.variant, length_at + word);
                 std.mem.writeInt(u32, w.out.list.items[length_at..][0..word], @intCast(w.out.at() - length_at - word), .big);
             },
             else => return error.Invalid,

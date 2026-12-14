@@ -228,27 +228,28 @@
   "of its block, which the block's sections share, its id in its descriptor and its name in the name " \
   "table. Only the tables whose lw_table_info.placed_fields is 1 have field extents, and not for every " \
   "field; in a table whose placed_fields is 0, a row's extent is where its fields lie, together. " \
-  "Extents of the same range are in the order of how deep their table lies under the tables that hold " \
-  "its rows through rows fields, the shallowest first, so that a row comes before the rows it holds; " \
-  "then of their tables, then of their rows.\n\nThe container's own framing has no extent of its own: " \
-  "the extent of an LW_T_SECTION row covers its length word and its body; the padding after a section, " \
-  "the info area, block list, descriptors and name table lie in the extent of the LW_T_FILE row alone, " \
-  "but where a row of LW_T_DEVIATION (one of rule LW_RULE_SECTION_GAP among them) stands for some of " \
-  "them, which has its own extent. The rows of a document nested in a section (LW_T_FILE) are not " \
-  "here: the inner document's own LW_T_EXTENT places them in its own emission, which is the section's " \
-  "body inflated.\n\nA consumer that holds the bytes given to lw_parse maps each section to its stored " \
-  "bytes so: the image starts at lw_file.image_at; the first section starts at offset 32 of the image, " \
-  "plus the length of the bytes of the deviation of rule LW_RULE_DATA_LEAD when there is one; the " \
-  "sections follow in data_order, each a big-endian u32 length and that many stored bytes, then as " \
-  "many bytes as the section's deviation of rule LW_RULE_SECTION_GAP holds when it has one, else zeros " \
-  "up to the next offset of the image that is a multiple of 4; the info area starts where the last " \
-  "section's padding ends. When lw_section.compressed is 0 the stored bytes are the body. When it is 1 " \
-  "they are a big-endian u32, the length of the body inflated, then a zlib stream (RFC 1950) that " \
-  "inflates to the body; that word, the stream and the padding after them are not in the " \
-  "LW_EMIT_FORM_INFLATED form. Byte k of a section's body is byte `at` + 4 + k of the emission, `at` " \
-  "that of the section's row extent; a byte of a compressed section has no stored position of its own. " \
-  "Which of the two a section is, lw_section.compressed says: the stored bytes are not to be sniffed. " \
-  "A document lw_open gives was parsed from its section's inflated body."
+  "Extents of the same range are in the order of how deep their table lies under the stored tables " \
+  "that hold its rows, through runs or through row fields other than a section's, the shallowest " \
+  "first, so that a row comes before the rows it holds; then of their tables, then of their rows.\n\nThe " \
+  "container's own framing has no extent of its own: the extent of an LW_T_SECTION row covers its " \
+  "length word and its body; the padding after a section, the info area, block list, descriptors and " \
+  "name table lie in the extent of the LW_T_FILE row alone, but where a row of LW_T_DEVIATION (one of " \
+  "rule LW_RULE_SECTION_GAP among them) stands for some of them, which has its own extent. The rows of " \
+  "a document nested in a section (LW_T_FILE) are not here: the inner document's own LW_T_EXTENT " \
+  "places them in its own emission, which is the section's body inflated.\n\nA consumer that holds the " \
+  "bytes given to lw_parse maps each section to its stored bytes so: the image starts at " \
+  "lw_file.image_at; the first section starts at offset 32 of the image, plus the length of the bytes " \
+  "of the deviation of rule LW_RULE_DATA_LEAD when there is one; the sections follow in data_order, " \
+  "each a big-endian u32 length and that many stored bytes, then as many bytes as the section's " \
+  "deviation of rule LW_RULE_SECTION_GAP holds when it has one, else zeros up to the next offset of " \
+  "the image that is a multiple of 4; the info area starts where the last section's padding ends. When " \
+  "lw_section.compressed is 0 the stored bytes are the body. When it is 1 they are a big-endian u32, " \
+  "the length of the body inflated, then a zlib stream (RFC 1950) that inflates to the body; that " \
+  "word, the stream and the padding after them are not in the LW_EMIT_FORM_INFLATED form. Byte k of a " \
+  "section's body is byte `at` + 4 + k of the emission, `at` that of the section's row extent; a byte " \
+  "of a compressed section has no stored position of its own. Which of the two a section is, " \
+  "lw_section.compressed says: the stored bytes are not to be sniffed. A document lw_open gives was " \
+  "parsed from its section's inflated body."
 #define LW_DOC_LW_T_NODE \
   "One thing on a diagram that data flows through."
 #define LW_DOC_LW_T_TERMINAL \
@@ -863,14 +864,14 @@
 #define LW_DOC_lw_tag_entry__name \
   "the tag's name"
 #define LW_DOC_lw_tag_entry__variant \
-  "the value, one row, when the library frames it; none otherwise"
+  "the value, when the library frames it; LW_NONE otherwise"
 #define LW_DOC_lw_tag_entry__value \
   "the value, framed as its store says, when the library does not frame it"
 #define LW_DOC_lw_variant__section ""
 #define LW_DOC_lw_variant__version \
   "the version word, as lw_version.version"
 #define LW_DOC_lw_variant__pool \
-  "its types and top-level list, one row of grammar LW_TYPE_GRAMMAR_VARIANT"
+  "its types and top-level list, a pool of grammar LW_TYPE_GRAMMAR_VARIANT"
 #define LW_DOC_lw_variant__name \
   "an attribute's name; empty for a variant that is no attribute"
 #define LW_DOC_lw_variant__data \
@@ -879,9 +880,9 @@
   "when the top-level type's code is 0x30, a string, and one of its bytes is below 0x20 but tab, line " \
   "feed and carriage return, the string's bytes after its length word, which data then holds alone, " \
   "unless an icon edit frames them; empty otherwise"
-#define LW_DOC_lw_variant__edits \
+#define LW_DOC_lw_variant__icon_edit \
   "the icon edit that frames the string's bytes after its length word, for a value of the tag " \
-  "NI_IconEditor the library frames; none otherwise"
+  "NI_IconEditor the library frames; LW_NONE otherwise"
 #define LW_DOC_lw_variant__attributes \
   "its attributes, none of which has attributes of its own"
 #define LW_DOC_lw_icon_edit__version \

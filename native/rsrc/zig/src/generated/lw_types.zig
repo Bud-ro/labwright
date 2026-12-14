@@ -270,9 +270,9 @@ pub const Table = enum(u16) {
     /// of its block, which the block's sections share, its id in its descriptor and its name in the name
     /// table. Only the tables whose lw_table_info.placed_fields is 1 have field extents, and not for every
     /// field; in a table whose placed_fields is 0, a row's extent is where its fields lie, together.
-    /// Extents of the same range are in the order of how deep their table lies under the tables that hold
-    /// its rows through rows fields, the shallowest first, so that a row comes before the rows it holds;
-    /// then of their tables, then of their rows.
+    /// Extents of the same range are in the order of how deep their table lies under the stored tables
+    /// that hold its rows, through runs or through row fields other than a section's, the shallowest
+    /// first, so that a row comes before the rows it holds; then of their tables, then of their rows.
     ///
     /// The container's own framing has no extent of its own: the extent of an LW_T_SECTION row covers its
     /// length word and its body; the padding after a section, the info area, block list, descriptors and
@@ -2764,8 +2764,8 @@ pub const TagStore = extern struct {
 pub const TagEntry = extern struct {
     /// the tag's name
     name: refs.TextSpan,
-    /// the value, one row, when the library frames it; none otherwise
-    variant: refs.Run(Table.variant, Variant),
+    /// the value, when the library frames it; LW_NONE otherwise
+    variant: VariantRow,
     /// the value, framed as its store says, when the library does not frame it
     value: refs.BytesSpan,
 
@@ -2777,8 +2777,8 @@ pub const Variant = extern struct {
     section: SectionRow,
     /// the version word, as lw_version.version
     version: u32,
-    /// its types and top-level list, one row of grammar LW_TYPE_GRAMMAR_VARIANT
-    pool: refs.Run(Table.type_pool, TypePool),
+    /// its types and top-level list, a pool of grammar LW_TYPE_GRAMMAR_VARIANT
+    pool: TypePoolRow,
     /// an attribute's name; empty for a variant that is no attribute
     name: refs.TextSpan,
     /// the value of the one top-level type, flattened by it; empty when the list is empty
@@ -2788,8 +2788,8 @@ pub const Variant = extern struct {
     /// unless an icon edit frames them; empty otherwise
     classed: refs.BytesSpan,
     /// the icon edit that frames the string's bytes after its length word, for a value of the tag
-    /// NI_IconEditor the library frames; none otherwise
-    edits: refs.Run(Table.icon_edit, IconEdit),
+    /// NI_IconEditor the library frames; LW_NONE otherwise
+    icon_edit: IconEditRow,
     /// its attributes, none of which has attributes of its own
     attributes: refs.Run(Table.variant, Variant),
 
@@ -4694,21 +4694,18 @@ pub const plain = struct {
 
     pub const TagEntry = extern struct {
         name: Span = .empty,
-        variant_first: u32 = 0,
-        variant_count: u32 = 0,
+        variant: u32 = std.math.maxInt(u32),
         value: Span = .empty,
     };
 
     pub const Variant = extern struct {
         section: u32 = std.math.maxInt(u32),
         version: u32 = 0,
-        pool_first: u32 = 0,
-        pool_count: u32 = 0,
+        pool: u32 = std.math.maxInt(u32),
         name: Span = .empty,
         data: Span = .empty,
         classed: Span = .empty,
-        edits_first: u32 = 0,
-        edits_count: u32 = 0,
+        icon_edit: u32 = std.math.maxInt(u32),
         attributes_first: u32 = 0,
         attributes_count: u32 = 0,
     };

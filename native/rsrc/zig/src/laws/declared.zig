@@ -488,7 +488,7 @@ fn tagValuesFramed(ctx: *Ctx) void {
     for (stores) |s| {
         if (s.form != .vi) continue;
         for (s.entries.of(entries), law.num(s.entries.first)..) |e, i| {
-            if (e.variant.count > 1) ctx.fail(.tag_entry, i, "{d} variants", .{e.variant.count});
+            if (e.variant != .none and e.value.len != 0) ctx.fail(.tag_entry, i, "a variant and unframed bytes", .{});
         }
     }
 }
@@ -513,10 +513,10 @@ fn variantStringsClassed(ctx: *Ctx) void {
     const words = ctx.rows(.word);
     const types = ctx.rows(.type);
     for (ctx.rows(.variant), 0..) |v, i| {
-        const string = v.pool.count == 1 and v.pool.first.at(pools).top_types.count == 1 and
-            types[law.num(v.pool.first.at(pools).types.first) + v.pool.first.at(pools).top_types.first.at(words).value].code == string_code;
+        const string = v.pool.at(pools).top_types.count == 1 and
+            types[law.num(v.pool.at(pools).types.first) + v.pool.at(pools).top_types.first.at(words).value].code == string_code;
         const data = ctx.bytes(v.data);
-        if (v.edits.count != 0) {
+        if (v.icon_edit != .none) {
             if (!string or data.len != string_length_bytes) ctx.fail(.variant, i, "an icon edit of a value that is not a string's length word", .{});
             continue;
         }
@@ -539,24 +539,23 @@ fn iconEditsFramed(ctx: *Ctx) void {
     const entries = ctx.rows(.tag_entry);
     const variants = ctx.rows(.variant);
     for (variants, 0..) |v, i| {
-        if (v.edits.count > 1) ctx.fail(.variant, i, "{d} icon edits", .{v.edits.count});
-        if (v.edits.count != 0 and v.classed.len != 0) ctx.fail(.variant, i, "an icon edit and classed bytes", .{});
+        if (v.icon_edit != .none and v.classed.len != 0) ctx.fail(.variant, i, "an icon edit and classed bytes", .{});
     }
     var framed: u64 = 0;
     for (stores) |s| {
         if (s.form != .vi) continue;
         for (s.entries.of(entries), law.num(s.entries.first)..) |e, i| {
             const icon = std.mem.eql(u8, ctx.bytes(e.name), icon_tag);
-            if (e.variant.count == 0) {
+            if (e.variant == .none) {
                 if (icon) ctx.fail(.tag_entry, i, "an icon editor value that is not a variant", .{});
                 continue;
             }
-            const v = e.variant.first.at(variants);
+            const v = e.variant.at(variants);
             if (!icon) {
-                if (v.edits.count != 0) ctx.fail(.tag_entry, i, "an icon edit under another tag", .{});
+                if (v.icon_edit != .none) ctx.fail(.tag_entry, i, "an icon edit under another tag", .{});
                 continue;
             }
-            if (v.edits.count == 1) {
+            if (v.icon_edit != .none) {
                 framed += 1;
             } else if (v.classed.len != 0) {} else ctx.fail(.tag_entry, i, "an icon editor value neither framed nor classed", .{});
         }
@@ -580,11 +579,10 @@ fn iconLayerForms(ctx: *Ctx) void {
 fn variantTypeCounts(ctx: *Ctx) void {
     const pools = ctx.rows(.type_pool);
     for (ctx.rows(.variant), 0..) |v, i| {
-        if (v.pool.count != 1) {
-            ctx.fail(.variant, i, "{d} pools", .{v.pool.count});
+        const p = v.pool.get(pools) orelse {
+            ctx.fail(.variant, i, "pool {d} out of range", .{v.pool});
             continue;
-        }
-        const p = v.pool.first.at(pools);
+        };
         if (p.grammar != .variant or p.top_types.count > 1) ctx.fail(.variant, i, "grammar {d}, {d} top-level types", .{ p.grammar, p.top_types.count });
     }
 }
@@ -806,7 +804,7 @@ pub const laws = [_]law.Law{
     .{ .name = "hbin_entries", .statement = "every HBIN section is big-endian u32 values to its end: 1, a count and that many entries of five values, in a document that also holds an HBUF section", .needs = &.{ .section, .number_block, .word }, .check = hbinEntries },
     .{ .name = "vims_pairs", .statement = "every VIMS section is big-endian u16 values to its end: 0xffff, 0, a count and that many pairs, exactly one value of each pair 0xffff", .needs = &.{ .section, .number_block, .word }, .check = vimsPairs },
     .{ .name = "directory_members", .statement = "every ADir section is a directory of version 2 whose words at offsets 0, 12 and 16 are zero, with one entry per UCRF section of its document; each entry names a UCRF section by its id and by its name, its words at offsets 16 and 20 are zero and the stage byte of its version is 0x80; where that section holds a file, the entry's kind is the file's kind and the major byte of its version that of the file's", .needs = &.{ .section, .directory, .directory_entry }, .check = directoryMembers },
-    .{ .name = "tag_values_framed", .statement = "every value of a VI tag store is one flattened variant or none", .needs = &.{ .tag_store, .tag_entry }, .check = tagValuesFramed },
+    .{ .name = "tag_values_framed", .statement = "every value of a VI tag store is a flattened variant or bytes the library does not frame, never both", .needs = &.{ .tag_store, .tag_entry }, .check = tagValuesFramed },
     .{ .name = "icon_edits_framed", .statement = "every value of the tag NI_IconEditor in a VI tag store is a flattened variant whose string bytes are either framed into one icon edit or classed; no other value and no attribute has an icon edit, and a variant with one has no classed bytes", .needs = &.{ .tag_store, .tag_entry, .variant, .icon_edit }, .check = iconEditsFramed },
     .{ .name = "icon_layer_forms", .statement = "a picture of an icon edit's layer read as one drawing instruction holds at least (bottom - top) * (right - left) * depth / 8 bytes of pixels, and has a mask only for opcode 0x28", .needs = &.{.icon_layer}, .check = iconLayerForms },
     .{ .name = "variant_strings_classed", .statement = "the value of a flattened variant is classed exactly when its top-level type is a string, code 0x30, holding a byte below 0x20 but tab, line feed and carriage return; then data holds the string's length word alone and the classed bytes follow it, or an icon edit frames them", .needs = &.{ .variant, .type_pool, .type, .word }, .check = variantStringsClassed },

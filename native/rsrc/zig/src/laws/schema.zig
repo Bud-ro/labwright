@@ -203,6 +203,11 @@ fn storedClassed(doc: *const law.Doc, reach: *const Reach, table: u16, row: u32,
     const at = base[@as(usize, row) * info.row_size ..][0..info.row_size];
     var sum: u64 = 0;
     for (info.fields[0..info.field_count]) |f| {
+        if (f.type == law.c.LW_FIELD_TYPE_ROW and f.refers != Table.section.id()) {
+            const r = std.mem.readInt(u32, at[f.offset..][0..4], .native);
+            if (r != law.none) sum += storedClassed(doc, reach, f.refers, r, depth + 1);
+            continue;
+        }
         if (f.type != law.c.LW_FIELD_TYPE_CLASSED and f.type != law.c.LW_FIELD_TYPE_ROWS) continue;
         const pair = std.mem.bytesToValue(law.lw.BytesSpan, at[f.offset..][0..@sizeOf(law.lw.BytesSpan)]);
         if (f.type == law.c.LW_FIELD_TYPE_CLASSED) {

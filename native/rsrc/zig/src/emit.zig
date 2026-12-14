@@ -317,7 +317,8 @@ fn fieldRank(field: u16) u32 {
 const Depths = [Table.count]u8;
 
 fn deepen(depths: *Depths, owner: usize, f: u8, refers: u16) bool {
-    if (f != @backingInt(rows.FieldType.rows) or refers >= Table.count or refers == owner) return false;
+    const holds = f == @backingInt(rows.FieldType.rows) or (f == @backingInt(rows.FieldType.row) and owner < Table.stored_count and refers != Table.section.id());
+    if (!holds or refers >= Table.count or refers == owner) return false;
     if (depths[refers] > depths[owner] or depths[owner] >= Table.count) return false;
     depths[refers] = depths[owner] + 1;
     return true;

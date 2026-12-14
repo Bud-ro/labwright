@@ -97,15 +97,15 @@ const Frame = struct {
         if (attributes > (f.data.len - at) / min_attribute) return null;
         const row: u32 = @intCast(b.variant.items.len);
         var value = splitValue(f, value_row, data_at, at - word);
-        const edits_first: u32 = @intCast(b.icon_edit.items.len);
-        var edits: u32 = 0;
+        var edit: u32 = rows.none;
         if (f.icon and name.len == 0 and value.classed.len != 0) {
+            const next: u32 = @intCast(b.icon_edit.items.len);
             if (try icon_edit.frame(b, f.data[value.classed.at - f.base ..][0..value.classed.len], value.classed.at) != null) {
-                edits = 1;
+                edit = next;
                 value.classed = .empty;
             }
         }
-        try b.variant.append(gpa, .{ .section = f.section, .version = saved, .pool_first = pool, .pool_count = 1, .name = name, .data = value.data, .classed = value.classed, .edits_first = edits_first, .edits_count = edits, .attributes_first = row + 1, .attributes_count = attributes });
+        try b.variant.append(gpa, .{ .section = f.section, .version = saved, .pool = pool, .name = name, .data = value.data, .classed = value.classed, .icon_edit = edit, .attributes_first = row + 1, .attributes_count = attributes });
         return .{ .row = row, .end = at, .attributes = attributes };
     }
 };
@@ -144,9 +144,9 @@ fn encodeBody(tb: Tables, row: u32, nested: bool, out: *Out) error{ OutOfMemory,
     if (row >= tb.variants.len) return error.Invalid;
     const x = tb.variants[row];
     if (nested and x.attributes_count != 0) return error.Invalid;
-    if (x.pool_count != 1 or x.pool_first >= tb.pools.len) return error.Invalid;
+    if (x.pool >= tb.pools.len) return error.Invalid;
     if (x.attributes_count != 0 and (x.attributes_first != row + 1 or @as(u64, x.attributes_first) + x.attributes_count > tb.variants.len)) return error.Invalid;
-    const p = tb.pools[x.pool_first];
+    const p = tb.pools[x.pool];
     if (p.grammar != @backingInt(types.Grammar.variant) or p.top_types_count > max_top or @as(u64, p.top_types_first) + p.top_types_count > tb.t.words.len) return error.Invalid;
     if (@as(u64, p.types_first) + p.types_count > tb.t.types.len) return error.Invalid;
     try types.put32(out, x.version);
@@ -159,12 +159,12 @@ fn encodeBody(tb: Tables, row: u32, nested: bool, out: *Out) error{ OutOfMemory,
         try maps.putPacked(out, w.value);
         try out.mark(.word, @intCast(i), at);
     }
-    try out.mark(.type_pool, x.pool_first, pool_at);
+    try out.mark(.type_pool, x.pool, pool_at);
     const data_at = out.at();
     try out.appendSlice(gpa, tb.t.bytesOf(x.data));
     try out.markField(.variant, row, "data", data_at);
-    if (x.edits_count > 1 or (x.edits_count == 1 and x.edits_first >= tb.edits.len)) return error.Invalid;
-    if (x.edits_count == 1) try icon_edit.encode(.{ .v = tb.t, .edits = tb.edits, .layers = tb.layers }, x.edits_first, out);
+    if (x.icon_edit != rows.none and x.icon_edit >= tb.edits.len) return error.Invalid;
+    if (x.icon_edit != rows.none) try icon_edit.encode(.{ .v = tb.t, .edits = tb.edits, .layers = tb.layers }, x.icon_edit, out);
     const classed_at = out.at();
     try out.appendSlice(gpa, tb.t.bytesOf(x.classed));
     try out.markField(.variant, row, "classed", classed_at);

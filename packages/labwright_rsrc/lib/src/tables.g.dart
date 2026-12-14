@@ -2213,8 +2213,8 @@ enum LwTable {
   codeImports(LwLayer.stored, 12),
   codeFixups(LwLayer.stored, 12),
   tagStores(LwLayer.stored, 36),
-  tagEntries(LwLayer.stored, 24),
-  variants(LwLayer.stored, 56),
+  tagEntries(LwLayer.stored, 20),
+  variants(LwLayer.stored, 48),
   iconEdits(LwLayer.stored, 88),
   iconLayers(LwLayer.stored, 84),
   prints(LwLayer.stored, 104),
@@ -2596,9 +2596,9 @@ mixin _LwDocumentTables {
   /// block, which the block's sections share, its id in its descriptor and its name in the name table.
   /// Only the tables whose lw_table_info.placed_fields is 1 have field extents, and not for every field;
   /// in a table whose placed_fields is 0, a row's extent is where its fields lie, together. Extents of
-  /// the same range are in the order of how deep their table lies under the tables that hold its rows
-  /// through rows fields, the shallowest first, so that a row comes before the rows it holds; then of
-  /// their tables, then of their rows.
+  /// the same range are in the order of how deep their table lies under the stored tables that hold its
+  /// rows, through runs or through row fields other than a section's, the shallowest first, so that a row
+  /// comes before the rows it holds; then of their tables, then of their rows.
   ///
   /// The container's own framing has no extent of its own: the extent of an LW_T_SECTION row covers its
   /// length word and its body; the padding after a section, the info area, block list, descriptors and
@@ -8554,22 +8554,21 @@ final class LwTagEntryRows extends LwRows {
   LwTagEntryRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 24;
+  static const int rowSize = 20;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.tagEntries;
 
   /// The tag's name.
-  LwSpan name(int i) => LwSpan(_u32[i * 6] << _wordBits | _u32[i * 6 + 1]);
+  LwSpan name(int i) => LwSpan(_u32[i * 5] << _wordBits | _u32[i * 5 + 1]);
 
-  /// The value, one row, when the library frames it; none otherwise.
+  /// The value, when the library frames it; LW_NONE otherwise.
   ///
   /// Rows of [LwVariantRows].
-  int variantFirst(int i) => _u32[i * 6 + 2];
-  int variantCount(int i) => _u32[i * 6 + 3];
+  int variant(int i) => _u32[i * 5 + 2];
 
   /// The value, framed as its store says, when the library does not frame it.
-  LwSpan value(int i) => LwSpan(_u32[i * 6 + 4] << _wordBits | _u32[i * 6 + 5]);
+  LwSpan value(int i) => LwSpan(_u32[i * 5 + 3] << _wordBits | _u32[i * 5 + 4]);
 }
 
 /// Rows of [LwTagEntryRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -8585,15 +8584,14 @@ final class LwTagEntryBuilder extends LwTagEntryRows {
     return builder;
   }
   void setName(int i, LwSpan value) {
-    _u32[i * 6] = value.at;
-    _u32[i * 6 + 1] = value.len;
+    _u32[i * 5] = value.at;
+    _u32[i * 5 + 1] = value.len;
   }
 
-  void setVariantFirst(int i, int value) => _u32[i * 6 + 2] = value;
-  void setVariantCount(int i, int value) => _u32[i * 6 + 3] = value;
+  void setVariant(int i, int value) => _u32[i * 5 + 2] = value;
   void setValue(int i, LwSpan value) {
-    _u32[i * 6 + 4] = value.at;
-    _u32[i * 6 + 5] = value.len;
+    _u32[i * 5 + 3] = value.at;
+    _u32[i * 5 + 4] = value.len;
   }
 }
 
@@ -8604,46 +8602,44 @@ final class LwVariantRows extends LwRows {
   LwVariantRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 56;
+  static const int rowSize = 48;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.variants;
 
   /// Rows of [LwSectionRows].
-  int section(int i) => _u32[i * 14];
+  int section(int i) => _u32[i * 12];
 
   /// The version word, as lw_version.version.
-  int version(int i) => _u32[i * 14 + 1];
+  int version(int i) => _u32[i * 12 + 1];
 
-  /// Its types and top-level list, one row of grammar LW_TYPE_GRAMMAR_VARIANT.
+  /// Its types and top-level list, a pool of grammar LW_TYPE_GRAMMAR_VARIANT.
   ///
   /// Rows of [LwTypePoolRows].
-  int poolFirst(int i) => _u32[i * 14 + 2];
-  int poolCount(int i) => _u32[i * 14 + 3];
+  int pool(int i) => _u32[i * 12 + 2];
 
   /// An attribute's name; empty for a variant that is no attribute.
-  LwSpan name(int i) => LwSpan(_u32[i * 14 + 4] << _wordBits | _u32[i * 14 + 5]);
+  LwSpan name(int i) => LwSpan(_u32[i * 12 + 3] << _wordBits | _u32[i * 12 + 4]);
 
   /// The value of the one top-level type, flattened by it; empty when the list is empty.
-  LwSpan data(int i) => LwSpan(_u32[i * 14 + 6] << _wordBits | _u32[i * 14 + 7]);
+  LwSpan data(int i) => LwSpan(_u32[i * 12 + 5] << _wordBits | _u32[i * 12 + 6]);
 
   /// When the top-level type's code is 0x30, a string, and one of its bytes is below 0x20 but tab, line
   /// feed and carriage return, the string's bytes after its length word, which data then holds alone,
   /// unless an icon edit frames them; empty otherwise.
-  LwSpan classed(int i) => LwSpan(_u32[i * 14 + 8] << _wordBits | _u32[i * 14 + 9]);
+  LwSpan classed(int i) => LwSpan(_u32[i * 12 + 7] << _wordBits | _u32[i * 12 + 8]);
 
   /// The icon edit that frames the string's bytes after its length word, for a value of the tag
-  /// NI_IconEditor the library frames; none otherwise.
+  /// NI_IconEditor the library frames; LW_NONE otherwise.
   ///
   /// Rows of [LwIconEditRows].
-  int editsFirst(int i) => _u32[i * 14 + 10];
-  int editsCount(int i) => _u32[i * 14 + 11];
+  int iconEdit(int i) => _u32[i * 12 + 9];
 
   /// Its attributes, none of which has attributes of its own.
   ///
   /// Rows of [LwVariantRows].
-  int attributesFirst(int i) => _u32[i * 14 + 12];
-  int attributesCount(int i) => _u32[i * 14 + 13];
+  int attributesFirst(int i) => _u32[i * 12 + 10];
+  int attributesCount(int i) => _u32[i * 12 + 11];
 }
 
 /// Rows of [LwVariantRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -8658,29 +8654,27 @@ final class LwVariantBuilder extends LwVariantRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
-  void setSection(int i, int value) => _u32[i * 14] = value;
-  void setVersion(int i, int value) => _u32[i * 14 + 1] = value;
-  void setPoolFirst(int i, int value) => _u32[i * 14 + 2] = value;
-  void setPoolCount(int i, int value) => _u32[i * 14 + 3] = value;
+  void setSection(int i, int value) => _u32[i * 12] = value;
+  void setVersion(int i, int value) => _u32[i * 12 + 1] = value;
+  void setPool(int i, int value) => _u32[i * 12 + 2] = value;
   void setName(int i, LwSpan value) {
-    _u32[i * 14 + 4] = value.at;
-    _u32[i * 14 + 5] = value.len;
+    _u32[i * 12 + 3] = value.at;
+    _u32[i * 12 + 4] = value.len;
   }
 
   void setData(int i, LwSpan value) {
-    _u32[i * 14 + 6] = value.at;
-    _u32[i * 14 + 7] = value.len;
+    _u32[i * 12 + 5] = value.at;
+    _u32[i * 12 + 6] = value.len;
   }
 
   void setClassed(int i, LwSpan value) {
-    _u32[i * 14 + 8] = value.at;
-    _u32[i * 14 + 9] = value.len;
+    _u32[i * 12 + 7] = value.at;
+    _u32[i * 12 + 8] = value.len;
   }
 
-  void setEditsFirst(int i, int value) => _u32[i * 14 + 10] = value;
-  void setEditsCount(int i, int value) => _u32[i * 14 + 11] = value;
-  void setAttributesFirst(int i, int value) => _u32[i * 14 + 12] = value;
-  void setAttributesCount(int i, int value) => _u32[i * 14 + 13] = value;
+  void setIconEdit(int i, int value) => _u32[i * 12 + 9] = value;
+  void setAttributesFirst(int i, int value) => _u32[i * 12 + 10] = value;
+  void setAttributesCount(int i, int value) => _u32[i * 12 + 11] = value;
 }
 
 /// The document of the icon editor, as a VI keeps it in its tag NI_IconEditor: the bytes of a string
@@ -9788,9 +9782,9 @@ final class LwReferenceRows extends LwRows {
 /// block, which the block's sections share, its id in its descriptor and its name in the name table.
 /// Only the tables whose lw_table_info.placed_fields is 1 have field extents, and not for every field;
 /// in a table whose placed_fields is 0, a row's extent is where its fields lie, together. Extents of
-/// the same range are in the order of how deep their table lies under the tables that hold its rows
-/// through rows fields, the shallowest first, so that a row comes before the rows it holds; then of
-/// their tables, then of their rows.
+/// the same range are in the order of how deep their table lies under the stored tables that hold its
+/// rows, through runs or through row fields other than a section's, the shallowest first, so that a row
+/// comes before the rows it holds; then of their tables, then of their rows.
 ///
 /// The container's own framing has no extent of its own: the extent of an LW_T_SECTION row covers its
 /// length word and its body; the padding after a section, the info area, block list, descriptors and

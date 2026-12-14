@@ -291,7 +291,8 @@ static void compute_has_undecoded(void) {
       for (uint16_t i = 0; i < info->field_count; i++) {
         const lw_field *f = &info->fields[i];
         if (f->type == LW_FIELD_TYPE_UNDECODED || f->type == LW_FIELD_TYPE_CLASSED ||
-            (f->type == LW_FIELD_TYPE_ROWS && f->refers < LW_T_COUNT_ && has_undecoded[f->refers]))
+            ((f->type == LW_FIELD_TYPE_ROWS || f->type == LW_FIELD_TYPE_ROW) && f->refers < LW_T_COUNT_ && f->refers != LW_T_SECTION &&
+             has_undecoded[f->refers]))
           has_undecoded[t] = 1;
       }
     }
@@ -316,6 +317,8 @@ static uint64_t stored_sum(const lw_doc *doc, lw_field_type want, lw_table table
       uint32_t first = field_u32(r, f), n;
       memcpy(&n, r + f->offset + sizeof(uint32_t), sizeof n);
       for (uint32_t k = 0; k < n; k++) sum += stored_sum(doc, want, f->refers, first + k);
+    } else if (f->type == LW_FIELD_TYPE_ROW && f->refers != LW_T_SECTION && field_u32(r, f) != LW_NONE) {
+      sum += stored_sum(doc, want, f->refers, field_u32(r, f));
     }
   }
   return sum;

@@ -65,6 +65,7 @@
 #define ROWS(S, m, flags) {#m, DOC(S, m), AT(S, m##_first, PLAIN(MEMBER(S, m##_count))), (uint16_t)(SZ(S, m##_first) + SZ(S, m##_count)), LW_FIELD_TYPE_ROWS, 0, REFERS(MEMBER(S, m##_first)), NULL, flags, 0, NULL, NULL},
 #define ENUM(S, m, T, key, ref) {#m, DOC(S, m), AT(S, m, CODED(MEMBER(S, m))), (uint16_t)SZ(S, m), T, key, ref, VALUES_OF(MEMBER(S, m)), OPENNESS(MEMBER(S, m)), 0, NULL, NULL},
 #define SORTED (LW_FIELD_FLAG_SORTED << 8)
+#define NULLABLE (LW_FIELD_FLAG_NULLABLE << 8)
 #define ROW(S, m, key) {#m, DOC(S, m), AT(S, m, REFERS(MEMBER(S, m)) != LW_NO_TABLE), (uint16_t)SZ(S, m), LW_FIELD_TYPE_ROW, (uint8_t)((key) & 0xff), REFERS(MEMBER(S, m)), NULL, (uint16_t)((key) >> 8), 0, NULL, NULL},
 #define EXTRA(...) EXTRA_(__VA_ARGS__)
 #define EXTRA_(S, m, T, key, ref, v, flags, sel, nc, cs) {#m, DOC(S, m), AT(S, m, PLAIN(MEMBER(S, m))), (uint16_t)SZ(S, m), T, key, ref, v, flags, nc, sel, cs},
@@ -788,17 +789,17 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define tag_entry_FIELDS(F, A, R, E, P, X) \
   F(lw_tag_entry, name, LW_FIELD_TYPE_TEXT, 0, LW_T_UTF8_TEXT) \
-  R(lw_tag_entry, variant, 0) \
+  P(lw_tag_entry, variant, NULLABLE) \
   F(lw_tag_entry, value, LW_FIELD_TYPE_UNDECODED, 0, LW_NO_TABLE)
 
 #define variant_FIELDS(F, A, R, E, P, X) \
   P(lw_variant, section, 0) \
   F(lw_variant, version, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
-  R(lw_variant, pool, 0) \
+  P(lw_variant, pool, 0) \
   F(lw_variant, name, LW_FIELD_TYPE_TEXT, 0, LW_T_UTF8_TEXT) \
   F(lw_variant, data, LW_FIELD_TYPE_SPAN, 0, LW_NO_TABLE) \
   F(lw_variant, classed, LW_FIELD_TYPE_CLASSED, 0, LW_NO_TABLE) \
-  R(lw_variant, edits, 0) \
+  P(lw_variant, icon_edit, NULLABLE) \
   R(lw_variant, attributes, 0)
 
 #define icon_edit_FIELDS(F, A, R, E, P, X) \
@@ -995,8 +996,8 @@ TABLE(code_region, lw_code_region, 20)
 TABLE(code_import, lw_code_import, 12)
 TABLE(code_fixup, lw_code_fixup, 12)
 TABLE(tag_store, lw_tag_store, 36)
-TABLE(tag_entry, lw_tag_entry, 24)
-TABLE(variant, lw_variant, 56)
+TABLE(tag_entry, lw_tag_entry, 20)
+TABLE(variant, lw_variant, 48)
 TABLE(icon_edit, lw_icon_edit, 88)
 TABLE(icon_layer, lw_icon_layer, 84)
 TABLE(print, lw_print, 104)
