@@ -7,7 +7,7 @@ import 'vctp_view.dart';
 class ViTypesView extends StatefulWidget {
   ViTypesView({super.key, required this.document});
 
-  final RsrcDocument? document;
+  final LwDocument? document;
 
   @override
   State<ViTypesView> createState() => _ViTypesViewState();
@@ -24,7 +24,7 @@ class _ViTypesViewState extends State<ViTypesView> {
   void _bumpFont(double delta) =>
       setState(() => _fontSize = (_fontSize + delta).clamp(_minFont, _maxFont));
 
-  static List<int> _namedTypes(RsrcDocument doc) {
+  static List<int> _namedTypes(LwDocument doc) {
     if (doc.typePools.length == 0) return const [];
     final first = doc.typePools.typesFirst(0);
     return [
@@ -33,10 +33,10 @@ class _ViTypesViewState extends State<ViTypesView> {
     ];
   }
 
-  static int _typeCount(RsrcDocument doc) =>
+  static int _typeCount(LwDocument doc) =>
       doc.typePools.length == 0 ? 0 : doc.typePools.typesCount(0);
 
-  String _render(RsrcDocument doc) {
+  String _render(LwDocument doc) {
     final named = _namedTypes(doc);
     final out = StringBuffer()
       ..writeln(
@@ -85,7 +85,7 @@ class _ViTypesViewState extends State<ViTypesView> {
     return out.toString();
   }
 
-  static String shapeName(RsrcDocument doc, int type) => type == lwNone
+  static String shapeName(LwDocument doc, int type) => type == lwNone
       ? '?'
       : doc.types.shape(type) == LwTypeShape.array
       ? doc.typeName(type)

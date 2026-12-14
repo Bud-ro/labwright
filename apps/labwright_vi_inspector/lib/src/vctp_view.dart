@@ -11,7 +11,7 @@ typedef _TypeSpan = ({int row, int offset, int length});
 class VctpCorrelationView extends StatefulWidget {
   VctpCorrelationView({super.key, required this.document});
 
-  final RsrcDocument document;
+  final LwDocument document;
 
   @override
   State<VctpCorrelationView> createState() => _VctpCorrelationViewState();

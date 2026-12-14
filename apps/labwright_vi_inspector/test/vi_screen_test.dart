@@ -57,7 +57,7 @@ void main() {
   testWidgets('shows decoded version/title and the component summary', (
     tester,
   ) async {
-    final doc = RsrcDocument.parse(
+    final doc = LwDocument.parse(
       rsrcImage([
         FixtureSection('LVSR', Uint8List(96), name: 'My VI.vi'),
         FixtureSection('vers', [
@@ -90,7 +90,7 @@ void main() {
   });
 
   testWidgets('surfaces the owning library (LIBN)', (tester) async {
-    final doc = RsrcDocument.parse(
+    final doc = LwDocument.parse(
       rsrcImage([
         FixtureSection('LVSR', Uint8List(96), name: 'Library Member.vi'),
         FixtureSection('LIBN', [0, 0, 0, 1, ...pascal('MQTT Server.lvlib')]),
@@ -107,7 +107,7 @@ void main() {
   testWidgets('tapping an embedded file opens it in the inspector', (
     tester,
   ) async {
-    final doc = RsrcDocument.parse(
+    final doc = LwDocument.parse(
       rsrcImage([
         FixtureSection('LVSR', Uint8List(96), name: 'Outer.vi'),
         FixtureSection(

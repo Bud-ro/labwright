@@ -19,7 +19,7 @@ class LvPath {
 class LvLink {
   LvLink(this.doc, this.row);
 
-  final RsrcDocument doc;
+  final LwDocument doc;
 
   final int row;
 
@@ -39,9 +39,9 @@ class LvLink {
 
 const LwTag _subViLinkTag = LwTag.libd;
 
-final int _subViLinkKind = fourccOf('IUVI');
+final int _subViLinkKind = lwFourccOf('IUVI');
 
-List<int> lvSubViLinkRows(RsrcDocument doc) {
+List<int> lvSubViLinkRows(LwDocument doc) {
   final sections = doc.sections;
   final tag = _subViLinkTag.value;
   final kind = _subViLinkKind;
@@ -74,7 +74,7 @@ typedef LvViResolver = LvViUnit? Function(LvCallee callee);
 
 /// The private data control of the class a qualified name denotes (`Lib.lvlib`, `X.lvclass`);
 /// null when the class is not supplied.
-typedef LvClassResolver = RsrcDocument? Function(List<String> qualifiedName);
+typedef LvClassResolver = LwDocument? Function(List<String> qualifiedName);
 
 class LvViUnit {
   LvViUnit({required this.fileName, required this.doc, this.path, List<LvLink>? links, int? paneWidth})
@@ -90,13 +90,13 @@ class LvViUnit {
   /// The VI's file on disk, from which its relative links resolve; null for a VI held in memory.
   final String? path;
 
-  final RsrcDocument doc;
+  final LwDocument doc;
 
   static LvViUnit? parse(Uint8List bytes, {required String fileName, String? path}) {
-    final RsrcDocument doc;
+    final LwDocument doc;
     try {
-      doc = RsrcDocument.parse(bytes);
-    } on RsrcException {
+      doc = LwDocument.parse(bytes);
+    } on LwException {
       return null;
     }
     final objects = doc.objects;
@@ -129,11 +129,14 @@ class LvViUnit {
     return type == lwNone || doc.types.code(type) == LwTypeCode.voidType.value ? null : LvType.at(doc, type);
   }
 
-  int? rowOf(int oid) => doc.objects.find(oid);
+  int? rowOf(int oid) => switch (doc.objects.find(oid)) {
+    lwNone => null,
+    final row => row,
+  };
 }
 
 /// The number of slots on [doc]'s connector pane: the parameters of its connector when that is a function.
-int paneSlotCount(RsrcDocument doc) {
+int paneSlotCount(LwDocument doc) {
   final connector = doc.summaries.connector(0);
   if (connector == lwNone || doc.types.shape(connector) != LwTypeShape.function) return 0;
   return doc.typeViews.membersCount(connector);

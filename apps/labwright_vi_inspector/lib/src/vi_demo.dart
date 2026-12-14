@@ -3,10 +3,10 @@ import 'dart:typed_data';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 class ViLoad {
-  const ViLoad.ok(RsrcDocument this.document) : error = null;
+  const ViLoad.ok(LwDocument this.document) : error = null;
   const ViLoad.failed(String this.error) : document = null;
 
-  final RsrcDocument? document;
+  final LwDocument? document;
   final String? error;
 
   bool get isOk => document != null;
@@ -17,8 +17,8 @@ const String kNoEmbeddedViMessage =
 
 ViLoad openVi(Uint8List bytes) {
   try {
-    return ViLoad.ok(RsrcDocument.parse(bytes));
-  } on RsrcException catch (e) {
+    return ViLoad.ok(LwDocument.parse(bytes));
+  } on LwException catch (e) {
     if (e.status == LwStatus.noFileInside) {
       return const ViLoad.failed(kNoEmbeddedViMessage);
     }

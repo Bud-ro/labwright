@@ -9,7 +9,7 @@ import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwClassRole, LwStructureKind, LwWrapper, RsrcDocument, RsrcException;
+    show LwClassRole, LwStructureKind, LwWrapper, LwDocument, LwException;
 
 import 'diagram_scene.dart';
 import 'wire_render.dart';
@@ -682,10 +682,10 @@ List<Rect> bdPrimIconStampRects(BdScene scene, BdRaster raster) {
   return out;
 }
 
-RsrcDocument? documentOfBytes(Uint8List bytes) {
+LwDocument? documentOfBytes(Uint8List bytes) {
   try {
-    return RsrcDocument.parse(bytes);
-  } on RsrcException {
+    return LwDocument.parse(bytes);
+  } on LwException {
     return null;
   }
 }

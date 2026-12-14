@@ -2,7 +2,7 @@
 
 export 'src/rsrc.dart'
     show
-        RsrcDocumentEdit,
+        LwDocumentEdit,
         LwEdit,
         LwCommit,
         LwCommitted,

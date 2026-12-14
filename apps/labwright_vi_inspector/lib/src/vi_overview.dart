@@ -49,7 +49,7 @@ class ViOverview {
     this.hasLinks = false,
   });
 
-  factory ViOverview.of(RsrcDocument doc) {
+  factory ViOverview.of(LwDocument doc) {
     final byTag = <String, ({int count, int bytes, bool compressed})>{};
     final embedded = <EmbeddedFile>[];
     for (var s = 0; s < doc.sections.length; s++) {
@@ -148,7 +148,7 @@ class ViOverview {
   final bool hasLinks;
 }
 
-List<String> subViNamesOf(RsrcDocument doc) {
+List<String> subViNamesOf(LwDocument doc) {
   final names = <String>{};
   final nodes = doc.nodes;
   for (var n = 0; n < nodes.length; n++) {
@@ -159,7 +159,7 @@ List<String> subViNamesOf(RsrcDocument doc) {
   return names.toList();
 }
 
-bool _hasConnectorPane(RsrcDocument doc) {
+bool _hasConnectorPane(LwDocument doc) {
   final connector = doc.summaries.connector(0);
   return connector != lwNone &&
       doc.types.shape(connector) == LwTypeShape.function &&

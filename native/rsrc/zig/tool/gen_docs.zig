@@ -25,7 +25,7 @@ const count_suffix = "_count";
 const sentinels = [_][]const u8{ "LW_NONE", "LW_NO_TABLE", "LW_NO_FIELD" };
 const sentinel_type = "lw_sentinel";
 const literal_width = 100;
-const kinds = [_][]const u8{ "fourcc: ", "text: ", "undecoded: ", "classed: ", "float bits: " };
+const kinds = [_][]const u8{ "text: ", "undecoded: ", "classed: " };
 const catalog_key = "key of LW_T_";
 
 fn withoutKind(doc: []const u8) []const u8 {

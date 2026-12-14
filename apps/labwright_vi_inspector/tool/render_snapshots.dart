@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwHeapKind, RsrcDocument, RsrcException;
+    show LwHeapKind, LwDocument, LwException;
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 import 'package:labwright_vi_inspector/src/front_panel_view.dart';
@@ -85,10 +85,10 @@ void main() {
 
         await loadRealTextFont();
         final fontMs = lap();
-        final RsrcDocument document;
+        final LwDocument document;
         try {
-          document = RsrcDocument.parse(file.readAsBytesSync());
-        } on RsrcException {
+          document = LwDocument.parse(file.readAsBytesSync());
+        } on LwException {
           return;
         }
         final table = isFrontPanel ? null : DiagramScene.of(document);

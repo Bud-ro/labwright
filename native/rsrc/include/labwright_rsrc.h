@@ -83,10 +83,9 @@ extern "C" {
  *   meaning is not established is named BIT and its number: LW_PARAMETER_FLAG_BIT9 is 1 << 9. The
  *   values of lw_table (LW_T_), of the row types (LW_NO_) and LW_NONE, LW_NO_TABLE and LW_NO_FIELD
  *   are named otherwise.
- *   A comment may begin with the kind of value a declaration does not show: "fourcc:" for four
- *   characters, the first in the high byte, "text:" for a span of text, "undecoded:" and
- *   "classed:" for spans of the field types LW_FIELD_TYPE_UNDECODED and LW_FIELD_TYPE_CLASSED, and "float bits:" for the
- *   bits of an IEEE single. The description drops the kind, which lw_field.type gives.
+ *   A comment may begin with the kind of span a declaration does not show: "text:" for a span of
+ *   text, "undecoded:" and "classed:" for spans of the field types LW_FIELD_TYPE_UNDECODED and
+ *   LW_FIELD_TYPE_CLASSED. The description drops the kind, which lw_field.type gives.
  *   The first sentence of a comment says what the declaration is or holds; bindings show it
  *   first and the rest after it.
  *
@@ -158,6 +157,18 @@ typedef struct lw_span {
   uint32_t at;
   uint32_t len;
 } lw_span;
+
+/* Four characters held in a word, the first in the high byte: LVIN is 0x4C56494E. */
+typedef uint32_t lw_fourcc;
+
+/* The bits of an IEEE single, which C reads by copying them into a float. */
+typedef uint32_t lw_float_bits;
+
+/* A type code: the key of a row of LW_T_TYPE_CODE. */
+typedef uint8_t lw_type_code_key;
+
+/* A class code: with its heap, the key of a row of LW_T_CLASS. */
+typedef uint16_t lw_class_code_key;
 
 /* ---- Reading --------------------------------------------------------------------------- */
 
@@ -298,7 +309,7 @@ typedef enum lw_layer : uint8_t { LW_LAYER_STORED, LW_LAYER_DERIVED, LW_LAYER_CA
 
 typedef enum lw_field_type : uint8_t {
   LW_FIELD_TYPE_U8, LW_FIELD_TYPE_U16, LW_FIELD_TYPE_U32, LW_FIELD_TYPE_U64, LW_FIELD_TYPE_I16, LW_FIELD_TYPE_I32, LW_FIELD_TYPE_I64, LW_FIELD_TYPE_F32, LW_FIELD_TYPE_F64,
-  LW_FIELD_TYPE_FOURCC, /* uint32_t holding four characters, the first in the high byte; with lw_field.refers, a key of
+  LW_FIELD_TYPE_FOURCC, /* lw_fourcc: four characters, the first in the high byte; with lw_field.refers, a key of
                 that catalog table */
   LW_FIELD_TYPE_TABLE,  /* uint16_t naming a table: the selector of the fields that hold a row of it */
   LW_FIELD_TYPE_TABLE_ID, /* uint16_t naming a table */
@@ -567,8 +578,8 @@ typedef enum lw_wrapper : uint16_t { LW_WRAPPER_NONE, LW_WRAPPER_PNG } lw_wrappe
 /* The file as a whole; one row. Offsets, sizes, the second copy of the header and all padding are
  * not here: lw_emit works them out. */
 typedef struct lw_file {
-  uint32_t kind;          /* fourcc: LVIN a VI, LVCC a control, LVAR a library, LMNU a menu */
-  uint32_t creator;       /* fourcc: the program that wrote the file */
+  lw_fourcc kind;         /* LVIN a VI, LVCC a control, LVAR a library, LMNU a menu */
+  lw_fourcc creator;      /* the program that wrote the file */
   uint16_t format;        /* the format version word of the header */
   lw_wrapper wrapper;     /* what the RSRC image was found inside. lw_emit writes the image alone. */
   uint32_t image_at;      /* where the RSRC image starts in the bytes lw_parse was given: 0 when unwrapped, the
@@ -580,7 +591,7 @@ typedef struct lw_file {
 /* One section. The rows are in the order the file lists the sections, block by block. Key: tag and
  * id together, as (tag << 32) | (uint32_t)id. */
 typedef struct lw_section {
-  uint32_t tag;           /* fourcc: the tag of the block the section belongs to */
+  lw_fourcc tag;          /* the tag of the block the section belongs to */
   int32_t id;             /* the section's id within its block */
   lw_span name;           /* text: its name; empty when the section has none */
   uint32_t data_order;    /* its place among the sections in the data area, counted from 0 */
@@ -773,7 +784,7 @@ typedef enum lw_type_shape : uint8_t {
 
 /* One type descriptor. */
 typedef struct lw_type {
-  uint8_t code;           /* the type code */
+  lw_type_code_key code;  /* the type code */
   uint8_t flags;          /* the flag byte without the has-label bit, which is has_label */
   lw_type_shape shape;    /* follows from code */
   bool has_label;         /* 1 when the type carries a label, which may be empty: its flags byte says so apart
@@ -884,7 +895,7 @@ typedef struct lw_link_list {
   lw_section_row section;
   uint16_t version;       /* the list's version word */
   uint16_t has_library;   /* 1 when qualified_name and the words below are present in the file */
-  uint32_t root;          /* fourcc: the four characters at the root of the list */
+  lw_fourcc root;         /* the four characters at the root of the list */
   lw_span qualified_name; /* text: the file's own qualified name: the libraries that own it, outermost first,
                              then its name, joined by ':' */
   lw_word_row words_first; /* numbers whose role is not known */
@@ -897,7 +908,7 @@ typedef struct lw_link_list {
 /* One thing the file depends on. The links of a list are consecutive rows, and the lists cover the
  * table in order. */
 typedef struct lw_link {
-  uint32_t kind;          /* fourcc: the link's kind */
+  lw_fourcc kind;         /* the link's kind */
   lw_link_part_row parts_first; /* its whole body in file order */
   uint32_t parts_count;
 } lw_link;
@@ -1414,7 +1425,7 @@ typedef struct lw_picture {
 
 /* One chunk of a picture after its header. */
 typedef struct lw_picture_chunk {
-  uint32_t type;          /* fourcc: the chunk type */
+  lw_fourcc type;         /* the chunk type */
   lw_span data;           /* the chunk's data, whose checksum the file holds */
 } lw_picture_chunk;
 
@@ -1459,7 +1470,7 @@ typedef enum lw_code_form : uint32_t {
 typedef struct lw_code {
   lw_section_row section;
   lw_code_form form;
-  uint32_t architecture;  /* fourcc: the target */
+  lw_fourcc architecture; /* the target */
   uint32_t unknown_0;      /* the word at offset 0, whose role is not known; in LW_CODE_FORM_REGIONS, an offset that
                              lies in a region */
   uint32_t table_at;      /* the word at offset 8: the offset where the regions end, and where the fixup table
@@ -1645,20 +1656,20 @@ typedef struct lw_icon_layer {
   lw_span picture;        /* classed: LW_ICON_PICTURE_FORM_OTHER, the whole picture */
 } lw_icon_layer;
 
-/* Print settings. Integers and floats are little-endian in the file; a float is held as the bits
- * of an IEEE single. 28 zero bytes follow unknown_44, and 8 follow unknown_116. */
+/* Print settings. Integers and floats are little-endian in the file. 28 zero bytes follow unknown_44,
+ * and 8 follow unknown_116. */
 typedef struct lw_print {
   lw_section_row section;
   uint32_t zero_0;         /* a word that is zero in the usual record */
   uint32_t unknown_4;      /* a word whose role is not known: 1, or 0x01000000 in some records */
   uint32_t zero_16;        /* a word that is zero in the usual record */
   uint32_t zero_24;        /* a word that is zero in the usual record */
-  uint32_t pixels_per_point; /* float bits: how many pixels make a point */
-  uint32_t margin_top;    /* float bits: the top margin */
-  uint32_t margin_left;   /* float bits: the left margin */
-  uint32_t margin_bottom; /* float bits: the bottom margin */
-  uint32_t margin_right;  /* float bits: the right margin */
-  uint32_t unknown_116;       /* float bits: a float that is one half in the usual record */
+  lw_float_bits pixels_per_point; /* how many pixels make a point */
+  lw_float_bits margin_top; /* the top margin */
+  lw_float_bits margin_left; /* the left margin */
+  lw_float_bits margin_bottom; /* the bottom margin */
+  lw_float_bits margin_right; /* the right margin */
+  lw_float_bits unknown_116; /* a float that is one half in the usual record */
   uint16_t printable_height_pixels; /* the printable area's height in pixels */
   uint16_t printable_width_pixels; /* the printable area's width in pixels */
   uint16_t printable_height_points; /* the printable area's height in points */
@@ -1793,7 +1804,7 @@ typedef struct lw_directory {
  * multiple of four bytes from the start of the section. */
 typedef struct lw_directory_entry {
   uint32_t id;            /* the id of the UCRF section that holds the member it names */
-  uint32_t kind;          /* fourcc: the member's kind, as lw_file.kind gives it for a member that is a file */
+  lw_fourcc kind;         /* the member's kind, as lw_file.kind gives it for a member that is a file */
   uint32_t version;       /* the member's lw_save_record.version, where the member has one */
   uint32_t unknown_12;     /* the word at offset 12, whose role is not known */
   uint32_t unknown_16;     /* the word at offset 16, whose role is not known */
@@ -1905,7 +1916,7 @@ typedef struct lw_object {
   lw_record_row record;   /* the record that opens it */
   lw_object_row parent;   /* its parent, or LW_NONE at the root */
   uint32_t end;           /* one past its last descendant */
-  uint16_t class_code;    /* its class code, which with `heap` is the key of its row of LW_T_CLASS */
+  lw_class_code_key class_code; /* its class code, which with `heap` is the key of its row of LW_T_CLASS */
   lw_heap_kind heap;
   lw_class_role role;     /* that of its class, after the rules that promote an unknown class */
   lw_object_flags flags;  /* its objFlags attribute, 0 when it has none; lw_object_flags names the bits whose
@@ -1935,7 +1946,7 @@ typedef struct lw_object {
                              lw_draw row of its own, the label's LW_DRAW_PART_ARROW row draws it. Document bounds
                              (opcode 0x5f) are not applied */
   uint16_t has_bounds;    /* 1 when the file records bounds for it; they may be empty, as a wire's are */
-  uint8_t carries;        /* key of LW_T_TYPE_CODE: the kind of data it holds or shows, when carries_basis is
+  lw_type_code_key carries; /* key of LW_T_TYPE_CODE: the kind of data it holds or shows, when carries_basis is
                              not LW_CARRIES_BASIS_UNKNOWN; else 0 */
   lw_carries_basis carries_basis; /* how `carries` is known */
   uint32_t depth;         /* how many objects enclose it */
@@ -2171,7 +2182,7 @@ typedef enum lw_route_fidelity : uint8_t {
 /* One wire net. */
 typedef struct lw_wire {
   lw_object_row object;     /* the signal */
-  uint8_t type_code;        /* key of LW_T_TYPE_CODE: what flows, as the wire itself records it; for a scalar code,
+  lw_type_code_key type_code; /* key of LW_T_TYPE_CODE: what flows, as the wire itself records it; for a scalar code,
                                with `dimensions`, the whole type, all there is when type and net_type are LW_NONE */
   uint8_t dimensions;       /* array dimensions around that type */
   lw_route_fidelity route_fidelity;
@@ -2189,7 +2200,7 @@ typedef struct lw_wire {
   lw_type_row net_type;     /* what flows through the net, taken from any wire of it that says,
                                else from the end that drives one of its wires, else from any end; LW_NONE when
                                nothing says */
-  uint8_t net_carries;      /* key of LW_T_TYPE_CODE: the kind of data in the net when no type row says, as
+  lw_type_code_key net_carries; /* key of LW_T_TYPE_CODE: the kind of data in the net when no type row says, as
                                lw_object.carries of the terminal that drives it; 0 when unknown, which is also the
                                key of the void type code */
   uint8_t reserved_3;       /* zero */
@@ -2689,7 +2700,7 @@ typedef enum lw_standing : uint16_t { LW_STANDING_UNNAMED, LW_STANDING_SHAPE_ONL
 /* What the library knows of one section tag. In catalog rows a span points into the catalog pool:
  * lw_pool with a null document, never a document's pool. */
 typedef struct lw_tag {
-  uint32_t tag;           /* fourcc: the section tag */
+  lw_fourcc tag;          /* the section tag */
   lw_table body_table;    /* the table that usually holds the head row of a section with this tag;
                              lw_section.body_table is what does */
   uint16_t reserved;      /* zero */
@@ -2699,7 +2710,7 @@ typedef struct lw_tag {
 
 /* What the library knows of one object class of one heap. */
 typedef struct lw_class {
-  uint16_t code;          /* the class code; with `heap` above it, (heap << 16) | code, the key */
+  lw_class_code_key code; /* the class code; with `heap` above it, (heap << 16) | code, the key */
   lw_heap_kind heap;
   lw_class_role role;
   lw_standing standing;
@@ -2771,7 +2782,7 @@ typedef enum lw_numeric_kind : uint8_t {
 
 /* What the library knows of one type code. */
 typedef struct lw_type_code {
-  uint8_t code;           /* the type code */
+  lw_type_code_key code;  /* the type code */
   uint8_t width;          /* the bytes of one flattened value of the code, big-endian; 0 where the code fixes none */
   lw_numeric_kind numeric_kind; /* what kind of number its values are */
   lw_type_family family;

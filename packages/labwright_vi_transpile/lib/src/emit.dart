@@ -20,7 +20,7 @@ import 'wire_type.dart';
 const int kLvEmitPageWidth = 120;
 
 ({String? source, LvRefusal? refusal}) emitLvFunction(
-  RsrcDocument doc, {
+  LwDocument doc, {
   required String functionName,
   String? sourceNote,
   LvErrorMode errorMode = LvErrorMode.exceptions,

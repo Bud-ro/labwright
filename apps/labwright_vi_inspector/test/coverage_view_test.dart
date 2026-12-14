@@ -25,7 +25,7 @@ void main() {
   testWidgets(
     'an opaque section counts as undecoded, a decoded one as decoded',
     (tester) async {
-      final doc = RsrcDocument.parse(
+      final doc = LwDocument.parse(
         rsrcImage([
           FixtureSection('TITL', pascal('A title')),
           FixtureSection('XOPQ', Uint8List(_opaqueBytes)),

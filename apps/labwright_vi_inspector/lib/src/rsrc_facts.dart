@@ -12,15 +12,15 @@ String typeCodeName(int code) => switch (LwTypeCode.of(code)) {
   null => '0x${code.toRadixString(16)}',
 };
 
-String? classNameOf(int? row) =>
-    row == null ? null : LwCatalog.classes.name(row);
+String? classNameOf(int row) =>
+    row == lwNone ? null : LwCatalog.classes.name(row);
 
-extension RsrcFacts on RsrcDocument {
-  String fileKind() => fourccText(files.kind(0));
+extension RsrcFacts on LwDocument {
+  String fileKind() => lwFourccText(files.kind(0));
 
-  String fileCreator() => fourccText(files.creator(0));
+  String fileCreator() => lwFourccText(files.creator(0));
 
-  String sectionTag(int section) => fourccText(sections.tag(section));
+  String sectionTag(int section) => lwFourccText(sections.tag(section));
 
   List<String> tagsInOrder() {
     final seen = <String>{};
@@ -49,7 +49,7 @@ extension RsrcFacts on RsrcDocument {
     return false;
   }
 
-  Uint8List inflatedImage() => _inflated[this] ??= emit(inflated: true);
+  Uint8List inflatedImage() => _inflated[this] ??= emit(LwEmitForm.inflated);
 
   Uint8List sectionBody(int section) {
     final table = sections.bodyTable(section);
@@ -116,7 +116,7 @@ const int _tableShift = 32;
 
 int _extentKey(int table, int row) => table << _tableShift | row;
 
-Map<int, int> _extentIndex(RsrcDocument doc) => _extentIndexes[doc] ??= () {
+Map<int, int> _extentIndex(LwDocument doc) => _extentIndexes[doc] ??= () {
   final extents = doc.extents;
   return <int, int>{
     for (var e = extents.length - 1; e >= 0; e--)
@@ -126,21 +126,21 @@ Map<int, int> _extentIndex(RsrcDocument doc) => _extentIndexes[doc] ??= () {
   };
 }();
 
-String? _nonEmpty(RsrcDocument doc, LwSpan span) =>
+String? _nonEmpty(LwDocument doc, LwSpan span) =>
     span.isEmpty ? null : doc.text(span);
 
-String? fileNameOf(RsrcDocument doc) =>
+String? fileNameOf(LwDocument doc) =>
     doc.summaries.length == 0 ? null : _nonEmpty(doc, doc.summaries.name(0));
 
-String? windowTitleOf(RsrcDocument doc) =>
+String? windowTitleOf(LwDocument doc) =>
     doc.summaries.length == 0 ? null : _nonEmpty(doc, doc.summaries.title(0));
 
-List<String> owningLibrariesOf(RsrcDocument doc) {
+List<String> owningLibrariesOf(LwDocument doc) {
   if (doc.summaries.length == 0) return const [];
   return doc.summaries.libraries(0);
 }
 
-List<int> mainHeapObjects(RsrcDocument doc, LwHeapKind kind) {
+List<int> mainHeapObjects(LwDocument doc, LwHeapKind kind) {
   if (doc.summaries.length == 0) return const [];
   final root = kind == LwHeapKind.panel
       ? doc.summaries.panel(0)
@@ -149,7 +149,7 @@ List<int> mainHeapObjects(RsrcDocument doc, LwHeapKind kind) {
   return [for (var o = root; o < doc.objects.end(root); o++) o];
 }
 
-(List<int>, Set<int>) panelDrawRows(RsrcDocument doc, List<int> heap) {
+(List<int>, Set<int>) panelDrawRows(LwDocument doc, List<int> heap) {
   if (heap.isEmpty) return (const [], const {});
   final first = heap.first, end = heap.last + 1;
   final draws = doc.draws;
@@ -167,7 +167,7 @@ List<int> mainHeapObjects(RsrcDocument doc, LwHeapKind kind) {
 String versionText(int major, int minor, int patch) =>
     patch == 0 ? '$major.$minor' : '$major.$minor.$patch';
 
-String? savingVersionOf(RsrcDocument doc) {
+String? savingVersionOf(LwDocument doc) {
   if (doc.summaries.length == 0 || doc.summaries.versionRow(0) == lwNone)
     return null;
   final v = lwVersionNumbers(doc.versions.version(doc.summaries.versionRow(0)));
@@ -178,12 +178,7 @@ const int _textPreview = 48;
 const int _hexRadix = 16;
 const int _spanLenAt = 4;
 
-String fieldValueText(
-  RsrcDocument doc,
-  LwRows rows,
-  int row,
-  LwFieldInfo field,
-) {
+String fieldValueText(LwDocument doc, LwRows rows, int row, LwFieldInfo field) {
   final data = ByteData.sublistView(rows.rowBytes);
   final at = row * rows.tableId.rowSize + field.offset;
   int word(int k) => data.getUint32(at + k, Endian.host);
@@ -195,7 +190,7 @@ String fieldValueText(
       final len = word(_spanLenAt);
       return len == 0 ? '(none)' : '$len B';
     case LwFieldType.fourcc:
-      return fourccText(word(0));
+      return lwFourccText(word(0));
     case LwFieldType.row:
       final value = word(0);
       return value == lwNone
@@ -238,8 +233,8 @@ String _numberText(int value) => value > _hexRadix
     ? '$value (0x${value.toRadixString(_hexRadix)})'
     : '$value';
 
-extension HeapFacts on RsrcDocument {
-  int? _classRow(int object) => LwCatalog.classes.find(
+extension HeapFacts on LwDocument {
+  int _classRow(int object) => LwCatalog.classes.find(
     code: objects.classCode(object),
     heap: objects.heap(object),
   );
@@ -249,7 +244,7 @@ extension HeapFacts on RsrcDocument {
       'class 0x${objects.classCode(object).toRadixString(_hexRadix)}';
 
   LwStanding classStanding(int object) => switch (_classRow(object)) {
-    final k? => LwCatalog.classes.standing(k),
-    null => LwStanding.unnamed,
+    lwNone => LwStanding.unnamed,
+    final k => LwCatalog.classes.standing(k),
   };
 }

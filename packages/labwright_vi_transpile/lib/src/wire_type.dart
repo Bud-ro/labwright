@@ -44,7 +44,7 @@ extension LvSignalCode on LvSignal {
   LwTypeCode? get code => LwTypeCode.of(typeCode);
 }
 
-LvSignal? lvSignalOf(RsrcDocument doc, int wire) {
+LvSignal? lvSignalOf(LwDocument doc, int wire) {
   final known = doc.wires.flags(wire);
   if (!known.has(LwWireFlags.hasTypeCode)) return null;
   return (

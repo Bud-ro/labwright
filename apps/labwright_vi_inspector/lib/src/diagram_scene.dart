@@ -327,17 +327,17 @@ final class DiagramScene {
     required List<SceneObject> drawn,
   }) => DiagramScene._(objects, drawn, const [], const [], const {}, const {});
 
-  factory DiagramScene.of(RsrcDocument doc) {
+  factory DiagramScene.of(LwDocument doc) {
     if (doc.summaries.length == 0) return empty;
     final root = doc.summaries.diagram(0);
     if (root == lwNone) return empty;
     return _SceneBuilder(doc, root).build();
   }
 
-  static Future<DiagramScene> load(RsrcDocument doc) {
+  static Future<DiagramScene> load(LwDocument doc) {
     final shared = doc.share();
     return Isolate.run(() {
-      final received = RsrcDocument.receive(shared);
+      final received = LwDocument.receive(shared);
       try {
         return DiagramScene.of(received);
       } finally {
@@ -386,7 +386,7 @@ String sceneText(String label) => label.contains('\r')
 final class _SceneBuilder {
   _SceneBuilder(this.doc, this.root) : end = doc.objects.end(root);
 
-  final RsrcDocument doc;
+  final LwDocument doc;
   final int root;
   final int end;
 

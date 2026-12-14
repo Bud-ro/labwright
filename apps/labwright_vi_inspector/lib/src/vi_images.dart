@@ -26,7 +26,7 @@ final class EmbeddedPng {
 final class ViImages {
   const ViImages({this.pngs = const [], this.icons = const []});
 
-  factory ViImages.of(RsrcDocument doc) {
+  factory ViImages.of(LwDocument doc) {
     final pictures = doc.pictures;
     return ViImages(
       pngs: [

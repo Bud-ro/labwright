@@ -5,7 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart' show RsrcDocument;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwDocument;
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
@@ -39,7 +39,7 @@ void main() {
       for (final f in snippetCorpusPngs()) {
         final name = f.path.split('/').last;
         final bytes = f.readAsBytesSync();
-        final RsrcDocument? document = documentOfBytes(bytes);
+        final LwDocument? document = documentOfBytes(bytes);
         if (document == null) continue;
         final table = DiagramScene.of(document);
         final version = ViOverview.of(document).versionText;

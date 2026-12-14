@@ -6,6 +6,6 @@ export '../../../tool/corpus.dart';
 
 LvViUnit snippetUnit(String name) => LvViUnit.parse(snippetPng('$name.png').readAsBytesSync(), fileName: '$name.vi')!;
 
-RsrcDocument snippetDoc(String name) => snippetUnit(name).doc;
+LwDocument snippetDoc(String name) => snippetUnit(name).doc;
 
 List<String> corpusViPaths() => [for (final file in corpusFiles(corpusVi, '.vi')) file.path];

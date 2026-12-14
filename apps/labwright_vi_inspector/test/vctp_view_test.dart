@@ -8,8 +8,8 @@ import 'package:labwright_vi_inspector/src/vctp_view.dart';
 
 import 'rsrc_fixture.dart';
 
-RsrcDocument _doc(List<int> body) =>
-    RsrcDocument.parse(rsrcImage([FixtureSection('VCTP', body)]));
+LwDocument _doc(List<int> body) =>
+    LwDocument.parse(rsrcImage([FixtureSection('VCTP', body)]));
 
 final Uint8List _body = Uint8List.fromList(const [
   0x00, 0x00, 0x00, 0x03, // count = 3

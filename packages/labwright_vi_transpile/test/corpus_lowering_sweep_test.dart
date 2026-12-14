@@ -313,13 +313,13 @@ const ({int vis, int sources}) kEmittedSources = (vis: 926, sources: 569);
 
   LvViUnit? resolve(LvCallee callee) => resolveCallee(callee).unit;
 
-  final classData = <String, RsrcDocument?>{};
-  RsrcDocument? resolveClass(List<String> qualifiedName) => classData.putIfAbsent(qualifiedName.join(':'), () {
+  final classData = <String, LwDocument?>{};
+  LwDocument? resolveClass(List<String> qualifiedName) => classData.putIfAbsent(qualifiedName.join(':'), () {
     final path = libraries.fileOf(qualifiedName);
     if (path == null) return null;
     try {
       final control = libraries.libraries[path]?.value(LvKnownProperty.flattenedPrivateDataCtl);
-      return control == null ? null : RsrcDocument.parse(control.bytes);
+      return control == null ? null : LwDocument.parse(control.bytes);
     } catch (_) {
       return null;
     }
@@ -330,8 +330,8 @@ const ({int vis, int sources}) kEmittedSources = (vis: 926, sources: 569);
     final path = index[name.toLowerCase()];
     if (path == null) return null;
     try {
-      return paneSlotCount(RsrcDocument.parse(File(path).readAsBytesSync()));
-    } on RsrcException {
+      return paneSlotCount(LwDocument.parse(File(path).readAsBytesSync()));
+    } on LwException {
       return null;
     }
   });
@@ -1077,7 +1077,7 @@ bool _constantHasValue(LvConstUnit node, LvWireType type) => type.dims == 0
   return (signals: signals, resolved: resolved, unresolved: unresolved);
 }
 
-List<int> _endpoints(RsrcDocument doc, int wire) {
+List<int> _endpoints(LwDocument doc, int wire) {
   final first = doc.wires.endsFirst(wire);
   return [
     for (var e = first; e < first + doc.wires.endsCount(wire); e++)
@@ -1085,7 +1085,7 @@ List<int> _endpoints(RsrcDocument doc, int wire) {
   ];
 }
 
-String? _label(RsrcDocument doc, int row) {
+String? _label(LwDocument doc, int row) {
   final text = doc.text(doc.objects.label(row)).trim();
   return text.isEmpty ? null : text;
 }

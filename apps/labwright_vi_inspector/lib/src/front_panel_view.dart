@@ -9,7 +9,7 @@ import 'rsrc_facts.dart';
 class FrontPanelView extends StatefulWidget {
   FrontPanelView({super.key, required this.document});
 
-  final RsrcDocument? document;
+  final LwDocument? document;
 
   @override
   State<FrontPanelView> createState() => _FrontPanelViewState();
@@ -29,7 +29,7 @@ class _FrontPanelViewState extends State<FrontPanelView> {
   bool _fitted = false;
   bool _shelfOpen = true;
 
-  late final RsrcDocument? _doc = widget.document;
+  late final LwDocument? _doc = widget.document;
 
   late final List<int> _panel = _doc == null
       ? const []
@@ -279,7 +279,7 @@ class FrontPanelPainter extends CustomPainter {
     this.members = const {},
   });
 
-  final RsrcDocument document;
+  final LwDocument document;
   final List<int> drawable;
   final Set<int> labels;
   final Offset origin;
@@ -409,7 +409,7 @@ class _FpDetailsCard extends StatelessWidget {
     required this.onClose,
   });
 
-  final RsrcDocument document;
+  final LwDocument document;
   final int object;
   final int? control;
   final Set<int> members;

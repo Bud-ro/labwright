@@ -163,8 +163,8 @@
   "rect_bottom and rect_right as i16, depth as u16, picture_unknown_20 and picture_unknown_24 as u32, " \
   "picture_unknown_28 as u16, the pixels and, for 0x28, the mask."
 #define LW_DOC_LW_T_PRINT \
-  "Print settings. Integers and floats are little-endian in the file; a float is held as the bits of " \
-  "an IEEE single. 28 zero bytes follow unknown_44, and 8 follow unknown_116."
+  "Print settings. Integers and floats are little-endian in the file. 28 zero bytes follow unknown_44, " \
+  "and 8 follow unknown_116."
 #define LW_DOC_LW_T_METAFILE \
   "A Windows enhanced metafile. Integers are little-endian in the file."
 #define LW_DOC_LW_T_METAFILE_RECORD \
@@ -1943,8 +1943,8 @@
 #define LW_DOC_LW_FIELD_TYPE_F32 ""
 #define LW_DOC_LW_FIELD_TYPE_F64 ""
 #define LW_DOC_LW_FIELD_TYPE_FOURCC \
-  "uint32_t holding four characters, the first in the high byte; with lw_field.refers, a key of that " \
-  "catalog table"
+  "lw_fourcc: four characters, the first in the high byte; with lw_field.refers, a key of that catalog " \
+  "table"
 #define LW_DOC_LW_FIELD_TYPE_TABLE \
   "uint16_t naming a table: the selector of the fields that hold a row of it"
 #define LW_DOC_LW_FIELD_TYPE_TABLE_ID \

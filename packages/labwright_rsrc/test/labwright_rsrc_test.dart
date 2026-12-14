@@ -13,19 +13,19 @@ Uint8List fixture() => rsrcImage([
   FixtureSection('XTXT', latin1.encode('opaque bytes'), id: 3, name: 'a name'),
 ]);
 
-String sectionLine(RsrcDocument doc) => [
+String sectionLine(LwDocument doc) => [
   for (var i = 0; i < doc.sections.length; i++)
-    '${fourccText(doc.sections.tag(i))}:${doc.sections.id(i)}:${doc.sections.bodyTable(i)?.name}:'
+    '${lwFourccText(doc.sections.tag(i))}:${doc.sections.id(i)}:${doc.sections.bodyTable(i)?.name}:'
         '"${doc.text(doc.sections.name(i))}"',
 ].join(' ');
 
-String textLine(RsrcDocument doc) => [
+String textLine(LwDocument doc) => [
   for (var i = 0; i < doc.textBlocks.length; i++)
     '${doc.textBlocks.form(i).name}:"${doc.text(doc.textBlocks.text(i))}"',
 ].join(' ');
 
 String Function() readThere(LwSharedDocument shared) => () {
-  final there = RsrcDocument.receive(shared);
+  final there = LwDocument.receive(shared);
   final line = sectionLine(there);
   there.dispose();
   return line;
@@ -33,16 +33,16 @@ String Function() readThere(LwSharedDocument shared) => () {
 
 void main() {
   late Uint8List bytes;
-  late RsrcDocument doc;
+  late LwDocument doc;
   setUp(() {
     bytes = fixture();
-    doc = RsrcDocument.parse(bytes);
+    doc = LwDocument.parse(bytes);
   });
   tearDown(() => doc.dispose());
 
   test('a parsed file gives its tables by name', () {
     expect(
-      '${fourccText(doc.files.kind(0))} ${fourccText(doc.files.creator(0))} ${sectionLine(doc)}',
+      '${lwFourccText(doc.files.kind(0))} ${lwFourccText(doc.files.creator(0))} ${sectionLine(doc)}',
       'LVIN LBVW STRG:0:textBlocks:"" TITL:0:textBlocks:"" XTXT:3:opaques:"a name"',
     );
   });
@@ -83,13 +83,13 @@ void main() {
   });
 
   test('views handed out stay readable after their document is disposed', () {
-    final other = RsrcDocument.parse(bytes);
+    final other = LwDocument.parse(bytes);
     final sections = other.sections;
     final rowBytes = other.textBlocks.rowBytes;
     final opaque = other.bytes(other.opaques.bytes(0));
     other.dispose();
     expect(() => other.pool, throwsStateError);
-    expect(fourccText(sections.tag(2)), 'XTXT');
+    expect(lwFourccText(sections.tag(2)), 'XTXT');
     expect(rowBytes.lengthInBytes, 2 * LwTextBlockRows.rowSize);
     expect(latin1.decode(opaque), 'opaque bytes');
     expect((doc.edit()..replace(sections)).commit(), isA<LwCommitted>());
@@ -108,21 +108,21 @@ void main() {
   });
 
   test('find returns the row whose key matches', () {
-    expect(doc.sections.find(tag: fourccOf('XTXT'), id: 3), 2);
-    expect(doc.sections.find(tag: 0, id: 0), isNull);
+    expect(doc.sections.find(tag: lwFourccOf('XTXT'), id: 3), 2);
+    expect(doc.sections.find(tag: 0, id: 0), lwNone);
   });
 
   test('the inflated emission is the file, and the stored one parses to it', () {
-    expect(doc.emit(inflated: true), bytes);
-    final again = RsrcDocument.parse(doc.emit());
-    expect(again.emit(inflated: true), bytes);
+    expect(doc.emit(LwEmitForm.inflated), bytes);
+    final again = LwDocument.parse(doc.emit());
+    expect(again.emit(LwEmitForm.inflated), bytes);
     again.dispose();
   });
 
   test('bytes that are not a file are refused with a status', () {
     expect(
-      () => RsrcDocument.parse(Uint8List.fromList(latin1.encode('not a file'))),
-      throwsA(isA<RsrcException>().having((e) => e.status, 'status', LwStatus.notRsrc)),
+      () => LwDocument.parse(Uint8List.fromList(latin1.encode('not a file'))),
+      throwsA(isA<LwException>().having((e) => e.status, 'status', LwStatus.notRsrc)),
     );
   });
 
@@ -131,7 +131,7 @@ void main() {
     final commit = edit.commit();
     expect(commit, isA<LwCommitted>());
     final next = (commit as LwCommitted).document;
-    expect(next.emit(inflated: true), bytes);
+    expect(next.emit(LwEmitForm.inflated), bytes);
     next.dispose();
   });
 
@@ -140,7 +140,7 @@ void main() {
     final span = edit.addBytes(Uint8List.fromList(latin1.encode('Changed')));
     edit.replace(LwTextBlockBuilder.of(doc.textBlocks)..setText(0, span));
     final next = (edit.commit() as LwCommitted).document;
-    expect(textLine(RsrcDocument.parse(next.emit())), 'counted:"Changed" pascal:"Café € window"');
+    expect(textLine(LwDocument.parse(next.emit())), 'counted:"Changed" pascal:"Café € window"');
     expect(textLine(doc), 'counted:"A description" pascal:"Café € window"');
     next.dispose();
   });
@@ -164,7 +164,7 @@ void main() {
   });
 
   test('a disposed document refuses to be read', () {
-    final other = RsrcDocument.parse(bytes)..dispose();
+    final other = LwDocument.parse(bytes)..dispose();
     expect(() => other.sections, throwsStateError);
   });
 
@@ -175,15 +175,15 @@ void main() {
   });
 
   test('a document parsed in another isolate is received here', () async {
-    final shared = await Isolate.run(() => RsrcDocument.parse(fixture()).share());
-    final received = RsrcDocument.receive(shared);
+    final shared = await Isolate.run(() => LwDocument.parse(fixture()).share());
+    final received = LwDocument.receive(shared);
     expect(sectionLine(received), sectionLine(doc));
     received.dispose();
   });
 
   test('the catalogs are read without a document', () {
     final tags = LwCatalog.tags;
-    final tag = tags.find(LwTag.lvsr.value)!;
+    final tag = tags.find(LwTag.lvsr.value);
     expect('${tags.name(tag)} ${tags.bodyTable(LwTag.lvsr.row)?.name}', 'LVSR saveRecords');
     final rules = LwCatalog.rules;
     expect('${rules.name(LwRule.rowRange.value)} ${rules.rule(LwRule.rowRange.value).name}', 'row_range rowRange');
@@ -225,7 +225,7 @@ void main() {
     for (final v in LwPrimitive.values) {
       expect((LwPrimitive.of(v.value), LwCatalog.primitives.id(v.row)), (v, v.value));
     }
-    expect([LwTag.of(fourccOf('XTXT')), LwPrimitive.of(0), LwAttribute.of(LwIdSpace.token, 0)], [null, null, null]);
+    expect([LwTag.of(lwFourccOf('XTXT')), LwPrimitive.of(0), LwAttribute.of(LwIdSpace.token, 0)], [null, null, null]);
   });
 
   test('flag enumerations combine', () {

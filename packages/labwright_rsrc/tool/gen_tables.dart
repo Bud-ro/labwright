@@ -8,7 +8,7 @@ import 'package:labwright_rsrc/src/native.dart';
 
 const output = 'lib/src/tables.g.dart';
 const barrels = {'lib/labwright_rsrc.dart': 'hide', 'lib/edit.dart': 'show'};
-const _editApi = ['RsrcDocumentEdit', 'LwEdit', 'LwCommit', 'LwCommitted', 'LwRefused', 'LwRefusal'];
+const _editApi = ['LwDocumentEdit', 'LwEdit', 'LwCommit', 'LwCommitted', 'LwRefused', 'LwRefusal'];
 const _bitsPerByte = 8;
 const _reserved = {
   'assert', 'break', 'case', 'catch', 'class', 'const', 'continue', 'default', 'do', 'else', 'enum', 'extends', //
@@ -138,9 +138,85 @@ String _spanText(Pointer<Uint8> at) {
 
 const _docWidth = 100;
 
+final _cNames = <String, String>{};
+final _snakeFields = <String>{};
+const _cFunctions = {
+  'lw_parse': '[LwDocument.parse]',
+  'lw_open': '[LwDocument.open]',
+  'lw_emit': '[LwDocument.emit]',
+  'lw_pool': '[LwDocument.pool]',
+  'lw_rows': 'the table getters of [LwDocument]',
+  'lw_find': '`find`',
+  'lw_describe': '[lwDescribeTable]',
+  'lw_table_count': '[LwTable.values]',
+  'lw_retain': '[LwDocument.share]',
+  'lw_release': '[LwDocument.dispose]',
+  'lw_edit_begin': '[LwDocumentEdit.edit]',
+  'lw_edit_bytes': '[LwEdit.addBytes]',
+  'lw_edit_table': '[LwEdit.replace]',
+  'lw_edit_commit': '[LwEdit.commit]',
+  'lw_edit_abort': '[LwEdit.abort]',
+  'lw_table_info': '[LwTableInfo]',
+  'lw_field': '[LwFieldInfo]',
+  'lw_case': '[LwCaseInfo]',
+  'lw_span': '[LwSpan]',
+  'lw_refusal': '[LwRefusal]',
+  'lw_describe(table)->fields': '[LwTableInfo.fields]',
+  'lw_table': '[LwTable]',
+  'lw_fourcc': 'fourcc',
+  'lw_float_bits': 'float bits',
+  'lw_type_code_key': 'type code',
+  'lw_class_code_key': 'class code',
+};
+
+void _nameCSpellings(List<_Table> tables, List<_Enum> enums) {
+  _cNames.clear();
+  _snakeFields.clear();
+  for (final e in enums) {
+    if (e.type == _sentinels) {
+      for (final v in e.values) {
+        _cNames['LW_${v.name.toUpperCase()}'] = '[${_camel('lw_${v.name}')}]';
+      }
+      continue;
+    }
+    _cNames[e.type] = '[${e.dart}]';
+    final own = e.type.substring(_lwPrefix.length).toUpperCase();
+    final prefix = 'LW_${e.isFlag ? own.substring(0, own.length - 1) : own}_';
+    for (var i = 0; i < e.values.length; i++) {
+      _cNames['$prefix${e.values[i].name.toUpperCase()}'] = '[${e.dart}.${e.dartNames[i]}]';
+    }
+  }
+  for (final t in tables) {
+    _cNames['LW_T_${t.base.toUpperCase()}'] = '[LwTable.${t.plural}]';
+    _cNames.putIfAbsent(t.rowType, () => '[${t.className}]');
+    for (final f in t.fields) {
+      final member = f.type == 'rows' ? '${f.dart}First' : f.dart;
+      _cNames.putIfAbsent('${t.rowType}.${f.name}', () => '[${t.className}.$member]');
+      if (f.name.contains('_')) _snakeFields.add(f.name);
+    }
+  }
+}
+
+final _cSpelling = RegExp(r'lw_describe\(table\)->fields|\b[A-Za-z_][A-Za-z0-9_]*(?:\.[a-z_][a-z0-9_]*)?\b');
+
+String _dartSpelling(String text) => text.replaceAllMapped(_cSpelling, (m) {
+  final word = m[0]!;
+  if (_cFunctions[word] case final named?) return named;
+  if (_cNames[word] case final named?) return named;
+  final dot = word.indexOf('.');
+  if (dot > 0) {
+    final head = word.substring(0, dot);
+    final named = _cFunctions[head] ?? _cNames[head];
+    if (named == null) return word;
+    final member = _camel(word.substring(dot + 1));
+    return named.endsWith(']') ? '${named.substring(0, named.length - 1)}.$member]' : '$named.$member';
+  }
+  return _snakeFields.contains(word) ? _camel(word) : word;
+});
+
 String _docLine(String text, String indent) {
   if (text.trim().isEmpty) return '';
-  final paragraphs = text.trim().split('\n\n');
+  final paragraphs = _dartSpelling(text.trim()).split('\n\n');
   final first = paragraphs.first;
   final end = first.indexOf('. ');
   final summary = end < 0 ? first : first.substring(0, end + 1);
@@ -259,6 +335,7 @@ String _sentence(String text) {
       for (final t in resolved)
         if (t.catalog && t.fields.any((f) => f.isKey && f.values == null)) t.base: _identifierEnums(t, byName),
     });
+  _nameCSpellings(resolved, enums);
   _enumNames
     ..clear()
     ..addAll(enums.map((e) => e.dart))
@@ -304,6 +381,7 @@ String generateTables() {
 }
 
 const _sentinels = 'lw_sentinel';
+const _lwPrefix = 'lw_';
 var _sorted = 0;
 var _roleUnknown = 0;
 const _padding = 'reserved';
@@ -320,7 +398,7 @@ String _find(_Table t, Map<String, _Enum> byType) {
     shift += f.size * _bitsPerByte;
   }
   final list = parts.length == 1 ? params.single : '{${params.map((p) => 'required $p').join(', ')}}';
-  return '  /// The row of this key, or null.\n  int? find($list) => _find(${packed.join(' | ')});\n';
+  return '  /// The row of this key, or [lwNone].\n  int find($list) => _find(${packed.join(' | ')});\n';
 }
 
 String _bitsMask(_Field f) => '0x${((1 << (f.size * _bitsPerByte)) - 1).toRadixString(_hex)}';
@@ -397,7 +475,7 @@ void _writeTableEnum(StringBuffer out, List<_Table> tables, Map<String, _Enum> b
 void _writeDocumentMixin(StringBuffer out, List<_Table> tables) {
   out
     ..writeln('mixin _LwDocumentTables {')
-    ..writeln('  T _table<T extends LwRows>(LwTable table, int rowSize, T Function(RsrcDocument, _Rows) make);');
+    ..writeln('  T _table<T extends LwRows>(LwTable table, int rowSize, T Function(LwDocument, _Rows) make);');
   for (final t in tables.where((t) => !t.catalog)) {
     out
       ..write(_docLine(t.doc, '  '))
@@ -545,7 +623,7 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
         if (_textTables.contains(tables[f.refers].base)) {
           claim(f.dart);
           methods
-            ..write(_docLine('The texts [$first] and [$count] name, as [RsrcDocument.text] reads them.', '  '))
+            ..write(_docLine('The texts [$first] and [$count] name, as [LwDocument.text] reads them.', '  '))
             ..writeln(
               '  List<String> ${f.dart}(int i) => _texts(LwTable.${tables[f.refers].plural}, $first(i), $count(i));',
             );
@@ -607,7 +685,7 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
   out
     ..write(_docLine(t.doc, ''))
     ..writeln('final class ${t.className} extends LwRows {')
-    ..writeln('  ${t.className}._(RsrcDocument? document, _Rows rows)')
+    ..writeln('  ${t.className}._(LwDocument? document, _Rows rows)')
     ..write('    : ');
   final inits = [
     for (final scalar in layout.lists) scalar == 'u8' ? '_u8 = rows.bytes' : '_$scalar = _${scalar}Of(rows.bytes)',

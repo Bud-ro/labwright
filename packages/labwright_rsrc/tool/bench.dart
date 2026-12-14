@@ -7,7 +7,7 @@ import '../test/corpus.dart';
 const _passes = 2;
 const _megabyte = 1 << 20;
 
-int touch(RsrcDocument doc) {
+int touch(LwDocument doc) {
   var sum = 0;
   final objects = doc.objects;
   for (var i = 0; i < objects.length; i++) {
@@ -44,7 +44,7 @@ int touch(RsrcDocument doc) {
   return sum;
 }
 
-int touchObjects(RsrcDocument doc) {
+int touchObjects(LwDocument doc) {
   var sum = 0;
   final objects = doc.objects;
   for (var i = 0; i < objects.length; i++) {
@@ -66,13 +66,13 @@ void main(List<String> args) {
       final bytes = File(path).readAsBytesSync();
       work.start();
       try {
-        final doc = RsrcDocument.parse(bytes);
+        final doc = LwDocument.parse(bytes);
         parsed++;
         if (touching) {
           sum += objectsOnly ? touchObjects(doc) : touch(doc);
         }
         doc.dispose();
-      } on RsrcException {
+      } on LwException {
         work.stop();
         continue;
       }

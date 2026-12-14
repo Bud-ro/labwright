@@ -179,7 +179,7 @@ class LvPrimUnit extends LvUnit {
   final Map<int, String> portMemberName;
 }
 
-String lvForeignCallDetail(RsrcDocument doc, int node) {
+String lvForeignCallDetail(LwDocument doc, int node) {
   final symbol = doc.nodes.text(node);
   final entry = symbol.isEmpty ? null : doc.text(symbol);
   final library = lvForeignCallLibrary(doc, node);
@@ -188,7 +188,7 @@ String lvForeignCallDetail(RsrcDocument doc, int node) {
       'whose behaviour is not in the VI';
 }
 
-String? lvForeignCallLibrary(RsrcDocument doc, int node) {
+String? lvForeignCallLibrary(LwDocument doc, int node) {
   final parts = doc.nodes.pathComponents(node);
   return parts.isEmpty ? null : parts.join(r'\');
 }
@@ -228,7 +228,7 @@ class LvSubViUnit extends LvUnit {
 }
 
 class LvConstant {
-  LvConstant(RsrcDocument doc, int row) {
+  LvConstant(LwDocument doc, int row) {
     final constants = doc.constants;
     switch (constants.kind(row)) {
       case LwConstantKind.integer:
@@ -551,11 +551,11 @@ class _Builder {
   final LvViResolver? resolve;
   final LvClassResolver? resolveClass;
 
-  RsrcDocument get doc => unit.doc;
+  LwDocument get doc => unit.doc;
 
-  final Map<String, RsrcDocument?> _classData = {};
+  final Map<String, LwDocument?> _classData = {};
 
-  RsrcDocument? _privateDataOf(List<String> qualifiedName) =>
+  LwDocument? _privateDataOf(List<String> qualifiedName) =>
       _classData.putIfAbsent(qualifiedName.join(':'), () => resolveClass?.call(qualifiedName));
 
   int _oid(int row) => doc.objects.oid(row);

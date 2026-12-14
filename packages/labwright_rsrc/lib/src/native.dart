@@ -18,7 +18,7 @@ final class LwRefusalStruct extends Struct {
   @Uint16()
   external int table;
   @Uint16()
-  external int field;
+  external int fieldIndex;
   @Uint32()
   external int row;
   @Uint16()

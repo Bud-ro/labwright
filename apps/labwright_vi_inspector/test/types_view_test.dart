@@ -8,7 +8,7 @@ import 'package:labwright_vi_inspector/src/vctp_view.dart';
 
 import 'rsrc_fixture.dart';
 
-RsrcDocument _docWithTypes() => RsrcDocument.parse(
+LwDocument _docWithTypes() => LwDocument.parse(
   rsrcImage([
     FixtureSection(
       'VCTP',

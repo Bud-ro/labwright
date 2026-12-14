@@ -154,7 +154,7 @@ void main() {
         without.add(_relative(path));
         continue;
       }
-      final doc = RsrcDocument.parse(control.bytes);
+      final doc = LwDocument.parse(control.bytes);
       final item = library.items.where((item) => item.type == LvItemType.classPrivateData).single;
       final fileName = File(path).uri.pathSegments.last;
       final own = [
@@ -177,9 +177,9 @@ void main() {
     var root = 0, indexed = 0, elsewhere = 0, unnamed = 0;
     for (final file in corpusFiles(corpusVi, '.vi')) {
       if (!file.path.endsWith('.vi')) continue;
-      final RsrcDocument doc;
+      final LwDocument doc;
       try {
-        doc = RsrcDocument.parse(file.readAsBytesSync());
+        doc = LwDocument.parse(file.readAsBytesSync());
       } on Object {
         continue;
       }
@@ -213,9 +213,9 @@ void main() {
   });
 }
 
-List<String> _texts(RsrcDocument doc, int row) => doc.types.texts(row);
+List<String> _texts(LwDocument doc, int row) => doc.types.texts(row);
 
-List<int> _memberCodes(RsrcDocument doc, int row) {
+List<int> _memberCodes(LwDocument doc, int row) {
   final pools = doc.typePools;
   for (var p = 0; p < pools.length; p++) {
     final first = pools.typesFirst(p);

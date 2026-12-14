@@ -5,7 +5,7 @@ pub const no_field: u16 = std.math.maxInt(u16);
 const std = @import("std");
 const types = @import("lw_types");
 
-pub const Status = enum(c_int) { ok, not_rsrc, too_large, out_of_memory, buffer_too_small, invalid_edit, no_file_inside, truncated, damaged, bad_argument };
+pub const Status = types.Status;
 
 pub const Table = types.Table;
 

@@ -40,7 +40,7 @@ class ViInspectorScreen extends StatefulWidget {
   /// Loads the fetched corpus for the Examples browser; null when none is fetched.
   final Future<CorpusLibrary> Function() loadCorpus;
 
-  final RsrcDocument? initialDocument;
+  final LwDocument? initialDocument;
 
   final String? initialSource;
 
@@ -111,10 +111,10 @@ _Opened _open(Uint8List? bytes, String? viPath, int levelsUp) {
 }
 
 class _ViInspectorScreenState extends State<ViInspectorScreen> {
-  RsrcDocument? _doc;
+  LwDocument? _doc;
   Future<DiagramScene>? _diagramScene;
 
-  void _loadScene(RsrcDocument doc) => _diagramScene = DiagramScene.load(doc);
+  void _loadScene(LwDocument doc) => _diagramScene = DiagramScene.load(doc);
 
   ViOverview? _overview;
   String? _error;
@@ -158,7 +158,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     final opened = await _openOffUi(bytes, viPath, levelsUp);
     if (!mounted || ticket != _opening) {
       if (opened.shared case final shared?) {
-        RsrcDocument.receive(shared).dispose();
+        LwDocument.receive(shared).dispose();
       }
       return;
     }
@@ -173,7 +173,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
       });
       return;
     }
-    final doc = RsrcDocument.receive(shared);
+    final doc = LwDocument.receive(shared);
     final snippet = opened.snippetPng != null;
     setState(() {
       _doc = doc;
@@ -529,7 +529,7 @@ class _SummaryView extends StatefulWidget {
     required this.source,
     this.onOpenEmbedded,
   });
-  final RsrcDocument document;
+  final LwDocument document;
   final ViOverview overview;
   final String source;
 
@@ -785,7 +785,7 @@ class _SummaryViewState extends State<_SummaryView> {
   static const int _componentCap = 20;
 
   static String _tagTitle(String tag) =>
-      tagDoc(fourccOf(tag)) ?? 'resource block';
+      tagDoc(lwFourccOf(tag)) ?? 'resource block';
 
   List<Widget> _blockInventory() {
     final order = {for (final (i, tag) in widget.overview.tags.indexed) tag: i};
@@ -795,7 +795,7 @@ class _SummaryViewState extends State<_SummaryView> {
       for (final item in items)
         _kv(
           '${item.sectionCount > 1 ? '${item.tag} ×${item.sectionCount}' : item.tag}  '
-          '${tagDoc(fourccOf(item.tag)) ?? 'Unknown (${item.tag})'}',
+          '${tagDoc(lwFourccOf(item.tag)) ?? 'Unknown (${item.tag})'}',
           _fmtSize(item.inflatedBytes),
         ),
     ];
@@ -856,7 +856,7 @@ class _HexDialog extends StatefulWidget {
     required this.tag,
     required this.sections,
   });
-  final RsrcDocument document;
+  final LwDocument document;
   final String tag;
   final List<int> sections;
 
@@ -946,7 +946,7 @@ class _Section extends StatelessWidget {
 
 class _RecoverySummary extends StatelessWidget {
   _RecoverySummary(this.doc, this.overview);
-  final RsrcDocument doc;
+  final LwDocument doc;
   final ViOverview overview;
 
   @override

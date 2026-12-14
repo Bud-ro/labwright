@@ -72,7 +72,7 @@ List<int> typeDef(List<int> baseBody, String name, {List<String>? components}) {
 }
 
 List<LvType> poolOf(List<List<int>> descriptors) => lvPoolTypes(
-  RsrcDocument.parse(
+  LwDocument.parse(
     rsrcImage([
       FixtureSection('VCTP', [
         0, 0, 0, descriptors.length, //

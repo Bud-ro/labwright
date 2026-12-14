@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart' show RsrcDocument;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwDocument;
 import 'package:labwright_vi_inspector/src/bd_oracle.dart' show isSnippetBytes;
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 
@@ -140,8 +140,8 @@ DiagramScene sceneFromRecords(List<int> records) {
   }
 }
 
-RsrcDocument documentFromRecords(List<int> records) =>
-    RsrcDocument.parse(rsrcImage([FixtureSection('BDHb', heapBody(records))]));
+LwDocument documentFromRecords(List<int> records) =>
+    LwDocument.parse(rsrcImage([FixtureSection('BDHb', heapBody(records))]));
 
 const int _numberLead = 0x04;
 const int _nibbleShift = 4;

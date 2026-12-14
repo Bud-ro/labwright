@@ -20,7 +20,7 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwStructureKind,
         LwTerminalRole,
         LwTypeCode,
-        RsrcDocument;
+        LwDocument;
 import 'package:material_ui/material_ui.dart';
 
 import 'bd_text_font.dart';
@@ -833,7 +833,7 @@ Future<Map<int, ui.Image>> xnodeFacadesOf(
 }
 
 Future<Map<int, ui.Image>> loadXnodeFacades(
-  RsrcDocument document,
+  LwDocument document,
   DiagramScene table,
 ) => xnodeFacadesOf(table, ViImages.of(document));
 

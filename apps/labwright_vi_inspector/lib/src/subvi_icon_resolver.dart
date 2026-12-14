@@ -26,9 +26,9 @@ Map<String, ViIcon> resolveSubViIcons(
   final root = subViSearchRoot(callerDir, levelsUp);
 
   final byQualifiedName = <List<String>>[];
-  RsrcDocument? doc;
+  LwDocument? doc;
   try {
-    doc = RsrcDocument.parse(File(viPath).readAsBytesSync());
+    doc = LwDocument.parse(File(viPath).readAsBytesSync());
   } catch (_) {}
   if (doc != null) {
     final linkPaths = doc.linkPaths;
@@ -150,7 +150,7 @@ int _searchRing(
 
 ViIcon? decodeViFileIcon(String path) {
   try {
-    final doc = RsrcDocument.parse(File(path).readAsBytesSync());
+    final doc = LwDocument.parse(File(path).readAsBytesSync());
     final icon = bestIcon(doc);
     doc.dispose();
     return icon;
@@ -166,7 +166,7 @@ bool _isViFileName(String name) {
   return _viFileSuffixes.any(lower.endsWith);
 }
 
-Set<String> subViWantedNamesOf(RsrcDocument doc) {
+Set<String> subViWantedNamesOf(LwDocument doc) {
   final nodes = doc.nodes;
   final objects = doc.objects;
   return {

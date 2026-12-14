@@ -13,10 +13,10 @@ Map<String, List<int>> sweepChunk(List<String> paths) {
   final seen = <int>{}, unaccounted = <int>{}, rootUnmapped = <int>{};
   var total = 0, mapped = 0, internal = 0, structuralFailure = 0;
   for (final path in paths) {
-    final RsrcDocument doc;
+    final LwDocument doc;
     try {
-      doc = RsrcDocument.parse(File(path).readAsBytesSync());
-    } on RsrcException {
+      doc = LwDocument.parse(File(path).readAsBytesSync());
+    } on LwException {
       continue;
     }
     for (final type in lvPoolTypes(doc)) {

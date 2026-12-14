@@ -1,3 +1,6 @@
+/// Rows the binding hands out are ints, numbered from 0, and a field or [LwRows] `find` that names no row
+/// gives [lwNone], as the native library does; a value of a Dart type, [LwTable] or an enumeration, that
+/// the native field does not hold gives null.
 library;
 
 import 'dart:convert';
@@ -33,7 +36,7 @@ extension type const LwSpan(int bits) {
 }
 
 /// The four characters of a big-endian fourcc word.
-String fourccText(int fourcc) =>
+String lwFourccText(int fourcc) =>
     String.fromCharCodes([for (var i = _fourccBytes - 1; i >= 0; i--) fourcc >>> (i * _byteBits) & _byteMask]);
 
 /// The major, minor and patch numbers of a version word laid out as lw_version.version.
@@ -47,29 +50,29 @@ String fourccText(int fourcc) =>
 }
 
 /// The big-endian fourcc word of four characters.
-int fourccOf(String text) {
+int lwFourccOf(String text) {
   if (text.length != _fourccBytes) throw ArgumentError.value(text, 'text', 'not four characters');
   return text.codeUnits.fold(0, (word, unit) => word << _byteBits | unit & _byteMask);
 }
 
 /// A native call that returned a status other than ok.
-final class RsrcException implements Exception {
-  const RsrcException(this.status, this.operation);
+final class LwException implements Exception {
+  const LwException(this.status, this.operation);
   final LwStatus status;
   final String operation;
   @override
-  String toString() => 'RsrcException: $operation returned ${status.name}';
+  String toString() => 'LwException: $operation returned ${status.name}';
 }
 
 /// Why a commit was refused: the rule an edited row breaks.
 final class LwRefusal {
-  const LwRefusal(this.table, this.field, this.row, this.rule);
+  const LwRefusal(this.table, this.fieldIndex, this.row, this.rule);
   final LwTable? table;
-  final int field;
+  final int fieldIndex;
   final int row;
   final LwRule rule;
   @override
-  String toString() => 'LwRefusal(${table?.name}, field $field, row $row, ${rule.name})';
+  String toString() => 'LwRefusal(${table?.name}, field $fieldIndex, row $row, ${rule.name})';
 }
 
 /// The outcome of [LwEdit.commit].
@@ -80,7 +83,7 @@ sealed class LwCommit {
 /// A commit that produced a new document.
 final class LwCommitted extends LwCommit {
   const LwCommitted(this.document);
-  final RsrcDocument document;
+  final LwDocument document;
 }
 
 /// A commit the library refused.
@@ -98,7 +101,7 @@ final class LwSharedDocument {
 /// The rows of one table of a document or of the catalog, read in place.
 abstract base class LwRows implements Finalizable {
   LwRows(this.document, this.rowBytes, this.length, this._address);
-  final RsrcDocument? document;
+  final LwDocument? document;
   final Uint8List rowBytes;
   final int length;
   final int _address;
@@ -110,10 +113,7 @@ abstract base class LwRows implements Finalizable {
     return [for (var k = first; k < first + count; k++) doc.text(span(k))];
   }
 
-  int? _find(int key) {
-    final row = lwFind(document?._live ?? nullptr, tableId.index, key);
-    return row == lwNone ? null : row;
-  }
+  int _find(int key) => lwFind(document?._live ?? nullptr, tableId.index, key);
 
   ({int first, int count}) _rowsBy(int Function(int) at, int value) {
     int bound(bool Function(int) below) {
@@ -187,7 +187,7 @@ _Rows _builderRows(int byteCount) {
 LwStatus _status(int raw) => LwStatus.values[raw];
 
 void _check(int raw, String operation) {
-  if (raw != LwStatus.ok.value) throw RsrcException(_status(raw), operation);
+  if (raw != LwStatus.ok.value) throw LwException(_status(raw), operation);
 }
 
 /// One meaning of a field whose meaning its selector gives: it holds when the selector's value,
@@ -208,7 +208,7 @@ final class LwFieldInfo {
     this.offset,
     this.size,
     this.type,
-    this.isKey,
+    this.keyPart,
     this.refers,
     this.values,
     this.flags,
@@ -220,7 +220,10 @@ final class LwFieldInfo {
   final int offset;
   final int size;
   final LwFieldType type;
-  final bool isKey;
+
+  /// 0, or the part of the key `find` matches that this field is, from 1.
+  final int keyPart;
+  bool get isKey => keyPart != 0;
   final LwTable? refers;
   final String? values;
   final LwFieldFlags flags;
@@ -232,13 +235,25 @@ final class LwFieldInfo {
 
 /// What the library says of one table and its fields.
 final class LwTableInfo {
-  const LwTableInfo._(this.table, this.tableName, this.name, this.doc, this.rowSize, this.layer, this.fields);
+  const LwTableInfo._(
+    this.table,
+    this.tableName,
+    this.name,
+    this.doc,
+    this.rowSize,
+    this.layer,
+    this.placedFields,
+    this.fields,
+  );
   final LwTable table;
   final String tableName;
   final String name;
   final String doc;
   final int rowSize;
   final LwLayer layer;
+
+  /// Whether [LwTable.extents] places single fields of this table's rows, not only whole rows.
+  final bool placedFields;
   final List<LwFieldInfo> fields;
 }
 
@@ -258,6 +273,7 @@ LwTableInfo _describe(LwTable table) {
     info.doc.cast<Utf8>().toDartString(),
     info.rowSize,
     LwLayer.values[info.layer],
+    info.placedFields != 0,
     [
       for (var f = 0; f < info.fieldCount; f++)
         if ((info.fields + f).ref case final field)
@@ -267,7 +283,7 @@ LwTableInfo _describe(LwTable table) {
             field.offset,
             field.size,
             LwFieldType.values[field.type],
-            field.isKey != 0,
+            field.isKey,
             field.refers < LwTable.values.length ? LwTable.values[field.refers] : null,
             _cstrOrNull(field.values),
             LwFieldFlags(field.flags),
@@ -288,26 +304,25 @@ LwTableInfo _describe(LwTable table) {
 }
 
 /// A parsed file, whose tables are read in place from native memory.
-final class RsrcDocument with _LwDocumentTables implements Finalizable {
-  RsrcDocument._(this._doc) {
+final class LwDocument with _LwDocumentTables implements Finalizable {
+  LwDocument._(this._doc) {
     _releaser.attach(this, _doc.cast(), detach: this);
   }
 
-  /// Parses [bytes], an RSRC image or a PNG that carries one; throws [RsrcException] when it cannot.
-  factory RsrcDocument.parse(Uint8List bytes) {
+  /// Parses [bytes], an RSRC image or a PNG that carries one; throws [LwException] when it cannot.
+  factory LwDocument.parse(Uint8List bytes) {
     final input = malloc<Uint8>(bytes.isEmpty ? 1 : bytes.length);
     try {
       input.asTypedList(bytes.length).setAll(0, bytes);
       _check(lwParse(input, bytes.length, _out.cast()), 'lw_parse');
-      return RsrcDocument._(_out.value.cast());
+      return LwDocument._(_out.value.cast());
     } finally {
       malloc.free(input);
     }
   }
 
   /// The document [shared] holds, received from another isolate.
-  factory RsrcDocument.receive(LwSharedDocument shared) =>
-      RsrcDocument._(Pointer<LwDocHandle>.fromAddress(shared.address));
+  factory LwDocument.receive(LwSharedDocument shared) => LwDocument._(Pointer<LwDocHandle>.fromAddress(shared.address));
 
   Pointer<LwDocHandle> _doc;
   Uint8List? _pool;
@@ -317,7 +332,7 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
   Uint8List get pool => _pool ??= _poolOf(_live);
 
   @override
-  T _table<T extends LwRows>(LwTable table, int rowSize, T Function(RsrcDocument, _Rows) make) =>
+  T _table<T extends LwRows>(LwTable table, int rowSize, T Function(LwDocument, _Rows) make) =>
       (_tables[table.index] ??= () {
             final rows = make(this, _rowsOf(_live, table, rowSize));
             lwPool(_doc, _scratch.cast());
@@ -345,7 +360,7 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
     if (element == lwNone) return null;
     final codes = LwCatalog.typeCodes;
     final code = codes.find(types.code(typeViews.resolved(element)));
-    if (code == null) return null;
+    if (code == lwNone) return null;
     final size = codes.width(code), numeric = codes.numericKind(code);
     if (size > _widestNumber || numeric == LwNumericKind.none || numeric == LwNumericKind.complex) return null;
     final raw = c.raw(row);
@@ -392,16 +407,15 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
   }
 
   /// The document nested in [section], a row of [sections] whose body is a file.
-  RsrcDocument open(int section) {
+  LwDocument open(int section) {
     _check(lwOpen(_live, section, _out.cast()), 'lw_open');
     final inner = _out.value.cast<LwDocHandle>();
     lwRetain(inner);
-    return RsrcDocument._(inner);
+    return LwDocument._(inner);
   }
 
-  /// The file as bytes, its sections compressed as stored unless [inflated].
-  Uint8List emit({bool inflated = false}) {
-    final form = inflated ? LwEmitForm.inflated : LwEmitForm.stored;
+  /// The file as bytes, in [form].
+  Uint8List emit([LwEmitForm form = LwEmitForm.stored]) {
     final sizing = lwEmit(_live, form.value, nullptr, 0, _scratch.cast());
     if (sizing != LwStatus.bufferTooSmall.value) _check(sizing, 'lw_emit');
     final len = _scratch.value;
@@ -434,8 +448,8 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
   }
 }
 
-/// What the edit import adds to [RsrcDocument].
-extension RsrcDocumentEdit on RsrcDocument {
+/// What the edit import adds to [LwDocument].
+extension LwDocumentEdit on LwDocument {
   /// An edit that starts from this document.
   LwEdit edit() => LwEdit._(this);
 }
@@ -447,7 +461,7 @@ final class LwEdit {
     _edit = _out.value.cast();
   }
 
-  final RsrcDocument base;
+  final LwDocument base;
   Pointer<LwEditHandle> _edit = nullptr;
 
   Pointer<LwEditHandle> get _live {
@@ -478,14 +492,14 @@ final class LwEdit {
       return LwRefused(
         LwRefusal(
           r.table < LwTable.values.length ? LwTable.values[r.table] : null,
-          r.field,
+          r.fieldIndex,
           r.row,
           LwRule.values[r.rule],
         ),
       );
     }
     _check(status, 'lw_edit_commit');
-    return LwCommitted(RsrcDocument._(_out.value.cast()));
+    return LwCommitted(LwDocument._(_out.value.cast()));
   }
 
   /// Ends the edit without a new document.

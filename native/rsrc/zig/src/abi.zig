@@ -81,7 +81,9 @@ pub export fn lw_release(doc: ?*const Doc) callconv(.c) void {
 
 pub export fn lw_emit(doc: ?*const Doc, form: c_int, out: ?[*]u8, cap: usize, len: ?*usize) callconv(.c) Status {
     const d = doc orelse return .bad_argument;
-    const f = std.enums.fromInt(emit.Form, form) orelse return .bad_argument;
+    const f = for (std.enums.values(emit.Form)) |v| {
+        if (@backingInt(v) == form) break v;
+    } else return .bad_argument;
     var p = emit.plan(d, f) catch |e| return status(e);
     defer p.deinit();
     const total: usize = @intCast(p.total);

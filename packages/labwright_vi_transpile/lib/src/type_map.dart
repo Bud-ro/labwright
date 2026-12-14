@@ -553,7 +553,7 @@ const List<String> kLvRootClassName = ['LabVIEW Object'];
 /// data cluster's members, one declaration per qualified name; the root class is empty. The
 /// class's private data comes from its class file, the typedef the class qualifies in
 /// [privateData], and a class not supplied is unmapped.
-LvTypeMapping lvClassObjectType(List<String> qualifiedName, RsrcDocument? privateData, LvDeclarations declarations) {
+LvTypeMapping lvClassObjectType(List<String> qualifiedName, LwDocument? privateData, LvDeclarations declarations) {
   final signature = 'K:${qualifiedName.join(':')}';
   final stem = lvClassName(qualifiedName.last.replaceAll(RegExp(r'\.\w+$'), ''));
   if (qualifiedName.length == 1 && qualifiedName.single == kLvRootClassName.single) {

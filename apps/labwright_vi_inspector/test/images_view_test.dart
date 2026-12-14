@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart' show RsrcDocument;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwDocument;
 import 'package:labwright_vi_inspector/src/mac_palette.dart';
 import 'package:labwright_vi_inspector/src/vi_icon.dart';
 import 'package:labwright_vi_inspector/src/vi_images.dart';
@@ -31,7 +31,7 @@ const int _iconPixels = 32 * 32;
 const int _bitsPerByte = 8;
 
 ViIcon _iconOf(int bpp, Uint8List packed) => iconsOf(
-  RsrcDocument.parse(rsrcImage([FixtureSection(_iconTags[bpp]!, packed)])),
+  LwDocument.parse(rsrcImage([FixtureSection(_iconTags[bpp]!, packed)])),
 ).single;
 
 ViIcon _icon(int fill, int bpp) => _iconOf(
@@ -40,7 +40,7 @@ ViIcon _icon(int fill, int bpp) => _iconOf(
 );
 
 ViImages _imagesOf(List<FixtureSection> sections) =>
-    ViImages.of(RsrcDocument.parse(rsrcImage(sections)));
+    ViImages.of(LwDocument.parse(rsrcImage(sections)));
 
 Future<({Uint8List rgba, int stride})> _renderIcon(
   WidgetTester tester,
@@ -162,7 +162,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ViInspectorScreen(
-          initialDocument: RsrcDocument.parse(
+          initialDocument: LwDocument.parse(
             rsrcImage([
               FixtureSection('LVSR', Uint8List(96), name: 'imaged.vi'),
               FixtureSection('MNGI', _png1x1),

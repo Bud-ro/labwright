@@ -45,7 +45,7 @@ void main(List<String> args) {
       final path = libraries.fileOf(qualifiedName);
       if (path == null) return null;
       final control = libraries.libraries[path]?.value(LvKnownProperty.flattenedPrivateDataCtl);
-      return control == null ? null : RsrcDocument.parse(control.bytes);
+      return control == null ? null : LwDocument.parse(control.bytes);
     },
   );
   if (result.refusal case final refusal?) {

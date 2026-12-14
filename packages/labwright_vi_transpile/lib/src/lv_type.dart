@@ -1,13 +1,13 @@
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
-extension type const LvType._((RsrcDocument, int) _ref) {
-  LvType(RsrcDocument doc, int row) : this._((doc, row));
+extension type const LvType._((LwDocument, int) _ref) {
+  LvType(LwDocument doc, int row) : this._((doc, row));
 
-  RsrcDocument get doc => _ref.$1;
+  LwDocument get doc => _ref.$1;
 
   int get row => _ref.$2;
 
-  static LvType? at(RsrcDocument doc, int row) => row == lwNone || row >= doc.types.length ? null : LvType(doc, row);
+  static LvType? at(LwDocument doc, int row) => row == lwNone || row >= doc.types.length ? null : LvType(doc, row);
 
   int get rawCode => doc.types.code(row);
 
@@ -81,7 +81,7 @@ extension type const LvType._((RsrcDocument, int) _ref) {
   }
 }
 
-List<LvType> lvPoolTypes(RsrcDocument doc) {
+List<LvType> lvPoolTypes(LwDocument doc) {
   final pools = doc.typePools;
   for (var p = 0; p < pools.length; p++) {
     if (pools.grammar(p) != LwTypeGrammar.pool) continue;

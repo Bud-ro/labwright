@@ -9,7 +9,7 @@ import 'vi_icon.dart';
 class BlockHexView extends StatefulWidget {
   BlockHexView({super.key, required this.document, required this.section});
 
-  final RsrcDocument document;
+  final LwDocument document;
 
   final int section;
 
@@ -57,7 +57,7 @@ class _BlockHexViewState extends State<BlockHexView> {
   int _undecoded = 0;
   int _selected = -1;
 
-  RsrcDocument get _doc => widget.document;
+  LwDocument get _doc => widget.document;
 
   @override
   void initState() {

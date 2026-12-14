@@ -406,9 +406,9 @@ Iterable<_Ref> _refsOf(File file, String path) {
 }
 
 Iterable<_Ref> _rsrcRefs(Uint8List bytes) sync* {
-  final RsrcDocument doc;
+  final LwDocument doc;
   try {
-    doc = RsrcDocument.parse(bytes);
+    doc = LwDocument.parse(bytes);
   } on Object {
     yield* _tokenRefs([latin1.decode(bytes)], {});
     return;
@@ -421,12 +421,12 @@ Iterable<_Ref> _rsrcRefs(Uint8List bytes) sync* {
     if (ref == null || !seen.add(ref.text.toLowerCase())) continue;
     yield ref;
   }
-  final image = doc.emit(inflated: true);
+  final image = doc.emit(LwEmitForm.inflated);
   doc.dispose();
   yield* _tokenRefs([latin1.decode(image)], seen);
 }
 
-void _pathsOf(RsrcDocument doc, List<(LwPathBase, List<String>)> out) {
+void _pathsOf(LwDocument doc, List<(LwPathBase, List<String>)> out) {
   final links = doc.linkPaths;
   for (var p = 0; p < links.length; p++) {
     out.add((links.pathBase(p), links.components(p)));

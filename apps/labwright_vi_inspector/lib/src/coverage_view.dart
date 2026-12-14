@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 class ViCoverageView extends StatelessWidget {
   ViCoverageView({super.key, required this.document});
 
-  final RsrcDocument? document;
+  final LwDocument? document;
 
   static const Color _decodedColor = Color(0xFF4C8C4C);
   static const Color _undecodedColor = Color(0xFF8A8A8A);
@@ -239,7 +239,7 @@ typedef TagCoverage = ({
   int undecoded,
 });
 
-List<TagCoverage> tagCoverage(RsrcDocument doc) {
+List<TagCoverage> tagCoverage(LwDocument doc) {
   final byTag = <int, TagCoverage>{};
   final sections = doc.sections;
   final coverage = doc.coverages;
@@ -250,7 +250,13 @@ List<TagCoverage> tagCoverage(RsrcDocument doc) {
     final tag = sections.tag(s);
     final before =
         byTag[tag] ??
-        (tag: fourccText(tag), sections: 0, opaque: 0, bytes: 0, undecoded: 0);
+        (
+          tag: lwFourccText(tag),
+          sections: 0,
+          opaque: 0,
+          bytes: 0,
+          undecoded: 0,
+        );
     byTag[tag] = (
       tag: before.tag,
       sections: before.sections + 1,

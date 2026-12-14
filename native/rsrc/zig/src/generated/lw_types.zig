@@ -187,8 +187,8 @@ pub const Table = enum(u16) {
     icon_layer,
     /// Print settings.
     ///
-    /// Integers and floats are little-endian in the file; a float is held as the bits of an IEEE single.
-    /// 28 zero bytes follow unknown_44, and 8 follow unknown_116.
+    /// Integers and floats are little-endian in the file. 28 zero bytes follow unknown_44, and 8 follow
+    /// unknown_116.
     print,
     /// A Windows enhanced metafile.
     ///
@@ -639,8 +639,8 @@ pub const FieldType = enum(u8) {
     i64 = 6,
     f32 = 7,
     f64 = 8,
-    /// uint32_t holding four characters, the first in the high byte; with lw_field.refers, a key of that
-    /// catalog table
+    /// lw_fourcc: four characters, the first in the high byte; with lw_field.refers, a key of that catalog
+    /// table
     fourcc = 9,
     /// uint16_t naming a table: the selector of the fields that hold a row of it
     table = 10,

@@ -14,10 +14,10 @@ void main() {
     expect(what.selector, 'kind');
     expect(what.cases.map((c) => c.refers), contains(LwTable.links));
     for (final path in corpusViFiles().take(_sampled)) {
-      final RsrcDocument doc;
+      final LwDocument doc;
       try {
-        doc = RsrcDocument.parse(File(path).readAsBytesSync());
-      } on RsrcException {
+        doc = LwDocument.parse(File(path).readAsBytesSync());
+      } on LwException {
         continue;
       }
       final nodes = doc.nodes;

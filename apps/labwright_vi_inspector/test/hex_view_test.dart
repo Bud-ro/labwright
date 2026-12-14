@@ -12,12 +12,12 @@ import 'util.dart';
 const int _iconBytes = 128;
 const int _opaqueBytes = 12;
 
-Future<RsrcDocument> _show(
+Future<LwDocument> _show(
   WidgetTester tester,
   List<FixtureSection> sections,
   String tag,
 ) async {
-  final doc = RsrcDocument.parse(rsrcImage(sections));
+  final doc = LwDocument.parse(rsrcImage(sections));
   final section = [
     for (var s = 0; s < doc.sections.length; s++) s,
   ].firstWhere((s) => doc.sectionTag(s) == tag);
