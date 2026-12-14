@@ -2207,8 +2207,7 @@ typedef struct lw_case_range {
 typedef enum lw_constant_kind : uint8_t {
   LW_CONSTANT_UNDECODED,    /* only `raw`: the value, which the library does not read by its type; empty where the
                                file holds it as a number, and where the library finds no value for it, which no
-                               diagram constant of the corpus is. A complex constant is one: the corpus holds only
-                               complex zeros, so the order of its parts is not yet established */
+                               diagram constant of the corpus is */
   LW_CONSTANT_INTEGER,      /* integer */
   LW_CONSTANT_FLOAT,        /* number */
   LW_CONSTANT_BOOLEAN,      /* integer: 0 or 1 */
@@ -2222,9 +2221,11 @@ typedef enum lw_constant_kind : uint8_t {
   LW_CONSTANT_CLUSTER,      /* elements_*: one row of LW_T_CONSTANT per member, in member order */
   LW_CONSTANT_REFNUM,       /* integer: the refnum the file holds */
   LW_CONSTANT_TIMESTAMP,    /* integer: whole seconds since 1904-01-01 00:00 UTC. fraction: the part of a second */
-  LW_CONSTANT_TYPE_DEFAULT  /* the default value of its type. A constant of a file saved before LabVIEW 10.0 with no
+  LW_CONSTANT_TYPE_DEFAULT, /* the default value of its type. A constant of a file saved before LabVIEW 10.0 with no
                                constValue attribute (0x26c) whose tdOffset attribute (0x127) names a type-map entry
                                with UNSTORED11 (0x800) and no data slot; raw is empty */
+  LW_CONSTANT_COMPLEX       /* elements_*: two rows of LW_T_CONSTANT of kind LW_CONSTANT_FLOAT and type LW_NONE, the
+                               real part, then the imaginary part */
 } lw_constant_kind;
 
 /* The most elements of a fixed-size type an array constant is given rows of LW_T_CONSTANT for. */
@@ -2640,7 +2641,7 @@ typedef enum lw_numeric_kind : uint8_t {
   LW_NUMERIC_SIGNED,      /* a two's-complement integer */
   LW_NUMERIC_UNSIGNED,    /* an unsigned integer, the value of an enum among them */
   LW_NUMERIC_FLOAT,       /* a binary floating-point number; of 16 bytes, extended precision */
-  LW_NUMERIC_COMPLEX      /* two floating-point numbers of half the width each, in an order not yet established */
+  LW_NUMERIC_COMPLEX      /* two floating-point numbers of half the width each, the real part, then the imaginary part */
 } lw_numeric_kind;
 
 typedef struct lw_type_code {

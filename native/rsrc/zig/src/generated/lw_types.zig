@@ -1035,7 +1035,7 @@ pub const Bound = enum(u8) {
 };
 
 pub const ConstantKind = enum(u8) {
-    /// only `raw`: the value, which the library does not read by its type; empty where the file holds it as a number, and where the library finds no value for it, which no diagram constant of the corpus is. A complex constant is one: the corpus holds only complex zeros, so the order of its parts is not yet established
+    /// only `raw`: the value, which the library does not read by its type; empty where the file holds it as a number, and where the library finds no value for it, which no diagram constant of the corpus is
     undecoded = 0,
     /// integer
     integer = 1,
@@ -1057,6 +1057,8 @@ pub const ConstantKind = enum(u8) {
     timestamp = 9,
     /// the default value of its type. A constant of a file saved before LabVIEW 10.0 with no constValue attribute (0x26c) whose tdOffset attribute (0x127) names a type-map entry with UNSTORED11 (0x800) and no data slot; raw is empty
     type_default = 10,
+    /// elements_*: two rows of LW_T_CONSTANT of kind LW_CONSTANT_FLOAT and type LW_NONE, the real part, then the imaginary part
+    complex = 11,
 };
 
 pub const Range = packed struct(u8) {
@@ -1242,7 +1244,7 @@ pub const NumericKind = enum(u8) {
     unsigned = 2,
     /// a binary floating-point number; of 16 bytes, extended precision
     float = 3,
-    /// two floating-point numbers of half the width each, in an order not yet established
+    /// two floating-point numbers of half the width each, the real part, then the imaginary part
     complex = 4,
 };
 

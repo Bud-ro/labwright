@@ -74,7 +74,8 @@ final class SceneConstant {
     LwConstantKind.cluster ||
     LwConstantKind.refnum ||
     LwConstantKind.timestamp ||
-    LwConstantKind.typeDefault => null,
+    LwConstantKind.typeDefault ||
+    LwConstantKind.complex => null,
   };
 
   bool? get boolean => kind == LwConstantKind.boolean ? integer != 0 : null;
@@ -93,7 +94,8 @@ final class SceneConstant {
     LwConstantKind.cluster ||
     LwConstantKind.refnum ||
     LwConstantKind.timestamp ||
-    LwConstantKind.typeDefault => null,
+    LwConstantKind.typeDefault ||
+    LwConstantKind.complex => null,
   };
 }
 

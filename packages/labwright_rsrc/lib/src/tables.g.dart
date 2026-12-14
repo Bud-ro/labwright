@@ -1223,7 +1223,7 @@ enum LwBound {
 
 /// The values of `lw_constant_kind`.
 enum LwConstantKind {
-  /// Only `raw`: the value, which the library does not read by its type; empty where the file holds it as a number, and where the library finds no value for it, which no diagram constant of the corpus is. A complex constant is one: the corpus holds only complex zeros, so the order of its parts is not yet established.
+  /// Only `raw`: the value, which the library does not read by its type; empty where the file holds it as a number, and where the library finds no value for it, which no diagram constant of the corpus is.
   undecoded(0),
 
   /// Integer.
@@ -1254,7 +1254,10 @@ enum LwConstantKind {
   timestamp(9),
 
   /// The default value of its type. A constant of a file saved before LabVIEW 10.0 with no constValue attribute (0x26c) whose tdOffset attribute (0x127) names a type-map entry with UNSTORED11 (0x800) and no data slot; raw is empty.
-  typeDefault(10);
+  typeDefault(10),
+
+  /// elements_*: two rows of LW_T_CONSTANT of kind LW_CONSTANT_FLOAT and type LW_NONE, the real part, then the imaginary part.
+  complex(11);
 
   const LwConstantKind(this.value);
   final int value;
@@ -1531,7 +1534,7 @@ enum LwNumericKind {
   /// A binary floating-point number; of 16 bytes, extended precision.
   float(3),
 
-  /// Two floating-point numbers of half the width each, in an order not yet established.
+  /// Two floating-point numbers of half the width each, the real part, then the imaginary part.
   complex(4);
 
   const LwNumericKind(this.value);

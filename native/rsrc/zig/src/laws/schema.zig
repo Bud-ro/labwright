@@ -395,7 +395,7 @@ pub const laws = [_]law.Law{
         .{ .key = "DSTM", .count = 88290 },
         .{ .key = "DTHP", .count = 31416 },
         .{ .key = "FPHP", .count = 95732 },
-        .{ .key = "FPHb", .count = 2861862 },
+        .{ .key = "FPHb", .count = 2861734 },
         .{ .key = "FPTD", .count = 2500 },
         .{ .key = "FPTS", .count = 3868 },
         .{ .key = "LIbd", .count = 84408 },

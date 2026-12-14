@@ -14,7 +14,7 @@ const Code = types.Code;
 const gpa = doc_file.gpa;
 const none = rows.none;
 
-pub const Kind = enum(u8) { undecoded, integer, float, boolean, text, path, array, cluster, refnum, timestamp, type_default };
+pub const Kind = enum(u8) { undecoded, integer, float, boolean, text, path, array, cluster, refnum, timestamp, type_default, complex };
 
 const word = 4;
 const max_dims = 8;
@@ -94,6 +94,14 @@ fn numberAt(b: []const u8, code: u8, size: usize) Number {
 
 fn floating(code: u8) bool {
     return types.scalarOf(code).numeric == .float;
+}
+
+fn floatAt(b: []const u8) f64 {
+    return switch (b.len) {
+        4 => @as(f32, @bitCast(std.mem.readInt(u32, b[0..4], .big))),
+        8 => @bitCast(std.mem.readInt(u64, b[0..8], .big)),
+        else => @floatCast(@as(f128, @bitCast(std.mem.readInt(u128, b[0..ext_len], .big)))),
+    };
 }
 
 fn setNumber(row: *rows.Constant, n: Number) void {
@@ -184,6 +192,23 @@ const Builder = struct {
             setNumber(row, numberAt(v, t.code, size));
             return true;
         }
+        const scalar = types.scalarOf(t.code);
+        if (scalar.numeric == .complex) {
+            const half = scalar.width / 2;
+            const from = at.*;
+            const v = take(bytes, at, scalar.width) orelse return false;
+            const first = try b.reserve(none, 2);
+            for (0..2) |k| {
+                const e = &b.elements.items[first + k];
+                e.kind = @backingInt(Kind.float);
+                e.number = floatAt(v[k * half ..][0..half]);
+                e.raw = sub(f, from + k * half, half);
+            }
+            row.kind = @backingInt(Kind.complex);
+            row.elements_first = @intCast(first);
+            row.elements_count = 2;
+            return true;
+        }
         switch (@as(Code, @fromBackingInt(t.code))) {
             .boolean => {
                 const v = take(bytes, at, boolean_len) orelse return false;
@@ -195,7 +220,7 @@ const Builder = struct {
             .ext => {
                 const v = take(bytes, at, ext_len) orelse return false;
                 row.kind = @backingInt(Kind.float);
-                row.number = @floatCast(@as(f128, @bitCast(std.mem.readInt(u128, v[0..ext_len], .big))));
+                row.number = floatAt(v);
                 return true;
             },
             .path => {

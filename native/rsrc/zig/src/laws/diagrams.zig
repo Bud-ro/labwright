@@ -493,6 +493,12 @@ fn constantElementsOwned(ctx: *Ctx) void {
                     if (x.object == .none or e.object.at(objects).type != e.type) ctx.fail(.constant, x.elements.nth(j), "member {d} of {d} stands for object {d}, of type {d}", .{ j, i, e.object, e.object.at(objects).type });
                 }
             },
+            .complex => {
+                if (x.elements.count != 2 or x.dims.count != 0) ctx.fail(.constant, at, "a complex constant with {d} elements and {d} dimensions", .{ x.elements.count, x.dims.count });
+                for (x.elements.of(k), 0..) |e, j| {
+                    if (e.kind != .float or e.type != .none or e.object != .none) ctx.fail(.constant, x.elements.nth(j), "part {d} of the complex {d} is of kind {d}, type {d}, object {d}", .{ j, i, e.kind, e.type, e.object });
+                }
+            },
             else => {
                 if (x.elements.count != 0 or x.dims.count != 0) ctx.fail(.constant, at, "kind {d} with {d} elements and {d} dimensions", .{ x.kind, x.elements.count, x.dims.count });
                 continue;
@@ -513,6 +519,10 @@ const zero_pad = 1;
 const max_depth = 64;
 
 const NumberCode = enum(u8) { i8 = 0x01, i16 = 0x02, i32 = 0x03, i64 = 0x04, u8 = 0x05, u16 = 0x06, u32 = 0x07, u64 = 0x08, sgl = 0x09, dbl = 0x0a, ext = 0x0b, enum_u8 = 0x15, enum_u16 = 0x16, enum_u32 = 0x17, unit_sgl = 0x19, unit_dbl = 0x1a, _ };
+
+const complex_sgl = 0x0c;
+const complex_dbl = 0x0d;
+const complex_ext = 0x0e;
 
 fn numberSize(code: u8) ?u64 {
     return switch (@as(NumberCode, @fromBackingInt(@intCast(code)))) {
@@ -548,6 +558,11 @@ fn valueLen(ctx: *Ctx, k: anytype, x: anytype, depth: u32) ?u64 {
         .path => return if (x.text.at == x.raw.at + path_head) path_head + @as(u64, x.text.len) else null,
         .timestamp => return timestamp_len,
         .refnum => return word_len,
+        .complex => {
+            const width = complexWidth(ctx, x) orelse return null;
+            for (x.elements.of(k), 0..) |e, j| if (e.raw.at != x.raw.at + j * width / 2 or e.raw.len != width / 2) return null;
+            return width;
+        },
         .array, .cluster => {
             var at: u64 = x.raw.at + @as(u64, word_len) * x.dims.count;
             if (x.kind == .array and x.elements.count == 0 and x.integer != 0) return @as(u64, word_len) * x.dims.count + @as(u64, @intCast(x.integer)) * (elementSize(ctx, x.type) orelse return null);
@@ -579,9 +594,23 @@ fn arrayElementsInRaw(ctx: *Ctx) void {
 }
 
 fn typedConstantsNotGuessed(ctx: *Ctx) void {
-    for (ctx.rows(.constant), 0..) |x, i| {
-        if (x.type == .none and x.kind != .undecoded) ctx.fail(.constant, i, "a constant of no type, of kind {d}", .{x.kind});
+    const k = ctx.rows(.constant);
+    var part = std.DynamicBitSetUnmanaged.initEmpty(ctx.worker.gpa, k.len) catch law.oom();
+    defer part.deinit(ctx.worker.gpa);
+    for (k) |x| if (x.kind == .complex) for (0..x.elements.count) |j| part.set(law.num(x.elements.nth(j)));
+    for (k, 0..) |x, i| {
+        if (x.type == .none and x.kind != .undecoded and !part.isSet(i)) ctx.fail(.constant, i, "a constant of no type, of kind {d}", .{x.kind});
     }
+}
+
+fn complexWidth(ctx: *Ctx, x: anytype) ?u64 {
+    if (law.num(x.type) >= ctx.rows(.type_view).len) return null;
+    return switch (law.viewOf(ctx.rows(.type_view), x.type).resolved.at(ctx.rows(.type)).code) {
+        complex_sgl => 8,
+        complex_dbl => 16,
+        complex_ext => 32,
+        else => null,
+    };
 }
 
 const const_value = 0x26c;
@@ -887,9 +916,9 @@ pub const laws = [_]law.Law{
     .{ .name = "wire_sources_are_sources", .statement = "a wire has at most one end whose terminal is a source, and its source is that end; an end with no terminal is a source only when it is the one end that is not a sink", .needs = &.{ .wire, .wire_end, .terminal }, .check = sourcesOfWires },
     .{ .name = "typed_path_constants", .statement = "a constant whose type resolves to a path is read by that type as a path whose text is the body of the flattened path it holds, and no other typed constant is a path", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = typedPathConstants },
     .{ .name = "constant_booleans_binary", .statement = "every boolean constant is 0 or 1", .needs = &.{.constant}, .check = constantBooleansBinary },
-    .{ .name = "constant_elements_owned", .statement = "only an array or a cluster constant has elements: an array as many as the product of its dimensions, its element count, but none when that exceeds LW_CONSTANT_ELEMENT_ROWS_MAX and its element type is a number or a boolean, and none within a control's default value, each of its element type; a cluster no dimensions and one per member of its type's view, each of that member's type; they are read by their types, and an array's elements and the members of a cluster with no object stand for no object, while a member that stands for one is of that object's type", .needs = &.{ .constant, .derived_word }, .reads = &.{ .type, .type_view, .type_member, .object, .control }, .check = constantElementsOwned },
+    .{ .name = "constant_elements_owned", .statement = "only an array, a cluster or a complex constant has elements: an array as many as the product of its dimensions, its element count, but none when that exceeds LW_CONSTANT_ELEMENT_ROWS_MAX and its element type is a number or a boolean, and none within a control's default value, each of its element type; a cluster no dimensions and one per member of its type's view, each of that member's type; a complex constant two of kind float, no type and no object, its real part and then its imaginary part; they are read by their types, and an array's elements and the members of a cluster with no object stand for no object, while a member that stands for one is of that object's type", .needs = &.{ .constant, .derived_word }, .reads = &.{ .type, .type_view, .type_member, .object, .control }, .check = constantElementsOwned },
     .{ .name = "array_elements_in_raw", .statement = "an array constant given no rows for its elements holds them in its raw bytes after its dimensions, its element count times its element size where its element type is of a fixed size; only within a control's default value is such an array of an element type of no fixed size", .needs = &.{.constant}, .reads = &.{ .type, .type_view, .control }, .check = arrayElementsInRaw },
-    .{ .name = "untyped_constants_undecoded", .statement = "a constant with no type is undecoded: no value is read without a type", .needs = &.{.constant}, .check = typedConstantsNotGuessed },
+    .{ .name = "untyped_constants_undecoded", .statement = "a constant with no type is undecoded, but for the two parts of a complex constant: no value is read without a type", .needs = &.{.constant}, .check = typedConstantsNotGuessed },
     .{ .name = "constant_raw_is_value", .statement = "the raw bytes of a constant read by its type are its flattened value, its parts end to end, and the bytes the file holds for it, but one byte 0x00 the file holds after a value whose every byte is zero; the constants held with that byte more, by kind, equal the pinned table; within a control's default value, a value holding an array of elements of no fixed size has no element rows to measure it by and is not checked", .needs = &.{ .constant, .object, .record, .heap }, .reads = &.{ .type, .type_view, .type_map, .data_slot, .control }, .check = constantRawIsValue, .key = .enumeration, .key_enum = "lw_constant_kind", .pins = &.{
         .{ .key = "constant_integer", .count = 3323 },
         .{ .key = "constant_float", .count = 378 },
@@ -898,6 +927,7 @@ pub const laws = [_]law.Law{
         .{ .key = "constant_cluster", .count = 2172 },
         .{ .key = "constant_refnum", .count = 1249 },
         .{ .key = "constant_timestamp", .count = 49 },
+        .{ .key = "constant_complex", .count = 11 },
     } },
     .{ .name = "pre100_unstored_constants_zero", .statement = "a diagram constant that holds a defaultData record (0x25a) and whose tdOffset (0x127) names a type-map entry with UNSTORED11 (0x800) and no data slot holds zero bytes there; the constants of each record shape equal the pinned table", .needs = &.{ .constant, .object, .record, .heap, .type_map, .type_map_entry, .data_slot }, .check = pre100UnstoredConstantsZero, .expect = .{ .documents = 1, .violations = 1, .reason = "a variant constant whose defaultData holds 20 bytes that are not all zero; whether they are the flattened empty variant is not established" }, .key = .enumeration, .key_enum = "lw_record_shape", .pins = &.{ .{ .key = "record_number", .count = 7 }, .{ .key = "record_bytes", .count = 25 } } },
     .{ .name = "constant_timestamps_dated", .statement = "a timestamp constant is the zero of 1904-01-01 00:00 UTC or a moment from 1970 to 2100", .needs = &.{.constant}, .check = constantTimestampsDated, .expect = .{ .documents = 4, .violations = 7, .reason = "one timestamp of -32400 s, nine hours before the zero, in a snippet of NI XNET frame timing, two waveform t0 constants of -9582782400 s, read from the default data of a LabVIEW 9.0 snippet, and four control default values of -9593251200 s, 1600-01-01 00:00 UTC, in two VIs" } },
