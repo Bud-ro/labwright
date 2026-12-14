@@ -3,7 +3,7 @@ const law = @import("law.zig");
 const Ctx = law.Ctx;
 const c = law.c;
 
-const flavour_key = 1 << 32;
+const flavor_key = 1 << 32;
 
 const Code = enum(u8) { i32 = 0x03, boolean_u16 = 0x20, boolean = 0x21, string = 0x30, cluster = 0x50 };
 
@@ -101,18 +101,18 @@ fn typeMapPositions(ctx: *Ctx) void {
     }
 }
 
-fn typeCodesCatalogued(ctx: *Ctx) void {
+fn typeCodesCataloged(ctx: *Ctx) void {
     const codes = ctx.rows(.type_code);
     var shapes: [256]?law.types.TypeShape = @splat(null);
     for (ctx.rows(.type), 0..) |t, i| {
         if (shapes[t.code]) |shape| {
             if (shape != t.shape) ctx.fail(.type, i, "code 0x{x} has shape {d}, another of its rows {d}", .{ t.code, t.shape, shape });
         } else shapes[t.code] = t.shape;
-        if (!catalogued(codes, t.code)) ctx.count(t.code, 1);
+        if (!cataloged(codes, t.code)) ctx.count(t.code, 1);
     }
 }
 
-fn catalogued(named: anytype, code: u32) bool {
+fn cataloged(named: anytype, code: u32) bool {
     for (named) |n| {
         if (n.code == code) return true;
     }
@@ -122,7 +122,7 @@ fn catalogued(named: anytype, code: u32) bool {
 const FamilyException = struct { code: u8, reason: []const u8 };
 
 const families_not_known = [_]FamilyException{
-    .{ .code = 0x54, .reason = "timestamps, waveforms and digital data share the code; the flavour, a key of LW_T_MEASURE_FLAVOUR, says which" },
+    .{ .code = 0x54, .reason = "timestamps, waveforms and digital data share the code; the flavor, a key of LW_T_MEASURE_FLAVOR, says which" },
     .{ .code = 0x60, .reason = "a block of bytes; what data it stands for is not yet decoded" },
     .{ .code = 0x62, .reason = "a void block that holds a refnum type; what data it stands for is not yet decoded" },
     .{ .code = 0x63, .reason = "an aligned block that holds another type; what data it stands for is not yet decoded" },
@@ -303,12 +303,12 @@ fn tagVersions(ctx: *Ctx) void {
     }
 }
 
-fn refnumKindsCatalogued(ctx: *Ctx) void {
+fn refnumKindsCataloged(ctx: *Ctx) void {
     const kinds = ctx.rows(.refnum_kind);
-    const flavours = ctx.rows(.measure_flavour);
+    const flavors = ctx.rows(.measure_flavor);
     for (ctx.rows(.type)) |t| {
-        if (t.shape == .refnum and !catalogued(kinds, t.a)) ctx.count(t.a, 1);
-        if (t.shape == .measure and !catalogued(flavours, t.a)) ctx.count(flavour_key | @as(u64, t.a), 1);
+        if (t.shape == .refnum and !cataloged(kinds, t.a)) ctx.count(t.a, 1);
+        if (t.shape == .measure and !cataloged(flavors, t.a)) ctx.count(flavor_key | @as(u64, t.a), 1);
     }
 }
 
@@ -329,18 +329,18 @@ pub const laws = [_]law.Law{
     .{ .name = "typedef_bases_nested", .statement = "the base of every typedef is a nested row of its own pool", .needs = &.{ .type_pool, .type }, .check = typedefBasesNested },
     .{ .name = "enum_types_have_items", .statement = "every enum type has items", .needs = &.{.type}, .check = enumTypesHaveItems },
     .{ .name = "type_map_positions", .statement = "every type map entry names a top-level position of its pool, consecutive from the map's first", .needs = &.{ .type_map, .type_map_entry, .type_pool }, .check = typeMapPositions },
-    .{ .name = "type_codes_catalogued", .statement = "every row of a type code has the same shape; the codes that occur with no catalogue row equal the pinned table", .needs = &.{ .type, .type_code }, .check = typeCodesCatalogued, .key = .hex, .pins = &.{} },
+    .{ .name = "type_codes_cataloged", .statement = "every row of a type code has the same shape; the codes that occur with no catalog row equal the pinned table", .needs = &.{ .type, .type_code }, .check = typeCodesCataloged, .key = .hex, .pins = &.{} },
     .{ .name = "type_index_counts", .statement = "every unit type holds two words per unit", .needs = &.{.type}, .check = typeIndexCounts },
     .{ .name = "function_trailers", .statement = "the trailer of every function type is read: a flag half-word, a half-word, a flag word of 4 or 2 bytes per parameter and a counted list of bytes, to the end of its body", .needs = &.{.type}, .check = functionTrailers },
     .{ .name = "dot_net_auto_ref_tails", .statement = "every refnum of kind dot_net is read to its end as the word 1 and one counted text that holds ', Version='; every refnum of kind auto_ref is read to its end as the lead byte 1, a count and that many entries of five words, the first words of the entries 1 and 4, or 1, 2 and 4, and two words more", .needs = &.{ .type, .word, .text }, .check = dotNetAutoRefTails },
     .{ .name = "tag_versions", .statement = "every refnum of kind visa, ivi, user_defined, user_defined_tag or user_defined_tag_flattened is read to its name, a count and that many half-words, but for visa a library name, and a word, and every type of the tag shape to a word after its kind; that word equals the version of the save record of its document", .needs = &.{ .type, .word, .save_record }, .check = tagVersions },
-    .{ .name = "refnum_kinds_catalogued", .statement = "every refnum kind and measure flavour that occurs is catalogued; the uncatalogued ones equal the pinned table", .needs = &.{ .type, .refnum_kind, .measure_flavour }, .check = refnumKindsCatalogued, .key = .hex, .pins = &.{
+    .{ .name = "refnum_kinds_cataloged", .statement = "every refnum kind and measure flavor that occurs is cataloged; the uncataloged ones equal the pinned table", .needs = &.{ .type, .refnum_kind, .measure_flavor }, .check = refnumKindsCataloged, .key = .hex, .pins = &.{
         .{ .key = "0x23", .count = 24 },
         .{ .key = "0x25", .count = 3 },
         .{ .key = "0x26", .count = 1 },
         .{ .key = "0x27", .count = 14 },
     } },
-    .{ .name = "type_code_families", .statement = "no catalogued type code is of no family unless it is listed with the reason its family is not known, and no listed code has a family; the codes of no family equal the pinned table", .needs = &.{.type_code}, .finish = typeCodeFamilies, .key = .hex, .pins = &.{
+    .{ .name = "type_code_families", .statement = "no cataloged type code is of no family unless it is listed with the reason its family is not known, and no listed code has a family; the codes of no family equal the pinned table", .needs = &.{.type_code}, .finish = typeCodeFamilies, .key = .hex, .pins = &.{
         .{ .key = "0x51", .count = 1 },
         .{ .key = "0x54", .count = 1 },
         .{ .key = "0x5e", .count = 1 },

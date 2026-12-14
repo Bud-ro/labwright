@@ -25,7 +25,7 @@ List<int> _bodyOf(LwTypeCode? code) => switch (code) {
 
 List<int> scalar(LwTypeCode code, {String? name}) => _descriptor(code.value, _bodyOf(code), name: name);
 
-List<int> measureData(LwMeasureFlavour flavor, {String? name}) =>
+List<int> measureData(LwMeasureFlavor flavor, {String? name}) =>
     _descriptor(LwTypeCode.measureData.value, [flavor.value >> 8 & 0xff, flavor.value & 0xff], name: name);
 
 List<int> function(List<int> parameters) => _descriptor(LwTypeCode.function.value, [
@@ -63,7 +63,7 @@ List<int> typeDef(List<int> baseBody, String name, {List<String>? components}) {
   final base = _descriptor(baseBody[1], baseBody.sublist(2), name: name);
   base[1] += 4;
   final qualified = components ?? [name];
-  return _descriptor(LwTypeCode.typeDef.value, [
+  return _descriptor(LwTypeCode.typedef.value, [
     0, 0, 0, 0, //
     0, 0, 0, qualified.length,
     for (final component in qualified) ...pascal(component),

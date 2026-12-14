@@ -990,17 +990,17 @@ static int bytes_record(const uint8_t *row) {
 }
 
 static void dump_doc(const lw_doc *doc, const char *name) {
-  size_t doc_pool_len = 0, catalogue_pool_len = 0;
-  const uint8_t *catalogue_pool = lw_pool(NULL, &catalogue_pool_len);
+  size_t doc_pool_len = 0, catalog_pool_len = 0;
+  const uint8_t *catalog_pool = lw_pool(NULL, &catalog_pool_len);
   printf("document %s\n", name);
   for (lw_table t = 0; t < lw_table_count(); t++) {
     const lw_table_info *info = lw_describe(t);
-    const int in_catalogue = info->layer == LW_CATALOGUE;
+    const int in_catalog = info->layer == LW_CATALOG;
     uint32_t n = 0;
     const uint8_t *rows = lw_rows(doc, t, &n);
     const uint8_t *doc_pool = lw_pool(doc, &doc_pool_len);
-    const uint8_t *pool = in_catalogue ? catalogue_pool : doc_pool;
-    size_t pool_len = in_catalogue ? catalogue_pool_len : doc_pool_len;
+    const uint8_t *pool = in_catalog ? catalog_pool : doc_pool;
+    size_t pool_len = in_catalog ? catalog_pool_len : doc_pool_len;
     printf("table %s rows %u\n", info->table, n);
     for (uint32_t r = 0; r < n; r++) {
       const uint8_t *row = rows + (size_t)r * info->row_size;
@@ -1139,22 +1139,22 @@ static int dump(const char *path) {
   return 0;
 }
 
-static const uint8_t *catalogue_pool;
-static size_t catalogue_pool_len;
+static const uint8_t *catalog_pool;
+static size_t catalog_pool_len;
 
 static int same_text(lw_span a, lw_span b) {
-  return a.len == b.len && !memcmp(catalogue_pool + a.at, catalogue_pool + b.at, a.len);
+  return a.len == b.len && !memcmp(catalog_pool + a.at, catalog_pool + b.at, a.len);
 }
 
 static int is_text(lw_span a, const char *b) {
-  return a.len == strlen(b) && !memcmp(catalogue_pool + a.at, b, a.len);
+  return a.len == strlen(b) && !memcmp(catalog_pool + a.at, b, a.len);
 }
 
-static int catalogue_spans_in_pool(void) {
+static int catalog_spans_in_pool(void) {
   int bad = 0;
   for (lw_table t = 0; t < lw_table_count(); t++) {
     const lw_table_info *info = lw_describe(t);
-    if (info->layer != LW_CATALOGUE) continue;
+    if (info->layer != LW_CATALOG) continue;
     uint32_t n = 0;
     const uint8_t *rows = lw_rows(NULL, t, &n);
     for (uint32_t r = 0; r < n; r++)
@@ -1163,8 +1163,8 @@ static int catalogue_spans_in_pool(void) {
         if (f->type != LW_TEXT && f->type != LW_SPAN) continue;
         lw_span s;
         memcpy(&s, rows + (size_t)r * info->row_size + f->offset, sizeof s);
-        if ((uint64_t)s.at + s.len > catalogue_pool_len) {
-          fprintf(stderr, "%s row %u: %s lies outside the catalogue pool\n", info->table, r, f->name);
+        if ((uint64_t)s.at + s.len > catalog_pool_len) {
+          fprintf(stderr, "%s row %u: %s lies outside the catalog pool\n", info->table, r, f->name);
           bad = 1;
         }
       }
@@ -1185,8 +1185,8 @@ static int open_enum(lw_span type) {
 
 static int check_enums(void) {
   uint32_t n = 0;
-  catalogue_pool = lw_pool(NULL, &catalogue_pool_len);
-  if (catalogue_spans_in_pool()) return 1;
+  catalog_pool = lw_pool(NULL, &catalog_pool_len);
+  if (catalog_spans_in_pool()) return 1;
   const lw_enum_value *values = lw_rows(NULL, LW_T_ENUM, &n);
   int bad = 0;
   for (uint32_t i = 0; i < n; i++) {
@@ -1194,7 +1194,7 @@ static int check_enums(void) {
     while (first > 0 && same_text(values[first - 1].type, values[i].type)) first--;
     for (uint32_t j = 0; j < first; j++)
       if (same_text(values[j].type, values[i].type)) {
-        fprintf(stderr, "the values of %.*s are not contiguous\n", (int)values[i].type.len, (const char *)catalogue_pool + values[i].type.at);
+        fprintf(stderr, "the values of %.*s are not contiguous\n", (int)values[i].type.len, (const char *)catalog_pool + values[i].type.at);
         bad = 1;
       }
     if (values[i].is_flag != values[first].is_flag) bad = 1;
@@ -1203,8 +1203,8 @@ static int check_enums(void) {
     int misplaced = is_text(values[i].type, "lw_sentinel") ? 0 : open_enum(values[i].type) ? repeated : values[i].value != i - first;
     int alias = i > first && values[i - 1].value == values[i].value;
     if (values[i].is_flag ? (values[i].value == 0 || (repeated && !alias)) : misplaced) {
-      fprintf(stderr, "%.*s.%.*s has the value %u\n", (int)values[i].type.len, (const char *)catalogue_pool + values[i].type.at, (int)values[i].name.len,
-              (const char *)catalogue_pool + values[i].name.at, values[i].value);
+      fprintf(stderr, "%.*s.%.*s has the value %u\n", (int)values[i].type.len, (const char *)catalog_pool + values[i].type.at, (int)values[i].name.len,
+              (const char *)catalog_pool + values[i].name.at, values[i].value);
       bad = 1;
     }
   }

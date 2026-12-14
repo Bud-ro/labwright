@@ -833,7 +833,7 @@ final double volts;
   });
 
   test('a timestamp maps to the runtime value and other measure data stays unmapped', () {
-    final pool = poolOf([measureData(LwMeasureFlavour.timeStamp), measureData(LwMeasureFlavour.float64Waveform)]);
+    final pool = poolOf([measureData(LwMeasureFlavor.timeStamp), measureData(LwMeasureFlavor.float64Waveform)]);
     final stamp = mapLvType(pool[0]);
     expect((stamp.isMapped, stamp.carrier, stamp.dartType), (true, LvCarrier.timestamp, 'LvTimestamp'));
     expect(lvTypeNeedsRuntime(stamp), isTrue);

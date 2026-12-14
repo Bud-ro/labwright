@@ -68,7 +68,7 @@ const Work = struct {
     primitive: ?u32 = null,
 };
 
-pub const CarriesBasis = enum(u8) { unknown, type, evidence, catalogue };
+pub const CarriesBasis = enum(u8) { unknown, type, evidence, catalog };
 
 const sink_flags = graph.flag.sink | graph.flag.input;
 
@@ -584,7 +584,7 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
         const id = w[obj.parent].primitive orelse continue;
         const code = primitives.producedBy(id) orelse continue;
         obj.carries = @backingInt(code);
-        obj.carries_basis = @backingInt(CarriesBasis.catalogue);
+        obj.carries_basis = @backingInt(CarriesBasis.catalog);
     }
     for (b.refs.items) |*ref| ref.target = by_oid.get(ref.target_oid) orelse rows.none;
     const objects = try b.objects.toOwnedSlice(gpa);

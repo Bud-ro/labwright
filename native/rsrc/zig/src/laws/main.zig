@@ -84,7 +84,7 @@ const Pass = struct {
             const t0 = w.now();
             const tables0 = w.spent_on_tables;
             inline for (comptime std.enums.values(Table)) |t| {
-                if (law.layerOf(t) != .catalogue and contains(l.needs, t)) _ = law.rowsOf(w, doc, t);
+                if (law.layerOf(t) != .catalog and contains(l.needs, t)) _ = law.rowsOf(w, doc, t);
             }
             check(&ctx);
             s.nanoseconds += (w.now() - t0) - (w.spent_on_tables - tables0);
@@ -196,14 +196,14 @@ fn printMeasured(out: Out, gpa: std.mem.Allocator, l: *const Law, s: *State) !vo
 fn inapplicable(l: *const Law, table_rows: []const u64) ?Table {
     if (l.on_file != null) return null;
     for (l.needs) |t| {
-        const empty = if (law.layerOf(t) == .catalogue) catalogueCount(t) == 0 else table_rows[t.id()] == 0;
+        const empty = if (law.layerOf(t) == .catalog) catalogCount(t) == 0 else table_rows[t.id()] == 0;
         if (empty) return t;
     }
     return null;
 }
 
-fn catalogueCount(t: Table) usize {
-    return (law.lw.catalogueRowBytes(t) catch law.oom()).len;
+fn catalogCount(t: Table) usize {
+    return (law.lw.catalogRowBytes(t) catch law.oom()).len;
 }
 
 fn merge(gpa: std.mem.Allocator, into: *State, from: *State, limit: u32) void {
@@ -295,7 +295,7 @@ pub fn main(init: std.process.Init) !void {
     const where = root orelse usage();
     if (!any) @memset(selected, true);
     law.pinned_run = pinned;
-    law.indexCatalogue();
+    law.indexCatalog();
     const digesting = pinned and !any;
     if (pin_digests != null and !digesting) usage();
     digest.plan();
@@ -320,7 +320,7 @@ pub fn main(init: std.process.Init) !void {
     var documents: u64 = 0;
     var nested: u64 = 0;
     var digests: digest.Digests = @splat(.{});
-    if (digesting) digest.catalogue(&digests);
+    if (digesting) digest.catalog(&digests);
     for (workers) |*w| {
         documents += w.documents;
         nested += w.nested;

@@ -83,7 +83,7 @@
 static const lw_case section_body_cases[] = {{LW_T_FILE, EVERY_BIT, LW_U32, 0, LW_NO_TABLE}};
 static const lw_case carries_cases[] = {
     {LW_CARRIES_TYPE, EVERY_BIT, LW_CODE, 0, LW_T_TYPE_CODE}, {LW_CARRIES_EVIDENCE, EVERY_BIT, LW_CODE, 0, LW_T_TYPE_CODE},
-    {LW_CARRIES_CATALOGUE, EVERY_BIT, LW_CODE, 0, LW_T_TYPE_CODE}};
+    {LW_CARRIES_CATALOG, EVERY_BIT, LW_CODE, 0, LW_T_TYPE_CODE}};
 static const lw_case record_value_cases[] = {
     {LW_RECORD_OBJECT, EVERY_BIT, LW_U32, 0, LW_NO_TABLE},  {LW_RECORD_LIST, EVERY_BIT, LW_ROWS, 0, LW_T_ITEM},
     {LW_RECORD_NUMBER, EVERY_BIT, LW_U32, 0, LW_NO_TABLE},  {LW_RECORD_BYTES, EVERY_BIT, LW_SPAN, 0, LW_NO_TABLE},
@@ -91,7 +91,7 @@ static const lw_case record_value_cases[] = {
 static const lw_case type_a_cases[] = {
     {LW_TYPE_NUMERIC, EVERY_BIT, LW_U32, 0, LW_NO_TABLE},  {LW_TYPE_ENUM, EVERY_BIT, LW_U32, 0, LW_NO_TABLE},
     {LW_TYPE_STRING, EVERY_BIT, LW_U32, 0, LW_NO_TABLE},   {LW_TYPE_ARRAY, EVERY_BIT, LW_U32, 0, LW_NO_TABLE},
-    {LW_TYPE_FUNCTION, EVERY_BIT, LW_U32, 0, LW_NO_TABLE}, {LW_TYPE_MEASURE, EVERY_BIT, LW_CODE, 0, LW_T_MEASURE_FLAVOUR},
+    {LW_TYPE_FUNCTION, EVERY_BIT, LW_U32, 0, LW_NO_TABLE}, {LW_TYPE_MEASURE, EVERY_BIT, LW_CODE, 0, LW_T_MEASURE_FLAVOR},
     {LW_TYPE_REFNUM, EVERY_BIT, LW_CODE, 0, LW_T_REFNUM_KIND}, {LW_TYPE_POINTER, EVERY_BIT, LW_U32, 0, LW_NO_TABLE},
     {LW_TYPE_TYPEDEF, EVERY_BIT, LW_U32, 0, LW_NO_TABLE},  {LW_TYPE_POLY, EVERY_BIT, LW_U32, 0, LW_NO_TABLE},
     {LW_TYPE_TAG, EVERY_BIT, LW_U32, 0, LW_NO_TABLE},      {LW_TYPE_BLOCK, EVERY_BIT, LW_U32, 0, LW_NO_TABLE},
@@ -265,7 +265,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_object, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "text as the file holds it, in the code page of the machine that saved it: the text of its own text record (opcode 0x22), as a label object holds, else, for a label that instead names a TRec section by its number attribute 0x12d (LabVIEW 8.5 and earlier), that section's one run, else, for a node, its label child's; empty when none, and when the TRec section holds no run or more than one") \
   P(lw_object, type, 0, "its type, or LW_NONE")                           \
   X(lw_object, colors[0], "background", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE")     \
-  X(lw_object, colors[1], "foreground", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE: the fgColor attribute (0x6f), not the colour of a label's text, which is lw_text_run.color")     \
+  X(lw_object, colors[1], "foreground", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE: the fgColor attribute (0x6f), not the color of a label's text, which is lw_text_run.color")     \
   X(lw_object, colors[2], "content", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE")        \
   X(lw_object, colors[3], "chrome", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE")
 
@@ -314,7 +314,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   E(lw_terminal, part_flags, LW_U32, 0, LW_NO_TABLE, "the objFlags of the part that draws it, 0 when it has none") \
   X(lw_terminal, glyph, "glyph", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "the code of the picture drawn for it (its termBMPs attribute, else its part's, else its border object's); LW_NONE when none") \
   F(lw_terminal, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the name of the cluster member or parameter it carries; empty when none") \
-  N(lw_terminal, attach[0], "attach_x", LW_I32, 0, LW_NO_TABLE, "diagram coordinates: the centre of the rect (a shift register's moved 4 toward the inside of its loop), else for a built-in function's terminal the catalogue point on its icon; it need not be where a wire is drawn to") \
+  N(lw_terminal, attach[0], "attach_x", LW_I32, 0, LW_NO_TABLE, "diagram coordinates: the center of the rect (a shift register's moved 4 toward the inside of its loop), else for a built-in function's terminal the catalog point on its icon; it need not be where a wire is drawn to") \
   N(lw_terminal, attach[1], "attach_y", LW_I32, 0, LW_NO_TABLE, "diagram coordinates: as attach_x") \
   N(lw_terminal, rect[0], "left", LW_I32, 0, LW_NO_TABLE, "left edge of the terminal") \
   N(lw_terminal, rect[1], "top", LW_I32, 0, LW_NO_TABLE, "top edge of the terminal") \
@@ -442,7 +442,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   N(lw_draw, rect[1], "top", LW_I32, 0, LW_NO_TABLE, "top edge of what is drawn") \
   N(lw_draw, rect[2], "right", LW_I32, 0, LW_NO_TABLE, "right edge of what is drawn") \
   N(lw_draw, rect[3], "bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge of what is drawn") \
-  P(lw_draw, wire, 0, "for a wire-terminal square: the wire whose colour it takes; for a wire's signal: that wire; else LW_NONE") \
+  P(lw_draw, wire, 0, "for a wire-terminal square: the wire whose color it takes; for a wire's signal: that wire; else LW_NONE") \
   X(lw_draw, glyph, "glyph", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "for a glyph: the code of the picture drawn, as lw_terminal.glyph; else LW_NONE") \
   P(lw_draw, target, 0, "for an arrow: the object it points at; else LW_NONE") \
   N(lw_draw, target_rect[0], "target_left", LW_I32, 0, LW_NO_TABLE, "for an arrow: left edge of what it points at") \
@@ -514,11 +514,11 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define named_code_FIELDS(F, N, R, E, P, X) \
   F(lw_named_code, code, LW_U32, 1, LW_NO_TABLE, "the code") \
-  F(lw_named_code, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
+  F(lw_named_code, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalog pool")
 
 #define primitive_FIELDS(F, N, R, E, P, X) \
   F(lw_primitive, id, LW_U32, 1, LW_NO_TABLE, "the primResID attribute") \
-  F(lw_primitive, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool") \
+  F(lw_primitive, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalog pool") \
   E(lw_primitive, basis, LW_U32, 0, LW_NO_TABLE, "lw_name_basis: how the name is known")
 
 #define primitive_terminal_FIELDS(F, N, R, E, P, X) \
@@ -534,8 +534,8 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_tag, tag, LW_FOURCC, 1, LW_NO_TABLE, "the section tag")                               \
   F(lw_tag, body_table, LW_TABLE_ID, 0, LW_NO_TABLE, "the table that usually holds the head row of a section of this tag; lw_section.body_table is what does") \
   F(lw_tag, reserved, LW_U16, 0, LW_NO_TABLE, "zero")                                        \
-  F(lw_tag, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")                                       \
-  F(lw_tag, doc, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
+  F(lw_tag, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalog pool")                                       \
+  F(lw_tag, doc, LW_TEXT, 0, LW_NO_TABLE, "in the catalog pool")
 
 #define class_FIELDS(F, N, R, E, P, X)                                                                 \
   F(lw_class, code, LW_U16, 1, LW_NO_TABLE, "the class code")                                \
@@ -550,21 +550,21 @@ static const lw_case primitive_terminal_id_cases[] = {
   E(lw_attribute, space, LW_U16, 2, LW_NO_TABLE, "lw_id_space")                              \
   E(lw_attribute, value, LW_U16, 0, LW_NO_TABLE, "lw_value_kind")                            \
   E(lw_attribute, standing, LW_U16, 0, LW_NO_TABLE, "lw_standing")                           \
-  F(lw_attribute, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
+  F(lw_attribute, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalog pool")
 
 #define type_code_FIELDS(F, N, R, E, P, X)                                                             \
   F(lw_type_code, code, LW_U8, 1, LW_NO_TABLE, "the type code")                              \
   F(lw_type_code, width, LW_U8, 0, LW_NO_TABLE, "the bytes of one flattened value of the code, big-endian; 0 where the code fixes none") \
   E(lw_type_code, numeric, LW_U8, 0, LW_NO_TABLE, "lw_numeric_kind: what kind of number its values are") \
   E(lw_type_code, family, LW_U8, 0, LW_NO_TABLE, "lw_type_family")                       \
-  F(lw_type_code, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
+  F(lw_type_code, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalog pool")
 
 #define rule_info_FIELDS(F, N, R, E, P, X)                                                             \
   E(lw_rule_info, rule, LW_U16, 1, LW_NO_TABLE, "lw_rule")                                   \
   X(lw_rule_info, table, "table", LW_TABLE_ID, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "the table whose rows it applies to")       \
   F(lw_rule_info, reserved, LW_U32, 0, LW_NO_TABLE, "zero")                                  \
-  F(lw_rule_info, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")                                 \
-  F(lw_rule_info, doc, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
+  F(lw_rule_info, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalog pool")                                 \
+  F(lw_rule_info, doc, LW_TEXT, 0, LW_NO_TABLE, "in the catalog pool")
 
 #define enum_value_FIELDS(F, N, R, E, P, X)                                                      \
   F(lw_enum_value, type, LW_TEXT, 0, LW_NO_TABLE, "the enumeration, as lw_field.values names it") \
@@ -692,8 +692,8 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define icon_FIELDS(F, N, R, E, P, X) \
   P(lw_icon, section, 0, "the section") \
-  F(lw_icon, bits, LW_U32, 0, LW_NO_TABLE, "bits per pixel: 8, 4 or 1") \
-  F(lw_icon, pixels, LW_SPAN, 0, LW_NO_TABLE, "the pixels: 32 * 32 * bits / 8 bytes. At 8 bits each byte is an index into the classic Macintosh 256-color system palette; at 1 bit the pixels are packed most significant bit first, 1 black and 0 white; at 4 bits each nibble is an index into a palette not yet verified")
+  F(lw_icon, depth, LW_U32, 0, LW_NO_TABLE, "bits per pixel: 8, 4 or 1") \
+  F(lw_icon, pixels, LW_SPAN, 0, LW_NO_TABLE, "the pixels: 32 * 32 * depth / 8 bytes. At 8 bits each byte is an index into the classic Macintosh 256-color system palette; at 1 bit the pixels are packed most significant bit first, 1 black and 0 white; at 4 bits each nibble is an index into a palette not yet verified")
 
 #define image_FIELDS(F, N, R, E, P, X) \
   P(lw_image, section, 0, "the section") \
@@ -724,7 +724,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_picture, play_time, LW_U32, 0, LW_NO_TABLE, "MNG") \
   F(lw_picture, simplicity_profile, LW_U32, 0, LW_NO_TABLE, "MNG") \
   F(lw_picture, bit_depth, LW_U16, 0, LW_NO_TABLE, "PNG") \
-  F(lw_picture, colour_type, LW_U16, 0, LW_NO_TABLE, "PNG") \
+  F(lw_picture, color_type, LW_U16, 0, LW_NO_TABLE, "PNG") \
   F(lw_picture, compression, LW_U16, 0, LW_NO_TABLE, "PNG") \
   F(lw_picture, filter, LW_U16, 0, LW_NO_TABLE, "PNG") \
   F(lw_picture, interlace, LW_U16, 0, LW_NO_TABLE, "PNG") \
@@ -900,7 +900,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_metafile_record, type, LW_U32, 0, LW_NO_TABLE, "record type") \
   F(lw_metafile_record, parameters, LW_UNDECODED, 0, LW_NO_TABLE, "the parameters not read") \
   R(lw_metafile_record, words, "the fixed fields of a bitmap record or a public comment record, or all of a record read as words") \
-  F(lw_metafile_record, bitmap_info, LW_CLASSED, 0, LW_NO_TABLE, "the DIB header and colour table of a bitmap record, not read") \
+  F(lw_metafile_record, bitmap_info, LW_CLASSED, 0, LW_NO_TABLE, "the DIB header and color table of a bitmap record, not read") \
   F(lw_metafile_record, bits, LW_CLASSED, 0, LW_NO_TABLE, "the DIB pixels of a bitmap record, not read") \
   F(lw_metafile_record, windows_metafile, LW_CLASSED, 0, LW_NO_TABLE, "the Windows metafile of a public comment record, not read")
 
@@ -1071,7 +1071,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_emit_form, LW_EMIT_INFLATED, "compressed sections, of the document and of every document nested in it, are written inflated; the form the round trip and LW_T_EXTENT are stated in")
     VALUE(lw_layer, LW_STORED, "")
     VALUE(lw_layer, LW_DERIVED, "")
-    VALUE(lw_layer, LW_CATALOGUE, "")
+    VALUE(lw_layer, LW_CATALOG, "")
     VALUE(lw_field_type, LW_U8, "")
     VALUE(lw_field_type, LW_U16, "")
     VALUE(lw_field_type, LW_U32, "")
@@ -1081,7 +1081,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_field_type, LW_I64, "")
     VALUE(lw_field_type, LW_F32, "")
     VALUE(lw_field_type, LW_F64, "")
-    VALUE(lw_field_type, LW_FOURCC, "uint32_t holding four characters, the first in the high byte; with lw_field.refers, a key of that catalogue table")
+    VALUE(lw_field_type, LW_FOURCC, "uint32_t holding four characters, the first in the high byte; with lw_field.refers, a key of that catalog table")
     VALUE(lw_field_type, LW_TABLE, "uint16_t naming a table: the selector of the fields that hold a row of it")
     VALUE(lw_field_type, LW_TABLE_ID, "uint16_t naming a table")
     VALUE(lw_field_type, LW_SPAN, "lw_span of bytes whose meaning the field's doc states")
@@ -1089,7 +1089,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_field_type, LW_TEXT, "lw_span of text. With lw_field.refers, the bytes as the file holds them, in the code page lw_summary.text_encoding names, and the row of that table found by lw_find with the span as key holds them in UTF-8; a text with no such row is ASCII. Without, UTF-8")
     VALUE(lw_field_type, LW_ROW, "uint32_t row of the table in lw_field.refers, or LW_NONE")
     VALUE(lw_field_type, LW_ROWS, "uint32_t first row and uint32_t count in the table in lw_field.refers: the two members x_first and x_count of a row are one field named x")
-    VALUE(lw_field_type, LW_CODE, "an unsigned integer of lw_field.size bytes whose values are keys of the catalogue table in lw_field.refers, which need not hold them all")
+    VALUE(lw_field_type, LW_CODE, "an unsigned integer of lw_field.size bytes whose values are keys of the catalog table in lw_field.refers, which need not hold them all")
     VALUE(lw_field_type, LW_CLASSED, "lw_span of bytes the library stores and writes back and whose kind the field's doc states, but which it does not interpret")
     VALUE(lw_field_type, LW_BOOL, "an unsigned integer of lw_field.size bytes that holds 0, false, or 1, true")
     BIT(lw_field_flags, LW_FIELD_NULLABLE, "an integer field that holds all ones (LW_NONE, LW_NO_TABLE, LW_NO_FIELD) when it has no value; an LW_ROW field may always hold LW_NONE")
@@ -1129,7 +1129,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_type_shape, LW_TYPE_ARRAY, "a: type index of the element. words: one size per dimension")
     VALUE(lw_type_shape, LW_TYPE_CLUSTER, "words: type index of each member")
     VALUE(lw_type_shape, LW_TYPE_FUNCTION, "words: type index of each parameter. a: the trailer's flag half-word. b: the connector pattern word: the pattern is 4800 + (b >> 3), as the manual numbers them from 4800 to 4835, and no function type of the corpus holds one above; b & 7 turns it, 1 a quarter turn clockwise and 2 a half turn, as the terminals of call sites lie; 3 and 6 are observed on function types no pane names, and what they stand for is not established. c: the bytes of each parameter's flag word, 4 or 2; 0 when the trailer is not read, and rest holds it. extra: each parameter's flag word (lw_parameter_flags), then one word per byte of the counted list that ends the trailer, whose role is not known")
-    VALUE(lw_type_shape, LW_TYPE_MEASURE, "a: the flavour, key of LW_T_MEASURE_FLAVOUR")
+    VALUE(lw_type_shape, LW_TYPE_MEASURE, "a: the flavor, key of LW_T_MEASURE_FLAVOR")
     VALUE(lw_type_shape, LW_TYPE_REFNUM, "a: the kind, key of LW_T_REFNUM_KIND. b: 1 when a client list is present. words: type index of each client. texts: the qualified name of the class, for a class instance; the parts of the item's name, for a control; the type name, for a dot_net refnum; the name and, but for visa, the library name, for a tag refnum, one of kind visa, ivi, user_defined, user_defined_tag or user_defined_tag_flattened. extra, by kind, when what follows is read: a control's flag half-word and item half-word, then, when the item half-word is not 0, the four characters that name the item; the byte after a class instance's name or a data value reference's client list; an event registration's half-word before its count, then per event a half-word, a word and a half-word; the word before a dot_net refnum's counted type name; an auto_ref refnum's lead byte, then the big-endian words after its count byte, five per entry and two more; a tag refnum's counted half-words, then the version of the LabVIEW that saved the document, as lw_save_record.version. rest: what follows when it is not read, and what follows a tag refnum's version")
     VALUE(lw_type_shape, LW_TYPE_POINTER, "a: type index of the target")
     VALUE(lw_type_shape, LW_TYPE_TYPEDEF, "a: the flag word. b: row of LW_T_TYPE holding the base. texts: the parts of its name. A typedef row carries no label: the label shown is its base's. A pool may hold a second typedef of the same name whose base is the plain integer of an enum's width, with no labels; it is read as stored")
@@ -1223,7 +1223,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     BIT(lw_vi_options, LW_VI_OPTION_SOURCE_ONLY, "the compiled code is saved in a separate file")
     BIT(lw_vi_options, LW_VI_OPTION_INLINE_IF_POSSIBLE, "inline into static callers when the diagram allows")
     BIT(lw_vi_options, LW_VI_OPTION_TRANSACTION_FAILING, "")
-    BIT(lw_vi_options, LW_VI_OPTION_SSE_OPTIMISATION_OFF, "SSE optimisation disabled")
+    BIT(lw_vi_options, LW_VI_OPTION_SSE_OPTIMIZATION_OFF, "SSE optimization disabled")
     BIT(lw_vi_options, LW_VI_OPTION_STUDENT_ONLY, "")
     BIT(lw_vi_options, LW_VI_OPTION_EVALUATION_ONLY, "")
     BIT(lw_vi_options, LW_VI_OPTION_ALLOW_POLYMORPHIC_TYPE_ADAPT, "a polymorphic VI that adapts to the wired type")
@@ -1245,7 +1245,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     BIT(lw_vi_window, LW_VI_WINDOW_FLOATING, "floating, or hidden when LabVIEW is not the active application; bit 9 repeats it")
     BIT(lw_vi_window, LW_VI_WINDOW_CAN_CLOSE, "the user may close the window")
     BIT(lw_vi_window, LW_VI_WINDOW_CAN_RESIZE, "the user may resize the window")
-    BIT(lw_vi_window, LW_VI_WINDOW_CAN_MINIMIZE, "the user may minimise the window")
+    BIT(lw_vi_window, LW_VI_WINDOW_CAN_MINIMIZE, "the user may minimize the window")
     BIT(lw_vi_window, LW_VI_WINDOW_TRANSPARENT, "the window runs transparently")
     BIT(lw_vi_window, LW_VI_WINDOW_FLOATING9, "")
     BIT(lw_vi_buttons, LW_VI_BUTTON_RUN, "")
@@ -1256,7 +1256,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     BIT(lw_vi_panel, LW_VI_PANEL_TITLE_BAR, "")
     BIT(lw_vi_panel, LW_VI_PANEL_TOOLBAR, "show the toolbar while the VI runs")
     BIT(lw_vi_panel, LW_VI_PANEL_MENU_BAR, "show the menu bar while the VI runs")
-    BIT(lw_vi_panel, LW_VI_PANEL_AUTO_CENTER, "centre the window when the VI runs")
+    BIT(lw_vi_panel, LW_VI_PANEL_AUTO_CENTER, "center the window when the VI runs")
     BIT(lw_vi_panel, LW_VI_PANEL_SIZE_TO_SCREEN, "maximise the window when the VI runs")
     BIT(lw_vi_panel, LW_VI_PANEL_NO_RUNTIME_POPUP, "no default run-time shortcut menus on front-panel objects")
     BIT(lw_vi_panel, LW_VI_PANEL_MARK_RETURN_BUTTON, "highlight the Boolean control whose shortcut key is Enter")
@@ -1340,17 +1340,17 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_carries_basis, LW_CARRIES_UNKNOWN, "nothing says; `carries` is 0")
     VALUE(lw_carries_basis, LW_CARRIES_TYPE, "from its type")
     VALUE(lw_carries_basis, LW_CARRIES_EVIDENCE, "it has no type; from the records it holds: a format string, a path, items, a symbol")
-    VALUE(lw_carries_basis, LW_CARRIES_CATALOGUE, "nothing in the file says; from what the library knows of the built-in function that produces it")
+    VALUE(lw_carries_basis, LW_CARRIES_CATALOG, "nothing in the file says; from what the library knows of the built-in function that produces it")
     VALUE(lw_node_kind, LW_NODE_OTHER, "what it is, is said by its object's class, the row of LW_T_CLASS")
     VALUE(lw_node_kind, LW_NODE_PRIMITIVE, "a built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when it has one form")
-    VALUE(lw_node_kind, LW_NODE_SUB_VI, "a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of the first of its descendants that a link of a kind it calls lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. A strictly typed static VI reference labelled with the file's own name, bare or qualified by its owning libraries, names no link")
+    VALUE(lw_node_kind, LW_NODE_SUB_VI, "a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of the first of its descendants that a link of a kind it calls lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. A strictly typed static VI reference labeled with the file's own name, bare or qualified by its owning libraries, names no link")
     VALUE(lw_node_kind, LW_NODE_STRUCTURE, "what: row of LW_T_STRUCTURE")
     VALUE(lw_node_kind, LW_NODE_CONSTANT, "what: row of LW_T_CONSTANT")
     VALUE(lw_node_kind, LW_NODE_FOREIGN_CALL, "a call into a shared library: see `text` and `path`")
     VALUE(lw_node_kind, LW_NODE_PANEL_TERMINAL, "stands for a control of the panel. what: row of LW_T_CONTROL, or LW_NONE. Its object holds no label text: its caption is that control's label")
     VALUE(lw_node_kind, LW_NODE_BORDER, "sits on the border of an in-place element structure and stands for one of its terminals. what: that row of LW_T_TERMINAL, or LW_NONE when it stands for none; only an array element or cluster member border node is given one. variant: lw_border_kind")
     VALUE(lw_node_kind, LW_NODE_XNODE, "an XNode, drawn as an image the file holds for it. what: row of LW_T_IMAGE of that image, or LW_NONE")
-    VALUE(lw_node_kind, LW_NODE_VARIABLE, "a local or global variable (class 0x32): one terminal that reads or writes the value of a control. what: row of LW_T_LINK, of kind IUVI, of the global VI whose control it is, chosen as for LW_NODE_SUB_VI; LW_NONE for one with no link, which is labelled with a VI's name, mostly the file's own. Which control it names is not yet decoded")
+    VALUE(lw_node_kind, LW_NODE_VARIABLE, "a local or global variable (class 0x32): one terminal that reads or writes the value of a control. what: row of LW_T_LINK, of kind IUVI, of the global VI whose control it is, chosen as for LW_NODE_SUB_VI; LW_NONE for one with no link, which is labeled with a VI's name, mostly the file's own. Which control it names is not yet decoded")
     VALUE(lw_direction, LW_DIRECTION_UNKNOWN, "")
     VALUE(lw_direction, LW_SOURCE, "")
     VALUE(lw_direction, LW_SINK, "")
@@ -1386,7 +1386,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_end_placement, LW_END_NONE, "the wire has no segment at this end")
     VALUE(lw_end_placement, LW_END_ROUTE, "where the route in the file puts it")
     VALUE(lw_end_placement, LW_END_FACE, "on a face of `anchor`, or of a part inside it, that the wire meets: put there, not where the route in the file ends")
-    VALUE(lw_end_placement, LW_END_CENTRE, "at the middle of `anchor`: the head of a wire that leaves an icon")
+    VALUE(lw_end_placement, LW_END_CENTER, "at the middle of `anchor`: the head of a wire that leaves an icon")
     VALUE(lw_end_placement, LW_END_CLOSING, "one step past the route's own end, in the direction that closes it onto `anchor`")
     VALUE(lw_end_placement, LW_END_STUB_STRAIGHT, "the end of a straight stub")
     VALUE(lw_end_placement, LW_END_STUB_BENT, "the end of a stub with a bend")
@@ -1430,7 +1430,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     BIT(lw_draw_flags, LW_DRAW_DISABLED, "inside a disabled frame")
     BIT(lw_draw_flags, LW_DRAW_ERROR_CASE, "a case frame chosen by an error")
     BIT(lw_draw_flags, LW_DRAW_HOLLOW, "a tunnel drawn hollow")
-    BIT(lw_draw_flags, LW_DRAW_CENTRE_DOT, "a tunnel drawn with a centre dot")
+    BIT(lw_draw_flags, LW_DRAW_CENTER_DOT, "a tunnel drawn with a center dot")
     BIT(lw_draw_flags, LW_DRAW_WIRE_TERMINAL, "a border terminal drawn as the square a visible wire attaches to")
     BIT(lw_draw_flags, LW_DRAW_GLYPH, "a terminal drawn as a glyph on a structure's border")
     BIT(lw_draw_flags, LW_DRAW_SHELL_WRAP, "one of the rectangles an array shell wraps its elements in; `rect` is that rectangle. The object of an array's element is drawn once, on one cell: cell k lies k element sizes on from it inside the shell; which cell it is, is not yet decoded")
@@ -1446,7 +1446,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     BIT(lw_object_flags, LW_OBJECT_INPUT, "a terminal that takes its wire's value, unless the part that draws it has bit 0x1 (lw_terminal.part_flags): the 85 of the 5,402 terminals with this bit that have it, all unwired, give theirs")
     BIT(lw_object_flags, LW_OBJECT_SINK, "a terminal that takes its wire's value")
     BIT(lw_object_flags, LW_OBJECT_CONCATENATE, "on Build Array: inputs are joined; on a loop condition: stop if true; on a Bundle or Unbundle By Name node (class 0x63), set on Unbundle By Name, as the directions of its terminals show: one sink where set, one source and the rest sinks where clear, in 10,598 of 10,618 where set and 5,425 of 5,516 where clear")
-    BIT(lw_object_flags, LW_OBJECT_TUNNEL_CENTRE_DOT, "")
+    BIT(lw_object_flags, LW_OBJECT_TUNNEL_CENTER_DOT, "")
     BIT(lw_object_flags, LW_OBJECT_CONVERT_LEGACY, "")
     BIT(lw_object_flags, LW_OBJECT_GLYPH_HIDDEN, "a terminal drawn without its glyph")
     BIT(lw_object_flags, LW_OBJECT_TUNNEL_HOLLOW, "on a tunnel: it is drawn hollow (LW_DRAW_HOLLOW)")
@@ -1463,7 +1463,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_object_text_kind, LW_OBJECT_TEXT_LISTED, "a 0x19 text inside a list of an object other than a tip strip: names of the frames of some structures, rows of a listbox, entries of a graph legend; its role is not yet decoded")
     VALUE(lw_object_text_kind, LW_OBJECT_TEXT_PROPERTY_ITEM, "the name of a property item (class 0x110) of a diagram: its propItemName attribute (0x231), as App.UserName")
     BIT(lw_label_flags, LW_LABEL_HIDDEN, "")
-    BIT(lw_label_flags, LW_LABEL_CENTRED, "")
+    BIT(lw_label_flags, LW_LABEL_CENTERED, "")
     BIT(lw_label_flags, LW_LABEL_INSET, "")
     BIT(lw_label_flags, LW_LABEL_NO_BACKING, "")
     BIT(lw_label_flags, LW_LABEL_BOLD, "")
@@ -1493,7 +1493,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_standing, LW_CONFIRMED, "")
     VALUE(lw_name_basis, LW_NAME_NONE, "the id has no name")
     VALUE(lw_name_basis, LW_NAME_CORPUS_LABEL, "a label the corpus attaches to nodes with the id")
-    VALUE(lw_name_basis, LW_NAME_ADJACENCY, "the position of the id among neighbouring ids whose names are known")
+    VALUE(lw_name_basis, LW_NAME_ADJACENCY, "the position of the id among neighboring ids whose names are known")
     VALUE(lw_name_basis, LW_NAME_REVIEW, "an icon review")
     VALUE(lw_name_basis, LW_NAME_TERMINAL_NAMES, "the names the files give the id's terminals, matched to the terminal list of one documented function")
     VALUE(lw_numeric_kind, LW_NUMERIC_NONE, "not a number: a boolean, or a code whose values have no fixed width")
@@ -1714,7 +1714,7 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_ICON_LAYER, "icon_layer", icon_layer, lw_icon_layer, LW_STORED, "one layer of an icon edit. Its data is unknown0 and unknown4 as i32, its picture, u32-counted, its name, u32-counted, unknown_end0, unknown_end1 and unknown_end2 as u16. A picture of form LW_ICON_PICTURE_PIXMAP or LW_ICON_PICTURE_MASKED is one drawing instruction: the u16 opcode, the u32 length of what follows, the u32 length of the pixels, top, left, bottom and right as i16, depth as u16, unknown20 and unknown24 as u32, unknown28 as u16, the pixels and, for 0x28, the mask")
     INFO(LW_T_PRINT, "print", print, lw_print, LW_STORED, "one per PRT section. Print settings. Integers and floats are little-endian in the file; a float is held as the bits of an IEEE single")
     INFO(LW_T_METAFILE, "metafile", metafile, lw_metafile, LW_STORED, "one per WEMF section. A Windows enhanced metafile. Integers are little-endian in the file")
-    INFO(LW_T_METAFILE_RECORD, "metafile_record", metafile_record, lw_metafile_record, LW_STORED, "one record of a metafile after its header. A record of type 76 (EMR_BITBLT) or 81 (EMR_STRETCHDIBITS) of the open specification [MS-EMF] is read, when its offsets place its bitmap right after its fixed fields, as those fields (23 or 18 little-endian words, in the specification's order), the bitmap's header and colour table (bitmap_info), and its pixels (bits). A record of type 70 (EMR_COMMENT) whose data is a public comment holding a Windows metafile (identifier GDIC, comment type 0x80000001) is read, when its sizes agree, as seven little-endian words (the data size, the identifier, the comment type, three words not interpreted and the metafile's size), the metafile (windows_metafile), and the bytes that pad the record (parameters). A record of type 9, 10 or 11 (EMR_SETWINDOWEXTEX, EMR_SETWINDOWORGEX, EMR_SETVIEWPORTEXTEX) of two words, 17 to 20, 24, 25, 37 or 48 (EMR_SETMAPMODE, EMR_SETBKMODE, EMR_SETPOLYFILLMODE, EMR_SETROP2, EMR_SETTEXTCOLOR, EMR_SETBKCOLOR, EMR_SELECTOBJECT, EMR_SELECTPALETTE) of one, or 38 (EMR_CREATEPEN) of five, is read as those little-endian words. So, when its sizes agree, is a record of type 49 (EMR_CREATEPALETTE): a handle, the palette's version 0x300 and entry count as the low and high halves of one word, and each entry; of type 14 (EMR_EOF): the entry count, the offset 16, each palette entry and the record's size; and of type 75 (EMR_EXTSELECTCLIPRGN): the region's size, the mode and the region, a 32-byte header and its rectangles, as words. Other records keep their parameters")
+    INFO(LW_T_METAFILE_RECORD, "metafile_record", metafile_record, lw_metafile_record, LW_STORED, "one record of a metafile after its header. A record of type 76 (EMR_BITBLT) or 81 (EMR_STRETCHDIBITS) of the open specification [MS-EMF] is read, when its offsets place its bitmap right after its fixed fields, as those fields (23 or 18 little-endian words, in the specification's order), the bitmap's header and color table (bitmap_info), and its pixels (bits). A record of type 70 (EMR_COMMENT) whose data is a public comment holding a Windows metafile (identifier GDIC, comment type 0x80000001) is read, when its sizes agree, as seven little-endian words (the data size, the identifier, the comment type, three words not interpreted and the metafile's size), the metafile (windows_metafile), and the bytes that pad the record (parameters). A record of type 9, 10 or 11 (EMR_SETWINDOWEXTEX, EMR_SETWINDOWORGEX, EMR_SETVIEWPORTEXTEX) of two words, 17 to 20, 24, 25, 37 or 48 (EMR_SETMAPMODE, EMR_SETBKMODE, EMR_SETPOLYFILLMODE, EMR_SETROP2, EMR_SETTEXTCOLOR, EMR_SETBKCOLOR, EMR_SELECTOBJECT, EMR_SELECTPALETTE) of one, or 38 (EMR_CREATEPEN) of five, is read as those little-endian words. So, when its sizes agree, is a record of type 49 (EMR_CREATEPALETTE): a handle, the palette's version 0x300 and entry count as the low and high halves of one word, and each entry; of type 14 (EMR_EOF): the entry count, the offset 16, each palette entry and the record's size; and of type 75 (EMR_EXTSELECTCLIPRGN): the region's size, the mode and the region, a 32-byte header and its rectangles, as words. Other records keep their parameters")
     INFO(LW_T_TEXT_RECORD, "text_record", text_record, lw_text_record, LW_STORED, "one per TRec section. A text record. Integers are big-endian in the file")
     INFO(LW_T_C_HEAP, "c_heap", c_heap, lw_c_heap, LW_STORED, "A heap in the c encoding, a BDHc or FPHc section: a big-endian u32 counting the bytes after it, a stream of records, a table of big-endian u16 values, and a big-endian u32 giving the table's length in bytes. The stream is read by the rules of lw_heap's records, except that an object or reference holds no oid (LW_FORM_BARE_OID, LW_FORM_VOID_OID)")
     INFO(LW_T_DIRECTORY, "directory", directory, lw_directory, LW_STORED, "A library's directory, an ADir section: big-endian u32 words, the second the characters adir, then a big-endian u32 count and that many entries")
@@ -1746,16 +1746,16 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_OBJECT_TEXT, "object_text", object_text, lw_object_text, LW_DERIVED, "the texts objects carry besides their label. One text an object carries besides its label. Rows of one object are contiguous and in the order the file holds them")
     INFO(LW_T_LABEL, "label", label, lw_label, LW_DERIVED, "how one label is set. One row per label object")
     INFO(LW_T_TEXT_RUN, "text_run", text_run, lw_text_run, LW_DERIVED, "the font runs of the labels")
-    INFO(LW_T_TAG, "tag", tag, lw_tag, LW_CATALOGUE, "what the library knows of each section tag. In catalogue rows a span points into the catalogue pool: lw_pool with a null document, never a document's pool")
-    INFO(LW_T_CLASS, "class", class, lw_class, LW_CATALOGUE, "what the library knows of each object class")
-    INFO(LW_T_ATTRIBUTE, "attribute", attribute, lw_attribute, LW_CATALOGUE, "what the library knows of each record id")
-    INFO(LW_T_TYPE_CODE, "type_code", type_code, lw_type_code, LW_CATALOGUE, "what the library knows of each type code")
-    INFO(LW_T_REFNUM_KIND, "refnum_kind", named_code, lw_named_code, LW_CATALOGUE, "what the library knows of each kind of refnum type. A number the format uses as a code, and its name")
-    INFO(LW_T_MEASURE_FLAVOUR, "measure_flavour", named_code, lw_named_code, LW_CATALOGUE, "what the library knows of each flavour of measurement type. A number the format uses as a code, and its name")
-    INFO(LW_T_PRIMITIVE, "primitive", primitive, lw_primitive, LW_CATALOGUE, "what the library knows of each built-in function")
-    INFO(LW_T_PRIMITIVE_TERMINAL, "primitive_terminal", primitive_terminal, lw_primitive_terminal, LW_CATALOGUE, "where wires meet each built-in function, measured. Where a wire meets a terminal of a node drawn at one size. Not in any file: measured. An axis that was not measured is INT16_MIN")
-    INFO(LW_T_RULE, "rule", rule_info, lw_rule_info, LW_CATALOGUE, "the rules deviations and refusals name")
-    INFO(LW_T_ENUM, "enum", enum_value, lw_enum_value, LW_CATALOGUE, "every value of every enumeration of the header, and of the enumerations the header names in comments. One value of one enumeration. Rows of one enumeration are contiguous and in declaration order")
+    INFO(LW_T_TAG, "tag", tag, lw_tag, LW_CATALOG, "what the library knows of each section tag. In catalog rows a span points into the catalog pool: lw_pool with a null document, never a document's pool")
+    INFO(LW_T_CLASS, "class", class, lw_class, LW_CATALOG, "what the library knows of each object class")
+    INFO(LW_T_ATTRIBUTE, "attribute", attribute, lw_attribute, LW_CATALOG, "what the library knows of each record id")
+    INFO(LW_T_TYPE_CODE, "type_code", type_code, lw_type_code, LW_CATALOG, "what the library knows of each type code")
+    INFO(LW_T_REFNUM_KIND, "refnum_kind", named_code, lw_named_code, LW_CATALOG, "what the library knows of each kind of refnum type. A number the format uses as a code, and its name")
+    INFO(LW_T_MEASURE_FLAVOR, "measure_flavor", named_code, lw_named_code, LW_CATALOG, "what the library knows of each flavor of measurement type. A number the format uses as a code, and its name")
+    INFO(LW_T_PRIMITIVE, "primitive", primitive, lw_primitive, LW_CATALOG, "what the library knows of each built-in function")
+    INFO(LW_T_PRIMITIVE_TERMINAL, "primitive_terminal", primitive_terminal, lw_primitive_terminal, LW_CATALOG, "where wires meet each built-in function, measured. Where a wire meets a terminal of a node drawn at one size. Not in any file: measured. An axis that was not measured is INT16_MIN")
+    INFO(LW_T_RULE, "rule", rule_info, lw_rule_info, LW_CATALOG, "the rules deviations and refusals name")
+    INFO(LW_T_ENUM, "enum", enum_value, lw_enum_value, LW_CATALOG, "every value of every enumeration of the header, and of the enumerations the header names in comments. One value of one enumeration. Rows of one enumeration are contiguous and in declaration order")
 };
 
 LW_API const lw_table_info *lw_describe(lw_table table) {

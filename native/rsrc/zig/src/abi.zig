@@ -19,11 +19,11 @@ fn fatal(e: lazy.Error, t: ?Table) noreturn {
         error.TooLarge => "a table or pool past 4 GiB",
         error.Damaged => "stored tables that do not describe a file",
     };
-    std.debug.panic("labwright_rsrc: {s} while computing {s}", .{ what, if (t) |x| @tagName(x) else "the catalogue pool" });
+    std.debug.panic("labwright_rsrc: {s} while computing {s}", .{ what, if (t) |x| @tagName(x) else "the catalog pool" });
 }
 
-pub fn catalogueText(s: Span) []const u8 {
-    const bytes = enums.catalogueBytes() catch |e| fatal(e, null);
+pub fn catalogText(s: Span) []const u8 {
+    const bytes = enums.catalogBytes() catch |e| fatal(e, null);
     return bytes[s.at..][0..s.len];
 }
 
@@ -44,8 +44,8 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
         c.* = r.count;
     };
     const t = Table.of(table) orelse return null;
-    if (lazy.isCatalogue(t)) {
-        r = lazy.catalogueRows(t) catch |e| fatal(e, t);
+    if (lazy.isCatalog(t)) {
+        r = lazy.catalogRows(t) catch |e| fatal(e, t);
     } else {
         r = lazy.table(doc orelse return null, t) catch |e| fatal(e, t);
     }
@@ -53,14 +53,14 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
 }
 
 pub export fn lw_pool(doc: ?*const Doc, len: ?*usize) callconv(.c) ?[*]const u8 {
-    const bytes = if (doc) |d| d.publishedPool() else enums.catalogueBytes() catch |e| fatal(e, null);
+    const bytes = if (doc) |d| d.publishedPool() else enums.catalogBytes() catch |e| fatal(e, null);
     if (len) |l| l.* = bytes.len;
     return if (bytes.len == 0) null else bytes.ptr;
 }
 
 pub export fn lw_find(doc: ?*const Doc, table: u16, key: u64) callconv(.c) u32 {
     const t = Table.of(table) orelse return rows.none;
-    const found = if (lazy.isCatalogue(t)) lazy.catalogueFind(t, key) catch |e| fatal(e, t) else lazy.find(doc orelse return rows.none, t, key) catch |e| fatal(e, t);
+    const found = if (lazy.isCatalog(t)) lazy.catalogFind(t, key) catch |e| fatal(e, t) else lazy.find(doc orelse return rows.none, t, key) catch |e| fatal(e, t);
     return found orelse rows.none;
 }
 

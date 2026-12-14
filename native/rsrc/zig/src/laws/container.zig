@@ -146,14 +146,14 @@ fn storedBytesReproduce(ctx: *Ctx) void {
     }
 }
 
-fn catalogued(tag: u32) law.Table {
-    const row = law.lw.catalogueFind(.tag, .{ .tag = tag }) catch law.oom();
+fn cataloged(tag: u32) law.Table {
+    const row = law.lw.catalogFind(.tag, .{ .tag = tag }) catch law.oom();
     return if (row) |r| r.body_table else .@"opaque";
 }
 
-fn sectionsAsCatalogued(ctx: *Ctx) void {
+fn sectionsAsCataloged(ctx: *Ctx) void {
     for (ctx.rows(.section)) |s| {
-        if (s.body_table != .@"opaque" and s.body_table != catalogued(s.tag)) ctx.count(s.tag, 1);
+        if (s.body_table != .@"opaque" and s.body_table != cataloged(s.tag)) ctx.count(s.tag, 1);
     }
 }
 
@@ -165,7 +165,7 @@ fn opaqueFaultsPromised(ctx: *Ctx) void {
         const faulted = for (faults) |f| {
             if (f.section.is(i) and f.reason != .older_form_not_derived) break true;
         } else false;
-        const read = switch (catalogued(s.tag)) {
+        const read = switch (cataloged(s.tag)) {
             .@"opaque", .file => false,
             else => true,
         };
@@ -182,7 +182,7 @@ pub const laws = [_]law.Law{
     .{ .name = "section_ids_ascend", .statement = "the sections of one tag are listed with their ids ascending", .needs = &.{.section}, .check = sectionIdsAscend },
     .{ .name = "heap_sections_are_heaps", .statement = "every BDHb and FPHb section is read as a heap", .needs = &.{.section}, .check = heapSectionsAreHeaps },
     .{ .name = "stored_bytes_reproduce", .statement = "for every section of a document lw_parse gave, the input bytes at its stored_at, after a length word that says stored_len, are its body, or, compressed, its inflated length and a zlib stream of it, or, holding a file, that file", .needs = &.{ .section, .coverage, .extent }, .check = storedBytesReproduce },
-    .{ .name = "sections_as_catalogued", .statement = "a section is held in the table its tag's row of LW_T_TAG names, or as opaque; the sections of each tag held otherwise equal the pinned table", .needs = &.{.section}, .reads = &.{.tag}, .check = sectionsAsCatalogued, .key = .fourcc, .pins = &.{
+    .{ .name = "sections_as_cataloged", .statement = "a section is held in the table its tag's row of LW_T_TAG names, or as opaque; the sections of each tag held otherwise equal the pinned table", .needs = &.{.section}, .reads = &.{.tag}, .check = sectionsAsCataloged, .key = .fourcc, .pins = &.{
         .{ .key = "STR ", .count = 54 },
         .{ .key = "VINS", .count = 340 },
     } },

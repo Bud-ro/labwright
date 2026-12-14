@@ -27,7 +27,7 @@ extension type const LvType._((RsrcDocument, int) _ref) {
 
   bool get isRefnum => code == LwTypeCode.refnum;
 
-  bool get isTypedef => code == LwTypeCode.typeDef && shape == LwTypeShape.typedef;
+  bool get isTypedef => code == LwTypeCode.typedef && shape == LwTypeShape.typedef;
 
   List<String> get texts => doc.types.texts(row);
 
@@ -57,11 +57,11 @@ extension type const LvType._((RsrcDocument, int) _ref) {
 
   List<String> get qualifiedName => isTypedef ? texts : const [];
 
-  LwMeasureFlavour? get measureFlavor => LwMeasureFlavour.of(a);
+  LwMeasureFlavor? get measureFlavor => LwMeasureFlavor.of(a);
 
   LwRefnumKind? get refnumKind => LwRefnumKind.of(a);
 
-  bool get isTimestamp => code == LwTypeCode.measureData && measureFlavor == LwMeasureFlavour.timeStamp;
+  bool get isTimestamp => code == LwTypeCode.measureData && measureFlavor == LwMeasureFlavor.timeStamp;
 
   LvType? get resolved {
     final type = LvType(doc, doc.typeViews.resolved(row));

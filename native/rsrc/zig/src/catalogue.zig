@@ -6,7 +6,7 @@ const pool = @import("catalogue_pool.zig");
 pub const tags = pool.tags;
 pub const type_codes = pool.type_codes;
 pub const refnum_kinds = pool.refnum_kinds;
-pub const measure_flavours = pool.measure_flavours;
+pub const measure_flavors = pool.measure_flavors;
 
 fn tag(comptime fourcc: *const [4:0]u8, comptime body: Table, comptime doc: []const u8) pool.Entry(rows.Tag) {
     return .{ .row = .{ .tag = rows.fourcc(fourcc), .body_table = body.id(), .reserved = 0, .name = .empty, .doc = .empty }, .texts = .{ fourcc, doc } };
@@ -196,7 +196,7 @@ pub const type_code_entries = [_]pool.Entry(rows.TypeCode){
     code(.ptr),
     code(.ptr_to),
     code(.function),
-    code(.type_def),
+    code(.typedef),
     code(.poly_vi),
     code(.untyped),
 };
@@ -237,7 +237,7 @@ pub const refnum_kind_entries = [_]pool.Entry(rows.NamedCode){
     named(34, "tdms_file"),
 };
 
-pub const measure_flavour_entries = [_]pool.Entry(rows.NamedCode){
+pub const measure_flavor_entries = [_]pool.Entry(rows.NamedCode){
     named(1, "old_float64_waveform"),
     named(2, "int16_waveform"),
     named(3, "float64_waveform"),

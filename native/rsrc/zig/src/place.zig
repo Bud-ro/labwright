@@ -53,7 +53,7 @@ fn holds(r: Rect, p: Point) bool {
     return p.x >= r.left and p.x < r.right and p.y >= r.top and p.y < r.bottom;
 }
 
-fn centre(r: Rect) Point {
+fn center(r: Rect) Point {
     return .{ .x = @divFloor(r.left +% r.right, 2), .y = @divFloor(r.top +% r.bottom, 2) };
 }
 
@@ -146,7 +146,7 @@ const Placer = struct {
     }
 
     fn terminalPoint(p: *const Placer, e: u32, box: ?Rect) ?attach.Partial {
-        const q = p.wireAttachPoint(e) orelse (p.x.dcoChild(e) orelse return null).centre;
+        const q = p.wireAttachPoint(e) orelse (p.x.dcoChild(e) orelse return null).center;
         if (box) |b| if (!holds(b, q)) return null;
         return .{ .x = q.x, .y = q.y };
     }
@@ -182,10 +182,10 @@ const Placer = struct {
         const pts = p.pts.items;
         const source = p.anchorOf(wire, 0);
         if (pts.len >= 2 and p.heap.isIcon(source)) {
-            const mid = centre(source.?);
+            const mid = center(source.?);
             const head = pts[0];
             pts[0] = if (head.y == pts[1].y) .{ .x = mid.x, .y = head.y } else .{ .x = head.x, .y = mid.y };
-            p.tips[0].placed = .centre;
+            p.tips[0].placed = .center;
         }
     }
 
@@ -209,7 +209,7 @@ const Placer = struct {
             }
             return;
         }
-        const mid = centre(sink);
+        const mid = center(sink);
         const prior = pts[pts.len - 2];
         if (last.y == prior.y) {
             const s: i32 = if (last.x >= prior.x) 1 else -1;
@@ -217,7 +217,7 @@ const Placer = struct {
             const at = edge orelse mid.x;
             if (at != prior.x) {
                 pts[pts.len - 1] = .{ .x = at, .y = last.y };
-                p.tips[1].placed = if (edge != null) .face else .centre;
+                p.tips[1].placed = if (edge != null) .face else .center;
             }
         } else {
             const s: i32 = if (last.y >= prior.y) 1 else -1;
@@ -225,7 +225,7 @@ const Placer = struct {
             const at = edge orelse mid.y;
             if (at != prior.y) {
                 pts[pts.len - 1] = .{ .x = last.x, .y = at };
-                p.tips[1].placed = if (edge != null) .face else .centre;
+                p.tips[1].placed = if (edge != null) .face else .center;
             }
         }
     }
@@ -373,12 +373,12 @@ const Placer = struct {
             const bend: Point = .{ .x = start.x +% dir.dx() *% len0, .y = start.y +% dir.dy() *% len0 };
             const closing_horizontal = dir.dx() == 0;
             const arrival = if (closing_horizontal) bend.y else bend.x;
-            const catalogued: ?i32 = if (terminal) |t| (if (closing_horizontal) t.y else t.x) else null;
+            const cataloged: ?i32 = if (terminal) |t| (if (closing_horizontal) t.y else t.x) else null;
             const vis: Point = .{
                 .x = if (dir.dx() == 0) start.x else (if (dir.dx() > 0) a.right else a.left -% 1),
                 .y = if (dir.dy() == 0) start.y else (if (dir.dy() > 0) a.bottom else a.top -% 1),
             };
-            if (catalogued != null and catalogued.? == arrival) {
+            if (cataloged != null and cataloged.? == arrival) {
                 const edge = p.inkEdge(head_owner, closing_horizontal, arrival, closing) orelse return;
                 const far = edge -% closing;
                 p.tipsAt(tail, head, .stub_bent);
@@ -431,8 +431,8 @@ const Placer = struct {
             const arrival = if (ch) last.y else last.x;
             const he = p.end(wire, pair[1]).object;
             const t = p.x.primitiveTerminal(he) orelse return;
-            const catalogued = (if (ch) t.y else t.x) orelse return;
-            if (catalogued != arrival) return;
+            const cataloged = (if (ch) t.y else t.x) orelse return;
+            if (cataloged != arrival) return;
             const ho = p.owner(he);
             if (ho == none) return;
             const edge = p.inkEdge(ho, ch, arrival, s) orelse return;

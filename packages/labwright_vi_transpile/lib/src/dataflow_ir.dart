@@ -981,7 +981,7 @@ class _Builder {
         LvRefusalKind.structure,
         'structure class 0x${code.toRadixString(16)} '
         '(${switch (LwDiagramClass.of(code)) {
-          final c? => LwCatalogue.classes.name(c.row),
+          final c? => LwCatalog.classes.name(c.row),
           null => 'unknown',
         }}) has no modelled control flow',
         oid: _oid(object),

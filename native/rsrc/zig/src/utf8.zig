@@ -247,7 +247,7 @@ pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, 
     for (0..Table.count) |t| {
         if (t == Table.utf8_text.id()) continue;
         const info = rows.lw_describe(@intCast(t)) orelse continue;
-        if (info.layer == @backingInt(rows.Layer.catalogue)) continue;
+        if (info.layer == @backingInt(rows.Layer.catalog)) continue;
         const block = tables[t] orelse continue;
         for (info.fields[0..info.field_count]) |f| {
             const cases: []const rows.Case = if (f.cases) |c| c[0..f.case_count] else &.{};

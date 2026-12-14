@@ -95,7 +95,7 @@ final class LwSharedDocument {
   final int address;
 }
 
-/// The rows of one table of a document or of the catalogue, read in place.
+/// The rows of one table of a document or of the catalog, read in place.
 abstract base class LwRows implements Finalizable {
   LwRows(this.document, this.rowBytes, this.length, this._address);
   final RsrcDocument? document;
@@ -141,7 +141,7 @@ final _release = Native.addressOf<NativeFunction<Void Function(Pointer<LwDocHand
 ).cast<NativeFinalizerFunction>();
 final _releaser = NativeFinalizer(_release);
 final _emptyRows = Uint8List(0);
-final Uint8List _cataloguePool = _poolOf(nullptr);
+final Uint8List _catalogPool = _poolOf(nullptr);
 
 Uint8List _pinned(Pointer<LwDocHandle> doc, Pointer<Uint8> bytes, int len) {
   if (bytes == nullptr || len == 0) return _emptyRows;
@@ -155,7 +155,7 @@ Uint8List _poolOf(Pointer<LwDocHandle> doc) {
   return _pinned(doc, pool, _scratch.value);
 }
 
-String _catalogueText(int at, int len) => utf8.decode(Uint8List.sublistView(_cataloguePool, at, at + len));
+String _catalogText(int at, int len) => utf8.decode(Uint8List.sublistView(_catalogPool, at, at + len));
 final String? _layoutMismatch = () {
   final count = lwTableCount();
   if (count != LwTable.values.length) {
@@ -343,7 +343,7 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
     }
     final element = typeViews.element(c.type(row));
     if (element == lwNone) return null;
-    final codes = LwCatalogue.typeCodes;
+    final codes = LwCatalog.typeCodes;
     final code = codes.find(types.code(typeViews.resolved(element)));
     if (code == null) return null;
     final size = codes.width(code), numeric = codes.numeric(code);

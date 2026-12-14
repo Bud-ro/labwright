@@ -645,11 +645,11 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
     try testing.expect(accepted != 0);
 }
 
-test "the rule catalogue is read with no document" {
+test "the rule catalog is read with no document" {
     var n: u32 = 0;
     const first: [*]const rows.RuleInfo = @ptrCast(@alignCast(abi.lw_rows(null, Table.rule.id(), &n).?));
     try testing.expectEqual(rules.Rule.count, n);
-    try testing.expectEqualStrings("heap_length", abi.catalogueText(first[rules.Rule.heap_length.id()].name));
+    try testing.expectEqualStrings("heap_length", abi.catalogText(first[rules.Rule.heap_length.id()].name));
     try testing.expectEqual(rules.Rule.section_gap.id(), abi.lw_find(null, Table.rule.id(), rules.Rule.section_gap.id()));
 }
 
@@ -660,8 +660,8 @@ test "the enumerations are read with no document, and every field's enumeration 
     var record_object = false;
     var header_copy = false;
     for (values) |v| {
-        if (std.mem.eql(u8, abi.catalogueText(v.type), "lw_record_shape") and std.mem.eql(u8, abi.catalogueText(v.name), "record_object")) record_object = true;
-        if (std.mem.eql(u8, abi.catalogueText(v.type), "lw_rule") and std.mem.eql(u8, abi.catalogueText(v.name), "rule_header_copy")) header_copy = true;
+        if (std.mem.eql(u8, abi.catalogText(v.type), "lw_record_shape") and std.mem.eql(u8, abi.catalogText(v.name), "record_object")) record_object = true;
+        if (std.mem.eql(u8, abi.catalogText(v.type), "lw_rule") and std.mem.eql(u8, abi.catalogText(v.name), "rule_header_copy")) header_copy = true;
     }
     try testing.expect(record_object and header_copy);
     for (0..Table.count) |i| {
@@ -669,7 +669,7 @@ test "the enumerations are read with no document, and every field's enumeration 
         for (info.fields[0..info.field_count]) |f| {
             const name = std.mem.span(f.values orelse continue);
             const found = for (values) |v| {
-                if (std.mem.eql(u8, abi.catalogueText(v.type), name)) break true;
+                if (std.mem.eql(u8, abi.catalogText(v.type), name)) break true;
             } else false;
             try testing.expect(found);
         }
@@ -834,7 +834,7 @@ test "a text holding a high byte is read into UTF-8 bytes the pool gains past it
     try testing.expectEqualStrings("Café", pool[texts[0].utf8.at..][0..texts[0].utf8.len]);
 }
 
-test "the tag and type code catalogues are read with no document" {
+test "the tag and type code catalogs are read with no document" {
     try testing.expect(abi.lw_find(null, Table.tag.id(), rows.fourcc("VCTP")) != rows.none);
     try testing.expect(abi.lw_find(null, Table.type_code.id(), 0xf1) != rows.none);
 }
@@ -956,12 +956,12 @@ test "a link's path is read into components, and the connector pane is the funct
     try testing.expectEqual(0, members[pane.members_first].flags);
 }
 
-test "the refnum kind and measure flavour catalogues, and the codes only signals record, are read with no document" {
+test "the refnum kind and measure flavor catalogs, and the codes only signals record, are read with no document" {
     var n: u32 = 0;
     const kinds: [*]const rows.NamedCode = @ptrCast(@alignCast(abi.lw_rows(null, Table.refnum_kind.id(), &n).?));
-    try testing.expectEqualStrings("class_instance", abi.catalogueText(kinds[abi.lw_find(null, Table.refnum_kind.id(), 30)].name));
-    const flavours: [*]const rows.NamedCode = @ptrCast(@alignCast(abi.lw_rows(null, Table.measure_flavour.id(), &n).?));
-    try testing.expectEqualStrings("time_stamp", abi.catalogueText(flavours[abi.lw_find(null, Table.measure_flavour.id(), 6)].name));
+    try testing.expectEqualStrings("class_instance", abi.catalogText(kinds[abi.lw_find(null, Table.refnum_kind.id(), 30)].name));
+    const flavors: [*]const rows.NamedCode = @ptrCast(@alignCast(abi.lw_rows(null, Table.measure_flavor.id(), &n).?));
+    try testing.expectEqualStrings("time_stamp", abi.catalogText(flavors[abi.lw_find(null, Table.measure_flavor.id(), 6)].name));
     for ([_]u64{ 0x51, 0x71, 0xff }) |code| try testing.expect(abi.lw_find(null, Table.type_code.id(), code) != rows.none);
 }
 
@@ -980,10 +980,10 @@ test "the public module reads tables of every layer, texts in UTF-8 and the head
     try testing.expectEqual(1, @backingInt(api.types.NodeKind.primitive));
     try testing.expectEqual(@backingInt(rules.FaultReason.older_form_not_derived), @backingInt(api.Enum("lw_fault_reason").older_form_not_derived));
     try testing.expectEqual(0x80000000, @as(u32, @bitCast(api.types.SaveStatus{ .broken_polymorphic_vi = true })));
-    const primitives = try api.catalogue(.primitive);
-    try testing.expectEqual(primitives[5].id, (try api.catalogueFind(.primitive, .{ .id = primitives[5].id })).?.id);
+    const primitives = try api.catalog(.primitive);
+    try testing.expectEqual(primitives[5].id, (try api.catalogFind(.primitive, .{ .id = primitives[5].id })).?.id);
     const objects = try d.rows(.object);
-    for (objects) |o| try testing.expect((try api.catalogueFind(.class, o.classKey())) != null or o.role == .unknown);
+    for (objects) |o| try testing.expect((try api.catalogFind(.class, o.classKey())) != null or o.role == .unknown);
     try testing.expectEqual(null, d.open(.of(0)));
     try testing.expectEqual(api.Status.truncated, api.status(error.Truncated));
 }
@@ -1001,8 +1001,8 @@ test "every enumeration of the header and of LW_T_ENUM is a Zig enumeration" {
             n += 1;
         }
     }
-    const pool = try api.cataloguePool();
-    for (try api.catalogue(.@"enum")) |v| {
+    const pool = try api.catalogPool();
+    for (try api.catalog(.@"enum")) |v| {
         const t = pool[v.type.at..][0..v.type.len];
         if (std.mem.eql(u8, t, "lw_sentinel")) continue;
         for (names[0..n]) |name| {

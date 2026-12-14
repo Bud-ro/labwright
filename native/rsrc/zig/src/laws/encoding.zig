@@ -28,7 +28,7 @@ fn lessThan(_: void, a: Span, b: Span) bool {
 fn highTextSpans(ctx: *Ctx, out: *std.ArrayList(Span)) void {
     inline for (comptime std.enums.values(Table)) |t| {
         const info = rows.lw_describe(t.id()).?;
-        const skip = t == .utf8_text or law.layerOf(t) == .catalogue;
+        const skip = t == .utf8_text or law.layerOf(t) == .catalog;
         const bytes: []const u8 = if (skip) &.{} else std.mem.sliceAsBytes(ctx.rows(t));
         for (info.fields[0..info.field_count]) |f| {
             const cases: []const law.lw.Case = if (f.cases) |c| c[0..f.case_count] else &.{};

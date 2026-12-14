@@ -10,7 +10,7 @@ const rgb_max = 0xffffff;
 const first_printable = 0x20;
 const delete = 0x7f;
 
-fn classesCatalogued(ctx: *Ctx) void {
+fn classesCataloged(ctx: *Ctx) void {
     _ = ctx.rows(.class);
     for (ctx.rows(.object)) |o| {
         if (law.classOf(o) == null) ctx.count(law.tallyKey(o.heap) << class_shift | o.class_code, 1);
@@ -25,17 +25,17 @@ fn classesOccurFinish(ctx: *Ctx) void {
     if (!law.pinned_run) return;
     for (ctx.rows(.class), 0..) |k, i| {
         if (k.standing == .unnamed) continue;
-        if (!ctx.state.tallies.contains(law.tallyKey(k.heap.value) << class_shift | k.code)) ctx.fail(.class, i, "{s} class 0x{x} \"{s}\" occurs in no document", .{ @tagName(k.heap.value), k.code, law.catalogueText(k.name) });
+        if (!ctx.state.tallies.contains(law.tallyKey(k.heap.value) << class_shift | k.code)) ctx.fail(.class, i, "{s} class 0x{x} \"{s}\" occurs in no document", .{ @tagName(k.heap.value), k.code, law.catalogText(k.name) });
     }
     ctx.state.tallies.clearRetainingCapacity();
 }
 
-fn rolesFollowCatalogue(ctx: *Ctx) void {
+fn rolesFollowCatalog(ctx: *Ctx) void {
     _ = ctx.rows(.class);
     for (ctx.rows(.object), 0..) |o, i| {
         const k = law.classOf(o) orelse continue;
         if (k.role.value == .unknown or o.role == k.role.value) continue;
-        ctx.fail(.object, i, "a {s} with role {t}, its class's {t}", .{ law.catalogueText(k.key), o.role, k.role.value });
+        ctx.fail(.object, i, "a {s} with role {t}, its class's {t}", .{ law.catalogText(k.key), o.role, k.role.value });
     }
 }
 
@@ -112,13 +112,13 @@ fn objectBoundsSane(ctx: *Ctx) void {
 
 fn objectColorsRgb(ctx: *Ctx) void {
     for (ctx.rows(.object), 0..) |o, i| {
-        for (colours(o), 0..) |colour, k| {
-            if (colour != law.none and colour > rgb_max) ctx.fail(.object, i, "colour {d} is 0x{x}", .{ k, colour });
+        for (colors(o), 0..) |color, k| {
+            if (color != law.none and color > rgb_max) ctx.fail(.object, i, "color {d} is 0x{x}", .{ k, color });
         }
     }
 }
 
-fn colours(o: types.Object) [4]u32 {
+fn colors(o: types.Object) [4]u32 {
     return .{ o.background, o.foreground, o.content, o.chrome };
 }
 
@@ -274,16 +274,16 @@ pub const laws = [_]law.Law{
     .{ .name = "records_ascend_by_heap", .statement = "the objects of one heap ascend by the record that opens them", .needs = &.{.object}, .check = recordsAscendByHeap },
     .{ .name = "constant_objects_unbounded", .statement = "the object of a constant that is no element of another has no bounds, and exactly one of its children has", .needs = &.{ .object, .constant }, .check = constantObjectsUnbounded },
     .{ .name = "nodes_name_their_diagram", .statement = "the diagram a node names is the root object that holds it", .needs = &.{ .node, .object }, .check = nodesNameTheirDiagram },
-    .{ .name = "classes_catalogued", .statement = "every object class that occurs is catalogued for its heap; the uncatalogued ones equal the pinned table", .needs = &.{ .object, .class }, .check = classesCatalogued, .key = .hex, .pins = &.{
+    .{ .name = "classes_cataloged", .statement = "every object class that occurs is cataloged for its heap; the uncataloged ones equal the pinned table", .needs = &.{ .object, .class }, .check = classesCataloged, .key = .hex, .pins = &.{
         .{ .key = "0x18a", .count = 18 },
     } },
-    .{ .name = "catalogued_classes_occur", .statement = "every named class of the catalogue occurs in some document", .needs = &.{ .object, .class }, .check = classesOccur, .finish = classesOccurFinish },
-    .{ .name = "object_roles_follow_catalogue", .statement = "an object of a class with a catalogued role has that role", .needs = &.{ .object, .class }, .check = rolesFollowCatalogue },
+    .{ .name = "cataloged_classes_occur", .statement = "every named class of the catalog occurs in some document", .needs = &.{ .object, .class }, .check = classesOccur, .finish = classesOccurFinish },
+    .{ .name = "object_roles_follow_catalog", .statement = "an object of a class with a cataloged role has that role", .needs = &.{ .object, .class }, .check = rolesFollowCatalog },
     .{ .name = "captions_label", .statement = "an object whose first caption record holds text, bytes below 0x20 aside from tab, line feed and carriage return, has a label", .needs = &.{ .object, .record, .attribute }, .check = captionsLabel },
     .{ .name = "object_tree_nests", .statement = "every object lies inside its parent, one level deeper, in the same heap, and is reached by stepping over its siblings", .needs = &.{.object}, .check = objectTreeNests },
     .{ .name = "object_ids_unique", .statement = "no two objects of a document share an oid", .needs = &.{.object}, .check = objectIdsUnique },
     .{ .name = "object_bounds_sane", .statement = "every bounded object lies within 200000 of the origin", .needs = &.{.object}, .check = objectBoundsSane },
-    .{ .name = "object_colors_rgb", .statement = "every object colour is absent or a 24-bit RGB value", .needs = &.{.object}, .check = objectColorsRgb },
+    .{ .name = "object_colors_rgb", .statement = "every object color is absent or a 24-bit RGB value", .needs = &.{.object}, .check = objectColorsRgb },
     .{ .name = "references_resolve", .statement = "every resolved reference names an object of its oid; the unresolved ones, by kind, equal the pinned table", .needs = &.{ .reference, .object }, .check = referencesResolve, .key = .hex, .pins = &.{
         .{ .key = "0x19", .count = 2507 },
     } },

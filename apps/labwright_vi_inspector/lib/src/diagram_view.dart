@@ -2625,7 +2625,7 @@ class BdDiagramPainter extends CustomPainter {
       if (node == null) continue;
       final (box, object) = node;
       if (!last) {
-        if (end.placed != LwEndPlacement.centre) continue;
+        if (end.placed != LwEndPlacement.center) continue;
         final ink = _inkRect(box, object) ?? box;
         leg[0] = horizontal
             ? Offset(ink.center.dx, p.dy)
@@ -3506,7 +3506,7 @@ class BdDiagramPainter extends CustomPainter {
           }
         } else {
           canvas.drawRect(t, noAa);
-          if (flags.has(LwDrawFlags.centreDot) &&
+          if (flags.has(LwDrawFlags.centerDot) &&
               t.width >= 7 &&
               t.height >= 7) {
             final cx = t.left + (t.width - 3) / 2;

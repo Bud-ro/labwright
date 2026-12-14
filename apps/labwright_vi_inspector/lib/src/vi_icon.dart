@@ -30,7 +30,7 @@ final class ViIcon {
 const int _bitsPerByte = 8;
 
 Uint8List iconIndices(RsrcDocument doc, int icon) {
-  final bits = doc.icons.bits(icon);
+  final bits = doc.icons.depth(icon);
   final packed = doc.bytes(doc.icons.pixels(icon));
   final out = Uint8List(ViIcon.width * ViIcon.height);
   final perByte = _bitsPerByte ~/ bits;
@@ -43,7 +43,7 @@ Uint8List iconIndices(RsrcDocument doc, int icon) {
 }
 
 ViIcon? iconAt(RsrcDocument doc, int row) {
-  final depth = IconDepth.ofBits(doc.icons.bits(row));
+  final depth = IconDepth.ofBits(doc.icons.depth(row));
   if (depth == null) return null;
   return ViIcon(
     depth,

@@ -18,8 +18,8 @@ fn enumFieldsOf(t: Table, out: []EnumField) usize {
         var allowed: u64 = 0;
         var flag = false;
         var fits = true;
-        for (law.catalogue(.@"enum")) |v| {
-            if (!std.mem.eql(u8, law.catalogueText(v.type), std.mem.span(values))) continue;
+        for (law.catalog(.@"enum")) |v| {
+            if (!std.mem.eql(u8, law.catalogText(v.type), std.mem.span(values))) continue;
             flag = flag or v.is_flag.set;
             if (v.value >= enum_limit) fits = false else allowed |= @as(u64, 1) << @intCast(v.value);
         }
@@ -79,7 +79,7 @@ fn coveragePerSection(ctx: *Ctx) void {
 }
 
 fn readPayload(space: law.types.IdSpace, id: u16) bool {
-    for (law.catalogue(.attribute)) |a| {
+    for (law.catalog(.attribute)) |a| {
         if (a.space == space and a.id == id) return a.value != .unknown and a.value != .number;
     }
     return false;
@@ -87,7 +87,7 @@ fn readPayload(space: law.types.IdSpace, id: u16) bool {
 
 fn sortedFieldsSorted(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
-        if (comptime law.layerOfComptime(t) != .catalogue and law.lw.Row(t).sorted.len != 0) {
+        if (comptime law.layerOfComptime(t) != .catalog and law.lw.Row(t).sorted.len != 0) {
             const all = ctx.rows(t);
             inline for (law.lw.Row(t).sorted) |name| {
                 for (1..@max(all.len, 1)) |i| {
@@ -208,18 +208,18 @@ fn innerClassed(doc: *const law.Doc, reach: *const Reach, section: law.types.Sec
     return sum;
 }
 
-fn catalogueSpansInPool(ctx: *Ctx) void {
-    const pool_len = (law.lw.cataloguePool() catch law.oom()).len;
+fn catalogSpansInPool(ctx: *Ctx) void {
+    const pool_len = (law.lw.catalogPool() catch law.oom()).len;
     inline for (comptime std.enums.values(Table)) |t| {
-        if (comptime law.layerOfComptime(t) == .catalogue) {
+        if (comptime law.layerOfComptime(t) == .catalog) {
             const info = rows.lw_describe(t.id()).?;
             const items = ctx.rows(t);
             const raw = std.mem.sliceAsBytes(items);
             for (0..items.len) |k| {
                 for (info.fields[0..info.field_count]) |f| {
                     if (f.type != .text and f.type != .span) continue;
-                    const span = std.mem.bytesToValue(law.lw.CatalogueSpan, raw[k * info.row_size + f.offset ..][0..@sizeOf(law.lw.CatalogueSpan)]);
-                    if (@as(u64, span.at) + span.len > pool_len) ctx.fail(t, k, "{s} {d}+{d} lies outside the catalogue pool of {d} bytes", .{ std.mem.span(f.name), span.at, span.len, pool_len });
+                    const span = std.mem.bytesToValue(law.lw.CatalogSpan, raw[k * info.row_size + f.offset ..][0..@sizeOf(law.lw.CatalogSpan)]);
+                    if (@as(u64, span.at) + span.len > pool_len) ctx.fail(t, k, "{s} {d}+{d} lies outside the catalog pool of {d} bytes", .{ std.mem.span(f.name), span.at, span.len, pool_len });
                 }
             }
         }
@@ -262,7 +262,7 @@ fn derivedRunsAscend(ctx: *Ctx) void {
 
 fn countOf(ctx: *Ctx, t: u16) u64 {
     const table = Table.of(t) orelse return 0;
-    if (law.layerOf(table) == .catalogue) return (law.lw.catalogueRowBytes(table) catch law.oom()).len / law.lw.describe(table).row_size;
+    if (law.layerOf(table) == .catalog) return (law.lw.catalogRowBytes(table) catch law.oom()).len / law.lw.describe(table).row_size;
     return (ctx.doc.?.rowBytes(table) catch law.oom()).len / law.lw.describe(table).row_size;
 }
 
@@ -348,7 +348,7 @@ pub const laws = [_]law.Law{
         .{ .key = "directory", .count = 408 },
         .{ .key = "directory_entry", .count = 8060 },
     } },
-    .{ .name = "catalogue_spans_in_pool", .statement = "every text of a catalogue row lies in the catalogue pool", .needs = &.{.@"enum"}, .reads = &all_tables, .finish = catalogueSpansInPool },
+    .{ .name = "catalog_spans_in_pool", .statement = "every text of a catalog row lies in the catalog pool", .needs = &.{.@"enum"}, .reads = &all_tables, .finish = catalogSpansInPool },
     .{ .name = "stored_runs_ascend", .statement = "the runs one field of a stored table owns ascend and do not overlap", .needs = &.{.section}, .reads_layer = .stored, .check = storedRunsAscend },
     .{ .name = "derived_runs_ascend", .statement = "the runs one field of a derived table owns ascend and do not overlap", .needs = &.{ .object, .node }, .reads_layer = .derived, .check = derivedRunsAscend },
     .{ .name = "stored_enum_fields_named", .statement = "every stored field that holds an enumeration holds one of its values", .needs = &.{.section}, .reads_layer = .stored, .check = storedEnumFieldsNamed },

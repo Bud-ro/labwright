@@ -24,7 +24,7 @@ pub const Flags = struct {
     pub const disabled = 1;
     pub const error_case = 2;
     pub const hollow = 4;
-    pub const centre_dot = 8;
+    pub const center_dot = 8;
     pub const wire_terminal = 16;
     pub const glyph = 32;
     pub const shell_wrap = 64;
@@ -417,7 +417,7 @@ fn borders(s: *State, visible: []const bool) error{OutOfMemory}!void {
             const flags = c.objects[t].flags;
             var f: u32 = Flags.wire_terminal;
             if (flags & graph.flag.tunnel_hollow == graph.flag.tunnel_hollow or (dims.get(t) orelse 0) > 1) f |= Flags.hollow;
-            if (flags & graph.flag.tunnel_centre_dot == graph.flag.tunnel_centre_dot) f |= Flags.centre_dot;
+            if (flags & graph.flag.tunnel_center_dot == graph.flag.tunnel_center_dot) f |= Flags.center_dot;
             s.flags[t] |= f;
             s.keep[t] = true;
             if (s.rect[t] == null) s.rect[t] = s.x.attachRect(e.object);

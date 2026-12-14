@@ -1,8 +1,8 @@
 const std = @import("std");
 const rows = @import("rows.zig");
 const rules = @import("rules.zig");
-const catalogue = @import("catalogue.zig");
-const heap_catalogue = @import("heap_catalogue.zig");
+const catalog = @import("catalogue.zig");
+const heap_catalog = @import("heap_catalogue.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
 const emit = @import("emit.zig");
@@ -255,15 +255,15 @@ fn raw(items: anytype) Raw {
     return .{ .ptr = if (items.len == 0) null else items.ptr, .count = @intCast(items.len) };
 }
 
-pub fn catalogueRows(t: Table) error{OutOfMemory}!Raw {
+pub fn catalogRows(t: Table) error{OutOfMemory}!Raw {
     return switch (t) {
-        .rule => raw(&rules.catalogue),
-        .tag => raw(&catalogue.tags),
-        .type_code => raw(&catalogue.type_codes),
-        .refnum_kind => raw(&catalogue.refnum_kinds),
-        .measure_flavour => raw(&catalogue.measure_flavours),
-        .class => raw(&heap_catalogue.classes),
-        .attribute => raw(&heap_catalogue.attributes),
+        .rule => raw(&rules.catalog),
+        .tag => raw(&catalog.tags),
+        .type_code => raw(&catalog.type_codes),
+        .refnum_kind => raw(&catalog.refnum_kinds),
+        .measure_flavor => raw(&catalog.measure_flavors),
+        .class => raw(&heap_catalog.classes),
+        .attribute => raw(&heap_catalog.attributes),
         .primitive => raw(&primitives.primitives),
         .primitive_terminal => raw(&primitive_terminals),
         .@"enum" => raw(try enums.values()),
@@ -271,12 +271,12 @@ pub fn catalogueRows(t: Table) error{OutOfMemory}!Raw {
     };
 }
 
-pub fn isCatalogue(t: Table) bool {
+pub fn isCatalog(t: Table) bool {
     return @backingInt(t) >= @backingInt(Table.tag);
 }
 
 pub fn table(doc: *const Doc, t: Table) Error!Raw {
-    if (isCatalogue(t)) return catalogueRows(t);
+    if (isCatalog(t)) return catalogRows(t);
     try ensure(doc, t);
     return held(doc, t);
 }
@@ -333,8 +333,8 @@ fn findIn(t: Table, r: Raw, key: u64) ?u32 {
     return null;
 }
 
-pub fn catalogueFind(t: Table, key: u64) error{OutOfMemory}!?u32 {
-    return findIn(t, try catalogueRows(t), key);
+pub fn catalogFind(t: Table, key: u64) error{OutOfMemory}!?u32 {
+    return findIn(t, try catalogRows(t), key);
 }
 
 pub fn find(doc: *const Doc, t: Table, key: u64) Error!?u32 {

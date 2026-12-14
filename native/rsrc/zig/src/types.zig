@@ -71,7 +71,7 @@ pub const Code = enum(u8) {
     ptr = 0x80,
     ptr_to = 0x83,
     function = 0xf0,
-    type_def = 0xf1,
+    typedef = 0xf1,
     poly_vi = 0xf2,
     untyped = 0xff,
     _,
@@ -113,7 +113,7 @@ pub const RefnumKind = enum(u16) {
     }
 };
 
-pub const MeasureFlavour = enum(u32) { time_stamp = 6, _ };
+pub const MeasureFlavor = enum(u32) { time_stamp = 6, _ };
 
 pub const Numeric = enum(u8) { none, signed, unsigned, float, complex };
 
@@ -159,7 +159,7 @@ pub fn shapeOf(code: u8) Shape {
         .void_block, .alignment_marker, .set => .holder,
         .map => .map,
         .function => .function,
-        .type_def => .typedef,
+        .typedef => .typedef,
         .poly_vi => .poly,
         else => .other,
     };
@@ -185,7 +185,7 @@ pub fn familyOf(code: u8) Family {
         .variant => .variant,
         .refnum, .typed_refnum => .refnum,
         .function => .function,
-        .type_def => .typedef,
+        .typedef => .typedef,
         else => .other,
     };
 }
@@ -286,8 +286,8 @@ pub const Decoder = struct {
         return after;
     }
 
-    fn labelStart(d: *Decoder, end: usize, body_end: usize, whole: bool, labelled: bool) Fault!?usize {
-        if (!labelled) {
+    fn labelStart(d: *Decoder, end: usize, body_end: usize, whole: bool, labeled: bool) Fault!?usize {
+        if (!labeled) {
             if (whole and body_end != end) return d.fail(body_end);
             return null;
         }
@@ -310,12 +310,12 @@ pub const Decoder = struct {
         const flags = data[at + head.flags];
         const code = data[at + head.code];
         const shape = shapeOf(code);
-        const labelled = flags & label_flag != 0;
+        const labeled = flags & label_flag != 0;
         var row: Type = .{
             .code = code,
             .flags = flags & ~@as(u8, label_flag),
             .shape = @backingInt(shape),
-            .has_label = @intFromBool(labelled),
+            .has_label = @intFromBool(labeled),
             .label = .empty,
             .a = 0,
             .b = 0,
@@ -435,8 +435,8 @@ pub const Decoder = struct {
         row.extra_first = @intCast(d.b.word.items.len);
         if (shape != .other and shape != .typedef) rest_at = body_end;
         if (shape == .typedef) {
-            if (labelled) return d.fail(at);
-        } else if (try d.labelStart(end, body_end, wholeBody(shape), labelled)) |start| {
+            if (labeled) return d.fail(at);
+        } else if (try d.labelStart(end, body_end, wholeBody(shape), labeled)) |start| {
             row.label = d.span(start + 1, data[start]);
             if (!wholeBody(shape)) row.rest = d.span(rest_at, start - rest_at);
         } else if (!wholeBody(shape)) {

@@ -165,13 +165,13 @@ fn writeEnum(g: *Gen, e: Enum) !void {
     try g.out.print("}};\n\n", .{});
 }
 
-const Kind = enum { plain, ref, run, coded, wide, boolean, table, text, bytes, catalogue };
+const Kind = enum { plain, ref, run, coded, wide, boolean, table, text, bytes, catalog };
 
 fn kindOf(g: *const Gen, info: *const c.lw_table_info, f: c.lw_field) Kind {
-    const catalogue = info.layer == c.LW_CATALOGUE;
+    const catalog = info.layer == c.LW_CATALOG;
     switch (f.type) {
-        c.LW_SPAN, c.LW_UNDECODED, c.LW_CLASSED => return if (catalogue) .catalogue else .bytes,
-        c.LW_TEXT => return if (catalogue) .catalogue else if (f.refers == no_table) .bytes else .text,
+        c.LW_SPAN, c.LW_UNDECODED, c.LW_CLASSED => return if (catalog) .catalog else .bytes,
+        c.LW_TEXT => return if (catalog) .catalog else if (f.refers == no_table) .bytes else .text,
         c.LW_ROWS => return .run,
         else => {},
     }
@@ -225,7 +225,7 @@ fn writeRow(g: *Gen, t: u16) !void {
             .table => try g.out.print("    {f}: Table,\n", .{name}),
             .text => try g.out.print("    {f}: refs.TextSpan,\n", .{name}),
             .bytes => try g.out.print("    {f}: refs.BytesSpan,\n", .{name}),
-            .catalogue => try g.out.print("    {f}: refs.CatalogueSpan,\n", .{name}),
+            .catalog => try g.out.print("    {f}: refs.CatalogSpan,\n", .{name}),
         }
     }
     if (at != info.row_size) return error.Padding;
@@ -248,7 +248,7 @@ fn keyType(g: *Gen, info: *const c.lw_table_info, f: c.lw_field) ![]const u8 {
         .ref => return refName(g.arena, g.tableName(f.refers)),
         .text => return "refs.TextSpan",
         .bytes => return "refs.BytesSpan",
-        .catalogue => return "refs.CatalogueSpan",
+        .catalog => return "refs.CatalogSpan",
         else => {},
     }
     if (f.values) |v| if (g.enumNamed(std.mem.span(v))) |e| if (!e.is_flag) return typeName(g.arena, e.c_name);

@@ -259,7 +259,7 @@ const Builder = struct {
                 return true;
             },
             .measure_data => {
-                if (t.a != @backingInt(types.MeasureFlavour.time_stamp)) return false;
+                if (t.a != @backingInt(types.MeasureFlavor.time_stamp)) return false;
                 const v = take(bytes, at, timestamp_len) orelse return false;
                 row.kind = @backingInt(Kind.timestamp);
                 row.integer = std.mem.readInt(i64, v[0..timestamp_seconds], .big);

@@ -64,7 +64,7 @@ enum LwEmitForm {
 enum LwLayer {
   stored(0),
   derived(1),
-  catalogue(2);
+  catalog(2);
 
   const LwLayer(this.value);
   final int value;
@@ -83,7 +83,7 @@ enum LwFieldType {
   f32(7),
   f64(8),
 
-  /// uint32_t holding four characters, the first in the high byte; with lw_field.refers, a key of that catalogue table.
+  /// uint32_t holding four characters, the first in the high byte; with lw_field.refers, a key of that catalog table.
   fourcc(9),
 
   /// uint16_t naming a table: the selector of the fields that hold a row of it.
@@ -107,7 +107,7 @@ enum LwFieldType {
   /// uint32_t first row and uint32_t count in the table in lw_field.refers: the two members x_first and x_count of a row are one field named x.
   rows(16),
 
-  /// An unsigned integer of lw_field.size bytes whose values are keys of the catalogue table in lw_field.refers, which need not hold them all.
+  /// An unsigned integer of lw_field.size bytes whose values are keys of the catalog table in lw_field.refers, which need not hold them all.
   code(17),
 
   /// lw_span of bytes the library stores and writes back and whose kind the field's doc states, but which it does not interpret.
@@ -268,7 +268,7 @@ enum LwTypeShape {
   /// Words: type index of each parameter. a: the trailer's flag half-word. b: the connector pattern word: the pattern is 4800 + (b >> 3), as the manual numbers them from 4800 to 4835, and no function type of the corpus holds one above; b & 7 turns it, 1 a quarter turn clockwise and 2 a half turn, as the terminals of call sites lie; 3 and 6 are observed on function types no pane names, and what they stand for is not established. c: the bytes of each parameter's flag word, 4 or 2; 0 when the trailer is not read, and rest holds it. extra: each parameter's flag word (lw_parameter_flags), then one word per byte of the counted list that ends the trailer, whose role is not known.
   function(6),
 
-  /// A: the flavour, key of LW_T_MEASURE_FLAVOUR.
+  /// A: the flavor, key of LW_T_MEASURE_FLAVOR.
   measure(7),
 
   /// A: the kind, key of LW_T_REFNUM_KIND. b: 1 when a client list is present. words: type index of each client. texts: the qualified name of the class, for a class instance; the parts of the item's name, for a control; the type name, for a dot_net refnum; the name and, but for visa, the library name, for a tag refnum, one of kind visa, ivi, user_defined, user_defined_tag or user_defined_tag_flattened. extra, by kind, when what follows is read: a control's flag half-word and item half-word, then, when the item half-word is not 0, the four characters that name the item; the byte after a class instance's name or a data value reference's client list; an event registration's half-word before its count, then per event a half-word, a word and a half-word; the word before a dot_net refnum's counted type name; an auto_ref refnum's lead byte, then the big-endian words after its count byte, five per entry and two more; a tag refnum's counted half-words, then the version of the LabVIEW that saved the document, as lw_save_record.version. rest: what follows when it is not read, and what follows a tag refnum's version.
@@ -562,8 +562,8 @@ extension type const LwViOptions(int bits) {
   static const inlineIfPossible = LwViOptions(2048);
   static const transactionFailing = LwViOptions(4096);
 
-  /// SSE optimisation disabled.
-  static const sseOptimisationOff = LwViOptions(8192);
+  /// SSE optimization disabled.
+  static const sseOptimizationOff = LwViOptions(8192);
   static const studentOnly = LwViOptions(16384);
   static const evaluationOnly = LwViOptions(32768);
 
@@ -613,7 +613,7 @@ extension type const LwViWindow(int bits) {
   /// The user may resize the window.
   static const canResize = LwViWindow(16);
 
-  /// The user may minimise the window.
+  /// The user may minimize the window.
   static const canMinimize = LwViWindow(32);
 
   /// The window runs transparently.
@@ -644,7 +644,7 @@ extension type const LwViPanel(int bits) {
   /// Show the menu bar while the VI runs.
   static const menuBar = LwViPanel(16);
 
-  /// Centre the window when the VI runs.
+  /// Center the window when the VI runs.
   static const autoCenter = LwViPanel(32);
 
   /// Maximise the window when the VI runs.
@@ -986,7 +986,7 @@ enum LwCarriesBasis {
   evidence(2),
 
   /// Nothing in the file says; from what the library knows of the built-in function that produces it.
-  catalogue(3);
+  catalog(3);
 
   const LwCarriesBasis(this.value);
   final int value;
@@ -1001,7 +1001,7 @@ enum LwNodeKind {
   /// A built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when it has one form.
   primitive(1),
 
-  /// A call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of the first of its descendants that a link of a kind it calls lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. A strictly typed static VI reference labelled with the file's own name, bare or qualified by its owning libraries, names no link.
+  /// A call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of the first of its descendants that a link of a kind it calls lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. A strictly typed static VI reference labeled with the file's own name, bare or qualified by its owning libraries, names no link.
   subVi(2),
 
   /// What: row of LW_T_STRUCTURE.
@@ -1022,7 +1022,7 @@ enum LwNodeKind {
   /// An XNode, drawn as an image the file holds for it. what: row of LW_T_IMAGE of that image, or LW_NONE.
   xnode(8),
 
-  /// A local or global variable (class 0x32): one terminal that reads or writes the value of a control. what: row of LW_T_LINK, of kind IUVI, of the global VI whose control it is, chosen as for LW_NODE_SUB_VI; LW_NONE for one with no link, which is labelled with a VI's name, mostly the file's own. Which control it names is not yet decoded.
+  /// A local or global variable (class 0x32): one terminal that reads or writes the value of a control. what: row of LW_T_LINK, of kind IUVI, of the global VI whose control it is, chosen as for LW_NODE_SUB_VI; LW_NONE for one with no link, which is labeled with a VI's name, mostly the file's own. Which control it names is not yet decoded.
   variable(9);
 
   const LwNodeKind(this.value);
@@ -1151,7 +1151,7 @@ enum LwEndPlacement {
   face(2),
 
   /// At the middle of `anchor`: the head of a wire that leaves an icon.
-  centre(3),
+  center(3),
 
   /// One step past the route's own end, in the direction that closes it onto `anchor`.
   closing(4),
@@ -1296,8 +1296,8 @@ extension type const LwDrawFlags(int bits) {
   /// A tunnel drawn hollow.
   static const hollow = LwDrawFlags(4);
 
-  /// A tunnel drawn with a centre dot.
-  static const centreDot = LwDrawFlags(8);
+  /// A tunnel drawn with a center dot.
+  static const centerDot = LwDrawFlags(8);
 
   /// A border terminal drawn as the square a visible wire attaches to.
   static const wireTerminal = LwDrawFlags(16);
@@ -1351,7 +1351,7 @@ extension type const LwObjectFlags(int bits) {
 
   /// On Build Array: inputs are joined; on a loop condition: stop if true; on a Bundle or Unbundle By Name node (class 0x63), set on Unbundle By Name, as the directions of its terminals show: one sink where set, one source and the rest sinks where clear, in 10,598 of 10,618 where set and 5,425 of 5,516 where clear.
   static const concatenate = LwObjectFlags(65536);
-  static const tunnelCentreDot = LwObjectFlags(3145728);
+  static const tunnelCenterDot = LwObjectFlags(3145728);
   static const convertLegacy = LwObjectFlags(4194304);
 
   /// A terminal drawn without its glyph.
@@ -1401,7 +1401,7 @@ enum LwObjectTextKind {
 /// The values of `lw_label_flags`.
 extension type const LwLabelFlags(int bits) {
   static const hidden = LwLabelFlags(1);
-  static const centred = LwLabelFlags(2);
+  static const centered = LwLabelFlags(2);
   static const inset = LwLabelFlags(4);
   static const noBacking = LwLabelFlags(8);
   static const bold = LwLabelFlags(16);
@@ -1503,7 +1503,7 @@ enum LwNameBasis {
   /// A label the corpus attaches to nodes with the id.
   corpusLabel(1),
 
-  /// The position of the id among neighbouring ids whose names are known.
+  /// The position of the id among neighboring ids whose names are known.
   adjacency(2),
 
   /// An icon review.
@@ -2041,16 +2041,16 @@ enum LwTable {
   objectTexts(LwLayer.derived, 16),
   labels(LwLayer.derived, 28),
   textRuns(LwLayer.derived, 12),
-  tags(LwLayer.catalogue, 24),
-  classes(LwLayer.catalogue, 24),
-  attributes(LwLayer.catalogue, 16),
-  typeCodes(LwLayer.catalogue, 12),
-  refnumKinds(LwLayer.catalogue, 12),
-  measureFlavours(LwLayer.catalogue, 12),
-  primitives(LwLayer.catalogue, 16),
-  primitiveTerminals(LwLayer.catalogue, 16),
-  rules(LwLayer.catalogue, 24),
-  enums(LwLayer.catalogue, 32);
+  tags(LwLayer.catalog, 24),
+  classes(LwLayer.catalog, 24),
+  attributes(LwLayer.catalog, 16),
+  typeCodes(LwLayer.catalog, 12),
+  refnumKinds(LwLayer.catalog, 12),
+  measureFlavors(LwLayer.catalog, 12),
+  primitives(LwLayer.catalog, 16),
+  primitiveTerminals(LwLayer.catalog, 16),
+  rules(LwLayer.catalog, 24),
+  enums(LwLayer.catalog, 32);
 
   const LwTable(this.layer, this.rowSize);
   final LwLayer layer;
@@ -2195,7 +2195,7 @@ mixin _LwDocumentTables {
   /// One per WEMF section. A Windows enhanced metafile. Integers are little-endian in the file.
   LwMetafileRows get metafiles => _view(LwTable.metafiles, LwMetafileRows.rowSize, LwMetafileRows._);
 
-  /// One record of a metafile after its header. A record of type 76 (EMR_BITBLT) or 81 (EMR_STRETCHDIBITS) of the open specification [MS-EMF] is read, when its offsets place its bitmap right after its fixed fields, as those fields (23 or 18 little-endian words, in the specification's order), the bitmap's header and colour table (bitmap_info), and its pixels (bits). A record of type 70 (EMR_COMMENT) whose data is a public comment holding a Windows metafile (identifier GDIC, comment type 0x80000001) is read, when its sizes agree, as seven little-endian words (the data size, the identifier, the comment type, three words not interpreted and the metafile's size), the metafile (windows_metafile), and the bytes that pad the record (parameters). A record of type 9, 10 or 11 (EMR_SETWINDOWEXTEX, EMR_SETWINDOWORGEX, EMR_SETVIEWPORTEXTEX) of two words, 17 to 20, 24, 25, 37 or 48 (EMR_SETMAPMODE, EMR_SETBKMODE, EMR_SETPOLYFILLMODE, EMR_SETROP2, EMR_SETTEXTCOLOR, EMR_SETBKCOLOR, EMR_SELECTOBJECT, EMR_SELECTPALETTE) of one, or 38 (EMR_CREATEPEN) of five, is read as those little-endian words. So, when its sizes agree, is a record of type 49 (EMR_CREATEPALETTE): a handle, the palette's version 0x300 and entry count as the low and high halves of one word, and each entry; of type 14 (EMR_EOF): the entry count, the offset 16, each palette entry and the record's size; and of type 75 (EMR_EXTSELECTCLIPRGN): the region's size, the mode and the region, a 32-byte header and its rectangles, as words. Other records keep their parameters.
+  /// One record of a metafile after its header. A record of type 76 (EMR_BITBLT) or 81 (EMR_STRETCHDIBITS) of the open specification [MS-EMF] is read, when its offsets place its bitmap right after its fixed fields, as those fields (23 or 18 little-endian words, in the specification's order), the bitmap's header and color table (bitmap_info), and its pixels (bits). A record of type 70 (EMR_COMMENT) whose data is a public comment holding a Windows metafile (identifier GDIC, comment type 0x80000001) is read, when its sizes agree, as seven little-endian words (the data size, the identifier, the comment type, three words not interpreted and the metafile's size), the metafile (windows_metafile), and the bytes that pad the record (parameters). A record of type 9, 10 or 11 (EMR_SETWINDOWEXTEX, EMR_SETWINDOWORGEX, EMR_SETVIEWPORTEXTEX) of two words, 17 to 20, 24, 25, 37 or 48 (EMR_SETMAPMODE, EMR_SETBKMODE, EMR_SETPOLYFILLMODE, EMR_SETROP2, EMR_SETTEXTCOLOR, EMR_SETBKCOLOR, EMR_SELECTOBJECT, EMR_SELECTPALETTE) of one, or 38 (EMR_CREATEPEN) of five, is read as those little-endian words. So, when its sizes agree, is a record of type 49 (EMR_CREATEPALETTE): a handle, the palette's version 0x300 and entry count as the low and high halves of one word, and each entry; of type 14 (EMR_EOF): the entry count, the offset 16, each palette entry and the record's size; and of type 75 (EMR_EXTSELECTCLIPRGN): the region's size, the mode and the region, a 32-byte header and its rectangles, as words. Other records keep their parameters.
   LwMetafileRecordRows get metafileRecords =>
       _view(LwTable.metafileRecords, LwMetafileRecordRows.rowSize, LwMetafileRecordRows._);
 
@@ -2371,13 +2371,13 @@ mixin _LwDocumentTables {
     LwTable.objectTexts => objectTexts,
     LwTable.labels => labels,
     LwTable.textRuns => textRuns,
-    _ => throw ArgumentError.value(table, 'table', 'a catalogue table; see LwCatalogue.rowsOf'),
+    _ => throw ArgumentError.value(table, 'table', 'a catalog table; see LwCatalog.rowsOf'),
   };
 }
 
-/// The catalogue tables: what the library knows without a file.
-abstract final class LwCatalogue {
-  /// What the library knows of each section tag. In catalogue rows a span points into the catalogue pool: lw_pool with a null document, never a document's pool.
+/// The catalog tables: what the library knows without a file.
+abstract final class LwCatalog {
+  /// What the library knows of each section tag. In catalog rows a span points into the catalog pool: lw_pool with a null document, never a document's pool.
   static final LwTagRows tags = LwTagRows._(null, _rowsOf(nullptr, LwTable.tags, LwTagRows.rowSize));
 
   /// What the library knows of each object class.
@@ -2401,10 +2401,10 @@ abstract final class LwCatalogue {
     _rowsOf(nullptr, LwTable.refnumKinds, LwRefnumKindRows.rowSize),
   );
 
-  /// What the library knows of each flavour of measurement type. A number the format uses as a code, and its name.
-  static final LwMeasureFlavourRows measureFlavours = LwMeasureFlavourRows._(
+  /// What the library knows of each flavor of measurement type. A number the format uses as a code, and its name.
+  static final LwMeasureFlavorRows measureFlavors = LwMeasureFlavorRows._(
     null,
-    _rowsOf(nullptr, LwTable.measureFlavours, LwMeasureFlavourRows.rowSize),
+    _rowsOf(nullptr, LwTable.measureFlavors, LwMeasureFlavorRows.rowSize),
   );
 
   /// What the library knows of each built-in function.
@@ -2425,23 +2425,23 @@ abstract final class LwCatalogue {
   /// Every value of every enumeration of the header, and of the enumerations the header names in comments. One value of one enumeration. Rows of one enumeration are contiguous and in declaration order.
   static final LwEnumRows enums = LwEnumRows._(null, _rowsOf(nullptr, LwTable.enums, LwEnumRows.rowSize));
 
-  /// The rows of [table], which is a catalogue table.
+  /// The rows of [table], which is a catalog table.
   static LwRows rowsOf(LwTable table) => switch (table) {
     LwTable.tags => tags,
     LwTable.classes => classes,
     LwTable.attributes => attributes,
     LwTable.typeCodes => typeCodes,
     LwTable.refnumKinds => refnumKinds,
-    LwTable.measureFlavours => measureFlavours,
+    LwTable.measureFlavors => measureFlavors,
     LwTable.primitives => primitives,
     LwTable.primitiveTerminals => primitiveTerminals,
     LwTable.rules => rules,
     LwTable.enums => enums,
-    _ => throw ArgumentError.value(table, 'table', 'not a catalogue table'),
+    _ => throw ArgumentError.value(table, 'table', 'not a catalog table'),
   };
 }
 
-/// The keys of [LwCatalogue.tags], each the row of that table it names.
+/// The keys of [LwCatalog.tags], each the row of that table it names.
 enum LwTag {
   /// Library directory: per member, its section id, kind, version and name.
   adir(0x41446972),
@@ -2931,7 +2931,7 @@ enum LwTag {
   };
 }
 
-/// The keys of [LwCatalogue.classes] of the diagram heap, each the row of that table it names.
+/// The keys of [LwCatalog.classes] of the diagram heap, each the row of that table it names.
 enum LwDiagramClass {
   chrome(9),
 
@@ -3703,7 +3703,7 @@ enum LwDiagramClass {
   ];
 }
 
-/// The keys of [LwCatalogue.classes] of the panel heap, each the row of that table it names.
+/// The keys of [LwCatalog.classes] of the panel heap, each the row of that table it names.
 enum LwPanelClass {
   chrome(9),
 
@@ -4206,7 +4206,7 @@ enum LwPanelClass {
   ];
 }
 
-/// The keys of [LwCatalogue.attributes], each the row of that table it names.
+/// The keys of [LwCatalog.attributes], each the row of that table it names.
 enum LwAttribute {
   coordX(LwIdSpace.attribute, 0),
   coordY(LwIdSpace.attribute, 1),
@@ -4570,7 +4570,7 @@ enum LwAttribute {
   };
 }
 
-/// The keys of [LwCatalogue.typeCodes], each the row of that table it names.
+/// The keys of [LwCatalog.typeCodes], each the row of that table it names.
 enum LwTypeCode {
   voidType(0),
   i8(1),
@@ -4627,7 +4627,7 @@ enum LwTypeCode {
   ptr(128),
   ptrTo(131),
   function(240),
-  typeDef(241),
+  typedef(241),
   polyVi(242),
   untyped(255);
 
@@ -4877,7 +4877,7 @@ enum LwTypeCode {
     null,
     null,
     function,
-    typeDef,
+    typedef,
     polyVi,
     null,
     null,
@@ -4895,7 +4895,7 @@ enum LwTypeCode {
   ];
 }
 
-/// The keys of [LwCatalogue.refnumKinds], each the row of that table it names.
+/// The keys of [LwCatalog.refnumKinds], each the row of that table it names.
 enum LwRefnumKind {
   generic(0),
   dataLog(1),
@@ -4970,8 +4970,8 @@ enum LwRefnumKind {
   ];
 }
 
-/// The keys of [LwCatalogue.measureFlavours], each the row of that table it names.
-enum LwMeasureFlavour {
+/// The keys of [LwCatalog.measureFlavors], each the row of that table it names.
+enum LwMeasureFlavor {
   oldFloat64Waveform(1),
   int16Waveform(2),
   float64Waveform(3),
@@ -4992,11 +4992,11 @@ enum LwMeasureFlavour {
   int64Waveform(19),
   uint64Waveform(20);
 
-  const LwMeasureFlavour(this.value);
+  const LwMeasureFlavor(this.value);
   final int value;
   int get row => index;
-  static LwMeasureFlavour? of(int code) => code >= 0 && code < _byCode.length ? _byCode[code] : null;
-  static const List<LwMeasureFlavour?> _byCode = [
+  static LwMeasureFlavor? of(int code) => code >= 0 && code < _byCode.length ? _byCode[code] : null;
+  static const List<LwMeasureFlavor?> _byCode = [
     null,
     oldFloat64Waveform,
     int16Waveform,
@@ -5021,7 +5021,7 @@ enum LwMeasureFlavour {
   ];
 }
 
-/// The keys of [LwCatalogue.primitives], each the row of that table it names.
+/// The keys of [LwCatalog.primitives], each the row of that table it names.
 enum LwPrimitive {
   complexToPolar(1045),
   reImToComplex(1046),
@@ -7234,9 +7234,9 @@ final class LwIconRows extends LwRows {
   int section(int i) => _u32[i * 4];
 
   /// Bits per pixel: 8, 4 or 1.
-  int bits(int i) => _u32[i * 4 + 1];
+  int depth(int i) => _u32[i * 4 + 1];
 
-  /// The pixels: 32 * 32 * bits / 8 bytes. At 8 bits each byte is an index into the classic Macintosh 256-color system palette; at 1 bit the pixels are packed most significant bit first, 1 black and 0 white; at 4 bits each nibble is an index into a palette not yet verified.
+  /// The pixels: 32 * 32 * depth / 8 bytes. At 8 bits each byte is an index into the classic Macintosh 256-color system palette; at 1 bit the pixels are packed most significant bit first, 1 black and 0 white; at 4 bits each nibble is an index into a palette not yet verified.
   LwSpan pixels(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
 }
 
@@ -7250,7 +7250,7 @@ final class LwIconBuilder extends LwIconRows {
     return builder;
   }
   void setSection(int i, int value) => _u32[i * 4] = value;
-  void setBits(int i, int value) => _u32[i * 4 + 1] = value;
+  void setDepth(int i, int value) => _u32[i * 4 + 1] = value;
   void setPixels(int i, LwSpan value) {
     _u32[i * 4 + 2] = value.at;
     _u32[i * 4 + 3] = value.len;
@@ -7385,7 +7385,7 @@ final class LwPictureRows extends LwRows {
   int bitDepth(int i) => _u16[i * 32 + 18];
 
   /// PNG.
-  int colourType(int i) => _u16[i * 32 + 19];
+  int colorType(int i) => _u16[i * 32 + 19];
 
   /// PNG.
   int compression(int i) => _u16[i * 32 + 20];
@@ -7423,7 +7423,7 @@ final class LwPictureBuilder extends LwPictureRows {
   void setPlayTime(int i, int value) => _u32[i * 16 + 7] = value;
   void setSimplicityProfile(int i, int value) => _u32[i * 16 + 8] = value;
   void setBitDepth(int i, int value) => _u16[i * 32 + 18] = value;
-  void setColourType(int i, int value) => _u16[i * 32 + 19] = value;
+  void setColorType(int i, int value) => _u16[i * 32 + 19] = value;
   void setCompression(int i, int value) => _u16[i * 32 + 20] = value;
   void setFilter(int i, int value) => _u16[i * 32 + 21] = value;
   void setInterlace(int i, int value) => _u16[i * 32 + 22] = value;
@@ -8280,7 +8280,7 @@ final class LwMetafileBuilder extends LwMetafileRows {
   }
 }
 
-/// One record of a metafile after its header. A record of type 76 (EMR_BITBLT) or 81 (EMR_STRETCHDIBITS) of the open specification [MS-EMF] is read, when its offsets place its bitmap right after its fixed fields, as those fields (23 or 18 little-endian words, in the specification's order), the bitmap's header and colour table (bitmap_info), and its pixels (bits). A record of type 70 (EMR_COMMENT) whose data is a public comment holding a Windows metafile (identifier GDIC, comment type 0x80000001) is read, when its sizes agree, as seven little-endian words (the data size, the identifier, the comment type, three words not interpreted and the metafile's size), the metafile (windows_metafile), and the bytes that pad the record (parameters). A record of type 9, 10 or 11 (EMR_SETWINDOWEXTEX, EMR_SETWINDOWORGEX, EMR_SETVIEWPORTEXTEX) of two words, 17 to 20, 24, 25, 37 or 48 (EMR_SETMAPMODE, EMR_SETBKMODE, EMR_SETPOLYFILLMODE, EMR_SETROP2, EMR_SETTEXTCOLOR, EMR_SETBKCOLOR, EMR_SELECTOBJECT, EMR_SELECTPALETTE) of one, or 38 (EMR_CREATEPEN) of five, is read as those little-endian words. So, when its sizes agree, is a record of type 49 (EMR_CREATEPALETTE): a handle, the palette's version 0x300 and entry count as the low and high halves of one word, and each entry; of type 14 (EMR_EOF): the entry count, the offset 16, each palette entry and the record's size; and of type 75 (EMR_EXTSELECTCLIPRGN): the region's size, the mode and the region, a 32-byte header and its rectangles, as words. Other records keep their parameters.
+/// One record of a metafile after its header. A record of type 76 (EMR_BITBLT) or 81 (EMR_STRETCHDIBITS) of the open specification [MS-EMF] is read, when its offsets place its bitmap right after its fixed fields, as those fields (23 or 18 little-endian words, in the specification's order), the bitmap's header and color table (bitmap_info), and its pixels (bits). A record of type 70 (EMR_COMMENT) whose data is a public comment holding a Windows metafile (identifier GDIC, comment type 0x80000001) is read, when its sizes agree, as seven little-endian words (the data size, the identifier, the comment type, three words not interpreted and the metafile's size), the metafile (windows_metafile), and the bytes that pad the record (parameters). A record of type 9, 10 or 11 (EMR_SETWINDOWEXTEX, EMR_SETWINDOWORGEX, EMR_SETVIEWPORTEXTEX) of two words, 17 to 20, 24, 25, 37 or 48 (EMR_SETMAPMODE, EMR_SETBKMODE, EMR_SETPOLYFILLMODE, EMR_SETROP2, EMR_SETTEXTCOLOR, EMR_SETBKCOLOR, EMR_SELECTOBJECT, EMR_SELECTPALETTE) of one, or 38 (EMR_CREATEPEN) of five, is read as those little-endian words. So, when its sizes agree, is a record of type 49 (EMR_CREATEPALETTE): a handle, the palette's version 0x300 and entry count as the low and high halves of one word, and each entry; of type 14 (EMR_EOF): the entry count, the offset 16, each palette entry and the record's size; and of type 75 (EMR_EXTSELECTCLIPRGN): the region's size, the mode and the region, a 32-byte header and its rectangles, as words. Other records keep their parameters.
 final class LwMetafileRecordRows extends LwRows {
   LwMetafileRecordRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -8300,7 +8300,7 @@ final class LwMetafileRecordRows extends LwRows {
   int wordsFirst(int i) => _u32[i * 11 + 3];
   int wordsCount(int i) => _u32[i * 11 + 4];
 
-  /// The DIB header and colour table of a bitmap record, not read.
+  /// The DIB header and color table of a bitmap record, not read.
   LwSpan bitmapInfo(int i) => LwSpan(_u32[i * 11 + 5] << _wordBits | _u32[i * 11 + 6]);
 
   /// The DIB pixels of a bitmap record, not read.
@@ -8620,7 +8620,7 @@ final class LwObjectRows extends LwRows {
   /// 0x00RRGGBB or LW_NONE.
   int background(int i) => _u32[i * 19 + 15];
 
-  /// 0x00RRGGBB or LW_NONE: the fgColor attribute (0x6f), not the colour of a label's text, which is lw_text_run.color.
+  /// 0x00RRGGBB or LW_NONE: the fgColor attribute (0x6f), not the color of a label's text, which is lw_text_run.color.
   int foreground(int i) => _u32[i * 19 + 16];
 
   /// 0x00RRGGBB or LW_NONE.
@@ -8803,7 +8803,7 @@ final class LwTerminalRows extends LwRows {
   /// The name of the cluster member or parameter it carries; empty when none.
   LwSpan name(int i) => LwSpan(_u32[i * 20 + 12] << _wordBits | _u32[i * 20 + 13]);
 
-  /// Diagram coordinates: the centre of the rect (a shift register's moved 4 toward the inside of its loop), else for a built-in function's terminal the catalogue point on its icon; it need not be where a wire is drawn to.
+  /// Diagram coordinates: the center of the rect (a shift register's moved 4 toward the inside of its loop), else for a built-in function's terminal the catalog point on its icon; it need not be where a wire is drawn to.
   int attachX(int i) => _i32[i * 20 + 14];
 
   /// Diagram coordinates: as attach_x.
@@ -9246,7 +9246,7 @@ final class LwDrawRows extends LwRows {
   /// Bottom edge of what is drawn.
   int bottom(int i) => _i32[i * 14 + 6];
 
-  /// For a wire-terminal square: the wire whose colour it takes; for a wire's signal: that wire; else LW_NONE. Rows of [LwWireRows].
+  /// For a wire-terminal square: the wire whose color it takes; for a wire's signal: that wire; else LW_NONE. Rows of [LwWireRows].
   int wire(int i) => _u32[i * 14 + 7];
 
   /// For a glyph: the code of the picture drawn, as lw_terminal.glyph; else LW_NONE.
@@ -9549,7 +9549,7 @@ final class LwTextRunRows extends LwRows {
   int color(int i) => _u32[i * 3 + 2];
 }
 
-/// What the library knows of each section tag. In catalogue rows a span points into the catalogue pool: lw_pool with a null document, never a document's pool.
+/// What the library knows of each section tag. In catalog rows a span points into the catalog pool: lw_pool with a null document, never a document's pool.
 final class LwTagRows extends LwRows {
   LwTagRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -9570,11 +9570,11 @@ final class LwTagRows extends LwRows {
     return t < LwTable.values.length ? LwTable.values[t] : null;
   }
 
-  /// In the catalogue pool.
-  String name(int i) => _catalogueText(_u32[i * 6 + 2], _u32[i * 6 + 3]);
+  /// In the catalog pool.
+  String name(int i) => _catalogText(_u32[i * 6 + 2], _u32[i * 6 + 3]);
 
-  /// In the catalogue pool.
-  String doc(int i) => _catalogueText(_u32[i * 6 + 4], _u32[i * 6 + 5]);
+  /// In the catalog pool.
+  String doc(int i) => _catalogText(_u32[i * 6 + 4], _u32[i * 6 + 5]);
 
   /// The row of this key, or null.
   int? find(int tag) => _find((tag & 0xffffffff) << 0);
@@ -9605,10 +9605,10 @@ final class LwClassRows extends LwRows {
   LwStanding standing(int i) => LwStanding.values[_u16[i * 12 + 3]];
 
   /// As a person reads it.
-  String name(int i) => _catalogueText(_u32[i * 6 + 2], _u32[i * 6 + 3]);
+  String name(int i) => _catalogText(_u32[i * 6 + 2], _u32[i * 6 + 3]);
 
   /// As a program names it, lower case with underscores, unique within the heap and unchanged between versions of the library.
-  String key(int i) => _catalogueText(_u32[i * 6 + 4], _u32[i * 6 + 5]);
+  String key(int i) => _catalogText(_u32[i * 6 + 4], _u32[i * 6 + 5]);
 
   /// The row of this key, or null.
   int? find({required int code, required LwHeapKind heap}) => _find((code & 0xffff) << 0 | (heap.value) << 16);
@@ -9638,8 +9638,8 @@ final class LwAttributeRows extends LwRows {
   /// Values: [LwStanding].
   LwStanding standing(int i) => LwStanding.values[_u16[i * 8 + 3]];
 
-  /// In the catalogue pool.
-  String name(int i) => _catalogueText(_u32[i * 4 + 2], _u32[i * 4 + 3]);
+  /// In the catalog pool.
+  String name(int i) => _catalogText(_u32[i * 4 + 2], _u32[i * 4 + 3]);
 
   /// The row of this key, or null.
   int? find({required int id, required LwIdSpace space}) => _find((id & 0xffff) << 0 | (space.value) << 16);
@@ -9669,8 +9669,8 @@ final class LwTypeCodeRows extends LwRows {
   /// Values: [LwTypeFamily].
   LwTypeFamily family(int i) => LwTypeFamily.values[_u8[i * 12 + 3]];
 
-  /// In the catalogue pool.
-  String name(int i) => _catalogueText(_u32[i * 3 + 1], _u32[i * 3 + 2]);
+  /// In the catalog pool.
+  String name(int i) => _catalogText(_u32[i * 3 + 1], _u32[i * 3 + 2]);
 
   /// The row of this key, or null.
   int? find(int code) => _find((code & 0xff) << 0);
@@ -9689,28 +9689,28 @@ final class LwRefnumKindRows extends LwRows {
   /// The code.
   int code(int i) => _u32[i * 3];
 
-  /// In the catalogue pool.
-  String name(int i) => _catalogueText(_u32[i * 3 + 1], _u32[i * 3 + 2]);
+  /// In the catalog pool.
+  String name(int i) => _catalogText(_u32[i * 3 + 1], _u32[i * 3 + 2]);
 
   /// The row of this key, or null.
   int? find(int code) => _find((code & 0xffffffff) << 0);
 }
 
-/// What the library knows of each flavour of measurement type. A number the format uses as a code, and its name.
-final class LwMeasureFlavourRows extends LwRows {
-  LwMeasureFlavourRows._(RsrcDocument? document, _Rows rows)
+/// What the library knows of each flavor of measurement type. A number the format uses as a code, and its name.
+final class LwMeasureFlavorRows extends LwRows {
+  LwMeasureFlavorRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
   static const int rowSize = 12;
   final Uint32List _u32;
   @override
-  LwTable get tableId => LwTable.measureFlavours;
+  LwTable get tableId => LwTable.measureFlavors;
 
   /// The code.
   int code(int i) => _u32[i * 3];
 
-  /// In the catalogue pool.
-  String name(int i) => _catalogueText(_u32[i * 3 + 1], _u32[i * 3 + 2]);
+  /// In the catalog pool.
+  String name(int i) => _catalogText(_u32[i * 3 + 1], _u32[i * 3 + 2]);
 
   /// The row of this key, or null.
   int? find(int code) => _find((code & 0xffffffff) << 0);
@@ -9729,8 +9729,8 @@ final class LwPrimitiveRows extends LwRows {
   /// The primResID attribute.
   int id(int i) => _u32[i * 4];
 
-  /// In the catalogue pool.
-  String name(int i) => _catalogueText(_u32[i * 4 + 1], _u32[i * 4 + 2]);
+  /// In the catalog pool.
+  String name(int i) => _catalogText(_u32[i * 4 + 1], _u32[i * 4 + 2]);
 
   /// How the name is known. Values: [LwNameBasis].
   LwNameBasis basis(int i) => LwNameBasis.values[_u32[i * 4 + 3]];
@@ -9796,11 +9796,11 @@ final class LwRuleRows extends LwRows {
     return t < LwTable.values.length ? LwTable.values[t] : null;
   }
 
-  /// In the catalogue pool.
-  String name(int i) => _catalogueText(_u32[i * 6 + 2], _u32[i * 6 + 3]);
+  /// In the catalog pool.
+  String name(int i) => _catalogText(_u32[i * 6 + 2], _u32[i * 6 + 3]);
 
-  /// In the catalogue pool.
-  String doc(int i) => _catalogueText(_u32[i * 6 + 4], _u32[i * 6 + 5]);
+  /// In the catalog pool.
+  String doc(int i) => _catalogText(_u32[i * 6 + 4], _u32[i * 6 + 5]);
 
   /// The row of this key, or null.
   int? find(LwRule rule) => _find((rule.value) << 0);
@@ -9817,13 +9817,13 @@ final class LwEnumRows extends LwRows {
   LwTable get tableId => LwTable.enums;
 
   /// The enumeration, as lw_field.values names it.
-  String type(int i) => _catalogueText(_u32[i * 8], _u32[i * 8 + 1]);
+  String type(int i) => _catalogText(_u32[i * 8], _u32[i * 8 + 1]);
 
   /// The value without the LW_ prefix, in lower case.
-  String name(int i) => _catalogueText(_u32[i * 8 + 2], _u32[i * 8 + 3]);
+  String name(int i) => _catalogText(_u32[i * 8 + 2], _u32[i * 8 + 3]);
 
   /// The header's comment for the value, or empty.
-  String doc(int i) => _catalogueText(_u32[i * 8 + 4], _u32[i * 8 + 5]);
+  String doc(int i) => _catalogText(_u32[i * 8 + 4], _u32[i * 8 + 5]);
 
   /// The value; a negative one as its bits.
   int value(int i) => _u32[i * 8 + 6];

@@ -102,7 +102,7 @@ pub const Ctx = struct {
 
     pub fn rows(ctx: *Ctx, comptime t: Table) Rows(t) {
         if (!ctx.allowed(t)) std.debug.panic("law {s} reads {s}, which it does not declare", .{ ctx.law.name, @tagName(t) });
-        return rowsOf(ctx.worker, if (layerOf(t) == .catalogue) null else ctx.doc, t);
+        return rowsOf(ctx.worker, if (layerOf(t) == .catalog) null else ctx.doc, t);
     }
 
     pub fn heapRecords(ctx: *Ctx) Rows(.record) {
@@ -147,7 +147,7 @@ pub fn layerOf(t: Table) rows.Layer {
 }
 
 pub fn rowsOf(w: *Worker, doc: ?*const Doc, comptime t: Table) Rows(t) {
-    if (comptime lw.layerOf(t) == .catalogue) return catalogue(t);
+    if (comptime lw.layerOf(t) == .catalog) return catalog(t);
     const d = doc orelse return &.{};
     const timed = !w.queried[t.id()];
     const t0 = if (timed) w.now() else 0;
@@ -162,8 +162,8 @@ pub fn rowsOf(w: *Worker, doc: ?*const Doc, comptime t: Table) Rows(t) {
     return items;
 }
 
-pub fn catalogue(comptime t: Table) Rows(t) {
-    return lw.catalogue(t) catch oom();
+pub fn catalog(comptime t: Table) Rows(t) {
+    return lw.catalog(t) catch oom();
 }
 
 pub fn tallyKey(v: anytype) u64 {
@@ -182,15 +182,15 @@ pub fn bytesIn(doc: ?*const Doc, span: anytype) []const u8 {
     return p[span.at..][0..span.len];
 }
 
-pub fn catalogueText(span: lw.CatalogueSpan) []const u8 {
-    const p = lw.cataloguePool() catch oom();
+pub fn catalogText(span: lw.CatalogSpan) []const u8 {
+    const p = lw.catalogPool() catch oom();
     if (@as(u64, span.at) + span.len > p.len) return &.{};
     return p[span.at..][0..span.len];
 }
 
 pub fn enumName(type_name: []const u8, value: u64) ?[]const u8 {
-    for (catalogue(.@"enum")) |v| {
-        if (v.value == value and std.mem.eql(u8, catalogueText(v.type), type_name)) return catalogueText(v.name);
+    for (catalog(.@"enum")) |v| {
+        if (v.value == value and std.mem.eql(u8, catalogText(v.type), type_name)) return catalogText(v.name);
     }
     return null;
 }
@@ -305,7 +305,7 @@ fn holdRows(t: usize, f: rows.FieldType, refers: Table) void {
     if (f == .rows and @backingInt(refers) < Table.count and @backingInt(refers) != t) holds[t][@backingInt(refers)] = true;
 }
 
-pub fn indexCatalogue() void {
+pub fn indexCatalog() void {
     for (0..Table.count) |t| {
         const info = rows.lw_describe(@intCast(t)) orelse continue;
         for (info.fields[0..info.field_count]) |f| {
@@ -316,10 +316,10 @@ pub fn indexCatalogue() void {
     for (0..Table.count) |k| for (0..Table.count) |i| if (holds[i][k]) for (0..Table.count) |j| if (holds[k][j]) {
         holds[i][j] = true;
     };
-    for (catalogue(.class), 0..) |k, i| {
+    for (catalog(.class), 0..) |k, i| {
         if (@backingInt(k.heap.value) < heap_kinds) class_row[@backingInt(k.heap.value)][k.code] = @intCast(i);
     }
-    for (catalogue(.attribute), 0..) |a, i| {
+    for (catalog(.attribute), 0..) |a, i| {
         if (@backingInt(a.space) < id_spaces) attribute_row[@backingInt(a.space)][a.id] = @intCast(i);
     }
     named = .{
@@ -340,15 +340,15 @@ pub fn attributeRow(space: types.IdSpace, id: u16) u16 {
 }
 
 fn attributeNamed(name: []const u8) u32 {
-    for (catalogue(.attribute)) |a| {
-        if (a.space == .attribute and std.mem.eql(u8, catalogueText(a.name), name)) return a.id;
+    for (catalog(.attribute)) |a| {
+        if (a.space == .attribute and std.mem.eql(u8, catalogText(a.name), name)) return a.id;
     }
     return none;
 }
 
 fn opcodeNamed(name: []const u8) u32 {
-    for (catalogue(.attribute)) |a| {
-        if (a.space == .opcode and std.mem.eql(u8, catalogueText(a.name), name)) return a.id;
+    for (catalog(.attribute)) |a| {
+        if (a.space == .opcode and std.mem.eql(u8, catalogText(a.name), name)) return a.id;
     }
     return none;
 }
@@ -358,15 +358,15 @@ pub fn isOpcode(r: types.Record, id: u32) bool {
 }
 
 fn classKeyed(heap: u16, key: []const u8) u32 {
-    for (catalogue(.class)) |k| {
-        if (@backingInt(k.heap.value) == heap and std.mem.eql(u8, catalogueText(k.key), key)) return k.code;
+    for (catalog(.class)) |k| {
+        if (@backingInt(k.heap.value) == heap and std.mem.eql(u8, catalogText(k.key), key)) return k.code;
     }
     return none;
 }
 
 pub fn classOf(o: types.Object) ?types.Class {
     const r = class_row[@backingInt(o.heap)][o.class_code];
-    return if (r == no_row) null else catalogue(.class)[r];
+    return if (r == no_row) null else catalog(.class)[r];
 }
 
 pub fn idSpace(r: types.Record) types.IdSpace {

@@ -306,7 +306,7 @@ fn subViCallsLinkTheirKind(ctx: *Ctx) void {
         const link = links[d.what];
         const label = std.mem.trim(u8, ctx.bytes(obj.label), &std.ascii.whitespace);
         if (!calleeKind(obj.class_code, link.kind)) ctx.fail(.node, i, "class {x} calls a link of kind {x}", .{ obj.class_code, link.kind });
-        if ((obj.class_code == class_variable or obj.class_code == class_strict_static_vi_reference) and std.ascii.eqlIgnoreCase(label, own)) ctx.fail(.node, i, "a variable or static reference labelled with its own file names link {d}", .{d.what});
+        if ((obj.class_code == class_variable or obj.class_code == class_strict_static_vi_reference) and std.ascii.eqlIgnoreCase(label, own)) ctx.fail(.node, i, "a variable or static reference labeled with its own file names link {d}", .{d.what});
     }
 }
 

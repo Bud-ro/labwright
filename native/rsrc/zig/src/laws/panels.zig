@@ -111,7 +111,7 @@ fn pre86LabelsNameTypes(ctx: *Ctx) void {
         const name = ctx.bytes(k.type.at(types).label);
         var x: [64]u8 = undefined;
         var y: [64]u8 = undefined;
-        if (text.len != 0 and !std.mem.eql(u8, text, name)) ctx.fail(.control, i, "labelled \"{s}\", its type \"{s}\"", .{ law.quote(&x, text), law.quote(&y, name) });
+        if (text.len != 0 and !std.mem.eql(u8, text, name)) ctx.fail(.control, i, "labeled \"{s}\", its type \"{s}\"", .{ law.quote(&x, text), law.quote(&y, name) });
     }
 }
 
@@ -137,7 +137,7 @@ fn paneSlotLabelsAgree(ctx: *Ctx) void {
         const b = ctx.bytes(k.type.at(types).label);
         var x: [64]u8 = undefined;
         var y: [64]u8 = undefined;
-        if (!std.mem.eql(u8, a, b)) ctx.fail(.type_member, law.none, "slot {d} labelled \"{s}\", its control's type \"{s}\"", .{ i, law.quote(&x, a), law.quote(&y, b) });
+        if (!std.mem.eql(u8, a, b)) ctx.fail(.type_member, law.none, "slot {d} labeled \"{s}\", its control's type \"{s}\"", .{ i, law.quote(&x, a), law.quote(&y, b) });
     }
 }
 

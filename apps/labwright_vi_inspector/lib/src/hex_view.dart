@@ -161,13 +161,13 @@ class _BlockHexViewState extends State<BlockHexView> {
       final object = _objectOfRecord[row];
       final name = shape == LwRecordShape.object && object != null
           ? classNameOf(
-              LwCatalogue.classes.find(
+              LwCatalog.classes.find(
                 code: doc.objects.classCode(object),
                 heap: doc.objects.heap(object),
               ),
             )
           : switch (LwAttribute.of(_spaceOf(shape, form), id)) {
-              final a? => LwCatalogue.attributes.name(a.row),
+              final a? => LwCatalog.attributes.name(a.row),
               null => null,
             };
       final value = switch (shape) {

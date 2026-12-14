@@ -135,7 +135,7 @@ const Set<LwTypeCode> kStructuralTypeCodes = {
   LwTypeCode.enumU32,
   LwTypeCode.array,
   LwTypeCode.cluster,
-  LwTypeCode.typeDef,
+  LwTypeCode.typedef,
 };
 
 bool lvTypeCodeIsAccountedFor(int rawCode) {
@@ -345,7 +345,7 @@ LvTypeMapping mapLvType(LvType type, [int depth = 0, LvDeclarations? declaration
       return _mapArray(type, depth, declarations);
     case LwTypeCode.cluster:
       return _mapCluster(type, type.label, depth, declarations);
-    case LwTypeCode.typeDef:
+    case LwTypeCode.typedef:
       return _mapTypeDef(type, depth, declarations);
     default:
       return LvTypeMapping.unmapped(

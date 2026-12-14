@@ -79,7 +79,7 @@ final class _Table {
   String get className => 'Lw${_pascal(base)}Rows';
   String get builderName => 'Lw${_pascal(base)}Builder';
   String get plural => _camel(_plural(base));
-  bool get catalogue => layer == 'catalogue';
+  bool get catalog => layer == 'catalog';
   bool get stored => layer == 'stored';
 }
 
@@ -149,7 +149,7 @@ List<String> _valueNames(String type, List<String> all) {
 
 String _string(Pointer<Char> p) => p == nullptr ? '' : p.cast<Utf8>().toDartString();
 
-final Uint8List _cataloguePool = () {
+final Uint8List _catalogPool = () {
   final len = malloc<Size>();
   final pool = lwPool(nullptr, len);
   final bytes = pool == nullptr ? Uint8List(0) : Uint8List.fromList(pool.asTypedList(len.value));
@@ -159,7 +159,7 @@ final Uint8List _cataloguePool = () {
 
 String _spanText(Pointer<Uint8> at) {
   final words = at.cast<Uint32>();
-  return utf8.decode(Uint8List.sublistView(_cataloguePool, words[0], words[0] + words[1]));
+  return utf8.decode(Uint8List.sublistView(_catalogPool, words[0], words[0] + words[1]));
 }
 
 String _docLine(String text, String indent) => text.isEmpty ? '' : '$indent/// ${_sentence(text)}\n';
@@ -252,7 +252,7 @@ String _sentence(String text) {
     ..clear()
     ..addAll({
       for (final t in resolved)
-        if (t.catalogue && t.fields.any((f) => f.isKey && f.values == null)) t.base: _identifierEnums(t, byName),
+        if (t.catalog && t.fields.any((f) => f.isKey && f.values == null)) t.base: _identifierEnums(t, byName),
     });
   _enumNames
     ..clear()
@@ -291,7 +291,7 @@ String generateTables() {
   }
   _writeTableEnum(out, tables, byType);
   _writeDocumentMixin(out, tables);
-  _writeCatalogue(out, tables);
+  _writeCatalog(out, tables);
   for (final e in _idEnums.values.expand((e) => e)) {
     _writeIdentifierEnum(out, e, byType);
   }
@@ -394,7 +394,7 @@ void _writeDocumentMixin(StringBuffer out, List<_Table> tables) {
   out
     ..writeln('mixin _LwDocumentTables {')
     ..writeln('  T _view<T extends LwRows>(LwTable table, int rowSize, T Function(RsrcDocument, _Rows) make);');
-  for (final t in tables.where((t) => !t.catalogue)) {
+  for (final t in tables.where((t) => !t.catalog)) {
     out
       ..write(_docLine(t.doc, '  '))
       ..writeln(
@@ -404,21 +404,21 @@ void _writeDocumentMixin(StringBuffer out, List<_Table> tables) {
   out
     ..writeln('  /// The rows of [table], which is a stored or derived table.')
     ..writeln('  LwRows rowsOf(LwTable table) => switch (table) {');
-  for (final t in tables.where((t) => !t.catalogue)) {
+  for (final t in tables.where((t) => !t.catalog)) {
     out.writeln('    LwTable.${t.plural} => ${t.plural},');
   }
   out
-    ..writeln("    _ => throw ArgumentError.value(table, 'table', 'a catalogue table; see LwCatalogue.rowsOf'),")
+    ..writeln("    _ => throw ArgumentError.value(table, 'table', 'a catalog table; see LwCatalog.rowsOf'),")
     ..writeln('  };')
     ..writeln('}')
     ..writeln();
 }
 
-void _writeCatalogue(StringBuffer out, List<_Table> tables) {
+void _writeCatalog(StringBuffer out, List<_Table> tables) {
   out
-    ..writeln('/// The catalogue tables: what the library knows without a file.')
-    ..writeln('abstract final class LwCatalogue {');
-  for (final t in tables.where((t) => t.catalogue)) {
+    ..writeln('/// The catalog tables: what the library knows without a file.')
+    ..writeln('abstract final class LwCatalog {');
+  for (final t in tables.where((t) => t.catalog)) {
     out
       ..write(_docLine(t.doc, '  '))
       ..writeln(
@@ -427,13 +427,13 @@ void _writeCatalogue(StringBuffer out, List<_Table> tables) {
       );
   }
   out
-    ..writeln('  /// The rows of [table], which is a catalogue table.')
+    ..writeln('  /// The rows of [table], which is a catalog table.')
     ..writeln('  static LwRows rowsOf(LwTable table) => switch (table) {');
-  for (final t in tables.where((t) => t.catalogue)) {
+  for (final t in tables.where((t) => t.catalog)) {
     out.writeln('    LwTable.${t.plural} => ${t.plural},');
   }
   out
-    ..writeln("    _ => throw ArgumentError.value(table, 'table', 'not a catalogue table'),")
+    ..writeln("    _ => throw ArgumentError.value(table, 'table', 'not a catalog table'),")
     ..writeln('  };')
     ..writeln('}')
     ..writeln();
@@ -544,10 +544,10 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
           ..writeln(
             '  void set${f.upper}Count(int i, int value) => ${layout.write(f, 'value', _scalarSize('u32'))};',
           );
-      case 'text' when t.catalogue:
+      case 'text' when t.catalog:
         claim(f.dart);
         methods.writeln(
-          '  String ${f.dart}(int i) => _catalogueText(${layout.read(f)}, '
+          '  String ${f.dart}(int i) => _catalogText(${layout.read(f)}, '
           '${layout.read(f, _scalarSize('u32'))});',
         );
       case 'span' || 'undecoded' || 'classed' || 'text':
@@ -767,7 +767,7 @@ void _writeIdentifierEnum(StringBuffer out, _IdEnum e, Map<String, _Enum> byType
   int combined(_Member m) => spaced ? spaceValue(m.space!) << shift | m.key : m.key;
   out
     ..writeln(
-      '/// The keys of [LwCatalogue.${t.plural}]${e.heap == null ? '' : ' of the ${e.heap} heap'}, '
+      '/// The keys of [LwCatalog.${t.plural}]${e.heap == null ? '' : ' of the ${e.heap} heap'}, '
       'each the row of that table it names.',
     )
     ..writeln('enum ${e.dart} {');

@@ -21,7 +21,7 @@ fn heapsFramedToEnd(ctx: *Ctx) void {
     }
 }
 
-fn uncatalogued(r: law.types.Record) ?law.types.IdSpace {
+fn uncataloged(r: law.types.Record) ?law.types.IdSpace {
     if (r.shape == .object) return null;
     const space = law.idSpace(r);
     if (law.attributeRow(space, r.id) != law.no_row) return null;
@@ -29,14 +29,14 @@ fn uncatalogued(r: law.types.Record) ?law.types.IdSpace {
     return space;
 }
 
-fn uncataloguedRecordIds(ctx: *Ctx) void {
+fn uncatalogedRecordIds(ctx: *Ctx) void {
     _ = ctx.rows(.attribute);
     for (ctx.heapRecords()) |r| {
-        if (uncatalogued(r)) |space| ctx.count(law.tallyKey(space) << space_shift | r.id, 1);
+        if (uncataloged(r)) |space| ctx.count(law.tallyKey(space) << space_shift | r.id, 1);
     }
 }
 
-fn uncataloguedRecordIdsFinish(ctx: *Ctx) void {
+fn uncatalogedRecordIdsFinish(ctx: *Ctx) void {
     var spaces: [law.id_spaces]u64 = @splat(0);
     var keys = ctx.state.tallies.keyIterator();
     while (keys.next()) |k| spaces[@intCast(k.* >> space_shift)] += 1;
@@ -90,7 +90,7 @@ fn constValuesOnConstants(ctx: *Ctx) void {
     }
 }
 
-fn colourRecordsRgb(ctx: *Ctx) void {
+fn colorRecordsRgb(ctx: *Ctx) void {
     const attributes = ctx.rows(.attribute);
     for (ctx.heapRecords()) |r| {
         if (r.shape != .number) continue;
@@ -453,7 +453,7 @@ pub const laws = [_]law.Law{
     .{ .name = "older_forms_faulted", .statement = "a section has one fault of reason older_form_not_derived when its tag is BDHc, FPHc, BDHP or FPHP and none otherwise, and a document that holds a heap section (tag BDH* or FPH*) and derives no object has such a fault", .needs = &.{ .section, .fault, .object }, .check = olderFormsFaulted },
     .{ .name = "c_heap_values_counted", .statement = "a c heap holds one value per object or reference whose tag 0xfd stands alone and four per number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164", .needs = &.{ .c_heap, .record }, .check = cHeapValuesCounted },
     .{ .name = "heaps_framed_to_end", .statement = "every heap is framed into records to its last byte", .needs = &.{.heap}, .check = heapsFramedToEnd },
-    .{ .name = "uncatalogued_record_ids", .statement = "the number of distinct ids the catalogue lacks, by id space, equals the pinned table", .needs = &.{ .record, .heap, .attribute }, .check = uncataloguedRecordIds, .finish = uncataloguedRecordIdsFinish, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
+    .{ .name = "uncataloged_record_ids", .statement = "the number of distinct ids the catalog lacks, by id space, equals the pinned table", .needs = &.{ .record, .heap, .attribute }, .check = uncatalogedRecordIds, .finish = uncatalogedRecordIdsFinish, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
         .{ .key = "ids_attribute", .count = 176 },
         .{ .key = "ids_opcode", .count = 13 },
         .{ .key = "ids_reference", .count = 37 },
@@ -463,7 +463,7 @@ pub const laws = [_]law.Law{
     .{ .name = "signal_kind_bits_clear", .statement = "the lastSignalKind of every wire has bits 12 and 13 clear", .needs = &.{ .object, .record, .attribute }, .check = signalKindBitsClear },
     .{ .name = "const_values_on_constants", .statement = "a diagram object holds a constValue record only if it is a constant, and at most one", .needs = &.{ .object, .record, .attribute, .class }, .check = constValuesOnConstants },
     .{ .name = "heap_type_indices_in_run", .statement = "the heap type indices objects hold run from 1 to at most the count the compact DTHP gives", .needs = &.{ .object, .record, .attribute, .heap_types }, .check = heapTypeIndicesInRun },
-    .{ .name = "colour_records_rgb", .statement = "the colour records that are not 24-bit RGB values, by attribute id and high byte, equal the pinned table", .needs = &.{ .record, .heap, .attribute }, .check = colourRecordsRgb, .key = .hex, .pins = &.{
+    .{ .name = "color_records_rgb", .statement = "the color records that are not 24-bit RGB values, by attribute id and high byte, equal the pinned table", .needs = &.{ .record, .heap, .attribute }, .check = colorRecordsRgb, .key = .hex, .pins = &.{
         .{ .key = "0x2001", .count = 4969 },
         .{ .key = "0x202a", .count = 5 },
         .{ .key = "0x2045", .count = 2 },

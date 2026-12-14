@@ -15,7 +15,7 @@ pub const Kind = enum(u32) { help, tip, format, plot_name, symbol, method, item_
 
 pub const LabelFlags = struct {
     pub const hidden = 1;
-    pub const centred = 2;
+    pub const centered = 2;
     pub const inset = 4;
     pub const no_backing = 8;
     pub const bold = 16;
@@ -39,7 +39,7 @@ const attr = struct {
 const property_item = 0x110;
 
 const mode = struct {
-    const centred = 0x20;
+    const centered = 0x20;
     const inset = 0x800000;
 };
 
@@ -364,7 +364,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
             if (o.flags & graph.flag.label_hidden != 0) flags |= LabelFlags.hidden;
             if (o.flags & graph.flag.label_no_backing != 0) flags |= LabelFlags.no_backing;
             const m = mode_of[r] orelse 0;
-            if (m & mode.centred != 0) flags |= LabelFlags.centred;
+            if (m & mode.centered != 0) flags |= LabelFlags.centered;
             if (m & mode.inset != 0) flags |= LabelFlags.inset;
         }
         const own = runs_of[r];

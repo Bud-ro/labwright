@@ -562,12 +562,12 @@ test "a control has its display, range and indicator bit, and the diagram node t
     try testing.expectEqual(0, ns[0].what);
 }
 
-test "the primitive catalogues are read with no document" {
+test "the primitive catalogs are read with no document" {
     var n: u32 = 0;
     const ps: [*]const rows.Primitive = @ptrCast(@alignCast(abi.lw_rows(null, Table.primitive.id(), &n).?));
     var found = false;
     for (ps[0..n]) |p| {
-        if (p.id == add_id) found = std.mem.eql(u8, abi.catalogueText(p.name), "Add");
+        if (p.id == add_id) found = std.mem.eql(u8, abi.catalogText(p.name), "Add");
     }
     try testing.expect(found);
     try testing.expectEqual(add_id, ps[abi.lw_find(null, Table.primitive.id(), add_id)].id);
@@ -1147,7 +1147,7 @@ const listed_group = 0x58;
 const panel_root = 0x7e;
 const panel_control = 0x12;
 const label_hidden = 0x08;
-const mode_centred = 0x20;
+const mode_centered = 0x20;
 const mode_inset = 0x800000;
 const run_start = 3;
 
@@ -1165,7 +1165,7 @@ test "a panel label carries its mode, flags and font runs; a tip strip's first s
     try fp.open(class.text_label, 102);
     try fp.rect(null, -16, 0, 0, 40);
     try fp.number(obj_flags, 1, label_hidden);
-    try fp.number(label_mode, 4, mode_centred | mode_inset);
+    try fp.number(label_mode, 4, mode_centered | mode_inset);
     try fp.group(font_run_list);
     try fp.group(font_run_entry);
     try fp.number(font_run_start, 1, run_start);
@@ -1204,7 +1204,7 @@ test "a panel label carries its mode, flags and font runs; a tip strip's first s
     try testing.expectEqual(1, labels.len);
     try testing.expectEqual(label, labels[0].object);
     try testing.expectEqual(control, labels[0].owner);
-    try testing.expectEqual(@as(u32, texts_file.LabelFlags.hidden | texts_file.LabelFlags.centred | texts_file.LabelFlags.inset), labels[0].flags);
+    try testing.expectEqual(@as(u32, texts_file.LabelFlags.hidden | texts_file.LabelFlags.centered | texts_file.LabelFlags.inset), labels[0].flags);
     try testing.expectEqual(none, labels[0].font);
     const runs = rowsOf(rows.TextRun, d, .text_run);
     try testing.expectEqual(1, labels[0].runs_count);
@@ -1253,9 +1253,9 @@ test "a diagram is painted with its wires before its nodes, and every class has 
     for (classes, 0..) |a, i| {
         try testing.expect(a.key.len != 0);
         for (classes[i + 1 ..]) |b| {
-            if (a.heap == b.heap) try testing.expect(!std.mem.eql(u8, abi.catalogueText(a.key), abi.catalogueText(b.key)));
+            if (a.heap == b.heap) try testing.expect(!std.mem.eql(u8, abi.catalogText(a.key), abi.catalogText(b.key)));
         }
-        if (a.heap == 0 and a.code == class.case_structure) try testing.expectEqualStrings("case_structure", abi.catalogueText(a.key));
+        if (a.heap == 0 and a.code == class.case_structure) try testing.expectEqualStrings("case_structure", abi.catalogText(a.key));
     }
 }
 
@@ -1318,7 +1318,7 @@ test "a wire end says how its drawn end was placed and which way the wire arrive
     const d = try image(h.b.items, null);
     defer d.release();
     const es = rowsOf(rows.WireEnd, d, .wire_end);
-    try testing.expectEqual(@backingInt(wires.Placement.centre), es[0].placed);
+    try testing.expectEqual(@backingInt(wires.Placement.center), es[0].placed);
     try testing.expectEqual([2]i32{ -1, 0 }, es[0].heading);
     try testing.expectEqual(@backingInt(wires.Placement.route), es[1].placed);
     try testing.expectEqual([2]i32{ 1, 0 }, es[1].heading);
@@ -1369,7 +1369,7 @@ test "a net no type row speaks for carries the kind of data of the terminal that
 
 const string_to_byte_array = 1608;
 
-test "the output of a built-in function the catalogue knows carries what the catalogue says when nothing in the file does" {
+test "the output of a built-in function the catalog knows carries what the catalog says when nothing in the file does" {
     var h: H = .{};
     defer h.deinit();
     try h.open(class.root, 1);
@@ -1395,7 +1395,7 @@ test "the output of a built-in function the catalogue knows carries what the cat
     for (os) |o| {
         if (o.oid != 13) continue;
         try testing.expectEqual(@backingInt(type_codes.u8), o.carries);
-        try testing.expectEqual(@backingInt(@import("derived.zig").CarriesBasis.catalogue), o.carries_basis);
+        try testing.expectEqual(@backingInt(@import("derived.zig").CarriesBasis.catalog), o.carries_basis);
     }
     const ws = rowsOf(rows.Wire, d, .wire);
     try testing.expectEqual(none, ws[0].net_type);

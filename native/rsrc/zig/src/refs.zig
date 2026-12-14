@@ -72,4 +72,4 @@ pub fn Wide(comptime T: type, comptime E: type) type {
 
 pub const TextSpan = extern struct { at: u32, len: u32 };
 pub const BytesSpan = extern struct { at: u32, len: u32 };
-pub const CatalogueSpan = extern struct { at: u32, len: u32 };
+pub const CatalogSpan = extern struct { at: u32, len: u32 };

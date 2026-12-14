@@ -1,8 +1,8 @@
 const std = @import("std");
 const rows = @import("rows.zig");
 const rules = @import("rules.zig");
-const catalogue = @import("catalogue.zig");
-const heap_catalogue = @import("heap_catalogue.zig");
+const catalog = @import("catalogue.zig");
+const heap_catalog = @import("heap_catalogue.zig");
 const primitives = @import("primitives.zig");
 const enums = @import("enums.zig");
 const Span = rows.Span;
@@ -19,12 +19,12 @@ pub fn Entry(comptime Row: type) type {
 
 const sources = .{
     &rules.entries,
-    &catalogue.tag_entries,
-    &catalogue.type_code_entries,
-    &catalogue.refnum_kind_entries,
-    &catalogue.measure_flavour_entries,
-    &heap_catalogue.class_entries,
-    &heap_catalogue.attribute_entries,
+    &catalog.tag_entries,
+    &catalog.type_code_entries,
+    &catalog.refnum_kind_entries,
+    &catalog.measure_flavor_entries,
+    &heap_catalog.class_entries,
+    &heap_catalog.attribute_entries,
     &primitives.entries,
 };
 
@@ -89,7 +89,7 @@ pub const rule_infos = place(0);
 pub const tags = place(1);
 pub const type_codes = place(2);
 pub const refnum_kinds = place(3);
-pub const measure_flavours = place(4);
+pub const measure_flavors = place(4);
 pub const classes = place(5);
 pub const attributes = place(6);
 pub const primitive_rows = place(7);

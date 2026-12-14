@@ -99,7 +99,7 @@ pub const Types = struct {
 
     fn isTypedef(t: *const Types, row: u32) bool {
         const x = t.types[row];
-        return x.code == @backingInt(Code.type_def) and x.shape == @backingInt(Shape.typedef);
+        return x.code == @backingInt(Code.typedef) and x.shape == @backingInt(Shape.typedef);
     }
 
     fn levelOf(t: *const Types, row: u32, array: bool) u32 {

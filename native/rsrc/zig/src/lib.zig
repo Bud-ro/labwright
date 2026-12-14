@@ -18,7 +18,7 @@ const lazy = @import("lazy.zig");
 /// of flags a `packed struct` with a field per named bit, and a span says which pool it points into.
 /// A field whose meaning depends on another (`lw_field.selector`) is a plain integer, read as the
 /// case of its selector that `lw_describe` lists says. `Row(t).Key` holds the parts of a table's
-/// key, and a field that names a catalogue row with its selector gives that row's key, as
+/// key, and a field that names a catalog row with its selector gives that row's key, as
 /// `object.classKey()`.
 pub const types = @import("lw_types");
 pub const Table = types.Table;
@@ -42,8 +42,8 @@ pub fn Run(comptime t: Table) type {
 pub const TextSpan = refs.TextSpan;
 /// Bytes of a document's pool, read with `Doc.bytes`.
 pub const BytesSpan = refs.BytesSpan;
-/// Bytes of the catalogue pool, read with `catalogueText`.
-pub const CatalogueSpan = refs.CatalogueSpan;
+/// Bytes of the catalog pool, read with `catalogText`.
+pub const CatalogSpan = refs.CatalogSpan;
 pub const Status = row_types.Status;
 pub const Layer = types.Layer;
 pub const FieldType = types.FieldType;
@@ -141,9 +141,9 @@ pub const Doc = opaque {
 
     /// The rows of a stored table, which cannot fail, or of a derived table, computed on first
     /// request; `error.OutOfMemory`, or `error.TooLarge` when a derived table or the pool would pass
-    /// 4 GiB. A catalogue table is read with `catalogue`.
+    /// 4 GiB. A catalog table is read with `catalog`.
     pub fn rows(d: *const Doc, comptime t: Table) RowsOf(t) {
-        if (comptime layerOf(t) == .catalogue) @compileError(@tagName(t) ++ " is a catalogue table: read it with catalogue(." ++ @tagName(t) ++ ")");
+        if (comptime layerOf(t) == .catalog) @compileError(@tagName(t) ++ " is a catalog table: read it with catalog(." ++ @tagName(t) ++ ")");
         if (comptime t.isStored()) return cast(t, lazy.held(d.of(), t));
         return cast(t, try lazy.table(d.of(), t));
     }
@@ -161,7 +161,7 @@ pub const Doc = opaque {
 
     /// The bytes of a `TextSpan` or a `BytesSpan` of this document's rows, as the pool holds them.
     pub fn bytes(d: *const Doc, span: anytype) []const u8 {
-        comptime if (@TypeOf(span) != TextSpan and @TypeOf(span) != BytesSpan) @compileError("Doc.bytes reads a TextSpan or a BytesSpan; a CatalogueSpan is read with catalogueText");
+        comptime if (@TypeOf(span) != TextSpan and @TypeOf(span) != BytesSpan) @compileError("Doc.bytes reads a TextSpan or a BytesSpan; a CatalogSpan is read with catalogText");
         return d.pool()[span.at..][0..span.len];
     }
 
@@ -258,17 +258,17 @@ fn bytesOf(t: Table, r: lazy.Raw) []align(row_align) const u8 {
     return many[0 .. @as(usize, r.count) * row_types.rowSize(t)];
 }
 
-pub fn catalogue(comptime t: Table) error{OutOfMemory}!Rows(t) {
-    comptime if (layerOf(t) != .catalogue) @compileError(@tagName(t) ++ " is not a catalogue table");
-    return cast(t, try lazy.catalogueRows(t));
+pub fn catalog(comptime t: Table) error{OutOfMemory}!Rows(t) {
+    comptime if (layerOf(t) != .catalog) @compileError(@tagName(t) ++ " is not a catalog table");
+    return cast(t, try lazy.catalogRows(t));
 }
 
-pub fn catalogueRowBytes(t: Table) error{OutOfMemory}![]align(row_align) const u8 {
-    return bytesOf(t, try lazy.catalogueRows(t));
+pub fn catalogRowBytes(t: Table) error{OutOfMemory}![]align(row_align) const u8 {
+    return bytesOf(t, try lazy.catalogRows(t));
 }
 
-pub fn cataloguePool() error{OutOfMemory}![]const u8 {
-    return enums_file.catalogueBytes();
+pub fn catalogPool() error{OutOfMemory}![]const u8 {
+    return enums_file.catalogBytes();
 }
 
 /// A four-character code as the tables hold it, the first character in the high byte.
@@ -283,14 +283,14 @@ pub fn fourccText(v: u32) [4]u8 {
     return out;
 }
 
-pub fn catalogueText(span: CatalogueSpan) error{OutOfMemory}![]const u8 {
-    return (try cataloguePool())[span.at..][0..span.len];
+pub fn catalogText(span: CatalogSpan) error{OutOfMemory}![]const u8 {
+    return (try catalogPool())[span.at..][0..span.len];
 }
 
-/// The row of catalogue table `t` whose key is `key`, or null.
-pub fn catalogueFind(comptime t: Table, key: Row(t).Key) error{OutOfMemory}!?Row(t) {
-    const r = try lazy.catalogueFind(t, key.packed64()) orelse return null;
-    return (try catalogue(t))[r];
+/// The row of catalog table `t` whose key is `key`, or null.
+pub fn catalogFind(comptime t: Table, key: Row(t).Key) error{OutOfMemory}!?Row(t) {
+    const r = try lazy.catalogFind(t, key.packed64()) orelse return null;
+    return (try catalog(t))[r];
 }
 
 pub fn describe(t: Table) *const TableInfo {
@@ -298,5 +298,5 @@ pub fn describe(t: Table) *const TableInfo {
 }
 
 pub fn layerOf(t: Table) Layer {
-    return if (t.isStored()) .stored else if (lazy.isCatalogue(t)) .catalogue else .derived;
+    return if (t.isStored()) .stored else if (lazy.isCatalog(t)) .catalog else .derived;
 }

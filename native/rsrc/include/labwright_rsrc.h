@@ -49,7 +49,7 @@ extern "C" {
  *   DERIVED    what the stored tables mean: the object tree, positions on the diagram, wires and
  *              their ends, resolved types. Computed by the library when first asked for; never
  *              read by lw_emit.
- *   CATALOGUE  what the library knows without a file: class names, attribute names, primitives.
+ *   CATALOG  what the library knows without a file: class names, attribute names, primitives.
  *              Read with a null document.
  *
  * A document never changes. An edit makes a new document from an old one by replacing whole
@@ -105,7 +105,7 @@ typedef struct lw_span {
 LW_API lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc **doc);
 
 /* The rows of one table and how many there are (`count` may be null). The pointer stays valid
- * while the caller holds the document. Cast it to the table's row type. A catalogue table is the same for every
+ * while the caller holds the document. Cast it to the table's row type. A catalog table is the same for every
  * document and is given whatever `doc` is, null included.
  * A derived table is computed by the first call that asks for it. A table with no rows is a null
  * pointer and a count of 0. When the memory a derived table needs cannot be had, lw_rows, and
@@ -114,7 +114,7 @@ LW_API lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc **doc);
 LW_API const void *lw_rows(const lw_doc *doc, lw_table table, uint32_t *count);
 
 /* The byte pool that every lw_span of this document points into, and its length (`len` may be
- * null). With a null document, the pool the spans of catalogue rows point into, which, like the catalogue rows, is valid for the life of
+ * null). With a null document, the pool the spans of catalog rows point into, which, like the catalog rows, is valid for the life of
  * the process. Asking for a derived table may lengthen a document's
  * pool: the bytes already there keep their offsets and every pointer handed out stays valid until
  * the document is released, but a span of a derived row may lie past the length an earlier call
@@ -123,7 +123,7 @@ LW_API const uint8_t *lw_pool(const lw_doc *doc, size_t *len);
 
 /* The row of `table` whose key equals `key`, or LW_NONE. The fields that make the key are part of
  * the table's description (lw_field.is_key): an object's id, a section's tag and id, a class's
- * heap and code. A catalogue table is searched whatever `doc` is, null included. A table that is not one of this
+ * heap and code. A catalog table is searched whatever `doc` is, null included. A table that is not one of this
  * library's, one without a key, or a document table with a null document finds nothing, as
  * lw_rows of such a table is empty: lw_describe tells them apart before the call. */
 LW_API uint32_t lw_find(const lw_doc *doc, lw_table table, uint64_t key);
@@ -217,12 +217,12 @@ LW_API void lw_edit_abort(lw_edit *edit);
 
 /* ---- Describing ------------------------------------------------------------------------ */
 
-typedef enum lw_layer : uint8_t { LW_STORED, LW_DERIVED, LW_CATALOGUE } lw_layer;
+typedef enum lw_layer : uint8_t { LW_STORED, LW_DERIVED, LW_CATALOG } lw_layer;
 
 typedef enum lw_field_type : uint8_t {
   LW_U8, LW_U16, LW_U32, LW_U64, LW_I16, LW_I32, LW_I64, LW_F32, LW_F64,
   LW_FOURCC, /* uint32_t holding four characters, the first in the high byte; with lw_field.refers, a key of
-                that catalogue table */
+                that catalog table */
   LW_TABLE,  /* uint16_t naming a table: the selector of the fields that hold a row of it */
   LW_TABLE_ID, /* uint16_t naming a table */
   LW_SPAN,   /* lw_span of bytes whose meaning the field's doc states */
@@ -233,7 +233,7 @@ typedef enum lw_field_type : uint8_t {
   LW_ROW,    /* uint32_t row of the table in lw_field.refers, or LW_NONE */
   LW_ROWS,   /* uint32_t first row and uint32_t count in the table in lw_field.refers: the two
                 members x_first and x_count of a row are one field named x */
-  LW_CODE,   /* an unsigned integer of lw_field.size bytes whose values are keys of the catalogue table in
+  LW_CODE,   /* an unsigned integer of lw_field.size bytes whose values are keys of the catalog table in
                 lw_field.refers, which need not hold them all */
   LW_CLASSED, /* lw_span of bytes the library stores and writes back and whose kind the field's doc states,
                 but which it does not interpret */
@@ -300,7 +300,7 @@ typedef struct lw_table_info {
                             places only whole rows: see lw_extent */
 } lw_table_info;
 
-/* Every table, with every field of its row. Together with the catalogue table LW_T_ENUM, which
+/* Every table, with every field of its row. Together with the catalog table LW_T_ENUM, which
  * lists every enumeration of this header but lw_table and the row types (the description gives
  * those as the tables and lw_field.refers) and, as the enumeration lw_sentinel, LW_NONE,
  * LW_NO_TABLE and LW_NO_FIELD, a binding for another language can be generated from the library
@@ -314,7 +314,7 @@ LW_API uint16_t lw_table_count(void);
 /* ======================================================================================== */
 
 /* Every row type is a struct without padding. Stored and derived rows are laid out the same on
- * every platform, catalogue rows included.
+ * every platform, catalog rows included.
  * Integers are in the machine's byte order whatever the file's.
  *
  * How the tables hang together:
@@ -417,13 +417,13 @@ typedef enum lw_table : uint16_t {
   LW_T_LABEL,         /* lw_label         how each label is set */
   LW_T_TEXT_RUN,      /* lw_text_run      the font runs of the labels */
 
-  /* CATALOGUE */
+  /* CATALOG */
   LW_T_TAG,           /* lw_tag           what the library knows of each section tag */
   LW_T_CLASS,         /* lw_class         ... of each object class */
   LW_T_ATTRIBUTE,     /* lw_attribute     ... of each record id, by record shape */
   LW_T_TYPE_CODE,     /* lw_type_code     ... of each type code */
   LW_T_REFNUM_KIND,   /* lw_named_code    ... of each kind of refnum type */
-  LW_T_MEASURE_FLAVOUR, /* lw_named_code  ... of each flavour of measurement type */
+  LW_T_MEASURE_FLAVOR, /* lw_named_code  ... of each flavor of measurement type */
   LW_T_PRIMITIVE,     /* lw_primitive     ... of each built-in function */
   LW_T_PRIMITIVE_TERMINAL, /* lw_primitive_terminal where wires meet each built-in function */
   LW_T_RULE,          /* lw_rule_info     the rules deviations and refusals name */
@@ -644,7 +644,7 @@ typedef enum lw_type_shape : uint8_t {
                              c: the bytes of each parameter's flag word, 4 or 2; 0 when the trailer is not read, and
                              rest holds it. extra: each parameter's flag word (lw_parameter_flags), then one word per
                              byte of the counted list that ends the trailer, whose role is not known */
-  LW_TYPE_MEASURE,        /* a: the flavour, key of LW_T_MEASURE_FLAVOUR */
+  LW_TYPE_MEASURE,        /* a: the flavor, key of LW_T_MEASURE_FLAVOR */
   LW_TYPE_REFNUM,         /* a: the kind, key of LW_T_REFNUM_KIND. b: 1 when a client list is present. words: type
                              index of each client. texts: the qualified name of the class, for a class instance; the
                              parts of the item's name, for a control; the type name, for a dot_net refnum; the name
@@ -1029,7 +1029,7 @@ typedef enum lw_vi_options : uint32_t {
   LW_VI_OPTION_SOURCE_ONLY = 0x400, /* the compiled code is saved in a separate file */
   LW_VI_OPTION_INLINE_IF_POSSIBLE = 0x800, /* inline into static callers when the diagram allows */
   LW_VI_OPTION_TRANSACTION_FAILING = 0x1000,
-  LW_VI_OPTION_SSE_OPTIMISATION_OFF = 0x2000, /* SSE optimisation disabled */
+  LW_VI_OPTION_SSE_OPTIMIZATION_OFF = 0x2000, /* SSE optimization disabled */
   LW_VI_OPTION_STUDENT_ONLY = 0x4000,
   LW_VI_OPTION_EVALUATION_ONLY = 0x8000,
   LW_VI_OPTION_ALLOW_POLYMORPHIC_TYPE_ADAPT = 0x10000, /* a polymorphic VI that adapts to the wired type */
@@ -1055,7 +1055,7 @@ typedef enum lw_vi_window : uint16_t {
   LW_VI_WINDOW_FLOATING = 0x2, /* floating, or hidden when LabVIEW is not the active application; bit 9 repeats it */
   LW_VI_WINDOW_CAN_CLOSE = 0x8, /* the user may close the window */
   LW_VI_WINDOW_CAN_RESIZE = 0x10, /* the user may resize the window */
-  LW_VI_WINDOW_CAN_MINIMIZE = 0x20, /* the user may minimise the window */
+  LW_VI_WINDOW_CAN_MINIMIZE = 0x20, /* the user may minimize the window */
   LW_VI_WINDOW_TRANSPARENT = 0x40, /* the window runs transparently */
   LW_VI_WINDOW_FLOATING9 = 0x200
 } lw_vi_window;
@@ -1074,7 +1074,7 @@ typedef enum lw_vi_panel : uint16_t {
   LW_VI_PANEL_TITLE_BAR = 0x4,
   LW_VI_PANEL_TOOLBAR = 0x8, /* show the toolbar while the VI runs */
   LW_VI_PANEL_MENU_BAR = 0x10, /* show the menu bar while the VI runs */
-  LW_VI_PANEL_AUTO_CENTER = 0x20, /* centre the window when the VI runs */
+  LW_VI_PANEL_AUTO_CENTER = 0x20, /* center the window when the VI runs */
   LW_VI_PANEL_SIZE_TO_SCREEN = 0x40, /* maximise the window when the VI runs */
   LW_VI_PANEL_NO_RUNTIME_POPUP = 0x80, /* no default run-time shortcut menus on front-panel objects */
   LW_VI_PANEL_MARK_RETURN_BUTTON = 0x100, /* highlight the Boolean control whose shortcut key is Enter */
@@ -1258,8 +1258,8 @@ typedef struct lw_type_ref {
 /* A 32 by 32 icon of palette indices, rows top to bottom. */
 typedef struct lw_icon {
   lw_section_row section;
-  uint32_t bits;          /* bits per pixel: 8, 4 or 1 */
-  lw_span pixels;         /* the pixels: 32 * 32 * bits / 8 bytes. At 8 bits each byte is an index into the classic
+  uint32_t depth;         /* bits per pixel: 8, 4 or 1 */
+  lw_span pixels;         /* the pixels: 32 * 32 * depth / 8 bytes. At 8 bits each byte is an index into the classic
                              Macintosh 256-color system palette; at 1 bit the pixels are packed most significant
                              bit first, 1 black and 0 white; at 4 bits each nibble is an index into a palette not
                              yet verified */
@@ -1307,7 +1307,7 @@ typedef struct lw_picture {
   uint32_t play_time;     /* MNG */
   uint32_t simplicity_profile; /* MNG */
   uint16_t bit_depth;     /* PNG */
-  uint16_t colour_type;   /* PNG */
+  uint16_t color_type;   /* PNG */
   uint16_t compression;   /* PNG */
   uint16_t filter;        /* PNG */
   uint16_t interlace;     /* PNG */
@@ -1587,7 +1587,7 @@ typedef struct lw_metafile {
   int32_t bounds_top;
   int32_t bounds_right;
   int32_t bounds_bottom;
-  int32_t frame_left;     /* the frame in hundredths of a millimetre */
+  int32_t frame_left;     /* the frame in hundredths of a millimeter */
   int32_t frame_top;
   int32_t frame_right;
   int32_t frame_bottom;
@@ -1612,7 +1612,7 @@ typedef struct lw_metafile {
 /* One record of a metafile after its header. A record of type 76 (EMR_BITBLT) or 81 (EMR_STRETCHDIBITS)
  * of the open specification [MS-EMF] is read, when its offsets place its bitmap right after its fixed
  * fields, as those fields (23 or 18 little-endian words, in the specification's order), the bitmap's
- * header and colour table (bitmap_info), and its pixels (bits). A record of type 70 (EMR_COMMENT) whose
+ * header and color table (bitmap_info), and its pixels (bits). A record of type 70 (EMR_COMMENT) whose
  * data is a public comment holding a Windows metafile (identifier GDIC, comment type 0x80000001) is read,
  * when its sizes agree, as seven little-endian words (the data size, the identifier, the comment type,
  * three words not interpreted and the metafile's size), the metafile (windows_metafile), and the bytes
@@ -1631,7 +1631,7 @@ typedef struct lw_metafile_record {
   lw_word_row words_first; /* the fixed fields of a bitmap record or a public comment record,
                              or all of a record read as words */
   uint32_t words_count;
-  lw_span bitmap_info;    /* classed, not interpreted: a bitmap record, the DIB header and colour table its words
+  lw_span bitmap_info;    /* classed, not interpreted: a bitmap record, the DIB header and color table its words
                              place; empty when none */
   lw_span bits;           /* classed, not interpreted: a bitmap record, the DIB pixels its words place; empty when
                              none */
@@ -1643,7 +1643,7 @@ typedef struct lw_metafile_record {
 typedef struct lw_text_record {
   lw_section_row section;
   uint32_t unknown8;      /* a word whose role is not known */
-  uint32_t background;    /* the background colour as 0x00RRGGBB */
+  uint32_t background;    /* the background color as 0x00RRGGBB */
   uint32_t zero36;        /* a word that is zero in the usual record */
   int16_t top;            /* a rectangle */
   int16_t left;
@@ -1752,7 +1752,7 @@ typedef enum lw_carries_basis : uint8_t {
   LW_CARRIES_UNKNOWN,     /* nothing says; `carries` is 0 */
   LW_CARRIES_TYPE,        /* from its type */
   LW_CARRIES_EVIDENCE,    /* it has no type; from the records it holds: a format string, a path, items, a symbol */
-  LW_CARRIES_CATALOGUE    /* nothing in the file says; from what the library knows of the built-in function that
+  LW_CARRIES_CATALOG    /* nothing in the file says; from what the library knows of the built-in function that
                              produces it */
 } lw_carries_basis;
 
@@ -1784,7 +1784,7 @@ typedef enum lw_object_flags : uint32_t {
                                              on a Bundle or Unbundle By Name node (class 0x63), set on Unbundle By
                                              Name, as the directions of its terminals show: one sink where set, one
                                              source and the rest sinks where clear, in 10,598 of 10,618 where set and 5,425 of 5,516 where clear */
-  LW_OBJECT_TUNNEL_CENTRE_DOT = 0x300000,
+  LW_OBJECT_TUNNEL_CENTER_DOT = 0x300000,
   LW_OBJECT_CONVERT_LEGACY = 0x400000,
   LW_OBJECT_GLYPH_HIDDEN = 0x800000,      /* a terminal drawn without its glyph */
   LW_OBJECT_TUNNEL_HOLLOW = 0x1000000,    /* on a tunnel: it is drawn hollow (LW_DRAW_HOLLOW) */
@@ -1853,7 +1853,7 @@ typedef struct lw_object {
                              characters, which the library writes to the pool past its stored bytes */
   lw_type_row type;       /* its own, else that of the object it stands for; LW_NONE when none */
   uint32_t colors[4];     /* background, foreground, content, chrome as 0x00RRGGBB; LW_NONE when absent or
-                             transparent. Foreground is the fgColor attribute (0x6f), not the colour of a
+                             transparent. Foreground is the fgColor attribute (0x6f), not the color of a
                              label's text, which is lw_text_run.color */
 } lw_object;
 
@@ -1925,7 +1925,7 @@ typedef enum lw_node_kind : uint32_t {
                              call, else of the first of its descendants that a link of a kind it calls lists:
                              of those, the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed
                              static VI reference and DyOM for a class method call, else of kind IUVI. A strictly
-                             typed static VI reference labelled with the file's own name, bare or qualified by its
+                             typed static VI reference labeled with the file's own name, bare or qualified by its
                              owning libraries, names no link */
   LW_NODE_STRUCTURE,      /* what: row of LW_T_STRUCTURE */
   LW_NODE_CONSTANT,       /* what: row of LW_T_CONSTANT */
@@ -1941,7 +1941,7 @@ typedef enum lw_node_kind : uint32_t {
   LW_NODE_VARIABLE        /* a local or global variable (class 0x32): one terminal that reads or writes the
                              value of a control. what: row of LW_T_LINK, of kind IUVI, of the global VI whose
                              control it is, chosen as for LW_NODE_SUB_VI; LW_NONE for one with no link, which is
-                             labelled with a VI's name, mostly the file's own. Which control it names is not yet
+                             labeled with a VI's name, mostly the file's own. Which control it names is not yet
                              decoded */
 } lw_node_kind;
 
@@ -2029,7 +2029,7 @@ typedef struct lw_terminal {
   uint32_t glyph;           /* the code of the picture drawn for it (its termBMPs attribute, else that of the
                                part that draws it, else that of its `border` object); LW_NONE when none */
   lw_span name;             /* text: the name of the cluster member or parameter it carries; empty when none */
-  int32_t attach[2];        /* x, y in diagram coordinates, when LW_TERMINAL_HAS_ATTACH: the centre of `rect` (a
+  int32_t attach[2];        /* x, y in diagram coordinates, when LW_TERMINAL_HAS_ATTACH: the center of `rect` (a
                                shift register's moved 4 toward the inside of its loop), else, for a terminal of a
                                built-in function with no rect, the point LW_T_PRIMITIVE_TERMINAL gives on its icon.
                                It need not be where a wire is drawn to: that is the drawn end of the wire's
@@ -2098,7 +2098,7 @@ typedef enum lw_end_placement : uint32_t {
   LW_END_ROUTE,             /* where the route in the file puts it */
   LW_END_FACE,              /* on a face of `anchor`, or of a part inside it, that the wire meets: put there,
                                not where the route in the file ends */
-  LW_END_CENTRE,            /* at the middle of `anchor`: the head of a wire that leaves an icon */
+  LW_END_CENTER,            /* at the middle of `anchor`: the head of a wire that leaves an icon */
   LW_END_CLOSING,           /* one step past the route's own end, in the direction that closes it onto `anchor` */
   LW_END_STUB_STRAIGHT,     /* the end of a straight stub */
   LW_END_STUB_BENT          /* the end of a stub with a bend */
@@ -2305,7 +2305,7 @@ typedef enum lw_draw_flags : uint32_t {
   LW_DRAW_DISABLED = 1,     /* inside a disabled frame */
   LW_DRAW_ERROR_CASE = 2,   /* a case frame chosen by an error */
   LW_DRAW_HOLLOW = 4,       /* a tunnel drawn hollow */
-  LW_DRAW_CENTRE_DOT = 8,   /* a tunnel drawn with a centre dot */
+  LW_DRAW_CENTER_DOT = 8,   /* a tunnel drawn with a center dot */
   LW_DRAW_WIRE_TERMINAL = 16, /* a border terminal drawn as the square a visible wire attaches to */
   LW_DRAW_GLYPH = 32,       /* a terminal drawn as a glyph on a structure's border */
   LW_DRAW_SHELL_WRAP = 64,  /* one of the rectangles an array shell wraps its elements in; `rect` is that rectangle.
@@ -2485,7 +2485,7 @@ typedef struct lw_object_text {
 
 typedef enum lw_label_flags : uint32_t {
   LW_LABEL_HIDDEN = 1,
-  LW_LABEL_CENTRED = 2,
+  LW_LABEL_CENTERED = 2,
   LW_LABEL_INSET = 4,
   LW_LABEL_NO_BACKING = 8,
   LW_LABEL_BOLD = 16
@@ -2539,19 +2539,19 @@ typedef struct lw_draw {
                                the flags say the row draws something else of the object, and for an object
                                under a constant whose shown label lies inside its bounds, the frame or parts
                                beside that label */
-  lw_wire_row wire;         /* for a wire-terminal square: the wire whose colour it takes; for a wire's signal:
+  lw_wire_row wire;         /* for a wire-terminal square: the wire whose color it takes; for a wire's signal:
                                that wire; else LW_NONE */
   uint32_t glyph;           /* for a glyph: the code of the picture drawn, as lw_terminal.glyph; else LW_NONE */
   lw_object_row target;     /* for an arrow: the object it points at; else LW_NONE */
   int32_t target_rect[4];   /* for an arrow: left, top, right, bottom of what it points at */
 } lw_draw;
 
-/* ---- CATALOGUE ------------------------------------------------------------------------- */
+/* ---- CATALOG ------------------------------------------------------------------------- */
 
 /* How sure the library is of a name it gives. */
 typedef enum lw_standing : uint16_t { LW_UNNAMED, LW_SHAPE_ONLY, LW_INFERRED, LW_CONFIRMED } lw_standing;
 
-/* In catalogue rows a span points into the catalogue pool: lw_pool with a null document, never a
+/* In catalog rows a span points into the catalog pool: lw_pool with a null document, never a
  * document's pool. */
 typedef struct lw_tag {
   uint32_t tag;           /* key; fourcc */
@@ -2649,7 +2649,7 @@ typedef struct lw_named_code {
 typedef enum lw_name_basis : uint32_t {
   LW_NAME_NONE,           /* the id has no name */
   LW_NAME_CORPUS_LABEL,   /* a label the corpus attaches to nodes with the id */
-  LW_NAME_ADJACENCY,      /* the position of the id among neighbouring ids whose names are known */
+  LW_NAME_ADJACENCY,      /* the position of the id among neighboring ids whose names are known */
   LW_NAME_REVIEW,         /* an icon review */
   LW_NAME_TERMINAL_NAMES  /* the names the files give the id's terminals, matched to the terminal list of one documented function */
 } lw_name_basis;

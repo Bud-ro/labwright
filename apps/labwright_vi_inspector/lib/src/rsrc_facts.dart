@@ -3,17 +3,17 @@ import 'dart:typed_data';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 String? tagDoc(int tag) => switch (LwTag.of(tag)) {
-  final t? => LwCatalogue.tags.doc(t.row),
+  final t? => LwCatalog.tags.doc(t.row),
   null => null,
 };
 
 String typeCodeName(int code) => switch (LwTypeCode.of(code)) {
-  final t? => LwCatalogue.typeCodes.name(t.row),
+  final t? => LwCatalog.typeCodes.name(t.row),
   null => '0x${code.toRadixString(16)}',
 };
 
 String? classNameOf(int? row) =>
-    row == null ? null : LwCatalogue.classes.name(row);
+    row == null ? null : LwCatalog.classes.name(row);
 
 extension RsrcFacts on RsrcDocument {
   String fileKind() => fourccText(files.kind(0));
@@ -239,7 +239,7 @@ String _numberText(int value) => value > _hexRadix
     : '$value';
 
 extension HeapFacts on RsrcDocument {
-  int? _classRow(int object) => LwCatalogue.classes.find(
+  int? _classRow(int object) => LwCatalog.classes.find(
     code: objects.classCode(object),
     heap: objects.heap(object),
   );
@@ -249,7 +249,7 @@ extension HeapFacts on RsrcDocument {
       'class 0x${objects.classCode(object).toRadixString(_hexRadix)}';
 
   LwStanding classStanding(int object) => switch (_classRow(object)) {
-    final k? => LwCatalogue.classes.standing(k),
+    final k? => LwCatalog.classes.standing(k),
     null => LwStanding.unnamed,
   };
 }

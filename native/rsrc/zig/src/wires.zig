@@ -159,7 +159,7 @@ fn dcoChildTier(x: *const attach.Index, r: *const route.Two, ends: *const Ends, 
     var sources: [2]Point = undefined;
     var ns: usize = 0;
     if (uses[0]) {
-        sources[0] = fallback[0].?.centre;
+        sources[0] = fallback[0].?.center;
         ns = 1;
     } else {
         for ([_]?Point{ ends.point[0], ends.alt[0] }) |p| if (p) |q| {
@@ -170,7 +170,7 @@ fn dcoChildTier(x: *const attach.Index, r: *const route.Two, ends: *const Ends, 
     var targets: [3]Point = undefined;
     var nt: usize = 0;
     if (uses[1]) {
-        targets[0] = fallback[1].?.centre;
+        targets[0] = fallback[1].?.center;
         nt = 1;
     } else {
         for ([_]?Point{ ends.strip[1], ends.point[1], ends.alt[1] }) |p| if (p) |q| {
@@ -190,7 +190,7 @@ fn dcoChildTier(x: *const attach.Index, r: *const route.Two, ends: *const Ends, 
         anchored = 1;
     } else return .none;
     const far = ends.anchor[1 - anchored] orelse return .none;
-    if (route.walkAnchored(r, fallback[anchored].?.centre, anchored, far, out)) return .walked;
+    if (route.walkAnchored(r, fallback[anchored].?.center, anchored, far, out)) return .walked;
     return .none;
 }
 
@@ -330,12 +330,12 @@ pub fn reverseSolved(r: *const route.Branch, ends: *const Ends, tree: *route.Tre
 
 fn dcoChildTree(x: *const attach.Index, r: *const route.Branch, ends: *const Ends, tree: *route.Tree) Fidelity {
     if (ends.n < min_branch_ends or ends.point[0] != null) return .none;
-    const origin = (x.dcoChild(ends.rows[0]) orelse return .none).centre;
+    const origin = (x.dcoChild(ends.rows[0]) orelse return .none).center;
     route.walkBranch(r, origin, tree);
     if (tree.runs != ends.n - 1) return .none;
     unclaimed(tree);
     for (1..ends.n) |i| {
-        const child: ?Point = if (x.dcoChild(ends.rows[i])) |d| d.centre else null;
+        const child: ?Point = if (x.dcoChild(ends.rows[i])) |d| d.center else null;
         if (!claim(tree, .{ .x = 0, .y = 0 }, i, &.{ ends.strip[i], ends.point[i], ends.alt[i], child })) return .none;
     }
     return .closed;
@@ -345,7 +345,7 @@ fn headWalkCloses(x: *const attach.Index, ends: *const Ends, tree: *route.Tree) 
     if (tree.runs != ends.n - 1) return false;
     unclaimed(tree);
     for (1..ends.n) |i| {
-        const child: ?Point = if (x.dcoChild(ends.rows[i])) |d| d.centre else null;
+        const child: ?Point = if (x.dcoChild(ends.rows[i])) |d| d.center else null;
         if (!claim(tree, .{ .x = 0, .y = 0 }, i, &.{ x.primitiveAttach(ends.rows[i]), child })) return false;
     }
     return true;
@@ -357,7 +357,7 @@ pub const EndHas = struct {
     pub const behind = 4;
 };
 
-pub const Placement = enum(u32) { none, route, face, centre, closing, stub_straight, stub_bent };
+pub const Placement = enum(u32) { none, route, face, center, closing, stub_straight, stub_bent };
 
 fn corners(r: Rect) [4]i32 {
     return .{ r.left, r.top, r.right, r.bottom };

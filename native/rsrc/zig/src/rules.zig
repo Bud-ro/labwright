@@ -113,7 +113,7 @@ fn info(comptime r: Rule, comptime name: []const u8, comptime doc: []const u8) p
     return .{ .row = .{ .rule = r.id(), .table = if (r.table()) |t| t.id() else no_table, .reserved = 0, .name = .empty, .doc = .empty }, .texts = .{ name, doc } };
 }
 
-pub const catalogue = pool.rule_infos;
+pub const catalog = pool.rule_infos;
 
 pub const entries = [_]pool.Entry(rows.RuleInfo){
     info(.header_copy, "header_copy", "the info area begins with a copy of the 32-byte file header; bytes: the copy the file holds"),
@@ -148,7 +148,7 @@ pub const entries = [_]pool.Entry(rows.RuleInfo){
 
 comptime {
     for (entries, 0..) |e, i| {
-        if (e.row.rule != i) @compileError("the rule catalogue is out of order");
+        if (e.row.rule != i) @compileError("the rule catalog is out of order");
     }
-    if (entries.len != Rule.count) @compileError("the rule catalogue misses a rule");
+    if (entries.len != Rule.count) @compileError("the rule catalog misses a rule");
 }

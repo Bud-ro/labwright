@@ -652,7 +652,7 @@ static void misread_edits(void) {
   free(body.p);
 }
 
-static void catalogue(void) {
+static void catalog(void) {
   uint32_t n = 0;
   const lw_rule_info *rules = lw_rows(NULL, LW_T_RULE, &n);
   size_t pool_len = 0;
@@ -793,7 +793,7 @@ static void declared_sections(void) {
   const lw_version *v = lw_rows(d, LW_T_VERSION, &n);
   EXPECT(n == 1 && v[0].version == 0x08608000u && v[0].version_text.len == 3);
   const lw_icon *ic = lw_rows(d, LW_T_ICON, &n);
-  EXPECT(n == 1 && ic[0].bits == 1 && ic[0].pixels.len == sizeof icon);
+  EXPECT(n == 1 && ic[0].depth == 1 && ic[0].pixels.len == sizeof icon);
   size_t len = 0;
   uint8_t *out = malloc(img.len);
   EXPECT(out && lw_emit(d, LW_EMIT_STORED, out, img.len, &len) == LW_OK && len == img.len && memcmp(out, img.p, len) == 0);
@@ -998,7 +998,7 @@ static void empty_tables(void) {
   EXPECT(lw_parse(img.p, img.len, &d) == LW_OK);
   for (lw_table t = 0; t < lw_table_count(); t++) {
     uint32_t n = LW_NONE;
-    const void *rows = lw_rows(lw_describe(t)->layer == LW_CATALOGUE ? NULL : d, t, &n);
+    const void *rows = lw_rows(lw_describe(t)->layer == LW_CATALOG ? NULL : d, t, &n);
     EXPECT((rows == NULL) == (n == 0));
   }
   uint32_t n = LW_NONE;
@@ -1171,7 +1171,7 @@ int main(void) {
   png_wrapper();
   edits();
   misread_edits();
-  catalogue();
+  catalog();
   description();
   refused();
   declared_sections();

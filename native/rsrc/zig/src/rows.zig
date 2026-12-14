@@ -126,7 +126,7 @@ pub const Field = extern struct { name: [*:0]const u8, doc: [*:0]const u8, offse
 
 pub const TableInfo = extern struct { table: [*:0]const u8, name: [*:0]const u8, doc: [*:0]const u8, fields: [*]const Field, field_count: u16, row_size: u16, layer: u8, placed_fields: u8 };
 
-pub const Layer = enum(u8) { stored, derived, catalogue };
+pub const Layer = enum(u8) { stored, derived, catalog };
 
 pub extern fn lw_describe(table: u16) ?*const TableInfo;
 

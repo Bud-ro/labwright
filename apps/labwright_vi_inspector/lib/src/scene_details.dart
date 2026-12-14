@@ -1,5 +1,5 @@
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwCatalogue, LwClassRole, LwDiagramClass, LwNameBasis, LwStanding;
+    show LwCatalog, LwClassRole, LwDiagramClass, LwNameBasis, LwStanding;
 
 import 'diagram_scene.dart';
 
@@ -7,25 +7,25 @@ const int _hexRadix = 16;
 
 String diagramClassName(int classCode) =>
     switch (LwDiagramClass.of(classCode)) {
-      final c? => LwCatalogue.classes.name(c.row),
+      final c? => LwCatalog.classes.name(c.row),
       null => 'class 0x${classCode.toRadixString(_hexRadix)}',
     };
 
 LwStanding diagramClassStanding(int classCode) =>
     switch (LwDiagramClass.of(classCode)) {
-      final c? => LwCatalogue.classes.standing(c.row),
+      final c? => LwCatalog.classes.standing(c.row),
       null => LwStanding.unnamed,
     };
 
 String? primitiveName(int primResId) =>
-    switch (LwCatalogue.primitives.find(primResId)) {
-      final r? => LwCatalogue.primitives.name(r),
+    switch (LwCatalog.primitives.find(primResId)) {
+      final r? => LwCatalog.primitives.name(r),
       null => null,
     };
 
 LwNameBasis? primitiveBasis(int primResId) =>
-    switch (LwCatalogue.primitives.find(primResId)) {
-      final r? => LwCatalogue.primitives.basis(r),
+    switch (LwCatalog.primitives.find(primResId)) {
+      final r? => LwCatalog.primitives.basis(r),
       null => null,
     };
 

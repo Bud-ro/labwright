@@ -580,7 +580,7 @@ const Builder = struct {
                 t.rect = .{ r.left, r.top, r.right, r.bottom };
                 t.flags |= Flags.has_rect;
             }
-            const point = b.x.pointFrom(attach_rect, e) orelse if (child) |d| d.centre else b.x.primitiveAttach(e);
+            const point = b.x.pointFrom(attach_rect, e) orelse if (child) |d| d.center else b.x.primitiveAttach(e);
             if (point) |q| {
                 t.flags |= Flags.has_attach;
                 t.attach = .{ q.x, q.y };

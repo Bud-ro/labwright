@@ -16,7 +16,7 @@ pub const shift_register_offset = 4;
 pub const strip_width = 8;
 pub const strip_target_offset = 8;
 
-pub const DcoChild = struct { centre: Point, wide_row: bool, rect: Rect };
+pub const DcoChild = struct { center: Point, wide_row: bool, rect: Rect };
 
 pub const Index = struct {
     c: *const Ctx,
@@ -110,7 +110,7 @@ pub const Index = struct {
         const t = frame.top +% rel.top;
         const w = rel.right -% rel.left;
         const h = rel.bottom -% rel.top;
-        return .{ .centre = .{ .x = l +% @divTrunc(w, 2), .y = t +% @divTrunc(h, 2) }, .wide_row = c.code(part) == class.by_name_terminal and w > h, .rect = rel.shift(frame.top, frame.left) };
+        return .{ .center = .{ .x = l +% @divTrunc(w, 2), .y = t +% @divTrunc(h, 2) }, .wide_row = c.code(part) == class.by_name_terminal and w > h, .rect = rel.shift(frame.top, frame.left) };
     }
 
     pub fn attachRect(x: *const Index, e: u32) ?Rect {

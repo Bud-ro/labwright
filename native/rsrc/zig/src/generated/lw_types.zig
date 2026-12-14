@@ -89,7 +89,7 @@ pub const Table = enum(u16) {
     print,
     /// one per WEMF section. A Windows enhanced metafile. Integers are little-endian in the file
     metafile,
-    /// one record of a metafile after its header. A record of type 76 (EMR_BITBLT) or 81 (EMR_STRETCHDIBITS) of the open specification [MS-EMF] is read, when its offsets place its bitmap right after its fixed fields, as those fields (23 or 18 little-endian words, in the specification's order), the bitmap's header and colour table (bitmap_info), and its pixels (bits). A record of type 70 (EMR_COMMENT) whose data is a public comment holding a Windows metafile (identifier GDIC, comment type 0x80000001) is read, when its sizes agree, as seven little-endian words (the data size, the identifier, the comment type, three words not interpreted and the metafile's size), the metafile (windows_metafile), and the bytes that pad the record (parameters). A record of type 9, 10 or 11 (EMR_SETWINDOWEXTEX, EMR_SETWINDOWORGEX, EMR_SETVIEWPORTEXTEX) of two words, 17 to 20, 24, 25, 37 or 48 (EMR_SETMAPMODE, EMR_SETBKMODE, EMR_SETPOLYFILLMODE, EMR_SETROP2, EMR_SETTEXTCOLOR, EMR_SETBKCOLOR, EMR_SELECTOBJECT, EMR_SELECTPALETTE) of one, or 38 (EMR_CREATEPEN) of five, is read as those little-endian words. So, when its sizes agree, is a record of type 49 (EMR_CREATEPALETTE): a handle, the palette's version 0x300 and entry count as the low and high halves of one word, and each entry; of type 14 (EMR_EOF): the entry count, the offset 16, each palette entry and the record's size; and of type 75 (EMR_EXTSELECTCLIPRGN): the region's size, the mode and the region, a 32-byte header and its rectangles, as words. Other records keep their parameters
+    /// one record of a metafile after its header. A record of type 76 (EMR_BITBLT) or 81 (EMR_STRETCHDIBITS) of the open specification [MS-EMF] is read, when its offsets place its bitmap right after its fixed fields, as those fields (23 or 18 little-endian words, in the specification's order), the bitmap's header and color table (bitmap_info), and its pixels (bits). A record of type 70 (EMR_COMMENT) whose data is a public comment holding a Windows metafile (identifier GDIC, comment type 0x80000001) is read, when its sizes agree, as seven little-endian words (the data size, the identifier, the comment type, three words not interpreted and the metafile's size), the metafile (windows_metafile), and the bytes that pad the record (parameters). A record of type 9, 10 or 11 (EMR_SETWINDOWEXTEX, EMR_SETWINDOWORGEX, EMR_SETVIEWPORTEXTEX) of two words, 17 to 20, 24, 25, 37 or 48 (EMR_SETMAPMODE, EMR_SETBKMODE, EMR_SETPOLYFILLMODE, EMR_SETROP2, EMR_SETTEXTCOLOR, EMR_SETBKCOLOR, EMR_SELECTOBJECT, EMR_SELECTPALETTE) of one, or 38 (EMR_CREATEPEN) of five, is read as those little-endian words. So, when its sizes agree, is a record of type 49 (EMR_CREATEPALETTE): a handle, the palette's version 0x300 and entry count as the low and high halves of one word, and each entry; of type 14 (EMR_EOF): the entry count, the offset 16, each palette entry and the record's size; and of type 75 (EMR_EXTSELECTCLIPRGN): the region's size, the mode and the region, a 32-byte header and its rectangles, as words. Other records keep their parameters
     metafile_record,
     /// one per TRec section. A text record. Integers are big-endian in the file
     text_record,
@@ -153,7 +153,7 @@ pub const Table = enum(u16) {
     label,
     /// the font runs of the labels
     text_run,
-    /// what the library knows of each section tag. In catalogue rows a span points into the catalogue pool: lw_pool with a null document, never a document's pool
+    /// what the library knows of each section tag. In catalog rows a span points into the catalog pool: lw_pool with a null document, never a document's pool
     tag,
     /// what the library knows of each object class
     class,
@@ -163,8 +163,8 @@ pub const Table = enum(u16) {
     type_code,
     /// what the library knows of each kind of refnum type. A number the format uses as a code, and its name
     refnum_kind,
-    /// what the library knows of each flavour of measurement type. A number the format uses as a code, and its name
-    measure_flavour,
+    /// what the library knows of each flavor of measurement type. A number the format uses as a code, and its name
+    measure_flavor,
     /// what the library knows of each built-in function
     primitive,
     /// where wires meet each built-in function, measured. Where a wire meets a terminal of a node drawn at one size. Not in any file: measured. An axis that was not measured is INT16_MIN
@@ -271,7 +271,7 @@ pub const ClassRow = refs.Ref(Table.class, Class);
 pub const AttributeRow = refs.Ref(Table.attribute, Attribute);
 pub const TypeCodeRow = refs.Ref(Table.type_code, TypeCode);
 pub const RefnumKindRow = refs.Ref(Table.refnum_kind, RefnumKind);
-pub const MeasureFlavourRow = refs.Ref(Table.measure_flavour, MeasureFlavour);
+pub const MeasureFlavorRow = refs.Ref(Table.measure_flavor, MeasureFlavor);
 pub const PrimitiveRow = refs.Ref(Table.primitive, Primitive);
 pub const PrimitiveTerminalRow = refs.Ref(Table.primitive_terminal, PrimitiveTerminal);
 pub const RuleRow = refs.Ref(Table.rule, RuleInfo);
@@ -310,7 +310,7 @@ pub const EmitForm = enum(i32) {
 pub const Layer = enum(u8) {
     stored = 0,
     derived = 1,
-    catalogue = 2,
+    catalog = 2,
     _,
 };
 
@@ -324,7 +324,7 @@ pub const FieldType = enum(u8) {
     i64 = 6,
     f32 = 7,
     f64 = 8,
-    /// uint32_t holding four characters, the first in the high byte; with lw_field.refers, a key of that catalogue table
+    /// uint32_t holding four characters, the first in the high byte; with lw_field.refers, a key of that catalog table
     fourcc = 9,
     /// uint16_t naming a table: the selector of the fields that hold a row of it
     table = 10,
@@ -340,7 +340,7 @@ pub const FieldType = enum(u8) {
     row = 15,
     /// uint32_t first row and uint32_t count in the table in lw_field.refers: the two members x_first and x_count of a row are one field named x
     rows = 16,
-    /// an unsigned integer of lw_field.size bytes whose values are keys of the catalogue table in lw_field.refers, which need not hold them all
+    /// an unsigned integer of lw_field.size bytes whose values are keys of the catalog table in lw_field.refers, which need not hold them all
     code = 17,
     /// lw_span of bytes the library stores and writes back and whose kind the field's doc states, but which it does not interpret
     classed = 18,
@@ -434,7 +434,7 @@ pub const TypeShape = enum(u8) {
     cluster = 5,
     /// words: type index of each parameter. a: the trailer's flag half-word. b: the connector pattern word: the pattern is 4800 + (b >> 3), as the manual numbers them from 4800 to 4835, and no function type of the corpus holds one above; b & 7 turns it, 1 a quarter turn clockwise and 2 a half turn, as the terminals of call sites lie; 3 and 6 are observed on function types no pane names, and what they stand for is not established. c: the bytes of each parameter's flag word, 4 or 2; 0 when the trailer is not read, and rest holds it. extra: each parameter's flag word (lw_parameter_flags), then one word per byte of the counted list that ends the trailer, whose role is not known
     function = 6,
-    /// a: the flavour, key of LW_T_MEASURE_FLAVOUR
+    /// a: the flavor, key of LW_T_MEASURE_FLAVOR
     measure = 7,
     /// a: the kind, key of LW_T_REFNUM_KIND. b: 1 when a client list is present. words: type index of each client. texts: the qualified name of the class, for a class instance; the parts of the item's name, for a control; the type name, for a dot_net refnum; the name and, but for visa, the library name, for a tag refnum, one of kind visa, ivi, user_defined, user_defined_tag or user_defined_tag_flattened. extra, by kind, when what follows is read: a control's flag half-word and item half-word, then, when the item half-word is not 0, the four characters that name the item; the byte after a class instance's name or a data value reference's client list; an event registration's half-word before its count, then per event a half-word, a word and a half-word; the word before a dot_net refnum's counted type name; an auto_ref refnum's lead byte, then the big-endian words after its count byte, five per entry and two more; a tag refnum's counted half-words, then the version of the LabVIEW that saved the document, as lw_save_record.version. rest: what follows when it is not read, and what follows a tag refnum's version
     refnum = 8,
@@ -624,8 +624,8 @@ pub const ViOptions = packed struct(u32) {
     /// inline into static callers when the diagram allows
     inline_if_possible: bool = false,
     transaction_failing: bool = false,
-    /// SSE optimisation disabled
-    sse_optimisation_off: bool = false,
+    /// SSE optimization disabled
+    sse_optimization_off: bool = false,
     student_only: bool = false,
     evaluation_only: bool = false,
     /// a polymorphic VI that adapts to the wired type
@@ -663,7 +663,7 @@ pub const ViWindow = packed struct(u16) {
     can_close: bool = false,
     /// the user may resize the window
     can_resize: bool = false,
-    /// the user may minimise the window
+    /// the user may minimize the window
     can_minimize: bool = false,
     /// the window runs transparently
     transparent: bool = false,
@@ -689,7 +689,7 @@ pub const ViPanel = packed struct(u16) {
     toolbar: bool = false,
     /// show the menu bar while the VI runs
     menu_bar: bool = false,
-    /// centre the window when the VI runs
+    /// center the window when the VI runs
     auto_center: bool = false,
     /// maximise the window when the VI runs
     size_to_screen: bool = false,
@@ -883,7 +883,7 @@ pub const CarriesBasis = enum(u8) {
     /// it has no type; from the records it holds: a format string, a path, items, a symbol
     evidence = 2,
     /// nothing in the file says; from what the library knows of the built-in function that produces it
-    catalogue = 3,
+    catalog = 3,
 };
 
 pub const NodeKind = enum(u32) {
@@ -891,7 +891,7 @@ pub const NodeKind = enum(u32) {
     other = 0,
     /// a built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when it has one form
     primitive = 1,
-    /// a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of the first of its descendants that a link of a kind it calls lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. A strictly typed static VI reference labelled with the file's own name, bare or qualified by its owning libraries, names no link
+    /// a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of the first of its descendants that a link of a kind it calls lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. A strictly typed static VI reference labeled with the file's own name, bare or qualified by its owning libraries, names no link
     sub_vi = 2,
     /// what: row of LW_T_STRUCTURE
     structure = 3,
@@ -905,7 +905,7 @@ pub const NodeKind = enum(u32) {
     border = 7,
     /// an XNode, drawn as an image the file holds for it. what: row of LW_T_IMAGE of that image, or LW_NONE
     xnode = 8,
-    /// a local or global variable (class 0x32): one terminal that reads or writes the value of a control. what: row of LW_T_LINK, of kind IUVI, of the global VI whose control it is, chosen as for LW_NODE_SUB_VI; LW_NONE for one with no link, which is labelled with a VI's name, mostly the file's own. Which control it names is not yet decoded
+    /// a local or global variable (class 0x32): one terminal that reads or writes the value of a control. what: row of LW_T_LINK, of kind IUVI, of the global VI whose control it is, chosen as for LW_NODE_SUB_VI; LW_NONE for one with no link, which is labeled with a VI's name, mostly the file's own. Which control it names is not yet decoded
     variable = 9,
 };
 
@@ -990,7 +990,7 @@ pub const EndPlacement = enum(u32) {
     /// on a face of `anchor`, or of a part inside it, that the wire meets: put there, not where the route in the file ends
     face = 2,
     /// at the middle of `anchor`: the head of a wire that leaves an icon
-    centre = 3,
+    center = 3,
     /// one step past the route's own end, in the direction that closes it onto `anchor`
     closing = 4,
     /// the end of a straight stub
@@ -1082,8 +1082,8 @@ pub const DrawFlags = packed struct(u32) {
     error_case: bool = false,
     /// a tunnel drawn hollow
     hollow: bool = false,
-    /// a tunnel drawn with a centre dot
-    centre_dot: bool = false,
+    /// a tunnel drawn with a center dot
+    center_dot: bool = false,
     /// a border terminal drawn as the square a visible wire attaches to
     wire_terminal: bool = false,
     /// a terminal drawn as a glyph on a structure's border
@@ -1123,7 +1123,7 @@ pub const ObjectFlags = packed struct(u32) {
     /// on Build Array: inputs are joined; on a loop condition: stop if true; on a Bundle or Unbundle By Name node (class 0x63), set on Unbundle By Name, as the directions of its terminals show: one sink where set, one source and the rest sinks where clear, in 10,598 of 10,618 where set and 5,425 of 5,516 where clear
     concatenate: bool = false,
     _17: u3 = 0,
-    tunnel_centre_dot: u2 = 0,
+    tunnel_center_dot: u2 = 0,
     convert_legacy: bool = false,
     /// a terminal drawn without its glyph
     glyph_hidden: bool = false,
@@ -1161,7 +1161,7 @@ pub const ObjectTextKind = enum(u32) {
 
 pub const LabelFlags = packed struct(u32) {
     hidden: bool = false,
-    centred: bool = false,
+    centered: bool = false,
     inset: bool = false,
     no_backing: bool = false,
     bold: bool = false,
@@ -1225,7 +1225,7 @@ pub const NameBasis = enum(u32) {
     none = 0,
     /// a label the corpus attaches to nodes with the id
     corpus_label = 1,
-    /// the position of the id among neighbouring ids whose names are known
+    /// the position of the id among neighboring ids whose names are known
     adjacency = 2,
     /// an icon review
     review = 3,
@@ -2091,8 +2091,8 @@ pub const Icon = extern struct {
     /// the section
     section: SectionRow,
     /// bits per pixel: 8, 4 or 1
-    bits: u32,
-    /// the pixels: 32 * 32 * bits / 8 bytes. At 8 bits each byte is an index into the classic Macintosh 256-color system palette; at 1 bit the pixels are packed most significant bit first, 1 black and 0 white; at 4 bits each nibble is an index into a palette not yet verified
+    depth: u32,
+    /// the pixels: 32 * 32 * depth / 8 bytes. At 8 bits each byte is an index into the classic Macintosh 256-color system palette; at 1 bit the pixels are packed most significant bit first, 1 black and 0 white; at 4 bits each nibble is an index into a palette not yet verified
     pixels: refs.BytesSpan,
 
     pub const header_name = "lw_icon";
@@ -2159,7 +2159,7 @@ pub const Picture = extern struct {
     /// PNG
     bit_depth: u16,
     /// PNG
-    colour_type: u16,
+    color_type: u16,
     /// PNG
     compression: u16,
     /// PNG
@@ -2534,7 +2534,7 @@ pub const MetafileRecord = extern struct {
     parameters: refs.BytesSpan,
     /// the fixed fields of a bitmap record or a public comment record, or all of a record read as words
     words: refs.Run(Table.word, Word),
-    /// the DIB header and colour table of a bitmap record, not read
+    /// the DIB header and color table of a bitmap record, not read
     bitmap_info: refs.BytesSpan,
     /// the DIB pixels of a bitmap record, not read
     bits: refs.BytesSpan,
@@ -2702,7 +2702,7 @@ pub const Object = extern struct {
     type: TypeRow,
     /// 0x00RRGGBB or LW_NONE
     background: u32,
-    /// 0x00RRGGBB or LW_NONE: the fgColor attribute (0x6f), not the colour of a label's text, which is lw_text_run.color
+    /// 0x00RRGGBB or LW_NONE: the fgColor attribute (0x6f), not the color of a label's text, which is lw_text_run.color
     foreground: u32,
     /// 0x00RRGGBB or LW_NONE
     content: u32,
@@ -2825,7 +2825,7 @@ pub const Terminal = extern struct {
     glyph: u32,
     /// the name of the cluster member or parameter it carries; empty when none
     name: refs.TextSpan,
-    /// diagram coordinates: the centre of the rect (a shift register's moved 4 toward the inside of its loop), else for a built-in function's terminal the catalogue point on its icon; it need not be where a wire is drawn to
+    /// diagram coordinates: the center of the rect (a shift register's moved 4 toward the inside of its loop), else for a built-in function's terminal the catalog point on its icon; it need not be where a wire is drawn to
     attach_x: i32,
     /// diagram coordinates: as attach_x
     attach_y: i32,
@@ -3099,7 +3099,7 @@ pub const Draw = extern struct {
     right: i32,
     /// bottom edge of what is drawn
     bottom: i32,
-    /// for a wire-terminal square: the wire whose colour it takes; for a wire's signal: that wire; else LW_NONE
+    /// for a wire-terminal square: the wire whose color it takes; for a wire's signal: that wire; else LW_NONE
     wire: WireRow,
     /// for a glyph: the code of the picture drawn, as lw_terminal.glyph; else LW_NONE
     glyph: u32,
@@ -3295,10 +3295,10 @@ pub const Tag = extern struct {
     body_table: Table,
     /// zero
     reserved: u16,
-    /// in the catalogue pool
-    name: refs.CatalogueSpan,
-    /// in the catalogue pool
-    doc: refs.CatalogueSpan,
+    /// in the catalog pool
+    name: refs.CatalogSpan,
+    /// in the catalog pool
+    doc: refs.CatalogSpan,
 
     pub const header_name = "lw_tag";
     pub const sorted = [_][]const u8{};
@@ -3326,9 +3326,9 @@ pub const Class = extern struct {
     /// lw_standing
     standing: Standing,
     /// as a person reads it
-    name: refs.CatalogueSpan,
+    name: refs.CatalogSpan,
     /// as a program names it, lower case with underscores, unique within the heap and unchanged between versions of the library
-    key: refs.CatalogueSpan,
+    key: refs.CatalogSpan,
 
     pub const header_name = "lw_class";
     pub const sorted = [_][]const u8{};
@@ -3357,8 +3357,8 @@ pub const Attribute = extern struct {
     value: ValueKind,
     /// lw_standing
     standing: Standing,
-    /// in the catalogue pool
-    name: refs.CatalogueSpan,
+    /// in the catalog pool
+    name: refs.CatalogSpan,
 
     pub const header_name = "lw_attribute";
     pub const sorted = [_][]const u8{};
@@ -3387,8 +3387,8 @@ pub const TypeCode = extern struct {
     numeric: NumericKind,
     /// lw_type_family
     family: TypeFamily,
-    /// in the catalogue pool
-    name: refs.CatalogueSpan,
+    /// in the catalog pool
+    name: refs.CatalogSpan,
 
     pub const header_name = "lw_type_code";
     pub const sorted = [_][]const u8{};
@@ -3409,8 +3409,8 @@ pub const TypeCode = extern struct {
 pub const RefnumKind = extern struct {
     /// the code
     code: u32,
-    /// in the catalogue pool
-    name: refs.CatalogueSpan,
+    /// in the catalog pool
+    name: refs.CatalogSpan,
 
     pub const header_name = "lw_named_code";
     pub const sorted = [_][]const u8{};
@@ -3428,11 +3428,11 @@ pub const RefnumKind = extern struct {
     };
 };
 
-pub const MeasureFlavour = extern struct {
+pub const MeasureFlavor = extern struct {
     /// the code
     code: u32,
-    /// in the catalogue pool
-    name: refs.CatalogueSpan,
+    /// in the catalog pool
+    name: refs.CatalogSpan,
 
     pub const header_name = "lw_named_code";
     pub const sorted = [_][]const u8{};
@@ -3453,8 +3453,8 @@ pub const MeasureFlavour = extern struct {
 pub const Primitive = extern struct {
     /// the primResID attribute
     id: u32,
-    /// in the catalogue pool
-    name: refs.CatalogueSpan,
+    /// in the catalog pool
+    name: refs.CatalogSpan,
     /// lw_name_basis: how the name is known
     basis: NameBasis,
 
@@ -3501,10 +3501,10 @@ pub const RuleInfo = extern struct {
     table: u16,
     /// zero
     reserved: u32,
-    /// in the catalogue pool
-    name: refs.CatalogueSpan,
-    /// in the catalogue pool
-    doc: refs.CatalogueSpan,
+    /// in the catalog pool
+    name: refs.CatalogSpan,
+    /// in the catalog pool
+    doc: refs.CatalogSpan,
 
     pub const header_name = "lw_rule_info";
     pub const sorted = [_][]const u8{};
@@ -3524,11 +3524,11 @@ pub const RuleInfo = extern struct {
 
 pub const EnumValue = extern struct {
     /// the enumeration, as lw_field.values names it
-    type: refs.CatalogueSpan,
+    type: refs.CatalogSpan,
     /// the value without the LW_ prefix, in lower case
-    name: refs.CatalogueSpan,
+    name: refs.CatalogSpan,
     /// the header's comment for the value, or empty
-    doc: refs.CatalogueSpan,
+    doc: refs.CatalogSpan,
     /// the value; a negative one as its bits
     value: u32,
     /// 1 when the enumeration's values are bits to be combined
@@ -3621,7 +3621,7 @@ pub fn Row(comptime t: Table) type {
         .attribute => Attribute,
         .type_code => TypeCode,
         .refnum_kind => RefnumKind,
-        .measure_flavour => MeasureFlavour,
+        .measure_flavor => MeasureFlavor,
         .primitive => Primitive,
         .primitive_terminal => PrimitiveTerminal,
         .rule => RuleInfo,
@@ -3924,7 +3924,7 @@ pub const plain = struct {
 
     pub const Icon = extern struct {
         section: u32 = std.math.maxInt(u32),
-        bits: u32 = 0,
+        depth: u32 = 0,
         pixels: Span = .empty,
     };
 
@@ -3958,7 +3958,7 @@ pub const plain = struct {
         play_time: u32 = 0,
         simplicity_profile: u32 = 0,
         bit_depth: u16 = 0,
-        colour_type: u16 = 0,
+        color_type: u16 = 0,
         compression: u16 = 0,
         filter: u16 = 0,
         interlace: u16 = 0,
@@ -4663,7 +4663,7 @@ pub const plain = struct {
             .attribute => plain.Attribute,
             .type_code => plain.TypeCode,
             .refnum_kind => plain.NamedCode,
-            .measure_flavour => plain.NamedCode,
+            .measure_flavor => plain.NamedCode,
             .primitive => plain.Primitive,
             .primitive_terminal => plain.PrimitiveTerminal,
             .rule => plain.RuleInfo,
@@ -4755,7 +4755,7 @@ pub fn Ref(comptime t: Table) type {
         .attribute => AttributeRow,
         .type_code => TypeCodeRow,
         .refnum_kind => RefnumKindRow,
-        .measure_flavour => MeasureFlavourRow,
+        .measure_flavor => MeasureFlavorRow,
         .primitive => PrimitiveRow,
         .primitive_terminal => PrimitiveTerminalRow,
         .rule => RuleRow,

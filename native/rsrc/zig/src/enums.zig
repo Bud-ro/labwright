@@ -102,6 +102,6 @@ pub fn values() error{OutOfMemory}![]const EnumValue {
     return (try once()).values;
 }
 
-pub fn catalogueBytes() error{OutOfMemory}![]const u8 {
+pub fn catalogBytes() error{OutOfMemory}![]const u8 {
     return (try once()).bytes;
 }

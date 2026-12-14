@@ -288,7 +288,7 @@ const layouts = struct {
     const image_long: Layout = image_head ++ &[_]Field{ zeros(image.zero10), int(.be32, "length12"), int(.be16, "unknown16"), int(.be32, "length18"), int(.be32, "pixel_bytes"), zeros(word), again(.be16, "width"), again(.be16, "height"), again(.be16, "depth"), zeros(word) };
     const image_gap: Layout = &.{ int(.be32, "unknown40"), int(.be16, "unknown44") };
     const image_padded_gap: Layout = &.{ int(.be32, "unknown40"), int(.be16, "unknown44"), int(.be16, "unknown46") };
-    const png: Layout = &(ints(.be32, &.{ "width", "height" }) ++ ints(.u8, &.{ "bit_depth", "colour_type", "compression", "filter", "interlace" }));
+    const png: Layout = &(ints(.be32, &.{ "width", "height" }) ++ ints(.u8, &.{ "bit_depth", "color_type", "compression", "filter", "interlace" }));
     const mng: Layout = &ints(.be32, &.{ "width", "height", "ticks_per_second", "layer_count", "frame_count", "play_time", "simplicity_profile" });
     const code_head: Layout = &.{ int(.le32, "unknown0"), int(.be32, "architecture"), int(.le32, "table_at"), int(.le32, "unknown12"), int(.le32, "unknown16"), magic(code.head_tag) };
     const code_words: Layout = &.{ int(.le32, "unknown24"), int(.le32, "unknown28") };
@@ -511,12 +511,12 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
         tagOf("CONP"), tagOf("CPC2"), tagOf("CPD2"), tagOf("FPTD") => try typeRef(b, &r, section, tag, ctx),
         tagOf("icl8"), tagOf("icl4"), tagOf("ICON") => {
             var row = blank(.icon, section, 0);
-            row.bits = switch (tag) {
+            row.depth = switch (tag) {
                 tagOf("icl8") => 8,
                 tagOf("icl4") => 4,
                 else => 1,
             };
-            if (data.len != icon_side * icon_side * row.bits / byte_bits) return error.Fault;
+            if (data.len != icon_side * icon_side * row.depth / byte_bits) return error.Fault;
             return try head(b, &r, .icon, row, layouts.icon);
         },
         tagOf("DSIM") => try imageDecode(b, &r, section),
@@ -873,8 +873,8 @@ const EmfWordRecord = enum(u32) {
     set_background_mode = 18,
     set_fill_mode = 19,
     set_raster_operation = 20,
-    set_text_colour = 24,
-    set_background_colour = 25,
+    set_text_color = 24,
+    set_background_color = 25,
     select_object = 37,
     create_pen = 38,
     select_palette = 48,
@@ -901,7 +901,7 @@ fn emfWordsFramed(kind: EmfWordRecord, d: []const u8) bool {
     if (n % word != 0) return false;
     return switch (kind) {
         .set_window_extent, .set_window_origin, .set_viewport_extent => n == 2 * word,
-        .set_map_mode, .set_background_mode, .set_fill_mode, .set_raster_operation, .set_text_colour, .set_background_colour, .select_object, .select_palette => n == word,
+        .set_map_mode, .set_background_mode, .set_fill_mode, .set_raster_operation, .set_text_color, .set_background_color, .select_object, .select_palette => n == word,
         .create_pen => n == 5 * word,
         .create_palette => n >= 2 * word and @as(u16, @truncate(emfWord(d, 1))) == emf_palette.version and n == 2 * word + @as(u64, emfWord(d, 1) >> emf_palette.half) * word,
         .end => n >= 3 * word and emfWord(d, 1) == emf_palette.end_entries_at and n == 3 * word + @as(u64, emfWord(d, 0)) * word and emfWord(d, d.len / word - 1) == emf.record_head + n,

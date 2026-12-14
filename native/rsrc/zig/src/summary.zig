@@ -3,7 +3,7 @@ const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
 const encoding = @import("encoding.zig");
-const heap_catalogue = @import("heap_catalogue.zig");
+const heap_catalog = @import("heap_catalogue.zig");
 const parse = @import("parse.zig");
 const rules = @import("rules.zig");
 const declared = @import("declared.zig");
@@ -171,15 +171,15 @@ const payload_id_limit = 0x400;
 
 const read: [2][payload_id_limit]bool = blk: {
     var t: [2][payload_id_limit]bool = .{ @splat(false), @splat(false) };
-    for (heap_catalogue.attribute_entries) |e| {
-        const space: heap_catalogue.Space = @fromBackingInt(e.row.space);
+    for (heap_catalog.attribute_entries) |e| {
+        const space: heap_catalog.Space = @fromBackingInt(e.row.space);
         const at: usize = switch (space) {
             .attribute => 0,
             .opcode => 1,
             else => continue,
         };
         if (e.row.id >= payload_id_limit) @compileError("an attribute id passes the payload table");
-        const value: heap_catalogue.ValueKind = @fromBackingInt(e.row.value);
+        const value: heap_catalog.ValueKind = @fromBackingInt(e.row.value);
         t[at][e.row.id] = value != .unknown and value != .number;
     }
     break :blk t;
