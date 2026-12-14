@@ -508,7 +508,7 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
   final methods = StringBuffer();
   final setters = StringBuffer();
   for (final f in t.fields) {
-    final own = f.values == null ? f.doc : f.doc.replaceFirst(RegExp('^${f.values}:?'), '').trim();
+    final own = f.values == null ? f.doc : f.doc.replaceFirst(RegExp('^${f.values}(:|\$)'), '').trim();
     methods.write(_docLine([own, _refDoc(f, tables, byType)].where((s) => s.isNotEmpty).join('. '), '  '));
     final e = f.values == null ? null : byType[f.values]!;
     switch (f.type) {

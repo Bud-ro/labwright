@@ -130,7 +130,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 #define section_FIELDS(F, N, R, E, P, X)                                                               \
   F(lw_section, tag, LW_FOURCC, 2, LW_T_TAG, "the block the section belongs to")          \
   F(lw_section, id, LW_I32, 1, LW_NO_TABLE, "the section id within its block")               \
-  F(lw_section, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page; empty when the section has none") \
+  F(lw_section, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "empty when the section has none") \
   F(lw_section, data_order, LW_U32, 0, LW_NO_TABLE, "its place among the sections in the data area") \
   X(lw_section, name_order, "name_order", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "its place in the name table; LW_NONE when unnamed") \
   F(lw_section, compressed, LW_BOOL, 0, LW_NO_TABLE, "1 when stored as a big-endian u32, the inflated length, and a zlib stream")        \
@@ -148,7 +148,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define word_FIELDS(F, N, R, E, P, X) F(lw_word, value, LW_U32, 0, LW_NO_TABLE, "a number")
 
-#define text_FIELDS(F, N, R, E, P, X) F(lw_text, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page")
+#define text_FIELDS(F, N, R, E, P, X) F(lw_text, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "one text of a list a stored row owns")
 
 #define heap_FIELDS(F, N, R, E, P, X)                                                                  \
   P(lw_heap, section, 0, "the BDHb or FPHb section")                   \
@@ -179,7 +179,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_type, flags, LW_U8, 0, LW_NO_TABLE, "the flag byte without the has-label bit")        \
   E(lw_type, shape, LW_U8, 0, LW_NO_TABLE, "lw_type_shape")                                  \
   F(lw_type, has_label, LW_BOOL, 0, LW_NO_TABLE, "1 when the type carries a label, which may be empty: its flags byte says so apart from the label's length")            \
-  F(lw_type, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page")                           \
+  F(lw_type, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "the label the type carries; empty when it has none")                           \
   X(lw_type, a, "a", LW_U32, 0, LW_NO_TABLE, NULL, 0, "shape", CASES(type_a_cases), "by shape")                                          \
   X(lw_type, b, "b", LW_U32, 0, LW_NO_TABLE, NULL, 0, "shape", CASES(type_b_cases), "by shape")                                          \
   X(lw_type, c, "c", LW_U32, 0, LW_NO_TABLE, NULL, 0, "shape", CASES(type_c_cases), "by shape")                                          \
@@ -221,9 +221,9 @@ static const lw_case primitive_terminal_id_cases[] = {
 #define link_list_FIELDS(F, N, R, E, P, X)                                                             \
   P(lw_link_list, section, 0, "the LIvi, LIbd, LIfp or LIds section")  \
   F(lw_link_list, version, LW_U16, 0, LW_NO_TABLE, "the list's version word")                \
-  F(lw_link_list, has_library, LW_BOOL, 0, LW_NO_TABLE, "1 when the library name and words are present; the name may be empty") \
+  F(lw_link_list, has_library, LW_BOOL, 0, LW_NO_TABLE, "1 when qualified_name and words are present") \
   F(lw_link_list, root, LW_FOURCC, 0, LW_NO_TABLE, "the root four characters")               \
-  F(lw_link_list, library, LW_TEXT, 0, LW_T_UTF8_TEXT, "the qualified name of the owning library") \
+  F(lw_link_list, qualified_name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the file's own qualified name: the libraries that own it, outermost first, then its name, joined by ':'") \
   R(lw_link_list, words, "numbers whose role is not known")                        \
   R(lw_link_list, links, "its dependencies")                                      \
   F(lw_link_list, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows the last link read")
@@ -237,7 +237,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   E(lw_link_part, slot, LW_U16, 0, LW_NO_TABLE, "lw_link_slot")                              \
   X(lw_link_part, value, "value", LW_U32, 0, LW_NO_TABLE, NULL, 0, "kind", CASES(link_part_value_cases), "by kind")                                  \
   F(lw_link_part, extent, LW_U32, 0, LW_NO_TABLE, "by kind")                                 \
-  X(lw_link_part, bytes, "bytes", LW_SPAN, 0, LW_NO_TABLE, NULL, 0, "kind", CASES(link_part_bytes_cases), "by kind: a path's body, or a text, platform code page") \
+  X(lw_link_part, bytes, "bytes", LW_SPAN, 0, LW_NO_TABLE, NULL, 0, "kind", CASES(link_part_bytes_cases), "by kind: a path's body, or a text") \
   F(lw_link_part, skipped, LW_UNDECODED, 0, LW_NO_TABLE, "bytes the grammar steps over")
 
 #define fault_FIELDS(F, N, R, E, P, X)                                                                 \
@@ -291,7 +291,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_node, frame, 0, "the frame that most closely encloses it; for a node with `inside`, it may be a frame of that node's inner diagram") \
   P(lw_node, inside, 0, "the node whose own inner diagram it is part of, or LW_NONE. Being inside one does not hide a node") \
   R(lw_node, terminals, "its terminals, in the order it holds them") \
-  F(lw_node, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "foreign call: the symbol called, platform code page") \
+  F(lw_node, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "foreign call: the symbol called") \
   F(lw_node, path, LW_SPAN, 0, LW_NO_TABLE, "foreign call: the library, as a path body") \
   E(lw_node, path_base, LW_U32, 0, LW_NO_TABLE, "lw_path_base of path") \
   R(lw_node, path_parts, "the components of path, outermost first") \
@@ -303,7 +303,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_terminal, index, LW_U32, 0, LW_NO_TABLE, "its place among the node's terminals; of a sub-VI call, the slot of the callee's connector pane it stands for. Where the callee's slot is unused, the terminal mostly has an empty name and the void type") \
   P(lw_terminal, wire, 0, "the wire attached to it, or LW_NONE") \
   P(lw_terminal, stands_for, 0, "the object its dcoRef names, or LW_NONE") \
-  P(lw_terminal, type, 0, "its object's type, else that of the part that draws it (its first child); LW_NONE when neither records one") \
+  P(lw_terminal, type, 0, "its object's type, else that of the part that draws it (its first child); LW_NONE when neither records one. Of a call's terminal of a class, the class on the caller's wire, which may differ from the class the callee's pane slot declares") \
   E(lw_terminal, direction, LW_U8, 0, LW_NO_TABLE, "lw_direction: a sink for an indicator or by LW_OBJECT_SINK; a source for a control or by bit 0x1 of part_flags; a sink by LW_OBJECT_INPUT; a source for a constant; a sink when part_flags is not 0; a source when the one end of its wire not a sink; else unknown") \
   E(lw_terminal, role, LW_U8, 0, LW_NO_TABLE, "lw_terminal_role") \
   E(lw_terminal, flags, LW_U8, 0, LW_NO_TABLE, "lw_terminal_flags") \
@@ -313,7 +313,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_terminal, border, 0, "the border object of a structure it is one side of, or LW_NONE") \
   E(lw_terminal, part_flags, LW_U32, 0, LW_NO_TABLE, "the objFlags of the part that draws it, 0 when it has none") \
   X(lw_terminal, glyph, "glyph", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "the code of the picture drawn for it (its termBMPs attribute, else its part's, else its border object's); LW_NONE when none") \
-  F(lw_terminal, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the name of the cluster member or parameter it carries, platform code page; empty when none") \
+  F(lw_terminal, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the name of the cluster member or parameter it carries; empty when none") \
   N(lw_terminal, attach[0], "attach_x", LW_I32, 0, LW_NO_TABLE, "diagram coordinates: the centre of the rect (a shift register's moved 4 toward the inside of its loop), else for a built-in function's terminal the catalogue point on its icon; it need not be where a wire is drawn to") \
   N(lw_terminal, attach[1], "attach_y", LW_I32, 0, LW_NO_TABLE, "diagram coordinates: as attach_x") \
   N(lw_terminal, rect[0], "left", LW_I32, 0, LW_NO_TABLE, "left edge of the terminal") \
@@ -380,7 +380,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   R(lw_structure, frames, "its frames in order") \
   P(lw_structure, shown, 0, "the frame the diagram shows, or LW_NONE; a flat sequence shows all its frames, whatever this names. Whether an object is drawn, its lw_draw rows alone say") \
   P(lw_structure, default_frame, 0, "the frame taken when no case matches, or LW_NONE") \
-  F(lw_structure, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "what its selector label shows, platform code page; empty when it has none. The case frames of files saved by LabVIEW 8 and 9 hold no selector values in the form the library reads; for them this label, the shown frame's selector, is all that is decoded")
+  F(lw_structure, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "what its selector label shows; empty when it has none. The case frames of files saved by LabVIEW 8 and 9 hold no selector values in the form the library reads; for them this label, the shown frame's selector, is all that is decoded")
 
 #define frame_FIELDS(F, N, R, E, P, X) \
   P(lw_frame, object, 0, "the object") \
@@ -395,7 +395,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   E(lw_case_range, low_bound, LW_U8, 0, LW_NO_TABLE, "lw_bound") \
   E(lw_case_range, high_bound, LW_U8, 0, LW_NO_TABLE, "lw_bound") \
   E(lw_case_range, text_form, LW_U16, 0, LW_NO_TABLE, "lw_case_text") \
-  F(lw_case_range, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "the string, or the low end of a range of strings, platform code page") \
+  F(lw_case_range, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "the string, or the low end of a range of strings") \
   F(lw_case_range, high_text, LW_TEXT, 0, LW_T_UTF8_TEXT, "the high end of a range of strings; empty for a single string") \
   F(lw_case_range, order, LW_U32, 0, LW_NO_TABLE, "its place in the structure's list of ranges as the file holds it")
 
@@ -408,9 +408,9 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_constant, first_shown, LW_U32, 0, LW_NO_TABLE, "for an array: the index of the element its display starts at, the arrayElementValue attribute in the array index group of its array object; 0 when none") \
   F(lw_constant, integer, LW_I64, 0, LW_NO_TABLE, "an integer or boolean value") \
   F(lw_constant, number, LW_F64, 0, LW_NO_TABLE, "a floating-point value; for an extended-precision value (type code 0x0b), the nearest double; raw is exact") \
-  F(lw_constant, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "a text or path body, platform code page") \
+  F(lw_constant, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "a text or path body") \
   F(lw_constant, raw, LW_SPAN, 0, LW_NO_TABLE, "the flattened value as the file holds it. A constant with no constValue attribute (0x26c), as files of LabVIEW 8.0 to 9.0 hold them, holds the value of the default data its tdOffset attribute (0x127) names, a 0-based place among the entries of the file's one type map; empty when that entry has no data slot") \
-  F(lw_constant, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "the label shown beside it, platform code page; empty when none") \
+  F(lw_constant, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "the label shown beside it; empty when none") \
   F(lw_constant, format, LW_TEXT, 0, LW_T_UTF8_TEXT, "how it is shown: the characters its formatStyle attribute packs in a number; empty when none") \
   R(lw_constant, elements, "the elements of an array, or the members of a cluster") \
   R(lw_constant, dims, "the size of each dimension of an array") \
@@ -475,8 +475,8 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_pane_slot, control, 0, "the control whose pane_terminal names it, or LW_NONE")
 
 #define summary_FIELDS(F, N, R, E, P, X) \
-  F(lw_summary, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the file's name as it records it, platform code page; empty for a library (LVAR)") \
-  F(lw_summary, title, LW_TEXT, 0, LW_T_UTF8_TEXT, "its window title, platform code page; empty when it has none, and for a library") \
+  F(lw_summary, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the file's name as it records it; empty for a library (LVAR)") \
+  F(lw_summary, title, LW_TEXT, 0, LW_T_UTF8_TEXT, "its window title; empty when it has none, and for a library") \
   P(lw_summary, version, 0, "the LabVIEW that saved it, or LW_NONE") \
   R(lw_summary, libraries, "the libraries that own it, outermost first") \
   P(lw_summary, diagram, 0, "the root of its main block diagram, or LW_NONE") \
@@ -498,7 +498,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 #define object_text_FIELDS(F, N, R, E, P, X) \
   P(lw_object_text, object, SORTED, "the object the text belongs to, after the rules that hand a text to the object it describes") \
   E(lw_object_text, kind, LW_U32, 0, LW_NO_TABLE, "lw_object_text_kind") \
-  F(lw_object_text, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page")
+  F(lw_object_text, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "the text, of the kind `kind` names")
 
 #define label_FIELDS(F, N, R, E, P, X) \
   P(lw_label, object, SORTED, "the label") \
@@ -611,12 +611,12 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_version, region, LW_U16, 0, LW_NO_TABLE, "the region code") \
   F(lw_version, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
   F(lw_version, version_text, LW_TEXT, 0, LW_T_UTF8_TEXT, "the version as text") \
-  F(lw_version, info_text, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page") \
+  F(lw_version, info_text, LW_TEXT, 0, LW_T_UTF8_TEXT, "the record's second text, after the version text") \
   F(lw_version, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows")
 
 #define save_record_FIELDS(F, N, R, E, P, X) \
   P(lw_save_record, section, 0, "the section") \
-  F(lw_save_record, version, LW_U32, 0, LW_NO_TABLE, "the saving version") \
+  F(lw_save_record, version, LW_U32, 0, LW_NO_TABLE, "a version word laid out as lw_version.version, whose patch digit is 0 in every document of the corpus; not the full version of the LabVIEW that saved the file, which is lw_summary.version") \
   E(lw_save_record, status_flags, LW_U32, 0, LW_NO_TABLE, "lw_save_status") \
   E(lw_save_record, option_flags, LW_U32, 0, LW_NO_TABLE, "lw_vi_options") \
   F(lw_save_record, flags12, LW_U32, 0, LW_NO_TABLE, "further option bits") \
@@ -681,7 +681,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_font, resolved_size, LW_U16, 0, LW_NO_TABLE, "pixel size") \
   X(lw_font, metric_a, "metric_a", LW_U16, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known") \
   X(lw_font, metric_b, "metric_b", LW_U16, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "role not known") \
-  F(lw_font, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page")
+  F(lw_font, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the font's name; empty when it has none")
 
 #define type_ref_FIELDS(F, N, R, E, P, X) \
   P(lw_type_ref, section, 0, "the section") \
@@ -783,7 +783,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_tag_store, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows")
 
 #define tag_entry_FIELDS(F, N, R, E, P, X) \
-  F(lw_tag_entry, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page") \
+  F(lw_tag_entry, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the tag's name") \
   R(lw_tag_entry, variant, "the value, one row, when framed") \
   F(lw_tag_entry, value, LW_UNDECODED, 0, LW_NO_TABLE, "the framed value, when the library does not frame it")
 
@@ -791,7 +791,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_variant, section, 0, "the section") \
   F(lw_variant, version, LW_U32, 0, LW_NO_TABLE, "the version word, as lw_version.version") \
   R(lw_variant, pool, "its types and top-level list, one row") \
-  F(lw_variant, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page: an attribute's name") \
+  F(lw_variant, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "an attribute's name") \
   F(lw_variant, data, LW_SPAN, 0, LW_NO_TABLE, "the value of the top-level type, flattened by it") \
   F(lw_variant, classed, LW_CLASSED, 0, LW_NO_TABLE, "a string with a byte below 0x20 but tab, line feed and carriage return: its bytes after the length word, which data then holds alone") \
   R(lw_variant, edits, "the icon edit that frames the string's bytes, for a value of the tag NI_IconEditor") \
@@ -945,13 +945,13 @@ static const lw_case primitive_terminal_id_cases[] = {
 #define directory_entry_FIELDS(F, N, R, E, P, X) \
   F(lw_directory_entry, id, LW_U32, 0, LW_NO_TABLE, "the id of the UCRF section of the member") \
   F(lw_directory_entry, kind, LW_FOURCC, 0, LW_NO_TABLE, "the member's kind") \
-  F(lw_directory_entry, version, LW_U32, 0, LW_NO_TABLE, "a version as lw_version.version") \
+  F(lw_directory_entry, version, LW_U32, 0, LW_NO_TABLE, "the member's lw_save_record.version, where the member has one") \
   X(lw_directory_entry, unknown12, "unknown12", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 12, role not known") \
   X(lw_directory_entry, unknown16, "unknown16", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 16, role not known") \
   X(lw_directory_entry, unknown20, "unknown20", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 20, role not known") \
   X(lw_directory_entry, unknown24, "unknown24", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 24, role not known") \
   X(lw_directory_entry, unknown28, "unknown28", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_ROLE_UNKNOWN, NULL, NO_CASES, "the word at offset 28, role not known") \
-  F(lw_directory_entry, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page: the member's name")
+  F(lw_directory_entry, name, LW_TEXT, 0, LW_T_UTF8_TEXT, "the member's name")
 
 TABLE(file, lw_file, 16)
 TABLE(section, lw_section, 32)
@@ -1018,7 +1018,7 @@ TABLE(constant, lw_constant, 104)
 TABLE(control, lw_control, 56)
 TABLE(draw, lw_draw, 56)
 #define derived_word_FIELDS(F, N, R, E, P, X) F(lw_word, value, LW_U32, 0, LW_NO_TABLE, "a number")
-#define derived_text_FIELDS(F, N, R, E, P, X) F(lw_text, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "platform code page")
+#define derived_text_FIELDS(F, N, R, E, P, X) F(lw_text, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "one text of a list a derived row owns")
 TABLE(derived_word, lw_word, 4)
 TABLE(derived_text, lw_text, 8)
 TABLE(link_name, lw_link_name, 8)
@@ -1133,7 +1133,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_type_shape, LW_TYPE_MEASURE, "a: the flavour, key of LW_T_MEASURE_FLAVOUR")
     VALUE(lw_type_shape, LW_TYPE_REFNUM, "a: the kind, key of LW_T_REFNUM_KIND. b: 1 when a client list is present. words: type index of each client. texts: the qualified name of the class, for a class instance; the parts of the item's name, for a control; the type name, for a dot_net refnum; the name and, but for visa, the library name, for a tag refnum, one of kind visa, ivi, user_defined, user_defined_tag or user_defined_tag_flattened. extra, by kind, when what follows is read: a control's flag half-word and item half-word, then, when the item half-word is not 0, the four characters that name the item; the byte after a class instance's name or a data value reference's client list; an event registration's half-word before its count, then per event a half-word, a word and a half-word; the word before a dot_net refnum's counted type name; an auto_ref refnum's lead byte, then the big-endian words after its count byte, five per entry and two more; a tag refnum's counted half-words, then the version of the LabVIEW that saved the document, as lw_save_record.version. rest: what follows when it is not read, and what follows a tag refnum's version")
     VALUE(lw_type_shape, LW_TYPE_POINTER, "a: type index of the target")
-    VALUE(lw_type_shape, LW_TYPE_TYPEDEF, "a: the flag word. b: row of LW_T_TYPE holding the base. texts: the parts of its name")
+    VALUE(lw_type_shape, LW_TYPE_TYPEDEF, "a: the flag word. b: row of LW_T_TYPE holding the base. texts: the parts of its name. A pool may hold a second typedef of the same name whose base is the plain integer of an enum's width, with no labels; it is read as stored")
     VALUE(lw_type_shape, LW_TYPE_POLY, "a: the id")
     VALUE(lw_type_shape, LW_TYPE_TAG, "a: the kind. b: the four bytes before it, whose meaning is not known. extra: the big-endian word after the kind, when the body holds one: the version of the LabVIEW that saved the document, as lw_save_record.version. rest: what follows it")
     VALUE(lw_type_shape, LW_TYPE_OTHER, "rest: the whole body")
@@ -1591,40 +1591,40 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_fault_reason, LW_FAULT_DATA_SPACE_STOPPED, "the walk of the default values stopped at lw_fault.at")
     VALUE(lw_fault_reason, LW_FAULT_DECLARED_UNDECODED, "")
     VALUE(lw_fault_reason, LW_FAULT_HEAP_LENGTH_WIDTH, "framing of the heap stopped at lw_fault.at")
-    VALUE(lw_fault_reason, LW_FAULT_OLDER_FORM_NOT_DERIVED, "a heap in a form of LabVIEW 8.6 or earlier that the derived tables do not read: no object is derived from it")
-    VALUE(lw_link_slot, LW_LINK_SLOT_BASIC_NAME, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_BASIC_PATH, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_PATH_EMPTY_TAIL, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_BASIC_TAIL, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_TWO_WORD, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_VI_REFERENCE_FLAG, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_VI_REFERENCE, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_TYPED_TAIL, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_OFFSETS, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_LEGACY_OFFSETS, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_HEAP_PATH, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_SUB_VI_NAME, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_FLAG, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_FIXED_SKIP, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_NAME, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_PATH, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_BOOLEAN, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_STRING, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_COUNT, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_API_CACHE_HEAD, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_API_CACHE, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_HEAP_API_OFFSETS, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_FILE_TAIL, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_ASSEMBLY_PATH, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_ASSEMBLY_NAME, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_FUNCTION_NAME, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_TYPE_DESCRIPTOR, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_TOP_INDEX, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_OWNERS, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_LENGTH, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_TAG, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_NAME, "")
-    VALUE(lw_link_slot, LW_LINK_SLOT_GUID, "")
+    VALUE(lw_fault_reason, LW_FAULT_OLDER_FORM_NOT_DERIVED, "a heap in the BDHc/FPHc or BDHP/FPHP form, which the derived tables do not read: no object is derived from it")
+    VALUE(lw_link_slot, LW_LINK_SLOT_BASIC_NAME, "the target's qualified name: the libraries that own it, outermost first, then its name")
+    VALUE(lw_link_slot, LW_LINK_SLOT_BASIC_PATH, "the path of the target file: a link's first path")
+    VALUE(lw_link_slot, LW_LINK_SLOT_PATH_EMPTY_TAIL, "the four bytes after a path of no bytes; role not established")
+    VALUE(lw_link_slot, LW_LINK_SLOT_BASIC_TAIL, "the bytes after the basic path in files of LabVIEW 8.5 and later; role not established")
+    VALUE(lw_link_slot, LW_LINK_SLOT_TWO_WORD, "a number of two bytes, or four when its top bit is set; role not established")
+    VALUE(lw_link_slot, LW_LINK_SLOT_VI_REFERENCE_FLAG, "from LabVIEW 14, a byte; unless it is 0xff, no LW_LINK_SLOT_VI_REFERENCE follows")
+    VALUE(lw_link_slot, LW_LINK_SLOT_VI_REFERENCE, "twelve bytes of a typed link; role not established")
+    VALUE(lw_link_slot, LW_LINK_SLOT_TYPED_TAIL, "four bytes ending a typed link from LabVIEW 12; role not established")
+    VALUE(lw_link_slot, LW_LINK_SLOT_OFFSETS, "words: oids of objects of the linking file that use the target")
+    VALUE(lw_link_slot, LW_LINK_SLOT_LEGACY_OFFSETS, "words of files before LabVIEW 8.6, read as LW_LINK_SLOT_OFFSETS")
+    VALUE(lw_link_slot, LW_LINK_SLOT_HEAP_PATH, "the path of the file of the library that owns the target; empty when none is recorded")
+    VALUE(lw_link_slot, LW_LINK_SLOT_SUB_VI_NAME, "a name an IUVI link holds after its paths; role not established")
+    VALUE(lw_link_slot, LW_LINK_SLOT_FLAG, "a byte; of a VIVI link, not 0 when a GUID follows")
+    VALUE(lw_link_slot, LW_LINK_SLOT_FIXED_SKIP, "bytes of a fixed length whose role is not established")
+    VALUE(lw_link_slot, LW_LINK_SLOT_NAME, "a qualified name of a list of names and paths")
+    VALUE(lw_link_slot, LW_LINK_SLOT_PATH, "the path that follows a LW_LINK_SLOT_NAME")
+    VALUE(lw_link_slot, LW_LINK_SLOT_BOOLEAN, "a boolean of one or two bytes; role not established")
+    VALUE(lw_link_slot, LW_LINK_SLOT_STRING, "a string with a four-byte length; role by kind")
+    VALUE(lw_link_slot, LW_LINK_SLOT_COUNT, "the number of entries of the list that follows")
+    VALUE(lw_link_slot, LW_LINK_SLOT_API_CACHE_HEAD, "the head of an API cache; role not established")
+    VALUE(lw_link_slot, LW_LINK_SLOT_API_CACHE, "numbers of an API cache; role not established")
+    VALUE(lw_link_slot, LW_LINK_SLOT_HEAP_API_OFFSETS, "LW_LINK_SLOT_OFFSETS of a link of kind DyOM, PNOM or one whose kind ends in PI")
+    VALUE(lw_link_slot, LW_LINK_SLOT_FILE_TAIL, "four bytes before the offsets of a link to a file; role not established")
+    VALUE(lw_link_slot, LW_LINK_SLOT_ASSEMBLY_PATH, "the path of a .NET assembly, from LabVIEW 10")
+    VALUE(lw_link_slot, LW_LINK_SLOT_ASSEMBLY_NAME, "one of the four names of a .NET assembly, before LabVIEW 8.5")
+    VALUE(lw_link_slot, LW_LINK_SLOT_FUNCTION_NAME, "the name of the function a shared-library link calls")
+    VALUE(lw_link_slot, LW_LINK_SLOT_TYPE_DESCRIPTOR, "a type descriptor, stepped over unread")
+    VALUE(lw_link_slot, LW_LINK_SLOT_TOP_INDEX, "a top-level type index after the type descriptors; role not established")
+    VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_OWNERS, "the owners of a member, outermost first")
+    VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_LENGTH, "the length byte of a member's name record")
+    VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_TAG, "the tag byte of a member's name record; role not established")
+    VALUE(lw_link_slot, LW_LINK_SLOT_MEMBER_NAME, "the member's name")
+    VALUE(lw_link_slot, LW_LINK_SLOT_GUID, "the GUID of a VIVI link, as 36 characters")
     BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_STORED_VALUE0, "")
     BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_FRONT_PANEL_OPERATION, "")
     BIT(lw_type_map_flags, LW_TYPE_MAP_FLAG_UNSTORED3, "")
@@ -1672,8 +1672,8 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_HEAP_TYPES, "heap_types", heap_types, lw_heap_types, LW_STORED, "one per DTHP section")
     INFO(LW_T_DATA_SPACE, "data_space", data_space, lw_data_space, LW_STORED, "one per DFDS section")
     INFO(LW_T_DATA_SLOT, "data_slot", data_slot, lw_data_slot, LW_STORED, "one default value")
-    INFO(LW_T_LINK_LIST, "link_list", link_list, lw_link_list, LW_STORED, "one per link info section")
-    INFO(LW_T_LINK, "link", link, lw_link, LW_STORED, "one dependency")
+    INFO(LW_T_LINK_LIST, "link_list", link_list, lw_link_list, LW_STORED, "one per link info section. The links of a list are consecutive rows, and the lists cover LW_T_LINK in order")
+    INFO(LW_T_LINK, "link", link, lw_link, LW_STORED, "one dependency; a list's links are consecutive rows")
     INFO(LW_T_LINK_PART, "link_part", link_part, lw_link_part, LW_STORED, "the pieces of a dependency's body, in file order")
     INFO(LW_T_TEXT_BLOCK, "text_block", text_block, lw_text_block, LW_STORED, "one per section that holds texts")
     INFO(LW_T_NUMBER_BLOCK, "number_block", number_block, lw_number_block, LW_STORED, "one per section that holds numbers")
@@ -1718,15 +1718,15 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_FRAME, "frame", frame, lw_frame, LW_DERIVED, "the frames of the structures")
     INFO(LW_T_CASE_RANGE, "case_range", case_range, lw_case_range, LW_DERIVED, "the selector values of the frames")
     INFO(LW_T_CONSTANT, "constant", constant, lw_constant, LW_DERIVED, "the constants of a diagram, read by their types")
-    INFO(LW_T_CONTROL, "control", control, lw_control, LW_DERIVED, "the controls and indicators of a panel")
+    INFO(LW_T_CONTROL, "control", control, lw_control, LW_DERIVED, "the controls and indicators of a panel. A control file (LVCC) mostly has one; its CONP type is the typedef that wraps it, not its type row")
     INFO(LW_T_DRAW, "draw", draw, lw_draw, LW_DERIVED, "what a viewer shows, in the order to paint it, for each diagram and each panel")
     INFO(LW_T_DERIVED_WORD, "derived_word", derived_word, lw_word, LW_DERIVED, "lists of numbers owned by rows of derived tables")
     INFO(LW_T_DERIVED_TEXT, "derived_text", derived_text, lw_text, LW_DERIVED, "lists of texts owned by rows of derived tables")
-    INFO(LW_T_LINK_NAME, "link_name", link_name, lw_link_name, LW_DERIVED, "what each dependency is called")
-    INFO(LW_T_LINK_PATH, "link_path", link_path, lw_link_path, LW_DERIVED, "where each dependency's files are, as path components")
-    INFO(LW_T_TYPE_VIEW, "type_view", type_view, lw_type_view, LW_DERIVED, "what each type comes to: resolved, element, members")
+    INFO(LW_T_LINK_NAME, "link_name", link_name, lw_link_name, LW_DERIVED, "what each dependency is called: row i names link i")
+    INFO(LW_T_LINK_PATH, "link_path", link_path, lw_link_path, LW_DERIVED, "where each dependency's files are, as path components. A link's rows are in part order; the first, of slot LW_LINK_SLOT_BASIC_PATH, is the target file; one of slot LW_LINK_SLOT_HEAP_PATH is the file of the library that owns the target, empty when none is recorded. A relative path in a document nested in another is observed to resolve against the outer file's path followed by the instance, as a folder, and some one level higher")
+    INFO(LW_T_TYPE_VIEW, "type_view", type_view, lw_type_view, LW_DERIVED, "what each type comes to: resolved, element, members; one row per row of LW_T_TYPE")
     INFO(LW_T_TYPE_MEMBER, "type_member", type_member, lw_type_member, LW_DERIVED, "the members of clusters and connector panes")
-    INFO(LW_T_PANE_SLOT, "pane_slot", pane_slot, lw_pane_slot, LW_DERIVED, "the terminals of the connector pane")
+    INFO(LW_T_PANE_SLOT, "pane_slot", pane_slot, lw_pane_slot, LW_DERIVED, "the terminals of the connector pane, in pane order; a library (LVAR) has none")
     INFO(LW_T_SUMMARY, "summary", summary, lw_summary, LW_DERIVED, "one row: what the file is")
     INFO(LW_T_UTF8_TEXT, "utf8_text", utf8_text, lw_utf8_text, LW_DERIVED, "every text that is not plain ASCII, as UTF-8")
     INFO(LW_T_COVERAGE, "coverage", coverage, lw_coverage, LW_DERIVED, "per section, how much of it the library understands")

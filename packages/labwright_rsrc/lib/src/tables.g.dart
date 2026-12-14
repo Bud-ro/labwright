@@ -277,7 +277,7 @@ enum LwTypeShape {
   /// A: type index of the target.
   pointer(9),
 
-  /// A: the flag word. b: row of LW_T_TYPE holding the base. texts: the parts of its name.
+  /// A: the flag word. b: row of LW_T_TYPE holding the base. texts: the parts of its name. A pool may hold a second typedef of the same name whose base is the plain integer of an enum's width, with no labels; it is read as stored.
   typedef(10),
 
   /// A: the id.
@@ -1757,7 +1757,7 @@ enum LwFaultReason {
   /// Framing of the heap stopped at lw_fault.at.
   heapLengthWidth(22),
 
-  /// A heap in a form of LabVIEW 8.6 or earlier that the derived tables do not read: no object is derived from it.
+  /// A heap in the BDHc/FPHc or BDHP/FPHP form, which the derived tables do not read: no object is derived from it.
   olderFormNotDerived(23);
 
   const LwFaultReason(this.value);
@@ -1767,38 +1767,103 @@ enum LwFaultReason {
 
 /// The values of `lw_link_slot`.
 enum LwLinkSlot {
+  /// The target's qualified name: the libraries that own it, outermost first, then its name.
   basicName(0),
+
+  /// The path of the target file: a link's first path.
   basicPath(1),
+
+  /// The four bytes after a path of no bytes; role not established.
   pathEmptyTail(2),
+
+  /// The bytes after the basic path in files of LabVIEW 8.5 and later; role not established.
   basicTail(3),
+
+  /// A number of two bytes, or four when its top bit is set; role not established.
   twoWord(4),
+
+  /// From LabVIEW 14, a byte; unless it is 0xff, no LW_LINK_SLOT_VI_REFERENCE follows.
   viReferenceFlag(5),
+
+  /// Twelve bytes of a typed link; role not established.
   viReference(6),
+
+  /// Four bytes ending a typed link from LabVIEW 12; role not established.
   typedTail(7),
+
+  /// Words: oids of objects of the linking file that use the target.
   offsets(8),
+
+  /// Words of files before LabVIEW 8.6, read as LW_LINK_SLOT_OFFSETS.
   legacyOffsets(9),
+
+  /// The path of the file of the library that owns the target; empty when none is recorded.
   heapPath(10),
+
+  /// A name an IUVI link holds after its paths; role not established.
   subViName(11),
+
+  /// A byte; of a VIVI link, not 0 when a GUID follows.
   flag(12),
+
+  /// Bytes of a fixed length whose role is not established.
   fixedSkip(13),
+
+  /// A qualified name of a list of names and paths.
   name(14),
+
+  /// The path that follows a LW_LINK_SLOT_NAME.
   path(15),
+
+  /// A boolean of one or two bytes; role not established.
   boolean(16),
+
+  /// A string with a four-byte length; role by kind.
   string(17),
+
+  /// The number of entries of the list that follows.
   count(18),
+
+  /// The head of an API cache; role not established.
   apiCacheHead(19),
+
+  /// Numbers of an API cache; role not established.
   apiCache(20),
+
+  /// LW_LINK_SLOT_OFFSETS of a link of kind DyOM, PNOM or one whose kind ends in PI.
   heapApiOffsets(21),
+
+  /// Four bytes before the offsets of a link to a file; role not established.
   fileTail(22),
+
+  /// The path of a .NET assembly, from LabVIEW 10.
   assemblyPath(23),
+
+  /// One of the four names of a .NET assembly, before LabVIEW 8.5.
   assemblyName(24),
+
+  /// The name of the function a shared-library link calls.
   functionName(25),
+
+  /// A type descriptor, stepped over unread.
   typeDescriptor(26),
+
+  /// A top-level type index after the type descriptors; role not established.
   topIndex(27),
+
+  /// The owners of a member, outermost first.
   memberOwners(28),
+
+  /// The length byte of a member's name record.
   memberLength(29),
+
+  /// The tag byte of a member's name record; role not established.
   memberTag(30),
+
+  /// The member's name.
   memberName(31),
+
+  /// The GUID of a VIVI link, as 36 characters.
   guid(32);
 
   const LwLinkSlot(this.value);
@@ -1969,10 +2034,10 @@ mixin _LwDocumentTables {
   /// One default value.
   LwDataSlotRows get dataSlots => _view(LwTable.dataSlots, LwDataSlotRows.rowSize, LwDataSlotRows._);
 
-  /// One per link info section.
+  /// One per link info section. The links of a list are consecutive rows, and the lists cover LW_T_LINK in order.
   LwLinkListRows get linkLists => _view(LwTable.linkLists, LwLinkListRows.rowSize, LwLinkListRows._);
 
-  /// One dependency.
+  /// One dependency; a list's links are consecutive rows.
   LwLinkRows get links => _view(LwTable.links, LwLinkRows.rowSize, LwLinkRows._);
 
   /// The pieces of a dependency's body, in file order.
@@ -2111,7 +2176,7 @@ mixin _LwDocumentTables {
   /// The constants of a diagram, read by their types.
   LwConstantRows get constants => _view(LwTable.constants, LwConstantRows.rowSize, LwConstantRows._);
 
-  /// The controls and indicators of a panel.
+  /// The controls and indicators of a panel. A control file (LVCC) mostly has one; its CONP type is the typedef that wraps it, not its type row.
   LwControlRows get controls => _view(LwTable.controls, LwControlRows.rowSize, LwControlRows._);
 
   /// What a viewer shows, in the order to paint it, for each diagram and each panel.
@@ -2123,19 +2188,19 @@ mixin _LwDocumentTables {
   /// Lists of texts owned by rows of derived tables.
   LwDerivedTextRows get derivedTexts => _view(LwTable.derivedTexts, LwDerivedTextRows.rowSize, LwDerivedTextRows._);
 
-  /// What each dependency is called.
+  /// What each dependency is called: row i names link i.
   LwLinkNameRows get linkNames => _view(LwTable.linkNames, LwLinkNameRows.rowSize, LwLinkNameRows._);
 
-  /// Where each dependency's files are, as path components.
+  /// Where each dependency's files are, as path components. A link's rows are in part order; the first, of slot LW_LINK_SLOT_BASIC_PATH, is the target file; one of slot LW_LINK_SLOT_HEAP_PATH is the file of the library that owns the target, empty when none is recorded. A relative path in a document nested in another is observed to resolve against the outer file's path followed by the instance, as a folder, and some one level higher.
   LwLinkPathRows get linkPaths => _view(LwTable.linkPaths, LwLinkPathRows.rowSize, LwLinkPathRows._);
 
-  /// What each type comes to: resolved, element, members.
+  /// What each type comes to: resolved, element, members; one row per row of LW_T_TYPE.
   LwTypeViewRows get typeViews => _view(LwTable.typeViews, LwTypeViewRows.rowSize, LwTypeViewRows._);
 
   /// The members of clusters and connector panes.
   LwTypeMemberRows get typeMembers => _view(LwTable.typeMembers, LwTypeMemberRows.rowSize, LwTypeMemberRows._);
 
-  /// The terminals of the connector pane.
+  /// The terminals of the connector pane, in pane order; a library (LVAR) has none.
   LwPaneSlotRows get paneSlots => _view(LwTable.paneSlots, LwPaneSlotRows.rowSize, LwPaneSlotRows._);
 
   /// One row: what the file is.
@@ -5707,7 +5772,7 @@ final class LwSectionRows extends LwRows {
   /// The section id within its block.
   int id(int i) => _i32[i * 8 + 1];
 
-  /// Platform code page; empty when the section has none.
+  /// Empty when the section has none.
   LwSpan name(int i) => LwSpan(_u32[i * 8 + 2] << _wordBits | _u32[i * 8 + 3]);
 
   /// Its place among the sections in the data area.
@@ -5866,7 +5931,7 @@ final class LwTextRows extends LwRows {
   @override
   LwTable get tableId => LwTable.texts;
 
-  /// Platform code page.
+  /// One text of a list a stored row owns.
   LwSpan text(int i) => LwSpan(_u32[i * 2] << _wordBits | _u32[i * 2 + 1]);
 }
 
@@ -5947,7 +6012,7 @@ final class LwRecordRows extends LwRows {
   /// Values: [LwRecordShape].
   LwRecordShape shape(int i) => LwRecordShape.values[_u8[i * 16 + 6]];
 
-  /// Bits. Values: [LwRecordForm].
+  /// lw_record_form bits. Values: [LwRecordForm].
   LwRecordForm form(int i) => LwRecordForm(_u8[i * 16 + 7]);
 
   /// By shape. The bytes of an LW_RECORD_BYTES record are undecoded when its id has no row of LW_T_ATTRIBUTE or one of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER.
@@ -6074,7 +6139,7 @@ final class LwTypeRows extends LwRows {
   /// 1 when the type carries a label, which may be empty: its flags byte says so apart from the label's length.
   bool hasLabel(int i) => _u8[i * 56 + 3] != 0;
 
-  /// Platform code page.
+  /// The label the type carries; empty when it has none.
   LwSpan label(int i) => LwSpan(_u32[i * 14 + 1] << _wordBits | _u32[i * 14 + 2]);
 
   /// By shape.
@@ -6344,7 +6409,7 @@ final class LwDataSlotBuilder extends LwDataSlotRows {
   }
 }
 
-/// One per link info section.
+/// One per link info section. The links of a list are consecutive rows, and the lists cover LW_T_LINK in order.
 final class LwLinkListRows extends LwRows {
   LwLinkListRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -6362,14 +6427,14 @@ final class LwLinkListRows extends LwRows {
   /// The list's version word.
   int version(int i) => _u16[i * 22 + 2];
 
-  /// 1 when the library name and words are present; the name may be empty.
+  /// 1 when qualified_name and words are present.
   bool hasLibrary(int i) => _u16[i * 22 + 3] != 0;
 
   /// The root four characters.
   int root(int i) => _u32[i * 11 + 2];
 
-  /// The qualified name of the owning library.
-  LwSpan library(int i) => LwSpan(_u32[i * 11 + 3] << _wordBits | _u32[i * 11 + 4]);
+  /// The file's own qualified name: the libraries that own it, outermost first, then its name, joined by ':'.
+  LwSpan qualifiedName(int i) => LwSpan(_u32[i * 11 + 3] << _wordBits | _u32[i * 11 + 4]);
 
   /// Numbers whose role is not known. Rows of [LwWordRows].
   int wordsFirst(int i) => _u32[i * 11 + 5];
@@ -6396,7 +6461,7 @@ final class LwLinkListBuilder extends LwLinkListRows {
   void setVersion(int i, int value) => _u16[i * 22 + 2] = value;
   void setHasLibrary(int i, bool value) => _u16[i * 22 + 3] = value ? 1 : 0;
   void setRoot(int i, int value) => _u32[i * 11 + 2] = value;
-  void setLibrary(int i, LwSpan value) {
+  void setQualifiedName(int i, LwSpan value) {
     _u32[i * 11 + 3] = value.at;
     _u32[i * 11 + 4] = value.len;
   }
@@ -6411,7 +6476,7 @@ final class LwLinkListBuilder extends LwLinkListRows {
   }
 }
 
-/// One dependency.
+/// One dependency; a list's links are consecutive rows.
 final class LwLinkRows extends LwRows {
   LwLinkRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -6467,7 +6532,7 @@ final class LwLinkPartRows extends LwRows {
   /// By kind.
   int extent(int i) => _u32[i * 7 + 2];
 
-  /// By kind: a path's body, or a text, platform code page.
+  /// By kind: a path's body, or a text.
   LwSpan bytes(int i) => LwSpan(_u32[i * 7 + 3] << _wordBits | _u32[i * 7 + 4]);
 
   /// Bytes the grammar steps over.
@@ -6742,7 +6807,7 @@ final class LwVersionRows extends LwRows {
   /// The version as text.
   LwSpan versionText(int i) => LwSpan(_u32[i * 9 + 3] << _wordBits | _u32[i * 9 + 4]);
 
-  /// Platform code page.
+  /// The record's second text, after the version text.
   LwSpan infoText(int i) => LwSpan(_u32[i * 9 + 5] << _wordBits | _u32[i * 9 + 6]);
 
   /// What follows.
@@ -6795,7 +6860,7 @@ final class LwSaveRecordRows extends LwRows {
   /// The section. Rows of [LwSectionRows].
   int section(int i) => _u32[i * 34];
 
-  /// The saving version.
+  /// A version word laid out as lw_version.version, whose patch digit is 0 in every document of the corpus; not the full version of the LabVIEW that saved the file, which is lw_summary.version.
   int version(int i) => _u32[i * 34 + 1];
 
   /// Values: [LwSaveStatus].
@@ -6807,7 +6872,7 @@ final class LwSaveRecordRows extends LwRows {
   /// Further option bits.
   int flags12(int i) => _u32[i * 34 + 4];
 
-  /// , and bits whose meaning is not known. Values: [LwViState].
+  /// lw_vi_state, and bits whose meaning is not known. Values: [LwViState].
   LwViState stateFlags(int i) => LwViState(_u32[i * 34 + 5]);
 
   /// Role not known.
@@ -6825,13 +6890,13 @@ final class LwSaveRecordRows extends LwRows {
   /// Role not known.
   int unknown16(int i) => _u16[i * 68 + 20];
 
-  /// , and bits whose meaning is not known. Values: [LwViWindow].
+  /// lw_vi_window, and bits whose meaning is not known. Values: [LwViWindow].
   LwViWindow windowFlags(int i) => LwViWindow(_u16[i * 68 + 21]);
 
   /// The toolbar buttons hidden, and bits whose meaning is not known. Values: [LwViButtons].
   LwViButtons hiddenButtons(int i) => LwViButtons(_u16[i * 68 + 22]);
 
-  /// , and bits whose meaning is not known. Values: [LwViPanel].
+  /// lw_vi_panel, and bits whose meaning is not known. Values: [LwViPanel].
   LwViPanel frontPanelFlags(int i) => LwViPanel(_u16[i * 68 + 23]);
 
   /// The execution priority. Values: [LwViPriority].
@@ -7126,7 +7191,7 @@ final class LwFontRows extends LwRows {
   /// Role not known.
   int metricB(int i) => _u16[i * 12 + 7];
 
-  /// Platform code page.
+  /// The font's name; empty when it has none.
   LwSpan name(int i) => LwSpan(_u32[i * 6 + 4] << _wordBits | _u32[i * 6 + 5]);
 }
 
@@ -7762,7 +7827,7 @@ final class LwTagEntryRows extends LwRows {
   @override
   LwTable get tableId => LwTable.tagEntries;
 
-  /// Platform code page.
+  /// The tag's name.
   LwSpan name(int i) => LwSpan(_u32[i * 6] << _wordBits | _u32[i * 6 + 1]);
 
   /// The value, one row, when framed. Rows of [LwVariantRows].
@@ -7815,7 +7880,7 @@ final class LwVariantRows extends LwRows {
   int poolFirst(int i) => _u32[i * 14 + 2];
   int poolCount(int i) => _u32[i * 14 + 3];
 
-  /// Platform code page: an attribute's name.
+  /// An attribute's name.
   LwSpan name(int i) => LwSpan(_u32[i * 14 + 4] << _wordBits | _u32[i * 14 + 5]);
 
   /// The value of the top-level type, flattened by it.
@@ -8676,7 +8741,7 @@ final class LwDirectoryEntryRows extends LwRows {
   /// The member's kind.
   int kind(int i) => _u32[i * 10 + 1];
 
-  /// A version as lw_version.version.
+  /// The member's lw_save_record.version, where the member has one.
   int version(int i) => _u32[i * 10 + 2];
 
   /// The word at offset 12, role not known.
@@ -8694,7 +8759,7 @@ final class LwDirectoryEntryRows extends LwRows {
   /// The word at offset 28, role not known.
   int unknown28(int i) => _u32[i * 10 + 7];
 
-  /// Platform code page: the member's name.
+  /// The member's name.
   LwSpan name(int i) => LwSpan(_u32[i * 10 + 8] << _wordBits | _u32[i * 10 + 9]);
 }
 
@@ -8919,13 +8984,13 @@ final class LwNodeRows extends LwRows {
   int terminalsFirst(int i) => _u32[i * 16 + 6];
   int terminalsCount(int i) => _u32[i * 16 + 7];
 
-  /// Foreign call: the symbol called, platform code page.
+  /// Foreign call: the symbol called.
   LwSpan text(int i) => LwSpan(_u32[i * 16 + 8] << _wordBits | _u32[i * 16 + 9]);
 
   /// Foreign call: the library, as a path body.
   LwSpan path(int i) => LwSpan(_u32[i * 16 + 10] << _wordBits | _u32[i * 16 + 11]);
 
-  /// Of path. Values: [LwPathBase].
+  /// lw_path_base of path. Values: [LwPathBase].
   LwPathBase pathBase(int i) => LwPathBase.values[_u32[i * 16 + 12]];
 
   /// The components of path, outermost first. Rows of [LwDerivedTextRows].
@@ -8966,7 +9031,7 @@ final class LwTerminalRows extends LwRows {
   /// The object its dcoRef names, or LW_NONE. Rows of [LwObjectRows].
   int standsFor(int i) => _u32[i * 20 + 4];
 
-  /// Its object's type, else that of the part that draws it (its first child); LW_NONE when neither records one. Rows of [LwTypeRows].
+  /// Its object's type, else that of the part that draws it (its first child); LW_NONE when neither records one. Of a call's terminal of a class, the class on the caller's wire, which may differ from the class the callee's pane slot declares. Rows of [LwTypeRows].
   int type(int i) => _u32[i * 20 + 5];
 
   /// A sink for an indicator or by LW_OBJECT_SINK; a source for a control or by bit 0x1 of part_flags; a sink by LW_OBJECT_INPUT; a source for a constant; a sink when part_flags is not 0; a source when the one end of its wire not a sink; else unknown. Values: [LwDirection].
@@ -8996,7 +9061,7 @@ final class LwTerminalRows extends LwRows {
   /// The code of the picture drawn for it (its termBMPs attribute, else its part's, else its border object's); LW_NONE when none.
   int glyph(int i) => _u32[i * 20 + 11];
 
-  /// The name of the cluster member or parameter it carries, platform code page; empty when none.
+  /// The name of the cluster member or parameter it carries; empty when none.
   LwSpan name(int i) => LwSpan(_u32[i * 20 + 12] << _wordBits | _u32[i * 20 + 13]);
 
   /// Diagram coordinates: the centre of the rect (a shift register's moved 4 toward the inside of its loop), else for a built-in function's terminal the catalogue point on its icon; it need not be where a wire is drawn to.
@@ -9194,10 +9259,10 @@ final class LwWireSegmentRows extends LwRows {
   /// Diagram coordinates.
   int toY(int i) => _i32[i * 5 + 3];
 
-  /// At from. Values: [LwJunction].
+  /// lw_junction at from. Values: [LwJunction].
   LwJunction fromJunction(int i) => LwJunction.values[_u16[i * 10 + 8]];
 
-  /// At to. Values: [LwJunction].
+  /// lw_junction at to. Values: [LwJunction].
   LwJunction toJunction(int i) => LwJunction.values[_u16[i * 10 + 9]];
 }
 
@@ -9228,7 +9293,7 @@ final class LwStructureRows extends LwRows {
   /// The frame taken when no case matches, or LW_NONE. Rows of [LwFrameRows].
   int defaultFrame(int i) => _u32[i * 8 + 5];
 
-  /// What its selector label shows, platform code page; empty when it has none. The case frames of files saved by LabVIEW 8 and 9 hold no selector values in the form the library reads; for them this label, the shown frame's selector, is all that is decoded.
+  /// What its selector label shows; empty when it has none. The case frames of files saved by LabVIEW 8 and 9 hold no selector values in the form the library reads; for them this label, the shown frame's selector, is all that is decoded.
   LwSpan label(int i) => LwSpan(_u32[i * 8 + 6] << _wordBits | _u32[i * 8 + 7]);
 }
 
@@ -9291,7 +9356,7 @@ final class LwCaseRangeRows extends LwRows {
   /// Values: [LwCaseText].
   LwCaseText textForm(int i) => LwCaseText.values[_u16[i * 16 + 5]];
 
-  /// The string, or the low end of a range of strings, platform code page.
+  /// The string, or the low end of a range of strings.
   LwSpan text(int i) => LwSpan(_u32[i * 8 + 3] << _wordBits | _u32[i * 8 + 4]);
 
   /// The high end of a range of strings; empty for a single string.
@@ -9345,13 +9410,13 @@ final class LwConstantRows extends LwRows {
   /// A floating-point value; for an extended-precision value (type code 0x0b), the nearest double; raw is exact.
   double number(int i) => _f64[i * 13 + 3];
 
-  /// A text or path body, platform code page.
+  /// A text or path body.
   LwSpan text(int i) => LwSpan(_u32[i * 26 + 8] << _wordBits | _u32[i * 26 + 9]);
 
   /// The flattened value as the file holds it. A constant with no constValue attribute (0x26c), as files of LabVIEW 8.0 to 9.0 hold them, holds the value of the default data its tdOffset attribute (0x127) names, a 0-based place among the entries of the file's one type map; empty when that entry has no data slot.
   LwSpan raw(int i) => LwSpan(_u32[i * 26 + 10] << _wordBits | _u32[i * 26 + 11]);
 
-  /// The label shown beside it, platform code page; empty when none.
+  /// The label shown beside it; empty when none.
   LwSpan label(int i) => LwSpan(_u32[i * 26 + 12] << _wordBits | _u32[i * 26 + 13]);
 
   /// How it is shown: the characters its formatStyle attribute packs in a number; empty when none.
@@ -9379,7 +9444,7 @@ final class LwConstantRows extends LwRows {
   int fraction(int i) => _u64[i * 13 + 12];
 }
 
-/// The controls and indicators of a panel.
+/// The controls and indicators of a panel. A control file (LVCC) mostly has one; its CONP type is the typedef that wraps it, not its type row.
 final class LwControlRows extends LwRows {
   LwControlRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -9516,11 +9581,11 @@ final class LwDerivedTextRows extends LwRows {
   @override
   LwTable get tableId => LwTable.derivedTexts;
 
-  /// Platform code page.
+  /// One text of a list a derived row owns.
   LwSpan text(int i) => LwSpan(_u32[i * 2] << _wordBits | _u32[i * 2 + 1]);
 }
 
-/// What each dependency is called.
+/// What each dependency is called: row i names link i.
 final class LwLinkNameRows extends LwRows {
   LwLinkNameRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -9535,7 +9600,7 @@ final class LwLinkNameRows extends LwRows {
   int textsCount(int i) => _u32[i * 2 + 1];
 }
 
-/// Where each dependency's files are, as path components.
+/// Where each dependency's files are, as path components. A link's rows are in part order; the first, of slot LW_LINK_SLOT_BASIC_PATH, is the target file; one of slot LW_LINK_SLOT_HEAP_PATH is the file of the library that owns the target, empty when none is recorded. A relative path in a document nested in another is observed to resolve against the outer file's path followed by the instance, as a folder, and some one level higher.
 final class LwLinkPathRows extends LwRows {
   LwLinkPathRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -9563,7 +9628,7 @@ final class LwLinkPathRows extends LwRows {
   bool inViLib(int i) => _u32[i * 6 + 5] != 0;
 }
 
-/// What each type comes to: resolved, element, members.
+/// What each type comes to: resolved, element, members; one row per row of LW_T_TYPE.
 final class LwTypeViewRows extends LwRows {
   LwTypeViewRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -9604,7 +9669,7 @@ final class LwTypeMemberRows extends LwRows {
   int type(int i) => _u32[i * 1];
 }
 
-/// The terminals of the connector pane.
+/// The terminals of the connector pane, in pane order; a library (LVAR) has none.
 final class LwPaneSlotRows extends LwRows {
   LwPaneSlotRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -9631,10 +9696,10 @@ final class LwSummaryRows extends LwRows {
   @override
   LwTable get tableId => LwTable.summaries;
 
-  /// The file's name as it records it, platform code page; empty for a library (LVAR).
+  /// The file's name as it records it; empty for a library (LVAR).
   LwSpan name(int i) => LwSpan(_u32[i * 11] << _wordBits | _u32[i * 11 + 1]);
 
-  /// Its window title, platform code page; empty when it has none, and for a library.
+  /// Its window title; empty when it has none, and for a library.
   LwSpan title(int i) => LwSpan(_u32[i * 11 + 2] << _wordBits | _u32[i * 11 + 3]);
 
   /// The LabVIEW that saved it, or LW_NONE. Rows of [LwVersionRows].
@@ -9720,7 +9785,7 @@ final class LwObjectTextRows extends LwRows {
   /// Values: [LwObjectTextKind].
   LwObjectTextKind kind(int i) => LwObjectTextKind.values[_u32[i * 4 + 1]];
 
-  /// Platform code page.
+  /// The text, of the kind `kind` names.
   LwSpan text(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
 }
 

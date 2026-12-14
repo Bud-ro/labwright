@@ -224,7 +224,7 @@ pub fn ofDocument(doc: *const Doc, objects: []const rows.Object) Verdict {
     for (doc.get(.text)) |t| v.add(doc.bytesOf(t.text));
     for (doc.get(.type)) |t| v.add(doc.bytesOf(t.label));
     for (doc.get(.text_block)) |t| v.add(doc.bytesOf(t.text));
-    for (doc.get(.link_list)) |l| v.add(doc.bytesOf(l.library));
+    for (doc.get(.link_list)) |l| v.add(doc.bytesOf(l.qualified_name));
     for (doc.get(.font)) |f| v.add(doc.bytesOf(f.name));
     for (doc.get(.version)) |t| {
         v.add(doc.bytesOf(t.version_text));

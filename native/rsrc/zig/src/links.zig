@@ -655,9 +655,9 @@ pub fn decode(b: *Builder, body: []const u8, base: u32, section: u32, version_wo
             restore(b, m);
             continue;
         };
-        var row: rows.LinkList = .{ .section = section, .version = be16(body, 0), .has_library = @intFromBool(place.library), .root = be32(body, header.root_at), .library = .empty, .words_first = @intCast(b.word.items.len), .words_count = 0, .links_first = links_first, .links_count = walked.links, .rest = .empty };
+        var row: rows.LinkList = .{ .section = section, .version = be16(body, 0), .has_library = @intFromBool(place.library), .root = be32(body, header.root_at), .qualified_name = .empty, .words_first = @intCast(b.word.items.len), .words_count = 0, .links_first = links_first, .links_count = walked.links, .rest = .empty };
         if (place.library) {
-            row.library = .{ .at = base + header.name_at + 1, .len = @intCast(name_len) };
+            row.qualified_name = .{ .at = base + header.name_at + 1, .len = @intCast(name_len) };
             const words_at = header.name_at + types.pascalPadded(name_len);
             const wn: usize = be16(body, words_at);
             const words_first: u32 = @intCast(b.word.items.len);
@@ -726,10 +726,10 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
     try types.put16(out, l.version);
     try types.put32(out, l.root);
     if (l.has_library != 0) {
-        const name = tv.bytesOf(l.library);
+        const name = tv.bytesOf(l.qualified_name);
         try out.append(gpa, @truncate(name.len));
         try out.appendSlice(gpa, name);
-        try out.markField(.link_list, row, "library", out.at() - name.len);
+        try out.markField(.link_list, row, "qualified_name", out.at() - name.len);
         if ((1 + name.len) & 1 != 0) try out.append(gpa, 0);
         try types.encodeWords16(tv, out, l.words_first, l.words_count);
     }

@@ -659,7 +659,9 @@ typedef enum lw_type_shape : uint8_t {
                              lw_save_record.version. rest: what follows when it is not read, and what follows a tag
                              refnum's version */
   LW_TYPE_POINTER,        /* a: type index of the target */
-  LW_TYPE_TYPEDEF,        /* a: the flag word. b: row of LW_T_TYPE holding the base. texts: the parts of its name */
+  LW_TYPE_TYPEDEF,        /* a: the flag word. b: row of LW_T_TYPE holding the base. texts: the parts of its name.
+                             A pool may hold a second typedef of the same name whose base is the plain integer
+                             of an enum's width, with no labels; it is read as stored */
   LW_TYPE_POLY,           /* a: the id */
   LW_TYPE_TAG,            /* a: the kind. b: the four bytes before it, whose meaning is not known. extra: the
                              big-endian word after the kind, when the body holds one: the version of the LabVIEW that
@@ -769,10 +771,10 @@ typedef struct lw_data_slot {
 typedef struct lw_link_list {
   lw_section_row section;
   uint16_t version;
-  uint16_t has_library;   /* 1 when the library name and words below are present in the file; the name may be
-                             empty */
+  uint16_t has_library;   /* 1 when qualified_name and the words below are present in the file */
   uint32_t root;          /* fourcc */
-  lw_span library;        /* text: the qualified name of the owning library */
+  lw_span qualified_name; /* text: the file's own qualified name: the libraries that own it, outermost first,
+                             then its name, joined by ':' */
   lw_word_row words_first; /* numbers whose role is not known */
   uint32_t words_count;
   lw_link_row links_first;
@@ -780,7 +782,8 @@ typedef struct lw_link_list {
   lw_span rest;           /* undecoded: what follows the last link the library could read */
 } lw_link_list;
 
-/* One thing the file depends on. */
+/* One thing the file depends on. The links of a list are consecutive rows, and the lists cover the
+ * table in order. */
 typedef struct lw_link {
   uint32_t kind;          /* fourcc */
   lw_link_part_row parts_first; /* its whole body in file order */
@@ -798,39 +801,39 @@ typedef enum lw_link_part_kind : uint16_t {
 
 /* Which piece of its kind's grammar a link part is. */
 typedef enum lw_link_slot : uint16_t {
-  LW_LINK_SLOT_BASIC_NAME,
-  LW_LINK_SLOT_BASIC_PATH,
-  LW_LINK_SLOT_PATH_EMPTY_TAIL,
-  LW_LINK_SLOT_BASIC_TAIL,
-  LW_LINK_SLOT_TWO_WORD,
-  LW_LINK_SLOT_VI_REFERENCE_FLAG,
-  LW_LINK_SLOT_VI_REFERENCE,
-  LW_LINK_SLOT_TYPED_TAIL,
-  LW_LINK_SLOT_OFFSETS,
-  LW_LINK_SLOT_LEGACY_OFFSETS,
-  LW_LINK_SLOT_HEAP_PATH,
-  LW_LINK_SLOT_SUB_VI_NAME,
-  LW_LINK_SLOT_FLAG,
-  LW_LINK_SLOT_FIXED_SKIP,
-  LW_LINK_SLOT_NAME,
-  LW_LINK_SLOT_PATH,
-  LW_LINK_SLOT_BOOLEAN,
-  LW_LINK_SLOT_STRING,
-  LW_LINK_SLOT_COUNT,
-  LW_LINK_SLOT_API_CACHE_HEAD,
-  LW_LINK_SLOT_API_CACHE,
-  LW_LINK_SLOT_HEAP_API_OFFSETS,
-  LW_LINK_SLOT_FILE_TAIL,
-  LW_LINK_SLOT_ASSEMBLY_PATH,
-  LW_LINK_SLOT_ASSEMBLY_NAME,
-  LW_LINK_SLOT_FUNCTION_NAME,
-  LW_LINK_SLOT_TYPE_DESCRIPTOR,
-  LW_LINK_SLOT_TOP_INDEX,
-  LW_LINK_SLOT_MEMBER_OWNERS,
-  LW_LINK_SLOT_MEMBER_LENGTH,
-  LW_LINK_SLOT_MEMBER_TAG,
-  LW_LINK_SLOT_MEMBER_NAME,
-  LW_LINK_SLOT_GUID
+  LW_LINK_SLOT_BASIC_NAME, /* the target's qualified name: the libraries that own it, outermost first, then its name */
+  LW_LINK_SLOT_BASIC_PATH, /* the path of the target file: a link's first path */
+  LW_LINK_SLOT_PATH_EMPTY_TAIL, /* the four bytes after a path of no bytes; role not established */
+  LW_LINK_SLOT_BASIC_TAIL, /* the bytes after the basic path in files of LabVIEW 8.5 and later; role not established */
+  LW_LINK_SLOT_TWO_WORD, /* a number of two bytes, or four when its top bit is set; role not established */
+  LW_LINK_SLOT_VI_REFERENCE_FLAG, /* from LabVIEW 14, a byte; unless it is 0xff, no LW_LINK_SLOT_VI_REFERENCE follows */
+  LW_LINK_SLOT_VI_REFERENCE, /* twelve bytes of a typed link; role not established */
+  LW_LINK_SLOT_TYPED_TAIL, /* four bytes ending a typed link from LabVIEW 12; role not established */
+  LW_LINK_SLOT_OFFSETS, /* words: oids of objects of the linking file that use the target */
+  LW_LINK_SLOT_LEGACY_OFFSETS, /* words of files before LabVIEW 8.6, read as LW_LINK_SLOT_OFFSETS */
+  LW_LINK_SLOT_HEAP_PATH, /* the path of the file of the library that owns the target; empty when none is recorded */
+  LW_LINK_SLOT_SUB_VI_NAME, /* a name an IUVI link holds after its paths; role not established */
+  LW_LINK_SLOT_FLAG, /* a byte; of a VIVI link, not 0 when a GUID follows */
+  LW_LINK_SLOT_FIXED_SKIP, /* bytes of a fixed length whose role is not established */
+  LW_LINK_SLOT_NAME, /* a qualified name of a list of names and paths */
+  LW_LINK_SLOT_PATH, /* the path that follows a LW_LINK_SLOT_NAME */
+  LW_LINK_SLOT_BOOLEAN, /* a boolean of one or two bytes; role not established */
+  LW_LINK_SLOT_STRING, /* a string with a four-byte length; role by kind */
+  LW_LINK_SLOT_COUNT, /* the number of entries of the list that follows */
+  LW_LINK_SLOT_API_CACHE_HEAD, /* the head of an API cache; role not established */
+  LW_LINK_SLOT_API_CACHE, /* numbers of an API cache; role not established */
+  LW_LINK_SLOT_HEAP_API_OFFSETS, /* LW_LINK_SLOT_OFFSETS of a link of kind DyOM, PNOM or one whose kind ends in PI */
+  LW_LINK_SLOT_FILE_TAIL, /* four bytes before the offsets of a link to a file; role not established */
+  LW_LINK_SLOT_ASSEMBLY_PATH, /* the path of a .NET assembly, from LabVIEW 10 */
+  LW_LINK_SLOT_ASSEMBLY_NAME, /* one of the four names of a .NET assembly, before LabVIEW 8.5 */
+  LW_LINK_SLOT_FUNCTION_NAME, /* the name of the function a shared-library link calls */
+  LW_LINK_SLOT_TYPE_DESCRIPTOR, /* a type descriptor, stepped over unread */
+  LW_LINK_SLOT_TOP_INDEX, /* a top-level type index after the type descriptors; role not established */
+  LW_LINK_SLOT_MEMBER_OWNERS, /* the owners of a member, outermost first */
+  LW_LINK_SLOT_MEMBER_LENGTH, /* the length byte of a member's name record */
+  LW_LINK_SLOT_MEMBER_TAG, /* the tag byte of a member's name record; role not established */
+  LW_LINK_SLOT_MEMBER_NAME, /* the member's name */
+  LW_LINK_SLOT_GUID /* the GUID of a VIVI link, as 36 characters */
 } lw_link_slot;
 
 typedef struct lw_link_part {
@@ -1124,11 +1127,13 @@ typedef enum lw_save_tail : uint32_t {
   LW_SAVE_TAIL_OTHER       /* tail: what follows digest96 takes none of these forms */
 } lw_save_tail;
 
-/* The save record: the saving version, the VI's kind, its settings and its status bits. Integers
+/* The save record: a version word, the VI's kind, its settings and its status bits. Integers
  * are big-endian in the file. */
 typedef struct lw_save_record {
   lw_section_row section;
-  uint32_t version;       /* the saving version, as lw_version.version */
+  uint32_t version;       /* a version word laid out as lw_version.version, whose patch digit is 0 in every
+                             document of the corpus; not the full version of the LabVIEW that saved the file,
+                             which is lw_summary.version */
   lw_save_status status_flags;
   lw_vi_options option_flags;
   uint32_t flags12;       /* further option bits */
@@ -1668,7 +1673,7 @@ typedef struct lw_directory {
 typedef struct lw_directory_entry {
   uint32_t id;            /* the id of the UCRF section that holds the member it names */
   uint32_t kind;          /* fourcc: the member's kind, as lw_file.kind gives it for a member that is a file */
-  uint32_t version;       /* a version in the form of lw_version.version */
+  uint32_t version;       /* the member's lw_save_record.version, where the member has one */
   uint32_t unknown12;     /* the words at offsets 12 to 28, whose roles are not known */
   uint32_t unknown16;
   uint32_t unknown20;
@@ -1707,8 +1712,8 @@ typedef enum lw_fault_reason : uint32_t {
   LW_FAULT_DATA_SPACE_STOPPED,       /* the walk of the default values stopped at lw_fault.at */
   LW_FAULT_DECLARED_UNDECODED,
   LW_FAULT_HEAP_LENGTH_WIDTH,        /* framing of the heap stopped at lw_fault.at */
-  LW_FAULT_OLDER_FORM_NOT_DERIVED    /* a heap in a form of LabVIEW 8.6 or earlier that the derived tables do not read:
-                                        no object is derived from it */
+  LW_FAULT_OLDER_FORM_NOT_DERIVED    /* a heap in the BDHc/FPHc or BDHP/FPHP form, which the derived tables do not
+                                        read: no object is derived from it */
 } lw_fault_reason;
 
 /* Where decoding stopped, and why. A heap of LW_T_C_HEAP (BDHc, FPHc) is framed into records and a
@@ -1976,7 +1981,8 @@ typedef struct lw_terminal {
   lw_wire_row wire;         /* the wire attached to it, or LW_NONE */
   lw_object_row stands_for; /* the object its dcoRef names, or LW_NONE */
   lw_type_row type;         /* its object's type, else that of the part that draws it (its first child); LW_NONE
-                               when neither records one */
+                               when neither records one. Of a call's terminal of a class, the class on the
+                               caller's wire, which may differ from the class the callee's pane slot declares */
   lw_direction direction;   /* whether it produces or consumes the wire's value: a sink when it stands for an
                                indicator or its objFlags hold LW_OBJECT_SINK; else a source when it stands for
                                a control or has bit LW_OBJECT_INDICATOR of part_flags; else a sink when its
@@ -2228,7 +2234,8 @@ typedef enum lw_range : uint8_t { LW_RANGE_MINIMUM = 1, LW_RANGE_MAXIMUM = 2 } l
 
 /* One control or indicator of a panel: one row per data container. The members of a cluster and the
  * elements of an array have none; read their lw_object.type and carries, the lw_label rows they own
- * and their rows of LW_T_OBJECT_TEXT. */
+ * and their rows of LW_T_OBJECT_TEXT. A control file (LVCC) mostly has one; its CONP type is the
+ * typedef that wraps it, not its type row. */
 typedef struct lw_control {
   lw_object_row object;     /* its data container */
   lw_object_row display;    /* the object that draws it, or LW_NONE. Its description and tip strip
@@ -2278,13 +2285,17 @@ typedef struct lw_link_name {
   uint32_t texts_count;
 } lw_link_name;
 
-/* Where a file of one dependency is. One row per path a link holds, in file order. In a relative
+/* Where a file of one dependency is. One row per path a link holds, in part order: the first, of slot
+ * LW_LINK_SLOT_BASIC_PATH, is the target file; one of slot LW_LINK_SLOT_HEAP_PATH is the file of the
+ * library that owns the target, empty when none is recorded. In a relative
  * path each leading empty component goes up one level from the file that holds the link, the first
  * to that file's folder, and the components after them go down from there; so read, the relative
  * paths of files kept with their dependencies name files that exist. A relative path whose first
  * component is not empty names no folder: of a link of kind IUVI or VIVI, that component is the
  * summary name of a document nested in the linking one; of a link of kind NEXF, DSEF, DNDA or DNVA,
- * it is the path's one component, a bare library or assembly name, as kernel32.dll or mscorlib. */
+ * it is the path's one component, a bare library or assembly name, as kernel32.dll or mscorlib. A
+ * relative path in a document nested in another is observed to resolve against the outer file's path
+ * followed by the instance, as a folder, and some one level higher. */
 typedef struct lw_link_path {
   lw_link_row link;
   lw_link_part_row part;    /* the link part that holds the path */
