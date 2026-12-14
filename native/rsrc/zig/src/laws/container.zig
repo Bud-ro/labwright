@@ -19,8 +19,8 @@ fn heapSectionsAreHeaps(ctx: *Ctx) void {
     }
 }
 
-fn spanField(type_: u8) bool {
-    return type_ == c.LW_SPAN or type_ == c.LW_TEXT or type_ == c.LW_UNDECODED or type_ == c.LW_CLASSED;
+fn spanField(type_: law.lw.FieldType) bool {
+    return type_ == .span or type_ == .text or type_ == .undecoded or type_ == .classed;
 }
 
 fn extentsPlaceRows(ctx: *Ctx) void {
@@ -35,7 +35,7 @@ fn extentsPlaceRows(ctx: *Ctx) void {
     defer for (&placed) |*p| p.deinit(gpa);
     for (0..law.Table.count) |t| {
         const info = law.rows.lw_describe(@intCast(t)) orelse continue;
-        if (info.layer != c.LW_STORED) continue;
+        if (info.layer != .stored) continue;
         const n = (doc.rowBytes(law.Table.of(@intCast(t)).?) catch law.oom()).len / info.row_size;
         placed[t] = std.DynamicBitSetUnmanaged.initEmpty(gpa, n) catch law.oom();
     }

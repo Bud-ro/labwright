@@ -1,13 +1,13 @@
 const refs = @import("refs");
 
 pub const Table = enum(u16) {
-    /// the file as a whole; one row
+    /// the file as a whole; one row. The file as a whole. Offsets, sizes, the second copy of the header and all padding are not here: lw_emit works them out
     file,
-    /// every section, block by block in the order the file lists them
+    /// every section, block by block in the order the file lists them. One section. Key: tag and id together, as (tag << 32) | (uint32_t)id
     section,
-    /// the body of a section the library does not read
+    /// the body of a section the library does not read. The body of a section the library carries without reading
     @"opaque",
-    /// where the file breaks a rule lw_emit would apply
+    /// where the file breaks a rule lw_emit would apply. A place where the file does not hold what the format's rules imply. lw_emit applies every rule except where a row here says otherwise, so a file that follows the rules has no rows
     deviation,
     /// lists of numbers owned by rows of other tables
     word,
@@ -15,19 +15,19 @@ pub const Table = enum(u16) {
     text,
     /// one per BDHb or FPHb section
     heap,
-    /// every record of every heap, in file order
+    /// every record of every heap, in file order. One record of a heap. A heap is a stream of records; some open a scope that later records sit inside, which makes the stream a tree. The record that closes a scope is not a row: it follows from the one that opened it. In an lw_heap's body, after its big-endian u32 length, a record begins with a lead byte and an id byte, and its id is the lead's low two bits (the page) above the id byte. A lead of 0x04 to 0x06 is an LW_RECORD_NUMBER of no value bytes. A lead above 0x1f whose low nibble is 4 to 6 is an attribute: of high nibble 0xc an LW_RECORD_BYTES, whose third byte is its length, or 0xff and a big-endian u16, or 0xfe and a big-endian u32, and then its bytes; of any other an LW_RECORD_NUMBER, followed by its value, big-endian, in as many bytes as the high nibble says (2: one, 4: two, 6: three, 8: four; 0 and 0xe none, 0xe being LW_FORM_FLAG_SET). A lead of 0x10 to 0x13 whose fourth byte is an item tag opens a scope: an LW_RECORD_OBJECT when its third byte is 2 and the items are 0xfe and the class code (big-endian u16), then 0xfd and the oid; else an LW_RECORD_LIST of as many items as its third byte says, big-endian u16 numbers after one 0xfb, or each a tag and a value (0xfd an oid; 0xfe, or 0xfa, a big-endian u16). A lead of 0x14 to 0x17 whose third byte is 1 and fourth 0xfd is an LW_RECORD_REFERENCE, the oid after it. An oid is a big-endian u16 below 0x8000, else 0x80 0x00 and a big-endian u32. A lead of 0x08 to 0x0b closes the open scope of that page and id byte and is no row; any other lead up to 0x1f is an LW_RECORD_TOKEN of those two bytes. An lw_c_heap differs where lw_record_form says
     record,
     /// the items of records that are lists
     item,
     /// one per type pool
     type_pool,
-    /// one per type descriptor
+    /// one type descriptor
     type,
-    /// one per TM80 section
+    /// one per TM80 section. Which top-level types have a default value in the data space, and how it is stored
     type_map,
     /// one per entry of a type map
     type_map_entry,
-    /// one per DTHP section
+    /// one per DTHP section. Where the types that heap objects name begin
     heap_types,
     /// one per DFDS section
     data_space,
@@ -35,125 +35,125 @@ pub const Table = enum(u16) {
     data_slot,
     /// one per link info section. The links of a list are consecutive rows, and the lists cover LW_T_LINK in order
     link_list,
-    /// one dependency; a list's links are consecutive rows
+    /// one thing the file depends on. The links of a list are consecutive rows, and the lists cover the table in order
     link,
     /// the pieces of a dependency's body, in file order
     link_part,
-    /// one per section that holds texts
+    /// one per section that holds texts. A section made of texts
     text_block,
-    /// one per section that holds numbers
+    /// one per section that holds numbers. A section made of numbers: tables of object ids, small fixed records, counted lists
     number_block,
-    /// one record of a number block
+    /// one record of a number block of form LW_NUMBERS_RECORDS or LW_NUMBERS_SCOPES
     number_record,
-    /// one per digest section
+    /// one per digest section. A section of 16-byte digests whose inputs are not known
     digest,
-    /// one per vers section
+    /// one per vers section. A version record
     version,
-    /// one per LVSR section
+    /// one per LVSR section. The save record: a version word, the VI's kind, its settings and its status bits. Integers are big-endian in the file
     save_record,
-    /// one per HIST section
+    /// one per HIST section. The revision history record. Integers are big-endian in the file
     history,
-    /// one per FTAB section
+    /// one per FTAB section. The font table the heaps' text runs name fonts from. Integers are big-endian in the file
     font_table,
-    /// one font of a font table
+    /// one font of a font table. Its name follows the records as a Pascal string, the names packed in the order of the fonts that have one
     font,
-    /// one per CONP, CPC2, CPD2 or FPTD section
+    /// A section that names one type: the connector pane's (CONP, CPC2, CPD2) or the front panel's datalog type (FPTD). Of a control, a global or a polymorphic VI (lw_save_record.vi_type), CONP names a type that is not a function wherever the document has a VCTP section to resolve it in; it is lw_summary.connector
     type_ref,
-    /// one per icon section
+    /// one per icon section. A 32 by 32 icon of palette indices, rows top to bottom
     icon,
-    /// one per DSIM section
+    /// one per DSIM section. A data-space image. The head repeats the geometry and holds zero words; lw_emit writes those
     image,
-    /// one per PNG or MNG stream
+    /// A PNG or MNG stream. Its signature, chunk lengths and checksums are not stored
     picture,
     /// one chunk of a picture
     picture_chunk,
-    /// one per VICD section
+    /// one per VICD section. Compiled code for one architecture. Integers are little-endian in the file but architecture. The header is five words, unknown0, architecture, table_at, unknown12 and unknown16, and the characters "code". In LW_CODE_IMAGE, image holds what follows. LW_CODE_REGIONS is read for the architectures i386 and m386, whose address words are 4 bytes, and wx64, mx64 and AM64, whose address words are 8; what follows the header is: unknown24, unknown28, an address word of zero, and the offset of the trailer as an address word; fill zero bytes, then the regions back to back up to table_at; the fixup table: the word 0xBADEEBAD, the number of imports, the number of regions, two zero words and each region's offset; each import as its two half-words, a count and that many fixups; and each region's offset again, a count and that many fixups; the trailer: the characters "CODE", trailer_unknown4, two address words of zero, the trailer's offset again, a count of texts, and each text as a word of its length and its bytes, padded with zero bytes to a multiple of four. LW_CODE_LISTS is read for the same architectures; what follows the header is: unknown24 and unknown28 when unknown12 has bit 0x100, an address word of zero, and the offset of the trailer as an address word; one region, up to table_at; entries: eight bytes an entry, an offset word that lies in the region and two half-words, up to and including the first entry whose offset word is 1; an address word of zero; pages: a half-word count of 64 KiB pages and, for each page in turn, a half-word count and that many half-word offsets within the page, each the place in the region of an address word whose value is an offset into the region; fill zero bytes up to the trailer; the trailer: the characters "CODE", trailer_unknown4, trailer_fill zero bytes, the trailer's offset again as an address word, and, when counted is 1, a count of texts and the texts as in LW_CODE_REGIONS. Offsets are from the start of the section. The library frames every count, offset and word of those layouts; it classes the bytes of the regions as machine code and data for the architecture and does not interpret them
     code,
-    /// one region of a code section
+    /// one region of a code section of form LW_CODE_REGIONS
     code_region,
-    /// one import of a code section
+    /// one import of a code section's fixup table: two half-words that are framed but whose roles are not known, and the fixups listed after them
     code_import,
-    /// one fixup of a code section
+    /// one fixup of a code section. One fixup: a place in a region and the words the table gives it
     code_fixup,
-    /// one per VITS, BDTS or FPTS section
+    /// one per VITS, BDTS or FPTS section. A store of (name, value) tags
     tag_store,
-    /// one tag
+    /// one tag: a name and a flattened variant
     tag_entry,
-    /// one per STR  section, per flattened variant a tag holds, and per attribute
+    /// one per STR  section, per flattened variant a tag holds, and per attribute. A flattened variant: the version word of the LabVIEW that flattened it, its own types, the value of its top-level type flattened by that type, and its attributes, each a u32-counted name and a variant
     variant,
-    /// one per value of the tag NI_IconEditor the library frames
+    /// one per value of the tag NI_IconEditor the library frames. The document of the icon editor, as a VI keeps it in its tag NI_IconEditor: the bytes of a string variant after its length word, in the one form the library frames. Integers are big-endian. The bytes are the version text, a carriage return and a zero byte, then a flattened object of one class level: the u32 1, the count of levels; the qualified name of its class as a byte that counts the bytes after it to the end of the name, each part as a Pascal string, and a zero byte; zero bytes up to a multiple of four from the count; the class version as four u16; the u32 length of the object's data; that data: unknown0 and unknown2 as u16; a path, the characters "PTH0", the u32 length of what follows, the u16 path type, a u16 count and the components as Pascal strings; the composite picture, u32-counted; a u32 count of layers and the layers, each a flattened object of the same shape whose data lw_icon_layer describes; four u32-counted texts; four u32 words; the font name, u32-counted; five bytes
     icon_edit,
-    /// one layer of an icon edit
+    /// one layer of an icon edit. Its data is unknown0 and unknown4 as i32, its picture, u32-counted, its name, u32-counted, unknown_end0, unknown_end1 and unknown_end2 as u16. A picture of form LW_ICON_PICTURE_PIXMAP or LW_ICON_PICTURE_MASKED is one drawing instruction: the u16 opcode, the u32 length of what follows, the u32 length of the pixels, top, left, bottom and right as i16, depth as u16, unknown20 and unknown24 as u32, unknown28 as u16, the pixels and, for 0x28, the mask
     icon_layer,
-    /// one per PRT section
+    /// one per PRT section. Print settings. Integers and floats are little-endian in the file; a float is held as the bits of an IEEE single
     print,
-    /// one per WEMF section
+    /// one per WEMF section. A Windows enhanced metafile. Integers are little-endian in the file
     metafile,
-    /// one record of a metafile
+    /// one record of a metafile after its header. A record of type 76 (EMR_BITBLT) or 81 (EMR_STRETCHDIBITS) of the open specification [MS-EMF] is read, when its offsets place its bitmap right after its fixed fields, as those fields (23 or 18 little-endian words, in the specification's order), the bitmap's header and colour table (bitmap_info), and its pixels (bits). A record of type 70 (EMR_COMMENT) whose data is a public comment holding a Windows metafile (identifier GDIC, comment type 0x80000001) is read, when its sizes agree, as seven little-endian words (the data size, the identifier, the comment type, three words not interpreted and the metafile's size), the metafile (windows_metafile), and the bytes that pad the record (parameters). A record of type 9, 10 or 11 (EMR_SETWINDOWEXTEX, EMR_SETWINDOWORGEX, EMR_SETVIEWPORTEXTEX) of two words, 17 to 20, 24, 25, 37 or 48 (EMR_SETMAPMODE, EMR_SETBKMODE, EMR_SETPOLYFILLMODE, EMR_SETROP2, EMR_SETTEXTCOLOR, EMR_SETBKCOLOR, EMR_SELECTOBJECT, EMR_SELECTPALETTE) of one, or 38 (EMR_CREATEPEN) of five, is read as those little-endian words. So, when its sizes agree, is a record of type 49 (EMR_CREATEPALETTE): a handle, the palette's version 0x300 and entry count as the low and high halves of one word, and each entry; of type 14 (EMR_EOF): the entry count, the offset 16, each palette entry and the record's size; and of type 75 (EMR_EXTSELECTCLIPRGN): the region's size, the mode and the region, a 32-byte header and its rectangles, as words. Other records keep their parameters
     metafile_record,
-    /// one per TRec section
+    /// one per TRec section. A text record. Integers are big-endian in the file
     text_record,
-    /// one per BDHc or FPHc section
+    /// A heap in the c encoding, a BDHc or FPHc section: a big-endian u32 counting the bytes after it, a stream of records, a table of big-endian u16 values, and a big-endian u32 giving the table's length in bytes. The stream is read by the rules of lw_heap's records, except that an object or reference holds no oid (LW_FORM_BARE_OID, LW_FORM_VOID_OID)
     c_heap,
-    /// one per ADir section
+    /// A library's directory, an ADir section: big-endian u32 words, the second the characters adir, then a big-endian u32 count and that many entries
     directory,
-    /// one entry of a directory
+    /// one entry of a directory: eight big-endian u32 words and a Pascal string, then zero bytes to a multiple of four bytes from the start of the section
     directory_entry,
-    /// what could not be decoded, and why
+    /// what could not be decoded, and why. Where decoding stopped, and why. A heap of LW_T_C_HEAP (BDHc, FPHc) is framed into records and a BDHP or FPHP heap is held opaque, but no object, node, wire or control is derived from either: each such section has a fault of reason older_form_not_derived
     fault,
-    /// the objects the heap records describe, as a tree
+    /// the objects the heap records describe, as a tree. One object of a diagram or panel: a node, a wire, a terminal, a control, a label. Rows are in the order the heaps hold them, so an object's descendants are the rows after it up to `end`, and its children are found by starting at the row after it and stepping to each one's `end`; the rows of one heap ascend by `record`, so the object a record opens is found by bisection. Key: oid, which is unique across both heaps of a file
     object,
     /// every reference from one object to another
     reference,
-    /// where each stored row lies in the emitted file
+    /// where each stored row lies in the emitted file. Where one stored row lies in the file lw_emit writes in the LW_EMIT_INFLATED form, and where single fields of it lie. Rows are in file order, a row before its fields. Every stored row of the document has at least one extent of its own (field LW_NO_FIELD), which covers all that is written for it, the length words and padding of its parts included; a row that writes nothing, as a code region or a number block of no bytes, has an extent of length 0. A field extent covers the field's own bytes and nothing else: a text without the length before it, the bytes of an LW_RECORD_BYTES record (its `value` field) without the record's head, which lw_coverage counts undecoded when the record's id has no row of LW_T_ATTRIBUTE or one of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER. A field that has no bytes of its own, or none at all, has no extent. Two fields with bytes have none either: lw_font.name, whose bytes follow the font entries of their table, outside the font's row extent, and the value of an LW_RECORD_NUMBER record, which is the last `extent` bytes of the record's row extent, big-endian. A field extent lies inside its row's extent, but for the fields of LW_T_SECTION, which lie in the info area: its tag in the entry of its block, which the block's sections share, its id in its descriptor and its name in the name table. Only the tables whose lw_table_info.placed_fields is 1 have field extents, and not for every field; in a table whose placed_fields is 0, a row's extent is where its fields lie, together. Extents of the same range are in the order of how deep their table lies under the tables that hold its rows through rows fields, the shallowest first, so that a row comes before the rows it holds; then of their tables, then of their rows. The container's own framing has no extent of its own: the extent of an LW_T_SECTION row covers its length word and its body; the padding after a section, the info area, block list, descriptors and name table lie in the extent of the LW_T_FILE row alone, but where a row of LW_T_DEVIATION (a section_gap among them) stands for some of them, which has its own extent. The rows of a document nested in a section (LW_T_FILE) are not here: the inner document's own LW_T_EXTENT places them in its own emission, which is the section's body inflated. A consumer that holds the bytes given to lw_parse maps each section to its stored bytes so: the image starts at lw_file.image_at; the first section starts at offset 32 of the image, plus the length of the bytes of the data_lead deviation when there is one; the sections follow in data_order, each a big-endian u32 length and that many stored bytes, then as many bytes as the section's section_gap deviation holds when it has one, else zeros up to the next offset of the image that is a multiple of 4; the info area starts where the last section's padding ends. When lw_section.compressed is 0 the stored bytes are the body. When it is 1 they are a big-endian u32, the length of the body inflated, then a zlib stream (RFC 1950) that inflates to the body; that word, the stream and the padding after them are not in the LW_EMIT_INFLATED form. Byte k of a section's body is byte `at` + 4 + k of the emission, `at` that of the section's row extent; a byte of a compressed section has no stored position of its own. Which of the two a section is, lw_section.compressed says: the stored bytes are not to be sniffed. A document lw_open gives was parsed from its section's inflated body
     extent,
-    /// what data flows through on a diagram
+    /// what data flows through on a diagram. One thing on a diagram that data flows through
     node,
-    /// where wires attach
+    /// where wires attach. One place a wire can attach
     terminal,
     /// one wire net
     wire,
     /// the ends of the wires
     wire_end,
-    /// the straight runs of the wires as a viewer draws them
+    /// the straight runs of the wires as a viewer draws them. One straight run of a wire, in diagram coordinates, as a viewer draws it: the route the file holds, moved and trimmed to meet what its ends are on. A route that is a single point is one segment whose ends are equal
     wire_segment,
     /// loops, cases, sequences
     structure,
-    /// the frames of the structures
+    /// the frames of the structures. A frame's object has no bounds. A frame of a flat sequence lies at the bounds of its object's parent, the sequence frame that holds it
     frame,
     /// the selector values of the frames
     case_range,
     /// the constants of the diagrams, read by their types, then the default values of the controls (lw_control.default_value), then the elements and members of both
     constant,
-    /// the controls and indicators of a panel. A control file (LVCC) mostly has one; its CONP type is the typedef that wraps it, not its type row
+    /// the controls and indicators of a panel. One control or indicator of a panel: one row per data container. The members of a cluster and the elements of an array have none; read their lw_object.type and carries, the lw_label rows they own and their rows of LW_T_OBJECT_TEXT. A control file (LVCC) mostly has one; its CONP type is the typedef that wraps it, not its type row
     control,
-    /// what a viewer shows, in the order to paint it, for each diagram and each panel
+    /// what a viewer shows, in the order to paint it, for each diagram and each panel. An object is one row unless its parts are painted at different times; then it has one row per part, each at its place in the order. The signal object of a wire has a row with an empty `rect` at the place in the order its wire is painted; the wire objects (class 0x1d) that hold the parts of a wire have none. Every tab page has rows; which page a tab control shows is not yet decoded
     draw,
     /// lists of numbers owned by rows of derived tables
     derived_word,
     /// lists of texts owned by rows of derived tables
     derived_text,
-    /// what each dependency is called: row i names link i
+    /// what one dependency is called: its first qualified name. One row per link, in link order, so row i names link i
     link_name,
-    /// where each dependency's files are, as path components. A link's rows are in part order; the first, of slot LW_LINK_SLOT_BASIC_PATH, is the target file; one of slot LW_LINK_SLOT_HEAP_PATH is the file of the library that owns the target, empty when none is recorded. A relative path in a document nested in another is observed to resolve against the outer file's path followed by the instance, as a folder, and some one level higher
+    /// where each dependency's files are, as path components. One row per path a link holds, in part order: the first, of slot LW_LINK_SLOT_BASIC_PATH, is the target file; one of slot LW_LINK_SLOT_HEAP_PATH is the file of the library that owns the target, empty when none is recorded. In a relative path each leading empty component goes up one level from the file that holds the link, the first to that file's folder, and the components after them go down from there; so read, the relative paths of files kept with their dependencies name files that exist. A relative path whose first component is not empty names no folder: of a link of kind IUVI or VIVI, that component is the summary name of a document nested in the linking one; of a link of kind NEXF, DSEF, DNDA or DNVA, it is the path's one component, a bare library or assembly name, as kernel32.dll or mscorlib. A relative path in a document nested in another is observed to resolve against the outer file's path followed by the instance, as a folder, and some one level higher
     link_path,
-    /// what each type comes to: resolved, element, members; one row per row of LW_T_TYPE
+    /// what each type comes to once the rows it points at are followed: resolved, element, members. One row per row of LW_T_TYPE
     type_view,
-    /// the members of clusters and the parameters of functions, in order; the members of the view of lw_summary.connector, when that is a function, are the slots of the connector pane
+    /// the members of clusters and the parameters of functions, in order. The members of the view of lw_summary.connector, when that is a function, are the slots of the connector pane
     type_member,
     /// one row: what the file is
     summary,
-    /// every text that is not plain ASCII, as UTF-8
+    /// every text that is not plain ASCII, as UTF-8. One text of the document that holds a byte of 0x80 or more, read in the document's code page; a text that is not valid in it is read as Windows-1252. One row per distinct span, ascending by `source.at`, then `source.len`. Key: `source`. A text with no row is ASCII and is its own UTF-8
     utf8_text,
-    /// per section, how much of it the library understands
+    /// how much of one section the library understands. One row per section, in section order
     coverage,
-    /// the texts objects carry besides their label
+    /// the texts objects carry besides their label. One text an object carries besides its label. Rows of one object are contiguous and in the order the file holds them
     object_text,
-    /// how each label is set
+    /// how one label is set. One row per label object
     label,
     /// the font runs of the labels
     text_run,
-    /// what the library knows of each section tag
+    /// what the library knows of each section tag. In catalogue rows a span points into the catalogue pool: lw_pool with a null document, never a document's pool
     tag,
     /// what the library knows of each object class
     class,
@@ -161,17 +161,17 @@ pub const Table = enum(u16) {
     attribute,
     /// what the library knows of each type code
     type_code,
-    /// what the library knows of each kind of refnum type
+    /// what the library knows of each kind of refnum type. A number the format uses as a code, and its name
     refnum_kind,
-    /// what the library knows of each flavour of measurement type
+    /// what the library knows of each flavour of measurement type. A number the format uses as a code, and its name
     measure_flavour,
     /// what the library knows of each built-in function
     primitive,
-    /// where wires meet each built-in function, measured
+    /// where wires meet each built-in function, measured. Where a wire meets a terminal of a node drawn at one size. Not in any file: measured. An axis that was not measured is INT16_MIN
     primitive_terminal,
     /// the rules deviations and refusals name
     rule,
-    /// every value of every enumeration of the header, and of the enumerations the header names in comments
+    /// every value of every enumeration of the header, and of the enumerations the header names in comments. One value of one enumeration. Rows of one enumeration are contiguous and in declaration order
     @"enum",
 
     pub const count = 86;
@@ -270,7 +270,7 @@ pub const TagRow = refs.Ref(Table.tag, Tag);
 pub const ClassRow = refs.Ref(Table.class, Class);
 pub const AttributeRow = refs.Ref(Table.attribute, Attribute);
 pub const TypeCodeRow = refs.Ref(Table.type_code, TypeCode);
-pub const RefnumKindRow = refs.Ref(Table.refnum_kind, NamedCode);
+pub const RefnumKindRow = refs.Ref(Table.refnum_kind, RefnumKind);
 pub const MeasureFlavourRow = refs.Ref(Table.measure_flavour, MeasureFlavour);
 pub const PrimitiveRow = refs.Ref(Table.primitive, Primitive);
 pub const PrimitiveTerminalRow = refs.Ref(Table.primitive_terminal, PrimitiveTerminal);
@@ -440,7 +440,7 @@ pub const TypeShape = enum(u8) {
     refnum = 8,
     /// a: type index of the target
     pointer = 9,
-    /// a: the flag word. b: row of LW_T_TYPE holding the base. texts: the parts of its name. A pool may hold a second typedef of the same name whose base is the plain integer of an enum's width, with no labels; it is read as stored
+    /// a: the flag word. b: row of LW_T_TYPE holding the base. texts: the parts of its name. A typedef row carries no label: the label shown is its base's. A pool may hold a second typedef of the same name whose base is the plain integer of an enum's width, with no labels; it is read as stored
     typedef = 10,
     /// a: the id
     poly = 11,
@@ -1127,11 +1127,16 @@ pub const ObjectFlags = packed struct(u32) {
     convert_legacy: bool = false,
     /// a terminal drawn without its glyph
     glyph_hidden: bool = false,
-    /// on a case structure: the selector ignores letter case
+    /// on a tunnel: it is drawn hollow (LW_DRAW_HOLLOW)
     tunnel_hollow: bool = false,
     _25: u1 = 0,
     read_lines: bool = false,
     _27: u5 = 0,
+
+    /// the same bit on a case structure: read as the manual's Case Insensitive Match of string selector values; observed set also on case structures whose selector values are all numbers, and on some with none
+    pub fn case_insensitive(f: ObjectFlags) bool {
+        return f.tunnel_hollow;
+    }
 };
 
 pub const ObjectTextKind = enum(u32) {
@@ -2085,9 +2090,9 @@ pub const TypeRef = extern struct {
 pub const Icon = extern struct {
     /// the section
     section: SectionRow,
-    /// bits per pixel
+    /// bits per pixel: 8, 4 or 1
     bits: u32,
-    /// 32 by 32 palette indices
+    /// the pixels: 32 * 32 * bits / 8 bytes. At 8 bits each byte is an index into the classic Macintosh 256-color system palette; at 1 bit the pixels are packed most significant bit first, 1 black and 0 white; at 4 bits each nibble is an index into a palette not yet verified
     pixels: refs.BytesSpan,
 
     pub const header_name = "lw_icon";
@@ -3401,7 +3406,7 @@ pub const TypeCode = extern struct {
     };
 };
 
-pub const NamedCode = extern struct {
+pub const RefnumKind = extern struct {
     /// the code
     code: u32,
     /// in the catalogue pool
@@ -3615,7 +3620,7 @@ pub fn Row(comptime t: Table) type {
         .class => Class,
         .attribute => Attribute,
         .type_code => TypeCode,
-        .refnum_kind => NamedCode,
+        .refnum_kind => RefnumKind,
         .measure_flavour => MeasureFlavour,
         .primitive => Primitive,
         .primitive_terminal => PrimitiveTerminal,

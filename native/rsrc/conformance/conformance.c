@@ -1201,7 +1201,8 @@ static int check_enums(void) {
     int repeated = 0;
     for (uint32_t j = first; j < i; j++) repeated |= values[j].value == values[i].value;
     int misplaced = is_text(values[i].type, "lw_sentinel") ? 0 : open_enum(values[i].type) ? repeated : values[i].value != i - first;
-    if (values[i].is_flag ? (values[i].value == 0 || repeated) : misplaced) {
+    int alias = i > first && values[i - 1].value == values[i].value;
+    if (values[i].is_flag ? (values[i].value == 0 || (repeated && !alias)) : misplaced) {
       fprintf(stderr, "%.*s.%.*s has the value %u\n", (int)values[i].type.len, (const char *)catalogue_pool + values[i].type.at, (int)values[i].name.len,
               (const char *)catalogue_pool + values[i].name.at, values[i].value);
       bad = 1;

@@ -42,8 +42,8 @@ const Gen = struct {
 
     fn rowName(g: *const Gen, t: u16) ![]const u8 {
         const c_name = std.mem.span(g.tables[t].name);
-        for (g.tables[0..t]) |before| {
-            if (std.mem.eql(u8, std.mem.span(before.name), c_name)) return pascal(g.arena, g.tableName(t));
+        for (g.tables, 0..) |other, o| {
+            if (o != t and std.mem.eql(u8, std.mem.span(other.name), c_name)) return pascal(g.arena, g.tableName(t));
         }
         return typeName(g.arena, c_name);
     }
@@ -124,8 +124,15 @@ fn writeEnum(g: *Gen, e: Enum) !void {
                 return a.v.value < b.v.value;
             }
         }.lt);
+        var aliases: std.ArrayList(Named) = .empty;
+        var last: ?Named = null;
         for (sorted) |named| {
             const v = named.v;
+            if (last != null and last.?.v.value == v.value) {
+                try aliases.append(g.arena, named);
+                continue;
+            }
+            last = named;
             const low: u16 = @ctz(v.value);
             const width: u16 = @popCount(v.value);
             if (low < at) return error.OverlappingBits;
@@ -136,6 +143,14 @@ fn writeEnum(g: *Gen, e: Enum) !void {
             at = low + width;
         }
         if (at < backing(e)) try g.out.print("    _{d}: u{d} = 0,\n", .{ at, backing(e) - at });
+        for (aliases.items) |a| {
+            const of = for (sorted) |n| {
+                if (n.v.value == a.v.value) break n.tag;
+            } else unreachable;
+            try g.out.print("\n", .{});
+            try writeDoc(g.out, "    ", a.v.doc);
+            try g.out.print("    pub fn {f}(f: {s}) bool {{\n        return f.{f};\n    }}\n", .{ std.zig.fmtIdP(a.tag), name, std.zig.fmtIdP(of) });
+        }
         try g.out.print("}};\n\n", .{});
         return;
     }

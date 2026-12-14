@@ -26,7 +26,7 @@ pub fn plan() void {
         const info = rows.lw_describe(@intCast(t)) orelse continue;
         p.row_size = info.row_size;
         for (info.fields[0..info.field_count]) |f| {
-            const part: Part = switch (@as(rows.FieldType, @fromBackingInt(f.type))) {
+            const part: Part = switch (f.type) {
                 .span, .undecoded, .text, .classed => .span,
                 else => if (t == Table.record.id() and std.mem.eql(u8, std.mem.span(f.name), "value")) .record_value else .plain,
             };

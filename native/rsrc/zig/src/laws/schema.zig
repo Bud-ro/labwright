@@ -120,7 +120,7 @@ fn undecodedPlaced(ctx: *Ctx) void {
     var placed: u64 = 0;
     for (ctx.rows(.extent)) |e| {
         if (e.field == law.lw.no_field) continue;
-        if (law.lw.describe(e.table).fields[e.field].type == law.c.LW_UNDECODED) {
+        if (law.lw.describe(e.table).fields[e.field].type == .undecoded) {
             placed += e.len;
         } else if (e.table == .record and e.field == value_field) {
             const r = records[e.row];
@@ -146,7 +146,7 @@ fn undecodedAccounted(ctx: *Ctx) void {
             var k: usize = 0;
             while (k < raw.len) : (k += info.row_size) {
                 for (info.fields[0..info.field_count]) |f| {
-                    if (f.type == law.c.LW_UNDECODED) held += std.mem.bytesToValue(law.lw.BytesSpan, raw[k + f.offset ..][0..@sizeOf(law.lw.BytesSpan)]).len;
+                    if (f.type == .undecoded) held += std.mem.bytesToValue(law.lw.BytesSpan, raw[k + f.offset ..][0..@sizeOf(law.lw.BytesSpan)]).len;
                 }
             }
         }
@@ -217,7 +217,7 @@ fn catalogueSpansInPool(ctx: *Ctx) void {
             const raw = std.mem.sliceAsBytes(items);
             for (0..items.len) |k| {
                 for (info.fields[0..info.field_count]) |f| {
-                    if (f.type != @backingInt(rows.FieldType.text) and f.type != @backingInt(rows.FieldType.span)) continue;
+                    if (f.type != .text and f.type != .span) continue;
                     const span = std.mem.bytesToValue(law.lw.CatalogueSpan, raw[k * info.row_size + f.offset ..][0..@sizeOf(law.lw.CatalogueSpan)]);
                     if (@as(u64, span.at) + span.len > pool_len) ctx.fail(t, k, "{s} {d}+{d} lies outside the catalogue pool of {d} bytes", .{ std.mem.span(f.name), span.at, span.len, pool_len });
                 }
@@ -231,12 +231,12 @@ fn ownedRunsAscend(ctx: *Ctx, comptime layer: rows.Layer) void {
         if (comptime law.layerOfComptime(t) == layer) {
             const info = rows.lw_describe(t.id()).?;
             var has_runs = false;
-            for (info.fields[0..info.field_count]) |f| has_runs = has_runs or f.type == @backingInt(rows.FieldType.rows);
+            for (info.fields[0..info.field_count]) |f| has_runs = has_runs or f.type == .rows;
             if (has_runs) {
                 const items = ctx.rows(t);
                 const raw = std.mem.sliceAsBytes(items);
                 for (info.fields[0..info.field_count]) |f| {
-                    if (f.type != @backingInt(rows.FieldType.rows)) continue;
+                    if (f.type != .rows) continue;
                     var end: u64 = 0;
                     for (0..items.len) |k| {
                         const row = raw[k * info.row_size ..][0..info.row_size];
@@ -270,13 +270,13 @@ fn wordAt(row: []const u8, at: usize) u64 {
     return std.mem.readInt(u32, row[at..][0..4], .native);
 }
 
-fn holds(ctx: *Ctx, t: Table, k: usize, f: rows.Field, row: []const u8, ty: u8, refers: u16) void {
+fn holds(ctx: *Ctx, t: Table, k: usize, f: rows.Field, row: []const u8, ty: rows.FieldType, refers: u16) void {
     const v = fieldValue(row, f);
     const pool_len = ctx.doc.?.pool().len;
     switch (ty) {
-        law.c.LW_ROW => if (v != law.none and v >= countOf(ctx, refers)) ctx.fail(t, k, "{s} is {d}, past the {d} rows of table {d}", .{ std.mem.span(f.name), v, countOf(ctx, refers), refers }),
-        law.c.LW_ROWS => if (v + wordAt(row, f.offset + 4) > countOf(ctx, refers)) ctx.fail(t, k, "{s} runs past table {d}", .{ std.mem.span(f.name), refers }),
-        law.c.LW_SPAN => if (v + wordAt(row, f.offset + 4) > pool_len) ctx.fail(t, k, "{s} spans past the pool", .{std.mem.span(f.name)}),
+        .row => if (v != law.none and v >= countOf(ctx, refers)) ctx.fail(t, k, "{s} is {d}, past the {d} rows of table {d}", .{ std.mem.span(f.name), v, countOf(ctx, refers), refers }),
+        .rows => if (v + wordAt(row, f.offset + 4) > countOf(ctx, refers)) ctx.fail(t, k, "{s} runs past table {d}", .{ std.mem.span(f.name), refers }),
+        .span => if (v + wordAt(row, f.offset + 4) > pool_len) ctx.fail(t, k, "{s} spans past the pool", .{std.mem.span(f.name)}),
         else => {},
     }
 }
@@ -300,10 +300,10 @@ fn meanings(ctx: *Ctx, t: Table, raw: []const u8) void {
                 if (s & cs.mask == cs.value) break cs;
             } else null;
             if (found) |cs| {
-                holds(ctx, t, k, f, row, cs.type, cs.refers);
-            } else if (f.type == law.c.LW_ROW and f.refers == law.lw.no_table) {
-                holds(ctx, t, k, f, row, law.c.LW_ROW, @intCast(s));
-            } else if (f.type != law.c.LW_CODE) {
+                holds(ctx, t, k, f, row, cs.type, @backingInt(cs.refers));
+            } else if (f.type == .row and @backingInt(f.refers) == law.lw.no_table) {
+                holds(ctx, t, k, f, row, .row, @intCast(s));
+            } else if (f.type != .code) {
                 const v = fieldValue(row, f);
                 if (v != 0 and v != law.none) ctx.fail(t, k, "{s} is {d} where its selector {s}, {d}, gives it no meaning", .{ std.mem.span(f.name), v, std.mem.span(name), s });
             }

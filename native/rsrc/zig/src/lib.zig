@@ -45,11 +45,14 @@ pub const BytesSpan = refs.BytesSpan;
 /// Bytes of the catalogue pool, read with `catalogueText`.
 pub const CatalogueSpan = refs.CatalogueSpan;
 pub const Status = row_types.Status;
-pub const Layer = row_types.Layer;
-pub const FieldType = row_types.FieldType;
-pub const Field = row_types.Field;
-pub const Case = row_types.Case;
-pub const TableInfo = row_types.TableInfo;
+pub const Layer = types.Layer;
+pub const FieldType = types.FieldType;
+/// One case of a field whose meaning depends on another, as `lw_case` lays it out.
+pub const Case = extern struct { value: u32, mask: u32, type: FieldType, reserved: u8, refers: Table };
+/// One field of a table, as `lw_field` lays it out.
+pub const Field = extern struct { name: [*:0]const u8, doc: [*:0]const u8, offset: u16, size: u16, type: FieldType, is_key: u8, refers: Table, values: ?[*:0]const u8, flags: types.FieldFlags, case_count: u16, selector: ?[*:0]const u8, cases: ?[*]const Case };
+/// One table, as `lw_table_info` lays it out.
+pub const TableInfo = extern struct { table: [*:0]const u8, name: [*:0]const u8, doc: [*:0]const u8, fields: [*]const Field, field_count: u16, row_size: u16, layer: Layer, placed_fields: u8 };
 pub const none = row_types.none;
 pub const no_table = row_types.no_table;
 pub const no_field = row_types.no_field;
@@ -61,6 +64,10 @@ pub const EmitError = emit_file.Error;
 pub const EmitForm = emit_file.Form;
 
 comptime {
+    for (.{ .{ Case, row_types.Case }, .{ Field, row_types.Field }, .{ TableInfo, row_types.TableInfo } }) |pair| {
+        if (@sizeOf(pair[0]) != @sizeOf(pair[1])) @compileError(@typeName(pair[0]) ++ " is not laid out as the header's");
+        for (@typeInfo(pair[1]).@"struct".field_names) |name| if (@offsetOf(pair[0], name) != @offsetOf(pair[1], name)) @compileError(@typeName(pair[0]) ++ "." ++ name ++ " is not where the header has it");
+    }
     if (row_align != doc_file.row_align) @compileError("rows are not aligned as the document holds them");
     @setEvalBranchQuota(100_000);
     for (0..Table.count) |i| {
@@ -287,7 +294,7 @@ pub fn catalogueFind(comptime t: Table, key: Row(t).Key) error{OutOfMemory}!?Row
 }
 
 pub fn describe(t: Table) *const TableInfo {
-    return row_types.lw_describe(t.id()).?;
+    return @ptrCast(row_types.lw_describe(t.id()).?);
 }
 
 pub fn layerOf(t: Table) Layer {

@@ -35,15 +35,15 @@ fn highTextSpans(ctx: *Ctx, out: *std.ArrayList(Span)) void {
             const selector = for (info.fields[0..info.field_count]) |g| {
                 if (f.selector != null and std.mem.orderZ(u8, g.name, f.selector.?) == .eq) break g;
             } else null;
-            if (f.type != @backingInt(rows.FieldType.text) and selector == null) continue;
+            if (f.type != .text and selector == null) continue;
             var at: usize = f.offset;
             while (at + @sizeOf(Span) <= bytes.len) : (at += info.row_size) {
-                if (f.type != @backingInt(rows.FieldType.text)) {
+                if (f.type != .text) {
                     const row = bytes[at - f.offset ..][0..info.row_size];
                     var v: u64 = 0;
                     for (row[selector.?.offset..][0..selector.?.size], 0..) |byte, k| v |= @as(u64, byte) << @intCast(8 * k);
                     const text = for (cases) |c| {
-                        if (v & c.mask == c.value) break c.type == @backingInt(rows.FieldType.text);
+                        if (v & c.mask == c.value) break c.type == .text;
                     } else false;
                     if (!text) continue;
                 }

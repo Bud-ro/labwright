@@ -301,8 +301,8 @@ pub var named: Named = .{};
 
 pub var holds: [Table.count][Table.count]bool = @splat(@splat(false));
 
-fn holdRows(t: usize, f: u8, refers: u16) void {
-    if (f == @backingInt(rows.FieldType.rows) and refers < Table.count and refers != t) holds[t][refers] = true;
+fn holdRows(t: usize, f: rows.FieldType, refers: Table) void {
+    if (f == .rows and @backingInt(refers) < Table.count and @backingInt(refers) != t) holds[t][@backingInt(refers)] = true;
 }
 
 pub fn indexCatalogue() void {

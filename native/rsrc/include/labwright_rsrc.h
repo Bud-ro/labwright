@@ -660,7 +660,8 @@ typedef enum lw_type_shape : uint8_t {
                              lw_save_record.version. rest: what follows when it is not read, and what follows a tag
                              refnum's version */
   LW_TYPE_POINTER,        /* a: type index of the target */
-  LW_TYPE_TYPEDEF,        /* a: the flag word. b: row of LW_T_TYPE holding the base. texts: the parts of its name.
+  LW_TYPE_TYPEDEF,        /* a: the flag word. b: row of LW_T_TYPE holding the base. texts: the parts of its name. A
+                             typedef row carries no label: the label shown is its base's.
                              A pool may hold a second typedef of the same name whose base is the plain integer
                              of an enum's width, with no labels; it is read as stored */
   LW_TYPE_POLY,           /* a: the id */
@@ -1258,7 +1259,10 @@ typedef struct lw_type_ref {
 typedef struct lw_icon {
   lw_section_row section;
   uint32_t bits;          /* bits per pixel: 8, 4 or 1 */
-  lw_span pixels;         /* the pixels: 32 * 32 * bits / 8 bytes */
+  lw_span pixels;         /* the pixels: 32 * 32 * bits / 8 bytes. At 8 bits each byte is an index into the classic
+                             Macintosh 256-color system palette; at 1 bit the pixels are packed most significant
+                             bit first, 1 black and 0 white; at 4 bits each nibble is an index into a palette not
+                             yet verified */
 } lw_icon;
 
 typedef enum lw_image_form : uint32_t {
@@ -1783,7 +1787,10 @@ typedef enum lw_object_flags : uint32_t {
   LW_OBJECT_TUNNEL_CENTRE_DOT = 0x300000,
   LW_OBJECT_CONVERT_LEGACY = 0x400000,
   LW_OBJECT_GLYPH_HIDDEN = 0x800000,      /* a terminal drawn without its glyph */
-  LW_OBJECT_TUNNEL_HOLLOW = 0x1000000,    /* on a case structure: the selector ignores letter case */
+  LW_OBJECT_TUNNEL_HOLLOW = 0x1000000,    /* on a tunnel: it is drawn hollow (LW_DRAW_HOLLOW) */
+  LW_OBJECT_CASE_INSENSITIVE = 0x1000000, /* the same bit on a case structure: read as the manual's Case Insensitive
+                                             Match of string selector values; observed set also on case structures
+                                             whose selector values are all numbers, and on some with none */
   LW_OBJECT_READ_LINES = 0x4000000
 } lw_object_flags;
 
@@ -2285,7 +2292,7 @@ typedef struct lw_control {
   double maximum;
   lw_label_row label;       /* the label of `display` whose partRole attribute is 16, else that
                                of a child of `object`; LW_NONE when none. Its text is that of its object:
-                               lw_object.label, else lw_object.short_text */
+                               lw_object.label */
   lw_constant_row default_value; /* its default value: a row of LW_T_CONSTANT whose object
                                is `object`, read by `type`, from its defaultData attribute (0x25a) on `object`, a
                                number or the flattened value; in a file saved before LabVIEW 10.0 without one, from
