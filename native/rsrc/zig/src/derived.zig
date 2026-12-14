@@ -289,7 +289,7 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                     w.pane_member = b.paneMember(owner);
                     if (w.pane_member and b.kind == .panel) {
                         const nested = b.parentClass(owner) == cat.fp.cluster;
-                        const cosmetic = b.parentClass(owner) == cat.fp.root and (rec.extent == cat.fp.chrome or rec.extent == cat.fp.text_label);
+                        const cosmetic = b.parentClass(owner) == cat.fp.root_frame and (rec.extent == cat.fp.chrome or rec.extent == cat.fp.text_label);
                         w.origin_top +%= o.pane_origin[0] +% if (nested) o.stored_top else if (cosmetic) o.local[top] else 0;
                         w.origin_left +%= o.pane_origin[1] +% if (nested) o.stored_left else if (cosmetic) o.local[left] else 0;
                     }
@@ -356,7 +356,7 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                     const parent: Work = if (p == rows.none) .{} else b.work.items[p];
                     w.stored_top = local[top] +% if (parent.bounded) parent.stored_top else 0;
                     w.stored_left = local[left] +% if (parent.bounded) parent.stored_left else 0;
-                    const window = b.kind == .panel and b.objects.items[owner].class_code == cat.fp.pane and b.parentClass(owner) == cat.fp.root;
+                    const window = b.kind == .panel and b.objects.items[owner].class_code == cat.fp.pane and b.parentClass(owner) == cat.fp.root_frame;
                     w.base_top = w.origin_top;
                     w.base_left = w.origin_left;
                     const t = if (window) 0 else w.origin_top +% local[top];

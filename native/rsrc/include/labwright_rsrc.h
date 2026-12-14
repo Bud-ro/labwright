@@ -124,8 +124,8 @@ LW_API const uint8_t *lw_pool(const lw_doc *doc, size_t *len);
 /* The row of `table` whose key equals `key`, or LW_NONE. The fields that make the key are part of
  * the table's description (lw_field.is_key): an object's id, a section's tag and id, a class's
  * heap and code. A catalog table is searched whatever `doc` is, null included. A table that is not one of this
- * library's, one without a key, or a document table with a null document finds nothing, as
- * lw_rows of such a table is empty: lw_describe tells them apart before the call. */
+ * library's, a table without a key, and a document table with a null document find nothing:
+ * lw_describe tells them apart before the call. */
 LW_API uint32_t lw_find(const lw_doc *doc, lw_table table, uint64_t key);
 
 /* The document inside a section that holds a whole file (an Express VI instance, a library
@@ -229,7 +229,8 @@ typedef enum lw_field_type : uint8_t {
   LW_UNDECODED, /* lw_span of bytes the library stores and writes back but does not understand */
   LW_TEXT,   /* lw_span of text. With lw_field.refers, the bytes as the file holds them, in the code page
                 lw_summary.text_encoding names, and the row of that table found by lw_find with the span as
-                key holds them in UTF-8; a text with no such row is ASCII. Without, UTF-8 */
+                key holds them in UTF-8, read as Windows-1252 where they are not valid in that code page; a
+                text with no such row is ASCII. Without, UTF-8 */
   LW_ROW,    /* uint32_t row of the table in lw_field.refers, or LW_NONE */
   LW_ROWS,   /* uint32_t first row and uint32_t count in the table in lw_field.refers: the two
                 members x_first and x_count of a row are one field named x */
@@ -243,7 +244,8 @@ typedef enum lw_field_type : uint8_t {
 /* Bits of lw_field.flags. */
 typedef enum lw_field_flags : uint16_t {
   LW_FIELD_NULLABLE = 1, /* an integer field that holds all ones (LW_NONE, LW_NO_TABLE, LW_NO_FIELD) when it
-                            has no value; an LW_ROW field may always hold LW_NONE */
+                            has no value. An LW_ROW field does not carry the flag: one holds LW_NONE where it
+                            names no row, as its doc says */
   LW_FIELD_OPEN = 2,     /* the enumeration in lw_field.values names some of the values the field holds */
   LW_FIELD_SORTED = 4,   /* the rows are in non-decreasing order of this field, so the rows that hold one value
                             of it are found by bisection */
@@ -323,6 +325,9 @@ LW_API uint16_t lw_table_count(void);
  *   that fits its content: LW_T_HEAP, LW_T_TYPE_POOL, LW_T_TYPE_MAP, LW_T_LINK_LIST, ... or
  *   LW_T_OPAQUE. A head row owns runs of rows in other tables (LW_ROWS fields): a heap owns its
  *   records, a type pool its types. Rows of one owner are contiguous and in file order.
+ *
+ * LW_T_TAG gives the table the sections of a tag usually hold their head row in, and
+ * lw_section.body_table the table a section's head row is in.
  */
 typedef enum lw_table : uint16_t {
   /* STORED: the container */
@@ -334,58 +339,54 @@ typedef enum lw_table : uint16_t {
   LW_T_TEXT,          /* lw_text          lists of texts owned by rows of other tables */
 
   /* STORED: the heaps (block diagram and front panel) */
-  LW_T_HEAP,          /* lw_heap          one per BDHb or FPHb section */
+  LW_T_HEAP,          /* lw_heap          one per heap section */
   LW_T_RECORD,        /* lw_record        every record of every heap, in file order */
   LW_T_ITEM,          /* lw_item          the items of records that are lists */
 
   /* STORED: types and data */
-  LW_T_TYPE_POOL,     /* lw_type_pool     one per VCTP section, per inline pool before 8.6, and per flattened variant */
+  LW_T_TYPE_POOL,     /* lw_type_pool     one per type pool */
   LW_T_TYPE,          /* lw_type          one per type descriptor */
-  LW_T_TYPE_MAP,      /* lw_type_map      one per TM80 section */
+  LW_T_TYPE_MAP,      /* lw_type_map      one per type map */
   LW_T_TYPE_MAP_ENTRY,/* lw_type_map_entry */
-  LW_T_HEAP_TYPES,    /* lw_heap_types    one per DTHP section */
-  LW_T_DATA_SPACE,    /* lw_data_space    one per DFDS section */
+  LW_T_HEAP_TYPES,    /* lw_heap_types    where the types heap objects name begin */
+  LW_T_DATA_SPACE,    /* lw_data_space    one per data space */
   LW_T_DATA_SLOT,     /* lw_data_slot     one default value */
 
   /* STORED: link info */
-  LW_T_LINK_LIST,     /* lw_link_list     one per LIvi, LIbd, LIfp or LIds section */
+  LW_T_LINK_LIST,     /* lw_link_list     one per list of dependencies */
   LW_T_LINK,          /* lw_link          one dependency */
   LW_T_LINK_PART,     /* lw_link_part     the pieces of a dependency's body, in file order */
 
   /* STORED: declared sections */
-  LW_T_TEXT_BLOCK,    /* lw_text_block    one per section that holds texts: TITL, STRG, HLPT, HLPW, HLPP, DLLP,
-                                          CCST, BKMK, LIBN, CPST, CPSP, LPTH, HBUF and the VINS directory */
-  LW_T_NUMBER_BLOCK,  /* lw_number_block  one per section that holds numbers: MUID, NUID, SUID, BNID, CNST,
-                                          LPIN, IPSR, FPEx, BDEx, FPSE, BDSE, DLDR, VPDP, COUT, PICC, CPMp,
-                                          GCDI, BFAL, GCPR, FLAG, HLPX, HLPU, PALM */
+  LW_T_TEXT_BLOCK,    /* lw_text_block    one per section that holds texts */
+  LW_T_NUMBER_BLOCK,  /* lw_number_block  one per section that holds numbers */
   LW_T_NUMBER_RECORD, /* lw_number_record the records of a number block of form LW_NUMBERS_RECORDS or LW_NUMBERS_SCOPES */
-  LW_T_DIGEST,        /* lw_digest        one per RTSG, OBSG, CCSG, SCSR or BDPW section */
-  LW_T_VERSION,       /* lw_version       one per vers section */
-  LW_T_SAVE_RECORD,   /* lw_save_record   one per LVSR section */
-  LW_T_HISTORY,       /* lw_history       one per HIST section */
-  LW_T_FONT_TABLE,    /* lw_font_table    one per FTAB section */
+  LW_T_DIGEST,        /* lw_digest        one per section of digests */
+  LW_T_VERSION,       /* lw_version       one per version record */
+  LW_T_SAVE_RECORD,   /* lw_save_record   one per save record */
+  LW_T_HISTORY,       /* lw_history       one per revision history record */
+  LW_T_FONT_TABLE,    /* lw_font_table    one per font table */
   LW_T_FONT,          /* lw_font          one font of a font table */
-  LW_T_TYPE_REF,      /* lw_type_ref      one per CONP, CPC2, CPD2 or FPTD section */
-  LW_T_ICON,          /* lw_icon          one per icl8, icl4 or ICON section */
-  LW_T_IMAGE,         /* lw_image         one per DSIM section */
-  LW_T_PICTURE,       /* lw_picture       one per MNGI section, and per PNG inside a DSIM section */
+  LW_T_TYPE_REF,      /* lw_type_ref      one per section that names one type */
+  LW_T_ICON,          /* lw_icon          one per icon */
+  LW_T_IMAGE,         /* lw_image         one per data-space image */
+  LW_T_PICTURE,       /* lw_picture       one per PNG or MNG stream */
   LW_T_PICTURE_CHUNK, /* lw_picture_chunk the chunks of a picture after its header */
-  LW_T_CODE,          /* lw_code          one per VICD section */
+  LW_T_CODE,          /* lw_code          one per section of compiled code */
   LW_T_CODE_REGION,   /* lw_code_region   the regions of a code section */
   LW_T_CODE_IMPORT,   /* lw_code_import   the imports of a code section's fixup table */
   LW_T_CODE_FIXUP,    /* lw_code_fixup    the fixups of the imports and regions of a code section */
-  LW_T_TAG_STORE,     /* lw_tag_store     one per VITS, BDTS or FPTS section */
+  LW_T_TAG_STORE,     /* lw_tag_store     one per store of tags */
   LW_T_TAG_ENTRY,     /* lw_tag_entry     one tag of a tag store */
-  LW_T_VARIANT,       /* lw_variant       one per STR  section, per flattened variant a tag holds, and per attribute of
-                                          either */
+  LW_T_VARIANT,       /* lw_variant       one per flattened variant, and per attribute of one */
   LW_T_ICON_EDIT,     /* lw_icon_edit     one per value of the tag NI_IconEditor the library frames */
   LW_T_ICON_LAYER,    /* lw_icon_layer    the layers of an icon edit */
-  LW_T_PRINT,         /* lw_print         one per PRT section */
-  LW_T_METAFILE,      /* lw_metafile      one per WEMF section */
+  LW_T_PRINT,         /* lw_print         one per record of print settings */
+  LW_T_METAFILE,      /* lw_metafile      one per Windows enhanced metafile */
   LW_T_METAFILE_RECORD, /* lw_metafile_record the records of a metafile after its header */
-  LW_T_TEXT_RECORD,   /* lw_text_record   one per TRec section */
-  LW_T_C_HEAP,        /* lw_c_heap        one per BDHc or FPHc section */
-  LW_T_DIRECTORY,     /* lw_directory     one per ADir section */
+  LW_T_TEXT_RECORD,   /* lw_text_record   one per text record */
+  LW_T_C_HEAP,        /* lw_c_heap        one per heap in the c encoding */
+  LW_T_DIRECTORY,     /* lw_directory     one per library directory */
   LW_T_DIRECTORY_ENTRY, /* lw_directory_entry the entries of a directory */
 
   /* DERIVED */
@@ -409,7 +410,7 @@ typedef enum lw_table : uint16_t {
   LW_T_LINK_NAME,     /* lw_link_name     what each dependency is called */
   LW_T_LINK_PATH,     /* lw_link_path     where each dependency's files are, as path components */
   LW_T_TYPE_VIEW,     /* lw_type_view     what each type comes to: resolved, element, members */
-  LW_T_TYPE_MEMBER,   /* lw_type_member   the members of clusters and connector panes */
+  LW_T_TYPE_MEMBER,   /* lw_type_member   the members of clusters and the parameters of functions */
   LW_T_SUMMARY,       /* lw_summary       one row: what the file is */
   LW_T_UTF8_TEXT,     /* lw_utf8_text     every text that is not plain ASCII, as UTF-8 */
   LW_T_COVERAGE,      /* lw_coverage      per section, how much of it the library understands */
@@ -523,8 +524,8 @@ typedef struct lw_opaque {
  * rule except where a row here says otherwise, so a file that follows the rules has no rows. */
 typedef struct lw_deviation {
   lw_rule rule;           /* key of LW_T_RULE */
-  lw_table table;         /* the row the rule was applied to */
-  uint32_t row;
+  lw_table table;         /* the table of the row the rule applies to */
+  uint32_t row;           /* that row */
   lw_span bytes;          /* what the file holds in place of what the rule implies */
 } lw_deviation;
 
@@ -690,7 +691,7 @@ typedef enum lw_type_shape : uint8_t {
 /* One type descriptor. */
 typedef struct lw_type {
   uint8_t code;           /* key of LW_T_TYPE_CODE */
-  uint8_t flags;          /* the flag byte without the has-label bit, which follows from `label` */
+  uint8_t flags;          /* the flag byte without the has-label bit, which is has_label */
   lw_type_shape shape;    /* follows from code */
   uint8_t has_label;      /* 1 when the type carries a label, which may be empty: its flags byte says so apart
                              from the label's length */
@@ -713,7 +714,7 @@ typedef enum lw_type_map_form : uint32_t { LW_TYPE_MAP_INDEXED, LW_TYPE_MAP_INLI
 typedef struct lw_type_map {
   lw_section_row section;
   lw_type_map_form form;
-  lw_type_pool_row pool;  /* the file's pool, or this section's own in the inline form */
+  lw_type_pool_row pool;  /* the pool its entries index: the file's pool, or in the inline form this section's own */
   uint32_t first;         /* indexed form: the 1-based top-level position its first entry describes */
   lw_type_map_entry_row entries_first;
   uint32_t entries_count;
@@ -736,8 +737,9 @@ typedef enum lw_type_map_flags : uint32_t {
   LW_TYPE_MAP_FLAG_UNSTORED11 = 0x0800,           /* no value is stored; before LabVIEW 10.0, the value of the
                                                      constant that names the entry is the default value of its
                                                      type */
-  LW_TYPE_MAP_FLAG_HAS_SAVE_DATA = 0x2000         /* the entry's whole value is stored, unless it has UNSTORED3,
-                                                     UNSTORED10 or UNSTORED11 */
+  LW_TYPE_MAP_FLAG_HAS_SAVE_DATA = 0x2000         /* the entry's whole value is stored, unless it has
+                                                     LW_TYPE_MAP_FLAG_UNSTORED3, LW_TYPE_MAP_FLAG_UNSTORED10 or
+                                                     LW_TYPE_MAP_FLAG_UNSTORED11 */
 } lw_type_map_flags;
 
 typedef struct lw_type_map_entry {
@@ -773,10 +775,11 @@ typedef struct lw_data_space {
   lw_span rest;           /* undecoded: what follows the last value the library could measure */
 } lw_data_space;
 
-/* One default value, flattened by its type. A type-map entry has none when it has UNSTORED3, UNSTORED10 or
- * UNSTORED11; else, with HAS_SAVE_DATA or STORED_VALUE0, its whole value, read by the entry's type; else,
- * for a cluster entry, some of its members end to end: with FRONT_PANEL_OPERATION member 2 (0-based) in a
- * file saved before LabVIEW 10.0 and member 1 from 10.0, with CHART_HISTORY members 1 to 3. Before 10.0
+/* One default value, flattened by its type. A type-map entry has none when it has LW_TYPE_MAP_FLAG_UNSTORED3,
+ * LW_TYPE_MAP_FLAG_UNSTORED10 or LW_TYPE_MAP_FLAG_UNSTORED11; else, with LW_TYPE_MAP_FLAG_HAS_SAVE_DATA or
+ * LW_TYPE_MAP_FLAG_STORED_VALUE0, its whole value, read by the entry's type; else, for a cluster entry, some of
+ * its members end to end: with LW_TYPE_MAP_FLAG_FRONT_PANEL_OPERATION member 2 (0-based) in a file saved before
+ * LabVIEW 10.0 and member 1 from 10.0, with LW_TYPE_MAP_FLAG_CHART_HISTORY members 1 to 3. Before 10.0
  * every control and every diagram constant names its entry by its tdOffset attribute (0x127); from 10.0
  * none does, most entries are blocks of the compiled data space, and which control or constant an entry
  * belongs to is not yet decoded. */
@@ -871,7 +874,8 @@ typedef struct lw_link_part {
 /* ==== STORED: declared sections ========================================================== */
 
 /* Every row below is the head row of one section, or a child of one. Integers are in the
- * machine's byte order; each struct says the file's. Signatures, counts, lengths, checksums and
+ * machine's byte order; the comment of a struct, of its form or of a field says the file's where it is
+ * known. Signatures, counts, lengths, checksums and
  * words that repeat another field are not stored: lw_emit writes them. */
 
 typedef enum lw_text_form : uint32_t {
@@ -931,7 +935,7 @@ typedef struct lw_number_block {
   uint32_t words_count;
   lw_number_record_row records_first; /* by form */
   uint32_t records_count;
-  lw_span rest;           /* undecoded */
+  lw_span rest;           /* undecoded: what follows the numbers the form describes */
 } lw_number_block;
 
 /* The lead byte of a record of form LW_NUMBERS_SCOPES. The records that open and close scopes nest as
@@ -1078,7 +1082,7 @@ typedef enum lw_vi_panel : uint16_t {
   LW_VI_PANEL_TOOLBAR = 0x8, /* show the toolbar while the VI runs */
   LW_VI_PANEL_MENU_BAR = 0x10, /* show the menu bar while the VI runs */
   LW_VI_PANEL_AUTO_CENTER = 0x20, /* center the window when the VI runs */
-  LW_VI_PANEL_SIZE_TO_SCREEN = 0x40, /* maximise the window when the VI runs */
+  LW_VI_PANEL_SIZE_TO_SCREEN = 0x40, /* maximize the window when the VI runs */
   LW_VI_PANEL_NO_RUNTIME_POPUP = 0x80, /* no default run-time shortcut menus on front-panel objects */
   LW_VI_PANEL_MARK_RETURN_BUTTON = 0x100, /* highlight the Boolean control whose shortcut key is Enter */
   LW_VI_PANEL_SCALE_PROPORTIONALLY = 0x400 /* keep the window's proportions across monitor resolutions */
@@ -1156,7 +1160,7 @@ typedef struct lw_save_record {
   lw_section_row section;
   uint32_t version;       /* a version word laid out as lw_version.version, whose patch digit is 0 in every
                              document of the corpus; not the full version of the LabVIEW that saved the file,
-                             which is lw_summary.version */
+                             which the row lw_summary.version names holds */
   lw_save_status status_flags;
   lw_vi_options option_flags;
   uint32_t flags12;       /* further option bits */
@@ -1177,8 +1181,7 @@ typedef struct lw_save_record {
   uint32_t unknown44;     /* the same word again */
   uint32_t unknown48;     /* a word whose role is not known */
   lw_span unknown52;      /* 16 bytes whose role is not known: a version-4 GUID, in Microsoft's byte order or in
-                             the big-endian order, or 16 zero bytes, in all but the records law save_record_guids
-                             counts as other */
+                             the big-endian order, or 16 zero bytes, in all but a few records */
   lw_span unknown80;      /* 16 bytes like unknown52 */
   lw_span digest96;       /* classed, not interpreted: the 16-byte digest at offset 96, whose input is not known; empty
                              when the record ends there */
@@ -1190,8 +1193,7 @@ typedef struct lw_save_record {
   uint32_t unknown140;    /* the big-endian word at offset 140, whose role is not known */
   lw_span unknown120;     /* the 16 bytes at offset 120, like unknown52 */
   lw_span digest144;      /* classed, not interpreted: LW_SAVE_TAIL_DIGEST, the 16 bytes at offset 144: the MD5 digest
-                             of no bytes, 16 zero bytes or another digest whose input is not known (law
-                             save_record_digests) */
+                             of no bytes, 16 zero bytes or another digest whose input is not known */
   lw_span tail;           /* undecoded: LW_SAVE_TAIL_OTHER, what follows digest96 */
 } lw_save_record;
 
@@ -1369,8 +1371,8 @@ typedef struct lw_code {
   uint32_t architecture;  /* fourcc: the target */
   uint32_t unknown0;      /* the word at offset 0, whose role is not known; in LW_CODE_REGIONS, an offset that
                              lies in a region */
-  uint32_t table_at;      /* the word at offset 8; in LW_CODE_REGIONS, the offset of the fixup table, where
-                             the regions end */
+  uint32_t table_at;      /* the word at offset 8: the offset where the regions end, and where the fixup table
+                             begins in LW_CODE_REGIONS and the entries in LW_CODE_LISTS */
   uint32_t unknown12;     /* the word at offset 12, whose role is not known */
   uint32_t unknown16;     /* the word at offset 16, whose role is not known */
   uint32_t unknown24;     /* LW_CODE_REGIONS, and LW_CODE_LISTS when unknown12 has bit 0x100: the word at
@@ -1395,7 +1397,8 @@ typedef struct lw_code {
   lw_span image;          /* undecoded: LW_CODE_IMAGE, what follows the header */
 } lw_code;
 
-/* One region of a code section of form LW_CODE_REGIONS. */
+/* One region of a code section of form LW_CODE_REGIONS, or the one region of a code section of form
+ * LW_CODE_LISTS, which lists no fixups. */
 typedef struct lw_code_region {
   uint32_t offset;        /* where it begins in the section */
   lw_span bytes;          /* classed, not interpreted: machine code and data for the section's architecture */
@@ -1744,7 +1747,7 @@ typedef enum lw_fault_reason : uint32_t {
 
 /* Where decoding stopped, and why. A heap of LW_T_C_HEAP (BDHc, FPHc) is framed into records and a
  * BDHP or FPHP heap is held opaque, but no object, node, wire or control is derived from either: each
- * such section has a fault of reason older_form_not_derived. */
+ * such section has a fault of reason LW_FAULT_OLDER_FORM_NOT_DERIVED. */
 typedef struct lw_fault {
   lw_section_row section;
   uint32_t at;            /* offset in the section's inflated body: as lw_fault_reason says, else 0 */
@@ -1814,33 +1817,27 @@ typedef struct lw_object {
   int32_t bounds[4];      /* left, top, right, bottom in the coordinates of its diagram or panel: the bounds the
                              file records for it added to those of its bounded ancestors, a label's to its
                              owner's and a flat sequence's frame holder's to the sequence's. On a panel, the
-                             pane whose parent is the panel root lies at 0, 0, the position it records not
-                             applied, so that panel coordinates are those of the window's content, as a
-                             screenshot of it shows; an object of a pane's member list (list 0x14e) lies at
-                             the pane's top left, plus the bounds it records, plus the pane's origin
-                             (attribute 0xd0: top, then left; 0, 0 when absent), plus, in the pane of a
-                             cluster, the tops and lefts the pane and its ancestors record, summed up to the
-                             first that records none. A free label (class 0xa) of a member list keeps that
-                             place, and the chrome (class 0x9) and free labels of the member list of the
-                             pane whose parent is the panel root have that pane's recorded top left added
-                             too, as one screenshot aligned with its file shows; so placed, 94% of those
-                             labels and 85% of that chrome lie inside the pane, its other members placed as
-                             before. So placed, 97.7% of the members of the 23,941 cluster
-                             panes of the corpus's VI and control files lie inside their pane, and all
-                             members in 95.6% of those panes; the placement of the others is not yet
-                             decoded. On a diagram, the bounded objects of a pane's member list (list
-                             0x14e) but its decorations (class 0x9) are moved together, with what they hold,
-                             so that the least of their tops and the least of their lefts are the pane's;
-                             decorations are not moved. So placed, 99.8% of those members lie inside their
-                             pane, but for panes of 32 by 32 or 16 by 10, in which 11% do: these are seen
-                             to be panes of clusters shown as icons, and the flag that says so is not yet
-                             decoded. Nothing under a member that lies outside its diagram pane has an
-                             lw_draw row. In files saved
-                             before LabVIEW 8.6, a diagram structure's children share its space: its bounds
-                             are not added to theirs. An attachment arrow (diagram class 0x177) records bounds
-                             relative to the top left of the label whose attachment reference (0x28a) names
-                             it, which these do not apply; it has no lw_draw row of its own, the label's
-                             LW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied */
+                             outermost panes, whose parent is the panel root frame (class 0x4c), the child of the
+                             panel's root (lw_summary.panel) that holds them, lie at 0, 0, the position they
+                             record not applied, so that panel coordinates are those of the window's content; an
+                             object of a pane's member list (list 0x14e) lies at the pane's top left, plus the
+                             bounds it records, plus the pane's origin (attribute 0xd0: top, then left; 0, 0 when
+                             absent), plus, in the pane of a cluster, the tops and lefts the pane and its
+                             ancestors record, summed up to the first that records none. A free label (class 0xa)
+                             of a member list keeps that place, and the chrome (class 0x9) and free labels of the
+                             member list of an outermost pane have that pane's recorded top left added too. Most
+                             members so placed lie inside their pane; the placement of the others is not yet
+                             decoded. On a diagram, the bounded objects of a pane's member list (list 0x14e) but
+                             its decorations (class 0x9) are moved together, with what they hold, so that the
+                             least of their tops and the least of their lefts are the pane's; decorations are not
+                             moved. Members of panes of 32 by 32 or 16 by 10, observed to be panes of clusters
+                             shown as icons, often lie outside them, and the flag that says so is not yet
+                             decoded. Nothing under a member that lies outside its diagram pane has an lw_draw
+                             row. In files saved before LabVIEW 8.6, a diagram structure's children share its
+                             space: its bounds are not added to theirs. An attachment arrow (diagram class 0x177)
+                             records bounds relative to the top left of the label whose attachment reference
+                             (0x28a) names it, which these do not apply; it has no lw_draw row of its own, the
+                             label's LW_PART_ARROW row draws it. Document bounds (opcode 0x5f) are not applied */
   uint16_t has_bounds;    /* 1 when the file records bounds for it; they may be empty, as a wire's are */
   uint8_t carries;        /* key of LW_T_TYPE_CODE: the kind of data it holds or shows, when carries_basis is
                              not LW_CARRIES_UNKNOWN; else 0, which is no key */
@@ -1894,15 +1891,15 @@ typedef struct lw_reference {
  * The container's own framing has no extent of its own: the extent of an LW_T_SECTION row covers
  * its length word and its body; the padding after a section, the info area, block list,
  * descriptors and name table lie in the extent of the LW_T_FILE row alone, but where a row of
- * LW_T_DEVIATION (a section_gap among them) stands for some of them, which has its own extent.
+ * LW_T_DEVIATION (one of rule LW_RULE_SECTION_GAP among them) stands for some of them, which has its own extent.
  * The rows of a document nested in a section (LW_T_FILE) are not here: the inner document's
  * own LW_T_EXTENT places them in its own emission, which is the section's body inflated.
  *
  * A consumer that holds the bytes given to lw_parse maps each section to its stored bytes so: the
  * image starts at lw_file.image_at; the first section starts at offset 32 of the image, plus the
- * length of the bytes of the data_lead deviation when there is one; the sections follow in
+ * length of the bytes of the deviation of rule LW_RULE_DATA_LEAD when there is one; the sections follow in
  * data_order, each a big-endian u32 length and that many stored bytes, then as many bytes as the
- * section's section_gap deviation holds when it has one, else zeros up to the next offset of the
+ * section's deviation of rule LW_RULE_SECTION_GAP holds when it has one, else zeros up to the next offset of the
  * image that is a multiple of 4; the info area starts where the last section's padding ends. When
  * lw_section.compressed is 0 the stored bytes are the body. When it is 1 they are a big-endian u32,
  * the length of the body inflated, then a zlib stream (RFC 1950) that inflates to the body; that
@@ -2123,7 +2120,8 @@ typedef struct lw_wire_end {
   uint32_t oid;
   lw_type_row type;         /* what this end says flows, read as lw_wire.type is; LW_NONE when
                                it says nothing that fits the wire */
-  lw_wire_end_has has;      /* which of the rectangles below are known */
+  lw_wire_end_has has;      /* which of anchor and meets are known, and whether the face the wire heads for lies
+                               behind its last turn */
   int32_t anchor[4];        /* left, top, right, bottom of the thing the end is on: the node's icon, the
                                structure's border piece, the constant */
   int32_t meets[4];         /* left, top, right, bottom of the small box on it where the wire arrives */
@@ -2223,7 +2221,7 @@ typedef enum lw_constant_kind : uint8_t {
   LW_CONSTANT_TIMESTAMP,    /* integer: whole seconds since 1904-01-01 00:00 UTC. fraction: the part of a second */
   LW_CONSTANT_TYPE_DEFAULT, /* the default value of its type. A constant of a file saved before LabVIEW 10.0 with no
                                constValue attribute (0x26c) whose tdOffset attribute (0x127) names a type-map entry
-                               with UNSTORED11 (0x800) and no data slot; raw is empty */
+                               with LW_TYPE_MAP_FLAG_UNSTORED11 and no data slot; raw is empty */
   LW_CONSTANT_COMPLEX       /* elements_*: two rows of LW_T_CONSTANT of kind LW_CONSTANT_FLOAT and type LW_NONE, the
                                real part, then the imaginary part */
 } lw_constant_kind;
@@ -2253,7 +2251,7 @@ typedef struct lw_constant {
                                hold them, holds the value of the default data its tdOffset attribute (0x127) names, a
                                0-based place among the entries of the file's one type map; empty when that entry
                                has no data slot, and the kind is then LW_CONSTANT_TYPE_DEFAULT where the entry has
-                               UNSTORED11 (0x800) */
+                               LW_TYPE_MAP_FLAG_UNSTORED11 */
   lw_span label;            /* text: the label shown beside it; empty when none */
   lw_span format;           /* text: how it is shown, the characters its formatStyle attribute (0x74) packs in a
                                number, as lw_object.label; empty when none. A format string, when it has one,
@@ -2273,8 +2271,10 @@ typedef enum lw_range : uint8_t { LW_RANGE_MINIMUM = 1, LW_RANGE_MAXIMUM = 2 } l
 
 /* One control or indicator of a panel: one row per data container. The members of a cluster and the
  * elements of an array have none; read their lw_object.type and carries, the lw_label rows they own
- * and their rows of LW_T_OBJECT_TEXT. A control file (LVCC) mostly has one; its CONP type is the
- * typedef that wraps it, not its type row. */
+ * and their rows of LW_T_OBJECT_TEXT. A control file (LVCC) is observed to have at most one. Its
+ * connector (lw_summary.connector) is observed to be a typedef whose base is the control's type
+ * where its save record has LW_SAVE_TYPEDEF, and the control's own type row where it has neither
+ * LW_SAVE_TYPEDEF nor LW_SAVE_STRICT_TYPEDEF. */
 typedef struct lw_control {
   lw_object_row object;     /* its data container */
   lw_object_row display;    /* the object that draws it, or LW_NONE. Its description and tip strip
@@ -2338,8 +2338,8 @@ typedef struct lw_link_name {
  * LW_LINK_SLOT_BASIC_PATH, is the target file; one of slot LW_LINK_SLOT_HEAP_PATH is the file of the
  * library that owns the target, empty when none is recorded. In a relative
  * path each leading empty component goes up one level from the file that holds the link, the first
- * to that file's folder, and the components after them go down from there; so read, the relative
- * paths of files kept with their dependencies name files that exist. A relative path whose first
+ * to that file's folder, and the components after them go down from there; a path is observed to
+ * continue past a .lvclass or .llb file to a member inside it. A relative path whose first
  * component is not empty names no folder: of a link of kind IUVI or VIVI, that component is the
  * summary name of a document nested in the linking one; of a link of kind NEXF, DSEF, DNDA or DNVA,
  * it is the path's one component, a bare library or assembly name, as kernel32.dll or mscorlib. A
@@ -2377,7 +2377,7 @@ typedef enum lw_parameter_flags : uint32_t {
   LW_PARAMETER_BIT10 = 0x400,       /* observed only on outputs; the low byte of the word then names the slot of an
                                        input, mostly of the same type; what it stands for is not established */
   LW_PARAMETER_RECOMMENDED = 0x800, /* recommended */
-  LW_PARAMETER_REQUIRED = 0x1000,   /* required; a parameter with neither this nor RECOMMENDED is observed, and
+  LW_PARAMETER_REQUIRED = 0x1000,   /* required; a parameter with neither this nor LW_PARAMETER_RECOMMENDED is observed, and
                                        whether it reads as optional is not established */
   LW_PARAMETER_BIT15 = 0x8000,      /* observed only on parameters of a class type; what it stands for is not
                                        established */
@@ -2398,7 +2398,6 @@ typedef enum lw_border_kind : uint32_t {
   LW_BORDER_OTHER, LW_BORDER_ARRAY_ELEMENT, LW_BORDER_CLUSTER_MEMBER
 } lw_border_kind;
 
-/* The file at a glance. */
 /* The code page of a document's texts. A file stores its texts as bytes in the code page of the
  * machine that saved it and names that code page nowhere; these say which one the library takes it
  * to be and why. */
@@ -2419,6 +2418,7 @@ typedef enum lw_text_encoding_basis : uint32_t {
   LW_ENCODING_BASIS_DETECTED  /* the bytes of its texts: a guess */
 } lw_text_encoding_basis;
 
+/* The file at a glance. */
 typedef struct lw_summary {
   lw_span name;             /* text: the file's name as it records it; empty for a library (LVAR) */
   lw_span title;            /* text: its window title; empty when it has none, and for a library */
