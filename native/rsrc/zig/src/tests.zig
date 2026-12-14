@@ -99,9 +99,9 @@ pub fn heapBody(records: []const u8) ![]u8 {
 }
 
 pub fn parseBytes(bytes: []const u8) !*Doc {
-    var d: *Doc = undefined;
+    var d: ?*Doc = null;
     try testing.expectEqual(rows.Status.ok, abi.lw_parse(bytes.ptr, bytes.len, &d));
-    return d;
+    return d.?;
 }
 
 fn emitted(d: *const Doc, form: @import("emit.zig").Form) ![]u8 {
@@ -264,13 +264,13 @@ test "a compressed section is written inflated, and stored again as a stream tha
     const inflated2 = try emitted(d2, .inflated);
     defer gpa.free(inflated2);
     try testing.expectEqualSlices(u8, plain, inflated2);
-    var e: *@import("edit.zig").Edit = undefined;
+    var e: ?*@import("edit.zig").Edit = null;
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(d, &e));
     var sections = try gpa.dupe(rows.Section, d.get(.section));
     defer gpa.free(sections);
     sections[0].compressed = 2;
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.section.id(), sections.ptr, @intCast(sections.len)));
-    var edited: *Doc = undefined;
+    var edited: ?*Doc = null;
     var refusal: rows.Refusal = undefined;
     try testing.expectEqual(rows.Status.invalid_edit, abi.lw_edit_commit(e, &edited, &refusal));
     try testing.expectEqual(rules.Rule.boolean.id(), refusal.rule);
@@ -345,12 +345,12 @@ test "a c heap's stream frames into records whose objects and references hold no
     try testing.expectEqual(empty, recs[3].flags);
     try testing.expectEqual(empty, recs[4].flags);
     try testing.expectEqual(5, recs[0].end);
-    var e: *@import("edit.zig").Edit = undefined;
+    var e: ?*@import("edit.zig").Edit = null;
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(d, &e));
     var fewer = h;
     fewer.values_count -= 1;
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.c_heap.id(), &fewer, 1));
-    var edited: *Doc = undefined;
+    var edited: ?*Doc = null;
     var refusal: rows.Refusal = undefined;
     try testing.expectEqual(rows.Status.invalid_edit, abi.lw_edit_commit(e, &edited, &refusal));
     try testing.expectEqual(rules.Rule.c_heap_values.id(), refusal.rule);
@@ -390,10 +390,10 @@ test "a section that holds a whole image is a nested document" {
     defer gpa.free(outer);
     const d = try expectRoundTrip(outer);
     defer d.release();
-    var nested: *Doc = undefined;
+    var nested: ?*Doc = null;
     try testing.expectEqual(rows.Status.bad_argument, abi.lw_open(d, 0, &nested));
     try testing.expectEqual(rows.Status.ok, abi.lw_open(d, 1, &nested));
-    try testing.expectEqualStrings("inner", nested.bytesOf(nested.get(.@"opaque")[0].bytes));
+    try testing.expectEqualStrings("inner", nested.?.bytesOf(nested.?.get(.@"opaque")[0].bytes));
 }
 
 test "the Zig API's open gives an owned document that outlives the outer one" {
@@ -430,7 +430,7 @@ test "a PNG carries the image in its niVI chunk" {
     defer gpa.free(back);
     try testing.expectEqualSlices(u8, image, back);
     out.items[out.items.len - 20] ^= 1;
-    var none: *Doc = undefined;
+    var none: ?*Doc = null;
     try testing.expectEqual(rows.Status.damaged, abi.lw_parse(out.items.ptr, out.items.len, &none));
 }
 
@@ -442,21 +442,22 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     const base = try parseBytes(image);
     defer base.release();
 
-    var e: *@import("edit.zig").Edit = undefined;
+    var e: ?*@import("edit.zig").Edit = null;
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(base, &e));
     const recs = try gpa.dupe(rows.Record, base.get(.record));
     defer gpa.free(recs);
     recs[1].value = 0x41;
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.record.id(), recs.ptr, @intCast(recs.len)));
-    var edited: *Doc = undefined;
+    var edited: ?*Doc = null;
     var refusal: rows.Refusal = undefined;
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_commit(e, &edited, &refusal));
-    defer edited.release();
+    const kept = edited.?;
+    defer kept.release();
     var n: u32 = 0;
     try testing.expectEqual(abi.lw_rows(base, Table.section.id(), &n), abi.lw_rows(edited, Table.section.id(), &n));
     try testing.expect(abi.lw_rows(base, Table.record.id(), &n) != abi.lw_rows(edited, Table.record.id(), &n));
     try testing.expectEqual(abi.lw_pool(base, null), abi.lw_pool(edited, null));
-    const out = try emitted(edited, .inflated);
+    const out = try emitted(kept, .inflated);
     defer gpa.free(out);
     const at = std.mem.indexOf(u8, out, &.{ 0xfd, 0x00, 0x05, 0x24, 0x01 }).?;
     try testing.expectEqual(0x41, out[at + 5]);
@@ -492,10 +493,10 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     sections[1].name_order = 0;
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.section.id(), sections.ptr, @intCast(sections.len)));
     try testing.expectEqual(rows.Status.invalid_edit, abi.lw_edit_table(e, Table.fault.id(), null, 0));
-    var renamed_doc: *Doc = undefined;
+    var renamed_doc: ?*Doc = null;
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_commit(e, &renamed_doc, &refusal));
-    defer renamed_doc.release();
-    const renamed = try emitted(renamed_doc, .inflated);
+    defer renamed_doc.?.release();
+    const renamed = try emitted(renamed_doc.?, .inflated);
     defer gpa.free(renamed);
     try testing.expect(std.mem.endsWith(u8, renamed, "\x07renamed"));
 }
@@ -503,11 +504,11 @@ test "an edit shares the tables it does not replace and refuses tables that desc
 const Committed = struct { status: rows.Status, refusal: rows.Refusal, doc: ?*Doc };
 
 fn commitHeap(base: *const Doc, recs: []const rows.Record, items: []const rows.Item) !Committed {
-    var e: *@import("edit.zig").Edit = undefined;
+    var e: ?*@import("edit.zig").Edit = null;
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(base, &e));
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.record.id(), recs.ptr, @intCast(recs.len)));
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.item.id(), items.ptr, @intCast(items.len)));
-    var edited: *Doc = undefined;
+    var edited: ?*Doc = null;
     var refusal: rows.Refusal = undefined;
     const status = abi.lw_edit_commit(e, &edited, &refusal);
     return .{ .status = status, .refusal = refusal, .doc = if (status == .ok) edited else null };
@@ -684,7 +685,7 @@ test "every generated accessor compiles" {
 }
 
 test "bytes that are not an image are refused" {
-    var d: *Doc = undefined;
+    var d: ?*Doc = null;
     for ([_][]const u8{ "", "RSRC\n", "not a file at all, not at all, no" }) |bytes| {
         try testing.expectEqual(rows.Status.not_rsrc, abi.lw_parse(bytes.ptr, bytes.len, &d));
     }
@@ -748,13 +749,13 @@ test "type, map, data space and link sections become typed rows and are written 
     try testing.expectEqual(3, link.parts_count);
     try testing.expectEqual(@backingInt(@import("links.zig").PartKind.path), d.get(.link_part)[link.parts_first + 1].kind);
 
-    var e: *@import("edit.zig").Edit = undefined;
+    var e: ?*@import("edit.zig").Edit = null;
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(d, &e));
     const types_copy = try gpa.dupe(rows.Type, ts);
     defer gpa.free(types_copy);
     types_copy[2].b = 99;
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.type.id(), types_copy.ptr, @intCast(types_copy.len)));
-    var edited: *Doc = undefined;
+    var edited: ?*Doc = null;
     var refusal: rows.Refusal = undefined;
     try testing.expectEqual(rows.Status.invalid_edit, abi.lw_edit_commit(e, &edited, &refusal));
     try testing.expectEqual(rules.Rule.typed_form.id(), refusal.rule);

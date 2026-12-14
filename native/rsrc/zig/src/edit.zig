@@ -23,7 +23,7 @@ pub const Edit = struct {
     tables: [Table.count]?*Block = @splat(null),
     replaced: [Table.count]bool = @splat(false),
     pool: ?std.ArrayList(u8) = null,
-    failed: bool = false,
+    failed: ?rows.Status = null,
 
     pub fn begin(base: *Doc) error{OutOfMemory}!*Edit {
         const e = try gpa.create(Edit);
@@ -39,27 +39,25 @@ pub const Edit = struct {
         gpa.destroy(e);
     }
 
-    pub fn bytes(e: *Edit, data: []const u8) Span {
-        const failure: Span = .{ .at = rows.none, .len = 0 };
+    pub fn bytes(e: *Edit, data: []const u8) error{ OutOfMemory, TooLarge }!Span {
         if (e.pool == null) {
             var list: std.ArrayList(u8) = .empty;
-            list.appendSlice(gpa, e.base.poolBytes()) catch {
-                e.failed = true;
-                return failure;
-            };
+            list.appendSlice(gpa, e.base.poolBytes()) catch |err| return e.fail(err);
             e.pool = list;
         }
         const pool = &e.pool.?;
         const at = pool.items.len;
-        if (at + data.len > std.math.maxInt(u32)) {
-            e.failed = true;
-            return failure;
-        }
-        pool.appendSlice(gpa, data) catch {
-            e.failed = true;
-            return failure;
-        };
+        if (at + data.len > std.math.maxInt(u32)) return e.fail(error.TooLarge);
+        pool.appendSlice(gpa, data) catch |err| return e.fail(err);
         return .{ .at = @intCast(at), .len = @intCast(data.len) };
+    }
+
+    fn fail(e: *Edit, err: error{ OutOfMemory, TooLarge }) error{ OutOfMemory, TooLarge } {
+        e.failed = switch (err) {
+            error.OutOfMemory => .out_of_memory,
+            error.TooLarge => .too_large,
+        };
+        return err;
     }
 
     pub fn table(e: *Edit, raw: u16, data: ?*const anyopaque, count: u32) rows.Status {
@@ -76,9 +74,9 @@ pub const Edit = struct {
         return .ok;
     }
 
-    pub fn commit(e: *Edit, out: **Doc, refusal: ?*Refusal) rows.Status {
+    pub fn commit(e: *Edit, out: *?*Doc, refusal: ?*Refusal) rows.Status {
         defer e.abort();
-        if (e.failed) return .out_of_memory;
+        if (e.failed) |status| return status;
         const doc = gpa.create(Doc) catch return .out_of_memory;
         doc.* = .{ .refs = .init(1), .tables = @splat(null), .pool = null, .inners = null };
         const base = e.base;

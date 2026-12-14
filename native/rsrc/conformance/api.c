@@ -1161,7 +1161,69 @@ static void rowless_arrays(void) {
   free(h.p);
 }
 
+static void contracts(void) {
+  lw_doc *d = (lw_doc *)&checks;
+  EXPECT(lw_parse(NULL, 0, &d) == LW_STATUS_NOT_RSRC && d == NULL);
+  d = (lw_doc *)&checks;
+  EXPECT(lw_parse(NULL, 1, &d) == LW_STATUS_BAD_ARGUMENT && d == NULL);
+  EXPECT(lw_parse((const uint8_t *)"RSRC", 4, NULL) == LW_STATUS_BAD_ARGUMENT);
+  lw_retain(NULL);
+  lw_release(NULL);
+  lw_edit_abort(NULL);
+  uint32_t n = 1;
+  EXPECT(lw_rows(NULL, LW_T_SECTION, &n) == NULL && n == 0);
+  n = 1;
+  EXPECT(lw_rows(NULL, LW_T_COUNT_, &n) == NULL && n == 0);
+  EXPECT(lw_find(NULL, LW_T_OBJECT, 0) == LW_NONE && lw_find(NULL, LW_T_NODE, 0) == LW_NONE);
+  EXPECT(lw_describe(LW_T_COUNT_) == NULL && lw_table_count() == LW_T_COUNT_);
+  section s[] = {{"STRG", 0, NULL, (const uint8_t *)"text", 4}};
+  buf img = build((image){s, 1, NULL, {0, 0, 32}, NULL, 0, 0, 0});
+  lw_doc *base = NULL;
+  EXPECT(lw_parse(img.p, img.len, &base) == LW_STATUS_OK && base != NULL);
+  lw_doc *inner = (lw_doc *)&checks;
+  EXPECT(lw_open(base, 0, &inner) == LW_STATUS_BAD_ARGUMENT && inner == NULL);
+  size_t len = 0;
+  EXPECT(lw_emit(base, (lw_emit_form)7, NULL, 0, &len) == LW_STATUS_BAD_ARGUMENT);
+  EXPECT(lw_emit(base, LW_EMIT_FORM_INFLATED, NULL, 0, &len) == LW_STATUS_BUFFER_TOO_SMALL && len == img.len);
+  len = 0;
+  EXPECT(lw_emit(base, LW_EMIT_FORM_INFLATED, NULL, img.len, &len) == LW_STATUS_BAD_ARGUMENT && len == img.len);
+  EXPECT(lw_emit(NULL, LW_EMIT_FORM_INFLATED, NULL, 0, &len) == LW_STATUS_BAD_ARGUMENT);
+  lw_edit *e = (lw_edit *)&checks;
+  EXPECT(lw_edit_begin(NULL, &e) == LW_STATUS_BAD_ARGUMENT && e == NULL);
+  EXPECT(lw_edit_begin(base, NULL) == LW_STATUS_BAD_ARGUMENT);
+  EXPECT(lw_edit_begin(base, &e) == LW_STATUS_OK && e != NULL);
+  const lw_opaque *o = lw_rows(base, LW_T_OPAQUE, &n);
+  lw_opaque copy = o[0];
+  lw_release(base);
+  lw_span at = {7, 7};
+  EXPECT(lw_edit_bytes(e, NULL, 1, &at) == LW_STATUS_BAD_ARGUMENT && at.at == 7 && at.len == 7);
+  EXPECT(lw_edit_bytes(e, (const uint8_t *)"more", 4, NULL) == LW_STATUS_BAD_ARGUMENT);
+  EXPECT(lw_edit_bytes(e, (const uint8_t *)"more", 4, &at) == LW_STATUS_OK && at.len == 4);
+  EXPECT(lw_edit_table(e, LW_T_OBJECT, NULL, 0) == LW_STATUS_INVALID_EDIT);
+  EXPECT(lw_edit_table(e, LW_T_TAG, NULL, 0) == LW_STATUS_INVALID_EDIT);
+  EXPECT(lw_edit_table(e, LW_T_OPAQUE, NULL, 1) == LW_STATUS_BAD_ARGUMENT);
+  EXPECT(lw_edit_table(e, LW_T_OPAQUE, &copy, 1) == LW_STATUS_OK);
+  lw_doc *edited = (lw_doc *)&checks;
+  EXPECT(lw_edit_commit(e, &edited, NULL) == LW_STATUS_OK && edited != NULL);
+  size_t pool_len = 0;
+  const uint8_t *pool = lw_pool(edited, &pool_len);
+  const lw_opaque *eo = lw_rows(edited, LW_T_OPAQUE, &n);
+  EXPECT(n == 1 && eo[0].bytes.len == 4 && memcmp(pool + eo[0].bytes.at, "text", 4) == 0 &&
+         memcmp(pool + at.at, "more", 4) == 0);
+  EXPECT(lw_edit_begin(edited, &e) == LW_STATUS_OK);
+  lw_doc *refused = (lw_doc *)&checks;
+  EXPECT(lw_edit_table(e, LW_T_FILE, NULL, 0) == LW_STATUS_OK);
+  EXPECT(lw_edit_commit(e, &refused, NULL) == LW_STATUS_INVALID_EDIT && refused == NULL);
+  EXPECT(lw_edit_begin(edited, &e) == LW_STATUS_OK);
+  EXPECT(lw_edit_commit(e, NULL, NULL) == LW_STATUS_BAD_ARGUMENT);
+  lw_retain(edited);
+  lw_release(edited);
+  lw_release(edited);
+  free(img.p);
+}
+
 int main(void) {
+  contracts();
   every_record_form();
   compressed_sections();
   container_deviations();

@@ -31,8 +31,9 @@ fn mut(doc: *const Doc) *Doc {
     return @constCast(doc);
 }
 
-pub export fn lw_parse(bytes: ?[*]const u8, len: usize, out: ?**Doc) callconv(.c) Status {
+pub export fn lw_parse(bytes: ?[*]const u8, len: usize, out: ?*?*Doc) callconv(.c) Status {
     const dst = out orelse return .bad_argument;
+    dst.* = null;
     const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .bad_argument)[0..len];
     dst.* = parse.parseFile(src) catch |e| return status(e);
     return .ok;
@@ -64,9 +65,10 @@ pub export fn lw_find(doc: ?*const Doc, table: u16, key: u64) callconv(.c) u32 {
     return found orelse rows.none;
 }
 
-pub export fn lw_open(doc: ?*const Doc, section: u32, inner: ?**Doc) callconv(.c) Status {
-    const d = doc orelse return .bad_argument;
+pub export fn lw_open(doc: ?*const Doc, section: u32, inner: ?*?*Doc) callconv(.c) Status {
     const dst = inner orelse return .bad_argument;
+    dst.* = null;
+    const d = doc orelse return .bad_argument;
     dst.* = d.openSection(section) orelse return .bad_argument;
     return .ok;
 }
@@ -94,9 +96,10 @@ pub export fn lw_emit(doc: ?*const Doc, form: c_int, out: ?[*]u8, cap: usize, le
     return .ok;
 }
 
-pub export fn lw_edit_begin(base: ?*const Doc, out: ?**edit.Edit) callconv(.c) Status {
-    const d = base orelse return .bad_argument;
+pub export fn lw_edit_begin(base: ?*const Doc, out: ?*?*edit.Edit) callconv(.c) Status {
     const dst = out orelse return .bad_argument;
+    dst.* = null;
+    const d = base orelse return .bad_argument;
     dst.* = edit.Edit.begin(mut(d)) catch return .out_of_memory;
     return .ok;
 }
@@ -105,9 +108,10 @@ pub export fn lw_edit_bytes(e: ?*edit.Edit, bytes: ?[*]const u8, len: usize, at:
     const ed = e orelse return .bad_argument;
     const dst = at orelse return .bad_argument;
     const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .bad_argument)[0..len];
-    const span = ed.bytes(src);
-    if (span.at == rows.none) return .out_of_memory;
-    dst.* = span;
+    dst.* = ed.bytes(src) catch |err| return switch (err) {
+        error.OutOfMemory => .out_of_memory,
+        error.TooLarge => .too_large,
+    };
     return .ok;
 }
 
@@ -116,7 +120,8 @@ pub export fn lw_edit_table(e: ?*edit.Edit, table: u16, data: ?*const anyopaque,
     return ed.table(table, data, count);
 }
 
-pub export fn lw_edit_commit(e: ?*edit.Edit, out: ?**Doc, refusal: ?*rows.Refusal) callconv(.c) Status {
+pub export fn lw_edit_commit(e: ?*edit.Edit, out: ?*?*Doc, refusal: ?*rows.Refusal) callconv(.c) Status {
+    if (out) |dst| dst.* = null;
     const ed = e orelse return .bad_argument;
     const dst = out orelse {
         ed.abort();

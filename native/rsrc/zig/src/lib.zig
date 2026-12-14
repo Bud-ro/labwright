@@ -21,6 +21,7 @@ const lazy = @import("lazy.zig");
 /// key, and a field that names a catalog row with its selector gives that row's key, as
 /// `object.classKey()`.
 pub const types = @import("lw_types");
+/// Every table, `lw_table`.
 pub const Table = types.Table;
 /// The row type of table `t`.
 pub const Row = types.Row;
@@ -44,8 +45,11 @@ pub const TextSpan = refs.TextSpan;
 pub const BytesSpan = refs.BytesSpan;
 /// Bytes of the catalog pool, read with `catalogText`.
 pub const CatalogSpan = refs.CatalogSpan;
+/// The outcome of a C function, `lw_status`.
 pub const Status = row_types.Status;
+/// Where a table's rows come from, `lw_layer`.
 pub const Layer = types.Layer;
+/// How a field's bytes are read, `lw_field_type`.
 pub const FieldType = types.FieldType;
 /// One case of a field whose meaning depends on another, as `lw_case` lays it out.
 pub const Case = extern struct { value: u32, mask: u32, type: FieldType, reserved: u8, refers: Table };
@@ -53,14 +57,24 @@ pub const Case = extern struct { value: u32, mask: u32, type: FieldType, reserve
 pub const Field = extern struct { name: [*:0]const u8, doc: [*:0]const u8, offset: u16, size: u16, type: FieldType, is_key: u8, refers: Table, values: ?[*:0]const u8, flags: types.FieldFlags, case_count: u16, selector: ?[*:0]const u8, cases: ?[*]const Case };
 /// One table, as `lw_table_info` lays it out.
 pub const TableInfo = extern struct { table: [*:0]const u8, name: [*:0]const u8, doc: [*:0]const u8, fields: [*]const Field, field_count: u16, row_size: u16, layer: Layer, placed_fields: u8 };
+/// `LW_NONE`: a row, or a u32, that has no value.
 pub const none = row_types.none;
+/// `LW_NO_TABLE`: a table, or a u16, that has no value.
 pub const no_table = row_types.no_table;
+/// `LW_NO_FIELD`: a field index that has no value.
 pub const no_field = row_types.no_field;
+/// The alignment every row pointer has at least.
 pub const row_align = refs.row_align;
 
+/// Why `parse` fails, one error per failing `lw_status` of `lw_parse`.
 pub const ParseError = parse_file.FileError;
+/// Why building a derived table fails: `error.OutOfMemory`, `error.TooLarge` when a table or the pool would pass
+/// 4 GiB, or `error.Damaged` when the stored tables do not describe a file. The C functions end the process here;
+/// Zig returns the error.
 pub const Error = lazy.Error;
+/// Why `Doc.emit` fails.
 pub const EmitError = emit_file.Error;
+/// How `Doc.emit` writes compressed sections, `lw_emit_form`.
 pub const EmitForm = emit_file.Form;
 
 comptime {
@@ -148,6 +162,7 @@ pub const Doc = opaque {
         return cast(t, try lazy.table(d.of(), t));
     }
 
+    /// The bytes of the rows of table `t`, stored or derived, as `lw_rows` gives them. Fails as `rows` does.
     pub fn rowBytes(d: *const Doc, t: Table) Error![]align(row_align) const u8 {
         return bytesOf(t, try lazy.table(d.of(), t));
     }
@@ -228,6 +243,7 @@ pub fn parse(bytes: []const u8) ParseError!*Doc {
     return Doc.from(try parse_file.parseFile(bytes));
 }
 
+/// The `lw_status` that `lw_parse` returns for `e`.
 pub fn status(e: ParseError) Status {
     return switch (e) {
         error.OutOfMemory => .out_of_memory,
@@ -258,15 +274,19 @@ fn bytesOf(t: Table, r: lazy.Raw) []align(row_align) const u8 {
     return many[0 .. @as(usize, r.count) * row_types.rowSize(t)];
 }
 
+/// The rows of catalog table `t`, valid for the life of the process. Fails only when building `.enum_value` runs
+/// out of memory, where the C functions end the process.
 pub fn catalog(comptime t: Table) error{OutOfMemory}!Rows(t) {
     comptime if (layerOf(t) != .catalog) @compileError(@tagName(t) ++ " is not a catalog table");
     return cast(t, try lazy.catalogRows(t));
 }
 
+/// The bytes of the rows of catalog table `t`, as `lw_rows` gives them.
 pub fn catalogRowBytes(t: Table) error{OutOfMemory}![]align(row_align) const u8 {
     return bytesOf(t, try lazy.catalogRows(t));
 }
 
+/// The catalog pool, which the spans of catalog rows point into; `lw_pool` with a null document.
 pub fn catalogPool() error{OutOfMemory}![]const u8 {
     return enums_file.catalogBytes();
 }
@@ -283,6 +303,7 @@ pub fn fourccText(v: u32) [4]u8 {
     return out;
 }
 
+/// The bytes of a span of a catalog row, which are UTF-8.
 pub fn catalogText(span: CatalogSpan) error{OutOfMemory}![]const u8 {
     return (try catalogPool())[span.at..][0..span.len];
 }
@@ -293,10 +314,12 @@ pub fn catalogFind(comptime t: Table, key: Row(t).Key) error{OutOfMemory}!?Row(t
     return (try catalog(t))[r];
 }
 
+/// The description of table `t`, as `lw_describe` gives it; static.
 pub fn describe(t: Table) *const TableInfo {
     return @ptrCast(row_types.lw_describe(t.id()).?);
 }
 
+/// The layer of table `t`.
 pub fn layerOf(t: Table) Layer {
     return if (t.isStored()) .stored else if (lazy.isCatalog(t)) .catalog else .derived;
 }
