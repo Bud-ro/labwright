@@ -421,6 +421,7 @@ pub const attribute_entries = [_]pool.Entry(rows.Attribute){
     attribute(.list, 0x56, .unknown, .inferred, "selector_range_list"),
     attribute(.list, 0x57, .unknown, .inferred, "selector_range_list_alt"),
     attribute(.list, 0x58, .unknown, .inferred, "selector_string_pool"),
+    attribute(.list, 0x1ea, .number, .inferred, "ring_values"),
     attribute(.token, 0x1019, .unknown, .shape_only, "smallValueProperty"),
     attribute(.token, 0x1022, .unknown, .inferred, "terminalClusterRole"),
     attribute(.token, 0x1025, .unknown, .confirmed, "textStyleRuns"),

@@ -127,6 +127,77 @@ fn ringValueListsInRings(ctx: *Ctx) void {
     if (owned != lists) ctx.fail(.record, law.none, "{d} of {d} lists 0x1ea lie in an enum or ring", .{ owned, lists });
 }
 
+const item_list_class = 0x0d;
+const string_table_opcode = 0x2e;
+const shown_item = 0x90;
+const const_value = 0x26c;
+const dbl_code = 0x0a;
+
+const RingItems = struct { count: u32, shown: ?u32 };
+
+fn ringItems(ctx: *Ctx, records: law.Rows(.record), objects: law.Rows(.object), ring: u32) RingItems {
+    var out: RingItems = .{ .count = 0, .shown = null };
+    for (ring + 1..objects[ring].end) |d| {
+        if (objects[d].class_code != item_list_class) continue;
+        var it = law.ownRecords(records, objects[d]);
+        while (it.next()) |k| {
+            const r = records[k];
+            if (r.shape == .bytes and r.form.opcode and r.id & 0xff == string_table_opcode and out.count == 0) {
+                const b = ctx.bytes(.{ .at = r.value, .len = r.extent });
+                var i: usize = 0;
+                while (i < b.len) : (i += 1 + @as(usize, b[i])) out.count += 1;
+            }
+            if (r.shape == .number and r.id == shown_item and out.shown == null) out.shown = r.value;
+        }
+        break;
+    }
+    return out;
+}
+
+fn ringValuesMatchItems(ctx: *Ctx) void {
+    const records = ctx.heapRecords();
+    const objects = ctx.rows(.object);
+    const types = ctx.rows(.type);
+    const views = ctx.rows(.type_view);
+    for (objects, 0..) |o, i| {
+        if (o.class_code != enum_ring_class) continue;
+        var list: ?u32 = null;
+        var it = law.ownRecords(records, o);
+        while (it.next()) |k| if (records[k].shape == .list and records[k].id == ring_value_list) {
+            list = k;
+            break;
+        };
+        const items = ringItems(ctx, records, objects, @intCast(i));
+        const code: ?u8 = if (o.type == .none) null else law.viewOf(views, o.type).resolved.at(types).code;
+        var values: u32 = 0;
+        var value_at_shown: ?i64 = null;
+        if (list) |l| {
+            var k = l + 1;
+            while (k < records[l].end) : (k = records[k].end) {
+                const r = records[k];
+                const value: i64 = switch (r.shape) {
+                    .number => if (code == dbl_code) break ctx.fail(.object, i, "a number in the list of a DBL ring", .{}) else r.value,
+                    .bytes => if (r.extent == f64_bytes and code == dbl_code) @intFromFloat(@as(f64, @bitCast(std.mem.readInt(u64, ctx.bytes(.{ .at = r.value, .len = r.extent })[0..f64_bytes], .big)))) else break ctx.fail(.object, i, "a value of {d} bytes for a ring of code 0x{x}", .{ r.extent, code orelse 0 }),
+                    else => continue,
+                };
+                if (items.shown == values) value_at_shown = value;
+                values += 1;
+            }
+            if (values != items.count) ctx.fail(.object, i, "{d} values for {d} items", .{ values, items.count });
+        }
+        if (o.heap != .diagram or o.parent == .none or o.parent.at(objects).class_code != law.named.constant_class) continue;
+        const shown = items.shown orelse continue;
+        var p = law.ownRecords(records, o.parent.at(objects));
+        while (p.next()) |k| {
+            const r = records[k];
+            if (r.id != const_value or r.shape != .number) continue;
+            const want: i64 = value_at_shown orelse shown;
+            if (r.value != want) ctx.fail(.object, i, "holds {d}, its shown item {d} has value {d}", .{ r.value, shown, want });
+            break;
+        }
+    }
+}
+
 fn isBytesAttribute(r: law.types.Record, id: u32) bool {
     return r.shape == .bytes and law.isAttribute(r, id);
 }
@@ -371,6 +442,7 @@ fn olderFormsFaulted(ctx: *Ctx) void {
 
 pub const laws = [_]law.Law{
     .{ .name = "eight_byte_list_entries", .statement = "every bytes record directly inside a list 0x1ea, 0x220, 0x221 or 0x222 holds eight bytes", .needs = &.{ .record, .heap }, .check = eightByteListEntries },
+    .{ .name = "ring_values_match_items", .statement = "the list 0x1ea of a ring holds one value per item, numbers but for a ring of type DBL (0x0a), whose values are eight-byte doubles; an enum or ring constant held as a number holds the value of the item it shows (attribute 0x90 of its item list), its index where it has no list", .needs = &.{ .object, .record, .heap, .type, .type_view }, .check = ringValuesMatchItems },
     .{ .name = "ring_value_lists_in_rings", .statement = "every list 0x1ea is a record of an enum or ring object of its own", .needs = &.{ .record, .heap, .object }, .check = ringValueListsInRings },
     .{ .name = "ole_compound_files", .statement = "every bytes record of attribute 0x117 is a compound file, its signature D0 CF 11 E0 A1 B1 1A E1 and a whole number of 512-byte sectors, and a record of a panel object of class 0xaf of its own", .needs = &.{ .record, .heap, .object }, .check = oleCompoundFiles },
     .{ .name = "xcontrol_variants", .statement = "every bytes record of attribute 0x17c is a record of a panel object of class 0x102 of its own and begins as a flattened variant: a version word, a u32 count of types, that many types each led by a u16 length of at least 4, and a top-level list of one type, the last, as a u16 1 and a u16 count - 1", .needs = &.{ .record, .heap, .object }, .check = xcontrolVariants },
@@ -385,7 +457,7 @@ pub const laws = [_]law.Law{
         .{ .key = "ids_attribute", .count = 176 },
         .{ .key = "ids_opcode", .count = 13 },
         .{ .key = "ids_reference", .count = 37 },
-        .{ .key = "ids_list", .count = 97 },
+        .{ .key = "ids_list", .count = 96 },
     } },
     .{ .name = "signal_kinds_u16", .statement = "the lastSignalKind of every wire fits 16 bits", .needs = &.{ .object, .record, .attribute }, .check = signalKindsU16 },
     .{ .name = "signal_kind_bits_clear", .statement = "the lastSignalKind of every wire has bits 12 and 13 clear", .needs = &.{ .object, .record, .attribute }, .check = signalKindBitsClear },

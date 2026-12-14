@@ -286,7 +286,7 @@ enum LwTypeShape {
   /// A: the kind. b: the four bytes before it, whose meaning is not known. extra: the big-endian word after the kind, when the body holds one: the version of the LabVIEW that saved the document, as lw_save_record.version. rest: what follows it.
   tag(12),
 
-  /// Rest: the whole body.
+  /// Rest: the whole body. Of a fixed-point type (code 0x5f), 56 bytes: a flag byte, of which what bit 0x08 stands for is not established; a byte whose bit 0x40 is set for a signed type; a big-endian u16, the word length in bits; an i32, the integer word length; then its minimum, its maximum and its delta, each a big-endian u16 that is 0 or 1 and 1 for every negative value, a u16 word length, an i32 integer word length and an i64 mantissa, whose value is the mantissa times 2 to the power of the integer word length less the word length; in every such type of the corpus they are the range and step its lengths and sign give.
   other(13),
 
   /// A: the size of its value in bytes, as the data-space walk reads it.
@@ -4361,6 +4361,7 @@ enum LwAttribute {
   selectorRangeList(LwIdSpace.list, 86),
   selectorRangeListAlt(LwIdSpace.list, 87),
   selectorStringPool(LwIdSpace.list, 88),
+  ringValues(LwIdSpace.list, 490),
   smallValueProperty(LwIdSpace.token, 4121),
   terminalClusterRole(LwIdSpace.token, 4130),
   textStyleRuns(LwIdSpace.token, 4133),
@@ -4541,6 +4542,7 @@ enum LwAttribute {
     196694 => selectorRangeList,
     196695 => selectorRangeListAlt,
     196696 => selectorStringPool,
+    197098 => ringValues,
     266265 => smallValueProperty,
     266274 => terminalClusterRole,
     266277 => textStyleRuns,
@@ -9155,7 +9157,7 @@ final class LwControlRows extends LwRows {
   /// Which of minimum and maximum it has. Values: [LwRange].
   LwRange range(int i) => LwRange(_u8[i * 56 + 17]);
 
-  /// The items of an enum or ring; of a boolean, the texts of its button. Rows of [LwDerivedTextRows].
+  /// The items of an enum or ring; of a boolean, the texts of its button (1, 2 or 4 of them). The values of a ring's items are its list 0x1ea (ring_values), one record per item in item order: a number, or for a ring of type DBL (code 0x0a) eight bytes holding the double; a ring without that list has its item indices as values, and an enum never has one. Rows of [LwDerivedTextRows].
   int itemsFirst(int i) => _u32[i * 14 + 5];
   int itemsCount(int i) => _u32[i * 14 + 6];
 
