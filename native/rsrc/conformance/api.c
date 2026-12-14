@@ -372,7 +372,7 @@ static void c_heap(void) {
   const lw_record *r = records(d, &n);
   const lw_c_heap *h = lw_rows(d, LW_T_C_HEAP, &nh);
   const lw_fault *f = lw_rows(d, LW_T_FAULT, &nf);
-  EXPECT(nh == 1 && nf == 1 && f[0].section == 0 && f[0].reason == LW_FAULT_C_HEAP_NOT_DERIVED);
+  EXPECT(nh == 1 && nf == 1 && f[0].section == 0 && f[0].reason == LW_FAULT_OLDER_FORM_NOT_DERIVED);
   EXPECT(h[0].tail.len == 0 && h[0].values_count == C_VALUES);
   EXPECT(h[0].records_first == 0 && h[0].records_count == sizeof shapes && n == sizeof shapes);
   for (uint32_t i = 0; i < n && i < sizeof shapes; i++) EXPECT(r[i].shape == shapes[i]);

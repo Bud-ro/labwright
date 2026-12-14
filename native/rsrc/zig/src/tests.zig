@@ -329,7 +329,7 @@ test "a c heap's stream frames into records whose objects and references hold no
     const d = try expectRoundTrip(image);
     defer d.release();
     try testing.expectEqual(1, d.count(.fault));
-    try testing.expectEqual(@backingInt(rules.FaultReason.c_heap_not_derived), d.get(.fault)[0].reason);
+    try testing.expectEqual(@backingInt(rules.FaultReason.older_form_not_derived), d.get(.fault)[0].reason);
     const h = d.get(.c_heap)[0];
     try testing.expectEqual(0, h.tail.len);
     try testing.expectEqual(c_values, h.values_count);
@@ -974,7 +974,7 @@ test "the public module reads tables of every layer, texts in UTF-8 and the head
     try testing.expectEqualStrings("Caf\xe9", d.bytes(summary.title));
     try testing.expectEqual(0, (try d.rows(.node)).len);
     try testing.expectEqual(1, @backingInt(api.types.NodeKind.primitive));
-    try testing.expectEqual(@backingInt(rules.FaultReason.c_heap_not_derived), @backingInt(api.Enum("lw_fault_reason").c_heap_not_derived));
+    try testing.expectEqual(@backingInt(rules.FaultReason.older_form_not_derived), @backingInt(api.Enum("lw_fault_reason").older_form_not_derived));
     try testing.expectEqual(0x80000000, @as(u32, @bitCast(api.types.SaveStatus{ .broken_polymorphic_vi = true })));
     const primitives = try api.catalogue(.primitive);
     try testing.expectEqual(primitives[5].id, (try api.catalogueFind(.primitive, .{ .id = primitives[5].id })).?.id);

@@ -1751,8 +1751,8 @@ enum LwFaultReason {
   /// Framing of the heap stopped at lw_fault.at.
   heapLengthWidth(22),
 
-  /// The heap is framed into records; no object is derived from it.
-  cHeapNotDerived(23);
+  /// A heap in a form of LabVIEW 8.6 or earlier that the derived tables do not read: no object is derived from it.
+  olderFormNotDerived(23);
 
   const LwFaultReason(this.value);
   final int value;
@@ -9345,7 +9345,7 @@ final class LwConstantRows extends LwRows {
   /// A text or path body, platform code page.
   LwSpan text(int i) => LwSpan(_u32[i * 26 + 8] << _wordBits | _u32[i * 26 + 9]);
 
-  /// The flattened value as the file holds it.
+  /// The flattened value as the file holds it. A constant with no constValue attribute (0x26c), as files of LabVIEW 8.0 to 9.0 hold them, holds the value of the default data its tdOffset attribute (0x127) names, a 0-based place among the entries of the file's one type map; empty when that entry has no data slot.
   LwSpan raw(int i) => LwSpan(_u32[i * 26 + 10] << _wordBits | _u32[i * 26 + 11]);
 
   /// The label shown beside it, platform code page; empty when none.

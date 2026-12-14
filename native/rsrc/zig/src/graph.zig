@@ -108,6 +108,7 @@ pub const attr = struct {
     pub const std_num_max = 0x221;
     pub const select_default_case = 0x254;
     pub const const_value = 0x26c;
+    pub const td_offset = 0x127;
     pub const type_desc_index = 0x13a;
     pub const format_style = 0x074;
     pub const array_element_value = 0x019;
@@ -199,6 +200,7 @@ pub const Facts = struct {
     select_default: ?u32 = null,
     signal_kind: ?u32 = null,
     const_value: u32 = none,
+    pre100_td_offset: ?u32 = null,
     format_style: u32 = 0,
     first_shown: u32 = 0,
     con_num: ?u32 = null,
@@ -570,6 +572,9 @@ fn scanHeap(c: *Ctx, kind: HeapKind, first_record: u32, count: u32, next_object:
                     },
                     attr.const_value => {
                         if (code == class.constant and f.const_value == none) f.const_value = i;
+                    },
+                    attr.td_offset => {
+                        if (code == class.constant and f.pre100_td_offset == null and rec.shape == @backingInt(Shape.number)) f.pre100_td_offset = rec.value;
                     },
                     else => {},
                 }

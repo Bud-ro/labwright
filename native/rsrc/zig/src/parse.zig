@@ -61,6 +61,7 @@ pub const descriptor = struct {
 };
 
 pub const heap_tags = [_]u32{ rows.fourcc("BDHb"), rows.fourcc("FPHb") };
+const pre80_p_heaps = [_]u32{ rows.fourcc("BDHP"), rows.fourcc("FPHP") };
 
 pub fn isHeapTag(tag: u32) bool {
     return tag == heap_tags[0] or tag == heap_tags[1];
@@ -181,7 +182,10 @@ fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: rows.Wrappe
     for (descs) |d| try readBody(b, scratch, image[d.stored_at..][0..d.stored_len], d.row, depth, &inflated_total);
     try typed.convert(b);
     try heap.pre90FrameCHeaps(b, &scratch.scopes);
-    for (b.c_heap.items) |h| try b.fault.append(gpa, .{ .section = h.section, .at = 0, .reason = @backingInt(rules.FaultReason.c_heap_not_derived) });
+    for (b.c_heap.items) |h| try b.fault.append(gpa, .{ .section = h.section, .at = 0, .reason = @backingInt(rules.FaultReason.older_form_not_derived) });
+    for (b.section.items, 0..) |s, i| {
+        if (std.mem.indexOfScalar(u32, &pre80_p_heaps, s.tag) != null) try b.fault.append(gpa, .{ .section = @intCast(i), .at = 0, .reason = @backingInt(rules.FaultReason.older_form_not_derived) });
+    }
 }
 
 fn layData(b: *Builder, image: []const u8, descs: []Descriptor, info_offset: u32) Error!void {

@@ -163,7 +163,7 @@ fn opaqueFaultsPromised(ctx: *Ctx) void {
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.body_table != .@"opaque") continue;
         const faulted = for (faults) |f| {
-            if (f.section.is(i)) break true;
+            if (f.section.is(i) and f.reason != .older_form_not_derived) break true;
         } else false;
         const read = switch (catalogued(s.tag)) {
             .@"opaque", .file => false,

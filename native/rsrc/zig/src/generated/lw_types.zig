@@ -1394,8 +1394,8 @@ pub const FaultReason = enum(u32) {
     declared_undecoded = 21,
     /// framing of the heap stopped at lw_fault.at
     heap_length_width = 22,
-    /// the heap is framed into records; no object is derived from it
-    c_heap_not_derived = 23,
+    /// a heap in a form of LabVIEW 8.6 or earlier that the derived tables do not read: no object is derived from it
+    older_form_not_derived = 23,
 };
 
 pub const LinkSlot = enum(u16) {
@@ -2945,7 +2945,7 @@ pub const Constant = extern struct {
     number: f64,
     /// a text or path body, platform code page
     text: refs.TextSpan,
-    /// the flattened value as the file holds it
+    /// the flattened value as the file holds it. A constant with no constValue attribute (0x26c), as files of LabVIEW 8.0 to 9.0 hold them, holds the value of the default data its tdOffset attribute (0x127) names, a 0-based place among the entries of the file's one type map; empty when that entry has no data slot
     raw: refs.BytesSpan,
     /// the label shown beside it, platform code page; empty when none
     label: refs.TextSpan,

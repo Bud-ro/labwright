@@ -1707,11 +1707,13 @@ typedef enum lw_fault_reason : uint32_t {
   LW_FAULT_DATA_SPACE_STOPPED,       /* the walk of the default values stopped at lw_fault.at */
   LW_FAULT_DECLARED_UNDECODED,
   LW_FAULT_HEAP_LENGTH_WIDTH,        /* framing of the heap stopped at lw_fault.at */
-  LW_FAULT_C_HEAP_NOT_DERIVED        /* the heap is framed into records; no object is derived from it */
+  LW_FAULT_OLDER_FORM_NOT_DERIVED    /* a heap in a form of LabVIEW 8.6 or earlier that the derived tables do not read:
+                                        no object is derived from it */
 } lw_fault_reason;
 
-/* Where decoding stopped, and why. A heap of LW_T_C_HEAP is framed into records, but no object,
- * node, wire or control is derived from it: its section has a fault of reason c_heap_not_derived. */
+/* Where decoding stopped, and why. A heap of LW_T_C_HEAP (BDHc, FPHc) is framed into records and a
+ * BDHP or FPHP heap is held opaque, but no object, node, wire or control is derived from either: each
+ * such section has a fault of reason older_form_not_derived. */
 typedef struct lw_fault {
   lw_section_row section;
   uint32_t at;            /* offset in the section's inflated body: as lw_fault_reason says, else 0 */
@@ -2198,7 +2200,11 @@ typedef struct lw_constant {
   int64_t integer;
   double number;            /* for an extended-precision value (type code 0x0b), the nearest double; raw is exact */
   lw_span text;
-  lw_span raw;              /* the flattened value as the file holds it; empty when the file holds it as a number */
+  lw_span raw;              /* the flattened value as the file holds it; empty when the file holds it as a number.
+                               A constant with no constValue attribute (0x26c), as files of LabVIEW 8.0 to 9.0
+                               hold them, holds the value of the default data its tdOffset attribute (0x127) names, a
+                               0-based place among the entries of the file's one type map; empty when that entry
+                               has no data slot */
   lw_span label;            /* text: the label shown beside it; empty when none */
   lw_span format;           /* text: how it is shown, the characters its formatStyle attribute (0x74) packs in a
                                number, as lw_object.label; empty when none. A format string, when it has one,

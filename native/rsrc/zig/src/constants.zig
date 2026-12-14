@@ -389,6 +389,20 @@ fn formatOf(c: *const Ctx, r: u32) u32 {
     return last;
 }
 
+fn pre100DefaultValue(c: *const Ctx, r: u32) ?Span {
+    const offset = c.facts[r].pre100_td_offset orelse return null;
+    const maps = c.doc.get(.type_map);
+    if (maps.len != 1 or offset >= maps[0].entries_count) return null;
+    const entry = maps[0].entries_first + offset;
+    const slots = c.doc.get(.data_slot);
+    const at = std.sort.lowerBound(rows.DataSlot, slots, entry, struct {
+        fn order(e: u32, s: rows.DataSlot) std.math.Order {
+            return std.math.order(e, s.entry);
+        }
+    }.order);
+    return if (at < slots.len and slots[at].entry == entry) slots[at].value else null;
+}
+
 pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     var b: Builder = .{ .c = c, .pools = .{ .pools = c.doc.get(.type_pool) } };
     defer b.elements.deinit(gpa);
@@ -409,6 +423,10 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
         constant_of[r] = @intCast(list.items.len);
         const rec_row = c.facts[r].const_value;
         if (rec_row == none) {
+            if (pre100DefaultValue(c, r)) |span| {
+                row.raw = span;
+                if (obj.type != none and try b.typed(&row, .{ .bytes = c.pool[span.at..][0..span.len], .span = span, .scalar = false }, obj.type)) row.by_type = 1;
+            }
             try list.append(gpa, row);
             continue;
         }

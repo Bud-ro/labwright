@@ -306,7 +306,7 @@ fn cHeapStreamsFrame(ctx: *Ctx) void {
     for (ctx.rows(.c_heap), 0..) |h, i| {
         if (h.tail.len != 0) ctx.fail(.c_heap, i, "{d} bytes after the last framed record", .{h.tail.len});
         for (faults) |f| {
-            if (f.section == h.section and f.reason != .c_heap_not_derived) ctx.fail(.c_heap, i, "a fault of reason {d} at {d}", .{ f.reason, f.at });
+            if (f.section == h.section and f.reason != .older_form_not_derived) ctx.fail(.c_heap, i, "a fault of reason {d} at {d}", .{ f.reason, f.at });
         }
         for (h.records.of(records), @backingInt(h.records.first)..) |r, k| {
             if (r.form.unclosed) ctx.fail(.record, k, "a scope left open", .{});
@@ -350,6 +350,25 @@ fn heapTypeIndicesInRun(ctx: *Ctx) void {
     if (lowest != law.none and lowest != 1) ctx.fail(.object, law.none, "the lowest heap type index is {d}, not 1", .{lowest});
 }
 
+const older_forms = [_]u32{ law.fourcc("BDHc"), law.fourcc("FPHc"), law.fourcc("BDHP"), law.fourcc("FPHP") };
+
+fn olderFormsFaulted(ctx: *Ctx) void {
+    const sections = ctx.rows(.section);
+    const faults = ctx.rows(.fault);
+    var heaps: u32 = 0;
+    var faulted: u32 = 0;
+    for (sections, 0..) |s, i| {
+        const older = std.mem.indexOfScalar(u32, &older_forms, s.tag) != null;
+        var n: u32 = 0;
+        for (faults) |f| n += @intFromBool(@intFromEnum(f.section) == i and f.reason == .older_form_not_derived);
+        if (n != @intFromBool(older)) ctx.fail(.section, i, "{d} faults of reason older_form_not_derived", .{n});
+        const t = law.fourccText(s.tag);
+        heaps += @intFromBool(std.mem.eql(u8, t[0..3], "BDH") or std.mem.eql(u8, t[0..3], "FPH"));
+        faulted += n;
+    }
+    if (heaps != 0 and ctx.rows(.object).len == 0 and faulted == 0) ctx.fail(.section, law.none, "{d} heap sections, no object and no fault of reason older_form_not_derived", .{heaps});
+}
+
 pub const laws = [_]law.Law{
     .{ .name = "eight_byte_list_entries", .statement = "every bytes record directly inside a list 0x1ea, 0x220, 0x221 or 0x222 holds eight bytes", .needs = &.{ .record, .heap }, .check = eightByteListEntries },
     .{ .name = "ring_value_lists_in_rings", .statement = "every list 0x1ea is a record of an enum or ring object of its own", .needs = &.{ .record, .heap, .object }, .check = ringValueListsInRings },
@@ -359,6 +378,7 @@ pub const laws = [_]law.Law{
     .{ .name = "xnode_texts_and_menus", .statement = "every bytes record of opcode 0x8c is a record of a diagram object of class 0x106 of its own and is printable ASCII; every bytes record of opcode 0xfa is a record of a panel object of class 0x68 of its own and holds at offset 24 the big-endian length 8 and the text 'Menu Bar'", .needs = &.{ .record, .heap, .object }, .check = xnodeTextsAndMenus },
     .{ .name = "plot_image_lists", .statement = "every list 0x242 is a record of a panel object of class 0x5e of its own, and each of its entries holds three records, 0x1f, 0x20 and 0x21 in that order, each a number or a bytes record under an opcode, none of them an object text", .needs = &.{ .record, .heap, .object, .object_text }, .check = plotImageLists },
     .{ .name = "c_heap_streams_frame", .statement = "the stream of every c heap reads to its end as heap records, with no fault but the one that says no object is derived from it, and each scope it opens closed in it, and every object and reference in it holds no oid: its tag is 0xfd or 0xf8 alone", .needs = &.{ .c_heap, .record, .fault }, .check = cHeapStreamsFrame },
+    .{ .name = "older_forms_faulted", .statement = "a section has one fault of reason older_form_not_derived when its tag is BDHc, FPHc, BDHP or FPHP and none otherwise, and a document that holds a heap section (tag BDH* or FPH*) and derives no object has such a fault", .needs = &.{ .section, .fault, .object }, .check = olderFormsFaulted },
     .{ .name = "c_heap_values_counted", .statement = "a c heap holds one value per object or reference whose tag 0xfd stands alone and four per number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164", .needs = &.{ .c_heap, .record }, .check = cHeapValuesCounted },
     .{ .name = "heaps_framed_to_end", .statement = "every heap is framed into records to its last byte", .needs = &.{.heap}, .check = heapsFramedToEnd },
     .{ .name = "uncatalogued_record_ids", .statement = "the number of distinct ids the catalogue lacks, by id space, equals the pinned table", .needs = &.{ .record, .heap, .attribute }, .check = uncataloguedRecordIds, .finish = uncataloguedRecordIdsFinish, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{

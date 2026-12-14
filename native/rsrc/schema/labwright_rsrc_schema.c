@@ -410,7 +410,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_constant, integer, LW_I64, 0, LW_NO_TABLE, "an integer or boolean value") \
   F(lw_constant, number, LW_F64, 0, LW_NO_TABLE, "a floating-point value; for an extended-precision value (type code 0x0b), the nearest double; raw is exact") \
   F(lw_constant, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "a text or path body, platform code page") \
-  F(lw_constant, raw, LW_SPAN, 0, LW_NO_TABLE, "the flattened value as the file holds it") \
+  F(lw_constant, raw, LW_SPAN, 0, LW_NO_TABLE, "the flattened value as the file holds it. A constant with no constValue attribute (0x26c), as files of LabVIEW 8.0 to 9.0 hold them, holds the value of the default data its tdOffset attribute (0x127) names, a 0-based place among the entries of the file's one type map; empty when that entry has no data slot") \
   F(lw_constant, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "the label shown beside it, platform code page; empty when none") \
   F(lw_constant, format, LW_TEXT, 0, LW_T_UTF8_TEXT, "how it is shown: the characters its formatStyle attribute packs in a number; empty when none") \
   R(lw_constant, elements, "the elements of an array, or the members of a cluster") \
@@ -1590,7 +1590,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_fault_reason, LW_FAULT_DATA_SPACE_STOPPED, "the walk of the default values stopped at lw_fault.at")
     VALUE(lw_fault_reason, LW_FAULT_DECLARED_UNDECODED, "")
     VALUE(lw_fault_reason, LW_FAULT_HEAP_LENGTH_WIDTH, "framing of the heap stopped at lw_fault.at")
-    VALUE(lw_fault_reason, LW_FAULT_C_HEAP_NOT_DERIVED, "the heap is framed into records; no object is derived from it")
+    VALUE(lw_fault_reason, LW_FAULT_OLDER_FORM_NOT_DERIVED, "a heap in a form of LabVIEW 8.6 or earlier that the derived tables do not read: no object is derived from it")
     VALUE(lw_link_slot, LW_LINK_SLOT_BASIC_NAME, "")
     VALUE(lw_link_slot, LW_LINK_SLOT_BASIC_PATH, "")
     VALUE(lw_link_slot, LW_LINK_SLOT_PATH_EMPTY_TAIL, "")
