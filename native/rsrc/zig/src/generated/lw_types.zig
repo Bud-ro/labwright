@@ -1169,6 +1169,8 @@ pub const PathBase = enum(u32) {
     unc = 3,
     /// a form the library does not read: see the link part's bytes
     other = 4,
+    /// no path: the row has none, or its part is a PTH0 of no bytes
+    none = 5,
 };
 
 pub const BorderKind = enum(u32) {

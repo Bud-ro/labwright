@@ -1408,7 +1408,10 @@ enum LwPathBase {
   unc(3),
 
   /// A form the library does not read: see the link part's bytes.
-  other(4);
+  other(4),
+
+  /// No path: the row has none, or its part is a PTH0 of no bytes.
+  none(5);
 
   const LwPathBase(this.value);
   final int value;

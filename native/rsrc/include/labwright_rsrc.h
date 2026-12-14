@@ -1911,7 +1911,8 @@ typedef enum lw_node_kind : uint32_t {
 
 typedef enum lw_path_base : uint32_t {
   LW_PATH_ABSOLUTE, LW_PATH_RELATIVE, LW_PATH_NOT_A_PATH, LW_PATH_UNC,
-  LW_PATH_OTHER             /* a form the library does not read: see the link part's bytes */
+  LW_PATH_OTHER,            /* a form the library does not read: see the link part's bytes */
+  LW_PATH_NONE              /* no path: the row has none, or its part is a PTH0 of no bytes */
 } lw_path_base;
 
 /* One thing on a diagram that data flows through. */

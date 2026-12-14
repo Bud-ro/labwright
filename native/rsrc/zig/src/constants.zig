@@ -298,7 +298,7 @@ const Builder = struct {
     fn pathParts(b: *Builder, row: *rows.Constant) error{OutOfMemory}!void {
         if (row.text.len == 0) return;
         const first: u32 = @intCast(b.parts.items.len);
-        const base = try paths.decode(b.c.pool[row.text.at..][0..row.text.len], row.text.at, &b.parts) orelse paths.Base.other;
+        const base = try paths.decode(b.c.pool[row.text.at..][0..row.text.len], row.text.at, &b.parts);
         row.parts_first = first;
         row.parts_count = @as(u32, @intCast(b.parts.items.len)) - first;
         row.path_base = @backingInt(base);
@@ -334,7 +334,7 @@ fn componentsFill(body: []const u8) bool {
 }
 
 fn blank(object: u32, type_row: u32) rows.Constant {
-    return .{ .object = object, .type = type_row, .kind = @backingInt(Kind.undecoded), .by_type = 0, .reserved = 0, .first_shown = 0, .integer = 0, .number = 0, .text = .empty, .raw = .empty, .label = .empty, .format = .empty, .elements_first = 0, .elements_count = 0, .dims_first = 0, .dims_count = 0, .path_base = @backingInt(paths.Base.other) };
+    return .{ .object = object, .type = type_row, .kind = @backingInt(Kind.undecoded), .by_type = 0, .reserved = 0, .first_shown = 0, .integer = 0, .number = 0, .text = .empty, .raw = .empty, .label = .empty, .format = .empty, .elements_first = 0, .elements_count = 0, .dims_first = 0, .dims_count = 0, .path_base = @backingInt(paths.Base.none) };
 }
 
 fn printable(c: u8) bool {

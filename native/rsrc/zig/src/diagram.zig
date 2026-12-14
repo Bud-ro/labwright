@@ -166,7 +166,7 @@ pub fn compute(ctx: *const graph.Ctx, reach: Reach) error{OutOfMemory}!Result {
     for (n.nodes.items) |*node| {
         if (node.path.len == 0) continue;
         node.path_parts_first = @intCast(texts.items.len);
-        const base = try paths.decode(pool[node.path.at..][0..node.path.len], node.path.at, &texts) orelse paths.Base.other;
+        const base = try paths.decode(pool[node.path.at..][0..node.path.len], node.path.at, &texts);
         node.path_base = @backingInt(base);
         node.path_parts_count = @as(u32, @intCast(texts.items.len)) - node.path_parts_first;
     }

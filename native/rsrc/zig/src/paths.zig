@@ -6,7 +6,7 @@ const links = @import("links.zig");
 const Doc = doc_file.Doc;
 const gpa = doc_file.gpa;
 
-pub const Base = enum(u32) { absolute, relative, not_a_path, unc, other };
+pub const Base = enum(u32) { absolute, relative, not_a_path, unc, other, none };
 
 const body = struct {
     const type_at = 0;
@@ -20,15 +20,16 @@ fn baseOf(raw: u16) Base {
     return if (raw < @backingInt(Base.other)) @fromBackingInt(raw) else .other;
 }
 
-pub fn decode(bytes: []const u8, at: u32, texts: *std.ArrayList(rows.Text)) error{OutOfMemory}!?Base {
-    if (bytes.len < body.components_at) return null;
+pub fn decode(bytes: []const u8, at: u32, texts: *std.ArrayList(rows.Text)) error{OutOfMemory}!Base {
+    if (bytes.len == 0) return .none;
+    if (bytes.len < body.components_at) return .other;
     const count = be16(bytes, body.count_at);
     const mark = texts.items.len;
     var pos: usize = body.components_at;
     for (0..count) |_| {
         if (pos >= bytes.len or pos + 1 + bytes[pos] > bytes.len) {
             texts.shrinkRetainingCapacity(mark);
-            return null;
+            return .other;
         }
         try texts.append(gpa, .{ .text = .{ .at = at + @as(u32, @intCast(pos + 1)), .len = bytes[pos] } });
         pos += 1 + @as(usize, bytes[pos]);
@@ -57,7 +58,7 @@ pub fn build(doc: *const Doc, texts: *std.ArrayList(rows.Text)) error{OutOfMemor
             if (part.kind != @backingInt(links.PartKind.path)) continue;
             const span = part.bytes;
             const first: u32 = @intCast(texts.items.len);
-            const base = try decode(pool[span.at..][0..span.len], span.at, texts) orelse Base.other;
+            const base = try decode(pool[span.at..][0..span.len], span.at, texts);
             const count: u32 = @as(u32, @intCast(texts.items.len)) - first;
             var in_vi_lib: u32 = 0;
             if (count != 0) {

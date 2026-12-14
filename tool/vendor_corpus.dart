@@ -476,6 +476,7 @@ _Ref? _pathRef(LwPathBase base, List<String> c) {
       return _Ref(_RefKind.absolute, segments, text: '\\\\${c.join(r'\')}');
     case LwPathBase.notAPath:
     case LwPathBase.other:
+    case LwPathBase.none:
       return null;
   }
 }

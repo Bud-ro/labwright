@@ -1471,6 +1471,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_path_base, LW_PATH_NOT_A_PATH, "")
     VALUE(lw_path_base, LW_PATH_UNC, "")
     VALUE(lw_path_base, LW_PATH_OTHER, "a form the library does not read: see the link part's bytes")
+    VALUE(lw_path_base, LW_PATH_NONE, "no path: the row has none, or its part is a PTH0 of no bytes")
     VALUE(lw_border_kind, LW_BORDER_OTHER, "")
     VALUE(lw_border_kind, LW_BORDER_ARRAY_ELEMENT, "")
     VALUE(lw_border_kind, LW_BORDER_CLUSTER_MEMBER, "")

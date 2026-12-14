@@ -32,7 +32,7 @@ class LvLink {
     for (var p = 0; p < paths.length; p++) {
       if (paths.link(p) != row) continue;
       final base = paths.base(p);
-      if (base == LwPathBase.other) return null;
+      if (base == LwPathBase.other || base == LwPathBase.none) return null;
       final first = paths.partsFirst(p);
       return LvPath(base, [
         for (var i = first; i < first + paths.partsCount(p); i++) doc.text(doc.derivedTexts.text(i)),
