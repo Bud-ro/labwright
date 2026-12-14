@@ -23,9 +23,7 @@ class LvLink {
 
   final int row;
 
-  late final List<String> qualifiedName = [
-    for (var i = 0; i < doc.linkNames.textsCount(row); i++) doc.text(doc.texts.text(doc.linkNames.textsFirst(row) + i)),
-  ];
+  late final List<String> qualifiedName = doc.linkNames.texts(row);
 
   late final LvPath? path = () {
     final paths = doc.linkPaths;
@@ -33,10 +31,7 @@ class LvLink {
       if (paths.link(p) != row) continue;
       final base = paths.base(p);
       if (base == LwPathBase.other || base == LwPathBase.none) return null;
-      final first = paths.partsFirst(p);
-      return LvPath(base, [
-        for (var i = first; i < first + paths.partsCount(p); i++) doc.text(doc.derivedTexts.text(i)),
-      ], inViLib: paths.inViLib(p));
+      return LvPath(base, paths.parts(p), inViLib: paths.inViLib(p));
     }
     return null;
   }();

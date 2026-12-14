@@ -6232,6 +6232,9 @@ final class LwTypeRows extends LwRows {
   int textsFirst(int i) => _u32[i * 14 + 8];
   int textsCount(int i) => _u32[i * 14 + 9];
 
+  /// The texts [textsFirst] and [textsCount] name, as [RsrcDocument.text] reads them.
+  List<String> texts(int i) => _texts(LwTable.texts, textsFirst(i), textsCount(i));
+
   /// By shape. Rows of [LwWordRows].
   int extraFirst(int i) => _u32[i * 14 + 10];
   int extraCount(int i) => _u32[i * 14 + 11];
@@ -6661,6 +6664,9 @@ final class LwTextBlockRows extends LwRows {
   /// By form. Rows of [LwTextRows].
   int textsFirst(int i) => _u32[i * 12 + 5];
   int textsCount(int i) => _u32[i * 12 + 6];
+
+  /// The texts [textsFirst] and [textsCount] name, as [RsrcDocument.text] reads them.
+  List<String> texts(int i) => _texts(LwTable.texts, textsFirst(i), textsCount(i));
 
   /// By form. Rows of [LwWordRows].
   int wordsFirst(int i) => _u32[i * 12 + 7];
@@ -7511,6 +7517,9 @@ final class LwCodeRows extends LwRows {
   int textsFirst(int i) => _u32[i * 25 + 17];
   int textsCount(int i) => _u32[i * 25 + 18];
 
+  /// The texts [textsFirst] and [textsCount] name, as [RsrcDocument.text] reads them.
+  List<String> texts(int i) => _texts(LwTable.texts, textsFirst(i), textsCount(i));
+
   /// Lists form: the list at table_at, eight bytes an entry: an offset word into the region and two half-words, role not known; the entry whose offset word is 1 closes it and is the last.
   LwSpan entries(int i) => LwSpan(_u32[i * 25 + 19] << _wordBits | _u32[i * 25 + 20]);
 
@@ -7845,8 +7854,11 @@ final class LwIconEditRows extends LwRows {
   LwSpan version(int i) => LwSpan(_u32[i * 22] << _wordBits | _u32[i * 22 + 1]);
 
   /// The parts of the qualified name of its class. Rows of [LwTextRows].
-  int classFirst(int i) => _u32[i * 22 + 2];
-  int classCount(int i) => _u32[i * 22 + 3];
+  int classNameFirst(int i) => _u32[i * 22 + 2];
+  int classNameCount(int i) => _u32[i * 22 + 3];
+
+  /// The texts [classNameFirst] and [classNameCount] name, as [RsrcDocument.text] reads them.
+  List<String> className(int i) => _texts(LwTable.texts, classNameFirst(i), classNameCount(i));
 
   /// The class version.
   int classMajor(int i) => _u16[i * 44 + 8];
@@ -7867,6 +7879,9 @@ final class LwIconEditRows extends LwRows {
   int pathFirst(int i) => _u32[i * 22 + 8];
   int pathCount(int i) => _u32[i * 22 + 9];
 
+  /// The texts [pathFirst] and [pathCount] name, as [RsrcDocument.text] reads them.
+  List<String> path(int i) => _texts(LwTable.texts, pathFirst(i), pathCount(i));
+
   /// The picture after the path: LabVIEW picture drawing instructions, not read.
   LwSpan composite(int i) => LwSpan(_u32[i * 22 + 10] << _wordBits | _u32[i * 22 + 11]);
 
@@ -7877,6 +7892,9 @@ final class LwIconEditRows extends LwRows {
   /// The four texts after the layers, roles not known. Rows of [LwTextRows].
   int textsFirst(int i) => _u32[i * 22 + 14];
   int textsCount(int i) => _u32[i * 22 + 15];
+
+  /// The texts [textsFirst] and [textsCount] name, as [RsrcDocument.text] reads them.
+  List<String> texts(int i) => _texts(LwTable.texts, textsFirst(i), textsCount(i));
 
   /// The four words after the texts, roles not known. Rows of [LwWordRows].
   int wordsFirst(int i) => _u32[i * 22 + 16];
@@ -7904,8 +7922,8 @@ final class LwIconEditBuilder extends LwIconEditRows {
     _u32[i * 22 + 1] = value.len;
   }
 
-  void setClassFirst(int i, int value) => _u32[i * 22 + 2] = value;
-  void setClassCount(int i, int value) => _u32[i * 22 + 3] = value;
+  void setClassNameFirst(int i, int value) => _u32[i * 22 + 2] = value;
+  void setClassNameCount(int i, int value) => _u32[i * 22 + 3] = value;
   void setClassMajor(int i, int value) => _u16[i * 44 + 8] = value;
   void setClassMinor(int i, int value) => _u16[i * 44 + 9] = value;
   void setClassFix(int i, int value) => _u16[i * 44 + 10] = value;
@@ -7948,8 +7966,11 @@ final class LwIconLayerRows extends LwRows {
   LwTable get tableId => LwTable.iconLayers;
 
   /// The parts of the qualified name of its class. Rows of [LwTextRows].
-  int classFirst(int i) => _u32[i * 21];
-  int classCount(int i) => _u32[i * 21 + 1];
+  int classNameFirst(int i) => _u32[i * 21];
+  int classNameCount(int i) => _u32[i * 21 + 1];
+
+  /// The texts [classNameFirst] and [classNameCount] name, as [RsrcDocument.text] reads them.
+  List<String> className(int i) => _texts(LwTable.texts, classNameFirst(i), classNameCount(i));
 
   /// The class version.
   int classMajor(int i) => _u16[i * 42 + 4];
@@ -8003,8 +8024,8 @@ final class LwIconLayerBuilder extends LwIconLayerRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
-  void setClassFirst(int i, int value) => _u32[i * 21] = value;
-  void setClassCount(int i, int value) => _u32[i * 21 + 1] = value;
+  void setClassNameFirst(int i, int value) => _u32[i * 21] = value;
+  void setClassNameCount(int i, int value) => _u32[i * 21 + 1] = value;
   void setClassMajor(int i, int value) => _u16[i * 42 + 4] = value;
   void setClassMinor(int i, int value) => _u16[i * 42 + 5] = value;
   void setClassFix(int i, int value) => _u16[i * 42 + 6] = value;
@@ -8358,6 +8379,9 @@ final class LwTextRecordRows extends LwRows {
   /// Its runs. Rows of [LwTextRows].
   int runsFirst(int i) => _u32[i * 21 + 19];
   int runsCount(int i) => _u32[i * 21 + 20];
+
+  /// The texts [runsFirst] and [runsCount] name, as [RsrcDocument.text] reads them.
+  List<String> runs(int i) => _texts(LwTable.texts, runsFirst(i), runsCount(i));
 }
 
 /// Rows of [LwTextRecordRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -8711,6 +8735,9 @@ final class LwNodeRows extends LwRows {
   /// The components of path, outermost first. Rows of [LwDerivedTextRows].
   int pathPartsFirst(int i) => _u32[i * 16 + 13];
   int pathPartsCount(int i) => _u32[i * 16 + 14];
+
+  /// The texts [pathPartsFirst] and [pathPartsCount] name, as [RsrcDocument.text] reads them.
+  List<String> pathParts(int i) => _texts(LwTable.derivedTexts, pathPartsFirst(i), pathPartsCount(i));
 
   /// The root of the heap it is in. Rows of [LwObjectRows].
   int diagram(int i) => _u32[i * 16 + 15];
@@ -9120,6 +9147,9 @@ final class LwConstantRows extends LwRows {
   int partsFirst(int i) => _u32[i * 26 + 20];
   int partsCount(int i) => _u32[i * 26 + 21];
 
+  /// The texts [partsFirst] and [partsCount] name, as [RsrcDocument.text] reads them.
+  List<String> parts(int i) => _texts(LwTable.derivedTexts, partsFirst(i), partsCount(i));
+
   /// For a path: lw_path_base. Values: [LwPathBase].
   LwPathBase pathBase(int i) => LwPathBase.values[_u32[i * 26 + 22]];
 
@@ -9163,6 +9193,9 @@ final class LwControlRows extends LwRows {
   /// The items of an enum or ring; of a boolean, the texts of its button (1, 2 or 4 of them). The values of a ring's items are its list 0x1ea (ring_values), one record per item in item order: a number, or for a ring of type DBL (code 0x0a) eight bytes holding the double; a ring without that list has its item indices as values, and an enum never has one. Rows of [LwDerivedTextRows].
   int itemsFirst(int i) => _u32[i * 14 + 5];
   int itemsCount(int i) => _u32[i * 14 + 6];
+
+  /// The texts [itemsFirst] and [itemsCount] name, as [RsrcDocument.text] reads them.
+  List<String> items(int i) => _texts(LwTable.derivedTexts, itemsFirst(i), itemsCount(i));
 
   /// The node that stands for it on the diagram, or LW_NONE. Rows of [LwNodeRows].
   int diagramTerminal(int i) => _u32[i * 14 + 7];
@@ -9276,6 +9309,9 @@ final class LwLinkNameRows extends LwRows {
   /// The name, outermost first; none when the link has no name. Of a link of kind DyOM, the name of the class, whose last part is the last component of the link's path, a name that ends in .lvclass; that component names the class where the link has no name. The method's name is the LW_LINK_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node that calls it. Rows of [LwTextRows].
   int textsFirst(int i) => _u32[i * 2];
   int textsCount(int i) => _u32[i * 2 + 1];
+
+  /// The texts [textsFirst] and [textsCount] name, as [RsrcDocument.text] reads them.
+  List<String> texts(int i) => _texts(LwTable.texts, textsFirst(i), textsCount(i));
 }
 
 /// Where each dependency's files are, as path components. One row per path a link holds, in part order: the first, of slot LW_LINK_SLOT_BASIC_PATH, is the target file; one of slot LW_LINK_SLOT_HEAP_PATH is the file of the library that owns the target, empty when none is recorded. In a relative path each leading empty component goes up one level from the file that holds the link, the first to that file's folder, and the components after them go down from there; so read, the relative paths of files kept with their dependencies name files that exist. A relative path whose first component is not empty names no folder: of a link of kind IUVI or VIVI, that component is the summary name of a document nested in the linking one; of a link of kind NEXF, DSEF, DNDA or DNVA, it is the path's one component, a bare library or assembly name, as kernel32.dll or mscorlib. A relative path in a document nested in another is observed to resolve against the outer file's path followed by the instance, as a folder, and some one level higher.
@@ -9301,6 +9337,9 @@ final class LwLinkPathRows extends LwRows {
   /// Its components, outermost first. Rows of [LwDerivedTextRows].
   int partsFirst(int i) => _u32[i * 6 + 3];
   int partsCount(int i) => _u32[i * 6 + 4];
+
+  /// The texts [partsFirst] and [partsCount] name, as [RsrcDocument.text] reads them.
+  List<String> parts(int i) => _texts(LwTable.derivedTexts, partsFirst(i), partsCount(i));
 
   /// 1 when it lies under LabVIEW's own library folder.
   bool inViLib(int i) => _u32[i * 6 + 5] != 0;
@@ -9372,6 +9411,9 @@ final class LwSummaryRows extends LwRows {
   /// The libraries that own it, outermost first. Rows of [LwDerivedTextRows].
   int librariesFirst(int i) => _u32[i * 12 + 5];
   int librariesCount(int i) => _u32[i * 12 + 6];
+
+  /// The texts [librariesFirst] and [librariesCount] name, as [RsrcDocument.text] reads them.
+  List<String> libraries(int i) => _texts(LwTable.derivedTexts, librariesFirst(i), librariesCount(i));
 
   /// The root of its main block diagram, or LW_NONE. Rows of [LwObjectRows].
   int diagram(int i) => _u32[i * 12 + 7];

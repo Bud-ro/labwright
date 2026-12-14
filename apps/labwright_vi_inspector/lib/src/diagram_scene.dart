@@ -842,14 +842,7 @@ final class _SceneBuilder {
       pathBase: constants.kind(c) == LwConstantKind.path
           ? constants.pathBase(c)
           : null,
-      pathParts: [
-        for (
-          var t = constants.partsFirst(c);
-          t < constants.partsFirst(c) + constants.partsCount(c);
-          t++
-        )
-          doc.text(doc.derivedTexts.text(t)),
-      ],
+      pathParts: constants.parts(c),
       elementCode: constants.type(c) == lwNone
           ? null
           : _elementCode(constants.type(c)),

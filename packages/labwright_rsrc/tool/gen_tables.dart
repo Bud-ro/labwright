@@ -26,7 +26,8 @@ const _tableMembers = {
   'rowSize',
   'find',
 };
-const _renamed = {'field': 'field_index'};
+const _renamed = {'field': 'field_index', 'class': 'class_name'};
+const _textTables = {'text', 'derived_text'};
 
 final class _Field {
   _Field(
@@ -530,6 +531,14 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
         methods
           ..writeln('  int $first(int i) => ${layout.read(f)};')
           ..writeln('  int $count(int i) => ${layout.read(f, _scalarSize('u32'))};');
+        if (_textTables.contains(tables[f.refers].base)) {
+          claim(f.dart);
+          methods
+            ..write(_docLine('The texts [$first] and [$count] name, as [RsrcDocument.text] reads them.', '  '))
+            ..writeln(
+              '  List<String> ${f.dart}(int i) => _texts(LwTable.${tables[f.refers].plural}, $first(i), $count(i));',
+            );
+        }
         setters
           ..writeln('  void set${f.upper}First(int i, int value) => ${layout.write(f, 'value')};')
           ..writeln(

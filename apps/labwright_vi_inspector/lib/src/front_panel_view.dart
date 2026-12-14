@@ -451,16 +451,7 @@ class _FpDetailsCard extends StatelessWidget {
           if (doc.controls.itemsCount(c) > 0)
             detailLine(
               'values',
-              [
-                    for (
-                      var t = doc.controls.itemsFirst(c);
-                      t <
-                          doc.controls.itemsFirst(c) +
-                              doc.controls.itemsCount(c);
-                      t++
-                    )
-                      doc.text(doc.derivedTexts.text(t)),
-                  ].take(_itemCap).join(', ') +
+              doc.controls.items(c).take(_itemCap).join(', ') +
                   (doc.controls.itemsCount(c) > _itemCap ? ', …' : ''),
             ),
           if (formatControlRange(

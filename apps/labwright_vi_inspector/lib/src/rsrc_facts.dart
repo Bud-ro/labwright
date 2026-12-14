@@ -68,34 +68,10 @@ extension RsrcFacts on RsrcDocument {
     return extent == lwNone ? 0 : extents.at(extent);
   }
 
-  int poolOf(int type) => typeViews.pool(type);
-
-  int typeAtIndex(int type, int index) {
-    final pool = poolOf(type);
-    if (pool == lwNone || index >= typePools.typesCount(pool)) return lwNone;
-    return typePools.typesFirst(pool) + index;
-  }
-
   String typeLabel(int type) =>
       types.hasLabel(type) ? text(types.label(type)) : '';
 
-  List<String> typeTexts(int type) => [
-    for (
-      var t = types.textsFirst(type);
-      t < types.textsFirst(type) + types.textsCount(type);
-      t++
-    )
-      text(this.texts.text(t)),
-  ];
-
-  List<int> typeWords(int type) => [
-    for (
-      var w = types.wordsFirst(type);
-      w < types.wordsFirst(type) + types.wordsCount(type);
-      w++
-    )
-      words.value(w),
-  ];
+  List<String> typeTexts(int type) => types.texts(type);
 
   String typeName(int type) {
     if (type == lwNone || type >= types.length) return '?';
@@ -103,7 +79,7 @@ extension RsrcFacts on RsrcDocument {
     final label = typeLabel(type);
     switch (shape) {
       case LwTypeShape.array:
-        final element = typeAtIndex(type, types.a(type));
+        final element = typeViews.element(type);
         return '${element == lwNone ? '?' : typeName(element)}${'[]' * types.wordsCount(type)}';
       case LwTypeShape.cluster || LwTypeShape.typedef || LwTypeShape.enum$
           when label.isNotEmpty:
@@ -130,14 +106,7 @@ extension RsrcFacts on RsrcDocument {
     }
   }
 
-  List<String> linkName(int link) => [
-    for (
-      var t = linkNames.textsFirst(link);
-      t < linkNames.textsFirst(link) + linkNames.textsCount(link);
-      t++
-    )
-      text(this.texts.text(t)),
-  ];
+  List<String> linkName(int link) => linkNames.texts(link);
 }
 
 final Expando<Map<int, int>> _extentIndexes = Expando();
@@ -168,11 +137,7 @@ String? windowTitleOf(RsrcDocument doc) =>
 
 List<String> owningLibrariesOf(RsrcDocument doc) {
   if (doc.summaries.length == 0) return const [];
-  final first = doc.summaries.librariesFirst(0);
-  return [
-    for (var t = first; t < first + doc.summaries.librariesCount(0); t++)
-      doc.text(doc.derivedTexts.text(t)),
-  ];
+  return doc.summaries.libraries(0);
 }
 
 List<int> mainHeapObjects(RsrcDocument doc, LwHeapKind kind) {

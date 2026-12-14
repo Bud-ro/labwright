@@ -104,6 +104,12 @@ abstract base class LwRows implements Finalizable {
   final int _address;
   LwTable get tableId;
 
+  List<String> _texts(LwTable table, int first, int count) {
+    final doc = document!;
+    final span = table == LwTable.texts ? doc.texts.text : doc.derivedTexts.text;
+    return [for (var k = first; k < first + count; k++) doc.text(span(k))];
+  }
+
   int? _find(int key) {
     final row = lwFind(document?._live ?? nullptr, tableId.index, key);
     return row == lwNone ? null : row;

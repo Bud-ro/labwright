@@ -213,12 +213,7 @@ void main() {
   });
 }
 
-List<String> _texts(RsrcDocument doc, int row) {
-  final first = doc.types.textsFirst(row);
-  return [
-    for (var t = first; t < first + doc.types.textsCount(row); t++) doc.text(doc.texts.text(t)),
-  ];
-}
+List<String> _texts(RsrcDocument doc, int row) => doc.types.texts(row);
 
 List<int> _memberCodes(RsrcDocument doc, int row) {
   final pools = doc.typePools;

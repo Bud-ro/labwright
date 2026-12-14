@@ -189,11 +189,8 @@ String lvForeignCallDetail(RsrcDocument doc, int node) {
 }
 
 String? lvForeignCallLibrary(RsrcDocument doc, int node) {
-  final nodes = doc.nodes;
-  final first = nodes.pathPartsFirst(node);
-  final count = nodes.pathPartsCount(node);
-  if (count == 0) return null;
-  return [for (var i = first; i < first + count; i++) doc.text(doc.derivedTexts.text(i))].join(r'\');
+  final parts = doc.nodes.pathParts(node);
+  return parts.isEmpty ? null : parts.join(r'\');
 }
 
 class LvSubViUnit extends LvUnit {

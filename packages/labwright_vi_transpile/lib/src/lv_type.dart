@@ -29,11 +29,7 @@ extension type const LvType._((RsrcDocument, int) _ref) {
 
   bool get isTypedef => code == LwTypeCode.typeDef && shape == LwTypeShape.typedef;
 
-  List<String> get texts {
-    final texts = doc.texts;
-    final first = doc.types.textsFirst(row);
-    return [for (var i = 0; i < doc.types.textsCount(row); i++) doc.text(texts.text(first + i))];
-  }
+  List<String> get texts => doc.types.texts(row);
 
   LvType? get element => isArray ? at(doc, doc.typeViews.element(row)) : null;
 

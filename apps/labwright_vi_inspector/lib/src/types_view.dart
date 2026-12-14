@@ -55,11 +55,14 @@ class _ViTypesViewState extends State<ViTypesView> {
         out.writeln('enum $label { ${items.take(_itemCap).join(', ')}$more }');
       } else if (shape == LwTypeShape.cluster &&
           doc.types.wordsCount(type) > 0) {
-        final members = doc.typeWords(type);
+        final first = doc.typeViews.membersFirst(type);
+        final members = [
+          for (var m = first; m < first + doc.typeViews.membersCount(type); m++)
+            doc.typeMembers.type(m),
+        ];
         final fields = members
             .take(_itemCap)
-            .map((index) {
-              final member = doc.typeAtIndex(type, index);
+            .map((member) {
               final memberLabel = member == lwNone ? '' : doc.typeLabel(member);
               final kind = shapeName(doc, member);
               return memberLabel.isNotEmpty
