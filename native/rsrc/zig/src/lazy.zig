@@ -208,7 +208,12 @@ fn innerCoverage(doc: *const Doc, section: u32) Error!u64 {
 fn computeCoverage(d: *Doc) Error!void {
     const lengths = try emit.bodyLengths(d);
     defer gpa.free(lengths);
-    d.tables[Table.coverage.id()] = try doc_file.Block.fromSlice(rows.Coverage, try summary.coverage(d, lengths, innerCoverage));
+    try ensure(d, .constant);
+    const held_constants = held(d, .constant);
+    const constants: []const rows.Constant = if (held_constants.ptr) |p| @as([*]const rows.Constant, @ptrCast(@alignCast(p)))[0..held_constants.count] else &.{};
+    const read = try summary.readDefaults(d, constants);
+    defer gpa.free(read);
+    d.tables[Table.coverage.id()] = try doc_file.Block.fromSlice(rows.Coverage, try summary.coverage(d, lengths, read, innerCoverage));
 }
 
 fn mut(doc: *const Doc) *Doc {

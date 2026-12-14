@@ -73,7 +73,7 @@ pub const pins = [_]Pin{
     .{ .table = "type_member", .rows = 1552458, .hash = 0xa308fa42a1aff14f },
     .{ .table = "summary", .rows = 10217, .hash = 0xb26fe36a7560de3e },
     .{ .table = "utf8_text", .rows = 4924, .hash = 0x605309aba1a38cb0 },
-    .{ .table = "coverage", .rows = 392511, .hash = 0xf8d1439a78c9e5fc },
+    .{ .table = "coverage", .rows = 392511, .hash = 0xb747446c3fc5fa38 },
     .{ .table = "object_text", .rows = 468671, .hash = 0x715a3ec20f8d72fa },
     .{ .table = "label", .rows = 526525, .hash = 0x74532b04ccde1cf3 },
     .{ .table = "text_run", .rows = 168365, .hash = 0x6f2031f6194dd1d8 },

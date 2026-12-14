@@ -346,6 +346,19 @@ static uint64_t pooled_rest(const lw_doc *doc, uint32_t section) {
   return sum;
 }
 
+enum { DEFAULT_DATA = 0x25a };
+
+static int default_read(const lw_doc *doc, uint32_t at) {
+  uint32_t kn = 0, on = 0;
+  const lw_constant *k = lw_rows(doc, LW_T_CONSTANT, &kn);
+  const lw_object *o = lw_rows(doc, LW_T_OBJECT, &on);
+  for (uint32_t i = 0; i < kn; i++)
+    if (k[i].object < on && o[k[i].object].heap != LW_HEAP_DIAGRAM && k[i].kind != LW_CONSTANT_UNDECODED && k[i].raw.len &&
+        k[i].raw.at == at)
+      return 1;
+  return 0;
+}
+
 static void record_payloads(const lw_doc *doc, uint32_t heap, uint64_t *undecoded) {
   uint32_t hn = 0, rn = 0;
   const lw_heap *heaps = lw_rows(doc, LW_T_HEAP, &hn);
@@ -354,8 +367,11 @@ static void record_payloads(const lw_doc *doc, uint32_t heap, uint64_t *undecode
   for (uint32_t k = 0; k < heaps[heap].records_count && heaps[heap].records_first + k < rn; k++) {
     const lw_record *r = &records[heaps[heap].records_first + k];
     if (r->shape != LW_RECORD_BYTES) continue;
-    uint8_t kind = payload_kind[(r->form & LW_FORM_OPCODE) != 0][r->id];
-    if (kind == NO_ATTRIBUTE || kind == LW_VALUE_UNKNOWN || kind == LW_VALUE_NUMBER) *undecoded += r->extent;
+    int opcode = (r->form & LW_FORM_OPCODE) != 0;
+    uint8_t kind = payload_kind[opcode][r->id];
+    if (kind == NO_ATTRIBUTE || kind == LW_VALUE_UNKNOWN || kind == LW_VALUE_NUMBER ||
+        (!opcode && r->id == DEFAULT_DATA && !default_read(doc, r->value)))
+      *undecoded += r->extent;
   }
 }
 

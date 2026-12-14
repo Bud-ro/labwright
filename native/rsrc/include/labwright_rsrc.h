@@ -594,7 +594,8 @@ typedef struct lw_record {
   lw_record_shape shape;
   lw_record_form form;
   uint32_t value;         /* by shape. The bytes of an LW_RECORD_BYTES record are undecoded when its id has no
-                             row of LW_T_ATTRIBUTE or one of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER */
+                             row of LW_T_ATTRIBUTE or one of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER, and
+                             those of a defaultData record (0x25a) as lw_coverage.undecoded says */
   uint32_t extent;        /* by shape */
 } lw_record;
 
@@ -1874,7 +1875,8 @@ typedef struct lw_reference {
  * A field extent covers the field's own bytes and nothing else: a text without the length before
  * it, the bytes of an LW_RECORD_BYTES record (its `value` field) without the record's head, which
  * lw_coverage counts undecoded when the record's id has no row of LW_T_ATTRIBUTE or one of value
- * kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER. A field that has no bytes of its own, or none at all, has no extent. Two fields with bytes have none
+ * kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER, or for a defaultData record (0x25a) as lw_coverage.undecoded
+ * says. A field that has no bytes of its own, or none at all, has no extent. Two fields with bytes have none
  * either: lw_font.name, whose bytes follow the font entries of their table, outside the font's row
  * extent, and the value of an LW_RECORD_NUMBER record, which is the last `extent` bytes of the
  * record's row extent, big-endian. A field extent lies inside its
@@ -2442,9 +2444,14 @@ typedef struct lw_coverage {
                                of that file's LW_EMIT_INFLATED emission */
   uint32_t undecoded;       /* how many of those the library stores without understanding: fields of type
                                LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of
-                               LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER. For
-                               a section that holds a file, the sum of the inner document's rows, at most
-                               `bytes` */
+                               LW_T_ATTRIBUTE or a row of value kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER, and of each
+                               defaultData record (attribute 0x25a) from which no control's default value of a kind
+                               other than LW_CONSTANT_UNDECODED was read. A value is read only when the walk of its
+                               type consumes all of its bytes, the one 0x00 after an all-zero value included; one
+                               that reads only in part, as a cluster with a member the library cannot read, is
+                               LW_CONSTANT_UNDECODED and all its bytes count. A data slot's value is framed by the
+                               data-space walk by its entry's type and does not count. For a section that holds a
+                               file, the sum of the inner document's rows, at most `bytes` */
   uint32_t stored_at;       /* where its stored bytes start in the bytes lw_parse was given (counting
                                lw_file.image_at; for a document lw_open gives, in its section's inflated
                                body), after the section's length word; 0 for a document an edit made */

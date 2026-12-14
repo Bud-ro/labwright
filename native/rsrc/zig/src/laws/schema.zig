@@ -78,6 +78,26 @@ fn coveragePerSection(ctx: *Ctx) void {
     }
 }
 
+const default_data = 0x25a;
+
+fn readDefaults(ctx: *Ctx) std.ArrayList(u32) {
+    const o = ctx.rows(.object);
+    var out: std.ArrayList(u32) = .empty;
+    for (ctx.rows(.constant)) |k| {
+        const object = k.object.get(o) orelse continue;
+        if (object.heap != .diagram and k.kind != .undecoded and k.raw.len != 0) out.append(ctx.worker.gpa, k.raw.at) catch law.oom();
+    }
+    std.mem.sort(u32, out.items, {}, std.sort.asc(u32));
+    return out;
+}
+
+fn payloadRead(read: []const u32, r: law.types.Record) bool {
+    const space: law.types.IdSpace = if (r.form.opcode) .opcode else .attribute;
+    if (!readPayload(space, r.id)) return false;
+    if (space != .attribute or r.id != default_data) return true;
+    return std.mem.indexOfScalar(u32, read, r.value) != null;
+}
+
 fn readPayload(space: law.types.IdSpace, id: u16) bool {
     for (law.catalog(.attribute)) |a| {
         if (a.space == space and a.id == id) return a.value != .unknown and a.value != .number;
@@ -116,6 +136,8 @@ fn undecodedPlaced(ctx: *Ctx) void {
         if (sec.body_table != .file) covered += x.undecoded;
     }
     const records = ctx.rows(.record);
+    var read = readDefaults(ctx);
+    defer read.deinit(ctx.worker.gpa);
     const value_field = law.internal.rows.fieldIndex(.record, "value");
     var placed: u64 = 0;
     for (ctx.rows(.extent)) |e| {
@@ -124,8 +146,7 @@ fn undecodedPlaced(ctx: *Ctx) void {
             placed += e.len;
         } else if (e.table == .record and e.field == value_field) {
             const r = records[e.row];
-            const space: law.types.IdSpace = if (r.form.opcode) .opcode else .attribute;
-            if (r.shape == .bytes and !readPayload(space, r.id)) placed += e.len;
+            if (r.shape == .bytes and !payloadRead(read.items, r)) placed += e.len;
         }
     }
     if (covered != placed) ctx.fail(.coverage, law.none, "the sections count {d} undecoded bytes, field extents place {d}", .{ covered, placed });
@@ -152,11 +173,12 @@ fn undecodedAccounted(ctx: *Ctx) void {
         }
     }
     const records = ctx.rows(.record);
+    var read = readDefaults(ctx);
+    defer read.deinit(ctx.worker.gpa);
     for (ctx.rows(.heap)) |h| {
         for (h.records.of(records)) |r| {
             if (r.shape != .bytes) continue;
-            const space: law.types.IdSpace = if (r.form.opcode) .opcode else .attribute;
-            if (!readPayload(space, r.id)) held += r.extent;
+            if (!payloadRead(read.items, r)) held += r.extent;
         }
     }
     if (covered != held) ctx.fail(.coverage, law.none, "the sections count {d} undecoded bytes, the stored rows hold {d}", .{ covered, held });
@@ -357,11 +379,11 @@ pub const laws = [_]law.Law{
     .{ .name = "derived_selected_meanings_hold", .statement = "every derived field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{ .object, .node }, .reads = &all_tables, .check = derivedMeaningsHold },
     .{ .name = "coverage_per_section", .statement = "coverage has one row per section, in order, and no section has more undecoded bytes than bytes", .needs = &.{ .coverage, .section }, .check = coveragePerSection },
     .{ .name = "sorted_fields_sorted", .statement = "the rows of every table are in non-decreasing order of every field the description marks LW_FIELD_SORTED", .needs = &.{}, .reads_layer = .derived, .check = sortedFieldsSorted },
-    .{ .name = "undecoded_placed", .statement = "the undecoded bytes of the sections that hold no file are the bytes the field extents of undecoded fields and of the payloads of the byte records no attribute reads place", .needs = &.{ .coverage, .section, .record, .extent, .attribute }, .check = undecodedPlaced },
-    .{ .name = "undecoded_accounted", .statement = "the undecoded bytes of the sections that hold no file sum to the lengths of every undecoded field of every stored row and the payloads of the byte records no attribute reads", .needs = &.{ .coverage, .section, .heap, .record, .attribute }, .reads_layer = .stored, .check = undecodedAccounted },
+    .{ .name = "undecoded_placed", .statement = "the undecoded bytes of the sections that hold no file are the bytes the field extents of undecoded fields and of the payloads of the byte records no attribute reads place, a defaultData payload (0x25a) being read only where a control's default value of a kind other than LW_CONSTANT_UNDECODED was read from it", .needs = &.{ .coverage, .section, .record, .extent, .attribute, .constant, .object }, .check = undecodedPlaced },
+    .{ .name = "undecoded_accounted", .statement = "the undecoded bytes of the sections that hold no file sum to the lengths of every undecoded field of every stored row and the payloads of the byte records no attribute reads, a defaultData payload (0x25a) being read only where a control's default value of a kind other than LW_CONSTANT_UNDECODED was read from it", .needs = &.{ .coverage, .section, .heap, .record, .attribute, .constant, .object }, .reads_layer = .stored, .check = undecodedAccounted },
     .{ .name = "undecoded_by_tag", .statement = "the number of undecoded bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = undecodedByTag, .key = .fourcc, .pins = &.{
         .{ .key = "BDHP", .count = 2087604 },
-        .{ .key = "BDHb", .count = 258293 },
+        .{ .key = "BDHb", .count = 284665 },
         .{ .key = "BDTS", .count = 269 },
         .{ .key = "CONP", .count = 24 },
         .{ .key = "COUT", .count = 84 },
@@ -373,7 +395,7 @@ pub const laws = [_]law.Law{
         .{ .key = "DSTM", .count = 88290 },
         .{ .key = "DTHP", .count = 31416 },
         .{ .key = "FPHP", .count = 95732 },
-        .{ .key = "FPHb", .count = 211523 },
+        .{ .key = "FPHb", .count = 2861862 },
         .{ .key = "FPTD", .count = 2500 },
         .{ .key = "FPTS", .count = 3868 },
         .{ .key = "LIbd", .count = 3118 },
@@ -384,11 +406,11 @@ pub const laws = [_]law.Law{
         .{ .key = "PLM2", .count = 12436 },
         .{ .key = "RSID", .count = 4 },
         .{ .key = "STR ", .count = 21600 },
-        .{ .key = "UCRF", .count = 433049 },
+        .{ .key = "UCRF", .count = 435109 },
         .{ .key = "VCTP", .count = 36305 },
         .{ .key = "VICD", .count = 429180 },
         .{ .key = "VIMV", .count = 6906 },
-        .{ .key = "VINS", .count = 31925 },
+        .{ .key = "VINS", .count = 1414040 },
         .{ .key = "VITS", .count = 54 },
         .{ .key = "WEMF", .count = 446 },
     } },

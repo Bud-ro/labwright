@@ -185,7 +185,21 @@ const read: [2][payload_id_limit]bool = blk: {
     break :blk t;
 };
 
-fn unreadPayloads(doc: *const Doc, heap: u32) u64 {
+const default_data = 0x25a;
+
+pub fn readDefaults(doc: *const Doc, constants: []const rows.Constant) error{OutOfMemory}![]u32 {
+    const objects = doc.get(.object);
+    var out: std.ArrayList(u32) = .empty;
+    errdefer out.deinit(gpa);
+    for (constants) |k| {
+        if (k.object >= objects.len or objects[k.object].heap == @backingInt(graph.HeapKind.diagram)) continue;
+        if (k.kind != 0 and k.raw.len != 0) try out.append(gpa, k.raw.at);
+    }
+    std.mem.sort(u32, out.items, {}, std.sort.asc(u32));
+    return out.toOwnedSlice(gpa);
+}
+
+fn unreadPayloads(doc: *const Doc, heap: u32, read_defaults: []const u32) u64 {
     const heaps = doc.get(.heap);
     if (heap >= heaps.len) return 0;
     const h = heaps[heap];
@@ -195,12 +209,17 @@ fn unreadPayloads(doc: *const Doc, heap: u32) u64 {
     for (records[@min(h.records_first, stop)..stop]) |r| {
         if (r.shape != @backingInt(rows.Shape.bytes)) continue;
         const form: rows.Form = @bitCast(r.form);
-        if (r.id >= payload_id_limit or !read[@intFromBool(form.opcode)][r.id]) sum += r.extent;
+        const default = !form.opcode and r.id == default_data and std.sort.binarySearch(u32, read_defaults, r.value, struct {
+            fn order(v: u32, x: u32) std.math.Order {
+                return std.math.order(v, x);
+            }
+        }.order) == null;
+        if (r.id >= payload_id_limit or !read[@intFromBool(form.opcode)][r.id] or default) sum += r.extent;
     }
     return sum;
 }
 
-pub fn coverage(doc: *const Doc, lengths: []const u32, comptime inner: fn (*const Doc, u32) doc_file.DeriveError!u64) doc_file.DeriveError![]rows.Coverage {
+pub fn coverage(doc: *const Doc, lengths: []const u32, read_defaults: []const u32, comptime inner: fn (*const Doc, u32) doc_file.DeriveError!u64) doc_file.DeriveError![]rows.Coverage {
     const sections = doc.get(.section);
     const reach = reachesUndecoded();
     const out = try gpa.alloc(rows.Coverage, sections.len);
@@ -215,7 +234,7 @@ pub fn coverage(doc: *const Doc, lengths: []const u32, comptime inner: fn (*cons
     }
     for (sections, out, lengths, pooled, 0..) |s, *o, len, pool, r| {
         const stored = if (s.body_table == Table.file.id()) try inner(doc, @intCast(r)) else storedSum(doc, &reach, s.body_table, s.body, 0) + pool;
-        const records = if (s.body_table == Table.heap.id()) unreadPayloads(doc, s.body) else 0;
+        const records = if (s.body_table == Table.heap.id()) unreadPayloads(doc, s.body, read_defaults) else 0;
         o.* = .{ .section = @intCast(r), .bytes = len, .undecoded = @intCast(@min(stored + records, len)) };
     }
     if (doc.stored_len.len == sections.len) try storedPlaces(doc, out);
