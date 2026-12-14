@@ -774,7 +774,87 @@ fn dataSpacesStopOnlyAtFaults(ctx: *Ctx) void {
     }
 }
 
+const patch_shift = 16;
+const nibble_mask = 0xf;
+
+fn savePatchZero(ctx: *Ctx) void {
+    for (ctx.rows(.save_record), 0..) |s, i| {
+        if ((s.version >> patch_shift) & nibble_mask != 0) ctx.fail(.save_record, i, "version 0x{x:0>8}", .{s.version});
+    }
+}
+
+const one_half: u32 = @bitCast(@as(f32, 0.5));
+const print_unknown_4 = [_]u32{ 1, 0x01000000 };
+
+fn printHalf(ctx: *Ctx) void {
+    for (ctx.rows(.print), 0..) |p, i| {
+        const bits: u32 = @bitCast(p.unknown_116);
+        if (bits != one_half) ctx.fail(.print, i, "unknown_116 is 0x{x:0>8}", .{bits});
+    }
+}
+
+fn printUnknown4(ctx: *Ctx) void {
+    for (ctx.rows(.print), 0..) |p, i| {
+        if (std.mem.indexOfScalar(u32, &print_unknown_4, p.unknown_4) == null) ctx.fail(.print, i, "unknown_4 is 0x{x:0>8}", .{p.unknown_4});
+    }
+}
+
+const tag_cpst = law.fourcc("CPST");
+const link_vivi = law.fourcc("VIVI");
+
+fn polymorphicMenuTexts(ctx: *Ctx) void {
+    const saves = ctx.rows(.save_record);
+    if (saves.len == 0 or saves[0].kind != .polymorphic) return;
+    var instances: u32 = 0;
+    for (ctx.rows(.link)) |l| instances += @intFromBool(l.kind == link_vivi);
+    var menus: u32 = 0;
+    for (ctx.rows(.section), 0..) |s, i| {
+        if (s.tag != tag_cpst) continue;
+        menus += 1;
+        if (s.body_table != .text_block) {
+            ctx.fail(.section, i, "a CPST section held in {s}", .{@tagName(s.body_table)});
+            continue;
+        }
+        const b = ctx.rows(.text_block)[s.body];
+        if (b.texts.count != instances) ctx.fail(.text_block, s.body, "{d} texts for {d} VIVI links", .{ b.texts.count, instances });
+    }
+    if (menus != 1) ctx.fail(.section, law.none, "{d} CPST sections", .{menus});
+}
+
+const Guid = struct {
+    const len = 16;
+    const version = 4;
+    const ms_version_byte = 7;
+    const big_endian_version_byte = 6;
+    const variant_byte = 8;
+    const variant_mask = 0xc0;
+    const variant = 0x80;
+    const version_shift = 4;
+};
+
+fn guidOrZero(b: []const u8) bool {
+    if (b.len != Guid.len) return false;
+    if (std.mem.allEqual(u8, b, 0)) return true;
+    if (b[Guid.variant_byte] & Guid.variant_mask != Guid.variant) return false;
+    return b[Guid.ms_version_byte] >> Guid.version_shift == Guid.version or b[Guid.big_endian_version_byte] >> Guid.version_shift == Guid.version;
+}
+
+fn saveRecordGuids(ctx: *Ctx) void {
+    for (ctx.rows(.save_record), 0..) |s, i| {
+        const spans = [_]law.lw.BytesSpan{ s.unknown_52, s.unknown_80, s.unknown_120 };
+        const names = [_][]const u8{ "unknown_52", "unknown_80", "unknown_120" };
+        for (spans, names) |span, name| {
+            if (span.len != 0 and !guidOrZero(ctx.bytes(span))) ctx.fail(.save_record, i, "{s} is {x}", .{ name, ctx.bytes(span) });
+        }
+    }
+}
+
 pub const laws = [_]law.Law{
+    .{ .name = "save_patch_zero", .statement = "the patch digit of the version of every save record, bits 16 to 19, is 0", .needs = &.{.save_record}, .check = savePatchZero },
+    .{ .name = "print_unknown_116_half", .statement = "the float unknown_116 of every print record is one half, 0x3f000000", .needs = &.{.print}, .check = printHalf },
+    .{ .name = "print_unknown_4", .statement = "the word unknown_4 of every print record is 1 or 0x01000000", .needs = &.{.print}, .check = printUnknown4 },
+    .{ .name = "polymorphic_menu_texts", .statement = "a document whose save record is of kind LW_VI_KIND_POLYMORPHIC has one CPST section, a text block holding one text per link of kind VIVI", .needs = &.{ .save_record, .section }, .reads = &.{ .link, .text_block }, .check = polymorphicMenuTexts },
+    .{ .name = "save_record_guids", .statement = "each of unknown_52, unknown_80 and unknown_120 of a save record, where it is not empty, is 16 zero bytes or a version-4 GUID of variant bits 10 in byte 8, in Microsoft's byte order (the version in the high nibble of byte 7) or the big-endian order (in that of byte 6)", .needs = &.{.save_record}, .check = saveRecordGuids, .expect = .{ .documents = 4, .violations = 11, .reason = "_LaunchHelp.vi holds a version-1 GUID in Microsoft's byte order in unknown_52 and unknown_80, and three files of the lvctl tooling of one repository hold in all three fields 16 bytes that read as two little-endian doubles between 0 and 1" } },
     .{ .name = "data_spaces_stop_only_at_faults", .statement = "a data space has bytes after its last value exactly when its walk stopped (a fault of reason data_space_stopped on its section), and no slot has bytes before its value", .needs = &.{ .data_space, .data_slot, .fault }, .check = dataSpacesStopOnlyAtFaults },
     .{ .name = "save_stage_named", .statement = "the version of every save record has a named release stage", .needs = &.{.save_record}, .check = saveStageNamed },
     .{ .name = "libn_clean", .statement = "no library name in a LIBN section holds a control character", .needs = &.{ .section, .text_block, .text }, .check = libnClean },

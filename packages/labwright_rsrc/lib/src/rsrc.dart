@@ -1,6 +1,8 @@
-/// Rows the binding hands out are ints, numbered from 0, and a field or [LwRows] `find` that names no row
-/// gives [lwNone], as the native library does; a value of a Dart type, [LwTable] or an enumeration, that
-/// the native field does not hold gives null.
+/// The Dart binding of the native RSRC reader, whose C header documents every table and field.
+///
+/// Absent values follow one convention. A row is an int, numbered from 0, and a field or an [LwRows] `find`
+/// that names no row gives [lwNone], as the native reader does. A getter of a Dart type, an [LwTable] or an
+/// open enumeration, gives null when the native field holds a value the type does not name.
 library;
 
 import 'dart:convert';
@@ -58,7 +60,11 @@ int lwFourccOf(String text) {
 /// A native call that returned a status other than ok.
 final class LwException implements Exception {
   const LwException(this.status, this.operation);
+
+  /// The status the call returned.
   final LwStatus status;
+
+  /// The native function that returned it, such as `lw_parse`.
   final String operation;
   @override
   String toString() => 'LwException: $operation returned ${status.name}';
@@ -67,9 +73,17 @@ final class LwException implements Exception {
 /// Why a commit was refused: the rule an edited row breaks.
 final class LwRefusal {
   const LwRefusal(this.table, this.fieldIndex, this.row, this.rule);
+
+  /// The table of the row that breaks the rule.
   final LwTable? table;
+
+  /// The field that breaks it, an index into the fields of [lwDescribeTable].
   final int fieldIndex;
+
+  /// The row that breaks it.
   final int row;
+
+  /// The rule it breaks.
   final LwRule rule;
   @override
   String toString() => 'LwRefusal(${table?.name}, field $fieldIndex, row $row, ${rule.name})';
@@ -83,28 +97,44 @@ sealed class LwCommit {
 /// A commit that produced a new document.
 final class LwCommitted extends LwCommit {
   const LwCommitted(this.document);
+
+  /// The new document, which the caller disposes as any other.
   final LwDocument document;
 }
 
 /// A commit the library refused.
 final class LwRefused extends LwCommit {
   const LwRefused(this.refusal);
+
+  /// The first rule the new tables break.
   final LwRefusal refusal;
 }
 
-/// A hold on a native document that can be sent to another isolate and received there.
+/// A hold on a native document that can be sent to another isolate and received there. Pass each one to
+/// [LwDocument.receive] exactly once: a hold never received leaks the document, and one received twice
+/// releases it twice.
 final class LwSharedDocument {
   const LwSharedDocument._(this.address);
+
+  /// The address of the native document.
   final int address;
 }
 
 /// The rows of one table of a document or of the catalog, read in place.
 abstract base class LwRows implements Finalizable {
   LwRows(this.document, this.rowBytes, this.length, this._address);
+
+  /// The document the rows belong to; null for catalog rows and for a builder.
   final LwDocument? document;
+
+  /// The bytes of the rows, laid out as the native row type.
   final Uint8List rowBytes;
+
+  /// The number of rows.
   final int length;
   final int _address;
+
+  /// The table the rows are rows of.
   LwTable get tableId;
 
   List<String> _texts(LwTable table, int first, int count) {
@@ -304,12 +334,18 @@ LwTableInfo _describe(LwTable table) {
 }
 
 /// A parsed file, whose tables are read in place from native memory.
+///
+/// A document holds one reference to its native document. [dispose] drops it; when a document is never
+/// disposed, a finalizer drops it once the document is unreachable. Reading a table or the pool of a
+/// disposed document throws a [StateError], and so does every read when the native reader's row layouts
+/// differ from this binding's.
 final class LwDocument with _LwDocumentTables implements Finalizable {
   LwDocument._(this._doc) {
     _releaser.attach(this, _doc.cast(), detach: this);
   }
 
-  /// Parses [bytes], an RSRC image or a PNG that carries one; throws [LwException] when it cannot.
+  /// Parses [bytes], an RSRC image or a PNG image that carries one. Throws an [LwException] with the status
+  /// `lw_parse` returns when it cannot.
   factory LwDocument.parse(Uint8List bytes) {
     final input = malloc<Uint8>(bytes.isEmpty ? 1 : bytes.length);
     try {
@@ -321,14 +357,17 @@ final class LwDocument with _LwDocumentTables implements Finalizable {
     }
   }
 
-  /// The document [shared] holds, received from another isolate.
+  /// The document [shared] holds, received from another isolate. Receive each [LwSharedDocument] exactly
+  /// once.
   factory LwDocument.receive(LwSharedDocument shared) => LwDocument._(Pointer<LwDocHandle>.fromAddress(shared.address));
 
   Pointer<LwDocHandle> _doc;
   Uint8List? _pool;
   final List<LwRows?> _tables = List.filled(LwTable.values.length, null);
 
-  /// The bytes every span of the document's rows points into.
+  /// The bytes every span of the document's rows points into. Reading a derived table may lengthen the
+  /// pool; this getter then gives the longer pool, but a list obtained from it earlier keeps its length and may
+  /// not reach the spans of the new rows.
   Uint8List get pool => _pool ??= _poolOf(_live);
 
   @override
@@ -381,7 +420,8 @@ final class LwDocument with _LwDocumentTables implements Finalizable {
     ];
   }
 
-  /// The text of [span], decoded from the code page that saved it.
+  /// The text of [span], a text span of this document's rows, decoded from the code page the file holds it
+  /// in. A span of other bytes is read as Latin-1 when it has no row of [utf8Texts].
   String text(LwSpan span) {
     final b = bytes(span);
     for (final byte in b) {
@@ -406,7 +446,9 @@ final class LwDocument with _LwDocumentTables implements Finalizable {
     return String.fromCharCodes(bytes(span));
   }
 
-  /// The document nested in [section], a row of [sections] whose body is a file.
+  /// The document nested in [section], a row of [sections] whose body is a file. The result holds its own
+  /// reference: it stays usable after this document is disposed, and has its own [dispose]. Throws an
+  /// [LwException] for any other section.
   LwDocument open(int section) {
     _check(lwOpen(_live, section, _out.cast()), 'lw_open');
     final inner = _out.value.cast<LwDocHandle>();
@@ -414,7 +456,7 @@ final class LwDocument with _LwDocumentTables implements Finalizable {
     return LwDocument._(inner);
   }
 
-  /// The file as bytes, in [form].
+  /// The file as bytes, in [form]. Throws an [LwException] with the status `lw_emit` returns when it cannot.
   Uint8List emit([LwEmitForm form = LwEmitForm.stored]) {
     final sizing = lwEmit(_live, form.value, nullptr, 0, _scratch.cast());
     if (sizing != LwStatus.bufferTooSmall.value) _check(sizing, 'lw_emit');
@@ -428,16 +470,17 @@ final class LwDocument with _LwDocumentTables implements Finalizable {
     return out.asTypedList(len, finalizer: malloc.nativeFree);
   }
 
-  /// A hold on this document to send to another isolate.
+  /// A new hold on this document to send to another isolate, which receives it with [LwDocument.receive]
+  /// exactly once.
   LwSharedDocument share() {
     lwRetain(_live);
     return LwSharedDocument._(_doc.address);
   }
 
-  /// Releases this object's hold on the native document and drops its cached views; using this
-  /// object afterwards throws a [StateError], and a second call does nothing. Table rows and pool
-  /// bytes handed out earlier each pin the document, so its memory is freed only once they, too, are
-  /// unreachable.
+  /// Releases this object's hold on the native document and drops its cached views. Calling it is optional:
+  /// a finalizer releases the hold of a document that is never disposed. Using this object afterwards throws a
+  /// [StateError], and a second call does nothing. Table rows and pool bytes handed out earlier each pin the
+  /// document, so its memory is freed only once they, too, are unreachable.
   void dispose() {
     if (_doc == nullptr) return;
     _releaser.detach(this);
@@ -455,12 +498,17 @@ extension LwDocumentEdit on LwDocument {
 }
 
 /// Replacements of whole tables of a document, committed together into a new document.
+///
+/// End every edit with [commit] or [abort]: an edit that is neither holds its native edit and base until the
+/// process ends. Every call after the edit has ended throws a [StateError]. Replacing a table renumbers its
+/// rows, so replace every table whose rows refer into it as well.
 final class LwEdit {
   LwEdit._(this.base) {
     _check(lwEditBegin(base._live, _out.cast()), 'lw_edit_begin');
     _edit = _out.value.cast();
   }
 
+  /// The document the edit starts from.
   final LwDocument base;
   Pointer<LwEditHandle> _edit = nullptr;
 
@@ -469,7 +517,8 @@ final class LwEdit {
     return _edit;
   }
 
-  /// Adds [bytes] to the edit's pool and returns where they lie.
+  /// Adds [bytes] to the pool of the new document and returns where they lie. Throws an [LwException] when
+  /// `lw_edit_bytes` fails.
   LwSpan addBytes(Uint8List bytes) {
     final input = malloc<Uint8>(bytes.isEmpty ? 1 : bytes.length);
     input.asTypedList(bytes.length).setAll(0, bytes);
@@ -479,11 +528,13 @@ final class LwEdit {
     return LwSpan.of(_span.ref.at, _span.ref.len);
   }
 
-  /// Replaces the table of [rows] with [rows].
+  /// Replaces the table of [rows] with [rows], which a builder usually holds. Throws an [LwException] when
+  /// `lw_edit_table` fails.
   void replace(LwRows rows) =>
       _check(lwEditTable(_live, rows.tableId.index, Pointer.fromAddress(rows._address), rows.length), 'lw_edit_table');
 
-  /// Ends the edit: the new document, or why the library refused it.
+  /// Ends the edit: the new document, or why the reader refused it. Throws an [LwException] for any other
+  /// failure of `lw_edit_commit`.
   LwCommit commit() {
     final status = lwEditCommit(_live, _out.cast(), _refusal);
     _edit = nullptr;

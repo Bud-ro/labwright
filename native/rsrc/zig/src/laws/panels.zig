@@ -5,6 +5,7 @@ const c = law.c;
 
 const code_void = 0;
 const kind_library = law.fourcc("LVAR");
+const kind_control = law.fourcc("LVCC");
 const text_label = 0x000a;
 
 fn paneMembers(ctx: *Ctx) []const law.types.TypeMember {
@@ -248,7 +249,14 @@ fn diagramPaneMembersInside(ctx: *Ctx) void {
     }
 }
 
+fn controlFileOneControl(ctx: *Ctx) void {
+    if (ctx.rows(.file)[0].kind != kind_control) return;
+    const n = ctx.rows(.control).len;
+    if (n > 1) ctx.fail(.control, law.none, "{d} controls in a control file", .{n});
+}
+
 pub const laws = [_]law.Law{
+    .{ .name = "control_file_one_control", .statement = "a control file (lw_file.kind LVCC) has at most one row of LW_T_CONTROL", .needs = &.{.file}, .reads = &.{.control}, .check = controlFileOneControl },
     .{ .name = "pane_layout_precedes_members", .statement = "the bounds and the origin (attribute 0xd0) of a panel pane come before its member list (0x14e)", .needs = &.{ .object, .record, .heap }, .check = paneLayoutPrecedesMembers },
     .{ .name = "diagram_pane_members_inside", .statement = "nothing under a bounded member of the member list (0x14e) of a diagram pane, decorations (class 0x9) aside, that does not lie inside its pane is drawn", .needs = &.{ .object, .record, .heap, .draw }, .check = diagramPaneMembersInside },
     .{ .name = "controls_on_panels", .statement = "every control and its display are panel objects, and the pane index of a control names a member of the connector's view that no other control names", .needs = &.{ .control, .object, .summary, .type, .type_view, .type_member }, .check = controlsOnPanels },

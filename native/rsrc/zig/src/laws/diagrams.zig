@@ -892,7 +892,17 @@ fn constantBodiesBesideLabels(ctx: *Ctx) void {
     }
 }
 
+fn inputIndicatorTerminals(ctx: *Ctx) void {
+    const objects = ctx.rows(.object);
+    for (ctx.rows(.terminal), 0..) |t, i| {
+        const o = t.object.get(objects) orelse continue;
+        if (!t.part_flags.indicator or !o.flags.input) continue;
+        if (t.wire != .none or t.direction != .source) ctx.fail(.terminal, i, "wire {d}, direction {s}", .{ t.wire, @tagName(t.direction) });
+    }
+}
+
 pub const laws = [_]law.Law{
+    .{ .name = "input_indicator_terminals", .statement = "a terminal whose object's objFlags hold LW_OBJECT_FLAG_INPUT and whose part_flags hold LW_OBJECT_FLAG_INDICATOR has no wire and is a source", .needs = &.{ .terminal, .object }, .check = inputIndicatorTerminals },
     .{ .name = "xnodes_drawn_from_images", .statement = "every XNode of a diagram is a node of kind XNode whose `what` is the image of the DSIM section its imageResID attribute names, and no other object is", .needs = &.{ .object, .node }, .reads = &.{ .record, .section, .image, .class, .attribute }, .check = xnodesDrawnFromImages },
     .{ .name = "node_terminals_owned", .statement = "the terminals are the nodes' runs back to back, each naming its node and its place", .needs = &.{ .node, .terminal }, .check = nodeTerminalsOwned },
     .{ .name = "wire_ends_owned", .statement = "every wire end names its wire, an object of its oid and a terminal of a node on that object, and a wire's source is one of its ends", .needs = &.{ .wire, .wire_end, .terminal, .object }, .check = wireEndsOwned },

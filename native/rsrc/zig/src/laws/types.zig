@@ -5,7 +5,7 @@ const c = law.c;
 
 const flavor_key = 1 << 32;
 
-const Code = enum(u8) { i32 = 0x03, boolean_u16 = 0x20, boolean = 0x21, string = 0x30, cluster = 0x50 };
+const Code = enum(u8) { i32 = 0x03, boolean_u16 = 0x20, boolean = 0x21, string = 0x30, cluster = 0x50, fixed_point = 0x5f };
 
 fn codeIs(code: ?u8, want: Code) bool {
     return code == @backingInt(want);
@@ -321,7 +321,131 @@ fn typeViewsNameTheirPool(ctx: *Ctx) void {
     }
 }
 
+const pattern_shift = 3;
+const turn_mask = 7;
+const last_pattern = 35;
+const function_turns = [_]u32{ 0, 1, 2, 3, 6 };
+const pane_turns = [_]u32{ 0, 1, 2 };
+
+fn connectorPatterns(ctx: *Ctx) void {
+    const types = ctx.rows(.type);
+    for (types, 0..) |t, i| {
+        if (t.shape != .function) continue;
+        if (t.b >> pattern_shift > last_pattern) ctx.fail(.type, i, "pattern {d}", .{t.b >> pattern_shift});
+        if (std.mem.indexOfScalar(u32, &function_turns, t.b & turn_mask) == null) ctx.fail(.type, i, "turn {d}", .{t.b & turn_mask});
+    }
+    const summary = ctx.rows(.summary);
+    if (summary.len == 0) return;
+    const pane = summary[0].connector.get(types) orelse return;
+    if (pane.shape == .function and std.mem.indexOfScalar(u32, &pane_turns, pane.b & turn_mask) == null) ctx.fail(.summary, 0, "the connector's turn is {d}", .{pane.b & turn_mask});
+}
+
+const FixedPoint = struct {
+    const body = 56;
+    const signed_byte = 1;
+    const signed_bit = 0x40;
+    const word_length = 2;
+    const integer_word_length = 4;
+    const first_value = 8;
+    const value_size = 16;
+    const value_word_length = 2;
+    const value_integer_word_length = 4;
+    const value_mantissa = 8;
+    const negative_lead = 1;
+};
+
+const Scaled = struct {
+    m: i128,
+    e: i32,
+
+    fn reduced(x: Scaled) Scaled {
+        if (x.m == 0) return .{ .m = 0, .e = 0 };
+        const shift: u7 = @intCast(@ctz(x.m));
+        return .{ .m = x.m >> shift, .e = x.e + shift };
+    }
+
+    fn eql(x: Scaled, y: Scaled) bool {
+        const a = x.reduced();
+        const b = y.reduced();
+        return a.m == b.m and a.e == b.e;
+    }
+};
+
+const fixed_point_names = [_][]const u8{ "minimum", "maximum", "delta" };
+
+fn fixedPointRanges(ctx: *Ctx) void {
+    for (ctx.rows(.type), 0..) |t, i| {
+        if (!codeIs(t.code, .fixed_point)) continue;
+        const r = ctx.bytes(t.rest);
+        if (t.shape != .other or r.len != FixedPoint.body) {
+            ctx.fail(.type, i, "shape {s} with {d} bytes of rest", .{ @tagName(t.shape), r.len });
+            continue;
+        }
+        const signed = r[FixedPoint.signed_byte] & FixedPoint.signed_bit != 0;
+        const wl = std.mem.readInt(u16, r[FixedPoint.word_length..][0..2], .big);
+        const iwl = std.mem.readInt(i32, r[FixedPoint.integer_word_length..][0..4], .big);
+        const e = iwl - @as(i32, wl);
+        if (wl == 0 or wl > 64) {
+            ctx.fail(.type, i, "word length {d}", .{wl});
+            continue;
+        }
+        const top: u7 = @intCast(wl - @intFromBool(signed));
+        const want = [_]Scaled{
+            .{ .m = if (signed) -(@as(i128, 1) << top) else 0, .e = e },
+            .{ .m = (@as(i128, 1) << top) - 1, .e = e },
+            .{ .m = 1, .e = e },
+        };
+        for (want, fixed_point_names, 0..) |w, name, k| {
+            const v = r[FixedPoint.first_value + FixedPoint.value_size * k ..][0..FixedPoint.value_size];
+            const lead = std.mem.readInt(u16, v[0..2], .big);
+            const m = std.mem.readInt(i64, v[FixedPoint.value_mantissa..][0..8], .big);
+            const got: Scaled = .{ .m = m, .e = std.mem.readInt(i32, v[FixedPoint.value_integer_word_length..][0..4], .big) - @as(i32, std.mem.readInt(u16, v[FixedPoint.value_word_length..][0..2], .big)) };
+            if (!got.eql(w)) ctx.fail(.type, i, "the {s} is {d} * 2^{d}, not {d} * 2^{d}", .{ name, got.m, got.e, w.m, w.e });
+            if (lead > FixedPoint.negative_lead or (m < 0 and lead != FixedPoint.negative_lead)) ctx.fail(.type, i, "the {s} {d} * 2^{d} leads with {d}", .{ name, got.m, got.e, lead });
+        }
+    }
+}
+
+const class_instance = 0x1e;
+
+fn parameterFlagBits(ctx: *Ctx) void {
+    const types = ctx.rows(.type);
+    const views = ctx.rows(.type_view);
+    const members = ctx.rows(.type_member);
+    for (types, 0..) |t, i| {
+        if (t.shape != .function) continue;
+        const run = views[i].members;
+        for (run.of(members), 0..) |m, k| {
+            if (m.flags.bit10 and !m.flags.output) ctx.fail(.type_member, run.nth(k), "LW_PARAMETER_FLAG_BIT10 on an input", .{});
+            if (!m.flags.bit15) continue;
+            const r = if (m.type == .none) null else law.viewOf(views, m.type).resolved.get(types);
+            const class = if (r) |x| x.shape == .refnum and x.a == class_instance else false;
+            if (!class) ctx.fail(.type_member, run.nth(k), "LW_PARAMETER_FLAG_BIT15 on a parameter of no class", .{});
+        }
+    }
+}
+
+fn connectorFunctionByKind(ctx: *Ctx) void {
+    const saves = ctx.rows(.save_record);
+    const summary = ctx.rows(.summary);
+    if (saves.len == 0 or summary.len == 0) return;
+    const types = ctx.rows(.type);
+    const row = summary[0].connector;
+    const pane = row.get(types) orelse return;
+    const resolved = law.viewOf(ctx.rows(.type_view), row).resolved.at(types);
+    const paneless = switch (saves[0].kind) {
+        .control, .global, .polymorphic => true,
+        else => false,
+    };
+    if ((pane.shape == .function) == paneless) ctx.fail(.summary, 0, "a save record of kind {s} and a connector of shape {s}", .{ @tagName(saves[0].kind), @tagName(pane.shape) });
+    if ((resolved.shape == .function) != (pane.shape == .function)) ctx.fail(.summary, 0, "a connector of shape {s} resolves to one of shape {s}", .{ @tagName(pane.shape), @tagName(resolved.shape) });
+}
+
 pub const laws = [_]law.Law{
+    .{ .name = "connector_patterns", .statement = "every function type's connector pattern word b holds a pattern b >> 3 of at most 35, that is 4800 to 4835, and a turn b & 7 of 0, 1, 2, 3 or 6; the turn of a document's connector (lw_summary.connector), where that is a function, is 0, 1 or 2", .needs = &.{.type}, .reads = &.{.summary}, .check = connectorPatterns },
+    .{ .name = "fixed_point_ranges", .statement = "every type of code 0x5f is of shape LW_TYPE_SHAPE_OTHER and its rest is 56 bytes: a flag byte; a byte whose bit 0x40 marks a signed type; a big-endian u16 word length WL and i32 integer word length IWL; then a minimum, a maximum and a delta, each a big-endian u16 lead, u16 word length wl, i32 integer word length iwl and i64 mantissa m standing for m * 2^(iwl - wl). The minimum and maximum are the least and greatest integers of WL bits, two's complement where the type is signed, times 2^(IWL - WL), and the delta is 2^(IWL - WL); each lead is 0 or 1, and 1 where the value is negative", .needs = &.{.type}, .check = fixedPointRanges },
+    .{ .name = "parameter_flag_bits", .statement = "of the parameters of a function type (the members of its view), only an output (LW_PARAMETER_FLAG_OUTPUT) has LW_PARAMETER_FLAG_BIT10, and only one whose type resolves to a refnum of kind class instance (0x1e) has LW_PARAMETER_FLAG_BIT15", .needs = &.{ .type, .type_view }, .reads = &.{.type_member}, .check = parameterFlagBits },
+    .{ .name = "connector_function_by_kind", .statement = "in a document with a save record, the connector (lw_summary.connector), where it names a type, is itself a function exactly when the save record's kind is none of LW_VI_KIND_CONTROL, LW_VI_KIND_GLOBAL and LW_VI_KIND_POLYMORPHIC, and resolves to a function only when it is one", .needs = &.{ .save_record, .summary, .type, .type_view }, .check = connectorFunctionByKind },
     .{ .name = "type_views_name_their_pool", .statement = "the pool a type view names holds its type", .needs = &.{ .type_view, .type_pool }, .check = typeViewsNameTheirPool },
     .{ .name = "heap_types_decoded", .statement = "every DTHP section is in a known form", .expect = .{ .documents = 1, .violations = 1, .reason = "the DTHP of a LabVIEW 7.0 save is in a form not yet decoded" }, .needs = &.{.heap_type_list}, .check = heapTypesDecoded },
     .{ .name = "heap_types_at_tail", .statement = "the compact run of heap types ends at the last top-level type of the file's pool", .expect = .{ .documents = 13, .violations = 13, .reason = "12 GoCommando VIs and VI-File-Explorer.vi keep the heap type run away from the end of the top-level list; why is not yet decoded" }, .needs = &.{ .heap_type_list, .type_pool }, .check = heapTypesAtTail },
