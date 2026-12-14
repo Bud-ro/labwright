@@ -63,11 +63,11 @@ pub const Table = enum(u16) {
     /// A type-map entry has none when it has LW_TYPE_MAP_FLAG_BIT3, LW_TYPE_MAP_FLAG_BIT10 or
     /// LW_TYPE_MAP_FLAG_BIT11; else, with LW_TYPE_MAP_FLAG_HAS_SAVE_DATA or LW_TYPE_MAP_FLAG_WHOLE_VALUE,
     /// its whole value, read by the entry's type; else, for a cluster entry, some of its members end to
-    /// end: with LW_TYPE_MAP_FLAG_PANEL_OPERATION member 2 (0-based) in a file saved before LabVIEW 10.0
-    /// and member 1 from 10.0, with LW_TYPE_MAP_FLAG_CHART_HISTORY members 1 to 3. Before 10.0 every
-    /// control and every diagram constant names its entry by its tdOffset attribute (0x127); from 10.0
-    /// none does, most entries are blocks of the compiled data space, and which control or constant an
-    /// entry belongs to is not yet decoded.
+    /// end: with LW_TYPE_MAP_FLAG_PANEL_OPERATION member 2, counted from 0, in a file saved before LabVIEW
+    /// 10.0 and member 1 from 10.0, with LW_TYPE_MAP_FLAG_CHART_HISTORY members 1 to 3, counted from 0.
+    /// Before 10.0 every control and every diagram constant names its entry by its tdOffset attribute
+    /// (0x127); from 10.0 none does, most entries are blocks of the compiled data space, and which control
+    /// or constant an entry belongs to is not yet decoded.
     data_slot,
     /// One list of the file's dependencies.
     ///
@@ -90,16 +90,10 @@ pub const Table = enum(u16) {
     /// A version record.
     version,
     /// The save record: a version word, the VI's kind, its settings and its status bits.
-    ///
-    /// Integers are big-endian in the file.
     save_record,
     /// The revision history record.
-    ///
-    /// Integers are big-endian in the file.
     history,
     /// The font table the heaps' text runs name fonts from.
-    ///
-    /// Integers are big-endian in the file.
     font_table,
     /// One font of a font table.
     ///
@@ -126,7 +120,8 @@ pub const Table = enum(u16) {
     picture_chunk,
     /// Compiled code for one architecture.
     ///
-    /// Integers are little-endian in the file but architecture.
+    /// Integers are little-endian in the file but architecture, and so are those of its imports and
+    /// fixups.
     ///
     /// The header is five words, unknown_0, architecture, table_at, unknown_12 and unknown_16, and the
     /// characters "code". In LW_CODE_FORM_IMAGE, image holds what follows. LW_CODE_FORM_REGIONS is read
@@ -171,15 +166,15 @@ pub const Table = enum(u16) {
     /// The document of the icon editor, as a VI keeps it in its tag NI_IconEditor: the bytes of a string
     /// variant after its length word, in the one form the library frames.
     ///
-    /// Integers are big-endian. The bytes are the version text, a carriage return and a zero byte, then a
-    /// flattened object of one class level: the u32 1, the count of levels; the qualified name of its
-    /// class as a byte that counts the bytes after it to the end of the name, each part as a Pascal
-    /// string, and a zero byte; zero bytes up to a multiple of four from the count; the class version as
-    /// four u16; the u32 length of the object's data; that data: data_unknown_0 and data_unknown_2 as u16;
-    /// a path, the characters "PTH0", the u32 length of what follows, the u16 path type, a u16 count and
-    /// the components as Pascal strings; the composite picture, u32-counted; a u32 count of layers and the
-    /// layers, each a flattened object of the same shape whose data lw_icon_layer describes; four
-    /// u32-counted texts; four u32 words; the font name, u32-counted; five bytes.
+    /// The bytes are the version text, a carriage return and a zero byte, then a flattened object of one
+    /// class level: the u32 1, the count of levels; the qualified name of its class as a byte that counts
+    /// the bytes after it to the end of the name, each part as a Pascal string, and a zero byte; zero
+    /// bytes up to a multiple of four from the count; the class version as four u16; the u32 length of the
+    /// object's data; that data: data_unknown_0 and data_unknown_2 as u16; a path, the characters "PTH0",
+    /// the u32 length of what follows, the u16 path type, a u16 count and the components as Pascal
+    /// strings; the composite picture, u32-counted; a u32 count of layers and the layers, each a flattened
+    /// object of the same shape whose data lw_icon_layer describes; four u32-counted texts; four u32
+    /// words; the font name, u32-counted; five bytes.
     icon_edit,
     /// One layer of an icon edit.
     ///
@@ -219,8 +214,6 @@ pub const Table = enum(u16) {
     /// rectangles, as words. Other records keep their parameters.
     metafile_record,
     /// A text record.
-    ///
-    /// Integers are big-endian in the file.
     text_record,
     /// A heap in the c encoding, a BDHc or FPHc section: a big-endian u32 counting the bytes after it, a
     /// stream of records, a table of big-endian u16 values, and a big-endian u32 giving the table's length
@@ -412,8 +405,8 @@ pub const Table = enum(u16) {
     primitive,
     /// Where a wire meets a terminal of a node drawn at one size.
     ///
-    /// Not in any file: measured. An axis that was not measured is INT16_MIN. Rows ascend by id, then
-    /// by_class, terminal, width and height, so the rows of one id are found by bisection.
+    /// Not in any file: measured. An axis that was not measured is LW_NOT_MEASURED. Rows ascend by id,
+    /// then by_class, terminal_index, width and height, so the rows of one id are found by bisection.
     primitive_terminal,
     /// What the library knows of one rule that deviations and refusals name.
     rule,
@@ -664,7 +657,8 @@ pub const FieldType = enum(u8) {
     /// Windows-1252 where they are not valid in that code page; a text with no such row is ASCII. Without,
     /// UTF-8
     text = 14,
-    /// uint32_t row of the table in lw_field.refers, or LW_NONE
+    /// uint32_t row of the table in lw_field.refers, or LW_NONE where the field is marked
+    /// LW_FIELD_FLAG_NULLABLE
     row = 15,
     /// uint32_t first row and uint32_t count in the table in lw_field.refers: the two members x_first and
     /// x_count of a row are one field named x
@@ -682,10 +676,8 @@ pub const FieldType = enum(u8) {
 };
 
 pub const FieldFlags = packed struct(u16) {
-    /// an integer field that holds all ones (LW_NONE, LW_NO_TABLE, LW_NO_FIELD) when it has no value.
-    ///
-    /// An LW_FIELD_TYPE_ROW field does not carry the flag: one holds LW_NONE where it names no row, as its
-    /// doc says
+    /// an integer field that holds all ones (LW_NONE, LW_NO_TABLE, LW_NO_FIELD) when it has no value, a
+    /// row field that can name no row among them
     nullable: bool = false,
     /// the enumeration in lw_field.values names some of the values the field holds
     open: bool = false,
@@ -779,7 +771,7 @@ pub const TypeShape = enum(u8) {
     ///
     /// texts: the items
     @"enum" = 2,
-    /// a: the maximum length, UINT32_MAX when unbounded
+    /// a: the maximum length, LW_NONE when unbounded
     string = 3,
     /// a: type index of the element.
     ///
@@ -866,16 +858,16 @@ pub const TypeMapFlags = packed struct(u32) {
     /// the entry's whole value is stored
     whole_value: bool = false,
     _1: u1 = 0,
-    /// a cluster entry of which one member is stored: member 2 (0-based) before LabVIEW 10.0, member 1
-    /// from 10.0
+    /// a cluster entry of which one member is stored: member 2, counted from 0, before LabVIEW 10.0,
+    /// member 1 from 10.0
     panel_operation: bool = false,
     /// no value is stored
     bit3: bool = false,
-    /// a cluster entry of which members 1 to 3 are stored
+    /// a cluster entry of which members 1 to 3, counted from 0, are stored
     chart_history: bool = false,
-    /// read as a cluster entry of which member 3 is stored; set in no entry of the corpus
+    /// read as a cluster entry of which member 3, counted from 0, is stored; set in no entry of the corpus
     member3_stored: bool = false,
-    /// read as a cluster entry of which member 2 is stored; set in no entry of the corpus
+    /// read as a cluster entry of which member 2, counted from 0, is stored; set in no entry of the corpus
     member2_stored: bool = false,
     _7: u2 = 0,
     /// read as leaving out the first of the members a cluster entry stores; set in no entry of the corpus
@@ -895,14 +887,14 @@ pub const TypeMapFlags = packed struct(u32) {
 pub const HeapTypesForm = enum(u32) {
     /// a: how many types the heaps use.
     ///
-    /// b: 1-based top-level position of the first
+    /// b: top-level position of the first, counted from 1
     compact = 0,
     /// a: one word whose role is not known
     word = 1,
     /// pool: this section's own pool.
     ///
-    /// words: one type index per heap type; an object's typeDescIndex (attribute 0x13a) is a 1-based
-    /// position in words
+    /// words: one type index per heap type; an object's typeDescIndex (attribute 0x13a) is a position in
+    /// words, counted from 1
     @"inline" = 2,
     /// rest: the whole body
     other = 3,
@@ -1322,7 +1314,8 @@ pub const SaveTailForm = enum(u32) {
 };
 
 pub const TypeRefForm = enum(u32) {
-    /// index: a big-endian u16, the 1-based position in the top-level list of the document's one VCTP pool
+    /// index: a big-endian u16, the position in the top-level list of the document's one VCTP pool,
+    /// counted from 1
     index = 0,
     /// pool: the section's own type pool, whose one top-level type is the type
     pool = 1,
@@ -2022,9 +2015,9 @@ pub const Section = extern struct {
     id: i32,
     /// its name; empty when the section has none
     name: refs.TextSpan,
-    /// its place among the sections in the data area
+    /// its place among the sections in the data area, counted from 0
     data_order: u32,
-    /// its place among the named sections in the name table; LW_NONE when unnamed
+    /// its place among the named sections in the name table, counted from 0; LW_NONE when unnamed
     name_order: u32,
     /// 1 when stored as a big-endian u32, the length of the body inflated, and a zlib stream (RFC 1950)
     compressed: refs.Flag(u16),
@@ -2137,7 +2130,7 @@ pub const TypePool = extern struct {
     section: SectionRow,
     /// the pool, in pool order.
     ///
-    /// A type index i of this pool is row types_first + i.
+    /// A type index i of this pool, counted from 0, is row types_first + i.
     types: refs.Run(Table.type, Type),
     /// the rows after those: base types nested inside typedefs
     nested_count: u32,
@@ -2183,9 +2176,10 @@ pub const Type = extern struct {
 pub const TypeMap = extern struct {
     section: SectionRow,
     form: TypeMapForm,
-    /// the pool its entries index: the file's pool, or in the inline form this section's own
+    /// the pool its entries index: the file's pool, or in the inline form this section's own; LW_NONE in
+    /// the indexed form when the document holds no VCTP pool
     pool: TypePoolRow,
-    /// indexed form: the 1-based top-level position its first entry describes
+    /// indexed form: the top-level position its first entry describes, counted from 1
     first_position: u32,
     /// its entries
     entries: refs.Run(Table.type_map_entry, TypeMapEntry),
@@ -2195,8 +2189,8 @@ pub const TypeMap = extern struct {
 };
 
 pub const TypeMapEntry = extern struct {
-    /// indexed form: 1-based position in the pool's top-level list, which is the map's `first_position`
-    /// plus this entry's place in the map; inline form: type index
+    /// indexed form: position in the pool's top-level list, counted from 1, which is the map's
+    /// `first_position` plus this entry's place in the map; inline form: type index, counted from 0
     type_index: u32,
     flags: TypeMapFlags,
 
@@ -2542,7 +2536,8 @@ pub const Font = extern struct {
 pub const TypeRef = extern struct {
     section: SectionRow,
     form: TypeRefForm,
-    /// LW_TYPE_REF_FORM_INDEX: the 1-based position in the top-level list of the document's one VCTP pool
+    /// LW_TYPE_REF_FORM_INDEX: the position in the top-level list of the document's one VCTP pool, counted
+    /// from 1
     index: u32,
     /// LW_TYPE_REF_FORM_POOL: the section's own pool; otherwise LW_NONE
     pool: TypePoolRow,
@@ -2735,7 +2730,7 @@ pub const CodeFixup = extern struct {
     /// the first half-word, whose role is not known; in i386 sections a fixup whose unknown_0 is 2 follows
     /// a byte 0xE8
     unknown_0: u16,
-    /// the region the place lies in, counting the section's regions from 0
+    /// the region the place lies in, its place among the section's regions, counted from 0
     region: u16,
     /// where the place lies, from the start of that region
     offset: u32,
@@ -3242,8 +3237,7 @@ pub const Object = extern struct {
     bounds_bottom: i32,
     /// 1 when the file records bounds for it; they may be empty, as a wire's are
     has_bounds: refs.Flag(u16),
-    /// the kind of data it holds or shows, when carries_basis is not LW_CARRIES_BASIS_UNKNOWN; else 0,
-    /// which is no key
+    /// the kind of data it holds or shows, when carries_basis is not LW_CARRIES_BASIS_UNKNOWN; else 0
     carries: u8,
     /// how `carries` is known
     carries_basis: CarriesBasis,
@@ -3375,8 +3369,8 @@ pub const Terminal = extern struct {
     object: ObjectRow,
     /// the node that owns it
     node: NodeRow,
-    /// its place among the node's terminals; of a sub-VI call, the slot of the callee's connector pane it
-    /// stands for.
+    /// its place among the node's terminals, counted from 0; of a sub-VI call, the slot of the callee's
+    /// connector pane it stands for.
     ///
     /// Where the callee's slot is unused, the terminal mostly has an empty name and the void type
     index: u32,
@@ -3475,7 +3469,7 @@ pub const Wire = extern struct {
     /// of its wires, else from any end; LW_NONE when nothing says
     net_type: TypeRow,
     /// the kind of data in the net when no type row says, as lw_object.carries of the terminal that drives
-    /// it; 0 when unknown
+    /// it; 0 when unknown, which is also the key of the void type code
     net_carries: u8,
     /// zero
     reserved_3: u8,
@@ -3584,7 +3578,7 @@ pub const Frame = extern struct {
     object: ObjectRow,
     /// the structure it is a frame of; LW_NONE for the top frame of a diagram, which every diagram has
     structure: StructureRow,
-    /// its place among the structure's frames
+    /// its place among the structure's frames, counted from 0
     index: u32,
     /// the selector values that choose it
     ranges: refs.Run(Table.case_range, CaseRange),
@@ -3606,7 +3600,7 @@ pub const CaseRange = extern struct {
     text: refs.TextSpan,
     /// the high end of a range of strings; empty for a single string
     high_text: refs.TextSpan,
-    /// its place in the structure's list of ranges as the file holds it
+    /// its place in the structure's list of ranges as the file holds it, counted from 0
     order: u32,
 
     pub const header_name = "lw_case_range";
@@ -3627,8 +3621,8 @@ pub const Constant = extern struct {
     reserved_1: u8,
     /// zero
     reserved_2: u16,
-    /// for an array: the index of the element its display starts at, the arrayElementValue attribute in
-    /// the array index group of its array object; 0 when none
+    /// for an array: the index of the element its display starts at, counted from 0, the arrayElementValue
+    /// attribute in the array index group of its array object; 0 when none
     first_shown: u32,
     /// an integer or boolean value
     integer: i64,
@@ -3642,9 +3636,9 @@ pub const Constant = extern struct {
     /// The file holds one byte 0x00 more after a value whose every byte is zero, for a reason not known;
     /// raw leaves that byte out of a value read by its type. A constant with no constValue attribute
     /// (0x26c), as files of LabVIEW 8.0 to 9.0 hold them, holds the value of the default data its tdOffset
-    /// attribute (0x127) names, a 0-based place among the entries of the file's one type map; empty when
-    /// that entry has no data slot, and the kind is then LW_CONSTANT_KIND_TYPE_DEFAULT where the entry has
-    /// LW_TYPE_MAP_FLAG_BIT11
+    /// attribute (0x127) names, a place among the entries of the file's one type map, counted from 0;
+    /// empty when that entry has no data slot, and the kind is then LW_CONSTANT_KIND_TYPE_DEFAULT where
+    /// the entry has LW_TYPE_MAP_FLAG_BIT11
     raw: refs.BytesSpan,
     /// the label shown beside it; empty when none
     label: refs.TextSpan,
@@ -3681,10 +3675,11 @@ pub const Control = extern struct {
     display: ObjectRow,
     /// its type, or LW_NONE
     type: TypeRow,
-    /// its slot on the connector pane: the index of its member among the members of the view of
-    /// lw_summary.connector, the one its conNum attribute (0x044) numbers; 0 when it has no conNum and is
-    /// the panel's one such control; LW_NONE when its conNum is 255, numbers no member or is shared with
-    /// another control, when it has no typeDesc attribute (0x13a), and when the connector is no function
+    /// its slot on the connector pane: the index, counted from 0, of its member among the members of the
+    /// view of lw_summary.connector, the one its conNum attribute (0x044) numbers; 0 when it has no conNum
+    /// and is the panel's one such control; LW_NONE when its conNum is 255, numbers no member or is shared
+    /// with another control, when it has no typeDesc attribute (0x13a), and when the connector is no
+    /// function
     pane_index: u32,
     /// 1 for an indicator, 0 for a control
     indicator: refs.Flag(u8),
@@ -3712,7 +3707,7 @@ pub const Control = extern struct {
     /// its default value: a row of LW_T_CONSTANT whose object is `object`, read by `type`, from its
     /// defaultData attribute (0x25a) on `object`, a number or the flattened value; in a file saved before
     /// LabVIEW 10.0 without one, from the data slot of the type-map entry its tdOffset attribute (0x127)
-    /// names, a 0-based place among the entries of the file's one type map.
+    /// names, a place among the entries of the file's one type map, counted from 0.
     ///
     /// An array within it has no element rows: its elements are in its raw. LW_NONE when the file stores
     /// none: its value is then the default value of its type
@@ -3946,7 +3941,7 @@ pub const Label = extern struct {
 };
 
 pub const TextRun = extern struct {
-    /// the character the run begins at
+    /// the character the run begins at, counted from 0
     start: u32,
     /// its font, or LW_NONE when the run names a font the table lacks
     font: FontRow,
@@ -4138,7 +4133,7 @@ pub const Primitive = extern struct {
 pub const PrimitiveTerminal = extern struct {
     /// a key of LW_T_PRIMITIVE; or, when by_class is 1, the class code of a diagram node
     id: u32,
-    /// lw_terminal.index
+    /// the lw_terminal.index of the terminal, counted from 0
     terminal_index: u16,
     /// 1 when id is a class code
     by_class: refs.Flag(u16),
@@ -4146,9 +4141,9 @@ pub const PrimitiveTerminal = extern struct {
     size_width: i16,
     /// of the icon
     size_height: i16,
-    /// from the icon's left top; INT16_MIN on an axis that was not measured
+    /// from the icon's left top; LW_NOT_MEASURED on an axis that was not measured
     offset_x: i16,
-    /// from the icon's left top; INT16_MIN on an axis that was not measured
+    /// from the icon's left top; LW_NOT_MEASURED on an axis that was not measured
     offset_y: i16,
 
     pub const header_name = "lw_primitive_terminal";

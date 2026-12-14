@@ -57,11 +57,11 @@
   "LW_TYPE_MAP_FLAG_BIT3, LW_TYPE_MAP_FLAG_BIT10 or LW_TYPE_MAP_FLAG_BIT11; else, with " \
   "LW_TYPE_MAP_FLAG_HAS_SAVE_DATA or LW_TYPE_MAP_FLAG_WHOLE_VALUE, its whole value, read by the " \
   "entry's type; else, for a cluster entry, some of its members end to end: with " \
-  "LW_TYPE_MAP_FLAG_PANEL_OPERATION member 2 (0-based) in a file saved before LabVIEW 10.0 and member " \
-  "1 from 10.0, with LW_TYPE_MAP_FLAG_CHART_HISTORY members 1 to 3. Before 10.0 every control and " \
-  "every diagram constant names its entry by its tdOffset attribute (0x127); from 10.0 none does, most " \
-  "entries are blocks of the compiled data space, and which control or constant an entry belongs to is " \
-  "not yet decoded."
+  "LW_TYPE_MAP_FLAG_PANEL_OPERATION member 2, counted from 0, in a file saved before LabVIEW 10.0 and " \
+  "member 1 from 10.0, with LW_TYPE_MAP_FLAG_CHART_HISTORY members 1 to 3, counted from 0. Before 10.0 " \
+  "every control and every diagram constant names its entry by its tdOffset attribute (0x127); from " \
+  "10.0 none does, most entries are blocks of the compiled data space, and which control or constant " \
+  "an entry belongs to is not yet decoded."
 #define LW_DOC_LW_T_LINK_LIST \
   "One list of the file's dependencies. The links of a list are consecutive rows, and the lists cover " \
   "LW_T_LINK in order."
@@ -81,12 +81,11 @@
 #define LW_DOC_LW_T_VERSION \
   "A version record."
 #define LW_DOC_LW_T_SAVE_RECORD \
-  "The save record: a version word, the VI's kind, its settings and its status bits. Integers are " \
-  "big-endian in the file."
+  "The save record: a version word, the VI's kind, its settings and its status bits."
 #define LW_DOC_LW_T_HISTORY \
-  "The revision history record. Integers are big-endian in the file."
+  "The revision history record."
 #define LW_DOC_LW_T_FONT_TABLE \
-  "The font table the heaps' text runs name fonts from. Integers are big-endian in the file."
+  "The font table the heaps' text runs name fonts from."
 #define LW_DOC_LW_T_FONT \
   "One font of a font table. Its name follows the records as a Pascal string, the names packed in the " \
   "order of the fonts that have one."
@@ -104,29 +103,29 @@
 #define LW_DOC_LW_T_PICTURE_CHUNK \
   "One chunk of a picture after its header."
 #define LW_DOC_LW_T_CODE \
-  "Compiled code for one architecture. Integers are little-endian in the file but architecture.\n\nThe " \
-  "header is five words, unknown_0, architecture, table_at, unknown_12 and unknown_16, and the " \
-  "characters \"code\". In LW_CODE_FORM_IMAGE, image holds what follows. LW_CODE_FORM_REGIONS is read " \
-  "for the architectures i386 and m386, whose address words are 4 bytes, and wx64, mx64 and AM64, " \
-  "whose address words are 8; what follows the header is: unknown_24, unknown_28, an address word of " \
-  "zero, and the offset of the trailer as an address word; fill zero bytes, then the regions back to " \
-  "back up to table_at; the fixup table: the word 0xBADEEBAD, the number of imports, the number of " \
-  "regions, two zero words and each region's offset; each import as its two half-words, a count and " \
-  "that many fixups; and each region's offset again, a count and that many fixups; the trailer: the " \
-  "characters \"CODE\", trailer_unknown_4, two address words of zero, the trailer's offset again, a " \
-  "count of texts, and each text as a word of its length and its bytes, padded with zero bytes to a " \
-  "multiple of four. LW_CODE_FORM_LISTS is read for the same architectures; what follows the header " \
-  "is: unknown_24 and unknown_28 when unknown_12 has bit 0x100, an address word of zero, and the " \
-  "offset of the trailer as an address word; one region, up to table_at; entries: eight bytes an " \
-  "entry, an offset word that lies in the region and two half-words, up to and including the first " \
-  "entry whose offset word is 1; an address word of zero; pages: a half-word count of 64 KiB pages " \
-  "and, for each page in turn, a half-word count and that many half-word offsets within the page, each " \
-  "the place in the region of an address word whose value is an offset into the region; fill zero " \
-  "bytes up to the trailer; the trailer: the characters \"CODE\", trailer_unknown_4, trailer_fill zero " \
-  "bytes, the trailer's offset again as an address word, and, when counted is 1, a count of texts and " \
-  "the texts as in LW_CODE_FORM_REGIONS. Offsets are from the start of the section. The library frames " \
-  "every count, offset and word of those layouts; it classes the bytes of the regions as machine code " \
-  "and data for the architecture and does not interpret them."
+  "Compiled code for one architecture. Integers are little-endian in the file but architecture, and so " \
+  "are those of its imports and fixups.\n\nThe header is five words, unknown_0, architecture, table_at, " \
+  "unknown_12 and unknown_16, and the characters \"code\". In LW_CODE_FORM_IMAGE, image holds what " \
+  "follows. LW_CODE_FORM_REGIONS is read for the architectures i386 and m386, whose address words are " \
+  "4 bytes, and wx64, mx64 and AM64, whose address words are 8; what follows the header is: " \
+  "unknown_24, unknown_28, an address word of zero, and the offset of the trailer as an address word; " \
+  "fill zero bytes, then the regions back to back up to table_at; the fixup table: the word " \
+  "0xBADEEBAD, the number of imports, the number of regions, two zero words and each region's offset; " \
+  "each import as its two half-words, a count and that many fixups; and each region's offset again, a " \
+  "count and that many fixups; the trailer: the characters \"CODE\", trailer_unknown_4, two address " \
+  "words of zero, the trailer's offset again, a count of texts, and each text as a word of its length " \
+  "and its bytes, padded with zero bytes to a multiple of four. LW_CODE_FORM_LISTS is read for the " \
+  "same architectures; what follows the header is: unknown_24 and unknown_28 when unknown_12 has bit " \
+  "0x100, an address word of zero, and the offset of the trailer as an address word; one region, up to " \
+  "table_at; entries: eight bytes an entry, an offset word that lies in the region and two half-words, " \
+  "up to and including the first entry whose offset word is 1; an address word of zero; pages: a " \
+  "half-word count of 64 KiB pages and, for each page in turn, a half-word count and that many " \
+  "half-word offsets within the page, each the place in the region of an address word whose value is " \
+  "an offset into the region; fill zero bytes up to the trailer; the trailer: the characters \"CODE\", " \
+  "trailer_unknown_4, trailer_fill zero bytes, the trailer's offset again as an address word, and, " \
+  "when counted is 1, a count of texts and the texts as in LW_CODE_FORM_REGIONS. Offsets are from the " \
+  "start of the section. The library frames every count, offset and word of those layouts; it classes " \
+  "the bytes of the regions as machine code and data for the architecture and does not interpret them."
 #define LW_DOC_LW_T_CODE_REGION \
   "One region of a code section of form LW_CODE_FORM_REGIONS, or the one region of a code section of " \
   "form LW_CODE_FORM_LISTS, which lists no fixups."
@@ -146,16 +145,16 @@
   "variant."
 #define LW_DOC_LW_T_ICON_EDIT \
   "The document of the icon editor, as a VI keeps it in its tag NI_IconEditor: the bytes of a string " \
-  "variant after its length word, in the one form the library frames. Integers are big-endian. The " \
-  "bytes are the version text, a carriage return and a zero byte, then a flattened object of one class " \
-  "level: the u32 1, the count of levels; the qualified name of its class as a byte that counts the " \
-  "bytes after it to the end of the name, each part as a Pascal string, and a zero byte; zero bytes up " \
-  "to a multiple of four from the count; the class version as four u16; the u32 length of the object's " \
-  "data; that data: data_unknown_0 and data_unknown_2 as u16; a path, the characters \"PTH0\", the u32 " \
-  "length of what follows, the u16 path type, a u16 count and the components as Pascal strings; the " \
-  "composite picture, u32-counted; a u32 count of layers and the layers, each a flattened object of " \
-  "the same shape whose data lw_icon_layer describes; four u32-counted texts; four u32 words; the font " \
-  "name, u32-counted; five bytes."
+  "variant after its length word, in the one form the library frames. The bytes are the version text, " \
+  "a carriage return and a zero byte, then a flattened object of one class level: the u32 1, the count " \
+  "of levels; the qualified name of its class as a byte that counts the bytes after it to the end of " \
+  "the name, each part as a Pascal string, and a zero byte; zero bytes up to a multiple of four from " \
+  "the count; the class version as four u16; the u32 length of the object's data; that data: " \
+  "data_unknown_0 and data_unknown_2 as u16; a path, the characters \"PTH0\", the u32 length of what " \
+  "follows, the u16 path type, a u16 count and the components as Pascal strings; the composite " \
+  "picture, u32-counted; a u32 count of layers and the layers, each a flattened object of the same " \
+  "shape whose data lw_icon_layer describes; four u32-counted texts; four u32 words; the font name, " \
+  "u32-counted; five bytes."
 #define LW_DOC_LW_T_ICON_LAYER \
   "One layer of an icon edit. Its data is unknown_0 and unknown_4 as i32, its picture, u32-counted, " \
   "its name, u32-counted, end_unknown_0, end_unknown_1 and end_unknown_2 as u16. A picture of form " \
@@ -186,7 +185,7 @@
   "record's size; and of type 75 (EMR_EXTSELECTCLIPRGN): the region's size, the mode and the region, a " \
   "32-byte header and its rectangles, as words. Other records keep their parameters."
 #define LW_DOC_LW_T_TEXT_RECORD \
-  "A text record. Integers are big-endian in the file."
+  "A text record."
 #define LW_DOC_LW_T_C_HEAP \
   "A heap in the c encoding, a BDHc or FPHc section: a big-endian u32 counting the bytes after it, a " \
   "stream of records, a table of big-endian u16 values, and a big-endian u32 giving the table's length " \
@@ -343,8 +342,8 @@
   "What the library knows of one built-in function."
 #define LW_DOC_LW_T_PRIMITIVE_TERMINAL \
   "Where a wire meets a terminal of a node drawn at one size. Not in any file: measured. An axis that " \
-  "was not measured is INT16_MIN. Rows ascend by id, then by_class, terminal, width and height, so the " \
-  "rows of one id are found by bisection."
+  "was not measured is LW_NOT_MEASURED. Rows ascend by id, then by_class, terminal_index, width and " \
+  "height, so the rows of one id are found by bisection."
 #define LW_DOC_LW_T_RULE \
   "What the library knows of one rule that deviations and refusals name."
 #define LW_DOC_LW_T_ENUM \
@@ -373,9 +372,9 @@
 #define LW_DOC_lw_section__name \
   "its name; empty when the section has none"
 #define LW_DOC_lw_section__data_order \
-  "its place among the sections in the data area"
+  "its place among the sections in the data area, counted from 0"
 #define LW_DOC_lw_section__name_order \
-  "its place among the named sections in the name table; LW_NONE when unnamed"
+  "its place among the named sections in the name table, counted from 0; LW_NONE when unnamed"
 #define LW_DOC_lw_section__compressed \
   "1 when stored as a big-endian u32, the length of the body inflated, and a zlib stream (RFC 1950)"
 #define LW_DOC_lw_section__body_table \
@@ -421,7 +420,7 @@
 #define LW_DOC_lw_item__kind ""
 #define LW_DOC_lw_type_pool__section ""
 #define LW_DOC_lw_type_pool__types \
-  "the pool, in pool order. A type index i of this pool is row types_first + i."
+  "the pool, in pool order. A type index i of this pool, counted from 0, is row types_first + i."
 #define LW_DOC_lw_type_pool__nested_count \
   "the rows after those: base types nested inside typedefs"
 #define LW_DOC_lw_type_pool__top_types \
@@ -455,14 +454,15 @@
 #define LW_DOC_lw_type_map__section ""
 #define LW_DOC_lw_type_map__form ""
 #define LW_DOC_lw_type_map__pool \
-  "the pool its entries index: the file's pool, or in the inline form this section's own"
+  "the pool its entries index: the file's pool, or in the inline form this section's own; LW_NONE in " \
+  "the indexed form when the document holds no VCTP pool"
 #define LW_DOC_lw_type_map__first_position \
-  "indexed form: the 1-based top-level position its first entry describes"
+  "indexed form: the top-level position its first entry describes, counted from 1"
 #define LW_DOC_lw_type_map__entries \
   "its entries"
 #define LW_DOC_lw_type_map_entry__type_index \
-  "indexed form: 1-based position in the pool's top-level list, which is the map's `first_position` " \
-  "plus this entry's place in the map; inline form: type index"
+  "indexed form: position in the pool's top-level list, counted from 1, which is the map's " \
+  "`first_position` plus this entry's place in the map; inline form: type index, counted from 0"
 #define LW_DOC_lw_type_map_entry__flags ""
 #define LW_DOC_lw_heap_types__section ""
 #define LW_DOC_lw_heap_types__form ""
@@ -705,7 +705,8 @@
 #define LW_DOC_lw_type_ref__section ""
 #define LW_DOC_lw_type_ref__form ""
 #define LW_DOC_lw_type_ref__index \
-  "LW_TYPE_REF_FORM_INDEX: the 1-based position in the top-level list of the document's one VCTP pool"
+  "LW_TYPE_REF_FORM_INDEX: the position in the top-level list of the document's one VCTP pool, counted " \
+  "from 1"
 #define LW_DOC_lw_type_ref__pool \
   "LW_TYPE_REF_FORM_POOL: the section's own pool; otherwise LW_NONE"
 #define LW_DOC_lw_type_ref__rest \
@@ -847,7 +848,7 @@
   "the first half-word, whose role is not known; in i386 sections a fixup whose unknown_0 is 2 follows " \
   "a byte 0xE8"
 #define LW_DOC_lw_code_fixup__region \
-  "the region the place lies in, counting the section's regions from 0"
+  "the region the place lies in, its place among the section's regions, counted from 0"
 #define LW_DOC_lw_code_fixup__offset \
   "where the place lies, from the start of that region"
 #define LW_DOC_lw_code_fixup__unknown_8 \
@@ -1262,8 +1263,7 @@
 #define LW_DOC_lw_object__has_bounds \
   "1 when the file records bounds for it; they may be empty, as a wire's are"
 #define LW_DOC_lw_object__carries \
-  "the kind of data it holds or shows, when carries_basis is not LW_CARRIES_BASIS_UNKNOWN; else 0, " \
-  "which is no key"
+  "the kind of data it holds or shows, when carries_basis is not LW_CARRIES_BASIS_UNKNOWN; else 0"
 #define LW_DOC_lw_object__carries_basis \
   "how `carries` is known"
 #define LW_DOC_lw_object__depth \
@@ -1344,9 +1344,9 @@
 #define LW_DOC_lw_terminal__node \
   "the node that owns it"
 #define LW_DOC_lw_terminal__index \
-  "its place among the node's terminals; of a sub-VI call, the slot of the callee's connector pane it " \
-  "stands for. Where the callee's slot is unused, the terminal mostly has an empty name and the void " \
-  "type"
+  "its place among the node's terminals, counted from 0; of a sub-VI call, the slot of the callee's " \
+  "connector pane it stands for. Where the callee's slot is unused, the terminal mostly has an empty " \
+  "name and the void type"
 #define LW_DOC_lw_terminal__wire \
   "the wire attached to it, or LW_NONE"
 #define LW_DOC_lw_terminal__stands_for \
@@ -1432,7 +1432,7 @@
   "of its wires, else from any end; LW_NONE when nothing says"
 #define LW_DOC_lw_wire__net_carries \
   "the kind of data in the net when no type row says, as lw_object.carries of the terminal that drives " \
-  "it; 0 when unknown"
+  "it; 0 when unknown, which is also the key of the void type code"
 #define LW_DOC_lw_wire__reserved_3 \
   "zero"
 #define LW_DOC_lw_wire__reserved_4 \
@@ -1515,7 +1515,7 @@
 #define LW_DOC_lw_frame__structure \
   "the structure it is a frame of; LW_NONE for the top frame of a diagram, which every diagram has"
 #define LW_DOC_lw_frame__index \
-  "its place among the structure's frames"
+  "its place among the structure's frames, counted from 0"
 #define LW_DOC_lw_frame__ranges \
   "the selector values that choose it"
 #define LW_DOC_lw_frame__flags ""
@@ -1531,7 +1531,7 @@
 #define LW_DOC_lw_case_range__high_text \
   "the high end of a range of strings; empty for a single string"
 #define LW_DOC_lw_case_range__order \
-  "its place in the structure's list of ranges as the file holds it"
+  "its place in the structure's list of ranges as the file holds it, counted from 0"
 #define LW_DOC_lw_constant__object \
   "the constant node's object, which has no bounds, while exactly one of its children has; for the " \
   "k-th member of a cluster with an object, the object that the k-th reference of the member list " \
@@ -1546,8 +1546,8 @@
 #define LW_DOC_lw_constant__reserved_2 \
   "zero"
 #define LW_DOC_lw_constant__first_shown \
-  "for an array: the index of the element its display starts at, the arrayElementValue attribute in " \
-  "the array index group of its array object; 0 when none"
+  "for an array: the index of the element its display starts at, counted from 0, the arrayElementValue " \
+  "attribute in the array index group of its array object; 0 when none"
 #define LW_DOC_lw_constant__integer \
   "an integer or boolean value"
 #define LW_DOC_lw_constant__number \
@@ -1560,8 +1560,8 @@
   "one byte 0x00 more after a value whose every byte is zero, for a reason not known; raw leaves that " \
   "byte out of a value read by its type. A constant with no constValue attribute (0x26c), as files of " \
   "LabVIEW 8.0 to 9.0 hold them, holds the value of the default data its tdOffset attribute (0x127) " \
-  "names, a 0-based place among the entries of the file's one type map; empty when that entry has no " \
-  "data slot, and the kind is then LW_CONSTANT_KIND_TYPE_DEFAULT where the entry has " \
+  "names, a place among the entries of the file's one type map, counted from 0; empty when that entry " \
+  "has no data slot, and the kind is then LW_CONSTANT_KIND_TYPE_DEFAULT where the entry has " \
   "LW_TYPE_MAP_FLAG_BIT11"
 #define LW_DOC_lw_constant__label \
   "the label shown beside it; empty when none"
@@ -1589,10 +1589,11 @@
 #define LW_DOC_lw_control__type \
   "its type, or LW_NONE"
 #define LW_DOC_lw_control__pane_index \
-  "its slot on the connector pane: the index of its member among the members of the view of " \
-  "lw_summary.connector, the one its conNum attribute (0x044) numbers; 0 when it has no conNum and is " \
-  "the panel's one such control; LW_NONE when its conNum is 255, numbers no member or is shared with " \
-  "another control, when it has no typeDesc attribute (0x13a), and when the connector is no function"
+  "its slot on the connector pane: the index, counted from 0, of its member among the members of the " \
+  "view of lw_summary.connector, the one its conNum attribute (0x044) numbers; 0 when it has no conNum " \
+  "and is the panel's one such control; LW_NONE when its conNum is 255, numbers no member or is shared " \
+  "with another control, when it has no typeDesc attribute (0x13a), and when the connector is no " \
+  "function"
 #define LW_DOC_lw_control__indicator \
   "1 for an indicator, 0 for a control"
 #define LW_DOC_lw_control__flags \
@@ -1617,9 +1618,9 @@
   "its default value: a row of LW_T_CONSTANT whose object is `object`, read by `type`, from its " \
   "defaultData attribute (0x25a) on `object`, a number or the flattened value; in a file saved before " \
   "LabVIEW 10.0 without one, from the data slot of the type-map entry its tdOffset attribute (0x127) " \
-  "names, a 0-based place among the entries of the file's one type map. An array within it has no " \
-  "element rows: its elements are in its raw. LW_NONE when the file stores none: its value is then the " \
-  "default value of its type"
+  "names, a place among the entries of the file's one type map, counted from 0. An array within it has " \
+  "no element rows: its elements are in its raw. LW_NONE when the file stores none: its value is then " \
+  "the default value of its type"
 #define LW_DOC_lw_link_name__texts \
   "the name, outermost first; none when the link has no name. Of a link of kind DyOM, the name of the " \
   "class, whose last part is the last component of the link's path, a name that ends in .lvclass; that " \
@@ -1714,7 +1715,7 @@
   "caption, which comes first where an owner has both; LW_NONE mostly on free labels, those a diagram " \
   "frame or a pane holds. Other values, 11 the commonest, are not yet established"
 #define LW_DOC_lw_text_run__start \
-  "the character the run begins at"
+  "the character the run begins at, counted from 0"
 #define LW_DOC_lw_text_run__font \
   "its font, or LW_NONE when the run names a font the table lacks"
 #define LW_DOC_lw_text_run__color \
@@ -1802,7 +1803,7 @@
 #define LW_DOC_lw_primitive_terminal__id \
   "a key of LW_T_PRIMITIVE; or, when by_class is 1, the class code of a diagram node"
 #define LW_DOC_lw_primitive_terminal__terminal_index \
-  "lw_terminal.index"
+  "the lw_terminal.index of the terminal, counted from 0"
 #define LW_DOC_lw_primitive_terminal__by_class \
   "1 when id is a class code"
 #define LW_DOC_lw_primitive_terminal__size_width \
@@ -1810,9 +1811,9 @@
 #define LW_DOC_lw_primitive_terminal__size_height \
   "of the icon"
 #define LW_DOC_lw_primitive_terminal__offset_x \
-  "from the icon's left top; INT16_MIN on an axis that was not measured"
+  "from the icon's left top; LW_NOT_MEASURED on an axis that was not measured"
 #define LW_DOC_lw_primitive_terminal__offset_y \
-  "from the icon's left top; INT16_MIN on an axis that was not measured"
+  "from the icon's left top; LW_NOT_MEASURED on an axis that was not measured"
 #define LW_DOC_lw_enum_value__type \
   "the enumeration, as lw_field.values names it: \"lw_record_shape\""
 #define LW_DOC_lw_enum_value__name \
@@ -1958,7 +1959,8 @@
   "holds them in UTF-8, read as Windows-1252 where they are not valid in that code page; a text with " \
   "no such row is ASCII. Without, UTF-8"
 #define LW_DOC_LW_FIELD_TYPE_ROW \
-  "uint32_t row of the table in lw_field.refers, or LW_NONE"
+  "uint32_t row of the table in lw_field.refers, or LW_NONE where the field is marked " \
+  "LW_FIELD_FLAG_NULLABLE"
 #define LW_DOC_LW_FIELD_TYPE_ROWS \
   "uint32_t first row and uint32_t count in the table in lw_field.refers: the two members x_first and " \
   "x_count of a row are one field named x"
@@ -1972,9 +1974,8 @@
   "an unsigned integer of lw_field.size bytes that holds 0, false, or 1, true: a bool when it is one " \
   "byte, a uint16_t or uint32_t when it is two or four"
 #define LW_DOC_LW_FIELD_FLAG_NULLABLE \
-  "an integer field that holds all ones (LW_NONE, LW_NO_TABLE, LW_NO_FIELD) when it has no value. An " \
-  "LW_FIELD_TYPE_ROW field does not carry the flag: one holds LW_NONE where it names no row, as its " \
-  "doc says"
+  "an integer field that holds all ones (LW_NONE, LW_NO_TABLE, LW_NO_FIELD) when it has no value, a " \
+  "row field that can name no row among them"
 #define LW_DOC_LW_FIELD_FLAG_OPEN \
   "the enumeration in lw_field.values names some of the values the field holds"
 #define LW_DOC_LW_FIELD_FLAG_SORTED \
@@ -2034,7 +2035,7 @@
 #define LW_DOC_LW_TYPE_SHAPE_ENUM \
   "a: the property byte. texts: the items"
 #define LW_DOC_LW_TYPE_SHAPE_STRING \
-  "a: the maximum length, UINT32_MAX when unbounded"
+  "a: the maximum length, LW_NONE when unbounded"
 #define LW_DOC_LW_TYPE_SHAPE_ARRAY \
   "a: type index of the element. words: one size per dimension"
 #define LW_DOC_LW_TYPE_SHAPE_CLUSTER \
@@ -2099,16 +2100,16 @@
 #define LW_DOC_LW_TYPE_MAP_FLAG_WHOLE_VALUE \
   "the entry's whole value is stored"
 #define LW_DOC_LW_TYPE_MAP_FLAG_PANEL_OPERATION \
-  "a cluster entry of which one member is stored: member 2 (0-based) before LabVIEW 10.0, member 1 " \
-  "from 10.0"
+  "a cluster entry of which one member is stored: member 2, counted from 0, before LabVIEW 10.0, " \
+  "member 1 from 10.0"
 #define LW_DOC_LW_TYPE_MAP_FLAG_BIT3 \
   "no value is stored"
 #define LW_DOC_LW_TYPE_MAP_FLAG_CHART_HISTORY \
-  "a cluster entry of which members 1 to 3 are stored"
+  "a cluster entry of which members 1 to 3, counted from 0, are stored"
 #define LW_DOC_LW_TYPE_MAP_FLAG_MEMBER3_STORED \
-  "read as a cluster entry of which member 3 is stored; set in no entry of the corpus"
+  "read as a cluster entry of which member 3, counted from 0, is stored; set in no entry of the corpus"
 #define LW_DOC_LW_TYPE_MAP_FLAG_MEMBER2_STORED \
-  "read as a cluster entry of which member 2 is stored; set in no entry of the corpus"
+  "read as a cluster entry of which member 2, counted from 0, is stored; set in no entry of the corpus"
 #define LW_DOC_LW_TYPE_MAP_FLAG_FIRST_MEMBER_SKIPPED \
   "read as leaving out the first of the members a cluster entry stores; set in no entry of the corpus"
 #define LW_DOC_LW_TYPE_MAP_FLAG_BIT10 \
@@ -2120,12 +2121,12 @@
   "the entry's whole value is stored, unless it has LW_TYPE_MAP_FLAG_BIT3, LW_TYPE_MAP_FLAG_BIT10 or " \
   "LW_TYPE_MAP_FLAG_BIT11"
 #define LW_DOC_LW_HEAP_TYPES_FORM_COMPACT \
-  "a: how many types the heaps use. b: 1-based top-level position of the first"
+  "a: how many types the heaps use. b: top-level position of the first, counted from 1"
 #define LW_DOC_LW_HEAP_TYPES_FORM_WORD \
   "a: one word whose role is not known"
 #define LW_DOC_LW_HEAP_TYPES_FORM_INLINE \
   "pool: this section's own pool. words: one type index per heap type; an object's typeDescIndex " \
-  "(attribute 0x13a) is a 1-based position in words"
+  "(attribute 0x13a) is a position in words, counted from 1"
 #define LW_DOC_LW_HEAP_TYPES_FORM_OTHER \
   "rest: the whole body"
 #define LW_DOC_LW_LINK_PART_KIND_NAME \
@@ -2459,7 +2460,8 @@
 #define LW_DOC_LW_SAVE_TAIL_FORM_OTHER \
   "rest: what follows digest_96 takes none of these forms"
 #define LW_DOC_LW_TYPE_REF_FORM_INDEX \
-  "index: a big-endian u16, the 1-based position in the top-level list of the document's one VCTP pool"
+  "index: a big-endian u16, the position in the top-level list of the document's one VCTP pool, " \
+  "counted from 1"
 #define LW_DOC_LW_TYPE_REF_FORM_POOL \
   "pool: the section's own type pool, whose one top-level type is the type"
 #define LW_DOC_LW_TYPE_REF_FORM_PREFIXED \

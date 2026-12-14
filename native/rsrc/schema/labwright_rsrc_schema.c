@@ -194,7 +194,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 #define type_map_FIELDS(F, A, R, E, P, X)                                                              \
   P(lw_type_map, section, 0)                       \
   E(lw_type_map, form, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE)                           \
-  P(lw_type_map, pool, 0)              \
+  P(lw_type_map, pool, NULLABLE)              \
   F(lw_type_map, first_position, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
   R(lw_type_map, entries, 0)
 
@@ -207,7 +207,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   E(lw_heap_types, form, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE)                       \
   F(lw_heap_types, a, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE)                                     \
   F(lw_heap_types, b, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE)                                     \
-  P(lw_heap_types, pool, 0)    \
+  P(lw_heap_types, pool, NULLABLE)    \
   R(lw_heap_types, words, 0)                                              \
   F(lw_heap_types, rest, LW_FIELD_TYPE_UNDECODED, 0, LW_NO_TABLE)
 
@@ -251,7 +251,7 @@ static const lw_case primitive_terminal_id_cases[] = {
 #define object_FIELDS(F, A, R, E, P, X)                                                                \
   F(lw_object, oid, LW_FIELD_TYPE_U32, 1, LW_NO_TABLE)                                 \
   P(lw_object, record, 0)                   \
-  P(lw_object, parent, 0)         \
+  P(lw_object, parent, NULLABLE)         \
   F(lw_object, end, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE)                  \
   X(lw_object, class_code, LW_FIELD_TYPE_CODE, 0, LW_T_CLASS, NULL, 0, "heap", NO_CASES)                              \
   E(lw_object, heap, LW_FIELD_TYPE_U8, 0, LW_NO_TABLE)                                  \
@@ -266,7 +266,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   E(lw_object, carries_basis, LW_FIELD_TYPE_U8, 0, LW_NO_TABLE) \
   F(lw_object, depth, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
   F(lw_object, label, LW_FIELD_TYPE_TEXT, 0, LW_T_UTF8_TEXT) \
-  P(lw_object, type, 0)                           \
+  P(lw_object, type, NULLABLE)                           \
   A(lw_object, colors, 0, background, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE, LW_FIELD_FLAG_NULLABLE)     \
   A(lw_object, colors, 1, foreground, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE, LW_FIELD_FLAG_NULLABLE)     \
   A(lw_object, colors, 2, content, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE, LW_FIELD_FLAG_NULLABLE)        \
@@ -276,7 +276,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_reference, owner, 0)                   \
   P(lw_reference, record, 0)                  \
   F(lw_reference, target_oid, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE)                    \
-  P(lw_reference, target, 0)    \
+  P(lw_reference, target, NULLABLE)    \
   F(lw_reference, record_id, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE)
 
 #define extent_FIELDS(F, A, R, E, P, X)                                                                \
@@ -293,7 +293,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_node, variant, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
   E(lw_node, border, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
   P(lw_node, frame, 0) \
-  P(lw_node, inside, 0) \
+  P(lw_node, inside, NULLABLE) \
   R(lw_node, terminals, 0) \
   F(lw_node, text, LW_FIELD_TYPE_TEXT, 0, LW_T_UTF8_TEXT) \
   F(lw_node, path, LW_FIELD_TYPE_SPAN, 0, LW_NO_TABLE) \
@@ -305,16 +305,16 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_terminal, object, 0) \
   P(lw_terminal, node, SORTED) \
   F(lw_terminal, index, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
-  P(lw_terminal, wire, 0) \
-  P(lw_terminal, stands_for, 0) \
-  P(lw_terminal, type, 0) \
+  P(lw_terminal, wire, NULLABLE) \
+  P(lw_terminal, stands_for, NULLABLE) \
+  P(lw_terminal, type, NULLABLE) \
   E(lw_terminal, direction, LW_FIELD_TYPE_U8, 0, LW_NO_TABLE) \
   E(lw_terminal, role, LW_FIELD_TYPE_U8, 0, LW_NO_TABLE) \
   E(lw_terminal, flags, LW_FIELD_TYPE_U8, 0, LW_NO_TABLE) \
   F(lw_terminal, reserved, LW_FIELD_TYPE_U8, 0, LW_NO_TABLE) \
-  P(lw_terminal, pair, 0) \
+  P(lw_terminal, pair, NULLABLE) \
   P(lw_terminal, frame, 0) \
-  P(lw_terminal, border, 0) \
+  P(lw_terminal, border, NULLABLE) \
   E(lw_terminal, part_flags, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
   X(lw_terminal, glyph, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_FLAG_NULLABLE, NULL, NO_CASES) \
   F(lw_terminal, name, LW_FIELD_TYPE_TEXT, 0, LW_T_UTF8_TEXT) \
@@ -334,25 +334,25 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_wire, type_depth, LW_FIELD_TYPE_U8, 0, LW_NO_TABLE) \
   F(lw_wire, reserved_1, LW_FIELD_TYPE_U8, 0, LW_NO_TABLE) \
   F(lw_wire, reserved_2, LW_FIELD_TYPE_U16, 0, LW_NO_TABLE) \
-  P(lw_wire, type, 0) \
+  P(lw_wire, type, NULLABLE) \
   P(lw_wire, frame, 0) \
-  P(lw_wire, inside, 0) \
+  P(lw_wire, inside, NULLABLE) \
   F(lw_wire, net, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
-  P(lw_wire, net_type, 0) \
+  P(lw_wire, net_type, NULLABLE) \
   F(lw_wire, net_carries, LW_FIELD_TYPE_CODE, 0, LW_T_TYPE_CODE) \
   F(lw_wire, reserved_3, LW_FIELD_TYPE_U8, 0, LW_NO_TABLE) \
   F(lw_wire, reserved_4, LW_FIELD_TYPE_U16, 0, LW_NO_TABLE) \
   E(lw_wire, net_flags, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
-  P(lw_wire, source, 0) \
+  P(lw_wire, source, NULLABLE) \
   R(lw_wire, ends, 0) \
   R(lw_wire, segments, 0)
 
 #define wire_end_FIELDS(F, A, R, E, P, X) \
   P(lw_wire_end, wire, 0) \
-  P(lw_wire_end, terminal, 0) \
-  P(lw_wire_end, object, 0) \
+  P(lw_wire_end, terminal, NULLABLE) \
+  P(lw_wire_end, object, NULLABLE) \
   F(lw_wire_end, object_oid, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
-  P(lw_wire_end, type, 0) \
+  P(lw_wire_end, type, NULLABLE) \
   E(lw_wire_end, flags, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
   A(lw_wire_end, anchor, 0, left, LW_FIELD_TYPE_I32, 0, LW_NO_TABLE, 0) \
   A(lw_wire_end, anchor, 1, top, LW_FIELD_TYPE_I32, 0, LW_NO_TABLE, 0) \
@@ -362,7 +362,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   A(lw_wire_end, meets, 1, top, LW_FIELD_TYPE_I32, 0, LW_NO_TABLE, 0) \
   A(lw_wire_end, meets, 2, right, LW_FIELD_TYPE_I32, 0, LW_NO_TABLE, 0) \
   A(lw_wire_end, meets, 3, bottom, LW_FIELD_TYPE_I32, 0, LW_NO_TABLE, 0) \
-  P(lw_wire_end, segment, 0) \
+  P(lw_wire_end, segment, NULLABLE) \
   F(lw_wire_end, segment_point, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
   E(lw_wire_end, placement, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
   A(lw_wire_end, heading, 0, x, LW_FIELD_TYPE_I32, 0, LW_NO_TABLE, 0) \
@@ -380,13 +380,13 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_structure, object, SORTED) \
   E(lw_structure, kind, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
   R(lw_structure, frames, 0) \
-  P(lw_structure, shown, 0) \
-  P(lw_structure, default_frame, 0) \
+  P(lw_structure, shown, NULLABLE) \
+  P(lw_structure, default_frame, NULLABLE) \
   F(lw_structure, label, LW_FIELD_TYPE_TEXT, 0, LW_T_UTF8_TEXT)
 
 #define frame_FIELDS(F, A, R, E, P, X) \
   P(lw_frame, object, 0) \
-  P(lw_frame, structure, SORTED) \
+  P(lw_frame, structure, SORTED | NULLABLE) \
   F(lw_frame, index, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
   R(lw_frame, ranges, 0) \
   E(lw_frame, flags, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE)
@@ -402,8 +402,8 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_case_range, order, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE)
 
 #define constant_FIELDS(F, A, R, E, P, X) \
-  P(lw_constant, object, 0) \
-  P(lw_constant, type, 0) \
+  P(lw_constant, object, NULLABLE) \
+  P(lw_constant, type, NULLABLE) \
   E(lw_constant, kind, LW_FIELD_TYPE_U8, 0, LW_NO_TABLE) \
   F(lw_constant, reserved_1, LW_FIELD_TYPE_U8, 0, LW_NO_TABLE) \
   F(lw_constant, reserved_2, LW_FIELD_TYPE_U16, 0, LW_NO_TABLE) \
@@ -423,18 +423,18 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define control_FIELDS(F, A, R, E, P, X) \
   P(lw_control, object, SORTED) \
-  P(lw_control, display, 0) \
-  P(lw_control, type, 0) \
+  P(lw_control, display, NULLABLE) \
+  P(lw_control, type, NULLABLE) \
   X(lw_control, pane_index, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_FLAG_NULLABLE, NULL, NO_CASES) \
   F(lw_control, indicator, LW_FIELD_TYPE_BOOL, 0, LW_NO_TABLE) \
   E(lw_control, flags, LW_FIELD_TYPE_U8, 0, LW_NO_TABLE) \
   F(lw_control, reserved, LW_FIELD_TYPE_U16, 0, LW_NO_TABLE) \
   R(lw_control, items, 0) \
-  P(lw_control, terminal_node, 0) \
+  P(lw_control, terminal_node, NULLABLE) \
   F(lw_control, minimum, LW_FIELD_TYPE_F64, 0, LW_NO_TABLE) \
   F(lw_control, maximum, LW_FIELD_TYPE_F64, 0, LW_NO_TABLE) \
-  P(lw_control, label_row, 0) \
-  P(lw_control, default_value, 0)
+  P(lw_control, label_row, NULLABLE) \
+  P(lw_control, default_value, NULLABLE)
 
 #define draw_FIELDS(F, A, R, E, P, X) \
   P(lw_draw, object, 0) \
@@ -444,9 +444,9 @@ static const lw_case primitive_terminal_id_cases[] = {
   A(lw_draw, rect, 1, top, LW_FIELD_TYPE_I32, 0, LW_NO_TABLE, 0) \
   A(lw_draw, rect, 2, right, LW_FIELD_TYPE_I32, 0, LW_NO_TABLE, 0) \
   A(lw_draw, rect, 3, bottom, LW_FIELD_TYPE_I32, 0, LW_NO_TABLE, 0) \
-  P(lw_draw, wire, 0) \
+  P(lw_draw, wire, NULLABLE) \
   X(lw_draw, glyph, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_FLAG_NULLABLE, NULL, NO_CASES) \
-  P(lw_draw, target, 0) \
+  P(lw_draw, target, NULLABLE) \
   A(lw_draw, target_rect, 0, left, LW_FIELD_TYPE_I32, 0, LW_NO_TABLE, 0) \
   A(lw_draw, target_rect, 1, top, LW_FIELD_TYPE_I32, 0, LW_NO_TABLE, 0) \
   A(lw_draw, target_rect, 2, right, LW_FIELD_TYPE_I32, 0, LW_NO_TABLE, 0) \
@@ -464,26 +464,26 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define type_view_FIELDS(F, A, R, E, P, X) \
   P(lw_type_view, resolved, 0) \
-  P(lw_type_view, element, 0) \
+  P(lw_type_view, element, NULLABLE) \
   R(lw_type_view, members, 0) \
   E(lw_type_view, flags, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
-  P(lw_type_view, pool, 0)
+  P(lw_type_view, pool, NULLABLE)
 
 #define type_member_FIELDS(F, A, R, E, P, X) \
-  P(lw_type_member, type, 0) \
+  P(lw_type_member, type, NULLABLE) \
   E(lw_type_member, flags, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE)
 
 
 #define summary_FIELDS(F, A, R, E, P, X) \
   F(lw_summary, name, LW_FIELD_TYPE_TEXT, 0, LW_T_UTF8_TEXT) \
   F(lw_summary, title, LW_FIELD_TYPE_TEXT, 0, LW_T_UTF8_TEXT) \
-  P(lw_summary, version_row, 0) \
+  P(lw_summary, version_row, NULLABLE) \
   R(lw_summary, libraries, 0) \
-  P(lw_summary, diagram, 0) \
-  P(lw_summary, panel, 0) \
+  P(lw_summary, diagram, NULLABLE) \
+  P(lw_summary, panel, NULLABLE) \
   E(lw_summary, text_encoding, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
   E(lw_summary, text_encoding_basis, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
-  P(lw_summary, connector, 0)
+  P(lw_summary, connector, NULLABLE)
 
 #define utf8_text_FIELDS(F, A, R, E, P, X) \
   X(lw_utf8_text, source, LW_FIELD_TYPE_SPAN, 1, LW_NO_TABLE, NULL, LW_FIELD_FLAG_SORTED, NULL, NO_CASES) \
@@ -505,13 +505,13 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_label, object, SORTED) \
   P(lw_label, owner, 0) \
   E(lw_label, flags, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
-  P(lw_label, font, 0) \
+  P(lw_label, font, NULLABLE) \
   R(lw_label, runs, 0) \
   X(lw_label, part_role, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_FLAG_NULLABLE, NULL, NO_CASES)
 
 #define text_run_FIELDS(F, A, R, E, P, X) \
   F(lw_text_run, start, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
-  P(lw_text_run, font, 0) \
+  P(lw_text_run, font, NULLABLE) \
   X(lw_text_run, color, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_FLAG_NULLABLE, NULL, NO_CASES)
 
 #define named_code_FIELDS(F, A, R, E, P, X) \
@@ -692,7 +692,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_type_ref, section, 0) \
   E(lw_type_ref, form, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
   F(lw_type_ref, index, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
-  P(lw_type_ref, pool, 0) \
+  P(lw_type_ref, pool, NULLABLE) \
   F(lw_type_ref, rest, LW_FIELD_TYPE_UNDECODED, 0, LW_NO_TABLE)
 
 #define icon_FIELDS(F, A, R, E, P, X) \
@@ -708,7 +708,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_image, depth, LW_FIELD_TYPE_U16, 0, LW_NO_TABLE) \
   X(lw_image, unknown_16, LW_FIELD_TYPE_U16, 0, LW_NO_TABLE, NULL, LW_FIELD_FLAG_ROLE_UNKNOWN, NULL, NO_CASES) \
   F(lw_image, pixel_bytes, LW_FIELD_TYPE_I32, 0, LW_NO_TABLE) \
-  P(lw_image, picture, 0) \
+  P(lw_image, picture, NULLABLE) \
   F(lw_image, length_12, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
   F(lw_image, length_18, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
   X(lw_image, unknown_40, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_FLAG_ROLE_UNKNOWN, NULL, NO_CASES) \
@@ -847,16 +847,16 @@ static const lw_case primitive_terminal_id_cases[] = {
 
 #define print_FIELDS(F, A, R, E, P, X) \
   P(lw_print, section, 0) \
-  F(lw_print, zero_0, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
+  X(lw_print, zero_0, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_FLAG_ROLE_UNKNOWN, NULL, NO_CASES) \
   X(lw_print, unknown_4, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_FLAG_ROLE_UNKNOWN, NULL, NO_CASES) \
-  F(lw_print, zero_16, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
-  F(lw_print, zero_24, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
+  X(lw_print, zero_16, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_FLAG_ROLE_UNKNOWN, NULL, NO_CASES) \
+  X(lw_print, zero_24, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_FLAG_ROLE_UNKNOWN, NULL, NO_CASES) \
   F(lw_print, pixels_per_point, LW_FIELD_TYPE_F32, 0, LW_NO_TABLE) \
   F(lw_print, margin_top, LW_FIELD_TYPE_F32, 0, LW_NO_TABLE) \
   F(lw_print, margin_left, LW_FIELD_TYPE_F32, 0, LW_NO_TABLE) \
   F(lw_print, margin_bottom, LW_FIELD_TYPE_F32, 0, LW_NO_TABLE) \
   F(lw_print, margin_right, LW_FIELD_TYPE_F32, 0, LW_NO_TABLE) \
-  F(lw_print, unknown_116, LW_FIELD_TYPE_F32, 0, LW_NO_TABLE) \
+  X(lw_print, unknown_116, LW_FIELD_TYPE_F32, 0, LW_NO_TABLE, NULL, LW_FIELD_FLAG_ROLE_UNKNOWN, NULL, NO_CASES) \
   F(lw_print, printable_height_pixels, LW_FIELD_TYPE_U16, 0, LW_NO_TABLE) \
   F(lw_print, printable_width_pixels, LW_FIELD_TYPE_U16, 0, LW_NO_TABLE) \
   F(lw_print, printable_height_points, LW_FIELD_TYPE_U16, 0, LW_NO_TABLE) \
@@ -913,7 +913,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_text_record, section, 0) \
   X(lw_text_record, unknown_8, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_FLAG_ROLE_UNKNOWN, NULL, NO_CASES) \
   F(lw_text_record, background, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
-  F(lw_text_record, zero_36, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE) \
+  X(lw_text_record, zero_36, LW_FIELD_TYPE_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_FLAG_ROLE_UNKNOWN, NULL, NO_CASES) \
   F(lw_text_record, rect_top, LW_FIELD_TYPE_I16, 0, LW_NO_TABLE) \
   F(lw_text_record, rect_left, LW_FIELD_TYPE_I16, 0, LW_NO_TABLE) \
   F(lw_text_record, rect_bottom, LW_FIELD_TYPE_I16, 0, LW_NO_TABLE) \

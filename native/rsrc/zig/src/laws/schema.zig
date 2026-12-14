@@ -121,6 +121,25 @@ fn sortedFieldsSorted(ctx: *Ctx) void {
     }
 }
 
+fn rowsNamedUnlessNullable(ctx: *Ctx) void {
+    @setEvalBranchQuota(10_000);
+    inline for (comptime std.enums.values(Table)) |t| {
+        if (comptime law.layerOfComptime(t) != .catalog) {
+            const info = rows.lw_describe(t.id()).?;
+            const raw = std.mem.sliceAsBytes(ctx.rows(t));
+            for (info.fields[0..info.field_count]) |f| {
+                if (f.type != .row or @backingInt(f.refers) >= Table.count or f.flags.nullable or f.selector != null) continue;
+                for (0..raw.len / info.row_size) |i| {
+                    if (std.mem.readInt(u32, raw[i * info.row_size + f.offset ..][0..4], .native) == law.none) {
+                        ctx.fail(t, i, "{s} names no row, and the description does not mark it nullable", .{std.mem.span(f.name)});
+                        break;
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn sortValue(v: anytype) u64 {
     return switch (@typeInfo(@TypeOf(v))) {
         .@"enum" => @backingInt(v),
@@ -371,8 +390,8 @@ pub const laws = [_]law.Law{
         .{ .key = "code", .count = 439212 },
         .{ .key = "code_import", .count = 366068 },
         .{ .key = "code_fixup", .count = 3210690 },
-        .{ .key = "print", .count = 181368 },
-        .{ .key = "text_record", .count = 354928 },
+        .{ .key = "print", .count = 247320 },
+        .{ .key = "text_record", .count = 380280 },
         .{ .key = "directory", .count = 408 },
         .{ .key = "directory_entry", .count = 8060 },
     } },
@@ -384,6 +403,7 @@ pub const laws = [_]law.Law{
     .{ .name = "stored_selected_meanings_hold", .statement = "every stored field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{.section}, .reads = &all_tables, .check = storedMeaningsHold },
     .{ .name = "derived_selected_meanings_hold", .statement = "every derived field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{ .object, .node }, .reads = &all_tables, .check = derivedMeaningsHold },
     .{ .name = "coverage_per_section", .statement = "coverage has one row per section, in order, and no section has more undecoded bytes than bytes", .needs = &.{ .coverage, .section }, .check = coveragePerSection },
+    .{ .name = "rows_named_unless_nullable", .statement = "a row field the description does not mark LW_FIELD_FLAG_NULLABLE names a row in every row of its table", .needs = &.{}, .reads_layer = .derived, .reads = &all_tables, .check = rowsNamedUnlessNullable },
     .{ .name = "sorted_fields_sorted", .statement = "the rows of every table are in non-decreasing order of every field the description marks LW_FIELD_FLAG_SORTED", .needs = &.{}, .reads_layer = .derived, .check = sortedFieldsSorted },
     .{ .name = "undecoded_placed", .statement = "the undecoded bytes of the sections that hold no file are the bytes the field extents of undecoded fields and of the payloads of the byte records no attribute reads place, a defaultData payload (0x25a) being read only where a control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED was read from it", .needs = &.{ .coverage, .section, .record, .extent, .attribute, .constant, .object }, .check = undecodedPlaced },
     .{ .name = "undecoded_accounted", .statement = "the undecoded bytes of the sections that hold no file sum to the lengths of every undecoded field of every stored row and the payloads of the byte records no attribute reads, a defaultData payload (0x25a) being read only where a control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED was read from it", .needs = &.{ .coverage, .section, .heap, .record, .attribute, .constant, .object }, .reads_layer = .stored, .check = undecodedAccounted },
