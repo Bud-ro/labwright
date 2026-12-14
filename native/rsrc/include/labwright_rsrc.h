@@ -1927,8 +1927,6 @@ typedef struct lw_node {
                                diagram proper. Being inside one does not hide a node */
   lw_terminal_row terminals_first; /* in the order the node holds them */
   uint32_t terminals_count;
-  uint32_t candidates;      /* sub-VI: how many links of the kind chosen list the call's oids; above 1, `what`
-                               is LW_NONE */
   lw_span text;             /* foreign call: the symbol called */
   lw_span path;             /* foreign call: the library, as a path body */
   lw_path_base path_base;   /* how `path` is rooted */

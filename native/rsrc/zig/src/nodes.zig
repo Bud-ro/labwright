@@ -111,8 +111,6 @@ pub const Out = struct {
     }
 };
 
-pub const Match = struct { link: u32 = none, candidates: u32 = 0 };
-
 pub fn borderKind(code: u16) ?BorderKind {
     return switch (code) {
         in_place_array_node => .array_element,
@@ -174,7 +172,7 @@ pub const Uses = struct {
     }
 };
 
-fn usedBy(c: *const Ctx, uses: Uses, r: u32, code: u16) Match {
+fn usedBy(c: *const Ctx, uses: Uses, r: u32, code: u16) u32 {
     var d = r;
     while (d < c.objects[r].end) : (d += 1) {
         const hits = uses.linksOf(c.objects[d].oid);
@@ -188,15 +186,15 @@ fn usedBy(c: *const Ctx, uses: Uses, r: u32, code: u16) Match {
                 count += 1;
                 found = h.link;
             }
-            if (count != 0) return .{ .link = if (count == 1) found else none, .candidates = count };
+            if (count != 0) return if (count == 1) found else none;
         }
     }
-    return .{};
+    return none;
 }
 
-pub fn subViMatch(c: *const Ctx, uses: Uses, r: u32, code: u16) Match {
+pub fn subViMatch(c: *const Ctx, uses: Uses, r: u32, code: u16) u32 {
     const name = c.trimmedLabel(r);
-    if (isStaticReference(code) and std.ascii.eqlIgnoreCase(name, ownName(c))) return .{};
+    if (isStaticReference(code) and std.ascii.eqlIgnoreCase(name, ownName(c))) return none;
     return usedBy(c, uses, r, code);
 }
 
@@ -326,7 +324,7 @@ const Builder = struct {
     fn open(b: *Builder, r: u32, kind: Kind, what: u32, frame: u32) error{OutOfMemory}!u32 {
         const row: u32 = @intCast(b.o.nodes.items.len);
         b.o.node_of[r] = row;
-        try b.o.nodes.append(gpa, .{ .object = r, .kind = @backingInt(kind), .what = what, .variant = 0, .frame = frame, .inside = insideOf(b.c, b.s, b.o.node_of, r), .terminals_first = 0, .terminals_count = 0, .candidates = 0, .text = .empty, .path = .empty, .path_base = @backingInt(paths.Base.none), .path_parts_first = 0, .path_parts_count = 0, .diagram = rootOf(b.c, r) });
+        try b.o.nodes.append(gpa, .{ .object = r, .kind = @backingInt(kind), .what = what, .variant = 0, .frame = frame, .inside = insideOf(b.c, b.s, b.o.node_of, r), .terminals_first = 0, .terminals_count = 0, .text = .empty, .path = .empty, .path_base = @backingInt(paths.Base.none), .path_parts_first = 0, .path_parts_count = 0, .diagram = rootOf(b.c, r) });
         return row;
     }
 
@@ -692,16 +690,13 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out, k:
         var kind: Kind = .other;
         var what: u32 = none;
         var variant: u32 = 0;
-        var candidates: u32 = 0;
         if (code == class.primitive) {
             kind = .primitive;
             what = c.facts[r].prim_res orelse none;
             variant = primitiveVariant(what, obj.flags);
         } else if (isSubViCall(code)) {
             kind = .sub_vi;
-            const m = subViMatch(c, uses, r, code);
-            what = m.link;
-            candidates = m.candidates;
+            what = subViMatch(c, uses, r, code);
         } else if (code == class.xnode) {
             kind = .xnode;
             what = imageRow(c, c.facts[r].image_id);
@@ -715,7 +710,6 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out, k:
         }
         const n = try b.open(r, kind, what, frame);
         o.nodes.items[n].variant = variant;
-        o.nodes.items[n].candidates = candidates;
         if (kind == .foreign_call) {
             const f = c.facts[r];
             if (f.symbol != none) {

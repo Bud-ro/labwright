@@ -2693,8 +2693,6 @@ pub const Node = extern struct {
     inside: NodeRow,
     /// its terminals, in the order it holds them
     terminals: refs.Run(Table.terminal, Terminal),
-    /// sub-VI: how many links of the kind chosen list the call's oids; above 1, what is LW_NONE
-    candidates: u32,
     /// foreign call: the symbol called, platform code page
     text: refs.TextSpan,
     /// foreign call: the library, as a path body
@@ -4203,7 +4201,6 @@ pub const plain = struct {
         inside: u32 = std.math.maxInt(u32),
         terminals_first: u32 = 0,
         terminals_count: u32 = 0,
-        candidates: u32 = 0,
         text: Span = .empty,
         path: Span = .empty,
         path_base: u32 = 0,

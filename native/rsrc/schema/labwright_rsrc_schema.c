@@ -291,7 +291,6 @@ static const lw_case primitive_terminal_id_cases[] = {
   P(lw_node, frame, 0, "the frame that most closely encloses it; for a node with `inside`, it may be a frame of that node's inner diagram") \
   P(lw_node, inside, 0, "the node whose own inner diagram it is part of, or LW_NONE. Being inside one does not hide a node") \
   R(lw_node, terminals, "its terminals, in the order it holds them") \
-  F(lw_node, candidates, LW_U32, 0, LW_NO_TABLE, "sub-VI: how many links of the kind chosen list the call's oids; above 1, what is LW_NONE") \
   F(lw_node, text, LW_TEXT, 0, LW_T_UTF8_TEXT, "foreign call: the symbol called, platform code page") \
   F(lw_node, path, LW_SPAN, 0, LW_NO_TABLE, "foreign call: the library, as a path body") \
   E(lw_node, path_base, LW_U32, 0, LW_NO_TABLE, "lw_path_base of path") \
@@ -1007,7 +1006,7 @@ TABLE(fault, lw_fault, 12)
 TABLE(object, lw_object, 76)
 TABLE(reference, lw_reference, 20)
 TABLE(extent, lw_extent, 16)
-TABLE(node, lw_node, 68)
+TABLE(node, lw_node, 64)
 TABLE(terminal, lw_terminal, 80)
 TABLE(wire, lw_wire, 60)
 TABLE(wire_end, lw_wire_end, 76)

@@ -906,15 +906,7 @@ class _FunctionEmitter {
         oid: unit.oid,
       );
     }
-    final link = unit.link;
-    if (link == null && unit.linkCandidates > 1) {
-      lvRefuse(
-        LvRefusalKind.subViCall,
-        'the diagram links to more than one VI named "$name", so the node does not say which it calls',
-        oid: unit.oid,
-      );
-    }
-    final callee = library.resolve?.call(LvCallee(caller: callable.unit, fileName: name, link: link));
+    final callee = library.resolve?.call(LvCallee(caller: callable.unit, fileName: name, link: unit.link));
     if (callee == null) {
       lvRefuse(LvRefusalKind.subViCall, 'the called VI "$name" was not supplied to the lowering', oid: unit.oid);
     }

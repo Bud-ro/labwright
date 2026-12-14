@@ -200,7 +200,6 @@ class LvSubViUnit extends LvUnit {
     required this.classCode,
     required this.calleeName,
     required this.link,
-    required this.linkCandidates,
     required this.panePorts,
     required this.inputPorts,
     required this.outputPorts,
@@ -214,8 +213,6 @@ class LvSubViUnit extends LvUnit {
   final String? calleeName;
 
   final LvLink? link;
-
-  final int linkCandidates;
 
   final List<int> panePorts;
 
@@ -608,7 +605,6 @@ class _Builder {
     final name = _label(doc.nodes.object(node));
     if (resolve == null || name == null || !_isViFileName(name)) return null;
     final link = _linkOf(node);
-    if (link == null && doc.nodes.candidates(node) > 1) return null;
     return resolve!(LvCallee(caller: unit, fileName: name, link: link));
   });
 
@@ -901,7 +897,6 @@ class _Builder {
       classCode: doc.objects.classCode(object),
       calleeName: name != null && _isViFileName(name) ? name : null,
       link: _linkOf(node),
-      linkCandidates: doc.nodes.candidates(node),
       panePorts: ports,
       inputPorts: inputs,
       outputPorts: outputs,

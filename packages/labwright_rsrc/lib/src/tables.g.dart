@@ -1874,7 +1874,7 @@ enum LwTable {
   objects(LwLayer.derived, 76),
   references(LwLayer.derived, 20),
   extents(LwLayer.derived, 16),
-  nodes(LwLayer.derived, 68),
+  nodes(LwLayer.derived, 64),
   terminals(LwLayer.derived, 80),
   wires(LwLayer.derived, 60),
   wireEnds(LwLayer.derived, 76),
@@ -8888,52 +8888,49 @@ final class LwNodeRows extends LwRows {
   LwNodeRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 68;
+  static const int rowSize = 64;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.nodes;
 
   /// The object. Rows of [LwObjectRows].
-  int object(int i) => _u32[i * 17];
+  int object(int i) => _u32[i * 16];
   ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
 
   /// Values: [LwNodeKind].
-  LwNodeKind kind(int i) => LwNodeKind.values[_u32[i * 17 + 1]];
+  LwNodeKind kind(int i) => LwNodeKind.values[_u32[i * 16 + 1]];
 
   /// By kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL, LW_T_TERMINAL or LW_T_IMAGE; LW_NONE when none.
-  int what(int i) => _u32[i * 17 + 2];
+  int what(int i) => _u32[i * 16 + 2];
 
   /// By kind: for a primitive, the word that selects which of its forms is drawn, 0 when it has one form; for a border node, lw_border_kind.
-  int variant(int i) => _u32[i * 17 + 3];
+  int variant(int i) => _u32[i * 16 + 3];
 
   /// The frame that most closely encloses it; for a node with `inside`, it may be a frame of that node's inner diagram. Rows of [LwFrameRows].
-  int frame(int i) => _u32[i * 17 + 4];
+  int frame(int i) => _u32[i * 16 + 4];
 
   /// The node whose own inner diagram it is part of, or LW_NONE. Being inside one does not hide a node. Rows of [LwNodeRows].
-  int inside(int i) => _u32[i * 17 + 5];
+  int inside(int i) => _u32[i * 16 + 5];
 
   /// Its terminals, in the order it holds them. Rows of [LwTerminalRows].
-  int terminalsFirst(int i) => _u32[i * 17 + 6];
-  int terminalsCount(int i) => _u32[i * 17 + 7];
-
-  /// Sub-VI: how many links of the kind chosen list the call's oids; above 1, what is LW_NONE.
-  int candidates(int i) => _u32[i * 17 + 8];
+  int terminalsFirst(int i) => _u32[i * 16 + 6];
+  int terminalsCount(int i) => _u32[i * 16 + 7];
 
   /// Foreign call: the symbol called, platform code page.
-  LwSpan text(int i) => LwSpan(_u32[i * 17 + 9] << _wordBits | _u32[i * 17 + 10]);
+  LwSpan text(int i) => LwSpan(_u32[i * 16 + 8] << _wordBits | _u32[i * 16 + 9]);
 
   /// Foreign call: the library, as a path body.
-  LwSpan path(int i) => LwSpan(_u32[i * 17 + 11] << _wordBits | _u32[i * 17 + 12]);
+  LwSpan path(int i) => LwSpan(_u32[i * 16 + 10] << _wordBits | _u32[i * 16 + 11]);
 
   /// Of path. Values: [LwPathBase].
-  LwPathBase pathBase(int i) => LwPathBase.values[_u32[i * 17 + 13]];
+  LwPathBase pathBase(int i) => LwPathBase.values[_u32[i * 16 + 12]];
 
   /// The components of path, outermost first. Rows of [LwDerivedTextRows].
-  int pathPartsFirst(int i) => _u32[i * 17 + 14];
-  int pathPartsCount(int i) => _u32[i * 17 + 15];
+  int pathPartsFirst(int i) => _u32[i * 16 + 13];
+  int pathPartsCount(int i) => _u32[i * 16 + 14];
 
   /// The root of the heap it is in. Rows of [LwObjectRows].
-  int diagram(int i) => _u32[i * 17 + 16];
+  int diagram(int i) => _u32[i * 16 + 15];
 }
 
 /// Where wires attach.

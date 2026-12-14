@@ -348,7 +348,6 @@ const ({int vis, int sources}) kEmittedSources = (vis: 955, sources: 570);
     if (call.calleeName == null) return bump('call.unnamed');
     final name = call.calleeName!;
     final link = call.link;
-    if (link == null && call.linkCandidates > 1) return bump('call.ambiguousLink');
     if (lvVilibVis.containsKey(name.toLowerCase()) && (link?.path?.inViLib ?? caller.links.isEmpty)) {
       return bump('call.via.vilib');
     }
