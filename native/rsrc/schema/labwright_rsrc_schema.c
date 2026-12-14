@@ -432,7 +432,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   F(lw_control, minimum, LW_F64, 0, LW_NO_TABLE, "numeric range") \
   F(lw_control, maximum, LW_F64, 0, LW_NO_TABLE, "numeric range") \
   P(lw_control, label, 0, "its label: the label of `display` whose partRole is 16, else that of a child of `object`; LW_NONE when none") \
-  P(lw_control, default_value, 0, "its default value: a row of LW_T_CONSTANT whose object is `object`, read by `type`, from its defaultData attribute (0x25a) on `object`, a number or the flattened value; in a file saved before LabVIEW 10.0 without one, from the data slot of the type-map entry its tdOffset attribute (0x127) names, a 0-based place among the entries of the file's one type map. LW_NONE when the file stores none: its value is then the default value of its type")
+  P(lw_control, default_value, 0, "its default value: a row of LW_T_CONSTANT whose object is `object`, read by `type`, from its defaultData attribute (0x25a) on `object`, a number or the flattened value; in a file saved before LabVIEW 10.0 without one, from the data slot of the type-map entry its tdOffset attribute (0x127) names, a 0-based place among the entries of the file's one type map. An array within it has no element rows: its elements are in its raw. LW_NONE when the file stores none: its value is then the default value of its type")
 
 #define draw_FIELDS(F, N, R, E, P, X) \
   P(lw_draw, object, 0, "the object drawn") \
@@ -1414,7 +1414,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_constant_kind, LW_CONSTANT_BOOLEAN, "integer: 0 or 1")
     VALUE(lw_constant_kind, LW_CONSTANT_TEXT, "text")
     VALUE(lw_constant_kind, LW_CONSTANT_PATH, "text: a path body. parts_*: its components. path_base")
-    VALUE(lw_constant_kind, LW_CONSTANT_ARRAY, "integer: its element count. dims_*: its dimensions. elements_*: one row of LW_T_CONSTANT per element, except none for more than LW_CONSTANT_ELEMENT_ROWS_MAX elements of a fixed-size type (a number or a boolean); raw then holds them after the dimensions")
+    VALUE(lw_constant_kind, LW_CONSTANT_ARRAY, "integer: its element count. dims_*: its dimensions. elements_*: one row of LW_T_CONSTANT per element, except none for more than LW_CONSTANT_ELEMENT_ROWS_MAX elements of a fixed-size type (a number or a boolean), and none for an array within a control's default value (lw_control.default_value); raw then holds them after the dimensions, read by the element type")
     VALUE(lw_constant_kind, LW_CONSTANT_CLUSTER, "elements_*: one row of LW_T_CONSTANT per member, in member order")
     VALUE(lw_constant_kind, LW_CONSTANT_REFNUM, "integer: the refnum the file holds")
     VALUE(lw_constant_kind, LW_CONSTANT_TIMESTAMP, "integer: whole seconds since 1904-01-01 00:00 UTC. fraction: the part of a second")

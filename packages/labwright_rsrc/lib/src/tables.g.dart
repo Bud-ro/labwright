@@ -1241,7 +1241,7 @@ enum LwConstantKind {
   /// Text: a path body. parts_*: its components. path_base.
   path(5),
 
-  /// Integer: its element count. dims_*: its dimensions. elements_*: one row of LW_T_CONSTANT per element, except none for more than LW_CONSTANT_ELEMENT_ROWS_MAX elements of a fixed-size type (a number or a boolean); raw then holds them after the dimensions.
+  /// Integer: its element count. dims_*: its dimensions. elements_*: one row of LW_T_CONSTANT per element, except none for more than LW_CONSTANT_ELEMENT_ROWS_MAX elements of a fixed-size type (a number or a boolean), and none for an array within a control's default value (lw_control.default_value); raw then holds them after the dimensions, read by the element type.
   array(6),
 
   /// elements_*: one row of LW_T_CONSTANT per member, in member order.
@@ -9209,7 +9209,7 @@ final class LwControlRows extends LwRows {
   /// Its label: the label of `display` whose partRole is 16, else that of a child of `object`; LW_NONE when none. Rows of [LwLabelRows].
   int label(int i) => _u32[i * 14 + 12];
 
-  /// Its default value: a row of LW_T_CONSTANT whose object is `object`, read by `type`, from its defaultData attribute (0x25a) on `object`, a number or the flattened value; in a file saved before LabVIEW 10.0 without one, from the data slot of the type-map entry its tdOffset attribute (0x127) names, a 0-based place among the entries of the file's one type map. LW_NONE when the file stores none: its value is then the default value of its type. Rows of [LwConstantRows].
+  /// Its default value: a row of LW_T_CONSTANT whose object is `object`, read by `type`, from its defaultData attribute (0x25a) on `object`, a number or the flattened value; in a file saved before LabVIEW 10.0 without one, from the data slot of the type-map entry its tdOffset attribute (0x127) names, a 0-based place among the entries of the file's one type map. An array within it has no element rows: its elements are in its raw. LW_NONE when the file stores none: its value is then the default value of its type. Rows of [LwConstantRows].
   int defaultValue(int i) => _u32[i * 14 + 13];
 }
 

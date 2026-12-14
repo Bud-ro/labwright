@@ -121,6 +121,7 @@ fn sub(f: Flat, at: usize, len: usize) Span {
 const Builder = struct {
     c: *const Ctx,
     pools: type_view.Pools,
+    rowless: bool = false,
     elements: std.ArrayList(rows.Constant) = .empty,
     dims: std.ArrayList(rows.Word) = .empty,
     parts: std.ArrayList(rows.Text) = .empty,
@@ -234,6 +235,15 @@ const Builder = struct {
                         _ = take(bytes, at, count * size) orelse return false;
                         return true;
                     }
+                }
+                if (b.rowless) {
+                    for (0..@intCast(count)) |_| {
+                        const m = b.marks();
+                        var e = blank(none, element);
+                        if (!try b.value(&e, f, end, at, element, depth + 1)) return false;
+                        b.restore(m);
+                    }
+                    return true;
                 }
                 const first = try b.reserve(element, @intCast(count));
                 for (0..@intCast(count)) |k| if (!try b.part(f, end, at, element, first + k, depth)) return false;
@@ -428,6 +438,28 @@ fn slotted(b: *Builder, row: *rows.Constant, span: Span) error{OutOfMemory}!void
     if (row.type != none) _ = try b.typed(row, .{ .bytes = b.c.pool[span.at..][0..span.len], .span = span, .scalar = false }, row.type);
 }
 
+pub fn readDefaults(c: *const Ctx) error{OutOfMemory}![]u32 {
+    var b: Builder = .{ .c = c, .pools = .{ .pools = c.doc.get(.type_pool) }, .rowless = true };
+    defer b.elements.deinit(gpa);
+    defer b.dims.deinit(gpa);
+    defer b.parts.deinit(gpa);
+    var out: std.ArrayList(u32) = .empty;
+    errdefer out.deinit(gpa);
+    for (c.objects, 0..) |obj, ri| {
+        const r: u32 = @intCast(ri);
+        if (!isControl(c, r) or c.facts[r].default_data == none) continue;
+        const rec = c.records[c.facts[r].default_data];
+        if (rec.shape != @backingInt(Shape.bytes)) continue;
+        const m = b.marks();
+        var row = blank(r, obj.type);
+        try stored(&b, &row, c.facts[r].default_data);
+        b.restore(m);
+        if (row.kind != @backingInt(Kind.undecoded)) try out.append(gpa, rec.value);
+    }
+    std.mem.sort(u32, out.items, {}, std.sort.asc(u32));
+    return out.toOwnedSlice(gpa);
+}
+
 pub fn isControl(c: *const Ctx, r: u32) bool {
     return !c.isDiagram(r) and c.objects[r].class_code == graph.panel_class.dco;
 }
@@ -461,6 +493,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
         };
         try list.append(gpa, row);
     }
+    b.rowless = true;
     for (c.objects, 0..) |obj, ri| {
         const r: u32 = @intCast(ri);
         if (!isControl(c, r)) continue;

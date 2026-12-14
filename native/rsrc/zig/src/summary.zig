@@ -187,18 +187,6 @@ const read: [2][payload_id_limit]bool = blk: {
 
 const default_data = 0x25a;
 
-pub fn readDefaults(doc: *const Doc, constants: []const rows.Constant) error{OutOfMemory}![]u32 {
-    const objects = doc.get(.object);
-    var out: std.ArrayList(u32) = .empty;
-    errdefer out.deinit(gpa);
-    for (constants) |k| {
-        if (k.object >= objects.len or objects[k.object].heap == @backingInt(graph.HeapKind.diagram)) continue;
-        if (k.kind != 0 and k.raw.len != 0) try out.append(gpa, k.raw.at);
-    }
-    std.mem.sort(u32, out.items, {}, std.sort.asc(u32));
-    return out.toOwnedSlice(gpa);
-}
-
 fn unreadPayloads(doc: *const Doc, heap: u32, read_defaults: []const u32) u64 {
     const heaps = doc.get(.heap);
     if (heap >= heaps.len) return 0;

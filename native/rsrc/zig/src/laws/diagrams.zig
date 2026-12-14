@@ -442,12 +442,26 @@ fn constantBooleansBinary(ctx: *Ctx) void {
     }
 }
 
+fn markDefault(k: law.Rows(.constant), in_default: *std.DynamicBitSetUnmanaged, row: usize) void {
+    in_default.set(row);
+    for (k[row].elements.of(k), 0..) |_, j| markDefault(k, in_default, k[row].elements.nth(j).index().?);
+}
+
+fn controlDefaultRows(ctx: *Ctx) std.DynamicBitSetUnmanaged {
+    const k = ctx.rows(.constant);
+    var in_default = std.DynamicBitSetUnmanaged.initEmpty(ctx.worker.gpa, k.len) catch law.oom();
+    for (ctx.rows(.control)) |control| if (control.default_value.index()) |r| markDefault(k, &in_default, r);
+    return in_default;
+}
+
 fn constantElementsOwned(ctx: *Ctx) void {
     const k = ctx.rows(.constant);
     const words = ctx.rows(.derived_word);
     const views = ctx.rows(.type_view);
     const members = ctx.rows(.type_member);
     const objects = ctx.rows(.object);
+    var in_default = controlDefaultRows(ctx);
+    defer in_default.deinit(ctx.worker.gpa);
     for (k, 0..) |x, i| {
         const at: u32 = @intCast(i);
         switch (x.kind) {
@@ -455,7 +469,7 @@ fn constantElementsOwned(ctx: *Ctx) void {
                 var product: u64 = if (x.dims.count != 0) 1 else 0;
                 for (x.dims.of(words)) |w| product *= w.value;
                 if (x.integer < 0 or @as(u64, @intCast(x.integer)) != product) ctx.fail(.constant, at, "an element count of {d} for dimensions whose product is {d}", .{ x.integer, product });
-                const rowless = product > c.LW_CONSTANT_ELEMENT_ROWS_MAX and elementSize(ctx, x.type) != null;
+                const rowless = in_default.isSet(i) or (product > c.LW_CONSTANT_ELEMENT_ROWS_MAX and elementSize(ctx, x.type) != null);
                 if (x.elements.count != (if (rowless) 0 else product)) ctx.fail(.constant, at, "{d} elements for dimensions whose product is {d}", .{ x.elements.count, product });
                 const element: law.types.TypeRow = if (law.num(x.type) < views.len) law.viewOf(views, x.type).element else .none;
                 for (x.elements.of(k), 0..) |e, j| {
@@ -550,9 +564,12 @@ fn valueLen(ctx: *Ctx, k: anytype, x: anytype, depth: u32) ?u64 {
 }
 
 fn arrayElementsInRaw(ctx: *Ctx) void {
+    var in_default = controlDefaultRows(ctx);
+    defer in_default.deinit(ctx.worker.gpa);
     for (ctx.rows(.constant), 0..) |x, i| {
         if (x.kind != .array or x.elements.count != 0 or x.integer == 0) continue;
         const size = elementSize(ctx, x.type) orelse {
+            if (in_default.isSet(i)) continue;
             ctx.fail(.constant, i, "{d} elements of no fixed size and no rows", .{x.integer});
             continue;
         };
@@ -588,11 +605,14 @@ fn storedLen(ctx: *Ctx, records: law.Rows(.record), object: law.types.Object, ra
 
 fn constantRawIsValue(ctx: *Ctx) void {
     const k = ctx.rows(.constant);
+    var in_default = controlDefaultRows(ctx);
+    defer in_default.deinit(ctx.worker.gpa);
     const o = ctx.rows(.object);
     const records = ctx.heapRecords();
     for (k, 0..) |x, i| {
         if (x.raw.len == 0 or x.kind == .undecoded or x.object == .none) continue;
         const n = valueLen(ctx, k, x, 0) orelse {
+            if (in_default.isSet(i)) continue;
             ctx.fail(.constant, i, "its parts do not lie end to end in its {d} bytes", .{x.raw.len});
             continue;
         };
@@ -867,10 +887,10 @@ pub const laws = [_]law.Law{
     .{ .name = "wire_sources_are_sources", .statement = "a wire has at most one end whose terminal is a source, and its source is that end; an end with no terminal is a source only when it is the one end that is not a sink", .needs = &.{ .wire, .wire_end, .terminal }, .check = sourcesOfWires },
     .{ .name = "typed_path_constants", .statement = "a constant whose type resolves to a path is read by that type as a path whose text is the body of the flattened path it holds, and no other typed constant is a path", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = typedPathConstants },
     .{ .name = "constant_booleans_binary", .statement = "every boolean constant is 0 or 1", .needs = &.{.constant}, .check = constantBooleansBinary },
-    .{ .name = "constant_elements_owned", .statement = "only an array or a cluster constant has elements: an array as many as the product of its dimensions, its element count, but none when that exceeds LW_CONSTANT_ELEMENT_ROWS_MAX and its element type is a number or a boolean, each of its element type; a cluster no dimensions and one per member of its type's view, each of that member's type; they are read by their types, and an array's elements and the members of a cluster with no object stand for no object, while a member that stands for one is of that object's type", .needs = &.{ .constant, .derived_word }, .reads = &.{ .type, .type_view, .type_member, .object }, .check = constantElementsOwned },
-    .{ .name = "array_elements_in_raw", .statement = "an array constant given no rows for its elements holds them in its raw bytes after its dimensions, its element count times its element size", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = arrayElementsInRaw },
+    .{ .name = "constant_elements_owned", .statement = "only an array or a cluster constant has elements: an array as many as the product of its dimensions, its element count, but none when that exceeds LW_CONSTANT_ELEMENT_ROWS_MAX and its element type is a number or a boolean, and none within a control's default value, each of its element type; a cluster no dimensions and one per member of its type's view, each of that member's type; they are read by their types, and an array's elements and the members of a cluster with no object stand for no object, while a member that stands for one is of that object's type", .needs = &.{ .constant, .derived_word }, .reads = &.{ .type, .type_view, .type_member, .object, .control }, .check = constantElementsOwned },
+    .{ .name = "array_elements_in_raw", .statement = "an array constant given no rows for its elements holds them in its raw bytes after its dimensions, its element count times its element size where its element type is of a fixed size; only within a control's default value is such an array of an element type of no fixed size", .needs = &.{.constant}, .reads = &.{ .type, .type_view, .control }, .check = arrayElementsInRaw },
     .{ .name = "untyped_constants_undecoded", .statement = "a constant with no type is undecoded: no value is read without a type", .needs = &.{.constant}, .check = typedConstantsNotGuessed },
-    .{ .name = "constant_raw_is_value", .statement = "the raw bytes of a constant read by its type are its flattened value, its parts end to end, and the bytes the file holds for it, but one byte 0x00 the file holds after a value whose every byte is zero; the constants held with that byte more, by kind, equal the pinned table", .needs = &.{ .constant, .object, .record, .heap }, .reads = &.{ .type, .type_view, .type_map, .data_slot }, .check = constantRawIsValue, .key = .enumeration, .key_enum = "lw_constant_kind", .pins = &.{
+    .{ .name = "constant_raw_is_value", .statement = "the raw bytes of a constant read by its type are its flattened value, its parts end to end, and the bytes the file holds for it, but one byte 0x00 the file holds after a value whose every byte is zero; the constants held with that byte more, by kind, equal the pinned table; within a control's default value, a value holding an array of elements of no fixed size has no element rows to measure it by and is not checked", .needs = &.{ .constant, .object, .record, .heap }, .reads = &.{ .type, .type_view, .type_map, .data_slot, .control }, .check = constantRawIsValue, .key = .enumeration, .key_enum = "lw_constant_kind", .pins = &.{
         .{ .key = "constant_integer", .count = 3323 },
         .{ .key = "constant_float", .count = 378 },
         .{ .key = "constant_text", .count = 1998 },

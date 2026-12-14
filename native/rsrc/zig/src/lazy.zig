@@ -5,6 +5,7 @@ const catalog = @import("catalogue.zig");
 const heap_catalog = @import("heap_catalogue.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
+const constants_file = @import("constants.zig");
 const emit = @import("emit.zig");
 const derived = @import("derived.zig");
 const diagram = @import("diagram.zig");
@@ -205,13 +206,21 @@ fn innerCoverage(doc: *const Doc, section: u32) Error!u64 {
     return sum;
 }
 
+fn readDefaults(d: *Doc) Error![]u32 {
+    const any = for (d.get(.record)) |r| {
+        if (r.id == graph.attr.default_data and r.shape == @backingInt(rows.Shape.bytes)) break true;
+    } else false;
+    if (!any) return gpa.alloc(u32, 0);
+    try d.objects_once.run(d, computeObjects);
+    const ctx = try graph.create(d);
+    defer graph.destroy(ctx);
+    return constants_file.readDefaults(ctx);
+}
+
 fn computeCoverage(d: *Doc) Error!void {
     const lengths = try emit.bodyLengths(d);
     defer gpa.free(lengths);
-    try ensure(d, .constant);
-    const held_constants = held(d, .constant);
-    const constants: []const rows.Constant = if (held_constants.ptr) |p| @as([*]const rows.Constant, @ptrCast(@alignCast(p)))[0..held_constants.count] else &.{};
-    const read = try summary.readDefaults(d, constants);
+    const read = try readDefaults(d);
     defer gpa.free(read);
     d.tables[Table.coverage.id()] = try doc_file.Block.fromSlice(rows.Coverage, try summary.coverage(d, lengths, read, innerCoverage));
 }
