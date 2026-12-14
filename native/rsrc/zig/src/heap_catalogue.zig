@@ -478,6 +478,7 @@ pub const attr = struct {
     pub const struct_color = 0x119;
     pub const border_color = 0x2b;
     pub const short_text = 0x22;
+    pub const text_rec_field = 0x12d;
 };
 
 pub const op = struct {

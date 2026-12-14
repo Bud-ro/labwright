@@ -730,7 +730,8 @@ typedef struct lw_type_map_entry {
 typedef enum lw_heap_types_form : uint32_t {
   LW_HEAP_TYPES_COMPACT,  /* a: how many types the heaps use. b: 1-based top-level position of the first */
   LW_HEAP_TYPES_WORD,     /* a: one word whose role is not known */
-  LW_HEAP_TYPES_INLINE,   /* pool: this section's own pool. words: one type index per heap type */
+  LW_HEAP_TYPES_INLINE,   /* pool: this section's own pool. words: one type index per heap type; an object's
+                             typeDescIndex (attribute 0x13a) is a 1-based position in words */
   LW_HEAP_TYPES_OTHER     /* rest: the whole body */
 } lw_heap_types_form;
 
@@ -1810,8 +1811,10 @@ typedef struct lw_object {
   lw_carries_basis carries_basis; /* how `carries` is known */
   uint32_t depth;         /* how many objects enclose it */
   lw_span label;          /* text as the file holds it, in the code page of the machine that saved it: the text
-                             of its own text record (opcode 0x22), as a label object holds, else, for a node,
-                             its label child's; empty when none. A control's label
+                             of its own text record (opcode 0x22), as a label object holds, else, for a label
+                             that instead names a TRec section by its number attribute 0x12d (LabVIEW 8.5 and
+                             earlier), that section's one run, else, for a node, its label child's; empty when
+                             none, and when the TRec section holds no run or more than one. A control's label
                              is lw_control.label. A label the file packs in a number (attribute 0x22, up to
                              four characters, the first in the highest byte) is held as the span of those
                              characters, which the library writes to the pool past its stored bytes */

@@ -238,7 +238,7 @@ const Walk = struct {
     }
 };
 
-fn isLabel(code: u16, heap: u8) bool {
+pub fn isLabel(code: u16, heap: u8) bool {
     return code == graph.class.text_label or (heap == @backingInt(graph.HeapKind.diagram) and code == graph.class.case_selector_label);
 }
 

@@ -60,7 +60,45 @@ fn paneSlotsBound(ctx: *Ctx) void {
     }
 }
 
+fn pre86InlineTypes(ctx: *Ctx) bool {
+    for (ctx.rows(.heap_types)) |h| if (h.form == .@"inline") return true;
+    return false;
+}
+
+fn pre86PaneSlotTypesAlike(ctx: *Ctx) void {
+    if (!pre86InlineTypes(ctx)) return;
+    const controls = ctx.rows(.control);
+    const types = ctx.rows(.type);
+    for (ctx.rows(.pane_slot), 0..) |s, i| {
+        if (s.control == .none or s.type == .none) continue;
+        const ct = s.control.at(controls).type;
+        if (ct == .none) {
+            ctx.fail(.pane_slot, i, "its control {d} has no type", .{s.control});
+            continue;
+        }
+        const a = s.type.at(types);
+        const b = ct.at(types);
+        if (a.code != b.code or !std.mem.eql(u8, ctx.bytes(a.label), ctx.bytes(b.label))) ctx.fail(.pane_slot, i, "type {d} of code {d}, its control's {d} of code {d}", .{ s.type, a.code, ct, b.code });
+    }
+}
+
+fn pre86LabelsNameTypes(ctx: *Ctx) void {
+    if (!pre86InlineTypes(ctx)) return;
+    const types = ctx.rows(.type);
+    const objects = ctx.rows(.object);
+    const labels = ctx.rows(.label);
+    for (ctx.rows(.control), 0..) |k, i| {
+        if (k.label == .none or k.type == .none or !k.type.at(types).has_label.set) continue;
+        const text = ctx.bytes(k.label.at(labels).object.at(objects).label);
+        const name = ctx.bytes(k.type.at(types).label);
+        var x: [64]u8 = undefined;
+        var y: [64]u8 = undefined;
+        if (text.len != 0 and !std.mem.eql(u8, text, name)) ctx.fail(.control, i, "labelled \"{s}\", its type \"{s}\"", .{ law.quote(&x, text), law.quote(&y, name) });
+    }
+}
+
 fn paneSlotTypesAgree(ctx: *Ctx) void {
+    if (pre86InlineTypes(ctx)) return;
     const controls = ctx.rows(.control);
     for (ctx.rows(.pane_slot), 0..) |s, i| {
         if (s.control != .none and s.type != .none and s.control.at(controls).type != s.type) ctx.fail(.pane_slot, i, "type {d}, its control {d} type {d}", .{ s.type, s.control, s.control.at(controls).type });
@@ -142,6 +180,8 @@ pub const laws = [_]law.Law{
     .{ .name = "controls_displayed", .statement = "every control whose data object has a bounded control or container child has a display", .needs = &.{ .control, .object }, .check = controlsDisplayed },
     .{ .name = "hidden_labels_undrawn", .statement = "no draw row draws a label flagged hidden, and only text labels are", .needs = &.{ .draw, .object, .label }, .check = hiddenLabelsUndrawn },
     .{ .name = "pane_slots_bound", .statement = "every connector pane slot of a non-void type is wired to a control", .expect = .{ .documents = 94, .violations = 393, .reason = "connector pane slots of a non-void type that the library binds to no control" }, .needs = &.{ .pane_slot, .type }, .check = paneSlotsBound },
-    .{ .name = "pane_slot_types_agree", .statement = "a pane slot and its control have the same type", .expect = .{ .documents = 70, .violations = 333, .reason = "a pane slot and its control name different type rows of the same label; whether the rows describe one type is not yet decided" }, .needs = &.{ .pane_slot, .control }, .check = paneSlotTypesAgree },
+    .{ .name = "pane_slot_types_agree", .statement = "a pane slot and its control have the same type", .expect = .{ .documents = 25, .violations = 31, .reason = "a pane slot and its control name different type rows of the same label; whether the rows describe one type is not yet decided" }, .needs = &.{ .pane_slot, .control, .heap_types }, .check = paneSlotTypesAgree },
+    .{ .name = "pre86_pane_slot_types_alike", .statement = "in a document whose heap types are in the inline form of LabVIEW 8.0 and 8.5, a pane slot's type and its control's type have the same code and label", .needs = &.{ .pane_slot, .control, .type, .heap_types }, .check = pre86PaneSlotTypesAlike },
+    .{ .name = "pre86_labels_name_types", .statement = "in a document whose heap types are in the inline form of LabVIEW 8.0 and 8.5, a control whose label has text and whose type has a label has the same text in both", .needs = &.{ .control, .type, .label, .object, .heap_types }, .check = pre86LabelsNameTypes },
     .{ .name = "pane_slot_labels_agree", .statement = "a pane slot's type and its control's type have the same label", .needs = &.{ .pane_slot, .control, .type }, .check = paneSlotLabelsAgree },
 };

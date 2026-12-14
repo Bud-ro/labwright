@@ -262,7 +262,7 @@ static const lw_case primitive_terminal_id_cases[] = {
   X(lw_object, carries, "carries", LW_U8, 0, LW_NO_TABLE, NULL, 0, "carries_basis", CASES(carries_cases), "the kind of data it holds or shows: a key of LW_T_TYPE_CODE when carries_basis says how it is known, else 0") \
   E(lw_object, carries_basis, LW_U8, 0, LW_NO_TABLE, "lw_carries_basis: how `carries` is known") \
   F(lw_object, depth, LW_U32, 0, LW_NO_TABLE, "how many objects enclose it") \
-  F(lw_object, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "text as the file holds it, in the code page of the machine that saved it: the text of its own text record (opcode 0x22), as a label object holds, else, for a node, its label child's; empty when none") \
+  F(lw_object, label, LW_TEXT, 0, LW_T_UTF8_TEXT, "text as the file holds it, in the code page of the machine that saved it: the text of its own text record (opcode 0x22), as a label object holds, else, for a label that instead names a TRec section by its number attribute 0x12d (LabVIEW 8.5 and earlier), that section's one run, else, for a node, its label child's; empty when none, and when the TRec section holds no run or more than one") \
   P(lw_object, type, 0, "its type, or LW_NONE")                           \
   X(lw_object, colors[0], "background", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE")     \
   X(lw_object, colors[1], "foreground", LW_U32, 0, LW_NO_TABLE, NULL, LW_FIELD_NULLABLE, NULL, NO_CASES, "0x00RRGGBB or LW_NONE: the fgColor attribute (0x6f), not the colour of a label's text, which is lw_text_run.color")     \
@@ -1147,7 +1147,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_type_map_form, LW_TYPE_MAP_INLINE, "")
     VALUE(lw_heap_types_form, LW_HEAP_TYPES_COMPACT, "a: how many types the heaps use. b: 1-based top-level position of the first")
     VALUE(lw_heap_types_form, LW_HEAP_TYPES_WORD, "a: one word whose role is not known")
-    VALUE(lw_heap_types_form, LW_HEAP_TYPES_INLINE, "pool: this section's own pool. words: one type index per heap type")
+    VALUE(lw_heap_types_form, LW_HEAP_TYPES_INLINE, "pool: this section's own pool. words: one type index per heap type; an object's typeDescIndex (attribute 0x13a) is a 1-based position in words")
     VALUE(lw_heap_types_form, LW_HEAP_TYPES_OTHER, "rest: the whole body")
     VALUE(lw_link_part_kind, LW_LINK_NAME, "a qualified name. value: first row of LW_T_TEXT. extent: count")
     VALUE(lw_link_part_kind, LW_LINK_PATH, "value: the path's four-character form. bytes: its body")

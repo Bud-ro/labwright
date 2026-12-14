@@ -473,7 +473,7 @@ pub const HeapTypesForm = enum(u32) {
     compact = 0,
     /// a: one word whose role is not known
     word = 1,
-    /// pool: this section's own pool. words: one type index per heap type
+    /// pool: this section's own pool. words: one type index per heap type; an object's typeDescIndex (attribute 0x13a) is a 1-based position in words
     @"inline" = 2,
     /// rest: the whole body
     other = 3,
@@ -2610,7 +2610,7 @@ pub const Object = extern struct {
     carries_basis: CarriesBasis,
     /// how many objects enclose it
     depth: u32,
-    /// text as the file holds it, in the code page of the machine that saved it: the text of its own text record (opcode 0x22), as a label object holds, else, for a node, its label child's; empty when none
+    /// text as the file holds it, in the code page of the machine that saved it: the text of its own text record (opcode 0x22), as a label object holds, else, for a label that instead names a TRec section by its number attribute 0x12d (LabVIEW 8.5 and earlier), that section's one run, else, for a node, its label child's; empty when none, and when the TRec section holds no run or more than one
     label: refs.TextSpan,
     /// its type, or LW_NONE
     type: TypeRow,

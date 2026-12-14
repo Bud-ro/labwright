@@ -327,7 +327,7 @@ enum LwHeapTypesForm {
   /// A: one word whose role is not known.
   word(1),
 
-  /// Pool: this section's own pool. words: one type index per heap type.
+  /// Pool: this section's own pool. words: one type index per heap type; an object's typeDescIndex (attribute 0x13a) is a 1-based position in words.
   inline(2),
 
   /// Rest: the whole body.
@@ -8801,7 +8801,7 @@ final class LwObjectRows extends LwRows {
   /// How many objects enclose it.
   int depth(int i) => _u32[i * 19 + 11];
 
-  /// Text as the file holds it, in the code page of the machine that saved it: the text of its own text record (opcode 0x22), as a label object holds, else, for a node, its label child's; empty when none.
+  /// Text as the file holds it, in the code page of the machine that saved it: the text of its own text record (opcode 0x22), as a label object holds, else, for a label that instead names a TRec section by its number attribute 0x12d (LabVIEW 8.5 and earlier), that section's one run, else, for a node, its label child's; empty when none, and when the TRec section holds no run or more than one.
   LwSpan label(int i) => LwSpan(_u32[i * 19 + 12] << _wordBits | _u32[i * 19 + 13]);
 
   /// Its type, or LW_NONE. Rows of [LwTypeRows].

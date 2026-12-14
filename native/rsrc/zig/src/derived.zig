@@ -7,6 +7,8 @@ const types = @import("types.zig");
 const primitives = @import("primitives.zig");
 const graph = @import("graph.zig");
 const declared = @import("declared.zig");
+const maps = @import("maps.zig");
+const text_objects = @import("texts.zig");
 const Doc = doc_file.Doc;
 const Table = rows.Table;
 const Span = rows.Span;
@@ -61,6 +63,7 @@ const Work = struct {
     colors: [color_count]?u32 = @splat(null),
     flags: ?u32 = null,
     short_text: u32 = 0,
+    pre86_text_record: ?u32 = null,
     evidence: u8 = 0,
     primitive: ?u32 = null,
 };
@@ -319,6 +322,8 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                     w.pane_origin = .{ @as(i16, @bitCast(@as(u16, @truncate(value >> 16)))), @as(i16, @bitCast(@as(u16, @truncate(value)))) };
                 } else if (rec.id == cat.attr.type_desc_index) {
                     if (w.type_desc == null) w.type_desc = value;
+                } else if (rec.id == cat.attr.text_rec_field and text_objects.isLabel(b.objects.items[owner].class_code, @backingInt(b.kind))) {
+                    if (w.pre86_text_record == null) w.pre86_text_record = value;
                 } else if (rec.id == cat.attr.obj_flags) {
                     if (w.flags == null) w.flags = value;
                 } else if (rec.id == graph.attr.prim_res_id and rec.extent == graph.prim_res_bytes and b.objects.items[owner].class_code == graph.class.primitive) {
@@ -529,6 +534,12 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     b.packed_texts = packed_texts.texts;
     const o = b.objects.items;
     const w = b.work.items;
+    for (w) |*x| {
+        const id = x.pre86_text_record orelse continue;
+        if (x.label != .none) continue;
+        x.span = pre86TextRecordText(doc, id);
+        if (x.span.len != 0) x.label = .caption;
+    }
     for (o, w) |*obj, *x| {
         if (x.label == .caption) obj.label = x.span;
         if (obj.label.len == 0 and x.short_text != 0) obj.label = doc_file.packedSpan(b.packed_texts, x.short_text);
@@ -585,18 +596,20 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
 pub const Join = struct {
     resolvable: bool = false,
     base: i64 = 0,
+    top_first: u32 = 0,
+    top_count: u32 = 0,
     pool: rows.TypePool = undefined,
 
     fn resolve(j: Join, doc: *const Doc, idx: u32) u32 {
         const ti = j.base + idx;
-        if (ti < 0 or ti >= j.pool.top_count) return rows.none;
-        const pi = doc.get(.word)[j.pool.top_first + @as(u32, @intCast(ti))].value;
+        if (ti < 0 or ti >= j.top_count) return rows.none;
+        const pi = doc.get(.word)[j.top_first + @as(u32, @intCast(ti))].value;
         return if (pi < j.pool.types_count) j.pool.types_first + pi else rows.none;
     }
 };
 
 pub fn typeJoin(doc: *const Doc) Join {
-    var j: Join = .{};
+    const j: Join = .{};
     var dthp: ?rows.HeapTypes = null;
     var pool: ?rows.TypePool = null;
     for (doc.get(.section)) |s| {
@@ -610,10 +623,17 @@ pub fn typeJoin(doc: *const Doc) Join {
         }
     }
     const d = dthp orelse return j;
+    if (d.form == @backingInt(maps.pre86_inline_heap_types)) return if (d.pool == rows.none) j else .{ .resolvable = true, .base = -1, .top_first = d.words_first, .top_count = d.words_count, .pool = doc.get(.type_pool)[d.pool] };
     const p = pool orelse return j;
     if (d.form != 0 or p.types_count == 0 or p.top_count == 0) return j;
-    j.resolvable = true;
-    j.base = @as(i64, d.b) - first_heap_type;
-    j.pool = p;
-    return j;
+    return .{ .resolvable = true, .base = @as(i64, d.b) - first_heap_type, .top_first = p.top_first, .top_count = p.top_count, .pool = p };
+}
+
+fn pre86TextRecordText(doc: *const Doc, id: u32) Span {
+    const sections = doc.get(.section);
+    for (doc.get(.text_record)) |t| {
+        if (sections[t.section].id != @as(i32, @bitCast(id))) continue;
+        return if (t.runs_count == 1) doc.get(.text)[t.runs_first].text else .empty;
+    }
+    return .empty;
 }

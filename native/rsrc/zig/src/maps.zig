@@ -11,6 +11,7 @@ const Out = types.Out;
 
 pub const MapForm = enum(u32) { indexed, @"inline", _ };
 pub const HeapTypesForm = enum(u32) { compact, word, @"inline", other, _ };
+pub const pre86_inline_heap_types = HeapTypesForm.@"inline";
 
 pub const packed_word = struct {
     pub const short_len = 2;
@@ -146,7 +147,7 @@ pub fn decodeHeapTypes(b: *Builder, data: []const u8, base: u32, section: u32) t
         try d.bases();
         row.pool = @intCast(b.type_pool.items.len);
         try b.type_pool.append(gpa, .{ .section = section, .types_first = types_first, .types_count = n, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - n, .top_first = top.first, .top_count = 0, .grammar = @backingInt(types.pre86_inline) });
-        row.form = @backingInt(HeapTypesForm.@"inline");
+        row.form = @backingInt(pre86_inline_heap_types);
         row.words_first = top.first;
         row.words_count = top.count;
     } else {
