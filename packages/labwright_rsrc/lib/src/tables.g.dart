@@ -355,7 +355,7 @@ enum LwLinkPartKind {
   /// Value: first row of LW_T_WORD. extent: count.
   words(4),
 
-  /// Skipped: bytes the grammar steps over.
+  /// Skipped: bytes the grammar steps over; of slot LW_LINK_SLOT_API_CACHE_DATA, the bytes after a big-endian u32 that counts them.
   skip(5);
 
   const LwLinkPartKind(this.value);
@@ -1875,7 +1875,7 @@ enum LwLinkSlot {
   /// A boolean of one or two bytes; role not established.
   boolean(16),
 
-  /// A string with a four-byte length; role by kind.
+  /// A text with a four-byte length; role by kind.
   string(17),
 
   /// The number of entries of the list that follows.
@@ -1921,7 +1921,10 @@ enum LwLinkSlot {
   memberName(31),
 
   /// The GUID of a VIVI link, as 36 characters.
-  guid(32);
+  guid(32),
+
+  /// The counted bytes of an API cache, held as LW_LINK_SKIP; role not established.
+  apiCacheData(33);
 
   const LwLinkSlot(this.value);
   final int value;

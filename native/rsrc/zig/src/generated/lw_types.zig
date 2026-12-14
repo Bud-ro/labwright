@@ -487,7 +487,7 @@ pub const LinkPartKind = enum(u16) {
     number = 3,
     /// value: first row of LW_T_WORD. extent: count
     words = 4,
-    /// skipped: bytes the grammar steps over
+    /// skipped: bytes the grammar steps over; of slot LW_LINK_SLOT_API_CACHE_DATA, the bytes after a big-endian u32 that counts them
     skip = 5,
 };
 
@@ -1476,7 +1476,7 @@ pub const LinkSlot = enum(u16) {
     path = 15,
     /// a boolean of one or two bytes; role not established
     boolean = 16,
-    /// a string with a four-byte length; role by kind
+    /// a text with a four-byte length; role by kind
     string = 17,
     /// the number of entries of the list that follows
     count = 18,
@@ -1508,6 +1508,8 @@ pub const LinkSlot = enum(u16) {
     member_name = 31,
     /// the GUID of a VIVI link, as 36 characters
     guid = 32,
+    /// the counted bytes of an API cache, held as LW_LINK_SKIP; role not established
+    api_cache_data = 33,
 };
 
 pub const TypeMapFlags = packed struct(u32) {

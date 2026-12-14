@@ -117,8 +117,9 @@ pub const Votes = struct {
     telling: [code_pages.len]u32 = @splat(0),
 
     pub fn add(v: *Votes, text: []const u8) void {
-        if (!hasHigh(text) or isBinary(text)) return;
+        if (!hasHigh(text)) return;
         v.any_high = true;
+        if (isBinary(text)) return;
         if (std.unicode.utf8ValidateSlice(text)) {
             v.utf_8 += 1;
             return;
@@ -205,7 +206,7 @@ pub fn ofFont(name: []const u8) ?Encoding {
 const saving_version_id = 4;
 const vers = rows.fourcc("vers");
 
-pub fn ofDocument(doc: *const Doc, objects: []const rows.Object) Verdict {
+pub fn ofDocument(doc: *const Doc, high_texts: []const Span) Verdict {
     const sections = doc.get(.section);
     for (doc.get(.version)) |v| {
         if (v.section >= sections.len) continue;
@@ -220,17 +221,7 @@ pub fn ofDocument(doc: *const Doc, objects: []const rows.Object) Verdict {
         if (ofFont(doc.bytesOf(f.name))) |e| return .{ .encoding = e, .basis = .font };
     }
     var v: Votes = .{};
-    for (sections) |s| v.add(doc.bytesOf(s.name));
-    for (doc.get(.text)) |t| v.add(doc.bytesOf(t.text));
-    for (doc.get(.type)) |t| v.add(doc.bytesOf(t.label));
-    for (doc.get(.text_block)) |t| v.add(doc.bytesOf(t.text));
-    for (doc.get(.link_list)) |l| v.add(doc.bytesOf(l.qualified_name));
-    for (doc.get(.font)) |f| v.add(doc.bytesOf(f.name));
-    for (doc.get(.version)) |t| {
-        v.add(doc.bytesOf(t.version_text));
-        v.add(doc.bytesOf(t.info_text));
-    }
-    for (objects) |o| v.add(doc.bytesOf(o.label));
+    for (high_texts) |t| v.add(doc.bytesOf(t));
     return v.verdict() orelse .{ .encoding = .windows_1252, .basis = .ascii };
 }
 
@@ -246,8 +237,9 @@ test "texts of ASCII alone give no verdict" {
     try testing.expectEqual(@as(?Verdict, null), detect(&.{ "Numeric", "error in (no error)" }));
 }
 
-test "a text holding a control byte is not read as text" {
-    try testing.expectEqual(@as(?Verdict, null), detect(&.{"\xbf\xec\x0f\xcd"}));
+test "a text holding a control byte votes for no code page" {
+    try expectDetected(.windows_1252, &.{"\xbf\xec\x0f\xcd"});
+    try expectDetected(.shift_jis, &.{ "\x83\x81\x83\x43\x0f", "\x95\xb6\x8e\x9a\x97\xf1" });
 }
 
 test "valid UTF-8 is UTF-8" {

@@ -2,7 +2,6 @@ const std = @import("std");
 const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
-const encoding = @import("encoding.zig");
 const heap_catalog = @import("heap_catalogue.zig");
 const parse = @import("parse.zig");
 const rules = @import("rules.zig");
@@ -97,9 +96,6 @@ fn mainRoot(doc: *const Doc, objects: []const rows.Object, kind: graph.HeapKind)
 
 pub fn build(doc: *const Doc, objects: []const rows.Object, texts: *std.ArrayList(rows.Text)) error{OutOfMemory}!rows.Summary {
     var out: rows.Summary = .{ .name = .empty, .title = .empty, .version = none, .libraries_first = 0, .libraries_count = 0, .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = 0, .text_encoding_basis = 0, .connector = connector(doc) };
-    const verdict = encoding.ofDocument(doc, objects);
-    out.text_encoding = @backingInt(verdict.encoding);
-    out.text_encoding_basis = @backingInt(verdict.basis);
     const sections = doc.get(.section);
     const library = doc.get(.file)[0].kind == tags.library;
     for (sections) |s| {

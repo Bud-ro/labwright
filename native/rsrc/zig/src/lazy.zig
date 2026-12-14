@@ -73,14 +73,13 @@ fn stored(comptime build: anytype) fn (*Doc) Error!void {
 
 const computeLinks = stored(diagram.links);
 const computeTypeViews = stored(type_view.build);
-const computeSummary = stored(diagram.summaryOf);
 const ctx_released = std.math.maxInt(u32);
 
 fn buildCtx(d: *Doc) Error!void {
     d.ctx = try graph.create(d);
 }
 
-const CtxUser = enum { texts, structures, constants, graph, other };
+const CtxUser = enum { texts, structures, constants, graph, summary, other };
 
 const Shared = struct {
     ctx: *graph.Ctx,
@@ -130,16 +129,22 @@ fn computeGroups(d: *Doc, reach: diagram.Reach, user: CtxUser) Error!diagram.Res
     var result = try diagram.compute(s.ctx, reach);
     errdefer result.release();
     offer(d, &d.links_once, &result.links);
-    offer(d, &d.summary_once, &result.summary);
+    if (user != .summary) offer(d, &d.summary_once, &result.summary);
     offer(d, &d.texts_once, &result.texts);
     offer(d, &d.structures_once, &result.structures);
     if (user != .constants) offer(d, &d.constants_once, &result.constants);
     try d.links_once.run(d, computeLinks);
-    try d.summary_once.run(d, computeSummary);
+    if (user != .summary and user != .constants) try d.summary_once.run(d, computeSummary);
     try d.texts_once.run(d, computeTexts);
     try d.structures_once.run(d, computeStructures);
-    if (user != .constants) try d.constants_once.run(d, computeConstants);
+    if (user != .constants and user != .summary) try d.constants_once.run(d, computeConstants);
     return result;
+}
+
+fn computeSummary(d: *Doc) Error!void {
+    var result = try computeGroups(d, .texts, .summary);
+    defer result.release();
+    store(d, &result.summary);
 }
 
 fn computeConstants(d: *Doc) Error!void {

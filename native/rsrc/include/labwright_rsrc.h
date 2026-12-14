@@ -817,7 +817,8 @@ typedef enum lw_link_part_kind : uint16_t {
   LW_LINK_TEXT,           /* bytes: text */
   LW_LINK_NUMBER,         /* value: a number. extent: bytes it took */
   LW_LINK_WORDS,          /* value: first row of LW_T_WORD. extent: count */
-  LW_LINK_SKIP            /* skipped: bytes the grammar steps over */
+  LW_LINK_SKIP            /* skipped: bytes the grammar steps over; of slot LW_LINK_SLOT_API_CACHE_DATA, the bytes after a
+                             big-endian u32 that counts them */
 } lw_link_part_kind;
 
 /* Which piece of its kind's grammar a link part is. */
@@ -839,7 +840,7 @@ typedef enum lw_link_slot : uint16_t {
   LW_LINK_SLOT_NAME, /* a qualified name of a list of names and paths */
   LW_LINK_SLOT_PATH, /* the path that follows a LW_LINK_SLOT_NAME */
   LW_LINK_SLOT_BOOLEAN, /* a boolean of one or two bytes; role not established */
-  LW_LINK_SLOT_STRING, /* a string with a four-byte length; role by kind */
+  LW_LINK_SLOT_STRING, /* a text with a four-byte length; role by kind */
   LW_LINK_SLOT_COUNT, /* the number of entries of the list that follows */
   LW_LINK_SLOT_API_CACHE_HEAD, /* the head of an API cache; role not established */
   LW_LINK_SLOT_API_CACHE, /* numbers of an API cache; role not established */
@@ -854,7 +855,8 @@ typedef enum lw_link_slot : uint16_t {
   LW_LINK_SLOT_MEMBER_LENGTH, /* the length byte of a member's name record */
   LW_LINK_SLOT_MEMBER_TAG, /* the tag byte of a member's name record; role not established */
   LW_LINK_SLOT_MEMBER_NAME, /* the member's name */
-  LW_LINK_SLOT_GUID /* the GUID of a VIVI link, as 36 characters */
+  LW_LINK_SLOT_GUID, /* the GUID of a VIVI link, as 36 characters */
+  LW_LINK_SLOT_API_CACHE_DATA /* the counted bytes of an API cache, held as LW_LINK_SKIP; role not established */
 } lw_link_slot;
 
 typedef struct lw_link_part {

@@ -20,7 +20,7 @@ pub fn firstName(parts: []const rows.LinkPart, link: rows.Link) ?Name {
     return null;
 }
 
-pub const Framing = enum { name, owners, path, pascal_padded, pascal, counted, fixed, number, words, skip };
+pub const Framing = enum { name, owners, path, pascal_padded, pascal, counted, fixed, number, words, skip, counted_skip };
 
 pub const Slot = enum(u16) {
     basic_name,
@@ -56,6 +56,7 @@ pub const Slot = enum(u16) {
     member_tag,
     member_name,
     guid,
+    api_cache_data,
     _,
 
     pub fn pad(s: Slot) usize {
@@ -78,6 +79,7 @@ pub const Slot = enum(u16) {
             .two_word, .vi_reference_flag, .flag, .boolean, .count, .top_index, .member_length, .member_tag, .path_empty_tail, .basic_tail, .vi_reference, .typed_tail, .fixed_skip, .api_cache_head, .api_cache, .file_tail => .number,
             .offsets, .legacy_offsets, .heap_api_offsets => .words,
             .type_descriptor => .skip,
+            .api_cache_data => .counted_skip,
             _ => null,
         };
     }
@@ -89,7 +91,7 @@ pub const Slot = enum(u16) {
             .pascal_padded, .pascal, .counted, .fixed => .text,
             .number => .number,
             .words => .words,
-            .skip => .skip,
+            .skip, .counted_skip => .skip,
         };
     }
 };
@@ -196,7 +198,7 @@ const Cursor = struct {
         try c.need(n);
         if (n == 0) return;
         const parts = c.b.link_part.items;
-        if (!c.padded and slot.pad() == 0 and parts.len > c.first_part and parts[parts.len - 1].kind == @backingInt(PartKind.skip)) {
+        if (!c.padded and slot.pad() == 0 and parts.len > c.first_part and parts[parts.len - 1].slot == @backingInt(slot)) {
             const last = &parts[parts.len - 1];
             if (last.skipped.at + last.skipped.len == c.base + c.at) {
                 last.skipped.len += @intCast(n);
@@ -325,6 +327,15 @@ const Cursor = struct {
         c.at += 4 + @as(usize, n);
     }
 
+    fn countedBytes(c: *Cursor, slot: Slot) Error!void {
+        const n = try c.u32At();
+        if (n > limit.string) return error.Stop;
+        try c.need(4 + @as(usize, n));
+        try c.part(slot, 0, 0, .empty);
+        c.b.link_part.items[c.b.link_part.items.len - 1].skipped = c.span(c.at + 4, n);
+        c.at += 4 + @as(usize, n);
+    }
+
     fn twoWord(c: *Cursor, slot: Slot) Error!void {
         try c.need(2);
         const wide = be16(c.body, c.at) & two_word_wide != 0;
@@ -412,7 +423,7 @@ const Cursor = struct {
         try c.numbers(.api_cache, 1);
         if (c.from(8, 1, 0)) try c.numbers(.api_cache, 1);
         if (c.from(9, 0, 0)) try c.numbers(.api_cache, 1);
-        try c.string();
+        try c.countedBytes(.api_cache_data);
         if (c.version.major >= 16) {
             for (0..try c.count()) |_| {
                 try c.qualifiedName(.name);
@@ -752,8 +763,9 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
                 const over = (out.list.items.len - start) % pad;
                 if (over != 0) try out.appendNTimes(gpa, 0, pad - over);
             }
-            if (framing == .skip and p.bytes.len != 0) return error.Invalid;
-            if (framing != .skip and p.skipped.len != 0) return error.Invalid;
+            const skips = framing == .skip or framing == .counted_skip;
+            if (skips and p.bytes.len != 0) return error.Invalid;
+            if (!skips and p.skipped.len != 0) return error.Invalid;
             const bytes = tv.bytesOf(p.bytes);
             const part_at = out.at();
             switch (framing) {
@@ -809,6 +821,11 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
                     if (@as(u64, p.value) + p.extent > tv.words.len) return error.Invalid;
                     try types.put32(out, p.extent);
                     for (tv.words[p.value..][0..p.extent], 0..) |w, wi| try types.word32(out, w, p.value + wi);
+                },
+                .counted_skip => {
+                    try types.put32(out, p.skipped.len);
+                    try out.appendSlice(gpa, tv.bytesOf(p.skipped));
+                    try out.markField(.link_part, link.parts_first + @as(u32, @intCast(pi)), "skipped", out.at() - p.skipped.len);
                 },
                 .skip => {
                     try out.appendSlice(gpa, tv.bytesOf(p.skipped));

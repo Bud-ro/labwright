@@ -13,6 +13,8 @@ const carrier = @import("carrier.zig");
 const paths = @import("paths.zig");
 const texts_file = @import("texts.zig");
 const summary = @import("summary.zig");
+const utf8 = @import("utf8.zig");
+const encoding = @import("encoding.zig");
 const Doc = doc_file.Doc;
 const Block = doc_file.Block;
 const Table = rows.Table;
@@ -87,14 +89,6 @@ fn summaryBlocks(doc: *const Doc, texts: *std.ArrayList(rows.Text)) error{OutOfM
     var out: Summary = .{};
     out.blocks[0] = try block(rows.Summary, &.{try summary.build(doc, doc.get(.object), texts)});
     return out;
-}
-
-pub fn summaryOf(doc: *const Doc) error{OutOfMemory}!Summary {
-    var texts: std.ArrayList(rows.Text) = .empty;
-    defer texts.deinit(gpa);
-    const link_paths = try paths.build(doc, &texts);
-    gpa.free(link_paths);
-    return summaryBlocks(doc, &texts);
 }
 
 fn textBlocks(ctx: *const graph.Ctx) error{OutOfMemory}!Texts {
@@ -186,7 +180,24 @@ pub fn compute(ctx: *const graph.Ctx, reach: Reach) error{OutOfMemory}!Result {
     out.graph.blocks[0] = try block(rows.Node, n.nodes.items);
     out.graph.blocks[1] = try block(rows.Terminal, n.terminals.items);
     out.graph.blocks[7] = try block(rows.Text, texts.items);
+    try settleEncoding(doc, &out);
     return out;
+}
+
+fn settleEncoding(doc: *const Doc, out: *Result) error{OutOfMemory}!void {
+    var tables = doc.tables;
+    inline for (.{ &out.links, &out.texts, &out.structures, &out.constants, &out.graph }) |group| {
+        for (@TypeOf(group.*).tables, group.blocks) |t, b| if (b) |x| {
+            tables[t.id()] = x;
+        };
+    }
+    var spans: std.ArrayList(rows.Span) = .empty;
+    defer spans.deinit(gpa);
+    try utf8.textSpans(doc, &tables, &spans);
+    const verdict = encoding.ofDocument(doc, spans.items);
+    const row: *rows.Summary = @ptrCast(@alignCast(out.summary.blocks[0].?.bytes.ptr));
+    row.text_encoding = @backingInt(verdict.encoding);
+    row.text_encoding_basis = @backingInt(verdict.basis);
 }
 
 fn wireUp(ctx: *const graph.Ctx, x: *const attach.Index, s: *const structures.Out, k: *const constants.Out, p: *controls.Out, n: *nodes.Out, out: *Result) error{OutOfMemory}!void {
