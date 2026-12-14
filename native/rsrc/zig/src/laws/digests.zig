@@ -62,7 +62,7 @@ pub const pins = [_]Pin{
     .{ .table = "structure", .rows = 29015, .hash = 0x6fd6fb31409fee9a },
     .{ .table = "frame", .rows = 69413, .hash = 0x9f817d671dee3016 },
     .{ .table = "case_range", .rows = 41797, .hash = 0x0636dee2e8904f75 },
-    .{ .table = "constant", .rows = 1087531, .hash = 0x4e029073be698490 },
+    .{ .table = "constant", .rows = 1087531, .hash = 0xa6b0dfecea41c013 },
     .{ .table = "control", .rows = 51506, .hash = 0xb7bdcd7846cb00d5 },
     .{ .table = "draw", .rows = 1143871, .hash = 0x123472b7dfcccb5b },
     .{ .table = "derived_word", .rows = 11687, .hash = 0x602eb6e5b0828620 },

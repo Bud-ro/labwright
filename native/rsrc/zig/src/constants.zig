@@ -116,6 +116,10 @@ fn setNumber(row: *rows.Constant, n: Number) void {
     }
 }
 
+fn unpad(row: *rows.Constant, f: Flat) void {
+    if (!f.scalar) row.raw.len -= zero_pad;
+}
+
 fn sub(f: Flat, at: usize, len: usize) Span {
     if (!f.scalar) return .{ .at = f.span.at + @as(u32, @intCast(at)), .len = @intCast(len) };
     return .empty;
@@ -150,6 +154,7 @@ const Builder = struct {
             if (flat.len > size) {
                 if (flat.len != size + zero_pad or !std.mem.allEqual(u8, flat, 0)) return false;
                 setNumber(row, numberAt(flat, t.code, size));
+                unpad(row, f);
                 return true;
             }
             if (flat.len < size and floating(t.code)) return false;
@@ -159,7 +164,9 @@ const Builder = struct {
         }
         if (try b.whole(row, f, type_row, flat.len)) return true;
         if (flat.len < zero_pad or !std.mem.allEqual(u8, flat, 0)) return false;
-        return b.whole(row, f, type_row, flat.len - zero_pad);
+        if (!try b.whole(row, f, type_row, flat.len - zero_pad)) return false;
+        unpad(row, f);
+        return true;
     }
 
     fn whole(b: *Builder, row: *rows.Constant, f: Flat, type_row: u32, len: usize) error{OutOfMemory}!bool {

@@ -1124,7 +1124,7 @@ test "an array of more fixed-size elements than LW_CONSTANT_ELEMENT_ROWS_MAX has
     try testing.expectEqual(2, ks[ks[1].elements_first + 1].integer);
 }
 
-test "a constant whose bytes are all zero holds one byte more than its value" {
+test "a constant whose bytes are all zero is held with one byte more than its value, which raw leaves out" {
     const padded: [21]u8 = @splat(0);
     var odd: [21]u8 = @splat(0);
     odd[odd.len - 1] = 1;
@@ -1133,7 +1133,9 @@ test "a constant whose bytes are all zero holds one byte more than its value" {
     const ks = rowsOf(rows.Constant, d, .constant);
     try testing.expectEqual(@backingInt(constants.Kind.cluster), ks[0].kind);
     try testing.expectEqual(0, ks[ks[0].elements_first + 1].integer);
+    try testing.expectEqual(padded.len - 1, ks[0].raw.len);
     try testing.expectEqual(@backingInt(constants.Kind.undecoded), ks[1].kind);
+    try testing.expectEqual(odd.len, ks[1].raw.len);
 }
 
 const label_mode = 0x021;

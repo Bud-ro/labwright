@@ -2982,7 +2982,7 @@ pub const Constant = extern struct {
     number: f64,
     /// a text or path body
     text: refs.TextSpan,
-    /// the flattened value as the file holds it. A constant with no constValue attribute (0x26c), as files of LabVIEW 8.0 to 9.0 hold them, holds the value of the default data its tdOffset attribute (0x127) names, a 0-based place among the entries of the file's one type map; empty when that entry has no data slot, and the kind is then LW_CONSTANT_TYPE_DEFAULT where the entry has UNSTORED11 (0x800)
+    /// the flattened value as the file holds it; empty when the file holds it as a number. The file holds one byte 0x00 more after a value whose every byte is zero, for a reason not known; raw leaves that byte out of a value read by its type. A constant with no constValue attribute (0x26c), as files of LabVIEW 8.0 to 9.0 hold them, holds the value of the default data its tdOffset attribute (0x127) names, a 0-based place among the entries of the file's one type map; empty when that entry has no data slot, and the kind is then LW_CONSTANT_TYPE_DEFAULT where the entry has UNSTORED11 (0x800)
     raw: refs.BytesSpan,
     /// the label shown beside it; empty when none
     label: refs.TextSpan,

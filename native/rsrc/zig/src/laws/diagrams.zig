@@ -567,21 +567,48 @@ fn typedConstantsNotGuessed(ctx: *Ctx) void {
     }
 }
 
+const const_value = 0x26c;
+
+fn storedLen(ctx: *Ctx, records: law.Rows(.record), object: law.types.Object, raw_at: u32) ?u32 {
+    const id: u32 = if (object.heap == .diagram) const_value else default_data;
+    var offset: ?u32 = null;
+    var it = law.ownRecords(records, object);
+    while (it.next()) |x| {
+        const r = records[x];
+        if (r.id == id and r.shape == .bytes) return if (r.value == raw_at) r.extent else null;
+        if (offset == null and r.id == td_offset and r.shape == .number) offset = r.value;
+    }
+    const maps = ctx.rows(.type_map);
+    const n = offset orelse return null;
+    if (maps.len != 1 or n >= maps[0].entries.count) return null;
+    const entry = maps[0].entries.first.index().? + n;
+    for (ctx.rows(.data_slot)) |slot| if (slot.entry.is(entry)) return if (slot.value.at == raw_at) slot.value.len else null;
+    return null;
+}
+
 fn constantRawIsValue(ctx: *Ctx) void {
     const k = ctx.rows(.constant);
+    const o = ctx.rows(.object);
+    const records = ctx.heapRecords();
     for (k, 0..) |x, i| {
         if (!x.by_type.set or x.raw.len == 0 or x.kind == .undecoded or x.object == .none) continue;
         const n = valueLen(ctx, k, x, 0) orelse {
             ctx.fail(.constant, i, "its parts do not lie end to end in its {d} bytes", .{x.raw.len});
             continue;
         };
-        if (n == x.raw.len) continue;
-        const raw = ctx.bytes(x.raw);
-        if (n + zero_pad == raw.len and std.mem.allEqual(u8, raw, 0)) {
+        if (n != x.raw.len) ctx.fail(.constant, i, "{d} bytes hold a value of {d}", .{ x.raw.len, n });
+        const object = x.object.at(o);
+        if (object.heap == .diagram and object.class_code != law.named.constant_class) continue;
+        const stored = storedLen(ctx, records, object, x.raw.at) orelse {
+            ctx.fail(.constant, i, "its raw bytes lie in no record or data slot of its object", .{});
+            continue;
+        };
+        if (stored == x.raw.len) continue;
+        if (stored == x.raw.len + zero_pad and std.mem.allEqual(u8, ctx.bytes(x.raw), 0) and ctx.bytes(.{ .at = x.raw.at + x.raw.len, .len = zero_pad })[0] == 0) {
             ctx.count(x.kind, 1);
             continue;
         }
-        ctx.fail(.constant, i, "{d} bytes hold a value of {d}", .{ raw.len, n });
+        ctx.fail(.constant, i, "{d} bytes stored for a value of {d}", .{ stored, x.raw.len });
     }
 }
 
@@ -843,7 +870,7 @@ pub const laws = [_]law.Law{
     .{ .name = "constant_elements_owned", .statement = "only an array or a cluster constant has elements: an array as many as the product of its dimensions, its element count, but none when that exceeds LW_CONSTANT_ELEMENT_ROWS_MAX and its element type is a number or a boolean, each of its element type; a cluster no dimensions and one per member of its type's view, each of that member's type; they are read by their types, and an array's elements and the members of a cluster with no object stand for no object, while a member that stands for one is of that object's type", .needs = &.{ .constant, .derived_word }, .reads = &.{ .type, .type_view, .type_member, .object }, .check = constantElementsOwned },
     .{ .name = "array_elements_in_raw", .statement = "an array constant given no rows for its elements holds them in its raw bytes after its dimensions, its element count times its element size", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = arrayElementsInRaw },
     .{ .name = "typed_constants_not_guessed", .statement = "a constant with a type that is not read by it is undecoded", .needs = &.{.constant}, .check = typedConstantsNotGuessed },
-    .{ .name = "constant_raw_is_value", .statement = "the raw bytes of a constant read by its type are its flattened value, its parts end to end, or, when every byte is zero, that value and one byte more; the constants held with that byte more, by kind, equal the pinned table", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = constantRawIsValue, .key = .enumeration, .key_enum = "lw_constant_kind", .pins = &.{
+    .{ .name = "constant_raw_is_value", .statement = "the raw bytes of a constant read by its type are its flattened value, its parts end to end, and the bytes the file holds for it, but one byte 0x00 the file holds after a value whose every byte is zero; the constants held with that byte more, by kind, equal the pinned table", .needs = &.{ .constant, .object, .record, .heap }, .reads = &.{ .type, .type_view, .type_map, .data_slot }, .check = constantRawIsValue, .key = .enumeration, .key_enum = "lw_constant_kind", .pins = &.{
         .{ .key = "constant_integer", .count = 3323 },
         .{ .key = "constant_float", .count = 378 },
         .{ .key = "constant_text", .count = 1998 },
