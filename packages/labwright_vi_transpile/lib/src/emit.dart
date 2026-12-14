@@ -321,12 +321,13 @@ class _FunctionEmitter {
   String run() {
     final doc = callable.unit.doc;
     for (var node = 0; node < doc.nodes.length; node++) {
-      if (doc.nodes.kind(node) == LwNodeKind.foreignCall) {
-        lvRefuse(
-          LvRefusalKind.foreignCall,
-          lvForeignCallDetail(doc, node),
-          oid: doc.objects.oid(doc.nodes.object(node)),
-        );
+      final oid = doc.objects.oid(doc.nodes.object(node));
+      switch (doc.nodes.kind(node)) {
+        case LwNodeKind.foreignCall:
+          lvRefuse(LvRefusalKind.foreignCall, lvForeignCallDetail(doc, node), oid: oid);
+        case LwNodeKind.variable:
+          lvRefuse(LvRefusalKind.variable, 'the diagram reads or writes a local or global variable', oid: oid);
+        default:
       }
     }
     for (final parameter in callable.parameters) {

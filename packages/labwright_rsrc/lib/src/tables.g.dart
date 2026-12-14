@@ -1001,7 +1001,7 @@ enum LwNodeKind {
   /// A built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when it has one form.
   primitive(1),
 
-  /// A call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of the first of its descendants that a link of a kind it calls lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. A static VI reference labelled with the file's own name, bare or qualified by its owning libraries, names no link.
+  /// A call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of the first of its descendants that a link of a kind it calls lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. A strictly typed static VI reference labelled with the file's own name, bare or qualified by its owning libraries, names no link.
   subVi(2),
 
   /// What: row of LW_T_STRUCTURE.
@@ -1020,7 +1020,10 @@ enum LwNodeKind {
   border(7),
 
   /// An XNode, drawn as an image the file holds for it. what: row of LW_T_IMAGE of that image, or LW_NONE.
-  xnode(8);
+  xnode(8),
+
+  /// A local or global variable (class 0x32): one terminal that reads or writes the value of a control. what: row of LW_T_LINK, of kind IUVI, of the global VI whose control it is, chosen as for LW_NODE_SUB_VI; LW_NONE for one with no link, which is labelled with a VI's name, mostly the file's own. Which control it names is not yet decoded.
+  variable(9);
 
   const LwNodeKind(this.value);
   final int value;
@@ -2837,8 +2840,8 @@ enum LwDiagramClass {
   /// Sub-VI call.
   subViCall(49),
 
-  /// Static VI Reference.
-  staticViReference(50),
+  /// Local or Global Variable.
+  variable(50),
 
   /// Sub-VI call terminal.
   subViTerminal(51),
@@ -2898,8 +2901,8 @@ enum LwDiagramClass {
   typeDefinition(100),
   convertUnit(102),
 
-  /// Static VI Reference terminal.
-  staticViReferenceTerminal(103),
+  /// Local or Global Variable terminal.
+  variableTerminal(103),
   connectorTerminal(104),
 
   /// Call Library Function Node.
@@ -3206,7 +3209,7 @@ enum LwDiagramClass {
     primitive,
     primitiveTerminal,
     subViCall,
-    staticViReference,
+    variable,
     subViTerminal,
     bundle,
     bundleTerminal,
@@ -3259,7 +3262,7 @@ enum LwDiagramClass {
     typeDefinition,
     null,
     convertUnit,
-    staticViReferenceTerminal,
+    variableTerminal,
     connectorTerminal,
     null,
     callLibrary,

@@ -114,7 +114,7 @@ static const lw_case node_what_cases[] = {
     {LW_NODE_PRIMITIVE, EVERY_BIT, LW_CODE, 0, LW_T_PRIMITIVE},   {LW_NODE_SUB_VI, EVERY_BIT, LW_ROW, 0, LW_T_LINK},
     {LW_NODE_STRUCTURE, EVERY_BIT, LW_ROW, 0, LW_T_STRUCTURE},    {LW_NODE_CONSTANT, EVERY_BIT, LW_ROW, 0, LW_T_CONSTANT},
     {LW_NODE_PANEL_TERMINAL, EVERY_BIT, LW_ROW, 0, LW_T_CONTROL}, {LW_NODE_BORDER, EVERY_BIT, LW_ROW, 0, LW_T_TERMINAL},
-    {LW_NODE_XNODE, EVERY_BIT, LW_ROW, 0, LW_T_IMAGE}};
+    {LW_NODE_XNODE, EVERY_BIT, LW_ROW, 0, LW_T_IMAGE},            {LW_NODE_VARIABLE, EVERY_BIT, LW_ROW, 0, LW_T_LINK}};
 static const lw_case wire_type_code_cases[] = {{LW_WIRE_TYPE, LW_WIRE_TYPE, LW_CODE, 0, LW_T_TYPE_CODE}};
 static const lw_case wire_dimensions_cases[] = {{LW_WIRE_DIMENSIONS, LW_WIRE_DIMENSIONS, LW_U8, 0, LW_NO_TABLE}};
 static const lw_case primitive_terminal_id_cases[] = {
@@ -1344,13 +1344,14 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_carries_basis, LW_CARRIES_CATALOGUE, "nothing in the file says; from what the library knows of the built-in function that produces it")
     VALUE(lw_node_kind, LW_NODE_OTHER, "what it is, is said by its object's class, the row of LW_T_CLASS")
     VALUE(lw_node_kind, LW_NODE_PRIMITIVE, "a built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when it has one form")
-    VALUE(lw_node_kind, LW_NODE_SUB_VI, "a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of the first of its descendants that a link of a kind it calls lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. A static VI reference labelled with the file's own name, bare or qualified by its owning libraries, names no link")
+    VALUE(lw_node_kind, LW_NODE_SUB_VI, "a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of the first of its descendants that a link of a kind it calls lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. A strictly typed static VI reference labelled with the file's own name, bare or qualified by its owning libraries, names no link")
     VALUE(lw_node_kind, LW_NODE_STRUCTURE, "what: row of LW_T_STRUCTURE")
     VALUE(lw_node_kind, LW_NODE_CONSTANT, "what: row of LW_T_CONSTANT")
     VALUE(lw_node_kind, LW_NODE_FOREIGN_CALL, "a call into a shared library: see `text` and `path`")
     VALUE(lw_node_kind, LW_NODE_PANEL_TERMINAL, "stands for a control of the panel. what: row of LW_T_CONTROL, or LW_NONE. Its object holds no label text: its caption is that control's label")
     VALUE(lw_node_kind, LW_NODE_BORDER, "sits on the border of an in-place element structure and stands for one of its terminals. what: that row of LW_T_TERMINAL, or LW_NONE when it stands for none; only an array element or cluster member border node is given one. variant: lw_border_kind")
     VALUE(lw_node_kind, LW_NODE_XNODE, "an XNode, drawn as an image the file holds for it. what: row of LW_T_IMAGE of that image, or LW_NONE")
+    VALUE(lw_node_kind, LW_NODE_VARIABLE, "a local or global variable (class 0x32): one terminal that reads or writes the value of a control. what: row of LW_T_LINK, of kind IUVI, of the global VI whose control it is, chosen as for LW_NODE_SUB_VI; LW_NONE for one with no link, which is labelled with a VI's name, mostly the file's own. Which control it names is not yet decoded")
     VALUE(lw_direction, LW_DIRECTION_UNKNOWN, "")
     VALUE(lw_direction, LW_SOURCE, "")
     VALUE(lw_direction, LW_SINK, "")

@@ -1893,9 +1893,9 @@ typedef enum lw_node_kind : uint32_t {
                              LW_LINK_SLOT_LEGACY_OFFSETS or LW_LINK_SLOT_HEAP_API_OFFSETS) list the oid of the
                              call, else of the first of its descendants that a link of a kind it calls lists:
                              of those, the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed
-                             static VI reference and DyOM for a class method call, else of kind IUVI. A static VI
-                             reference labelled with the file's own name, bare or qualified by its owning libraries,
-                             names no link */
+                             static VI reference and DyOM for a class method call, else of kind IUVI. A strictly
+                             typed static VI reference labelled with the file's own name, bare or qualified by its
+                             owning libraries, names no link */
   LW_NODE_STRUCTURE,      /* what: row of LW_T_STRUCTURE */
   LW_NODE_CONSTANT,       /* what: row of LW_T_CONSTANT */
   LW_NODE_FOREIGN_CALL,   /* a call into a shared library: see `text` and `path` */
@@ -1905,8 +1905,13 @@ typedef enum lw_node_kind : uint32_t {
                              terminals. what: that row of LW_T_TERMINAL, or LW_NONE when it stands for none;
                              only an array element or cluster member border node is given one. variant:
                              lw_border_kind */
-  LW_NODE_XNODE           /* an XNode, drawn as an image the file holds for it. what: row of LW_T_IMAGE of
+  LW_NODE_XNODE,          /* an XNode, drawn as an image the file holds for it. what: row of LW_T_IMAGE of
                              that image, or LW_NONE */
+  LW_NODE_VARIABLE        /* a local or global variable (class 0x32): one terminal that reads or writes the
+                             value of a control. what: row of LW_T_LINK, of kind IUVI, of the global VI whose
+                             control it is, chosen as for LW_NODE_SUB_VI; LW_NONE for one with no link, which is
+                             labelled with a VI's name, mostly the file's own. Which control it names is not yet
+                             decoded */
 } lw_node_kind;
 
 typedef enum lw_path_base : uint32_t {

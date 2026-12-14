@@ -277,7 +277,7 @@ fn nodeKindsLink(ctx: *Ctx) void {
     }
 }
 
-const class_static_vi_reference = 0x32;
+const class_variable = 0x32;
 const class_property_node = 0x8c;
 const class_polymorphic_vi_call = 0xc5;
 const class_strict_static_vi_reference = 0x103;
@@ -302,11 +302,11 @@ fn subViCallsLinkTheirKind(ctx: *Ctx) void {
         const obj = d.object.at(o);
         if (obj.heap != .diagram) continue;
         if (obj.class_code == class_property_node and d.kind != .other) ctx.fail(.node, i, "a property node of kind {d}", .{d.kind});
-        if (d.kind != .sub_vi or d.what >= links.len) continue;
+        if ((d.kind != .sub_vi and d.kind != .variable) or d.what >= links.len) continue;
         const link = links[d.what];
         const label = std.mem.trim(u8, ctx.bytes(obj.label), &std.ascii.whitespace);
         if (!calleeKind(obj.class_code, link.kind)) ctx.fail(.node, i, "class {x} calls a link of kind {x}", .{ obj.class_code, link.kind });
-        if ((obj.class_code == class_static_vi_reference or obj.class_code == class_strict_static_vi_reference) and std.ascii.eqlIgnoreCase(label, own)) ctx.fail(.node, i, "a static reference to its own file names link {d}", .{d.what});
+        if ((obj.class_code == class_variable or obj.class_code == class_strict_static_vi_reference) and std.ascii.eqlIgnoreCase(label, own)) ctx.fail(.node, i, "a variable or static reference labelled with its own file names link {d}", .{d.what});
     }
 }
 
@@ -381,7 +381,7 @@ fn subViLinksByUse(ctx: *Ctx) void {
     }
     std.mem.sort(Use, uses.items, {}, lessUse);
     for (ctx.rows(.node), 0..) |n, i| {
-        if (n.kind != .sub_vi) continue;
+        if (n.kind != .sub_vi and n.kind != .variable) continue;
         if (n.what == law.none) {
             continue;
         }

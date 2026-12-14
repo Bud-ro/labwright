@@ -29,7 +29,7 @@ fn imageRow(c: *const Ctx, id: ?u32) u32 {
     return none;
 }
 
-pub const Kind = enum(u32) { other, primitive, sub_vi, structure, constant, foreign_call, panel_terminal, border, xnode };
+pub const Kind = enum(u32) { other, primitive, sub_vi, structure, constant, foreign_call, panel_terminal, border, xnode, variable };
 pub const BorderKind = enum(u32) { other, array_element, cluster_member };
 pub const Direction = enum(u8) { unknown, source, sink };
 pub const Role = enum(u8) { plain, tunnel, shift_left, shift_right, iteration, count, loop_condition, tunnel_condition, selector, sequence_tunnel, frame_tunnel, in_place_array, in_place_index, in_place_element };
@@ -70,10 +70,6 @@ fn callees(code: u16) []const u32 {
     };
 }
 
-fn isStaticReference(code: u16) bool {
-    return code == class.static_vi_reference or code == class.strict_static_vi_reference;
-}
-
 pub fn roleOf(code: u16) ?Role {
     return switch (code) {
         class.loop_tunnel, class.case_tunnel, class.disable_tunnel, class.in_place_tunnel => .tunnel,
@@ -92,7 +88,7 @@ pub fn roleOf(code: u16) ?Role {
 
 pub fn isSubViCall(code: u16) bool {
     return switch (code) {
-        class.sub_vi_call, class.static_vi_reference, class.polymorphic_vi_call, class.class_method_call, class.strict_static_vi_reference, class.class_method_call_alt => true,
+        class.sub_vi_call, class.polymorphic_vi_call, class.class_method_call, class.strict_static_vi_reference, class.class_method_call_alt => true,
         else => false,
     };
 }
@@ -194,7 +190,7 @@ fn usedBy(c: *const Ctx, uses: Uses, r: u32, code: u16) u32 {
 
 pub fn subViMatch(c: *const Ctx, uses: Uses, r: u32, code: u16) u32 {
     const name = c.trimmedLabel(r);
-    if (isStaticReference(code) and std.ascii.eqlIgnoreCase(name, ownName(c))) return none;
+    if (code == class.strict_static_vi_reference and std.ascii.eqlIgnoreCase(name, ownName(c))) return none;
     return usedBy(c, uses, r, code);
 }
 
@@ -697,6 +693,9 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out, k:
         } else if (isSubViCall(code)) {
             kind = .sub_vi;
             what = subViMatch(c, uses, r, code);
+        } else if (code == class.variable) {
+            kind = .variable;
+            what = usedBy(c, uses, r, code);
         } else if (code == class.xnode) {
             kind = .xnode;
             what = imageRow(c, c.facts[r].image_id);

@@ -894,7 +894,7 @@ pub const NodeKind = enum(u32) {
     other = 0,
     /// a built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when it has one form
     primitive = 1,
-    /// a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of the first of its descendants that a link of a kind it calls lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. A static VI reference labelled with the file's own name, bare or qualified by its owning libraries, names no link
+    /// a call of another file. what: row of LW_T_LINK naming it, or LW_NONE. The link is one of the LIbd section whose offsets words list the oid of the call, else of the first of its descendants that a link of a kind it calls lists: the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference and DyOM for a class method call, else IUVI. A strictly typed static VI reference labelled with the file's own name, bare or qualified by its owning libraries, names no link
     sub_vi = 2,
     /// what: row of LW_T_STRUCTURE
     structure = 3,
@@ -908,6 +908,8 @@ pub const NodeKind = enum(u32) {
     border = 7,
     /// an XNode, drawn as an image the file holds for it. what: row of LW_T_IMAGE of that image, or LW_NONE
     xnode = 8,
+    /// a local or global variable (class 0x32): one terminal that reads or writes the value of a control. what: row of LW_T_LINK, of kind IUVI, of the global VI whose control it is, chosen as for LW_NODE_SUB_VI; LW_NONE for one with no link, which is labelled with a VI's name, mostly the file's own. Which control it names is not yet decoded
+    variable = 9,
 };
 
 pub const Direction = enum(u8) {

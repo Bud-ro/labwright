@@ -86,6 +86,8 @@ enum LvRefusalKind {
 
   subViCall,
 
+  variable,
+
   noDiagram,
 }
 
@@ -827,7 +829,11 @@ class _Builder {
           if (_constUnit(node) case final constant?) units.add(constant);
         case LwNodeKind.panelTerminal:
           units.add(_interfaceUnit(node));
-        case LwNodeKind.primitive || LwNodeKind.other || LwNodeKind.foreignCall || LwNodeKind.xnode:
+        case LwNodeKind.primitive ||
+            LwNodeKind.other ||
+            LwNodeKind.foreignCall ||
+            LwNodeKind.xnode ||
+            LwNodeKind.variable:
           units.add(_primUnit(node));
         case LwNodeKind.border:
       }
