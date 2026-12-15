@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "labwright_rsrc.h"
+#include "describe.h"
 
 enum { HEADER_LEN = 32, DATA_OFFSET = 32, PAD_UNIT = 4, BLOCK_LIST = 0x34, UNNAMED = 0xffffffffu, MAX_SECTIONS = 8 };
 enum { DATA_SPACE_STOP = 16 };
@@ -654,13 +654,9 @@ static void misread_edits(void) {
 
 static void catalog(void) {
   uint32_t n = 0;
-  const lw_rule_info *rules = lw_rows(NULL, LW_T_RULE_INFO, &n);
   size_t pool_len = 0;
   const uint8_t *pool = lw_pool(NULL, &pool_len);
-  EXPECT(n == LW_RULE_C_HEAP_VALUES + 1 && pool && rules[LW_RULE_HEAP_LENGTH].name.len == strlen("heap_length") &&
-         (uint64_t)rules[LW_RULE_HEAP_LENGTH].name.at + rules[LW_RULE_HEAP_LENGTH].name.len <= pool_len &&
-         memcmp(pool + rules[LW_RULE_HEAP_LENGTH].name.at, "heap_length", strlen("heap_length")) == 0);
-  EXPECT(lw_find(NULL, LW_T_RULE_INFO, LW_RULE_SECTION_GAP) == LW_RULE_SECTION_GAP);
+  EXPECT(pool != NULL && pool_len > 0);
   for (lw_table t = LW_T_TAG; t < LW_T_COUNT_; t++) {
     uint32_t rows = 0;
     EXPECT(lw_rows(NULL, t, &rows) != NULL && rows > 0);
@@ -673,14 +669,8 @@ static void catalog(void) {
   EXPECT(n > 1 && lw_find(NULL, LW_T_CLASS, (uint64_t)classes[1].heap << 16 | classes[1].code) == 1);
   const lw_attribute *attributes = lw_rows(NULL, LW_T_ATTRIBUTE, &n);
   EXPECT(n > 1 && lw_find(NULL, LW_T_ATTRIBUTE, (uint64_t)attributes[1].id_space << 16 | attributes[1].id) == 1);
-  const lw_enum_value *values = lw_rows(NULL, LW_T_ENUM_VALUE, &n);
-  EXPECT(n > 0 && (uint64_t)values[n - 1].doc.at + values[n - 1].doc.len <= pool_len);
-  int sentinels = 0;
-  for (uint32_t i = 0; i < n; i++)
-    if (values[i].type.len == strlen("lw_sentinel") && !memcmp(pool + values[i].type.at, "lw_sentinel", values[i].type.len))
-      sentinels += (values[i].name.len == strlen("none") && !memcmp(pool + values[i].name.at, "none", 4) && values[i].value == LW_NONE) ||
-                   values[i].value == LW_NO_TABLE;
-  EXPECT(sentinels == 3);
+  for (lw_table t = 0; t < LW_T_COUNT_; t++) EXPECT(lw_row_size(t) == lw_describe(t)->row_size);
+  EXPECT(lw_row_size(LW_T_COUNT_) == 0 && lw_row_size(LW_T_FILE) == sizeof(lw_file) && lw_row_size(LW_T_OBJECT) == sizeof(lw_object));
 }
 
 static const lw_field *field_named(lw_table table, const char *name) {
@@ -1175,7 +1165,7 @@ static void contracts(void) {
   n = 1;
   EXPECT(lw_rows(NULL, LW_T_COUNT_, &n) == NULL && n == 0);
   EXPECT(lw_find(NULL, LW_T_OBJECT, 0) == LW_NONE && lw_find(NULL, LW_T_NODE, 0) == LW_NONE);
-  EXPECT(lw_describe(LW_T_COUNT_) == NULL && lw_table_count() == LW_T_COUNT_);
+  EXPECT(lw_describe(LW_T_COUNT_) == NULL && lw_table_count() == LW_T_COUNT_ && !strcmp(lw_rule_name(LW_RULE_HEAP_LENGTH), "heap_length"));
   section s[] = {{"STRG", 0, NULL, (const uint8_t *)"text", 4}};
   buf img = build((image){s, 1, NULL, {0, 0, 32}, NULL, 0, 0, 0});
   lw_doc *base = NULL;

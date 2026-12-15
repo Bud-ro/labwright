@@ -1,6 +1,5 @@
 const std = @import("std");
 const rows = @import("rows.zig");
-const rules = @import("rules.zig");
 const catalog = @import("catalogue.zig");
 const heap_catalog = @import("heap_catalogue.zig");
 const doc_file = @import("doc.zig");
@@ -10,7 +9,6 @@ const emit = @import("emit.zig");
 const derived = @import("derived.zig");
 const diagram = @import("diagram.zig");
 const primitives = @import("primitives.zig");
-const enums = @import("enums.zig");
 const summary = @import("summary.zig");
 const utf8 = @import("utf8.zig");
 const encoding = @import("encoding.zig");
@@ -284,7 +282,6 @@ fn raw(items: anytype) Raw {
 
 pub fn catalogRows(t: Table) error{OutOfMemory}!Raw {
     return switch (t) {
-        .rule_info => raw(&rules.catalog),
         .tag => raw(&catalog.tags),
         .type_code => raw(&catalog.type_codes),
         .refnum_kind => raw(&catalog.refnum_kinds),
@@ -293,7 +290,6 @@ pub fn catalogRows(t: Table) error{OutOfMemory}!Raw {
         .attribute => raw(&heap_catalog.attributes),
         .primitive => raw(&primitives.primitives),
         .primitive_terminal => raw(&primitive_terminals),
-        .enum_value => raw(try enums.values()),
         else => .{ .ptr = null, .count = 0 },
     };
 }

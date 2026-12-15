@@ -85,6 +85,4 @@ pub const pins = [_]Pin{
     .{ .table = "measure_flavor", .rows = 19, .hash = 0x6de3501b6642fa45 },
     .{ .table = "primitive", .rows = 257, .hash = 0x744e1d560988fcde },
     .{ .table = "primitive_terminal", .rows = 1717, .hash = 0x0e127718a630a6c5 },
-    .{ .table = "rule_info", .rows = 28, .hash = 0x3ac06d68ea5c9464 },
-    .{ .table = "enum_value", .rows = 595, .hash = 0x168502e029c15283 },
 };

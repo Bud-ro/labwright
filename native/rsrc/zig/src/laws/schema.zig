@@ -8,26 +8,24 @@ const enum_limit = 64;
 
 const all_tables = std.enums.values(Table)[0..Table.count].*;
 
-const EnumField = struct { field: u16, allowed: u64 };
+fn isEnumeration(comptime F: type) bool {
+    if (@typeInfo(F) != .@"enum") return false;
+    const e = @typeInfo(F).@"enum";
+    if (e.field_names.len == 0 or @hasDecl(F, "nullable") or @hasDecl(F, "value") or @hasDecl(F, "fourcc")) return false;
+    return !(e.field_names.len == 1 and std.mem.eql(u8, e.field_names[0], "zero"));
+}
 
-fn enumFieldsOf(t: Table, out: []EnumField) usize {
-    const info = rows.lw_describe(t.id()) orelse return 0;
-    var n: usize = 0;
-    for (info.fields[0..info.field_count], 0..) |f, fi| {
-        const values = f.values orelse continue;
-        var allowed: u64 = 0;
-        var flag = false;
-        var fits = true;
-        for (law.catalog(.enum_value)) |v| {
-            if (!std.mem.eql(u8, law.catalogText(v.type), std.mem.span(values))) continue;
-            flag = flag or v.is_flag.set;
-            if (v.value >= enum_limit) fits = false else allowed |= @as(u64, 1) << @intCast(v.value);
-        }
-        if (flag or !fits or n == out.len) continue;
-        out[n] = .{ .field = @intCast(fi), .allowed = allowed };
-        n += 1;
+fn isFlagSet(comptime F: type) bool {
+    return @typeInfo(F) == .@"struct" and @typeInfo(F).@"struct".layout == .@"packed" and !@hasDecl(F, "boolean_in");
+}
+
+fn allowedMask(comptime E: type) ?u64 {
+    var allowed: u64 = 0;
+    for (@typeInfo(E).@"enum".field_values) |v| {
+        if (v < 0 or v >= enum_limit) return null;
+        allowed |= @as(u64, 1) << v;
     }
-    return n;
+    return allowed;
 }
 
 fn fieldValue(row: []const u8, f: rows.Field) u64 {
@@ -39,20 +37,17 @@ fn fieldValue(row: []const u8, f: rows.Field) u64 {
 }
 
 fn enumFieldsNamed(ctx: *Ctx, comptime layer: rows.Layer) void {
+    @setEvalBranchQuota(1_000_000);
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == layer) {
-            var fields: [16]EnumField = undefined;
-            const n = enumFieldsOf(t, &fields);
-            if (n != 0) {
-                const info = rows.lw_describe(t.id()).?;
-                const items = ctx.rows(t);
-                const raw = std.mem.sliceAsBytes(items);
-                for (0..items.len) |k| {
-                    const row = raw[k * info.row_size ..][0..info.row_size];
-                    for (fields[0..n]) |ef| {
-                        const f = info.fields[ef.field];
-                        const v = fieldValue(row, f);
-                        if (v >= enum_limit or ef.allowed >> @intCast(v) & 1 == 0) ctx.fail(t, k, "{s} is {d}, no value of {s}", .{ std.mem.span(f.name), v, std.mem.span(f.values.?) });
+            const R = law.types.Row(t);
+            const items = ctx.rows(t);
+            inline for (@typeInfo(R).@"struct".field_names, @typeInfo(R).@"struct".field_types) |name, F| {
+                if (comptime isEnumeration(F) and allowedMask(F) != null) {
+                    const allowed = comptime allowedMask(F).?;
+                    for (items, 0..) |row, k| {
+                        const v: u64 = @intCast(@backingInt(@field(row, name)));
+                        if (v >= enum_limit or allowed >> @intCast(v) & 1 == 0) ctx.fail(t, k, "{s} is {d}, no value of {s}", .{ name, v, @typeName(F) });
                     }
                 }
             }
@@ -68,15 +63,97 @@ fn derivedEnumFieldsNamed(ctx: *Ctx) void {
     enumFieldsNamed(ctx, .derived);
 }
 
-const not_file_content = [_][]const u8{ "lw_rule", "lw_fault_reason" };
-const not_observed = "not observed";
+fn fileContent(comptime F: type) bool {
+    return (isEnumeration(F) or isFlagSet(F)) and F != law.types.Rule and F != law.types.FaultReason and F != Table;
+}
 
-fn observedEnumeration(f: rows.Field) ?[]const u8 {
-    const values = std.mem.span(f.values orelse return null);
-    for (not_file_content) |n| {
-        if (std.mem.eql(u8, n, values)) return null;
+const Held = struct { types: []const type, first: []const usize, count: usize };
+
+const held: Held = blk: {
+    @setEvalBranchQuota(1_000_000);
+    var list: []const type = &.{};
+    for (std.enums.values(Table)) |t| {
+        if (law.layerOfComptime(t) == .catalog) continue;
+        for (@typeInfo(law.types.Row(t)).@"struct".field_types) |F| {
+            if (!fileContent(F)) continue;
+            for (list) |x| {
+                if (x == F) break;
+            } else list = list ++ .{F};
+        }
     }
-    return values;
+    var first: [list.len]usize = undefined;
+    var n = 0;
+    for (list, &first) |F, *f| {
+        f.* = n;
+        n += valuesOf(F).len;
+    }
+    const final = first;
+    break :blk .{ .types = list, .first = &final, .count = n };
+};
+
+const Value = struct { name: [:0]const u8, value: u64, flag: bool, not_observed: bool };
+
+fn valuesOf(comptime F: type) []const Value {
+    var out: []const Value = &.{};
+    switch (@typeInfo(F)) {
+        .@"enum" => |e| for (e.field_names, e.field_values) |name, v| {
+            out = out ++ .{Value{ .name = name, .value = @bitCast(@as(i64, v)), .flag = false, .not_observed = marked(F, name) }};
+        },
+        .@"struct" => |s| for (s.field_names, s.field_types) |name, T| if (T == bool) {
+            out = out ++ .{Value{ .name = name, .value = @as(u64, 1) << @bitOffsetOf(F, name), .flag = true, .not_observed = marked(F, name) }};
+        },
+        else => {},
+    }
+    return out;
+}
+
+fn marked(comptime F: type, comptime name: []const u8) bool {
+    @setEvalBranchQuota(100_000);
+    if (!@hasDecl(F, "not_observed")) return false;
+    for (F.not_observed) |v| if (std.mem.eql(u8, @tagName(v), name)) return true;
+    return false;
+}
+
+fn enumValuesSeen(ctx: *Ctx, comptime t: Table) void {
+    const R = law.types.Row(t);
+    const items = ctx.rows(t);
+    if (items.len == 0) return;
+    inline for (@typeInfo(R).@"struct".field_names, @typeInfo(R).@"struct".field_types) |name, F| {
+        if (comptime fileContent(F)) {
+            const first = comptime for (held.types, held.first) |x, f| {
+                if (x == F) break f;
+            } else unreachable;
+            const values = comptime valuesOf(F);
+            const Int = @Int(.unsigned, @bitSizeOf(F));
+            inline for (values, 0..) |v, j| {
+                const want: u64 = v.value & std.math.maxInt(Int);
+                for (items) |row| {
+                    const x: u64 = @as(Int, @bitCast(@field(row, name)));
+                    if (if (v.flag) x & want == want else x == want) {
+                        ctx.count(first + j, 1);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn enumValuesTally(ctx: *Ctx) void {
+    inline for (comptime std.enums.values(Table)) |t| {
+        if (comptime law.layerOfComptime(t) != .catalog) enumValuesSeen(ctx, t);
+    }
+}
+
+fn enumValuesObserved(ctx: *Ctx) void {
+    if (!law.pinned_run) return;
+    inline for (held.types, held.first) |F, first| {
+        inline for (comptime valuesOf(F), 0..) |v, j| {
+            const occurs = ctx.state.tallies.contains(first + j);
+            if (occurs and v.not_observed) ctx.fail(.section, law.none, "{s} {s} occurs, and it is declared not observed", .{ @typeName(F), v.name });
+            if (!occurs and !v.not_observed) ctx.fail(.section, law.none, "{s} {s} occurs in no row, and it is not declared not observed", .{ @typeName(F), v.name });
+        }
+    }
 }
 
 fn sizedValue(row: []const u8, f: rows.Field) u64 {
@@ -87,82 +164,6 @@ fn sizedValue(row: []const u8, f: rows.Field) u64 {
 
 fn sizedMask(size: u16) u64 {
     return if (size >= 8) std.math.maxInt(u64) else (@as(u64, 1) << @intCast(8 * size)) - 1;
-}
-
-fn enumValuesSeen(ctx: *Ctx, comptime t: Table, seen: []bool, candidates: []u32) void {
-    const info = rows.lw_describe(t.id()).?;
-    const raw = std.mem.sliceAsBytes(ctx.rows(t));
-    if (raw.len == 0) return;
-    const values = law.catalog(.enum_value);
-    for (info.fields[0..info.field_count]) |f| {
-        const name = observedEnumeration(f) orelse continue;
-        var n: usize = 0;
-        for (values, 0..) |v, i| {
-            if (std.mem.eql(u8, law.catalogText(v.type), name) and !seen[i]) {
-                candidates[n] = @intCast(i);
-                n += 1;
-            }
-        }
-        var k: usize = 0;
-        while (k < raw.len and n != 0) : (k += info.row_size) {
-            const x = sizedValue(raw[k..][0..info.row_size], f);
-            var j: usize = 0;
-            while (j < n) {
-                const v = values[candidates[j]];
-                const want = v.value & sizedMask(f.size);
-                if (if (v.is_flag.set) x & want == want else x == want) {
-                    seen[candidates[j]] = true;
-                    n -= 1;
-                    candidates[j] = candidates[n];
-                } else j += 1;
-            }
-        }
-    }
-}
-
-fn enumValuesTally(ctx: *Ctx) void {
-    const gpa = ctx.worker.gpa;
-    const count = law.catalog(.enum_value).len;
-    const seen = gpa.alloc(bool, count) catch law.oom();
-    defer gpa.free(seen);
-    const candidates = gpa.alloc(u32, count) catch law.oom();
-    defer gpa.free(candidates);
-    @memset(seen, false);
-    inline for (comptime std.enums.values(Table)) |t| {
-        if (comptime law.layerOfComptime(t) != .catalog) enumValuesSeen(ctx, t, seen, candidates);
-    }
-    for (seen, 0..) |s, i| {
-        if (s) ctx.count(i, 1);
-    }
-}
-
-fn heldByField(name: []const u8) bool {
-    for (0..Table.count) |t| {
-        const table = Table.of(@intCast(t)) orelse continue;
-        if (law.layerOf(table) == .catalog) continue;
-        const info = rows.lw_describe(@intCast(t)) orelse continue;
-        for (info.fields[0..info.field_count]) |f| {
-            const held = observedEnumeration(f) orelse continue;
-            if (std.mem.eql(u8, held, name)) return true;
-        }
-    }
-    return false;
-}
-
-fn enumValuesObserved(ctx: *Ctx) void {
-    if (!law.pinned_run) return;
-    var last: []const u8 = "";
-    var held = false;
-    for (ctx.rows(.enum_value), 0..) |v, i| {
-        const name = law.catalogText(v.type);
-        if (!std.mem.eql(u8, name, last)) held = heldByField(name);
-        last = name;
-        if (!held) continue;
-        const occurs = ctx.state.tallies.contains(i);
-        const marked = std.mem.indexOf(u8, law.catalogText(v.doc), not_observed) != null;
-        if (occurs and marked) ctx.fail(.enum_value, i, "{s} {s} occurs, and its doc says it is not observed", .{ name, law.catalogText(v.name) });
-        if (!occurs and !marked) ctx.fail(.enum_value, i, "{s} {s} occurs in no row, and its doc does not say it is not observed", .{ name, law.catalogText(v.name) });
-    }
 }
 
 const zero_prefix = "zero_";
@@ -223,9 +224,9 @@ fn readPayload(space: law.types.IdSpace, id: u16) bool {
 
 fn sortedFieldsSorted(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
-        if (comptime law.layerOfComptime(t) != .catalog and law.lw.Row(t).sorted.len != 0) {
+        if (comptime law.layerOfComptime(t) != .catalog and law.types.metaOf(t).sorted.len != 0) {
             const all = ctx.rows(t);
-            inline for (law.lw.Row(t).sorted) |name| {
+            inline for (comptime law.types.metaOf(t).sorted) |name| {
                 for (1..@max(all.len, 1)) |i| {
                     if (sortValue(@field(all[i], name)) < sortValue(@field(all[i - 1], name))) {
                         ctx.fail(t, i, "{s} {d} follows {d}", .{ name, sortValue(@field(all[i], name)), sortValue(@field(all[i - 1], name)) });
@@ -244,7 +245,7 @@ fn rowsNamedUnlessNullable(ctx: *Ctx) void {
             const info = rows.lw_describe(t.id()).?;
             const raw = std.mem.sliceAsBytes(ctx.rows(t));
             for (info.fields[0..info.field_count]) |f| {
-                if (f.type != .row or @backingInt(f.refers) >= Table.count or f.flags.nullable or f.selector != null) continue;
+                if (f.type != .row or f.refers >= Table.count or f.flags.nullable or f.selector != null) continue;
                 for (0..raw.len / info.row_size) |i| {
                     if (std.mem.readInt(u32, raw[i * info.row_size + f.offset ..][0..4], .native) == law.none) {
                         ctx.fail(t, i, "{s} names no row, and the description does not mark it nullable", .{std.mem.span(f.name)});
@@ -277,11 +278,11 @@ fn undecodedPlaced(ctx: *Ctx) void {
     const value_field = law.internal.rows.fieldIndex(.record, "value");
     var placed: u64 = 0;
     for (ctx.rows(.extent)) |e| {
-        if (e.field_index == law.lw.no_field) continue;
-        if (law.lw.describe(e.table).fields[e.field_index].type == .undecoded) {
+        if (e.field_index == .none) continue;
+        if (law.lw.describe(e.table).fields[law.num(e.field_index)].type == .undecoded) {
             placed += e.len;
-        } else if (e.table == .record and e.field_index == value_field) {
-            const r = records[e.row];
+        } else if (e.table == .record and law.num(e.field_index) == value_field) {
+            const r = records[law.num(e.row)];
             if (r.shape == .bytes and !payloadRead(read.items, r)) placed += e.len;
         }
     }
@@ -295,7 +296,7 @@ fn undecodedAccounted(ctx: *Ctx) void {
         const sec = x.section.get(s) orelse continue;
         if (sec.body_table != .file) covered += x.undecoded;
     }
-    var held: u64 = 0;
+    var held_bytes: u64 = 0;
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .stored) {
             const info = rows.lw_describe(t.id()).?;
@@ -303,7 +304,7 @@ fn undecodedAccounted(ctx: *Ctx) void {
             var k: usize = 0;
             while (k < raw.len) : (k += info.row_size) {
                 for (info.fields[0..info.field_count]) |f| {
-                    if (f.type == .undecoded) held += std.mem.bytesToValue(law.lw.BytesSpan, raw[k + f.offset ..][0..@sizeOf(law.lw.BytesSpan)]).len;
+                    if (f.type == .undecoded) held_bytes += std.mem.bytesToValue(law.lw.BytesSpan, raw[k + f.offset ..][0..@sizeOf(law.lw.BytesSpan)]).len;
                 }
             }
         }
@@ -314,10 +315,10 @@ fn undecodedAccounted(ctx: *Ctx) void {
     for (ctx.rows(.heap)) |h| {
         for (h.records.of(records)) |r| {
             if (r.shape != .bytes) continue;
-            if (!payloadRead(read.items, r)) held += r.extent;
+            if (!payloadRead(read.items, r)) held_bytes += r.extent;
         }
     }
-    if (covered != held) ctx.fail(.coverage, law.none, "the sections count {d} undecoded bytes, the stored rows hold {d}", .{ covered, held });
+    if (covered != held_bytes) ctx.fail(.coverage, law.none, "the sections count {d} undecoded bytes, the stored rows hold {d}", .{ covered, held_bytes });
 }
 
 fn undecodedByTag(ctx: *Ctx) void {
@@ -338,14 +339,14 @@ fn storedClassed(doc: *const law.Doc, reach: *const Reach, table: u16, row: u32,
     const at = base[@as(usize, row) * info.row_size ..][0..info.row_size];
     var sum: u64 = 0;
     for (info.fields[0..info.field_count]) |f| {
-        if (f.type == law.c.LW_FIELD_TYPE_ROW and f.refers != Table.section.id()) {
+        if (f.type == .row and f.refers != Table.section.id()) {
             const r = std.mem.readInt(u32, at[f.offset..][0..4], .native);
             if (r != law.none) sum += storedClassed(doc, reach, f.refers, r, depth + 1);
             continue;
         }
-        if (f.type != law.c.LW_FIELD_TYPE_CLASSED and f.type != law.c.LW_FIELD_TYPE_ROWS) continue;
+        if (f.type != .classed and f.type != .rowS) continue;
         const pair = std.mem.bytesToValue(law.lw.BytesSpan, at[f.offset..][0..@sizeOf(law.lw.BytesSpan)]);
-        if (f.type == law.c.LW_FIELD_TYPE_CLASSED) {
+        if (f.type == .classed) {
             sum += pair.len;
         } else for (0..pair.len) |k| sum += storedClassed(doc, reach, f.refers, pair.at + @as(u32, @intCast(k)), depth + 1);
     }
@@ -463,8 +464,8 @@ fn meanings(ctx: *Ctx, t: Table, raw: []const u8) void {
                 if (s & cs.mask == cs.value) break cs;
             } else null;
             if (found) |cs| {
-                holds(ctx, t, k, f, row, cs.type, @backingInt(cs.refers));
-            } else if (f.type == .row and @backingInt(f.refers) == law.lw.no_table) {
+                holds(ctx, t, k, f, row, cs.type, cs.refers);
+            } else if (f.type == .row and f.refers == law.lw.no_table) {
                 holds(ctx, t, k, f, row, .row, @intCast(s));
             } else if (f.type != .code) {
                 const v = fieldValue(row, f);
@@ -490,9 +491,9 @@ fn derivedMeaningsHold(ctx: *Ctx) void {
 
 fn unknownRolesPlaced(ctx: *Ctx) void {
     for (ctx.rows(.extent)) |e| {
-        if (e.field_index == law.lw.no_field) continue;
-        const f = law.lw.describe(e.table).fields[e.field_index];
-        if (@as(law.types.FieldFlags, @bitCast(f.flags)).role_unknown) ctx.count(e.table, e.len);
+        if (e.field_index == .none) continue;
+        const f = law.lw.describe(e.table).fields[law.num(e.field_index)];
+        if (f.flags.role_unknown) ctx.count(e.table, e.len);
     }
 }
 
@@ -511,18 +512,18 @@ pub const laws = [_]law.Law{
         .{ .key = "directory", .count = 408 },
         .{ .key = "directory_entry", .count = 8060 },
     } },
-    .{ .name = "catalog_spans_in_pool", .statement = "every text of a catalog row lies in the catalog pool", .needs = &.{.enum_value}, .reads = &all_tables, .finish = catalogSpansInPool },
+    .{ .name = "catalog_spans_in_pool", .statement = "every text of a catalog row lies in the catalog pool", .needs = &.{}, .reads = &all_tables, .finish = catalogSpansInPool },
     .{ .name = "stored_runs_ascend", .statement = "the runs one field of a stored table owns ascend and do not overlap", .needs = &.{.section}, .reads_layer = .stored, .check = storedRunsAscend },
     .{ .name = "derived_runs_ascend", .statement = "the runs one field of a derived table owns ascend and do not overlap", .needs = &.{ .object, .node }, .reads_layer = .derived, .check = derivedRunsAscend },
     .{ .name = "stored_enum_fields_named", .statement = "every stored field that holds an enumeration holds one of its values", .needs = &.{.section}, .reads_layer = .stored, .check = storedEnumFieldsNamed },
     .{ .name = "derived_enum_fields_named", .statement = "every derived field that holds an enumeration holds one of its values", .needs = &.{ .object, .node }, .reads_layer = .derived, .check = derivedEnumFieldsNamed },
     .{ .name = "stored_selected_meanings_hold", .statement = "every stored field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{.section}, .reads = &all_tables, .check = storedMeaningsHold },
     .{ .name = "derived_selected_meanings_hold", .statement = "every derived field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{ .object, .node }, .reads = &all_tables, .check = derivedMeaningsHold },
-    .{ .name = "enum_values_observed", .statement = "a value of an enumeration that a field of a stored or derived table holds, lw_rule and lw_fault_reason aside, occurs in no row exactly when its doc says it is \"not observed\"; a value of an enumeration of flags occurs where some row's field has all of its bits set, any other where some row's field equals it", .needs = &.{.enum_value}, .reads = &all_tables, .check = enumValuesTally, .finish = enumValuesObserved },
+    .{ .name = "enum_values_observed", .statement = "a value of an enumeration that a field of a stored or derived table holds, lw_rule and lw_fault_reason aside, occurs in no row exactly when the declarations mark it not observed; a value of an enumeration of flags occurs where some row's field has all of its bits set, any other where some row's field equals it", .needs = &.{}, .reads = &all_tables, .check = enumValuesTally, .finish = enumValuesObserved },
     .{ .name = "zero_fields_zero", .statement = "every field of a stored table whose name begins zero_ holds 0", .needs = &.{.section}, .reads_layer = .stored, .check = zeroFieldsZero },
     .{ .name = "coverage_per_section", .statement = "coverage has one row per section, in order, and no section has more undecoded bytes than bytes", .needs = &.{ .coverage, .section }, .check = coveragePerSection },
-    .{ .name = "rows_named_unless_nullable", .statement = "a row field the description does not mark LW_FIELD_FLAG_NULLABLE names a row in every row of its table", .needs = &.{}, .reads_layer = .derived, .reads = &all_tables, .check = rowsNamedUnlessNullable },
-    .{ .name = "sorted_fields_sorted", .statement = "the rows of every table are in non-decreasing order of every field the description marks LW_FIELD_FLAG_SORTED", .needs = &.{}, .reads_layer = .derived, .check = sortedFieldsSorted },
+    .{ .name = "rows_named_unless_nullable", .statement = "a row field the declarations do not make optional names a row in every row of its table", .needs = &.{}, .reads_layer = .derived, .reads = &all_tables, .check = rowsNamedUnlessNullable },
+    .{ .name = "sorted_fields_sorted", .statement = "the rows of every table are in non-decreasing order of every field the declarations list as sorted", .needs = &.{}, .reads_layer = .derived, .check = sortedFieldsSorted },
     .{ .name = "undecoded_placed", .statement = "the undecoded bytes of the sections that hold no file are the bytes the field extents of undecoded fields and of the payloads of the byte records no attribute reads place, a defaultData payload (0x25a) being read only where a control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED was read from it", .needs = &.{ .coverage, .section, .record, .extent, .attribute, .constant, .object }, .check = undecodedPlaced },
     .{ .name = "undecoded_accounted", .statement = "the undecoded bytes of the sections that hold no file sum to the lengths of every undecoded field of every stored row and the payloads of the byte records no attribute reads, a defaultData payload (0x25a) being read only where a control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED was read from it", .needs = &.{ .coverage, .section, .heap, .record, .attribute, .constant, .object }, .reads_layer = .stored, .check = undecodedAccounted },
     .{ .name = "undecoded_by_tag", .statement = "the number of undecoded bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = undecodedByTag, .key = .fourcc, .pins = &.{

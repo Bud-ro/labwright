@@ -1,12 +1,11 @@
 const std = @import("std");
 const law = @import("law.zig");
 const Ctx = law.Ctx;
-const c = law.c;
 
-const code_void = 0;
+const code_void = law.typeCode(0);
 const kind_library = law.fourcc("LVAR");
 const kind_control = law.fourcc("LVCC");
-const text_label = 0x000a;
+const text_label = law.class(0x000a);
 
 fn paneMembers(ctx: *Ctx) []const law.types.TypeMember {
     const connector = ctx.rows(.summary)[0].connector;
@@ -22,8 +21,8 @@ fn controlsOnPanels(ctx: *Ctx) void {
         const at: u32 = @intCast(i);
         if (k.object.at(o).heap != .panel) ctx.fail(.control, at, "object {d} is not on a panel", .{k.object});
         if (k.display != .none and k.display.at(o).heap != .panel) ctx.fail(.control, at, "display {d} is not on a panel", .{k.display});
-        if (k.pane_index == law.none) continue;
-        if (k.pane_index >= members.len) ctx.fail(.control, at, "pane index {d} of {d} members", .{ k.pane_index, members.len });
+        if (k.pane_index == .none) continue;
+        if (law.num(k.pane_index) >= members.len) ctx.fail(.control, at, "pane index {d} of {d} members", .{ k.pane_index, members.len });
         for (controls[0..i]) |other| if (other.pane_index == k.pane_index) ctx.fail(.control, at, "pane index {d} shared", .{k.pane_index});
     }
 }
@@ -33,7 +32,7 @@ fn containersPaneless(ctx: *Ctx) void {
 }
 
 fn controlAt(controls: law.Rows(.control), index: usize) ?law.types.Control {
-    for (controls) |k| if (k.pane_index == index) return k;
+    for (controls) |k| if (law.num(k.pane_index) == index) return k;
     return null;
 }
 
@@ -167,7 +166,7 @@ fn controlDefaultsOwned(ctx: *Ctx) void {
     const constants = ctx.rows(.constant);
     for (ctx.rows(.control), 0..) |k, i| {
         const v = k.default_value.get(constants) orelse continue;
-        if (v.object != k.object or v.type != k.type) ctx.fail(.control, i, "default value {d} of object {d} and type {d}", .{ k.default_value, v.object, v.type });
+        if (law.num(v.object) != law.num(k.object) or v.type != k.type) ctx.fail(.control, i, "default value {d} of object {d} and type {d}", .{ k.default_value, v.object, v.type });
     }
 }
 
@@ -188,14 +187,14 @@ fn controlDefaultsAgree(ctx: *Ctx) void {
         const s = stored orelse continue;
         const n = offset orelse continue;
         if (n >= maps[0].entries.count) continue;
-        const slot = slotValue(ctx, maps[0].entries.first.index().? + n) orelse continue;
+        const slot = slotValue(ctx, maps[0].entries.first.index() + n) orelse continue;
         var buf: [4]u8 = undefined;
         const value = storedValue(ctx, s, &buf);
         if (!sameValue(value, slot)) ctx.fail(.control, i, "defaultData of {d} bytes, its slot of {d}", .{ value.len, slot.len });
     }
 }
 
-const pane_class = 0x11c;
+const pane_class = law.class(0x11c);
 const pane_members = 0x14e;
 const pane_origin = 0xd0;
 const bounds_opcode = 0x2d;
@@ -215,7 +214,7 @@ fn paneLayoutPrecedesMembers(ctx: *Ctx) void {
     }
 }
 
-const decoration_class = 0x9;
+const decoration_class = law.class(0x9);
 const icon_panes = [_][2]i32{ .{ 32, 32 }, .{ 16, 10 } };
 
 fn diagramPaneMembersInside(ctx: *Ctx) void {
@@ -224,13 +223,11 @@ fn diagramPaneMembersInside(ctx: *Ctx) void {
     const drawn = ctx.worker.gpa.alloc(bool, objects.len) catch law.oom();
     defer ctx.worker.gpa.free(drawn);
     @memset(drawn, false);
-    for (ctx.rows(.draw)) |d| if (d.object != .none) {
-        drawn[law.num(d.object)] = true;
-    };
+    for (ctx.rows(.draw)) |d| drawn[law.num(d.object)] = true;
     for (objects, 0..) |p, i| {
         if (p.heap != .diagram or p.class_code != pane_class or !p.has_bounds.set) continue;
         var icon = false;
-        for (icon_panes) |size| icon = icon or (p.bounds_right - p.bounds_left == size[0] and p.bounds_bottom - p.bounds_top == size[1]);
+        for (icon_panes) |size| icon = icon or (p.bounds.right - p.bounds.left == size[0] and p.bounds.bottom - p.bounds.top == size[1]);
         var it = law.ownRecords(records, p);
         var list_end: u32 = 0;
         while (it.next()) |k| {
@@ -242,7 +239,7 @@ fn diagramPaneMembersInside(ctx: *Ctx) void {
             } else continue;
             const b = objects[m];
             if (!b.has_bounds.set or b.class_code == decoration_class) continue;
-            const inside = b.bounds_left >= p.bounds_left and b.bounds_top >= p.bounds_top and b.bounds_right <= p.bounds_right and b.bounds_bottom <= p.bounds_bottom;
+            const inside = b.bounds.left >= p.bounds.left and b.bounds.top >= p.bounds.top and b.bounds.right <= p.bounds.right and b.bounds.bottom <= p.bounds.bottom;
             if (inside) continue;
             for (drawn[m..b.end], m..) |x, row| if (x) ctx.fail(.object, row, "drawn, under member {d} that lies outside its diagram pane {d}", .{ m, i });
         }

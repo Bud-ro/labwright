@@ -3,99 +3,101 @@ pub const no_table: u16 = std.math.maxInt(u16);
 pub const no_field: u16 = std.math.maxInt(u16);
 
 const std = @import("std");
-const types = @import("lw_types");
+const api = @import("api");
+const schema = @import("schema.zig");
+const Plain = api.declare.Plain;
 
-pub const Status = types.Status;
+pub const Status = api.Status;
 
-pub const Table = types.Table;
+pub const Table = api.Table;
 
-pub const Row = types.plain.Row;
+pub fn Row(comptime t: Table) type {
+    return Plain(api.Row(t));
+}
 
-pub const File = types.plain.File;
-pub const Section = types.plain.Section;
-pub const Opaque = types.plain.Opaque;
-pub const Deviation = types.plain.Deviation;
-pub const Word = types.plain.Word;
-pub const Text = types.plain.Text;
-pub const Heap = types.plain.Heap;
-pub const Record = types.plain.Record;
-pub const Item = types.plain.Item;
-pub const TypePool = types.plain.TypePool;
-pub const Type = types.plain.Type;
-pub const TypeMap = types.plain.TypeMap;
-pub const TypeMapEntry = types.plain.TypeMapEntry;
-pub const HeapTypeList = types.plain.HeapTypeList;
-pub const DataSpace = types.plain.DataSpace;
-pub const DataSlot = types.plain.DataSlot;
-pub const LinkList = types.plain.LinkList;
-pub const Link = types.plain.Link;
-pub const LinkPart = types.plain.LinkPart;
-pub const TextBlock = types.plain.TextBlock;
-pub const NumberBlock = types.plain.NumberBlock;
-pub const NumberRecord = types.plain.NumberRecord;
-pub const Digest = types.plain.Digest;
-pub const Version = types.plain.Version;
-pub const SaveRecord = types.plain.SaveRecord;
-pub const History = types.plain.History;
-pub const FontTable = types.plain.FontTable;
-pub const Font = types.plain.Font;
-pub const TypeRef = types.plain.TypeRef;
-pub const Icon = types.plain.Icon;
-pub const Image = types.plain.Image;
-pub const Picture = types.plain.Picture;
-pub const PictureChunk = types.plain.PictureChunk;
-pub const Code = types.plain.Code;
-pub const CodeRegion = types.plain.CodeRegion;
-pub const CodeImport = types.plain.CodeImport;
-pub const CodeFixup = types.plain.CodeFixup;
-pub const TagStore = types.plain.TagStore;
-pub const TagEntry = types.plain.TagEntry;
-pub const Variant = types.plain.Variant;
-pub const IconEdit = types.plain.IconEdit;
-pub const IconLayer = types.plain.IconLayer;
-pub const Print = types.plain.Print;
-pub const Metafile = types.plain.Metafile;
-pub const MetafileRecord = types.plain.MetafileRecord;
-pub const TextRecord = types.plain.TextRecord;
-pub const CHeap = types.plain.CHeap;
-pub const Directory = types.plain.Directory;
-pub const DirectoryEntry = types.plain.DirectoryEntry;
-pub const Fault = types.plain.Fault;
-pub const Object = types.plain.Object;
-pub const Reference = types.plain.Reference;
-pub const Extent = types.plain.Extent;
-pub const Node = types.plain.Node;
-pub const Terminal = types.plain.Terminal;
-pub const Wire = types.plain.Wire;
-pub const WireEnd = types.plain.WireEnd;
-pub const WireSegment = types.plain.WireSegment;
-pub const Structure = types.plain.Structure;
-pub const Frame = types.plain.Frame;
-pub const CaseRange = types.plain.CaseRange;
-pub const Constant = types.plain.Constant;
-pub const Control = types.plain.Control;
-pub const Draw = types.plain.Draw;
-pub const LinkName = types.plain.LinkName;
-pub const LinkPath = types.plain.LinkPath;
-pub const TypeView = types.plain.TypeView;
-pub const TypeMember = types.plain.TypeMember;
-pub const Summary = types.plain.Summary;
-pub const Utf8Text = types.plain.Utf8Text;
-pub const Coverage = types.plain.Coverage;
-pub const ObjectText = types.plain.ObjectText;
-pub const Label = types.plain.Label;
-pub const TextRun = types.plain.TextRun;
-pub const Tag = types.plain.Tag;
-pub const Class = types.plain.Class;
-pub const Attribute = types.plain.Attribute;
-pub const TypeCode = types.plain.TypeCode;
-pub const NamedCode = types.plain.NamedCode;
-pub const Primitive = types.plain.Primitive;
-pub const PrimitiveTerminal = types.plain.PrimitiveTerminal;
-pub const RuleInfo = types.plain.RuleInfo;
-pub const EnumValue = types.plain.EnumValue;
+pub const File = Plain(api.File);
+pub const Section = Plain(api.Section);
+pub const Opaque = Plain(api.Opaque);
+pub const Deviation = Plain(api.Deviation);
+pub const Word = Plain(api.Word);
+pub const Text = Plain(api.Text);
+pub const Heap = Plain(api.Heap);
+pub const Record = Plain(api.Record);
+pub const Item = Plain(api.Item);
+pub const TypePool = Plain(api.TypePool);
+pub const Type = Plain(api.Type);
+pub const TypeMap = Plain(api.TypeMap);
+pub const TypeMapEntry = Plain(api.TypeMapEntry);
+pub const HeapTypeList = Plain(api.HeapTypeList);
+pub const DataSpace = Plain(api.DataSpace);
+pub const DataSlot = Plain(api.DataSlot);
+pub const LinkList = Plain(api.LinkList);
+pub const Link = Plain(api.Link);
+pub const LinkPart = Plain(api.LinkPart);
+pub const TextBlock = Plain(api.TextBlock);
+pub const NumberBlock = Plain(api.NumberBlock);
+pub const NumberRecord = Plain(api.NumberRecord);
+pub const Digest = Plain(api.Digest);
+pub const Version = Plain(api.Version);
+pub const SaveRecord = Plain(api.SaveRecord);
+pub const History = Plain(api.History);
+pub const FontTable = Plain(api.FontTable);
+pub const Font = Plain(api.Font);
+pub const TypeRef = Plain(api.TypeRef);
+pub const Icon = Plain(api.Icon);
+pub const Image = Plain(api.Image);
+pub const Picture = Plain(api.Picture);
+pub const PictureChunk = Plain(api.PictureChunk);
+pub const Code = Plain(api.Code);
+pub const CodeRegion = Plain(api.CodeRegion);
+pub const CodeImport = Plain(api.CodeImport);
+pub const CodeFixup = Plain(api.CodeFixup);
+pub const TagStore = Plain(api.TagStore);
+pub const TagEntry = Plain(api.TagEntry);
+pub const Variant = Plain(api.Variant);
+pub const IconEdit = Plain(api.IconEdit);
+pub const IconLayer = Plain(api.IconLayer);
+pub const Print = Plain(api.Print);
+pub const Metafile = Plain(api.Metafile);
+pub const MetafileRecord = Plain(api.MetafileRecord);
+pub const TextRecord = Plain(api.TextRecord);
+pub const CHeap = Plain(api.CHeap);
+pub const Directory = Plain(api.Directory);
+pub const DirectoryEntry = Plain(api.DirectoryEntry);
+pub const Fault = Plain(api.Fault);
+pub const Object = Plain(api.Object);
+pub const Reference = Plain(api.Reference);
+pub const Extent = Plain(api.Extent);
+pub const Node = Plain(api.Node);
+pub const Terminal = Plain(api.Terminal);
+pub const Wire = Plain(api.Wire);
+pub const WireEnd = Plain(api.WireEnd);
+pub const WireSegment = Plain(api.WireSegment);
+pub const Structure = Plain(api.Structure);
+pub const Frame = Plain(api.Frame);
+pub const CaseRange = Plain(api.CaseRange);
+pub const Constant = Plain(api.Constant);
+pub const Control = Plain(api.Control);
+pub const Draw = Plain(api.Draw);
+pub const LinkName = Plain(api.LinkName);
+pub const LinkPath = Plain(api.LinkPath);
+pub const TypeView = Plain(api.TypeView);
+pub const TypeMember = Plain(api.TypeMember);
+pub const Summary = Plain(api.Summary);
+pub const Utf8Text = Plain(api.Utf8Text);
+pub const Coverage = Plain(api.Coverage);
+pub const ObjectText = Plain(api.ObjectText);
+pub const Label = Plain(api.Label);
+pub const TextRun = Plain(api.TextRun);
+pub const Tag = Plain(api.Tag);
+pub const Class = Plain(api.Class);
+pub const Attribute = Plain(api.Attribute);
+pub const TypeCode = Plain(api.TypeCode);
+pub const NamedCode = Plain(api.NamedCode);
+pub const Primitive = Plain(api.Primitive);
+pub const PrimitiveTerminal = Plain(api.PrimitiveTerminal);
 
-pub const Span = types.plain.Span;
+pub const Span = api.declare.PlainSpan;
 
 pub const Wrapper = enum(u16) { none, png };
 
@@ -128,7 +130,9 @@ pub const TableInfo = extern struct { table: [*:0]const u8, name: [*:0]const u8,
 
 pub const Layer = enum(u8) { stored, derived, catalog };
 
-pub extern fn lw_describe(table: u16) ?*const TableInfo;
+pub fn lw_describe(table: u16) ?*const TableInfo {
+    return schema.describe(table);
+}
 
 pub fn fieldIndex(t: Table, name: []const u8) u16 {
     const info = lw_describe(t.id()) orelse return no_field;
@@ -157,7 +161,7 @@ pub fn fourcc(comptime s: *const [4]u8) u32 {
 }
 
 comptime {
-    const H = @import("c").lw_refusal;
+    const H = api.Refusal;
     if (@sizeOf(Refusal) != @sizeOf(H)) @compileError("Refusal is not the size of lw_refusal");
     for (.{ "table", "field_index", "row", "rule", "reserved" }) |name| {
         if (@offsetOf(Refusal, name) != @offsetOf(H, name)) @compileError("Refusal." ++ name ++ " lies elsewhere than in lw_refusal");

@@ -107,54 +107,14 @@ pub const FaultReason = enum(u32) {
     older_form_not_derived,
 };
 
-const pool = @import("catalogue_pool.zig");
-
-const docs = @import("docs");
-
-fn info(comptime r: Rule) pool.Entry(rows.RuleInfo) {
-    @setEvalBranchQuota(100_000);
-    const name = @tagName(r);
-    var upper: [name.len]u8 = undefined;
-    _ = std.ascii.upperString(&upper, name);
-    return .{ .row = .{ .rule = r.id(), .table = if (r.table()) |t| t.id() else no_table, .reserved = 0, .name = .empty, .doc = .empty }, .texts = .{ name, @field(docs, "LW_DOC_LW_RULE_" ++ upper) } };
-}
-
-pub const catalog = pool.rule_infos;
-
-pub const entries = [_]pool.Entry(rows.RuleInfo){
-    info(.header_copy),
-    info(.reserved_words),
-    info(.data_size),
-    info(.data_lead),
-    info(.trailing_bytes),
-    info(.section_gap),
-    info(.descriptor_word8),
-    info(.descriptor_word16),
-    info(.heap_length),
-    info(.type_length),
-    info(.link_count),
-    info(.link_terminator),
-    info(.row_range),
-    info(.span_range),
-    info(.table_code),
-    info(.boolean),
-    info(.file_row),
-    info(.block_order),
-    info(.data_order),
-    info(.name_order),
-    info(.section_body),
-    info(.deviation_target),
-    info(.heap_records),
-    info(.record_scope),
-    info(.record_form),
-    info(.item_form),
-    info(.typed_form),
-    info(.c_heap_values),
-};
-
 comptime {
-    for (entries, 0..) |e, i| {
-        if (e.row.rule != i) @compileError("the rule catalog is out of order");
+    const Declared = @import("api").Rule;
+    const names = @typeInfo(Rule).@"enum".field_names;
+    if (names.len != @typeInfo(Declared).@"enum".field_names.len) @compileError("Rule and the declared lw_rule differ");
+    for (names) |name| {
+        if (@backingInt(@field(Rule, name)) != @backingInt(@field(Declared, name))) @compileError("Rule." ++ name ++ " is not the declared value");
+        const t = @field(Declared.tables, name);
+        if ((@field(Rule, name).table() == null) != (t == null)) @compileError("Rule." ++ name ++ " applies to another table than declared");
+        if (t != null and @field(Rule, name).table().? != t.?) @compileError("Rule." ++ name ++ " applies to another table than declared");
     }
-    if (entries.len != Rule.count) @compileError("the rule catalog misses a rule");
 }

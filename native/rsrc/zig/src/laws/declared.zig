@@ -1,17 +1,16 @@
 const std = @import("std");
 const law = @import("law.zig");
 const Ctx = law.Ctx;
-const c = law.c;
 
 const stage_shift = 8;
 const byte_mask = 0xff;
 const first_printable = 0x20;
 const delete = 0x7f;
-const tag_libn = law.fourcc("LIBN");
-const tag_vins = law.fourcc("VINS");
+const tag_libn = law.tag("LIBN");
+const tag_vins = law.tag("VINS");
 const kind_lvin = law.fourcc("LVIN");
-const tag_bfal = law.fourcc("BFAL");
-const tag_gcdi = law.fourcc("GCDI");
+const tag_bfal = law.tag("BFAL");
+const tag_gcdi = law.tag("GCDI");
 
 const Stage = enum(u8) { development = 0x20, alpha = 0x40, beta = 0x60, release = 0x80, _ };
 
@@ -33,7 +32,7 @@ fn libnClean(ctx: *Ctx) void {
     const texts = ctx.rows(.text);
     for (ctx.rows(.section)) |s| {
         if (s.tag != tag_libn or s.body_table != .text_block) continue;
-        const b = blocks[s.body];
+        const b = blocks[law.num(s.body)];
         for (law.num(b.texts.first)..b.texts.end()) |k| {
             for (ctx.bytes(texts[k].text), 0..) |ch, j| {
                 if (ch < first_printable or ch == delete) {
@@ -59,11 +58,11 @@ fn vinsDirectory(ctx: *Ctx) void {
         if (instances != 0) ctx.fail(.section, law.none, "{d} instances and no directory", .{instances});
         return;
     };
-    if (sections[d].body_table != .text_block or blocks[sections[d].body].form != .slots) {
+    if (sections[d].body_table != .text_block or blocks[law.num(sections[d].body)].form != .slots) {
         ctx.fail(.section, d, "the directory is held in table {d}", .{sections[d].body_table});
         return;
     }
-    const dir = blocks[sections[d].body];
+    const dir = blocks[law.num(sections[d].body)];
     if (dir.texts.count != instances) ctx.fail(.text_block, sections[d].body, "{d} names for {d} instances", .{ dir.texts.count, instances });
     var k: u32 = 0;
     for (sections, 0..) |s, i| {
@@ -96,11 +95,11 @@ fn bfalRecordsFramed(ctx: *Ctx) void {
     const records = ctx.rows(.number_record);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_bfal) continue;
-        if (s.body_table != .number_block or blocks[s.body].form != .records) {
+        if (s.body_table != .number_block or blocks[law.num(s.body)].form != .records) {
             ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
-        const b = blocks[s.body];
+        const b = blocks[law.num(s.body)];
         if (b.rest.len != 0) ctx.fail(.number_block, s.body, "{d} bytes after {d} records", .{ b.rest.len, b.records.count });
         for (law.num(b.records.first) + 1..b.records.end()) |k| {
             if (records[k].word < records[k - 1].word) ctx.fail(.number_record, k, "word {d} after {d}", .{ records[k].word, records[k - 1].word });
@@ -113,17 +112,17 @@ fn gcdiScopesNest(ctx: *Ctx) void {
     const records = ctx.rows(.number_record);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_gcdi) continue;
-        if (s.body_table != .number_block or blocks[s.body].form != .scopes) {
+        if (s.body_table != .number_block or blocks[law.num(s.body)].form != .scopes) {
             ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
-        const b = blocks[s.body];
+        const b = blocks[law.num(s.body)];
         if (b.rest.len != 0) ctx.fail(.number_block, s.body, "{d} bytes after {d} records", .{ b.rest.len, b.records.count });
         var depth: u32 = 0;
         for (law.num(b.records.first)..b.records.end()) |k| {
             switch (records[k].unknown_8) {
-                c.LW_NUMBER_SCOPE_OPEN => depth += 1,
-                c.LW_NUMBER_SCOPE_CLOSE => {
+                @backingInt(law.types.NumberScope.open) => depth += 1,
+                @backingInt(law.types.NumberScope.close) => {
                     if (depth == 0) {
                         ctx.fail(.number_record, k, "a close with no scope open", .{});
                         break;
@@ -235,12 +234,12 @@ fn imageLengthsFollow(ctx: *Ctx) void {
     }
 }
 
-const tag_gcpr = law.fourcc("GCPR");
-const tag_flag = law.fourcc("FLAG");
-const tag_hlpx = law.fourcc("HLPX");
-const tag_hlpu = law.fourcc("HLPU");
-const tag_palm = law.fourcc("PALM");
-const tag_hlpw = law.fourcc("HLPW");
+const tag_gcpr = law.tag("GCPR");
+const tag_flag = law.tag("FLAG");
+const tag_hlpx = law.tag("HLPX");
+const tag_hlpu = law.tag("HLPU");
+const tag_palm = law.tag("PALM");
+const tag_hlpw = law.tag("HLPW");
 const gcpr_zeros = 13;
 const flag_values = [_]u32{ 0, 2 };
 
@@ -255,16 +254,16 @@ fn smallSections(ctx: *Ctx) void {
             tag_gcpr, tag_flag, tag_hlpw => null,
             else => continue,
         };
-        const held = if (s.tag == tag_hlpw) s.body_table == .text_block and texts[s.body].form == .counted and texts[s.body].rest.len == 0 else s.body_table == .number_block and numbers[s.body].rest.len == 0 and switch (s.tag) {
-            tag_gcpr => numbers[s.body].form == .zeros and numbers[s.body].value == gcpr_zeros,
-            tag_flag => numbers[s.body].form == .bytes and numbers[s.body].words.count == 1 and std.mem.indexOfScalar(u32, &flag_values, numbers[s.body].words.first.at(words).value) != null,
-            else => numbers[s.body].form == .little_words and numbers[s.body].words.count == 1 and numbers[s.body].words.first.at(words).value == want.?,
+        const held = if (s.tag == tag_hlpw) s.body_table == .text_block and texts[law.num(s.body)].form == .counted and texts[law.num(s.body)].rest.len == 0 else s.body_table == .number_block and numbers[law.num(s.body)].rest.len == 0 and switch (s.tag) {
+            tag_gcpr => numbers[law.num(s.body)].form == .zeros and numbers[law.num(s.body)].value == gcpr_zeros,
+            tag_flag => numbers[law.num(s.body)].form == .bytes and numbers[law.num(s.body)].words.count == 1 and std.mem.indexOfScalar(u32, &flag_values, numbers[law.num(s.body)].words.first.at(words).value) != null,
+            else => numbers[law.num(s.body)].form == .little_words and numbers[law.num(s.body)].words.count == 1 and numbers[law.num(s.body)].words.first.at(words).value == want.?,
         };
         if (!held) ctx.fail(.section, i, "a {s} section in table {d} that does not hold what the law states", .{ &law.fourccText(s.tag), s.body_table });
     }
 }
 
-const tag_lpth = law.fourcc("LPTH");
+const tag_lpth = law.tag("LPTH");
 
 const guid_groups = [_]usize{ 8, 4, 4, 4, 12 };
 const guid_hyphen = '-';
@@ -292,20 +291,20 @@ fn linkGuids(ctx: *Ctx) void {
     }
 }
 
-const tag_path = law.fourcc("PATH");
+const tag_path = law.tag("PATH");
 
 fn pathSections(ctx: *Ctx) void {
     const blocks = ctx.rows(.text_block);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_path) continue;
-        if (s.body_table != .text_block or blocks[s.body].form != .path or blocks[s.body].rest.len != 0) {
+        if (s.body_table != .text_block or blocks[law.num(s.body)].form != .path or blocks[law.num(s.body)].rest.len != 0) {
             ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
     }
 }
 
-const tag_rtmp = law.fourcc("RTMP");
+const tag_rtmp = law.tag("RTMP");
 const run_time_menu = ".rtm";
 
 fn rtmpPaths(ctx: *Ctx) void {
@@ -313,38 +312,38 @@ fn rtmpPaths(ctx: *Ctx) void {
     const texts = ctx.rows(.text);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_rtmp) continue;
-        if (s.body_table != .text_block or blocks[s.body].form != .path or blocks[s.body].rest.len != 0 or blocks[s.body].texts.count == 0) {
+        if (s.body_table != .text_block or blocks[law.num(s.body)].form != .path or blocks[law.num(s.body)].rest.len != 0 or blocks[law.num(s.body)].texts.count == 0) {
             ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
-        const b = blocks[s.body];
+        const b = blocks[law.num(s.body)];
         const last = ctx.bytes(texts[b.texts.end() - 1].text);
         if (!std.mem.endsWith(u8, last, run_time_menu)) ctx.fail(.section, i, "a path to {s}", .{last});
     }
 }
 
-const tag_string_list = law.fourcc("STR#");
+const tag_string_list = law.tag("STR#");
 
 fn stringListSections(ctx: *Ctx) void {
     const blocks = ctx.rows(.text_block);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_string_list) continue;
-        if (s.body_table != .text_block or blocks[s.body].form != .short_list or blocks[s.body].rest.len != 0) ctx.fail(.section, i, "held in table {d}", .{s.body_table});
+        if (s.body_table != .text_block or blocks[law.num(s.body)].form != .short_list or blocks[law.num(s.body)].rest.len != 0) ctx.fail(.section, i, "held in table {d}", .{s.body_table});
     }
 }
 
-const tag_gtmi = law.fourcc("GTMI");
+const tag_gtmi = law.tag("GTMI");
 
 fn gtmiPairs(ctx: *Ctx) void {
     const blocks = ctx.rows(.number_block);
     const words = ctx.rows(.word);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_gtmi) continue;
-        if (s.body_table != .number_block or blocks[s.body].rest.len != 0 or blocks[s.body].words.count == 0) {
+        if (s.body_table != .number_block or blocks[law.num(s.body)].rest.len != 0 or blocks[law.num(s.body)].words.count == 0) {
             ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
-        const w = blocks[s.body].words.of(words);
+        const w = blocks[law.num(s.body)].words.of(words);
         if (w.len != 1 + 2 * @as(u64, w[0].value)) {
             ctx.fail(.section, i, "a count of {d} in {d} words", .{ w[0].value, w.len });
             continue;
@@ -354,7 +353,7 @@ fn gtmiPairs(ctx: *Ctx) void {
     }
 }
 
-const tag_hbin = law.fourcc("HBIN");
+const tag_hbin = law.tag("HBIN");
 const hbin_lead = 1;
 const hbin_head = 2;
 const hbin_entry = 5;
@@ -368,17 +367,17 @@ fn hbinEntries(ctx: *Ctx) void {
     } else false;
     for (sections, 0..) |s, i| {
         if (s.tag != tag_hbin) continue;
-        if (s.body_table != .number_block or blocks[s.body].rest.len != 0 or blocks[s.body].words.count < hbin_head) {
+        if (s.body_table != .number_block or blocks[law.num(s.body)].rest.len != 0 or blocks[law.num(s.body)].words.count < hbin_head) {
             ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
-        const w = blocks[s.body].words.of(words);
+        const w = blocks[law.num(s.body)].words.of(words);
         if (w[0].value != hbin_lead or w.len != hbin_head + hbin_entry * @as(u64, w[1].value)) ctx.fail(.section, i, "values {d} and {d} in {d} words", .{ w[0].value, w[1].value, w.len });
         if (!buffered) ctx.fail(.section, i, "no HBUF section beside it", .{});
     }
 }
 
-const tag_vims = law.fourcc("VIMS");
+const tag_vims = law.tag("VIMS");
 const vims_none = 0xffff;
 const vims_head = 3;
 
@@ -387,11 +386,11 @@ fn vimsPairs(ctx: *Ctx) void {
     const words = ctx.rows(.word);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_vims) continue;
-        if (s.body_table != .number_block or blocks[s.body].rest.len != 0 or blocks[s.body].words.count < vims_head) {
+        if (s.body_table != .number_block or blocks[law.num(s.body)].rest.len != 0 or blocks[law.num(s.body)].words.count < vims_head) {
             ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
-        const w = blocks[s.body].words.of(words);
+        const w = blocks[law.num(s.body)].words.of(words);
         if (w[0].value != vims_none or w[1].value != 0 or w.len != vims_head + 2 * @as(u64, w[2].value)) {
             ctx.fail(.section, i, "values {d} {d} {d} in {d} halves", .{ w[0].value, w[1].value, w[2].value, w.len });
             continue;
@@ -401,8 +400,8 @@ fn vimsPairs(ctx: *Ctx) void {
     }
 }
 
-const tag_adir = law.fourcc("ADir");
-const tag_ucrf = law.fourcc("UCRF");
+const tag_adir = law.tag("ADir");
+const tag_ucrf = law.tag("UCRF");
 const directory_version = 2;
 
 fn directoryMembers(ctx: *Ctx) void {
@@ -419,7 +418,7 @@ fn directoryMembers(ctx: *Ctx) void {
             ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
-        const d = directories[s.body];
+        const d = directories[law.num(s.body)];
         if (d.version != directory_version or d.unknown_0 != 0 or d.unknown_12 != 0 or d.unknown_16 != 0) ctx.fail(.directory, s.body, "version {d}, words {d} {d} {d}", .{ d.version, d.unknown_0, d.unknown_12, d.unknown_16 });
         if (d.entries.count != members) ctx.fail(.directory, s.body, "{d} entries for {d} UCRF sections", .{ d.entries.count, members });
         for (d.entries.of(entries), law.num(d.entries.first)..) |e, k| {
@@ -448,7 +447,7 @@ fn directoryMembers(ctx: *Ctx) void {
     }
 }
 
-const tag_fprt = law.fourcc("FPRT");
+const tag_fprt = law.tag("FPRT");
 const fprt_values = 6;
 
 fn fprtRectangles(ctx: *Ctx) void {
@@ -456,11 +455,11 @@ fn fprtRectangles(ctx: *Ctx) void {
     const words = ctx.rows(.word);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_fprt) continue;
-        if (s.body_table != .number_block or blocks[s.body].rest.len != 0 or blocks[s.body].words.count != fprt_values) {
+        if (s.body_table != .number_block or blocks[law.num(s.body)].rest.len != 0 or blocks[law.num(s.body)].words.count != fprt_values) {
             ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
-        const w = blocks[s.body].words.of(words)[0..fprt_values];
+        const w = blocks[law.num(s.body)].words.of(words)[0..fprt_values];
         const top: i16 = @bitCast(@as(u16, @truncate(w[2].value)));
         const left: i16 = @bitCast(@as(u16, @truncate(w[3].value)));
         const bottom: i16 = @bitCast(@as(u16, @truncate(w[4].value)));
@@ -473,11 +472,11 @@ fn lpthPaths(ctx: *Ctx) void {
     const blocks = ctx.rows(.text_block);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_lpth) continue;
-        if (s.body_table != .text_block or blocks[s.body].form != .paths) {
+        if (s.body_table != .text_block or blocks[law.num(s.body)].form != .paths) {
             ctx.fail(.section, i, "held in table {d}", .{s.body_table});
             continue;
         }
-        const b = blocks[s.body];
+        const b = blocks[law.num(s.body)];
         if (b.rest.len != 0) ctx.fail(.text_block, s.body, "{d} bytes after {d} paths", .{ b.rest.len, b.words.count / 2 });
     }
 }
@@ -495,7 +494,7 @@ fn tagValuesFramed(ctx: *Ctx) void {
 
 const major_shift = 24;
 
-const string_code = 0x30;
+const string_code = law.typeCode(0x30);
 const string_length_bytes = 4;
 const tab = 0x09;
 const line_feed = 0x0a;
@@ -596,13 +595,13 @@ fn variantAttributeCounts(ctx: *Ctx) void {
     }
 }
 
-const tag_str = law.fourcc("STR ");
+const tag_str = law.tag("STR ");
 
 fn strPascalStrings(ctx: *Ctx) void {
     const blocks = ctx.rows(.text_block);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_str or s.body_table != .text_block) continue;
-        if (blocks[s.body].form != .pascal) ctx.fail(.section, i, "text block of form {d}", .{blocks[s.body].form});
+        if (blocks[law.num(s.body)].form != .pascal) ctx.fail(.section, i, "text block of form {d}", .{blocks[law.num(s.body)].form});
     }
 }
 
@@ -619,7 +618,7 @@ const list_close = 1;
 const page_bytes = 0x10000;
 
 fn addressWidth(architecture: u32) usize {
-    return if (architecture == arch_i386 or architecture == arch_m386) narrow_width else wide_width;
+    return if (architecture == law.num(arch_i386) or architecture == law.num(arch_m386)) narrow_width else wide_width;
 }
 
 fn le(bytes: []const u8) u64 {
@@ -644,7 +643,7 @@ fn codeListEntries(ctx: *Ctx, k: law.types.Code, i: usize, start: u32) void {
 
 fn codeListPages(ctx: *Ctx, k: law.types.Code, i: usize, start: u32, region: []const u8) void {
     const pages = ctx.bytes(k.pages);
-    const width = addressWidth(k.architecture);
+    const width = addressWidth(law.num(k.architecture));
     const n: usize = @intCast(le(pages[0..half]));
     var at: usize = half;
     for (0..n) |page| {
@@ -736,17 +735,17 @@ fn codeCallFixups(ctx: *Ctx) void {
     }
 }
 
-const tag_hbuf = law.fourcc("HBUF");
-const tag_fpts = law.fourcc("FPTS");
+const tag_hbuf = law.tag("HBUF");
+const tag_fpts = law.tag("FPTS");
 
 fn hbufTexts(ctx: *Ctx) void {
     const blocks = ctx.rows(.text_block);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_hbuf) continue;
-        if (s.body_table != .text_block or blocks[s.body].form != .counted_list) {
+        if (s.body_table != .text_block or blocks[law.num(s.body)].form != .counted_list) {
             ctx.fail(.section, i, "held in table {d}", .{s.body_table});
-        } else if (blocks[s.body].rest.len != 0) {
-            ctx.fail(.text_block, s.body, "{d} bytes after the texts", .{blocks[s.body].rest.len});
+        } else if (blocks[law.num(s.body)].rest.len != 0) {
+            ctx.fail(.text_block, s.body, "{d} bytes after the texts", .{blocks[law.num(s.body)].rest.len});
         }
     }
 }
@@ -755,10 +754,10 @@ fn fptsTagStores(ctx: *Ctx) void {
     const stores = ctx.rows(.tag_store);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_fpts) continue;
-        if (s.body_table != .tag_store or stores[s.body].form != .diagram) {
+        if (s.body_table != .tag_store or stores[law.num(s.body)].form != .diagram) {
             ctx.fail(.section, i, "held in table {d}", .{s.body_table});
-        } else if (stores[s.body].rest.len != 0) {
-            ctx.fail(.tag_store, s.body, "{d} bytes after the tags", .{stores[s.body].rest.len});
+        } else if (stores[law.num(s.body)].rest.len != 0) {
+            ctx.fail(.tag_store, s.body, "{d} bytes after the tags", .{stores[law.num(s.body)].rest.len});
         }
     }
 }
@@ -799,7 +798,7 @@ fn printUnknown4(ctx: *Ctx) void {
     }
 }
 
-const tag_cpst = law.fourcc("CPST");
+const tag_cpst = law.tag("CPST");
 const link_vivi = law.fourcc("VIVI");
 
 fn polymorphicMenuTexts(ctx: *Ctx) void {
@@ -815,7 +814,7 @@ fn polymorphicMenuTexts(ctx: *Ctx) void {
             ctx.fail(.section, i, "a CPST section held in {s}", .{@tagName(s.body_table)});
             continue;
         }
-        const b = ctx.rows(.text_block)[s.body];
+        const b = ctx.rows(.text_block)[law.num(s.body)];
         if (b.texts.count != instances) ctx.fail(.text_block, s.body, "{d} texts for {d} VIVI links", .{ b.texts.count, instances });
     }
     if (menus != 1) ctx.fail(.section, law.none, "{d} CPST sections", .{menus});

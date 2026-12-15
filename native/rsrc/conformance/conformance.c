@@ -8,7 +8,7 @@
 #include <sys/stat.h>
 #include <time.h>
 
-#include "labwright_rsrc.h"
+#include "describe.h"
 
 enum { HEADER_LEN = 32, DATA_OFFSET = 32, WORD = 4, DESCRIPTOR_LEN = 20, BLOCK_ENTRY_LEN = 12 };
 enum { H_INFO_OFFSET = 16, H_INFO_SIZE = 20, H_DATA_OFFSET = 24, H_DATA_SIZE = 28 };
@@ -925,17 +925,8 @@ static int by_tag(const void *a, const void *b) {
 }
 
 static const char *rule_name(uint32_t rule) {
-  uint32_t n = 0;
-  const lw_rule_info *rules = lw_rows(NULL, LW_T_RULE_INFO, &n);
-  for (uint32_t i = 0; i < n; i++)
-    if (rules[i].rule == rule) {
-      static char name[256];
-      size_t len = 0;
-      const uint8_t *pool = lw_pool(NULL, &len);
-      snprintf(name, sizeof name, "%.*s", (int)rules[i].name.len, (const char *)pool + rules[i].name.at);
-      return name;
-    }
-  return "?";
+  const char *name = lw_rule_name((lw_rule)rule);
+  return name ? name : "?";
 }
 
 static void summary(double wall) {
@@ -1161,14 +1152,6 @@ static int dump(const char *path) {
 static const uint8_t *catalog_pool;
 static size_t catalog_pool_len;
 
-static int same_text(lw_span a, lw_span b) {
-  return a.len == b.len && !memcmp(catalog_pool + a.at, catalog_pool + b.at, a.len);
-}
-
-static int is_text(lw_span a, const char *b) {
-  return a.len == strlen(b) && !memcmp(catalog_pool + a.at, b, a.len);
-}
-
 static int catalog_spans_in_pool(void) {
   int bad = 0;
   for (lw_table t = 0; t < lw_table_count(); t++) {
@@ -1191,60 +1174,13 @@ static int catalog_spans_in_pool(void) {
   return bad;
 }
 
-static int open_enum(lw_span type) {
-  for (lw_table t = 0; t < lw_table_count(); t++) {
-    const lw_table_info *info = lw_describe(t);
-    for (uint16_t f = 0; f < info->field_count; f++) {
-      const lw_field *field = &info->fields[f];
-      if ((field->flags & LW_FIELD_FLAG_OPEN) && field->values && is_text(type, field->values)) return 1;
-    }
-  }
-  return 0;
-}
-
-static int check_enums(void) {
-  uint32_t n = 0;
+static int check_catalog(void) {
   catalog_pool = lw_pool(NULL, &catalog_pool_len);
-  if (catalog_spans_in_pool()) return 1;
-  const lw_enum_value *values = lw_rows(NULL, LW_T_ENUM_VALUE, &n);
-  int bad = 0;
-  for (uint32_t i = 0; i < n; i++) {
-    uint32_t first = i;
-    while (first > 0 && same_text(values[first - 1].type, values[i].type)) first--;
-    for (uint32_t j = 0; j < first; j++)
-      if (same_text(values[j].type, values[i].type)) {
-        fprintf(stderr, "the values of %.*s are not contiguous\n", (int)values[i].type.len, (const char *)catalog_pool + values[i].type.at);
-        bad = 1;
-      }
-    if (values[i].is_flag != values[first].is_flag) bad = 1;
-    int repeated = 0;
-    for (uint32_t j = first; j < i; j++) repeated |= values[j].value == values[i].value;
-    int misplaced = is_text(values[i].type, "lw_sentinel") ? 0 : open_enum(values[i].type) ? repeated : values[i].value != i - first;
-    int alias = i > first && values[i - 1].value == values[i].value;
-    if (values[i].is_flag ? (values[i].value == 0 || (repeated && !alias)) : misplaced) {
-      fprintf(stderr, "%.*s.%.*s has the value %u\n", (int)values[i].type.len, (const char *)catalog_pool + values[i].type.at, (int)values[i].name.len,
-              (const char *)catalog_pool + values[i].name.at, values[i].value);
-      bad = 1;
-    }
-  }
-  for (lw_table t = 0; t < lw_table_count(); t++) {
-    const lw_table_info *info = lw_describe(t);
-    for (uint16_t f = 0; f < info->field_count; f++) {
-      const char *e = info->fields[f].values;
-      if (!e) continue;
-      uint32_t i = 0;
-      while (i < n && !is_text(values[i].type, e)) i++;
-      if (i == n) {
-        fprintf(stderr, "%s.%s names the enumeration %s, which LW_T_ENUM_VALUE does not list\n", info->table, info->fields[f].name, e);
-        bad = 1;
-      }
-    }
-  }
-  return bad;
+  return catalog_spans_in_pool();
 }
 
 int main(int argc, char **argv) {
-  if (check_enums()) return 2;
+  if (check_catalog()) return 2;
   decompressor = libdeflate_alloc_decompressor();
   compute_has_undecoded();
   compute_payload_kinds();

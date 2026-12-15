@@ -2,7 +2,6 @@ const std = @import("std");
 const digest = @import("digest.zig");
 pub const internal = @import("labwright_rsrc");
 pub const lw = internal.api;
-pub const c = @import("c");
 pub const Table = lw.Table;
 pub const Doc = lw.Doc;
 pub const Status = lw.Status;
@@ -48,7 +47,7 @@ pub const Law = struct {
     expect: Exception = .{},
     pins: ?[]const Pin = null,
     key: KeyForm = .number,
-    key_enum: []const u8 = "",
+    key_enum: ?*const fn (u64) ?[]const u8 = null,
 };
 
 pub const Example = struct { file: u32, seq: u32, text: []const u8 };
@@ -188,32 +187,46 @@ pub fn catalogText(span: lw.CatalogSpan) []const u8 {
     return p[span.at..][0..span.len];
 }
 
-pub fn enumName(type_name: []const u8, value: u64) ?[]const u8 {
-    for (catalog(.enum_value)) |v| {
-        if (v.value == value and std.mem.eql(u8, catalogText(v.type), type_name)) return catalogText(v.name);
-    }
-    return null;
+pub fn namer(comptime E: type) *const fn (u64) ?[]const u8 {
+    return &struct {
+        fn name(v: u64) ?[]const u8 {
+            inline for (@typeInfo(E).@"enum".field_names, @typeInfo(E).@"enum".field_values) |n, x| if (x == v) return n;
+            return null;
+        }
+    }.name;
 }
 
-pub fn fourcc(comptime s: *const [4]u8) u32 {
-    return std.mem.readInt(u32, s, .big);
+pub fn fourcc(comptime s: *const [4]u8) types.declare.Fourcc {
+    return @fromBackingInt(std.mem.readInt(u32, s, .big));
 }
 
-pub fn fourccText(v: u32) [4]u8 {
+pub fn tag(comptime s: *const [4]u8) @FieldType(types.Section, "tag") {
+    return @fromBackingInt(std.mem.readInt(u32, s, .big));
+}
+
+pub fn class(code: u16) types.ClassCodeKey {
+    return @fromBackingInt(code);
+}
+
+pub fn typeCode(code: u8) types.TypeCodeKey {
+    return @fromBackingInt(code);
+}
+
+pub fn fourccText(v: anytype) [4]u8 {
     var out: [4]u8 = undefined;
-    std.mem.writeInt(u32, &out, v, .big);
+    std.mem.writeInt(u32, &out, num(v), .big);
     for (&out) |*ch| {
         if (ch.* < 0x20 or ch.* >= 0x7f) ch.* = '?';
     }
     return out;
 }
 
-pub fn viewOf(views: Rows(.type_view), t: types.TypeRow) types.TypeView {
+pub fn viewOf(views: Rows(.type_view), t: anytype) types.TypeView {
     return views[num(t)];
 }
 
 pub fn num(x: anytype) u32 {
-    return if (@typeInfo(@TypeOf(x)) == .@"enum") @backingInt(x) else @intCast(x);
+    return if (@typeInfo(@TypeOf(x)) == .@"enum") @backingInt(x) else if (@typeInfo(@TypeOf(x)) == .optional) @intCast(x.?) else @intCast(x);
 }
 
 pub fn inRun(row: anytype, first: anytype, n: u32) bool {
@@ -253,7 +266,7 @@ pub const OwnRecords = struct {
 };
 
 pub fn ownRecords(records: Rows(.record), object: types.Object) OwnRecords {
-    const r = object.record.index() orelse return .{ .records = records, .at = 0, .end = 0 };
+    const r = object.record.index();
     if (r >= records.len) return .{ .records = records, .at = 0, .end = 0 };
     return .{ .records = records, .at = r + 1, .end = records[r].end };
 }
@@ -289,11 +302,11 @@ pub const Named = struct {
     last_signal_kind: u32 = none,
     const_value: u32 = none,
     select_count: u32 = none,
-    constant_class: u32 = none,
-    text_label_class: u32 = none,
+    constant_class: types.ClassCodeKey = no_class,
+    text_label_class: types.ClassCodeKey = no_class,
     type_desc_index: u32 = none,
     caption: u32 = none,
-    xnode_class: u32 = none,
+    xnode_class: types.ClassCodeKey = no_class,
     image_res_id: u32 = none,
 };
 
@@ -301,8 +314,8 @@ pub var named: Named = .{};
 
 pub var holds: [Table.count][Table.count]bool = @splat(@splat(false));
 
-fn holdRows(t: usize, f: rows.FieldType, refers: Table) void {
-    if (f == .rows and @backingInt(refers) < Table.count and @backingInt(refers) != t) holds[t][@backingInt(refers)] = true;
+fn holdRows(t: usize, f: rows.FieldType, refers: u16) void {
+    if (f == .rows and refers < Table.count and refers != t) holds[t][refers] = true;
 }
 
 pub fn indexCatalog() void {
@@ -317,7 +330,7 @@ pub fn indexCatalog() void {
         holds[i][j] = true;
     };
     for (catalog(.class), 0..) |k, i| {
-        if (@backingInt(k.heap) < heap_kinds) class_row[@backingInt(k.heap)][k.code] = @intCast(i);
+        if (@backingInt(k.heap) < heap_kinds) class_row[@backingInt(k.heap)][@backingInt(k.code)] = @intCast(i);
     }
     for (catalog(.attribute), 0..) |a, i| {
         if (@backingInt(a.id_space) < id_spaces) attribute_row[@backingInt(a.id_space)][a.id] = @intCast(i);
@@ -326,11 +339,11 @@ pub fn indexCatalog() void {
         .last_signal_kind = attributeNamed("lastSignalKind"),
         .const_value = attributeNamed("constValue"),
         .select_count = attributeNamed("selectNRightType"),
-        .constant_class = classKeyed(c.LW_HEAP_KIND_DIAGRAM, "constant"),
-        .text_label_class = classKeyed(c.LW_HEAP_KIND_DIAGRAM, "text_label"),
+        .constant_class = classKeyed(.diagram, "constant"),
+        .text_label_class = classKeyed(.diagram, "text_label"),
         .type_desc_index = attributeNamed("typeDescIndex"),
         .caption = opcodeNamed("caption"),
-        .xnode_class = classKeyed(c.LW_HEAP_KIND_DIAGRAM, "xnode"),
+        .xnode_class = classKeyed(.diagram, "xnode"),
         .image_res_id = attributeNamed("imageResID"),
     };
 }
@@ -357,15 +370,17 @@ pub fn isOpcode(r: types.Record, id: u32) bool {
     return r.shape == .bytes and r.flags.opcode and r.id & byte_mask == id;
 }
 
-fn classKeyed(heap: u16, key: []const u8) u32 {
+const no_class: types.ClassCodeKey = @fromBackingInt(std.math.maxInt(u16));
+
+fn classKeyed(heap: types.HeapKind, key: []const u8) types.ClassCodeKey {
     for (catalog(.class)) |k| {
-        if (@backingInt(k.heap) == heap and std.mem.eql(u8, catalogText(k.key), key)) return k.code;
+        if (k.heap == heap and std.mem.eql(u8, catalogText(k.key), key)) return k.code;
     }
-    return none;
+    return no_class;
 }
 
 pub fn classOf(o: types.Object) ?types.Class {
-    const r = class_row[@backingInt(o.heap)][o.class_code];
+    const r = class_row[@backingInt(o.heap)][@backingInt(o.class_code)];
     return if (r == no_row) null else catalog(.class)[r];
 }
 

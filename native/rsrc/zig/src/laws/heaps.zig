@@ -1,7 +1,6 @@
 const std = @import("std");
 const law = @import("law.zig");
 const Ctx = law.Ctx;
-const c = law.c;
 
 const u16_limit = 0xffff;
 const signal_reserved_bits = 0x3000;
@@ -13,7 +12,7 @@ const ring_value_list = 0x1ea;
 const std_num_min_list = 0x220;
 const std_num_inc_list = 0x222;
 const f64_bytes = 8;
-const enum_ring_class = 0x57;
+const enum_ring_class = law.class(0x57);
 
 fn heapsFramedToEnd(ctx: *Ctx) void {
     for (ctx.rows(.heap), 0..) |h, i| {
@@ -127,7 +126,7 @@ fn ringValueListsInRings(ctx: *Ctx) void {
     if (owned != lists) ctx.fail(.record, law.none, "{d} of {d} lists 0x1ea lie in an enum or ring", .{ owned, lists });
 }
 
-const item_list_class = 0x0d;
+const item_list_class = law.class(0x0d);
 const string_table_opcode = 0x2e;
 const shown_item = 0x90;
 const const_value = 0x26c;
@@ -168,7 +167,7 @@ fn ringValuesMatchItems(ctx: *Ctx) void {
             break;
         };
         const items = ringItems(ctx, records, objects, @intCast(i));
-        const code: ?u8 = if (o.type == .none) null else law.viewOf(views, o.type).resolved.at(types).code;
+        const code: ?u8 = if (o.type == .none) null else @backingInt(law.viewOf(views, o.type).resolved.at(types).code);
         var values: u32 = 0;
         var value_at_shown: ?i64 = null;
         if (list) |l| {
@@ -202,7 +201,7 @@ fn isBytesAttribute(r: law.types.Record, id: u32) bool {
     return r.shape == .bytes and law.isAttribute(r, id);
 }
 
-fn ownedBytesAttributes(ctx: *Ctx, heap: law.types.HeapKind, class: u16, id: u32) u32 {
+fn ownedBytesAttributes(ctx: *Ctx, heap: law.types.HeapKind, class: law.types.ClassCodeKey, id: u32) u32 {
     const records = ctx.rows(.record);
     var owned: u32 = 0;
     for (ctx.rows(.object)) |o| {
@@ -218,7 +217,7 @@ fn ownedBytesAttributes(ctx: *Ctx, heap: law.types.HeapKind, class: u16, id: u32
 const ole_compound_file = 0x117;
 const ole_signature = [_]u8{ 0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1 };
 const ole_sector = 512;
-const automation_refnum_class = 0xaf;
+const automation_refnum_class = law.class(0xaf);
 
 fn oleCompoundFiles(ctx: *Ctx) void {
     var files: u32 = 0;
@@ -233,7 +232,7 @@ fn oleCompoundFiles(ctx: *Ctx) void {
 }
 
 const xcontrol_variant = 0x17c;
-const xcontrol_class = 0x102;
+const xcontrol_class = law.class(0x102);
 const variant_head = 8;
 const type_head_min = 4;
 
@@ -264,7 +263,7 @@ fn xcontrolVariants(ctx: *Ctx) void {
 }
 
 const dotnet_type_name = 0x23a;
-const invoke_parameter_class = 0x112;
+const invoke_parameter_class = law.class(0x112);
 const printable_first = 0x20;
 const printable_last = 0x7e;
 const assembly_version = ", Version=";
@@ -285,13 +284,13 @@ fn dotnetTypeNames(ctx: *Ctx) void {
 }
 
 const xnode_terminal_text = 0x8c;
-const xnode_terminal_class = 0x106;
+const xnode_terminal_class = law.class(0x106);
 const menu = 0xfa;
-const menu_owner_class = 0x68;
+const menu_owner_class = law.class(0x68);
 const menu_root_at = 24;
 const menu_root = "\x00\x00\x00\x08Menu Bar";
 
-fn ownedOpcodes(ctx: *Ctx, heap: law.types.HeapKind, class: u16, id: u32) u32 {
+fn ownedOpcodes(ctx: *Ctx, heap: law.types.HeapKind, class: law.types.ClassCodeKey, id: u32) u32 {
     const records = ctx.rows(.record);
     var owned: u32 = 0;
     for (ctx.rows(.object)) |o| {
@@ -328,7 +327,7 @@ fn xnodeTextsAndMenus(ctx: *Ctx) void {
 
 const plot_image_list = 0x242;
 const entry_group = 0x19;
-const graph_class = 0x5e;
+const graph_class = law.class(0x5e);
 const plot_image_slots = [_]u16{ 0x1f, 0x20, 0x21 };
 
 fn plotImageSlotsHold(ctx: *Ctx, records: law.Rows(.record), entry: u32) bool {
@@ -421,7 +420,7 @@ fn heapTypeIndicesInRun(ctx: *Ctx) void {
     if (lowest != law.none and lowest != 1) ctx.fail(.object, law.none, "the lowest heap type index is {d}, not 1", .{lowest});
 }
 
-const older_forms = [_]u32{ law.fourcc("BDHc"), law.fourcc("FPHc"), law.fourcc("BDHP"), law.fourcc("FPHP") };
+const older_forms = [_]@TypeOf(law.tag("BDHc")){ law.tag("BDHc"), law.tag("FPHc"), law.tag("BDHP"), law.tag("FPHP") };
 
 fn olderFormsFaulted(ctx: *Ctx) void {
     const sections = ctx.rows(.section);
@@ -429,7 +428,7 @@ fn olderFormsFaulted(ctx: *Ctx) void {
     var heaps: u32 = 0;
     var faulted: u32 = 0;
     for (sections, 0..) |s, i| {
-        const older = std.mem.indexOfScalar(u32, &older_forms, s.tag) != null;
+        const older = std.mem.indexOfScalar(@TypeOf(law.tag("BDHc")), &older_forms, s.tag) != null;
         var n: u32 = 0;
         for (faults) |f| n += @intFromBool(@backingInt(f.section) == i and f.reason == .older_form_not_derived);
         if (n != @intFromBool(older)) ctx.fail(.section, i, "{d} faults of reason older_form_not_derived", .{n});
@@ -453,7 +452,7 @@ pub const laws = [_]law.Law{
     .{ .name = "older_forms_faulted", .statement = "a section has one fault of reason older_form_not_derived when its tag is BDHc, FPHc, BDHP or FPHP and none otherwise, and a document that holds a heap section (tag BDH* or FPH*) and derives no object has such a fault", .needs = &.{ .section, .fault, .object }, .check = olderFormsFaulted },
     .{ .name = "c_heap_values_counted", .statement = "a c heap holds one value per object or reference whose tag 0xfd stands alone and four per number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164", .needs = &.{ .c_heap, .record }, .check = cHeapValuesCounted },
     .{ .name = "heaps_framed_to_end", .statement = "every heap is framed into records to its last byte", .needs = &.{.heap}, .check = heapsFramedToEnd },
-    .{ .name = "uncataloged_record_ids", .statement = "the number of distinct ids the catalog lacks, by id space, equals the pinned table", .needs = &.{ .record, .heap, .attribute }, .check = uncatalogedRecordIds, .finish = uncatalogedRecordIdsFinish, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
+    .{ .name = "uncataloged_record_ids", .statement = "the number of distinct ids the catalog lacks, by id space, equals the pinned table", .needs = &.{ .record, .heap, .attribute }, .check = uncatalogedRecordIds, .finish = uncatalogedRecordIdsFinish, .key = .enumeration, .key_enum = law.namer(law.types.IdSpace), .pins = &.{
         .{ .key = "attribute", .count = 176 },
         .{ .key = "opcode", .count = 13 },
         .{ .key = "reference", .count = 37 },

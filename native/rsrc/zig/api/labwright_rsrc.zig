@@ -147,7 +147,6 @@ const Undecoded = declare.Undecoded;
 const Classed = declare.Classed;
 const CatalogText = declare.CatalogText;
 const AnyRow = declare.AnyRow;
-const Key = declare.Key;
 const Bool = declare.Bool;
 const Nullable = declare.Nullable;
 const Reserved = declare.Reserved;
@@ -155,6 +154,11 @@ const Rect = declare.Rect;
 const Point = declare.Point;
 const Size = declare.Size;
 const Colors = declare.Colors;
+
+/// A key of catalog table `t`, held in `Backing`: an unsigned integer, or `Fourcc`.
+pub fn Key(comptime t: Table, comptime Backing: type) type {
+    return declare.Key(t, Backing);
+}
 
 /// A row of table `t` that is always present.
 pub fn Ref(comptime t: Table) type {
@@ -359,6 +363,14 @@ pub const lw_retain: Function(fn (doc: ?*const Doc) callconv(.c) void) = .{ .rol
 /// Drops a reference to the document. The last reference dropped frees the document and every
 /// pointer obtained from it.
 pub const lw_release: Function(fn (doc: ?*const Doc) callconv(.c) void) = .{ .roles = .{.in} };
+
+/// The number of tables: one more than the last value of lw_table. A binding compares it, and
+/// lw_row_size, with the tables it was generated for, to refuse a library built from other
+/// declarations.
+pub const lw_table_count: Function(fn () callconv(.c) u16) = .{};
+
+/// The size in bytes of a row of `table`, or 0 for a value that is not a table.
+pub const lw_row_size: Function(fn (table: Table) callconv(.c) u16) = .{ .roles = .{.in} };
 
 /// Writing
 pub const writing: Heading = .{};
@@ -653,9 +665,12 @@ pub const Table = enum(u16) {
         return @backingInt(t);
     }
 
+    /// The number of stored tables, which are numbered before every other table.
+    pub const stored_count = declare.storedCount(@This(), declare.tableMetas(@import("labwright_rsrc.zig")));
+
     /// Whether the table is stored.
     pub fn isStored(t: Table) bool {
-        return metaOf(t).layer == .stored;
+        return @backingInt(t) < stored_count;
     }
 };
 
@@ -3218,8 +3233,7 @@ pub const ViOptionFlags = packed struct(u32) {
     should_inline: bool = false,
     /// recalculate the front panel's data space
     recalculate_panel_data_space: bool = false,
-    /// a polymorphic VI; not observed, while polymorphic VIs are observed of kind
-    /// LW_VI_KIND_POLYMORPHIC
+    /// a polymorphic VI, while polymorphic VIs are observed of kind LW_VI_KIND_POLYMORPHIC
     polymorphic_vi: bool = false,
     /// a LabVIEW class may be passed to a shared library
     can_pass_class_to_dll: bool = false,
@@ -3247,7 +3261,7 @@ pub const ViOptionFlags = packed struct(u32) {
     suppress_instance_halo: bool = false,
 
     /// The bits that no examined file sets.
-    pub const not_observed = [_]std.meta.FieldEnum(ViOptionFlags){ .tagged_and_not_edited, .debug_window_vi, .undo_redo_changed_no_types, .inline_if_possible, .transaction_failing, .sse_optimization_off, .student_only, .evaluation_only, .recalculate_panel_data_space, .can_pass_class_to_dll, .undo_redo_in_progress, .do_not_clone, .private_data_for_class };
+    pub const not_observed = [_]std.meta.FieldEnum(ViOptionFlags){ .tagged_and_not_edited, .debug_window_vi, .undo_redo_changed_no_types, .inline_if_possible, .transaction_failing, .sse_optimization_off, .student_only, .evaluation_only, .recalculate_panel_data_space, .polymorphic_vi, .can_pass_class_to_dll, .undo_redo_in_progress, .do_not_clone, .private_data_for_class };
 };
 
 /// Bits of lw_save_record.window_flags whose name is known.

@@ -1,61 +1,62 @@
 const std = @import("std");
-const c = @import("c");
-const refs = @import("refs");
+const declared = @import("api");
 const row_types = @import("rows.zig");
+const schema = @import("schema.zig");
 const doc_file = @import("doc.zig");
 const parse_file = @import("parse.zig");
 const emit_file = @import("emit.zig");
-const enums_file = @import("enums.zig");
+const catalog_pool = @import("catalogue_pool.zig");
 const lazy = @import("lazy.zig");
 
-/// Every row type, enumeration, flag set and row reference of the tables, generated from
-/// `lw_describe` and `LW_T_ENUM_VALUE` into `src/generated/lw_types.zig` by `zig build gen`, which
-/// `zig build test` checks is current. A row is an `extern struct` laid out as the header's; its
-/// fields are named as `lw_describe` names them: `lw_object.bounds[4]` is `left`, `top`, `right`
-/// and `bottom`, and `lw_wire.ends_first` with `ends_count` is `ends`, a `Run`. A field that holds
-/// a row of a table is that table's row reference (`types.FrameRow`), an enumeration the field
-/// holds is a Zig `enum` (non-exhaustive where the field may hold values it does not name), a set
-/// of flags a `packed struct` with a field per named bit, and a span says which pool it points into.
-/// A field whose meaning depends on another (`lw_field.selector`) is a plain integer, read as the
-/// case of its selector that `lw_describe` lists says. `Row(t).Key` holds the parts of a table's
-/// key, and a field that names a catalog row with its selector gives that row's key, as
-/// `object.classKey()`.
-pub const types = @import("lw_types");
+/// The declarations of the public interface, `api/labwright_rsrc.zig`: every row type, enumeration,
+/// flag set and row reference of the tables, and what the declarations say of each table
+/// (`types.metaOf`). A row is an `extern struct` laid out as the header's: a field that holds a row
+/// of a table is that table's `Ref` or, when it can name no row, `OptRef`; a run is a `Run`; an
+/// enumeration a Zig `enum`, non-exhaustive where the field may hold values it does not name; a set of
+/// flags a `packed struct` with a field per named bit; a span says what its bytes are and which pool
+/// they lie in; an array of the header is a struct of its named elements (`bounds.left`). A field
+/// whose meaning depends on another (`metaOf(t).select`) holds the integer the header holds.
+pub const types = declared;
 /// Every table, `lw_table`.
-pub const Table = types.Table;
+pub const Table = declared.Table;
 /// The row type of table `t`.
-pub const Row = types.Row;
-/// The row reference of table `t`: a row number or `.none`. `r.at(rows)` is the row, `r` not
-/// `.none`; `r.get(rows)` the row, or null when `r` is `.none` or past `rows`; `r.index()` the
-/// number, or null for `.none`; `r.is(i)` whether it is row `i`; `Ref(t).of(i)` the reference to
-/// row `i`.
-pub const Ref = types.Ref;
-/// The Zig type of an enumeration of the header, by the name `lw_field.values` gives it.
-pub const Enum = types.Enum;
+pub const Row = declared.Row;
+/// The row reference of table `t` that always names a row: `r.at(rows)` is the row; `r.index()` the
+/// number; `r.is(i)` whether it is row `i`; `Ref(t).of(i)` the reference to row `i`.
+pub const Ref = declared.Ref;
+/// The row reference of table `t` that may be `.none`: `r.get(rows)` the row, or null when `r` is
+/// `.none` or past `rows`; `r.index()` the number, or null for `.none`.
+pub const OptRef = declared.OptRef;
 /// Rows `first` up to `first + count` of table `t`. `run.of(rows)` is those rows, `run.nth(k)` the
 /// reference to the `k`th of them, `run.end()` the number of the row after them and `run.has(r)`
 /// whether row `r` is one of them.
-pub fn Run(comptime t: Table) type {
-    return refs.Run(t, Row(t));
+pub const Run = declared.Run;
+/// The parts of the key of table `t`, as `lw_find` matches them, part 1 first.
+pub fn Key(comptime t: Table) type {
+    return declared.declare.KeyOf(declared, t);
 }
 /// A text of a document in the code page of the file: `Doc.text` reads it in UTF-8, `Doc.bytes`
 /// as the file holds it.
-pub const TextSpan = refs.TextSpan;
+pub const TextSpan = declared.declare.TextSpan;
+/// A text of a document in UTF-8, read with `Doc.bytes`.
+pub const Utf8Span = declared.declare.Utf8Span;
 /// Bytes of a document's pool, read with `Doc.bytes`.
-pub const BytesSpan = refs.BytesSpan;
+pub const BytesSpan = declared.declare.BytesSpan;
 /// Bytes of the catalog pool, read with `catalogText`.
-pub const CatalogSpan = refs.CatalogSpan;
+pub const CatalogSpan = declared.declare.CatalogText;
 /// The outcome of a C function, `lw_status`.
 pub const Status = row_types.Status;
-/// Where a table's rows come from, `lw_layer`.
-pub const Layer = types.Layer;
-/// How a field's bytes are read, `lw_field_type`.
-pub const FieldType = types.FieldType;
-/// One case of a field whose meaning depends on another, as `lw_case` lays it out.
-pub const Case = extern struct { value: u32, mask: u32, type: FieldType, reserved: u8, refers: Table };
-/// One field of a table, as `lw_field` lays it out.
-pub const Field = extern struct { name: [*:0]const u8, doc: [*:0]const u8, offset: u16, size: u16, type: FieldType, is_key: u8, refers: Table, values: ?[*:0]const u8, flags: types.FieldFlags, case_count: u16, selector: ?[*:0]const u8, cases: ?[*]const Case };
-/// One table, as `lw_table_info` lays it out.
+/// Where a table's rows come from.
+pub const Layer = declared.declare.Layer;
+/// How a field's bytes are read, as `describe` gives it.
+pub const FieldType = row_types.FieldType;
+/// One case of a field whose meaning depends on another.
+pub const Case = extern struct { value: u32, mask: u32, type: FieldType, reserved: u8, refers: u16 };
+/// One field of a table as `describe` gives it.
+pub const Field = extern struct { name: [*:0]const u8, doc: [*:0]const u8, offset: u16, size: u16, type: FieldType, is_key: u8, refers: u16, values: ?[*:0]const u8, flags: FieldFlags, case_count: u16, selector: ?[*:0]const u8, cases: ?[*]const Case };
+/// What else holds of a field.
+pub const FieldFlags = packed struct(u16) { nullable: bool = false, open: bool = false, sorted: bool = false, role_unknown: bool = false, _: u12 = 0 };
+/// One table as `describe` gives it.
 pub const TableInfo = extern struct { table: [*:0]const u8, name: [*:0]const u8, doc: [*:0]const u8, fields: [*]const Field, field_count: u16, row_size: u16, layer: Layer, placed_fields: u8 };
 /// `LW_NONE`: a row, or a u32, that has no value.
 pub const none = row_types.none;
@@ -64,7 +65,7 @@ pub const no_table = row_types.no_table;
 /// `LW_NO_FIELD`: a field index that has no value.
 pub const no_field = row_types.no_field;
 /// The alignment every row pointer has at least.
-pub const row_align = refs.row_align;
+pub const row_align = declared.declare.row_align;
 
 /// Why `parse` fails, one error per failing `lw_status` of `lw_parse`.
 pub const ParseError = parse_file.FileError;
@@ -79,60 +80,20 @@ pub const EmitForm = emit_file.Form;
 
 comptime {
     for (.{ .{ Case, row_types.Case }, .{ Field, row_types.Field }, .{ TableInfo, row_types.TableInfo } }) |pair| {
-        if (@sizeOf(pair[0]) != @sizeOf(pair[1])) @compileError(@typeName(pair[0]) ++ " is not laid out as the header's");
-        for (@typeInfo(pair[1]).@"struct".field_names) |name| if (@offsetOf(pair[0], name) != @offsetOf(pair[1], name)) @compileError(@typeName(pair[0]) ++ "." ++ name ++ " is not where the header has it");
+        if (@sizeOf(pair[0]) != @sizeOf(pair[1])) @compileError(@typeName(pair[0]) ++ " is not laid out as the library's own");
+        for (@typeInfo(pair[1]).@"struct".field_names) |name| if (@offsetOf(pair[0], name) != @offsetOf(pair[1], name)) @compileError(@typeName(pair[0]) ++ "." ++ name ++ " is not where the library's own has it");
     }
     if (row_align != doc_file.row_align) @compileError("rows are not aligned as the document holds them");
     @setEvalBranchQuota(100_000);
     for (0..Table.count) |i| {
-        sameLayout(Row(@fromBackingInt(i)));
-        for (0..i) |j| if (Row(@fromBackingInt(i)) == Row(@fromBackingInt(j))) @compileError("two tables share the row type " ++ @typeName(Row(@fromBackingInt(i))));
-    }
-}
-
-comptime {
-    @setEvalBranchQuota(1_000_000);
-    const declared = @import("api");
-    for (declared.declare.tableMetas(declared)) |m| apiLayout(m.row, @field(c, Row(@field(Table, @tagName(m.table))).header_name));
-}
-
-fn apiLayout(comptime A: type, comptime H: type) void {
-    if (@sizeOf(A) != @sizeOf(H)) @compileError(@typeName(A) ++ " is not the size of " ++ @typeName(H));
-    for (@typeInfo(A).@"struct".field_names) |name| {
-        const F = @FieldType(A, name);
-        const run = @hasField(H, name ++ "_first");
-        const h = if (run) name ++ "_first" else name;
-        if (!@hasField(H, h) or @offsetOf(H, h) != @offsetOf(A, name)) @compileError(@typeName(A) ++ "." ++ name ++ " is not where " ++ @typeName(H) ++ " holds it");
-        const size = if (run) @sizeOf(@FieldType(H, h)) + @sizeOf(@FieldType(H, name ++ "_count")) else @sizeOf(@FieldType(H, h));
-        if (size != @sizeOf(F)) @compileError(@typeName(A) ++ "." ++ name ++ " is not the size " ++ @typeName(H) ++ " gives it");
-    }
-}
-
-fn sameLayout(comptime R: type) void {
-    const H = @field(c, R.header_name);
-    const header = @typeInfo(H).@"struct".field_names;
-    if (@sizeOf(R) != @sizeOf(H)) @compileError(@typeName(R) ++ " is not the size of " ++ R.header_name);
-    for (@typeInfo(R).@"struct".field_names) |name| {
-        const at = @offsetOf(R, name);
-        const size = @sizeOf(@FieldType(R, name));
-        const h = for (header) |h| {
-            if (@offsetOf(H, h) <= at and at < @offsetOf(H, h) + @sizeOf(@FieldType(H, h))) break h;
-        } else @compileError(@typeName(R) ++ "." ++ name ++ " lies outside " ++ R.header_name);
-        const h_at = @offsetOf(H, h);
-        const T = @FieldType(H, h);
-        const element = @typeInfo(T) == .array and @sizeOf(@typeInfo(T).array.child) == size and (at - h_at) % size == 0;
-        var end = at;
-        for (header) |n| {
-            if (@offsetOf(H, n) == end and end < at + size) end += @sizeOf(@FieldType(H, n));
-        }
-        const joined = h_at == at and end == at + size;
-        if (!element and !joined) @compileError(@typeName(R) ++ "." ++ name ++ " is not where " ++ R.header_name ++ " holds it");
+        const t: Table = @fromBackingInt(i);
+        if (@sizeOf(Row(t)) != @sizeOf(row_types.Row(t))) @compileError(@tagName(t) ++ ": the declared row and the library's own differ in size");
     }
 }
 
 /// The rows of table `t`.
 pub fn Rows(comptime t: Table) type {
-    return refs.Rows(Row(t));
+    return []align(row_align) const Row(t);
 }
 
 /// What `Doc.rows` gives for `t`: the rows of a stored table, or of a derived one or an error.
@@ -192,9 +153,9 @@ pub const Doc = opaque {
         return d.of().publishedPool();
     }
 
-    /// The bytes of a `TextSpan` or a `BytesSpan` of this document's rows, as the pool holds them.
+    /// The bytes of a span of this document's rows, as the pool holds them.
     pub fn bytes(d: *const Doc, span: anytype) []const u8 {
-        comptime if (@TypeOf(span) != TextSpan and @TypeOf(span) != BytesSpan) @compileError("Doc.bytes reads a TextSpan or a BytesSpan; a CatalogSpan is read with catalogText");
+        comptime if (!@hasDecl(@TypeOf(span), "span_pool") or @TypeOf(span).span_pool != .document) @compileError("Doc.bytes reads a span of a document's pool; a CatalogSpan is read with catalogText");
         return d.pool()[span.at..][0..span.len];
     }
 
@@ -214,10 +175,10 @@ pub const Doc = opaque {
     }
 
     /// The rows of `t` whose `field` holds `value`, found by bisection: `field` is one whose rows are
-    /// in non-decreasing order (`LW_FIELD_FLAG_SORTED`, `Row(t).sorted`). Fails as `rows` does.
+    /// in non-decreasing order (`types.metaOf(t).sorted`). Fails as `rows` does.
     pub fn rowsBy(d: *const Doc, comptime t: Table, comptime field: []const u8, value: @FieldType(Row(t), field)) RowsOf(t) {
         comptime {
-            for (Row(t).sorted) |name| {
+            for (declared.metaOf(t).sorted) |name| {
                 if (std.mem.eql(u8, name, field)) break;
             } else @compileError(@tagName(t) ++ "." ++ field ++ " is not sorted");
         }
@@ -236,9 +197,9 @@ pub const Doc = opaque {
         return all[lo..hi];
     }
 
-    /// The row of `t` whose key is `key`, or `.none`.
-    pub fn find(d: *const Doc, comptime t: Table, key: Row(t).Key) Error!Ref(t) {
-        return if (try lazy.find(d.of(), t, key.packed64())) |r| .of(r) else .none;
+    /// The row of `t` whose key is `key`, or null.
+    pub fn find(d: *const Doc, comptime t: Table, key: Key(t)) Error!?Ref(t) {
+        return if (try lazy.find(d.of(), t, declared.declare.packKey(declared, t, key))) |r| .of(r) else null;
     }
 
     /// The file the stored tables describe, as `lw_emit` writes it. `error.TooLarge` when it would
@@ -292,8 +253,7 @@ fn bytesOf(t: Table, r: lazy.Raw) []align(row_align) const u8 {
     return many[0 .. @as(usize, r.count) * row_types.rowSize(t)];
 }
 
-/// The rows of catalog table `t`, valid for the life of the process. Fails only when building `.enum_value` runs
-/// out of memory, where the C functions end the process.
+/// The rows of catalog table `t`, valid for the life of the process.
 pub fn catalog(comptime t: Table) error{OutOfMemory}!Rows(t) {
     comptime if (layerOf(t) != .catalog) @compileError(@tagName(t) ++ " is not a catalog table");
     return cast(t, try lazy.catalogRows(t));
@@ -306,7 +266,7 @@ pub fn catalogRowBytes(t: Table) error{OutOfMemory}![]align(row_align) const u8 
 
 /// The catalog pool, which the spans of catalog rows point into; `lw_pool` with a null document.
 pub fn catalogPool() error{OutOfMemory}![]const u8 {
-    return enums_file.catalogBytes();
+    return &catalog_pool.bytes;
 }
 
 /// A four-character code as the tables hold it, the first character in the high byte.
@@ -327,14 +287,14 @@ pub fn catalogText(span: CatalogSpan) error{OutOfMemory}![]const u8 {
 }
 
 /// The row of catalog table `t` whose key is `key`, or null.
-pub fn catalogFind(comptime t: Table, key: Row(t).Key) error{OutOfMemory}!?Row(t) {
-    const r = try lazy.catalogFind(t, key.packed64()) orelse return null;
+pub fn catalogFind(comptime t: Table, key: Key(t)) error{OutOfMemory}!?Row(t) {
+    const r = try lazy.catalogFind(t, declared.declare.packKey(declared, t, key)) orelse return null;
     return (try catalog(t))[r];
 }
 
-/// The description of table `t`, as `lw_describe` gives it; static.
+/// The fields of table `t` as the declarations give them, built at compile time; static.
 pub fn describe(t: Table) *const TableInfo {
-    return @ptrCast(row_types.lw_describe(t.id()).?);
+    return @ptrCast(schema.describe(t.id()).?);
 }
 
 /// The layer of table `t`.

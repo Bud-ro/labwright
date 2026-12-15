@@ -89,6 +89,14 @@
    "name": "lw_release"
   },
   {
+   "kind": "function",
+   "name": "lw_table_count"
+  },
+  {
+   "kind": "function",
+   "name": "lw_row_size"
+  },
+  {
    "kind": "heading",
    "name": "writing"
   },
@@ -8684,10 +8692,10 @@
      "bit": 19,
      "mask": 524288,
      "doc": {
-      "summary": "a polymorphic VI; not observed, while polymorphic VIs are observed of kind LW_VI_KIND_POLYMORPHIC",
+      "summary": "a polymorphic VI, while polymorphic VIs are observed of kind LW_VI_KIND_POLYMORPHIC",
       "body": ""
      },
-     "observed": true,
+     "observed": false,
      "alias_of": null
     },
     {
@@ -23925,6 +23933,47 @@
        "c_type": "lw_doc"
       },
       "c_type": "const lw_doc *"
+     },
+     "role": "in"
+    }
+   ],
+   "statuses": []
+  },
+  {
+   "name": "lw_table_count",
+   "c_name": "lw_table_count",
+   "doc": {
+    "summary": "The number of tables: one more than the last value of lw_table.",
+    "body": "A binding compares it, and lw_row_size, with the tables it was generated for, to refuse a library built from other declarations."
+   },
+   "returns": {
+    "kind": "int",
+    "bits": 16,
+    "signed": false,
+    "c_type": "uint16_t"
+   },
+   "params": [],
+   "statuses": []
+  },
+  {
+   "name": "lw_row_size",
+   "c_name": "lw_row_size",
+   "doc": {
+    "summary": "The size in bytes of a row of `table`, or 0 for a value that is not a table.",
+    "body": ""
+   },
+   "returns": {
+    "kind": "int",
+    "bits": 16,
+    "signed": false,
+    "c_type": "uint16_t"
+   },
+   "params": [
+    {
+     "name": "table",
+     "type": {
+      "kind": "table",
+      "c_type": "lw_table"
      },
      "role": "in"
     }

@@ -1,13 +1,13 @@
 const std = @import("std");
 const law = @import("law.zig");
 const Ctx = law.Ctx;
-const c = law.c;
 
 const flavor_key = 1 << 32;
 
 const Code = enum(u8) { i32 = 0x03, boolean_u16 = 0x20, boolean = 0x21, string = 0x30, cluster = 0x50, fixed_point = 0x5f };
 
-fn codeIs(code: ?u8, want: Code) bool {
+fn codeIs(key: anytype, want: Code) bool {
+    const code: ?u8 = if (@TypeOf(key) == @TypeOf(null)) null else @intCast(law.num(key));
     return code == @backingInt(want);
 }
 
@@ -105,16 +105,16 @@ fn typeCodesCataloged(ctx: *Ctx) void {
     const codes = ctx.rows(.type_code);
     var shapes: [256]?law.types.TypeShape = @splat(null);
     for (ctx.rows(.type), 0..) |t, i| {
-        if (shapes[t.code]) |shape| {
+        if (shapes[@backingInt(t.code)]) |shape| {
             if (shape != t.shape) ctx.fail(.type, i, "code 0x{x} has shape {d}, another of its rows {d}", .{ t.code, t.shape, shape });
-        } else shapes[t.code] = t.shape;
-        if (!cataloged(codes, t.code)) ctx.count(t.code, 1);
+        } else shapes[@backingInt(t.code)] = t.shape;
+        if (!cataloged(codes, @backingInt(t.code))) ctx.count(@backingInt(t.code), 1);
     }
 }
 
 fn cataloged(named: anytype, code: u32) bool {
     for (named) |n| {
-        if (n.code == code) return true;
+        if (law.num(n.code) == code) return true;
     }
     return false;
 }
@@ -148,7 +148,7 @@ fn familyException(code: u8) ?FamilyException {
 
 fn typeCodeFamilies(ctx: *Ctx) void {
     for (ctx.rows(.type_code), 0..) |t, i| {
-        const listed = familyException(t.code) != null;
+        const listed = familyException(@backingInt(t.code)) != null;
         if (t.family == .other and !listed) ctx.fail(.type_code, i, "code 0x{x} is of no family and is not listed", .{t.code});
         if (listed and t.family != .other) ctx.fail(.type_code, i, "code 0x{x} is listed as of no known family and has family {d}", .{ t.code, t.family });
         if (t.family == .other) ctx.count(t.code, 1);
@@ -189,7 +189,7 @@ fn typeViewRowsInPool(ctx: *Ctx) void {
         const r = v.resolved.at(types);
         const pool = poolOf(pools, law.num(v.resolved));
         const expect = struct {
-            fn row(p: ?law.types.TypePool, index: u32) law.types.TypeRow {
+            fn row(p: ?law.types.TypePool, index: u32) law.types.OptRef(.type) {
                 const q = p orelse return .none;
                 return if (index < q.types.count) .of(law.num(q.types.first) + index) else .none;
             }
@@ -209,9 +209,9 @@ fn typeViewRowsInPool(ctx: *Ctx) void {
     }
 }
 
-fn resolvedCode(types: law.Rows(.type), views: law.Rows(.type_view), row: law.types.TypeRow) ?u8 {
+fn resolvedCode(types: law.Rows(.type), views: law.Rows(.type_view), row: law.types.OptRef(.type)) ?u8 {
     if (row == .none) return null;
-    return views[law.num(row)].resolved.at(types).code;
+    return @backingInt(views[law.num(row)].resolved.at(types).code);
 }
 
 fn errorClustersFlagged(ctx: *Ctx) void {
@@ -406,7 +406,7 @@ fn fixedPointRanges(ctx: *Ctx) void {
     }
 }
 
-const class_instance = 0x1e;
+const class_instance = law.class(0x1e);
 
 fn parameterFlagBits(ctx: *Ctx) void {
     const types = ctx.rows(.type);
@@ -419,7 +419,7 @@ fn parameterFlagBits(ctx: *Ctx) void {
             if (m.flags.bit10 and !m.flags.output) ctx.fail(.type_member, run.nth(k), "LW_PARAMETER_FLAG_BIT10 on an input", .{});
             if (!m.flags.bit15) continue;
             const r = if (m.type == .none) null else law.viewOf(views, m.type).resolved.get(types);
-            const class = if (r) |x| x.shape == .refnum and x.a == class_instance else false;
+            const class = if (r) |x| x.shape == .refnum and x.a == law.num(class_instance) else false;
             if (!class) ctx.fail(.type_member, run.nth(k), "LW_PARAMETER_FLAG_BIT15 on a parameter of no class", .{});
         }
     }

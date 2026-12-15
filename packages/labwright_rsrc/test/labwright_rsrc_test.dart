@@ -185,10 +185,7 @@ void main() {
     final tags = LwCatalog.tags;
     final tag = tags.find(LwTag.lvsr.value);
     expect('${tags.name(tag)} ${tags.bodyTable(LwTag.lvsr.row)?.name}', 'LVSR saveRecords');
-    final rules = LwCatalog.ruleInfos;
-    expect('${rules.name(LwRule.rowRange.value)} ${rules.rule(LwRule.rowRange.value).name}', 'row_range rowRange');
-    final values = LwCatalog.enumValues;
-    expect('${values.type(0)} ${values.name(0)}', 'lw_sentinel none');
+    expect(lwDescribeTable(LwTable.sections).fields.first.name, 'tag');
   });
 
   test('each identifier names the catalog row of its key, and a key the catalog lacks names none', () {

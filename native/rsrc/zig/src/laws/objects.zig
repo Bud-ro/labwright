@@ -1,7 +1,6 @@
 const std = @import("std");
 const law = @import("law.zig");
 const Ctx = law.Ctx;
-const c = law.c;
 const types = law.types;
 
 const class_shift = 16;
@@ -13,19 +12,19 @@ const delete = 0x7f;
 fn classesCataloged(ctx: *Ctx) void {
     _ = ctx.rows(.class);
     for (ctx.rows(.object)) |o| {
-        if (law.classOf(o) == null) ctx.count(law.tallyKey(o.heap) << class_shift | o.class_code, 1);
+        if (law.classOf(o) == null) ctx.count(law.tallyKey(o.heap) << class_shift | @backingInt(o.class_code), 1);
     }
 }
 
 fn classesOccur(ctx: *Ctx) void {
-    for (ctx.rows(.object)) |o| ctx.count(law.tallyKey(o.heap) << class_shift | o.class_code, 1);
+    for (ctx.rows(.object)) |o| ctx.count(law.tallyKey(o.heap) << class_shift | @backingInt(o.class_code), 1);
 }
 
 fn classesOccurFinish(ctx: *Ctx) void {
     if (!law.pinned_run) return;
     for (ctx.rows(.class), 0..) |k, i| {
         if (k.standing == .unnamed) continue;
-        if (!ctx.state.tallies.contains(law.tallyKey(k.heap) << class_shift | k.code)) ctx.fail(.class, i, "{s} class 0x{x} \"{s}\" occurs in no document", .{ @tagName(k.heap), k.code, law.catalogText(k.name) });
+        if (!ctx.state.tallies.contains(law.tallyKey(k.heap) << class_shift | @backingInt(k.code))) ctx.fail(.class, i, "{s} class 0x{x} \"{s}\" occurs in no document", .{ @tagName(k.heap), k.code, law.catalogText(k.name) });
     }
     ctx.state.tallies.clearRetainingCapacity();
 }
@@ -101,9 +100,9 @@ fn objectIdsUnique(ctx: *Ctx) void {
 fn objectBoundsSane(ctx: *Ctx) void {
     for (ctx.rows(.object), 0..) |o, i| {
         if (!o.has_bounds.set) continue;
-        for ([_]i32{ o.bounds_left, o.bounds_top, o.bounds_right, o.bounds_bottom }) |b| {
+        for ([_]i32{ o.bounds.left, o.bounds.top, o.bounds.right, o.bounds.bottom }) |b| {
             if (b < -max_coordinate or b > max_coordinate) {
-                ctx.fail(.object, i, "bounds {d} {d} {d} {d}", .{ o.bounds_left, o.bounds_top, o.bounds_right, o.bounds_bottom });
+                ctx.fail(.object, i, "bounds {d} {d} {d} {d}", .{ o.bounds.left, o.bounds.top, o.bounds.right, o.bounds.bottom });
                 break;
             }
         }
@@ -119,7 +118,7 @@ fn objectColorsRgb(ctx: *Ctx) void {
 }
 
 fn colors(o: types.Object) [4]u32 {
-    return .{ o.colors_background, o.colors_foreground, o.colors_content, o.colors_chrome };
+    return .{ law.num(o.colors.background), law.num(o.colors.foreground), law.num(o.colors.content), law.num(o.colors.chrome) };
 }
 
 fn referencesResolve(ctx: *Ctx) void {
@@ -151,10 +150,10 @@ fn labelRoles(ctx: *Ctx) void {
     const labels = ctx.rows(.label);
     const objects = ctx.rows(.object);
     for (labels, 0..) |l, i| {
-        if (l.owner != objects[law.num(l.object)].parent) ctx.fail(.label, i, "owner {d}, not its object's parent", .{l.owner});
-        if (l.part_role != role_label) continue;
+        if (law.num(l.owner) != law.num(objects[law.num(l.object)].parent)) ctx.fail(.label, i, "owner {d}, not its object's parent", .{l.owner});
+        if (law.num(l.part_role) != role_label) continue;
         for (labels[i + 1 ..], i + 1..) |x, k| {
-            if (x.owner == l.owner and x.part_role == role_caption) ctx.fail(.label, k, "a caption after the label {d} of the same owner", .{i});
+            if (x.owner == l.owner and law.num(x.part_role) == role_caption) ctx.fail(.label, k, "a caption after the label {d} of the same owner", .{i});
         }
     }
 }
@@ -177,7 +176,7 @@ fn labelsOwned(ctx: *Ctx) void {
     const runs = ctx.rows(.text_run);
     const o = ctx.rows(.object);
     for (ctx.rows(.label), 0..) |l, i| {
-        if (l.owner != .none and l.object.at(o).heap != l.owner.at(o).heap) ctx.fail(.label, i, "labels object {d} of another heap", .{l.owner});
+        if (l.object.at(o).heap != l.owner.at(o).heap) ctx.fail(.label, i, "labels object {d} of another heap", .{l.owner});
         const own = l.runs.of(runs);
         for (1..@max(own.len, 1)) |k| {
             if (own[k].start <= own[k - 1].start) ctx.fail(.text_run, @backingInt(l.runs.first) + @as(u32, @intCast(k)), "starts at {d} after a run at {d}", .{ own[k].start, own[k - 1].start });
@@ -247,7 +246,7 @@ fn recordsAscendByHeap(ctx: *Ctx) void {
     var last: [2]?u32 = @splat(null);
     for (objects, 0..) |o, i| {
         const h = &last[@min(@backingInt(o.heap), 1)];
-        const r = o.record.index().?;
+        const r = o.record.index();
         if (h.*) |before| if (r <= before) ctx.fail(.object, i, "record {d} after record {d} of its heap", .{ r, before });
         h.* = r;
     }
@@ -287,7 +286,7 @@ pub const laws = [_]law.Law{
     .{ .name = "references_resolve", .statement = "every resolved reference names an object of its oid; the unresolved ones, by kind, equal the pinned table", .needs = &.{ .reference, .object }, .check = referencesResolve, .key = .hex, .pins = &.{
         .{ .key = "0x19", .count = 2507 },
     } },
-    .{ .name = "bounded_objects_drawn", .statement = "the bounded objects with no draw row, by role, equal the pinned table", .needs = &.{ .object, .draw }, .check = boundedObjectsDrawn, .key = .enumeration, .key_enum = "lw_class_role", .pins = &.{
+    .{ .name = "bounded_objects_drawn", .statement = "the bounded objects with no draw row, by role, equal the pinned table", .needs = &.{ .object, .draw }, .check = boundedObjectsDrawn, .key = .enumeration, .key_enum = law.namer(law.types.ClassRole), .pins = &.{
         .{ .key = "unknown", .count = 1384 },
         .{ .key = "root", .count = 10067 },
         .{ .key = "structure", .count = 25681 },

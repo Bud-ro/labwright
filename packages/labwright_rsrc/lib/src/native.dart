@@ -27,56 +27,6 @@ final class LwRefusalStruct extends Struct {
   external int reserved;
 }
 
-final class LwCaseStruct extends Struct {
-  @Uint32()
-  external int value;
-  @Uint32()
-  external int mask;
-  @Uint8()
-  external int type;
-  @Uint8()
-  external int reserved;
-  @Uint16()
-  external int refers;
-}
-
-final class LwFieldStruct extends Struct {
-  external Pointer<Char> name;
-  external Pointer<Char> doc;
-  @Uint16()
-  external int offset;
-  @Uint16()
-  external int size;
-  @Uint8()
-  external int type;
-  @Uint8()
-  external int isKey;
-  @Uint16()
-  external int refers;
-  external Pointer<Char> values;
-  @Uint16()
-  external int flags;
-  @Uint16()
-  external int caseCount;
-  external Pointer<Char> selector;
-  external Pointer<LwCaseStruct> cases;
-}
-
-final class LwTableInfoStruct extends Struct {
-  external Pointer<Char> table;
-  external Pointer<Char> name;
-  external Pointer<Char> doc;
-  external Pointer<LwFieldStruct> fields;
-  @Uint16()
-  external int fieldCount;
-  @Uint16()
-  external int rowSize;
-  @Uint8()
-  external int layer;
-  @Uint8()
-  external int placedFields;
-}
-
 @Native<Int32 Function(Pointer<Uint8>, Size, Pointer<Pointer<LwDocHandle>>)>(symbol: 'lw_parse')
 external int lwParse(Pointer<Uint8> bytes, int len, Pointer<Pointer<LwDocHandle>> doc);
 
@@ -122,8 +72,8 @@ external int lwEditCommit(
 @Native<Void Function(Pointer<LwEditHandle>)>(symbol: 'lw_edit_abort')
 external void lwEditAbort(Pointer<LwEditHandle> edit);
 
-@Native<Pointer<LwTableInfoStruct> Function(Uint16)>(symbol: 'lw_describe', isLeaf: true)
-external Pointer<LwTableInfoStruct> lwDescribe(int table);
+@Native<Uint16 Function(Uint16)>(symbol: 'lw_row_size', isLeaf: true)
+external int lwRowSize(int table);
 
 @Native<Uint16 Function()>(symbol: 'lw_table_count', isLeaf: true)
 external int lwTableCount();

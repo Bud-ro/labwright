@@ -4,7 +4,8 @@ const doc_file = @import("doc.zig");
 const parse = @import("parse.zig");
 const emit = @import("emit.zig");
 const edit = @import("edit.zig");
-const enums = @import("enums.zig");
+const catalog_pool = @import("catalogue_pool.zig");
+const declared = @import("api");
 const lazy = @import("lazy.zig");
 const Doc = doc_file.Doc;
 const Table = rows.Table;
@@ -23,8 +24,7 @@ fn fatal(e: lazy.Error, t: ?Table) noreturn {
 }
 
 pub fn catalogText(s: Span) []const u8 {
-    const bytes = enums.catalogBytes() catch |e| fatal(e, null);
-    return bytes[s.at..][0..s.len];
+    return catalog_pool.bytes[s.at..][0..s.len];
 }
 
 fn mut(doc: *const Doc) *Doc {
@@ -54,7 +54,7 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
 }
 
 pub export fn lw_pool(doc: ?*const Doc, len: ?*usize) callconv(.c) ?[*]const u8 {
-    const bytes = if (doc) |d| d.publishedPool() else enums.catalogBytes() catch |e| fatal(e, null);
+    const bytes: []const u8 = if (doc) |d| d.publishedPool() else &catalog_pool.bytes;
     if (len) |l| l.* = bytes.len;
     return if (bytes.len == 0) null else bytes.ptr;
 }
@@ -71,6 +71,15 @@ pub export fn lw_open(doc: ?*const Doc, section: u32, inner: ?*?*Doc) callconv(.
     const d = doc orelse return .bad_argument;
     dst.* = d.openSection(section) orelse return .bad_argument;
     return .ok;
+}
+
+pub export fn lw_table_count() callconv(.c) u16 {
+    return Table.count;
+}
+
+pub export fn lw_row_size(table: u16) callconv(.c) u16 {
+    const t = Table.of(table) orelse return 0;
+    return @intCast(rows.rowSize(t));
 }
 
 pub export fn lw_retain(doc: ?*const Doc) callconv(.c) void {
@@ -132,4 +141,31 @@ pub export fn lw_edit_commit(e: ?*edit.Edit, out: ?*?*Doc, refusal: ?*rows.Refus
 
 pub export fn lw_edit_abort(e: ?*edit.Edit) callconv(.c) void {
     if (e) |ed| ed.abort();
+}
+
+fn sameClass(comptime A: type, comptime B: type) bool {
+    const a = @typeInfo(A);
+    const b = @typeInfo(B);
+    if (std.meta.activeTag(a) == .optional and std.meta.activeTag(b) == .optional) return true;
+    if (std.meta.activeTag(a) == .void or std.meta.activeTag(b) == .void) return A == B;
+    return @sizeOf(A) == @sizeOf(B) and std.meta.activeTag(a) != .optional and std.meta.activeTag(b) != .optional;
+}
+
+comptime {
+    @setEvalBranchQuota(100_000);
+    var exported = 0;
+    for (@typeInfo(declared).@"struct".decl_names) |name| {
+        const v = @field(declared, name);
+        if (@typeInfo(@TypeOf(v)) != .@"struct" or !@hasDecl(@TypeOf(v), "signature")) continue;
+        const want = @typeInfo(@TypeOf(v).signature).@"fn";
+        const have = @typeInfo(@TypeOf(@field(@This(), name))).@"fn";
+        if (want.param_types.len != have.param_types.len or !sameClass(want.return_type.?, have.return_type.?)) @compileError(name ++ " is not exported as declared");
+        for (want.param_types, have.param_types) |w, h| if (!sameClass(w.?, h.?)) @compileError(name ++ " takes a parameter otherwise than declared");
+        exported += 1;
+    }
+    var all = 0;
+    for (@typeInfo(@This()).@"struct".decl_names) |name| {
+        if (std.mem.startsWith(u8, name, "lw_") and @typeInfo(@TypeOf(@field(@This(), name))) == .@"fn") all += 1;
+    }
+    if (all != exported) @compileError("a function is exported that is not declared");
 }

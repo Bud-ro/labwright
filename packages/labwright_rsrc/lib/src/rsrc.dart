@@ -192,7 +192,7 @@ final String? _layoutMismatch = () {
     return 'the native library has $count tables, this binding ${LwTable.values.length}';
   }
   for (final table in LwTable.values) {
-    final size = lwDescribe(table.index).ref.rowSize;
+    final size = lwRowSize(table.index);
     if (size != table.rowSize) {
       return 'the native library lays out a ${table.name} row in $size bytes, this binding in ${table.rowSize}';
     }
@@ -287,51 +287,8 @@ final class LwTableInfo {
   final List<LwFieldInfo> fields;
 }
 
-final List<LwTableInfo> _tableInfos = List.unmodifiable([for (final table in LwTable.values) _describe(table)]);
-
 /// The description of [table].
 LwTableInfo lwDescribeTable(LwTable table) => _tableInfos[table.index];
-
-String? _cstrOrNull(Pointer<Char> text) => text == nullptr ? null : text.cast<Utf8>().toDartString();
-
-LwTableInfo _describe(LwTable table) {
-  final info = lwDescribe(table.index).ref;
-  return LwTableInfo._(
-    table,
-    info.table.cast<Utf8>().toDartString(),
-    info.name.cast<Utf8>().toDartString(),
-    info.doc.cast<Utf8>().toDartString(),
-    info.rowSize,
-    LwLayer.values[info.layer],
-    info.placedFields != 0,
-    [
-      for (var f = 0; f < info.fieldCount; f++)
-        if ((info.fields + f).ref case final field)
-          LwFieldInfo._(
-            field.name.cast<Utf8>().toDartString(),
-            field.doc.cast<Utf8>().toDartString(),
-            field.offset,
-            field.size,
-            LwFieldType.values[field.type],
-            field.isKey,
-            field.refers < LwTable.values.length ? LwTable.values[field.refers] : null,
-            _cstrOrNull(field.values),
-            LwFieldFlags(field.flags),
-            _cstrOrNull(field.selector),
-            [
-              for (var k = 0; k < field.caseCount; k++)
-                if ((field.cases + k).ref case final c)
-                  LwCaseInfo._(
-                    c.value,
-                    c.mask,
-                    LwFieldType.values[c.type],
-                    c.refers < LwTable.values.length ? LwTable.values[c.refers] : null,
-                  ),
-            ],
-          ),
-    ],
-  );
-}
 
 /// A parsed file, whose tables are read in place from native memory.
 ///

@@ -1,7 +1,6 @@
 const std = @import("std");
 const law = @import("law.zig");
 const Ctx = law.Ctx;
-const c = law.c;
 const types = law.types;
 
 const label_len = 512;

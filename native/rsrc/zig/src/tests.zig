@@ -646,41 +646,14 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
     try testing.expect(accepted != 0);
 }
 
-test "the rule catalog is read with no document" {
-    var n: u32 = 0;
-    const first: [*]const rows.RuleInfo = @ptrCast(@alignCast(abi.lw_rows(null, Table.rule_info.id(), &n).?));
-    try testing.expectEqual(rules.Rule.count, n);
-    try testing.expectEqualStrings("heap_length", abi.catalogText(first[rules.Rule.heap_length.id()].name));
-    try testing.expectEqual(rules.Rule.section_gap.id(), abi.lw_find(null, Table.rule_info.id(), rules.Rule.section_gap.id()));
-}
-
-test "the enumerations are read with no document, and every field's enumeration is among them" {
-    var n: u32 = 0;
-    const all: [*]const rows.EnumValue = @ptrCast(@alignCast(abi.lw_rows(null, Table.enum_value.id(), &n).?));
-    const values = all[0..n];
-    var record_object = false;
-    var header_copy = false;
-    for (values) |v| {
-        if (std.mem.eql(u8, abi.catalogText(v.type), "lw_record_shape") and std.mem.eql(u8, abi.catalogText(v.name), "object")) record_object = true;
-        if (std.mem.eql(u8, abi.catalogText(v.type), "lw_rule") and std.mem.eql(u8, abi.catalogText(v.name), "header_copy")) header_copy = true;
-    }
-    try testing.expect(record_object and header_copy);
-    for (0..Table.count) |i| {
-        const info = rows.lw_describe(@intCast(i)).?;
-        for (info.fields[0..info.field_count]) |f| {
-            const name = std.mem.span(f.values orelse continue);
-            const found = for (values) |v| {
-                if (std.mem.eql(u8, abi.catalogText(v.type), name)) break true;
-            } else false;
-            try testing.expect(found);
-        }
-    }
-}
-
-test "every generated accessor compiles" {
-    const types = @import("lw_types");
-    inline for (comptime std.enums.values(types.Table)) |t| {
-        std.testing.refAllDecls(types.Row(t));
+test "every rule is named, and applies to the table the declarations give it" {
+    const declared = @import("api");
+    for (0..rules.Rule.count) |i| {
+        const r: rules.Rule = @fromBackingInt(@as(u16, @intCast(i)));
+        try testing.expectEqualStrings(@tagName(r), std.mem.span(@import("schema.zig").ruleName(r.id()).?));
+        try testing.expectEqual(r.table(), @as(?Table, switch (@as(declared.Rule, @fromBackingInt(r.id()))) {
+            inline else => |d| @field(declared.Rule.tables, @tagName(d)),
+        }));
     }
 }
 
@@ -979,35 +952,19 @@ test "the public module reads tables of every layer, texts in UTF-8 and the head
     try testing.expectEqualStrings("Caf\xe9", d.bytes(summary.title));
     try testing.expectEqual(0, (try d.rows(.node)).len);
     try testing.expectEqual(1, @backingInt(api.types.NodeKind.primitive));
-    try testing.expectEqual(@backingInt(rules.FaultReason.older_form_not_derived), @backingInt(api.Enum("lw_fault_reason").older_form_not_derived));
+    try testing.expectEqual(@backingInt(rules.FaultReason.older_form_not_derived), @backingInt(api.types.FaultReason.older_form_not_derived));
     try testing.expectEqual(0x80000000, @as(u32, @bitCast(api.types.ViStatusFlags{ .broken_polymorphic_vi = true })));
     const primitives = try api.catalog(.primitive);
     try testing.expectEqual(primitives[5].id, (try api.catalogFind(.primitive, .{ .id = primitives[5].id })).?.id);
     const objects = try d.rows(.object);
-    for (objects) |o| try testing.expect((try api.catalogFind(.class, o.classKey())) != null or o.role == .unknown);
+    for (objects) |o| try testing.expect((try api.catalogFind(.class, .{ .code = o.class_code, .heap = o.heap })) != null or o.role == .unknown);
     try testing.expectEqual(null, d.open(.of(0)));
     try testing.expectEqual(api.Status.truncated, api.status(error.Truncated));
 }
 
-test "every enumeration of the header and of LW_T_ENUM_VALUE is a Zig enumeration" {
-    const api = @import("lib.zig");
-    const c = @import("c");
-    @setEvalBranchQuota(1_000_000);
-    var names: [256][]const u8 = undefined;
-    var n: usize = 0;
-    inline for (comptime @typeInfo(c).@"struct".decl_names) |d| {
-        if (comptime std.mem.startsWith(u8, d, "enum_lw_") and !std.mem.endsWith(u8, d, "_row") and !std.mem.eql(u8, d, "enum_lw_table")) {
-            _ = api.Enum(d["enum_".len..]);
-            names[n] = d["enum_".len..];
-            n += 1;
-        }
-    }
-    const pool = try api.catalogPool();
-    for (try api.catalog(.enum_value)) |v| {
-        const t = pool[v.type.at..][0..v.type.len];
-        if (std.mem.eql(u8, t, "lw_sentinel")) continue;
-        for (names[0..n]) |name| {
-            if (std.mem.eql(u8, name, t)) break;
-        } else return error.TestUnexpectedResult;
+test "every enumeration the library holds as its own has the declared values" {
+    const declared = @import("api");
+    inline for (.{ .{ rules.FaultReason, declared.FaultReason }, .{ rules.Rule, declared.Rule } }) |pair| {
+        inline for (@typeInfo(pair[0]).@"enum".field_names) |name| try testing.expectEqual(@backingInt(@field(pair[1], name)), @backingInt(@field(pair[0], name)));
     }
 }

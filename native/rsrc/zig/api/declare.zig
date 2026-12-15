@@ -113,7 +113,7 @@ pub fn Run(comptime t: anytype) type {
         pub const table = t;
 
         /// The rows among all the rows of the table.
-        pub fn of(run: Self, rows: anytype) @TypeOf(rows[0..0]) {
+        pub fn of(run: Self, rows: anytype) @TypeOf(rows) {
             return rows[@backingInt(run.first)..][0..run.count];
         }
 
@@ -424,7 +424,7 @@ pub fn TableMeta(comptime Table: type) type {
     };
 }
 
-fn names(comptime fields: anytype) []const [:0]const u8 {
+fn fieldNames(comptime fields: anytype) []const [:0]const u8 {
     var out: [fields.len][:0]const u8 = undefined;
     for (fields, &out) |f, *o| o.* = @tagName(f);
     const final = out;
@@ -432,7 +432,7 @@ fn names(comptime fields: anytype) []const [:0]const u8 {
 }
 
 fn erase(comptime Table: type, comptime m: anytype, comptime decl: [:0]const u8, comptime shared: bool) TableMeta(Table) {
-    return .{ .row = m.row, .table = m.table, .layer = m.layer, .key = names(m.key), .sorted = names(m.sorted), .role_unknown = names(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .decl = decl, .shared = shared };
+    return .{ .row = m.row, .table = m.table, .layer = m.layer, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .decl = decl, .shared = shared };
 }
 
 /// Every table that module `Api` declares, by number: a row struct with a `meta` declaration, or a
@@ -494,3 +494,110 @@ pub fn Function(comptime Status: type, comptime Signature: type) type {
 
 /// A heading of the C header that the declarations after it, up to the next heading, fall under.
 pub const Heading = struct {};
+
+/// A span as the library's internal rows hold it.
+pub const PlainSpan = extern struct {
+    at: u32 = 0,
+    len: u32 = 0,
+
+    /// The empty span.
+    pub const empty: PlainSpan = .{};
+};
+
+fn plainField(comptime F: type) struct { type: type, default: *const anyopaque } {
+    if (@typeInfo(F) == .int or F == f64) return .{ .type = F, .default = &@as(F, 0) };
+    if (F == AnyRow or F == Fourcc or F == FloatBits) return .{ .type = u32, .default = &@as(u32, 0) };
+    switch (@typeInfo(F)) {
+        .@"enum" => |e| {
+            const none = @hasDecl(F, "nullable") or (@hasDecl(F, "value") and e.field_names.len == 1 and std.mem.eql(u8, e.field_names[0], "none"));
+            return .{ .type = e.tag_type, .default = &@as(e.tag_type, if (none) std.math.maxInt(e.tag_type) else 0) };
+        },
+        .@"struct" => |s| {
+            if (@hasDecl(F, "span_kind")) return .{ .type = PlainSpan, .default = &PlainSpan.empty };
+            if (@hasDecl(F, "boolean_in")) {
+                if (F.boolean_in == u8) return .{ .type = bool, .default = &false };
+                return .{ .type = F.boolean_in, .default = &@as(F.boolean_in, 0) };
+            }
+            if (@hasDecl(F, "c_array")) {
+                const E = plainField(F.c_array).type;
+                const A = [s.field_names.len]E;
+                return .{ .type = A, .default = &@as(A, @splat(0)) };
+            }
+            if (s.layout == .@"packed") return .{ .type = s.backing_integer.?, .default = &@as(s.backing_integer.?, 0) };
+        },
+        else => {},
+    }
+    @compileError("no plain field for " ++ @typeName(F));
+}
+
+/// Row struct `R` with every field held as the integer, array or span the C header declares, a run
+/// as its two members `x_first` and `x_count`, and each field defaulting to zero, or to all ones where
+/// it can hold no value.
+pub fn Plain(comptime R: type) type {
+    const info = @typeInfo(R).@"struct";
+    var n = 0;
+    for (info.field_types) |F| n += if (@typeInfo(F) == .@"struct" and @hasDecl(F, "table") and @typeInfo(F).@"struct".layout == .@"extern") 2 else 1;
+    var names: [n][]const u8 = undefined;
+    var types: [n]type = undefined;
+    var attrs: [n]std.lang.Type.Struct.FieldAttributes = undefined;
+    var k = 0;
+    for (info.field_names, info.field_types) |name, F| {
+        if (@typeInfo(F) == .@"struct" and @hasDecl(F, "table") and @typeInfo(F).@"struct".layout == .@"extern") {
+            for (.{ "_first", "_count" }) |suffix| {
+                names[k] = name ++ suffix;
+                types[k] = u32;
+                attrs[k] = .{ .default_value_ptr = &@as(u32, 0) };
+                k += 1;
+            }
+            continue;
+        }
+        const p = plainField(F);
+        names[k] = name;
+        types[k] = p.type;
+        attrs[k] = .{ .default_value_ptr = p.default };
+        k += 1;
+    }
+    return @Struct(.@"extern", null, &names, &types, &attrs);
+}
+
+/// The parts of the key of the table `Api` declares as `t`, in part order.
+pub fn KeyOf(comptime Api: type, comptime t: Api.Table) type {
+    const m = tableMeta(Api, t);
+    var types: [m.key.len]type = undefined;
+    for (m.key, &types) |name, *T| T.* = @FieldType(m.row, name);
+    return @Struct(.auto, null, m.key, &types, &@splat(.{}));
+}
+
+/// The key `lw_find` takes for the parts `key` of a key of table `t`: part 1 in the lowest bits,
+/// each later part directly above the one before, each as wide as its field; a span part is its
+/// offset above its length.
+pub fn packKey(comptime Api: type, comptime t: Api.Table, key: KeyOf(Api, t)) u64 {
+    const m = comptime tableMeta(Api, t);
+    var v: u64 = 0;
+    comptime var shift: u7 = 0;
+    inline for (m.key) |name| {
+        const part = @field(key, name);
+        const P = @TypeOf(part);
+        const bits = @bitSizeOf(P);
+        const raw: u64 = if (comptime @typeInfo(P) == .@"struct" and @hasDecl(P, "span_kind")) (@as(u64, part.at) << 32) | part.len else switch (@typeInfo(P)) {
+            .@"enum" => @backingInt(part),
+            .int => @as(@Int(.unsigned, bits), @bitCast(part)),
+            else => @compileError("no key part of " ++ @typeName(P)),
+        };
+        v |= raw << @intCast(shift);
+        shift += bits;
+    }
+    return v;
+}
+
+/// The number of stored tables among `metas`, which must come before every other table.
+pub fn storedCount(comptime Table: type, comptime metas: anytype) usize {
+    var n = 0;
+    for (metas, 0..) |m, i| {
+        if (m.layer != .stored) continue;
+        if (i != n) @compileError("stored table " ++ @tagName(m.table) ++ " follows a table that is not stored");
+        n += 1;
+    }
+    _ = Table;
+    return n;
+}

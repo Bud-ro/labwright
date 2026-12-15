@@ -11,5 +11,5 @@ if [ "${LW_MODE:-release}" = checked ]; then
 fi
 (cd "$here/../zig" && "$zig" build -Doptimize=$optimize)
 out="$here/../zig/zig-out"
-"$cc" -std=c2x -O2 -Wall -Wextra -Werror $sanitize -I"$out/include" "$here/conformance.c" "$out/lib/liblabwright_rsrc.a" -o "$out/conformance"
+"$cc" -std=c2x -O2 -Wall -Wextra -Werror $sanitize -I"$out/include" -I"$here" "$here/conformance.c" "$out/lib/liblabwright_rsrc.a" "$out/lib/liblabwright_rsrc_describe.a" -o "$out/conformance"
 exec "$out/conformance" "$@"

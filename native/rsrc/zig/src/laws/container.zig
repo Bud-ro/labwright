@@ -1,10 +1,9 @@
 const std = @import("std");
 const law = @import("law.zig");
 const Ctx = law.Ctx;
-const c = law.c;
 
-const tag_bdhb = law.fourcc("BDHb");
-const tag_fphb = law.fourcc("FPHb");
+const tag_bdhb = law.tag("BDHb");
+const tag_fphb = law.tag("FPHb");
 
 fn sectionIdsAscend(ctx: *Ctx) void {
     const s = ctx.rows(.section);
@@ -42,15 +41,15 @@ fn extentsPlaceRows(ctx: *Ctx) void {
     const pool = doc.pool();
     for (ctx.rows(.extent), 0..) |e, i| {
         const info = law.lw.describe(e.table);
-        if (e.field_index == law.lw.no_field) {
-            if (e.row < placed[e.table.id()].bit_length) placed[e.table.id()].set(e.row);
+        if (e.field_index == .none) {
+            if (law.num(e.row) < placed[e.table.id()].bit_length) placed[e.table.id()].set(law.num(e.row));
             continue;
         }
         if (info.placed_fields == 0) ctx.fail(.extent, i, "places field {d} of {s}, whose fields are not placed", .{ e.field_index, std.mem.span(info.table) });
-        const f = info.fields[e.field_index];
+        const f = info.fields[law.num(e.field_index)];
         if (!spanField(f.type)) continue;
         const raw = doc.rowBytes(e.table) catch law.oom();
-        const span = std.mem.bytesToValue(law.lw.BytesSpan, raw[@as(usize, e.row) * info.row_size + f.offset ..][0..@sizeOf(law.lw.BytesSpan)]);
+        const span = std.mem.bytesToValue(law.lw.BytesSpan, raw[@as(usize, law.num(e.row)) * info.row_size + f.offset ..][0..@sizeOf(law.lw.BytesSpan)]);
         if (span.len != e.len or @as(u64, e.at) + e.len > image.len or !std.mem.eql(u8, pool[span.at..][0..span.len], image[e.at..][0..e.len]))
             ctx.fail(.extent, i, "{s}.{s} of row {d} is placed at {d}+{d}, which is not its {d} bytes", .{ std.mem.span(info.table), std.mem.span(f.name), e.row, e.at, e.len, span.len });
     }
@@ -69,8 +68,8 @@ fn numberValuesEndTheirRows(ctx: *Ctx) void {
     defer gpa.free(image);
     const records = ctx.rows(.record);
     for (ctx.rows(.extent), 0..) |e, i| {
-        if (e.table != .record or e.field_index != law.lw.no_field) continue;
-        const r = records[e.row];
+        if (e.table != .record or e.field_index != .none) continue;
+        const r = records[law.num(e.row)];
         if (r.shape != .number or r.extent == 0 or r.flags.one) continue;
         if (r.extent > e.len or @as(u64, e.at) + e.len > image.len) {
             ctx.fail(.extent, i, "record {d} of {d} value bytes in {d}", .{ e.row, r.extent, e.len });
@@ -86,11 +85,11 @@ fn holdersPlacedFirst(ctx: *Ctx) void {
     const extents = ctx.rows(.extent);
     var first: usize = 0;
     for (extents, 0..) |e, i| {
-        if (e.field_index != law.lw.no_field) continue;
+        if (e.field_index != .none) continue;
         const f = extents[first];
-        if (f.at != e.at or f.len != e.len or f.field_index != law.lw.no_field) first = i;
+        if (f.at != e.at or f.len != e.len or f.field_index != .none) first = i;
         for (extents[first..i], first..) |x, k| {
-            if (x.field_index == law.lw.no_field and law.holds[e.table.id()][x.table.id()]) ctx.fail(.extent, i, "a row of {s} after a row of {s}, which it holds, at extent {d}", .{ @tagName(e.table), @tagName(x.table), k });
+            if (x.field_index == .none and law.holds[e.table.id()][x.table.id()]) ctx.fail(.extent, i, "a row of {s} after a row of {s}, which it holds, at extent {d}", .{ @tagName(e.table), @tagName(x.table), k });
         }
     }
 }
@@ -121,9 +120,9 @@ fn storedBytesReproduce(ctx: *Ctx) void {
     var inflater: law.internal.envelope.Inflater = .{};
     defer inflater.deinit();
     for (ctx.rows(.extent)) |e| {
-        if (e.table != .section or e.field_index != law.lw.no_field) continue;
-        const s = sections[e.row];
-        const cov = ctx.rows(.coverage)[e.row];
+        if (e.table != .section or e.field_index != .none) continue;
+        const s = sections[law.num(e.row)];
+        const cov = ctx.rows(.coverage)[law.num(e.row)];
         const body = image[e.at + 4 ..][0 .. e.len - 4];
         if (cov.stored_at < 4 or @as(u64, cov.stored_at) + cov.stored_len > input.len or std.mem.readInt(u32, input[cov.stored_at - 4 ..][0..4], .big) != cov.stored_len) {
             ctx.fail(.coverage, e.row, "stored at {d}+{d}, which the input does not frame", .{ cov.stored_at, cov.stored_len });
@@ -147,13 +146,13 @@ fn storedBytesReproduce(ctx: *Ctx) void {
 }
 
 fn cataloged(tag: u32) law.Table {
-    const row = law.lw.catalogFind(.tag, .{ .tag = tag }) catch law.oom();
+    const row = law.lw.catalogFind(.tag, .{ .tag = @fromBackingInt(tag) }) catch law.oom();
     return if (row) |r| r.body_table else .@"opaque";
 }
 
 fn sectionsAsCataloged(ctx: *Ctx) void {
     for (ctx.rows(.section)) |s| {
-        if (s.body_table != .@"opaque" and s.body_table != cataloged(s.tag)) ctx.count(s.tag, 1);
+        if (s.body_table != .@"opaque" and s.body_table != cataloged(law.num(s.tag))) ctx.count(s.tag, 1);
     }
 }
 
@@ -165,11 +164,11 @@ fn opaqueFaultsPromised(ctx: *Ctx) void {
         const faulted = for (faults) |f| {
             if (f.section.is(i) and f.reason != .older_form_not_derived) break true;
         } else false;
-        const read = switch (cataloged(s.tag)) {
+        const read = switch (cataloged(law.num(s.tag))) {
             .@"opaque", .file => false,
             else => true,
         };
-        const refused = std.mem.startsWith(u8, ctx.bytes(opaques[s.body].bytes), "RSRC\r\n");
+        const refused = std.mem.startsWith(u8, ctx.bytes(opaques[law.num(s.body)].bytes), "RSRC\r\n");
         if (faulted != (read or refused)) ctx.fail(.section, i, "an opaque section of {s} with{s} a fault", .{ &law.fourccText(s.tag), if (faulted) "" else "out" });
     }
 }

@@ -126,7 +126,7 @@ fn resizedOpaque(ctx: *Ctx) void {
     const gpa = ctx.worker.gpa;
     const copy = gpa.dupe(law.types.Opaque, opaques) catch law.oom();
     defer gpa.free(copy);
-    const row = sections[k].body;
+    const row = law.num(sections[k].body);
     const old = ctx.bytes(opaques[row].bytes);
     for (std.enums.values(Resize)) |how| {
         if (how == .shorter and old.len == 0) continue;

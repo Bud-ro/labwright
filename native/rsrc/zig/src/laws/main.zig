@@ -134,9 +134,9 @@ fn listFiles(arena: std.mem.Allocator, io: std.Io, root: []const u8) ![]const []
 
 fn keyText(buffer: []u8, l: *const Law, key: u64) []const u8 {
     return switch (l.key) {
-        .fourcc => std.fmt.bufPrint(buffer, "{s}", .{&law.fourccText(@truncate(key))}) catch buffer[0..0],
+        .fourcc => std.fmt.bufPrint(buffer, "{s}", .{&law.fourccText(@as(u32, @truncate(key)))}) catch buffer[0..0],
         .hex => std.fmt.bufPrint(buffer, "0x{x}", .{key}) catch buffer[0..0],
-        .enumeration => if (law.enumName(l.key_enum, key)) |name| name else std.fmt.bufPrint(buffer, "{d}", .{key}) catch buffer[0..0],
+        .enumeration => if (if (l.key_enum) |f| f(key) else null) |name| name else std.fmt.bufPrint(buffer, "{d}", .{key}) catch buffer[0..0],
         .number => std.fmt.bufPrint(buffer, "{d}", .{key}) catch buffer[0..0],
         .table => if (Table.of(@intCast(key))) |t| @tagName(t) else std.fmt.bufPrint(buffer, "{d}", .{key}) catch buffer[0..0],
     };

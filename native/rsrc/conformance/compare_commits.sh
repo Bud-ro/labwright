@@ -14,7 +14,9 @@ trap 'rm -rf "$work"' EXIT
 
 build() {
   (cd "$1/native/rsrc/zig" && "$zig" build -Doptimize=ReleaseFast --prefix "$work/$2")
-  "$cc" -std=c2x -O2 -I"$work/$2/include" "$1/native/rsrc/conformance/conformance.c" "$work/$2/lib/liblabwright_rsrc.a" -o "$work/$2/conformance"
+  describe=""
+  [ -f "$work/$2/lib/liblabwright_rsrc_describe.a" ] && describe="$work/$2/lib/liblabwright_rsrc_describe.a"
+  "$cc" -std=c2x -O2 -I"$work/$2/include" -I"$1/native/rsrc/conformance" "$1/native/rsrc/conformance/conformance.c" "$work/$2/lib/liblabwright_rsrc.a" $describe -o "$work/$2/conformance"
 }
 
 mkdir "$work/src"

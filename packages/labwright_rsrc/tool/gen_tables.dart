@@ -122,8 +122,6 @@ String _escaped(String name) => _reserved.contains(name) || _enumMembers.contain
 
 List<String> _valueNames(List<String> all) => [for (final n in all) _escaped(_camel(n))];
 
-String _string(Pointer<Char> p) => p == nullptr ? '' : p.cast<Utf8>().toDartString();
-
 final Uint8List _catalogPool = () {
   final len = malloc<Size>();
   final pool = lwPool(nullptr, len);
@@ -148,8 +146,8 @@ const _cFunctions = {
   'lw_pool': '[LwDocument.pool]',
   'lw_rows': 'the table getters of [LwDocument]',
   'lw_find': '`find`',
-  'lw_describe': '[lwDescribeTable]',
   'lw_table_count': '[LwTable.values]',
+  'lw_row_size': '[LwTable.rowSize]',
   'lw_retain': '[LwDocument.share]',
   'lw_release': '[LwDocument.dispose]',
   'lw_edit_begin': '[LwDocumentEdit.edit]',
@@ -157,12 +155,8 @@ const _cFunctions = {
   'lw_edit_table': '[LwEdit.replace]',
   'lw_edit_commit': '[LwEdit.commit]',
   'lw_edit_abort': '[LwEdit.abort]',
-  'lw_table_info': '[LwTableInfo]',
-  'lw_field': '[LwFieldInfo]',
-  'lw_case': '[LwCaseInfo]',
   'lw_span': '[LwSpan]',
   'lw_refusal': '[LwRefusal]',
-  'lw_describe(table)->fields': '[LwTableInfo.fields]',
   'lw_table': '[LwTable]',
   'lw_fourcc': 'fourcc',
   'lw_float_bits': 'float bits',
@@ -253,83 +247,249 @@ String _sentence(String text) {
   return capital.endsWith('.') ? capital : '$capital.';
 }
 
+const description = '../../native/rsrc/description/labwright_rsrc.json';
+
+const _noTable = 0xffff;
+final _placed = <int, bool>{};
+const _nullable = 1, _open = 2, _sortedFlag = 4, _roleUnknownFlag = 8;
+
+final _synthesized = <_Enum>[
+  _Enum('lw_layer', false)
+    ..values.addAll([
+      _Value('stored', 'what the file says and nothing else can give; emit writes the file from these tables alone', 0),
+      _Value('derived', 'what the stored tables mean, built by the reader when first asked for', 1),
+      _Value('catalog', 'what the reader knows without a file, read with any document', 2),
+    ]),
+  _Enum('lw_field_type', false)
+    ..values.addAll([
+      for (final (i, (name, doc)) in const [
+        ('u8', 'an unsigned 8-bit integer'),
+        ('u16', 'an unsigned 16-bit integer'),
+        ('u32', 'an unsigned 32-bit integer'),
+        ('u64', 'an unsigned 64-bit integer'),
+        ('i16', 'a signed 16-bit integer'),
+        ('i32', 'a signed 32-bit integer'),
+        ('i64', 'a signed 64-bit integer'),
+        ('f32', 'the bits of a float'),
+        ('f64', 'a double'),
+        ('fourcc', 'four characters, the first in the high byte; with refers, a key of that catalog table'),
+        ('table', 'a table that another field of the row, of type row and refers none, names a row of'),
+        ('table_id', 'a table no other field depends on'),
+        ('span', 'a span of bytes whose meaning the field states'),
+        ('undecoded', 'a span of undecoded bytes'),
+        ('text', 'a span of text: in the code page of the file with refers, otherwise UTF-8'),
+        ('row', 'a row of the table refers names, or none where the field is nullable'),
+        ('rows', 'a run: a first row and a count, in the table refers names'),
+        ('code', 'an integer whose values are keys of the catalog table refers names'),
+        ('classed', 'a span of classed bytes'),
+        ('bool', 'an integer that is 0 for false and 1 for true'),
+      ].indexed)
+        _Value(name, doc, i),
+    ]),
+  _Enum('lw_field_flags', true)
+    ..values.addAll([
+      _Value(
+        'nullable',
+        'the field holds all ones when it has no value; a row field among them can name no row',
+        _nullable,
+      ),
+      _Value('open', 'the enumeration of the field names some, not all, of the values the field holds', _open),
+      _Value('sorted', 'the rows are in non-decreasing order of this field', _sortedFlag),
+      _Value('role_unknown', 'a field of a stored table whose role is not known', _roleUnknownFlag),
+    ]),
+];
+
+String _docOf(Map<String, dynamic> doc) {
+  final summary = doc['summary'] as String, body = doc['body'] as String;
+  return (body.isEmpty ? summary : '$summary\n$body').split('\n').where((l) => l.isNotEmpty).join('\n\n');
+}
+
+({String type, int refers, String? values, int flags}) _shape(
+  Map<String, dynamic> type,
+  Map<String, String> cNames,
+  Map<String, int> tableIds,
+  bool selectsTable,
+  bool ownKey,
+) {
+  int refers(String key) => tableIds[type[key] as String]!;
+  return switch (type['kind'] as String) {
+    'int' => (type: '${type['signed'] == true ? 'i' : 'u'}${type['bits']}', refers: _noTable, values: null, flags: 0),
+    'nullable' => (type: 'u${type['bits']}', refers: _noTable, values: null, flags: _nullable),
+    'reserved' => (type: 'u${type['bits']}', refers: _noTable, values: null, flags: 0),
+    'bool' => (type: 'bool', refers: _noTable, values: null, flags: 0),
+    'float' => (type: 'f${type['bits']}', refers: _noTable, values: null, flags: 0),
+    'float_bits' => (type: 'f32', refers: _noTable, values: null, flags: 0),
+    'fourcc' => (type: 'fourcc', refers: _noTable, values: null, flags: 0),
+    'key' when type['fourcc'] == true => (type: 'fourcc', refers: refers('table'), values: null, flags: 0),
+    'key' when ownKey => (type: 'u${type['bits']}', refers: _noTable, values: null, flags: 0),
+    'key' => (type: 'code', refers: refers('table'), values: null, flags: 0),
+    'table' => (type: selectsTable ? 'table' : 'table_id', refers: _noTable, values: null, flags: 0),
+    'row' => (type: 'row', refers: refers('table'), values: null, flags: type['optional'] == true ? _nullable : 0),
+    'any_row' => (type: 'row', refers: _noTable, values: null, flags: 0),
+    'run' => (type: 'rows', refers: refers('table'), values: null, flags: 0),
+    'span' => switch (type['span'] as String) {
+      'text' => (type: 'text', refers: tableIds['utf8_text']!, values: null, flags: 0),
+      'utf8' => (type: 'text', refers: _noTable, values: null, flags: 0),
+      'bytes' => (type: 'span', refers: _noTable, values: null, flags: 0),
+      final kind => (type: kind, refers: _noTable, values: null, flags: 0),
+    },
+    'enum' || 'flags' => (type: 'enum', refers: _noTable, values: cNames[type['name'] as String], flags: 0),
+    final kind => throw StateError('$description: a field of kind $kind'),
+  };
+}
+
 ({List<_Table> tables, List<_Enum> enums}) _describe() {
+  final json = jsonDecode(File(description).readAsStringSync()) as Map<String, dynamic>;
+  if (json['format'] != 'labwright_rsrc description' || json['version'] != 1) {
+    throw StateError('$description is not a description this generator reads');
+  }
+  final enumsJson = (json['enums'] as List).cast<Map<String, dynamic>>();
+  final flagsJson = (json['flags'] as List).cast<Map<String, dynamic>>();
+  final cNames = {
+    for (final e in [...enumsJson, ...flagsJson]) e['name'] as String: e['c_name'] as String,
+  };
+  final widths = {
+    for (final e in [...enumsJson, ...flagsJson]) e['c_name'] as String: (e['backing'] as Map)['bits'] as int,
+  };
+  final open = {for (final e in enumsJson) e['c_name'] as String: e['open'] == true};
+  final tablesJson = (json['tables'] as List).cast<Map<String, dynamic>>();
+  final tableIds = {for (final t in tablesJson) t['name'] as String: t['id'] as int};
   final tables = <_Table>[];
-  final count = lwTableCount();
-  for (var t = 0; t < count; t++) {
-    final info = lwDescribe(t).ref;
-    final fields = [
-      for (var i = 0; i < info.fieldCount; i++)
+  for (final t in tablesJson) {
+    final selectors = {
+      for (final f in (t['fields'] as List).cast<Map<String, dynamic>>())
+        if (f['selector'] case final Map<String, dynamic> s when s['otherwise'] == 'selected_table_row')
+          s['field'] as String,
+    };
+    final fields = <_Field>[];
+    for (final f in (t['fields'] as List).cast<Map<String, dynamic>>()) {
+      final type = f['type'] as Map<String, dynamic>;
+      final name = f['name'] as String;
+      final ownKey = type['kind'] == 'key' && type['table'] == t['name'];
+      final flags = (f['sorted'] == true ? _sortedFlag : 0) | (f['role_unknown'] == true ? _roleUnknownFlag : 0);
+      final doc = _docOf(f['doc'] as Map<String, dynamic>);
+      if (type['kind'] == 'array') {
+        final element = type['element'] as Map<String, dynamic>;
+        final shape = _shape(element, cNames, tableIds, false, false);
+        final names = (type['names'] as List).cast<String>();
+        final size = (f['size'] as int) ~/ names.length;
+        for (final (i, e) in names.indexed) {
+          fields.add(
+            _Field(
+              '${name}_$e',
+              doc,
+              (f['offset'] as int) + i * size,
+              size,
+              shape.type,
+              0,
+              shape.refers,
+              shape.values,
+              flags | shape.flags,
+              null,
+              const [],
+            ),
+          );
+        }
+        continue;
+      }
+      var shape = _shape(type, cNames, tableIds, selectors.contains(name), ownKey);
+      if (shape.values case final values?) {
+        shape = (
+          type: 'u${widths[values]}',
+          refers: shape.refers,
+          values: values,
+          flags: open[values] == true ? _open : 0,
+        );
+        if (type['kind'] == 'enum' && (type['c_type'] as String).startsWith('int'))
+          shape = (type: 'i32', refers: shape.refers, values: values, flags: shape.flags);
+      }
+      final selector = f['selector'] as Map<String, dynamic>?;
+      final cases = [
+        for (final c in ((selector?['cases'] as List?) ?? const []).cast<Map<String, dynamic>>())
+          _Case(
+            c['value'] as int,
+            c['mask'] as int,
+            switch ((c['is'] as Map)['kind'] as String) {
+              'int' => shape.type == 'u8' || shape.type == 'u16' ? shape.type : 'u32',
+              'text' => 'text',
+              final kind => kind,
+            },
+            switch (c['is'] as Map) {
+              {'table': final String table} => tableIds[table]!,
+              {'kind': 'text'} => tableIds['utf8_text']!,
+              _ => _noTable,
+            },
+          ),
+      ];
+      fields.add(
         _Field(
-          _string(info.fields[i].name),
-          _string(info.fields[i].doc),
-          info.fields[i].offset,
-          info.fields[i].size,
-          '${info.fields[i].type}',
-          info.fields[i].isKey,
-          info.fields[i].refers,
-          info.fields[i].values == nullptr ? null : _string(info.fields[i].values),
-          info.fields[i].flags,
-          info.fields[i].selector == nullptr ? null : _string(info.fields[i].selector),
-          [
-            for (var k = 0; k < info.fields[i].caseCount; k++)
-              _Case(
-                info.fields[i].cases[k].value,
-                info.fields[i].cases[k].mask,
-                '${info.fields[i].cases[k].type}',
-                info.fields[i].cases[k].refers,
-              ),
-          ],
+          name,
+          doc,
+          f['offset'] as int,
+          f['size'] as int,
+          shape.type,
+          f['key_part'] as int,
+          shape.refers,
+          shape.values,
+          flags | shape.flags,
+          selector?['field'] as String?,
+          cases,
         ),
-    ];
+      );
+    }
+    _placed[t['id'] as int] = t['placed_fields'] == true;
     tables.add(
-      _Table(t, _string(info.table), _string(info.name), _string(info.doc), info.rowSize, '${info.layer}', fields),
+      _Table(
+        t['id'] as int,
+        t['name'] as String,
+        t['row_c_name'] as String,
+        _docOf(t['doc'] as Map<String, dynamic>),
+        t['row_size'] as int,
+        t['layer'] as String,
+        fields,
+      ),
     );
   }
-  final enumTable = tables.firstWhere((t) => t.rowType == 'lw_enum_value');
-  final offsets = {for (final f in enumTable.fields) f.name: f.offset};
-  final rowCount = malloc<Uint32>();
-  final rows = lwRows(nullptr, enumTable.index, rowCount).cast<Uint8>();
-  final enums = <_Enum>[];
-  for (var r = 0; r < rowCount.value; r++) {
-    final row = rows + r * enumTable.rowSize;
-    String text(String f) => _spanText(row + offsets[f]!);
-    int word(String f) => (row + offsets[f]!).cast<Uint32>().value;
-    final type = text('type');
-    if (enums.isEmpty || enums.last.type != type) enums.add(_Enum(type, word('is_flag') != 0));
-    enums.last.values.add(_Value(text('name'), text('doc'), word('value')));
-  }
-  malloc.free(rowCount);
-  final byName = {for (final e in enums) e.type: e};
-  final layers = {for (final v in byName['lw_layer']!.values) v.value: v.name};
-  final types = {for (final v in byName['lw_field_type']!.values) v.value: v.name};
-  final resolved = [
-    for (final t in tables)
-      _Table(t.index, t.base, t.rowType, t.doc, t.rowSize, layers[int.parse(t.layer)]!, [
-        for (final f in t.fields)
-          _Field(
-            f.name,
-            f.doc,
-            f.offset,
-            f.size,
-            types[int.parse(f.type)]!,
-            f.keyPart,
-            f.refers,
-            f.values,
-            f.flags,
-            f.selector,
-            [for (final c in f.cases) _Case(c.value, c.mask, types[int.parse(c.type)]!, c.refers)],
-          ),
+  final enums = <_Enum>[
+    _Enum(_sentinels, false)
+      ..values.addAll([
+        for (final c in (json['constants'] as List).cast<Map<String, dynamic>>())
+          if (c['c_name'] == 'LW_NONE' || (c['c_name'] as String).startsWith('LW_NO_'))
+            _Value(
+              (c['c_name'] as String).substring('LW_'.length).toLowerCase(),
+              _docOf(c['doc'] as Map<String, dynamic>),
+              c['value'] as int,
+            ),
       ]),
   ];
-  final open = byName['lw_field_flags']!.values.firstWhere((v) => v.name == 'open').value;
-  _sorted = byName['lw_field_flags']!.values.firstWhere((v) => v.name == 'sorted').value;
-  _roleUnknown = byName['lw_field_flags']!.values.firstWhere((v) => v.name == 'role_unknown').value;
-  for (final t in resolved) {
+  final declared = {
+    for (final e in enumsJson)
+      if (e['c_name'] != 'lw_table')
+        e['name'] as String: _Enum(e['c_name'] as String, false)
+          ..values.addAll([
+            for (final v in (e['values'] as List).cast<Map<String, dynamic>>())
+              _Value(v['name'] as String, _withMark(v), (v['value'] as int).toUnsigned(32)),
+          ]),
+    for (final e in flagsJson)
+      e['name'] as String: _Enum(e['c_name'] as String, true)
+        ..values.addAll([
+          for (final v in (e['bits'] as List).cast<Map<String, dynamic>>())
+            _Value(v['name'] as String, _withMark(v), v['mask'] as int),
+        ]),
+  };
+  for (final o in (json['order'] as List).cast<Map<String, dynamic>>()) {
+    if (declared[o['name']] case final e?) enums.add(e);
+  }
+  enums.addAll(_synthesized);
+  final byName = {for (final e in enums) e.type: e};
+  for (final t in tables) {
     for (final f in t.fields) {
-      if (f.values != null && f.flags & open != 0) byName[f.values]!.isOpen = true;
+      if (f.values != null && f.flags & _open != 0) byName[f.values]!.isOpen = true;
     }
   }
+  final resolved = tables;
+  _sorted = _sortedFlag;
+  _roleUnknown = _roleUnknownFlag;
   _idEnums
     ..clear()
     ..addAll({
@@ -348,7 +508,7 @@ String generateTables() {
   final (:tables, :enums) = _describe();
   final byType = {for (final e in enums) e.type: e};
   final out = StringBuffer()
-    ..writeln('// GENERATED by tool/gen_tables.dart from lw_describe and LW_T_ENUM_VALUE. Do not edit.')
+    ..writeln('// GENERATED by tool/gen_tables.dart from native/rsrc/description/labwright_rsrc.json. Do not edit.')
     ..writeln()
     ..writeln("part of 'rsrc.dart';")
     ..writeln();
@@ -373,6 +533,7 @@ String generateTables() {
     }
   }
   _writeTableEnum(out, tables, byType);
+  _writeTableInfos(out, tables, byType);
   _writeDocumentMixin(out, tables);
   _writeCatalog(out, tables);
   for (final e in _idEnums.values.expand((e) => e)) {
@@ -776,7 +937,7 @@ const _barrelDocs = {
 
 String generateBarrel(String combinator) {
   final names = [..._editApi, for (final t in _describe().tables.where((t) => t.stored)) t.builderName];
-  return "// GENERATED by tool/gen_tables.dart from lw_describe. Do not edit.\n\n${_barrelDocs[combinator]}library;\n\n"
+  return "// GENERATED by tool/gen_tables.dart from native/rsrc/description/labwright_rsrc.json. Do not edit.\n\n${_barrelDocs[combinator]}library;\n\n"
       "export 'src/rsrc.dart' $combinator ${names.join(', ')};\n";
 }
 
@@ -942,3 +1103,46 @@ const _tableLimit = 1 << 12;
 
 String _key(_Table t, int key) =>
     t.fields.any((f) => f.isKey && f.type == 'fourcc') ? '0x${key.toRadixString(_hex)}' : '$key';
+
+String _withMark(Map<String, dynamic> v) {
+  final doc = _docOf(v['doc'] as Map<String, dynamic>);
+  return v['observed'] == false ? '$doc; not observed' : doc;
+}
+
+String _dartString(String text) {
+  final escaped = text.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll('\$', '\\\$').replaceAll('\n', '\\n');
+  return "'$escaped'";
+}
+
+String _member(Map<String, _Enum> byType, String type, String name) {
+  final e = byType[type]!;
+  return '${e.dart}.${e.dartNames[e.values.indexWhere((v) => v.name == name)]}';
+}
+
+void _writeTableInfos(StringBuffer out, List<_Table> tables, Map<String, _Enum> byType) {
+  String table(int refers) => refers < tables.length ? 'LwTable.${tables[refers].member}' : 'null';
+  String text(String? s) => s == null ? 'null' : _dartString(s);
+  out
+    ..writeln('/// What the description says of every table and its fields, by table number.')
+    ..writeln('const List<LwTableInfo> _tableInfos = [');
+  for (final t in tables) {
+    out.writeln(
+      '  LwTableInfo._(${table(t.index)}, ${text(t.base)}, ${text(t.rowType)}, ${text(t.doc)}, ${t.rowSize}, '
+      '${_member(byType, 'lw_layer', t.layer)}, ${_placed[t.index]}, [',
+    );
+    for (final f in t.fields) {
+      final cases = [
+        for (final c in f.cases)
+          'LwCaseInfo._(${c.value}, ${c.mask}, ${_member(byType, 'lw_field_type', c.type)}, ${table(c.refers)})',
+      ];
+      out.writeln(
+        '    LwFieldInfo._(${text(f.name)}, ${text(f.doc)}, ${f.offset}, ${f.size}, ${_member(byType, 'lw_field_type', f.type)}, '
+        '${f.keyPart}, ${table(f.refers)}, ${text(f.values)}, LwFieldFlags(${f.flags}), ${text(f.selector)}, [${cases.join(', ')}]),',
+      );
+    }
+    out.writeln('  ]),');
+  }
+  out
+    ..writeln('];')
+    ..writeln();
+}
