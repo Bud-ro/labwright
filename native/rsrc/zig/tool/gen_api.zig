@@ -214,7 +214,7 @@ fn isSpan(comptime T: type) bool {
 }
 
 fn isRef(comptime T: type) bool {
-    return @typeInfo(T) == .@"enum" and @hasDecl(T, "nullable");
+    return declare.isRef(T);
 }
 
 fn isRun(comptime T: type) bool {
@@ -234,7 +234,7 @@ fn isKey(comptime T: type) bool {
 }
 
 fn isNullable(comptime T: type) bool {
-    return @typeInfo(T) == .@"enum" and @hasDecl(T, "value") and @typeInfo(T).@"enum".field_names.len == 1 and std.mem.eql(u8, @typeInfo(T).@"enum".field_names[0], "none");
+    return declare.isOptionalInt(T);
 }
 
 fn isReserved(comptime T: type) bool {

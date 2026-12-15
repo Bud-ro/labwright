@@ -11,7 +11,7 @@ const lazy = @import("lazy.zig");
 /// The declarations of the public interface, `api/labwright_rsrc.zig`: every row type, enumeration,
 /// flag set and row reference of the tables, and what the declarations say of each table
 /// (`types.metaOf`). A row is an `extern struct` laid out as the header's: a field that holds a row
-/// of a table is that table's `Ref` or, when it can name no row, `OptRef`; a run is a `Run`; an
+/// of a table is that table's `Ref` or, when it can name no row, `Optional(Ref(t))`; a run is a `Run`; an
 /// enumeration a Zig `enum`, non-exhaustive where the field may hold values it does not name; a set of
 /// flags a `packed struct` with a field per named bit; a span says what its bytes are and which pool
 /// they lie in; an array of the header is a struct of its named elements (`bounds.left`). A field
@@ -24,9 +24,9 @@ pub const Row = declared.Row;
 /// The row reference of table `t` that always names a row: `r.at(rows)` is the row; `r.index()` the
 /// number; `r.is(i)` whether it is row `i`; `Ref(t).of(i)` the reference to row `i`.
 pub const Ref = declared.Ref;
-/// The row reference of table `t` that may be `.none`: `r.get(rows)` the row, or null when `r` is
-/// `.none` or past `rows`; `r.index()` the number, or null for `.none`.
-pub const OptRef = declared.OptRef;
+/// A `T` or none, as a row holds `?T`: `o.value()` is the `?T`; for a row reference, `r.get(rows)`
+/// is the row, or null when `r` is `.none` or past `rows`, and `r.index()` the number or null.
+pub const Optional = declared.Optional;
 /// Rows `first` up to `first + count` of table `t`. `run.of(rows)` is those rows, `run.nth(k)` the
 /// reference to the `k`th of them, `run.end()` the number of the row after them and `run.has(r)`
 /// whether row `r` is one of them.

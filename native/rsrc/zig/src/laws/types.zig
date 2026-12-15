@@ -189,7 +189,7 @@ fn typeViewRowsInPool(ctx: *Ctx) void {
         const r = v.resolved.at(types);
         const pool = poolOf(pools, law.num(v.resolved));
         const expect = struct {
-            fn row(p: ?law.types.TypePool, index: u32) law.types.OptRef(.type) {
+            fn row(p: ?law.types.TypePool, index: u32) law.types.Optional(law.types.Ref(.type)) {
                 const q = p orelse return .none;
                 return if (index < q.types.count) .of(law.num(q.types.first) + index) else .none;
             }
@@ -209,7 +209,7 @@ fn typeViewRowsInPool(ctx: *Ctx) void {
     }
 }
 
-fn resolvedCode(types: law.Rows(.type), views: law.Rows(.type_view), row: law.types.OptRef(.type)) ?u8 {
+fn resolvedCode(types: law.Rows(.type), views: law.Rows(.type_view), row: law.types.Optional(law.types.Ref(.type))) ?u8 {
     if (row == .none) return null;
     return @backingInt(views[law.num(row)].resolved.at(types).code);
 }

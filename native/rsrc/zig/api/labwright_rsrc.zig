@@ -148,7 +148,6 @@ const Classed = declare.Classed;
 const CatalogText = declare.CatalogText;
 const AnyRow = declare.AnyRow;
 const Bool = declare.Bool;
-const Nullable = declare.Nullable;
 const Reserved = declare.Reserved;
 const Rect = declare.Rect;
 const Point = declare.Point;
@@ -165,9 +164,9 @@ pub fn Ref(comptime t: Table) type {
     return declare.Ref(t);
 }
 
-/// A row of table `t`, or `.none`.
-pub fn OptRef(comptime t: Table) type {
-    return declare.OptRef(t);
+/// A `T` or none: `?T` as an extern field can hold it.
+pub fn Optional(comptime T: type) type {
+    return declare.Optional(T);
 }
 
 /// Rows of table `t` that one row owns.
@@ -716,14 +715,14 @@ pub const Summary = extern struct {
     /// its window title; empty when it has none, and for a library
     title: TextSpan,
     /// the version of LabVIEW that saved the file, or LW_NONE
-    version_row: OptRef(.version),
+    version_row: Optional(Ref(.version)),
     /// the LabVIEW libraries that own the file, outermost first. For a document nested in a VI: the
     /// VI's libraries, then the VI's name, then the text "Instance"
     libraries: Run(.derived_text),
     /// the root of its main block diagram, or LW_NONE
-    diagram: OptRef(.object),
+    diagram: Optional(Ref(.object)),
     /// the root of its main front panel, or LW_NONE
-    panel: OptRef(.object),
+    panel: Optional(Ref(.object)),
     /// the code page its texts are taken to be in
     text_encoding: TextEncoding,
     /// why the reader takes that code page
@@ -733,7 +732,7 @@ pub const Summary = extern struct {
     /// members of its view (LW_T_TYPE_VIEW) are the slots of the connector pane, in order. For
     /// those three kinds it is not a function type and resolves to none. LW_NONE when the file has
     /// no CONP section that names a type, and for a library
-    connector: OptRef(.type),
+    connector: Optional(Ref(.type)),
 
     pub const meta: Meta(Summary) = .{
         .table = .summary,
@@ -852,7 +851,7 @@ pub const Object = extern struct {
     /// the record that opens it
     record: Ref(.record),
     /// its parent, or LW_NONE at the root
-    parent: OptRef(.object),
+    parent: Optional(Ref(.object)),
     /// one past its last descendant
     end: u32,
     /// its class code, which with `heap` is the key of its row of LW_T_CLASS
@@ -909,7 +908,7 @@ pub const Object = extern struct {
     /// bytes
     label: TextSpan,
     /// its type: its own, else that of the object it stands for; LW_NONE when it has none
-    type: OptRef(.type),
+    type: Optional(Ref(.type)),
     /// 0x00RRGGBB; LW_NONE when absent or transparent. Foreground is the fgColor attribute (0x6f),
     /// not the color of a label's text, which is lw_text_run.color
     colors: Colors,
@@ -947,16 +946,16 @@ pub const Control = extern struct {
     /// the object that draws it, or LW_NONE. Its description and tip strip
     /// (LW_OBJECT_TEXT_KIND_HELP, LW_OBJECT_TEXT_KIND_TIP) are rows of this object, never of
     /// `object`
-    display: OptRef(.object),
+    display: Optional(Ref(.object)),
     /// its type, or LW_NONE
-    type: OptRef(.type),
+    type: Optional(Ref(.type)),
     /// its slot on the connector pane, counted from 0: the index of a member of the view of
     /// lw_summary.connector, taken from the control's conNum attribute (0x044). 0 when it has no
     /// conNum and is the only such control of the panel. LW_NONE when:
     /// 1. its conNum is 255, matches no member, or is shared with another control;
     /// 2. it has no typeDesc attribute (0x13a);
     /// 3. the connector is not a function type
-    pane_index: Nullable(u32),
+    pane_index: Optional(u32),
     /// 1 for an indicator, 0 for a control
     indicator: Bool(u8),
     /// which of minimum and maximum it has
@@ -969,20 +968,20 @@ pub const Control = extern struct {
     /// ring without that list has its item indices as values, and an enum never has one
     items: Run(.derived_text),
     /// the node that stands for it on the diagram, or LW_NONE
-    terminal_node: OptRef(.node),
+    terminal_node: Optional(Ref(.node)),
     /// its minimum, when flags has LW_CONTROL_FLAG_HAS_MINIMUM
     minimum: f64,
     /// its maximum, when flags has LW_CONTROL_FLAG_HAS_MAXIMUM
     maximum: f64,
     /// its label: the label of `display` whose partRole attribute is 16, else that of a child of
     /// `object`; LW_NONE when it has none. The text is the label object's lw_object.label
-    label_row: OptRef(.label),
+    label_row: Optional(Ref(.label)),
     /// its default value, a row of LW_T_CONSTANT whose object is `object`, read by `type`; LW_NONE
     /// when the file stores none, and the value is then the default value of its type. It comes
     /// from the defaultData attribute (0x25a) of `object`; in a file saved before LabVIEW 10.0
     /// without one, from the data slot that its tdOffset attribute (0x127) names (see
     /// lw_data_slot). An array within it has no element rows: its elements are in its raw
-    default_value: OptRef(.constant),
+    default_value: Optional(Ref(.constant)),
 
     pub const meta: Meta(Control) = .{
         .table = .control,
@@ -1065,7 +1064,7 @@ pub const Node = extern struct {
     kind: NodeKind,
     /// by kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL,
     /// LW_T_TERMINAL or LW_T_IMAGE; LW_NONE when it has none
-    what: Nullable(u32),
+    what: Optional(u32),
     /// LW_NODE_KIND_PRIMITIVE: the word that selects which of its forms is drawn, 0 when it has one
     /// form; 0 for other kinds
     variant: u32,
@@ -1076,7 +1075,7 @@ pub const Node = extern struct {
     frame: Ref(.frame),
     /// the node whose own inner diagram it is part of; LW_NONE for a node of the main diagram.
     /// Being inside such a node does not hide a node
-    inside: OptRef(.node),
+    inside: Optional(Ref(.node)),
     /// its terminals, in the order it holds them
     terminals: Run(.terminal),
     /// LW_NODE_KIND_FOREIGN_CALL: the symbol it calls
@@ -1166,13 +1165,13 @@ pub const Terminal = extern struct {
     /// observed to have an empty name and the void type
     index: u32,
     /// the wire attached to it, or LW_NONE
-    wire: OptRef(.wire),
+    wire: Optional(Ref(.wire)),
     /// the object its dcoRef attribute names, or LW_NONE
-    stands_for: OptRef(.object),
+    stands_for: Optional(Ref(.object)),
     /// its object's type, else the type of the part that draws it (its first child); LW_NONE when
     /// neither has one. On a call's terminal of a LabVIEW class type: the class on the caller's
     /// wire, which may differ from the class the callee's slot declares
-    type: OptRef(.type),
+    type: Optional(Ref(.type)),
     /// whether it gives or takes the wire's value. The first rule that applies decides:
     /// 1. it stands for an indicator, or its objFlags has LW_OBJECT_FLAG_SINK: a sink;
     /// 2. it stands for a control, or part_flags has LW_OBJECT_FLAG_INDICATOR: a source;
@@ -1190,18 +1189,18 @@ pub const Terminal = extern struct {
     reserved: Reserved(u8),
     /// the terminal it works with: the other side of a shift register or in-place pair, or the
     /// tunnel a condition decides; LW_NONE when it has none
-    pair: OptRef(.terminal),
+    pair: Optional(Ref(.terminal)),
     /// the frame it faces: for a terminal on a structure's border, the frame its inner side is in;
     /// otherwise its node's frame
     frame: Ref(.frame),
     /// the tunnel, shift register or other border object of a structure that this terminal is one
     /// side of; LW_NONE when it is not on a border
-    border: OptRef(.object),
+    border: Optional(Ref(.object)),
     /// the objFlags of the part that draws it, 0 when it has none
     part_flags: ObjectFlags,
     /// the code of the picture drawn for it: its termBMPs attribute, else that of the part that
     /// draws it, else that of its `border` object; LW_NONE when it has none
-    glyph: Nullable(u32),
+    glyph: Optional(u32),
     /// the name of the cluster member or parameter it carries; empty when none
     name: TextSpan,
     /// in diagram coordinates, when flags has LW_TERMINAL_FLAG_HAS_ATTACH. The center of `rect`,
@@ -1278,18 +1277,18 @@ pub const Wire = extern struct {
     reserved_2: Reserved(u16),
     /// its type, taken from its ends, the source first, each end's object typed as lw_terminal.type
     /// is; LW_NONE when no end has a type that fits the wire
-    type: OptRef(.type),
+    type: Optional(Ref(.type)),
     /// the frame that most closely encloses it
     frame: Ref(.frame),
     /// the node whose own inner diagram it is part of, or LW_NONE
-    inside: OptRef(.node),
+    inside: Optional(Ref(.node)),
     /// a number shared by the wires that carry one value. Wires joined through tunnels, or that
     /// meet at a point or on a terminal, share a net, but not through a terminal with
     /// LW_TERMINAL_FLAG_AUTO_INDEX, nor at a point on such a terminal
     net: u32,
     /// the net's type: from any wire of it that has a `type`, else from the end that drives one of
     /// its wires, else from any end; LW_NONE when nothing says
-    net_type: OptRef(.type),
+    net_type: Optional(Ref(.type)),
     /// the kind of data in the net, as lw_object.carries of the terminal that drives it; 0 when not
     /// known, which is also the key of the void type code
     net_carries: TypeCodeKey,
@@ -1301,7 +1300,7 @@ pub const Wire = extern struct {
     net_flags: NetFlags,
     /// the end that gives the wire's value: its only end that is not a sink; else its only end that
     /// is a source; LW_NONE when it has neither
-    source: OptRef(.wire_end),
+    source: Optional(Ref(.wire_end)),
     /// its ends, in record order
     ends: Run(.wire_end),
     /// its straight runs
@@ -1355,14 +1354,14 @@ pub const WireEnd = extern struct {
     /// the wire it is an end of
     wire: Ref(.wire),
     /// the terminal it names, or LW_NONE when it names none
-    terminal: OptRef(.terminal),
+    terminal: Optional(Ref(.terminal)),
     /// the object it names, or LW_NONE when no object has that oid
-    object: OptRef(.object),
+    object: Optional(Ref(.object)),
     /// the oid it names
     object_oid: u32,
     /// the type this end says flows, read as lw_wire.type is; LW_NONE when it says nothing that
     /// fits the wire
-    type: OptRef(.type),
+    type: Optional(Ref(.type)),
     /// which of `anchor` and `meets` hold rectangles, and whether the face the wire heads for lies
     /// behind its last turn
     flags: WireEndFlags,
@@ -1371,7 +1370,7 @@ pub const WireEnd = extern struct {
     /// the small box on it where the wire arrives
     meets: Rect(i32),
     /// the wire segment whose point is this end's drawn end, or LW_NONE
-    segment: OptRef(.wire_segment),
+    segment: Optional(Ref(.wire_segment)),
     /// 0 when that point is the segment's `from`, 1 when it is its `to`
     segment_point: u32,
     /// how the drawn end was placed
@@ -1471,9 +1470,9 @@ pub const Constant = extern struct {
     /// 3. the k-th member of a cluster that has an object: the object named by the k-th reference
     /// of the member list (0x55) of the cluster's first cluster display (class 0x53);
     /// 4. an element of an array, or a member of a cluster that has no object: LW_NONE
-    object: OptRef(.object),
+    object: Optional(Ref(.object)),
     /// its type, or LW_NONE when it has none
-    type: OptRef(.type),
+    type: Optional(Ref(.type)),
     /// how its value is held
     kind: ConstantKind,
     /// zero
@@ -1534,13 +1533,13 @@ pub const TypeView = extern struct {
     /// this type with every typedef around it removed; its own row when it is no typedef
     resolved: Ref(.type),
     /// for an array (after `resolved`): its element type; otherwise LW_NONE
-    element: OptRef(.type),
+    element: Optional(Ref(.type)),
     /// for a cluster or a function (after `resolved`): its members or parameters, in order
     members: Run(.type_member),
     /// what kind of well-known type it is
     flags: TypeViewFlags,
     /// the type pool that holds the type, or LW_NONE
-    pool: OptRef(.type_pool),
+    pool: Optional(Ref(.type_pool)),
 
     pub const meta: Meta(TypeView) = .{
         .table = .type_view,
@@ -1578,7 +1577,7 @@ pub const ParameterFlags = packed struct(u32) {
 /// lw_summary.connector, when that is a function type, are the slots of the connector pane.
 pub const TypeMember = extern struct {
     /// its type, or LW_NONE when the index the file holds names no type
-    type: OptRef(.type),
+    type: Optional(Ref(.type)),
     /// for a parameter of a function: its flag word as the function's trailer holds it; 0 for a
     /// member of a cluster, and when the trailer is not read
     flags: ParameterFlags,
@@ -1702,11 +1701,11 @@ pub const Draw = extern struct {
     rect: Rect(i32),
     /// for a wire-terminal square: the wire whose color it takes; for a wire's signal object: that
     /// wire; otherwise LW_NONE
-    wire: OptRef(.wire),
+    wire: Optional(Ref(.wire)),
     /// for a glyph: the code of the picture drawn, as lw_terminal.glyph; otherwise LW_NONE
-    glyph: Nullable(u32),
+    glyph: Optional(u32),
     /// for an arrow: the object it points at; otherwise LW_NONE
-    target: OptRef(.object),
+    target: Optional(Ref(.object)),
     /// for an arrow, what it points at
     target_rect: Rect(i32),
 
@@ -1740,14 +1739,14 @@ pub const Label = extern struct {
     /// how it is shown
     flags: LabelFlags,
     /// the font of its first run, or LW_NONE
-    font: OptRef(.font),
+    font: Optional(Ref(.font)),
     /// its font runs
     runs: Run(.text_run),
     /// its partRole attribute (0x0df); LW_NONE when it has none, which is observed mostly on free
     /// labels, those a diagram frame or a pane holds. 16: its owner's label. 82: its caption, which
     /// comes first where an owner has both. Other values are observed, and their meaning is not
     /// established
-    part_role: Nullable(u32),
+    part_role: Optional(u32),
 
     pub const meta: Meta(Label) = .{
         .table = .label,
@@ -1761,10 +1760,10 @@ pub const TextRun = extern struct {
     /// the character the run begins at, counted from 0
     start: u32,
     /// its font, or LW_NONE when the run names a font the table lacks
-    font: OptRef(.font),
+    font: Optional(Ref(.font)),
     /// its textColor attribute (0x29) as 0x00RRGGBB; LW_NONE when absent. A value whose high byte
     /// is 0x01 is held as the file holds it, and its meaning is not established
-    color: Nullable(u32),
+    color: Optional(u32),
 
     pub const meta: Meta(TextRun) = .{
         .table = .text_run,
@@ -1857,9 +1856,9 @@ pub const Structure = extern struct {
     frames: Run(.frame),
     /// the frame the diagram shows, or LW_NONE. A flat sequence shows all its frames, whatever this
     /// names. Whether an object is drawn, its lw_draw rows alone say
-    shown: OptRef(.frame),
+    shown: Optional(Ref(.frame)),
     /// the frame taken when no case matches, or LW_NONE
-    default_frame: OptRef(.frame),
+    default_frame: Optional(Ref(.frame)),
     /// what its selector label shows; empty when it has none. The case frames of files saved by
     /// LabVIEW 8 and 9 hold no selector values in the form the reader reads; for them this label,
     /// the shown frame's selector, is all that is decoded
@@ -1886,7 +1885,7 @@ pub const Frame = extern struct {
     object: Ref(.object),
     /// the structure it is a frame of; LW_NONE for the top frame of a diagram, which every diagram
     /// has
-    structure: OptRef(.structure),
+    structure: Optional(Ref(.structure)),
     /// its place among the structure's frames, counted from 0
     index: u32,
     /// the selector values that choose it
@@ -1956,7 +1955,7 @@ pub const Reference = extern struct {
     /// the oid it names
     target_oid: u32,
     /// the object with that oid, or LW_NONE when no object has it
-    target: OptRef(.object),
+    target: Optional(Ref(.object)),
     /// the record's id, as lw_record.id; LW_T_ATTRIBUTE documents it
     record_id: u32,
 
@@ -2123,7 +2122,7 @@ pub const Extent = extern struct {
     table: Table,
     /// the field's index among the fields of the row, as the description numbers them, or LW_NO_FIELD
     /// for the row as a whole
-    field_index: Nullable(u16),
+    field_index: Optional(u16),
     /// the stored row
     row: AnyRow,
     /// where it starts in the LW_EMIT_FORM_INFLATED emission
@@ -2203,7 +2202,7 @@ pub const Section = extern struct {
     data_order: u32,
     /// its place among the named sections in the name table, counted from 0; LW_NONE when it has no
     /// name
-    name_order: Nullable(u32),
+    name_order: Optional(u32),
     /// 1 when its stored bytes are compressed (see lw_file)
     compressed: Bool(u16),
     /// the table that holds its head row; LW_T_FILE for a section that holds a file
@@ -2603,7 +2602,7 @@ pub const TypeMap = extern struct {
     form: TypeMapForm,
     /// the pool its entries index: the file's pool, or in the inline form the section's own;
     /// LW_NONE in the indexed form when the document holds no VCTP pool
-    pool: OptRef(.type_pool),
+    pool: Optional(Ref(.type_pool)),
     /// indexed form: the top-level position its first entry describes, counted from 1
     first_position: u32,
     /// its entries
@@ -2688,7 +2687,7 @@ pub const HeapTypeList = extern struct {
     /// by form
     b: u32,
     /// the section's own pool, or LW_NONE
-    pool: OptRef(.type_pool),
+    pool: Optional(Ref(.type_pool)),
     /// by form
     words: Run(.word),
     /// the part of the body the reader does not read
@@ -3648,7 +3647,7 @@ pub const TypeRef = extern struct {
     /// pool
     index: u32,
     /// LW_TYPE_REF_FORM_POOL: the section's own pool; otherwise LW_NONE
-    pool: OptRef(.type_pool),
+    pool: Optional(Ref(.type_pool)),
     /// LW_TYPE_REF_FORM_PREFIXED: the bytes after the length
     rest: Undecoded,
 
@@ -3710,7 +3709,7 @@ pub const Image = extern struct {
     /// the raster's size in bytes; another value before a PNG image
     pixel_bytes: i32,
     /// the PNG forms: the PNG image; otherwise LW_NONE
-    picture: OptRef(.picture),
+    picture: Optional(Ref(.picture)),
     /// not LW_IMAGE_FORM_HEADER: the word at offset 12, the number of bytes after it
     length_12: u32,
     /// not LW_IMAGE_FORM_HEADER: the word at offset 18, the number of bytes after it
@@ -4001,7 +4000,7 @@ pub const TagEntry = extern struct {
     /// the tag's name
     name: TextSpan,
     /// the value, when the reader frames it; otherwise LW_NONE
-    variant: OptRef(.variant),
+    variant: Optional(Ref(.variant)),
     /// the value, framed as its store says, when the reader does not frame it
     value: Undecoded,
 
@@ -4032,7 +4031,7 @@ pub const Variant = extern struct {
     classed: Classed,
     /// the icon edit that frames the string's bytes after its length word, for a value of the tag
     /// NI_IconEditor that the reader frames; otherwise LW_NONE
-    icon_edit: OptRef(.icon_edit),
+    icon_edit: Optional(Ref(.icon_edit)),
     /// its attributes, none of which has attributes of its own
     attributes: Run(.variant),
 

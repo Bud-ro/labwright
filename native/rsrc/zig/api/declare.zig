@@ -59,46 +59,6 @@ pub fn Ref(comptime t: anytype) type {
     };
 }
 
-/// A row of table `t`, or `.none`.
-pub fn OptRef(comptime t: anytype) type {
-    return enum(u32) {
-        none = std.math.maxInt(u32),
-        _,
-
-        const Self = @This();
-        /// The table the row belongs to.
-        pub const table = t;
-        /// Whether the reference can name no row.
-        pub const nullable = true;
-
-        /// The reference to row `i`.
-        pub fn of(i: usize) Self {
-            return @fromBackingInt(@as(u32, @intCast(i)));
-        }
-
-        /// Whether it is row `i`.
-        pub fn is(r: Self, i: usize) bool {
-            return @backingInt(r) == i;
-        }
-
-        /// The row number, or null for `.none`.
-        pub fn index(r: Self) ?u32 {
-            return if (r == .none) null else @backingInt(r);
-        }
-
-        /// The row it names among `rows`; `r` is not `.none`.
-        pub fn at(r: Self, rows: anytype) @TypeOf(rows[0]) {
-            std.debug.assert(r != .none);
-            return rows[@backingInt(r)];
-        }
-
-        /// The row it names among `rows`, or null when it is `.none` or lies past them.
-        pub fn get(r: Self, rows: anytype) ?@TypeOf(rows[0]) {
-            return if (@backingInt(r) < rows.len) rows[@backingInt(r)] else null;
-        }
-    };
-}
-
 /// A row of the table that another field of the row names: the field `select` names as its selector.
 pub const AnyRow = enum(u32) { _ };
 
@@ -231,17 +191,72 @@ pub fn Bool(comptime T: type) type {
     };
 }
 
-/// An unsigned integer of `T` that holds all ones when it has no value.
-pub fn Nullable(comptime T: type) type {
-    return enum(T) {
-        none = std.math.maxInt(T),
+/// A `T` or none, held as `T` is with all ones for none: the form an `extern struct` can hold of
+/// `?T`, since Zig gives a non-pointer optional no guaranteed layout. `T` is a row reference (`Ref`)
+/// or an unsigned integer. `o.value()` is the `?T`, `Optional(T).from(v)` the field holding `v`.
+pub fn Optional(comptime T: type) type {
+    const is_ref = @typeInfo(T) == .@"enum" and @hasDecl(T, "nullable");
+    const B = if (is_ref) u32 else T;
+    if (@typeInfo(B) != .int or @typeInfo(B).int.signedness != .unsigned) @compileError("Optional holds a Ref or an unsigned integer, not " ++ @typeName(T));
+    return enum(B) {
+        none = std.math.maxInt(B),
         _,
 
-        /// The integer, or null for `.none`.
-        pub fn value(n: @This()) ?T {
-            return if (n == .none) null else @backingInt(n);
+        const Self = @This();
+        /// What the field holds when it is not none.
+        pub const Some = T;
+        /// Whether the field can hold none.
+        pub const nullable = true;
+        /// The table the row belongs to, for an optional row reference.
+        pub const table = if (is_ref) T.table else {};
+
+        /// The value, or null for none.
+        pub fn value(o: Self) ?T {
+            return if (o == .none) null else if (is_ref) @fromBackingInt(@backingInt(o)) else @backingInt(o);
+        }
+
+        /// The field holding `v`, or none for null.
+        pub fn from(v: ?T) Self {
+            const x = v orelse return .none;
+            return @fromBackingInt(if (is_ref) @backingInt(x) else x);
+        }
+
+        /// The reference to row `i`.
+        pub fn of(i: usize) Self {
+            return @fromBackingInt(@as(B, @intCast(i)));
+        }
+
+        /// Whether it is row `i`.
+        pub fn is(r: Self, i: usize) bool {
+            return @backingInt(r) == i;
+        }
+
+        /// The row number, or null for none.
+        pub fn index(r: Self) ?B {
+            return if (r == .none) null else @backingInt(r);
+        }
+
+        /// The row it names among `rows`; `r` is not none.
+        pub fn at(r: Self, rows: anytype) @TypeOf(rows[0]) {
+            std.debug.assert(r != .none);
+            return rows[@backingInt(r)];
+        }
+
+        /// The row it names among `rows`, or null when it is none or lies past them.
+        pub fn get(r: Self, rows: anytype) ?@TypeOf(rows[0]) {
+            return if (@backingInt(r) < rows.len) rows[@backingInt(r)] else null;
         }
     };
+}
+
+/// Whether `F` is a row reference, optional or not.
+pub fn isRef(comptime F: type) bool {
+    return @typeInfo(F) == .@"enum" and @hasDecl(F, "nullable") and @TypeOf(F.table) != void;
+}
+
+/// Whether `F` is an optional unsigned integer.
+pub fn isOptionalInt(comptime F: type) bool {
+    return @typeInfo(F) == .@"enum" and @hasDecl(F, "nullable") and @TypeOf(F.table) == void;
 }
 
 /// Padding that the file does not hold, and is zero.
@@ -290,13 +305,13 @@ pub fn Size(comptime T: type) type {
 /// The colors of an object as an array: background, foreground, content, chrome; each 0x00RRGGBB
 /// or none.
 pub const Colors = extern struct {
-    background: Nullable(u32),
-    foreground: Nullable(u32),
-    content: Nullable(u32),
-    chrome: Nullable(u32),
+    background: Optional(u32),
+    foreground: Optional(u32),
+    content: Optional(u32),
+    chrome: Optional(u32),
 
     /// The C header holds it as an array of its fields.
-    pub const c_array = Nullable(u32);
+    pub const c_array = Optional(u32);
 };
 
 /// What a field holds when a case of its selector holds.
@@ -509,7 +524,7 @@ fn plainField(comptime F: type) struct { type: type, default: *const anyopaque }
     if (F == AnyRow or F == Fourcc or F == FloatBits) return .{ .type = u32, .default = &@as(u32, 0) };
     switch (@typeInfo(F)) {
         .@"enum" => |e| {
-            const none = @hasDecl(F, "nullable") or (@hasDecl(F, "value") and e.field_names.len == 1 and std.mem.eql(u8, e.field_names[0], "none"));
+            const none = @hasDecl(F, "nullable");
             return .{ .type = e.tag_type, .default = &@as(e.tag_type, if (none) std.math.maxInt(e.tag_type) else 0) };
         },
         .@"struct" => |s| {

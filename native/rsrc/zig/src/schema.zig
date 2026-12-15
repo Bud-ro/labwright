@@ -74,7 +74,7 @@ fn shapeOf(comptime R: type, comptime name: []const u8, comptime F: type) Shape 
     switch (@typeInfo(F)) {
         .int => return .{ .type = intType(F) },
         .@"enum" => |e| {
-            if (@hasDecl(F, "nullable")) return .{ .type = .row, .refers = @backingInt(@as(Table, F.table)), .flags = if (F.nullable) nullable_flag else 0 };
+            if (declare.isRef(F)) return .{ .type = .row, .refers = @backingInt(@as(Table, F.table)), .flags = if (F.nullable) nullable_flag else 0 };
             if (@hasDecl(F, "fourcc") and @hasDecl(F, "table")) {
                 if (F.fourcc) return .{ .type = .fourcc, .refers = @backingInt(@as(Table, F.table)) };
                 const own = for (metas) |m| {
@@ -82,7 +82,7 @@ fn shapeOf(comptime R: type, comptime name: []const u8, comptime F: type) Shape 
                 } else false;
                 return if (own) .{ .type = intType(e.tag_type) } else .{ .type = .code, .refers = @backingInt(@as(Table, F.table)) };
             }
-            if (@hasDecl(F, "value") and e.field_names.len == 1 and std.mem.eql(u8, e.field_names[0], "none")) return .{ .type = intType(e.tag_type), .flags = nullable_flag };
+            if (declare.isOptionalInt(F)) return .{ .type = intType(e.tag_type), .flags = nullable_flag };
             if (e.field_names.len == 1 and std.mem.eql(u8, e.field_names[0], "zero")) return .{ .type = intType(e.tag_type) };
             const n = declName(F) orelse @compileError("no declaration of " ++ @typeName(F));
             return .{ .type = intType(e.tag_type), .values = snake(n), .flags = if (e.mode == .nonexhaustive) open_flag else 0 };

@@ -26,7 +26,7 @@ fn wireEndsOwned(ctx: *Ctx) void {
     const t = ctx.rows(.terminal);
     const o = ctx.rows(.object);
     for (ctx.rows(.wire), 0..) |w, i| {
-        if (w.source != .none and !w.ends.has(.of(law.num(w.source)))) ctx.fail(.wire, i, "source {d} is not one of its ends", .{w.source});
+        if (w.source.value()) |source| if (!w.ends.has(source)) ctx.fail(.wire, i, "source {d} is not one of its ends", .{w.source});
         for (w.ends.of(e), 0..) |x, k| {
             const at = w.ends.nth(k);
             if (!x.wire.is(i)) ctx.fail(.wire_end, at, "names wire {d} in the run of wire {d}", .{ x.wire, i });
@@ -190,8 +190,8 @@ fn structureFramesOwned(ctx: *Ctx) void {
         for (s.frames.of(f), 0..) |x, k| {
             if (!x.structure.is(i) or x.index != k) ctx.fail(.frame, s.frames.nth(k), "structure {d} index {d} in the run of structure {d} at {d}", .{ x.structure, x.index, i, k });
         }
-        if (s.shown != .none and !s.frames.has(.of(law.num(s.shown)))) ctx.fail(.structure, i, "shows frame {d}, not one of its own", .{s.shown});
-        if (s.default_frame != .none and !s.frames.has(.of(law.num(s.default_frame)))) ctx.fail(.structure, i, "defaults to frame {d}, not one of its own", .{s.default_frame});
+        if (s.shown.value()) |shown| if (!s.frames.has(shown)) ctx.fail(.structure, i, "shows frame {d}, not one of its own", .{s.shown});
+        if (s.default_frame.value()) |frame| if (!s.frames.has(frame)) ctx.fail(.structure, i, "defaults to frame {d}, not one of its own", .{s.default_frame});
     }
     var top: usize = 0;
     for (f) |x| top += @intFromBool(x.structure == .none);
@@ -470,7 +470,7 @@ fn constantElementsOwned(ctx: *Ctx) void {
                 if (x.integer < 0 or @as(u64, @intCast(x.integer)) != product) ctx.fail(.constant, at, "an element count of {d} for dimensions whose product is {d}", .{ x.integer, product });
                 const rowless = in_default.isSet(i) or (product > law.types.constant_element_rows_max and elementSize(ctx, x.type) != null);
                 if (x.elements.count != (if (rowless) 0 else product)) ctx.fail(.constant, at, "{d} elements for dimensions whose product is {d}", .{ x.elements.count, product });
-                const element: law.types.OptRef(.type) = if (law.num(x.type) < views.len) law.viewOf(views, x.type).element else .none;
+                const element: law.types.Optional(law.types.Ref(.type)) = if (law.num(x.type) < views.len) law.viewOf(views, x.type).element else .none;
                 for (x.elements.of(k), 0..) |e, j| {
                     if (e.type != element) ctx.fail(.constant, x.elements.nth(j), "an element of {d} of type {d}, not its element type {d}", .{ i, e.type, element });
                 }
@@ -537,7 +537,7 @@ fn numberSize(key: anytype) ?u64 {
 
 const boolean_code = 0x21;
 
-fn elementSize(ctx: *Ctx, array_type: law.types.OptRef(.type)) ?u64 {
+fn elementSize(ctx: *Ctx, array_type: law.types.Optional(law.types.Ref(.type))) ?u64 {
     const types = ctx.rows(.type);
     const views = ctx.rows(.type_view);
     if (law.num(array_type) >= views.len) return null;
@@ -750,7 +750,7 @@ fn drawRowsGrouped(ctx: *Ctx) void {
     const done = ctx.worker.gpa.alloc(bool, o.len) catch law.oom();
     defer ctx.worker.gpa.free(done);
     @memset(done, false);
-    var root: law.types.OptRef(.object) = .none;
+    var root: law.types.Optional(law.types.Ref(.object)) = .none;
     var panels = false;
     for (ctx.rows(.draw), 0..) |d, i| {
         var r = d.object;
@@ -851,7 +851,7 @@ fn basicSnippetRoutesFinish(ctx: *Ctx) void {
     ctx.state.tallies.clearRetainingCapacity();
 }
 
-fn shownLabel(ctx: *Ctx, o: law.Rows(.object), hidden: []const bool, r: law.types.OptRef(.object)) ?u32 {
+fn shownLabel(ctx: *Ctx, o: law.Rows(.object), hidden: []const bool, r: law.types.Optional(law.types.Ref(.object))) ?u32 {
     var it = law.children(law.types.Object, o, law.num(r));
     while (it.next()) |k| {
         if (o[k].heap != .diagram or o[k].class_code != law.named.text_label_class) continue;
