@@ -66,7 +66,26 @@ pub fn build(b: *std.Build) void {
     gen_after_docs.step.dependOn(&docs_update.step);
     const update = b.addUpdateSourceFiles();
     update.addCopyFileToSource(b.addRunArtifact(gen_after_docs).captureStdOut(.{ .basename = "lw_types.zig" }), generated);
-    b.step("gen", "Regenerate " ++ docs ++ " from the header's comments, then " ++ generated ++ " from lw_describe and LW_T_ENUM_VALUE").dependOn(&update.step);
+    const api_tool = apiGenerator(b);
+    const description_check = b.addRunArtifact(api_tool);
+    description_check.addFileArg(b.path(api_source));
+    description_check.addArg("json");
+    description_check.addFileArg(b.path(description));
+    test_step.dependOn(&description_check.step);
+    const description_run = b.addRunArtifact(api_tool);
+    description_run.addFileArg(b.path(api_source));
+    description_run.addArg("json");
+    update.addCopyFileToSource(description_run.captureStdOut(.{ .basename = "labwright_rsrc.json" }), description);
+    b.step("gen", "Regenerate " ++ docs ++ " from the header's comments, then " ++ generated ++ " from lw_describe and LW_T_ENUM_VALUE, and " ++ description ++ " from " ++ api_source).dependOn(&update.step);
+}
+
+const api_source = "api/labwright_rsrc.zig";
+const description = "../description/labwright_rsrc.json";
+
+fn apiGenerator(b: *std.Build) *std.Build.Step.Compile {
+    const tool = b.createModule(.{ .root_source_file = b.path("tool/gen_api.zig"), .target = b.graph.host, .optimize = .Debug });
+    tool.addImport("api", b.createModule(.{ .root_source_file = b.path(api_source) }));
+    return b.addExecutable(.{ .name = "gen_api", .root_module = tool });
 }
 
 const header_path = "../include/labwright_rsrc.h";
@@ -102,6 +121,7 @@ fn configure(b: *std.Build, module: *std.Build.Module, types: *std.Build.Module,
     module.addImport("docs", b.addTranslateC(.{ .root_source_file = b.path(docs), .target = target, .optimize = optimize }).createModule());
     module.addImport("lw_types", types);
     module.addImport("refs", types.import_table.get("refs").?);
+    module.addImport("api", b.createModule(.{ .root_source_file = b.path(api_source) }));
     module.addCSourceFile(.{ .file = b.path("../schema/labwright_rsrc_schema.c"), .flags = &(c_flags ++ .{"-DLW_BUILD"}) });
     module.addCSourceFiles(.{
         .root = b.dependency("libdeflate", .{}).path("lib"),

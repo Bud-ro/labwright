@@ -90,6 +90,24 @@ comptime {
     }
 }
 
+comptime {
+    @setEvalBranchQuota(1_000_000);
+    const declared = @import("api");
+    for (declared.declare.tableMetas(declared)) |m| apiLayout(m.row, @field(c, Row(@field(Table, @tagName(m.table))).header_name));
+}
+
+fn apiLayout(comptime A: type, comptime H: type) void {
+    if (@sizeOf(A) != @sizeOf(H)) @compileError(@typeName(A) ++ " is not the size of " ++ @typeName(H));
+    for (@typeInfo(A).@"struct".field_names) |name| {
+        const F = @FieldType(A, name);
+        const run = @hasField(H, name ++ "_first");
+        const h = if (run) name ++ "_first" else name;
+        if (!@hasField(H, h) or @offsetOf(H, h) != @offsetOf(A, name)) @compileError(@typeName(A) ++ "." ++ name ++ " is not where " ++ @typeName(H) ++ " holds it");
+        const size = if (run) @sizeOf(@FieldType(H, h)) + @sizeOf(@FieldType(H, name ++ "_count")) else @sizeOf(@FieldType(H, h));
+        if (size != @sizeOf(F)) @compileError(@typeName(A) ++ "." ++ name ++ " is not the size " ++ @typeName(H) ++ " gives it");
+    }
+}
+
 fn sameLayout(comptime R: type) void {
     const H = @field(c, R.header_name);
     const header = @typeInfo(H).@"struct".field_names;
