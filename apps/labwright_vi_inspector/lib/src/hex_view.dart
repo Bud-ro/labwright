@@ -152,7 +152,7 @@ class _BlockHexViewState extends State<BlockHexView> {
     }
     final detail = [
       for (final field in info.fields)
-        '${field.name} = ${fieldValueText(doc, rows, row, field)}  — ${field.doc}',
+        '${field.name} = ${fieldValueText(doc, rows, row, field)}  — ${docSummary(field.doc)}',
     ].join('\n');
     if (table == LwTable.records) {
       final shape = doc.records.shape(row);
@@ -195,7 +195,7 @@ class _BlockHexViewState extends State<BlockHexView> {
       depth: depth,
       color: _tableColor(table),
       title: '${'  ' * depth}${info.name} #$row',
-      detail: '${info.doc}\n$detail',
+      detail: '${docSummary(info.doc)}\n$detail',
     );
   }
 

@@ -400,8 +400,9 @@ String _docOf(Map<String, dynamic> doc) {
           values: values,
           flags: open[values] == true ? _open : 0,
         );
-        if (type['kind'] == 'enum' && (type['c_type'] as String).startsWith('int'))
+        if (type['kind'] == 'enum' && (type['c_type'] as String).startsWith('int')) {
           shape = (type: 'i32', refers: shape.refers, values: values, flags: shape.flags);
+        }
       }
       final selector = f['selector'] as Map<String, dynamic>?;
       final cases = [
@@ -534,6 +535,7 @@ String generateTables() {
   }
   _writeTableEnum(out, tables, byType);
   _writeTableInfos(out, tables, byType);
+  _writeValueNames(out, enums);
   _writeDocumentMixin(out, tables);
   _writeCatalog(out, tables);
   for (final e in _idEnums.values.expand((e) => e)) {
@@ -1144,5 +1146,22 @@ void _writeTableInfos(StringBuffer out, List<_Table> tables, Map<String, _Enum> 
   }
   out
     ..writeln('];')
+    ..writeln();
+}
+
+void _writeValueNames(StringBuffer out, List<_Enum> enums) {
+  out
+    ..writeln('/// The name of each value of each enumeration and set of flags a field can hold, by its C name;')
+    ..writeln('/// a set of flags lists its bits.')
+    ..writeln('const Map<String, (bool, Map<int, String>)> _valueNames = {');
+  for (final e in enums) {
+    if (e.type == _sentinels || _synthesized.contains(e)) continue;
+    final names = {for (final v in e.values) v.value: v.name};
+    out.writeln(
+      '  ${_dartString(e.type)}: (${e.isFlag}, {${[for (final MapEntry(:key, :value) in names.entries) '$key: ${_dartString(value)}'].join(', ')}}),',
+    );
+  }
+  out
+    ..writeln('};')
     ..writeln();
 }

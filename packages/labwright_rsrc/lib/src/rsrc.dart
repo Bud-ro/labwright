@@ -287,6 +287,24 @@ final class LwTableInfo {
   final List<LwFieldInfo> fields;
 }
 
+/// [value] as the names of the enumeration or set of flags whose C name is [enumeration] give it:
+/// the name of the value, or the names of the bits that are set with any bits that have no name in
+/// hexadecimal; null for an enumeration the description does not give, or a value it does not name.
+String? lwValueText(String enumeration, int value) {
+  final (flags, names) = _valueNames[enumeration] ?? (false, const <int, String>{});
+  if (!flags) return names[value];
+  final parts = <String>[];
+  var rest = value;
+  for (final MapEntry(:key, value: name) in names.entries) {
+    if (key != 0 && value & key == key) {
+      parts.add(name);
+      rest &= ~key;
+    }
+  }
+  if (rest != 0) parts.add('0x${rest.toRadixString(16)}');
+  return parts.isEmpty ? (names.isEmpty ? null : 'none') : parts.join(' | ');
+}
+
 /// The description of [table].
 LwTableInfo lwDescribeTable(LwTable table) => _tableInfos[table.index];
 
