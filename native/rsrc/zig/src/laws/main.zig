@@ -12,6 +12,7 @@ const families = .{
     @import("heaps.zig"),
     @import("types.zig"),
     @import("declared.zig"),
+    @import("sections.zig"),
     @import("objects.zig"),
     @import("diagrams.zig"),
     @import("panels.zig"),

@@ -453,10 +453,10 @@ pub const laws = [_]law.Law{
     .{ .name = "c_heap_values_counted", .statement = "a c heap holds one value per object or reference whose tag 0xfd stands alone and four per number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164", .needs = &.{ .c_heap, .record }, .check = cHeapValuesCounted },
     .{ .name = "heaps_framed_to_end", .statement = "every heap is framed into records to its last byte", .needs = &.{.heap}, .check = heapsFramedToEnd },
     .{ .name = "uncataloged_record_ids", .statement = "the number of distinct ids the catalog lacks, by id space, equals the pinned table", .needs = &.{ .record, .heap, .attribute }, .check = uncatalogedRecordIds, .finish = uncatalogedRecordIdsFinish, .key = .enumeration, .key_enum = law.namer(law.types.IdSpace), .pins = &.{
-        .{ .key = "attribute", .count = 176 },
+        .{ .key = "attribute", .count = 175 },
         .{ .key = "opcode", .count = 13 },
         .{ .key = "reference", .count = 37 },
-        .{ .key = "list", .count = 96 },
+        .{ .key = "list", .count = 90 },
     } },
     .{ .name = "signal_kinds_u16", .statement = "the lastSignalKind of every wire fits 16 bits", .needs = &.{ .object, .record, .attribute }, .check = signalKindsU16 },
     .{ .name = "signal_kind_bits_clear", .statement = "the lastSignalKind of every wire has bits 12 and 13 clear", .needs = &.{ .object, .record, .attribute }, .check = signalKindBitsClear },

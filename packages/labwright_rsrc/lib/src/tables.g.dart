@@ -3121,7 +3121,8 @@ enum LwTag {
   /// Library directory: per member, its section id, kind, version and name.
   adir(0x41446972),
 
-  /// One zero word per block-diagram link entry.
+  /// A big-endian u32 count, then one big-endian u32 word per link of the document's LIbd list; the role
+  /// of the words is not known.
   bdex(0x42444578),
 
   /// Block-diagram heap in the P encoding.
@@ -3142,10 +3143,11 @@ enum LwTag {
   /// Block-diagram password.
   bdpw(0x42445057),
 
-  /// Block-diagram section entry.
+  /// Block-diagram section entry: big-endian u32 words, two in a file of LabVIEW 8 and one, never 0, in a
+  /// file of LabVIEW 9 or later.
   bdse(0x42445345),
 
-  /// Block-diagram TS as a grid of u32 words.
+  /// Block-diagram tag store: per object, an oid and its tags.
   bdts(0x42445453),
 
   /// Align table.
@@ -3154,10 +3156,13 @@ enum LwTag {
   /// Bookmarks.
   bkmk(0x424b4d4b),
 
-  /// (uid, value) pairs over block-diagram wires.
+  /// (uid, value) pairs after a big-endian u32 count, led by the pair (0, 0); every uid that names an
+  /// object names a wire of the block diagram.
+  ///
+  /// A file holds BNID exactly when it holds SUID.
   bnid(0x424e4944),
 
-  /// Compiled-code signature, a 16-byte digest that signs the compiler build, not the VI.
+  /// Compiled-code signature, a 16-byte digest; what it is computed from is not established.
   ccsg(0x43435347),
 
   /// Conditional-compilation symbols and their values at save time.
@@ -3166,28 +3171,30 @@ enum LwTag {
   /// Listed by the LabVIEW wiki.
   cgrs(0x43475253),
 
-  /// Ids of the constant-folded objects.
+  /// Big-endian u32 oids of the constant-folded objects, each naming an object; the nearest structure
+  /// enclosing one, if any, is a While Loop.
   cnst(0x434e5354),
 
   /// The connector pane's function type.
   conp(0x434f4e50),
 
-  /// Three u32 words.
+  /// Three big-endian u32 words, the first 1; the third is undecoded.
   cout(0x434f5554),
 
-  /// A second function type with the same terminals as conp, in the same forms.
+  /// A second connector type beside CONP's; its role is not established.
   cpc2(0x43504332),
 
   /// Listed by the LabVIEW wiki.
   cpct(0x43504354),
 
-  /// The cpc2 index again.
+  /// A type reference whose index repeats that of the CPC2 section, where the document holds one.
   cpd2(0x43504432),
 
   /// Listed by the LabVIEW wiki.
   cpdi(0x43504449),
 
-  /// Connector pane map.
+  /// Connector pane map: a little-endian u16 count, the number of parameters of the connector pane's type
+  /// ([LwSummaryRows.connector]), then that many little-endian u16 numbers.
   cpmp(0x43504d70),
 
   /// Listed by the LabVIEW wiki.
@@ -3199,7 +3206,7 @@ enum LwTag {
   /// Polymorphic VI instance menu names, one Pascal string per instance.
   cpst(0x43505354),
 
-  /// The LabVIEW 7 predecessor of conp.
+  /// Observed in place of CONP in a file of LabVIEW 7.
   cptm(0x4350544d),
 
   /// Mac cursor resource.
@@ -3208,7 +3215,8 @@ enum LwTag {
   /// Default data space.
   dfds(0x44464453),
 
-  /// Seven pointer-sized slots of an in-memory structure, in standard VIs that carry dfds.
+  /// Seven big-endian u32 words, in a file of LabVIEW 8 or later 1 and six zeros; present exactly in the
+  /// standard and facade VIs that hold DFDS.
   dldr(0x444c4452),
 
   /// Listed by the LabVIEW wiki.
@@ -3226,7 +3234,7 @@ enum LwTag {
   /// Data-space image.
   dsim(0x4453494d),
 
-  /// Predecessor of tm80 whose type descriptors are stored inline.
+  /// Observed in place of TM80 in a file of LabVIEW 7.
   dstm(0x4453544d),
 
   /// Locates the heap type-descriptor index range within the vctp top-level list.
@@ -3241,7 +3249,8 @@ enum LwTag {
   /// LabVIEW 4.0 and older.
   flag(0x464c4147),
 
-  /// One zero word per front-panel link entry.
+  /// A big-endian u32 count, then one big-endian u32 word per link of the document's LIfp list; the role
+  /// of the words is not known.
   fpex(0x46504578),
 
   /// Front-panel heap in the P encoding.
@@ -3263,7 +3272,8 @@ enum LwTag {
   /// XControls.
   fprt(0x46505254),
 
-  /// Front-panel section entry.
+  /// Front-panel section entry: big-endian u32 words, two in a file of LabVIEW 8 and one, never 0, in a
+  /// file of LabVIEW 9 or later.
   fpse(0x46505345),
 
   /// The front panel's datalog record type.
@@ -3296,7 +3306,8 @@ enum LwTag {
   /// Revision history record.
   hist(0x48495354),
 
-  /// Context-help document path (PTH0).
+  /// Context-help document path (PTH0): a path whose first part is <helpdir>, or the one part <Not A
+  /// Path>.
   hlpp(0x484c5050),
 
   /// The help tag, the topic key into the help file hlpp names, in the strg layout.
@@ -3317,7 +3328,8 @@ enum LwTag {
   /// 32x32 icon at 1 bit per pixel in the Mac ICON layout.
   icon(0x49434f4e),
 
-  /// Strictly rising byte offsets into the compiled code.
+  /// Strictly rising big-endian u32 byte offsets, each less than the length of the VICD section's body;
+  /// observed only in files of LabVIEW 9 to 13.
   ipsr(0x49505352),
 
   /// Names of the libraries owning the VI.
@@ -3335,7 +3347,7 @@ enum LwTag {
   /// Link info for the VI.
   livi(0x4c497669),
 
-  /// Ids of the loop-invariant objects.
+  /// Big-endian u32 oids of the loop-invariant objects, each naming an object.
   lpin(0x4c50494e),
 
   /// Listed by the LabVIEW wiki.
@@ -3359,7 +3371,7 @@ enum LwTag {
   /// A picture as a PNG stream, or occasionally an MNG stream.
   mngi(0x4d4e4749),
 
-  /// The largest object id over the front-panel and block-diagram heaps.
+  /// One big-endian u32 word: the largest object id over the front-panel and block-diagram heaps.
   muid(0x4d554944),
 
   /// Listed by the LabVIEW wiki.
@@ -3368,7 +3380,8 @@ enum LwTag {
   /// Listed by the LabVIEW wiki.
   noeg(0x4e4f4547),
 
-  /// Block-diagram object ids, a zero and a wire first.
+  /// Object ids after a big-endian u32 count: 0, the oid of a wire, then oids observed to name objects,
+  /// some naming none.
   nuid(0x4e554944),
 
   /// Object signature, a 16-byte digest.
@@ -3401,7 +3414,7 @@ enum LwTag {
   /// Not decoded.
   rsid(0x52534944),
 
-  /// A PTH0 path; in the corpus, to a run-time menu file (.rtm).
+  /// A PTH0 path, observed to name a run-time menu file (.rtm).
   rtmp(0x52544d50),
 
   /// Run-time signature, a 16-byte digest.
@@ -3416,10 +3429,13 @@ enum LwTag {
   /// Mac string-list resource: a u16 count and that many Pascal strings.
   strList(0x53545223),
 
-  /// VI description text.
+  /// VI description text; its line breaks are observed as CR, LF or CR LF, mixed within one text.
   strg(0x53545247),
 
-  /// (uid, value) pairs over block-diagram terminals.
+  /// (uid, value) pairs after a big-endian u32 count, led by the pair (0, 0); the uids are observed to
+  /// name terminal holders (class 0x15) and front-panel terminals (class 0x16), with exceptions.
+  ///
+  /// A file holds SUID exactly when it holds BNID.
   suid(0x53554944),
 
   /// The custom front-panel window title, a Pascal string.
@@ -4895,6 +4911,7 @@ enum LwAttribute {
   shortText(LwIdSpace.attribute, 34),
   field23(LwIdSpace.attribute, 35),
   contentColor(LwIdSpace.attribute, 36),
+  fontRunStart(LwIdSpace.attribute, 39),
   backgroundColor(LwIdSpace.attribute, 40),
   textColor(LwIdSpace.attribute, 41),
   plotColor(LwIdSpace.attribute, 42),
@@ -5039,10 +5056,16 @@ enum LwAttribute {
   arrayIndex(LwIdSpace.list, 21),
   entry(LwIdSpace.list, 25),
   fontRunList(LwIdSpace.list, 37),
+  memberList(LwIdSpace.list, 85),
   selectorRangeList(LwIdSpace.list, 86),
   selectorRangeListAlt(LwIdSpace.list, 87),
   selectorStringPool(LwIdSpace.list, 88),
+  paneMembers(LwIdSpace.list, 334),
   ringValues(LwIdSpace.list, 490),
+  stdNumMinList(LwIdSpace.list, 544),
+  stdNumIncList(LwIdSpace.list, 546),
+  plotImageList(LwIdSpace.list, 578),
+  graphValueList(LwIdSpace.list, 653),
   smallValueProperty(LwIdSpace.token, 4121),
   terminalClusterRole(LwIdSpace.token, 4130),
   textStyleRuns(LwIdSpace.token, 4133),
@@ -5078,6 +5101,7 @@ enum LwAttribute {
     34 => shortText,
     35 => field23,
     36 => contentColor,
+    39 => fontRunStart,
     40 => backgroundColor,
     41 => textColor,
     42 => plotColor,
@@ -5220,10 +5244,16 @@ enum LwAttribute {
     196629 => arrayIndex,
     196633 => entry,
     196645 => fontRunList,
+    196693 => memberList,
     196694 => selectorRangeList,
     196695 => selectorRangeListAlt,
     196696 => selectorStringPool,
+    196942 => paneMembers,
     197098 => ringValues,
+    197152 => stdNumMinList,
+    197154 => stdNumIncList,
+    197186 => plotImageList,
+    197261 => graphValueList,
     266265 => smallValueProperty,
     266274 => terminalClusterRole,
     266277 => textStyleRuns,
