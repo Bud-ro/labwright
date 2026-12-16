@@ -3,11 +3,16 @@ import 'dart:typed_data';
 import 'package:labwright_rsrc/description.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
-import 'heap_context.dart';
 import 'rsrc_facts.dart';
 import 'row_values.dart';
 
-typedef ByteRange = ({int start, int len, Grade grade, int extent});
+typedef ByteRange = ({
+  int start,
+  int len,
+  Grade grade,
+  int extent,
+  LwUndecodedWhy? why,
+});
 
 typedef SectionTally = ({
   int section,
@@ -25,6 +30,8 @@ const int _fieldShift = 32;
 
 int _targetKey(int table, int row, int field) =>
     table << _tableShift | field << _fieldShift | row;
+
+int _rowKey(LwTable table, int row) => _targetKey(table.index, row, 0);
 
 final Expando<DocumentMap> _maps = Expando();
 
@@ -170,12 +177,14 @@ final class DocumentMap {
     return parents;
   }();
 
-  late final Set<int> readDefaults = {
-    for (var c = 0; c < doc.controls.length; c++)
-      if (doc.controls.defaultValue(c) case final v
-          when v != lwNone && doc.constants.kind(v) != LwConstantKind.undecoded)
-        doc.controls.object(c),
+  late final Map<int, LwUndecodedWhy> _undecodedRows = {
+    for (var u = 0; u < doc.undecodedRanges.length; u++)
+      if (doc.undecodedRanges.table(u) case final t?)
+        _rowKey(t, doc.undecodedRanges.row(u)): doc.undecodedRanges.why(u),
   };
+
+  LwUndecodedWhy? undecodedWhy(LwTable table, int row) =>
+      _undecodedRows[_rowKey(table, row)];
 
   late final Map<int, int> objectOfRecord = {
     for (var o = 0; o < doc.objects.length; o++) doc.objects.record(o): o,
@@ -183,9 +192,26 @@ final class DocumentMap {
 
   late final List<ByteRange> ranges = _ranges();
 
+  int _extentAt(int at, int len) {
+    for (var e = innermost(at); e >= 0; e = parents[e]) {
+      if (starts[e] == at && ends[e] == at + len) return e;
+    }
+    return innermost(at);
+  }
+
   List<ByteRange> _ranges() {
     final extents = doc.extents;
-    final out = <ByteRange>[];
+    final undecoded = doc.undecodedRanges;
+    final out = <ByteRange>[
+      for (var u = 0; u < undecoded.length; u++)
+        (
+          start: undecoded.at(u),
+          len: undecoded.len(u),
+          grade: Grade.undecoded,
+          extent: _extentAt(undecoded.at(u), undecoded.len(u)),
+          why: undecoded.why(u),
+        ),
+    ];
     final rowsCache = <LwTable, LwRows>{};
     for (var e = 0; e < extents.length; e++) {
       final field = extents.fieldIndex(e);
@@ -201,11 +227,9 @@ final class DocumentMap {
           ? f.type
           : (caseOf(rows, row, f).chosen?.type ?? f.type);
       final grade = switch (type) {
-        LwFieldType.undecoded => Grade.undecoded,
+        LwFieldType.undecoded => null,
         LwFieldType.classed => Grade.classed,
         _ when f.flags.has(LwFieldFlags.roleUnknown) => Grade.roleUnknown,
-        _ when table == LwTable.records && undecodedRecord(this, row) =>
-          Grade.undecoded,
         _ => null,
       };
       if (grade != null) {
@@ -214,9 +238,11 @@ final class DocumentMap {
           len: ends[e] - starts[e],
           grade: grade,
           extent: e,
+          why: null,
         ));
       }
     }
+    out.sort((a, b) => a.start.compareTo(b.start));
     return out;
   }
 

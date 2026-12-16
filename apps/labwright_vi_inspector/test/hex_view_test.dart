@@ -71,7 +71,7 @@ void main() {
     await _show(tester, _vi, 'vers');
     expect(find.text('version #0 · "8.5"'), findsWidgets);
     expect(find.text('"8.5" · 3 bytes'), findsOneWidget);
-    expect(find.text('8.5'), findsOneWidget);
+    expect(find.text('8.5 release build 2'), findsOneWidget);
   });
 
   testWidgets(

@@ -51,7 +51,8 @@ const int _bytesPreview = 12;
 const int _hexRadix = 16;
 const int _spanLenAt = 4;
 const int _byteBits = 8;
-const String _versionLayout = 'lw_version.version';
+const int _wordBytes = 4;
+const int _byteMask = 0xff;
 
 String tableName(LwTable table) => lwDescribeTable(table).tableName;
 
@@ -74,13 +75,87 @@ LwFieldInfo? fieldNamed(LwTableInfo info, String? name) =>
   int row,
   LwFieldInfo field,
 ) {
-  final by = fieldNamed(lwDescribeTable(rows.tableId), field.selector);
+  final info = lwDescribeTable(rows.tableId);
+  final by = fieldNamed(info, field.selector);
   if (by == null) return (chosen: null, value: null);
-  final value = rawField(rows.rowBytes, rows.tableId.rowSize, row, by);
+  int read(LwFieldInfo f) =>
+      rawField(rows.rowBytes, rows.tableId.rowSize, row, f);
+  final value = read(by);
   for (final c in field.cases) {
-    if (value & c.mask == c.value) return (chosen: c, value: value);
+    if (value & c.mask != c.value) continue;
+    final also = c.also;
+    if (also != null) {
+      final second = fieldNamed(info, also.field);
+      if (second == null || read(second) & also.mask != also.value) continue;
+    }
+    return (chosen: c, value: value);
   }
   return (chosen: null, value: value);
+}
+
+({LwTable table, int key})? catalogKey(
+  LwRows rows,
+  int row,
+  LwFieldInfo field,
+) {
+  final (:chosen, value: selectorValue) = field.selector == null
+      ? (chosen: null, value: null)
+      : caseOf(rows, row, field);
+  final refers = chosen == null ? field.refers : chosen.refers;
+  final type = chosen?.type ?? field.type;
+  if (refers == null || type != LwFieldType.code) return null;
+  var key = rawField(rows.rowBytes, rows.tableId.rowSize, row, field);
+  final packing = lwDescribeTable(refers).keyPacking;
+  final next =
+      chosen?.nextPart ??
+      (field.otherwise == 'next_key_part' ? selectorValue : null);
+  if (next != null && packing.length > 1) key |= next << packing[1].shift;
+  return (table: refers, key: key);
+}
+
+int typePoolOf(LwDocument doc, LwTable table, int row) {
+  final pools = doc.typePools;
+  switch (lwDescribeTable(table).typesIn) {
+    case 'owner':
+      for (var p = 0; p < pools.length; p++) {
+        final first = pools.typesFirst(p);
+        if (row >= first &&
+            row < first + pools.typesCount(p) + pools.nestedCount(p)) {
+          return p;
+        }
+      }
+    case 'pool_field':
+      final rows = doc.rowsOf(table);
+      final f = fieldNamed(lwDescribeTable(table), 'pool');
+      if (f != null) return rawField(rows.rowBytes, table.rowSize, row, f);
+    case 'document':
+      for (var p = 0; p < pools.length; p++) {
+        if (pools.grammar(p) == LwTypeGrammar.pool) return p;
+      }
+  }
+  return lwNone;
+}
+
+int typeRowOf(LwDocument doc, int pool, LwFieldMeaning meaning, int value) {
+  final pools = doc.typePools;
+  if (pool == lwNone || pool >= pools.length) return lwNone;
+  var index = value;
+  if (meaning == LwFieldMeaning.topPosition) {
+    if (value < 1 || value > pools.topTypesCount(pool)) return lwNone;
+    index = doc.words.value(pools.topTypesFirst(pool) + value - 1);
+  }
+  if (index >= pools.typesCount(pool)) return lwNone;
+  return pools.typesFirst(pool) + index;
+}
+
+String versionText(int word) {
+  final v = lwVersionNumbers(word);
+  final stageByte = word >> _byteBits & _byteMask;
+  final stage =
+      LwVersionStage.of(stageByte)?.name ??
+      'stage 0x${stageByte.toRadixString(_hexRadix)}';
+  return '${v.major}.${v.minor}${v.patch == 0 ? '' : '.${v.patch}'}'
+      ' $stage build ${word & _byteMask}';
 }
 
 String numberText(int value) => value > _hexRadix
@@ -256,13 +331,9 @@ FieldView _view(
         count: count,
       );
     case LwFieldType.code:
-      if (refers == null) return make(numberText(raw));
-      var key = raw;
-      if (field.otherwise == 'next_key_part' && selectorValue != null) {
-        final packing = lwDescribeTable(refers).keyPacking;
-        if (packing.length > 1) key |= selectorValue << packing[1].shift;
-      }
-      return _catalog(make, numberText(raw), refers, key);
+      final key = catalogKey(rows, row, field);
+      if (key == null) return make(numberText(raw));
+      return _catalog(make, numberText(raw), key.table, key.key);
     case LwFieldType.bool:
       return make(raw != 0 ? 'true' : 'false');
     case LwFieldType.f32:
@@ -291,16 +362,28 @@ FieldView _view(
           raw == (1 << (_byteBits * field.size)) - 1) {
         return make('none');
       }
-      if (field.values == null && field.doc.contains(_versionLayout) ||
-          info.table == LwTable.versions && field.name == 'version') {
-        final v = lwVersionNumbers(raw);
-        return make(
-          '${v.major}.${v.minor}${v.patch == 0 ? '' : '.${v.patch}'}',
-          note:
-              'version word 0x${raw.toRadixString(_hexRadix).padLeft(8, '0')}',
-        );
+      switch (chosen?.meaning ?? field.meaning) {
+        case LwFieldMeaning.versionWord:
+          return make(
+            versionText(raw),
+            note:
+                'version word 0x${raw.toRadixString(_hexRadix).padLeft(_wordBytes * 2, '0')}',
+          );
+        case final LwFieldMeaning m:
+          final t = typeRowOf(doc, typePoolOf(doc, info.table, row), m, raw);
+          final what = m == LwFieldMeaning.typeIndex
+              ? 'type index'
+              : 'top-level position';
+          if (t == lwNone) return make('$what $raw', note: 'names no type');
+          return make(
+            '$what $raw → ${tableName(LwTable.types)} #$t',
+            table: LwTable.types,
+            first: t,
+            count: 1,
+          );
+        case null:
+          return _named(make, field, raw);
       }
-      return _named(make, field, raw);
   }
 }
 
@@ -345,16 +428,24 @@ FieldView _named(
     return make(
       name,
       note: v.doc.isEmpty ? null : v.doc,
-      grade: v.observed ? Grade.decoded : Grade.notObserved,
+      grade: !v.observed
+          ? Grade.notObserved
+          : v.roleUnknown
+          ? Grade.roleUnknown
+          : Grade.decoded,
     );
   }
-  final unobserved = [
+  final set = [
     for (final v in enumeration.values)
-      if (!v.observed && value & v.value == v.value && v.value != 0) v.name,
+      if (value & v.value == v.value && v.value != 0) v,
   ];
   return make(
     value == 0 ? 'none' : '$name (0x${value.toRadixString(_hexRadix)})',
-    grade: unobserved.isEmpty ? Grade.decoded : Grade.notObserved,
+    grade: set.any((v) => !v.observed)
+        ? Grade.notObserved
+        : set.any((v) => v.roleUnknown)
+        ? Grade.roleUnknown
+        : Grade.decoded,
   );
 }
 

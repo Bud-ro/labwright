@@ -123,7 +123,11 @@ void main() {
   test(
     'a version word reads as its version, and a text as its characters with its length',
     () {
-      expect(_field(doc, LwTable.versions, 0, 'version'), '8.5');
+      final version = _view(doc, LwTable.versions, 0, 'version');
+      expect(
+        (version.text, version.field.meaning),
+        ('8.5 release build 2', LwFieldMeaning.versionWord),
+      );
       expect(
         _field(doc, LwTable.versions, 0, 'version_text'),
         '"8.5" · 3 bytes',
@@ -200,6 +204,77 @@ void main() {
       );
     },
   );
+
+  test(
+    'a record id names its catalog row in the id space its shape and flags select',
+    () {
+      final id = _view(doc, LwTable.records, captionRecord, 'id');
+      expect(
+        (id.text, id.chosen?.also?.when),
+        ('caption · 34 (0x22)', 'opcode'),
+      );
+      expect(
+        _view(doc, LwTable.records, unknownRecord, 'id').grade,
+        Grade.notInCatalog,
+      );
+      expect(
+        _view(doc, LwTable.records, objectRecord, 'id').grade,
+        Grade.decoded,
+      );
+    },
+  );
+
+  test('a range of undecoded bytes says why its bytes count', () {
+    expect(
+      map.undecodedWhy(LwTable.records, unknownRecord),
+      LwUndecodedWhy.attributeNotRead,
+    );
+    expect(map.undecodedWhy(LwTable.records, captionRecord), isNull);
+    expect(
+      map.ranges
+          .firstWhere(
+            (r) => r.grade == Grade.undecoded && r.why == LwUndecodedWhy.field,
+          )
+          .len,
+      _opaqueBytes,
+    );
+  });
+
+  test('a value whose role is not known carries that grade', () {
+    final slot = lwDescription.byCName['lw_link_slot']!;
+    final twoWord = slot.values.firstWhere((v) => v.name == 'two_word');
+    expect((twoWord.roleUnknown, twoWord.observed), (true, true));
+    final flags = lwDescription.byCName['lw_parameter_flags']!;
+    expect(
+      [
+        for (final v in flags.values)
+          if (v.roleUnknown) v.name,
+      ],
+      ['bit9', 'bit10', 'bit15', 'bit16', 'bit17'],
+    );
+  });
+
+  test('a top-level position links the type it names in its pool', () {
+    final typed = LwDocument.parse(
+      rsrcImage([
+        FixtureSection('VCTP', [
+          0, 0, 0, 3, //
+          0, 12, 0x40, 0x21, 6, ...'status'.codeUnits, 0,
+          0, 11, 0x40, 0x03, 0, 4, ...'code'.codeUnits, 0,
+          0, 20, 0x40, 0x50, 0, 2, 0, 0, 0, 1, 9, ...'error out'.codeUnits,
+          0, 1, 0, 2,
+        ]),
+        FixtureSection('CONP', [0, 1]),
+      ]),
+    );
+    final index = _view(typed, LwTable.typeRefs, 0, 'index');
+    final type = typed.typePools.typesFirst(0) + 2;
+    expect(
+      (index.text, index.table, index.first),
+      ('top-level position 1 → type #$type', LwTable.types, type),
+    );
+    expect(typed.types.code(type), 0x50);
+  });
 
   test('a record sits in the object tree of its heap', () {
     final ctx = heapContext(map, captionRecord);

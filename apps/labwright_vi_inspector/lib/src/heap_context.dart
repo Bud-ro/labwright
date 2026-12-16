@@ -1,45 +1,18 @@
+import 'package:labwright_rsrc/description.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 import 'byte_map.dart';
 import 'row_values.dart';
 import 'rsrc_facts.dart';
 
-LwIdSpace spaceOf(LwRecordShape shape, LwRecordFlags form) => switch (shape) {
-  LwRecordShape.bytes when form.has(LwRecordFlags.opcode) => LwIdSpace.opcode,
-  LwRecordShape.number ||
-  LwRecordShape.bytes ||
-  LwRecordShape.object => LwIdSpace.attribute,
-  LwRecordShape.reference => LwIdSpace.reference,
-  LwRecordShape.list => LwIdSpace.list,
-  LwRecordShape.token => LwIdSpace.token,
-};
+final LwFieldInfo _recordId = fieldNamed(
+  lwDescribeTable(LwTable.records),
+  'id',
+)!;
 
-int attributeRow(LwDocument doc, int record) {
-  final shape = doc.records.shape(record);
-  if (shape == LwRecordShape.object) return lwNone;
-  return LwCatalog.attributes.find(
-    id: doc.records.id(record),
-    idSpace: spaceOf(shape, doc.records.flags(record)),
-  );
-}
-
-bool undecodedRecord(DocumentMap map, int record) {
-  final doc = map.doc;
-  if (doc.records.shape(record) != LwRecordShape.bytes) return false;
-  final a = attributeRow(doc, record);
-  if (a == lwNone) return true;
-  if (a == LwAttribute.defaultData.row) {
-    return !map.readDefaults.contains(enclosingObject(map, record));
-  }
-  final kind = LwCatalog.attributes.valueKind(a);
-  return kind == LwValueKind.unknown || kind == LwValueKind.number;
-}
-
-int enclosingObject(DocumentMap map, int record) {
-  for (var r = map.recordParents[record]; r >= 0; r = map.recordParents[r]) {
-    if (map.objectOfRecord[r] case final o?) return o;
-  }
-  return lwNone;
+Map<String, dynamic>? recordCatalogRow(LwDocument doc, int record) {
+  final key = catalogKey(doc.records, record, _recordId);
+  return key == null ? null : lwCatalogRow(key.table, key.key);
 }
 
 String objectName(LwDocument doc, int object) {
@@ -56,8 +29,8 @@ String recordName(LwDocument doc, int record) {
     final o = DocumentMap.of(doc).objectOfRecord[record];
     return o == null ? 'object $id' : 'object ${doc.className(o)}';
   }
-  final a = attributeRow(doc, record);
-  final name = a == lwNone ? 'not in catalog' : LwCatalog.attributes.name(a);
+  final row = recordCatalogRow(doc, record);
+  final name = row == null ? 'not in catalog' : '${row['name']}';
   return '${shape.name} $id $name';
 }
 

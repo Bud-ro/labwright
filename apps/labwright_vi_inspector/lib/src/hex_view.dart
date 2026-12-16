@@ -933,7 +933,8 @@ class _BlockHexViewState extends State<BlockHexView> {
       return const [];
     }
     final ctx = heapContext(_map, record);
-    final a = attributeRow(doc, record);
+    final attribute = recordCatalogRow(doc, record);
+    final why = _map.undecodedWhy(LwTable.records, record);
     return [
       const SizedBox(height: 8),
       Container(
@@ -1002,10 +1003,9 @@ class _BlockHexViewState extends State<BlockHexView> {
                   ],
                 ],
               ),
-              if (a != lwNone)
+              if (attribute != null)
                 Text(
-                  'attribute ${LwCatalog.attributes.name(a)}: value kind ${LwCatalog.attributes.valueKind(a).name}'
-                  ' · name ${LwCatalog.attributes.standing(a).name}',
+                  '${attribute['name']}: ${catalogNote(LwTable.attributes, attribute)}',
                   style: const TextStyle(fontSize: 12, color: Colors.grey),
                 )
               else if (doc.records.shape(record) != LwRecordShape.object)
@@ -1015,11 +1015,15 @@ class _BlockHexViewState extends State<BlockHexView> {
                     GradeChip(Grade.notInCatalog),
                   ],
                 ),
-              if (undecodedRecord(_map, record))
-                const Row(
+              if (why != null)
+                Row(
                   children: [
-                    Text('its bytes count as', style: TextStyle(fontSize: 12)),
-                    GradeChip(Grade.undecoded),
+                    const Text(
+                      'its bytes count as',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    const GradeChip(Grade.undecoded),
+                    Text(' ${why.name}', style: const TextStyle(fontSize: 12)),
                   ],
                 ),
               if (_map.objectOfRecord[record] case final o?)
