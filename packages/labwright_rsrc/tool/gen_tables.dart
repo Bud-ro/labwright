@@ -196,9 +196,11 @@ String _dartSpelling(String text) => text.replaceAllMapped(_cSpelling, (m) {
   return _snakeFields.contains(word) ? _camel(word) : word;
 });
 
+final _angled = RegExp('<([A-Za-z][^<>]*)>');
+
 String _docLine(String text, String indent) {
   if (text.trim().isEmpty) return '';
-  final paragraphs = _dartSpelling(text.trim()).split('\n\n');
+  final paragraphs = _dartSpelling(text.trim()).replaceAllMapped(_angled, (m) => '&lt;${m[1]}&gt;').split('\n\n');
   final first = paragraphs.first;
   final end = first.indexOf('. ');
   final summary = end < 0 ? first : first.substring(0, end + 1);

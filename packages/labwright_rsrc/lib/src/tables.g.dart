@@ -3306,8 +3306,8 @@ enum LwTag {
   /// Revision history record.
   hist(0x48495354),
 
-  /// Context-help document path (PTH0): a path whose first part is <helpdir>, or the one part <Not A
-  /// Path>.
+  /// Context-help document path (PTH0): a path whose first part is &lt;helpdir&gt;, or the one part
+  /// &lt;Not A Path&gt;.
   hlpp(0x484c5050),
 
   /// The help tag, the topic key into the help file hlpp names, in the strg layout.
