@@ -51,7 +51,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(api).step);
     const api_tool = apiGenerator(b);
     const update = b.addUpdateSourceFiles();
-    for ([_][2][]const u8{ .{ "header", header_path }, .{ "json", description } }) |out| {
+    for ([_][2][]const u8{ .{ "header", header_path }, .{ "json", description }, .{ "catalog", catalog } }) |out| {
         const check = b.addRunArtifact(api_tool);
         check.addFileArg(b.path(api_source));
         check.addArg(out[0]);
@@ -62,16 +62,21 @@ pub fn build(b: *std.Build) void {
         run.addArg(out[0]);
         update.addCopyFileToSource(run.captureStdOut(.{ .basename = std.fs.path.basename(out[1]) }), out[1]);
     }
-    b.step("gen", "Regenerate " ++ header_path ++ " and " ++ description ++ " from " ++ api_source).dependOn(&update.step);
+    b.step("gen", "Regenerate " ++ header_path ++ ", " ++ description ++ " and " ++ catalog ++ " from " ++ api_source ++ " and the catalog sources").dependOn(&update.step);
 }
 
 const api_source = "api/labwright_rsrc.zig";
 const header_path = "../include/labwright_rsrc.h";
 const description = "../description/labwright_rsrc.json";
+const catalog = "../description/labwright_rsrc_catalog.json";
 
 fn apiGenerator(b: *std.Build) *std.Build.Step.Compile {
     const tool = b.createModule(.{ .root_source_file = b.path("tool/gen_api.zig"), .target = b.graph.host, .optimize = .Debug });
-    tool.addImport("api", b.createModule(.{ .root_source_file = b.path(api_source) }));
+    const api = b.createModule(.{ .root_source_file = b.path(api_source) });
+    tool.addImport("api", api);
+    const pool = b.createModule(.{ .root_source_file = b.path("src/catalogue_pool.zig"), .target = b.graph.host, .optimize = .Debug });
+    pool.addImport("api", api);
+    tool.addImport("catalog", pool);
     return b.addExecutable(.{ .name = "gen_api", .root_module = tool });
 }
 

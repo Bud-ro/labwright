@@ -9,7 +9,8 @@
 //! `declare.Meta` value a table whose row struct another table shares; a `declare.Function` value
 //! a function. Public functions and the `declare` namespace are the Zig interface alone.
 //!
-//! Usage: gen_api SOURCE (header|json) [CHECKED_IN]. With CHECKED_IN it fails unless that file
+//! Usage: gen_api SOURCE (header|json|catalog) [CHECKED_IN]. The catalog is the rows of the keyed
+//! catalog tables, read from the library's own catalog sources. With CHECKED_IN it fails unless that file
 //! holds what it would write; otherwise it writes to standard output.
 //!
 //! The description is JSON, one object:
@@ -716,7 +717,7 @@ pub fn main(init: std.process.Init) !void {
     const source = try arena.dupeSentinel(u8, raw, 0);
     var text: std.Io.Writer.Allocating = .init(arena);
     var g: Gen = .{ .arena = arena, .docs = try readDocs(arena, source), .out = &text.writer };
-    if (std.mem.eql(u8, args[2], "header")) try writeHeader(&g) else if (std.mem.eql(u8, args[2], "json")) try @import("gen_api_json.zig").write(&g) else return error.Usage;
+    if (std.mem.eql(u8, args[2], "header")) try writeHeader(&g) else if (std.mem.eql(u8, args[2], "json")) try @import("gen_api_json.zig").write(&g) else if (std.mem.eql(u8, args[2], "catalog")) try @import("gen_api_catalog.zig").write(&g) else return error.Usage;
     if (args.len > 3) {
         const checked_in = try std.Io.Dir.cwd().readFileAlloc(init.io, args[3], arena, .limited(1 << 26));
         if (!std.mem.eql(u8, checked_in, text.written())) {

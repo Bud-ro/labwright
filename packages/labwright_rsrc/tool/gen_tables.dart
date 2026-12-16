@@ -1,11 +1,7 @@
 import 'dart:convert';
-import 'dart:ffi';
 import 'dart:io';
-import 'dart:typed_data';
 
-import 'package:ffi/ffi.dart';
 import 'package:labwright_rsrc/src/description_model.dart';
-import 'package:labwright_rsrc/src/native.dart';
 
 const output = 'lib/src/tables.g.dart';
 const barrels = {'lib/labwright_rsrc.dart': 'hide', 'lib/edit.dart': 'show'};
@@ -125,19 +121,6 @@ String _escaped(String name) => _reserved.contains(name) || _enumMembers.contain
 
 List<String> _valueNames(List<String> all) => [for (final n in all) _escaped(_camel(n))];
 
-final Uint8List _catalogPool = () {
-  final len = malloc<Size>();
-  final pool = lwPool(nullptr, len);
-  final bytes = pool == nullptr ? Uint8List(0) : Uint8List.fromList(pool.asTypedList(len.value));
-  malloc.free(len);
-  return bytes;
-}();
-
-String _spanText(Pointer<Uint8> at) {
-  final words = at.cast<Uint32>();
-  return utf8.decode(Uint8List.sublistView(_catalogPool, words[0], words[0] + words[1]));
-}
-
 const _docWidth = 100;
 
 final _cNames = <String, String>{};
@@ -251,6 +234,8 @@ String _sentence(String text) {
 }
 
 const description = '../../native/rsrc/description/labwright_rsrc.json';
+const catalogPath = '../../native/rsrc/description/labwright_rsrc_catalog.json';
+final Map<String, dynamic> _catalog = jsonDecode(File(catalogPath).readAsStringSync()) as Map<String, dynamic>;
 
 const _noTable = 0xffff;
 const _open = 2, _sortedFlag = 4, _roleUnknownFlag = 8;
@@ -819,12 +804,6 @@ final _idEnums = <String, List<_IdEnum>>{};
 
 String _fourccIdentifier(String text) => text.trim().toLowerCase().replaceAll(_hashMark, _hashWord);
 
-int _intAt(Pointer<Uint8> at, int size) => switch (size) {
-  1 => at.value,
-  2 => at.cast<Uint16>().value,
-  _ => at.cast<Uint32>().value,
-};
-
 List<_IdEnum> _identifierEnums(_Table t, Map<String, _Enum> byType) {
   final keys = t.fields.where((f) => f.isKey).toList();
   final key = keys.firstWhere((f) => f.keyPart == 1);
@@ -833,20 +812,20 @@ List<_IdEnum> _identifierEnums(_Table t, Map<String, _Enum> byType) {
   final nameField =
       t.fields.where((f) => f.name == _keyName).firstOrNull ?? t.fields.firstWhere((f) => f.name == 'name');
   final docField = t.fields.where((f) => f.name == 'doc').firstOrNull ?? t.fields.firstWhere((f) => f.name == 'name');
-  final count = malloc<Uint32>();
-  final rows = lwRows(nullptr, t.index, count).cast<Uint8>();
+  final rows = ((_catalog['tables'] as Map<String, dynamic>)[t.base] as List).cast<Map<String, dynamic>>();
   final groups = <String?, List<_Member>>{};
-  for (var r = 0; r < count.value; r++) {
-    Pointer<Uint8> at(_Field f) => rows + r * t.rowSize + f.offset;
-    final k = _intAt(at(key), key.size);
-    final text = _spanText(at(nameField));
+  String valueName(_Field f, Object? v) => v is String
+      ? _enumValueName(byType[f.values]!, byType[f.values]!.values.firstWhere((x) => x.name == v).value)
+      : '$v';
+  for (final (r, row) in rows.indexed) {
+    final k = row[key.name] as int;
+    final text = row[nameField.name] as String;
     if (text.isEmpty) continue;
     final name = key.type == 'fourcc' ? _fourccIdentifier(text) : _identifier(text);
-    final heap = split == null ? null : _enumValueName(byType[split.values]!, _intAt(at(split), split.size));
-    final spaceName = space == null ? null : _enumValueName(byType[space.values]!, _intAt(at(space), space.size));
-    (groups[heap] ??= []).add(_Member(name, _spanText(at(docField)), k, r, spaceName));
+    final heap = split == null ? null : valueName(split, row[split.name]);
+    final spaceName = space == null ? null : valueName(space, row[space.name]);
+    (groups[heap] ??= []).add(_Member(name, row[docField.name] as String, k, r, spaceName));
   }
-  malloc.free(count);
   return [
     for (final MapEntry(key: heap, value: members) in groups.entries)
       _IdEnum('Lw${heap == null ? _pascal(t.base) : '${_capital(heap)}Class'}', t, heap, _checked(t, members)),
