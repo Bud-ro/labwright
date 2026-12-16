@@ -177,7 +177,6 @@ enum LwRule {
 
 /// The values of `lw_text_encoding`.
 enum LwTextEncoding {
-  /// Code page 1252.
   windows1252(0),
 
   /// Code page 932.
@@ -191,8 +190,6 @@ enum LwTextEncoding {
 
   /// Code page 949.
   eucKr(4),
-
-  /// UTF-8.
   utf8(5);
 
   const LwTextEncoding(this.value);
@@ -226,8 +223,6 @@ enum LwTextEncodingBasis {
 enum LwCarriesBasis {
   /// Nothing says; `carries` is 0.
   unknown(0),
-
-  /// From the object's type.
   type(1),
 
   /// The object has no type; from the records it holds: a format string, a path, items, a symbol.
@@ -243,7 +238,6 @@ enum LwCarriesBasis {
 
 /// The values of `lw_class_role`.
 enum LwClassRole {
-  /// Not known.
   unknown(0),
 
   /// The root of a diagram or panel.
@@ -254,32 +248,18 @@ enum LwClassRole {
 
   /// A frame of a structure, or the top frame of a diagram.
   frame(3),
-
-  /// A node of a diagram.
   node(4),
-
-  /// A terminal.
   terminal(5),
-
-  /// A group of terminals.
   terminalCluster(6),
 
   /// A wire or a part of one.
   wire(7),
-
-  /// A decoration.
   decoration(8),
-
-  /// A pane.
   pane(9),
-
-  /// A container of other objects.
   container(10),
 
   /// A control or indicator.
   control(11),
-
-  /// A part of another object.
   part(12);
 
   const LwClassRole(this.value);
@@ -308,11 +288,7 @@ extension type const LwObjectFlags(int bits) {
   /// terminal gives its wire's value, as on terminals named "error out", and clear where the terminal
   /// takes it.
   static const indicator = LwObjectFlags(1);
-
-  /// The object's label is hidden.
   static const labelHidden = LwObjectFlags(8);
-
-  /// The object's label is drawn without its backing box.
   static const labelNoBacking = LwObjectFlags(2048);
 
   /// A terminal that takes its wire's value.
@@ -337,17 +313,11 @@ extension type const LwObjectFlags(int bits) {
   /// On a tunnel, together with [LwObjectFlags.bit20]: the tunnel is drawn with a center dot; alone, not
   /// established.
   static const bit21 = LwObjectFlags(2097152);
-
-  /// Convert legacy.
   static const convertLegacy = LwObjectFlags(4194304);
-
-  /// A terminal drawn without its glyph.
   static const glyphHidden = LwObjectFlags(8388608);
 
   /// On a tunnel: the tunnel is drawn hollow ([LwDrawFlags.hollow]).
   static const tunnelHollow = LwObjectFlags(16777216);
-
-  /// Read lines.
   static const readLines = LwObjectFlags(67108864);
 
   /// The same bit on a case structure: Case Insensitive Match of string selector values.
@@ -361,10 +331,7 @@ extension type const LwObjectFlags(int bits) {
 
 /// The values of `lw_control_flags`.
 extension type const LwControlFlags(int bits) {
-  /// `minimum` holds the control's minimum.
   static const hasMinimum = LwControlFlags(1);
-
-  /// `maximum` holds the control's maximum.
   static const hasMaximum = LwControlFlags(2);
   bool has(LwControlFlags flag) => bits & flag.bits != 0;
   LwControlFlags operator |(LwControlFlags other) => LwControlFlags(bits | other.bits);
@@ -443,11 +410,7 @@ enum LwNodeKind {
 enum LwBorderKind {
   /// Another kind of border node, or a node that is not a border node.
   other(0),
-
-  /// An element of an array.
   arrayElement(1),
-
-  /// A member of a cluster.
   clusterMember(2);
 
   const LwBorderKind(this.value);
@@ -482,7 +445,6 @@ enum LwPathBase {
 
 /// The values of `lw_direction`.
 enum LwDirection {
-  /// Not known.
   unknown(0),
 
   /// The terminal gives the wire's value.
@@ -509,11 +471,7 @@ enum LwTerminalRole {
 
   /// The side of a shift register that takes this iteration's value.
   shiftRight(3),
-
-  /// A loop's iteration terminal.
   iteration(4),
-
-  /// A loop's count terminal.
   count(5),
 
   /// Stops or continues a loop.
@@ -521,8 +479,6 @@ enum LwTerminalRole {
 
   /// Decides whether a conditional tunnel takes this iteration's value.
   tunnelCondition(7),
-
-  /// A case structure's selector.
   selector(8),
 
   /// A tunnel on the border of a stacked sequence.
@@ -530,14 +486,8 @@ enum LwTerminalRole {
 
   /// A tunnel on the border between frames of a flat sequence.
   frameTunnel(10),
-
-  /// An array border node of an in-place element structure.
   inPlaceArray(11),
-
-  /// An index border node of an in-place element structure.
   inPlaceIndex(12),
-
-  /// An element border node of an in-place element structure.
   inPlaceElement(13);
 
   const LwTerminalRole(this.value);
@@ -549,11 +499,7 @@ enum LwTerminalRole {
 extension type const LwTerminalFlags(int bits) {
   /// A tunnel that indexes an array per iteration.
   static const autoIndex = LwTerminalFlags(1);
-
-  /// `attach` holds where a wire attaches.
   static const hasAttach = LwTerminalFlags(2);
-
-  /// `rect` holds the terminal's rectangle.
   static const hasRect = LwTerminalFlags(4);
 
   /// A condition that acts when false.
@@ -572,10 +518,7 @@ extension type const LwNetFlags(int bits) {
 
 /// The values of `lw_wire_flags`.
 extension type const LwWireFlags(int bits) {
-  /// The wire records typeCode.
   static const hasTypeCode = LwWireFlags(1);
-
-  /// The wire records `dimensions`.
   static const hasDimensions = LwWireFlags(2);
 
   /// Its ends have types that name different classes or different shapes, so `type` is one reading among
@@ -638,10 +581,7 @@ enum LwEndPlacement {
 
 /// The values of `lw_wire_end_flags`.
 extension type const LwWireEndFlags(int bits) {
-  /// `anchor` holds a rectangle.
   static const hasAnchor = LwWireEndFlags(1);
-
-  /// `meets` holds a rectangle.
   static const hasMeets = LwWireEndFlags(2);
 
   /// The face of `anchor` the wire heads for lies behind its last turn: a viewer whose picture of the
@@ -757,8 +697,6 @@ extension type const LwParameterFlags(int bits) {
   /// The low byte of the word is then observed to name an input slot, mostly one of the same type code;
   /// not established.
   static const bit10 = LwParameterFlags(1024);
-
-  /// A recommended parameter.
   static const recommended = LwParameterFlags(2048);
 
   /// A required parameter.
@@ -842,19 +780,10 @@ enum LwDrawPart {
 
 /// The values of `lw_label_flags`.
 extension type const LwLabelFlags(int bits) {
-  /// The label is hidden.
   static const hidden = LwLabelFlags(1);
-
-  /// The text is centered.
   static const centered = LwLabelFlags(2);
-
-  /// The text is inset.
   static const inset = LwLabelFlags(4);
-
-  /// The label has no backing box.
   static const noBacking = LwLabelFlags(8);
-
-  /// The text is bold.
   static const bold = LwLabelFlags(16);
   bool has(LwLabelFlags flag) => bits & flag.bits != 0;
   LwLabelFlags operator |(LwLabelFlags other) => LwLabelFlags(bits | other.bits);
@@ -875,17 +804,11 @@ enum LwObjectTextKind {
 
   /// A format string for its value.
   format(2),
-
-  /// The name of a plot.
   plotName(3),
 
   /// The function a foreign call names.
   symbol(4),
-
-  /// The name of a method.
   method(5),
-
-  /// The label of an item.
   itemLabel(6),
 
   /// One item of an enum or ring, in order; one row per item.
@@ -908,37 +831,17 @@ enum LwObjectTextKind {
 
 /// The values of `lw_structure_kind`.
 enum LwStructureKind {
-  /// Another kind; not observed.
+  /// Not observed.
   other(0),
-
-  /// A For Loop.
   for$(1),
-
-  /// A While Loop.
   while$(2),
-
-  /// A case structure.
   case$(3),
-
-  /// A stacked sequence.
   stackedSequence(4),
-
-  /// A flat sequence.
   flatSequence(5),
-
-  /// A diagram disable structure.
   disable(6),
-
-  /// An event structure.
   event(7),
-
-  /// A timed loop.
   timedLoop(8),
-
-  /// An in-place element structure.
   inPlace(9),
-
-  /// A MathScript node.
   mathScript(10);
 
   const LwStructureKind(this.value);
@@ -1149,7 +1052,6 @@ extension type const LwRecordFlags(int bits) {
 
 /// The values of `lw_item_kind`.
 enum LwItemKind {
-  /// A number.
   number(0),
 
   /// An oid written in two bytes; not observed.
@@ -1655,19 +1557,12 @@ enum LwDigestForm {
 
 /// The values of `lw_vi_status_flags`.
 extension type const LwViStatusFlags(int bits) {
-  /// A bad signal.
   static const badSignal = LwViStatusFlags(1);
-
-  /// A bad node.
   static const badNode = LwViStatusFlags(2);
-
-  /// A bad link to a sub-VI.
   static const badSubViLink = LwViStatusFlags(4);
-
-  /// A bad sub-VI.
   static const badSubVi = LwViStatusFlags(8);
 
-  /// Not reservable; not observed.
+  /// Not observed.
   static const notReservable = LwViStatusFlags(16);
 
   /// Several instances of the VI may run in parallel.
@@ -1675,20 +1570,14 @@ extension type const LwViStatusFlags(int bits) {
 
   /// Close the front panel after the VI runs, if it was closed before the call.
   static const closeAfterCall = LwViStatusFlags(64);
-
-  /// Reentrant instances are pooled.
   static const pooledReentrancy = LwViStatusFlags(128);
-
-  /// Load the front panel.
   static const loadPanel = LwViStatusFlags(256);
 
-  /// The block diagram is not available; not observed.
+  /// Not observed.
   static const noDiagram = LwViStatusFlags(512);
-
-  /// Show the front panel when the VI is loaded.
   static const showPanelOnLoad = LwViStatusFlags(1024);
 
-  /// A dynamic-dispatch VI; not observed.
+  /// Not observed.
   static const dynamicDispatch = LwViStatusFlags(2048);
 
   /// Suspend when called; not observed.
@@ -1697,44 +1586,28 @@ extension type const LwViStatusFlags(int bits) {
   /// Observed set in every file whose BDPW section's first digest is not the MD5 digest of no bytes, and
   /// in others; not every file it is set in has an owning library, and its meaning is not established.
   static const libraryProtected = LwViStatusFlags(8192);
-
-  /// Run the VI when it opens.
   static const runOnOpen = LwViStatusFlags(16384);
-
-  /// Show the front panel when the VI is called.
   static const showPanelOnCall = LwViStatusFlags(32768);
 
-  /// The compile failed; not observed.
+  /// Not observed.
   static const badCompile = LwViStatusFlags(65536);
 
   /// A subroutine-priority VI; priority is then [LwViPriority.subroutine].
   static const subroutine = LwViStatusFlags(131072);
-
-  /// Record the data space.
   static const recordDataSpace = LwViStatusFlags(262144);
 
-  /// A compiler bug; not observed.
+  /// Not observed.
   static const compilerBug = LwViStatusFlags(524288);
-
-  /// A typedef control.
   static const typedef = LwViStatusFlags(1048576);
-
-  /// A strict-typedef control.
   static const strictTypedef = LwViStatusFlags(2097152);
-
-  /// A bad data display object.
   static const badDataDisplayObject = LwViStatusFlags(4194304);
 
-  /// The control was changed in the control editor; not observed.
+  /// Not observed.
   static const controlEditChanged = LwViStatusFlags(8388608);
-
-  /// Save parallel.
   static const saveParallel = LwViStatusFlags(16777216);
 
   /// The owning library has a problem that stops the VI running.
   static const libraryIssuesNoRun = LwViStatusFlags(33554432);
-
-  /// Automatic preallocation is allowed.
   static const allowAutoPreallocation = LwViStatusFlags(67108864);
 
   /// Saved by an evaluation copy: its pictures carry a watermark.
@@ -1742,14 +1615,10 @@ extension type const LwViStatusFlags(int bits) {
 
   /// Saved by a student copy: its pictures carry a watermark.
   static const student = LwViStatusFlags(268435456);
-
-  /// Has insane items.
   static const hasInsaneItems = LwViStatusFlags(536870912);
-
-  /// Has property type issues.
   static const propertyTypeIssues = LwViStatusFlags(1073741824);
 
-  /// A broken polymorphic VI; not observed.
+  /// Not observed.
   static const brokenPolymorphicVi = LwViStatusFlags(2147483648);
   bool has(LwViStatusFlags flag) => bits & flag.bits != 0;
   LwViStatusFlags operator |(LwViStatusFlags other) => LwViStatusFlags(bits | other.bits);
@@ -1757,22 +1626,16 @@ extension type const LwViStatusFlags(int bits) {
 
 /// The values of `lw_vi_option_flags`.
 extension type const LwViOptionFlags(int bits) {
-  /// Tagged and not edited; not observed.
+  /// Not observed.
   static const taggedAndNotEdited = LwViOptionFlags(1);
-
-  /// Hide the caption of an instance VI.
   static const hideInstanceViCaption = LwViOptionFlags(2);
 
   /// Hidden from the hierarchy window and the lists of unopened sub-VIs.
   static const systemVi = LwViOptionFlags(4);
-
-  /// A visible VI.
   static const visibleVi = LwViOptionFlags(8);
 
-  /// A debug window VI; not observed.
+  /// Not observed.
   static const debugWindowVi = LwViOptionFlags(16);
-
-  /// Template mask.
   static const templateMask = LwViOptionFlags(32);
 
   /// Transactions are disabled: the VI is a template.
@@ -1781,7 +1644,7 @@ extension type const LwViOptionFlags(int bits) {
   /// A dynamic-dispatch VI that always calls its parent.
   static const alwaysCallsParent = LwViOptionFlags(128);
 
-  /// An undo or redo changed no types; not observed.
+  /// Not observed.
   static const undoRedoChangedNoTypes = LwViOptionFlags(256);
 
   /// The diagram is safe to inline.
@@ -1790,19 +1653,19 @@ extension type const LwViOptionFlags(int bits) {
   /// The compiled code is saved in a separate file.
   static const sourceOnly = LwViOptionFlags(1024);
 
-  /// Inline into static callers when the diagram allows; not observed.
+  /// Not observed.
   static const inlineIfPossible = LwViOptionFlags(2048);
 
-  /// A transaction is failing; not observed.
+  /// Not observed.
   static const transactionFailing = LwViOptionFlags(4096);
 
-  /// SSE optimization is disabled; not observed.
+  /// Not observed.
   static const sseOptimizationOff = LwViOptionFlags(8192);
 
-  /// Student only; not observed.
+  /// Not observed.
   static const studentOnly = LwViOptionFlags(16384);
 
-  /// Evaluation only; not observed.
+  /// Not observed.
   static const evaluationOnly = LwViOptionFlags(32768);
 
   /// A polymorphic VI that adapts to the wired type.
@@ -1811,16 +1674,16 @@ extension type const LwViOptionFlags(int bits) {
   /// Inlined into static callers.
   static const shouldInline = LwViOptionFlags(131072);
 
-  /// Recalculate the front panel's data space; not observed.
+  /// Not observed.
   static const recalculatePanelDataSpace = LwViOptionFlags(262144);
 
   /// A polymorphic VI, while polymorphic VIs are observed of kind [LwViKind.polymorphic]; not observed.
   static const polymorphicVi = LwViOptionFlags(524288);
 
-  /// A LabVIEW class may be passed to a shared library; not observed.
+  /// Not observed.
   static const canPassClassToDll = LwViOptionFlags(1048576);
 
-  /// An undo or redo is in progress; not observed.
+  /// Not observed.
   static const undoRedoInProgress = LwViOptionFlags(2097152);
 
   /// Draw the instance icon rather than the polymorphic VI's.
@@ -1831,26 +1694,18 @@ extension type const LwViOptionFlags(int bits) {
 
   /// Clear charts and other indicators when called.
   static const clearIndicatorsOnCall = LwViOptionFlags(16777216);
-
-  /// Show a grown view by default.
   static const defaultGrownView = LwViOptionFlags(33554432);
 
-  /// Do not clone; not observed.
+  /// Not observed.
   static const doNotClone = LwViOptionFlags(67108864);
 
-  /// The private data of a LabVIEW class; not observed.
+  /// Not observed.
   static const privateDataForClass = LwViOptionFlags(134217728);
 
   /// An instance VI of an Express VI.
   static const instanceVi = LwViOptionFlags(268435456);
-
-  /// Automatic error handling.
   static const defaultErrorHandling = LwViOptionFlags(536870912);
-
-  /// A remote front panel.
   static const remotePanel = LwViOptionFlags(1073741824);
-
-  /// Do not draw the halo of an instance.
   static const suppressInstanceHalo = LwViOptionFlags(2147483648);
   bool has(LwViOptionFlags flag) => bits & flag.bits != 0;
   LwViOptionFlags operator |(LwViOptionFlags other) => LwViOptionFlags(bits | other.bits);
@@ -1861,17 +1716,9 @@ extension type const LwViWindowFlags(int bits) {
   /// Floating, or hidden when the LabVIEW software is not the active application; [LwViWindowFlags.bit9]
   /// repeats it.
   static const floating = LwViWindowFlags(2);
-
-  /// The user may close the window.
   static const canClose = LwViWindowFlags(8);
-
-  /// The user may resize the window.
   static const canResize = LwViWindowFlags(16);
-
-  /// The user may minimize the window.
   static const canMinimize = LwViWindowFlags(32);
-
-  /// The window runs transparently.
   static const transparent = LwViWindowFlags(64);
 
   /// Observed set exactly when [LwViWindowFlags.floating] is.
@@ -1882,13 +1729,8 @@ extension type const LwViWindowFlags(int bits) {
 
 /// The values of `lw_vi_hidden_button_flags`.
 extension type const LwViHiddenButtonFlags(int bits) {
-  /// The Run button.
   static const run = LwViHiddenButtonFlags(1);
-
-  /// The Run Continuously button.
   static const runContinuously = LwViHiddenButtonFlags(32);
-
-  /// The Abort button.
   static const abort = LwViHiddenButtonFlags(128);
   bool has(LwViHiddenButtonFlags flag) => bits & flag.bits != 0;
   LwViHiddenButtonFlags operator |(LwViHiddenButtonFlags other) => LwViHiddenButtonFlags(bits | other.bits);
@@ -1896,13 +1738,8 @@ extension type const LwViHiddenButtonFlags(int bits) {
 
 /// The values of `lw_vi_panel_flags`.
 extension type const LwViPanelFlags(int bits) {
-  /// Show the vertical scroll bar.
   static const verticalScrollBar = LwViPanelFlags(1);
-
-  /// Show the horizontal scroll bar.
   static const horizontalScrollBar = LwViPanelFlags(2);
-
-  /// Show the title bar.
   static const titleBar = LwViPanelFlags(4);
 
   /// Show the toolbar while the VI runs.
@@ -1942,19 +1779,13 @@ extension type const LwViStateFlags(int bits) {
 
 /// The values of `lw_vi_priority`.
 enum LwViPriority {
-  /// Background priority; not observed.
+  /// Not observed.
   background(0),
-
-  /// Normal priority.
   normal(1),
-
-  /// Above normal priority.
   aboveNormal(2),
 
-  /// High priority; not observed.
+  /// Not observed.
   high(3),
-
-  /// Time-critical priority.
   timeCritical(4),
 
   /// Subroutine priority, set together with [LwViStatusFlags.subroutine].
@@ -1975,34 +1806,34 @@ enum LwViPriority {
 
 /// The values of `lw_vi_kind`.
 enum LwViKind {
-  /// A dialog-box VI; not observed.
+  /// Not observed.
   dialog(0),
 
-  /// A custom-probe VI; not observed.
+  /// Not observed.
   probe(1),
 
   /// A VI with a front panel and a block diagram.
   standard(2),
 
-  /// A clipboard VI; not observed.
+  /// Not observed.
   clipboard(3),
 
   /// The VI behind a global variable.
   global(4),
 
-  /// A hierarchy VI; not observed.
+  /// Not observed.
   hierarchy(5),
 
   /// A custom control or indicator.
   control(6),
 
-  /// A configuration VI; not observed.
+  /// Not observed.
   config(7),
 
-  /// A proxy-caller VI; not observed.
+  /// Not observed.
   proxyCaller(8),
 
-  /// A proxy-callee VI; not observed.
+  /// Not observed.
   proxyCallee(9),
 
   /// A simulation subsystem; not observed.
@@ -2044,25 +1875,16 @@ enum LwViKind {
 
 /// The values of `lw_vi_execution_system`.
 enum LwViExecutionSystem {
-  /// The caller's execution system.
   sameAsCaller(4294967295),
-
-  /// The user interface.
   userInterface(0),
-
-  /// Standard.
   standard(1),
-
-  /// Instrument I/O.
   instrumentIo(2),
 
-  /// Data acquisition; not observed.
+  /// Not observed.
   dataAcquisition(3),
 
-  /// Other 1; not observed.
+  /// Not observed.
   other1(4),
-
-  /// Other 2.
   other2(5);
 
   const LwViExecutionSystem(this.value);
@@ -2081,19 +1903,10 @@ enum LwViExecutionSystem {
 
 /// The values of `lw_vi_control_style`.
 enum LwViControlStyle {
-  /// Modern.
   modern(0),
-
-  /// Classic.
   classic(1),
-
-  /// System.
   system(2),
-
-  /// Silver.
   silver(3),
-
-  /// NXG.
   nxg(4);
 
   const LwViControlStyle(this.value);
@@ -2173,10 +1986,7 @@ enum LwImageForm {
 
 /// The values of `lw_picture_form`.
 enum LwPictureForm {
-  /// A PNG image.
   png(0),
-
-  /// An MNG animation.
   mng(1);
 
   const LwPictureForm(this.value);
@@ -2290,55 +2100,24 @@ enum LwIdSpace {
 
 /// The values of `lw_value_kind`.
 enum LwValueKind {
-  /// Not known.
   unknown(0),
-
-  /// A number.
   number(1),
-
-  /// A set of flags.
   flag(2),
-
-  /// A color.
   color(3),
-
-  /// One of a set of named values.
   enum$(4),
-
-  /// An index or count.
   ordinal(5),
-
-  /// A coordinate.
   coordinate(6),
-
-  /// A size.
   size(7),
-
-  /// A point.
   point(8),
 
   /// Up to four characters packed in a number, the first in the highest byte.
   packedText(9),
-
-  /// A rectangle.
   rect(10),
-
-  /// A double.
   f64(11),
-
-  /// An oid.
   oid(12),
-
-  /// A text.
   text(13),
-
-  /// A table of texts.
   stringTable(14),
-
-  /// A path.
   path(15),
-
-  /// A flattened value.
   flattened(16),
 
   /// A number, or bytes: the compressed table of a wire's segments, which the wire derivation reads.
@@ -2351,7 +2130,6 @@ enum LwValueKind {
 
 /// The values of `lw_type_family`.
 enum LwTypeFamily {
-  /// Another kind.
   other(0),
 
   /// No data.
@@ -2362,44 +2140,22 @@ enum LwTypeFamily {
 
   /// Real floating-point numbers of every width.
   float(3),
-
-  /// Complex numbers.
   complex(4),
-
-  /// Fixed-point numbers.
   fixedPoint(5),
 
   /// An integer with named values.
   enum$(6),
-
-  /// Booleans.
   boolean(7),
-
-  /// Strings.
   string(8),
-
-  /// Paths.
   path(9),
-
-  /// Pictures.
   picture(10),
-
-  /// Timestamps.
   timestamp(11),
-
-  /// Arrays.
   array(12),
-
-  /// Clusters.
   cluster(13),
-
-  /// Variants.
   variant(14),
 
   /// Waveforms and digital data.
   waveform(15),
-
-  /// Refnums.
   refnum(16),
 
   /// An object of a LabVIEW class.
@@ -2407,8 +2163,6 @@ enum LwTypeFamily {
 
   /// A connector pane.
   function(18),
-
-  /// A typedef.
   typedef(19),
 
   /// Names of channels, tasks, resources and the like.
@@ -6873,8 +6627,6 @@ final class LwDeviationRows extends LwRows {
   @override
   LwTable get tableId => LwTable.deviations;
 
-  /// The rule the file breaks.
-  ///
   /// Values: [LwRule].
   LwRule rule(int i) => LwRule.values[_u16[i * 8]];
 
@@ -6884,7 +6636,6 @@ final class LwDeviationRows extends LwRows {
     return t < LwTable.values.length ? LwTable.values[t] : null;
   }
 
-  /// That row.
   int row(int i) => _u32[i * 4 + 1];
 
   /// What the file holds in place of what the rule implies.
@@ -7010,8 +6761,6 @@ final class LwHeapRows extends LwRows {
   @override
   LwTable get tableId => LwTable.heaps;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 5];
 
@@ -7114,13 +6863,9 @@ final class LwRecordRows extends LwRows {
   /// none.
   int id(int i) => _u16[i * 8 + 2];
 
-  /// What the record is.
-  ///
   /// Values: [LwRecordShape].
   LwRecordShape shape(int i) => LwRecordShape.values[_u8[i * 16 + 6]];
 
-  /// How it departs from the usual encoding.
-  ///
   /// Values: [LwRecordFlags].
   LwRecordFlags flags(int i) => LwRecordFlags(_u8[i * 16 + 7]);
 
@@ -7183,8 +6928,6 @@ final class LwItemRows extends LwRows {
   /// A number or an oid.
   int value(int i) => _u32[i * 2];
 
-  /// How it is written.
-  ///
   /// Values: [LwItemKind].
   LwItemKind kind(int i) => LwItemKind.values[_u32[i * 2 + 1]];
 }
@@ -7226,8 +6969,6 @@ final class LwTypePoolRows extends LwRows {
   @override
   LwTable get tableId => LwTable.typePools;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 7];
 
@@ -7246,8 +6987,6 @@ final class LwTypePoolRows extends LwRows {
   int topTypesFirst(int i) => _u32[i * 7 + 4];
   int topTypesCount(int i) => _u32[i * 7 + 5];
 
-  /// How the pool is written.
-  ///
   /// Values: [LwTypeGrammar].
   LwTypeGrammar grammar(int i) => LwTypeGrammar.values[_u32[i * 7 + 6]];
 }
@@ -7304,8 +7043,6 @@ final class LwTypeRows extends LwRows {
   @override
   LwTable get tableId => LwTable.types;
 
-  /// The type code.
-  ///
   /// A key of [LwTypeCodeRows].
   int code(int i) => _u8[i * 56];
 
@@ -7443,13 +7180,9 @@ final class LwTypeMapRows extends LwRows {
   @override
   LwTable get tableId => LwTable.typeMaps;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 6];
 
-  /// How its entries name their types.
-  ///
   /// Values: [LwTypeMapForm].
   LwTypeMapForm form(int i) => LwTypeMapForm.values[_u32[i * 6 + 1]];
 
@@ -7462,8 +7195,6 @@ final class LwTypeMapRows extends LwRows {
   /// Indexed form: the top-level position its first entry describes, counted from 1.
   int firstPosition(int i) => _u32[i * 6 + 3];
 
-  /// Its entries.
-  ///
   /// Rows of [LwTypeMapEntryRows].
   int entriesFirst(int i) => _u32[i * 6 + 4];
   int entriesCount(int i) => _u32[i * 6 + 5];
@@ -7522,8 +7253,6 @@ final class LwTypeMapEntryRows extends LwRows {
   /// [LwTypeMapForm.inline]: a type index, counted from 0.
   int typeIndex(int i) => _u32[i * 2];
 
-  /// How its value is stored.
-  ///
   /// Values: [LwTypeMapFlags].
   LwTypeMapFlags flags(int i) => LwTypeMapFlags(_u32[i * 2 + 1]);
 }
@@ -7564,13 +7293,9 @@ final class LwHeapTypeListRows extends LwRows {
   @override
   LwTable get tableId => LwTable.heapTypeLists;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 9];
 
-  /// How it is written.
-  ///
   /// Values: [LwHeapTypeListForm].
   LwHeapTypeListForm form(int i) => LwHeapTypeListForm.values[_u32[i * 9 + 1]];
 
@@ -7652,13 +7377,9 @@ final class LwDataSpaceRows extends LwRows {
   @override
   LwTable get tableId => LwTable.dataSpaces;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 5];
 
-  /// Its default values.
-  ///
   /// Rows of [LwDataSlotRows].
   int slotsFirst(int i) => _u32[i * 5 + 1];
   int slotsCount(int i) => _u32[i * 5 + 2];
@@ -7788,12 +7509,8 @@ final class LwLinkListRows extends LwRows {
   @override
   LwTable get tableId => LwTable.linkLists;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 11];
-
-  /// The list's version word.
   int version(int i) => _u16[i * 22 + 2];
 
   /// 1 when qualifiedName and the words below are present in the file, between the root and the links;
@@ -7808,8 +7525,6 @@ final class LwLinkListRows extends LwRows {
   /// joined by ':'.
   LwSpan qualifiedName(int i) => LwSpan(_u32[i * 11 + 3] << _wordBits | _u32[i * 11 + 4]);
 
-  /// Its links.
-  ///
   /// Rows of [LwLinkRows].
   int linksFirst(int i) => _u32[i * 11 + 7];
   int linksCount(int i) => _u32[i * 11 + 8];
@@ -7939,13 +7654,9 @@ final class LwLinkPartRows extends LwRows {
   @override
   LwTable get tableId => LwTable.linkParts;
 
-  /// How it is written.
-  ///
   /// Values: [LwLinkPartKind].
   LwLinkPartKind kind(int i) => LwLinkPartKind.values[_u16[i * 14]];
 
-  /// Which piece of the kind's grammar it is.
-  ///
   /// Values: [LwLinkSlot].
   LwLinkSlot slot(int i) => LwLinkSlot.values[_u16[i * 14 + 1]];
 
@@ -8015,13 +7726,9 @@ final class LwTextBlockRows extends LwRows {
   @override
   LwTable get tableId => LwTable.textBlocks;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 12];
 
-  /// How it is written.
-  ///
   /// Values: [LwTextForm].
   LwTextForm form(int i) => LwTextForm.values[_u32[i * 12 + 1]];
 
@@ -8118,21 +7825,15 @@ final class LwNumberBlockRows extends LwRows {
   @override
   LwTable get tableId => LwTable.numberBlocks;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 9];
 
-  /// How it is written.
-  ///
   /// Values: [LwNumberForm].
   LwNumberForm form(int i) => LwNumberForm.values[_u32[i * 9 + 1]];
 
   /// By form.
   int value(int i) => _u32[i * 9 + 2];
 
-  /// The numbers.
-  ///
   /// Rows of [LwWordRows].
   int wordsFirst(int i) => _u32[i * 9 + 3];
   int wordsCount(int i) => _u32[i * 9 + 4];
@@ -8267,13 +7968,9 @@ final class LwDigestRows extends LwRows {
   @override
   LwTable get tableId => LwTable.digests;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 11];
 
-  /// How it is written.
-  ///
   /// Values: [LwDigestForm].
   LwDigestForm form(int i) => LwDigestForm.values[_u32[i * 11 + 1]];
 
@@ -8357,16 +8054,12 @@ final class LwVersionRows extends LwRows {
   @override
   LwTable get tableId => LwTable.versions;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 9];
 
   /// The version word: the major version as a BCD byte in bits 24 to 31, the minor in bits 20 to 23, the
   /// patch in bits 16 to 19, a stage byte in bits 8 to 15 and a build byte in bits 0 to 7.
   int version(int i) => _u32[i * 9 + 1];
-
-  /// The region code.
   int region(int i) => _u16[i * 18 + 4];
 
   /// The version as text.
@@ -8440,8 +8133,6 @@ final class LwSaveRecordRows extends LwRows {
   @override
   LwTable get tableId => LwTable.saveRecords;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 34];
 
@@ -8451,13 +8142,9 @@ final class LwSaveRecordRows extends LwRows {
   /// holds.
   int version(int i) => _u32[i * 34 + 1];
 
-  /// Settings and status bits.
-  ///
   /// Values: [LwViStatusFlags].
   LwViStatusFlags statusFlags(int i) => LwViStatusFlags(_u32[i * 34 + 2]);
 
-  /// Option bits.
-  ///
   /// Values: [LwViOptionFlags].
   LwViOptionFlags optionFlags(int i) => LwViOptionFlags(_u32[i * 34 + 3]);
 
@@ -8469,8 +8156,6 @@ final class LwSaveRecordRows extends LwRows {
   /// Values: [LwViStateFlags].
   LwViStateFlags stateFlags(int i) => LwViStateFlags(_u32[i * 34 + 5]);
 
-  /// The execution system.
-  ///
   /// Values: [LwViExecutionSystem].
   LwViExecutionSystem? executionSystem(int i) => LwViExecutionSystem.of(_u32[i * 34 + 7]);
 
@@ -8495,13 +8180,9 @@ final class LwSaveRecordRows extends LwRows {
   /// Values: [LwViPanelFlags].
   LwViPanelFlags panelFlags(int i) => LwViPanelFlags(_u16[i * 68 + 23]);
 
-  /// The execution priority.
-  ///
   /// Values: [LwViPriority].
   LwViPriority? priority(int i) => LwViPriority.of(_u16[i * 68 + 24]);
 
-  /// The kind of VI.
-  ///
   /// Values: [LwViKind].
   LwViKind? kind(int i) => LwViKind.of(_u16[i * 68 + 25]);
 
@@ -8678,15 +8359,9 @@ final class LwHistoryRows extends LwRows {
   @override
   LwTable get tableId => LwTable.histories;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 11];
-
-  /// The record's format.
   int formatVersion(int i) => _u32[i * 11 + 1];
-
-  /// History bits.
   int flags(int i) => _u32[i * 11 + 2];
 
   /// The revision number the History window shows.
@@ -8763,12 +8438,8 @@ final class LwFontTableRows extends LwRows {
   @override
   LwTable get tableId => LwTable.fontTables;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 7];
-
-  /// The table's format.
   int version(int i) => _u16[i * 14 + 2];
 
   /// The platform that saved it; [LwTextEncodingBasis.platform] reads it.
@@ -8777,8 +8448,6 @@ final class LwFontTableRows extends LwRows {
   /// How many of the leading fonts are predefined.
   int predefinedSlots(int i) => _u16[i * 14 + 4];
 
-  /// Its fonts.
-  ///
   /// Rows of [LwFontRows].
   int fontsFirst(int i) => _u32[i * 7 + 3];
   int fontsCount(int i) => _u32[i * 7 + 4];
@@ -8855,8 +8524,6 @@ final class LwFontRows extends LwRows {
 
   /// The point size; 0x8000 when unset.
   int size(int i) => _u16[i * 12 + 2];
-
-  /// Style bits.
   int style(int i) => _u8[i * 24 + 7];
 
   /// The weight; 0x8000 when unset.
@@ -8938,13 +8605,9 @@ final class LwTypeRefRows extends LwRows {
   @override
   LwTable get tableId => LwTable.typeRefs;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 6];
 
-  /// How it names the type.
-  ///
   /// Values: [LwTypeRefForm].
   LwTypeRefForm form(int i) => LwTypeRefForm.values[_u32[i * 6 + 1]];
 
@@ -9007,8 +8670,6 @@ final class LwIconRows extends LwRows {
   @override
   LwTable get tableId => LwTable.icons;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 4];
 
@@ -9070,13 +8731,9 @@ final class LwImageRows extends LwRows {
   @override
   LwTable get tableId => LwTable.images;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 16];
 
-  /// How it is written.
-  ///
   /// Values: [LwImageForm].
   LwImageForm form(int i) => LwImageForm.values[_u32[i * 16 + 1]];
 
@@ -9204,13 +8861,9 @@ final class LwPictureRows extends LwRows {
   @override
   LwTable get tableId => LwTable.pictures;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 16];
 
-  /// Which format it is.
-  ///
   /// Values: [LwPictureForm].
   LwPictureForm form(int i) => LwPictureForm.values[_u32[i * 16 + 1]];
 
@@ -9345,8 +8998,6 @@ final class LwPictureChunkRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.pictureChunks;
-
-  /// The chunk type.
   int type(int i) => _u32[i * 3];
 
   /// The chunk's data; the file holds its checksum.
@@ -9429,17 +9080,11 @@ final class LwCodeRows extends LwRows {
   @override
   LwTable get tableId => LwTable.codes;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 25];
 
-  /// How it is written.
-  ///
   /// Values: [LwCodeForm].
   LwCodeForm form(int i) => LwCodeForm.values[_u32[i * 25 + 1]];
-
-  /// The target architecture.
   int architecture(int i) => _u32[i * 25 + 2];
 
   /// The word at offset 8: where the regions end, and where the fixup table begins in
@@ -9645,8 +9290,6 @@ final class LwCodeImportRows extends LwRows {
   @override
   LwTable get tableId => LwTable.codeImports;
 
-  /// Its fixups.
-  ///
   /// Rows of [LwCodeFixupRows].
   int fixupsFirst(int i) => _u32[i * 3 + 1];
   int fixupsCount(int i) => _u32[i * 3 + 2];
@@ -9749,18 +9392,12 @@ final class LwTagStoreRows extends LwRows {
   @override
   LwTable get tableId => LwTable.tagStores;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 9];
 
-  /// Which kind of store it is.
-  ///
   /// Values: [LwTagStoreForm].
   LwTagStoreForm form(int i) => LwTagStoreForm.values[_u32[i * 9 + 1]];
 
-  /// How its values are framed.
-  ///
   /// Values: [LwTagValueFraming].
   LwTagValueFraming valueFraming(int i) => LwTagValueFraming.values[_u32[i * 9 + 2]];
 
@@ -9770,8 +9407,6 @@ final class LwTagStoreRows extends LwRows {
   int objectsFirst(int i) => _u32[i * 9 + 3];
   int objectsCount(int i) => _u32[i * 9 + 4];
 
-  /// Its tags.
-  ///
   /// Rows of [LwTagEntryRows].
   int entriesFirst(int i) => _u32[i * 9 + 5];
   int entriesCount(int i) => _u32[i * 9 + 6];
@@ -9835,8 +9470,6 @@ final class LwTagEntryRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.tagEntries;
-
-  /// The tag's name.
   LwSpan name(int i) => LwSpan(_u32[i * 5] << _wordBits | _u32[i * 5 + 1]);
 
   /// The value, when the reader frames it; otherwise [lwNone].
@@ -9894,8 +9527,6 @@ final class LwVariantRows extends LwRows {
   @override
   LwTable get tableId => LwTable.variants;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 12];
 
@@ -10029,24 +9660,12 @@ final class LwIconEditRows extends LwRows {
 
   /// The texts [classNamePartsFirst] and [classNamePartsCount] name, as [LwDocument.text] reads them.
   List<String> classNameParts(int i) => _texts(LwTable.texts, classNamePartsFirst(i), classNamePartsCount(i));
-
-  /// The major part of the class version.
   int classMajor(int i) => _u16[i * 44 + 8];
-
-  /// The minor part of the class version.
   int classMinor(int i) => _u16[i * 44 + 9];
-
-  /// The fix part of the class version.
   int classFix(int i) => _u16[i * 44 + 10];
-
-  /// The build part of the class version.
   int classBuild(int i) => _u16[i * 44 + 11];
-
-  /// The path's type half-word.
   int pathType(int i) => _u32[i * 22 + 7];
 
-  /// The path's components.
-  ///
   /// Rows of [LwTextRows].
   int pathComponentsFirst(int i) => _u32[i * 22 + 8];
   int pathComponentsCount(int i) => _u32[i * 22 + 9];
@@ -10062,8 +9681,6 @@ final class LwIconEditRows extends LwRows {
   /// Rows of [LwIconLayerRows].
   int layersFirst(int i) => _u32[i * 22 + 12];
   int layersCount(int i) => _u32[i * 22 + 13];
-
-  /// The font name.
   LwSpan font(int i) => LwSpan(_u32[i * 22 + 18] << _wordBits | _u32[i * 22 + 19]);
 }
 
@@ -10194,24 +9811,12 @@ final class LwIconLayerRows extends LwRows {
 
   /// The texts [classNamePartsFirst] and [classNamePartsCount] name, as [LwDocument.text] reads them.
   List<String> classNameParts(int i) => _texts(LwTable.texts, classNamePartsFirst(i), classNamePartsCount(i));
-
-  /// The major part of the class version.
   int classMajor(int i) => _u16[i * 42 + 4];
-
-  /// The minor part of the class version.
   int classMinor(int i) => _u16[i * 42 + 5];
-
-  /// The fix part of the class version.
   int classFix(int i) => _u16[i * 42 + 6];
-
-  /// The build part of the class version.
   int classBuild(int i) => _u16[i * 42 + 7];
-
-  /// The layer's name.
   LwSpan name(int i) => LwSpan(_u32[i * 21 + 6] << _wordBits | _u32[i * 21 + 7]);
 
-  /// How its picture is read.
-  ///
   /// Values: [LwIconPictureForm].
   LwIconPictureForm pictureForm(int i) => LwIconPictureForm.values[_u32[i * 21 + 9]];
 
@@ -10362,8 +9967,6 @@ final class LwPrintRows extends LwRows {
   @override
   LwTable get tableId => LwTable.prints;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 26];
 
@@ -10381,23 +9984,11 @@ final class LwPrintRows extends LwRows {
 
   /// The right margin in inches.
   double marginRight(int i) => _f32[i * 26 + 9];
-
-  /// The printable area's height in pixels.
   int printableHeightPixels(int i) => _u16[i * 52 + 22];
-
-  /// The printable area's width in pixels.
   int printableWidthPixels(int i) => _u16[i * 52 + 23];
-
-  /// The printable area's height in points.
   int printableHeightPoints(int i) => _u16[i * 52 + 24];
-
-  /// The printable area's width in points.
   int printableWidthPoints(int i) => _u16[i * 52 + 25];
-
-  /// The printable area's height in points, a second time.
   int printableHeightPointsAgain(int i) => _u16[i * 52 + 26];
-
-  /// The printable area's width in points, a second time.
   int printableWidthPointsAgain(int i) => _u16[i * 52 + 27];
 
   /// The big-endian u32 words after the record.
@@ -10529,8 +10120,6 @@ final class LwMetafileRows extends LwRows {
   @override
   LwTable get tableId => LwTable.metafiles;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 26];
 
@@ -10557,41 +10146,19 @@ final class LwMetafileRows extends LwRows {
 
   /// The bottom of the frame, in hundredths of a millimeter.
   int frameBottom(int i) => _i32[i * 26 + 8];
-
-  /// The version the header states.
   int version(int i) => _u32[i * 26 + 9];
 
   /// The size the header states.
   int fileBytes(int i) => _u32[i * 26 + 10];
-
-  /// The record count the header states.
   int headerRecordCount(int i) => _u32[i * 26 + 11];
-
-  /// The number of handles the header states.
   int handleCount(int i) => _u16[i * 52 + 24];
-
-  /// The length of the description.
   int descriptionLength(int i) => _u32[i * 26 + 13];
-
-  /// The offset of the description.
   int descriptionOffset(int i) => _u32[i * 26 + 14];
-
-  /// The number of palette entries.
   int paletteEntries(int i) => _u32[i * 26 + 15];
-
-  /// The reference device's width.
   int deviceWidth(int i) => _u32[i * 26 + 16];
-
-  /// The reference device's height.
   int deviceHeight(int i) => _u32[i * 26 + 17];
-
-  /// The reference device's width in millimeters.
   int deviceWidthMm(int i) => _u32[i * 26 + 18];
-
-  /// The reference device's height in millimeters.
   int deviceHeightMm(int i) => _u32[i * 26 + 19];
-
-  /// The rest of the header record.
   LwSpan headerRest(int i) => LwSpan(_u32[i * 26 + 20] << _wordBits | _u32[i * 26 + 21]);
 
   /// Its records, the end record last.
@@ -10742,8 +10309,6 @@ final class LwMetafileRecordRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.metafileRecords;
-
-  /// The record type.
   int type(int i) => _u32[i * 11];
 
   /// The part of the record's parameters that is not read.
@@ -10832,24 +10397,14 @@ final class LwTextRecordRows extends LwRows {
   @override
   LwTable get tableId => LwTable.textRecords;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 21];
 
   /// The background color as 0x00RRGGBB, 0x01000000 meaning transparent.
   int background(int i) => _u32[i * 21 + 2];
-
-  /// The top of a rectangle.
   int rectTop(int i) => _i16[i * 42 + 8];
-
-  /// The left of that rectangle.
   int rectLeft(int i) => _i16[i * 42 + 9];
-
-  /// The bottom of that rectangle.
   int rectBottom(int i) => _i16[i * 42 + 10];
-
-  /// The right of that rectangle.
   int rectRight(int i) => _i16[i * 42 + 11];
 
   /// Its runs, each a u32 length and the text.
@@ -10966,8 +10521,6 @@ final class LwCHeapRows extends LwRows {
   @override
   LwTable get tableId => LwTable.cHeaps;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 7];
 
@@ -11040,16 +10593,12 @@ final class LwDirectoryRows extends LwRows {
   @override
   LwTable get tableId => LwTable.directories;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 7];
 
   /// The word after adir: the directory's format.
   int version(int i) => _u32[i * 7 + 2];
 
-  /// Its entries.
-  ///
   /// Rows of [LwDirectoryEntryRows].
   int entriesFirst(int i) => _u32[i * 7 + 5];
   int entriesCount(int i) => _u32[i * 7 + 6];
@@ -11186,16 +10735,12 @@ final class LwFaultRows extends LwRows {
   @override
   LwTable get tableId => LwTable.faults;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 3];
 
   /// An offset in the section's inflated body, as [LwFaultReason] says; otherwise 0.
   int at(int i) => _u32[i * 3 + 1];
 
-  /// Why.
-  ///
   /// Values: [LwFaultReason].
   LwFaultReason reason(int i) => LwFaultReason.values[_u32[i * 3 + 2]];
 }
@@ -11221,8 +10766,6 @@ final class LwObjectRows extends LwRows {
   final Int32List _i32;
   @override
   LwTable get tableId => LwTable.objects;
-
-  /// The object id.
   int oid(int i) => _u32[i * 19];
 
   /// The record that opens it.
@@ -11243,8 +10786,6 @@ final class LwObjectRows extends LwRows {
   /// A key of [LwClassRows].
   int classCode(int i) => _u16[i * 38 + 8];
 
-  /// The heap it belongs to.
-  ///
   /// Values: [LwHeapKind].
   LwHeapKind heap(int i) => LwHeapKind.values[_u8[i * 76 + 18]];
 
@@ -11410,8 +10951,6 @@ final class LwObjectRows extends LwRows {
   /// A key of [LwTypeCodeRows].
   int carries(int i) => _u8[i * 76 + 42];
 
-  /// How `carries` is known.
-  ///
   /// Values: [LwCarriesBasis].
   LwCarriesBasis carriesBasis(int i) => LwCarriesBasis.values[_u8[i * 76 + 43]];
 
@@ -11484,8 +11023,6 @@ final class LwReferenceRows extends LwRows {
   ///
   /// Rows of [LwRecordRows].
   int record(int i) => _u32[i * 5 + 1];
-
-  /// The oid it names.
   int targetOid(int i) => _u32[i * 5 + 2];
 
   /// The object with that oid, or [lwNone] when no object has it.
@@ -11553,8 +11090,6 @@ final class LwExtentRows extends LwRows {
   /// The field's index among the fields of the row, as the description numbers them, or [lwNoField] for
   /// the row as a whole.
   int fieldIndex(int i) => _u16[i * 8 + 1];
-
-  /// The stored row.
   int row(int i) => _u32[i * 4 + 1];
 
   /// Where it starts in the [LwEmitForm.inflated] emission.
@@ -11574,16 +11109,12 @@ final class LwNodeRows extends LwRows {
   @override
   LwTable get tableId => LwTable.nodes;
 
-  /// Its object.
-  ///
   /// Rows of [LwObjectRows].
   int object(int i) => _u32[i * 17];
 
   /// The rows whose [object] is [value], found by bisection: the rows ascend by it.
   ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
 
-  /// What it is.
-  ///
   /// Values: [LwNodeKind].
   LwNodeKind kind(int i) => LwNodeKind.values[_u32[i * 17 + 1]];
 
@@ -11623,8 +11154,6 @@ final class LwNodeRows extends LwRows {
   /// [LwNodeKind.foreignCall]: the shared library, as a path body.
   LwSpan path(int i) => LwSpan(_u32[i * 17 + 11] << _wordBits | _u32[i * 17 + 12]);
 
-  /// How `path` is rooted.
-  ///
   /// Values: [LwPathBase].
   LwPathBase pathBase(int i) => LwPathBase.values[_u32[i * 17 + 13]];
 
@@ -11662,8 +11191,6 @@ final class LwTerminalRows extends LwRows {
   /// Rows of [LwObjectRows].
   int object(int i) => _u32[i * 20];
 
-  /// The node that owns it.
-  ///
   /// Rows of [LwNodeRows].
   int node(int i) => _u32[i * 20 + 1];
 
@@ -11676,8 +11203,6 @@ final class LwTerminalRows extends LwRows {
   /// callee leaves unused is observed to have an empty name and the void type.
   int index(int i) => _u32[i * 20 + 2];
 
-  /// The wire attached to it, or [lwNone].
-  ///
   /// Rows of [LwWireRows].
   int wire(int i) => _u32[i * 20 + 3];
 
@@ -11713,8 +11238,6 @@ final class LwTerminalRows extends LwRows {
   /// [LwDirection].
   LwDirection direction(int i) => LwDirection.values[_u8[i * 80 + 24]];
 
-  /// What part it plays.
-  ///
   /// Values: [LwTerminalRole].
   LwTerminalRole role(int i) => LwTerminalRole.values[_u8[i * 80 + 25]];
 
@@ -11813,8 +11336,6 @@ final class LwWireRows extends LwRows {
   /// How many array dimensions surround that type.
   int dimensions(int i) => _u8[i * 60 + 5];
 
-  /// How its route was placed.
-  ///
   /// Values: [LwRouteFidelity].
   LwRouteFidelity routeFidelity(int i) => LwRouteFidelity.values[_u8[i * 60 + 6]];
 
@@ -11860,8 +11381,6 @@ final class LwWireRows extends LwRows {
   /// A key of [LwTypeCodeRows].
   int netCarries(int i) => _u8[i * 60 + 32];
 
-  /// What holds of the whole net.
-  ///
   /// Values: [LwNetFlags].
   LwNetFlags netFlags(int i) => LwNetFlags(_u32[i * 15 + 9]);
 
@@ -11877,8 +11396,6 @@ final class LwWireRows extends LwRows {
   int endsFirst(int i) => _u32[i * 15 + 11];
   int endsCount(int i) => _u32[i * 15 + 12];
 
-  /// Its straight runs.
-  ///
   /// Rows of [LwWireSegmentRows].
   int segmentsFirst(int i) => _u32[i * 15 + 13];
   int segmentsCount(int i) => _u32[i * 15 + 14];
@@ -11896,13 +11413,9 @@ final class LwWireEndRows extends LwRows {
   @override
   LwTable get tableId => LwTable.wireEnds;
 
-  /// The wire it is an end of.
-  ///
   /// Rows of [LwWireRows].
   int wire(int i) => _u32[i * 19];
 
-  /// The terminal it names, or [lwNone] when it names none.
-  ///
   /// Rows of [LwTerminalRows].
   int terminal(int i) => _u32[i * 19 + 1];
 
@@ -11910,8 +11423,6 @@ final class LwWireEndRows extends LwRows {
   ///
   /// Rows of [LwObjectRows].
   int object(int i) => _u32[i * 19 + 2];
-
-  /// The oid it names.
   int objectOid(int i) => _u32[i * 19 + 3];
 
   /// The type this end says flows, read as [LwWireRows.type] is; [lwNone] when it says nothing that fits
@@ -11958,8 +11469,6 @@ final class LwWireEndRows extends LwRows {
   /// 0 when that point is the segment's `from`, 1 when it is its `to`.
   int segmentPoint(int i) => _u32[i * 19 + 15];
 
-  /// How the drawn end was placed.
-  ///
   /// Values: [LwEndPlacement].
   LwEndPlacement placement(int i) => LwEndPlacement.values[_u32[i * 19 + 16]];
 
@@ -11997,13 +11506,9 @@ final class LwWireSegmentRows extends LwRows {
   /// In diagram coordinates.
   int toY(int i) => _i32[i * 5 + 3];
 
-  /// How the wire forks at `from`.
-  ///
   /// Values: [LwJunction].
   LwJunction fromJunction(int i) => LwJunction.values[_u16[i * 10 + 8]];
 
-  /// How the wire forks at `to`.
-  ///
   /// Values: [LwJunction].
   LwJunction toJunction(int i) => LwJunction.values[_u16[i * 10 + 9]];
 }
@@ -12018,16 +11523,12 @@ final class LwStructureRows extends LwRows {
   @override
   LwTable get tableId => LwTable.structures;
 
-  /// Its object.
-  ///
   /// Rows of [LwObjectRows].
   int object(int i) => _u32[i * 8];
 
   /// The rows whose [object] is [value], found by bisection: the rows ascend by it.
   ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
 
-  /// What kind of structure it is.
-  ///
   /// Values: [LwStructureKind].
   LwStructureKind kind(int i) => LwStructureKind.values[_u32[i * 8 + 1]];
 
@@ -12068,8 +11569,6 @@ final class LwFrameRows extends LwRows {
   @override
   LwTable get tableId => LwTable.frames;
 
-  /// Its object.
-  ///
   /// Rows of [LwObjectRows].
   int object(int i) => _u32[i * 6];
 
@@ -12090,8 +11589,6 @@ final class LwFrameRows extends LwRows {
   int rangesFirst(int i) => _u32[i * 6 + 3];
   int rangesCount(int i) => _u32[i * 6 + 4];
 
-  /// What holds of the frame.
-  ///
   /// Values: [LwFrameFlags].
   LwFrameFlags flags(int i) => LwFrameFlags(_u32[i * 6 + 5]);
 }
@@ -12111,25 +11608,15 @@ final class LwCaseRangeRows extends LwRows {
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.caseRanges;
-
-  /// The low end.
   int low(int i) => _i32[i * 8];
-
-  /// The high end.
   int high(int i) => _i32[i * 8 + 1];
 
-  /// How the low end is bounded.
-  ///
   /// Values: [LwBound].
   LwBound lowBound(int i) => LwBound.values[_u8[i * 32 + 8]];
 
-  /// How the high end is bounded.
-  ///
   /// Values: [LwBound].
   LwBound highBound(int i) => LwBound.values[_u8[i * 32 + 9]];
 
-  /// How the value is written.
-  ///
   /// Values: [LwCaseTextForm].
   LwCaseTextForm textForm(int i) => LwCaseTextForm.values[_u16[i * 16 + 5]];
 
@@ -12178,13 +11665,9 @@ final class LwConstantRows extends LwRows {
   /// [LwObjectRows].
   int object(int i) => _u32[i * 26];
 
-  /// Its type, or [lwNone] when it has none.
-  ///
   /// Rows of [LwTypeRows].
   int type(int i) => _u32[i * 26 + 1];
 
-  /// How its value is held.
-  ///
   /// Values: [LwConstantKind].
   LwConstantKind kind(int i) => LwConstantKind.values[_u8[i * 104 + 8]];
 
@@ -12286,8 +11769,6 @@ final class LwControlRows extends LwRows {
   /// object, never of `object`. Rows of [LwObjectRows].
   int display(int i) => _u32[i * 14 + 1];
 
-  /// Its type, or [lwNone].
-  ///
   /// Rows of [LwTypeRows].
   int type(int i) => _u32[i * 14 + 2];
 
@@ -12302,12 +11783,8 @@ final class LwControlRows extends LwRows {
   ///
   /// 3. the connector is not a function type.
   int paneIndex(int i) => _u32[i * 14 + 3];
-
-  /// 1 for an indicator, 0 for a control.
   bool indicator(int i) => _u8[i * 56 + 16] != 0;
 
-  /// Which of minimum and maximum it has.
-  ///
   /// Values: [LwControlFlags].
   LwControlFlags flags(int i) => LwControlFlags(_u8[i * 56 + 17]);
 
@@ -12372,18 +11849,12 @@ final class LwDrawRows extends LwRows {
   @override
   LwTable get tableId => LwTable.draws;
 
-  /// The object drawn.
-  ///
   /// Rows of [LwObjectRows].
   int object(int i) => _u32[i * 14];
 
-  /// How it is drawn.
-  ///
   /// Values: [LwDrawFlags].
   LwDrawFlags flags(int i) => LwDrawFlags(_u32[i * 14 + 1]);
 
-  /// Which part of the object.
-  ///
   /// Values: [LwDrawPart].
   LwDrawPart part(int i) => LwDrawPart.values[_u32[i * 14 + 2]];
 
@@ -12524,21 +11995,15 @@ final class LwLinkPathRows extends LwRows {
   @override
   LwTable get tableId => LwTable.linkPaths;
 
-  /// The link it is a path of.
-  ///
   /// Rows of [LwLinkRows].
   int link(int i) => _u32[i * 6];
 
   /// The rows whose [link] is [value], found by bisection: the rows ascend by it.
   ({int first, int count}) rowsByLink(int value) => _rowsBy(link, value);
 
-  /// The link part that holds the path.
-  ///
   /// Rows of [LwLinkPartRows].
   int linkPart(int i) => _u32[i * 6 + 1];
 
-  /// How it is rooted.
-  ///
   /// Values: [LwPathBase].
   LwPathBase pathBase(int i) => LwPathBase.values[_u32[i * 6 + 2]];
 
@@ -12584,13 +12049,9 @@ final class LwTypeViewRows extends LwRows {
   int membersFirst(int i) => _u32[i * 6 + 2];
   int membersCount(int i) => _u32[i * 6 + 3];
 
-  /// What kind of well-known type it is.
-  ///
   /// Values: [LwTypeViewFlags].
   LwTypeViewFlags flags(int i) => LwTypeViewFlags(_u32[i * 6 + 4]);
 
-  /// The type pool that holds the type, or [lwNone].
-  ///
   /// Rows of [LwTypePoolRows].
   int pool(int i) => _u32[i * 6 + 5];
 }
@@ -12718,8 +12179,6 @@ final class LwCoverageRows extends LwRows {
   @override
   LwTable get tableId => LwTable.coverages;
 
-  /// The section.
-  ///
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 5];
 
@@ -12779,12 +12238,8 @@ final class LwObjectTextRows extends LwRows {
   /// The rows whose [object] is [value], found by bisection: the rows ascend by it.
   ({int first, int count}) rowsByObject(int value) => _rowsBy(object, value);
 
-  /// What the text is.
-  ///
   /// Values: [LwObjectTextKind].
   LwObjectTextKind kind(int i) => LwObjectTextKind.values[_u32[i * 4 + 1]];
-
-  /// The text.
   LwSpan text(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
 }
 
@@ -12800,8 +12255,6 @@ final class LwLabelRows extends LwRows {
   @override
   LwTable get tableId => LwTable.labels;
 
-  /// The label.
-  ///
   /// Rows of [LwObjectRows].
   int object(int i) => _u32[i * 7];
 
@@ -12813,8 +12266,6 @@ final class LwLabelRows extends LwRows {
   /// Rows of [LwObjectRows].
   int owner(int i) => _u32[i * 7 + 1];
 
-  /// How it is shown.
-  ///
   /// Values: [LwLabelFlags].
   LwLabelFlags flags(int i) => LwLabelFlags(_u32[i * 7 + 2]);
 
@@ -12823,8 +12274,6 @@ final class LwLabelRows extends LwRows {
   /// Rows of [LwFontRows].
   int font(int i) => _u32[i * 7 + 3];
 
-  /// Its font runs.
-  ///
   /// Rows of [LwTextRunRows].
   int runsFirst(int i) => _u32[i * 7 + 4];
   int runsCount(int i) => _u32[i * 7 + 5];
@@ -12884,7 +12333,6 @@ final class LwTagRows extends LwRows {
     return t < LwTable.values.length ? LwTable.values[t] : null;
   }
 
-  /// Its name.
   String name(int i) => _catalogText(_u32[i * 6 + 2], _u32[i * 6 + 3]);
 
   /// What its sections hold.
@@ -12911,8 +12359,6 @@ final class LwClassRows extends LwRows {
   /// The class code; with `heap` above it, (heap << 16) | code is the key.
   int code(int i) => _u16[i * 12];
 
-  /// The heap the code belongs to.
-  ///
   /// Values: [LwHeapKind].
   LwHeapKind heap(int i) => LwHeapKind.values[_u8[i * 24 + 2]];
 
@@ -12921,8 +12367,6 @@ final class LwClassRows extends LwRows {
   /// Values: [LwClassRole].
   LwClassRole role(int i) => LwClassRole.values[_u8[i * 24 + 3]];
 
-  /// How sure the reader is of the name.
-  ///
   /// Values: [LwStanding].
   LwStanding standing(int i) => LwStanding.values[_u16[i * 12 + 2]];
 
@@ -12952,22 +12396,14 @@ final class LwAttributeRows extends LwRows {
   /// The record id; with `idSpace` above it, (space << 16) | id is the key.
   int id(int i) => _u16[i * 8];
 
-  /// The id space.
-  ///
   /// Values: [LwIdSpace].
   LwIdSpace idSpace(int i) => LwIdSpace.values[_u16[i * 8 + 1]];
 
-  /// How to read the record's value.
-  ///
   /// Values: [LwValueKind].
   LwValueKind valueKind(int i) => LwValueKind.values[_u16[i * 8 + 2]];
 
-  /// How sure the reader is of the name.
-  ///
   /// Values: [LwStanding].
   LwStanding standing(int i) => LwStanding.values[_u16[i * 8 + 3]];
-
-  /// Its name.
   String name(int i) => _catalogText(_u32[i * 4 + 2], _u32[i * 4 + 3]);
 
   /// The row of this key, or [lwNone].
@@ -12992,17 +12428,11 @@ final class LwTypeCodeRows extends LwRows {
   /// The bytes of one flattened value of the code, big-endian; 0 where the code fixes none.
   int width(int i) => _u8[i * 12 + 1];
 
-  /// What kind of number its values are.
-  ///
   /// Values: [LwNumericKind].
   LwNumericKind numericKind(int i) => LwNumericKind.values[_u8[i * 12 + 2]];
 
-  /// What kind of data it stands for.
-  ///
   /// Values: [LwTypeFamily].
   LwTypeFamily family(int i) => LwTypeFamily.values[_u8[i * 12 + 3]];
-
-  /// Its name.
   String name(int i) => _catalogText(_u32[i * 3 + 1], _u32[i * 3 + 2]);
 
   /// The row of this key, or [lwNone].
@@ -13021,8 +12451,6 @@ final class LwRefnumKindRows extends LwRows {
 
   /// The code; the key.
   int code(int i) => _u32[i * 3];
-
-  /// Its name.
   String name(int i) => _catalogText(_u32[i * 3 + 1], _u32[i * 3 + 2]);
 
   /// The row of this key, or [lwNone].
@@ -13041,8 +12469,6 @@ final class LwMeasureFlavorRows extends LwRows {
 
   /// The code; the key.
   int code(int i) => _u32[i * 3];
-
-  /// Its name.
   String name(int i) => _catalogText(_u32[i * 3 + 1], _u32[i * 3 + 2]);
 
   /// The row of this key, or [lwNone].
@@ -13061,12 +12487,8 @@ final class LwPrimitiveRows extends LwRows {
 
   /// The primResID attribute; the key.
   int id(int i) => _u32[i * 4];
-
-  /// Its name.
   String name(int i) => _catalogText(_u32[i * 4 + 1], _u32[i * 4 + 2]);
 
-  /// How the name is known.
-  ///
   /// Values: [LwNameBasis].
   LwNameBasis nameBasis(int i) => LwNameBasis.values[_u32[i * 4 + 3]];
 

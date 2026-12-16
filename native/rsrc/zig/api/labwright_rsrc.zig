@@ -22,9 +22,11 @@
 //!     LW_NO_FIELD are named otherwise.
 //!   - A field's comment may begin with a kind that its declaration does not show: "text:" for a span
 //!     of text, "undecoded:" for a span of undecoded bytes and "classed:" for a span of classed bytes.
-//!     The description gives the kind as the field's type.
-//!   - A value's comment ends "; not observed" when no examined file holds it, which the description
-//!     gives as the value's "observed".
+//!     The comment is the kind alone when nothing else needs saying. The description gives the kind as
+//!     the field's type.
+//!   - A value's comment ends "; not observed" when no examined file holds it, or is "not observed"
+//!     alone, which the description gives as the value's "observed".
+//!   - A declaration whose name and type say all there is to say has no comment.
 //!   - The first sentence of a comment is a complete summary. The bindings show it alone first.
 //!
 //! Degrees of knowledge. Comments use these terms, each with one meaning:
@@ -277,9 +279,7 @@ pub const Status = enum(i32) {
 
 /// A run of bytes in a pool: `len` bytes from offset `at`.
 pub const Span = extern struct {
-    /// the offset of the first byte in the pool
     at: u32,
-    /// the number of bytes
     len: u32,
 };
 
@@ -552,16 +552,12 @@ pub const Rule = enum(u16) {
 
 /// Why lw_edit_commit refused: the first rule it found broken, and where.
 pub const Refusal = extern struct {
-    /// the table of the row that breaks the rule
     table: Table,
     /// the field that breaks it: its index among the fields of the table's row, as the description
     /// numbers them
     field_index: u16,
-    /// the row that breaks it
     row: u32,
-    /// the rule
     rule: Rule,
-    /// zero
     reserved: Reserved(u16),
 };
 
@@ -726,7 +722,6 @@ pub const derived_where_to_start: Heading = .{};
 /// machine that saved it, and names that code page nowhere. These are the code pages the reader can
 /// take a document's texts to be in.
 pub const TextEncoding = enum(u32) {
-    /// code page 1252
     windows_1252,
     /// code page 932
     shift_jis,
@@ -736,7 +731,6 @@ pub const TextEncoding = enum(u32) {
     big5,
     /// code page 949
     euc_kr,
-    /// UTF-8
     utf_8,
 };
 
@@ -792,7 +786,6 @@ pub const Summary = extern struct {
 pub const CarriesBasis = enum(u8) {
     /// nothing says; `carries` is 0
     unknown,
-    /// from the object's type
     type,
     /// the object has no type; from the records it holds: a format string, a path, items, a symbol
     evidence,
@@ -803,7 +796,6 @@ pub const CarriesBasis = enum(u8) {
 
 /// What part an object class plays in the tree.
 pub const ClassRole = enum(u8) {
-    /// not known
     unknown,
     /// the root of a diagram or panel
     root,
@@ -811,23 +803,16 @@ pub const ClassRole = enum(u8) {
     structure,
     /// a frame of a structure, or the top frame of a diagram
     frame,
-    /// a node of a diagram
     node,
-    /// a terminal
     terminal,
-    /// a group of terminals
     terminal_cluster,
     /// a wire or a part of one
     wire,
-    /// a decoration
     decoration,
-    /// a pane
     pane,
-    /// a container of other objects
     container,
     /// a control or indicator
     control,
-    /// a part of another object
     part,
 };
 
@@ -847,10 +832,8 @@ pub const ObjectFlags = packed struct(u32) {
     /// on terminals named "error out", and clear where the terminal takes it
     indicator: bool = false,
     _1: u2 = 0,
-    /// the object's label is hidden
     label_hidden: bool = false,
     _4: u7 = 0,
-    /// the object's label is drawn without its backing box
     label_no_backing: bool = false,
     _12: u2 = 0,
     /// a terminal that takes its wire's value. A terminal with this bit whose drawing part has
@@ -869,14 +852,11 @@ pub const ObjectFlags = packed struct(u32) {
     /// on a tunnel, together with LW_OBJECT_FLAG_BIT20: the tunnel is drawn with a center dot;
     /// alone, not established
     bit21: bool = false,
-    /// convert legacy
     convert_legacy: bool = false,
-    /// a terminal drawn without its glyph
     glyph_hidden: bool = false,
     /// on a tunnel: the tunnel is drawn hollow (LW_DRAW_FLAG_HOLLOW)
     tunnel_hollow: bool = false,
     _25: u1 = 0,
-    /// read lines
     read_lines: bool = false,
     _27: u5 = 0,
 
@@ -894,7 +874,6 @@ pub const ObjectFlags = packed struct(u32) {
 /// child's `end`. The rows of one heap ascend by `record`, so the object a record opens is found by
 /// bisection.
 pub const Object = extern struct {
-    /// the object id
     oid: u32,
     /// the record that opens it
     record: Ref(.record),
@@ -904,7 +883,6 @@ pub const Object = extern struct {
     end: u32,
     /// its class code, which with `heap` is the key of its row of LW_T_CLASS
     class_code: ClassCodeKey,
-    /// the heap it belongs to
     heap: HeapKind,
     /// the role of its class, after the rules that give a role to a class of unknown role
     role: ClassRole,
@@ -942,7 +920,6 @@ pub const Object = extern struct {
     /// the kind of data it holds or shows when carries_basis is not LW_CARRIES_BASIS_UNKNOWN;
     /// otherwise 0
     carries: TypeCodeKey,
-    /// how `carries` is known
     carries_basis: CarriesBasis,
     /// how many objects enclose it
     depth: u32,
@@ -974,9 +951,7 @@ pub const Object = extern struct {
 
 /// Bits of lw_control.flags.
 pub const ControlFlags = packed struct(u8) {
-    /// `minimum` holds the control's minimum
     has_minimum: bool = false,
-    /// `maximum` holds the control's maximum
     has_maximum: bool = false,
     _2: u6 = 0,
 };
@@ -995,7 +970,6 @@ pub const Control = extern struct {
     /// (LW_OBJECT_TEXT_KIND_HELP, LW_OBJECT_TEXT_KIND_TIP) are rows of this object, never of
     /// `object`
     display: Optional(Ref(.object)),
-    /// its type, or LW_NONE
     type: Optional(Ref(.type)),
     /// its slot on the connector pane, counted from 0: the index of a member of the view of
     /// lw_summary.connector, taken from the control's conNum attribute (0x044). 0 when it has no
@@ -1004,11 +978,8 @@ pub const Control = extern struct {
     /// 2. it has no typeDesc attribute (0x13a);
     /// 3. the connector is not a function type
     pane_index: Optional(u32),
-    /// 1 for an indicator, 0 for a control
     indicator: Bool(u8),
-    /// which of minimum and maximum it has
     flags: ControlFlags,
-    /// zero
     reserved: Reserved(u16),
     /// the items of an enum or ring; of a boolean, the texts of its button (1, 2 or 4 of them). The
     /// values of a ring's items are its list 0x1ea (ring_values), one record per item in item
@@ -1082,9 +1053,7 @@ pub const NodeKind = enum(u32) {
 pub const BorderKind = enum(u32) {
     /// another kind of border node, or a node that is not a border node
     other,
-    /// an element of an array
     array_element,
-    /// a member of a cluster
     cluster_member,
 };
 
@@ -1106,9 +1075,7 @@ pub const PathBase = enum(u32) {
 
 /// One node of a diagram: a thing that data flows through.
 pub const Node = extern struct {
-    /// its object
     object: Ref(.object),
-    /// what it is
     kind: NodeKind,
     /// by kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL,
     /// LW_T_TERMINAL or LW_T_IMAGE; LW_NONE when it has none
@@ -1130,7 +1097,6 @@ pub const Node = extern struct {
     text: TextSpan,
     /// LW_NODE_KIND_FOREIGN_CALL: the shared library, as a path body
     path: BytesSpan,
-    /// how `path` is rooted
     path_base: PathBase,
     /// the components of `path`, outermost first
     path_components: Run(.derived_text),
@@ -1149,7 +1115,6 @@ pub const Node = extern struct {
 
 /// Whether a terminal gives or takes its wire's value.
 pub const Direction = enum(u8) {
-    /// not known
     unknown,
     /// the terminal gives the wire's value
     source,
@@ -1167,25 +1132,19 @@ pub const TerminalRole = enum(u8) {
     shift_left,
     /// the side of a shift register that takes this iteration's value
     shift_right,
-    /// a loop's iteration terminal
     iteration,
-    /// a loop's count terminal
     count,
     /// stops or continues a loop
     loop_condition,
     /// decides whether a conditional tunnel takes this iteration's value
     tunnel_condition,
-    /// a case structure's selector
     selector,
     /// a tunnel on the border of a stacked sequence
     sequence_tunnel,
     /// a tunnel on the border between frames of a flat sequence
     frame_tunnel,
-    /// an array border node of an in-place element structure
     in_place_array,
-    /// an index border node of an in-place element structure
     in_place_index,
-    /// an element border node of an in-place element structure
     in_place_element,
 };
 
@@ -1193,9 +1152,7 @@ pub const TerminalRole = enum(u8) {
 pub const TerminalFlags = packed struct(u8) {
     /// a tunnel that indexes an array per iteration
     auto_index: bool = false,
-    /// `attach` holds where a wire attaches
     has_attach: bool = false,
-    /// `rect` holds the terminal's rectangle
     has_rect: bool = false,
     /// a condition that acts when false
     inverted: bool = false,
@@ -1206,13 +1163,11 @@ pub const TerminalFlags = packed struct(u8) {
 pub const Terminal = extern struct {
     /// the terminal's object, the one wire ends name
     object: Ref(.object),
-    /// the node that owns it
     node: Ref(.node),
     /// its place among the node's terminals, counted from 0. On a sub-VI call, the slot of the
     /// callee's connector pane it stands for. A terminal for a slot the callee leaves unused is
     /// observed to have an empty name and the void type
     index: u32,
-    /// the wire attached to it, or LW_NONE
     wire: Optional(Ref(.wire)),
     /// the object its dcoRef attribute names, or LW_NONE
     stands_for: Optional(Ref(.object)),
@@ -1229,11 +1184,9 @@ pub const Terminal = extern struct {
     /// 6. it is the only end of its wire that is not a sink: a source;
     /// 7. otherwise LW_DIRECTION_UNKNOWN. Rules 2 and 5 rest on an observed reading of part_flags
     direction: Direction,
-    /// what part it plays
     role: TerminalRole,
     /// which of `attach` and `rect` hold values, and how a tunnel or condition acts
     flags: TerminalFlags,
-    /// zero
     reserved: Reserved(u8),
     /// the terminal it works with: the other side of a shift register or in-place pair, or the
     /// tunnel a condition decides; LW_NONE when it has none
@@ -1275,9 +1228,7 @@ pub const NetFlags = packed struct(u32) {
 
 /// Bits of lw_wire.flags.
 pub const WireFlags = packed struct(u8) {
-    /// the wire records type_code
     has_type_code: bool = false,
-    /// the wire records `dimensions`
     has_dimensions: bool = false,
     /// its ends have types that name different classes or different shapes, so `type` is one
     /// reading among several
@@ -1313,15 +1264,12 @@ pub const Wire = extern struct {
     type_code: TypeCodeKey,
     /// how many array dimensions surround that type
     dimensions: u8,
-    /// how its route was placed
     route_fidelity: RouteFidelity,
     /// which of type_code and dimensions the wire records, and whether its ends disagree
     flags: WireFlags,
     /// the depth the wire records beside its type code, from which `dimensions` follows
     type_depth: u8,
-    /// zero
     reserved_1: Reserved(u8),
-    /// zero
     reserved_2: Reserved(u16),
     /// its type, taken from its ends, the source first, each end's object typed as lw_terminal.type
     /// is; LW_NONE when no end has a type that fits the wire
@@ -1340,18 +1288,14 @@ pub const Wire = extern struct {
     /// the kind of data in the net, as lw_object.carries of the terminal that drives it; 0 when not
     /// known, which is also the key of the void type code
     net_carries: TypeCodeKey,
-    /// zero
     reserved_3: Reserved(u8),
-    /// zero
     reserved_4: Reserved(u16),
-    /// what holds of the whole net
     net_flags: NetFlags,
     /// the end that gives the wire's value: its only end that is not a sink; else its only end that
     /// is a source; LW_NONE when it has neither
     source: Optional(Ref(.wire_end)),
     /// its ends, in record order
     ends: Run(.wire_end),
-    /// its straight runs
     segments: Run(.wire_segment),
 
     pub const meta: Meta(Wire) = .{
@@ -1387,9 +1331,7 @@ pub const EndPlacement = enum(u32) {
 
 /// Bits of lw_wire_end.flags.
 pub const WireEndFlags = packed struct(u32) {
-    /// `anchor` holds a rectangle
     has_anchor: bool = false,
-    /// `meets` holds a rectangle
     has_meets: bool = false,
     /// the face of `anchor` the wire heads for lies behind its last turn: a viewer whose picture of
     /// the thing is smaller than `anchor` drops the last run if its picture's face is behind too
@@ -1399,13 +1341,10 @@ pub const WireEndFlags = packed struct(u32) {
 
 /// One end of a wire.
 pub const WireEnd = extern struct {
-    /// the wire it is an end of
     wire: Ref(.wire),
-    /// the terminal it names, or LW_NONE when it names none
     terminal: Optional(Ref(.terminal)),
     /// the object it names, or LW_NONE when no object has that oid
     object: Optional(Ref(.object)),
-    /// the oid it names
     object_oid: u32,
     /// the type this end says flows, read as lw_wire.type is; LW_NONE when it says nothing that
     /// fits the wire
@@ -1421,7 +1360,6 @@ pub const WireEnd = extern struct {
     segment: Optional(Ref(.wire_segment)),
     /// 0 when that point is the segment's `from`, 1 when it is its `to`
     segment_point: u32,
-    /// how the drawn end was placed
     placement: EndPlacement,
     /// steps of -1, 0 or 1, the direction the wire travels as it arrives here
     heading: Point(i32),
@@ -1457,9 +1395,7 @@ pub const WireSegment = extern struct {
     from: Point(i32),
     /// in diagram coordinates
     to: Point(i32),
-    /// how the wire forks at `from`
     from_junction: Junction,
-    /// how the wire forks at `to`
     to_junction: Junction,
 
     pub const meta: Meta(WireSegment) = .{
@@ -1519,13 +1455,9 @@ pub const Constant = extern struct {
     /// of the member list (0x55) of the cluster's first cluster display (class 0x53);
     /// 4. an element of an array, or a member of a cluster that has no object: LW_NONE
     object: Optional(Ref(.object)),
-    /// its type, or LW_NONE when it has none
     type: Optional(Ref(.type)),
-    /// how its value is held
     kind: ConstantKind,
-    /// zero
     reserved_1: Reserved(u8),
-    /// zero
     reserved_2: Reserved(u16),
     /// for an array: the index, counted from 0, of the element its display starts at, from the
     /// arrayElementValue attribute of the array index group of its array object; 0 when it has none
@@ -1558,7 +1490,6 @@ pub const Constant = extern struct {
     path_components: Run(.derived_text),
     /// for a path: how it is rooted
     path_base: PathBase,
-    /// zero
     reserved_3: Reserved(u32),
     /// for a timestamp: the part of a second, in units of 2^-64 s
     fraction: u64,
@@ -1584,9 +1515,7 @@ pub const TypeView = extern struct {
     element: Optional(Ref(.type)),
     /// for a cluster or a function (after `resolved`): its members or parameters, in order
     members: Run(.type_member),
-    /// what kind of well-known type it is
     flags: TypeViewFlags,
-    /// the type pool that holds the type, or LW_NONE
     pool: Optional(Ref(.type_pool)),
 
     pub const meta: Meta(TypeView) = .{
@@ -1605,7 +1534,6 @@ pub const ParameterFlags = packed struct(u32) {
     /// set only on outputs. The low byte of the word is then observed to name an input slot, mostly
     /// one of the same type code; not established
     bit10: bool = false,
-    /// a recommended parameter
     recommended: bool = false,
     /// a required parameter. Whether a parameter with neither this nor
     /// LW_PARAMETER_FLAG_RECOMMENDED is optional is not established
@@ -1667,11 +1595,8 @@ pub const LinkName = extern struct {
 /// A relative path in a document nested in another is observed to resolve against the outer file's path
 /// followed by the instance as a folder, and some resolve one level higher.
 pub const LinkPath = extern struct {
-    /// the link it is a path of
     link: Ref(.link),
-    /// the link part that holds the path
     link_part: Ref(.link_part),
-    /// how it is rooted
     path_base: PathBase,
     /// its components, outermost first
     components: Run(.derived_text),
@@ -1737,11 +1662,8 @@ pub const DrawPart = enum(u32) {
 ///     object has one with an empty `rect`, at the place in the order where its wire is painted.
 /// Every page of a tab control has rows; which page the control shows is undecoded.
 pub const Draw = extern struct {
-    /// the object drawn
     object: Ref(.object),
-    /// how it is drawn
     flags: DrawFlags,
-    /// which part of the object
     part: DrawPart,
     /// what is drawn. The object's bounds, except where the flags say the row draws something else
     /// of the object. For an object under a constant whose shown label lies inside its bounds: the
@@ -1765,30 +1687,22 @@ pub const Draw = extern struct {
 
 /// Bits of lw_label.flags.
 pub const LabelFlags = packed struct(u32) {
-    /// the label is hidden
     hidden: bool = false,
-    /// the text is centered
     centered: bool = false,
-    /// the text is inset
     inset: bool = false,
-    /// the label has no backing box
     no_backing: bool = false,
-    /// the text is bold
     bold: bool = false,
     _5: u27 = 0,
 };
 
 /// How one label is set. One row per label object.
 pub const Label = extern struct {
-    /// the label
     object: Ref(.object),
     /// the object it labels: the label object's parent, never LW_NONE
     owner: Ref(.object),
-    /// how it is shown
     flags: LabelFlags,
     /// the font of its first run, or LW_NONE
     font: Optional(Ref(.font)),
-    /// its font runs
     runs: Run(.text_run),
     /// its partRole attribute (0x0df); LW_NONE when it has none, which is observed mostly on free
     /// labels, those a diagram frame or a pane holds. 16: its owner's label. 82: its caption, which
@@ -1830,13 +1744,10 @@ pub const ObjectTextKind = enum(u32) {
     tip,
     /// a format string for its value
     format,
-    /// the name of a plot
     plot_name,
     /// the function a foreign call names
     symbol,
-    /// the name of a method
     method,
-    /// the label of an item
     item_label,
     /// one item of an enum or ring, in order; one row per item
     item,
@@ -1854,9 +1765,7 @@ pub const ObjectTextKind = enum(u32) {
 pub const ObjectText = extern struct {
     /// the object the text belongs to, after the rules that hand a text to the object it describes
     object: Ref(.object),
-    /// what the text is
     kind: ObjectTextKind,
-    /// the text
     text: TextSpan,
 
     pub const meta: Meta(ObjectText) = .{
@@ -1868,38 +1777,24 @@ pub const ObjectText = extern struct {
 
 /// What kind of structure a structure is.
 pub const StructureKind = enum(u32) {
-    /// another kind
     other,
-    /// a For Loop
     @"for",
-    /// a While Loop
     @"while",
-    /// a case structure
     case,
-    /// a stacked sequence
     stacked_sequence,
-    /// a flat sequence
     flat_sequence,
-    /// a diagram disable structure
     disable,
-    /// an event structure
     event,
-    /// a timed loop
     timed_loop,
-    /// an in-place element structure
     in_place,
-    /// a MathScript node
     math_script,
 
-    /// The values that no examined file holds.
     pub const not_observed = [_]StructureKind{.other};
 };
 
 /// One structure of a diagram: a loop, a case structure, a sequence and the like.
 pub const Structure = extern struct {
-    /// its object
     object: Ref(.object),
-    /// what kind of structure it is
     kind: StructureKind,
     /// its frames, in order
     frames: Run(.frame),
@@ -1930,7 +1825,6 @@ pub const FrameFlags = packed struct(u32) {
 /// One frame of a structure. A frame's object has no bounds. A frame of a flat sequence lies at the
 /// bounds of its object's parent, the sequence frame that holds it.
 pub const Frame = extern struct {
-    /// its object
     object: Ref(.object),
     /// the structure it is a frame of; LW_NONE for the top frame of a diagram, which every diagram
     /// has
@@ -1939,7 +1833,6 @@ pub const Frame = extern struct {
     index: u32,
     /// the selector values that choose it
     ranges: Run(.case_range),
-    /// what holds of the frame
     flags: FrameFlags,
 
     pub const meta: Meta(Frame) = .{
@@ -1972,15 +1865,10 @@ pub const Bound = enum(u8) {
 
 /// One selector value, or range of values, that chooses a frame.
 pub const CaseRange = extern struct {
-    /// the low end
     low: i32,
-    /// the high end
     high: i32,
-    /// how the low end is bounded
     low_bound: Bound,
-    /// how the high end is bounded
     high_bound: Bound,
-    /// how the value is written
     text_form: CaseTextForm,
     /// the string, or the low end of a range of strings
     text: TextSpan,
@@ -2001,7 +1889,6 @@ pub const Reference = extern struct {
     owner: Ref(.object),
     /// the record that refers
     record: Ref(.record),
-    /// the oid it names
     target_oid: u32,
     /// the object with that oid, or LW_NONE when no object has it
     target: Optional(Ref(.object)),
@@ -2034,7 +1921,6 @@ pub const Utf8Text = extern struct {
 
 /// How much of one section the reader decodes. One row per section, in section order.
 pub const Coverage = extern struct {
-    /// the section
     section: Ref(.section),
     /// the length of its body, inflated; for a section that holds a file, the length of that file's
     /// LW_EMIT_FORM_INFLATED emission
@@ -2124,11 +2010,9 @@ pub const FaultReason = enum(u32) {
 /// and a BDHP or FPHP heap is opaque, but no object, node, wire or control is derived from either: each
 /// such section has a fault of reason LW_FAULT_REASON_OLDER_FORM_NOT_DERIVED.
 pub const Fault = extern struct {
-    /// the section
     section: Ref(.section),
     /// an offset in the section's inflated body, as lw_fault_reason says; otherwise 0
     at: u32,
-    /// why
     reason: FaultReason,
 
     pub const meta: Meta(Fault) = .{
@@ -2172,7 +2056,6 @@ pub const Extent = extern struct {
     /// the field's index among the fields of the row, as the description numbers them, or LW_NO_FIELD
     /// for the row as a whole
     field_index: Optional(u16),
-    /// the stored row
     row: AnyRow,
     /// where it starts in the LW_EMIT_FORM_INFLATED emission
     at: u32,
@@ -2286,11 +2169,9 @@ pub const Opaque = extern struct {
 /// A place where the file does not hold what a rule of the format implies. lw_emit applies every rule
 /// except where a row here says otherwise, so a file that follows the rules has no rows.
 pub const Deviation = extern struct {
-    /// the rule the file breaks
     rule: Rule,
     /// the table of the row the rule applies to
     table: Table,
-    /// that row
     row: AnyRow,
     /// what the file holds in place of what the rule implies
     bytes: BytesSpan,
@@ -2345,7 +2226,6 @@ pub const stored_the_heaps: Heading = .{};
 
 /// One heap: the records of a block diagram or a front panel.
 pub const Heap = extern struct {
-    /// the section
     section: Ref(.section),
     /// its records, in file order
     records: Run(.record),
@@ -2374,7 +2254,6 @@ pub const RecordShape = enum(u8) {
     /// two bytes that open nothing. value: the first of them
     token,
 
-    /// The values that no examined file holds.
     pub const not_observed = [_]RecordShape{.token};
 };
 
@@ -2398,7 +2277,6 @@ pub const RecordFlags = packed struct(u8) {
     /// value: 0
     void_oid: bool = false,
 
-    /// The bits that no examined file sets.
     pub const not_observed = [_]std.meta.FieldEnum(RecordFlags){ .long_length, .unclosed };
 };
 
@@ -2431,9 +2309,7 @@ pub const Record = extern struct {
     /// the key (space << 16) | id, where space is the lw_id_space of the record's shape and flags;
     /// an LW_RECORD_SHAPE_OBJECT record's id is documented in none
     id: u16,
-    /// what the record is
     shape: RecordShape,
-    /// how it departs from the usual encoding
     flags: RecordFlags,
     /// by shape. Which bytes of LW_RECORD_SHAPE_BYTES records are undecoded, lw_coverage.undecoded
     /// says
@@ -2453,7 +2329,6 @@ pub const Record = extern struct {
 
 /// How an item of a list is written.
 pub const ItemKind = enum(u32) {
-    /// a number
     number,
     /// an oid written in two bytes
     oid,
@@ -2462,7 +2337,6 @@ pub const ItemKind = enum(u32) {
     /// a number under the item tag 0xfa; how it differs from LW_ITEM_KIND_NUMBER is not established
     number_fa,
 
-    /// The values that no examined file holds.
     pub const not_observed = [_]ItemKind{ .oid, .wide_oid };
 };
 
@@ -2470,7 +2344,6 @@ pub const ItemKind = enum(u32) {
 pub const Item = extern struct {
     /// a number or an oid
     value: u32,
-    /// how it is written
     kind: ItemKind,
 
     pub const meta: Meta(Item) = .{
@@ -2495,7 +2368,6 @@ pub const TypeGrammar = enum(u32) {
 
 /// One pool of type descriptors. Type index i of the pool is row types_first + i of LW_T_TYPE.
 pub const TypePool = extern struct {
-    /// the section
     section: Ref(.section),
     /// its types, in pool order
     types: Run(.type),
@@ -2503,7 +2375,6 @@ pub const TypePool = extern struct {
     nested_count: u32,
     /// the top-level list, each entry a type index of this pool
     top_types: Run(.word),
-    /// how the pool is written
     grammar: TypeGrammar,
 
     pub const meta: Meta(TypePool) = .{
@@ -2597,7 +2468,6 @@ pub const TypeShape = enum(u8) {
 
 /// One type descriptor.
 pub const Type = extern struct {
-    /// the type code
     code: TypeCodeKey,
     /// the flag byte, without the has-label bit, which has_label holds
     flags: u8,
@@ -2650,16 +2520,13 @@ pub const TypeMapForm = enum(u32) {
 /// many type descriptors in the inline grammar, then packed words: the entry count and each entry's type
 /// index and flags.
 pub const TypeMap = extern struct {
-    /// the section
     section: Ref(.section),
-    /// how its entries name their types
     form: TypeMapForm,
     /// the pool its entries index: the file's pool, or in the inline form the section's own;
     /// LW_NONE in the indexed form when the document holds no VCTP pool
     pool: Optional(Ref(.type_pool)),
     /// indexed form: the top-level position its first entry describes, counted from 1
     first_position: u32,
-    /// its entries
     entries: Run(.type_map_entry),
 
     pub const meta: Meta(TypeMap) = .{
@@ -2698,7 +2565,6 @@ pub const TypeMapFlags = packed struct(u32) {
     has_save_data: bool = false,
     _14: u18 = 0,
 
-    /// The bits that no examined file sets.
     pub const not_observed = [_]std.meta.FieldEnum(TypeMapFlags){ .member3_stored, .member2_stored, .first_member_skipped, .bit10 };
 };
 
@@ -2708,7 +2574,6 @@ pub const TypeMapEntry = extern struct {
     /// first_position plus the entry's place in the map. LW_TYPE_MAP_FORM_INLINE: a type index,
     /// counted from 0
     type_index: u32,
-    /// how its value is stored
     flags: TypeMapFlags,
 
     pub const meta: Meta(TypeMapEntry) = .{
@@ -2733,9 +2598,7 @@ pub const HeapTypeListForm = enum(u32) {
 
 /// Where the types that heap objects name begin.
 pub const HeapTypeList = extern struct {
-    /// the section
     section: Ref(.section),
-    /// how it is written
     form: HeapTypeListForm,
     /// by form
     a: u32,
@@ -2757,9 +2620,7 @@ pub const HeapTypeList = extern struct {
 
 /// The default values of a data space.
 pub const DataSpace = extern struct {
-    /// the section
     section: Ref(.section),
-    /// its default values
     slots: Run(.data_slot),
     /// what follows the last value the reader could measure
     rest: Undecoded,
@@ -2804,9 +2665,7 @@ pub const stored_links: Heading = .{};
 /// One list of the file's links. The links of a list are consecutive rows, and the lists cover LW_T_LINK
 /// in order.
 pub const LinkList = extern struct {
-    /// the section
     section: Ref(.section),
-    /// the list's version word
     version: u16,
     /// 1 when qualified_name and the words below are present in the file, between the root and the
     /// links; observed exactly in the files saved before LabVIEW 14
@@ -2819,7 +2678,6 @@ pub const LinkList = extern struct {
     qualified_name: TextSpan,
     /// numbers; role not known
     words: Run(.word),
-    /// its links
     links: Run(.link),
     /// what follows the last link the reader could read. Links carry no length of their own, so a
     /// link whose kind the grammar does not know ends the walk
@@ -2938,15 +2796,12 @@ pub const LinkSlot = enum(u16) {
     /// the counted bytes of an API cache, held as LW_LINK_PART_KIND_SKIP; role not known
     api_cache_data,
 
-    /// The values that no examined file holds.
     pub const not_observed = [_]LinkSlot{.assembly_name};
 };
 
 /// One piece of a link's body. The pieces of a link are in file order.
 pub const LinkPart = extern struct {
-    /// how it is written
     kind: LinkPartKind,
-    /// which piece of the kind's grammar it is
     slot: LinkSlot,
     /// by kind
     value: u32,
@@ -3007,9 +2862,7 @@ pub const TextForm = enum(u32) {
 
 /// A section made of texts.
 pub const TextBlock = extern struct {
-    /// the section
     section: Ref(.section),
-    /// how it is written
     form: TextForm,
     /// by form
     value: u32,
@@ -3060,13 +2913,10 @@ pub const NumberForm = enum(u32) {
 
 /// A section made of numbers: tables of object ids, small fixed records, counted lists.
 pub const NumberBlock = extern struct {
-    /// the section
     section: Ref(.section),
-    /// how it is written
     form: NumberForm,
     /// by form
     value: u32,
-    /// the numbers
     words: Run(.word),
     /// by form
     records: Run(.number_record),
@@ -3107,7 +2957,6 @@ pub const NumberRecord = extern struct {
     unknown_8: u8,
     /// LW_NUMBER_FORM_SCOPES: the lead. LW_NUMBER_FORM_RECORDS: LW_NUMBER_SCOPE_NONE
     scope: NumberScope,
-    /// zero
     reserved: Reserved(u16),
 
     pub const meta: Meta(NumberRecord) = .{
@@ -3129,9 +2978,7 @@ pub const DigestForm = enum(u32) {
 /// A section of 16-byte digests. What a digest is computed from is not established. The first digest of
 /// a BDPW section is observed to be the MD5 digest of no bytes in most files.
 pub const Digest = extern struct {
-    /// the section
     section: Ref(.section),
-    /// how it is written
     form: DigestForm,
     /// LW_DIGEST_FORM_VERSIONED: the version word
     version: u32,
@@ -3153,14 +3000,11 @@ pub const Digest = extern struct {
 
 /// A version record: the version of LabVIEW that saved the file, or of a part of it.
 pub const Version = extern struct {
-    /// the section
     section: Ref(.section),
     /// the version word: the major version as a BCD byte in bits 24 to 31, the minor in bits 20 to
     /// 23, the patch in bits 16 to 19, a stage byte in bits 8 to 15 and a build byte in bits 0 to 7
     version: u32,
-    /// the region code
     region: u16,
-    /// zero
     reserved: Reserved(u16),
     /// the version as text
     version_text: TextSpan,
@@ -3180,29 +3024,19 @@ pub const Version = extern struct {
 /// and the edition that saved it. A bit without a comment is named, and its meaning is not established
 /// beyond the name.
 pub const ViStatusFlags = packed struct(u32) {
-    /// a bad signal
     bad_signal: bool = false,
-    /// a bad node
     bad_node: bool = false,
-    /// a bad link to a sub-VI
     bad_sub_vi_link: bool = false,
-    /// a bad sub-VI
     bad_sub_vi: bool = false,
-    /// not reservable
     not_reservable: bool = false,
     /// several instances of the VI may run in parallel
     reentrant: bool = false,
     /// close the front panel after the VI runs, if it was closed before the call
     close_after_call: bool = false,
-    /// reentrant instances are pooled
     pooled_reentrancy: bool = false,
-    /// load the front panel
     load_panel: bool = false,
-    /// the block diagram is not available
     no_diagram: bool = false,
-    /// show the front panel when the VI is loaded
     show_panel_on_load: bool = false,
-    /// a dynamic-dispatch VI
     dynamic_dispatch: bool = false,
     /// suspend when called
     breakpoint_set: bool = false,
@@ -3210,93 +3044,64 @@ pub const ViStatusFlags = packed struct(u32) {
     /// bytes, and in others; not every file it is set in has an owning library, and its meaning is
     /// not established
     library_protected: bool = false,
-    /// run the VI when it opens
     run_on_open: bool = false,
-    /// show the front panel when the VI is called
     show_panel_on_call: bool = false,
-    /// the compile failed
     bad_compile: bool = false,
     /// a subroutine-priority VI; priority is then LW_VI_PRIORITY_SUBROUTINE
     subroutine: bool = false,
-    /// record the data space
     record_data_space: bool = false,
-    /// a compiler bug
     compiler_bug: bool = false,
-    /// a typedef control
     typedef: bool = false,
-    /// a strict-typedef control
     strict_typedef: bool = false,
-    /// a bad data display object
     bad_data_display_object: bool = false,
-    /// the control was changed in the control editor
     control_edit_changed: bool = false,
-    /// save parallel
     save_parallel: bool = false,
     /// the owning library has a problem that stops the VI running
     library_issues_no_run: bool = false,
-    /// automatic preallocation is allowed
     allow_auto_preallocation: bool = false,
     /// saved by an evaluation copy: its pictures carry a watermark
     evaluation: bool = false,
     /// saved by a student copy: its pictures carry a watermark
     student: bool = false,
-    /// has insane items
     has_insane_items: bool = false,
-    /// has property type issues
     property_type_issues: bool = false,
-    /// a broken polymorphic VI
     broken_polymorphic_vi: bool = false,
 
-    /// The bits that no examined file sets.
     pub const not_observed = [_]std.meta.FieldEnum(ViStatusFlags){ .not_reservable, .no_diagram, .dynamic_dispatch, .breakpoint_set, .bad_compile, .compiler_bug, .control_edit_changed, .broken_polymorphic_vi };
 };
 
 /// Bits of lw_save_record.option_flags. A bit's meaning is not established beyond its name, except where
 /// its comment says more.
 pub const ViOptionFlags = packed struct(u32) {
-    /// tagged and not edited
     tagged_and_not_edited: bool = false,
-    /// hide the caption of an instance VI
     hide_instance_vi_caption: bool = false,
     /// hidden from the hierarchy window and the lists of unopened sub-VIs
     system_vi: bool = false,
-    /// a visible VI
     visible_vi: bool = false,
-    /// a debug window VI
     debug_window_vi: bool = false,
-    /// template mask
     template_mask: bool = false,
     /// transactions are disabled: the VI is a template
     suppress_transaction: bool = false,
     /// a dynamic-dispatch VI that always calls its parent
     always_calls_parent: bool = false,
-    /// an undo or redo changed no types
     undo_redo_changed_no_types: bool = false,
     /// the diagram is safe to inline
     inlinable_diagram: bool = false,
     /// the compiled code is saved in a separate file
     source_only: bool = false,
-    /// inline into static callers when the diagram allows
     inline_if_possible: bool = false,
-    /// a transaction is failing
     transaction_failing: bool = false,
-    /// SSE optimization is disabled
     sse_optimization_off: bool = false,
-    /// student only
     student_only: bool = false,
-    /// evaluation only
     evaluation_only: bool = false,
     /// a polymorphic VI that adapts to the wired type
     allow_polymorphic_type_adapt: bool = false,
     /// inlined into static callers
     should_inline: bool = false,
-    /// recalculate the front panel's data space
     recalculate_panel_data_space: bool = false,
     /// a polymorphic VI, while polymorphic VIs are observed of kind LW_VI_KIND_POLYMORPHIC
     polymorphic_vi: bool = false,
-    /// a LabVIEW class may be passed to a shared library
     can_pass_class_to_dll: bool = false,
-    /// an undo or redo is in progress
     undo_redo_in_progress: bool = false,
     /// draw the instance icon rather than the polymorphic VI's
     draw_instance_icon: bool = false,
@@ -3304,22 +3109,15 @@ pub const ViOptionFlags = packed struct(u32) {
     show_polymorphic_selector: bool = false,
     /// clear charts and other indicators when called
     clear_indicators_on_call: bool = false,
-    /// show a grown view by default
     default_grown_view: bool = false,
-    /// do not clone
     do_not_clone: bool = false,
-    /// the private data of a LabVIEW class
     private_data_for_class: bool = false,
     /// an instance VI of an Express VI
     instance_vi: bool = false,
-    /// automatic error handling
     default_error_handling: bool = false,
-    /// a remote front panel
     remote_panel: bool = false,
-    /// do not draw the halo of an instance
     suppress_instance_halo: bool = false,
 
-    /// The bits that no examined file sets.
     pub const not_observed = [_]std.meta.FieldEnum(ViOptionFlags){ .tagged_and_not_edited, .debug_window_vi, .undo_redo_changed_no_types, .inline_if_possible, .transaction_failing, .sse_optimization_off, .student_only, .evaluation_only, .recalculate_panel_data_space, .polymorphic_vi, .can_pass_class_to_dll, .undo_redo_in_progress, .do_not_clone, .private_data_for_class };
 };
 
@@ -3330,13 +3128,9 @@ pub const ViWindowFlags = packed struct(u16) {
     /// LW_VI_WINDOW_FLAG_BIT9 repeats it
     floating: bool = false,
     _2: u1 = 0,
-    /// the user may close the window
     can_close: bool = false,
-    /// the user may resize the window
     can_resize: bool = false,
-    /// the user may minimize the window
     can_minimize: bool = false,
-    /// the window runs transparently
     transparent: bool = false,
     _7: u2 = 0,
     /// observed set exactly when LW_VI_WINDOW_FLAG_FLOATING is
@@ -3347,24 +3141,18 @@ pub const ViWindowFlags = packed struct(u16) {
 /// Bits of lw_save_record.hidden_button_flags, the toolbar buttons hidden while the VI runs, whose name is
 /// known.
 pub const ViHiddenButtonFlags = packed struct(u16) {
-    /// the Run button
     run: bool = false,
     _1: u4 = 0,
-    /// the Run Continuously button
     run_continuously: bool = false,
     _6: u1 = 0,
-    /// the Abort button
     abort: bool = false,
     _8: u8 = 0,
 };
 
 /// Bits of lw_save_record.panel_flags whose name is known.
 pub const ViPanelFlags = packed struct(u16) {
-    /// show the vertical scroll bar
     vertical_scroll_bar: bool = false,
-    /// show the horizontal scroll bar
     horizontal_scroll_bar: bool = false,
-    /// show the title bar
     title_bar: bool = false,
     /// show the toolbar while the VI runs
     toolbar: bool = false,
@@ -3394,51 +3182,37 @@ pub const ViStateFlags = packed struct(u32) {
     print_after_execution: bool = false,
     _16: u16 = 0,
 
-    /// The bits that no examined file sets.
     pub const not_observed = [_]std.meta.FieldEnum(ViStateFlags){.print_after_execution};
 };
 
 /// The values of lw_save_record.priority that have a name; the file may hold others.
 pub const ViPriority = enum(u16) {
-    /// background priority
     background = 0,
-    /// normal priority
     normal = 1,
-    /// above normal priority
     above_normal = 2,
-    /// high priority
     high = 3,
-    /// time-critical priority
     time_critical = 4,
     /// subroutine priority, set together with LW_VI_STATUS_FLAG_SUBROUTINE
     subroutine = 5,
     _,
 
-    /// The values that no examined file holds.
     pub const not_observed = [_]ViPriority{ .background, .high };
 };
 
 /// The values of lw_save_record.kind that have a name; the file may hold others.
 pub const ViKind = enum(u16) {
-    /// a dialog-box VI
     dialog = 0,
-    /// a custom-probe VI
     probe = 1,
     /// a VI with a front panel and a block diagram
     standard = 2,
-    /// a clipboard VI
     clipboard = 3,
     /// the VI behind a global variable
     global = 4,
-    /// a hierarchy VI
     hierarchy = 5,
     /// a custom control or indicator
     control = 6,
-    /// a configuration VI
     config = 7,
-    /// a proxy-caller VI
     proxy_caller = 8,
-    /// a proxy-callee VI
     proxy_callee = 9,
     /// a simulation subsystem
     subsystem = 10,
@@ -3453,43 +3227,29 @@ pub const ViKind = enum(u16) {
     method = 13,
     _,
 
-    /// The values that no examined file holds.
     pub const not_observed = [_]ViKind{ .dialog, .probe, .clipboard, .hierarchy, .config, .proxy_caller, .proxy_callee, .subsystem };
 };
 
 /// The values of lw_save_record.execution_system that have a name; the file may hold others.
 pub const ViExecutionSystem = enum(i32) {
-    /// the caller's execution system
     same_as_caller = -1,
-    /// the user interface
     user_interface = 0,
-    /// standard
     standard = 1,
-    /// instrument I/O
     instrument_io = 2,
-    /// data acquisition
     data_acquisition = 3,
-    /// other 1
     other1 = 4,
-    /// other 2
     other2 = 5,
     _,
 
-    /// The values that no examined file holds.
     pub const not_observed = [_]ViExecutionSystem{ .data_acquisition, .other1 };
 };
 
 /// The values of lw_save_record.control_style that have a name; the file may hold others.
 pub const ViControlStyle = enum(u16) {
-    /// modern
     modern = 0,
-    /// classic
     classic = 1,
-    /// system
     system = 2,
-    /// silver
     silver = 3,
-    /// NXG
     nxg = 4,
     _,
 };
@@ -3511,34 +3271,27 @@ pub const SaveTailForm = enum(u32) {
     /// rest: what follows digest_96 takes none of these forms
     other,
 
-    /// The values that no examined file holds.
     pub const not_observed = [_]SaveTailForm{.other};
 };
 
 /// The save record: a version word, the VI's kind, its settings and its status bits.
 pub const SaveRecord = extern struct {
-    /// the section
     section: Ref(.section),
     /// a version word, laid out as lw_version.version, whose patch digit is 0. It is not the full
     /// version that saved the file, which the row lw_summary.version_row names holds
     version: u32,
-    /// settings and status bits
     status_flags: ViStatusFlags,
-    /// option bits
     option_flags: ViOptionFlags,
     /// further option bits
     flags_12: u32,
     /// state bits, some with a role not known
     state_flags: ViStateFlags,
-    /// a word
     unknown_28: u32,
-    /// the execution system
     execution_system: ViExecutionSystem,
     /// the front panel's grid size in pixels
     panel_grid: u32,
     /// the block diagram's grid size in pixels
     diagram_grid: u32,
-    /// a half-word
     unknown_16: u16,
     /// window bits, some with a role not known
     window_flags: ViWindowFlags,
@@ -3546,9 +3299,7 @@ pub const SaveRecord = extern struct {
     hidden_button_flags: ViHiddenButtonFlags,
     /// front-panel bits, some with a role not known
     panel_flags: ViPanelFlags,
-    /// the execution priority
     priority: ViPriority,
-    /// the kind of VI
     kind: ViKind,
     /// the region code of the LabVIEW version that saved the file, as the version section of id 4
     /// gives it
@@ -3559,7 +3310,6 @@ pub const SaveRecord = extern struct {
     unknown_40: u32,
     /// the same word again
     unknown_44: u32,
-    /// a word
     unknown_48: u32,
     /// 16 bytes: a version-4 GUID, in Microsoft's byte order or in big-endian order, or 16 zero
     /// bytes, in every file but a few
@@ -3572,14 +3322,11 @@ pub const SaveRecord = extern struct {
     digest_96: Classed,
     /// which of the fields below follow digest_96
     tail_form: SaveTailForm,
-    /// the word at offset 112
     unknown_112: u32,
-    /// the word at offset 116
     unknown_116: u32,
     /// LW_SAVE_TAIL_FORM_GUID_BYTE: the byte at offset 136. LW_SAVE_TAIL_FORM_GUID_WORDS and
     /// LW_SAVE_TAIL_FORM_DIGEST: the word there
     unknown_136: u32,
-    /// the word at offset 140
     unknown_140: u32,
     /// the 16 bytes at offset 120, of the same form as unknown_52
     unknown_120: BytesSpan,
@@ -3599,31 +3346,19 @@ pub const SaveRecord = extern struct {
 
 /// The revision history record.
 pub const History = extern struct {
-    /// the section
     section: Ref(.section),
-    /// the record's format
     format_version: u32,
-    /// history bits
     flags: u32,
     /// the revision number the History window shows
     revision: u32,
-    /// a word
     zero_12: u32,
-    /// a word
     zero_28: u32,
-    /// a word
     zero_32: u32,
-    /// the top of a rectangle
     unknown_rect_top: i16,
-    /// the left of that rectangle
     unknown_rect_left: i16,
-    /// the bottom of that rectangle
     unknown_rect_bottom: i16,
-    /// the right of that rectangle
     unknown_rect_right: i16,
-    /// a word
     unknown_16: u32,
-    /// a word
     unknown_36: u32,
 
     pub const meta: Meta(History) = .{
@@ -3636,17 +3371,13 @@ pub const History = extern struct {
 
 /// The font table that the heaps' text runs name fonts from.
 pub const FontTable = extern struct {
-    /// the section
     section: Ref(.section),
-    /// the table's format
     version: u16,
     /// the platform that saved it; LW_TEXT_ENCODING_BASIS_PLATFORM reads it
     platform: u16,
     /// how many of the leading fonts are predefined
     predefined_slots: u16,
-    /// zero
     reserved: Reserved(u16),
-    /// its fonts
     fonts: Run(.font),
     /// what follows the names
     rest: Undecoded,
@@ -3669,7 +3400,6 @@ pub const Font = extern struct {
     size: u16,
     /// bits
     unknown_6: u8,
-    /// style bits
     style: u8,
     /// the weight; 0x8000 when unset
     weight: u16,
@@ -3710,9 +3440,7 @@ pub const TypeRefForm = enum(u32) {
 /// two-member cluster, the second member being the cluster of the front panel's data items. The first
 /// member's role is not known.
 pub const TypeRef = extern struct {
-    /// the section
     section: Ref(.section),
-    /// how it names the type
     form: TypeRefForm,
     /// LW_TYPE_REF_FORM_INDEX: the top-level position, counted from 1, in the document's one VCTP
     /// pool
@@ -3731,7 +3459,6 @@ pub const TypeRef = extern struct {
 
 /// A 32 by 32 icon of palette indices, rows top to bottom.
 pub const Icon = extern struct {
-    /// the section
     section: Ref(.section),
     /// bits per pixel: 8, 4 or 1
     depth: u32,
@@ -3759,15 +3486,12 @@ pub const ImageForm = enum(u32) {
     /// the head and six more bytes, then pixels
     raster,
 
-    /// The values that no examined file holds.
     pub const not_observed = [_]ImageForm{.header};
 };
 
 /// A data-space image. The head repeats the geometry and holds zero words; lw_emit writes those.
 pub const Image = extern struct {
-    /// the section
     section: Ref(.section),
-    /// how it is written
     form: ImageForm,
     /// the width the head records
     width: u16,
@@ -3809,17 +3533,13 @@ pub const Image = extern struct {
 
 /// Which picture format a picture is.
 pub const PictureForm = enum(u32) {
-    /// a PNG image
     png,
-    /// an MNG animation
     mng,
 };
 
 /// A PNG or MNG stream. Its signature, chunk lengths and checksums are not stored.
 pub const Picture = extern struct {
-    /// the section
     section: Ref(.section),
-    /// which format it is
     form: PictureForm,
     /// the width of the image, or of an MNG frame
     width: u32,
@@ -3845,7 +3565,6 @@ pub const Picture = extern struct {
     filter: u16,
     /// PNG: the interlace method
     interlace: u16,
-    /// zero
     reserved: Reserved(u16),
     /// its chunks, the end chunk last
     chunks: Run(.picture_chunk),
@@ -3861,7 +3580,6 @@ pub const Picture = extern struct {
 
 /// One chunk of a picture after its header.
 pub const PictureChunk = extern struct {
-    /// the chunk type
     type: Fourcc,
     /// the chunk's data; the file holds its checksum
     data: BytesSpan,
@@ -3911,20 +3629,15 @@ pub const CodeForm = enum(u32) {
 ///      again as an address word, and, when `counted` is 1, a count of texts and the texts as in
 ///      LW_CODE_FORM_REGIONS.
 pub const Code = extern struct {
-    /// the section
     section: Ref(.section),
-    /// how it is written
     form: CodeForm,
-    /// the target architecture
     architecture: Fourcc,
     /// the word at offset 0; in LW_CODE_FORM_REGIONS, an offset that lies in a region
     unknown_0: u32,
     /// the word at offset 8: where the regions end, and where the fixup table begins in
     /// LW_CODE_FORM_REGIONS and the entries in LW_CODE_FORM_LISTS
     table_at: u32,
-    /// the word at offset 12
     unknown_12: u32,
-    /// the word at offset 16
     unknown_16: u32,
     /// LW_CODE_FORM_REGIONS, and LW_CODE_FORM_LISTS when unknown_12 has bit 0x100: the word at
     /// offset 24
@@ -3989,11 +3702,8 @@ pub const CodeRegion = extern struct {
 /// One import of a code section's fixup table: two framed half-words and the fixups listed after
 /// them.
 pub const CodeImport = extern struct {
-    /// the first half-word
     unknown_0: u16,
-    /// the second half-word
     unknown_2: u16,
-    /// its fixups
     fixups: Run(.code_fixup),
 
     pub const meta: Meta(CodeImport) = .{
@@ -4051,15 +3761,11 @@ pub const TagValueFraming = enum(u32) {
 /// diagram or the front panel. Names are free strings chosen by whoever sets them, so no closed set
 /// exists.
 pub const TagStore = extern struct {
-    /// the section
     section: Ref(.section),
-    /// which kind of store it is
     form: TagStoreForm,
-    /// how its values are framed
     value_framing: TagValueFraming,
     /// LW_TAG_STORE_FORM_DIAGRAM: an oid and a tag count per object, two words each
     objects: Run(.word),
-    /// its tags
     entries: Run(.tag_entry),
     /// what follows the last entry
     rest: Undecoded,
@@ -4073,7 +3779,6 @@ pub const TagStore = extern struct {
 
 /// One name and value tag: a name and a flattened variant.
 pub const TagEntry = extern struct {
-    /// the tag's name
     name: TextSpan,
     /// the value, when the reader frames it; otherwise LW_NONE
     variant: Optional(Ref(.variant)),
@@ -4091,7 +3796,6 @@ pub const TagEntry = extern struct {
 /// value of its top-level type flattened by that type, and its attributes, each a u32-counted name and a
 /// variant.
 pub const Variant = extern struct {
-    /// the section
     section: Ref(.section),
     /// the version word, laid out as lw_version.version
     version: u32,
@@ -4139,21 +3843,13 @@ pub const IconEdit = extern struct {
     version: TextSpan,
     /// the parts of the qualified name of its class
     class_name_parts: Run(.text),
-    /// the major part of the class version
     class_major: u16,
-    /// the minor part of the class version
     class_minor: u16,
-    /// the fix part of the class version
     class_fix: u16,
-    /// the build part of the class version
     class_build: u16,
-    /// the first half-word of the object's data
     data_unknown_0: u16,
-    /// the second half-word of the object's data
     data_unknown_2: u16,
-    /// the path's type half-word
     path_type: u32,
-    /// the path's components
     path_components: Run(.text),
     /// the picture after the path, as picture drawing instructions
     composite: Classed,
@@ -4163,7 +3859,6 @@ pub const IconEdit = extern struct {
     texts: Run(.text),
     /// the four words after the texts; role not known
     words: Run(.word),
-    /// the font name
     font: TextSpan,
     /// the five bytes after the font name, one per row; role not known
     end_bytes: Run(.word),
@@ -4196,27 +3891,16 @@ pub const IconPictureForm = enum(u32) {
 pub const IconLayer = extern struct {
     /// the parts of the qualified name of its class
     class_name_parts: Run(.text),
-    /// the major part of the class version
     class_major: u16,
-    /// the minor part of the class version
     class_minor: u16,
-    /// the fix part of the class version
     class_fix: u16,
-    /// the build part of the class version
     class_build: u16,
-    /// the first signed word of its data
     unknown_0: i32,
-    /// the second signed word of its data
     unknown_4: i32,
-    /// the layer's name
     name: TextSpan,
-    /// the first byte after the name
     end_unknown_0: u8,
-    /// the second byte after the name
     end_unknown_1: u8,
-    /// the half-word after those two bytes
     end_unknown_2: u16,
-    /// how its picture is read
     picture_form: IconPictureForm,
     /// the top of the rectangle the pixels fill
     rect_top: i16,
@@ -4228,11 +3912,8 @@ pub const IconLayer = extern struct {
     rect_right: i16,
     /// bits per pixel
     depth: u16,
-    /// the half-word at offset 28 of the instruction
     picture_unknown_28: u16,
-    /// the word at offset 20 of the instruction
     picture_unknown_20: u32,
-    /// the word at offset 24 of the instruction
     picture_unknown_24: u32,
     /// the pixels, whose row layout is not established
     pixels: Classed,
@@ -4254,15 +3935,11 @@ pub const IconLayer = extern struct {
 ///
 /// File layout: 28 zero bytes follow unknown_44, and 8 follow unknown_116.
 pub const Print = extern struct {
-    /// the section
     section: Ref(.section),
-    /// a word
     zero_0: u32,
     /// a word: 1 or 0x01000000
     unknown_4: u32,
-    /// a word
     zero_16: u32,
-    /// a word
     zero_24: u32,
     /// how many pixels make a point
     pixels_per_point: FloatBits,
@@ -4276,37 +3953,21 @@ pub const Print = extern struct {
     margin_right: FloatBits,
     /// a float: one half
     unknown_116: FloatBits,
-    /// the printable area's height in pixels
     printable_height_pixels: u16,
-    /// the printable area's width in pixels
     printable_width_pixels: u16,
-    /// the printable area's height in points
     printable_height_points: u16,
-    /// the printable area's width in points
     printable_width_points: u16,
-    /// the printable area's height in points, a second time
     printable_height_points_again: u16,
-    /// the printable area's width in points, a second time
     printable_width_points_again: u16,
-    /// a word
     unknown_8: u32,
-    /// a word
     unknown_12: u32,
-    /// a word
     unknown_36: u32,
-    /// a big-endian word
     unknown_40: u32,
-    /// a big-endian word
     unknown_44: u32,
-    /// a word
     unknown_76: u32,
-    /// a word
     unknown_80: u32,
-    /// a word
     unknown_84: u32,
-    /// a word
     unknown_88: u32,
-    /// a word
     unknown_108: u32,
     /// the big-endian u32 words after the record
     extra_words: Run(.word),
@@ -4321,7 +3982,6 @@ pub const Print = extern struct {
 
 /// A Windows enhanced metafile. Integers in the file are little-endian.
 pub const Metafile = extern struct {
-    /// the section
     section: Ref(.section),
     /// the left of the bounds, in device units
     bounds_left: i32,
@@ -4339,31 +3999,19 @@ pub const Metafile = extern struct {
     frame_right: i32,
     /// the bottom of the frame, in hundredths of a millimeter
     frame_bottom: i32,
-    /// the version the header states
     version: u32,
     /// the size the header states
     file_bytes: u32,
-    /// the record count the header states
     header_record_count: u32,
-    /// the number of handles the header states
     handle_count: u16,
-    /// zero
     reserved: Reserved(u16),
-    /// the length of the description
     description_length: u32,
-    /// the offset of the description
     description_offset: u32,
-    /// the number of palette entries
     palette_entries: u32,
-    /// the reference device's width
     device_width: u32,
-    /// the reference device's height
     device_height: u32,
-    /// the reference device's width in millimeters
     device_width_mm: u32,
-    /// the reference device's height in millimeters
     device_height_mm: u32,
-    /// the rest of the header record
     header_rest: Undecoded,
     /// its records, the end record last
     records: Run(.metafile_record),
@@ -4398,7 +4046,6 @@ pub const Metafile = extern struct {
 ///   - 75 (EMR_EXTSELECTCLIPRGN): the region's size, the mode and the region, a 32-byte header and its
 ///     rectangles.
 pub const MetafileRecord = extern struct {
-    /// the record type
     type: u32,
     /// the part of the record's parameters that is not read
     rest: Undecoded,
@@ -4423,47 +4070,27 @@ pub const MetafileRecord = extern struct {
 /// LabVIEW 8.6, which a label names by the section's id (attribute 0x12d): the text's bounds, a
 /// background color and the text itself.
 pub const TextRecord = extern struct {
-    /// the section
     section: Ref(.section),
-    /// a word
     unknown_8: u32,
     /// the background color as 0x00RRGGBB, 0x01000000 meaning transparent
     background: u32,
-    /// a word
     zero_36: u32,
-    /// the top of a rectangle
     rect_top: i16,
-    /// the left of that rectangle
     rect_left: i16,
-    /// the bottom of that rectangle
     rect_bottom: i16,
-    /// the right of that rectangle
     rect_right: i16,
-    /// the word at offset 0
     unknown_0: u32,
-    /// the word at offset 4
     unknown_4: u32,
-    /// the word at offset 20
     unknown_20: u32,
-    /// the word at offset 24
     unknown_24: u32,
-    /// the word at offset 28
     unknown_28: u32,
-    /// the word at offset 32
     unknown_32: u32,
-    /// the word at offset 44
     unknown_44: u32,
-    /// the word at offset 48
     unknown_48: u32,
-    /// the word at offset 52
     unknown_52: u32,
-    /// the word at offset 56
     unknown_56: u32,
-    /// the word at offset 60
     unknown_60: u32,
-    /// the word at offset 64
     unknown_64: u32,
-    /// the word at offset 68
     unknown_68: u32,
     /// its runs, each a u32 length and the text
     runs: Run(.text),
@@ -4482,7 +4109,6 @@ pub const TextRecord = extern struct {
 /// File layout: a big-endian u32 that counts the bytes after it, the stream of records, a table of
 /// big-endian u16 values, and a big-endian u32 that gives the table's length in bytes.
 pub const CHeap = extern struct {
-    /// the section
     section: Ref(.section),
     /// the records of the stream
     records: Run(.record),
@@ -4503,17 +4129,12 @@ pub const CHeap = extern struct {
 /// File layout: big-endian u32 words, the second the characters adir, then a big-endian u32 count and
 /// that many entries.
 pub const Directory = extern struct {
-    /// the section
     section: Ref(.section),
-    /// the word at offset 0
     unknown_0: u32,
     /// the word after adir: the directory's format
     version: u32,
-    /// the word at offset 12
     unknown_12: u32,
-    /// the word at offset 16
     unknown_16: u32,
-    /// its entries
     entries: Run(.directory_entry),
 
     pub const meta: Meta(Directory) = .{
@@ -4536,15 +4157,10 @@ pub const DirectoryEntry = extern struct {
     kind: Fourcc,
     /// the member's lw_save_record.version, where the member has one
     version: u32,
-    /// the word at offset 12
     unknown_12: u32,
-    /// the word at offset 16
     unknown_16: u32,
-    /// the word at offset 20
     unknown_20: u32,
-    /// the word at offset 24
     unknown_24: u32,
-    /// the word at offset 28
     unknown_28: u32,
     /// the member's name, as its UCRF section is named
     name: TextSpan,
@@ -4581,9 +4197,7 @@ pub const Tag = extern struct {
     /// the table that usually holds the head row of a section with this tag; lw_section.body_table
     /// says which table does
     body_table: Table,
-    /// zero
     reserved: Reserved(u16),
-    /// its name
     name: CatalogText,
     /// what its sections hold
     doc: CatalogText,
@@ -4599,13 +4213,10 @@ pub const Tag = extern struct {
 pub const Class = extern struct {
     /// the class code; with `heap` above it, (heap << 16) | code is the key
     code: ClassCodeKey,
-    /// the heap the code belongs to
     heap: HeapKind,
     /// the part its objects play in the tree
     role: ClassRole,
-    /// how sure the reader is of the name
     standing: Standing,
-    /// zero
     reserved: Reserved(u16),
     /// the name as a person reads it: "case structure"
     name: CatalogText,
@@ -4637,39 +4248,23 @@ pub const IdSpace = enum(u16) {
 /// How a record's value is read. The reader reads nothing of the bytes of an LW_RECORD_SHAPE_BYTES record
 /// whose attribute is of kind LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER.
 pub const ValueKind = enum(u16) {
-    /// not known
     unknown,
-    /// a number
     number,
-    /// a set of flags
     flag,
-    /// a color
     color,
-    /// one of a set of named values
     @"enum",
-    /// an index or count
     ordinal,
-    /// a coordinate
     coordinate,
-    /// a size
     size,
-    /// a point
     point,
     /// up to four characters packed in a number, the first in the highest byte
     packed_text,
-    /// a rectangle
     rect,
-    /// a double
     f64,
-    /// an oid
     oid,
-    /// a text
     text,
-    /// a table of texts
     string_table,
-    /// a path
     path,
-    /// a flattened value
     flattened,
     /// a number, or bytes: the compressed table of a wire's segments, which the wire derivation
     /// reads
@@ -4680,13 +4275,9 @@ pub const ValueKind = enum(u16) {
 pub const Attribute = extern struct {
     /// the record id; with `id_space` above it, (space << 16) | id is the key
     id: u16,
-    /// the id space
     id_space: IdSpace,
-    /// how to read the record's value
     value_kind: ValueKind,
-    /// how sure the reader is of the name
     standing: Standing,
-    /// its name
     name: CatalogText,
 
     pub const meta: Meta(Attribute) = .{
@@ -4698,7 +4289,6 @@ pub const Attribute = extern struct {
 
 /// What kind of data a type code stands for, as a viewer or a code generator sorts types.
 pub const TypeFamily = enum(u8) {
-    /// another kind
     other,
     /// no data
     void,
@@ -4706,37 +4296,25 @@ pub const TypeFamily = enum(u8) {
     integer,
     /// real floating-point numbers of every width
     float,
-    /// complex numbers
     complex,
-    /// fixed-point numbers
     fixed_point,
     /// an integer with named values
     @"enum",
-    /// booleans
     boolean,
-    /// strings
     string,
-    /// paths
     path,
-    /// pictures
     picture,
-    /// timestamps
     timestamp,
-    /// arrays
     array,
-    /// clusters
     cluster,
-    /// variants
     variant,
     /// waveforms and digital data
     waveform,
-    /// refnums
     refnum,
     /// an object of a LabVIEW class
     class,
     /// a connector pane
     function,
-    /// a typedef
     typedef,
     /// names of channels, tasks, resources and the like
     tag,
@@ -4762,11 +4340,8 @@ pub const TypeCode = extern struct {
     code: TypeCodeKey,
     /// the bytes of one flattened value of the code, big-endian; 0 where the code fixes none
     width: u8,
-    /// what kind of number its values are
     numeric_kind: NumericKind,
-    /// what kind of data it stands for
     family: TypeFamily,
-    /// its name
     name: CatalogText,
 
     pub const meta: Meta(TypeCode) = .{
@@ -4781,7 +4356,6 @@ pub const TypeCode = extern struct {
 pub const NamedCode = extern struct {
     /// the code; the key
     code: u32,
-    /// its name
     name: CatalogText,
 };
 
@@ -4818,9 +4392,7 @@ pub const NameBasis = enum(u32) {
 pub const Primitive = extern struct {
     /// the primResID attribute; the key
     id: u32,
-    /// its name
     name: CatalogText,
-    /// how the name is known
     name_basis: NameBasis,
 
     pub const meta: Meta(Primitive) = .{

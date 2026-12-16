@@ -926,5 +926,6 @@ String _key(_Table t, int key) =>
 
 String _withMark(Map<String, dynamic> v) {
   final doc = _docOf(v['doc'] as Map<String, dynamic>);
-  return v['observed'] == false ? '$doc; not observed' : doc;
+  if (v['observed'] != false) return doc;
+  return doc.isEmpty ? 'not observed' : '$doc; not observed';
 }

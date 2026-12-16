@@ -392,7 +392,10 @@ fn writeMembers(out: *std.Io.Writer, members: []const Member) !void {
 
 fn withSuffix(arena: std.mem.Allocator, raw: []const u8, prefix: []const u8, suffix: []const u8) ![]const u8 {
     const text = try softText(arena, raw);
-    return std.fmt.allocPrint(arena, "{s}{s}{s}", .{ prefix, text, suffix });
+    if (text.len != 0) return std.fmt.allocPrint(arena, "{s}{s}{s}", .{ prefix, text, suffix });
+    const head = std.mem.trimEnd(u8, prefix, ": ");
+    const tail = std.mem.trimStart(u8, suffix, "; ");
+    return std.fmt.allocPrint(arena, "{s}{s}{s}", .{ head, if (head.len != 0 and tail.len != 0) "; " else "", tail });
 }
 
 fn notObserved(comptime T: type, comptime member: []const u8) bool {
