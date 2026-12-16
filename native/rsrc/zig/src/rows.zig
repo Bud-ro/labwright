@@ -68,6 +68,7 @@ pub const Fault = Plain(api.Fault);
 pub const Object = Plain(api.Object);
 pub const Reference = Plain(api.Reference);
 pub const Extent = Plain(api.Extent);
+pub const UndecodedRange = Plain(api.UndecodedRange);
 pub const Node = Plain(api.Node);
 pub const Terminal = Plain(api.Terminal);
 pub const Wire = Plain(api.Wire);

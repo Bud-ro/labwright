@@ -62,7 +62,7 @@ const api = @import("api");
 const declare = api.declare;
 const Table = api.Table;
 
-const version = 2;
+const version = 3;
 const header_name = "labwright_rsrc.h";
 const metas = declare.tableMetas(api);
 const decls = @typeInfo(api).@"struct".decl_names;
@@ -404,6 +404,17 @@ fn notObserved(comptime T: type, comptime member: []const u8) bool {
     return false;
 }
 
+fn roleUnknown(comptime T: type, comptime member: []const u8) bool {
+    if (!@hasDecl(T, "role_unknown")) return false;
+    for (T.role_unknown) |v| if (std.mem.eql(u8, @tagName(v), member)) return true;
+    return false;
+}
+
+fn marks(comptime T: type, comptime member: []const u8) []const u8 {
+    @setEvalBranchQuota(100_000);
+    return (if (roleUnknown(T, member)) "; role not known" else "") ++ (if (notObserved(T, member)) "; not observed" else "");
+}
+
 fn enumPrefix(arena: std.mem.Allocator, comptime name: []const u8) ![]const u8 {
     if (std.mem.eql(u8, name, "Table")) return "LW_T_";
     return std.fmt.allocPrint(arena, "{s}_", .{try upper(arena, try cName(arena, name))});
@@ -433,7 +444,7 @@ fn forwardFor(g: *Gen, comptime T: type) !void {
     }
 }
 
-const markers = [_][]const u8{ "meta", "nullable", "table", "span_kind", "span_pool", "empty", "c_array", "boolean_in", "fourcc", "Some", "is_table", "signature", "not_observed", "tables" };
+const markers = [_][]const u8{ "meta", "nullable", "table", "span_kind", "span_pool", "empty", "c_array", "boolean_in", "fourcc", "Some", "is_table", "signature", "not_observed", "role_unknown", "tables", "version_word", "type_index", "top_position" };
 
 fn pascalOf(arena: std.mem.Allocator, snake_name: []const u8) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
@@ -639,7 +650,7 @@ fn writeEnum(g: *Gen, comptime name: []const u8) !void {
     } else {
         inline for (info.field_names, info.field_values, 0..) |f, v, i| {
             const sep = if (i + 1 == info.field_names.len) "" else ",";
-            const suffix = if (notObserved(T, f)) "; not observed" else "";
+            const suffix = comptime marks(T, f);
             const extra = if (T == api.Rule) try ruleTable(g.arena, @field(T, f)) else "";
             try members.append(g.arena, .{ .decl = try std.fmt.allocPrint(g.arena, "  {s}{s} = {d}{s}", .{ prefix, try upper(g.arena, unquote(f)), v, sep }), .doc = try withSuffix(g.arena, g.doc(name ++ "." ++ f), "", try std.fmt.allocPrint(g.arena, "{s}{s}", .{ extra, suffix })) });
         }
@@ -735,11 +746,11 @@ fn writeFlags(g: *Gen, comptime name: []const u8) !void {
     }.lt);
     for (bits.items, 0..) |b, i| {
         const sep = if (i + 1 == bits.items.len) "" else ",";
-        var observed = true;
-        inline for (info.field_names) |f| if (std.mem.eql(u8, f, b.name) and notObserved(T, f)) {
-            observed = false;
+        var suffix: []const u8 = "";
+        inline for (info.field_names) |f| if (std.mem.eql(u8, f, b.name)) {
+            suffix = comptime marks(T, f);
         };
-        try members.append(g.arena, .{ .decl = try std.fmt.allocPrint(g.arena, "  {s}{s} = 0x{x}{s}", .{ prefix, try upper(g.arena, b.name), @as(u64, 1) << @intCast(b.bit), sep }), .doc = try withSuffix(g.arena, g.doc(try std.fmt.allocPrint(g.arena, "{s}.{s}", .{ name, b.name })), "", if (observed) "" else "; not observed") });
+        try members.append(g.arena, .{ .decl = try std.fmt.allocPrint(g.arena, "  {s}{s} = 0x{x}{s}", .{ prefix, try upper(g.arena, b.name), @as(u64, 1) << @intCast(b.bit), sep }), .doc = try withSuffix(g.arena, g.doc(try std.fmt.allocPrint(g.arena, "{s}.{s}", .{ name, b.name })), "", suffix) });
     }
     try writeMembers(out, members.items);
     if (g.emitted.contains(n)) try out.writeAll("};\n") else try out.print("}} {s};\n", .{n});
@@ -840,6 +851,7 @@ pub const helpers = struct {
     pub const kind = kindOf;
     pub const Kind_ = Kind;
     pub const notObservedIn = notObserved;
+    pub const roleUnknownIn = roleUnknown;
     pub const isSpanType = isSpan;
     pub const isRefType = isRef;
     pub const isRunType = isRun;

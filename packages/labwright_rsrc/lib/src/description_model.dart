@@ -25,6 +25,29 @@ enum LwFieldType {
   bool,
 }
 
+/// What a number a field holds stands for, beyond its integer type.
+enum LwFieldMeaning {
+  /// A LabVIEW version held in a word: major, minor, patch, stage and build.
+  versionWord,
+
+  /// A type index, counted from 0 in the pool the table's [LwTableInfo.typesIn] names.
+  typeIndex,
+
+  /// A top-level position, counted from 1 in the pool the table's [LwTableInfo.typesIn] names.
+  topPosition,
+}
+
+/// A second condition of a case: field [field], masked by [mask], equals [value].
+final class LwAlso {
+  const LwAlso(this.field, this.value, this.mask, this.when);
+  final String field;
+  final int value;
+  final int mask;
+
+  /// The name of the field's value the condition holds for, or null.
+  final String? when;
+}
+
 /// What else holds of a field.
 extension type const LwFieldFlags(int bits) {
   /// The field holds all ones when it has no value.
@@ -46,10 +69,28 @@ extension type const LwFieldFlags(int bits) {
 /// One meaning of a field whose meaning its selector gives: it holds when the selector's value,
 /// masked by [mask], equals [value].
 final class LwCaseInfo {
-  const LwCaseInfo(this.value, this.mask, this.type, this.refersId, this.when);
+  const LwCaseInfo(
+    this.value,
+    this.mask,
+    this.type,
+    this.refersId,
+    this.when, {
+    this.also,
+    this.meaning,
+    this.nextPart,
+  });
   final int value;
   final int mask;
   final LwFieldType type;
+
+  /// A second condition that must hold too, or null.
+  final LwAlso? also;
+
+  /// What the number stands for, or null.
+  final LwFieldMeaning? meaning;
+
+  /// For a key of a catalog table: the key's next part, which the field's value goes below; or null.
+  final int? nextPart;
 
   /// The number of the table the case refers to, or null.
   final int? refersId;
@@ -72,8 +113,9 @@ final class LwFieldInfo {
     this.flags,
     this.selector,
     this.cases,
-    this.otherwise,
-  );
+    this.otherwise, [
+    this.meaning,
+  ]);
   final String name;
   final String doc;
   final int offset;
@@ -97,6 +139,9 @@ final class LwFieldInfo {
 
   /// What the field holds when no case holds: nothing, selected_table_row or next_key_part.
   final String? otherwise;
+
+  /// What the number the field holds stands for, or null.
+  final LwFieldMeaning? meaning;
 }
 
 /// One part of a table's key: the value of [field], [bits] wide, at bit [shift] of the key.
@@ -119,6 +164,7 @@ final class LwTableInfo {
     this.placedFields,
     this.fields, [
     this.keyPacking = const [],
+    this.typesIn = 'none',
   ]);
   final int id;
   final String tableName;
@@ -137,17 +183,25 @@ final class LwTableInfo {
 
   /// How the parts of the key `find` matches pack into one integer; empty for a table without a key.
   final List<LwKeyPart> keyPacking;
+
+  /// Which pool the type indices and top-level positions of the rows count in: none; owner, the pool
+  /// whose types hold the row; pool_field, the pool the row's field `pool` names; or document, the
+  /// document's pool of grammar pool.
+  final String typesIn;
 }
 
 /// One value of an enumeration, or one bit of a set of flags.
 final class LwValueInfo {
-  const LwValueInfo(this.name, this.value, this.doc, this.observed);
+  const LwValueInfo(this.name, this.value, this.doc, this.observed, [this.roleUnknown = false]);
   final String name;
   final int value;
   final String doc;
 
   /// False for a value no examined file holds.
   final bool observed;
+
+  /// True for a value the reader isolates but whose role is not known.
+  final bool roleUnknown;
 }
 
 /// One enumeration or set of flags.
@@ -215,6 +269,7 @@ final class LwDescriptionModel {
               (v['value'] as int).toUnsigned(32),
               docText(v['doc'] as Map<String, dynamic>),
               v['observed'] != false,
+              v['role_unknown'] == true,
             ),
         ],
       );
@@ -234,6 +289,7 @@ final class LwDescriptionModel {
                 v['mask'] as int,
                 docText(v['doc'] as Map<String, dynamic>),
                 v['observed'] != false,
+                v['role_unknown'] == true,
               ),
         ],
       );
@@ -285,6 +341,7 @@ final class LwDescriptionModel {
               null,
               const [],
               null,
+              shape.meaning,
             ),
           );
         }
@@ -299,7 +356,8 @@ final class LwDescriptionModel {
             c['value'] as int,
             c['mask'] as int,
             switch ((c['is'] as Map)['kind'] as String) {
-              'int' => shape.type == LwFieldType.u8 || shape.type == LwFieldType.u16 ? shape.type : LwFieldType.u32,
+              'int' || 'type_index' || 'top_position' =>
+                shape.type == LwFieldType.u8 || shape.type == LwFieldType.u16 ? shape.type : LwFieldType.u32,
               'fourcc' => LwFieldType.fourcc,
               'span' => LwFieldType.span,
               'text' => LwFieldType.text,
@@ -313,6 +371,21 @@ final class LwDescriptionModel {
               _ => null,
             },
             c['when'] as String?,
+            also: switch (c['also']) {
+              final Map<String, dynamic> a => LwAlso(
+                a['field'] as String,
+                a['value'] as int,
+                a['mask'] as int,
+                a['when'] as String?,
+              ),
+              _ => null,
+            },
+            meaning: switch ((c['is'] as Map)['kind']) {
+              'type_index' => LwFieldMeaning.typeIndex,
+              'top_position' => LwFieldMeaning.topPosition,
+              _ => null,
+            },
+            nextPart: (c['is'] as Map)['next_part'] as int?,
           ),
       ];
       fields.add(
@@ -329,6 +402,7 @@ final class LwDescriptionModel {
           selector?['field'] as String?,
           cases,
           selector?['otherwise'] as String?,
+          shape.meaning,
         ),
       );
     }
@@ -345,6 +419,7 @@ final class LwDescriptionModel {
         for (final k in ((t['key_packing'] as List?) ?? const []).cast<Map<String, dynamic>>())
           LwKeyPart(k['field'] as String, k['shift'] as int, k['bits'] as int),
       ],
+      t['types_in'] as String? ?? 'none',
     );
   }
 
@@ -359,7 +434,7 @@ final class LwDescriptionModel {
     _ => throw FormatException('no field type of $bits bits'),
   };
 
-  static ({LwFieldType type, int? refers, String? values, int flags}) _shape(
+  static ({LwFieldType type, int? refers, String? values, int flags, LwFieldMeaning? meaning}) _shape(
     Map<String, dynamic> type,
     Map<String, int> ids,
     Map<String, LwEnumInfo> enums,
@@ -369,26 +444,65 @@ final class LwDescriptionModel {
     int? refers(String key) => ids[type[key] as String];
     final bits = type['bits'] as int? ?? 0;
     return switch (type['kind'] as String) {
-      'int' => (type: _int(bits, type['signed'] == true), refers: null, values: null, flags: 0),
-      'nullable' => (type: _int(bits, false), refers: null, values: null, flags: 1),
-      'reserved' => (type: _int(bits, false), refers: null, values: null, flags: 0),
-      'bool' => (type: LwFieldType.bool, refers: null, values: null, flags: 0),
-      'float' => (type: bits == 64 ? LwFieldType.f64 : LwFieldType.f32, refers: null, values: null, flags: 0),
-      'float_bits' => (type: LwFieldType.f32, refers: null, values: null, flags: 0),
-      'fourcc' => (type: LwFieldType.fourcc, refers: null, values: null, flags: 0),
-      'key' when type['fourcc'] == true => (type: LwFieldType.fourcc, refers: refers('table'), values: null, flags: 0),
-      'key' when ownKey => (type: _int(bits, false), refers: null, values: null, flags: 0),
-      'key' => (type: LwFieldType.code, refers: refers('table'), values: null, flags: 0),
-      'table' => (type: selectsTable ? LwFieldType.table : LwFieldType.tableId, refers: null, values: null, flags: 0),
-      'row' => (type: LwFieldType.row, refers: refers('table'), values: null, flags: type['optional'] == true ? 1 : 0),
-      'any_row' => (type: LwFieldType.row, refers: null, values: null, flags: 0),
-      'run' => (type: LwFieldType.rows, refers: refers('table'), values: null, flags: 0),
+      'int' => (type: _int(bits, type['signed'] == true), refers: null, values: null, flags: 0, meaning: null),
+      'nullable' => (type: _int(bits, false), refers: null, values: null, flags: 1, meaning: null),
+      'reserved' => (type: _int(bits, false), refers: null, values: null, flags: 0, meaning: null),
+      'bool' => (type: LwFieldType.bool, refers: null, values: null, flags: 0, meaning: null),
+      'float' => (
+        type: bits == 64 ? LwFieldType.f64 : LwFieldType.f32,
+        refers: null,
+        values: null,
+        flags: 0,
+        meaning: null,
+      ),
+      'float_bits' => (type: LwFieldType.f32, refers: null, values: null, flags: 0, meaning: null),
+      'version_word' => (
+        type: LwFieldType.u32,
+        refers: null,
+        values: null,
+        flags: 0,
+        meaning: LwFieldMeaning.versionWord,
+      ),
+      'type_index' => (type: LwFieldType.u32, refers: null, values: null, flags: 0, meaning: LwFieldMeaning.typeIndex),
+      'top_position' => (
+        type: LwFieldType.u32,
+        refers: null,
+        values: null,
+        flags: 0,
+        meaning: LwFieldMeaning.topPosition,
+      ),
+      'fourcc' => (type: LwFieldType.fourcc, refers: null, values: null, flags: 0, meaning: null),
+      'key' when type['fourcc'] == true => (
+        type: LwFieldType.fourcc,
+        refers: refers('table'),
+        values: null,
+        flags: 0,
+        meaning: null,
+      ),
+      'key' when ownKey => (type: _int(bits, false), refers: null, values: null, flags: 0, meaning: null),
+      'key' => (type: LwFieldType.code, refers: refers('table'), values: null, flags: 0, meaning: null),
+      'table' => (
+        type: selectsTable ? LwFieldType.table : LwFieldType.tableId,
+        refers: null,
+        values: null,
+        flags: 0,
+        meaning: null,
+      ),
+      'row' => (
+        type: LwFieldType.row,
+        refers: refers('table'),
+        values: null,
+        flags: type['optional'] == true ? 1 : 0,
+        meaning: null,
+      ),
+      'any_row' => (type: LwFieldType.row, refers: null, values: null, flags: 0, meaning: null),
+      'run' => (type: LwFieldType.rows, refers: refers('table'), values: null, flags: 0, meaning: null),
       'span' => switch (type['span'] as String) {
-        'text' => (type: LwFieldType.text, refers: ids['utf8_text'], values: null, flags: 0),
-        'utf8' => (type: LwFieldType.text, refers: null, values: null, flags: 0),
-        'bytes' => (type: LwFieldType.span, refers: null, values: null, flags: 0),
-        'undecoded' => (type: LwFieldType.undecoded, refers: null, values: null, flags: 0),
-        _ => (type: LwFieldType.classed, refers: null, values: null, flags: 0),
+        'text' => (type: LwFieldType.text, refers: ids['utf8_text'], values: null, flags: 0, meaning: null),
+        'utf8' => (type: LwFieldType.text, refers: null, values: null, flags: 0, meaning: null),
+        'bytes' => (type: LwFieldType.span, refers: null, values: null, flags: 0, meaning: null),
+        'undecoded' => (type: LwFieldType.undecoded, refers: null, values: null, flags: 0, meaning: null),
+        _ => (type: LwFieldType.classed, refers: null, values: null, flags: 0, meaning: null),
       },
       'enum' || 'flags' => switch (enums[type['name'] as String]!) {
         final e => (
@@ -396,6 +510,7 @@ final class LwDescriptionModel {
           refers: null,
           values: e.cName,
           flags: e.open ? 2 : 0,
+          meaning: null,
         ),
       },
       final kind => throw FormatException('a field of kind $kind'),

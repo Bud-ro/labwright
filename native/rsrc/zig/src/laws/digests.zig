@@ -77,6 +77,7 @@ pub const pins = [_]Pin{
     .{ .table = "object_text", .rows = 468671, .hash = 0x715a3ec20f8d72fa },
     .{ .table = "label", .rows = 526525, .hash = 0x74532b04ccde1cf3 },
     .{ .table = "text_run", .rows = 168365, .hash = 0x6f2031f6194dd1d8 },
+    .{ .table = "undecoded_range", .rows = 41980, .hash = 0x1567828af9213da4 },
     .{ .table = "tag", .rows = 120, .hash = 0xd1083a0fe742a24d },
     .{ .table = "class", .rows = 247, .hash = 0x8a926136fd5890e1 },
     .{ .table = "attribute", .rows = 175, .hash = 0x5aca1baf52fb67e5 },

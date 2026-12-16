@@ -61,6 +61,12 @@ fn writeType(c: Ctx, comptime T: type) !void {
         try c.field("kind", "fourcc");
     } else if (T == declare.FloatBits) {
         try c.field("kind", "float_bits");
+    } else if (T == declare.VersionWord) {
+        try c.field("kind", "version_word");
+    } else if (T == declare.TypeIndex) {
+        try c.field("kind", "type_index");
+    } else if (T == declare.TopPosition) {
+        try c.field("kind", "top_position");
     } else if (T == declare.AnyRow) {
         try c.field("kind", "any_row");
     } else if (comptime h.isBoolType(T)) {
@@ -175,9 +181,13 @@ fn writeFields(c: Ctx, comptime owner: []const u8, comptime S: type, comptime me
 
 fn writeMeaning(c: Ctx, is: declare.Meaning(Table)) !void {
     try c.j.beginObject();
-    try c.field("kind", @tagName(is));
+    try c.field("kind", if (is == .code_in) "code" else @tagName(is));
     switch (is) {
         .row, .rows, .code => |t| try c.field("table", @tagName(t)),
+        .code_in => |k| {
+            try c.field("table", @tagName(k.table));
+            try c.field("next_part", k.next);
+        },
         else => {},
     }
     try c.j.endObject();
@@ -207,6 +217,15 @@ fn writeSelector(c: Ctx, comptime S: type, comptime F: type, comptime sel: decla
         try c.field("value", cs.value);
         try c.field("mask", cs.mask);
         try c.field("when", whenName(S, sel.by, cs.value));
+        try j.objectField("also");
+        if (cs.also) |a| {
+            try j.beginObject();
+            try c.field("field", a.field);
+            try c.field("value", a.value);
+            try c.field("mask", a.mask);
+            try c.field("when", whenName(S, a.field, a.value));
+            try j.endObject();
+        } else try j.write(null);
         try j.objectField("is");
         try writeMeaning(c, cs.is);
         try j.endObject();
@@ -241,6 +260,7 @@ fn writeEnum(c: Ctx, comptime name: []const u8) !void {
             try c.docText(c.g.doc(declare.tableMeta(api, @field(Table, f)).decl));
         } else try c.doc(name ++ "." ++ f);
         try c.field("observed", !h.notObservedIn(T, f));
+        try c.field("role_unknown", h.roleUnknownIn(T, f));
         if (T == api.Rule) {
             const t = @field(api.Rule.tables, f);
             try c.field("table", if (t) |x| @tagName(x) else null);
@@ -287,6 +307,7 @@ fn writeBit(c: Ctx, comptime name: []const u8, comptime T: type, prefix: []const
     try c.field("mask", @as(u64, 1) << @intCast(bit));
     try c.doc(name ++ "." ++ f);
     try c.field("observed", !h.notObservedIn(T, f));
+    try c.field("role_unknown", h.roleUnknownIn(T, f));
     try c.field("alias_of", alias);
     try j.endObject();
 }
@@ -320,6 +341,7 @@ fn writeTable(c: Ctx, comptime t: Table) !void {
     try c.field("key", m.key);
     try c.field("sorted", m.sorted);
     try c.field("placed_fields", m.placed_fields);
+    try c.field("types_in", @tagName(m.types_in));
     try j.objectField("key_packing");
     try j.beginArray();
     comptime var shift: u16 = 0;

@@ -11,10 +11,12 @@ import 'src/description_model.dart';
 
 export 'src/description_model.dart'
     show
+        LwAlso,
         LwCaseInfo,
         LwEnumInfo,
         LwFieldFlags,
         LwFieldInfo,
+        LwFieldMeaning,
         LwFieldType,
         LwTableInfo,
         LwValueInfo,

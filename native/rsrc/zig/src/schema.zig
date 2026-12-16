@@ -70,6 +70,7 @@ fn shapeOf(comptime R: type, comptime name: []const u8, comptime F: type) Shape 
     if (F == f64) return .{ .type = .f64 };
     if (F == declare.FloatBits) return .{ .type = .f32 };
     if (F == declare.Fourcc) return .{ .type = .fourcc };
+    if (F == declare.VersionWord or F == declare.TypeIndex or F == declare.TopPosition) return .{ .type = .u32 };
     if (F == declare.AnyRow) return .{ .type = .row };
     switch (@typeInfo(F)) {
         .int => return .{ .type = intType(F) },
@@ -132,6 +133,8 @@ fn caseType(is: declare.Meaning(Table), comptime base: FieldType) Case {
         .row => |t| .{ .value = 0, .mask = 0, .type = @backingInt(FieldType.row), .reserved = 0, .refers = @backingInt(t) },
         .rows => |t| .{ .value = 0, .mask = 0, .type = @backingInt(FieldType.rows), .reserved = 0, .refers = @backingInt(t) },
         .code => |t| .{ .value = 0, .mask = 0, .type = @backingInt(FieldType.code), .reserved = 0, .refers = @backingInt(t) },
+        .code_in => |k| .{ .value = 0, .mask = 0, .type = @backingInt(FieldType.code), .reserved = 0, .refers = @backingInt(k.table) },
+        .type_index, .top_position => .{ .value = 0, .mask = 0, .type = @backingInt(FieldType.u32), .reserved = 0, .refers = rows.no_table },
     };
 }
 

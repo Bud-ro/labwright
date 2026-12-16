@@ -265,28 +265,44 @@ fn sortValue(v: anytype) u64 {
     };
 }
 
-fn undecodedPlaced(ctx: *Ctx) void {
-    const s = ctx.rows(.section);
-    var covered: u64 = 0;
-    for (ctx.rows(.coverage)) |x| {
-        const sec = x.section.get(s) orelse continue;
-        if (sec.body_table != .file) covered += x.undecoded;
-    }
+fn undecodedRanges(ctx: *Ctx) void {
+    const sections = ctx.rows(.section);
     const records = ctx.rows(.record);
+    const ranges = ctx.rows(.undecoded_range);
     var read = readDefaults(ctx);
     defer read.deinit(ctx.worker.gpa);
-    const value_field = law.internal.rows.fieldIndex(.record, "value");
-    var placed: u64 = 0;
+    const bodies = ctx.worker.gpa.alloc(struct { start: u64 = 0, end: u64 = 0, sum: u64 = 0 }, sections.len) catch law.oom();
+    defer ctx.worker.gpa.free(bodies);
+    @memset(bodies, .{});
     for (ctx.rows(.extent)) |e| {
-        if (e.field_index == .none) continue;
-        if (law.lw.describe(e.table).fields[law.num(e.field_index)].type == .undecoded) {
-            placed += e.len;
-        } else if (e.table == .record and law.num(e.field_index) == value_field) {
-            const r = records[law.num(e.row)];
-            if (r.shape == .bytes and !payloadRead(read.items, r)) placed += e.len;
-        }
+        if (e.table == .section and e.field_index == .none) bodies[law.num(e.row)] = .{ .start = @as(u64, e.at) + 4, .end = @as(u64, e.at) + e.len };
     }
-    if (covered != placed) ctx.fail(.coverage, law.none, "the sections count {d} undecoded bytes, field extents place {d}", .{ covered, placed });
+    var last_end: u64 = 0;
+    for (ranges, 0..) |r, i| {
+        const s = law.num(r.section);
+        if (s >= sections.len or r.at < bodies[s].start or @as(u64, r.at) + r.len > bodies[s].end) {
+            ctx.fail(.undecoded_range, i, "bytes {d} to {d} outside the body of section {d}", .{ r.at, @as(u64, r.at) + r.len, s });
+            continue;
+        }
+        if (r.at < last_end) ctx.fail(.undecoded_range, i, "starts at {d}, before the end {d} of the range before it", .{ r.at, last_end });
+        last_end = @as(u64, r.at) + r.len;
+        bodies[s].sum += r.len;
+        const row = law.num(r.row);
+        const ok = switch (r.why) {
+            .field => blk: {
+                const info = law.lw.describe(r.table);
+                for (info.fields[0..info.field_count]) |f| if (f.type == .undecoded) break :blk true;
+                break :blk false;
+            },
+            .attribute_not_read, .default_not_read => r.table == .record and row < records.len and records[row].shape == .bytes and !payloadRead(read.items, records[row]) and (r.why == .default_not_read) == (!records[row].flags.opcode and records[row].id == default_data and readPayload(.attribute, default_data)),
+        };
+        if (!ok) ctx.fail(.undecoded_range, i, "reason {d} for a row {d} of table {d}", .{ @backingInt(r.why), row, @backingInt(r.table) });
+    }
+    for (ctx.rows(.coverage)) |x| {
+        const s = law.num(x.section);
+        if (s >= sections.len or sections[s].body_table == .file) continue;
+        if (bodies[s].sum != x.undecoded) ctx.fail(.coverage, s, "counts {d} undecoded bytes, its ranges hold {d}", .{ x.undecoded, bodies[s].sum });
+    }
 }
 
 fn undecodedAccounted(ctx: *Ctx) void {
@@ -524,7 +540,7 @@ pub const laws = [_]law.Law{
     .{ .name = "coverage_per_section", .statement = "coverage has one row per section, in order, and no section has more undecoded bytes than bytes", .needs = &.{ .coverage, .section }, .check = coveragePerSection },
     .{ .name = "rows_named_unless_nullable", .statement = "a row field the declarations do not make optional names a row in every row of its table", .needs = &.{}, .reads_layer = .derived, .reads = &all_tables, .check = rowsNamedUnlessNullable },
     .{ .name = "sorted_fields_sorted", .statement = "the rows of every table are in non-decreasing order of every field the declarations list as sorted", .needs = &.{}, .reads_layer = .derived, .check = sortedFieldsSorted },
-    .{ .name = "undecoded_placed", .statement = "the undecoded bytes of the sections that hold no file are the bytes the field extents of undecoded fields and of the payloads of the byte records no attribute reads place, a defaultData payload (0x25a) being read only where a control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED was read from it", .needs = &.{ .coverage, .section, .record, .extent, .attribute, .constant, .object }, .check = undecodedPlaced },
+    .{ .name = "undecoded_ranges", .statement = "the rows of LW_T_UNDECODED_RANGE ascend without overlapping, each inside the body of its section, each an undecoded field or the payload of a byte record no attribute reads, a defaultData payload (0x25a) being read only where a control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED was read from it; the undecoded bytes of each section that holds no file are the bytes of its ranges", .needs = &.{ .coverage, .section, .record, .extent, .undecoded_range, .attribute, .constant, .object }, .check = undecodedRanges },
     .{ .name = "undecoded_accounted", .statement = "the undecoded bytes of the sections that hold no file sum to the lengths of every undecoded field of every stored row and the payloads of the byte records no attribute reads, a defaultData payload (0x25a) being read only where a control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED was read from it", .needs = &.{ .coverage, .section, .heap, .record, .attribute, .constant, .object }, .reads_layer = .stored, .check = undecodedAccounted },
     .{ .name = "undecoded_by_tag", .statement = "the number of undecoded bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = undecodedByTag, .key = .fourcc, .pins = &.{
         .{ .key = "BDHP", .count = 2087604 },

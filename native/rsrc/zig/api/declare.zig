@@ -167,6 +167,74 @@ pub const FloatBits = enum(u32) {
     }
 };
 
+/// A LabVIEW version held in a word: the major version as a BCD byte in bits 24 to 31, the minor in
+/// bits 20 to 23, the patch in bits 16 to 19, the stage byte in bits 8 to 15 and the build byte in bits
+/// 0 to 7.
+pub const VersionWord = enum(u32) {
+    _,
+
+    /// Marks the type as a version word.
+    pub const version_word = true;
+
+    /// The major version.
+    pub fn major(v: VersionWord) u8 {
+        const bcd: u8 = @truncate(@backingInt(v) >> 24);
+        return (bcd >> 4) * 10 + (bcd & 0x0f);
+    }
+
+    /// The minor version.
+    pub fn minor(v: VersionWord) u4 {
+        return @truncate(@backingInt(v) >> 20);
+    }
+
+    /// The patch version.
+    pub fn patch(v: VersionWord) u4 {
+        return @truncate(@backingInt(v) >> 16);
+    }
+
+    /// The stage byte.
+    pub fn stage(v: VersionWord) u8 {
+        return @truncate(@backingInt(v) >> 8);
+    }
+
+    /// The build byte.
+    pub fn build(v: VersionWord) u8 {
+        return @truncate(@backingInt(v));
+    }
+};
+
+/// Which type pool the type indices and top-level positions of a table's rows count in.
+pub const TypesIn = enum {
+    /// the rows hold none
+    none,
+    /// the pool whose types, nested ones included, hold the row: the row of LW_T_TYPE_POOL whose
+    /// types_first <= row < types_first + types_count + nested_count
+    owner,
+    /// the pool the row's field `pool` names
+    pool_field,
+    /// the document's pool of grammar LW_TYPE_GRAMMAR_POOL, its one VCTP pool
+    document,
+};
+
+/// A type index: a type of a pool counted from 0, type index i being row types_first + i of
+/// LW_T_TYPE. The table's `types_in` says which pool.
+pub const TypeIndex = enum(u32) {
+    _,
+
+    /// Marks the type as a type index.
+    pub const type_index = true;
+};
+
+/// A top-level position: an entry of a pool's top-level list counted from 1, position p being the
+/// type index that word top_types_first + p - 1 of LW_T_WORD holds. The table's `types_in` says which
+/// pool.
+pub const TopPosition = enum(u32) {
+    _,
+
+    /// Marks the type as a top-level position.
+    pub const top_position = true;
+};
+
 /// A key of catalog table `t`, held in `Backing`: an unsigned integer, or `Fourcc`.
 pub fn Key(comptime t: anytype, comptime Backing: type) type {
     const Int = if (Backing == Fourcc) u32 else Backing;
@@ -331,13 +399,33 @@ pub fn Meaning(comptime Table: type) type {
         rows: Table,
         /// A key of the catalog table.
         code: Table,
+        /// The first part of a key of the catalog table, whose next part is `next`.
+        code_in: struct { table: Table, next: u32 },
+        /// A type index, counted in the pool the table's `types_in` names.
+        type_index,
+        /// A top-level position, counted in the pool the table's `types_in` names.
+        top_position,
     };
 }
 
-/// One case of a selected field: when the selector, masked by `mask`, equals `value`, the field
-/// holds `is`.
+/// A second condition of a case: field `field`, masked by `mask`, equals `value`.
+pub const Also = struct { field: [:0]const u8, value: u32, mask: u32 };
+
+/// The second condition of a case that field `by` of row `R` holds `when`: a value of the field's
+/// type, a set of flags whose set bits are the mask, or a boolean.
+pub fn also(comptime R: type, comptime by: std.meta.FieldEnum(R), comptime when: AlsoWhen(R, by)) Also {
+    return .{ .field = @tagName(by), .value = valueOf(when), .mask = maskOf(when) };
+}
+
+fn AlsoWhen(comptime R: type, comptime by: std.meta.FieldEnum(R)) type {
+    const S = @FieldType(R, @tagName(by));
+    return if (@hasDecl(S, "boolean_in")) bool else S;
+}
+
+/// One case of a selected field: when the selector, masked by `mask`, equals `value`, and `also`
+/// holds where there is one, the field holds `is`.
 pub fn Case(comptime Table: type) type {
-    return struct { value: u32, mask: u32, is: Meaning(Table) };
+    return struct { value: u32, mask: u32, also: ?Also = null, is: Meaning(Table) };
 }
 
 /// What a selected field holds when none of its cases holds.
@@ -361,7 +449,7 @@ pub fn Selection(comptime Table: type) type {
 pub fn When(comptime R: type, comptime by: std.meta.FieldEnum(R), comptime Table: type) type {
     const S = @FieldType(R, @tagName(by));
     const W = if (@hasDecl(S, "boolean_in")) bool else S;
-    return struct { when: W, is: Meaning(Table) };
+    return struct { when: W, also: ?Also = null, is: Meaning(Table) };
 }
 
 /// The selection of field `field` of row `R` by field `by`, with its cases in the order they are tried.
@@ -373,7 +461,7 @@ pub fn select(comptime R: type, comptime Table: type, comptime field: std.meta.F
         .next_key_part => if (!@hasDecl(F, "fourcc")) @compileError(@tagName(field) ++ " is the first part of a key only as a Key"),
     }
     var out: [cases.len]Case(Table) = undefined;
-    for (cases, &out) |c, *o| o.* = .{ .value = valueOf(c.when), .mask = maskOf(c.when), .is = c.is };
+    for (cases, &out) |c, *o| o.* = .{ .value = valueOf(c.when), .mask = maskOf(c.when), .also = c.also, .is = c.is };
     const final = out;
     return .{ .field = @tagName(field), .by = @tagName(by), .cases = &final, .otherwise = otherwise };
 }
@@ -413,6 +501,8 @@ pub fn Meta(comptime R: type, comptime Table: type) type {
         placed_fields: bool = false,
         /// The fields whose meaning depends on another field.
         select: []const Selection(Table) = &.{},
+        /// Which pool the type indices and top-level positions of the rows count in.
+        types_in: TypesIn = .none,
         /// The row struct.
         row: type = R,
 
@@ -432,6 +522,7 @@ pub fn TableMeta(comptime Table: type) type {
         role_unknown: []const [:0]const u8,
         placed_fields: bool,
         select: []const Selection(Table),
+        types_in: TypesIn,
         /// The declaration that names the table: the row struct, or a table that shares another's row struct.
         decl: [:0]const u8,
         /// Whether the row struct serves more than one table.
@@ -447,7 +538,7 @@ fn fieldNames(comptime fields: anytype) []const [:0]const u8 {
 }
 
 fn erase(comptime Table: type, comptime m: anytype, comptime decl: [:0]const u8, comptime shared: bool) TableMeta(Table) {
-    return .{ .row = m.row, .table = m.table, .layer = m.layer, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .decl = decl, .shared = shared };
+    return .{ .row = m.row, .table = m.table, .layer = m.layer, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in, .decl = decl, .shared = shared };
 }
 
 /// Every table that module `Api` declares, by number: a row struct with a `meta` declaration, or a
@@ -521,7 +612,7 @@ pub const PlainSpan = extern struct {
 
 fn plainField(comptime F: type) struct { type: type, default: *const anyopaque } {
     if (@typeInfo(F) == .int or F == f64) return .{ .type = F, .default = &@as(F, 0) };
-    if (F == AnyRow or F == Fourcc or F == FloatBits) return .{ .type = u32, .default = &@as(u32, 0) };
+    if (F == AnyRow or F == Fourcc or F == FloatBits or F == VersionWord or F == TypeIndex or F == TopPosition) return .{ .type = u32, .default = &@as(u32, 0) };
     switch (@typeInfo(F)) {
         .@"enum" => |e| {
             const none = @hasDecl(F, "nullable");

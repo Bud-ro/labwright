@@ -62,7 +62,37 @@ enum LwStatus {
 
   const LwStatus(this.value);
   final int value;
-  static LwStatus? of(int value) => value >= 0 && value < values.length ? values[value] : null;
+  static LwStatus? of(int value) => switch (value) {
+    0 => ok,
+    1 => notRsrc,
+    2 => tooLarge,
+    3 => outOfMemory,
+    4 => bufferTooSmall,
+    5 => invalidEdit,
+    6 => noFileInside,
+    7 => truncated,
+    8 => damaged,
+    9 => badArgument,
+    _ => null,
+  };
+}
+
+/// The values of `lw_version_stage`.
+enum LwVersionStage {
+  development(32),
+  alpha(64),
+  beta(96),
+  release(128);
+
+  const LwVersionStage(this.value);
+  final int value;
+  static LwVersionStage? of(int value) => switch (value) {
+    32 => development,
+    64 => alpha,
+    96 => beta,
+    128 => release,
+    _ => null,
+  };
 }
 
 /// The values of `lw_emit_form`.
@@ -76,7 +106,11 @@ enum LwEmitForm {
 
   const LwEmitForm(this.value);
   final int value;
-  static LwEmitForm? of(int value) => value >= 0 && value < values.length ? values[value] : null;
+  static LwEmitForm? of(int value) => switch (value) {
+    0 => stored,
+    1 => inflated,
+    _ => null,
+  };
 }
 
 /// The values of `lw_rule`.
@@ -689,13 +723,13 @@ extension type const LwParameterFlags(int bits) {
   /// An output: the control on its slot is an indicator.
   static const output = LwParameterFlags(256);
 
-  /// Not established.
+  /// Role not known.
   static const bit9 = LwParameterFlags(512);
 
   /// Set only on outputs.
   ///
   /// The low byte of the word is then observed to name an input slot, mostly one of the same type code;
-  /// not established.
+  /// role not known.
   static const bit10 = LwParameterFlags(1024);
   static const recommended = LwParameterFlags(2048);
 
@@ -705,14 +739,14 @@ extension type const LwParameterFlags(int bits) {
   /// established.
   static const required = LwParameterFlags(4096);
 
-  /// Set only on parameters whose type is a refnum of kind class instance (a LabVIEW class); not
-  /// established.
+  /// Set only on parameters whose type is a refnum of kind class instance (a LabVIEW class); role not
+  /// known.
   static const bit15 = LwParameterFlags(32768);
 
-  /// Not established.
+  /// Role not known.
   static const bit16 = LwParameterFlags(65536);
 
-  /// Not established.
+  /// Role not known.
   static const bit17 = LwParameterFlags(131072);
   bool has(LwParameterFlags flag) => bits & flag.bits != 0;
   LwParameterFlags operator |(LwParameterFlags other) => LwParameterFlags(bits | other.bits);
@@ -968,6 +1002,30 @@ enum LwFaultReason {
   const LwFaultReason(this.value);
   final int value;
   static LwFaultReason? of(int value) => value >= 0 && value < values.length ? values[value] : null;
+}
+
+/// The values of `lw_undecoded_why`.
+enum LwUndecodedWhy {
+  /// They are an undecoded field of the row, whose field extent ([LwTable.extents]) has the same at and
+  /// len.
+  field(0),
+
+  /// They are the value of an [LwRecordShape.bytes] record whose id has no row of [LwTable.attributes],
+  /// or one of value kind [LwValueKind.unknown] or [LwValueKind.number]: the reader reads nothing of
+  /// them.
+  attributeNotRead(1),
+
+  /// They are the value of a defaultData record (attribute 0x25a) from which no control's default value
+  /// of a kind other than [LwConstantKind.undecoded] was read.
+  ///
+  /// A value is read only when the walk of its type takes all of its bytes, the one 0x00 after an
+  /// all-zero value included. A value read only in part, such as a cluster with a member the reader
+  /// cannot read, is [LwConstantKind.undecoded], and all its bytes count.
+  defaultNotRead(2);
+
+  const LwUndecodedWhy(this.value);
+  final int value;
+  static LwUndecodedWhy? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_wrapper`.
@@ -1270,7 +1328,7 @@ extension type const LwTypeMapFlags(int bits) {
 enum LwHeapTypeListForm {
   /// A: how many types the heaps use.
   ///
-  /// B: the top-level position of the first, counted from 1.
+  /// B: the top-level position of the first.
   ///
   /// An object's typeDescIndex attribute (0x13a) is a position in that run, counted from 1.
   compact(0),
@@ -1721,7 +1779,7 @@ extension type const LwViWindowFlags(int bits) {
   static const canMinimize = LwViWindowFlags(32);
   static const transparent = LwViWindowFlags(64);
 
-  /// Observed set exactly when [LwViWindowFlags.floating] is.
+  /// Observed set exactly when [LwViWindowFlags.floating] is; role not known.
   static const bit9 = LwViWindowFlags(512);
   bool has(LwViWindowFlags flag) => bits & flag.bits != 0;
   LwViWindowFlags operator |(LwViWindowFlags other) => LwViWindowFlags(bits | other.bits);
@@ -2312,6 +2370,7 @@ enum LwTable {
   objectTexts(LwLayer.derived, 16),
   labels(LwLayer.derived, 28),
   textRuns(LwLayer.derived, 12),
+  undecodedRanges(LwLayer.derived, 20),
   tags(LwLayer.catalog, 24),
   classes(LwLayer.catalog, 24),
   attributes(LwLayer.catalog, 16),
@@ -2904,6 +2963,15 @@ mixin _LwDocumentTables {
   /// One font run of a label.
   LwTextRunRows get textRuns => _table(LwTable.textRuns, LwTextRunRows.rowSize, LwTextRunRows._);
 
+  /// One run of undecoded bytes, the bytes [LwTable.coverages] counts, in the file [LwDocument.emit]
+  /// writes in the [LwEmitForm.inflated] form.
+  ///
+  /// The rows are in file order and do not overlap. The undecoded count of a section that holds no file
+  /// is the sum of the lengths of its rows; a section that holds a file has none here, and the inner
+  /// document's own [LwTable.undecodedRanges] places its bytes.
+  LwUndecodedRangeRows get undecodedRanges =>
+      _table(LwTable.undecodedRanges, LwUndecodedRangeRows.rowSize, LwUndecodedRangeRows._);
+
   /// The rows of [table], which is a stored or derived table.
   LwRows rowsOf(LwTable table) => switch (table) {
     LwTable.file => file,
@@ -2982,6 +3050,7 @@ mixin _LwDocumentTables {
     LwTable.objectTexts => objectTexts,
     LwTable.labels => labels,
     LwTable.textRuns => textRuns,
+    LwTable.undecodedRanges => undecodedRanges,
     _ => throw ArgumentError.value(table, 'table', 'a catalog table; see LwCatalog.rowsOf'),
   };
 }
@@ -6859,8 +6928,8 @@ final class LwRecordRows extends LwRows {
   /// Its id: 10 bits, the page in bits 8 and 9.
   ///
   /// The row of [LwTable.attributes] that documents it has the key (space << 16) | id, where space is the
-  /// [LwIdSpace] of the record's shape and flags; an [LwRecordShape.object] record's id is documented in
-  /// none.
+  /// [LwIdSpace] of the record's shape and flags, as the description's selector of this field gives it;
+  /// an [LwRecordShape.object] record's id is documented in none.
   int id(int i) => _u16[i * 8 + 2];
 
   /// Values: [LwRecordShape].
@@ -6871,7 +6940,7 @@ final class LwRecordRows extends LwRows {
 
   /// By shape.
   ///
-  /// Which bytes of [LwRecordShape.bytes] records are undecoded, [LwCoverageRows.undecoded] says.
+  /// Which bytes of [LwRecordShape.bytes] records are undecoded, [LwTable.undecodedRanges] says.
   int value(int i) => _u32[i * 4 + 2];
 
   /// By shape.
@@ -7192,7 +7261,7 @@ final class LwTypeMapRows extends LwRows {
   /// Rows of [LwTypePoolRows].
   int pool(int i) => _u32[i * 6 + 2];
 
-  /// Indexed form: the top-level position its first entry describes, counted from 1.
+  /// Indexed form: the top-level position its first entry describes.
   int firstPosition(int i) => _u32[i * 6 + 3];
 
   /// Rows of [LwTypeMapEntryRows].
@@ -8056,9 +8125,6 @@ final class LwVersionRows extends LwRows {
 
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 9];
-
-  /// The version word: the major version as a BCD byte in bits 24 to 31, the minor in bits 20 to 23, the
-  /// patch in bits 16 to 19, a stage byte in bits 8 to 15 and a build byte in bits 0 to 7.
   int version(int i) => _u32[i * 9 + 1];
   int region(int i) => _u16[i * 18 + 4];
 
@@ -8136,7 +8202,7 @@ final class LwSaveRecordRows extends LwRows {
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 34];
 
-  /// A version word, laid out as [LwVersionRows.version], whose patch digit is 0.
+  /// The version that saved the record, with a patch digit of 0.
   ///
   /// It is not the full version that saved the file, which the row [LwSummaryRows.versionRow] names
   /// holds.
@@ -8611,7 +8677,7 @@ final class LwTypeRefRows extends LwRows {
   /// Values: [LwTypeRefForm].
   LwTypeRefForm form(int i) => LwTypeRefForm.values[_u32[i * 6 + 1]];
 
-  /// [LwTypeRefForm.index$]: the top-level position, counted from 1, in the document's one VCTP pool.
+  /// [LwTypeRefForm.index$]: the top-level position in the document's one VCTP pool.
   int index(int i) => _u32[i * 6 + 2];
 
   /// [LwTypeRefForm.pool]: the section's own pool; otherwise [lwNone].
@@ -9529,8 +9595,6 @@ final class LwVariantRows extends LwRows {
 
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 12];
-
-  /// The version word, laid out as [LwVersionRows.version].
   int version(int i) => _u32[i * 12 + 1];
 
   /// Its types and top-level list: a pool of grammar [LwTypeGrammar.variant].
@@ -12189,21 +12253,11 @@ final class LwCoverageRows extends LwRows {
   /// [LwEmitForm.inflated] emission.
   int inflatedLen(int i) => _u32[i * 5 + 1];
 
-  /// How many of those bytes are undecoded.
+  /// How many of those bytes are undecoded: the bytes of the section's rows of [LwTable.undecodedRanges],
+  /// each counted for the reason [LwUndecodedWhy] gives.
   ///
-  /// These count:.
-  ///
-  /// 1. the bytes of every undecoded span;.
-  ///
-  /// 2. the bytes of an [LwRecordShape.bytes] record whose id has no row of [LwTable.attributes], or one
-  /// of value kind [LwValueKind.unknown] or [LwValueKind.number];.
-  ///
-  /// 3. the bytes of a defaultData record (attribute 0x25a) from which no control's default value of a
-  /// kind other than [LwConstantKind.undecoded] was read. A value is read only when the walk of its type
-  /// takes all of its bytes, the one 0x00 after an all-zero value included. A value read only in part,
-  /// such as a cluster with a member the reader cannot read, is [LwConstantKind.undecoded], and all its
-  /// bytes count. A data slot's value is framed by its entry's type and does not count. For a section
-  /// that holds a file, the sum of the inner document's counts, at most `inflatedLen`.
+  /// A data slot's value is framed by its entry's type and does not count. For a section that holds a
+  /// file, the sum of the inner document's counts, at most `inflatedLen`.
   int undecoded(int i) => _u32[i * 5 + 2];
 
   /// Where its stored bytes start in the bytes [LwDocument.parse] was given, after the section's length
@@ -12309,6 +12363,46 @@ final class LwTextRunRows extends LwRows {
   ///
   /// A value whose high byte is 0x01 is held as the file holds it, and its meaning is not established.
   int color(int i) => _u32[i * 3 + 2];
+}
+
+/// One run of undecoded bytes, the bytes [LwTable.coverages] counts, in the file [LwDocument.emit]
+/// writes in the [LwEmitForm.inflated] form.
+///
+/// The rows are in file order and do not overlap. The undecoded count of a section that holds no file
+/// is the sum of the lengths of its rows; a section that holds a file has none here, and the inner
+/// document's own [LwTable.undecodedRanges] places its bytes.
+final class LwUndecodedRangeRows extends LwRows {
+  LwUndecodedRangeRows._(LwDocument? document, _Rows rows)
+    : _u32 = _u32Of(rows.bytes),
+      _u16 = _u16Of(rows.bytes),
+      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
+  static const int rowSize = 20;
+  final Uint32List _u32;
+  final Uint16List _u16;
+  @override
+  LwTable get tableId => LwTable.undecodedRanges;
+
+  /// Where it starts in the [LwEmitForm.inflated] emission.
+  int at(int i) => _u32[i * 5];
+
+  /// The rows whose [at] is [value], found by bisection: the rows ascend by it.
+  ({int first, int count}) rowsByAt(int value) => _rowsBy(at, value);
+  int len(int i) => _u32[i * 5 + 1];
+
+  /// The section whose body holds it.
+  ///
+  /// Rows of [LwSectionRows].
+  int section(int i) => _u32[i * 5 + 2];
+
+  /// The table of the stored row that holds the bytes.
+  LwTable? table(int i) {
+    final t = _u16[i * 10 + 6];
+    return t < LwTable.values.length ? LwTable.values[t] : null;
+  }
+
+  /// Values: [LwUndecodedWhy].
+  LwUndecodedWhy why(int i) => LwUndecodedWhy.values[_u16[i * 10 + 7]];
+  int row(int i) => _u32[i * 5 + 4];
 }
 
 /// What the reader knows of one section tag.

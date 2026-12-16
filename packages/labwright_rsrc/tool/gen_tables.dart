@@ -256,7 +256,7 @@ String _docOf(Map<String, dynamic> doc) => LwDescriptionModel.docText(doc);
   final text = File(description).readAsStringSync();
   final model = LwDescriptionModel.parse(text);
   final json = model.json;
-  if (json['version'] != 2) throw StateError('$description is not a description this generator reads');
+  if (json['version'] != 3) throw StateError('$description is not a description this generator reads');
   final tables = [
     for (final t in model.tables)
       _Table(t.id, t.tableName, t.name, t.doc, t.rowSize, t.layerName, [
@@ -294,6 +294,7 @@ String _docOf(Map<String, dynamic> doc) => LwDescriptionModel.docText(doc);
     for (final e in enumsJson)
       if (e['c_name'] != 'lw_table')
         e['name'] as String: _Enum(e['c_name'] as String, false)
+          ..isOpen = e['open'] == true
           ..values.addAll([
             for (final v in (e['values'] as List).cast<Map<String, dynamic>>())
               _Value(v['name'] as String, _withMark(v), (v['value'] as int).toUnsigned(32)),
@@ -938,7 +939,7 @@ String _key(_Table t, int key) =>
     t.fields.any((f) => f.isKey && f.type == 'fourcc') ? '0x${key.toRadixString(_hex)}' : '$key';
 
 String _withMark(Map<String, dynamic> v) {
+  final marks = [if (v['role_unknown'] == true) 'role not known', if (v['observed'] == false) 'not observed'];
   final doc = _docOf(v['doc'] as Map<String, dynamic>);
-  if (v['observed'] != false) return doc;
-  return doc.isEmpty ? 'not observed' : '$doc; not observed';
+  return [if (doc.isNotEmpty) doc, ...marks].join('; ');
 }

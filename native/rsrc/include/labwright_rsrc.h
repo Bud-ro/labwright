@@ -55,6 +55,9 @@ extern "C" {
  *     the field's type.
  *   - A value's comment ends "; not observed" when no examined file holds it, or is "not observed"
  *     alone, which the description gives as the value's "observed".
+ *   - A value's comment ends "; role not known" when the reader isolates it but its role is not
+ *     known, or is "role not known" alone, which the description gives as the value's
+ *     "role_unknown".
  *   - A declaration whose name and type say all there is to say has no comment.
  *   - The first sentence of a comment is a complete summary. The bindings show it alone first.
  *
@@ -186,10 +189,10 @@ extern "C" {
  *   form. lw_coverage.stored_at places a section in the bytes given to lw_parse.
  * Not understood. From the largest to the smallest grain: a section with its head row in
  *   LW_T_OPAQUE (LW_T_FAULT says why when a reading failed); an undecoded span; a classed span; a
- *   field whose role is not known. LW_T_COVERAGE counts the undecoded bytes of each section, as
- *   lw_coverage.undecoded defines them. It does not count classed bytes, nor fields whose role is
- *   not known.
- * Versions. A LabVIEW version is written major.minor, as 8.6 or 10.0. lw_version.version says how a
+ *   field whose role is not known. LW_T_COVERAGE counts the undecoded bytes of each section, and
+ *   LW_T_UNDECODED_RANGE places them and says why each counts. Neither counts classed bytes, nor
+ *   fields whose role is not known.
+ * Versions. A LabVIEW version is written major.minor, as 8.6 or 10.0. lw_version_word says how a
  *   version word holds it. These versions change the layout of the file:
  *   - 8.6: one type pool per file (the VCTP section) replaces the types each section carried;
  *     a label's text is in the heap, not in a TRec section; a diagram structure's bounds are added
@@ -245,6 +248,28 @@ typedef uint32_t lw_fourcc;
 
 /* The bits of an IEEE single-precision float. Read it in C by copying the bits into a float. */
 typedef uint32_t lw_float_bits;
+
+/* A LabVIEW version held in a word: the major version as a BCD byte in bits 24 to 31, the minor in
+ * bits 20 to 23, the patch in bits 16 to 19, the stage byte (lw_version_stage) in bits 8 to 15 and the
+ * build byte in bits 0 to 7. 0x08608001 is 8.6 release build 1. */
+typedef uint32_t lw_version_word;
+
+/* The stage byte of a version word. */
+typedef enum lw_version_stage : uint8_t {
+  LW_VERSION_STAGE_DEVELOPMENT = 32,
+  LW_VERSION_STAGE_ALPHA = 64,
+  LW_VERSION_STAGE_BETA = 96,
+  LW_VERSION_STAGE_RELEASE = 128
+} lw_version_stage;
+
+/* A type index: a type of a pool counted from 0, type index i being row types_first + i of
+ * LW_T_TYPE. The description's types_in of the row's table says which pool. */
+typedef uint32_t lw_type_index;
+
+/* A top-level position: an entry of a pool's top-level list counted from 1, position p being the
+ * type index that row top_types_first + p - 1 of LW_T_WORD holds. The description's types_in of the
+ * row's table says which pool. */
+typedef uint32_t lw_top_position;
 
 /* A type code: the key of a row of LW_T_TYPE_CODE. */
 typedef uint8_t lw_type_code_key;
@@ -318,7 +343,8 @@ LW_API const void *lw_rows(const lw_doc *doc, lw_table table, uint32_t *count);
 /* lw_build_groups: The groups of derived tables that one call builds together. They are: object
    and reference; summary; object_text, label and text_run; structure, frame and case_range;
    constant and derived_word; node, terminal, wire, wire_end, wire_segment, control, draw and
-   derived_text; link_name and link_path; type_view and type_member; utf8_text; coverage; extent. */
+   derived_text; link_name and link_path; type_view and type_member; utf8_text; coverage; extent;
+   undecoded_range. */
 
 /* The byte pool that the spans of the document's rows point into, and its length in *len (`len` may
  * be null). With a null document, the catalog pool, which the spans of catalog rows point into. An
@@ -591,6 +617,7 @@ typedef enum lw_table : uint16_t {
   LW_T_OBJECT_TEXT,         /* lw_object_text */
   LW_T_LABEL,               /* lw_label */
   LW_T_TEXT_RUN,            /* lw_text_run */
+  LW_T_UNDECODED_RANGE,     /* lw_undecoded_range */
 
   /* CATALOG */
   LW_T_TAG,                 /* lw_tag */
@@ -1228,16 +1255,16 @@ typedef struct lw_type_view {
 /* Bits of a function parameter's flag word (lw_type_member.flags). */
 typedef enum lw_parameter_flags : uint32_t {
   LW_PARAMETER_FLAG_OUTPUT = 0x100, /* an output: the control on its slot is an indicator */
-  LW_PARAMETER_FLAG_BIT9 = 0x200, /* not established */
+  LW_PARAMETER_FLAG_BIT9 = 0x200, /* role not known */
   LW_PARAMETER_FLAG_BIT10 = 0x400, /* set only on outputs. The low byte of the word is then observed to name an input
-                                      slot, mostly one of the same type code; not established */
+                                      slot, mostly one of the same type code; role not known */
   LW_PARAMETER_FLAG_RECOMMENDED = 0x800,
   LW_PARAMETER_FLAG_REQUIRED = 0x1000, /* a required parameter. Whether a parameter with neither this nor
                                           LW_PARAMETER_FLAG_RECOMMENDED is optional is not established */
   LW_PARAMETER_FLAG_BIT15 = 0x8000, /* set only on parameters whose type is a refnum of kind class instance (a
-                                       LabVIEW class); not established */
-  LW_PARAMETER_FLAG_BIT16 = 0x10000, /* not established */
-  LW_PARAMETER_FLAG_BIT17 = 0x20000 /* not established */
+                                       LabVIEW class); role not known */
+  LW_PARAMETER_FLAG_BIT16 = 0x10000, /* role not known */
+  LW_PARAMETER_FLAG_BIT17 = 0x20000 /* role not known */
 } lw_parameter_flags;
 
 /* One member of a cluster or one parameter of a function, in order. The members of the view of
@@ -1491,17 +1518,10 @@ typedef struct lw_coverage {
   lw_section_row section;
   uint32_t inflated_len;    /* the length of its body, inflated; for a section that holds a file, the length of that
                                file's LW_EMIT_FORM_INFLATED emission */
-  uint32_t undecoded;       /* how many of those bytes are undecoded. These count:
-                               1. the bytes of every undecoded span;
-                               2. the bytes of an LW_RECORD_SHAPE_BYTES record whose id has no row of LW_T_ATTRIBUTE,
-                               or one of value kind LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER;
-                               3. the bytes of a defaultData record (attribute 0x25a) from which no control's default
-                               value of a kind other than LW_CONSTANT_KIND_UNDECODED was read. A value is read only
-                               when the walk of its type takes all of its bytes, the one 0x00 after an all-zero value
-                               included. A value read only in part, such as a cluster with a member the reader cannot
-                               read, is LW_CONSTANT_KIND_UNDECODED, and all its bytes count. A data slot's value is
-                               framed by its entry's type and does not count. For a section that holds a file, the
-                               sum of the inner document's counts, at most `inflated_len` */
+  uint32_t undecoded;       /* how many of those bytes are undecoded: the bytes of the section's rows of
+                               LW_T_UNDECODED_RANGE, each counted for the reason lw_undecoded_why gives. A data
+                               slot's value is framed by its entry's type and does not count. For a section that
+                               holds a file, the sum of the inner document's counts, at most `inflated_len` */
   uint32_t stored_at;       /* where its stored bytes start in the bytes lw_parse was given, after the section's
                                length word, counting lw_file.image_at. For a document from lw_open, the offset in its
                                section's inflated body. 0 for a document an edit made */
@@ -1587,6 +1607,34 @@ typedef struct lw_extent {
   uint32_t at;            /* where it starts in the LW_EMIT_FORM_INFLATED emission */
   uint32_t len;           /* how many bytes it takes */
 } lw_extent;
+
+/* Why bytes are undecoded. */
+typedef enum lw_undecoded_why : uint16_t {
+  LW_UNDECODED_WHY_FIELD = 0, /* they are an undecoded field of the row, whose field extent (LW_T_EXTENT) has the
+                                 same at and len */
+  LW_UNDECODED_WHY_ATTRIBUTE_NOT_READ = 1, /* they are the value of an LW_RECORD_SHAPE_BYTES record whose id has no
+                                              row of LW_T_ATTRIBUTE, or one of value kind LW_VALUE_KIND_UNKNOWN or
+                                              LW_VALUE_KIND_NUMBER: the reader reads nothing of them */
+  LW_UNDECODED_WHY_DEFAULT_NOT_READ = 2 /* they are the value of a defaultData record (attribute 0x25a) from which no
+                                           control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED
+                                           was read. A value is read only when the walk of its type takes all of its
+                                           bytes, the one 0x00 after an all-zero value included. A value read only in
+                                           part, such as a cluster with a member the reader cannot read, is
+                                           LW_CONSTANT_KIND_UNDECODED, and all its bytes count */
+} lw_undecoded_why;
+
+/* One run of undecoded bytes, the bytes LW_T_COVERAGE counts, in the file lw_emit writes in the
+ * LW_EMIT_FORM_INFLATED form. The rows are in file order and do not overlap. The undecoded count of a
+ * section that holds no file is the sum of the lengths of its rows; a section that holds a file has
+ * none here, and the inner document's own LW_T_UNDECODED_RANGE places its bytes. */
+typedef struct lw_undecoded_range {
+  uint32_t at;              /* where it starts in the LW_EMIT_FORM_INFLATED emission */
+  uint32_t len;
+  lw_section_row section;   /* the section whose body holds it */
+  lw_table table;           /* the table of the stored row that holds the bytes */
+  lw_undecoded_why why;
+  uint32_t row;
+} lw_undecoded_range;
 
 /* ---- STORED: the container ------------------------------------------------------------ */
 
@@ -1724,11 +1772,12 @@ typedef struct lw_record {
   uint32_t end;            /* one past the last row inside its scope; its own row + 1 when it opens none */
   uint16_t id;             /* its id: 10 bits, the page in bits 8 and 9. The row of LW_T_ATTRIBUTE that documents it
                               has the key (space << 16) | id, where space is the lw_id_space of the record's shape
-                              and flags; an LW_RECORD_SHAPE_OBJECT record's id is documented in none */
+                              and flags, as the description's selector of this field gives it; an
+                              LW_RECORD_SHAPE_OBJECT record's id is documented in none */
   lw_record_shape shape;
   lw_record_flags flags;
   uint32_t value;          /* by shape. Which bytes of LW_RECORD_SHAPE_BYTES records are undecoded,
-                              lw_coverage.undecoded says */
+                              LW_T_UNDECODED_RANGE says */
   uint32_t extent;         /* by shape */
 } lw_record;
 
@@ -1870,7 +1919,7 @@ typedef struct lw_type_map {
   lw_type_map_form form;
   lw_type_pool_row pool;    /* the pool its entries index: the file's pool, or in the inline form the section's own;
                                LW_NONE in the indexed form when the document holds no VCTP pool */
-  uint32_t first_position;  /* indexed form: the top-level position its first entry describes, counted from 1 */
+  lw_top_position first_position; /* indexed form: the top-level position its first entry describes */
   lw_type_map_entry_row entries_first;
   uint32_t entries_count;
 } lw_type_map;
@@ -1905,9 +1954,9 @@ typedef struct lw_type_map_entry {
 
 /* How a heap type list is written. The comment of each form says what lw_heap_type_list's fields hold. */
 typedef enum lw_heap_type_list_form : uint32_t {
-  LW_HEAP_TYPE_LIST_FORM_COMPACT = 0, /* a: how many types the heaps use. b: the top-level position of the first,
-                                         counted from 1. An object's typeDescIndex attribute (0x13a) is a position in
-                                         that run, counted from 1 */
+  LW_HEAP_TYPE_LIST_FORM_COMPACT = 0, /* a: how many types the heaps use. b: the top-level position of the first. An
+                                         object's typeDescIndex attribute (0x13a) is a position in that run, counted
+                                         from 1 */
   LW_HEAP_TYPE_LIST_FORM_WORD = 1, /* a: one word; role not known */
   LW_HEAP_TYPE_LIST_FORM_INLINE = 2, /* pool: the section's own pool. words: one type index per heap type; an
                                         object's typeDescIndex attribute (0x13a) is a position in words, counted from
@@ -2155,9 +2204,7 @@ typedef struct lw_digest {
 /* A version record: the version of LabVIEW that saved the file, or of a part of it. */
 typedef struct lw_version {
   lw_section_row section;
-  uint32_t version;         /* the version word: the major version as a BCD byte in bits 24 to 31, the minor in bits
-                               20 to 23, the patch in bits 16 to 19, a stage byte in bits 8 to 15 and a build byte in
-                               bits 0 to 7 */
+  lw_version_word version;
   uint16_t region;
   uint16_t reserved;
   lw_span version_text;     /* text: the version as text */
@@ -2254,7 +2301,7 @@ typedef enum lw_vi_window_flags : uint16_t {
   LW_VI_WINDOW_FLAG_CAN_RESIZE = 0x10,
   LW_VI_WINDOW_FLAG_CAN_MINIMIZE = 0x20,
   LW_VI_WINDOW_FLAG_TRANSPARENT = 0x40,
-  LW_VI_WINDOW_FLAG_BIT9 = 0x200 /* observed set exactly when LW_VI_WINDOW_FLAG_FLOATING is */
+  LW_VI_WINDOW_FLAG_BIT9 = 0x200 /* observed set exactly when LW_VI_WINDOW_FLAG_FLOATING is; role not known */
 } lw_vi_window_flags;
 
 /* Bits of lw_save_record.hidden_button_flags, the toolbar buttons hidden while the VI runs, whose name is
@@ -2350,8 +2397,8 @@ typedef enum lw_save_tail_form : uint32_t {
 /* The save record: a version word, the VI's kind, its settings and its status bits. */
 typedef struct lw_save_record {
   lw_section_row section;
-  uint32_t version;         /* a version word, laid out as lw_version.version, whose patch digit is 0. It is not the
-                               full version that saved the file, which the row lw_summary.version_row names holds */
+  lw_version_word version;  /* the version that saved the record, with a patch digit of 0. It is not the full version
+                               that saved the file, which the row lw_summary.version_row names holds */
   lw_vi_status_flags status_flags;
   lw_vi_option_flags option_flags;
   uint32_t flags_12;        /* further option bits */
@@ -2455,8 +2502,7 @@ typedef enum lw_type_ref_form : uint32_t {
 typedef struct lw_type_ref {
   lw_section_row section;
   lw_type_ref_form form;
-  uint32_t index;           /* LW_TYPE_REF_FORM_INDEX: the top-level position, counted from 1, in the document's one
-                               VCTP pool */
+  lw_top_position index;    /* LW_TYPE_REF_FORM_INDEX: the top-level position in the document's one VCTP pool */
   lw_type_pool_row pool;    /* LW_TYPE_REF_FORM_POOL: the section's own pool; otherwise LW_NONE */
   lw_span rest;             /* undecoded: LW_TYPE_REF_FORM_PREFIXED: the bytes after the length */
 } lw_type_ref;
@@ -2675,7 +2721,7 @@ typedef struct lw_tag_entry {
  * variant. */
 typedef struct lw_variant {
   lw_section_row section;
-  uint32_t version;         /* the version word, laid out as lw_version.version */
+  lw_version_word version;
   lw_type_pool_row pool;    /* its types and top-level list: a pool of grammar LW_TYPE_GRAMMAR_VARIANT */
   lw_span name;             /* text: an attribute's name; empty for a variant that is not an attribute */
   lw_span data;             /* the value of the one top-level type, flattened by it; empty when the list is empty */
@@ -2932,16 +2978,16 @@ typedef struct lw_directory {
  * File layout: eight big-endian u32 words and a Pascal string, then zero bytes up to a multiple of four
  * bytes from the start of the section. */
 typedef struct lw_directory_entry {
-  uint32_t id;           /* the id of the UCRF section that holds the member; the member is the row lw_find(doc,
-                            LW_T_SECTION, ((uint64_t)0x55435246 << 32) | id) gives, 0x55435246 being UCRF */
-  lw_fourcc kind;        /* the member's kind, as lw_file.kind gives it for a member that is a file */
-  uint32_t version;      /* the member's lw_save_record.version, where the member has one */
+  uint32_t id;              /* the id of the UCRF section that holds the member; the member is the row lw_find(doc,
+                               LW_T_SECTION, ((uint64_t)0x55435246 << 32) | id) gives, 0x55435246 being UCRF */
+  lw_fourcc kind;           /* the member's kind, as lw_file.kind gives it for a member that is a file */
+  lw_version_word version;  /* the member's lw_save_record.version, where the member has one */
   uint32_t unknown_12;
   uint32_t unknown_16;
   uint32_t unknown_20;
   uint32_t unknown_24;
   uint32_t unknown_28;
-  lw_span name;          /* text: the member's name, as its UCRF section is named */
+  lw_span name;             /* text: the member's name, as its UCRF section is named */
 } lw_directory_entry;
 
 /* ---- CATALOG -------------------------------------------------------------------------- */

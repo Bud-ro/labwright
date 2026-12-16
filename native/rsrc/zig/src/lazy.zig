@@ -208,6 +208,30 @@ fn computeExtents(d: *Doc) Error!void {
     d.tables[Table.extent.id()] = try doc_file.Block.fromSlice(rows.Extent, list);
 }
 
+fn computeUndecoded(d: *Doc) Error!void {
+    try d.extents_once.run(d, computeExtents);
+    const read = try readDefaults(d);
+    defer gpa.free(read);
+    const records = d.get(.record);
+    const value_field = comptime rows.fieldIndex(.record, "value");
+    var out: std.ArrayList(rows.UndecodedRange) = .empty;
+    defer out.deinit(gpa);
+    var section: u32 = rows.none;
+    for (d.get(.extent)) |e| {
+        if (e.table == Table.section.id() and e.field_index == rows.no_field) section = e.row;
+        if (e.field_index == rows.no_field or e.len == 0) continue;
+        const info = rows.lw_describe(e.table) orelse continue;
+        const why: ?summary.UndecodedWhy = if (info.fields[e.field_index].type == @backingInt(rows.FieldType.undecoded))
+            .field
+        else if (e.table == Table.record.id() and e.field_index == value_field and e.row < records.len)
+            summary.unreadWhy(records[e.row], read)
+        else
+            null;
+        try out.append(gpa, .{ .at = e.at, .len = e.len, .section = section, .table = e.table, .why = @backingInt(why orelse continue), .row = e.row });
+    }
+    d.tables[Table.undecoded_range.id()] = try doc_file.Block.fromSlice(rows.UndecodedRange, try out.toOwnedSlice(gpa));
+}
+
 fn innerCoverage(doc: *const Doc, section: u32) Error!u64 {
     const s = doc.get(.section)[section];
     const inner = doc.inner(s.body) orelse return 0;
@@ -245,6 +269,7 @@ pub fn ensure(doc: *const Doc, t: Table) Error!void {
     switch (t) {
         .object, .reference => try d.objects_once.run(d, computeObjects),
         .extent => try d.extents_once.run(d, computeExtents),
+        .undecoded_range => try d.undecoded_once.run(d, computeUndecoded),
         .coverage => try d.coverage_once.run(d, computeCoverage),
         .link_name, .link_path => try d.links_once.run(d, computeLinks),
         .type_view, .type_member => try d.type_view_once.run(d, computeTypeViews),

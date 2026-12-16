@@ -26,6 +26,9 @@
 //!     the field's type.
 //!   - A value's comment ends "; not observed" when no examined file holds it, or is "not observed"
 //!     alone, which the description gives as the value's "observed".
+//!   - A value's comment ends "; role not known" when the reader isolates it but its role is not
+//!     known, or is "role not known" alone, which the description gives as the value's
+//!     "role_unknown".
 //!   - A declaration whose name and type say all there is to say has no comment.
 //!   - The first sentence of a comment is a complete summary. The bindings show it alone first.
 //!
@@ -157,10 +160,10 @@
 //!   form. lw_coverage.stored_at places a section in the bytes given to lw_parse.
 //! Not understood. From the largest to the smallest grain: a section with its head row in
 //!   LW_T_OPAQUE (LW_T_FAULT says why when a reading failed); an undecoded span; a classed span; a
-//!   field whose role is not known. LW_T_COVERAGE counts the undecoded bytes of each section, as
-//!   lw_coverage.undecoded defines them. It does not count classed bytes, nor fields whose role is
-//!   not known.
-//! Versions. A LabVIEW version is written major.minor, as 8.6 or 10.0. lw_version.version says how a
+//!   field whose role is not known. LW_T_COVERAGE counts the undecoded bytes of each section, and
+//!   LW_T_UNDECODED_RANGE places them and says why each counts. Neither counts classed bytes, nor
+//!   fields whose role is not known.
+//! Versions. A LabVIEW version is written major.minor, as 8.6 or 10.0. lw_version_word says how a
 //!   version word holds it. These versions change the layout of the file:
 //!   - 8.6: one type pool per file (the VCTP section) replaces the types each section carried;
 //!     a label's text is in the heap, not in a TRec section; a diagram structure's bounds are added
@@ -289,6 +292,29 @@ pub const Fourcc = declare.Fourcc;
 /// The bits of an IEEE single-precision float. Read it in C by copying the bits into a float.
 pub const FloatBits = declare.FloatBits;
 
+/// A LabVIEW version held in a word: the major version as a BCD byte in bits 24 to 31, the minor in
+/// bits 20 to 23, the patch in bits 16 to 19, the stage byte (lw_version_stage) in bits 8 to 15 and the
+/// build byte in bits 0 to 7. 0x08608001 is 8.6 release build 1.
+pub const VersionWord = declare.VersionWord;
+
+/// The stage byte of a version word.
+pub const VersionStage = enum(u8) {
+    development = 0x20,
+    alpha = 0x40,
+    beta = 0x60,
+    release = 0x80,
+    _,
+};
+
+/// A type index: a type of a pool counted from 0, type index i being row types_first + i of
+/// LW_T_TYPE. The description's types_in of the row's table says which pool.
+pub const TypeIndex = declare.TypeIndex;
+
+/// A top-level position: an entry of a pool's top-level list counted from 1, position p being the
+/// type index that row top_types_first + p - 1 of LW_T_WORD holds. The description's types_in of the
+/// row's table says which pool.
+pub const TopPosition = declare.TopPosition;
+
 /// A type code: the key of a row of LW_T_TYPE_CODE.
 pub const TypeCodeKey = Key(.type_code, u8);
 
@@ -371,6 +397,7 @@ pub const build_groups: BuildGroups = &.{
     &.{.utf8_text},
     &.{.coverage},
     &.{.extent},
+    &.{.undecoded_range},
 };
 
 /// The byte pool that the spans of the document's rows point into, and its length in *len (`len` may
@@ -684,6 +711,7 @@ pub const Table = enum(u16) {
     object_text,
     label,
     text_run,
+    undecoded_range,
     tag,
     class,
     attribute,
@@ -1529,24 +1557,22 @@ pub const ParameterFlags = packed struct(u32) {
     _0: u8 = 0,
     /// an output: the control on its slot is an indicator
     output: bool = false,
-    /// not established
     bit9: bool = false,
     /// set only on outputs. The low byte of the word is then observed to name an input slot, mostly
-    /// one of the same type code; not established
+    /// one of the same type code
     bit10: bool = false,
     recommended: bool = false,
     /// a required parameter. Whether a parameter with neither this nor
     /// LW_PARAMETER_FLAG_RECOMMENDED is optional is not established
     required: bool = false,
     _13: u2 = 0,
-    /// set only on parameters whose type is a refnum of kind class instance (a LabVIEW class); not
-    /// established
+    /// set only on parameters whose type is a refnum of kind class instance (a LabVIEW class)
     bit15: bool = false,
-    /// not established
     bit16: bool = false,
-    /// not established
     bit17: bool = false,
     _18: u14 = 0,
+
+    pub const role_unknown = [_]std.meta.FieldEnum(ParameterFlags){ .bit9, .bit10, .bit15, .bit16, .bit17 };
 };
 
 /// One member of a cluster or one parameter of a function, in order. The members of the view of
@@ -1925,17 +1951,10 @@ pub const Coverage = extern struct {
     /// the length of its body, inflated; for a section that holds a file, the length of that file's
     /// LW_EMIT_FORM_INFLATED emission
     inflated_len: u32,
-    /// how many of those bytes are undecoded. These count:
-    /// 1. the bytes of every undecoded span;
-    /// 2. the bytes of an LW_RECORD_SHAPE_BYTES record whose id has no row of LW_T_ATTRIBUTE, or
-    /// one of value kind LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER;
-    /// 3. the bytes of a defaultData record (attribute 0x25a) from which no control's default value
-    /// of a kind other than LW_CONSTANT_KIND_UNDECODED was read. A value is read only when the walk
-    /// of its type takes all of its bytes, the one 0x00 after an all-zero value included. A value
-    /// read only in part, such as a cluster with a member the reader cannot read, is
-    /// LW_CONSTANT_KIND_UNDECODED, and all its bytes count. A data slot's value is framed by its
-    /// entry's type and does not count. For a section that holds a file, the sum of the inner
-    /// document's counts, at most `inflated_len`
+    /// how many of those bytes are undecoded: the bytes of the section's rows of
+    /// LW_T_UNDECODED_RANGE, each counted for the reason lw_undecoded_why gives. A data slot's value
+    /// is framed by its entry's type and does not count. For a section that holds a file, the sum of
+    /// the inner document's counts, at most `inflated_len`
     undecoded: u32,
     /// where its stored bytes start in the bytes lw_parse was given, after the section's length
     /// word, counting lw_file.image_at. For a document from lw_open, the offset in its section's
@@ -2067,6 +2086,48 @@ pub const Extent = extern struct {
         .layer = .derived,
         .select = &.{
             select(Extent, .row, .table, &.{}, .selected_table_row),
+        },
+    };
+};
+
+/// Why bytes are undecoded.
+pub const UndecodedWhy = enum(u16) {
+    /// they are an undecoded field of the row, whose field extent (LW_T_EXTENT) has the same at and
+    /// len
+    field,
+    /// they are the value of an LW_RECORD_SHAPE_BYTES record whose id has no row of LW_T_ATTRIBUTE,
+    /// or one of value kind LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER: the reader reads nothing
+    /// of them
+    attribute_not_read,
+    /// they are the value of a defaultData record (attribute 0x25a) from which no control's default
+    /// value of a kind other than LW_CONSTANT_KIND_UNDECODED was read. A value is read only when the
+    /// walk of its type takes all of its bytes, the one 0x00 after an all-zero value included. A value
+    /// read only in part, such as a cluster with a member the reader cannot read, is
+    /// LW_CONSTANT_KIND_UNDECODED, and all its bytes count
+    default_not_read,
+};
+
+/// One run of undecoded bytes, the bytes LW_T_COVERAGE counts, in the file lw_emit writes in the
+/// LW_EMIT_FORM_INFLATED form. The rows are in file order and do not overlap. The undecoded count of a
+/// section that holds no file is the sum of the lengths of its rows; a section that holds a file has
+/// none here, and the inner document's own LW_T_UNDECODED_RANGE places its bytes.
+pub const UndecodedRange = extern struct {
+    /// where it starts in the LW_EMIT_FORM_INFLATED emission
+    at: u32,
+    len: u32,
+    /// the section whose body holds it
+    section: Ref(.section),
+    /// the table of the stored row that holds the bytes
+    table: Table,
+    why: UndecodedWhy,
+    row: AnyRow,
+
+    pub const meta: Meta(UndecodedRange) = .{
+        .table = .undecoded_range,
+        .layer = .derived,
+        .sorted = &.{.at},
+        .select = &.{
+            select(UndecodedRange, .row, .table, &.{}, .selected_table_row),
         },
     };
 };
@@ -2306,12 +2367,13 @@ pub const Record = extern struct {
     /// one past the last row inside its scope; its own row + 1 when it opens none
     end: u32,
     /// its id: 10 bits, the page in bits 8 and 9. The row of LW_T_ATTRIBUTE that documents it has
-    /// the key (space << 16) | id, where space is the lw_id_space of the record's shape and flags;
-    /// an LW_RECORD_SHAPE_OBJECT record's id is documented in none
+    /// the key (space << 16) | id, where space is the lw_id_space of the record's shape and flags, as
+    /// the description's selector of this field gives it; an LW_RECORD_SHAPE_OBJECT record's id is
+    /// documented in none
     id: u16,
     shape: RecordShape,
     flags: RecordFlags,
-    /// by shape. Which bytes of LW_RECORD_SHAPE_BYTES records are undecoded, lw_coverage.undecoded
+    /// by shape. Which bytes of LW_RECORD_SHAPE_BYTES records are undecoded, LW_T_UNDECODED_RANGE
     /// says
     value: u32,
     /// by shape
@@ -2322,6 +2384,15 @@ pub const Record = extern struct {
         .layer = .stored,
         .placed_fields = true,
         .select = &.{
+            select(Record, .id, .shape, &.{
+                .{ .when = .object, .is = .int },
+                .{ .when = .bytes, .also = declare.also(Record, .flags, .{ .opcode = true }), .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(IdSpace.opcode) } } },
+                .{ .when = .bytes, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(IdSpace.attribute) } } },
+                .{ .when = .number, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(IdSpace.attribute) } } },
+                .{ .when = .reference, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(IdSpace.reference) } } },
+                .{ .when = .list, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(IdSpace.list) } } },
+                .{ .when = .token, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(IdSpace.token) } } },
+            }, .nothing),
             select(Record, .value, .shape, &.{ .{ .when = .object, .is = .int }, .{ .when = .list, .is = .{ .rows = .item } }, .{ .when = .number, .is = .int }, .{ .when = .bytes, .is = .span }, .{ .when = .reference, .is = .int }, .{ .when = .token, .is = .int } }, .nothing),
         },
     };
@@ -2497,8 +2568,9 @@ pub const Type = extern struct {
         .table = .type,
         .layer = .stored,
         .placed_fields = true,
+        .types_in = .owner,
         .select = &.{
-            select(Type, .a, .shape, &.{ .{ .when = .numeric, .is = .int }, .{ .when = .@"enum", .is = .int }, .{ .when = .string, .is = .int }, .{ .when = .array, .is = .int }, .{ .when = .function, .is = .int }, .{ .when = .measure, .is = .{ .code = .measure_flavor } }, .{ .when = .refnum, .is = .{ .code = .refnum_kind } }, .{ .when = .pointer, .is = .int }, .{ .when = .typedef, .is = .int }, .{ .when = .poly, .is = .int }, .{ .when = .tag, .is = .int }, .{ .when = .block, .is = .int }, .{ .when = .block_of, .is = .int }, .{ .when = .holder, .is = .int }, .{ .when = .unit, .is = .int } }, .nothing),
+            select(Type, .a, .shape, &.{ .{ .when = .numeric, .is = .int }, .{ .when = .@"enum", .is = .int }, .{ .when = .string, .is = .int }, .{ .when = .array, .is = .type_index }, .{ .when = .function, .is = .int }, .{ .when = .measure, .is = .{ .code = .measure_flavor } }, .{ .when = .refnum, .is = .{ .code = .refnum_kind } }, .{ .when = .pointer, .is = .type_index }, .{ .when = .typedef, .is = .int }, .{ .when = .poly, .is = .int }, .{ .when = .tag, .is = .int }, .{ .when = .block, .is = .int }, .{ .when = .block_of, .is = .type_index }, .{ .when = .holder, .is = .type_index }, .{ .when = .unit, .is = .int } }, .nothing),
             select(Type, .b, .shape, &.{ .{ .when = .function, .is = .int }, .{ .when = .refnum, .is = .int }, .{ .when = .typedef, .is = .{ .row = .type } }, .{ .when = .tag, .is = .int }, .{ .when = .block_of, .is = .int } }, .nothing),
             select(Type, .c, .shape, &.{.{ .when = .function, .is = .int }}, .nothing),
         },
@@ -2525,13 +2597,14 @@ pub const TypeMap = extern struct {
     /// the pool its entries index: the file's pool, or in the inline form the section's own;
     /// LW_NONE in the indexed form when the document holds no VCTP pool
     pool: Optional(Ref(.type_pool)),
-    /// indexed form: the top-level position its first entry describes, counted from 1
-    first_position: u32,
+    /// indexed form: the top-level position its first entry describes
+    first_position: TopPosition,
     entries: Run(.type_map_entry),
 
     pub const meta: Meta(TypeMap) = .{
         .table = .type_map,
         .layer = .stored,
+        .types_in = .pool_field,
     };
 };
 
@@ -2584,7 +2657,7 @@ pub const TypeMapEntry = extern struct {
 
 /// How a heap type list is written. The comment of each form says what lw_heap_type_list's fields hold.
 pub const HeapTypeListForm = enum(u32) {
-    /// a: how many types the heaps use. b: the top-level position of the first, counted from 1. An
+    /// a: how many types the heaps use. b: the top-level position of the first. An
     /// object's typeDescIndex attribute (0x13a) is a position in that run, counted from 1
     compact,
     /// a: one word; role not known
@@ -2615,6 +2688,10 @@ pub const HeapTypeList = extern struct {
         .table = .heap_type_list,
         .layer = .stored,
         .placed_fields = true,
+        .types_in = .document,
+        .select = &.{
+            select(HeapTypeList, .b, .form, &.{.{ .when = .compact, .is = .top_position }}, .nothing),
+        },
     };
 };
 
@@ -2730,17 +2807,17 @@ pub const LinkSlot = enum(u16) {
     basic_name,
     /// the path of the target file: a link's first path
     basic_path,
-    /// the four bytes after a path of no bytes; role not known
+    /// the four bytes after a path of no bytes
     path_empty_tail,
-    /// the bytes after the basic path, in files of LabVIEW 8.5 and later; role not known
+    /// the bytes after the basic path, in files of LabVIEW 8.5 and later
     basic_tail,
-    /// a number of two bytes, or of four when its top bit is set; role not known
+    /// a number of two bytes, or of four when its top bit is set
     two_word,
     /// from LabVIEW 14, a byte; unless it is 0xff, no LW_LINK_SLOT_VI_REFERENCE follows
     vi_reference_flag,
-    /// twelve bytes of a typed link; role not known
+    /// twelve bytes of a typed link
     vi_reference,
-    /// four bytes that end a typed link, from LabVIEW 12; role not known
+    /// four bytes that end a typed link, from LabVIEW 12
     typed_tail,
     /// words: oids of objects of the linking file that use the target
     offsets,
@@ -2749,29 +2826,29 @@ pub const LinkSlot = enum(u16) {
     /// the path of the file of the LabVIEW library that owns the target; empty when none is
     /// recorded
     heap_path,
-    /// a name an IUVI link holds after its paths; role not known
+    /// a name an IUVI link holds after its paths
     sub_vi_name,
     /// a byte; of a VIVI link, not 0 when a GUID follows
     flag,
-    /// bytes of a fixed length; role not known
+    /// bytes of a fixed length
     fixed_skip,
     /// a qualified name of a list of names and paths
     name,
     /// the path that follows an LW_LINK_SLOT_NAME
     path,
-    /// a boolean of one or two bytes; role not known
+    /// a boolean of one or two bytes
     boolean,
     /// a text with a four-byte length, whose role depends on the link's kind
     string,
     /// the number of entries of the list that follows
     count,
-    /// the head of an API cache; role not known
+    /// the head of an API cache
     api_cache_head,
-    /// numbers of an API cache; role not known
+    /// numbers of an API cache
     api_cache,
     /// LW_LINK_SLOT_OFFSETS of a link of kind DyOM, PNOM or one whose kind ends in PI
     heap_api_offsets,
-    /// four bytes before the offsets of a link to a file; role not known
+    /// four bytes before the offsets of a link to a file
     file_tail,
     /// the path of a .NET assembly, from LabVIEW 10
     assembly_path,
@@ -2781,22 +2858,23 @@ pub const LinkSlot = enum(u16) {
     function_name,
     /// a type descriptor, stepped over undecoded
     type_descriptor,
-    /// a top-level type index after the type descriptors; role not known
+    /// a top-level type index after the type descriptors
     top_index,
     /// the owners of a member, outermost first
     member_owners,
     /// the length byte of a member's name record
     member_length,
-    /// the tag byte of a member's name record; role not known
+    /// the tag byte of a member's name record
     member_tag,
     /// the member's name
     member_name,
     /// the GUID of a VIVI link, as 36 characters
     guid,
-    /// the counted bytes of an API cache, held as LW_LINK_PART_KIND_SKIP; role not known
+    /// the counted bytes of an API cache, held as LW_LINK_PART_KIND_SKIP
     api_cache_data,
 
     pub const not_observed = [_]LinkSlot{.assembly_name};
+    pub const role_unknown = [_]LinkSlot{ .path_empty_tail, .basic_tail, .two_word, .vi_reference, .typed_tail, .sub_vi_name, .fixed_skip, .boolean, .api_cache_head, .api_cache, .file_tail, .top_index, .member_tag, .api_cache_data };
 };
 
 /// One piece of a link's body. The pieces of a link are in file order.
@@ -3001,9 +3079,7 @@ pub const Digest = extern struct {
 /// A version record: the version of LabVIEW that saved the file, or of a part of it.
 pub const Version = extern struct {
     section: Ref(.section),
-    /// the version word: the major version as a BCD byte in bits 24 to 31, the minor in bits 20 to
-    /// 23, the patch in bits 16 to 19, a stage byte in bits 8 to 15 and a build byte in bits 0 to 7
-    version: u32,
+    version: VersionWord,
     region: u16,
     reserved: Reserved(u16),
     /// the version as text
@@ -3136,6 +3212,8 @@ pub const ViWindowFlags = packed struct(u16) {
     /// observed set exactly when LW_VI_WINDOW_FLAG_FLOATING is
     bit9: bool = false,
     _10: u6 = 0,
+
+    pub const role_unknown = [_]std.meta.FieldEnum(ViWindowFlags){.bit9};
 };
 
 /// Bits of lw_save_record.hidden_button_flags, the toolbar buttons hidden while the VI runs, whose name is
@@ -3277,9 +3355,9 @@ pub const SaveTailForm = enum(u32) {
 /// The save record: a version word, the VI's kind, its settings and its status bits.
 pub const SaveRecord = extern struct {
     section: Ref(.section),
-    /// a version word, laid out as lw_version.version, whose patch digit is 0. It is not the full
-    /// version that saved the file, which the row lw_summary.version_row names holds
-    version: u32,
+    /// the version that saved the record, with a patch digit of 0. It is not the full version that
+    /// saved the file, which the row lw_summary.version_row names holds
+    version: VersionWord,
     status_flags: ViStatusFlags,
     option_flags: ViOptionFlags,
     /// further option bits
@@ -3442,9 +3520,8 @@ pub const TypeRefForm = enum(u32) {
 pub const TypeRef = extern struct {
     section: Ref(.section),
     form: TypeRefForm,
-    /// LW_TYPE_REF_FORM_INDEX: the top-level position, counted from 1, in the document's one VCTP
-    /// pool
-    index: u32,
+    /// LW_TYPE_REF_FORM_INDEX: the top-level position in the document's one VCTP pool
+    index: TopPosition,
     /// LW_TYPE_REF_FORM_POOL: the section's own pool; otherwise LW_NONE
     pool: Optional(Ref(.type_pool)),
     /// LW_TYPE_REF_FORM_PREFIXED: the bytes after the length
@@ -3454,6 +3531,7 @@ pub const TypeRef = extern struct {
         .table = .type_ref,
         .layer = .stored,
         .placed_fields = true,
+        .types_in = .document,
     };
 };
 
@@ -3797,8 +3875,7 @@ pub const TagEntry = extern struct {
 /// variant.
 pub const Variant = extern struct {
     section: Ref(.section),
-    /// the version word, laid out as lw_version.version
-    version: u32,
+    version: VersionWord,
     /// its types and top-level list: a pool of grammar LW_TYPE_GRAMMAR_VARIANT
     pool: Ref(.type_pool),
     /// an attribute's name; empty for a variant that is not an attribute
@@ -4156,7 +4233,7 @@ pub const DirectoryEntry = extern struct {
     /// the member's kind, as lw_file.kind gives it for a member that is a file
     kind: Fourcc,
     /// the member's lw_save_record.version, where the member has one
-    version: u32,
+    version: VersionWord,
     unknown_12: u32,
     unknown_16: u32,
     unknown_20: u32,

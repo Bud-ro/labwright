@@ -153,6 +153,7 @@ pub const Doc = struct {
     packed_texts: []const PackedText = &.{},
     objects_once: Once = .{},
     extents_once: Once = .{},
+    undecoded_once: Once = .{},
     graph_once: Once = .{},
     coverage_once: Once = .{},
     links_once: Once = .{},

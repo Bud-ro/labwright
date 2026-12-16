@@ -2,8 +2,6 @@ const std = @import("std");
 const law = @import("law.zig");
 const Ctx = law.Ctx;
 
-const stage_shift = 8;
-const byte_mask = 0xff;
 const first_printable = 0x20;
 const delete = 0x7f;
 const tag_libn = law.tag("LIBN");
@@ -12,10 +10,10 @@ const kind_lvin = law.fourcc("LVIN");
 const tag_bfal = law.tag("BFAL");
 const tag_gcdi = law.tag("GCDI");
 
-const Stage = enum(u8) { development = 0x20, alpha = 0x40, beta = 0x60, release = 0x80, _ };
+const Stage = law.types.VersionStage;
 
-fn stageNamed(version: u32) bool {
-    return switch (@as(Stage, @fromBackingInt(@as(u8, @truncate(version >> stage_shift))))) {
+fn stageNamed(version: law.types.VersionWord) bool {
+    return switch (@as(Stage, @fromBackingInt(version.stage()))) {
         .development, .alpha, .beta, .release => true,
         _ => false,
     };
@@ -23,7 +21,7 @@ fn stageNamed(version: u32) bool {
 
 fn saveStageNamed(ctx: *Ctx) void {
     for (ctx.rows(.save_record), 0..) |s, i| {
-        if (!stageNamed(s.version)) ctx.fail(.save_record, i, "version 0x{x:0>8} has stage byte 0x{x:0>2}", .{ s.version, (s.version >> stage_shift) & byte_mask });
+        if (!stageNamed(s.version)) ctx.fail(.save_record, i, "version 0x{x:0>8} has stage byte 0x{x:0>2}", .{ @backingInt(s.version), s.version.stage() });
     }
 }
 
@@ -422,7 +420,7 @@ fn directoryMembers(ctx: *Ctx) void {
         if (d.version != directory_version or d.unknown_0 != 0 or d.unknown_12 != 0 or d.unknown_16 != 0) ctx.fail(.directory, s.body, "version {d}, words {d} {d} {d}", .{ d.version, d.unknown_0, d.unknown_12, d.unknown_16 });
         if (d.entries.count != members) ctx.fail(.directory, s.body, "{d} entries for {d} UCRF sections", .{ d.entries.count, members });
         for (d.entries.of(entries), law.num(d.entries.first)..) |e, k| {
-            if (e.unknown_16 != 0 or e.unknown_20 != 0 or (e.version >> stage_shift) & byte_mask != @backingInt(Stage.release)) ctx.fail(.directory_entry, k, "words {d} {d}, version 0x{x:0>8}", .{ e.unknown_16, e.unknown_20, e.version });
+            if (e.unknown_16 != 0 or e.unknown_20 != 0 or e.version.stage() != @backingInt(Stage.release)) ctx.fail(.directory_entry, k, "words {d} {d}, version 0x{x:0>8}", .{ e.unknown_16, e.unknown_20, @backingInt(e.version) });
             const m = for (sections, 0..) |u, j| {
                 if (u.tag == tag_ucrf and u.id == @as(i32, @bitCast(e.id))) break j;
             } else {
@@ -440,8 +438,8 @@ fn directoryMembers(ctx: *Ctx) void {
             const version = if (summary.len == 0) null else summary[0].version_row.get(versions);
             if (version == null) {
                 ctx.fail(.directory_entry, k, "a member without a version", .{});
-            } else if (version.?.version >> major_shift != e.version >> major_shift) {
-                ctx.fail(.directory_entry, k, "version 0x{x:0>8}, the member's 0x{x:0>8}", .{ e.version, version.?.version });
+            } else if (version.?.version.major() != e.version.major()) {
+                ctx.fail(.directory_entry, k, "version 0x{x:0>8}, the member's 0x{x:0>8}", .{ @backingInt(e.version), @backingInt(version.?.version) });
             }
         }
     }
@@ -492,7 +490,6 @@ fn tagValuesFramed(ctx: *Ctx) void {
     }
 }
 
-const major_shift = 24;
 
 const string_code = law.typeCode(0x30);
 const string_length_bytes = 4;
@@ -773,12 +770,10 @@ fn dataSpacesStopOnlyAtFaults(ctx: *Ctx) void {
     }
 }
 
-const patch_shift = 16;
-const nibble_mask = 0xf;
 
 fn savePatchZero(ctx: *Ctx) void {
     for (ctx.rows(.save_record), 0..) |s, i| {
-        if ((s.version >> patch_shift) & nibble_mask != 0) ctx.fail(.save_record, i, "version 0x{x:0>8}", .{s.version});
+        if (s.version.patch() != 0) ctx.fail(.save_record, i, "version 0x{x:0>8}", .{@backingInt(s.version)});
     }
 }
 

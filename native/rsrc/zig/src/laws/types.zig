@@ -92,7 +92,7 @@ fn typeMapPositions(ctx: *Ctx) void {
         for (m.entries.of(entries), 0..) |e, k| {
             const at: u32 = law.num(m.entries.first) + @as(u32, @intCast(k));
             if (m.form == .indexed) {
-                if (e.type_index != m.first_position + k) ctx.fail(.type_map_entry, at, "position {d} where {d} follows", .{ e.type_index, m.first_position + k });
+                if (e.type_index != @backingInt(m.first_position) + k) ctx.fail(.type_map_entry, at, "position {d} where {d} follows", .{ e.type_index, @backingInt(m.first_position) + k });
                 if (e.type_index == 0 or e.type_index > p.top_types.count) ctx.fail(.type_map_entry, at, "position {d} of {d} top-level types", .{ e.type_index, p.top_types.count });
             } else if (e.type_index >= p.types.count) {
                 ctx.fail(.type_map_entry, at, "type {d} of {d}", .{ e.type_index, p.types.count });
@@ -299,7 +299,7 @@ fn tagVersions(ctx: *Ctx) void {
             continue;
         }
         const version = words[t.extra_words.end() - 1].value;
-        if (version != saves[0].version) ctx.fail(.type, i, "version 0x{x:0>8}, the save record's 0x{x:0>8}", .{ version, saves[0].version });
+        if (version != @backingInt(saves[0].version)) ctx.fail(.type, i, "version 0x{x:0>8}, the save record's 0x{x:0>8}", .{ version, @backingInt(saves[0].version) });
     }
 }
 

@@ -10,6 +10,7 @@ const Doc = doc_file.Doc;
 const Span = rows.Span;
 const Table = rows.Table;
 const gpa = doc_file.gpa;
+pub const UndecodedWhy = @import("api").UndecodedWhy;
 const none = rows.none;
 
 const tags = struct {
@@ -183,6 +184,19 @@ const read: [2][payload_id_limit]bool = blk: {
 
 const default_data = 0x25a;
 
+/// Why the value of record `r` is undecoded, or null when it is read or the record holds no bytes.
+pub fn unreadWhy(r: rows.Record, read_defaults: []const u32) ?UndecodedWhy {
+    if (r.shape != @backingInt(rows.Shape.bytes)) return null;
+    const form: rows.Form = @bitCast(r.flags);
+    if (r.id >= payload_id_limit or !read[@intFromBool(form.opcode)][r.id]) return .attribute_not_read;
+    const default = !form.opcode and r.id == default_data and std.sort.binarySearch(u32, read_defaults, r.value, struct {
+        fn order(v: u32, x: u32) std.math.Order {
+            return std.math.order(v, x);
+        }
+    }.order) == null;
+    return if (default) .default_not_read else null;
+}
+
 fn unreadPayloads(doc: *const Doc, heap: u32, read_defaults: []const u32) u64 {
     const heaps = doc.get(.heap);
     if (heap >= heaps.len) return 0;
@@ -191,14 +205,7 @@ fn unreadPayloads(doc: *const Doc, heap: u32, read_defaults: []const u32) u64 {
     const stop: usize = @intCast(@min(@as(u64, h.records_first) + h.records_count, records.len));
     var sum: u64 = 0;
     for (records[@min(h.records_first, stop)..stop]) |r| {
-        if (r.shape != @backingInt(rows.Shape.bytes)) continue;
-        const form: rows.Form = @bitCast(r.flags);
-        const default = !form.opcode and r.id == default_data and std.sort.binarySearch(u32, read_defaults, r.value, struct {
-            fn order(v: u32, x: u32) std.math.Order {
-                return std.math.order(v, x);
-            }
-        }.order) == null;
-        if (r.id >= payload_id_limit or !read[@intFromBool(form.opcode)][r.id] or default) sum += r.extent;
+        if (unreadWhy(r, read_defaults) != null) sum += r.extent;
     }
     return sum;
 }
