@@ -62,7 +62,7 @@ const api = @import("api");
 const declare = api.declare;
 const Table = api.Table;
 
-const version = 1;
+const version = 2;
 const header_name = "labwright_rsrc.h";
 const metas = declare.tableMetas(api);
 const decls = @typeInfo(api).@"struct".decl_names;
@@ -172,12 +172,13 @@ fn cName(arena: std.mem.Allocator, zig_name: []const u8) ![]const u8 {
     return std.fmt.allocPrint(arena, "lw_{s}", .{try snake(arena, zig_name)});
 }
 
-const Kind = enum { heading, constant, handle, scalar, @"enum", flags, @"struct", table, function, skip };
+const Kind = enum { heading, constant, handle, scalar, @"enum", flags, @"struct", table, function, groups, skip };
 
 fn kindOf(comptime name: []const u8) Kind {
     const v = @field(api, name);
     const V = @TypeOf(v);
     if (V == declare.Heading) return .heading;
+    if (V == declare.BuildGroups(Table)) return .groups;
     if (@typeInfo(V) == .int) return .constant;
     if (@typeInfo(V) == .@"fn") return .skip;
     if (V == type) {
@@ -457,6 +458,10 @@ fn checkNames(g: *Gen) !void {
     inline for (decls) |name| {
         const kind = comptime kindOf(name);
         if (kind == .skip or kind == .heading) continue;
+        if (kind == .groups) {
+            try claim(g, &names, "lw_build_groups", name);
+            continue;
+        }
         if (kind == .function) {
             try claim(g, &names, name, name);
             continue;
@@ -575,9 +580,30 @@ fn writeHeader(g: *Gen) !void {
             .@"struct" => try writeStruct(g, name, @field(api, name)),
             .table => if (@TypeOf(@field(api, name)) == type) try writeStruct(g, name, @field(api, name)),
             .function => try writeFunction(g, name),
+            .groups => {
+                try out.writeAll("\n/* lw_build_groups: ");
+                try blockText(g, name);
+                try out.writeAll("\n");
+            },
         }
     }
     try out.writeAll("\n#ifdef __cplusplus\n}\n#endif\n\n#endif\n");
+}
+
+fn blockText(g: *Gen, comptime name: []const u8) !void {
+    var text: std.ArrayList(u8) = .empty;
+    try text.appendSlice(g.arena, try softText(g.arena, g.doc(name)));
+    try text.appendSlice(g.arena, " They are:");
+    for (@field(api, name), 0..) |group, i| {
+        try text.appendSlice(g.arena, if (i == 0) " " else "; ");
+        for (group, 0..) |t, k| {
+            if (k != 0) try text.appendSlice(g.arena, if (k + 1 == group.len) " and " else ", ");
+            try text.appendSlice(g.arena, @tagName(t));
+        }
+    }
+    try text.appendSlice(g.arena, ".");
+    try writeWrapped(g.out, text.items, 22, 3, 100);
+    try g.out.writeAll(" */");
 }
 
 fn writeEnum(g: *Gen, comptime name: []const u8) !void {

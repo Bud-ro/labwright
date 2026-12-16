@@ -255,7 +255,7 @@ String _docOf(Map<String, dynamic> doc) => LwDescriptionModel.docText(doc);
   final text = File(description).readAsStringSync();
   final model = LwDescriptionModel.parse(text);
   final json = model.json;
-  if (json['version'] != 1) throw StateError('$description is not a description this generator reads');
+  if (json['version'] != 2) throw StateError('$description is not a description this generator reads');
   final tables = [
     for (final t in model.tables)
       _Table(t.id, t.tableName, t.name, t.doc, t.rowSize, t.layerName, [

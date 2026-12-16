@@ -320,6 +320,23 @@ fn writeTable(c: Ctx, comptime t: Table) !void {
     try c.field("key", m.key);
     try c.field("sorted", m.sorted);
     try c.field("placed_fields", m.placed_fields);
+    try j.objectField("key_packing");
+    try j.beginArray();
+    comptime var shift: u16 = 0;
+    inline for (m.key) |k| {
+        const F = @FieldType(m.row, k);
+        const span = comptime h.isSpanType(F);
+        const bits: u16 = if (span) 64 else @bitSizeOf(F);
+        try j.beginObject();
+        try c.field("field", k);
+        try c.field("shift", shift);
+        try c.field("bits", bits);
+        try c.field("as", if (span) "span: offset in the high 32 bits, length in the low" else "integer");
+        try j.endObject();
+        shift += bits;
+    }
+    try j.endArray();
+    try c.field("build_group", comptime groupOf(t));
     try writeFields(c, row_name, m.row, m);
     try j.endObject();
 }
@@ -353,6 +370,7 @@ fn writeFunction(c: Ctx, comptime name: []const u8) !void {
             .length_of, .capacity_of => |of| try c.field("of", names[of]),
             else => {},
         }
+        try c.field("null_on_failure", comptime role == .out and handleOut(P.?));
         try j.endObject();
     }
     try j.endArray();
@@ -395,9 +413,72 @@ fn writeSimple(c: Ctx, comptime name: []const u8, comptime kind: []const u8) !vo
     try j.endObject();
 }
 
-/// Writes the description of the declarations `g` holds the docs of.
+fn groupOf(comptime t: Table) ?usize {
+    for (api.build_groups, 0..) |group, i| for (group) |x| if (x == t) return i;
+    return null;
+}
+
+fn handleOut(comptime P: type) bool {
+    const outer = @typeInfo(@typeInfo(P).optional.child).pointer.child;
+    return @typeInfo(outer) == .optional and @typeInfo(@typeInfo(@typeInfo(outer).optional.child).pointer.child) == .@"opaque";
+}
+
+/// Writes the description of the declarations `g` holds the docs of: one member per line at the
+/// top and in each table, an object whose members hold no list of objects on one line.
 pub fn write(g: *gen.Generator) !void {
-    var j: Json = .{ .writer = g.out, .options = .{ .whitespace = .indent_1 } };
+    var raw: std.Io.Writer.Allocating = .init(g.arena);
+    const out = g.out;
+    g.out = &raw.writer;
+    try writeMinified(g);
+    g.out = out;
+    const value = try std.json.parseFromSliceLeaky(std.json.Value, g.arena, raw.written(), .{});
+    try layout(out, value, 0);
+    try out.writeByte('\n');
+}
+
+fn holdsObjects(v: std.json.Value) bool {
+    return switch (v) {
+        .array => |a| for (a.items) |x| {
+            if (x == .object or holdsObjects(x)) break true;
+        } else false,
+        .object => |o| for (o.values()) |x| {
+            if (x == .array and holdsObjects(x)) break true;
+        } else false,
+        else => false,
+    };
+}
+
+fn layout(out: *std.Io.Writer, v: std.json.Value, depth: usize) !void {
+    if (!holdsObjects(v)) return std.json.Stringify.value(v, .{}, out);
+    switch (v) {
+        .array => |a| {
+            try out.writeAll("[\n");
+            for (a.items, 0..) |x, i| {
+                try out.splatByteAll(' ', depth + 1);
+                try layout(out, x, depth + 1);
+                try out.writeAll(if (i + 1 == a.items.len) "\n" else ",\n");
+            }
+            try out.splatByteAll(' ', depth);
+            try out.writeAll("]");
+        },
+        .object => |o| {
+            try out.writeAll("{\n");
+            for (o.keys(), o.values(), 0..) |k, x, i| {
+                try out.splatByteAll(' ', depth + 1);
+                try std.json.Stringify.value(k, .{}, out);
+                try out.writeAll(": ");
+                try layout(out, x, depth + 1);
+                try out.writeAll(if (i + 1 == o.count()) "\n" else ",\n");
+            }
+            try out.splatByteAll(' ', depth);
+            try out.writeAll("}");
+        },
+        else => unreachable,
+    }
+}
+
+fn writeMinified(g: *gen.Generator) !void {
+    var j: Json = .{ .writer = g.out, .options = .{} };
     const c: Ctx = .{ .g = g, .j = &j };
     const decls = h.all_decls;
     try j.beginObject();
@@ -428,6 +509,14 @@ pub fn write(g: *gen.Generator) !void {
         }
         try j.endArray();
     }
+    try j.objectField("build_groups");
+    try j.beginArray();
+    for (api.build_groups) |group| {
+        try j.beginArray();
+        for (group) |t| try j.write(@tagName(t));
+        try j.endArray();
+    }
+    try j.endArray();
     try j.objectField("tables");
     try j.beginArray();
     inline for (@typeInfo(Table).@"enum".field_names) |t| try writeTable(c, @field(Table, t));

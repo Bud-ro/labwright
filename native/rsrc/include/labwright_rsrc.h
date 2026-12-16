@@ -276,13 +276,15 @@ typedef enum lw_table lw_table;
  * do a value that is not a table and a document table asked of a null document. A catalog table
  * gives the same rows whatever `doc` is, null included.
  *
- * The first call for a derived table builds it together with the other tables of its group, and
- * first builds the groups it reads. The groups are: object and reference; summary; object_text,
- * label and text_run; structure, frame and case_range; constant and derived_word; node, terminal,
- * wire, wire_end, wire_segment, control, draw and derived_text; link_name and link_path; type_view
- * and type_member; utf8_text; coverage; extent. Building one group may build others along the way.
- * Out of memory: see Contracts. */
+ * The first call for a derived table builds it together with the other tables of its group
+ * (lw_build_groups), and first builds the groups it reads. Building one group may build others along
+ * the way. Out of memory: see Contracts. */
 LW_API const void *lw_rows(const lw_doc *doc, lw_table table, uint32_t *count);
+
+/* lw_build_groups: The groups of derived tables that one call builds together. They are: object
+   and reference; summary; object_text, label and text_run; structure, frame and case_range;
+   constant and derived_word; node, terminal, wire, wire_end, wire_segment, control, draw and
+   derived_text; link_name and link_path; type_view and type_member; utf8_text; coverage; extent. */
 
 /* The byte pool that the spans of the document's rows point into, and its length in *len (`len` may
  * be null). With a null document, the catalog pool, which the spans of catalog rows point into. An

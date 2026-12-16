@@ -192,6 +192,8 @@ fn select(comptime R: type, comptime field: std.meta.FieldEnum(R), comptime by: 
     return declare.select(R, Table, field, by, cases, otherwise);
 }
 
+const BuildGroups = declare.BuildGroups(Table);
+
 fn Function(comptime Signature: type) type {
     return declare.Function(Status, Signature);
 }
@@ -319,13 +321,25 @@ pub const lw_parse: Function(fn (bytes: ?[*]const u8, len: usize, doc: ?*?*Doc) 
 /// do a value that is not a table and a document table asked of a null document. A catalog table
 /// gives the same rows whatever `doc` is, null included.
 ///
-/// The first call for a derived table builds it together with the other tables of its group, and
-/// first builds the groups it reads. The groups are: object and reference; summary; object_text,
-/// label and text_run; structure, frame and case_range; constant and derived_word; node, terminal,
-/// wire, wire_end, wire_segment, control, draw and derived_text; link_name and link_path; type_view
-/// and type_member; utf8_text; coverage; extent. Building one group may build others along the way.
-/// Out of memory: see Contracts.
+/// The first call for a derived table builds it together with the other tables of its group
+/// (lw_build_groups), and first builds the groups it reads. Building one group may build others along
+/// the way. Out of memory: see Contracts.
 pub const lw_rows: Function(fn (doc: ?*const Doc, table: Table, count: ?*u32) callconv(.c) ?*const anyopaque) = .{ .roles = .{ .in, .in, .optional_out } };
+
+/// The groups of derived tables that one call builds together.
+pub const build_groups: BuildGroups = &.{
+    &.{ .object, .reference },
+    &.{.summary},
+    &.{ .object_text, .label, .text_run },
+    &.{ .structure, .frame, .case_range },
+    &.{ .constant, .derived_word },
+    &.{ .node, .terminal, .wire, .wire_end, .wire_segment, .control, .draw, .derived_text },
+    &.{ .link_name, .link_path },
+    &.{ .type_view, .type_member },
+    &.{.utf8_text},
+    &.{.coverage},
+    &.{.extent},
+};
 
 /// The byte pool that the spans of the document's rows point into, and its length in *len (`len` may
 /// be null). With a null document, the catalog pool, which the spans of catalog rows point into. An

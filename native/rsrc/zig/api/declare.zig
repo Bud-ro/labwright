@@ -616,3 +616,8 @@ pub fn storedCount(comptime Table: type, comptime metas: anytype) usize {
     _ = Table;
     return n;
 }
+
+/// Groups of tables that are built together, each a list of tables.
+pub fn BuildGroups(comptime Table: type) type {
+    return []const []const Table;
+}
