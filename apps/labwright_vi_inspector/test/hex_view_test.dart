@@ -11,6 +11,22 @@ import 'util.dart';
 
 const int _iconBytes = 128;
 const int _opaqueBytes = 12;
+const double _offsetWidth = 66;
+const double _cellWidth = 21;
+
+final List<FixtureSection> _vi = [
+  FixtureSection(
+    'BDHb',
+    heapBody([
+      ...open(0x50, 1),
+      ...bounds(10, 20, 30, 40),
+      ...caption('Hi'),
+      ...close(),
+    ]),
+  ),
+  FixtureSection('vers', [0x08, 0x50, 0x80, 0x02, 0, 0, ...pascal('8.5'), 0]),
+  FixtureSection('XOPQ', List.filled(_opaqueBytes, 1)),
+];
 
 Future<LwDocument> _show(
   WidgetTester tester,
@@ -24,59 +40,113 @@ Future<LwDocument> _show(
   await pumpBody(
     tester,
     BlockHexView(document: doc, section: section),
-    view: const Size(1200, 1400),
+    view: const Size(1600, 1400),
   );
   return doc;
 }
 
+Future<void> _tapByte(WidgetTester tester, int offset) async {
+  final line = find.byKey(Key('hex-line-${offset ~/ 16}'));
+  final origin = tester.getTopLeft(line);
+  await tester.tapAt(
+    origin + Offset(_offsetWidth + _cellWidth * (offset % 16) + 6, 8),
+  );
+  await tester.pump();
+}
+
+String _breadcrumb(WidgetTester tester) => [
+  for (final t in tester.widgetList<Text>(
+    find.descendant(
+      of: find.byKey(const Key('breadcrumb')),
+      matching: find.byType(Text),
+    ),
+  ))
+    t.data ?? '',
+].join(' > ');
+
 void main() {
+  testWidgets('a section opens at its head row, field by field', (
+    tester,
+  ) async {
+    await _show(tester, _vi, 'vers');
+    expect(find.text('version #0 · "8.5"'), findsWidgets);
+    expect(find.text('"8.5" · 3 bytes'), findsOneWidget);
+    expect(find.text('8.5'), findsOneWidget);
+  });
+
   testWidgets(
-    'heap records are rows named by their shape, attribute and class',
+    'a byte shows the chain from the file to the field that holds it, and back returns',
     (tester) async {
-      await _show(tester, [
-        FixtureSection(
-          'BDHb',
-          heapBody([
-            ...open(0x50, 1),
-            ...bounds(10, 20, 30, 40),
-            ...caption('Hi'),
-            ...close(),
-          ]),
-        ),
-      ], 'BDHb');
-      expect(find.textContaining('lw_heap'), findsWidgets);
-      expect(find.textContaining('object 0x'), findsWidgets);
-      expect(find.textContaining('bytes 0x'), findsWidgets);
-      await tester.tap(find.textContaining('object 0x').first);
+      await _show(tester, _vi, 'vers');
+      await _tapByte(tester, 8);
+      expect(_breadcrumb(tester), contains('file \'LVIN\' > section \'vers\''));
+      expect(
+        _breadcrumb(tester),
+        contains('version #0 · "8.5" > version_text'),
+      );
+      expect(_breadcrumb(tester), contains('byte 0x8 of the section body'));
+      expect(find.byKey(const Key('field-detail')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('back')));
       await tester.pump();
-      expect(find.textContaining('shape = '), findsOneWidget);
+      expect(find.byKey(const Key('field-detail')), findsNothing);
     },
   );
 
-  testWidgets('a declared section shows its head row field by field', (
+  testWidgets(
+    'a heap record shows where it sits in the object tree, and its run lists the records',
+    (tester) async {
+      await _show(tester, _vi, 'BDHb');
+      await tester.tap(find.byKey(const Key('link-records')));
+      await tester.pump();
+      expect(find.byKey(const Key('run')), findsOneWidget);
+      await tester.tap(find.textContaining('· bytes 0x22 ').first);
+      await tester.pump();
+      expect(find.byKey(const Key('heap-context')), findsOneWidget);
+      expect(find.textContaining('oid 1'), findsWidgets);
+      expect(_breadcrumb(tester), contains('heap #0 > record #0 · object'));
+    },
+  );
+
+  testWidgets('what points here lists the referring rows as links', (
     tester,
   ) async {
-    await _show(tester, [
-      FixtureSection('vers', [
-        0x08,
-        0x50,
-        0x80,
-        0x02,
-        0,
-        0,
-        ...pascal('8.5'),
-        0,
-      ]),
-    ], 'vers');
-    expect(find.text('lw_version'), findsOneWidget);
-    expect(find.textContaining('version_text: "8.5"'), findsOneWidget);
+    await _show(tester, _vi, 'BDHb');
+    await pumpUntilFound(tester, find.byKey(const Key('referrers')));
+    expect(find.text('section #0 · \'BDHb\' 0'), findsWidgets);
   });
 
-  testWidgets('an opaque section reports every byte undecoded', (tester) async {
-    await _show(tester, [
-      FixtureSection('XOPQ', List.filled(_opaqueBytes, 1)),
-    ], 'XOPQ');
-    expect(find.textContaining('$_opaqueBytes B undecoded'), findsOneWidget);
+  testWidgets(
+    'an opaque section is undecoded in the tally, and next undecoded jumps to it',
+    (tester) async {
+      await _show(tester, _vi, 'vers');
+      expect(
+        find.textContaining('undecoded $_opaqueBytes B · 100.0%'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('next-undecoded')));
+      await tester.pump();
+      expect(_breadcrumb(tester), contains('opaque #0'));
+      expect(find.text('undecoded'), findsWidgets);
+    },
+  );
+
+  testWidgets('sections sort by their undecoded bytes', (tester) async {
+    await _show(tester, _vi, 'vers');
+    await tester.tap(find.byKey(const Key('section-order')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('undecoded bytes').last);
+    await tester.pumpAndSettle();
+    final tiles = tester.widgetList(
+      find.byWidgetPredicate(
+        (w) => switch (w.key) {
+          ValueKey<String>(:final value) => RegExp(
+            r'^section-\d+$',
+          ).hasMatch(value),
+          _ => false,
+        },
+      ),
+    );
+    expect(tiles.first.key, const ValueKey('section-2'));
   });
 
   testWidgets('an ICON block renders its 32x32 icon', (tester) async {
@@ -111,14 +181,14 @@ void main() {
         null,
       ),
     );
-    await _show(tester, [
+    final doc = await _show(tester, [
       const FixtureSection('XOPQ', [0xd4, 0x1d, 0x8c, 0xd9]),
     ], 'XOPQ');
+    expect(doc.sectionTag(0), 'XOPQ');
     await tester.tap(find.byIcon(Icons.copy));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Copy XOPQ as hex'));
     await tester.pump();
-    expect(log, hasLength(1));
     expect((log.single.arguments as Map)['text'], 'd41d8cd9');
   });
 }

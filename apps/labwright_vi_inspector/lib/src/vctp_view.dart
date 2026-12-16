@@ -414,7 +414,7 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
           const SizedBox(height: 6),
           for (final field in info.fields)
             Text(
-              '${field.name}: ${fieldValueText(doc, doc.types, type.row, field)}  — ${field.doc}',
+              '${field.name}: ${fieldValueText(doc, doc.types, type.row, field)}${field.doc.isEmpty ? '' : '  — ${docSummary(field.doc)}'}',
               style: const TextStyle(fontSize: 11),
             ),
         ],

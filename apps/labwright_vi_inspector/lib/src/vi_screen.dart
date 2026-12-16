@@ -811,12 +811,8 @@ class _SummaryViewState extends State<_SummaryView> {
     showDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
-        insetPadding: const EdgeInsets.all(24),
-        child: SizedBox(
-          width: 1120,
-          height: 740,
-          child: _HexDialog(document: doc, tag: tag, sections: matches),
-        ),
+        insetPadding: const EdgeInsets.all(16),
+        child: _HexDialog(document: doc, tag: tag, section: matches.first),
       ),
     );
   }
@@ -850,82 +846,50 @@ class _SummaryViewState extends State<_SummaryView> {
   );
 }
 
-class _HexDialog extends StatefulWidget {
+class _HexDialog extends StatelessWidget {
   _HexDialog({
     required this.document,
     required this.tag,
-    required this.sections,
+    required this.section,
   });
   final LwDocument document;
   final String tag;
-  final List<int> sections;
+  final int section;
 
   @override
-  State<_HexDialog> createState() => _HexDialogState();
-}
-
-class _HexDialogState extends State<_HexDialog> {
-  int _idx = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    final doc = widget.document;
-    final section = widget.sections[_idx];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-          child: Row(
-            children: [
-              Icon(
-                Icons.data_object,
-                size: 18,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '${widget.tag} — byte inspector',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(width: 16),
-              if (widget.sections.length > 1)
-                DropdownButton<int>(
-                  value: _idx,
-                  isDense: true,
-                  onChanged: (value) => setState(() => _idx = value ?? 0),
-                  items: [
-                    for (final (i, s) in widget.sections.indexed)
-                      DropdownMenuItem(
-                        value: i,
-                        child: Text(
-                          'section ${doc.sections.id(s)} (${doc.bodyLength(s)} B)',
-                        ),
-                      ),
-                  ],
-                ),
-              const Spacer(),
-              IconButton(
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close),
-              ),
-            ],
-          ),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: BlockHexView(
-              key: ValueKey(section),
-              document: doc,
-              section: section,
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+        child: Row(
+          children: [
+            Icon(
+              Icons.data_object,
+              size: 18,
+              color: Theme.of(context).colorScheme.primary,
             ),
-          ),
+            const SizedBox(width: 8),
+            Text(
+              '$tag — byte inspector',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const Spacer(),
+            IconButton(
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.close),
+            ),
+          ],
         ),
-      ],
-    );
-  }
+      ),
+      Expanded(
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: BlockHexView(document: document, section: section),
+        ),
+      ),
+    ],
+  );
 }
 
 class _Section extends StatelessWidget {
