@@ -132,6 +132,38 @@ extern "C" {
  *   stores default values, constants and variants. A span of flattened bytes (lw_constant.raw,
  *   lw_data_slot.value, lw_variant.data) holds exactly the bytes the file holds. The reader decodes
  *   values of the kinds lw_constant_kind names; it leaves other values undecoded.
+ *   File layout: a value is flattened by its type, big-endian. A packed word is a u16, or 4 bytes
+ *   with the high bit set to carry the value in the low 31 bits.
+ *   - a number, a number with units, an enum or a boolean: the value, in the bytes
+ *     lw_type_code.width gives;
+ *   - a string, picture or tag: a u32 length and the bytes;
+ *   - a path: the characters PTH0, PTH1 or PTH2, a u32 length and the bytes;
+ *   - a C string, an array data pointer and a pointer to a type: a u32;
+ *   - an array: a u32 size per dimension, then the elements;
+ *   - a cluster: the members in order;
+ *   - a typedef: the base's value;
+ *   - a variant: a u32 version word. Then, from LabVIEW 8.6, a packed word, the top-level
+ *     position of its type (0 for an empty variant), and the value of that type; before 8.6, and
+ *     inside a variant that is flattened with its own types, a u32 count, that many types, a packed
+ *     word that is 0 when no value follows, and otherwise a packed type index and the value. Then a
+ *     u32 count of attributes, and for each a u32-counted name and a variant;
+ *   - measure data, by its flavor: a waveform is a 16-byte timestamp t0, an f64 dt, a u32 count,
+ *     the samples, an error cluster and a variant, an error cluster being a u8 status, an i32 code
+ *     and a u32-counted source; a timestamp is 16 bytes; a digital table is a u32 count, that many
+ *     u32 transitions, a u32 row count, a u32 column count and a byte per cell; a digital waveform
+ *     puts a digital table where a waveform has its count and samples; dynamic data is a u32 count
+ *     and that many waveforms of f64 samples;
+ *   - a refnum: a u32, except a refnum of kind imaq, visa, ivi or user_defined_tag, which is a
+ *     u32 length and the bytes; of kind user_defined_tag_flattened, three u32-counted texts, a u32
+ *     and a fourth u32-counted text; of kind class_instance, a u32 count of levels and, when it is
+ *     not 0, a Pascal library name padded to four bytes, four u16 version words per level and,
+ *     unless the one level's version is zero, one u32-counted run of bytes per level;
+ *   - a fixed-point number: 8 bytes;
+ *   - a pointer (code 0x80): nothing from LabVIEW 8.6, a u32 before;
+ *   - a block or an aligned block: as many bytes as its descriptor gives; a repeated block: the
+ *     value of the type it holds, as many times as its descriptor gives;
+ *   - void, a void block and an alignment marker: nothing.
+ *   The reader measures no value of another type.
  * Links. The links (LW_T_LINK) are the file's dependencies, such as the VIs it calls, the shared
  *   libraries it calls into and the LabVIEW classes it uses. Each has names and paths.
  * Where to start. A program that shows or converts a file needs only the derived tables, and enters
@@ -658,8 +690,10 @@ typedef struct lw_summary {
   lw_type_row connector;    /* the type its CONP section names. For a file whose save record's kind is not
                                LW_VI_KIND_CONTROL, LW_VI_KIND_GLOBAL or LW_VI_KIND_POLYMORPHIC, it is a function
                                type: the members of its view (LW_T_TYPE_VIEW) are the slots of the connector pane, in
-                               order. For those three kinds it is not a function type and resolves to none. LW_NONE
-                               when the file has no CONP section that names a type, and for a library */
+                               order. For those three kinds it is not a function type and resolves to none: it is
+                               observed to be a cluster for LW_VI_KIND_GLOBAL and a polymorphic VI type (code 0xf2)
+                               for LW_VI_KIND_POLYMORPHIC. LW_NONE when the file has no CONP section that names a
+                               type, and for a library */
 } lw_summary;
 
 /* How lw_object.carries is known. */
@@ -1324,7 +1358,8 @@ typedef struct lw_label {
 /* One font run of a label. */
 typedef struct lw_text_run {
   uint32_t start;     /* the character the run begins at, counted from 0 */
-  lw_font_row font;   /* its font, or LW_NONE when the run names a font the table lacks */
+  lw_font_row font;   /* its font, or LW_NONE when the run names a font the table lacks. A run addresses fonts by its
+                         font id + 3, past the three leading slots of the font table */
   uint32_t color;     /* its textColor attribute (0x29) as 0x00RRGGBB; LW_NONE when absent. A value whose high byte
                          is 0x01 is held as the file holds it, and its meaning is not established */
 } lw_text_run;
@@ -1822,7 +1857,12 @@ typedef enum lw_type_map_form : uint32_t {
   LW_TYPE_MAP_FORM_INLINE = 1 /* by type index in the section's own pool */
 } lw_type_map_form;
 
-/* Which top-level types have a default value in the data space, and how it is stored. */
+/* Which top-level types have a default value in the data space, and how it is stored.
+ *
+ * File layout: in LW_TYPE_MAP_FORM_INDEXED, packed words (see Flattened values): the entry count,
+ * first_position, then each entry's flags. In LW_TYPE_MAP_FORM_INLINE, a zero u16, a u16 count, that
+ * many type descriptors in the inline grammar, then packed words: the entry count and each entry's type
+ * index and flags. */
 typedef struct lw_type_map {
   lw_section_row section;   /* the section */
   lw_type_map_form form;    /* how its entries name their types */
@@ -1864,7 +1904,8 @@ typedef struct lw_type_map_entry {
 /* How a heap type list is written. The comment of each form says what lw_heap_type_list's fields hold. */
 typedef enum lw_heap_type_list_form : uint32_t {
   LW_HEAP_TYPE_LIST_FORM_COMPACT = 0, /* a: how many types the heaps use. b: the top-level position of the first,
-                                         counted from 1 */
+                                         counted from 1. An object's typeDescIndex attribute (0x13a) is a position in
+                                         that run, counted from 1 */
   LW_HEAP_TYPE_LIST_FORM_WORD = 1, /* a: one word; role not known */
   LW_HEAP_TYPE_LIST_FORM_INLINE = 2, /* pool: the section's own pool. words: one type index per heap type; an
                                         object's typeDescIndex attribute (0x13a) is a position in words, counted from
@@ -1917,15 +1958,18 @@ typedef struct lw_data_slot {
 typedef struct lw_link_list {
   lw_section_row section;   /* the section */
   uint16_t version;         /* the list's version word */
-  uint16_t has_library;     /* 1 when qualified_name and the words below are present in the file */
-  lw_fourcc root;           /* the four characters at the root of the list */
+  uint16_t has_library;     /* 1 when qualified_name and the words below are present in the file, between the root
+                               and the links; observed exactly in the files saved before LabVIEW 14 */
+  lw_fourcc root;           /* the four characters at the root of the list: in LIvi the file type, LVIN or in a
+                               control LVCC; else BDHP, FPHP or VIDS */
   lw_span qualified_name;   /* text: the file's own qualified name: the LabVIEW libraries that own it, outermost
                                first, then its name, joined by ':' */
   lw_word_row words_first;  /* numbers; role not known */
   uint32_t words_count;
   lw_link_row links_first;  /* its links */
   uint32_t links_count;
-  lw_span rest;             /* undecoded: what follows the last link the reader could read */
+  lw_span rest;             /* undecoded: what follows the last link the reader could read. Links carry no length of
+                               their own, so a link whose kind the grammar does not know ends the walk */
 } lw_link_list;
 
 /* One thing the file depends on: a VI it calls, a shared library, a LabVIEW class and the like. The
@@ -2012,8 +2056,10 @@ typedef enum lw_text_form : uint32_t {
   LW_TEXT_FORM_COUNTED = 1, /* text: a u32 length and the text. slack: the zero bytes after it */
   LW_TEXT_FORM_PATH = 2,    /* a PTH0 path. value: its path type. texts: its components */
   LW_TEXT_FORM_LIST = 3,    /* texts: a u32 count and one Pascal string per text */
-  LW_TEXT_FORM_SYMBOLS = 4, /* a u32 count, then that many names and that many values, each a u32 length and text.
-                               texts: the names, then the values */
+  LW_TEXT_FORM_SYMBOLS = 4, /* the conditional-compilation symbols a VI was saved against, each name paired with its
+                               value: LabVIEW's own TARGET_TYPE, TARGET_BITNESS, RUN_TIME_ENGINE and OS, or ones a
+                               project defines. A u32 count, then that many names and that many values, each a u32
+                               length and text. texts: the names, then the values */
   LW_TEXT_FORM_BOOKMARKS = 5, /* two counted tables of entries, each a u32 length and text; the first table's entries
                                  are each led by two words, the second's by one. value: the first table's entry
                                  count. words: the leading words in file order. texts: the entries' texts in file
@@ -2262,7 +2308,9 @@ typedef enum lw_vi_kind : uint16_t {
   LW_VI_KIND_PROXY_CALLEE = 9, /* a proxy-callee VI; not observed */
   LW_VI_KIND_SUBSYSTEM = 10, /* a simulation subsystem; not observed */
   LW_VI_KIND_POLYMORPHIC = 11, /* a polymorphic VI. Its instances are the files of its VIVI links; its CPST section
-                                  holds one menu text per instance, not the instances' names */
+                                  holds one menu text per instance, not the instances' names: the entry in the node's
+                                  Select Type menu, where ':' nests submenus. Its CPSP section holds, per instance,
+                                  the text drawn in the polymorphic VI selector */
   LW_VI_KIND_FACADE = 12,   /* an XControl facade */
   LW_VI_KIND_METHOD = 13    /* an XControl method */
 } lw_vi_kind;
@@ -2309,8 +2357,8 @@ typedef struct lw_save_record {
   lw_vi_state_flags state_flags; /* state bits, some with a role not known */
   uint32_t unknown_28;      /* a word */
   lw_vi_execution_system execution_system; /* the execution system */
-  uint32_t panel_grid;      /* the front panel's grid size */
-  uint32_t diagram_grid;    /* the block diagram's grid size */
+  uint32_t panel_grid;      /* the front panel's grid size in pixels */
+  uint32_t diagram_grid;    /* the block diagram's grid size in pixels */
   uint16_t unknown_16;      /* a half-word */
   lw_vi_window_flags window_flags; /* window bits, some with a role not known */
   lw_vi_hidden_button_flags hidden_button_flags; /* the toolbar buttons hidden, and bits with a role not known */
@@ -2326,7 +2374,9 @@ typedef struct lw_save_record {
   lw_span unknown_52;       /* 16 bytes: a version-4 GUID, in Microsoft's byte order or in big-endian order, or 16
                                zero bytes, in every file but a few */
   lw_span unknown_80;       /* 16 bytes of the same form as unknown_52 */
-  lw_span digest_96;        /* classed: the 16-byte digest at offset 96; empty when the record ends there */
+  lw_span digest_96;        /* classed: the 16-byte digest at offset 96; empty when the record ends there. It is
+                               observed to be the MD5 digest of no bytes, also in files whose BDPW digest is not, so
+                               it is not the block-diagram password */
   lw_save_tail_form tail_form; /* which of the fields below follow digest_96 */
   uint32_t unknown_112;     /* the word at offset 112 */
   uint32_t unknown_116;     /* the word at offset 116 */
@@ -2344,7 +2394,7 @@ typedef struct lw_history {
   lw_section_row section;   /* the section */
   uint32_t format_version;  /* the record's format */
   uint32_t flags;           /* history bits */
-  uint32_t revision;        /* the revision number */
+  uint32_t revision;        /* the revision number the History window shows */
   uint32_t zero_12;         /* a word */
   uint32_t zero_28;         /* a word */
   uint32_t zero_32;         /* a word */
@@ -2374,10 +2424,10 @@ typedef struct lw_font_table {
  * have one. */
 typedef struct lw_font {
   uint32_t name_offset;     /* where its name lies, from the start of the body; 0 when it has none */
-  uint16_t size;            /* the point size */
+  uint16_t size;            /* the point size; 0x8000 when unset */
   uint8_t unknown_6;        /* bits */
   uint8_t style;            /* style bits */
-  uint16_t weight;          /* the weight */
+  uint16_t weight;          /* the weight; 0x8000 when unset */
   uint16_t resolved_size;   /* the pixel size it renders at */
   uint16_t unknown_12;      /* a metric */
   uint16_t unknown_14;      /* a metric */
@@ -2393,7 +2443,14 @@ typedef enum lw_type_ref_form : uint32_t {
 } lw_type_ref_form;
 
 /* A section that names one type: the connector pane's (CONP, CPC2, CPD2) or the front panel's datalog
- * type (FPTD). The type the CONP section names is lw_summary.connector. */
+ * type (FPTD). The type the CONP section names is lw_summary.connector. CPC2 names a second connector type,
+ * whose role beside CONP's is not established; in a polymorphic VI it is a function type where CONP
+ * names the polymorphic VI type. A CPD2 section is observed to repeat the index of the CPC2 section
+ * beside it.
+ *
+ * FPTD names the type a datalog of the VI's panel would use, observed to be a datalog refnum whose record is a
+ * two-member cluster, the second member being the cluster of the front panel's data items. The first
+ * member's role is not known. */
 typedef struct lw_type_ref {
   lw_section_row section;   /* the section */
   lw_type_ref_form form;    /* how it names the type */
@@ -2429,7 +2486,7 @@ typedef struct lw_image {
   uint16_t height;          /* the height the head records */
   uint16_t depth;           /* bits per pixel */
   uint16_t unknown_16;      /* not LW_IMAGE_FORM_HEADER: the half-word at offset 16 */
-  int32_t pixel_bytes;      /* the raster's size in bytes; another value before a PNG image */
+  int32_t pixel_bytes;      /* the raster's size in bytes; a negative value before a PNG image */
   lw_picture_row picture;   /* the PNG forms: the PNG image; otherwise LW_NONE */
   uint32_t length_12;       /* not LW_IMAGE_FORM_HEADER: the word at offset 12, the number of bytes after it */
   uint32_t length_18;       /* not LW_IMAGE_FORM_HEADER: the word at offset 18, the number of bytes after it */
@@ -2581,14 +2638,19 @@ typedef enum lw_tag_store_form : uint32_t {
                                    their tags in turn */
 } lw_tag_store_form;
 
-/* How a tag's value is framed. */
+/* How a tag's value is framed. VI tag stores are observed to frame values bare in files saved by
+ * LabVIEW 8 through 14, with a length from LabVIEW 15, and with a length that counts itself in LabVIEW 7. */
 typedef enum lw_tag_value_framing : uint32_t {
   LW_TAG_VALUE_FRAMING_BARE = 0, /* the flattened variant alone */
   LW_TAG_VALUE_FRAMING_LENGTH = 1, /* a big-endian u32 length, then the flattened variant */
   LW_TAG_VALUE_FRAMING_SELF_LENGTH = 2 /* a big-endian u32 length that counts its own four bytes, then the value */
 } lw_tag_value_framing;
 
-/* A store of name and value tags. */
+/* A store of name and value tags. A tag is a name and variant pair that VI Server's Set Tag method
+ * attaches to an object and Get Tag reads back. A tag set with Is Persistent? true is saved with the
+ * VI: in VITS when it belongs to the VI, in BDTS or FPTS when it belongs to an object of the block
+ * diagram or the front panel. Names are free strings chosen by whoever sets them, so no closed set
+ * exists. */
 typedef struct lw_tag_store {
   lw_section_row section;   /* the section */
   lw_tag_store_form form;   /* which kind of store it is */
@@ -2710,6 +2772,7 @@ typedef struct lw_icon_layer {
 } lw_icon_layer;
 
 /* Print settings. Integers and floats in the file are little-endian, except unknown_40 and unknown_44.
+ * The printable area in points over 72, plus the margins, is the paper's size in inches.
  *
  * File layout: 28 zero bytes follow unknown_44, and 8 follow unknown_116. */
 typedef struct lw_print {
@@ -2719,10 +2782,10 @@ typedef struct lw_print {
   uint32_t zero_16;         /* a word */
   uint32_t zero_24;         /* a word */
   lw_float_bits pixels_per_point; /* how many pixels make a point */
-  lw_float_bits margin_top; /* the top margin */
-  lw_float_bits margin_left; /* the left margin */
-  lw_float_bits margin_bottom; /* the bottom margin */
-  lw_float_bits margin_right; /* the right margin */
+  lw_float_bits margin_top; /* the top margin in inches */
+  lw_float_bits margin_left; /* the left margin in inches */
+  lw_float_bits margin_bottom; /* the bottom margin in inches */
+  lw_float_bits margin_right; /* the right margin in inches */
   lw_float_bits unknown_116; /* a float: one half */
   uint16_t printable_height_pixels; /* the printable area's height in pixels */
   uint16_t printable_width_pixels; /* the printable area's width in pixels */
@@ -2806,11 +2869,13 @@ typedef struct lw_metafile_record {
                                it has none */
 } lw_metafile_record;
 
-/* A text record (a TRec section). */
+/* A text record (a TRec section): one piece of text on the panel or diagram of a file saved before
+ * LabVIEW 8.6, which a label names by the section's id (attribute 0x12d): the text's bounds, a
+ * background color and the text itself. */
 typedef struct lw_text_record {
   lw_section_row section;   /* the section */
   uint32_t unknown_8;       /* a word */
-  uint32_t background;      /* the background color as 0x00RRGGBB */
+  uint32_t background;      /* the background color as 0x00RRGGBB, 0x01000000 meaning transparent */
   uint32_t zero_36;         /* a word */
   int16_t rect_top;         /* the top of a rectangle */
   int16_t rect_left;        /* the left of that rectangle */

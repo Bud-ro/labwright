@@ -103,6 +103,38 @@
 //!   stores default values, constants and variants. A span of flattened bytes (lw_constant.raw,
 //!   lw_data_slot.value, lw_variant.data) holds exactly the bytes the file holds. The reader decodes
 //!   values of the kinds lw_constant_kind names; it leaves other values undecoded.
+//!   File layout: a value is flattened by its type, big-endian. A packed word is a u16, or 4 bytes
+//!   with the high bit set to carry the value in the low 31 bits.
+//!   - a number, a number with units, an enum or a boolean: the value, in the bytes
+//!     lw_type_code.width gives;
+//!   - a string, picture or tag: a u32 length and the bytes;
+//!   - a path: the characters PTH0, PTH1 or PTH2, a u32 length and the bytes;
+//!   - a C string, an array data pointer and a pointer to a type: a u32;
+//!   - an array: a u32 size per dimension, then the elements;
+//!   - a cluster: the members in order;
+//!   - a typedef: the base's value;
+//!   - a variant: a u32 version word. Then, from LabVIEW 8.6, a packed word, the top-level
+//!     position of its type (0 for an empty variant), and the value of that type; before 8.6, and
+//!     inside a variant that is flattened with its own types, a u32 count, that many types, a packed
+//!     word that is 0 when no value follows, and otherwise a packed type index and the value. Then a
+//!     u32 count of attributes, and for each a u32-counted name and a variant;
+//!   - measure data, by its flavor: a waveform is a 16-byte timestamp t0, an f64 dt, a u32 count,
+//!     the samples, an error cluster and a variant, an error cluster being a u8 status, an i32 code
+//!     and a u32-counted source; a timestamp is 16 bytes; a digital table is a u32 count, that many
+//!     u32 transitions, a u32 row count, a u32 column count and a byte per cell; a digital waveform
+//!     puts a digital table where a waveform has its count and samples; dynamic data is a u32 count
+//!     and that many waveforms of f64 samples;
+//!   - a refnum: a u32, except a refnum of kind imaq, visa, ivi or user_defined_tag, which is a
+//!     u32 length and the bytes; of kind user_defined_tag_flattened, three u32-counted texts, a u32
+//!     and a fourth u32-counted text; of kind class_instance, a u32 count of levels and, when it is
+//!     not 0, a Pascal library name padded to four bytes, four u16 version words per level and,
+//!     unless the one level's version is zero, one u32-counted run of bytes per level;
+//!   - a fixed-point number: 8 bytes;
+//!   - a pointer (code 0x80): nothing from LabVIEW 8.6, a u32 before;
+//!   - a block or an aligned block: as many bytes as its descriptor gives; a repeated block: the
+//!     value of the type it holds, as many times as its descriptor gives;
+//!   - void, a void block and an alignment marker: nothing.
+//!   The reader measures no value of another type.
 //! Links. The links (LW_T_LINK) are the file's dependencies, such as the VIs it calls, the shared
 //!   libraries it calls into and the LabVIEW classes it uses. Each has names and paths.
 //! Where to start. A program that shows or converts a file needs only the derived tables, and enters
@@ -744,8 +776,10 @@ pub const Summary = extern struct {
     /// the type its CONP section names. For a file whose save record's kind is not
     /// LW_VI_KIND_CONTROL, LW_VI_KIND_GLOBAL or LW_VI_KIND_POLYMORPHIC, it is a function type: the
     /// members of its view (LW_T_TYPE_VIEW) are the slots of the connector pane, in order. For
-    /// those three kinds it is not a function type and resolves to none. LW_NONE when the file has
-    /// no CONP section that names a type, and for a library
+    /// those three kinds it is not a function type and resolves to none: it is observed to be a
+    /// cluster for LW_VI_KIND_GLOBAL and a polymorphic VI type (code 0xf2) for
+    /// LW_VI_KIND_POLYMORPHIC. LW_NONE when the file has no CONP section that names a type, and for
+    /// a library
     connector: Optional(Ref(.type)),
 
     pub const meta: Meta(Summary) = .{
@@ -1773,7 +1807,8 @@ pub const Label = extern struct {
 pub const TextRun = extern struct {
     /// the character the run begins at, counted from 0
     start: u32,
-    /// its font, or LW_NONE when the run names a font the table lacks
+    /// its font, or LW_NONE when the run names a font the table lacks. A run addresses fonts by its
+    /// font id + 3, past the three leading slots of the font table
     font: Optional(Ref(.font)),
     /// its textColor attribute (0x29) as 0x00RRGGBB; LW_NONE when absent. A value whose high byte
     /// is 0x01 is held as the file holds it, and its meaning is not established
@@ -2609,6 +2644,11 @@ pub const TypeMapForm = enum(u32) {
 };
 
 /// Which top-level types have a default value in the data space, and how it is stored.
+///
+/// File layout: in LW_TYPE_MAP_FORM_INDEXED, packed words (see Flattened values): the entry count,
+/// first_position, then each entry's flags. In LW_TYPE_MAP_FORM_INLINE, a zero u16, a u16 count, that
+/// many type descriptors in the inline grammar, then packed words: the entry count and each entry's type
+/// index and flags.
 pub const TypeMap = extern struct {
     /// the section
     section: Ref(.section),
@@ -2679,7 +2719,8 @@ pub const TypeMapEntry = extern struct {
 
 /// How a heap type list is written. The comment of each form says what lw_heap_type_list's fields hold.
 pub const HeapTypeListForm = enum(u32) {
-    /// a: how many types the heaps use. b: the top-level position of the first, counted from 1
+    /// a: how many types the heaps use. b: the top-level position of the first, counted from 1. An
+    /// object's typeDescIndex attribute (0x13a) is a position in that run, counted from 1
     compact,
     /// a: one word; role not known
     word,
@@ -2767,9 +2808,11 @@ pub const LinkList = extern struct {
     section: Ref(.section),
     /// the list's version word
     version: u16,
-    /// 1 when qualified_name and the words below are present in the file
+    /// 1 when qualified_name and the words below are present in the file, between the root and the
+    /// links; observed exactly in the files saved before LabVIEW 14
     has_library: Bool(u16),
-    /// the four characters at the root of the list
+    /// the four characters at the root of the list: in LIvi the file type, LVIN or in a control
+    /// LVCC; else BDHP, FPHP or VIDS
     root: Fourcc,
     /// the file's own qualified name: the LabVIEW libraries that own it, outermost first, then its
     /// name, joined by ':'
@@ -2778,7 +2821,8 @@ pub const LinkList = extern struct {
     words: Run(.word),
     /// its links
     links: Run(.link),
-    /// what follows the last link the reader could read
+    /// what follows the last link the reader could read. Links carry no length of their own, so a
+    /// link whose kind the grammar does not know ends the walk
     rest: Undecoded,
 
     pub const meta: Meta(LinkList) = .{
@@ -2940,7 +2984,9 @@ pub const TextForm = enum(u32) {
     path,
     /// texts: a u32 count and one Pascal string per text
     list,
-    /// a u32 count, then that many names and that many values, each a u32 length and text. texts:
+    /// the conditional-compilation symbols a VI was saved against, each name paired with its value:
+    /// LabVIEW's own TARGET_TYPE, TARGET_BITNESS, RUN_TIME_ENGINE and OS, or ones a project defines.
+    /// A u32 count, then that many names and that many values, each a u32 length and text. texts:
     /// the names, then the values
     symbols,
     /// two counted tables of entries, each a u32 length and text; the first table's entries are
@@ -3397,7 +3443,9 @@ pub const ViKind = enum(u16) {
     /// a simulation subsystem
     subsystem = 10,
     /// a polymorphic VI. Its instances are the files of its VIVI links; its CPST section holds one
-    /// menu text per instance, not the instances' names
+    /// menu text per instance, not the instances' names: the entry in the node's Select Type menu,
+    /// where ':' nests submenus. Its CPSP section holds, per instance, the text drawn in the
+    /// polymorphic VI selector
     polymorphic = 11,
     /// an XControl facade
     facade = 12,
@@ -3486,9 +3534,9 @@ pub const SaveRecord = extern struct {
     unknown_28: u32,
     /// the execution system
     execution_system: ViExecutionSystem,
-    /// the front panel's grid size
+    /// the front panel's grid size in pixels
     panel_grid: u32,
-    /// the block diagram's grid size
+    /// the block diagram's grid size in pixels
     diagram_grid: u32,
     /// a half-word
     unknown_16: u16,
@@ -3518,7 +3566,9 @@ pub const SaveRecord = extern struct {
     unknown_52: BytesSpan,
     /// 16 bytes of the same form as unknown_52
     unknown_80: BytesSpan,
-    /// the 16-byte digest at offset 96; empty when the record ends there
+    /// the 16-byte digest at offset 96; empty when the record ends there. It is observed to be the
+    /// MD5 digest of no bytes, also in files whose BDPW digest is not, so it is not the block-diagram
+    /// password
     digest_96: Classed,
     /// which of the fields below follow digest_96
     tail_form: SaveTailForm,
@@ -3555,7 +3605,7 @@ pub const History = extern struct {
     format_version: u32,
     /// history bits
     flags: u32,
-    /// the revision number
+    /// the revision number the History window shows
     revision: u32,
     /// a word
     zero_12: u32,
@@ -3615,13 +3665,13 @@ pub const FontTable = extern struct {
 pub const Font = extern struct {
     /// where its name lies, from the start of the body; 0 when it has none
     name_offset: u32,
-    /// the point size
+    /// the point size; 0x8000 when unset
     size: u16,
     /// bits
     unknown_6: u8,
     /// style bits
     style: u8,
-    /// the weight
+    /// the weight; 0x8000 when unset
     weight: u16,
     /// the pixel size it renders at
     resolved_size: u16,
@@ -3651,7 +3701,14 @@ pub const TypeRefForm = enum(u32) {
 };
 
 /// A section that names one type: the connector pane's (CONP, CPC2, CPD2) or the front panel's datalog
-/// type (FPTD). The type the CONP section names is lw_summary.connector.
+/// type (FPTD). The type the CONP section names is lw_summary.connector. CPC2 names a second connector type,
+/// whose role beside CONP's is not established; in a polymorphic VI it is a function type where CONP
+/// names the polymorphic VI type. A CPD2 section is observed to repeat the index of the CPC2 section
+/// beside it.
+///
+/// FPTD names the type a datalog of the VI's panel would use, observed to be a datalog refnum whose record is a
+/// two-member cluster, the second member being the cluster of the front panel's data items. The first
+/// member's role is not known.
 pub const TypeRef = extern struct {
     /// the section
     section: Ref(.section),
@@ -3720,7 +3777,7 @@ pub const Image = extern struct {
     depth: u16,
     /// not LW_IMAGE_FORM_HEADER: the half-word at offset 16
     unknown_16: u16,
-    /// the raster's size in bytes; another value before a PNG image
+    /// the raster's size in bytes; a negative value before a PNG image
     pixel_bytes: i32,
     /// the PNG forms: the PNG image; otherwise LW_NONE
     picture: Optional(Ref(.picture)),
@@ -3977,7 +4034,8 @@ pub const TagStoreForm = enum(u32) {
     diagram,
 };
 
-/// How a tag's value is framed.
+/// How a tag's value is framed. VI tag stores are observed to frame values bare in files saved by
+/// LabVIEW 8 through 14, with a length from LabVIEW 15, and with a length that counts itself in LabVIEW 7.
 pub const TagValueFraming = enum(u32) {
     /// the flattened variant alone
     bare,
@@ -3987,7 +4045,11 @@ pub const TagValueFraming = enum(u32) {
     self_length,
 };
 
-/// A store of name and value tags.
+/// A store of name and value tags. A tag is a name and variant pair that VI Server's Set Tag method
+/// attaches to an object and Get Tag reads back. A tag set with Is Persistent? true is saved with the
+/// VI: in VITS when it belongs to the VI, in BDTS or FPTS when it belongs to an object of the block
+/// diagram or the front panel. Names are free strings chosen by whoever sets them, so no closed set
+/// exists.
 pub const TagStore = extern struct {
     /// the section
     section: Ref(.section),
@@ -4188,6 +4250,7 @@ pub const IconLayer = extern struct {
 };
 
 /// Print settings. Integers and floats in the file are little-endian, except unknown_40 and unknown_44.
+/// The printable area in points over 72, plus the margins, is the paper's size in inches.
 ///
 /// File layout: 28 zero bytes follow unknown_44, and 8 follow unknown_116.
 pub const Print = extern struct {
@@ -4203,13 +4266,13 @@ pub const Print = extern struct {
     zero_24: u32,
     /// how many pixels make a point
     pixels_per_point: FloatBits,
-    /// the top margin
+    /// the top margin in inches
     margin_top: FloatBits,
-    /// the left margin
+    /// the left margin in inches
     margin_left: FloatBits,
-    /// the bottom margin
+    /// the bottom margin in inches
     margin_bottom: FloatBits,
-    /// the right margin
+    /// the right margin in inches
     margin_right: FloatBits,
     /// a float: one half
     unknown_116: FloatBits,
@@ -4356,13 +4419,15 @@ pub const MetafileRecord = extern struct {
     };
 };
 
-/// A text record (a TRec section).
+/// A text record (a TRec section): one piece of text on the panel or diagram of a file saved before
+/// LabVIEW 8.6, which a label names by the section's id (attribute 0x12d): the text's bounds, a
+/// background color and the text itself.
 pub const TextRecord = extern struct {
     /// the section
     section: Ref(.section),
     /// a word
     unknown_8: u32,
-    /// the background color as 0x00RRGGBB
+    /// the background color as 0x00RRGGBB, 0x01000000 meaning transparent
     background: u32,
     /// a word
     zero_36: u32,

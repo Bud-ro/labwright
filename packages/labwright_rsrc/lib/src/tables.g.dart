@@ -1369,6 +1369,8 @@ enum LwHeapTypeListForm {
   /// A: how many types the heaps use.
   ///
   /// B: the top-level position of the first, counted from 1.
+  ///
+  /// An object's typeDescIndex attribute (0x13a) is a position in that run, counted from 1.
   compact(0),
 
   /// A: one word; role not known.
@@ -1549,9 +1551,11 @@ enum LwTextForm {
   /// Texts: a u32 count and one Pascal string per text.
   list(3),
 
-  /// A u32 count, then that many names and that many values, each a u32 length and text.
+  /// The conditional-compilation symbols a VI was saved against, each name paired with its value:
+  /// LabVIEW's own TARGET_TYPE, TARGET_BITNESS, RUN_TIME_ENGINE and OS, or ones a project defines.
   ///
-  /// Texts: the names, then the values.
+  /// A u32 count, then that many names and that many values, each a u32 length and text. texts: the
+  /// names, then the values.
   symbols(4),
 
   /// Two counted tables of entries, each a u32 length and text; the first table's entries are each led by
@@ -2007,7 +2011,8 @@ enum LwViKind {
   /// A polymorphic VI.
   ///
   /// Its instances are the files of its VIVI links; its CPST section holds one menu text per instance,
-  /// not the instances' names.
+  /// not the instances' names: the entry in the node's Select Type menu, where ':' nests submenus. Its
+  /// CPSP section holds, per instance, the text drawn in the polymorphic VI selector.
   polymorphic(11),
 
   /// An XControl facade.
@@ -2661,6 +2666,11 @@ mixin _LwDocumentTables {
   LwTypeRows get types => _table(LwTable.types, LwTypeRows.rowSize, LwTypeRows._);
 
   /// Which top-level types have a default value in the data space, and how it is stored.
+  ///
+  /// File layout: in [LwTypeMapForm.indexed], packed words (see Flattened values): the entry count,
+  /// firstPosition, then each entry's flags. In [LwTypeMapForm.inline], a zero u16, a u16 count, that
+  /// many type descriptors in the inline grammar, then packed words: the entry count and each entry's
+  /// type index and flags.
   LwTypeMapRows get typeMaps => _table(LwTable.typeMaps, LwTypeMapRows.rowSize, LwTypeMapRows._);
 
   /// One entry of a type map.
@@ -2745,7 +2755,14 @@ mixin _LwDocumentTables {
   /// A section that names one type: the connector pane's (CONP, CPC2, CPD2) or the front panel's datalog
   /// type (FPTD).
   ///
-  /// The type the CONP section names is [LwSummaryRows.connector].
+  /// The type the CONP section names is [LwSummaryRows.connector]. CPC2 names a second connector type,
+  /// whose role beside CONP's is not established; in a polymorphic VI it is a function type where CONP
+  /// names the polymorphic VI type. A CPD2 section is observed to repeat the index of the CPC2 section
+  /// beside it.
+  ///
+  /// FPTD names the type a datalog of the VI's panel would use, observed to be a datalog refnum whose
+  /// record is a two-member cluster, the second member being the cluster of the front panel's data items.
+  /// The first member's role is not known.
   LwTypeRefRows get typeRefs => _table(LwTable.typeRefs, LwTypeRefRows.rowSize, LwTypeRefRows._);
 
   /// A 32 by 32 icon of palette indices, rows top to bottom.
@@ -2817,6 +2834,11 @@ mixin _LwDocumentTables {
   LwCodeFixupRows get codeFixups => _table(LwTable.codeFixups, LwCodeFixupRows.rowSize, LwCodeFixupRows._);
 
   /// A store of name and value tags.
+  ///
+  /// A tag is a name and variant pair that VI Server's Set Tag method attaches to an object and Get Tag
+  /// reads back. A tag set with Is Persistent? true is saved with the VI: in VITS when it belongs to the
+  /// VI, in BDTS or FPTS when it belongs to an object of the block diagram or the front panel. Names are
+  /// free strings chosen by whoever sets them, so no closed set exists.
   LwTagStoreRows get tagStores => _table(LwTable.tagStores, LwTagStoreRows.rowSize, LwTagStoreRows._);
 
   /// One name and value tag: a name and a flattened variant.
@@ -2862,7 +2884,8 @@ mixin _LwDocumentTables {
 
   /// Print settings.
   ///
-  /// Integers and floats in the file are little-endian, except unknown40 and unknown44.
+  /// Integers and floats in the file are little-endian, except unknown40 and unknown44. The printable
+  /// area in points over 72, plus the margins, is the paper's size in inches.
   ///
   /// File layout: 28 zero bytes follow unknown44, and 8 follow unknown116.
   LwPrintRows get prints => _table(LwTable.prints, LwPrintRows.rowSize, LwPrintRows._);
@@ -2905,7 +2928,9 @@ mixin _LwDocumentTables {
   LwMetafileRecordRows get metafileRecords =>
       _table(LwTable.metafileRecords, LwMetafileRecordRows.rowSize, LwMetafileRecordRows._);
 
-  /// A text record (a TRec section).
+  /// A text record (a TRec section): one piece of text on the panel or diagram of a file saved before
+  /// LabVIEW 8.6, which a label names by the section's id (attribute 0x12d): the text's bounds, a
+  /// background color and the text itself.
   LwTextRecordRows get textRecords => _table(LwTable.textRecords, LwTextRecordRows.rowSize, LwTextRecordRows._);
 
   /// A heap in the c encoding: a BDHc or FPHc section.
@@ -7404,6 +7429,11 @@ final class LwTypeBuilder extends LwTypeRows {
 }
 
 /// Which top-level types have a default value in the data space, and how it is stored.
+///
+/// File layout: in [LwTypeMapForm.indexed], packed words (see Flattened values): the entry count,
+/// firstPosition, then each entry's flags. In [LwTypeMapForm.inline], a zero u16, a u16 count, that
+/// many type descriptors in the inline grammar, then packed words: the entry count and each entry's
+/// type index and flags.
 final class LwTypeMapRows extends LwRows {
   LwTypeMapRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -7766,10 +7796,12 @@ final class LwLinkListRows extends LwRows {
   /// The list's version word.
   int version(int i) => _u16[i * 22 + 2];
 
-  /// 1 when qualifiedName and the words below are present in the file.
+  /// 1 when qualifiedName and the words below are present in the file, between the root and the links;
+  /// observed exactly in the files saved before LabVIEW 14.
   bool hasLibrary(int i) => _u16[i * 22 + 3] != 0;
 
-  /// The four characters at the root of the list.
+  /// The four characters at the root of the list: in LIvi the file type, LVIN or in a control LVCC; else
+  /// BDHP, FPHP or VIDS.
   int root(int i) => _u32[i * 11 + 2];
 
   /// The file's own qualified name: the LabVIEW libraries that own it, outermost first, then its name,
@@ -7783,6 +7815,8 @@ final class LwLinkListRows extends LwRows {
   int linksCount(int i) => _u32[i * 11 + 8];
 
   /// What follows the last link the reader could read.
+  ///
+  /// Links carry no length of their own, so a link whose kind the grammar does not know ends the walk.
   LwSpan rest(int i) => LwSpan(_u32[i * 11 + 9] << _wordBits | _u32[i * 11 + 10]);
 }
 
@@ -8440,10 +8474,10 @@ final class LwSaveRecordRows extends LwRows {
   /// Values: [LwViExecutionSystem].
   LwViExecutionSystem? executionSystem(int i) => LwViExecutionSystem.of(_u32[i * 34 + 7]);
 
-  /// The front panel's grid size.
+  /// The front panel's grid size in pixels.
   int panelGrid(int i) => _u32[i * 34 + 8];
 
-  /// The block diagram's grid size.
+  /// The block diagram's grid size in pixels.
   int diagramGrid(int i) => _u32[i * 34 + 9];
 
   /// Window bits, some with a role not known.
@@ -8480,6 +8514,9 @@ final class LwSaveRecordRows extends LwRows {
   LwViControlStyle? controlStyle(int i) => LwViControlStyle.of(_u16[i * 68 + 27]);
 
   /// The 16-byte digest at offset 96; empty when the record ends there.
+  ///
+  /// It is observed to be the MD5 digest of no bytes, also in files whose BDPW digest is not, so it is
+  /// not the block-diagram password.
   LwSpan digest96(int i) => LwSpan(_u32[i * 34 + 21] << _wordBits | _u32[i * 34 + 22]);
 
   /// Which of the fields below follow digest96.
@@ -8652,7 +8689,7 @@ final class LwHistoryRows extends LwRows {
   /// History bits.
   int flags(int i) => _u32[i * 11 + 2];
 
-  /// The revision number.
+  /// The revision number the History window shows.
   int revision(int i) => _u32[i * 11 + 3];
 }
 
@@ -8816,13 +8853,13 @@ final class LwFontRows extends LwRows {
   /// Where its name lies, from the start of the body; 0 when it has none.
   int nameOffset(int i) => _u32[i * 6];
 
-  /// The point size.
+  /// The point size; 0x8000 when unset.
   int size(int i) => _u16[i * 12 + 2];
 
   /// Style bits.
   int style(int i) => _u8[i * 24 + 7];
 
-  /// The weight.
+  /// The weight; 0x8000 when unset.
   int weight(int i) => _u16[i * 12 + 4];
 
   /// The pixel size it renders at.
@@ -8884,7 +8921,14 @@ final class LwFontBuilder extends LwFontRows {
 /// A section that names one type: the connector pane's (CONP, CPC2, CPD2) or the front panel's datalog
 /// type (FPTD).
 ///
-/// The type the CONP section names is [LwSummaryRows.connector].
+/// The type the CONP section names is [LwSummaryRows.connector]. CPC2 names a second connector type,
+/// whose role beside CONP's is not established; in a polymorphic VI it is a function type where CONP
+/// names the polymorphic VI type. A CPD2 section is observed to repeat the index of the CPC2 section
+/// beside it.
+///
+/// FPTD names the type a datalog of the VI's panel would use, observed to be a datalog refnum whose
+/// record is a two-member cluster, the second member being the cluster of the front panel's data items.
+/// The first member's role is not known.
 final class LwTypeRefRows extends LwRows {
   LwTypeRefRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -9045,7 +9089,7 @@ final class LwImageRows extends LwRows {
   /// Bits per pixel.
   int depth(int i) => _u16[i * 32 + 6];
 
-  /// The raster's size in bytes; another value before a PNG image.
+  /// The raster's size in bytes; a negative value before a PNG image.
   int pixelBytes(int i) => _i32[i * 16 + 4];
 
   /// The PNG forms: the PNG image; otherwise [lwNone].
@@ -9691,6 +9735,11 @@ final class LwCodeFixupBuilder extends LwCodeFixupRows {
 }
 
 /// A store of name and value tags.
+///
+/// A tag is a name and variant pair that VI Server's Set Tag method attaches to an object and Get Tag
+/// reads back. A tag set with Is Persistent? true is saved with the VI: in VITS when it belongs to the
+/// VI, in BDTS or FPTS when it belongs to an object of the block diagram or the front panel. Names are
+/// free strings chosen by whoever sets them, so no closed set exists.
 final class LwTagStoreRows extends LwRows {
   LwTagStoreRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -10296,7 +10345,8 @@ final class LwIconLayerBuilder extends LwIconLayerRows {
 
 /// Print settings.
 ///
-/// Integers and floats in the file are little-endian, except unknown40 and unknown44.
+/// Integers and floats in the file are little-endian, except unknown40 and unknown44. The printable
+/// area in points over 72, plus the margins, is the paper's size in inches.
 ///
 /// File layout: 28 zero bytes follow unknown44, and 8 follow unknown116.
 final class LwPrintRows extends LwRows {
@@ -10320,16 +10370,16 @@ final class LwPrintRows extends LwRows {
   /// How many pixels make a point.
   double pixelsPerPoint(int i) => _f32[i * 26 + 5];
 
-  /// The top margin.
+  /// The top margin in inches.
   double marginTop(int i) => _f32[i * 26 + 6];
 
-  /// The left margin.
+  /// The left margin in inches.
   double marginLeft(int i) => _f32[i * 26 + 7];
 
-  /// The bottom margin.
+  /// The bottom margin in inches.
   double marginBottom(int i) => _f32[i * 26 + 8];
 
-  /// The right margin.
+  /// The right margin in inches.
   double marginRight(int i) => _f32[i * 26 + 9];
 
   /// The printable area's height in pixels.
@@ -10768,7 +10818,9 @@ final class LwMetafileRecordBuilder extends LwMetafileRecordRows {
   }
 }
 
-/// A text record (a TRec section).
+/// A text record (a TRec section): one piece of text on the panel or diagram of a file saved before
+/// LabVIEW 8.6, which a label names by the section's id (attribute 0x12d): the text's bounds, a
+/// background color and the text itself.
 final class LwTextRecordRows extends LwRows {
   LwTextRecordRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -10785,7 +10837,7 @@ final class LwTextRecordRows extends LwRows {
   /// Rows of [LwSectionRows].
   int section(int i) => _u32[i * 21];
 
-  /// The background color as 0x00RRGGBB.
+  /// The background color as 0x00RRGGBB, 0x01000000 meaning transparent.
   int background(int i) => _u32[i * 21 + 2];
 
   /// The top of a rectangle.
@@ -12624,8 +12676,9 @@ final class LwSummaryRows extends LwRows {
   /// For a file whose save record's kind is not [LwViKind.control], [LwViKind.global] or
   /// [LwViKind.polymorphic], it is a function type: the members of its view ([LwTable.typeViews]) are the
   /// slots of the connector pane, in order. For those three kinds it is not a function type and resolves
-  /// to none. [lwNone] when the file has no CONP section that names a type, and for a library. Rows of
-  /// [LwTypeRows].
+  /// to none: it is observed to be a cluster for [LwViKind.global] and a polymorphic VI type (code 0xf2)
+  /// for [LwViKind.polymorphic]. [lwNone] when the file has no CONP section that names a type, and for a
+  /// library. Rows of [LwTypeRows].
   int connector(int i) => _u32[i * 12 + 11];
 }
 
@@ -12799,7 +12852,8 @@ final class LwTextRunRows extends LwRows {
 
   /// Its font, or [lwNone] when the run names a font the table lacks.
   ///
-  /// Rows of [LwFontRows].
+  /// A run addresses fonts by its font id + 3, past the three leading slots of the font table. Rows of
+  /// [LwFontRows].
   int font(int i) => _u32[i * 3 + 1];
 
   /// Its textColor attribute (0x29) as 0x00RRGGBB; [lwNone] when absent.
