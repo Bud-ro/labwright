@@ -3,6 +3,7 @@ library;
 
 import 'dart:io';
 
+import 'package:labwright_rsrc/description.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:test/test.dart';
 

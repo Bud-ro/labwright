@@ -77,7 +77,7 @@ final class LwRefusal {
   /// The table of the row that breaks the rule.
   final LwTable? table;
 
-  /// The field that breaks it, an index into the fields of [lwDescribeTable].
+  /// The field that breaks it, an index into the fields of the table's description (`lwDescribeTable` of `package:labwright_rsrc/description.dart`).
   final int fieldIndex;
 
   /// The row that breaks it.
@@ -219,94 +219,6 @@ LwStatus _status(int raw) => LwStatus.values[raw];
 void _check(int raw, String operation) {
   if (raw != LwStatus.ok.value) throw LwException(_status(raw), operation);
 }
-
-/// One meaning of a field whose meaning its selector gives: it holds when the selector's value,
-/// masked by [mask], equals [value].
-final class LwCaseInfo {
-  const LwCaseInfo._(this.value, this.mask, this.type, this.refers);
-  final int value;
-  final int mask;
-  final LwFieldType type;
-  final LwTable? refers;
-}
-
-/// What the library says of one field of a table.
-final class LwFieldInfo {
-  const LwFieldInfo._(
-    this.name,
-    this.doc,
-    this.offset,
-    this.size,
-    this.type,
-    this.keyPart,
-    this.refers,
-    this.values,
-    this.flags,
-    this.selector,
-    this.cases,
-  );
-  final String name;
-  final String doc;
-  final int offset;
-  final int size;
-  final LwFieldType type;
-
-  /// 0, or the part of the key `find` matches that this field is, from 1.
-  final int keyPart;
-  bool get isKey => keyPart != 0;
-  final LwTable? refers;
-  final String? values;
-  final LwFieldFlags flags;
-
-  /// The field of the same row this one's meaning depends on, or null.
-  final String? selector;
-  final List<LwCaseInfo> cases;
-}
-
-/// What the library says of one table and its fields.
-final class LwTableInfo {
-  const LwTableInfo._(
-    this.table,
-    this.tableName,
-    this.name,
-    this.doc,
-    this.rowSize,
-    this.layer,
-    this.placedFields,
-    this.fields,
-  );
-  final LwTable table;
-  final String tableName;
-  final String name;
-  final String doc;
-  final int rowSize;
-  final LwLayer layer;
-
-  /// Whether [LwTable.extents] places single fields of this table's rows, not only whole rows.
-  final bool placedFields;
-  final List<LwFieldInfo> fields;
-}
-
-/// [value] as the names of the enumeration or set of flags whose C name is [enumeration] give it:
-/// the name of the value, or the names of the bits that are set with any bits that have no name in
-/// hexadecimal; null for an enumeration the description does not give, or a value it does not name.
-String? lwValueText(String enumeration, int value) {
-  final (flags, names) = _valueNames[enumeration] ?? (false, const <int, String>{});
-  if (!flags) return names[value];
-  final parts = <String>[];
-  var rest = value;
-  for (final MapEntry(:key, value: name) in names.entries) {
-    if (key != 0 && value & key == key) {
-      parts.add(name);
-      rest &= ~key;
-    }
-  }
-  if (rest != 0) parts.add('0x${rest.toRadixString(16)}');
-  return parts.isEmpty ? (names.isEmpty ? null : 'none') : parts.join(' | ');
-}
-
-/// The description of [table].
-LwTableInfo lwDescribeTable(LwTable table) => _tableInfos[table.index];
 
 /// A parsed file, whose tables are read in place from native memory.
 ///

@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:labwright_rsrc/description.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:material_ui/material_ui.dart';
 

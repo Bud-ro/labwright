@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:labwright_rsrc/description.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 String? tagDoc(int tag) => switch (LwTag.of(tag)) {

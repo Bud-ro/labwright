@@ -1,0 +1,388 @@
+import 'dart:convert';
+
+/// How a field's bytes are read, as the description's type of the field lowers to one integer,
+/// span, row or run.
+enum LwFieldType {
+  u8,
+  u16,
+  u32,
+  u64,
+  i16,
+  i32,
+  i64,
+  f32,
+  f64,
+  fourcc,
+  table,
+  tableId,
+  span,
+  undecoded,
+  text,
+  row,
+  rows,
+  code,
+  classed,
+  bool,
+}
+
+/// What else holds of a field.
+extension type const LwFieldFlags(int bits) {
+  /// The field holds all ones when it has no value.
+  static const nullable = LwFieldFlags(1);
+
+  /// The enumeration of the field names some, not all, of the values the field holds.
+  static const open = LwFieldFlags(2);
+
+  /// The rows are in non-decreasing order of this field.
+  static const sorted = LwFieldFlags(4);
+
+  /// A field of a stored table whose role is not known.
+  static const roleUnknown = LwFieldFlags(8);
+
+  /// Whether every bit of [f] is set.
+  bool has(LwFieldFlags f) => bits & f.bits == f.bits;
+}
+
+/// One meaning of a field whose meaning its selector gives: it holds when the selector's value,
+/// masked by [mask], equals [value].
+final class LwCaseInfo {
+  const LwCaseInfo(this.value, this.mask, this.type, this.refersId, this.when);
+  final int value;
+  final int mask;
+  final LwFieldType type;
+
+  /// The number of the table the case refers to, or null.
+  final int? refersId;
+
+  /// The name of the selector's value the case holds for, or null.
+  final String? when;
+}
+
+/// One field of a table's row, each element of an array a field of its own.
+final class LwFieldInfo {
+  const LwFieldInfo(
+    this.name,
+    this.doc,
+    this.offset,
+    this.size,
+    this.type,
+    this.keyPart,
+    this.refersId,
+    this.values,
+    this.flags,
+    this.selector,
+    this.cases,
+    this.otherwise,
+  );
+  final String name;
+  final String doc;
+  final int offset;
+  final int size;
+  final LwFieldType type;
+
+  /// 0, or the part of the key `find` matches that this field is, from 1.
+  final int keyPart;
+  bool get isKey => keyPart != 0;
+
+  /// The number of the table the field refers to, or null.
+  final int? refersId;
+
+  /// The C name of the enumeration or set of flags the field holds, or null.
+  final String? values;
+  final LwFieldFlags flags;
+
+  /// The field of the same row this one's meaning depends on, or null.
+  final String? selector;
+  final List<LwCaseInfo> cases;
+
+  /// What the field holds when no case holds: nothing, selected_table_row or next_key_part.
+  final String? otherwise;
+}
+
+/// One table and the fields of its row.
+final class LwTableInfo {
+  const LwTableInfo(
+    this.id,
+    this.tableName,
+    this.name,
+    this.doc,
+    this.rowSize,
+    this.layerName,
+    this.placedFields,
+    this.fields,
+  );
+  final int id;
+  final String tableName;
+
+  /// The C name of its row struct.
+  final String name;
+  final String doc;
+  final int rowSize;
+
+  /// stored, derived or catalog.
+  final String layerName;
+
+  /// Whether the extent table places single fields of this table's rows, not only whole rows.
+  final bool placedFields;
+  final List<LwFieldInfo> fields;
+}
+
+/// One value of an enumeration, or one bit of a set of flags.
+final class LwValueInfo {
+  const LwValueInfo(this.name, this.value, this.doc, this.observed);
+  final String name;
+  final int value;
+  final String doc;
+
+  /// False for a value no examined file holds.
+  final bool observed;
+}
+
+/// One enumeration or set of flags.
+final class LwEnumInfo {
+  const LwEnumInfo(this.name, this.cName, this.isFlag, this.open, this.bits, this.values);
+  final String name;
+  final String cName;
+  final bool isFlag;
+  final bool open;
+  final int bits;
+  final List<LwValueInfo> values;
+
+  /// [value] by its name, or by the names of its set bits and any unnamed bits in hexadecimal; null
+  /// for a value of an enumeration that has no name.
+  String? text(int value) {
+    if (!isFlag) {
+      for (final v in values) {
+        if (v.value == value) return v.name;
+      }
+      return null;
+    }
+    final parts = <String>[];
+    var rest = value;
+    for (final v in values) {
+      if (value & v.value == v.value && rest & v.value != 0) {
+        parts.add(v.name);
+        rest &= ~v.value;
+      }
+    }
+    if (rest != 0) parts.add('0x${rest.toRadixString(16)}');
+    return parts.isEmpty ? 'none' : parts.join(' | ');
+  }
+}
+
+/// The description of the library's tables, enumerations and sets of flags, read from the
+/// description file the build tool writes from the declarations.
+final class LwDescriptionModel {
+  LwDescriptionModel._(this.json, this.tables, this.enums, this.byCName);
+  final Map<String, dynamic> json;
+  final List<LwTableInfo> tables;
+
+  /// The enumerations and sets of flags, in declaration order.
+  final List<LwEnumInfo> enums;
+  final Map<String, LwEnumInfo> byCName;
+
+  /// The description that [text], the description file, holds.
+  factory LwDescriptionModel.parse(String text) {
+    final json = jsonDecode(text) as Map<String, dynamic>;
+    if (json['format'] != 'labwright_rsrc description') throw const FormatException('not a labwright_rsrc description');
+    final enums = <LwEnumInfo>[];
+    final enumsJson = (json['enums'] as List).cast<Map<String, dynamic>>();
+    final flagsJson = (json['flags'] as List).cast<Map<String, dynamic>>();
+    final byName = <String, LwEnumInfo>{};
+    for (final e in enumsJson) {
+      byName[e['name'] as String] = LwEnumInfo(
+        e['name'] as String,
+        e['c_name'] as String,
+        false,
+        e['open'] == true,
+        (e['backing'] as Map)['bits'] as int,
+        [
+          for (final v in (e['values'] as List).cast<Map<String, dynamic>>())
+            LwValueInfo(
+              v['name'] as String,
+              (v['value'] as int).toUnsigned(32),
+              docText(v['doc'] as Map<String, dynamic>),
+              v['observed'] != false,
+            ),
+        ],
+      );
+    }
+    for (final e in flagsJson) {
+      byName[e['name'] as String] = LwEnumInfo(
+        e['name'] as String,
+        e['c_name'] as String,
+        true,
+        false,
+        (e['backing'] as Map)['bits'] as int,
+        [
+          for (final v in (e['bits'] as List).cast<Map<String, dynamic>>())
+            if (v['alias_of'] == null)
+              LwValueInfo(
+                v['name'] as String,
+                v['mask'] as int,
+                docText(v['doc'] as Map<String, dynamic>),
+                v['observed'] != false,
+              ),
+        ],
+      );
+    }
+    for (final o in (json['order'] as List).cast<Map<String, dynamic>>()) {
+      if (byName[o['name']] case final e?) enums.add(e);
+    }
+    final tablesJson = (json['tables'] as List).cast<Map<String, dynamic>>();
+    final ids = {for (final t in tablesJson) t['name'] as String: t['id'] as int};
+    final tables = [for (final t in tablesJson) _table(t, ids, byName)];
+    return LwDescriptionModel._(json, tables, enums, {for (final e in enums) e.cName: e});
+  }
+
+  /// [doc] as one text: its summary, then its body, a blank line before each paragraph or item.
+  static String docText(Map<String, dynamic> doc) {
+    final summary = doc['summary'] as String, body = doc['body'] as String;
+    return (body.isEmpty ? summary : '$summary\n$body').split('\n').where((l) => l.isNotEmpty).join('\n\n');
+  }
+
+  static LwTableInfo _table(Map<String, dynamic> t, Map<String, int> ids, Map<String, LwEnumInfo> enums) {
+    final fieldsJson = (t['fields'] as List).cast<Map<String, dynamic>>();
+    final selectsTable = {
+      for (final f in fieldsJson)
+        if (f['selector'] case final Map<String, dynamic> s when s['otherwise'] == 'selected_table_row')
+          s['field'] as String,
+    };
+    final fields = <LwFieldInfo>[];
+    for (final f in fieldsJson) {
+      final type = f['type'] as Map<String, dynamic>;
+      final name = f['name'] as String;
+      final flags = (f['sorted'] == true ? 4 : 0) | (f['role_unknown'] == true ? 8 : 0);
+      final doc = docText(f['doc'] as Map<String, dynamic>);
+      if (type['kind'] == 'array') {
+        final shape = _shape(type['element'] as Map<String, dynamic>, ids, enums, false, false);
+        final names = (type['names'] as List).cast<String>();
+        final size = (f['size'] as int) ~/ names.length;
+        for (final (i, e) in names.indexed) {
+          fields.add(
+            LwFieldInfo(
+              '${name}_$e',
+              doc,
+              (f['offset'] as int) + i * size,
+              size,
+              shape.type,
+              0,
+              shape.refers,
+              shape.values,
+              LwFieldFlags(flags | shape.flags),
+              null,
+              const [],
+              null,
+            ),
+          );
+        }
+        continue;
+      }
+      final ownKey = type['kind'] == 'key' && type['table'] == t['name'];
+      final shape = _shape(type, ids, enums, selectsTable.contains(name), ownKey);
+      final selector = f['selector'] as Map<String, dynamic>?;
+      final cases = [
+        for (final c in ((selector?['cases'] as List?) ?? const []).cast<Map<String, dynamic>>())
+          LwCaseInfo(
+            c['value'] as int,
+            c['mask'] as int,
+            switch ((c['is'] as Map)['kind'] as String) {
+              'int' => shape.type == LwFieldType.u8 || shape.type == LwFieldType.u16 ? shape.type : LwFieldType.u32,
+              'fourcc' => LwFieldType.fourcc,
+              'span' => LwFieldType.span,
+              'text' => LwFieldType.text,
+              'row' => LwFieldType.row,
+              'rows' => LwFieldType.rows,
+              _ => LwFieldType.code,
+            },
+            switch (c['is'] as Map<String, dynamic>) {
+              {'table': final String table} => ids[table],
+              {'kind': 'text'} => ids['utf8_text'],
+              _ => null,
+            },
+            c['when'] as String?,
+          ),
+      ];
+      fields.add(
+        LwFieldInfo(
+          name,
+          doc,
+          f['offset'] as int,
+          f['size'] as int,
+          shape.type,
+          f['key_part'] as int,
+          shape.refers,
+          shape.values,
+          LwFieldFlags(flags | shape.flags),
+          selector?['field'] as String?,
+          cases,
+          selector?['otherwise'] as String?,
+        ),
+      );
+    }
+    return LwTableInfo(
+      t['id'] as int,
+      t['name'] as String,
+      t['row_c_name'] as String,
+      docText(t['doc'] as Map<String, dynamic>),
+      t['row_size'] as int,
+      t['layer'] as String,
+      t['placed_fields'] == true,
+      fields,
+    );
+  }
+
+  static LwFieldType _int(int bits, bool signed) => switch ((bits, signed)) {
+    (8, false) => LwFieldType.u8,
+    (16, false) => LwFieldType.u16,
+    (32, false) => LwFieldType.u32,
+    (64, false) => LwFieldType.u64,
+    (16, true) => LwFieldType.i16,
+    (32, true) => LwFieldType.i32,
+    (64, true) => LwFieldType.i64,
+    _ => throw FormatException('no field type of $bits bits'),
+  };
+
+  static ({LwFieldType type, int? refers, String? values, int flags}) _shape(
+    Map<String, dynamic> type,
+    Map<String, int> ids,
+    Map<String, LwEnumInfo> enums,
+    bool selectsTable,
+    bool ownKey,
+  ) {
+    int? refers(String key) => ids[type[key] as String];
+    final bits = type['bits'] as int? ?? 0;
+    return switch (type['kind'] as String) {
+      'int' => (type: _int(bits, type['signed'] == true), refers: null, values: null, flags: 0),
+      'nullable' => (type: _int(bits, false), refers: null, values: null, flags: 1),
+      'reserved' => (type: _int(bits, false), refers: null, values: null, flags: 0),
+      'bool' => (type: LwFieldType.bool, refers: null, values: null, flags: 0),
+      'float' => (type: bits == 64 ? LwFieldType.f64 : LwFieldType.f32, refers: null, values: null, flags: 0),
+      'float_bits' => (type: LwFieldType.f32, refers: null, values: null, flags: 0),
+      'fourcc' => (type: LwFieldType.fourcc, refers: null, values: null, flags: 0),
+      'key' when type['fourcc'] == true => (type: LwFieldType.fourcc, refers: refers('table'), values: null, flags: 0),
+      'key' when ownKey => (type: _int(bits, false), refers: null, values: null, flags: 0),
+      'key' => (type: LwFieldType.code, refers: refers('table'), values: null, flags: 0),
+      'table' => (type: selectsTable ? LwFieldType.table : LwFieldType.tableId, refers: null, values: null, flags: 0),
+      'row' => (type: LwFieldType.row, refers: refers('table'), values: null, flags: type['optional'] == true ? 1 : 0),
+      'any_row' => (type: LwFieldType.row, refers: null, values: null, flags: 0),
+      'run' => (type: LwFieldType.rows, refers: refers('table'), values: null, flags: 0),
+      'span' => switch (type['span'] as String) {
+        'text' => (type: LwFieldType.text, refers: ids['utf8_text'], values: null, flags: 0),
+        'utf8' => (type: LwFieldType.text, refers: null, values: null, flags: 0),
+        'bytes' => (type: LwFieldType.span, refers: null, values: null, flags: 0),
+        'undecoded' => (type: LwFieldType.undecoded, refers: null, values: null, flags: 0),
+        _ => (type: LwFieldType.classed, refers: null, values: null, flags: 0),
+      },
+      'enum' || 'flags' => switch (enums[type['name'] as String]!) {
+        final e => (
+          type: (type['c_type'] as String).startsWith('int') ? LwFieldType.i32 : _int(e.bits, false),
+          refers: null,
+          values: e.cName,
+          flags: e.open ? 2 : 0,
+        ),
+      },
+      final kind => throw FormatException('a field of kind $kind'),
+    };
+  }
+}

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
+import 'package:labwright_rsrc/src/description_model.dart';
 import 'package:labwright_rsrc/src/native.dart';
 
 const output = 'lib/src/tables.g.dart';
@@ -66,6 +67,8 @@ final class _Case {
   final String type;
   final int refers;
 }
+
+String _typeName(LwFieldType t) => t == LwFieldType.tableId ? 'table_id' : t.name;
 
 final class _Table {
   _Table(this.index, this.base, this.rowType, this.doc, this.rowSize, this.layer, this.fields);
@@ -250,8 +253,7 @@ String _sentence(String text) {
 const description = '../../native/rsrc/description/labwright_rsrc.json';
 
 const _noTable = 0xffff;
-final _placed = <int, bool>{};
-const _nullable = 1, _open = 2, _sortedFlag = 4, _roleUnknownFlag = 8;
+const _open = 2, _sortedFlag = 4, _roleUnknownFlag = 8;
 
 final _synthesized = <_Enum>[
   _Enum('lw_layer', false)
@@ -260,197 +262,36 @@ final _synthesized = <_Enum>[
       _Value('derived', 'what the stored tables mean, built by the reader when first asked for', 1),
       _Value('catalog', 'what the reader knows without a file, read with any document', 2),
     ]),
-  _Enum('lw_field_type', false)
-    ..values.addAll([
-      for (final (i, (name, doc)) in const [
-        ('u8', 'an unsigned 8-bit integer'),
-        ('u16', 'an unsigned 16-bit integer'),
-        ('u32', 'an unsigned 32-bit integer'),
-        ('u64', 'an unsigned 64-bit integer'),
-        ('i16', 'a signed 16-bit integer'),
-        ('i32', 'a signed 32-bit integer'),
-        ('i64', 'a signed 64-bit integer'),
-        ('f32', 'the bits of a float'),
-        ('f64', 'a double'),
-        ('fourcc', 'four characters, the first in the high byte; with refers, a key of that catalog table'),
-        ('table', 'a table that another field of the row, of type row and refers none, names a row of'),
-        ('table_id', 'a table no other field depends on'),
-        ('span', 'a span of bytes whose meaning the field states'),
-        ('undecoded', 'a span of undecoded bytes'),
-        ('text', 'a span of text: in the code page of the file with refers, otherwise UTF-8'),
-        ('row', 'a row of the table refers names, or none where the field is nullable'),
-        ('rows', 'a run: a first row and a count, in the table refers names'),
-        ('code', 'an integer whose values are keys of the catalog table refers names'),
-        ('classed', 'a span of classed bytes'),
-        ('bool', 'an integer that is 0 for false and 1 for true'),
-      ].indexed)
-        _Value(name, doc, i),
-    ]),
-  _Enum('lw_field_flags', true)
-    ..values.addAll([
-      _Value(
-        'nullable',
-        'the field holds all ones when it has no value; a row field among them can name no row',
-        _nullable,
-      ),
-      _Value('open', 'the enumeration of the field names some, not all, of the values the field holds', _open),
-      _Value('sorted', 'the rows are in non-decreasing order of this field', _sortedFlag),
-      _Value('role_unknown', 'a field of a stored table whose role is not known', _roleUnknownFlag),
-    ]),
 ];
 
-String _docOf(Map<String, dynamic> doc) {
-  final summary = doc['summary'] as String, body = doc['body'] as String;
-  return (body.isEmpty ? summary : '$summary\n$body').split('\n').where((l) => l.isNotEmpty).join('\n\n');
-}
-
-({String type, int refers, String? values, int flags}) _shape(
-  Map<String, dynamic> type,
-  Map<String, String> cNames,
-  Map<String, int> tableIds,
-  bool selectsTable,
-  bool ownKey,
-) {
-  int refers(String key) => tableIds[type[key] as String]!;
-  return switch (type['kind'] as String) {
-    'int' => (type: '${type['signed'] == true ? 'i' : 'u'}${type['bits']}', refers: _noTable, values: null, flags: 0),
-    'nullable' => (type: 'u${type['bits']}', refers: _noTable, values: null, flags: _nullable),
-    'reserved' => (type: 'u${type['bits']}', refers: _noTable, values: null, flags: 0),
-    'bool' => (type: 'bool', refers: _noTable, values: null, flags: 0),
-    'float' => (type: 'f${type['bits']}', refers: _noTable, values: null, flags: 0),
-    'float_bits' => (type: 'f32', refers: _noTable, values: null, flags: 0),
-    'fourcc' => (type: 'fourcc', refers: _noTable, values: null, flags: 0),
-    'key' when type['fourcc'] == true => (type: 'fourcc', refers: refers('table'), values: null, flags: 0),
-    'key' when ownKey => (type: 'u${type['bits']}', refers: _noTable, values: null, flags: 0),
-    'key' => (type: 'code', refers: refers('table'), values: null, flags: 0),
-    'table' => (type: selectsTable ? 'table' : 'table_id', refers: _noTable, values: null, flags: 0),
-    'row' => (type: 'row', refers: refers('table'), values: null, flags: type['optional'] == true ? _nullable : 0),
-    'any_row' => (type: 'row', refers: _noTable, values: null, flags: 0),
-    'run' => (type: 'rows', refers: refers('table'), values: null, flags: 0),
-    'span' => switch (type['span'] as String) {
-      'text' => (type: 'text', refers: tableIds['utf8_text']!, values: null, flags: 0),
-      'utf8' => (type: 'text', refers: _noTable, values: null, flags: 0),
-      'bytes' => (type: 'span', refers: _noTable, values: null, flags: 0),
-      final kind => (type: kind, refers: _noTable, values: null, flags: 0),
-    },
-    'enum' || 'flags' => (type: 'enum', refers: _noTable, values: cNames[type['name'] as String], flags: 0),
-    final kind => throw StateError('$description: a field of kind $kind'),
-  };
-}
+String _docOf(Map<String, dynamic> doc) => LwDescriptionModel.docText(doc);
 
 ({List<_Table> tables, List<_Enum> enums}) _describe() {
-  final json = jsonDecode(File(description).readAsStringSync()) as Map<String, dynamic>;
-  if (json['format'] != 'labwright_rsrc description' || json['version'] != 1) {
-    throw StateError('$description is not a description this generator reads');
-  }
+  final text = File(description).readAsStringSync();
+  final model = LwDescriptionModel.parse(text);
+  final json = model.json;
+  if (json['version'] != 1) throw StateError('$description is not a description this generator reads');
+  final tables = [
+    for (final t in model.tables)
+      _Table(t.id, t.tableName, t.name, t.doc, t.rowSize, t.layerName, [
+        for (final f in t.fields)
+          _Field(
+            f.name,
+            f.doc,
+            f.offset,
+            f.size,
+            _typeName(f.type),
+            f.keyPart,
+            f.refersId ?? _noTable,
+            f.values,
+            f.flags.bits,
+            f.selector,
+            [for (final c in f.cases) _Case(c.value, c.mask, _typeName(c.type), c.refersId ?? _noTable)],
+          ),
+      ]),
+  ];
   final enumsJson = (json['enums'] as List).cast<Map<String, dynamic>>();
   final flagsJson = (json['flags'] as List).cast<Map<String, dynamic>>();
-  final cNames = {
-    for (final e in [...enumsJson, ...flagsJson]) e['name'] as String: e['c_name'] as String,
-  };
-  final widths = {
-    for (final e in [...enumsJson, ...flagsJson]) e['c_name'] as String: (e['backing'] as Map)['bits'] as int,
-  };
-  final open = {for (final e in enumsJson) e['c_name'] as String: e['open'] == true};
-  final tablesJson = (json['tables'] as List).cast<Map<String, dynamic>>();
-  final tableIds = {for (final t in tablesJson) t['name'] as String: t['id'] as int};
-  final tables = <_Table>[];
-  for (final t in tablesJson) {
-    final selectors = {
-      for (final f in (t['fields'] as List).cast<Map<String, dynamic>>())
-        if (f['selector'] case final Map<String, dynamic> s when s['otherwise'] == 'selected_table_row')
-          s['field'] as String,
-    };
-    final fields = <_Field>[];
-    for (final f in (t['fields'] as List).cast<Map<String, dynamic>>()) {
-      final type = f['type'] as Map<String, dynamic>;
-      final name = f['name'] as String;
-      final ownKey = type['kind'] == 'key' && type['table'] == t['name'];
-      final flags = (f['sorted'] == true ? _sortedFlag : 0) | (f['role_unknown'] == true ? _roleUnknownFlag : 0);
-      final doc = _docOf(f['doc'] as Map<String, dynamic>);
-      if (type['kind'] == 'array') {
-        final element = type['element'] as Map<String, dynamic>;
-        final shape = _shape(element, cNames, tableIds, false, false);
-        final names = (type['names'] as List).cast<String>();
-        final size = (f['size'] as int) ~/ names.length;
-        for (final (i, e) in names.indexed) {
-          fields.add(
-            _Field(
-              '${name}_$e',
-              doc,
-              (f['offset'] as int) + i * size,
-              size,
-              shape.type,
-              0,
-              shape.refers,
-              shape.values,
-              flags | shape.flags,
-              null,
-              const [],
-            ),
-          );
-        }
-        continue;
-      }
-      var shape = _shape(type, cNames, tableIds, selectors.contains(name), ownKey);
-      if (shape.values case final values?) {
-        shape = (
-          type: 'u${widths[values]}',
-          refers: shape.refers,
-          values: values,
-          flags: open[values] == true ? _open : 0,
-        );
-        if (type['kind'] == 'enum' && (type['c_type'] as String).startsWith('int')) {
-          shape = (type: 'i32', refers: shape.refers, values: values, flags: shape.flags);
-        }
-      }
-      final selector = f['selector'] as Map<String, dynamic>?;
-      final cases = [
-        for (final c in ((selector?['cases'] as List?) ?? const []).cast<Map<String, dynamic>>())
-          _Case(
-            c['value'] as int,
-            c['mask'] as int,
-            switch ((c['is'] as Map)['kind'] as String) {
-              'int' => shape.type == 'u8' || shape.type == 'u16' ? shape.type : 'u32',
-              'text' => 'text',
-              final kind => kind,
-            },
-            switch (c['is'] as Map) {
-              {'table': final String table} => tableIds[table]!,
-              {'kind': 'text'} => tableIds['utf8_text']!,
-              _ => _noTable,
-            },
-          ),
-      ];
-      fields.add(
-        _Field(
-          name,
-          doc,
-          f['offset'] as int,
-          f['size'] as int,
-          shape.type,
-          f['key_part'] as int,
-          shape.refers,
-          shape.values,
-          flags | shape.flags,
-          selector?['field'] as String?,
-          cases,
-        ),
-      );
-    }
-    _placed[t['id'] as int] = t['placed_fields'] == true;
-    tables.add(
-      _Table(
-        t['id'] as int,
-        t['name'] as String,
-        t['row_c_name'] as String,
-        _docOf(t['doc'] as Map<String, dynamic>),
-        t['row_size'] as int,
-        t['layer'] as String,
-        fields,
-      ),
-    );
-  }
   final enums = <_Enum>[
     _Enum(_sentinels, false)
       ..values.addAll([
@@ -534,8 +375,6 @@ String generateTables() {
     }
   }
   _writeTableEnum(out, tables, byType);
-  _writeTableInfos(out, tables, byType);
-  _writeValueNames(out, enums);
   _writeDocumentMixin(out, tables);
   _writeCatalog(out, tables);
   for (final e in _idEnums.values.expand((e) => e)) {
@@ -1109,59 +948,4 @@ String _key(_Table t, int key) =>
 String _withMark(Map<String, dynamic> v) {
   final doc = _docOf(v['doc'] as Map<String, dynamic>);
   return v['observed'] == false ? '$doc; not observed' : doc;
-}
-
-String _dartString(String text) {
-  final escaped = text.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll('\$', '\\\$').replaceAll('\n', '\\n');
-  return "'$escaped'";
-}
-
-String _member(Map<String, _Enum> byType, String type, String name) {
-  final e = byType[type]!;
-  return '${e.dart}.${e.dartNames[e.values.indexWhere((v) => v.name == name)]}';
-}
-
-void _writeTableInfos(StringBuffer out, List<_Table> tables, Map<String, _Enum> byType) {
-  String table(int refers) => refers < tables.length ? 'LwTable.${tables[refers].member}' : 'null';
-  String text(String? s) => s == null ? 'null' : _dartString(s);
-  out
-    ..writeln('/// What the description says of every table and its fields, by table number.')
-    ..writeln('const List<LwTableInfo> _tableInfos = [');
-  for (final t in tables) {
-    out.writeln(
-      '  LwTableInfo._(${table(t.index)}, ${text(t.base)}, ${text(t.rowType)}, ${text(t.doc)}, ${t.rowSize}, '
-      '${_member(byType, 'lw_layer', t.layer)}, ${_placed[t.index]}, [',
-    );
-    for (final f in t.fields) {
-      final cases = [
-        for (final c in f.cases)
-          'LwCaseInfo._(${c.value}, ${c.mask}, ${_member(byType, 'lw_field_type', c.type)}, ${table(c.refers)})',
-      ];
-      out.writeln(
-        '    LwFieldInfo._(${text(f.name)}, ${text(f.doc)}, ${f.offset}, ${f.size}, ${_member(byType, 'lw_field_type', f.type)}, '
-        '${f.keyPart}, ${table(f.refers)}, ${text(f.values)}, LwFieldFlags(${f.flags}), ${text(f.selector)}, [${cases.join(', ')}]),',
-      );
-    }
-    out.writeln('  ]),');
-  }
-  out
-    ..writeln('];')
-    ..writeln();
-}
-
-void _writeValueNames(StringBuffer out, List<_Enum> enums) {
-  out
-    ..writeln('/// The name of each value of each enumeration and set of flags a field can hold, by its C name;')
-    ..writeln('/// a set of flags lists its bits.')
-    ..writeln('const Map<String, (bool, Map<int, String>)> _valueNames = {');
-  for (final e in enums) {
-    if (e.type == _sentinels || _synthesized.contains(e)) continue;
-    final names = {for (final v in e.values) v.value: v.name};
-    out.writeln(
-      '  ${_dartString(e.type)}: (${e.isFlag}, {${[for (final MapEntry(:key, :value) in names.entries) '$key: ${_dartString(value)}'].join(', ')}}),',
-    );
-  }
-  out
-    ..writeln('};')
-    ..writeln();
 }
