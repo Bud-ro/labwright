@@ -23,11 +23,17 @@ Future<void> pumpBody(
   WidgetTester tester,
   Widget body, {
   Size view = const Size(1000, 1000),
+  ThemeData? theme,
 }) async {
   tester.view.physicalSize = view;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(home: Scaffold(body: body)));
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: theme,
+      home: Scaffold(body: body),
+    ),
+  );
   await tester.pump();
 }
 

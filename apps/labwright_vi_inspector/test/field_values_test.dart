@@ -5,6 +5,7 @@ import 'package:labwright_vi_inspector/src/byte_map.dart';
 import 'package:labwright_vi_inspector/src/heap_context.dart';
 import 'package:labwright_vi_inspector/src/referrers.dart';
 import 'package:labwright_vi_inspector/src/row_values.dart';
+import 'package:labwright_vi_inspector/src/row_tree.dart';
 import 'package:labwright_vi_inspector/src/rsrc_facts.dart';
 
 import 'rsrc_fixture.dart';
@@ -264,7 +265,7 @@ void main() {
           0, 20, 0x40, 0x50, 0, 2, 0, 0, 0, 1, 9, ...'error out'.codeUnits,
           0, 1, 0, 2,
         ]),
-        FixtureSection('CONP', [0, 1]),
+        const FixtureSection('CONP', [0, 1]),
       ]),
     );
     final index = _view(typed, LwTable.typeRefs, 0, 'index');
@@ -277,10 +278,10 @@ void main() {
   });
 
   test('a record sits in the object tree of its heap', () {
-    final ctx = heapContext(map, captionRecord);
+    final outline = buildHeapOutline(doc, 0);
     expect(
-      [...ctx.records, ctx.object],
-      [objectRecord, captionRecord, doc.objects.find(1)],
+      (outline.parentOf(captionRecord), outline.objectOf(objectRecord)),
+      (objectRecord, doc.objects.find(1)),
     );
     expect(recordName(doc, captionRecord), startsWith('bytes 0x22 '));
     expect(recordName(doc, unknownRecord), endsWith('not in catalog'));

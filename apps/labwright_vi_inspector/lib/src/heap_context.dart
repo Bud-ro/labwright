@@ -34,34 +34,6 @@ String recordName(LwDocument doc, int record) {
   return '${shape.name} $id $name';
 }
 
-final class HeapContext {
-  const HeapContext(this.records, this.objects);
-  final List<int> records;
-  final List<int> objects;
-  int get object => objects.isEmpty ? lwNone : objects.last;
-}
-
-HeapContext heapContext(DocumentMap map, int record) {
-  final doc = map.doc;
-  final records = <int>[];
-  for (var r = record; r >= 0; r = map.recordParents[r]) {
-    records.add(r);
-  }
-  records.setAll(0, records.reversed.toList());
-  var object = lwNone;
-  for (final r in records.reversed) {
-    if (map.objectOfRecord[r] case final o?) {
-      object = o;
-      break;
-    }
-  }
-  final objects = <int>[];
-  for (var o = object; o != lwNone; o = doc.objects.parent(o)) {
-    objects.add(o);
-  }
-  return HeapContext(records, objects.reversed.toList());
-}
-
 String titleOf(LwDocument doc, LwTable table, int row) => switch (table) {
   LwTable.records => 'record #$row · ${recordName(doc, row)}',
   LwTable.objects => 'object #$row · ${objectName(doc, row)}',

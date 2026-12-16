@@ -163,20 +163,6 @@ final class DocumentMap {
     return hits.firstWhere((e) => starts[e] > after, orElse: () => hits.first);
   }
 
-  late final Int32List recordParents = () {
-    final records = doc.records;
-    final parents = Int32List(records.length);
-    final open = <int>[];
-    for (var r = 0; r < records.length; r++) {
-      while (open.isNotEmpty && records.end(open.last) <= r) {
-        open.removeLast();
-      }
-      parents[r] = open.isEmpty ? -1 : open.last;
-      open.add(r);
-    }
-    return parents;
-  }();
-
   late final Map<int, LwUndecodedWhy> _undecodedRows = {
     for (var u = 0; u < doc.undecodedRanges.length; u++)
       if (doc.undecodedRanges.table(u) case final t?)

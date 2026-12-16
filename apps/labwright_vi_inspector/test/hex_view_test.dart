@@ -61,8 +61,11 @@ String _breadcrumb(WidgetTester tester) => [
       matching: find.byType(Text),
     ),
   ))
-    t.data ?? '',
+    if (t.data case final d? when d.trim() != '›' && d.trim() != '›  …  ›') d,
 ].join(' > ');
+
+Finder _inTree(Finder f) =>
+    find.descendant(of: find.byKey(const Key('tree')), matching: f);
 
 void main() {
   testWidgets('a section opens at its head row, field by field', (
@@ -103,7 +106,55 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('heap-context')), findsOneWidget);
       expect(find.textContaining('oid 1'), findsWidgets);
-      expect(_breadcrumb(tester), contains('heap #0 > record #0 · object'));
+      expect(_breadcrumb(tester), contains('heap #0 > record #2 · bytes 0x22'));
+    },
+  );
+
+  testWidgets(
+    'the tree nests a heap\'s records by scope, and its lines expand and collapse',
+    (tester) async {
+      await _show(tester, _vi, 'BDHb');
+      expect(_inTree(find.text('heap #0')), findsOneWidget);
+      final run = _inTree(find.textContaining('records: record #0'));
+      expect(run, findsOneWidget);
+      expect(_inTree(find.textContaining('oid 1')), findsNothing);
+      await tester.tap(run);
+      await tester.pump();
+      await pumpUntilFound(tester, _inTree(find.textContaining('oid 1')));
+      expect(_inTree(find.textContaining('caption')), findsNothing);
+      await tester.tap(
+        _inTree(
+          find.byWidgetPredicate((w) => '${w.key}'.contains('toggle-')),
+        ).last,
+      );
+      await tester.pump();
+      expect(_inTree(find.textContaining('caption')), findsOneWidget);
+      await tester.tap(
+        _inTree(
+          find.byWidgetPredicate((w) => '${w.key}'.contains('toggle-')),
+        ).at(2),
+      );
+      await tester.pump();
+      expect(_inTree(find.textContaining('caption')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a tree line selects its row and bytes, and a selected row reveals its line',
+    (tester) async {
+      await _show(tester, _vi, 'BDHb');
+      await tester.enterText(find.byKey(const Key('go-to')), 'record #2');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      await pumpUntilFound(tester, _inTree(find.textContaining('caption')));
+      expect(_inTree(find.textContaining('oid 1')), findsOneWidget);
+      await tester.tap(_inTree(find.textContaining('oid 1')));
+      await tester.pump();
+      expect(_breadcrumb(tester), endsWith('record #0 · object Numeric'));
+      expect(find.byKey(const Key('heap-context')), findsOneWidget);
+      await _tapByte(tester, 4);
+      await tester.pump();
+      expect(_inTree(find.textContaining('oid 1')), findsOneWidget);
     },
   );
 
@@ -119,13 +170,13 @@ void main() {
     'an opaque section is undecoded in the tally, and next undecoded jumps to it',
     (tester) async {
       await _show(tester, _vi, 'vers');
+      await tester.tap(find.byKey(const Key('next-undecoded')));
+      await tester.pump();
+      expect(_breadcrumb(tester), contains('opaque #0'));
       expect(
         find.textContaining('undecoded $_opaqueBytes B · 100.0%'),
         findsOneWidget,
       );
-      await tester.tap(find.byKey(const Key('next-undecoded')));
-      await tester.pump();
-      expect(_breadcrumb(tester), contains('opaque #0'));
       expect(find.text('undecoded'), findsWidgets);
     },
   );
@@ -166,7 +217,7 @@ void main() {
       await goTo('8.5');
       expect(
         _breadcrumb(tester),
-        contains('version #0 · "8.5" > version_text > byte 0x'),
+        contains('version #0 · "8.5" > version_text > @ 0x'),
       );
     },
   );
