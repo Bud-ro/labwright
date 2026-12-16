@@ -146,7 +146,7 @@ fn storedBytesReproduce(ctx: *Ctx) void {
 }
 
 fn cataloged(tag: u32) law.Table {
-    const row = law.lw.catalogFind(.tag, .{ .tag = @fromBackingInt(tag) }) catch law.oom();
+    const row = law.lw.catalogFind(.tag, .{ .tag = @fromBackingInt(tag) });
     return if (row) |r| r.body_table else .@"opaque";
 }
 

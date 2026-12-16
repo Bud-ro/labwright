@@ -429,7 +429,77 @@ fn forwardFor(g: *Gen, comptime T: type) !void {
     }
 }
 
+const markers = [_][]const u8{ "meta", "nullable", "table", "span_kind", "span_pool", "empty", "c_array", "boolean_in", "fourcc", "Some", "is_table", "signature", "not_observed", "tables" };
+
+fn pascalOf(arena: std.mem.Allocator, snake_name: []const u8) ![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    var it = std.mem.splitScalar(u8, snake_name, '_');
+    while (it.next()) |w| {
+        if (w.len == 0) continue;
+        try out.append(arena, std.ascii.toUpper(w[0]));
+        try out.appendSlice(arena, w[1..]);
+    }
+    return out.items;
+}
+
+fn claim(g: *Gen, names: *std.StringHashMapUnmanaged([]const u8), c: []const u8, from: []const u8) !void {
+    const got = try names.getOrPut(g.arena, c);
+    if (got.found_existing) {
+        std.debug.print("{s} and {s} both map to the C name {s}\n", .{ got.value_ptr.*, from, c });
+        return error.CNameClash;
+    }
+    got.value_ptr.* = from;
+}
+
+fn checkNames(g: *Gen) !void {
+    @setEvalBranchQuota(1_000_000);
+    var names: std.StringHashMapUnmanaged([]const u8) = .empty;
+    inline for (decls) |name| {
+        const kind = comptime kindOf(name);
+        if (kind == .skip or kind == .heading) continue;
+        if (kind == .function) {
+            try claim(g, &names, name, name);
+            continue;
+        }
+        if (kind == .table and @TypeOf(@field(api, name)) != type) continue;
+        const c = try cName(g.arena, name);
+        if (kind == .constant) {
+            try claim(g, &names, try upper(g.arena, c), name);
+            continue;
+        }
+        if (!std.mem.eql(u8, try pascalOf(g.arena, c[3..]), name)) {
+            std.debug.print("{s} does not round-trip through its C name {s}\n", .{ name, c });
+            return error.NameRoundTrip;
+        }
+        try claim(g, &names, c, name);
+        const T = @field(api, name);
+        switch (@typeInfo(T)) {
+            .@"enum" => |e| if (T != Table) inline for (e.field_names) |f| try claim(g, &names, try std.fmt.allocPrint(g.arena, "{s}{s}", .{ try enumPrefix(g.arena, name), try upper(g.arena, f) }), name ++ "." ++ f),
+            .@"struct" => |st| if (st.layout == .@"packed") inline for (st.field_names, st.field_types) |f, F| if (F == bool) try claim(g, &names, try std.fmt.allocPrint(g.arena, "{s}{s}", .{ try flagPrefix(g.arena, name), try upper(g.arena, f) }), name ++ "." ++ f),
+            else => {},
+        }
+        inline for (comptime declsOf(T)) |d| {
+            const known = comptime for (markers) |m| {
+                if (std.mem.eql(u8, m, d)) break true;
+            } else false;
+            const alias = comptime @TypeOf(@field(T, d)) == type or @typeInfo(@TypeOf(@field(T, d))) == .@"fn" or (@typeInfo(T) == .@"struct" and @typeInfo(T).@"struct".layout == .@"packed");
+            if (!known and !alias and !std.mem.eql(u8, d, "count") and !std.mem.eql(u8, d, "stored_count")) {
+                std.debug.print("{s}.{s} is a declaration the generator does not know\n", .{ name, d });
+                return error.UnknownMarker;
+            }
+        }
+    }
+}
+
+fn declsOf(comptime T: type) []const [:0]const u8 {
+    return switch (@typeInfo(T)) {
+        inline .@"struct", .@"enum", .@"union", .@"opaque" => |x| x.decl_names,
+        else => &.{},
+    };
+}
+
 fn writeHeader(g: *Gen) !void {
+    try checkNames(g);
     const out = g.out;
     try out.writeAll(
         \\#ifndef LABWRIGHT_RSRC_H

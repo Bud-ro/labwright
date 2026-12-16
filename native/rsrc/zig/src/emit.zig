@@ -20,7 +20,7 @@ const word = parse.word;
 const info_head = parse.info.entries;
 
 const Deviations = struct {
-    file: [Rule.count]?Span = @splat(null),
+    file: [rules.rule_count]?Span = @splat(null),
     gap: []?Span = &.{},
     word8: []?Span = &.{},
     word16: []?Span = &.{},
@@ -36,13 +36,13 @@ const Deviations = struct {
         d.word16 = try nones(sections);
         d.heap_length = try nones(doc.count(.heap));
         for (doc.get(.deviation), 0..) |dev, i| {
-            const rule = Rule.of(dev.rule) orelse continue;
+            const rule = rules.ruleOf(dev.rule) orelse continue;
             switch (rule) {
                 .section_gap => d.gap[dev.row] = dev.bytes,
                 .descriptor_word8 => d.word8[dev.row] = dev.bytes,
                 .descriptor_word16 => d.word16[dev.row] = dev.bytes,
                 .heap_length => d.heap_length[dev.row] = dev.bytes,
-                .header_copy, .reserved_words, .data_size, .data_lead, .trailing_bytes => d.file[rule.id()] = dev.bytes,
+                .header_copy, .reserved_words, .data_size, .data_lead, .trailing_bytes => d.file[@backingInt(rule)] = dev.bytes,
                 else => try d.overrides.put(gpa, doc_file.overrideKey(rule, dev.row), .{ .span = dev.bytes, .row = @intCast(i) }),
             }
         }
@@ -87,7 +87,7 @@ pub const Plan = struct {
     }
 
     fn devFile(p: *const Plan, rule: Rule) ?[]const u8 {
-        const span = p.devs.file[rule.id()] orelse return null;
+        const span = p.devs.file[@backingInt(rule)] orelse return null;
         return p.doc.bytesOf(span);
     }
 };
@@ -138,7 +138,7 @@ pub fn plan(doc: *const Doc, form: Form) Error!Plan {
     }
 
     var pos: u64 = parse.data_offset;
-    if (devs.file[Rule.data_lead.id()]) |lead| pos += lead.len;
+    if (devs.file[@backingInt(Rule.data_lead)]) |lead| pos += lead.len;
     for (data_order) |r| {
         pos += word + payloads[r].len;
         pos += if (devs.gap[r]) |gap| gap.len else parse.padLen(@intCast(pos));
@@ -146,7 +146,7 @@ pub fn plan(doc: *const Doc, form: Form) Error!Plan {
     const info_offset = pos;
     const info_size: u64 = info_head + @as(u64, blocks) * parse.block_entry.size + sections.len * parse.descriptor.size + names_len;
     var total = info_offset + info_size;
-    if (devs.file[Rule.trailing_bytes.id()]) |t| total += t.len;
+    if (devs.file[@backingInt(Rule.trailing_bytes)]) |t| total += t.len;
     if (total > std.math.maxInt(u32)) return error.TooLarge;
     return .{ .doc = doc, .form = form, .devs = devs, .payloads = payloads, .data_order = data_order, .name_offsets = name_offsets, .blocks = blocks, .info_offset = info_offset, .info_size = info_size, .total = total };
 }
@@ -366,7 +366,7 @@ pub fn extents(doc: *const Doc) Error![]rows.Extent {
     var list: Extents = .empty;
     errdefer list.deinit(gpa);
     const sections = doc.get(.section);
-    var dev_rows: [Rule.count]u32 = @splat(rows.none);
+    var dev_rows: [rules.rule_count]u32 = @splat(rows.none);
     const gaps = try gpa.alloc(u32, sections.len);
     defer gpa.free(gaps);
     @memset(gaps, rows.none);
@@ -380,14 +380,14 @@ pub fn extents(doc: *const Doc) Error![]rows.Extent {
     defer gpa.free(heap_length);
     @memset(heap_length, rows.none);
     for (doc.get(.deviation), 0..) |dev, i| {
-        const rule = Rule.of(dev.rule) orelse continue;
+        const rule = rules.ruleOf(dev.rule) orelse continue;
         const at: u32 = @intCast(i);
         switch (rule) {
             .section_gap => gaps[dev.row] = at,
             .descriptor_word8 => word8[dev.row] = at,
             .descriptor_word16 => word16[dev.row] = at,
             .heap_length => heap_length[dev.row] = at,
-            .header_copy, .reserved_words, .data_size, .data_lead, .trailing_bytes => dev_rows[rule.id()] = at,
+            .header_copy, .reserved_words, .data_size, .data_lead, .trailing_bytes => dev_rows[@backingInt(rule)] = at,
             else => {},
         }
     }
@@ -395,10 +395,10 @@ pub fn extents(doc: *const Doc) Error![]rows.Extent {
     try fieldExtent(&list, .file, 0, "format", parse.header.format, @sizeOf(u16));
     try fieldExtent(&list, .file, 0, "kind", parse.header.kind, word);
     try fieldExtent(&list, .file, 0, "creator", parse.header.creator, word);
-    if (dev_rows[Rule.data_size.id()] != rows.none) try extent(&list, .deviation, dev_rows[Rule.data_size.id()], parse.header.data_size, word);
+    if (dev_rows[@backingInt(Rule.data_size)] != rows.none) try extent(&list, .deviation, dev_rows[@backingInt(Rule.data_size)], parse.header.data_size, word);
     var pos: u64 = parse.data_offset;
-    if (p.devs.file[Rule.data_lead.id()]) |lead| {
-        try extent(&list, .deviation, dev_rows[Rule.data_lead.id()], pos, lead.len);
+    if (p.devs.file[@backingInt(Rule.data_lead)]) |lead| {
+        try extent(&list, .deviation, dev_rows[@backingInt(Rule.data_lead)], pos, lead.len);
         pos += lead.len;
     }
     const sec_at = try gpa.alloc(u64, sections.len);
@@ -435,8 +435,8 @@ pub fn extents(doc: *const Doc) Error![]rows.Extent {
         } else pos += parse.padLen(@intCast(pos));
     }
     const info = pos;
-    if (dev_rows[Rule.header_copy.id()] != rows.none) try extent(&list, .deviation, dev_rows[Rule.header_copy.id()], info, parse.header_len);
-    if (dev_rows[Rule.reserved_words.id()] != rows.none) try extent(&list, .deviation, dev_rows[Rule.reserved_words.id()], info + parse.info.reserved, rules.reserved_len);
+    if (dev_rows[@backingInt(Rule.header_copy)] != rows.none) try extent(&list, .deviation, dev_rows[@backingInt(Rule.header_copy)], info, parse.header_len);
+    if (dev_rows[@backingInt(Rule.reserved_words)] != rows.none) try extent(&list, .deviation, dev_rows[@backingInt(Rule.reserved_words)], info + parse.info.reserved, rules.reserved_len);
     const descriptors_at: u64 = info + info_head + @as(u64, p.blocks) * parse.block_entry.size;
     const names_at = descriptors_at + sections.len * parse.descriptor.size;
     var block: u64 = 0;
@@ -449,7 +449,7 @@ pub fn extents(doc: *const Doc) Error![]rows.Extent {
         if (word8[i] != rows.none) try extent(&list, .deviation, word8[i], d + parse.descriptor.word8, word);
         if (word16[i] != rows.none) try extent(&list, .deviation, word16[i], d + parse.descriptor.word16, word);
     }
-    if (p.devs.file[Rule.trailing_bytes.id()]) |t| try extent(&list, .deviation, dev_rows[Rule.trailing_bytes.id()], info + p.info_size, t.len);
+    if (p.devs.file[@backingInt(Rule.trailing_bytes)]) |t| try extent(&list, .deviation, dev_rows[@backingInt(Rule.trailing_bytes)], info + p.info_size, t.len);
     const depths = ownerDepths();
     std.mem.sort(rows.Extent, list.items, &depths, before);
     return list.toOwnedSlice(gpa);

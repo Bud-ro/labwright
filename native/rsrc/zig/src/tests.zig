@@ -273,7 +273,7 @@ test "a compressed section is written inflated, and stored again as a stream tha
     var edited: ?*Doc = null;
     var refusal: rows.Refusal = undefined;
     try testing.expectEqual(rows.Status.invalid_edit, abi.lw_edit_commit(e, &edited, &refusal));
-    try testing.expectEqual(rules.Rule.boolean.id(), refusal.rule);
+    try testing.expectEqual(@backingInt(rules.Rule.boolean), refusal.rule);
 }
 
 test "the container's departures from its rules are deviations and are written back" {
@@ -293,14 +293,14 @@ test "the container's departures from its rules are deviations and are written b
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
     defer d.release();
-    var seen: [rules.Rule.count]u32 = @splat(0);
+    var seen: [rules.rule_count]u32 = @splat(0);
     for (d.get(.deviation)) |dev| seen[dev.rule] += 1;
-    try testing.expectEqual(1, seen[rules.Rule.header_copy.id()]);
-    try testing.expectEqual(1, seen[rules.Rule.reserved_words.id()]);
-    try testing.expectEqual(1, seen[rules.Rule.section_gap.id()]);
-    try testing.expectEqual(1, seen[rules.Rule.trailing_bytes.id()]);
-    try testing.expectEqual(2, seen[rules.Rule.descriptor_word16.id()]);
-    try testing.expectEqual(1, seen[rules.Rule.heap_length.id()]);
+    try testing.expectEqual(1, seen[@backingInt(rules.Rule.header_copy)]);
+    try testing.expectEqual(1, seen[@backingInt(rules.Rule.reserved_words)]);
+    try testing.expectEqual(1, seen[@backingInt(rules.Rule.section_gap)]);
+    try testing.expectEqual(1, seen[@backingInt(rules.Rule.trailing_bytes)]);
+    try testing.expectEqual(2, seen[@backingInt(rules.Rule.descriptor_word16)]);
+    try testing.expectEqual(1, seen[@backingInt(rules.Rule.heap_length)]);
 }
 
 const c_stream = [_]u8{
@@ -353,7 +353,7 @@ test "a c heap's stream frames into records whose objects and references hold no
     var edited: ?*Doc = null;
     var refusal: rows.Refusal = undefined;
     try testing.expectEqual(rows.Status.invalid_edit, abi.lw_edit_commit(e, &edited, &refusal));
-    try testing.expectEqual(rules.Rule.c_heap_values.id(), refusal.rule);
+    try testing.expectEqual(@backingInt(rules.Rule.c_heap_values), refusal.rule);
     try testing.expectEqual(Table.c_heap.id(), refusal.table);
 }
 
@@ -466,7 +466,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(base, &e));
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.record.id(), recs.ptr, @intCast(recs.len)));
     try testing.expectEqual(rows.Status.invalid_edit, abi.lw_edit_commit(e, &edited, &refusal));
-    try testing.expectEqual(rules.Rule.record_form.id(), refusal.rule);
+    try testing.expectEqual(@backingInt(rules.Rule.record_form), refusal.rule);
     try testing.expectEqual(1, refusal.row);
     try testing.expectEqual(Table.record.id(), refusal.table);
 
@@ -475,7 +475,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(base, &e));
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.record.id(), recs.ptr, @intCast(recs.len)));
     try testing.expectEqual(rows.Status.invalid_edit, abi.lw_edit_commit(e, &edited, &refusal));
-    try testing.expectEqual(rules.Rule.record_scope.id(), refusal.rule);
+    try testing.expectEqual(@backingInt(rules.Rule.record_scope), refusal.rule);
 
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(base, &e));
     const sections = try gpa.dupe(rows.Section, base.get(.section));
@@ -483,7 +483,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     sections[1].data_order = 0;
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.section.id(), sections.ptr, @intCast(sections.len)));
     try testing.expectEqual(rows.Status.invalid_edit, abi.lw_edit_commit(e, &edited, &refusal));
-    try testing.expectEqual(rules.Rule.data_order.id(), refusal.rule);
+    try testing.expectEqual(@backingInt(rules.Rule.data_order), refusal.rule);
 
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(base, &e));
     var name: rows.Span = .{};
@@ -518,7 +518,7 @@ fn expectRefusedAt(base: *const Doc, recs: []const rows.Record, items: []const r
     const c = try commitHeap(base, recs, items);
     if (c.doc) |d| d.release();
     try testing.expectEqual(rows.Status.invalid_edit, c.status);
-    try testing.expectEqual(rules.Rule.record_form.id(), c.refusal.rule);
+    try testing.expectEqual(@backingInt(rules.Rule.record_form), c.refusal.rule);
     try testing.expectEqual(Table.record.id(), c.refusal.table);
     try testing.expectEqual(row, c.refusal.row);
 }
@@ -648,10 +648,10 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
 
 test "every rule is named, and applies to the table the declarations give it" {
     const declared = @import("api");
-    for (0..rules.Rule.count) |i| {
+    for (0..rules.rule_count) |i| {
         const r: rules.Rule = @fromBackingInt(@as(u16, @intCast(i)));
-        try testing.expectEqualStrings(@tagName(r), std.mem.span(@import("schema.zig").ruleName(r.id()).?));
-        try testing.expectEqual(r.table(), @as(?Table, switch (@as(declared.Rule, @fromBackingInt(r.id()))) {
+        try testing.expectEqualStrings(@tagName(r), std.mem.span(@import("schema.zig").ruleName(@backingInt(r)).?));
+        try testing.expectEqual(rules.ruleTable(r), @as(?Table, switch (@as(declared.Rule, @fromBackingInt(@backingInt(r)))) {
             inline else => |d| @field(declared.Rule.tables, @tagName(d)),
         }));
     }
@@ -704,7 +704,7 @@ test "type, map, data space and link sections become typed rows and are written 
     try testing.expectEqualStrings("Name", d.bytesOf(d.get(.text)[ts[2].texts_first].text));
     try testing.expectEqual(0xffffffff, ts[4].a);
     const dev = d.get(.deviation)[0];
-    try testing.expectEqual(rules.Rule.type_length.id(), dev.rule);
+    try testing.expectEqual(@backingInt(rules.Rule.type_length), dev.rule);
     try testing.expectEqual(4, dev.row);
     const entries = d.get(.type_map_entry);
     try testing.expectEqual(2, entries.len);
@@ -731,7 +731,7 @@ test "type, map, data space and link sections become typed rows and are written 
     var edited: ?*Doc = null;
     var refusal: rows.Refusal = undefined;
     try testing.expectEqual(rows.Status.invalid_edit, abi.lw_edit_commit(e, &edited, &refusal));
-    try testing.expectEqual(rules.Rule.typed_form.id(), refusal.rule);
+    try testing.expectEqual(@backingInt(rules.Rule.typed_form), refusal.rule);
 }
 
 test "a data space whose flattened variant stops inside its type run is faulted where the run stopped" {
@@ -954,17 +954,10 @@ test "the public module reads tables of every layer, texts in UTF-8 and the head
     try testing.expectEqual(1, @backingInt(api.types.NodeKind.primitive));
     try testing.expectEqual(@backingInt(rules.FaultReason.older_form_not_derived), @backingInt(api.types.FaultReason.older_form_not_derived));
     try testing.expectEqual(0x80000000, @as(u32, @bitCast(api.types.ViStatusFlags{ .broken_polymorphic_vi = true })));
-    const primitives = try api.catalog(.primitive);
-    try testing.expectEqual(primitives[5].id, (try api.catalogFind(.primitive, .{ .id = primitives[5].id })).?.id);
+    const primitives = api.catalog(.primitive);
+    try testing.expectEqual(primitives[5].id, (api.catalogFind(.primitive, .{ .id = primitives[5].id })).?.id);
     const objects = try d.rows(.object);
-    for (objects) |o| try testing.expect((try api.catalogFind(.class, .{ .code = o.class_code, .heap = o.heap })) != null or o.role == .unknown);
+    for (objects) |o| try testing.expect((api.catalogFind(.class, .{ .code = o.class_code, .heap = o.heap })) != null or o.role == .unknown);
     try testing.expectEqual(null, d.open(.of(0)));
     try testing.expectEqual(api.Status.truncated, api.status(error.Truncated));
-}
-
-test "every enumeration the library holds as its own has the declared values" {
-    const declared = @import("api");
-    inline for (.{ .{ rules.FaultReason, declared.FaultReason }, .{ rules.Rule, declared.Rule } }) |pair| {
-        inline for (@typeInfo(pair[0]).@"enum".field_names) |name| try testing.expectEqual(@backingInt(@field(pair[1], name)), @backingInt(@field(pair[0], name)));
-    }
 }

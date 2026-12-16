@@ -250,7 +250,7 @@ pub const Override = struct { span: Span, row: u32 };
 pub const Overrides = std.AutoHashMapUnmanaged(u64, Override);
 
 pub fn overrideKey(rule: rules.Rule, row: u32) u64 {
-    return @as(u64, rule.id()) << 32 | row;
+    return @as(u64, @backingInt(rule)) << 32 | row;
 }
 
 pub const Builder = struct {
@@ -349,7 +349,7 @@ pub const Builder = struct {
 
     pub fn deviateSpan(b: *Builder, rule: rules.Rule, table: Table, row: u32, span: Span) error{OutOfMemory}!void {
         const index: u32 = @intCast(b.deviation.items.len);
-        try b.deviation.append(gpa, .{ .rule = rule.id(), .table = table.id(), .row = row, .bytes = span });
+        try b.deviation.append(gpa, .{ .rule = @backingInt(rule), .table = table.id(), .row = row, .bytes = span });
         try b.overrides.put(gpa, overrideKey(rule, row), .{ .span = span, .row = index });
     }
 

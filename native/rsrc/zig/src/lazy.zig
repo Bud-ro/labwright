@@ -280,7 +280,7 @@ fn raw(items: anytype) Raw {
     return .{ .ptr = if (items.len == 0) null else items.ptr, .count = @intCast(items.len) };
 }
 
-pub fn catalogRows(t: Table) error{OutOfMemory}!Raw {
+pub fn catalogRows(t: Table) Raw {
     return switch (t) {
         .tag => raw(&catalog.tags),
         .type_code => raw(&catalog.type_codes),
@@ -356,8 +356,8 @@ fn findIn(t: Table, r: Raw, key: u64) ?u32 {
     return null;
 }
 
-pub fn catalogFind(t: Table, key: u64) error{OutOfMemory}!?u32 {
-    return findIn(t, try catalogRows(t), key);
+pub fn catalogFind(t: Table, key: u64) ?u32 {
+    return findIn(t, catalogRows(t), key);
 }
 
 pub fn find(doc: *const Doc, t: Table, key: u64) Error!?u32 {

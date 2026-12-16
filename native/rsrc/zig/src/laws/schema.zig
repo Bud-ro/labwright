@@ -373,7 +373,7 @@ fn innerClassed(doc: *const law.Doc, reach: *const Reach, section: law.types.Sec
 }
 
 fn catalogSpansInPool(ctx: *Ctx) void {
-    const pool_len = (law.lw.catalogPool() catch law.oom()).len;
+    const pool_len = (law.lw.catalogPool()).len;
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .catalog) {
             const info = rows.lw_describe(t.id()).?;
@@ -426,7 +426,7 @@ fn derivedRunsAscend(ctx: *Ctx) void {
 
 fn countOf(ctx: *Ctx, t: u16) u64 {
     const table = Table.of(t) orelse return 0;
-    if (law.layerOf(table) == .catalog) return (law.lw.catalogRowBytes(table) catch law.oom()).len / law.lw.describe(table).row_size;
+    if (law.layerOf(table) == .catalog) return (law.lw.catalogRowBytes(table)).len / law.lw.describe(table).row_size;
     return (ctx.doc.?.rowBytes(table) catch law.oom()).len / law.lw.describe(table).row_size;
 }
 

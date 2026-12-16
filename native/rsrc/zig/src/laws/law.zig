@@ -162,7 +162,7 @@ pub fn rowsOf(w: *Worker, doc: ?*const Doc, comptime t: Table) Rows(t) {
 }
 
 pub fn catalog(comptime t: Table) Rows(t) {
-    return lw.catalog(t) catch oom();
+    return lw.catalog(t);
 }
 
 pub fn tallyKey(v: anytype) u64 {
@@ -182,7 +182,7 @@ pub fn bytesIn(doc: ?*const Doc, span: anytype) []const u8 {
 }
 
 pub fn catalogText(span: lw.CatalogSpan) []const u8 {
-    const p = lw.catalogPool() catch oom();
+    const p = lw.catalogPool();
     if (@as(u64, span.at) + span.len > p.len) return &.{};
     return p[span.at..][0..span.len];
 }

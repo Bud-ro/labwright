@@ -95,9 +95,9 @@ fn tableHash(p: *const Plan, raw: []const u8, pool: []const u8) u64 {
 
 fn add(into: *Digests, doc: ?*const Doc, t: usize) void {
     const table = Table.of(@intCast(t)).?;
-    const raw = if (doc) |d| d.rowBytes(table) catch law.oom() else law.lw.catalogRowBytes(table) catch law.oom();
+    const raw = if (doc) |d| d.rowBytes(table) catch law.oom() else law.lw.catalogRowBytes(table);
     if (raw.len == 0) return;
-    const pool = if (doc) |d| d.pool() else law.lw.catalogPool() catch law.oom();
+    const pool = if (doc) |d| d.pool() else law.lw.catalogPool();
     const n = raw.len / plans[t].row_size;
     into[t].rows += n;
     into[t].hash +%= tableHash(&plans[t], raw, pool);

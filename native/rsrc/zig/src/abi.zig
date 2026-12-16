@@ -46,7 +46,7 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
     };
     const t = Table.of(table) orelse return null;
     if (lazy.isCatalog(t)) {
-        r = lazy.catalogRows(t) catch |e| fatal(e, t);
+        r = lazy.catalogRows(t);
     } else {
         r = lazy.table(doc orelse return null, t) catch |e| fatal(e, t);
     }
@@ -61,7 +61,7 @@ pub export fn lw_pool(doc: ?*const Doc, len: ?*usize) callconv(.c) ?[*]const u8 
 
 pub export fn lw_find(doc: ?*const Doc, table: u16, key: u64) callconv(.c) u32 {
     const t = Table.of(table) orelse return rows.none;
-    const found = if (lazy.isCatalog(t)) lazy.catalogFind(t, key) catch |e| fatal(e, t) else lazy.find(doc orelse return rows.none, t, key) catch |e| fatal(e, t);
+    const found = if (lazy.isCatalog(t)) lazy.catalogFind(t, key) else lazy.find(doc orelse return rows.none, t, key) catch |e| fatal(e, t);
     return found orelse rows.none;
 }
 

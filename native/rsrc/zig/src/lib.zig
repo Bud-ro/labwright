@@ -254,18 +254,18 @@ fn bytesOf(t: Table, r: lazy.Raw) []align(row_align) const u8 {
 }
 
 /// The rows of catalog table `t`, valid for the life of the process.
-pub fn catalog(comptime t: Table) error{OutOfMemory}!Rows(t) {
+pub fn catalog(comptime t: Table) Rows(t) {
     comptime if (layerOf(t) != .catalog) @compileError(@tagName(t) ++ " is not a catalog table");
-    return cast(t, try lazy.catalogRows(t));
+    return cast(t, lazy.catalogRows(t));
 }
 
 /// The bytes of the rows of catalog table `t`, as `lw_rows` gives them.
-pub fn catalogRowBytes(t: Table) error{OutOfMemory}![]align(row_align) const u8 {
-    return bytesOf(t, try lazy.catalogRows(t));
+pub fn catalogRowBytes(t: Table) []align(row_align) const u8 {
+    return bytesOf(t, lazy.catalogRows(t));
 }
 
 /// The catalog pool, which the spans of catalog rows point into; `lw_pool` with a null document.
-pub fn catalogPool() error{OutOfMemory}![]const u8 {
+pub fn catalogPool() []const u8 {
     return &catalog_pool.bytes;
 }
 
@@ -282,14 +282,14 @@ pub fn fourccText(v: u32) [4]u8 {
 }
 
 /// The bytes of a span of a catalog row, which are UTF-8.
-pub fn catalogText(span: CatalogSpan) error{OutOfMemory}![]const u8 {
-    return (try catalogPool())[span.at..][0..span.len];
+pub fn catalogText(span: CatalogSpan) []const u8 {
+    return catalogPool()[span.at..][0..span.len];
 }
 
 /// The row of catalog table `t` whose key is `key`, or null.
-pub fn catalogFind(comptime t: Table, key: Key(t)) error{OutOfMemory}!?Row(t) {
-    const r = try lazy.catalogFind(t, declared.declare.packKey(declared, t, key)) orelse return null;
-    return (try catalog(t))[r];
+pub fn catalogFind(comptime t: Table, key: Key(t)) ?Row(t) {
+    const r = lazy.catalogFind(t, declared.declare.packKey(declared, t, key)) orelse return null;
+    return catalog(t)[r];
 }
 
 /// The fields of table `t` as the declarations give them, built at compile time; static.

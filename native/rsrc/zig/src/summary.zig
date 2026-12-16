@@ -233,7 +233,7 @@ fn storedPlaces(doc: *const Doc, out: []rows.Coverage) error{OutOfMemory}!void {
     const order = try gpa.alloc(u32, sections.len);
     defer gpa.free(order);
     var pos: u32 = parse.data_offset;
-    for (doc.get(.deviation)) |d| switch (rules.Rule.of(d.rule) orelse continue) {
+    for (doc.get(.deviation)) |d| switch (rules.ruleOf(d.rule) orelse continue) {
         .section_gap => gaps[d.row] = d.bytes.len,
         .data_lead => pos += d.bytes.len,
         else => {},

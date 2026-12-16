@@ -121,7 +121,7 @@ pub const Edit = struct {
 };
 
 fn refuse(t: Table, field: []const u8, row: usize, rule: Rule) Refusal {
-    return .{ .table = t.id(), .field_index = rows.fieldIndex(t, field), .row = @intCast(row), .rule = rule.id() };
+    return .{ .table = t.id(), .field_index = rows.fieldIndex(t, field), .row = @intCast(row), .rule = @backingInt(rule) };
 }
 
 fn read(comptime T: type, row: []const u8, at: usize) T {
@@ -167,7 +167,7 @@ fn generic(doc: *const Doc) ?Refusal {
                     } > 1) .boolean else null,
                     else => null,
                 };
-                if (bad) |rule| return .{ .table = t.id(), .field_index = @intCast(fi), .row = @intCast(r), .rule = rule.id() };
+                if (bad) |rule| return .{ .table = t.id(), .field_index = @intCast(fi), .row = @intCast(r), .rule = @backingInt(rule) };
             }
         }
     }
@@ -176,7 +176,7 @@ fn generic(doc: *const Doc) ?Refusal {
 
 pub fn validate(doc: *const Doc) error{OutOfMemory}!?Refusal {
     if (generic(doc)) |r| return r;
-    if (doc.count(.file) != 1) return .{ .table = Table.file.id(), .field_index = 0, .row = 0, .rule = Rule.file_row.id() };
+    if (doc.count(.file) != 1) return .{ .table = Table.file.id(), .field_index = 0, .row = 0, .rule = @backingInt(Rule.file_row) };
     if (try deviations(doc)) |r| return r;
     if (try sections(doc)) |r| return r;
     if (try heaps(doc)) |r| return r;
@@ -185,7 +185,7 @@ pub fn validate(doc: *const Doc) error{OutOfMemory}!?Refusal {
 
 fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
     const all = doc.get(.section);
-    if (all.len == 0) return .{ .table = Table.section.id(), .field_index = 0, .row = 0, .rule = Rule.block_order.id() };
+    if (all.len == 0) return .{ .table = Table.section.id(), .field_index = 0, .row = 0, .rule = @backingInt(Rule.block_order) };
     var seen_tags: std.AutoHashMapUnmanaged(u32, void) = .empty;
     defer seen_tags.deinit(gpa);
     const data_seen = try gpa.alloc(bool, all.len);
@@ -244,7 +244,7 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
     var overrides: doc_file.Overrides = .empty;
     defer overrides.deinit(gpa);
     for (doc.get(.deviation), 0..) |d, i| {
-        const rule = rules.Rule.of(d.rule) orelse continue;
+        const rule = rules.ruleOf(d.rule) orelse continue;
         try overrides.put(gpa, doc_file.overrideKey(rule, d.row), .{ .span = d.bytes, .row = @intCast(i) });
     }
     const tb = typed.Tables.ofDoc(doc, &overrides);
@@ -302,12 +302,12 @@ fn deviations(doc: *const Doc) error{OutOfMemory}!?Refusal {
     var seen: std.AutoHashMapUnmanaged(u64, void) = .empty;
     defer seen.deinit(gpa);
     for (doc.get(.deviation), 0..) |d, r| {
-        const rule = Rule.of(d.rule) orelse return refuse(.deviation, "rule", r, .deviation_target);
-        if (!rule.isDeviation()) return refuse(.deviation, "rule", r, .deviation_target);
-        const target = rule.table() orelse return refuse(.deviation, "rule", r, .deviation_target);
+        const rule = rules.ruleOf(d.rule) orelse return refuse(.deviation, "rule", r, .deviation_target);
+        if (!rules.isDeviation(rule)) return refuse(.deviation, "rule", r, .deviation_target);
+        const target = rules.ruleTable(rule) orelse return refuse(.deviation, "rule", r, .deviation_target);
         if (d.table != target.id()) return refuse(.deviation, "table", r, .deviation_target);
         if (d.row >= doc.count(target)) return refuse(.deviation, "row", r, .deviation_target);
-        if (rule.deviationLen()) |len| if (d.bytes.len != len) return refuse(.deviation, "bytes", r, .deviation_target);
+        if (rules.deviationLen(rule)) |len| if (d.bytes.len != len) return refuse(.deviation, "bytes", r, .deviation_target);
         if ((try seen.getOrPut(gpa, @as(u64, d.rule) << 32 | d.row)).found_existing) return refuse(.deviation, "rule", r, .deviation_target);
     }
     return null;
