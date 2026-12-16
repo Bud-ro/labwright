@@ -149,6 +149,28 @@ void main() {
     expect(tiles.first.key, const ValueKey('section-2'));
   });
 
+  testWidgets(
+    'go to finds an object by oid, a row by table and number, and a text',
+    (tester) async {
+      await _show(tester, _vi, 'vers');
+      Future<void> goTo(String q) async {
+        await tester.enterText(find.byKey(const Key('go-to')), q);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+      }
+
+      await goTo('oid 1');
+      expect(find.byKey(const Key('heap-context')), findsOneWidget);
+      await goTo('section #2');
+      expect(_breadcrumb(tester), endsWith('section \'XOPQ\' 0'));
+      await goTo('8.5');
+      expect(
+        _breadcrumb(tester),
+        contains('version #0 · "8.5" > version_text > byte 0x'),
+      );
+    },
+  );
+
   testWidgets('an ICON block renders its 32x32 icon', (tester) async {
     await _show(tester, [
       FixtureSection(

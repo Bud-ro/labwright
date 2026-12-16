@@ -248,7 +248,9 @@ FieldView _view(
       final first = word(0), count = word(_spanLenAt);
       if (count == 0 || refers == null) return make('(none)');
       return make(
-        '${tableName(refers)} #$first … #${first + count - 1} · $count rows',
+        count == 1
+            ? '${tableName(refers)} #$first · 1 row'
+            : '${tableName(refers)} #$first … #${first + count - 1} · $count rows',
         table: refers,
         first: first,
         count: count,

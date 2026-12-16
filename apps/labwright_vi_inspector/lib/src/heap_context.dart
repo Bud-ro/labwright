@@ -1,6 +1,7 @@
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 import 'byte_map.dart';
+import 'row_values.dart';
 import 'rsrc_facts.dart';
 
 LwIdSpace spaceOf(LwRecordShape shape, LwRecordFlags form) => switch (shape) {
@@ -22,12 +23,23 @@ int attributeRow(LwDocument doc, int record) {
   );
 }
 
-bool undecodedRecord(LwDocument doc, int record) {
+bool undecodedRecord(DocumentMap map, int record) {
+  final doc = map.doc;
   if (doc.records.shape(record) != LwRecordShape.bytes) return false;
   final a = attributeRow(doc, record);
   if (a == lwNone) return true;
+  if (a == LwAttribute.defaultData.row) {
+    return !map.readDefaults.contains(enclosingObject(map, record));
+  }
   final kind = LwCatalog.attributes.valueKind(a);
   return kind == LwValueKind.unknown || kind == LwValueKind.number;
+}
+
+int enclosingObject(DocumentMap map, int record) {
+  for (var r = map.recordParents[record]; r >= 0; r = map.recordParents[r]) {
+    if (map.objectOfRecord[r] case final o?) return o;
+  }
+  return lwNone;
 }
 
 String objectName(LwDocument doc, int object) {
@@ -76,3 +88,11 @@ HeapContext heapContext(DocumentMap map, int record) {
   }
   return HeapContext(records, objects.reversed.toList());
 }
+
+String titleOf(LwDocument doc, LwTable table, int row) => switch (table) {
+  LwTable.records => 'record #$row · ${recordName(doc, row)}',
+  LwTable.objects => 'object #$row · ${objectName(doc, row)}',
+  LwTable.sections =>
+    'section #$row · ${DocumentMap.of(doc).sectionLabel(row)}',
+  _ => rowTitle(doc, table, row),
+};

@@ -141,6 +141,21 @@ final class DocumentMap {
 
   int extentOfSpan(LwSpan span) => _bySpan[span.bits] ?? -1;
 
+  int findText(String query, int after) {
+    final q = query.toLowerCase();
+    final hits = [
+      for (final MapEntry(:key, value: e) in _bySpan.entries)
+        if (lwDescribeTable(
+                  doc.extents.table(e)!,
+                ).fields[doc.extents.fieldIndex(e)].type ==
+                LwFieldType.text &&
+            doc.text(LwSpan(key)).toLowerCase().contains(q))
+          e,
+    ]..sort((a, b) => starts[a].compareTo(starts[b]));
+    if (hits.isEmpty) return -1;
+    return hits.firstWhere((e) => starts[e] > after, orElse: () => hits.first);
+  }
+
   late final Int32List recordParents = () {
     final records = doc.records;
     final parents = Int32List(records.length);
@@ -154,6 +169,13 @@ final class DocumentMap {
     }
     return parents;
   }();
+
+  late final Set<int> readDefaults = {
+    for (var c = 0; c < doc.controls.length; c++)
+      if (doc.controls.defaultValue(c) case final v
+          when v != lwNone && doc.constants.kind(v) != LwConstantKind.undecoded)
+        doc.controls.object(c),
+  };
 
   late final Map<int, int> objectOfRecord = {
     for (var o = 0; o < doc.objects.length; o++) doc.objects.record(o): o,
@@ -182,7 +204,7 @@ final class DocumentMap {
         LwFieldType.undecoded => Grade.undecoded,
         LwFieldType.classed => Grade.classed,
         _ when f.flags.has(LwFieldFlags.roleUnknown) => Grade.roleUnknown,
-        _ when table == LwTable.records && undecodedRecord(doc, row) =>
+        _ when table == LwTable.records && undecodedRecord(this, row) =>
           Grade.undecoded,
         _ => null,
       };
