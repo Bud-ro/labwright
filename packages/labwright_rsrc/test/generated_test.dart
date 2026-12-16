@@ -16,6 +16,14 @@ void main() {
     }
   });
 
+  test('the embedded description matches the description files', () async {
+    expect(
+      await formatted(generateEmbedded()),
+      File(embedded).readAsStringSync(),
+      reason: 'run dart run tool/gen_tables.dart',
+    );
+  });
+
   test('formatting keeps text outside ASCII', () async {
     const source = "const text = 'Not A Path…';\n";
     expect(await formatted(source), source);

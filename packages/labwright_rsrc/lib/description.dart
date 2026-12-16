@@ -1,47 +1,37 @@
-/// The description of the library's tables, read from the description file
-/// (`native/rsrc/description/labwright_rsrc.json`) that the build tool writes from the declarations:
+/// The description of the library's tables, from the description file
+/// (`native/rsrc/description/labwright_rsrc.json`) that the build tool writes from the declarations, which
+/// this library embeds:
 /// for programs that show any table's rows field by field, as an inspector does. A program that only
 /// reads rows needs `package:labwright_rsrc/labwright_rsrc.dart` alone.
 library;
 
-import 'dart:io';
-import 'dart:isolate';
-
 import 'labwright_rsrc.dart';
+import 'src/description.g.dart';
 import 'src/description_model.dart';
 
 export 'src/description_model.dart'
-    show LwCaseInfo, LwEnumInfo, LwFieldFlags, LwFieldInfo, LwFieldType, LwTableInfo, LwValueInfo, LwDescriptionModel;
+    show
+        LwCaseInfo,
+        LwEnumInfo,
+        LwFieldFlags,
+        LwFieldInfo,
+        LwFieldType,
+        LwTableInfo,
+        LwValueInfo,
+        LwDescriptionModel,
+        LwKeyPart,
+        LwCatalogModel;
 
-const _fromPackage = '../../../native/rsrc/description/labwright_rsrc.json';
-const _fromRepository = 'native/rsrc/description/labwright_rsrc.json';
+/// The description of the library this package binds, parsed on first use from the copy of its description
+/// file that the package's sources embed.
+final LwDescriptionModel lwDescription = LwDescriptionModel.parse(lwDescriptionText);
 
-File? _packaged() {
-  try {
-    final library = Isolate.resolvePackageUriSync(Uri.parse('package:labwright_rsrc/labwright_rsrc.dart'));
-    return library == null ? null : File.fromUri(library.resolve(_fromPackage));
-  } on UnsupportedError {
-    return null;
-  }
-}
+/// The rows of the catalog tables, parsed on first use from the copy of the catalog file that the package's
+/// sources embed.
+final LwCatalogModel lwCatalogDescription = LwCatalogModel.parse(lwCatalogText, lwDescription);
 
-File? _inRepository() {
-  for (var dir = Directory.current.absolute; dir.parent.path != dir.path; dir = dir.parent) {
-    final file = File('${dir.path}/$_fromRepository');
-    if (file.existsSync()) return file;
-  }
-  return null;
-}
-
-/// The description file of the library this package binds: beside the package's sources, else in
-/// the repository that holds the working directory.
-final LwDescriptionModel lwDescription = () {
-  final file = [_packaged(), _inRepository()].firstWhere((f) => f != null && f.existsSync(), orElse: () => null);
-  if (file == null) {
-    throw StateError('no $_fromRepository beside package:labwright_rsrc or above the working directory');
-  }
-  return LwDescriptionModel.parse(file.readAsStringSync());
-}();
+/// The row of catalog table [table] whose key is [key], each field by name, or null.
+Map<String, dynamic>? lwCatalogRow(LwTable table, int key) => lwCatalogDescription.find(table.index, key);
 
 /// The description of [table].
 LwTableInfo lwDescribeTable(LwTable table) => lwDescription.tables[table.index];

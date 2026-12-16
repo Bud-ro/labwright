@@ -99,6 +99,14 @@ final class LwFieldInfo {
   final String? otherwise;
 }
 
+/// One part of a table's key: the value of [field], [bits] wide, at bit [shift] of the key.
+final class LwKeyPart {
+  const LwKeyPart(this.field, this.shift, this.bits);
+  final String field;
+  final int shift;
+  final int bits;
+}
+
 /// One table and the fields of its row.
 final class LwTableInfo {
   const LwTableInfo(
@@ -109,8 +117,9 @@ final class LwTableInfo {
     this.rowSize,
     this.layerName,
     this.placedFields,
-    this.fields,
-  );
+    this.fields, [
+    this.keyPacking = const [],
+  ]);
   final int id;
   final String tableName;
 
@@ -125,6 +134,9 @@ final class LwTableInfo {
   /// Whether the extent table places single fields of this table's rows, not only whole rows.
   final bool placedFields;
   final List<LwFieldInfo> fields;
+
+  /// How the parts of the key `find` matches pack into one integer; empty for a table without a key.
+  final List<LwKeyPart> keyPacking;
 }
 
 /// One value of an enumeration, or one bit of a set of flags.
@@ -329,6 +341,10 @@ final class LwDescriptionModel {
       t['layer'] as String,
       t['placed_fields'] == true,
       fields,
+      [
+        for (final k in ((t['key_packing'] as List?) ?? const []).cast<Map<String, dynamic>>())
+          LwKeyPart(k['field'] as String, k['shift'] as int, k['bits'] as int),
+      ],
     );
   }
 
@@ -385,4 +401,51 @@ final class LwDescriptionModel {
       final kind => throw FormatException('a field of kind $kind'),
     };
   }
+}
+
+/// The rows of the catalog tables, read from the catalog file the build tool writes, each row a map from
+/// field name to value: an integer, a text, or the name of an enumeration's value.
+final class LwCatalogModel {
+  LwCatalogModel._(this.description, this.rows);
+  final LwDescriptionModel description;
+
+  /// The rows of each catalog table, by table number.
+  final Map<int, List<Map<String, dynamic>>> rows;
+  final Map<int, Map<int, Map<String, dynamic>>> _byKey = {};
+
+  /// The catalog that [text], the catalog file, holds, its tables as [description] describes them.
+  factory LwCatalogModel.parse(String text, LwDescriptionModel description) {
+    final json = jsonDecode(text) as Map<String, dynamic>;
+    if (json['format'] != 'labwright_rsrc catalog') throw const FormatException('not a labwright_rsrc catalog');
+    final ids = {for (final t in description.tables) t.tableName: t.id};
+    return LwCatalogModel._(description, {
+      for (final MapEntry(:key, :value) in (json['tables'] as Map<String, dynamic>).entries)
+        if (ids[key] case final id?) id: (value as List).cast<Map<String, dynamic>>(),
+    });
+  }
+
+  /// The key of [row] of table [table], packed as the table's key packing says.
+  int keyOf(int table, Map<String, dynamic> row) {
+    final info = description.tables[table];
+    var key = 0;
+    for (final part in info.keyPacking) {
+      final value = switch (row[part.field]) {
+        final int v => v,
+        final String name => _valueNamed(info, part.field, name),
+        _ => 0,
+      };
+      key |= (value & ((1 << part.bits) - 1)) << part.shift;
+    }
+    return key;
+  }
+
+  int _valueNamed(LwTableInfo info, String field, String name) {
+    final values = info.fields.firstWhere((f) => f.name == field).values;
+    return description.byCName[values]?.values.firstWhere((v) => v.name == name).value ?? 0;
+  }
+
+  /// The row of catalog table [table] whose key is [key], or null.
+  Map<String, dynamic>? find(int table, int key) => (_byKey[table] ??= {
+    for (final row in rows[table] ?? const <Map<String, dynamic>>[]) keyOf(table, row): row,
+  })[key];
 }

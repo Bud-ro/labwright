@@ -226,6 +226,20 @@ void main() {
     expect([LwTag.of(lwFourccOf('XTXT')), LwPrimitive.of(0), LwAttribute.of(LwIdSpace.token, 0)], [null, null, null]);
   });
 
+  test('the embedded catalog finds each catalog row by the key the library packs', () {
+    final classes = LwCatalog.classes, attributes = LwCatalog.attributes;
+    for (var k = 0; k < classes.length; k++) {
+      final key = classes.code(k) | classes.heap(k).value << 16;
+      expect(lwCatalogRow(LwTable.classes, key)?['name'], classes.name(k));
+    }
+    for (var k = 0; k < attributes.length; k++) {
+      final key = attributes.id(k) | attributes.idSpace(k).value << 16;
+      expect(lwCatalogRow(LwTable.attributes, key)?['name'], attributes.name(k));
+    }
+    expect(lwCatalogRow(LwTable.tags, LwTag.lvsr.value)?['body_table'], 'save_record');
+    expect(lwCatalogRow(LwTable.typeCodes, 0x100), isNull);
+  });
+
   test('flag enumerations combine', () {
     final flags = LwDrawFlags.disabled | LwDrawFlags.hollow;
     expect([flags.has(LwDrawFlags.hollow), flags.has(LwDrawFlags.glyph)], [true, false]);
