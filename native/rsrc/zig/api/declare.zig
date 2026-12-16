@@ -545,6 +545,14 @@ fn plainField(comptime F: type) struct { type: type, default: *const anyopaque }
     @compileError("no plain field for " ++ @typeName(F));
 }
 
+pub fn Open(comptime E: type) type {
+    const info = @typeInfo(E).@"enum";
+    if (info.mode == .nonexhaustive) return E;
+    var values: [info.field_values.len]info.tag_type = undefined;
+    for (&values, info.field_values) |*v, x| v.* = x;
+    return @Enum(info.tag_type, .nonexhaustive, info.field_names, &values);
+}
+
 /// Row struct `R` with every field held as the integer, array or span the C header declares, a run
 /// as its two members `x_first` and `x_count`, and each field defaulting to zero, or to all ones where
 /// it can hold no value.

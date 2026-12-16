@@ -122,7 +122,7 @@ const route_right = 0x08;
 
 fn rowsOf(comptime T: type, d: *const Doc, t: Table) []const T {
     var n: u32 = 0;
-    const p = abi.lw_rows(d, t.id(), &n) orelse return &.{};
+    const p = abi.direct.lw_rows(d, @fromBackingInt(t.id()), &n) orelse return &.{};
     const base: [*]const T = @ptrCast(@alignCast(p));
     return base[0..n];
 }
@@ -564,18 +564,18 @@ test "a control has its display, range and indicator bit, and the diagram node t
 
 test "the primitive catalogs are read with no document" {
     var n: u32 = 0;
-    const ps: [*]const rows.Primitive = @ptrCast(@alignCast(abi.lw_rows(null, Table.primitive.id(), &n).?));
+    const ps: [*]const rows.Primitive = @ptrCast(@alignCast(abi.direct.lw_rows(null, .primitive, &n).?));
     var found = false;
     for (ps[0..n]) |p| {
         if (p.id == add_id) found = std.mem.eql(u8, abi.catalogText(p.name), "Add");
     }
     try testing.expect(found);
-    try testing.expectEqual(add_id, ps[abi.lw_find(null, Table.primitive.id(), add_id)].id);
-    const ts: [*]const rows.PrimitiveTerminal = @ptrCast(@alignCast(abi.lw_rows(null, Table.primitive_terminal.id(), &n).?));
+    try testing.expectEqual(add_id, ps[abi.direct.lw_find(null, .primitive, add_id)].id);
+    const ts: [*]const rows.PrimitiveTerminal = @ptrCast(@alignCast(abi.direct.lw_rows(null, .primitive_terminal, &n).?));
     try testing.expect(n > 0);
     var classes: u32 = 0;
     for (ts[0..n]) |t| {
-        if (t.by_class == 1) classes += 1 else try testing.expect(abi.lw_find(null, Table.primitive.id(), t.id) != none);
+        if (t.by_class == 1) classes += 1 else try testing.expect(abi.direct.lw_find(null, .primitive, t.id) != none);
     }
     try testing.expect(classes > 0);
 }
