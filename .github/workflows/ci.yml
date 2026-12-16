@@ -62,10 +62,10 @@ jobs:
         working-directory: native/rsrc/zig
         run: zig build
 
-      - name: compile the schema and link the conformance suite against the static library
+      - name: compile the header alone and link the conformance suite against the static library
         run: |
-          cc -std=c2x -Wall -Wextra -Werror -Inative/rsrc/include -c native/rsrc/schema/labwright_rsrc_schema.c -o /dev/null
-          cc -std=c2x -Wall -Wextra -Werror -Inative/rsrc/zig/zig-out/include native/rsrc/conformance/conformance.c native/rsrc/zig/zig-out/lib/liblabwright_rsrc.a -o "$RUNNER_TEMP/conformance"
+          echo '#include "labwright_rsrc.h"' | cc -std=c2x -Wall -Wextra -Werror -Inative/rsrc/include -x c -c - -o /dev/null
+          cc -std=c2x -Wall -Wextra -Werror -Inative/rsrc/zig/zig-out/include -Inative/rsrc/conformance native/rsrc/conformance/conformance.c native/rsrc/zig/zig-out/lib/liblabwright_rsrc.a native/rsrc/zig/zig-out/lib/liblabwright_rsrc_describe.a -o "$RUNNER_TEMP/conformance"
 
       - name: cross-build the shared library
         working-directory: native/rsrc/zig
