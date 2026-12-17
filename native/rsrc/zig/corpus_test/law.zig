@@ -76,6 +76,7 @@ pub const Worker = struct {
     documents: u64 = 0,
     nested: u64 = 0,
     digests: digest.Digests = @splat(.{}),
+    totals: @import("totals.zig").Totals = .{},
 
     pub fn now(w: *Worker) u64 {
         return @intCast(std.Io.Timestamp.now(w.io, .awake).nanoseconds);

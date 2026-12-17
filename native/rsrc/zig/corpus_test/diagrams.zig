@@ -901,6 +901,38 @@ fn inputIndicatorTerminals(ctx: *Ctx) void {
     }
 }
 
+const refnum_code = law.typeCode(0x70);
+const typed_refnum_code = law.typeCode(0x71);
+
+fn wireEndTypesRead(ctx: *Ctx) void {
+    const ends = ctx.rows(.wire_end);
+    for (ctx.rows(.wire), 0..) |w, i| {
+        for (w.ends.of(ends), 0..) |e, k| {
+            if (e.type != .none and (!w.flags.has_type_code or e.object == .none)) ctx.fail(.wire_end, w.ends.nth(k), "reads type {d}, while its wire records no type code or it names no object", .{e.type});
+        }
+        const source = w.source.value() orelse continue;
+        if (w.type_code == refnum_code or w.type_code == typed_refnum_code) continue;
+        const own = source.at(ends).type;
+        if (own != .none and own != w.type) ctx.fail(.wire, i, "its source reads type {d}, the wire {d}", .{ own, w.type });
+    }
+}
+
+fn shiftRegistersPaired(ctx: *Ctx) void {
+    const terminals = ctx.rows(.terminal);
+    for (terminals, 0..) |t, i| {
+        const other: law.types.TerminalRole = switch (t.role) {
+            .shift_left => .shift_right,
+            .shift_right => .shift_left,
+            else => continue,
+        };
+        const p = t.pair.get(terminals) orelse {
+            ctx.fail(.terminal, i, "a {t} terminal of node {d} with no pair", .{ t.role, t.node });
+            continue;
+        };
+        if (p.role != other or law.num(p.node) != law.num(t.node)) ctx.fail(.terminal, i, "paired with a {t} terminal of node {d}", .{ p.role, p.node });
+    }
+}
+
 pub const laws = [_]law.Law{
     .{ .name = "input_indicator_terminals", .statement = "a terminal whose object's objFlags hold LW_OBJECT_FLAG_INPUT and whose part_flags hold LW_OBJECT_FLAG_INDICATOR has no wire and is a source", .needs = &.{ .terminal, .object }, .check = inputIndicatorTerminals },
     .{ .name = "xnodes_drawn_from_images", .statement = "every XNode of a diagram is a node of kind XNode whose `what` is the image of the DSIM section its imageResID attribute names, and no other object is", .needs = &.{ .object, .node }, .reads = &.{ .record, .section, .image, .class, .attribute }, .check = xnodesDrawnFromImages },
@@ -915,6 +947,8 @@ pub const laws = [_]law.Law{
         .{ .key = "0", .count = 91 },
         .{ .key = "1", .count = 20 },
     } },
+    .{ .name = "wire_end_types_read", .statement = "a wire end reads a type only when its wire records a type code and the end names an object; the type the source of a wire reads, when it reads one, is the wire's, but for a refnum wire (type code 0x70 or 0x71)", .needs = &.{ .wire, .wire_end }, .check = wireEndTypesRead },
+    .{ .name = "shift_registers_paired", .statement = "every shift register terminal is paired with a terminal of the other side on its node", .needs = &.{.terminal}, .check = shiftRegistersPaired },
     .{ .name = "structure_frames_owned", .statement = "the frames are the structures' runs, each naming its structure and place, then the top frames; a structure shows and defaults to frames of its own", .needs = &.{ .structure, .frame }, .check = structureFramesOwned },
     .{ .name = "top_frames_are_diagrams", .statement = "every diagram root has one top frame, a frame object whose parent is that root", .needs = &.{ .frame, .object }, .check = topFramesAreDiagrams },
     .{ .name = "case_frames_reachable", .statement = "every frame of a case structure with selector values has values or is the default", .needs = &.{ .structure, .frame }, .check = caseFramesReachable },

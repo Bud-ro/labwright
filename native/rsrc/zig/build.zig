@@ -31,7 +31,7 @@ pub fn build(b: *std.Build) void {
     const describe = b.addLibrary(.{ .name = "labwright_rsrc_describe", .linkage = .static, .root_module = b.createModule(.{ .root_source_file = b.path("../conformance/describe.zig"), .target = target, .optimize = optimize, .pic = true, .imports = &.{.{ .name = "schema", .module = schemaModule(b, target, optimize) }} }) });
     b.installArtifact(describe);
     const laws_optimize = b.option(std.builtin.OptimizeMode, "laws-optimize", "How the corpus laws and the library under them are compiled (default fast)") orelse .fast;
-    const laws_module = b.createModule(.{ .root_source_file = b.path("src/laws/main.zig"), .target = target, .optimize = laws_optimize, .link_libc = true });
+    const laws_module = b.createModule(.{ .root_source_file = b.path("corpus_test/main.zig"), .target = target, .optimize = laws_optimize, .link_libc = true });
     laws_module.addImport("labwright_rsrc", library(b, target, laws_optimize));
     const laws = b.addExecutable(.{ .name = "laws", .root_module = laws_module });
     const run_laws = b.addRunArtifact(laws);

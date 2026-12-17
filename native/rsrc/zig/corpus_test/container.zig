@@ -145,6 +145,119 @@ fn storedBytesReproduce(ctx: *Ctx) void {
     }
 }
 
+fn emitted(ctx: *Ctx, doc: *const law.Doc, form: law.lw.EmitForm) ?[]u8 {
+    return doc.emit(ctx.worker.gpa, form) catch |e| switch (e) {
+        error.OutOfMemory => law.oom(),
+        error.TooLarge, error.Damaged => {
+            ctx.fail(.file, 0, "the document does not emit {t}", .{form});
+            return null;
+        },
+    };
+}
+
+fn reparses(ctx: *Ctx, form: law.lw.EmitForm) void {
+    const gpa = ctx.worker.gpa;
+    const image = emitted(ctx, ctx.doc.?, .inflated) orelse return;
+    defer gpa.free(image);
+    const written = emitted(ctx, ctx.doc.?, form) orelse return;
+    defer gpa.free(written);
+    const again = law.lw.parse(written) catch |e| return ctx.fail(.file, 0, "its {t} emission does not parse: {t}", .{ form, e });
+    defer again.release();
+    const back = emitted(ctx, again, .inflated) orelse return;
+    defer gpa.free(back);
+    if (!std.mem.eql(u8, image, back)) ctx.fail(.file, 0, "its {t} emission, parsed, emits {d} inflated bytes differing from its own {d} at {d}", .{ form, back.len, image.len, std.mem.indexOfDiff(u8, image, back).? });
+}
+
+fn inflatedEmitReparses(ctx: *Ctx) void {
+    reparses(ctx, .inflated);
+}
+
+fn storedEmitReparses(ctx: *Ctx) void {
+    reparses(ctx, .stored);
+}
+
+const Fidelity = enum { held, compressed };
+
+fn holdsCompressed(doc: *const law.Doc, depth: u32) bool {
+    for (law.rowsUntracked(doc, .section), 0..) |s, i| {
+        if (s.compressed.set) return true;
+        if (s.body_table != .file or depth >= max_depth) continue;
+        const inner = law.open(doc, .of(i)) orelse continue;
+        defer inner.release();
+        if (holdsCompressed(inner, depth + 1)) return true;
+    }
+    return false;
+}
+
+const max_depth = 8;
+const png_length_back = 8;
+
+fn inflatedEmitIsInput(ctx: *Ctx) void {
+    const input = ctx.input orelse return;
+    const doc = ctx.doc.?;
+    if (holdsCompressed(doc, 0)) return ctx.count(Fidelity.compressed, 1);
+    ctx.count(Fidelity.held, 1);
+    const file = ctx.rows(.file)[0];
+    const image = switch (file.wrapper) {
+        .none => input,
+        .png => input[file.image_at..][0..std.mem.readInt(u32, input[file.image_at - png_length_back ..][0..4], .big)],
+    };
+    const out = emitted(ctx, doc, .inflated) orelse return;
+    defer ctx.worker.gpa.free(out);
+    if (!std.mem.eql(u8, image, out)) ctx.fail(.file, 0, "the inflated emission of {d} bytes differs from the image of {d} bytes at {d}", .{ out.len, image.len, std.mem.indexOfDiff(u8, image, out).? });
+}
+
+fn filesOpen(ctx: *Ctx) void {
+    for (ctx.rows(.section), 0..) |s, i| {
+        if (s.body_table != .file) continue;
+        const inner = law.open(ctx.doc.?, .of(i)) orelse {
+            ctx.fail(.section, i, "holds a file that does not open", .{});
+            continue;
+        };
+        inner.release();
+    }
+}
+
+const Place = struct { at: u64 = 0, end: u64 = 0, fields_end: u64 = 0 };
+
+fn extentsNest(ctx: *Ctx) void {
+    const doc = ctx.doc.?;
+    const gpa = ctx.worker.gpa;
+    const image = emitted(ctx, doc, .inflated) orelse return;
+    defer gpa.free(image);
+    var places: [law.Table.count][]Place = @splat(&.{});
+    defer for (places) |p| gpa.free(p);
+    var open: std.ArrayList(u64) = .empty;
+    defer open.deinit(gpa);
+    const extents = ctx.rows(.extent);
+    for (extents, 0..) |e, i| {
+        const info = law.lw.describe(e.table);
+        const end = @as(u64, e.at) + e.len;
+        const row = law.num(e.row);
+        if (info.layer != .stored) return ctx.fail(.extent, i, "places a row of {t}, which is not stored", .{e.table});
+        const p = &places[e.table.id()];
+        if (p.len == 0) p.* = gpa.alloc(Place, (doc.rowBytes(e.table) catch law.oom()).len / info.row_size) catch law.oom();
+        if (end > image.len or row >= p.len) return ctx.fail(.extent, i, "{t} row {d} at {d}+{d}, past its {d} rows or the {d} bytes of the image", .{ e.table, row, e.at, e.len, p.len, image.len });
+        const place = &p.*[row];
+        if (e.field_index.value()) |field| {
+            const outside = if (e.table == .section) e.at < place.end else e.at < place.at or end > place.end;
+            if (field >= info.field_count or outside or e.at < place.fields_end or e.len == 0)
+                ctx.fail(.extent, i, "field {d} of {t} row {d} at {d}+{d}, outside its row at {d}+{d} or before the end {d} of the field before it", .{ field, e.table, row, e.at, e.len, place.at, place.end - place.at, place.fields_end });
+            place.fields_end = end;
+            continue;
+        }
+        if (i > 0 and (extents[i - 1].at > e.at or (extents[i - 1].at == e.at and extents[i - 1].len < e.len))) ctx.fail(.extent, i, "at {d}+{d} after {d}+{d}", .{ e.at, e.len, extents[i - 1].at, extents[i - 1].len });
+        while (open.items.len > 0) {
+            const top = open.items[open.items.len - 1];
+            if (top > e.at or (top == e.at and e.len == 0)) break;
+            _ = open.pop();
+        }
+        if (open.items.len > 0 and end > open.items[open.items.len - 1]) ctx.fail(.extent, i, "at {d}+{d} overlaps the range ending at {d} without nesting in it", .{ e.at, e.len, open.items[open.items.len - 1] });
+        open.append(gpa, end) catch law.oom();
+        place.* = .{ .at = e.at, .end = end, .fields_end = e.at };
+    }
+}
+
 fn cataloged(tag: u32) law.Table {
     const row = law.lw.catalogFind(.tag, .{ .tag = @fromBackingInt(tag) });
     return if (row) |r| r.body_table else .@"opaque";
@@ -186,4 +299,12 @@ pub const laws = [_]law.Law{
         .{ .key = "VINS", .count = 340 },
     } },
     .{ .name = "opaque_faults_promised", .statement = "an opaque section has a fault exactly when its tag has a reading (its row of LW_T_TAG names a table other than LW_T_OPAQUE and LW_T_FILE) or its body is an RSRC image the library refused", .needs = &.{ .section, .fault, .@"opaque" }, .check = opaqueFaultsPromised },
+    .{ .name = "inflated_emit_reparses", .statement = "the inflated emission of a document, parsed, emits the same inflated bytes", .needs = &.{.file}, .check = inflatedEmitReparses },
+    .{ .name = "stored_emit_reparses", .statement = "the stored emission of a document, parsed, emits the inflated bytes the document emits", .needs = &.{.file}, .check = storedEmitReparses },
+    .{ .name = "inflated_emit_is_input", .statement = "the inflated emission of a document lw_parse gave from a file that holds no compressed section, at any depth, is the RSRC image of the file, byte for byte; the files held and those skipped for a compressed section equal the pinned table", .needs = &.{.file}, .reads = &.{.section}, .check = inflatedEmitIsInput, .key = .enumeration, .key_enum = law.namer(Fidelity), .pins = &.{
+        .{ .key = "held", .count = 37 },
+        .{ .key = "compressed", .count = 9214 },
+    } },
+    .{ .name = "files_open", .statement = "every section that holds a file opens as a document", .needs = &.{.section}, .check = filesOpen },
+    .{ .name = "extents_nest", .statement = "the extents lie in the inflated emission and place stored rows that exist; the extents of rows ascend by start, the longer first at one start, and each lies inside every earlier one it overlaps; a field's extent is not empty, follows the field before it of its row, and lies inside its row's extent, or for a section after it", .needs = &.{ .extent, .file }, .reads_layer = .stored, .check = extentsNest },
 };

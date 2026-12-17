@@ -1,6 +1,7 @@
 const std = @import("std");
 const law = @import("law.zig");
 const digest = @import("digest.zig");
+const totals = @import("totals.zig");
 const Law = law.Law;
 const Table = law.Table;
 const Doc = law.Doc;
@@ -93,6 +94,7 @@ const Pass = struct {
             if (ctx.violated) s.violating += 1;
         }
         if (pass.digesting) digest.document(&w.digests, doc);
+        totals.document(&w.totals, doc);
         if (depth >= max_depth) return;
         const sections = law.rowsOf(w, doc, .section);
         for (sections, 0..) |section, i| {
@@ -300,6 +302,7 @@ pub fn main(init: std.process.Init) !void {
     const digesting = pinned and !any;
     if (pin_digests != null and !digesting) usage();
     digest.plan();
+    totals.plan();
 
     const start = std.Io.Timestamp.now(io, .awake);
     const paths: []const []const u8 = if (pinned) try listFiles(arena, io, where) else &.{where};
@@ -321,10 +324,14 @@ pub fn main(init: std.process.Init) !void {
     var documents: u64 = 0;
     var nested: u64 = 0;
     var digests: digest.Digests = @splat(.{});
+    var sum: totals.Totals = .{};
     if (digesting) digest.catalog(&digests);
     for (workers) |*w| {
         documents += w.documents;
         nested += w.nested;
+        sum.inflated += w.totals.inflated;
+        sum.undecoded += w.totals.undecoded;
+        sum.classed += w.totals.classed;
         for (total, w.states) |*into, *from| merge(gpa, into, from, shown);
         for (&table_rows, w.table_rows) |*a, b| a.* += b;
         for (&table_ns, w.table_nanoseconds) |*a, b| a.* += b;
@@ -368,6 +375,7 @@ pub fn main(init: std.process.Init) !void {
         try out.print("digests of {d} tables written to {s}\n", .{ Table.count, path });
     } else if (digesting and !try digest.check(out, &digests)) failed = true;
     try out.print("laws {d} applicable, {d} not applicable; files {d}, documents {d} (nested {d})\n", .{ applicable, not_applicable, paths.len, documents, nested });
+    try out.print("section bytes {d}  undecoded {d} ({d:.2}%)  classed {d}\n", .{ sum.inflated, sum.undecoded, if (sum.inflated == 0) 0 else 100 * @as(f64, @floatFromInt(sum.undecoded)) / @as(f64, @floatFromInt(sum.inflated)), sum.classed });
     var tables_ns: u64 = 0;
     for (table_ns) |n| tables_ns += n;
     var laws_ns: u64 = 0;

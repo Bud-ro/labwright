@@ -344,50 +344,6 @@ fn undecodedByTag(ctx: *Ctx) void {
     }
 }
 
-const Reach = [Table.count]bool;
-
-fn storedClassed(doc: *const law.Doc, reach: *const Reach, table: u16, row: u32, depth: u32) u64 {
-    if (table >= Table.count or !reach[table] or table == Table.file.id() or depth > Table.count) return 0;
-    const info = rows.lw_describe(table) orelse return 0;
-    const all = doc.rowBytes(Table.of(table).?) catch law.oom();
-    if (row >= all.len / info.row_size) return 0;
-    const base = all.ptr;
-    const at = base[@as(usize, row) * info.row_size ..][0..info.row_size];
-    var sum: u64 = 0;
-    for (info.fields[0..info.field_count]) |f| {
-        if (f.type == .row and f.refers != Table.section.id()) {
-            const r = std.mem.readInt(u32, at[f.offset..][0..4], .native);
-            if (r != law.none) sum += storedClassed(doc, reach, f.refers, r, depth + 1);
-            continue;
-        }
-        if (f.type != .classed and f.type != .rowS) continue;
-        const pair = std.mem.bytesToValue(law.lw.BytesSpan, at[f.offset..][0..@sizeOf(law.lw.BytesSpan)]);
-        if (f.type == .classed) {
-            sum += pair.len;
-        } else for (0..pair.len) |k| sum += storedClassed(doc, reach, f.refers, pair.at + @as(u32, @intCast(k)), depth + 1);
-    }
-    return sum;
-}
-
-fn sectionClassed(doc: *const law.Doc, reach: *const Reach, i: law.types.SectionRow, s: law.types.Section, x: law.types.Coverage) u64 {
-    const found = if (s.body_table == .file)
-        innerClassed(doc, reach, i)
-    else
-        storedClassed(doc, reach, s.body_table.id(), s.body, 0);
-    return @min(found, x.bytes - x.undecoded);
-}
-
-fn innerClassed(doc: *const law.Doc, reach: *const Reach, section: law.types.SectionRow) u64 {
-    const inner = law.open(doc, section) orelse return 0;
-    defer inner.release();
-    const s = law.rowsUntracked(inner, .section);
-    var sum: u64 = 0;
-    for (law.rowsUntracked(inner, .coverage)) |x| {
-        if (x.section.get(s)) |sec| sum += sectionClassed(inner, reach, x.section, sec, x);
-    }
-    return sum;
-}
-
 fn catalogSpansInPool(ctx: *Ctx) void {
     const pool_len = (law.lw.catalogPool()).len;
     inline for (comptime std.enums.values(Table)) |t| {
@@ -458,6 +414,29 @@ fn holds(ctx: *Ctx, t: Table, k: usize, f: rows.Field, row: []const u8, ty: rows
         .rows => if (v + wordAt(row, f.offset + 4) > countOf(ctx, refers)) ctx.fail(t, k, "{s} runs past table {d}", .{ std.mem.span(f.name), refers }),
         .span => if (v + wordAt(row, f.offset + 4) > pool_len) ctx.fail(t, k, "{s} spans past the pool", .{std.mem.span(f.name)}),
         else => {},
+    }
+}
+
+fn derivedFieldsInRange(ctx: *Ctx) void {
+    inline for (comptime std.enums.values(Table)) |t| {
+        if (comptime law.layerOfComptime(t) == .derived) {
+            const info = rows.lw_describe(t.id()).?;
+            const raw = std.mem.sliceAsBytes(ctx.rows(t));
+            for (info.fields[0..info.field_count]) |f| {
+                const ty: rows.FieldType = switch (f.type) {
+                    .row, .rows => if (f.refers == law.lw.no_table) continue else f.type,
+                    .span, .undecoded, .text => .span,
+                    .table, .table_id => .table,
+                    else => continue,
+                };
+                for (0..raw.len / info.row_size) |k| {
+                    const row = raw[k * info.row_size ..][0..info.row_size];
+                    if (ty != .table) {
+                        holds(ctx, t, k, f, row, ty, f.refers);
+                    } else if (fieldValue(row, f) >= Table.count) ctx.fail(t, k, "{s} is {d}, no table", .{ std.mem.span(f.name), fieldValue(row, f) });
+                }
+            }
+        }
     }
 }
 
@@ -534,6 +513,7 @@ pub const laws = [_]law.Law{
     .{ .name = "stored_enum_fields_named", .statement = "every stored field that holds an enumeration holds one of its values", .needs = &.{.section}, .reads_layer = .stored, .check = storedEnumFieldsNamed },
     .{ .name = "derived_enum_fields_named", .statement = "every derived field that holds an enumeration holds one of its values", .needs = &.{ .object, .node }, .reads_layer = .derived, .check = derivedEnumFieldsNamed },
     .{ .name = "stored_selected_meanings_hold", .statement = "every stored field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{.section}, .reads = &all_tables, .check = storedMeaningsHold },
+    .{ .name = "derived_fields_in_range", .statement = "every row, run, span and table a field of a derived table holds lies in its document: a row or run in the table the field refers to, a span in the pool, a table among the tables", .needs = &.{ .object, .node }, .reads = &all_tables, .check = derivedFieldsInRange },
     .{ .name = "derived_selected_meanings_hold", .statement = "every derived field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{ .object, .node }, .reads = &all_tables, .check = derivedMeaningsHold },
     .{ .name = "enum_values_observed", .statement = "a value of an enumeration that a field of a stored or derived table holds, lw_rule and lw_fault_reason aside, occurs in no row exactly when the declarations mark it not observed; a value of an enumeration of flags occurs where some row's field has all of its bits set, any other where some row's field equals it", .needs = &.{}, .reads = &all_tables, .check = enumValuesTally, .finish = enumValuesObserved },
     .{ .name = "zero_fields_zero", .statement = "every field of a stored table whose name begins zero_ holds 0", .needs = &.{.section}, .reads_layer = .stored, .check = zeroFieldsZero },
