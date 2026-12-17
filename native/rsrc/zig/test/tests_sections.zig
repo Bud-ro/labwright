@@ -4,10 +4,53 @@ const testing = std.testing;
 const gpa = testing.allocator;
 const Image = @import("tests.zig").Image;
 
+const fixtures = [_][]const u8{
+    @embedFile("fixtures/minimal.syntheticvi"),
+    @embedFile("fixtures/compressed.syntheticvi"),
+    @embedFile("fixtures/heap.syntheticvi"),
+    @embedFile("fixtures/nested.syntheticvi"),
+};
+
 fn expectStored(d: *const api.Doc, bytes: []const u8) !void {
     const back = try d.emit(gpa, .stored);
     defer gpa.free(back);
     try testing.expectEqualSlices(u8, bytes, back);
+}
+
+test "every fixture is read with no fault or deviation and is stored again byte for byte" {
+    for (fixtures) |bytes| {
+        const d = try api.parse(bytes);
+        defer d.release();
+        try testing.expectEqual(0, (try d.rows(.fault)).len);
+        try testing.expectEqual(0, d.rows(.deviation).len);
+        try expectStored(d, bytes);
+    }
+    const minimal = try api.parse(fixtures[0]);
+    defer minimal.release();
+    try testing.expectEqualStrings("8.6", minimal.bytes(minimal.rows(.version)[0].version_text));
+    try testing.expectEqualStrings("hi", minimal.bytes(minimal.rows(.text_block)[0].text));
+    try testing.expectEqualStrings("a name", minimal.bytes(minimal.rows(.section)[1].name));
+    const compressed = try api.parse(fixtures[1]);
+    defer compressed.release();
+    try testing.expect(compressed.rows(.section)[0].compressed.set);
+    try testing.expectEqualStrings("inflated text inflated text inflated text", compressed.bytes(compressed.rows(.text_block)[0].text));
+    const heap = try api.parse(fixtures[2]);
+    defer heap.release();
+    const records = heap.rows(.record);
+    try testing.expectEqual(3, records.len);
+    for (records, [_]api.types.RecordShape{ .object, .number, .bytes }, [_]u16{ 0x53, 0x01, 0x2d }) |r, shape, id| {
+        try testing.expectEqual(shape, r.shape);
+        try testing.expectEqual(id, r.id);
+    }
+    try testing.expectEqual(0x123, records[0].extent);
+    try testing.expectEqual(5, records[0].value);
+    try testing.expectEqual(0x7f, records[1].value);
+    try testing.expectEqualSlices(u8, &.{ 0xaa, 0xbb }, heap.pool()[records[2].value..][0..records[2].extent]);
+    const nested = try api.parse(fixtures[3]);
+    defer nested.release();
+    const inner = nested.open(.of(0)) orelse return error.TestUnexpectedResult;
+    defer inner.release();
+    try expectStored(inner, fixtures[0]);
 }
 
 test "the declared sections read into text blocks, words, a version, an icon and a summary, and are stored again byte for byte" {

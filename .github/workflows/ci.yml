@@ -62,10 +62,10 @@ jobs:
         working-directory: native/rsrc/zig
         run: zig build
 
-      - name: compile the header alone and link the conformance suite against the static library
+      - name: compile the header alone and link the C binding tests against the static library
         run: |
           echo '#include "labwright_rsrc.h"' | cc -std=c2x -Wall -Wextra -Werror -Inative/rsrc/include -x c -c - -o /dev/null
-          cc -std=c2x -Wall -Wextra -Werror -Inative/rsrc/zig/zig-out/include -Inative/rsrc/conformance native/rsrc/conformance/conformance.c native/rsrc/zig/zig-out/lib/liblabwright_rsrc.a native/rsrc/zig/zig-out/lib/liblabwright_rsrc_describe.a -o "$RUNNER_TEMP/conformance"
+          cc -std=c2x -Wall -Wextra -Werror -Inative/rsrc/zig/zig-out/include native/rsrc/c_binding/c_binding.c native/rsrc/zig/zig-out/lib/liblabwright_rsrc.a -o "$RUNNER_TEMP/c_binding"
 
       - name: cross-build the shared library
         working-directory: native/rsrc/zig
@@ -124,15 +124,13 @@ jobs:
       - name: fetch the corpora
         run: dart run tool/fetch_corpus.dart
 
-      - name: native conformance
-        run: native/rsrc/conformance/run.sh corpus/vi
-
       - name: native corpus laws
         working-directory: native/rsrc/zig
         run: zig build laws -- "$GITHUB_WORKSPACE/corpus/vi"
 
-      - name: native conformance, ReleaseSafe and sanitized
-        run: LW_MODE=checked native/rsrc/conformance/run.sh corpus/vi
+      - name: native corpus laws, ReleaseSafe
+        working-directory: native/rsrc/zig
+        run: zig build laws -Dlaws-optimize=safe -- "$GITHUB_WORKSPACE/corpus/vi"
 
       - name: corpus tests
         shell: bash
