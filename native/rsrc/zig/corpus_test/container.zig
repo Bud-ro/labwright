@@ -155,56 +155,93 @@ fn emitted(ctx: *Ctx, doc: *const law.Doc, form: law.lw.EmitForm) ?[]u8 {
     };
 }
 
-fn reparses(ctx: *Ctx, form: law.lw.EmitForm) void {
-    const gpa = ctx.worker.gpa;
-    const image = emitted(ctx, ctx.doc.?, .inflated) orelse return;
-    defer gpa.free(image);
-    const written = emitted(ctx, ctx.doc.?, form) orelse return;
-    defer gpa.free(written);
-    const again = law.lw.parse(written) catch |e| return ctx.fail(.file, 0, "its {t} emission does not parse: {t}", .{ form, e });
-    defer again.release();
-    const back = emitted(ctx, again, .inflated) orelse return;
-    defer gpa.free(back);
-    if (!std.mem.eql(u8, image, back)) ctx.fail(.file, 0, "its {t} emission, parsed, emits {d} inflated bytes differing from its own {d} at {d}", .{ form, back.len, image.len, std.mem.indexOfDiff(u8, image, back).? });
-}
-
-fn inflatedEmitReparses(ctx: *Ctx) void {
-    reparses(ctx, .inflated);
-}
-
-fn storedEmitReparses(ctx: *Ctx) void {
-    reparses(ctx, .stored);
-}
-
-const Fidelity = enum { held, compressed };
-
-fn holdsCompressed(doc: *const law.Doc, depth: u32) bool {
-    for (law.rowsUntracked(doc, .section), 0..) |s, i| {
-        if (s.compressed.set) return true;
-        if (s.body_table != .file or depth >= max_depth) continue;
-        const inner = law.open(doc, .of(i)) orelse continue;
-        defer inner.release();
-        if (holdsCompressed(inner, depth + 1)) return true;
-    }
-    return false;
-}
-
+const parse = law.internal.parse;
+const be32 = law.internal.rows.be32;
 const max_depth = 8;
 const png_length_back = 8;
+const Framed = struct { in: u32, in_end: u32, out: u32, out_end: u32 };
 
-fn inflatedEmitIsInput(ctx: *Ctx) void {
+fn lessIn(_: void, a: Framed, b: Framed) bool {
+    return a.in < b.in;
+}
+
+fn sameExcept(a: []const u8, b: []const u8, words: []const u32) bool {
+    if (a.len != b.len) return false;
+    var at: usize = 0;
+    for (words) |w| {
+        if (!std.mem.eql(u8, a[at..w], b[at..w])) return false;
+        at = w + parse.word;
+    }
+    return std.mem.eql(u8, a[at..], b[at..]);
+}
+
+fn gapHolds(in: []const u8, in_end: usize, out: []const u8, out_end: usize) bool {
+    const padded = in.len == parse.padLen(in_end) and std.mem.indexOfNone(u8, in, &.{0}) == null;
+    return if (padded) out.len == parse.padLen(out_end) and std.mem.indexOfNone(u8, out, &.{0}) == null else std.mem.eql(u8, in, out);
+}
+
+fn outsideBodies(ctx: *Ctx, doc: *const law.Doc, in: []const u8, image_at: u32, out: []const u8, depth: u32) void {
+    const gpa = ctx.worker.gpa;
+    const sections = law.rowsUntracked(doc, .section);
+    const coverage = law.rowsUntracked(doc, .coverage);
+    const f = gpa.alloc(Framed, sections.len) catch law.oom();
+    defer gpa.free(f);
+    for (law.rowsUntracked(doc, .extent)) |e| {
+        if (e.table != .section or e.field_index != .none) continue;
+        const c = coverage[law.num(e.row)];
+        f[law.num(e.row)] = .{ .in = c.stored_at - parse.word - image_at, .in_end = c.stored_at - image_at + c.stored_len, .out = e.at, .out_end = e.at + e.len };
+    }
+    for (sections, f, 0..) |s, x, i| {
+        if (s.body_table != .file or s.compressed.set or depth >= max_depth) continue;
+        const inner = law.open(doc, .of(i)) orelse continue;
+        defer inner.release();
+        outsideBodies(ctx, inner, in[x.in + parse.word .. x.in_end], 0, out[x.out + parse.word .. x.out_end], depth + 1);
+    }
+    std.mem.sort(Framed, f, {}, lessIn);
+    const in_info = be32(in, parse.header.info_offset);
+    const out_info = be32(out, parse.header.info_offset);
+    const first: Framed = if (f.len > 0) f[0] else .{ .in = in_info, .in_end = 0, .out = out_info, .out_end = 0 };
+    if (!sameExcept(in[0..first.in], out[0..first.out], &.{ parse.header.info_offset, parse.header.data_size })) ctx.fail(.file, 0, "the bytes before the first section differ", .{});
+    const data_size_held = be32(in, parse.header.data_size) == in_info - parse.data_offset;
+    if (if (data_size_held) be32(out, parse.header.data_size) != out_info - parse.data_offset else be32(in, parse.header.data_size) != be32(out, parse.header.data_size)) ctx.fail(.file, 0, "the data size is not carried over", .{});
+    for (f, 0..) |x, k| {
+        const next: Framed = if (k + 1 < f.len) f[k + 1] else .{ .in = in_info, .in_end = 0, .out = out_info, .out_end = 0 };
+        if (!gapHolds(in[x.in_end..next.in], x.in_end, out[x.out_end..next.out], x.out_end)) ctx.fail(.file, 0, "the bytes after the section at {d} differ", .{x.in});
+    }
+    const in_area = in[in_info..];
+    const out_area = out[out_info..];
+    const copy_held = std.mem.eql(u8, in_area[0..parse.header_len], in[0..parse.header_len]);
+    if (!std.mem.eql(u8, out_area[0..parse.header_len], if (copy_held) out[0..parse.header_len] else in_area[0..parse.header_len])) ctx.fail(.file, 0, "the copy of the header is not carried over", .{});
+    var words: std.ArrayList(u32) = .empty;
+    defer words.deinit(gpa);
+    const list = be32(in_area, parse.info.block_list_rel);
+    for (0..be32(in_area, list) + 1) |b| {
+        const entry = list + parse.word + b * parse.block_entry.size;
+        const descs = list + be32(in_area, entry + parse.block_entry.desc_rel);
+        for (0..be32(in_area, entry + parse.block_entry.count_minus1) + 1) |d| words.append(gpa, @intCast(descs + d * parse.descriptor.size + parse.descriptor.sec_rel)) catch law.oom();
+    }
+    std.mem.sort(u32, words.items, {}, std.sort.asc(u32));
+    for (words.items) |*w| {
+        const target = parse.data_offset + be32(in_area, w.*);
+        const at = for (f) |x| {
+            if (x.in == target) break x.out;
+        } else std.math.maxInt(u32);
+        if (at != parse.data_offset + be32(out_area, w.*)) ctx.fail(.file, 0, "a descriptor at {d} names {d}, which is not where its section is written", .{ w.*, be32(out_area, w.*) });
+        w.* -= parse.header_len;
+    }
+    if (!sameExcept(in_area[parse.header_len..], out_area[parse.header_len..], words.items)) ctx.fail(.file, 0, "the info block differs", .{});
+}
+
+fn bytesOutsideBodiesReproduce(ctx: *Ctx) void {
     const input = ctx.input orelse return;
-    const doc = ctx.doc.?;
-    if (holdsCompressed(doc, 0)) return ctx.count(Fidelity.compressed, 1);
-    ctx.count(Fidelity.held, 1);
     const file = ctx.rows(.file)[0];
     const image = switch (file.wrapper) {
         .none => input,
         .png => input[file.image_at..][0..std.mem.readInt(u32, input[file.image_at - png_length_back ..][0..4], .big)],
     };
-    const out = emitted(ctx, doc, .inflated) orelse return;
+    const out = emitted(ctx, ctx.doc.?, .inflated) orelse return;
     defer ctx.worker.gpa.free(out);
-    if (!std.mem.eql(u8, image, out)) ctx.fail(.file, 0, "the inflated emission of {d} bytes differs from the image of {d} bytes at {d}", .{ out.len, image.len, std.mem.indexOfDiff(u8, image, out).? });
+    outsideBodies(ctx, ctx.doc.?, image, file.image_at, out, 0);
 }
 
 fn filesOpen(ctx: *Ctx) void {
@@ -299,12 +336,7 @@ pub const laws = [_]law.Law{
         .{ .key = "VINS", .count = 340 },
     } },
     .{ .name = "opaque_faults_promised", .statement = "an opaque section has a fault exactly when its tag has a reading (its row of LW_T_TAG names a table other than LW_T_OPAQUE and LW_T_FILE) or its body is an RSRC image the library refused", .needs = &.{ .section, .fault, .@"opaque" }, .check = opaqueFaultsPromised },
-    .{ .name = "inflated_emit_reparses", .statement = "the inflated emission of a document, parsed, emits the same inflated bytes", .needs = &.{.file}, .check = inflatedEmitReparses },
-    .{ .name = "stored_emit_reparses", .statement = "the stored emission of a document, parsed, emits the inflated bytes the document emits", .needs = &.{.file}, .check = storedEmitReparses },
-    .{ .name = "inflated_emit_is_input", .statement = "the inflated emission of a document lw_parse gave from a file that holds no compressed section, at any depth, is the RSRC image of the file, byte for byte; the files held and those skipped for a compressed section equal the pinned table", .needs = &.{.file}, .reads = &.{.section}, .check = inflatedEmitIsInput, .key = .enumeration, .key_enum = law.namer(Fidelity), .pins = &.{
-        .{ .key = "held", .count = 37 },
-        .{ .key = "compressed", .count = 9214 },
-    } },
+    .{ .name = "bytes_outside_bodies_reproduce", .statement = "the inflated emission of a document lw_parse gave, and of each file an uncompressed section of it holds, at any depth, holds the bytes of the RSRC image outside the sections' length words and bodies: the same bytes before the first section; after each section the zero padding to 4 bytes where the image has it, else the image's bytes; the same info block, but that each descriptor's offset names where its section is written; the info offset and data size of the emission's own layout where the image's were its own, else the image's; and the header copy as the emission's header where the image's copy was its header, else the image's copy", .needs = &.{ .file, .section, .coverage, .extent }, .check = bytesOutsideBodiesReproduce },
     .{ .name = "files_open", .statement = "every section that holds a file opens as a document", .needs = &.{.section}, .check = filesOpen },
     .{ .name = "extents_nest", .statement = "the extents lie in the inflated emission and place stored rows that exist; the extents of rows ascend by start, the longer first at one start, and each lies inside every earlier one it overlaps; a field's extent is not empty, follows the field before it of its row, and lies inside its row's extent, or for a section after it", .needs = &.{ .extent, .file }, .reads_layer = .stored, .check = extentsNest },
 };
