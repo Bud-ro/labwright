@@ -38,7 +38,8 @@ pub fn build(b: *std.Build) void {
     run_laws.addPassthruArgs();
     b.step("laws", "Hold a directory of files to the corpus laws: zig build laws -- CORPUS_DIR").dependOn(&run_laws.step);
     b.step("laws-exe", "Build the corpus laws alone").dependOn(&b.addInstallArtifact(laws, .{}).step);
-    const tests = b.addTest(.{ .root_module = library(b, target, optimize) });
+    const unit_module = b.createModule(.{ .root_source_file = b.path("test/tests.zig"), .target = target, .optimize = optimize, .link_libc = true });
+    unit_module.addImport("labwright_rsrc", library(b, target, optimize));
     const api = b.addExecutable(.{ .name = "api", .root_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true }) });
     api.root_module.addCSourceFile(.{ .file = b.path("../conformance/api.c"), .flags = &c_flags });
     api.root_module.addIncludePath(b.path("../include"));
@@ -47,7 +48,8 @@ pub fn build(b: *std.Build) void {
     api.root_module.linkLibrary(static);
     api.root_module.linkLibrary(describe);
     const test_step = b.step("test", "Run the unit tests, the C API tests and the checks that the generated header and description are current");
-    test_step.dependOn(&b.addRunArtifact(tests).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = library(b, target, optimize) })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = unit_module })).step);
     test_step.dependOn(&b.addRunArtifact(api).step);
     const api_tool = apiGenerator(b);
     const update = b.addUpdateSourceFiles();

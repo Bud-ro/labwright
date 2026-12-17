@@ -1,19 +1,20 @@
 const std = @import("std");
+const lw = @import("labwright_rsrc");
 const testing = std.testing;
-const rows = @import("rows.zig");
-const abi = @import("abi.zig");
+const rows = lw.rows;
+const abi = lw.abi;
 const tests = @import("tests.zig");
-const graph = @import("graph.zig");
-const nodes = @import("nodes.zig");
-const wires = @import("wires.zig");
-const structures = @import("structures.zig");
-const constants = @import("constants.zig");
-const heap = @import("heap.zig");
-const draw = @import("draw.zig");
-const route = @import("route.zig");
-const type_codes = @import("types.zig").Code;
-const texts_file = @import("texts.zig");
-const Doc = @import("doc.zig").Doc;
+const graph = lw.graph;
+const nodes = lw.nodes;
+const wires = lw.wires;
+const structures = lw.structures;
+const constants = lw.constants;
+const heap = lw.heap;
+const draw = lw.draw;
+const route = lw.route;
+const type_codes = lw.types.Code;
+const texts_file = lw.texts;
+const Doc = lw.doc.Doc;
 const Table = rows.Table;
 const gpa = testing.allocator;
 const class = graph.class;
@@ -958,7 +959,7 @@ test "short-text labels, string ranges and a foreign call's library path are rea
     try testing.expectEqualStrings("n1", d.bytesOf(ks[0].label));
     for (ns) |n| {
         if (n.kind != @backingInt(nodes.Kind.foreign_call)) continue;
-        try testing.expectEqual(@backingInt(@import("paths.zig").Base.absolute), n.path_base);
+        try testing.expectEqual(@backingInt(lw.paths.Base.absolute), n.path_base);
         try testing.expectEqual(2, n.path_components_count);
         try testing.expectEqualStrings("x.d", d.bytesOf(texts[n.path_components_first + 1].text));
     }
@@ -1246,10 +1247,10 @@ test "a diagram is painted with its wires before its nodes, and every class has 
     for (ds, 0..) |row, i| {
         const code = objects[row.object].class_code;
         if (code == class.signal and wire_at == null) wire_at = i;
-        if (objects[row.object].role == @backingInt(@import("heap_catalogue.zig").Role.node) and first_node == null) first_node = i;
+        if (objects[row.object].role == @backingInt(lw.heap_catalogue.Role.node) and first_node == null) first_node = i;
     }
     try testing.expect(wire_at.? < first_node.?);
-    const classes = @import("heap_catalogue.zig").classes;
+    const classes = lw.heap_catalogue.classes;
     for (classes, 0..) |a, i| {
         try testing.expect(a.key.len != 0);
         for (classes[i + 1 ..]) |b| {
@@ -1395,7 +1396,7 @@ test "the output of a built-in function the catalog knows carries what the catal
     for (os) |o| {
         if (o.oid != 13) continue;
         try testing.expectEqual(@backingInt(type_codes.u8), o.carries);
-        try testing.expectEqual(@backingInt(@import("derived.zig").CarriesBasis.catalog), o.carries_basis);
+        try testing.expectEqual(@backingInt(lw.derived.CarriesBasis.catalog), o.carries_basis);
     }
     const ws = rowsOf(rows.Wire, d, .wire);
     try testing.expectEqual(none, ws[0].net_type);

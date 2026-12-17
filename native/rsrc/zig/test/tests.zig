@@ -1,13 +1,14 @@
 const std = @import("std");
+const lw = @import("labwright_rsrc");
 const testing = std.testing;
-const rows = @import("rows.zig");
-const rules = @import("rules.zig");
-const doc_file = @import("doc.zig");
-const abi = @import("abi.zig");
-const heap = @import("heap.zig");
-const parse = @import("parse.zig");
-const envelope = @import("envelope.zig");
-const png = @import("png.zig");
+const rows = lw.rows;
+const rules = lw.rules;
+const doc_file = lw.doc;
+const abi = lw.abi;
+const heap = lw.heap;
+const parse = lw.parse;
+const envelope = lw.envelope;
+const png = lw.png;
 const Doc = doc_file.Doc;
 const Table = rows.Table;
 const gpa = testing.allocator;
@@ -104,7 +105,7 @@ pub fn parseBytes(bytes: []const u8) !*Doc {
     return d.?;
 }
 
-fn emitted(d: *const Doc, form: @import("emit.zig").Form) ![]u8 {
+fn emitted(d: *const Doc, form: lw.emit.Form) ![]u8 {
     var len: usize = 0;
     try testing.expectEqual(rows.Status.buffer_too_small, abi.direct.lw_emit(d, form, null, 0, &len));
     const out = try gpa.alloc(u8, len);
@@ -180,6 +181,41 @@ test "every row type has the size and fields its description states" {
         }
     }
     try testing.expectEqual(null, rows.lw_describe(Table.count));
+}
+
+test "the description gives each field's selector, cases, key part and flags" {
+    const field = struct {
+        fn of(t: lw.api.Table, name: []const u8) lw.api.Field {
+            const info = lw.api.describe(t);
+            for (info.fields[0..info.field_count]) |f| if (std.mem.eql(u8, std.mem.span(f.name), name)) return f;
+            unreachable;
+        }
+    }.of;
+    const what = field(.node, "what");
+    try testing.expectEqualStrings("kind", std.mem.span(what.selector.?));
+    try testing.expect(what.flags.nullable);
+    var primitive = false;
+    var sub_vi = false;
+    for (what.cases.?[0..what.case_count]) |c| {
+        primitive = primitive or (c.value == @backingInt(lw.api.types.NodeKind.primitive) and c.type == .code and c.refers == Table.primitive.id());
+        sub_vi = sub_vi or (c.value == @backingInt(lw.api.types.NodeKind.sub_vi) and c.type == .row and c.refers == Table.link.id());
+    }
+    try testing.expect(primitive and sub_vi);
+    const row = field(.deviation, "row");
+    try testing.expect(row.type == .row and row.refers == rows.no_table and row.case_count == 0);
+    try testing.expectEqualStrings("table", std.mem.span(row.selector.?));
+    const code = field(.object, "class_code");
+    try testing.expect(code.type == .code and code.refers == Table.class.id());
+    try testing.expectEqualStrings("heap", std.mem.span(code.selector.?));
+    try testing.expectEqual(1, field(.section, "id").is_key);
+    try testing.expectEqual(2, field(.section, "tag").is_key);
+    try testing.expectEqual(1, field(.class, "code").is_key);
+    try testing.expectEqual(2, field(.class, "heap").is_key);
+    try testing.expectEqual(0, field(.primitive_terminal, "id").is_key);
+    try testing.expectEqual(Table.utf8_text.id(), field(.section, "name").refers);
+    try testing.expectEqual(rows.no_table, field(.utf8_text, "utf8").refers);
+    try testing.expect(field(.save_record, "execution_system").flags.open);
+    try testing.expectEqual(rows.none, abi.direct.lw_find(null, .primitive_terminal, 0));
 }
 
 test "every record form frames into one row and is written back byte for byte" {
@@ -264,7 +300,7 @@ test "a compressed section is written inflated, and stored again as a stream tha
     const inflated2 = try emitted(d2, .inflated);
     defer gpa.free(inflated2);
     try testing.expectEqualSlices(u8, plain, inflated2);
-    var e: ?*@import("edit.zig").Edit = null;
+    var e: ?*lw.edit.Edit = null;
     try testing.expectEqual(rows.Status.ok, abi.direct.lw_edit_begin(d, &e));
     var sections = try gpa.dupe(rows.Section, d.get(.section));
     defer gpa.free(sections);
@@ -345,7 +381,7 @@ test "a c heap's stream frames into records whose objects and references hold no
     try testing.expectEqual(empty, recs[3].flags);
     try testing.expectEqual(empty, recs[4].flags);
     try testing.expectEqual(5, recs[0].end);
-    var e: ?*@import("edit.zig").Edit = null;
+    var e: ?*lw.edit.Edit = null;
     try testing.expectEqual(rows.Status.ok, abi.direct.lw_edit_begin(d, &e));
     var fewer = h;
     fewer.values_count -= 1;
@@ -397,7 +433,7 @@ test "a section that holds a whole image is a nested document" {
 }
 
 test "the Zig API's open gives an owned document that outlives the outer one" {
-    const api = @import("lib.zig");
+    const api = lw.api;
     const inner = try (Image{ .sections = &.{.{ .tag = "XTXT", .payload = "inner" }} }).build();
     defer gpa.free(inner);
     const outer = try (Image{ .sections = &.{ .{ .tag = "VINS", .payload = "\x00\x00\x00\x01" }, .{ .tag = "VINS", .id = 1, .payload = inner } } }).build();
@@ -429,10 +465,13 @@ test "a PNG carries the image in its niVI chunk" {
     const back = try emitted(d, .inflated);
     defer gpa.free(back);
     try testing.expectEqualSlices(u8, image, back);
-    out.items[out.items.len - 20] ^= 1;
     var none: ?*Doc = null;
+    try testing.expectEqual(rows.Status.truncated, abi.direct.lw_parse(out.items.ptr, out.items.len - 13, &none));
+    out.items[out.items.len - 20] ^= 1;
     try testing.expectEqual(rows.Status.damaged, abi.direct.lw_parse(out.items.ptr, out.items.len, &none));
 }
+
+// TODO: tests of the edit API go here.
 
 test "an edit shares the tables it does not replace and refuses tables that describe no file" {
     const body = try heapBody(&all_forms);
@@ -442,7 +481,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     const base = try parseBytes(image);
     defer base.release();
 
-    var e: ?*@import("edit.zig").Edit = null;
+    var e: ?*lw.edit.Edit = null;
     try testing.expectEqual(rows.Status.ok, abi.direct.lw_edit_begin(base, &e));
     const recs = try gpa.dupe(rows.Record, base.get(.record));
     defer gpa.free(recs);
@@ -504,7 +543,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
 const Committed = struct { status: rows.Status, refusal: rows.Refusal, doc: ?*Doc };
 
 fn commitHeap(base: *const Doc, recs: []const rows.Record, items: []const rows.Item) !Committed {
-    var e: ?*@import("edit.zig").Edit = null;
+    var e: ?*lw.edit.Edit = null;
     try testing.expectEqual(rows.Status.ok, abi.direct.lw_edit_begin(base, &e));
     try testing.expectEqual(rows.Status.ok, abi.direct.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
     try testing.expectEqual(rows.Status.ok, abi.direct.lw_edit_table(e, .item, items.ptr, @intCast(items.len)));
@@ -647,10 +686,10 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
 }
 
 test "every rule is named, and applies to the table the declarations give it" {
-    const declared = @import("api");
+    const declared = lw.api.types;
     for (0..rules.rule_count) |i| {
         const r: rules.Rule = @fromBackingInt(@as(u16, @intCast(i)));
-        try testing.expectEqualStrings(@tagName(r), std.mem.span(@import("schema.zig").ruleName(@backingInt(r)).?));
+        try testing.expectEqualStrings(@tagName(r), std.mem.span(lw.schema.ruleName(@backingInt(r)).?));
         try testing.expectEqual(rules.ruleTable(r), @as(?Table, switch (@as(declared.Rule, @fromBackingInt(@backingInt(r)))) {
             inline else => |d| @field(declared.Rule.tables, @tagName(d)),
         }));
@@ -665,6 +704,12 @@ test "bytes that are not an image are refused" {
     try testing.expectEqual(rows.Status.not_rsrc, abi.direct.lw_parse(null, 0, &d));
     for (1..parse.magic.len + 1) |n| try testing.expectEqual(rows.Status.truncated, abi.direct.lw_parse(parse.magic.ptr, n, &d));
     try testing.expectEqual(rows.Status.no_file_inside, abi.direct.lw_parse(png.signature.ptr, png.signature.len, &d));
+    const image = try (Image{ .sections = &.{.{ .tag = "XTXT", .payload = "cut" }} }).build();
+    defer gpa.free(image);
+    try testing.expectEqual(rows.Status.truncated, abi.direct.lw_parse(image.ptr, image.len - 1, &d));
+    try testing.expectEqual(rows.Status.truncated, abi.direct.lw_parse(image.ptr, image.len / 2, &d));
+    std.mem.writeInt(u32, image[parse.header.data_offset..][0..4], parse.data_offset + 1, .big);
+    try testing.expectEqual(rows.Status.damaged, abi.direct.lw_parse(image.ptr, image.len, &d));
 }
 
 test "type, map, data space and link sections become typed rows and are written back byte for byte" {
@@ -712,17 +757,22 @@ test "type, map, data space and link sections become typed rows and are written 
     try testing.expectEqual(0x2000, entries[0].flags);
     const slot = d.get(.data_slot)[0];
     try testing.expectEqualSlices(u8, &dfds, d.bytesOf(slot.value));
+    var n: u32 = 0;
+    const extents: [*]const rows.Extent = @ptrCast(@alignCast(abi.direct.lw_rows(d, .extent, &n).?));
+    var marked: u32 = 0;
+    for (extents[0..n]) |x| marked += @intFromBool(x.table == Table.data_slot.id() and x.row == 0 and x.len == dfds.len and (x.field_index == rows.no_field or x.field_index == rows.fieldIndex(.data_slot, "value")));
+    try testing.expectEqual(2, marked);
     const ht = d.get(.heap_type_list)[0];
     try testing.expectEqual(5, ht.a);
     try testing.expectEqual(1, ht.b);
     const link = d.get(.link)[0];
     try testing.expectEqual(rows.fourcc("VILB"), link.kind);
-    const name = @import("links.zig").firstName(d.get(.link_part), link).?;
+    const name = lw.links.firstName(d.get(.link_part), link).?;
     try testing.expectEqualStrings("a.lvl", d.bytesOf(d.get(.text)[name.first].text));
     try testing.expectEqual(3, link.parts_count);
-    try testing.expectEqual(@backingInt(@import("links.zig").PartKind.path), d.get(.link_part)[link.parts_first + 1].kind);
+    try testing.expectEqual(@backingInt(lw.links.PartKind.path), d.get(.link_part)[link.parts_first + 1].kind);
 
-    var e: ?*@import("edit.zig").Edit = null;
+    var e: ?*lw.edit.Edit = null;
     try testing.expectEqual(rows.Status.ok, abi.direct.lw_edit_begin(d, &e));
     const types_copy = try gpa.dupe(rows.Type, ts);
     defer gpa.free(types_copy);
@@ -806,11 +856,19 @@ test "a text holding a high byte is read into UTF-8 bytes the pool gains past it
     try testing.expectEqual(before, texts[0].utf8.at);
     try testing.expectEqual(before + "Café".len, after);
     try testing.expectEqualStrings("Café", pool[texts[0].utf8.at..][0..texts[0].utf8.len]);
+    const summary: [*]const rows.Summary = @ptrCast(@alignCast(abi.direct.lw_rows(d, .summary, &n).?));
+    try testing.expectEqual(@backingInt(lw.api.types.TextEncodingBasis.detected), summary[0].text_encoding_basis);
+    try testing.expectEqual(0, abi.direct.lw_find(d, .utf8_text, @as(u64, summary[0].title.at) << 32 | summary[0].title.len));
+    try testing.expectEqual(rows.none, abi.direct.lw_find(d, .utf8_text, @as(u64, summary[0].name.at) << 32 | summary[0].name.len));
 }
 
 test "the tag and type code catalogs are read with no document" {
     try testing.expect(abi.direct.lw_find(null, .tag, rows.fourcc("VCTP")) != rows.none);
     try testing.expect(abi.direct.lw_find(null, .type_code, 0xf1) != rows.none);
+    const classes = lw.api.catalog(.class);
+    try testing.expectEqual(1, abi.direct.lw_find(null, .class, @as(u64, @backingInt(classes[1].heap)) << 16 | @backingInt(classes[1].code)));
+    const attributes = lw.api.catalog(.attribute);
+    try testing.expectEqual(1, abi.direct.lw_find(null, .attribute, @as(u64, @backingInt(attributes[1].id_space)) << 16 | attributes[1].id));
 }
 
 test "objects, references and extents are derived on first request" {
@@ -914,7 +972,7 @@ test "a link's path is read into components, and the connector pane is the funct
     var n: u32 = 0;
     const paths: [*]const rows.LinkPath = @ptrCast(@alignCast(abi.direct.lw_rows(d, .link_path, &n).?));
     try testing.expectEqual(1, n);
-    try testing.expectEqual(@backingInt(@import("paths.zig").Base.relative), paths[0].path_base);
+    try testing.expectEqual(@backingInt(lw.paths.Base.relative), paths[0].path_base);
     try testing.expectEqual(2, paths[0].components_count);
     try testing.expectEqual(1, paths[0].in_vi_lib);
     const texts: [*]const rows.Text = @ptrCast(@alignCast(abi.direct.lw_rows(d, .derived_text, &n).?));
@@ -940,7 +998,7 @@ test "the refnum kind and measure flavor catalogs, and the codes only signals re
 }
 
 test "the public module reads tables of every layer, texts in UTF-8 and the header's enumerations" {
-    const api = @import("lib.zig");
+    const api = lw.api;
     const titl = [_]u8{ 4, 'C', 'a', 'f', 0xe9 };
     const img = try (Image{ .sections = &.{.{ .tag = "TITL", .payload = &titl }} }).build();
     defer gpa.free(img);
@@ -960,4 +1018,9 @@ test "the public module reads tables of every layer, texts in UTF-8 and the head
     for (objects) |o| try testing.expect((api.catalogFind(.class, .{ .code = o.class_code, .heap = o.heap })) != null or o.role == .unknown);
     try testing.expectEqual(null, d.open(.of(0)));
     try testing.expectEqual(api.Status.truncated, api.status(error.Truncated));
+}
+
+test {
+    _ = @import("tests_diagram.zig");
+    _ = @import("tests_sections.zig");
 }

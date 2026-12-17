@@ -12,14 +12,26 @@ pub const abi = @import("abi.zig");
 pub const encoding = @import("encoding.zig");
 pub const utf8 = @import("utf8.zig");
 pub const api = @import("lib.zig");
+pub const constants = @import("constants.zig");
+pub const derived = @import("derived.zig");
+pub const draw = @import("draw.zig");
+pub const graph = @import("graph.zig");
+pub const heap_catalogue = @import("heap_catalogue.zig");
+pub const links = @import("links.zig");
+pub const nodes = @import("nodes.zig");
+pub const paths = @import("paths.zig");
+pub const route = @import("route.zig");
+pub const schema = @import("schema.zig");
+pub const structures = @import("structures.zig");
+pub const texts = @import("texts.zig");
+pub const types = @import("types.zig");
+pub const wires = @import("wires.zig");
 
 comptime {
     _ = abi;
 }
 
 test {
-    _ = @import("tests.zig");
-    _ = @import("tests_diagram.zig");
-    _ = @import("encoding.zig");
-    _ = @import("utf8.zig");
+    _ = encoding;
+    _ = utf8;
 }
