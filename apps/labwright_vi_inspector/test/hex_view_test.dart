@@ -1,339 +1,241 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:labwright_vi_inspector/src/hex_view.dart';
+import 'package:labwright_vi_inspector/src/rsrc_facts.dart';
+import 'package:labwright_vi_inspector/src/span_annotations.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'rsrc_fixture.dart';
 import 'util.dart';
 
-DecodedSection raw(String tag, List<int> bytes) => DecodedSection(
-  section: ViSection(
-    tag: tag,
-    index: 0,
-    dataOffset: 0,
-    bytes: Uint8List.fromList(bytes),
-  ),
-  bytes: Uint8List.fromList(bytes),
-  wasCompressed: false,
-);
+const int _iconBytes = 128;
+const int _opaqueBytes = 12;
+const double _offsetWidth = 66;
+const double _cellWidth = 21;
 
-class HexCase {
-  const HexCase(
-    this.name,
-    this.sec, {
-    this.one = const [],
-    this.some = const [],
-    this.never = const [],
-    this.exact = const [],
-    this.taps = const [],
-  });
-  final String name;
-  final DecodedSection sec;
-  final List<String> one, some, never, exact;
-  final List<(String, String, bool)> taps;
+final List<FixtureSection> _vi = [
+  FixtureSection(
+    'BDHb',
+    heapBody([
+      ...open(0x50, 1),
+      ...bounds(10, 20, 30, 40),
+      ...caption('Hi'),
+      ...close(),
+    ]),
+  ),
+  FixtureSection('vers', [0x08, 0x50, 0x80, 0x02, 0, 0, ...pascal('8.5'), 0]),
+  FixtureSection('XOPQ', List.filled(_opaqueBytes, 1)),
+];
+
+Future<LwDocument> _show(
+  WidgetTester tester,
+  List<FixtureSection> sections,
+  String tag,
+) async {
+  final doc = LwDocument.parse(rsrcImage(sections));
+  final section = [
+    for (var s = 0; s < doc.sections.length; s++) s,
+  ].firstWhere((s) => doc.sectionTag(s) == tag);
+  await pumpBody(
+    tester,
+    BlockHexView(document: doc, section: section),
+    view: const Size(1600, 1400),
+  );
+  return doc;
 }
 
+Future<void> _tapByte(WidgetTester tester, int offset) async {
+  final line = find.byKey(Key('hex-line-${offset ~/ 16}'));
+  final origin = tester.getTopLeft(line);
+  await tester.tapAt(
+    origin + Offset(_offsetWidth + _cellWidth * (offset % 16) + 6, 8),
+  );
+  await tester.pump();
+}
+
+String _breadcrumb(WidgetTester tester) => [
+  for (final t in tester.widgetList<Text>(
+    find.descendant(
+      of: find.byKey(const Key('breadcrumb')),
+      matching: find.byType(Text),
+    ),
+  ))
+    if (t.data case final d? when d.trim() != '›' && d.trim() != '›  …  ›') d,
+].join(' > ');
+
+Finder _inTree(Finder f) =>
+    find.descendant(of: find.byKey(const Key('tree')), matching: f);
+
 void main() {
-  final versBytes = [0x08, 0x50, 0x80, 0x02, 0x03, ...'8.5'.codeUnits];
-  final nuidBytes = [0, 0, 0, 2, 0, 0, 0, 0x11, 0, 0, 0, 0x22];
-  final cpsBytes = [
-    0,
-    0,
-    0,
-    2,
-    4,
-    ...'True'.codeUnits,
-    5,
-    ...'False'.codeUnits,
-  ];
-
-  final cases = <HexCase>[
-    HexCase(
-      'heap records get names and typed displays',
-      heapSection([
-        ...open(0x50, 1),
-        ...bounds(10, 20, 30, 40),
-        ...caption('Hi'),
-        0x84,
-        0x28,
-        0xff,
-        0x12,
-        0x34,
-        0x56,
-        ...close(),
-      ], compressed: true),
-      one: ['Object · Numeric', 'backgroundColor'],
-      some: ['bounds'],
-      taps: [('caption', 'Hi', true)],
-    ),
-    HexCase(
-      'the heap content-length header is labeled (no unexplained lead)',
-      heapSection([0x08, 0x19], compressed: true),
-      one: ['Heap content length'],
-      exact: ['2 B'],
-      taps: [('Heap content length', '= 2 bytes', false)],
-    ),
-    HexCase(
-      'an unframed tail is accounted when the walk stops (no silent bytes)',
-      heapSection([0x08, 0x19, 0x9f, 0x27], compressed: true),
-      one: ['Unframed tail'],
-      some: ['2 B'],
-      taps: [('Unframed tail', 'not yet decoded', false)],
-    ),
-    HexCase(
-      'the group close tag shows in the title',
-      heapSection([0x08, 0x2a], compressed: true),
-      one: ['Group close · tag 0x2a'],
-      taps: [('Group close · tag 0x2a', 'same tag', false)],
-    ),
-    HexCase(
-      'newest decoded forms: prop item name, const value, control min',
-      heapSection([
-        ...open(0x50, 1),
-        0xc6,
-        0x31,
-        0x05,
-        ...'Scale'.codeUnits,
-        0xc6,
-        0x6c,
-        0xff,
-        0x00,
-        0x0a,
-        0x00,
-        0x00,
-        0x00,
-        0x06,
-        ...'Robot!'.codeUnits,
-        0xc6,
-        0x20,
-        0x08,
-        0xbf,
-        0xf0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        ...close(),
-      ], compressed: true),
-      one: ['propItemName'],
-      taps: [
-        ('propItemName', 'Scale', true),
-        ('constValue', 'Robot!', true),
-        ('stdNumMin', 'Numeric-control parameter', false),
-      ],
-    ),
-    HexCase(
-      'an undecoded non-heap block shows raw hex + catalog identity',
-      raw('GTMI', List.filled(40, 0x41)),
-      one: ['raw hex'],
-    ),
-    HexCase(
-      'a vers block frames its layout rows',
-      raw('vers', versBytes),
-      one: [
-        'versionWord (u32)',
-        'regionCode (u16)',
-        'versionText (pstr)',
-        '100% framed',
-      ],
-      never: ['Undecoded'],
-    ),
-    HexCase(
-      'an LVSR block frames its decoded rows and marks the rest undecoded',
-      raw(
-        'LVSR',
-        [for (var i = 0; i < 160; i++) 0]
-          ..[0] = 0x08
-          ..[1] = 0x50
-          ..[2] = 0x80,
-      ),
-      one: [
-        'versionWord (u32)',
-        'statusFlags (u32)',
-        'priority (u16)',
-        'unknown136 (u8?)',
-        '% framed',
-      ],
-      some: ['Undecoded'],
-      never: ['100% framed'],
-    ),
-    HexCase(
-      'a NUID id table frames count + ids (100%)',
-      raw('NUID', nuidBytes),
-      one: ['count (u32)', 'ids (u32[count])', '100% framed'],
-      never: ['Undecoded'],
-    ),
-    HexCase(
-      'an FPSE section entry is framed as a u32 (100%)',
-      raw('FPSE', [0, 0, 0, 0x77]),
-      one: ['value (u32)', '100% framed'],
-      never: ['Undecoded'],
-    ),
-    HexCase(
-      'a MUID block is framed as a single u32 (100%)',
-      raw('MUID', [0, 0, 0x0b, 0x6c]),
-      one: ['maxUid (u32)', '100% framed'],
-    ),
-    HexCase(
-      'a TITL block is a Pascal string (100%)',
-      raw('TITL', [11, ...'Batch Tests'.codeUnits]),
-      one: ['title (pstr)', '100% framed'],
-      some: ['Batch Tests'],
-      never: ['Undecoded'],
-    ),
-    HexCase(
-      'an FTAB block frames its header and the record run',
-      raw('FTAB', [
-        0,
-        1,
-        0,
-        2,
-        0,
-        3,
-        0,
-        2,
-        0,
-        0,
-        0,
-        40,
-        ...List.filled(12, 0x0f),
-        0,
-        0,
-        0,
-        44,
-        ...List.filled(12, 0x0f),
-        3,
-        ...'Foo'.codeUnits,
-        3,
-        ...'Bar'.codeUnits,
-      ]),
-      one: [
-        'version (u16)',
-        'platform (u16)',
-        'predefinedSlots (u16)',
-        'fontCount (u16)',
-        '% framed',
-      ],
-    ),
-    HexCase(
-      'a CPSP string table is framed (count + strings, 100%)',
-      raw('CPSP', cpsBytes),
-      one: ['count (u32)', 'strings (pstr[count])', '100% framed'],
-      never: ['Undecoded'],
-    ),
-    HexCase(
-      'a CPST string table is framed the same way',
-      raw('CPST', cpsBytes),
-      one: ['count (u32)', 'strings (pstr[count])', '100% framed'],
-      never: ['Undecoded'],
-    ),
-    HexCase(
-      'an FPTD block is framed as its type index (100%)',
-      raw('FPTD', [0x01, 0x52]),
-      one: ['typeIndex (u16)', '100% framed'],
-    ),
-    HexCase(
-      'a decoded HLPP block shows its recovered help path',
-      raw('HLPP', [
-        ...'PTH0'.codeUnits,
-        0,
-        0,
-        0,
-        0x16,
-        0,
-        0,
-        0,
-        2,
-        9,
-        ...'<helpdir>'.codeUnits,
-        7,
-        ...'doc.chm'.codeUnits,
-      ]),
-      exact: [r'<helpdir>\doc.chm'],
-    ),
-    HexCase(
-      'a VCTP block lists the recovered type pool',
-      raw('VCTP', [0, 0, 0, 2, 0, 5, 0, 0x0a, 0, 0, 4, 0, 0x21, 0, 0]),
-      exact: ['2 types'],
-      some: ['dbl', 'boolean'],
-    ),
-  ];
-
-  for (final c in cases) {
-    testWidgets('hex view: ${c.name}', (tester) async {
-      await pumpBody(
-        tester,
-        BlockHexView(section: c.sec),
-        view: const Size(1400, 2000),
-      );
-      for (final t in c.one) {
-        expect(find.textContaining(t), findsOneWidget, reason: t);
-      }
-      for (final t in c.some) {
-        expect(find.textContaining(t), findsWidgets, reason: t);
-      }
-      for (final t in c.never) {
-        expect(find.textContaining(t), findsNothing, reason: t);
-      }
-      for (final t in c.exact) {
-        expect(find.text(t), findsOneWidget, reason: t);
-      }
-      for (final (tap, then, isExact) in c.taps) {
-        await tester.tap(find.textContaining(tap).first);
-        await tester.pump();
-        expect(
-          isExact ? find.text(then) : find.textContaining(then),
-          findsOneWidget,
-          reason: '$tap → $then',
-        );
-      }
-    });
-  }
-
-  testWidgets('an ICON block renders a 32x32 legacy-icon preview', (
+  testWidgets('a section opens at its head row, field by field', (
     tester,
   ) async {
-    final icon = raw('ICON', List.generate(128, (i) => i.isEven ? 0xA5 : 0x5A));
-    await pumpBody(
-      tester,
-      BlockHexView(section: icon),
-      view: const Size(1000, 1400),
-    );
-    expect(find.textContaining('32×32 @ 1bpp'), findsOneWidget);
-    expect(find.byType(CustomPaint), findsWidgets);
-  });
-
-  testWidgets('a CONP block resolves its index against the sibling VCTP pool', (
-    tester,
-  ) async {
-    final vctp = raw('VCTP', [0, 0, 0, 1, 0, 4, 0, 0x21, 0, 1, 0, 0]);
-    final conp = raw('CONP', [0, 1]);
-    await pumpBody(
-      tester,
-      BlockHexView(section: conp, siblings: [vctp]),
-      view: const Size(1000, 1400),
-    );
-    expect(find.textContaining('VCTP type index'), findsOneWidget);
-    expect(find.textContaining('boolean'), findsWidgets);
+    await _show(tester, _vi, 'vers');
+    expect(find.text('version #0 · "8.5"'), findsWidgets);
+    expect(find.text('"8.5" · 3 bytes'), findsOneWidget);
+    expect(find.text('8.5 release build 2'), findsOneWidget);
   });
 
   testWidgets(
-    'a compressed NON-heap block (VCTP) is not mis-walked as a heap',
+    'a byte shows the chain from the file to the field that holds it, and back returns',
     (tester) async {
-      final body = Uint8List.fromList([0, 0, 0, 0xee, 0xc4, 1, 2, 3, 4, 5]);
-      final vctp = DecodedSection(
-        section: ViSection(tag: 'VCTP', index: 0, dataOffset: 0, bytes: body),
-        bytes: body,
-        wasCompressed: true,
+      await _show(tester, _vi, 'vers');
+      await _tapByte(tester, 8);
+      expect(_breadcrumb(tester), contains('file \'LVIN\' > section \'vers\''));
+      expect(
+        _breadcrumb(tester),
+        contains('version #0 · "8.5" > version_text'),
       );
-      await pumpBody(tester, BlockHexView(section: vctp));
-      expect(find.textContaining('Heap content length'), findsNothing);
-      expect(find.textContaining('Unframed tail'), findsNothing);
-      expect(find.textContaining('VI type pool'), findsOneWidget);
+      expect(_breadcrumb(tester), contains('byte 0x8 of the section body'));
+      expect(find.byKey(const Key('field-detail')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('back')));
+      await tester.pump();
+      expect(find.byKey(const Key('field-detail')), findsNothing);
     },
   );
+
+  testWidgets(
+    'a heap record shows where it sits in the object tree, and its run lists the records',
+    (tester) async {
+      await _show(tester, _vi, 'BDHb');
+      await tester.tap(find.byKey(const Key('link-records')));
+      await tester.pump();
+      expect(find.byKey(const Key('run')), findsOneWidget);
+      await tester.tap(find.textContaining('· bytes 0x22 ').first);
+      await tester.pump();
+      expect(find.byKey(const Key('heap-context')), findsOneWidget);
+      expect(find.textContaining('oid 1'), findsWidgets);
+      expect(_breadcrumb(tester), contains('heap #0 > record #2 · bytes 0x22'));
+    },
+  );
+
+  testWidgets(
+    'the tree nests a heap\'s records by scope, and its lines expand and collapse',
+    (tester) async {
+      await _show(tester, _vi, 'BDHb');
+      expect(_inTree(find.text('heap #0')), findsOneWidget);
+      final run = _inTree(find.textContaining('records: record #0'));
+      expect(run, findsOneWidget);
+      expect(_inTree(find.textContaining('oid 1')), findsNothing);
+      await tester.tap(run);
+      await tester.pump();
+      await pumpUntilFound(tester, _inTree(find.textContaining('oid 1')));
+      expect(_inTree(find.textContaining('caption')), findsNothing);
+      await tester.tap(
+        _inTree(
+          find.byWidgetPredicate((w) => '${w.key}'.contains('toggle-')),
+        ).last,
+      );
+      await tester.pump();
+      expect(_inTree(find.textContaining('caption')), findsOneWidget);
+      await tester.tap(
+        _inTree(
+          find.byWidgetPredicate((w) => '${w.key}'.contains('toggle-')),
+        ).at(2),
+      );
+      await tester.pump();
+      expect(_inTree(find.textContaining('caption')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a tree line selects its row and bytes, and a selected row reveals its line',
+    (tester) async {
+      await _show(tester, _vi, 'BDHb');
+      await tester.enterText(find.byKey(const Key('go-to')), 'record #2');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      await pumpUntilFound(tester, _inTree(find.textContaining('caption')));
+      expect(_inTree(find.textContaining('oid 1')), findsOneWidget);
+      await tester.tap(_inTree(find.textContaining('oid 1')));
+      await tester.pump();
+      expect(_breadcrumb(tester), endsWith('record #0 · object Numeric'));
+      expect(find.byKey(const Key('heap-context')), findsOneWidget);
+      await _tapByte(tester, 4);
+      await tester.pump();
+      expect(_inTree(find.textContaining('oid 1')), findsOneWidget);
+    },
+  );
+
+  testWidgets('what points here lists the referring rows as links', (
+    tester,
+  ) async {
+    await _show(tester, _vi, 'BDHb');
+    await pumpUntilFound(tester, find.byKey(const Key('referrers')));
+    expect(find.text('section #0 · \'BDHb\' 0'), findsWidgets);
+  });
+
+  testWidgets(
+    'an opaque section is undecoded in the tally, and next undecoded jumps to it',
+    (tester) async {
+      await _show(tester, _vi, 'vers');
+      await tester.tap(find.byKey(const Key('next-undecoded')));
+      await tester.pump();
+      expect(_breadcrumb(tester), contains('opaque #0'));
+      expect(
+        find.textContaining('undecoded $_opaqueBytes B · 100.0%'),
+        findsOneWidget,
+      );
+      expect(find.text('undecoded'), findsWidgets);
+    },
+  );
+
+  testWidgets('sections sort by their undecoded bytes', (tester) async {
+    await _show(tester, _vi, 'vers');
+    await tester.tap(find.byKey(const Key('section-order')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('undecoded bytes').last);
+    await tester.pumpAndSettle();
+    final tiles = tester.widgetList(
+      find.byWidgetPredicate(
+        (w) => switch (w.key) {
+          ValueKey<String>(:final value) => RegExp(
+            r'^section-\d+$',
+          ).hasMatch(value),
+          _ => false,
+        },
+      ),
+    );
+    expect(tiles.first.key, const ValueKey('section-2'));
+  });
+
+  testWidgets(
+    'go to finds an object by oid, a row by table and number, and a text',
+    (tester) async {
+      await _show(tester, _vi, 'vers');
+      Future<void> goTo(String q) async {
+        await tester.enterText(find.byKey(const Key('go-to')), q);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+      }
+
+      await goTo('oid 1');
+      expect(find.byKey(const Key('heap-context')), findsOneWidget);
+      await goTo('section #2');
+      expect(_breadcrumb(tester), endsWith('section \'XOPQ\' 0'));
+      await goTo('8.5');
+      expect(
+        _breadcrumb(tester),
+        contains('version #0 · "8.5" > version_text > @ 0x'),
+      );
+    },
+  );
+
+  testWidgets('an ICON block renders its 32x32 icon', (tester) async {
+    await _show(tester, [
+      FixtureSection(
+        'ICON',
+        List.generate(_iconBytes, (i) => i.isEven ? 0xA5 : 0x5A),
+      ),
+    ], 'ICON');
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is LegacyIconPainter,
+      ),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('copy menu puts the block bytes on the clipboard as hex', (
     tester,
@@ -352,15 +254,14 @@ void main() {
         null,
       ),
     );
-    await pumpBody(
-      tester,
-      BlockHexView(section: raw('BDPW', [0xd4, 0x1d, 0x8c, 0xd9])),
-    );
+    final doc = await _show(tester, [
+      const FixtureSection('XOPQ', [0xd4, 0x1d, 0x8c, 0xd9]),
+    ], 'XOPQ');
+    expect(doc.sectionTag(0), 'XOPQ');
     await tester.tap(find.byIcon(Icons.copy));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Copy BDPW as hex'));
+    await tester.tap(find.text('Copy XOPQ as hex'));
     await tester.pump();
-    expect(log, hasLength(1));
     expect((log.single.arguments as Map)['text'], 'd41d8cd9');
   });
 }

@@ -14,8 +14,10 @@ dependencies:
     sdk: flutter
   image: ^4.8.0
   archive: ^4.0.9
-  labwright_rsrc_parse:
-    path: ../../packages/labwright_rsrc_parse
+  labwright_project:
+    path: ../../packages/labwright_project
+  labwright_rsrc:
+    path: ../../packages/labwright_rsrc
   sqlite3: ^3.3.1
   super_clipboard: ^0.9.1
   material_ui: ^1.11.1

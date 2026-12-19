@@ -13,18 +13,17 @@ Map<String, List<int>> sweepChunk(List<String> paths) {
   final seen = <int>{}, unaccounted = <int>{}, rootUnmapped = <int>{};
   var total = 0, mapped = 0, internal = 0, structuralFailure = 0;
   for (final path in paths) {
-    List<ViType> pool;
+    final LwDocument doc;
     try {
-      final vctp = decodeSections(File(path).readAsBytesSync()).where((d) => d.tag == 'VCTP').firstOrNull;
-      pool = vctp == null ? const [] : ViTypePool(vctp.bytes).types;
-    } catch (_) {
+      doc = LwDocument.parse(File(path).readAsBytesSync());
+    } on LwException {
       continue;
     }
-    for (final type in pool) {
+    for (final type in lvPoolTypes(doc)) {
       total++;
-      seen.add(type.code);
-      if (!lvTypeCodeIsAccountedFor(type.code)) unaccounted.add(type.code);
-      final mapping = mapLvType(type, pool);
+      seen.add(type.rawCode);
+      if (!lvTypeCodeIsAccountedFor(type.rawCode)) unaccounted.add(type.rawCode);
+      final mapping = mapLvType(type);
       switch (mapping.status) {
         case LvMapStatus.mapped:
           mapped++;
@@ -81,7 +80,7 @@ void main() {
             'type codes ${hex(unaccounted)} appear in the corpus but are neither mapped, '
             'internal, nor on the review list — add them to kUnmappedTypeCodes with a note',
       );
-      expect(rootUnmapped.difference(kUnmappedTypeCodes.keys.toSet()), isEmpty);
+      expect(rootUnmapped.difference({for (final code in kUnmappedTypeCodes.keys) code.value}), isEmpty);
       expect(
         counts[3],
         lessThan(100),

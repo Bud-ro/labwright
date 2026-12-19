@@ -1,5 +1,6 @@
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 
+import 'lv_type.dart';
 import 'numeric.dart';
 
 abstract final class LvRuntimeType {
@@ -81,67 +82,69 @@ bool lvTypeNeedsTypedData(LvTypeMapping type) => type._namesTypedData;
 
 enum LvMapStatus { mapped, internal, unmapped }
 
-const Map<int, String> kInternalTypeCodes = {
-  TypeCode.function: 'connector-pane signature, not a value',
-  TypeCode.polyVi: 'polymorphic-VI reference, not a value',
-  TypeCode.block: 'data-space storage block',
-  TypeCode.typeBlock: 'data-space storage block',
-  TypeCode.voidBlock: 'data-space storage block',
-  TypeCode.alignedBlock: 'data-space storage block',
-  TypeCode.repeatedBlock: 'data-space storage block',
-  TypeCode.alignmentMarker: 'data-space alignment marker',
-  TypeCode.ptr: 'reference that flattens to zero bytes',
-  TypeCode.ptrTo: 'pointer-to-type, a Call Library parameter mode',
-  TypeCode.arrayDataPointer: 'array-data pointer, a Call Library parameter mode',
+const Map<LwTypeCode, String> kInternalTypeCodes = {
+  LwTypeCode.function: 'connector-pane signature, not a value',
+  LwTypeCode.polyVi: 'polymorphic-VI reference, not a value',
+  LwTypeCode.block: 'data-space storage block',
+  LwTypeCode.typeBlock: 'data-space storage block',
+  LwTypeCode.voidBlock: 'data-space storage block',
+  LwTypeCode.alignedBlock: 'data-space storage block',
+  LwTypeCode.repeatedBlock: 'data-space storage block',
+  LwTypeCode.alignmentMarker: 'data-space alignment marker',
+  LwTypeCode.ptr: 'reference that flattens to zero bytes',
+  LwTypeCode.ptrTo: 'pointer-to-type, a Call Library parameter mode',
+  LwTypeCode.arrayDataPointer: 'array-data pointer, a Call Library parameter mode',
 };
 
-const Map<int, String> kUnmappedTypeCodes = {
-  TypeCode.ext: 'x87 80-bit extended float; Dart has no wider-than-binary64 float, so any mapping loses precision',
-  TypeCode.complexSgl: 'complex pair; no Dart complex type and no decided (re, im) representation',
-  TypeCode.complexDbl: 'complex pair; no Dart complex type and no decided (re, im) representation',
-  TypeCode.complexExt: 'complex pair of 80-bit extended floats',
-  TypeCode.fixedPoint: 'fixed-point numeric; the descriptor\'s word length / integer word length are not decoded',
-  TypeCode.complexFixedPoint: 'complex fixed-point numeric; the descriptor\'s scaling is not decoded',
-  TypeCode.picture: 'LabVIEW picture (a draw-op list); the op stream is not decoded',
-  TypeCode.tag: 'tag type; the fixed record after its sentinel is not decoded',
-  TypeCode.subString: 'substring view; whether it carries an offset/length into another string is not decoded',
-  TypeCode.subArray: 'sub-array view; its interior is a dim count and element index with no bounds, not decoded',
-  TypeCode.measureData: 'waveform / digital-waveform; the subkind word is decoded but its layout is not',
-  TypeCode.unitSgl: 'physical-unit float; the unit exponent vector is not decoded',
-  TypeCode.unitDbl: 'physical-unit float; the unit exponent vector is not decoded',
-  TypeCode.unitExt: 'physical-unit extended float; the unit exponent vector is not decoded',
-  TypeCode.unitComplexSgl: 'physical-unit complex float; the unit exponent vector is not decoded',
-  TypeCode.unitComplexDbl: 'physical-unit complex float; the unit exponent vector is not decoded',
-  TypeCode.unitComplexExt: 'physical-unit complex float; the unit exponent vector is not decoded',
-  0x73: 'uncatalogued type code adjacent to refnum (0x70); its descriptor interior is not decoded',
-  0x74: 'uncatalogued type code adjacent to refnum (0x70); its descriptor interior is not decoded',
+const Map<LwTypeCode, String> kUnmappedTypeCodes = {
+  LwTypeCode.ext: 'x87 80-bit extended float; Dart has no wider-than-binary64 float, so any mapping loses precision',
+  LwTypeCode.complexSgl: 'complex pair; no Dart complex type and no decided (re, im) representation',
+  LwTypeCode.complexDbl: 'complex pair; no Dart complex type and no decided (re, im) representation',
+  LwTypeCode.complexExt: 'complex pair of 80-bit extended floats',
+  LwTypeCode.fixedPoint: 'fixed-point numeric; the descriptor\'s word length / integer word length are not decoded',
+  LwTypeCode.complexFixedPoint: 'complex fixed-point numeric; the descriptor\'s scaling is not decoded',
+  LwTypeCode.picture: 'LabVIEW picture (a draw-op list); the op stream is not decoded',
+  LwTypeCode.tag: 'tag type; the fixed record after its sentinel is not decoded',
+  LwTypeCode.subString: 'substring view; whether it carries an offset/length into another string is not decoded',
+  LwTypeCode.subArray: 'sub-array view; its interior is a dim count and element index with no bounds, not decoded',
+  LwTypeCode.measureData: 'waveform / digital-waveform; the subkind word is decoded but its layout is not',
+  LwTypeCode.unitSgl: 'physical-unit float; the unit exponent vector is not decoded',
+  LwTypeCode.unitDbl: 'physical-unit float; the unit exponent vector is not decoded',
+  LwTypeCode.unitExt: 'physical-unit extended float; the unit exponent vector is not decoded',
+  LwTypeCode.unitComplexSgl: 'physical-unit complex float; the unit exponent vector is not decoded',
+  LwTypeCode.unitComplexDbl: 'physical-unit complex float; the unit exponent vector is not decoded',
+  LwTypeCode.unitComplexExt: 'physical-unit complex float; the unit exponent vector is not decoded',
+  LwTypeCode.set: 'set of one element type; its values are not decoded',
+  LwTypeCode.map: 'map of a key type and a value type; its values are not decoded',
 };
 
 const String kRefnumSubtypeNote = 'refnum reference class is not decoded; all refnums share one opaque handle';
 
-const Set<int> kStructuralTypeCodes = {
-  TypeCode.voidType,
-  TypeCode.boolean,
-  TypeCode.booleanU16,
-  TypeCode.string,
-  TypeCode.cString,
-  TypeCode.pascalString,
-  TypeCode.path,
-  TypeCode.variant,
-  TypeCode.refnum,
-  TypeCode.enumU8,
-  TypeCode.enumU16,
-  TypeCode.enumU32,
-  TypeCode.array,
-  TypeCode.cluster,
-  TypeCode.typeDef,
+const Set<LwTypeCode> kStructuralTypeCodes = {
+  LwTypeCode.voidType,
+  LwTypeCode.boolean,
+  LwTypeCode.booleanU16,
+  LwTypeCode.string,
+  LwTypeCode.cString,
+  LwTypeCode.pascalString,
+  LwTypeCode.path,
+  LwTypeCode.variant,
+  LwTypeCode.refnum,
+  LwTypeCode.enumU8,
+  LwTypeCode.enumU16,
+  LwTypeCode.enumU32,
+  LwTypeCode.array,
+  LwTypeCode.cluster,
+  LwTypeCode.typedef,
 };
 
-bool lvTypeCodeIsAccountedFor(int code) =>
-    LvNumericKind.ofCode(code) != null ||
-    kStructuralTypeCodes.contains(code) ||
-    kInternalTypeCodes.containsKey(code) ||
-    kUnmappedTypeCodes.containsKey(code);
+bool lvTypeCodeIsAccountedFor(int rawCode) {
+  final code = LwTypeCode.of(rawCode);
+  return LvNumericKind.ofCode(code) != null ||
+      kStructuralTypeCodes.contains(code) ||
+      kInternalTypeCodes.containsKey(code) ||
+      kUnmappedTypeCodes.containsKey(code);
+}
 
 class LvDeclField {
   const LvDeclField({required this.label, required this.type});
@@ -308,57 +311,58 @@ class LvTypeMapping {
   bool get isMapped => status == LvMapStatus.mapped;
 }
 
-LvTypeMapping mapLvType(ViType type, List<ViType> pool, [int depth = 0, LvDeclarations? declarations]) {
+LvTypeMapping mapLvType(LvType type, [int depth = 0, LvDeclarations? declarations]) {
   if (depth > 16) return const LvTypeMapping.unmapped('type nesting deeper than 16 levels');
   if (kInternalTypeCodes[type.code] case final why?) return LvTypeMapping.internal(why);
-  if (type is ViMeasureDataType && type.flavor == ViMeasureDataFlavor.timeStamp) {
+  if (type.isTimestamp) {
     return const LvTypeMapping.mapped(LvCarrier.timestamp);
   }
-  if (kUnmappedTypeCodes[type.code] case final why?) return LvTypeMapping.unmapped(why, unmappedCode: type.code);
+  if (kUnmappedTypeCodes[type.code] case final why?) return LvTypeMapping.unmapped(why, unmappedCode: type.rawCode);
   if (LvNumericKind.ofCode(type.code) case final kind?) {
     return LvTypeMapping.mapped(kind.carrier, numeric: kind);
   }
   switch (type.code) {
-    case TypeCode.voidType:
+    case LwTypeCode.voidType:
       return const LvTypeMapping.mapped(LvCarrier.voidValue);
-    case TypeCode.boolean:
-    case TypeCode.booleanU16:
+    case LwTypeCode.boolean:
+    case LwTypeCode.booleanU16:
       return const LvTypeMapping.mapped(LvCarrier.boolean);
-    case TypeCode.string:
-    case TypeCode.cString:
-    case TypeCode.pascalString:
+    case LwTypeCode.string:
+    case LwTypeCode.cString:
+    case LwTypeCode.pascalString:
       return const LvTypeMapping.mapped(LvCarrier.text, note: kStringEncodingNote);
-    case TypeCode.path:
+    case LwTypeCode.path:
       return const LvTypeMapping.mapped(LvCarrier.path);
-    case TypeCode.variant:
+    case LwTypeCode.variant:
       return const LvTypeMapping.mapped(LvCarrier.variant, note: 'variant payloads are not decoded');
-    case TypeCode.refnum:
+    case LwTypeCode.refnum:
       return const LvTypeMapping.mapped(LvCarrier.refnum, note: kRefnumSubtypeNote);
-    case TypeCode.enumU8:
-    case TypeCode.enumU16:
-    case TypeCode.enumU32:
+    case LwTypeCode.enumU8:
+    case LwTypeCode.enumU16:
+    case LwTypeCode.enumU32:
       return _mapEnum(type, type.label, declarations);
-    case TypeCode.array:
-      return _mapArray(type, pool, depth, declarations);
-    case TypeCode.cluster:
-      return _mapCluster(type, type.label, pool, depth, declarations);
-    case TypeCode.typeDef:
-      return _mapTypeDef(type, pool, depth, declarations);
+    case LwTypeCode.array:
+      return _mapArray(type, depth, declarations);
+    case LwTypeCode.cluster:
+      return _mapCluster(type, type.label, depth, declarations);
+    case LwTypeCode.typedef:
+      return _mapTypeDef(type, depth, declarations);
     default:
       return LvTypeMapping.unmapped(
-        'type code 0x${type.code.toRadixString(16)} is not catalogued',
-        unmappedCode: type.code,
+        'type code 0x${type.rawCode.toRadixString(16)} is not catalogued',
+        unmappedCode: type.rawCode,
       );
   }
 }
 
 const String kStringEncodingNote = 'byte string carried as Latin-1 code units';
 
-LvTypeMapping _mapArray(ViType type, List<ViType> pool, int depth, LvDeclarations? declarations) {
-  if (type is! ViArrayType || type.elementIndex >= pool.length) {
+LvTypeMapping _mapArray(LvType type, int depth, LvDeclarations? declarations) {
+  final elementType = type.element;
+  if (elementType == null) {
     return const LvTypeMapping.unmapped('array element type not recovered from the descriptor');
   }
-  final element = mapLvType(pool[type.elementIndex], pool, depth + 1, declarations);
+  final element = mapLvType(elementType, depth + 1, declarations);
   if (element.status == LvMapStatus.internal) {
     return LvTypeMapping.internal('array of a non-value element: ${element.note}');
   }
@@ -379,14 +383,13 @@ String lvArrayFreeze(LvTypeMapping element, String builder) =>
     element.numeric == null ? builder : '${element.numeric!.typedListType}.fromList($builder)';
 
 /// A cluster's members and their mappings, or the mapping that refuses the cluster.
-({List<ViType> members, List<LvTypeMapping> mapped, LvTypeMapping? refusal}) _clusterMembers(
-  ViType type,
-  List<ViType> pool,
+({List<LvType> members, List<LvTypeMapping> mapped, LvTypeMapping? refusal}) _clusterMembers(
+  LvType type,
   int depth,
   LvDeclarations? declarations,
 ) {
-  final members = clusterFields(type, pool);
-  if (type is! ViClusterType || members.length != type.memberCount) {
+  final members = type.members;
+  if (type.shape != LwTypeShape.cluster || members.length != type.memberCount) {
     return (
       members: members,
       mapped: const [],
@@ -395,7 +398,7 @@ String lvArrayFreeze(LvTypeMapping element, String builder) =>
   }
   final mapped = <LvTypeMapping>[];
   for (final member in members) {
-    final field = mapLvType(member, pool, depth + 1, declarations);
+    final field = mapLvType(member, depth + 1, declarations);
     if (field.status == LvMapStatus.internal) {
       return (
         members: members,
@@ -415,9 +418,9 @@ String lvArrayFreeze(LvTypeMapping element, String builder) =>
   return (members: members, mapped: mapped, refusal: null);
 }
 
-LvTypeMapping _mapCluster(ViType type, String? label, List<ViType> pool, int depth, LvDeclarations? declarations) {
-  if (isLvErrorCluster(type, pool)) return const LvTypeMapping.mapped(LvCarrier.error);
-  final (:members, :mapped, :refusal) = _clusterMembers(type, pool, depth, declarations);
+LvTypeMapping _mapCluster(LvType type, String? label, int depth, LvDeclarations? declarations) {
+  if (isLvErrorCluster(type)) return const LvTypeMapping.mapped(LvCarrier.error);
+  final (:members, :mapped, :refusal) = _clusterMembers(type, depth, declarations);
   if (refusal != null) return refusal;
   if (label != null && lvClassName(label).isNotEmpty) {
     final className = lvClassName(label);
@@ -443,8 +446,8 @@ LvTypeMapping _mapCluster(ViType type, String? label, List<ViType> pool, int dep
   );
 }
 
-LvTypeMapping _mapEnum(ViType type, String? label, LvDeclarations? declarations) {
-  final items = type is ViEnumType ? type.items : const <String>[];
+LvTypeMapping _mapEnum(LvType type, String? label, LvDeclarations? declarations) {
+  final items = type.items;
   final stem = label == null ? '' : lvClassName(label);
   final className = stem.isEmpty ? LvRuntimeType.anonymousEnum : stem;
   final signature = 'E:$className|${items.join('\u0000')}';
@@ -458,29 +461,29 @@ LvTypeMapping _mapEnum(ViType type, String? label, LvDeclarations? declarations)
   );
 }
 
-String lvRecordType(List<ViType> members, List<LvTypeMapping> mapped) {
+String lvRecordType(List<LvType> members, List<LvTypeMapping> mapped) {
   final names = [for (final member in members) lvFieldName(member.label ?? '')];
   final named = names.every((name) => name.isNotEmpty) && names.toSet().length == names.length;
   if (!named) return '(${[for (final field in mapped) field.dartType!].join(', ')})';
   return '({${[for (var i = 0; i < mapped.length; i++) '${mapped[i].dartType} ${names[i]}'].join(', ')}})';
 }
 
-LvTypeMapping _mapTypeDef(ViType type, List<ViType> pool, int depth, LvDeclarations? declarations) {
-  if (type is! ViTypedefType) return const LvTypeMapping.unmapped('typedef base descriptor did not frame');
+LvTypeMapping _mapTypeDef(LvType type, int depth, LvDeclarations? declarations) {
   final base = type.base;
-  if (type.componentCount > 0) {
-    final qualified = [for (var i = 0; i < type.componentCount; i++) type.componentAt(i)];
+  if (base == null) return const LvTypeMapping.unmapped('typedef base descriptor did not frame');
+  final qualified = type.qualifiedName;
+  if (qualified.isNotEmpty) {
     final stem = lvClassName(qualified.last.replaceAll(RegExp(r'\.\w+$'), ''));
-    if (stem.isNotEmpty && (base.kind == ViDataType.cluster || _isEnumCode(base.code))) {
-      return _mapQualifiedTypeDef(type, base, qualified, stem, pool, depth, declarations);
+    if (stem.isNotEmpty && (base.isCluster || _isEnumCode(base.code))) {
+      return _mapQualifiedTypeDef(type, base, qualified, stem, depth, declarations);
     }
   }
   final name = type.label;
   if (name != null && lvClassName(name).isNotEmpty) {
-    if (base.kind == ViDataType.cluster) return _mapCluster(base, name, pool, depth + 1, declarations);
+    if (base.isCluster) return _mapCluster(base, name, depth + 1, declarations);
     if (_isEnumCode(base.code)) return _mapEnum(base, name, declarations);
   }
-  final mapped = mapLvType(base, pool, depth + 1, declarations);
+  final mapped = mapLvType(base, depth + 1, declarations);
   if (mapped.status == LvMapStatus.internal) return LvTypeMapping.internal('typedef over a non-value: ${mapped.note}');
   if (!mapped.isMapped) {
     return LvTypeMapping.unmapped('typedef base is unmapped: ${mapped.note}', unmappedCode: mapped.unmappedCode);
@@ -493,20 +496,19 @@ LvTypeMapping _mapTypeDef(ViType type, List<ViType> pool, int depth, LvDeclarati
 /// first copy a library meets declares it, and a copy whose member types or items differ is a
 /// stale save against another version of the control and is refused.
 LvTypeMapping _mapQualifiedTypeDef(
-  ViTypedefType type,
-  ViType base,
+  LvType type,
+  LvType base,
   List<String> qualified,
   String stem,
-  List<ViType> pool,
   int depth,
   LvDeclarations? declarations,
 ) {
   final signature = 'T:${qualified.join(':')}';
   final registry = declarations ?? LvDeclarations();
   final label = type.label ?? qualified.last;
-  if (base.kind == ViDataType.cluster) {
-    if (isLvErrorCluster(base, pool)) return const LvTypeMapping.mapped(LvCarrier.error);
-    final (:members, :mapped, :refusal) = _clusterMembers(base, pool, depth + 1, declarations);
+  if (base.isCluster) {
+    if (isLvErrorCluster(base)) return const LvTypeMapping.mapped(LvCarrier.error);
+    final (:members, :mapped, :refusal) = _clusterMembers(base, depth + 1, declarations);
     if (refusal != null) return refusal;
     final fields = [
       for (var i = 0; i < members.length; i++) LvDeclField(label: members[i].label, type: mapped[i]),
@@ -526,7 +528,7 @@ LvTypeMapping _mapQualifiedTypeDef(
     }
     return LvTypeMapping.nominal(declared);
   }
-  final items = base is ViEnumType ? base.items : const <String>[];
+  final items = base.items;
   final declared = registry.allocate(
     stem,
     signature,
@@ -551,7 +553,7 @@ const List<String> kLvRootClassName = ['LabVIEW Object'];
 /// data cluster's members, one declaration per qualified name; the root class is empty. The
 /// class's private data comes from its class file, the typedef the class qualifies in
 /// [privateData], and a class not supplied is unmapped.
-LvTypeMapping lvClassObjectType(List<String> qualifiedName, ViModel? privateData, LvDeclarations declarations) {
+LvTypeMapping lvClassObjectType(List<String> qualifiedName, LwDocument? privateData, LvDeclarations declarations) {
   final signature = 'K:${qualifiedName.join(':')}';
   final stem = lvClassName(qualifiedName.last.replaceAll(RegExp(r'\.\w+$'), ''));
   if (qualifiedName.length == 1 && qualifiedName.single == kLvRootClassName.single) {
@@ -568,17 +570,20 @@ LvTypeMapping lvClassObjectType(List<String> qualifiedName, ViModel? privateData
     return LvTypeMapping.unmapped('the class ${qualifiedName.join(':')} was not supplied to the lowering');
   }
   final classFile = qualifiedName.last;
-  ViTypedefType? own;
-  for (final type in privateData.types) {
-    if (type is ViTypedefType && type.componentCount >= 2 && type.componentAt(type.componentCount - 2) == classFile) {
+  LvType? own;
+  for (var row = 0; row < privateData.types.length; row++) {
+    final type = LvType(privateData, row);
+    final components = type.qualifiedName;
+    if (type.isTypedef && components.length >= 2 && components[components.length - 2] == classFile) {
       own = type;
       break;
     }
   }
-  if (own == null || own.base.kind != ViDataType.cluster) {
+  final base = own?.base;
+  if (own == null || base == null || !base.isCluster) {
     return LvTypeMapping.unmapped('the class file of ${qualifiedName.join(':')} holds no private data cluster');
   }
-  final (:members, :mapped, :refusal) = _clusterMembers(own.base, privateData.types, 1, declarations);
+  final (:members, :mapped, :refusal) = _clusterMembers(base, 1, declarations);
   if (refusal != null) return refusal;
   final fields = [for (var i = 0; i < members.length; i++) LvDeclField(label: members[i].label, type: mapped[i])];
   return LvTypeMapping.nominal(
@@ -591,16 +596,17 @@ LvTypeMapping lvClassObjectType(List<String> qualifiedName, ViModel? privateData
   );
 }
 
-bool _isEnumCode(int code) => code == TypeCode.enumU8 || code == TypeCode.enumU16 || code == TypeCode.enumU32;
+bool _isEnumCode(LwTypeCode? code) =>
+    code == LwTypeCode.enumU8 || code == LwTypeCode.enumU16 || code == LwTypeCode.enumU32;
 
-bool isLvErrorCluster(ViType type, List<ViType> pool) {
-  if (type is! ViClusterType || type.memberCount != 3) return false;
-  final members = clusterFields(type, pool);
+bool isLvErrorCluster(LvType type) {
+  if (type.shape != LwTypeShape.cluster || type.memberCount != 3) return false;
+  final members = type.members;
   if (members.length != 3) return false;
   const shape = [
-    [TypeCode.boolean],
-    [TypeCode.i32, TypeCode.u32],
-    [TypeCode.string],
+    [LwTypeCode.boolean],
+    [LwTypeCode.i32, LwTypeCode.u32],
+    [LwTypeCode.string],
   ];
   const names = ['status', 'code', 'source'];
   for (var i = 0; i < 3; i++) {

@@ -1,9 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/prim_icon_catalog.dart';
+import 'package:labwright_vi_inspector/src/prim_icon_choice.dart';
+import 'package:labwright_vi_inspector/src/scene_details.dart';
 
 import '../test/util.dart';
 
@@ -27,13 +28,11 @@ void main() {
     final keysBySnippet = <String, Set<String>>{};
     await tester.runAsync(() async {
       for (final f in pngs) {
-        final vi = extractSnippetVi(f.readAsBytesSync());
-        if (vi == null) continue;
-        final bd = bestBlockDiagram(buildViModel(vi));
-        if (bd == null) continue;
+        final table = tablesOfBytes(f.readAsBytesSync());
+        if (table == null) continue;
         final keys = <String>{};
-        for (final o in bd.objects) {
-          final key = primIconKeyOf(o);
+        for (final o in table.objects) {
+          final key = sceneIconKey(o);
           if (key == null) continue;
           keys.add(primIconName(key));
         }
@@ -42,10 +41,10 @@ void main() {
     });
     String describe(String key) {
       final op = key.startsWith('prim')
-          ? PrimOp.fromId(int.parse(key.substring(4)))
+          ? primitiveName(int.parse(key.substring(4)))
           : null;
       final status = kPrimIconStatus[key];
-      return '`$key`${op != null ? ' (${op.opName})' : ''}'
+      return '`$key`${op != null ? ' ($op)' : ''}'
           '${status == null
               ? ' — no asset'
               : status == PrimIconStatus.verified || status == PrimIconStatus.verifiedHand

@@ -18,30 +18,31 @@ jobs:
       # Pinned, not `stable`: `dart format` output changes across SDK releases,
       # so the format gate below is only reproducible when CI runs the SAME SDK
       # the repo was formatted with. When upgrading, bump this and run
-      # ./format.sh in the same commit.
+      # script/format in the same commit.
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: 3.13.4
 
-      - run: dart pub get
-      - name: check formatting
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: format, analyze and test the workspace
         shell: bash
-        run: ./format.sh --check
-      - name: check generated block docs
-        shell: bash
-        run: |
-          dart run packages/labwright_rsrc_parse/tool/gen_block_docs.dart
-          git diff --exit-code
-      - run: dart analyze --fatal-infos
-      - name: test all packages
-        shell: bash
-        run: |
-          for p in packages/* example/e2e; do
-            if [ -d "$p/test" ]; then
-              echo "== $p =="
-              ( cd "$p" && dart test -x corpus ) || exit 1
-            fi
-          done
+        run: script/ci --fetch dart
+
+  native:
+    name: native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: test, build and cross-build the library
+        run: script/ci --fetch native
 
   flutter:
     name: flutter apps
@@ -53,15 +54,12 @@ jobs:
         with:
           channel: stable
 
-      - name: analyze + test apps
-        shell: bash
-        run: |
-          for app in apps/*/; do
-            if [ -f "$app/pubspec.yaml" ]; then
-              echo "== $app =="
-              ( cd "$app" && flutter pub get && flutter analyze && flutter test --exclude-tags corpus ) || exit 1
-            fi
-          done
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: analyze and test the apps
+        run: script/ci --fetch flutter
 
   corpus:
     name: corpus
@@ -73,7 +71,9 @@ jobs:
         with:
           channel: stable
 
-      - run: dart pub get
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
 
       - uses: actions/cache@v4
         with:
@@ -82,17 +82,5 @@ jobs:
             corpus/seq
           key: corpus-${{ hashFiles('corpus/repos.json') }}
 
-      - name: fetch the corpora
-        run: dart run tool/fetch_corpus.dart
-
-      - name: corpus tests
-        shell: bash
-        run: |
-          for p in packages/labwright_rsrc_parse packages/labwright_seq packages/labwright_vi_transpile; do
-            echo "== $p =="
-            ( cd "$p" && dart test -t corpus ) || exit 1
-          done
-          for app in apps/*/; do
-            echo "== $app =="
-            ( cd "$app" && flutter pub get && flutter test --tags corpus ) || exit 1
-          done
+      - name: fetch the corpora, run the native laws and the corpus tests
+        run: script/ci --fetch corpus

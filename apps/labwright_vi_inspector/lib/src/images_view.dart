@@ -2,35 +2,14 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:image/image.dart' as img;
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 
 import 'image_clipboard.dart';
 import 'span_annotations.dart';
+import 'vi_icon.dart';
+import 'vi_images.dart';
 
-Uint8List encodeQuickTimeRasterPng(
-  int width,
-  int height,
-  int depth,
-  Uint8List pixels,
-) {
-  if (depth != 24 && depth != 32) {
-    return img.encodePng(img.Image(width: 1, height: 1));
-  }
-  final bytesPerPixel = depth ~/ 8;
-  final image = img.Image(width: width, height: height);
-  final rowBytes = width * bytesPerPixel;
-  for (var y = 0; y < height; y++) {
-    final row = y * rowBytes;
-    for (var x = 0; x < width; x++) {
-      final base = row + x * bytesPerPixel + (bytesPerPixel - 3);
-      image.setPixelRgb(x, y, pixels[base], pixels[base + 1], pixels[base + 2]);
-    }
-  }
-  return img.encodePng(image);
-}
-
-Uint8List encodeLegacyIconPng(ViLegacyIcon icon) {
-  const dim = ViLegacyIcon.width;
+Uint8List encodeLegacyIconPng(ViIcon icon) {
+  const dim = ViIcon.width;
   final image = img.Image(width: dim, height: dim);
   for (var y = 0; y < dim; y++) {
     for (var x = 0; x < dim; x++) {
@@ -114,57 +93,6 @@ class ViImagesView extends StatelessWidget {
                 ),
             ],
           ),
-        if (images.rasters.isNotEmpty) ...[
-          if (images.pngs.isNotEmpty) const SizedBox(height: 20),
-          const Text(
-            'Metafile images',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Pixel rasters decoded out of metafile blocks — a PICT\'s '
-            'uncompressed QuickTime image — re-encoded as PNG for display.',
-            style: TextStyle(color: Colors.grey, fontSize: 12),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              for (final EmbeddedRaster(:tag, :raster) in images.rasters)
-                _ImageTile(
-                  caption:
-                      '$tag · ${raster.width}×${raster.height} '
-                      '· ${raster.depth}-bit QuickTime raw',
-                  onCopy: () => _copy(
-                    context,
-                    encodeQuickTimeRasterPng(
-                      raster.width,
-                      raster.height,
-                      raster.depth,
-                      raster.pixels,
-                    ),
-                    '$tag image',
-                  ),
-                  child: Image.memory(
-                    encodeQuickTimeRasterPng(
-                      raster.width,
-                      raster.height,
-                      raster.depth,
-                      raster.pixels,
-                    ),
-                    width: 320,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const SizedBox(
-                      width: 120,
-                      height: 80,
-                      child: Center(child: Icon(Icons.broken_image_outlined)),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ],
         if (icons.isNotEmpty) ...[
           if (images.pngs.isNotEmpty) const SizedBox(height: 20),
           const Text('VI icon', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -188,7 +116,7 @@ class ViImagesView extends StatelessWidget {
                   onCopy: () => _copy(
                     context,
                     encodeLegacyIconPng(icon),
-                    '${icon.depth.tag} icon',
+                    '${icon.tag} icon',
                   ),
                 ),
             ],
@@ -198,10 +126,10 @@ class ViImagesView extends StatelessWidget {
     );
   }
 
-  String? _matchNote(ViLegacyIcon icon, List<ViLegacyIcon> icons) {
+  String? _matchNote(ViIcon icon, List<ViIcon> icons) {
     for (final other in icons) {
       if (identical(other, icon)) break;
-      if (other.sameGrid(icon)) return other.depth.tag;
+      if (other.sameGrid(icon)) return other.tag;
     }
     return null;
   }
@@ -286,7 +214,7 @@ class _PngTile extends StatelessWidget {
 
 class _LegacyIconTile extends StatelessWidget {
   const _LegacyIconTile(this.icon, {required this.onCopy, this.sameAs});
-  final ViLegacyIcon icon;
+  final ViIcon icon;
   final VoidCallback onCopy;
 
   final String? sameAs;
@@ -295,7 +223,7 @@ class _LegacyIconTile extends StatelessWidget {
   Widget build(BuildContext context) => _ImageTile(
     onCopy: onCopy,
     caption:
-        'VI icon · ${icon.depth.bits}-bit (${icon.depth.tag})'
+        'VI icon · ${icon.depth.bits}-bit (${icon.tag})'
         '${sameAs != null ? ' · identical grid to $sameAs' : ''}',
     child: CustomPaint(
       size: const Size(128, 128),

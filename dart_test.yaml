@@ -8,8 +8,6 @@
 # the corpus timeout here so the root command and CI agree.
 tags:
   corpus:
-    # Same scaled timeout the per-package configs declare; see
-    # packages/labwright_rsrc_parse/dart_test.yaml for the memory/contention
-    # model behind it.
+    # Same scaled timeout the per-package configs declare.
     timeout: 3x
   hardware:

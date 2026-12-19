@@ -1,0 +1,722 @@
+//! The vocabulary that `labwright_rsrc.zig` declares the public interface in. Each type here says
+//! what a field of a row holds in a way the compiler checks and `tool/gen_api.zig` reads: a row
+//! reference names its table, a span its kind and pool, a run its table, a key its catalog. A
+//! table's row struct carries a `meta` declaration (`Meta`) that names its table, its layer, its key
+//! fields, its sorted fields, its fields whose role is not known and the fields whose meaning depends
+//! on another (`select`). Every name such a declaration holds is a field enumeration of the row, so a
+//! misspelled or removed field fails to compile.
+
+const std = @import("std");
+
+/// The alignment of every row of every table.
+pub const row_align = 4;
+
+/// Where a table's rows come from.
+pub const Layer = enum(u8) {
+    /// What the file says and nothing else can give; `lw_emit` writes the file from these tables alone.
+    stored,
+    /// What the stored tables mean, built by the reader when first asked for; `lw_emit` never reads them.
+    derived,
+    /// What the reader knows without a file, read with any document, null included.
+    catalog,
+};
+
+/// A row of table `t` that is always present.
+pub fn Ref(comptime t: anytype) type {
+    return enum(u32) {
+        _,
+
+        const Self = @This();
+        /// The table the row belongs to.
+        pub const table = t;
+        /// Whether the reference can name no row.
+        pub const nullable = false;
+
+        /// The reference to row `i`.
+        pub fn of(i: usize) Self {
+            return @fromBackingInt(@as(u32, @intCast(i)));
+        }
+
+        /// Whether it is row `i`.
+        pub fn is(r: Self, i: usize) bool {
+            return @backingInt(r) == i;
+        }
+
+        /// The row number.
+        pub fn index(r: Self) u32 {
+            return @backingInt(r);
+        }
+
+        /// The row it names among `rows`.
+        pub fn at(r: Self, rows: anytype) @TypeOf(rows[0]) {
+            return rows[@backingInt(r)];
+        }
+
+        /// The row it names among `rows`, or null when it lies past them.
+        pub fn get(r: Self, rows: anytype) ?@TypeOf(rows[0]) {
+            return if (@backingInt(r) < rows.len) rows[@backingInt(r)] else null;
+        }
+    };
+}
+
+/// A row of the table that another field of the row names: the field `select` names as its selector.
+pub const AnyRow = enum(u32) { _ };
+
+/// Rows `first` up to `first + count` of table `t`, owned by the row that holds the run.
+pub fn Run(comptime t: anytype) type {
+    return extern struct {
+        first: Ref(t),
+        count: u32,
+
+        const Self = @This();
+        /// The table the rows belong to.
+        pub const table = t;
+
+        /// The rows among all the rows of the table.
+        pub fn of(run: Self, rows: anytype) @TypeOf(rows) {
+            return rows[@backingInt(run.first)..][0..run.count];
+        }
+
+        /// The reference to the `k`th row of the run.
+        pub fn nth(run: Self, k: usize) Ref(t) {
+            return .of(@backingInt(run.first) + k);
+        }
+
+        /// The row after the last.
+        pub fn end(run: Self) u32 {
+            return @backingInt(run.first) + run.count;
+        }
+
+        /// Whether row `r` is one of the run's.
+        pub fn has(run: Self, r: Ref(t)) bool {
+            return @backingInt(r) -% @backingInt(run.first) < run.count;
+        }
+    };
+}
+
+/// What the bytes of a span are.
+pub const SpanKind = enum {
+    /// Text as the file holds it, in the code page the document's summary names.
+    text,
+    /// Text in UTF-8.
+    utf8,
+    /// Bytes whose meaning the field states.
+    bytes,
+    /// Bytes the reader carries and writes back without decoding their structure.
+    undecoded,
+    /// Bytes whose kind is known, such as machine code, a digest or pixels, which the reader does not
+    /// interpret.
+    classed,
+};
+
+/// Which pool a span points into.
+pub const Pool = enum {
+    /// The document's pool.
+    document,
+    /// The catalog pool, which does not depend on a document.
+    catalog,
+};
+
+/// `len` bytes from offset `at` of a pool, holding bytes of kind `kind`.
+pub fn Span(comptime kind: SpanKind, comptime pool: Pool) type {
+    return extern struct {
+        at: u32,
+        len: u32,
+
+        /// What the bytes are.
+        pub const span_kind = kind;
+        /// Which pool they lie in.
+        pub const span_pool = pool;
+        /// The empty span.
+        pub const empty: @This() = .{ .at = 0, .len = 0 };
+    };
+}
+
+/// A text of a document in the code page of the file.
+pub const TextSpan = Span(.text, .document);
+/// A text of a document in UTF-8.
+pub const Utf8Span = Span(.utf8, .document);
+/// Bytes of a document whose meaning the field states.
+pub const BytesSpan = Span(.bytes, .document);
+/// Undecoded bytes of a document.
+pub const Undecoded = Span(.undecoded, .document);
+/// Classed bytes of a document.
+pub const Classed = Span(.classed, .document);
+/// A text of a catalog row in UTF-8.
+pub const CatalogText = Span(.utf8, .catalog);
+
+/// Four characters held in a word, the first in the high byte.
+pub const Fourcc = enum(u32) {
+    _,
+
+    /// The four characters.
+    pub fn text(f: Fourcc) [4]u8 {
+        var out: [4]u8 = undefined;
+        std.mem.writeInt(u32, &out, @backingInt(f), .big);
+        return out;
+    }
+};
+
+/// The bits of an IEEE single-precision float.
+pub const FloatBits = enum(u32) {
+    _,
+
+    /// The float.
+    pub fn value(f: FloatBits) f32 {
+        return @bitCast(@backingInt(f));
+    }
+};
+
+/// A LabVIEW version held in a word: the major version as a BCD byte in bits 24 to 31, the minor in
+/// bits 20 to 23, the patch in bits 16 to 19, the stage byte in bits 8 to 15 and the build byte in bits
+/// 0 to 7.
+pub const VersionWord = enum(u32) {
+    _,
+
+    /// Marks the type as a version word.
+    pub const version_word = true;
+
+    /// The major version.
+    pub fn major(v: VersionWord) u8 {
+        const bcd: u8 = @truncate(@backingInt(v) >> 24);
+        return (bcd >> 4) * 10 + (bcd & 0x0f);
+    }
+
+    /// The minor version.
+    pub fn minor(v: VersionWord) u4 {
+        return @truncate(@backingInt(v) >> 20);
+    }
+
+    /// The patch version.
+    pub fn patch(v: VersionWord) u4 {
+        return @truncate(@backingInt(v) >> 16);
+    }
+
+    /// The stage byte.
+    pub fn stage(v: VersionWord) u8 {
+        return @truncate(@backingInt(v) >> 8);
+    }
+
+    /// The build byte.
+    pub fn build(v: VersionWord) u8 {
+        return @truncate(@backingInt(v));
+    }
+};
+
+/// Which type pool the type indices and top-level positions of a table's rows count in.
+pub const TypesIn = enum {
+    /// the rows hold none
+    none,
+    /// the pool whose types, nested ones included, hold the row: the row of LW_T_TYPE_POOL whose
+    /// types_first <= row < types_first + types_count + nested_count
+    owner,
+    /// the pool the row's field `pool` names
+    pool_field,
+    /// the document's pool of grammar LW_TYPE_GRAMMAR_POOL, its one VCTP pool
+    document,
+};
+
+/// A type index: a type of a pool counted from 0, type index i being row types_first + i of
+/// LW_T_TYPE. The table's `types_in` says which pool.
+pub const TypeIndex = enum(u32) {
+    _,
+
+    /// Marks the type as a type index.
+    pub const type_index = true;
+};
+
+/// A top-level position: an entry of a pool's top-level list counted from 1, position p being the
+/// type index that word top_types_first + p - 1 of LW_T_WORD holds. The table's `types_in` says which
+/// pool.
+pub const TopPosition = enum(u32) {
+    _,
+
+    /// Marks the type as a top-level position.
+    pub const top_position = true;
+};
+
+/// A key of catalog table `t`, held in `Backing`: an unsigned integer, or `Fourcc`.
+pub fn Key(comptime t: anytype, comptime Backing: type) type {
+    const Int = if (Backing == Fourcc) u32 else Backing;
+    return enum(Int) {
+        _,
+
+        /// The catalog table whose key it is.
+        pub const table = t;
+        /// Whether the key is four characters.
+        pub const fourcc = Backing == Fourcc;
+    };
+}
+
+/// A boolean held in an unsigned integer of `T`: 0 for false, 1 for true.
+pub fn Bool(comptime T: type) type {
+    return packed struct(T) {
+        set: bool,
+        _: @Int(.unsigned, @bitSizeOf(T) - 1) = 0,
+
+        /// The integer the boolean is held in.
+        pub const boolean_in = T;
+    };
+}
+
+/// A `T` or none, held as `T` is with all ones for none: the form an `extern struct` can hold of
+/// `?T`, since Zig gives a non-pointer optional no guaranteed layout. `T` is a row reference (`Ref`)
+/// or an unsigned integer. `o.value()` is the `?T`, `Optional(T).from(v)` the field holding `v`.
+pub fn Optional(comptime T: type) type {
+    const is_ref = @typeInfo(T) == .@"enum" and @hasDecl(T, "nullable");
+    const B = if (is_ref) u32 else T;
+    if (@typeInfo(B) != .int or @typeInfo(B).int.signedness != .unsigned) @compileError("Optional holds a Ref or an unsigned integer, not " ++ @typeName(T));
+    return enum(B) {
+        none = std.math.maxInt(B),
+        _,
+
+        const Self = @This();
+        /// What the field holds when it is not none.
+        pub const Some = T;
+        /// Whether the field can hold none.
+        pub const nullable = true;
+        /// The table the row belongs to, for an optional row reference.
+        pub const table = if (is_ref) T.table else {};
+
+        /// The value, or null for none.
+        pub fn value(o: Self) ?T {
+            return if (o == .none) null else if (is_ref) @fromBackingInt(@backingInt(o)) else @backingInt(o);
+        }
+
+        /// The field holding `v`, or none for null.
+        pub fn from(v: ?T) Self {
+            const x = v orelse return .none;
+            return @fromBackingInt(if (is_ref) @backingInt(x) else x);
+        }
+
+        /// The reference to row `i`.
+        pub fn of(i: usize) Self {
+            return @fromBackingInt(@as(B, @intCast(i)));
+        }
+
+        /// Whether it is row `i`.
+        pub fn is(r: Self, i: usize) bool {
+            return @backingInt(r) == i;
+        }
+
+        /// The row number, or null for none.
+        pub fn index(r: Self) ?B {
+            return if (r == .none) null else @backingInt(r);
+        }
+
+        /// The row it names among `rows`; `r` is not none.
+        pub fn at(r: Self, rows: anytype) @TypeOf(rows[0]) {
+            std.debug.assert(r != .none);
+            return rows[@backingInt(r)];
+        }
+
+        /// The row it names among `rows`, or null when it is none or lies past them.
+        pub fn get(r: Self, rows: anytype) ?@TypeOf(rows[0]) {
+            return if (@backingInt(r) < rows.len) rows[@backingInt(r)] else null;
+        }
+    };
+}
+
+/// Whether `F` is a row reference, optional or not.
+pub fn isRef(comptime F: type) bool {
+    return @typeInfo(F) == .@"enum" and @hasDecl(F, "nullable") and @TypeOf(F.table) != void;
+}
+
+/// Whether `F` is an optional unsigned integer.
+pub fn isOptionalInt(comptime F: type) bool {
+    return @typeInfo(F) == .@"enum" and @hasDecl(F, "nullable") and @TypeOf(F.table) == void;
+}
+
+/// Padding that the file does not hold, and is zero.
+pub fn Reserved(comptime T: type) type {
+    return enum(T) {
+        zero = 0,
+        _,
+    };
+}
+
+/// A rectangle as an array: left, top, right, bottom.
+pub fn Rect(comptime T: type) type {
+    return extern struct {
+        left: T,
+        top: T,
+        right: T,
+        bottom: T,
+
+        /// The C header holds it as an array of its fields.
+        pub const c_array = T;
+    };
+}
+
+/// A point as an array: x, y.
+pub fn Point(comptime T: type) type {
+    return extern struct {
+        x: T,
+        y: T,
+
+        /// The C header holds it as an array of its fields.
+        pub const c_array = T;
+    };
+}
+
+/// A size as an array: width, height.
+pub fn Size(comptime T: type) type {
+    return extern struct {
+        width: T,
+        height: T,
+
+        /// The C header holds it as an array of its fields.
+        pub const c_array = T;
+    };
+}
+
+/// The colors of an object as an array: background, foreground, content, chrome; each 0x00RRGGBB
+/// or none.
+pub const Colors = extern struct {
+    background: Optional(u32),
+    foreground: Optional(u32),
+    content: Optional(u32),
+    chrome: Optional(u32),
+
+    /// The C header holds it as an array of its fields.
+    pub const c_array = Optional(u32);
+};
+
+/// What a field holds when a case of its selector holds.
+pub fn Meaning(comptime Table: type) type {
+    return union(enum) {
+        /// The integer as it is stored.
+        int,
+        /// Four characters.
+        fourcc,
+        /// This field and the next, as one span of bytes.
+        span,
+        /// This field and the next, as one span of text in the file's code page.
+        text,
+        /// A row of the table.
+        row: Table,
+        /// This field and the next, as one run of rows of the table.
+        rows: Table,
+        /// A key of the catalog table.
+        code: Table,
+        /// The first part of a key of the catalog table, whose next part is `next`.
+        code_in: struct { table: Table, next: u32 },
+        /// A type index, counted in the pool the table's `types_in` names.
+        type_index,
+        /// A top-level position, counted in the pool the table's `types_in` names.
+        top_position,
+    };
+}
+
+/// A second condition of a case: field `field`, masked by `mask`, equals `value`.
+pub const Also = struct { field: [:0]const u8, value: u32, mask: u32 };
+
+/// The second condition of a case that field `by` of row `R` holds `when`: a value of the field's
+/// type, a set of flags whose set bits are the mask, or a boolean.
+pub fn also(comptime R: type, comptime by: std.meta.FieldEnum(R), comptime when: AlsoWhen(R, by)) Also {
+    return .{ .field = @tagName(by), .value = valueOf(when), .mask = maskOf(when) };
+}
+
+fn AlsoWhen(comptime R: type, comptime by: std.meta.FieldEnum(R)) type {
+    const S = @FieldType(R, @tagName(by));
+    return if (@hasDecl(S, "boolean_in")) bool else S;
+}
+
+/// One case of a selected field: when the selector, masked by `mask`, equals `value`, and `also`
+/// holds where there is one, the field holds `is`.
+pub fn Case(comptime Table: type) type {
+    return struct { value: u32, mask: u32, also: ?Also = null, is: Meaning(Table) };
+}
+
+/// What a selected field holds when none of its cases holds.
+pub const Otherwise = enum {
+    /// Nothing: 0 or all ones.
+    nothing,
+    /// A row of the table its selector, a `Table` field, names; the field is an `AnyRow`.
+    selected_table_row,
+    /// The first part of a key of its catalog table, whose next part its selector holds; the field is a `Key`.
+    next_key_part,
+};
+
+/// A field whose meaning depends on another field of the same row, its selector. The first of
+/// `cases` that holds gives the meaning; when none holds, `otherwise` does.
+pub fn Selection(comptime Table: type) type {
+    return struct { field: [:0]const u8, by: [:0]const u8, cases: []const Case(Table), otherwise: Otherwise };
+}
+
+/// One case of a selection as it is written: `when` is a value of the selector's type, a set of
+/// flags whose set bits are the mask, or a boolean.
+pub fn When(comptime R: type, comptime by: std.meta.FieldEnum(R), comptime Table: type) type {
+    const S = @FieldType(R, @tagName(by));
+    const W = if (@hasDecl(S, "boolean_in")) bool else S;
+    return struct { when: W, also: ?Also = null, is: Meaning(Table) };
+}
+
+/// The selection of field `field` of row `R` by field `by`, with its cases in the order they are tried.
+pub fn select(comptime R: type, comptime Table: type, comptime field: std.meta.FieldEnum(R), comptime by: std.meta.FieldEnum(R), comptime cases: []const When(R, by, Table), comptime otherwise: Otherwise) Selection(Table) {
+    const F = @FieldType(R, @tagName(field));
+    switch (otherwise) {
+        .nothing => {},
+        .selected_table_row => if (F != AnyRow or @FieldType(R, @tagName(by)) != Table) @compileError(@tagName(field) ++ " names a row of the table " ++ @tagName(by) ++ " names only as an AnyRow selected by a Table"),
+        .next_key_part => if (!@hasDecl(F, "fourcc")) @compileError(@tagName(field) ++ " is the first part of a key only as a Key"),
+    }
+    var out: [cases.len]Case(Table) = undefined;
+    for (cases, &out) |c, *o| o.* = .{ .value = valueOf(c.when), .mask = maskOf(c.when), .also = c.also, .is = c.is };
+    const final = out;
+    return .{ .field = @tagName(field), .by = @tagName(by), .cases = &final, .otherwise = otherwise };
+}
+
+fn valueOf(v: anytype) u32 {
+    return switch (@typeInfo(@TypeOf(v))) {
+        .bool => @intFromBool(v),
+        .@"enum" => @backingInt(v),
+        .@"struct" => @as(@typeInfo(@TypeOf(v)).@"struct".backing_integer.?, @bitCast(v)),
+        .int => v,
+        else => @compileError("a selector holds an integer, an enumeration, a boolean or a set of flags"),
+    };
+}
+
+fn maskOf(v: anytype) u32 {
+    return switch (@typeInfo(@TypeOf(v))) {
+        .@"struct" => valueOf(v),
+        else => std.math.maxInt(u32),
+    };
+}
+
+/// What the declarations of a row struct say of its table.
+pub fn Meta(comptime R: type, comptime Table: type) type {
+    const F = std.meta.FieldEnum(R);
+    return struct {
+        /// The table whose rows these are.
+        table: Table,
+        /// Where its rows come from.
+        layer: Layer,
+        /// The fields that make the key `lw_find` matches, part 1 first.
+        key: []const F = &.{},
+        /// The fields the rows are in non-decreasing order of.
+        sorted: []const F = &.{},
+        /// The fields whose role is not known.
+        role_unknown: []const F = &.{},
+        /// Whether LW_T_EXTENT may place single fields of the table's rows.
+        placed_fields: bool = false,
+        /// The fields whose meaning depends on another field.
+        select: []const Selection(Table) = &.{},
+        /// Which pool the type indices and top-level positions of the rows count in.
+        types_in: TypesIn = .none,
+        /// The row struct.
+        row: type = R,
+
+        /// Marks a value as the declaration of a table.
+        pub const is_table = true;
+    };
+}
+
+/// What the declarations of a row struct say of its table, with the field names spelled out.
+pub fn TableMeta(comptime Table: type) type {
+    return struct {
+        row: type,
+        table: Table,
+        layer: Layer,
+        key: []const [:0]const u8,
+        sorted: []const [:0]const u8,
+        role_unknown: []const [:0]const u8,
+        placed_fields: bool,
+        select: []const Selection(Table),
+        types_in: TypesIn,
+        /// The declaration that names the table: the row struct, or a table that shares another's row struct.
+        decl: [:0]const u8,
+        /// Whether the row struct serves more than one table.
+        shared: bool,
+    };
+}
+
+fn fieldNames(comptime fields: anytype) []const [:0]const u8 {
+    var out: [fields.len][:0]const u8 = undefined;
+    for (fields, &out) |f, *o| o.* = @tagName(f);
+    const final = out;
+    return &final;
+}
+
+fn erase(comptime Table: type, comptime m: anytype, comptime decl: [:0]const u8, comptime shared: bool) TableMeta(Table) {
+    return .{ .row = m.row, .table = m.table, .layer = m.layer, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in, .decl = decl, .shared = shared };
+}
+
+/// Every table that module `Api` declares, by number: a row struct with a `meta` declaration, or a
+/// declaration of a table whose row struct another table shares.
+pub fn tableMetas(comptime Api: type) [Api.Table.count]TableMeta(Api.Table) {
+    @setEvalBranchQuota(1_000_000);
+    const Table = Api.Table;
+    var out: [Table.count]?TableMeta(Table) = @splat(null);
+    for (@typeInfo(Api).@"struct".decl_names) |name| {
+        const v = @field(Api, name);
+        const m = if (@TypeOf(v) == type) blk: {
+            if (@typeInfo(v) != .@"struct" or !@hasDecl(v, "meta")) continue;
+            break :blk erase(Table, v.meta, name, false);
+        } else if (@typeInfo(@TypeOf(v)) == .@"struct" and @hasDecl(@TypeOf(v), "is_table")) erase(Table, v, name, true) else continue;
+        const i = @backingInt(m.table);
+        if (out[i] != null) @compileError("two declarations name table " ++ @tagName(m.table));
+        out[i] = m;
+    }
+    var all: [Table.count]TableMeta(Table) = undefined;
+    for (&all, out, 0..) |*a, o, i| a.* = o orelse @compileError("no declaration names table " ++ @tagName(@as(Table, @fromBackingInt(i))));
+    return all;
+}
+
+/// What module `Api` declares of table `t`.
+pub fn tableMeta(comptime Api: type, comptime t: Api.Table) TableMeta(Api.Table) {
+    return (comptime tableMetas(Api))[@backingInt(t)];
+}
+
+/// What a parameter of a function is for.
+pub const Role = union(enum) {
+    /// A value the function reads.
+    in,
+    /// Where the function writes a result; never null.
+    out,
+    /// Where the function writes a result, or null when the caller does not want it.
+    optional_out,
+    /// The number of bytes or rows of the parameter at this index of the function.
+    length_of: u8,
+    /// The number of bytes the parameter at this index of the function can take.
+    capacity_of: u8,
+    /// An edit that the function ends.
+    consumed,
+};
+
+/// A function of the C interface: its signature, what each parameter is for and the statuses it
+/// returns.
+pub fn Function(comptime Status: type, comptime Signature: type) type {
+    const n = @typeInfo(Signature).@"fn".param_types.len;
+    return struct {
+        /// What each parameter is for, in order.
+        roles: [n]Role = @splat(.in),
+        /// The statuses the function returns other than success, when it returns one.
+        statuses: []const Status = &.{},
+
+        /// The signature the library exports.
+        pub const signature = Signature;
+    };
+}
+
+/// A heading of the C header that the declarations after it, up to the next heading, fall under.
+pub const Heading = struct {};
+
+/// A span as the library's internal rows hold it.
+pub const PlainSpan = extern struct {
+    at: u32 = 0,
+    len: u32 = 0,
+
+    /// The empty span.
+    pub const empty: PlainSpan = .{};
+};
+
+fn plainField(comptime F: type) struct { type: type, default: *const anyopaque } {
+    if (@typeInfo(F) == .int or F == f64) return .{ .type = F, .default = &@as(F, 0) };
+    if (F == AnyRow or F == Fourcc or F == FloatBits or F == VersionWord or F == TypeIndex or F == TopPosition) return .{ .type = u32, .default = &@as(u32, 0) };
+    switch (@typeInfo(F)) {
+        .@"enum" => |e| {
+            const none = @hasDecl(F, "nullable");
+            return .{ .type = e.tag_type, .default = &@as(e.tag_type, if (none) std.math.maxInt(e.tag_type) else 0) };
+        },
+        .@"struct" => |s| {
+            if (@hasDecl(F, "span_kind")) return .{ .type = PlainSpan, .default = &PlainSpan.empty };
+            if (@hasDecl(F, "boolean_in")) {
+                if (F.boolean_in == u8) return .{ .type = bool, .default = &false };
+                return .{ .type = F.boolean_in, .default = &@as(F.boolean_in, 0) };
+            }
+            if (@hasDecl(F, "c_array")) {
+                const E = plainField(F.c_array).type;
+                const A = [s.field_names.len]E;
+                return .{ .type = A, .default = &@as(A, @splat(0)) };
+            }
+            if (s.layout == .@"packed") return .{ .type = s.backing_integer.?, .default = &@as(s.backing_integer.?, 0) };
+        },
+        else => {},
+    }
+    @compileError("no plain field for " ++ @typeName(F));
+}
+
+pub fn Open(comptime E: type) type {
+    const info = @typeInfo(E).@"enum";
+    if (info.mode == .nonexhaustive) return E;
+    var values: [info.field_values.len]info.tag_type = undefined;
+    for (&values, info.field_values) |*v, x| v.* = x;
+    return @Enum(info.tag_type, .nonexhaustive, info.field_names, &values);
+}
+
+/// Row struct `R` with every field held as the integer, array or span the C header declares, a run
+/// as its two members `x_first` and `x_count`, and each field defaulting to zero, or to all ones where
+/// it can hold no value.
+pub fn Plain(comptime R: type) type {
+    const info = @typeInfo(R).@"struct";
+    var n = 0;
+    for (info.field_types) |F| n += if (@typeInfo(F) == .@"struct" and @hasDecl(F, "table") and @typeInfo(F).@"struct".layout == .@"extern") 2 else 1;
+    var names: [n][]const u8 = undefined;
+    var types: [n]type = undefined;
+    var attrs: [n]std.lang.Type.Struct.FieldAttributes = undefined;
+    var k = 0;
+    for (info.field_names, info.field_types) |name, F| {
+        if (@typeInfo(F) == .@"struct" and @hasDecl(F, "table") and @typeInfo(F).@"struct".layout == .@"extern") {
+            for (.{ "_first", "_count" }) |suffix| {
+                names[k] = name ++ suffix;
+                types[k] = u32;
+                attrs[k] = .{ .default_value_ptr = &@as(u32, 0) };
+                k += 1;
+            }
+            continue;
+        }
+        const p = plainField(F);
+        names[k] = name;
+        types[k] = p.type;
+        attrs[k] = .{ .default_value_ptr = p.default };
+        k += 1;
+    }
+    return @Struct(.@"extern", null, &names, &types, &attrs);
+}
+
+/// The parts of the key of the table `Api` declares as `t`, in part order.
+pub fn KeyOf(comptime Api: type, comptime t: Api.Table) type {
+    const m = tableMeta(Api, t);
+    var types: [m.key.len]type = undefined;
+    for (m.key, &types) |name, *T| T.* = @FieldType(m.row, name);
+    return @Struct(.auto, null, m.key, &types, &@splat(.{}));
+}
+
+/// The key `lw_find` takes for the parts `key` of a key of table `t`: part 1 in the lowest bits,
+/// each later part directly above the one before, each as wide as its field; a span part is its
+/// offset above its length.
+pub fn packKey(comptime Api: type, comptime t: Api.Table, key: KeyOf(Api, t)) u64 {
+    const m = comptime tableMeta(Api, t);
+    var v: u64 = 0;
+    comptime var shift: u7 = 0;
+    inline for (m.key) |name| {
+        const part = @field(key, name);
+        const P = @TypeOf(part);
+        const bits = @bitSizeOf(P);
+        const raw: u64 = if (comptime @typeInfo(P) == .@"struct" and @hasDecl(P, "span_kind")) (@as(u64, part.at) << 32) | part.len else switch (@typeInfo(P)) {
+            .@"enum" => @backingInt(part),
+            .int => @as(@Int(.unsigned, bits), @bitCast(part)),
+            else => @compileError("no key part of " ++ @typeName(P)),
+        };
+        v |= raw << @intCast(shift);
+        shift += bits;
+    }
+    return v;
+}
+
+/// The number of stored tables among `metas`, which must come before every other table.
+pub fn storedCount(comptime Table: type, comptime metas: anytype) usize {
+    var n = 0;
+    for (metas, 0..) |m, i| {
+        if (m.layer != .stored) continue;
+        if (i != n) @compileError("stored table " ++ @tagName(m.table) ++ " follows a table that is not stored");
+        n += 1;
+    }
+    _ = Table;
+    return n;
+}
+
+/// Groups of tables that are built together, each a list of tables.
+pub fn BuildGroups(comptime Table: type) type {
+    return []const []const Table;
+}

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
+import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/bd_text_font.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 
@@ -18,10 +18,10 @@ void main() {
       ('1000000', 392.0, 490.0, 42.0, 15.0),
     ],
     'MD5.png': [
-      ('D76AA478', 1422.0, 791.0, 54.0, 15.0),
-      ('Message String', 138.0, 284.0, 80.0, 15.0),
-      ('Calculate MD5', 985.0, 213.0, 80.0, 15.0),
-      (' 0, Default ', 1788.0, 386.0, 30.0, 15.0),
+      ('D76AA478', 1288.0, 722.0, 54.0, 15.0),
+      ('Message String', 4.0, 215.0, 80.0, 15.0),
+      ('Calculate MD5', 851.0, 144.0, 80.0, 15.0),
+      (' 0, Default ', 1654.0, 317.0, 30.0, 15.0),
     ],
     'crc8.png': [
       ('Reflect Output?', 844.0, 88.0, 82.0, 15.0),
@@ -42,16 +42,16 @@ void main() {
   for (final entry in cases.entries) {
     testWidgets('${entry.key} painted text metrics', (tester) async {
       final f = snippetPng(entry.key);
-      final viBytes = extractSnippetVi(f.readAsBytesSync())!;
-      final bd = bestBlockDiagram(buildViModel(viBytes))!;
-      final scene = BdScene(bd)..recordPaintedText = true;
+      final document = documentOfBytes(f.readAsBytesSync())!;
+      final table = DiagramScene.of(document);
+      final scene = BdScene(table)..recordPaintedText = true;
       await loadRealTextFont();
       expect(bdTextFontFamily, 'Selawik');
       await tester.runAsync(() async {
         final raster = (await rasteriseBlockDiagram(
-          bd,
+          table,
           primIcons: loadPrimIcons(),
-          xnodeFacades: await loadXnodeFacades(viBytes, bd),
+          xnodeFacades: await loadXnodeFacades(document, table),
           scale: 1.0,
           margin: 2,
           scene: scene,
@@ -59,6 +59,7 @@ void main() {
         raster.image.dispose();
       });
       addTearDown(scene.dispose);
+      addTearDown(document.dispose);
       for (final (text, left, top, width, height) in entry.value) {
         final run = scene.paintedText
             .where((r) => r.text == text)

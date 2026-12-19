@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:image/image.dart' as img;
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_vi_inspector/src/prim_icon_keys.dart';
 
 /// Writes lib/src/generated/prim_icon_art.dart from assets/prim_icons: one line per icon, its
 /// pixel rows as palette characters, keyed by the asset's status key.

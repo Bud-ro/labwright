@@ -82,12 +82,11 @@ void main() {
       ('crc32_lookup_table', 'crc32LookupTable', 'crc32_lookup_table.g.dart'),
       ('PNG CRC32', 'pngCrc32', 'png_crc32.g.dart'),
     ]) {
-      final vi = snippetVi(snippet);
+      final doc = snippetDoc(snippet);
       final result = emitLvFunction(
-        vi.diagram,
+        doc,
         functionName: functionName,
         sourceNote: '$snippet.vi',
-        pool: vi.pool,
       );
       expect(result.refusal, isNull, reason: '$snippet.vi must lower');
       final committed = File('${_testDir()}/generated/$generated').readAsStringSync().replaceAll('\r\n', '\n');

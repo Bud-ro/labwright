@@ -57,12 +57,11 @@ void main() {
   });
 
   test('the checked-in generated source is exactly what the block diagram lowers to', () {
-    final vi = snippetVi('ReverseBitsVim');
+    final doc = snippetDoc('ReverseBitsVim');
     final result = emitLvFunction(
-      vi.diagram,
+      doc,
       functionName: 'reverseBitsVim',
       sourceNote: 'ReverseBitsVim.vi',
-      pool: vi.pool,
     );
     expect(result.refusal, isNull, reason: 'ReverseBitsVim.vi must lower');
     final committed = File(

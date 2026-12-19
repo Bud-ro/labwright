@@ -4,7 +4,8 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/testing.dart';
+import 'rsrc_fixture.dart';
+import 'util.dart';
 import 'package:labwright_vi_inspector/src/corpus_browser.dart';
 import 'package:labwright_vi_inspector/src/corpus_database.dart';
 import 'package:labwright_vi_inspector/src/representative_vis.dart';
@@ -168,9 +169,7 @@ const _snippetsRef = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
   final source = Directory(
     '${root.path}/corpus/vi/vi-corpus/sources/acme__maths',
   )..createSync(recursive: true);
-  File(
-    '${source.path}/Adder.vi',
-  ).writeAsBytesSync(minimalViBytes(name: 'Adder.vi'));
+  File('${source.path}/Adder.vi').writeAsBytesSync(namedViImage('Adder.vi'));
   return (root: root, cache: Directory('${root.path}/cache')..createSync());
 }
 
@@ -195,7 +194,7 @@ Future<Uint8List> Function(Uri) _github(
   List<Uri> requested,
 ) => (url) async {
   requested.add(url);
-  if (!url.path.endsWith('index.sqlite.xz')) return minimalViBytes();
+  if (!url.path.endsWith('index.sqlite.xz')) return namedViImage('demo.vi');
   final name = url.pathSegments[1];
   final file = File('${scratch.path}/$name.sqlite');
   if (name == 'vi-corpus') {
@@ -522,6 +521,8 @@ void main() {
       await settle(tester);
       expect(find.text('VIs & files (1)'), findsOneWidget);
       await tester.tap(find.text('Adder.vi'));
+      await tester.pump();
+      await pumpUntilFound(tester, find.text('Block Diagram'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('corpus-browser')), findsNothing);
       expect(find.text('Block Diagram'), findsOneWidget);
@@ -544,7 +545,8 @@ void main() {
     await tester.enterText(find.byKey(const Key('corpus-search')), 'type:png');
     await settle(tester);
     await tester.tap(find.text('Adding_Numbers.png'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await pumpUntilFound(tester, find.text('Block Diagram'));
     expect(requested.map((u) => u.toString()), [
       'https://raw.githubusercontent.com/Bud-ro/vi-snippets/$_snippetsRef/ni-kb/Adding_Numbers.png',
     ]);
