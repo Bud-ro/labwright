@@ -36,12 +36,14 @@ dart_section() {
 }
 
 # The Zig library: unit tests in two optimize modes (which also fail on stale
-# generated files), the C header and C binding tests, and the cross-builds.
+# generated files), the documentation, the C header and C binding tests, and
+# the cross-builds.
 native_section() {
   cd native/rsrc
   zig build test
   zig build test -Doptimize=ReleaseFast
   zig build
+  zig build docs
   echo '#include "labwright_rsrc.h"' | cc -std=c2x -Wall -Wextra -Werror -Iinclude -x c -c - -o /dev/null
   cc -std=c2x -Wall -Wextra -Werror -Izig-out/include c_binding/c_binding.c zig-out/lib/liblabwright_rsrc.a -o "$scratch/c_binding"
   for target in x86_64-windows aarch64-macos x86_64-macos; do
