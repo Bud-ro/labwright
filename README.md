@@ -8,7 +8,7 @@ Emulation / re-implementation of the LabVIEW™ or TestStand™ runtimes is out 
 
 ## Development
 
-Requires Dart 3.11, Zig 0.17.1, and gnat_native 16.1.0. Dart `packages` share one native [pub workspace](pubspec.yaml).
+Requires Dart 3.11 and Zig 0.17.1. Dart `packages` share one native [pub workspace](pubspec.yaml).
 
 ```sh
 dart pub get
@@ -32,17 +32,19 @@ Detailed READMEs can be found in the relevant folders.
 | `labwright_vi_transpile` | Lib used to transform parsed `.vi` info into functional Labwright API code.                                         |
 | `labwright_vi_inspector` | Near pixel-perfect rendering of `.vi`'s                                                                             |
 
-To support all of this, there are also `native` projects to make the core fast. SPARK and Zig are used to parse the format. In particular SPARK also has attached proofs to assert "nice" properties about our parsers.
+To support all of this the `native` folder contains parsing code written in Zig to make the core super fast and well-modeled. Additionally a C API is provided, and generated from the Zig implementation.
 
 ## Why Dart
 
-Hardware does things in the real world. Most things in the real world are (relative to computers) VERY slow. So developer tooling, a strong framework for developing UIs, and the ability to write async code and other constructs that make tests _very_ compact all outweigh speed. Dart has AoT compilation so speed also is generally acceptable.
-
-Dart also just does things right. Think pit of success as opposed to pit of despair (JavaScript ahem). In terms of things that Dart does specifically:
-- Dart pushes you to break code into packages, and make those library oriented (so you use your own library). Sharing code in an org is often easier to do due to this.
-- Dart analyzer is amazing. The default lints are helpful, and you can opt into stronger and stronger subsets of the language by using more built-in lints. At the limit you can write an [analyzer plugin](https://dart.dev/tools/analyzer-plugins) to add custom diagnostics. As Labwright grows there will inevitably be edge cases or discovered abuses of the API that can't be written away (maybe not even with a breaking change) which we can protect against with a lint rule.
-- The type system is not bolted on like TypeScript's or Python's
-- Dependency culture is MUCH better on `pub.dev` than on `npm`. People actually know how to use `semver` and `dart` does NOT allow duplicate versions in your project like `npm` does. That means you actually are forced to think about dependencies and will generally have a lockfile that's an order of magnitude (or more) shorter than you do in JS.
+There are many reasons:
+- Dart is a mature language and Google has done an EXCELLENT job at making every part of the language well-thought out and cohesive. JavaScript/TypeScript projects with dozens of hours of care put into the lint rules, static analyzers, formatters, etc. can't even SCRATCH what Dart simply does out of the box.
+  - These design decisions make it a [Pit of Success](https://blog.codinghorror.com/falling-into-the-pit-of-success/) language
+- C interop is mature and feels nice
+- Dart is fairly fast, certainly fast enough for testing things from a user perspective
+- Dart is very "safe" and has good a `async` story
+- Dart code is very compact and expressive, which goes a LONG way when writing code and tests you want to maintain for a long time
+- Dart code is very "library" oriented. Your app is the consumer of its own library. This makes it easy to design for modularity and for others to depend on your logic later.
+- Dependency culture is MUCH better on `pub.dev` than on `npm`. You end up with fewer transitive dependencies.
 
 ## Legal
 
