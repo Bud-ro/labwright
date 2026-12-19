@@ -4,10 +4,10 @@
 # VS Code formats on save; run this so CLI/agent edits match and diffs stay
 # noise-free. Keep the tree formatted before committing.
 #
-#   ./format.sh          format in place
-#   ./format.sh --check   verify only, exit 1 if anything is unformatted (CI)
+#   script/format          format in place
+#   script/format --check  verify only, exit 1 if anything is unformatted
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 dirs=(apps example packages tool)
 if [[ "${1:-}" == "--check" ]]; then
   exec dart format --output=none --set-exit-if-changed "${dirs[@]}"

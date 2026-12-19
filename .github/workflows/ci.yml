@@ -18,7 +18,7 @@ jobs:
       # Pinned, not `stable`: `dart format` output changes across SDK releases,
       # so the format gate below is only reproducible when CI runs the SAME SDK
       # the repo was formatted with. When upgrading, bump this and run
-      # ./format.sh in the same commit.
+      # script/format in the same commit.
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: 3.13.4
@@ -27,20 +27,9 @@ jobs:
         with:
           version: 0.17.1
 
-      - run: dart pub get
-      - name: check formatting
+      - name: format, analyze and test the workspace
         shell: bash
-        run: ./format.sh --check
-      - run: dart analyze --fatal-infos
-      - name: test all packages
-        shell: bash
-        run: |
-          for p in packages/* example/e2e; do
-            if [ -d "$p/test" ]; then
-              echo "== $p =="
-              ( cd "$p" && dart test -x corpus ) || exit 1
-            fi
-          done
+        run: script/ci --fetch dart
 
   native:
     name: native
@@ -52,27 +41,8 @@ jobs:
         with:
           version: 0.17.1
 
-      - name: unit tests
-        working-directory: native/rsrc
-        run: |
-          zig build test
-          zig build test -Doptimize=ReleaseFast
-
-      - name: build
-        working-directory: native/rsrc
-        run: zig build
-
-      - name: compile the header alone and link the C binding tests against the static library
-        run: |
-          echo '#include "labwright_rsrc.h"' | cc -std=c2x -Wall -Wextra -Werror -Inative/rsrc/include -x c -c - -o /dev/null
-          cc -std=c2x -Wall -Wextra -Werror -Inative/rsrc/zig-out/include native/rsrc/c_binding/c_binding.c native/rsrc/zig-out/lib/liblabwright_rsrc.a -o "$RUNNER_TEMP/c_binding"
-
-      - name: cross-build the shared library
-        working-directory: native/rsrc
-        run: |
-          for target in x86_64-windows aarch64-macos x86_64-macos; do
-            zig build -Dtarget="$target" --prefix "$RUNNER_TEMP/$target" || exit 1
-          done
+      - name: test, build and cross-build the library
+        run: script/ci --fetch native
 
   flutter:
     name: flutter apps
@@ -88,15 +58,8 @@ jobs:
         with:
           version: 0.17.1
 
-      - name: analyze + test apps
-        shell: bash
-        run: |
-          for app in apps/*/; do
-            if [ -f "$app/pubspec.yaml" ]; then
-              echo "== $app =="
-              ( cd "$app" && flutter pub get && flutter analyze && flutter test --exclude-tags corpus ) || exit 1
-            fi
-          done
+      - name: analyze and test the apps
+        run: script/ci --fetch flutter
 
   corpus:
     name: corpus
@@ -112,8 +75,6 @@ jobs:
         with:
           version: 0.17.1
 
-      - run: dart pub get
-
       - uses: actions/cache@v4
         with:
           path: |
@@ -121,25 +82,5 @@ jobs:
             corpus/seq
           key: corpus-${{ hashFiles('corpus/repos.json') }}
 
-      - name: fetch the corpora
-        run: dart run tool/fetch_corpus.dart
-
-      - name: native corpus laws
-        working-directory: native/rsrc
-        run: zig build laws -- "$GITHUB_WORKSPACE/corpus/vi"
-
-      - name: native corpus laws, ReleaseSafe
-        working-directory: native/rsrc
-        run: zig build laws -Dlaws-optimize=safe -- "$GITHUB_WORKSPACE/corpus/vi"
-
-      - name: corpus tests
-        shell: bash
-        run: |
-          for p in packages/labwright_rsrc packages/labwright_project packages/labwright_seq packages/labwright_vi_transpile; do
-            echo "== $p =="
-            ( cd "$p" && dart test -t corpus ) || exit 1
-          done
-          for app in apps/*/; do
-            echo "== $app =="
-            ( cd "$app" && flutter pub get && flutter test --tags corpus ) || exit 1
-          done
+      - name: fetch the corpora, run the native laws and the corpus tests
+        run: script/ci --fetch corpus

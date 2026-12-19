@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Runs the checks CI runs, from any directory.
+#
+#   script/ci                 every section, in the order below
+#   script/ci dart native     only the sections named
+#   script/ci --fetch ...     also use the network
+#
+# Needs dart, flutter, zig and cc on PATH. Without --fetch nothing touches the
+# network: packages resolve from the local pub cache and the corpus section
+# reads corpus/vi and corpus/seq as they are. With --fetch packages resolve
+# online and the corpora pinned in corpus/repos.json are fetched first.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root="$PWD"
+scratch="${RUNNER_TEMP:-$(mktemp -d)}"
+sections=(dart native flutter corpus)
+pub_get=(pub get --offline)
+fetch=false
+if [ "${1:-}" = "--fetch" ]; then
+  pub_get=(pub get)
+  fetch=true
+  shift
+fi
+
+# Formatting, analysis and the unit tests of the Dart workspace.
+dart_section() {
+  dart "${pub_get[@]}"
+  script/format --check
+  dart analyze --fatal-infos
+  for p in packages/* example/e2e; do
+    if [ -d "$p/test" ]; then
+      echo "== $p =="
+      (cd "$p" && dart test -x corpus)
+    fi
+  done
+}
+
+# The Zig library: unit tests in two optimize modes (which also fail on stale
+# generated files), the C header and C binding tests, and the cross-builds.
+native_section() {
+  cd native/rsrc
+  zig build test
+  zig build test -Doptimize=ReleaseFast
+  zig build
+  echo '#include "labwright_rsrc.h"' | cc -std=c2x -Wall -Wextra -Werror -Iinclude -x c -c - -o /dev/null
+  cc -std=c2x -Wall -Wextra -Werror -Izig-out/include c_binding/c_binding.c zig-out/lib/liblabwright_rsrc.a -o "$scratch/c_binding"
+  for target in x86_64-windows aarch64-macos x86_64-macos; do
+    zig build -Dtarget="$target" --prefix "$scratch/$target"
+  done
+  cd "$root"
+}
+
+# Analysis and the unit tests of each Flutter app.
+flutter_section() {
+  for app in apps/*/; do
+    if [ -f "$app/pubspec.yaml" ]; then
+      echo "== $app =="
+      (cd "$app" && flutter "${pub_get[@]}" && flutter analyze && flutter test --exclude-tags corpus)
+    fi
+  done
+}
+
+# Everything that reads the fetched corpora: the native laws in two optimize
+# modes, then the corpus-tagged Dart and Flutter tests.
+corpus_section() {
+  dart "${pub_get[@]}"
+  if $fetch; then dart run tool/fetch_corpus.dart; fi
+  (cd native/rsrc && zig build laws -- "$root/corpus/vi")
+  (cd native/rsrc && zig build laws -Dlaws-optimize=safe -- "$root/corpus/vi")
+  for p in packages/labwright_rsrc packages/labwright_project packages/labwright_seq packages/labwright_vi_transpile; do
+    echo "== $p =="
+    (cd "$p" && dart test -t corpus)
+  done
+  for app in apps/*/; do
+    echo "== $app =="
+    (cd "$app" && flutter "${pub_get[@]}" && flutter test --tags corpus)
+  done
+}
+
+if [ $# -gt 0 ]; then sections=("$@"); fi
+for section in "${sections[@]}"; do
+  if ! declare -F "${section}_section" >/dev/null; then
+    echo "script/ci: no section named $section" >&2
+    exit 2
+  fi
+done
+for section in "${sections[@]}"; do
+  echo "==== $section ===="
+  started=$SECONDS
+  "${section}_section"
+  echo "==== $section passed in $((SECONDS - started)) s ===="
+done
+echo "script/ci: ${sections[*]} passed"
