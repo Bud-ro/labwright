@@ -10,10 +10,9 @@ const _zigEnvironment = 'ZIG';
 const _zigDefine = 'zig';
 const _defaultZig = 'zig';
 const _source = '../../native/rsrc/';
-const _buildDirectory = 'zig/';
-const _sourceDirectories = ['zig/api/', 'zig/src/', 'include/'];
-const _buildZon = 'zig/build.zig.zon';
-const _buildFiles = ['zig/build.zig', _buildZon, 'zig/exports.map'];
+const _sourceDirectories = ['api/', 'src/', 'include/'];
+const _buildZon = 'build.zig.zon';
+const _buildFiles = ['build.zig', _buildZon, 'exports.map'];
 
 final _zigArchitectures = {
   Architecture.arm: 'arm',
@@ -53,7 +52,7 @@ void main(List<String> args) async {
       '--cache-dir',
       input.outputDirectoryShared.resolve('zig-cache/').toFilePath(),
     ];
-    final working = source.resolve(_buildDirectory).toFilePath();
+    final working = source.toFilePath();
     final pinned = pinnedZigVersion(File.fromUri(source.resolve(_buildZon)).readAsStringSync());
     if (pinned == null) throw StateError('$_buildZon states no minimum_zig_version');
     final ProcessResult result;

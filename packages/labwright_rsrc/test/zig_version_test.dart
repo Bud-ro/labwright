@@ -6,7 +6,7 @@ import '../hook/zig_version.dart';
 
 void main() {
   test('the pinned Zig version is the one build.zig.zon states', () {
-    final zon = File('../../native/rsrc/zig/build.zig.zon').readAsStringSync();
+    final zon = File('../../native/rsrc/build.zig.zon').readAsStringSync();
     expect(pinnedZigVersion(zon), '0.17.1');
     expect(pinnedZigVersion('.{ .name = .x }'), isNull);
   });

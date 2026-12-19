@@ -53,22 +53,22 @@ jobs:
           version: 0.17.1
 
       - name: unit tests
-        working-directory: native/rsrc/zig
+        working-directory: native/rsrc
         run: |
           zig build test
           zig build test -Doptimize=ReleaseFast
 
       - name: build
-        working-directory: native/rsrc/zig
+        working-directory: native/rsrc
         run: zig build
 
       - name: compile the header alone and link the C binding tests against the static library
         run: |
           echo '#include "labwright_rsrc.h"' | cc -std=c2x -Wall -Wextra -Werror -Inative/rsrc/include -x c -c - -o /dev/null
-          cc -std=c2x -Wall -Wextra -Werror -Inative/rsrc/zig/zig-out/include native/rsrc/c_binding/c_binding.c native/rsrc/zig/zig-out/lib/liblabwright_rsrc.a -o "$RUNNER_TEMP/c_binding"
+          cc -std=c2x -Wall -Wextra -Werror -Inative/rsrc/zig-out/include native/rsrc/c_binding/c_binding.c native/rsrc/zig-out/lib/liblabwright_rsrc.a -o "$RUNNER_TEMP/c_binding"
 
       - name: cross-build the shared library
-        working-directory: native/rsrc/zig
+        working-directory: native/rsrc
         run: |
           for target in x86_64-windows aarch64-macos x86_64-macos; do
             zig build -Dtarget="$target" --prefix "$RUNNER_TEMP/$target" || exit 1
@@ -125,11 +125,11 @@ jobs:
         run: dart run tool/fetch_corpus.dart
 
       - name: native corpus laws
-        working-directory: native/rsrc/zig
+        working-directory: native/rsrc
         run: zig build laws -- "$GITHUB_WORKSPACE/corpus/vi"
 
       - name: native corpus laws, ReleaseSafe
-        working-directory: native/rsrc/zig
+        working-directory: native/rsrc
         run: zig build laws -Dlaws-optimize=safe -- "$GITHUB_WORKSPACE/corpus/vi"
 
       - name: corpus tests

@@ -39,8 +39,8 @@ pub fn build(b: *std.Build) void {
     const unit_module = b.createModule(.{ .root_source_file = b.path("test/tests.zig"), .target = target, .optimize = optimize, .link_libc = true });
     unit_module.addImport("labwright_rsrc", library(b, target, optimize));
     const c_binding = b.addExecutable(.{ .name = "c_binding", .root_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true }) });
-    c_binding.root_module.addCSourceFile(.{ .file = b.path("../c_binding/c_binding.c"), .flags = &c_flags });
-    c_binding.root_module.addIncludePath(b.path("../include"));
+    c_binding.root_module.addCSourceFile(.{ .file = b.path("c_binding/c_binding.c"), .flags = &c_flags });
+    c_binding.root_module.addIncludePath(b.path("include"));
     c_binding.root_module.linkLibrary(static);
     const run_c_binding = b.addRunArtifact(c_binding);
     const test_step = b.step("test", "Run the unit tests, the C binding tests and the checks that the generated header, description and fixtures are current");
@@ -77,9 +77,9 @@ pub fn build(b: *std.Build) void {
 
 const api_source = "api/labwright_rsrc.zig";
 const fixtures = [_][]const u8{ "minimal", "compressed", "heap", "nested" };
-const header_path = "../include/labwright_rsrc.h";
-const description = "../description/labwright_rsrc.json";
-const catalog = "../description/labwright_rsrc_catalog.json";
+const header_path = "include/labwright_rsrc.h";
+const description = "description/labwright_rsrc.json";
+const catalog = "description/labwright_rsrc_catalog.json";
 
 fn apiGenerator(b: *std.Build) *std.Build.Step.Compile {
     const tool = b.createModule(.{ .root_source_file = b.path("tool/gen_api.zig"), .target = b.graph.host, .optimize = .Debug });

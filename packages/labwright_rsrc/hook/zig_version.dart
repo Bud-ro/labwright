@@ -13,7 +13,7 @@ String? zigVersionMismatch({
 }) {
   final version = found.trim();
   if (version == pinned) return null;
-  return 'labwright_rsrc builds with Zig $pinned, the version native/rsrc/zig/build.zig.zon pins, but the Zig at '
+  return 'labwright_rsrc builds with Zig $pinned, the version native/rsrc/build.zig.zon pins, but the Zig at '
       '$path is ${version.isEmpty ? 'of no stated version' : version}; set $environment or the `$define` user-define '
       'to a Zig $pinned.';
 }

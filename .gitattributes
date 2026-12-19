@@ -5,6 +5,6 @@ packages/labwright_rsrc/lib/labwright_rsrc.dart text eol=lf
 packages/labwright_rsrc/lib/edit.dart text eol=lf
 packages/labwright_seq/test/export_snapshots/** linguist-generated=true text eol=lf
 native/rsrc/include/labwright_rsrc.h text eol=lf
-native/rsrc/zig/api/*.zig text eol=lf
+native/rsrc/api/*.zig text eol=lf
 native/rsrc/description/labwright_rsrc.json text eol=lf
 native/rsrc/description/labwright_rsrc_catalog.json text eol=lf
