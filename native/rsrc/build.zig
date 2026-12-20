@@ -100,7 +100,7 @@ fn apiGenerator(b: *std.Build) *std.Build.Step.Compile {
 const c_flags = [_][]const u8{ "-std=c23", "-Wall", "-Wextra", "-Werror" };
 
 fn library(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
-    return configure(b, b.createModule(.{ .root_source_file = b.path("src/root.zig"), .target = target, .optimize = optimize, .link_libc = true, .pic = true }));
+    return configure(b, b.createModule(.{ .root_source_file = b.path("src/labwright_rsrc.zig"), .target = target, .optimize = optimize, .link_libc = true, .pic = true }));
 }
 
 fn configure(b: *std.Build, module: *std.Build.Module) *std.Build.Module {
