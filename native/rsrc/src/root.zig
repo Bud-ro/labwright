@@ -12,6 +12,7 @@ pub const abi = @import("abi.zig");
 pub const encoding = @import("encoding.zig");
 pub const utf8 = @import("utf8.zig");
 pub const api = @import("lib.zig");
+pub const declared = @import("api");
 pub const constants = @import("constants.zig");
 pub const derived = @import("derived.zig");
 pub const draw = @import("draw.zig");

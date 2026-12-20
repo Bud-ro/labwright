@@ -49,6 +49,10 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_c_binding.step);
     const install_docs = b.addInstallDirectory(.{ .source_dir = b.addObject(.{ .name = "labwright_rsrc", .root_module = library(b, target, optimize) }).getEmittedDocs(), .install_dir = .prefix, .install_subdir = "docs" });
     b.step("docs", "Write the browsable documentation of the library's Zig declarations to zig-out/docs").dependOn(&install_docs.step);
+    const serve_docs = b.addRunArtifact(b.addExecutable(.{ .name = "serve_docs", .root_module = b.createModule(.{ .root_source_file = b.path("tool/serve_docs.zig"), .target = b.graph.host, .optimize = .Debug }) }));
+    serve_docs.addDirectoryArg(install_docs.options.source_dir);
+    serve_docs.addPassthruArgs();
+    b.step("serve-docs", "Build the documentation and serve it on the loopback address: zig build serve-docs [-- PORT]").dependOn(&serve_docs.step);
     const update = b.addUpdateSourceFiles();
     const fixture_tool = b.addExecutable(.{ .name = "gen_fixture", .root_module = configure(b, b.createModule(.{ .root_source_file = b.path("test/fixtures/gen.zig"), .target = b.graph.host, .optimize = .Debug, .link_libc = true })) });
     for (fixtures) |name| {
