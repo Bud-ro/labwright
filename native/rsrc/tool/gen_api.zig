@@ -239,24 +239,19 @@ fn kindOf(comptime name: []const u8) Kind {
     if (V == table.BuildGroupsHeading) return .groups;
     if (@typeInfo(V) == .int) return .constant;
     if (@typeInfo(V) == .@"fn") return .skip;
-    if (V == type) {
-        return switch (@typeInfo(v)) {
-            .@"opaque" => .handle,
-            .@"enum" => |e| if (e.field_names.len == 0) .scalar else .@"enum",
-            .@"struct" => |s| switch (s.layout) {
-                .@"packed" => .flags,
-                .@"extern" => if (@hasDecl(v, "meta")) .table else .@"struct",
-                .auto => .handle,
-            },
-            else => .skip,
-        };
-    }
+    if (V == type) return switch (formOf(v)) {
+        .handle => .handle,
+        .enumeration, .scalar, .table, .ref, .key, .nullable, .reserved, .fourcc, .float_bits, .version_word, .type_index, .top_position, .any_row => if (@typeInfo(v).@"enum".field_names.len == 0) .scalar else .@"enum",
+        .flags, .boolean => .flags,
+        .@"struct", .span, .run, .array => if (@hasDecl(v, "meta")) .table else .@"struct",
+        .void, .untyped, .int, .float, .pointer => .skip,
+    };
     if (@typeInfo(V) == .@"struct" and @hasDecl(V, "is_table")) return .table;
     @compileError("gen_api does not know what declaration " ++ name ++ " is");
 }
 
-fn isHandle(comptime T: type) bool {
-    return if (apiName(T)) |n| kindOf(n) == .handle else false;
+fn formOf(comptime T: type) table.Form(Table) {
+    return table.formOf(Table, T);
 }
 
 fn apiName(comptime T: type) ?[]const u8 {
@@ -266,38 +261,6 @@ fn apiName(comptime T: type) ?[]const u8 {
         if (@TypeOf(v) == type and v == T and comptime kindOf(name) != .skip) return name;
     }
     return null;
-}
-
-fn isSpan(comptime T: type) bool {
-    return @typeInfo(T) == .@"struct" and @hasDecl(T, "span_kind");
-}
-
-fn isRef(comptime T: type) bool {
-    return table.isRef(T);
-}
-
-fn isRun(comptime T: type) bool {
-    return @typeInfo(T) == .@"struct" and @hasDecl(T, "table") and @typeInfo(T).@"struct".layout == .@"extern";
-}
-
-fn isArray(comptime T: type) bool {
-    return @typeInfo(T) == .@"struct" and @hasDecl(T, "c_array");
-}
-
-fn isBool(comptime T: type) bool {
-    return @typeInfo(T) == .@"struct" and @hasDecl(T, "boolean_in");
-}
-
-fn isKey(comptime T: type) bool {
-    return @typeInfo(T) == .@"enum" and @hasDecl(T, "fourcc") and @hasDecl(T, "table");
-}
-
-fn isNullable(comptime T: type) bool {
-    return table.isOptionalInt(T);
-}
-
-fn isReserved(comptime T: type) bool {
-    return @typeInfo(T) == .@"enum" and @typeInfo(T).@"enum".field_names.len == 1 and std.mem.eql(u8, @typeInfo(T).@"enum".field_names[0], "zero");
 }
 
 fn intC(comptime T: type) []const u8 {
@@ -318,29 +281,22 @@ fn intOf(comptime T: type) type {
 }
 
 fn cType(arena: std.mem.Allocator, comptime T: type) ![]const u8 {
-    if (T == Table or T == OpenTable) return "lw_table";
-    if (T == f64) return "double";
-    if (T == f32) return "float";
-    if (T == usize) return "size_t";
-    if (T == void) return "void";
-    if (T == anyopaque) return "void";
-    if (comptime isSpan(T)) return "lw_span";
-    if (comptime isRef(T)) return std.fmt.allocPrint(arena, "lw_{s}_row", .{@tagName(T.table)});
-    if (comptime apiName(T)) |n| return cName(arena, n);
-    if (T == table.Fourcc) return "lw_fourcc";
-    if (comptime isKey(T) and T.fourcc) return "lw_fourcc";
-    if (comptime isBool(T)) return if (T.boolean_in == u8) "bool" else intC(T.boolean_in);
-    if (@typeInfo(T) == .int) return intC(T);
-    if (comptime (T == table.AnyRow or isNullable(T) or isReserved(T))) return intC(intOf(T));
-    switch (@typeInfo(T)) {
-        .pointer => |p| return std.fmt.allocPrint(arena, "{s}{s} *", .{ if (p.attrs.@"const") "const " else "", try cType(arena, p.child) }),
-        .optional => |o| {
-            const inner = try cType(arena, o.child);
-            return if (std.mem.endsWith(u8, inner, "*")) inner else error.OptionalNotPointer;
-        },
-        else => {},
-    }
-    @compileError("gen_api has no C type for " ++ @typeName(T));
+    return switch (comptime formOf(T)) {
+        .table => "lw_table",
+        .void, .untyped => "void",
+        .float => if (T == f64) "double" else "float",
+        .int => if (T == usize) "size_t" else intC(T),
+        .span => "lw_span",
+        .ref => |r| std.fmt.allocPrint(arena, "lw_{s}_row", .{@tagName(r.table)}),
+        .fourcc => "lw_fourcc",
+        .key => |k| if (comptime apiName(T)) |n| cName(arena, n) else if (k.fourcc) "lw_fourcc" else @compileError("gen_api has no C type for " ++ @typeName(T)),
+        .float_bits, .version_word, .type_index, .top_position, .enumeration, .scalar, .flags, .@"struct", .handle => cName(arena, comptime apiName(T) orelse @compileError("gen_api has no C type for " ++ @typeName(T))),
+        .boolean => |B| if (B == u8) "bool" else intC(B),
+        .any_row => intC(u32),
+        .nullable, .reserved => |B| intC(B),
+        .pointer => |p| std.fmt.allocPrint(arena, "{s}{s} *", .{ if (p.@"const") "const " else "", try cType(arena, p.child) }),
+        .run, .array => @compileError("gen_api writes " ++ @typeName(T) ++ " as members, not as a C type"),
+    };
 }
 
 const Gen = struct {
@@ -484,9 +440,8 @@ fn flagPrefix(arena: std.mem.Allocator, comptime name: []const u8) ![]const u8 {
 }
 
 fn writeForward(g: *Gen, comptime T: type) !void {
-    if (comptime (@typeInfo(T) != .@"enum" and !(@typeInfo(T) == .@"struct" and @typeInfo(T).@"struct".layout == .@"packed"))) return;
-    if (comptime apiName(T) == null) return;
-    if (comptime @typeInfo(T) == .@"enum" and @typeInfo(T).@"enum".field_names.len == 0) return;
+    const name = comptime apiName(T) orelse "";
+    if (comptime name.len == 0 or (kindOf(name) != .@"enum" and kindOf(name) != .flags)) return;
     const n = try cType(g.arena, T);
     if (g.emitted.contains(n)) return;
     try g.out.print("enum {s} : {s};\ntypedef enum {s} {s};\n", .{ n, intC(intOf(T)), n, n });
@@ -501,7 +456,7 @@ fn forwardFor(g: *Gen, comptime T: type) !void {
     }
 }
 
-const markers = [_][]const u8{ "meta", "nullable", "table", "span_kind", "span_pool", "empty", "c_array", "boolean_in", "fourcc", "Some", "is_table", "not_observed", "role_unknown", "tables", "version_word", "type_index", "top_position" };
+const markers = [_][]const u8{ "meta", "nullable", "table", "span_kind", "span_pool", "empty", "c_array", "boolean_in", "fourcc", "Some", "is_table", "not_observed", "role_unknown", "tables" };
 
 fn pascalOf(arena: std.mem.Allocator, snake_name: []const u8) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
@@ -745,10 +700,11 @@ fn referenced() [Table.count]bool {
     @setEvalBranchQuota(1_000_000);
     var out: [Table.count]bool = @splat(false);
     for (metas) |m| {
-        for (@typeInfo(m.row).@"struct".field_types) |F| {
-            if (comptime isRef(F)) out[@backingInt(@as(Table, F.table))] = true;
-            if (comptime isRun(F)) out[@backingInt(@as(Table, F.table))] = true;
-        }
+        for (@typeInfo(m.row).@"struct".field_types) |F| switch (formOf(F)) {
+            .ref => |r| out[@backingInt(r.table)] = true,
+            .run => |t| out[@backingInt(t)] = true,
+            else => {},
+        };
         for (m.select) |sel| for (sel.cases) |c| switch (c.is) {
             .row, .rows => |t| out[@backingInt(t)] = true,
             else => {},
@@ -815,8 +771,8 @@ fn writeFlags(g: *Gen, comptime name: []const u8) !void {
     try g.emitted.put(g.arena, n, {});
 }
 
-fn spanPrefix(comptime T: type) []const u8 {
-    return switch (T.span_kind) {
+fn spanPrefix(kind: table.SpanKind) []const u8 {
+    return switch (kind) {
         .text, .utf8 => "text: ",
         .undecoded => "undecoded: ",
         .classed => "classed: ",
@@ -835,21 +791,27 @@ fn writeStruct(g: *Gen, comptime name: []const u8, comptime S: type) !void {
     var members: std.ArrayList(Member) = .empty;
     inline for (info.field_names, info.field_types) |f, F| {
         const raw = g.doc(name ++ "." ++ f);
-        if (comptime isRun(F)) {
-            const row = try std.fmt.allocPrint(g.arena, "lw_{s}_row", .{@tagName(F.table)});
-            try members.append(g.arena, .{ .decl = try std.fmt.allocPrint(g.arena, "  {s} {s}_first;", .{ row, f }), .doc = try softText(g.arena, raw) });
-            try members.append(g.arena, .{ .decl = try std.fmt.allocPrint(g.arena, "  uint32_t {s}_count;", .{f}), .doc = "" });
-        } else if (comptime isArray(F)) {
-            const el = @typeInfo(F).@"struct".field_names;
-            var names: std.ArrayList(u8) = .empty;
-            inline for (el, 0..) |e, i| {
-                if (i != 0) try names.appendSlice(g.arena, ", ");
-                try names.appendSlice(g.arena, e);
-            }
-            try members.append(g.arena, .{ .decl = try std.fmt.allocPrint(g.arena, "  {s} {s}[{d}];", .{ try cType(g.arena, F.c_array), f, el.len }), .doc = try withSuffix(g.arena, raw, try std.fmt.allocPrint(g.arena, "{s}: ", .{names.items}), "") });
-        } else {
-            const prefix = comptime if (isSpan(F)) spanPrefix(F) else "";
-            try members.append(g.arena, .{ .decl = try std.fmt.allocPrint(g.arena, "  {s} {s};", .{ try cType(g.arena, F), unquote(f) }), .doc = try withSuffix(g.arena, raw, prefix, "") });
+        switch (comptime formOf(F)) {
+            .run => |t| {
+                const row = try std.fmt.allocPrint(g.arena, "lw_{s}_row", .{@tagName(t)});
+                try members.append(g.arena, .{ .decl = try std.fmt.allocPrint(g.arena, "  {s} {s}_first;", .{ row, f }), .doc = try softText(g.arena, raw) });
+                try members.append(g.arena, .{ .decl = try std.fmt.allocPrint(g.arena, "  uint32_t {s}_count;", .{f}), .doc = "" });
+            },
+            .array => |a| {
+                var names: std.ArrayList(u8) = .empty;
+                inline for (a.names, 0..) |e, i| {
+                    if (i != 0) try names.appendSlice(g.arena, ", ");
+                    try names.appendSlice(g.arena, e);
+                }
+                try members.append(g.arena, .{ .decl = try std.fmt.allocPrint(g.arena, "  {s} {s}[{d}];", .{ try cType(g.arena, a.element), f, a.names.len }), .doc = try withSuffix(g.arena, raw, try std.fmt.allocPrint(g.arena, "{s}: ", .{names.items}), "") });
+            },
+            else => |form| {
+                const prefix = comptime switch (form) {
+                    .span => |sp| spanPrefix(sp.kind),
+                    else => "",
+                };
+                try members.append(g.arena, .{ .decl = try std.fmt.allocPrint(g.arena, "  {s} {s};", .{ try cType(g.arena, F), unquote(f) }), .doc = try withSuffix(g.arena, raw, prefix, "") });
+            },
         }
     }
     try writeMembers(out, members.items);
@@ -914,15 +876,7 @@ pub const helpers = struct {
     pub const Kind_ = Kind;
     pub const notObservedIn = notObserved;
     pub const roleUnknownIn = roleUnknown;
-    pub const isSpanType = isSpan;
-    pub const isRefType = isRef;
-    pub const isRunType = isRun;
-    pub const isArrayType = isArray;
-    pub const isBoolType = isBool;
-    pub const isKeyType = isKey;
-    pub const isNullableType = isNullable;
-    pub const isReservedType = isReserved;
-    pub const isHandleType = isHandle;
+    pub const formOfType = formOf;
     pub const apiNameOf = apiName;
     pub const intOfType = intOf;
     pub const cTypeOf = cType;

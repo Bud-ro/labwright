@@ -32,13 +32,13 @@ pub fn write(g: *gen.Generator) !void {
                 try out.print("\"{s}\": ", .{f});
                 const v = @field(row, f);
                 const F = @TypeOf(v);
-                if (F == api.table.CatalogText) {
-                    try std.json.Stringify.value(pool.bytes[v.at..][0..v.len], .{}, out);
-                } else if (comptime @typeInfo(F) == .@"enum" and F != api.TypeCodeKey and F != api.ClassCodeKey and !@hasDecl(F, "fourcc") and @typeInfo(F).@"enum".field_names.len > 1) {
-                    try out.print("\"{s}\"", .{if (std.enums.tagName(F, v)) |n| n else "?"});
-                } else if (comptime @typeInfo(F) == .@"enum") {
-                    try out.print("{d}", .{@backingInt(v)});
-                } else try out.print("{d}", .{v});
+                switch (comptime gen.helpers.formOfType(F)) {
+                    .span => try std.json.Stringify.value(pool.bytes[v.at..][0..v.len], .{}, out),
+                    .enumeration, .table => try out.print("\"{s}\"", .{if (std.enums.tagName(F, v)) |n| n else "?"}),
+                    .key, .ref, .nullable, .reserved, .scalar, .fourcc, .float_bits, .version_word, .type_index, .top_position, .any_row => try out.print("{d}", .{@backingInt(v)}),
+                    .int, .float, .boolean, .flags => try out.print("{d}", .{v}),
+                    .void, .untyped, .run, .array, .@"struct", .handle, .pointer => @compileError("a catalog row holds no " ++ @typeName(F)),
+                }
             }
             try out.writeAll(if (i + 1 == rows.len) "}\n" else "},\n");
         }

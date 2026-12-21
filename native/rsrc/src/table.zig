@@ -234,9 +234,6 @@ pub const FloatBits = enum(u32) {
 pub const VersionWord = enum(u32) {
     _,
 
-    /// Marks the type as a version word.
-    pub const version_word = true;
-
     /// The major version.
     pub fn major(v: VersionWord) u8 {
         const bcd: u8 = @truncate(@backingInt(v) >> 24);
@@ -281,9 +278,6 @@ pub const TypesIn = enum {
 /// LW_T_TYPE. The table's `types_in` says which pool.
 pub const TypeIndex = enum(u32) {
     _,
-
-    /// Marks the type as a type index.
-    pub const type_index = true;
 };
 
 /// A top-level position: an entry of a pool's top-level list counted from 1, position p being the
@@ -291,9 +285,6 @@ pub const TypeIndex = enum(u32) {
 /// pool.
 pub const TopPosition = enum(u32) {
     _,
-
-    /// Marks the type as a top-level position.
-    pub const top_position = true;
 };
 
 /// A key of catalog table `t`, held in `Backing`: an unsigned integer, or `Fourcc`.
@@ -387,16 +378,6 @@ pub fn Optional(comptime T: type) type {
     };
 }
 
-/// Whether `F` is a row reference, optional or not.
-pub fn isRef(comptime F: type) bool {
-    return @typeInfo(F) == .@"enum" and @hasDecl(F, "nullable") and @TypeOf(F.table) != void;
-}
-
-/// Whether `F` is an optional unsigned integer.
-pub fn isOptionalInt(comptime F: type) bool {
-    return @typeInfo(F) == .@"enum" and @hasDecl(F, "nullable") and @TypeOf(F.table) == void;
-}
-
 /// Padding that the file does not hold, and is zero.
 pub fn Reserved(comptime T: type) type {
     return enum(T) {
@@ -451,6 +432,105 @@ pub const Colors = extern struct {
     /// The C header holds it as an array of its fields.
     pub const c_array = Optional(u32);
 };
+
+/// What a type of the declarations holds: a field of a row, a parameter or result of a function,
+/// or a declared type. `formOf` gives it; every reader of the declarations switches on it.
+pub fn Form(comptime Table: type) type {
+    return union(enum) {
+        /// `void`.
+        void,
+        /// `anyopaque`: the rows of a table a function hands out.
+        untyped,
+        /// An integer.
+        int,
+        /// `f32` or `f64`.
+        float,
+        /// A boolean held in this integer (`Bool`).
+        boolean: type,
+        /// An unsigned integer with all ones for none (`Optional` of an integer).
+        nullable: type,
+        /// Padding of this integer that is zero (`Reserved`).
+        reserved: type,
+        /// `Fourcc`.
+        fourcc,
+        /// `FloatBits`.
+        float_bits,
+        /// `VersionWord`.
+        version_word,
+        /// `TypeIndex`.
+        type_index,
+        /// `TopPosition`.
+        top_position,
+        /// `AnyRow`.
+        any_row,
+        /// A table: `Table`, or `Open(Table)`.
+        table,
+        /// A key of a catalog table (`Key`).
+        key: struct { table: Table, int: type, fourcc: bool },
+        /// A row of a table (`Ref`, or `Optional` of one).
+        ref: struct { table: Table, nullable: bool },
+        /// Rows of a table (`Run`).
+        run: Table,
+        /// Bytes of a pool (`Span`).
+        span: struct { kind: SpanKind, pool: Pool },
+        /// One element per name (`Rect`, `Point`, `Size`, `Colors`).
+        array: struct { element: type, names: []const [:0]const u8 },
+        /// An enumeration that names values.
+        enumeration,
+        /// An enumeration that names no value.
+        scalar,
+        /// A set of flags: a `packed struct` of booleans.
+        flags,
+        /// An `extern struct`.
+        @"struct",
+        /// A type a program holds only by pointer: an `opaque` or a struct of no fixed layout.
+        handle,
+        /// A pointer, or an optional one.
+        pointer: struct { child: type, @"const": bool, many: bool, nullable: bool },
+    };
+}
+
+/// What `T`, a type of the declarations of `Table`'s tables, holds.
+pub fn formOf(comptime Table: type, comptime T: type) Form(Table) {
+    @setEvalBranchQuota(10_000_000);
+    if (T == Table or T == Open(Table)) return .table;
+    if (T == Fourcc) return .fourcc;
+    if (T == FloatBits) return .float_bits;
+    if (T == VersionWord) return .version_word;
+    if (T == TypeIndex) return .type_index;
+    if (T == TopPosition) return .top_position;
+    if (T == AnyRow) return .any_row;
+    return switch (@typeInfo(T)) {
+        .void => .void,
+        .@"opaque" => if (T == anyopaque) .untyped else .handle,
+        .int => .int,
+        .float => .float,
+        .pointer => |p| .{ .pointer = .{ .child = p.child, .@"const" = p.attrs.@"const", .many = p.size == .many, .nullable = false } },
+        .optional => |o| switch (@typeInfo(o.child)) {
+            .pointer => |p| .{ .pointer = .{ .child = p.child, .@"const" = p.attrs.@"const", .many = p.size == .many, .nullable = true } },
+            else => @compileError("an optional that is not a pointer: " ++ @typeName(T)),
+        },
+        .@"enum" => |e| if (@hasDecl(T, "nullable"))
+            (if (@TypeOf(T.table) == void) .{ .nullable = e.tag_type } else .{ .ref = .{ .table = T.table, .nullable = T.nullable } })
+        else if (@hasDecl(T, "fourcc") and @hasDecl(T, "table"))
+            .{ .key = .{ .table = T.table, .int = e.tag_type, .fourcc = T.fourcc } }
+        else if (e.field_names.len == 1 and std.mem.eql(u8, e.field_names[0], "zero"))
+            .{ .reserved = e.tag_type }
+        else if (e.field_names.len == 0) .scalar else .enumeration,
+        .@"struct" => |s| if (@hasDecl(T, "boolean_in"))
+            .{ .boolean = T.boolean_in }
+        else if (@hasDecl(T, "span_kind"))
+            .{ .span = .{ .kind = T.span_kind, .pool = T.span_pool } }
+        else if (@hasDecl(T, "c_array"))
+            .{ .array = .{ .element = T.c_array, .names = s.field_names } }
+        else switch (s.layout) {
+            .@"packed" => .flags,
+            .@"extern" => if (@hasDecl(T, "table")) .{ .run = T.table } else .@"struct",
+            .auto => .handle,
+        },
+        else => @compileError("the declarations hold no " ++ @typeName(T)),
+    };
+}
 
 /// What a field holds when a case of its selector holds.
 pub fn Meaning(comptime Table: type) type {
@@ -528,7 +608,7 @@ pub fn select(comptime R: type, comptime Table: type, comptime field: std.meta.F
     switch (otherwise) {
         .nothing => {},
         .selected_table_row => if (F != AnyRow or @FieldType(R, @tagName(by)) != Table) @compileError(@tagName(field) ++ " names a row of the table " ++ @tagName(by) ++ " names only as an AnyRow selected by a Table"),
-        .next_key_part => if (!@hasDecl(F, "fourcc")) @compileError(@tagName(field) ++ " is the first part of a key only as a Key"),
+        .next_key_part => if (formOf(Table, F) != .key) @compileError(@tagName(field) ++ " is the first part of a key only as a Key"),
     }
     var out: [cases.len]Case(Table) = undefined;
     for (cases, &out) |c, *o| o.* = .{ .value = valueOf(c.when), .mask = maskOf(c.when), .also = c.also, .is = c.is };
@@ -713,10 +793,11 @@ pub fn packKey(comptime Api: type, comptime t: Api.Table, key: KeyOf(Api, t)) u6
         const part = @field(key, name);
         const P = @TypeOf(part);
         const bits = @bitSizeOf(P);
-        const raw: u64 = if (comptime @typeInfo(P) == .@"struct" and @hasDecl(P, "span_kind")) (@as(u64, part.at) << 32) | part.len else switch (@typeInfo(P)) {
-            .@"enum" => @backingInt(part),
+        const raw: u64 = switch (comptime formOf(Api.Table, P)) {
+            .span => (@as(u64, part.at) << 32) | part.len,
             .int => @as(@Int(.unsigned, bits), @bitCast(part)),
-            else => @compileError("no key part of " ++ @typeName(P)),
+            .key, .ref, .table, .enumeration, .scalar, .fourcc, .float_bits, .version_word, .type_index, .top_position, .any_row, .nullable, .reserved => @backingInt(part),
+            .void, .untyped, .float, .boolean, .run, .array, .flags, .@"struct", .handle, .pointer => @compileError("no key part of " ++ @typeName(P)),
         };
         v |= raw << @intCast(shift);
         shift += bits;

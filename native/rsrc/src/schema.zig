@@ -34,10 +34,10 @@ fn snake(comptime pascal: []const u8) [:0]const u8 {
 }
 
 fn declName(comptime T: type) ?[]const u8 {
-    for (@typeInfo(api).@"struct".decl_names) |name| {
-        const v = @field(api, name);
+    inline for (api.sections) |S| for (@typeInfo(S).@"struct".decl_names) |name| {
+        const v = @field(S, name);
         if (@TypeOf(v) == type and v == T) return name;
-    }
+    };
     return null;
 }
 
@@ -68,54 +68,48 @@ fn selects(comptime R: type, comptime name: []const u8) bool {
 }
 
 fn shapeOf(comptime R: type, comptime name: []const u8, comptime F: type) Shape {
-    if (F == Table) return .{ .type = if (selects(R, name)) .table else .table_id };
-    if (F == f64) return .{ .type = .f64 };
-    if (F == declare.FloatBits) return .{ .type = .f32 };
-    if (F == declare.Fourcc) return .{ .type = .fourcc };
-    if (F == declare.VersionWord or F == declare.TypeIndex or F == declare.TopPosition) return .{ .type = .u32 };
-    if (F == declare.AnyRow) return .{ .type = .row };
-    switch (@typeInfo(F)) {
-        .int => return .{ .type = intType(F) },
-        .@"enum" => |e| {
-            if (declare.isRef(F)) return .{ .type = .row, .refers = @backingInt(@as(Table, F.table)), .flags = .{ .nullable = F.nullable } };
-            if (@hasDecl(F, "fourcc") and @hasDecl(F, "table")) {
-                if (F.fourcc) return .{ .type = .fourcc, .refers = @backingInt(@as(Table, F.table)) };
-                const own = for (metas) |m| {
-                    if (m.row == R) break m.table == F.table;
-                } else false;
-                return if (own) .{ .type = intType(e.tag_type) } else .{ .type = .code, .refers = @backingInt(@as(Table, F.table)) };
-            }
-            if (declare.isOptionalInt(F)) return .{ .type = intType(e.tag_type), .flags = .{ .nullable = true } };
-            if (e.field_names.len == 1 and std.mem.eql(u8, e.field_names[0], "zero")) return .{ .type = intType(e.tag_type) };
-            const n = declName(F) orelse @compileError("no declaration of " ++ @typeName(F));
-            return .{ .type = intType(e.tag_type), .values = snake(n), .flags = .{ .open = e.mode == .nonexhaustive } };
-        },
-        .@"struct" => |s| {
-            if (@hasDecl(F, "boolean_in")) return .{ .type = .boolean };
-            if (@hasDecl(F, "span_kind")) return .{ .type = switch (F.span_kind) {
-                .text => .text,
-                .utf8 => .text,
-                .bytes => .span,
-                .undecoded => .undecoded,
-                .classed => .classed,
-            }, .refers = if (F.span_kind == .text) @backingInt(Table.utf8_text) else api.no_table };
-            if (@hasDecl(F, "table")) return .{ .type = .rows, .refers = @backingInt(@as(Table, F.table)) };
-            if (s.layout == .@"packed") {
-                const n = declName(F) orelse @compileError("no declaration of " ++ @typeName(F));
-                return .{ .type = intType(s.backing_integer.?), .values = snake(n) };
-            }
-        },
-        else => {},
-    }
-    @compileError("no field type for " ++ @typeName(F));
+    return switch (declare.formOf(Table, F)) {
+        .table => .{ .type = if (selects(R, name)) .table else .table_id },
+        .float => .{ .type = if (F == f64) .f64 else .f32 },
+        .float_bits => .{ .type = .f32 },
+        .fourcc => .{ .type = .fourcc },
+        .version_word, .type_index, .top_position => .{ .type = .u32 },
+        .any_row => .{ .type = .row },
+        .int => .{ .type = intType(F) },
+        .ref => |r| .{ .type = .row, .refers = @backingInt(r.table), .flags = .{ .nullable = r.nullable } },
+        .key => |k| if (k.fourcc)
+            .{ .type = .fourcc, .refers = @backingInt(k.table) }
+        else if (for (metas) |m| {
+            if (m.row == R) break m.table == k.table;
+        } else false)
+            .{ .type = intType(k.int) }
+        else
+            .{ .type = .code, .refers = @backingInt(k.table) },
+        .nullable => |B| .{ .type = intType(B), .flags = .{ .nullable = true } },
+        .reserved => |B| .{ .type = intType(B) },
+        .enumeration, .scalar => .{ .type = intType(@typeInfo(F).@"enum".tag_type), .values = snake(declName(F) orelse @compileError("no declaration of " ++ @typeName(F))), .flags = .{ .open = @typeInfo(F).@"enum".mode == .nonexhaustive } },
+        .flags => .{ .type = intType(@typeInfo(F).@"struct".backing_integer.?), .values = snake(declName(F) orelse @compileError("no declaration of " ++ @typeName(F))) },
+        .boolean => .{ .type = .boolean },
+        .span => |sp| .{ .type = switch (sp.kind) {
+            .text => .text,
+            .utf8 => .text,
+            .bytes => .span,
+            .undecoded => .undecoded,
+            .classed => .classed,
+        }, .refers = if (sp.kind == .text) @backingInt(Table.utf8_text) else api.no_table },
+        .run => |t| .{ .type = .rows, .refers = @backingInt(t) },
+        .void, .untyped, .array, .@"struct", .handle, .pointer => @compileError("no field type for " ++ @typeName(F)),
+    };
 }
 
 fn fieldCount(comptime R: type) usize {
     var n = 0;
-    for (@typeInfo(R).@"struct".field_types) |F| n += if (@typeInfo(F) == .@"struct" and @hasDecl(F, "c_array")) @typeInfo(F).@"struct".field_names.len else 1;
+    for (@typeInfo(R).@"struct".field_types) |F| n += switch (declare.formOf(Table, F)) {
+        .array => |a| a.names.len,
+        else => 1,
+    };
     return n;
 }
-
 fn contains(list: []const [:0]const u8, name: []const u8) bool {
     for (list) |x| if (std.mem.eql(u8, x, name)) return true;
     return false;
@@ -148,13 +142,14 @@ fn fieldsOf(comptime m: declare.TableMeta(Table)) [fieldCount(m.row)]Field {
     for (@typeInfo(R).@"struct".field_names, @typeInfo(R).@"struct".field_types) |name, F| {
         const sorted = contains(m.sorted, name);
         const role_unknown = contains(m.role_unknown, name);
-        if (@typeInfo(F) == .@"struct" and @hasDecl(F, "c_array")) {
-            for (@typeInfo(F).@"struct".field_names) |e| {
-                const s = shapeOf(R, e, F.c_array);
+        if (declare.formOf(Table, F) == .array) {
+            const a = declare.formOf(Table, F).array;
+            for (a.names) |e| {
+                const s = shapeOf(R, e, a.element);
                 var flags = s.flags;
                 flags.sorted = sorted;
                 flags.role_unknown = role_unknown;
-                out[k] = .{ .name = name ++ "_" ++ e, .doc = "", .offset = @offsetOf(R, name) + @offsetOf(F, e), .size = @sizeOf(F.c_array), .type = s.type, .is_key = 0, .refers = s.refers, .values = s.values, .flags = flags, .case_count = 0, .selector = null, .cases = null };
+                out[k] = .{ .name = name ++ "_" ++ e, .doc = "", .offset = @offsetOf(R, name) + @offsetOf(F, e), .size = @sizeOf(a.element), .type = s.type, .is_key = 0, .refers = s.refers, .values = s.values, .flags = flags, .case_count = 0, .selector = null, .cases = null };
                 k += 1;
             }
             continue;

@@ -45,96 +45,91 @@ fn summaryEnd(text: []const u8) usize {
 }
 
 fn bitsOf(comptime T: type) u16 {
-    return @typeInfo(h.intOfType(T)).int.bits;
+    return @typeInfo(T).int.bits;
 }
 
 fn writeType(c: Ctx, comptime T: type) !void {
     const j = c.j;
+    const form = comptime h.formOfType(T);
     try j.beginObject();
-    if (T == Table or T == h.open_table) {
-        try c.field("kind", "table");
-    } else if (T == void) {
-        try c.field("kind", "void");
-    } else if (T == f64 or T == f32) {
-        try c.field("kind", "float");
-        try c.field("bits", @bitSizeOf(T));
-    } else if (T == table.Fourcc) {
-        try c.field("kind", "fourcc");
-    } else if (T == table.FloatBits) {
-        try c.field("kind", "float_bits");
-    } else if (T == table.VersionWord) {
-        try c.field("kind", "version_word");
-    } else if (T == table.TypeIndex) {
-        try c.field("kind", "type_index");
-    } else if (T == table.TopPosition) {
-        try c.field("kind", "top_position");
-    } else if (T == table.AnyRow) {
-        try c.field("kind", "any_row");
-    } else if (comptime h.isBoolType(T)) {
-        try c.field("kind", "bool");
-        try c.field("bits", @bitSizeOf(T));
-    } else if (comptime h.isNullableType(T)) {
-        try c.field("kind", "nullable");
-        try c.field("bits", bitsOf(T));
-    } else if (comptime h.isReservedType(T)) {
-        try c.field("kind", "reserved");
-        try c.field("bits", bitsOf(T));
-    } else if (comptime h.isKeyType(T)) {
-        try c.field("kind", "key");
-        try c.field("table", @tagName(@as(Table, T.table)));
-        try c.field("bits", bitsOf(T));
-        try c.field("fourcc", T.fourcc);
-    } else if (comptime h.isRefType(T)) {
-        try c.field("kind", "row");
-        try c.field("table", @tagName(@as(Table, T.table)));
-        try c.field("optional", T.nullable);
-    } else if (comptime h.isRunType(T)) {
-        try c.field("kind", "run");
-        try c.field("table", @tagName(@as(Table, T.table)));
-    } else if (comptime h.isSpanType(T)) {
-        try c.field("kind", "span");
-        try c.field("span", @tagName(T.span_kind));
-        try c.field("pool", @tagName(T.span_pool));
-    } else if (comptime h.isArrayType(T)) {
-        try c.field("kind", "array");
-        try j.objectField("element");
-        try writeType(c, T.c_array);
-        try c.field("names", @typeInfo(T).@"struct".field_names);
-    } else if (comptime @typeInfo(T) == .int) {
-        try c.field("kind", "int");
-        try c.field("bits", @typeInfo(T).int.bits);
-        try c.field("signed", @typeInfo(T).int.signedness == .signed);
-    } else if (comptime @typeInfo(T) == .pointer or @typeInfo(T) == .optional) {
-        const nullable = @typeInfo(T) == .optional;
-        const P = if (nullable) @typeInfo(T).optional.child else T;
-        const p = @typeInfo(P).pointer;
-        try c.field("kind", "pointer");
-        try c.field("nullable", nullable);
-        try c.field("const", p.attrs.@"const");
-        try c.field("many", p.size == .many);
-        try j.objectField("to");
-        if (p.child == anyopaque) {
-            try j.beginObject();
-            try c.field("kind", "rows");
-            try j.endObject();
-        } else try writeType(c, p.child);
-    } else if (comptime h.apiNameOf(T)) |n| {
-        const kind = comptime h.kind(n);
-        try c.field("kind", switch (kind) {
-            .@"enum" => "enum",
-            .flags => "flags",
-            .@"struct" => "struct",
-            .handle => "handle",
-            else => @compileError("no type kind for " ++ n),
-        });
-        try c.field("name", n);
-    } else @compileError("gen_api_json has no type for " ++ @typeName(T));
-    if (comptime !h.isRunType(T) and !h.isArrayType(T)) try c.field("c_type", try h.cTypeOf(c.g.arena, T));
+    switch (form) {
+        .void, .table, .fourcc, .float_bits, .version_word, .type_index, .top_position, .any_row => try c.field("kind", @tagName(form)),
+        .untyped => try c.field("kind", "rows"),
+        .float => {
+            try c.field("kind", "float");
+            try c.field("bits", @bitSizeOf(T));
+        },
+        .boolean => |B| {
+            try c.field("kind", "bool");
+            try c.field("bits", bitsOf(B));
+        },
+        .nullable, .reserved => |B| {
+            try c.field("kind", @tagName(form));
+            try c.field("bits", bitsOf(B));
+        },
+        .key => |k| {
+            try c.field("kind", "key");
+            try c.field("table", @tagName(k.table));
+            try c.field("bits", bitsOf(k.int));
+            try c.field("fourcc", k.fourcc);
+        },
+        .ref => |r| {
+            try c.field("kind", "row");
+            try c.field("table", @tagName(r.table));
+            try c.field("optional", r.nullable);
+        },
+        .run => |t| {
+            try c.field("kind", "run");
+            try c.field("table", @tagName(t));
+        },
+        .span => |sp| {
+            try c.field("kind", "span");
+            try c.field("span", @tagName(sp.kind));
+            try c.field("pool", @tagName(sp.pool));
+        },
+        .array => |a| {
+            try c.field("kind", "array");
+            try j.objectField("element");
+            try writeType(c, a.element);
+            try c.field("names", a.names);
+        },
+        .int => {
+            try c.field("kind", "int");
+            try c.field("bits", bitsOf(T));
+            try c.field("signed", @typeInfo(T).int.signedness == .signed);
+        },
+        .pointer => |p| {
+            try c.field("kind", "pointer");
+            try c.field("nullable", p.nullable);
+            try c.field("const", p.@"const");
+            try c.field("many", p.many);
+            try j.objectField("to");
+            try writeType(c, p.child);
+        },
+        .enumeration, .scalar, .flags, .@"struct", .handle => {
+            const n = comptime h.apiNameOf(T) orelse @compileError("gen_api_json has no type for " ++ @typeName(T));
+            try c.field("kind", switch (comptime h.kind(n)) {
+                .@"enum" => "enum",
+                .flags => "flags",
+                .@"struct" => "struct",
+                .handle => "handle",
+                else => @compileError("no type kind for " ++ n),
+            });
+            try c.field("name", n);
+        },
+    }
+    switch (form) {
+        .run, .array, .untyped => {},
+        else => try c.field("c_type", try h.cTypeOf(c.g.arena, T)),
+    }
     try j.endObject();
 }
 
 fn indexCount(comptime F: type) usize {
-    return if (comptime h.isArrayType(F)) @typeInfo(F).@"struct".field_names.len else 1;
+    return switch (h.formOfType(F)) {
+        .array => |a| a.names.len,
+        else => 1,
+    };
 }
 
 fn contains(list: []const [:0]const u8, name: []const u8) bool {
@@ -158,7 +153,7 @@ fn writeFields(c: Ctx, comptime owner: []const u8, comptime S: type, comptime me
         try c.doc(owner ++ "." ++ f);
         if (meta) |m| {
             try c.field("index", index);
-            if (comptime h.isArrayType(F)) {
+            if (comptime h.formOfType(F) == .array) {
                 var ix: [indexCount(F)]usize = undefined;
                 for (&ix, 0..) |*x, k| x.* = index + k;
                 try c.field("indices", ix);
@@ -197,7 +192,7 @@ fn writeMeaning(c: Ctx, is: table.Meaning(Table)) !void {
 fn whenName(comptime S: type, comptime by: []const u8, value: u32) ?[]const u8 {
     const B = @FieldType(S, by);
     if (B == Table) return if (Table.of(@intCast(value))) |t| @tagName(t) else null;
-    if (comptime h.isBoolType(B)) return if (value == 1) "true" else "false";
+    if (comptime h.formOfType(B) == .boolean) return if (value == 1) "true" else "false";
     switch (@typeInfo(B)) {
         .@"enum" => |e| inline for (e.field_names, e.field_values) |n, v| if (v == value) return n,
         .@"struct" => |s| inline for (s.field_names, s.field_types) |n, T| if (T == bool and (@as(u64, 1) << @bitOffsetOf(B, n)) == value) return n,
@@ -348,7 +343,7 @@ fn writeTable(c: Ctx, comptime t: Table) !void {
     comptime var shift: u16 = 0;
     inline for (m.key) |k| {
         const F = @FieldType(m.row, k);
-        const span = comptime h.isSpanType(F);
+        const span = comptime h.formOfType(F) == .span;
         const bits: u16 = if (span) 64 else @bitSizeOf(F);
         try j.beginObject();
         try c.field("field", k);
@@ -442,7 +437,7 @@ fn groupOf(comptime t: Table) ?usize {
 
 fn handleOut(comptime P: type) bool {
     const outer = @typeInfo(@typeInfo(P).optional.child).pointer.child;
-    return @typeInfo(outer) == .optional and h.isHandleType(@typeInfo(@typeInfo(outer).optional.child).pointer.child);
+    return @typeInfo(outer) == .optional and h.formOfType(@typeInfo(@typeInfo(outer).optional.child).pointer.child) == .handle;
 }
 
 /// Writes the description of the declarations `g` holds the docs of: one member per line at the

@@ -9,14 +9,11 @@ const enum_limit = 64;
 const all_tables = std.enums.values(Table)[0..Table.count].*;
 
 fn isEnumeration(comptime F: type) bool {
-    if (@typeInfo(F) != .@"enum") return false;
-    const e = @typeInfo(F).@"enum";
-    if (e.field_names.len == 0 or @hasDecl(F, "nullable") or @hasDecl(F, "value") or @hasDecl(F, "fourcc")) return false;
-    return !(e.field_names.len == 1 and std.mem.eql(u8, e.field_names[0], "zero"));
+    return law.types.table.formOf(Table, F) == .enumeration;
 }
 
 fn isFlagSet(comptime F: type) bool {
-    return @typeInfo(F) == .@"struct" and @typeInfo(F).@"struct".layout == .@"packed" and !@hasDecl(F, "boolean_in");
+    return law.types.table.formOf(Table, F) == .flags;
 }
 
 fn allowedMask(comptime E: type) ?u64 {
@@ -64,7 +61,7 @@ fn derivedEnumFieldsNamed(ctx: *Ctx) void {
 }
 
 fn fileContent(comptime F: type) bool {
-    return (isEnumeration(F) or isFlagSet(F)) and F != law.types.Rule and F != law.types.FaultReason and F != Table;
+    return (isEnumeration(F) or isFlagSet(F)) and F != law.types.Rule and F != law.types.FaultReason;
 }
 
 const Held = struct { types: []const type, first: []const usize, count: usize };
