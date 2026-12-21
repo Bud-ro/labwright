@@ -17,10 +17,6 @@ const Refusal = api.Refusal;
 const Form = api.RecordFlags;
 const gpa = doc_file.gpa;
 
-comptime {
-    if (@as(Table, @fromBackingInt(Table.stored_count)) != .fault) @compileError("fault is not the table that follows the stored tables");
-}
-
 pub const Edit = struct {
     base: *const Doc,
     tables: [Table.count]?*Block = @splat(null),
@@ -83,7 +79,8 @@ pub const Edit = struct {
         const doc = gpa.create(Doc) catch return .out_of_memory;
         doc.* = .{ .refs = .init(1), .tables = @splat(null), .stored_pool = null, .inners = null };
         const base = e.base;
-        for (0..Table.stored_count + 1) |i| {
+        for (doc_file.parsed) |t| {
+            const i = t.id();
             if (e.replaced[i]) {
                 doc.tables[i] = e.tables[i];
                 e.tables[i] = null;

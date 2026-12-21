@@ -38,7 +38,7 @@ pub const Tables = struct {
     doc: ?*const Doc = null,
 
     pub fn ofBuilder(b: *const Builder) Tables {
-        return .{ .t = .{ .types = b.type.items, .words = b.word.items, .texts = b.text.items, .pool = b.pool.items, .overrides = &b.overrides }, .builder = b };
+        return .{ .t = .{ .types = b.tables.type.items, .words = b.tables.word.items, .texts = b.tables.text.items, .pool = b.pool.items, .overrides = &b.overrides }, .builder = b };
     }
 
     pub fn ofDoc(doc: *const Doc, overrides: *const doc_file.Overrides) Tables {
@@ -46,7 +46,7 @@ pub const Tables = struct {
     }
 
     pub fn get(tb: *const Tables, comptime t: Table) []const api.Row(t) {
-        if (tb.builder) |b| return @field(b, @tagName(t)).items;
+        if (tb.builder) |b| return @field(b.tables, @tagName(t)).items;
         return tb.doc.?.get(t);
     }
 
@@ -99,15 +99,15 @@ const Converter = struct {
     }
 
     fn body(c: *Converter, row: u32) api.table.Undecoded {
-        return c.b.section.items[row].body.at(c.b.@"opaque".items).bytes;
+        return c.b.tables.section.items[row].body.at(c.b.tables.@"opaque".items).bytes;
     }
 
     fn isOpaque(c: *Converter, row: u32) bool {
-        return c.b.section.items[row].body_table == .@"opaque";
+        return c.b.tables.section.items[row].body_table == .@"opaque";
     }
 
     fn fault(c: *Converter, row: u32, at: usize, reason: Reason) error{OutOfMemory}!void {
-        try c.b.fault.append(gpa, .{ .section = .of(row), .at = @intCast(at), .reason = reason });
+        try c.b.tables.fault.append(gpa, .{ .section = .of(row), .at = @intCast(at), .reason = reason });
     }
 
     fn tried(c: *Converter, row: u32, m: Builder.Marks, result: anytype, reason: Reason) error{OutOfMemory}!?@typeInfo(@TypeOf(result)).error_union.payload {
@@ -136,9 +136,9 @@ const Converter = struct {
             try c.fault(row, mismatchAt(c.out.list.items, data), .reencode_differs);
             return false;
         }
-        c.dropped.items[c.b.section.items[row].body.index()] = true;
-        c.b.section.items[row].body_table = table;
-        c.b.section.items[row].body = .of(head);
+        c.dropped.items[c.b.tables.section.items[row].body.index()] = true;
+        c.b.tables.section.items[row].body_table = table;
+        c.b.tables.section.items[row].body = .of(head);
         return true;
     }
 };
@@ -150,7 +150,7 @@ fn mismatchAt(a: []const u8, b: []const u8) usize {
 fn ordinal(b: *const Builder, row: u32) u32 {
     var k: u32 = 0;
     var r = row;
-    while (r > 0 and b.section.items[r - 1].tag == b.section.items[row].tag) : (r -= 1) k += 1;
+    while (r > 0 and b.tables.section.items[r - 1].tag == b.tables.section.items[row].tag) : (r -= 1) k += 1;
     return k;
 }
 
@@ -167,9 +167,9 @@ fn firstVersion(sections: []const api.Section, opaques: []const api.Opaque, vers
 }
 
 fn governing(b: *const Builder, row: u32, own: ?u32) ?u32 {
-    if (b.file.items.len == 0 or b.file.items[0].kind != tag.library) return own;
-    const id = b.section.items[row].id;
-    for (b.section.items) |s| {
+    if (b.tables.file.items.len == 0 or b.tables.file.items[0].kind != tag.library) return own;
+    const id = b.tables.section.items[row].id;
+    for (b.tables.section.items) |s| {
         if (s.tag != tag.ucrf or s.id != id) continue;
         if (s.body_table != .file) return null;
         const inner = s.body.at(b.inners.items);
@@ -181,12 +181,12 @@ fn governing(b: *const Builder, row: u32, own: ?u32) ?u32 {
 pub fn convert(b: *Builder) error{OutOfMemory}!void {
     var c: Converter = .{ .b = b };
     defer c.deinit();
-    try c.dropped.appendNTimes(gpa, false, b.@"opaque".items.len);
-    const n: u32 = @intCast(b.section.items.len);
+    try c.dropped.appendNTimes(gpa, false, b.tables.@"opaque".items.len);
+    const n: u32 = @intCast(b.tables.section.items.len);
     var file_pool: ?u32 = null;
     for (0..n) |i| {
         const row: u32 = @intCast(i);
-        if (b.section.items[row].tag != tag.vctp or !c.isOpaque(row)) continue;
+        if (b.tables.section.items[row].tag != tag.vctp or !c.isOpaque(row)) continue;
         const span = c.body(row);
         const m = b.mark();
         const head = try c.tried(row, m, types.decodePool(b, b.pool.items[span.at..][0..span.len], span.at, row), .types_undecoded) orelse continue;
@@ -196,7 +196,7 @@ pub fn convert(b: *Builder) error{OutOfMemory}!void {
     defer map_ordinals.deinit(gpa);
     for (0..n) |i| {
         const row: u32 = @intCast(i);
-        if (b.section.items[row].tag != tag.tm80 or !c.isOpaque(row)) continue;
+        if (b.tables.section.items[row].tag != tag.tm80 or !c.isOpaque(row)) continue;
         const span = c.body(row);
         const m = b.mark();
         const head = try c.tried(row, m, maps.decodeMap(b, b.pool.items[span.at..][0..span.len], span.at, row, file_pool), .type_map_undecoded) orelse continue;
@@ -204,16 +204,16 @@ pub fn convert(b: *Builder) error{OutOfMemory}!void {
     }
     for (0..n) |i| {
         const row: u32 = @intCast(i);
-        if (b.section.items[row].tag != tag.dthp or !c.isOpaque(row)) continue;
+        if (b.tables.section.items[row].tag != tag.dthp or !c.isOpaque(row)) continue;
         const span = c.body(row);
         const m = b.mark();
         const head = try c.tried(row, m, maps.decodeHeapTypes(b, b.pool.items[span.at..][0..span.len], span.at, row), .heap_type_list_undecoded) orelse continue;
         _ = try c.adopt(row, .heap_type_list, head, m);
     }
-    const own = firstVersion(b.section.items, b.@"opaque".items, b.version.items, b.pool.items);
+    const own = firstVersion(b.tables.section.items, b.tables.@"opaque".items, b.tables.version.items, b.pool.items);
     for (0..n) |i| {
         const row: u32 = @intCast(i);
-        if (!tag.isLink(b.section.items[row].tag) or !c.isOpaque(row)) continue;
+        if (!tag.isLink(b.tables.section.items[row].tag) or !c.isOpaque(row)) continue;
         const span = c.body(row);
         const m = b.mark();
         const decoded = try links.decode(b, b.pool.items[span.at..][0..span.len], span.at, row, governing(b, row, own));
@@ -228,7 +228,7 @@ pub fn convert(b: *Builder) error{OutOfMemory}!void {
     }
     for (0..n) |i| {
         const row: u32 = @intCast(i);
-        if (b.section.items[row].tag != tag.dfds or !c.isOpaque(row)) continue;
+        if (b.tables.section.items[row].tag != tag.dfds or !c.isOpaque(row)) continue;
         const k = ordinal(b, row);
         var found: ?u32 = null;
         for (map_ordinals.items, 0..) |o, mi| {
@@ -242,7 +242,7 @@ pub fn convert(b: *Builder) error{OutOfMemory}!void {
             try c.fault(row, 0, .data_space_no_context);
             continue;
         };
-        const pool = b.type_map.items[map].pool.index() orelse {
+        const pool = b.tables.type_map.items[map].pool.index() orelse {
             try c.fault(row, 0, .data_space_no_context);
             continue;
         };
@@ -263,7 +263,7 @@ pub fn convert(b: *Builder) error{OutOfMemory}!void {
         if (!c.isOpaque(row)) continue;
         const span = c.body(row);
         const m = b.mark();
-        const head = try c.tried(row, m, declared.decode(b, b.section.items[row].tag, b.pool.items[span.at..][0..span.len], span.at, row, .{ .version = governing(b, row, own), .steps = &c.steps }), .declared_undecoded) orelse continue;
+        const head = try c.tried(row, m, declared.decode(b, b.tables.section.items[row].tag, b.pool.items[span.at..][0..span.len], span.at, row, .{ .version = governing(b, row, own), .steps = &c.steps }), .declared_undecoded) orelse continue;
         const h = head orelse continue;
         _ = try c.adopt(row, h.table, h.row, m);
     }
@@ -277,12 +277,12 @@ fn compact(b: *Builder, dropped: []const bool) error{OutOfMemory}!void {
     for (dropped, 0..) |d, i| {
         renumber[i] = kept;
         if (!d) {
-            b.@"opaque".items[kept] = b.@"opaque".items[i];
+            b.tables.@"opaque".items[kept] = b.tables.@"opaque".items[i];
             kept += 1;
         }
     }
-    b.@"opaque".shrinkRetainingCapacity(kept);
-    for (b.section.items) |*s| {
+    b.tables.@"opaque".shrinkRetainingCapacity(kept);
+    for (b.tables.section.items) |*s| {
         if (s.body_table == .@"opaque") s.body = .of(renumber[s.body.index()]);
     }
 }

@@ -67,15 +67,15 @@ fn class(b: *Builder, r: *R) error{OutOfMemory}!?Class {
     if ((r.be32() orelse return null) != class_levels) return null;
     const total = r.byte() orelse return null;
     const names = r.at;
-    const first = b.text.items.len;
+    const first = b.tables.text.items.len;
     while (true) {
         const n = r.byte() orelse return null;
         if (n == 0) break;
-        try b.text.append(gpa, .{ .text = .of(r.span(n) orelse return null) });
+        try b.tables.text.append(gpa, .{ .text = .of(r.span(n) orelse return null) });
     }
-    if (r.at - names != total or b.text.items.len == first) return null;
+    if (r.at - names != total or b.tables.text.items.len == first) return null;
     while ((r.at - start) % name_align != 0) if ((r.byte() orelse return null) != 0) return null;
-    var c: Class = .{ .parts = .{ .first = .of(first), .count = @intCast(b.text.items.len - first) }, .version = undefined, .end = 0 };
+    var c: Class = .{ .parts = .{ .first = .of(first), .count = @intCast(b.tables.text.items.len - first) }, .version = undefined, .end = 0 };
     for (&c.version) |*v| v.* = r.be16() orelse return null;
     const len = r.be32() orelse return null;
     if (!r.need(len)) return null;
@@ -182,27 +182,27 @@ fn frameRows(b: *Builder, d: []const u8, base: u32) error{OutOfMemory}!?u32 {
     const path_end = r.at + path_len;
     e.path_type = r.be16() orelse return null;
     const components = r.be16() orelse return null;
-    e.path_components = .{ .first = .of(b.text.items.len), .count = components };
+    e.path_components = .{ .first = .of(b.tables.text.items.len), .count = components };
     for (0..components) |_| {
         const n = r.byte() orelse return null;
-        try b.text.append(gpa, .{ .text = .of(r.span(n) orelse return null) });
+        try b.tables.text.append(gpa, .{ .text = .of(r.span(n) orelse return null) });
     }
     if (r.at != path_end) return null;
     e.composite = .of(r.counted() orelse return null);
     const layers = r.be32() orelse return null;
     if (layers > d.len) return null;
-    e.layers = .{ .first = .of(b.icon_layer.items.len), .count = layers };
-    for (0..layers) |_| try b.icon_layer.append(gpa, (try layer(b, &r)) orelse return null);
-    e.texts = .{ .first = .of(b.text.items.len), .count = trailer_texts };
-    for (0..trailer_texts) |_| try b.text.append(gpa, .{ .text = .of(r.counted() orelse return null) });
-    e.words = .{ .first = .of(b.word.items.len), .count = trailer_words };
-    for (0..trailer_words) |_| try b.word.append(gpa, .{ .value = r.be32() orelse return null });
+    e.layers = .{ .first = .of(b.tables.icon_layer.items.len), .count = layers };
+    for (0..layers) |_| try b.tables.icon_layer.append(gpa, (try layer(b, &r)) orelse return null);
+    e.texts = .{ .first = .of(b.tables.text.items.len), .count = trailer_texts };
+    for (0..trailer_texts) |_| try b.tables.text.append(gpa, .{ .text = .of(r.counted() orelse return null) });
+    e.words = .{ .first = .of(b.tables.word.items.len), .count = trailer_words };
+    for (0..trailer_words) |_| try b.tables.word.append(gpa, .{ .value = r.be32() orelse return null });
     e.font = .of(r.counted() orelse return null);
-    e.end_bytes = .{ .first = .of(b.word.items.len), .count = trailer_bytes };
-    for (0..trailer_bytes) |_| try b.word.append(gpa, .{ .value = r.byte() orelse return null });
+    e.end_bytes = .{ .first = .of(b.tables.word.items.len), .count = trailer_bytes };
+    for (0..trailer_bytes) |_| try b.tables.word.append(gpa, .{ .value = r.byte() orelse return null });
     if (r.at != d.len) return null;
-    const row: u32 = @intCast(b.icon_edit.items.len);
-    try b.icon_edit.append(gpa, e);
+    const row: u32 = @intCast(b.tables.icon_edit.items.len);
+    try b.tables.icon_edit.append(gpa, e);
     return row;
 }
 

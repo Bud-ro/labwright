@@ -14,11 +14,7 @@ pub const DeriveError = error{ OutOfMemory, TooLarge, Damaged };
 pub const row_align = 4;
 
 comptime {
-    if (@as(Table, @fromBackingInt(Table.stored_count)) != .fault) @compileError("fault is not the table that follows the stored tables");
-    for (0..Table.stored_count + 1) |i| {
-        const t: Table = @fromBackingInt(i);
-        if (@alignOf(api.Row(t)) != row_align) @compileError("a stored row is not 4-aligned");
-    }
+    for (parsed) |t| if (@alignOf(api.Row(t)) != row_align) @compileError("a row the parse fills is not 4-aligned");
 }
 
 pub const Block = struct {
@@ -370,81 +366,55 @@ pub fn overrideKey(rule: rules.Rule, row: u32) u64 {
     return @as(u64, @backingInt(rule)) << 32 | row;
 }
 
+/// The tables the parse fills: the stored tables and the derived tables it builds with them.
+pub const parsed = blk: {
+    var out: [Table.count]Table = undefined;
+    var n = 0;
+    for (api.table.tableMetas(api)) |m| {
+        if (m.layer != .stored and m.build != .parse) continue;
+        out[n] = m.table;
+        n += 1;
+    }
+    break :blk out[0..n].*;
+};
+
+/// A list of rows for each table the parse fills, named as the table.
+pub const Lists = blk: {
+    var names: [parsed.len][]const u8 = undefined;
+    var types: [parsed.len]type = undefined;
+    var attrs: [parsed.len]std.builtin.Type.Struct.FieldAttributes = undefined;
+    for (parsed, &names, &types, &attrs) |t, *n, *T, *a| {
+        n.* = @tagName(t);
+        T.* = std.ArrayList(api.Row(t));
+        a.* = .{ .default_value_ptr = &@as(T.*, .empty) };
+    }
+    break :blk @Struct(.auto, null, &names, &types, &attrs);
+};
+
 pub const Builder = struct {
-    file: std.ArrayList(api.File) = .empty,
-    section: std.ArrayList(api.Section) = .empty,
-    @"opaque": std.ArrayList(api.Opaque) = .empty,
-    deviation: std.ArrayList(api.Deviation) = .empty,
-    heap: std.ArrayList(api.Heap) = .empty,
-    record: std.ArrayList(api.Record) = .empty,
-    item: std.ArrayList(api.Item) = .empty,
-    fault: std.ArrayList(api.Fault) = .empty,
-    word: std.ArrayList(api.Word) = .empty,
-    text: std.ArrayList(api.Text) = .empty,
-    type_pool: std.ArrayList(api.TypePool) = .empty,
-    type: std.ArrayList(api.Type) = .empty,
-    type_map: std.ArrayList(api.TypeMap) = .empty,
-    type_map_entry: std.ArrayList(api.TypeMapEntry) = .empty,
-    heap_type_list: std.ArrayList(api.HeapTypeList) = .empty,
-    data_space: std.ArrayList(api.DataSpace) = .empty,
-    data_slot: std.ArrayList(api.DataSlot) = .empty,
-    link_list: std.ArrayList(api.LinkList) = .empty,
-    link: std.ArrayList(api.Link) = .empty,
-    link_part: std.ArrayList(api.LinkPart) = .empty,
-    text_block: std.ArrayList(api.TextBlock) = .empty,
-    number_block: std.ArrayList(api.NumberBlock) = .empty,
-    number_record: std.ArrayList(api.NumberRecord) = .empty,
-    digest: std.ArrayList(api.Digest) = .empty,
-    version: std.ArrayList(api.Version) = .empty,
-    save_record: std.ArrayList(api.SaveRecord) = .empty,
-    history: std.ArrayList(api.History) = .empty,
-    font_table: std.ArrayList(api.FontTable) = .empty,
-    font: std.ArrayList(api.Font) = .empty,
-    type_ref: std.ArrayList(api.TypeRef) = .empty,
-    icon: std.ArrayList(api.Icon) = .empty,
-    image: std.ArrayList(api.Image) = .empty,
-    picture: std.ArrayList(api.Picture) = .empty,
-    picture_chunk: std.ArrayList(api.PictureChunk) = .empty,
-    code: std.ArrayList(api.Code) = .empty,
-    code_region: std.ArrayList(api.CodeRegion) = .empty,
-    code_import: std.ArrayList(api.CodeImport) = .empty,
-    code_fixup: std.ArrayList(api.CodeFixup) = .empty,
-    tag_store: std.ArrayList(api.TagStore) = .empty,
-    tag_entry: std.ArrayList(api.TagEntry) = .empty,
-    variant: std.ArrayList(api.Variant) = .empty,
-    icon_edit: std.ArrayList(api.IconEdit) = .empty,
-    icon_layer: std.ArrayList(api.IconLayer) = .empty,
-    print: std.ArrayList(api.Print) = .empty,
-    metafile: std.ArrayList(api.Metafile) = .empty,
-    metafile_record: std.ArrayList(api.MetafileRecord) = .empty,
-    text_record: std.ArrayList(api.TextRecord) = .empty,
-    c_heap: std.ArrayList(api.CHeap) = .empty,
-    directory: std.ArrayList(api.Directory) = .empty,
-    directory_entry: std.ArrayList(api.DirectoryEntry) = .empty,
+    tables: Lists = .{},
     pool: std.ArrayList(u8) = .empty,
     packed_text_bound: usize = 0,
     inners: std.ArrayList(*Doc) = .empty,
     stored_len: std.ArrayList(u32) = .empty,
     overrides: Overrides = .empty,
 
-    pub const filled = [_]Table{ .file, .section, .@"opaque", .deviation, .heap, .record, .item, .fault, .word, .text, .type_pool, .type, .type_map, .type_map_entry, .heap_type_list, .data_space, .data_slot, .link_list, .link, .link_part, .text_block, .number_block, .number_record, .digest, .version, .save_record, .history, .font_table, .font, .type_ref, .icon, .image, .picture, .picture_chunk, .code, .code_region, .code_import, .code_fixup, .tag_store, .tag_entry, .variant, .icon_edit, .icon_layer, .print, .metafile, .metafile_record, .text_record, .c_heap, .directory, .directory_entry };
-
-    pub const Marks = [filled.len]usize;
+    pub const Marks = [parsed.len]usize;
 
     pub fn mark(b: *const Builder) Marks {
         var m: Marks = undefined;
-        inline for (filled, 0..) |t, i| m[i] = @field(b, @tagName(t)).items.len;
+        inline for (parsed, 0..) |t, i| m[i] = @field(b.tables, @tagName(t)).items.len;
         return m;
     }
 
     pub fn restore(b: *Builder, m: Marks) void {
-        inline for (filled, 0..) |t, i| @field(b, @tagName(t)).shrinkRetainingCapacity(m[i]);
+        inline for (parsed, 0..) |t, i| @field(b.tables, @tagName(t)).shrinkRetainingCapacity(m[i]);
         b.overrides.clearRetainingCapacity();
-        for (b.deviation.items, 0..) |d, i| b.overrides.putAssumeCapacity(overrideKey(d.rule, d.row.index()), .{ .span = .of(d.bytes), .row = @intCast(i) });
+        for (b.tables.deviation.items, 0..) |d, i| b.overrides.putAssumeCapacity(overrideKey(d.rule, d.row.index()), .{ .span = .of(d.bytes), .row = @intCast(i) });
     }
 
     pub fn deinit(b: *Builder) void {
-        inline for (filled) |t| @field(b, @tagName(t)).deinit(gpa);
+        inline for (parsed) |t| @field(b.tables, @tagName(t)).deinit(gpa);
         b.overrides.deinit(gpa);
         b.pool.deinit(gpa);
         for (b.inners.items) |d| d.release();
@@ -465,8 +435,8 @@ pub const Builder = struct {
     }
 
     pub fn deviateSpan(b: *Builder, rule: rules.Rule, table: Table, row: u32, span: Span) error{OutOfMemory}!void {
-        const index: u32 = @intCast(b.deviation.items.len);
-        try b.deviation.append(gpa, .{ .rule = rule, .table = table, .row = .of(row), .bytes = .of(span) });
+        const index: u32 = @intCast(b.tables.deviation.items.len);
+        try b.tables.deviation.append(gpa, .{ .rule = rule, .table = table, .row = .of(row), .bytes = .of(span) });
         try b.overrides.put(gpa, overrideKey(rule, row), .{ .span = span, .row = index });
     }
 
@@ -474,8 +444,8 @@ pub const Builder = struct {
         const doc = try gpa.create(Doc);
         doc.* = .{ .refs = .init(1), .tables = @splat(null), .stored_pool = null, .inners = null };
         errdefer doc.release();
-        inline for (filled) |t| {
-            const list = &@field(b, @tagName(t));
+        inline for (parsed) |t| {
+            const list = &@field(b.tables, @tagName(t));
             if (list.items.len != 0) {
                 const items = try list.toOwnedSlice(gpa);
                 doc.tables[t.id()] = try Block.fromSlice(api.Row(t), items);

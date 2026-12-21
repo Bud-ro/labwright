@@ -292,7 +292,7 @@ pub const Decoder = struct {
     }
 
     fn word(d: *Decoder, value: u32) error{OutOfMemory}!void {
-        try d.b.word.append(gpa, .{ .value = value });
+        try d.b.tables.word.append(gpa, .{ .value = value });
     }
 
     fn pascals(d: *Decoder, first: usize, count: usize, end: usize) Error!usize {
@@ -301,7 +301,7 @@ pub const Decoder = struct {
             if (at >= end) return d.fail(at);
             const len: usize = d.data[at];
             if (at + 1 + len > end) return d.fail(at);
-            try d.b.text.append(gpa, .{ .text = .of(d.span(at + 1, len)) });
+            try d.b.tables.text.append(gpa, .{ .text = .of(d.span(at + 1, len)) });
             at += 1 + len;
         }
         return at;
@@ -341,8 +341,8 @@ pub const Decoder = struct {
         const code: Code = @fromBackingInt(data[at + head.code]);
         const shape = shapeOf(code);
         const labeled = flags & label_flag != 0;
-        const words_first = d.b.word.items.len;
-        const texts_first = d.b.text.items.len;
+        const words_first = d.b.tables.word.items.len;
+        const texts_first = d.b.tables.text.items.len;
         var row: Type = .{
             .code = keyOf(code),
             .flags = flags & ~@as(u8, label_flag),
@@ -459,8 +459,8 @@ pub const Decoder = struct {
                 body_end = end;
             },
         }
-        row.words = .{ .first = .of(words_first), .count = @intCast(d.b.word.items.len - words_first) };
-        const extra_words_first = d.b.word.items.len;
+        row.words = .{ .first = .of(words_first), .count = @intCast(d.b.tables.word.items.len - words_first) };
+        const extra_words_first = d.b.tables.word.items.len;
         if (shape != .other and shape != .typedef) rest_at = body_end;
         if (shape == .typedef) {
             if (labeled) return d.fail(at);
@@ -474,10 +474,10 @@ pub const Decoder = struct {
         if (shape == .refnum) try d.refnumTail(&row);
         if (shape == .tag) try d.tagVersion(&row);
         if (shape == .function) try d.functionTrailer(&row);
-        row.extra_words = .{ .first = .of(extra_words_first), .count = @intCast(d.b.word.items.len - extra_words_first) };
-        row.texts = .{ .first = .of(texts_first), .count = @intCast(d.b.text.items.len - texts_first) };
-        const index: u32 = @intCast(d.b.type.items.len);
-        try d.b.type.append(gpa, row);
+        row.extra_words = .{ .first = .of(extra_words_first), .count = @intCast(d.b.tables.word.items.len - extra_words_first) };
+        row.texts = .{ .first = .of(texts_first), .count = @intCast(d.b.tables.text.items.len - texts_first) };
+        const index: u32 = @intCast(d.b.tables.type.items.len);
+        try d.b.tables.type.append(gpa, row);
         if (be16(data, at + head.length) != end - at) try d.b.deviateSpan(.type_length, .type, index, d.span(at + head.length, index_len));
         if (base_at) |b_at| try d.pending.append(gpa, .{ .row = index, .at = b_at, .end = end });
         return index;
@@ -536,7 +536,7 @@ pub const Decoder = struct {
             .dot_net => {
                 if (block.len < dot_net.len or be32(block, dot_net.length_at) != block.len - dot_net.len) return;
                 try d.word(be32(block, dot_net.lead_at));
-                try d.b.text.append(gpa, .{ .text = .of(d.span(at + dot_net.len, block.len - dot_net.len)) });
+                try d.b.tables.text.append(gpa, .{ .text = .of(d.span(at + dot_net.len, block.len - dot_net.len)) });
             },
             .auto_ref => {
                 if (block.len < auto_ref.len or block.len != auto_ref.len + auto_ref.entry_len * @as(usize, block[auto_ref.count_at])) return;
@@ -569,8 +569,8 @@ pub const Decoder = struct {
         const library_at = values + index_len * n;
         const version_at = if (library) paddedPascalEnd(block, library_at) orelse return null else library_at;
         if (version_at + word32_len > block.len) return null;
-        try d.b.text.append(gpa, .{ .text = .of(d.span(at + 1, block[0])) });
-        if (library) try d.b.text.append(gpa, .{ .text = .of(d.span(at + library_at + 1, block[library_at])) });
+        try d.b.tables.text.append(gpa, .{ .text = .of(d.span(at + 1, block[0])) });
+        if (library) try d.b.tables.text.append(gpa, .{ .text = .of(d.span(at + library_at + 1, block[library_at])) });
         for (0..n) |i| try d.word(be16(block, values + index_len * i));
         try d.word(be32(block, version_at));
         return version_at + word32_len;
@@ -588,10 +588,10 @@ pub const Decoder = struct {
         const block = d.data[at..][0..row.rest.len];
         const n = classBlock(block) orelse return;
         if (n.bare) {
-            try d.b.text.append(gpa, .{ .text = .of(d.span(at + 1, block[0])) });
+            try d.b.tables.text.append(gpa, .{ .text = .of(d.span(at + 1, block[0])) });
         } else {
             var pos: usize = 1;
-            while (pos < block[0]) : (pos += 1 + @as(usize, block[pos])) try d.b.text.append(gpa, .{ .text = .of(d.span(at + pos + 1, block[pos])) });
+            while (pos < block[0]) : (pos += 1 + @as(usize, block[pos])) try d.b.tables.text.append(gpa, .{ .text = .of(d.span(at + pos + 1, block[pos])) });
         }
         row.rest = .of(d.span(at + n.len, block.len - n.len));
     }
@@ -601,7 +601,7 @@ pub const Decoder = struct {
         while (i < d.pending.items.len) : (i += 1) {
             const p = d.pending.items[i];
             const base = try d.descriptor(p.at, p.end);
-            d.b.type.items[p.row].b = base;
+            d.b.tables.type.items[p.row].b = base;
         }
         d.pending.clearRetainingCapacity();
     }
@@ -624,7 +624,7 @@ pub const Decoder = struct {
         const n: usize = be16(d.data, at);
         const end = at + top_count_len + index_len * n;
         if (end > d.data.len) return d.fail(at);
-        const first: u32 = @intCast(d.b.word.items.len);
+        const first: u32 = @intCast(d.b.tables.word.items.len);
         for (0..n) |i| try d.word(be16(d.data, at + top_count_len + index_len * i));
         return .{ .first = first, .count = @intCast(n), .end = end };
     }
@@ -853,14 +853,14 @@ pub fn decodePoolIn(b: *Builder, data: []const u8, base: u32, section: u32, gram
     var d = Decoder.forGrammar(b, data, base, grammar);
     defer d.deinit();
     if (data.len < pool_count_len) return d.fail(0);
-    const types_first: u32 = @intCast(b.type.items.len);
+    const types_first: u32 = @intCast(b.tables.type.items.len);
     const count = be32(data, 0);
     const end = try d.run(pool_count_len, count);
     const top = try d.topList(end);
     if (top.end != data.len) return d.fail(top.end);
     try d.bases();
-    const row: u32 = @intCast(b.type_pool.items.len);
-    try b.type_pool.append(gpa, .{ .section = .of(section), .types = .{ .first = .of(types_first), .count = count }, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - count, .top_types = .{ .first = .of(top.first), .count = top.count }, .grammar = grammar });
+    const row: u32 = @intCast(b.tables.type_pool.items.len);
+    try b.tables.type_pool.append(gpa, .{ .section = .of(section), .types = .{ .first = .of(types_first), .count = count }, .nested_count = @as(u32, @intCast(b.tables.type.items.len)) - types_first - count, .top_types = .{ .first = .of(top.first), .count = top.count }, .grammar = grammar });
     return row;
 }
 

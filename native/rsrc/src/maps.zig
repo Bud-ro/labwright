@@ -50,7 +50,7 @@ fn isInline(data: []const u8) bool {
 }
 
 pub fn decodeMap(b: *Builder, data: []const u8, base: u32, section: u32, file_pool: ?u32) types.Error!u32 {
-    const entries_first = b.type_map_entry.items.len;
+    const entries_first = b.tables.type_map_entry.items.len;
     var row: api.TypeMap = .{ .section = .of(section), .form = .indexed, .pool = if (file_pool) |p| .of(p) else .none, .first_position = @fromBackingInt(0), .entries = .empty };
     if (!isInline(data)) {
         const count = canonicalWord(data, 0) orelse return error.Fault;
@@ -60,19 +60,19 @@ pub fn decodeMap(b: *Builder, data: []const u8, base: u32, section: u32, file_po
         var at = shift.end;
         for (0..count.value) |i| {
             const flags = canonicalWord(data, at) orelse return error.Fault;
-            try b.type_map_entry.append(gpa, .{ .type_index = shift.value + @as(u32, @intCast(i)), .flags = @bitCast(flags.value) });
+            try b.tables.type_map_entry.append(gpa, .{ .type_index = shift.value + @as(u32, @intCast(i)), .flags = @bitCast(flags.value) });
             at = flags.end;
         }
         if (at != data.len) return error.Fault;
     } else {
         var d = types.Decoder.forGrammar(b, data, base, types.pre86_inline);
         defer d.deinit();
-        const types_first: u32 = @intCast(b.type.items.len);
+        const types_first: u32 = @intCast(b.tables.type.items.len);
         const n = be16(data, inline_count_at);
         const end = try d.run(inline_descriptors_at, n);
         try d.bases();
-        const pool: u32 = @intCast(b.type_pool.items.len);
-        try b.type_pool.append(gpa, .{ .section = .of(section), .types = .{ .first = .of(types_first), .count = n }, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - n, .top_types = .{ .first = .of(b.word.items.len), .count = 0 }, .grammar = types.pre86_inline });
+        const pool: u32 = @intCast(b.tables.type_pool.items.len);
+        try b.tables.type_pool.append(gpa, .{ .section = .of(section), .types = .{ .first = .of(types_first), .count = n }, .nested_count = @as(u32, @intCast(b.tables.type.items.len)) - types_first - n, .top_types = .{ .first = .of(b.tables.word.items.len), .count = 0 }, .grammar = types.pre86_inline });
         row.form = .@"inline";
         row.pool = .of(pool);
         const count = canonicalWord(data, end) orelse return error.Fault;
@@ -81,14 +81,14 @@ pub fn decodeMap(b: *Builder, data: []const u8, base: u32, section: u32, file_po
         for (0..count.value) |_| {
             const index = canonicalWord(data, at) orelse return error.Fault;
             const flags = canonicalWord(data, index.end) orelse return error.Fault;
-            try b.type_map_entry.append(gpa, .{ .type_index = index.value, .flags = @bitCast(flags.value) });
+            try b.tables.type_map_entry.append(gpa, .{ .type_index = index.value, .flags = @bitCast(flags.value) });
             at = flags.end;
         }
         if (at != data.len) return error.Fault;
     }
-    row.entries = .{ .first = .of(entries_first), .count = @intCast(b.type_map_entry.items.len - entries_first) };
-    const index: u32 = @intCast(b.type_map.items.len);
-    try b.type_map.append(gpa, row);
+    row.entries = .{ .first = .of(entries_first), .count = @intCast(b.tables.type_map_entry.items.len - entries_first) };
+    const index: u32 = @intCast(b.tables.type_map.items.len);
+    try b.tables.type_map.append(gpa, row);
     return index;
 }
 
@@ -125,7 +125,7 @@ pub fn encodeMap(v: *const types.View, pools: []const api.TypePool, entries: []c
 }
 
 pub fn decodeHeapTypes(b: *Builder, data: []const u8, base: u32, section: u32) types.Error!u32 {
-    var row: api.HeapTypeList = .{ .section = .of(section), .form = .other, .a = 0, .b = 0, .pool = .none, .words = .{ .first = .of(b.word.items.len), .count = 0 }, .rest = .empty };
+    var row: api.HeapTypeList = .{ .section = .of(section), .form = .other, .a = 0, .b = 0, .pool = .none, .words = .{ .first = .of(b.tables.word.items.len), .count = 0 }, .rest = .empty };
     if (data.len == word_len) {
         row.form = .word;
         row.a = be16(data, 0);
@@ -136,21 +136,21 @@ pub fn decodeHeapTypes(b: *Builder, data: []const u8, base: u32, section: u32) t
     } else if (isInline(data) and types.framesPool(data)) {
         var d = types.Decoder.forGrammar(b, data, base, types.pre86_inline);
         defer d.deinit();
-        const types_first: u32 = @intCast(b.type.items.len);
+        const types_first: u32 = @intCast(b.tables.type.items.len);
         const n = be32(data, 0);
         const end = try d.run(types.pool_count_len, n);
         const top = try d.topList(end);
         if (top.end != data.len) return error.Fault;
         try d.bases();
-        row.pool = .of(b.type_pool.items.len);
-        try b.type_pool.append(gpa, .{ .section = .of(section), .types = .{ .first = .of(types_first), .count = n }, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - n, .top_types = .{ .first = .of(top.first), .count = 0 }, .grammar = types.pre86_inline });
+        row.pool = .of(b.tables.type_pool.items.len);
+        try b.tables.type_pool.append(gpa, .{ .section = .of(section), .types = .{ .first = .of(types_first), .count = n }, .nested_count = @as(u32, @intCast(b.tables.type.items.len)) - types_first - n, .top_types = .{ .first = .of(top.first), .count = 0 }, .grammar = types.pre86_inline });
         row.form = pre86_inline_heap_types;
         row.words = .{ .first = .of(top.first), .count = top.count };
     } else {
         row.rest = .{ .at = base, .len = @intCast(data.len) };
     }
-    const index: u32 = @intCast(b.heap_type_list.items.len);
-    try b.heap_type_list.append(gpa, row);
+    const index: u32 = @intCast(b.tables.heap_type_list.items.len);
+    try b.tables.heap_type_list.append(gpa, row);
     return index;
 }
 
