@@ -14,7 +14,7 @@ pub const class = struct {
     pub const control_part = 0x0b;
     pub const terminal_cluster = 0x0c;
     pub const item_list = 0x0d;
-    pub const dco = 0x12;
+    const dco = 0x12;
     pub const constant = 0x13;
     pub const terminal_holder = 0x15;
     pub const panel_terminal = 0x16;
@@ -52,17 +52,14 @@ pub const class = struct {
     pub const enum_ring = 0x57;
     pub const path = 0x5b;
     pub const by_name_terminal = 0x62;
-    pub const type_definition = 0x64;
     pub const connector_terminal = 0x68;
     pub const call_library = 0x6a;
     pub const compound_arithmetic = 0x6c;
     pub const root = 0x7e;
-    pub const property_node = 0x8c;
     pub const format_into_string = 0x93;
     pub const io_name = 0x94;
     pub const case_selector_label = 0x95;
     pub const replace_array_subset = 0xb9;
-    pub const variant = 0xc2;
     pub const polymorphic_vi_call = 0xc5;
     pub const flat_sequence = 0xca;
     pub const sequence_frame_tunnel = 0xcb;
@@ -94,10 +91,10 @@ pub const panel_class = struct {
 
 pub const attr = struct {
     pub const d_idx = 0x04d;
-    pub const con_num = 0x044;
+    const con_num = 0x044;
     pub const last_signal_kind = 0x09f;
     pub const prim_res_id = 0x0ea;
-    pub const image_res_id = 0x08d;
+    const image_res_id = 0x08d;
     pub const term_bmps = 0x128;
     pub const term_bounds = 0x129;
     pub const wire_table = 0x1e7;
@@ -105,10 +102,10 @@ pub const attr = struct {
     pub const std_num_max = 0x221;
     pub const select_default_case = 0x254;
     pub const const_value = 0x26c;
-    pub const td_offset = 0x127;
+    const td_offset = 0x127;
     pub const default_data = 0x25a;
-    pub const type_desc_index = 0x13a;
-    pub const format_style = cat.attr.format_style;
+    const type_desc_index = 0x13a;
+    const format_style = cat.attr.format_style;
     pub const array_element_value = 0x019;
     pub const part_role = 0x0df;
 };
@@ -118,15 +115,15 @@ pub const part_role = struct {
 };
 
 pub const opcode = struct {
-    pub const string_table = 0x2e;
-    pub const symbol_name = 0xc4;
+    const string_table = 0x2e;
+    const symbol_name = 0xc4;
     pub const path = 0xa4;
-    pub const format_string = 0x74;
+    const format_string = 0x74;
 };
 
 pub const group = struct {
     pub const selector_ranges = 0x56;
-    pub const selector_ranges_alt = 0x57;
+    const selector_ranges_alt = 0x57;
     pub const selector_strings = cat.group.selector_strings;
     pub const array_index = 0x15;
 };
@@ -138,10 +135,10 @@ pub const ref_kind = struct {
     pub const attachment = 0x28a;
 };
 
-pub const rect_bytes = 8;
-pub const f64_bytes = 8;
+const rect_bytes = 8;
+const f64_bytes = 8;
 pub const prim_res_bytes = 2;
-pub const max_signal_kind = 0xffff;
+const max_signal_kind = 0xffff;
 
 pub const Rect = struct {
     left: i32,
@@ -174,7 +171,7 @@ pub const Rect = struct {
     }
 };
 
-pub const Facts = struct {
+const Facts = struct {
     term_bounds: ?Rect = null,
     term_bmp: ?u32 = null,
     prim_res: ?u32 = null,
@@ -200,12 +197,12 @@ pub const Facts = struct {
     evidence: u8 = 0,
 };
 
-pub const Evidence = struct {
-    pub const foreign = 1;
-    pub const path = 2;
-    pub const items = 4;
-    pub const numeric = 8;
-    pub const integer = 16;
+const Evidence = struct {
+    const foreign = 1;
+    const path = 2;
+    const items = 4;
+    const numeric = 8;
+    const integer = 16;
 };
 
 const percent = '%';
@@ -219,7 +216,7 @@ pub fn integerFormat(bytes: []const u8) bool {
     return false;
 }
 
-pub const Range = struct { first: u32, end: u32, kind: u8 };
+const Range = struct { first: u32, end: u32, kind: u8 };
 
 pub const Ctx = struct {
     doc: *const Doc,
@@ -235,7 +232,7 @@ pub const Ctx = struct {
     by_oid: std.AutoHashMapUnmanaged(u32, u32) = .empty,
     pre86_without_terms: bool,
 
-    pub fn deinit(c: *Ctx) void {
+    fn deinit(c: *Ctx) void {
         gpa.free(c.facts);
         gpa.free(c.ranges);
         gpa.free(c.range_of);
@@ -320,7 +317,7 @@ pub const Ctx = struct {
         return if (at == none) null else c.bounds(at);
     }
 
-    pub fn shownLabel(c: *const Ctx, r: u32) ?u32 {
+    fn shownLabel(c: *const Ctx, r: u32) ?u32 {
         var it = c.children(r);
         while (it.next()) |k| {
             if (c.code(k) != class.text_label) continue;
@@ -355,7 +352,7 @@ pub const Ctx = struct {
         return c.pool[rec.value..][0..rec.extent];
     }
 
-    pub fn labelText(c: *const Ctx, r: u32) []const u8 {
+    fn labelText(c: *const Ctx, r: u32) []const u8 {
         const s = c.objects[r].label;
         return c.pool[s.at..][0..s.len];
     }
@@ -380,7 +377,7 @@ pub fn trimmedSpan(c: *const Ctx, s: anytype) Span {
     return .{ .at = at, .len = len };
 }
 
-pub const Children = struct {
+const Children = struct {
     objects: []const api.Object,
     at: u32,
     end: u32,
@@ -393,7 +390,7 @@ pub const Children = struct {
     }
 };
 
-pub const RefIter = struct {
+const RefIter = struct {
     c: *const Ctx,
     list: []const u32,
     kind: u32,
@@ -417,7 +414,7 @@ const tags = struct {
     const vers: Tag = .of("vers");
 };
 
-pub fn numberValue(rec: api.Record) u32 {
+fn numberValue(rec: api.Record) u32 {
     return if (rec.flags.one) 1 else rec.value;
 }
 
@@ -600,7 +597,7 @@ const text_end = 0x7f;
 const path_fixed = 12;
 const path_count_at = 10;
 
-pub fn recordText(bytes: []const u8) bool {
+fn recordText(bytes: []const u8) bool {
     if (bytes.len == 0) return false;
     for (bytes) |b| {
         if (b == text_cr or b == text_tab or b == text_lf) continue;
@@ -643,7 +640,7 @@ pub fn destroy(c: *Ctx) void {
     gpa.destroy(c);
 }
 
-pub fn init(doc: *const Doc, objects: []const api.Object, references: []const api.Reference) error{OutOfMemory}!Ctx {
+fn init(doc: *const Doc, objects: []const api.Object, references: []const api.Reference) error{OutOfMemory}!Ctx {
     const n = objects.len;
     const facts = try gpa.alloc(Facts, n);
     errdefer gpa.free(facts);

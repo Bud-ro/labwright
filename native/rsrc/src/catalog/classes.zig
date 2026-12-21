@@ -449,12 +449,12 @@ pub const attribute_entries = [_]pool.Entry(api.Attribute){
 pub const bd = struct {
     pub const chrome = 0x9;
     pub const text_label = 0xa;
-    pub const pane = 0x11c;
-    pub const frame = 0x1b;
+    const pane = 0x11c;
+    const frame = 0x1b;
     pub const flat_sequence = 0xca;
     pub const sequence_frame = 0x121;
-    pub const terminal_holder = 0x15;
-    pub const connector_terminal = 0x68;
+    const terminal_holder = 0x15;
+    const connector_terminal = 0x68;
 };
 
 pub const fp = struct {
@@ -465,11 +465,11 @@ pub const fp = struct {
     pub const cluster = 0x53;
     pub const pane_members = 0x14e;
     pub const pane_origin = 0xd0;
-    pub const numeric = 0x50;
-    pub const boolean = 0x4f;
-    pub const enum_ring = 0x57;
-    pub const path = 0x5b;
-    pub const string = 0x51;
+    const numeric = 0x50;
+    const boolean = 0x4f;
+    const enum_ring = 0x57;
+    const path = 0x5b;
+    const string = 0x51;
 };
 
 pub const attr = struct {

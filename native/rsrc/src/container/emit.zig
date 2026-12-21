@@ -67,7 +67,7 @@ const Deviations = struct {
 
 const Payload = struct { len: u64 = 0, owned: ?[]u8 = null };
 
-pub const Plan = struct {
+const Plan = struct {
     doc: *const Doc,
     form: Form,
     devs: Deviations,

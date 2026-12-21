@@ -12,7 +12,7 @@ pub const Point = struct {
     }
 };
 
-pub const max_points = 256;
+const max_points = 256;
 pub const max_point_count = std.math.maxInt(u8);
 pub const max_branch_runs = max_point_count - 1;
 const escape = 0xff;
@@ -27,7 +27,7 @@ pub const Direction = enum(u8) {
     down = 0x04,
     right = 0x08,
 
-    pub fn of(code: u8) ?Direction {
+    fn of(code: u8) ?Direction {
         return switch (code) {
             0x01 => .up,
             0x02 => .left,
@@ -57,7 +57,7 @@ pub const Direction = enum(u8) {
         return d.dy() == 0;
     }
 
-    pub fn reverse(d: Direction) Direction {
+    fn reverse(d: Direction) Direction {
         return switch (d) {
             .up => .down,
             .down => .up,
@@ -73,7 +73,7 @@ pub const Junction = enum(u8) {
     up_right = 0x06,
     up_down = 0x07,
 
-    pub fn of(code: u8) ?Junction {
+    fn of(code: u8) ?Junction {
         return switch (code) {
             0x04 => .cross,
             0x05 => .down_right,
@@ -83,7 +83,7 @@ pub const Junction = enum(u8) {
         };
     }
 
-    pub fn shape(j: Junction) api.Junction {
+    fn shape(j: Junction) api.Junction {
         return switch (j) {
             .cross => .cross,
             .down_right => .down_right,
@@ -92,7 +92,7 @@ pub const Junction = enum(u8) {
         };
     }
 
-    pub fn outgoing(j: Junction) []const Direction {
+    fn outgoing(j: Junction) []const Direction {
         return switch (j) {
             .cross => &.{ .up, .down, .right },
             .down_right => &.{ .down, .right },
@@ -209,7 +209,7 @@ pub const Bends = struct {
         return b.points[0..b.n];
     }
 
-    pub fn push(b: *Bends, p: Point) void {
+    fn push(b: *Bends, p: Point) void {
         b.points[b.n] = p;
         b.n += 1;
     }

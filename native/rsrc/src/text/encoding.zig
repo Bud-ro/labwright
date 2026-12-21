@@ -91,7 +91,7 @@ fn readsAs(cp: DoubleByte, text: []const u8) ?u32 {
     return telling;
 }
 
-pub fn isBinary(text: []const u8) bool {
+fn isBinary(text: []const u8) bool {
     for (text) |b| {
         if (b < first_printable and std.mem.indexOfScalar(u8, &allowed_controls, b) == null) return true;
     }
@@ -109,13 +109,13 @@ fn hasHighPair(text: []const u8) bool {
     return false;
 }
 
-pub const Votes = struct {
+const Votes = struct {
     any_high: bool = false,
     utf_8: u32 = 0,
     texts: [code_pages.len]u32 = @splat(0),
     telling: [code_pages.len]u32 = @splat(0),
 
-    pub fn add(v: *Votes, text: []const u8) void {
+    fn add(v: *Votes, text: []const u8) void {
         if (!hasHigh(text)) return;
         v.any_high = true;
         if (isBinary(text)) return;
@@ -131,7 +131,7 @@ pub const Votes = struct {
         }
     }
 
-    pub fn verdict(v: *const Votes) ?Verdict {
+    fn verdict(v: *const Votes) ?Verdict {
         if (!v.any_high) return null;
         var best = v.utf_8;
         for (v.texts) |n| best = @max(best, n);
@@ -159,15 +159,15 @@ pub const Votes = struct {
     }
 };
 
-pub fn detect(texts: []const []const u8) ?Verdict {
+fn detect(texts: []const []const u8) ?Verdict {
     var v: Votes = .{};
     for (texts) |t| v.add(t);
     return v.verdict();
 }
 
-pub const Region = enum(u16) { french = 1, japanese = 14, korean = 23, chinese = 33, _ };
+const Region = enum(u16) { french = 1, japanese = 14, korean = 23, chinese = 33, _ };
 
-pub fn ofRegion(region: u16) ?Encoding {
+fn ofRegion(region: u16) ?Encoding {
     return switch (@as(Region, @fromBackingInt(region))) {
         .french => .windows_1252,
         .japanese => .shift_jis,
@@ -177,9 +177,9 @@ pub fn ofRegion(region: u16) ?Encoding {
     };
 }
 
-pub const Platform = enum(u16) { mac_os = 4, _ };
+const Platform = enum(u16) { mac_os = 4, _ };
 
-pub fn ofPlatform(platform: u16) ?Encoding {
+fn ofPlatform(platform: u16) ?Encoding {
     return switch (@as(Platform, @fromBackingInt(platform))) {
         .mac_os => .utf_8,
         _ => null,
@@ -197,7 +197,7 @@ const font_names = [_]FontName{
     .{ .name = "\xb8\xbc\xc0\xba\x20\xb0\xed\xb5\xf1", .encoding = .euc_kr },
 };
 
-pub fn ofFont(name: []const u8) ?Encoding {
+fn ofFont(name: []const u8) ?Encoding {
     for (font_names) |f| if (std.mem.eql(u8, f.name, name)) return f.encoding;
     return null;
 }

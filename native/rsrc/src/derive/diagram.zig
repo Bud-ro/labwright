@@ -20,11 +20,11 @@ const Block = doc_file.Block;
 const Table = api.Table;
 const gpa = doc_file.gpa;
 
-pub const Links = doc_file.Group(.links);
-pub const Summary = doc_file.Group(.summary);
-pub const Texts = doc_file.Group(.texts);
-pub const Structures = doc_file.Group(.structures);
-pub const Constants = doc_file.Group(.constants);
+const Links = doc_file.Group(.links);
+const Summary = doc_file.Group(.summary);
+const Texts = doc_file.Group(.texts);
+const Structures = doc_file.Group(.structures);
+const Constants = doc_file.Group(.constants);
 pub const Graph = doc_file.Group(.graph);
 
 pub const Result = struct {

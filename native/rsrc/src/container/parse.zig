@@ -12,17 +12,17 @@ const Doc = doc_file.Doc;
 const Tag = api.Key(.tag, api.Fourcc);
 const gpa = doc_file.gpa;
 
-pub const Error = error{ NotRsrc, Truncated, Damaged, TooLarge, OutOfMemory };
+const Error = error{ NotRsrc, Truncated, Damaged, TooLarge, OutOfMemory };
 pub const FileError = Error || error{NoFileInside};
 
 pub const magic = "RSRC\r\n";
 pub const header_len = rules.header_len;
 pub const data_offset = header_len;
-pub const max_inflated = 256 << 20;
-pub const max_depth = 8;
+const max_inflated = 256 << 20;
+const max_depth = 8;
 pub const word = 4;
 pub const unnamed = std.math.maxInt(u32);
-pub const pad_unit = 4;
+const pad_unit = 4;
 
 pub const header = struct {
     pub const format = 6;
@@ -59,10 +59,10 @@ pub const descriptor = struct {
     pub const word16 = 16;
 };
 
-pub const heap_tags = [_]Tag{ .of("BDHb"), .of("FPHb") };
+const heap_tags = [_]Tag{ .of("BDHb"), .of("FPHb") };
 const pre80_p_heaps = [_]Tag{ .of("BDHP"), .of("FPHP") };
 
-pub fn isHeapTag(tag: Tag) bool {
+fn isHeapTag(tag: Tag) bool {
     return tag == heap_tags[0] or tag == heap_tags[1];
 }
 
@@ -83,19 +83,19 @@ pub fn parseFile(bytes: []const u8) FileError!*Doc {
 
 const Descriptor = struct { row: u32, sec_rel: u32, stored_at: u32, stored_len: u32, name_offset: u32 };
 
-pub const Scratch = struct {
+const Scratch = struct {
     inflated: std.ArrayList(u8) = .empty,
     scopes: std.ArrayList(u32) = .empty,
     inflater: zlib.Inflater = .{},
 
-    pub fn deinit(s: *Scratch) void {
+    fn deinit(s: *Scratch) void {
         s.inflated.deinit(gpa);
         s.scopes.deinit(gpa);
         s.inflater.deinit();
     }
 };
 
-pub fn parseImage(image: []const u8, wrapper: api.Wrapper, image_at: u32, depth: u32) Error!*Doc {
+fn parseImage(image: []const u8, wrapper: api.Wrapper, image_at: u32, depth: u32) Error!*Doc {
     var b: Builder = .{};
     defer b.deinit();
     var scratch: Scratch = .{};

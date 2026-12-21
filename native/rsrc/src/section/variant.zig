@@ -37,7 +37,7 @@ fn splitValue(f: *const Frame, value_row: ?u32, at: usize, end: usize) Value {
     return .{ .data = f.span(at, word), .classed = f.span(at + word, end - at - word) };
 }
 
-pub const Framed = struct { row: u32, end: usize };
+const Framed = struct { row: u32, end: usize };
 
 const Body = struct { row: u32, end: usize, attributes: u32 };
 

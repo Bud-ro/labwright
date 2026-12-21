@@ -81,7 +81,7 @@ fn place(comptime k: usize) [sources[k][1].len]RowOf(k) {
     return out;
 }
 
-pub const len = baseOf(sources.len);
+const len = baseOf(sources.len);
 
 pub const bytes: [len]u8 = blk: {
     @setEvalBranchQuota(quota);

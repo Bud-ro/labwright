@@ -2,15 +2,14 @@ const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
-const cat = @import("../catalog/classes.zig");
 const Ctx = graph.Ctx;
 const class = graph.class;
 const gpa = doc_file.gpa;
 const none = api.none;
 
 pub const no_default_frame = 255;
-pub const first_frame_default = 0;
-pub const shown_mask = 0x7fffffff;
+const first_frame_default = 0;
+const shown_mask = 0x7fffffff;
 
 const disabled_label = "disabled";
 
@@ -33,7 +32,7 @@ const bound_code = struct {
 
 const text_record_head = 3;
 
-pub fn kindOf(code: u16) ?api.StructureKind {
+fn kindOf(code: u16) ?api.StructureKind {
     return switch (code) {
         class.for_loop => .@"for",
         class.while_loop => .@"while",
@@ -49,7 +48,7 @@ pub fn kindOf(code: u16) ?api.StructureKind {
     };
 }
 
-pub fn boundOf(code: u32) ?api.Bound {
+fn boundOf(code: u32) ?api.Bound {
     return switch (code) {
         bound_code.single => .single,
         bound_code.inclusive => .inclusive,
@@ -58,7 +57,7 @@ pub fn boundOf(code: u32) ?api.Bound {
     };
 }
 
-pub const Selector = struct { low: i32, high: i32, low_bound: u32, high_bound: u32, frame: u32 };
+const Selector = struct { low: i32, high: i32, low_bound: u32, high_bound: u32, frame: u32 };
 
 pub const Out = struct {
     structures: std.ArrayList(api.Structure) = .empty,
@@ -86,7 +85,7 @@ fn signedAt(value: u32, width: u32) i32 {
     };
 }
 
-pub fn selectors(c: *const Ctx, list: u32, out: *std.ArrayList(Selector)) error{OutOfMemory}!void {
+fn selectors(c: *const Ctx, list: u32, out: *std.ArrayList(Selector)) error{OutOfMemory}!void {
     const records = c.records;
     const end = records[list].end;
     var depth: u32 = 1;
@@ -144,9 +143,9 @@ pub fn selectors(c: *const Ctx, list: u32, out: *std.ArrayList(Selector)) error{
     }
 }
 
-pub const PoolString = struct { span: api.Span, packed_value: u32, is_span: bool };
+const PoolString = struct { span: api.Span, packed_value: u32, is_span: bool };
 
-pub fn poolStrings(c: *const Ctx, list: u32, out: *std.ArrayList(PoolString)) error{OutOfMemory}!void {
+fn poolStrings(c: *const Ctx, list: u32, out: *std.ArrayList(PoolString)) error{OutOfMemory}!void {
     const records = c.records;
     const end = records[list].end;
     var i = list + 1;
@@ -170,7 +169,7 @@ pub fn poolStrings(c: *const Ctx, list: u32, out: *std.ArrayList(PoolString)) er
     }
 }
 
-pub fn framesOf(c: *const Ctx, r: u32, list: *std.ArrayList(u32)) error{OutOfMemory}!void {
+fn framesOf(c: *const Ctx, r: u32, list: *std.ArrayList(u32)) error{OutOfMemory}!void {
     list.clearRetainingCapacity();
     var it = c.children(r);
     while (it.next()) |k| {

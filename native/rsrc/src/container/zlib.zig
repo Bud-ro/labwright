@@ -1,17 +1,17 @@
 const std = @import("std");
 
-pub const length_word = 4;
-pub const stream_at = length_word;
-pub const flags_at = stream_at + 1;
-pub const zlib_header_len = 2;
-pub const adler_len = 4;
-pub const min_len = stream_at + zlib_header_len + adler_len;
-pub const method_and_window = 0x78;
-pub const check_modulus = 31;
-pub const preset_dictionary = 0x20;
-pub const max_declared = 64 << 20;
-pub const max_expansion = 1032;
-pub const level = 6;
+const length_word = 4;
+const stream_at = length_word;
+const flags_at = stream_at + 1;
+const zlib_header_len = 2;
+const adler_len = 4;
+const min_len = stream_at + zlib_header_len + adler_len;
+const method_and_window = 0x78;
+const check_modulus = 31;
+const preset_dictionary = 0x20;
+const max_declared = 64 << 20;
+const max_expansion = 1032;
+const level = 6;
 
 pub const Decompressor = opaque {};
 const Compressor = opaque {};

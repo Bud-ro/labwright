@@ -103,7 +103,7 @@ pub const RefnumKind = enum(u16) {
     fifo = 0x0021,
     _,
 
-    pub fn hasClients(k: RefnumKind) bool {
+    fn hasClients(k: RefnumKind) bool {
         return switch (k) {
             .data_log, .lv_object_control, .notifier, .queue, .user_event, .class_instance, .data_value_reference, .fifo => true,
             else => false,
@@ -141,7 +141,7 @@ pub const MeasureFlavor = enum(u16) {
     _,
 };
 
-pub const Scalar = struct { width: u8, numeric: api.NumericKind };
+const Scalar = struct { width: u8, numeric: api.NumericKind };
 
 pub fn codeOf(key: api.TypeCodeKey) Code {
     return @fromBackingInt(@backingInt(key));
@@ -220,35 +220,35 @@ pub fn familyOf(code: Code) api.TypeFamily {
     };
 }
 
-pub fn wholeBody(shape: Shape) bool {
+fn wholeBody(shape: Shape) bool {
     return switch (shape) {
         .tag, .refnum, .function, .other => false,
         else => true,
     };
 }
 
-pub const head = struct {
-    pub const length = 0;
-    pub const flags = 2;
-    pub const code = 3;
-    pub const len = 4;
+const head = struct {
+    const length = 0;
+    const flags = 2;
+    const code = 3;
+    const len = 4;
 };
 
 pub const label_flag = 0x40;
-pub const max_pascal = std.math.maxInt(u8);
+const max_pascal = std.math.maxInt(u8);
 pub const pool_count_len = 4;
-pub const top_count_len = 2;
-pub const index_len = 2;
-pub const count_len = 2;
-pub const dimension_len = 4;
-pub const word32_len = 4;
-pub const unit_len = 4;
-pub const tag_lead_len = 4;
-pub const typedef_parts_at = 8;
-pub const clients_present = 1;
-pub const refnum_count_at = 2;
-pub const refnum_clients_at = 4;
-pub const root_class = "LabVIEW Object";
+const top_count_len = 2;
+const index_len = 2;
+const count_len = 2;
+const dimension_len = 4;
+const word32_len = 4;
+const unit_len = 4;
+const tag_lead_len = 4;
+const typedef_parts_at = 8;
+const clients_present = 1;
+const refnum_count_at = 2;
+const refnum_clients_at = 4;
+const root_class = "LabVIEW Object";
 const class_terminator = 0;
 
 pub fn pascalPadded(len: usize) usize {
@@ -260,7 +260,7 @@ fn labelEndsAt(data: []const u8, at: usize, end: usize) bool {
     return at + pascalPadded(len) == end and (len & 1 != 0 or data[end - 1] == 0);
 }
 
-pub const Fault = error{Fault};
+const Fault = error{Fault};
 pub const Error = Fault || error{OutOfMemory};
 
 pub const Decoder = struct {
@@ -334,7 +334,7 @@ pub const Decoder = struct {
         return d.fail(body_end);
     }
 
-    pub fn descriptor(d: *Decoder, at: usize, end: usize) Error!u32 {
+    fn descriptor(d: *Decoder, at: usize, end: usize) Error!u32 {
         const data = d.data;
         if (at + head.len > end) return d.fail(at);
         const flags = data[at + head.flags];
@@ -630,37 +630,37 @@ pub const Decoder = struct {
     }
 };
 
-pub const control = struct {
-    pub const flags_at = 0;
-    pub const item_at = 2;
-    pub const len = 4;
-    pub const count_at = len + word32_len;
-    pub const parts_at = count_at + word32_len;
+const control = struct {
+    const flags_at = 0;
+    const item_at = 2;
+    const len = 4;
+    const count_at = len + word32_len;
+    const parts_at = count_at + word32_len;
 };
 
-pub const events = struct {
-    pub const lead_at = 0;
-    pub const count_at = 2;
-    pub const len = 4;
-    pub const event_len = 8;
-    pub const words = 3;
+const events = struct {
+    const lead_at = 0;
+    const count_at = 2;
+    const len = 4;
+    const event_len = 8;
+    const words = 3;
 };
 
-pub const dot_net = struct {
-    pub const lead_at = 0;
-    pub const length_at = 4;
-    pub const len = 8;
+const dot_net = struct {
+    const lead_at = 0;
+    const length_at = 4;
+    const len = 8;
 };
 
-pub const auto_ref = struct {
-    pub const lead_at = 0;
-    pub const count_at = 1;
-    pub const words_at = 2;
-    pub const trailing_words = 2;
-    pub const len = words_at + word32_len * trailing_words;
-    pub const entry_words = 5;
-    pub const entry_len = word32_len * entry_words;
-    pub const bare_words = 1 + trailing_words;
+const auto_ref = struct {
+    const lead_at = 0;
+    const count_at = 1;
+    const words_at = 2;
+    const trailing_words = 2;
+    const len = words_at + word32_len * trailing_words;
+    const entry_words = 5;
+    const entry_len = word32_len * entry_words;
+    const bare_words = 1 + trailing_words;
 };
 
 fn controlParts(block: []const u8) ?usize {
@@ -675,11 +675,11 @@ fn controlParts(block: []const u8) ?usize {
     return if (pos == block.len) n else null;
 }
 
-pub const trailer = struct {
-    pub const flags_at = 0;
-    pub const pattern_at = 2;
-    pub const len = 4;
-    pub const widths = [_]usize{ word32_len, index_len };
+const trailer = struct {
+    const flags_at = 0;
+    const pattern_at = 2;
+    const len = 4;
+    const widths = [_]usize{ word32_len, index_len };
 };
 
 fn trailerWidth(block: []const u8, n: usize) ?usize {
@@ -949,7 +949,7 @@ pub const Out = struct {
         try m.append(gpa, .{ .table = table, .field_index = .from(schema.fieldIndex(table, name)), .row = .of(row), .at = o.base + @as(u32, @intCast(start)), .len = @intCast(o.list.items.len - start) });
     }
 
-    pub fn markAt(o: *Out, table: api.Table, row: u32, start: usize, len: usize) error{OutOfMemory}!void {
+    fn markAt(o: *Out, table: api.Table, row: u32, start: usize, len: usize) error{OutOfMemory}!void {
         const m = o.marks orelse return;
         try m.append(gpa, .{ .table = table, .field_index = .none, .row = .of(row), .at = o.base + @as(u32, @intCast(start)), .len = @intCast(len) });
     }
@@ -972,7 +972,7 @@ fn putPascal(out: *Out, text: []const u8) error{OutOfMemory}!void {
     try out.appendSlice(gpa, text);
 }
 
-pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, depth: u32) error{ OutOfMemory, Invalid }!void {
+fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, depth: u32) error{ OutOfMemory, Invalid }!void {
     if (depth > v.types.len) return error.Invalid;
     const t = v.types[row];
     const start = out.list.items.len;
@@ -1066,13 +1066,13 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
     try out.mark(.type, row, start);
 }
 
-pub fn word8(out: *Out, w: api.Word, row: usize) error{OutOfMemory}!void {
+fn word8(out: *Out, w: api.Word, row: usize) error{OutOfMemory}!void {
     const s = out.at();
     try out.append(gpa, @truncate(w.value));
     try out.mark(.word, @intCast(row), s);
 }
 
-pub fn word16(out: *Out, w: api.Word, row: usize) error{OutOfMemory}!void {
+fn word16(out: *Out, w: api.Word, row: usize) error{OutOfMemory}!void {
     const s = out.at();
     try put16(out, w.value);
     try out.mark(.word, @intCast(row), s);
@@ -1116,7 +1116,7 @@ pub fn encodePool(v: *const View, p: api.TypePool, out: *Out) error{ OutOfMemory
     try encodeWords16(v, out, p.top_types.first.index(), p.top_types.count);
 }
 
-pub fn encodePoolOnly(v: *const View, p: api.TypePool, out: *Out) error{ OutOfMemory, Invalid }!void {
+fn encodePoolOnly(v: *const View, p: api.TypePool, out: *Out) error{ OutOfMemory, Invalid }!void {
     try put32(out, p.types.count);
     if (p.grammar != .pool and p.grammar != pre86_inline) return error.Invalid;
     try encodeRun(v, out, p.types.first.index(), p.types.count, p.grammar);

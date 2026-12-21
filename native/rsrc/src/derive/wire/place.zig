@@ -5,7 +5,6 @@ const graph = @import("../graph.zig");
 const route = @import("route.zig");
 const attach = @import("../attach.zig");
 const wires = @import("wires.zig");
-const cat = @import("../../catalog/classes.zig");
 const Ctx = graph.Ctx;
 const Rect = graph.Rect;
 const Point = route.Point;

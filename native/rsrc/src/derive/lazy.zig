@@ -295,7 +295,7 @@ const builds = blk: {
     break :blk out;
 };
 
-pub fn ensure(doc: *const Doc, t: Table) Error!void {
+fn ensure(doc: *const Doc, t: Table) Error!void {
     const d = mut(doc);
     switch (builds[t.id()] orelse return) {
         .parse => {},

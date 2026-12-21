@@ -10,21 +10,21 @@ const Out = types.Out;
 
 pub const pre86_inline_heap_types = api.HeapTypeListForm.@"inline";
 
-pub const packed_word = struct {
-    pub const short_len = 2;
-    pub const long_len = 4;
-    pub const long_flag = 0x8000;
-    pub const value_mask = 0x7fffffff;
-    pub const long_bit = 0x80000000;
+const packed_word = struct {
+    const short_len = 2;
+    const long_len = 4;
+    const long_flag = 0x8000;
+    const value_mask = 0x7fffffff;
+    const long_bit = 0x80000000;
 };
 
-pub const inline_count_at = 2;
-pub const inline_descriptors_at = 4;
-pub const compact_len = 4;
-pub const word_len = 2;
-pub const compact_first_at = 2;
+const inline_count_at = 2;
+const inline_descriptors_at = 4;
+const compact_len = 4;
+const word_len = 2;
+const compact_first_at = 2;
 
-pub const Word = struct { value: u32, end: usize };
+const Word = struct { value: u32, end: usize };
 
 pub fn packedWord(data: []const u8, at: usize) ?Word {
     if (at + packed_word.short_len > data.len) return null;

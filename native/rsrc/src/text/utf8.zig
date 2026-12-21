@@ -201,7 +201,7 @@ pub fn hasHigh(text: []const u8) bool {
     return false;
 }
 
-pub fn decode(e: Encoding, text: []const u8, out: *std.ArrayList(u8)) error{OutOfMemory}!bool {
+fn decode(e: Encoding, text: []const u8, out: *std.ArrayList(u8)) error{OutOfMemory}!bool {
     const start = out.items.len;
     if (e == .utf_8) {
         if (!std.unicode.utf8ValidateSlice(text)) return false;

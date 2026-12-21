@@ -119,7 +119,7 @@ fn isControlTerminal(code: u16) bool {
     return code == graph.class.numeric or code == graph.class.boolean or code == graph.class.enum_ring or code == graph.class.path or code == graph.class.string;
 }
 
-pub fn validItems(bytes: []const u8) bool {
+fn validItems(bytes: []const u8) bool {
     var i: usize = 0;
     var any = false;
     while (i < bytes.len) {
@@ -139,7 +139,7 @@ fn hasItems(c: *const Ctx, r: u32) bool {
     return rec != none and validItems(c.recordBytes(rec));
 }
 
-pub fn itemSource(c: *const Ctx, display: u32) u32 {
+fn itemSource(c: *const Ctx, display: u32) u32 {
     if (hasItems(c, display)) return display;
     for (display + 1..c.objects[display].end) |ri| {
         const r: u32 = @intCast(ri);
@@ -155,7 +155,7 @@ pub fn itemSource(c: *const Ctx, display: u32) u32 {
     return none;
 }
 
-pub fn parseItems(c: *const Ctx, r: u32, out: *std.ArrayList(api.Text)) error{OutOfMemory}!void {
+fn parseItems(c: *const Ctx, r: u32, out: *std.ArrayList(api.Text)) error{OutOfMemory}!void {
     const rec = c.records[c.facts[r].string_table];
     const bytes = c.pool[rec.value..][0..rec.extent];
     var i: usize = 0;

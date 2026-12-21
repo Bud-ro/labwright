@@ -15,7 +15,7 @@ const error_shape = [_]struct { family: ?Family, code: ?Code }{
     .{ .family = null, .code = .string },
 };
 
-pub const Views = doc_file.Group(.type_views);
+const Views = doc_file.Group(.type_views);
 
 pub const Pools = struct {
     pools: []const api.TypePool,

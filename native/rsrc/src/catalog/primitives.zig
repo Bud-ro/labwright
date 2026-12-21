@@ -9,9 +9,9 @@ fn primitive(comptime id: u32, comptime basis: api.NameBasis, comptime name: []c
     return .{ .row = .{ .id = id, .name = .empty, .name_basis = basis }, .texts = .{name} };
 }
 
-pub const Produces = struct { id: u32, code: types.Code };
+const Produces = struct { id: u32, code: types.Code };
 
-pub const produces = [_]Produces{
+const produces = [_]Produces{
     .{ .id = 1608, .code = .u8 },
 };
 
@@ -280,7 +280,7 @@ pub const entries = [_]pool.Entry(api.Primitive){
     primitive(24209, .corpus_label, "Close MATLAB Session"),
 };
 
-pub const Offset = struct { key: i32, terminal: u16, width: i16, height: i16, dx: i16, dy: i16 };
+const Offset = struct { key: i32, terminal: u16, width: i16, height: i16, dx: i16, dy: i16 };
 
 pub const terminal_entries = blk: {
     @setEvalBranchQuota(10_000_000);

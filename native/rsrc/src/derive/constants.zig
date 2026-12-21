@@ -28,9 +28,9 @@ const max_scalar = 8;
 const printable_first = 0x20;
 const printable_end = 0x7f;
 
-pub const path_magic = "PTH0";
-pub const path_head = 8;
-pub const path_fixed = 12;
+const path_magic = "PTH0";
+const path_head = 8;
+const path_fixed = 12;
 
 pub const Out = struct {
     rows: []api.Constant = &.{},

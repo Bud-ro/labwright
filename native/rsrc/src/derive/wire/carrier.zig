@@ -10,7 +10,7 @@ const none = api.none;
 const typedef_depth = 8;
 const parent_steps = 2;
 
-pub const class_instance: u32 = @backingInt(types.RefnumKind.class_instance);
+const class_instance: u32 = @backingInt(types.RefnumKind.class_instance);
 
 pub const Types = struct {
     types: []const api.Type,
@@ -105,15 +105,15 @@ pub const Types = struct {
         return if (array) t.element(row) else row;
     }
 
-    pub fn isArray(t: *const Types, row: u32) bool {
+    fn isArray(t: *const Types, row: u32) bool {
         return t.valid(row) and t.types[row].shape == .array;
     }
 
-    pub fn dims(t: *const Types, row: u32) u32 {
+    fn dims(t: *const Types, row: u32) u32 {
         return t.types[row].words.count;
     }
 
-    pub fn element(t: *const Types, row: u32) u32 {
+    fn element(t: *const Types, row: u32) u32 {
         if (!t.isArray(row)) return none;
         return t.indexed(row, t.types[row].a);
     }
@@ -123,7 +123,7 @@ pub const Types = struct {
         return base != none and t.code(base) != .void_type;
     }
 
-    pub fn through(t: *const Types, start: u32) u32 {
+    fn through(t: *const Types, start: u32) u32 {
         var row = start;
         for (0..typedef_depth) |_| {
             if (!t.valid(row)) return none;
@@ -289,7 +289,7 @@ fn matching(c: *const Ctx, t: *const Types, ends: []const u32, code: Code, array
     return none;
 }
 
-pub const Reading = struct { type: u32 = none, disagree: bool = false };
+const Reading = struct { type: u32 = none, disagree: bool = false };
 
 pub fn wireType(c: *const Ctx, t: *const Types, wire: api.Wire, ends: []const api.WireEnd) Reading {
     if (!wire.flags.has_type_code) return .{};

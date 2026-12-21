@@ -204,7 +204,7 @@ fn unnamed(doc: *const Doc) ?Refusal {
     return null;
 }
 
-pub fn validate(doc: *const Doc) error{OutOfMemory}!?Refusal {
+fn validate(doc: *const Doc) error{OutOfMemory}!?Refusal {
     if (generic(doc)) |r| return r;
     if (doc.count(.file) != 1) return .{ .table = .file, .field_index = 0, .row = 0, .rule = .file_row, .reserved = .zero };
     if (try deviations(doc)) |r| return r;

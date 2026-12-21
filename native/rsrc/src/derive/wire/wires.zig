@@ -36,7 +36,7 @@ const code_range = struct {
     const measure_data = 0x54;
 };
 
-pub fn scalarDepth(code: u32) ?u32 {
+fn scalarDepth(code: u32) ?u32 {
     if (code >= code_range.first_numeric and code <= code_range.complex_ext) return 1;
     if (code >= code_range.enum_u8 and code <= code_range.enum_u32) return 1;
     if (code == code_range.boolean_u16 or code == code_range.boolean) return 1;
@@ -71,7 +71,7 @@ pub const Out = struct {
     }
 };
 
-pub const PathKind = enum(u8) { none, points, tree };
+const PathKind = enum(u8) { none, points, tree };
 
 pub const Path = struct { kind: PathKind = .none, first: u32 = 0, count: u32 = 0, closing: ?Point = null, slack: ?Point = null, face: route.FaceEnd = .none, head_walk: bool = false, patched: bool = false, source_patched: bool = false };
 

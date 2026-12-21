@@ -54,7 +54,7 @@ fn callees(code: u16) []const api.Fourcc {
     };
 }
 
-pub fn roleOf(code: u16) ?TerminalRole {
+fn roleOf(code: u16) ?TerminalRole {
     return switch (code) {
         class.loop_tunnel, class.case_tunnel, class.disable_tunnel, class.in_place_tunnel => .tunnel,
         class.left_shift_register => .shift_left,
@@ -70,7 +70,7 @@ pub fn roleOf(code: u16) ?TerminalRole {
     };
 }
 
-pub fn isSubViCall(code: u16) bool {
+fn isSubViCall(code: u16) bool {
     return switch (code) {
         class.sub_vi_call, class.polymorphic_vi_call, class.class_method_call, class.strict_static_vi_reference, class.class_method_call_alt => true,
         else => false,
@@ -91,7 +91,7 @@ pub const Out = struct {
     }
 };
 
-pub fn borderKind(code: u16) ?api.BorderKind {
+fn borderKind(code: u16) ?api.BorderKind {
     return switch (code) {
         in_place_array_node => .array_element,
         in_place_cluster_node => .cluster_member,
@@ -106,10 +106,10 @@ fn lessUse(_: void, a: Use, b: Use) bool {
     return a.oid < b.oid or (a.oid == b.oid and a.link < b.link);
 }
 
-pub const Uses = struct {
+const Uses = struct {
     items: []Use = &.{},
 
-    pub fn of(c: *const Ctx) error{OutOfMemory}!Uses {
+    fn of(c: *const Ctx) error{OutOfMemory}!Uses {
         const doc = c.doc;
         const lists = doc.get(.link_list);
         const links = doc.get(.link);
@@ -135,7 +135,7 @@ pub const Uses = struct {
         return .{ .items = try out.toOwnedSlice(gpa) };
     }
 
-    pub fn deinit(u: *Uses) void {
+    fn deinit(u: *Uses) void {
         gpa.free(u.items);
     }
 
@@ -171,7 +171,7 @@ fn usedBy(c: *const Ctx, uses: Uses, r: u32, code: u16) u32 {
     return none;
 }
 
-pub fn subViMatch(c: *const Ctx, uses: Uses, r: u32, code: u16) u32 {
+fn subViMatch(c: *const Ctx, uses: Uses, r: u32, code: u16) u32 {
     const name = c.trimmedLabel(r);
     if (code == class.strict_static_vi_reference and std.ascii.eqlIgnoreCase(name, ownName(c))) return none;
     return usedBy(c, uses, r, code);
@@ -193,7 +193,7 @@ fn panelIndicator(c: *const Ctx, e: u32) ?bool {
     return c.objects[d].flags.indicator;
 }
 
-pub fn isSink(c: *const Ctx, e: u32) bool {
+fn isSink(c: *const Ctx, e: u32) bool {
     if (panelIndicator(c, e)) |ind| return ind;
     const flags = c.objects[e].flags;
     return flags.sink or flags.input;

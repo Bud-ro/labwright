@@ -20,20 +20,20 @@ pub const Out = types.Out;
 
 pub const tag = struct {
     pub const vctp: Tag = .of("VCTP");
-    pub const tm80: Tag = .of("TM80");
+    const tm80: Tag = .of("TM80");
     pub const dthp: Tag = .of("DTHP");
-    pub const dfds: Tag = .of("DFDS");
+    const dfds: Tag = .of("DFDS");
     pub const vers: Tag = .of("vers");
-    pub const ucrf: Tag = .of("UCRF");
+    const ucrf: Tag = .of("UCRF");
     pub const library: api.Fourcc = .of("LVAR");
-    pub const link_tags = [_]Tag{ .of("LIvi"), .of("LIbd"), .of("LIfp"), .of("LIds") };
+    const link_tags = [_]Tag{ .of("LIvi"), .of("LIbd"), .of("LIfp"), .of("LIds") };
 
-    pub fn isLink(t: Tag) bool {
+    fn isLink(t: Tag) bool {
         return std.mem.indexOfScalar(Tag, &link_tags, t) != null;
     }
 };
 
-pub const version_len = 4;
+const version_len = 4;
 
 pub const heads = [_]Table{ .type_pool, .type_map, .heap_type_list, .data_space, .link_list } ++ declared.heads;
 

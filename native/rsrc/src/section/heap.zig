@@ -17,35 +17,35 @@ const gpa = doc_file.gpa;
 pub const length_word = 4;
 
 pub const lead = struct {
-    pub const marker = 0x02;
-    pub const number_fixed = 0x04;
-    pub const close_first = 0x08;
-    pub const close_fixed_last = 0x09;
-    pub const close_last = 0x0b;
-    pub const open_first = 0x10;
-    pub const open_last = 0x13;
-    pub const reference_strict = 0x14;
-    pub const reference_first = 0x14;
-    pub const reference_last = 0x17;
-    pub const plain_last = 0x1f;
-    pub const counted_opcode = 0xc4;
-    pub const counted_high = 0xc;
+    const marker = 0x02;
+    const number_fixed = 0x04;
+    const close_first = 0x08;
+    const close_fixed_last = 0x09;
+    const close_last = 0x0b;
+    const open_first = 0x10;
+    const open_last = 0x13;
+    const reference_strict = 0x14;
+    const reference_first = 0x14;
+    const reference_last = 0x17;
+    const plain_last = 0x1f;
+    const counted_opcode = 0xc4;
+    const counted_high = 0xc;
     pub const page_mask = 0x03;
-    pub const attribute_low_first = 0x4;
-    pub const attribute_low_last = 0x6;
-    pub const nibble_bits = 4;
-    pub const low_mask = 0x0f;
+    const attribute_low_first = 0x4;
+    const attribute_low_last = 0x6;
+    const nibble_bits = 4;
+    const low_mask = 0x0f;
 };
 
 pub const tag = struct {
-    pub const void_oid = 0xf8;
-    pub const number_fa = 0xfa;
-    pub const short = 0xfb;
+    const void_oid = 0xf8;
+    const number_fa = 0xfa;
+    const short = 0xfb;
     pub const oid = 0xfd;
     pub const number = 0xfe;
 };
 
-pub const ValueNibble = enum(u4) {
+const ValueNibble = enum(u4) {
     clear = 0x0,
     one = 0x2,
     two = 0x4,
@@ -54,7 +54,7 @@ pub const ValueNibble = enum(u4) {
     set = 0xe,
     _,
 
-    pub fn width(n: ValueNibble) ?u8 {
+    fn width(n: ValueNibble) ?u8 {
         return switch (n) {
             .clear, .set => 0,
             .one => 1,
@@ -65,7 +65,7 @@ pub const ValueNibble = enum(u4) {
         };
     }
 
-    pub fn ofWidth(w: u32, one: bool) ValueNibble {
+    fn ofWidth(w: u32, one: bool) ValueNibble {
         return switch (w) {
             0 => if (one) .set else .clear,
             1 => .one,
@@ -76,12 +76,12 @@ pub const ValueNibble = enum(u4) {
     }
 };
 
-pub const page_shift = 8;
+const page_shift = 8;
 pub const id_byte_mask = 0xff;
 pub const max_id = 0x3ff;
 pub const max_number_page = 2;
 pub const pair_len = 2;
-pub const counted_head = 3;
+const counted_head = 3;
 
 pub const LengthWidth = enum(u8) {
     byte,
@@ -89,11 +89,11 @@ pub const LengthWidth = enum(u8) {
     word,
 
     pub const half_marker = 0xff;
-    pub const word_marker = 0xfe;
+    const word_marker = 0xfe;
     pub const max_byte = word_marker - 1;
-    pub const max_half = std.math.maxInt(u16);
+    const max_half = std.math.maxInt(u16);
 
-    pub fn ofMarker(marker: u8) LengthWidth {
+    fn ofMarker(marker: u8) LengthWidth {
         return switch (marker) {
             half_marker => .half,
             word_marker => .word,
@@ -107,12 +107,12 @@ pub const LengthWidth = enum(u8) {
         return .word;
     }
 
-    pub fn written(len: u64, long: bool) LengthWidth {
+    fn written(len: u64, long: bool) LengthWidth {
         const n = needed(len);
         return if (long and n != .word) @fromBackingInt(@backingInt(n) + 1) else n;
     }
 
-    pub fn wordLen(w: LengthWidth) usize {
+    fn wordLen(w: LengthWidth) usize {
         return switch (w) {
             .byte => 0,
             .half => @sizeOf(u16),
@@ -121,29 +121,29 @@ pub const LengthWidth = enum(u8) {
     }
 };
 
-pub fn countedHead(rec: Record) usize {
+fn countedHead(rec: Record) usize {
     const form = rec.flags;
     const w = LengthWidth.written(rec.extent, form.long_length);
     return counted_head + w.wordLen();
 }
 
-pub const wide_bit = 0x80;
-pub const wide_escape = [2]u8{ 0x80, 0x00 };
+const wide_bit = 0x80;
+const wide_escape = [2]u8{ 0x80, 0x00 };
 pub const narrow_limit = 0x8000;
-pub const narrow_oid_len = 2;
-pub const wide_oid_len = wide_escape.len + 4;
-pub const list_count_at = 2;
-pub const counted_len_at = 2;
+const narrow_oid_len = 2;
+const wide_oid_len = wide_escape.len + 4;
+const list_count_at = 2;
+const counted_len_at = 2;
 pub const list_tag_at = 3;
-pub const list_items_at = 4;
-pub const short_item_len = 2;
-pub const long_item_len = 3;
-pub const reference_items = 1;
+const list_items_at = 4;
+const short_item_len = 2;
+const long_item_len = 3;
+const reference_items = 1;
 pub const object_items = 2;
-pub const object_class_at = 4;
-pub const object_oid_tag_at = 6;
-pub const object_oid_at = 7;
-pub const reference_oid_at = 4;
+const object_class_at = 4;
+const object_oid_tag_at = 6;
+const object_oid_at = 7;
+const reference_oid_at = 4;
 pub const one_value = 1;
 pub const max_list_items = std.math.maxInt(u8);
 pub const max_class = std.math.maxInt(u16);
@@ -159,7 +159,7 @@ pub fn isListTag(byte: u8, encoding: Encoding) bool {
     return byte == tag.short or byte == tag.oid or byte == tag.number or (encoding == .pre90_c and byte == tag.void_oid);
 }
 
-pub fn oidWritten(form: Form) bool {
+fn oidWritten(form: Form) bool {
     return !form.bare_oid and !form.void_oid;
 }
 
@@ -451,7 +451,7 @@ fn close(f: *Framer, l: u8, id_byte: u8, scopes: *std.ArrayList(u32)) Stop!usize
     return pair_len;
 }
 
-pub fn isWide(value: u32, form: Form) bool {
+fn isWide(value: u32, form: Form) bool {
     return value >= narrow_limit or form.wide_oid;
 }
 
@@ -463,7 +463,7 @@ fn heldLen(rec: Record, form: Form) usize {
     return if (oidWritten(form)) oidLen(isWide(rec.value, form)) else 0;
 }
 
-pub fn recordLen(rec: Record, items: []const Item) usize {
+fn recordLen(rec: Record, items: []const Item) usize {
     const form = rec.flags;
     return switch (rec.shape) {
         .object => object_oid_at + heldLen(rec, form),
@@ -480,7 +480,7 @@ pub fn recordLen(rec: Record, items: []const Item) usize {
     };
 }
 
-pub fn itemLen(item: Item) usize {
+fn itemLen(item: Item) usize {
     return switch (item.kind) {
         .wide_oid => 1 + wide_oid_len,
         else => long_item_len,
@@ -498,7 +498,7 @@ fn putOid(out: []u8, at: usize, value: u32, wide: bool) usize {
     return wide_oid_len;
 }
 
-pub fn writeRecord(out: []u8, rec: Record, items: []const Item, pool: []const u8) usize {
+fn writeRecord(out: []u8, rec: Record, items: []const Item, pool: []const u8) usize {
     const form = rec.flags;
     const page = pageOf(rec.id);
     out[1] = @truncate(rec.id);
@@ -632,8 +632,8 @@ pub fn writable(records: []const Record, items: []const Item, pool_len: usize) b
     return true;
 }
 
-pub const four_value_ids = [_]u16{ 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163, 0x164 };
-pub const four_values = 4;
+const four_value_ids = [_]u16{ 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163, 0x164 };
+const four_values = 4;
 
 pub fn valuesCalledFor(records: []const Record) u64 {
     var n: u64 = 0;

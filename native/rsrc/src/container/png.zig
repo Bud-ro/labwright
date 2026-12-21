@@ -1,13 +1,13 @@
 const std = @import("std");
 
 pub const signature = "\x89PNG\r\n\x1a\n";
-pub const vi_chunk = "niVI";
-pub const end_chunk = "IEND";
-pub const type_at = 4;
-pub const type_len = 4;
-pub const data_at = 8;
-pub const checksum_len = 4;
-pub const min_chunk = data_at + checksum_len;
+const vi_chunk = "niVI";
+const end_chunk = "IEND";
+const type_at = 4;
+const type_len = 4;
+const data_at = 8;
+const checksum_len = 4;
+const min_chunk = data_at + checksum_len;
 
 pub fn isPng(file: []const u8) bool {
     return std.mem.startsWith(u8, file, signature);

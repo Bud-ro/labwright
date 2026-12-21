@@ -17,17 +17,17 @@ const Tag = api.Key(.tag, api.Fourcc);
 const none = api.none;
 const gpa = doc_file.gpa;
 
-pub const transparent = struct {
-    pub const word = 0x1;
-    pub const flag = 0x01;
-    pub const rgb_mask = 0xffffff;
-    pub const flag_shift = 24;
+const transparent = struct {
+    const word = 0x1;
+    const flag = 0x01;
+    const rgb_mask = 0xffffff;
+    const flag_shift = 24;
 };
 
-pub const printable_first = 0x20;
-pub const printable_end = 0x7f;
-pub const rect_len = 8;
-pub const first_heap_type = 2;
+const printable_first = 0x20;
+const printable_end = 0x7f;
+const rect_len = 8;
+const first_heap_type = 2;
 
 const tags = struct {
     const diagram: Tag = .of("BDHb");
@@ -130,7 +130,7 @@ const Scope = struct { end: u32, object: u32, closed: bool, id: u16 = 0 };
 
 const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false };
 
-pub const Result = struct {
+const Result = struct {
     objects: []api.Object,
     references: []api.Reference,
     pool: ?[]u8,
@@ -585,7 +585,7 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     return .{ .objects = objects, .references = references, .pool = packed_texts.pool, .spare_len = packed_texts.spare_len, .packed_texts = packed_texts.texts };
 }
 
-pub const Join = struct {
+const Join = struct {
     resolvable: bool = false,
     base: i64 = 0,
     top_types_first: u32 = 0,
@@ -600,7 +600,7 @@ pub const Join = struct {
     }
 };
 
-pub fn typeJoin(doc: *const Doc) Join {
+fn typeJoin(doc: *const Doc) Join {
     const j: Join = .{};
     var dthp: ?api.HeapTypeList = null;
     var pool: ?api.TypePool = null;

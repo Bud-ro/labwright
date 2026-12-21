@@ -12,9 +12,9 @@ const gpa = doc_file.gpa;
 const none = api.none;
 
 const ambiguous = none - 1;
-pub const shift_register_offset = 4;
-pub const strip_width = 8;
-pub const strip_target_offset = 8;
+const shift_register_offset = 4;
+const strip_width = 8;
+const strip_target_offset = 8;
 
 pub const DcoChild = struct { center: Point, wide_row: bool, rect: Rect };
 
@@ -28,7 +28,7 @@ pub const Index = struct {
         gpa.free(x.dco_of);
     }
 
-    pub fn isEndpointClass(code: u16) bool {
+    fn isEndpointClass(code: u16) bool {
         return code == class.terminal_holder or code == class.panel_terminal;
     }
 
@@ -205,7 +205,7 @@ pub fn iconKey(c: *const Ctx, r: u32) ?i64 {
     return null;
 }
 
-pub fn singleOp(code: u16) bool {
+fn singleOp(code: u16) bool {
     return switch (code) {
         class.build_array, class.bundle, class.concatenate_strings, class.index_array, class.compound_arithmetic, class.format_into_string, class.merge_errors, class.replace_array_subset => true,
         else => false,

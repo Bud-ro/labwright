@@ -62,7 +62,7 @@ pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, 
     out.shrinkRetainingCapacity(kept);
 }
 
-pub const Built = struct { rows: []api.Utf8Text, pool: ?[]u8 };
+const Built = struct { rows: []api.Utf8Text, pool: ?[]u8 };
 
 pub fn build(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, e: Encoding) error{ OutOfMemory, TooLarge }!Built {
     try utf8.load();

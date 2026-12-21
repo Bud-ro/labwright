@@ -22,7 +22,7 @@ pub fn Rows(comptime t: Table) type {
 }
 
 /// What `Doc.rows` gives for `t`: the rows of a stored table, or of a derived one or an error.
-pub fn RowsOf(comptime t: Table) type {
+fn RowsOf(comptime t: Table) type {
     return if (t.isStored()) Rows(t) else DeriveError!Rows(t);
 }
 
@@ -108,7 +108,7 @@ pub const Pool = struct {
         return withSpare(bytes, bytes.len);
     }
 
-    pub fn withSpare(allocation: []u8, len: usize) error{OutOfMemory}!*Pool {
+    fn withSpare(allocation: []u8, len: usize) error{OutOfMemory}!*Pool {
         const pool = gpa.create(Pool) catch {
             gpa.free(allocation);
             return error.OutOfMemory;
@@ -122,7 +122,7 @@ pub const Pool = struct {
     }
 };
 
-pub const Inners = struct {
+const Inners = struct {
     refs: Refs,
     docs: []*Doc,
 
@@ -131,7 +131,7 @@ pub const Inners = struct {
         return inners;
     }
 
-    pub fn release(inners: *Inners) void {
+    fn release(inners: *Inners) void {
         if (inners.refs.fetchSub(1, .acq_rel) != 1) return;
         for (inners.docs) |inner| inner.release();
         gpa.free(inners.docs);
@@ -139,7 +139,7 @@ pub const Inners = struct {
     }
 };
 
-pub const Once = struct {
+const Once = struct {
     state: std.atomic.Value(u8) = .init(idle),
 
     const idle = 0;
@@ -367,7 +367,7 @@ pub fn packedSpan(all: []const PackedText, value: u32) Span {
     return if (lo < all.len and all[lo].value == value) all[lo].span else .empty;
 }
 
-pub const Override = struct { span: Span, row: u32 };
+const Override = struct { span: Span, row: u32 };
 
 pub const Overrides = std.AutoHashMapUnmanaged(u64, Override);
 
@@ -388,7 +388,7 @@ pub const parsed = blk: {
 };
 
 /// A list of rows for each table the parse fills, named as the table.
-pub const Lists = blk: {
+const Lists = blk: {
     var names: [parsed.len][]const u8 = undefined;
     var types: [parsed.len]type = undefined;
     var attrs: [parsed.len]std.builtin.Type.Struct.FieldAttributes = undefined;

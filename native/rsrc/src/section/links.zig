@@ -20,7 +20,7 @@ pub fn firstName(parts: []const api.LinkPart, link: api.Link) ?Name {
     return null;
 }
 
-pub const Framing = enum { name, owners, path, pascal_padded, pascal, counted, fixed, number, words, skip, counted_skip };
+const Framing = enum { name, owners, path, pascal_padded, pascal, counted, fixed, number, words, skip, counted_skip };
 
 fn padOf(s: Slot) usize {
     return switch (s) {
@@ -46,7 +46,7 @@ fn framingOf(s: Slot) Framing {
     };
 }
 
-pub fn kindOf(s: Slot) api.LinkPartKind {
+fn kindOf(s: Slot) api.LinkPartKind {
     return switch (framingOf(s)) {
         .name, .owners => .name,
         .path => .path,
@@ -59,46 +59,46 @@ pub fn kindOf(s: Slot) api.LinkPartKind {
 
 const pre86_legacy_offsets = Slot.legacy_offsets;
 
-pub const header = struct {
-    pub const root_at = 2;
-    pub const name_at = 6;
-    pub const count_len = 4;
-    pub const plain_entries_at = name_at + count_len;
-    pub const terminator_len = 2;
-    pub const terminator = 3;
-    pub const min_len = plain_entries_at + terminator_len;
-    pub const first_unlibraried_major = 14;
+const header = struct {
+    const root_at = 2;
+    const name_at = 6;
+    const count_len = 4;
+    const plain_entries_at = name_at + count_len;
+    const terminator_len = 2;
+    const terminator = 3;
+    const min_len = plain_entries_at + terminator_len;
+    const first_unlibraried_major = 14;
 };
 
-pub const entry = struct {
-    pub const format = 2;
-    pub const head_len = 6;
+const entry = struct {
+    const format = 2;
+    const head_len = 6;
 };
 
-pub const limit = struct {
-    pub const entries = 0x10000;
-    pub const names = 4096;
-    pub const string = 0x20000000;
-    pub const offsets = 1 << 20;
+const limit = struct {
+    const entries = 0x10000;
+    const names = 4096;
+    const string = 0x20000000;
+    const offsets = 1 << 20;
 };
 
-pub const path = struct {
-    pub const magic_len = 4;
-    pub const empty_tail = 4;
-    pub const forms = [_]*const [magic_len]u8{ "PTH0", "PTH1", "PTH2" };
+const path = struct {
+    const magic_len = 4;
+    const empty_tail = 4;
+    const forms = [_]*const [magic_len]u8{ "PTH0", "PTH1", "PTH2" };
 };
 
-pub const member = struct {
-    pub const elements = 1;
-    pub const head_len = 2;
+const member = struct {
+    const elements = 1;
+    const head_len = 2;
 };
 
 const word_len = 4;
 const half_len = 2;
-pub const guid_len = 36;
+const guid_len = 36;
 
-pub const two_word_wide = 0x8000;
-pub const unreferenced = 0xff;
+const two_word_wide = 0x8000;
+const unreferenced = 0xff;
 
 pub const Version = struct {
     major: u8,
@@ -596,7 +596,7 @@ fn one(c: *Cursor, terminator: usize) Error!void {
 
 const Walk = struct { links: u32, stop: ?usize };
 
-pub const Decoded = struct { row: u32, stop: ?usize };
+const Decoded = struct { row: u32, stop: ?usize };
 
 pub fn decode(b: *Builder, body: []const u8, base: u32, section: u32, version_word: ?u32) error{OutOfMemory}!?Decoded {
     if (body.len < header.min_len) return null;
@@ -675,7 +675,7 @@ fn walkEntries(c: *Cursor, count: u32, start: usize) error{OutOfMemory}!?Walk {
     return .{ .links = done - 1, .stop = last_at };
 }
 
-pub fn entryHead(out: *Out, kind: Fourcc) error{OutOfMemory}!void {
+fn entryHead(out: *Out, kind: Fourcc) error{OutOfMemory}!void {
     try types.put16(out, entry.format);
     try types.put32(out, @backingInt(kind));
 }

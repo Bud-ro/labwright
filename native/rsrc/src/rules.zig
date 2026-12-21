@@ -4,10 +4,6 @@ const Table = api.Table;
 
 pub const Rule = api.Rule;
 
-pub fn ruleOf(raw: u16) ?Rule {
-    return if (raw < rule_count) @fromBackingInt(raw) else null;
-}
-
 pub const rule_count = @typeInfo(Rule).@"enum".field_names.len;
 
 pub fn ruleTable(r: Rule) ?Table {
@@ -35,10 +31,10 @@ comptime {
     for (std.enums.values(Rule)) |r| if (isDeviation(r) != ((deviationLen(r) orelse 1) != 0)) @compileError(@tagName(r) ++ ": the rules that name bytes are not link_terminator and the rules before it");
 }
 
-pub const no_table = api.no_table;
+const no_table = api.no_table;
 pub const header_len = 32;
 pub const reserved_len = 12;
-pub const word_len = 4;
-pub const half_word_len = 2;
+const word_len = 4;
+const half_word_len = 2;
 
 pub const FaultReason = api.FaultReason;

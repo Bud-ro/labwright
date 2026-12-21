@@ -327,7 +327,7 @@ fn elementSize(comptime layout: Layout) usize {
 }
 
 const Fault = error{Fault};
-pub const Error = Fault || error{OutOfMemory};
+const Error = Fault || error{OutOfMemory};
 
 const R = struct {
     d: []const u8,
@@ -447,9 +447,9 @@ fn read(comptime layout: Layout, r: *R, b: *Builder, row: anytype) Error!void {
     };
 }
 
-pub const Head = struct { table: Table, row: u32 };
+const Head = struct { table: Table, row: u32 };
 
-pub const Context = struct { version: ?u32, steps: *u64 };
+const Context = struct { version: ?u32, steps: *u64 };
 
 fn push(list: anytype, value: anytype) error{OutOfMemory}!u32 {
     const at: u32 = @intCast(list.items.len);

@@ -206,7 +206,7 @@ fn frameRows(b: *Builder, d: []const u8, base: u32) error{OutOfMemory}!?u32 {
     return row;
 }
 
-pub const Tables = struct {
+const Tables = struct {
     v: *const types.View,
     edits: []const api.IconEdit,
     layers: []const api.IconLayer,

@@ -17,8 +17,8 @@ pub const Version = struct {
     minor: u8,
 
     pub const variant_first: Version = .{ .major = 8, .minor = 0 };
-    pub const pooled_variant: Version = .{ .major = 8, .minor = 6 };
-    pub const operation_member_1: Version = .{ .major = 10, .minor = 0 };
+    const pooled_variant: Version = .{ .major = 8, .minor = 6 };
+    const operation_member_1: Version = .{ .major = 10, .minor = 0 };
 
     pub fn of(word: u32) Version {
         const v = links.Version.of(word);
@@ -90,7 +90,7 @@ fn sampleWidth(flavor: Flavor) ?u8 {
 
 const Scope = struct { first: u32, count: u32 };
 
-pub const Fault = error{Fault};
+const Fault = error{Fault};
 const Error = Fault || error{OutOfMemory};
 
 const Walk = struct {
@@ -349,13 +349,13 @@ pub fn flattenedEnd(b: *Builder, data: []const u8, base: u32, version: u32, at: 
     };
 }
 
-pub const Context = struct {
+const Context = struct {
     map: u32,
     pool: u32,
     version: u32,
 };
 
-pub const Decoded = struct { row: u32, fault_at: ?usize };
+const Decoded = struct { row: u32, fault_at: ?usize };
 
 pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, context: Context, steps: *u64) error{OutOfMemory}!?Decoded {
     const m = b.tables.type_map.items[context.map];

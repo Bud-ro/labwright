@@ -7,7 +7,6 @@ const wires = @import("wire/wires.zig");
 const place = @import("wire/place.zig");
 const nets = @import("wire/nets.zig");
 const constants = @import("constants.zig");
-const cat = @import("../catalog/classes.zig");
 const structures = @import("structures.zig");
 const Ctx = graph.Ctx;
 const Rect = graph.Rect;
