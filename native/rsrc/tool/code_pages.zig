@@ -46,7 +46,7 @@ pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
     const args = try init.minimal.args.toSlice(arena);
     if (args.len != 2) {
-        std.debug.print("usage: zig run tool/code_pages.zig -- INDEX_DIR > src/code_pages.zig\n  INDEX_DIR holds index-<name>.txt from {s}\n", .{base_url});
+        std.debug.print("usage: zig run tool/code_pages.zig -- INDEX_DIR > src/text/code_pages.zig\n  INDEX_DIR holds index-<name>.txt from {s}\n", .{base_url});
         std.process.exit(exit_usage);
     }
     var dir = try std.Io.Dir.cwd().openDir(io, args[1], .{});

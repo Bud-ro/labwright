@@ -3,10 +3,10 @@ const lw = @import("labwright_rsrc");
 const testing = std.testing;
 const api = lw.api;
 const rules = lw.internal.rules;
-const heap = lw.internal.heap;
-const parse = lw.internal.parse;
-const envelope = lw.internal.envelope;
-const png = lw.internal.png;
+const heap = lw.internal.section.heap;
+const parse = lw.internal.container.parse;
+const envelope = lw.internal.container.zlib;
+const png = lw.internal.container.png;
 const Doc = lw.Doc;
 const Table = lw.Table;
 const gpa = testing.allocator;
@@ -111,7 +111,7 @@ pub fn parseBytes(bytes: []const u8) !*Doc {
     return d.?;
 }
 
-fn emitted(d: *const Doc, form: lw.internal.emit.Form) ![]u8 {
+fn emitted(d: *const Doc, form: lw.internal.container.emit.Form) ![]u8 {
     var len: usize = 0;
     try testing.expectEqual(api.Status.buffer_too_small, lw.lw_emit(d, form, null, 0, &len));
     const out = try gpa.alloc(u8, len);
@@ -764,7 +764,7 @@ test "type, map, data space and link sections become typed rows and are written 
     try testing.expectEqual(1, ht.b);
     const link = d.get(.link)[0];
     try testing.expectEqual(api.Fourcc.of("VILB"), link.kind);
-    const name = lw.internal.links.firstName(d.get(.link_part), link).?;
+    const name = lw.internal.section.links.firstName(d.get(.link_part), link).?;
     try testing.expectEqualStrings("a.lvl", d.bytesOf(d.get(.text)[name.first].text));
     try testing.expectEqual(3, link.parts.count);
     try testing.expectEqual(api.LinkPartKind.path, link.parts.nth(1).at(d.get(.link_part)).kind);

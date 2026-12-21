@@ -1,0 +1,113 @@
+const std = @import("std");
+const api = @import("../api.zig");
+const catalog = @import("codes.zig");
+const heap_catalog = @import("classes.zig");
+const primitives = @import("primitives.zig");
+const Table = api.Table;
+
+fn isText(comptime T: type) bool {
+    return T == api.table.CatalogText;
+}
+
+fn textCount(comptime Row: type) usize {
+    var n: usize = 0;
+    for (@typeInfo(Row).@"struct".field_types) |t| n += @intFromBool(isText(t));
+    return n;
+}
+
+pub fn Entry(comptime Row: type) type {
+    return struct { row: Row, texts: [textCount(Row)][]const u8 };
+}
+
+/// The entries of each catalog table, in the order their texts lie in the pool.
+pub const sources = .{
+    .{ Table.tag, &catalog.tag_entries },
+    .{ Table.type_code, &catalog.type_code_entries },
+    .{ Table.refnum_kind, &catalog.refnum_kind_entries },
+    .{ Table.measure_flavor, &catalog.measure_flavor_entries },
+    .{ Table.class, &heap_catalog.class_entries },
+    .{ Table.attribute, &heap_catalog.attribute_entries },
+    .{ Table.primitive, &primitives.entries },
+    .{ Table.primitive_terminal, &primitives.terminal_entries },
+};
+
+comptime {
+    for (api.table.tableMetas(api)) |m| {
+        var n = 0;
+        for (sources) |s| n += @intFromBool(s[0] == m.table);
+        if (n != @intFromBool(m.layer == .catalog)) @compileError(@tagName(m.table) ++ " is not a catalog table with one source, or a table of another layer with none");
+    }
+}
+
+const quota = 10_000_000;
+
+fn lengthOf(comptime list: anytype) usize {
+    @setEvalBranchQuota(quota);
+    var n: usize = 0;
+    for (list) |e| {
+        for (e.texts) |t| n += t.len;
+    }
+    return n;
+}
+
+fn baseOf(comptime k: usize) u32 {
+    var n: usize = 0;
+    for (0..k) |i| n += lengthOf(sources[i][1]);
+    return n;
+}
+
+fn RowOf(comptime k: usize) type {
+    const Row = api.Row(sources[k][0]);
+    if (@TypeOf(sources[k][1][0].row) != Row) @compileError("the entries of " ++ @tagName(sources[k][0]) ++ " are not its rows");
+    return Row;
+}
+
+fn place(comptime k: usize) [sources[k][1].len]RowOf(k) {
+    @setEvalBranchQuota(quota);
+    const Row = RowOf(k);
+    var at = baseOf(k);
+    var out: [sources[k][1].len]Row = undefined;
+    for (sources[k][1], &out) |e, *r| {
+        r.* = e.row;
+        var i: usize = 0;
+        const info = @typeInfo(Row).@"struct";
+        for (info.field_names, info.field_types) |name, t| {
+            if (!isText(t)) continue;
+            @field(r.*, name) = .{ .at = at, .len = e.texts[i].len };
+            at += e.texts[i].len;
+            i += 1;
+        }
+    }
+    return out;
+}
+
+pub const len = baseOf(sources.len);
+
+pub const bytes: [len]u8 = blk: {
+    @setEvalBranchQuota(quota);
+    var out: [len]u8 = undefined;
+    var at: usize = 0;
+    for (0..sources.len) |k| {
+        for (sources[k][1]) |e| {
+            for (e.texts) |t| {
+                @memcpy(out[at..][0..t.len], t);
+                at += t.len;
+            }
+        }
+    }
+    break :blk out;
+};
+
+fn Placed(comptime t: Table) type {
+    const k = for (sources, 0..) |s, k| {
+        if (s[0] == t) break k;
+    } else @compileError(@tagName(t) ++ " is not a catalog table");
+    return struct {
+        const all = place(k);
+    };
+}
+
+/// The rows of catalog table `t`, their texts placed in the pool.
+pub fn rows(comptime t: Table) []const api.Row(t) {
+    return &Placed(t).all;
+}

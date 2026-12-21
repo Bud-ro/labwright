@@ -3,7 +3,7 @@ const law = @import("law.zig");
 const Ctx = law.Ctx;
 const Doc = law.Doc;
 const Table = law.Table;
-const parse = law.internal.parse;
+const parse = law.internal.container.parse;
 
 const first_printable = 0x20;
 const delete = 0x7f;

@@ -3,13 +3,13 @@ const lw = @import("labwright_rsrc");
 const testing = std.testing;
 const api = lw.api;
 const tests = @import("tests.zig");
-const graph = lw.internal.graph;
-const wires = lw.internal.wires;
-const structures = lw.internal.structures;
-const heap = lw.internal.heap;
-const draw = lw.internal.draw;
-const route = lw.internal.route;
-const typeKey = lw.internal.types.keyOf;
+const graph = lw.internal.derive.graph;
+const wires = lw.internal.derive.wire.wires;
+const structures = lw.internal.derive.structures;
+const heap = lw.internal.section.heap;
+const draw = lw.internal.derive.draw;
+const route = lw.internal.derive.wire.route;
+const typeKey = lw.internal.section.types.keyOf;
 const Doc = lw.Doc;
 const gpa = testing.allocator;
 const class = graph.class;
@@ -1239,7 +1239,7 @@ test "a diagram is painted with its wires before its nodes, and every class has 
         if (row.object.at(objects).role == .node and first_node == null) first_node = i;
     }
     try testing.expect(wire_at.? < first_node.?);
-    const classes = lw.internal.heap_catalogue.classes;
+    const classes = lw.internal.catalog.classes.classes;
     for (classes, 0..) |a, i| {
         try testing.expect(a.key.len != 0);
         for (classes[i + 1 ..]) |b| {

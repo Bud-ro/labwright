@@ -117,7 +117,7 @@ fn storedBytesReproduce(ctx: *Ctx) void {
     const image = doc.emit(gpa, .inflated) catch law.oom();
     defer gpa.free(image);
     const sections = ctx.rows(.section);
-    var inflater: law.internal.envelope.Inflater = .{};
+    var inflater: law.internal.container.zlib.Inflater = .{};
     defer inflater.deinit();
     for (ctx.rows(.extent)) |e| {
         if (e.table != .section or e.field_index != .none) continue;
@@ -155,8 +155,8 @@ fn emitted(ctx: *Ctx, doc: *const law.Doc, form: law.lw.EmitForm) ?[]u8 {
     };
 }
 
-const parse = law.internal.parse;
-const be32 = law.internal.types.be32;
+const parse = law.internal.container.parse;
+const be32 = law.internal.section.types.be32;
 const max_depth = 8;
 const png_length_back = 8;
 const Framed = struct { in: u32, in_end: u32, out: u32, out_end: u32 };

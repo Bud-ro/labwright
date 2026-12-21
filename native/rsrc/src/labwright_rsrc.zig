@@ -1,10 +1,10 @@
 const std = @import("std");
 const schema = @import("schema.zig");
 const doc_file = @import("doc.zig");
-const parse_file = @import("parse.zig");
-const emit_file = @import("emit.zig");
-const catalog_pool = @import("catalogue_pool.zig");
-const lazy = @import("lazy.zig");
+const parse_file = @import("container/parse.zig");
+const emit_file = @import("container/emit.zig");
+const catalog_pool = @import("catalog/pool.zig");
+const lazy = @import("derive/lazy.zig");
 const OpenTable = api.table.Open(Table);
 
 /// The declarations of the C header: every row type, enumeration, flag set and row reference of the
@@ -380,36 +380,73 @@ fn fatal(e: lazy.Error, t: ?Table) noreturn {
     std.debug.panic("labwright_rsrc: {s} while computing {s}", .{ what, if (t) |x| @tagName(x) else "the catalog pool" });
 }
 
-/// The library's implementation files, which its own tests, corpus laws and generators reach into.
+/// The library's implementation files, by folder, which its own tests, corpus laws and generators reach into.
 pub const internal = struct {
-    pub const catalogue_pool = @import("catalogue_pool.zig");
-    pub const constants = @import("constants.zig");
-    pub const derived = @import("derived.zig");
     pub const doc = @import("doc.zig");
-    pub const draw = @import("draw.zig");
     pub const edit = @import("edit.zig");
-    pub const emit = @import("emit.zig");
-    pub const encoding = @import("encoding.zig");
-    pub const envelope = @import("envelope.zig");
-    pub const graph = @import("graph.zig");
-    pub const heap = @import("heap.zig");
-    pub const heap_catalogue = @import("heap_catalogue.zig");
-    pub const links = @import("links.zig");
-    pub const nodes = @import("nodes.zig");
-    pub const parse = @import("parse.zig");
-    pub const paths = @import("paths.zig");
-    pub const png = @import("png.zig");
-    pub const route = @import("route.zig");
     pub const rules = @import("rules.zig");
     pub const schema = @import("schema.zig");
-    pub const structures = @import("structures.zig");
-    pub const texts = @import("texts.zig");
-    pub const types = @import("types.zig");
-    pub const utf8 = @import("utf8.zig");
-    pub const wires = @import("wires.zig");
+    pub const table = @import("table.zig");
+    /// The file envelope: the RSRC image, the PNG that may carry it, its compressed sections, and writing it back.
+    pub const container = struct {
+        pub const emit = @import("container/emit.zig");
+        pub const parse = @import("container/parse.zig");
+        pub const png = @import("container/png.zig");
+        pub const zlib = @import("container/zlib.zig");
+    };
+    /// The bodies of sections: how each is read into stored rows and written back.
+    pub const section = struct {
+        pub const adopt = @import("section/adopt.zig");
+        pub const data_space = @import("section/data_space.zig");
+        pub const declared = @import("section/declared.zig");
+        pub const heap = @import("section/heap.zig");
+        pub const icon_edit = @import("section/icon_edit.zig");
+        pub const links = @import("section/links.zig");
+        pub const maps = @import("section/maps.zig");
+        pub const types = @import("section/types.zig");
+        pub const variant = @import("section/variant.zig");
+    };
+    /// The catalog tables, which hold what is known of the format with no document, and their pool.
+    pub const catalog = struct {
+        pub const classes = @import("catalog/classes.zig");
+        pub const codes = @import("catalog/codes.zig");
+        pub const pool = @import("catalog/pool.zig");
+        pub const primitives = @import("catalog/primitives.zig");
+    };
+    /// The encodings of a file's texts and their decoding into UTF-8.
+    pub const text = struct {
+        pub const code_pages = @import("text/code_pages.zig");
+        pub const encoding = @import("text/encoding.zig");
+        pub const utf8 = @import("text/utf8.zig");
+    };
+    /// The derived tables, each computed from the stored tables on first request.
+    pub const derive = struct {
+        pub const attach = @import("derive/attach.zig");
+        pub const constants = @import("derive/constants.zig");
+        pub const controls = @import("derive/controls.zig");
+        pub const diagram = @import("derive/diagram.zig");
+        pub const draw = @import("derive/draw.zig");
+        pub const graph = @import("derive/graph.zig");
+        pub const lazy = @import("derive/lazy.zig");
+        pub const nodes = @import("derive/nodes.zig");
+        pub const objects = @import("derive/objects.zig");
+        pub const paths = @import("derive/paths.zig");
+        pub const structures = @import("derive/structures.zig");
+        pub const summary = @import("derive/summary.zig");
+        pub const texts = @import("derive/texts.zig");
+        pub const type_view = @import("derive/type_view.zig");
+        /// The wires of a diagram: their ends, routes, data and nets.
+        pub const wire = struct {
+            pub const carrier = @import("derive/wire/carrier.zig");
+            pub const nets = @import("derive/wire/nets.zig");
+            pub const place = @import("derive/wire/place.zig");
+            pub const route = @import("derive/wire/route.zig");
+            pub const wires = @import("derive/wire/wires.zig");
+        };
+    };
 };
 
 test {
-    _ = internal.encoding;
-    _ = internal.utf8;
+    _ = internal.text.encoding;
+    _ = internal.text.utf8;
 }
