@@ -5,11 +5,11 @@ const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
+const cat = @import("../catalog/classes.zig");
 const types = @import("../section/types.zig");
 const type_view = @import("type_view.zig");
 const paths = @import("paths.zig");
 const Ctx = graph.Ctx;
-const class = graph.class;
 const Span = api.Span;
 const Ref = api.Ref;
 const Optional = api.Optional;
@@ -386,7 +386,7 @@ fn shownLabel(c: *const Ctx, r: u32) Span {
     while (shells.next()) |shell| {
         var parts = c.children(shell);
         while (parts.next()) |part| {
-            if (c.code(part) != class.text_label) continue;
+            if (c.class(part) != .text_label) continue;
             const t = graph.trimmedSpan(c, c.objects[part].label);
             if (t.len != 0) return t;
         }
@@ -397,7 +397,7 @@ fn shownLabel(c: *const Ctx, r: u32) Span {
 fn firstShown(c: *const Ctx, r: u32) u32 {
     var shells = c.children(r);
     while (shells.next()) |shell| {
-        if (c.code(shell) == class.array) return c.facts[shell].first_shown;
+        if (c.class(shell) == .array) return c.facts[shell].first_shown;
     }
     return 0;
 }
@@ -407,12 +407,12 @@ fn formatOf(c: *const Ctx, r: u32) u32 {
     while (terminals.next()) |t| {
         var parts = c.children(t);
         while (parts.next()) |p| {
-            if (c.code(p) == class.numeric_display and c.facts[p].format_style != 0) return c.facts[p].format_style;
+            if (c.class(p) == .numeric_display and c.facts[p].format_style != 0) return c.facts[p].format_style;
         }
     }
     var last: u32 = 0;
     for (r + 1..c.objects[r].end) |d| {
-        if (c.code(@intCast(d)) == class.numeric_display and c.facts[d].format_style != 0) last = c.facts[d].format_style;
+        if (c.class(@intCast(d)) == .numeric_display and c.facts[d].format_style != 0) last = c.facts[d].format_style;
     }
     return last;
 }
@@ -478,7 +478,7 @@ pub fn readDefaults(c: *const Ctx) error{OutOfMemory}![]u32 {
 }
 
 pub fn isControl(c: *const Ctx, r: u32) bool {
-    return !c.isDiagram(r) and c.code(r) == graph.panel_class.dco;
+    return !c.isDiagram(r) and c.panelClass(r) == .dco;
 }
 
 pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
@@ -495,7 +495,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     defer defaults.deinit(gpa);
     for (c.objects, 0..) |obj, ri| {
         const r: u32 = @intCast(ri);
-        if (c.code(r) != class.constant or !c.isDiagram(r)) continue;
+        if (c.class(r) != .constant or !c.isDiagram(r)) continue;
         var row = blank(.of(r), obj.type);
         row.label = .of(shownLabel(c, r));
         row.format = .of(c.doc.packedText(formatOf(c, r)));
@@ -565,11 +565,9 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     return .{ .rows = try list.toOwnedSlice(gpa), .constant_of = constant_of, .control_defaults = defaults_owned, .dims = dims_owned, .parts = parts_owned };
 }
 
-const member_list = 0x55;
-
 fn memberObjects(c: *const Ctx, object: u32, members: []api.Constant) void {
     const display = for (object..c.objects[object].end) |d| {
-        if (c.code(@intCast(d)) == class.cluster) break d;
+        if (c.class(@intCast(d)) == .cluster) break d;
     } else return;
     const start = c.objects[display].record.index();
     var k = start + 1;
@@ -579,7 +577,7 @@ fn memberObjects(c: *const Ctx, object: u32, members: []api.Constant) void {
             k = rec.end - 1;
             continue;
         }
-        if (rec.shape != .list or rec.id != member_list) continue;
+        if (rec.shape != .list or cat.listId(rec.id) != .member_list) continue;
         var n: usize = 0;
         for (c.records[k + 1 .. rec.end]) |x| n += @intFromBool(x.shape == .reference);
         if (n != members.len) return;

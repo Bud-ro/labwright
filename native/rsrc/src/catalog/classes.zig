@@ -1,6 +1,6 @@
 //! The rows of the catalog tables `class` and `attribute`: each class code of a heap with its role and
-//! name, and each record id with the kind of value it holds. Also the class, attribute and group codes
-//! that the derivations match by name.
+//! name, and each record id with the kind of value it holds. Also one enum per heap and per id space,
+//! built from those rows, by which the derivations name the codes they match.
 
 const api = @import("../api.zig");
 const pool = @import("pool.zig");
@@ -450,68 +450,82 @@ pub const attribute_entries = [_]pool.Entry(api.Attribute){
     attribute(.token, 0x154b, .unknown, .inferred, "wizID"),
 };
 
-pub const bd = struct {
-    pub const chrome = 0x9;
-    pub const text_label = 0xa;
-    const pane = 0x11c;
-    const frame = 0x1b;
-    pub const flat_sequence = 0xca;
-    pub const sequence_frame = 0x121;
-    const terminal_holder = 0x15;
-    const connector_terminal = 0x68;
+fn ClassEnum(comptime heap: api.HeapKind) type {
+    @setEvalBranchQuota(100_000);
+    var names: []const []const u8 = &.{};
+    var codes: []const u16 = &.{};
+    for (class_entries) |e| if (e.row.heap == heap) {
+        names = names ++ .{e.texts[1]};
+        codes = codes ++ .{@backingInt(e.row.code)};
+    };
+    return @Enum(u16, .nonexhaustive, names, codes[0..codes.len]);
+}
+
+fn IdEnum(comptime space: api.IdSpace) type {
+    @setEvalBranchQuota(100_000);
+    var names: []const []const u8 = &.{};
+    var ids: []const u16 = &.{};
+    for (attribute_entries) |e| if (e.row.id_space == space) {
+        names = names ++ .{e.texts[0]};
+        ids = ids ++ .{e.row.id};
+    };
+    return @Enum(u16, .nonexhaustive, names, ids[0..ids.len]);
+}
+
+/// The class codes of the block-diagram heap, named by their catalog key.
+pub const DiagramClass = ClassEnum(.diagram);
+/// The class codes of the front-panel heap, named by their catalog key.
+pub const PanelClass = ClassEnum(.panel);
+/// The ids of number records and of bytes records without the opcode flag, named as the catalog names them.
+pub const AttributeId = IdEnum(.attribute);
+/// The ids of bytes records with the opcode flag, named as the catalog names them.
+pub const OpcodeId = IdEnum(.opcode);
+/// The ids of reference records, named as the catalog names them.
+pub const ReferenceId = IdEnum(.reference);
+/// The ids of list records, named as the catalog names them.
+pub const ListId = IdEnum(.list);
+
+pub fn attributeId(id: u16) AttributeId {
+    return @fromBackingInt(@intCast(id));
+}
+
+pub fn opcodeId(id: u16) OpcodeId {
+    return @fromBackingInt(@intCast(id));
+}
+
+pub fn referenceId(id: u32) ReferenceId {
+    return @fromBackingInt(@intCast(@as(u16, @intCast(id))));
+}
+
+pub fn listId(id: u16) ListId {
+    return @fromBackingInt(@intCast(id));
+}
+
+/// The ids of the number records inside an entry of a `font_run_list`.
+pub const FontRunId = enum(u16) {
+    start = @backingInt(AttributeId.fontRunStart),
+    /// the run's font: the id `backgroundColor` has on an object
+    font = 0x028,
+    color = @backingInt(AttributeId.textColor),
+    _,
 };
 
-pub const fp = struct {
-    pub const chrome = 0x9;
-    pub const text_label = 0xa;
-    pub const pane = 0x11c;
-    pub const root_frame = 0x4c;
-    pub const cluster = 0x53;
-    pub const pane_members = 0x14e;
-    pub const pane_origin = 0xd0;
-    const numeric = 0x50;
-    const boolean = 0x4f;
-    const enum_ring = 0x57;
-    const path = 0x5b;
-    const string = 0x51;
-};
+pub fn fontRunId(id: u16) FontRunId {
+    return @fromBackingInt(@intCast(id));
+}
 
-pub const attr = struct {
-    pub const type_desc_index = 0x13a;
-    pub const obj_flags = 0xcb;
-    pub const background_color = 0x28;
-    pub const fg_color = 0x6f;
-    pub const content_color = 0x24;
-    pub const struct_color = 0x119;
-    pub const border_color = 0x2b;
-    pub const short_text = 0x22;
-    pub const format_style = 0x074;
-    pub const text_rec_field = 0x12d;
-};
+pub fn diagramClass(code: u16) DiagramClass {
+    return @fromBackingInt(@intCast(code));
+}
 
-pub const op = struct {
-    pub const bounds = 0x2d;
-    pub const caption = 0x22;
-    pub const size = 0x1f;
-};
+pub fn panelClass(code: u16) PanelClass {
+    return @fromBackingInt(@intCast(code));
+}
 
-pub const ref = struct {
-    pub const dco_ref = 0x4f;
-};
-
-pub const group = struct {
-    pub const font_run_list = 0x25;
-    pub const selector_strings = 0x58;
-    pub const entry = 0x19;
-};
-
-pub const font_run = struct {
-    pub const start = 0x027;
-    pub const font_id = 0x028;
-    pub const text_color = 0x029;
-};
-
-/// Whether a number record of attribute `id`, in the list `list` names when it lies in one, packs the bytes of a short text into its value.
-pub fn packsText(id: u16, list: ?u16) bool {
-    return id == attr.short_text or id == attr.format_style or (list != null and @as(u8, @truncate(list.?)) == group.selector_strings);
+/// Whether a number record of attribute `id`, in the list `in_list` names when it lies in one, packs the bytes of a short text into its value.
+pub fn packsText(id: u16, in_list: ?u16) bool {
+    return switch (attributeId(id)) {
+        .shortText, .formatStyle => true,
+        else => in_list != null and listId(@as(u8, @truncate(in_list.?))) == .selector_string_pool,
+    };
 }

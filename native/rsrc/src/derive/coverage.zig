@@ -3,6 +3,7 @@ const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const classes = @import("../catalog/classes.zig");
+const heap_codec = @import("../section/heap.zig");
 const parse = @import("../container/parse.zig");
 const schema = @import("../schema.zig");
 const Doc = doc_file.Doc;
@@ -57,7 +58,7 @@ fn storedSum(doc: *const Doc, reach: *const Reach, table: Table, row: u32, depth
     return sum;
 }
 
-const payload_id_limit = 0x400;
+const payload_id_limit = heap_codec.max_id + 1;
 
 const read: [2][payload_id_limit]bool = blk: {
     var t: [2][payload_id_limit]bool = .{ @splat(false), @splat(false) };
@@ -73,14 +74,12 @@ const read: [2][payload_id_limit]bool = blk: {
     break :blk t;
 };
 
-const default_data = 0x25a;
-
 /// Why the value of record `r` is undecoded, or null when it is read or the record holds no bytes.
 pub fn unreadWhy(r: api.Record, read_defaults: []const u32) ?UndecodedWhy {
     if (r.shape != .bytes) return null;
     const form = r.flags;
     if (r.id >= payload_id_limit or !read[@intFromBool(form.opcode)][r.id]) return .attribute_not_read;
-    const default = !form.opcode and r.id == default_data and std.sort.binarySearch(u32, read_defaults, r.value, struct {
+    const default = !form.opcode and classes.attributeId(r.id) == .defaultData and std.sort.binarySearch(u32, read_defaults, r.value, struct {
         fn order(v: u32, x: u32) std.math.Order {
             return std.math.order(v, x);
         }

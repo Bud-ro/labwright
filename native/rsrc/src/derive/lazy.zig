@@ -8,6 +8,7 @@ const schema = @import("../schema.zig");
 const catalog_pool = @import("../catalog/pool.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
+const cat = @import("../catalog/classes.zig");
 const constants_file = @import("constants.zig");
 const extents = @import("../container/extents.zig");
 const objects_file = @import("objects.zig");
@@ -243,7 +244,7 @@ fn innerCoverage(doc: *const Doc, section: u32) Error!u64 {
 
 fn readDefaults(d: *Doc) Error![]u32 {
     const any = for (d.get(.record)) |r| {
-        if (r.id == graph.attr.default_data and r.shape == .bytes) break true;
+        if (cat.attributeId(r.id) == .defaultData and r.shape == .bytes) break true;
     } else false;
     if (!any) return gpa.alloc(u32, 0);
     try run(d, .objects);

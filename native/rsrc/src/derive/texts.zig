@@ -13,35 +13,13 @@ const Tag = api.Key(.tag, api.Fourcc);
 const gpa = doc_file.gpa;
 const none = api.none;
 
-const opcode = struct {
-    const description = 0x19;
-    const format_string = 0x74;
-    const plot_name = 0x27;
-    const symbol_name = 0xc4;
-    const method_name = 0xb6;
-    const item_label = 0x20;
-};
-
-const attr = struct {
-    const label_mode = 0x021;
-    const part_role = 0x0df;
-    const prop_item_name = 0x231;
-};
-
-const property_item = 0x110;
+const label_mode = 0x021;
 
 const mode = struct {
     const centered = 0x20;
     const inset = 0x800000;
 };
 
-const graph_value_list = 0x28d;
-const ring_value_list = 0x1ea;
-const std_num_min_list = 0x220;
-const std_num_inc_list = 0x222;
-const plot_image_list = 0x242;
-
-const tip_strip = 0xc1;
 const font_id_bias = 3;
 const bold_weight = 1000;
 
@@ -51,14 +29,14 @@ const tags = struct {
     const ftab: Tag = .of("FTAB");
 };
 
-fn kindOf(id: u8) ?Kind {
+fn kindOf(id: cat.OpcodeId) ?Kind {
     return switch (id) {
-        opcode.description => .help,
-        opcode.format_string => .format,
-        opcode.plot_name => .plot_name,
-        opcode.symbol_name => .symbol,
-        opcode.method_name => .method,
-        opcode.item_label => .item_label,
+        .description => .help,
+        .format_string => .format,
+        .plot_name => .plot_name,
+        .symbol_name => .symbol,
+        .method_name => .method,
+        .item_label => .item_label,
         else => null,
     };
 }
@@ -120,20 +98,20 @@ const Walk = struct {
     }
 
     fn tipSlot(w: *const Walk, o: u32) ?u32 {
-        if (o == none or w.c.code(o) != tip_strip) return null;
+        if (o == none or w.c.class(o) != .tip_strip) return null;
         const s = w.ownerScope().?;
         s.slots += 1;
         return s.slots - 1;
     }
 
-    fn inEntryOf(w: *const Walk, list: u16) bool {
+    fn inEntryOf(w: *const Walk, list: cat.ListId) bool {
         const s = w.scopes.items;
-        return s.len >= 2 and s[s.len - 1].id == cat.group.entry and s[s.len - 2].id == list;
+        return s.len >= 2 and cat.listId(s[s.len - 1].id) == .entry and cat.listId(s[s.len - 2].id) == list;
     }
 
-    fn inList(w: *const Walk, first: u16, last: u16) bool {
+    fn inList(w: *const Walk, first: cat.ListId, last: cat.ListId) bool {
         const s = w.scopes.items;
-        return s.len >= 1 and s[s.len - 1].id >= first and s[s.len - 1].id <= last;
+        return s.len >= 1 and s[s.len - 1].id >= @backingInt(first) and s[s.len - 1].id <= @backingInt(last);
     }
 
     fn close(w: *Walk, cap: *Capture) void {
@@ -177,7 +155,7 @@ const Walk = struct {
                 .list => {
                     if (cap.active) {
                         cap.depth += 1;
-                        if (id_byte == cat.group.entry and cap.depth == 2) {
+                        if (cat.listId(id_byte) == .entry and cap.depth == 2) {
                             cap.run_open = true;
                             cap.start = 0;
                             cap.font = 0;
@@ -185,35 +163,42 @@ const Walk = struct {
                             try w.runs.ensureUnusedCapacity(gpa, 1);
                         }
                     }
-                    if (o != none and !cap.active and id_byte == cat.group.font_run_list) cap = .{ .active = true, .owner = o, .depth = 1, .first = w.runs.items.len };
+                    if (o != none and !cap.active and cat.listId(id_byte) == .font_run_list) cap = .{ .active = true, .owner = o, .depth = 1, .first = w.runs.items.len };
                     try w.scopes.append(gpa, .{ .end = rec.end, .object = none, .closed = !form.unclosed, .id = rec.id });
                 },
                 .number => {
                     if (o == none) continue;
                     const value: u32 = if (form.one) 1 else rec.value;
-                    if (cap.active and cap.owner == o and cap.run_open and (rec.id == cat.font_run.start or rec.id == cat.font_run.font_id or rec.id == cat.font_run.text_color)) {
-                        switch (rec.id) {
-                            cat.font_run.start => cap.start = value,
-                            cat.font_run.font_id => cap.font = value,
-                            else => cap.color = value,
-                        }
-                        continue;
-                    }
-                    if (rec.id == attr.label_mode and c.code(o) == graph.class.text_label and w.mode_of[o] == null) w.mode_of[o] = value;
-                    if (rec.id == attr.part_role and w.role_of[o] == null and w.scopes.getLast().object == o) w.role_of[o] = value;
-                    if (id_byte == opcode.description and rec.extent == 0) _ = w.tipSlot(o);
+                    if (cap.active and cap.owner == o and cap.run_open) switch (cat.fontRunId(rec.id)) {
+                        .start => {
+                            cap.start = value;
+                            continue;
+                        },
+                        .font => {
+                            cap.font = value;
+                            continue;
+                        },
+                        .color => {
+                            cap.color = value;
+                            continue;
+                        },
+                        _ => {},
+                    };
+                    if (rec.id == label_mode and c.class(o) == .text_label and w.mode_of[o] == null) w.mode_of[o] = value;
+                    if (cat.attributeId(rec.id) == .partRole and w.role_of[o] == null and w.scopes.getLast().object == o) w.role_of[o] = value;
+                    if (cat.opcodeId(id_byte) == .description and rec.extent == 0) _ = w.tipSlot(o);
                 },
                 .bytes => {
-                    if (o != none and !form.opcode and rec.id == attr.prop_item_name and rec.extent != 0 and c.code(o) == property_item and c.isDiagram(o)) {
+                    if (o != none and !form.opcode and cat.attributeId(rec.id) == .propItemName and rec.extent != 0 and c.class(o) == .property_item and c.isDiagram(o)) {
                         try w.found.append(gpa, .{ .object = o, .kind = .property_item, .record = i, .text = .{ .at = rec.value, .len = rec.extent } });
                         continue;
                     }
                     if (o == none or !form.opcode or rec.extent == 0) continue;
-                    var kind = kindOf(id_byte) orelse continue;
-                    if (kind == .plot_name and w.inEntryOf(graph_value_list)) continue;
-                    if (kind == .help and w.inList(ring_value_list, ring_value_list)) continue;
-                    if (kind == .item_label and w.inList(std_num_min_list, std_num_inc_list)) continue;
-                    if (kind == .item_label and w.inEntryOf(plot_image_list)) continue;
+                    var kind = kindOf(cat.opcodeId(id_byte)) orelse continue;
+                    if (kind == .plot_name and w.inEntryOf(.graph_value_list)) continue;
+                    if (kind == .help and w.inList(.ring_values, .ring_values)) continue;
+                    if (kind == .item_label and w.inList(.std_num_min_list, .std_num_inc_list)) continue;
+                    if (kind == .item_label and w.inEntryOf(.plot_image_list)) continue;
                     var text: Span = .{ .at = rec.value, .len = rec.extent };
                     if (kind == .help) {
                         if (w.tipSlot(o)) |slot| {
@@ -230,8 +215,14 @@ const Walk = struct {
     }
 };
 
-pub fn isLabel(code: u16, heap: api.HeapKind) bool {
-    return code == graph.class.text_label or (heap == .diagram and code == graph.class.case_selector_label);
+pub fn isLabel(o: api.Object) bool {
+    return switch (o.heap) {
+        .diagram => switch (cat.diagramClass(@backingInt(o.class_code))) {
+            .text_label, .case_selector_label => true,
+            else => false,
+        },
+        .panel => cat.panelClass(@backingInt(o.class_code)) == .text_label,
+    };
 }
 
 fn fontTable(doc: *const doc_file.Doc) ?api.FontTable {
@@ -349,11 +340,10 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     var runs: std.ArrayList(api.TextRun) = .empty;
     errdefer runs.deinit(gpa);
     for (c.objects, 0..) |o, ri| {
-        const code: u16 = @backingInt(o.class_code);
-        if (!isLabel(code, o.heap)) continue;
+        if (!isLabel(o)) continue;
         const r: u32 = @intCast(ri);
         var flags: api.LabelFlags = .{};
-        if (code == graph.class.text_label) {
+        if (cat.diagramClass(@backingInt(o.class_code)) == .text_label) {
             flags.hidden = o.flags.label_hidden;
             flags.no_backing = o.flags.label_no_backing;
             const m = mode_of[r] orelse 0;

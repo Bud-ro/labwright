@@ -10,7 +10,6 @@ const wires = @import("wires.zig");
 const Ctx = graph.Ctx;
 const Rect = graph.Rect;
 const Point = route.Point;
-const class = graph.class;
 const gpa = doc_file.gpa;
 const none = api.none;
 
@@ -22,13 +21,13 @@ const four_points = 4;
 pub fn wrapRects(c: *const Ctx, shell: u32, out: *std.ArrayList(Rect)) error{OutOfMemory}!void {
     var it = c.children(shell);
     wraps: while (it.next()) |w| {
-        if (c.code(w) != class.chrome) continue;
+        if (c.class(w) != .chrome) continue;
         const wrap = c.bounds(w) orelse continue;
         var others = c.children(shell);
         while (others.next()) |k| {
             const b = c.bounds(k) orelse continue;
-            if (k != w and c.code(k) == class.chrome and contains(b, wrap) and !contains(wrap, b)) continue :wraps;
-            if (c.code(k) == class.numeric and contains(wrap, b) and wrap.area() < largestContainerArea(c, shell, b)) continue :wraps;
+            if (k != w and c.class(k) == .chrome and contains(b, wrap) and !contains(wrap, b)) continue :wraps;
+            if (c.class(k) == .numeric and contains(wrap, b) and wrap.area() < largestContainerArea(c, shell, b)) continue :wraps;
         }
         try out.append(gpa, wrap);
     }
@@ -42,7 +41,7 @@ fn largestContainerArea(c: *const Ctx, shell: u32, part: Rect) i64 {
     var best: i64 = -1;
     var it = c.children(shell);
     while (it.next()) |k| {
-        if (c.code(k) != class.chrome) continue;
+        if (c.class(k) != .chrome) continue;
         const b = c.bounds(k) orelse continue;
         if (contains(b, part)) best = @max(best, b.area());
     }
@@ -589,12 +588,12 @@ pub fn finish(c: *const Ctx, x: *const attach.Index, w: *wires.Out, drawn: []con
         const entry = try heaps.getOrPut(gpa, c.range_of[r]);
         if (!entry.found_existing) entry.value_ptr.* = .{};
         const h = entry.value_ptr;
-        const code = c.code(r);
-        if (code == class.chrome or code == class.numeric_display) try h.furniture.append(gpa, b);
+        const code = c.class(r);
+        if (code == .chrome or code == .numeric_display) try h.furniture.append(gpa, b);
         if (!drawn[r]) continue;
         if (c.objects[r].role == .node and b.positive()) try h.cover.append(gpa, b);
         if (attach.iconKey(c, r) != null) try h.icons.append(gpa, b);
-        if (code == class.array) try h.shells.append(gpa, r);
+        if (code == .array) try h.shells.append(gpa, r);
     }
     const empty: Heap = .{};
     var p: Placer = .{ .c = c, .x = x, .w = w, .heap = &empty };

@@ -13,7 +13,6 @@ const nodes = @import("../nodes.zig");
 const Ctx = graph.Ctx;
 const Rect = graph.Rect;
 const Point = route.Point;
-const class = graph.class;
 const gpa = doc_file.gpa;
 const none = api.none;
 
@@ -398,7 +397,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out) er
     defer gpa.destroy(tree);
     for (0..c.objects.len) |ri| {
         const r: u32 = @intCast(ri);
-        if (c.code(r) != class.signal or !c.isDiagram(r)) continue;
+        if (c.class(r) != .signal or !c.isDiagram(r)) continue;
         const f = c.facts[r];
         const w: u32 = @intCast(o.wires.items.len);
         o.wire_of[r] = w;
@@ -413,7 +412,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out) er
             } else o.unknown_dims += 1;
         }
         ends.n = 0;
-        var it = c.refsOf(r, graph.ref_kind.child);
+        var it = c.refsOf(r, .childRef);
         while (it.next()) |oid| {
             const e = c.findNear(r, oid);
             try o.ends.append(gpa, endRow(x, w, e, oid));

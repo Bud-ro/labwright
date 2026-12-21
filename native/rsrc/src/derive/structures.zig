@@ -5,8 +5,8 @@ const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
+const cat = @import("../catalog/classes.zig");
 const Ctx = graph.Ctx;
-const class = graph.class;
 const gpa = doc_file.gpa;
 const none = api.none;
 
@@ -16,7 +16,6 @@ const shown_mask = 0x7fffffff;
 
 const disabled_label = "disabled";
 
-const entry_group = 0x19;
 const entry_depth = 2;
 
 const range_attr = struct {
@@ -35,18 +34,18 @@ const bound_code = struct {
 
 const text_record_head = 3;
 
-fn kindOf(code: u16) ?api.StructureKind {
+fn kindOf(code: cat.DiagramClass) ?api.StructureKind {
     return switch (code) {
-        class.for_loop => .@"for",
-        class.while_loop => .@"while",
-        class.case_structure => .case,
-        class.stacked_sequence => .stacked_sequence,
-        class.flat_sequence => .flat_sequence,
-        class.disable_structure => .disable,
-        class.event_structure => .event,
-        class.timed_loop => .timed_loop,
-        class.in_place => .in_place,
-        class.math_script => .math_script,
+        .for_loop => .@"for",
+        .while_loop => .@"while",
+        .case_structure => .case,
+        .stacked_sequence => .stacked_sequence,
+        .flat_sequence => .flat_sequence,
+        .disable_structure => .disable,
+        .event_structure => .event,
+        .timed_loop => .timed_loop,
+        .in_place_element_structure => .in_place,
+        .math_script_node => .math_script,
         else => null,
     };
 }
@@ -114,7 +113,7 @@ fn selectors(c: *const Ctx, list: u32, out: *std.ArrayList(Selector)) error{OutO
                 if (depth - 1 < closes.len) {
                     closes[depth - 1] = rec.end;
                     depth += 1;
-                    if (@as(u8, @truncate(rec.id)) == entry_group and depth == entry_depth) {
+                    if (cat.listId(@as(u8, @truncate(rec.id))) == .entry and depth == entry_depth) {
                         open_entry = true;
                         cur = .{ .low = 0, .high = 0, .low_bound = 0, .high_bound = 0, .frame = 0 };
                     }
@@ -176,15 +175,15 @@ fn framesOf(c: *const Ctx, r: u32, list: *std.ArrayList(u32)) error{OutOfMemory}
     list.clearRetainingCapacity();
     var it = c.children(r);
     while (it.next()) |k| {
-        if (c.code(k) == class.frame) try list.append(gpa, k);
+        if (c.class(k) == .frame) try list.append(gpa, k);
     }
-    if (c.code(r) != class.flat_sequence) return;
+    if (c.class(r) != .flat_sequence) return;
     it = c.children(r);
     while (it.next()) |s| {
-        if (c.code(s) != class.sequence_frame) continue;
+        if (c.class(s) != .sequence_frame) continue;
         var inner = c.children(s);
         while (inner.next()) |k| {
-            if (c.code(k) == class.frame) try list.append(gpa, k);
+            if (c.class(k) == .frame) try list.append(gpa, k);
         }
     }
 }
@@ -192,15 +191,15 @@ fn framesOf(c: *const Ctx, r: u32, list: *std.ArrayList(u32)) error{OutOfMemory}
 fn selectorLabel(c: *const Ctx, r: u32) api.table.TextSpan {
     var it = c.children(r);
     while (it.next()) |k| {
-        if (c.code(k) == class.case_selector_label) return c.trimmedLabelSpan(k);
+        if (c.class(k) == .case_selector_label) return c.trimmedLabelSpan(k);
     }
     return .empty;
 }
 
 pub fn showsDisabled(c: *const Ctx, r: u32) bool {
-    if (c.code(r) != class.disable_structure) return false;
+    if (c.class(r) != .disable_structure) return false;
     var it = c.children(r);
-    while (it.next()) |k| if (c.code(k) == class.case_selector_label) return std.ascii.eqlIgnoreCase(c.trimmedLabel(k), disabled_label);
+    while (it.next()) |k| if (c.class(k) == .case_selector_label) return std.ascii.eqlIgnoreCase(c.trimmedLabel(k), disabled_label);
     return false;
 }
 
@@ -217,10 +216,10 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     defer sel.deinit(gpa);
     var strings: std.ArrayList(PoolString) = .empty;
     defer strings.deinit(gpa);
-    for (c.objects, 0..) |obj, ri| {
+    for (0..c.objects.len) |ri| {
         const r: u32 = @intCast(ri);
         if (!c.isDiagram(r)) continue;
-        const kind = kindOf(@backingInt(obj.class_code)) orelse continue;
+        const kind = kindOf(c.class(r)) orelse continue;
         try framesOf(c, r, &frames);
         const srow: u32 = @intCast(o.structures.items.len);
         o.structure_of[r] = srow;
@@ -263,7 +262,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
         const n: u32 = @intCast(frames.items.len);
         const selector = selectorLabel(c, r);
         var shown: u32 = none;
-        if (graph.isFramed(@backingInt(obj.class_code))) {
+        if (graph.isFramed(c.class(r))) {
             const idx = (f.d_idx orelse 0) & shown_mask;
             if (idx < n) shown = first + idx;
         } else if (n == 1) {

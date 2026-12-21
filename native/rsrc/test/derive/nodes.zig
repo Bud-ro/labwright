@@ -3,7 +3,8 @@ const lw = @import("labwright_rsrc");
 const testing = std.testing;
 const api = lw.api;
 const graph = lw.internal.derive.graph;
-const class = graph.class;
+const cat = lw.internal.catalog.classes;
+const class = cat.DiagramClass;
 const none = lw.none;
 const Point = api.table.Point(i32);
 const Rect = api.table.Rect(i32);
@@ -53,7 +54,7 @@ test "nodes hold their terminals in holder order, with direction, attach point a
     try testing.expect(ts[0].wire == .none);
 }
 
-fn bare(h: *H, code: u16, oid: u16) !void {
+fn bare(h: *H, code: anytype, oid: u16) !void {
     try h.open(code, oid);
     try h.end();
 }
@@ -75,15 +76,15 @@ test "a shift register pairs its sides, and a loop condition without the stop bi
     try bare(&h, class.terminal_holder, 79);
     try h.end();
     try h.open(class.left_shift_register, 76);
-    try h.ref(graph.ref_kind.child, 72);
-    try h.ref(graph.ref_kind.child, 73);
+    try h.ref(cat.ReferenceId.childRef, 72);
+    try h.ref(cat.ReferenceId.childRef, 73);
     try h.open(class.right_shift_register, 77);
-    try h.ref(graph.ref_kind.child, 74);
-    try h.ref(graph.ref_kind.child, 75);
+    try h.ref(cat.ReferenceId.childRef, 74);
+    try h.ref(cat.ReferenceId.childRef, 75);
     try h.end();
     try h.end();
-    try h.open(class.conditional, 78);
-    try h.ref(graph.ref_kind.child, 79);
+    try h.open(class.conditional_terminal, 78);
+    try h.ref(cat.ReferenceId.childRef, 79);
     try h.end();
     try h.end();
     try h.end();
@@ -130,12 +131,12 @@ test "a shift register finds the left side its right side names, and each side n
     try bare(&h, class.terminal_holder, 74);
     try h.end();
     try h.open(class.right_shift_register, 77);
-    try h.ref(graph.ref_kind.child, 74);
-    try h.ref(graph.ref_kind.child, 75);
-    try h.ref(graph.ref_kind.child, 76);
+    try h.ref(cat.ReferenceId.childRef, 74);
+    try h.ref(cat.ReferenceId.childRef, 75);
+    try h.ref(cat.ReferenceId.childRef, 76);
     try h.open(class.left_shift_register, 76);
-    try h.ref(graph.ref_kind.child, 72);
-    try h.ref(graph.ref_kind.child, 73);
+    try h.ref(cat.ReferenceId.childRef, 72);
+    try h.ref(cat.ReferenceId.childRef, 73);
     try h.ref(right_to_left_ref, 77);
     try h.end();
     try h.end();
@@ -165,7 +166,7 @@ test "a node inside a node's own frame lies in the frame around that node; label
     try h.open(class.frame, 2);
     try h.open(class.case_structure, 50);
     try h.rect(null, 0, 0, 100, 100);
-    try h.group(graph.group.selector_ranges);
+    try h.group(cat.ListId.selector_range_list);
     try h.group(0x19);
     try h.number(0x01f, 1, 7);
     try h.number(0x023, 1, 1);
@@ -174,7 +175,7 @@ test "a node inside a node's own frame lies in the frame around that node; label
     try h.number(0x01f, 1, 3);
     try h.number(0x023, 1, 0);
     try h.close(0x19);
-    try h.close(graph.group.selector_ranges);
+    try h.close(cat.ListId.selector_range_list);
     try h.open(class.frame, 51);
     try h.open(xnode, 60);
     try h.rect(null, 10, 10, 42, 42);
@@ -232,7 +233,7 @@ fn borderNode(h: *H, oid: u16, flags: u32, anchor: u16) !void {
     try h.open(class.terminal_holder, oid + 1);
     try h.open(in_place_node_terminal, oid + 2);
     try h.number(obj_flags, 4, in_place_array_bits);
-    try h.ref(graph.ref_kind.child, anchor);
+    try h.ref(cat.ReferenceId.childRef, anchor);
     try h.end();
     try h.end();
     try h.open(class.terminal_holder, oid + 3);
@@ -247,7 +248,7 @@ test "an in-place element border node stands for the array terminal it works on"
     defer h.deinit();
     try h.open(class.root, 1);
     try h.open(class.frame, 2);
-    try h.open(class.in_place, 80);
+    try h.open(class.in_place_element_structure, 80);
     try h.rect(null, 0, 0, 100, 100);
     try bare(&h, class.terminal_holder, 81);
     try bare(&h, class.terminal_holder, 82);

@@ -223,11 +223,11 @@ fn wireUp(ctx: *const graph.Ctx, x: *const attach.Index, s: *const structures.Ou
     for (n.nodes.items, 0..) |*node, row| {
         if (node.kind != .panel_terminal) continue;
         const r = node.object.index();
-        if (ctx.firstRef(r, graph.ref_kind.dco)) |oid| {
+        if (ctx.firstRef(r, .dcoRef)) |oid| {
             const d = ctx.find(oid);
             if (d != api.none) node.what = .of(p.control_of[d]);
         }
-        var it = ctx.refsOf(r, graph.ref_kind.dco);
+        var it = ctx.refsOf(r, .dcoRef);
         while (it.next()) |oid| {
             const d = ctx.find(oid);
             if (d == api.none or p.control_of[d] == api.none) continue;

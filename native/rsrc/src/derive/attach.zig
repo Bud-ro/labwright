@@ -6,12 +6,12 @@ const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
+const cat = @import("../catalog/classes.zig");
 const route = @import("wire/route.zig");
 const primitives = @import("../catalog/primitives.zig");
 const Ctx = graph.Ctx;
 const Rect = graph.Rect;
 const Point = route.Point;
-const class = graph.class;
 const gpa = doc_file.gpa;
 const none = api.none;
 
@@ -32,12 +32,12 @@ pub const Index = struct {
         gpa.free(x.dco_of);
     }
 
-    fn isEndpointClass(code: u16) bool {
-        return code == class.terminal_holder or code == class.panel_terminal;
+    fn isEndpointClass(code: cat.DiagramClass) bool {
+        return code == .terminal_holder or code == .panel_terminal;
     }
 
     pub fn endpointTerminal(x: *const Index, e: u32) u32 {
-        if (e == none or !isEndpointClass(x.c.code(e))) return none;
+        if (e == none or !isEndpointClass(x.c.class(e))) return none;
         const t = x.terminal_of[e];
         return if (t == ambiguous) none else t;
     }
@@ -49,9 +49,9 @@ pub const Index = struct {
 
     pub fn endpointConstant(x: *const Index, e: u32) u32 {
         const c = x.c;
-        if (e == none or c.code(e) != class.terminal_holder) return none;
+        if (e == none or c.class(e) != .terminal_holder) return none;
         var it = c.children(e);
-        while (it.next()) |k| if (c.code(k) == class.constant) return k;
+        while (it.next()) |k| if (c.class(k) == .constant) return k;
         return none;
     }
 
@@ -73,12 +73,12 @@ pub const Index = struct {
         var it = c.children(k);
         while (it.next()) |ch| {
             if (c.bounds(ch) == null) continue;
-            if (c.code(ch) != class.array) return null;
+            if (c.class(ch) != .array) return null;
             var element: ?Rect = null;
             var kids = c.children(ch);
             while (kids.next()) |kid| {
                 const kb = c.bounds(kid) orelse continue;
-                if (c.code(kid) == class.chrome or c.code(kid) == class.text_label) continue;
+                if (c.class(kid) == .chrome or c.class(kid) == .text_label) continue;
                 if (element == null or kb.left > element.?.left) element = kb;
             }
             return element;
@@ -99,7 +99,7 @@ pub const Index = struct {
     pub fn dcoChild(x: *const Index, e: u32) ?DcoChild {
         const c = x.c;
         if (c.pre86_without_terms) return null;
-        if (e == none or c.code(e) != class.terminal_holder or c.bounds(e) != null) return null;
+        if (e == none or c.class(e) != .terminal_holder or c.bounds(e) != null) return null;
         var part: u32 = none;
         var it = c.children(e);
         while (it.next()) |k| {
@@ -114,7 +114,7 @@ pub const Index = struct {
         const t = frame.top +% rel.top;
         const w = rel.right -% rel.left;
         const h = rel.bottom -% rel.top;
-        return .{ .center = .{ .x = l +% @divTrunc(w, 2), .y = t +% @divTrunc(h, 2) }, .wide_row = c.code(part) == class.by_name_terminal and w > h, .rect = rel.shift(frame.top, frame.left) };
+        return .{ .center = .{ .x = l +% @divTrunc(w, 2), .y = t +% @divTrunc(h, 2) }, .wide_row = c.class(part) == .by_name_terminal and w > h, .rect = rel.shift(frame.top, frame.left) };
     }
 
     pub fn attachRect(x: *const Index, e: u32) ?Rect {
@@ -126,7 +126,7 @@ pub const Index = struct {
         var rect = attach_rect;
         if (rect == null) {
             if (c.pre86_without_terms) return null;
-            if (e == none or c.code(e) != class.panel_terminal) return null;
+            if (e == none or c.class(e) != .panel_terminal) return null;
             rect = c.bounds(e) orelse return null;
         }
         const r = rect.?;
@@ -134,7 +134,7 @@ pub const Index = struct {
         if (attach_rect != null) {
             const t = x.endpointTerminal(e);
             if (t != none) {
-                if (c.code(t) == class.right_shift_register) px -%= shift_register_offset else if (c.code(t) == class.left_shift_register) px +%= shift_register_offset;
+                if (c.class(t) == .right_shift_register) px -%= shift_register_offset else if (c.class(t) == .left_shift_register) px +%= shift_register_offset;
             }
         }
         return .{ .x = px, .y = r.top +% @divTrunc(r.bottom -% r.top, 2) };
@@ -146,8 +146,8 @@ pub const Index = struct {
         if (r.right -% r.left != strip_width) return null;
         const t = x.endpointTerminal(e);
         if (t == none) return null;
-        const code = x.c.code(t);
-        if (code != class.by_name_terminal and code != class.bundle_terminal) return null;
+        const code = x.c.class(t);
+        if (code != .by_name_terminal and code != .bundle_terminal) return null;
         return .{ .x = p.x -% strip_target_offset, .y = p.y };
     }
 
@@ -173,7 +173,7 @@ pub const Index = struct {
 
     pub fn primitiveTerminal(x: *const Index, e: u32) ?Partial {
         const c = x.c;
-        if (e == none or c.code(e) != class.terminal_holder) return null;
+        if (e == none or c.class(e) != .terminal_holder) return null;
         const p = c.parent(e);
         if (p == none) return null;
         const box = c.bounds(p) orelse return null;
@@ -182,7 +182,7 @@ pub const Index = struct {
         var found = false;
         var it = c.children(p);
         while (it.next()) |k| {
-            if (c.code(k) != class.terminal_holder) continue;
+            if (c.class(k) != .terminal_holder) continue;
             if (k == e) {
                 found = true;
                 break;
@@ -205,13 +205,13 @@ pub const Partial = struct { x: ?i32, y: ?i32 };
 
 pub fn iconKey(c: *const Ctx, r: u32) ?i64 {
     if (c.facts[r].prim_res) |id| return id;
-    if (singleOp(c.code(r))) return -@as(i64, c.code(r));
+    if (singleOp(c.class(r))) return -@as(i64, @backingInt(c.class(r)));
     return null;
 }
 
-fn singleOp(code: u16) bool {
+fn singleOp(code: cat.DiagramClass) bool {
     return switch (code) {
-        class.build_array, class.bundle, class.concatenate_strings, class.index_array, class.compound_arithmetic, class.format_into_string, class.merge_errors, class.replace_array_subset => true,
+        .build_array, .bundle, .concatenate_strings, .index_array, .compound_arithmetic, .format_into_string, .merge_errors, .replace_array_subset => true,
         else => false,
     };
 }
@@ -236,13 +236,13 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Index {
     for (c.objects, 0..) |_, ri| {
         const t: u32 = @intCast(ri);
         if (!c.isDiagram(t) or c.facts[t].term_bounds == null) continue;
-        var it = c.refsOf(t, graph.ref_kind.child);
+        var it = c.refsOf(t, .childRef);
         while (it.next()) |oid| {
             const target = c.findNear(t, oid);
             if (target == none) continue;
             claim(terminal_of, target, t);
-            if (!Index.isEndpointClass(c.code(target))) continue;
-            if (!c.hasRef(target, graph.ref_kind.dco, c.objects[t].oid)) continue;
+            if (!Index.isEndpointClass(c.class(target))) continue;
+            if (!c.hasRef(target, .dcoRef, c.objects[t].oid)) continue;
             claim(dco_of, t, target);
         }
     }

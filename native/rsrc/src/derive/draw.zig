@@ -6,6 +6,7 @@ const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
+const cat = @import("../catalog/classes.zig");
 const attach = @import("attach.zig");
 const wires = @import("wire/wires.zig");
 const place = @import("wire/place.zig");
@@ -18,7 +19,6 @@ const Role = api.ClassRole;
 const Flags = api.DrawFlags;
 const Part = api.DrawPart;
 const DrawRect = api.table.Rect(i32);
-const class = graph.class;
 const gpa = doc_file.gpa;
 const none = api.none;
 
@@ -57,11 +57,11 @@ fn role(c: *const Ctx, r: u32) Role {
 fn framesOf(c: *const Ctx, r: u32, list: *std.ArrayList(u32)) error{OutOfMemory}!void {
     list.clearRetainingCapacity();
     var it = c.children(r);
-    while (it.next()) |k| if (c.code(k) == class.frame) try list.append(gpa, k);
+    while (it.next()) |k| if (c.class(k) == .frame) try list.append(gpa, k);
 }
 
 fn displayed(c: *const Ctx, r: u32, n: usize) ?usize {
-    if (!graph.isFramed(c.code(r))) return null;
+    if (!graph.isFramed(c.class(r))) return null;
     const idx = (c.facts[r].d_idx orelse 0) & 0x7fffffff;
     return if (idx < n) idx else null;
 }
@@ -155,9 +155,9 @@ fn hiddenFrames(s: *State) error{OutOfMemory}!void {
         for (frames.items, 0..) |f, i| if (i != fullest) hideSubtree(s, f);
     }
     for (c.objects, 0..) |obj, ri| {
-        const code = c.code(@intCast(ri));
-        if (code == class.xnode and c.isDiagram(@intCast(ri))) @memset(s.hidden[ri + 1 .. obj.end], true);
-        if (code != class.pane or !c.isDiagram(@intCast(ri))) continue;
+        const code = c.class(@intCast(ri));
+        if (code == .xnode and c.isDiagram(@intCast(ri))) @memset(s.hidden[ri + 1 .. obj.end], true);
+        if (code != .pane or !c.isDiagram(@intCast(ri))) continue;
         const box = c.bounds(@intCast(ri)) orelse continue;
         var it = c.children(@intCast(ri));
         while (it.next()) |k| {
@@ -226,31 +226,27 @@ fn visibleWire(s: *const State, w: api.Wire) bool {
     return count >= 2 and distinct;
 }
 
-fn isTextLabelClass(code: u16) bool {
-    return code == class.text_label or code == class.case_selector_label;
-}
-
-fn isControlTerminal(code: u16) bool {
-    return code == class.numeric or code == class.boolean or code == class.enum_ring or code == class.path or code == class.string;
+fn isTextLabelClass(code: cat.DiagramClass) bool {
+    return code == .text_label or code == .case_selector_label;
 }
 
 fn scaffolding(c: *const Ctx, r: u32) bool {
-    const code = c.code(r);
-    if (code == class.chrome or code == class.pane or code == class.polymorphic_selector) return true;
-    if (code == class.connector_terminal and c.bounds(r) == null) return true;
-    if (code == class.io_name and c.parent(r) != none and c.code(c.parent(r)) == class.refnum) return true;
-    if (code == class.numeric_display or code == class.control_part or code == class.terminal_cluster or code == class.item_list) {
+    const code = c.class(r);
+    if (code == .chrome or code == .pane or code == .polymorphic_selector) return true;
+    if (code == .connector_terminal and c.bounds(r) == null) return true;
+    if (code == .io_name and c.parent(r) != none and c.class(c.parent(r)) == .refnum) return true;
+    if (code == .numeric_display or code == .control_part or code == .terminal_cluster or code == .item_list) {
         var p = c.parent(r);
         var depth: u32 = 0;
         while (p != none and depth < ancestor_limit) : (depth += 1) {
-            if (isControlTerminal(c.code(p))) return true;
+            if (graph.isControlTerminal(c.class(p))) return true;
             p = c.parent(p);
         }
     }
     var p = c.parent(r);
     var depth: u32 = 0;
     while (p != none and depth < cluster_limit) : (depth += 1) {
-        if (c.code(p) == class.cluster) {
+        if (c.class(p) == .cluster) {
             if (c.bounds(p)) |b| if (b.width() <= shell_width and b.height() <= shell_height) return true;
         }
         p = c.parent(p);
@@ -262,7 +258,7 @@ fn underConstant(c: *const Ctx, r: u32) bool {
     var p = c.parent(r);
     var depth: u32 = 0;
     while (p != none and depth < ancestor_limit) : (depth += 1) {
-        if (c.code(p) == class.constant) return true;
+        if (c.class(p) == .constant) return true;
         p = c.parent(p);
     }
     return false;
@@ -274,7 +270,7 @@ fn escapesConstant(c: *const Ctx, r: u32) bool {
     var p = c.parent(r);
     var under = false;
     while (p != none and n < ancestor_limit) {
-        if (c.code(p) == class.constant) {
+        if (c.class(p) == .constant) {
             under = true;
             break;
         }
@@ -304,19 +300,19 @@ fn escapesConstant(c: *const Ctx, r: u32) bool {
         if (!b.positive() or a == anchor) continue;
         if (Out.outside(b, box)) return true;
     }
-    if (isTextLabelClass(c.code(r))) return false;
+    if (isTextLabelClass(c.class(r))) return false;
     const b = c.bounds(r) orelse return false;
     return b.positive() and Out.outside(b, box);
 }
 
 fn escapesStructure(c: *const Ctx, r: u32) bool {
-    if (isTextLabelClass(c.code(r)) or role(c, r) == .wire) return false;
+    if (isTextLabelClass(c.class(r)) or role(c, r) == .wire) return false;
     const b = c.bounds(r) orelse return false;
     if (!b.positive()) return false;
     var p = c.parent(r);
     var depth: u32 = 0;
     while (p != none and depth < ancestor_limit) : (depth += 1) {
-        if (c.code(p) == class.wire) return false;
+        if (c.class(p) == .wire) return false;
         if (role(c, p) == .structure) {
             if (c.bounds(p)) |box| if (box.positive()) {
                 return b.right <= box.left - escape_slack or b.left >= box.right + escape_slack or b.bottom <= box.top - escape_slack or b.top >= box.bottom + escape_slack;
@@ -333,10 +329,10 @@ fn drawable(s: *const State, r: u32) bool {
     if (b.bottom < b.top or b.right < b.left) return false;
     if (role(c, r) != .wire and !b.positive()) return false;
     if (b.width() >= max_extent or b.height() >= max_extent) return false;
-    if (s.hidden[r] or c.code(r) == class.wire) return false;
-    if (c.code(r) == class.attachment_arrow) return false;
+    if (s.hidden[r] or c.class(r) == .wire) return false;
+    if (c.class(r) == .attachment_arrow) return false;
     if (escapesConstant(c, r) or escapesStructure(c, r)) return false;
-    if (isTextLabelClass(c.code(r)) and b.left == 0 and b.bottom == 0) return false;
+    if (isTextLabelClass(c.class(r)) and b.left == 0 and b.bottom == 0) return false;
     return !scaffolding(c, r);
 }
 
@@ -352,17 +348,17 @@ fn marks(s: *State) error{OutOfMemory}!void {
     for (0..c.objects.len) |ri| {
         const r: u32 = @intCast(ri);
         if (!c.isDiagram(r)) continue;
-        const code = c.code(r);
-        if (code == class.case_structure) {
+        const code = c.class(r);
+        if (code == .case_structure) {
             var it = c.children(r);
             while (it.next()) |k| {
-                if (c.code(k) == class.case_selector_label and labelIs(c, k, no_error, false)) {
+                if (c.class(k) == .case_selector_label and labelIs(c, k, no_error, false)) {
                     s.flags[r].error_case = true;
                     break;
                 }
             }
         }
-        if (code != class.disable_structure) continue;
+        if (code != .disable_structure) continue;
         if (!structures.showsDisabled(c, r)) continue;
         try framesOf(c, r, &frames);
         const shown = displayed(c, r, frames.items.len) orelse continue;
@@ -371,9 +367,9 @@ fn marks(s: *State) error{OutOfMemory}!void {
     }
 }
 
-fn borderClass(code: u16) bool {
+fn borderClass(code: cat.DiagramClass) bool {
     return switch (code) {
-        class.loop_tunnel, class.case_tunnel, class.sequence_tunnel, class.sequence_frame_tunnel, class.disable_tunnel, class.left_shift_register, class.right_shift_register, class.case_selector => true,
+        .loop_tunnel, .case_tunnel, .sequence_tunnel, .sequence_frame_tunnel, .disable_tunnel, .left_shift_register, .right_shift_register, .case_selector_terminal => true,
         else => false,
     };
 }
@@ -406,7 +402,7 @@ fn borders(s: *State, visible: []const bool) error{OutOfMemory}!void {
             const object = e.object.index() orelse continue;
             if (s.x.attachRect(object) == null) continue;
             const t = s.x.endpointTerminal(object);
-            if (t == none or !borderClass(c.code(t))) continue;
+            if (t == none or !borderClass(c.class(t))) continue;
             const flags = c.objects[t].flags;
             s.flags[t].wire_terminal = true;
             if (flags.tunnel_hollow or (dims.get(t) orelse 0) > 1) s.flags[t].hollow = true;
@@ -460,10 +456,10 @@ fn panelDrawable(c: *const Ctx, r: u32) bool {
     const b = c.bounds(r) orelse return false;
     if (b.width() <= 0 or b.width() >= max_extent or b.height() <= 0 or b.height() >= max_extent) return false;
     if (role(c, r) == .root) return false;
-    const code = c.code(r);
-    if (code == class.text_label and (c.objects[r].flags.label_hidden or (b.left == 0 and b.bottom == 0))) return false;
-    if (code == class.chrome) return false;
-    if (code == class.numeric_display or code == class.control_part or code == class.terminal_cluster or code == class.item_list) return !underControl(c, r);
+    const code = c.class(r);
+    if (code == .text_label and (c.objects[r].flags.label_hidden or (b.left == 0 and b.bottom == 0))) return false;
+    if (code == .chrome) return false;
+    if (code == .numeric_display or code == .control_part or code == .terminal_cluster or code == .item_list) return !underControl(c, r);
     return true;
 }
 
@@ -549,7 +545,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, k: *const constants.Out, w: 
     try annotate(&s, visible, out.items);
     order.clearRetainingCapacity();
     try byDepth(c, panel, &order);
-    for (order.items) |r| try out.append(gpa, drawOf(r, .{ .label = c.code(r) == class.text_label }, c.bounds(r)));
+    for (order.items) |r| try out.append(gpa, drawOf(r, .{ .label = c.class(r) == .text_label }, c.bounds(r)));
     return out.toOwnedSlice(gpa);
 }
 
@@ -558,13 +554,13 @@ const Phase = enum(u8) { decoration, wire, structure, selector, wire_terminal, w
 fn phaseOf(s: *const State, visible: []const bool, r: u32) Phase {
     const c = s.c;
     if (s.flags[r].wire_terminal) return .wire_terminal;
-    const code = c.code(r);
-    if (code == class.case_selector_label) return if (selectsFrame(c, r)) .selector else .label;
-    if (code == class.text_label) return .label;
+    const code = c.class(r);
+    if (code == .case_selector_label) return if (selectsFrame(c, r)) .selector else .label;
+    if (code == .text_label) return .label;
     return switch (role(c, r)) {
         .decoration => .decoration,
         .structure => .structure,
-        .wire => if (code == class.signal and s.w.wire_of[r] != none and visible[s.w.wire_of[r]]) .wire else .wire_object,
+        .wire => if (code == .signal and s.w.wire_of[r] != none and visible[s.w.wire_of[r]]) .wire else .wire_object,
         else => .solid,
     };
 }
@@ -574,10 +570,10 @@ fn selectsFrame(c: *const Ctx, r: u32) bool {
     return p != none and role(c, p) == .structure;
 }
 
-fn chromeRank(code: u16) u8 {
+fn chromeRank(code: cat.DiagramClass) u8 {
     return switch (code) {
-        class.loop_tunnel, class.case_tunnel => 0,
-        class.left_shift_register, class.right_shift_register => 1,
+        .loop_tunnel, .case_tunnel => 0,
+        .left_shift_register, .right_shift_register => 1,
         else => 2,
     };
 }
@@ -631,7 +627,7 @@ fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, 
     for (depth_order) |r| {
         if (phaseOf(s, visible, r) != .structure) continue;
         try out.append(gpa, drawRow(s, r));
-        if (c.code(r) == class.array) try shellWraps(c, r, out, s.flags[r].disabled);
+        if (c.class(r) == .array) try shellWraps(c, r, out, s.flags[r].disabled);
         if (glyphs_of.get(r)) |list| for (list.items) |g| {
             const frame = c.bounds(r).?;
             const box = c.facts[g].term_bounds.?;
@@ -663,7 +659,7 @@ fn rankedPhase(s: *const State, visible: []const bool, depth_order: []const u32,
     for (depth_order) |r| {
         if (phaseOf(s, visible, r) != phase) continue;
         const key: i64 = switch (phase) {
-            .wire_terminal => @as(i64, chromeRank(c.code(r))) << 32 | (appearance.get(r) orelse 0),
+            .wire_terminal => @as(i64, chromeRank(c.class(r))) << 32 | (appearance.get(r) orelse 0),
             .wire_object => 0,
             else => -Rect.area(s.rect[r] orelse c.bounds(r) orelse no_rect),
         };
@@ -684,9 +680,9 @@ fn backed(s: *const State, r: u32) bool {
     const o = c.objects[r];
     if (o.flags.label_hidden or o.colors.background == .none) return false;
     const holder = o.parent.index() orelse return false;
-    return switch (c.code(holder)) {
-        class.frame => true,
-        class.array => !o.flags.label_no_backing,
+    return switch (c.class(holder)) {
+        .frame => true,
+        .array => !o.flags.label_no_backing,
         else => false,
     };
 }
@@ -724,10 +720,10 @@ fn annotate(s: *const State, visible: []const bool, out: []api.Draw) error{OutOf
 }
 
 fn arrowTarget(c: *const Ctx, r: u32) ?u32 {
-    const oid = c.firstRef(r, graph.ref_kind.attachment) orelse return null;
+    const oid = c.firstRef(r, .attachmentRef) orelse return null;
     const glyph = c.findNear(r, oid);
     if (glyph == none) return null;
-    const target = c.firstRef(glyph, graph.ref_kind.attached_object) orelse return null;
+    const target = c.firstRef(glyph, .attachedObjectRef) orelse return null;
     const found = c.findNear(glyph, target);
     return if (found == none) null else found;
 }
@@ -738,11 +734,11 @@ fn targetRect(c: *const Ctx, r: u32) ?Rect {
         const frame = c.boundedOwnerBounds(c.parent(r)) orelse return null;
         return box.shift(frame.top, frame.left);
     };
-    if (c.code(r) != class.array) return own;
+    if (c.class(r) != .array) return own;
     var frame: ?Rect = null;
     var it = c.children(r);
     while (it.next()) |k| {
-        if (c.code(k) != class.chrome) continue;
+        if (c.class(k) != .chrome) continue;
         const b = c.bounds(k) orelse continue;
         if (b.right != own.right or b.bottom != own.bottom) continue;
         if (b.left <= own.left and b.top <= own.top) continue;
@@ -754,9 +750,9 @@ fn targetRect(c: *const Ctx, r: u32) ?Rect {
 fn captioned(s: *const State, r: u32) bool {
     const c = s.c;
     const o = c.objects[r];
-    return switch (c.code(r)) {
-        class.case_selector_label => true,
-        class.text_label => !o.flags.label_hidden,
+    return switch (c.class(r)) {
+        .case_selector_label => true,
+        .text_label => !o.flags.label_hidden,
         else => switch (role(c, r)) {
             .structure, .node => false,
             else => o.label.len != 0 or s.k.constant_of[r] != none,

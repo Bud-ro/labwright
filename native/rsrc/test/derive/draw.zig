@@ -3,8 +3,9 @@ const lw = @import("labwright_rsrc");
 const testing = std.testing;
 const api = lw.api;
 const graph = lw.internal.derive.graph;
+const cat = lw.internal.catalog.classes;
 const draw = lw.internal.derive.draw;
-const class = graph.class;
+const class = cat.DiagramClass;
 const Rect = api.table.Rect(i32);
 const diagram = @import("../fixtures/diagram.zig");
 const rsrc = @import("../fixtures/rsrc.zig");
@@ -55,7 +56,7 @@ test "a diagram is painted with its wires before its nodes, and every class has 
     var wire_at: ?usize = null;
     var first_node: ?usize = null;
     for (ds, 0..) |row, i| {
-        const code = @backingInt(row.object.at(objects).class_code);
+        const code = cat.diagramClass(@backingInt(row.object.at(objects).class_code));
         if (code == class.signal and wire_at == null) wire_at = i;
         if (row.object.at(objects).role == .node and first_node == null) first_node = i;
     }
@@ -66,7 +67,7 @@ test "a diagram is painted with its wires before its nodes, and every class has 
         for (classes[i + 1 ..]) |b| {
             if (a.heap == b.heap) try testing.expect(!std.mem.eql(u8, rsrc.catalogText(a.key), rsrc.catalogText(b.key)));
         }
-        if (a.heap == .diagram and @backingInt(a.code) == class.case_structure) try testing.expectEqualStrings("case_structure", rsrc.catalogText(a.key));
+        if (a.heap == .diagram and cat.diagramClass(@backingInt(a.code)) == .case_structure) try testing.expectEqualStrings("case_structure", rsrc.catalogText(a.key));
     }
 }
 
@@ -87,12 +88,12 @@ test "an arrow names the object it points at and the element frame of an array i
     try h.end();
     try h.end();
     try h.open(attachment_arrow, 20);
-    try h.ref(graph.ref_kind.attached_object, 10);
+    try h.ref(cat.ReferenceId.attachedObjectRef, 10);
     try h.end();
     try h.open(class.text_label, 30);
     try h.rect(null, 100, 0, 116, 40);
     try h.opcode(caption_opcode, "note");
-    try h.ref(graph.ref_kind.attachment, 20);
+    try h.ref(cat.ReferenceId.attachmentRef, 20);
     try h.end();
     try h.end();
     try h.end();

@@ -5,13 +5,13 @@ const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
+const cat = @import("../catalog/classes.zig");
 const summary = @import("summary.zig");
 const constants = @import("constants.zig");
 const Ctx = graph.Ctx;
 const gpa = doc_file.gpa;
 const none = api.none;
 
-const ddo_ref = 0x053;
 const bubble_depth = 12;
 const printable_first = 0x20;
 const printable_end = 0x7f;
@@ -75,7 +75,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
         if (!constants.isControl(c, r)) continue;
         control_of[r] = @intCast(list.items.len);
         var display: u32 = none;
-        if (c.firstRef(r, ddo_ref)) |oid| display = c.findNear(r, oid);
+        if (c.firstRef(r, .ddoRef)) |oid| display = c.findNear(r, oid);
         if (display == none) {
             var it = c.children(r);
             while (it.next()) |k| {
@@ -118,10 +118,6 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     return .{ .rows = try list.toOwnedSlice(gpa), .control_of = control_of, .items = texts };
 }
 
-fn isControlTerminal(code: u16) bool {
-    return code == graph.class.numeric or code == graph.class.boolean or code == graph.class.enum_ring or code == graph.class.path or code == graph.class.string;
-}
-
 fn validItems(bytes: []const u8) bool {
     var i: usize = 0;
     var any = false;
@@ -150,7 +146,7 @@ fn itemSource(c: *const Ctx, display: u32) u32 {
         var p = c.parent(r);
         var depth: u32 = 0;
         while (p != none and depth < bubble_depth) : (depth += 1) {
-            if (isControlTerminal(c.code(p))) break;
+            if (graph.isControlTerminal(c.class(p))) break;
             p = c.parent(p);
         }
         if (p == display and depth < bubble_depth) return r;
@@ -180,7 +176,7 @@ fn partRole(c: *const Ctx, r: u32) ?u32 {
             k = rec.end;
             continue;
         }
-        if (rec.shape == .number and rec.id == graph.attr.part_role) return rec.value;
+        if (rec.shape == .number and cat.attributeId(rec.id) == .partRole) return rec.value;
         k += 1;
     }
     return null;

@@ -68,20 +68,7 @@ const Work = struct {
     primitive: ?u32 = null,
 };
 
-const Evidence = struct {
-    const foreign = 1;
-    const path = 2;
-    const items = 4;
-    const numeric = 8;
-    const integer = 16;
-};
-
-const evidence_opcode = struct {
-    const string_table = 0x2e;
-    const symbol_name = 0xc4;
-    const path = 0xa4;
-    const format_string = 0x74;
-};
+const Evidence = graph.Evidence;
 
 fn evidenceCode(e: u8) ?types.Code {
     if (e & Evidence.foreign != 0) return .function;
@@ -124,6 +111,13 @@ fn carries(doc: *const Doc, o: *api.Object, evidence: u8) void {
 
 fn classCode(o: api.Object) u16 {
     return @backingInt(o.class_code);
+}
+
+fn isClass(o: api.Object, comptime key: @EnumLiteral()) bool {
+    return switch (o.heap) {
+        .diagram => cat.diagramClass(classCode(o)) == key,
+        .panel => cat.panelClass(classCode(o)) == key,
+    };
 }
 
 const top = 0;
@@ -193,15 +187,15 @@ const Builder = struct {
         b.scopes.deinit(gpa);
     }
 
-    fn parentClass(b: *const Builder, r: u32) ?u16 {
+    fn parentPanelClass(b: *const Builder, r: u32) ?cat.PanelClass {
         const p = b.objects.items[r].parent.value() orelse return null;
-        return classCode(p.at(b.objects.items));
+        return cat.panelClass(classCode(p.at(b.objects.items)));
     }
 
     fn paneMember(b: *const Builder, owner: u32) bool {
-        if (classCode(b.objects.items[owner]) != cat.fp.pane) return false;
+        if (!isClass(b.objects.items[owner], .pane)) return false;
         const top_scope = b.scopes.getLast();
-        return top_scope.object == none and top_scope.id == cat.fp.pane_members;
+        return top_scope.object == none and cat.listId(top_scope.id) == .pane_members;
     }
 
     fn cur(b: *const Builder) u32 {
@@ -222,8 +216,8 @@ const Builder = struct {
     }
 };
 
-fn chromeId(kind: api.HeapKind) u16 {
-    return if (kind == .diagram) cat.attr.struct_color else cat.attr.border_color;
+fn chromeId(kind: api.HeapKind) cat.AttributeId {
+    return if (kind == .diagram) .structColor else .borderColor;
 }
 
 fn rgb(value: u32) ?u32 {
@@ -284,8 +278,9 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                     w.origin_left = if (shared) o.base_left else o.origin_left;
                     w.pane_member = b.paneMember(owner);
                     if (w.pane_member and b.kind == .panel) {
-                        const nested = b.parentClass(owner) == cat.fp.cluster;
-                        const cosmetic = b.parentClass(owner) == cat.fp.root_frame and (rec.extent == cat.fp.chrome or rec.extent == cat.fp.text_label);
+                        const nested = b.parentPanelClass(owner) == .cluster;
+                        const new_class = cat.panelClass(@intCast(rec.extent));
+                        const cosmetic = b.parentPanelClass(owner) == .panel_root and (new_class == .chrome or new_class == .text_label);
                         w.origin_top +%= o.pane_origin[0] +% if (nested) o.stored_top else if (cosmetic) o.local[top] else 0;
                         w.origin_left +%= o.pane_origin[1] +% if (nested) o.stored_left else if (cosmetic) o.local[left] else 0;
                     }
@@ -297,14 +292,14 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
             .list => {
                 if (capture.active) {
                     capture.depth += 1;
-                    if (id_byte == cat.group.entry and capture.depth == 2) capture.run_open = true;
+                    if (cat.listId(id_byte) == .entry and capture.depth == 2) capture.run_open = true;
                 }
-                if (owner != none and !capture.active and id_byte == cat.group.font_run_list) capture = .{ .active = true, .owner = owner, .depth = 1 };
+                if (owner != none and !capture.active and cat.listId(id_byte) == .font_run_list) capture = .{ .active = true, .owner = owner, .depth = 1 };
                 try b.scopes.append(gpa, .{ .end = rec.end, .object = none, .closed = !form.unclosed, .id = rec.id });
             },
             .reference => {
                 try b.refs.append(gpa, .{ .owner = @fromBackingInt(owner), .record = .of(i), .target_oid = rec.value, .target = .none, .record_id = rec.id });
-                if (owner != none and rec.id == cat.ref.dco_ref and b.work.items[owner].dco == null) b.work.items[owner].dco = rec.value;
+                if (owner != none and cat.referenceId(rec.id) == .dcoRef and b.work.items[owner].dco == null) b.work.items[owner].dco = rec.value;
             },
             .number => {
                 const value: u32 = if (form.one) 1 else rec.value;
@@ -312,19 +307,20 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                 const list: ?u16 = if (scope != null and scope.?.object == none) scope.?.id else null;
                 if (value != 0 and cat.packsText(rec.id, list)) try b.packed_values.append(gpa, value);
                 if (owner == none) continue;
-                if (capture.active and capture.owner == owner and capture.run_open and (rec.id == cat.font_run.start or rec.id == cat.font_run.font_id)) continue;
+                if (capture.active and capture.owner == owner and capture.run_open and (cat.fontRunId(rec.id) == .start or cat.fontRunId(rec.id) == .font)) continue;
                 const w = &b.work.items[owner];
-                if (rec.id == cat.fp.pane_origin and b.kind == .panel and b.scopes.getLast().object == owner) {
+                const id = cat.attributeId(rec.id);
+                if (id == .origin and b.kind == .panel and b.scopes.getLast().object == owner) {
                     w.pane_origin = .{ @as(i16, @bitCast(@as(u16, @truncate(value >> 16)))), @as(i16, @bitCast(@as(u16, @truncate(value)))) };
-                } else if (rec.id == cat.attr.type_desc_index) {
+                } else if (id == .typeDescIndex) {
                     if (w.type_desc == null) w.type_desc = value;
-                } else if (rec.id == cat.attr.text_rec_field and text_objects.isLabel(classCode(b.objects.items[owner]), b.kind)) {
+                } else if (id == .textRecField and text_objects.isLabel(b.objects.items[owner])) {
                     if (w.pre86_text_record == null) w.pre86_text_record = value;
-                } else if (rec.id == cat.attr.obj_flags) {
+                } else if (id == .objFlags) {
                     if (w.flags == null) w.flags = value;
-                } else if (rec.id == graph.attr.prim_res_id and rec.extent == graph.prim_res_bytes and classCode(b.objects.items[owner]) == graph.class.primitive) {
+                } else if (id == .primResID and rec.extent == graph.prim_res_bytes and cat.diagramClass(classCode(b.objects.items[owner])) == .primitive) {
                     if (w.primitive == null) w.primitive = value;
-                } else if (rec.id == cat.attr.short_text) {
+                } else if (id == .shortText) {
                     var buf: [4]u8 = undefined;
                     const text = numberBytes(rec, &buf);
                     if (text.len != 0 and printable(text)) {
@@ -332,7 +328,7 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                         if (w.short_text == 0) w.short_text = rec.value;
                     }
                 } else {
-                    const which: ?*api.Optional(u32) = if (rec.id == cat.attr.background_color) &w.colors.background else if (rec.id == cat.attr.fg_color) &w.colors.foreground else if (rec.id == cat.attr.content_color) &w.colors.content else if (rec.id == chromeId(b.kind)) &w.colors.chrome else null;
+                    const which: ?*api.Optional(u32) = if (id == .backgroundColor) &w.colors.background else if (id == .fgColor) &w.colors.foreground else if (id == .contentColor) &w.colors.content else if (id == chromeId(b.kind)) &w.colors.chrome else null;
                     if (which) |c| {
                         if (c.* == .none) c.* = .from(rgb(value));
                     }
@@ -342,7 +338,8 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                 if (owner == none or !form.opcode) continue;
                 const w = &b.work.items[owner];
                 const payload = pool[rec.value..][0..rec.extent];
-                if (id_byte == cat.op.bounds) {
+                const op = cat.opcodeId(id_byte);
+                if (op == .bounds) {
                     if (w.bounded or payload.len != rect_len) continue;
                     var local: [4]i16 = undefined;
                     for (&local, 0..) |*e, k| e.* = std.mem.readInt(i16, payload[k * 2 ..][0..2], .big);
@@ -352,7 +349,7 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                     const parent: Work = if (p) |x| b.work.items[x] else .{};
                     w.stored_top = local[top] +% if (parent.bounded) parent.stored_top else 0;
                     w.stored_left = local[left] +% if (parent.bounded) parent.stored_left else 0;
-                    const window = b.kind == .panel and classCode(b.objects.items[owner]) == cat.fp.pane and b.parentClass(owner) == cat.fp.root_frame;
+                    const window = b.kind == .panel and isClass(b.objects.items[owner], .pane) and b.parentPanelClass(owner) == .panel_root;
                     w.base_top = w.origin_top;
                     w.base_left = w.origin_left;
                     const t = if (window) 0 else w.origin_top +% local[top];
@@ -360,24 +357,15 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                     w.origin_top = t;
                     w.origin_left = l;
                     w.abs = .{ t, l, t +% local[bottom] -% local[top], l +% local[right] -% local[left] };
-                } else if (id_byte == cat.op.caption) {
+                } else if (op == .caption) {
                     if (w.label == .none and captionText(payload)) {
                         w.label = .caption;
                         w.span = .{ .at = rec.value, .len = rec.extent };
                     }
-                } else if (id_byte == cat.op.size) {
+                } else if (op == .size) {
                     w.term_count += 1;
                 }
-                switch (id_byte) {
-                    evidence_opcode.symbol_name => w.evidence |= Evidence.foreign,
-                    evidence_opcode.path => w.evidence |= Evidence.path,
-                    evidence_opcode.string_table => w.evidence |= Evidence.items,
-                    evidence_opcode.format_string => if (w.evidence & Evidence.numeric == 0) {
-                        w.evidence |= Evidence.numeric;
-                        if (graph.integerFormat(payload)) w.evidence |= Evidence.integer;
-                    },
-                    else => {},
-                }
+                w.evidence = graph.evidence(w.evidence, op, payload);
             },
             else => {},
         }
@@ -399,9 +387,8 @@ fn shift(b: *Builder, root: u32, d_top: i32, d_left: i32) void {
 fn correct(b: *Builder, first: u32, end: u32) error{OutOfMemory}!void {
     const o = b.objects.items;
     const w = b.work.items;
-    const label_class: u16 = if (b.kind == .diagram) cat.bd.text_label else cat.fp.text_label;
     for (first..end) |r| {
-        if (classCode(o[r]) != label_class or !w[r].bounded or (b.kind == .panel and w[r].pane_member)) continue;
+        if (!isClass(o[r], .text_label) or !w[r].bounded or (b.kind == .panel and w[r].pane_member)) continue;
         const parent = o[r].parent.index() orelse continue;
         if (!w[parent].bounded) continue;
         const t = w[parent].abs[top];
@@ -410,10 +397,10 @@ fn correct(b: *Builder, first: u32, end: u32) error{OutOfMemory}!void {
     }
     if (b.kind == .diagram) {
         for (first..end) |r| {
-            if (classCode(o[r]) != cat.bd.flat_sequence or !w[r].bounded) continue;
+            if (cat.diagramClass(classCode(o[r])) != .flat_sequence or !w[r].bounded) continue;
             var c: u32 = @intCast(r + 1);
             while (c < o[r].end) : (c = o[c].end) {
-                if (classCode(o[c]) != cat.bd.sequence_frame or !w[c].bounded) continue;
+                if (cat.diagramClass(classCode(o[c])) != .sequence_frame or !w[c].bounded) continue;
                 shift(b, c, w[r].abs[top] +% w[c].local[top] -% w[c].abs[top], w[r].abs[left] +% w[c].local[left] -% w[c].abs[left]);
             }
         }
@@ -425,7 +412,7 @@ fn correct(b: *Builder, first: u32, end: u32) error{OutOfMemory}!void {
         groups.deinit(gpa);
     }
     for (first..end) |r| {
-        if (!w[r].bounded or !w[r].pane_member or classCode(o[r]) == cat.bd.chrome) continue;
+        if (!w[r].bounded or !w[r].pane_member or cat.diagramClass(classCode(o[r])) == .chrome) continue;
         const entry = try groups.getOrPut(gpa, @backingInt(o[r].parent));
         if (!entry.found_existing) entry.value_ptr.* = .empty;
         try entry.value_ptr.append(gpa, @intCast(r));
@@ -482,12 +469,11 @@ fn bubbleLabels(b: *Builder, first: u32, end: u32) void {
     const o = b.objects.items;
     const w = b.work.items;
     const pool = b.doc.poolBytes();
-    const label_class: u16 = if (b.kind == .diagram) cat.bd.text_label else cat.fp.text_label;
     for (first..end) |r| {
         if (o[r].role != .node or w[r].label != .none) continue;
         var c: u32 = @intCast(r + 1);
         while (c < o[r].end) : (c = o[c].end) {
-            if (classCode(o[c]) != label_class or w[c].label == .none) continue;
+            if (!isClass(o[c], .text_label) or w[c].label == .none) continue;
             if (w[c].label == .short) {
                 if (o[r].label.len == 0) o[r].label = .of(doc_file.packedSpan(b.packed_texts, w[c].short_text));
                 break;

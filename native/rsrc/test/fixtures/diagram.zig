@@ -6,8 +6,9 @@ const heap = lw.internal.section.heap;
 const Doc = lw.Doc;
 const gpa = testing.allocator;
 const graph = lw.internal.derive.graph;
+const cat = lw.internal.catalog.classes;
 const structures = lw.internal.derive.structures;
-const class = graph.class;
+const class = cat.DiagramClass;
 const none = lw.none;
 const rsrc = @import("rsrc.zig");
 
@@ -24,6 +25,10 @@ const nibble_shift = 4;
 const attribute_low = 4;
 const group_item = [_]u8{ 0x01, number_tag, 0x00, 0x00 };
 
+fn raw(id: anytype) u16 {
+    return if (@typeInfo(@TypeOf(id)) == .@"enum") @backingInt(id) else id;
+}
+
 pub const H = struct {
     b: std.ArrayList(u8) = .empty,
 
@@ -35,24 +40,26 @@ pub const H = struct {
         try h.b.appendSlice(gpa, bytes);
     }
 
-    pub fn open(h: *H, code: u16, oid: u16) !void {
+    pub fn open(h: *H, class_code: anytype, oid: u16) !void {
+        const code = raw(class_code);
         try h.put(&.{ open_lead, object_id, 0x02, number_tag, @truncate(code >> 8), @truncate(code), oid_tag, @truncate(oid >> 8), @truncate(oid) });
     }
 
-    pub fn close(h: *H, id_byte: u8) !void {
-        try h.put(&.{ close_lead, id_byte });
+    pub fn close(h: *H, id: anytype) !void {
+        try h.put(&.{ close_lead, @intCast(raw(id)) });
     }
 
     pub fn end(h: *H) !void {
         try h.close(object_id);
     }
 
-    pub fn group(h: *H, id_byte: u8) !void {
-        try h.put(&.{ open_lead, id_byte });
+    pub fn group(h: *H, id: anytype) !void {
+        try h.put(&.{ open_lead, @intCast(raw(id)) });
         try h.put(&group_item);
     }
 
-    pub fn number(h: *H, id: u16, width: u8, value: u32) !void {
+    pub fn number(h: *H, attribute: anytype, width: u8, value: u32) !void {
+        const id = raw(attribute);
         const nibble: u8 = width * 2;
         try h.put(&.{ nibble << nibble_shift | (attribute_low + @as(u8, @truncate(id >> page_shift))), @truncate(id) });
         var k = width;
@@ -62,7 +69,8 @@ pub const H = struct {
         }
     }
 
-    pub fn counted(h: *H, id: u16, payload: []const u8) !void {
+    pub fn counted(h: *H, attribute: anytype, payload: []const u8) !void {
+        const id = raw(attribute);
         try h.put(&.{ counted_lead + @as(u8, @truncate(id >> page_shift)), @truncate(id) });
         if (payload.len <= heap.LengthWidth.max_byte) {
             try h.put(&.{@intCast(payload.len)});
@@ -75,12 +83,12 @@ pub const H = struct {
         try h.put(payload);
     }
 
-    pub fn opcode(h: *H, op: u8, payload: []const u8) !void {
-        try h.put(&.{ counted_lead, op, @intCast(payload.len) });
+    pub fn opcode(h: *H, op: anytype, payload: []const u8) !void {
+        try h.put(&.{ counted_lead, @intCast(raw(op)), @intCast(payload.len) });
         try h.put(payload);
     }
 
-    pub fn rect(h: *H, id: ?u16, top: i16, left: i16, bottom: i16, right: i16) !void {
+    pub fn rect(h: *H, id: ?cat.AttributeId, top: i16, left: i16, bottom: i16, right: i16) !void {
         var p: [8]u8 = undefined;
         std.mem.writeInt(i16, p[0..2], top, .big);
         std.mem.writeInt(i16, p[2..4], left, .big);
@@ -89,17 +97,18 @@ pub const H = struct {
         if (id) |x| try h.counted(x, &p) else try h.opcode(bounds_opcode, &p);
     }
 
-    pub fn ref(h: *H, id: u16, oid: u16) !void {
+    pub fn ref(h: *H, reference: anytype, oid: u16) !void {
+        const id = raw(reference);
         try h.put(&.{ reference_lead + @as(u8, @truncate(id >> page_shift)), @truncate(id), 0x01, oid_tag, @truncate(oid >> 8), @truncate(oid) });
     }
 
     pub fn holder(h: *H, oid: u16, terminal: u16, flags: u32, top: i16, left: i16) !void {
         try h.open(class.terminal_holder, oid);
         try h.number(obj_flags, 4, flags);
-        try h.ref(graph.ref_kind.dco, terminal);
+        try h.ref(cat.ReferenceId.dcoRef, terminal);
         try h.open(primitive_terminal, terminal);
-        try h.rect(graph.attr.term_bounds, top, left, top + 8, left + 8);
-        try h.ref(graph.ref_kind.child, oid);
+        try h.rect(cat.AttributeId.termBounds, top, left, top + 8, left + 8);
+        try h.ref(cat.ReferenceId.childRef, oid);
         try h.end();
         try h.end();
     }
@@ -135,7 +144,7 @@ pub fn twoPrimitives(h: *H) !void {
     try h.open(class.frame, 2);
     try h.open(class.primitive, 10);
     try h.rect(null, 0, 0, 32, 32);
-    try h.number(graph.attr.prim_res_id, 2, add_id);
+    try h.number(cat.AttributeId.primResID, 2, add_id);
     try h.holder(11, 12, sink, 2, 0);
     try h.holder(13, 14, 0, 2, 24);
     try h.end();
@@ -144,19 +153,19 @@ pub fn twoPrimitives(h: *H) !void {
     try h.holder(31, 32, sink, 2, 0);
     try h.end();
     try h.open(class.signal, 20);
-    try h.ref(graph.ref_kind.child, 13);
-    try h.ref(graph.ref_kind.child, 31);
-    try h.number(graph.attr.last_signal_kind, 2, signal_dbl);
-    try h.counted(graph.attr.wire_table, &.{ 2, route_right });
+    try h.ref(cat.ReferenceId.childRef, 13);
+    try h.ref(cat.ReferenceId.childRef, 31);
+    try h.number(cat.AttributeId.lastSignalKind, 2, signal_dbl);
+    try h.counted(cat.AttributeId.compressedWireTable, &.{ 2, route_right });
     try h.end();
 }
 
 pub fn caseStructure(h: *H) !void {
     try h.open(class.case_structure, 50);
     try h.rect(null, 0, 0, 100, 100);
-    try h.number(graph.attr.d_idx, 1, 1);
-    try h.number(graph.attr.select_default_case, 1, structures.no_default_frame);
-    try h.group(graph.group.selector_ranges);
+    try h.number(cat.AttributeId.dIdx, 1, 1);
+    try h.number(cat.AttributeId.selectDefaultCase, 1, structures.no_default_frame);
+    try h.group(cat.ListId.selector_range_list);
     try h.group(0x19);
     try h.number(0x023, 1, 0);
     try h.close(0x19);
@@ -167,7 +176,7 @@ pub fn caseStructure(h: *H) !void {
     try h.number(0x022, 1, 1);
     try h.number(0x023, 1, 1);
     try h.close(0x19);
-    try h.close(graph.group.selector_ranges);
+    try h.close(cat.ListId.selector_range_list);
     try h.open(class.frame, 51);
     try h.open(class.primitive, 53);
     try h.rect(null, 10, 10, 42, 42);

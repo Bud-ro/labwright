@@ -1,6 +1,6 @@
 //! The object graph that the diagram derivations read (`Ctx`): what each object's records say of it,
 //! its children and references, and lookup by oid. One is built per document and shared by the groups
-//! that read it. Also names the class, attribute and opcode codes those derivations match.
+//! that read it.
 
 const std = @import("std");
 const api = @import("../api.zig");
@@ -12,131 +12,8 @@ const Span = api.Span;
 const gpa = doc_file.gpa;
 const none = api.none;
 
-pub const class = struct {
-    pub const text_label = 0x0a;
-    pub const chrome = 0x09;
-    pub const control_part = 0x0b;
-    pub const terminal_cluster = 0x0c;
-    pub const item_list = 0x0d;
-    const dco = 0x12;
-    pub const constant = 0x13;
-    pub const terminal_holder = 0x15;
-    pub const panel_terminal = 0x16;
-    pub const signal = 0x17;
-    pub const frame = 0x1b;
-    pub const wire = 0x1d;
-    pub const for_loop = 0x20;
-    pub const while_loop = 0x21;
-    pub const loop_tunnel = 0x22;
-    pub const tunnel_indexer = 0x23;
-    pub const iteration = 0x24;
-    pub const conditional = 0x25;
-    pub const count = 0x26;
-    pub const left_shift_register = 0x27;
-    pub const right_shift_register = 0x28;
-    pub const stacked_sequence = 0x29;
-    pub const sequence_tunnel = 0x2a;
-    pub const case_structure = 0x2c;
-    pub const case_tunnel = 0x2d;
-    pub const case_selector = 0x2e;
-    pub const primitive = 0x2f;
-    pub const sub_vi_call = 0x31;
-    pub const variable = 0x32;
-    pub const bundle = 0x34;
-    pub const bundle_terminal = 0x35;
-    pub const build_array = 0x3a;
-    pub const concatenate_strings = 0x3e;
-    pub const index_array = 0x44;
-    pub const boolean = 0x4f;
-    pub const numeric = 0x50;
-    pub const string = 0x51;
-    pub const array = 0x52;
-    pub const cluster = 0x53;
-    pub const refnum = 0x55;
-    pub const enum_ring = 0x57;
-    pub const path = 0x5b;
-    pub const by_name_terminal = 0x62;
-    pub const connector_terminal = 0x68;
-    pub const call_library = 0x6a;
-    pub const compound_arithmetic = 0x6c;
-    pub const root = 0x7e;
-    pub const format_into_string = 0x93;
-    pub const io_name = 0x94;
-    pub const case_selector_label = 0x95;
-    pub const replace_array_subset = 0xb9;
-    pub const polymorphic_vi_call = 0xc5;
-    pub const flat_sequence = 0xca;
-    pub const sequence_frame_tunnel = 0xcb;
-    pub const disable_structure = 0xcd;
-    pub const disable_tunnel = 0xce;
-    pub const event_structure = 0xd5;
-    pub const numeric_display = 0xe0;
-    pub const polymorphic_selector = 0xe5;
-    pub const timed_loop = 0xfb;
-    pub const strict_static_vi_reference = 0x103;
-    pub const class_method_call = 0x104;
-    pub const xnode = 0x105;
-    pub const pane = 0x11c;
-    pub const sequence_frame = 0x121;
-    pub const class_method_call_alt = 0x124;
-    pub const math_script = 0x12a;
-    pub const in_place = 0x14d;
-    pub const in_place_tunnel = 0x14e;
-    pub const merge_errors = 0x172;
-    pub const tunnel_condition = 0x176;
-    pub const attachment_arrow = 0x177;
-};
-
-pub const panel_class = struct {
-    pub const dco = 0x12;
-    pub const numeric = 0x50;
-    pub const enum_ring = 0x57;
-};
-
-pub const attr = struct {
-    pub const d_idx = 0x04d;
-    const con_num = 0x044;
-    pub const last_signal_kind = 0x09f;
-    pub const prim_res_id = 0x0ea;
-    const image_res_id = 0x08d;
-    pub const term_bmps = 0x128;
-    pub const term_bounds = 0x129;
-    pub const wire_table = 0x1e7;
-    pub const std_num_min = 0x220;
-    pub const std_num_max = 0x221;
-    pub const select_default_case = 0x254;
-    pub const const_value = 0x26c;
-    const td_offset = 0x127;
-    pub const default_data = 0x25a;
-    const type_desc_index = 0x13a;
-    const format_style = cat.attr.format_style;
-    pub const array_element_value = 0x019;
-    pub const part_role = 0x0df;
-};
-
 pub const part_role = struct {
     pub const label = 16;
-};
-
-pub const opcode = struct {
-    const string_table = 0x2e;
-    const symbol_name = 0xc4;
-    pub const path = 0xa4;
-    const format_string = 0x74;
-};
-
-pub const group = struct {
-    pub const selector_ranges = 0x56;
-    const selector_ranges_alt = 0x57;
-    pub const selector_strings = cat.group.selector_strings;
-    pub const array_index = 0x15;
-};
-
-pub const ref_kind = struct {
-    pub const child = 0x019;
-    pub const dco = 0x04f;
-    pub const attached_object = 0x289;
-    pub const attachment = 0x28a;
 };
 
 const rect_bytes = 8;
@@ -201,13 +78,24 @@ const Facts = struct {
     evidence: u8 = 0,
 };
 
-const Evidence = struct {
-    const foreign = 1;
-    const path = 2;
-    const items = 4;
-    const numeric = 8;
-    const integer = 16;
+pub const Evidence = struct {
+    pub const foreign = 1;
+    pub const path = 2;
+    pub const items = 4;
+    pub const numeric = 8;
+    pub const integer = 16;
 };
+
+/// What evidence `seen` becomes once the object's opcode record `op`, of bytes `bytes`, is read.
+pub fn evidence(seen: u8, op: cat.OpcodeId, bytes: []const u8) u8 {
+    return switch (op) {
+        .symbol_name => seen | Evidence.foreign,
+        .path => seen | Evidence.path,
+        .string_table => seen | Evidence.items,
+        .format_string => if (seen & Evidence.numeric != 0) seen else if (integerFormat(bytes)) seen | Evidence.numeric | Evidence.integer else seen | Evidence.numeric,
+        else => seen,
+    };
+}
 
 const percent = '%';
 const integer_conversions = "bdoxX";
@@ -245,8 +133,12 @@ pub const Ctx = struct {
         c.by_oid.deinit(gpa);
     }
 
-    pub fn code(c: *const Ctx, r: u32) u16 {
-        return @backingInt(c.objects[r].class_code);
+    pub fn class(c: *const Ctx, r: u32) cat.DiagramClass {
+        return cat.diagramClass(@backingInt(c.objects[r].class_code));
+    }
+
+    pub fn panelClass(c: *const Ctx, r: u32) cat.PanelClass {
+        return cat.panelClass(@backingInt(c.objects[r].class_code));
     }
 
     pub fn isDiagram(c: *const Ctx, r: u32) bool {
@@ -286,16 +178,16 @@ pub const Ctx = struct {
         return c.ref_rows[c.ref_start[r]..c.ref_start[r + 1]];
     }
 
-    pub fn refsOf(c: *const Ctx, r: u32, kind: u32) RefIter {
+    pub fn refsOf(c: *const Ctx, r: u32, kind: cat.ReferenceId) RefIter {
         return .{ .c = c, .list = c.refs(r), .kind = kind };
     }
 
-    pub fn firstRef(c: *const Ctx, r: u32, kind: u32) ?u32 {
+    pub fn firstRef(c: *const Ctx, r: u32, kind: cat.ReferenceId) ?u32 {
         var it = c.refsOf(r, kind);
         return it.next();
     }
 
-    pub fn hasRef(c: *const Ctx, r: u32, kind: u32, oid: u32) bool {
+    pub fn hasRef(c: *const Ctx, r: u32, kind: cat.ReferenceId, oid: u32) bool {
         var it = c.refsOf(r, kind);
         while (it.next()) |t| if (t == oid) return true;
         return false;
@@ -324,7 +216,7 @@ pub const Ctx = struct {
     fn shownLabel(c: *const Ctx, r: u32) ?u32 {
         var it = c.children(r);
         while (it.next()) |k| {
-            if (c.code(k) != class.text_label) continue;
+            if (c.class(k) != .text_label) continue;
             if (c.trimmedLabel(k).len == 0) continue;
             return if (c.objects[k].flags.label_hidden) null else k;
         }
@@ -397,14 +289,14 @@ const Children = struct {
 const RefIter = struct {
     c: *const Ctx,
     list: []const u32,
-    kind: u32,
+    kind: cat.ReferenceId,
     i: usize = 0,
 
     pub fn next(it: *RefIter) ?u32 {
         while (it.i < it.list.len) {
             const ref = it.c.references[it.list[it.i]];
             it.i += 1;
-            if (ref.record_id == it.kind) return ref.target_oid;
+            if (cat.referenceId(ref.record_id) == it.kind) return ref.target_oid;
         }
         return null;
     }
@@ -470,110 +362,107 @@ fn scanHeap(c: *Ctx, kind: api.HeapKind, first_record: u32, count: u32, next_obj
             .list => {
                 var opens_capture = false;
                 const id_byte: u8 = @truncate(rec.id);
-                if (owner != none and capture_owner == none and kind == .diagram and c.code(owner) == class.case_structure) {
+                if (owner != none and capture_owner == none and kind == .diagram and c.class(owner) == .case_structure) {
                     const f = &c.facts[owner];
-                    if (id_byte == group.selector_ranges or id_byte == group.selector_ranges_alt) {
-                        if (f.selector_ranges == none) f.selector_ranges = i;
-                        opens_capture = true;
-                    } else if (id_byte == group.selector_strings) {
-                        if (f.selector_strings == none) f.selector_strings = i;
-                        opens_capture = true;
+                    switch (cat.listId(id_byte)) {
+                        .selector_range_list, .selector_range_list_alt => {
+                            if (f.selector_ranges == none) f.selector_ranges = i;
+                            opens_capture = true;
+                        },
+                        .selector_string_pool => {
+                            if (f.selector_strings == none) f.selector_strings = i;
+                            opens_capture = true;
+                        },
+                        else => {},
                     }
                 }
                 if (opens_capture) capture_owner = owner;
-                const opens_index = owner != none and index_owner == none and kind == .diagram and id_byte == group.array_index and c.code(owner) == class.array;
+                const opens_index = owner != none and index_owner == none and kind == .diagram and cat.listId(id_byte) == .array_index and c.class(owner) == .array;
                 if (opens_index) index_owner = owner;
                 try scopes.append(gpa, .{ .end = rec.end, .object = none, .capture = opens_capture, .array_index = opens_index });
             },
             .number, .bytes => {
                 if (owner == none or owner == capture_owner) continue;
                 const f = &c.facts[owner];
-                const code = c.code(owner);
+                const code = c.class(owner);
                 if (rec.shape == .bytes and form.opcode) {
-                    const id_byte: u8 = @truncate(rec.id);
-                    switch (id_byte) {
-                        opcode.symbol_name => f.evidence |= Evidence.foreign,
-                        opcode.path => f.evidence |= Evidence.path,
-                        opcode.string_table => f.evidence |= Evidence.items,
-                        opcode.format_string => if (f.evidence & Evidence.numeric == 0) {
-                            f.evidence |= Evidence.numeric;
-                            if (integerFormat(c.pool[rec.value..][0..rec.extent])) f.evidence |= Evidence.integer;
-                        },
-                        else => {},
-                    }
-                    if (id_byte == opcode.string_table) {
+                    const op = cat.opcodeId(@as(u8, @truncate(rec.id)));
+                    f.evidence = evidence(f.evidence, op, c.pool[rec.value..][0..rec.extent]);
+                    if (op == .string_table) {
                         if (f.string_table == none) f.string_table = i;
-                    } else if (kind == .diagram and code == class.call_library) {
+                    } else if (kind == .diagram and code == .call_library) {
                         const bytes = c.pool[rec.value..][0..rec.extent];
-                        if (id_byte == opcode.symbol_name and f.symbol == none and recordText(bytes)) f.symbol = i;
-                        if (id_byte == opcode.path and f.library == none and recordPath(bytes)) f.library = i;
+                        if (op == .symbol_name and f.symbol == none and recordText(bytes)) f.symbol = i;
+                        if (op == .path and f.library == none and recordPath(bytes)) f.library = i;
                     }
                     continue;
                 }
-                if (rec.id == attr.type_desc_index) f.has_type_desc = true;
-                if (owner == index_owner and rec.id == attr.array_element_value) {
+                const id = cat.attributeId(rec.id);
+                if (id == .typeDescIndex) f.has_type_desc = true;
+                if (owner == index_owner and id == .arrayElementValue) {
                     if (intValue(c, i)) |v| f.first_shown = v;
                     continue;
                 }
                 if (kind == .panel) {
-                    if (code == panel_class.dco and (rec.id == attr.con_num or rec.id == attr.td_offset or rec.id == attr.default_data)) {
-                        switch (rec.id) {
-                            attr.con_num => if (f.con_num == null) {
+                    const panel_code = c.panelClass(owner);
+                    if (panel_code == .dco and (id == .conNum or id == .tdOffset or id == .defaultData)) {
+                        switch (id) {
+                            .conNum => if (f.con_num == null) {
                                 f.con_num = intValue(c, i);
                             },
-                            attr.td_offset => if (f.pre100_td_offset == null and rec.shape == .number) {
+                            .tdOffset => if (f.pre100_td_offset == null and rec.shape == .number) {
                                 f.pre100_td_offset = rec.value;
                             },
                             else => if (f.default_data == none and (rec.shape == .number or rec.shape == .bytes)) {
                                 f.default_data = i;
                             },
                         }
-                    } else if ((rec.id == attr.std_num_min or rec.id == attr.std_num_max) and (code == panel_class.numeric or code == panel_class.enum_ring)) {
+                    } else if ((id == .stdNumMin or id == .stdNumMax) and (panel_code == .numeric or panel_code == .enum_ring)) {
                         if (rec.shape != .bytes or rec.extent != f64_bytes) continue;
                         const v: f64 = @bitCast(std.mem.readInt(u64, c.pool[rec.value..][0..f64_bytes], .big));
-                        if (rec.id == attr.std_num_min) {
+                        if (id == .stdNumMin) {
                             if (f.std_min == null) f.std_min = v;
                         } else if (f.std_max == null) f.std_max = v;
                     }
                     continue;
                 }
-                switch (rec.id) {
-                    attr.term_bounds => {
+                switch (id) {
+                    .termBounds => {
                         if (f.term_bounds == null and rec.shape == .bytes and rec.extent == rect_bytes) f.term_bounds = rectOf(c.pool[rec.value..][0..rect_bytes]);
                     },
-                    attr.term_bmps => {
+                    .termBMPs => {
                         if (f.term_bmp == null) f.term_bmp = intValue(c, i);
                     },
-                    attr.prim_res_id => {
-                        if (code == class.primitive and f.prim_res == null and rec.shape == .number and rec.extent == prim_res_bytes) f.prim_res = rec.value;
+                    .primResID => {
+                        if (code == .primitive and f.prim_res == null and rec.shape == .number and rec.extent == prim_res_bytes) f.prim_res = rec.value;
                     },
-                    attr.image_res_id => {
-                        if (code == class.xnode and f.image_id == null and rec.shape == .number) f.image_id = rec.value;
+                    .imageResID => {
+                        if (code == .xnode and f.image_id == null and rec.shape == .number) f.image_id = rec.value;
                     },
-                    attr.d_idx => {
+                    .dIdx => {
                         if (f.d_idx == null and isFramed(code)) f.d_idx = intValue(c, i);
                     },
-                    attr.wire_table => {
-                        if (code == class.signal and f.wire_table == none) f.wire_table = i;
+                    .compressedWireTable => {
+                        if (code == .signal and f.wire_table == none) f.wire_table = i;
                     },
-                    attr.select_default_case => {
-                        if (code == class.case_structure and f.select_default == null) f.select_default = intValue(c, i);
+                    .selectDefaultCase => {
+                        if (code == .case_structure and f.select_default == null) f.select_default = intValue(c, i);
                     },
-                    attr.last_signal_kind => {
-                        if (code == class.signal and f.signal_kind == null) {
+                    .lastSignalKind => {
+                        if (code == .signal and f.signal_kind == null) {
                             if (intValue(c, i)) |v| {
                                 if (v <= max_signal_kind) f.signal_kind = v;
                             }
                         }
                     },
-                    attr.format_style => {
-                        if (code == class.numeric_display and f.format_style == 0 and rec.shape == .number and formatWord(rec)) f.format_style = rec.value;
+                    .formatStyle => {
+                        if (code == .numeric_display and f.format_style == 0 and rec.shape == .number and formatWord(rec)) f.format_style = rec.value;
                     },
-                    attr.const_value => {
-                        if (code == class.constant and f.const_value == none) f.const_value = i;
+                    .constValue => {
+                        if (code == .constant and f.const_value == none) f.const_value = i;
                     },
-                    attr.td_offset => {
-                        if (code == class.constant and f.pre100_td_offset == null and rec.shape == .number) f.pre100_td_offset = rec.value;
+                    .tdOffset => {
+                        if (code == .constant and f.pre100_td_offset == null and rec.shape == .number) f.pre100_td_offset = rec.value;
                     },
                     else => {},
                 }
@@ -619,8 +508,18 @@ pub fn recordPath(bytes: []const u8) bool {
     return true;
 }
 
-pub fn isFramed(code: u16) bool {
-    return code == class.case_structure or code == class.disable_structure or code == class.event_structure or code == class.stacked_sequence;
+pub fn isControlTerminal(code: cat.DiagramClass) bool {
+    return switch (code) {
+        .numeric, .boolean, .enum_ring, .path, .string => true,
+        else => false,
+    };
+}
+
+pub fn isFramed(code: cat.DiagramClass) bool {
+    return switch (code) {
+        .case_structure, .disable_structure, .event_structure, .stacked_sequence => true,
+        else => false,
+    };
 }
 
 pub fn versionWord(doc: *const Doc) ?u32 {
