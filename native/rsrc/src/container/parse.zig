@@ -3,9 +3,9 @@ const api = @import("../api.zig");
 const rules = @import("../rules.zig");
 const doc_file = @import("../doc.zig");
 const heap = @import("../section/heap.zig");
-const envelope = @import("zlib.zig");
+const zlib = @import("zlib.zig");
 const png = @import("png.zig");
-const typed = @import("../section/adopt.zig");
+const adopt = @import("../section/adopt.zig");
 const types = @import("../section/types.zig");
 const Builder = doc_file.Builder;
 const Doc = doc_file.Doc;
@@ -86,7 +86,7 @@ const Descriptor = struct { row: u32, sec_rel: u32, stored_at: u32, stored_len: 
 pub const Scratch = struct {
     inflated: std.ArrayList(u8) = .empty,
     scopes: std.ArrayList(u32) = .empty,
-    inflater: envelope.Inflater = .{},
+    inflater: zlib.Inflater = .{},
 
     pub fn deinit(s: *Scratch) void {
         s.inflated.deinit(gpa);
@@ -182,7 +182,7 @@ fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: api.Wrapper
 
     var inflated_total: u64 = 0;
     for (descs) |d| try readBody(b, scratch, image[d.stored_at..][0..d.stored_len], d.row, depth, &inflated_total);
-    try typed.convert(b);
+    try adopt.adoptAll(b);
     try heap.pre90FrameCHeaps(b, &scratch.scopes);
     for (b.tables.c_heap.items) |h| try b.tables.fault.append(gpa, .{ .section = h.section, .at = 0, .reason = .older_form_not_derived });
     for (b.tables.section.items, 0..) |s, i| {
@@ -240,7 +240,7 @@ fn readBody(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, depth
     const tag = b.tables.section.items[row].tag;
     var body = payload;
     var in_pool: ?api.Span = null;
-    if (envelope.declared(payload)) |d| {
+    if (zlib.declared(payload)) |d| {
         if (inflated_total.* + d > max_inflated) return error.TooLarge;
         if (isHeapTag(tag)) {
             scratch.inflated.clearRetainingCapacity();

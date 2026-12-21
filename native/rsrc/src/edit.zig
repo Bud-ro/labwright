@@ -4,7 +4,7 @@ const schema = @import("schema.zig");
 const rules = @import("rules.zig");
 const doc_file = @import("doc.zig");
 const heap = @import("section/heap.zig");
-const typed = @import("section/adopt.zig");
+const adopt = @import("section/adopt.zig");
 const types = @import("section/types.zig");
 const maps = @import("section/maps.zig");
 const Doc = doc_file.Doc;
@@ -263,25 +263,25 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
             },
             .file => if (body >= doc.innerCount()) return refuse(.section, "body", r, .section_body),
             else => |t| {
-                if (!typed.isTyped(t)) return refuse(.section, "body_table", r, .section_body);
+                if (!adopt.isAdopted(t)) return refuse(.section, "body_table", r, .section_body);
                 const flag = owner(&typed_owned, t, body) orelse return refuse(.section, "body", r, .section_body);
                 if (flag.* or headSection(doc, t, body) != r) return refuse(.section, "body", r, .section_body);
                 flag.* = true;
             },
         }
     }
-    var out: typed.Out = .{};
+    var out: adopt.Out = .{};
     defer out.deinit(gpa);
     var overrides: doc_file.Overrides = .empty;
     defer overrides.deinit(gpa);
     for (doc.get(.deviation), 0..) |d, i| {
         try overrides.put(gpa, doc_file.overrideKey(d.rule, d.row.index()), .{ .span = .of(d.bytes), .row = @intCast(i) });
     }
-    const tb = typed.Tables.ofDoc(doc, &overrides);
+    const tb = types.Tables.ofDoc(doc, &overrides);
     for (all, 0..) |s, r| {
-        if (!typed.isTyped(s.body_table)) continue;
+        if (!adopt.isAdopted(s.body_table)) continue;
         out.clearRetainingCapacity();
-        typed.encode(&tb, s.body_table, s.body.index(), &out) catch |e| switch (e) {
+        adopt.encode(&tb, s.body_table, s.body.index(), &out) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.Invalid => return refuse(.section, "body", r, .typed_form),
         };
@@ -303,10 +303,10 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
 }
 
 const TypedOwned = struct {
-    flags: [typed.heads.len][]bool = @splat(&.{}),
+    flags: [adopt.heads.len][]bool = @splat(&.{}),
 
     fn init(o: *TypedOwned, doc: *const Doc) error{OutOfMemory}!void {
-        inline for (typed.heads, 0..) |t, i| {
+        inline for (adopt.heads, 0..) |t, i| {
             o.flags[i] = try gpa.alloc(bool, doc.count(t));
             @memset(o.flags[i], false);
         }
@@ -318,7 +318,7 @@ const TypedOwned = struct {
 };
 
 fn owner(o: *TypedOwned, t: Table, row: u32) ?*bool {
-    const i = std.mem.indexOfScalar(Table, &typed.heads, t).?;
+    const i = std.mem.indexOfScalar(Table, &adopt.heads, t).?;
     return if (row < o.flags[i].len) &o.flags[i][row] else null;
 }
 

@@ -3,7 +3,7 @@ const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const types = @import("types.zig");
 const maps = @import("maps.zig");
-const dataspace = @import("data_space.zig");
+const data_space = @import("data_space.zig");
 const icon_edit = @import("icon_edit.zig");
 const Builder = doc_file.Builder;
 const Span = api.Span;
@@ -63,7 +63,7 @@ const Frame = struct {
         const b = f.b;
         if (start > f.data.len or head_len > f.data.len - start) return null;
         const saved = f.be32(start).?;
-        if (!dataspace.Version.of(saved).atLeast(dataspace.Version.variant_first)) return null;
+        if (!data_space.Version.of(saved).atLeast(data_space.Version.variant_first)) return null;
         const count = f.be32(start + word).?;
         var d = types.Decoder.forGrammar(b, f.data, f.base, .variant);
         defer d.deinit();
@@ -91,7 +91,7 @@ const Frame = struct {
         const pool: u32 = @intCast(b.tables.type_pool.items.len);
         try b.tables.type_pool.append(gpa, .{ .section = .of(f.section), .types = .{ .first = .of(types_first), .count = count }, .nested_count = @as(u32, @intCast(b.tables.type.items.len)) - types_first - count, .top_types = .{ .first = .of(top_first), .count = top.value }, .grammar = .variant });
         const data_at = at;
-        if (value_row) |r| at = (try dataspace.ownValueEnd(b, f.data, f.base, f.version, types_first, count, r, at, f.steps)) orelse return null;
+        if (value_row) |r| at = (try data_space.ownValueEnd(b, f.data, f.base, f.version, types_first, count, r, at, f.steps)) orelse return null;
         const attributes = f.be32(at) orelse return null;
         at += word;
         if (attributes > (f.data.len - at) / min_attribute) return null;

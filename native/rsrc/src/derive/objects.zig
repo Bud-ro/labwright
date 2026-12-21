@@ -9,7 +9,7 @@ const graph = @import("graph.zig");
 const declared = @import("../section/declared.zig");
 const maps = @import("../section/maps.zig");
 const text_objects = @import("texts.zig");
-const typed = @import("../section/adopt.zig");
+const adopt = @import("../section/adopt.zig");
 const Doc = doc_file.Doc;
 const Span = api.Span;
 const Role = api.ClassRole;
@@ -609,11 +609,11 @@ pub fn typeJoin(doc: *const Doc) Join {
     var dthp: ?api.HeapTypeList = null;
     var pool: ?api.TypePool = null;
     for (doc.get(.section)) |s| {
-        if (s.tag == typed.tag.dthp and dthp == null) {
+        if (s.tag == adopt.tag.dthp and dthp == null) {
             if (s.body_table != .heap_type_list) return j;
             dthp = s.body.at(doc.get(.heap_type_list));
         }
-        if (s.tag == typed.tag.vctp and pool == null) {
+        if (s.tag == adopt.tag.vctp and pool == null) {
             if (s.body_table != .type_pool) return j;
             pool = s.body.at(doc.get(.type_pool));
         }

@@ -5,14 +5,14 @@ const lib = @import("../labwright_rsrc.zig");
 const schema = @import("../schema.zig");
 const doc_file = @import("../doc.zig");
 const pages = @import("code_pages.zig");
-const envelope = @import("../container/zlib.zig");
+const zlib = @import("../container/zlib.zig");
 const Doc = doc_file.Doc;
 const Table = api.Table;
 const Span = api.Span;
 const Encoding = api.TextEncoding;
 const gpa = doc_file.gpa;
 
-extern fn libdeflate_deflate_decompress(d: *envelope.Decompressor, in: [*]const u8, in_len: usize, out: [*]u8, out_len: usize, actual: ?*usize) envelope.Result;
+extern fn libdeflate_deflate_decompress(d: *zlib.Decompressor, in: [*]const u8, in_len: usize, out: [*]u8, out_len: usize, actual: ?*usize) zlib.Result;
 
 const first_high = 0x80;
 const eval_per_char = 64;
@@ -96,8 +96,8 @@ const deflated: [pages.deflated_len]u8 = blk: {
 };
 
 fn inflate() error{OutOfMemory}!void {
-    const d = envelope.libdeflate_alloc_decompressor() orelse return error.OutOfMemory;
-    defer envelope.libdeflate_free_decompressor(d);
+    const d = zlib.libdeflate_alloc_decompressor() orelse return error.OutOfMemory;
+    defer zlib.libdeflate_free_decompressor(d);
     const out = std.mem.sliceAsBytes(&words);
     var written: usize = 0;
     if (libdeflate_deflate_decompress(d, &deflated, deflated.len, out.ptr, out.len, &written) != .success or written != out.len) unreachable;

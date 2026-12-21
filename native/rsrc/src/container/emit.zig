@@ -4,9 +4,10 @@ const schema = @import("../schema.zig");
 const rules = @import("../rules.zig");
 const doc_file = @import("../doc.zig");
 const heap = @import("../section/heap.zig");
-const envelope = @import("zlib.zig");
+const zlib = @import("zlib.zig");
 const parse = @import("parse.zig");
-const typed = @import("../section/adopt.zig");
+const adopt = @import("../section/adopt.zig");
+const types = @import("../section/types.zig");
 const Doc = doc_file.Doc;
 const Table = api.Table;
 const Span = api.Span;
@@ -110,7 +111,7 @@ pub fn plan(doc: *const Doc, form: Form) Error!Plan {
     const name_offsets = try gpa.alloc(u32, sections.len);
     errdefer gpa.free(name_offsets);
 
-    var deflater: envelope.Deflater = .{};
+    var deflater: zlib.Deflater = .{};
     defer deflater.deinit();
     var scopes: std.ArrayList(u32) = .empty;
     defer scopes.deinit(gpa);
@@ -154,13 +155,13 @@ pub fn plan(doc: *const Doc, form: Form) Error!Plan {
     return .{ .doc = doc, .form = form, .devs = devs, .payloads = payloads, .data_order = data_order, .name_offsets = name_offsets, .blocks = blocks, .info_offset = info_offset, .info_size = info_size, .total = total };
 }
 
-fn payloadOf(doc: *const Doc, form: Form, s: api.Section, devs: *const Deviations, deflater: *envelope.Deflater, scopes: *std.ArrayList(u32)) Error!Payload {
+fn payloadOf(doc: *const Doc, form: Form, s: api.Section, devs: *const Deviations, deflater: *zlib.Deflater, scopes: *std.ArrayList(u32)) Error!Payload {
     const compress = form == .stored and s.compressed.set;
-    if (typed.isTyped(s.body_table)) {
-        var out: typed.Out = .{};
+    if (adopt.isAdopted(s.body_table)) {
+        var out: adopt.Out = .{};
         errdefer out.deinit(gpa);
-        const tb = typed.Tables.ofDoc(doc, &devs.overrides);
-        typed.encode(&tb, s.body_table, s.body.index(), &out) catch |e| switch (e) {
+        const tb = types.Tables.ofDoc(doc, &devs.overrides);
+        adopt.encode(&tb, s.body_table, s.body.index(), &out) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.Invalid => return error.Damaged,
         };
@@ -406,7 +407,7 @@ pub fn extents(doc: *const Doc) Error![]api.Extent {
     }
     const sec_at = try gpa.alloc(u64, sections.len);
     defer gpa.free(sec_at);
-    const tb = typed.Tables.ofDoc(doc, &p.devs.overrides);
+    const tb = types.Tables.ofDoc(doc, &p.devs.overrides);
     var scopes: std.ArrayList(u32) = .empty;
     defer scopes.deinit(gpa);
     for (p.data_order) |r| {
@@ -423,10 +424,10 @@ pub fn extents(doc: *const Doc) Error![]api.Extent {
                 if (len != 0) try fieldExtent(&list, .@"opaque", row, "bytes", body, len);
             },
             .file => {},
-            else => if (typed.isTyped(s.body_table)) {
-                var out: typed.Out = .{ .marks = &list, .base = @intCast(body) };
+            else => if (adopt.isAdopted(s.body_table)) {
+                var out: adopt.Out = .{ .marks = &list, .base = @intCast(body) };
                 defer out.deinit(gpa);
-                typed.encode(&tb, s.body_table, row, &out) catch |e| switch (e) {
+                adopt.encode(&tb, s.body_table, row, &out) catch |e| switch (e) {
                     error.OutOfMemory => return error.OutOfMemory,
                     error.Invalid => return error.Damaged,
                 };

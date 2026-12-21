@@ -6,7 +6,7 @@ const be16 = types.be16;
 const be32 = types.be32;
 const rules = @import("../rules.zig");
 const doc_file = @import("../doc.zig");
-const derived = @import("../derive/objects.zig");
+const objects = @import("../derive/objects.zig");
 const Builder = doc_file.Builder;
 const Record = api.Record;
 const Item = api.Item;
@@ -434,7 +434,7 @@ fn step(f: *Framer, p: usize, scopes: *std.ArrayList(u32)) (Stop || error{ OutOf
     const records = &f.b.tables.record;
     const row: u32 = @intCast(records.items.len);
     const list: ?u16 = if (scopes.getLastOrNull()) |s| if (records.items[s].shape == .list) records.items[s].id else null else null;
-    if (rec.shape == .number and rec.value != 0 and derived.packsText(id, list)) f.b.packed_text_bound += @sizeOf(u32);
+    if (rec.shape == .number and rec.value != 0 and objects.packsText(id, list)) f.b.packed_text_bound += @sizeOf(u32);
     rec.end = row + 1;
     try records.append(gpa, rec);
     if (opens(rec.shape)) try scopes.append(gpa, row);

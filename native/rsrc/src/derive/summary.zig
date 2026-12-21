@@ -2,10 +2,10 @@ const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
-const heap_catalog = @import("../catalog/classes.zig");
+const classes = @import("../catalog/classes.zig");
 const parse = @import("../container/parse.zig");
 const schema = @import("../schema.zig");
-const typed = @import("../section/adopt.zig");
+const adopt = @import("../section/adopt.zig");
 const Doc = doc_file.Doc;
 const Table = api.Table;
 const Tag = api.Key(.tag, api.Fourcc);
@@ -41,7 +41,7 @@ fn typeRef(doc: *const Doc, tag: Tag) TypeRow {
     switch (t.form) {
         .index => {
             const index: u32 = @backingInt(t.index);
-            const pools = firstSection(doc, typed.tag.vctp) orelse return .none;
+            const pools = firstSection(doc, adopt.tag.vctp) orelse return .none;
             if (pools.body_table != .type_pool or index == 0) return .none;
             return topType(doc, pools.body.at(doc.get(.type_pool)), index - 1);
         },
@@ -51,7 +51,7 @@ fn typeRef(doc: *const Doc, tag: Tag) TypeRow {
 }
 
 pub fn connector(doc: *const Doc) TypeRow {
-    if (doc.get(.file)[0].kind == typed.tag.library) return .none;
+    if (doc.get(.file)[0].kind == adopt.tag.library) return .none;
     return typeRef(doc, tags.conp);
 }
 
@@ -96,10 +96,10 @@ fn mainRoot(doc: *const Doc, objects: []const api.Object, kind: api.HeapKind) ap
 pub fn build(doc: *const Doc, objects: []const api.Object, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!api.Summary {
     var out: api.Summary = .{ .name = .empty, .title = .empty, .version_row = .none, .libraries = .empty, .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = .windows_1252, .text_encoding_basis = .ascii, .connector = connector(doc) };
     const sections = doc.get(.section);
-    const library = doc.get(.file)[0].kind == typed.tag.library;
+    const library = doc.get(.file)[0].kind == adopt.tag.library;
     for (sections) |s| {
         if (s.name_order.is(0) and !library) out.name = s.name;
-        if (s.tag == typed.tag.vers and s.id == saving_version_id and s.body_table == .version and out.version_row == .none) out.version_row = .of(s.body.index());
+        if (s.tag == adopt.tag.vers and s.id == saving_version_id and s.body_table == .version and out.version_row == .none) out.version_row = .of(s.body.index());
     }
     const stored = doc.get(.text);
     if (if (library) null else textBlockOf(doc, tags.title)) |t| {
@@ -165,7 +165,7 @@ const payload_id_limit = 0x400;
 
 const read: [2][payload_id_limit]bool = blk: {
     var t: [2][payload_id_limit]bool = .{ @splat(false), @splat(false) };
-    for (heap_catalog.attribute_entries) |e| {
+    for (classes.attribute_entries) |e| {
         const at: usize = switch (e.row.id_space) {
             .attribute => 0,
             .opcode => 1,

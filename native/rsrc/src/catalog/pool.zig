@@ -1,7 +1,7 @@
 const std = @import("std");
 const api = @import("../api.zig");
-const catalog = @import("codes.zig");
-const heap_catalog = @import("classes.zig");
+const codes = @import("codes.zig");
+const classes = @import("classes.zig");
 const primitives = @import("primitives.zig");
 const Table = api.Table;
 
@@ -21,12 +21,12 @@ pub fn Entry(comptime Row: type) type {
 
 /// The entries of each catalog table, in the order their texts lie in the pool.
 pub const sources = .{
-    .{ Table.tag, &catalog.tag_entries },
-    .{ Table.type_code, &catalog.type_code_entries },
-    .{ Table.refnum_kind, &catalog.refnum_kind_entries },
-    .{ Table.measure_flavor, &catalog.measure_flavor_entries },
-    .{ Table.class, &heap_catalog.class_entries },
-    .{ Table.attribute, &heap_catalog.attribute_entries },
+    .{ Table.tag, &codes.tag_entries },
+    .{ Table.type_code, &codes.type_code_entries },
+    .{ Table.refnum_kind, &codes.refnum_kind_entries },
+    .{ Table.measure_flavor, &codes.measure_flavor_entries },
+    .{ Table.class, &classes.class_entries },
+    .{ Table.attribute, &classes.attribute_entries },
     .{ Table.primitive, &primitives.entries },
     .{ Table.primitive_terminal, &primitives.terminal_entries },
 };

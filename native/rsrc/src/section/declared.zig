@@ -2,8 +2,7 @@ const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const types = @import("types.zig");
-const dataspace = @import("data_space.zig");
-const typed = @import("adopt.zig");
+const data_space = @import("data_space.zig");
 const variant = @import("variant.zig");
 const icon_edit = @import("icon_edit.zig");
 const heap = @import("heap.zig");
@@ -807,13 +806,13 @@ fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error
                     e.value = .of(try r.span(len - word));
                 },
                 else => if (diagram) {
-                    const end = (try dataspace.flattenedEnd(b, r.d, r.base, v, r.at, ctx.steps)) orelse return error.Fault;
+                    const end = (try data_space.flattenedEnd(b, r.d, r.base, v, r.at, ctx.steps)) orelse return error.Fault;
                     e.value = .of(try r.span(end - r.at));
                 } else if (try variant.decode(b, r.d, r.base, section, v, r.at, false, icon, ctx.steps)) |f| {
                     e.variant = .of(f.row);
                     r.at = f.end;
                 } else {
-                    const end = (try dataspace.flattenedEnd(b, r.d, r.base, v, r.at, ctx.steps)) orelse return error.Fault;
+                    const end = (try data_space.flattenedEnd(b, r.d, r.base, v, r.at, ctx.steps)) orelse return error.Fault;
                     e.value = .of(try r.span(end - r.at));
                 },
             }
@@ -1117,7 +1116,7 @@ fn listsDecode(b: *Builder, r: *R, k: *api.Code, width: usize) Error!void {
 
 const W = struct {
     out: *Out,
-    tb: *const typed.Tables,
+    tb: *const types.Tables,
 
     fn bytes(w: W, s: []const u8) error{OutOfMemory}!void {
         try w.out.appendSlice(gpa, s);
@@ -1203,7 +1202,7 @@ const W = struct {
 
 pub const heads = [_]Table{ .text_block, .number_block, .digest, .version, .save_record, .history, .font_table, .type_ref, .icon, .image, .picture, .code, .tag_store, .variant, .print, .metafile, .text_record, .c_heap, .directory };
 
-pub fn encode(tb: *const typed.Tables, table: Table, at: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
+pub fn encode(tb: *const types.Tables, table: Table, at: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
     const w: W = .{ .out = out, .tb = tb };
     inline for (heads) |t| if (table == t) return encodeRow(w, t, try tb.one(t, at), at);
     return error.Invalid;

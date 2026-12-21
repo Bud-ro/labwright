@@ -876,6 +876,31 @@ pub const View = struct {
     }
 };
 
+/// The rows that encoding a section body reads: those a parse is building, or those of a document.
+pub const Tables = struct {
+    t: View,
+    builder: ?*const Builder = null,
+    doc: ?*const doc_file.Doc = null,
+
+    pub fn ofBuilder(b: *const Builder) Tables {
+        return .{ .t = .{ .types = b.tables.type.items, .words = b.tables.word.items, .texts = b.tables.text.items, .pool = b.pool.items, .overrides = &b.overrides }, .builder = b };
+    }
+
+    pub fn ofDoc(doc: *const doc_file.Doc, overrides: *const doc_file.Overrides) Tables {
+        return .{ .t = .{ .types = doc.get(.type), .words = doc.get(.word), .texts = doc.get(.text), .pool = doc.poolBytes(), .overrides = overrides }, .doc = doc };
+    }
+
+    pub fn get(tb: *const Tables, comptime t: api.Table) []const api.Row(t) {
+        if (tb.builder) |b| return @field(b.tables, @tagName(t)).items;
+        return tb.doc.?.get(t);
+    }
+
+    pub fn one(tb: *const Tables, comptime t: api.Table, row: u32) error{Invalid}!api.Row(t) {
+        const all = tb.get(t);
+        return if (row < all.len) all[row] else error.Invalid;
+    }
+};
+
 pub const Out = struct {
     list: std.ArrayList(u8) = .empty,
     marks: ?*std.ArrayList(api.Extent) = null,

@@ -6,7 +6,7 @@ const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
 const constants_file = @import("constants.zig");
 const emit = @import("../container/emit.zig");
-const derived = @import("objects.zig");
+const objects_file = @import("objects.zig");
 const diagram = @import("diagram.zig");
 const summary = @import("summary.zig");
 const utf8 = @import("../text/utf8.zig");
@@ -38,7 +38,7 @@ pub const Raw = struct {
 };
 
 fn computeObjects(d: *Doc) Error!void {
-    const result = try derived.compute(d);
+    const result = try objects_file.compute(d);
     errdefer gpa.free(result.packed_texts);
     const label_pool = if (result.pool) |p| doc_file.Pool.create(p) catch |e| {
         gpa.free(result.objects);
