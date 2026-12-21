@@ -1207,7 +1207,7 @@ const W = struct {
 
     /// Writes the fields of `layout` from `row`, and places the field extents of row `index` of `t` when
     /// the table's fields are placed; null `index` places none.
-    fn write(w: W, comptime t: Table, comptime layout: Layout, row: anytype, index: ?u32) error{ OutOfMemory, Invalid }!void {
+    fn write(w: W, comptime t: Table, comptime layout: Layout, row: anytype, index: u32) error{ OutOfMemory, Invalid }!void {
         var length_at: ?usize = null;
         inline for (layout) |f| {
             const at = w.out.at();
@@ -1253,7 +1253,7 @@ const W = struct {
                 .counted => word,
                 else => null,
             };
-            if (comptime prefix != null and f.extent and api.metaOf(t).placed_fields) if (index) |i| try w.out.markField(t, i, @field(std.meta.FieldEnum(api.Row(t)), f.name), at + prefix.?);
+            if (comptime prefix != null and f.extent and api.metaOf(t).placed_fields) try w.out.markField(t, index, @field(std.meta.FieldEnum(api.Row(t)), f.name), at + prefix.?);
         }
         if (length_at) |at| std.mem.writeInt(u32, w.out.list.items[at..][0..word], @intCast(w.out.list.items.len - at - word), .big);
     }
@@ -1344,13 +1344,13 @@ fn encodeRow(w: W, comptime t: Table, row: api.Row(t), at: u32) error{ OutOfMemo
                 const picture_row = row.picture.index() orelse return error.Invalid;
                 const pic = try w.tb.one(.picture, picture_row);
                 const pic_at = w.out.at();
-                try pictureEncode(w, pic);
+                try pictureEncode(w, pic, picture_row);
                 try w.out.mark(.picture, picture_row, pic_at);
             }
             try w.write(t, &.{rest("rest")}, row, at);
         },
         .picture => {
-            try pictureEncode(w, row);
+            try pictureEncode(w, row, at);
             try w.span(row.rest);
         },
         .code => try codeEncode(w, row, at),
@@ -1608,7 +1608,7 @@ fn tagEntry(w: W, x: api.TagEntry, framing: api.TagValueFraming, row: usize) err
     try w.out.mark(.tag_entry, @intCast(row), at);
 }
 
-fn pictureEncode(w: W, p: api.Picture) error{ OutOfMemory, Invalid }!void {
+fn pictureEncode(w: W, p: api.Picture, row: u32) error{ OutOfMemory, Invalid }!void {
     const out = w.out;
     const png = p.form == .png;
     try w.bytes(if (png) png_signature else mng_signature);
@@ -1616,10 +1616,10 @@ fn pictureEncode(w: W, p: api.Picture) error{ OutOfMemory, Invalid }!void {
     const head_at = out.at();
     if (png) {
         try w.bytes(picture.ihdr);
-        try w.write(.picture, layouts.png, p, null);
+        try w.write(.picture, layouts.png, p, row);
     } else {
         try w.bytes(picture.mhdr);
-        try w.write(.picture, layouts.mng, p, null);
+        try w.write(.picture, layouts.mng, p, row);
     }
     try w.int(.be32, crcOf(out.list.items[head_at..]));
     for (try w.slice(.picture_chunk, p.chunks), p.chunks.first.index()..) |c, i| {
