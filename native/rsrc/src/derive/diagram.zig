@@ -13,7 +13,7 @@ const carrier = @import("wire/carrier.zig");
 const paths = @import("paths.zig");
 const texts_file = @import("texts.zig");
 const summary = @import("summary.zig");
-const utf8 = @import("../text/utf8.zig");
+const utf8_text = @import("utf8_text.zig");
 const encoding = @import("../text/encoding.zig");
 const Doc = doc_file.Doc;
 const Block = doc_file.Block;
@@ -172,7 +172,7 @@ fn settleEncoding(doc: *const Doc, out: *Result) error{OutOfMemory}!void {
     }
     var spans: std.ArrayList(api.Span) = .empty;
     defer spans.deinit(gpa);
-    try utf8.textSpans(doc, &tables, &spans);
+    try utf8_text.textSpans(doc, &tables, &spans);
     const verdict = encoding.ofDocument(doc, spans.items);
     const row: *api.Summary = @ptrCast(@alignCast(out.summary.get(.summary).?.bytes.ptr));
     row.text_encoding = @fromBackingInt(@backingInt(verdict.encoding));

@@ -5,11 +5,11 @@ const catalog_pool = @import("../catalog/pool.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
 const constants_file = @import("constants.zig");
-const emit = @import("../container/emit.zig");
+const extents = @import("../container/extents.zig");
 const objects_file = @import("objects.zig");
 const diagram = @import("diagram.zig");
-const summary = @import("summary.zig");
-const utf8 = @import("../text/utf8.zig");
+const coverage = @import("coverage.zig");
+const utf8_text = @import("utf8_text.zig");
 const encoding = @import("../text/encoding.zig");
 const type_view = @import("type_view.zig");
 const gpa = doc_file.gpa;
@@ -184,7 +184,7 @@ fn computeUtf8(d: *Doc) Error!void {
     }
     const s = d.get(.summary);
     const e: api.TextEncoding = if (s.len == 0) .windows_1252 else s[0].text_encoding;
-    const built = try utf8.build(d, &tables, e);
+    const built = try utf8_text.build(d, &tables, e);
     const block = doc_file.Block.fromSlice(api.Utf8Text, built.rows) catch |err| {
         if (built.pool) |p| gpa.free(p);
         return err;
@@ -200,7 +200,7 @@ fn computeUtf8(d: *Doc) Error!void {
 }
 
 fn computeExtents(d: *Doc) Error!void {
-    const list = try emit.extents(d);
+    const list = try extents.extents(d);
     d.tables[Table.extent.id()] = try doc_file.Block.fromSlice(api.Extent, list);
 }
 
@@ -220,7 +220,7 @@ fn computeUndecoded(d: *Doc) Error!void {
         const why: api.UndecodedWhy = if (schema.describe(e.table).fields[field].type == .undecoded)
             .field
         else if (e.table == .record and field == value_field and e.row.index() < records.len)
-            summary.unreadWhy(e.row.at(records), read) orelse continue
+            coverage.unreadWhy(e.row.at(records), read) orelse continue
         else
             continue;
         try out.append(gpa, .{ .at = e.at, .len = e.len, .section = section.?, .table = e.table, .why = why, .row = e.row });
@@ -249,11 +249,11 @@ fn readDefaults(d: *Doc) Error![]u32 {
 }
 
 fn computeCoverage(d: *Doc) Error!void {
-    const lengths = try emit.bodyLengths(d);
+    const lengths = try extents.bodyLengths(d);
     defer gpa.free(lengths);
     const read = try readDefaults(d);
     defer gpa.free(read);
-    d.tables[Table.coverage.id()] = try doc_file.Block.fromSlice(api.Coverage, try summary.coverage(d, lengths, read, innerCoverage));
+    d.tables[Table.coverage.id()] = try doc_file.Block.fromSlice(api.Coverage, try coverage.build(d, lengths, read, innerCoverage));
 }
 
 fn mut(doc: *const Doc) *Doc {
@@ -340,7 +340,7 @@ const word_bits = 32;
 
 const KeyPart = struct { offset: u16, size: u16, span: bool };
 
-fn keyParts(info: *const @import("../labwright_rsrc.zig").TableInfo, out: *[max_key_parts]KeyPart) usize {
+fn keyParts(info: *const schema.TableInfo, out: *[max_key_parts]KeyPart) usize {
     var n: usize = 0;
     for (info.fields[0..info.field_count]) |f| {
         if (f.is_key == 0 or f.is_key > max_key_parts) continue;

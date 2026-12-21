@@ -4,7 +4,6 @@ const rules = @import("rules.zig");
 const graph = @import("derive/graph.zig");
 const lazy = @import("derive/lazy.zig");
 const emit_file = @import("container/emit.zig");
-const lib = @import("labwright_rsrc.zig");
 const Table = api.Table;
 const Span = api.Span;
 const Refs = std.atomic.Value(u32);
@@ -15,6 +14,16 @@ pub const row_align = 4;
 
 comptime {
     for (parsed) |t| if (@alignOf(api.Row(t)) != row_align) @compileError("a row the parse fills is not 4-aligned");
+}
+
+/// The rows of table `t`.
+pub fn Rows(comptime t: Table) type {
+    return []align(row_align) const api.Row(t);
+}
+
+/// What `Doc.rows` gives for `t`: the rows of a stored table, or of a derived one or an error.
+pub fn RowsOf(comptime t: Table) type {
+    return if (t.isStored()) Rows(t) else DeriveError!Rows(t);
 }
 
 pub const Block = struct {
@@ -205,7 +214,7 @@ pub const Doc = struct {
     /// The document inside a section that holds a whole file, or null when the section holds none.
     /// Unlike `lw_open`, it is held by the caller, as a document `parse` gives is, who releases it;
     /// it stays valid after the outer document is released.
-    pub fn open(doc: *const Doc, section: lib.Ref(.section)) ?*Doc {
+    pub fn open(doc: *const Doc, section: api.Ref(.section)) ?*Doc {
         const found = doc.openSection(@backingInt(section)) orelse return null;
         found.retain();
         return found;
@@ -214,14 +223,14 @@ pub const Doc = struct {
     /// The rows of a stored table, which cannot fail, or of a derived table, computed on first
     /// request; `error.OutOfMemory`, or `error.TooLarge` when a derived table or the pool would pass
     /// 4 GiB. A catalog table is read with `catalog`.
-    pub fn rows(doc: *const Doc, comptime t: Table) lib.RowsOf(t) {
-        if (comptime lib.layerOf(t) == .catalog) @compileError(@tagName(t) ++ " is a catalog table: read it with catalog(." ++ @tagName(t) ++ ")");
+    pub fn rows(doc: *const Doc, comptime t: Table) RowsOf(t) {
+        if (comptime api.metaOf(t).layer == .catalog) @compileError(@tagName(t) ++ " is a catalog table: read it with catalog(." ++ @tagName(t) ++ ")");
         if (comptime t.isStored()) return lazy.held(doc, t).asRows(t);
         return (try lazy.table(doc, t)).asRows(t);
     }
 
     /// The bytes of the rows of table `t`, stored or derived, as `lw_rows` gives them. Fails as `rows` does.
-    pub fn rowBytes(doc: *const Doc, t: Table) lib.Error![]align(row_align) const u8 {
+    pub fn rowBytes(doc: *const Doc, t: Table) DeriveError![]align(row_align) const u8 {
         return (try lazy.table(doc, t)).asBytes(t);
     }
 
@@ -244,7 +253,7 @@ pub const Doc = struct {
 
     /// A text of this document's rows in UTF-8. It fails as `rows(.utf8_text)` does, the first time
     /// that table is computed.
-    pub fn text(doc: *const Doc, span: lib.TextSpan) lib.Error![]const u8 {
+    pub fn text(doc: *const Doc, span: api.table.TextSpan) DeriveError![]const u8 {
         const all = try doc.rows(.utf8_text);
         var lo: usize = 0;
         var hi: usize = all.len;
@@ -259,37 +268,37 @@ pub const Doc = struct {
 
     /// The rows of `t` whose `field` holds `value`, found by bisection: `field` is one whose rows are
     /// in non-decreasing order (`types.metaOf(t).sorted`). Fails as `rows` does.
-    pub fn rowsBy(doc: *const Doc, comptime t: Table, comptime field: []const u8, value: @FieldType(lib.Row(t), field)) lib.RowsOf(t) {
+    pub fn rowsBy(doc: *const Doc, comptime t: Table, comptime field: []const u8, value: @FieldType(api.Row(t), field)) RowsOf(t) {
         comptime {
-            for (lib.api.metaOf(t).sorted) |name| {
+            for (api.metaOf(t).sorted) |name| {
                 if (std.mem.eql(u8, name, field)) break;
             } else @compileError(@tagName(t) ++ "." ++ field ++ " is not sorted");
         }
         const all = if (comptime t.isStored()) doc.rows(t) else try doc.rows(t);
         const Order = struct {
-            fn below(key: u64, r: lib.Row(t)) std.math.Order {
+            fn below(key: u64, r: api.Row(t)) std.math.Order {
                 return std.math.order(key, sortKey(@field(r, field)));
             }
-            fn above(key: u64, r: lib.Row(t)) std.math.Order {
+            fn above(key: u64, r: api.Row(t)) std.math.Order {
                 return if (sortKey(@field(r, field)) <= key) .gt else .lt;
             }
         };
         const key = sortKey(value);
-        const lo = std.sort.lowerBound(lib.Row(t), all, key, Order.below);
-        const hi = lo + std.sort.lowerBound(lib.Row(t), all[lo..], key, Order.above);
+        const lo = std.sort.lowerBound(api.Row(t), all, key, Order.below);
+        const hi = lo + std.sort.lowerBound(api.Row(t), all[lo..], key, Order.above);
         return all[lo..hi];
     }
 
     /// The row of `t` whose key is `key`, or null.
-    pub fn find(doc: *const Doc, comptime t: Table, key: lib.Key(t)) lib.Error!?lib.Ref(t) {
-        return if (try lazy.find(doc, t, lib.api.table.packKey(lib.api, t, key))) |r| .of(r) else null;
+    pub fn find(doc: *const Doc, comptime t: Table, key: api.table.KeyOf(api, t)) DeriveError!?api.Ref(t) {
+        return if (try lazy.find(doc, t, api.table.packKey(api, t, key))) |r| .of(r) else null;
     }
 
     /// The file the stored tables describe, as `lw_emit` writes it. `error.TooLarge` when it would
     /// pass 4 GiB; `error.Damaged` when the stored tables do not describe a file, which no document
     /// that `parse` or an edit gives has. The bytes are allocated with `allocator` and belong to the
     /// caller, who frees them with `allocator.free`.
-    pub fn emit(doc: *const Doc, allocator: std.mem.Allocator, form: lib.EmitForm) lib.EmitError![]u8 {
+    pub fn emit(doc: *const Doc, allocator: std.mem.Allocator, form: api.EmitForm) emit_file.Error![]u8 {
         var p = try emit_file.plan(doc, form);
         defer p.deinit();
         const out = try allocator.alloc(u8, @intCast(p.total));

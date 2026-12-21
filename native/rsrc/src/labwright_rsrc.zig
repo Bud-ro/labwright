@@ -31,16 +31,11 @@ pub const BytesSpan = api.table.BytesSpan;
 pub const CatalogSpan = api.table.CatalogText;
 pub const Status = api.Status;
 pub const Layer = api.table.Layer;
-/// How a field's bytes are read, as `describe` gives it.
-pub const FieldType = enum(u8) { u8, u16, u32, u64, i16, i32, i64, f32, f64, fourcc, table, table_id, span, undecoded, text, row, rows, code, classed, boolean };
-/// One case of a field whose meaning depends on another.
-pub const Case = extern struct { value: u32, mask: u32, type: FieldType, reserved: u8, refers: u16 };
-/// One field of a table as `describe` gives it.
-pub const Field = extern struct { name: [*:0]const u8, doc: [*:0]const u8, offset: u16, size: u16, type: FieldType, is_key: u8, refers: u16, values: ?[*:0]const u8, flags: FieldFlags, case_count: u16, selector: ?[*:0]const u8, cases: ?[*]const Case };
-/// What else holds of a field.
-pub const FieldFlags = packed struct(u16) { nullable: bool = false, open: bool = false, sorted: bool = false, role_unknown: bool = false, _: u12 = 0 };
-/// One table as `describe` gives it.
-pub const TableInfo = extern struct { table: [*:0]const u8, name: [*:0]const u8, doc: [*:0]const u8, fields: [*]const Field, field_count: u16, row_size: u16, layer: Layer, placed_fields: u8 };
+pub const FieldType = schema.FieldType;
+pub const Case = schema.Case;
+pub const Field = schema.Field;
+pub const FieldFlags = schema.FieldFlags;
+pub const TableInfo = schema.TableInfo;
 pub const none = api.none;
 pub const no_table = api.no_table;
 pub const no_field = api.no_field;
@@ -59,15 +54,8 @@ comptime {
     if (row_align != doc_file.row_align) @compileError("rows are not aligned as the document holds them");
 }
 
-/// The rows of table `t`.
-pub fn Rows(comptime t: Table) type {
-    return []align(row_align) const Row(t);
-}
-
-/// What `Doc.rows` gives for `t`: the rows of a stored table, or of a derived one or an error.
-pub fn RowsOf(comptime t: Table) type {
-    return if (t.isStored()) Rows(t) else Error!Rows(t);
-}
+pub const Rows = doc_file.Rows;
+pub const RowsOf = doc_file.RowsOf;
 
 /// A parsed document. It is held by whoever `parse` or `open` gave it to, and by every `retain`;
 /// each holder releases it once, and it is freed by the last `release`. Every slice that `rows`,
@@ -390,6 +378,7 @@ pub const internal = struct {
     /// The file envelope: the RSRC image, the PNG that may carry it, its compressed sections, and writing it back.
     pub const container = struct {
         pub const emit = @import("container/emit.zig");
+        pub const extents = @import("container/extents.zig");
         pub const parse = @import("container/parse.zig");
         pub const png = @import("container/png.zig");
         pub const zlib = @import("container/zlib.zig");
@@ -424,6 +413,7 @@ pub const internal = struct {
         pub const attach = @import("derive/attach.zig");
         pub const constants = @import("derive/constants.zig");
         pub const controls = @import("derive/controls.zig");
+        pub const coverage = @import("derive/coverage.zig");
         pub const diagram = @import("derive/diagram.zig");
         pub const draw = @import("derive/draw.zig");
         pub const graph = @import("derive/graph.zig");
@@ -435,6 +425,7 @@ pub const internal = struct {
         pub const summary = @import("derive/summary.zig");
         pub const texts = @import("derive/texts.zig");
         pub const type_view = @import("derive/type_view.zig");
+        pub const utf8_text = @import("derive/utf8_text.zig");
         /// The wires of a diagram: their ends, routes, data and nets.
         pub const wire = struct {
             pub const carrier = @import("derive/wire/carrier.zig");

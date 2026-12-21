@@ -2,6 +2,7 @@ const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const declared = @import("../section/declared.zig");
+const cat = @import("../catalog/classes.zig");
 const Doc = doc_file.Doc;
 const Span = api.Span;
 const gpa = doc_file.gpa;
@@ -107,7 +108,7 @@ pub const attr = struct {
     pub const td_offset = 0x127;
     pub const default_data = 0x25a;
     pub const type_desc_index = 0x13a;
-    pub const format_style = 0x074;
+    pub const format_style = cat.attr.format_style;
     pub const array_element_value = 0x019;
     pub const part_role = 0x0df;
 };
@@ -126,7 +127,7 @@ pub const opcode = struct {
 pub const group = struct {
     pub const selector_ranges = 0x56;
     pub const selector_ranges_alt = 0x57;
-    pub const selector_strings = 0x58;
+    pub const selector_strings = cat.group.selector_strings;
     pub const array_index = 0x15;
 };
 

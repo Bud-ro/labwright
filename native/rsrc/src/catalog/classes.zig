@@ -481,6 +481,7 @@ pub const attr = struct {
     pub const struct_color = 0x119;
     pub const border_color = 0x2b;
     pub const short_text = 0x22;
+    pub const format_style = 0x074;
     pub const text_rec_field = 0x12d;
 };
 
@@ -496,6 +497,7 @@ pub const ref = struct {
 
 pub const group = struct {
     pub const font_run_list = 0x25;
+    pub const selector_strings = 0x58;
     pub const entry = 0x19;
 };
 
@@ -504,3 +506,8 @@ pub const font_run = struct {
     pub const font_id = 0x028;
     pub const text_color = 0x029;
 };
+
+/// Whether a number record of attribute `id`, in the list `list` names when it lies in one, packs the bytes of a short text into its value.
+pub fn packsText(id: u16, list: ?u16) bool {
+    return id == attr.short_text or id == attr.format_style or (list != null and @as(u8, @truncate(list.?)) == group.selector_strings);
+}

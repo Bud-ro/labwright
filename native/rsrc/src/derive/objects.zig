@@ -140,10 +140,6 @@ pub const Result = struct {
 
 const Packed = struct { pool: ?[]u8 = null, spare_len: u32 = 0, texts: []doc_file.PackedText = &.{} };
 
-pub fn packsText(id: u16, list: ?u16) bool {
-    return id == cat.attr.short_text or id == graph.attr.format_style or (list != null and @as(u8, @truncate(list.?)) == graph.group.selector_strings);
-}
-
 fn packedTexts(doc: *const Doc, values: *std.ArrayList(u32)) error{OutOfMemory}!Packed {
     std.mem.sortUnstable(u32, values.items, {}, std.sort.asc(u32));
     var n: usize = 0;
@@ -309,7 +305,7 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                 const value: u32 = if (form.one) 1 else rec.value;
                 const scope = b.scopes.getLastOrNull();
                 const list: ?u16 = if (scope != null and scope.?.object == none) scope.?.id else null;
-                if (value != 0 and packsText(rec.id, list)) try b.packed_values.append(gpa, value);
+                if (value != 0 and cat.packsText(rec.id, list)) try b.packed_values.append(gpa, value);
                 if (owner == none) continue;
                 if (capture.active and capture.owner == owner and capture.run_open and (rec.id == cat.font_run.start or rec.id == cat.font_run.font_id)) continue;
                 const w = &b.work.items[owner];

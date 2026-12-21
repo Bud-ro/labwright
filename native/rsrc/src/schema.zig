@@ -1,13 +1,19 @@
 const std = @import("std");
 const api = @import("api.zig");
-const lib = @import("labwright_rsrc.zig");
 const declare = @import("table.zig");
 const Table = api.Table;
-const FieldType = lib.FieldType;
-const FieldFlags = lib.FieldFlags;
-const Field = lib.Field;
-const Case = lib.Case;
-const TableInfo = lib.TableInfo;
+const Layer = api.table.Layer;
+
+/// How a field's bytes are read, as `describe` gives it.
+pub const FieldType = enum(u8) { u8, u16, u32, u64, i16, i32, i64, f32, f64, fourcc, table, table_id, span, undecoded, text, row, rows, code, classed, boolean };
+/// One case of a field whose meaning depends on another.
+pub const Case = extern struct { value: u32, mask: u32, type: FieldType, reserved: u8, refers: u16 };
+/// One field of a table as `describe` gives it.
+pub const Field = extern struct { name: [*:0]const u8, doc: [*:0]const u8, offset: u16, size: u16, type: FieldType, is_key: u8, refers: u16, values: ?[*:0]const u8, flags: FieldFlags, case_count: u16, selector: ?[*:0]const u8, cases: ?[*]const Case };
+/// What else holds of a field.
+pub const FieldFlags = packed struct(u16) { nullable: bool = false, open: bool = false, sorted: bool = false, role_unknown: bool = false, _: u12 = 0 };
+/// One table as `describe` gives it.
+pub const TableInfo = extern struct { table: [*:0]const u8, name: [*:0]const u8, doc: [*:0]const u8, fields: [*]const Field, field_count: u16, row_size: u16, layer: Layer, placed_fields: u8 };
 
 const metas = declare.tableMetas(api);
 
