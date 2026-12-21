@@ -1,12 +1,12 @@
 const std = @import("std");
 const digest = @import("digest.zig");
-pub const internal = @import("labwright_rsrc");
-pub const lw = internal.api;
+pub const internal = @import("labwright_rsrc").internal;
+pub const lw = @import("labwright_rsrc");
 pub const Table = lw.Table;
 pub const Doc = lw.Doc;
 pub const Status = lw.Status;
 pub const none = lw.none;
-pub const types = lw.types;
+pub const types = lw.api;
 
 pub const rows = struct {
     pub const Table = lw.Table;
@@ -197,7 +197,7 @@ pub fn namer(comptime E: type) *const fn (u64) ?[]const u8 {
     }.name;
 }
 
-pub fn fourcc(comptime s: *const [4]u8) types.declare.Fourcc {
+pub fn fourcc(comptime s: *const [4]u8) types.table.Fourcc {
     return @fromBackingInt(std.mem.readInt(u32, s, .big));
 }
 

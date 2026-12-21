@@ -1,20 +1,19 @@
 const std = @import("std");
 const lw = @import("labwright_rsrc");
 const testing = std.testing;
-const rows = lw.rows;
-const abi = lw.abi;
+const rows = lw.internal.rows;
 const tests = @import("tests.zig");
-const graph = lw.graph;
-const nodes = lw.nodes;
-const wires = lw.wires;
-const structures = lw.structures;
-const constants = lw.constants;
-const heap = lw.heap;
-const draw = lw.draw;
-const route = lw.route;
-const type_codes = lw.types.Code;
-const texts_file = lw.texts;
-const Doc = lw.doc.Doc;
+const graph = lw.internal.graph;
+const nodes = lw.internal.nodes;
+const wires = lw.internal.wires;
+const structures = lw.internal.structures;
+const constants = lw.internal.constants;
+const heap = lw.internal.heap;
+const draw = lw.internal.draw;
+const route = lw.internal.route;
+const type_codes = lw.internal.types.Code;
+const texts_file = lw.internal.texts;
+const Doc = lw.internal.doc.Doc;
 const Table = rows.Table;
 const gpa = testing.allocator;
 const class = graph.class;
@@ -123,7 +122,7 @@ const route_right = 0x08;
 
 fn rowsOf(comptime T: type, d: *const Doc, t: Table) []const T {
     var n: u32 = 0;
-    const p = abi.direct.lw_rows(d, @fromBackingInt(t.id()), &n) orelse return &.{};
+    const p = lw.lw_rows(d, @fromBackingInt(t.id()), &n) orelse return &.{};
     const base: [*]const T = @ptrCast(@alignCast(p));
     return base[0..n];
 }
@@ -565,18 +564,18 @@ test "a control has its display, range and indicator bit, and the diagram node t
 
 test "the primitive catalogs are read with no document" {
     var n: u32 = 0;
-    const ps: [*]const rows.Primitive = @ptrCast(@alignCast(abi.direct.lw_rows(null, .primitive, &n).?));
+    const ps: [*]const rows.Primitive = @ptrCast(@alignCast(lw.lw_rows(null, .primitive, &n).?));
     var found = false;
     for (ps[0..n]) |p| {
-        if (p.id == add_id) found = std.mem.eql(u8, abi.catalogText(p.name), "Add");
+        if (p.id == add_id) found = std.mem.eql(u8, tests.catalogText(p.name), "Add");
     }
     try testing.expect(found);
-    try testing.expectEqual(add_id, ps[abi.direct.lw_find(null, .primitive, add_id)].id);
-    const ts: [*]const rows.PrimitiveTerminal = @ptrCast(@alignCast(abi.direct.lw_rows(null, .primitive_terminal, &n).?));
+    try testing.expectEqual(add_id, ps[lw.lw_find(null, .primitive, add_id)].id);
+    const ts: [*]const rows.PrimitiveTerminal = @ptrCast(@alignCast(lw.lw_rows(null, .primitive_terminal, &n).?));
     try testing.expect(n > 0);
     var classes: u32 = 0;
     for (ts[0..n]) |t| {
-        if (t.by_class == 1) classes += 1 else try testing.expect(abi.direct.lw_find(null, .primitive, t.id) != none);
+        if (t.by_class == 1) classes += 1 else try testing.expect(lw.lw_find(null, .primitive, t.id) != none);
     }
     try testing.expect(classes > 0);
 }
@@ -959,7 +958,7 @@ test "short-text labels, string ranges and a foreign call's library path are rea
     try testing.expectEqualStrings("n1", d.bytesOf(ks[0].label));
     for (ns) |n| {
         if (n.kind != @backingInt(nodes.Kind.foreign_call)) continue;
-        try testing.expectEqual(@backingInt(lw.paths.Base.absolute), n.path_base);
+        try testing.expectEqual(@backingInt(lw.internal.paths.Base.absolute), n.path_base);
         try testing.expectEqual(2, n.path_components_count);
         try testing.expectEqualStrings("x.d", d.bytesOf(texts[n.path_components_first + 1].text));
     }
@@ -1247,16 +1246,16 @@ test "a diagram is painted with its wires before its nodes, and every class has 
     for (ds, 0..) |row, i| {
         const code = objects[row.object].class_code;
         if (code == class.signal and wire_at == null) wire_at = i;
-        if (objects[row.object].role == @backingInt(lw.heap_catalogue.Role.node) and first_node == null) first_node = i;
+        if (objects[row.object].role == @backingInt(lw.internal.heap_catalogue.Role.node) and first_node == null) first_node = i;
     }
     try testing.expect(wire_at.? < first_node.?);
-    const classes = lw.heap_catalogue.classes;
+    const classes = lw.internal.heap_catalogue.classes;
     for (classes, 0..) |a, i| {
         try testing.expect(a.key.len != 0);
         for (classes[i + 1 ..]) |b| {
-            if (a.heap == b.heap) try testing.expect(!std.mem.eql(u8, abi.catalogText(a.key), abi.catalogText(b.key)));
+            if (a.heap == b.heap) try testing.expect(!std.mem.eql(u8, tests.catalogText(a.key), tests.catalogText(b.key)));
         }
-        if (a.heap == 0 and a.code == class.case_structure) try testing.expectEqualStrings("case_structure", abi.catalogText(a.key));
+        if (a.heap == 0 and a.code == class.case_structure) try testing.expectEqualStrings("case_structure", tests.catalogText(a.key));
     }
 }
 
@@ -1396,7 +1395,7 @@ test "the output of a built-in function the catalog knows carries what the catal
     for (os) |o| {
         if (o.oid != 13) continue;
         try testing.expectEqual(@backingInt(type_codes.u8), o.carries);
-        try testing.expectEqual(@backingInt(lw.derived.CarriesBasis.catalog), o.carries_basis);
+        try testing.expectEqual(@backingInt(lw.internal.derived.CarriesBasis.catalog), o.carries_basis);
     }
     const ws = rowsOf(rows.Wire, d, .wire);
     try testing.expectEqual(none, ws[0].net_type);

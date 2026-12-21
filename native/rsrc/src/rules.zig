@@ -1,6 +1,6 @@
 const std = @import("std");
 const rows = @import("rows.zig");
-const api = @import("api");
+const api = @import("api.zig");
 const Table = rows.Table;
 
 pub const Rule = api.Rule;
@@ -30,6 +30,10 @@ pub fn deviationLen(r: Rule) ?u32 {
 
 pub fn isDeviation(r: Rule) bool {
     return @backingInt(r) <= @backingInt(Rule.link_terminator);
+}
+
+comptime {
+    for (std.enums.values(Rule)) |r| if (isDeviation(r) != ((deviationLen(r) orelse 1) != 0)) @compileError(@tagName(r) ++ ": the rules that name bytes are not link_terminator and the rules before it");
 }
 
 pub const no_table = rows.no_table;

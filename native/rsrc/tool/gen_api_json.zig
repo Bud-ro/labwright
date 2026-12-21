@@ -1,7 +1,8 @@
 const std = @import("std");
-const api = @import("api");
+const lw = @import("labwright_rsrc");
+const api = lw.api;
 const gen = @import("gen_api.zig");
-const declare = api.declare;
+const table = api.table;
 const Table = api.Table;
 const h = gen.helpers;
 
@@ -50,24 +51,24 @@ fn bitsOf(comptime T: type) u16 {
 fn writeType(c: Ctx, comptime T: type) !void {
     const j = c.j;
     try j.beginObject();
-    if (T == Table) {
+    if (T == Table or T == h.open_table) {
         try c.field("kind", "table");
     } else if (T == void) {
         try c.field("kind", "void");
     } else if (T == f64 or T == f32) {
         try c.field("kind", "float");
         try c.field("bits", @bitSizeOf(T));
-    } else if (T == declare.Fourcc) {
+    } else if (T == table.Fourcc) {
         try c.field("kind", "fourcc");
-    } else if (T == declare.FloatBits) {
+    } else if (T == table.FloatBits) {
         try c.field("kind", "float_bits");
-    } else if (T == declare.VersionWord) {
+    } else if (T == table.VersionWord) {
         try c.field("kind", "version_word");
-    } else if (T == declare.TypeIndex) {
+    } else if (T == table.TypeIndex) {
         try c.field("kind", "type_index");
-    } else if (T == declare.TopPosition) {
+    } else if (T == table.TopPosition) {
         try c.field("kind", "top_position");
-    } else if (T == declare.AnyRow) {
+    } else if (T == table.AnyRow) {
         try c.field("kind", "any_row");
     } else if (comptime h.isBoolType(T)) {
         try c.field("kind", "bool");
@@ -141,7 +142,7 @@ fn contains(list: []const [:0]const u8, name: []const u8) bool {
     return false;
 }
 
-fn writeFields(c: Ctx, comptime owner: []const u8, comptime S: type, comptime meta: ?declare.TableMeta(Table)) !void {
+fn writeFields(c: Ctx, comptime owner: []const u8, comptime S: type, comptime meta: ?table.TableMeta(Table)) !void {
     const j = c.j;
     const info = @typeInfo(S).@"struct";
     try j.objectField("fields");
@@ -179,7 +180,7 @@ fn writeFields(c: Ctx, comptime owner: []const u8, comptime S: type, comptime me
     try j.endArray();
 }
 
-fn writeMeaning(c: Ctx, is: declare.Meaning(Table)) !void {
+fn writeMeaning(c: Ctx, is: table.Meaning(Table)) !void {
     try c.j.beginObject();
     try c.field("kind", if (is == .code_in) "code" else @tagName(is));
     switch (is) {
@@ -205,7 +206,7 @@ fn whenName(comptime S: type, comptime by: []const u8, value: u32) ?[]const u8 {
     return null;
 }
 
-fn writeSelector(c: Ctx, comptime S: type, comptime F: type, comptime sel: declare.Selection(Table)) !void {
+fn writeSelector(c: Ctx, comptime S: type, comptime F: type, comptime sel: table.Selection(Table)) !void {
     const j = c.j;
     try j.objectField("selector");
     try j.beginObject();
@@ -257,7 +258,7 @@ fn writeEnum(c: Ctx, comptime name: []const u8) !void {
         try c.field("c_name", try std.fmt.allocPrint(c.g.arena, "{s}{s}", .{ prefix, try h.upperOf(c.g.arena, f) }));
         try c.field("value", v);
         if (T == Table) {
-            try c.docText(c.g.doc(declare.tableMeta(api, @field(Table, f)).decl));
+            try c.docText(c.g.doc(table.tableMeta(api, @field(Table, f)).decl));
         } else try c.doc(name ++ "." ++ f);
         try c.field("observed", !h.notObservedIn(T, f));
         try c.field("role_unknown", h.roleUnknownIn(T, f));
@@ -325,7 +326,7 @@ fn writeStruct(c: Ctx, comptime name: []const u8) !void {
 }
 
 fn writeTable(c: Ctx, comptime t: Table) !void {
-    const m = comptime declare.tableMeta(api, t);
+    const m = comptime table.tableMeta(api, t);
     const j = c.j;
     const row_name = comptime h.apiNameOf(m.row).?;
     try j.beginObject();
@@ -364,9 +365,8 @@ fn writeTable(c: Ctx, comptime t: Table) !void {
 }
 
 fn writeFunction(c: Ctx, comptime name: []const u8) !void {
-    const v = @field(api, name);
-    const F = @TypeOf(v).signature;
-    const info = @typeInfo(F).@"fn";
+    const v = @field(lw.c_functions, name);
+    const info = @typeInfo(@TypeOf(@field(lw, name))).@"fn";
     const j = c.j;
     const names = c.g.docs.params.get(name) orelse return error.NoParameterNames;
     try j.beginObject();
@@ -442,7 +442,7 @@ fn groupOf(comptime t: Table) ?usize {
 
 fn handleOut(comptime P: type) bool {
     const outer = @typeInfo(@typeInfo(P).optional.child).pointer.child;
-    return @typeInfo(outer) == .optional and @typeInfo(@typeInfo(@typeInfo(outer).optional.child).pointer.child) == .@"opaque";
+    return @typeInfo(outer) == .optional and h.isHandleType(@typeInfo(@typeInfo(outer).optional.child).pointer.child);
 }
 
 /// Writes the description of the declarations `g` holds the docs of: one member per line at the

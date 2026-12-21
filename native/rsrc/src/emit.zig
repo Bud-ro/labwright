@@ -12,7 +12,7 @@ const Span = rows.Span;
 const Rule = rules.Rule;
 const gpa = doc_file.gpa;
 
-pub const Form = @import("api").EmitForm;
+pub const Form = @import("api.zig").EmitForm;
 
 pub const Error = error{ OutOfMemory, TooLarge, Damaged };
 

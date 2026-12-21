@@ -10,7 +10,7 @@ const _zigEnvironment = 'ZIG';
 const _zigDefine = 'zig';
 const _defaultZig = 'zig';
 const _source = '../../native/rsrc/';
-const _sourceDirectories = ['api/', 'src/', 'include/'];
+const _sourceDirectories = ['src/', 'include/'];
 const _buildZon = 'build.zig.zon';
 const _buildFiles = ['build.zig', _buildZon, 'exports.map'];
 

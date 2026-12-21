@@ -18,7 +18,7 @@ comptime {
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-    _ = configure(b, b.addModule("labwright_rsrc", .{ .root_source_file = b.path("src/lib.zig"), .target = target, .optimize = optimize, .link_libc = true, .pic = true }));
+    _ = configure(b, b.addModule("labwright_rsrc", .{ .root_source_file = b.path("src/labwright_rsrc.zig"), .target = target, .optimize = optimize, .link_libc = true, .pic = true }));
     const static = b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .static, .root_module = library(b, target, optimize) });
     const shared = b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .dynamic, .root_module = library(b, target, optimize) });
     static.bundle_compiler_rt = true;
@@ -70,18 +70,21 @@ pub fn build(b: *std.Build) void {
     for ([_][2][]const u8{ .{ "header", header_path }, .{ "json", description }, .{ "catalog", catalog } }) |out| {
         const check = b.addRunArtifact(api_tool);
         check.addFileArg(b.path(api_source));
+        check.addFileArg(b.path(functions_source));
         check.addArg(out[0]);
         check.addFileArg(b.path(out[1]));
         test_step.dependOn(&check.step);
         const run = b.addRunArtifact(api_tool);
         run.addFileArg(b.path(api_source));
+        run.addFileArg(b.path(functions_source));
         run.addArg(out[0]);
         update.addCopyFileToSource(run.captureStdOut(.{ .basename = std.fs.path.basename(out[1]) }), out[1]);
     }
-    b.step("gen", "Regenerate " ++ header_path ++ ", " ++ description ++ " and " ++ catalog ++ " from " ++ api_source ++ " and the catalog sources, and the fixtures from test/fixtures").dependOn(&update.step);
+    b.step("gen", "Regenerate " ++ header_path ++ ", " ++ description ++ " and " ++ catalog ++ " from " ++ api_source ++ ", " ++ functions_source ++ " and the catalog sources, and the fixtures from test/fixtures").dependOn(&update.step);
 }
 
-const api_source = "api/labwright_rsrc.zig";
+const api_source = "src/api.zig";
+const functions_source = "src/labwright_rsrc.zig";
 const fixtures = [_][]const u8{ "minimal", "compressed", "heap", "nested" };
 const header_path = "include/labwright_rsrc.h";
 const description = "description/labwright_rsrc.json";
@@ -89,11 +92,7 @@ const catalog = "description/labwright_rsrc_catalog.json";
 
 fn apiGenerator(b: *std.Build) *std.Build.Step.Compile {
     const tool = b.createModule(.{ .root_source_file = b.path("tool/gen_api.zig"), .target = b.graph.host, .optimize = .Debug });
-    const api = b.createModule(.{ .root_source_file = b.path(api_source) });
-    tool.addImport("api", api);
-    const pool = b.createModule(.{ .root_source_file = b.path("src/catalogue_pool.zig"), .target = b.graph.host, .optimize = .Debug });
-    pool.addImport("api", api);
-    tool.addImport("catalog", pool);
+    tool.addImport("labwright_rsrc", b.createModule(.{ .root_source_file = b.path(functions_source), .target = b.graph.host, .optimize = .Debug }));
     return b.addExecutable(.{ .name = "gen_api", .root_module = tool });
 }
 
@@ -104,7 +103,6 @@ fn library(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builti
 }
 
 fn configure(b: *std.Build, module: *std.Build.Module) *std.Build.Module {
-    module.addImport("api", b.createModule(.{ .root_source_file = b.path(api_source) }));
     module.addCSourceFiles(.{
         .root = b.dependency("libdeflate", .{}).path("lib"),
         .files = &.{ "deflate_compress.c", "deflate_decompress.c", "zlib_compress.c", "zlib_decompress.c", "adler32.c", "crc32.c", "utils.c", "x86/cpu_features.c", "arm/cpu_features.c" },

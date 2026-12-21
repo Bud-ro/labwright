@@ -3,9 +3,9 @@ pub const no_table: u16 = std.math.maxInt(u16);
 pub const no_field: u16 = std.math.maxInt(u16);
 
 const std = @import("std");
-const api = @import("api");
+const api = @import("api.zig");
 const schema = @import("schema.zig");
-const Plain = api.declare.Plain;
+const Plain = api.table.Plain;
 
 pub const Status = api.Status;
 
@@ -98,7 +98,7 @@ pub const NamedCode = Plain(api.NamedCode);
 pub const Primitive = Plain(api.Primitive);
 pub const PrimitiveTerminal = Plain(api.PrimitiveTerminal);
 
-pub const Span = api.declare.PlainSpan;
+pub const Span = api.table.PlainSpan;
 
 pub const Wrapper = enum(u16) { none, png };
 

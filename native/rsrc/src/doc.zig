@@ -11,6 +11,7 @@ pub const DeriveError = error{ OutOfMemory, TooLarge, Damaged };
 pub const row_align = 4;
 
 comptime {
+    if (@as(Table, @fromBackingInt(Table.stored_count)) != .fault) @compileError("fault is not the table that follows the stored tables");
     for (0..Table.stored_count + 1) |i| {
         const t: Table = @fromBackingInt(i);
         if (@alignOf(rows.Row(t)) != row_align) @compileError("a stored row is not 4-aligned");

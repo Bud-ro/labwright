@@ -4,7 +4,7 @@
 //! The header needs C23 or C++11, because its enumerations state their underlying type. A field of a
 //! row is declared with the enumeration it holds and keeps that enumeration's width.
 //!
-//! Comments. tool/gen_api.zig generates this header from the declarations of api/labwright_rsrc.zig,
+//! Comments. tool/gen_api.zig generates this header from src/api.zig and src/labwright_rsrc.zig,
 //! whose doc comments are the reader's documentation. It writes the same declarations and comments
 //! to description/labwright_rsrc.json, from which the bindings for other languages are generated. In
 //! this header:
@@ -174,66 +174,62 @@
 
 const std = @import("std");
 /// The vocabulary the declarations of this file are written in.
-pub const declare = @import("declare.zig");
+pub const table = @import("table.zig");
 
-const Heading = declare.Heading;
-const TextSpan = declare.TextSpan;
-const Utf8Span = declare.Utf8Span;
-const BytesSpan = declare.BytesSpan;
-const Undecoded = declare.Undecoded;
-const Classed = declare.Classed;
-const CatalogText = declare.CatalogText;
-const AnyRow = declare.AnyRow;
-const Bool = declare.Bool;
-const Reserved = declare.Reserved;
-const Rect = declare.Rect;
-const Point = declare.Point;
-const Size = declare.Size;
-const Colors = declare.Colors;
+const Heading = table.Heading;
+const TextSpan = table.TextSpan;
+const Utf8Span = table.Utf8Span;
+const BytesSpan = table.BytesSpan;
+const Undecoded = table.Undecoded;
+const Classed = table.Classed;
+const CatalogText = table.CatalogText;
+const AnyRow = table.AnyRow;
+const Bool = table.Bool;
+const Reserved = table.Reserved;
+const Rect = table.Rect;
+const Point = table.Point;
+const Size = table.Size;
+const Colors = table.Colors;
 
 /// A key of catalog table `t`, held in `Backing`: an unsigned integer, or `Fourcc`.
 pub fn Key(comptime t: Table, comptime Backing: type) type {
-    return declare.Key(t, Backing);
+    return table.Key(t, Backing);
 }
 
 /// A row of table `t` that is always present.
 pub fn Ref(comptime t: Table) type {
-    return declare.Ref(t);
+    return table.Ref(t);
 }
 
 /// A `T` or none: `?T` as an extern field can hold it.
 pub fn Optional(comptime T: type) type {
-    return declare.Optional(T);
+    return table.Optional(T);
 }
 
 /// Rows of table `t` that one row owns.
 pub fn Run(comptime t: Table) type {
-    return declare.Run(t);
+    return table.Run(t);
 }
 
 /// The row struct of table `t`.
 pub fn Row(comptime t: Table) type {
-    return declare.tableMeta(@This(), t).row;
+    return table.tableMeta(@This(), t).row;
 }
 
 /// What the declarations say of table `t`.
-pub fn metaOf(comptime t: Table) declare.TableMeta(Table) {
-    return declare.tableMeta(@This(), t);
+pub fn metaOf(comptime t: Table) table.TableMeta(Table) {
+    return table.tableMeta(@This(), t);
 }
 
 fn Meta(comptime R: type) type {
-    return declare.Meta(R, Table);
+    return table.Meta(R, Table);
 }
 
-fn select(comptime R: type, comptime field: std.meta.FieldEnum(R), comptime by: std.meta.FieldEnum(R), comptime cases: []const declare.When(R, by, Table), comptime otherwise: declare.Otherwise) declare.Selection(Table) {
-    return declare.select(R, Table, field, by, cases, otherwise);
+fn select(comptime R: type, comptime field: std.meta.FieldEnum(R), comptime by: std.meta.FieldEnum(R), comptime cases: []const table.When(R, by, Table), comptime otherwise: table.Otherwise) table.Selection(Table) {
+    return table.select(R, Table, field, by, cases, otherwise);
 }
 
-const BuildGroups = declare.BuildGroups(Table);
-
-fn Function(comptime Signature: type) type {
-    return declare.Function(Status, Signature);
-}
+const BuildGroups = table.BuildGroups(Table);
 
 /// a row, or a uint32_t that has no value
 pub const none: u32 = std.math.maxInt(u32);
@@ -245,10 +241,10 @@ pub const no_table: u16 = std.math.maxInt(u16);
 pub const no_field: u16 = std.math.maxInt(u16);
 
 /// A parsed file, read through lw_rows, lw_pool and lw_find.
-pub const Doc = opaque {};
+pub const Doc = @import("doc.zig").Doc;
 
 /// An edit in progress, from lw_edit_begin to lw_edit_commit or lw_edit_abort.
-pub const Edit = opaque {};
+pub const Edit = @import("edit.zig").Edit;
 
 /// The outcome of a function that can fail. The functions take and return it as an int32_t.
 pub const Status = enum(i32) {
@@ -287,15 +283,15 @@ pub const Span = extern struct {
 };
 
 /// Four characters held in a word, the first in the high byte: LVIN is 0x4C56494E.
-pub const Fourcc = declare.Fourcc;
+pub const Fourcc = table.Fourcc;
 
 /// The bits of an IEEE single-precision float. Read it in C by copying the bits into a float.
-pub const FloatBits = declare.FloatBits;
+pub const FloatBits = table.FloatBits;
 
 /// A LabVIEW version held in a word: the major version as a BCD byte in bits 24 to 31, the minor in
 /// bits 20 to 23, the patch in bits 16 to 19, the stage byte (lw_version_stage) in bits 8 to 15 and the
 /// build byte in bits 0 to 7. 0x08608001 is 8.6 release build 1.
-pub const VersionWord = declare.VersionWord;
+pub const VersionWord = table.VersionWord;
 
 /// The stage byte of a version word.
 pub const VersionStage = enum(u8) {
@@ -308,12 +304,12 @@ pub const VersionStage = enum(u8) {
 
 /// A type index: a type of a pool counted from 0, type index i being row types_first + i of
 /// LW_T_TYPE. The description's types_in of the row's table says which pool.
-pub const TypeIndex = declare.TypeIndex;
+pub const TypeIndex = table.TypeIndex;
 
 /// A top-level position: an entry of a pool's top-level list counted from 1, position p being the
 /// type index that row top_types_first + p - 1 of LW_T_WORD holds. The description's types_in of the
 /// row's table says which pool.
-pub const TopPosition = declare.TopPosition;
+pub const TopPosition = table.TopPosition;
 
 /// A type code: the key of a row of LW_T_TYPE_CODE.
 pub const TypeCodeKey = Key(.type_code, u8);
@@ -358,32 +354,6 @@ pub const contracts: Heading = .{};
 /// Reading
 pub const reading: Heading = .{};
 
-/// Parses a file: an RSRC image, or a PNG image that carries one. On success *doc is a new document,
-/// and the caller holds its one reference. The document keeps no reference to `bytes`. A null `bytes`
-/// with `len` 0 is LW_STATUS_NOT_RSRC.
-///
-/// Returns LW_STATUS_NOT_RSRC, LW_STATUS_NO_FILE_INSIDE, LW_STATUS_TRUNCATED or LW_STATUS_DAMAGED for
-/// bytes that are not a whole RSRC file; LW_STATUS_TOO_LARGE when the RSRC image passes 4 GiB, its
-/// sections inflate to more than 256 MiB in all, or its pool would pass 4 GiB;
-/// LW_STATUS_OUT_OF_MEMORY; and LW_STATUS_BAD_ARGUMENT for a null `doc`, or a null `bytes` with `len`
-/// above 0. On failure *doc is null.
-///
-/// Bytes after the end of the RSRC image are kept as a deviation (LW_RULE_TRAILING_BYTES). A section
-/// the reader cannot read does not fail the parse: its head row is in LW_T_OPAQUE. LW_T_FAULT holds a
-/// row for that section when a reading was tried and failed. It holds none when the reader has no
-/// reading for the section tag, or when a section of a tag that holds files holds no RSRC image.
-pub const lw_parse: Function(fn (bytes: ?[*]const u8, len: usize, doc: ?*?*Doc) callconv(.c) Status) = .{ .roles = .{ .in, .{ .length_of = 0 }, .out }, .statuses = &.{ .not_rsrc, .no_file_inside, .truncated, .damaged, .too_large, .out_of_memory, .bad_argument } };
-
-/// The rows of one table, and their number in *count (`count` may be null). Cast the pointer to the
-/// table's row type; it is aligned for that type. A table with no rows gives null and a count of 0, as
-/// do a value that is not a table and a document table asked of a null document. A catalog table
-/// gives the same rows whatever `doc` is, null included.
-///
-/// The first call for a derived table builds it together with the other tables of its group
-/// (lw_build_groups), and first builds the groups it reads. Building one group may build others along
-/// the way. Out of memory: see Contracts.
-pub const lw_rows: Function(fn (doc: ?*const Doc, table: Table, count: ?*u32) callconv(.c) ?*const anyopaque) = .{ .roles = .{ .in, .in, .optional_out } };
-
 /// The groups of derived tables that one call builds together.
 pub const build_groups: BuildGroups = &.{
     &.{ .object, .reference },
@@ -400,50 +370,6 @@ pub const build_groups: BuildGroups = &.{
     &.{.undecoded_range},
 };
 
-/// The byte pool that the spans of the document's rows point into, and its length in *len (`len` may
-/// be null). With a null document, the catalog pool, which the spans of catalog rows point into. An
-/// empty pool is a null pointer and a length of 0.
-///
-/// Building a derived table may lengthen a document's pool, and the pool may then move to a new
-/// address. A pointer returned earlier stays valid until the document is freed, and still holds the
-/// bytes it held, but a span of a row built later may lie past its end. To read such a span, call
-/// lw_pool again after lw_rows.
-pub const lw_pool: Function(fn (doc: ?*const Doc, len: ?*usize) callconv(.c) ?[*]const u8) = .{ .roles = .{ .in, .optional_out } };
-
-/// The first row of `table` whose key equals `key`, or LW_NONE. The key is made of the fields the
-/// description lists as the table's key: part 1 in the lowest bits and each later part directly above
-/// the one before, each as wide as its field; a span part is ((uint64_t)at << 32) | len. The tables
-/// with a key are LW_T_SECTION (((uint64_t)tag << 32) | (uint32_t)id), LW_T_OBJECT (the oid),
-/// LW_T_UTF8_TEXT (the source span) and the catalog tables except LW_T_PRIMITIVE_TERMINAL. A value that is not a table,
-/// a table without a key and a document table asked of a null document also give LW_NONE. A catalog
-/// table is searched whatever `doc` is. Out of memory: see Contracts.
-pub const lw_find: Function(fn (doc: ?*const Doc, table: Table, key: u64) callconv(.c) u32) = .{ .roles = .{ .in, .in, .in } };
-
-/// The document held in a section whose lw_section.body_table is LW_T_FILE, such as an Express VI
-/// instance or a library member. `section` is a row of LW_T_SECTION. Returns LW_STATUS_BAD_ARGUMENT
-/// for a null `doc` or `inner` and for any other section; *inner is then null.
-///
-/// The inner document belongs to the outer one and needs no release. It stays valid as long as the
-/// outer document, or a document an edit made from it, is alive. Each call for one section gives the
-/// same pointer. A caller that keeps the inner document longer calls lw_retain on it, and later
-/// lw_release.
-pub const lw_open: Function(fn (doc: ?*const Doc, section: u32, inner: ?*?*Doc) callconv(.c) Status) = .{ .roles = .{ .in, .in, .out }, .statuses = &.{.bad_argument} };
-
-/// Adds a reference to the document.
-pub const lw_retain: Function(fn (doc: ?*const Doc) callconv(.c) void) = .{ .roles = .{.in} };
-
-/// Drops a reference to the document. The last reference dropped frees the document and every
-/// pointer obtained from it.
-pub const lw_release: Function(fn (doc: ?*const Doc) callconv(.c) void) = .{ .roles = .{.in} };
-
-/// The number of tables: one more than the last value of lw_table. A binding compares it, and
-/// lw_row_size, with the tables it was generated for, to refuse a library built from other
-/// declarations.
-pub const lw_table_count: Function(fn () callconv(.c) u16) = .{};
-
-/// The size in bytes of a row of `table`, or 0 for a value that is not a table.
-pub const lw_row_size: Function(fn (table: Table) callconv(.c) u16) = .{ .roles = .{.in} };
-
 /// Writing
 pub const writing: Heading = .{};
 
@@ -456,23 +382,6 @@ pub const EmitForm = enum(i32) {
     inflated,
     _,
 };
-
-/// Writes the file that the document's stored tables describe into `out`, and its size into *len
-/// (`len` may be null). For a document from lw_open, writes the inner file. A PNG wrapper is not
-/// written: lw_emit writes the RSRC image alone.
-///
-/// When `cap` is less than the size, writes nothing to `out`, sets *len and returns
-/// LW_STATUS_BUFFER_TOO_SMALL, so a first call with `cap` 0 gives the size. Returns
-/// LW_STATUS_BAD_ARGUMENT for a null `doc`, for a `form` that is not a value of lw_emit_form, and for a
-/// null `out` when `cap` suffices (*len is then set); LW_STATUS_TOO_LARGE when the file would pass
-/// 4 GiB; LW_STATUS_DAMAGED as that status says; and LW_STATUS_OUT_OF_MEMORY.
-///
-/// Round trip. Take any RSRC image x that lw_parse accepts. Its LW_EMIT_FORM_INFLATED emission is x
-/// with each compressed section's stored bytes replaced by the body they inflate to. A section that
-/// holds a file holds that file's own LW_EMIT_FORM_INFLATED emission, at every depth. So when no
-/// section at any depth is compressed, the emission is x itself. The LW_EMIT_FORM_STORED emission need
-/// not equal x, but it parses to a document whose LW_EMIT_FORM_INFLATED emission is the same.
-pub const lw_emit: Function(fn (doc: ?*const Doc, form: EmitForm, out: ?[*]u8, cap: usize, len: ?*usize) callconv(.c) Status) = .{ .roles = .{ .in, .in, .out, .{ .capacity_of = 2 }, .optional_out }, .statuses = &.{ .buffer_too_small, .bad_argument, .too_large, .damaged, .out_of_memory } };
 
 /// Editing
 pub const editing: Heading = .{};
@@ -588,47 +497,6 @@ pub const Refusal = extern struct {
     reserved: Reserved(u16),
 };
 
-/// Starts an edit that makes a new document from `base`. On success *edit is the edit, and it holds a
-/// reference to `base`, so the caller may release `base` before the edit ends. Returns
-/// LW_STATUS_BAD_ARGUMENT for a null `base` or `edit` and LW_STATUS_OUT_OF_MEMORY; *edit is then null.
-///
-/// An edit replaces whole stored tables. lw_edit_commit or lw_edit_abort ends it, and nothing may use
-/// it after that. Every table that is not replaced is shared between `base` and the new document.
-/// Replacing a table renumbers its rows: the caller replaces every other table whose rows refer into it
-/// with rows that use the new numbers. A document from lw_open may be the base, but the new document
-/// is a file of its own: the edit does not change the outer document.
-pub const lw_edit_begin: Function(fn (base: ?*const Doc, edit: ?*?*Edit) callconv(.c) Status) = .{ .roles = .{ .in, .out }, .statuses = &.{ .bad_argument, .out_of_memory } };
-
-/// Adds `len` bytes to the pool of the new document, and sets *at to where they lie. The new pool
-/// begins with the stored bytes of the base's pool, so spans of the base's stored rows stay valid in
-/// the new document. Returns LW_STATUS_BAD_ARGUMENT for a null `edit` or `at`, or a null `bytes` with
-/// `len` above 0; LW_STATUS_TOO_LARGE when the pool would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY.
-/// After a failure, lw_edit_commit returns the same status.
-pub const lw_edit_bytes: Function(fn (edit: ?*Edit, bytes: ?[*]const u8, len: usize, at: ?*Span) callconv(.c) Status) = .{ .roles = .{ .in, .in, .{ .length_of = 1 }, .out }, .statuses = &.{ .bad_argument, .too_large, .out_of_memory } };
-
-/// Replaces one stored table with `count` rows copied from `rows`. A later call for the same table
-/// replaces the rows again. Returns LW_STATUS_INVALID_EDIT for a `table` that is not a stored table;
-/// LW_STATUS_BAD_ARGUMENT for a null `edit`, or a null `rows` with `count` above 0;
-/// LW_STATUS_TOO_LARGE when the rows would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY. A failed call
-/// leaves the edit as it was. Write zero in every reserved field.
-pub const lw_edit_table: Function(fn (edit: ?*Edit, table: Table, rows: ?*const anyopaque, count: u32) callconv(.c) Status) = .{ .roles = .{ .in, .in, .in, .{ .length_of = 2 } }, .statuses = &.{ .invalid_edit, .bad_argument, .too_large, .out_of_memory } };
-
-/// Checks the new tables and makes the new document, then ends the edit whether it succeeds or not.
-/// The check covers every row and span in range, every count consistent and every rule of the format
-/// that the stored tables must satisfy. On success *doc is the new document, and the caller holds its
-/// one reference; `base` is unchanged either way. Replacing LW_T_SECTION drops the base's rows of
-/// LW_T_FAULT, which describe the base's sections.
-///
-/// Returns LW_STATUS_INVALID_EDIT when a rule is broken, and then writes the first broken rule to
-/// *refusal (`refusal` may be null; it is written for no other status); LW_STATUS_BAD_ARGUMENT for a
-/// null `edit` or `doc` (the edit, if given, is ended); the status of a failed lw_edit_bytes; and
-/// LW_STATUS_OUT_OF_MEMORY. On failure *doc is null.
-pub const lw_edit_commit: Function(fn (edit: ?*Edit, doc: ?*?*Doc, refusal: ?*Refusal) callconv(.c) Status) = .{ .roles = .{ .consumed, .out, .optional_out }, .statuses = &.{ .invalid_edit, .bad_argument, .too_large, .out_of_memory } };
-
-/// Ends the edit without making a document, and releases its reference to the base. Must not be called
-/// after lw_edit_commit, which has already ended the edit.
-pub const lw_edit_abort: Function(fn (edit: ?*Edit) callconv(.c) void) = .{ .roles = .{.consumed} };
-
 /// Tables
 pub const tables: Heading = .{};
 
@@ -735,7 +603,7 @@ pub const Table = enum(u16) {
     }
 
     /// The number of stored tables, which are numbered before every other table.
-    pub const stored_count = declare.storedCount(@This(), declare.tableMetas(@import("labwright_rsrc.zig")));
+    pub const stored_count = table.storedCount(@This(), table.tableMetas(@import("api.zig")));
 
     /// Whether the table is stored.
     pub fn isStored(t: Table) bool {
@@ -2386,7 +2254,7 @@ pub const Record = extern struct {
         .select = &.{
             select(Record, .id, .shape, &.{
                 .{ .when = .object, .is = .int },
-                .{ .when = .bytes, .also = declare.also(Record, .flags, .{ .opcode = true }), .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(IdSpace.opcode) } } },
+                .{ .when = .bytes, .also = table.also(Record, .flags, .{ .opcode = true }), .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(IdSpace.opcode) } } },
                 .{ .when = .bytes, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(IdSpace.attribute) } } },
                 .{ .when = .number, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(IdSpace.attribute) } } },
                 .{ .when = .reference, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(IdSpace.reference) } } },

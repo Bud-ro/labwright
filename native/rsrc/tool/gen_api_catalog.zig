@@ -1,6 +1,7 @@
 const std = @import("std");
-const api = @import("api");
-const pool = @import("catalog");
+const lw = @import("labwright_rsrc");
+const api = lw.api;
+const pool = lw.internal.catalogue_pool;
 const gen = @import("gen_api.zig");
 const Table = api.Table;
 
@@ -29,7 +30,7 @@ pub fn write(g: *gen.Generator) !void {
                 try out.print("\"{s}\": ", .{f});
                 const v = @field(row, f);
                 const P = @TypeOf(v);
-                if (P == api.declare.PlainSpan) {
+                if (P == api.table.PlainSpan) {
                     try std.json.Stringify.value(pool.bytes[v.at..][0..v.len], .{}, out);
                 } else if (comptime @typeInfo(@FieldType(R, f)) == .@"enum" and @FieldType(R, f) != api.TypeCodeKey and @FieldType(R, f) != api.ClassCodeKey and !@hasDecl(@FieldType(R, f), "fourcc") and @typeInfo(@FieldType(R, f)).@"enum".field_names.len > 1) {
                     const e: @FieldType(R, f) = @fromBackingInt(v);

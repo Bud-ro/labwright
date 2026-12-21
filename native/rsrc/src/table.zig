@@ -1,4 +1,4 @@
-//! The vocabulary that `labwright_rsrc.zig` declares the public interface in. Each type here says
+//! The vocabulary that `api.zig` declares the public interface in. Each type here says
 //! what a field of a row holds in a way the compiler checks and `tool/gen_api.zig` reads: a row
 //! reference names its table, a span its kind and pool, a run its table, a key its catalog. A
 //! table's row struct carries a `meta` declaration (`Meta`) that names its table, its layer, its key
@@ -583,19 +583,35 @@ pub const Role = union(enum) {
     consumed,
 };
 
-/// A function of the C interface: its signature, what each parameter is for and the statuses it
-/// returns.
-pub fn Function(comptime Status: type, comptime Signature: type) type {
-    const n = @typeInfo(Signature).@"fn".param_types.len;
+/// What the C header says of a function besides its prototype: where the prototype stands, what each
+/// parameter is for and the statuses it returns.
+pub fn CFunction(comptime Api: type, comptime param_count: usize) type {
     return struct {
+        /// The declaration of `Api` the prototype follows, or null to follow the function before it.
+        after: ?std.meta.DeclEnum(Api) = null,
         /// What each parameter is for, in order.
-        roles: [n]Role = @splat(.in),
+        roles: [param_count]Role = @splat(.in),
         /// The statuses the function returns other than success, when it returns one.
-        statuses: []const Status = &.{},
-
-        /// The signature the library exports.
-        pub const signature = Signature;
+        statuses: []const Api.Status = &.{},
     };
+}
+
+/// One field for each function of `Lib` whose name begins with `lw_`, in source order, holding its
+/// `CFunction`: every such function has an entry, and every entry names one.
+pub fn CFunctions(comptime Lib: type, comptime Api: type) type {
+    const all = @typeInfo(Lib).@"struct".decl_names;
+    var n = 0;
+    for (all) |name| n += @intFromBool(std.mem.startsWith(u8, name, "lw_"));
+    var names: [n][]const u8 = undefined;
+    var types: [n]type = undefined;
+    var k = 0;
+    for (all) |name| {
+        if (!std.mem.startsWith(u8, name, "lw_")) continue;
+        names[k] = name;
+        types[k] = CFunction(Api, @typeInfo(@TypeOf(@field(Lib, name))).@"fn".param_types.len);
+        k += 1;
+    }
+    return @Struct(.auto, null, &names, &types, &@splat(.{}));
 }
 
 /// A heading of the C header that the declarations after it, up to the next heading, fall under.

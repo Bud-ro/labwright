@@ -1,5 +1,6 @@
 const std = @import("std");
 const rows = @import("rows.zig");
+const api = @import("api.zig");
 const catalog = @import("catalogue.zig");
 const heap_catalog = @import("heap_catalogue.zig");
 const doc_file = @import("doc.zig");
@@ -321,6 +322,14 @@ pub fn catalogRows(t: Table) Raw {
 
 pub fn isCatalog(t: Table) bool {
     return @backingInt(t) >= @backingInt(Table.tag);
+}
+
+comptime {
+    @setEvalBranchQuota(100_000);
+    for (0..Table.count) |i| {
+        const t: Table = @fromBackingInt(i);
+        if (isCatalog(t) != (api.metaOf(t).layer == .catalog)) @compileError(@tagName(t) ++ ": the catalog tables are not tag and the tables after it");
+    }
 }
 
 pub fn table(doc: *const Doc, t: Table) Error!Raw {

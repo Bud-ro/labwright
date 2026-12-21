@@ -18,6 +18,10 @@ const Form = rows.Form;
 const ItemKind = rows.ItemKind;
 const gpa = doc_file.gpa;
 
+comptime {
+    if (@as(Table, @fromBackingInt(Table.stored_count)) != .fault) @compileError("fault is not the table that follows the stored tables");
+}
+
 pub const Edit = struct {
     base: *Doc,
     tables: [Table.count]?*Block = @splat(null),

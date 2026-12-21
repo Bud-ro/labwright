@@ -10,7 +10,7 @@ const Doc = doc_file.Doc;
 const Span = rows.Span;
 const Table = rows.Table;
 const gpa = doc_file.gpa;
-pub const UndecodedWhy = @import("api").UndecodedWhy;
+pub const UndecodedWhy = @import("api.zig").UndecodedWhy;
 const none = rows.none;
 
 const tags = struct {
