@@ -15,6 +15,7 @@ const Fourcc = api.Fourcc;
 const Slot = api.LinkSlot;
 const gpa = doc_file.gpa;
 const Out = types.Out;
+const VersionWord = api.table.VersionWord;
 
 pub const Name = struct { first: u32, count: u32 };
 
@@ -62,8 +63,6 @@ fn kindOf(s: Slot) api.LinkPartKind {
     };
 }
 
-const pre86_legacy_offsets = Slot.legacy_offsets;
-
 const header = struct {
     const root_at = 2;
     const name_at = 6;
@@ -72,7 +71,6 @@ const header = struct {
     const terminator_len = 2;
     const terminator = 3;
     const min_len = plain_entries_at + terminator_len;
-    const first_unlibraried_major = 14;
 };
 
 const entry = struct {
@@ -105,28 +103,6 @@ const guid_len = 36;
 const two_word_wide = 0x8000;
 const unreferenced = 0xff;
 
-pub const Version = struct {
-    major: u8,
-    minor: u8,
-    patch: u8,
-
-    const digit_bits = 4;
-    const digit_mask = 0x0f;
-    const decimal = 10;
-
-    pub fn of(word: u32) Version {
-        const major: u8 = @truncate(word >> 24);
-        const minor: u8 = @truncate(word >> 16);
-        return .{ .major = (major >> digit_bits) * decimal + (major & digit_mask), .minor = minor >> digit_bits, .patch = minor & digit_mask };
-    }
-
-    fn from(v: Version, major: u8, minor: u8, patch: u8) bool {
-        if (v.major != major) return v.major > major;
-        if (v.minor != minor) return v.minor > minor;
-        return v.patch >= patch;
-    }
-};
-
 const Stop = error{Stop};
 const Error = Stop || error{OutOfMemory};
 
@@ -135,16 +111,16 @@ const Cursor = struct {
     body: []const u8,
     base: u32,
     at: usize,
-    version: Version,
+    version: VersionWord,
     padded: bool = false,
     first_part: usize = 0,
 
-    fn from(c: *const Cursor, major: u8, minor: u8, patch: u8) bool {
-        return c.version.from(major, minor, patch);
+    fn atLeast(c: *const Cursor, release: api.table.Release) bool {
+        return c.version.atLeast(release);
     }
 
     fn pre80(c: *const Cursor) bool {
-        return !c.from(8, 0, 0);
+        return !c.atLeast(.v8_0);
     }
 
     fn span(c: *const Cursor, at: usize, len: usize) Span {
@@ -309,7 +285,7 @@ const Cursor = struct {
     }
 
     fn boolean(c: *Cursor) Error!void {
-        _ = try c.number(.boolean, if (c.from(4, 5, 0)) 1 else 2);
+        _ = try c.number(.boolean, if (c.atLeast(.v4_5)) 1 else 2);
     }
 
     fn count(c: *Cursor) Error!u32 {
@@ -342,14 +318,14 @@ const Cursor = struct {
     fn basicPath(c: *Cursor) Error!void {
         try c.pad(2);
         try c.pathRecord(.basic_path);
-        if (c.from(8, 6, 0)) try c.numbers(.basic_tail, 4) else if (c.from(8, 5, 0)) try c.numbers(.basic_tail, 1);
+        if (c.atLeast(.v8_6)) try c.numbers(.basic_tail, 4) else if (c.atLeast(.v8_5)) try c.numbers(.basic_tail, 1);
     }
 
     fn viReference(c: *Cursor) Error!void {
-        const flag: u32 = if (c.from(14, 0, 0)) try c.number(.vi_reference_flag, 1) else unreferenced;
+        const flag: u32 = if (c.atLeast(.v14_0)) try c.number(.vi_reference_flag, 1) else unreferenced;
         if (flag != unreferenced) return;
-        if (c.from(8, 0, 0)) try c.numbers(.vi_reference, 12);
-        if (c.from(6, 0, 0)) try c.numbers(.vi_reference, 12);
+        if (c.atLeast(.v8_0)) try c.numbers(.vi_reference, 12);
+        if (c.atLeast(.v6_0)) try c.numbers(.vi_reference, 12);
     }
 
     fn typed(c: *Cursor) Error!void {
@@ -357,18 +333,18 @@ const Cursor = struct {
         try c.basic();
         try c.twoWord(.two_word);
         try c.viReference();
-        if (c.from(12, 0, 0)) try c.numbers(.typed_tail, 4);
+        if (c.atLeast(.v12_0)) try c.numbers(.typed_tail, 4);
     }
 
     fn offsetSave(c: *Cursor) Error!void {
         try c.typed();
-        if (c.from(8, 2, 0)) try c.offsets(.offsets);
+        if (c.atLeast(.v8_2)) try c.offsets(.offsets);
     }
 
     fn heapToVi(c: *Cursor) Error!void {
         try c.offsetSave();
-        if (!c.from(8, 6, 0)) try c.offsets(pre86_legacy_offsets);
-        if (c.from(8, 2, 0)) try c.pathRecord(.heap_path);
+        if (!c.atLeast(.v8_6)) try c.offsets(.legacy_offsets);
+        if (c.atLeast(.v8_2)) try c.pathRecord(.heap_path);
     }
 
     fn classChain(c: *Cursor) Error!void {
@@ -385,12 +361,12 @@ const Cursor = struct {
     fn apiCache(c: *Cursor) Error!void {
         try c.pad(4);
         try c.numbers(.api_cache_head, if (c.pre80()) 4 else 8);
-        if (!c.from(8, 0, 4)) try c.numbers(.api_cache, 4);
+        if (!c.atLeast(.v8_0_4)) try c.numbers(.api_cache, 4);
         try c.numbers(.api_cache, 1);
-        if (c.from(8, 1, 0)) try c.numbers(.api_cache, 1);
-        if (c.from(9, 0, 0)) try c.numbers(.api_cache, 1);
+        if (c.atLeast(.v8_1)) try c.numbers(.api_cache, 1);
+        if (c.atLeast(.v9_0)) try c.numbers(.api_cache, 1);
         try c.countedBytes(.api_cache_data);
-        if (c.version.major >= 16) {
+        if (c.atLeast(.v16_0)) {
             for (0..try c.count()) |_| {
                 try c.qualifiedName(.name);
                 try c.pathRecord(.path);
@@ -398,7 +374,7 @@ const Cursor = struct {
             }
             try c.numbers(.api_cache, 1);
         }
-        if (c.version.major >= 20) try c.classChain();
+        if (c.atLeast(.v20_0)) try c.classChain();
     }
 
     fn typeDescriptors(c: *Cursor) Error!void {
@@ -431,14 +407,14 @@ const Cursor = struct {
     }
 
     fn assemblyPath(c: *Cursor) Error!void {
-        if (!c.from(10, 0, 0)) return;
+        if (!c.atLeast(.v10_0)) return;
         try c.pad(2);
         try c.pathRecord(.assembly_path);
     }
 
     fn heapToAssembly(c: *Cursor) Error!void {
         try c.offsetSave();
-        if (c.from(8, 5, 0)) return c.assemblyPath();
+        if (c.atLeast(.v8_5)) return c.assemblyPath();
         try c.numbers(.fixed_skip, 4);
         for (0..4) |_| try c.pascal(.assembly_name);
         try c.numbers(.fixed_skip, 4);
@@ -468,7 +444,7 @@ const Cursor = struct {
 
     fn heapApi(c: *Cursor) Error!void {
         try c.memberBasic();
-        if (c.from(8, 0, 3)) try c.apiCache();
+        if (c.atLeast(.v8_0_3)) try c.apiCache();
         try c.pad(4);
         try c.offsets(.heap_api_offsets);
     }
@@ -480,24 +456,24 @@ const Cursor = struct {
     }
 
     fn externalFunction(c: *Cursor) Error!void {
-        if (!c.from(8, 0, 3)) return c.offsetSave();
+        if (!c.atLeast(.v8_0_3)) return c.offsetSave();
         try c.basic();
         try c.offsets(.offsets);
         try c.pascalPadded(.function_name);
         try c.numbers(.fixed_skip, 2);
-        if (c.from(11, 0, 3)) try c.boolean();
+        if (c.atLeast(.v11_0_3)) try c.boolean();
     }
 
     fn entryBody(c: *Cursor, kind: Fourcc) Error!void {
         switch (kind) {
             Fourcc.of("VILB"), Fourcc.of("IVOV") => try c.basic(),
             Fourcc.of("IUVI") => {
-                if (c.from(8, 2, 0)) try c.heapToVi() else try c.offsetSave();
-                if (c.from(8, 0, 0)) try c.pascalPadded(.sub_vi_name);
+                if (c.atLeast(.v8_2)) try c.heapToVi() else try c.offsetSave();
+                if (c.atLeast(.v8_0)) try c.pascalPadded(.sub_vi_name);
             },
             Fourcc.of("VIVI") => {
                 try c.typed();
-                if (c.from(10, 0, 0) and try c.number(.flag, 1) != 0) try c.fixedText(.guid, guid_len);
+                if (c.atLeast(.v10_0) and try c.number(.flag, 1) != 0) try c.fixedText(.guid, guid_len);
             },
             Fourcc.of("VICC"), Fourcc.of("VIPV"), Fourcc.of("VIPR"), Fourcc.of("VIAV") => try c.typed(),
             Fourcc.of("BSVR") => {
@@ -530,12 +506,12 @@ const Cursor = struct {
             Fourcc.of("DSSV"), Fourcc.of("DSVr"), Fourcc.of("DSSC"), Fourcc.of("NSCR") => try c.offsetSave(),
             Fourcc.of("DSDS") => {
                 try c.offsetSave();
-                if (c.from(8, 6, 0)) try c.offsets(.offsets);
+                if (c.atLeast(.v8_6)) try c.offsets(.offsets);
             },
             Fourcc.of("DSEF"), Fourcc.of("NEXF") => try c.externalFunction(),
             Fourcc.of("XNXI"), Fourcc.of("XCXI"), Fourcc.of("HXCI") => {
                 try c.offsetSave();
-                if (c.from(8, 6, 0)) try c.numbers(.fixed_skip, 12);
+                if (c.atLeast(.v8_6)) try c.numbers(.fixed_skip, 12);
             },
             Fourcc.of("VIXN"), Fourcc.of("VIXC") => {
                 if (c.pre80()) try c.offsetSave() else try c.basic();
@@ -603,14 +579,13 @@ const Walk = struct { links: u32, stop: ?usize };
 
 const Decoded = struct { row: u32, stop: ?usize };
 
-pub fn decode(b: *Builder, body: []const u8, base: u32, section: u32, version_word: ?u32) error{OutOfMemory}!?Decoded {
+pub fn decode(b: *Builder, body: []const u8, base: u32, section: u32, version_word: ?VersionWord) error{OutOfMemory}!?Decoded {
     if (body.len < header.min_len) return null;
-    const word = version_word orelse return null;
-    const version = Version.of(word);
+    const version = version_word orelse return null;
     const name_len: usize = body[header.name_at];
     var places: [2]struct { library: bool, at: usize } = undefined;
     var n: usize = 0;
-    if (version.major < header.first_unlibraried_major) {
+    if (!version.atLeast(.v14_0)) {
         const words_at = header.name_at + types.pascalPadded(name_len);
         const pad_zero = name_len % 2 == 1 or (header.name_at + 1 + name_len < body.len and body[header.name_at + 1 + name_len] == 0);
         if (pad_zero and words_at + 2 + header.count_len <= body.len) {

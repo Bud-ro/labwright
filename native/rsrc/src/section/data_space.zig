@@ -8,36 +8,17 @@ const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const types = @import("types.zig");
 const maps = @import("maps.zig");
-const links = @import("links.zig");
 const be32 = types.be32;
 const Builder = doc_file.Builder;
 const Code = types.Code;
 const Flavor = types.MeasureFlavor;
+const VersionWord = api.table.VersionWord;
+
+/// The first release whose variants the walk reads.
+pub const variant_first: api.table.Release = .v8_0;
 const RefnumKind = types.RefnumKind;
 const gpa = doc_file.gpa;
 const Out = types.Out;
-
-pub const Version = struct {
-    major: u8,
-    minor: u8,
-
-    pub const variant_first: Version = .{ .major = 8, .minor = 0 };
-    const pooled_variant: Version = .{ .major = 8, .minor = 6 };
-    const operation_member_1: Version = .{ .major = 10, .minor = 0 };
-
-    pub fn of(word: u32) Version {
-        const v = links.Version.of(word);
-        return .{ .major = v.major, .minor = v.minor };
-    }
-
-    pub fn atLeast(v: Version, o: Version) bool {
-        return v.major > o.major or (v.major == o.major and v.minor >= o.minor);
-    }
-
-    fn pre86(v: Version) bool {
-        return !v.atLeast(pooled_variant);
-    }
-};
 
 const width = struct {
     const length_word = 4;
@@ -68,8 +49,8 @@ const history = [_]u8{ 1, 2, 3 };
 const third = [_]u8{3};
 const second = [_]u8{2};
 
-fn specialMembers(flags: api.TypeMapFlags, version: Version) []const u8 {
-    if (flags.panel_operation) return if (version.atLeast(Version.operation_member_1)) &operation_late else &operation_early;
+fn specialMembers(flags: api.TypeMapFlags, version: VersionWord) []const u8 {
+    if (flags.panel_operation) return if (version.atLeast(.v10_0)) &operation_late else &operation_early;
     if (flags.chart_history) return &history;
     if (flags.member3_stored) return &third;
     if (flags.member2_stored) return &second;
@@ -102,7 +83,7 @@ const Walk = struct {
     b: *Builder,
     data: []const u8,
     base: u32,
-    version: Version,
+    version: VersionWord,
     scope: Scope,
     top_types_first: u32 = 0,
     top_types_count: ?u32 = null,
@@ -165,7 +146,7 @@ const Walk = struct {
                 .boolean, .boolean_u16 => return w.fixed(at, scalarWidth(code)),
                 .c_string => return w.fixed(at, width.handle),
                 .variant => return w.variantEnd(at, depth + 1),
-                else => return if (w.version.pre86()) w.fixed(at, width.handle) else at,
+                else => return if (!w.version.atLeast(.v8_6)) w.fixed(at, width.handle) else at,
             },
             .numeric, .@"enum" => return w.fixed(at, scalarWidth(code)),
             .string => return if (code == .path) w.pathEnd(at) else w.counted(at),
@@ -217,10 +198,10 @@ const Walk = struct {
 
     fn variantEnd(w: *Walk, start: usize, depth: usize) Error!usize {
         if (depth > max_depth) return w.fail(start);
-        const saved = Version.of(try w.word(start));
-        if (!saved.atLeast(Version.variant_first)) return w.fail(start);
+        const saved: VersionWord = @fromBackingInt(@intCast(try w.word(start)));
+        if (!saved.atLeast(variant_first)) return w.fail(start);
         var at = start + width.length_word;
-        if (!w.flattened and saved.atLeast(Version.pooled_variant)) {
+        if (!w.flattened and saved.atLeast(.v8_6)) {
             const named = maps.packedWord(w.data, at) orelse return w.fail(at);
             at = named.end;
             if (named.value != 0) {
@@ -346,8 +327,8 @@ fn restoreTypes(b: *Builder, m: TypeMarks) void {
     b.tables.deviation.shrinkRetainingCapacity(m.deviations);
 }
 
-pub fn flattenedEnd(b: *Builder, data: []const u8, base: u32, version: u32, at: usize, steps: *u64) error{OutOfMemory}!?usize {
-    var w: Walk = .{ .b = b, .data = data, .base = base, .version = Version.of(version), .scope = .{ .first = 0, .count = 0 }, .steps = steps, .flattened = true };
+pub fn flattenedEnd(b: *Builder, data: []const u8, base: u32, version: VersionWord, at: usize, steps: *u64) error{OutOfMemory}!?usize {
+    var w: Walk = .{ .b = b, .data = data, .base = base, .version = version, .scope = .{ .first = 0, .count = 0 }, .steps = steps, .flattened = true };
     return w.variantEnd(at, 0) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         error.Fault => return null,
@@ -357,7 +338,7 @@ pub fn flattenedEnd(b: *Builder, data: []const u8, base: u32, version: u32, at: 
 const Context = struct {
     map: u32,
     pool: u32,
-    version: u32,
+    version: VersionWord,
 };
 
 const Decoded = struct { row: u32, fault_at: ?usize };
@@ -365,7 +346,7 @@ const Decoded = struct { row: u32, fault_at: ?usize };
 pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, context: Context, steps: *u64) error{OutOfMemory}!?Decoded {
     const m = b.tables.type_map.items[context.map];
     const p = b.tables.type_pool.items[context.pool];
-    var w: Walk = .{ .b = b, .data = data, .base = base, .version = Version.of(context.version), .scope = .{ .first = p.types.first.index(), .count = p.types.count }, .steps = steps };
+    var w: Walk = .{ .b = b, .data = data, .base = base, .version = context.version, .scope = .{ .first = p.types.first.index(), .count = p.types.count }, .steps = steps };
     if (p.grammar == .pool) {
         w.top_types_first = p.top_types.first.index();
         w.top_types_count = p.top_types.count;
@@ -447,8 +428,8 @@ pub fn encode(v: *const types.View, d: api.DataSpace, slots: []const api.DataSlo
 
 const own_value_depth = 1;
 
-pub fn ownValueEnd(b: *Builder, data: []const u8, base: u32, version: u32, first: u32, count: u32, row: u32, at: usize, steps: *u64) error{OutOfMemory}!?usize {
-    var w: Walk = .{ .b = b, .data = data, .base = base, .version = Version.of(version), .scope = .{ .first = first, .count = count }, .steps = steps, .flattened = true };
+pub fn ownValueEnd(b: *Builder, data: []const u8, base: u32, version: VersionWord, first: u32, count: u32, row: u32, at: usize, steps: *u64) error{OutOfMemory}!?usize {
+    var w: Walk = .{ .b = b, .data = data, .base = base, .version = version, .scope = .{ .first = first, .count = count }, .steps = steps, .flattened = true };
     return w.valueEnd(w.scope, row, at, own_value_depth) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         error.Fault => return null,

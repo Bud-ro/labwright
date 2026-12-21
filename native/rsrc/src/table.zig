@@ -259,6 +259,35 @@ pub const VersionWord = enum(u32) {
     pub fn build(v: VersionWord) u8 {
         return @truncate(@backingInt(v));
     }
+
+    /// Whether the version is `release` or later, by major, minor and patch; the stage and build are not compared.
+    pub fn atLeast(v: VersionWord, release: Release) bool {
+        const r: VersionWord = @fromBackingInt(@intCast(@backingInt(release)));
+        if (v.major() != r.major()) return v.major() > r.major();
+        if (v.minor() != r.minor()) return v.minor() > r.minor();
+        return v.patch() >= r.patch();
+    }
+};
+
+/// The releases at which some part of the format changes, each as the version word of its first build.
+pub const Release = enum(u32) {
+    v4_5 = 0x04500000,
+    v6_0 = 0x06000000,
+    v8_0 = 0x08000000,
+    v8_0_3 = 0x08030000,
+    v8_0_4 = 0x08040000,
+    v8_1 = 0x08100000,
+    v8_2 = 0x08200000,
+    v8_5 = 0x08500000,
+    v8_6 = 0x08600000,
+    v9_0 = 0x09000000,
+    v10_0 = 0x10000000,
+    v11_0_3 = 0x11030000,
+    v12_0 = 0x12000000,
+    v14_0 = 0x14000000,
+    v15_0 = 0x15000000,
+    v16_0 = 0x16000000,
+    v20_0 = 0x20000000,
 };
 
 /// Which type pool the type indices and top-level positions of a table's rows count in.

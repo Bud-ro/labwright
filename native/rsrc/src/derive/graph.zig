@@ -5,7 +5,7 @@
 const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
-const declared = @import("../section/declared.zig");
+const adopt = @import("../section/adopt.zig");
 const cat = @import("../catalog/classes.zig");
 const Doc = doc_file.Doc;
 const Span = api.Span;
@@ -307,7 +307,6 @@ const Tag = api.Key(.tag, api.Fourcc);
 const tags = struct {
     const diagram: Tag = .of("BDHb");
     const panel: Tag = .of("FPHb");
-    const vers: Tag = .of("vers");
 };
 
 fn numberValue(rec: api.Record) u32 {
@@ -522,15 +521,6 @@ pub fn isFramed(code: cat.DiagramClass) bool {
     };
 }
 
-pub fn versionWord(doc: *const Doc) ?u32 {
-    for (doc.get(.section)) |s| {
-        if (s.tag != tags.vers) continue;
-        if (s.body_table != .version) return null;
-        return @backingInt(s.body.at(doc.get(.version)).version);
-    }
-    return null;
-}
-
 pub fn create(doc: *const Doc) error{OutOfMemory}!*Ctx {
     const c = try gpa.create(Ctx);
     errdefer gpa.destroy(c);
@@ -556,7 +546,7 @@ fn init(doc: *const Doc, objects: []const api.Object, references: []const api.Re
     errdefer gpa.free(ref_rows);
     var ranges: std.ArrayList(Range) = .empty;
     errdefer ranges.deinit(gpa);
-    const v = versionWord(doc);
+    const v = adopt.firstVersion(doc.get(.section), doc.get(.version), null);
     var c: Ctx = .{
         .doc = doc,
         .objects = objects,
@@ -568,7 +558,7 @@ fn init(doc: *const Doc, objects: []const api.Object, references: []const api.Re
         .range_of = range_of,
         .ref_start = ref_start,
         .ref_rows = ref_rows,
-        .pre86_without_terms = if (v) |w| declared.pre86(w) else false,
+        .pre86_without_terms = if (v) |w| !w.atLeast(.v8_6) else false,
     };
     errdefer c.by_oid.deinit(gpa);
     @memset(ref_start, 0);

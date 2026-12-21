@@ -14,6 +14,7 @@ const Builder = doc_file.Builder;
 const Doc = doc_file.Doc;
 const Table = api.Table;
 const Tag = api.Key(.tag, api.Fourcc);
+const VersionWord = api.table.VersionWord;
 const Reason = rules.FaultReason;
 const gpa = doc_file.gpa;
 pub const Out = types.Out;
@@ -134,26 +135,34 @@ fn ordinal(b: *const Builder, row: u32) u32 {
     return k;
 }
 
-fn firstVersion(sections: []const api.Section, opaques: []const api.Opaque, versions: []const api.Version, pool: []const u8) ?u32 {
+/// The opaque bodies of a parse not yet adopted, from which `firstVersion` reads a `vers` section that is still opaque.
+pub const OpaqueBodies = struct { opaques: []const api.Opaque, pool: []const u8 };
+
+/// The version word of the first `vers` section of `sections`: its `version` row, or the first word of
+/// its body while it is opaque and `bodies` holds that body; null when it has neither.
+pub fn firstVersion(sections: []const api.Section, versions: []const api.Version, bodies: ?OpaqueBodies) ?VersionWord {
     for (sections) |s| {
         if (s.tag != tag.vers) continue;
-        if (s.body_table == .version) return @backingInt(s.body.at(versions).version);
+        if (s.body_table == .version) return s.body.at(versions).version;
+        const o = bodies orelse return null;
         if (s.body_table != .@"opaque") return null;
-        const span = s.body.at(opaques).bytes;
+        const span = s.body.at(o.opaques).bytes;
         if (span.len < version_len) return null;
-        return std.mem.readInt(u32, pool[span.at..][0..version_len], .big);
+        return @fromBackingInt(@intCast(std.mem.readInt(u32, o.pool[span.at..][0..version_len], .big)));
     }
     return null;
 }
 
-fn governing(b: *const Builder, row: u32, own: ?u32) ?u32 {
+/// The version word that governs the reading of section `row`: the file's own, or in a library the
+/// version of the file the library holds under the same id.
+fn governing(b: *const Builder, row: u32, own: ?VersionWord) ?VersionWord {
     if (b.tables.file.items.len == 0 or b.tables.file.items[0].kind != tag.library) return own;
     const id = b.tables.section.items[row].id;
     for (b.tables.section.items) |s| {
         if (s.tag != tag.ucrf or s.id != id) continue;
         if (s.body_table != .file) return null;
         const inner = s.body.at(b.inners.items);
-        return firstVersion(inner.get(.section), inner.get(.@"opaque"), inner.get(.version), inner.poolBytes());
+        return firstVersion(inner.get(.section), inner.get(.version), .{ .opaques = inner.get(.@"opaque"), .pool = inner.poolBytes() });
     }
     return null;
 }
@@ -191,7 +200,7 @@ pub fn adoptAll(b: *Builder) error{OutOfMemory}!void {
         const head = try c.tried(row, m, maps.decodeHeapTypes(b, b.pool.items[span.at..][0..span.len], span.at, row), .heap_type_list_undecoded) orelse continue;
         _ = try c.adopt(row, .heap_type_list, head, m);
     }
-    const own = firstVersion(b.tables.section.items, b.tables.@"opaque".items, b.tables.version.items, b.pool.items);
+    const own = firstVersion(b.tables.section.items, b.tables.version.items, .{ .opaques = b.tables.@"opaque".items, .pool = b.pool.items });
     for (0..n) |i| {
         const row: u32 = @intCast(i);
         if (!tag.isLink(b.tables.section.items[row].tag) or !c.isOpaque(row)) continue;

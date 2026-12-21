@@ -113,15 +113,6 @@ const emf = struct {
     const alignment = 4;
 };
 
-const version_8_0: u32 = 0x08000000;
-const version_8_6: u32 = 0x08600000;
-const version_15_0: u32 = 0x15000000;
-const version_mask: u32 = 0xfff00000;
-
-pub fn pre86(version: u32) bool {
-    return version & version_mask < version_8_6;
-}
-
 const pre80_prefixed = api.TypeRefForm.prefixed;
 const pre80_self_length = api.TagValueFraming.self_length;
 const pre90_c_heap = Table.c_heap;
@@ -453,7 +444,7 @@ fn read(comptime layout: Layout, r: *R, b: *Builder, row: anytype) Error!void {
 
 const Head = struct { table: Table, row: u32 };
 
-const Context = struct { version: ?u32, steps: *u64 };
+const Context = struct { version: ?api.table.VersionWord, steps: *u64 };
 
 fn push(list: anytype, value: anytype) error{OutOfMemory}!u32 {
     const at: u32 = @intCast(list.items.len);
@@ -696,7 +687,7 @@ fn typeRef(b: *Builder, r: *R, section: u32, tag: Tag, ctx: Context) Error!Head 
     } else {
         if (tag == tagOf("CPD2")) return error.Fault;
         const v = ctx.version orelse return error.Fault;
-        const grammar: api.TypeGrammar = if (pre86(v)) types.pre86_inline else .pool;
+        const grammar: api.TypeGrammar = if (!v.atLeast(.v8_6)) types.pre86_inline else .pool;
         t.form = .pool;
         t.pool = .of(types.decodePoolIn(b, data, r.base, section, grammar) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
@@ -771,7 +762,7 @@ fn pictureDecode(b: *Builder, r: *R, section: u32) Error!u32 {
 
 fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error!Head {
     const v = ctx.version orelse return error.Fault;
-    const framing: api.TagValueFraming = if (v & version_mask >= version_15_0) .length else if (v & version_mask >= version_8_0) .bare else pre80_self_length;
+    const framing: api.TagValueFraming = if (v.atLeast(.v15_0)) .length else if (v.atLeast(.v8_0)) .bare else pre80_self_length;
     var s = blank(.tag_store, section);
     s.form = if (diagram) .diagram else .vi;
     s.value_framing = framing;

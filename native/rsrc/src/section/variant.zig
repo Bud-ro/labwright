@@ -50,7 +50,7 @@ const Frame = struct {
     data: []const u8,
     base: u32,
     section: u32,
-    version: u32,
+    version: api.table.VersionWord,
     steps: *u64,
     icon: bool,
 
@@ -67,7 +67,7 @@ const Frame = struct {
         const b = f.b;
         if (start > f.data.len or head_len > f.data.len - start) return null;
         const saved = f.be32(start).?;
-        if (!data_space.Version.of(saved).atLeast(data_space.Version.variant_first)) return null;
+        if (!@as(api.table.VersionWord, @fromBackingInt(@intCast(saved))).atLeast(data_space.variant_first)) return null;
         const count = f.be32(start + word).?;
         var d = types.Decoder.forGrammar(b, f.data, f.base, .variant);
         defer d.deinit();
@@ -114,7 +114,7 @@ const Frame = struct {
     }
 };
 
-pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, version: u32, at: usize, whole: bool, icon: bool, steps: *u64) error{OutOfMemory}!?Framed {
+pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, version: api.table.VersionWord, at: usize, whole: bool, icon: bool, steps: *u64) error{OutOfMemory}!?Framed {
     const m = b.mark();
     const f: Frame = .{ .b = b, .data = data, .base = base, .section = section, .version = version, .steps = steps, .icon = icon };
     if (try framed(&f, at)) |x| if (!whole or x.end == data.len) return x;

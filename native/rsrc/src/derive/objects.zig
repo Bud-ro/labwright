@@ -11,7 +11,6 @@ const cat = @import("../catalog/classes.zig");
 const types = @import("../section/types.zig");
 const primitives = @import("../catalog/primitives.zig");
 const graph = @import("graph.zig");
-const declared = @import("../section/declared.zig");
 const maps = @import("../section/maps.zig");
 const text_objects = @import("texts.zig");
 const adopt = @import("../section/adopt.zig");
@@ -487,8 +486,8 @@ fn bubbleLabels(b: *Builder, first: u32, end: u32) void {
 }
 
 pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
-    const version = graph.versionWord(doc);
-    var b: Builder = .{ .doc = doc, .pre86_shared_structure_space = if (version) |v| declared.pre86(v) else false };
+    const version = adopt.firstVersion(doc.get(.section), doc.get(.version), null);
+    var b: Builder = .{ .doc = doc, .pre86_shared_structure_space = if (version) |v| !v.atLeast(.v8_6) else false };
     defer b.deinit();
     const sections = doc.get(.section);
     const heaps = doc.get(.heap);
