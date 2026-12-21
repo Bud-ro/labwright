@@ -21,6 +21,31 @@ pub const Layer = enum(u8) {
     catalog,
 };
 
+/// What builds a derived table: the parse, with the stored tables, or one of the groups of tables
+/// that one call builds together, in the order `lw_build_groups` lists them.
+pub const Build = enum {
+    parse,
+    objects,
+    summary,
+    texts,
+    structures,
+    constants,
+    graph,
+    links,
+    type_views,
+    utf8,
+    coverage,
+    extents,
+    undecoded,
+};
+
+/// Where a table's rows come from and, for a derived table, what builds them.
+pub const Origin = union(Layer) {
+    stored,
+    derived: Build,
+    catalog,
+};
+
 /// A row of table `t` that is always present.
 pub fn Ref(comptime t: anytype) type {
     return enum(u32) {
@@ -534,8 +559,8 @@ pub fn Meta(comptime R: type, comptime Table: type) type {
     return struct {
         /// The table whose rows these are.
         table: Table,
-        /// Where its rows come from.
-        layer: Layer,
+        /// Where its rows come from and, for a derived table, what builds them.
+        layer: Origin,
         /// The fields that make the key `lw_find` matches, part 1 first.
         key: []const F = &.{},
         /// The fields the rows are in non-decreasing order of.
@@ -562,6 +587,7 @@ pub fn TableMeta(comptime Table: type) type {
         row: type,
         table: Table,
         layer: Layer,
+        build: ?Build,
         key: []const [:0]const u8,
         sorted: []const [:0]const u8,
         role_unknown: []const [:0]const u8,
@@ -583,7 +609,10 @@ fn fieldNames(comptime fields: anytype) []const [:0]const u8 {
 }
 
 fn erase(comptime Table: type, comptime m: anytype, comptime decl: [:0]const u8, comptime shared: bool) TableMeta(Table) {
-    return .{ .row = m.row, .table = m.table, .layer = m.layer, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in, .decl = decl, .shared = shared };
+    return .{ .row = m.row, .table = m.table, .layer = m.layer, .build = switch (m.layer) {
+        .derived => |b| b,
+        .stored, .catalog => null,
+    }, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in, .decl = decl, .shared = shared };
 }
 
 /// Every table that module `Api` declares, by number: a row struct with a `meta` declaration, or a
@@ -699,18 +728,44 @@ pub fn packKey(comptime Api: type, comptime t: Api.Table, key: KeyOf(Api, t)) u6
 }
 
 /// The number of stored tables among `metas`, which must come before every other table.
-pub fn storedCount(comptime Table: type, comptime metas: anytype) usize {
+pub fn storedCount(comptime metas: anytype) usize {
     var n = 0;
     for (metas, 0..) |m, i| {
         if (m.layer != .stored) continue;
         if (i != n) @compileError("stored table " ++ @tagName(m.table) ++ " follows a table that is not stored");
         n += 1;
     }
-    _ = Table;
     return n;
 }
 
-/// Groups of tables that are built together, each a list of tables.
-pub fn BuildGroups(comptime Table: type) type {
-    return []const []const Table;
+/// Where the C header and the description state the groups that `buildGroups` gives.
+pub const BuildGroupsHeading = struct {};
+
+/// The tables of module `Api` that `b` builds, in table order.
+pub fn builtBy(comptime Api: type, comptime b: Build) []const Api.Table {
+    const metas = tableMetas(Api);
+    var out: [metas.len]Api.Table = undefined;
+    var n = 0;
+    for (metas) |m| {
+        if (m.build != b) continue;
+        out[n] = m.table;
+        n += 1;
+    }
+    const final = out[0..n].*;
+    return &final;
+}
+
+/// The groups of derived tables of module `Api` that one call builds together: the tables each
+/// `Build` but `parse` builds.
+pub fn buildGroups(comptime Api: type) []const []const Api.Table {
+    var out: [std.enums.values(Build).len - 1][]const Api.Table = undefined;
+    var n = 0;
+    for (std.enums.values(Build)) |b| {
+        if (b == .parse) continue;
+        out[n] = builtBy(Api, b);
+        if (out[n].len == 0) @compileError("no table is built by " ++ @tagName(b));
+        n += 1;
+    }
+    const final = out;
+    return &final;
 }

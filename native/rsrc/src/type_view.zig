@@ -9,23 +9,13 @@ const Family = api.TypeFamily;
 const gpa = doc_file.gpa;
 const none = api.none;
 
-const type_view_tables = [_]api.Table{ .type_view, .type_member };
-
 const error_shape = [_]struct { family: ?Family, code: ?Code }{
     .{ .family = .boolean, .code = null },
     .{ .family = null, .code = .i32 },
     .{ .family = null, .code = .string },
 };
 
-pub const Views = struct {
-    blocks: [tables.len]?*Block = @splat(null),
-
-    pub const tables = type_view_tables;
-
-    pub fn release(v: *Views) void {
-        for (v.blocks) |b| if (b) |x| x.release();
-    }
-};
+pub const Views = doc_file.Group(.type_views);
 
 pub const Pools = struct {
     pools: []const api.TypePool,
@@ -104,7 +94,7 @@ pub fn build(doc: *const Doc) error{OutOfMemory}!Views {
     var out: Views = .{};
     errdefer out.release();
     views_owned = false;
-    out.blocks[0] = try Block.fromSlice(api.TypeView, views);
-    out.blocks[1] = try Block.fromSlice(api.TypeMember, try members.toOwnedSlice(gpa));
+    out.put(.type_view, try Block.fromSlice(api.TypeView, views));
+    out.put(.type_member, try Block.fromSlice(api.TypeMember, try members.toOwnedSlice(gpa)));
     return out;
 }

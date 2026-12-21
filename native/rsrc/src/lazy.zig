@@ -16,6 +16,7 @@ const gpa = doc_file.gpa;
 const Doc = doc_file.Doc;
 const Once = doc_file.Once;
 const Table = api.Table;
+const Build = api.table.Build;
 
 pub const Error = doc_file.DeriveError;
 
@@ -63,12 +64,14 @@ fn computeObjects(d: *Doc) Error!void {
 fn store(d: *Doc, group: anytype) void {
     const G = @TypeOf(group.*);
     for (G.tables, &group.blocks) |t, *b| {
+        std.debug.assert(b.* != null);
         d.tables[t.id()] = b.*;
         b.* = null;
     }
 }
 
-fn offer(d: *Doc, once: *Once, group: anytype) void {
+fn offer(d: *Doc, comptime b: Build, group: anytype) void {
+    const once = d.built.getPtr(b);
     if (!once.claim()) return;
     store(d, group);
     once.finish();
@@ -91,8 +94,6 @@ fn buildCtx(d: *Doc) Error!void {
     d.ctx = try graph.create(d);
 }
 
-const CtxUser = enum { texts, structures, constants, graph, summary, other };
-
 const Shared = struct {
     ctx: *graph.Ctx,
     own: bool,
@@ -110,18 +111,17 @@ const Shared = struct {
         return .{ .ctx = d.ctx.?, .own = false };
     }
 
-    fn release(s: Shared, d: *Doc, user: CtxUser) void {
+    fn release(s: Shared, d: *Doc, user: Build) void {
         if (s.own) return graph.destroy(s.ctx);
         if (d.ctx_users.fetchSub(1, .acq_rel) != 1) return;
-        const onces = [_]struct { CtxUser, *const Once }{ .{ .texts, &d.texts_once }, .{ .structures, &d.structures_once }, .{ .constants, &d.constants_once }, .{ .graph, &d.graph_once } };
-        for (onces) |o| if (o[0] != user and !o[1].isDone()) return;
+        for ([_]Build{ .texts, .structures, .constants, .graph }) |b| if (b != user and !d.built.getPtrConst(b).isDone()) return;
         if (d.ctx_users.cmpxchgStrong(0, ctx_released, .acq_rel, .monotonic) != null) return;
         if (d.ctx) |c| graph.destroy(c);
         d.ctx = null;
     }
 };
 
-fn sharedGroup(comptime build: anytype, comptime user: CtxUser) fn (*Doc) Error!void {
+fn sharedGroup(comptime build: anytype, comptime user: Build) fn (*Doc) Error!void {
     return struct {
         fn run(d: *Doc) Error!void {
             const s = try Shared.acquire(d);
@@ -135,21 +135,21 @@ fn sharedGroup(comptime build: anytype, comptime user: CtxUser) fn (*Doc) Error!
 const computeTexts = sharedGroup(diagram.textsOf, .texts);
 const computeStructures = sharedGroup(diagram.structuresOf, .structures);
 
-fn computeGroups(d: *Doc, reach: diagram.Reach, user: CtxUser) Error!diagram.Result {
+fn computeGroups(d: *Doc, reach: diagram.Reach, user: Build) Error!diagram.Result {
     const s = try Shared.acquire(d);
     defer s.release(d, user);
     var result = try diagram.compute(s.ctx, reach);
     errdefer result.release();
-    offer(d, &d.links_once, &result.links);
-    if (user != .summary) offer(d, &d.summary_once, &result.summary);
-    offer(d, &d.texts_once, &result.texts);
-    offer(d, &d.structures_once, &result.structures);
-    if (user != .constants) offer(d, &d.constants_once, &result.constants);
-    try d.links_once.run(d, computeLinks);
-    if (user != .summary and user != .constants) try d.summary_once.run(d, computeSummary);
-    try d.texts_once.run(d, computeTexts);
-    try d.structures_once.run(d, computeStructures);
-    if (user != .constants and user != .summary) try d.constants_once.run(d, computeConstants);
+    offer(d, .links, &result.links);
+    if (user != .summary) offer(d, .summary, &result.summary);
+    offer(d, .texts, &result.texts);
+    offer(d, .structures, &result.structures);
+    if (user != .constants) offer(d, .constants, &result.constants);
+    try run(d, .links);
+    if (user != .summary and user != .constants) try run(d, .summary);
+    try run(d, .texts);
+    try run(d, .structures);
+    if (user != .constants and user != .summary) try run(d, .constants);
     return result;
 }
 
@@ -175,8 +175,8 @@ fn computeUtf8(d: *Doc) Error!void {
     var tables = d.tables;
     var result: diagram.Result = .{};
     defer result.release();
-    if (!d.graph_once.isDone()) {
-        result = try computeGroups(d, .texts, .other);
+    if (!d.built.getPtrConst(.graph).isDone()) {
+        result = try computeGroups(d, .texts, .utf8);
         tables = d.tables;
         for (diagram.Graph.tables, result.graph.blocks) |t, b| {
             if (tables[t.id()] == null) tables[t.id()] = b;
@@ -205,7 +205,7 @@ fn computeExtents(d: *Doc) Error!void {
 }
 
 fn computeUndecoded(d: *Doc) Error!void {
-    try d.extents_once.run(d, computeExtents);
+    try run(d, .extents);
     const read = try readDefaults(d);
     defer gpa.free(read);
     const records = d.get(.record);
@@ -242,7 +242,7 @@ fn readDefaults(d: *Doc) Error![]u32 {
         if (r.id == graph.attr.default_data and r.shape == .bytes) break true;
     } else false;
     if (!any) return gpa.alloc(u32, 0);
-    try d.objects_once.run(d, computeObjects);
+    try run(d, .objects);
     const ctx = try graph.create(d);
     defer graph.destroy(ctx);
     return constants_file.readDefaults(ctx);
@@ -260,40 +260,49 @@ fn mut(doc: *const Doc) *Doc {
     return @constCast(doc);
 }
 
+fn computeOf(comptime b: Build) fn (*Doc) Error!void {
+    return switch (b) {
+        .parse => @compileError("the parse builds its tables with the stored tables"),
+        .objects => computeObjects,
+        .summary => computeSummary,
+        .texts => computeTexts,
+        .structures => computeStructures,
+        .constants => computeConstants,
+        .graph => computeGraph,
+        .links => computeLinks,
+        .type_views => computeTypeViews,
+        .utf8 => computeUtf8,
+        .coverage => computeCoverage,
+        .extents => computeExtents,
+        .undecoded => computeUndecoded,
+    };
+}
+
+fn readsObjects(comptime b: Build) bool {
+    return switch (b) {
+        .summary, .texts, .structures, .constants, .graph, .utf8 => true,
+        .parse, .objects, .links, .type_views, .coverage, .extents, .undecoded => false,
+    };
+}
+
+fn run(d: *Doc, comptime b: Build) Error!void {
+    try d.built.getPtr(b).run(d, computeOf(b));
+}
+
+const builds = blk: {
+    var out: [Table.count]?Build = undefined;
+    for (api.table.tableMetas(api), &out) |m, *o| o.* = m.build;
+    break :blk out;
+};
+
 pub fn ensure(doc: *const Doc, t: Table) Error!void {
     const d = mut(doc);
-    switch (t) {
-        .object, .reference => try d.objects_once.run(d, computeObjects),
-        .extent => try d.extents_once.run(d, computeExtents),
-        .undecoded_range => try d.undecoded_once.run(d, computeUndecoded),
-        .coverage => try d.coverage_once.run(d, computeCoverage),
-        .link_name, .link_path => try d.links_once.run(d, computeLinks),
-        .type_view, .type_member => try d.type_view_once.run(d, computeTypeViews),
-        .summary => {
-            try d.objects_once.run(d, computeObjects);
-            try d.summary_once.run(d, computeSummary);
+    switch (builds[t.id()] orelse return) {
+        .parse => {},
+        inline else => |b| {
+            if (comptime readsObjects(b)) try run(d, .objects);
+            try run(d, b);
         },
-        .object_text, .label, .text_run => {
-            try d.objects_once.run(d, computeObjects);
-            try d.texts_once.run(d, computeTexts);
-        },
-        .structure, .frame, .case_range => {
-            try d.objects_once.run(d, computeObjects);
-            try d.structures_once.run(d, computeStructures);
-        },
-        .constant, .derived_word => {
-            try d.objects_once.run(d, computeObjects);
-            try d.constants_once.run(d, computeConstants);
-        },
-        .node, .terminal, .wire, .wire_end, .wire_segment, .control, .draw, .derived_text => {
-            try d.objects_once.run(d, computeObjects);
-            try d.graph_once.run(d, computeGraph);
-        },
-        .utf8_text => {
-            try d.objects_once.run(d, computeObjects);
-            try d.utf8_once.run(d, computeUtf8);
-        },
-        else => {},
     }
 }
 

@@ -58,6 +58,31 @@ pub const Block = struct {
     }
 };
 
+/// The blocks of the tables that `b` builds, in table order.
+pub fn Group(comptime b: api.table.Build) type {
+    return struct {
+        blocks: [tables.len]?*Block = @splat(null),
+
+        pub const tables = api.table.builtBy(api, b);
+
+        fn slot(comptime t: Table) usize {
+            return std.mem.indexOfScalar(Table, tables, t) orelse @compileError(@tagName(t) ++ " is not built by " ++ @tagName(b));
+        }
+
+        pub fn put(g: *@This(), comptime t: Table, block: *Block) void {
+            g.blocks[comptime slot(t)] = block;
+        }
+
+        pub fn get(g: *const @This(), comptime t: Table) ?*Block {
+            return g.blocks[comptime slot(t)];
+        }
+
+        pub fn release(g: *@This()) void {
+            for (g.blocks) |x| if (x) |block| block.release();
+        }
+    };
+}
+
 pub const Pool = struct {
     refs: Refs,
     bytes: []u8,
@@ -155,18 +180,7 @@ pub const Doc = struct {
     label_pool: ?*Pool = null,
     text_pool: ?*Pool = null,
     packed_texts: []const PackedText = &.{},
-    objects_once: Once = .{},
-    extents_once: Once = .{},
-    undecoded_once: Once = .{},
-    graph_once: Once = .{},
-    coverage_once: Once = .{},
-    links_once: Once = .{},
-    type_view_once: Once = .{},
-    summary_once: Once = .{},
-    texts_once: Once = .{},
-    structures_once: Once = .{},
-    constants_once: Once = .{},
-    utf8_once: Once = .{},
+    built: std.EnumArray(api.table.Build, Once) = .initFill(.{}),
     ctx_once: Once = .{},
     ctx: ?*graph.Ctx = null,
     ctx_users: std.atomic.Value(u32) = .init(0),

@@ -180,7 +180,7 @@ fn kindOf(comptime name: []const u8) Kind {
     const v = @field(api, name);
     const V = @TypeOf(v);
     if (V == table.Heading) return .heading;
-    if (V == table.BuildGroups(Table)) return .groups;
+    if (V == table.BuildGroupsHeading) return .groups;
     if (@typeInfo(V) == .int) return .constant;
     if (@typeInfo(V) == .@"fn") return .skip;
     if (V == type) {
@@ -618,7 +618,7 @@ fn blockText(g: *Gen, comptime name: []const u8) !void {
     var text: std.ArrayList(u8) = .empty;
     try text.appendSlice(g.arena, try softText(g.arena, g.doc(name)));
     try text.appendSlice(g.arena, " They are:");
-    for (@field(api, name), 0..) |group, i| {
+    for (comptime table.buildGroups(api), 0..) |group, i| {
         try text.appendSlice(g.arena, if (i == 0) " " else "; ");
         for (group, 0..) |t, k| {
             if (k != 0) try text.appendSlice(g.arena, if (k + 1 == group.len) " and " else ", ");

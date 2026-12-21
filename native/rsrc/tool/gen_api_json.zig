@@ -436,7 +436,7 @@ fn writeSimple(c: Ctx, comptime name: []const u8, comptime kind: []const u8) !vo
 }
 
 fn groupOf(comptime t: Table) ?usize {
-    for (api.build_groups, 0..) |group, i| for (group) |x| if (x == t) return i;
+    for (table.buildGroups(api), 0..) |group, i| for (group) |x| if (x == t) return i;
     return null;
 }
 
@@ -533,7 +533,7 @@ fn writeMinified(g: *gen.Generator) !void {
     }
     try j.objectField("build_groups");
     try j.beginArray();
-    for (api.build_groups) |group| {
+    for (comptime table.buildGroups(api)) |group| {
         try j.beginArray();
         for (group) |t| try j.write(@tagName(t));
         try j.endArray();

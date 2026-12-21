@@ -229,8 +229,6 @@ fn select(comptime R: type, comptime field: std.meta.FieldEnum(R), comptime by: 
     return table.select(R, Table, field, by, cases, otherwise);
 }
 
-const BuildGroups = table.BuildGroups(Table);
-
 /// a row, or a uint32_t that has no value
 pub const none: u32 = std.math.maxInt(u32);
 
@@ -363,20 +361,7 @@ pub const contracts: Heading = .{};
 pub const reading: Heading = .{};
 
 /// The groups of derived tables that one call builds together.
-pub const build_groups: BuildGroups = &.{
-    &.{ .object, .reference },
-    &.{.summary},
-    &.{ .object_text, .label, .text_run },
-    &.{ .structure, .frame, .case_range },
-    &.{ .constant, .derived_word },
-    &.{ .node, .terminal, .wire, .wire_end, .wire_segment, .control, .draw, .derived_text },
-    &.{ .link_name, .link_path },
-    &.{ .type_view, .type_member },
-    &.{.utf8_text},
-    &.{.coverage},
-    &.{.extent},
-    &.{.undecoded_range},
-};
+pub const build_groups: table.BuildGroupsHeading = .{};
 
 /// Writing
 pub const writing: Heading = .{};
@@ -611,7 +596,7 @@ pub const Table = enum(u16) {
     }
 
     /// The number of stored tables, which are numbered before every other table.
-    pub const stored_count = table.storedCount(@This(), table.tableMetas(@import("api.zig")));
+    pub const stored_count = table.storedCount(table.tableMetas(@import("api.zig")));
 
     /// Whether the table is stored.
     pub fn isStored(t: Table) bool {
@@ -682,7 +667,7 @@ pub const Summary = extern struct {
 
     pub const meta: Meta(Summary) = .{
         .table = .summary,
-        .layer = .derived,
+        .layer = .{ .derived = .summary },
     };
 };
 
@@ -844,7 +829,7 @@ pub const Object = extern struct {
 
     pub const meta: Meta(Object) = .{
         .table = .object,
-        .layer = .derived,
+        .layer = .{ .derived = .objects },
         .key = &.{.oid},
         .select = &.{
             select(Object, .class_code, .heap, &.{}, .next_key_part),
@@ -908,7 +893,7 @@ pub const Control = extern struct {
 
     pub const meta: Meta(Control) = .{
         .table = .control,
-        .layer = .derived,
+        .layer = .{ .derived = .graph },
         .sorted = &.{.object},
     };
 };
@@ -1009,7 +994,7 @@ pub const Node = extern struct {
 
     pub const meta: Meta(Node) = .{
         .table = .node,
-        .layer = .derived,
+        .layer = .{ .derived = .graph },
         .sorted = &.{.object},
         .select = &.{
             select(Node, .what, .kind, &.{ .{ .when = .primitive, .is = .{ .code = .primitive } }, .{ .when = .sub_vi, .is = .{ .row = .link } }, .{ .when = .structure, .is = .{ .row = .structure } }, .{ .when = .constant, .is = .{ .row = .constant } }, .{ .when = .panel_terminal, .is = .{ .row = .control } }, .{ .when = .border, .is = .{ .row = .terminal } }, .{ .when = .xnode, .is = .{ .row = .image } }, .{ .when = .variable, .is = .{ .row = .link } } }, .nothing),
@@ -1118,7 +1103,7 @@ pub const Terminal = extern struct {
 
     pub const meta: Meta(Terminal) = .{
         .table = .terminal,
-        .layer = .derived,
+        .layer = .{ .derived = .graph },
         .sorted = &.{.node},
     };
 };
@@ -1204,7 +1189,7 @@ pub const Wire = extern struct {
 
     pub const meta: Meta(Wire) = .{
         .table = .wire,
-        .layer = .derived,
+        .layer = .{ .derived = .graph },
         .sorted = &.{.object},
         .select = &.{
             select(Wire, .type_code, .flags, &.{.{ .when = .{ .has_type_code = true }, .is = .{ .code = .type_code } }}, .nothing),
@@ -1270,7 +1255,7 @@ pub const WireEnd = extern struct {
 
     pub const meta: Meta(WireEnd) = .{
         .table = .wire_end,
-        .layer = .derived,
+        .layer = .{ .derived = .graph },
     };
 };
 
@@ -1304,7 +1289,7 @@ pub const WireSegment = extern struct {
 
     pub const meta: Meta(WireSegment) = .{
         .table = .wire_segment,
-        .layer = .derived,
+        .layer = .{ .derived = .graph },
     };
 };
 
@@ -1400,7 +1385,7 @@ pub const Constant = extern struct {
 
     pub const meta: Meta(Constant) = .{
         .table = .constant,
-        .layer = .derived,
+        .layer = .{ .derived = .constants },
     };
 };
 
@@ -1424,7 +1409,7 @@ pub const TypeView = extern struct {
 
     pub const meta: Meta(TypeView) = .{
         .table = .type_view,
-        .layer = .derived,
+        .layer = .{ .derived = .type_views },
     };
 };
 
@@ -1462,7 +1447,7 @@ pub const TypeMember = extern struct {
 
     pub const meta: Meta(TypeMember) = .{
         .table = .type_member,
-        .layer = .derived,
+        .layer = .{ .derived = .type_views },
     };
 };
 
@@ -1477,7 +1462,7 @@ pub const LinkName = extern struct {
 
     pub const meta: Meta(LinkName) = .{
         .table = .link_name,
-        .layer = .derived,
+        .layer = .{ .derived = .links },
     };
 };
 
@@ -1508,7 +1493,7 @@ pub const LinkPath = extern struct {
 
     pub const meta: Meta(LinkPath) = .{
         .table = .link_path,
-        .layer = .derived,
+        .layer = .{ .derived = .links },
         .sorted = &.{.link},
     };
 };
@@ -1583,7 +1568,7 @@ pub const Draw = extern struct {
 
     pub const meta: Meta(Draw) = .{
         .table = .draw,
-        .layer = .derived,
+        .layer = .{ .derived = .graph },
     };
 };
 
@@ -1614,7 +1599,7 @@ pub const Label = extern struct {
 
     pub const meta: Meta(Label) = .{
         .table = .label,
-        .layer = .derived,
+        .layer = .{ .derived = .texts },
         .sorted = &.{.object},
     };
 };
@@ -1632,7 +1617,7 @@ pub const TextRun = extern struct {
 
     pub const meta: Meta(TextRun) = .{
         .table = .text_run,
-        .layer = .derived,
+        .layer = .{ .derived = .texts },
     };
 };
 
@@ -1672,7 +1657,7 @@ pub const ObjectText = extern struct {
 
     pub const meta: Meta(ObjectText) = .{
         .table = .object_text,
-        .layer = .derived,
+        .layer = .{ .derived = .texts },
         .sorted = &.{.object},
     };
 };
@@ -1712,7 +1697,7 @@ pub const Structure = extern struct {
 
     pub const meta: Meta(Structure) = .{
         .table = .structure,
-        .layer = .derived,
+        .layer = .{ .derived = .structures },
         .sorted = &.{.object},
     };
 };
@@ -1739,7 +1724,7 @@ pub const Frame = extern struct {
 
     pub const meta: Meta(Frame) = .{
         .table = .frame,
-        .layer = .derived,
+        .layer = .{ .derived = .structures },
         .sorted = &.{.structure},
     };
 };
@@ -1781,7 +1766,7 @@ pub const CaseRange = extern struct {
 
     pub const meta: Meta(CaseRange) = .{
         .table = .case_range,
-        .layer = .derived,
+        .layer = .{ .derived = .structures },
     };
 };
 
@@ -1799,7 +1784,7 @@ pub const Reference = extern struct {
 
     pub const meta: Meta(Reference) = .{
         .table = .reference,
-        .layer = .derived,
+        .layer = .{ .derived = .objects },
     };
 };
 
@@ -1815,7 +1800,7 @@ pub const Utf8Text = extern struct {
 
     pub const meta: Meta(Utf8Text) = .{
         .table = .utf8_text,
-        .layer = .derived,
+        .layer = .{ .derived = .utf8 },
         .key = &.{.source},
         .sorted = &.{.source},
     };
@@ -1842,7 +1827,7 @@ pub const Coverage = extern struct {
 
     pub const meta: Meta(Coverage) = .{
         .table = .coverage,
-        .layer = .derived,
+        .layer = .{ .derived = .coverage },
         .sorted = &.{.section},
     };
 };
@@ -1912,7 +1897,7 @@ pub const Fault = extern struct {
 
     pub const meta: Meta(Fault) = .{
         .table = .fault,
-        .layer = .derived,
+        .layer = .{ .derived = .parse },
     };
 };
 
@@ -1959,7 +1944,7 @@ pub const Extent = extern struct {
 
     pub const meta: Meta(Extent) = .{
         .table = .extent,
-        .layer = .derived,
+        .layer = .{ .derived = .extents },
         .select = &.{
             select(Extent, .row, .table, &.{}, .selected_table_row),
         },
@@ -2000,7 +1985,7 @@ pub const UndecodedRange = extern struct {
 
     pub const meta: Meta(UndecodedRange) = .{
         .table = .undecoded_range,
-        .layer = .derived,
+        .layer = .{ .derived = .undecoded },
         .sorted = &.{.at},
         .select = &.{
             select(UndecodedRange, .row, .table, &.{}, .selected_table_row),
@@ -2137,7 +2122,7 @@ pub const word: Meta(Word) = .{
 /// lists of numbers owned by rows of derived tables
 pub const derived_word: Meta(Word) = .{
     .table = .derived_word,
-    .layer = .derived,
+    .layer = .{ .derived = .constants },
 };
 
 /// The row of LW_T_TEXT and of LW_T_DERIVED_TEXT, which share it.
@@ -2155,7 +2140,7 @@ pub const text: Meta(Text) = .{
 /// lists of texts owned by rows of derived tables
 pub const derived_text: Meta(Text) = .{
     .table = .derived_text,
-    .layer = .derived,
+    .layer = .{ .derived = .graph },
 };
 
 /// STORED: the heaps

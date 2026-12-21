@@ -20,31 +20,12 @@ const Block = doc_file.Block;
 const Table = api.Table;
 const gpa = doc_file.gpa;
 
-pub const link_tables = [_]Table{ .link_name, .link_path };
-pub const summary_tables = [_]Table{.summary};
-pub const text_tables = [_]Table{ .object_text, .label, .text_run };
-pub const structure_tables = [_]Table{ .structure, .frame, .case_range };
-pub const constant_tables = [_]Table{ .constant, .derived_word };
-pub const graph_tables = [_]Table{ .node, .terminal, .wire, .wire_end, .wire_segment, .control, .draw, .derived_text };
-
-pub fn Blocks(comptime group: []const Table) type {
-    return struct {
-        blocks: [group.len]?*Block = @splat(null),
-
-        pub const tables = group;
-
-        pub fn release(r: *@This()) void {
-            for (r.blocks) |b| if (b) |x| x.release();
-        }
-    };
-}
-
-pub const Links = Blocks(&link_tables);
-pub const Summary = Blocks(&summary_tables);
-pub const Texts = Blocks(&text_tables);
-pub const Structures = Blocks(&structure_tables);
-pub const Constants = Blocks(&constant_tables);
-pub const Graph = Blocks(&graph_tables);
+pub const Links = doc_file.Group(.links);
+pub const Summary = doc_file.Group(.summary);
+pub const Texts = doc_file.Group(.texts);
+pub const Structures = doc_file.Group(.structures);
+pub const Constants = doc_file.Group(.constants);
+pub const Graph = doc_file.Group(.graph);
 
 pub const Result = struct {
     links: Links = .{},
@@ -73,8 +54,8 @@ fn block(comptime T: type, items: []const T) error{OutOfMemory}!*Block {
 fn linkBlocks(doc: *const Doc, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!Links {
     var out: Links = .{};
     errdefer out.release();
-    out.blocks[0] = try Block.fromSlice(api.LinkName, try paths.names(doc));
-    out.blocks[1] = try Block.fromSlice(api.LinkPath, try paths.build(doc, texts));
+    out.put(.link_name, try Block.fromSlice(api.LinkName, try paths.names(doc)));
+    out.put(.link_path, try Block.fromSlice(api.LinkPath, try paths.build(doc, texts)));
     return out;
 }
 
@@ -86,7 +67,7 @@ pub fn links(doc: *const Doc) error{OutOfMemory}!Links {
 
 fn summaryBlocks(doc: *const Doc, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!Summary {
     var out: Summary = .{};
-    out.blocks[0] = try block(api.Summary, &.{try summary.build(doc, doc.get(.object), texts)});
+    out.put(.summary, try block(api.Summary, &.{try summary.build(doc, doc.get(.object), texts)}));
     return out;
 }
 
@@ -99,26 +80,26 @@ fn textBlocks(ctx: *const graph.Ctx) error{OutOfMemory}!Texts {
 fn textBlocksOf(t: *const texts_file.Out) error{OutOfMemory}!Texts {
     var out: Texts = .{};
     errdefer out.release();
-    out.blocks[0] = try block(api.ObjectText, t.texts);
-    out.blocks[1] = try block(api.Label, t.labels);
-    out.blocks[2] = try block(api.TextRun, t.runs);
+    out.put(.object_text, try block(api.ObjectText, t.texts));
+    out.put(.label, try block(api.Label, t.labels));
+    out.put(.text_run, try block(api.TextRun, t.runs));
     return out;
 }
 
 fn structureBlocks(s: *const structures.Out) error{OutOfMemory}!Structures {
     var out: Structures = .{};
     errdefer out.release();
-    out.blocks[0] = try block(api.Structure, s.structures.items);
-    out.blocks[1] = try block(api.Frame, s.frames.items);
-    out.blocks[2] = try block(api.CaseRange, s.ranges.items);
+    out.put(.structure, try block(api.Structure, s.structures.items));
+    out.put(.frame, try block(api.Frame, s.frames.items));
+    out.put(.case_range, try block(api.CaseRange, s.ranges.items));
     return out;
 }
 
 fn constantBlocks(k: *const constants.Out) error{OutOfMemory}!Constants {
     var out: Constants = .{};
     errdefer out.release();
-    out.blocks[0] = try block(api.Constant, k.rows);
-    out.blocks[1] = try block(api.Word, k.dims);
+    out.put(.constant, try block(api.Constant, k.rows));
+    out.put(.derived_word, try block(api.Word, k.dims));
     return out;
 }
 
@@ -175,9 +156,9 @@ pub fn compute(ctx: *const graph.Ctx, reach: Reach) error{OutOfMemory}!Result {
     out.structures = try structureBlocks(&s);
     out.constants = try constantBlocks(&k);
     if (reach == .all) try wireUp(ctx, &x, &s, &k, &p, &n, &out);
-    out.graph.blocks[0] = try block(api.Node, n.nodes.items);
-    out.graph.blocks[1] = try block(api.Terminal, n.terminals.items);
-    out.graph.blocks[7] = try block(api.Text, texts.items);
+    out.graph.put(.node, try block(api.Node, n.nodes.items));
+    out.graph.put(.terminal, try block(api.Terminal, n.terminals.items));
+    out.graph.put(.derived_text, try block(api.Text, texts.items));
     try settleEncoding(doc, &out);
     return out;
 }
@@ -193,7 +174,7 @@ fn settleEncoding(doc: *const Doc, out: *Result) error{OutOfMemory}!void {
     defer spans.deinit(gpa);
     try utf8.textSpans(doc, &tables, &spans);
     const verdict = encoding.ofDocument(doc, spans.items);
-    const row: *api.Summary = @ptrCast(@alignCast(out.summary.blocks[0].?.bytes.ptr));
+    const row: *api.Summary = @ptrCast(@alignCast(out.summary.get(.summary).?.bytes.ptr));
     row.text_encoding = @fromBackingInt(@backingInt(verdict.encoding));
     row.text_encoding_basis = @fromBackingInt(@backingInt(verdict.basis));
 }
@@ -248,9 +229,9 @@ fn wireUp(ctx: *const graph.Ctx, x: *const attach.Index, s: *const structures.Ou
             p.rows[p.control_of[d]].terminal_node = .of(row);
         }
     }
-    out.graph.blocks[6] = try Block.fromSlice(api.Draw, try draw.build(ctx, x, k, &w, n.terminals.items));
-    out.graph.blocks[2] = try block(api.Wire, w.wires.items);
-    out.graph.blocks[3] = try block(api.WireEnd, w.ends.items);
-    out.graph.blocks[4] = try block(api.WireSegment, w.segments.items);
-    out.graph.blocks[5] = try block(api.Control, p.rows);
+    out.graph.put(.draw, try Block.fromSlice(api.Draw, try draw.build(ctx, x, k, &w, n.terminals.items)));
+    out.graph.put(.wire, try block(api.Wire, w.wires.items));
+    out.graph.put(.wire_end, try block(api.WireEnd, w.ends.items));
+    out.graph.put(.wire_segment, try block(api.WireSegment, w.segments.items));
+    out.graph.put(.control, try block(api.Control, p.rows));
 }
