@@ -54,7 +54,8 @@ pub fn Ref(comptime t: anytype) type {
 
         /// The row it names among `rows`, or null when it lies past them.
         pub fn get(r: Self, rows: anytype) ?@TypeOf(rows[0]) {
-            return if (@backingInt(r) < rows.len) rows[@backingInt(r)] else null;
+            if (@backingInt(r) >= rows.len) return null;
+            return rows[@backingInt(r)];
         }
     };
 }
@@ -321,7 +322,8 @@ pub fn Optional(comptime T: type) type {
 
         /// The value, or null for none.
         pub fn value(o: Self) ?T {
-            return if (o == .none) null else if (is_ref) @fromBackingInt(@backingInt(o)) else @backingInt(o);
+            if (o == .none) return null;
+            return if (is_ref) @fromBackingInt(@backingInt(o)) else @backingInt(o);
         }
 
         /// The field holding `v`, or none for null.
@@ -342,7 +344,8 @@ pub fn Optional(comptime T: type) type {
 
         /// The row number, or null for none.
         pub fn index(r: Self) ?B {
-            return if (r == .none) null else @backingInt(r);
+            if (r == .none) return null;
+            return @backingInt(r);
         }
 
         /// The row it names among `rows`; `r` is not none.
@@ -353,7 +356,8 @@ pub fn Optional(comptime T: type) type {
 
         /// The row it names among `rows`, or null when it is none or lies past them.
         pub fn get(r: Self, rows: anytype) ?@TypeOf(rows[0]) {
-            return if (@backingInt(r) < rows.len) rows[@backingInt(r)] else null;
+            if (@backingInt(r) >= rows.len) return null;
+            return rows[@backingInt(r)];
         }
     };
 }
