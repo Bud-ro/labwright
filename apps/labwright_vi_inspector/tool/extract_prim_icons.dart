@@ -95,7 +95,7 @@ void main() {
           op ??
           (classCode != null
               ? 'class 0x${classCode.toRadixString(16)}'
-              : '(uncatalogued)');
+              : '(uncataloged)');
       final base = baseOf(key);
       final inferred = extraction.inferredBorders[base];
       final softNote = extraction.softOnly.contains(base)
@@ -130,7 +130,7 @@ void main() {
     for (final key in extraction.watermarkedOnlyKeys) {
       if (handKeys.contains(key)) {
         manifest.writeln(
-          '| ${_assetFileOf(outDir, key) ?? key} | ${primitiveName(int.tryParse(key.replaceFirst('prim', '')) ?? -1) ?? '(uncatalogued)'} | | hand-drawn: seen only in watermarked snippets |',
+          '| ${_assetFileOf(outDir, key) ?? key} | ${primitiveName(int.tryParse(key.replaceFirst('prim', '')) ?? -1) ?? '(uncataloged)'} | | hand-drawn: seen only in watermarked snippets |',
         );
         written++;
       } else {

@@ -125,7 +125,7 @@ void main() {
     expect(unknown, isEmpty);
   });
 
-  test('every property value decodes by its type and its catalogue entry, and its payload survives re-encoding', () {
+  test('every property value decodes by its type and its catalog entry, and its payload survives re-encoding', () {
     final differ = <String>{};
     final notByteArrays = <String>{};
     for (final (file, property) in everyProperty()) {

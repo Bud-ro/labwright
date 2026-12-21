@@ -39,7 +39,7 @@ Future<void> main(List<String> args) async {
     }
   }
 
-  stdout.writeln('\n== catalogue entries the reference corroborates: ${matched.length}/${PrimOp.values.length} ==');
+  stdout.writeln('\n== catalog entries the reference corroborates: ${matched.length}/${PrimOp.values.length} ==');
   for (final basis in {for (final op in PrimOp.values) op.basis}) {
     final of = PrimOp.values.where((op) => op.basis == basis).toList();
     final hit = of.where(matched.containsKey).length;
@@ -85,7 +85,7 @@ Future<void> main(List<String> args) async {
     );
   }
 
-  stdout.writeln('\n== catalogue names the reference does not carry: ${unmatched.length} ==');
+  stdout.writeln('\n== catalog names the reference does not carry: ${unmatched.length} ==');
   for (final op in unmatched) {
     stdout.writeln('  ${op.id}  ${op.opName}  [${op.basis}]');
   }
@@ -93,7 +93,7 @@ Future<void> main(List<String> args) async {
   final claimed = matched.values.map((t) => t.slug).toSet();
   final unclaimed = byName.values.where((t) => !claimed.contains(t.slug)).toList()
     ..sort((a, b) => a.title.compareTo(b.title));
-  stdout.writeln('\n== reference topics no catalogue entry claims: ${unclaimed.length} ==');
+  stdout.writeln('\n== reference topics no catalog entry claims: ${unclaimed.length} ==');
   final functions = unclaimed.where((t) => t.kind == 'Function').toList();
   stdout.writeln('   (${functions.length} of them are Functions — the block-diagram primitives)');
   for (final topic in functions) {

@@ -349,7 +349,7 @@ LvTypeMapping mapLvType(LvType type, [int depth = 0, LvDeclarations? declaration
       return _mapTypeDef(type, depth, declarations);
     default:
       return LvTypeMapping.unmapped(
-        'type code 0x${type.rawCode.toRadixString(16)} is not catalogued',
+        'type code 0x${type.rawCode.toRadixString(16)} is not cataloged',
         unmappedCode: type.rawCode,
       );
   }

@@ -489,7 +489,7 @@ String? _primDetail(SceneObject object, DiagramScene scene) {
       'icon $name${status == null ? ' (no asset)' : ' ${status.name}'}';
   if (scenePrimResId(object) case final primResId?) {
     final opPart = switch (primitiveName(primResId)) {
-      null => 'primResID $primResId (uncatalogued — numeric id only)',
+      null => 'primResID $primResId (uncataloged — numeric id only)',
       final op =>
         'primResID $primResId = $op (${primitiveBasis(primResId)?.name})',
     };

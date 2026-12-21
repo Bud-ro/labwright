@@ -274,7 +274,7 @@ const Set<String> kHelpOracleUncorroborated = {
 };
 
 void main() {
-  test('the published reference corroborates the catalogue name for name', () {
+  test('the published reference corroborates the catalog name for name', () {
     expect(
       {for (final op in PrimOp.values) op.opName}.difference(kHelpOracleTerminals.keys.toSet()),
       kHelpOracleUncorroborated,

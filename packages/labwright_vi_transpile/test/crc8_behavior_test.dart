@@ -11,7 +11,7 @@ import 'generated/crc8.g.dart';
 import 'snippets.dart';
 
 typedef Crc8Variant = ({String name, int poly, int init, bool refIn, bool refOut, int xorOut, int check});
-const List<Crc8Variant> kCrc8Catalogue = [
+const List<Crc8Variant> kCrc8Catalog = [
   (name: 'CRC-8', poly: 0x07, init: 0x00, refIn: false, refOut: false, xorOut: 0x00, check: 0xF4),
   (name: 'CRC-8/CDMA2000', poly: 0x9B, init: 0xFF, refIn: false, refOut: false, xorOut: 0x00, check: 0xDA),
   (name: 'CRC-8/DARC', poly: 0x39, init: 0x00, refIn: true, refOut: true, xorOut: 0x00, check: 0x15),
@@ -62,7 +62,7 @@ List<List<int>> messages() => [
 void main() {
   test('the reference CRC-8 reproduces every published check value', () {
     final check = latin1.encode('123456789');
-    for (final variant in kCrc8Catalogue) {
+    for (final variant in kCrc8Catalog) {
       expect(
         crc8Reference(
           check,
@@ -78,15 +78,15 @@ void main() {
     }
   });
 
-  test('no catalogued CRC-8 reflects its output and applies a non-zero Xor Out', () {
-    for (final variant in kCrc8Catalogue) {
+  test('no cataloged CRC-8 reflects its output and applies a non-zero Xor Out', () {
+    for (final variant in kCrc8Catalog) {
       expect(variant.refOut && variant.xorOut != 0, isFalse, reason: variant.name);
     }
   });
 
   test('the code lowered from crc8.vi agrees with the reference byte for byte', () {
     var comparisons = 0;
-    for (final variant in kCrc8Catalogue) {
+    for (final variant in kCrc8Catalog) {
       for (final message in messages()) {
         final expected = crc8Reference(
           message,
@@ -111,7 +111,7 @@ void main() {
         comparisons++;
       }
     }
-    expect(comparisons, kCrc8Catalogue.length * messages().length);
+    expect(comparisons, kCrc8Catalog.length * messages().length);
   });
 
   test('the checked-in generated source is exactly what the block diagram lowers to', () {
