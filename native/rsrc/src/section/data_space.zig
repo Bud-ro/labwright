@@ -35,9 +35,6 @@ const width = struct {
     const widest = 32;
 };
 
-const path_magic = "PTH";
-const path_first_form = '0';
-const path_last_form = '2';
 const class_name_pad = 4;
 const dimension_mask = 0x7fffffff;
 const max_depth = 64;
@@ -113,8 +110,7 @@ const Walk = struct {
 
     fn pathEnd(w: *Walk, at: usize) Fault!usize {
         if (at > w.data.len or width.path_head > w.data.len - at) return w.fail(at);
-        const form = w.data[at + path_magic.len];
-        if (!std.mem.eql(u8, w.data[at..][0..path_magic.len], path_magic) or form < path_first_form or form > path_last_form) return w.fail(at);
+        if (!types.isPathMagic(w.data[at..][0..types.path_magic.len])) return w.fail(at);
         return w.fixed(at + width.path_head, be32(w.data, at + width.length_word));
     }
 

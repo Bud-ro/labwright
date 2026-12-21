@@ -8,6 +8,7 @@ const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const heap = @import("../section/heap.zig");
 const cat = @import("../catalog/classes.zig");
+const codes = @import("../catalog/codes.zig");
 const types = @import("../section/types.zig");
 const primitives = @import("../catalog/primitives.zig");
 const graph = @import("graph.zig");
@@ -17,7 +18,6 @@ const adopt = @import("../section/adopt.zig");
 const Doc = doc_file.Doc;
 const Span = api.Span;
 const Role = api.ClassRole;
-const Tag = api.Key(.tag, api.Fourcc);
 const none = api.none;
 const gpa = doc_file.gpa;
 
@@ -32,11 +32,6 @@ const printable_first = 0x20;
 const printable_end = 0x7f;
 const rect_len = 8;
 const first_heap_type = 2;
-
-const tags = struct {
-    const diagram: Tag = .of("BDHb");
-    const panel: Tag = .of("FPHb");
-};
 
 const no_colors: api.table.Colors = .{ .background = .none, .foreground = .none, .content = .none, .chrome = .none };
 
@@ -493,7 +488,7 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     const heaps = doc.get(.heap);
     var spans: [2]struct { first: u32, end: u32 } = undefined;
     for ([_]api.HeapKind{ .diagram, .panel }, 0..) |kind, k| {
-        const tag = if (kind == .diagram) tags.diagram else tags.panel;
+        const tag = codes.heapTag(kind);
         b.kind = kind;
         const kind_first: u32 = @intCast(b.objects.items.len);
         for (sections) |s| {
@@ -595,11 +590,11 @@ fn typeJoin(doc: *const Doc) Join {
     var dthp: ?api.HeapTypeList = null;
     var pool: ?api.TypePool = null;
     for (doc.get(.section)) |s| {
-        if (s.tag == adopt.tag.dthp and dthp == null) {
+        if (s.tag == codes.tagOf(.DTHP) and dthp == null) {
             if (s.body_table != .heap_type_list) return j;
             dthp = s.body.at(doc.get(.heap_type_list));
         }
-        if (s.tag == adopt.tag.vctp and pool == null) {
+        if (s.tag == codes.tagOf(.VCTP) and pool == null) {
             if (s.body_table != .type_pool) return j;
             pool = s.body.at(doc.get(.type_pool));
         }

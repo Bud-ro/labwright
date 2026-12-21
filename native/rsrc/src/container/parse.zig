@@ -14,7 +14,8 @@ const adopt = @import("../section/adopt.zig");
 const types = @import("../section/types.zig");
 const Builder = doc_file.Builder;
 const Doc = doc_file.Doc;
-const Tag = api.Key(.tag, api.Fourcc);
+const codes = @import("../catalog/codes.zig");
+const Tag = codes.Tag;
 const gpa = doc_file.gpa;
 
 const Error = error{ NotRsrc, Truncated, Damaged, TooLarge, OutOfMemory };
@@ -64,11 +65,10 @@ pub const descriptor = struct {
     pub const word16 = 16;
 };
 
-const heap_tags = [_]Tag{ .of("BDHb"), .of("FPHb") };
-const pre80_p_heaps = [_]Tag{ .of("BDHP"), .of("FPHP") };
+const pre80_p_heaps = [_]Tag{ codes.tagOf(.BDHP), codes.tagOf(.FPHP) };
 
 fn isHeapTag(tag: Tag) bool {
-    return tag == heap_tags[0] or tag == heap_tags[1];
+    return std.mem.indexOfScalar(Tag, &codes.heap_tags, tag) != null;
 }
 
 const be16 = types.be16;

@@ -13,30 +13,49 @@ const declared = @import("declared.zig");
 const Builder = doc_file.Builder;
 const Doc = doc_file.Doc;
 const Table = api.Table;
-const Tag = api.Key(.tag, api.Fourcc);
+const codes = @import("../catalog/codes.zig");
+const Tag = codes.Tag;
 const VersionWord = api.table.VersionWord;
 const Reason = rules.FaultReason;
 const gpa = doc_file.gpa;
 pub const Out = types.Out;
 
-pub const tag = struct {
-    pub const vctp: Tag = .of("VCTP");
-    const tm80: Tag = .of("TM80");
-    pub const dthp: Tag = .of("DTHP");
-    const dfds: Tag = .of("DFDS");
-    pub const vers: Tag = .of("vers");
-    const ucrf: Tag = .of("UCRF");
-    pub const library: api.Fourcc = .of("LVAR");
-    const link_tags = [_]Tag{ .of("LIvi"), .of("LIbd"), .of("LIfp"), .of("LIds") };
+/// The kind of file that is a VI library.
+pub const library: api.Fourcc = .of("LVAR");
 
-    fn isLink(t: Tag) bool {
-        return std.mem.indexOfScalar(Tag, &link_tags, t) != null;
-    }
-};
+/// The id of the `vers` section that holds the version that saved the file.
+pub const saving_version_id = 4;
 
 const version_len = 4;
 
-pub const heads = [_]Table{ .type_pool, .type_map, .heap_type_list, .data_space, .link_list } ++ declared.heads;
+/// The passes of `adoptAll`, each over the opaque sections it reads, in the order of what each needs
+/// of those before it: the type pool that the type maps resolve in, the maps that the data spaces
+/// walk, and last the declared sections, `vers` among them.
+const Pass = enum {
+    type_pool,
+    type_map,
+    heap_type_list,
+    link_list,
+    data_space,
+    declared,
+
+    fn table(comptime p: Pass) Table {
+        return @field(Table, @tagName(p));
+    }
+
+    fn reads(comptime p: Pass, t: Tag) bool {
+        if (p == .declared) return true;
+        return std.mem.indexOfScalar(Tag, comptime codes.tagsReadInto(p.table()), t) != null;
+    }
+};
+
+pub const heads = blk: {
+    var out: []const Table = &.{};
+    for (std.meta.tags(Pass)) |p| {
+        if (p != .declared) out = out ++ .{p.table()};
+    }
+    break :blk out[0..out.len].* ++ declared.heads;
+};
 
 /// Whether a section whose body table is `body_table` holds rows adopted from its bytes, which `encode` writes back.
 pub fn isAdopted(body_table: Table) bool {
@@ -124,6 +143,63 @@ const Adopter = struct {
     }
 };
 
+fn readPass(c: *Adopter, comptime pass: Pass, row: u32, found: *Found) error{OutOfMemory}!void {
+    const b = c.b;
+    const span = c.body(row);
+    const bytes = b.pool.items[span.at..][0..span.len];
+    switch (pass) {
+        .type_pool => {
+            const m = b.mark();
+            const head = try c.tried(row, m, types.decodePool(b, bytes, span.at, row), .types_undecoded) orelse return;
+            if (try c.adopt(row, .type_pool, head, m) and found.file_pool == null) found.file_pool = head;
+        },
+        .type_map => {
+            const m = b.mark();
+            const head = try c.tried(row, m, maps.decodeMap(b, bytes, span.at, row, found.file_pool), .type_map_undecoded) orelse return;
+            if (try c.adopt(row, .type_map, head, m)) try found.map_ordinals.append(gpa, ordinal(b, row));
+        },
+        .heap_type_list => {
+            const m = b.mark();
+            const head = try c.tried(row, m, maps.decodeHeapTypes(b, bytes, span.at, row), .heap_type_list_undecoded) orelse return;
+            _ = try c.adopt(row, .heap_type_list, head, m);
+        },
+        .link_list => {
+            const m = b.mark();
+            const d = (try links.decode(b, bytes, span.at, row, governing(b, row, found.own))) orelse {
+                b.restore(m);
+                return c.fault(row, 0, .link_undecoded);
+            };
+            if (try c.adopt(row, .link_list, d.row, m)) {
+                if (d.stop) |at| try c.fault(row, at, .link_stopped);
+            }
+        },
+        .data_space => {
+            const k = ordinal(b, row);
+            var map: ?u32 = null;
+            for (found.map_ordinals.items, 0..) |o, mi| {
+                if (o == k) map = @intCast(mi);
+            }
+            const version = found.own orelse return c.fault(row, 0, .data_space_no_context);
+            const map_row = map orelse return c.fault(row, 0, .data_space_no_context);
+            const pool = b.tables.type_map.items[map_row].pool.index() orelse return c.fault(row, 0, .data_space_no_context);
+            const m = b.mark();
+            const d = (try data_space.decode(b, bytes, span.at, row, .{ .map = map_row, .pool = pool, .version = version }, &c.steps)) orelse {
+                b.restore(m);
+                return c.fault(row, 0, .data_space_undecoded);
+            };
+            if (try c.adopt(row, .data_space, d.row, m)) {
+                if (d.fault_at) |at| try c.fault(row, at, .data_space_stopped);
+            }
+        },
+        .declared => {
+            const m = b.mark();
+            const head = try c.tried(row, m, declared.decode(b, b.tables.section.items[row].tag, bytes, span.at, row, .{ .version = governing(b, row, found.own), .steps = &c.steps }), .declared_undecoded) orelse return;
+            const h = head orelse return;
+            _ = try c.adopt(row, h.table, h.row, m);
+        },
+    }
+}
+
 fn mismatchAt(a: []const u8, b: []const u8) usize {
     return std.mem.indexOfDiff(u8, a, b) orelse @min(a.len, b.len);
 }
@@ -142,7 +218,7 @@ pub const OpaqueBodies = struct { opaques: []const api.Opaque, pool: []const u8 
 /// its body while it is opaque and `bodies` holds that body; null when it has neither.
 pub fn firstVersion(sections: []const api.Section, versions: []const api.Version, bodies: ?OpaqueBodies) ?VersionWord {
     for (sections) |s| {
-        if (s.tag != tag.vers) continue;
+        if (s.tag != codes.tagOf(.vers)) continue;
         if (s.body_table == .version) return s.body.at(versions).version;
         const o = bodies orelse return null;
         if (s.body_table != .@"opaque") return null;
@@ -156,10 +232,10 @@ pub fn firstVersion(sections: []const api.Section, versions: []const api.Version
 /// The version word that governs the reading of section `row`: the file's own, or in a library the
 /// version of the file the library holds under the same id.
 fn governing(b: *const Builder, row: u32, own: ?VersionWord) ?VersionWord {
-    if (b.tables.file.items.len == 0 or b.tables.file.items[0].kind != tag.library) return own;
+    if (b.tables.file.items.len == 0 or b.tables.file.items[0].kind != library) return own;
     const id = b.tables.section.items[row].id;
     for (b.tables.section.items) |s| {
-        if (s.tag != tag.ucrf or s.id != id) continue;
+        if (s.tag != codes.tagOf(.UCRF) or s.id != id) continue;
         if (s.body_table != .file) return null;
         const inner = s.body.at(b.inners.items);
         return firstVersion(inner.get(.section), inner.get(.version), .{ .opaques = inner.get(.@"opaque"), .pool = inner.poolBytes() });
@@ -167,95 +243,29 @@ fn governing(b: *const Builder, row: u32, own: ?VersionWord) ?VersionWord {
     return null;
 }
 
+/// What the passes of `adoptAll` hand to the passes after them.
+const Found = struct {
+    /// the first type pool adopted
+    file_pool: ?u32 = null,
+    /// the ordinal among the type-map sections of each type map adopted, by row
+    map_ordinals: std.ArrayList(u32) = .empty,
+    own: ?VersionWord,
+};
+
 /// Tries every opaque section of the parse against the decoder for its tag, and adopts each whose rows encode to its bytes.
 pub fn adoptAll(b: *Builder) error{OutOfMemory}!void {
     var c: Adopter = .{ .b = b };
     defer c.deinit();
     try c.dropped.appendNTimes(gpa, false, b.tables.@"opaque".items.len);
+    var found: Found = .{ .own = firstVersion(b.tables.section.items, b.tables.version.items, .{ .opaques = b.tables.@"opaque".items, .pool = b.pool.items }) };
+    defer found.map_ordinals.deinit(gpa);
     const n: u32 = @intCast(b.tables.section.items.len);
-    var file_pool: ?u32 = null;
-    for (0..n) |i| {
-        const row: u32 = @intCast(i);
-        if (b.tables.section.items[row].tag != tag.vctp or !c.isOpaque(row)) continue;
-        const span = c.body(row);
-        const m = b.mark();
-        const head = try c.tried(row, m, types.decodePool(b, b.pool.items[span.at..][0..span.len], span.at, row), .types_undecoded) orelse continue;
-        if (try c.adopt(row, .type_pool, head, m) and file_pool == null) file_pool = head;
-    }
-    var map_ordinals: std.ArrayList(u32) = .empty;
-    defer map_ordinals.deinit(gpa);
-    for (0..n) |i| {
-        const row: u32 = @intCast(i);
-        if (b.tables.section.items[row].tag != tag.tm80 or !c.isOpaque(row)) continue;
-        const span = c.body(row);
-        const m = b.mark();
-        const head = try c.tried(row, m, maps.decodeMap(b, b.pool.items[span.at..][0..span.len], span.at, row, file_pool), .type_map_undecoded) orelse continue;
-        if (try c.adopt(row, .type_map, head, m)) try map_ordinals.append(gpa, ordinal(b, row));
-    }
-    for (0..n) |i| {
-        const row: u32 = @intCast(i);
-        if (b.tables.section.items[row].tag != tag.dthp or !c.isOpaque(row)) continue;
-        const span = c.body(row);
-        const m = b.mark();
-        const head = try c.tried(row, m, maps.decodeHeapTypes(b, b.pool.items[span.at..][0..span.len], span.at, row), .heap_type_list_undecoded) orelse continue;
-        _ = try c.adopt(row, .heap_type_list, head, m);
-    }
-    const own = firstVersion(b.tables.section.items, b.tables.version.items, .{ .opaques = b.tables.@"opaque".items, .pool = b.pool.items });
-    for (0..n) |i| {
-        const row: u32 = @intCast(i);
-        if (!tag.isLink(b.tables.section.items[row].tag) or !c.isOpaque(row)) continue;
-        const span = c.body(row);
-        const m = b.mark();
-        const decoded = try links.decode(b, b.pool.items[span.at..][0..span.len], span.at, row, governing(b, row, own));
-        const d = decoded orelse {
-            b.restore(m);
-            try c.fault(row, 0, .link_undecoded);
-            continue;
-        };
-        if (try c.adopt(row, .link_list, d.row, m)) {
-            if (d.stop) |at| try c.fault(row, at, .link_stopped);
+    inline for (comptime std.meta.tags(Pass)) |pass| {
+        for (0..n) |i| {
+            const row: u32 = @intCast(i);
+            if (!c.isOpaque(row) or !pass.reads(b.tables.section.items[row].tag)) continue;
+            try readPass(&c, pass, row, &found);
         }
-    }
-    for (0..n) |i| {
-        const row: u32 = @intCast(i);
-        if (b.tables.section.items[row].tag != tag.dfds or !c.isOpaque(row)) continue;
-        const k = ordinal(b, row);
-        var found: ?u32 = null;
-        for (map_ordinals.items, 0..) |o, mi| {
-            if (o == k) found = @intCast(mi);
-        }
-        const version = own orelse {
-            try c.fault(row, 0, .data_space_no_context);
-            continue;
-        };
-        const map = found orelse {
-            try c.fault(row, 0, .data_space_no_context);
-            continue;
-        };
-        const pool = b.tables.type_map.items[map].pool.index() orelse {
-            try c.fault(row, 0, .data_space_no_context);
-            continue;
-        };
-        const span = c.body(row);
-        const m = b.mark();
-        const decoded = try data_space.decode(b, b.pool.items[span.at..][0..span.len], span.at, row, .{ .map = map, .pool = pool, .version = version }, &c.steps);
-        const d = decoded orelse {
-            b.restore(m);
-            try c.fault(row, 0, .data_space_undecoded);
-            continue;
-        };
-        if (try c.adopt(row, .data_space, d.row, m)) {
-            if (d.fault_at) |at| try c.fault(row, at, .data_space_stopped);
-        }
-    }
-    for (0..n) |i| {
-        const row: u32 = @intCast(i);
-        if (!c.isOpaque(row)) continue;
-        const span = c.body(row);
-        const m = b.mark();
-        const head = try c.tried(row, m, declared.decode(b, b.tables.section.items[row].tag, b.pool.items[span.at..][0..span.len], span.at, row, .{ .version = governing(b, row, own), .steps = &c.steps }), .declared_undecoded) orelse continue;
-        const h = head orelse continue;
-        _ = try c.adopt(row, h.table, h.row, m);
     }
     try compact(b, c.dropped.items);
 }

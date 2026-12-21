@@ -16,6 +16,16 @@ const gpa = doc_file.gpa;
 
 pub const pre86_inline = Grammar.@"inline";
 
+/// The magic of each form of a path record; the first is the form most paths take.
+pub const path_magics = [_]*const [4]u8{ "PTH0", "PTH1", "PTH2" };
+pub const path_magic = path_magics[0];
+
+/// Whether `bytes` are the magic of a form of a path record.
+pub fn isPathMagic(bytes: *const [4]u8) bool {
+    for (path_magics) |m| if (std.mem.eql(u8, bytes, m)) return true;
+    return false;
+}
+
 pub fn be16(b: []const u8, at: usize) u16 {
     return std.mem.readInt(u16, b[at..][0..2], .big);
 }

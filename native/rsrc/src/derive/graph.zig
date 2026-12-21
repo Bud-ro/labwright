@@ -6,6 +6,8 @@ const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const adopt = @import("../section/adopt.zig");
+const codes = @import("../catalog/codes.zig");
+const types = @import("../section/types.zig");
 const cat = @import("../catalog/classes.zig");
 const Doc = doc_file.Doc;
 const Span = api.Span;
@@ -302,13 +304,6 @@ const RefIter = struct {
     }
 };
 
-const Tag = api.Key(.tag, api.Fourcc);
-
-const tags = struct {
-    const diagram: Tag = .of("BDHb");
-    const panel: Tag = .of("FPHb");
-};
-
 fn numberValue(rec: api.Record) u32 {
     return if (rec.flags.one) 1 else rec.value;
 }
@@ -499,7 +494,7 @@ fn recordText(bytes: []const u8) bool {
 }
 
 pub fn recordPath(bytes: []const u8) bool {
-    if (bytes.len <= path_fixed or !std.mem.eql(u8, bytes[0..4], "PTH0")) return false;
+    if (bytes.len <= path_fixed or !std.mem.eql(u8, bytes[0..types.path_magic.len], types.path_magic)) return false;
     if (std.mem.readInt(u16, bytes[path_count_at..][0..2], .big) == 0) return false;
     const len = bytes[path_fixed];
     if (path_fixed + 1 + @as(usize, len) > bytes.len) return false;
@@ -589,7 +584,7 @@ fn init(doc: *const Doc, objects: []const api.Object, references: []const api.Re
     const sections = doc.get(.section);
     const heaps = doc.get(.heap);
     for ([_]api.HeapKind{ .diagram, .panel }) |kind| {
-        const tag = if (kind == .diagram) tags.diagram else tags.panel;
+        const tag = codes.heapTag(kind);
         for (sections) |s| {
             if (s.tag != tag or s.body_table != .heap) continue;
             const h = s.body.at(heaps);

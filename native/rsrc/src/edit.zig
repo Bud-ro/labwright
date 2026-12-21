@@ -219,7 +219,7 @@ fn validate(doc: *const Doc) error{OutOfMemory}!?Refusal {
 fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
     const all = doc.get(.section);
     if (all.len == 0) return .{ .table = .section, .field_index = 0, .row = 0, .rule = .block_order, .reserved = .zero };
-    var seen_tags: std.AutoHashMapUnmanaged(api.Key(.tag, api.Fourcc), void) = .empty;
+    var seen_tags: std.AutoHashMapUnmanaged(@import("catalog/codes.zig").Tag, void) = .empty;
     defer seen_tags.deinit(gpa);
     const data_seen = try gpa.alloc(bool, all.len);
     defer gpa.free(data_seen);
@@ -323,6 +323,12 @@ const TypedOwned = struct {
 fn owner(o: *TypedOwned, t: Table, row: u32) ?*bool {
     const i = std.mem.indexOfScalar(Table, &adopt.heads, t).?;
     return if (row < o.flags[i].len) &o.flags[i][row] else null;
+}
+
+comptime {
+    for (adopt.heads) |t| {
+        if (@offsetOf(api.Row(t), "section") != 0 or @sizeOf(@FieldType(api.Row(t), "section")) != @sizeOf(u32)) @compileError(@tagName(t) ++ " does not hold its section in its first word, where headSection reads it");
+    }
 }
 
 fn headSection(doc: *const Doc, t: Table, row: u32) u32 {

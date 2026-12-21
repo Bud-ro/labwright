@@ -6,10 +6,10 @@ const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
 const cat = @import("../catalog/classes.zig");
+const codes = @import("../catalog/codes.zig");
 const Ctx = graph.Ctx;
 const Span = api.Span;
 const Kind = api.ObjectTextKind;
-const Tag = api.Key(.tag, api.Fourcc);
 const gpa = doc_file.gpa;
 const none = api.none;
 
@@ -22,12 +22,6 @@ const mode = struct {
 
 const font_id_bias = 3;
 const bold_weight = 1000;
-
-const tags = struct {
-    const diagram: Tag = .of("BDHb");
-    const panel: Tag = .of("FPHb");
-    const ftab: Tag = .of("FTAB");
-};
 
 fn kindOf(id: cat.OpcodeId) ?Kind {
     return switch (id) {
@@ -227,7 +221,7 @@ pub fn isLabel(o: api.Object) bool {
 
 fn fontTable(doc: *const doc_file.Doc) ?api.FontTable {
     for (doc.get(.section)) |s| {
-        if (s.tag != tags.ftab) continue;
+        if (s.tag != codes.tagOf(.FTAB)) continue;
         if (s.body_table != .font_table) return null;
         return s.body.at(doc.get(.font_table));
     }
@@ -317,7 +311,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     defer w.deinit();
     var next_object: u32 = 0;
     const heaps = doc.get(.heap);
-    for ([_]Tag{ tags.diagram, tags.panel }) |tag| {
+    for (codes.heap_tags) |tag| {
         for (doc.get(.section)) |s| {
             if (s.tag != tag or s.body_table != .heap) continue;
             const h = s.body.at(heaps);

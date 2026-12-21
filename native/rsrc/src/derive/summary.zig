@@ -6,17 +6,10 @@ const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const adopt = @import("../section/adopt.zig");
 const Doc = doc_file.Doc;
-const Tag = api.Key(.tag, api.Fourcc);
+const codes = @import("../catalog/codes.zig");
+const Tag = codes.Tag;
 const TypeRow = api.Optional(api.Ref(.type));
 const gpa = doc_file.gpa;
-
-const tags = struct {
-    const conp: Tag = .of("CONP");
-    const title: Tag = .of("TITL");
-    const libraries: Tag = .of("LIBN");
-};
-
-const saving_version_id = 4;
 
 fn firstSection(doc: *const Doc, tag: Tag) ?api.Section {
     for (doc.get(.section)) |s| {
@@ -38,7 +31,7 @@ fn typeRef(doc: *const Doc, tag: Tag) TypeRow {
     switch (t.form) {
         .index => {
             const index: u32 = @backingInt(t.index);
-            const pools = firstSection(doc, adopt.tag.vctp) orelse return .none;
+            const pools = firstSection(doc, codes.tagOf(.VCTP)) orelse return .none;
             if (pools.body_table != .type_pool or index == 0) return .none;
             return topType(doc, pools.body.at(doc.get(.type_pool)), index - 1);
         },
@@ -48,8 +41,8 @@ fn typeRef(doc: *const Doc, tag: Tag) TypeRow {
 }
 
 pub fn connector(doc: *const Doc) TypeRow {
-    if (doc.get(.file)[0].kind == adopt.tag.library) return .none;
-    return typeRef(doc, tags.conp);
+    if (doc.get(.file)[0].kind == adopt.library) return .none;
+    return typeRef(doc, codes.tagOf(.CONP));
 }
 
 fn textBlockOf(doc: *const Doc, tag: Tag) ?api.TextBlock {
@@ -61,15 +54,13 @@ fn textBlockOf(doc: *const Doc, tag: Tag) ?api.TextBlock {
     return null;
 }
 
-const heap_tags = [_]Tag{ .of("BDHb"), .of("FPHb") };
-
 fn mainRoot(doc: *const Doc, objects: []const api.Object, kind: api.HeapKind) api.Optional(api.Ref(.object)) {
     const records = doc.get(.record);
     const heaps = doc.get(.heap);
     var best: api.Optional(api.Ref(.object)) = .none;
     var best_count: u32 = 0;
     var first: u32 = 0;
-    for (heap_tags, 0..) |tag, k| {
+    for (codes.heap_tags, 0..) |tag, k| {
         for (doc.get(.section)) |s| {
             if (s.tag != tag or s.body_table != .heap) continue;
             const h = s.body.at(heaps);
@@ -93,17 +84,17 @@ fn mainRoot(doc: *const Doc, objects: []const api.Object, kind: api.HeapKind) ap
 pub fn build(doc: *const Doc, objects: []const api.Object, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!api.Summary {
     var out: api.Summary = .{ .name = .empty, .title = .empty, .version_row = .none, .libraries = .empty, .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = .windows_1252, .text_encoding_basis = .ascii, .connector = connector(doc) };
     const sections = doc.get(.section);
-    const library = doc.get(.file)[0].kind == adopt.tag.library;
+    const library = doc.get(.file)[0].kind == adopt.library;
     for (sections) |s| {
         if (s.name_order.is(0) and !library) out.name = s.name;
-        if (s.tag == adopt.tag.vers and s.id == saving_version_id and s.body_table == .version and out.version_row == .none) out.version_row = .of(s.body.index());
+        if (s.tag == codes.tagOf(.vers) and s.id == adopt.saving_version_id and s.body_table == .version and out.version_row == .none) out.version_row = .of(s.body.index());
     }
     const stored = doc.get(.text);
-    if (if (library) null else textBlockOf(doc, tags.title)) |t| {
+    if (if (library) null else textBlockOf(doc, codes.tagOf(.TITL))) |t| {
         out.title = if (t.text.len != 0) t.text else if (t.texts.count != 0) t.texts.first.at(stored).text else .empty;
     }
     const first: u32 = @intCast(texts.items.len);
-    if (textBlockOf(doc, tags.libraries)) |t| {
+    if (textBlockOf(doc, codes.tagOf(.LIBN))) |t| {
         if (t.text.len != 0) try texts.append(gpa, .{ .text = t.text });
         try texts.appendSlice(gpa, t.texts.of(stored));
     }

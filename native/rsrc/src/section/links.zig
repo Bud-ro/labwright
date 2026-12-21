@@ -86,9 +86,8 @@ const limit = struct {
 };
 
 const path = struct {
-    const magic_len = 4;
+    const magic_len = types.path_magic.len;
     const empty_tail = 4;
-    const forms = [_]*const [magic_len]u8{ "PTH0", "PTH1", "PTH2" };
 };
 
 const member = struct {
@@ -232,10 +231,7 @@ const Cursor = struct {
 
     fn pathRecord(c: *Cursor, slot: Slot) Error!void {
         try c.need(path.magic_len + 4);
-        const magic = c.body[c.at..][0..path.magic_len];
-        for (path.forms) |form| {
-            if (std.mem.eql(u8, magic, form)) break;
-        } else return error.Stop;
+        if (!types.isPathMagic(c.body[c.at..][0..path.magic_len])) return error.Stop;
         const stated: usize = be32(c.body, c.at + path.magic_len);
         try c.need(path.magic_len + 4 + stated);
         try c.part(slot, be32(c.body, c.at), 0, c.span(c.at + path.magic_len + 4, stated));

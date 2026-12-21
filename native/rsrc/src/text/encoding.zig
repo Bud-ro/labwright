@@ -6,6 +6,7 @@ const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const adopt = @import("../section/adopt.zig");
+const codes = @import("../catalog/codes.zig");
 const Doc = doc_file.Doc;
 const Span = api.Span;
 const Encoding = api.TextEncoding;
@@ -206,13 +207,11 @@ fn ofFont(name: []const u8) ?Encoding {
     return null;
 }
 
-const saving_version_id = 4;
-
 pub fn ofDocument(doc: *const Doc, high_texts: []const Span) Verdict {
     const sections = doc.get(.section);
     for (doc.get(.version)) |v| {
         const s = v.section.get(sections) orelse continue;
-        if (s.tag != adopt.tag.vers or s.id != saving_version_id) continue;
+        if (s.tag != codes.tagOf(.vers) or s.id != adopt.saving_version_id) continue;
         if (ofRegion(v.region)) |e| return .{ .encoding = e, .basis = .region };
     }
     for (doc.get(.font_table)) |t| {

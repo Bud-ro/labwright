@@ -10,6 +10,8 @@ const data_space = @import("data_space.zig");
 const variant = @import("variant.zig");
 const icon_edit = @import("icon_edit.zig");
 const heap = @import("heap.zig");
+const codes = @import("../catalog/codes.zig");
+const Tag = codes.Tag;
 const Builder = doc_file.Builder;
 const Table = api.Table;
 const Span = api.Span;
@@ -29,7 +31,7 @@ const byte_bits = 8;
 const cout_words = 2;
 const print_zeros48 = 28;
 const print_zeros120 = 8;
-const path_magic = "PTH0";
+const path_magic = types.path_magic;
 const png_signature = "\x89PNG\r\n\x1a\n";
 const mng_signature = "\x8aMNG\r\n\x1a\n";
 const emf_signature = " EMF";
@@ -480,68 +482,133 @@ fn numberBlock(b: *Builder, r: *R, section: u32, comptime f: NumberForm, comptim
     return head(b, r, .number_block, row, layout);
 }
 
-const Tag = api.Key(.tag, api.Fourcc);
+const Read = fn (b: *Builder, r: *R, section: u32, tag: Tag, ctx: Context) Error!Head;
 
-fn tagOf(comptime s: *const [4:0]u8) Tag {
-    return .of(s);
+/// The reading of the sections of each tag in `tags`: `read` fills a row of `table`.
+const Reading = struct { tags: []const codes.TagName, table: Table, read: Read };
+
+fn textOf(comptime f: TextForm) Read {
+    return struct {
+        fn read(b: *Builder, r: *R, section: u32, _: Tag, _: Context) Error!Head {
+            return textBlock(b, r, section, f);
+        }
+    }.read;
+}
+
+fn numbers(comptime f: NumberForm, comptime layout: Layout) Read {
+    return struct {
+        fn read(b: *Builder, r: *R, section: u32, _: Tag, _: Context) Error!Head {
+            return numberBlock(b, r, section, f, layout);
+        }
+    }.read;
+}
+
+fn digestOf(comptime f: api.DigestForm) Read {
+    return struct {
+        fn read(b: *Builder, r: *R, section: u32, _: Tag, _: Context) Error!Head {
+            return digest(b, r, section, f);
+        }
+    }.read;
+}
+
+fn laidOut(comptime t: Table, comptime layout: Layout) Read {
+    return struct {
+        fn read(b: *Builder, r: *R, section: u32, _: Tag, _: Context) Error!Head {
+            return head(b, r, t, blank(t, section), layout);
+        }
+    }.read;
+}
+
+fn whole(comptime f: fn (b: *Builder, r: *R, section: u32) Error!Head) Read {
+    return struct {
+        fn read(b: *Builder, r: *R, section: u32, _: Tag, _: Context) Error!Head {
+            return f(b, r, section);
+        }
+    }.read;
+}
+
+const readings = [_]Reading{
+    .{ .tags = &.{.TITL}, .table = .text_block, .read = textOf(.pascal) },
+    .{ .tags = &.{ .STRG, .HLPT, .HLPW }, .table = .text_block, .read = textOf(.counted) },
+    .{ .tags = &.{ .HLPP, .DLLP, .PATH, .RTMP }, .table = .text_block, .read = textOf(.path) },
+    .{ .tags = &.{ .LIBN, .CPST, .CPSP }, .table = .text_block, .read = textOf(.list) },
+    .{ .tags = &.{.CCST}, .table = .text_block, .read = textOf(.symbols) },
+    .{ .tags = &.{.VINS}, .table = .text_block, .read = textOf(.slots) },
+    .{ .tags = &.{.HBUF}, .table = .text_block, .read = textOf(.counted_list) },
+    .{ .tags = &.{.@"STR#"}, .table = .text_block, .read = textOf(.short_list) },
+    .{ .tags = &.{.BKMK}, .table = .text_block, .read = whole(bookmarks) },
+    .{ .tags = &.{.LPTH}, .table = .text_block, .read = whole(paths) },
+    .{ .tags = &.{ .MUID, .CNST, .LPIN, .IPSR, .FPSE, .BDSE, .DLDR, .VPDP, .GTMI, .HBIN }, .table = .number_block, .read = numbers(.words, numberLayout(.words)) },
+    .{ .tags = &.{.COUT}, .table = .number_block, .read = numbers(.words, cout_layout) },
+    .{ .tags = &.{ .NUID, .SUID, .BNID, .FPEx, .BDEx }, .table = .number_block, .read = numbers(.counted, numberLayout(.counted)) },
+    .{ .tags = &.{ .PICC, .FPRT, .VIMS }, .table = .number_block, .read = numbers(.halves, numberLayout(.halves)) },
+    .{ .tags = &.{.CPMp}, .table = .number_block, .read = numbers(.little_counted, numberLayout(.little_counted)) },
+    .{ .tags = &.{.GCDI}, .table = .number_block, .read = whole(scopes) },
+    .{ .tags = &.{.BFAL}, .table = .number_block, .read = numbers(.records, numberLayout(.records)) },
+    .{ .tags = &.{.GCPR}, .table = .number_block, .read = numbers(.zeros, numberLayout(.zeros)) },
+    .{ .tags = &.{.FLAG}, .table = .number_block, .read = numbers(.bytes, numberLayout(.bytes)) },
+    .{ .tags = &.{ .HLPX, .HLPU, .PALM }, .table = .number_block, .read = numbers(.little_words, numberLayout(.little_words)) },
+    .{ .tags = &.{ .RTSG, .OBSG, .CCSG, .BDPW }, .table = .digest, .read = digestOf(.plain) },
+    .{ .tags = &.{.SCSR}, .table = .digest, .read = digestOf(.versioned) },
+    .{ .tags = &.{.vers}, .table = .version, .read = laidOut(.version, layouts.version) },
+    .{ .tags = &.{.LVSR}, .table = .save_record, .read = whole(saveRecordDecode) },
+    .{ .tags = &.{.HIST}, .table = .history, .read = laidOut(.history, layouts.history) },
+    .{ .tags = &.{.FTAB}, .table = .font_table, .read = whole(fontTable) },
+    .{ .tags = &.{ .CONP, .CPC2, .CPD2, .FPTD }, .table = .type_ref, .read = typeRef },
+    .{ .tags = &.{ .icl8, .icl4, .ICON }, .table = .icon, .read = iconDecode },
+    .{ .tags = &.{.DSIM}, .table = .image, .read = whole(imageDecode) },
+    .{ .tags = &.{.MNGI}, .table = .picture, .read = whole(pngDecode) },
+    .{ .tags = &.{.VICD}, .table = .code, .read = whole(codeDecode) },
+    .{ .tags = &.{ .VITS, .BDTS, .FPTS }, .table = .tag_store, .read = tagStore },
+    .{ .tags = &.{.@"STR "}, .table = .variant, .read = variantSection },
+    .{ .tags = &.{.@"PRT "}, .table = .print, .read = laidOut(.print, layouts.print) },
+    .{ .tags = &.{.WEMF}, .table = .metafile, .read = whole(metafileDecode) },
+    .{ .tags = &.{.TRec}, .table = pre86_text_record, .read = laidOut(pre86_text_record, layouts.text_record) },
+    .{ .tags = &.{ .BDHc, .FPHc }, .table = pre90_c_heap, .read = whole(pre90CHeapDecode) },
+    .{ .tags = &.{.ADir}, .table = .directory, .read = whole(directoryDecode) },
+};
+
+/// The tables `readings` fill, each once.
+pub const heads = blk: {
+    var out: []const Table = &.{};
+    for (readings) |rd| {
+        if (std.mem.indexOfScalar(Table, out, rd.table) == null) out = out ++ .{rd.table};
+    }
+    break :blk out[0..out.len].*;
+};
+
+comptime {
+    @setEvalBranchQuota(100_000);
+    for (codes.tag_entries) |e| {
+        const name = @field(codes.TagName, e.texts[0]);
+        const reading: ?Reading = for (readings) |rd| {
+            if (std.mem.indexOfScalar(codes.TagName, rd.tags, name) != null) break rd;
+        } else null;
+        if (reading) |rd| {
+            if (e.row.body_table != rd.table and e.row.body_table != .file) @compileError("the catalog row of " ++ e.texts[0] ++ " names a table its reading does not fill");
+        } else if (std.mem.indexOfScalar(Table, &heads, e.row.body_table) != null) @compileError("no reading fills the table the catalog row of " ++ e.texts[0] ++ " names");
+    }
 }
 
 pub fn decode(b: *Builder, tag: Tag, data: []const u8, base: u32, section: u32, ctx: Context) Error!?Head {
     var r: R = .{ .d = data, .base = base };
-    return switch (tag) {
-        tagOf("TITL") => try textBlock(b, &r, section, .pascal),
-        tagOf("STRG"), tagOf("HLPT"), tagOf("HLPW") => try textBlock(b, &r, section, .counted),
-        tagOf("HLPP"), tagOf("DLLP"), tagOf("PATH"), tagOf("RTMP") => try textBlock(b, &r, section, .path),
-        tagOf("LIBN"), tagOf("CPST"), tagOf("CPSP") => try textBlock(b, &r, section, .list),
-        tagOf("CCST") => try textBlock(b, &r, section, .symbols),
-        tagOf("VINS") => try textBlock(b, &r, section, .slots),
-        tagOf("HBUF") => try textBlock(b, &r, section, .counted_list),
-        tagOf("STR#") => try textBlock(b, &r, section, .short_list),
-        tagOf("BKMK") => try bookmarks(b, &r, section),
-        tagOf("LPTH") => try paths(b, &r, section),
-        tagOf("MUID"), tagOf("CNST"), tagOf("LPIN"), tagOf("IPSR"), tagOf("FPSE"), tagOf("BDSE"), tagOf("DLDR"), tagOf("VPDP"), tagOf("GTMI"), tagOf("HBIN") => try numberBlock(b, &r, section, .words, comptime numberLayout(.words)),
-        tagOf("COUT") => try numberBlock(b, &r, section, .words, cout_layout),
-        tagOf("NUID"), tagOf("SUID"), tagOf("BNID"), tagOf("FPEx"), tagOf("BDEx") => try numberBlock(b, &r, section, .counted, comptime numberLayout(.counted)),
-        tagOf("PICC"), tagOf("FPRT"), tagOf("VIMS") => try numberBlock(b, &r, section, .halves, comptime numberLayout(.halves)),
-        tagOf("CPMp") => try numberBlock(b, &r, section, .little_counted, comptime numberLayout(.little_counted)),
-        tagOf("GCDI") => try scopes(b, &r, section),
-        tagOf("BFAL") => try numberBlock(b, &r, section, .records, comptime numberLayout(.records)),
-        tagOf("GCPR") => try numberBlock(b, &r, section, .zeros, comptime numberLayout(.zeros)),
-        tagOf("FLAG") => try numberBlock(b, &r, section, .bytes, comptime numberLayout(.bytes)),
-        tagOf("HLPX"), tagOf("HLPU"), tagOf("PALM") => try numberBlock(b, &r, section, .little_words, comptime numberLayout(.little_words)),
-        tagOf("RTSG"), tagOf("OBSG"), tagOf("CCSG"), tagOf("BDPW") => try digest(b, &r, section, .plain),
-        tagOf("SCSR") => try digest(b, &r, section, .versioned),
-        tagOf("vers") => try head(b, &r, .version, blank(.version, section), layouts.version),
-        tagOf("LVSR") => try saveRecordDecode(b, &r, section),
-        tagOf("HIST") => try head(b, &r, .history, blank(.history, section), layouts.history),
-        tagOf("FTAB") => try fontTable(b, &r, section),
-        tagOf("CONP"), tagOf("CPC2"), tagOf("CPD2"), tagOf("FPTD") => try typeRef(b, &r, section, tag, ctx),
-        tagOf("icl8"), tagOf("icl4"), tagOf("ICON") => {
-            var row = blank(.icon, section);
-            row.depth = switch (tag) {
-                tagOf("icl8") => 8,
-                tagOf("icl4") => 4,
-                else => 1,
-            };
-            if (data.len != icon_side * icon_side * row.depth / byte_bits) return error.Fault;
-            return try head(b, &r, .icon, row, layouts.icon);
-        },
-        tagOf("DSIM") => try imageDecode(b, &r, section),
-        tagOf("MNGI") => {
-            const p = try pictureDecode(b, &r, section);
-            b.tables.picture.items[p].rest = .of(r.rest());
-            return .{ .table = .picture, .row = p };
-        },
-        tagOf("VICD") => try codeDecode(b, &r, section),
-        tagOf("VITS"), tagOf("BDTS"), tagOf("FPTS") => try tagStore(b, &r, section, tag != tagOf("VITS"), ctx),
-        tagOf("STR ") => try variantSection(b, &r, section, ctx),
-        tagOf("PRT ") => try head(b, &r, .print, blank(.print, section), layouts.print),
-        tagOf("WEMF") => try metafileDecode(b, &r, section),
-        tagOf("TRec") => try head(b, &r, pre86_text_record, blank(pre86_text_record, section), layouts.text_record),
-        tagOf("BDHc"), tagOf("FPHc") => try pre90CHeapDecode(b, &r, section),
-        tagOf("ADir") => try directoryDecode(b, &r, section),
-        else => null,
-    };
+    inline for (readings) |rd| {
+        inline for (rd.tags) |name| if (tag == comptime codes.tagOf(name)) return try rd.read(b, &r, section, tag, ctx);
+    }
+    return null;
+}
+
+fn iconDecode(b: *Builder, r: *R, section: u32, tag: Tag, _: Context) Error!Head {
+    var row = blank(.icon, section);
+    row.depth = if (tag == codes.tagOf(.icl8)) 8 else if (tag == codes.tagOf(.icl4)) 4 else 1;
+    if (r.d.len != icon_side * icon_side * row.depth / byte_bits) return error.Fault;
+    return try head(b, r, .icon, row, layouts.icon);
+}
+
+fn pngDecode(b: *Builder, r: *R, section: u32) Error!Head {
+    const p = try pictureDecode(b, r, section);
+    b.tables.picture.items[p].rest = .of(r.rest());
+    return .{ .table = .picture, .row = p };
 }
 
 fn saveRecordDecode(b: *Builder, r: *R, section: u32) Error!Head {
@@ -685,7 +752,7 @@ fn typeRef(b: *Builder, r: *R, section: u32, tag: Tag, ctx: Context) Error!Head 
         _ = try r.int(.be16);
         t.rest = .of(r.rest());
     } else {
-        if (tag == tagOf("CPD2")) return error.Fault;
+        if (tag == codes.tagOf(.CPD2)) return error.Fault;
         const v = ctx.version orelse return error.Fault;
         const grammar: api.TypeGrammar = if (!v.atLeast(.v8_6)) types.pre86_inline else .pool;
         t.form = .pool;
@@ -760,7 +827,8 @@ fn pictureDecode(b: *Builder, r: *R, section: u32) Error!u32 {
     return push(&b.tables.picture, p);
 }
 
-fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error!Head {
+fn tagStore(b: *Builder, r: *R, section: u32, tag: Tag, ctx: Context) Error!Head {
+    const diagram = tag != codes.tagOf(.VITS);
     const v = ctx.version orelse return error.Fault;
     const framing: api.TagValueFraming = if (v.atLeast(.v15_0)) .length else if (v.atLeast(.v8_0)) .bare else pre80_self_length;
     var s = blank(.tag_store, section);
@@ -820,7 +888,7 @@ fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error
     return .{ .table = .tag_store, .row = try push(&b.tables.tag_store, s) };
 }
 
-fn variantSection(b: *Builder, r: *R, section: u32, ctx: Context) Error!Head {
+fn variantSection(b: *Builder, r: *R, section: u32, _: Tag, ctx: Context) Error!Head {
     if (r.d.len != 0 and r.d[0] == r.d.len - 1) return textBlock(b, r, section, .pascal);
     const v = ctx.version orelse return error.Fault;
     const f = (try variant.decode(b, r.d, r.base, section, v, 0, true, false, ctx.steps)) orelse return error.Fault;
@@ -1194,8 +1262,6 @@ const W = struct {
         if (length_at) |at| std.mem.writeInt(u32, w.out.list.items[at..][0..word], @intCast(w.out.list.items.len - at - word), .big);
     }
 };
-
-pub const heads = [_]Table{ .text_block, .number_block, .digest, .version, .save_record, .history, .font_table, .type_ref, .icon, .image, .picture, .code, .tag_store, .variant, .print, .metafile, .text_record, .c_heap, .directory };
 
 pub fn encode(tb: *const types.Tables, table: Table, at: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
     const w: W = .{ .out = out, .tb = tb };

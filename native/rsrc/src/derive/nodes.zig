@@ -11,20 +11,18 @@ const structures = @import("structures.zig");
 const constants = @import("constants.zig");
 const Ctx = graph.Ctx;
 const Span = api.Span;
-const Tag = api.Key(.tag, api.Fourcc);
+const codes = @import("../catalog/codes.zig");
 const TerminalRole = api.TerminalRole;
 const TerminalFlags = api.TerminalFlags;
 const gpa = doc_file.gpa;
 const none = api.none;
-
-const dsim: Tag = .of("DSIM");
 
 fn imageRow(c: *const Ctx, id: ?u32) u32 {
     const want: i32 = @bitCast(id orelse return none);
     const sections = c.doc.get(.section);
     for (c.doc.get(.image), 0..) |img, k| {
         const s = img.section.get(sections) orelse continue;
-        if (s.tag == dsim and s.id == want) return @intCast(k);
+        if (s.tag == codes.tagOf(.DSIM) and s.id == want) return @intCast(k);
     }
     return none;
 }
@@ -36,7 +34,6 @@ const in_place_array_bits = 0x800000;
 const typedef_depth = 8;
 
 const tags = struct {
-    const libd: Tag = .of("LIbd");
     const iuvi: api.Fourcc = .of("IUVI");
     const pupv: api.Fourcc = .of("PUPV");
     const svvi: api.Fourcc = .of("SVVI");
@@ -116,7 +113,7 @@ const Uses = struct {
         var out: std.ArrayList(Use) = .empty;
         errdefer out.deinit(gpa);
         for (doc.get(.section)) |sec| {
-            if (sec.tag != tags.libd or sec.body_table != .link_list) continue;
+            if (sec.tag != codes.tagOf(.LIbd) or sec.body_table != .link_list) continue;
             const l = sec.body.at(lists);
             for (l.links.of(links), l.links.first.index()..) |link, k| {
                 for (link.parts.of(parts)) |p| {
