@@ -310,13 +310,6 @@ const layouts = struct {
         [_]Field{pascal("name")});
 };
 
-fn marksFields(t: Table) bool {
-    return switch (t) {
-        .text, .word, .picture, .picture_chunk, .tag_entry => false,
-        else => true,
-    };
-}
-
 fn elementSize(comptime layout: Layout) usize {
     var n: usize = 0;
     for (layout) |f| n += @sizeOf(f.int.Type());
@@ -1212,7 +1205,9 @@ const W = struct {
         try w.out.mark(t, @intCast(index), at);
     }
 
-    fn write(w: W, comptime t: Table, comptime layout: Layout, row: anytype, index: u32) error{ OutOfMemory, Invalid }!void {
+    /// Writes the fields of `layout` from `row`, and places the field extents of row `index` of `t` when
+    /// the table's fields are placed; null `index` places none.
+    fn write(w: W, comptime t: Table, comptime layout: Layout, row: anytype, index: ?u32) error{ OutOfMemory, Invalid }!void {
         var length_at: ?usize = null;
         inline for (layout) |f| {
             const at = w.out.at();
@@ -1258,7 +1253,7 @@ const W = struct {
                 .counted => word,
                 else => null,
             };
-            if (prefix) |p| if (f.extent and comptime marksFields(t)) try w.out.markField(t, index, @field(std.meta.FieldEnum(api.Row(t)), f.name), at + p);
+            if (comptime prefix != null and f.extent and api.metaOf(t).placed_fields) if (index) |i| try w.out.markField(t, i, @field(std.meta.FieldEnum(api.Row(t)), f.name), at + prefix.?);
         }
         if (length_at) |at| std.mem.writeInt(u32, w.out.list.items[at..][0..word], @intCast(w.out.list.items.len - at - word), .big);
     }
@@ -1621,10 +1616,10 @@ fn pictureEncode(w: W, p: api.Picture) error{ OutOfMemory, Invalid }!void {
     const head_at = out.at();
     if (png) {
         try w.bytes(picture.ihdr);
-        try w.write(.picture, layouts.png, p, 0);
+        try w.write(.picture, layouts.png, p, null);
     } else {
         try w.bytes(picture.mhdr);
-        try w.write(.picture, layouts.mng, p, 0);
+        try w.write(.picture, layouts.mng, p, null);
     }
     try w.int(.be32, crcOf(out.list.items[head_at..]));
     for (try w.slice(.picture_chunk, p.chunks), p.chunks.first.index()..) |c, i| {
