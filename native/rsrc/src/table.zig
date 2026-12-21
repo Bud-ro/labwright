@@ -742,7 +742,14 @@ pub fn tableMetas(comptime Api: type) [Api.Table.count]TableMeta(Api.Table) {
     };
     var all: [Table.count]TableMeta(Table) = undefined;
     for (&all, out, 0..) |*a, o, i| a.* = o orelse @compileError("no declaration names table " ++ @tagName(@as(Table, @fromBackingInt(i))));
+    for (all) |m| if (fieldBytes(m.row) != @sizeOf(m.row)) @compileError("the row of table " ++ @tagName(m.table) ++ " has padding");
     return all;
+}
+
+fn fieldBytes(comptime R: type) usize {
+    var n = 0;
+    for (@typeInfo(R).@"struct".field_types) |F| n += @sizeOf(F);
+    return n;
 }
 
 /// What module `Api` declares of table `t`.

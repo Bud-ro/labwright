@@ -5,12 +5,16 @@ const api = lw.api;
 const Table = lw.Table;
 
 test "every row type has the size and fields its description states" {
+    var layer: lw.Layer = .stored;
     inline for (0..Table.count) |i| {
         const t: Table = @fromBackingInt(i);
         const info = lw.describe(t);
         try testing.expectEqualStrings(@tagName(t), std.mem.span(info.table));
         try testing.expectEqual(@sizeOf(api.Row(t)), info.row_size);
-        try testing.expectEqual(@as(lw.Layer, if (t.isStored()) .stored else if (i < Table.tag.id()) .derived else .catalog), info.layer);
+        try testing.expectEqual(api.metaOf(t).layer, info.layer);
+        try testing.expectEqual(t.isStored(), info.layer == .stored);
+        try testing.expect(@intFromEnum(info.layer) >= @intFromEnum(layer));
+        layer = info.layer;
         var last: u16 = 0;
         for (info.fields[0..info.field_count], 0..) |f, k| {
             if (k != 0) try testing.expect(f.offset > last);
