@@ -1,3 +1,6 @@
+//! Makes a new document from a base by replacing whole stored tables (`Edit`). `commit` checks the new
+//! tables against every rule the stored tables must satisfy, and refuses the first one broken.
+
 const std = @import("std");
 const api = @import("api.zig");
 const schema = @import("schema.zig");

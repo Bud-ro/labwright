@@ -1,3 +1,6 @@
+//! Builds `type_view` and `type_member`: what each type comes to once typedefs are followed, its
+//! element or its members, the pool it lies in, and whether it is an error cluster.
+
 const std = @import("std");
 const api = @import("../api.zig");
 const types = @import("../section/types.zig");

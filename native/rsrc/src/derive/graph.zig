@@ -1,3 +1,7 @@
+//! The object graph that the diagram derivations read (`Ctx`): what each object's records say of it,
+//! its children and references, and lookup by oid. One is built per document and shared by the groups
+//! that read it. Also names the class, attribute and opcode codes those derivations match.
+
 const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");

@@ -1,3 +1,7 @@
+//! The rows of the catalog tables `tag`, `type_code`, `refnum_kind` and `measure_flavor`: each section
+//! tag with the table its body is read into, and the name of each type code, refnum kind and measure
+//! flavor.
+
 const api = @import("../api.zig");
 const types = @import("../section/types.zig");
 const Table = api.Table;

@@ -1,3 +1,5 @@
+//! Makes `wire_segment`: the route of each drawn wire, moved and trimmed to meet what its ends are on.
+
 const std = @import("std");
 const api = @import("../../api.zig");
 const doc_file = @import("../../doc.zig");

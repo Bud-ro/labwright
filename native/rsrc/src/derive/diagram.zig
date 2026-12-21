@@ -1,3 +1,8 @@
+//! Runs the derivations that read the object graph and returns their groups: links, summary, texts,
+//! structures and constants, and with `Reach.all` also nodes, terminals, wires, controls and `draw`. It
+//! joins their results, such as wire ends to terminals and panel terminals to controls, and settles
+//! the document's text encoding into `summary`.
+
 const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");

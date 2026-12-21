@@ -1,3 +1,6 @@
+//! Builds `link_name` and `link_path`: the first qualified name of each link, and the base and
+//! components of each path a link holds. `decode` reads the paths of nodes too.
+
 const std = @import("std");
 const api = @import("../api.zig");
 const types = @import("../section/types.zig");

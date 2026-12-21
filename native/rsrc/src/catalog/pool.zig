@@ -1,3 +1,7 @@
+//! Lays out the catalog tables at compile time: gathers the rows that `codes.zig`, `classes.zig` and
+//! `primitives.zig` list, places every text of those rows in the one catalog pool, and points each
+//! row's spans into it.
+
 const std = @import("std");
 const api = @import("../api.zig");
 const codes = @import("codes.zig");

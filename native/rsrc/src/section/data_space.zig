@@ -1,3 +1,8 @@
+//! Reads a data-space section by walking the type map that governs it: one `data_slot` per value the
+//! map lists, holding the value and the bytes before it, under a `data_space` row with the bytes after
+//! the last. The same walk measures flattened values for the variant and tag-store readers, and
+//! `encode` writes the slots back.
+
 const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");

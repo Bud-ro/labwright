@@ -1,3 +1,7 @@
+//! Builds a document's derived tables on first request. Each table belongs to a group (`Build`), and a
+//! group is built once per document, from any thread, after the groups it reads. Also gives the rows
+//! of the catalog tables, and finds a row by its key.
+
 const std = @import("std");
 const api = @import("../api.zig");
 const schema = @import("../schema.zig");

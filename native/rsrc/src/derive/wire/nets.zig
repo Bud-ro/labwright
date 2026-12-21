@@ -1,3 +1,6 @@
+//! Joins wires into nets: wires whose routes meet at a point, or at the same attachment box, are one
+//! net. Fills the net fields of each wire.
+
 const std = @import("std");
 const api = @import("../../api.zig");
 const doc_file = @import("../../doc.zig");

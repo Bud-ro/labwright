@@ -1,3 +1,7 @@
+//! The rows of the catalog tables `class` and `attribute`: each class code of a heap with its role and
+//! name, and each record id with the kind of value it holds. Also the class, attribute and group codes
+//! that the derivations match by name.
+
 const api = @import("../api.zig");
 const pool = @import("pool.zig");
 

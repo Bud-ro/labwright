@@ -1,3 +1,6 @@
+//! What the library knows of each `Rule` besides its declaration: the table its rows lie in, whether it
+//! names bytes that a deviation holds, and how many.
+
 const std = @import("std");
 const api = @import("api.zig");
 const Table = api.Table;

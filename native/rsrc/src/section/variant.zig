@@ -1,3 +1,7 @@
+//! Reads and writes a flattened variant: a version word, a type pool of the variant grammar, the
+//! value's bytes, and its named attributes, each a variant of its own. Fills one `variant` row for the
+//! value and one per attribute, with the pool's `type_pool` and `word` rows.
+
 const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");

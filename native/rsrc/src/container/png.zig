@@ -1,3 +1,5 @@
+//! Finds the RSRC image that a PNG file carries in its `niVI` chunk, after checking the chunk's CRC.
+
 const std = @import("std");
 
 pub const signature = "\x89PNG\r\n\x1a\n";

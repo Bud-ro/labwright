@@ -1,3 +1,7 @@
+//! Decides a document's text encoding: from the region its `vers` section records, a font table's platform
+//! or a font's name, and otherwise by a vote of the texts that hold a byte of 0x80 or more; Windows-1252
+//! when nothing decides.
+
 const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");

@@ -1,3 +1,6 @@
+//! The description of each table at run time, as `describe` gives it: its fields with their offsets,
+//! sizes, types, the tables they refer to, and the cases of a field whose meaning depends on another.
+
 const std = @import("std");
 const api = @import("api.zig");
 const declare = @import("table.zig");

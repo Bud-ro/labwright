@@ -1,3 +1,8 @@
+//! Reads a file into a new document. It finds the RSRC image, inside a PNG when one carries it, checks
+//! its header, block list and name table, and fills `file` and `section`, with a `deviation` row
+//! wherever the file breaks a rule. Each section body is inflated when compressed, then framed as a
+//! heap, read as an inner file, or kept as `opaque` for `section/adopt.zig` to decode.
+
 const std = @import("std");
 const api = @import("../api.zig");
 const rules = @import("../rules.zig");

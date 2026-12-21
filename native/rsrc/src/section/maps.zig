@@ -1,3 +1,6 @@
+//! Reads and writes the sections that index into a type pool: a type map (`type_map`,
+//! `type_map_entry`) and a heap's list of types (`heap_type_list`), and the packed word they use.
+
 const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");

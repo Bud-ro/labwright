@@ -1,3 +1,8 @@
+//! Frames the records of a heap section into `record` and `item` rows, under its `heap` row, or under
+//! its `c_heap` row for the older c encoding, and writes those rows back to bytes. A record that opens
+//! a scope holds the row where its scope ends. Where framing stops, the rest of the body is the heap's
+//! `rest`, and a `fault` row says why.
+
 const std = @import("std");
 const api = @import("../api.zig");
 const types = @import("types.zig");

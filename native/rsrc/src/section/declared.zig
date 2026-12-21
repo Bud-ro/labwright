@@ -1,3 +1,7 @@
+//! The sections read by a declared layout. `decode` picks the reading for a section tag and fills the
+//! table it names, one of `heads`, with the row and its child rows; `encode` writes each such row
+//! back. Most bodies are read by one interpreter over the field layouts of `layouts`.
+
 const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");

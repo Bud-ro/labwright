@@ -1,3 +1,7 @@
+//! Indexes, from the references between diagram objects, the object that owns each terminal and the
+//! terminal holder or panel terminal that refers back to its owner. Also finds where a wire meets a
+//! terminal of a node's icon, from the offsets that `primitive_terminal` holds.
+
 const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
