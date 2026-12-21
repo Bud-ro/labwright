@@ -1,7 +1,6 @@
 //! What the library knows of each `Rule` besides its declaration: the table its rows lie in, whether it
 //! names bytes that a deviation holds, and how many.
 
-const std = @import("std");
 const api = @import("api.zig");
 const Table = api.Table;
 
@@ -22,16 +21,12 @@ pub fn deviationLen(r: Rule) ?u32 {
         .data_size, .descriptor_word8, .descriptor_word16, .heap_length, .link_count => word_len,
         .type_length, .link_terminator => half_word_len,
         .data_lead, .trailing_bytes, .section_gap => null,
-        else => 0,
+        .row_range, .span_range, .table_code, .boolean, .file_row, .block_order, .data_order, .name_order, .section_body, .deviation_target, .heap_records, .record_scope, .record_form, .item_form, .typed_form, .c_heap_values => 0,
     };
 }
 
 pub fn isDeviation(r: Rule) bool {
-    return @backingInt(r) <= @backingInt(Rule.link_terminator);
-}
-
-comptime {
-    for (std.enums.values(Rule)) |r| if (isDeviation(r) != ((deviationLen(r) orelse 1) != 0)) @compileError(@tagName(r) ++ ": the rules that name bytes are not link_terminator and the rules before it");
+    return deviationLen(r) != 0;
 }
 
 const no_table = api.no_table;
