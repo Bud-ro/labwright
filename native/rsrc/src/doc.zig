@@ -13,8 +13,11 @@ const Table = api.Table;
 const Span = api.Span;
 const Refs = std.atomic.Value(u32);
 
+/// The allocator of every document, block and pool.
 pub const gpa = std.heap.c_allocator;
+/// Why building a derived table fails.
 pub const DeriveError = error{ OutOfMemory, TooLarge, Damaged };
+/// The alignment of every row a document holds.
 pub const row_align = 4;
 
 comptime {
@@ -31,11 +34,13 @@ fn RowsOf(comptime t: Table) type {
     return if (t.isStored()) Rows(t) else DeriveError!Rows(t);
 }
 
+/// The rows of one table, reference-counted so that documents an edit relates can share them.
 pub const Block = struct {
     refs: Refs,
     count: u32,
     bytes: []align(row_align) u8,
 
+    /// A block that takes `items`; `items` are freed when the block cannot be made.
     pub fn fromSlice(comptime T: type, items: []T) error{OutOfMemory}!*Block {
         const block = gpa.create(Block) catch {
             gpa.free(items);
@@ -45,6 +50,7 @@ pub const Block = struct {
         return block;
     }
 
+    /// A block holding a copy of `bytes`, which are `count` rows.
     pub fn copy(bytes: []const u8, count: u32) error{OutOfMemory}!*Block {
         const owned = try gpa.alignedAlloc(u8, .fromByteUnits(row_align), bytes.len);
         @memcpy(owned, bytes);
@@ -93,6 +99,7 @@ pub fn Group(comptime b: api.table.Build) type {
     };
 }
 
+/// A reference-counted byte pool, with spare capacity past its bytes.
 pub const Pool = struct {
     refs: Refs,
     bytes: []u8,
@@ -109,6 +116,7 @@ pub const Pool = struct {
         gpa.destroy(pool);
     }
 
+    /// A pool that takes `bytes`.
     pub fn create(bytes: []u8) error{OutOfMemory}!*Pool {
         return withSpare(bytes, bytes.len);
     }
@@ -122,6 +130,7 @@ pub const Pool = struct {
         return pool;
     }
 
+    /// The capacity past the pool's bytes.
     pub fn spare(pool: *const Pool) []u8 {
         return pool.bytes.ptr[pool.bytes.len..pool.capacity];
     }
@@ -180,20 +189,35 @@ const Once = struct {
     }
 };
 
+/// A parsed or edited file: one block of rows per table, and the pools their spans point into.
 pub const Doc = struct {
+    /// The number of holds on the document.
     refs: Refs,
+    /// The rows of each table, by table id; null for a stored table with no rows and a derived table not yet built.
     tables: [Table.count]?*Block,
+    /// The pool of the stored rows' spans, as the parse or the edit filled it.
     stored_pool: ?*Pool,
+    /// The documents held in sections whose body is a file, indexed by `section.body`.
     inners: ?*Inners,
+    /// Whether the spare capacity of `stored_pool` is this document's to fill.
     owns_spare: bool = false,
+    /// How many bytes of that spare capacity the packed texts fill; `pool` includes them.
     spare_len: u32 = 0,
+    /// The stored pool followed by the packed texts, when they are not written into its spare capacity.
     label_pool: ?*Pool = null,
+    /// The pool followed by the texts of `utf8_text`, when any of them had to be converted.
     text_pool: ?*Pool = null,
+    /// The span of each text packed into a number record, ascending by packed value.
     packed_texts: []const PackedText = &.{},
+    /// The state of each group of derived tables: not built, being built, or built.
     built: std.EnumArray(api.table.Build, Once) = .initFill(.{}),
+    /// Builds `ctx` once.
     ctx_once: Once = .{},
+    /// The object graph that the diagram groups share, until the last of them is built.
     ctx: ?*graph.Ctx = null,
+    /// The number of groups reading `ctx`, or all ones once it is freed.
     ctx_users: std.atomic.Value(u32) = .init(0),
+    /// The stored length of each section's body, as the file gives it; empty for a document an edit made.
     stored_len: []const u32 = &.{},
 
     /// Holds the document once more.
@@ -226,8 +250,9 @@ pub const Doc = struct {
     }
 
     /// The rows of a stored table, which cannot fail, or of a derived table, computed on first
-    /// request; `error.OutOfMemory`, or `error.TooLarge` when a derived table or the pool would pass
-    /// 4 GiB. A catalog table is read with `catalog`.
+    /// request; `error.OutOfMemory`, `error.TooLarge` when a derived table or the pool would pass
+    /// 4 GiB, or `error.Damaged` when the stored tables do not describe a file. A catalog table is
+    /// read with `catalog`.
     pub fn rows(doc: *const Doc, comptime t: Table) RowsOf(t) {
         if (comptime api.metaOf(t).layer == .catalog) @compileError(@tagName(t) ++ " is a catalog table: read it with catalog(." ++ @tagName(t) ++ ")");
         if (comptime t.isStored()) return lazy.held(doc, t).asRows(t);
@@ -281,7 +306,7 @@ pub const Doc = struct {
     }
 
     /// The rows of `t` whose `field` holds `value`, found by bisection: `field` is one whose rows are
-    /// in non-decreasing order (`types.metaOf(t).sorted`). Fails as `rows` does.
+    /// in non-decreasing order (`api.metaOf(t).sorted`). Fails as `rows` does.
     pub fn rowsBy(doc: *const Doc, comptime t: Table, comptime field: []const u8, value: @FieldType(api.Row(t), field)) RowsOf(t) {
         comptime {
             for (api.metaOf(t).sorted) |name| {
@@ -330,41 +355,49 @@ pub const Doc = struct {
         try std.testing.expectEqualSlices(u8, file, out);
     }
 
+    /// The rows table `t` holds now, without building it.
     pub fn get(doc: *const Doc, comptime t: Table) []const api.Row(t) {
         const block = doc.tables[t.id()] orelse return &.{};
         const ptr: [*]const api.Row(t) = @ptrCast(block.bytes.ptr);
         return ptr[0..block.count];
     }
 
+    /// The number of rows table `t` holds now, without building it.
     pub fn count(doc: *const Doc, t: Table) u32 {
         const block = doc.tables[t.id()] orelse return 0;
         return block.count;
     }
 
+    /// The stored pool, without the texts that derived tables add.
     pub fn poolBytes(doc: *const Doc) []const u8 {
         const stored = doc.stored_pool orelse return &.{};
         return stored.bytes;
     }
 
+    /// The bytes of a span of any kind into the document's pool.
     pub fn bytesOf(doc: *const Doc, span: anytype) []const u8 {
         return doc.pool()[span.at..][0..span.len];
     }
 
+    /// The span of the text packed as `value`, or an empty span.
     pub fn packedText(doc: *const Doc, value: u32) Span {
         return packedSpan(doc.packed_texts, value);
     }
 
+    /// Inner document `index`, still held by this document, or null.
     pub fn inner(doc: *const Doc, index: u32) ?*Doc {
         const inners = doc.inners orelse return null;
         return if (index < inners.docs.len) inners.docs[index] else null;
     }
 
+    /// The inner document of section row `section`, still held by this document, or null when its body is not a file.
     pub fn openSection(doc: *const Doc, section: u32) ?*Doc {
         const all = doc.get(.section);
         if (section >= all.len or all[section].body_table != .file) return null;
         return doc.inner(all[section].body.index());
     }
 
+    /// The number of inner documents.
     pub fn innerCount(doc: *const Doc) usize {
         const inners = doc.inners orelse return 0;
         return inners.docs.len;
@@ -378,8 +411,10 @@ fn sortKey(v: anytype) u64 {
     };
 }
 
+/// A text packed into a number record: the record's value, and the span of its text.
 pub const PackedText = struct { value: u32, span: Span };
 
+/// The span of the text packed as `value` among `all`, which ascend by value, or an empty span.
 pub fn packedSpan(all: []const PackedText, value: u32) Span {
     var lo: usize = 0;
     var hi: usize = all.len;
@@ -392,8 +427,10 @@ pub fn packedSpan(all: []const PackedText, value: u32) Span {
 
 const Override = struct { span: Span, row: u32 };
 
+/// The bytes of each deviation, by `overrideKey`, for the encoders of section bodies.
 pub const Overrides = std.AutoHashMapUnmanaged(u64, Override);
 
+/// The key of the deviation of `rule` at row `row`.
 pub fn overrideKey(rule: rules.Rule, row: u32) u64 {
     return @as(u64, @backingInt(rule)) << 32 | row;
 }
@@ -423,6 +460,7 @@ const Lists = blk: {
     break :blk @Struct(.auto, null, &names, &types, &attrs);
 };
 
+/// Collects the rows and pool bytes that a parse fills, then makes the document with `finish`.
 pub const Builder = struct {
     tables: Lists = .{},
     pool: std.ArrayList(u8) = .empty,
@@ -431,14 +469,17 @@ pub const Builder = struct {
     stored_len: std.ArrayList(u32) = .empty,
     overrides: Overrides = .empty,
 
+    /// The row count of each table the parse fills.
     pub const Marks = [parsed.len]usize;
 
+    /// The row counts now, to return to with `restore`.
     pub fn mark(b: *const Builder) Marks {
         var m: Marks = undefined;
         inline for (parsed, 0..) |t, i| m[i] = @field(b.tables, @tagName(t)).items.len;
         return m;
     }
 
+    /// Drops the rows added since `m`, and rebuilds the overrides from the deviations kept.
     pub fn restore(b: *Builder, m: Marks) void {
         inline for (parsed, 0..) |t, i| @field(b.tables, @tagName(t)).shrinkRetainingCapacity(m[i]);
         b.overrides.clearRetainingCapacity();
@@ -454,6 +495,7 @@ pub const Builder = struct {
         b.stored_len.deinit(gpa);
     }
 
+    /// Adds `data` to the pool, and gives its span.
     pub fn bytes(b: *Builder, data: []const u8) error{ OutOfMemory, TooLarge }!Span {
         const at = b.pool.items.len;
         if (at + data.len > std.math.maxInt(u32)) return error.TooLarge;
@@ -461,17 +503,20 @@ pub const Builder = struct {
         return .{ .at = @intCast(at), .len = @intCast(data.len) };
     }
 
+    /// Adds `data` to the pool as the bytes of a deviation of `rule` at row `row` of `table`.
     pub fn deviate(b: *Builder, rule: rules.Rule, table: Table, row: u32, data: []const u8) error{ OutOfMemory, TooLarge }!void {
         const span = try b.bytes(data);
         try b.deviateSpan(rule, table, row, span);
     }
 
+    /// Records bytes already in the pool as a deviation of `rule` at row `row` of `table`.
     pub fn deviateSpan(b: *Builder, rule: rules.Rule, table: Table, row: u32, span: Span) error{OutOfMemory}!void {
         const index: u32 = @intCast(b.tables.deviation.items.len);
         try b.tables.deviation.append(gpa, .{ .rule = rule, .table = table, .row = .of(row), .bytes = .of(span) });
         try b.overrides.put(gpa, overrideKey(rule, row), .{ .span = span, .row = index });
     }
 
+    /// Makes the document, taking the collected rows and pool.
     pub fn finish(b: *Builder) error{OutOfMemory}!*Doc {
         const doc = try gpa.create(Doc);
         doc.* = .{ .refs = .init(1), .tables = @splat(null), .stored_pool = null, .inners = null };

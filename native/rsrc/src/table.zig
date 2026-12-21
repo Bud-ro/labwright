@@ -766,6 +766,7 @@ pub fn CFunctions(comptime Lib: type, comptime Api: type) type {
     return @Struct(.auto, null, &names, &types, &@splat(.{}));
 }
 
+/// The enum `E` made non-exhaustive, so that it can hold any value of its tag type.
 pub fn Open(comptime E: type) type {
     const info = @typeInfo(E).@"enum";
     if (info.mode == .nonexhaustive) return E;
