@@ -238,7 +238,7 @@ fn writeSelector(c: Ctx, comptime S: type, comptime F: type, comptime sel: table
 }
 
 fn writeEnum(c: Ctx, comptime name: []const u8) !void {
-    const T = @field(api, name);
+    const T = h.declaredOf(name);
     const j = c.j;
     const info = @typeInfo(T).@"enum";
     try j.beginObject();
@@ -273,7 +273,7 @@ fn writeEnum(c: Ctx, comptime name: []const u8) !void {
 }
 
 fn writeFlags(c: Ctx, comptime name: []const u8) !void {
-    const T = @field(api, name);
+    const T = h.declaredOf(name);
     const j = c.j;
     const info = @typeInfo(T).@"struct";
     try j.beginObject();
@@ -314,7 +314,7 @@ fn writeBit(c: Ctx, comptime name: []const u8, comptime T: type, prefix: []const
 }
 
 fn writeStruct(c: Ctx, comptime name: []const u8) !void {
-    const S = @field(api, name);
+    const S = h.declaredOf(name);
     try c.j.beginObject();
     try c.field("name", name);
     try c.field("c_name", try h.cNameOf(c.g.arena, name));
@@ -423,13 +423,13 @@ fn writeSimple(c: Ctx, comptime name: []const u8, comptime kind: []const u8) !vo
         try c.field("c_name", c_name);
         try c.doc(name);
         if (comptime std.mem.eql(u8, kind, "constant")) {
-            const v = @field(api, name);
+            const v = h.declaredOf(name);
             try j.objectField("type");
             try writeType(c, @TypeOf(v));
             try c.field("value", v);
         } else if (comptime std.mem.eql(u8, kind, "scalar")) {
             try j.objectField("type");
-            try writeType(c, @field(api, name));
+            try writeType(c, h.declaredOf(name));
         }
     }
     try j.endObject();

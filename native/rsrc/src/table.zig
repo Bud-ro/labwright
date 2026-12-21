@@ -615,14 +615,14 @@ fn erase(comptime Table: type, comptime m: anytype, comptime decl: [:0]const u8,
     }, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in, .decl = decl, .shared = shared };
 }
 
-/// Every table that module `Api` declares, by number: a row struct with a `meta` declaration, or a
-/// declaration of a table whose row struct another table shares.
+/// Every table that the files of `Api.sections` declare, by number: a row struct with a `meta`
+/// declaration, or a declaration of a table whose row struct another table shares.
 pub fn tableMetas(comptime Api: type) [Api.Table.count]TableMeta(Api.Table) {
     @setEvalBranchQuota(1_000_000);
     const Table = Api.Table;
     var out: [Table.count]?TableMeta(Table) = @splat(null);
-    for (@typeInfo(Api).@"struct".decl_names) |name| {
-        const v = @field(Api, name);
+    inline for (Api.sections) |S| for (@typeInfo(S).@"struct".decl_names) |name| {
+        const v = @field(S, name);
         const m = if (@TypeOf(v) == type) blk: {
             if (@typeInfo(v) != .@"struct" or !@hasDecl(v, "meta")) continue;
             break :blk erase(Table, v.meta, name, false);
@@ -630,7 +630,7 @@ pub fn tableMetas(comptime Api: type) [Api.Table.count]TableMeta(Api.Table) {
         const i = @backingInt(m.table);
         if (out[i] != null) @compileError("two declarations name table " ++ @tagName(m.table));
         out[i] = m;
-    }
+    };
     var all: [Table.count]TableMeta(Table) = undefined;
     for (&all, out, 0..) |*a, o, i| a.* = o orelse @compileError("no declaration names table " ++ @tagName(@as(Table, @fromBackingInt(i))));
     return all;
@@ -685,9 +685,6 @@ pub fn CFunctions(comptime Lib: type, comptime Api: type) type {
     }
     return @Struct(.auto, null, &names, &types, &@splat(.{}));
 }
-
-/// A heading of the C header that the declarations after it, up to the next heading, fall under.
-pub const Heading = struct {};
 
 pub fn Open(comptime E: type) type {
     const info = @typeInfo(E).@"enum";

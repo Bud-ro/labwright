@@ -2,9 +2,10 @@
 //! functions of `src/labwright_rsrc.zig`.
 //!
 //! The declarations are read twice: their types, layouts and values through comptime reflection
-//! of the module, and their doc comments by parsing the source with `std.zig.Ast`. Every public
-//! declaration of `api.zig` becomes, in source order, a C declaration and an entry of the
-//! description: a `Heading` a heading; an integer constant a `#define`; an `opaque` or a library
+//! of the module, and their doc comments by parsing the files `api.zig` imports with `std.zig.Ast`.
+//! The doc comment of `api.header` opens the header. Every file of `api.headings` becomes a heading,
+//! its doc comment the heading's text, and every public declaration of `api.sections` becomes, in
+//! order, a C declaration and an entry of the description: an integer constant a `#define`; an `opaque` or a library
 //! struct a handle; an enum with no named values a scalar typedef; an enum an enumeration; a `packed
 //! struct` of booleans a set of flags; an `extern struct` a struct, and a row of the tables when it
 //! declares `meta`; a `table.Meta` value a table whose row struct another table shares. Public
@@ -70,7 +71,17 @@ const OpenTable = table.Open(Table);
 const version = 3;
 const header_name = "labwright_rsrc.h";
 const metas = table.tableMetas(api);
-const decls = @typeInfo(api).@"struct".decl_names;
+const decls = blk: {
+    @setEvalBranchQuota(100_000);
+    var out: []const [:0]const u8 = &.{};
+    for (api.sections) |S| {
+        if (S != api.header) for (@typeInfo(api).@"struct".decl_names) |name| {
+            if (@TypeOf(@field(api, name)) == type and @field(api, name) == S) out = out ++ .{name};
+        };
+        out = out ++ @typeInfo(S).@"struct".decl_names;
+    }
+    break :blk out;
+};
 const functions = @typeInfo(@TypeOf(lw.c_functions)).@"struct".field_names;
 const order = decls ++ functions;
 
@@ -97,20 +108,44 @@ fn docBefore(arena: std.mem.Allocator, tree: *const std.zig.Ast, first: std.zig.
     return out.items;
 }
 
-fn readDocs(arena: std.mem.Allocator, source: [:0]const u8) !Docs {
-    var tree = try std.zig.Ast.parse(arena, source, .{});
+fn readDocs(io: std.Io, arena: std.mem.Allocator, path: []const u8) !Docs {
+    var tree = try std.zig.Ast.parse(arena, try readSource(io, arena, path), .{});
     if (tree.errors.len != 0) return error.ParseFailed;
     var d: Docs = .{ .arena = arena };
-    var module: std.ArrayList(u8) = .empty;
+    for (tree.rootDecls()) |node| {
+        const v = tree.fullVarDecl(node) orelse continue;
+        const file = importOf(&tree, v.ast.init_node.unwrap() orelse continue) orelse continue;
+        if (!std.mem.startsWith(u8, file, "api/")) continue;
+        const source = try readSource(io, arena, try std.fs.path.join(arena, &.{ std.fs.path.dirname(path) orelse ".", file }));
+        try readSection(&d, tree.tokenSlice(v.ast.mut_token + 1), source);
+    }
+    d.module = d.of("header");
+    return d;
+}
+
+fn importOf(tree: *const std.zig.Ast, node: std.zig.Ast.Node.Index) ?[]const u8 {
+    var buf: [2]std.zig.Ast.Node.Index = undefined;
+    const params = tree.builtinCallParams(&buf, node) orelse return null;
+    if (!std.mem.eql(u8, tree.tokenSlice(tree.nodeMainToken(node)), "@import") or params.len != 1) return null;
+    const literal = tree.tokenSlice(tree.nodeMainToken(params[0]));
+    return std.mem.trim(u8, literal, "\"");
+}
+
+fn readSection(d: *Docs, section: []const u8, source: [:0]const u8) !void {
+    const arena = d.arena;
+    var tree = try std.zig.Ast.parse(arena, source, .{});
+    if (tree.errors.len != 0) return error.ParseFailed;
+    var heading: std.ArrayList(u8) = .empty;
     var t: std.zig.Ast.TokenIndex = 0;
     while (tree.tokenTag(t) == .container_doc_comment) : (t += 1) {
         const line = std.mem.trimEnd(u8, tree.tokenSlice(t)[3..], "\r");
-        if (module.items.len != 0) try module.append(arena, '\n');
-        try module.appendSlice(arena, if (std.mem.startsWith(u8, line, " ")) line[1..] else line);
+        if (heading.items.len != 0) try heading.append(arena, '\n');
+        try heading.appendSlice(arena, if (std.mem.startsWith(u8, line, " ")) line[1..] else line);
     }
-    d.module = module.items;
+    try d.map.put(arena, section, heading.items);
     for (tree.rootDecls()) |node| {
         const v = tree.fullVarDecl(node) orelse continue;
+        if (v.visib_token == null) continue;
         const name = tree.tokenSlice(v.ast.mut_token + 1);
         try d.map.put(arena, name, try docBefore(arena, &tree, v.firstToken()));
         const init = v.ast.init_node.unwrap() orelse continue;
@@ -127,7 +162,6 @@ fn readDocs(arena: std.mem.Allocator, source: [:0]const u8) !Docs {
             try d.map.put(arena, key, try docBefore(arena, &tree, first));
         }
     }
-    return d;
 }
 
 fn readFunctions(arena: std.mem.Allocator, source: [:0]const u8, d: *Docs) !void {
@@ -175,16 +209,37 @@ fn cName(arena: std.mem.Allocator, zig_name: []const u8) ![]const u8 {
 
 const Kind = enum { heading, constant, handle, scalar, @"enum", flags, @"struct", table, function, groups, skip };
 
+fn isHeading(comptime name: []const u8) bool {
+    @setEvalBranchQuota(100_000);
+    if (!@hasDecl(api, name) or @TypeOf(@field(api, name)) != type) return false;
+    inline for (api.headings) |S| if (S == @field(api, name)) return true;
+    return false;
+}
+
+fn sectionOf(comptime name: []const u8) type {
+    @setEvalBranchQuota(100_000);
+    inline for (api.sections) |S| if (@hasDecl(S, name)) return S;
+    @compileError(name ++ " is declared in no file of api.sections");
+}
+
+fn declared(comptime name: []const u8) DeclType(name) {
+    return if (comptime isHeading(name)) @field(api, name) else @field(sectionOf(name), name);
+}
+
+fn DeclType(comptime name: []const u8) type {
+    @setEvalBranchQuota(100_000);
+    return if (isHeading(name)) type else @TypeOf(@field(sectionOf(name), name));
+}
+
 fn kindOf(comptime name: []const u8) Kind {
     if (@hasField(@TypeOf(lw.c_functions), name)) return .function;
-    const v = @field(api, name);
+    if (comptime isHeading(name)) return .heading;
+    const v = declared(name);
     const V = @TypeOf(v);
-    if (V == table.Heading) return .heading;
     if (V == table.BuildGroupsHeading) return .groups;
     if (@typeInfo(V) == .int) return .constant;
     if (@typeInfo(V) == .@"fn") return .skip;
     if (V == type) {
-        if (v == table) return .skip;
         return switch (@typeInfo(v)) {
             .@"opaque" => .handle,
             .@"enum" => |e| if (e.field_names.len == 0) .scalar else .@"enum",
@@ -200,21 +255,14 @@ fn kindOf(comptime name: []const u8) Kind {
     @compileError("gen_api does not know what declaration " ++ name ++ " is");
 }
 
-fn isApiType(comptime T: type) bool {
-    inline for (decls) |name| {
-        const v = @field(api, name);
-        if (@TypeOf(v) == type and v == T) return true;
-    }
-    return false;
-}
-
 fn isHandle(comptime T: type) bool {
     return if (apiName(T)) |n| kindOf(n) == .handle else false;
 }
 
 fn apiName(comptime T: type) ?[]const u8 {
+    @setEvalBranchQuota(100_000);
     inline for (decls) |name| {
-        const v = @field(api, name);
+        const v = declared(name);
         if (@TypeOf(v) == type and v == T and comptime kindOf(name) != .skip) return name;
     }
     return null;
@@ -489,7 +537,7 @@ fn checkNames(g: *Gen) !void {
             try claim(g, &names, name, name);
             continue;
         }
-        if (kind == .table and @TypeOf(@field(api, name)) != type) continue;
+        if (kind == .table and @TypeOf(declared(name)) != type) continue;
         const c = try cName(g.arena, name);
         if (kind == .constant) {
             try claim(g, &names, try upper(g.arena, c), name);
@@ -501,7 +549,7 @@ fn checkNames(g: *Gen) !void {
         }
         try claim(g, &names, c, name);
         if (kind == .handle) continue;
-        const T = @field(api, name);
+        const T = declared(name);
         switch (@typeInfo(T)) {
             .@"enum" => |e| if (T != Table) inline for (e.field_names) |f| try claim(g, &names, try std.fmt.allocPrint(g.arena, "{s}{s}", .{ try enumPrefix(g.arena, name), try upper(g.arena, f) }), name ++ "." ++ f),
             .@"struct" => |st| if (st.layout == .@"packed") inline for (st.field_names, st.field_types) |f, F| if (F == bool) try claim(g, &names, try std.fmt.allocPrint(g.arena, "{s}{s}", .{ try flagPrefix(g.arena, name), try upper(g.arena, f) }), name ++ "." ++ f),
@@ -579,7 +627,7 @@ fn writeHeader(g: *Gen) !void {
                 }
             },
             .constant => {
-                const v = @field(api, name);
+                const v = declared(name);
                 const T = @TypeOf(v);
                 const value: []const u8 = if (v == std.math.maxInt(T) and T == u32) "UINT32_MAX" else if (v == std.math.maxInt(T) and T == u16) "UINT16_MAX" else if (@typeInfo(T).int.signedness == .signed and v == std.math.minInt(T)) try std.fmt.allocPrint(g.arena, "INT{d}_MIN", .{@typeInfo(T).int.bits}) else try std.fmt.allocPrint(g.arena, "{d}", .{v});
                 try out.writeByte('\n');
@@ -593,7 +641,7 @@ fn writeHeader(g: *Gen) !void {
                 try out.print("typedef struct {s} {s};\n", .{ n, n });
             },
             .scalar => {
-                const T = @field(api, name);
+                const T = declared(name);
                 const n = try cName(g.arena, name);
                 try out.writeByte('\n');
                 try blockComment(out, g.doc(name));
@@ -601,8 +649,8 @@ fn writeHeader(g: *Gen) !void {
             },
             .@"enum" => try writeEnum(g, name),
             .flags => try writeFlags(g, name),
-            .@"struct" => try writeStruct(g, name, @field(api, name)),
-            .table => if (@TypeOf(@field(api, name)) == type) try writeStruct(g, name, @field(api, name)),
+            .@"struct" => try writeStruct(g, name, declared(name)),
+            .table => if (@TypeOf(declared(name)) == type) try writeStruct(g, name, declared(name)),
             .function => try writeFunction(g, name),
             .groups => {
                 try out.writeAll("\n/* lw_build_groups: ");
@@ -631,7 +679,7 @@ fn blockText(g: *Gen, comptime name: []const u8) !void {
 }
 
 fn writeEnum(g: *Gen, comptime name: []const u8) !void {
-    const T = @field(api, name);
+    const T = declared(name);
     const out = g.out;
     const n = try cName(g.arena, name);
     const prefix = try enumPrefix(g.arena, name);
@@ -687,7 +735,7 @@ fn firstLine(d: []const u8) []const u8 {
 fn headingBefore(decl: []const u8) ?[]const u8 {
     var last: ?[]const u8 = null;
     inline for (decls) |name| {
-        if (comptime kindOf(name) == .heading) last = name;
+        if (comptime isHeading(name)) last = name;
         if (std.mem.eql(u8, name, decl)) return last;
     }
     return null;
@@ -730,7 +778,7 @@ fn writeRowTypes(g: *Gen) !void {
 }
 
 fn writeFlags(g: *Gen, comptime name: []const u8) !void {
-    const T = @field(api, name);
+    const T = declared(name);
     const out = g.out;
     const n = try cName(g.arena, name);
     const prefix = try flagPrefix(g.arena, name);
@@ -836,7 +884,7 @@ pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
     const args = try init.minimal.args.toSlice(arena);
     if (args.len < 4) return error.Usage;
-    var docs = try readDocs(arena, try readSource(init.io, arena, args[1]));
+    var docs = try readDocs(init.io, arena, args[1]);
     try readFunctions(arena, try readSource(init.io, arena, args[2]), &docs);
     var text: std.Io.Writer.Allocating = .init(arena);
     var g: Gen = .{ .arena = arena, .docs = docs, .out = &text.writer };
@@ -862,6 +910,7 @@ pub const helpers = struct {
     pub const snakeOf = snake;
     pub const upperOf = upper;
     pub const kind = kindOf;
+    pub const declaredOf = declared;
     pub const Kind_ = Kind;
     pub const notObservedIn = notObserved;
     pub const roleUnknownIn = roleUnknown;

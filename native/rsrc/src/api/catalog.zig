@@ -1,0 +1,272 @@
+//! CATALOG
+//!
+//! The spans of catalog rows point into the catalog pool, which lw_pool gives with a null document.
+
+const std = @import("std");
+const api = @import("../api.zig");
+const table = api.table;
+const Table = api.Table;
+const Meta = api.Meta;
+const select = api.select;
+const CatalogText = table.CatalogText;
+const Bool = table.Bool;
+const Reserved = table.Reserved;
+const Point = table.Point;
+const Size = table.Size;
+const ClassCodeKey = api.ClassCodeKey;
+const ClassRole = api.ClassRole;
+const Fourcc = api.Fourcc;
+const HeapKind = api.HeapKind;
+const TypeCodeKey = api.TypeCodeKey;
+
+/// How sure the reader is of a name it gives.
+pub const Standing = enum(u16) {
+    /// the reader gives no name
+    unnamed,
+    /// the name says only what part the thing plays, with its code: "Node (0x0189)"
+    shape_only,
+    /// the name is a reading that is not established
+    inferred,
+    /// the name is established
+    confirmed,
+};
+
+/// What the reader knows of one section tag.
+pub const Tag = extern struct {
+    /// the section tag; the key
+    tag: Fourcc,
+    /// the table that usually holds the head row of a section with this tag; lw_section.body_table
+    /// says which table does
+    body_table: Table,
+    reserved: Reserved(u16),
+    name: CatalogText,
+    /// what its sections hold
+    doc: CatalogText,
+
+    pub const meta: Meta(Tag) = .{
+        .table = .tag,
+        .layer = .catalog,
+        .key = &.{.tag},
+    };
+};
+
+/// What the reader knows of one object class of one heap.
+pub const Class = extern struct {
+    /// the class code; with `heap` above it, (heap << 16) | code is the key
+    code: ClassCodeKey,
+    heap: HeapKind,
+    /// the part its objects play in the tree
+    role: ClassRole,
+    standing: Standing,
+    reserved: Reserved(u16),
+    /// the name as a person reads it: "case structure"
+    name: CatalogText,
+    /// the name as a program uses it, lower case with underscores, unique within the heap and
+    /// unchanged between versions of the reader: "case_structure"
+    key: CatalogText,
+
+    pub const meta: Meta(Class) = .{
+        .table = .class,
+        .layer = .catalog,
+        .key = &.{ .code, .heap },
+    };
+};
+
+/// Which records share one space of ids: the space of a record's shape and flags.
+pub const IdSpace = enum(u16) {
+    /// LW_RECORD_SHAPE_NUMBER, and LW_RECORD_SHAPE_BYTES without LW_RECORD_FLAG_OPCODE
+    attribute,
+    /// LW_RECORD_SHAPE_BYTES with LW_RECORD_FLAG_OPCODE
+    opcode,
+    /// LW_RECORD_SHAPE_REFERENCE
+    reference,
+    /// LW_RECORD_SHAPE_LIST
+    list,
+    /// LW_RECORD_SHAPE_TOKEN
+    token,
+};
+
+/// How a record's value is read. The reader reads nothing of the bytes of an LW_RECORD_SHAPE_BYTES record
+/// whose attribute is of kind LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER.
+pub const ValueKind = enum(u16) {
+    unknown,
+    number,
+    flag,
+    color,
+    @"enum",
+    ordinal,
+    coordinate,
+    size,
+    point,
+    /// up to four characters packed in a number, the first in the highest byte
+    packed_text,
+    rect,
+    f64,
+    oid,
+    text,
+    string_table,
+    path,
+    flattened,
+    /// a number, or bytes: the compressed table of a wire's segments, which the wire derivation
+    /// reads
+    wire_table,
+};
+
+/// What the reader knows of one record id, in the id space of the record's shape and flags.
+pub const Attribute = extern struct {
+    /// the record id; with `id_space` above it, (space << 16) | id is the key
+    id: u16,
+    id_space: IdSpace,
+    value_kind: ValueKind,
+    standing: Standing,
+    name: CatalogText,
+
+    pub const meta: Meta(Attribute) = .{
+        .table = .attribute,
+        .layer = .catalog,
+        .key = &.{ .id, .id_space },
+    };
+};
+
+/// What kind of data a type code stands for, as a viewer or a code generator sorts types.
+pub const TypeFamily = enum(u8) {
+    other,
+    /// no data
+    void,
+    /// signed and unsigned integers of every width
+    integer,
+    /// real floating-point numbers of every width
+    float,
+    complex,
+    fixed_point,
+    /// an integer with named values
+    @"enum",
+    boolean,
+    string,
+    path,
+    picture,
+    timestamp,
+    array,
+    cluster,
+    variant,
+    /// waveforms and digital data
+    waveform,
+    refnum,
+    /// an object of a LabVIEW class
+    class,
+    /// a connector pane
+    function,
+    typedef,
+    /// names of channels, tasks, resources and the like
+    tag,
+};
+
+/// What kind of number a type code's values are.
+pub const NumericKind = enum(u8) {
+    /// not a number: a boolean, or a code whose values have no fixed width
+    none,
+    /// a two's-complement integer
+    signed,
+    /// an unsigned integer, the value of an enum among them
+    unsigned,
+    /// a binary floating-point number; of 16 bytes, extended precision
+    float,
+    /// two floating-point numbers of half the width each, the real part and then the imaginary part
+    complex,
+};
+
+/// What the reader knows of one type code.
+pub const TypeCode = extern struct {
+    /// the type code; the key
+    code: TypeCodeKey,
+    /// the bytes of one flattened value of the code, big-endian; 0 where the code fixes none
+    width: u8,
+    numeric_kind: NumericKind,
+    family: TypeFamily,
+    name: CatalogText,
+
+    pub const meta: Meta(TypeCode) = .{
+        .table = .type_code,
+        .layer = .catalog,
+        .key = &.{.code},
+    };
+};
+
+/// A number the format uses as a code, and its name: the row of LW_T_REFNUM_KIND and of
+/// LW_T_MEASURE_FLAVOR, which share it.
+pub const NamedCode = extern struct {
+    /// the code; the key
+    code: u32,
+    name: CatalogText,
+};
+
+/// what the reader knows of each kind of refnum type
+pub const refnum_kind: Meta(NamedCode) = .{
+    .table = .refnum_kind,
+    .layer = .catalog,
+    .key = &.{.code},
+};
+
+/// what the reader knows of each flavor of measurement type
+pub const measure_flavor: Meta(NamedCode) = .{
+    .table = .measure_flavor,
+    .layer = .catalog,
+    .key = &.{.code},
+};
+
+/// How the name of a built-in function is known.
+pub const NameBasis = enum(u32) {
+    /// the id has no name
+    none,
+    /// a label that files give nodes with the id
+    corpus_label,
+    /// the position of the id among neighboring ids whose names are known
+    adjacency,
+    /// the icon drawn for the id, matched by eye to a documented function
+    review,
+    /// the names that files give the id's terminals, matched to the terminal list of one documented
+    /// function
+    terminal_names,
+};
+
+/// What the reader knows of one built-in function.
+pub const Primitive = extern struct {
+    /// the primResID attribute; the key
+    id: u32,
+    name: CatalogText,
+    name_basis: NameBasis,
+
+    pub const meta: Meta(Primitive) = .{
+        .table = .primitive,
+        .layer = .catalog,
+        .key = &.{.id},
+    };
+};
+
+/// An axis of lw_primitive_terminal.offset that was not measured.
+pub const not_measured: i16 = std.math.minInt(i16);
+
+/// Where a wire meets a terminal of a node drawn at one size. These rows are not read from any file:
+/// they are measurements the reader carries. The rows ascend by id, then by_class, terminal_index, width
+/// and height, so the rows of one id are found by bisection.
+pub const PrimitiveTerminal = extern struct {
+    /// a key of LW_T_PRIMITIVE; or, when by_class is 1, the class code of a diagram node
+    id: u32,
+    /// the lw_terminal.index of the terminal, counted from 0
+    terminal_index: u16,
+    /// 1 when id is a class code
+    by_class: Bool(u16),
+    /// of the icon
+    size: Size(i16),
+    /// from the icon's left top; LW_NOT_MEASURED on an axis that was not measured
+    offset: Point(i16),
+
+    pub const meta: Meta(PrimitiveTerminal) = .{
+        .table = .primitive_terminal,
+        .layer = .catalog,
+        .sorted = &.{.id},
+        .select = &.{
+            select(PrimitiveTerminal, .id, .by_class, &.{ .{ .when = false, .is = .{ .code = .primitive } }, .{ .when = true, .is = .int } }, .nothing),
+        },
+    };
+};
