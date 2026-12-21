@@ -1252,12 +1252,13 @@ const W = struct {
                     }
                 },
             }
-            switch (f.kind) {
-                .int, .bytes, .maybe, .rest => if (f.extent and comptime marksFields(t)) try w.out.markField(t, index, f.name, at),
-                .pascal => if (f.extent and comptime marksFields(t)) try w.out.markField(t, index, f.name, at + 1),
-                .counted => if (f.extent and comptime marksFields(t)) try w.out.markField(t, index, f.name, at + word),
-                else => {},
-            }
+            const prefix: ?usize = switch (f.kind) {
+                .int, .bytes, .maybe, .rest => 0,
+                .pascal => 1,
+                .counted => word,
+                else => null,
+            };
+            if (prefix) |p| if (f.extent and comptime marksFields(t)) try w.out.markField(t, index, @field(std.meta.FieldEnum(api.Row(t)), f.name), at + p);
         }
         if (length_at) |at| std.mem.writeInt(u32, w.out.list.items[at..][0..word], @intCast(w.out.list.items.len - at - word), .big);
     }
@@ -1457,10 +1458,10 @@ fn listsEncode(w: W, k: api.Code, at: u32, start: usize) error{ OutOfMemory, Inv
     try w.element(.code_region, layouts.code_region, regions[0], k.regions.first.index());
     if (k.table_at != w.out.at() - start) return error.Invalid;
     try w.span(k.entries);
-    try w.out.markField(.code, at, "entries", w.out.at() - k.entries.len);
+    try w.out.markField(.code, at, .entries, w.out.at() - k.entries.len);
     try w.out.appendNTimes(gpa, 0, width);
     try w.span(k.pages);
-    try w.out.markField(.code, at, "pages", w.out.at() - k.pages.len);
+    try w.out.markField(.code, at, .pages, w.out.at() - k.pages.len);
     try w.out.appendNTimes(gpa, 0, k.fill);
     if (trailer != w.out.at() - start) return error.Invalid;
     try w.bytes(code.trailer_tag);
@@ -1578,7 +1579,7 @@ fn tagStoreEncode(w: W, s: api.TagStore, at: u32) error{ OutOfMemory, Invalid }!
 fn tagEntry(w: W, x: api.TagEntry, framing: api.TagValueFraming, row: usize) error{ OutOfMemory, Invalid }!void {
     const at = w.out.at();
     try w.counted(x.name);
-    try w.out.markField(.tag_entry, @intCast(row), "name", w.out.at() - x.name.len);
+    try w.out.markField(.tag_entry, @intCast(row), .name, w.out.at() - x.name.len);
     if (x.variant.index()) |v| {
         if (x.value.len != 0) return error.Invalid;
         const tables: variant.Tables = .{ .t = &w.tb.t, .variants = w.tb.get(.variant), .pools = w.tb.get(.type_pool), .edits = w.tb.get(.icon_edit), .layers = w.tb.get(.icon_layer) };
@@ -1608,7 +1609,7 @@ fn tagEntry(w: W, x: api.TagEntry, framing: api.TagValueFraming, row: usize) err
             try w.span(x.value);
         },
     }
-    try w.out.markField(.tag_entry, @intCast(row), "value", w.out.at() - x.value.len);
+    try w.out.markField(.tag_entry, @intCast(row), .value, w.out.at() - x.value.len);
     try w.out.mark(.tag_entry, @intCast(row), at);
 }
 
@@ -1633,7 +1634,7 @@ fn pictureEncode(w: W, p: api.Picture) error{ OutOfMemory, Invalid }!void {
         try w.int(.be32, raw(c.type));
         const data_at = out.at();
         try w.span(c.data);
-        try out.markField(.picture_chunk, @intCast(i), "data", data_at);
+        try out.markField(.picture_chunk, @intCast(i), .data, data_at);
         try w.int(.be32, crcOf(out.list.items[type_at..]));
         try out.mark(.picture_chunk, @intCast(i), at_chunk);
     }

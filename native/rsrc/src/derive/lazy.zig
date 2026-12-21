@@ -214,7 +214,7 @@ fn computeUndecoded(d: *Doc) Error!void {
     const read = try readDefaults(d);
     defer gpa.free(read);
     const records = d.get(.record);
-    const value_field = comptime schema.fieldIndex(.record, "value").?;
+    const value_field = schema.field(.record, .value);
     var out: std.ArrayList(api.UndecodedRange) = .empty;
     defer out.deinit(gpa);
     var section: ?api.Ref(.section) = null;

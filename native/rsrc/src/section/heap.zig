@@ -665,7 +665,7 @@ pub fn recordExtents(list: *std.ArrayList(api.Extent), records: []const Record, 
         pos += closes(records, first, r, scopes);
         const n = recordLen(rec, items);
         try list.append(gpa, .{ .table = .record, .field_index = .none, .row = .of(r), .at = @intCast(pos), .len = @intCast(n) });
-        if (rec.shape == .bytes and rec.extent != 0) try list.append(gpa, .{ .table = .record, .field_index = .from(schema.fieldIndex(.record, "value")), .row = .of(r), .at = @intCast(pos + countedHead(rec)), .len = rec.extent });
+        if (rec.shape == .bytes and rec.extent != 0) try list.append(gpa, .{ .table = .record, .field_index = .of(schema.field(.record, .value)), .row = .of(r), .at = @intCast(pos + countedHead(rec)), .len = rec.extent });
         if (rec.shape == .list) {
             const form = rec.flags;
             var at: u64 = pos + @as(u64, if (form.short_list) list_items_at else list_tag_at);

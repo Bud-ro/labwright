@@ -66,7 +66,7 @@ pub fn encode(tb: *const types.Tables, t: Table, row: u32, out: *Out) error{ Out
     const at = out.at();
     try encodeBody(tb, t, row, out);
     switch (t) {
-        inline .heap_type_list, .data_space, .link_list, .picture => |k| try out.markField(k, row, "rest", out.at() - (try tb.one(k, row)).rest.len),
+        inline .heap_type_list, .data_space, .link_list, .picture => |k| try out.markField(k, row, .rest, out.at() - (try tb.one(k, row)).rest.len),
         else => {},
     }
     try out.mark(t, row, at);

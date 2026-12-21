@@ -166,14 +166,14 @@ fn encodeBody(tb: Tables, row: u32, nested: bool, out: *Out) error{ OutOfMemory,
     try out.mark(.type_pool, x.pool.index(), pool_at);
     const data_at = out.at();
     try out.appendSlice(gpa, tb.t.bytesOf(x.data));
-    try out.markField(.variant, row, "data", data_at);
+    try out.markField(.variant, row, .data, data_at);
     if (x.icon_edit.index()) |edit| {
         if (edit >= tb.edits.len) return error.Invalid;
         try icon_edit.encode(.{ .v = tb.t, .edits = tb.edits, .layers = tb.layers }, edit, out);
     }
     const classed_at = out.at();
     try out.appendSlice(gpa, tb.t.bytesOf(x.classed));
-    try out.markField(.variant, row, "classed", classed_at);
+    try out.markField(.variant, row, .classed, classed_at);
     try types.put32(out, x.attributes.count);
     return x.attributes.count;
 }
@@ -185,7 +185,7 @@ pub fn encode(tb: Tables, row: u32, out: *Out) error{ OutOfMemory, Invalid }!voi
         const at = out.at();
         try types.put32(out, name.len);
         try out.appendSlice(gpa, tb.t.bytesOf(name));
-        try out.markField(.variant, @intCast(a), "name", out.at() - name.len);
+        try out.markField(.variant, @intCast(a), .name, out.at() - name.len);
         _ = try encodeBody(tb, @intCast(a), true, out);
         try out.mark(.variant, @intCast(a), at);
     }

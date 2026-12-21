@@ -957,10 +957,10 @@ pub const Out = struct {
         try m.append(gpa, .{ .table = table, .field_index = .none, .row = .of(row), .at = o.base + @as(u32, @intCast(start)), .len = @intCast(o.list.items.len - start) });
     }
 
-    pub fn markField(o: *Out, table: api.Table, row: u32, comptime name: []const u8, start: usize) error{OutOfMemory}!void {
+    pub fn markField(o: *Out, comptime table: api.Table, row: u32, comptime field: std.meta.FieldEnum(api.Row(table)), start: usize) error{OutOfMemory}!void {
         const m = o.marks orelse return;
         if (o.list.items.len == start) return;
-        try m.append(gpa, .{ .table = table, .field_index = .from(schema.fieldIndex(table, name)), .row = .of(row), .at = o.base + @as(u32, @intCast(start)), .len = @intCast(o.list.items.len - start) });
+        try m.append(gpa, .{ .table = table, .field_index = .of(schema.field(table, field)), .row = .of(row), .at = o.base + @as(u32, @intCast(start)), .len = @intCast(o.list.items.len - start) });
     }
 
     fn markAt(o: *Out, table: api.Table, row: u32, start: usize, len: usize) error{OutOfMemory}!void {
@@ -1062,11 +1062,11 @@ fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, depth
     }
     const rest_at = out.at();
     try out.appendSlice(gpa, v.bytesOf(t.rest));
-    try out.markField(.type, row, "rest", rest_at);
+    try out.markField(.type, row, .rest, rest_at);
     if (t.has_label.set) {
         const label = v.bytesOf(t.label);
         try putPascal(out, label);
-        try out.markField(.type, row, "label", out.at() - label.len);
+        try out.markField(.type, row, .label, out.at() - label.len);
         if ((1 + label.len) & 1 != 0) try out.append(gpa, 0);
     }
     if (v.overrides.get(doc_file.overrideKey(.type_length, row))) |o| {

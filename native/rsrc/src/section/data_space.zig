@@ -413,10 +413,10 @@ pub fn encode(v: *const types.View, d: api.DataSpace, slots: []const api.DataSlo
         const row: u32 = @intCast(i);
         const at = out.at();
         try out.appendSlice(gpa, v.bytesOf(s.rest));
-        try out.markField(.data_slot, row, "rest", at);
+        try out.markField(.data_slot, row, .rest, at);
         const value_at = out.at();
         try out.appendSlice(gpa, v.bytesOf(s.value));
-        try out.markField(.data_slot, row, "value", value_at);
+        try out.markField(.data_slot, row, .value, value_at);
         try out.mark(.data_slot, row, at);
     }
     try out.appendSlice(gpa, v.bytesOf(d.rest));

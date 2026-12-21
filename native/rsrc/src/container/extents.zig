@@ -26,8 +26,8 @@ fn extent(list: *Extents, table: Table, row: u32, at: u64, len: u64) error{OutOf
     try list.append(gpa, .{ .table = table, .field_index = .none, .row = .of(row), .at = @intCast(at), .len = @intCast(len) });
 }
 
-fn fieldExtent(list: *Extents, table: Table, row: u32, comptime name: []const u8, at: u64, len: u64) error{OutOfMemory}!void {
-    try list.append(gpa, .{ .table = table, .field_index = .from(schema.fieldIndex(table, name)), .row = .of(row), .at = @intCast(at), .len = @intCast(len) });
+fn fieldExtent(list: *Extents, comptime table: Table, row: u32, comptime field: std.meta.FieldEnum(api.Row(table)), at: u64, len: u64) error{OutOfMemory}!void {
+    try list.append(gpa, .{ .table = table, .field_index = .of(schema.field(table, field)), .row = .of(row), .at = @intCast(at), .len = @intCast(len) });
 }
 
 fn fieldRank(field: api.Optional(u16)) u32 {
@@ -112,9 +112,9 @@ pub fn extents(doc: *const Doc) Error![]api.Extent {
         }
     }
     try extent(&list, .file, 0, 0, p.total);
-    try fieldExtent(&list, .file, 0, "format", parse.header.format, @sizeOf(u16));
-    try fieldExtent(&list, .file, 0, "kind", parse.header.kind, word);
-    try fieldExtent(&list, .file, 0, "creator", parse.header.creator, word);
+    try fieldExtent(&list, .file, 0, .format, parse.header.format, @sizeOf(u16));
+    try fieldExtent(&list, .file, 0, .kind, parse.header.kind, word);
+    try fieldExtent(&list, .file, 0, .creator, parse.header.creator, word);
     if (dev_rows[@backingInt(Rule.data_size)]) |row| try extent(&list, .deviation, row, parse.header.data_size, word);
     var pos: u64 = parse.data_offset;
     if (p.devs.file[@backingInt(Rule.data_lead)]) |lead| {
@@ -137,7 +137,7 @@ pub fn extents(doc: *const Doc) Error![]api.Extent {
             .heap => try heapExtents(doc, row, body, heap_length[row], &list, &scopes),
             .@"opaque" => {
                 try extent(&list, .@"opaque", row, body, len);
-                if (len != 0) try fieldExtent(&list, .@"opaque", row, "bytes", body, len);
+                if (len != 0) try fieldExtent(&list, .@"opaque", row, .bytes, body, len);
             },
             .file => {},
             else => if (adopt.isAdopted(s.body_table)) {
@@ -164,9 +164,9 @@ pub fn extents(doc: *const Doc) Error![]api.Extent {
     for (sections, 0..) |s, i| {
         if (i != 0 and sections[i - 1].tag != s.tag) block += 1;
         const d = descriptors_at + i * parse.descriptor.size;
-        try fieldExtent(&list, .section, @intCast(i), "tag", info + info_head + block * parse.block_entry.size + parse.block_entry.tag, word);
-        try fieldExtent(&list, .section, @intCast(i), "id", d + parse.descriptor.id, word);
-        if (s.name.len != 0) try fieldExtent(&list, .section, @intCast(i), "name", names_at + p.name_offsets[i] + 1, s.name.len);
+        try fieldExtent(&list, .section, @intCast(i), .tag, info + info_head + block * parse.block_entry.size + parse.block_entry.tag, word);
+        try fieldExtent(&list, .section, @intCast(i), .id, d + parse.descriptor.id, word);
+        if (s.name.len != 0) try fieldExtent(&list, .section, @intCast(i), .name, names_at + p.name_offsets[i] + 1, s.name.len);
         if (word8[i]) |row| try extent(&list, .deviation, row, d + parse.descriptor.word8, word);
         if (word16[i]) |row| try extent(&list, .deviation, row, d + parse.descriptor.word16, word);
     }
@@ -182,7 +182,7 @@ fn heapExtents(doc: *const Doc, row: u32, body: u64, length_dev: ?u32, list: *Ex
     const items = doc.get(.item);
     const len = heap.bodyLen(records, items, h.rest.len);
     try extent(list, .heap, row, body, len);
-    if (h.rest.len != 0) try fieldExtent(list, .heap, row, "rest", body + len - h.rest.len, h.rest.len);
+    if (h.rest.len != 0) try fieldExtent(list, .heap, row, .rest, body + len - h.rest.len, h.rest.len);
     if (length_dev) |dev| try extent(list, .deviation, dev, body, heap.length_word);
     try heap.recordExtents(list, records, h.records.first.index(), items, body + heap.length_word, scopes);
 }

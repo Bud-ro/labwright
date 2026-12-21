@@ -204,6 +204,12 @@ pub fn fieldIndex(t: Table, name: []const u8) ?u16 {
     return null;
 }
 
+/// The index of field `f` of table `t` among its fields, known at compile time; a field that is an
+/// array, counted as its elements, has no one index and is a compile error.
+pub fn field(comptime t: Table, comptime f: std.meta.FieldEnum(api.Row(t))) u16 {
+    return comptime fieldIndex(t, @tagName(f)) orelse @compileError(@tagName(t) ++ "." ++ @tagName(f) ++ " is an array");
+}
+
 /// The size of a row of table `t`.
 pub fn rowSize(t: Table) usize {
     return describe(t).row_size;

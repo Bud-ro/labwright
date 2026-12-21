@@ -673,7 +673,7 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
         const name = tv.bytesOf(l.qualified_name);
         try out.append(gpa, @truncate(name.len));
         try out.appendSlice(gpa, name);
-        try out.markField(.link_list, row, "qualified_name", out.at() - name.len);
+        try out.markField(.link_list, row, .qualified_name, out.at() - name.len);
         if ((1 + name.len) & 1 != 0) try out.append(gpa, 0);
         try types.encodeWords16(tv, out, l.words.first.index(), l.words.count);
     }
@@ -717,27 +717,27 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
                     try types.put32(out, p.value);
                     try types.put32(out, @intCast(bytes.len));
                     try out.appendSlice(gpa, bytes);
-                    try out.markField(.link_part, part_row, "bytes", out.at() - bytes.len);
+                    try out.markField(.link_part, part_row, .bytes, out.at() - bytes.len);
                 },
                 .pascal_padded => {
                     try out.append(gpa, @truncate(bytes.len));
                     try out.appendSlice(gpa, bytes);
-                    try out.markField(.link_part, part_row, "bytes", out.at() - bytes.len);
+                    try out.markField(.link_part, part_row, .bytes, out.at() - bytes.len);
                     if (bytes.len % 2 == 0) try out.append(gpa, 0);
                 },
                 .pascal => {
                     try out.append(gpa, @truncate(bytes.len));
                     try out.appendSlice(gpa, bytes);
-                    try out.markField(.link_part, part_row, "bytes", out.at() - bytes.len);
+                    try out.markField(.link_part, part_row, .bytes, out.at() - bytes.len);
                 },
                 .counted => {
                     try types.put32(out, @intCast(bytes.len));
                     try out.appendSlice(gpa, bytes);
-                    try out.markField(.link_part, part_row, "bytes", out.at() - bytes.len);
+                    try out.markField(.link_part, part_row, .bytes, out.at() - bytes.len);
                 },
                 .fixed => {
                     try out.appendSlice(gpa, bytes);
-                    try out.markField(.link_part, part_row, "bytes", out.at() - bytes.len);
+                    try out.markField(.link_part, part_row, .bytes, out.at() - bytes.len);
                 },
                 .number => {
                     var i: usize = p.extent;
@@ -758,11 +758,11 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
                 .counted_skip => {
                     try types.put32(out, p.rest.len);
                     try out.appendSlice(gpa, tv.bytesOf(p.rest));
-                    try out.markField(.link_part, part_row, "rest", out.at() - p.rest.len);
+                    try out.markField(.link_part, part_row, .rest, out.at() - p.rest.len);
                 },
                 .skip => {
                     try out.appendSlice(gpa, tv.bytesOf(p.rest));
-                    try out.markField(.link_part, part_row, "rest", out.at() - p.rest.len);
+                    try out.markField(.link_part, part_row, .rest, out.at() - p.rest.len);
                 },
             }
             try out.mark(.link_part, part_row, part_at);

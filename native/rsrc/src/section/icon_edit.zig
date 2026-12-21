@@ -248,7 +248,7 @@ fn putPicture(tb: Tables, out: *Out, l: api.IconLayer, row: u32) error{ OutOfMem
     if (form == .other) {
         try types.put32(out, l.picture.len);
         try out.appendSlice(gpa, tb.v.bytesOf(l.picture));
-        try out.markField(.icon_layer, row, "picture", out.at() - l.picture.len);
+        try out.markField(.icon_layer, row, .picture, out.at() - l.picture.len);
         return;
     }
     const body = pixmap_head + @as(u64, l.pixels.len) + l.mask.len;
@@ -263,9 +263,9 @@ fn putPicture(tb: Tables, out: *Out, l: api.IconLayer, row: u32) error{ OutOfMem
     try types.put32(out, l.picture_unknown_24);
     try types.put16(out, l.picture_unknown_28);
     try out.appendSlice(gpa, tb.v.bytesOf(l.pixels));
-    try out.markField(.icon_layer, row, "pixels", out.at() - l.pixels.len);
+    try out.markField(.icon_layer, row, .pixels, out.at() - l.pixels.len);
     try out.appendSlice(gpa, tb.v.bytesOf(l.mask));
-    try out.markField(.icon_layer, row, "mask", out.at() - l.mask.len);
+    try out.markField(.icon_layer, row, .mask, out.at() - l.mask.len);
 }
 
 pub fn encode(tb: Tables, row: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
@@ -304,7 +304,7 @@ pub fn encode(tb: Tables, row: u32, out: *Out) error{ OutOfMemory, Invalid }!voi
         try putPicture(tb, out, l, @intCast(i));
         try types.put32(out, l.name.len);
         try out.appendSlice(gpa, tb.v.bytesOf(l.name));
-        try out.markField(.icon_layer, @intCast(i), "name", out.at() - l.name.len);
+        try out.markField(.icon_layer, @intCast(i), .name, out.at() - l.name.len);
         try out.append(gpa, l.end_unknown_0);
         try out.append(gpa, l.end_unknown_1);
         try types.put16(out, l.end_unknown_2);
