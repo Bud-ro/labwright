@@ -280,6 +280,14 @@ pub const Status = enum(i32) {
 pub const Span = extern struct {
     at: u32,
     len: u32,
+
+    /// The empty span.
+    pub const empty: Span = .{ .at = 0, .len = 0 };
+
+    /// The span of the same bytes as `s`, a span of any kind.
+    pub fn of(s: anytype) Span {
+        return .{ .at = s.at, .len = s.len };
+    }
 };
 
 /// Four characters held in a word, the first in the high byte: LVIN is 0x4C56494E.

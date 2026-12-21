@@ -1,20 +1,24 @@
 const std = @import("std");
 const api = @import("api.zig");
-const rows = @import("rows.zig");
-const be16 = rows.be16;
-const be32 = rows.be32;
 const rules = @import("rules.zig");
 const doc_file = @import("doc.zig");
+const schema = @import("schema.zig");
 const Builder = doc_file.Builder;
-const Span = rows.Span;
-const Type = rows.Type;
+const Span = api.Span;
+const Type = api.Type;
+const Shape = api.TypeShape;
+const Grammar = api.TypeGrammar;
 const gpa = doc_file.gpa;
 
-pub const Shape = enum(u8) { empty, numeric, enumeration, string, array, cluster, function, measure, refnum, pointer, typedef, poly, tag, other, block, block_of, holder, map, unit, _ };
-
-pub const Grammar = enum(u32) { pool, @"inline", variant, _ };
-
 pub const pre86_inline = Grammar.@"inline";
+
+pub fn be16(b: []const u8, at: usize) u16 {
+    return std.mem.readInt(u16, b[at..][0..2], .big);
+}
+
+pub fn be32(b: []const u8, at: usize) u32 {
+    return std.mem.readInt(u32, b[at..][0..4], .big);
+}
 
 pub const Code = enum(u8) {
     void_type = 0x00,
@@ -114,12 +118,41 @@ pub const RefnumKind = enum(u16) {
     }
 };
 
-pub const MeasureFlavor = enum(u32) { time_stamp = 6, _ };
+pub const MeasureFlavor = enum(u16) {
+    old_float64_waveform = 0x0001,
+    int16_waveform = 0x0002,
+    float64_waveform = 0x0003,
+    float32_waveform = 0x0005,
+    time_stamp = 0x0006,
+    digital_data = 0x0007,
+    digital_waveform = 0x0008,
+    dynamic_data = 0x0009,
+    float_ext_waveform = 0x000a,
+    uint8_waveform = 0x000b,
+    uint16_waveform = 0x000c,
+    uint32_waveform = 0x000d,
+    int8_waveform = 0x000e,
+    int32_waveform = 0x000f,
+    complex64_waveform = 0x0010,
+    complex128_waveform = 0x0011,
+    complex_ext_waveform = 0x0012,
+    int64_waveform = 0x0013,
+    uint64_waveform = 0x0014,
+    _,
+};
 
 pub const Scalar = struct { width: u8, numeric: api.NumericKind };
 
-pub fn scalarOf(code: u8) Scalar {
-    return switch (@as(Code, @fromBackingInt(code))) {
+pub fn codeOf(key: api.TypeCodeKey) Code {
+    return @fromBackingInt(@backingInt(key));
+}
+
+pub fn keyOf(code: Code) api.TypeCodeKey {
+    return @fromBackingInt(@backingInt(code));
+}
+
+pub fn scalarOf(code: Code) Scalar {
+    return switch (code) {
         .i8 => .{ .width = 1, .numeric = .signed },
         .i16 => .{ .width = 2, .numeric = .signed },
         .i32 => .{ .width = 4, .numeric = .signed },
@@ -140,12 +173,12 @@ pub fn scalarOf(code: u8) Scalar {
     };
 }
 
-pub fn shapeOf(code: u8) Shape {
-    return switch (@as(Code, @fromBackingInt(code))) {
+pub fn shapeOf(code: Code) Shape {
+    return switch (code) {
         .void_type, .boolean_u16, .boolean, .c_string, .variant, .ptr => .empty,
         .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext => .numeric,
         .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext => .unit,
-        .enum_u8, .enum_u16, .enum_u32 => .enumeration,
+        .enum_u8, .enum_u16, .enum_u32 => .@"enum",
         .string, .path, .picture, .sub_string => .string,
         .tag => .tag,
         .array, .array_data_pointer, .sub_array => .array,
@@ -164,8 +197,8 @@ pub fn shapeOf(code: u8) Shape {
     };
 }
 
-pub fn familyOf(code: u8) api.TypeFamily {
-    return switch (@as(Code, @fromBackingInt(code))) {
+pub fn familyOf(code: Code) api.TypeFamily {
+    return switch (code) {
         .void_type => .void,
         .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64 => .integer,
         .sgl, .dbl, .ext, .unit_sgl, .unit_dbl, .unit_ext => .float,
@@ -268,7 +301,7 @@ pub const Decoder = struct {
             if (at >= end) return d.fail(at);
             const len: usize = d.data[at];
             if (at + 1 + len > end) return d.fail(at);
-            try d.b.text.append(gpa, .{ .text = d.span(at + 1, len) });
+            try d.b.text.append(gpa, .{ .text = .of(d.span(at + 1, len)) });
             at += 1 + len;
         }
         return at;
@@ -305,24 +338,23 @@ pub const Decoder = struct {
         const data = d.data;
         if (at + head.len > end) return d.fail(at);
         const flags = data[at + head.flags];
-        const code = data[at + head.code];
+        const code: Code = @fromBackingInt(data[at + head.code]);
         const shape = shapeOf(code);
         const labeled = flags & label_flag != 0;
+        const words_first = d.b.word.items.len;
+        const texts_first = d.b.text.items.len;
         var row: Type = .{
-            .code = code,
+            .code = keyOf(code),
             .flags = flags & ~@as(u8, label_flag),
-            .shape = @backingInt(shape),
-            .has_label = labeled,
+            .shape = shape,
+            .has_label = .{ .set = labeled },
             .label = .empty,
             .a = 0,
             .b = 0,
             .c = 0,
-            .words_first = @intCast(d.b.word.items.len),
-            .words_count = 0,
-            .texts_first = @intCast(d.b.text.items.len),
-            .texts_count = 0,
-            .extra_words_first = 0,
-            .extra_words_count = 0,
+            .words = .empty,
+            .texts = .empty,
+            .extra_words = .empty,
             .rest = .empty,
         };
         const first = at + head.len;
@@ -337,7 +369,7 @@ pub const Decoder = struct {
                 if (body_end > end) return d.fail(first);
                 row.a = data[first];
             },
-            .enumeration => {
+            .@"enum" => {
                 if (first + count_len > end) return d.fail(first);
                 const n: usize = be16(data, first);
                 const items_end = try d.pascals(first + count_len, n, end);
@@ -426,25 +458,24 @@ pub const Decoder = struct {
                 base_at = base;
                 body_end = end;
             },
-            _ => return d.fail(at),
         }
-        row.words_count = @intCast(d.b.word.items.len - row.words_first);
-        row.extra_words_first = @intCast(d.b.word.items.len);
+        row.words = .{ .first = .of(words_first), .count = @intCast(d.b.word.items.len - words_first) };
+        const extra_words_first = d.b.word.items.len;
         if (shape != .other and shape != .typedef) rest_at = body_end;
         if (shape == .typedef) {
             if (labeled) return d.fail(at);
         } else if (try d.labelStart(end, body_end, wholeBody(shape), labeled)) |start| {
-            row.label = d.span(start + 1, data[start]);
-            if (!wholeBody(shape)) row.rest = d.span(rest_at, start - rest_at);
+            row.label = .of(d.span(start + 1, data[start]));
+            if (!wholeBody(shape)) row.rest = .of(d.span(rest_at, start - rest_at));
         } else if (!wholeBody(shape)) {
-            row.rest = d.span(rest_at, end - rest_at);
+            row.rest = .of(d.span(rest_at, end - rest_at));
         }
         if (shape == .refnum and row.b == clients_present and row.a == @backingInt(RefnumKind.class_instance)) try d.className(&row);
         if (shape == .refnum) try d.refnumTail(&row);
         if (shape == .tag) try d.tagVersion(&row);
         if (shape == .function) try d.functionTrailer(&row);
-        row.extra_words_count = @intCast(d.b.word.items.len - row.extra_words_first);
-        row.texts_count = @intCast(d.b.text.items.len - row.texts_first);
+        row.extra_words = .{ .first = .of(extra_words_first), .count = @intCast(d.b.word.items.len - extra_words_first) };
+        row.texts = .{ .first = .of(texts_first), .count = @intCast(d.b.text.items.len - texts_first) };
         const index: u32 = @intCast(d.b.type.items.len);
         try d.b.type.append(gpa, row);
         if (be16(data, at + head.length) != end - at) try d.b.deviateSpan(.type_length, .type, index, d.span(at + head.length, index_len));
@@ -455,7 +486,7 @@ pub const Decoder = struct {
     fn functionTrailer(d: *Decoder, row: *Type) error{OutOfMemory}!void {
         const at = row.rest.at - d.base;
         const block = d.data[at..][0..row.rest.len];
-        const n: usize = row.words_count;
+        const n: usize = row.words.count;
         const width = trailerWidth(block, n) orelse return;
         row.a = be16(block, trailer.flags_at);
         row.b = be16(block, trailer.pattern_at);
@@ -463,7 +494,7 @@ pub const Decoder = struct {
         for (0..n) |i| try d.word(if (width == word32_len) be32(block, trailer.len + width * i) else be16(block, trailer.len + width * i));
         const list = trailer.len + width * n;
         for (block[list + count_len ..]) |byte| try d.word(byte);
-        row.rest = d.span(at + block.len, 0);
+        row.rest = .of(d.span(at + block.len, 0));
     }
 
     fn refnumTail(d: *Decoder, row: *Type) Error!void {
@@ -505,7 +536,7 @@ pub const Decoder = struct {
             .dot_net => {
                 if (block.len < dot_net.len or be32(block, dot_net.length_at) != block.len - dot_net.len) return;
                 try d.word(be32(block, dot_net.lead_at));
-                try d.b.text.append(gpa, .{ .text = d.span(at + dot_net.len, block.len - dot_net.len) });
+                try d.b.text.append(gpa, .{ .text = .of(d.span(at + dot_net.len, block.len - dot_net.len)) });
             },
             .auto_ref => {
                 if (block.len < auto_ref.len or block.len != auto_ref.len + auto_ref.entry_len * @as(usize, block[auto_ref.count_at])) return;
@@ -515,12 +546,12 @@ pub const Decoder = struct {
             },
             .visa, .ivi, .user_defined, .user_defined_tag, .user_defined_tag_flattened => |kind| {
                 const read = try d.tagRefnum(at, block, kind != .visa) orelse return;
-                row.rest = d.span(at + read, block.len - read);
+                row.rest = .of(d.span(at + read, block.len - read));
                 return;
             },
             else => return,
         }
-        row.rest = d.span(at + block.len, 0);
+        row.rest = .of(d.span(at + block.len, 0));
     }
 
     fn paddedPascalEnd(block: []const u8, at: usize) ?usize {
@@ -538,8 +569,8 @@ pub const Decoder = struct {
         const library_at = values + index_len * n;
         const version_at = if (library) paddedPascalEnd(block, library_at) orelse return null else library_at;
         if (version_at + word32_len > block.len) return null;
-        try d.b.text.append(gpa, .{ .text = d.span(at + 1, block[0]) });
-        if (library) try d.b.text.append(gpa, .{ .text = d.span(at + library_at + 1, block[library_at]) });
+        try d.b.text.append(gpa, .{ .text = .of(d.span(at + 1, block[0])) });
+        if (library) try d.b.text.append(gpa, .{ .text = .of(d.span(at + library_at + 1, block[library_at])) });
         for (0..n) |i| try d.word(be16(block, values + index_len * i));
         try d.word(be32(block, version_at));
         return version_at + word32_len;
@@ -549,7 +580,7 @@ pub const Decoder = struct {
         if (row.rest.len < word32_len) return;
         const at = row.rest.at - d.base;
         try d.word(be32(d.data, at));
-        row.rest = d.span(at + word32_len, row.rest.len - word32_len);
+        row.rest = .of(d.span(at + word32_len, row.rest.len - word32_len));
     }
 
     fn className(d: *Decoder, row: *Type) error{OutOfMemory}!void {
@@ -557,12 +588,12 @@ pub const Decoder = struct {
         const block = d.data[at..][0..row.rest.len];
         const n = classBlock(block) orelse return;
         if (n.bare) {
-            try d.b.text.append(gpa, .{ .text = d.span(at + 1, block[0]) });
+            try d.b.text.append(gpa, .{ .text = .of(d.span(at + 1, block[0])) });
         } else {
             var pos: usize = 1;
-            while (pos < block[0]) : (pos += 1 + @as(usize, block[pos])) try d.b.text.append(gpa, .{ .text = d.span(at + pos + 1, block[pos]) });
+            while (pos < block[0]) : (pos += 1 + @as(usize, block[pos])) try d.b.text.append(gpa, .{ .text = .of(d.span(at + pos + 1, block[pos])) });
         }
-        row.rest = d.span(at + n.len, block.len - n.len);
+        row.rest = .of(d.span(at + n.len, block.len - n.len));
     }
 
     pub fn bases(d: *Decoder) Error!void {
@@ -660,8 +691,10 @@ fn trailerWidth(block: []const u8, n: usize) ?usize {
     return null;
 }
 
-fn encodeRefnumTail(v: *const View, out: *Out, t: Type, texts: []const rows.Text) error{ OutOfMemory, Invalid }!void {
-    const extra = v.words[t.extra_words_first..][0..t.extra_words_count];
+fn encodeRefnumTail(v: *const View, out: *Out, t: Type, texts: []const api.Text) error{ OutOfMemory, Invalid }!void {
+    const extra = t.extra_words.of(v.words);
+    const extra_first = t.extra_words.first.index();
+    const texts_first = t.texts.first.index();
     switch (@as(RefnumKind, @fromBackingInt(@as(u16, @truncate(t.a))))) {
         .lv_object_control => {
             if (extra.len == 0) {
@@ -669,36 +702,36 @@ fn encodeRefnumTail(v: *const View, out: *Out, t: Type, texts: []const rows.Text
                 return;
             }
             if (extra.len < control_words or extra.len > control_words + 1 or (extra[1].value == 0) != (extra.len == control_words)) return error.Invalid;
-            try word16(out, extra[0], t.extra_words_first);
-            try word16(out, extra[1], t.extra_words_first + 1);
+            try word16(out, extra[0], extra_first);
+            try word16(out, extra[1], extra_first + 1);
             if (extra.len == control_words) {
                 if (texts.len != 0) return error.Invalid;
                 return;
             }
-            try word32(out, extra[2], t.extra_words_first + 2);
-            try put32(out, t.texts_count);
-            for (texts, 0..) |x, i| try pascalRow(v, out, x, t.texts_first + i);
+            try word32(out, extra[2], extra_first + 2);
+            try put32(out, t.texts.count);
+            for (texts, 0..) |x, i| try pascalRow(v, out, x, texts_first + i);
             return;
         },
         .event_registration => {
             if (texts.len != 0) return error.Invalid;
             if (extra.len == 0) return;
             if ((extra.len - 1) % events.words != 0 or (extra.len - 1) / events.words > std.math.maxInt(u16)) return error.Invalid;
-            try word16(out, extra[0], t.extra_words_first);
+            try word16(out, extra[0], extra_first);
             try put16(out, @intCast((extra.len - 1) / events.words));
             var i: usize = 1;
             while (i < extra.len) : (i += events.words) {
-                try word16(out, extra[i], t.extra_words_first + i);
-                try word32(out, extra[i + 1], t.extra_words_first + i + 1);
-                try word16(out, extra[i + 2], t.extra_words_first + i + 2);
+                try word16(out, extra[i], extra_first + i);
+                try word32(out, extra[i + 1], extra_first + i + 1);
+                try word16(out, extra[i + 2], extra_first + i + 2);
             }
             return;
         },
         .dot_net => {
             if (extra.len == 0 and texts.len == 0) return;
             if (extra.len != 1 or texts.len != 1) return error.Invalid;
-            try word32(out, extra[0], t.extra_words_first);
-            try countedRow(v, out, texts[0], t.texts_first);
+            try word32(out, extra[0], extra_first);
+            try countedRow(v, out, texts[0], texts_first);
             return;
         },
         .auto_ref => {
@@ -707,32 +740,32 @@ fn encodeRefnumTail(v: *const View, out: *Out, t: Type, texts: []const rows.Text
             if (extra.len < auto_ref.bare_words or (extra.len - auto_ref.bare_words) % auto_ref.entry_words != 0) return error.Invalid;
             const n = (extra.len - auto_ref.bare_words) / auto_ref.entry_words;
             if (n > std.math.maxInt(u8) or extra[0].value > std.math.maxInt(u8)) return error.Invalid;
-            try word8(out, extra[0], t.extra_words_first);
+            try word8(out, extra[0], extra_first);
             try out.append(gpa, @intCast(n));
-            for (extra[1..], t.extra_words_first + 1..) |w, i| try word32(out, w, i);
+            for (extra[1..], extra_first + 1..) |w, i| try word32(out, w, i);
             return;
         },
         .visa, .ivi, .user_defined, .user_defined_tag, .user_defined_tag_flattened => |kind| {
             const library = kind != .visa;
             if (extra.len == 0 and texts.len == 0) return;
             if (extra.len == 0 or extra.len - 1 > std.math.maxInt(u16) or texts.len != @as(usize, if (library) 2 else 1)) return error.Invalid;
-            try paddedPascalRow(v, out, texts[0], t.texts_first);
+            try paddedPascalRow(v, out, texts[0], texts_first);
             try put16(out, @intCast(extra.len - 1));
-            for (extra[0 .. extra.len - 1], t.extra_words_first..) |w, i| {
+            for (extra[0 .. extra.len - 1], extra_first..) |w, i| {
                 if (w.value > std.math.maxInt(u16)) return error.Invalid;
                 try word16(out, w, i);
             }
-            if (library) try paddedPascalRow(v, out, texts[1], t.texts_first + 1);
-            try word32(out, extra[extra.len - 1], t.extra_words_first + extra.len - 1);
+            if (library) try paddedPascalRow(v, out, texts[1], texts_first + 1);
+            try word32(out, extra[extra.len - 1], extra_first + extra.len - 1);
             return;
         },
         else => {},
     }
-    if (texts.len != 0) try encodeClassName(v, out, texts, t.texts_first);
+    if (texts.len != 0) try encodeClassName(v, out, texts, texts_first);
     switch (@as(RefnumKind, @fromBackingInt(@as(u16, @truncate(t.a))))) {
         .class_instance, .data_value_reference => {
             if (extra.len > 1) return error.Invalid;
-            if (extra.len == 1) try word8(out, extra[0], t.extra_words_first);
+            if (extra.len == 1) try word8(out, extra[0], extra_first);
         },
         else => if (extra.len != 0) return error.Invalid,
     }
@@ -740,21 +773,22 @@ fn encodeRefnumTail(v: *const View, out: *Out, t: Type, texts: []const rows.Text
 
 const control_words = 2;
 
-fn encodeTrailer(out: *Out, t: Type, extra: []const rows.Word) error{ OutOfMemory, Invalid }!void {
+fn encodeTrailer(out: *Out, t: Type, extra: []const api.Word) error{ OutOfMemory, Invalid }!void {
+    const extra_first = t.extra_words.first.index();
     if (t.c == 0) {
-        if (t.extra_words_count != 0) return error.Invalid;
+        if (t.extra_words.count != 0) return error.Invalid;
         return;
     }
-    if ((t.c != word32_len and t.c != index_len) or t.extra_words_count < t.words_count) return error.Invalid;
-    const bytes = t.extra_words_count - t.words_count;
+    if ((t.c != word32_len and t.c != index_len) or t.extra_words.count < t.words.count) return error.Invalid;
+    const bytes = t.extra_words.count - t.words.count;
     if (bytes > std.math.maxInt(u16)) return error.Invalid;
     try put16(out, t.a);
     try put16(out, t.b);
-    for (extra[0..t.words_count], 0..) |w, i| {
-        if (t.c == word32_len) try word32(out, w, t.extra_words_first + i) else try word16(out, w, t.extra_words_first + i);
+    for (extra[0..t.words.count], 0..) |w, i| {
+        if (t.c == word32_len) try word32(out, w, extra_first + i) else try word16(out, w, extra_first + i);
     }
     try put16(out, bytes);
-    for (extra[t.words_count..], t.words_count..) |w, i| try word8(out, w, t.extra_words_first + i);
+    for (extra[t.words.count..], t.words.count..) |w, i| try word8(out, w, extra_first + i);
 }
 
 const ClassBlock = struct { len: usize, bare: bool };
@@ -780,7 +814,7 @@ fn classBlock(block: []const u8) ?ClassBlock {
     return .{ .len = 1 + count, .bare = false };
 }
 
-fn encodeClassName(v: *const View, out: *Out, texts: []const rows.Text, first: u32) error{ OutOfMemory, Invalid }!void {
+fn encodeClassName(v: *const View, out: *Out, texts: []const api.Text, first: u32) error{ OutOfMemory, Invalid }!void {
     if (texts.len == 1 and std.mem.eql(u8, v.bytesOf(texts[0].text), root_class)) {
         try out.append(gpa, @intCast(root_class.len));
         const s = out.at();
@@ -826,25 +860,25 @@ pub fn decodePoolIn(b: *Builder, data: []const u8, base: u32, section: u32, gram
     if (top.end != data.len) return d.fail(top.end);
     try d.bases();
     const row: u32 = @intCast(b.type_pool.items.len);
-    try b.type_pool.append(gpa, .{ .section = section, .types_first = types_first, .types_count = count, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - count, .top_types_first = top.first, .top_types_count = top.count, .grammar = @backingInt(grammar) });
+    try b.type_pool.append(gpa, .{ .section = .of(section), .types = .{ .first = .of(types_first), .count = count }, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - count, .top_types = .{ .first = .of(top.first), .count = top.count }, .grammar = grammar });
     return row;
 }
 
 pub const View = struct {
     types: []const Type,
-    words: []const rows.Word,
-    texts: []const rows.Text,
+    words: []const api.Word,
+    texts: []const api.Text,
     pool: []const u8,
     overrides: *const doc_file.Overrides,
 
-    pub fn bytesOf(v: *const View, s: Span) []const u8 {
+    pub fn bytesOf(v: *const View, s: anytype) []const u8 {
         return v.pool[s.at..][0..s.len];
     }
 };
 
 pub const Out = struct {
     list: std.ArrayList(u8) = .empty,
-    marks: ?*std.ArrayList(rows.Extent) = null,
+    marks: ?*std.ArrayList(api.Extent) = null,
     base: u32 = 0,
 
     pub fn appendSlice(o: *Out, a: std.mem.Allocator, s: []const u8) error{OutOfMemory}!void {
@@ -879,20 +913,20 @@ pub const Out = struct {
         return o.list.items.len;
     }
 
-    pub fn mark(o: *Out, table: rows.Table, row: u32, start: usize) error{OutOfMemory}!void {
+    pub fn mark(o: *Out, table: api.Table, row: u32, start: usize) error{OutOfMemory}!void {
         const m = o.marks orelse return;
-        try m.append(gpa, .{ .table = table.id(), .field_index = rows.no_field, .row = row, .at = o.base + @as(u32, @intCast(start)), .len = @intCast(o.list.items.len - start) });
+        try m.append(gpa, .{ .table = table, .field_index = .none, .row = .of(row), .at = o.base + @as(u32, @intCast(start)), .len = @intCast(o.list.items.len - start) });
     }
 
-    pub fn markField(o: *Out, table: rows.Table, row: u32, comptime name: []const u8, start: usize) error{OutOfMemory}!void {
+    pub fn markField(o: *Out, table: api.Table, row: u32, comptime name: []const u8, start: usize) error{OutOfMemory}!void {
         const m = o.marks orelse return;
         if (o.list.items.len == start) return;
-        try m.append(gpa, .{ .table = table.id(), .field_index = rows.fieldIndex(table, name), .row = row, .at = o.base + @as(u32, @intCast(start)), .len = @intCast(o.list.items.len - start) });
+        try m.append(gpa, .{ .table = table, .field_index = .from(schema.fieldIndex(table, name)), .row = .of(row), .at = o.base + @as(u32, @intCast(start)), .len = @intCast(o.list.items.len - start) });
     }
 
-    pub fn markAt(o: *Out, table: rows.Table, row: u32, start: usize, len: usize) error{OutOfMemory}!void {
+    pub fn markAt(o: *Out, table: api.Table, row: u32, start: usize, len: usize) error{OutOfMemory}!void {
         const m = o.marks orelse return;
-        try m.append(gpa, .{ .table = table.id(), .field_index = rows.no_field, .row = row, .at = o.base + @as(u32, @intCast(start)), .len = @intCast(len) });
+        try m.append(gpa, .{ .table = table, .field_index = .none, .row = .of(row), .at = o.base + @as(u32, @intCast(start)), .len = @intCast(len) });
     }
 };
 
@@ -918,17 +952,19 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
     const t = v.types[row];
     const start = out.list.items.len;
     try out.appendNTimes(gpa, 0, head.flags);
-    try out.append(gpa, t.flags | if (t.has_label) @as(u8, label_flag) else 0);
-    try out.append(gpa, t.code);
+    try out.append(gpa, t.flags | if (t.has_label.set) @as(u8, label_flag) else 0);
+    try out.append(gpa, @backingInt(t.code));
     const body = out.list.items.len;
-    const words = v.words[t.words_first..][0..t.words_count];
-    const texts = v.texts[t.texts_first..][0..t.texts_count];
-    switch (@as(Shape, @fromBackingInt(t.shape))) {
+    const words = t.words.of(v.words);
+    const texts = t.texts.of(v.texts);
+    const words_first = t.words.first.index();
+    const texts_first = t.texts.first.index();
+    switch (t.shape) {
         .empty => {},
         .numeric => if (grammar != pre86_inline) try out.append(gpa, @truncate(t.a)),
-        .enumeration => {
-            try put16(out, t.texts_count);
-            for (texts, 0..) |x, i| try pascalRow(v, out, x, t.texts_first + i);
+        .@"enum" => {
+            try put16(out, t.texts.count);
+            for (texts, 0..) |x, i| try pascalRow(v, out, x, texts_first + i);
             if ((out.list.items.len - body) & 1 != 0) try out.append(gpa, 0);
             if (grammar == .pool) try out.append(gpa, @truncate(t.a));
         },
@@ -938,13 +974,13 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
             try put16(out, t.a);
         },
         .array => {
-            try put16(out, t.words_count);
-            for (words, 0..) |w, i| try word32(out, w, t.words_first + i);
+            try put16(out, t.words.count);
+            for (words, 0..) |w, i| try word32(out, w, words_first + i);
             try put16(out, t.a);
         },
         .cluster, .function, .map => {
-            try put16(out, t.words_count);
-            for (words, 0..) |w, i| try word16(out, w, t.words_first + i);
+            try put16(out, t.words.count);
+            for (words, 0..) |w, i| try word16(out, w, words_first + i);
         },
         .block => try put32(out, t.a),
         .block_of => {
@@ -952,43 +988,43 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
             try put16(out, t.a);
         },
         .unit => {
-            if (t.words_count % 2 != 0) return error.Invalid;
-            try put16(out, t.words_count / 2);
-            for (words, 0..) |w, i| try word16(out, w, t.words_first + i);
+            if (t.words.count % 2 != 0) return error.Invalid;
+            try put16(out, t.words.count / 2);
+            for (words, 0..) |w, i| try word16(out, w, words_first + i);
             if (grammar != pre86_inline) try out.append(gpa, @truncate(t.a));
         },
         .measure, .pointer, .holder => try put16(out, t.a),
         .refnum => {
             try put16(out, t.a);
             if (t.b == clients_present) {
-                try put16(out, t.words_count);
-                for (words, 0..) |w, i| try word16(out, w, t.words_first + i);
+                try put16(out, t.words.count);
+                for (words, 0..) |w, i| try word16(out, w, words_first + i);
             }
             try encodeRefnumTail(v, out, t, texts);
         },
         .typedef => {
             try put32(out, t.a);
-            try put32(out, t.texts_count);
-            for (texts, 0..) |x, i| try pascalRow(v, out, x, t.texts_first + i);
+            try put32(out, t.texts.count);
+            for (texts, 0..) |x, i| try pascalRow(v, out, x, texts_first + i);
             if (t.b >= v.types.len) return error.Invalid;
             try encodeDescriptor(v, out, t.b, grammar, depth + 1);
         },
         .other => {},
-        _ => return error.Invalid,
     }
-    switch (@as(Shape, @fromBackingInt(t.shape))) {
-        .function => try encodeTrailer(out, t, v.words[t.extra_words_first..][0..t.extra_words_count]),
+    switch (t.shape) {
+        .function => try encodeTrailer(out, t, t.extra_words.of(v.words)),
         .refnum => if (t.c != 0) return error.Invalid,
         .tag => {
-            if (t.c != 0 or t.extra_words_count > 1 or @as(u64, t.extra_words_first) + t.extra_words_count > v.words.len) return error.Invalid;
-            if (t.extra_words_count == 1) try word32(out, v.words[t.extra_words_first], t.extra_words_first);
+            const extra_first = t.extra_words.first.index();
+            if (t.c != 0 or t.extra_words.count > 1 or @as(u64, extra_first) + t.extra_words.count > v.words.len) return error.Invalid;
+            if (t.extra_words.count == 1) try word32(out, v.words[extra_first], extra_first);
         },
-        else => if (t.c != 0 or t.extra_words_count != 0) return error.Invalid,
+        else => if (t.c != 0 or t.extra_words.count != 0) return error.Invalid,
     }
     const rest_at = out.at();
     try out.appendSlice(gpa, v.bytesOf(t.rest));
     try out.markField(.type, row, "rest", rest_at);
-    if (t.has_label) {
+    if (t.has_label.set) {
         const label = v.bytesOf(t.label);
         try putPascal(out, label);
         try out.markField(.type, row, "label", out.at() - label.len);
@@ -1005,38 +1041,38 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
     try out.mark(.type, row, start);
 }
 
-pub fn word8(out: *Out, w: rows.Word, row: usize) error{OutOfMemory}!void {
+pub fn word8(out: *Out, w: api.Word, row: usize) error{OutOfMemory}!void {
     const s = out.at();
     try out.append(gpa, @truncate(w.value));
     try out.mark(.word, @intCast(row), s);
 }
 
-pub fn word16(out: *Out, w: rows.Word, row: usize) error{OutOfMemory}!void {
+pub fn word16(out: *Out, w: api.Word, row: usize) error{OutOfMemory}!void {
     const s = out.at();
     try put16(out, w.value);
     try out.mark(.word, @intCast(row), s);
 }
 
-pub fn word32(out: *Out, w: rows.Word, row: usize) error{OutOfMemory}!void {
+pub fn word32(out: *Out, w: api.Word, row: usize) error{OutOfMemory}!void {
     const s = out.at();
     try put32(out, w.value);
     try out.mark(.word, @intCast(row), s);
 }
 
-fn pascalRow(v: *const View, out: *Out, x: rows.Text, row: usize) error{OutOfMemory}!void {
+fn pascalRow(v: *const View, out: *Out, x: api.Text, row: usize) error{OutOfMemory}!void {
     const s = out.at();
     try putPascal(out, v.bytesOf(x.text));
     try out.mark(.text, @intCast(row), s);
 }
 
-fn countedRow(v: *const View, out: *Out, x: rows.Text, row: usize) error{OutOfMemory}!void {
+fn countedRow(v: *const View, out: *Out, x: api.Text, row: usize) error{OutOfMemory}!void {
     const s = out.at();
     try put32(out, x.text.len);
     try out.appendSlice(gpa, v.bytesOf(x.text));
     try out.mark(.text, @intCast(row), s);
 }
 
-fn paddedPascalRow(v: *const View, out: *Out, x: rows.Text, row: usize) error{OutOfMemory}!void {
+fn paddedPascalRow(v: *const View, out: *Out, x: api.Text, row: usize) error{OutOfMemory}!void {
     try pascalRow(v, out, x, row);
     if ((1 + x.text.len) & 1 != 0) try out.append(gpa, 0);
 }
@@ -1050,14 +1086,13 @@ pub fn encodeWords16(v: *const View, out: *Out, first: u32, count: u32) error{Ou
     for (v.words[first..][0..count], 0..) |w, i| try word16(out, w, first + i);
 }
 
-pub fn encodePool(v: *const View, p: rows.TypePool, out: *Out) error{ OutOfMemory, Invalid }!void {
+pub fn encodePool(v: *const View, p: api.TypePool, out: *Out) error{ OutOfMemory, Invalid }!void {
     try encodePoolOnly(v, p, out);
-    try encodeWords16(v, out, p.top_types_first, p.top_types_count);
+    try encodeWords16(v, out, p.top_types.first.index(), p.top_types.count);
 }
 
-pub fn encodePoolOnly(v: *const View, p: rows.TypePool, out: *Out) error{ OutOfMemory, Invalid }!void {
-    try put32(out, p.types_count);
-    const grammar: Grammar = @fromBackingInt(p.grammar);
-    if (grammar != .pool and grammar != pre86_inline) return error.Invalid;
-    try encodeRun(v, out, p.types_first, p.types_count, grammar);
+pub fn encodePoolOnly(v: *const View, p: api.TypePool, out: *Out) error{ OutOfMemory, Invalid }!void {
+    try put32(out, p.types.count);
+    if (p.grammar != .pool and p.grammar != pre86_inline) return error.Invalid;
+    try encodeRun(v, out, p.types.first.index(), p.types.count, p.grammar);
 }

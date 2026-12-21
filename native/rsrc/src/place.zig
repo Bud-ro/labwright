@@ -1,6 +1,5 @@
 const std = @import("std");
 const api = @import("api.zig");
-const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
 const route = @import("route.zig");
@@ -10,10 +9,9 @@ const cat = @import("heap_catalogue.zig");
 const Ctx = graph.Ctx;
 const Rect = graph.Rect;
 const Point = route.Point;
-const Role = api.ClassRole;
 const class = graph.class;
 const gpa = doc_file.gpa;
-const none = rows.none;
+const none = api.none;
 
 const exact_max = 16;
 const container_min = 17;
@@ -86,7 +84,7 @@ const Heap = struct {
     }
 };
 
-const Placement = wires.Placement;
+const Placement = api.EndPlacement;
 
 const Tip = struct { end: usize = 0, placed: Placement = .route, behind: bool = false, heading: ?Point = null };
 
@@ -112,18 +110,22 @@ const Placer = struct {
         p.tips = .{ .{ .end = first, .placed = placed }, .{ .end = last, .placed = placed } };
     }
 
-    fn end(p: *const Placer, wire: rows.Wire, i: usize) rows.WireEnd {
-        return p.w.ends.items[wire.ends_first + i];
+    fn end(p: *const Placer, wire: api.Wire, i: usize) api.WireEnd {
+        return wire.ends.nth(i).at(p.w.ends.items);
     }
 
-    fn anchorOf(p: *const Placer, wire: rows.Wire, i: usize) ?Rect {
-        const e = p.end(wire, i);
-        return if (e.flags & wires.EndHas.anchor != 0) rectOf(e.anchor) else null;
+    fn objectAt(p: *const Placer, wire: api.Wire, i: usize) u32 {
+        return p.end(wire, i).object.index() orelse none;
     }
 
-    fn meetsOf(p: *const Placer, wire: rows.Wire, i: usize) ?Rect {
+    fn anchorOf(p: *const Placer, wire: api.Wire, i: usize) ?Rect {
         const e = p.end(wire, i);
-        return if (e.flags & wires.EndHas.meets != 0) rectOf(e.meets) else null;
+        return if (e.flags.has_anchor) rectOf(e.anchor) else null;
+    }
+
+    fn meetsOf(p: *const Placer, wire: api.Wire, i: usize) ?Rect {
+        const e = p.end(wire, i);
+        return if (e.flags.has_meets) rectOf(e.meets) else null;
     }
 
     fn owner(p: *const Placer, e: u32) u32 {
@@ -161,9 +163,9 @@ const Placer = struct {
         try p.legs.appendSlice(gpa, points);
     }
 
-    fn slideSlackHead(p: *Placer, wire: rows.Wire, slack: Point) void {
+    fn slideSlackHead(p: *Placer, wire: api.Wire, slack: Point) void {
         const pts = p.pts.items;
-        const e = p.end(wire, 0).object;
+        const e = p.objectAt(wire, 0);
         const t = p.x.primitiveTerminal(e) orelse p.terminalPoint(e, p.anchorOf(wire, 0));
         const tx: ?i32 = if (t) |q| q.x else null;
         const ty: ?i32 = if (t) |q| q.y else null;
@@ -179,7 +181,7 @@ const Placer = struct {
         for (pts[0 .. pts.len - 1]) |*q| q.* = .{ .x = q.x +% d.x, .y = q.y +% d.y };
     }
 
-    fn reanchor(p: *Placer, wire: rows.Wire) void {
+    fn reanchor(p: *Placer, wire: api.Wire) void {
         const pts = p.pts.items;
         const source = p.anchorOf(wire, 0);
         if (pts.len >= 2 and p.heap.isIcon(source)) {
@@ -190,8 +192,8 @@ const Placer = struct {
         }
     }
 
-    fn extendIntoSink(p: *Placer, wire: rows.Wire, path: wires.Path, sink: Rect) error{OutOfMemory}!void {
-        const far = p.end(wire, wire.ends_count - 1).object;
+    fn extendIntoSink(p: *Placer, wire: api.Wire, path: wires.Path, sink: Rect) error{OutOfMemory}!void {
+        const far = p.objectAt(wire, wire.ends.count - 1);
         const farObj = if (far == none) none else p.c.boundedOwner(far);
         const pts = p.pts.items;
         const last = pts[pts.len - 1];
@@ -231,9 +233,9 @@ const Placer = struct {
         }
     }
 
-    fn trimToFurniture(p: *Placer, wire: rows.Wire, head: bool) void {
+    fn trimToFurniture(p: *Placer, wire: api.Wire, head: bool) void {
         const pts = p.pts.items;
-        const a = p.anchorOf(wire, if (head) 0 else wire.ends_count - 1) orelse return;
+        const a = p.anchorOf(wire, if (head) 0 else wire.ends.count - 1) orelse return;
         if (!a.positive() or p.heap.isIcon(a)) return;
         const at: usize = if (head) 0 else pts.len - 1;
         const e = pts[at];
@@ -289,11 +291,11 @@ const Placer = struct {
         return points.len != 0;
     }
 
-    fn underSink(p: *Placer, wire: rows.Wire) bool {
+    fn underSink(p: *Placer, wire: api.Wire) bool {
         const pts = p.pts.items;
         const last = pts[pts.len - 1];
-        const sink = p.anchorOf(wire, wire.ends_count - 1);
-        if (wire.ends_count < 2 or !p.heap.isIcon(sink)) return p.underNodes(pts);
+        const sink = p.anchorOf(wire, wire.ends.count - 1);
+        if (wire.ends.count < 2 or !p.heap.isIcon(sink)) return p.underNodes(pts);
         const b = sink.?;
         const inside: Point = .{ .x = if (last.x == b.right) b.right -% 1 else last.x, .y = if (last.y == b.bottom) b.bottom -% 1 else last.y };
         pts[pts.len - 1] = inside;
@@ -301,9 +303,9 @@ const Placer = struct {
         return p.underNodes(pts);
     }
 
-    fn straightStub(p: *Placer, wire: rows.Wire, r: *const route.Two) error{OutOfMemory}!void {
+    fn straightStub(p: *Placer, wire: api.Wire, r: *const route.Two) error{OutOfMemory}!void {
         const dir = r.direction orelse return;
-        if (r.point_count != 2 or wire.ends_count != 2) return;
+        if (r.point_count != 2 or wire.ends.count != 2) return;
         const horizontal = dir.dy() == 0;
         var cross: ?i32 = null;
         var distinct: u32 = 0;
@@ -313,7 +315,7 @@ const Placer = struct {
                 v = if (horizontal) m.top +% @divTrunc(m.bottom -% m.top, 2) else m.left +% @divTrunc(m.right -% m.left, 2);
             };
             if (v == null) {
-                if (p.x.primitiveTerminal(p.end(wire, i).object)) |t| v = if (horizontal) t.y else t.x;
+                if (p.x.primitiveTerminal(p.objectAt(wire, i))) |t| v = if (horizontal) t.y else t.x;
             }
             const value = v orelse continue;
             if (cross == null) {
@@ -337,11 +339,11 @@ const Placer = struct {
 
     const Bound = struct { at: i32, icon: bool = false };
 
-    fn visibleBound(p: *const Placer, wire: rows.Wire, i: usize, horizontal: bool, cross: i32, low_side: bool) ?Bound {
+    fn visibleBound(p: *const Placer, wire: api.Wire, i: usize, horizontal: bool, cross: i32, low_side: bool) ?Bound {
         if (p.meetsOf(wire, i)) |m| if (m.positive()) {
             return .{ .at = if (horizontal) (if (low_side) m.right else m.left -% 1) else (if (low_side) m.bottom else m.top -% 1) };
         };
-        const o = p.owner(p.end(wire, i).object);
+        const o = p.owner(p.objectAt(wire, i));
         if (o == none) return null;
         if (p.inkEdge(o, horizontal, cross, if (low_side) -1 else 1)) |edge| return .{ .at = if (low_side) edge else edge -% 1, .icon = true };
         const b = p.c.bounds(o) orelse return null;
@@ -354,9 +356,9 @@ const Placer = struct {
         return if (r.n_signs == 0) dir.dx() + dir.dy() else r.signs[r.n_signs - 1];
     }
 
-    fn threePointStub(p: *Placer, wire: rows.Wire, r: *const route.Two) error{OutOfMemory}!void {
+    fn threePointStub(p: *Placer, wire: api.Wire, r: *const route.Two) error{OutOfMemory}!void {
         const dir = r.direction orelse return;
-        if (r.point_count != three_points or r.n_lengths != 1 or wire.ends_count != 2) return;
+        if (r.point_count != three_points or r.n_lengths != 1 or wire.ends.count != 2) return;
         const len0 = r.lengths[0];
         for ([_][2]usize{ .{ 0, 1 }, .{ 1, 0 } }) |pair| {
             const tail = pair[0];
@@ -364,7 +366,7 @@ const Placer = struct {
             const a = p.meetsOf(wire, tail) orelse continue;
             if (!a.positive()) continue;
             if (p.meetsOf(wire, head) != null) continue;
-            const he = p.end(wire, head).object;
+            const he = p.objectAt(wire, head);
             const terminal = p.x.primitiveTerminal(he);
             const head_owner = p.owner(he);
             const closing = closingSign(r, dir);
@@ -417,8 +419,8 @@ const Placer = struct {
         }
     }
 
-    fn coveredStub(p: *Placer, wire: rows.Wire, r: *const route.Two, has_points: bool, bends: *route.Bends) error{OutOfMemory}!void {
-        if (has_points or r.point_count < four_points or r.direction == null or r.n_lengths != r.point_count - 2 or wire.ends_count != 2) return;
+    fn coveredStub(p: *Placer, wire: api.Wire, r: *const route.Two, has_points: bool, bends: *route.Bends) error{OutOfMemory}!void {
+        if (has_points or r.point_count < four_points or r.direction == null or r.n_lengths != r.point_count - 2 or wire.ends.count != 2) return;
         for ([_][2]usize{ .{ 0, 1 }, .{ 1, 0 } }) |pair| {
             const a = p.meetsOf(wire, pair[0]) orelse continue;
             if (!a.positive()) continue;
@@ -430,7 +432,7 @@ const Placer = struct {
             const ch = bends.closing_horizontal;
             const s = bends.closing_sign;
             const arrival = if (ch) last.y else last.x;
-            const he = p.end(wire, pair[1]).object;
+            const he = p.objectAt(wire, pair[1]);
             const t = p.x.primitiveTerminal(he) orelse return;
             const cataloged = (if (ch) t.y else t.x) orelse return;
             if (cataloged != arrival) return;
@@ -447,9 +449,9 @@ const Placer = struct {
         }
     }
 
-    fn containerFaceStub(p: *Placer, wire: rows.Wire, r: *const route.Two) error{OutOfMemory}!void {
+    fn containerFaceStub(p: *Placer, wire: api.Wire, r: *const route.Two) error{OutOfMemory}!void {
         const dir = r.direction orelse return;
-        if (wire.ends_count != 2) return;
+        if (wire.ends.count != 2) return;
         const ch = if (r.point_count == 2) dir.horizontal() else if (r.point_count % 2 == 0) dir.horizontal() else !dir.horizontal();
         const cs: i32 = if (r.point_count > 2 and r.n_signs == 0) 0 else closingSign(r, dir);
         const toward = r.point_count == 2 or (dir.horizontal() == ch and dir.dx() + dir.dy() == -cs);
@@ -460,7 +462,7 @@ const Placer = struct {
             const container = p.meetsOf(wire, pair[1]) orelse continue;
             if (exact.width() <= 0 or exact.width() > exact_max or exact.height() <= 0 or exact.height() > exact_max) continue;
             if (container.width() < container_min or container.height() < container_min) continue;
-            const ap = p.wireAttachPoint(p.end(wire, exact_end).object) orelse continue;
+            const ap = p.wireAttachPoint(p.objectAt(wire, exact_end)) orelse continue;
             var to_exact: i32 = undefined;
             var cross: i32 = undefined;
             var lo: i32 = undefined;
@@ -500,15 +502,12 @@ const Placer = struct {
         }
     }
 
-    fn recordTree(p: *Placer, wire: rows.Wire, nodes: []const wires.PathNode) void {
-        const ends = p.w.ends.items[wire.ends_first..][0..wire.ends_count];
-        ends[0].placement = @backingInt(Placement.route);
-        ends[0].segment = wire.segments_first;
-        if (nodes.len >= 2 and !nodes[1].starts_run) {
-            const h = travel(nodes[1].p, nodes[0].p);
-            ends[0].heading = .{ h.x, h.y };
-        }
-        var seg = wire.segments_first;
+    fn recordTree(p: *Placer, wire: api.Wire, nodes: []const wires.PathNode) void {
+        const ends = wire.ends.of(p.w.ends.items);
+        ends[0].placement = .route;
+        ends[0].segment = .from(wire.segments.first);
+        if (nodes.len >= 2 and !nodes[1].starts_run) ends[0].heading = pointOf(travel(nodes[1].p, nodes[0].p));
+        var seg = wire.segments.first.index();
         for (nodes, 0..) |n, j| {
             const inner = j > 0 and !n.starts_run;
             const last = j + 1 == nodes.len or nodes[j + 1].starts_run;
@@ -516,56 +515,59 @@ const Placer = struct {
             const from = if (inner) nodes[j - 1].p else n.p;
             if (!last or n.leaf_end == 0 or n.leaf_end >= ends.len) continue;
             const e = &ends[n.leaf_end];
-            e.placement = @backingInt(Placement.route);
-            e.segment = seg - 1;
+            e.placement = .route;
+            e.segment = .of(seg - 1);
             e.segment_point = 1;
-            const h = travel(from, n.p);
-            e.heading = .{ h.x, h.y };
+            e.heading = pointOf(travel(from, n.p));
         }
     }
 
-    fn record(p: *Placer, wire: rows.Wire, tree: ?[]const wires.PathNode) void {
-        if (wire.segments_count == 0 or wire.ends_count == 0) return;
+    fn record(p: *Placer, wire: api.Wire, tree: ?[]const wires.PathNode) void {
+        if (wire.segments.count == 0 or wire.ends.count == 0) return;
         if (tree) |nodes| return p.recordTree(wire, nodes);
-        const ends = p.w.ends.items[wire.ends_first..][0..wire.ends_count];
+        const ends = wire.ends.of(p.w.ends.items);
         const run = p.legs.items[0..if (p.starts.items.len > 1) p.starts.items[1] else p.legs.items.len];
         if (p.starts.items.len != 1) return;
         for (p.tips, 0..) |t, k| {
             if (t.end >= ends.len) continue;
             const e = &ends[t.end];
-            e.placement = @backingInt(t.placed);
-            e.segment = if (k == 0) wire.segments_first else wire.segments_first + wire.segments_count - 1;
+            e.placement = t.placed;
+            e.segment = .from(wire.segments.nth(if (k == 0) 0 else wire.segments.count - 1));
             e.segment_point = @intCast(k);
-            if (t.behind) e.flags |= wires.EndHas.behind;
+            if (t.behind) e.flags.behind = true;
             const at = if (k == 0) run[0] else run[run.len - 1];
             const from = if (run.len < 2) at else if (k == 0) run[1] else run[run.len - 2];
             const h = t.heading orelse travel(from, at);
-            e.heading = .{ h.x, h.y };
+            e.heading = pointOf(h);
             const stub = switch (t.placed) {
                 .stub_straight => true,
                 else => false,
             };
-            if (stub and (at.x -% from.x) *% h.x +% (at.y -% from.y) *% h.y < 0 and p.heap.isIcon(if (e.flags & wires.EndHas.anchor != 0) rectOf(e.anchor) else null)) e.flags |= wires.EndHas.behind;
+            if (stub and (at.x -% from.x) *% h.x +% (at.y -% from.y) *% h.y < 0 and p.heap.isIcon(if (e.flags.has_anchor) rectOf(e.anchor) else null)) e.flags.behind = true;
         }
     }
 
-    fn emit(p: *Placer, segments: *std.ArrayList(rows.WireSegment), shapes: ?[]const u16) error{OutOfMemory}!void {
+    fn emit(p: *Placer, segments: *std.ArrayList(api.WireSegment), shapes: ?[]const api.Junction) error{OutOfMemory}!void {
         for (p.starts.items, 0..) |first, k| {
             const stop = if (k + 1 < p.starts.items.len) p.starts.items[k + 1] else @as(u32, @intCast(p.legs.items.len));
             const run = p.legs.items[first..stop];
-            if (run.len == 1) try segments.append(gpa, .{ .from = .{ run[0].x, run[0].y }, .to = .{ run[0].x, run[0].y }, .from_junction = 0, .to_junction = 0 });
+            if (run.len == 1) try segments.append(gpa, .{ .from = pointOf(run[0]), .to = pointOf(run[0]), .from_junction = .none, .to_junction = .none });
             var q: usize = 1;
             while (q < run.len) : (q += 1) {
-                const fj: u16 = if (shapes) |sh| sh[first + q - 1] else 0;
-                const tj: u16 = if (shapes) |sh| sh[first + q] else 0;
-                try segments.append(gpa, .{ .from = .{ run[q - 1].x, run[q - 1].y }, .to = .{ run[q].x, run[q].y }, .from_junction = fj, .to_junction = tj });
+                const fj: api.Junction = if (shapes) |sh| sh[first + q - 1] else .none;
+                const tj: api.Junction = if (shapes) |sh| sh[first + q] else .none;
+                try segments.append(gpa, .{ .from = pointOf(run[q - 1]), .to = pointOf(run[q]), .from_junction = fj, .to_junction = tj });
             }
         }
     }
 };
 
-fn rectOf(v: [4]i32) Rect {
-    return .{ .left = v[0], .top = v[1], .right = v[2], .bottom = v[3] };
+fn rectOf(v: api.table.Rect(i32)) Rect {
+    return .{ .left = v.left, .top = v.top, .right = v.right, .bottom = v.bottom };
+}
+
+fn pointOf(q: Point) api.table.Point(i32) {
+    return .{ .x = q.x, .y = q.y };
 }
 
 fn tableBytes(c: *const Ctx, row: u32, buf: *[4]u8) ?[]const u8 {
@@ -589,8 +591,7 @@ pub fn finish(c: *const Ctx, x: *const attach.Index, w: *wires.Out, drawn: []con
         const code = c.code(r);
         if (code == class.chrome or code == class.numeric_display) try h.furniture.append(gpa, b);
         if (!drawn[r]) continue;
-        const role: Role = @fromBackingInt(c.objects[r].role);
-        if (role == .node and b.positive()) try h.cover.append(gpa, b);
+        if (c.objects[r].role == .node and b.positive()) try h.cover.append(gpa, b);
         if (attach.iconKey(c, r) != null) try h.icons.append(gpa, b);
         if (code == class.array) try h.shells.append(gpa, r);
     }
@@ -601,20 +602,20 @@ pub fn finish(c: *const Ctx, x: *const attach.Index, w: *wires.Out, drawn: []con
         p.legs.deinit(gpa);
         p.starts.deinit(gpa);
     }
-    var shapes: std.ArrayList(u16) = .empty;
+    var shapes: std.ArrayList(api.Junction) = .empty;
     defer shapes.deinit(gpa);
     const two = try gpa.create(route.Two);
     defer gpa.destroy(two);
     const bends = try gpa.create(route.Bends);
     defer gpa.destroy(bends);
     for (w.wires.items, w.paths.items) |*wire, path| {
-        p.heap = heaps.getPtr(c.range_of[wire.object]) orelse &empty;
+        p.heap = heaps.getPtr(c.range_of[wire.object.index()]) orelse &empty;
         p.pts.clearRetainingCapacity();
         p.legs.clearRetainingCapacity();
         p.starts.clearRetainingCapacity();
         shapes.clearRetainingCapacity();
-        p.tipsAt(0, if (wire.ends_count == 0) 0 else wire.ends_count - 1, .route);
-        wire.segments_first = @intCast(w.segments.items.len);
+        p.tipsAt(0, if (wire.ends.count == 0) 0 else wire.ends.count - 1, .route);
+        wire.segments.first = .of(w.segments.items.len);
         const nodes = w.nodes.items[path.first..][0..path.count];
         var stub_eligible = path.kind == .none;
         var hidden = false;
@@ -633,14 +634,14 @@ pub fn finish(c: *const Ctx, x: *const attach.Index, w: *wires.Out, drawn: []con
                     .tail => p.tips[1].placed = .face,
                 }
                 for (nodes) |n| try p.pts.append(gpa, n.p);
-                if (p.pts.items.len >= 2 and wire.ends_count >= 2) {
+                if (p.pts.items.len >= 2 and wire.ends.count >= 2) {
                     if (path.slack) |slack| p.slideSlackHead(wire.*, slack) else p.reanchor(wire.*);
                     if (p.pts.items.len != 0) {
-                        const sink = p.anchorOf(wire.*, wire.ends_count - 1);
+                        const sink = p.anchorOf(wire.*, wire.ends.count - 1);
                         if (p.heap.isIcon(sink)) try p.extendIntoSink(wire.*, path, sink.?);
                     }
                 }
-                if (p.pts.items.len >= 2 and wire.ends_count >= 2) {
+                if (p.pts.items.len >= 2 and wire.ends.count >= 2) {
                     p.trimToFurniture(wire.*, true);
                     p.trimToFurniture(wire.*, false);
                 }
@@ -654,7 +655,7 @@ pub fn finish(c: *const Ctx, x: *const attach.Index, w: *wires.Out, drawn: []con
         var stub = false;
         if (stub_eligible and !path.source_patched and p.starts.items.len == 0) {
             var buf: [4]u8 = undefined;
-            const f = c.facts[wire.object];
+            const f = c.facts[wire.object.index()];
             if (tableBytes(c, f.wire_table, &buf)) |table| {
                 if (route.decodeTwo(table, two)) {
                     const has_points = path.kind == .points;
@@ -667,9 +668,9 @@ pub fn finish(c: *const Ctx, x: *const attach.Index, w: *wires.Out, drawn: []con
             }
         }
         try p.emit(&w.segments, if (path.kind == .tree) shapes.items else null);
-        wire.segments_count = @as(u32, @intCast(w.segments.items.len)) - wire.segments_first;
+        wire.segments.count = @as(u32, @intCast(w.segments.items.len)) - wire.segments.first.index();
         if (!hidden) {
-            if (stub) wire.route_fidelity = @backingInt(wires.Fidelity.stub) else if (wire.segments_count == 0) wire.route_fidelity = @backingInt(wires.Fidelity.none);
+            if (stub) wire.route_fidelity = .stub else if (wire.segments.count == 0) wire.route_fidelity = .none;
         }
         p.record(wire.*, if (path.kind == .tree) nodes else null);
     }

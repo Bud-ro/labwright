@@ -1,48 +1,31 @@
 const std = @import("std");
 const api = @import("api.zig");
-const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
 const attach = @import("attach.zig");
 const structures = @import("structures.zig");
 const constants = @import("constants.zig");
-const cat = @import("heap_catalogue.zig");
-const types_file = @import("types.zig");
-const paths = @import("paths.zig");
-const links_file = @import("links.zig");
 const Ctx = graph.Ctx;
 const class = graph.class;
-const Table = rows.Table;
-const Span = rows.Span;
+const Span = api.Span;
+const Tag = api.Key(.tag, api.Fourcc);
+const TerminalRole = api.TerminalRole;
+const TerminalFlags = api.TerminalFlags;
 const gpa = doc_file.gpa;
-const none = rows.none;
+const none = api.none;
 
-const dsim = rows.fourcc("DSIM");
+const dsim: Tag = .of("DSIM");
 
 fn imageRow(c: *const Ctx, id: ?u32) u32 {
     const want: i32 = @bitCast(id orelse return none);
     const sections = c.doc.get(.section);
     for (c.doc.get(.image), 0..) |img, k| {
-        if (img.section >= sections.len) continue;
-        const s = sections[img.section];
+        const s = img.section.get(sections) orelse continue;
         if (s.tag == dsim and s.id == want) return @intCast(k);
     }
     return none;
 }
 
-pub const Kind = enum(u32) { other, primitive, sub_vi, structure, constant, foreign_call, panel_terminal, border, xnode, variable };
-pub const BorderKind = enum(u32) { other, array_element, cluster_member };
-pub const Direction = enum(u8) { unknown, source, sink };
-pub const Role = enum(u8) { plain, tunnel, shift_left, shift_right, iteration, count, loop_condition, tunnel_condition, selector, sequence_tunnel, frame_tunnel, in_place_array, in_place_index, in_place_element };
-
-pub const Flags = struct {
-    pub const auto_index = 1;
-    pub const has_attach = 2;
-    pub const has_rect = 4;
-    pub const inverted = 8;
-};
-
-const stop_if_true = 0x10000;
 const condition_below_tunnel = 9;
 const in_place_left = 0x10000;
 const in_place_kind_mask = 0xe00000;
@@ -55,14 +38,14 @@ const typedef_depth = 8;
 const sequence_local = 0x2b;
 
 const tags = struct {
-    const libd = rows.fourcc("LIbd");
-    const iuvi = rows.fourcc("IUVI");
-    const pupv = rows.fourcc("PUPV");
-    const svvi = rows.fourcc("SVVI");
-    const dyom = rows.fourcc("DyOM");
+    const libd: Tag = .of("LIbd");
+    const iuvi: api.Fourcc = .of("IUVI");
+    const pupv: api.Fourcc = .of("PUPV");
+    const svvi: api.Fourcc = .of("SVVI");
+    const dyom: api.Fourcc = .of("DyOM");
 };
 
-fn callees(code: u16) []const u32 {
+fn callees(code: u16) []const api.Fourcc {
     return switch (code) {
         class.polymorphic_vi_call => &.{ tags.pupv, tags.iuvi },
         class.strict_static_vi_reference => &.{ tags.svvi, tags.iuvi },
@@ -71,7 +54,7 @@ fn callees(code: u16) []const u32 {
     };
 }
 
-pub fn roleOf(code: u16) ?Role {
+pub fn roleOf(code: u16) ?TerminalRole {
     return switch (code) {
         class.loop_tunnel, class.case_tunnel, class.disable_tunnel, class.in_place_tunnel => .tunnel,
         class.left_shift_register => .shift_left,
@@ -95,8 +78,8 @@ pub fn isSubViCall(code: u16) bool {
 }
 
 pub const Out = struct {
-    nodes: std.ArrayList(rows.Node) = .empty,
-    terminals: std.ArrayList(rows.Terminal) = .empty,
+    nodes: std.ArrayList(api.Node) = .empty,
+    terminals: std.ArrayList(api.Terminal) = .empty,
     node_of: []u32 = &.{},
     terminal_of: []u32 = &.{},
 
@@ -108,7 +91,7 @@ pub const Out = struct {
     }
 };
 
-pub fn borderKind(code: u16) ?BorderKind {
+pub fn borderKind(code: u16) ?api.BorderKind {
     return switch (code) {
         in_place_array_node => .array_element,
         in_place_cluster_node => .cluster_member,
@@ -135,13 +118,12 @@ pub const Uses = struct {
         var out: std.ArrayList(Use) = .empty;
         errdefer out.deinit(gpa);
         for (doc.get(.section)) |sec| {
-            if (sec.tag != tags.libd or sec.body_table != Table.link_list.id()) continue;
-            const l = lists[sec.body];
-            for (l.links_first..l.links_first + l.links_count) |k| {
-                const link = links[k];
-                for (parts[link.parts_first..][0..link.parts_count]) |p| {
-                    if (p.kind != @backingInt(links_file.PartKind.words)) continue;
-                    switch (@as(links_file.Slot, @fromBackingInt(p.slot))) {
+            if (sec.tag != tags.libd or sec.body_table != .link_list) continue;
+            const l = sec.body.at(lists);
+            for (l.links.of(links), l.links.first.index()..) |link, k| {
+                for (link.parts.of(parts)) |p| {
+                    if (p.kind != .words) continue;
+                    switch (p.slot) {
                         .offsets, .legacy_offsets, .heap_api_offsets => {},
                         else => continue,
                     }
@@ -197,7 +179,7 @@ pub fn subViMatch(c: *const Ctx, uses: Uses, r: u32, code: u16) u32 {
 
 fn ownName(c: *const Ctx) []const u8 {
     for (c.doc.get(.section)) |s| {
-        if (s.name_order == 0) return c.pool[s.name.at..][0..s.name.len];
+        if (s.name_order.is(0)) return c.pool[s.name.at..][0..s.name.len];
     }
     return "";
 }
@@ -208,24 +190,29 @@ fn panelIndicator(c: *const Ctx, e: u32) ?bool {
     const d = c.find(oid);
     if (d == none or c.isDiagram(d)) return null;
     if (c.code(d) != graph.panel_class.dco or !c.facts[d].has_type_desc) return null;
-    return c.objects[d].flags & graph.flag.indicator != 0;
+    return c.objects[d].flags.indicator;
 }
 
 pub fn isSink(c: *const Ctx, e: u32) bool {
     if (panelIndicator(c, e)) |ind| return ind;
-    return c.objects[e].flags & (graph.flag.sink | graph.flag.input) != 0;
+    const flags = c.objects[e].flags;
+    return flags.sink or flags.input;
 }
 
-pub fn directionOf(c: *const Ctx, e: u32, constant: bool) Direction {
+pub fn directionOf(c: *const Ctx, e: u32, constant: bool) api.Direction {
     if (panelIndicator(c, e)) |ind| return if (ind) .sink else .source;
     const flags = c.objects[e].flags;
-    if (flags & graph.flag.sink != 0) return .sink;
+    if (flags.sink) return .sink;
     var parts = c.children(e);
-    const part_flags = if (parts.next()) |part| c.objects[part].flags else 0;
-    if (part_flags & graph.flag.part_gives != 0) return .source;
-    if (flags & graph.flag.input != 0) return .sink;
+    const part_flags: api.ObjectFlags = if (parts.next()) |part| c.objects[part].flags else .{};
+    if (part_flags.indicator) return .source;
+    if (flags.input) return .sink;
     if (constant) return .source;
-    return if (part_flags != 0) .sink else .unknown;
+    return if (word(part_flags) != 0) .sink else .unknown;
+}
+
+fn word(flags: api.ObjectFlags) u32 {
+    return @bitCast(flags);
 }
 
 pub fn frameOf(c: *const Ctx, s: *const structures.Out, r: u32) u32 {
@@ -239,22 +226,20 @@ pub fn frameOf(c: *const Ctx, s: *const structures.Out, r: u32) u32 {
 fn inPlaceFrame(c: *const Ctx, s: *const structures.Out, r: u32) bool {
     const p = c.parent(r);
     if (p == none or s.frame_of[p] == none) return false;
-    const srow = s.frames.items[s.frame_of[p]].structure;
-    if (srow == none) return false;
-    const st = s.structures.items[srow];
-    return st.kind == @backingInt(structures.Kind.in_place);
+    const st = s.frames.items[s.frame_of[p]].structure.get(s.structures.items) orelse return false;
+    return st.kind == .in_place;
 }
 
 fn rootOf(c: *const Ctx, r: u32) u32 {
     var at = r;
-    while (c.objects[at].parent != none) at = c.objects[at].parent;
+    while (c.objects[at].parent.index()) |p| at = p;
     return at;
 }
 
 pub fn insideOf(c: *const Ctx, s: *const structures.Out, node_of: []const u32, r: u32) u32 {
     var p = c.parent(r);
     while (p != none) : (p = c.parent(p)) {
-        if (c.objects[p].role != @backingInt(api.ClassRole.frame) or s.frame_of[p] != none) continue;
+        if (c.objects[p].role != .frame or s.frame_of[p] != none) continue;
         var q = c.parent(p);
         while (q != none) : (q = c.parent(q)) {
             if (node_of[q] != none) return node_of[q];
@@ -270,8 +255,8 @@ fn typeName(c: *const Ctx, type_row: u32) Span {
     for (0..typedef_depth) |_| {
         if (row == none or row >= types.len) return .empty;
         const t = types[row];
-        if (t.has_label) return graph.trimmedSpan(c, t.label);
-        if (t.shape != @backingInt(types_file.Shape.typedef)) return .empty;
+        if (t.has_label.set) return graph.trimmedSpan(c, t.label);
+        if (t.shape != .typedef) return .empty;
         row = t.b;
     }
     return .empty;
@@ -280,12 +265,12 @@ fn typeName(c: *const Ctx, type_row: u32) Span {
 fn autoIndexes(c: *const Ctx, record: u32) bool {
     var it = c.children(record);
     while (it.next()) |k| {
-        if (c.code(k) == class.tunnel_indexer and c.objects[k].flags != 0) return true;
+        if (c.code(k) == class.tunnel_indexer and word(c.objects[k].flags) != 0) return true;
     }
     return false;
 }
 
-const Pending = struct { node: u32, holder: u32, role: Role, flags: u8 };
+const Pending = struct { node: u32, holder: u32, role: TerminalRole, flags: TerminalFlags };
 
 const PairKind = enum { shift, condition, in_place };
 
@@ -310,18 +295,18 @@ const Builder = struct {
         b.pairs.deinit(gpa);
     }
 
-    fn add(b: *Builder, node: u32, e: u32, role: Role, flags: u8, border: u32) error{OutOfMemory}!void {
+    fn add(b: *Builder, node: u32, e: u32, role: TerminalRole, flags: TerminalFlags, border: u32) error{OutOfMemory}!void {
         if (b.owner[e] != none) return;
         b.owner[e] = node;
         if (b.border_of[e] == none) b.border_of[e] = border;
-        const r: Role = if (b.role_of[e] != no_role) @fromBackingInt(b.role_of[e]) else role;
+        const r: TerminalRole = if (b.role_of[e] != no_role) @fromBackingInt(b.role_of[e]) else role;
         try b.pending.append(gpa, .{ .node = node, .holder = e, .role = r, .flags = flags });
     }
 
-    fn open(b: *Builder, r: u32, kind: Kind, what: u32, frame: u32) error{OutOfMemory}!u32 {
+    fn open(b: *Builder, r: u32, kind: api.NodeKind, what: u32, frame: u32) error{OutOfMemory}!u32 {
         const row: u32 = @intCast(b.o.nodes.items.len);
         b.o.node_of[r] = row;
-        try b.o.nodes.append(gpa, .{ .object = r, .kind = @backingInt(kind), .what = what, .variant = 0, .border = @backingInt(BorderKind.other), .frame = frame, .inside = insideOf(b.c, b.s, b.o.node_of, r), .terminals_first = 0, .terminals_count = 0, .text = .empty, .path = .empty, .path_base = @backingInt(paths.Base.none), .path_components_first = 0, .path_components_count = 0, .diagram = rootOf(b.c, r) });
+        try b.o.nodes.append(gpa, .{ .object = .of(r), .kind = kind, .what = .of(what), .variant = 0, .border = .other, .frame = .of(frame), .inside = .of(insideOf(b.c, b.s, b.o.node_of, r)), .terminals = .empty, .text = .empty, .path = .empty, .path_base = .none, .path_components = .empty, .diagram = .of(rootOf(b.c, r)) });
         return row;
     }
 
@@ -344,7 +329,7 @@ const Builder = struct {
         while (p != none) : (p = c.parent(p)) {
             if (c.code(p) != class.frame) continue;
             const f = b.s.frame_of[p];
-            return f != none and b.s.frames.items[f].structure == b.s.structure_of[structure];
+            return f != none and b.s.frames.items[f].structure.is(b.s.structure_of[structure]);
         }
         return false;
     }
@@ -361,8 +346,8 @@ const Builder = struct {
     fn record(b: *Builder, node: u32, structure: u32, rec: u32) error{OutOfMemory}!void {
         const c = b.c;
         const role = roleOf(c.code(rec)).?;
-        var flags: u8 = if (autoIndexes(c, rec)) Flags.auto_index else 0;
-        if (role == .loop_condition and c.objects[rec].flags & stop_if_true == 0) flags |= Flags.inverted;
+        var flags: TerminalFlags = .{ .auto_index = autoIndexes(c, rec) };
+        if (role == .loop_condition and !c.objects[rec].flags.concatenate) flags.inverted = true;
         var list: std.ArrayList(u32) = .empty;
         defer list.deinit(gpa);
         try b.holders(rec, &list);
@@ -387,10 +372,10 @@ const Builder = struct {
         }
     }
 
-    fn facing(b: *const Builder, n: rows.Node, e: u32) u32 {
-        if (n.kind != @backingInt(Kind.structure)) return n.frame;
+    fn facing(b: *const Builder, n: api.Node, e: u32) u32 {
+        if (n.kind != .structure) return n.frame.index();
         const f = frameOf(b.c, b.s, e);
-        return if (f != none and b.s.frames.items[f].structure == n.what) f else n.frame;
+        return if (f != none and b.s.frames.items[f].structure.index() == n.what.index()) f else n.frame.index();
     }
 
     fn rightOf(b: *Builder, rec: u32) u32 {
@@ -398,8 +383,8 @@ const Builder = struct {
         var it = c.children(rec);
         while (it.next()) |k| if (c.code(k) == class.right_shift_register) return k;
         for (c.refs(rec)) |k| {
-            const t = c.references[k].target;
-            if (t != none and c.range_of[t] == c.range_of[rec] and c.code(t) == class.right_shift_register) return t;
+            const t = c.references[k].target.index() orelse continue;
+            if (c.range_of[t] == c.range_of[rec] and c.code(t) == class.right_shift_register) return t;
         }
         return none;
     }
@@ -461,8 +446,8 @@ const Builder = struct {
         const c = b.c;
         const srow = b.s.structure_of[structure];
         const st = b.s.structures.items[srow];
-        if (st.frames_count != 1) return;
-        const frame = b.s.frames.items[st.frames_first].object;
+        if (st.frames.count != 1) return;
+        const frame = st.frames.first.at(b.s.frames.items).object.index();
         var sides: [2]std.ArrayList(Side) = .{ .empty, .empty };
         defer for (&sides) |*list| {
             for (list.items) |*x| {
@@ -477,16 +462,16 @@ const Builder = struct {
         while (it.next()) |n| {
             const code = c.code(n);
             if (code != in_place_array_node and code != in_place_cluster_node) continue;
-            var side: Side = .{ .left = c.objects[n].flags & in_place_left != 0 };
+            var side: Side = .{ .left = word(c.objects[n].flags) & in_place_left != 0 };
             var hs = c.children(n);
             while (hs.next()) |h| {
                 if (c.code(h) != class.terminal_holder) continue;
                 var first = c.children(h);
                 const rec = first.next() orelse continue;
                 if (b.border_of[h] == none) b.border_of[h] = rec;
-                const bits = c.objects[rec].flags & in_place_kind_mask;
+                const bits = word(c.objects[rec].flags) & in_place_kind_mask;
                 if (bits == 0) {
-                    b.role_of[h] = @backingInt(Role.in_place_element);
+                    b.role_of[h] = @backingInt(TerminalRole.in_place_element);
                     try side.elements.append(gpa, h);
                     continue;
                 }
@@ -500,10 +485,10 @@ const Builder = struct {
                 if (bits == in_place_array_bits) {
                     side.anchor = outer;
                     b.anchor_of[n] = outer;
-                    try b.add(node, outer, .in_place_array, 0, rec);
+                    try b.add(node, outer, .in_place_array, .{}, rec);
                 } else {
                     try side.indices.append(gpa, outer);
-                    try b.add(node, outer, .in_place_index, 0, rec);
+                    try b.add(node, outer, .in_place_index, .{}, rec);
                 }
             }
             try sides[@intFromBool(code == in_place_cluster_node)].append(gpa, side);
@@ -535,15 +520,15 @@ const Builder = struct {
     fn orphans(b: *Builder) error{OutOfMemory}!void {
         const c = b.c;
         for (c.references) |ref| {
-            if (ref.record_id != graph.ref_kind.child or ref.owner == none or ref.target == none) continue;
-            const h = ref.target;
-            if (b.owner[h] != none or c.code(h) != class.terminal_holder or c.code(ref.owner) == class.signal) continue;
-            if (c.range_of[h] != c.range_of[ref.owner]) continue;
-            const node = b.nodeAbove(ref.owner);
+            if (ref.record_id != graph.ref_kind.child or ref.owner.is(none)) continue;
+            const h = ref.target.index() orelse continue;
+            const owner = ref.owner.index();
+            if (b.owner[h] != none or c.code(h) != class.terminal_holder or c.code(owner) == class.signal) continue;
+            if (c.range_of[h] != c.range_of[owner]) continue;
+            const node = b.nodeAbove(owner);
             if (node == none) continue;
-            const owner_role = roleOf(c.code(ref.owner));
-            const flags: u8 = if (autoIndexes(c, ref.owner)) Flags.auto_index else 0;
-            try b.add(node, h, owner_role orelse .plain, flags, if (owner_role != null) ref.owner else none);
+            const owner_role = roleOf(c.code(owner));
+            try b.add(node, h, owner_role orelse .plain, .{ .auto_index = autoIndexes(c, owner) }, if (owner_role != null) owner else none);
         }
     }
 
@@ -555,8 +540,7 @@ const Builder = struct {
         for (b.pending.items) |p| counts[p.node + 1] += 1;
         for (1..counts.len) |k| counts[k] += counts[k - 1];
         for (b.o.nodes.items, 0..) |*n, k| {
-            n.terminals_first = counts[k];
-            n.terminals_count = counts[k + 1] - counts[k];
+            n.terminals = .{ .first = .of(counts[k]), .count = counts[k + 1] - counts[k] };
         }
         try b.o.terminals.resize(gpa, b.pending.items.len);
         const next = counts[0..b.o.nodes.items.len];
@@ -565,26 +549,28 @@ const Builder = struct {
             next[p.node] += 1;
             const e = p.holder;
             const n = b.o.nodes.items[p.node];
-            var t: rows.Terminal = .{ .object = e, .node = p.node, .index = row - n.terminals_first, .wire = none, .stands_for = none, .type = c.endType(e), .direction = @backingInt(directionOf(c, e, n.kind == @backingInt(Kind.constant))), .role = @backingInt(p.role), .flags = p.flags, .reserved = 0, .pair = none, .frame = b.facing(n, e), .border = b.border_of[e], .part_flags = 0, .glyph = c.facts[e].term_bmp orelse none, .name = .empty, .attach = .{ 0, 0 }, .rect = .{ 0, 0, 0, 0 } };
-            if (c.firstRef(e, graph.ref_kind.dco)) |oid| t.stands_for = c.find(oid);
+            var t: api.Terminal = .{ .object = .of(e), .node = .of(p.node), .index = row - n.terminals.first.index(), .wire = .none, .stands_for = .none, .type = .of(c.endType(e)), .direction = directionOf(c, e, n.kind == .constant), .role = p.role, .flags = p.flags, .reserved = .zero, .pair = .none, .frame = .of(b.facing(n, e)), .border = .of(b.border_of[e]), .part_flags = .{}, .glyph = .from(c.facts[e].term_bmp), .name = .empty, .attach = .{ .x = 0, .y = 0 }, .rect = .{ .left = 0, .top = 0, .right = 0, .bottom = 0 } };
+            if (c.firstRef(e, graph.ref_kind.dco)) |oid| t.stands_for = .of(c.find(oid));
             var parts = c.children(e);
             if (parts.next()) |part| {
                 t.part_flags = c.objects[part].flags;
-                if (t.glyph == none) t.glyph = c.facts[part].term_bmp orelse none;
-                t.name = typeName(c, c.objects[part].type);
+                if (t.glyph == .none) t.glyph = .from(c.facts[part].term_bmp);
+                t.name = .of(typeName(c, c.typeOf(part)));
             }
-            if (t.glyph == none and t.border != none) t.glyph = c.facts[t.border].term_bmp orelse none;
+            if (t.glyph == .none) {
+                if (t.border.index()) |border| t.glyph = .from(c.facts[border].term_bmp);
+            }
             const child = b.x.dcoChild(e);
             const attach_rect = b.x.attachRect(e);
             const rect = attach_rect orelse if (c.code(e) == class.panel_terminal and !c.pre86_without_terms) c.bounds(e) else if (child) |d| d.rect else null;
             if (rect) |r| {
-                t.rect = .{ r.left, r.top, r.right, r.bottom };
-                t.flags |= Flags.has_rect;
+                t.rect = .{ .left = r.left, .top = r.top, .right = r.right, .bottom = r.bottom };
+                t.flags.has_rect = true;
             }
             const point = b.x.pointFrom(attach_rect, e) orelse if (child) |d| d.center else b.x.primitiveAttach(e);
             if (point) |q| {
-                t.flags |= Flags.has_attach;
-                t.attach = .{ q.x, q.y };
+                t.flags.has_attach = true;
+                t.attach = .{ .x = q.x, .y = q.y };
             }
             b.o.terminal_of[e] = row;
             b.o.terminals.items[row] = t;
@@ -593,20 +579,20 @@ const Builder = struct {
             const ta = b.o.terminal_of[p.a];
             const tb = b.o.terminal_of[p.b];
             if (ta == none or tb == none) continue;
-            if (b.o.terminals.items[ta].pair == none) b.o.terminals.items[ta].pair = tb;
-            if (b.o.terminals.items[tb].pair == none) b.o.terminals.items[tb].pair = ta;
+            if (b.o.terminals.items[ta].pair == .none) b.o.terminals.items[ta].pair = .of(tb);
+            if (b.o.terminals.items[tb].pair == .none) b.o.terminals.items[tb].pair = .of(ta);
         }
         for (b.o.nodes.items) |*n| {
-            if (n.kind != @backingInt(Kind.border)) continue;
-            const anchor = b.anchor_of[n.object];
-            if (anchor != none) n.what = b.o.terminal_of[anchor];
+            if (n.kind != .border) continue;
+            const anchor = b.anchor_of[n.object.index()];
+            if (anchor != none) n.what = .of(b.o.terminal_of[anchor]);
         }
     }
 };
 
 const no_role = 0xff;
 
-const Form = struct { primitive: u32, bits: u32 };
+const Form = struct { primitive: u32, bits: api.ObjectFlags };
 
 const primitive_id = struct {
     const type_cast = 1166;
@@ -614,12 +600,12 @@ const primitive_id = struct {
 };
 
 const forms = [_]Form{
-    .{ .primitive = primitive_id.read_from_text_file, .bits = graph.flag.read_lines },
-    .{ .primitive = primitive_id.type_cast, .bits = graph.flag.convert_legacy },
+    .{ .primitive = primitive_id.read_from_text_file, .bits = .{ .read_lines = true } },
+    .{ .primitive = primitive_id.type_cast, .bits = .{ .convert_legacy = true } },
 };
 
-fn primitiveVariant(id: u32, flags: u32) u32 {
-    for (forms) |f| if (f.primitive == id) return flags & f.bits;
+fn primitiveVariant(id: u32, flags: api.ObjectFlags) u32 {
+    for (forms) |f| if (f.primitive == id) return word(flags) & word(f.bits);
     return 0;
 }
 
@@ -649,17 +635,17 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out, k:
     for (c.objects, 0..) |obj, ri| {
         const r: u32 = @intCast(ri);
         if (!c.isDiagram(r)) continue;
-        const code = obj.class_code;
+        const code = c.code(r);
         const frame = frameOf(c, s, r);
         if (code == class.panel_terminal) {
             const n = try b.open(r, .panel_terminal, none, frame);
-            try b.add(n, r, .plain, 0, none);
+            try b.add(n, r, .plain, .{}, none);
             continue;
         }
         if (code == class.constant) {
             const n = try b.open(r, .constant, k.constant_of[r], frame);
             const p = c.parent(r);
-            if (p != none and x.endpointConstant(p) == r) try b.add(n, p, .plain, 0, none);
+            if (p != none and x.endpointConstant(p) == r) try b.add(n, p, .plain, .{}, none);
             continue;
         }
         if (s.structure_of[r] != none) {
@@ -679,15 +665,15 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out, k:
             try b.conditions(r);
             it = c.children(r);
             while (it.next()) |ch| {
-                if (c.code(ch) == class.terminal_holder) try b.add(n, ch, .plain, 0, none);
+                if (c.code(ch) == class.terminal_holder) try b.add(n, ch, .plain, .{}, none);
             }
             continue;
         }
-        if (obj.role != @backingInt(api.ClassRole.node)) continue;
-        var kind: Kind = .other;
+        if (obj.role != .node) continue;
+        var kind: api.NodeKind = .other;
         var what: u32 = none;
         var variant: u32 = 0;
-        var border: BorderKind = .other;
+        var border: api.BorderKind = .other;
         if (code == class.primitive) {
             kind = .primitive;
             what = c.facts[r].prim_res orelse none;
@@ -711,7 +697,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out, k:
         }
         const n = try b.open(r, kind, what, frame);
         o.nodes.items[n].variant = variant;
-        o.nodes.items[n].border = @backingInt(border);
+        o.nodes.items[n].border = border;
         if (kind == .foreign_call) {
             const f = c.facts[r];
             if (f.symbol != none) {
@@ -725,7 +711,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out, k:
         }
         var it = c.children(r);
         while (it.next()) |h| {
-            if (c.code(h) == class.terminal_holder) try b.add(n, h, .plain, 0, none);
+            if (c.code(h) == class.terminal_holder) try b.add(n, h, .plain, .{}, none);
         }
     }
     try b.orphans();

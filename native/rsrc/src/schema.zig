@@ -1,17 +1,13 @@
 const std = @import("std");
 const api = @import("api.zig");
-const rows = @import("rows.zig");
+const lib = @import("labwright_rsrc.zig");
 const declare = @import("table.zig");
 const Table = api.Table;
-const FieldType = rows.FieldType;
-const Field = rows.Field;
-const Case = rows.Case;
-const TableInfo = rows.TableInfo;
-
-const nullable_flag = 1;
-const open_flag = 2;
-const sorted_flag = 4;
-const role_unknown_flag = 8;
+const FieldType = lib.FieldType;
+const FieldFlags = lib.FieldFlags;
+const Field = lib.Field;
+const Case = lib.Case;
+const TableInfo = lib.TableInfo;
 
 const metas = declare.tableMetas(api);
 
@@ -58,7 +54,7 @@ fn intType(comptime T: type) FieldType {
     };
 }
 
-const Shape = struct { type: FieldType, refers: u16 = rows.no_table, flags: u16 = 0, values: ?[*:0]const u8 = null };
+const Shape = struct { type: FieldType, refers: u16 = api.no_table, flags: FieldFlags = .{}, values: ?[*:0]const u8 = null };
 
 fn selects(comptime R: type, comptime name: []const u8) bool {
     for (metas) |m| if (m.row == R) for (m.select) |s| if (std.mem.eql(u8, s.by, name) and s.otherwise == .selected_table_row) return true;
@@ -75,7 +71,7 @@ fn shapeOf(comptime R: type, comptime name: []const u8, comptime F: type) Shape 
     switch (@typeInfo(F)) {
         .int => return .{ .type = intType(F) },
         .@"enum" => |e| {
-            if (declare.isRef(F)) return .{ .type = .row, .refers = @backingInt(@as(Table, F.table)), .flags = if (F.nullable) nullable_flag else 0 };
+            if (declare.isRef(F)) return .{ .type = .row, .refers = @backingInt(@as(Table, F.table)), .flags = .{ .nullable = F.nullable } };
             if (@hasDecl(F, "fourcc") and @hasDecl(F, "table")) {
                 if (F.fourcc) return .{ .type = .fourcc, .refers = @backingInt(@as(Table, F.table)) };
                 const own = for (metas) |m| {
@@ -83,10 +79,10 @@ fn shapeOf(comptime R: type, comptime name: []const u8, comptime F: type) Shape 
                 } else false;
                 return if (own) .{ .type = intType(e.tag_type) } else .{ .type = .code, .refers = @backingInt(@as(Table, F.table)) };
             }
-            if (declare.isOptionalInt(F)) return .{ .type = intType(e.tag_type), .flags = nullable_flag };
+            if (declare.isOptionalInt(F)) return .{ .type = intType(e.tag_type), .flags = .{ .nullable = true } };
             if (e.field_names.len == 1 and std.mem.eql(u8, e.field_names[0], "zero")) return .{ .type = intType(e.tag_type) };
             const n = declName(F) orelse @compileError("no declaration of " ++ @typeName(F));
-            return .{ .type = intType(e.tag_type), .values = snake(n), .flags = if (e.mode == .nonexhaustive) open_flag else 0 };
+            return .{ .type = intType(e.tag_type), .values = snake(n), .flags = .{ .open = e.mode == .nonexhaustive } };
         },
         .@"struct" => |s| {
             if (@hasDecl(F, "boolean_in")) return .{ .type = .boolean };
@@ -96,7 +92,7 @@ fn shapeOf(comptime R: type, comptime name: []const u8, comptime F: type) Shape 
                 .bytes => .span,
                 .undecoded => .undecoded,
                 .classed => .classed,
-            }, .refers = if (F.span_kind == .text) @backingInt(Table.utf8_text) else rows.no_table };
+            }, .refers = if (F.span_kind == .text) @backingInt(Table.utf8_text) else api.no_table };
             if (@hasDecl(F, "table")) return .{ .type = .rows, .refers = @backingInt(@as(Table, F.table)) };
             if (s.layout == .@"packed") {
                 const n = declName(F) orelse @compileError("no declaration of " ++ @typeName(F));
@@ -126,15 +122,15 @@ fn keyPart(m: declare.TableMeta(Table), name: []const u8) u8 {
 
 fn caseType(is: declare.Meaning(Table), comptime base: FieldType) Case {
     return switch (is) {
-        .int => .{ .value = 0, .mask = 0, .type = @backingInt(if (base == .u8 or base == .u16) base else FieldType.u32), .reserved = 0, .refers = rows.no_table },
-        .fourcc => .{ .value = 0, .mask = 0, .type = @backingInt(FieldType.fourcc), .reserved = 0, .refers = rows.no_table },
-        .span => .{ .value = 0, .mask = 0, .type = @backingInt(FieldType.span), .reserved = 0, .refers = rows.no_table },
-        .text => .{ .value = 0, .mask = 0, .type = @backingInt(FieldType.text), .reserved = 0, .refers = @backingInt(Table.utf8_text) },
-        .row => |t| .{ .value = 0, .mask = 0, .type = @backingInt(FieldType.row), .reserved = 0, .refers = @backingInt(t) },
-        .rows => |t| .{ .value = 0, .mask = 0, .type = @backingInt(FieldType.rows), .reserved = 0, .refers = @backingInt(t) },
-        .code => |t| .{ .value = 0, .mask = 0, .type = @backingInt(FieldType.code), .reserved = 0, .refers = @backingInt(t) },
-        .code_in => |k| .{ .value = 0, .mask = 0, .type = @backingInt(FieldType.code), .reserved = 0, .refers = @backingInt(k.table) },
-        .type_index, .top_position => .{ .value = 0, .mask = 0, .type = @backingInt(FieldType.u32), .reserved = 0, .refers = rows.no_table },
+        .int => .{ .value = 0, .mask = 0, .type = if (base == .u8 or base == .u16) base else .u32, .reserved = 0, .refers = api.no_table },
+        .fourcc => .{ .value = 0, .mask = 0, .type = .fourcc, .reserved = 0, .refers = api.no_table },
+        .span => .{ .value = 0, .mask = 0, .type = .span, .reserved = 0, .refers = api.no_table },
+        .text => .{ .value = 0, .mask = 0, .type = .text, .reserved = 0, .refers = @backingInt(Table.utf8_text) },
+        .row => |t| .{ .value = 0, .mask = 0, .type = .row, .reserved = 0, .refers = @backingInt(t) },
+        .rows => |t| .{ .value = 0, .mask = 0, .type = .rows, .reserved = 0, .refers = @backingInt(t) },
+        .code => |t| .{ .value = 0, .mask = 0, .type = .code, .reserved = 0, .refers = @backingInt(t) },
+        .code_in => |k| .{ .value = 0, .mask = 0, .type = .code, .reserved = 0, .refers = @backingInt(k.table) },
+        .type_index, .top_position => .{ .value = 0, .mask = 0, .type = .u32, .reserved = 0, .refers = api.no_table },
     };
 }
 
@@ -144,19 +140,24 @@ fn fieldsOf(comptime m: declare.TableMeta(Table)) [fieldCount(m.row)]Field {
     var out: [fieldCount(m.row)]Field = undefined;
     var k = 0;
     for (@typeInfo(R).@"struct".field_names, @typeInfo(R).@"struct".field_types) |name, F| {
-        var flags: u16 = 0;
-        if (contains(m.sorted, name)) flags |= sorted_flag;
-        if (contains(m.role_unknown, name)) flags |= role_unknown_flag;
+        const sorted = contains(m.sorted, name);
+        const role_unknown = contains(m.role_unknown, name);
         if (@typeInfo(F) == .@"struct" and @hasDecl(F, "c_array")) {
             for (@typeInfo(F).@"struct".field_names) |e| {
                 const s = shapeOf(R, e, F.c_array);
-                out[k] = .{ .name = name ++ "_" ++ e, .doc = "", .offset = @offsetOf(R, name) + @offsetOf(F, e), .size = @sizeOf(F.c_array), .type = @backingInt(s.type), .is_key = 0, .refers = s.refers, .values = s.values, .flags = flags | s.flags, .case_count = 0, .selector = null, .cases = null };
+                var flags = s.flags;
+                flags.sorted = sorted;
+                flags.role_unknown = role_unknown;
+                out[k] = .{ .name = name ++ "_" ++ e, .doc = "", .offset = @offsetOf(R, name) + @offsetOf(F, e), .size = @sizeOf(F.c_array), .type = s.type, .is_key = 0, .refers = s.refers, .values = s.values, .flags = flags, .case_count = 0, .selector = null, .cases = null };
                 k += 1;
             }
             continue;
         }
         const s = shapeOf(R, name, F);
-        var f: Field = .{ .name = name, .doc = "", .offset = @offsetOf(R, name), .size = @sizeOf(F), .type = @backingInt(s.type), .is_key = keyPart(m, name), .refers = s.refers, .values = s.values, .flags = flags | s.flags, .case_count = 0, .selector = null, .cases = null };
+        var flags = s.flags;
+        flags.sorted = sorted;
+        flags.role_unknown = role_unknown;
+        var f: Field = .{ .name = name, .doc = "", .offset = @offsetOf(R, name), .size = @sizeOf(F), .type = s.type, .is_key = keyPart(m, name), .refers = s.refers, .values = s.values, .flags = flags, .case_count = 0, .selector = null, .cases = null };
         for (m.select) |sel| if (std.mem.eql(u8, sel.field, name)) {
             var cases: [sel.cases.len]Case = undefined;
             for (sel.cases, &cases) |c, *o| {
@@ -181,23 +182,27 @@ const infos = blk: {
     for (metas, &out) |m, *o| {
         const fields = fieldsOf(m);
         const row_decl = declName(m.row).?;
-        o.* = .{ .table = @tagName(m.table), .name = snake(row_decl), .doc = "", .fields = &fields, .field_count = fields.len, .row_size = @sizeOf(m.row), .layer = @backingInt(m.layer), .placed_fields = @intFromBool(m.placed_fields) };
+        o.* = .{ .table = @tagName(m.table), .name = snake(row_decl), .doc = "", .fields = &fields, .field_count = fields.len, .row_size = @sizeOf(m.row), .layer = m.layer, .placed_fields = @intFromBool(m.placed_fields) };
     }
     break :blk out;
 };
 
-/// The fields of every table, as the declarations give them, by table number.
-pub fn describe(table: u16) ?*const TableInfo {
-    return if (table < Table.count) &infos[table] else null;
+/// The fields of table `t`, as the declarations give them.
+pub fn describe(t: Table) *const TableInfo {
+    return &infos[@backingInt(t)];
 }
 
-/// The index of field `name` of table `t` among its fields, each element of an array counted as one.
-pub fn fieldIndex(comptime t: Table, comptime name: []const u8) u16 {
-    comptime {
-        const info = infos[@backingInt(t)];
-        for (info.fields[0..info.field_count], 0..) |f, i| if (std.mem.eql(u8, std.mem.span(f.name), name)) return i;
-        @compileError(@tagName(t) ++ " has no field " ++ name);
-    }
+/// The index of field `name` of table `t` among its fields, each element of an array counted as one,
+/// or null when it has none of that name.
+pub fn fieldIndex(t: Table, name: []const u8) ?u16 {
+    const info = describe(t);
+    for (info.fields[0..info.field_count], 0..) |f, i| if (std.mem.eql(u8, std.mem.span(f.name), name)) return @intCast(i);
+    return null;
+}
+
+/// The size of a row of table `t`.
+pub fn rowSize(t: Table) usize {
+    return describe(t).row_size;
 }
 
 /// The name of rule `rule`, or null for a value that is not a rule.

@@ -1,6 +1,5 @@
 const std = @import("std");
 const api = @import("api.zig");
-const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
 const attach = @import("attach.zig");
@@ -13,24 +12,12 @@ const structures = @import("structures.zig");
 const Ctx = graph.Ctx;
 const Rect = graph.Rect;
 const Role = api.ClassRole;
+const Flags = api.DrawFlags;
+const Part = api.DrawPart;
+const DrawRect = api.table.Rect(i32);
 const class = graph.class;
 const gpa = doc_file.gpa;
-const none = rows.none;
-
-pub const Part = enum(u32) { whole, backing, text, arrow, strip };
-
-const background = 0;
-
-pub const Flags = struct {
-    pub const disabled = 1;
-    pub const error_case = 2;
-    pub const hollow = 4;
-    pub const center_dot = 8;
-    pub const wire_terminal = 16;
-    pub const glyph = 32;
-    pub const shell_wrap = 64;
-    pub const label = 128;
-};
+const none = api.none;
 
 const max_extent = 8000;
 const frame_margin = 8;
@@ -51,7 +38,7 @@ const State = struct {
     w: *wires.Out,
     hidden: []bool,
     disabled: []bool,
-    flags: []u32,
+    flags: []Flags,
     keep: []bool,
     rect: []?Rect,
 };
@@ -61,7 +48,7 @@ fn hideSubtree(s: *State, r: u32) void {
 }
 
 fn role(c: *const Ctx, r: u32) Role {
-    return @fromBackingInt(c.objects[r].role);
+    return c.objects[r].role;
 }
 
 fn framesOf(c: *const Ctx, r: u32, list: *std.ArrayList(u32)) error{OutOfMemory}!void {
@@ -165,8 +152,9 @@ fn hiddenFrames(s: *State) error{OutOfMemory}!void {
         for (frames.items, 0..) |f, i| if (i != fullest) hideSubtree(s, f);
     }
     for (c.objects, 0..) |obj, ri| {
-        if (obj.class_code == class.xnode and c.isDiagram(@intCast(ri))) @memset(s.hidden[ri + 1 .. obj.end], true);
-        if (obj.class_code != class.pane or !c.isDiagram(@intCast(ri))) continue;
+        const code = c.code(@intCast(ri));
+        if (code == class.xnode and c.isDiagram(@intCast(ri))) @memset(s.hidden[ri + 1 .. obj.end], true);
+        if (code != class.pane or !c.isDiagram(@intCast(ri))) continue;
         const box = c.bounds(@intCast(ri)) orelse continue;
         var it = c.children(@intCast(ri));
         while (it.next()) |k| {
@@ -191,40 +179,39 @@ fn reanchor(s: *const State, e: u32) ?Rect {
 
 fn patchAnchors(s: *const State, w: *wires.Out) void {
     for (w.wires.items, w.paths.items) |wire, *path| {
-        for (w.ends.items[wire.ends_first..][0..wire.ends_count], 0..) |*e, i| {
-            if (e.object == none) continue;
-            const anchor = s.x.anchor(e.object);
+        for (wire.ends.of(w.ends.items), 0..) |*e, i| {
+            const object = e.object.index() orelse continue;
+            const anchor = s.x.anchor(object);
             if (anchor != null and anchor.?.positive()) continue;
-            const meets = s.x.attachRect(e.object);
-            const resolved = if (meets != null and meets.?.positive()) meets else reanchor(s, e.object);
+            const meets = s.x.attachRect(object);
+            const resolved = if (meets != null and meets.?.positive()) meets else reanchor(s, object);
             const r = resolved orelse {
-                e.flags &= ~@as(u32, wires.EndHas.anchor);
-                e.anchor = @splat(0);
+                e.flags.has_anchor = false;
+                e.anchor = rectOf(null);
                 continue;
             };
-            e.flags |= wires.EndHas.anchor;
-            e.anchor = .{ r.left, r.top, r.right, r.bottom };
+            e.flags.has_anchor = true;
+            e.anchor = rectOf(r);
             path.patched = true;
             if (i == 0) path.source_patched = true;
         }
     }
 }
 
-fn visibleWire(s: *const State, w: rows.Wire) bool {
-    const c = s.c;
-    if (s.hidden[w.object]) return false;
+fn visibleWire(s: *const State, w: api.Wire) bool {
+    if (s.hidden[w.object.index()]) return false;
     var first: ?Rect = null;
     var count: u32 = 0;
     var distinct = false;
-    for (s.w.ends.items[w.ends_first..][0..w.ends_count]) |e| {
+    for (w.ends.of(s.w.ends.items)) |e| {
         var box: ?Rect = null;
-        if (e.object != none) {
-            const anchor = s.x.anchor(e.object);
+        if (e.object.index()) |object| {
+            const anchor = s.x.anchor(object);
             if (anchor != null and anchor.?.positive()) {
                 box = anchor;
             } else {
-                const a = s.x.attachRect(e.object);
-                box = if (a != null and a.?.positive()) a else reanchor(s, e.object);
+                const a = s.x.attachRect(object);
+                box = if (a != null and a.?.positive()) a else reanchor(s, object);
             }
         }
         const b = box orelse continue;
@@ -233,7 +220,6 @@ fn visibleWire(s: *const State, w: rows.Wire) bool {
         } else first = b;
         count += 1;
     }
-    _ = c;
     return count >= 2 and distinct;
 }
 
@@ -360,19 +346,20 @@ fn marks(s: *State) error{OutOfMemory}!void {
     const c = s.c;
     var frames: std.ArrayList(u32) = .empty;
     defer frames.deinit(gpa);
-    for (c.objects, 0..) |obj, ri| {
+    for (0..c.objects.len) |ri| {
         const r: u32 = @intCast(ri);
         if (!c.isDiagram(r)) continue;
-        if (obj.class_code == class.case_structure) {
+        const code = c.code(r);
+        if (code == class.case_structure) {
             var it = c.children(r);
             while (it.next()) |k| {
                 if (c.code(k) == class.case_selector_label and labelIs(c, k, no_error, false)) {
-                    s.flags[r] |= Flags.error_case;
+                    s.flags[r].error_case = true;
                     break;
                 }
             }
         }
-        if (obj.class_code != class.disable_structure) continue;
+        if (code != class.disable_structure) continue;
         if (!structures.showsDisabled(c, r)) continue;
         try framesOf(c, r, &frames);
         const shown = displayed(c, r, frames.items.len) orelse continue;
@@ -396,11 +383,12 @@ fn borders(s: *State, visible: []const bool) error{OutOfMemory}!void {
     defer seen.deinit(gpa);
     for (s.w.wires.items, visible) |w, vis| {
         if (!vis) continue;
-        const sk = c.facts[w.object].signal_kind orelse continue;
+        const sk = c.facts[w.object.index()].signal_kind orelse continue;
         const d = wires.arrayDims(sk) orelse continue;
-        for (s.w.ends.items[w.ends_first..][0..w.ends_count]) |e| {
-            if (e.object == none or s.x.attachRect(e.object) == null) continue;
-            const t = s.x.endpointTerminal(e.object);
+        for (w.ends.of(s.w.ends.items)) |e| {
+            const object = e.object.index() orelse continue;
+            if (s.x.attachRect(object) == null) continue;
+            const t = s.x.endpointTerminal(object);
             if (t == none) continue;
             const key = @as(u64, t) << 32 | d;
             if ((try seen.getOrPut(gpa, key)).found_existing) continue;
@@ -411,50 +399,50 @@ fn borders(s: *State, visible: []const bool) error{OutOfMemory}!void {
     }
     for (s.w.wires.items, visible) |w, vis| {
         if (!vis) continue;
-        for (s.w.ends.items[w.ends_first..][0..w.ends_count]) |e| {
-            if (e.object == none or s.x.attachRect(e.object) == null) continue;
-            const t = s.x.endpointTerminal(e.object);
+        for (w.ends.of(s.w.ends.items)) |e| {
+            const object = e.object.index() orelse continue;
+            if (s.x.attachRect(object) == null) continue;
+            const t = s.x.endpointTerminal(object);
             if (t == none or !borderClass(c.code(t))) continue;
             const flags = c.objects[t].flags;
-            var f: u32 = Flags.wire_terminal;
-            if (flags & graph.flag.tunnel_hollow == graph.flag.tunnel_hollow or (dims.get(t) orelse 0) > 1) f |= Flags.hollow;
-            if (flags & graph.flag.tunnel_center_dot == graph.flag.tunnel_center_dot) f |= Flags.center_dot;
-            s.flags[t] |= f;
+            s.flags[t].wire_terminal = true;
+            if (flags.tunnel_hollow or (dims.get(t) orelse 0) > 1) s.flags[t].hollow = true;
+            if (flags.bit20 and flags.bit21) s.flags[t].center_dot = true;
             s.keep[t] = true;
-            if (s.rect[t] == null) s.rect[t] = s.x.attachRect(e.object);
+            if (s.rect[t] == null) s.rect[t] = s.x.attachRect(object);
         }
     }
 }
 
 fn glyphs(s: *State, owner: []u32) error{OutOfMemory}!void {
     const c = s.c;
-    var taken: std.AutoHashMapUnmanaged([4]i32, void) = .empty;
+    var taken: std.AutoHashMapUnmanaged(Rect, void) = .empty;
     defer taken.deinit(gpa);
-    for (s.flags, 0..) |f, r| if (f & Flags.wire_terminal != 0) {
-        if (s.rect[r]) |b| try taken.put(gpa, rectOf(b), {});
+    for (s.flags, 0..) |f, r| if (f.wire_terminal) {
+        if (s.rect[r]) |b| try taken.put(gpa, b, {});
     };
     for (c.facts, 0..) |f, ri| {
         const r: u32 = @intCast(ri);
         const box = f.term_bounds orelse continue;
         if (f.term_bmp == null or !box.positive() or !c.isDiagram(r)) continue;
         const d = s.x.terminalDco(r);
-        if (d != none and c.objects[d].flags & graph.flag.glyph_hidden == graph.flag.glyph_hidden) continue;
+        if (d != none and c.objects[d].flags.glyph_hidden) continue;
         var p = c.parent(r);
         var depth: u32 = 0;
         while (p != none and role(c, p) != .structure and depth < terminal_limit) : (depth += 1) p = c.parent(p);
         if (p == none or role(c, p) != .structure or !s.keep[p]) continue;
         const frame = c.bounds(p) orelse continue;
         const at = box.shift(frame.top, frame.left);
-        if (taken.contains(rectOf(at))) continue;
+        if (taken.contains(at)) continue;
         owner[r] = p;
     }
 }
 
-fn shellWraps(c: *const Ctx, shell: u32, out: *std.ArrayList(rows.Draw), flags: u32) error{OutOfMemory}!void {
+fn shellWraps(c: *const Ctx, shell: u32, out: *std.ArrayList(api.Draw), disabled: bool) error{OutOfMemory}!void {
     var list: std.ArrayList(Rect) = .empty;
     defer list.deinit(gpa);
     try place.wrapRects(c, shell, &list);
-    for (list.items) |wrap| try out.append(gpa, .{ .object = shell, .flags = flags | Flags.shell_wrap, .rect = .{ wrap.left, wrap.top, wrap.right, wrap.bottom } });
+    for (list.items) |wrap| try out.append(gpa, drawOf(shell, .{ .disabled = disabled, .shell_wrap = true }, wrap));
 }
 
 fn underControl(c: *const Ctx, r: u32) bool {
@@ -470,7 +458,7 @@ fn panelDrawable(c: *const Ctx, r: u32) bool {
     if (b.width() <= 0 or b.width() >= max_extent or b.height() <= 0 or b.height() >= max_extent) return false;
     if (role(c, r) == .root) return false;
     const code = c.code(r);
-    if (code == class.text_label and (c.objects[r].flags & graph.flag.label_hidden != 0 or (b.left == 0 and b.bottom == 0))) return false;
+    if (code == class.text_label and (c.objects[r].flags.label_hidden or (b.left == 0 and b.bottom == 0))) return false;
     if (code == class.chrome) return false;
     if (code == class.numeric_display or code == class.control_part or code == class.terminal_cluster or code == class.item_list) return !underControl(c, r);
     return true;
@@ -499,19 +487,23 @@ fn byDepth(c: *const Ctx, keep: []const bool, out: *std.ArrayList(u32)) error{Ou
     };
 }
 
-fn rectOf(r: ?Rect) [4]i32 {
-    const x = r orelse return .{ 0, 0, 0, 0 };
-    return .{ x.left, x.top, x.right, x.bottom };
+fn rectOf(r: ?Rect) DrawRect {
+    const x = r orelse return .{ .left = 0, .top = 0, .right = 0, .bottom = 0 };
+    return .{ .left = x.left, .top = x.top, .right = x.right, .bottom = x.bottom };
 }
 
-pub fn build(c: *const Ctx, x: *const attach.Index, k: *const constants.Out, w: *wires.Out, terminals: []const rows.Terminal) error{OutOfMemory}![]rows.Draw {
+fn drawOf(object: u32, flags: Flags, rect: ?Rect) api.Draw {
+    return .{ .object = .of(object), .flags = flags, .part = .whole, .rect = rectOf(rect), .wire = .none, .glyph = .none, .target = .none, .target_rect = rectOf(null) };
+}
+
+pub fn build(c: *const Ctx, x: *const attach.Index, k: *const constants.Out, w: *wires.Out, terminals: []const api.Terminal) error{OutOfMemory}![]api.Draw {
     const n = c.objects.len;
     const buf = try gpa.alloc(bool, 4 * n);
     defer gpa.free(buf);
     @memset(buf, false);
-    const flags = try gpa.alloc(u32, n);
+    const flags = try gpa.alloc(Flags, n);
     defer gpa.free(flags);
-    @memset(flags, 0);
+    @memset(flags, .{});
     const rects = try gpa.alloc(?Rect, n);
     defer gpa.free(rects);
     @memset(rects, null);
@@ -522,7 +514,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, k: *const constants.Out, w: 
     defer gpa.free(visible);
     for (w.wires.items, visible) |wire, *v| {
         v.* = visibleWire(&s, wire);
-        if (v.*) s.keep[wire.object] = true;
+        if (v.*) s.keep[wire.object.index()] = true;
     }
     patchAnchors(&s, w);
     try nets.join(c, x, w, visible, terminals);
@@ -538,7 +530,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, k: *const constants.Out, w: 
             s.keep[r] = true;
             if (underConstant(c, r) and s.rect[r] == null) s.rect[r] = c.body(r);
         }
-        if (s.disabled[r]) s.flags[r] |= Flags.disabled;
+        if (s.disabled[r]) s.flags[r].disabled = true;
     }
     const owner = try gpa.alloc(u32, n);
     defer gpa.free(owner);
@@ -548,16 +540,13 @@ pub fn build(c: *const Ctx, x: *const attach.Index, k: *const constants.Out, w: 
     var order: std.ArrayList(u32) = .empty;
     defer order.deinit(gpa);
     try byDepth(c, s.keep, &order);
-    var out: std.ArrayList(rows.Draw) = .empty;
+    var out: std.ArrayList(api.Draw) = .empty;
     errdefer out.deinit(gpa);
     try paintOrder(&s, visible, order.items, owner, &out);
     try annotate(&s, visible, out.items);
     order.clearRetainingCapacity();
     try byDepth(c, panel, &order);
-    for (order.items) |r| {
-        const label: u32 = if (c.code(r) == class.text_label) Flags.label else 0;
-        try out.append(gpa, .{ .object = r, .flags = label, .rect = rectOf(c.bounds(r)) });
-    }
+    for (order.items) |r| try out.append(gpa, drawOf(r, .{ .label = c.code(r) == class.text_label }, c.bounds(r)));
     return out.toOwnedSlice(gpa);
 }
 
@@ -565,7 +554,7 @@ const Phase = enum(u8) { decoration, wire, structure, selector, wire_terminal, w
 
 fn phaseOf(s: *const State, visible: []const bool, r: u32) Phase {
     const c = s.c;
-    if (s.flags[r] & Flags.wire_terminal != 0) return .wire_terminal;
+    if (s.flags[r].wire_terminal) return .wire_terminal;
     const code = c.code(r);
     if (code == class.case_selector_label) return if (selectsFrame(c, r)) .selector else .label;
     if (code == class.text_label) return .label;
@@ -598,11 +587,11 @@ fn byKey(_: void, a: Ranked, b: Ranked) bool {
     return a.key < b.key;
 }
 
-fn drawRow(s: *const State, r: u32) rows.Draw {
-    return .{ .object = r, .flags = s.flags[r], .rect = rectOf(s.rect[r] orelse s.c.bounds(r)) };
+fn drawRow(s: *const State, r: u32) api.Draw {
+    return drawOf(r, s.flags[r], s.rect[r] orelse s.c.bounds(r));
 }
 
-fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, owner: []const u32, out: *std.ArrayList(rows.Draw)) error{OutOfMemory}!void {
+fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, owner: []const u32, out: *std.ArrayList(api.Draw)) error{OutOfMemory}!void {
     const c = s.c;
     var glyphs_of: std.AutoHashMapUnmanaged(u32, std.ArrayList(u32)) = .empty;
     defer {
@@ -619,10 +608,10 @@ fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, 
     defer appearance.deinit(gpa);
     for (s.w.wires.items, visible) |w, v| {
         if (!v) continue;
-        for (s.w.ends.items[w.ends_first..][0..w.ends_count]) |e| {
-            if (e.object == none) continue;
-            const t = s.x.endpointTerminal(e.object);
-            if (t == none or s.flags[t] & Flags.wire_terminal == 0) continue;
+        for (w.ends.of(s.w.ends.items)) |e| {
+            const object = e.object.index() orelse continue;
+            const t = s.x.endpointTerminal(object);
+            if (t == none or !s.flags[t].wire_terminal) continue;
             const entry = try appearance.getOrPut(gpa, t);
             if (!entry.found_existing) entry.value_ptr.* = appearance.count() - 1;
         }
@@ -632,18 +621,24 @@ fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, 
     try out.ensureUnusedCapacity(gpa, depth_order.len);
     for (depth_order) |r| if (phaseOf(s, visible, r) == .decoration) out.appendAssumeCapacity(drawRow(s, r));
     for (s.w.wires.items, visible, 0..) |w, v, i| if (v) {
-        var row = drawRow(s, w.object);
-        row.wire = @intCast(i);
+        var row = drawRow(s, w.object.index());
+        row.wire = .of(i);
         try out.append(gpa, row);
     };
     for (depth_order) |r| {
         if (phaseOf(s, visible, r) != .structure) continue;
         try out.append(gpa, drawRow(s, r));
-        if (c.code(r) == class.array) try shellWraps(c, r, out, s.flags[r] & Flags.disabled);
+        if (c.code(r) == class.array) try shellWraps(c, r, out, s.flags[r].disabled);
         if (glyphs_of.get(r)) |list| for (list.items) |g| {
             const frame = c.bounds(r).?;
             const box = c.facts[g].term_bounds.?;
-            try out.append(gpa, .{ .object = g, .flags = (s.flags[g] & ~@as(u32, Flags.wire_terminal)) | Flags.glyph | (s.flags[r] & Flags.disabled), .rect = rectOf(box.shift(frame.top, frame.left)), .glyph = c.facts[g].term_bmp.? });
+            var flags = s.flags[g];
+            flags.wire_terminal = false;
+            flags.glyph = true;
+            flags.disabled = flags.disabled or s.flags[r].disabled;
+            var row = drawOf(g, flags, box.shift(frame.top, frame.left));
+            row.glyph = .of(c.facts[g].term_bmp.?);
+            try out.append(gpa, row);
         };
     }
     try ranked.ensureUnusedCapacity(gpa, depth_order.len);
@@ -659,7 +654,7 @@ fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, 
     for (depth_order) |r| if (captioned(s, r)) try out.append(gpa, partRow(s, r, .text));
 }
 
-fn rankedPhase(s: *const State, visible: []const bool, depth_order: []const u32, appearance: *const std.AutoHashMapUnmanaged(u32, u32), ranked: *std.ArrayList(Ranked), phase: Phase, part: Part, out: *std.ArrayList(rows.Draw)) error{OutOfMemory}!void {
+fn rankedPhase(s: *const State, visible: []const bool, depth_order: []const u32, appearance: *const std.AutoHashMapUnmanaged(u32, u32), ranked: *std.ArrayList(Ranked), phase: Phase, part: Part, out: *std.ArrayList(api.Draw)) error{OutOfMemory}!void {
     const c = s.c;
     ranked.clearRetainingCapacity();
     for (depth_order) |r| {
@@ -675,63 +670,63 @@ fn rankedPhase(s: *const State, visible: []const bool, depth_order: []const u32,
     for (ranked.items) |x| try out.append(gpa, partRow(s, x.row, part));
 }
 
-fn partRow(s: *const State, r: u32, part: Part) rows.Draw {
+fn partRow(s: *const State, r: u32, part: Part) api.Draw {
     var row = drawRow(s, r);
-    row.part = @backingInt(part);
+    row.part = part;
     return row;
 }
 
 fn backed(s: *const State, r: u32) bool {
     const c = s.c;
     const o = c.objects[r];
-    if (o.flags & graph.flag.label_hidden != 0 or o.colors[background] == none) return false;
-    const holder = o.parent;
-    if (holder == none) return false;
+    if (o.flags.label_hidden or o.colors.background == .none) return false;
+    const holder = o.parent.index() orelse return false;
     return switch (c.code(holder)) {
         class.frame => true,
-        class.array => o.flags & graph.flag.label_no_backing == 0,
+        class.array => !o.flags.label_no_backing,
         else => false,
     };
 }
 
 fn arrowed(c: *const Ctx, r: u32) bool {
-    return c.bounds(r) != null and arrowTarget(c, r) != none;
+    return c.bounds(r) != null and arrowTarget(c, r) != null;
 }
 
-fn annotate(s: *const State, visible: []const bool, out: []rows.Draw) error{OutOfMemory}!void {
+fn annotate(s: *const State, visible: []const bool, out: []api.Draw) error{OutOfMemory}!void {
     const c = s.c;
-    var square: std.AutoHashMapUnmanaged([4]i32, u32) = .empty;
+    var square: std.AutoHashMapUnmanaged(DrawRect, api.Ref(.wire)) = .empty;
     defer square.deinit(gpa);
     for (s.w.wires.items, visible, 0..) |w, v, wi| {
         if (!v) continue;
-        for (s.w.ends.items[w.ends_first..][0..w.ends_count]) |e| {
-            if (e.object == none or e.flags & wires.EndHas.anchor == 0) continue;
-            if (e.anchor[2] -% e.anchor[0] <= 0 and e.anchor[3] -% e.anchor[1] <= 0) continue;
-            const at = s.x.attachRect(e.object) orelse continue;
-            try square.put(gpa, rectOf(at), @intCast(wi));
+        for (w.ends.of(s.w.ends.items)) |e| {
+            const object = e.object.index() orelse continue;
+            if (!e.flags.has_anchor) continue;
+            if (e.anchor.right -% e.anchor.left <= 0 and e.anchor.bottom -% e.anchor.top <= 0) continue;
+            const at = s.x.attachRect(object) orelse continue;
+            try square.put(gpa, rectOf(at), .of(wi));
         }
     }
     for (out) |*row| {
-        switch (@as(Part, @fromBackingInt(row.part))) {
-            .whole => if (row.flags & Flags.wire_terminal != 0) {
-                row.wire = square.get(row.rect) orelse none;
+        switch (row.part) {
+            .whole => if (row.flags.wire_terminal) {
+                row.wire = .from(square.get(row.rect));
             },
-            .arrow => {
-                const target = arrowTarget(c, row.object);
-                row.target = target;
-                if (target != none) row.target_rect = rectOf(targetRect(c, target));
+            .arrow => if (arrowTarget(c, row.object.index())) |target| {
+                row.target = .of(target);
+                row.target_rect = rectOf(targetRect(c, target));
             },
             else => {},
         }
     }
 }
 
-fn arrowTarget(c: *const Ctx, r: u32) u32 {
-    const oid = c.firstRef(r, graph.ref_kind.attachment) orelse return none;
+fn arrowTarget(c: *const Ctx, r: u32) ?u32 {
+    const oid = c.firstRef(r, graph.ref_kind.attachment) orelse return null;
     const glyph = c.findNear(r, oid);
-    if (glyph == none) return none;
-    const target = c.firstRef(glyph, graph.ref_kind.attached_object) orelse return none;
-    return c.findNear(glyph, target);
+    if (glyph == none) return null;
+    const target = c.firstRef(glyph, graph.ref_kind.attached_object) orelse return null;
+    const found = c.findNear(glyph, target);
+    return if (found == none) null else found;
 }
 
 fn targetRect(c: *const Ctx, r: u32) ?Rect {
@@ -758,7 +753,7 @@ fn captioned(s: *const State, r: u32) bool {
     const o = c.objects[r];
     return switch (c.code(r)) {
         class.case_selector_label => true,
-        class.text_label => o.flags & graph.flag.label_hidden == 0,
+        class.text_label => !o.flags.label_hidden,
         else => switch (role(c, r)) {
             .structure, .node => false,
             else => o.label.len != 0 or s.k.constant_of[r] != none,

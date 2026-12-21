@@ -156,7 +156,7 @@ fn emitted(ctx: *Ctx, doc: *const law.Doc, form: law.lw.EmitForm) ?[]u8 {
 }
 
 const parse = law.internal.parse;
-const be32 = law.internal.rows.be32;
+const be32 = law.internal.types.be32;
 const max_depth = 8;
 const png_length_back = 8;
 const Framed = struct { in: u32, in_end: u32, out: u32, out_end: u32 };

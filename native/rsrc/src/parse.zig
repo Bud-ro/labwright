@@ -1,16 +1,15 @@
 const std = @import("std");
-const rows = @import("rows.zig");
-const be16 = rows.be16;
-const be32 = rows.be32;
+const api = @import("api.zig");
 const rules = @import("rules.zig");
 const doc_file = @import("doc.zig");
 const heap = @import("heap.zig");
 const envelope = @import("envelope.zig");
 const png = @import("png.zig");
 const typed = @import("typed.zig");
+const types = @import("types.zig");
 const Builder = doc_file.Builder;
 const Doc = doc_file.Doc;
-const Table = rows.Table;
+const Tag = api.Key(.tag, api.Fourcc);
 const gpa = doc_file.gpa;
 
 pub const Error = error{ NotRsrc, Truncated, Damaged, TooLarge, OutOfMemory };
@@ -60,12 +59,15 @@ pub const descriptor = struct {
     pub const word16 = 16;
 };
 
-pub const heap_tags = [_]u32{ rows.fourcc("BDHb"), rows.fourcc("FPHb") };
-const pre80_p_heaps = [_]u32{ rows.fourcc("BDHP"), rows.fourcc("FPHP") };
+pub const heap_tags = [_]Tag{ .of("BDHb"), .of("FPHb") };
+const pre80_p_heaps = [_]Tag{ .of("BDHP"), .of("FPHP") };
 
-pub fn isHeapTag(tag: u32) bool {
+pub fn isHeapTag(tag: Tag) bool {
     return tag == heap_tags[0] or tag == heap_tags[1];
 }
+
+const be16 = types.be16;
+const be32 = types.be32;
 
 pub fn padLen(at: usize) usize {
     return (pad_unit - at % pad_unit) % pad_unit;
@@ -93,7 +95,7 @@ pub const Scratch = struct {
     }
 };
 
-pub fn parseImage(image: []const u8, wrapper: rows.Wrapper, image_at: u32, depth: u32) Error!*Doc {
+pub fn parseImage(image: []const u8, wrapper: api.Wrapper, image_at: u32, depth: u32) Error!*Doc {
     var b: Builder = .{};
     defer b.deinit();
     var scratch: Scratch = .{};
@@ -102,7 +104,7 @@ pub fn parseImage(image: []const u8, wrapper: rows.Wrapper, image_at: u32, depth
     return b.finish();
 }
 
-fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: rows.Wrapper, image_at: u32, depth: u32) Error!void {
+fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: api.Wrapper, image_at: u32, depth: u32) Error!void {
     if (!std.mem.startsWith(u8, image, magic)) return if (image.len != 0 and std.mem.startsWith(u8, magic, image)) error.Truncated else error.NotRsrc;
     if (image.len < header_len) return error.Truncated;
     if (image.len > std.math.maxInt(u32)) return error.TooLarge;
@@ -117,7 +119,7 @@ fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: rows.Wrappe
     const descriptors_at: u64 = info.entries + block_count * block_entry.size;
     if (descriptors_at > area.len) return error.Damaged;
 
-    try b.file.append(gpa, .{ .kind = be32(image, header.kind), .creator = be32(image, header.creator), .format = be16(image, header.format), .wrapper = @backingInt(wrapper), .image_at = image_at });
+    try b.file.append(gpa, .{ .kind = @fromBackingInt(be32(image, header.kind)), .creator = @fromBackingInt(be32(image, header.creator)), .format = be16(image, header.format), .wrapper = wrapper, .image_at = image_at });
 
     var at: u64 = descriptors_at;
     var section_count: u64 = 0;
@@ -157,7 +159,7 @@ fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: rows.Wrappe
             if (pos + word + stored_len > info_offset) return error.Damaged;
             descs[row] = .{ .row = row, .sec_rel = sec_rel, .stored_at = @intCast(pos + word), .stored_len = stored_len, .name_offset = be32(d, descriptor.name_offset) };
             try b.stored_len.append(gpa, stored_len);
-            b.section.appendAssumeCapacity(.{ .tag = tags[block], .id = @bitCast(be32(d, descriptor.id)), .name = .empty, .data_order = 0, .name_order = rows.none, .compressed = 0, .body_table = 0, .body = 0 });
+            b.section.appendAssumeCapacity(.{ .tag = @fromBackingInt(tags[block]), .id = @bitCast(be32(d, descriptor.id)), .name = .empty, .data_order = 0, .name_order = .none, .compressed = .{ .set = false }, .body_table = .file, .body = .of(0) });
             if (be32(d, descriptor.word8) != 0) try b.deviate(.descriptor_word8, .section, row, d[descriptor.word8..][0..word]);
             if (be32(d, descriptor.word16) != 0) try b.deviate(.descriptor_word16, .section, row, d[descriptor.word16..][0..word]);
             row += 1;
@@ -182,9 +184,9 @@ fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: rows.Wrappe
     for (descs) |d| try readBody(b, scratch, image[d.stored_at..][0..d.stored_len], d.row, depth, &inflated_total);
     try typed.convert(b);
     try heap.pre90FrameCHeaps(b, &scratch.scopes);
-    for (b.c_heap.items) |h| try b.fault.append(gpa, .{ .section = h.section, .at = 0, .reason = @backingInt(rules.FaultReason.older_form_not_derived) });
+    for (b.c_heap.items) |h| try b.fault.append(gpa, .{ .section = h.section, .at = 0, .reason = .older_form_not_derived });
     for (b.section.items, 0..) |s, i| {
-        if (std.mem.indexOfScalar(u32, &pre80_p_heaps, s.tag) != null) try b.fault.append(gpa, .{ .section = @intCast(i), .at = 0, .reason = @backingInt(rules.FaultReason.older_form_not_derived) });
+        if (std.mem.indexOfScalar(Tag, &pre80_p_heaps, s.tag) != null) try b.fault.append(gpa, .{ .section = .of(i), .at = 0, .reason = .older_form_not_derived });
     }
 }
 
@@ -227,8 +229,8 @@ fn layNames(b: *Builder, names: []const u8, descs: []Descriptor) Error!void {
         if (descs[r].name_offset != at or at >= names.len) return error.Damaged;
         const len = names[at];
         if (at + 1 + len > names.len) return error.Damaged;
-        b.section.items[r].name = try b.bytes(names[at + 1 ..][0..len]);
-        b.section.items[r].name_order = @intCast(k);
+        b.section.items[r].name = .of(try b.bytes(names[at + 1 ..][0..len]));
+        b.section.items[r].name_order = .of(k);
         at += 1 + len;
     }
     if (at != names.len) return error.Damaged;
@@ -237,7 +239,7 @@ fn layNames(b: *Builder, names: []const u8, descs: []Descriptor) Error!void {
 fn readBody(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, depth: u32, inflated_total: *u64) Error!void {
     const tag = b.section.items[row].tag;
     var body = payload;
-    var in_pool: ?rows.Span = null;
+    var in_pool: ?api.Span = null;
     if (envelope.declared(payload)) |d| {
         if (inflated_total.* + d > max_inflated) return error.TooLarge;
         if (isHeapTag(tag)) {
@@ -246,7 +248,7 @@ fn readBody(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, depth
             const out = scratch.inflated.allocatedSlice()[0..d];
             if (try scratch.inflater.inflate(payload, out)) {
                 inflated_total.* += d;
-                b.section.items[row].compressed = 1;
+                b.section.items[row].compressed = .{ .set = true };
                 body = out;
             }
         } else {
@@ -256,7 +258,7 @@ fn readBody(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, depth
             const out = b.pool.unusedCapacitySlice()[0..d];
             if (try scratch.inflater.inflate(payload, out)) {
                 inflated_total.* += d;
-                b.section.items[row].compressed = 1;
+                b.section.items[row].compressed = .{ .set = true };
                 b.pool.items.len += d;
                 in_pool = .{ .at = @intCast(at), .len = d };
                 body = b.pool.items[at..][0..d];
@@ -265,17 +267,17 @@ fn readBody(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, depth
     }
     if (isHeapTag(tag)) {
         if (body.len >= heap.length_word) {
-            b.section.items[row].body_table = Table.heap.id();
-            b.section.items[row].body = @intCast(b.heap.items.len);
+            b.section.items[row].body_table = .heap;
+            b.section.items[row].body = .of(b.heap.items.len);
             return heap.frame(b, body, row, &scratch.scopes);
         }
-        try b.fault.append(gpa, .{ .section = row, .at = 0, .reason = @backingInt(rules.FaultReason.heap_too_short) });
+        try b.fault.append(gpa, .{ .section = .of(row), .at = 0, .reason = .heap_too_short });
     } else if (body.len >= magic.len and std.mem.eql(u8, body[0..magic.len], magic)) {
         if (try nested(b, body, row, depth)) {
             if (in_pool) |span| b.pool.items.len = span.at;
             return;
         }
-        try b.fault.append(gpa, .{ .section = row, .at = 0, .reason = @backingInt(rules.FaultReason.nested_file_refused) });
+        try b.fault.append(gpa, .{ .section = .of(row), .at = 0, .reason = .nested_file_refused });
     }
     return addOpaque(b, row, in_pool orelse try b.bytes(body));
 }
@@ -290,13 +292,13 @@ fn nested(b: *Builder, body: []const u8, row: u32, depth: u32) Error!bool {
         inner.release();
         return error.OutOfMemory;
     };
-    b.section.items[row].body_table = Table.file.id();
-    b.section.items[row].body = @intCast(b.inners.items.len - 1);
+    b.section.items[row].body_table = .file;
+    b.section.items[row].body = .of(b.inners.items.len - 1);
     return true;
 }
 
-fn addOpaque(b: *Builder, row: u32, span: rows.Span) Error!void {
-    b.section.items[row].body_table = Table.@"opaque".id();
-    b.section.items[row].body = @intCast(b.@"opaque".items.len);
-    try b.@"opaque".append(gpa, .{ .bytes = span });
+fn addOpaque(b: *Builder, row: u32, span: api.Span) Error!void {
+    b.section.items[row].body_table = .@"opaque";
+    b.section.items[row].body = .of(b.@"opaque".items.len);
+    try b.@"opaque".append(gpa, .{ .bytes = .of(span) });
 }

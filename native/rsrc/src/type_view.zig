@@ -1,20 +1,15 @@
 const std = @import("std");
-const rows = @import("rows.zig");
+const api = @import("api.zig");
 const types = @import("types.zig");
 const doc_file = @import("doc.zig");
 const Doc = doc_file.Doc;
 const Block = doc_file.Block;
 const Code = types.Code;
-const Shape = types.Shape;
-const Family = @import("api.zig").TypeFamily;
+const Family = api.TypeFamily;
 const gpa = doc_file.gpa;
-const none = rows.none;
+const none = api.none;
 
-const type_view_tables = [_]rows.Table{ .type_view, .type_member };
-
-pub const Flags = struct {
-    pub const error_cluster: u32 = 1 << 0;
-};
+const type_view_tables = [_]api.Table{ .type_view, .type_member };
 
 const error_shape = [_]struct { family: ?Family, code: ?Code }{
     .{ .family = .boolean, .code = null },
@@ -33,41 +28,42 @@ pub const Views = struct {
 };
 
 pub const Pools = struct {
-    pools: []const rows.TypePool,
+    pools: []const api.TypePool,
 
-    fn start(p: Pools, row: u32) ?rows.TypePool {
+    fn start(p: Pools, row: u32) ?api.TypePool {
         for (p.pools) |pool| {
-            if (row >= pool.types_first and row - pool.types_first < pool.types_count + pool.nested_count) return pool;
+            const first = pool.types.first.index();
+            if (row >= first and row - first < pool.types.count + pool.nested_count) return pool;
         }
         return null;
     }
 
     pub fn indexed(p: Pools, row: u32, index: u32) u32 {
         const pool = p.start(row) orelse return none;
-        return if (index < pool.types_count) pool.types_first + index else none;
+        return if (index < pool.types.count) pool.types.first.index() + index else none;
     }
 };
 
-pub fn resolve(all: []const rows.Type, row: u32) u32 {
+pub fn resolve(all: []const api.Type, row: u32) u32 {
     var at = row;
     var hops: usize = 0;
     while (hops < all.len) : (hops += 1) {
         const t = all[at];
-        if (t.shape != @backingInt(Shape.typedef) or t.b >= all.len) return at;
+        if (t.shape != .typedef or t.b >= all.len) return at;
         at = t.b;
     }
     return at;
 }
 
-fn matches(all: []const rows.Type, member: u32, want: @TypeOf(error_shape[0])) bool {
-    if (member == none) return false;
-    const code = all[resolve(all, member)].code;
+fn matches(all: []const api.Type, member: api.Optional(api.Ref(.type)), want: @TypeOf(error_shape[0])) bool {
+    const m = member.index() orelse return false;
+    const code = types.codeOf(all[resolve(all, m)].code);
     if (want.family) |f| return types.familyOf(code) == f;
-    return code == @backingInt(want.code.?);
+    return code == want.code.?;
 }
 
-fn errorCluster(all: []const rows.Type, row: u32, members: []const rows.TypeMember) bool {
-    if (all[row].code != @backingInt(Code.cluster) or members.len != error_shape.len) return false;
+fn errorCluster(all: []const api.Type, row: u32, members: []const api.TypeMember) bool {
+    if (types.codeOf(all[row].code) != .cluster or members.len != error_shape.len) return false;
     for (members, error_shape) |m, want| if (!matches(all, m.type, want)) return false;
     return true;
 }
@@ -76,37 +72,39 @@ pub fn build(doc: *const Doc) error{OutOfMemory}!Views {
     const all = doc.get(.type);
     const words = doc.get(.word);
     const pools: Pools = .{ .pools = doc.get(.type_pool) };
-    const views = try gpa.alloc(rows.TypeView, all.len);
+    const views = try gpa.alloc(api.TypeView, all.len);
     var views_owned = true;
     errdefer if (views_owned) gpa.free(views);
-    var members: std.ArrayList(rows.TypeMember) = .empty;
+    var members: std.ArrayList(api.TypeMember) = .empty;
     defer members.deinit(gpa);
     for (all, views, 0..) |_, *v, i| {
         const r = resolve(all, @intCast(i));
         const t = all[r];
         const first: u32 = @intCast(members.items.len);
-        v.* = .{ .resolved = r, .element = none, .members_first = first, .members_count = 0, .flags = 0 };
-        switch (@as(Shape, @fromBackingInt(t.shape))) {
-            .array => v.element = pools.indexed(r, t.a),
+        v.* = .{ .resolved = .of(r), .element = .none, .members = .{ .first = .of(first), .count = 0 }, .flags = .{}, .pool = .none };
+        switch (t.shape) {
+            .array => v.element = .of(pools.indexed(r, t.a)),
             .cluster, .function => {
-                if (@as(u64, t.words_first) + t.words_count > words.len) continue;
-                const flagged = t.shape == @backingInt(Shape.function) and t.c != 0 and t.extra_words_count >= t.words_count and @as(u64, t.extra_words_first) + t.extra_words_count <= words.len;
-                for (words[t.words_first..][0..t.words_count], 0..) |w, k| try members.append(gpa, .{ .type = pools.indexed(r, w.value), .flags = if (flagged) words[t.extra_words_first + k].value else 0 });
-                v.members_count = t.words_count;
-                if (errorCluster(all, r, members.items[first..])) v.flags |= Flags.error_cluster;
+                const member_words = t.words.get(words) orelse continue;
+                const extra = t.extra_words.get(words);
+                const flagged = t.shape == .function and t.c != 0 and t.extra_words.count >= t.words.count and extra != null;
+                for (member_words, 0..) |w, k| try members.append(gpa, .{ .type = .of(pools.indexed(r, w.value)), .flags = @bitCast(if (flagged) extra.?[k].value else 0) });
+                v.members.count = t.words.count;
+                if (errorCluster(all, r, members.items[first..])) v.flags.error_cluster = true;
             },
             else => {},
         }
     }
     for (pools.pools, 0..) |pool, p| {
-        const end = @min(@as(u64, pool.types_first) + pool.types_count + pool.nested_count, views.len);
-        if (pool.types_first >= end) continue;
-        for (views[pool.types_first..@intCast(end)]) |*v| v.pool = @intCast(p);
+        const types_first = pool.types.first.index();
+        const end = @min(@as(u64, types_first) + pool.types.count + pool.nested_count, views.len);
+        if (types_first >= end) continue;
+        for (views[types_first..@intCast(end)]) |*v| v.pool = .of(p);
     }
     var out: Views = .{};
     errdefer out.release();
     views_owned = false;
-    out.blocks[0] = try Block.fromSlice(rows.TypeView, views);
-    out.blocks[1] = try Block.fromSlice(rows.TypeMember, try members.toOwnedSlice(gpa));
+    out.blocks[0] = try Block.fromSlice(api.TypeView, views);
+    out.blocks[1] = try Block.fromSlice(api.TypeMember, try members.toOwnedSlice(gpa));
     return out;
 }

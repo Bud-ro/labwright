@@ -1,12 +1,12 @@
 const std = @import("std");
-const rows = @import("rows.zig");
+const api = @import("api.zig");
 const doc_file = @import("doc.zig");
 const types = @import("types.zig");
 const maps = @import("maps.zig");
 const dataspace = @import("dataspace.zig");
 const icon_edit = @import("icon_edit.zig");
 const Builder = doc_file.Builder;
-const Span = rows.Span;
+const Span = api.Span;
 const gpa = doc_file.gpa;
 const Out = types.Out;
 
@@ -32,7 +32,7 @@ const Value = struct { data: Span, classed: Span };
 fn splitValue(f: *const Frame, value_row: ?u32, at: usize, end: usize) Value {
     const whole: Value = .{ .data = f.span(at, end - at), .classed = .empty };
     const r = value_row orelse return whole;
-    if (f.b.type.items[r].code != @backingInt(types.Code.string) or end - at < word) return whole;
+    if (types.codeOf(f.b.type.items[r].code) != .string or end - at < word) return whole;
     if (isText(f.data[at + word .. end])) return whole;
     return .{ .data = f.span(at, word), .classed = f.span(at + word, end - at - word) };
 }
@@ -59,7 +59,7 @@ const Frame = struct {
         return std.mem.readInt(u32, f.data[at..][0..word], .big);
     }
 
-    fn body(f: *const Frame, start: usize, name: Span) error{OutOfMemory}!?Body {
+    fn body(f: *const Frame, start: usize, name: api.table.TextSpan) error{OutOfMemory}!?Body {
         const b = f.b;
         if (start > f.data.len or head_len > f.data.len - start) return null;
         const saved = f.be32(start).?;
@@ -89,7 +89,7 @@ const Frame = struct {
             value_row = types_first + index.value;
         }
         const pool: u32 = @intCast(b.type_pool.items.len);
-        try b.type_pool.append(gpa, .{ .section = f.section, .types_first = types_first, .types_count = count, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - count, .top_types_first = top_first, .top_types_count = top.value, .grammar = @backingInt(types.Grammar.variant) });
+        try b.type_pool.append(gpa, .{ .section = .of(f.section), .types = .{ .first = .of(types_first), .count = count }, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - count, .top_types = .{ .first = .of(top_first), .count = top.value }, .grammar = .variant });
         const data_at = at;
         if (value_row) |r| at = (try dataspace.ownValueEnd(b, f.data, f.base, f.version, types_first, count, r, at, f.steps)) orelse return null;
         const attributes = f.be32(at) orelse return null;
@@ -97,15 +97,15 @@ const Frame = struct {
         if (attributes > (f.data.len - at) / min_attribute) return null;
         const row: u32 = @intCast(b.variant.items.len);
         var value = splitValue(f, value_row, data_at, at - word);
-        var edit: u32 = rows.none;
+        var edit: api.Optional(api.Ref(.icon_edit)) = .none;
         if (f.icon and name.len == 0 and value.classed.len != 0) {
-            const next: u32 = @intCast(b.icon_edit.items.len);
+            const next = b.icon_edit.items.len;
             if (try icon_edit.frame(b, f.data[value.classed.at - f.base ..][0..value.classed.len], value.classed.at) != null) {
-                edit = next;
+                edit = .of(next);
                 value.classed = .empty;
             }
         }
-        try b.variant.append(gpa, .{ .section = f.section, .version = saved, .pool = pool, .name = name, .data = value.data, .classed = value.classed, .icon_edit = edit, .attributes_first = row + 1, .attributes_count = attributes });
+        try b.variant.append(gpa, .{ .section = .of(f.section), .version = @fromBackingInt(saved), .pool = .of(pool), .name = name, .data = .of(value.data), .classed = .of(value.classed), .icon_edit = edit, .attributes = .{ .first = .of(row + 1), .count = attributes } });
         return .{ .row = row, .end = at, .attributes = attributes };
     }
 };
@@ -125,7 +125,7 @@ fn framed(f: *const Frame, start: usize) error{OutOfMemory}!?Framed {
         const len = f.be32(at) orelse return null;
         at += word;
         if (len > f.data.len - at) return null;
-        const child = (try f.body(at + len, f.span(at, len))) orelse return null;
+        const child = (try f.body(at + len, .of(f.span(at, len)))) orelse return null;
         if (child.attributes != 0) return null;
         at = child.end;
     }
@@ -134,42 +134,44 @@ fn framed(f: *const Frame, start: usize) error{OutOfMemory}!?Framed {
 
 pub const Tables = struct {
     t: *const types.View,
-    variants: []const rows.Variant,
-    pools: []const rows.TypePool,
-    edits: []const rows.IconEdit,
-    layers: []const rows.IconLayer,
+    variants: []const api.Variant,
+    pools: []const api.TypePool,
+    edits: []const api.IconEdit,
+    layers: []const api.IconLayer,
 };
 
 fn encodeBody(tb: Tables, row: u32, nested: bool, out: *Out) error{ OutOfMemory, Invalid }!u32 {
     if (row >= tb.variants.len) return error.Invalid;
     const x = tb.variants[row];
-    if (nested and x.attributes_count != 0) return error.Invalid;
-    if (x.pool >= tb.pools.len) return error.Invalid;
-    if (x.attributes_count != 0 and (x.attributes_first != row + 1 or @as(u64, x.attributes_first) + x.attributes_count > tb.variants.len)) return error.Invalid;
-    const p = tb.pools[x.pool];
-    if (p.grammar != @backingInt(types.Grammar.variant) or p.top_types_count > max_top or @as(u64, p.top_types_first) + p.top_types_count > tb.t.words.len) return error.Invalid;
-    if (@as(u64, p.types_first) + p.types_count > tb.t.types.len) return error.Invalid;
-    try types.put32(out, x.version);
+    if (nested and x.attributes.count != 0) return error.Invalid;
+    const p = x.pool.get(tb.pools) orelse return error.Invalid;
+    if (x.attributes.count != 0 and (!x.attributes.first.is(row + 1) or x.attributes.get(tb.variants) == null)) return error.Invalid;
+    if (p.grammar != .variant or p.top_types.count > max_top) return error.Invalid;
+    const top_types = p.top_types.get(tb.t.words) orelse return error.Invalid;
+    if (p.types.get(tb.t.types) == null) return error.Invalid;
+    try types.put32(out, @backingInt(x.version));
     const pool_at = out.at();
-    try types.put32(out, p.types_count);
-    try types.encodeRun(tb.t, out, p.types_first, p.types_count, .variant);
-    try maps.putPacked(out, p.top_types_count);
-    for (tb.t.words[p.top_types_first..][0..p.top_types_count], p.top_types_first..) |w, i| {
+    try types.put32(out, p.types.count);
+    try types.encodeRun(tb.t, out, p.types.first.index(), p.types.count, .variant);
+    try maps.putPacked(out, p.top_types.count);
+    for (top_types, p.top_types.first.index()..) |w, i| {
         const at = out.at();
         try maps.putPacked(out, w.value);
         try out.mark(.word, @intCast(i), at);
     }
-    try out.mark(.type_pool, x.pool, pool_at);
+    try out.mark(.type_pool, x.pool.index(), pool_at);
     const data_at = out.at();
     try out.appendSlice(gpa, tb.t.bytesOf(x.data));
     try out.markField(.variant, row, "data", data_at);
-    if (x.icon_edit != rows.none and x.icon_edit >= tb.edits.len) return error.Invalid;
-    if (x.icon_edit != rows.none) try icon_edit.encode(.{ .v = tb.t, .edits = tb.edits, .layers = tb.layers }, x.icon_edit, out);
+    if (x.icon_edit.index()) |edit| {
+        if (edit >= tb.edits.len) return error.Invalid;
+        try icon_edit.encode(.{ .v = tb.t, .edits = tb.edits, .layers = tb.layers }, edit, out);
+    }
     const classed_at = out.at();
     try out.appendSlice(gpa, tb.t.bytesOf(x.classed));
     try out.markField(.variant, row, "classed", classed_at);
-    try types.put32(out, x.attributes_count);
-    return x.attributes_count;
+    try types.put32(out, x.attributes.count);
+    return x.attributes.count;
 }
 
 pub fn encode(tb: Tables, row: u32, out: *Out) error{ OutOfMemory, Invalid }!void {

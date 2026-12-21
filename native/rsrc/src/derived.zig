@@ -1,6 +1,5 @@
 const std = @import("std");
 const api = @import("api.zig");
-const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const heap = @import("heap.zig");
 const cat = @import("heap_catalogue.zig");
@@ -10,12 +9,12 @@ const graph = @import("graph.zig");
 const declared = @import("declared.zig");
 const maps = @import("maps.zig");
 const text_objects = @import("texts.zig");
+const typed = @import("typed.zig");
 const Doc = doc_file.Doc;
-const Table = rows.Table;
-const Span = rows.Span;
-const Shape = rows.Shape;
-const Form = rows.Form;
+const Span = api.Span;
 const Role = api.ClassRole;
+const Tag = api.Key(.tag, api.Fourcc);
+const none = api.none;
 const gpa = doc_file.gpa;
 
 pub const transparent = struct {
@@ -29,16 +28,13 @@ pub const printable_first = 0x20;
 pub const printable_end = 0x7f;
 pub const rect_len = 8;
 pub const first_heap_type = 2;
-pub const color_count = 4;
-
-const Color = enum(u2) { background, foreground, content, chrome };
 
 const tags = struct {
-    const diagram = rows.fourcc("BDHb");
-    const panel = rows.fourcc("FPHb");
-    const dthp = rows.fourcc("DTHP");
-    const vctp = rows.fourcc("VCTP");
+    const diagram: Tag = .of("BDHb");
+    const panel: Tag = .of("FPHb");
 };
+
+const no_colors: api.table.Colors = .{ .background = .none, .foreground = .none, .content = .none, .chrome = .none };
 
 const LabelState = enum(u8) { none, caption, short };
 
@@ -59,17 +55,13 @@ const Work = struct {
     dco: ?u32 = null,
     label: LabelState = .none,
     span: Span = .empty,
-    colors: [color_count]?u32 = @splat(null),
+    colors: api.table.Colors = no_colors,
     flags: ?u32 = null,
     short_text: u32 = 0,
     pre86_text_record: ?u32 = null,
     evidence: u8 = 0,
     primitive: ?u32 = null,
 };
-
-pub const CarriesBasis = enum(u8) { unknown, type, evidence, catalog };
-
-const sink_flags = graph.flag.sink | graph.flag.input;
 
 const Evidence = struct {
     const foreign = 1;
@@ -94,35 +86,39 @@ fn evidenceCode(e: u8) ?types.Code {
     return null;
 }
 
-fn kindOfData(code: u8) bool {
-    return switch (@as(types.Code, @fromBackingInt(code))) {
+fn kindOfData(key: api.TypeCodeKey) bool {
+    return switch (types.codeOf(key)) {
         .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .boolean, .string, .c_string, .pascal_string, .sub_string, .path, .cluster, .array, .sub_array, .array_data_pointer, .refnum => true,
         else => false,
     };
 }
 
-fn informative(o: rows.Object) bool {
-    return o.carries_basis == @backingInt(CarriesBasis.evidence) or (o.carries_basis == @backingInt(CarriesBasis.type) and kindOfData(o.carries));
+fn informative(o: api.Object) bool {
+    return o.carries_basis == .evidence or (o.carries_basis == .type and kindOfData(o.carries));
 }
 
-fn carries(doc: *const Doc, o: *rows.Object, evidence: u8) void {
-    if (o.type != rows.none) {
-        const code = doc.get(.type)[o.type].code;
+fn carries(doc: *const Doc, o: *api.Object, evidence: u8) void {
+    const type_code = if (o.type.value()) |t| t.at(doc.get(.type)).code else null;
+    if (type_code) |code| {
         if (kindOfData(code)) {
             o.carries = code;
-            o.carries_basis = @backingInt(CarriesBasis.type);
+            o.carries_basis = .type;
             return;
         }
     }
     if (evidenceCode(evidence)) |code| {
-        o.carries = @backingInt(code);
-        o.carries_basis = @backingInt(CarriesBasis.evidence);
+        o.carries = types.keyOf(code);
+        o.carries_basis = .evidence;
         return;
     }
-    if (o.type != rows.none) {
-        o.carries = doc.get(.type)[o.type].code;
-        o.carries_basis = @backingInt(CarriesBasis.type);
+    if (type_code) |code| {
+        o.carries = code;
+        o.carries_basis = .type;
     }
+}
+
+fn classCode(o: api.Object) u16 {
+    return @backingInt(o.class_code);
 }
 
 const top = 0;
@@ -135,8 +131,8 @@ const Scope = struct { end: u32, object: u32, closed: bool, id: u16 = 0 };
 const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false };
 
 pub const Result = struct {
-    objects: []rows.Object,
-    references: []rows.Reference,
+    objects: []api.Object,
+    references: []api.Reference,
     pool: ?[]u8,
     spare_len: u32,
     packed_texts: []doc_file.PackedText,
@@ -179,9 +175,9 @@ fn packedTexts(doc: *const Doc, values: *std.ArrayList(u32)) error{OutOfMemory}!
 
 const Builder = struct {
     doc: *const Doc,
-    objects: std.ArrayList(rows.Object) = .empty,
+    objects: std.ArrayList(api.Object) = .empty,
     work: std.ArrayList(Work) = .empty,
-    refs: std.ArrayList(rows.Reference) = .empty,
+    refs: std.ArrayList(api.Reference) = .empty,
     scopes: std.ArrayList(Scope) = .empty,
     kind: api.HeapKind = .diagram,
     pre86_shared_structure_space: bool = false,
@@ -197,29 +193,29 @@ const Builder = struct {
     }
 
     fn parentClass(b: *const Builder, r: u32) ?u16 {
-        const p = b.objects.items[r].parent;
-        return if (p == rows.none) null else b.objects.items[p].class_code;
+        const p = b.objects.items[r].parent.value() orelse return null;
+        return classCode(p.at(b.objects.items));
     }
 
     fn paneMember(b: *const Builder, owner: u32) bool {
-        if (b.objects.items[owner].class_code != cat.fp.pane) return false;
+        if (classCode(b.objects.items[owner]) != cat.fp.pane) return false;
         const top_scope = b.scopes.getLast();
-        return top_scope.object == rows.none and top_scope.id == cat.fp.pane_members;
+        return top_scope.object == none and top_scope.id == cat.fp.pane_members;
     }
 
     fn cur(b: *const Builder) u32 {
         var i = b.scopes.items.len;
         while (i > 0) {
             i -= 1;
-            if (b.scopes.items[i].object != rows.none) return b.scopes.items[i].object;
+            if (b.scopes.items[i].object != none) return b.scopes.items[i].object;
         }
-        return rows.none;
+        return none;
     }
 
     fn depth(b: *const Builder) u16 {
         var n: u16 = 0;
         for (b.scopes.items) |s| {
-            if (s.object != rows.none) n += 1;
+            if (s.object != none) n += 1;
         }
         return n;
     }
@@ -248,7 +244,7 @@ fn captionText(bytes: []const u8) bool {
     return true;
 }
 
-fn numberBytes(rec: rows.Record, buf: *[4]u8) []const u8 {
+fn numberBytes(rec: api.Record, buf: *[4]u8) []const u8 {
     std.mem.writeInt(u32, buf, rec.value, .big);
     return buf[4 - rec.extent ..];
 }
@@ -263,7 +259,7 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
     while (i <= last) : (i += 1) {
         while (b.scopes.items.len != 0 and b.scopes.items[b.scopes.items.len - 1].end <= i) {
             const s = b.scopes.pop().?;
-            if (s.object != rows.none) {
+            if (s.object != none) {
                 b.objects.items[s.object].end = @intCast(b.objects.items.len);
             } else if (s.closed and capture.active) {
                 capture.depth -= 1;
@@ -273,16 +269,16 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
         }
         if (i == last) break;
         const rec = records[i];
-        const form: Form = @bitCast(rec.flags);
+        const form = rec.flags;
         const id_byte: u8 = @truncate(rec.id);
         const owner = b.cur();
-        switch (@as(Shape, @fromBackingInt(rec.shape))) {
+        switch (rec.shape) {
             .object => {
                 const row: u32 = @intCast(b.objects.items.len);
                 var w: Work = .{};
-                if (owner != rows.none) {
+                if (owner != none) {
                     const o = &b.work.items[owner];
-                    const shared = b.pre86_shared_structure_space and b.kind == .diagram and o.bounded and classRole(b.kind, b.objects.items[owner].class_code) == .structure;
+                    const shared = b.pre86_shared_structure_space and b.kind == .diagram and o.bounded and classRole(b.kind, classCode(b.objects.items[owner])) == .structure;
                     w.origin_top = if (shared) o.base_top else o.origin_top;
                     w.origin_left = if (shared) o.base_left else o.origin_left;
                     w.pane_member = b.paneMember(owner);
@@ -293,7 +289,7 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                         w.origin_left +%= o.pane_origin[1] +% if (nested) o.stored_left else if (cosmetic) o.local[left] else 0;
                     }
                 }
-                try b.objects.append(gpa, .{ .oid = rec.value, .record = i, .parent = owner, .end = row + 1, .class_code = @intCast(rec.extent), .heap = @backingInt(b.kind), .role = 0, .flags = 0, .bounds = @splat(0), .has_bounds = 0, .carries = 0, .carries_basis = @backingInt(CarriesBasis.unknown), .depth = b.depth(), .label = .empty, .type = rows.none, .colors = @splat(rows.none) });
+                try b.objects.append(gpa, .{ .oid = rec.value, .record = .of(i), .parent = if (owner == none) .none else .of(owner), .end = row + 1, .class_code = @fromBackingInt(@as(u16, @intCast(rec.extent))), .heap = b.kind, .role = .unknown, .flags = .{}, .bounds = .{ .left = 0, .top = 0, .right = 0, .bottom = 0 }, .has_bounds = .{ .set = false }, .carries = @fromBackingInt(0), .carries_basis = .unknown, .depth = b.depth(), .label = .empty, .type = .none, .colors = no_colors });
                 try b.work.append(gpa, w);
                 try b.scopes.append(gpa, .{ .end = rec.end, .object = row, .closed = !form.unclosed });
             },
@@ -302,30 +298,30 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                     capture.depth += 1;
                     if (id_byte == cat.group.entry and capture.depth == 2) capture.run_open = true;
                 }
-                if (owner != rows.none and !capture.active and id_byte == cat.group.font_run_list) capture = .{ .active = true, .owner = owner, .depth = 1 };
-                try b.scopes.append(gpa, .{ .end = rec.end, .object = rows.none, .closed = !form.unclosed, .id = rec.id });
+                if (owner != none and !capture.active and id_byte == cat.group.font_run_list) capture = .{ .active = true, .owner = owner, .depth = 1 };
+                try b.scopes.append(gpa, .{ .end = rec.end, .object = none, .closed = !form.unclosed, .id = rec.id });
             },
             .reference => {
-                try b.refs.append(gpa, .{ .owner = owner, .record = i, .target_oid = rec.value, .target = rows.none, .record_id = rec.id });
-                if (owner != rows.none and rec.id == cat.ref.dco_ref and b.work.items[owner].dco == null) b.work.items[owner].dco = rec.value;
+                try b.refs.append(gpa, .{ .owner = @fromBackingInt(owner), .record = .of(i), .target_oid = rec.value, .target = .none, .record_id = rec.id });
+                if (owner != none and rec.id == cat.ref.dco_ref and b.work.items[owner].dco == null) b.work.items[owner].dco = rec.value;
             },
             .number => {
-                const value: u32 = if (form.flag_set) 1 else rec.value;
+                const value: u32 = if (form.one) 1 else rec.value;
                 const scope = b.scopes.getLastOrNull();
-                const list: ?u16 = if (scope != null and scope.?.object == rows.none) scope.?.id else null;
+                const list: ?u16 = if (scope != null and scope.?.object == none) scope.?.id else null;
                 if (value != 0 and packsText(rec.id, list)) try b.packed_values.append(gpa, value);
-                if (owner == rows.none) continue;
+                if (owner == none) continue;
                 if (capture.active and capture.owner == owner and capture.run_open and (rec.id == cat.font_run.start or rec.id == cat.font_run.font_id)) continue;
                 const w = &b.work.items[owner];
                 if (rec.id == cat.fp.pane_origin and b.kind == .panel and b.scopes.getLast().object == owner) {
                     w.pane_origin = .{ @as(i16, @bitCast(@as(u16, @truncate(value >> 16)))), @as(i16, @bitCast(@as(u16, @truncate(value)))) };
                 } else if (rec.id == cat.attr.type_desc_index) {
                     if (w.type_desc == null) w.type_desc = value;
-                } else if (rec.id == cat.attr.text_rec_field and text_objects.isLabel(b.objects.items[owner].class_code, @backingInt(b.kind))) {
+                } else if (rec.id == cat.attr.text_rec_field and text_objects.isLabel(classCode(b.objects.items[owner]), b.kind)) {
                     if (w.pre86_text_record == null) w.pre86_text_record = value;
                 } else if (rec.id == cat.attr.obj_flags) {
                     if (w.flags == null) w.flags = value;
-                } else if (rec.id == graph.attr.prim_res_id and rec.extent == graph.prim_res_bytes and b.objects.items[owner].class_code == graph.class.primitive) {
+                } else if (rec.id == graph.attr.prim_res_id and rec.extent == graph.prim_res_bytes and classCode(b.objects.items[owner]) == graph.class.primitive) {
                     if (w.primitive == null) w.primitive = value;
                 } else if (rec.id == cat.attr.short_text) {
                     var buf: [4]u8 = undefined;
@@ -335,14 +331,14 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                         if (w.short_text == 0) w.short_text = rec.value;
                     }
                 } else {
-                    const which: ?Color = if (rec.id == cat.attr.background_color) .background else if (rec.id == cat.attr.fg_color) .foreground else if (rec.id == cat.attr.content_color) .content else if (rec.id == chromeId(b.kind)) .chrome else null;
+                    const which: ?*api.Optional(u32) = if (rec.id == cat.attr.background_color) &w.colors.background else if (rec.id == cat.attr.fg_color) &w.colors.foreground else if (rec.id == cat.attr.content_color) &w.colors.content else if (rec.id == chromeId(b.kind)) &w.colors.chrome else null;
                     if (which) |c| {
-                        if (w.colors[@backingInt(c)] == null) w.colors[@backingInt(c)] = rgb(value);
+                        if (c.* == .none) c.* = .from(rgb(value));
                     }
                 }
             },
             .bytes => {
-                if (owner == rows.none or !form.opcode) continue;
+                if (owner == none or !form.opcode) continue;
                 const w = &b.work.items[owner];
                 const payload = pool[rec.value..][0..rec.extent];
                 if (id_byte == cat.op.bounds) {
@@ -351,11 +347,11 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                     for (&local, 0..) |*e, k| e.* = std.mem.readInt(i16, payload[k * 2 ..][0..2], .big);
                     w.local = local;
                     w.bounded = true;
-                    const p = b.objects.items[owner].parent;
-                    const parent: Work = if (p == rows.none) .{} else b.work.items[p];
+                    const p = b.objects.items[owner].parent.index();
+                    const parent: Work = if (p) |x| b.work.items[x] else .{};
                     w.stored_top = local[top] +% if (parent.bounded) parent.stored_top else 0;
                     w.stored_left = local[left] +% if (parent.bounded) parent.stored_left else 0;
-                    const window = b.kind == .panel and b.objects.items[owner].class_code == cat.fp.pane and b.parentClass(owner) == cat.fp.root_frame;
+                    const window = b.kind == .panel and classCode(b.objects.items[owner]) == cat.fp.pane and b.parentClass(owner) == cat.fp.root_frame;
                     w.base_top = w.origin_top;
                     w.base_left = w.origin_left;
                     const t = if (window) 0 else w.origin_top +% local[top];
@@ -404,19 +400,19 @@ fn correct(b: *Builder, first: u32, end: u32) error{OutOfMemory}!void {
     const w = b.work.items;
     const label_class: u16 = if (b.kind == .diagram) cat.bd.text_label else cat.fp.text_label;
     for (first..end) |r| {
-        if (o[r].class_code != label_class or !w[r].bounded or (b.kind == .panel and w[r].pane_member)) continue;
-        const parent = o[r].parent;
-        if (parent == rows.none or !w[parent].bounded) continue;
+        if (classCode(o[r]) != label_class or !w[r].bounded or (b.kind == .panel and w[r].pane_member)) continue;
+        const parent = o[r].parent.index() orelse continue;
+        if (!w[parent].bounded) continue;
         const t = w[parent].abs[top];
         const l = w[parent].abs[left];
         w[r].abs = .{ w[r].local[top] +% t, w[r].local[left] +% l, w[r].local[bottom] +% t, w[r].local[right] +% l };
     }
     if (b.kind == .diagram) {
         for (first..end) |r| {
-            if (o[r].class_code != cat.bd.flat_sequence or !w[r].bounded) continue;
+            if (classCode(o[r]) != cat.bd.flat_sequence or !w[r].bounded) continue;
             var c: u32 = @intCast(r + 1);
             while (c < o[r].end) : (c = o[c].end) {
-                if (o[c].class_code != cat.bd.sequence_frame or !w[c].bounded) continue;
+                if (classCode(o[c]) != cat.bd.sequence_frame or !w[c].bounded) continue;
                 shift(b, c, w[r].abs[top] +% w[c].local[top] -% w[c].abs[top], w[r].abs[left] +% w[c].local[left] -% w[c].abs[left]);
             }
         }
@@ -428,8 +424,8 @@ fn correct(b: *Builder, first: u32, end: u32) error{OutOfMemory}!void {
         groups.deinit(gpa);
     }
     for (first..end) |r| {
-        if (!w[r].bounded or !w[r].pane_member or o[r].class_code == cat.bd.chrome) continue;
-        const entry = try groups.getOrPut(gpa, o[r].parent);
+        if (!w[r].bounded or !w[r].pane_member or classCode(o[r]) == cat.bd.chrome) continue;
+        const entry = try groups.getOrPut(gpa, @backingInt(o[r].parent));
         if (!entry.found_existing) entry.value_ptr.* = .empty;
         try entry.value_ptr.append(gpa, @intCast(r));
     }
@@ -449,9 +445,9 @@ fn correct(b: *Builder, first: u32, end: u32) error{OutOfMemory}!void {
     }
 }
 
-fn classRole(kind: api.HeapKind, code: u16) Role {
+fn classRole(kind: api.HeapKind, class_code: u16) Role {
     for (cat.classes) |c| {
-        if (@backingInt(c.code) == code and c.heap == kind) return c.role;
+        if (@backingInt(c.code) == class_code and c.heap == kind) return c.role;
     }
     return .unknown;
 }
@@ -460,9 +456,9 @@ fn roles(b: *Builder, first: u32, end: u32) void {
     const o = b.objects.items;
     const w = b.work.items;
     for (first..end) |r| {
-        var role = classRole(b.kind, o[r].class_code);
+        var role = classRole(b.kind, classCode(o[r]));
         if (role == .unknown and w[r].term_count >= 1) role = .terminal_cluster;
-        o[r].role = @backingInt(role);
+        o[r].role = role;
     }
 }
 
@@ -487,17 +483,17 @@ fn bubbleLabels(b: *Builder, first: u32, end: u32) void {
     const pool = b.doc.poolBytes();
     const label_class: u16 = if (b.kind == .diagram) cat.bd.text_label else cat.fp.text_label;
     for (first..end) |r| {
-        if (o[r].role != @backingInt(Role.node) or w[r].label != .none) continue;
+        if (o[r].role != .node or w[r].label != .none) continue;
         var c: u32 = @intCast(r + 1);
         while (c < o[r].end) : (c = o[c].end) {
-            if (o[c].class_code != label_class or w[c].label == .none) continue;
+            if (classCode(o[c]) != label_class or w[c].label == .none) continue;
             if (w[c].label == .short) {
-                if (o[r].label.len == 0) o[r].label = doc_file.packedSpan(b.packed_texts, w[c].short_text);
+                if (o[r].label.len == 0) o[r].label = .of(doc_file.packedSpan(b.packed_texts, w[c].short_text));
                 break;
             }
             const t = trimmed(pool, w[c].span);
             if (t.len == 0) continue;
-            o[r].label = t;
+            o[r].label = .of(t);
             break;
         }
     }
@@ -515,10 +511,10 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
         b.kind = kind;
         const kind_first: u32 = @intCast(b.objects.items.len);
         for (sections) |s| {
-            if (s.tag != tag or s.body_table != Table.heap.id()) continue;
-            const h = heaps[s.body];
+            if (s.tag != tag or s.body_table != .heap) continue;
+            const h = s.body.at(heaps);
             const first: u32 = @intCast(b.objects.items.len);
-            try walkHeap(&b, h.records_first, h.records_count);
+            try walkHeap(&b, h.records.first.index(), h.records.count);
             const end: u32 = @intCast(b.objects.items.len);
             try correct(&b, first, end);
             roles(&b, first, end);
@@ -540,14 +536,14 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
         if (x.span.len != 0) x.label = .caption;
     }
     for (o, w) |*obj, *x| {
-        if (x.label == .caption) obj.label = x.span;
-        if (obj.label.len == 0 and x.short_text != 0) obj.label = doc_file.packedSpan(b.packed_texts, x.short_text);
-        obj.flags = x.flags orelse 0;
+        if (x.label == .caption) obj.label = .of(x.span);
+        if (obj.label.len == 0 and x.short_text != 0) obj.label = .of(doc_file.packedSpan(b.packed_texts, x.short_text));
+        obj.flags = @bitCast(x.flags orelse 0);
         if (x.bounded) {
-            obj.has_bounds = 1;
-            obj.bounds = .{ x.abs[left], x.abs[top], x.abs[right], x.abs[bottom] };
+            obj.has_bounds = .{ .set = true };
+            obj.bounds = .{ .left = x.abs[left], .top = x.abs[top], .right = x.abs[right], .bottom = x.abs[bottom] };
         }
-        for (&obj.colors, x.colors) |*c, v| c.* = v orelse rows.none;
+        obj.colors = x.colors;
     }
     for ([_]api.HeapKind{ .diagram, .panel }, 0..) |kind, k| {
         b.kind = kind;
@@ -571,7 +567,7 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
             if (x.type_desc != null) continue;
             const dco = x.dco orelse continue;
             const target = by_oid.get(dco) orelse continue;
-            if (o[target].type != rows.none) obj.type = o[target].type;
+            if (o[target].type != .none) obj.type = o[target].type;
             if (informative(o[target])) {
                 obj.carries = o[target].carries;
                 obj.carries_basis = o[target].carries_basis;
@@ -579,13 +575,14 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
         }
     }
     for (o) |*obj| {
-        if (obj.parent == rows.none or informative(obj.*) or obj.role != @backingInt(Role.terminal) or obj.flags & sink_flags != 0) continue;
-        const id = w[obj.parent].primitive orelse continue;
-        const code = primitives.producedBy(id) orelse continue;
-        obj.carries = @backingInt(code);
-        obj.carries_basis = @backingInt(CarriesBasis.catalog);
+        const parent = obj.parent.index() orelse continue;
+        if (informative(obj.*) or obj.role != .terminal or obj.flags.sink or obj.flags.input) continue;
+        const id = w[parent].primitive orelse continue;
+        const produced = primitives.producedBy(id) orelse continue;
+        obj.carries = types.keyOf(produced);
+        obj.carries_basis = .catalog;
     }
-    for (b.refs.items) |*ref| ref.target = by_oid.get(ref.target_oid) orelse rows.none;
+    for (b.refs.items) |*ref| ref.target = if (by_oid.get(ref.target_oid)) |t| .of(t) else .none;
     const objects = try b.objects.toOwnedSlice(gpa);
     errdefer gpa.free(objects);
     const references = try b.refs.toOwnedSlice(gpa);
@@ -597,42 +594,42 @@ pub const Join = struct {
     base: i64 = 0,
     top_types_first: u32 = 0,
     top_types_count: u32 = 0,
-    pool: rows.TypePool = undefined,
+    pool: api.TypePool = undefined,
 
-    fn resolve(j: Join, doc: *const Doc, idx: u32) u32 {
+    fn resolve(j: Join, doc: *const Doc, idx: u32) api.Optional(api.Ref(.type)) {
         const ti = j.base + idx;
-        if (ti < 0 or ti >= j.top_types_count) return rows.none;
+        if (ti < 0 or ti >= j.top_types_count) return .none;
         const pi = doc.get(.word)[j.top_types_first + @as(u32, @intCast(ti))].value;
-        return if (pi < j.pool.types_count) j.pool.types_first + pi else rows.none;
+        return if (pi < j.pool.types.count) .of(j.pool.types.first.index() + pi) else .none;
     }
 };
 
 pub fn typeJoin(doc: *const Doc) Join {
     const j: Join = .{};
-    var dthp: ?rows.HeapTypeList = null;
-    var pool: ?rows.TypePool = null;
+    var dthp: ?api.HeapTypeList = null;
+    var pool: ?api.TypePool = null;
     for (doc.get(.section)) |s| {
-        if (s.tag == tags.dthp and dthp == null) {
-            if (s.body_table != Table.heap_type_list.id()) return j;
-            dthp = doc.get(.heap_type_list)[s.body];
+        if (s.tag == typed.tag.dthp and dthp == null) {
+            if (s.body_table != .heap_type_list) return j;
+            dthp = s.body.at(doc.get(.heap_type_list));
         }
-        if (s.tag == tags.vctp and pool == null) {
-            if (s.body_table != Table.type_pool.id()) return j;
-            pool = doc.get(.type_pool)[s.body];
+        if (s.tag == typed.tag.vctp and pool == null) {
+            if (s.body_table != .type_pool) return j;
+            pool = s.body.at(doc.get(.type_pool));
         }
     }
     const d = dthp orelse return j;
-    if (d.form == @backingInt(maps.pre86_inline_heap_types)) return if (d.pool == rows.none) j else .{ .resolvable = true, .base = -1, .top_types_first = d.words_first, .top_types_count = d.words_count, .pool = doc.get(.type_pool)[d.pool] };
+    if (d.form == maps.pre86_inline_heap_types) return if (d.pool.value()) |dp| .{ .resolvable = true, .base = -1, .top_types_first = d.words.first.index(), .top_types_count = d.words.count, .pool = dp.at(doc.get(.type_pool)) } else j;
     const p = pool orelse return j;
-    if (d.form != 0 or p.types_count == 0 or p.top_types_count == 0) return j;
-    return .{ .resolvable = true, .base = @as(i64, d.b) - first_heap_type, .top_types_first = p.top_types_first, .top_types_count = p.top_types_count, .pool = p };
+    if (d.form != .compact or p.types.count == 0 or p.top_types.count == 0) return j;
+    return .{ .resolvable = true, .base = @as(i64, d.b) - first_heap_type, .top_types_first = p.top_types.first.index(), .top_types_count = p.top_types.count, .pool = p };
 }
 
 fn pre86TextRecordText(doc: *const Doc, id: u32) Span {
     const sections = doc.get(.section);
     for (doc.get(.text_record)) |t| {
-        if (sections[t.section].id != @as(i32, @bitCast(id))) continue;
-        return if (t.runs_count == 1) doc.get(.text)[t.runs_first].text else .empty;
+        if (t.section.at(sections).id != @as(i32, @bitCast(id))) continue;
+        return if (t.runs.count == 1) .of(t.runs.first.at(doc.get(.text)).text) else .empty;
     }
     return .empty;
 }

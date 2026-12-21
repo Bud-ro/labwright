@@ -1,12 +1,12 @@
 const std = @import("std");
-const row_types = @import("rows.zig");
+const api = @import("api.zig");
 const rules = @import("rules.zig");
 const graph = @import("graph.zig");
 const lazy = @import("lazy.zig");
 const emit_file = @import("emit.zig");
 const lib = @import("labwright_rsrc.zig");
-const Table = row_types.Table;
-const Span = row_types.Span;
+const Table = api.Table;
+const Span = api.Span;
 const Refs = std.atomic.Value(u32);
 
 pub const gpa = std.heap.c_allocator;
@@ -17,7 +17,7 @@ comptime {
     if (@as(Table, @fromBackingInt(Table.stored_count)) != .fault) @compileError("fault is not the table that follows the stored tables");
     for (0..Table.stored_count + 1) |i| {
         const t: Table = @fromBackingInt(i);
-        if (@alignOf(row_types.Row(t)) != row_align) @compileError("a stored row is not 4-aligned");
+        if (@alignOf(api.Row(t)) != row_align) @compileError("a stored row is not 4-aligned");
     }
 }
 
@@ -288,9 +288,9 @@ pub const Doc = struct {
         return out;
     }
 
-    pub fn get(doc: *const Doc, comptime t: Table) []const row_types.Row(t) {
+    pub fn get(doc: *const Doc, comptime t: Table) []const api.Row(t) {
         const block = doc.tables[t.id()] orelse return &.{};
-        const ptr: [*]const row_types.Row(t) = @ptrCast(block.bytes.ptr);
+        const ptr: [*]const api.Row(t) = @ptrCast(block.bytes.ptr);
         return ptr[0..block.count];
     }
 
@@ -304,7 +304,7 @@ pub const Doc = struct {
         return stored.bytes;
     }
 
-    pub fn bytesOf(doc: *const Doc, span: Span) []const u8 {
+    pub fn bytesOf(doc: *const Doc, span: anytype) []const u8 {
         return doc.pool()[span.at..][0..span.len];
     }
 
@@ -319,8 +319,8 @@ pub const Doc = struct {
 
     pub fn openSection(doc: *const Doc, section: u32) ?*Doc {
         const all = doc.get(.section);
-        if (section >= all.len or all[section].body_table != Table.file.id()) return null;
-        return doc.inner(all[section].body);
+        if (section >= all.len or all[section].body_table != .file) return null;
+        return doc.inner(all[section].body.index());
     }
 
     pub fn innerCount(doc: *const Doc) usize {
@@ -357,56 +357,56 @@ pub fn overrideKey(rule: rules.Rule, row: u32) u64 {
 }
 
 pub const Builder = struct {
-    file: std.ArrayList(row_types.File) = .empty,
-    section: std.ArrayList(row_types.Section) = .empty,
-    @"opaque": std.ArrayList(row_types.Opaque) = .empty,
-    deviation: std.ArrayList(row_types.Deviation) = .empty,
-    heap: std.ArrayList(row_types.Heap) = .empty,
-    record: std.ArrayList(row_types.Record) = .empty,
-    item: std.ArrayList(row_types.Item) = .empty,
-    fault: std.ArrayList(row_types.Fault) = .empty,
-    word: std.ArrayList(row_types.Word) = .empty,
-    text: std.ArrayList(row_types.Text) = .empty,
-    type_pool: std.ArrayList(row_types.TypePool) = .empty,
-    type: std.ArrayList(row_types.Type) = .empty,
-    type_map: std.ArrayList(row_types.TypeMap) = .empty,
-    type_map_entry: std.ArrayList(row_types.TypeMapEntry) = .empty,
-    heap_type_list: std.ArrayList(row_types.HeapTypeList) = .empty,
-    data_space: std.ArrayList(row_types.DataSpace) = .empty,
-    data_slot: std.ArrayList(row_types.DataSlot) = .empty,
-    link_list: std.ArrayList(row_types.LinkList) = .empty,
-    link: std.ArrayList(row_types.Link) = .empty,
-    link_part: std.ArrayList(row_types.LinkPart) = .empty,
-    text_block: std.ArrayList(row_types.TextBlock) = .empty,
-    number_block: std.ArrayList(row_types.NumberBlock) = .empty,
-    number_record: std.ArrayList(row_types.NumberRecord) = .empty,
-    digest: std.ArrayList(row_types.Digest) = .empty,
-    version: std.ArrayList(row_types.Version) = .empty,
-    save_record: std.ArrayList(row_types.SaveRecord) = .empty,
-    history: std.ArrayList(row_types.History) = .empty,
-    font_table: std.ArrayList(row_types.FontTable) = .empty,
-    font: std.ArrayList(row_types.Font) = .empty,
-    type_ref: std.ArrayList(row_types.TypeRef) = .empty,
-    icon: std.ArrayList(row_types.Icon) = .empty,
-    image: std.ArrayList(row_types.Image) = .empty,
-    picture: std.ArrayList(row_types.Picture) = .empty,
-    picture_chunk: std.ArrayList(row_types.PictureChunk) = .empty,
-    code: std.ArrayList(row_types.Code) = .empty,
-    code_region: std.ArrayList(row_types.CodeRegion) = .empty,
-    code_import: std.ArrayList(row_types.CodeImport) = .empty,
-    code_fixup: std.ArrayList(row_types.CodeFixup) = .empty,
-    tag_store: std.ArrayList(row_types.TagStore) = .empty,
-    tag_entry: std.ArrayList(row_types.TagEntry) = .empty,
-    variant: std.ArrayList(row_types.Variant) = .empty,
-    icon_edit: std.ArrayList(row_types.IconEdit) = .empty,
-    icon_layer: std.ArrayList(row_types.IconLayer) = .empty,
-    print: std.ArrayList(row_types.Print) = .empty,
-    metafile: std.ArrayList(row_types.Metafile) = .empty,
-    metafile_record: std.ArrayList(row_types.MetafileRecord) = .empty,
-    text_record: std.ArrayList(row_types.TextRecord) = .empty,
-    c_heap: std.ArrayList(row_types.CHeap) = .empty,
-    directory: std.ArrayList(row_types.Directory) = .empty,
-    directory_entry: std.ArrayList(row_types.DirectoryEntry) = .empty,
+    file: std.ArrayList(api.File) = .empty,
+    section: std.ArrayList(api.Section) = .empty,
+    @"opaque": std.ArrayList(api.Opaque) = .empty,
+    deviation: std.ArrayList(api.Deviation) = .empty,
+    heap: std.ArrayList(api.Heap) = .empty,
+    record: std.ArrayList(api.Record) = .empty,
+    item: std.ArrayList(api.Item) = .empty,
+    fault: std.ArrayList(api.Fault) = .empty,
+    word: std.ArrayList(api.Word) = .empty,
+    text: std.ArrayList(api.Text) = .empty,
+    type_pool: std.ArrayList(api.TypePool) = .empty,
+    type: std.ArrayList(api.Type) = .empty,
+    type_map: std.ArrayList(api.TypeMap) = .empty,
+    type_map_entry: std.ArrayList(api.TypeMapEntry) = .empty,
+    heap_type_list: std.ArrayList(api.HeapTypeList) = .empty,
+    data_space: std.ArrayList(api.DataSpace) = .empty,
+    data_slot: std.ArrayList(api.DataSlot) = .empty,
+    link_list: std.ArrayList(api.LinkList) = .empty,
+    link: std.ArrayList(api.Link) = .empty,
+    link_part: std.ArrayList(api.LinkPart) = .empty,
+    text_block: std.ArrayList(api.TextBlock) = .empty,
+    number_block: std.ArrayList(api.NumberBlock) = .empty,
+    number_record: std.ArrayList(api.NumberRecord) = .empty,
+    digest: std.ArrayList(api.Digest) = .empty,
+    version: std.ArrayList(api.Version) = .empty,
+    save_record: std.ArrayList(api.SaveRecord) = .empty,
+    history: std.ArrayList(api.History) = .empty,
+    font_table: std.ArrayList(api.FontTable) = .empty,
+    font: std.ArrayList(api.Font) = .empty,
+    type_ref: std.ArrayList(api.TypeRef) = .empty,
+    icon: std.ArrayList(api.Icon) = .empty,
+    image: std.ArrayList(api.Image) = .empty,
+    picture: std.ArrayList(api.Picture) = .empty,
+    picture_chunk: std.ArrayList(api.PictureChunk) = .empty,
+    code: std.ArrayList(api.Code) = .empty,
+    code_region: std.ArrayList(api.CodeRegion) = .empty,
+    code_import: std.ArrayList(api.CodeImport) = .empty,
+    code_fixup: std.ArrayList(api.CodeFixup) = .empty,
+    tag_store: std.ArrayList(api.TagStore) = .empty,
+    tag_entry: std.ArrayList(api.TagEntry) = .empty,
+    variant: std.ArrayList(api.Variant) = .empty,
+    icon_edit: std.ArrayList(api.IconEdit) = .empty,
+    icon_layer: std.ArrayList(api.IconLayer) = .empty,
+    print: std.ArrayList(api.Print) = .empty,
+    metafile: std.ArrayList(api.Metafile) = .empty,
+    metafile_record: std.ArrayList(api.MetafileRecord) = .empty,
+    text_record: std.ArrayList(api.TextRecord) = .empty,
+    c_heap: std.ArrayList(api.CHeap) = .empty,
+    directory: std.ArrayList(api.Directory) = .empty,
+    directory_entry: std.ArrayList(api.DirectoryEntry) = .empty,
     pool: std.ArrayList(u8) = .empty,
     packed_text_bound: usize = 0,
     inners: std.ArrayList(*Doc) = .empty,
@@ -426,7 +426,7 @@ pub const Builder = struct {
     pub fn restore(b: *Builder, m: Marks) void {
         inline for (filled, 0..) |t, i| @field(b, @tagName(t)).shrinkRetainingCapacity(m[i]);
         b.overrides.clearRetainingCapacity();
-        for (b.deviation.items, 0..) |d, i| b.overrides.putAssumeCapacity(overrideKey(@fromBackingInt(d.rule), d.row), .{ .span = d.bytes, .row = @intCast(i) });
+        for (b.deviation.items, 0..) |d, i| b.overrides.putAssumeCapacity(overrideKey(d.rule, d.row.index()), .{ .span = .of(d.bytes), .row = @intCast(i) });
     }
 
     pub fn deinit(b: *Builder) void {
@@ -452,7 +452,7 @@ pub const Builder = struct {
 
     pub fn deviateSpan(b: *Builder, rule: rules.Rule, table: Table, row: u32, span: Span) error{OutOfMemory}!void {
         const index: u32 = @intCast(b.deviation.items.len);
-        try b.deviation.append(gpa, .{ .rule = @backingInt(rule), .table = table.id(), .row = row, .bytes = span });
+        try b.deviation.append(gpa, .{ .rule = rule, .table = table, .row = .of(row), .bytes = .of(span) });
         try b.overrides.put(gpa, overrideKey(rule, row), .{ .span = span, .row = index });
     }
 
@@ -464,7 +464,7 @@ pub const Builder = struct {
             const list = &@field(b, @tagName(t));
             if (list.items.len != 0) {
                 const items = try list.toOwnedSlice(gpa);
-                doc.tables[t.id()] = try Block.fromSlice(row_types.Row(t), items);
+                doc.tables[t.id()] = try Block.fromSlice(api.Row(t), items);
             }
         }
         if (b.pool.items.len != 0) {

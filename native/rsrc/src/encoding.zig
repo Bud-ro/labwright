@@ -1,12 +1,11 @@
 const std = @import("std");
-const rows = @import("rows.zig");
+const api = @import("api.zig");
 const doc_file = @import("doc.zig");
+const typed = @import("typed.zig");
 const Doc = doc_file.Doc;
-const Span = rows.Span;
-
-pub const Encoding = enum(u32) { windows_1252, shift_jis, gbk, big5, euc_kr, utf_8 };
-
-pub const Basis = enum(u32) { ascii, region, platform, font, detected };
+const Span = api.Span;
+const Encoding = api.TextEncoding;
+const Basis = api.TextEncodingBasis;
 
 pub const Verdict = struct { encoding: Encoding, basis: Basis, contested: bool = false };
 
@@ -204,14 +203,12 @@ pub fn ofFont(name: []const u8) ?Encoding {
 }
 
 const saving_version_id = 4;
-const vers = rows.fourcc("vers");
 
 pub fn ofDocument(doc: *const Doc, high_texts: []const Span) Verdict {
     const sections = doc.get(.section);
     for (doc.get(.version)) |v| {
-        if (v.section >= sections.len) continue;
-        const s = sections[v.section];
-        if (s.tag != vers or s.id != saving_version_id) continue;
+        const s = v.section.get(sections) orelse continue;
+        if (s.tag != typed.tag.vers or s.id != saving_version_id) continue;
         if (ofRegion(v.region)) |e| return .{ .encoding = e, .basis = .region };
     }
     for (doc.get(.font_table)) |t| {

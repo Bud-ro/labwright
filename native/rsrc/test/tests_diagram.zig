@@ -1,23 +1,21 @@
 const std = @import("std");
 const lw = @import("labwright_rsrc");
 const testing = std.testing;
-const rows = lw.internal.rows;
+const api = lw.api;
 const tests = @import("tests.zig");
 const graph = lw.internal.graph;
-const nodes = lw.internal.nodes;
 const wires = lw.internal.wires;
 const structures = lw.internal.structures;
-const constants = lw.internal.constants;
 const heap = lw.internal.heap;
 const draw = lw.internal.draw;
 const route = lw.internal.route;
-const type_codes = lw.internal.types.Code;
-const texts_file = lw.internal.texts;
+const typeKey = lw.internal.types.keyOf;
 const Doc = lw.Doc;
-const Table = rows.Table;
 const gpa = testing.allocator;
 const class = graph.class;
-const none = rows.none;
+const none = lw.none;
+const Point = api.table.Point(i32);
+const Rect = api.table.Rect(i32);
 
 const object_id = 0x01;
 const close_lead = 0x08;
@@ -120,13 +118,6 @@ const add_id = 1050;
 const signal_dbl = 0x10a;
 const route_right = 0x08;
 
-fn rowsOf(comptime T: type, d: *const Doc, t: Table) []const T {
-    var n: u32 = 0;
-    const p = lw.lw_rows(d, @fromBackingInt(t.id()), &n) orelse return &.{};
-    const base: [*]const T = @ptrCast(@alignCast(p));
-    return base[0..n];
-}
-
 fn image(bd: []const u8, fp: ?[]const u8) !*Doc {
     const body = try tests.heapBody(bd);
     defer gpa.free(body);
@@ -174,33 +165,33 @@ test "nodes hold their terminals in holder order, with direction, attach point a
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ns = rowsOf(rows.Node, d, .node);
-    const ts = rowsOf(rows.Terminal, d, .terminal);
-    const objects = rowsOf(rows.Object, d, .object);
+    const ns = try d.rows(.node);
+    const ts = try d.rows(.terminal);
+    const objects = try d.rows(.object);
     try testing.expectEqual(2, ns.len);
-    try testing.expectEqual(@backingInt(nodes.Kind.primitive), ns[0].kind);
-    try testing.expectEqual(add_id, ns[0].what);
-    const fs = rowsOf(rows.Frame, d, .frame);
+    try testing.expectEqual(api.NodeKind.primitive, ns[0].kind);
+    try testing.expect(ns[0].what.is(add_id));
+    const fs = try d.rows(.frame);
     try testing.expectEqual(1, fs.len);
-    try testing.expectEqual(none, fs[0].structure);
-    try testing.expectEqual(2, objects[fs[0].object].oid);
-    try testing.expectEqual(0, ns[0].frame);
-    try testing.expectEqual(none, ns[0].inside);
-    try testing.expectEqual(0, ts[0].frame);
-    try testing.expectEqual(2, ns[0].terminals_count);
-    try testing.expectEqual(none, ns[1].what);
+    try testing.expect(fs[0].structure == .none);
+    try testing.expectEqual(2, fs[0].object.at(objects).oid);
+    try testing.expect(ns[0].frame.is(0));
+    try testing.expect(ns[0].inside == .none);
+    try testing.expect(ts[0].frame.is(0));
+    try testing.expectEqual(2, ns[0].terminals.count);
+    try testing.expect(ns[1].what == .none);
     try testing.expectEqual(3, ts.len);
-    try testing.expectEqual(11, objects[ts[0].object].oid);
-    try testing.expectEqual(@backingInt(nodes.Direction.sink), ts[0].direction);
-    try testing.expectEqual(@backingInt(nodes.Direction.source), ts[1].direction);
+    try testing.expectEqual(11, ts[0].object.at(objects).oid);
+    try testing.expectEqual(api.Direction.sink, ts[0].direction);
+    try testing.expectEqual(api.Direction.source, ts[1].direction);
     try testing.expectEqual(1, ts[1].index);
-    try testing.expectEqual(14, objects[ts[1].stands_for].oid);
-    try testing.expect(ts[1].flags & nodes.Flags.has_attach != 0);
-    try testing.expectEqual([2]i32{ 28, 6 }, ts[1].attach);
-    try testing.expectEqual([4]i32{ 24, 2, 32, 10 }, ts[1].rect);
-    try testing.expectEqual([2]i32{ 104, 6 }, ts[2].attach);
-    try testing.expectEqual(0, ts[1].wire);
-    try testing.expectEqual(none, ts[0].wire);
+    try testing.expectEqual(14, ts[1].stands_for.get(objects).?.oid);
+    try testing.expect(ts[1].flags.has_attach);
+    try testing.expectEqual(Point{ .x = 28, .y = 6 }, ts[1].attach);
+    try testing.expectEqual(Rect{ .left = 24, .top = 2, .right = 32, .bottom = 10 }, ts[1].rect);
+    try testing.expectEqual(Point{ .x = 104, .y = 6 }, ts[2].attach);
+    try testing.expect(ts[1].wire.is(0));
+    try testing.expect(ts[0].wire == .none);
 }
 
 test "a wire has its ends in record order, its source by the sink rule and its route placed as segments" {
@@ -211,27 +202,27 @@ test "a wire has its ends in record order, its source by the sink rule and its r
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ws = rowsOf(rows.Wire, d, .wire);
-    const es = rowsOf(rows.WireEnd, d, .wire_end);
-    const ss = rowsOf(rows.WireSegment, d, .wire_segment);
+    const ws = try d.rows(.wire);
+    const es = try d.rows(.wire_end);
+    const ss = try d.rows(.wire_segment);
     try testing.expectEqual(1, ws.len);
-    try testing.expectEqual(0x0a, ws[0].type_code);
+    try testing.expectEqual(0x0a, @backingInt(ws[0].type_code));
     try testing.expectEqual(0, ws[0].dimensions);
-    try testing.expectEqual(@backingInt(wires.Fidelity.closed), ws[0].route_fidelity);
-    try testing.expectEqual(2, ws[0].ends_count);
+    try testing.expectEqual(api.RouteFidelity.closed, ws[0].route_fidelity);
+    try testing.expectEqual(2, ws[0].ends.count);
     try testing.expectEqual(13, es[0].object_oid);
     try testing.expectEqual(31, es[1].object_oid);
-    try testing.expectEqual(1, es[0].terminal);
-    try testing.expectEqual(ws[0].ends_first, ws[0].source);
+    try testing.expect(es[0].terminal.is(1));
+    try testing.expectEqual(ws[0].ends.first, ws[0].source.value());
     try testing.expectEqual(ws[0].type, es[0].type);
     try testing.expectEqual(ws[0].type, es[1].type);
-    try testing.expectEqual(wires.EndHas.anchor | wires.EndHas.meets, es[0].flags);
-    try testing.expectEqual([4]i32{ 0, 0, 32, 32 }, es[0].anchor);
-    try testing.expectEqual([4]i32{ 24, 2, 32, 10 }, es[0].meets);
-    try testing.expectEqual([4]i32{ 100, 0, 132, 32 }, es[1].anchor);
+    try testing.expectEqual(api.WireEndFlags{ .has_anchor = true, .has_meets = true }, es[0].flags);
+    try testing.expectEqual(Rect{ .left = 0, .top = 0, .right = 32, .bottom = 32 }, es[0].anchor);
+    try testing.expectEqual(Rect{ .left = 24, .top = 2, .right = 32, .bottom = 10 }, es[0].meets);
+    try testing.expectEqual(Rect{ .left = 100, .top = 0, .right = 132, .bottom = 32 }, es[1].anchor);
     try testing.expectEqual(1, ss.len);
-    try testing.expectEqual([2]i32{ 16, 6 }, ss[0].from);
-    try testing.expectEqual([2]i32{ 104, 6 }, ss[0].to);
+    try testing.expectEqual(Point{ .x = 16, .y = 6 }, ss[0].from);
+    try testing.expectEqual(Point{ .x = 104, .y = 6 }, ss[0].to);
 }
 
 test "a branching route forks at its junctions" {
@@ -275,7 +266,7 @@ test "a route solved backwards from its tail tries every candidate origin of eve
     const last = tree.leaf(tree.runs - 1);
     const origin: route.Point = .{ .x = ends.alt[1].?.x - last.x, .y = ends.alt[1].?.y - last.y };
     ends.anchor[0] = .{ .left = origin.x, .top = origin.y, .right = origin.x + 1, .bottom = origin.y + 1 };
-    try testing.expectEqual(wires.Fidelity.walked, wires.reverseSolved(&r, &ends, &tree));
+    try testing.expectEqual(api.RouteFidelity.walked, wires.reverseSolved(&r, &ends, &tree));
     try testing.expectEqual(origin, tree.points[0]);
     var tried: wires.Tried = .{};
     for (0..wires.max_tried) |k| try testing.expect(tried.add(.{ .x = @intCast(k), .y = 0 }));
@@ -331,13 +322,13 @@ test "a route walked back from its tail slides its head onto the terminal a sub-
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ws = rowsOf(rows.Wire, d, .wire);
-    const ss = rowsOf(rows.WireSegment, d, .wire_segment);
-    try testing.expectEqual(@backingInt(wires.Fidelity.walked), ws[0].route_fidelity);
-    try testing.expectEqual(3, ws[0].segments_count);
-    try testing.expectEqual([2]i32{ 28, 12 }, ss[ws[0].segments_first].from);
-    try testing.expectEqual([2]i32{ 38, 12 }, ss[ws[0].segments_first].to);
-    try testing.expectEqual([2]i32{ 116, 68 }, ss[ws[0].segments_first + 2].to);
+    const ws = try d.rows(.wire);
+    const ss = try d.rows(.wire_segment);
+    try testing.expectEqual(api.RouteFidelity.walked, ws[0].route_fidelity);
+    try testing.expectEqual(3, ws[0].segments.count);
+    try testing.expectEqual(Point{ .x = 28, .y = 12 }, ws[0].segments.first.at(ss).from);
+    try testing.expectEqual(Point{ .x = 38, .y = 12 }, ws[0].segments.first.at(ss).to);
+    try testing.expectEqual(Point{ .x = 116, .y = 68 }, ws[0].segments.nth(2).at(ss).to);
 }
 
 const sub_vi_pane_part = 0x33;
@@ -375,12 +366,12 @@ test "a route from a constant closes on a primitive's terminal whose closing coo
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ws = rowsOf(rows.Wire, d, .wire);
-    try testing.expectEqual(@backingInt(wires.Fidelity.closed), ws[0].route_fidelity);
-    try testing.expectEqual(1, ws[0].segments_count);
-    const ss = rowsOf(rows.WireSegment, d, .wire_segment);
-    try testing.expectEqual([2]i32{ 16, 10 }, ss[ws[0].segments_first].from);
-    try testing.expectEqual([2]i32{ 100, 10 }, ss[ws[0].segments_first].to);
+    const ws = try d.rows(.wire);
+    try testing.expectEqual(api.RouteFidelity.closed, ws[0].route_fidelity);
+    try testing.expectEqual(1, ws[0].segments.count);
+    const ss = try d.rows(.wire_segment);
+    try testing.expectEqual(Point{ .x = 16, .y = 10 }, ws[0].segments.first.at(ss).from);
+    try testing.expectEqual(Point{ .x = 100, .y = 10 }, ws[0].segments.first.at(ss).to);
 }
 
 const partly_measured_id = 1044;
@@ -425,25 +416,25 @@ test "a case structure has its frames, the frame shown, no default and its selec
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ss = rowsOf(rows.Structure, d, .structure);
-    const fs = rowsOf(rows.Frame, d, .frame);
-    const rs = rowsOf(rows.CaseRange, d, .case_range);
-    const ns = rowsOf(rows.Node, d, .node);
+    const ss = try d.rows(.structure);
+    const fs = try d.rows(.frame);
+    const rs = try d.rows(.case_range);
+    const ns = try d.rows(.node);
     try testing.expectEqual(1, ss.len);
-    try testing.expectEqual(@backingInt(structures.Kind.case), ss[0].kind);
-    try testing.expectEqual(2, ss[0].frames_count);
-    try testing.expectEqual(1, ss[0].shown);
-    try testing.expectEqual(none, ss[0].default_frame);
+    try testing.expectEqual(api.StructureKind.case, ss[0].kind);
+    try testing.expectEqual(2, ss[0].frames.count);
+    try testing.expect(ss[0].shown.is(1));
+    try testing.expect(ss[0].default_frame == .none);
     try testing.expectEqual(2, rs.len);
-    try testing.expectEqual(1, fs[0].ranges_count);
-    try testing.expectEqual(@backingInt(structures.Bound.single), rs[0].low_bound);
+    try testing.expectEqual(1, fs[0].ranges.count);
+    try testing.expectEqual(api.Bound.single, rs[0].low_bound);
     try testing.expectEqual(-1, rs[1].low);
     try testing.expectEqual(5, rs[1].high);
-    try testing.expectEqual(@backingInt(structures.Bound.inclusive), rs[1].high_bound);
+    try testing.expectEqual(api.Bound.inclusive, rs[1].high_bound);
     try testing.expectEqual(1, fs[1].index);
-    try testing.expectEqual(@backingInt(nodes.Kind.structure), ns[0].kind);
-    try testing.expectEqual(0, ns[0].what);
-    try testing.expectEqual(1, ns[2].frame);
+    try testing.expectEqual(api.NodeKind.structure, ns[0].kind);
+    try testing.expect(ns[0].what.is(0));
+    try testing.expect(ns[2].frame.is(1));
 }
 
 test "what a viewer shows leaves out the frames a structure hides, shallowest first" {
@@ -456,12 +447,12 @@ test "what a viewer shows leaves out the frames a structure hides, shallowest fi
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ds = rowsOf(rows.Draw, d, .draw);
-    const objects = rowsOf(rows.Object, d, .object);
+    const ds = try d.rows(.draw);
+    const objects = try d.rows(.object);
     var oids: [8]u32 = undefined;
-    for (ds, 0..) |x, i| oids[i] = objects[x.object].oid;
+    for (ds, 0..) |x, i| oids[i] = x.object.at(objects).oid;
     try testing.expectEqualSlices(u32, &.{ 50, 54 }, oids[0..ds.len]);
-    try testing.expectEqual(0, ds[0].flags & draw.Flags.disabled);
+    try testing.expect(!ds[0].flags.disabled);
 }
 
 test "a constant without a type is undecoded" {
@@ -482,14 +473,14 @@ test "a constant without a type is undecoded" {
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ks = rowsOf(rows.Constant, d, .constant);
-    const ns = rowsOf(rows.Node, d, .node);
-    const ts = rowsOf(rows.Terminal, d, .terminal);
+    const ks = try d.rows(.constant);
+    const ns = try d.rows(.node);
+    const ts = try d.rows(.terminal);
     try testing.expectEqual(1, ks.len);
-    try testing.expectEqual(@backingInt(constants.Kind.undecoded), ks[0].kind);
+    try testing.expectEqual(api.ConstantKind.undecoded, ks[0].kind);
     try testing.expectEqual(0, ks[0].integer);
-    try testing.expectEqual(@backingInt(nodes.Kind.constant), ns[0].kind);
-    try testing.expectEqual(0, ns[0].what);
+    try testing.expectEqual(api.NodeKind.constant, ns[0].kind);
+    try testing.expect(ns[0].what.is(0));
     try testing.expectEqual(1, ts.len);
 }
 
@@ -515,7 +506,7 @@ test "an array constant's display starts at the element value of its array's ind
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ks = rowsOf(rows.Constant, d, .constant);
+    const ks = try d.rows(.constant);
     try testing.expectEqual(1, ks.len);
     try testing.expectEqual(shown_index, ks[0].first_shown);
 }
@@ -536,7 +527,7 @@ test "a control has its display, range and indicator bit, and the diagram node t
     var fp: H = .{};
     defer fp.deinit();
     try fp.open(graph.panel_class.dco, 100);
-    try fp.number(obj_flags, 1, graph.flag.indicator);
+    try fp.number(obj_flags, 1, @as(u32, @bitCast(api.ObjectFlags{ .indicator = true })));
     try fp.open(graph.panel_class.numeric, 101);
     var buf: [8]u8 = undefined;
     std.mem.writeInt(u64, &buf, @bitCast(@as(f64, -2.5)), .big);
@@ -547,19 +538,19 @@ test "a control has its display, range and indicator bit, and the diagram node t
     try fp.end();
     const d = try image(bd.b.items, fp.b.items);
     defer d.release();
-    const cs = rowsOf(rows.Control, d, .control);
-    const ns = rowsOf(rows.Node, d, .node);
-    const objects = rowsOf(rows.Object, d, .object);
+    const cs = try d.rows(.control);
+    const ns = try d.rows(.node);
+    const objects = try d.rows(.object);
     try testing.expectEqual(1, cs.len);
-    try testing.expectEqual(101, objects[cs[0].display].oid);
-    try testing.expect(cs[0].indicator);
-    try testing.expectEqual(3, cs[0].flags);
+    try testing.expectEqual(101, cs[0].display.get(objects).?.oid);
+    try testing.expect(cs[0].indicator.set);
+    try testing.expectEqual(api.ControlFlags{ .has_minimum = true, .has_maximum = true }, cs[0].flags);
     try testing.expectEqual(-2.5, cs[0].minimum);
     try testing.expectEqual(10, cs[0].maximum);
-    try testing.expectEqual(none, cs[0].pane_index);
-    try testing.expectEqual(0, cs[0].terminal_node);
-    try testing.expectEqual(@backingInt(nodes.Kind.panel_terminal), ns[0].kind);
-    try testing.expectEqual(0, ns[0].what);
+    try testing.expect(cs[0].pane_index == .none);
+    try testing.expect(cs[0].terminal_node.is(0));
+    try testing.expectEqual(api.NodeKind.panel_terminal, ns[0].kind);
+    try testing.expect(ns[0].what.is(0));
 }
 
 test "the primitive catalogs are read with no document" {
@@ -616,16 +607,16 @@ test "a shift register pairs its sides, and a loop condition without the stop bi
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ts = rowsOf(rows.Terminal, d, .terminal);
-    const objects = rowsOf(rows.Object, d, .object);
+    const ts = try d.rows(.terminal);
+    const objects = try d.rows(.object);
     var by_oid: [128]u32 = @splat(none);
-    for (ts, 0..) |t, i| by_oid[objects[t.object].oid] = @intCast(i);
-    try testing.expectEqual(@backingInt(nodes.Role.shift_left), ts[by_oid[72]].role);
-    try testing.expectEqual(@backingInt(nodes.Role.shift_right), ts[by_oid[75]].role);
-    try testing.expectEqual(by_oid[75], ts[by_oid[72]].pair);
-    try testing.expectEqual(by_oid[74], ts[by_oid[73]].pair);
-    try testing.expectEqual(@backingInt(nodes.Role.loop_condition), ts[by_oid[79]].role);
-    try testing.expect(ts[by_oid[79]].flags & nodes.Flags.inverted != 0);
+    for (ts, 0..) |t, i| by_oid[t.object.at(objects).oid] = @intCast(i);
+    try testing.expectEqual(api.TerminalRole.shift_left, ts[by_oid[72]].role);
+    try testing.expectEqual(api.TerminalRole.shift_right, ts[by_oid[75]].role);
+    try testing.expect(ts[by_oid[72]].pair.is(by_oid[75]));
+    try testing.expect(ts[by_oid[73]].pair.is(by_oid[74]));
+    try testing.expectEqual(api.TerminalRole.loop_condition, ts[by_oid[79]].role);
+    try testing.expect(ts[by_oid[79]].flags.inverted);
 }
 
 const right_to_left_ref = 0xf7;
@@ -638,12 +629,12 @@ const type_desc_index = 0x13a;
 const part_flags = 0x10001;
 const signal_cluster = 0x350;
 
-fn terminalByOid(ts: []const rows.Terminal, objects: []const rows.Object, oid: u32) u32 {
-    for (ts, 0..) |t, i| if (objects[t.object].oid == oid) return @intCast(i);
+fn terminalByOid(ts: []const api.Terminal, objects: []const api.Object, oid: u32) u32 {
+    for (ts, 0..) |t, i| if (t.object.at(objects).oid == oid) return @intCast(i);
     return none;
 }
 
-fn objectByOid(objects: []const rows.Object, oid: u32) u32 {
+fn objectByOid(objects: []const api.Object, oid: u32) u32 {
     for (objects, 0..) |o, i| if (o.oid == oid) return @intCast(i);
     return none;
 }
@@ -678,18 +669,18 @@ test "a shift register finds the left side its right side names, and each side n
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ts = rowsOf(rows.Terminal, d, .terminal);
-    const objects = rowsOf(rows.Object, d, .object);
+    const ts = try d.rows(.terminal);
+    const objects = try d.rows(.object);
     const left_outer = terminalByOid(ts, objects, 72);
     const left_inner = terminalByOid(ts, objects, 73);
-    try testing.expectEqual(@backingInt(nodes.Role.shift_left), ts[left_outer].role);
-    try testing.expectEqual(terminalByOid(ts, objects, 75), ts[left_outer].pair);
-    try testing.expectEqual(terminalByOid(ts, objects, 74), ts[left_inner].pair);
-    try testing.expectEqual(76, objects[ts[left_outer].border].oid);
-    try testing.expectEqual(77, objects[ts[terminalByOid(ts, objects, 74)].border].oid);
-    const fs = rowsOf(rows.Frame, d, .frame);
-    try testing.expectEqual(71, objects[fs[ts[left_inner].frame].object].oid);
-    try testing.expectEqual(2, objects[fs[ts[left_outer].frame].object].oid);
+    try testing.expectEqual(api.TerminalRole.shift_left, ts[left_outer].role);
+    try testing.expect(ts[left_outer].pair.is(terminalByOid(ts, objects, 75)));
+    try testing.expect(ts[left_inner].pair.is(terminalByOid(ts, objects, 74)));
+    try testing.expectEqual(76, ts[left_outer].border.get(objects).?.oid);
+    try testing.expectEqual(77, ts[terminalByOid(ts, objects, 74)].border.get(objects).?.oid);
+    const fs = try d.rows(.frame);
+    try testing.expectEqual(71, ts[left_inner].frame.at(fs).object.at(objects).oid);
+    try testing.expectEqual(2, ts[left_outer].frame.at(fs).object.at(objects).oid);
 }
 
 test "a node inside a node's own frame lies in the frame around that node; labels, short texts and range order are kept" {
@@ -734,29 +725,29 @@ test "a node inside a node's own frame lies in the frame around that node; label
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ns = rowsOf(rows.Node, d, .node);
-    const ws = rowsOf(rows.Wire, d, .wire);
-    const rs = rowsOf(rows.CaseRange, d, .case_range);
-    const fs = rowsOf(rows.Frame, d, .frame);
-    const objects = rowsOf(rows.Object, d, .object);
+    const ns = try d.rows(.node);
+    const ws = try d.rows(.wire);
+    const rs = try d.rows(.case_range);
+    const fs = try d.rows(.frame);
+    const objects = try d.rows(.object);
     var xnode_row: u32 = none;
     for (ns, 0..) |n, i| {
-        if (objects[n.object].oid == 60) xnode_row = @intCast(i);
+        if (n.object.at(objects).oid == 60) xnode_row = @intCast(i);
     }
     for (ns) |n| {
-        if (objects[n.object].oid == 62) {
-            try testing.expectEqual(0, n.frame);
-            try testing.expectEqual(xnode_row, n.inside);
+        if (n.object.at(objects).oid == 62) {
+            try testing.expect(n.frame.is(0));
+            try testing.expect(n.inside.is(xnode_row));
         }
-        if (objects[n.object].oid == 60) try testing.expectEqual(none, n.inside);
+        if (n.object.at(objects).oid == 60) try testing.expect(n.inside == .none);
     }
-    try testing.expectEqual(0, ws[0].frame);
-    try testing.expectEqual(none, ws[0].inside);
-    try testing.expectEqual(none, fs[fs.len - 1].structure);
-    try testing.expectEqual(1, fs[0].ranges_count);
-    try testing.expectEqual(3, rs[fs[0].ranges_first].low);
-    try testing.expectEqual(1, rs[fs[0].ranges_first].order);
-    try testing.expectEqual(0, rs[fs[1].ranges_first].order);
+    try testing.expect(ws[0].frame.is(0));
+    try testing.expect(ws[0].inside == .none);
+    try testing.expect(fs[fs.len - 1].structure == .none);
+    try testing.expectEqual(1, fs[0].ranges.count);
+    try testing.expectEqual(3, fs[0].ranges.first.at(rs).low);
+    try testing.expectEqual(1, fs[0].ranges.first.at(rs).order);
+    try testing.expectEqual(0, fs[1].ranges.first.at(rs).order);
     try testing.expectEqualStrings("ab", d.bytesOf(objects[objectByOid(objects, 54)].label));
 }
 
@@ -779,7 +770,7 @@ test "a case structure shows the text of its selector label" {
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ss = rowsOf(rows.Structure, d, .structure);
+    const ss = try d.rows(.structure);
     try testing.expectEqualStrings("True", d.bytesOf(ss[0].label));
 }
 
@@ -819,27 +810,27 @@ test "an in-place element border node stands for the array terminal it works on"
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ns = rowsOf(rows.Node, d, .node);
-    const ts = rowsOf(rows.Terminal, d, .terminal);
-    const objects = rowsOf(rows.Object, d, .object);
+    const ns = try d.rows(.node);
+    const ts = try d.rows(.terminal);
+    const objects = try d.rows(.object);
     var borders: u32 = 0;
     for (ns) |n| {
-        if (n.kind != @backingInt(nodes.Kind.border)) continue;
+        if (n.kind != .border) continue;
         borders += 1;
-        try testing.expectEqual(@backingInt(nodes.BorderKind.array_element), n.border);
-        const anchor: u32 = if (objects[n.object].oid == 90) 81 else 82;
-        try testing.expectEqual(terminalByOid(ts, objects, anchor), n.what);
+        try testing.expectEqual(api.BorderKind.array_element, n.border);
+        const anchor: u32 = if (n.object.at(objects).oid == 90) 81 else 82;
+        try testing.expect(n.what.is(terminalByOid(ts, objects, anchor)));
     }
     try testing.expectEqual(2, borders);
     const left = terminalByOid(ts, objects, 81);
-    try testing.expectEqual(@backingInt(nodes.Role.in_place_array), ts[left].role);
-    try testing.expectEqual(92, objects[ts[left].border].oid);
-    try testing.expectEqual(92, objects[ts[terminalByOid(ts, objects, 91)].border].oid);
-    try testing.expectEqual(terminalByOid(ts, objects, 82), ts[left].pair);
+    try testing.expectEqual(api.TerminalRole.in_place_array, ts[left].role);
+    try testing.expectEqual(92, ts[left].border.get(objects).?.oid);
+    try testing.expectEqual(92, ts[terminalByOid(ts, objects, 91)].border.get(objects).?.oid);
+    try testing.expect(ts[left].pair.is(terminalByOid(ts, objects, 82)));
     const element = terminalByOid(ts, objects, 93);
-    try testing.expectEqual(@backingInt(nodes.Role.in_place_element), ts[element].role);
-    try testing.expectEqual(94, objects[ts[element].border].oid);
-    try testing.expectEqual(terminalByOid(ts, objects, 103), ts[element].pair);
+    try testing.expectEqual(api.TerminalRole.in_place_element, ts[element].role);
+    try testing.expectEqual(94, ts[element].border.get(objects).?.oid);
+    try testing.expect(ts[element].pair.is(terminalByOid(ts, objects, 103)));
 }
 
 test "a terminal names the member its part carries, and a cluster wire carries the cluster of its source" {
@@ -885,19 +876,19 @@ test "a terminal names the member its part carries, and a cluster wire carries t
     defer gpa.free(bytes);
     const d = try tests.parseBytes(bytes);
     defer d.release();
-    const ts = rowsOf(rows.Terminal, d, .terminal);
-    const ws = rowsOf(rows.Wire, d, .wire);
-    const objects = rowsOf(rows.Object, d, .object);
-    const types = rowsOf(rows.Type, d, .type);
+    const ts = try d.rows(.terminal);
+    const ws = try d.rows(.wire);
+    const objects = try d.rows(.object);
+    const types = d.rows(.type);
     const t = terminalByOid(ts, objects, 11);
-    try testing.expectEqual(part_flags, ts[t].part_flags);
+    try testing.expectEqual(api.ObjectFlags{ .indicator = true, .concatenate = true }, ts[t].part_flags);
     try testing.expectEqualStrings("x", d.bytesOf(ts[t].name));
     try testing.expectEqual(1, ws.len);
     try testing.expectEqual(3, ws[0].type_depth);
     try testing.expectEqual(0, ws[0].dimensions);
-    try testing.expectEqual(ws[0].ends_first + 1, ws[0].source);
-    try testing.expectEqual(0x50, types[ws[0].type].code);
-    try testing.expectEqualStrings("pt", d.bytesOf(types[ws[0].type].label));
+    try testing.expectEqual(ws[0].ends.nth(1), ws[0].source.value());
+    try testing.expectEqual(0x50, @backingInt(ws[0].type.get(types).?.code));
+    try testing.expectEqualStrings("pt", d.bytesOf(ws[0].type.get(types).?.label));
 }
 
 test "short-text labels, string ranges and a foreign call's library path are read" {
@@ -946,20 +937,20 @@ test "short-text labels, string ranges and a foreign call's library path are rea
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ss = rowsOf(rows.Structure, d, .structure);
-    const rs = rowsOf(rows.CaseRange, d, .case_range);
-    const ks = rowsOf(rows.Constant, d, .constant);
-    const ns = rowsOf(rows.Node, d, .node);
-    const texts = rowsOf(rows.Text, d, .derived_text);
+    const ss = try d.rows(.structure);
+    const rs = try d.rows(.case_range);
+    const ks = try d.rows(.constant);
+    const ns = try d.rows(.node);
+    const texts = try d.rows(.derived_text);
     try testing.expectEqualStrings("True", d.bytesOf(ss[0].label));
     try testing.expectEqualStrings("a", d.bytesOf(rs[0].text));
     try testing.expectEqualStrings("c", d.bytesOf(rs[0].high_text));
     try testing.expectEqualStrings("n1", d.bytesOf(ks[0].label));
     for (ns) |n| {
-        if (n.kind != @backingInt(nodes.Kind.foreign_call)) continue;
-        try testing.expectEqual(@backingInt(lw.internal.paths.Base.absolute), n.path_base);
-        try testing.expectEqual(2, n.path_components_count);
-        try testing.expectEqualStrings("x.d", d.bytesOf(texts[n.path_components_first + 1].text));
+        if (n.kind != .foreign_call) continue;
+        try testing.expectEqual(api.PathBase.absolute, n.path_base);
+        try testing.expectEqual(2, n.path_components.count);
+        try testing.expectEqualStrings("x.d", d.bytesOf(n.path_components.nth(1).at(texts).text));
     }
 }
 
@@ -1006,13 +997,13 @@ test "a cluster wire whose ends carry different clusters says its ends disagree 
     defer gpa.free(bytes);
     const d = try tests.parseBytes(bytes);
     defer d.release();
-    const ws = rowsOf(rows.Wire, d, .wire);
-    const types = rowsOf(rows.Type, d, .type);
-    const es = rowsOf(rows.WireEnd, d, .wire_end);
-    try testing.expect(ws[0].flags & wires.Known.ends_disagree != 0);
-    try testing.expectEqualStrings("pt", d.bytesOf(types[ws[0].type].label));
-    try testing.expectEqualStrings("pt", d.bytesOf(types[es[0].type].label));
-    try testing.expectEqualStrings("qt", d.bytesOf(types[es[1].type].label));
+    const ws = try d.rows(.wire);
+    const types = d.rows(.type);
+    const es = try d.rows(.wire_end);
+    try testing.expect(ws[0].flags.ends_disagree);
+    try testing.expectEqualStrings("pt", d.bytesOf(ws[0].type.get(types).?.label));
+    try testing.expectEqualStrings("pt", d.bytesOf(es[0].type.get(types).?.label));
+    try testing.expectEqualStrings("qt", d.bytesOf(es[1].type.get(types).?.label));
 }
 
 fn constantImage(values: []const []const u8) !*Doc {
@@ -1054,15 +1045,15 @@ test "a cluster constant has one element per member, read by its type, and a tim
     const value = [_]u8{ 0, 0, 0, 7 } ++ [_]u8{ 0, 0, 0, 0, 0xd6, 0x93, 0xa4, 0x00 } ++ [_]u8{ 0x80, 0, 0, 0, 0, 0, 0, 0 };
     const d = try constantImage(&.{&value});
     defer d.release();
-    const ks = rowsOf(rows.Constant, d, .constant);
+    const ks = try d.rows(.constant);
     try testing.expectEqual(3, ks.len);
-    try testing.expectEqual(@backingInt(constants.Kind.cluster), ks[0].kind);
-    try testing.expectEqual(2, ks[0].elements_count);
-    const members = ks[ks[0].elements_first..][0..2];
-    try testing.expectEqual(@backingInt(constants.Kind.integer), members[0].kind);
+    try testing.expectEqual(api.ConstantKind.cluster, ks[0].kind);
+    try testing.expectEqual(2, ks[0].elements.count);
+    const members = ks[0].elements.of(ks);
+    try testing.expectEqual(api.ConstantKind.integer, members[0].kind);
     try testing.expectEqual(7, members[0].integer);
-    try testing.expectEqual(none, members[0].object);
-    try testing.expectEqual(@backingInt(constants.Kind.timestamp), members[1].kind);
+    try testing.expect(members[0].object == .none);
+    try testing.expectEqual(api.ConstantKind.timestamp, members[1].kind);
     try testing.expectEqual(3_600_000_000, members[1].integer);
     try testing.expectEqual(1 << 63, members[1].fraction);
     try testing.expectEqual(16, members[1].raw.len);
@@ -1103,22 +1094,22 @@ test "an array of more fixed-size elements than LW_CONSTANT_ELEMENT_ROWS_MAX has
         [_]u8{ 0, 12, 0x00, 0x40, 0, 1, 0xff, 0xff, 0xff, 0xff, 0, 0 } ++
         [_]u8{ 0, 2, 0, 0, 0, 1 };
     const dthp = [_]u8{ 0, 2, 0, 1 };
-    const many = constants.element_rows_max + 1;
+    const many = api.constant_element_rows_max + 1;
     var big: [4 + many]u8 = @splat(7);
     std.mem.writeInt(u32, big[0..4], many, .big);
     const small = [_]u8{ 0, 0, 0, 2, 1, 2 };
     const d = try constantImageOf(&vctp, &dthp, 2, &.{ &big, &small });
     defer d.release();
-    const ks = rowsOf(rows.Constant, d, .constant);
+    const ks = try d.rows(.constant);
     try testing.expectEqual(4, ks.len);
-    try testing.expectEqual(@backingInt(constants.Kind.array), ks[0].kind);
+    try testing.expectEqual(api.ConstantKind.array, ks[0].kind);
     try testing.expectEqual(many, ks[0].integer);
-    try testing.expectEqual(0, ks[0].elements_count);
+    try testing.expectEqual(0, ks[0].elements.count);
     try testing.expectEqual(big.len, ks[0].raw.len);
-    try testing.expectEqual(@backingInt(constants.Kind.array), ks[1].kind);
+    try testing.expectEqual(api.ConstantKind.array, ks[1].kind);
     try testing.expectEqual(2, ks[1].integer);
-    try testing.expectEqual(2, ks[1].elements_count);
-    try testing.expectEqual(2, ks[ks[1].elements_first + 1].integer);
+    try testing.expectEqual(2, ks[1].elements.count);
+    try testing.expectEqual(2, ks[1].elements.nth(1).at(ks).integer);
 }
 
 test "a constant whose bytes are all zero is held with one byte more than its value, which raw leaves out" {
@@ -1127,11 +1118,11 @@ test "a constant whose bytes are all zero is held with one byte more than its va
     odd[odd.len - 1] = 1;
     const d = try constantImage(&.{ &padded, &odd });
     defer d.release();
-    const ks = rowsOf(rows.Constant, d, .constant);
-    try testing.expectEqual(@backingInt(constants.Kind.cluster), ks[0].kind);
-    try testing.expectEqual(0, ks[ks[0].elements_first + 1].integer);
+    const ks = try d.rows(.constant);
+    try testing.expectEqual(api.ConstantKind.cluster, ks[0].kind);
+    try testing.expectEqual(0, ks[0].elements.nth(1).at(ks).integer);
     try testing.expectEqual(padded.len - 1, ks[0].raw.len);
-    try testing.expectEqual(@backingInt(constants.Kind.undecoded), ks[1].kind);
+    try testing.expectEqual(api.ConstantKind.undecoded, ks[1].kind);
     try testing.expectEqual(odd.len, ks[1].raw.len);
 }
 
@@ -1190,42 +1181,42 @@ test "a panel label carries its mode, flags and font runs; a tip strip's first s
     try fp.end();
     const d = try image(bd.b.items, fp.b.items);
     defer d.release();
-    const objects = rowsOf(rows.Object, d, .object);
+    const objects = try d.rows(.object);
     const row = struct {
-        fn of(os: []const rows.Object, oid: u32) u32 {
+        fn of(os: []const api.Object, oid: u32) u32 {
             for (os, 0..) |o, r| if (o.oid == oid) return @intCast(r);
             return none;
         }
     };
     const control = row.of(objects, 101);
     const label = row.of(objects, 102);
-    const labels = rowsOf(rows.Label, d, .label);
+    const labels = try d.rows(.label);
     try testing.expectEqual(1, labels.len);
-    try testing.expectEqual(label, labels[0].object);
-    try testing.expectEqual(control, labels[0].owner);
-    try testing.expectEqual(@as(u32, texts_file.LabelFlags.hidden | texts_file.LabelFlags.centered | texts_file.LabelFlags.inset), labels[0].flags);
-    try testing.expectEqual(none, labels[0].font);
-    const runs = rowsOf(rows.TextRun, d, .text_run);
-    try testing.expectEqual(1, labels[0].runs_count);
-    try testing.expectEqual(run_start, runs[labels[0].runs_first].start);
-    const texts = rowsOf(rows.ObjectText, d, .object_text);
+    try testing.expect(labels[0].object.is(label));
+    try testing.expect(labels[0].owner.is(control));
+    try testing.expectEqual(api.LabelFlags{ .hidden = true, .centered = true, .inset = true }, labels[0].flags);
+    try testing.expect(labels[0].font == .none);
+    const runs = try d.rows(.text_run);
+    try testing.expectEqual(1, labels[0].runs.count);
+    try testing.expectEqual(run_start, labels[0].runs.first.at(runs).start);
+    const texts = try d.rows(.object_text);
     const other = row.of(objects, 104);
-    const Want = struct { object: u32, kind: texts_file.Kind, text: []const u8 };
+    const Want = struct { object: u32, kind: api.ObjectTextKind, text: []const u8 };
     const want = [_]Want{ .{ .object = control, .kind = .help, .text = "what it does" }, .{ .object = control, .kind = .tip, .text = "a tip" }, .{ .object = other, .kind = .listed, .text = "a frame name" }, .{ .object = other, .kind = .tip, .text = "only a tip" } };
     try testing.expectEqual(want.len, texts.len);
     for (want, texts) |w, t| {
-        try testing.expectEqual(w.object, t.object);
-        try testing.expectEqual(@backingInt(w.kind), t.kind);
+        try testing.expect(t.object.is(w.object));
+        try testing.expectEqual(w.kind, t.kind);
         try testing.expectEqualStrings(w.text, d.bytesOf(t.text));
     }
-    const summary = rowsOf(rows.Summary, d, .summary);
-    try testing.expectEqual(row.of(objects, 100), summary[0].panel);
-    try testing.expectEqual(none, summary[0].diagram);
-    const ds = rowsOf(rows.Draw, d, .draw);
+    const summary = try d.rows(.summary);
+    try testing.expect(summary[0].panel.is(row.of(objects, 100)));
+    try testing.expect(summary[0].diagram == .none);
+    const ds = try d.rows(.draw);
     var seen_control = false;
     for (ds) |x| {
-        try testing.expect(x.object != label);
-        if (x.object == control) seen_control = true;
+        try testing.expect(!x.object.is(label));
+        if (x.object.is(control)) seen_control = true;
     }
     try testing.expect(seen_control);
 }
@@ -1238,14 +1229,14 @@ test "a diagram is painted with its wires before its nodes, and every class has 
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const objects = rowsOf(rows.Object, d, .object);
-    const ds = rowsOf(rows.Draw, d, .draw);
+    const objects = try d.rows(.object);
+    const ds = try d.rows(.draw);
     var wire_at: ?usize = null;
     var first_node: ?usize = null;
     for (ds, 0..) |row, i| {
-        const code = objects[row.object].class_code;
+        const code = @backingInt(row.object.at(objects).class_code);
         if (code == class.signal and wire_at == null) wire_at = i;
-        if (objects[row.object].role == @backingInt(lw.api.ClassRole.node) and first_node == null) first_node = i;
+        if (row.object.at(objects).role == .node and first_node == null) first_node = i;
     }
     try testing.expect(wire_at.? < first_node.?);
     const classes = lw.internal.heap_catalogue.classes;
@@ -1287,21 +1278,21 @@ test "wires that leave one terminal carry one net, and a selector's strip is pai
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ws = rowsOf(rows.Wire, d, .wire);
+    const ws = try d.rows(.wire);
     try testing.expectEqual(2, ws.len);
     try testing.expectEqual(0, ws[0].net);
     try testing.expectEqual(ws[0].net, ws[1].net);
     try testing.expectEqual(ws[0].net_type, ws[1].net_type);
-    try testing.expectEqual(0, ws[0].net_flags);
-    const objects = rowsOf(rows.Object, d, .object);
-    const ds = rowsOf(rows.Draw, d, .draw);
+    try testing.expectEqual(api.NetFlags{}, ws[0].net_flags);
+    const objects = try d.rows(.object);
+    const ds = try d.rows(.draw);
     var strip: ?usize = null;
     var text: ?usize = null;
     var node: ?usize = null;
     for (ds, 0..) |row, i| {
-        const oid = objects[row.object].oid;
-        if (oid == 55 and row.part == @backingInt(draw.Part.strip)) strip = i;
-        if (oid == 55 and row.part == @backingInt(draw.Part.text)) text = i;
+        const oid = row.object.at(objects).oid;
+        if (oid == 55 and row.part == .strip) strip = i;
+        if (oid == 55 and row.part == .text) text = i;
         if (oid == 56) node = i;
     }
     try testing.expect(strip.? < node.?);
@@ -1316,16 +1307,16 @@ test "a wire end says how its drawn end was placed and which way the wire arrive
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const es = rowsOf(rows.WireEnd, d, .wire_end);
-    try testing.expectEqual(@backingInt(wires.Placement.center), es[0].placement);
-    try testing.expectEqual([2]i32{ -1, 0 }, es[0].heading);
-    try testing.expectEqual(@backingInt(wires.Placement.route), es[1].placement);
-    try testing.expectEqual([2]i32{ 1, 0 }, es[1].heading);
-    for (es) |e| try testing.expect(e.flags & wires.EndHas.behind == 0);
-    const w = rowsOf(rows.Wire, d, .wire)[0];
-    try testing.expectEqual(w.segments_first, es[0].segment);
+    const es = try d.rows(.wire_end);
+    try testing.expectEqual(api.EndPlacement.center, es[0].placement);
+    try testing.expectEqual(Point{ .x = -1, .y = 0 }, es[0].heading);
+    try testing.expectEqual(api.EndPlacement.route, es[1].placement);
+    try testing.expectEqual(Point{ .x = 1, .y = 0 }, es[1].heading);
+    for (es) |e| try testing.expect(!e.flags.behind);
+    const w = (try d.rows(.wire))[0];
+    try testing.expectEqual(w.segments.first, es[0].segment.value());
     try testing.expectEqual(0, es[0].segment_point);
-    try testing.expectEqual(w.segments_first + w.segments_count - 1, es[1].segment);
+    try testing.expectEqual(w.segments.nth(w.segments.count - 1), es[1].segment.value());
     try testing.expectEqual(1, es[1].segment_point);
 }
 
@@ -1361,9 +1352,9 @@ test "a net no type row speaks for carries the kind of data of the terminal that
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ws = rowsOf(rows.Wire, d, .wire);
-    try testing.expectEqual(none, ws[0].net_type);
-    try testing.expectEqual(@backingInt(type_codes.path), ws[0].net_carries);
+    const ws = try d.rows(.wire);
+    try testing.expect(ws[0].net_type == .none);
+    try testing.expectEqual(typeKey(.path), ws[0].net_carries);
 }
 
 const string_to_byte_array = 1608;
@@ -1390,15 +1381,15 @@ test "the output of a built-in function the catalog knows carries what the catal
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const os = rowsOf(rows.Object, d, .object);
+    const os = try d.rows(.object);
     for (os) |o| {
         if (o.oid != 13) continue;
-        try testing.expectEqual(@backingInt(type_codes.u8), o.carries);
-        try testing.expectEqual(@backingInt(lw.internal.derived.CarriesBasis.catalog), o.carries_basis);
+        try testing.expectEqual(typeKey(.u8), o.carries);
+        try testing.expectEqual(api.CarriesBasis.catalog, o.carries_basis);
     }
-    const ws = rowsOf(rows.Wire, d, .wire);
-    try testing.expectEqual(none, ws[0].net_type);
-    try testing.expectEqual(@backingInt(type_codes.u8), ws[0].net_carries);
+    const ws = try d.rows(.wire);
+    try testing.expect(ws[0].net_type == .none);
+    try testing.expectEqual(typeKey(.u8), ws[0].net_carries);
 }
 
 test "the shown frame of a disable structure whose selector reads Disabled does not run, and a glyph row gives its picture" {
@@ -1430,17 +1421,17 @@ test "the shown frame of a disable structure whose selector reads Disabled does 
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const fs = rowsOf(rows.Frame, d, .frame);
-    const os = rowsOf(rows.Object, d, .object);
-    for (fs) |f| try testing.expectEqual(@as(u32, if (os[f.object].oid == 52) structures.frame_disabled else 0), f.flags);
+    const fs = try d.rows(.frame);
+    const os = try d.rows(.object);
+    for (fs) |f| try testing.expectEqual(api.FrameFlags{ .disabled = f.object.at(os).oid == 52 }, f.flags);
     var glyphs: u32 = 0;
-    for (rowsOf(rows.Draw, d, .draw)) |row| {
-        if (row.flags & draw.Flags.glyph == 0) {
-            try testing.expectEqual(none, row.glyph);
+    for (try d.rows(.draw)) |row| {
+        if (!row.flags.glyph) {
+            try testing.expect(row.glyph == .none);
             continue;
         }
         glyphs += 1;
-        try testing.expectEqual(iteration_picture, row.glyph);
+        try testing.expect(row.glyph.is(iteration_picture));
     }
     try testing.expectEqual(1, glyphs);
 }
@@ -1476,17 +1467,17 @@ test "an arrow names the object it points at and the element frame of an array i
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const objects = rowsOf(rows.Object, d, .object);
-    const ds = rowsOf(rows.Draw, d, .draw);
+    const objects = try d.rows(.object);
+    const ds = try d.rows(.draw);
     var arrows: u32 = 0;
     for (ds) |row| {
-        if (row.part != @backingInt(draw.Part.arrow)) {
-            try testing.expectEqual(none, row.target);
+        if (row.part != .arrow) {
+            try testing.expect(row.target == .none);
             continue;
         }
         arrows += 1;
-        try testing.expectEqual(10, objects[row.target].oid);
-        try testing.expectEqual([4]i32{ 10, 4, 60, 40 }, row.target_rect);
+        try testing.expectEqual(10, row.target.get(objects).?.oid);
+        try testing.expectEqual(Rect{ .left = 10, .top = 4, .right = 60, .bottom = 40 }, row.target_rect);
     }
     try testing.expectEqual(1, arrows);
 }
@@ -1505,13 +1496,13 @@ test "an enum or ring lists its items among its object's texts, one row per item
     try fp.end();
     const d = try image(bd.b.items, fp.b.items);
     defer d.release();
-    const objects = rowsOf(rows.Object, d, .object);
-    const texts = rowsOf(rows.ObjectText, d, .object_text);
+    const objects = try d.rows(.object);
+    const texts = try d.rows(.object_text);
     const expected = [_][]const u8{ "one", "", "two" };
     try testing.expectEqual(expected.len, texts.len);
     for (texts, expected) |t, e| {
-        try testing.expectEqual(101, objects[t.object].oid);
-        try testing.expectEqual(@backingInt(texts_file.Kind.item), t.kind);
+        try testing.expectEqual(101, t.object.at(objects).oid);
+        try testing.expectEqual(api.ObjectTextKind.item, t.kind);
         try testing.expectEqualStrings(e, d.bytesOf(t.text));
     }
 }

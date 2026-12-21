@@ -1,4 +1,5 @@
 const std = @import("std");
+const api = @import("api.zig");
 const graph = @import("graph.zig");
 const Rect = graph.Rect;
 
@@ -66,8 +67,6 @@ pub const Direction = enum(u8) {
     }
 };
 
-pub const Shape = enum(u16) { none, cross, down_right, up_right, up_down, origin };
-
 pub const Junction = enum(u8) {
     cross = 0x04,
     down_right = 0x05,
@@ -84,7 +83,7 @@ pub const Junction = enum(u8) {
         };
     }
 
-    pub fn shape(j: Junction) Shape {
+    pub fn shape(j: Junction) api.Junction {
         return switch (j) {
             .cross => .cross,
             .down_right => .down_right,
@@ -332,10 +331,10 @@ pub const Tree = struct {
     runs: u32 = 0,
     owner: [max_points + 1]u16 = undefined,
     junctions: [max_points]Point = undefined,
-    kinds: [max_points]Shape = undefined,
+    kinds: [max_points]api.Junction = undefined,
     n_junctions: u32 = 0,
 
-    pub fn shapeAt(t: *const Tree, p: Point) Shape {
+    pub fn shapeAt(t: *const Tree, p: Point) api.Junction {
         for (t.junctions[0..t.n_junctions], t.kinds[0..t.n_junctions]) |j, k| if (j.eql(p)) return k;
         return .none;
     }

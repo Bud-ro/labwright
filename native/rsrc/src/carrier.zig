@@ -1,12 +1,11 @@
 const std = @import("std");
-const rows = @import("rows.zig");
+const api = @import("api.zig");
 const graph = @import("graph.zig");
 const types = @import("types.zig");
 const wires = @import("wires.zig");
 const Ctx = graph.Ctx;
 const Code = types.Code;
-const Shape = types.Shape;
-const none = rows.none;
+const none = api.none;
 
 const typedef_depth = 8;
 const parent_steps = 2;
@@ -14,17 +13,17 @@ const parent_steps = 2;
 pub const class_instance: u32 = @backingInt(types.RefnumKind.class_instance);
 
 pub const Types = struct {
-    types: []const rows.Type,
-    pools: []const rows.TypePool,
-    words: []const rows.Word,
-    texts: []const rows.Text,
+    types: []const api.Type,
+    pools: []const api.TypePool,
+    words: []const api.Word,
+    texts: []const api.Text,
     pool: []const u8,
 
     pub fn of(c: *const Ctx) Types {
         return .{ .types = c.doc.get(.type), .pools = c.doc.get(.type_pool), .words = c.doc.get(.word), .texts = c.doc.get(.text), .pool = c.pool };
     }
 
-    fn bytes(t: *const Types, s: rows.Span) []const u8 {
+    fn bytes(t: *const Types, s: api.table.TextSpan) []const u8 {
         return t.pool[s.at..][0..s.len];
     }
 
@@ -32,7 +31,7 @@ pub const Types = struct {
         var row = start;
         for (0..typedef_depth) |_| {
             if (!t.valid(row)) return &.{};
-            if (t.types[row].has_label) return t.bytes(t.types[row].label);
+            if (t.types[row].has_label.set) return t.bytes(t.types[row].label);
             if (!t.isTypedef(row)) return &.{};
             row = t.types[row].b;
         }
@@ -42,17 +41,18 @@ pub const Types = struct {
     fn sameTexts(t: *const Types, a: u32, b: u32) bool {
         const x = t.types[a];
         const y = t.types[b];
-        if (x.texts_count != y.texts_count) return false;
-        for (0..x.texts_count) |i| {
-            if (!std.mem.eql(u8, t.bytes(t.texts[x.texts_first + i].text), t.bytes(t.texts[y.texts_first + i].text))) return false;
+        if (x.texts.count != y.texts.count) return false;
+        for (x.texts.of(t.texts), y.texts.of(t.texts)) |p, q| {
+            if (!std.mem.eql(u8, t.bytes(p.text), t.bytes(q.text))) return false;
         }
         return true;
     }
 
     fn indexed(t: *const Types, row: u32, index: u32) u32 {
         for (t.pools) |p| {
-            if (row < p.types_first or row >= p.types_first + p.types_count + p.nested_count) continue;
-            return if (index < p.types_count) p.types_first + index else none;
+            const first = p.types.first.index();
+            if (row < first or row >= first + p.types.count + p.nested_count) continue;
+            return if (index < p.types.count) first + index else none;
         }
         return none;
     }
@@ -65,8 +65,8 @@ pub const Types = struct {
         const x = t.clusterBase(a);
         const y = t.clusterBase(b);
         if (x == none or y == none) return x == y;
-        const xs = t.words[t.types[x].words_first..][0..t.types[x].words_count];
-        const ys = t.words[t.types[y].words_first..][0..t.types[y].words_count];
+        const xs = t.types[x].words.of(t.words);
+        const ys = t.types[y].words.of(t.words);
         if (xs.len != ys.len) return false;
         for (xs, ys) |mx, my| {
             const p = t.indexed(x, mx.value);
@@ -82,7 +82,7 @@ pub const Types = struct {
     fn sameDescriptor(t: *const Types, a: u32, b: u32) bool {
         if (a == b) return true;
         if (t.code(a) != t.code(b) or !std.mem.eql(u8, t.label(a), t.label(b))) return false;
-        return t.code(a) != @backingInt(Code.cluster) or t.sameMembers(a, b);
+        return t.code(a) != .cluster or t.sameMembers(a, b);
     }
 
     fn sameShape(t: *const Types, a: u32, b: u32) bool {
@@ -93,13 +93,12 @@ pub const Types = struct {
         return row != none and row < t.types.len;
     }
 
-    fn code(t: *const Types, row: u32) u8 {
-        return t.types[row].code;
+    fn code(t: *const Types, row: u32) Code {
+        return types.codeOf(t.types[row].code);
     }
 
     fn isTypedef(t: *const Types, row: u32) bool {
-        const x = t.types[row];
-        return x.code == @backingInt(Code.typedef) and x.shape == @backingInt(Shape.typedef);
+        return t.code(row) == .typedef and t.types[row].shape == .typedef;
     }
 
     fn levelOf(t: *const Types, row: u32, array: bool) u32 {
@@ -107,26 +106,21 @@ pub const Types = struct {
     }
 
     pub fn isArray(t: *const Types, row: u32) bool {
-        return t.valid(row) and t.types[row].shape == @backingInt(Shape.array);
+        return t.valid(row) and t.types[row].shape == .array;
     }
 
     pub fn dims(t: *const Types, row: u32) u32 {
-        return t.types[row].words_count;
+        return t.types[row].words.count;
     }
 
     pub fn element(t: *const Types, row: u32) u32 {
         if (!t.isArray(row)) return none;
-        const index = t.types[row].a;
-        for (t.pools) |p| {
-            if (row < p.types_first or row >= p.types_first + p.types_count + p.nested_count) continue;
-            return if (index < p.types_count) p.types_first + index else none;
-        }
-        return none;
+        return t.indexed(row, t.types[row].a);
     }
 
     pub fn says(t: *const Types, start: u32) bool {
         const base = t.through(start);
-        return base != none and t.types[base].code != @backingInt(Code.void_type);
+        return base != none and t.code(base) != .void_type;
     }
 
     pub fn through(t: *const Types, start: u32) u32 {
@@ -143,7 +137,7 @@ pub const Types = struct {
         var row = start;
         for (0..typedef_depth) |_| {
             if (!t.valid(row)) return none;
-            if (t.code(row) == @backingInt(Code.cluster)) return row;
+            if (t.code(row) == .cluster) return row;
             if (!t.isTypedef(row)) return none;
             row = t.types[row].b;
         }
@@ -153,22 +147,22 @@ pub const Types = struct {
     pub fn errorCluster(t: *const Types, row: u32) bool {
         const base = t.clusterBase(row);
         if (base == none) return false;
-        const members = t.words[t.types[base].words_first..][0..t.types[base].words_count];
+        const members = t.types[base].words.of(t.words);
         const shape = [_]Code{ .boolean, .i32, .string };
         if (members.len != shape.len) return false;
         for (members, shape) |m, want| {
             const p = t.indexed(base, m.value);
-            if (p == none or t.code(p) != @backingInt(want)) return false;
+            if (p == none or t.code(p) != want) return false;
         }
         return true;
     }
 
     fn isRefnum(t: *const Types, row: u32) bool {
-        return t.valid(row) and t.code(row) == @backingInt(Code.refnum);
+        return t.valid(row) and t.code(row) == .refnum;
     }
 
     fn namesClass(t: *const Types, row: u32) bool {
-        return t.isRefnum(row) and t.types[row].a == class_instance and t.types[row].texts_count != 0;
+        return t.isRefnum(row) and t.types[row].a == class_instance and t.types[row].texts.count != 0;
     }
 
     fn refnumDims(t: *const Types, row: u32) ?u32 {
@@ -184,8 +178,9 @@ const Ends = struct {
     list: [wires.max_ends]u32 = undefined,
     n: usize = 0,
 
-    fn add(e: *Ends, row: u32) void {
-        if (row == none or e.n == e.list.len) return;
+    fn add(e: *Ends, object: api.Optional(api.Ref(.object))) void {
+        const row = object.index() orelse return;
+        if (e.n == e.list.len) return;
         for (e.list[0..e.n]) |x| if (x == row) return;
         e.list[e.n] = row;
         e.n += 1;
@@ -197,7 +192,7 @@ const Ends = struct {
 };
 
 fn typeOf(c: *const Ctx, row: u32) u32 {
-    return if (row == none) none else c.objects[row].type;
+    return if (row == none) none else c.typeOf(row);
 }
 
 fn cluster(c: *const Ctx, t: *const Types, end: u32, array: bool) u32 {
@@ -285,7 +280,7 @@ fn scalar(c: *const Ctx, t: *const Types, ends: []const u32) Reading {
     return out;
 }
 
-fn matching(c: *const Ctx, t: *const Types, ends: []const u32, code: u8, array: bool) u32 {
+fn matching(c: *const Ctx, t: *const Types, ends: []const u32, code: Code, array: bool) u32 {
     for (ends) |e| {
         const own = c.endType(e);
         const base = t.through(if (array) t.element(own) else own);
@@ -296,23 +291,24 @@ fn matching(c: *const Ctx, t: *const Types, ends: []const u32, code: u8, array: 
 
 pub const Reading = struct { type: u32 = none, disagree: bool = false };
 
-pub fn wireType(c: *const Ctx, t: *const Types, wire: rows.Wire, ends: []const rows.WireEnd) Reading {
-    if (wire.flags & wires.Known.type_code == 0) return .{};
+pub fn wireType(c: *const Ctx, t: *const Types, wire: api.Wire, ends: []const api.WireEnd) Reading {
+    if (!wire.flags.has_type_code) return .{};
     var order: Ends = .{};
-    if (wire.source != none) order.add(ends[wire.source - wire.ends_first].object);
+    if (wire.source.index()) |source| order.add(ends[source - wire.ends.first.index()].object);
     for (ends) |e| order.add(e.object);
     return read(c, t, wire, order.slice());
 }
 
-pub fn endType(c: *const Ctx, t: *const Types, wire: rows.Wire, end: rows.WireEnd) u32 {
-    if (wire.flags & wires.Known.type_code == 0 or end.object == none) return none;
-    return read(c, t, wire, &.{end.object}).type;
+pub fn endType(c: *const Ctx, t: *const Types, wire: api.Wire, end: api.WireEnd) u32 {
+    const object = end.object.index() orelse return none;
+    if (!wire.flags.has_type_code) return none;
+    return read(c, t, wire, &.{object}).type;
 }
 
-fn read(c: *const Ctx, t: *const Types, wire: rows.Wire, list: []const u32) Reading {
-    const recorded: ?u32 = if (wire.flags & wires.Known.dimensions != 0) wire.dimensions else null;
+fn read(c: *const Ctx, t: *const Types, wire: api.Wire, list: []const u32) Reading {
+    const recorded: ?u32 = if (wire.flags.has_dimensions) wire.dimensions else null;
     const array = (recorded orelse 0) > 0;
-    const code: Code = @fromBackingInt(wire.type_code);
+    const code = types.codeOf(wire.type_code);
     switch (code) {
         .cluster, .cluster_variant => {
             var out: Reading = .{};
@@ -327,6 +323,6 @@ fn read(c: *const Ctx, t: *const Types, wire: rows.Wire, list: []const u32) Read
         },
         .refnum, .typed_refnum => return refnum(c, t, list, recorded),
         .untyped => return scalar(c, t, list),
-        else => return .{ .type = matching(c, t, list, wire.type_code, array) },
+        else => return .{ .type = matching(c, t, list, code, array) },
     }
 }

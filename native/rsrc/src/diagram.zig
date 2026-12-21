@@ -1,5 +1,5 @@
 const std = @import("std");
-const rows = @import("rows.zig");
+const api = @import("api.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
 const attach = @import("attach.zig");
@@ -17,9 +17,8 @@ const utf8 = @import("utf8.zig");
 const encoding = @import("encoding.zig");
 const Doc = doc_file.Doc;
 const Block = doc_file.Block;
-const Table = rows.Table;
+const Table = api.Table;
 const gpa = doc_file.gpa;
-const none = rows.none;
 
 pub const link_tables = [_]Table{ .link_name, .link_path };
 pub const summary_tables = [_]Table{.summary};
@@ -71,23 +70,23 @@ fn block(comptime T: type, items: []const T) error{OutOfMemory}!*Block {
     return Block.fromSlice(T, owned);
 }
 
-fn linkBlocks(doc: *const Doc, texts: *std.ArrayList(rows.Text)) error{OutOfMemory}!Links {
+fn linkBlocks(doc: *const Doc, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!Links {
     var out: Links = .{};
     errdefer out.release();
-    out.blocks[0] = try Block.fromSlice(rows.LinkName, try paths.names(doc));
-    out.blocks[1] = try Block.fromSlice(rows.LinkPath, try paths.build(doc, texts));
+    out.blocks[0] = try Block.fromSlice(api.LinkName, try paths.names(doc));
+    out.blocks[1] = try Block.fromSlice(api.LinkPath, try paths.build(doc, texts));
     return out;
 }
 
 pub fn links(doc: *const Doc) error{OutOfMemory}!Links {
-    var texts: std.ArrayList(rows.Text) = .empty;
+    var texts: std.ArrayList(api.Text) = .empty;
     defer texts.deinit(gpa);
     return linkBlocks(doc, &texts);
 }
 
-fn summaryBlocks(doc: *const Doc, texts: *std.ArrayList(rows.Text)) error{OutOfMemory}!Summary {
+fn summaryBlocks(doc: *const Doc, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!Summary {
     var out: Summary = .{};
-    out.blocks[0] = try block(rows.Summary, &.{try summary.build(doc, doc.get(.object), texts)});
+    out.blocks[0] = try block(api.Summary, &.{try summary.build(doc, doc.get(.object), texts)});
     return out;
 }
 
@@ -100,26 +99,26 @@ fn textBlocks(ctx: *const graph.Ctx) error{OutOfMemory}!Texts {
 fn textBlocksOf(t: *const texts_file.Out) error{OutOfMemory}!Texts {
     var out: Texts = .{};
     errdefer out.release();
-    out.blocks[0] = try block(rows.ObjectText, t.texts);
-    out.blocks[1] = try block(rows.Label, t.labels);
-    out.blocks[2] = try block(rows.TextRun, t.runs);
+    out.blocks[0] = try block(api.ObjectText, t.texts);
+    out.blocks[1] = try block(api.Label, t.labels);
+    out.blocks[2] = try block(api.TextRun, t.runs);
     return out;
 }
 
 fn structureBlocks(s: *const structures.Out) error{OutOfMemory}!Structures {
     var out: Structures = .{};
     errdefer out.release();
-    out.blocks[0] = try block(rows.Structure, s.structures.items);
-    out.blocks[1] = try block(rows.Frame, s.frames.items);
-    out.blocks[2] = try block(rows.CaseRange, s.ranges.items);
+    out.blocks[0] = try block(api.Structure, s.structures.items);
+    out.blocks[1] = try block(api.Frame, s.frames.items);
+    out.blocks[2] = try block(api.CaseRange, s.ranges.items);
     return out;
 }
 
 fn constantBlocks(k: *const constants.Out) error{OutOfMemory}!Constants {
     var out: Constants = .{};
     errdefer out.release();
-    out.blocks[0] = try block(rows.Constant, k.rows);
-    out.blocks[1] = try block(rows.Word, k.dims);
+    out.blocks[0] = try block(api.Constant, k.rows);
+    out.blocks[1] = try block(api.Word, k.dims);
     return out;
 }
 
@@ -145,10 +144,10 @@ pub fn compute(ctx: *const graph.Ctx, reach: Reach) error{OutOfMemory}!Result {
     defer k.deinit();
     var p = try controls.build(ctx);
     defer p.deinit();
-    for (p.rows, k.control_defaults) |*row, v| row.default_value = v;
+    for (p.rows, k.control_defaults) |*row, v| row.default_value = .of(v);
     var n = try nodes.build(ctx, &x, &s, &k);
     defer n.deinit();
-    var texts: std.ArrayList(rows.Text) = .empty;
+    var texts: std.ArrayList(api.Text) = .empty;
     defer texts.deinit(gpa);
     var out: Result = .{};
     errdefer out.release();
@@ -156,19 +155,18 @@ pub fn compute(ctx: *const graph.Ctx, reach: Reach) error{OutOfMemory}!Result {
     out.summary = try summaryBlocks(doc, &texts);
     const items_base: u32 = @intCast(texts.items.len);
     try texts.appendSlice(gpa, p.items);
-    for (p.rows) |*row| row.items_first += items_base;
+    for (p.rows) |*row| row.items.first = .of(row.items.first.index() + items_base);
     const pool = doc.poolBytes();
     for (n.nodes.items) |*node| {
         if (node.path.len == 0) continue;
-        node.path_components_first = @intCast(texts.items.len);
-        const base = try paths.decode(pool[node.path.at..][0..node.path.len], node.path.at, &texts);
-        node.path_base = @backingInt(base);
-        node.path_components_count = @as(u32, @intCast(texts.items.len)) - node.path_components_first;
+        const first = texts.items.len;
+        node.path_base = @fromBackingInt(@backingInt(try paths.decode(pool[node.path.at..][0..node.path.len], node.path.at, &texts)));
+        node.path_components = .{ .first = .of(first), .count = @intCast(texts.items.len - first) };
     }
     const parts_base: u32 = @intCast(texts.items.len);
     try texts.appendSlice(gpa, k.parts);
     for (k.rows) |*row| {
-        if (row.path_components_count != 0) row.path_components_first += parts_base;
+        if (row.path_components.count != 0) row.path_components.first = .of(row.path_components.first.index() + parts_base);
     }
     var t = try texts_file.build(ctx);
     defer t.deinit();
@@ -177,9 +175,9 @@ pub fn compute(ctx: *const graph.Ctx, reach: Reach) error{OutOfMemory}!Result {
     out.structures = try structureBlocks(&s);
     out.constants = try constantBlocks(&k);
     if (reach == .all) try wireUp(ctx, &x, &s, &k, &p, &n, &out);
-    out.graph.blocks[0] = try block(rows.Node, n.nodes.items);
-    out.graph.blocks[1] = try block(rows.Terminal, n.terminals.items);
-    out.graph.blocks[7] = try block(rows.Text, texts.items);
+    out.graph.blocks[0] = try block(api.Node, n.nodes.items);
+    out.graph.blocks[1] = try block(api.Terminal, n.terminals.items);
+    out.graph.blocks[7] = try block(api.Text, texts.items);
     try settleEncoding(doc, &out);
     return out;
 }
@@ -191,29 +189,30 @@ fn settleEncoding(doc: *const Doc, out: *Result) error{OutOfMemory}!void {
             tables[t.id()] = x;
         };
     }
-    var spans: std.ArrayList(rows.Span) = .empty;
+    var spans: std.ArrayList(api.Span) = .empty;
     defer spans.deinit(gpa);
     try utf8.textSpans(doc, &tables, &spans);
     const verdict = encoding.ofDocument(doc, spans.items);
-    const row: *rows.Summary = @ptrCast(@alignCast(out.summary.blocks[0].?.bytes.ptr));
-    row.text_encoding = @backingInt(verdict.encoding);
-    row.text_encoding_basis = @backingInt(verdict.basis);
+    const row: *api.Summary = @ptrCast(@alignCast(out.summary.blocks[0].?.bytes.ptr));
+    row.text_encoding = @fromBackingInt(@backingInt(verdict.encoding));
+    row.text_encoding_basis = @fromBackingInt(@backingInt(verdict.basis));
 }
 
 fn wireUp(ctx: *const graph.Ctx, x: *const attach.Index, s: *const structures.Out, k: *const constants.Out, p: *controls.Out, n: *nodes.Out, out: *Result) error{OutOfMemory}!void {
     var w = try wires.build(ctx, x, s);
     defer w.deinit();
     for (w.ends.items) |*e| {
-        if (e.object == none) continue;
-        e.terminal = n.terminal_of[e.object];
-        if (e.terminal != none and n.terminals.items[e.terminal].wire == none) n.terminals.items[e.terminal].wire = e.wire;
+        const object = e.object.index() orelse continue;
+        e.terminal = .of(n.terminal_of[object]);
+        const t = e.terminal.index() orelse continue;
+        if (n.terminals.items[t].wire == .none) n.terminals.items[t].wire = .from(e.wire);
     }
     for (w.wires.items) |*wire| {
-        var open: [2]u32 = .{ none, none };
+        var open: [2]u32 = .{ api.none, api.none };
         var opens: [2]u32 = .{ 0, 0 };
-        for (w.ends.items[wire.ends_first..][0..wire.ends_count], wire.ends_first..) |e, i| {
-            if (e.object == none) continue;
-            const d: nodes.Direction = if (e.terminal != none) @fromBackingInt(n.terminals.items[e.terminal].direction) else nodes.directionOf(ctx, e.object, false);
+        for (wire.ends.of(w.ends.items), wire.ends.first.index()..) |e, i| {
+            const object = e.object.index() orelse continue;
+            const d: api.Direction = if (e.terminal.index()) |t| n.terminals.items[t].direction else nodes.directionOf(ctx, object, false);
             if (d == .sink) continue;
             const known = @intFromBool(d == .source);
             opens[0] += 1;
@@ -223,35 +222,35 @@ fn wireUp(ctx: *const graph.Ctx, x: *const attach.Index, s: *const structures.Ou
         }
         const pick: ?u32 = if (opens[0] == 1) open[0] else if (opens[1] == 1) open[1] else null;
         const at = pick orelse continue;
-        wire.source = at;
-        const t = w.ends.items[at].terminal;
-        if (t != none) n.terminals.items[t].direction = @backingInt(nodes.Direction.source);
+        wire.source = .of(at);
+        if (w.ends.items[at].terminal.index()) |t| n.terminals.items[t].direction = .source;
     }
     const tv = carrier.Types.of(ctx);
     for (w.wires.items) |*wire| {
-        const reading = carrier.wireType(ctx, &tv, wire.*, w.ends.items[wire.ends_first..][0..wire.ends_count]);
-        wire.type = reading.type;
-        if (reading.disagree) wire.flags |= wires.Known.ends_disagree;
-        for (w.ends.items[wire.ends_first..][0..wire.ends_count]) |*e| e.type = carrier.endType(ctx, &tv, wire.*, e.*);
-        wire.inside = nodes.insideOf(ctx, s, n.node_of, wire.object);
+        const ends = wire.ends.of(w.ends.items);
+        const reading = carrier.wireType(ctx, &tv, wire.*, ends);
+        wire.type = .of(reading.type);
+        if (reading.disagree) wire.flags.ends_disagree = true;
+        for (ends) |*e| e.type = .of(carrier.endType(ctx, &tv, wire.*, e.*));
+        wire.inside = .of(nodes.insideOf(ctx, s, n.node_of, wire.object.index()));
     }
     for (n.nodes.items, 0..) |*node, row| {
-        if (node.kind != @backingInt(nodes.Kind.panel_terminal)) continue;
-        const r = node.object;
+        if (node.kind != .panel_terminal) continue;
+        const r = node.object.index();
         if (ctx.firstRef(r, graph.ref_kind.dco)) |oid| {
             const d = ctx.find(oid);
-            if (d != none) node.what = p.control_of[d];
+            if (d != api.none) node.what = .of(p.control_of[d]);
         }
         var it = ctx.refsOf(r, graph.ref_kind.dco);
         while (it.next()) |oid| {
             const d = ctx.find(oid);
-            if (d == none or p.control_of[d] == none) continue;
-            p.rows[p.control_of[d]].terminal_node = @intCast(row);
+            if (d == api.none or p.control_of[d] == api.none) continue;
+            p.rows[p.control_of[d]].terminal_node = .of(row);
         }
     }
-    out.graph.blocks[6] = try Block.fromSlice(rows.Draw, try draw.build(ctx, x, k, &w, n.terminals.items));
-    out.graph.blocks[2] = try block(rows.Wire, w.wires.items);
-    out.graph.blocks[3] = try block(rows.WireEnd, w.ends.items);
-    out.graph.blocks[4] = try block(rows.WireSegment, w.segments.items);
-    out.graph.blocks[5] = try block(rows.Control, p.rows);
+    out.graph.blocks[6] = try Block.fromSlice(api.Draw, try draw.build(ctx, x, k, &w, n.terminals.items));
+    out.graph.blocks[2] = try block(api.Wire, w.wires.items);
+    out.graph.blocks[3] = try block(api.WireEnd, w.ends.items);
+    out.graph.blocks[4] = try block(api.WireSegment, w.segments.items);
+    out.graph.blocks[5] = try block(api.Control, p.rows);
 }

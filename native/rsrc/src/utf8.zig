@@ -1,14 +1,15 @@
 const std = @import("std");
 const builtin = @import("builtin");
-const rows = @import("rows.zig");
+const api = @import("api.zig");
+const lib = @import("labwright_rsrc.zig");
+const schema = @import("schema.zig");
 const doc_file = @import("doc.zig");
-const encoding = @import("encoding.zig");
 const pages = @import("code_pages.zig");
 const envelope = @import("envelope.zig");
 const Doc = doc_file.Doc;
-const Table = rows.Table;
-const Span = rows.Span;
-const Encoding = encoding.Encoding;
+const Table = api.Table;
+const Span = api.Span;
+const Encoding = api.TextEncoding;
 const gpa = doc_file.gpa;
 
 extern fn libdeflate_deflate_decompress(d: *envelope.Decompressor, in: [*]const u8, in_len: usize, out: [*]u8, out_len: usize, actual: ?*usize) envelope.Result;
@@ -245,19 +246,20 @@ pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, 
     const pool = doc.pool();
     const endian = builtin.cpu.arch.endian();
     for (0..Table.count) |t| {
-        if (t == Table.utf8_text.id()) continue;
-        const info = rows.lw_describe(@intCast(t)) orelse continue;
-        if (info.layer == @backingInt(rows.Layer.catalog)) continue;
+        const table: Table = @fromBackingInt(@as(u16, @intCast(t)));
+        if (table == .utf8_text) continue;
+        const info = schema.describe(table);
+        if (info.layer == .catalog) continue;
         const block = tables[t] orelse continue;
         for (info.fields[0..info.field_count]) |f| {
-            const cases: []const rows.Case = if (f.cases) |c| c[0..f.case_count] else &.{};
-            const selector: ?rows.Field = if (f.selector) |name| for (info.fields[0..info.field_count]) |g| {
+            const cases: []const lib.Case = if (f.cases) |c| c[0..f.case_count] else &.{};
+            const selector: ?lib.Field = if (f.selector) |name| for (info.fields[0..info.field_count]) |g| {
                 if (std.mem.orderZ(u8, g.name, name) == .eq) break g;
             } else null else null;
             const by_case = for (cases) |c| {
-                if (c.type == @backingInt(rows.FieldType.text)) break true;
+                if (c.type == .text) break true;
             } else false;
-            if (f.type != @backingInt(rows.FieldType.text) and !by_case) continue;
+            if (f.type != .text and !by_case) continue;
             for (0..block.count) |r| {
                 if (by_case) {
                     const sel = selector orelse continue;
@@ -265,7 +267,7 @@ pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, 
                     var v: u32 = 0;
                     for (0..sel.size) |k| v |= @as(u32, raw[k]) << @intCast(8 * k);
                     const holds = for (cases) |c| {
-                        if (v & c.mask == c.value) break c.type == @backingInt(rows.FieldType.text);
+                        if (v & c.mask == c.value) break c.type == .text;
                     } else false;
                     if (!holds) continue;
                 }
@@ -286,7 +288,7 @@ pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, 
     out.shrinkRetainingCapacity(kept);
 }
 
-pub const Built = struct { rows: []rows.Utf8Text, pool: ?[]u8 };
+pub const Built = struct { rows: []api.Utf8Text, pool: ?[]u8 };
 
 pub fn build(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, e: Encoding) error{ OutOfMemory, TooLarge }!Built {
     try load();
@@ -298,18 +300,18 @@ pub fn build(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, e: E
     var bytes: std.ArrayList(u8) = .empty;
     defer bytes.deinit(gpa);
     try bytes.appendSlice(gpa, pool);
-    const out = try gpa.alloc(rows.Utf8Text, spans.items.len);
+    const out = try gpa.alloc(api.Utf8Text, spans.items.len);
     errdefer gpa.free(out);
     for (spans.items, out) |s, *o| {
         const text = pool[s.at..][0..s.len];
         if (e == .utf_8 and std.unicode.utf8ValidateSlice(text)) {
-            o.* = .{ .source = s, .utf8 = s };
+            o.* = .{ .source = .of(s), .utf8 = .of(s) };
             continue;
         }
         const at = bytes.items.len;
         _ = try convert(e, text, &bytes);
         if (bytes.items.len > std.math.maxInt(u32)) return error.TooLarge;
-        o.* = .{ .source = s, .utf8 = .{ .at = @intCast(at), .len = @intCast(bytes.items.len - at) } };
+        o.* = .{ .source = .of(s), .utf8 = .{ .at = @intCast(at), .len = @intCast(bytes.items.len - at) } };
     }
     if (bytes.items.len == pool.len) return .{ .rows = out, .pool = null };
     return .{ .rows = out, .pool = try bytes.toOwnedSlice(gpa) };

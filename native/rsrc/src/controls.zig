@@ -1,28 +1,22 @@
 const std = @import("std");
-const rows = @import("rows.zig");
+const api = @import("api.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
-const types = @import("types.zig");
 const summary = @import("summary.zig");
+const constants = @import("constants.zig");
 const Ctx = graph.Ctx;
-const Table = rows.Table;
 const gpa = doc_file.gpa;
-const none = rows.none;
+const none = api.none;
 
 const ddo_ref = 0x053;
 const bubble_depth = 12;
 const printable_first = 0x20;
 const printable_end = 0x7f;
 
-pub const Range = struct {
-    pub const minimum = 1;
-    pub const maximum = 2;
-};
-
 pub const Out = struct {
-    rows: []rows.Control = &.{},
+    rows: []api.Control = &.{},
     control_of: []u32 = &.{},
-    items: []rows.Text = &.{},
+    items: []api.Text = &.{},
 
     pub fn deinit(o: *Out) void {
         gpa.free(o.items);
@@ -32,11 +26,10 @@ pub const Out = struct {
 };
 
 fn paneTerminals(c: *const Ctx, controls: []const u32, out: []u32) void {
-    const connector = summary.connector(c.doc);
-    if (connector == none) return;
-    const pane = c.doc.get(.type)[connector];
-    if (pane.shape != @backingInt(types.Shape.function)) return;
-    const count = pane.words_count;
+    const connector = summary.connector(c.doc).value() orelse return;
+    const pane = connector.at(c.doc.get(.type));
+    if (pane.shape != .function) return;
+    const count = pane.words.count;
     var unnumbered: u32 = 0;
     var unnumbered_at: u32 = none;
     for (controls, 0..) |r, k| {
@@ -63,12 +56,12 @@ fn paneTerminals(c: *const Ctx, controls: []const u32, out: []u32) void {
 }
 
 pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
-    var list: std.ArrayList(rows.Control) = .empty;
+    var list: std.ArrayList(api.Control) = .empty;
     defer list.deinit(gpa);
     const control_of = try gpa.alloc(u32, c.objects.len);
     errdefer gpa.free(control_of);
     @memset(control_of, none);
-    var items: std.ArrayList(rows.Text) = .empty;
+    var items: std.ArrayList(api.Text) = .empty;
     defer items.deinit(gpa);
     var typed: std.ArrayList(u32) = .empty;
     defer typed.deinit(gpa);
@@ -76,35 +69,36 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     defer typed_rows.deinit(gpa);
     for (c.objects, 0..) |obj, ri| {
         const r: u32 = @intCast(ri);
-        if (!@import("constants.zig").isControl(c, r)) continue;
+        if (!constants.isControl(c, r)) continue;
         control_of[r] = @intCast(list.items.len);
         var display: u32 = none;
         if (c.firstRef(r, ddo_ref)) |oid| display = c.findNear(r, oid);
         if (display == none) {
             var it = c.children(r);
             while (it.next()) |k| {
-                const role: @import("api.zig").ClassRole = @fromBackingInt(c.objects[k].role);
-                if (role == .control or (role == .container and c.objects[k].has_bounds != 0)) {
+                const role = c.objects[k].role;
+                if (role == .control or (role == .container and c.objects[k].has_bounds.set)) {
                     display = k;
                     break;
                 }
             }
         }
-        var row: rows.Control = .{ .object = r, .display = display, .type = obj.type, .pane_index = none, .indicator = obj.flags & graph.flag.indicator != 0, .flags = 0, .reserved = 0, .minimum = 0, .maximum = 0, .items_first = @intCast(items.items.len), .items_count = 0, .terminal_node = none, .default_value = none };
+        const items_first: u32 = @intCast(items.items.len);
+        var row: api.Control = .{ .object = .of(r), .display = if (display == none) .none else .of(display), .type = obj.type, .pane_index = .none, .indicator = .{ .set = obj.flags.indicator }, .flags = .{}, .reserved = .zero, .minimum = 0, .maximum = 0, .items = .empty, .terminal_node = .none, .label_row = .none, .default_value = .none };
         if (display != none) {
             const f = c.facts[display];
             if (f.std_min) |v| {
-                row.flags |= Range.minimum;
+                row.flags.has_minimum = true;
                 row.minimum = v;
             }
             if (f.std_max) |v| {
-                row.flags |= Range.maximum;
+                row.flags.has_maximum = true;
                 row.maximum = v;
             }
             const source = itemSource(c, display);
             if (source != none) try parseItems(c, source, &items);
         }
-        row.items_count = @as(u32, @intCast(items.items.len)) - row.items_first;
+        row.items = .{ .first = .of(items_first), .count = @as(u32, @intCast(items.items.len)) - items_first };
         if (c.facts[r].has_type_desc) {
             try typed.append(gpa, r);
             try typed_rows.append(gpa, @intCast(list.items.len));
@@ -115,7 +109,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     defer gpa.free(panes);
     @memset(panes, none);
     paneTerminals(c, typed.items, panes);
-    for (panes, typed_rows.items) |p, row| list.items[row].pane_index = p;
+    for (panes, typed_rows.items) |p, row| list.items[row].pane_index = .of(p);
     const texts = try items.toOwnedSlice(gpa);
     errdefer gpa.free(texts);
     return .{ .rows = try list.toOwnedSlice(gpa), .control_of = control_of, .items = texts };
@@ -161,7 +155,7 @@ pub fn itemSource(c: *const Ctx, display: u32) u32 {
     return none;
 }
 
-pub fn parseItems(c: *const Ctx, r: u32, out: *std.ArrayList(rows.Text)) error{OutOfMemory}!void {
+pub fn parseItems(c: *const Ctx, r: u32, out: *std.ArrayList(api.Text)) error{OutOfMemory}!void {
     const rec = c.records[c.facts[r].string_table];
     const bytes = c.pool[rec.value..][0..rec.extent];
     var i: usize = 0;
@@ -175,35 +169,37 @@ pub fn parseItems(c: *const Ctx, r: u32, out: *std.ArrayList(rows.Text)) error{O
 }
 
 fn partRole(c: *const Ctx, r: u32) ?u32 {
-    const open = c.objects[r].record;
+    const open = c.objects[r].record.index();
     var k = open + 1;
     while (k < c.records[open].end) {
         const rec = c.records[k];
-        if (rec.shape == @backingInt(rows.Shape.object)) {
+        if (rec.shape == .object) {
             k = rec.end;
             continue;
         }
-        if (rec.shape == @backingInt(rows.Shape.number) and rec.id == graph.attr.part_role) return rec.value;
+        if (rec.shape == .number and rec.id == graph.attr.part_role) return rec.value;
         k += 1;
     }
     return null;
 }
 
-pub fn labelAll(c: *const Ctx, list: []rows.Control, labels: []const rows.Label) error{OutOfMemory}!void {
-    const of_owner = try gpa.alloc(u32, c.objects.len);
+pub fn labelAll(c: *const Ctx, list: []api.Control, labels: []const api.Label) error{OutOfMemory}!void {
+    const of_owner = try gpa.alloc(api.Optional(api.Ref(.label)), c.objects.len);
     defer gpa.free(of_owner);
-    @memset(of_owner, none);
+    @memset(of_owner, .none);
     for (labels, 0..) |l, k| {
-        if (l.owner != none and of_owner[l.owner] == none and partRole(c, l.object) == graph.part_role.label) of_owner[l.owner] = @intCast(k);
+        const owner = l.owner.index();
+        if (owner != none and of_owner[owner] == .none and partRole(c, l.object.index()) == graph.part_role.label) of_owner[owner] = .of(k);
     }
     for (list) |*row| {
-        if (row.display != none and of_owner[row.display] != none) {
-            row.label_row = of_owner[row.display];
+        const shown: api.Optional(api.Ref(.label)) = if (row.display.index()) |d| of_owner[d] else .none;
+        if (shown != .none) {
+            row.label_row = shown;
             continue;
         }
-        var it = c.children(row.object);
+        var it = c.children(row.object.index());
         while (it.next()) |k| {
-            if (of_owner[k] == none) continue;
+            if (of_owner[k] == .none) continue;
             row.label_row = of_owner[k];
             break;
         }

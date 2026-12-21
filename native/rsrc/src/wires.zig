@@ -1,5 +1,5 @@
 const std = @import("std");
-const rows = @import("rows.zig");
+const api = @import("api.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
 const route = @import("route.zig");
@@ -10,16 +10,8 @@ const Ctx = graph.Ctx;
 const Rect = graph.Rect;
 const Point = route.Point;
 const class = graph.class;
-const Shape = rows.Shape;
 const gpa = doc_file.gpa;
-const none = rows.none;
-
-pub const Fidelity = enum(u8) { none, walked, closed, stub };
-pub const Known = struct {
-    pub const type_code = 1;
-    pub const dimensions = 2;
-    pub const ends_disagree = 4;
-};
+const none = api.none;
 
 pub const max_ends = 512;
 const min_branch_ends = 3;
@@ -61,9 +53,9 @@ pub fn arrayDims(kind: u32) ?u32 {
 }
 
 pub const Out = struct {
-    wires: std.ArrayList(rows.Wire) = .empty,
-    ends: std.ArrayList(rows.WireEnd) = .empty,
-    segments: std.ArrayList(rows.WireSegment) = .empty,
+    wires: std.ArrayList(api.Wire) = .empty,
+    ends: std.ArrayList(api.WireEnd) = .empty,
+    segments: std.ArrayList(api.WireSegment) = .empty,
     paths: std.ArrayList(Path) = .empty,
     nodes: std.ArrayList(PathNode) = .empty,
     wire_of: []u32 = &.{},
@@ -83,7 +75,7 @@ pub const PathKind = enum(u8) { none, points, tree };
 
 pub const Path = struct { kind: PathKind = .none, first: u32 = 0, count: u32 = 0, closing: ?Point = null, slack: ?Point = null, face: route.FaceEnd = .none, head_walk: bool = false, patched: bool = false, source_patched: bool = false };
 
-pub const PathNode = struct { p: Point, shape: u16 = 0, starts_run: bool = false, leaf_end: u16 = 0 };
+pub const PathNode = struct { p: Point, shape: api.Junction = .none, starts_run: bool = false, leaf_end: u16 = 0 };
 
 pub const Ends = struct {
     n: usize = 0,
@@ -107,7 +99,7 @@ fn fill(x: *const attach.Index, ends: *Ends) void {
     }
 }
 
-fn twoPoints(x: *const attach.Index, r: *const route.Two, ends: *const Ends, out: *route.Bends) Fidelity {
+fn twoPoints(x: *const attach.Index, r: *const route.Two, ends: *const Ends, out: *route.Bends) api.RouteFidelity {
     const pairs = [_][2]?Point{
         .{ ends.point[0], ends.strip[1] },
         .{ ends.alt[0], ends.strip[1] },
@@ -152,7 +144,7 @@ fn closesOnMeasuredAxis(x: *const attach.Index, r: *const route.Two, ends: *cons
     return route.closed(r, head, destination, out);
 }
 
-fn dcoChildTier(x: *const attach.Index, r: *const route.Two, ends: *const Ends, out: *route.Bends) Fidelity {
+fn dcoChildTier(x: *const attach.Index, r: *const route.Two, ends: *const Ends, out: *route.Bends) api.RouteFidelity {
     const fallback = [2]?attach.DcoChild{ x.dcoChild(ends.rows[0]), x.dcoChild(ends.rows[1]) };
     const uses = [2]bool{ ends.point[0] == null and fallback[0] != null, ends.point[1] == null and fallback[1] != null };
     if (!uses[0] and !uses[1]) return .none;
@@ -232,7 +224,7 @@ fn unclaimed(t: *route.Tree) void {
     @memset(t.owner[0..t.runs], 0);
 }
 
-fn shippable(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) Fidelity {
+fn shippable(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) api.RouteFidelity {
     if (ends.n < min_branch_ends) return .none;
     if (ends.point[0] == null) return reverseSolved(r, ends, tree);
     for ([_]?Point{ ends.point[0], ends.alt[0] }) |o| {
@@ -295,7 +287,7 @@ fn adopt(ends: *const Ends, tree: *route.Tree, origin: Point) void {
     }
 }
 
-pub fn reverseSolved(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) Fidelity {
+pub fn reverseSolved(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) api.RouteFidelity {
     const head = ends.anchor[0] orelse return .none;
     route.walkBranch(r, .{ .x = 0, .y = 0 }, tree);
     if (tree.runs != ends.n - 1) return .none;
@@ -328,7 +320,7 @@ pub fn reverseSolved(r: *const route.Branch, ends: *const Ends, tree: *route.Tre
     return if (closes) .walked else .none;
 }
 
-fn dcoChildTree(x: *const attach.Index, r: *const route.Branch, ends: *const Ends, tree: *route.Tree) Fidelity {
+fn dcoChildTree(x: *const attach.Index, r: *const route.Branch, ends: *const Ends, tree: *route.Tree) api.RouteFidelity {
     if (ends.n < min_branch_ends or ends.point[0] != null) return .none;
     const origin = (x.dcoChild(ends.rows[0]) orelse return .none).center;
     route.walkBranch(r, origin, tree);
@@ -351,27 +343,21 @@ fn headWalkCloses(x: *const attach.Index, ends: *const Ends, tree: *route.Tree) 
     return true;
 }
 
-pub const EndHas = struct {
-    pub const anchor = 1;
-    pub const meets = 2;
-    pub const behind = 4;
-};
-
-pub const Placement = enum(u32) { none, route, face, center, closing, stub_straight, stub_bent };
-
-fn corners(r: Rect) [4]i32 {
-    return .{ r.left, r.top, r.right, r.bottom };
+fn corners(r: Rect) api.table.Rect(i32) {
+    return .{ .left = r.left, .top = r.top, .right = r.right, .bottom = r.bottom };
 }
 
-fn endRow(x: *const attach.Index, w: u32, e: u32, oid: u32) rows.WireEnd {
-    var row: rows.WireEnd = .{ .wire = w, .terminal = none, .object = e, .object_oid = oid, .type = none };
+const no_rect: api.table.Rect(i32) = .{ .left = 0, .top = 0, .right = 0, .bottom = 0 };
+
+fn endRow(x: *const attach.Index, w: u32, e: u32, oid: u32) api.WireEnd {
+    var row: api.WireEnd = .{ .wire = .of(w), .terminal = .none, .object = .of(e), .object_oid = oid, .type = .none, .flags = .{}, .anchor = no_rect, .meets = no_rect, .segment = .none, .segment_point = 0, .placement = .none, .heading = .{ .x = 0, .y = 0 } };
     if (e == none) return row;
     if (x.anchor(e)) |a| {
-        row.flags |= EndHas.anchor;
+        row.flags.has_anchor = true;
         row.anchor = corners(a);
     }
     if (x.attachRect(e)) |m| {
-        row.flags |= EndHas.meets;
+        row.flags.has_meets = true;
         row.meets = corners(m);
     }
     return row;
@@ -380,11 +366,10 @@ fn endRow(x: *const attach.Index, w: u32, e: u32, oid: u32) rows.WireEnd {
 pub fn tableBytes(c: *const Ctx, row: u32, buf: *[4]u8) ?[]const u8 {
     if (row == none) return null;
     const rec = c.records[row];
-    switch (@as(Shape, @fromBackingInt(rec.shape))) {
+    switch (rec.shape) {
         .bytes => return c.pool[rec.value..][0..rec.extent],
         .number => {
-            const form: rows.Form = @bitCast(rec.flags);
-            if (rec.extent == 0 or form.flag_set) return null;
+            if (rec.extent == 0 or rec.flags.one) return null;
             std.mem.writeInt(u32, buf, rec.value, .big);
             return buf[4 - rec.extent ..];
         },
@@ -407,20 +392,20 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out) er
     defer gpa.destroy(bends);
     const tree = try gpa.create(route.Tree);
     defer gpa.destroy(tree);
-    for (c.objects, 0..) |obj, ri| {
+    for (0..c.objects.len) |ri| {
         const r: u32 = @intCast(ri);
-        if (obj.class_code != class.signal or !c.isDiagram(r)) continue;
+        if (c.code(r) != class.signal or !c.isDiagram(r)) continue;
         const f = c.facts[r];
         const w: u32 = @intCast(o.wires.items.len);
         o.wire_of[r] = w;
-        var row: rows.Wire = .{ .object = r, .type_code = 0, .dimensions = 0, .route_fidelity = @backingInt(Fidelity.none), .flags = 0, .type_depth = 0, .type = none, .frame = nodes.frameOf(c, s, r), .inside = none, .net = none, .source = none, .ends_first = @intCast(o.ends.items.len), .ends_count = 0, .segments_first = @intCast(o.segments.items.len), .segments_count = 0 };
+        var row: api.Wire = .{ .object = .of(r), .type_code = @fromBackingInt(0), .dimensions = 0, .route_fidelity = .none, .flags = .{}, .type_depth = 0, .reserved_1 = .zero, .reserved_2 = .zero, .type = .none, .frame = .of(nodes.frameOf(c, s, r)), .inside = .none, .net = none, .net_type = .none, .net_carries = @fromBackingInt(0), .reserved_3 = .zero, .reserved_4 = .zero, .net_flags = .{}, .source = .none, .ends = .{ .first = .of(o.ends.items.len), .count = 0 }, .segments = .{ .first = .of(o.segments.items.len), .count = 0 } };
         if (f.signal_kind) |k| {
-            row.type_code = @truncate(k & type_mask);
+            row.type_code = @fromBackingInt(@as(u8, @truncate(k & type_mask)));
             row.type_depth = @intCast((k >> depth_shift) & depth_mask);
-            row.flags |= Known.type_code;
+            row.flags.has_type_code = true;
             if (arrayDims(k)) |d| {
                 row.dimensions = @intCast(d);
-                row.flags |= Known.dimensions;
+                row.flags.has_dimensions = true;
             } else o.unknown_dims += 1;
         }
         ends.n = 0;
@@ -433,20 +418,20 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out) er
                 ends.n += 1;
             }
         }
-        row.ends_count = @as(u32, @intCast(o.ends.items.len)) - row.ends_first;
+        row.ends.count = @as(u32, @intCast(o.ends.items.len)) - row.ends.first.index();
         var path: Path = .{};
         var buf: [4]u8 = undefined;
         if (tableBytes(c, f.wire_table, &buf)) |table| {
-            if (row.ends_count == 2 and route.decodeTwo(table, two)) {
+            if (row.ends.count == 2 and route.decodeTwo(table, two)) {
                 fill(x, ends);
                 var fidelity = twoPoints(x, two, ends, bends);
                 if (fidelity == .none and closesOnMeasuredAxis(x, two, ends, bends)) fidelity = .closed;
-                row.route_fidelity = @backingInt(fidelity);
+                row.route_fidelity = fidelity;
                 if (fidelity != .none) {
                     path = .{ .kind = .points, .first = @intCast(o.nodes.items.len), .closing = bends.closing_step, .slack = bends.head_slack, .face = bends.face };
                     for (bends.slice(), 0..) |p, k| try o.nodes.append(gpa, .{ .p = p, .starts_run = k == 0 });
                 }
-            } else if (row.ends_count >= min_branch_ends and row.ends_count == ends.n and route.decodeBranch(table, branch)) {
+            } else if (row.ends.count >= min_branch_ends and row.ends.count == ends.n and route.decodeBranch(table, branch)) {
                 fill(x, ends);
                 var fidelity = shippable(branch, ends, tree);
                 if (fidelity == .none) fidelity = dcoChildTree(x, branch, ends, tree);
@@ -459,12 +444,12 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out) er
                         }
                     }
                 }
-                row.route_fidelity = @backingInt(fidelity);
+                row.route_fidelity = fidelity;
                 if (fidelity != .none) {
                     path = .{ .kind = .tree, .first = @intCast(o.nodes.items.len), .head_walk = path.head_walk };
                     for (0..tree.runs) |k| {
                         const run = tree.run(@intCast(k));
-                        for (run, 0..) |p, q| try o.nodes.append(gpa, .{ .p = p, .shape = @backingInt(tree.shapeAt(p)), .starts_run = q == 0, .leaf_end = if (q + 1 == run.len) tree.owner[k] else 0 });
+                        for (run, 0..) |p, q| try o.nodes.append(gpa, .{ .p = p, .shape = tree.shapeAt(p), .starts_run = q == 0, .leaf_end = if (q + 1 == run.len) tree.owner[k] else 0 });
                     }
                 }
             }

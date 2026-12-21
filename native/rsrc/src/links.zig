@@ -1,100 +1,61 @@
 const std = @import("std");
-const rows = @import("rows.zig");
-const be16 = rows.be16;
-const be32 = rows.be32;
+const api = @import("api.zig");
 const doc_file = @import("doc.zig");
 const types = @import("types.zig");
+const be16 = types.be16;
+const be32 = types.be32;
 const Builder = doc_file.Builder;
-const Span = rows.Span;
+const Span = api.Span;
+const Fourcc = api.Fourcc;
+const Slot = api.LinkSlot;
 const gpa = doc_file.gpa;
 const Out = types.Out;
 
-pub const PartKind = enum(u16) { name, path, text, number, words, skip, _ };
-
 pub const Name = struct { first: u32, count: u32 };
 
-pub fn firstName(parts: []const rows.LinkPart, link: rows.Link) ?Name {
-    for (parts[link.parts_first..][0..link.parts_count]) |p| {
-        if (p.kind == @backingInt(PartKind.name)) return .{ .first = p.value, .count = p.extent };
+pub fn firstName(parts: []const api.LinkPart, link: api.Link) ?Name {
+    for (link.parts.of(parts)) |p| {
+        if (p.kind == .name) return .{ .first = p.value, .count = p.extent };
     }
     return null;
 }
 
 pub const Framing = enum { name, owners, path, pascal_padded, pascal, counted, fixed, number, words, skip, counted_skip };
 
-pub const Slot = enum(u16) {
-    basic_name,
-    basic_path,
-    path_empty_tail,
-    basic_tail,
-    two_word,
-    vi_reference_flag,
-    vi_reference,
-    typed_tail,
-    offsets,
-    legacy_offsets,
-    heap_path,
-    sub_vi_name,
-    flag,
-    fixed_skip,
-    name,
-    path,
-    boolean,
-    string,
-    count,
-    api_cache_head,
-    api_cache,
-    heap_api_offsets,
-    file_tail,
-    assembly_path,
-    assembly_name,
-    function_name,
-    type_descriptor,
-    top_index,
-    member_owners,
-    member_length,
-    member_tag,
-    member_name,
-    guid,
-    api_cache_data,
-    _,
+fn padOf(s: Slot) usize {
+    return switch (s) {
+        .basic_name, .member_owners, .api_cache_head, .heap_api_offsets, .file_tail => 4,
+        .basic_path, .assembly_path => 2,
+        else => 0,
+    };
+}
 
-    pub fn pad(s: Slot) usize {
-        return switch (s) {
-            .basic_name, .member_owners, .api_cache_head, .heap_api_offsets, .file_tail => 4,
-            .basic_path, .assembly_path => 2,
-            else => 0,
-        };
-    }
+fn framingOf(s: Slot) Framing {
+    return switch (s) {
+        .basic_name, .name => .name,
+        .member_owners => .owners,
+        .basic_path, .heap_path, .path, .assembly_path => .path,
+        .sub_vi_name, .function_name => .pascal_padded,
+        .assembly_name, .member_name => .pascal,
+        .guid => .fixed,
+        .string => .counted,
+        .two_word, .vi_reference_flag, .flag, .boolean, .count, .top_index, .member_length, .member_tag, .path_empty_tail, .basic_tail, .vi_reference, .typed_tail, .fixed_skip, .api_cache_head, .api_cache, .file_tail => .number,
+        .offsets, .legacy_offsets, .heap_api_offsets => .words,
+        .type_descriptor => .skip,
+        .api_cache_data => .counted_skip,
+    };
+}
 
-    pub fn framing(s: Slot) ?Framing {
-        return switch (s) {
-            .basic_name, .name => .name,
-            .member_owners => .owners,
-            .basic_path, .heap_path, .path, .assembly_path => .path,
-            .sub_vi_name, .function_name => .pascal_padded,
-            .assembly_name, .member_name => .pascal,
-            .guid => .fixed,
-            .string => .counted,
-            .two_word, .vi_reference_flag, .flag, .boolean, .count, .top_index, .member_length, .member_tag, .path_empty_tail, .basic_tail, .vi_reference, .typed_tail, .fixed_skip, .api_cache_head, .api_cache, .file_tail => .number,
-            .offsets, .legacy_offsets, .heap_api_offsets => .words,
-            .type_descriptor => .skip,
-            .api_cache_data => .counted_skip,
-            _ => null,
-        };
-    }
-
-    pub fn kind(s: Slot) ?PartKind {
-        return switch (s.framing() orelse return null) {
-            .name, .owners => .name,
-            .path => .path,
-            .pascal_padded, .pascal, .counted, .fixed => .text,
-            .number => .number,
-            .words => .words,
-            .skip, .counted_skip => .skip,
-        };
-    }
-};
+pub fn kindOf(s: Slot) api.LinkPartKind {
+    return switch (framingOf(s)) {
+        .name, .owners => .name,
+        .path => .path,
+        .pascal_padded, .pascal, .counted, .fixed => .text,
+        .number => .number,
+        .words => .words,
+        .skip, .counted_skip => .skip,
+    };
+}
 
 const pre86_legacy_offsets = Slot.legacy_offsets;
 
@@ -191,14 +152,14 @@ const Cursor = struct {
 
     fn part(c: *Cursor, slot: Slot, value: u32, extent: u32, bytes: Span) error{OutOfMemory}!void {
         c.padded = false;
-        try c.b.link_part.append(gpa, .{ .kind = @backingInt(slot.kind().?), .slot = @backingInt(slot), .value = value, .extent = extent, .bytes = bytes, .rest = .empty });
+        try c.b.link_part.append(gpa, .{ .kind = kindOf(slot), .slot = slot, .value = value, .extent = extent, .bytes = .of(bytes), .rest = .empty });
     }
 
     fn skip(c: *Cursor, slot: Slot, n: usize) Error!void {
         try c.need(n);
         if (n == 0) return;
         const parts = c.b.link_part.items;
-        if (!c.padded and slot.pad() == 0 and parts.len > c.first_part and parts[parts.len - 1].slot == @backingInt(slot)) {
+        if (!c.padded and padOf(slot) == 0 and parts.len > c.first_part and parts[parts.len - 1].slot == slot) {
             const last = &parts[parts.len - 1];
             if (last.rest.at + last.rest.len == c.base + c.at) {
                 last.rest.len += @intCast(n);
@@ -207,7 +168,7 @@ const Cursor = struct {
             }
         }
         try c.part(slot, 0, 0, .empty);
-        c.b.link_part.items[c.b.link_part.items.len - 1].rest = c.span(c.at, n);
+        c.b.link_part.items[c.b.link_part.items.len - 1].rest = .of(c.span(c.at, n));
         c.at += n;
     }
 
@@ -260,7 +221,7 @@ const Cursor = struct {
             try c.need(1);
             const len: usize = c.body[c.at];
             try c.need(1 + len);
-            try c.b.text.append(gpa, .{ .text = c.span(c.at + 1, len) });
+            try c.b.text.append(gpa, .{ .text = .of(c.span(c.at + 1, len)) });
             c.at += 1 + len;
         }
         try c.part(slot, first, n, .empty);
@@ -275,7 +236,7 @@ const Cursor = struct {
             try c.need(1);
             const len: usize = c.body[c.at];
             try c.need(1 + len);
-            try c.b.text.append(gpa, .{ .text = c.span(c.at + 1, len) });
+            try c.b.text.append(gpa, .{ .text = .of(c.span(c.at + 1, len)) });
             c.at += 1 + len;
         }
         try c.part(.member_owners, first, n - member.elements, .empty);
@@ -332,7 +293,7 @@ const Cursor = struct {
         if (n > limit.string) return error.Stop;
         try c.need(4 + @as(usize, n));
         try c.part(slot, 0, 0, .empty);
-        c.b.link_part.items[c.b.link_part.items.len - 1].rest = c.span(c.at + 4, n);
+        c.b.link_part.items[c.b.link_part.items.len - 1].rest = .of(c.span(c.at + 4, n));
         c.at += 4 + @as(usize, n);
     }
 
@@ -522,86 +483,86 @@ const Cursor = struct {
         if (c.from(11, 0, 3)) try c.boolean();
     }
 
-    fn entryBody(c: *Cursor, kind: u32) Error!void {
+    fn entryBody(c: *Cursor, kind: Fourcc) Error!void {
         switch (kind) {
-            rows.fourcc("VILB"), rows.fourcc("IVOV") => try c.basic(),
-            rows.fourcc("IUVI") => {
+            Fourcc.of("VILB"), Fourcc.of("IVOV") => try c.basic(),
+            Fourcc.of("IUVI") => {
                 if (c.from(8, 2, 0)) try c.heapToVi() else try c.offsetSave();
                 if (c.from(8, 0, 0)) try c.pascalPadded(.sub_vi_name);
             },
-            rows.fourcc("VIVI") => {
+            Fourcc.of("VIVI") => {
                 try c.typed();
                 if (c.from(10, 0, 0) and try c.number(.flag, 1) != 0) try c.fixedText(.guid, guid_len);
             },
-            rows.fourcc("VICC"), rows.fourcc("VIPV"), rows.fourcc("VIPR"), rows.fourcc("VIAV") => try c.typed(),
-            rows.fourcc("BSVR") => {
+            Fourcc.of("VICC"), Fourcc.of("VIPV"), Fourcc.of("VIPR"), Fourcc.of("VIAV") => try c.typed(),
+            Fourcc.of("BSVR") => {
                 try c.typed();
                 try c.numbers(.fixed_skip, 4);
             },
-            rows.fourcc("TDCC"), rows.fourcc("PUPV"), rows.fourcc("SVVI") => try c.heapToVi(),
-            rows.fourcc("XNVI") => {
+            Fourcc.of("TDCC"), Fourcc.of("PUPV"), Fourcc.of("SVVI") => try c.heapToVi(),
+            Fourcc.of("XNVI") => {
                 try c.heapToVi();
                 try c.string();
             },
-            rows.fourcc("VIIV") => {
+            Fourcc.of("VIIV") => {
                 try c.typed();
                 try c.qualifiedName(.name);
                 try c.pathRecord(.path);
                 try c.boolean();
             },
-            rows.fourcc("IUIV") => {
+            Fourcc.of("IUIV") => {
                 try c.heapToVi();
                 try c.numbers(.fixed_skip, 2);
             },
-            rows.fourcc("V2CC") => {
+            Fourcc.of("V2CC") => {
                 try c.basic();
                 try c.compileSymbol();
             },
-            rows.fourcc("H2CC") => {
+            Fourcc.of("H2CC") => {
                 try c.offsetSave();
                 try c.compileSymbol();
             },
-            rows.fourcc("DSSV"), rows.fourcc("DSVr"), rows.fourcc("DSSC"), rows.fourcc("NSCR") => try c.offsetSave(),
-            rows.fourcc("DSDS") => {
+            Fourcc.of("DSSV"), Fourcc.of("DSVr"), Fourcc.of("DSSC"), Fourcc.of("NSCR") => try c.offsetSave(),
+            Fourcc.of("DSDS") => {
                 try c.offsetSave();
                 if (c.from(8, 6, 0)) try c.offsets(.offsets);
             },
-            rows.fourcc("DSEF"), rows.fourcc("NEXF") => try c.externalFunction(),
-            rows.fourcc("XNXI"), rows.fourcc("XCXI"), rows.fourcc("HXCI") => {
+            Fourcc.of("DSEF"), Fourcc.of("NEXF") => try c.externalFunction(),
+            Fourcc.of("XNXI"), Fourcc.of("XCXI"), Fourcc.of("HXCI") => {
                 try c.offsetSave();
                 if (c.from(8, 6, 0)) try c.numbers(.fixed_skip, 12);
             },
-            rows.fourcc("VIXN"), rows.fourcc("VIXC") => {
+            Fourcc.of("VIXN"), Fourcc.of("VIXC") => {
                 if (c.pre80()) try c.offsetSave() else try c.basic();
                 try c.numbers(.fixed_skip, 12);
             },
-            rows.fourcc("VIGV") => {
+            Fourcc.of("VIGV") => {
                 try c.typed();
                 try c.numbers(.fixed_skip, 36);
             },
-            rows.fourcc("GUGV") => {
+            Fourcc.of("GUGV") => {
                 try c.heapToVi();
                 try c.numbers(.fixed_skip, 38);
             },
-            rows.fourcc("EiVr") => try c.externalIo(false),
-            rows.fourcc("HpEr") => try c.externalIo(true),
-            rows.fourcc("FPPI"), rows.fourcc("DDPI"), rows.fourcc("VRPI"), rows.fourcc("TCPI"), rows.fourcc("DyOM"), rows.fourcc("PNOM"), rows.fourcc("DRPI"), rows.fourcc("DOPI") => try c.heapApi(),
-            rows.fourcc("VIPI"), rows.fourcc("RVPI") => {
+            Fourcc.of("EiVr") => try c.externalIo(false),
+            Fourcc.of("HpEr") => try c.externalIo(true),
+            Fourcc.of("FPPI"), Fourcc.of("DDPI"), Fourcc.of("VRPI"), Fourcc.of("TCPI"), Fourcc.of("DyOM"), Fourcc.of("PNOM"), Fourcc.of("DRPI"), Fourcc.of("DOPI") => try c.heapApi(),
+            Fourcc.of("VIPI"), Fourcc.of("RVPI") => {
                 try c.memberBasic();
                 try c.apiCache();
             },
-            rows.fourcc("RCFL") => try c.heapToResourceFile(),
-            rows.fourcc("AXVT"), rows.fourcc("AXDT") => {
+            Fourcc.of("RCFL") => try c.heapToResourceFile(),
+            Fourcc.of("AXVT"), Fourcc.of("AXDT") => {
                 try c.offsetSave();
                 try c.numbers(.fixed_skip, 40);
             },
-            rows.fourcc("DNDA"), rows.fourcc("DNCL") => try c.heapToAssembly(),
-            rows.fourcc("DNVA"), rows.fourcc("DNVC") => {
+            Fourcc.of("DNDA"), Fourcc.of("DNCL") => try c.heapToAssembly(),
+            Fourcc.of("DNVA"), Fourcc.of("DNVC") => {
                 try c.basic();
                 try c.assemblyPath();
             },
-            rows.fourcc("VIVr") => try c.variable(false),
-            rows.fourcc("HpVr") => try c.variable(true),
+            Fourcc.of("VIVr") => try c.variable(false),
+            Fourcc.of("HpVr") => try c.variable(true),
             else => return error.Stop,
         }
     }
@@ -623,16 +584,14 @@ fn restore(b: *Builder, m: Marks) void {
 fn one(c: *Cursor, terminator: usize) Error!void {
     if (entry.head_len > terminator -| c.at or c.at > terminator) return error.Stop;
     if (be16(c.body, c.at) != entry.format) return error.Stop;
-    const kind = be32(c.body, c.at + 2);
+    const kind: Fourcc = @fromBackingInt(be32(c.body, c.at + 2));
     c.at += entry.head_len;
-    const parts_first: u32 = @intCast(c.b.link_part.items.len);
+    const parts_first = c.b.link_part.items.len;
     c.first_part = parts_first;
     c.padded = false;
     try c.entryBody(kind);
     if (c.at > terminator) return error.Stop;
-    const parts = c.b.link_part.items[parts_first..];
-    const link: rows.Link = .{ .kind = kind, .parts_first = parts_first, .parts_count = @intCast(parts.len) };
-    try c.b.link.append(gpa, link);
+    try c.b.link.append(gpa, .{ .kind = kind, .parts = .{ .first = .of(parts_first), .count = @intCast(c.b.link_part.items.len - parts_first) } });
 }
 
 const Walk = struct { links: u32, stop: ?usize };
@@ -661,20 +620,18 @@ pub fn decode(b: *Builder, body: []const u8, base: u32, section: u32, version_wo
         const m = marks(b);
         var c: Cursor = .{ .b = b, .body = body, .base = base, .at = place.at, .version = version };
         const count = be32(body, place.at - header.count_len);
-        const links_first: u32 = @intCast(b.link.items.len);
+        const links_first = b.link.items.len;
         const walked = (try walkEntries(&c, count, place.at)) orelse {
             restore(b, m);
             continue;
         };
-        var row: rows.LinkList = .{ .section = section, .version = be16(body, 0), .has_library = @intFromBool(place.library), .root = be32(body, header.root_at), .qualified_name = .empty, .words_first = @intCast(b.word.items.len), .words_count = 0, .links_first = links_first, .links_count = walked.links, .rest = .empty };
+        var row: api.LinkList = .{ .section = .of(section), .version = be16(body, 0), .has_library = .{ .set = place.library }, .root = @fromBackingInt(be32(body, header.root_at)), .qualified_name = .empty, .words = .{ .first = .of(b.word.items.len), .count = 0 }, .links = .{ .first = .of(links_first), .count = walked.links }, .rest = .empty };
         if (place.library) {
             row.qualified_name = .{ .at = base + header.name_at + 1, .len = @intCast(name_len) };
             const words_at = header.name_at + types.pascalPadded(name_len);
             const wn: usize = be16(body, words_at);
-            const words_first: u32 = @intCast(b.word.items.len);
             for (0..wn) |i| try b.word.append(gpa, .{ .value = be16(body, words_at + 2 + 2 * i) });
-            row.words_first = words_first;
-            row.words_count = @intCast(wn);
+            row.words.count = @intCast(wn);
         }
         const index: u32 = @intCast(b.link_list.items.len);
         if (walked.stop) |stop| {
@@ -718,16 +675,16 @@ fn walkEntries(c: *Cursor, count: u32, start: usize) error{OutOfMemory}!?Walk {
     return .{ .links = done - 1, .stop = last_at };
 }
 
-pub fn entryHead(out: *Out, kind: u32) error{OutOfMemory}!void {
+pub fn entryHead(out: *Out, kind: Fourcc) error{OutOfMemory}!void {
     try types.put16(out, entry.format);
-    try types.put32(out, kind);
+    try types.put32(out, @backingInt(kind));
 }
 
 pub const View = struct {
     t: *const types.View,
-    lists: []const rows.LinkList,
-    links: []const rows.Link,
-    parts: []const rows.LinkPart,
+    lists: []const api.LinkList,
+    links: []const api.Link,
+    parts: []const api.LinkPart,
 };
 
 pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
@@ -735,14 +692,14 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
     const l = v.lists[row];
     const start = out.list.items.len;
     try types.put16(out, l.version);
-    try types.put32(out, l.root);
-    if (l.has_library != 0) {
+    try types.put32(out, @backingInt(l.root));
+    if (l.has_library.set) {
         const name = tv.bytesOf(l.qualified_name);
         try out.append(gpa, @truncate(name.len));
         try out.appendSlice(gpa, name);
         try out.markField(.link_list, row, "qualified_name", out.at() - name.len);
         if ((1 + name.len) & 1 != 0) try out.append(gpa, 0);
-        try types.encodeWords16(tv, out, l.words_first, l.words_count);
+        try types.encodeWords16(tv, out, l.words.first.index(), l.words.count);
     }
     const count_dev = if (tv.overrides.get(doc_file.overrideKey(.link_count, row))) |o| o.span else null;
     if (count_dev) |s| if (s.len != header.count_len) return error.Invalid;
@@ -750,15 +707,15 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
         const at = out.at();
         try out.appendSlice(gpa, tv.bytesOf(s));
         try out.mark(.deviation, tv.overrides.get(doc_file.overrideKey(.link_count, row)).?.row, at);
-    } else try types.put32(out, l.links_count);
-    for (v.links[l.links_first..][0..l.links_count], 0..) |link, li| {
+    } else try types.put32(out, l.links.count);
+    for (l.links.of(v.links), l.links.first.index()..) |link, link_row| {
         const link_at = out.at();
         try entryHead(out, link.kind);
-        for (v.parts[link.parts_first..][0..link.parts_count], 0..) |p, pi| {
-            const slot: Slot = @fromBackingInt(p.slot);
-            const framing = slot.framing() orelse return error.Invalid;
-            if (@backingInt(slot.kind().?) != p.kind) return error.Invalid;
-            const pad = slot.pad();
+        for (link.parts.of(v.parts), link.parts.first.index()..) |p, part_index| {
+            const part_row: u32 = @intCast(part_index);
+            const framing = framingOf(p.slot);
+            if (kindOf(p.slot) != p.kind) return error.Invalid;
+            const pad = padOf(p.slot);
             if (pad != 0) {
                 const over = (out.list.items.len - start) % pad;
                 if (over != 0) try out.appendNTimes(gpa, 0, pad - over);
@@ -784,27 +741,27 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
                     try types.put32(out, p.value);
                     try types.put32(out, @intCast(bytes.len));
                     try out.appendSlice(gpa, bytes);
-                    try out.markField(.link_part, link.parts_first + @as(u32, @intCast(pi)), "bytes", out.at() - bytes.len);
+                    try out.markField(.link_part, part_row, "bytes", out.at() - bytes.len);
                 },
                 .pascal_padded => {
                     try out.append(gpa, @truncate(bytes.len));
                     try out.appendSlice(gpa, bytes);
-                    try out.markField(.link_part, link.parts_first + @as(u32, @intCast(pi)), "bytes", out.at() - bytes.len);
+                    try out.markField(.link_part, part_row, "bytes", out.at() - bytes.len);
                     if (bytes.len % 2 == 0) try out.append(gpa, 0);
                 },
                 .pascal => {
                     try out.append(gpa, @truncate(bytes.len));
                     try out.appendSlice(gpa, bytes);
-                    try out.markField(.link_part, link.parts_first + @as(u32, @intCast(pi)), "bytes", out.at() - bytes.len);
+                    try out.markField(.link_part, part_row, "bytes", out.at() - bytes.len);
                 },
                 .counted => {
                     try types.put32(out, @intCast(bytes.len));
                     try out.appendSlice(gpa, bytes);
-                    try out.markField(.link_part, link.parts_first + @as(u32, @intCast(pi)), "bytes", out.at() - bytes.len);
+                    try out.markField(.link_part, part_row, "bytes", out.at() - bytes.len);
                 },
                 .fixed => {
                     try out.appendSlice(gpa, bytes);
-                    try out.markField(.link_part, link.parts_first + @as(u32, @intCast(pi)), "bytes", out.at() - bytes.len);
+                    try out.markField(.link_part, part_row, "bytes", out.at() - bytes.len);
                 },
                 .number => {
                     var i: usize = p.extent;
@@ -825,16 +782,16 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
                 .counted_skip => {
                     try types.put32(out, p.rest.len);
                     try out.appendSlice(gpa, tv.bytesOf(p.rest));
-                    try out.markField(.link_part, link.parts_first + @as(u32, @intCast(pi)), "rest", out.at() - p.rest.len);
+                    try out.markField(.link_part, part_row, "rest", out.at() - p.rest.len);
                 },
                 .skip => {
                     try out.appendSlice(gpa, tv.bytesOf(p.rest));
-                    try out.markField(.link_part, link.parts_first + @as(u32, @intCast(pi)), "rest", out.at() - p.rest.len);
+                    try out.markField(.link_part, part_row, "rest", out.at() - p.rest.len);
                 },
             }
-            try out.mark(.link_part, link.parts_first + @as(u32, @intCast(pi)), part_at);
+            try out.mark(.link_part, part_row, part_at);
         }
-        try out.mark(.link, l.links_first + @as(u32, @intCast(li)), link_at);
+        try out.mark(.link, @intCast(link_row), link_at);
     }
     if (l.rest.len != 0) {
         try out.appendSlice(gpa, tv.bytesOf(l.rest));

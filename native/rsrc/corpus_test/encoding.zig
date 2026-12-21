@@ -9,7 +9,7 @@ const Span = law.lw.BytesSpan;
 
 const all_tables = std.enums.values(Table)[0..Table.count].*;
 
-const bases = std.enums.values(enc.Basis);
+const bases = std.enums.values(law.types.TextEncodingBasis);
 
 fn verdictOf(ctx: *Ctx) enc.Verdict {
     var spans: std.ArrayList(Span) = .empty;
@@ -96,7 +96,7 @@ fn utf8TextValid(ctx: *Ctx) void {
 fn utf8TextByEncoding(ctx: *Ctx) void {
     const summary = ctx.rows(.summary);
     if (summary.len == 0) return;
-    const e: enc.Encoding = @fromBackingInt(@backingInt(summary[0].text_encoding));
+    const e = summary[0].text_encoding;
     var out: std.ArrayList(u8) = .empty;
     defer out.deinit(law.internal.doc.gpa);
     for (ctx.rows(.utf8_text), 0..) |t, r| {

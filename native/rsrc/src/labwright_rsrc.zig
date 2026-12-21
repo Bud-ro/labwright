@@ -1,5 +1,4 @@
 const std = @import("std");
-const row_types = @import("rows.zig");
 const schema = @import("schema.zig");
 const doc_file = @import("doc.zig");
 const parse_file = @import("parse.zig");
@@ -33,7 +32,7 @@ pub const CatalogSpan = api.table.CatalogText;
 pub const Status = api.Status;
 pub const Layer = api.table.Layer;
 /// How a field's bytes are read, as `describe` gives it.
-pub const FieldType = row_types.FieldType;
+pub const FieldType = enum(u8) { u8, u16, u32, u64, i16, i32, i64, f32, f64, fourcc, table, table_id, span, undecoded, text, row, rows, code, classed, boolean };
 /// One case of a field whose meaning depends on another.
 pub const Case = extern struct { value: u32, mask: u32, type: FieldType, reserved: u8, refers: u16 };
 /// One field of a table as `describe` gives it.
@@ -57,16 +56,7 @@ pub const EmitError = emit_file.Error;
 pub const EmitForm = api.EmitForm;
 
 comptime {
-    for (.{ .{ Case, row_types.Case }, .{ Field, row_types.Field }, .{ TableInfo, row_types.TableInfo } }) |pair| {
-        if (@sizeOf(pair[0]) != @sizeOf(pair[1])) @compileError(@typeName(pair[0]) ++ " is not laid out as the library's own");
-        for (@typeInfo(pair[1]).@"struct".field_names) |name| if (@offsetOf(pair[0], name) != @offsetOf(pair[1], name)) @compileError(@typeName(pair[0]) ++ "." ++ name ++ " is not where the library's own has it");
-    }
     if (row_align != doc_file.row_align) @compileError("rows are not aligned as the document holds them");
-    @setEvalBranchQuota(100_000);
-    for (0..Table.count) |i| {
-        const t: Table = @fromBackingInt(i);
-        if (@sizeOf(Row(t)) != @sizeOf(row_types.Row(t))) @compileError(@tagName(t) ++ ": the declared row and the library's own differ in size");
-    }
 }
 
 /// The rows of table `t`.
@@ -120,7 +110,7 @@ pub fn catalogPool() []const u8 {
 
 /// A four-character code as the tables hold it, the first character in the high byte.
 pub fn fourcc(comptime s: *const [4]u8) u32 {
-    return row_types.fourcc(s);
+    return @backingInt(api.Fourcc.of(s));
 }
 
 /// The four characters of a code the tables hold.
@@ -143,7 +133,7 @@ pub fn catalogFind(comptime t: Table, key: Key(t)) ?Row(t) {
 
 /// The fields of table `t` as the declarations give them, built at compile time; static.
 pub fn describe(t: Table) *const TableInfo {
-    return @ptrCast(schema.describe(t.id()).?);
+    return schema.describe(t);
 }
 
 /// The layer of table `t`.
@@ -278,7 +268,7 @@ pub export fn lw_table_count() callconv(.c) u16 {
 /// The size in bytes of a row of `table`, or 0 for a value that is not a table.
 pub export fn lw_row_size(table: OpenTable) callconv(.c) u16 {
     const t = Table.of(@backingInt(table)) orelse return 0;
-    return @intCast(row_types.rowSize(t));
+    return @intCast(schema.rowSize(t));
 }
 
 /// Writes the file that the document's stored tables describe into `out`, and its size into *len
@@ -372,7 +362,7 @@ pub export fn lw_edit_commit(edit: ?*api.Edit, doc: ?*?*Doc, refusal: ?*api.Refu
         e.abort();
         return .bad_argument;
     };
-    return e.commit(dst, @ptrCast(refusal));
+    return e.commit(dst, refusal);
 }
 
 /// Ends the edit without making a document, and releases its reference to the base. Must not be called
@@ -410,7 +400,6 @@ pub const internal = struct {
     pub const paths = @import("paths.zig");
     pub const png = @import("png.zig");
     pub const route = @import("route.zig");
-    pub const rows = @import("rows.zig");
     pub const rules = @import("rules.zig");
     pub const schema = @import("schema.zig");
     pub const structures = @import("structures.zig");

@@ -1,18 +1,20 @@
 const std = @import("std");
-const rows = @import("rows.zig");
+const api = @import("api.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
 const attach = @import("attach.zig");
 const wires = @import("wires.zig");
 const carrier = @import("carrier.zig");
-const terminal_flags = @import("nodes.zig").Flags;
+const types = @import("types.zig");
 const Ctx = graph.Ctx;
 const gpa = doc_file.gpa;
-const none = rows.none;
+const none = api.none;
 
-pub const Flags = struct {
-    pub const err = 1;
-};
+const unknown_carries = types.keyOf(.void_type);
+
+fn says(tv: *const carrier.Types, t: api.Optional(api.Ref(.type))) bool {
+    return if (t.index()) |r| tv.says(r) else false;
+}
 
 const Meeting = enum(u8) { point, box };
 
@@ -67,11 +69,11 @@ fn routeMeetings(j: *const Joiner, path: wires.Path, nodes: []const wires.PathNo
     const run = nodes[path.first..][0..path.count];
     for (run, 0..) |n, i| {
         const last = i + 1 == run.len or run[i + 1].starts_run;
-        if (n.starts_run or i == 0 or last or n.shape != 0) try j.point(n.p);
+        if (n.starts_run or i == 0 or last or n.shape != .none) try j.point(n.p);
     }
 }
 
-pub fn join(c: *const Ctx, x: *const attach.Index, w: *wires.Out, visible: []const bool, terminals: []const rows.Terminal) error{OutOfMemory}!void {
+pub fn join(c: *const Ctx, x: *const attach.Index, w: *wires.Out, visible: []const bool, terminals: []const api.Terminal) error{OutOfMemory}!void {
     const n = w.wires.items.len;
     if (n == 0) return;
     const scratch = try gpa.alloc(u32, 2 * n);
@@ -83,17 +85,19 @@ pub fn join(c: *const Ctx, x: *const attach.Index, w: *wires.Out, visible: []con
     var indexing: std.ArrayList(Indexing) = .empty;
     defer indexing.deinit(gpa);
     for (w.wires.items, visible) |wire, shown| {
-        for (w.ends.items[wire.ends_first..][0..wire.ends_count]) |e| {
-            if (e.object == none or e.terminal == none or terminals[e.terminal].flags & terminal_flags.auto_index == 0) continue;
-            if (x.attachRect(e.object)) |box| try indexing.append(gpa, .{ .space = if (shown) c.range_of[wire.object] else wire.frame, .box = box });
+        for (wire.ends.of(w.ends.items)) |e| {
+            const object = e.object.index() orelse continue;
+            if (e.terminal == .none or !e.terminal.at(terminals).flags.auto_index) continue;
+            if (x.attachRect(object)) |box| try indexing.append(gpa, .{ .space = if (shown) c.range_of[wire.object.index()] else wire.frame.index(), .box = box });
         }
     }
     for (w.wires.items, w.paths.items, visible, 0..) |wire, path, shown, i| {
-        const j: Joiner = .{ .sets = &sets, .owner = &owner, .space = if (shown) c.range_of[wire.object] else wire.frame, .hidden = !shown, .wire = @intCast(i), .indexing = indexing.items };
+        const j: Joiner = .{ .sets = &sets, .owner = &owner, .space = if (shown) c.range_of[wire.object.index()] else wire.frame.index(), .hidden = !shown, .wire = @intCast(i), .indexing = indexing.items };
         try routeMeetings(&j, path, w.nodes.items);
-        for (w.ends.items[wire.ends_first..][0..wire.ends_count]) |e| {
-            if (e.object == none or (e.terminal != none and terminals[e.terminal].flags & terminal_flags.auto_index != 0)) continue;
-            const box = x.attachRect(e.object) orelse continue;
+        for (wire.ends.of(w.ends.items)) |e| {
+            const object = e.object.index() orelse continue;
+            if (e.terminal != .none and e.terminal.at(terminals).flags.auto_index) continue;
+            const box = x.attachRect(object) orelse continue;
             if (box.positive()) try j.meet(.box, .{ box.left, box.top, box.right, box.bottom });
         }
     }
@@ -107,34 +111,34 @@ pub fn join(c: *const Ctx, x: *const attach.Index, w: *wires.Out, visible: []con
     }
     for (w.wires.items) |wire| {
         const head = &w.wires.items[wire.net];
-        if (head.net_type == none and wire.type != none and tv.says(wire.type)) head.net_type = wire.type;
-        for (w.ends.items[wire.ends_first..][0..wire.ends_count]) |e| {
-            if (e.object != none and tv.errorCluster(c.objects[e.object].type)) head.net_flags |= Flags.err;
+        if (head.net_type == .none and says(&tv, wire.type)) head.net_type = wire.type;
+        for (wire.ends.of(w.ends.items)) |e| {
+            const object = e.object.index() orelse continue;
+            if (tv.errorCluster(c.typeOf(object))) head.net_flags.@"error" = true;
         }
     }
     for (w.wires.items) |wire| {
         const head = &w.wires.items[wire.net];
-        if (head.net_type != none) continue;
-        const ends = w.ends.items[wire.ends_first..][0..wire.ends_count];
-        const drivers = if (wire.source != none) w.ends.items[wire.source..][0..1] else ends;
+        if (head.net_type != .none) continue;
+        const drivers = if (wire.source.index()) |source| w.ends.items[source..][0..1] else wire.ends.of(w.ends.items);
         for (drivers) |e| {
-            if (e.object == none) continue;
-            const o = c.objects[e.object];
-            if (o.type != none and tv.says(o.type)) {
+            const object = e.object.index() orelse continue;
+            const o = c.objects[object];
+            if (says(&tv, o.type)) {
                 head.net_type = o.type;
-                head.net_carries = 0;
+                head.net_carries = unknown_carries;
                 break;
             }
-            if (head.net_carries == 0) {
-                const terminal = x.endpointTerminal(e.object);
-                head.net_carries = if (o.carries != 0 or terminal == none) o.carries else c.objects[terminal].carries;
+            if (head.net_carries == unknown_carries) {
+                const terminal = x.endpointTerminal(object);
+                head.net_carries = if (o.carries != unknown_carries or terminal == none) o.carries else c.objects[terminal].carries;
             }
         }
     }
     for (w.wires.items) |*wire| {
         const head = w.wires.items[wire.net];
         wire.net_type = head.net_type;
-        wire.net_carries = if (head.net_type == none) head.net_carries else 0;
+        wire.net_carries = if (head.net_type == .none) head.net_carries else unknown_carries;
         wire.net_flags = head.net_flags;
     }
 }

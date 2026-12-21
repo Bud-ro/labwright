@@ -1,26 +1,14 @@
 const std = @import("std");
 const api = @import("api.zig");
-const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
 const cat = @import("heap_catalogue.zig");
 const Ctx = graph.Ctx;
-const Span = rows.Span;
-const Shape = rows.Shape;
-const Form = rows.Form;
-const Table = rows.Table;
+const Span = api.Span;
+const Kind = api.ObjectTextKind;
+const Tag = api.Key(.tag, api.Fourcc);
 const gpa = doc_file.gpa;
-const none = rows.none;
-
-pub const Kind = enum(u32) { help, tip, format, plot_name, symbol, method, item_label, item, listed, property_item };
-
-pub const LabelFlags = struct {
-    pub const hidden = 1;
-    pub const centered = 2;
-    pub const inset = 4;
-    pub const no_backing = 8;
-    pub const bold = 16;
-};
+const none = api.none;
 
 const opcode = struct {
     const description = 0x19;
@@ -55,9 +43,9 @@ const font_id_bias = 3;
 const bold_weight = 1000;
 
 const tags = struct {
-    const diagram = rows.fourcc("BDHb");
-    const panel = rows.fourcc("FPHb");
-    const ftab = rows.fourcc("FTAB");
+    const diagram: Tag = .of("BDHb");
+    const panel: Tag = .of("FPHb");
+    const ftab: Tag = .of("FTAB");
 };
 
 fn kindOf(id: u8) ?Kind {
@@ -74,18 +62,18 @@ fn kindOf(id: u8) ?Kind {
 
 const Found = struct { object: u32, kind: Kind, record: u32, text: Span };
 
-const Run = struct { start: u32, font: u32, color: u32 };
+const Run = struct { start: u32, font: u32, color: ?u32 };
 
 const RunSpan = struct { first: u32, count: u32 };
 
 const Scope = struct { end: u32, object: u32, closed: bool, id: u16, slots: u32 = 0 };
 
-const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false, first: usize = 0, start: u32 = 0, font: u32 = 0, color: u32 = none };
+const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false, first: usize = 0, start: u32 = 0, font: u32 = 0, color: ?u32 = null };
 
 pub const Out = struct {
-    texts: []rows.ObjectText,
-    labels: []rows.Label,
-    runs: []rows.TextRun,
+    texts: []api.ObjectText,
+    labels: []api.Label,
+    runs: []api.TextRun,
 
     pub fn deinit(o: *Out) void {
         gpa.free(o.texts);
@@ -174,10 +162,10 @@ const Walk = struct {
             }
             if (i == last) break;
             const rec = c.records[i];
-            const form: Form = @bitCast(rec.flags);
+            const form = rec.flags;
             const id_byte: u8 = @truncate(rec.id);
             const o = w.owner();
-            switch (@as(Shape, @fromBackingInt(rec.shape))) {
+            switch (rec.shape) {
                 .object => {
                     const row = next_object.*;
                     next_object.* += 1;
@@ -190,7 +178,7 @@ const Walk = struct {
                             cap.run_open = true;
                             cap.start = 0;
                             cap.font = 0;
-                            cap.color = none;
+                            cap.color = null;
                             try w.runs.ensureUnusedCapacity(gpa, 1);
                         }
                     }
@@ -199,7 +187,7 @@ const Walk = struct {
                 },
                 .number => {
                     if (o == none) continue;
-                    const value: u32 = if (form.flag_set) 1 else rec.value;
+                    const value: u32 = if (form.one) 1 else rec.value;
                     if (cap.active and cap.owner == o and cap.run_open and (rec.id == cat.font_run.start or rec.id == cat.font_run.font_id or rec.id == cat.font_run.text_color)) {
                         switch (rec.id) {
                             cat.font_run.start => cap.start = value,
@@ -239,23 +227,23 @@ const Walk = struct {
     }
 };
 
-pub fn isLabel(code: u16, heap: u8) bool {
-    return code == graph.class.text_label or (heap == @backingInt(api.HeapKind.diagram) and code == graph.class.case_selector_label);
+pub fn isLabel(code: u16, heap: api.HeapKind) bool {
+    return code == graph.class.text_label or (heap == .diagram and code == graph.class.case_selector_label);
 }
 
-fn fontTable(doc: *const doc_file.Doc) ?rows.FontTable {
+fn fontTable(doc: *const doc_file.Doc) ?api.FontTable {
     for (doc.get(.section)) |s| {
         if (s.tag != tags.ftab) continue;
-        if (s.body_table != Table.font_table.id()) return null;
-        return doc.get(.font_table)[s.body];
+        if (s.body_table != .font_table) return null;
+        return s.body.at(doc.get(.font_table));
     }
     return null;
 }
 
-fn fontRow(table: ?rows.FontTable, font_id: u32) u32 {
-    const t = table orelse return none;
+fn fontRow(table: ?api.FontTable, font_id: u32) api.Optional(api.Ref(.font)) {
+    const t = table orelse return .none;
     const index = @as(u64, font_id) + font_id_bias;
-    return if (index < t.fonts_count) t.fonts_first + @as(u32, @intCast(index)) else none;
+    return if (index < t.fonts.count) .of(t.fonts.first.index() + @as(u32, @intCast(index))) else .none;
 }
 
 fn byObject(_: void, a: Found, b: Found) bool {
@@ -301,11 +289,11 @@ fn bubble(c: *const Ctx, found: []Found) error{OutOfMemory}!void {
         }
     };
     for (found) |f| {
-        if ((f.kind == .help or f.kind == .tip) and c.objects[f.object].has_bounds != 0) has[f.object] |= bit.of(f.kind);
+        if ((f.kind == .help or f.kind == .tip) and c.objects[f.object].has_bounds.set) has[f.object] |= bit.of(f.kind);
     }
     for (found) |*f| {
         if (f.kind != .help and f.kind != .tip) continue;
-        if (c.objects[f.object].has_bounds != 0) continue;
+        if (c.objects[f.object].has_bounds.set) continue;
         const parent = c.parent(f.object);
         if (parent == none) continue;
         const target = c.boundedOwner(parent);
@@ -335,45 +323,46 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     defer w.deinit();
     var next_object: u32 = 0;
     const heaps = doc.get(.heap);
-    for ([_]u32{ tags.diagram, tags.panel }) |tag| {
+    for ([_]Tag{ tags.diagram, tags.panel }) |tag| {
         for (doc.get(.section)) |s| {
-            if (s.tag != tag or s.body_table != Table.heap.id()) continue;
-            const h = heaps[s.body];
-            try w.heap(h.records_first, h.records_count, &next_object);
+            if (s.tag != tag or s.body_table != .heap) continue;
+            const h = s.body.at(heaps);
+            try w.heap(h.records.first.index(), h.records.count, &next_object);
         }
     }
     try bubble(c, w.found.items);
     try items(c, &w.found);
     std.mem.sort(Found, w.found.items, {}, byObject);
-    var texts: std.ArrayList(rows.ObjectText) = .empty;
+    var texts: std.ArrayList(api.ObjectText) = .empty;
     errdefer texts.deinit(gpa);
     for (w.found.items) |f| {
         if (f.object == none) continue;
-        try texts.append(gpa, .{ .object = f.object, .kind = @backingInt(f.kind), .text = f.text });
+        try texts.append(gpa, .{ .object = .of(f.object), .kind = f.kind, .text = .of(f.text) });
     }
     const table = fontTable(doc);
     const fonts = doc.get(.font);
-    var labels: std.ArrayList(rows.Label) = .empty;
+    var labels: std.ArrayList(api.Label) = .empty;
     errdefer labels.deinit(gpa);
-    var runs: std.ArrayList(rows.TextRun) = .empty;
+    var runs: std.ArrayList(api.TextRun) = .empty;
     errdefer runs.deinit(gpa);
     for (c.objects, 0..) |o, ri| {
-        if (!isLabel(o.class_code, o.heap)) continue;
+        const code: u16 = @backingInt(o.class_code);
+        if (!isLabel(code, o.heap)) continue;
         const r: u32 = @intCast(ri);
-        var flags: u32 = 0;
-        if (o.class_code == graph.class.text_label) {
-            if (o.flags & graph.flag.label_hidden != 0) flags |= LabelFlags.hidden;
-            if (o.flags & graph.flag.label_no_backing != 0) flags |= LabelFlags.no_backing;
+        var flags: api.LabelFlags = .{};
+        if (code == graph.class.text_label) {
+            flags.hidden = o.flags.label_hidden;
+            flags.no_backing = o.flags.label_no_backing;
             const m = mode_of[r] orelse 0;
-            if (m & mode.centered != 0) flags |= LabelFlags.centered;
-            if (m & mode.inset != 0) flags |= LabelFlags.inset;
+            flags.centered = m & mode.centered != 0;
+            flags.inset = m & mode.inset != 0;
         }
         const own = runs_of[r];
         const first: u32 = @intCast(runs.items.len);
-        for (w.runs.items[own.first..][0..own.count]) |run| try runs.append(gpa, .{ .start = run.start, .font = fontRow(table, run.font), .color = run.color });
-        const font = if (own.count != 0) runs.items[first].font else none;
-        if (font != none and fonts[font].weight == bold_weight) flags |= LabelFlags.bold;
-        try labels.append(gpa, .{ .object = r, .owner = o.parent, .flags = flags, .font = font, .runs_first = first, .runs_count = own.count, .part_role = role_of[r] orelse none });
+        for (w.runs.items[own.first..][0..own.count]) |run| try runs.append(gpa, .{ .start = run.start, .font = fontRow(table, run.font), .color = .from(run.color) });
+        const font: api.Optional(api.Ref(.font)) = if (own.count != 0) runs.items[first].font else .none;
+        if (font.value()) |f| flags.bold = f.at(fonts).weight == bold_weight;
+        try labels.append(gpa, .{ .object = .of(r), .owner = .of(c.parent(r)), .flags = flags, .font = font, .runs = .{ .first = .of(first), .count = own.count }, .part_role = .from(role_of[r]) });
     }
     const t = try texts.toOwnedSlice(gpa);
     errdefer gpa.free(t);

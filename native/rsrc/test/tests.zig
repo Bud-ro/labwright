@@ -1,14 +1,14 @@
 const std = @import("std");
 const lw = @import("labwright_rsrc");
 const testing = std.testing;
-const rows = lw.internal.rows;
+const api = lw.api;
 const rules = lw.internal.rules;
 const heap = lw.internal.heap;
 const parse = lw.internal.parse;
 const envelope = lw.internal.envelope;
 const png = lw.internal.png;
 const Doc = lw.Doc;
-const Table = rows.Table;
+const Table = lw.Table;
 const gpa = testing.allocator;
 
 pub const Section = struct { tag: *const [4]u8, id: i32 = 0, name: ?[]const u8 = null, payload: []const u8 };
@@ -101,18 +101,22 @@ pub fn catalogText(s: lw.CatalogSpan) []const u8 {
     return lw.catalogPool()[s.at..][0..s.len];
 }
 
+fn fieldOf(t: Table, name: []const u8) api.Optional(u16) {
+    return .from(lw.internal.schema.fieldIndex(t, name));
+}
+
 pub fn parseBytes(bytes: []const u8) !*Doc {
     var d: ?*Doc = null;
-    try testing.expectEqual(rows.Status.ok, lw.lw_parse(bytes.ptr, bytes.len, &d));
+    try testing.expectEqual(api.Status.ok, lw.lw_parse(bytes.ptr, bytes.len, &d));
     return d.?;
 }
 
 fn emitted(d: *const Doc, form: lw.internal.emit.Form) ![]u8 {
     var len: usize = 0;
-    try testing.expectEqual(rows.Status.buffer_too_small, lw.lw_emit(d, form, null, 0, &len));
+    try testing.expectEqual(api.Status.buffer_too_small, lw.lw_emit(d, form, null, 0, &len));
     const out = try gpa.alloc(u8, len);
     errdefer gpa.free(out);
-    try testing.expectEqual(rows.Status.ok, lw.lw_emit(d, form, out.ptr, out.len, &len));
+    try testing.expectEqual(api.Status.ok, lw.lw_emit(d, form, out.ptr, out.len, &len));
     return out;
 }
 
@@ -172,17 +176,17 @@ const all_forms = [_]u8{
 test "every row type has the size and fields its description states" {
     inline for (0..Table.count) |i| {
         const t: Table = @fromBackingInt(i);
-        const info = rows.lw_describe(t.id()).?;
+        const info = lw.describe(t);
         try testing.expectEqualStrings(@tagName(t), std.mem.span(info.table));
-        try testing.expectEqual(@sizeOf(rows.Row(t)), info.row_size);
-        try testing.expectEqual(@as(u8, if (t.isStored()) 0 else if (i < Table.tag.id()) 1 else 2), info.layer);
+        try testing.expectEqual(@sizeOf(api.Row(t)), info.row_size);
+        try testing.expectEqual(@as(lw.Layer, if (t.isStored()) .stored else if (i < Table.tag.id()) .derived else .catalog), info.layer);
         var last: u16 = 0;
         for (info.fields[0..info.field_count], 0..) |f, k| {
             if (k != 0) try testing.expect(f.offset > last);
             last = f.offset;
         }
     }
-    try testing.expectEqual(null, rows.lw_describe(Table.count));
+    try testing.expectEqual(0, lw.lw_row_size(@fromBackingInt(Table.count)));
 }
 
 test "the description gives each field's selector, cases, key part and flags" {
@@ -199,12 +203,12 @@ test "the description gives each field's selector, cases, key part and flags" {
     var primitive = false;
     var sub_vi = false;
     for (what.cases.?[0..what.case_count]) |c| {
-        primitive = primitive or (c.value == @backingInt(lw.api.NodeKind.primitive) and c.type == .code and c.refers == Table.primitive.id());
-        sub_vi = sub_vi or (c.value == @backingInt(lw.api.NodeKind.sub_vi) and c.type == .row and c.refers == Table.link.id());
+        primitive = primitive or (c.value == @backingInt(api.NodeKind.primitive) and c.type == .code and c.refers == Table.primitive.id());
+        sub_vi = sub_vi or (c.value == @backingInt(api.NodeKind.sub_vi) and c.type == .row and c.refers == Table.link.id());
     }
     try testing.expect(primitive and sub_vi);
     const row = field(.deviation, "row");
-    try testing.expect(row.type == .row and row.refers == rows.no_table and row.case_count == 0);
+    try testing.expect(row.type == .row and row.refers == lw.no_table and row.case_count == 0);
     try testing.expectEqualStrings("table", std.mem.span(row.selector.?));
     const code = field(.object, "class_code");
     try testing.expect(code.type == .code and code.refers == Table.class.id());
@@ -215,9 +219,9 @@ test "the description gives each field's selector, cases, key part and flags" {
     try testing.expectEqual(2, field(.class, "heap").is_key);
     try testing.expectEqual(0, field(.primitive_terminal, "id").is_key);
     try testing.expectEqual(Table.utf8_text.id(), field(.section, "name").refers);
-    try testing.expectEqual(rows.no_table, field(.utf8_text, "utf8").refers);
+    try testing.expectEqual(lw.no_table, field(.utf8_text, "utf8").refers);
     try testing.expect(field(.save_record, "execution_system").flags.open);
-    try testing.expectEqual(rows.none, lw.lw_find(null, .primitive_terminal, 0));
+    try testing.expectEqual(lw.none, lw.lw_find(null, .primitive_terminal, 0));
 }
 
 test "every record form frames into one row and is written back byte for byte" {
@@ -235,43 +239,38 @@ test "every record form frames into one row and is written back byte for byte" {
     const h = d.get(.heap)[0];
     try testing.expectEqual(0, h.rest.len);
     const recs = d.get(.record);
-    try testing.expectEqual(h.records_count, recs.len);
+    try testing.expectEqual(h.records.count, recs.len);
     try testing.expectEqual(recs.len, recs[0].end);
     try testing.expectEqual(5, recs[0].value);
     try testing.expectEqual(0x123, recs[0].extent);
-    const shapes = [_]rows.Shape{ .object, .number, .number, .number, .number, .number, .number, .number, .bytes, .bytes, .bytes, .bytes, .reference, .reference, .reference, .list, .list, .list, .token, .token, .token, .object, .list };
+    const shapes = [_]api.RecordShape{ .object, .number, .number, .number, .number, .number, .number, .number, .bytes, .bytes, .bytes, .bytes, .reference, .reference, .reference, .list, .list, .list, .token, .token, .token, .object, .list };
     try testing.expectEqual(shapes.len, recs.len);
-    for (shapes, 0..) |s, i| try testing.expectEqual(@backingInt(s), recs[i].shape);
-    const form = struct {
-        fn of(r: rows.Record) rows.Form {
-            return @bitCast(r.flags);
-        }
-    };
-    try testing.expect(form.of(recs[6]).flag_set);
+    for (shapes, 0..) |s, i| try testing.expectEqual(s, recs[i].shape);
+    try testing.expect(recs[6].flags.one);
     try testing.expectEqual(1, recs[6].value);
-    try testing.expect(form.of(recs[8]).opcode);
-    try testing.expect(form.of(recs[9]).long_length);
-    try testing.expect(!form.of(recs[10]).long_length);
+    try testing.expect(recs[8].flags.opcode);
+    try testing.expect(recs[9].flags.long_length);
+    try testing.expect(!recs[10].flags.long_length);
     try testing.expectEqual(255, recs[10].extent);
-    try testing.expect(form.of(recs[11]).long_length);
+    try testing.expect(recs[11].flags.long_length);
     try testing.expectEqual(256, recs[11].extent);
-    try testing.expect(form.of(recs[13]).wide_oid);
-    try testing.expect(!form.of(recs[14]).wide_oid);
+    try testing.expect(recs[13].flags.wide_oid);
+    try testing.expect(!recs[14].flags.wide_oid);
     try testing.expectEqual(0x10000, recs[14].value);
-    try testing.expect(form.of(recs[15]).short_list);
+    try testing.expect(recs[15].flags.short_list);
     try testing.expectEqual(0x00, recs[18].value);
     try testing.expectEqual(0x1d, recs[20].value);
-    try testing.expect(form.of(recs[21]).wide_oid);
+    try testing.expect(recs[21].flags.wide_oid);
     const items = d.get(.item);
     try testing.expectEqual(7, items.len);
-    try testing.expectEqual(@backingInt(rows.ItemKind.wide_oid), items[4].kind);
-    try testing.expectEqual(@backingInt(rows.ItemKind.number_fa), items[6].kind);
+    try testing.expectEqual(api.ItemKind.wide_oid, items[4].kind);
+    try testing.expectEqual(api.ItemKind.number_fa, items[6].kind);
     try testing.expectEqual(3, items[6].value);
     try testing.expectEqual(0x20000, items[4].value);
     const s = d.get(.section)[1];
     try testing.expectEqualStrings("a name", d.bytesOf(s.name));
-    try testing.expectEqual(1, lw.lw_find(d, .section, @as(u64, rows.fourcc("XTXT")) << 32 | 3));
-    try testing.expectEqual(rows.none, lw.lw_find(d, .section, 0));
+    try testing.expectEqual(1, lw.lw_find(d, .section, @as(u64, lw.fourcc("XTXT")) << 32 | 3));
+    try testing.expectEqual(lw.none, lw.lw_find(d, .section, 0));
 }
 
 const inflated_text = "inflated text inflated text inflated text inflated text inflated text inflated text";
@@ -291,7 +290,7 @@ test "a compressed section is written inflated, and stored again as a stream tha
     defer gpa.free(plain);
     const d = try parseBytes(stored);
     defer d.release();
-    for (d.get(.section)) |s| try testing.expectEqual(1, s.compressed);
+    for (d.get(.section)) |s| try testing.expectEqual(1, @as(u16, @bitCast(s.compressed)));
     const inflated = try emitted(d, .inflated);
     defer gpa.free(inflated);
     try testing.expectEqualSlices(u8, plain, inflated);
@@ -303,14 +302,14 @@ test "a compressed section is written inflated, and stored again as a stream tha
     defer gpa.free(inflated2);
     try testing.expectEqualSlices(u8, plain, inflated2);
     var e: ?*lw.internal.edit.Edit = null;
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_begin(d, &e));
-    var sections = try gpa.dupe(rows.Section, d.get(.section));
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(d, &e));
+    var sections = try gpa.dupe(api.Section, d.get(.section));
     defer gpa.free(sections);
-    sections[0].compressed = 2;
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
+    sections[0].compressed = @bitCast(@as(u16, 2));
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
     var edited: ?*Doc = null;
-    var refusal: lw.api.Refusal = undefined;
-    try testing.expectEqual(rows.Status.invalid_edit, lw.lw_edit_commit(e, &edited, &refusal));
+    var refusal: api.Refusal = undefined;
+    try testing.expectEqual(api.Status.invalid_edit, lw.lw_edit_commit(e, &edited, &refusal));
     try testing.expectEqual(rules.Rule.boolean, refusal.rule);
 }
 
@@ -332,7 +331,7 @@ test "the container's departures from its rules are deviations and are written b
     const d = try expectRoundTrip(image);
     defer d.release();
     var seen: [rules.rule_count]u32 = @splat(0);
-    for (d.get(.deviation)) |dev| seen[dev.rule] += 1;
+    for (d.get(.deviation)) |dev| seen[@backingInt(dev.rule)] += 1;
     try testing.expectEqual(1, seen[@backingInt(rules.Rule.header_copy)]);
     try testing.expectEqual(1, seen[@backingInt(rules.Rule.reserved_words)]);
     try testing.expectEqual(1, seen[@backingInt(rules.Rule.section_gap)]);
@@ -367,16 +366,16 @@ test "a c heap's stream frames into records whose objects and references hold no
     const d = try expectRoundTrip(image);
     defer d.release();
     try testing.expectEqual(1, d.count(.fault));
-    try testing.expectEqual(@backingInt(rules.FaultReason.older_form_not_derived), d.get(.fault)[0].reason);
+    try testing.expectEqual(rules.FaultReason.older_form_not_derived, d.get(.fault)[0].reason);
     const h = d.get(.c_heap)[0];
     try testing.expectEqual(0, h.rest.len);
-    try testing.expectEqual(c_values, h.values_count);
-    const recs = d.get(.record)[h.records_first..][0..h.records_count];
-    const shapes = [_]rows.Shape{ .object, .number, .reference, .reference, .object };
+    try testing.expectEqual(c_values, h.values.count);
+    const recs = h.records.of(d.get(.record));
+    const shapes = [_]api.RecordShape{ .object, .number, .reference, .reference, .object };
     try testing.expectEqual(shapes.len, recs.len);
-    for (shapes, recs) |s, r| try testing.expectEqual(@backingInt(s), r.shape);
-    const bare: u8 = @bitCast(rows.Form{ .bare_oid = true });
-    const empty: u8 = @bitCast(rows.Form{ .void_oid = true });
+    for (shapes, recs) |s, r| try testing.expectEqual(s, r.shape);
+    const bare: api.RecordFlags = .{ .bare_oid = true };
+    const empty: api.RecordFlags = .{ .void_oid = true };
     try testing.expectEqual(bare, recs[0].flags);
     try testing.expectEqual(5, recs[0].extent);
     try testing.expectEqual(bare, recs[2].flags);
@@ -384,13 +383,13 @@ test "a c heap's stream frames into records whose objects and references hold no
     try testing.expectEqual(empty, recs[4].flags);
     try testing.expectEqual(5, recs[0].end);
     var e: ?*lw.internal.edit.Edit = null;
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_begin(d, &e));
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(d, &e));
     var fewer = h;
-    fewer.values_count -= 1;
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_table(e, .c_heap, &fewer, 1));
+    fewer.values.count -= 1;
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .c_heap, &fewer, 1));
     var edited: ?*Doc = null;
-    var refusal: lw.api.Refusal = undefined;
-    try testing.expectEqual(rows.Status.invalid_edit, lw.lw_edit_commit(e, &edited, &refusal));
+    var refusal: api.Refusal = undefined;
+    try testing.expectEqual(api.Status.invalid_edit, lw.lw_edit_commit(e, &edited, &refusal));
     try testing.expectEqual(rules.Rule.c_heap_values, refusal.rule);
     try testing.expectEqual(Table.c_heap, refusal.table);
 }
@@ -405,11 +404,11 @@ test "framing stops where no record form fits, leaving open scopes unclosed and 
     defer d.release();
     const recs = d.get(.record);
     try testing.expectEqual(1, recs.len);
-    try testing.expect(@as(rows.Form, @bitCast(recs[0].flags)).unclosed);
+    try testing.expect(recs[0].flags.unclosed);
     try testing.expectEqual(1, recs[0].end);
     try testing.expectEqual(11, d.get(.heap)[0].rest.len);
     const f = d.get(.fault)[0];
-    try testing.expectEqual(@backingInt(rules.FaultReason.heap_item_tag), f.reason);
+    try testing.expectEqual(rules.FaultReason.heap_item_tag, f.reason);
     try testing.expectEqual(heap.length_word + 9, f.at);
 
     const mismatch = try heapBody(&.{ 0x10, 0x53, 0x01, 0xfd, 0x00, 0x01, 0x0a, 0x43 });
@@ -418,7 +417,7 @@ test "framing stops where no record form fits, leaving open scopes unclosed and 
     defer gpa.free(image2);
     const d2 = try expectRoundTrip(image2);
     defer d2.release();
-    try testing.expectEqual(@backingInt(rules.FaultReason.heap_close_mismatch), d2.get(.fault)[0].reason);
+    try testing.expectEqual(rules.FaultReason.heap_close_mismatch, d2.get(.fault)[0].reason);
 }
 
 test "a section that holds a whole image is a nested document" {
@@ -429,8 +428,8 @@ test "a section that holds a whole image is a nested document" {
     const d = try expectRoundTrip(outer);
     defer d.release();
     var nested: ?*Doc = null;
-    try testing.expectEqual(rows.Status.bad_argument, lw.lw_open(d, 0, &nested));
-    try testing.expectEqual(rows.Status.ok, lw.lw_open(d, 1, &nested));
+    try testing.expectEqual(api.Status.bad_argument, lw.lw_open(d, 0, &nested));
+    try testing.expectEqual(api.Status.ok, lw.lw_open(d, 1, &nested));
     try testing.expectEqualStrings("inner", nested.?.bytesOf(nested.?.get(.@"opaque")[0].bytes));
 }
 
@@ -462,14 +461,14 @@ test "a PNG carries the image in its niVI chunk" {
     }
     const d = try parseBytes(out.items);
     defer d.release();
-    try testing.expectEqual(@backingInt(rows.Wrapper.png), d.get(.file)[0].wrapper);
+    try testing.expectEqual(api.Wrapper.png, d.get(.file)[0].wrapper);
     const back = try emitted(d, .inflated);
     defer gpa.free(back);
     try testing.expectEqualSlices(u8, image, back);
     var none: ?*Doc = null;
-    try testing.expectEqual(rows.Status.truncated, lw.lw_parse(out.items.ptr, out.items.len - 13, &none));
+    try testing.expectEqual(api.Status.truncated, lw.lw_parse(out.items.ptr, out.items.len - 13, &none));
     out.items[out.items.len - 20] ^= 1;
-    try testing.expectEqual(rows.Status.damaged, lw.lw_parse(out.items.ptr, out.items.len, &none));
+    try testing.expectEqual(api.Status.damaged, lw.lw_parse(out.items.ptr, out.items.len, &none));
 }
 
 // TODO: tests of the edit API go here.
@@ -483,14 +482,14 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     defer base.release();
 
     var e: ?*lw.internal.edit.Edit = null;
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_begin(base, &e));
-    const recs = try gpa.dupe(rows.Record, base.get(.record));
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(base, &e));
+    const recs = try gpa.dupe(api.Record, base.get(.record));
     defer gpa.free(recs);
     recs[1].value = 0x41;
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
     var edited: ?*Doc = null;
-    var refusal: lw.api.Refusal = undefined;
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_commit(e, &edited, &refusal));
+    var refusal: api.Refusal = undefined;
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_commit(e, &edited, &refusal));
     const kept = edited.?;
     defer kept.release();
     var n: u32 = 0;
@@ -503,61 +502,61 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     try testing.expectEqual(0x41, out[at + 5]);
 
     recs[1].value = 0x100;
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_begin(base, &e));
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
-    try testing.expectEqual(rows.Status.invalid_edit, lw.lw_edit_commit(e, &edited, &refusal));
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(base, &e));
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
+    try testing.expectEqual(api.Status.invalid_edit, lw.lw_edit_commit(e, &edited, &refusal));
     try testing.expectEqual(rules.Rule.record_form, refusal.rule);
     try testing.expectEqual(1, refusal.row);
     try testing.expectEqual(Table.record, refusal.table);
 
     recs[1].value = 0x41;
     recs[1].end = 5;
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_begin(base, &e));
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
-    try testing.expectEqual(rows.Status.invalid_edit, lw.lw_edit_commit(e, &edited, &refusal));
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(base, &e));
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
+    try testing.expectEqual(api.Status.invalid_edit, lw.lw_edit_commit(e, &edited, &refusal));
     try testing.expectEqual(rules.Rule.record_scope, refusal.rule);
 
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_begin(base, &e));
-    const sections = try gpa.dupe(rows.Section, base.get(.section));
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(base, &e));
+    const sections = try gpa.dupe(api.Section, base.get(.section));
     defer gpa.free(sections);
     sections[1].data_order = 0;
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
-    try testing.expectEqual(rows.Status.invalid_edit, lw.lw_edit_commit(e, &edited, &refusal));
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
+    try testing.expectEqual(api.Status.invalid_edit, lw.lw_edit_commit(e, &edited, &refusal));
     try testing.expectEqual(rules.Rule.data_order, refusal.rule);
 
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_begin(base, &e));
-    var name: lw.api.Span = undefined;
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_bytes(e, "renamed", 7, &name));
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(base, &e));
+    var name: api.Span = undefined;
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_bytes(e, "renamed", 7, &name));
     sections[1].data_order = 1;
-    sections[1].name = .{ .at = name.at, .len = name.len };
-    sections[1].name_order = 0;
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
-    try testing.expectEqual(rows.Status.invalid_edit, lw.lw_edit_table(e, .fault, null, 0));
+    sections[1].name = .of(name);
+    sections[1].name_order = .of(0);
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
+    try testing.expectEqual(api.Status.invalid_edit, lw.lw_edit_table(e, .fault, null, 0));
     var renamed_doc: ?*Doc = null;
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_commit(e, &renamed_doc, &refusal));
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_commit(e, &renamed_doc, &refusal));
     defer renamed_doc.?.release();
     const renamed = try emitted(renamed_doc.?, .inflated);
     defer gpa.free(renamed);
     try testing.expect(std.mem.endsWith(u8, renamed, "\x07renamed"));
 }
 
-const Committed = struct { status: rows.Status, refusal: lw.api.Refusal, doc: ?*Doc };
+const Committed = struct { status: api.Status, refusal: api.Refusal, doc: ?*Doc };
 
-fn commitHeap(base: *const Doc, recs: []const rows.Record, items: []const rows.Item) !Committed {
+fn commitHeap(base: *const Doc, recs: []const api.Record, items: []const api.Item) !Committed {
     var e: ?*lw.internal.edit.Edit = null;
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_begin(base, &e));
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_table(e, .item, items.ptr, @intCast(items.len)));
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(base, &e));
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .item, items.ptr, @intCast(items.len)));
     var edited: ?*Doc = null;
-    var refusal: lw.api.Refusal = undefined;
+    var refusal: api.Refusal = undefined;
     const status = lw.lw_edit_commit(e, &edited, &refusal);
     return .{ .status = status, .refusal = refusal, .doc = if (status == .ok) edited else null };
 }
 
-fn expectRefusedAt(base: *const Doc, recs: []const rows.Record, items: []const rows.Item, row: u32) !void {
+fn expectRefusedAt(base: *const Doc, recs: []const api.Record, items: []const api.Item, row: u32) !void {
     const c = try commitHeap(base, recs, items);
     if (c.doc) |d| d.release();
-    try testing.expectEqual(rows.Status.invalid_edit, c.status);
+    try testing.expectEqual(api.Status.invalid_edit, c.status);
     try testing.expectEqual(rules.Rule.record_form, c.refusal.rule);
     try testing.expectEqual(Table.record, c.refusal.table);
     try testing.expectEqual(row, c.refusal.row);
@@ -574,9 +573,9 @@ test "an edit is refused where the framer would read its records back as other r
     defer gpa.free(image);
     const base = try parseBytes(image);
     defer base.release();
-    const recs = try gpa.dupe(rows.Record, base.get(.record));
+    const recs = try gpa.dupe(api.Record, base.get(.record));
     defer gpa.free(recs);
-    var items: std.ArrayList(rows.Item) = .empty;
+    var items: std.ArrayList(api.Item) = .empty;
     defer items.deinit(gpa);
     try items.appendSlice(gpa, base.get(.item));
 
@@ -586,16 +585,16 @@ test "an edit is refused where the framer would read its records back as other r
     recs[long_list_row] = kept;
 
     const first_item = items.items[kept.value];
-    items.items[kept.value].kind = @backingInt(rows.ItemKind.number_fa);
+    items.items[kept.value].kind = .number_fa;
     try expectRefusedAt(base, recs, items.items, long_list_row);
     items.items[kept.value] = first_item;
 
     const pair_at: u32 = @intCast(items.items.len);
-    try items.appendSlice(gpa, &.{ .{ .value = 1, .kind = @backingInt(rows.ItemKind.number) }, .{ .value = 5, .kind = @backingInt(rows.ItemKind.oid) } });
+    try items.appendSlice(gpa, &.{ .{ .value = 1, .kind = .number }, .{ .value = 5, .kind = .oid } });
     recs[long_list_row].value = pair_at;
     recs[long_list_row].extent = heap.object_items;
     try expectRefusedAt(base, recs, items.items, long_list_row);
-    items.items[pair_at + 1].kind = @backingInt(rows.ItemKind.wide_oid);
+    items.items[pair_at + 1].kind = .wide_oid;
     try expectRefusedAt(base, recs, items.items, long_list_row);
     recs[long_list_row] = kept;
 
@@ -620,7 +619,7 @@ fn sameRows(a: *const Doc, b: *const Doc) !void {
         try testing.expectEqual(x.shape, y.shape);
         try testing.expectEqual(x.flags, y.flags);
         try testing.expectEqual(x.extent, y.extent);
-        switch (@as(rows.Shape, @fromBackingInt(x.shape))) {
+        switch (x.shape) {
             .list => for (a.get(.item)[x.value..][0..x.extent], b.get(.item)[y.value..][0..y.extent]) |p, q| {
                 try testing.expectEqual(p.kind, q.kind);
                 try testing.expectEqual(p.value, q.value);
@@ -642,9 +641,9 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
     defer gpa.free(image);
     const base = try parseBytes(image);
     defer base.release();
-    const recs = try gpa.dupe(rows.Record, base.get(.record));
+    const recs = try gpa.dupe(api.Record, base.get(.record));
     defer gpa.free(recs);
-    const items = try gpa.dupe(rows.Item, base.get(.item));
+    const items = try gpa.dupe(api.Item, base.get(.item));
     defer gpa.free(items);
     var prng = std.Random.DefaultPrng.init(0x6c77);
     const random = prng.random();
@@ -655,13 +654,13 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
         const r = &recs[random.uintLessThan(usize, recs.len)];
         switch (random.uintLessThan(u8, 6)) {
             0 => r.id = random.uintAtMost(u16, heap.max_id),
-            1 => r.flags = random.int(u8),
+            1 => r.flags = @bitCast(random.int(u8)),
             2 => r.value = random.uintLessThan(u32, fuzz_value_span),
             3 => r.extent = random.uintLessThan(u32, fuzz_extent_span),
-            4 => r.shape = random.uintAtMost(u8, @backingInt(rows.Shape.token)),
+            4 => r.shape = @fromBackingInt(random.uintAtMost(u8, @backingInt(api.RecordShape.token))),
             else => {
                 const it = &items[random.uintLessThan(usize, items.len)];
-                it.kind = random.uintAtMost(u32, @backingInt(rows.ItemKind.number_fa));
+                it.kind = @fromBackingInt(random.uintAtMost(u32, @backingInt(api.ItemKind.number_fa)));
                 it.value = random.uintLessThan(u32, fuzz_value_span);
             },
         }
@@ -687,12 +686,11 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
 }
 
 test "every rule is named, and applies to the table the declarations give it" {
-    const declared = lw.api;
     for (0..rules.rule_count) |i| {
         const r: rules.Rule = @fromBackingInt(@as(u16, @intCast(i)));
         try testing.expectEqualStrings(@tagName(r), std.mem.span(lw.internal.schema.ruleName(@backingInt(r)).?));
-        try testing.expectEqual(rules.ruleTable(r), @as(?Table, switch (@as(declared.Rule, @fromBackingInt(@backingInt(r)))) {
-            inline else => |d| @field(declared.Rule.tables, @tagName(d)),
+        try testing.expectEqual(rules.ruleTable(r), @as(?Table, switch (r) {
+            inline else => |d| @field(api.Rule.tables, @tagName(d)),
         }));
     }
 }
@@ -700,17 +698,17 @@ test "every rule is named, and applies to the table the declarations give it" {
 test "bytes that are not an image are refused" {
     var d: ?*Doc = null;
     for ([_][]const u8{ "", "RSRC\n", "not a file at all, not at all, no" }) |bytes| {
-        try testing.expectEqual(rows.Status.not_rsrc, lw.lw_parse(bytes.ptr, bytes.len, &d));
+        try testing.expectEqual(api.Status.not_rsrc, lw.lw_parse(bytes.ptr, bytes.len, &d));
     }
-    try testing.expectEqual(rows.Status.not_rsrc, lw.lw_parse(null, 0, &d));
-    for (1..parse.magic.len + 1) |n| try testing.expectEqual(rows.Status.truncated, lw.lw_parse(parse.magic.ptr, n, &d));
-    try testing.expectEqual(rows.Status.no_file_inside, lw.lw_parse(png.signature.ptr, png.signature.len, &d));
+    try testing.expectEqual(api.Status.not_rsrc, lw.lw_parse(null, 0, &d));
+    for (1..parse.magic.len + 1) |n| try testing.expectEqual(api.Status.truncated, lw.lw_parse(parse.magic.ptr, n, &d));
+    try testing.expectEqual(api.Status.no_file_inside, lw.lw_parse(png.signature.ptr, png.signature.len, &d));
     const image = try (Image{ .sections = &.{.{ .tag = "XTXT", .payload = "cut" }} }).build();
     defer gpa.free(image);
-    try testing.expectEqual(rows.Status.truncated, lw.lw_parse(image.ptr, image.len - 1, &d));
-    try testing.expectEqual(rows.Status.truncated, lw.lw_parse(image.ptr, image.len / 2, &d));
+    try testing.expectEqual(api.Status.truncated, lw.lw_parse(image.ptr, image.len - 1, &d));
+    try testing.expectEqual(api.Status.truncated, lw.lw_parse(image.ptr, image.len / 2, &d));
     std.mem.writeInt(u32, image[parse.header.data_offset..][0..4], parse.data_offset + 1, .big);
-    try testing.expectEqual(rows.Status.damaged, lw.lw_parse(image.ptr, image.len, &d));
+    try testing.expectEqual(api.Status.damaged, lw.lw_parse(image.ptr, image.len, &d));
 }
 
 test "type, map, data space and link sections become typed rows and are written back byte for byte" {
@@ -738,50 +736,48 @@ test "type, map, data space and link sections become typed rows and are written 
     defer d.release();
     try testing.expectEqual(0, d.count(.fault));
     const want = [_]Table{ .version, .type_pool, .type_map, .data_space, .heap_type_list, .link_list };
-    for (d.get(.section), want) |s, t| try testing.expectEqual(t.id(), s.body_table);
+    for (d.get(.section), want) |s, t| try testing.expectEqual(t, s.body_table);
     try testing.expectEqual(0, d.count(.@"opaque"));
     try testing.expectEqualStrings("21.0", d.bytesOf(d.get(.version)[0].version_text));
     const pool = d.get(.type_pool)[0];
-    try testing.expectEqual(4, pool.types_count);
+    try testing.expectEqual(4, pool.types.count);
     try testing.expectEqual(1, pool.nested_count);
     const ts = d.get(.type);
     try testing.expectEqualStrings("x", d.bytesOf(ts[0].label));
     try testing.expectEqual(4, ts[2].b);
-    try testing.expectEqualStrings("Name", d.bytesOf(d.get(.text)[ts[2].texts_first].text));
+    try testing.expectEqualStrings("Name", d.bytesOf(ts[2].texts.first.at(d.get(.text)).text));
     try testing.expectEqual(0xffffffff, ts[4].a);
     const dev = d.get(.deviation)[0];
-    try testing.expectEqual(@backingInt(rules.Rule.type_length), dev.rule);
-    try testing.expectEqual(4, dev.row);
+    try testing.expectEqual(rules.Rule.type_length, dev.rule);
+    try testing.expectEqual(4, dev.row.index());
     const entries = d.get(.type_map_entry);
     try testing.expectEqual(2, entries.len);
     try testing.expectEqual(1, entries[0].type_index);
-    try testing.expectEqual(0x2000, entries[0].flags);
+    try testing.expectEqual(api.TypeMapFlags{ .has_save_data = true }, entries[0].flags);
     const slot = d.get(.data_slot)[0];
     try testing.expectEqualSlices(u8, &dfds, d.bytesOf(slot.value));
-    var n: u32 = 0;
-    const extents: [*]const rows.Extent = @ptrCast(@alignCast(lw.lw_rows(d, .extent, &n).?));
     var marked: u32 = 0;
-    for (extents[0..n]) |x| marked += @intFromBool(x.table == Table.data_slot.id() and x.row == 0 and x.len == dfds.len and (x.field_index == rows.no_field or x.field_index == rows.fieldIndex(.data_slot, "value")));
+    for (try d.rows(.extent)) |x| marked += @intFromBool(x.table == .data_slot and x.row.index() == 0 and x.len == dfds.len and (x.field_index == .none or x.field_index == fieldOf(.data_slot, "value")));
     try testing.expectEqual(2, marked);
     const ht = d.get(.heap_type_list)[0];
     try testing.expectEqual(5, ht.a);
     try testing.expectEqual(1, ht.b);
     const link = d.get(.link)[0];
-    try testing.expectEqual(rows.fourcc("VILB"), link.kind);
+    try testing.expectEqual(api.Fourcc.of("VILB"), link.kind);
     const name = lw.internal.links.firstName(d.get(.link_part), link).?;
     try testing.expectEqualStrings("a.lvl", d.bytesOf(d.get(.text)[name.first].text));
-    try testing.expectEqual(3, link.parts_count);
-    try testing.expectEqual(@backingInt(lw.internal.links.PartKind.path), d.get(.link_part)[link.parts_first + 1].kind);
+    try testing.expectEqual(3, link.parts.count);
+    try testing.expectEqual(api.LinkPartKind.path, link.parts.nth(1).at(d.get(.link_part)).kind);
 
     var e: ?*lw.internal.edit.Edit = null;
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_begin(d, &e));
-    const types_copy = try gpa.dupe(rows.Type, ts);
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(d, &e));
+    const types_copy = try gpa.dupe(api.Type, ts);
     defer gpa.free(types_copy);
     types_copy[2].b = 99;
-    try testing.expectEqual(rows.Status.ok, lw.lw_edit_table(e, .type, types_copy.ptr, @intCast(types_copy.len)));
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .type, types_copy.ptr, @intCast(types_copy.len)));
     var edited: ?*Doc = null;
-    var refusal: lw.api.Refusal = undefined;
-    try testing.expectEqual(rows.Status.invalid_edit, lw.lw_edit_commit(e, &edited, &refusal));
+    var refusal: api.Refusal = undefined;
+    try testing.expectEqual(api.Status.invalid_edit, lw.lw_edit_commit(e, &edited, &refusal));
     try testing.expectEqual(rules.Rule.typed_form, refusal.rule);
 }
 
@@ -802,10 +798,10 @@ test "a data space whose flattened variant stops inside its type run is faulted 
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
     defer d.release();
-    try testing.expectEqual(Table.data_space.id(), d.get(.section)[3].body_table);
+    try testing.expectEqual(Table.data_space, d.get(.section)[3].body_table);
     const faults = d.get(.fault);
     try testing.expectEqual(1, faults.len);
-    try testing.expectEqual(@backingInt(rules.FaultReason.data_space_stopped), faults[0].reason);
+    try testing.expectEqual(rules.FaultReason.data_space_stopped, faults[0].reason);
     try testing.expectEqual(value.len + variant_head.len + short_numeric.len, faults[0].at);
 }
 
@@ -827,13 +823,12 @@ test "coverage gives each section's inflated body length and the bytes its rows 
     defer gpa.free(image);
     const d = try parseBytes(image);
     defer d.release();
-    var n: u32 = 0;
-    const coverage: [*]const rows.Coverage = @ptrCast(@alignCast(lw.lw_rows(d, .coverage, &n).?));
+    const coverage = try d.rows(.coverage);
     const lens = [_]usize{ titl.len, strg.len, muid.len, libn.len, vers.len, icon.len };
     const undecoded = [_]u32{ 1, 0, 1, 0, 0, 0 };
-    try testing.expectEqual(lens.len, n);
-    for (coverage[0..n], lens, undecoded, 0..) |c, len, u, k| {
-        try testing.expectEqual(k, c.section);
+    try testing.expectEqual(lens.len, coverage.len);
+    for (coverage, lens, undecoded, 0..) |c, len, u, k| {
+        try testing.expectEqual(k, c.section.index());
         try testing.expectEqual(len, c.inflated_len);
         try testing.expectEqual(u, c.undecoded);
     }
@@ -848,24 +843,23 @@ test "a text holding a high byte is read into UTF-8 bytes the pool gains past it
     defer d.release();
     var before: usize = 0;
     _ = lw.lw_pool(d, &before);
-    var n: u32 = 0;
-    const texts: [*]const rows.Utf8Text = @ptrCast(@alignCast(lw.lw_rows(d, .utf8_text, &n).?));
+    const texts = try d.rows(.utf8_text);
     var after: usize = 0;
     const pool = lw.lw_pool(d, &after).?;
-    try testing.expectEqual(1, n);
+    try testing.expectEqual(1, texts.len);
     try testing.expectEqualSlices(u8, titl[1..], pool[texts[0].source.at..][0..texts[0].source.len]);
     try testing.expectEqual(before, texts[0].utf8.at);
     try testing.expectEqual(before + "Café".len, after);
     try testing.expectEqualStrings("Café", pool[texts[0].utf8.at..][0..texts[0].utf8.len]);
-    const summary: [*]const rows.Summary = @ptrCast(@alignCast(lw.lw_rows(d, .summary, &n).?));
-    try testing.expectEqual(@backingInt(lw.api.TextEncodingBasis.detected), summary[0].text_encoding_basis);
+    const summary = try d.rows(.summary);
+    try testing.expectEqual(api.TextEncodingBasis.detected, summary[0].text_encoding_basis);
     try testing.expectEqual(0, lw.lw_find(d, .utf8_text, @as(u64, summary[0].title.at) << 32 | summary[0].title.len));
-    try testing.expectEqual(rows.none, lw.lw_find(d, .utf8_text, @as(u64, summary[0].name.at) << 32 | summary[0].name.len));
+    try testing.expectEqual(lw.none, lw.lw_find(d, .utf8_text, @as(u64, summary[0].name.at) << 32 | summary[0].name.len));
 }
 
 test "the tag and type code catalogs are read with no document" {
-    try testing.expect(lw.lw_find(null, .tag, rows.fourcc("VCTP")) != rows.none);
-    try testing.expect(lw.lw_find(null, .type_code, 0xf1) != rows.none);
+    try testing.expect(lw.lw_find(null, .tag, lw.fourcc("VCTP")) != lw.none);
+    try testing.expect(lw.lw_find(null, .type_code, 0xf1) != lw.none);
     const classes = lw.catalog(.class);
     try testing.expectEqual(1, lw.lw_find(null, .class, @as(u64, @backingInt(classes[1].heap)) << 16 | @backingInt(classes[1].code)));
     const attributes = lw.catalog(.attribute);
@@ -879,24 +873,23 @@ test "objects, references and extents are derived on first request" {
     defer gpa.free(image);
     const d = try parseBytes(image);
     defer d.release();
-    var n: u32 = 0;
-    const objects: [*]const rows.Object = @ptrCast(@alignCast(lw.lw_rows(d, .object, &n).?));
-    try testing.expectEqual(2, n);
+    const objects = try d.rows(.object);
+    try testing.expectEqual(2, objects.len);
     try testing.expectEqual(5, objects[0].oid);
-    try testing.expectEqual(0x123, objects[0].class_code);
+    try testing.expectEqual(0x123, @backingInt(objects[0].class_code));
     try testing.expectEqual(2, objects[0].end);
-    try testing.expectEqual(0, objects[1].parent);
+    try testing.expect(objects[1].parent.is(0));
     try testing.expectEqual(1, objects[1].depth);
     try testing.expectEqual(1, lw.lw_find(d, .object, 0xb));
-    const refs: [*]const rows.Reference = @ptrCast(@alignCast(lw.lw_rows(d, .reference, &n).?));
-    try testing.expectEqual(3, n);
-    try testing.expectEqual(0, refs[0].owner);
-    try testing.expectEqual(rows.none, refs[0].target);
-    const extents: [*]const rows.Extent = @ptrCast(@alignCast(lw.lw_rows(d, .extent, &n).?));
-    try testing.expectEqual(Table.file.id(), extents[0].table);
+    const refs = try d.rows(.reference);
+    try testing.expectEqual(3, refs.len);
+    try testing.expect(refs[0].owner.is(0));
+    try testing.expect(refs[0].target == .none);
+    const extents = try d.rows(.extent);
+    try testing.expectEqual(Table.file, extents[0].table);
     try testing.expectEqual(image.len, extents[0].len);
     var records: u32 = 0;
-    for (extents[0..n]) |e| records += @intFromBool(e.table == Table.record.id() and e.field_index == rows.no_field);
+    for (extents) |e| records += @intFromBool(e.table == .record and e.field_index == .none);
     try testing.expectEqual(d.count(.record), records);
 }
 
@@ -906,29 +899,28 @@ test "the file header's fields and a declared row's written fields are marked as
     defer gpa.free(image);
     const d = try parseBytes(image);
     defer d.release();
-    var n: u32 = 0;
-    const extents: [*]const rows.Extent = @ptrCast(@alignCast(lw.lw_rows(d, .extent, &n).?));
+    const extents = try d.rows(.extent);
     const Want = struct { table: Table, field: []const u8, len: u32, skip: u32 = 0 };
     const header = [_]Want{ .{ .table = .file, .field = "format", .len = 2 }, .{ .table = .file, .field = "kind", .len = 4 }, .{ .table = .file, .field = "creator", .len = 4 } };
     for (header, 1..) |w, k| {
-        try testing.expectEqual(w.table.id(), extents[k].table);
-        try testing.expectEqual(rows.fieldIndex(w.table, w.field), extents[k].field_index);
+        try testing.expectEqual(w.table, extents[k].table);
+        try testing.expectEqual(fieldOf(w.table, w.field), extents[k].field_index);
         try testing.expectEqual(w.len, extents[k].len);
     }
     const fields = [_]Want{ .{ .table = .version, .field = "version", .len = 4 }, .{ .table = .version, .field = "region", .len = 2 }, .{ .table = .version, .field = "version_text", .len = 3, .skip = 1 } };
     var at: usize = 0;
-    while (extents[at].table != Table.version.id()) at += 1;
-    try testing.expectEqual(rows.no_field, extents[at].field_index);
+    while (extents[at].table != .version) at += 1;
+    try testing.expect(extents[at].field_index == .none);
     try testing.expectEqual(vers.len, extents[at].len);
     var pos = extents[at].at;
     for (fields, at + 1..) |w, k| {
         pos += w.skip;
-        try testing.expectEqual(rows.fieldIndex(w.table, w.field), extents[k].field_index);
+        try testing.expectEqual(fieldOf(w.table, w.field), extents[k].field_index);
         try testing.expectEqual(pos, extents[k].at);
         try testing.expectEqual(w.len, extents[k].len);
         pos += w.len;
     }
-    for (extents[at + 1 + fields.len .. n]) |e| try testing.expect(e.table != Table.version.id());
+    for (extents[at + 1 + fields.len ..]) |e| try testing.expect(e.table != .version);
 }
 
 test "a class-instance refnum holds the qualified name of its class as texts, and is written back byte for byte" {
@@ -942,13 +934,13 @@ test "a class-instance refnum holds the qualified name of its class as texts, an
     try testing.expectEqual(0, d.count(.@"opaque"));
     const ts = d.get(.type);
     const texts = d.get(.text);
-    try testing.expectEqual(1, ts[0].texts_count);
-    try testing.expectEqualStrings("A.lvclass", d.bytesOf(texts[ts[0].texts_first].text));
+    try testing.expectEqual(1, ts[0].texts.count);
+    try testing.expectEqualStrings("A.lvclass", d.bytesOf(ts[0].texts.first.at(texts).text));
     try testing.expectEqual(0, ts[0].rest.len);
-    try testing.expectEqual(1, ts[1].texts_count);
-    try testing.expectEqualStrings("LabVIEW Object", d.bytesOf(texts[ts[1].texts_first].text));
+    try testing.expectEqual(1, ts[1].texts.count);
+    try testing.expectEqualStrings("LabVIEW Object", d.bytesOf(ts[1].texts.first.at(texts).text));
     try testing.expectEqual(0, ts[1].rest.len);
-    try testing.expectEqual(1, ts[1].extra_words_count);
+    try testing.expectEqual(1, ts[1].extra_words.count);
 }
 
 test "a link's path is read into components, and the connector pane is the function CONP names" {
@@ -970,23 +962,21 @@ test "a link's path is read into components, and the connector pane is the funct
     const d = try expectRoundTrip(image);
     defer d.release();
     try testing.expectEqual(0, d.count(.@"opaque"));
-    var n: u32 = 0;
-    const paths: [*]const rows.LinkPath = @ptrCast(@alignCast(lw.lw_rows(d, .link_path, &n).?));
-    try testing.expectEqual(1, n);
-    try testing.expectEqual(@backingInt(lw.internal.paths.Base.relative), paths[0].path_base);
-    try testing.expectEqual(2, paths[0].components_count);
-    try testing.expectEqual(1, paths[0].in_vi_lib);
-    const texts: [*]const rows.Text = @ptrCast(@alignCast(lw.lw_rows(d, .derived_text, &n).?));
-    try testing.expectEqualStrings("x.lvlib", d.bytesOf(texts[paths[0].components_first + 1].text));
-    const summary: [*]const rows.Summary = @ptrCast(@alignCast(lw.lw_rows(d, .summary, &n).?));
-    try testing.expectEqual(2, summary[0].connector);
-    const views: [*]const rows.TypeView = @ptrCast(@alignCast(lw.lw_rows(d, .type_view, &n).?));
-    const members: [*]const rows.TypeMember = @ptrCast(@alignCast(lw.lw_rows(d, .type_member, &n).?));
-    const pane = views[summary[0].connector];
-    try testing.expectEqual(2, pane.members_count);
-    try testing.expectEqual(0, members[pane.members_first].type);
-    try testing.expectEqual(1, members[pane.members_first + 1].type);
-    try testing.expectEqual(0, members[pane.members_first].flags);
+    const paths = try d.rows(.link_path);
+    try testing.expectEqual(1, paths.len);
+    try testing.expectEqual(api.PathBase.relative, paths[0].path_base);
+    try testing.expectEqual(2, paths[0].components.count);
+    try testing.expect(paths[0].in_vi_lib.set);
+    const texts = try d.rows(.derived_text);
+    try testing.expectEqualStrings("x.lvlib", d.bytesOf(paths[0].components.nth(1).at(texts).text));
+    const summary = (try d.rows(.summary))[0];
+    try testing.expect(summary.connector.is(2));
+    const pane = summary.connector.get(try d.rows(.type_view)).?;
+    const members = pane.members.of(try d.rows(.type_member));
+    try testing.expectEqual(2, members.len);
+    try testing.expect(members[0].type.is(0));
+    try testing.expect(members[1].type.is(1));
+    try testing.expectEqual(api.ParameterFlags{}, members[0].flags);
 }
 
 test "the refnum kind and measure flavor catalogs, and the codes only signals record, are read with no document" {
@@ -994,7 +984,7 @@ test "the refnum kind and measure flavor catalogs, and the codes only signals re
     try testing.expectEqualStrings("class_instance", catalogText(kinds[lw.lw_find(null, .refnum_kind, 30)].name));
     const flavors = lw.catalog(.measure_flavor);
     try testing.expectEqualStrings("time_stamp", catalogText(flavors[lw.lw_find(null, .measure_flavor, 6)].name));
-    for ([_]u64{ 0x51, 0x71, 0xff }) |code| try testing.expect(lw.lw_find(null, .type_code, code) != rows.none);
+    for ([_]u64{ 0x51, 0x71, 0xff }) |code| try testing.expect(lw.lw_find(null, .type_code, code) != lw.none);
 }
 
 test "the public module reads tables of every layer, texts in UTF-8 and the header's enumerations" {
@@ -1008,9 +998,9 @@ test "the public module reads tables of every layer, texts in UTF-8 and the head
     try testing.expectEqualStrings("Caf\xc3\xa9", try d.text(summary.title));
     try testing.expectEqualStrings("Caf\xe9", d.bytes(summary.title));
     try testing.expectEqual(0, (try d.rows(.node)).len);
-    try testing.expectEqual(1, @backingInt(lw.api.NodeKind.primitive));
-    try testing.expectEqual(@backingInt(rules.FaultReason.older_form_not_derived), @backingInt(lw.api.FaultReason.older_form_not_derived));
-    try testing.expectEqual(0x80000000, @as(u32, @bitCast(lw.api.ViStatusFlags{ .broken_polymorphic_vi = true })));
+    try testing.expectEqual(1, @backingInt(api.NodeKind.primitive));
+    try testing.expectEqual(rules.FaultReason.older_form_not_derived, api.FaultReason.older_form_not_derived);
+    try testing.expectEqual(0x80000000, @as(u32, @bitCast(api.ViStatusFlags{ .broken_polymorphic_vi = true })));
     const primitives = lw.catalog(.primitive);
     try testing.expectEqual(primitives[5].id, (lw.catalogFind(.primitive, .{ .id = primitives[5].id })).?.id);
     const objects = try d.rows(.object);

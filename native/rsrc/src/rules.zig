@@ -1,7 +1,6 @@
 const std = @import("std");
-const rows = @import("rows.zig");
 const api = @import("api.zig");
-const Table = rows.Table;
+const Table = api.Table;
 
 pub const Rule = api.Rule;
 
@@ -36,7 +35,7 @@ comptime {
     for (std.enums.values(Rule)) |r| if (isDeviation(r) != ((deviationLen(r) orelse 1) != 0)) @compileError(@tagName(r) ++ ": the rules that name bytes are not link_terminator and the rules before it");
 }
 
-pub const no_table = rows.no_table;
+pub const no_table = api.no_table;
 pub const header_len = 32;
 pub const reserved_len = 12;
 pub const word_len = 4;

@@ -1,16 +1,11 @@
 const std = @import("std");
 const api = @import("api.zig");
-const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
-const cat = @import("heap_catalogue.zig");
 const declared = @import("declared.zig");
 const Doc = doc_file.Doc;
-const Table = rows.Table;
-const Span = rows.Span;
-const Shape = rows.Shape;
-const Form = rows.Form;
+const Span = api.Span;
 const gpa = doc_file.gpa;
-const none = rows.none;
+const none = api.none;
 
 pub const class = struct {
     pub const text_label = 0x0a;
@@ -142,20 +137,6 @@ pub const ref_kind = struct {
     pub const attachment = 0x28a;
 };
 
-pub const flag = struct {
-    pub const sink = 0x8000;
-    pub const input = 0x4000;
-    pub const indicator = 0x1;
-    pub const part_gives = 0x1;
-    pub const glyph_hidden = 0x800000;
-    pub const tunnel_center_dot = 0x300000;
-    pub const tunnel_hollow = 0x1000000;
-    pub const label_hidden = 0x08;
-    pub const label_no_backing = 0x800;
-    pub const read_lines = 0x4000000;
-    pub const convert_legacy = 0x400000;
-};
-
 pub const rect_bytes = 8;
 pub const f64_bytes = 8;
 pub const prim_res_bytes = 2;
@@ -241,9 +222,9 @@ pub const Range = struct { first: u32, end: u32, kind: u8 };
 
 pub const Ctx = struct {
     doc: *const Doc,
-    objects: []const rows.Object,
-    references: []const rows.Reference,
-    records: []const rows.Record,
+    objects: []const api.Object,
+    references: []const api.Reference,
+    records: []const api.Record,
     pool: []const u8,
     facts: []Facts,
     ranges: []Range,
@@ -263,26 +244,30 @@ pub const Ctx = struct {
     }
 
     pub fn code(c: *const Ctx, r: u32) u16 {
-        return c.objects[r].class_code;
+        return @backingInt(c.objects[r].class_code);
     }
 
     pub fn isDiagram(c: *const Ctx, r: u32) bool {
-        return c.objects[r].heap == @backingInt(api.HeapKind.diagram);
+        return c.objects[r].heap == .diagram;
     }
 
     pub fn parent(c: *const Ctx, r: u32) u32 {
-        return c.objects[r].parent;
+        return c.objects[r].parent.index() orelse none;
     }
 
     pub fn children(c: *const Ctx, r: u32) Children {
         return .{ .objects = c.objects, .at = r + 1, .end = c.objects[r].end };
     }
 
+    pub fn typeOf(c: *const Ctx, r: u32) u32 {
+        return c.objects[r].type.index() orelse none;
+    }
+
     pub fn endType(c: *const Ctx, r: u32) u32 {
         if (r == none) return none;
-        if (c.objects[r].type != none) return c.objects[r].type;
+        if (c.objects[r].type != .none) return c.typeOf(r);
         var parts = c.children(r);
-        return if (parts.next()) |part| c.objects[part].type else none;
+        return if (parts.next()) |part| c.typeOf(part) else none;
     }
 
     pub fn find(c: *const Ctx, oid: u32) u32 {
@@ -316,14 +301,14 @@ pub const Ctx = struct {
 
     pub fn bounds(c: *const Ctx, r: u32) ?Rect {
         const o = c.objects[r];
-        if (o.has_bounds == 0) return null;
-        return .{ .left = o.bounds[0], .top = o.bounds[1], .right = o.bounds[2], .bottom = o.bounds[3] };
+        if (!o.has_bounds.set) return null;
+        return .{ .left = o.bounds.left, .top = o.bounds.top, .right = o.bounds.right, .bottom = o.bounds.bottom };
     }
 
     pub fn boundedOwner(c: *const Ctx, r: u32) u32 {
         var at = r;
-        while (at != none) : (at = c.objects[at].parent) {
-            if (c.objects[at].has_bounds != 0) return at;
+        while (at != none) : (at = c.parent(at)) {
+            if (c.objects[at].has_bounds.set) return at;
         }
         return none;
     }
@@ -339,7 +324,7 @@ pub const Ctx = struct {
         while (it.next()) |k| {
             if (c.code(k) != class.text_label) continue;
             if (c.trimmedLabel(k).len == 0) continue;
-            return if (c.objects[k].flags & flag.label_hidden != 0) null else k;
+            return if (c.objects[k].flags.label_hidden) null else k;
         }
         return null;
     }
@@ -357,9 +342,9 @@ pub const Ctx = struct {
             const kb = c.bounds(k) orelse continue;
             if (!kb.positive()) continue;
             u = if (u) |v| .{ .left = @min(v.left, kb.left), .top = @min(v.top, kb.top), .right = @max(v.right, kb.right), .bottom = @max(v.bottom, kb.bottom) } else kb;
-            if (c.objects[k].role == @backingInt(api.ClassRole.decoration) and kb.right == b.right and kb.bottom == b.bottom and frame == null) frame = kb;
+            if (c.objects[k].role == .decoration and kb.right == b.right and kb.bottom == b.bottom and frame == null) frame = kb;
         }
-        const v = (if (c.objects[r].role == @backingInt(api.ClassRole.structure)) null else frame) orelse u orelse return b;
+        const v = (if (c.objects[r].role == .structure) null else frame) orelse u orelse return b;
         const clipped: Rect = .{ .left = @max(v.left, b.left), .top = @max(v.top, b.top), .right = @min(v.right, b.right), .bottom = @min(v.bottom, b.bottom) };
         return if (clipped.positive()) clipped else b;
     }
@@ -374,8 +359,8 @@ pub const Ctx = struct {
         return c.pool[s.at..][0..s.len];
     }
 
-    pub fn trimmedLabelSpan(c: *const Ctx, r: u32) Span {
-        return trimmedSpan(c, c.objects[r].label);
+    pub fn trimmedLabelSpan(c: *const Ctx, r: u32) api.table.TextSpan {
+        return .of(trimmedSpan(c, c.objects[r].label));
     }
 
     pub fn trimmedLabel(c: *const Ctx, r: u32) []const u8 {
@@ -383,7 +368,7 @@ pub const Ctx = struct {
     }
 };
 
-pub fn trimmedSpan(c: *const Ctx, s: Span) Span {
+pub fn trimmedSpan(c: *const Ctx, s: anytype) Span {
     var at = s.at;
     var len = s.len;
     while (len != 0 and std.ascii.isWhitespace(c.pool[at])) {
@@ -395,7 +380,7 @@ pub fn trimmedSpan(c: *const Ctx, s: Span) Span {
 }
 
 pub const Children = struct {
-    objects: []const rows.Object,
+    objects: []const api.Object,
     at: u32,
     end: u32,
 
@@ -423,20 +408,21 @@ pub const RefIter = struct {
     }
 };
 
+const Tag = api.Key(.tag, api.Fourcc);
+
 const tags = struct {
-    const diagram = rows.fourcc("BDHb");
-    const panel = rows.fourcc("FPHb");
-    const vers = rows.fourcc("vers");
+    const diagram: Tag = .of("BDHb");
+    const panel: Tag = .of("FPHb");
+    const vers: Tag = .of("vers");
 };
 
-fn numberValue(rec: rows.Record) u32 {
-    const form: Form = @bitCast(rec.flags);
-    return if (form.flag_set) 1 else rec.value;
+pub fn numberValue(rec: api.Record) u32 {
+    return if (rec.flags.one) 1 else rec.value;
 }
 
 fn intValue(c: *const Ctx, row: u32) ?u32 {
     const rec = c.records[row];
-    return if (rec.shape == @backingInt(Shape.number)) numberValue(rec) else null;
+    return if (rec.shape == .number) numberValue(rec) else null;
 }
 
 fn rectOf(bytes: []const u8) Rect {
@@ -463,7 +449,7 @@ fn scanHeap(c: *Ctx, kind: api.HeapKind, first_record: u32, count: u32, next_obj
         }
         if (i == last) break;
         const rec = c.records[i];
-        const form: Form = @bitCast(rec.flags);
+        const form = rec.flags;
         var owner: u32 = none;
         var k = scopes.items.len;
         while (k > 0) {
@@ -473,7 +459,7 @@ fn scanHeap(c: *Ctx, kind: api.HeapKind, first_record: u32, count: u32, next_obj
                 break;
             }
         }
-        switch (@as(Shape, @fromBackingInt(rec.shape))) {
+        switch (rec.shape) {
             .object => {
                 const row = next_object.*;
                 next_object.* += 1;
@@ -482,7 +468,7 @@ fn scanHeap(c: *Ctx, kind: api.HeapKind, first_record: u32, count: u32, next_obj
             .list => {
                 var opens_capture = false;
                 const id_byte: u8 = @truncate(rec.id);
-                if (owner != none and capture_owner == none and kind == .diagram and c.objects[owner].class_code == class.case_structure) {
+                if (owner != none and capture_owner == none and kind == .diagram and c.code(owner) == class.case_structure) {
                     const f = &c.facts[owner];
                     if (id_byte == group.selector_ranges or id_byte == group.selector_ranges_alt) {
                         if (f.selector_ranges == none) f.selector_ranges = i;
@@ -493,15 +479,15 @@ fn scanHeap(c: *Ctx, kind: api.HeapKind, first_record: u32, count: u32, next_obj
                     }
                 }
                 if (opens_capture) capture_owner = owner;
-                const opens_index = owner != none and index_owner == none and kind == .diagram and id_byte == group.array_index and c.objects[owner].class_code == class.array;
+                const opens_index = owner != none and index_owner == none and kind == .diagram and id_byte == group.array_index and c.code(owner) == class.array;
                 if (opens_index) index_owner = owner;
                 try scopes.append(gpa, .{ .end = rec.end, .object = none, .capture = opens_capture, .array_index = opens_index });
             },
             .number, .bytes => {
                 if (owner == none or owner == capture_owner) continue;
                 const f = &c.facts[owner];
-                const code = c.objects[owner].class_code;
-                if (rec.shape == @backingInt(Shape.bytes) and form.opcode) {
+                const code = c.code(owner);
+                if (rec.shape == .bytes and form.opcode) {
                     const id_byte: u8 = @truncate(rec.id);
                     switch (id_byte) {
                         opcode.symbol_name => f.evidence |= Evidence.foreign,
@@ -533,15 +519,15 @@ fn scanHeap(c: *Ctx, kind: api.HeapKind, first_record: u32, count: u32, next_obj
                             attr.con_num => if (f.con_num == null) {
                                 f.con_num = intValue(c, i);
                             },
-                            attr.td_offset => if (f.pre100_td_offset == null and rec.shape == @backingInt(Shape.number)) {
+                            attr.td_offset => if (f.pre100_td_offset == null and rec.shape == .number) {
                                 f.pre100_td_offset = rec.value;
                             },
-                            else => if (f.default_data == none and (rec.shape == @backingInt(Shape.number) or rec.shape == @backingInt(Shape.bytes))) {
+                            else => if (f.default_data == none and (rec.shape == .number or rec.shape == .bytes)) {
                                 f.default_data = i;
                             },
                         }
                     } else if ((rec.id == attr.std_num_min or rec.id == attr.std_num_max) and (code == panel_class.numeric or code == panel_class.enum_ring)) {
-                        if (rec.shape != @backingInt(Shape.bytes) or rec.extent != f64_bytes) continue;
+                        if (rec.shape != .bytes or rec.extent != f64_bytes) continue;
                         const v: f64 = @bitCast(std.mem.readInt(u64, c.pool[rec.value..][0..f64_bytes], .big));
                         if (rec.id == attr.std_num_min) {
                             if (f.std_min == null) f.std_min = v;
@@ -551,16 +537,16 @@ fn scanHeap(c: *Ctx, kind: api.HeapKind, first_record: u32, count: u32, next_obj
                 }
                 switch (rec.id) {
                     attr.term_bounds => {
-                        if (f.term_bounds == null and rec.shape == @backingInt(Shape.bytes) and rec.extent == rect_bytes) f.term_bounds = rectOf(c.pool[rec.value..][0..rect_bytes]);
+                        if (f.term_bounds == null and rec.shape == .bytes and rec.extent == rect_bytes) f.term_bounds = rectOf(c.pool[rec.value..][0..rect_bytes]);
                     },
                     attr.term_bmps => {
                         if (f.term_bmp == null) f.term_bmp = intValue(c, i);
                     },
                     attr.prim_res_id => {
-                        if (code == class.primitive and f.prim_res == null and rec.shape == @backingInt(Shape.number) and rec.extent == prim_res_bytes) f.prim_res = rec.value;
+                        if (code == class.primitive and f.prim_res == null and rec.shape == .number and rec.extent == prim_res_bytes) f.prim_res = rec.value;
                     },
                     attr.image_res_id => {
-                        if (code == class.xnode and f.image_id == null and rec.shape == @backingInt(Shape.number)) f.image_id = rec.value;
+                        if (code == class.xnode and f.image_id == null and rec.shape == .number) f.image_id = rec.value;
                     },
                     attr.d_idx => {
                         if (f.d_idx == null and isFramed(code)) f.d_idx = intValue(c, i);
@@ -579,13 +565,13 @@ fn scanHeap(c: *Ctx, kind: api.HeapKind, first_record: u32, count: u32, next_obj
                         }
                     },
                     attr.format_style => {
-                        if (code == class.numeric_display and f.format_style == 0 and rec.shape == @backingInt(Shape.number) and formatWord(rec)) f.format_style = rec.value;
+                        if (code == class.numeric_display and f.format_style == 0 and rec.shape == .number and formatWord(rec)) f.format_style = rec.value;
                     },
                     attr.const_value => {
                         if (code == class.constant and f.const_value == none) f.const_value = i;
                     },
                     attr.td_offset => {
-                        if (code == class.constant and f.pre100_td_offset == null and rec.shape == @backingInt(Shape.number)) f.pre100_td_offset = rec.value;
+                        if (code == class.constant and f.pre100_td_offset == null and rec.shape == .number) f.pre100_td_offset = rec.value;
                     },
                     else => {},
                 }
@@ -595,7 +581,7 @@ fn scanHeap(c: *Ctx, kind: api.HeapKind, first_record: u32, count: u32, next_obj
     }
 }
 
-fn formatWord(rec: rows.Record) bool {
+fn formatWord(rec: api.Record) bool {
     if (rec.extent == 0 or rec.extent > @sizeOf(u32)) return false;
     var buf: [@sizeOf(u32)]u8 = undefined;
     std.mem.writeInt(u32, &buf, rec.value, .big);
@@ -638,8 +624,8 @@ pub fn isFramed(code: u16) bool {
 pub fn versionWord(doc: *const Doc) ?u32 {
     for (doc.get(.section)) |s| {
         if (s.tag != tags.vers) continue;
-        if (s.body_table != Table.version.id()) return null;
-        return doc.get(.version)[s.body].version;
+        if (s.body_table != .version) return null;
+        return @backingInt(s.body.at(doc.get(.version)).version);
     }
     return null;
 }
@@ -656,7 +642,7 @@ pub fn destroy(c: *Ctx) void {
     gpa.destroy(c);
 }
 
-pub fn init(doc: *const Doc, objects: []const rows.Object, references: []const rows.Reference) error{OutOfMemory}!Ctx {
+pub fn init(doc: *const Doc, objects: []const api.Object, references: []const api.Reference) error{OutOfMemory}!Ctx {
     const n = objects.len;
     const facts = try gpa.alloc(Facts, n);
     errdefer gpa.free(facts);
@@ -686,7 +672,8 @@ pub fn init(doc: *const Doc, objects: []const rows.Object, references: []const r
     errdefer c.by_oid.deinit(gpa);
     @memset(ref_start, 0);
     for (references) |ref| {
-        if (ref.owner != none) ref_start[ref.owner + 1] += 1;
+        const owner = ref.owner.index();
+        if (owner != none) ref_start[owner + 1] += 1;
     }
     for (1..n + 1) |r| ref_start[r] += ref_start[r - 1];
     {
@@ -694,9 +681,10 @@ pub fn init(doc: *const Doc, objects: []const rows.Object, references: []const r
         defer gpa.free(fill);
         @memcpy(fill, ref_start[0..n]);
         for (references, 0..) |ref, k| {
-            if (ref.owner == none) continue;
-            ref_rows[fill[ref.owner]] = @intCast(k);
-            fill[ref.owner] += 1;
+            const owner = ref.owner.index();
+            if (owner == none) continue;
+            ref_rows[fill[owner]] = @intCast(k);
+            fill[owner] += 1;
         }
     }
     try c.by_oid.ensureTotalCapacity(gpa, @intCast(n));
@@ -712,10 +700,10 @@ pub fn init(doc: *const Doc, objects: []const rows.Object, references: []const r
     for ([_]api.HeapKind{ .diagram, .panel }) |kind| {
         const tag = if (kind == .diagram) tags.diagram else tags.panel;
         for (sections) |s| {
-            if (s.tag != tag or s.body_table != Table.heap.id()) continue;
-            const h = heaps[s.body];
+            if (s.tag != tag or s.body_table != .heap) continue;
+            const h = s.body.at(heaps);
             const first = next_object;
-            try scanHeap(&c, kind, h.records_first, h.records_count, &next_object, &scopes);
+            try scanHeap(&c, kind, h.records.first.index(), h.records.count, &next_object, &scopes);
             const id: u32 = @intCast(ranges.items.len);
             try ranges.append(gpa, .{ .first = first, .end = next_object, .kind = @backingInt(kind) });
             @memset(range_of[first..next_object], id);

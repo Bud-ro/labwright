@@ -60,7 +60,24 @@ pub fn Ref(comptime t: anytype) type {
 }
 
 /// A row of the table that another field of the row names: the field `select` names as its selector.
-pub const AnyRow = enum(u32) { _ };
+pub const AnyRow = enum(u32) {
+    _,
+
+    /// The reference to row `i`.
+    pub fn of(i: usize) AnyRow {
+        return @fromBackingInt(@as(u32, @intCast(i)));
+    }
+
+    /// The row number.
+    pub fn index(r: AnyRow) u32 {
+        return @backingInt(r);
+    }
+
+    /// The row it names among `rows`, the rows of the table its selector names.
+    pub fn at(r: AnyRow, rows: anytype) @TypeOf(rows[0]) {
+        return rows[@backingInt(r)];
+    }
+};
 
 /// Rows `first` up to `first + count` of table `t`, owned by the row that holds the run.
 pub fn Run(comptime t: anytype) type {
@@ -71,9 +88,17 @@ pub fn Run(comptime t: anytype) type {
         const Self = @This();
         /// The table the rows belong to.
         pub const table = t;
+        /// The run of no rows.
+        pub const empty: Self = .{ .first = @fromBackingInt(0), .count = 0 };
 
         /// The rows among all the rows of the table.
         pub fn of(run: Self, rows: anytype) @TypeOf(rows) {
+            return rows[@backingInt(run.first)..][0..run.count];
+        }
+
+        /// The rows among all the rows of the table, or null when the run passes their end.
+        pub fn get(run: Self, rows: anytype) ?@TypeOf(rows) {
+            if (@as(u64, @backingInt(run.first)) + run.count > rows.len) return null;
             return rows[@backingInt(run.first)..][0..run.count];
         }
 
@@ -129,6 +154,11 @@ pub fn Span(comptime kind: SpanKind, comptime pool: Pool) type {
         pub const span_pool = pool;
         /// The empty span.
         pub const empty: @This() = .{ .at = 0, .len = 0 };
+
+        /// The span of the same bytes as `s`, a span of any kind.
+        pub fn of(s: anytype) @This() {
+            return .{ .at = s.at, .len = s.len };
+        }
     };
 }
 
@@ -250,6 +280,12 @@ pub fn Key(comptime t: anytype, comptime Backing: type) type {
         pub const table = t;
         /// Whether the key is four characters.
         pub const fourcc = Backing == Fourcc;
+
+        /// The key of the four characters `s`, for a key of four characters.
+        pub fn of(comptime s: *const [4]u8) @This() {
+            if (!fourcc) @compileError("a key of " ++ @tagName(t) ++ " is not four characters");
+            return @fromBackingInt(std.mem.readInt(u32, s, .big));
+        }
     };
 }
 
@@ -620,77 +656,12 @@ pub fn CFunctions(comptime Lib: type, comptime Api: type) type {
 /// A heading of the C header that the declarations after it, up to the next heading, fall under.
 pub const Heading = struct {};
 
-/// A span as the library's internal rows hold it.
-pub const PlainSpan = extern struct {
-    at: u32 = 0,
-    len: u32 = 0,
-
-    /// The empty span.
-    pub const empty: PlainSpan = .{};
-};
-
-fn plainField(comptime F: type) struct { type: type, default: *const anyopaque } {
-    if (@typeInfo(F) == .int or F == f64) return .{ .type = F, .default = &@as(F, 0) };
-    if (F == AnyRow or F == Fourcc or F == FloatBits or F == VersionWord or F == TypeIndex or F == TopPosition) return .{ .type = u32, .default = &@as(u32, 0) };
-    switch (@typeInfo(F)) {
-        .@"enum" => |e| {
-            const none = @hasDecl(F, "nullable");
-            return .{ .type = e.tag_type, .default = &@as(e.tag_type, if (none) std.math.maxInt(e.tag_type) else 0) };
-        },
-        .@"struct" => |s| {
-            if (@hasDecl(F, "span_kind")) return .{ .type = PlainSpan, .default = &PlainSpan.empty };
-            if (@hasDecl(F, "boolean_in")) {
-                if (F.boolean_in == u8) return .{ .type = bool, .default = &false };
-                return .{ .type = F.boolean_in, .default = &@as(F.boolean_in, 0) };
-            }
-            if (@hasDecl(F, "c_array")) {
-                const E = plainField(F.c_array).type;
-                const A = [s.field_names.len]E;
-                return .{ .type = A, .default = &@as(A, @splat(0)) };
-            }
-            if (s.layout == .@"packed") return .{ .type = s.backing_integer.?, .default = &@as(s.backing_integer.?, 0) };
-        },
-        else => {},
-    }
-    @compileError("no plain field for " ++ @typeName(F));
-}
-
 pub fn Open(comptime E: type) type {
     const info = @typeInfo(E).@"enum";
     if (info.mode == .nonexhaustive) return E;
     var values: [info.field_values.len]info.tag_type = undefined;
     for (&values, info.field_values) |*v, x| v.* = x;
     return @Enum(info.tag_type, .nonexhaustive, info.field_names, &values);
-}
-
-/// Row struct `R` with every field held as the integer, array or span the C header declares, a run
-/// as its two members `x_first` and `x_count`, and each field defaulting to zero, or to all ones where
-/// it can hold no value.
-pub fn Plain(comptime R: type) type {
-    const info = @typeInfo(R).@"struct";
-    var n = 0;
-    for (info.field_types) |F| n += if (@typeInfo(F) == .@"struct" and @hasDecl(F, "table") and @typeInfo(F).@"struct".layout == .@"extern") 2 else 1;
-    var names: [n][]const u8 = undefined;
-    var types: [n]type = undefined;
-    var attrs: [n]std.lang.Type.Struct.FieldAttributes = undefined;
-    var k = 0;
-    for (info.field_names, info.field_types) |name, F| {
-        if (@typeInfo(F) == .@"struct" and @hasDecl(F, "table") and @typeInfo(F).@"struct".layout == .@"extern") {
-            for (.{ "_first", "_count" }) |suffix| {
-                names[k] = name ++ suffix;
-                types[k] = u32;
-                attrs[k] = .{ .default_value_ptr = &@as(u32, 0) };
-                k += 1;
-            }
-            continue;
-        }
-        const p = plainField(F);
-        names[k] = name;
-        types[k] = p.type;
-        attrs[k] = .{ .default_value_ptr = p.default };
-        k += 1;
-    }
-    return @Struct(.@"extern", null, &names, &types, &attrs);
 }
 
 /// The parts of the key of the table `Api` declares as `t`, in part order.

@@ -1,5 +1,5 @@
 const std = @import("std");
-const rows = @import("rows.zig");
+const api = @import("api.zig");
 const rules = @import("rules.zig");
 const doc_file = @import("doc.zig");
 const types = @import("types.zig");
@@ -9,23 +9,24 @@ const dataspace = @import("dataspace.zig");
 const declared = @import("declared.zig");
 const Builder = doc_file.Builder;
 const Doc = doc_file.Doc;
-const Table = rows.Table;
+const Table = api.Table;
+const Tag = api.Key(.tag, api.Fourcc);
 const Reason = rules.FaultReason;
 const gpa = doc_file.gpa;
 pub const Out = types.Out;
 
 pub const tag = struct {
-    pub const vctp = rows.fourcc("VCTP");
-    pub const tm80 = rows.fourcc("TM80");
-    pub const dthp = rows.fourcc("DTHP");
-    pub const dfds = rows.fourcc("DFDS");
-    pub const vers = rows.fourcc("vers");
-    pub const ucrf = rows.fourcc("UCRF");
-    pub const library = rows.fourcc("LVAR");
-    pub const link_tags = [_]u32{ rows.fourcc("LIvi"), rows.fourcc("LIbd"), rows.fourcc("LIfp"), rows.fourcc("LIds") };
+    pub const vctp: Tag = .of("VCTP");
+    pub const tm80: Tag = .of("TM80");
+    pub const dthp: Tag = .of("DTHP");
+    pub const dfds: Tag = .of("DFDS");
+    pub const vers: Tag = .of("vers");
+    pub const ucrf: Tag = .of("UCRF");
+    pub const library: api.Fourcc = .of("LVAR");
+    pub const link_tags = [_]Tag{ .of("LIvi"), .of("LIbd"), .of("LIfp"), .of("LIds") };
 
-    pub fn isLink(t: u32) bool {
-        return std.mem.indexOfScalar(u32, &link_tags, t) != null;
+    pub fn isLink(t: Tag) bool {
+        return std.mem.indexOfScalar(Tag, &link_tags, t) != null;
     }
 };
 
@@ -44,12 +45,12 @@ pub const Tables = struct {
         return .{ .t = .{ .types = doc.get(.type), .words = doc.get(.word), .texts = doc.get(.text), .pool = doc.poolBytes(), .overrides = overrides }, .doc = doc };
     }
 
-    pub fn get(tb: *const Tables, comptime t: Table) []const rows.Row(t) {
+    pub fn get(tb: *const Tables, comptime t: Table) []const api.Row(t) {
         if (tb.builder) |b| return @field(b, @tagName(t)).items;
         return tb.doc.?.get(t);
     }
 
-    pub fn one(tb: *const Tables, comptime t: Table, row: u32) error{Invalid}!rows.Row(t) {
+    pub fn one(tb: *const Tables, comptime t: Table, row: u32) error{Invalid}!api.Row(t) {
         const all = tb.get(t);
         return if (row < all.len) all[row] else error.Invalid;
     }
@@ -57,15 +58,13 @@ pub const Tables = struct {
 
 pub const heads = [_]Table{ .type_pool, .type_map, .heap_type_list, .data_space, .link_list } ++ declared.heads;
 
-pub fn isTyped(body_table: u16) bool {
-    const t = Table.of(body_table) orelse return false;
-    return std.mem.indexOfScalar(Table, &heads, t) != null;
+pub fn isTyped(body_table: Table) bool {
+    return std.mem.indexOfScalar(Table, &heads, body_table) != null;
 }
 
-pub fn encode(tb: *const Tables, body_table: u16, row: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
+pub fn encode(tb: *const Tables, t: Table, row: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
     const at = out.at();
-    try encodeBody(tb, body_table, row, out);
-    const t = Table.of(body_table).?;
+    try encodeBody(tb, t, row, out);
     switch (t) {
         inline .heap_type_list, .data_space, .link_list, .picture => |k| try out.markField(k, row, "rest", out.at() - (try tb.one(k, row)).rest.len),
         else => {},
@@ -73,8 +72,8 @@ pub fn encode(tb: *const Tables, body_table: u16, row: u32, out: *Out) error{ Ou
     try out.mark(t, row, at);
 }
 
-fn encodeBody(tb: *const Tables, body_table: u16, row: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
-    switch (Table.of(body_table) orelse return error.Invalid) {
+fn encodeBody(tb: *const Tables, body_table: Table, row: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
+    switch (body_table) {
         .type_pool => try types.encodePool(&tb.t, try tb.one(.type_pool, row), out),
         .type_map => try maps.encodeMap(&tb.t, tb.get(.type_pool), tb.get(.type_map_entry), try tb.one(.type_map, row), out),
         .heap_type_list => try maps.encodeHeapTypes(&tb.t, tb.get(.type_pool), try tb.one(.heap_type_list, row), out),
@@ -99,16 +98,16 @@ const Converter = struct {
         c.dropped.deinit(gpa);
     }
 
-    fn body(c: *Converter, row: u32) rows.Span {
-        return c.b.@"opaque".items[c.b.section.items[row].body].bytes;
+    fn body(c: *Converter, row: u32) api.table.Undecoded {
+        return c.b.section.items[row].body.at(c.b.@"opaque".items).bytes;
     }
 
     fn isOpaque(c: *Converter, row: u32) bool {
-        return c.b.section.items[row].body_table == Table.@"opaque".id();
+        return c.b.section.items[row].body_table == .@"opaque";
     }
 
     fn fault(c: *Converter, row: u32, at: usize, reason: Reason) error{OutOfMemory}!void {
-        try c.b.fault.append(gpa, .{ .section = row, .at = @intCast(at), .reason = @backingInt(reason) });
+        try c.b.fault.append(gpa, .{ .section = .of(row), .at = @intCast(at), .reason = reason });
     }
 
     fn tried(c: *Converter, row: u32, m: Builder.Marks, result: anytype, reason: Reason) error{OutOfMemory}!?@typeInfo(@TypeOf(result)).error_union.payload {
@@ -128,7 +127,7 @@ const Converter = struct {
         c.out.clearRetainingCapacity();
         try c.out.ensureTotalCapacity(gpa, data.len);
         const tb = Tables.ofBuilder(c.b);
-        const ok = if (encode(&tb, table.id(), head, &c.out)) |_| std.mem.eql(u8, c.out.list.items, data) else |e| switch (e) {
+        const ok = if (encode(&tb, table, head, &c.out)) |_| std.mem.eql(u8, c.out.list.items, data) else |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.Invalid => false,
         };
@@ -137,9 +136,9 @@ const Converter = struct {
             try c.fault(row, mismatchAt(c.out.list.items, data), .reencode_differs);
             return false;
         }
-        c.dropped.items[c.b.section.items[row].body] = true;
-        c.b.section.items[row].body_table = table.id();
-        c.b.section.items[row].body = head;
+        c.dropped.items[c.b.section.items[row].body.index()] = true;
+        c.b.section.items[row].body_table = table;
+        c.b.section.items[row].body = .of(head);
         return true;
     }
 };
@@ -155,12 +154,12 @@ fn ordinal(b: *const Builder, row: u32) u32 {
     return k;
 }
 
-fn firstVersion(sections: []const rows.Section, opaques: []const rows.Opaque, versions: []const rows.Version, pool: []const u8) ?u32 {
+fn firstVersion(sections: []const api.Section, opaques: []const api.Opaque, versions: []const api.Version, pool: []const u8) ?u32 {
     for (sections) |s| {
         if (s.tag != tag.vers) continue;
-        if (s.body_table == Table.version.id()) return versions[s.body].version;
-        if (s.body_table != Table.@"opaque".id()) return null;
-        const span = opaques[s.body].bytes;
+        if (s.body_table == .version) return @backingInt(s.body.at(versions).version);
+        if (s.body_table != .@"opaque") return null;
+        const span = s.body.at(opaques).bytes;
         if (span.len < version_len) return null;
         return std.mem.readInt(u32, pool[span.at..][0..version_len], .big);
     }
@@ -172,8 +171,8 @@ fn governing(b: *const Builder, row: u32, own: ?u32) ?u32 {
     const id = b.section.items[row].id;
     for (b.section.items) |s| {
         if (s.tag != tag.ucrf or s.id != id) continue;
-        if (s.body_table != Table.file.id()) return null;
-        const inner = b.inners.items[s.body];
+        if (s.body_table != .file) return null;
+        const inner = s.body.at(b.inners.items);
         return firstVersion(inner.get(.section), inner.get(.@"opaque"), inner.get(.version), inner.poolBytes());
     }
     return null;
@@ -184,14 +183,14 @@ pub fn convert(b: *Builder) error{OutOfMemory}!void {
     defer c.deinit();
     try c.dropped.appendNTimes(gpa, false, b.@"opaque".items.len);
     const n: u32 = @intCast(b.section.items.len);
-    var file_pool: u32 = rows.none;
+    var file_pool: ?u32 = null;
     for (0..n) |i| {
         const row: u32 = @intCast(i);
         if (b.section.items[row].tag != tag.vctp or !c.isOpaque(row)) continue;
         const span = c.body(row);
         const m = b.mark();
         const head = try c.tried(row, m, types.decodePool(b, b.pool.items[span.at..][0..span.len], span.at, row), .types_undecoded) orelse continue;
-        if (try c.adopt(row, .type_pool, head, m) and file_pool == rows.none) file_pool = head;
+        if (try c.adopt(row, .type_pool, head, m) and file_pool == null) file_pool = head;
     }
     var map_ordinals: std.ArrayList(u32) = .empty;
     defer map_ordinals.deinit(gpa);
@@ -231,23 +230,22 @@ pub fn convert(b: *Builder) error{OutOfMemory}!void {
         const row: u32 = @intCast(i);
         if (b.section.items[row].tag != tag.dfds or !c.isOpaque(row)) continue;
         const k = ordinal(b, row);
-        var map: u32 = rows.none;
+        var found: ?u32 = null;
         for (map_ordinals.items, 0..) |o, mi| {
-            if (o == k) map = @intCast(mi);
+            if (o == k) found = @intCast(mi);
         }
         const version = own orelse {
             try c.fault(row, 0, .data_space_no_context);
             continue;
         };
-        if (map == rows.none) {
+        const map = found orelse {
             try c.fault(row, 0, .data_space_no_context);
             continue;
-        }
-        const pool = b.type_map.items[map].pool;
-        if (pool == rows.none) {
+        };
+        const pool = b.type_map.items[map].pool.index() orelse {
             try c.fault(row, 0, .data_space_no_context);
             continue;
-        }
+        };
         const span = c.body(row);
         const m = b.mark();
         const decoded = try dataspace.decode(b, b.pool.items[span.at..][0..span.len], span.at, row, .{ .map = map, .pool = pool, .version = version }, &c.steps);
@@ -285,6 +283,6 @@ fn compact(b: *Builder, dropped: []const bool) error{OutOfMemory}!void {
     }
     b.@"opaque".shrinkRetainingCapacity(kept);
     for (b.section.items) |*s| {
-        if (s.body_table == Table.@"opaque".id()) s.body = renumber[s.body];
+        if (s.body_table == .@"opaque") s.body = .of(renumber[s.body.index()]);
     }
 }

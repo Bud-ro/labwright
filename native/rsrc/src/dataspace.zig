@@ -1,65 +1,16 @@
 const std = @import("std");
-const rows = @import("rows.zig");
-const be32 = rows.be32;
+const api = @import("api.zig");
 const doc_file = @import("doc.zig");
 const types = @import("types.zig");
 const maps = @import("maps.zig");
 const links = @import("links.zig");
+const be32 = types.be32;
 const Builder = doc_file.Builder;
 const Code = types.Code;
-const Shape = types.Shape;
+const Flavor = types.MeasureFlavor;
+const RefnumKind = types.RefnumKind;
 const gpa = doc_file.gpa;
 const Out = types.Out;
-
-pub const Flag = enum(u32) {
-    whole_value = 0x0001,
-    panel_operation = 0x0004,
-    bit3 = 0x0008,
-    chart_history = 0x0010,
-    member3_stored = 0x0020,
-    member2_stored = 0x0040,
-    first_member_skipped = 0x0200,
-    bit10 = 0x0400,
-    bit11 = 0x0800,
-    has_save_data = 0x2000,
-
-    fn in(f: Flag, flags: u32) bool {
-        return flags & @backingInt(f) != 0;
-    }
-};
-
-pub const Flavor = enum(u16) {
-    old_float64_waveform = 0x0001,
-    int16_waveform = 0x0002,
-    float64_waveform = 0x0003,
-    float32_waveform = 0x0005,
-    time_stamp = 0x0006,
-    digital_data = 0x0007,
-    digital_waveform = 0x0008,
-    dynamic_data = 0x0009,
-    float_ext_waveform = 0x000a,
-    uint8_waveform = 0x000b,
-    uint16_waveform = 0x000c,
-    uint32_waveform = 0x000d,
-    int8_waveform = 0x000e,
-    int32_waveform = 0x000f,
-    complex64_waveform = 0x0010,
-    complex128_waveform = 0x0011,
-    complex_ext_waveform = 0x0012,
-    int64_waveform = 0x0013,
-    uint64_waveform = 0x0014,
-    _,
-};
-
-const RefnumKind = enum(u16) {
-    imaq = 0x000b,
-    visa = 0x000e,
-    ivi = 0x000f,
-    user_defined_tag = 0x0015,
-    user_defined_tag_flattened = 0x001d,
-    class_instance = 0x001e,
-    _,
-};
 
 pub const Version = struct {
     major: u8,
@@ -112,15 +63,15 @@ const history = [_]u8{ 1, 2, 3 };
 const third = [_]u8{3};
 const second = [_]u8{2};
 
-fn specialMembers(flags: u32, version: Version) []const u8 {
-    if (Flag.panel_operation.in(flags)) return if (version.atLeast(Version.operation_member_1)) &operation_late else &operation_early;
-    if (Flag.chart_history.in(flags)) return &history;
-    if (Flag.member3_stored.in(flags)) return &third;
-    if (Flag.member2_stored.in(flags)) return &second;
+fn specialMembers(flags: api.TypeMapFlags, version: Version) []const u8 {
+    if (flags.panel_operation) return if (version.atLeast(Version.operation_member_1)) &operation_late else &operation_early;
+    if (flags.chart_history) return &history;
+    if (flags.member3_stored) return &third;
+    if (flags.member2_stored) return &second;
     return &.{};
 }
 
-fn scalarWidth(code: u8) u8 {
+fn scalarWidth(code: Code) u8 {
     const bytes = types.scalarOf(code).width;
     return if (bytes == 0) width.widest else bytes;
 }
@@ -201,17 +152,17 @@ const Walk = struct {
         if (depth > max_depth or w.steps.* == 0) return w.fail(start);
         w.steps.* -= 1;
         const t = w.b.type.items[row];
-        const code: Code = @fromBackingInt(t.code);
+        const code = types.codeOf(t.code);
         var at = start;
-        switch (@as(Shape, @fromBackingInt(t.shape))) {
+        switch (t.shape) {
             .empty => switch (code) {
                 .void_type => return at,
-                .boolean, .boolean_u16 => return w.fixed(at, scalarWidth(t.code)),
+                .boolean, .boolean_u16 => return w.fixed(at, scalarWidth(code)),
                 .c_string => return w.fixed(at, width.handle),
                 .variant => return w.variantEnd(at, depth + 1),
                 else => return if (w.version.pre86()) w.fixed(at, width.handle) else at,
             },
-            .numeric, .enumeration => return w.fixed(at, scalarWidth(t.code)),
+            .numeric, .@"enum" => return w.fixed(at, scalarWidth(code)),
             .string => return if (code == .path) w.pathEnd(at) else w.counted(at),
             .tag => return w.counted(at),
             .array => {
@@ -219,7 +170,7 @@ const Walk = struct {
                 if (code != .array) return w.fail(at);
                 const element = try w.member(scope, t.a, at);
                 var count: u64 = 1;
-                for (0..t.words_count) |_| {
+                for (0..t.words.count) |_| {
                     count *|= try w.word(at) & dimension_mask;
                     at += width.length_word;
                 }
@@ -227,8 +178,8 @@ const Walk = struct {
                 return w.repeated(scope, element, count, at, depth + 1);
             },
             .cluster => {
-                for (0..t.words_count) |i| {
-                    const index = w.b.word.items[t.words_first + i].value;
+                for (t.words.of(w.b.word.items)) |index_word| {
+                    const index = index_word.value;
                     at = try w.valueEnd(scope, try w.member(scope, index, at), at, depth + 1);
                 }
                 return at;
@@ -240,7 +191,7 @@ const Walk = struct {
                 if (t.b >= w.b.type.items.len) return w.fail(at);
                 return w.valueEnd(scope, t.b, at, depth + 1);
             },
-            .unit => return w.fixed(at, scalarWidth(t.code)),
+            .unit => return w.fixed(at, scalarWidth(code)),
             .block => return w.fixed(at, t.a),
             .block_of => switch (code) {
                 .aligned_block => return w.fixed(at, t.b),
@@ -383,7 +334,7 @@ fn typeMarks(b: *const Builder) TypeMarks {
 }
 
 fn restoreTypes(b: *Builder, m: TypeMarks) void {
-    for (b.deviation.items[m.deviations..]) |d| _ = b.overrides.remove(doc_file.overrideKey(@fromBackingInt(d.rule), d.row));
+    for (b.deviation.items[m.deviations..]) |d| _ = b.overrides.remove(doc_file.overrideKey(d.rule, d.row.index()));
     b.type.shrinkRetainingCapacity(m.types);
     b.word.shrinkRetainingCapacity(m.words);
     b.text.shrinkRetainingCapacity(m.texts);
@@ -409,19 +360,18 @@ pub const Decoded = struct { row: u32, fault_at: ?usize };
 pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, context: Context, steps: *u64) error{OutOfMemory}!?Decoded {
     const m = b.type_map.items[context.map];
     const p = b.type_pool.items[context.pool];
-    var w: Walk = .{ .b = b, .data = data, .base = base, .version = Version.of(context.version), .scope = .{ .first = p.types_first, .count = p.types_count }, .steps = steps };
-    const pooled = p.grammar == @backingInt(types.Grammar.pool);
-    if (pooled) {
-        w.top_types_first = p.top_types_first;
-        w.top_types_count = p.top_types_count;
+    var w: Walk = .{ .b = b, .data = data, .base = base, .version = Version.of(context.version), .scope = .{ .first = p.types.first.index(), .count = p.types.count }, .steps = steps };
+    if (p.grammar == .pool) {
+        w.top_types_first = p.top_types.first.index();
+        w.top_types_count = p.top_types.count;
     }
-    const indexed = m.form == @backingInt(maps.MapForm.indexed);
-    const slots_first: u32 = @intCast(b.data_slot.items.len);
+    const indexed = m.form == .indexed;
+    const slots_first = b.data_slot.items.len;
     var at: usize = 0;
     var last_end: usize = 0;
     var fault: ?usize = null;
-    for (0..m.entries_count) |i| {
-        const e = b.type_map_entry.items[m.entries_first + i];
+    for (0..m.entries.count) |i| {
+        const e = m.entries.nth(i).at(b.type_map_entry.items);
         const step = entry(&w, e, indexed, at) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             error.Fault => {
@@ -430,24 +380,24 @@ pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, context: C
             },
         };
         if (step.slot) |value_end| {
-            try b.data_slot.append(gpa, .{ .entry = m.entries_first + @as(u32, @intCast(i)), .rest = .{ .at = base + @as(u32, @intCast(last_end)), .len = @intCast(at - last_end) }, .value = .{ .at = base + @as(u32, @intCast(at)), .len = @intCast(value_end - at) } });
+            try b.data_slot.append(gpa, .{ .entry = m.entries.nth(i), .rest = .{ .at = base + @as(u32, @intCast(last_end)), .len = @intCast(at - last_end) }, .value = .{ .at = base + @as(u32, @intCast(at)), .len = @intCast(value_end - at) } });
             last_end = value_end;
         }
         at = step.end;
     }
     if (fault == null and at != data.len) fault = at;
-    const slots_count = @as(u32, @intCast(b.data_slot.items.len)) - slots_first;
+    const slots_count: u32 = @intCast(b.data_slot.items.len - slots_first);
     if (fault != null and slots_count == 0) return null;
     const row: u32 = @intCast(b.data_space.items.len);
-    try b.data_space.append(gpa, .{ .section = section, .slots_first = slots_first, .slots_count = slots_count, .rest = .{ .at = base + @as(u32, @intCast(last_end)), .len = @intCast(data.len - last_end) } });
+    try b.data_space.append(gpa, .{ .section = .of(section), .slots = .{ .first = .of(slots_first), .count = slots_count }, .rest = .{ .at = base + @as(u32, @intCast(last_end)), .len = @intCast(data.len - last_end) } });
     return .{ .row = row, .fault_at = fault };
 }
 
 const Step = struct { end: usize, slot: ?usize };
 
-fn entry(w: *Walk, e: rows.TypeMapEntry, indexed: bool, at: usize) Error!Step {
+fn entry(w: *Walk, e: api.TypeMapEntry, indexed: bool, at: usize) Error!Step {
     const flags = e.flags;
-    if (Flag.bit3.in(flags) or Flag.bit10.in(flags) or Flag.bit11.in(flags)) return .{ .end = at, .slot = null };
+    if (flags.bit3 or flags.bit10 or flags.bit11) return .{ .end = at, .slot = null };
     var index = e.type_index;
     if (indexed) {
         const listed = w.top_types_count orelse return w.fail(at);
@@ -455,36 +405,37 @@ fn entry(w: *Walk, e: rows.TypeMapEntry, indexed: bool, at: usize) Error!Step {
         index = w.b.word.items[w.top_types_first + e.type_index - 1].value;
     }
     const row = try w.member(w.scope, index, at);
-    if (Flag.has_save_data.in(flags) or Flag.whole_value.in(flags)) {
+    if (flags.has_save_data or flags.whole_value) {
         const end = try w.valueEnd(w.scope, row, at, 0);
         return .{ .end = end, .slot = end };
     }
     var pos = at;
     const t = w.b.type.items[row];
-    if (t.shape == @backingInt(Shape.cluster)) {
-        var skip = Flag.first_member_skipped.in(flags);
+    if (t.shape == .cluster) {
+        var skip = flags.first_member_skipped;
         for (specialMembers(flags, w.version)) |stored| {
-            if (stored >= t.words_count) continue;
+            if (stored >= t.words.count) continue;
             if (skip) {
                 skip = false;
                 continue;
             }
-            const index2 = w.b.word.items[t.words_first + stored].value;
+            const index2 = t.words.nth(stored).at(w.b.word.items).value;
             pos = try w.valueEnd(w.scope, try w.member(w.scope, index2, pos), pos, 0);
         }
     }
     return .{ .end = pos, .slot = if (pos != at) pos else null };
 }
 
-pub fn encode(v: *const types.View, d: rows.DataSpace, slots: []const rows.DataSlot, out: *Out) error{OutOfMemory}!void {
-    for (slots[d.slots_first..][0..d.slots_count], 0..) |s, i| {
+pub fn encode(v: *const types.View, d: api.DataSpace, slots: []const api.DataSlot, out: *Out) error{OutOfMemory}!void {
+    for (d.slots.of(slots), d.slots.first.index()..) |s, i| {
+        const row: u32 = @intCast(i);
         const at = out.at();
         try out.appendSlice(gpa, v.bytesOf(s.rest));
-        try out.markField(.data_slot, d.slots_first + @as(u32, @intCast(i)), "rest", at);
+        try out.markField(.data_slot, row, "rest", at);
         const value_at = out.at();
         try out.appendSlice(gpa, v.bytesOf(s.value));
-        try out.markField(.data_slot, d.slots_first + @as(u32, @intCast(i)), "value", value_at);
-        try out.mark(.data_slot, d.slots_first + @as(u32, @intCast(i)), at);
+        try out.markField(.data_slot, row, "value", value_at);
+        try out.mark(.data_slot, row, at);
     }
     try out.appendSlice(gpa, v.bytesOf(d.rest));
 }

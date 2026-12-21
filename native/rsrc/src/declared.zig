@@ -1,5 +1,5 @@
 const std = @import("std");
-const rows = @import("rows.zig");
+const api = @import("api.zig");
 const doc_file = @import("doc.zig");
 const types = @import("types.zig");
 const dataspace = @import("dataspace.zig");
@@ -8,22 +8,14 @@ const variant = @import("variant.zig");
 const icon_edit = @import("icon_edit.zig");
 const heap = @import("heap.zig");
 const Builder = doc_file.Builder;
-const Table = rows.Table;
-const Span = rows.Span;
+const Table = api.Table;
+const Span = api.Span;
 const gpa = doc_file.gpa;
 const Out = types.Out;
 
-pub const TextForm = enum(u32) { pascal, counted, path, list, symbols, bookmarks, slots, paths, counted_list, short_list, _ };
-pub const NumberForm = enum(u32) { words, counted, halves, little_counted, records, scopes, zeros, bytes, little_words, _ };
-pub const Scope = enum(u8) { none, item, open, close, _ };
-pub const DigestForm = enum(u32) { plain, versioned, _ };
-pub const TypeRefForm = enum(u32) { index, pool, prefixed, _ };
-pub const ImageForm = enum(u32) { header, png, padded_png, raster, _ };
-pub const PictureForm = enum(u32) { png, mng, _ };
-pub const TagStoreForm = enum(u32) { vi, diagram, _ };
-pub const Framing = enum(u32) { bare, length, self_length, _ };
-pub const CodeForm = enum(u32) { image, regions, lists, _ };
-pub const SaveTailForm = enum(u32) { none, words, guid, guid_byte, guid_words, digest, other, _ };
+const TextForm = api.TextForm;
+const NumberForm = api.NumberForm;
+const SaveTailForm = api.SaveTailForm;
 
 const word = 4;
 const half = 2;
@@ -56,8 +48,8 @@ const picture = struct {
     const mng_header_len = 28;
     const ihdr = "IHDR";
     const mhdr = "MHDR";
-    const iend = rows.fourcc("IEND");
-    const mend = rows.fourcc("MEND");
+    const iend = api.Fourcc.of("IEND");
+    const mend = api.Fourcc.of("MEND");
 };
 
 const save_tail = struct {
@@ -78,7 +70,7 @@ fn saveTailLayout(comptime f: SaveTailForm) Layout {
         .guid_byte => guid ++ &[_]Field{int(.u8, "unknown_136")},
         .guid_words => guid ++ &[_]Field{ int(.be32, "unknown_136"), int(.be32, "unknown_140") },
         .digest => guid ++ &[_]Field{ int(.be32, "unknown_136"), int(.be32, "unknown_140"), bytes("digest_144", digest_len) },
-        .other, _ => &.{rest("rest")},
+        .other => &.{rest("rest")},
     };
 }
 
@@ -94,14 +86,14 @@ const code = struct {
     const fixup_len = 3 * word;
     const list_head = 2 * word;
     const text_align = word;
-    const narrow = [_]u32{ rows.fourcc("i386"), rows.fourcc("m386") };
-    const wide = [_]u32{ rows.fourcc("wx64"), rows.fourcc("mx64"), rows.fourcc("AM64") };
+    const narrow = [_]api.Fourcc{ .of("i386"), .of("m386") };
+    const wide = [_]api.Fourcc{ .of("wx64"), .of("mx64"), .of("AM64") };
     const narrow_width = 4;
     const wide_width = 8;
 
-    fn addressWidth(architecture: u32) ?usize {
-        if (std.mem.indexOfScalar(u32, &narrow, architecture) != null) return narrow_width;
-        if (std.mem.indexOfScalar(u32, &wide, architecture) != null) return wide_width;
+    fn addressWidth(architecture: api.Fourcc) ?usize {
+        if (std.mem.indexOfScalar(api.Fourcc, &narrow, architecture) != null) return narrow_width;
+        if (std.mem.indexOfScalar(api.Fourcc, &wide, architecture) != null) return wide_width;
         return null;
     }
 
@@ -127,8 +119,8 @@ pub fn pre86(version: u32) bool {
     return version & version_mask < version_8_6;
 }
 
-const pre80_prefixed = TypeRefForm.prefixed;
-const pre80_self_length = Framing.self_length;
+const pre80_prefixed = api.TypeRefForm.prefixed;
+const pre80_self_length = api.TagValueFraming.self_length;
 const pre90_c_heap = Table.c_heap;
 const pre86_text_record = Table.text_record;
 
@@ -159,7 +151,7 @@ const Count = union(enum) { prefix: Int, fixed: u32, fit, until_end };
 
 const Repeat = struct { counter: Count, per: u32 = 1, stride: usize = 0 };
 
-const Group = struct { table: Table, first: []const u8, count: []const u8, repeat: Repeat, element: Layout };
+const Group = struct { table: Table, run: []const u8, repeat: Repeat, element: Layout };
 
 const Kind = enum { int, bytes, maybe, rest, pascal, counted, magic, zeros, slack, again, tail_length, group };
 
@@ -213,7 +205,7 @@ fn unmarked(comptime f: Field) Field {
     return g;
 }
 fn many(comptime table: Table, comptime rows_name: []const u8, comptime repeat: Repeat, comptime element: Layout) Field {
-    return .{ .kind = .group, .group = &.{ .table = table, .first = rows_name ++ "_first", .count = rows_name ++ "_count", .repeat = repeat, .element = element } };
+    return .{ .kind = .group, .group = &.{ .table = table, .run = rows_name, .repeat = repeat, .element = element } };
 }
 
 const pascal_text: Layout = &.{pascal("text")};
@@ -245,7 +237,7 @@ fn numberLayout(comptime f: NumberForm) Layout {
         .zeros => &.{ .{ .kind = .slack, .name = "value" }, rest("rest") },
         .bytes => &.{ many(.word, "words", .{ .counter = .until_end }, &.{int(.u8, "value")}), rest("rest") },
         .little_words => &.{ many(.word, "words", .{ .counter = .fit }, &.{int(.le32, "value")}), rest("rest") },
-        .scopes, _ => unreachable,
+        .scopes => unreachable,
     };
 }
 
@@ -253,11 +245,16 @@ const cout_layout: Layout = &.{ many(.word, "words", .{ .counter = .{ .fixed = c
 
 const digests = [_]Field{ bytes("digest", digest_len), maybe("second", digest_len), maybe("third", digest_len), rest("rest") };
 
-fn digestLayout(comptime f: DigestForm) Layout {
+fn digest(b: *Builder, r: *R, section: u32, comptime f: api.DigestForm) Error!Head {
+    var row = blank(.digest, section);
+    row.form = f;
+    return head(b, r, .digest, row, comptime digestLayout(f));
+}
+
+fn digestLayout(comptime f: api.DigestForm) Layout {
     return switch (f) {
         .plain => &digests,
         .versioned => &([_]Field{int(.le32, "version")} ++ digests),
-        _ => unreachable,
     };
 }
 
@@ -379,28 +376,42 @@ const R = struct {
     }
 };
 
-fn store(comptime F: type, v: u32) F {
-    const info = @typeInfo(F).int;
-    if (info.signedness == .signed) return @bitCast(@as(@Int(.unsigned, info.bits), @intCast(v)));
-    return @intCast(v);
+fn store(comptime F: type, v: u32) Fault!F {
+    switch (@typeInfo(F)) {
+        .int => |info| {
+            if (info.signedness == .signed) return @bitCast(@as(@Int(.unsigned, info.bits), @intCast(v)));
+            return @intCast(v);
+        },
+        .@"enum" => |info| {
+            const tag = try store(info.tag_type, v);
+            if (info.mode == .exhaustive) return std.enums.fromInt(F, tag) orelse error.Fault;
+            return @fromBackingInt(tag);
+        },
+        .@"struct" => |info| return @bitCast(@as(info.backing_integer.?, @intCast(v))),
+        else => @compileError("a layout reads no field of " ++ @typeName(F)),
+    }
 }
 
 fn raw(v: anytype) u64 {
-    const x: i128 = v;
+    const x: i128 = switch (@typeInfo(@TypeOf(v))) {
+        .@"enum" => @backingInt(v),
+        .@"struct" => |info| @as(info.backing_integer.?, @bitCast(v)),
+        else => v,
+    };
     return @truncate(@as(u128, @bitCast(x)));
 }
 
 fn read(comptime layout: Layout, r: *R, b: *Builder, row: anytype) Error!void {
     inline for (layout) |f| switch (f.kind) {
-        .int => @field(row, f.name) = store(@TypeOf(@field(row, f.name)), try r.int(f.int)),
-        .bytes => @field(row, f.name) = try r.span(f.len),
-        .maybe => @field(row, f.name) = try r.span(if (r.left() >= f.len) f.len else 0),
+        .int => @field(row, f.name) = try store(@TypeOf(@field(row, f.name)), try r.int(f.int)),
+        .bytes => @field(row, f.name) = .of(try r.span(f.len)),
+        .maybe => @field(row, f.name) = .of(try r.span(if (r.left() >= f.len) f.len else 0)),
         .rest => {
             if (f.len != 0 and (r.left() == 0 or r.left() % f.len != 0)) return error.Fault;
-            @field(row, f.name) = r.rest();
+            @field(row, f.name) = .of(r.rest());
         },
-        .pascal => @field(row, f.name) = try r.pascal(),
-        .counted => @field(row, f.name) = try r.counted(),
+        .pascal => @field(row, f.name) = .of(try r.pascal()),
+        .counted => @field(row, f.name) = .of(try r.counted()),
         .magic => try r.constant(f.magic),
         .zeros => try r.zeros(f.len),
         .slack => {
@@ -408,7 +419,7 @@ fn read(comptime layout: Layout, r: *R, b: *Builder, row: anytype) Error!void {
             while (r.at < r.d.len and r.d[r.at] == 0) : (r.at += 1) n += 1;
             @field(row, f.name) = n;
         },
-        .again => if (try r.int(f.int) != @field(row, f.name)) return error.Fault,
+        .again => if (try r.int(f.int) != raw(@field(row, f.name))) return error.Fault,
         .tail_length => if (try r.int(f.int) != r.left()) return error.Fault,
         .group => {
             const g = f.group.?.*;
@@ -426,14 +437,13 @@ fn read(comptime layout: Layout, r: *R, b: *Builder, row: anytype) Error!void {
             };
             var k: usize = 0;
             while (k < n and (g.repeat.counter != .until_end or r.at < r.d.len)) : (k += 1) {
-                var e = std.mem.zeroes(rows.Row(g.table));
+                var e = std.mem.zeroes(api.Row(g.table));
                 const start = r.at;
                 try read(g.element, r, b, &e);
                 if (g.repeat.stride != 0) try r.zeros(start + g.repeat.stride - r.at);
                 try list.append(gpa, e);
             }
-            @field(row, g.first) = @intCast(first);
-            @field(row, g.count) = @intCast(list.items.len - first);
+            @field(row, g.run) = .{ .first = .of(first), .count = @intCast(list.items.len - first) };
         },
     };
 }
@@ -448,14 +458,13 @@ fn push(list: anytype, value: anytype) error{OutOfMemory}!u32 {
     return at;
 }
 
-fn blank(comptime t: Table, section: u32, form: u32) rows.Row(t) {
-    var row = std.mem.zeroes(rows.Row(t));
-    row.section = section;
-    if (@hasField(rows.Row(t), "form")) row.form = form;
+fn blank(comptime t: Table, section: u32) api.Row(t) {
+    var row = std.mem.zeroes(api.Row(t));
+    row.section = .of(section);
     return row;
 }
 
-fn head(b: *Builder, r: *R, comptime t: Table, first: rows.Row(t), comptime layout: Layout) Error!Head {
+fn head(b: *Builder, r: *R, comptime t: Table, first: api.Row(t), comptime layout: Layout) Error!Head {
     var row = first;
     try read(layout, r, b, &row);
     if (r.at != r.d.len) return error.Fault;
@@ -463,23 +472,27 @@ fn head(b: *Builder, r: *R, comptime t: Table, first: rows.Row(t), comptime layo
 }
 
 fn textBlock(b: *Builder, r: *R, section: u32, comptime f: TextForm) Error!Head {
-    var row = blank(.text_block, section, @backingInt(f));
-    row.words_first = @intCast(b.word.items.len);
+    var row = blank(.text_block, section);
+    row.form = f;
+    row.words.first = .of(b.word.items.len);
     return head(b, r, .text_block, row, comptime textLayout(f));
 }
 
 fn numberBlock(b: *Builder, r: *R, section: u32, comptime f: NumberForm, comptime layout: Layout) Error!Head {
-    var row = blank(.number_block, section, @backingInt(f));
-    row.words_first = @intCast(b.word.items.len);
-    row.records_first = @intCast(b.number_record.items.len);
+    var row = blank(.number_block, section);
+    row.form = f;
+    row.words.first = .of(b.word.items.len);
+    row.records.first = .of(b.number_record.items.len);
     return head(b, r, .number_block, row, layout);
 }
 
-fn tagOf(comptime s: *const [4:0]u8) u32 {
-    return rows.fourcc(s);
+const Tag = api.Key(.tag, api.Fourcc);
+
+fn tagOf(comptime s: *const [4:0]u8) Tag {
+    return .of(s);
 }
 
-pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, ctx: Context) Error!?Head {
+pub fn decode(b: *Builder, tag: Tag, data: []const u8, base: u32, section: u32, ctx: Context) Error!?Head {
     var r: R = .{ .d = data, .base = base };
     return switch (tag) {
         tagOf("TITL") => try textBlock(b, &r, section, .pascal),
@@ -502,15 +515,15 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
         tagOf("GCPR") => try numberBlock(b, &r, section, .zeros, comptime numberLayout(.zeros)),
         tagOf("FLAG") => try numberBlock(b, &r, section, .bytes, comptime numberLayout(.bytes)),
         tagOf("HLPX"), tagOf("HLPU"), tagOf("PALM") => try numberBlock(b, &r, section, .little_words, comptime numberLayout(.little_words)),
-        tagOf("RTSG"), tagOf("OBSG"), tagOf("CCSG"), tagOf("BDPW") => try head(b, &r, .digest, blank(.digest, section, @backingInt(DigestForm.plain)), comptime digestLayout(.plain)),
-        tagOf("SCSR") => try head(b, &r, .digest, blank(.digest, section, @backingInt(DigestForm.versioned)), comptime digestLayout(.versioned)),
-        tagOf("vers") => try head(b, &r, .version, blank(.version, section, 0), layouts.version),
+        tagOf("RTSG"), tagOf("OBSG"), tagOf("CCSG"), tagOf("BDPW") => try digest(b, &r, section, .plain),
+        tagOf("SCSR") => try digest(b, &r, section, .versioned),
+        tagOf("vers") => try head(b, &r, .version, blank(.version, section), layouts.version),
         tagOf("LVSR") => try saveRecordDecode(b, &r, section),
-        tagOf("HIST") => try head(b, &r, .history, blank(.history, section, 0), layouts.history),
+        tagOf("HIST") => try head(b, &r, .history, blank(.history, section), layouts.history),
         tagOf("FTAB") => try fontTable(b, &r, section),
         tagOf("CONP"), tagOf("CPC2"), tagOf("CPD2"), tagOf("FPTD") => try typeRef(b, &r, section, tag, ctx),
         tagOf("icl8"), tagOf("icl4"), tagOf("ICON") => {
-            var row = blank(.icon, section, 0);
+            var row = blank(.icon, section);
             row.depth = switch (tag) {
                 tagOf("icl8") => 8,
                 tagOf("icl4") => 4,
@@ -522,15 +535,15 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
         tagOf("DSIM") => try imageDecode(b, &r, section),
         tagOf("MNGI") => {
             const p = try pictureDecode(b, &r, section);
-            b.picture.items[p].rest = r.rest();
+            b.picture.items[p].rest = .of(r.rest());
             return .{ .table = .picture, .row = p };
         },
         tagOf("VICD") => try codeDecode(b, &r, section),
         tagOf("VITS"), tagOf("BDTS"), tagOf("FPTS") => try tagStore(b, &r, section, tag != tagOf("VITS"), ctx),
         tagOf("STR ") => try variantSection(b, &r, section, ctx),
-        tagOf("PRT ") => try head(b, &r, .print, blank(.print, section, 0), layouts.print),
+        tagOf("PRT ") => try head(b, &r, .print, blank(.print, section), layouts.print),
         tagOf("WEMF") => try metafileDecode(b, &r, section),
-        tagOf("TRec") => try head(b, &r, pre86_text_record, blank(pre86_text_record, section, 0), layouts.text_record),
+        tagOf("TRec") => try head(b, &r, pre86_text_record, blank(pre86_text_record, section), layouts.text_record),
         tagOf("BDHc"), tagOf("FPHc") => try pre90CHeapDecode(b, &r, section),
         tagOf("ADir") => try directoryDecode(b, &r, section),
         else => null,
@@ -538,7 +551,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
 }
 
 fn saveRecordDecode(b: *Builder, r: *R, section: u32) Error!Head {
-    var s = blank(.save_record, section, 0);
+    var s = blank(.save_record, section);
     try read(layouts.save_record, r, b, &s);
     const form: SaveTailForm = if (r.left() == 0) .none else if (s.digest_96.len == 0) .other else switch (r.left()) {
         save_tail.words => .words,
@@ -548,9 +561,8 @@ fn saveRecordDecode(b: *Builder, r: *R, section: u32) Error!Head {
         save_tail.digest => .digest,
         else => .other,
     };
-    s.tail_form = @backingInt(form);
+    s.tail_form = form;
     switch (form) {
-        _ => unreachable,
         inline else => |f| try read(comptime saveTailLayout(f), r, b, &s),
     }
     return .{ .table = .save_record, .row = try push(&b.save_record, s) };
@@ -560,26 +572,26 @@ fn pre90CHeapDecode(b: *Builder, r: *R, section: u32) Error!Head {
     if (r.d.len < 2 * word) return error.Fault;
     const table_len = std.mem.readInt(u32, r.d[r.d.len - word ..][0..word], .big);
     if (table_len % half != 0 or table_len > r.d.len - 2 * word) return error.Fault;
-    var row = blank(.c_heap, section, 0);
+    var row = blank(.c_heap, section);
     if (try r.int(.be32) != r.left()) return error.Fault;
-    row.rest = try r.span(r.left() - table_len - word);
-    row.values_first = @intCast(b.word.items.len);
+    row.rest = .of(try r.span(r.left() - table_len - word));
+    const first = b.word.items.len;
     var table: R = .{ .d = r.d[0 .. r.d.len - word], .base = r.base, .at = r.at };
     while (table.left() != 0) try b.word.append(gpa, .{ .value = try table.int(.be16) });
-    row.values_count = @intCast(b.word.items.len - row.values_first);
+    row.values = .{ .first = .of(first), .count = @intCast(b.word.items.len - first) };
     r.at = table.at;
     _ = try r.int(.be32);
     return .{ .table = .c_heap, .row = try push(&b.c_heap, row) };
 }
 
 fn directoryDecode(b: *Builder, r: *R, section: u32) Error!Head {
-    var row = blank(.directory, section, 0);
+    var row = blank(.directory, section);
     try read(layouts.directory, r, b, &row);
-    row.entries_count = try r.int(.be32);
-    if (row.entries_count > r.d.len) return error.Fault;
-    row.entries_first = @intCast(b.directory_entry.items.len);
-    for (0..row.entries_count) |_| {
-        var e = std.mem.zeroes(rows.DirectoryEntry);
+    const n = try r.int(.be32);
+    if (n > r.d.len) return error.Fault;
+    row.entries = .{ .first = .of(b.directory_entry.items.len), .count = n };
+    for (0..n) |_| {
+        var e = std.mem.zeroes(api.DirectoryEntry);
         try read(layouts.directory_entry, r, b, &e);
         try r.zeros(code.padding(r.at));
         try b.directory_entry.append(gpa, e);
@@ -589,28 +601,30 @@ fn directoryDecode(b: *Builder, r: *R, section: u32) Error!Head {
 }
 
 fn scopes(b: *Builder, r: *R, section: u32) Error!Head {
-    var row = blank(.number_block, section, @backingInt(NumberForm.scopes));
-    row.words_first = @intCast(b.word.items.len);
-    row.records_first = @intCast(b.number_record.items.len);
-    row.records_count = try r.int(.be32);
-    if (row.records_count > r.d.len) return error.Fault;
-    for (0..row.records_count) |_| {
-        const lead = try r.int(.u8);
-        const value: u32 = switch (@as(Scope, @fromBackingInt(@as(u8, @intCast(lead))))) {
+    var row = blank(.number_block, section);
+    row.form = .scopes;
+    row.words.first = .of(b.word.items.len);
+    const n = try r.int(.be32);
+    if (n > r.d.len) return error.Fault;
+    row.records = .{ .first = .of(b.number_record.items.len), .count = n };
+    for (0..n) |_| {
+        const scope = std.enums.fromInt(api.NumberScope, try r.int(.u8)) orelse return error.Fault;
+        const value: u32 = switch (scope) {
             .item, .open => try r.int(.be32),
             .close => 0,
-            .none, _ => return error.Fault,
+            .none => return error.Fault,
         };
-        try b.number_record.append(gpa, .{ .word = value, .unknown_4 = 0, .unknown_8 = 0, .scope = @intCast(lead), .reserved = 0 });
+        try b.number_record.append(gpa, .{ .word = value, .unknown_4 = 0, .unknown_8 = 0, .scope = scope, .reserved = .zero });
     }
-    row.rest = r.rest();
+    row.rest = .of(r.rest());
     return .{ .table = .number_block, .row = try push(&b.number_block, row) };
 }
 
 fn paths(b: *Builder, r: *R, section: u32) Error!Head {
-    var t = blank(.text_block, section, @backingInt(TextForm.paths));
-    t.texts_first = @intCast(b.text.items.len);
-    t.words_first = @intCast(b.word.items.len);
+    var t = blank(.text_block, section);
+    t.form = .paths;
+    const texts_first = b.text.items.len;
+    const words_first = b.word.items.len;
     const n = try r.int(.be32);
     if (n > r.d.len) return error.Fault;
     for (0..n) |_| {
@@ -620,93 +634,96 @@ fn paths(b: *Builder, r: *R, section: u32) Error!Head {
         try b.word.append(gpa, .{ .value = try r.int(.be16) });
         const count = try r.int(.be16);
         try b.word.append(gpa, .{ .value = count });
-        for (0..count) |_| try b.text.append(gpa, .{ .text = try r.pascal() });
+        for (0..count) |_| try b.text.append(gpa, .{ .text = .of(try r.pascal()) });
         if (r.at - start != len) return error.Fault;
     }
-    t.texts_count = @as(u32, @intCast(b.text.items.len)) - t.texts_first;
-    t.words_count = @as(u32, @intCast(b.word.items.len)) - t.words_first;
-    t.rest = r.rest();
+    t.texts = .{ .first = .of(texts_first), .count = @intCast(b.text.items.len - texts_first) };
+    t.words = .{ .first = .of(words_first), .count = @intCast(b.word.items.len - words_first) };
+    t.rest = .of(r.rest());
     return .{ .table = .text_block, .row = try push(&b.text_block, t) };
 }
 
 fn bookmarks(b: *Builder, r: *R, section: u32) Error!Head {
-    var t = blank(.text_block, section, @backingInt(TextForm.bookmarks));
-    t.texts_first = @intCast(b.text.items.len);
-    t.words_first = @intCast(b.word.items.len);
+    var t = blank(.text_block, section);
+    t.form = .bookmarks;
+    const words_first = b.word.items.len;
+    t.texts.first = .of(b.text.items.len);
     t.value = try r.int(.be32);
     if (t.value > r.d.len) return error.Fault;
     for (0..t.value) |_| {
         try b.word.append(gpa, .{ .value = try r.int(.be32) });
         try b.word.append(gpa, .{ .value = try r.int(.be32) });
-        try b.text.append(gpa, .{ .text = try r.counted() });
+        try b.text.append(gpa, .{ .text = .of(try r.counted()) });
     }
     const n = try r.int(.be32);
     if (n > r.d.len) return error.Fault;
     for (0..n) |_| {
         try b.word.append(gpa, .{ .value = try r.int(.be32) });
-        try b.text.append(gpa, .{ .text = try r.counted() });
+        try b.text.append(gpa, .{ .text = .of(try r.counted()) });
     }
-    t.texts_count = t.value + n;
-    t.words_count = @as(u32, @intCast(b.word.items.len)) - t.words_first;
-    t.rest = r.rest();
+    t.texts.count = t.value + n;
+    t.words = .{ .first = .of(words_first), .count = @intCast(b.word.items.len - words_first) };
+    t.rest = .of(r.rest());
     return .{ .table = .text_block, .row = try push(&b.text_block, t) };
 }
 
 fn fontTable(b: *Builder, r: *R, section: u32) Error!Head {
-    var f = blank(.font_table, section, 0);
+    var f = blank(.font_table, section);
     try read(layouts.font_table, r, b, &f);
-    for (b.font.items[f.fonts_first..]) |*x| {
+    for (f.fonts.of(b.font.items)) |*x| {
         if (x.name_offset == 0) continue;
         if (x.name_offset != r.at) return error.Fault;
-        x.name = try r.pascal();
+        x.name = .of(try r.pascal());
     }
-    f.rest = r.rest();
+    f.rest = .of(r.rest());
     return .{ .table = .font_table, .row = try push(&b.font_table, f) };
 }
 
-fn typeRef(b: *Builder, r: *R, section: u32, tag: u32, ctx: Context) Error!Head {
+fn typeRef(b: *Builder, r: *R, section: u32, tag: Tag, ctx: Context) Error!Head {
     const data = r.d;
-    var t = blank(.type_ref, section, @backingInt(TypeRefForm.index));
-    t.pool = rows.none;
+    var t = blank(.type_ref, section);
+    t.form = .index;
+    t.pool = .none;
     if (data.len == half) {
-        t.index = try r.int(.be16);
+        t.index = @fromBackingInt(try r.int(.be16));
     } else if (data.len >= half and std.mem.readInt(u16, data[0..half], .big) == data.len) {
-        t.form = @backingInt(pre80_prefixed);
+        t.form = pre80_prefixed;
         _ = try r.int(.be16);
-        t.rest = r.rest();
+        t.rest = .of(r.rest());
     } else {
         if (tag == tagOf("CPD2")) return error.Fault;
         const v = ctx.version orelse return error.Fault;
-        const grammar: types.Grammar = if (pre86(v)) types.pre86_inline else .pool;
-        t.form = @backingInt(TypeRefForm.pool);
-        t.pool = types.decodePoolIn(b, data, r.base, section, grammar) catch |e| switch (e) {
+        const grammar: api.TypeGrammar = if (pre86(v)) types.pre86_inline else .pool;
+        t.form = .pool;
+        t.pool = .of(types.decodePoolIn(b, data, r.base, section, grammar) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.Fault => return error.Fault,
-        };
+        });
     }
     return .{ .table = .type_ref, .row = try push(&b.type_ref, t) };
 }
 
 fn imageDecode(b: *Builder, r: *R, section: u32) Error!Head {
     const d = r.d;
-    var m = blank(.image, section, @backingInt(ImageForm.header));
-    m.picture = rows.none;
+    var m = blank(.image, section);
+    m.form = .header;
+    m.picture = .none;
     if (d.len == image.header_len) return head(b, r, .image, m, layouts.image_short);
     try read(layouts.image_long, r, b, &m);
     const png_here = d.len >= image.png_at + png_signature.len and std.mem.eql(u8, d[image.png_at..][0..png_signature.len], png_signature);
     const png_padded = d.len >= image.padded_png_at + png_signature.len and std.mem.eql(u8, d[image.padded_png_at..][0..png_signature.len], png_signature);
     if (png_here or png_padded) {
-        m.form = @backingInt(if (png_here) ImageForm.png else ImageForm.padded_png);
+        m.form = if (png_here) .png else .padded_png;
         if (png_here) try read(layouts.image_gap, r, b, &m) else try read(layouts.image_padded_gap, r, b, &m);
-        m.picture = try pictureDecode(b, r, section);
+        m.picture = .of(try pictureDecode(b, r, section));
     } else {
-        m.form = @backingInt(ImageForm.raster);
+        m.form = .raster;
         try read(layouts.image_gap, r, b, &m);
         const size = @as(u64, m.width) * m.height * m.depth / byte_bits;
         if (m.pixel_bytes < 0 or @as(u64, @intCast(m.pixel_bytes)) != size) return error.Fault;
-        m.pixels = try r.span(@intCast(size));
+        m.pixels = .of(try r.span(@intCast(size)));
     }
-    m.rest = r.rest();
+    m.rest = .of(r.rest());
     return .{ .table = .image, .row = try push(&b.image, m) };
 }
 
@@ -715,13 +732,13 @@ fn crcOf(data: []const u8) u32 {
 }
 
 fn pictureDecode(b: *Builder, r: *R, section: u32) Error!u32 {
-    var p = blank(.picture, section, 0);
+    var p = blank(.picture, section);
     const png = r.left() >= png_signature.len and std.mem.eql(u8, r.d[r.at..][0..png_signature.len], png_signature);
     if (png) {
-        p.form = @backingInt(PictureForm.png);
+        p.form = .png;
     } else {
         try r.constant(mng_signature);
-        p.form = @backingInt(PictureForm.mng);
+        p.form = .mng;
     }
     if (png) r.at += png_signature.len;
     if (try r.int(.be32) != @as(u32, if (png) picture.png_header_len else picture.mng_header_len)) return error.Fault;
@@ -735,27 +752,28 @@ fn pictureDecode(b: *Builder, r: *R, section: u32) Error!u32 {
     }
     if (try r.int(.be32) != crcOf(r.d[head_at .. r.at - word])) return error.Fault;
     const last = if (png) picture.iend else picture.mend;
-    p.chunks_first = @intCast(b.picture_chunk.items.len);
+    const chunks_first = b.picture_chunk.items.len;
     while (true) {
         const len = try r.int(.be32);
         const type_at = r.at;
-        const kind = try r.int(.be32);
+        const kind: api.Fourcc = @fromBackingInt(try r.int(.be32));
         const data = try r.span(len);
         if (try r.int(.be32) != crcOf(r.d[type_at .. r.at - word])) return error.Fault;
-        try b.picture_chunk.append(gpa, .{ .type = kind, .data = data });
+        try b.picture_chunk.append(gpa, .{ .type = kind, .data = .of(data) });
         if (kind == last) break;
     }
-    p.chunks_count = @as(u32, @intCast(b.picture_chunk.items.len)) - p.chunks_first;
+    p.chunks = .{ .first = .of(chunks_first), .count = @intCast(b.picture_chunk.items.len - chunks_first) };
     return push(&b.picture, p);
 }
 
 fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error!Head {
     const v = ctx.version orelse return error.Fault;
-    const framing: Framing = if (v & version_mask >= version_15_0) .length else if (v & version_mask >= version_8_0) .bare else pre80_self_length;
-    var s = blank(.tag_store, section, @backingInt(if (diagram) TagStoreForm.diagram else TagStoreForm.vi));
-    s.value_framing = @backingInt(framing);
-    s.objects_first = @intCast(b.word.items.len);
-    s.entries_first = @intCast(b.tag_entry.items.len);
+    const framing: api.TagValueFraming = if (v & version_mask >= version_15_0) .length else if (v & version_mask >= version_8_0) .bare else pre80_self_length;
+    var s = blank(.tag_store, section);
+    s.form = if (diagram) .diagram else .vi;
+    s.value_framing = framing;
+    const objects_first = b.word.items.len;
+    const entries_first = b.tag_entry.items.len;
     const n = try r.int(.be32);
     if (n > r.d.len) return error.Fault;
     for (0..n) |_| {
@@ -767,7 +785,7 @@ fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error
             try b.word.append(gpa, .{ .value = tags });
         }
         for (0..tags) |_| {
-            var e: rows.TagEntry = .{ .name = try r.counted(), .variant = rows.none, .value = .empty };
+            var e: api.TagEntry = .{ .name = .of(try r.counted()), .variant = .none, .value = .empty };
             const icon = !diagram and std.mem.eql(u8, r.d[e.name.at - r.base ..][0..e.name.len], icon_edit.tag_name);
             switch (framing) {
                 .length => {
@@ -775,36 +793,36 @@ fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error
                     try r.need(len);
                     const end = r.at + len;
                     if (diagram) {
-                        e.value = try r.span(len);
+                        e.value = .of(try r.span(len));
                     } else if (try variant.decode(b, r.d[0..end], r.base, section, v, r.at, true, icon, ctx.steps)) |f| {
-                        e.variant = f.row;
+                        e.variant = .of(f.row);
                         r.at = end;
                     } else {
-                        e.value = try r.span(len);
+                        e.value = .of(try r.span(len));
                     }
                 },
                 pre80_self_length => {
                     const len = try r.int(.be32);
                     if (len < word) return error.Fault;
-                    e.value = try r.span(len - word);
+                    e.value = .of(try r.span(len - word));
                 },
                 else => if (diagram) {
                     const end = (try dataspace.flattenedEnd(b, r.d, r.base, v, r.at, ctx.steps)) orelse return error.Fault;
-                    e.value = try r.span(end - r.at);
+                    e.value = .of(try r.span(end - r.at));
                 } else if (try variant.decode(b, r.d, r.base, section, v, r.at, false, icon, ctx.steps)) |f| {
-                    e.variant = f.row;
+                    e.variant = .of(f.row);
                     r.at = f.end;
                 } else {
                     const end = (try dataspace.flattenedEnd(b, r.d, r.base, v, r.at, ctx.steps)) orelse return error.Fault;
-                    e.value = try r.span(end - r.at);
+                    e.value = .of(try r.span(end - r.at));
                 },
             }
             try b.tag_entry.append(gpa, e);
         }
     }
-    s.objects_count = if (diagram) @as(u32, @intCast(b.word.items.len)) - s.objects_first else 0;
-    s.entries_count = @as(u32, @intCast(b.tag_entry.items.len)) - s.entries_first;
-    s.rest = r.rest();
+    s.objects = .{ .first = .of(objects_first), .count = if (diagram) @intCast(b.word.items.len - objects_first) else 0 };
+    s.entries = .{ .first = .of(entries_first), .count = @intCast(b.tag_entry.items.len - entries_first) };
+    s.rest = .of(r.rest());
     return .{ .table = .tag_store, .row = try push(&b.tag_store, s) };
 }
 
@@ -846,7 +864,7 @@ const emf_comment = struct {
     const data_head = 24;
 };
 
-fn metafileComment(b: *Builder, r: *const R, x: *rows.MetafileRecord, params: Span) Error!void {
+fn metafileComment(b: *Builder, r: *const R, x: *api.MetafileRecord, params: Span) Error!void {
     const d = r.d[params.at - r.base ..][0..params.len];
     if (d.len < emf_comment.words * word) return;
     const data_size = emfWord(d, emf_comment.size_word);
@@ -856,10 +874,10 @@ fn metafileComment(b: *Builder, r: *const R, x: *rows.MetafileRecord, params: Sp
     const used: u64 = @as(u64, word) + data_size;
     if (used > d.len or d.len - used >= emf.alignment) return;
     for (0..emf_comment.words) |k| try b.word.append(gpa, .{ .value = emfWord(d, k) });
-    x.words_count = emf_comment.words;
+    x.words.count = emf_comment.words;
     const metafile_from = params.at + emf_comment.words * word;
-    x.windows_metafile = spanOf(metafile_from, metafile_size);
-    x.rest = spanOf(metafile_from + metafile_size, params.len - emf_comment.words * word - metafile_size);
+    x.windows_metafile = .of(spanOf(metafile_from, metafile_size));
+    x.rest = .of(spanOf(metafile_from + metafile_size, params.len - emf_comment.words * word - metafile_size));
 }
 
 const EmfWordRecord = enum(u32) {
@@ -908,8 +926,8 @@ fn emfWordsFramed(kind: EmfWordRecord, d: []const u8) bool {
     };
 }
 
-fn metafileRecord(b: *Builder, r: *const R, kind: u32, params: Span) Error!rows.MetafileRecord {
-    var x: rows.MetafileRecord = .{ .type = kind, .rest = params, .words_first = @intCast(b.word.items.len), .words_count = 0, .bitmap_info = .empty, .bits = .empty, .windows_metafile = .empty };
+fn metafileRecord(b: *Builder, r: *const R, kind: u32, params: Span) Error!api.MetafileRecord {
+    var x: api.MetafileRecord = .{ .type = kind, .rest = .of(params), .words = .{ .first = .of(b.word.items.len), .count = 0 }, .bitmap_info = .empty, .bits = .empty, .windows_metafile = .empty };
     if (kind == emf_comment.kind) {
         try metafileComment(b, r, &x, params);
         return x;
@@ -917,7 +935,7 @@ fn metafileRecord(b: *Builder, r: *const R, kind: u32, params: Span) Error!rows.
     const d = r.d[params.at - r.base ..][0..params.len];
     if (d.len != 0 and emfWordsFramed(@fromBackingInt(@intCast(kind)), d)) {
         for (0..d.len / word) |k| try b.word.append(gpa, .{ .value = emfWord(d, k) });
-        x.words_count = @intCast(d.len / word);
+        x.words.count = @intCast(d.len / word);
         x.rest = .empty;
         return x;
     }
@@ -932,22 +950,22 @@ fn metafileRecord(b: *Builder, r: *const R, kind: u32, params: Span) Error!rows.
     const framed = if (info_len == 0 and bits_len == 0) size == fixed else info_at == fixed and @as(u64, bits_at) == @as(u64, info_at) + info_len and size == @as(u64, bits_at) + bits_len;
     if (!framed) return x;
     for (0..bitmap.words) |k| try b.word.append(gpa, .{ .value = emfWord(d, k) });
-    x.words_count = bitmap.words;
+    x.words.count = bitmap.words;
     const info_from = params.at + bitmap.words * word;
-    x.bitmap_info = spanOf(info_from, info_len);
-    x.bits = spanOf(info_from + info_len, bits_len);
+    x.bitmap_info = .of(spanOf(info_from, info_len));
+    x.bits = .of(spanOf(info_from + info_len, bits_len));
     x.rest = .empty;
     return x;
 }
 
 fn metafileDecode(b: *Builder, r: *R, section: u32) Error!Head {
-    var m = blank(.metafile, section, 0);
+    var m = blank(.metafile, section);
     if (try r.int(.le32) != emf.header_type) return error.Fault;
     const header_size = try r.int(.le32);
     if (header_size < emf.fixed_head or header_size % emf.alignment != 0 or header_size > r.d.len) return error.Fault;
     try read(layouts.metafile, r, b, &m);
-    m.header_rest = try r.span(header_size - emf.fixed_head);
-    m.records_first = @intCast(b.metafile_record.items.len);
+    m.header_rest = .of(try r.span(header_size - emf.fixed_head));
+    const records_first = b.metafile_record.items.len;
     while (true) {
         const kind = try r.int(.le32);
         const size = try r.int(.le32);
@@ -955,13 +973,14 @@ fn metafileDecode(b: *Builder, r: *R, section: u32) Error!Head {
         try b.metafile_record.append(gpa, try metafileRecord(b, r, kind, try r.span(size - emf.record_head)));
         if (kind == emf.end_type) break;
     }
-    m.rest = r.rest();
-    m.records_count = @as(u32, @intCast(b.metafile_record.items.len)) - m.records_first;
+    m.rest = .of(r.rest());
+    m.records = .{ .first = .of(records_first), .count = @intCast(b.metafile_record.items.len - records_first) };
     return .{ .table = .metafile, .row = try push(&b.metafile, m) };
 }
 
 fn codeDecode(b: *Builder, r: *R, section: u32) Error!Head {
-    var k = blank(.code, section, @backingInt(CodeForm.image));
+    var k = blank(.code, section);
+    k.form = .image;
     try read(layouts.code_head, r, b, &k);
     if (code.addressWidth(k.architecture)) |width| {
         const at = r.at;
@@ -983,23 +1002,22 @@ fn codeDecode(b: *Builder, r: *R, section: u32) Error!Head {
             }
         }
     }
-    k.rest = r.rest();
+    k.rest = .of(r.rest());
     return .{ .table = .code, .row = try push(&b.code, k) };
 }
 
-fn fixupsDecode(b: *Builder, t: *R, first: *u32, count: *u32) Error!void {
+fn fixupsDecode(b: *Builder, t: *R, fixups: *api.Run(.code_fixup)) Error!void {
     const n = try t.int(.le32);
     if (n > t.left() / code.fixup_len) return error.Fault;
-    first.* = @intCast(b.code_fixup.items.len);
-    count.* = n;
+    fixups.* = .{ .first = .of(b.code_fixup.items.len), .count = n };
     for (0..n) |_| {
-        var x = std.mem.zeroes(rows.CodeFixup);
+        var x = std.mem.zeroes(api.CodeFixup);
         try read(layouts.code_fixup, t, b, &x);
         try b.code_fixup.append(gpa, x);
     }
 }
 
-fn regionsDecode(b: *Builder, r: *R, k: *rows.Code, width: usize) Error!void {
+fn regionsDecode(b: *Builder, r: *R, k: *api.Code, width: usize) Error!void {
     const d = r.d;
     try read(layouts.code_words, r, b, k);
     try r.zeros(width);
@@ -1013,9 +1031,8 @@ fn regionsDecode(b: *Builder, r: *R, k: *rows.Code, width: usize) Error!void {
     try t.zeros(code.table_zeros);
     if (regions == 0 or regions > t.left() / word or imports > t.left() / code.list_head) return error.Fault;
     const offsets_at = t.at;
-    k.form = @backingInt(CodeForm.regions);
-    k.regions_first = @intCast(b.code_region.items.len);
-    k.regions_count = regions;
+    k.form = .regions;
+    k.regions = .{ .first = .of(b.code_region.items.len), .count = regions };
     for (0..regions) |i| {
         const start = try t.int(.le32);
         const end = if (i + 1 < regions) std.mem.readInt(u32, d[t.at..][0..word], .little) else k.table_at;
@@ -1025,20 +1042,19 @@ fn regionsDecode(b: *Builder, r: *R, k: *rows.Code, width: usize) Error!void {
             try r.zeros(k.fill);
         }
         if (start != r.at or end < start or end > k.table_at) return error.Fault;
-        try b.code_region.append(gpa, .{ .offset = start, .bytes = try r.span(end - start), .fixups_first = 0, .fixups_count = 0 });
+        try b.code_region.append(gpa, .{ .offset = start, .bytes = .of(try r.span(end - start)), .fixups = .empty });
     }
     std.debug.assert(t.at == offsets_at + regions * word);
-    k.imports_first = @intCast(b.code_import.items.len);
-    k.imports_count = imports;
+    k.imports = .{ .first = .of(b.code_import.items.len), .count = imports };
     for (0..imports) |_| {
-        var x = std.mem.zeroes(rows.CodeImport);
+        var x = std.mem.zeroes(api.CodeImport);
         try read(layouts.code_import, &t, b, &x);
-        try fixupsDecode(b, &t, &x.fixups_first, &x.fixups_count);
+        try fixupsDecode(b, &t, &x.fixups);
         try b.code_import.append(gpa, x);
     }
-    for (b.code_region.items[k.regions_first..]) |*x| {
+    for (k.regions.of(b.code_region.items)) |*x| {
         if (try t.int(.le32) != x.offset) return error.Fault;
-        try fixupsDecode(b, &t, &x.fixups_first, &x.fixups_count);
+        try fixupsDecode(b, &t, &x.fixups);
     }
     if (t.at != trailer_at) return error.Fault;
     try t.constant(code.trailer_tag);
@@ -1050,41 +1066,39 @@ fn regionsDecode(b: *Builder, r: *R, k: *rows.Code, width: usize) Error!void {
     r.at = d.len;
 }
 
-fn textsDecode(b: *Builder, t: *R, k: *rows.Code) Error!void {
+fn textsDecode(b: *Builder, t: *R, k: *api.Code) Error!void {
     const texts = try t.int(.le32);
     if (texts > t.left() / word) return error.Fault;
-    k.texts_first = @intCast(b.text.items.len);
-    k.texts_count = texts;
+    k.texts = .{ .first = .of(b.text.items.len), .count = texts };
     for (0..texts) |_| {
         const text = try t.span(try t.int(.le32));
         try t.zeros(code.padding(text.len));
-        try b.text.append(gpa, .{ .text = text });
+        try b.text.append(gpa, .{ .text = .of(text) });
     }
     if (t.at != t.d.len) return error.Fault;
 }
 
-fn listsDecode(b: *Builder, r: *R, k: *rows.Code, width: usize) Error!void {
+fn listsDecode(b: *Builder, r: *R, k: *api.Code, width: usize) Error!void {
     const d = r.d;
     if (k.unknown_12 & code.words_flag != 0) try read(layouts.code_words, r, b, k);
     try r.zeros(width);
     const trailer_at = try r.int(.le32);
     try r.zeros(width - word);
     if (k.table_at <= r.at or k.table_at > trailer_at or trailer_at > d.len) return error.Fault;
-    k.form = @backingInt(CodeForm.lists);
-    k.texts_first = @intCast(b.text.items.len);
-    k.regions_first = @intCast(b.code_region.items.len);
-    k.regions_count = 1;
-    try b.code_region.append(gpa, .{ .offset = @intCast(r.at), .bytes = try r.span(k.table_at - r.at), .fixups_first = 0, .fixups_count = 0 });
+    k.form = .lists;
+    k.texts.first = .of(b.text.items.len);
+    k.regions = .{ .first = .of(b.code_region.items.len), .count = 1 };
+    try b.code_region.append(gpa, .{ .offset = @intCast(r.at), .bytes = .of(try r.span(k.table_at - r.at)), .fixups = .empty });
     const entries_at = r.at;
     while (r.at < trailer_at and try r.int(.le32) != code.list_close) _ = try r.int(.le32);
     _ = try r.int(.le32);
     if (r.at > trailer_at) return error.Fault;
-    k.entries = spanOf(r.base + @as(u32, @intCast(entries_at)), @intCast(r.at - entries_at));
+    k.entries = .of(spanOf(r.base + @as(u32, @intCast(entries_at)), @intCast(r.at - entries_at)));
     try r.zeros(width);
     const pages_at = r.at;
     for (0..try r.int(.le16)) |_| _ = try r.span(@as(usize, try r.int(.le16)) * half);
     if (r.at > trailer_at) return error.Fault;
-    k.pages = spanOf(r.base + @as(u32, @intCast(pages_at)), @intCast(r.at - pages_at));
+    k.pages = .of(spanOf(r.base + @as(u32, @intCast(pages_at)), @intCast(r.at - pages_at)));
     k.fill = @intCast(trailer_at - r.at);
     try r.zeros(k.fill);
     try r.constant(code.trailer_tag);
@@ -1108,7 +1122,7 @@ const W = struct {
     fn bytes(w: W, s: []const u8) error{OutOfMemory}!void {
         try w.out.appendSlice(gpa, s);
     }
-    fn span(w: W, s: Span) error{OutOfMemory}!void {
+    fn span(w: W, s: anytype) error{OutOfMemory}!void {
         try w.bytes(w.tb.t.bytesOf(s));
     }
     fn int(w: W, comptime i: Int, v: anytype) error{OutOfMemory}!void {
@@ -1116,21 +1130,21 @@ const W = struct {
         std.mem.writeInt(i.Type(), &buf, @truncate(raw(v)), i.endian());
         try w.bytes(&buf);
     }
-    fn pascal(w: W, s: Span) error{ OutOfMemory, Invalid }!void {
+    fn pascal(w: W, s: anytype) error{ OutOfMemory, Invalid }!void {
         if (s.len > std.math.maxInt(u8)) return error.Invalid;
         try w.out.append(gpa, @intCast(s.len));
         try w.span(s);
     }
-    fn counted(w: W, s: Span) error{OutOfMemory}!void {
+    fn counted(w: W, s: anytype) error{OutOfMemory}!void {
         try w.int(.be32, s.len);
         try w.span(s);
     }
-    fn slice(w: W, comptime t: Table, first: u32, count: u32) error{Invalid}![]const rows.Row(t) {
+    fn slice(w: W, comptime t: Table, run: api.Run(t)) error{Invalid}![]const api.Row(t) {
         const all = w.tb.get(t);
-        if (@as(u64, first) + count > all.len) return error.Invalid;
-        return all[first..][0..count];
+        if (@as(u64, run.first.index()) + run.count > all.len) return error.Invalid;
+        return run.of(all);
     }
-    fn element(w: W, comptime t: Table, comptime layout: Layout, row: rows.Row(t), index: usize) error{ OutOfMemory, Invalid }!void {
+    fn element(w: W, comptime t: Table, comptime layout: Layout, row: api.Row(t), index: usize) error{ OutOfMemory, Invalid }!void {
         const at = w.out.at();
         try w.write(t, layout, row, @intCast(index));
         try w.out.mark(t, @intCast(index), at);
@@ -1141,7 +1155,7 @@ const W = struct {
         inline for (layout) |f| {
             const at = w.out.at();
             switch (f.kind) {
-                .int => try w.int(f.int, @field(row, f.name)),
+                .int => try w.int(f.int, raw(@field(row, f.name))),
                 .bytes, .rest => try w.span(@field(row, f.name)),
                 .maybe => {
                     const s = @field(row, f.name);
@@ -1153,15 +1167,15 @@ const W = struct {
                 .magic => try w.bytes(f.magic),
                 .zeros => try w.out.appendNTimes(gpa, 0, f.len),
                 .slack => try w.out.appendNTimes(gpa, 0, @field(row, f.name)),
-                .again => try w.int(f.int, @field(row, f.name)),
+                .again => try w.int(f.int, raw(@field(row, f.name))),
                 .tail_length => {
                     length_at = at;
                     try w.int(f.int, 0);
                 },
                 .group => {
                     const g = f.group.?.*;
-                    const first = @field(row, g.first);
-                    const items = try w.slice(g.table, first, @field(row, g.count));
+                    const run = @field(row, g.run);
+                    const items = try w.slice(g.table, run);
                     switch (g.repeat.counter) {
                         .prefix => |i| {
                             if (items.len % g.repeat.per != 0) return error.Invalid;
@@ -1171,7 +1185,7 @@ const W = struct {
                     }
                     for (items, 0..) |e, k| {
                         const start = w.out.at();
-                        try w.element(g.table, g.element, e, first + k);
+                        try w.element(g.table, g.element, e, run.first.index() + k);
                         if (g.repeat.stride != 0) try w.out.appendNTimes(gpa, 0, start + g.repeat.stride - w.out.at());
                     }
                 },
@@ -1195,11 +1209,11 @@ pub fn encode(tb: *const typed.Tables, table: Table, at: u32, out: *Out) error{ 
     return error.Invalid;
 }
 
-fn encodeRow(w: W, comptime t: Table, row: rows.Row(t), at: u32) error{ OutOfMemory, Invalid }!void {
+fn encodeRow(w: W, comptime t: Table, row: api.Row(t), at: u32) error{ OutOfMemory, Invalid }!void {
     switch (t) {
         pre90_c_heap => {
-            const vs = try w.slice(.word, row.values_first, row.values_count);
-            const records = try w.slice(.record, row.records_first, row.records_count);
+            const vs = try w.slice(.word, row.values);
+            const records = try w.slice(.record, row.records);
             const items = w.tb.get(.item);
             const pool = w.tb.t.pool;
             if (!heap.writable(records, items, pool.len)) return error.Invalid;
@@ -1208,13 +1222,13 @@ fn encodeRow(w: W, comptime t: Table, row: rows.Row(t), at: u32) error{ OutOfMem
             try w.out.appendNTimes(gpa, 0, body_len);
             var open: std.ArrayList(u32) = .empty;
             defer open.deinit(gpa);
-            try heap.writeBody(w.out.list.items[start..][0..body_len], row.records_first, records, items, pool, &.{}, null, &open);
-            if (w.out.marks) |m| try heap.recordExtents(m, records, row.records_first, items, @as(u64, w.out.base) + start + heap.length_word, &open);
+            try heap.writeBody(w.out.list.items[start..][0..body_len], row.records.first.index(), records, items, pool, &.{}, null, &open);
+            if (w.out.marks) |m| try heap.recordExtents(m, records, row.records.first.index(), items, @as(u64, w.out.base) + start + heap.length_word, &open);
             const total = @as(u64, body_len) - word + row.rest.len + half * vs.len + word;
             if (total > std.math.maxInt(u32)) return error.Invalid;
             std.mem.writeInt(u32, w.out.list.items[start..][0..word], @intCast(total), .big);
             try w.write(t, &.{rest("rest")}, row, at);
-            for (vs, row.values_first..) |x, i| {
+            for (vs, row.values.first.index()..) |x, i| {
                 if (x.value > std.math.maxInt(u16)) return error.Invalid;
                 try w.element(.word, half_word, x, i);
             }
@@ -1222,62 +1236,60 @@ fn encodeRow(w: W, comptime t: Table, row: rows.Row(t), at: u32) error{ OutOfMem
         },
         .directory => {
             try w.write(t, layouts.directory, row, at);
-            try w.int(.be32, row.entries_count);
-            for (try w.slice(.directory_entry, row.entries_first, row.entries_count), row.entries_first..) |x, i| {
+            try w.int(.be32, row.entries.count);
+            for (try w.slice(.directory_entry, row.entries), row.entries.first.index()..) |x, i| {
                 try w.element(.directory_entry, layouts.directory_entry, x, i);
                 try w.out.appendNTimes(gpa, 0, code.padding(w.out.at()));
             }
         },
         .text_block => {
-            _ = try w.slice(.text, row.texts_first, row.texts_count);
-            switch (@as(TextForm, @fromBackingInt(row.form))) {
+            _ = try w.slice(.text, row.texts);
+            switch (row.form) {
                 .bookmarks => try bookmarksEncode(w, row, at),
                 .paths => try pathsEncode(w, row, at),
-                _ => return error.Invalid,
                 inline else => |f| try w.write(t, comptime textLayout(f), row, at),
             }
         },
         .number_block => {
-            _ = try w.slice(.word, row.words_first, row.words_count);
-            switch (@as(NumberForm, @fromBackingInt(row.form))) {
-                _ => return error.Invalid,
+            _ = try w.slice(.word, row.words);
+            switch (row.form) {
                 .scopes => try scopesEncode(w, row, at),
                 inline else => |f| try w.write(t, comptime numberLayout(f), row, at),
             }
         },
-        .digest => switch (@as(DigestForm, @fromBackingInt(row.form))) {
-            .versioned => try w.write(t, comptime digestLayout(.versioned), row, at),
-            else => try w.write(t, comptime digestLayout(.plain), row, at),
+        .digest => switch (row.form) {
+            inline else => |f| try w.write(t, comptime digestLayout(f), row, at),
         },
         .font_table => {
             try w.write(t, layouts.font_table, row, at);
-            for (w.tb.get(.font)[row.fonts_first..][0..row.fonts_count]) |x| if (x.name_offset != 0) try w.pascal(x.name);
+            for (row.fonts.of(w.tb.get(.font))) |x| if (x.name_offset != 0) try w.pascal(x.name);
             try w.write(t, &.{rest("rest")}, row, at);
         },
-        .type_ref => switch (@as(TypeRefForm, @fromBackingInt(row.form))) {
+        .type_ref => switch (row.form) {
             .index => try w.write(t, &.{int(.be16, "index")}, row, at),
             pre80_prefixed => {
                 try w.int(.be16, half + row.rest.len);
                 try w.write(t, &.{rest("rest")}, row, at);
             },
             .pool => {
+                const pool = row.pool.index() orelse return error.Invalid;
                 const pool_at = w.out.at();
-                try types.encodePool(&w.tb.t, try w.tb.one(.type_pool, row.pool), w.out);
-                try w.out.mark(.type_pool, row.pool, pool_at);
+                try types.encodePool(&w.tb.t, try w.tb.one(.type_pool, pool), w.out);
+                try w.out.mark(.type_pool, pool, pool_at);
             },
-            _ => return error.Invalid,
         },
         .image => {
-            if (row.form == @backingInt(ImageForm.header)) return w.write(t, layouts.image_short, row, at);
+            if (row.form == .header) return w.write(t, layouts.image_short, row, at);
             try w.write(t, layouts.image_long, row, at);
-            if (row.form == @backingInt(ImageForm.padded_png)) try w.write(t, layouts.image_padded_gap, row, at) else try w.write(t, layouts.image_gap, row, at);
-            if (row.form == @backingInt(ImageForm.raster)) {
+            if (row.form == .padded_png) try w.write(t, layouts.image_padded_gap, row, at) else try w.write(t, layouts.image_gap, row, at);
+            if (row.form == .raster) {
                 try w.write(t, &.{rest("pixels")}, row, at);
             } else {
-                const pic = try w.tb.one(.picture, row.picture);
+                const picture_row = row.picture.index() orelse return error.Invalid;
+                const pic = try w.tb.one(.picture, picture_row);
                 const pic_at = w.out.at();
                 try pictureEncode(w, pic);
-                try w.out.mark(.picture, row.picture, pic_at);
+                try w.out.mark(.picture, picture_row, pic_at);
             }
             try w.write(t, &.{rest("rest")}, row, at);
         },
@@ -1288,8 +1300,7 @@ fn encodeRow(w: W, comptime t: Table, row: rows.Row(t), at: u32) error{ OutOfMem
         .code => try codeEncode(w, row, at),
         .save_record => {
             try w.write(t, layouts.save_record, row, at);
-            switch (@as(SaveTailForm, @fromBackingInt(row.tail_form))) {
-                _ => return error.Invalid,
+            switch (row.tail_form) {
                 inline else => |f| try w.write(t, comptime saveTailLayout(f), row, at),
             }
         },
@@ -1300,12 +1311,12 @@ fn encodeRow(w: W, comptime t: Table, row: rows.Row(t), at: u32) error{ OutOfMem
             try w.int(.le32, emf.fixed_head + row.header_rest.len);
             try w.write(t, layouts.metafile, row, at);
             try w.write(t, &.{rest("header_rest")}, row, at);
-            for (try w.slice(.metafile_record, row.records_first, row.records_count), row.records_first..) |x, i| {
+            for (try w.slice(.metafile_record, row.records), row.records.first.index()..) |x, i| {
                 const rec_at = w.out.at();
-                const words = try w.slice(.word, x.words_first, x.words_count);
+                const words = try w.slice(.word, x.words);
                 try w.write(.metafile_record, &.{int(.le32, "type")}, x, @intCast(i));
                 try w.int(.le32, emf.record_head + word * words.len + x.bitmap_info.len + x.bits.len + x.windows_metafile.len + x.rest.len);
-                for (words, x.words_first..) |v, k| try w.element(.word, &.{int(.le32, "value")}, v, k);
+                for (words, x.words.first.index()..) |v, k| try w.element(.word, &.{int(.le32, "value")}, v, k);
                 try w.write(.metafile_record, &.{ rest("bitmap_info"), rest("bits"), rest("windows_metafile"), rest("rest") }, x, @intCast(i));
                 try w.out.mark(.metafile_record, @intCast(i), rec_at);
             }
@@ -1315,34 +1326,33 @@ fn encodeRow(w: W, comptime t: Table, row: rows.Row(t), at: u32) error{ OutOfMem
     }
 }
 
-fn fixupsEncode(w: W, first: u32, count: u32) error{ OutOfMemory, Invalid }!void {
-    try w.int(.le32, count);
-    for (try w.slice(.code_fixup, first, count), first..) |x, i| try w.element(.code_fixup, layouts.code_fixup, x, i);
+fn fixupsEncode(w: W, fixups: api.Run(.code_fixup)) error{ OutOfMemory, Invalid }!void {
+    try w.int(.le32, fixups.count);
+    for (try w.slice(.code_fixup, fixups), fixups.first.index()..) |x, i| try w.element(.code_fixup, layouts.code_fixup, x, i);
 }
 
-fn codeEncode(w: W, k: rows.Code, at: u32) error{ OutOfMemory, Invalid }!void {
+fn codeEncode(w: W, k: api.Code, at: u32) error{ OutOfMemory, Invalid }!void {
     const start = w.out.at();
     try w.write(.code, layouts.code_head, k, at);
-    switch (@as(CodeForm, @fromBackingInt(k.form))) {
+    switch (k.form) {
         .image => return w.write(.code, &.{rest("rest")}, k, at),
         .regions => {},
         .lists => return listsEncode(w, k, at, start),
-        _ => return error.Invalid,
     }
     const width = code.addressWidth(k.architecture) orelse return error.Invalid;
-    const regions = try w.slice(.code_region, k.regions_first, k.regions_count);
-    const imports = try w.slice(.code_import, k.imports_first, k.imports_count);
+    const regions = try w.slice(.code_region, k.regions);
+    const imports = try w.slice(.code_import, k.imports);
     if (regions.len == 0) return error.Invalid;
     var trailer: u64 = @as(u64, k.table_at) + code.table_head + word * regions.len;
-    for (imports) |x| trailer += code.list_head + @as(u64, code.fixup_len) * x.fixups_count;
-    for (regions) |x| trailer += code.list_head + @as(u64, code.fixup_len) * x.fixups_count;
+    for (imports) |x| trailer += code.list_head + @as(u64, code.fixup_len) * x.fixups.count;
+    for (regions) |x| trailer += code.list_head + @as(u64, code.fixup_len) * x.fixups.count;
     if (trailer > std.math.maxInt(u32)) return error.Invalid;
     try w.write(.code, layouts.code_words, k, at);
     try w.out.appendNTimes(gpa, 0, width);
     try w.int(.le32, trailer);
     try w.out.appendNTimes(gpa, 0, width - word);
     try w.out.appendNTimes(gpa, 0, k.fill);
-    for (regions, k.regions_first..) |x, i| {
+    for (regions, k.regions.first.index()..) |x, i| {
         if (x.offset != w.out.at() - start) return error.Invalid;
         try w.element(.code_region, layouts.code_region, x, i);
     }
@@ -1352,15 +1362,15 @@ fn codeEncode(w: W, k: rows.Code, at: u32) error{ OutOfMemory, Invalid }!void {
     try w.int(.le32, regions.len);
     try w.out.appendNTimes(gpa, 0, code.table_zeros);
     for (regions) |x| try w.int(.le32, x.offset);
-    for (imports, k.imports_first..) |x, i| {
+    for (imports, k.imports.first.index()..) |x, i| {
         const import_at = w.out.at();
         try w.write(.code_import, layouts.code_import, x, @intCast(i));
-        try fixupsEncode(w, x.fixups_first, x.fixups_count);
+        try fixupsEncode(w, x.fixups);
         try w.out.mark(.code_import, @intCast(i), import_at);
     }
     for (regions) |x| {
         try w.int(.le32, x.offset);
-        try fixupsEncode(w, x.fixups_first, x.fixups_count);
+        try fixupsEncode(w, x.fixups);
     }
     if (trailer != w.out.at() - start) return error.Invalid;
     try w.bytes(code.trailer_tag);
@@ -1371,12 +1381,12 @@ fn codeEncode(w: W, k: rows.Code, at: u32) error{ OutOfMemory, Invalid }!void {
     try textsEncode(w, k);
 }
 
-fn listsEncode(w: W, k: rows.Code, at: u32, start: usize) error{ OutOfMemory, Invalid }!void {
+fn listsEncode(w: W, k: api.Code, at: u32, start: usize) error{ OutOfMemory, Invalid }!void {
     const width = code.addressWidth(k.architecture) orelse return error.Invalid;
-    const regions = try w.slice(.code_region, k.regions_first, k.regions_count);
+    const regions = try w.slice(.code_region, k.regions);
     if (regions.len != 1 or k.trailer_fill % word != 0 or k.counted > code.counted) return error.Invalid;
-    if (k.counted == 0 and k.texts_count != 0) return error.Invalid;
-    _ = try w.slice(.text, k.texts_first, k.texts_count);
+    if (k.counted == 0 and k.texts.count != 0) return error.Invalid;
+    _ = try w.slice(.text, k.texts);
     const trailer: u64 = @as(u64, k.table_at) + k.entries.len + width + k.pages.len + k.fill;
     if (trailer > std.math.maxInt(u32)) return error.Invalid;
     if (k.unknown_12 & code.words_flag != 0) try w.write(.code, layouts.code_words, k, at);
@@ -1384,7 +1394,7 @@ fn listsEncode(w: W, k: rows.Code, at: u32, start: usize) error{ OutOfMemory, In
     try w.int(.le32, trailer);
     try w.out.appendNTimes(gpa, 0, width - word);
     if (regions[0].offset != w.out.at() - start) return error.Invalid;
-    try w.element(.code_region, layouts.code_region, regions[0], k.regions_first);
+    try w.element(.code_region, layouts.code_region, regions[0], k.regions.first.index());
     if (k.table_at != w.out.at() - start) return error.Invalid;
     try w.span(k.entries);
     try w.out.markField(.code, at, "entries", w.out.at() - k.entries.len);
@@ -1401,10 +1411,10 @@ fn listsEncode(w: W, k: rows.Code, at: u32, start: usize) error{ OutOfMemory, In
     if (k.counted == code.counted) try textsEncode(w, k);
 }
 
-fn textsEncode(w: W, k: rows.Code) error{ OutOfMemory, Invalid }!void {
-    const texts = try w.slice(.text, k.texts_first, k.texts_count);
+fn textsEncode(w: W, k: api.Code) error{ OutOfMemory, Invalid }!void {
+    const texts = try w.slice(.text, k.texts);
     try w.int(.le32, texts.len);
-    for (texts, k.texts_first..) |x, i| {
+    for (texts, k.texts.first.index()..) |x, i| {
         const text_at = w.out.at();
         try w.int(.le32, x.text.len);
         try w.span(x.text);
@@ -1416,15 +1426,15 @@ fn textsEncode(w: W, k: rows.Code) error{ OutOfMemory, Invalid }!void {
 const scope_close: Layout = &.{int(.u8, "scope")};
 const scope_word: Layout = &.{ int(.u8, "scope"), int(.be32, "word") };
 
-fn scopesEncode(w: W, n: rows.NumberBlock, at: u32) error{ OutOfMemory, Invalid }!void {
-    const all = try w.slice(.number_record, n.records_first, n.records_count);
+fn scopesEncode(w: W, n: api.NumberBlock, at: u32) error{ OutOfMemory, Invalid }!void {
+    const all = try w.slice(.number_record, n.records);
     try w.int(.be32, all.len);
-    for (all, n.records_first..) |x, i| {
+    for (all, n.records.first.index()..) |x, i| {
         if (x.unknown_4 != 0 or x.unknown_8 != 0) return error.Invalid;
-        switch (@as(Scope, @fromBackingInt(x.scope))) {
+        switch (x.scope) {
             .item, .open => try w.element(.number_record, scope_word, x, i),
             .close => if (x.word != 0) return error.Invalid else try w.element(.number_record, scope_close, x, i),
-            .none, _ => return error.Invalid,
+            .none => return error.Invalid,
         }
     }
     try w.write(.number_block, &.{rest("rest")}, n, at);
@@ -1432,9 +1442,11 @@ fn scopesEncode(w: W, n: rows.NumberBlock, at: u32) error{ OutOfMemory, Invalid 
 
 const half_word: Layout = &.{int(.be16, "value")};
 
-fn pathsEncode(w: W, t: rows.TextBlock, at: u32) error{ OutOfMemory, Invalid }!void {
-    const ts = try w.slice(.text, t.texts_first, t.texts_count);
-    const ws = try w.slice(.word, t.words_first, t.words_count);
+fn pathsEncode(w: W, t: api.TextBlock, at: u32) error{ OutOfMemory, Invalid }!void {
+    const ts = try w.slice(.text, t.texts);
+    const ws = try w.slice(.word, t.words);
+    const words_first = t.words.first.index();
+    const texts_first = t.texts.first.index();
     if (ws.len % 2 != 0) return error.Invalid;
     try w.int(.be32, ws.len / 2);
     var k: usize = 0;
@@ -1446,77 +1458,81 @@ fn pathsEncode(w: W, t: rows.TextBlock, at: u32) error{ OutOfMemory, Invalid }!v
         for (ts[k..][0..count]) |x| len += 1 + x.text.len;
         try w.bytes(path_magic);
         try w.int(.be32, len);
-        try w.element(.word, half_word, ws[i], t.words_first + i);
-        try w.element(.word, half_word, ws[i + 1], t.words_first + i + 1);
-        for (ts[k..][0..count], 0..) |x, j| try w.element(.text, pascal_text, x, t.texts_first + k + j);
+        try w.element(.word, half_word, ws[i], words_first + i);
+        try w.element(.word, half_word, ws[i + 1], words_first + i + 1);
+        for (ts[k..][0..count], 0..) |x, j| try w.element(.text, pascal_text, x, texts_first + k + j);
         k += count;
     }
     if (k != ts.len) return error.Invalid;
     try w.write(.text_block, &.{rest("rest")}, t, at);
 }
 
-fn bookmarksEncode(w: W, t: rows.TextBlock, at: u32) error{ OutOfMemory, Invalid }!void {
-    if (t.value > t.texts_count) return error.Invalid;
-    const ts = try w.slice(.text, t.texts_first, t.texts_count);
-    const ws = try w.slice(.word, t.words_first, t.words_count);
-    const b_count = t.texts_count - t.value;
+fn bookmarksEncode(w: W, t: api.TextBlock, at: u32) error{ OutOfMemory, Invalid }!void {
+    if (t.value > t.texts.count) return error.Invalid;
+    const ts = try w.slice(.text, t.texts);
+    const ws = try w.slice(.word, t.words);
+    const words_first = t.words.first.index();
+    const texts_first = t.texts.first.index();
+    const b_count = t.texts.count - t.value;
     if (ws.len != 2 * @as(usize, t.value) + b_count) return error.Invalid;
     try w.write(.text_block, &.{int(.be32, "value")}, t, at);
     for (0..t.value) |i| {
-        try w.element(.word, word32, ws[2 * i], t.words_first + 2 * i);
-        try w.element(.word, word32, ws[2 * i + 1], t.words_first + 2 * i + 1);
-        try w.element(.text, counted_text, ts[i], t.texts_first + i);
+        try w.element(.word, word32, ws[2 * i], words_first + 2 * i);
+        try w.element(.word, word32, ws[2 * i + 1], words_first + 2 * i + 1);
+        try w.element(.text, counted_text, ts[i], texts_first + i);
     }
     try w.int(.be32, b_count);
     for (0..b_count) |i| {
-        try w.element(.word, word32, ws[2 * t.value + i], t.words_first + 2 * t.value + i);
-        try w.element(.text, counted_text, ts[t.value + i], t.texts_first + t.value + i);
+        try w.element(.word, word32, ws[2 * t.value + i], words_first + 2 * t.value + i);
+        try w.element(.text, counted_text, ts[t.value + i], texts_first + t.value + i);
     }
     try w.write(.text_block, &.{rest("rest")}, t, at);
 }
 
-fn tagStoreEncode(w: W, s: rows.TagStore, at: u32) error{ OutOfMemory, Invalid }!void {
-    const entries = try w.slice(.tag_entry, s.entries_first, s.entries_count);
-    const framing: Framing = @fromBackingInt(s.value_framing);
-    if (s.form == @backingInt(TagStoreForm.diagram)) {
-        const objs = try w.slice(.word, s.objects_first, s.objects_count);
+fn tagStoreEncode(w: W, s: api.TagStore, at: u32) error{ OutOfMemory, Invalid }!void {
+    const entries = try w.slice(.tag_entry, s.entries);
+    const framing = s.value_framing;
+    const objects_first = s.objects.first.index();
+    const entries_first = s.entries.first.index();
+    if (s.form == .diagram) {
+        const objs = try w.slice(.word, s.objects);
         if (objs.len % 2 != 0) return error.Invalid;
         try w.int(.be32, objs.len / 2);
         var e: usize = 0;
         var i: usize = 0;
         while (i < objs.len) : (i += 2) {
-            try w.element(.word, word32, objs[i], s.objects_first + i);
-            try w.element(.word, word32, objs[i + 1], s.objects_first + i + 1);
+            try w.element(.word, word32, objs[i], objects_first + i);
+            try w.element(.word, word32, objs[i + 1], objects_first + i + 1);
             if (e + objs[i + 1].value > entries.len) return error.Invalid;
-            for (entries[e..][0..objs[i + 1].value], 0..) |x, k| try tagEntry(w, x, framing, s.entries_first + e + k);
+            for (entries[e..][0..objs[i + 1].value], 0..) |x, k| try tagEntry(w, x, framing, entries_first + e + k);
             e += objs[i + 1].value;
         }
         if (e != entries.len) return error.Invalid;
     } else {
         try w.int(.be32, entries.len);
-        for (entries, 0..) |x, k| try tagEntry(w, x, framing, s.entries_first + k);
+        for (entries, 0..) |x, k| try tagEntry(w, x, framing, entries_first + k);
     }
     try w.write(.tag_store, &.{rest("rest")}, s, at);
 }
 
-fn tagEntry(w: W, x: rows.TagEntry, framing: Framing, row: usize) error{ OutOfMemory, Invalid }!void {
+fn tagEntry(w: W, x: api.TagEntry, framing: api.TagValueFraming, row: usize) error{ OutOfMemory, Invalid }!void {
     const at = w.out.at();
     try w.counted(x.name);
     try w.out.markField(.tag_entry, @intCast(row), "name", w.out.at() - x.name.len);
-    if (x.variant != rows.none) {
+    if (x.variant.index()) |v| {
         if (x.value.len != 0) return error.Invalid;
         const tables: variant.Tables = .{ .t = &w.tb.t, .variants = w.tb.get(.variant), .pools = w.tb.get(.type_pool), .edits = w.tb.get(.icon_edit), .layers = w.tb.get(.icon_layer) };
         switch (framing) {
             .bare => {
                 const v_at = w.out.at();
-                try variant.encode(tables, x.variant, w.out);
-                try w.out.mark(.variant, x.variant, v_at);
+                try variant.encode(tables, v, w.out);
+                try w.out.mark(.variant, v, v_at);
             },
             .length => {
                 const length_at = w.out.at();
                 try w.int(.be32, 0);
-                try variant.encode(tables, x.variant, w.out);
-                try w.out.mark(.variant, x.variant, length_at + word);
+                try variant.encode(tables, v, w.out);
+                try w.out.mark(.variant, v, length_at + word);
                 std.mem.writeInt(u32, w.out.list.items[length_at..][0..word], @intCast(w.out.at() - length_at - word), .big);
             },
             else => return error.Invalid,
@@ -1531,16 +1547,14 @@ fn tagEntry(w: W, x: rows.TagEntry, framing: Framing, row: usize) error{ OutOfMe
             try w.int(.be32, word + x.value.len);
             try w.span(x.value);
         },
-        _ => return error.Invalid,
     }
     try w.out.markField(.tag_entry, @intCast(row), "value", w.out.at() - x.value.len);
     try w.out.mark(.tag_entry, @intCast(row), at);
 }
 
-fn pictureEncode(w: W, p: rows.Picture) error{ OutOfMemory, Invalid }!void {
+fn pictureEncode(w: W, p: api.Picture) error{ OutOfMemory, Invalid }!void {
     const out = w.out;
-    const png = p.form == @backingInt(PictureForm.png);
-    if (!png and p.form != @backingInt(PictureForm.mng)) return error.Invalid;
+    const png = p.form == .png;
     try w.bytes(if (png) png_signature else mng_signature);
     try w.int(.be32, @as(u32, if (png) picture.png_header_len else picture.mng_header_len));
     const head_at = out.at();
@@ -1552,11 +1566,11 @@ fn pictureEncode(w: W, p: rows.Picture) error{ OutOfMemory, Invalid }!void {
         try w.write(.picture, layouts.mng, p, 0);
     }
     try w.int(.be32, crcOf(out.list.items[head_at..]));
-    for (try w.slice(.picture_chunk, p.chunks_first, p.chunks_count), p.chunks_first..) |c, i| {
+    for (try w.slice(.picture_chunk, p.chunks), p.chunks.first.index()..) |c, i| {
         const at_chunk = out.at();
         try w.int(.be32, c.data.len);
         const type_at = out.at();
-        try w.int(.be32, c.type);
+        try w.int(.be32, raw(c.type));
         const data_at = out.at();
         try w.span(c.data);
         try out.markField(.picture_chunk, @intCast(i), "data", data_at);

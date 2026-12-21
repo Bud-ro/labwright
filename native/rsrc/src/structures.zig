@@ -1,25 +1,16 @@
 const std = @import("std");
 const api = @import("api.zig");
-const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
 const cat = @import("heap_catalogue.zig");
 const Ctx = graph.Ctx;
 const class = graph.class;
-const Shape = rows.Shape;
-const Form = rows.Form;
 const gpa = doc_file.gpa;
-const none = rows.none;
-
-pub const Kind = enum(u32) { other, for_loop, while_loop, case, stacked_sequence, flat_sequence, disable, event, timed_loop, in_place, math_script };
-
-pub const Bound = enum(u8) { single, inclusive, open };
-pub const TextForm = enum(u16) { number, text, packed_text };
+const none = api.none;
 
 pub const no_default_frame = 255;
 pub const first_frame_default = 0;
 pub const shown_mask = 0x7fffffff;
-pub const frame_disabled = 1;
 
 const disabled_label = "disabled";
 
@@ -42,10 +33,10 @@ const bound_code = struct {
 
 const text_record_head = 3;
 
-pub fn kindOf(code: u16) ?Kind {
+pub fn kindOf(code: u16) ?api.StructureKind {
     return switch (code) {
-        class.for_loop => .for_loop,
-        class.while_loop => .while_loop,
+        class.for_loop => .@"for",
+        class.while_loop => .@"while",
         class.case_structure => .case,
         class.stacked_sequence => .stacked_sequence,
         class.flat_sequence => .flat_sequence,
@@ -58,7 +49,7 @@ pub fn kindOf(code: u16) ?Kind {
     };
 }
 
-pub fn boundOf(code: u32) ?Bound {
+pub fn boundOf(code: u32) ?api.Bound {
     return switch (code) {
         bound_code.single => .single,
         bound_code.inclusive => .inclusive,
@@ -70,9 +61,9 @@ pub fn boundOf(code: u32) ?Bound {
 pub const Selector = struct { low: i32, high: i32, low_bound: u32, high_bound: u32, frame: u32 };
 
 pub const Out = struct {
-    structures: std.ArrayList(rows.Structure) = .empty,
-    frames: std.ArrayList(rows.Frame) = .empty,
-    ranges: std.ArrayList(rows.CaseRange) = .empty,
+    structures: std.ArrayList(api.Structure) = .empty,
+    frames: std.ArrayList(api.Frame) = .empty,
+    ranges: std.ArrayList(api.CaseRange) = .empty,
     structure_of: []u32 = &.{},
     frame_of: []u32 = &.{},
     unknown_bounds: u32 = 0,
@@ -112,7 +103,7 @@ pub fn selectors(c: *const Ctx, list: u32, out: *std.ArrayList(Selector)) error{
             }
         }
         const rec = records[i];
-        switch (@as(Shape, @fromBackingInt(rec.shape))) {
+        switch (rec.shape) {
             .object => {
                 i = rec.end;
                 continue;
@@ -129,8 +120,7 @@ pub fn selectors(c: *const Ctx, list: u32, out: *std.ArrayList(Selector)) error{
             },
             .number => {
                 if (open_entry) {
-                    const form: Form = @bitCast(rec.flags);
-                    const v: u32 = if (form.flag_set) 1 else rec.value;
+                    const v: u32 = if (rec.flags.one) 1 else rec.value;
                     switch (rec.id) {
                         range_attr.low => cur.low = signedAt(v, rec.extent),
                         range_attr.high => cur.high = signedAt(v, rec.extent),
@@ -154,7 +144,7 @@ pub fn selectors(c: *const Ctx, list: u32, out: *std.ArrayList(Selector)) error{
     }
 }
 
-pub const PoolString = struct { span: rows.Span, packed_value: u32, is_span: bool };
+pub const PoolString = struct { span: api.Span, packed_value: u32, is_span: bool };
 
 pub fn poolStrings(c: *const Ctx, list: u32, out: *std.ArrayList(PoolString)) error{OutOfMemory}!void {
     const records = c.records;
@@ -162,19 +152,17 @@ pub fn poolStrings(c: *const Ctx, list: u32, out: *std.ArrayList(PoolString)) er
     var i = list + 1;
     while (i < end) : (i += 1) {
         const rec = records[i];
-        switch (@as(Shape, @fromBackingInt(rec.shape))) {
+        switch (rec.shape) {
             .object => {
                 i = rec.end - 1;
             },
             .bytes => {
-                const form: Form = @bitCast(rec.flags);
-                if (!form.opcode) continue;
-                if (form.long_length or rec.extent + text_record_head > std.math.maxInt(u8)) continue;
+                if (!rec.flags.opcode) continue;
+                if (rec.flags.long_length or rec.extent + text_record_head > std.math.maxInt(u8)) continue;
                 try out.append(gpa, .{ .span = .{ .at = rec.value, .len = rec.extent }, .packed_value = 0, .is_span = true });
             },
             .number => {
-                const form: Form = @bitCast(rec.flags);
-                const v: u32 = if (form.flag_set) 1 else rec.value;
+                const v: u32 = if (rec.flags.one) 1 else rec.value;
                 try out.append(gpa, .{ .span = .empty, .packed_value = v, .is_span = false });
             },
             else => {},
@@ -199,7 +187,7 @@ pub fn framesOf(c: *const Ctx, r: u32, list: *std.ArrayList(u32)) error{OutOfMem
     }
 }
 
-fn selectorLabel(c: *const Ctx, r: u32) rows.Span {
+fn selectorLabel(c: *const Ctx, r: u32) api.table.TextSpan {
     var it = c.children(r);
     while (it.next()) |k| {
         if (c.code(k) == class.case_selector_label) return c.trimmedLabelSpan(k);
@@ -230,7 +218,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     for (c.objects, 0..) |obj, ri| {
         const r: u32 = @intCast(ri);
         if (!c.isDiagram(r)) continue;
-        const kind = kindOf(obj.class_code) orelse continue;
+        const kind = kindOf(@backingInt(obj.class_code)) orelse continue;
         try framesOf(c, r, &frames);
         const srow: u32 = @intCast(o.structures.items.len);
         o.structure_of[r] = srow;
@@ -247,53 +235,53 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
                 const lb = boundOf(s.low_bound);
                 const hb = boundOf(s.high_bound);
                 if (lb == null or hb == null) o.unknown_bounds += 1;
-                var row: rows.CaseRange = .{ .low = s.low, .high = s.high, .low_bound = @backingInt(lb orelse .single), .high_bound = @backingInt(hb orelse .single), .text_form = @backingInt(TextForm.number), .text = .empty, .high_text = .empty, .order = @intCast(order) };
+                var row: api.CaseRange = .{ .low = s.low, .high = s.high, .low_bound = lb orelse .single, .high_bound = hb orelse .single, .text_form = .number, .text = .empty, .high_text = .empty, .order = @intCast(order) };
                 if (strings.items.len != 0) {
-                    row.text_form = @backingInt(TextForm.text);
+                    row.text_form = .text;
                     if (s.low >= 0 and s.low < strings.items.len) {
                         const str = strings.items[@intCast(s.low)];
                         if (str.is_span) {
-                            row.text = str.span;
+                            row.text = .of(str.span);
                             if (s.high != s.low and s.high >= 0 and s.high < strings.items.len) {
                                 const high = strings.items[@intCast(s.high)];
-                                if (high.is_span) row.high_text = high.span;
+                                if (high.is_span) row.high_text = .of(high.span);
                             }
                         } else {
-                            row.text_form = @backingInt(TextForm.packed_text);
+                            row.text_form = .packed_text;
                             row.low = @bitCast(str.packed_value);
-                            row.text = c.doc.packedText(str.packed_value);
+                            row.text = .of(c.doc.packedText(str.packed_value));
                         }
                     }
                 }
                 try o.ranges.append(gpa, row);
             }
             o.frame_of[fr] = @intCast(o.frames.items.len);
-            try o.frames.append(gpa, .{ .object = fr, .structure = srow, .index = @intCast(k), .ranges_first = ranges_first, .ranges_count = @as(u32, @intCast(o.ranges.items.len)) - ranges_first });
+            try o.frames.append(gpa, .{ .object = .of(fr), .structure = .of(srow), .index = @intCast(k), .ranges = .{ .first = .of(ranges_first), .count = @as(u32, @intCast(o.ranges.items.len)) - ranges_first }, .flags = .{} });
         }
         const n: u32 = @intCast(frames.items.len);
         const selector = selectorLabel(c, r);
         var shown: u32 = none;
-        if (graph.isFramed(obj.class_code)) {
+        if (graph.isFramed(@backingInt(obj.class_code))) {
             const idx = (f.d_idx orelse 0) & shown_mask;
             if (idx < n) shown = first + idx;
         } else if (n == 1) {
             shown = first;
         }
-        if (shown != none and kind == .disable and showsDisabled(c, r)) o.frames.items[shown].flags = frame_disabled;
+        if (shown != none and kind == .disable and showsDisabled(c, r)) o.frames.items[shown].flags = .{ .disabled = true };
         var default_frame: u32 = none;
         if (kind == .case) {
             const d = f.select_default orelse first_frame_default;
             if (d != no_default_frame and d < n) default_frame = first + d;
         }
-        try o.structures.append(gpa, .{ .object = r, .kind = @backingInt(kind), .frames_first = first, .frames_count = n, .shown = shown, .default_frame = default_frame, .label = selector });
+        try o.structures.append(gpa, .{ .object = .of(r), .kind = kind, .frames = .{ .first = .of(first), .count = n }, .shown = .of(shown), .default_frame = .of(default_frame), .label = selector });
     }
     for (c.objects, 0..) |obj, ri| {
-        if (!c.isDiagram(@intCast(ri)) or obj.parent != none) continue;
+        if (!c.isDiagram(@intCast(ri)) or obj.parent != .none) continue;
         var it = c.children(@intCast(ri));
         while (it.next()) |k| {
-            if (c.objects[k].role != @backingInt(api.ClassRole.frame) or o.frame_of[k] != none) continue;
+            if (c.objects[k].role != .frame or o.frame_of[k] != none) continue;
             o.frame_of[k] = @intCast(o.frames.items.len);
-            try o.frames.append(gpa, .{ .object = k, .structure = none, .index = 0, .ranges_first = @intCast(o.ranges.items.len), .ranges_count = 0 });
+            try o.frames.append(gpa, .{ .object = .of(k), .structure = .none, .index = 0, .ranges = .{ .first = .of(o.ranges.items.len), .count = 0 }, .flags = .{} });
             break;
         }
     }

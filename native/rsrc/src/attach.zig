@@ -1,5 +1,5 @@
 const std = @import("std");
-const rows = @import("rows.zig");
+const api = @import("api.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
 const route = @import("route.zig");
@@ -9,7 +9,7 @@ const Rect = graph.Rect;
 const Point = route.Point;
 const class = graph.class;
 const gpa = doc_file.gpa;
-const none = rows.none;
+const none = api.none;
 
 const ambiguous = none - 1;
 pub const shift_register_offset = 4;
@@ -159,7 +159,7 @@ pub const Index = struct {
         const p = c.parent(t);
         if (p == none) return false;
         const frame = c.boundedOwner(p);
-        return frame != none and c.objects[frame].role == @backingInt(@import("api.zig").ClassRole.structure);
+        return frame != none and c.objects[frame].role == .structure;
     }
 
     pub fn primitiveAttach(x: *const Index, e: u32) ?Point {

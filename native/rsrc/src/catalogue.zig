@@ -136,8 +136,8 @@ pub const tag_entries = [_]pool.Entry(api.Tag){
 };
 
 fn code(comptime c: types.Code) pool.Entry(api.TypeCode) {
-    const s = types.scalarOf(@backingInt(c));
-    return .{ .row = .{ .code = @fromBackingInt(@backingInt(c)), .width = s.width, .numeric_kind = s.numeric, .family = types.familyOf(@backingInt(c)), .name = .empty }, .texts = .{@tagName(c)} };
+    const s = types.scalarOf(c);
+    return .{ .row = .{ .code = types.keyOf(c), .width = s.width, .numeric_kind = s.numeric, .family = types.familyOf(c), .name = .empty }, .texts = .{@tagName(c)} };
 }
 
 pub const type_code_entries = [_]pool.Entry(api.TypeCode){
