@@ -16,7 +16,7 @@ fn verdictOf(ctx: *Ctx) enc.Verdict {
     defer spans.deinit(ctx.worker.gpa);
     highTextSpans(ctx, &spans);
     _ = ctx.rows(.section);
-    return enc.ofDocument(@ptrCast(@alignCast(ctx.doc.?)), @ptrCast(spans.items));
+    return enc.ofDocument(ctx.doc.?, @ptrCast(spans.items));
 }
 
 fn encodingUncontested(ctx: *Ctx) void {

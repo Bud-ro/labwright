@@ -161,8 +161,8 @@ fn packedTexts(doc: *const Doc, values: *std.ArrayList(u32)) error{OutOfMemory}!
     }
     if (n == 0) return .{};
     const base = doc.poolBytes();
-    const in_place = doc.owns_spare and doc.pool.?.spare().len >= extra;
-    const pool = if (in_place) doc.pool.?.bytes.ptr[0 .. base.len + extra] else try gpa.alloc(u8, base.len + extra);
+    const in_place = doc.owns_spare and doc.stored_pool.?.spare().len >= extra;
+    const pool = if (in_place) doc.stored_pool.?.bytes.ptr[0 .. base.len + extra] else try gpa.alloc(u8, base.len + extra);
     errdefer if (!in_place) gpa.free(pool);
     if (!in_place) @memcpy(pool[0..base.len], base);
     const texts = try gpa.alloc(doc_file.PackedText, n);

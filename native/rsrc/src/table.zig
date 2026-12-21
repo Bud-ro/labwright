@@ -583,12 +583,10 @@ pub const Role = union(enum) {
     consumed,
 };
 
-/// What the C header says of a function besides its prototype: where the prototype stands, what each
-/// parameter is for and the statuses it returns.
+/// What the C header says of a function besides its prototype: what each parameter is for and the
+/// statuses it returns.
 pub fn CFunction(comptime Api: type, comptime param_count: usize) type {
     return struct {
-        /// The declaration of `Api` the prototype follows, or null to follow the function before it.
-        after: ?std.meta.DeclEnum(Api) = null,
         /// What each parameter is for, in order.
         roles: [param_count]Role = @splat(.in),
         /// The statuses the function returns other than success, when it returns one.

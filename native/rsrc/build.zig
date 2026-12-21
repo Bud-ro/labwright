@@ -92,7 +92,7 @@ const catalog = "description/labwright_rsrc_catalog.json";
 
 fn apiGenerator(b: *std.Build) *std.Build.Step.Compile {
     const tool = b.createModule(.{ .root_source_file = b.path("tool/gen_api.zig"), .target = b.graph.host, .optimize = .Debug });
-    tool.addImport("labwright_rsrc", b.createModule(.{ .root_source_file = b.path(functions_source), .target = b.graph.host, .optimize = .Debug }));
+    tool.addImport("labwright_rsrc", library(b, b.graph.host, .Debug));
     return b.addExecutable(.{ .name = "gen_api", .root_module = tool });
 }
 

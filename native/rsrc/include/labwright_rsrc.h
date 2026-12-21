@@ -312,83 +312,11 @@ typedef uint16_t lw_class_code_key;
 
 /* ---- Reading -------------------------------------------------------------------------- */
 
-/* Parses a file: an RSRC image, or a PNG image that carries one. On success *doc is a new document,
- * and the caller holds its one reference. The document keeps no reference to `bytes`. A null `bytes`
- * with `len` 0 is LW_STATUS_NOT_RSRC.
- *
- * Returns LW_STATUS_NOT_RSRC, LW_STATUS_NO_FILE_INSIDE, LW_STATUS_TRUNCATED or LW_STATUS_DAMAGED for
- * bytes that are not a whole RSRC file; LW_STATUS_TOO_LARGE when the RSRC image passes 4 GiB, its
- * sections inflate to more than 256 MiB in all, or its pool would pass 4 GiB;
- * LW_STATUS_OUT_OF_MEMORY; and LW_STATUS_BAD_ARGUMENT for a null `doc`, or a null `bytes` with `len`
- * above 0. On failure *doc is null.
- *
- * Bytes after the end of the RSRC image are kept as a deviation (LW_RULE_TRAILING_BYTES). A section
- * the reader cannot read does not fail the parse: its head row is in LW_T_OPAQUE. LW_T_FAULT holds a
- * row for that section when a reading was tried and failed. It holds none when the reader has no
- * reading for the section tag, or when a section of a tag that holds files holds no RSRC image. */
-LW_API lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc * *doc);
-enum lw_table : uint16_t;
-typedef enum lw_table lw_table;
-
-/* The rows of one table, and their number in *count (`count` may be null). Cast the pointer to the
- * table's row type; it is aligned for that type. A table with no rows gives null and a count of 0, as
- * do a value that is not a table and a document table asked of a null document. A catalog table
- * gives the same rows whatever `doc` is, null included.
- *
- * The first call for a derived table builds it together with the other tables of its group
- * (lw_build_groups), and first builds the groups it reads. Building one group may build others along
- * the way. Out of memory: see Contracts. */
-LW_API const void *lw_rows(const lw_doc *doc, lw_table table, uint32_t *count);
-
 /* lw_build_groups: The groups of derived tables that one call builds together. They are: object
    and reference; summary; object_text, label and text_run; structure, frame and case_range;
    constant and derived_word; node, terminal, wire, wire_end, wire_segment, control, draw and
    derived_text; link_name and link_path; type_view and type_member; utf8_text; coverage; extent;
    undecoded_range. */
-
-/* The byte pool that the spans of the document's rows point into, and its length in *len (`len` may
- * be null). With a null document, the catalog pool, which the spans of catalog rows point into. An
- * empty pool is a null pointer and a length of 0.
- *
- * Building a derived table may lengthen a document's pool, and the pool may then move to a new
- * address. A pointer returned earlier stays valid until the document is freed, and still holds the
- * bytes it held, but a span of a row built later may lie past its end. To read such a span, call
- * lw_pool again after lw_rows. */
-LW_API const uint8_t *lw_pool(const lw_doc *doc, size_t *len);
-
-/* The first row of `table` whose key equals `key`, or LW_NONE. The key is made of the fields the
- * description lists as the table's key: part 1 in the lowest bits and each later part directly above
- * the one before, each as wide as its field; a span part is ((uint64_t)at << 32) | len. The tables
- * with a key are LW_T_SECTION (((uint64_t)tag << 32) | (uint32_t)id), LW_T_OBJECT (the oid),
- * LW_T_UTF8_TEXT (the source span) and the catalog tables except LW_T_PRIMITIVE_TERMINAL. A value that is not a table,
- * a table without a key and a document table asked of a null document also give LW_NONE. A catalog
- * table is searched whatever `doc` is. Out of memory: see Contracts. */
-LW_API uint32_t lw_find(const lw_doc *doc, lw_table table, uint64_t key);
-
-/* The document held in a section whose lw_section.body_table is LW_T_FILE, such as an Express VI
- * instance or a library member. `section` is a row of LW_T_SECTION. Returns LW_STATUS_BAD_ARGUMENT
- * for a null `doc` or `inner` and for any other section; *inner is then null.
- *
- * The inner document belongs to the outer one and needs no release. It stays valid as long as the
- * outer document, or a document an edit made from it, is alive. Each call for one section gives the
- * same pointer. A caller that keeps the inner document longer calls lw_retain on it, and later
- * lw_release. */
-LW_API lw_status lw_open(const lw_doc *doc, uint32_t section, lw_doc * *inner);
-
-/* Adds a reference to the document. */
-LW_API void lw_retain(const lw_doc *doc);
-
-/* Drops a reference to the document. The last reference dropped frees the document and every
- * pointer obtained from it. */
-LW_API void lw_release(const lw_doc *doc);
-
-/* The number of tables: one more than the last value of lw_table. A binding compares it, and
- * lw_row_size, with the tables it was generated for, to refuse a library built from other
- * declarations. */
-LW_API uint16_t lw_table_count(void);
-
-/* The size in bytes of a row of `table`, or 0 for a value that is not a table. */
-LW_API uint16_t lw_row_size(lw_table table);
 
 /* ---- Writing -------------------------------------------------------------------------- */
 
@@ -398,23 +326,6 @@ typedef enum lw_emit_form : int32_t {
   LW_EMIT_FORM_INFLATED = 1 /* compressed sections, at every depth of nesting, are written inflated; the round trip
                                and LW_T_EXTENT are stated in this form */
 } lw_emit_form;
-
-/* Writes the file that the document's stored tables describe into `out`, and its size into *len
- * (`len` may be null). For a document from lw_open, writes the inner file. A PNG wrapper is not
- * written: lw_emit writes the RSRC image alone.
- *
- * When `cap` is less than the size, writes nothing to `out`, sets *len and returns
- * LW_STATUS_BUFFER_TOO_SMALL, so a first call with `cap` 0 gives the size. Returns
- * LW_STATUS_BAD_ARGUMENT for a null `doc`, for a `form` that is not a value of lw_emit_form, and for a
- * null `out` when `cap` suffices (*len is then set); LW_STATUS_TOO_LARGE when the file would pass
- * 4 GiB; LW_STATUS_DAMAGED as that status says; and LW_STATUS_OUT_OF_MEMORY.
- *
- * Round trip. Take any RSRC image x that lw_parse accepts. Its LW_EMIT_FORM_INFLATED emission is x
- * with each compressed section's stored bytes replaced by the body they inflate to. A section that
- * holds a file holds that file's own LW_EMIT_FORM_INFLATED emission, at every depth. So when no
- * section at any depth is compressed, the emission is x itself. The LW_EMIT_FORM_STORED emission need
- * not equal x, but it parses to a document whose LW_EMIT_FORM_INFLATED emission is the same. */
-LW_API lw_status lw_emit(const lw_doc *doc, lw_emit_form form, uint8_t *out, size_t cap, size_t *len);
 
 /* ---- Editing -------------------------------------------------------------------------- */
 
@@ -469,6 +380,8 @@ typedef enum lw_rule : uint16_t {
                                 four per number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f,
                                 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164 (rows of LW_T_C_HEAP) */
 } lw_rule;
+enum lw_table : uint16_t;
+typedef enum lw_table lw_table;
 
 /* Why lw_edit_commit refused: the first rule it found broken, and where. */
 typedef struct lw_refusal {
@@ -479,47 +392,6 @@ typedef struct lw_refusal {
   lw_rule rule;
   uint16_t reserved;
 } lw_refusal;
-
-/* Starts an edit that makes a new document from `base`. On success *edit is the edit, and it holds a
- * reference to `base`, so the caller may release `base` before the edit ends. Returns
- * LW_STATUS_BAD_ARGUMENT for a null `base` or `edit` and LW_STATUS_OUT_OF_MEMORY; *edit is then null.
- *
- * An edit replaces whole stored tables. lw_edit_commit or lw_edit_abort ends it, and nothing may use
- * it after that. Every table that is not replaced is shared between `base` and the new document.
- * Replacing a table renumbers its rows: the caller replaces every other table whose rows refer into it
- * with rows that use the new numbers. A document from lw_open may be the base, but the new document
- * is a file of its own: the edit does not change the outer document. */
-LW_API lw_status lw_edit_begin(const lw_doc *base, lw_edit * *edit);
-
-/* Adds `len` bytes to the pool of the new document, and sets *at to where they lie. The new pool
- * begins with the stored bytes of the base's pool, so spans of the base's stored rows stay valid in
- * the new document. Returns LW_STATUS_BAD_ARGUMENT for a null `edit` or `at`, or a null `bytes` with
- * `len` above 0; LW_STATUS_TOO_LARGE when the pool would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY.
- * After a failure, lw_edit_commit returns the same status. */
-LW_API lw_status lw_edit_bytes(lw_edit *edit, const uint8_t *bytes, size_t len, lw_span *at);
-
-/* Replaces one stored table with `count` rows copied from `rows`. A later call for the same table
- * replaces the rows again. Returns LW_STATUS_INVALID_EDIT for a `table` that is not a stored table;
- * LW_STATUS_BAD_ARGUMENT for a null `edit`, or a null `rows` with `count` above 0;
- * LW_STATUS_TOO_LARGE when the rows would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY. A failed call
- * leaves the edit as it was. Write zero in every reserved field. */
-LW_API lw_status lw_edit_table(lw_edit *edit, lw_table table, const void *rows, uint32_t count);
-
-/* Checks the new tables and makes the new document, then ends the edit whether it succeeds or not.
- * The check covers every row and span in range, every count consistent and every rule of the format
- * that the stored tables must satisfy. On success *doc is the new document, and the caller holds its
- * one reference; `base` is unchanged either way. Replacing LW_T_SECTION drops the base's rows of
- * LW_T_FAULT, which describe the base's sections.
- *
- * Returns LW_STATUS_INVALID_EDIT when a rule is broken, and then writes the first broken rule to
- * *refusal (`refusal` may be null; it is written for no other status); LW_STATUS_BAD_ARGUMENT for a
- * null `edit` or `doc` (the edit, if given, is ended); the status of a failed lw_edit_bytes; and
- * LW_STATUS_OUT_OF_MEMORY. On failure *doc is null. */
-LW_API lw_status lw_edit_commit(lw_edit *edit, lw_doc * *doc, lw_refusal *refusal);
-
-/* Ends the edit without making a document, and releases its reference to the base. Must not be called
- * after lw_edit_commit, which has already ended the edit. */
-LW_API void lw_edit_abort(lw_edit *edit);
 
 /* ---- Tables --------------------------------------------------------------------------- */
 
@@ -3147,6 +3019,136 @@ typedef struct lw_primitive_terminal {
   int16_t size[2];          /* width, height: of the icon */
   int16_t offset[2];        /* x, y: from the icon's left top; LW_NOT_MEASURED on an axis that was not measured */
 } lw_primitive_terminal;
+
+/* ---- Functions ------------------------------------------------------------------------ */
+
+/* Parses a file: an RSRC image, or a PNG image that carries one. On success *doc is a new document,
+ * and the caller holds its one reference. The document keeps no reference to `bytes`. A null `bytes`
+ * with `len` 0 is LW_STATUS_NOT_RSRC.
+ *
+ * Returns LW_STATUS_NOT_RSRC, LW_STATUS_NO_FILE_INSIDE, LW_STATUS_TRUNCATED or LW_STATUS_DAMAGED for
+ * bytes that are not a whole RSRC file; LW_STATUS_TOO_LARGE when the RSRC image passes 4 GiB, its
+ * sections inflate to more than 256 MiB in all, or its pool would pass 4 GiB;
+ * LW_STATUS_OUT_OF_MEMORY; and LW_STATUS_BAD_ARGUMENT for a null `doc`, or a null `bytes` with `len`
+ * above 0. On failure *doc is null.
+ *
+ * Bytes after the end of the RSRC image are kept as a deviation (LW_RULE_TRAILING_BYTES). A section
+ * the reader cannot read does not fail the parse: its head row is in LW_T_OPAQUE. LW_T_FAULT holds a
+ * row for that section when a reading was tried and failed. It holds none when the reader has no
+ * reading for the section tag, or when a section of a tag that holds files holds no RSRC image. */
+LW_API lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc * *doc);
+
+/* The rows of one table, and their number in *count (`count` may be null). Cast the pointer to the
+ * table's row type; it is aligned for that type. A table with no rows gives null and a count of 0, as
+ * do a value that is not a table and a document table asked of a null document. A catalog table
+ * gives the same rows whatever `doc` is, null included.
+ *
+ * The first call for a derived table builds it together with the other tables of its group
+ * (lw_build_groups), and first builds the groups it reads. Building one group may build others along
+ * the way. Out of memory: see Contracts. */
+LW_API const void *lw_rows(const lw_doc *doc, lw_table table, uint32_t *count);
+
+/* The byte pool that the spans of the document's rows point into, and its length in *len (`len` may
+ * be null). With a null document, the catalog pool, which the spans of catalog rows point into. An
+ * empty pool is a null pointer and a length of 0.
+ *
+ * Building a derived table may lengthen a document's pool, and the pool may then move to a new
+ * address. A pointer returned earlier stays valid until the document is freed, and still holds the
+ * bytes it held, but a span of a row built later may lie past its end. To read such a span, call
+ * lw_pool again after lw_rows. */
+LW_API const uint8_t *lw_pool(const lw_doc *doc, size_t *len);
+
+/* The first row of `table` whose key equals `key`, or LW_NONE. The key is made of the fields the
+ * description lists as the table's key: part 1 in the lowest bits and each later part directly above
+ * the one before, each as wide as its field; a span part is ((uint64_t)at << 32) | len. The tables
+ * with a key are LW_T_SECTION (((uint64_t)tag << 32) | (uint32_t)id), LW_T_OBJECT (the oid),
+ * LW_T_UTF8_TEXT (the source span) and the catalog tables except LW_T_PRIMITIVE_TERMINAL. A value that is not a table,
+ * a table without a key and a document table asked of a null document also give LW_NONE. A catalog
+ * table is searched whatever `doc` is. Out of memory: see Contracts. */
+LW_API uint32_t lw_find(const lw_doc *doc, lw_table table, uint64_t key);
+
+/* The document held in a section whose lw_section.body_table is LW_T_FILE, such as an Express VI
+ * instance or a library member. `section` is a row of LW_T_SECTION. Returns LW_STATUS_BAD_ARGUMENT
+ * for a null `doc` or `inner` and for any other section; *inner is then null.
+ *
+ * The inner document belongs to the outer one and needs no release. It stays valid as long as the
+ * outer document, or a document an edit made from it, is alive. Each call for one section gives the
+ * same pointer. A caller that keeps the inner document longer calls lw_retain on it, and later
+ * lw_release. */
+LW_API lw_status lw_open(const lw_doc *doc, uint32_t section, lw_doc * *inner);
+
+/* Adds a reference to the document. */
+LW_API void lw_retain(const lw_doc *doc);
+
+/* Drops a reference to the document. The last reference dropped frees the document and every
+ * pointer obtained from it. */
+LW_API void lw_release(const lw_doc *doc);
+
+/* The number of tables: one more than the last value of lw_table. A binding compares it, and
+ * lw_row_size, with the tables it was generated for, to refuse a library built from other
+ * declarations. */
+LW_API uint16_t lw_table_count(void);
+
+/* The size in bytes of a row of `table`, or 0 for a value that is not a table. */
+LW_API uint16_t lw_row_size(lw_table table);
+
+/* Writes the file that the document's stored tables describe into `out`, and its size into *len
+ * (`len` may be null). For a document from lw_open, writes the inner file. A PNG wrapper is not
+ * written: lw_emit writes the RSRC image alone.
+ *
+ * When `cap` is less than the size, writes nothing to `out`, sets *len and returns
+ * LW_STATUS_BUFFER_TOO_SMALL, so a first call with `cap` 0 gives the size. Returns
+ * LW_STATUS_BAD_ARGUMENT for a null `doc`, for a `form` that is not a value of lw_emit_form, and for a
+ * null `out` when `cap` suffices (*len is then set); LW_STATUS_TOO_LARGE when the file would pass
+ * 4 GiB; LW_STATUS_DAMAGED as that status says; and LW_STATUS_OUT_OF_MEMORY.
+ *
+ * Round trip. Take any RSRC image x that lw_parse accepts. Its LW_EMIT_FORM_INFLATED emission is x
+ * with each compressed section's stored bytes replaced by the body they inflate to. A section that
+ * holds a file holds that file's own LW_EMIT_FORM_INFLATED emission, at every depth. So when no
+ * section at any depth is compressed, the emission is x itself. The LW_EMIT_FORM_STORED emission need
+ * not equal x, but it parses to a document whose LW_EMIT_FORM_INFLATED emission is the same. */
+LW_API lw_status lw_emit(const lw_doc *doc, lw_emit_form form, uint8_t *out, size_t cap, size_t *len);
+
+/* Starts an edit that makes a new document from `base`. On success *edit is the edit, and it holds a
+ * reference to `base`, so the caller may release `base` before the edit ends. Returns
+ * LW_STATUS_BAD_ARGUMENT for a null `base` or `edit` and LW_STATUS_OUT_OF_MEMORY; *edit is then null.
+ *
+ * An edit replaces whole stored tables. lw_edit_commit or lw_edit_abort ends it, and nothing may use
+ * it after that. Every table that is not replaced is shared between `base` and the new document.
+ * Replacing a table renumbers its rows: the caller replaces every other table whose rows refer into it
+ * with rows that use the new numbers. A document from lw_open may be the base, but the new document
+ * is a file of its own: the edit does not change the outer document. */
+LW_API lw_status lw_edit_begin(const lw_doc *base, lw_edit * *edit);
+
+/* Adds `len` bytes to the pool of the new document, and sets *at to where they lie. The new pool
+ * begins with the stored bytes of the base's pool, so spans of the base's stored rows stay valid in
+ * the new document. Returns LW_STATUS_BAD_ARGUMENT for a null `edit` or `at`, or a null `bytes` with
+ * `len` above 0; LW_STATUS_TOO_LARGE when the pool would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY.
+ * After a failure, lw_edit_commit returns the same status. */
+LW_API lw_status lw_edit_bytes(lw_edit *edit, const uint8_t *bytes, size_t len, lw_span *at);
+
+/* Replaces one stored table with `count` rows copied from `rows`. A later call for the same table
+ * replaces the rows again. Returns LW_STATUS_INVALID_EDIT for a `table` that is not a stored table;
+ * LW_STATUS_BAD_ARGUMENT for a null `edit`, or a null `rows` with `count` above 0;
+ * LW_STATUS_TOO_LARGE when the rows would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY. A failed call
+ * leaves the edit as it was. Write zero in every reserved field. */
+LW_API lw_status lw_edit_table(lw_edit *edit, lw_table table, const void *rows, uint32_t count);
+
+/* Checks the new tables and makes the new document, then ends the edit whether it succeeds or not.
+ * The check covers every row and span in range, every count consistent and every rule of the format
+ * that the stored tables must satisfy. On success *doc is the new document, and the caller holds its
+ * one reference; `base` is unchanged either way. Replacing LW_T_SECTION drops the base's rows of
+ * LW_T_FAULT, which describe the base's sections.
+ *
+ * Returns LW_STATUS_INVALID_EDIT when a rule is broken, and then writes the first broken rule to
+ * *refusal (`refusal` may be null; it is written for no other status); LW_STATUS_BAD_ARGUMENT for a
+ * null `edit` or `doc` (the edit, if given, is ended); the status of a failed lw_edit_bytes; and
+ * LW_STATUS_OUT_OF_MEMORY. On failure *doc is null. */
+LW_API lw_status lw_edit_commit(lw_edit *edit, lw_doc * *doc, lw_refusal *refusal);
+
+/* Ends the edit without making a document, and releases its reference to the base. Must not be called
+ * after lw_edit_commit, which has already ended the edit. */
+LW_API void lw_edit_abort(lw_edit *edit);
 
 #ifdef __cplusplus
 }

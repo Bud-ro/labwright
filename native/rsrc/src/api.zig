@@ -4374,3 +4374,6 @@ pub const PrimitiveTerminal = extern struct {
         },
     };
 };
+
+/// Functions
+pub const functions: Heading = .{};

@@ -3,12 +3,11 @@ const lw = @import("labwright_rsrc");
 const testing = std.testing;
 const rows = lw.internal.rows;
 const rules = lw.internal.rules;
-const doc_file = lw.internal.doc;
 const heap = lw.internal.heap;
 const parse = lw.internal.parse;
 const envelope = lw.internal.envelope;
 const png = lw.internal.png;
-const Doc = doc_file.Doc;
+const Doc = lw.Doc;
 const Table = rows.Table;
 const gpa = testing.allocator;
 

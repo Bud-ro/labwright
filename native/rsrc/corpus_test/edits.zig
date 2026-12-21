@@ -4,19 +4,10 @@ const Ctx = law.Ctx;
 const Doc = law.Doc;
 const Table = law.Table;
 const parse = law.internal.parse;
-const Internal = law.internal.doc.Doc;
 
 const first_printable = 0x20;
 const delete = 0x7f;
 const table_sample = 16;
-
-fn internal(d: *const Doc) *const Internal {
-    return @ptrCast(@alignCast(d));
-}
-
-fn public(d: *Internal) *const Doc {
-    return @ptrCast(d);
-}
 const opaque_sample = 8;
 
 const Image = struct {
@@ -72,7 +63,7 @@ fn sectionCount(image: []const u8) u32 {
 fn identityEdit(ctx: *Ctx, base: Image, tables: []const u16) void {
     const doc = ctx.doc.?;
     var begun: ?*law.internal.edit.Edit = null;
-    if (law.lw.lw_edit_begin(internal(doc), &begun) != .ok) law.oom();
+    if (law.lw.lw_edit_begin(doc, &begun) != .ok) law.oom();
     const e = begun.?;
     for (tables) |id| {
         const t = Table.of(id).?;
@@ -83,12 +74,12 @@ fn identityEdit(ctx: *Ctx, base: Image, tables: []const u16) void {
         }
     }
     const what = if (tables.len == 1) @tagName(Table.of(tables[0]).?) else "every stored table";
-    var committed: ?*Internal = null;
+    var committed: ?*Doc = null;
     var refusal: law.lw.api.Refusal = undefined;
     if (law.lw.lw_edit_commit(e, &committed, &refusal) != .ok) return ctx.fail(.file, 0, "the identity edit of {s} is refused under rule {d} at {d}[{d}]", .{ what, @backingInt(refusal.rule), @backingInt(refusal.table), refusal.row });
     const out = committed.?;
-    defer public(out).release();
-    const again = Image.of(ctx, public(out)) orelse return ctx.fail(.file, 0, "the identity edit of {s} does not emit", .{what});
+    defer out.release();
+    const again = Image.of(ctx, out) orelse return ctx.fail(.file, 0, "the identity edit of {s} does not emit", .{what});
     defer again.free(ctx);
     if (!std.mem.eql(u8, base.bytes, again.bytes)) ctx.fail(.file, 0, "the identity edit of {s} emits {d} bytes for {d}", .{ what, again.bytes.len, base.bytes.len });
 }
@@ -135,21 +126,21 @@ fn resizedOpaque(ctx: *Ctx) void {
         @memcpy(wanted[0..kept], old[0..kept]);
         if (how == .longer) wanted[old.len] = 0;
         var begun: ?*law.internal.edit.Edit = null;
-        if (law.lw.lw_edit_begin(internal(doc), &begun) != .ok) law.oom();
+        if (law.lw.lw_edit_begin(doc, &begun) != .ok) law.oom();
         const e = begun.?;
         var span: law.lw.api.Span = undefined;
         if (law.lw.lw_edit_bytes(e, wanted.ptr, wanted.len, &span) != .ok) law.oom();
         copy[row].bytes = .{ .at = span.at, .len = span.len };
         if (law.lw.lw_edit_table(e, .@"opaque", copy.ptr, @intCast(copy.len)) != .ok) law.oom();
-        var committed: ?*Internal = null;
+        var committed: ?*Doc = null;
         var refusal: law.lw.api.Refusal = undefined;
         if (law.lw.lw_edit_commit(e, &committed, &refusal) != .ok) {
             ctx.fail(.section, k, "a {s} body is refused under rule {d}", .{ @tagName(how), @backingInt(refusal.rule) });
             continue;
         }
         const out = committed.?;
-        defer public(out).release();
-        const edited = Image.of(ctx, public(out)) orelse {
+        defer out.release();
+        const edited = Image.of(ctx, out) orelse {
             ctx.fail(.section, k, "a {s} body does not emit", .{@tagName(how)});
             continue;
         };

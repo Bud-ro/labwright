@@ -8,8 +8,8 @@
 //! struct a handle; an enum with no named values a scalar typedef; an enum an enumeration; a `packed
 //! struct` of booleans a set of flags; an `extern struct` a struct, and a row of the tables when it
 //! declares `meta`; a `table.Meta` value a table whose row struct another table shares. Public
-//! functions and the `table` namespace are the Zig interface alone. Each function of `c_functions`
-//! becomes a function, after the declaration its entry names or the function before it.
+//! functions and the `table` namespace are the Zig interface alone. The functions of `c_functions`
+//! follow every declaration, in source order.
 //!
 //! Usage: gen_api DECLARATIONS FUNCTIONS (header|json|catalog) [CHECKED_IN]. The catalog is the rows
 //! of the keyed catalog tables, read from the library's own catalog sources. With CHECKED_IN it fails
@@ -19,8 +19,9 @@
 //!   - "format": "labwright_rsrc description"; "version": the version of this format, an integer
 //!     that grows when a member changes meaning or goes away; "library": "labwright_rsrc";
 //!     "c_header": the header's file name; "doc": the module's documentation.
-//!   - "order": every declaration in source order, as {"kind", "name"}; a kind is "heading",
-//!     "constant", "handle", "scalar", "enum", "flags", "struct", "table" or "function".
+//!   - "order": every declaration in source order, then every function, as {"kind", "name"}; a
+//!     kind is "heading", "constant", "handle", "scalar", "enum", "flags", "struct", "table" or
+//!     "function".
 //!   - "headings", "constants", "handles", "scalars", "enums", "flags", "structs", "tables",
 //!     "functions": the declarations of each kind, each with "name" (the Zig name), "c_name" and
 //!     "doc". A doc is {"summary", "body"}: the first sentence, then the rest, where "\n\n" parts
@@ -71,27 +72,7 @@ const header_name = "labwright_rsrc.h";
 const metas = table.tableMetas(api);
 const decls = @typeInfo(api).@"struct".decl_names;
 const functions = @typeInfo(@TypeOf(lw.c_functions)).@"struct".field_names;
-const order = merged();
-
-fn merged() [decls.len + functions.len][:0]const u8 {
-    @setEvalBranchQuota(100_000);
-    var out: [decls.len + functions.len][:0]const u8 = undefined;
-    var k = 0;
-    for (decls) |d| {
-        out[k] = d;
-        k += 1;
-        var following = false;
-        for (functions) |f| {
-            if (@field(lw.c_functions, f).after) |a| following = std.mem.eql(u8, @tagName(a), d);
-            if (following) {
-                out[k] = f;
-                k += 1;
-            }
-        }
-    }
-    if (k != out.len) @compileError("the first entry of c_functions names no declaration to follow");
-    return out;
-}
+const order = decls ++ functions;
 
 const Docs = struct {
     arena: std.mem.Allocator,

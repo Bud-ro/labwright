@@ -23,13 +23,13 @@ comptime {
 }
 
 pub const Edit = struct {
-    base: *Doc,
+    base: *const Doc,
     tables: [Table.count]?*Block = @splat(null),
     replaced: [Table.count]bool = @splat(false),
     pool: ?std.ArrayList(u8) = null,
     failed: ?rows.Status = null,
 
-    pub fn begin(base: *Doc) error{OutOfMemory}!*Edit {
+    pub fn begin(base: *const Doc) error{OutOfMemory}!*Edit {
         const e = try gpa.create(Edit);
         base.retain();
         e.* = .{ .base = base };
@@ -82,7 +82,7 @@ pub const Edit = struct {
         defer e.abort();
         if (e.failed) |status| return status;
         const doc = gpa.create(Doc) catch return .out_of_memory;
-        doc.* = .{ .refs = .init(1), .tables = @splat(null), .pool = null, .inners = null };
+        doc.* = .{ .refs = .init(1), .tables = @splat(null), .stored_pool = null, .inners = null };
         const base = e.base;
         for (0..Table.stored_count + 1) |i| {
             if (e.replaced[i]) {
@@ -102,12 +102,12 @@ pub const Edit = struct {
                 return .out_of_memory;
             };
             e.pool = null;
-            doc.pool = Pool.create(owned) catch {
+            doc.stored_pool = Pool.create(owned) catch {
                 doc.release();
                 return .out_of_memory;
             };
-        } else if (base.pool) |pool| {
-            doc.pool = pool.retain();
+        } else if (base.stored_pool) |pool| {
+            doc.stored_pool = pool.retain();
         }
         if (base.inners) |inners| doc.inners = inners.retain();
         const found = validate(doc) catch {

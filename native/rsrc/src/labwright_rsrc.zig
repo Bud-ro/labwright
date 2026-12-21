@@ -82,122 +82,12 @@ pub fn RowsOf(comptime t: Table) type {
 /// A parsed document. It is held by whoever `parse` or `open` gave it to, and by every `retain`;
 /// each holder releases it once, and it is freed by the last `release`. Every slice that `rows`,
 /// `rowBytes`, `pool`, `bytes` and `text` give stays valid until then.
-pub const Doc = opaque {
-    fn of(d: *const Doc) *doc_file.Doc {
-        return @ptrCast(@alignCast(@constCast(d)));
-    }
-
-    fn from(d: *doc_file.Doc) *Doc {
-        return @ptrCast(d);
-    }
-
-    /// Holds the document once more.
-    pub fn retain(d: *const Doc) void {
-        d.of().retain();
-    }
-
-    /// Lets go of one hold; the last frees the document.
-    pub fn release(d: *const Doc) void {
-        d.of().release();
-    }
-
-    /// The document inside a section that holds a whole file, or null when the section holds none.
-    /// Unlike `lw_open`, it is held by the caller, as a document `parse` gives is, who releases it;
-    /// it stays valid after the outer document is released.
-    pub fn open(d: *const Doc, section: Ref(.section)) ?*Doc {
-        const inner = d.of().openSection(@backingInt(section)) orelse return null;
-        inner.retain();
-        return from(inner);
-    }
-
-    /// The rows of a stored table, which cannot fail, or of a derived table, computed on first
-    /// request; `error.OutOfMemory`, or `error.TooLarge` when a derived table or the pool would pass
-    /// 4 GiB. A catalog table is read with `catalog`.
-    pub fn rows(d: *const Doc, comptime t: Table) RowsOf(t) {
-        if (comptime layerOf(t) == .catalog) @compileError(@tagName(t) ++ " is a catalog table: read it with catalog(." ++ @tagName(t) ++ ")");
-        if (comptime t.isStored()) return cast(t, lazy.held(d.of(), t));
-        return cast(t, try lazy.table(d.of(), t));
-    }
-
-    /// The bytes of the rows of table `t`, stored or derived, as `lw_rows` gives them. Fails as `rows` does.
-    pub fn rowBytes(d: *const Doc, t: Table) Error![]align(row_align) const u8 {
-        return bytesOf(t, try lazy.table(d.of(), t));
-    }
-
-    /// The bytes every span of this document's rows points into. Asking for a derived table may
-    /// lengthen the pool; a slice given before stays valid, but a span of the new rows may lie past
-    /// its end, so a later `pool` is needed for them.
-    pub fn pool(d: *const Doc) []const u8 {
-        return d.of().publishedPool();
-    }
-
-    /// The bytes of a span of this document's rows, as the pool holds them.
-    pub fn bytes(d: *const Doc, span: anytype) []const u8 {
-        comptime if (!@hasDecl(@TypeOf(span), "span_pool") or @TypeOf(span).span_pool != .document) @compileError("Doc.bytes reads a span of a document's pool; a CatalogSpan is read with catalogText");
-        return d.pool()[span.at..][0..span.len];
-    }
-
-    /// A text of this document's rows in UTF-8. It fails as `rows(.utf8_text)` does, the first time
-    /// that table is computed.
-    pub fn text(d: *const Doc, span: TextSpan) Error![]const u8 {
-        const all = try d.rows(.utf8_text);
-        var lo: usize = 0;
-        var hi: usize = all.len;
-        while (lo < hi) {
-            const mid = lo + (hi - lo) / 2;
-            const s = all[mid].source;
-            if (s.at < span.at or (s.at == span.at and s.len < span.len)) lo = mid + 1 else hi = mid;
-        }
-        if (lo < all.len and all[lo].source.at == span.at and all[lo].source.len == span.len) return d.bytes(all[lo].utf8);
-        return d.bytes(span);
-    }
-
-    /// The rows of `t` whose `field` holds `value`, found by bisection: `field` is one whose rows are
-    /// in non-decreasing order (`types.metaOf(t).sorted`). Fails as `rows` does.
-    pub fn rowsBy(d: *const Doc, comptime t: Table, comptime field: []const u8, value: @FieldType(Row(t), field)) RowsOf(t) {
-        comptime {
-            for (api.metaOf(t).sorted) |name| {
-                if (std.mem.eql(u8, name, field)) break;
-            } else @compileError(@tagName(t) ++ "." ++ field ++ " is not sorted");
-        }
-        const all = if (comptime t.isStored()) d.rows(t) else try d.rows(t);
-        const Order = struct {
-            fn below(key: u64, r: Row(t)) std.math.Order {
-                return std.math.order(key, sortKey(@field(r, field)));
-            }
-            fn above(key: u64, r: Row(t)) std.math.Order {
-                return if (sortKey(@field(r, field)) <= key) .gt else .lt;
-            }
-        };
-        const key = sortKey(value);
-        const lo = std.sort.lowerBound(Row(t), all, key, Order.below);
-        const hi = lo + std.sort.lowerBound(Row(t), all[lo..], key, Order.above);
-        return all[lo..hi];
-    }
-
-    /// The row of `t` whose key is `key`, or null.
-    pub fn find(d: *const Doc, comptime t: Table, key: Key(t)) Error!?Ref(t) {
-        return if (try lazy.find(d.of(), t, api.table.packKey(api, t, key))) |r| .of(r) else null;
-    }
-
-    /// The file the stored tables describe, as `lw_emit` writes it. `error.TooLarge` when it would
-    /// pass 4 GiB; `error.Damaged` when the stored tables do not describe a file, which no document
-    /// that `parse` or an edit gives has. The bytes are allocated with `gpa` and belong to the
-    /// caller, who frees them with `gpa.free`.
-    pub fn emit(d: *const Doc, gpa: std.mem.Allocator, form: EmitForm) EmitError![]u8 {
-        var p = try emit_file.plan(d.of(), form);
-        defer p.deinit();
-        const out = try gpa.alloc(u8, @intCast(p.total));
-        errdefer gpa.free(out);
-        try emit_file.write(&p, out);
-        return out;
-    }
-};
+pub const Doc = api.Doc;
 
 /// Parses a file as `lw_parse` does. `error.TooLarge` when a size the file gives passes what the
 /// library will allocate, or the file 4 GiB. The caller holds the document and releases it.
 pub fn parse(bytes: []const u8) ParseError!*Doc {
-    return Doc.from(try parse_file.parseFile(bytes));
+    return parse_file.parseFile(bytes);
 }
 
 /// The `lw_status` that `lw_parse` returns for `e`.
@@ -212,34 +102,15 @@ pub fn status(e: ParseError) Status {
     };
 }
 
-fn sortKey(v: anytype) u64 {
-    return switch (@typeInfo(@TypeOf(v))) {
-        .@"enum" => @backingInt(v),
-        else => v,
-    };
-}
-
-fn cast(comptime t: Table, r: lazy.Raw) Rows(t) {
-    const p = r.ptr orelse return &.{};
-    const many: [*]align(row_align) const Row(t) = @ptrCast(@alignCast(p));
-    return many[0..r.count];
-}
-
-fn bytesOf(t: Table, r: lazy.Raw) []align(row_align) const u8 {
-    const p = r.ptr orelse return &.{};
-    const many: [*]align(row_align) const u8 = @ptrCast(@alignCast(p));
-    return many[0 .. @as(usize, r.count) * row_types.rowSize(t)];
-}
-
 /// The rows of catalog table `t`, valid for the life of the process.
 pub fn catalog(comptime t: Table) Rows(t) {
     comptime if (layerOf(t) != .catalog) @compileError(@tagName(t) ++ " is not a catalog table");
-    return cast(t, lazy.catalogRows(t));
+    return lazy.catalogRows(t).asRows(t);
 }
 
 /// The bytes of the rows of catalog table `t`, as `lw_rows` gives them.
 pub fn catalogRowBytes(t: Table) []align(row_align) const u8 {
-    return bytesOf(t, lazy.catalogRows(t));
+    return lazy.catalogRows(t).asBytes(t);
 }
 
 /// The catalog pool, which the spans of catalog rows point into; `lw_pool` with a null document.
@@ -282,26 +153,22 @@ pub fn layerOf(t: Table) Layer {
 
 /// What the header says of each C function besides its prototype.
 pub const c_functions: api.table.CFunctions(@This(), api) = .{
-    .lw_parse = .{ .after = .reading, .roles = .{ .in, .{ .length_of = 0 }, .out }, .statuses = &.{ .not_rsrc, .no_file_inside, .truncated, .damaged, .too_large, .out_of_memory, .bad_argument } },
+    .lw_parse = .{ .roles = .{ .in, .{ .length_of = 0 }, .out }, .statuses = &.{ .not_rsrc, .no_file_inside, .truncated, .damaged, .too_large, .out_of_memory, .bad_argument } },
     .lw_rows = .{ .roles = .{ .in, .in, .optional_out } },
-    .lw_pool = .{ .after = .build_groups, .roles = .{ .in, .optional_out } },
+    .lw_pool = .{ .roles = .{ .in, .optional_out } },
     .lw_find = .{ .roles = .{ .in, .in, .in } },
     .lw_open = .{ .roles = .{ .in, .in, .out }, .statuses = &.{.bad_argument} },
     .lw_retain = .{ .roles = .{.in} },
     .lw_release = .{ .roles = .{.in} },
     .lw_table_count = .{},
     .lw_row_size = .{ .roles = .{.in} },
-    .lw_emit = .{ .after = .EmitForm, .roles = .{ .in, .in, .out, .{ .capacity_of = 2 }, .optional_out }, .statuses = &.{ .buffer_too_small, .bad_argument, .too_large, .damaged, .out_of_memory } },
-    .lw_edit_begin = .{ .after = .Refusal, .roles = .{ .in, .out }, .statuses = &.{ .bad_argument, .out_of_memory } },
+    .lw_emit = .{ .roles = .{ .in, .in, .out, .{ .capacity_of = 2 }, .optional_out }, .statuses = &.{ .buffer_too_small, .bad_argument, .too_large, .damaged, .out_of_memory } },
+    .lw_edit_begin = .{ .roles = .{ .in, .out }, .statuses = &.{ .bad_argument, .out_of_memory } },
     .lw_edit_bytes = .{ .roles = .{ .in, .in, .{ .length_of = 1 }, .out }, .statuses = &.{ .bad_argument, .too_large, .out_of_memory } },
     .lw_edit_table = .{ .roles = .{ .in, .in, .in, .{ .length_of = 2 } }, .statuses = &.{ .invalid_edit, .bad_argument, .too_large, .out_of_memory } },
     .lw_edit_commit = .{ .roles = .{ .consumed, .out, .optional_out }, .statuses = &.{ .invalid_edit, .bad_argument, .too_large, .out_of_memory } },
     .lw_edit_abort = .{ .roles = .{.consumed} },
 };
-
-comptime {
-    if (@import("root") == @This()) for (@typeInfo(@TypeOf(c_functions)).@"struct".field_names) |name| @export(&@field(@This(), name), .{ .name = name });
-}
 
 /// Parses a file: an RSRC image, or a PNG image that carries one. On success *doc is a new document,
 /// and the caller holds its one reference. The document keeps no reference to `bytes`. A null `bytes`
@@ -317,7 +184,7 @@ comptime {
 /// the reader cannot read does not fail the parse: its head row is in LW_T_OPAQUE. LW_T_FAULT holds a
 /// row for that section when a reading was tried and failed. It holds none when the reader has no
 /// reading for the section tag, or when a section of a tag that holds files holds no RSRC image.
-pub fn lw_parse(bytes: ?[*]const u8, len: usize, doc: ?*?*api.Doc) callconv(.c) Status {
+pub export fn lw_parse(bytes: ?[*]const u8, len: usize, doc: ?*?*Doc) callconv(.c) Status {
     const dst = doc orelse return .bad_argument;
     dst.* = null;
     const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .bad_argument)[0..len];
@@ -333,7 +200,7 @@ pub fn lw_parse(bytes: ?[*]const u8, len: usize, doc: ?*?*api.Doc) callconv(.c) 
 /// The first call for a derived table builds it together with the other tables of its group
 /// (lw_build_groups), and first builds the groups it reads. Building one group may build others along
 /// the way. Out of memory: see Contracts.
-pub fn lw_rows(doc: ?*const api.Doc, table: OpenTable, count: ?*u32) callconv(.c) ?*const anyopaque {
+pub export fn lw_rows(doc: ?*const Doc, table: OpenTable, count: ?*u32) callconv(.c) ?*const anyopaque {
     var r: lazy.Raw = .{ .ptr = null, .count = 0 };
     defer if (count) |c| {
         c.* = r.count;
@@ -355,8 +222,8 @@ pub fn lw_rows(doc: ?*const api.Doc, table: OpenTable, count: ?*u32) callconv(.c
 /// address. A pointer returned earlier stays valid until the document is freed, and still holds the
 /// bytes it held, but a span of a row built later may lie past its end. To read such a span, call
 /// lw_pool again after lw_rows.
-pub fn lw_pool(doc: ?*const api.Doc, len: ?*usize) callconv(.c) ?[*]const u8 {
-    const pool: []const u8 = if (doc) |d| d.publishedPool() else &catalog_pool.bytes;
+pub export fn lw_pool(doc: ?*const Doc, len: ?*usize) callconv(.c) ?[*]const u8 {
+    const pool: []const u8 = if (doc) |d| d.pool() else &catalog_pool.bytes;
     if (len) |l| l.* = pool.len;
     return if (pool.len == 0) null else pool.ptr;
 }
@@ -368,7 +235,7 @@ pub fn lw_pool(doc: ?*const api.Doc, len: ?*usize) callconv(.c) ?[*]const u8 {
 /// LW_T_UTF8_TEXT (the source span) and the catalog tables except LW_T_PRIMITIVE_TERMINAL. A value that is not a table,
 /// a table without a key and a document table asked of a null document also give LW_NONE. A catalog
 /// table is searched whatever `doc` is. Out of memory: see Contracts.
-pub fn lw_find(doc: ?*const api.Doc, table: OpenTable, key: u64) callconv(.c) u32 {
+pub export fn lw_find(doc: ?*const Doc, table: OpenTable, key: u64) callconv(.c) u32 {
     const t = Table.of(@backingInt(table)) orelse return none;
     const found = if (lazy.isCatalog(t)) lazy.catalogFind(t, key) else lazy.find(doc orelse return none, t, key) catch |e| fatal(e, t);
     return found orelse none;
@@ -382,7 +249,7 @@ pub fn lw_find(doc: ?*const api.Doc, table: OpenTable, key: u64) callconv(.c) u3
 /// outer document, or a document an edit made from it, is alive. Each call for one section gives the
 /// same pointer. A caller that keeps the inner document longer calls lw_retain on it, and later
 /// lw_release.
-pub fn lw_open(doc: ?*const api.Doc, section: u32, inner: ?*?*api.Doc) callconv(.c) Status {
+pub export fn lw_open(doc: ?*const Doc, section: u32, inner: ?*?*Doc) callconv(.c) Status {
     const dst = inner orelse return .bad_argument;
     dst.* = null;
     const d = doc orelse return .bad_argument;
@@ -391,25 +258,25 @@ pub fn lw_open(doc: ?*const api.Doc, section: u32, inner: ?*?*api.Doc) callconv(
 }
 
 /// Adds a reference to the document.
-pub fn lw_retain(doc: ?*const api.Doc) callconv(.c) void {
-    if (doc) |d| @constCast(d).retain();
+pub export fn lw_retain(doc: ?*const Doc) callconv(.c) void {
+    if (doc) |d| d.retain();
 }
 
 /// Drops a reference to the document. The last reference dropped frees the document and every
 /// pointer obtained from it.
-pub fn lw_release(doc: ?*const api.Doc) callconv(.c) void {
-    if (doc) |d| @constCast(d).release();
+pub export fn lw_release(doc: ?*const Doc) callconv(.c) void {
+    if (doc) |d| d.release();
 }
 
 /// The number of tables: one more than the last value of lw_table. A binding compares it, and
 /// lw_row_size, with the tables it was generated for, to refuse a library built from other
 /// declarations.
-pub fn lw_table_count() callconv(.c) u16 {
+pub export fn lw_table_count() callconv(.c) u16 {
     return Table.count;
 }
 
 /// The size in bytes of a row of `table`, or 0 for a value that is not a table.
-pub fn lw_row_size(table: OpenTable) callconv(.c) u16 {
+pub export fn lw_row_size(table: OpenTable) callconv(.c) u16 {
     const t = Table.of(@backingInt(table)) orelse return 0;
     return @intCast(row_types.rowSize(t));
 }
@@ -429,7 +296,7 @@ pub fn lw_row_size(table: OpenTable) callconv(.c) u16 {
 /// holds a file holds that file's own LW_EMIT_FORM_INFLATED emission, at every depth. So when no
 /// section at any depth is compressed, the emission is x itself. The LW_EMIT_FORM_STORED emission need
 /// not equal x, but it parses to a document whose LW_EMIT_FORM_INFLATED emission is the same.
-pub fn lw_emit(doc: ?*const api.Doc, form: EmitForm, out: ?[*]u8, cap: usize, len: ?*usize) callconv(.c) Status {
+pub export fn lw_emit(doc: ?*const Doc, form: EmitForm, out: ?[*]u8, cap: usize, len: ?*usize) callconv(.c) Status {
     const d = doc orelse return .bad_argument;
     const f = for (std.enums.values(EmitForm)) |v| {
         if (v == form) break v;
@@ -453,11 +320,11 @@ pub fn lw_emit(doc: ?*const api.Doc, form: EmitForm, out: ?[*]u8, cap: usize, le
 /// Replacing a table renumbers its rows: the caller replaces every other table whose rows refer into it
 /// with rows that use the new numbers. A document from lw_open may be the base, but the new document
 /// is a file of its own: the edit does not change the outer document.
-pub fn lw_edit_begin(base: ?*const api.Doc, edit: ?*?*api.Edit) callconv(.c) Status {
+pub export fn lw_edit_begin(base: ?*const Doc, edit: ?*?*api.Edit) callconv(.c) Status {
     const dst = edit orelse return .bad_argument;
     dst.* = null;
     const d = base orelse return .bad_argument;
-    dst.* = api.Edit.begin(@constCast(d)) catch return .out_of_memory;
+    dst.* = api.Edit.begin(d) catch return .out_of_memory;
     return .ok;
 }
 
@@ -466,7 +333,7 @@ pub fn lw_edit_begin(base: ?*const api.Doc, edit: ?*?*api.Edit) callconv(.c) Sta
 /// the new document. Returns LW_STATUS_BAD_ARGUMENT for a null `edit` or `at`, or a null `bytes` with
 /// `len` above 0; LW_STATUS_TOO_LARGE when the pool would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY.
 /// After a failure, lw_edit_commit returns the same status.
-pub fn lw_edit_bytes(edit: ?*api.Edit, bytes: ?[*]const u8, len: usize, at: ?*api.Span) callconv(.c) Status {
+pub export fn lw_edit_bytes(edit: ?*api.Edit, bytes: ?[*]const u8, len: usize, at: ?*api.Span) callconv(.c) Status {
     const e = edit orelse return .bad_argument;
     const dst = at orelse return .bad_argument;
     const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .bad_argument)[0..len];
@@ -483,7 +350,7 @@ pub fn lw_edit_bytes(edit: ?*api.Edit, bytes: ?[*]const u8, len: usize, at: ?*ap
 /// LW_STATUS_BAD_ARGUMENT for a null `edit`, or a null `rows` with `count` above 0;
 /// LW_STATUS_TOO_LARGE when the rows would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY. A failed call
 /// leaves the edit as it was. Write zero in every reserved field.
-pub fn lw_edit_table(edit: ?*api.Edit, table: OpenTable, rows: ?*const anyopaque, count: u32) callconv(.c) Status {
+pub export fn lw_edit_table(edit: ?*api.Edit, table: OpenTable, rows: ?*const anyopaque, count: u32) callconv(.c) Status {
     const e = edit orelse return .bad_argument;
     return e.table(@backingInt(table), rows, count);
 }
@@ -498,7 +365,7 @@ pub fn lw_edit_table(edit: ?*api.Edit, table: OpenTable, rows: ?*const anyopaque
 /// *refusal (`refusal` may be null; it is written for no other status); LW_STATUS_BAD_ARGUMENT for a
 /// null `edit` or `doc` (the edit, if given, is ended); the status of a failed lw_edit_bytes; and
 /// LW_STATUS_OUT_OF_MEMORY. On failure *doc is null.
-pub fn lw_edit_commit(edit: ?*api.Edit, doc: ?*?*api.Doc, refusal: ?*api.Refusal) callconv(.c) Status {
+pub export fn lw_edit_commit(edit: ?*api.Edit, doc: ?*?*Doc, refusal: ?*api.Refusal) callconv(.c) Status {
     if (doc) |dst| dst.* = null;
     const e = edit orelse return .bad_argument;
     const dst = doc orelse {
@@ -510,7 +377,7 @@ pub fn lw_edit_commit(edit: ?*api.Edit, doc: ?*?*api.Doc, refusal: ?*api.Refusal
 
 /// Ends the edit without making a document, and releases its reference to the base. Must not be called
 /// after lw_edit_commit, which has already ended the edit.
-pub fn lw_edit_abort(edit: ?*api.Edit) callconv(.c) void {
+pub export fn lw_edit_abort(edit: ?*api.Edit) callconv(.c) void {
     if (edit) |e| e.abort();
 }
 

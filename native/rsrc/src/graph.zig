@@ -676,7 +676,7 @@ pub fn init(doc: *const Doc, objects: []const rows.Object, references: []const r
         .objects = objects,
         .references = references,
         .records = doc.get(.record),
-        .pool = doc.publishedPool(),
+        .pool = doc.pool(),
         .facts = facts,
         .ranges = &.{},
         .range_of = range_of,

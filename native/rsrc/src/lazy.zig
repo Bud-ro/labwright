@@ -21,7 +21,22 @@ const Table = rows.Table;
 
 pub const Error = doc_file.DeriveError;
 
-pub const Raw = struct { ptr: ?*const anyopaque, count: u32 };
+pub const Raw = struct {
+    ptr: ?*const anyopaque,
+    count: u32,
+
+    pub fn asRows(r: Raw, comptime t: Table) []align(doc_file.row_align) const api.Row(t) {
+        const p = r.ptr orelse return &.{};
+        const many: [*]align(doc_file.row_align) const api.Row(t) = @ptrCast(@alignCast(p));
+        return many[0..r.count];
+    }
+
+    pub fn asBytes(r: Raw, t: Table) []align(doc_file.row_align) const u8 {
+        const p = r.ptr orelse return &.{};
+        const many: [*]align(doc_file.row_align) const u8 = @ptrCast(@alignCast(p));
+        return many[0 .. @as(usize, r.count) * rows.rowSize(t)];
+    }
+};
 
 fn computeObjects(d: *Doc) Error!void {
     const result = try derived.compute(d);
