@@ -1,4 +1,5 @@
 const std = @import("std");
+const api = @import("api.zig");
 const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
@@ -239,7 +240,7 @@ const Walk = struct {
 };
 
 pub fn isLabel(code: u16, heap: u8) bool {
-    return code == graph.class.text_label or (heap == @backingInt(graph.HeapKind.diagram) and code == graph.class.case_selector_label);
+    return code == graph.class.text_label or (heap == @backingInt(api.HeapKind.diagram) and code == graph.class.case_selector_label);
 }
 
 fn fontTable(doc: *const doc_file.Doc) ?rows.FontTable {

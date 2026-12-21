@@ -203,18 +203,18 @@ fn computeUtf8(d: *Doc) Error!void {
 
 const primitive_terminals = blk: {
     @setEvalBranchQuota(10_000_000);
-    var out: [primitives.offsets.len]rows.PrimitiveTerminal = undefined;
+    var out: [primitives.offsets.len]api.PrimitiveTerminal = undefined;
     for (primitives.offsets, &out) |o, *t| {
         const by_class = o.key < 0;
-        t.* = .{ .id = @intCast(if (by_class) -o.key else o.key), .terminal_index = o.terminal, .by_class = @intFromBool(by_class), .size = .{ o.width, o.height }, .offset = .{ o.dx, o.dy } };
+        t.* = .{ .id = @intCast(if (by_class) -o.key else o.key), .terminal_index = o.terminal, .by_class = .{ .set = by_class }, .size = .{ .width = o.width, .height = o.height }, .offset = .{ .x = o.dx, .y = o.dy } };
     }
-    std.mem.sort(rows.PrimitiveTerminal, &out, {}, primitiveTerminalBefore);
+    std.mem.sort(api.PrimitiveTerminal, &out, {}, primitiveTerminalBefore);
     break :blk out;
 };
 
-fn primitiveTerminalBefore(_: void, a: rows.PrimitiveTerminal, b: rows.PrimitiveTerminal) bool {
-    const ka = .{ a.id, a.by_class, a.terminal_index, a.size[0], a.size[1] };
-    const kb = .{ b.id, b.by_class, b.terminal_index, b.size[0], b.size[1] };
+fn primitiveTerminalBefore(_: void, a: api.PrimitiveTerminal, b: api.PrimitiveTerminal) bool {
+    const ka = .{ a.id, @intFromBool(a.by_class.set), a.terminal_index, a.size.width, a.size.height };
+    const kb = .{ b.id, @intFromBool(b.by_class.set), b.terminal_index, b.size.width, b.size.height };
     inline for (ka, kb) |x, y| if (x != y) return x < y;
     return false;
 }

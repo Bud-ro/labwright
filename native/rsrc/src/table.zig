@@ -149,6 +149,11 @@ pub const CatalogText = Span(.utf8, .catalog);
 pub const Fourcc = enum(u32) {
     _,
 
+    /// The word that holds the four characters `s`.
+    pub fn of(comptime s: *const [4]u8) Fourcc {
+        return @fromBackingInt(std.mem.readInt(u32, s, .big));
+    }
+
     /// The four characters.
     pub fn text(f: Fourcc) [4]u8 {
         var out: [4]u8 = undefined;

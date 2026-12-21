@@ -1,4 +1,5 @@
 const std = @import("std");
+const api = @import("api.zig");
 const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
@@ -11,7 +12,7 @@ const cat = @import("heap_catalogue.zig");
 const structures = @import("structures.zig");
 const Ctx = graph.Ctx;
 const Rect = graph.Rect;
-const Role = cat.Role;
+const Role = api.ClassRole;
 const class = graph.class;
 const gpa = doc_file.gpa;
 const none = rows.none;

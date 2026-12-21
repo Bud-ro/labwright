@@ -11,8 +11,14 @@ pub const Status = api.Status;
 
 pub const Table = api.Table;
 
+const typed = [_]Table{ .tag, .class, .attribute, .type_code, .refnum_kind, .measure_flavor, .primitive, .primitive_terminal };
+
+fn isTyped(comptime t: Table) bool {
+    return std.mem.indexOfScalar(Table, &typed, t) != null;
+}
+
 pub fn Row(comptime t: Table) type {
-    return Plain(api.Row(t));
+    return if (comptime isTyped(t)) api.Row(t) else Plain(api.Row(t));
 }
 
 pub const File = Plain(api.File);
@@ -90,13 +96,13 @@ pub const Coverage = Plain(api.Coverage);
 pub const ObjectText = Plain(api.ObjectText);
 pub const Label = Plain(api.Label);
 pub const TextRun = Plain(api.TextRun);
-pub const Tag = Plain(api.Tag);
-pub const Class = Plain(api.Class);
-pub const Attribute = Plain(api.Attribute);
-pub const TypeCode = Plain(api.TypeCode);
-pub const NamedCode = Plain(api.NamedCode);
-pub const Primitive = Plain(api.Primitive);
-pub const PrimitiveTerminal = Plain(api.PrimitiveTerminal);
+pub const Tag = api.Tag;
+pub const Class = api.Class;
+pub const Attribute = api.Attribute;
+pub const TypeCode = api.TypeCode;
+pub const NamedCode = api.NamedCode;
+pub const Primitive = api.Primitive;
+pub const PrimitiveTerminal = api.PrimitiveTerminal;
 
 pub const Span = api.table.PlainSpan;
 

@@ -1,4 +1,5 @@
 const std = @import("std");
+const api = @import("api.zig");
 const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const heap = @import("heap.zig");
@@ -14,10 +15,8 @@ const Table = rows.Table;
 const Span = rows.Span;
 const Shape = rows.Shape;
 const Form = rows.Form;
-const Role = cat.Role;
+const Role = api.ClassRole;
 const gpa = doc_file.gpa;
-
-pub const HeapKind = enum(u8) { diagram, panel };
 
 pub const transparent = struct {
     pub const word = 0x1;
@@ -184,7 +183,7 @@ const Builder = struct {
     work: std.ArrayList(Work) = .empty,
     refs: std.ArrayList(rows.Reference) = .empty,
     scopes: std.ArrayList(Scope) = .empty,
-    kind: HeapKind = .diagram,
+    kind: api.HeapKind = .diagram,
     pre86_shared_structure_space: bool = false,
     packed_texts: []const doc_file.PackedText = &.{},
     packed_values: std.ArrayList(u32) = .empty,
@@ -226,7 +225,7 @@ const Builder = struct {
     }
 };
 
-fn chromeId(kind: HeapKind) u16 {
+fn chromeId(kind: api.HeapKind) u16 {
     return if (kind == .diagram) cat.attr.struct_color else cat.attr.border_color;
 }
 
@@ -450,9 +449,9 @@ fn correct(b: *Builder, first: u32, end: u32) error{OutOfMemory}!void {
     }
 }
 
-fn classRole(kind: HeapKind, code: u16) Role {
+fn classRole(kind: api.HeapKind, code: u16) Role {
     for (cat.classes) |c| {
-        if (c.code == code and c.heap == @backingInt(kind)) return @fromBackingInt(@as(u8, @intCast(c.role)));
+        if (@backingInt(c.code) == code and c.heap == kind) return c.role;
     }
     return .unknown;
 }
@@ -511,7 +510,7 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     const sections = doc.get(.section);
     const heaps = doc.get(.heap);
     var spans: [2]struct { first: u32, end: u32 } = undefined;
-    for ([_]HeapKind{ .diagram, .panel }, 0..) |kind, k| {
+    for ([_]api.HeapKind{ .diagram, .panel }, 0..) |kind, k| {
         const tag = if (kind == .diagram) tags.diagram else tags.panel;
         b.kind = kind;
         const kind_first: u32 = @intCast(b.objects.items.len);
@@ -550,7 +549,7 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
         }
         for (&obj.colors, x.colors) |*c, v| c.* = v orelse rows.none;
     }
-    for ([_]HeapKind{ .diagram, .panel }, 0..) |kind, k| {
+    for ([_]api.HeapKind{ .diagram, .panel }, 0..) |kind, k| {
         b.kind = kind;
         bubbleLabels(&b, spans[k].first, spans[k].end);
     }

@@ -1,4 +1,5 @@
 const std = @import("std");
+const api = @import("api.zig");
 const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
@@ -290,7 +291,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
         if (!c.isDiagram(@intCast(ri)) or obj.parent != none) continue;
         var it = c.children(@intCast(ri));
         while (it.next()) |k| {
-            if (c.objects[k].role != @backingInt(cat.Role.frame) or o.frame_of[k] != none) continue;
+            if (c.objects[k].role != @backingInt(api.ClassRole.frame) or o.frame_of[k] != none) continue;
             o.frame_of[k] = @intCast(o.frames.items.len);
             try o.frames.append(gpa, .{ .object = k, .structure = none, .index = 0, .ranges_first = @intCast(o.ranges.items.len), .ranges_count = 0 });
             break;

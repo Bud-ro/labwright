@@ -29,12 +29,13 @@ pub fn write(g: *gen.Generator) !void {
                 if (j != 0) try out.writeAll(", ");
                 try out.print("\"{s}\": ", .{f});
                 const v = @field(row, f);
-                const P = @TypeOf(v);
-                if (P == api.table.PlainSpan) {
+                const F = @TypeOf(v);
+                if (F == api.table.CatalogText) {
                     try std.json.Stringify.value(pool.bytes[v.at..][0..v.len], .{}, out);
-                } else if (comptime @typeInfo(@FieldType(R, f)) == .@"enum" and @FieldType(R, f) != api.TypeCodeKey and @FieldType(R, f) != api.ClassCodeKey and !@hasDecl(@FieldType(R, f), "fourcc") and @typeInfo(@FieldType(R, f)).@"enum".field_names.len > 1) {
-                    const e: @FieldType(R, f) = @fromBackingInt(v);
-                    try out.print("\"{s}\"", .{if (std.enums.tagName(@FieldType(R, f), e)) |n| n else "?"});
+                } else if (comptime @typeInfo(F) == .@"enum" and F != api.TypeCodeKey and F != api.ClassCodeKey and !@hasDecl(F, "fourcc") and @typeInfo(F).@"enum".field_names.len > 1) {
+                    try out.print("\"{s}\"", .{if (std.enums.tagName(F, v)) |n| n else "?"});
+                } else if (comptime @typeInfo(F) == .@"enum") {
+                    try out.print("{d}", .{@backingInt(v)});
                 } else try out.print("{d}", .{v});
             }
             try out.writeAll(if (i + 1 == s[1].len) "}\n" else "},\n");

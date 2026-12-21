@@ -97,7 +97,7 @@ pub fn heapBody(records: []const u8) ![]u8 {
     return body;
 }
 
-pub fn catalogText(s: rows.Span) []const u8 {
+pub fn catalogText(s: lw.CatalogSpan) []const u8 {
     return lw.catalogPool()[s.at..][0..s.len];
 }
 
@@ -990,10 +990,9 @@ test "a link's path is read into components, and the connector pane is the funct
 }
 
 test "the refnum kind and measure flavor catalogs, and the codes only signals record, are read with no document" {
-    var n: u32 = 0;
-    const kinds: [*]const rows.NamedCode = @ptrCast(@alignCast(lw.lw_rows(null, .refnum_kind, &n).?));
+    const kinds = lw.catalog(.refnum_kind);
     try testing.expectEqualStrings("class_instance", catalogText(kinds[lw.lw_find(null, .refnum_kind, 30)].name));
-    const flavors: [*]const rows.NamedCode = @ptrCast(@alignCast(lw.lw_rows(null, .measure_flavor, &n).?));
+    const flavors = lw.catalog(.measure_flavor);
     try testing.expectEqualStrings("time_stamp", catalogText(flavors[lw.lw_find(null, .measure_flavor, 6)].name));
     for ([_]u64{ 0x51, 0x71, 0xff }) |code| try testing.expect(lw.lw_find(null, .type_code, code) != rows.none);
 }

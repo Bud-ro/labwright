@@ -563,19 +563,18 @@ test "a control has its display, range and indicator bit, and the diagram node t
 }
 
 test "the primitive catalogs are read with no document" {
-    var n: u32 = 0;
-    const ps: [*]const rows.Primitive = @ptrCast(@alignCast(lw.lw_rows(null, .primitive, &n).?));
+    const ps = lw.catalog(.primitive);
     var found = false;
-    for (ps[0..n]) |p| {
+    for (ps) |p| {
         if (p.id == add_id) found = std.mem.eql(u8, tests.catalogText(p.name), "Add");
     }
     try testing.expect(found);
     try testing.expectEqual(add_id, ps[lw.lw_find(null, .primitive, add_id)].id);
-    const ts: [*]const rows.PrimitiveTerminal = @ptrCast(@alignCast(lw.lw_rows(null, .primitive_terminal, &n).?));
-    try testing.expect(n > 0);
+    const ts = lw.catalog(.primitive_terminal);
+    try testing.expect(ts.len > 0);
     var classes: u32 = 0;
-    for (ts[0..n]) |t| {
-        if (t.by_class == 1) classes += 1 else try testing.expect(lw.lw_find(null, .primitive, t.id) != none);
+    for (ts) |t| {
+        if (t.by_class.set) classes += 1 else try testing.expect(lw.lw_find(null, .primitive, t.id) != none);
     }
     try testing.expect(classes > 0);
 }
@@ -1246,7 +1245,7 @@ test "a diagram is painted with its wires before its nodes, and every class has 
     for (ds, 0..) |row, i| {
         const code = objects[row.object].class_code;
         if (code == class.signal and wire_at == null) wire_at = i;
-        if (objects[row.object].role == @backingInt(lw.internal.heap_catalogue.Role.node) and first_node == null) first_node = i;
+        if (objects[row.object].role == @backingInt(lw.api.ClassRole.node) and first_node == null) first_node = i;
     }
     try testing.expect(wire_at.? < first_node.?);
     const classes = lw.internal.heap_catalogue.classes;
@@ -1255,7 +1254,7 @@ test "a diagram is painted with its wires before its nodes, and every class has 
         for (classes[i + 1 ..]) |b| {
             if (a.heap == b.heap) try testing.expect(!std.mem.eql(u8, tests.catalogText(a.key), tests.catalogText(b.key)));
         }
-        if (a.heap == 0 and a.code == class.case_structure) try testing.expectEqualStrings("case_structure", tests.catalogText(a.key));
+        if (a.heap == .diagram and @backingInt(a.code) == class.case_structure) try testing.expectEqualStrings("case_structure", tests.catalogText(a.key));
     }
 }
 

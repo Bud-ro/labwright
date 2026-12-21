@@ -159,7 +159,7 @@ pub const Index = struct {
         const p = c.parent(t);
         if (p == none) return false;
         const frame = c.boundedOwner(p);
-        return frame != none and c.objects[frame].role == @backingInt(@import("heap_catalogue.zig").Role.structure);
+        return frame != none and c.objects[frame].role == @backingInt(@import("api.zig").ClassRole.structure);
     }
 
     pub fn primitiveAttach(x: *const Index, e: u32) ?Point {

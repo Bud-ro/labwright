@@ -1,4 +1,5 @@
 const std = @import("std");
+const api = @import("api.zig");
 const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
@@ -68,7 +69,7 @@ fn textBlockOf(doc: *const Doc, tag: u32) ?rows.TextBlock {
 
 const heap_tags = [_]u32{ rows.fourcc("BDHb"), rows.fourcc("FPHb") };
 
-fn mainRoot(doc: *const Doc, objects: []const rows.Object, kind: graph.HeapKind) u32 {
+fn mainRoot(doc: *const Doc, objects: []const rows.Object, kind: api.HeapKind) u32 {
     const records = doc.get(.record);
     const heaps = doc.get(.heap);
     var best: u32 = none;
@@ -169,15 +170,13 @@ const payload_id_limit = 0x400;
 const read: [2][payload_id_limit]bool = blk: {
     var t: [2][payload_id_limit]bool = .{ @splat(false), @splat(false) };
     for (heap_catalog.attribute_entries) |e| {
-        const space: heap_catalog.Space = @fromBackingInt(e.row.id_space);
-        const at: usize = switch (space) {
+        const at: usize = switch (e.row.id_space) {
             .attribute => 0,
             .opcode => 1,
             else => continue,
         };
         if (e.row.id >= payload_id_limit) @compileError("an attribute id passes the payload table");
-        const value: heap_catalog.ValueKind = @fromBackingInt(e.row.value_kind);
-        t[at][e.row.id] = value != .unknown and value != .number;
+        t[at][e.row.id] = e.row.value_kind != .unknown and e.row.value_kind != .number;
     }
     break :blk t;
 };

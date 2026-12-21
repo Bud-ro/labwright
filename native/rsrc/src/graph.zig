@@ -1,4 +1,5 @@
 const std = @import("std");
+const api = @import("api.zig");
 const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const cat = @import("heap_catalogue.zig");
@@ -266,7 +267,7 @@ pub const Ctx = struct {
     }
 
     pub fn isDiagram(c: *const Ctx, r: u32) bool {
-        return c.objects[r].heap == @backingInt(HeapKind.diagram);
+        return c.objects[r].heap == @backingInt(api.HeapKind.diagram);
     }
 
     pub fn parent(c: *const Ctx, r: u32) u32 {
@@ -356,9 +357,9 @@ pub const Ctx = struct {
             const kb = c.bounds(k) orelse continue;
             if (!kb.positive()) continue;
             u = if (u) |v| .{ .left = @min(v.left, kb.left), .top = @min(v.top, kb.top), .right = @max(v.right, kb.right), .bottom = @max(v.bottom, kb.bottom) } else kb;
-            if (c.objects[k].role == @backingInt(cat.Role.decoration) and kb.right == b.right and kb.bottom == b.bottom and frame == null) frame = kb;
+            if (c.objects[k].role == @backingInt(api.ClassRole.decoration) and kb.right == b.right and kb.bottom == b.bottom and frame == null) frame = kb;
         }
-        const v = (if (c.objects[r].role == @backingInt(cat.Role.structure)) null else frame) orelse u orelse return b;
+        const v = (if (c.objects[r].role == @backingInt(api.ClassRole.structure)) null else frame) orelse u orelse return b;
         const clipped: Rect = .{ .left = @max(v.left, b.left), .top = @max(v.top, b.top), .right = @min(v.right, b.right), .bottom = @min(v.bottom, b.bottom) };
         return if (clipped.positive()) clipped else b;
     }
@@ -392,8 +393,6 @@ pub fn trimmedSpan(c: *const Ctx, s: Span) Span {
     while (len != 0 and std.ascii.isWhitespace(c.pool[at + len - 1])) len -= 1;
     return .{ .at = at, .len = len };
 }
-
-pub const HeapKind = enum(u8) { diagram, panel };
 
 pub const Children = struct {
     objects: []const rows.Object,
@@ -450,7 +449,7 @@ fn rectOf(bytes: []const u8) Rect {
 
 const Scope = struct { end: u32, object: u32, capture: bool, array_index: bool = false };
 
-fn scanHeap(c: *Ctx, kind: HeapKind, first_record: u32, count: u32, next_object: *u32, scopes: *std.ArrayList(Scope)) error{OutOfMemory}!void {
+fn scanHeap(c: *Ctx, kind: api.HeapKind, first_record: u32, count: u32, next_object: *u32, scopes: *std.ArrayList(Scope)) error{OutOfMemory}!void {
     scopes.clearRetainingCapacity();
     var capture_owner: u32 = none;
     var index_owner: u32 = none;
@@ -710,7 +709,7 @@ pub fn init(doc: *const Doc, objects: []const rows.Object, references: []const r
     var next_object: u32 = 0;
     const sections = doc.get(.section);
     const heaps = doc.get(.heap);
-    for ([_]HeapKind{ .diagram, .panel }) |kind| {
+    for ([_]api.HeapKind{ .diagram, .panel }) |kind| {
         const tag = if (kind == .diagram) tags.diagram else tags.panel;
         for (sections) |s| {
             if (s.tag != tag or s.body_table != Table.heap.id()) continue;

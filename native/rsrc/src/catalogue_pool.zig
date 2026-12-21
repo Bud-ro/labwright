@@ -1,13 +1,16 @@
 const std = @import("std");
-const rows = @import("rows.zig");
+const api = @import("api.zig");
 const catalog = @import("catalogue.zig");
 const heap_catalog = @import("heap_catalogue.zig");
 const primitives = @import("primitives.zig");
-const Span = rows.Span;
+
+fn isText(comptime T: type) bool {
+    return T == api.table.CatalogText;
+}
 
 fn textCount(comptime Row: type) usize {
     var n: usize = 0;
-    for (@typeInfo(Row).@"struct".field_types) |t| n += @intFromBool(t == Span);
+    for (@typeInfo(Row).@"struct".field_types) |t| n += @intFromBool(isText(t));
     return n;
 }
 
@@ -56,7 +59,7 @@ fn place(comptime k: usize) [sources[k].len]RowOf(k) {
         var i: usize = 0;
         const info = @typeInfo(Row).@"struct";
         for (info.field_names, info.field_types) |name, t| {
-            if (t != Span) continue;
+            if (!isText(t)) continue;
             @field(r.*, name) = .{ .at = at, .len = e.texts[i].len };
             at += e.texts[i].len;
             i += 1;

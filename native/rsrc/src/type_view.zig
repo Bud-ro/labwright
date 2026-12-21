@@ -6,7 +6,7 @@ const Doc = doc_file.Doc;
 const Block = doc_file.Block;
 const Code = types.Code;
 const Shape = types.Shape;
-const Family = types.Family;
+const Family = @import("api.zig").TypeFamily;
 const gpa = doc_file.gpa;
 const none = rows.none;
 

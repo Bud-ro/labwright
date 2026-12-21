@@ -1,4 +1,5 @@
 const std = @import("std");
+const api = @import("api.zig");
 const rows = @import("rows.zig");
 const be16 = rows.be16;
 const be32 = rows.be32;
@@ -115,9 +116,7 @@ pub const RefnumKind = enum(u16) {
 
 pub const MeasureFlavor = enum(u32) { time_stamp = 6, _ };
 
-pub const Numeric = enum(u8) { none, signed, unsigned, float, complex };
-
-pub const Scalar = struct { width: u8, numeric: Numeric };
+pub const Scalar = struct { width: u8, numeric: api.NumericKind };
 
 pub fn scalarOf(code: u8) Scalar {
     return switch (@as(Code, @fromBackingInt(code))) {
@@ -165,9 +164,7 @@ pub fn shapeOf(code: u8) Shape {
     };
 }
 
-pub const Family = enum(u32) { other, void, integer, float, complex, fixed_point, @"enum", boolean, string, path, picture, timestamp, array, cluster, variant, waveform, refnum, class, function, typedef, tag };
-
-pub fn familyOf(code: u8) Family {
+pub fn familyOf(code: u8) api.TypeFamily {
     return switch (@as(Code, @fromBackingInt(code))) {
         .void_type => .void,
         .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64 => .integer,

@@ -1,6 +1,6 @@
-const rows = @import("rows.zig");
+const api = @import("api.zig");
 const types = @import("types.zig");
-const Table = rows.Table;
+const Table = api.Table;
 const pool = @import("catalogue_pool.zig");
 
 pub const tags = pool.tags;
@@ -8,11 +8,11 @@ pub const type_codes = pool.type_codes;
 pub const refnum_kinds = pool.refnum_kinds;
 pub const measure_flavors = pool.measure_flavors;
 
-fn tag(comptime fourcc: *const [4:0]u8, comptime body: Table, comptime doc: []const u8) pool.Entry(rows.Tag) {
-    return .{ .row = .{ .tag = rows.fourcc(fourcc), .body_table = body.id(), .reserved = 0, .name = .empty, .doc = .empty }, .texts = .{ fourcc, doc } };
+fn tag(comptime fourcc: *const [4:0]u8, comptime body: Table, comptime doc: []const u8) pool.Entry(api.Tag) {
+    return .{ .row = .{ .tag = .of(fourcc), .body_table = body, .reserved = .zero, .name = .empty, .doc = .empty }, .texts = .{ fourcc, doc } };
 }
 
-pub const tag_entries = [_]pool.Entry(rows.Tag){
+pub const tag_entries = [_]pool.Entry(api.Tag){
     tag("ADir", .directory, "Library directory: per member, its section id, kind, version and name"),
     tag("BDEx", .number_block, "A big-endian u32 count, then one big-endian u32 word per link of the document's LIbd list; the role of the words is not known"),
     tag("BDHP", .@"opaque", "Block-diagram heap in the P encoding"),
@@ -135,12 +135,12 @@ pub const tag_entries = [_]pool.Entry(rows.Tag){
     tag("vers", .version, "Version record in the Mac vers layout"),
 };
 
-fn code(comptime c: types.Code) pool.Entry(rows.TypeCode) {
+fn code(comptime c: types.Code) pool.Entry(api.TypeCode) {
     const s = types.scalarOf(@backingInt(c));
-    return .{ .row = .{ .code = @backingInt(c), .width = s.width, .numeric_kind = @backingInt(s.numeric), .family = @intCast(@backingInt(types.familyOf(@backingInt(c)))), .name = .empty }, .texts = .{@tagName(c)} };
+    return .{ .row = .{ .code = @fromBackingInt(@backingInt(c)), .width = s.width, .numeric_kind = s.numeric, .family = types.familyOf(@backingInt(c)), .name = .empty }, .texts = .{@tagName(c)} };
 }
 
-pub const type_code_entries = [_]pool.Entry(rows.TypeCode){
+pub const type_code_entries = [_]pool.Entry(api.TypeCode){
     code(.void_type),
     code(.i8),
     code(.i16),
@@ -201,11 +201,11 @@ pub const type_code_entries = [_]pool.Entry(rows.TypeCode){
     code(.untyped),
 };
 
-fn named(comptime c: u32, comptime name: []const u8) pool.Entry(rows.NamedCode) {
+fn named(comptime c: u32, comptime name: []const u8) pool.Entry(api.NamedCode) {
     return .{ .row = .{ .code = c, .name = .empty }, .texts = .{name} };
 }
 
-pub const refnum_kind_entries = [_]pool.Entry(rows.NamedCode){
+pub const refnum_kind_entries = [_]pool.Entry(api.NamedCode){
     named(0, "generic"),
     named(1, "data_log"),
     named(2, "byte_stream"),
@@ -237,7 +237,7 @@ pub const refnum_kind_entries = [_]pool.Entry(rows.NamedCode){
     named(34, "tdms_file"),
 };
 
-pub const measure_flavor_entries = [_]pool.Entry(rows.NamedCode){
+pub const measure_flavor_entries = [_]pool.Entry(api.NamedCode){
     named(1, "old_float64_waveform"),
     named(2, "int16_waveform"),
     named(3, "float64_waveform"),

@@ -1,4 +1,4 @@
-const rows = @import("rows.zig");
+const api = @import("api.zig");
 const types = @import("types.zig");
 const pool = @import("catalogue_pool.zig");
 
@@ -6,10 +6,8 @@ pub const primitives = pool.primitive_rows;
 
 pub const unknown_offset = -0x8000;
 
-pub const Basis = enum(u32) { none, corpus_label, adjacency, review, terminal_names };
-
-fn primitive(comptime id: u32, comptime basis: Basis, comptime name: []const u8) pool.Entry(rows.Primitive) {
-    return .{ .row = .{ .id = id, .name = .empty, .name_basis = @backingInt(basis) }, .texts = .{name} };
+fn primitive(comptime id: u32, comptime basis: api.NameBasis, comptime name: []const u8) pool.Entry(api.Primitive) {
+    return .{ .row = .{ .id = id, .name = .empty, .name_basis = basis }, .texts = .{name} };
 }
 
 pub const Produces = struct { id: u32, code: types.Code };
@@ -23,7 +21,7 @@ pub fn producedBy(id: u32) ?types.Code {
     return null;
 }
 
-pub const entries = [_]pool.Entry(rows.Primitive){
+pub const entries = [_]pool.Entry(api.Primitive){
     primitive(1044, .none, ""),
     primitive(1045, .review, "Complex To Polar"),
     primitive(1046, .review, "Re/Im To Complex"),

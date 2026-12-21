@@ -1,4 +1,5 @@
 const std = @import("std");
+const api = @import("api.zig");
 const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
@@ -253,7 +254,7 @@ fn rootOf(c: *const Ctx, r: u32) u32 {
 pub fn insideOf(c: *const Ctx, s: *const structures.Out, node_of: []const u32, r: u32) u32 {
     var p = c.parent(r);
     while (p != none) : (p = c.parent(p)) {
-        if (c.objects[p].role != @backingInt(cat.Role.frame) or s.frame_of[p] != none) continue;
+        if (c.objects[p].role != @backingInt(api.ClassRole.frame) or s.frame_of[p] != none) continue;
         var q = c.parent(p);
         while (q != none) : (q = c.parent(q)) {
             if (node_of[q] != none) return node_of[q];
@@ -682,7 +683,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out, k:
             }
             continue;
         }
-        if (obj.role != @backingInt(cat.Role.node)) continue;
+        if (obj.role != @backingInt(api.ClassRole.node)) continue;
         var kind: Kind = .other;
         var what: u32 = none;
         var variant: u32 = 0;
