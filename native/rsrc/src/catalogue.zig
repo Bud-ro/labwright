@@ -3,11 +3,6 @@ const types = @import("types.zig");
 const Table = api.Table;
 const pool = @import("catalogue_pool.zig");
 
-pub const tags = pool.tags;
-pub const type_codes = pool.type_codes;
-pub const refnum_kinds = pool.refnum_kinds;
-pub const measure_flavors = pool.measure_flavors;
-
 fn tag(comptime fourcc: *const [4:0]u8, comptime body: Table, comptime doc: []const u8) pool.Entry(api.Tag) {
     return .{ .row = .{ .tag = .of(fourcc), .body_table = body, .reserved = .zero, .name = .empty, .doc = .empty }, .texts = .{ fourcc, doc } };
 }

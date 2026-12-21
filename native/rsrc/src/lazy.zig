@@ -1,15 +1,13 @@
 const std = @import("std");
 const api = @import("api.zig");
 const schema = @import("schema.zig");
-const catalog = @import("catalogue.zig");
-const heap_catalog = @import("heap_catalogue.zig");
+const catalog_pool = @import("catalogue_pool.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
 const constants_file = @import("constants.zig");
 const emit = @import("emit.zig");
 const derived = @import("derived.zig");
 const diagram = @import("diagram.zig");
-const primitives = @import("primitives.zig");
 const summary = @import("summary.zig");
 const utf8 = @import("utf8.zig");
 const encoding = @import("encoding.zig");
@@ -201,24 +199,6 @@ fn computeUtf8(d: *Doc) Error!void {
     d.tables[Table.utf8_text.id()] = block;
 }
 
-const primitive_terminals = blk: {
-    @setEvalBranchQuota(10_000_000);
-    var out: [primitives.offsets.len]api.PrimitiveTerminal = undefined;
-    for (primitives.offsets, &out) |o, *t| {
-        const by_class = o.key < 0;
-        t.* = .{ .id = @intCast(if (by_class) -o.key else o.key), .terminal_index = o.terminal, .by_class = .{ .set = by_class }, .size = .{ .width = o.width, .height = o.height }, .offset = .{ .x = o.dx, .y = o.dy } };
-    }
-    std.mem.sort(api.PrimitiveTerminal, &out, {}, primitiveTerminalBefore);
-    break :blk out;
-};
-
-fn primitiveTerminalBefore(_: void, a: api.PrimitiveTerminal, b: api.PrimitiveTerminal) bool {
-    const ka = .{ a.id, @intFromBool(a.by_class.set), a.terminal_index, a.size.width, a.size.height };
-    const kb = .{ b.id, @intFromBool(b.by_class.set), b.terminal_index, b.size.width, b.size.height };
-    inline for (ka, kb) |x, y| if (x != y) return x < y;
-    return false;
-}
-
 fn computeExtents(d: *Doc) Error!void {
     const list = try emit.extents(d);
     d.tables[Table.extent.id()] = try doc_file.Block.fromSlice(api.Extent, list);
@@ -321,30 +301,18 @@ fn raw(items: anytype) Raw {
     return .{ .ptr = if (items.len == 0) null else items.ptr, .count = @intCast(items.len) };
 }
 
+const catalog_rows = blk: {
+    var out: [Table.count]Raw = @splat(.{ .ptr = null, .count = 0 });
+    for (catalog_pool.sources) |source| out[source[0].id()] = raw(catalog_pool.rows(source[0]));
+    break :blk out;
+};
+
 pub fn catalogRows(t: Table) Raw {
-    return switch (t) {
-        .tag => raw(&catalog.tags),
-        .type_code => raw(&catalog.type_codes),
-        .refnum_kind => raw(&catalog.refnum_kinds),
-        .measure_flavor => raw(&catalog.measure_flavors),
-        .class => raw(&heap_catalog.classes),
-        .attribute => raw(&heap_catalog.attributes),
-        .primitive => raw(&primitives.primitives),
-        .primitive_terminal => raw(&primitive_terminals),
-        else => .{ .ptr = null, .count = 0 },
-    };
+    return catalog_rows[t.id()];
 }
 
 pub fn isCatalog(t: Table) bool {
-    return @backingInt(t) >= @backingInt(Table.tag);
-}
-
-comptime {
-    @setEvalBranchQuota(100_000);
-    for (0..Table.count) |i| {
-        const t: Table = @fromBackingInt(i);
-        if (isCatalog(t) != (api.metaOf(t).layer == .catalog)) @compileError(@tagName(t) ++ ": the catalog tables are not tag and the tables after it");
-    }
+    return schema.describe(t).layer == .catalog;
 }
 
 pub fn table(doc: *const Doc, t: Table) Error!Raw {

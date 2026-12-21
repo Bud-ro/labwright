@@ -5,14 +5,15 @@ const pool = lw.internal.catalogue_pool;
 const gen = @import("gen_api.zig");
 const Table = api.Table;
 
-const sources = .{
-    .{ Table.tag, &pool.tags },
-    .{ Table.type_code, &pool.type_codes },
-    .{ Table.refnum_kind, &pool.refnum_kinds },
-    .{ Table.measure_flavor, &pool.measure_flavors },
-    .{ Table.class, &pool.classes },
-    .{ Table.attribute, &pool.attributes },
-    .{ Table.primitive, &pool.primitive_rows },
+const keyed = blk: {
+    var out: [pool.sources.len]Table = undefined;
+    var n = 0;
+    for (pool.sources) |s| {
+        if (api.metaOf(s[0]).key.len == 0) continue;
+        out[n] = s[0];
+        n += 1;
+    }
+    break :blk out[0..n].*;
 };
 
 /// Writes the rows of the keyed catalog tables, the library's own data, as the build compiles
@@ -20,10 +21,11 @@ const sources = .{
 pub fn write(g: *gen.Generator) !void {
     const out = g.out;
     try out.writeAll("{\n \"format\": \"labwright_rsrc catalog\",\n \"version\": 1,\n \"tables\": {\n");
-    inline for (sources, 0..) |s, k| {
-        const R = api.Row(s[0]);
-        try out.print("  \"{s}\": [\n", .{@tagName(s[0])});
-        for (s[1], 0..) |row, i| {
+    inline for (keyed, 0..) |t, k| {
+        const R = api.Row(t);
+        const rows = pool.rows(t);
+        try out.print("  \"{s}\": [\n", .{@tagName(t)});
+        for (rows, 0..) |row, i| {
             try out.writeAll("   {");
             inline for (@typeInfo(R).@"struct".field_names, 0..) |f, j| {
                 if (j != 0) try out.writeAll(", ");
@@ -38,9 +40,9 @@ pub fn write(g: *gen.Generator) !void {
                     try out.print("{d}", .{@backingInt(v)});
                 } else try out.print("{d}", .{v});
             }
-            try out.writeAll(if (i + 1 == s[1].len) "}\n" else "},\n");
+            try out.writeAll(if (i + 1 == rows.len) "}\n" else "},\n");
         }
-        try out.writeAll(if (k + 1 == sources.len) "  ]\n" else "  ],\n");
+        try out.writeAll(if (k + 1 == keyed.len) "  ]\n" else "  ],\n");
     }
     try out.writeAll(" }\n}\n");
 }

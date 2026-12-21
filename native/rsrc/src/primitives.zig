@@ -1,8 +1,7 @@
+const std = @import("std");
 const api = @import("api.zig");
 const types = @import("types.zig");
 const pool = @import("catalogue_pool.zig");
-
-pub const primitives = pool.primitive_rows;
 
 pub const unknown_offset = -0x8000;
 
@@ -282,6 +281,26 @@ pub const entries = [_]pool.Entry(api.Primitive){
 };
 
 pub const Offset = struct { key: i32, terminal: u16, width: i16, height: i16, dx: i16, dy: i16 };
+
+pub const terminal_entries = blk: {
+    @setEvalBranchQuota(10_000_000);
+    var rows: [offsets.len]api.PrimitiveTerminal = undefined;
+    for (offsets, &rows) |o, *t| {
+        const by_class = o.key < 0;
+        t.* = .{ .id = @intCast(if (by_class) -o.key else o.key), .terminal_index = o.terminal, .by_class = .{ .set = by_class }, .size = .{ .width = o.width, .height = o.height }, .offset = .{ .x = o.dx, .y = o.dy } };
+    }
+    std.mem.sort(api.PrimitiveTerminal, &rows, {}, terminalBefore);
+    var out: [offsets.len]pool.Entry(api.PrimitiveTerminal) = undefined;
+    for (rows, &out) |r, *e| e.* = .{ .row = r, .texts = .{} };
+    break :blk out;
+};
+
+fn terminalBefore(_: void, a: api.PrimitiveTerminal, b: api.PrimitiveTerminal) bool {
+    const ka = .{ a.id, @intFromBool(a.by_class.set), a.terminal_index, a.size.width, a.size.height };
+    const kb = .{ b.id, @intFromBool(b.by_class.set), b.terminal_index, b.size.width, b.size.height };
+    inline for (ka, kb) |x, y| if (x != y) return x < y;
+    return false;
+}
 
 pub const offsets = [_]Offset{
     .{ .key = -370, .terminal = 0, .width = 32, .height = 10, .dx = 24, .dy = 5 },

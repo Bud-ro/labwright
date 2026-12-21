@@ -138,7 +138,7 @@ pub fn describe(t: Table) *const TableInfo {
 
 /// The layer of table `t`.
 pub fn layerOf(t: Table) Layer {
-    return if (t.isStored()) .stored else if (lazy.isCatalog(t)) .catalog else .derived;
+    return schema.describe(t).layer;
 }
 
 /// What the header says of each C function besides its prototype.

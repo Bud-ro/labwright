@@ -1,8 +1,7 @@
 const api = @import("api.zig");
 const pool = @import("catalogue_pool.zig");
 
-pub const classes = pool.classes;
-pub const attributes = pool.attributes;
+pub const classes = pool.rows(.class);
 
 fn class(comptime code: u16, comptime heap: api.HeapKind, comptime role: api.ClassRole, comptime standing: api.Standing, comptime name: []const u8, comptime key: []const u8) pool.Entry(api.Class) {
     return .{ .row = .{ .code = @fromBackingInt(code), .heap = heap, .role = role, .standing = standing, .reserved = .zero, .name = .empty, .key = .empty }, .texts = .{ name, key } };
