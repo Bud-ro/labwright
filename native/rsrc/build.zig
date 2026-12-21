@@ -44,7 +44,9 @@ pub fn build(b: *std.Build) void {
     c_binding.root_module.linkLibrary(static);
     const run_c_binding = b.addRunArtifact(c_binding);
     const test_step = b.step("test", "Run the unit tests, the C binding tests and the checks that the generated header, description and fixtures are current");
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = library(b, target, optimize) })).step);
+    const doctests = library(b, target, optimize);
+    doctests.addAnonymousImport("minimal.syntheticvi", .{ .root_source_file = b.path("test/fixtures/minimal.syntheticvi") });
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = doctests })).step);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = unit_module })).step);
     test_step.dependOn(&run_c_binding.step);
     const install_docs = b.addInstallDirectory(.{ .source_dir = b.addObject(.{ .name = "labwright_rsrc", .root_module = library(b, target, optimize) }).getEmittedDocs(), .install_dir = .prefix, .install_subdir = "docs" });

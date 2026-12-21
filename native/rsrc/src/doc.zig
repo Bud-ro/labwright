@@ -1,9 +1,14 @@
+//! The document: a reference-counted holder of one block of rows per table and the pools their spans
+//! point into. `Doc` gives stored tables as held and derived tables through `derive/lazy.zig`;
+//! `Builder` collects the rows a parse fills and makes the document.
+
 const std = @import("std");
 const api = @import("api.zig");
 const rules = @import("rules.zig");
 const graph = @import("derive/graph.zig");
 const lazy = @import("derive/lazy.zig");
 const emit_file = @import("container/emit.zig");
+const parse = @import("container/parse.zig").parseFile;
 const Table = api.Table;
 const Span = api.Span;
 const Refs = std.atomic.Value(u32);
@@ -229,6 +234,15 @@ pub const Doc = struct {
         return (try lazy.table(doc, t)).asRows(t);
     }
 
+    test rows {
+        const doc = try parse(@embedFile("minimal.syntheticvi"));
+        defer doc.release();
+        const sections = doc.rows(.section);
+        const summaries = try doc.rows(.summary);
+        try std.testing.expectEqual(2, sections.len);
+        try std.testing.expectEqual(1, summaries.len);
+    }
+
     /// The bytes of the rows of table `t`, stored or derived, as `lw_rows` gives them. Fails as `rows` does.
     pub fn rowBytes(doc: *const Doc, t: Table) DeriveError![]align(row_align) const u8 {
         return (try lazy.table(doc, t)).asBytes(t);
@@ -305,6 +319,15 @@ pub const Doc = struct {
         errdefer allocator.free(out);
         try emit_file.write(&p, out);
         return out;
+    }
+
+    test emit {
+        const file = @embedFile("minimal.syntheticvi");
+        const doc = try parse(file);
+        defer doc.release();
+        const out = try doc.emit(std.testing.allocator, .inflated);
+        defer std.testing.allocator.free(out);
+        try std.testing.expectEqualSlices(u8, file, out);
     }
 
     pub fn get(doc: *const Doc, comptime t: Table) []const api.Row(t) {

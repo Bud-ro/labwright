@@ -1,3 +1,37 @@
+//! Reads RSRC files, such as LabVIEW VI files, into a `Doc`: immutable tables of fixed-size rows over
+//! one byte pool. A `Doc` writes back the file its stored tables describe, and an edit makes a new
+//! `Doc` from replaced stored tables. The `lw_` functions offer the same to C.
+//!
+//! Each table (`Table`) lies in one layer (`Layer`):
+//! - stored: what the file says; `Doc.emit` writes the file from these tables alone.
+//! - derived: what the stored tables mean, built on first request, so `Doc.rows` of one can fail.
+//! - catalog: what the reader knows without a file, read with `catalog`.
+//!
+//! The source, in reading order:
+//! - `api.zig` and `api/`: the declarations of every table, row and enumeration; the C header is
+//!   generated from them.
+//! - `table.zig`: the vocabulary those declarations are written in.
+//! - `doc.zig`: the document, and how it holds its tables and pool.
+//! - `container/`: the file around the sections: parsing, emitting, PNG wrappers, compressed bodies.
+//! - `section/`: reading section bodies into stored rows, and writing them back.
+//! - `text/`: text encodings and their conversion to UTF-8.
+//! - `derive/` and `derive/wire/`: the derived tables.
+//! - `catalog/`: the rows of the catalog tables.
+//! - `schema.zig`, `rules.zig` and `edit.zig`: field descriptions at run time, the rules of the
+//!   format, and edits.
+//!
+//! The main path, as the doctest of `parse` runs it:
+//!
+//! ```zig
+//! const doc = try lw.parse(bytes);
+//! defer doc.release();
+//! const sections = doc.rows(.section);
+//! const summary = (try doc.rows(.summary))[0];
+//! const name = try doc.text(summary.name);
+//! const out = try doc.emit(allocator, .inflated);
+//! defer allocator.free(out);
+//! ```
+
 const std = @import("std");
 const schema = @import("schema.zig");
 const doc_file = @import("doc.zig");
@@ -66,6 +100,21 @@ pub const Doc = api.Doc;
 /// library will allocate, or the file 4 GiB. The caller holds the document and releases it.
 pub fn parse(bytes: []const u8) ParseError!*Doc {
     return parse_file.parseFile(bytes);
+}
+
+test parse {
+    const allocator = std.testing.allocator;
+    const bytes = @embedFile("minimal.syntheticvi");
+    const doc = try parse(bytes);
+    defer doc.release();
+    const sections = doc.rows(.section);
+    const summary = (try doc.rows(.summary))[0];
+    const name = try doc.text(summary.name);
+    const out = try doc.emit(allocator, .inflated);
+    defer allocator.free(out);
+    try std.testing.expectEqual(2, sections.len);
+    try std.testing.expectEqualStrings("a name", name);
+    try std.testing.expectEqualSlices(u8, bytes, out);
 }
 
 /// The `lw_status` that `lw_parse` returns for `e`.
@@ -437,6 +486,7 @@ pub const internal = struct {
 };
 
 test {
+    _ = Doc;
     _ = internal.text.encoding;
     _ = internal.text.utf8;
 }
