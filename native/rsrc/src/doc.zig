@@ -30,7 +30,7 @@ pub fn Rows(comptime t: Table) type {
 }
 
 /// What `Doc.rows` gives for `t`: the rows of a stored table, or of a derived one or an error.
-fn RowsOf(comptime t: Table) type {
+pub fn RowsOf(comptime t: Table) type {
     return if (t.isStored()) Rows(t) else DeriveError!Rows(t);
 }
 
