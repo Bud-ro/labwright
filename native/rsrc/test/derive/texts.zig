@@ -1,0 +1,171 @@
+const std = @import("std");
+const lw = @import("labwright_rsrc");
+const testing = std.testing;
+const api = lw.api;
+const graph = lw.internal.derive.graph;
+const class = graph.class;
+const none = lw.none;
+const diagram = @import("../fixtures/diagram.zig");
+const H = diagram.H;
+const obj_flags = diagram.obj_flags;
+const image = diagram.image;
+const short_text_id = diagram.short_text_id;
+const string_opcode = diagram.string_opcode;
+
+test "short-text labels, string ranges and a foreign call's library path are read" {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try h.open(class.case_structure, 50);
+    try h.rect(null, 0, 0, 100, 100);
+    try h.group(graph.group.selector_ranges);
+    try h.group(0x19);
+    try h.number(0x01f, 1, 0);
+    try h.number(0x020, 1, 1);
+    try h.number(0x021, 1, 1);
+    try h.number(0x022, 1, 1);
+    try h.number(0x023, 1, 0);
+    try h.close(0x19);
+    try h.close(graph.group.selector_ranges);
+    try h.group(graph.group.selector_strings);
+    try h.opcode(string_opcode, "a");
+    try h.opcode(string_opcode, "c");
+    try h.close(graph.group.selector_strings);
+    try h.open(class.case_selector_label, 55);
+    try h.number(short_text_id, 4, 0x54727565);
+    try h.end();
+    try h.open(class.frame, 51);
+    try h.end();
+    try h.end();
+    try h.open(class.wire, 40);
+    try h.open(class.terminal_holder, 41);
+    try h.open(class.constant, 42);
+    try h.number(graph.attr.const_value, 2, 5);
+    try h.open(class.numeric, 43);
+    try h.open(class.text_label, 44);
+    try h.number(short_text_id, 2, 0x6e31);
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.open(class.call_library, 60);
+    try h.rect(null, 0, 200, 32, 232);
+    try h.opcode(graph.opcode.path, &[_]u8{ 'P', 'T', 'H', '0', 0, 0, 0, 10, 0, 0, 0, 2, 1, 'C', 3, 'x', '.', 'd' } ++ [_]u8{});
+    try h.end();
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const ss = try d.rows(.structure);
+    const rs = try d.rows(.case_range);
+    const ks = try d.rows(.constant);
+    const ns = try d.rows(.node);
+    const texts = try d.rows(.derived_text);
+    try testing.expectEqualStrings("True", d.bytesOf(ss[0].label));
+    try testing.expectEqualStrings("a", d.bytesOf(rs[0].text));
+    try testing.expectEqualStrings("c", d.bytesOf(rs[0].high_text));
+    try testing.expectEqualStrings("n1", d.bytesOf(ks[0].label));
+    for (ns) |n| {
+        if (n.kind != .foreign_call) continue;
+        try testing.expectEqual(api.PathBase.absolute, n.path_base);
+        try testing.expectEqual(2, n.path_components.count);
+        try testing.expectEqualStrings("x.d", d.bytesOf(n.path_components.nth(1).at(texts).text));
+    }
+}
+
+const label_mode = 0x021;
+const font_run_start = 0x027;
+const font_run_font = 0x028;
+const font_run_list = 0x25;
+const font_run_entry = 0x19;
+const description = 0x19;
+const tip_strip = 0xc1;
+const listed_group = 0x58;
+const panel_root = 0x7e;
+const panel_control = 0x12;
+const label_hidden = 0x08;
+const mode_centered = 0x20;
+const mode_inset = 0x800000;
+const run_start = 3;
+
+test "a panel label carries its mode, flags and font runs; a tip strip's first slot is the description and its second the tip, empty slots counted; a text in a list is listed; a hidden label is not drawn" {
+    var bd: H = .{};
+    defer bd.deinit();
+    try bd.open(class.root, 1);
+    try bd.end();
+    var fp: H = .{};
+    defer fp.deinit();
+    try fp.open(panel_root, 100);
+    try fp.rect(null, 0, 0, 400, 400);
+    try fp.open(panel_control, 101);
+    try fp.rect(null, 10, 10, 30, 90);
+    try fp.open(class.text_label, 102);
+    try fp.rect(null, -16, 0, 0, 40);
+    try fp.number(obj_flags, 1, label_hidden);
+    try fp.number(label_mode, 4, mode_centered | mode_inset);
+    try fp.group(font_run_list);
+    try fp.group(font_run_entry);
+    try fp.number(font_run_start, 1, run_start);
+    try fp.number(font_run_font, 1, 0);
+    try fp.close(font_run_entry);
+    try fp.close(font_run_list);
+    try fp.end();
+    try fp.open(tip_strip, 103);
+    try fp.opcode(description, " what it does ");
+    try fp.opcode(description, "a tip");
+    try fp.end();
+    try fp.end();
+    try fp.open(panel_control, 104);
+    try fp.rect(null, 40, 10, 60, 90);
+    try fp.group(listed_group);
+    try fp.opcode(description, "a frame name");
+    try fp.close(listed_group);
+    try fp.open(tip_strip, 105);
+    try fp.number(description, 0, 0);
+    try fp.opcode(description, "only a tip");
+    try fp.end();
+    try fp.end();
+    try fp.end();
+    const d = try image(bd.b.items, fp.b.items);
+    defer d.release();
+    const objects = try d.rows(.object);
+    const row = struct {
+        fn of(os: []const api.Object, oid: u32) u32 {
+            for (os, 0..) |o, r| if (o.oid == oid) return @intCast(r);
+            return none;
+        }
+    };
+    const control = row.of(objects, 101);
+    const label = row.of(objects, 102);
+    const labels = try d.rows(.label);
+    try testing.expectEqual(1, labels.len);
+    try testing.expect(labels[0].object.is(label));
+    try testing.expect(labels[0].owner.is(control));
+    try testing.expectEqual(api.LabelFlags{ .hidden = true, .centered = true, .inset = true }, labels[0].flags);
+    try testing.expect(labels[0].font == .none);
+    const runs = try d.rows(.text_run);
+    try testing.expectEqual(1, labels[0].runs.count);
+    try testing.expectEqual(run_start, labels[0].runs.first.at(runs).start);
+    const texts = try d.rows(.object_text);
+    const other = row.of(objects, 104);
+    const Want = struct { object: u32, kind: api.ObjectTextKind, text: []const u8 };
+    const want = [_]Want{ .{ .object = control, .kind = .help, .text = "what it does" }, .{ .object = control, .kind = .tip, .text = "a tip" }, .{ .object = other, .kind = .listed, .text = "a frame name" }, .{ .object = other, .kind = .tip, .text = "only a tip" } };
+    try testing.expectEqual(want.len, texts.len);
+    for (want, texts) |w, t| {
+        try testing.expect(t.object.is(w.object));
+        try testing.expectEqual(w.kind, t.kind);
+        try testing.expectEqualStrings(w.text, d.bytesOf(t.text));
+    }
+    const summary = try d.rows(.summary);
+    try testing.expect(summary[0].panel.is(row.of(objects, 100)));
+    try testing.expect(summary[0].diagram == .none);
+    const ds = try d.rows(.draw);
+    var seen_control = false;
+    for (ds) |x| {
+        try testing.expect(!x.object.is(label));
+        if (x.object.is(control)) seen_control = true;
+    }
+    try testing.expect(seen_control);
+}

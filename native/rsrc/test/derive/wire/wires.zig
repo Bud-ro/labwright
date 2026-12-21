@@ -1,0 +1,41 @@
+const std = @import("std");
+const lw = @import("labwright_rsrc");
+const testing = std.testing;
+const api = lw.api;
+const Point = api.table.Point(i32);
+const Rect = api.table.Rect(i32);
+const diagram = @import("../../fixtures/diagram.zig");
+const H = diagram.H;
+const image = diagram.image;
+const twoPrimitives = diagram.twoPrimitives;
+
+test "a wire has its ends in record order, its source by the sink rule and its route placed as segments" {
+    var h: H = .{};
+    defer h.deinit();
+    try twoPrimitives(&h);
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const ws = try d.rows(.wire);
+    const es = try d.rows(.wire_end);
+    const ss = try d.rows(.wire_segment);
+    try testing.expectEqual(1, ws.len);
+    try testing.expectEqual(0x0a, @backingInt(ws[0].type_code));
+    try testing.expectEqual(0, ws[0].dimensions);
+    try testing.expectEqual(api.RouteFidelity.closed, ws[0].route_fidelity);
+    try testing.expectEqual(2, ws[0].ends.count);
+    try testing.expectEqual(13, es[0].object_oid);
+    try testing.expectEqual(31, es[1].object_oid);
+    try testing.expect(es[0].terminal.is(1));
+    try testing.expectEqual(ws[0].ends.first, ws[0].source.value());
+    try testing.expectEqual(ws[0].type, es[0].type);
+    try testing.expectEqual(ws[0].type, es[1].type);
+    try testing.expectEqual(api.WireEndFlags{ .has_anchor = true, .has_meets = true }, es[0].flags);
+    try testing.expectEqual(Rect{ .left = 0, .top = 0, .right = 32, .bottom = 32 }, es[0].anchor);
+    try testing.expectEqual(Rect{ .left = 24, .top = 2, .right = 32, .bottom = 10 }, es[0].meets);
+    try testing.expectEqual(Rect{ .left = 100, .top = 0, .right = 132, .bottom = 32 }, es[1].anchor);
+    try testing.expectEqual(1, ss.len);
+    try testing.expectEqual(Point{ .x = 16, .y = 6 }, ss[0].from);
+    try testing.expectEqual(Point{ .x = 104, .y = 6 }, ss[0].to);
+}

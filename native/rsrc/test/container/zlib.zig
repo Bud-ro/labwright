@@ -1,0 +1,54 @@
+const std = @import("std");
+const lw = @import("labwright_rsrc");
+const testing = std.testing;
+const api = lw.api;
+const rules = lw.internal.rules;
+const envelope = lw.internal.container.zlib;
+const Doc = lw.Doc;
+const gpa = testing.allocator;
+const rsrc = @import("../fixtures/rsrc.zig");
+const Image = rsrc.Image;
+const heapBody = rsrc.heapBody;
+const parseBytes = rsrc.parseBytes;
+const emitted = rsrc.emitted;
+const all_forms = rsrc.all_forms;
+
+const inflated_text = "inflated text inflated text inflated text inflated text inflated text inflated text";
+
+test "a compressed section is written inflated, and stored again as a stream that inflates to it" {
+    const body = try heapBody(&all_forms);
+    defer gpa.free(body);
+    var deflater: envelope.Deflater = .{};
+    defer deflater.deinit();
+    const packed_heap = try deflater.envelope(gpa, body);
+    defer gpa.free(packed_heap);
+    const packed_text = try deflater.envelope(gpa, inflated_text);
+    defer gpa.free(packed_text);
+    const stored = try (Image{ .sections = &.{ .{ .tag = "BDHb", .payload = packed_heap }, .{ .tag = "XTXT", .payload = packed_text } } }).build();
+    defer gpa.free(stored);
+    const plain = try (Image{ .sections = &.{ .{ .tag = "BDHb", .payload = body }, .{ .tag = "XTXT", .payload = inflated_text } } }).build();
+    defer gpa.free(plain);
+    const d = try parseBytes(stored);
+    defer d.release();
+    for (d.get(.section)) |s| try testing.expectEqual(1, @as(u16, @bitCast(s.compressed)));
+    const inflated = try emitted(d, .inflated);
+    defer gpa.free(inflated);
+    try testing.expectEqualSlices(u8, plain, inflated);
+    const again = try emitted(d, .stored);
+    defer gpa.free(again);
+    const d2 = try parseBytes(again);
+    defer d2.release();
+    const inflated2 = try emitted(d2, .inflated);
+    defer gpa.free(inflated2);
+    try testing.expectEqualSlices(u8, plain, inflated2);
+    var e: ?*lw.internal.edit.Edit = null;
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(d, &e));
+    var sections = try gpa.dupe(api.Section, d.get(.section));
+    defer gpa.free(sections);
+    sections[0].compressed = @bitCast(@as(u16, 2));
+    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
+    var edited: ?*Doc = null;
+    var refusal: api.Refusal = undefined;
+    try testing.expectEqual(api.Status.invalid_edit, lw.lw_edit_commit(e, &edited, &refusal));
+    try testing.expectEqual(rules.Rule.boolean, refusal.rule);
+}

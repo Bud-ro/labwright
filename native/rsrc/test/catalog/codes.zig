@@ -1,0 +1,22 @@
+const std = @import("std");
+const lw = @import("labwright_rsrc");
+const testing = std.testing;
+const rsrc = @import("../fixtures/rsrc.zig");
+const catalogText = rsrc.catalogText;
+
+test "the tag and type code catalogs are read with no document" {
+    try testing.expect(lw.lw_find(null, .tag, lw.fourcc("VCTP")) != lw.none);
+    try testing.expect(lw.lw_find(null, .type_code, 0xf1) != lw.none);
+    const classes = lw.catalog(.class);
+    try testing.expectEqual(1, lw.lw_find(null, .class, @as(u64, @backingInt(classes[1].heap)) << 16 | @backingInt(classes[1].code)));
+    const attributes = lw.catalog(.attribute);
+    try testing.expectEqual(1, lw.lw_find(null, .attribute, @as(u64, @backingInt(attributes[1].id_space)) << 16 | attributes[1].id));
+}
+
+test "the refnum kind and measure flavor catalogs, and the codes only signals record, are read with no document" {
+    const kinds = lw.catalog(.refnum_kind);
+    try testing.expectEqualStrings("class_instance", catalogText(kinds[lw.lw_find(null, .refnum_kind, 30)].name));
+    const flavors = lw.catalog(.measure_flavor);
+    try testing.expectEqualStrings("time_stamp", catalogText(flavors[lw.lw_find(null, .measure_flavor, 6)].name));
+    for ([_]u64{ 0x51, 0x71, 0xff }) |code| try testing.expect(lw.lw_find(null, .type_code, code) != lw.none);
+}
