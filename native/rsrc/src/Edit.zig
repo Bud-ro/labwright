@@ -78,6 +78,19 @@ pub fn begin(base: *const Doc) error{OutOfMemory}!*Edit {
     return e;
 }
 
+test begin {
+    const base = try lw.parse(@embedFile("minimal.syntheticvi"));
+    defer base.release();
+    const edit = try begin(base);
+    var copy = base.rows(.section)[0..2].*;
+    copy[0].id = 7;
+    try std.testing.expectEqual(.ok, edit.table(Table.section.id(), &copy, copy.len));
+    var doc: ?*Doc = null;
+    try std.testing.expectEqual(.ok, edit.commit(&doc, null));
+    defer doc.?.release();
+    try std.testing.expectEqual(7, doc.?.rows(.section)[0].id);
+}
+
 /// DRAFT: Ends the edit without making a document.
 pub fn abort(e: *Edit) void {
     for (e.tables) |t| if (t) |block| block.release();

@@ -548,6 +548,7 @@ test parse {
 
 test {
     _ = Doc;
+    _ = Edit;
     _ = @import("text/encoding.zig");
     _ = @import("text/utf8.zig");
 }
