@@ -28,7 +28,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(shared);
     b.installFile(header_path, "include/labwright_rsrc.h");
     b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.dependency("libdeflate", .{}).path("libdeflate.h"), .header, "libdeflate.h").step);
-    const laws_optimize = b.option(std.builtin.OptimizeMode, "laws-optimize", "How the corpus laws and the library under them are compiled (default fast)") orelse .fast;
+    const laws_optimize = b.option(std.lang.Optimize, "laws-optimize", "How the corpus laws and the library under them are compiled (default fast)") orelse .fast;
     const laws_module = b.createModule(.{ .root_source_file = b.path("corpus_test/main.zig"), .target = target, .optimize = laws_optimize, .link_libc = true });
     laws_module.addImport("labwright_rsrc", library(b, target, laws_optimize));
     const laws = b.addExecutable(.{ .name = "laws", .root_module = laws_module });
@@ -71,7 +71,7 @@ pub fn build(b: *std.Build) void {
         test_step.dependOn(&check.step);
         const run = b.addRunArtifact(fixture_tool);
         run.addArg(name);
-        update.addCopyFileToSource(run.captureStdOut(.{ .basename = std.fs.path.basename(path) }), path);
+        update.addCopyFileToSource(run.captureStdOut(.{ .basename = std.Io.Dir.path.basename(path) }), path);
     }
     const api_tool = apiGenerator(b);
     for ([_][2][]const u8{ .{ "header", header_path }, .{ "json", description }, .{ "catalog", catalog } }) |out| {
@@ -85,7 +85,7 @@ pub fn build(b: *std.Build) void {
         run.addFileArg(b.path(api_source));
         run.addFileArg(b.path(functions_source));
         run.addArg(out[0]);
-        update.addCopyFileToSource(run.captureStdOut(.{ .basename = std.fs.path.basename(out[1]) }), out[1]);
+        update.addCopyFileToSource(run.captureStdOut(.{ .basename = std.Io.Dir.path.basename(out[1]) }), out[1]);
     }
     lint(b);
     b.step("gen", "Regenerate " ++ header_path ++ ", " ++ description ++ " and " ++ catalog ++ " from " ++ api_source ++ ", " ++ functions_source ++ " and the catalog sources, and the fixtures from test/fixtures").dependOn(&update.step);
@@ -160,7 +160,7 @@ fn fetched(comptime name: []const u8) bool {
 
 const c_flags = [_][]const u8{ "-std=c23", "-Wall", "-Wextra", "-Werror" };
 
-fn library(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
+fn library(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) *std.Build.Module {
     return configure(b, b.createModule(.{ .root_source_file = b.path("src/labwright_rsrc.zig"), .target = target, .optimize = optimize, .link_libc = true, .pic = true }));
 }
 

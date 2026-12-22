@@ -187,7 +187,7 @@ const Cursor = struct {
         const over = c.at % alignment;
         if (over != 0) {
             try c.need(alignment - over);
-            if (std.mem.indexOfNone(u8, c.body[c.at..][0 .. alignment - over], &.{0}) != null) return error.Stop;
+            if (std.mem.findNone(u8, c.body[c.at..][0 .. alignment - over], &.{0}) != null) return error.Stop;
             c.at += alignment - over;
         }
         c.padded = true;

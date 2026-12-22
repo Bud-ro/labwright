@@ -163,7 +163,7 @@ pub fn frame(b: *Builder, d: []const u8, base: u32) error{OutOfMemory}!?u32 {
 
 fn frameRows(b: *Builder, d: []const u8, base: u32) error{OutOfMemory}!?u32 {
     var r: Cursor = .{ .d = d, .base = base, .at = 0 };
-    const end = std.mem.indexOfScalar(u8, d, carriage_return) orelse return null;
+    const end = std.mem.findScalar(u8, d, carriage_return) orelse return null;
     if (end == 0 or end + 1 >= d.len or d[end + 1] != 0) return null;
     for (d[0..end]) |c| if (c < ' ' or c > '~') return null;
     var e: api.IconEdit = std.mem.zeroes(api.IconEdit);

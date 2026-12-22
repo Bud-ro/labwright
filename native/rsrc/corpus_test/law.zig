@@ -134,8 +134,8 @@ pub const Ctx = struct {
         if (s.examples.items.len >= ctx.worker.shown_limit) return;
         const gpa = ctx.worker.gpa;
         var where: [64]u8 = undefined;
-        const place = if (t == null) "census" else if (row == none) @tagName(t.?) else std.fmt.bufPrint(&where, "{s}[{d}]", .{ @tagName(t.?), row }) catch @tagName(t.?);
-        const text = std.fmt.allocPrint(gpa, "{s} {s}: " ++ format, .{ ctx.path, place } ++ args) catch oom();
+        const place = if (t == null) "census" else if (row == none) @tagName(t.?) else std.mem.print(&where, "{s}[{d}]", .{ @tagName(t.?), row }) catch @tagName(t.?);
+        const text = gpa.print("{s} {s}: " ++ format, .{ ctx.path, place } ++ args) catch oom();
         s.examples.append(gpa, .{ .file = ctx.file, .seq = ctx.worker.seq, .text = text }) catch oom();
     }
 };
@@ -286,7 +286,7 @@ pub fn quote(buffer: []u8, text: []const u8) []const u8 {
             buffer[k] = ch;
             k += 1;
         } else {
-            const written = std.fmt.bufPrint(buffer[k..], "\\x{x:0>2}", .{ch}) catch break;
+            const written = std.mem.print(buffer[k..], "\\x{x:0>2}", .{ch}) catch break;
             k += written.len;
         }
     }

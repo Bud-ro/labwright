@@ -323,7 +323,7 @@ const NodeBuilder = struct {
             while (it.next()) |oid| {
                 const m = c.findNear(rec, oid);
                 if (m == none or c.class(m) != .terminal_holder) continue;
-                if (std.mem.indexOfScalar(u32, out.items, m) == null) try out.append(gpa, m);
+                if (std.mem.findScalar(u32, out.items, m) == null) try out.append(gpa, m);
             }
         }
     }

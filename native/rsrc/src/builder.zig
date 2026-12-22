@@ -32,7 +32,7 @@ pub const parsed = blk: {
 const Lists = blk: {
     var names: [parsed.len][]const u8 = undefined;
     var types: [parsed.len]type = undefined;
-    var attrs: [parsed.len]std.builtin.Type.Struct.FieldAttributes = undefined;
+    var attrs: [parsed.len]std.lang.Type.Struct.FieldAttributes = undefined;
     for (parsed, &names, &types, &attrs) |t, *n, *T, *a| {
         n.* = @tagName(t);
         T.* = std.ArrayList(api.Row(t));

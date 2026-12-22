@@ -46,7 +46,7 @@ const Pass = enum {
 
     fn reads(comptime p: Pass, t: Tag) bool {
         if (p == .declared) return true;
-        return std.mem.indexOfScalar(Tag, comptime codes.tagsReadInto(p.table()), t) != null;
+        return std.mem.findScalar(Tag, comptime codes.tagsReadInto(p.table()), t) != null;
     }
 };
 
@@ -60,7 +60,7 @@ pub const heads = blk: {
 
 /// DRAFT: Whether a section whose body table is `body_table` holds rows adopted from its bytes, which `encode` writes back.
 pub fn isAdopted(body_table: Table) bool {
-    return std.mem.indexOfScalar(Table, &heads, body_table) != null;
+    return std.mem.findScalar(Table, &heads, body_table) != null;
 }
 
 pub fn encode(tb: *const types.RowSource, t: Table, row: u32, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
@@ -202,7 +202,7 @@ fn readPass(c: *Adopter, comptime pass: Pass, row: u32, found: *Found) error{Out
 }
 
 fn mismatchAt(a: []const u8, b: []const u8) usize {
-    return std.mem.indexOfDiff(u8, a, b) orelse @min(a.len, b.len);
+    return std.mem.findDiff(u8, a, b) orelse @min(a.len, b.len);
 }
 
 fn ordinal(b: *const Builder, row: u32) u32 {
@@ -262,7 +262,7 @@ pub fn decodeSections(b: *Builder, scopes: *std.ArrayList(u32)) error{ OutOfMemo
     try heap.pre90FrameCHeaps(b, scopes);
     for (b.tables.c_heap.items) |h| try b.tables.fault.append(gpa, .{ .section = h.section, .at = 0, .reason = .older_form_not_derived });
     for (b.tables.section.items, 0..) |s, i| {
-        if (std.mem.indexOfScalar(Tag, &pre80_p_heaps, s.tag) != null) try b.tables.fault.append(gpa, .{ .section = .of(i), .at = 0, .reason = .older_form_not_derived });
+        if (std.mem.findScalar(Tag, &pre80_p_heaps, s.tag) != null) try b.tables.fault.append(gpa, .{ .section = .of(i), .at = 0, .reason = .older_form_not_derived });
     }
 }
 

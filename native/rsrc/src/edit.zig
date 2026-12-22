@@ -322,7 +322,7 @@ const TypedOwned = struct {
 };
 
 fn owner(o: *TypedOwned, t: Table, row: u32) ?*bool {
-    const i = std.mem.indexOfScalar(Table, &adopt.heads, t).?;
+    const i = std.mem.findScalar(Table, &adopt.heads, t).?;
     return if (row < o.flags[i].len) &o.flags[i][row] else null;
 }
 

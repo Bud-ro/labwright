@@ -103,9 +103,9 @@ const percent = '%';
 const integer_conversions = "bdoxX";
 
 pub fn integerFormat(bytes: []const u8) bool {
-    const at = std.mem.indexOfScalar(u8, bytes, percent) orelse return false;
+    const at = std.mem.findScalar(u8, bytes, percent) orelse return false;
     for (bytes[at + 1 ..]) |b| {
-        if (std.ascii.isAlphabetic(b)) return std.mem.indexOfScalar(u8, integer_conversions, b) != null;
+        if (std.ascii.isAlphabetic(b)) return std.mem.findScalar(u8, integer_conversions, b) != null;
     }
     return false;
 }

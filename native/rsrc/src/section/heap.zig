@@ -361,7 +361,7 @@ fn frameRun(f: *Framer, start: usize, scopes: *std.ArrayList(u32)) error{ OutOfM
 
 /// DRAFT: Whether a section of tag `tag` holds a heap.
 pub fn holdsHeap(t: codes.Tag) bool {
-    return std.mem.indexOfScalar(codes.Tag, &codes.heap_tags, t) != null;
+    return std.mem.findScalar(codes.Tag, &codes.heap_tags, t) != null;
 }
 
 /// DRAFT: Frames `body` as the heap of section `section` and gives true, or gives false with a fault when
@@ -663,7 +663,7 @@ pub fn valuesCalledFor(records: []const Record) u64 {
             .object, .reference => if (flags.bare_oid) {
                 n += 1;
             },
-            .number => if (rec.extent == 0 and !flags.one and std.mem.indexOfScalar(u16, &four_value_ids, rec.id) != null) {
+            .number => if (rec.extent == 0 and !flags.one and std.mem.findScalar(u16, &four_value_ids, rec.id) != null) {
                 n += four_values;
             },
             else => {},

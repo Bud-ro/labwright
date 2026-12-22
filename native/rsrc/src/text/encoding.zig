@@ -33,7 +33,7 @@ const allowed_controls = [_]u8{ '\t', '\n', '\r' };
 
 /// DRAFT: Whether `c` is a control character other than tab, line feed and carriage return.
 pub fn isStrayControl(c: u8) bool {
-    return c < ' ' and std.mem.indexOfScalar(u8, &allowed_controls, c) == null;
+    return c < ' ' and std.mem.findScalar(u8, &allowed_controls, c) == null;
 }
 
 const DoubleByte = struct {

@@ -277,7 +277,7 @@ fn dotnetTypeNames(ctx: *Ctx) void {
         const text = b.len >= 2 and b[b.len - 1] == 0 and for (b[0 .. b.len - 1]) |ch| {
             if (ch < printable_first or ch > printable_last) break false;
         } else true;
-        if (!text or std.mem.indexOf(u8, b, assembly_version) == null) ctx.fail(.record, k, "{d} bytes that are no assembly-qualified type name ended by one zero byte", .{r.extent});
+        if (!text or std.mem.find(u8, b, assembly_version) == null) ctx.fail(.record, k, "{d} bytes that are no assembly-qualified type name ended by one zero byte", .{r.extent});
     }
     const owned = ownedBytesAttributes(ctx, .diagram, invoke_parameter_class, dotnet_type_name);
     if (owned != names) ctx.fail(.record, law.none, "{d} of {d} records 0x23a lie in a diagram object of class 0x112", .{ owned, names });
@@ -393,7 +393,7 @@ fn cHeapValuesCounted(ctx: *Ctx) void {
         for (h.records.of(records)) |r| {
             if (r.flags.bare_oid) wanted += 1;
             const blank = r.shape == .number and r.extent == 0 and !r.flags.one;
-            if (blank and std.mem.indexOfScalar(u16, &four_value_ids, r.id) != null) wanted += 4;
+            if (blank and std.mem.findScalar(u16, &four_value_ids, r.id) != null) wanted += 4;
         }
         if (wanted != h.values.count) ctx.fail(.c_heap, i, "{d} values where its records call for {d}", .{ h.values.count, wanted });
     }
@@ -428,7 +428,7 @@ fn olderFormsFaulted(ctx: *Ctx) void {
     var heaps: u32 = 0;
     var faulted: u32 = 0;
     for (sections, 0..) |s, i| {
-        const older = std.mem.indexOfScalar(@TypeOf(law.tag("BDHc")), &older_forms, s.tag) != null;
+        const older = std.mem.findScalar(@TypeOf(law.tag("BDHc")), &older_forms, s.tag) != null;
         var n: u32 = 0;
         for (faults) |f| n += @intFromBool(@backingInt(f.section) == i and f.reason == .older_form_not_derived);
         if (n != @intFromBool(older)) ctx.fail(.section, i, "{d} faults of reason older_form_not_derived", .{n});

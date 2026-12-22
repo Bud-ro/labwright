@@ -9,7 +9,7 @@ const fixtures = .{
 
 comptime {
     const listed = @import("fixtures").names;
-    const named = std.meta.fieldNames(@TypeOf(fixtures));
+    const named = @typeInfo(@TypeOf(fixtures)).@"struct".field_names;
     if (listed.len != named.len) @compileError("build.zig lists other fixtures than gen.zig makes");
     for (listed, named) |a, b| if (!std.mem.eql(u8, a, b)) @compileError("build.zig lists other fixtures than gen.zig makes");
 }
@@ -44,7 +44,7 @@ pub fn main(init: std.process.Init) !void {
     const compressor = libdeflate_alloc_compressor(level) orelse return error.OutOfMemory;
     defer libdeflate_free_compressor(compressor);
     const parts: Parts = .{ .arena = arena, .compressor = compressor };
-    const bytes: []const u8 = inline for (comptime std.meta.fieldNames(@TypeOf(fixtures))) |name| {
+    const bytes: []const u8 = inline for (@typeInfo(@TypeOf(fixtures)).@"struct".field_names) |name| {
         if (std.mem.eql(u8, name, args[1])) {
             const m = @field(fixtures, name);
             break if (@typeInfo(@TypeOf(m.bytes)) == .@"fn") try m.bytes(parts) else &m.bytes;

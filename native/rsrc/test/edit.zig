@@ -41,7 +41,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     try testing.expectEqual(lw.lw_pool(base, null), lw.lw_pool(edited, null));
     const out = try emitted(kept, .inflated);
     defer gpa.free(out);
-    const at = std.mem.indexOf(u8, out, &.{ 0xfd, 0x00, 0x05, 0x24, 0x01 }).?;
+    const at = std.mem.find(u8, out, &.{ 0xfd, 0x00, 0x05, 0x24, 0x01 }).?;
     try testing.expectEqual(0x41, out[at + 5]);
 
     recs[1].value = 0x100;

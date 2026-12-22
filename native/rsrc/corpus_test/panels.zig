@@ -54,7 +54,7 @@ fn hiddenLabelsUndrawn(ctx: *Ctx) void {
     for (labels) |l| {
         if (l.flags.hidden and l.object.at(o).class_code != text_label) ctx.fail(.label, law.none, "object {d} of class {d} is a hidden label", .{ l.object, l.object.at(o).class_code });
     }
-    var hidden = std.DynamicBitSetUnmanaged.initEmpty(ctx.worker.gpa, o.len) catch law.oom();
+    var hidden = std.bit_set.Dynamic.initEmpty(ctx.worker.gpa, o.len) catch law.oom();
     defer hidden.deinit(ctx.worker.gpa);
     for (labels) |l| if (l.flags.hidden) hidden.set(@backingInt(l.object));
     for (ctx.rows(.draw), 0..) |d, i| {

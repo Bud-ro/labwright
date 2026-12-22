@@ -322,7 +322,7 @@ fn leafEndsPlaced(ctx: *Ctx) void {
     const ends = ctx.rows(.wire_end);
     const segs = ctx.rows(.wire_segment);
     const gpa = ctx.worker.gpa;
-    var leaves: std.AutoArrayHashMapUnmanaged([2]i32, u32) = .empty;
+    var leaves: std.array_hash_map.Auto([2]i32, u32) = .empty;
     defer leaves.deinit(gpa);
     for (ctx.rows(.wire)) |w| {
         if (w.ends.count < 3 or w.segments.count == 0) continue;
@@ -441,14 +441,14 @@ fn constantBooleansBinary(ctx: *Ctx) void {
     }
 }
 
-fn markDefault(k: law.Rows(.constant), in_default: *std.DynamicBitSetUnmanaged, row: usize) void {
+fn markDefault(k: law.Rows(.constant), in_default: *std.bit_set.Dynamic, row: usize) void {
     in_default.set(row);
     for (k[row].elements.of(k), 0..) |_, j| markDefault(k, in_default, k[row].elements.nth(j).index());
 }
 
-fn controlDefaultRows(ctx: *Ctx) std.DynamicBitSetUnmanaged {
+fn controlDefaultRows(ctx: *Ctx) std.bit_set.Dynamic {
     const k = ctx.rows(.constant);
-    var in_default = std.DynamicBitSetUnmanaged.initEmpty(ctx.worker.gpa, k.len) catch law.oom();
+    var in_default = std.bit_set.Dynamic.initEmpty(ctx.worker.gpa, k.len) catch law.oom();
     for (ctx.rows(.control)) |control| if (control.default_value.index()) |r| markDefault(k, &in_default, r);
     return in_default;
 }
@@ -595,7 +595,7 @@ fn arrayElementsInRaw(ctx: *Ctx) void {
 
 fn typedConstantsNotGuessed(ctx: *Ctx) void {
     const k = ctx.rows(.constant);
-    var part = std.DynamicBitSetUnmanaged.initEmpty(ctx.worker.gpa, k.len) catch law.oom();
+    var part = std.bit_set.Dynamic.initEmpty(ctx.worker.gpa, k.len) catch law.oom();
     defer part.deinit(ctx.worker.gpa);
     for (k) |x| if (x.kind == .complex) for (0..x.elements.count) |j| part.set(law.num(x.elements.nth(j)));
     for (k, 0..) |x, i| {

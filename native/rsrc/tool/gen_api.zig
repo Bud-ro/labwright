@@ -122,7 +122,7 @@ fn readDocs(io: std.Io, arena: std.mem.Allocator, path: []const u8) !Docs {
         const v = tree.fullVarDecl(node) orelse continue;
         const file = importOf(&tree, v.ast.init_node.unwrap() orelse continue) orelse continue;
         if (!std.mem.startsWith(u8, file, "api/")) continue;
-        const source = try readSource(io, arena, try std.fs.path.join(arena, &.{ std.fs.path.dirname(path) orelse ".", file }));
+        const source = try readSource(io, arena, try std.Io.Dir.path.join(arena, &.{ std.Io.Dir.path.dirname(path) orelse ".", file }));
         try readSection(&d, tree.tokenSlice(v.ast.mut_token + 1), source);
     }
     d.module = d.of("header");
@@ -164,7 +164,7 @@ fn readSection(d: *Docs, section: []const u8, source: [:0]const u8) !void {
                 .{ tree.tokenSlice(mv.ast.mut_token + 1), mv.firstToken() }
             else
                 continue;
-            const key = try std.fmt.allocPrint(arena, "{s}.{s}", .{ name, unquote(member_name) });
+            const key = try arena.print("{s}.{s}", .{ name, unquote(member_name) });
             try d.map.put(arena, key, try docBefore(arena, &tree, first));
         }
     }
@@ -210,7 +210,7 @@ fn upper(arena: std.mem.Allocator, s: []const u8) ![]const u8 {
 }
 
 fn cName(arena: std.mem.Allocator, zig_name: []const u8) ![]const u8 {
-    return std.fmt.allocPrint(arena, "lw_{s}", .{try snake(arena, zig_name)});
+    return arena.print("lw_{s}", .{try snake(arena, zig_name)});
 }
 
 const Kind = enum { heading, constant, handle, scalar, @"enum", flags, @"struct", table, function, groups, skip };
@@ -293,14 +293,14 @@ fn cType(arena: std.mem.Allocator, T: type) ![]const u8 {
         .float => if (T == f64) "double" else "float",
         .int => if (T == usize) "size_t" else intC(T),
         .span => "lw_span",
-        .ref => |r| std.fmt.allocPrint(arena, "lw_{s}_row", .{@tagName(r.table)}),
+        .ref => |r| arena.print("lw_{s}_row", .{@tagName(r.table)}),
         .fourcc => "lw_fourcc",
         .key => |k| if (comptime apiName(T)) |n| cName(arena, n) else if (k.fourcc) "lw_fourcc" else @compileError("gen_api has no C type for " ++ @typeName(T)),
         .float_bits, .version_word, .type_index, .top_position, .enumeration, .scalar, .flags, .@"struct", .handle => cName(arena, comptime apiName(T) orelse @compileError("gen_api has no C type for " ++ @typeName(T))),
         .boolean => |B| if (B == u8) "bool" else intC(B),
         .any_row => intC(u32),
         .nullable, .reserved => |B| intC(B),
-        .pointer => |p| std.fmt.allocPrint(arena, "{s}{s} *", .{ if (p.@"const") "const " else "", try cType(arena, p.child) }),
+        .pointer => |p| arena.print("{s}{s} *", .{ if (p.@"const") "const " else "", try cType(arena, p.child) }),
         .run, .array => @compileError("gen_api writes " ++ @typeName(T) ++ " as members, not as a C type"),
     };
 }
@@ -411,10 +411,10 @@ fn writeMembers(out: *std.Io.Writer, members: []const Member) !void {
 
 fn withSuffix(arena: std.mem.Allocator, raw: []const u8, prefix: []const u8, suffix: []const u8) ![]const u8 {
     const text = try softText(arena, raw);
-    if (text.len != 0) return std.fmt.allocPrint(arena, "{s}{s}{s}", .{ prefix, text, suffix });
+    if (text.len != 0) return arena.print("{s}{s}{s}", .{ prefix, text, suffix });
     const head = std.mem.trimEnd(u8, prefix, ": ");
     const tail = std.mem.trimStart(u8, suffix, "; ");
-    return std.fmt.allocPrint(arena, "{s}{s}{s}", .{ head, if (head.len != 0 and tail.len != 0) "; " else "", tail });
+    return arena.print("{s}{s}{s}", .{ head, if (head.len != 0 and tail.len != 0) "; " else "", tail });
 }
 
 fn roleUnknown(T: type, comptime member: []const u8) bool {
@@ -430,13 +430,13 @@ fn marks(T: type, comptime member: []const u8) []const u8 {
 
 fn enumPrefix(arena: std.mem.Allocator, comptime name: []const u8) ![]const u8 {
     if (std.mem.eql(u8, name, "Table")) return "LW_T_";
-    return std.fmt.allocPrint(arena, "{s}_", .{try upper(arena, try cName(arena, name))});
+    return arena.print("{s}_", .{try upper(arena, try cName(arena, name))});
 }
 
 fn flagPrefix(arena: std.mem.Allocator, comptime name: []const u8) ![]const u8 {
     const full = try upper(arena, try cName(arena, name));
     if (!std.mem.endsWith(u8, full, "_FLAGS")) return error.FlagSetName;
-    return std.fmt.allocPrint(arena, "{s}_FLAG_", .{full[0 .. full.len - "_FLAGS".len]});
+    return arena.print("{s}_FLAG_", .{full[0 .. full.len - "_FLAGS".len]});
 }
 
 fn writeForward(g: *Gen, T: type) !void {
@@ -506,8 +506,8 @@ fn checkNames(g: *Gen) !void {
         if (kind == .handle) continue;
         const T = declared(name);
         switch (@typeInfo(T)) {
-            .@"enum" => |e| if (T != Table) inline for (e.field_names) |f| try claim(g, &names, try std.fmt.allocPrint(g.arena, "{s}{s}", .{ try enumPrefix(g.arena, name), try upper(g.arena, f) }), name ++ "." ++ f),
-            .@"struct" => |st| if (st.layout == .@"packed") inline for (st.field_names, st.field_types) |f, F| if (F == bool) try claim(g, &names, try std.fmt.allocPrint(g.arena, "{s}{s}", .{ try flagPrefix(g.arena, name), try upper(g.arena, f) }), name ++ "." ++ f),
+            .@"enum" => |e| if (T != Table) inline for (e.field_names) |f| try claim(g, &names, try g.arena.print("{s}{s}", .{ try enumPrefix(g.arena, name), try upper(g.arena, f) }), name ++ "." ++ f),
+            .@"struct" => |st| if (st.layout == .@"packed") inline for (st.field_names, st.field_types) |f, F| if (F == bool) try claim(g, &names, try g.arena.print("{s}{s}", .{ try flagPrefix(g.arena, name), try upper(g.arena, f) }), name ++ "." ++ f),
             else => {},
         }
         inline for (comptime declsOf(T)) |d| {
@@ -571,7 +571,7 @@ fn writeHeader(g: *Gen) !void {
             .skip => {},
             .heading => {
                 const d = g.doc(name);
-                const nl = std.mem.indexOfScalar(u8, d, '\n') orelse d.len;
+                const nl = std.mem.findScalar(u8, d, '\n') orelse d.len;
                 try out.print("\n/* ---- {s} ", .{d[0..nl]});
                 try out.splatByteAll('-', 90 -| (nl + 9));
                 try out.writeAll(" */\n");
@@ -584,7 +584,7 @@ fn writeHeader(g: *Gen) !void {
             .constant => {
                 const v = declared(name);
                 const T = @TypeOf(v);
-                const value: []const u8 = if (v == std.math.maxInt(T) and T == u32) "UINT32_MAX" else if (v == std.math.maxInt(T) and T == u16) "UINT16_MAX" else if (@typeInfo(T).int.signedness == .signed and v == std.math.minInt(T)) try std.fmt.allocPrint(g.arena, "INT{d}_MIN", .{@typeInfo(T).int.bits}) else try std.fmt.allocPrint(g.arena, "{d}", .{v});
+                const value: []const u8 = if (v == std.math.maxInt(T) and T == u32) "UINT32_MAX" else if (v == std.math.maxInt(T) and T == u16) "UINT16_MAX" else if (@typeInfo(T).int.signedness == .signed and v == std.math.minInt(T)) try g.arena.print("INT{d}_MIN", .{@typeInfo(T).int.bits}) else try g.arena.print("{d}", .{v});
                 try out.writeByte('\n');
                 try blockComment(out, g.doc(name));
                 try out.print("#define {s} {s}\n", .{ try upper(g.arena, try cName(g.arena, name)), value });
@@ -651,12 +651,12 @@ fn writeEnum(g: *Gen, comptime name: []const u8) !void {
             const h = headingBefore(m.decl);
             if (h != null and (heading == null or !std.mem.eql(u8, heading.?, h.?))) {
                 if (heading != null) try members.append(g.arena, .{ .decl = "", .doc = "" });
-                try members.append(g.arena, .{ .decl = try std.fmt.allocPrint(g.arena, "  /* {s} */", .{firstLine(g.doc(h.?))}), .doc = "" });
+                try members.append(g.arena, .{ .decl = try g.arena.print("  /* {s} */", .{firstLine(g.doc(h.?))}), .doc = "" });
                 heading = h;
             }
             const row_c = try cType(g.arena, m.row);
-            const d = if (m.shared) try std.fmt.allocPrint(g.arena, "{s}: {s}", .{ row_c, try softText(g.arena, g.doc(m.decl)) }) else row_c;
-            try members.append(g.arena, .{ .decl = try std.fmt.allocPrint(g.arena, "  {s}{s},", .{ prefix, try upper(g.arena, unquote(f)) }), .doc = d });
+            const d = if (m.shared) try g.arena.print("{s}: {s}", .{ row_c, try softText(g.arena, g.doc(m.decl)) }) else row_c;
+            try members.append(g.arena, .{ .decl = try g.arena.print("  {s}{s},", .{ prefix, try upper(g.arena, unquote(f)) }), .doc = d });
         }
         try members.append(g.arena, .{ .decl = "", .doc = "" });
         try members.append(g.arena, .{ .decl = "  LW_T_COUNT_", .doc = "" });
@@ -665,7 +665,7 @@ fn writeEnum(g: *Gen, comptime name: []const u8) !void {
             const sep = if (i + 1 == info.field_names.len) "" else ",";
             const suffix = comptime marks(T, f);
             const extra = if (T == api.Rule) try ruleTable(g.arena, @field(T, f)) else "";
-            try members.append(g.arena, .{ .decl = try std.fmt.allocPrint(g.arena, "  {s}{s} = {d}{s}", .{ prefix, try upper(g.arena, unquote(f)), v, sep }), .doc = try withSuffix(g.arena, g.doc(name ++ "." ++ f), "", try std.fmt.allocPrint(g.arena, "{s}{s}", .{ extra, suffix })) });
+            try members.append(g.arena, .{ .decl = try g.arena.print("  {s}{s} = {d}{s}", .{ prefix, try upper(g.arena, unquote(f)), v, sep }), .doc = try withSuffix(g.arena, g.doc(name ++ "." ++ f), "", try g.arena.print("{s}{s}", .{ extra, suffix })) });
         }
     }
     try writeMembers(out, members.items);
@@ -677,14 +677,14 @@ fn ruleTable(arena: std.mem.Allocator, r: api.Rule) ![]const u8 {
     inline for (@typeInfo(api.Rule).@"enum".field_names) |f| {
         if (r == @field(api.Rule, f)) {
             const t = @field(api.Rule.tables, f) orelse return "";
-            return std.fmt.allocPrint(arena, " (rows of LW_T_{s})", .{try upper(arena, @tagName(t))});
+            return arena.print(" (rows of LW_T_{s})", .{try upper(arena, @tagName(t))});
         }
     }
     return "";
 }
 
 fn firstLine(d: []const u8) []const u8 {
-    return d[0 .. std.mem.indexOfScalar(u8, d, '\n') orelse d.len];
+    return d[0 .. std.mem.findScalar(u8, d, '\n') orelse d.len];
 }
 
 fn headingBefore(decl: []const u8) ?[]const u8 {
@@ -764,7 +764,7 @@ fn writeFlags(g: *Gen, comptime name: []const u8) !void {
         inline for (info.field_names) |f| if (std.mem.eql(u8, f, b.name)) {
             suffix = comptime marks(T, f);
         };
-        try members.append(g.arena, .{ .decl = try std.fmt.allocPrint(g.arena, "  {s}{s} = 0x{x}{s}", .{ prefix, try upper(g.arena, b.name), @as(u64, 1) << @intCast(b.bit), sep }), .doc = try withSuffix(g.arena, g.doc(try std.fmt.allocPrint(g.arena, "{s}.{s}", .{ name, b.name })), "", suffix) });
+        try members.append(g.arena, .{ .decl = try g.arena.print("  {s}{s} = 0x{x}{s}", .{ prefix, try upper(g.arena, b.name), @as(u64, 1) << @intCast(b.bit), sep }), .doc = try withSuffix(g.arena, g.doc(try g.arena.print("{s}.{s}", .{ name, b.name })), "", suffix) });
     }
     try writeMembers(out, members.items);
     if (g.emitted.contains(n)) try out.writeAll("};\n") else try out.print("}} {s};\n", .{n});
@@ -793,9 +793,9 @@ fn writeStruct(g: *Gen, comptime name: []const u8, S: type) !void {
         const raw = g.doc(name ++ "." ++ f);
         switch (comptime formOf(F)) {
             .run => |t| {
-                const row = try std.fmt.allocPrint(g.arena, "lw_{s}_row", .{@tagName(t)});
-                try members.append(g.arena, .{ .decl = try std.fmt.allocPrint(g.arena, "  {s} {s}_first;", .{ row, f }), .doc = try softText(g.arena, raw) });
-                try members.append(g.arena, .{ .decl = try std.fmt.allocPrint(g.arena, "  uint32_t {s}_count;", .{f}), .doc = "" });
+                const row = try g.arena.print("lw_{s}_row", .{@tagName(t)});
+                try members.append(g.arena, .{ .decl = try g.arena.print("  {s} {s}_first;", .{ row, f }), .doc = try softText(g.arena, raw) });
+                try members.append(g.arena, .{ .decl = try g.arena.print("  uint32_t {s}_count;", .{f}), .doc = "" });
             },
             .array => |a| {
                 var names: std.ArrayList(u8) = .empty;
@@ -803,14 +803,14 @@ fn writeStruct(g: *Gen, comptime name: []const u8, S: type) !void {
                     if (i != 0) try names.appendSlice(g.arena, ", ");
                     try names.appendSlice(g.arena, e);
                 }
-                try members.append(g.arena, .{ .decl = try std.fmt.allocPrint(g.arena, "  {s} {s}[{d}];", .{ try cType(g.arena, a.element), f, a.names.len }), .doc = try withSuffix(g.arena, raw, try std.fmt.allocPrint(g.arena, "{s}: ", .{names.items}), "") });
+                try members.append(g.arena, .{ .decl = try g.arena.print("  {s} {s}[{d}];", .{ try cType(g.arena, a.element), f, a.names.len }), .doc = try withSuffix(g.arena, raw, try g.arena.print("{s}: ", .{names.items}), "") });
             },
             else => |form| {
                 const prefix = comptime switch (form) {
                     .span => |sp| spanPrefix(sp.kind),
                     else => "",
                 };
-                try members.append(g.arena, .{ .decl = try std.fmt.allocPrint(g.arena, "  {s} {s};", .{ try cType(g.arena, F), unquote(f) }), .doc = try withSuffix(g.arena, raw, prefix, "") });
+                try members.append(g.arena, .{ .decl = try g.arena.print("  {s} {s};", .{ try cType(g.arena, F), unquote(f) }), .doc = try withSuffix(g.arena, raw, prefix, "") });
             },
         }
     }

@@ -250,7 +250,7 @@ fn writeEnum(c: Ctx, comptime name: []const u8) !void {
     inline for (info.field_names, info.field_values) |f, v| {
         try j.beginObject();
         try c.field("name", f);
-        try c.field("c_name", try std.fmt.allocPrint(c.g.arena, "{s}{s}", .{ prefix, try h.upperOf(c.g.arena, f) }));
+        try c.field("c_name", try c.g.arena.print("{s}{s}", .{ prefix, try h.upperOf(c.g.arena, f) }));
         try c.field("value", v);
         if (T == Table) {
             try c.docText(c.g.doc(table.tableMeta(api, @field(Table, f)).decl));
@@ -297,7 +297,7 @@ fn writeBit(c: Ctx, comptime name: []const u8, T: type, prefix: []const u8, comp
     const j = c.j;
     try j.beginObject();
     try c.field("name", f);
-    try c.field("c_name", try std.fmt.allocPrint(c.g.arena, "{s}{s}", .{ prefix, try h.upperOf(c.g.arena, f) }));
+    try c.field("c_name", try c.g.arena.print("{s}{s}", .{ prefix, try h.upperOf(c.g.arena, f) }));
     try c.field("bit", bit);
     try c.field("mask", @as(u64, 1) << @intCast(bit));
     try c.doc(name ++ "." ++ f);
@@ -325,7 +325,7 @@ fn writeTable(c: Ctx, comptime t: Table) !void {
     try j.beginObject();
     try c.field("name", @tagName(t));
     try c.field("id", @backingInt(t));
-    try c.field("c_enum", try std.fmt.allocPrint(c.g.arena, "LW_T_{s}", .{try h.upperOf(c.g.arena, @tagName(t))}));
+    try c.field("c_enum", try c.g.arena.print("LW_T_{s}", .{try h.upperOf(c.g.arena, @tagName(t))}));
     try c.doc(m.decl);
     try c.field("layer", @tagName(m.layer));
     try c.field("row", row_name);
@@ -408,7 +408,7 @@ fn writeSimple(c: Ctx, comptime name: []const u8, comptime kind: []const u8) !vo
     try c.field("name", name);
     if (comptime std.mem.eql(u8, kind, "heading")) {
         const d = c.g.doc(name);
-        const nl = std.mem.indexOfScalar(u8, d, '\n') orelse d.len;
+        const nl = std.mem.findScalar(u8, d, '\n') orelse d.len;
         try c.field("title", d[0..nl]);
         try c.field("body", try h.softTextOf(c.g.arena, std.mem.trimStart(u8, d[nl..], "\n")));
     } else {

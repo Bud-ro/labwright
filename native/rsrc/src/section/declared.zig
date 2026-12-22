@@ -97,8 +97,8 @@ const code = struct {
     const wide_width = 8;
 
     fn addressWidth(architecture: api.Fourcc) ?usize {
-        if (std.mem.indexOfScalar(api.Fourcc, &narrow, architecture) != null) return narrow_width;
-        if (std.mem.indexOfScalar(api.Fourcc, &wide, architecture) != null) return wide_width;
+        if (std.mem.findScalar(api.Fourcc, &narrow, architecture) != null) return narrow_width;
+        if (std.mem.findScalar(api.Fourcc, &wide, architecture) != null) return wide_width;
         return null;
     }
 
@@ -135,7 +135,7 @@ const Int = enum {
         };
     }
 
-    fn endian(i: Int) std.builtin.Endian {
+    fn endian(i: Int) std.lang.Endian {
         return switch (i) {
             .le16, .le32 => .little,
             else => .big,
@@ -351,7 +351,7 @@ const Cursor = struct {
     }
     fn zeros(r: *Cursor, n: usize) Fault!void {
         try r.need(n);
-        if (std.mem.indexOfNone(u8, r.d[r.at..][0..n], &.{0}) != null) return error.Fault;
+        if (std.mem.findNone(u8, r.d[r.at..][0..n], &.{0}) != null) return error.Fault;
         r.at += n;
     }
     fn pascal(r: *Cursor) Fault!Span {
@@ -565,7 +565,7 @@ const readings = [_]Reading{
 pub const heads = blk: {
     var out: []const Table = &.{};
     for (readings) |rd| {
-        if (std.mem.indexOfScalar(Table, out, rd.table) == null) out = out ++ .{rd.table};
+        if (std.mem.findScalar(Table, out, rd.table) == null) out = out ++ .{rd.table};
     }
     break :blk out[0..out.len].*;
 };
@@ -575,11 +575,11 @@ comptime {
     for (codes.tag_entries) |e| {
         const name = @field(codes.TagName, e.texts[0]);
         const reading: ?Reading = for (readings) |rd| {
-            if (std.mem.indexOfScalar(codes.TagName, rd.tags, name) != null) break rd;
+            if (std.mem.findScalar(codes.TagName, rd.tags, name) != null) break rd;
         } else null;
         if (reading) |rd| {
             if (e.row.body_table != rd.table and e.row.body_table != .file) @compileError("the catalog row of " ++ e.texts[0] ++ " names a table its reading does not fill");
-        } else if (std.mem.indexOfScalar(Table, &heads, e.row.body_table) != null) @compileError("no reading fills the table the catalog row of " ++ e.texts[0] ++ " names");
+        } else if (std.mem.findScalar(Table, &heads, e.row.body_table) != null) @compileError("no reading fills the table the catalog row of " ++ e.texts[0] ++ " names");
     }
 }
 

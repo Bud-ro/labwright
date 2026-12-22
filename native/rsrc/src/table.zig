@@ -823,7 +823,7 @@ fn blankOf(Table: type, F: type) ?F {
 /// DRAFT: The fields of a row of `R` that a builder gives: every field, defaulting to its blank value where it has one.
 pub fn Init(Table: type, R: type) type {
     const s = @typeInfo(R).@"struct";
-    var attrs: [s.field_names.len]std.builtin.Type.Struct.FieldAttributes = undefined;
+    var attrs: [s.field_names.len]std.lang.Type.Struct.FieldAttributes = undefined;
     for (s.field_types, &attrs) |F, *a| a.* = .{ .default_value_ptr = if (blankOf(Table, F)) |v| &v else null };
     return @Struct(.auto, null, s.field_names, s.field_types, &attrs);
 }

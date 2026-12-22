@@ -107,7 +107,7 @@ const Pass = struct {
             const inner = doc.open(.of(i)) orelse continue;
             defer inner.release();
             const tag = law.fourccText(section.tag);
-            const sub = std.fmt.allocPrint(w.gpa, "{s}#{s}:{d}", .{ path, &tag, section.id }) catch law.oom();
+            const sub = w.gpa.print("{s}#{s}:{d}", .{ path, &tag, section.id }) catch law.oom();
             defer w.gpa.free(sub);
             pass.document(w, inner, null, sub, at, depth + 1);
         }
@@ -132,7 +132,7 @@ fn listFiles(arena: std.mem.Allocator, io: std.Io, root: []const u8) ![]const []
     while (try walker.next(io)) |entry| {
         switch (entry.kind) {
             .directory => if (!std.mem.eql(u8, entry.basename, ".git")) try walker.enter(io, entry),
-            .file => try paths.append(arena, try std.fmt.allocPrint(arena, "{s}/{s}", .{ root, entry.path })),
+            .file => try paths.append(arena, try arena.print("{s}/{s}", .{ root, entry.path })),
             else => {},
         }
     }
@@ -142,11 +142,11 @@ fn listFiles(arena: std.mem.Allocator, io: std.Io, root: []const u8) ![]const []
 
 fn keyText(buffer: []u8, l: *const Law, key: u64) []const u8 {
     return switch (l.key) {
-        .fourcc => std.fmt.bufPrint(buffer, "{s}", .{&law.fourccText(@as(u32, @truncate(key)))}) catch buffer[0..0],
-        .hex => std.fmt.bufPrint(buffer, "0x{x}", .{key}) catch buffer[0..0],
-        .enumeration => if (if (l.key_enum) |f| f(key) else null) |name| name else std.fmt.bufPrint(buffer, "{d}", .{key}) catch buffer[0..0],
-        .number => std.fmt.bufPrint(buffer, "{d}", .{key}) catch buffer[0..0],
-        .table => if (Table.of(@intCast(key))) |t| @tagName(t) else std.fmt.bufPrint(buffer, "{d}", .{key}) catch buffer[0..0],
+        .fourcc => std.mem.print(buffer, "{s}", .{&law.fourccText(@as(u32, @truncate(key)))}) catch buffer[0..0],
+        .hex => std.mem.print(buffer, "0x{x}", .{key}) catch buffer[0..0],
+        .enumeration => if (if (l.key_enum) |f| f(key) else null) |name| name else std.mem.print(buffer, "{d}", .{key}) catch buffer[0..0],
+        .number => std.mem.print(buffer, "{d}", .{key}) catch buffer[0..0],
+        .table => if (Table.of(@intCast(key))) |t| @tagName(t) else std.mem.print(buffer, "{d}", .{key}) catch buffer[0..0],
     };
 }
 

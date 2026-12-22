@@ -276,7 +276,7 @@ fn dotNetAutoRefTails(ctx: *Ctx) void {
             continue;
         }
         if (t.a == dot_net_kind) {
-            if (extra.len != 1 or t.texts.count != 1 or std.mem.indexOf(u8, ctx.bytes(t.texts.first.at(texts).text), assembly_version) == null) ctx.fail(.type, i, "{d} words and {d} texts", .{ extra.len, t.texts.count });
+            if (extra.len != 1 or t.texts.count != 1 or std.mem.find(u8, ctx.bytes(t.texts.first.at(texts).text), assembly_version) == null) ctx.fail(.type, i, "{d} words and {d} texts", .{ extra.len, t.texts.count });
             continue;
         }
         const n = (extra.len - auto_ref_bare) / auto_ref_entry_words;
@@ -291,7 +291,7 @@ fn tagVersions(ctx: *Ctx) void {
     const words = ctx.rows(.word);
     const saves = ctx.rows(.save_record);
     for (ctx.rows(.type), 0..) |t, i| {
-        const refnum = t.shape == .refnum and std.mem.indexOfScalar(u32, &tag_refnum_kinds, t.a) != null;
+        const refnum = t.shape == .refnum and std.mem.findScalar(u32, &tag_refnum_kinds, t.a) != null;
         if (!refnum and t.shape != .tag) continue;
         const texts: u32 = if (!refnum) 0 else if (t.a == visa_kind) 1 else 2;
         if (t.extra_words.count == 0 or t.texts.count != texts or saves.len == 0) {
@@ -332,12 +332,12 @@ fn connectorPatterns(ctx: *Ctx) void {
     for (types, 0..) |t, i| {
         if (t.shape != .function) continue;
         if (t.b >> pattern_shift > last_pattern) ctx.fail(.type, i, "pattern {d}", .{t.b >> pattern_shift});
-        if (std.mem.indexOfScalar(u32, &function_turns, t.b & turn_mask) == null) ctx.fail(.type, i, "turn {d}", .{t.b & turn_mask});
+        if (std.mem.findScalar(u32, &function_turns, t.b & turn_mask) == null) ctx.fail(.type, i, "turn {d}", .{t.b & turn_mask});
     }
     const summary = ctx.rows(.summary);
     if (summary.len == 0) return;
     const pane = summary[0].connector.get(types) orelse return;
-    if (pane.shape == .function and std.mem.indexOfScalar(u32, &pane_turns, pane.b & turn_mask) == null) ctx.fail(.summary, 0, "the connector's turn is {d}", .{pane.b & turn_mask});
+    if (pane.shape == .function and std.mem.findScalar(u32, &pane_turns, pane.b & turn_mask) == null) ctx.fail(.summary, 0, "the connector's turn is {d}", .{pane.b & turn_mask});
 }
 
 const FixedPoint = struct {

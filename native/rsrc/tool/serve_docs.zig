@@ -22,7 +22,7 @@ pub fn main(init: std.process.Init) !void {
     const address = Io.net.IpAddress.parse("127.0.0.1", port) catch unreachable;
     var listener = try address.listen(io, .{ .reuse_address = true });
     var url_buffer: [64]u8 = undefined;
-    try Io.File.stdout().writeStreamingAll(io, try std.fmt.bufPrint(&url_buffer, "http://127.0.0.1:{d}/\n", .{listener.socket.address.getPort()}));
+    try Io.File.stdout().writeStreamingAll(io, try std.mem.print(&url_buffer, "http://127.0.0.1:{d}/\n", .{listener.socket.address.getPort()}));
     var group: Io.Group = .init;
     defer group.cancel(io);
     while (true) group.async(io, accept, .{ &context, try listener.accept(io) });

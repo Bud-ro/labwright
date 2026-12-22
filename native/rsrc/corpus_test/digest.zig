@@ -150,7 +150,7 @@ fn pinnedHash(table: []const u8, field: []const u8) ?u64 {
 }
 
 fn isField(name: []const u8) bool {
-    const dot = std.mem.indexOfScalar(u8, name, '.') orelse return false;
+    const dot = std.mem.findScalar(u8, name, '.') orelse return false;
     const t = std.meta.stringToEnum(Table, name[0..dot]) orelse return false;
     for (rows.describe(t.id()).fields) |f| if (std.mem.eql(u8, f.name, name[dot + 1 ..])) return true;
     return false;

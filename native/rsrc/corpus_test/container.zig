@@ -30,13 +30,13 @@ fn extentsPlaceRows(ctx: *Ctx) void {
         error.TooLarge, error.Damaged => return ctx.fail(.file, 0, "the document does not emit", .{}),
     };
     defer gpa.free(image);
-    var placed: [law.Table.count]std.DynamicBitSetUnmanaged = @splat(.{});
+    var placed: [law.Table.count]std.bit_set.Dynamic = @splat(.{});
     defer for (&placed) |*p| p.deinit(gpa);
     for (0..law.Table.count) |t| {
         const info = law.rows.describe(@intCast(t));
         if (info.layer != .stored) continue;
         const n = (doc.rowBytes(law.Table.of(@intCast(t)).?) catch law.oom()).len / info.row_size;
-        placed[t] = std.DynamicBitSetUnmanaged.initEmpty(gpa, n) catch law.oom();
+        placed[t] = std.bit_set.Dynamic.initEmpty(gpa, n) catch law.oom();
     }
     const pool = doc.pool();
     for (ctx.rows(.extent), 0..) |e, i| {
@@ -176,8 +176,8 @@ fn sameExcept(a: []const u8, b: []const u8, words: []const u32) bool {
 }
 
 fn gapHolds(in: []const u8, in_end: usize, out: []const u8, out_end: usize) bool {
-    const padded = in.len == parse.padLen(in_end) and std.mem.indexOfNone(u8, in, &.{0}) == null;
-    return if (padded) out.len == parse.padLen(out_end) and std.mem.indexOfNone(u8, out, &.{0}) == null else std.mem.eql(u8, in, out);
+    const padded = in.len == parse.padLen(in_end) and std.mem.findNone(u8, in, &.{0}) == null;
+    return if (padded) out.len == parse.padLen(out_end) and std.mem.findNone(u8, out, &.{0}) == null else std.mem.eql(u8, in, out);
 }
 
 fn outsideBodies(ctx: *Ctx, doc: *const law.Doc, in: []const u8, image_at: u32, out: []const u8, depth: u32) void {

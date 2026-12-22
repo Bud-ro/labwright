@@ -409,7 +409,7 @@ fn correct(b: *ObjectBuilder, first: u32, end: u32) error{OutOfMemory}!void {
         }
     }
     if (b.kind == .panel) return;
-    var groups: std.AutoArrayHashMapUnmanaged(u32, std.ArrayList(u32)) = .empty;
+    var groups: std.array_hash_map.Auto(u32, std.ArrayList(u32)) = .empty;
     defer {
         for (groups.values()) |*l| l.deinit(gpa);
         groups.deinit(gpa);

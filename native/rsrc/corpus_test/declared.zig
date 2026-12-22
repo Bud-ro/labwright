@@ -187,8 +187,8 @@ const region_rectangle = 16;
 
 fn metafileWordsAgree(kind: u32, w: anytype) ?bool {
     const n: u64 = w.len;
-    if (std.mem.indexOfScalar(u32, &emr_two_words, kind) != null) return n == 2;
-    if (std.mem.indexOfScalar(u32, &emr_one_word, kind) != null) return n == 1;
+    if (std.mem.findScalar(u32, &emr_two_words, kind) != null) return n == 2;
+    if (std.mem.findScalar(u32, &emr_one_word, kind) != null) return n == 1;
     return switch (kind) {
         emr_create_pen => n == 5,
         emr_create_palette => n >= 2 and @as(u16, @truncate(w[1].value)) == palette_version and n == 2 + (w[1].value >> palette_count_shift),
@@ -254,7 +254,7 @@ fn smallSections(ctx: *Ctx) void {
         };
         const held = if (s.tag == tag_hlpw) s.body_table == .text_block and texts[law.num(s.body)].form == .counted and texts[law.num(s.body)].rest.len == 0 else s.body_table == .number_block and numbers[law.num(s.body)].rest.len == 0 and switch (s.tag) {
             tag_gcpr => numbers[law.num(s.body)].form == .zeros and numbers[law.num(s.body)].value == gcpr_zeros,
-            tag_flag => numbers[law.num(s.body)].form == .bytes and numbers[law.num(s.body)].words.count == 1 and std.mem.indexOfScalar(u32, &flag_values, numbers[law.num(s.body)].words.first.at(words).value) != null,
+            tag_flag => numbers[law.num(s.body)].form == .bytes and numbers[law.num(s.body)].words.count == 1 and std.mem.findScalar(u32, &flag_values, numbers[law.num(s.body)].words.first.at(words).value) != null,
             else => numbers[law.num(s.body)].form == .little_words and numbers[law.num(s.body)].words.count == 1 and numbers[law.num(s.body)].words.first.at(words).value == want.?,
         };
         if (!held) ctx.fail(.section, i, "a {s} section in table {d} that does not hold what the law states", .{ &law.fourccText(s.tag), s.body_table });
@@ -787,7 +787,7 @@ fn printHalf(ctx: *Ctx) void {
 
 fn printUnknown4(ctx: *Ctx) void {
     for (ctx.rows(.print), 0..) |p, i| {
-        if (std.mem.indexOfScalar(u32, &print_unknown_4, p.unknown_4) == null) ctx.fail(.print, i, "unknown_4 is 0x{x:0>8}", .{p.unknown_4});
+        if (std.mem.findScalar(u32, &print_unknown_4, p.unknown_4) == null) ctx.fail(.print, i, "unknown_4 is 0x{x:0>8}", .{p.unknown_4});
     }
 }
 

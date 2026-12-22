@@ -110,7 +110,7 @@ fn valuesOf(F: type) []const Value {
 
 fn typeName(F: type) []const u8 {
     const full = @typeName(F);
-    return full[if (std.mem.lastIndexOfScalar(u8, full, '.')) |dot| dot + 1 else 0..];
+    return full[if (std.mem.findScalarLast(u8, full, '.')) |dot| dot + 1 else 0..];
 }
 
 comptime {
@@ -238,7 +238,7 @@ fn payloadRead(read: []const u32, r: law.types.Record) bool {
     const space: law.types.IdSpace = if (r.flags.opcode) .opcode else .attribute;
     if (!readPayload(space, r.id)) return false;
     if (space != .attribute or r.id != default_data) return true;
-    return std.mem.indexOfScalar(u32, read, r.value) != null;
+    return std.mem.findScalar(u32, read, r.value) != null;
 }
 
 fn readPayload(space: law.types.IdSpace, id: u16) bool {

@@ -36,9 +36,9 @@ const pages = [_]Page{
 const Wide = struct { page: usize, pointer: u32, code_point: u32 };
 
 fn fieldAfter(text: []const u8, key: []const u8) []const u8 {
-    const at = std.mem.indexOf(u8, text, key) orelse return "";
+    const at = std.mem.find(u8, text, key) orelse return "";
     const rest = text[at + key.len ..];
-    return rest[0 .. std.mem.indexOfScalar(u8, rest, '\n') orelse rest.len];
+    return rest[0 .. std.mem.findScalar(u8, rest, '\n') orelse rest.len];
 }
 
 pub fn main(init: std.process.Init) !void {
@@ -58,7 +58,7 @@ pub fn main(init: std.process.Init) !void {
     var header: std.ArrayList(u8) = .empty;
     try header.appendSlice(arena, base_url);
     for (pages, 0..) |p, k| {
-        const file = try std.fmt.allocPrint(arena, "index-{s}.txt", .{p.index});
+        const file = try arena.print("index-{s}.txt", .{p.index});
         const text = try dir.readFileAlloc(io, file, arena, .limited(max_index_bytes));
         try header.print(arena, " {s} ({s}, {s})", .{ file, fieldAfter(text, date_key), fieldAfter(text, identifier_key) });
         const table = try arena.alloc(u16, p.count);

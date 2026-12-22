@@ -24,7 +24,7 @@ const Buffer = struct {
     }
 
     fn print(b: *Buffer, comptime format: []const u8, args: anytype) void {
-        const written = std.fmt.bufPrint(b.bytes[b.len..], format, args) catch return;
+        const written = std.mem.print(b.bytes[b.len..], format, args) catch return;
         b.len += written.len;
     }
 
@@ -109,7 +109,7 @@ fn fromHex(in: []const u8, out: *Buffer) bool {
     while (words.next()) |w| {
         if (!first) out.add(", ");
         first = false;
-        if (std.mem.indexOf(u8, w, "..")) |dots| {
+        if (std.mem.find(u8, w, "..")) |dots| {
             const lo = hexWord(w[0..dots]) orelse return false;
             const hi = hexWord(w[dots + 2 ..]) orelse return false;
             out.print("{d}..{d}", .{ lo, hi });

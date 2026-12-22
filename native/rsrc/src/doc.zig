@@ -76,7 +76,7 @@ pub fn Group(comptime b: api.table.Build) type {
         pub const tables = api.table.builtBy(api, b);
 
         fn slot(comptime t: Table) usize {
-            return std.mem.indexOfScalar(Table, tables, t) orelse @compileError(@tagName(t) ++ " is not built by " ++ @tagName(b));
+            return std.mem.findScalar(Table, tables, t) orelse @compileError(@tagName(t) ++ " is not built by " ++ @tagName(b));
         }
 
         pub fn put(g: *@This(), comptime t: Table, block: *Block) void {

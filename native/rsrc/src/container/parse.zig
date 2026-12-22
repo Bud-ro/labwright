@@ -202,7 +202,7 @@ fn layData(b: *Builder, image: []const u8, descs: []Descriptor, info_offset: u32
         const next = if (k + 1 < order.len) data_offset + descs[order[k + 1]].sec_rel else info_offset;
         if (next < end) return error.Damaged;
         const gap = image[end..next];
-        if (gap.len != padLen(end) or std.mem.indexOfNone(u8, gap, &.{0}) != null) try b.deviate(.section_gap, .section, r, gap);
+        if (gap.len != padLen(end) or std.mem.findNone(u8, gap, &.{0}) != null) try b.deviate(.section_gap, .section, r, gap);
         cursor = next;
     }
 }
