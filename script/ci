@@ -35,11 +35,24 @@ dart_section() {
   done
 }
 
-# The Zig library: unit tests in two optimize modes (which also fail on stale
+# The Zig library: the lint, unit tests in two optimize modes (which also fail on stale
 # generated files), the documentation, the C header and C binding tests, and
 # the cross-builds.
 native_section() {
   cd native/rsrc
+  # Lint the Zig sources with zlinter, a lazy dependency only the lint step needs: --fetch
+  # fetches it, and without --fetch it must already be in Zig's global cache.
+  local zlinter_url zlinter_hash global_cache
+  zlinter_url=$(sed -n 's/^ *\.url = "\(git+[^"]*zlinter[^"]*\)",$/\1/p' build.zig.zon)
+  zlinter_hash=$(sed -n 's/^ *\.hash = "\(zlinter-[^"]*\)",$/\1/p' build.zig.zon)
+  global_cache=$(zig env | sed -n 's/^ *\.global_cache_dir = "\(.*\)",$/\1/p')
+  if $fetch; then
+    zig fetch "$zlinter_url" >/dev/null
+  elif [ ! -e "${ZIG_LOCAL_PKG_DIR:-zig-pkg}/$zlinter_hash" ] && [ ! -e "$global_cache/p/$zlinter_hash" ] && [ ! -e "$global_cache/p/$zlinter_hash.tar.gz" ]; then
+    echo "script/ci: zlinter is not in Zig's global cache; run script/ci --fetch native once" >&2
+    exit 1
+  fi
+  zig build lint -- --max-warnings 0
   zig build test
   zig build test -Doptimize=ReleaseFast
   zig build
