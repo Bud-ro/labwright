@@ -38,6 +38,9 @@ pub fn build(b: *std.Build) void {
     b.step("laws-exe", "Build the corpus laws alone").dependOn(&b.addInstallArtifact(laws, .{}).step);
     const unit_module = b.createModule(.{ .root_source_file = b.path("test/labwright_rsrc.zig"), .target = target, .optimize = optimize, .link_libc = true });
     unit_module.addImport("labwright_rsrc", library(b, target, optimize));
+    const fixture_names = b.addOptions();
+    fixture_names.addOption([]const []const u8, "names", &fixtures);
+    unit_module.addOptions("fixtures", fixture_names);
     const c_binding = b.addExecutable(.{ .name = "c_binding", .root_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true }) });
     c_binding.root_module.addCSourceFile(.{ .file = b.path("c_binding/c_binding.c"), .flags = &c_flags });
     c_binding.root_module.addIncludePath(b.path("include"));
@@ -57,8 +60,10 @@ pub fn build(b: *std.Build) void {
     b.step("serve-docs", "Build the documentation and serve it on the loopback address: zig build serve-docs [-- PORT]").dependOn(&serve_docs.step);
     const update = b.addUpdateSourceFiles();
     const fixture_tool = b.addExecutable(.{ .name = "gen_fixture", .root_module = configure(b, b.createModule(.{ .root_source_file = b.path("test/fixtures/gen.zig"), .target = b.graph.host, .optimize = .Debug, .link_libc = true })) });
+    fixture_tool.root_module.addOptions("fixtures", fixture_names);
     for (fixtures) |name| {
         const path = b.fmt("test/fixtures/{s}.syntheticvi", .{name});
+        run_c_binding.addArg(name);
         run_c_binding.addFileArg(b.path(path));
         const check = b.addRunArtifact(fixture_tool);
         check.addArg(name);

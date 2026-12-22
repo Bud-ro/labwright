@@ -17,7 +17,7 @@ static void expect(int ok, const char *what, int line) {
 #define EXPECT(x) expect((x), #x, __LINE__)
 #define ROWS(doc, table, type, n) ((const type *)rows_of((doc), (table), sizeof(type), (n), __LINE__))
 
-enum { FIXTURES = 4, TAG_STRG = 0x53545247u, TAG_VCTP = 0x56435450u };
+enum { TAG_STRG = 0x53545247u, TAG_VCTP = 0x56435450u };
 
 typedef struct bytes {
   uint8_t *p;
@@ -170,20 +170,26 @@ static void catalog(void) {
   EXPECT(lw_pool(NULL, &len) != NULL && len > 0);
 }
 
+static bytes fixture(int argc, char **argv, const char *name) {
+  for (int i = 1; i + 1 < argc; i += 2)
+    if (strcmp(argv[i], name) == 0) return load(argv[i + 1]);
+  fprintf(stderr, "usage: %s NAME PATH..., with the fixture %s among them\n", argv[0], name);
+  exit(2);
+}
+
 int main(int argc, char **argv) {
-  if (argc != 1 + FIXTURES) {
-    fprintf(stderr, "usage: %s minimal compressed heap nested\n", argv[0]);
-    return 2;
-  }
-  bytes files[FIXTURES];
-  for (int i = 0; i < FIXTURES; i++) files[i] = load(argv[1 + i]);
-  minimal(files[0]);
-  compressed(files[1]);
-  heap(files[2]);
-  nested(files[3], files[0]);
-  refused(files[0]);
+  bytes minimal_file = fixture(argc, argv, "minimal"), compressed_file = fixture(argc, argv, "compressed"),
+        heap_file = fixture(argc, argv, "heap"), nested_file = fixture(argc, argv, "nested");
+  minimal(minimal_file);
+  compressed(compressed_file);
+  heap(heap_file);
+  nested(nested_file, minimal_file);
+  refused(minimal_file);
   catalog();
-  for (int i = 0; i < FIXTURES; i++) free(files[i].p);
+  free(minimal_file.p);
+  free(compressed_file.p);
+  free(heap_file.p);
+  free(nested_file.p);
   printf("c binding checks %d  failures %d\n", checks, failures);
   return failures != 0;
 }

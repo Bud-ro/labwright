@@ -5,7 +5,7 @@
 #   script/ci dart native     only the sections named
 #   script/ci --fetch ...     also use the network
 #
-# Needs dart, flutter, zig and cc on PATH. Without --fetch nothing touches the
+# Needs dart, flutter, zig, cc and c++ on PATH. Without --fetch nothing touches the
 # network: packages resolve from the local pub cache and the corpus section
 # reads corpus/vi and corpus/seq as they are. With --fetch packages resolve
 # online and the corpora pinned in corpus/repos.json are fetched first.
@@ -45,7 +45,7 @@ native_section() {
   zig build
   zig build docs
   echo '#include "labwright_rsrc.h"' | cc -std=c2x -Wall -Wextra -Werror -Iinclude -x c -c - -o /dev/null
-  cc -std=c2x -Wall -Wextra -Werror -Izig-out/include c_binding/c_binding.c zig-out/lib/liblabwright_rsrc.a -o "$scratch/c_binding"
+  echo '#include "labwright_rsrc.h"' | c++ -std=c++11 -Wall -Wextra -Werror -Iinclude -x c++ -c - -o /dev/null
   for target in x86_64-windows aarch64-macos x86_64-macos; do
     zig build -Dtarget="$target" --prefix "$scratch/$target"
   done

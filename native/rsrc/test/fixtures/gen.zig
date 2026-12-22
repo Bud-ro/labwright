@@ -7,6 +7,13 @@ const fixtures = .{
     .nested = @import("nested.zig"),
 };
 
+comptime {
+    const listed = @import("fixtures").names;
+    const named = std.meta.fieldNames(@TypeOf(fixtures));
+    if (listed.len != named.len) @compileError("build.zig lists other fixtures than gen.zig makes");
+    for (listed, named) |a, b| if (!std.mem.eql(u8, a, b)) @compileError("build.zig lists other fixtures than gen.zig makes");
+}
+
 const Compressor = opaque {};
 extern fn libdeflate_alloc_compressor(level: c_int) ?*Compressor;
 extern fn libdeflate_free_compressor(c: ?*Compressor) void;
