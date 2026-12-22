@@ -4,7 +4,7 @@
 //! The header needs C23 or C++11, because its enumerations state their underlying type. A field of a
 //! row is declared with the enumeration it holds and keeps that enumeration's width.
 //!
-//! Comments. tool/gen_api.zig generates this header from src/api.zig and src/labwright_rsrc.zig,
+//! Comments. tool/gen_api.zig generates this header from src/c.zig and src/labwright_rsrc.zig,
 //! whose doc comments are the reader's documentation. It writes the same declarations and comments
 //! to description/labwright_rsrc.json, from which the bindings for other languages are generated. In
 //! this header:
