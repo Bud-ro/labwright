@@ -27,7 +27,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
 
     var e: ?*internal.edit.Edit = null;
     try testing.expectEqual(api.Status.ok, internal.c.lw_edit_begin(base, &e));
-    const recs = try gpa.dupe(api.Record, base.held(.record));
+    const recs = try gpa.dupe(lw.heaps.Record, base.held(.record));
     defer gpa.free(recs);
     recs[1].value = 0x41;
     try testing.expectEqual(api.Status.ok, internal.c.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
@@ -86,7 +86,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
 
 const Committed = struct { status: api.Status, refusal: api.Refusal, doc: ?*Doc };
 
-fn commitHeap(base: *const Doc, recs: []const api.Record, items: []const api.Item) !Committed {
+fn commitHeap(base: *const Doc, recs: []const lw.heaps.Record, items: []const lw.heaps.Item) !Committed {
     var e: ?*internal.edit.Edit = null;
     try testing.expectEqual(api.Status.ok, internal.c.lw_edit_begin(base, &e));
     try testing.expectEqual(api.Status.ok, internal.c.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
@@ -97,7 +97,7 @@ fn commitHeap(base: *const Doc, recs: []const api.Record, items: []const api.Ite
     return .{ .status = status, .refusal = refusal, .doc = if (status == .ok) edited else null };
 }
 
-fn expectRefusedAt(base: *const Doc, recs: []const api.Record, items: []const api.Item, row: u32) !void {
+fn expectRefusedAt(base: *const Doc, recs: []const lw.heaps.Record, items: []const lw.heaps.Item, row: u32) !void {
     const c = try commitHeap(base, recs, items);
     if (c.doc) |d| d.release();
     try testing.expectEqual(api.Status.invalid_edit, c.status);
@@ -117,9 +117,9 @@ test "an edit is refused where the framer would read its records back as other r
     defer gpa.free(image);
     const base = try parseBytes(image);
     defer base.release();
-    const recs = try gpa.dupe(api.Record, base.held(.record));
+    const recs = try gpa.dupe(lw.heaps.Record, base.held(.record));
     defer gpa.free(recs);
-    var items: std.ArrayList(api.Item) = .empty;
+    var items: std.ArrayList(lw.heaps.Item) = .empty;
     defer items.deinit(gpa);
     try items.appendSlice(gpa, base.held(.item));
 
@@ -185,9 +185,9 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
     defer gpa.free(image);
     const base = try parseBytes(image);
     defer base.release();
-    const recs = try gpa.dupe(api.Record, base.held(.record));
+    const recs = try gpa.dupe(lw.heaps.Record, base.held(.record));
     defer gpa.free(recs);
-    const items = try gpa.dupe(api.Item, base.held(.item));
+    const items = try gpa.dupe(lw.heaps.Item, base.held(.item));
     defer gpa.free(items);
     var prng = std.Random.DefaultPrng.init(0x6c77);
     const random = prng.random();
@@ -201,10 +201,10 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
             1 => r.flags = @bitCast(random.int(u8)),
             2 => r.value = random.uintLessThan(u32, fuzz_value_span),
             3 => r.extent = random.uintLessThan(u32, fuzz_extent_span),
-            4 => r.shape = @fromBackingInt(random.uintAtMost(u8, @backingInt(api.RecordShape.token))),
+            4 => r.shape = @fromBackingInt(random.uintAtMost(u8, @backingInt(lw.heaps.Record.Shape.token))),
             else => {
                 const it = &items[random.uintLessThan(usize, items.len)];
-                it.kind = @fromBackingInt(random.uintAtMost(u32, @backingInt(api.ItemKind.number_fa)));
+                it.kind = @fromBackingInt(random.uintAtMost(u32, @backingInt(lw.heaps.Item.Kind.number_fa)));
                 it.value = random.uintLessThan(u32, fuzz_value_span);
             },
         }

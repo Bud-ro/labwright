@@ -76,7 +76,7 @@ const read: [2][payload_id_limit]bool = blk: {
 };
 
 /// DRAFT: Why the value of record `r` is undecoded, or null when it is read or the record holds no bytes.
-pub fn unreadWhy(r: api.Record, read_defaults: []const u32) ?UndecodedWhy {
+pub fn unreadWhy(r: lw.heaps.Record, read_defaults: []const u32) ?UndecodedWhy {
     if (r.shape != .bytes) return null;
     const form = r.flags;
     if (r.id >= payload_id_limit or !read[@intFromBool(form.opcode)][r.id]) return .attribute_not_read;

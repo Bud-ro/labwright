@@ -146,7 +146,7 @@ fn paneSlotLabelsAgree(ctx: *Ctx) void {
 const default_data = 0x25a;
 const td_offset = 0x127;
 
-fn storedValue(ctx: *Ctx, r: law.types.Record, buf: *[4]u8) []const u8 {
+fn storedValue(ctx: *Ctx, r: lw.heaps.Record, buf: *[4]u8) []const u8 {
     if (r.shape == .bytes) return ctx.bytes(.{ .at = r.value, .len = r.extent });
     std.mem.writeInt(u32, buf, r.value, .big);
     return buf[4 - @min(r.extent, 4) ..];
@@ -178,7 +178,7 @@ fn controlDefaultsAgree(ctx: *Ctx) void {
     const records = ctx.heapRecords();
     const o = ctx.rows(.object);
     for (ctx.rows(.control), 0..) |k, i| {
-        var stored: ?law.types.Record = null;
+        var stored: ?lw.heaps.Record = null;
         var offset: ?u32 = null;
         var it = law.ownRecords(records, k.object.at(o));
         while (it.next()) |x| {

@@ -56,7 +56,7 @@ fn textBlockOf(doc: *const Doc, tag: Tag) ?lw.sections.TextBlock {
     return null;
 }
 
-fn mainRoot(doc: *const Doc, objects: []const api.Object, kind: api.HeapKind) lw.Optional(lw.Ref(.object)) {
+fn mainRoot(doc: *const Doc, objects: []const api.Object, kind: lw.heaps.Heap.Kind) lw.Optional(lw.Ref(.object)) {
     const records = doc.held(.record);
     const heaps = doc.held(.heap);
     var best: lw.Optional(lw.Ref(.object)) = .none;

@@ -94,14 +94,6 @@ pub const CarriesBasis = enum(u8) {
     catalog,
 };
 
-/// DRAFT: Which heap an object belongs to.
-pub const HeapKind = enum(u8) {
-    /// DRAFT: the block diagram: the heap of a BDHb section, or of a BDHc section
-    diagram,
-    /// DRAFT: the front panel: the heap of an FPHb section, or of an FPHc section
-    panel,
-};
-
 /// DRAFT: Bits of lw_object.flags and lw_terminal.part_flags whose meaning is known. A bit means what its name
 /// says only on the kind of object its comment names.
 pub const ObjectFlags = packed struct(u32) {
@@ -161,7 +153,7 @@ pub const Object = extern struct {
     end: u32,
     /// DRAFT: its class code, which with `heap` is the key of its row of LW_T_CLASS
     class_code: lw.catalog.Class.Code,
-    heap: HeapKind,
+    heap: lw.heaps.Heap.Kind,
     /// DRAFT: the role of its class, after the rules that give a role to a class of unknown role
     role: lw.catalog.Class.Role,
     /// DRAFT: its objFlags attribute, 0 when it has none

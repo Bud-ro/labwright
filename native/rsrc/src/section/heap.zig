@@ -15,9 +15,9 @@ const classes = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
 const doc_file = @import("../doc.zig");
 const rules = @import("../rules.zig");
-const Record = api.Record;
-const Item = api.Item;
-const RecordFlags = api.RecordFlags;
+const Record = lw.heaps.Record;
+const Item = lw.heaps.Item;
+const RecordFlags = lw.heaps.Record.Flags;
 const FaultReason = rules.FaultReason;
 const gpa = doc_file.gpa;
 
@@ -191,7 +191,7 @@ pub fn pairReadsOn(l: u8) bool {
     return l != lead.number_fixed and !(l >= lead.close_first and l <= lead.close_fixed_last);
 }
 
-pub fn opens(shape: api.RecordShape) bool {
+pub fn opens(shape: lw.heaps.Record.Shape) bool {
     return shape == .object or shape == .list;
 }
 

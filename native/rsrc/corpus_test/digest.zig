@@ -88,7 +88,7 @@ fn column(comptime part: Part, comptime size: u16, piece: Piece, raw: []const u8
                 break :s referred(pool, s.at, s.len);
             },
             .record_value => r: {
-                const r = std.mem.bytesToValue(law.types.Record, raw[at..][0..@sizeOf(law.types.Record)]);
+                const r = std.mem.bytesToValue(lw.heaps.Record, raw[at..][0..@sizeOf(lw.heaps.Record)]);
                 break :r if (r.shape == .bytes) referred(pool, r.value, r.extent) else r.value;
             },
         };

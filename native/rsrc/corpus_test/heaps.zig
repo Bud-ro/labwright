@@ -22,7 +22,7 @@ fn heapsFramedToEnd(ctx: *Ctx) void {
     }
 }
 
-fn uncataloged(r: law.types.Record) ?lw.catalog.Attribute.IdSpace {
+fn uncataloged(r: lw.heaps.Record) ?lw.catalog.Attribute.IdSpace {
     if (r.shape == .object) return null;
     const space = law.idSpace(r);
     if (law.attributeRow(space, r.id) != law.no_row) return null;
@@ -104,7 +104,7 @@ fn eightByteListEntries(ctx: *Ctx) void {
     const records = ctx.heapRecords();
     for (records, 0..) |r, k| {
         if (r.shape != .list or !(r.id == ring_value_list or (r.id >= std_num_min_list and r.id <= std_num_inc_list))) continue;
-        var it = law.children(law.types.Record, records, @intCast(k));
+        var it = law.children(lw.heaps.Record, records, @intCast(k));
         while (it.next()) |j| {
             if (records[j].shape == .bytes and records[j].extent != f64_bytes) ctx.fail(.record, j, "a bytes record of {d} bytes in list 0x{x}", .{ records[j].extent, r.id });
         }
@@ -199,11 +199,11 @@ fn ringValuesMatchItems(ctx: *Ctx) void {
     }
 }
 
-fn isBytesAttribute(r: law.types.Record, id: u32) bool {
+fn isBytesAttribute(r: lw.heaps.Record, id: u32) bool {
     return r.shape == .bytes and law.isAttribute(r, id);
 }
 
-fn ownedBytesAttributes(ctx: *Ctx, heap: law.types.HeapKind, class: lw.catalog.Class.Code, id: u32) u32 {
+fn ownedBytesAttributes(ctx: *Ctx, heap: lw.heaps.Heap.Kind, class: lw.catalog.Class.Code, id: u32) u32 {
     const records = ctx.rows(.record);
     var owned: u32 = 0;
     for (ctx.rows(.object)) |o| {
@@ -292,7 +292,7 @@ const menu_owner_class = law.class(0x68);
 const menu_root_at = 24;
 const menu_root = "\x00\x00\x00\x08Menu Bar";
 
-fn ownedOpcodes(ctx: *Ctx, heap: law.types.HeapKind, class: lw.catalog.Class.Code, id: u32) u32 {
+fn ownedOpcodes(ctx: *Ctx, heap: lw.heaps.Heap.Kind, class: lw.catalog.Class.Code, id: u32) u32 {
     const records = ctx.rows(.record);
     var owned: u32 = 0;
     for (ctx.rows(.object)) |o| {
@@ -333,7 +333,7 @@ const graph_class = law.class(0x5e);
 const plot_image_slots = [_]u16{ 0x1f, 0x20, 0x21 };
 
 fn plotImageSlotsHold(ctx: *Ctx, records: law.Rows(.record), entry: u32) bool {
-    var it = law.children(law.types.Record, records, entry);
+    var it = law.children(lw.heaps.Record, records, entry);
     var n: usize = 0;
     while (it.next()) |k| : (n += 1) {
         const r = records[k];
@@ -354,7 +354,7 @@ fn plotImageLists(ctx: *Ctx) void {
     for (records, 0..) |r, k| {
         if (r.shape != .list or r.id != plot_image_list) continue;
         lists += 1;
-        var it = law.children(law.types.Record, records, @intCast(k));
+        var it = law.children(lw.heaps.Record, records, @intCast(k));
         while (it.next()) |e| {
             if (records[e].shape != .list or records[e].id != entry_group or !plotImageSlotsHold(ctx, records, e)) ctx.fail(.record, e, "an entry of list 0x242 that does not hold the slots 0x1f, 0x20 and 0x21", .{});
         }

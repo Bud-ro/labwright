@@ -34,7 +34,7 @@ test "every record form frames into one row and is written back byte for byte" {
     try testing.expectEqual(recs.len, recs[0].end);
     try testing.expectEqual(5, recs[0].value);
     try testing.expectEqual(0x123, recs[0].extent);
-    const shapes = [_]api.RecordShape{ .object, .number, .number, .number, .number, .number, .number, .number, .bytes, .bytes, .bytes, .bytes, .reference, .reference, .reference, .list, .list, .list, .token, .token, .token, .object, .list };
+    const shapes = [_]lw.heaps.Record.Shape{ .object, .number, .number, .number, .number, .number, .number, .number, .bytes, .bytes, .bytes, .bytes, .reference, .reference, .reference, .list, .list, .list, .token, .token, .token, .object, .list };
     try testing.expectEqual(shapes.len, recs.len);
     for (shapes, 0..) |s, i| try testing.expectEqual(s, recs[i].shape);
     try testing.expect(recs[6].flags.one);
@@ -54,8 +54,8 @@ test "every record form frames into one row and is written back byte for byte" {
     try testing.expect(recs[21].flags.wide_oid);
     const items = d.held(.item);
     try testing.expectEqual(7, items.len);
-    try testing.expectEqual(api.ItemKind.wide_oid, items[4].kind);
-    try testing.expectEqual(api.ItemKind.number_fa, items[6].kind);
+    try testing.expectEqual(lw.heaps.Item.Kind.wide_oid, items[4].kind);
+    try testing.expectEqual(lw.heaps.Item.Kind.number_fa, items[6].kind);
     try testing.expectEqual(3, items[6].value);
     try testing.expectEqual(0x20000, items[4].value);
     const s = d.held(.section)[1];
@@ -96,11 +96,11 @@ test "a c heap's stream frames into records whose objects and references hold no
     try testing.expectEqual(0, h.rest.len);
     try testing.expectEqual(c_values, h.values.count);
     const recs = h.records.of(d.held(.record));
-    const shapes = [_]api.RecordShape{ .object, .number, .reference, .reference, .object };
+    const shapes = [_]lw.heaps.Record.Shape{ .object, .number, .reference, .reference, .object };
     try testing.expectEqual(shapes.len, recs.len);
     for (shapes, recs) |s, r| try testing.expectEqual(s, r.shape);
-    const bare: api.RecordFlags = .{ .bare_oid = true };
-    const empty: api.RecordFlags = .{ .void_oid = true };
+    const bare: lw.heaps.Record.Flags = .{ .bare_oid = true };
+    const empty: lw.heaps.Record.Flags = .{ .void_oid = true };
     try testing.expectEqual(bare, recs[0].flags);
     try testing.expectEqual(5, recs[0].extent);
     try testing.expectEqual(bare, recs[2].flags);

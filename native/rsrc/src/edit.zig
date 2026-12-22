@@ -19,7 +19,7 @@ const Table = api.Table;
 const Span = api.Span;
 const Rule = rules.Rule;
 const Refusal = api.Refusal;
-const RecordFlags = api.RecordFlags;
+const RecordFlags = lw.heaps.Record.Flags;
 const gpa = doc_file.gpa;
 
 pub const Edit = struct {
@@ -431,7 +431,7 @@ fn pairMisread(pair: ?u32, next_id_byte: u8, encoding: heap.Encoding) ?u32 {
     return if (heap.isListTag(next_id_byte, encoding)) row else null;
 }
 
-fn longListReadsOtherwise(rec: api.Record, items: []const api.Item) bool {
+fn longListReadsOtherwise(rec: lw.heaps.Record, items: []const lw.heaps.Item) bool {
     const flags = rec.flags;
     if (flags.short_list) return false;
     if (rec.extent == 0) return true;
@@ -441,7 +441,7 @@ fn longListReadsOtherwise(rec: api.Record, items: []const api.Item) bool {
     return false;
 }
 
-fn itemFits(item: api.Item, short: bool, encoding: heap.Encoding) bool {
+fn itemFits(item: lw.heaps.Item, short: bool, encoding: heap.Encoding) bool {
     return switch (item.kind) {
         .number => item.value <= std.math.maxInt(u16),
         .number_fa => !short and item.value <= std.math.maxInt(u16),
@@ -450,7 +450,7 @@ fn itemFits(item: api.Item, short: bool, encoding: heap.Encoding) bool {
     };
 }
 
-fn recordForm(rec: api.Record, items: []const api.Item, pool_len: usize, encoding: heap.Encoding) ?std.meta.FieldEnum(api.Record) {
+fn recordForm(rec: lw.heaps.Record, items: []const lw.heaps.Item, pool_len: usize, encoding: heap.Encoding) ?std.meta.FieldEnum(lw.heaps.Record) {
     if (rec.id > heap.max_id) return .id;
     const flags = rec.flags;
     const page = heap.pageOf(rec.id);

@@ -311,7 +311,7 @@ pub const lw_text_encoding_basis = names(api.derived_where_to_start.TextEncoding
 pub const lw_summary = names(api.derived_where_to_start.Summary);
 pub const lw_carries_basis = names(api.derived_where_to_start.CarriesBasis);
 pub const lw_class_role = names(lw.catalog.Class.Role);
-pub const lw_heap_kind = names(api.derived_where_to_start.HeapKind);
+pub const lw_heap_kind = names(lw.heaps.Heap.Kind);
 pub const lw_object_flags = names(api.derived_where_to_start.ObjectFlags);
 pub const lw_object = names(api.derived_where_to_start.Object);
 pub const lw_control_flags = names(api.derived_where_to_start.ControlFlags);
@@ -378,12 +378,12 @@ pub const lw_text = names(api.stored_the_container.Text);
 
 /// DRAFT: STORED: the heaps
 pub const stored_the_heaps: Note = .heading;
-pub const lw_heap = names(api.stored_the_heaps.Heap);
-pub const lw_record_shape = names(api.stored_the_heaps.RecordShape);
-pub const lw_record_flags = names(api.stored_the_heaps.RecordFlags);
-pub const lw_record = names(api.stored_the_heaps.Record);
-pub const lw_item_kind = names(api.stored_the_heaps.ItemKind);
-pub const lw_item = names(api.stored_the_heaps.Item);
+pub const lw_heap = names(lw.heaps.Heap);
+pub const lw_record_shape = names(lw.heaps.Record.Shape);
+pub const lw_record_flags = names(lw.heaps.Record.Flags);
+pub const lw_record = names(lw.heaps.Record);
+pub const lw_item_kind = names(lw.heaps.Item.Kind);
+pub const lw_item = names(lw.heaps.Item);
 
 /// DRAFT: STORED: types
 pub const stored_types: Note = .heading;
@@ -462,7 +462,7 @@ pub const lw_print = names(lw.sections.Print);
 pub const lw_metafile = names(lw.sections.Metafile);
 pub const lw_metafile_record = names(lw.sections.MetafileRecord);
 pub const lw_text_record = names(lw.sections.TextRecord);
-pub const lw_c_heap = names(api.stored_declared_sections.CHeap);
+pub const lw_c_heap = names(lw.heaps.CHeap);
 pub const lw_directory = names(lw.sections.Directory);
 pub const lw_directory_entry = names(lw.sections.DirectoryEntry);
 

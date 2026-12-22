@@ -2,7 +2,6 @@
 //! name, and each record id with the kind of value it holds. Each code is stated once, as a member of
 //! the enum of its heap or id space; a row names its member, and the derivations match the members.
 
-const api = @import("../api.zig");
 const lw = @import("../labwright_rsrc.zig");
 const pool = @import("pool.zig");
 
@@ -478,14 +477,14 @@ pub const TokenId = enum(u16) {
 };
 // zlinter-enable field_naming
 
-fn ClassOf(comptime heap: api.HeapKind) type {
+fn ClassOf(comptime heap: lw.heaps.Heap.Kind) type {
     return switch (heap) {
         .diagram => DiagramClass,
         .panel => PanelClass,
     };
 }
 
-fn class(comptime key: @EnumLiteral(), comptime heap: api.HeapKind, comptime role: lw.catalog.Class.Role, comptime standing: lw.catalog.Standing, comptime name: []const u8) pool.Entry(lw.catalog.Class) {
+fn class(comptime key: @EnumLiteral(), comptime heap: lw.heaps.Heap.Kind, comptime role: lw.catalog.Class.Role, comptime standing: lw.catalog.Standing, comptime name: []const u8) pool.Entry(lw.catalog.Class) {
     const member: ClassOf(heap) = key;
     return .{ .row = .{ .code = @fromBackingInt(@backingInt(member)), .heap = heap, .role = role, .standing = standing, .reserved = .zero, .name = .empty, .key = .empty }, .texts = .{ name, @tagName(member) } };
 }

@@ -274,7 +274,7 @@ pub fn ownRecords(records: Rows(.record), object: types.Object) OwnRecords {
     return .{ .records = records, .at = r + 1, .end = records[r].end };
 }
 
-pub fn isAttribute(r: types.Record, id: u32) bool {
+pub fn isAttribute(r: lw.heaps.Record, id: u32) bool {
     return r.id == id and (r.shape == .number or (r.shape == .bytes and !r.flags.opcode));
 }
 
@@ -369,13 +369,13 @@ fn opcodeNamed(name: []const u8) u32 {
     return none;
 }
 
-pub fn isOpcode(r: types.Record, id: u32) bool {
+pub fn isOpcode(r: lw.heaps.Record, id: u32) bool {
     return r.shape == .bytes and r.flags.opcode and r.id & byte_mask == id;
 }
 
 const no_class: lw.catalog.Class.Code = @fromBackingInt(std.math.maxInt(u16));
 
-fn classKeyed(heap: types.HeapKind, key: []const u8) lw.catalog.Class.Code {
+fn classKeyed(heap: lw.heaps.Heap.Kind, key: []const u8) lw.catalog.Class.Code {
     for (catalog(.class)) |k| {
         if (k.heap == heap and std.mem.eql(u8, catalogText(k.key), key)) return k.code;
     }
@@ -387,7 +387,7 @@ pub fn classOf(o: types.Object) ?lw.catalog.Class {
     return if (r == no_row) null else catalog(.class)[r];
 }
 
-pub fn idSpace(r: types.Record) lw.catalog.Attribute.IdSpace {
+pub fn idSpace(r: lw.heaps.Record) lw.catalog.Attribute.IdSpace {
     return switch (r.shape) {
         .number => .attribute,
         .bytes => if (r.flags.opcode) .opcode else .attribute,

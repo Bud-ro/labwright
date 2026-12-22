@@ -285,7 +285,7 @@ pub fn tagsReadInto(comptime body: Table) []const Tag {
 /// DRAFT: The tag of the sections that hold the object heaps of each kind, by `api.HeapKind`.
 pub const heap_tags = [_]Tag{ tagOf(.BDHb), tagOf(.FPHb) };
 
-pub fn heapTag(kind: api.HeapKind) Tag {
+pub fn heapTag(kind: lw.heaps.Heap.Kind) Tag {
     return heap_tags[@backingInt(kind)];
 }
 

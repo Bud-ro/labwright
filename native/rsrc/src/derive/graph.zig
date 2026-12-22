@@ -117,7 +117,7 @@ pub const ObjectGraph = struct {
     doc: *const Doc,
     objects: []const api.Object,
     references: []const api.Reference,
-    records: []const api.Record,
+    records: []const lw.heaps.Record,
     pool: []const u8,
     facts: []Facts,
     ranges: []Range,
@@ -305,7 +305,7 @@ const RefIter = struct {
     }
 };
 
-fn numberValue(rec: api.Record) u32 {
+fn numberValue(rec: lw.heaps.Record) u32 {
     return if (rec.flags.one) 1 else rec.value;
 }
 
@@ -324,7 +324,7 @@ fn rectOf(bytes: []const u8) Rect {
 
 const Scope = struct { end: u32, object: u32, capture: bool, array_index: bool = false };
 
-fn scanHeap(c: *ObjectGraph, kind: api.HeapKind, first_record: u32, count: u32, next_object: *u32, scopes: *std.ArrayList(Scope)) error{OutOfMemory}!void {
+fn scanHeap(c: *ObjectGraph, kind: lw.heaps.Heap.Kind, first_record: u32, count: u32, next_object: *u32, scopes: *std.ArrayList(Scope)) error{OutOfMemory}!void {
     scopes.clearRetainingCapacity();
     var capture_owner: u32 = none;
     var index_owner: u32 = none;
@@ -467,7 +467,7 @@ fn scanHeap(c: *ObjectGraph, kind: api.HeapKind, first_record: u32, count: u32, 
     }
 }
 
-fn formatWord(rec: api.Record) bool {
+fn formatWord(rec: lw.heaps.Record) bool {
     if (rec.extent == 0 or rec.extent > @sizeOf(u32)) return false;
     var buf: [@sizeOf(u32)]u8 = undefined;
     std.mem.writeInt(u32, &buf, rec.value, .big);
@@ -579,7 +579,7 @@ fn init(doc: *const Doc, objects: []const api.Object, references: []const api.Re
     var next_object: u32 = 0;
     const sections = doc.held(.section);
     const heaps = doc.held(.heap);
-    for ([_]api.HeapKind{ .diagram, .panel }) |kind| {
+    for ([_]lw.heaps.Heap.Kind{ .diagram, .panel }) |kind| {
         const tag = codes.heapTag(kind);
         for (sections) |s| {
             if (s.tag != tag or s.body_table != .heap) continue;

@@ -679,7 +679,7 @@ fn pre100UnstoredConstantsZero(ctx: *Ctx) void {
     for (ctx.rows(.constant), 0..) |k, i| {
         const object = k.object.get(o) orelse continue;
         if (object.heap != .diagram) continue;
-        var value: ?law.types.Record = null;
+        var value: ?lw.heaps.Record = null;
         var offset: ?u32 = null;
         var it = law.ownRecords(records, object);
         while (it.next()) |x| {
@@ -974,7 +974,7 @@ pub const laws = [_]law.Law{
         .{ .key = "timestamp", .count = 49 },
         .{ .key = "complex", .count = 11 },
     } },
-    .{ .name = "pre100_unstored_constants_zero", .statement = "a diagram constant that holds a defaultData record (0x25a) and whose tdOffset (0x127) names a type-map entry with UNSTORED11 (0x800) and no data slot holds zero bytes there; the constants of each record shape equal the pinned table", .needs = &.{ .constant, .object, .record, .heap, .type_map, .type_map_entry, .data_slot }, .check = pre100UnstoredConstantsZero, .expect = .{ .documents = 1, .violations = 1, .reason = "a variant constant whose defaultData holds 20 bytes that are not all zero; whether they are the flattened empty variant is not established" }, .key = .enumeration, .keyEnum = law.namer(law.types.RecordShape), .pins = &.{ .{ .key = "number", .count = 7 }, .{ .key = "bytes", .count = 25 } } },
+    .{ .name = "pre100_unstored_constants_zero", .statement = "a diagram constant that holds a defaultData record (0x25a) and whose tdOffset (0x127) names a type-map entry with UNSTORED11 (0x800) and no data slot holds zero bytes there; the constants of each record shape equal the pinned table", .needs = &.{ .constant, .object, .record, .heap, .type_map, .type_map_entry, .data_slot }, .check = pre100UnstoredConstantsZero, .expect = .{ .documents = 1, .violations = 1, .reason = "a variant constant whose defaultData holds 20 bytes that are not all zero; whether they are the flattened empty variant is not established" }, .key = .enumeration, .keyEnum = law.namer(lw.heaps.Record.Shape), .pins = &.{ .{ .key = "number", .count = 7 }, .{ .key = "bytes", .count = 25 } } },
     .{ .name = "constant_timestamps_dated", .statement = "a timestamp constant is the zero of 1904-01-01 00:00 UTC or a moment from 1970 to 2100", .needs = &.{.constant}, .check = constantTimestampsDated, .expect = .{ .documents = 4, .violations = 7, .reason = "one timestamp of -32400 s, nine hours before the zero, in a snippet of NI XNET frame timing, two waveform t0 constants of -9582782400 s, read from the default data of a LabVIEW 9.0 snippet, and four control default values of -9593251200 s, 1600-01-01 00:00 UTC, in two VIs" } },
     .{ .name = "constant_path_parts", .statement = "a path constant's parts are the components its body counts, end to end after its head, and its base is the type its body names; no other constant has parts", .needs = &.{ .constant, .derived_text }, .check = constantPathParts },
     .{ .name = "draw_rows_grouped", .statement = "the draw rows of each diagram and panel are contiguous, the diagrams first", .needs = &.{ .draw, .object }, .check = drawRowsGrouped },

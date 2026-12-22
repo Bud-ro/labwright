@@ -77,7 +77,7 @@ pub const Tag = extern struct {
 pub const Class = extern struct {
     /// DRAFT: the class code; with `heap` above it, (heap << 16) | code is the key
     code: Code,
-    heap: lw.api.HeapKind,
+    heap: lw.heaps.Heap.Kind,
     /// DRAFT: the part its objects play in the tree
     role: Role,
     standing: Standing,

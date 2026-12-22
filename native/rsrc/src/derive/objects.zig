@@ -168,7 +168,7 @@ const ObjectBuilder = struct {
     work: std.ArrayList(Work) = .empty,
     refs: std.ArrayList(api.Reference) = .empty,
     scopes: std.ArrayList(Scope) = .empty,
-    kind: api.HeapKind = .diagram,
+    kind: lw.heaps.Heap.Kind = .diagram,
     pre86_shared_structure_space: bool = false,
     packed_texts: []const doc_file.PackedText = &.{},
     packed_values: std.ArrayList(u32) = .empty,
@@ -210,7 +210,7 @@ const ObjectBuilder = struct {
     }
 };
 
-fn chromeId(kind: api.HeapKind) cat.AttributeId {
+fn chromeId(kind: lw.heaps.Heap.Kind) cat.AttributeId {
     return if (kind == .diagram) .structColor else .borderColor;
 }
 
@@ -233,7 +233,7 @@ fn captionText(bytes: []const u8) bool {
     return true;
 }
 
-fn numberBytes(rec: api.Record, buf: *[4]u8) []const u8 {
+fn numberBytes(rec: lw.heaps.Record, buf: *[4]u8) []const u8 {
     std.mem.writeInt(u32, buf, rec.value, .big);
     return buf[4 - rec.extent ..];
 }
@@ -437,7 +437,7 @@ fn correct(b: *ObjectBuilder, first: u32, end: u32) error{OutOfMemory}!void {
     }
 }
 
-fn classRole(kind: api.HeapKind, class_code: u16) Role {
+fn classRole(kind: lw.heaps.Heap.Kind, class_code: u16) Role {
     for (cat.classes) |c| {
         if (@backingInt(c.code) == class_code and c.heap == kind) return c.role;
     }
@@ -497,7 +497,7 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     const sections = doc.held(.section);
     const heaps = doc.held(.heap);
     var spans: [2]struct { first: u32, end: u32 } = undefined;
-    for ([_]api.HeapKind{ .diagram, .panel }, 0..) |kind, k| {
+    for ([_]lw.heaps.Heap.Kind{ .diagram, .panel }, 0..) |kind, k| {
         const tag = codes.heapTag(kind);
         b.kind = kind;
         const kind_first: u32 = @intCast(b.objects.items.len);
@@ -536,7 +536,7 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
         }
         obj.colors = x.colors;
     }
-    for ([_]api.HeapKind{ .diagram, .panel }, 0..) |kind, k| {
+    for ([_]lw.heaps.Heap.Kind{ .diagram, .panel }, 0..) |kind, k| {
         b.kind = kind;
         bubbleLabels(&b, spans[k].first, spans[k].end);
     }

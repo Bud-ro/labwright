@@ -1,5 +1,7 @@
-const lw = @import("../../labwright_rsrc.zig");
-const schema = @import("../../schema.zig");
+//! DRAFT: The heaps of a file: their records and items.
+
+const lw = @import("labwright_rsrc.zig");
+const schema = @import("schema.zig");
 const Ref = lw.Ref;
 const Run = lw.Run;
 const Meta = schema.Meta;
@@ -19,43 +21,35 @@ pub const Heap = extern struct {
         .layer = .stored,
         .placed_fields = true,
     };
+
+    /// DRAFT: Which heap an object belongs to.
+    pub const Kind = enum(u8) {
+        /// DRAFT: the block diagram: the heap of a BDHb section, or of a BDHc section
+        diagram,
+        /// DRAFT: the front panel: the heap of an FPHb section, or of an FPHc section
+        panel,
+    };
 };
 
-/// DRAFT: What a record is. The comment of each shape says what lw_record.value and lw_record.extent hold.
-pub const RecordShape = enum(u8) {
-    /// DRAFT: opens an object. value: its oid. extent: its class code
-    object,
-    /// DRAFT: opens a list scope. value: its first row of LW_T_ITEM. extent: its item count
-    list,
-    /// DRAFT: an attribute that holds a number. value: the number. extent: the bytes it took, 0 to 4
-    number,
-    /// DRAFT: an attribute that holds bytes. value: their offset in the pool. extent: their length
-    bytes,
-    /// DRAFT: names another object. value: its oid. extent: 0
-    reference,
-    /// DRAFT: two bytes that open nothing. value: the first of them
-    token,
-};
+/// DRAFT: A heap in the c encoding: a BDHc or FPHc section. Its records are read by the rules of lw_record,
+/// except that an object or reference holds no oid (LW_RECORD_FLAG_BARE_OID, LW_RECORD_FLAG_VOID_OID).
+///
+/// File layout: a big-endian u32 that counts the bytes after it, the stream of records, a table of
+/// big-endian u16 values, and a big-endian u32 that gives the table's length in bytes.
+pub const CHeap = extern struct {
+    section: Ref(.section),
+    /// DRAFT: the records of the stream
+    records: Run(.record),
+    /// DRAFT: what follows the last record of the stream the reader could frame
+    rest: Undecoded,
+    /// DRAFT: the values of the table, in order
+    values: Run(.word),
 
-/// DRAFT: Bits of lw_record.flags. All are clear in a record of lw_heap written the usual way.
-pub const RecordFlags = packed struct(u8) {
-    /// DRAFT: a length is written in the next wider of its three forms than it needs
-    long_length: bool = false,
-    /// DRAFT: the oid of an object or reference fits two bytes and is written in six
-    wide_oid: bool = false,
-    /// DRAFT: the scope this record opens is never closed
-    unclosed: bool = false,
-    /// DRAFT: an LW_RECORD_SHAPE_BYTES record whose id is an opcode, not an attribute id
-    opcode: bool = false,
-    /// DRAFT: an LW_RECORD_SHAPE_NUMBER record of no bytes that stands for 1, not 0
-    one: bool = false,
-    /// DRAFT: an LW_RECORD_SHAPE_LIST record whose items share one tag byte
-    short_list: bool = false,
-    /// DRAFT: an object or reference of lw_c_heap whose tag 0xfd has no oid after it; value: 0
-    bare_oid: bool = false,
-    /// DRAFT: an object or reference of lw_c_heap with the tag 0xf8 in place of 0xfd and no oid after it;
-    /// value: 0
-    void_oid: bool = false,
+    pub const meta: Meta(CHeap) = .{
+        .table = .c_heap,
+        .layer = .stored,
+        .placed_fields = true,
+    };
 };
 
 /// DRAFT: One record of a heap. The rows are every record of every heap, in file order. Some records open a
@@ -88,8 +82,8 @@ pub const Record = extern struct {
     /// the description's selector of this field gives it; an LW_RECORD_SHAPE_OBJECT record's id is
     /// documented in none
     id: u16,
-    shape: RecordShape,
-    flags: RecordFlags,
+    shape: Shape,
+    flags: Flags,
     /// DRAFT: by shape. Which bytes of LW_RECORD_SHAPE_BYTES records are undecoded, LW_T_UNDECODED_RANGE
     /// says
     value: u32,
@@ -113,27 +107,64 @@ pub const Record = extern struct {
             select(Record, .value, .shape, &.{ .{ .when = .object, .is = .int }, .{ .when = .list, .is = .{ .rows = .item } }, .{ .when = .number, .is = .int }, .{ .when = .bytes, .is = .span }, .{ .when = .reference, .is = .int }, .{ .when = .token, .is = .int } }, .nothing),
         },
     };
-};
 
-/// DRAFT: How an item of a list is written.
-pub const ItemKind = enum(u32) {
-    number,
-    /// DRAFT: an oid written in two bytes
-    oid,
-    /// DRAFT: an oid written in six bytes
-    wide_oid,
-    /// DRAFT: a number under the item tag 0xfa; how it differs from LW_ITEM_KIND_NUMBER is not established
-    number_fa,
+    /// DRAFT: What a record is. The comment of each shape says what lw_record.value and lw_record.extent hold.
+    pub const Shape = enum(u8) {
+        /// DRAFT: opens an object. value: its oid. extent: its class code
+        object,
+        /// DRAFT: opens a list scope. value: its first row of LW_T_ITEM. extent: its item count
+        list,
+        /// DRAFT: an attribute that holds a number. value: the number. extent: the bytes it took, 0 to 4
+        number,
+        /// DRAFT: an attribute that holds bytes. value: their offset in the pool. extent: their length
+        bytes,
+        /// DRAFT: names another object. value: its oid. extent: 0
+        reference,
+        /// DRAFT: two bytes that open nothing. value: the first of them
+        token,
+    };
+
+    /// DRAFT: Bits of lw_record.flags. All are clear in a record of lw_heap written the usual way.
+    pub const Flags = packed struct(u8) {
+        /// DRAFT: a length is written in the next wider of its three forms than it needs
+        long_length: bool = false,
+        /// DRAFT: the oid of an object or reference fits two bytes and is written in six
+        wide_oid: bool = false,
+        /// DRAFT: the scope this record opens is never closed
+        unclosed: bool = false,
+        /// DRAFT: an LW_RECORD_SHAPE_BYTES record whose id is an opcode, not an attribute id
+        opcode: bool = false,
+        /// DRAFT: an LW_RECORD_SHAPE_NUMBER record of no bytes that stands for 1, not 0
+        one: bool = false,
+        /// DRAFT: an LW_RECORD_SHAPE_LIST record whose items share one tag byte
+        short_list: bool = false,
+        /// DRAFT: an object or reference of lw_c_heap whose tag 0xfd has no oid after it; value: 0
+        bare_oid: bool = false,
+        /// DRAFT: an object or reference of lw_c_heap with the tag 0xf8 in place of 0xfd and no oid after it;
+        /// value: 0
+        void_oid: bool = false,
+    };
 };
 
 /// DRAFT: One item of a record that is a list.
 pub const Item = extern struct {
     /// DRAFT: a number or an oid
     value: u32,
-    kind: ItemKind,
+    kind: Kind,
 
     pub const meta: Meta(Item) = .{
         .table = .item,
         .layer = .stored,
+    };
+
+    /// DRAFT: How an item of a list is written.
+    pub const Kind = enum(u32) {
+        number,
+        /// DRAFT: an oid written in two bytes
+        oid,
+        /// DRAFT: an oid written in six bytes
+        wide_oid,
+        /// DRAFT: a number under the item tag 0xfa; how it differs from LW_ITEM_KIND_NUMBER is not established
+        number_fa,
     };
 };

@@ -8,9 +8,7 @@ const schema = @import("schema.zig");
 pub const derived_where_to_start = @import("api/derived.zig");
 pub const editing = @import("api/editing.zig");
 pub const header = @import("api/header.zig");
-pub const stored_declared_sections = @import("api/stored/declared_sections.zig");
 pub const stored_the_container = @import("api/stored/container.zig");
-pub const stored_the_heaps = @import("api/stored/heaps.zig");
 
 pub const none = schema.none;
 pub const no_table = schema.no_table;
@@ -35,7 +33,6 @@ pub const TextEncoding = derived_where_to_start.TextEncoding;
 pub const TextEncodingBasis = derived_where_to_start.TextEncodingBasis;
 pub const Summary = derived_where_to_start.Summary;
 pub const CarriesBasis = derived_where_to_start.CarriesBasis;
-pub const HeapKind = derived_where_to_start.HeapKind;
 pub const ObjectFlags = derived_where_to_start.ObjectFlags;
 pub const Object = derived_where_to_start.Object;
 pub const ControlFlags = derived_where_to_start.ControlFlags;
@@ -94,12 +91,3 @@ pub const derived_word = stored_the_container.derived_word;
 pub const Text = stored_the_container.Text;
 pub const text = stored_the_container.text;
 pub const derived_text = stored_the_container.derived_text;
-
-pub const Heap = stored_the_heaps.Heap;
-pub const RecordShape = stored_the_heaps.RecordShape;
-pub const RecordFlags = stored_the_heaps.RecordFlags;
-pub const Record = stored_the_heaps.Record;
-pub const ItemKind = stored_the_heaps.ItemKind;
-pub const Item = stored_the_heaps.Item;
-
-pub const CHeap = stored_declared_sections.CHeap;

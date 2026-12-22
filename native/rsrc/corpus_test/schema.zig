@@ -239,7 +239,7 @@ fn readDefaults(ctx: *Ctx) std.ArrayList(u32) {
     return out;
 }
 
-fn payloadRead(read: []const u32, r: law.types.Record) bool {
+fn payloadRead(read: []const u32, r: lw.heaps.Record) bool {
     const space: lw.catalog.Attribute.IdSpace = if (r.flags.opcode) .opcode else .attribute;
     if (!readPayload(space, r.id)) return false;
     if (space != .attribute or r.id != default_data) return true;

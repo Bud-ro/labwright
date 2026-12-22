@@ -640,7 +640,7 @@ fn pre90CHeapDecode(b: *Builder, r: *Cursor, section: u32) Error!Head {
     return .{ .table = .c_heap, .row = try push(&b.tables.c_heap, row) };
 }
 
-fn pre90CHeapEncode(w: Encoder, row: api.CHeap, at: u32) error{ OutOfMemory, Invalid }!void {
+fn pre90CHeapEncode(w: Encoder, row: lw.heaps.CHeap, at: u32) error{ OutOfMemory, Invalid }!void {
     const vs = try w.slice(.word, row.values);
     const records = try w.slice(.record, row.records);
     const items = w.tb.get(.item);
