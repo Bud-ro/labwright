@@ -126,13 +126,14 @@ const Placer = struct {
         return if (e.flags.has_meets) rectOf(e.meets) else null;
     }
 
-    fn owner(p: *const Placer, e: u32) u32 {
-        return if (e == none) none else p.graph.parent(e);
+    fn owner(p: *const Placer, e: u32) ?u32 {
+        return if (e == none) null else p.graph.parent(e);
     }
 
-    fn inkEdge(p: *const Placer, object: u32, axis: Axis, cross: i32, s: i32) ?i32 {
-        if (object == none or meet.iconKey(p.graph, object) == null) return null;
-        const b = p.graph.bounds(object) orelse return null;
+    fn inkEdge(p: *const Placer, object: ?u32, axis: Axis, cross: i32, s: i32) ?i32 {
+        const o = object orelse return null;
+        if (meet.iconKey(p.graph, o) == null) return null;
+        const b = p.graph.bounds(o) orelse return null;
         if (!axis.other().spans(b, cross)) return null;
         return if (s >= 0) axis.low(b) else axis.high(b);
     }
@@ -186,7 +187,7 @@ const Placer = struct {
 
     fn extendIntoSink(p: *Placer, wire: lw.diagram.Wire, path: wires.Path, sink: Rect) error{OutOfMemory}!void {
         const far = p.objectAt(wire, wire.ends.count - 1);
-        const far_obj = if (far == none) none else p.graph.boundedOwner(far);
+        const far_obj = if (far == none) null else p.graph.boundedOwner(far);
         const pts = p.pts.items;
         const last = pts[pts.len - 1];
         if (path.closing) |step| {
@@ -320,8 +321,7 @@ const Placer = struct {
         if (p.meetsOf(wire, i)) |m| if (m.positive()) {
             return .{ .at = if (low_side) axis.high(m) else axis.low(m) -% 1 };
         };
-        const o = p.owner(p.objectAt(wire, i));
-        if (o == none) return null;
+        const o = p.owner(p.objectAt(wire, i)) orelse return null;
         if (p.inkEdge(o, axis, cross, if (low_side) -1 else 1)) |edge| return .{ .at = if (low_side) edge else edge -% 1, .icon = true };
         const b = p.graph.bounds(o) orelse return null;
         if (!axis.other().spans(b, cross)) return null;
@@ -344,9 +344,8 @@ const Placer = struct {
             if (p.meetsOf(wire, head) != null) continue;
             const he = p.objectAt(wire, head);
             const terminal = meet.primitiveTerminal(p.graph, he);
-            const head_owner = p.owner(he);
+            const head_owner = p.owner(he) orelse return;
             const closing = closingSign(r, dir);
-            if (head_owner == none) return;
             const head_box = p.graph.bounds(head_owner) orelse return;
             const start = midpoint(a);
             const bend: Point = .{ .x = start.x +% dir.dx() *% len0, .y = start.y +% dir.dy() *% len0 };
@@ -401,8 +400,7 @@ const Placer = struct {
             const t = meet.primitiveTerminal(p.graph, he) orelse return;
             const cataloged = axis.across(t) orelse return;
             if (cataloged != arrival) return;
-            const ho = p.owner(he);
-            if (ho == none) return;
+            const ho = p.owner(he) orelse return;
             const edge = p.inkEdge(ho, axis, arrival, s) orelse return;
             const border = if (s > 0) axis.high(a) else axis.low(a) -% 1;
             p.tipsAt(pair[0], pair[1], .stub_straight);

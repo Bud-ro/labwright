@@ -281,10 +281,7 @@ fn bubble(c: *const ObjectGraph, found: []Found) error{OutOfMemory}!void {
     for (found) |*f| {
         if (f.kind != .help and f.kind != .tip) continue;
         if (c.objects[f.object].has_bounds.set) continue;
-        const parent = c.parent(f.object);
-        if (parent == none) continue;
-        const target = c.boundedOwner(parent);
-        if (target == none) continue;
+        const target = c.boundedOwner(c.parent(f.object) orelse continue) orelse continue;
         if (has[target] & bit.of(f.kind) != 0) {
             f.object = none;
             continue;
@@ -348,7 +345,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
         for (w.runs.items[own.first..][0..own.count]) |run| try runs.append(gpa, .{ .start = run.start, .font = fontRow(table, run.font), .color = .from(run.color) });
         const font: lw.Optional(lw.Ref(.font)) = if (own.count != 0) runs.items[first].font else .none;
         if (font.value()) |f| flags.bold = f.at(fonts).weight == bold_weight;
-        try labels.append(gpa, .{ .object = .of(r), .owner = .of(c.parent(r)), .flags = flags, .font = font, .runs = .{ .first = .of(first), .count = own.count }, .part_role = .from(role_of[r]) });
+        try labels.append(gpa, .{ .object = .of(r), .owner = .of(@backingInt(o.parent)), .flags = flags, .font = font, .runs = .{ .first = .of(first), .count = own.count }, .part_role = .from(role_of[r]) });
     }
     const t = try texts.toOwnedSlice(gpa);
     errdefer gpa.free(t);

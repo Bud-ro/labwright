@@ -141,13 +141,11 @@ fn itemSource(c: *const ObjectGraph, display: u32) u32 {
     for (display + 1..c.objects[display].end) |ri| {
         const r: u32 = @intCast(ri);
         if (!hasItems(c, r)) continue;
-        var p = c.parent(r);
-        var depth: u32 = 0;
-        while (p != none and depth < bubble_depth) : (depth += 1) {
-            if (ObjectGraph.isControlTerminal(c.class(p))) break;
-            p = c.parent(p);
-        }
-        if (p == display and depth < bubble_depth) return r;
+        var it = c.ancestors(r).upTo(bubble_depth);
+        while (it.next()) |p| if (ObjectGraph.isControlTerminal(c.class(p))) {
+            if (p == display) return r;
+            break;
+        };
     }
     return none;
 }

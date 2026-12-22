@@ -156,10 +156,8 @@ pub const Index = struct {
         const c = x.graph;
         const t = x.endpointTerminal(e);
         if (t == none) return x.constantBounds(e) == null;
-        const p = c.parent(t);
-        if (p == none) return false;
-        const frame = c.boundedOwner(p);
-        return frame != none and c.objects[frame].role == .structure;
+        const frame = c.boundedOwner(c.parent(t) orelse return false) orelse return false;
+        return c.objects[frame].role == .structure;
     }
 };
 

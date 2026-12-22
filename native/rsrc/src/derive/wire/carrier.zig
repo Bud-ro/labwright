@@ -198,17 +198,17 @@ fn typeOf(c: *const ObjectGraph, row: u32) u32 {
 }
 
 fn cluster(c: *const ObjectGraph, t: *const Types, end: u32, array: bool) u32 {
-    var row = end;
+    var at: ?u32 = if (end == none) null else end;
     for (0..parent_steps) |step| {
-        if (row == none) return none;
-        const own = if (step == 0) c.endType(row) else typeOf(c, row);
+        const row = at orelse return none;
+        const own = if (step == 0) c.endType(row) else c.typeOf(row);
         const level = if (array) t.element(own) else own;
         if (t.clusterBase(level) != none) return if (array) own else level;
         if (!array and step == 0 and t.isArray(own) and t.dims(own) == 1) {
             const e = t.element(own);
             if (t.clusterBase(e) != none) return e;
         }
-        row = c.parent(row);
+        at = c.parent(row);
     }
     return none;
 }

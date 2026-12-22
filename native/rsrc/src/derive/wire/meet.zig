@@ -31,8 +31,7 @@ pub fn primitiveAttach(c: *const ObjectGraph, e: u32) ?Point {
 
 pub fn primitiveTerminal(c: *const ObjectGraph, e: u32) ?Partial {
     if (e == none or c.class(e) != .terminal_holder) return null;
-    const p = c.parent(e);
-    if (p == none) return null;
+    const p = c.parent(e) orelse return null;
     const box = c.bounds(p) orelse return null;
     const key = iconKey(c, p) orelse return null;
     var index: u16 = 0;

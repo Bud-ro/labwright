@@ -147,8 +147,13 @@ pub fn isDiagram(c: *const ObjectGraph, r: u32) bool {
     return c.objects[r].heap == .diagram;
 }
 
-pub fn parent(c: *const ObjectGraph, r: u32) u32 {
-    return c.objects[r].parent.index() orelse none;
+pub fn parent(c: *const ObjectGraph, r: u32) ?u32 {
+    return c.objects[r].parent.index();
+}
+
+/// DRAFT: The parent of `r`, its parent, and so on to the root, nearest first.
+pub fn ancestors(c: *const ObjectGraph, r: u32) Ancestors {
+    return .{ .c = c, .at = c.parent(r) };
 }
 
 pub fn children(c: *const ObjectGraph, r: u32) Children {
@@ -201,18 +206,15 @@ pub fn bounds(c: *const ObjectGraph, r: u32) ?Rect {
     return .{ .left = o.bounds.left, .top = o.bounds.top, .right = o.bounds.right, .bottom = o.bounds.bottom };
 }
 
-pub fn boundedOwner(c: *const ObjectGraph, r: u32) u32 {
-    var at = r;
-    while (at != none) : (at = c.parent(at)) {
-        if (c.objects[at].has_bounds.set) return at;
-    }
-    return none;
+pub fn boundedOwner(c: *const ObjectGraph, r: u32) ?u32 {
+    if (c.objects[r].has_bounds.set) return r;
+    var it = c.ancestors(r);
+    while (it.next()) |a| if (c.objects[a].has_bounds.set) return a;
+    return null;
 }
 
-pub fn boundedOwnerBounds(c: *const ObjectGraph, r: u32) ?Rect {
-    if (r == none) return null;
-    const at = c.boundedOwner(r);
-    return if (at == none) null else c.bounds(at);
+pub fn boundedOwnerBounds(c: *const ObjectGraph, r: ?u32) ?Rect {
+    return c.bounds(c.boundedOwner(r orelse return null) orelse return null);
 }
 
 fn shownLabel(c: *const ObjectGraph, r: u32) ?u32 {
@@ -283,6 +285,25 @@ const Children = struct {
         if (it.at >= it.end) return null;
         const r = it.at;
         it.at = it.objects[r].end;
+        return r;
+    }
+};
+
+const Ancestors = struct {
+    c: *const ObjectGraph,
+    at: ?u32,
+    left: u32 = std.math.maxInt(u32),
+
+    /// DRAFT: The same walk, stopped after `n` ancestors.
+    pub fn upTo(it: Ancestors, n: u32) Ancestors {
+        return .{ .c = it.c, .at = it.at, .left = n };
+    }
+
+    pub fn next(it: *Ancestors) ?u32 {
+        if (it.left == 0) return null;
+        const r = it.at orelse return null;
+        it.left -= 1;
+        it.at = it.c.parent(r);
         return r;
     }
 };

@@ -169,13 +169,13 @@ fn hiddenFrames(s: *State) error{OutOfMemory}!void {
 
 fn reanchor(s: *const State, e: u32) ?Rect {
     const c = s.graph;
-    var cur = e;
-    var depth: u32 = 0;
-    while (cur != none and depth < ancestor_limit) : (depth += 1) {
-        if (!s.hidden[cur]) {
-            if (c.bounds(cur)) |b| if (b.positive()) return if (c.parent(cur) == none) null else b;
+    var cur: ?u32 = e;
+    for (0..ancestor_limit) |_| {
+        const r = cur orelse break;
+        if (!s.hidden[r]) {
+            if (c.bounds(r)) |b| if (b.positive()) return if (c.parent(r) == null) null else b;
         }
-        cur = c.parent(cur);
+        cur = c.parent(r);
     }
     return null;
 }
@@ -234,61 +234,39 @@ fn scaffolding(c: *const ObjectGraph, r: u32) bool {
     const code = c.class(r);
     if (code == .chrome or code == .pane or code == .polymorphic_selector) return true;
     if (code == .connector_terminal and c.bounds(r) == null) return true;
-    if (code == .io_name and c.parent(r) != none and c.class(c.parent(r)) == .refnum) return true;
+    if (code == .io_name and c.parent(r) != null and c.class(c.parent(r).?) == .refnum) return true;
     if (code == .numeric_display or code == .control_part or code == .terminal_cluster or code == .item_list) {
-        var p = c.parent(r);
-        var depth: u32 = 0;
-        while (p != none and depth < ancestor_limit) : (depth += 1) {
-            if (ObjectGraph.isControlTerminal(c.class(p))) return true;
-            p = c.parent(p);
-        }
+        var it = c.ancestors(r).upTo(ancestor_limit);
+        while (it.next()) |p| if (ObjectGraph.isControlTerminal(c.class(p))) return true;
     }
-    var p = c.parent(r);
-    var depth: u32 = 0;
-    while (p != none and depth < cluster_limit) : (depth += 1) {
-        if (c.class(p) == .cluster) {
-            if (c.bounds(p)) |b| if (b.width() <= shell_width and b.height() <= shell_height) return true;
-        }
-        p = c.parent(p);
-    }
+    var it = c.ancestors(r).upTo(cluster_limit);
+    while (it.next()) |p| if (c.class(p) == .cluster) {
+        if (c.bounds(p)) |b| if (b.width() <= shell_width and b.height() <= shell_height) return true;
+    };
     return false;
 }
 
 fn underConstant(c: *const ObjectGraph, r: u32) bool {
-    var p = c.parent(r);
-    var depth: u32 = 0;
-    while (p != none and depth < ancestor_limit) : (depth += 1) {
-        if (c.class(p) == .constant) return true;
-        p = c.parent(p);
-    }
+    var it = c.ancestors(r).upTo(ancestor_limit);
+    while (it.next()) |p| if (c.class(p) == .constant) return true;
     return false;
 }
 
 fn escapesConstant(c: *const ObjectGraph, r: u32) bool {
     var chain: [ancestor_limit]u32 = undefined;
     var n: usize = 0;
-    var p = c.parent(r);
-    var under = false;
-    while (p != none and n < ancestor_limit) {
-        if (c.class(p) == .constant) {
-            under = true;
-            break;
-        }
+    var it = c.ancestors(r).upTo(ancestor_limit);
+    const under = while (it.next()) |p| {
+        if (c.class(p) == .constant) break true;
         chain[n] = p;
         n += 1;
-        p = c.parent(p);
-    }
+    } else false;
     if (!under) return false;
-    var anchor: u32 = none;
     var k = n;
-    while (k > 0) {
+    const anchor = while (k > 0) {
         k -= 1;
-        if (c.bounds(chain[k])) |b| if (b.positive()) {
-            anchor = chain[k];
-            break;
-        };
-    }
-    if (anchor == none) return false;
+        if (c.bounds(chain[k])) |b| if (b.positive()) break chain[k];
+    } else return false;
     const box = c.bounds(anchor).?;
     for (chain[0..n]) |a| {
         const b = c.bounds(a) orelse continue;
@@ -308,16 +286,14 @@ fn escapesStructure(c: *const ObjectGraph, r: u32) bool {
     if (isTextLabelClass(c.class(r)) or role(c, r) == .wire) return false;
     const b = c.bounds(r) orelse return false;
     if (!b.positive()) return false;
-    var p = c.parent(r);
-    var depth: u32 = 0;
-    while (p != none and depth < ancestor_limit) : (depth += 1) {
+    var it = c.ancestors(r).upTo(ancestor_limit);
+    while (it.next()) |p| {
         if (c.class(p) == .wire) return false;
         if (role(c, p) == .structure) {
             if (c.bounds(p)) |box| if (box.positive()) {
                 return b.right <= box.left - escape_slack or b.left >= box.right + escape_slack or b.bottom <= box.top - escape_slack or b.top >= box.bottom + escape_slack;
             };
         }
-        p = c.parent(p);
     }
     return false;
 }
@@ -425,10 +401,11 @@ fn glyphs(s: *State, owner: []u32) error{OutOfMemory}!void {
         if (f.term_bmp == null or !box.positive() or !c.isDiagram(r)) continue;
         const d = s.attach.terminalDco(r);
         if (d != none and c.objects[d].flags.glyph_hidden) continue;
-        var p = c.parent(r);
-        var depth: u32 = 0;
-        while (p != none and role(c, p) != .structure and depth < terminal_limit) : (depth += 1) p = c.parent(p);
-        if (p == none or role(c, p) != .structure or !s.keep[p]) continue;
+        var it = c.ancestors(r).upTo(terminal_limit + 1);
+        const p = while (it.next()) |a| {
+            if (role(c, a) == .structure) break a;
+        } else continue;
+        if (!s.keep[p]) continue;
         const frame = c.bounds(p) orelse continue;
         const at = box.shift(frame.top, frame.left);
         if (taken.contains(at)) continue;
@@ -444,10 +421,8 @@ fn shellWraps(c: *const ObjectGraph, shell: u32, out: *std.ArrayList(lw.objects.
 }
 
 fn underControl(c: *const ObjectGraph, r: u32) bool {
-    var p = c.parent(r);
-    while (p != none) : (p = c.parent(p)) {
-        if (role(c, p) == .control) return true;
-    }
+    var it = c.ancestors(r);
+    while (it.next()) |p| if (role(c, p) == .control) return true;
     return false;
 }
 
@@ -565,8 +540,8 @@ fn phaseOf(s: *const State, visible: []const bool, r: u32) Phase {
 }
 
 fn selectsFrame(c: *const ObjectGraph, r: u32) bool {
-    const p = c.parent(r);
-    return p != none and role(c, p) == .structure;
+    const p = c.parent(r) orelse return false;
+    return role(c, p) == .structure;
 }
 
 fn chromeRank(code: cat.DiagramClass) u8 {

@@ -212,16 +212,14 @@ fn word(flags: lw.objects.Object.Flags) u32 {
 }
 
 pub fn frameOf(c: *const ObjectGraph, s: *const structures.Built, r: u32) u32 {
-    var p = c.parent(r);
-    while (p != none) : (p = c.parent(p)) {
-        if (s.frame_of[p] != none) return s.frame_of[p];
-    }
+    var it = c.ancestors(r);
+    while (it.next()) |p| if (s.frame_of[p] != none) return s.frame_of[p];
     return none;
 }
 
 fn inPlaceFrame(c: *const ObjectGraph, s: *const structures.Built, r: u32) bool {
-    const p = c.parent(r);
-    if (p == none or s.frame_of[p] == none) return false;
+    const p = c.parent(r) orelse return false;
+    if (s.frame_of[p] == none) return false;
     const st = s.frames.items[s.frame_of[p]].structure.get(s.structures.items) orelse return false;
     return st.kind == .in_place;
 }
@@ -233,13 +231,11 @@ fn rootOf(c: *const ObjectGraph, r: u32) u32 {
 }
 
 pub fn insideOf(c: *const ObjectGraph, s: *const structures.Built, node_of: []const u32, r: u32) u32 {
-    var p = c.parent(r);
-    while (p != none) : (p = c.parent(p)) {
+    var it = c.ancestors(r);
+    while (it.next()) |p| {
         if (c.objects[p].role != .frame or s.frame_of[p] != none) continue;
-        var q = c.parent(p);
-        while (q != none) : (q = c.parent(q)) {
-            if (node_of[q] != none) return node_of[q];
-        }
+        var up = c.ancestors(p);
+        while (up.next()) |q| if (node_of[q] != none) return node_of[q];
         return none;
     }
     return none;
@@ -330,8 +326,8 @@ const Builder = struct {
 
     fn inner(b: *Builder, structure: u32, h: u32) bool {
         const c = b.graph;
-        var p = c.parent(h);
-        while (p != none) : (p = c.parent(p)) {
+        var it = c.ancestors(h);
+        while (it.next()) |p| {
             if (c.class(p) != .frame) continue;
             const f = b.structures.frame_of[p];
             return f != none and b.structures.frames.items[f].structure.is(b.structures.structure_of[structure]);
@@ -439,8 +435,8 @@ const Builder = struct {
 
     fn belongs(b: *Builder, structure: u32, rec: u32) bool {
         const c = b.graph;
-        var p = c.parent(rec);
-        while (p != none) : (p = c.parent(p)) {
+        var it = c.ancestors(rec);
+        while (it.next()) |p| {
             if (p == structure) return true;
             if (c.class(p) != .terminal_holder and c.class(p) != .sequence_frame and roleOf(c.class(p)) == null) return false;
         }
@@ -481,12 +477,9 @@ const Builder = struct {
                     continue;
                 }
                 try b.holders(rec, &members);
-                var outer: u32 = none;
-                for (members.items) |m| if (c.parent(m) == structure) {
-                    outer = m;
-                    break;
-                };
-                if (outer == none) continue;
+                const outer = for (members.items) |m| {
+                    if (c.parent(m) == structure) break m;
+                } else continue;
                 if (bits == in_place_array_bits) {
                     side.anchor = outer;
                     b.anchor_of[n] = outer;
@@ -514,12 +507,11 @@ const Builder = struct {
         }
     }
 
-    fn nodeAbove(b: *Builder, r: u32) u32 {
-        var p = r;
-        while (p != none) : (p = b.graph.parent(p)) {
-            if (b.out.node_of[p] != none) return b.out.node_of[p];
-        }
-        return none;
+    fn nodeAbove(b: *Builder, r: u32) ?u32 {
+        if (b.out.node_of[r] != none) return b.out.node_of[r];
+        var it = b.graph.ancestors(r);
+        while (it.next()) |p| if (b.out.node_of[p] != none) return b.out.node_of[p];
+        return null;
     }
 
     fn orphans(b: *Builder) error{OutOfMemory}!void {
@@ -530,8 +522,7 @@ const Builder = struct {
             const owner = ref.owner.index();
             if (b.owner[h] != none or c.class(h) != .terminal_holder or c.class(owner) == .signal) continue;
             if (c.range_of[h] != c.range_of[owner]) continue;
-            const node = b.nodeAbove(owner);
-            if (node == none) continue;
+            const node = b.nodeAbove(owner) orelse continue;
             const owner_role = roleOf(c.class(owner));
             try b.add(node, h, owner_role orelse .plain, .{ .auto_index = autoIndexes(c, owner) }, if (owner_role != null) owner else none);
         }
@@ -660,8 +651,7 @@ pub fn build(c: *const ObjectGraph, x: *const attach.Index, s: *const structures
         }
         if (code == .constant) {
             const n = try b.open(r, .constant, k.constant_of[r], frame);
-            const p = c.parent(r);
-            if (p != none and x.endpointConstant(p) == r) try b.add(n, p, .plain, .{}, none);
+            if (c.parent(r)) |p| if (x.endpointConstant(p) == r) try b.add(n, p, .plain, .{}, none);
             continue;
         }
         if (s.structure_of[r] != none) {
