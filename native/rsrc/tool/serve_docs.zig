@@ -19,7 +19,7 @@ pub fn main(init: std.process.Init) !void {
     const docs_path = argv.next() orelse return error.MissingDocsDirectory;
     const port = if (argv.next()) |text| try std.fmt.parseInt(u16, text, 10) else 0;
     var context: Context = .{ .gpa = init.gpa, .io = io, .docs = try Io.Dir.cwd().openDir(io, docs_path, .{}) };
-    const address = Io.net.IpAddress.parse("127.0.0.1", port) catch unreachable;
+    const address = try Io.net.IpAddress.parse("127.0.0.1", port);
     var listener = try address.listen(io, .{ .reuse_address = true });
     var url_buffer: [64]u8 = undefined;
     try Io.File.stdout().writeStreamingAll(io, try std.mem.print(&url_buffer, "http://127.0.0.1:{d}/\n", .{listener.socket.address.getPort()}));

@@ -3,7 +3,6 @@ const std = @import("std");
 const testing = std.testing;
 const api = lw.api;
 const gpa = testing.allocator;
-const graph = lw.internal.derive.graph;
 const cat = lw.internal.catalog.classes;
 const typeKey = lw.internal.section.types.keyOf;
 const DiagramClass = cat.DiagramClass;

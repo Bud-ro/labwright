@@ -81,13 +81,15 @@ const Range16 = struct {
 
 const State = enum(u8) { idle, busy, done };
 
+// zlinter-disable no_global_vars - the code-page table is inflated once per process, guarded by state
 var state: std.atomic.Value(State) = .init(.idle);
 var words: [pages.words]u16 = undefined;
+// zlinter-enable no_global_vars
 
 const deflated: [pages.deflated_len]u8 = blk: {
     @setEvalBranchQuota(pages.deflated.len * eval_per_char);
     var out: [pages.deflated_len]u8 = undefined;
-    const len = std.base64.standard.decoderWithIgnore("\n").decode(&out, pages.deflated) catch unreachable;
+    const len = std.base64.standard.decoderWithIgnore("\n").decode(&out, pages.deflated) catch @compileError("code_pages.deflated is not base64");
     if (len != out.len) @compileError("code_pages.deflated does not decode to deflated_len bytes");
     break :blk out;
 };

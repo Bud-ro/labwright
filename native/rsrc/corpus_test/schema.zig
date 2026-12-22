@@ -189,10 +189,6 @@ fn sizedValue(row: []const u8, f: rows.Field) u64 {
     return v;
 }
 
-fn sizedMask(size: u16) u64 {
-    return if (size >= 8) std.math.maxInt(u64) else (@as(u64, 1) << @intCast(8 * size)) - 1;
-}
-
 const zero_prefix = "zero_";
 
 fn zeroFieldsZero(ctx: *Ctx) void {

@@ -12,7 +12,6 @@ const maps = @import("maps.zig");
 const rules = @import("../rules.zig");
 const std = @import("std");
 const types = @import("types.zig");
-const Doc = doc_file.Doc;
 const Table = api.Table;
 const codes = @import("../catalog/codes.zig");
 const Tag = codes.Tag;

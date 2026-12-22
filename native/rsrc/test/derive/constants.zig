@@ -4,7 +4,6 @@ const testing = std.testing;
 const api = lw.api;
 const Doc = lw.Doc;
 const gpa = testing.allocator;
-const graph = lw.internal.derive.graph;
 const cat = lw.internal.catalog.classes;
 const DiagramClass = cat.DiagramClass;
 const diagram = @import("../fixtures/diagram.zig");

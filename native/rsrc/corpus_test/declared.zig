@@ -552,7 +552,7 @@ fn iconEditsFramed(ctx: *Ctx) void {
             }
             if (v.icon_edit != .none) {
                 framed += 1;
-            } else if (v.classed.len != 0) {} else ctx.fail(.tag_entry, i, "an icon editor value neither framed nor classed", .{});
+            } else if (v.classed.len == 0) ctx.fail(.tag_entry, i, "an icon editor value neither framed nor classed", .{});
         }
     }
     if (framed != ctx.rows(.icon_edit).len) ctx.fail(.icon_edit, law.none, "{d} rows for {d} framed values", .{ ctx.rows(.icon_edit).len, framed });
@@ -565,8 +565,9 @@ fn iconLayerForms(ctx: *Ctx) void {
         if (l.picture_form == .other) continue;
         const rows_in: i64 = @as(i64, l.rect_bottom) - l.rect_top;
         const columns: i64 = @as(i64, l.rect_right) - l.rect_left;
-        if (rows_in < 0 or columns < 0 or @as(i64, l.pixels.len) * bits_per_byte < rows_in * columns * l.depth)
+        if (rows_in < 0 or columns < 0 or @as(i64, l.pixels.len) * bits_per_byte < rows_in * columns * l.depth) {
             ctx.fail(.icon_layer, i, "{d} pixel bytes for {d} by {d} at depth {d}", .{ l.pixels.len, rows_in, columns, l.depth });
+        }
         if (l.picture_form == .pixmap and l.mask.len != 0) ctx.fail(.icon_layer, i, "a mask without opcode 0x28", .{});
     }
 }

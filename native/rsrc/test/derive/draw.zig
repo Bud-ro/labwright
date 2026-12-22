@@ -2,7 +2,6 @@ const lw = @import("labwright_rsrc");
 const std = @import("std");
 const testing = std.testing;
 const api = lw.api;
-const graph = lw.internal.derive.graph;
 const cat = lw.internal.catalog.classes;
 const draw = lw.internal.derive.draw;
 const DiagramClass = cat.DiagramClass;

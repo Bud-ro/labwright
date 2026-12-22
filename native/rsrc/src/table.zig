@@ -363,7 +363,7 @@ pub fn Optional(T: type) type {
         /// DRAFT: Whether the field can hold none.
         pub const nullable = true;
         /// DRAFT: The table the row belongs to, for an optional row reference.
-        pub const table = if (is_ref) T.table else {};
+        pub const table = if (is_ref) T.table else @as(void, {});
 
         /// DRAFT: The value, or null for none.
         pub fn value(o: Self) ?T {

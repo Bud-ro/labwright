@@ -9,8 +9,6 @@ const Span = law.lw.BytesSpan;
 
 const all_tables = std.enums.values(Table)[0..Table.count].*;
 
-const bases = std.enums.values(law.types.TextEncodingBasis);
-
 fn verdictOf(ctx: *Ctx) enc.Verdict {
     var spans: std.ArrayList(Span) = .empty;
     defer spans.deinit(ctx.worker.gpa);

@@ -22,7 +22,6 @@ const utf8_text = @import("utf8_text.zig");
 const wires_file = @import("wire/wires.zig");
 const Doc = doc_file.Doc;
 const Block = doc_file.Block;
-const Table = api.Table;
 const gpa = doc_file.gpa;
 
 const LinkGroup = doc_file.Group(.links);

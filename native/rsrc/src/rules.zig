@@ -31,7 +31,6 @@ pub fn isDeviation(r: Rule) bool {
     return deviationLen(r) != 0;
 }
 
-const no_table = api.no_table;
 pub const header_len = 32;
 pub const reserved_len = 12;
 const word_len = 4;

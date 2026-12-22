@@ -7,7 +7,6 @@ const classes = @import("classes.zig");
 const codes = @import("codes.zig");
 const primitives = @import("primitives.zig");
 const schema = @import("../schema.zig");
-const std = @import("std");
 const Table = api.Table;
 
 fn isText(T: type) bool {

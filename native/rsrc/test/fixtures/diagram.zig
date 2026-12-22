@@ -5,7 +5,6 @@ const api = lw.api;
 const heap = lw.internal.section.heap;
 const Doc = lw.Doc;
 const gpa = testing.allocator;
-const graph = lw.internal.derive.graph;
 const cat = lw.internal.catalog.classes;
 const structures = lw.internal.derive.structures;
 const DiagramClass = cat.DiagramClass;

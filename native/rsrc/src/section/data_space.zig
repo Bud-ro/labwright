@@ -7,7 +7,6 @@ const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const maps = @import("maps.zig");
 const rules = @import("../rules.zig");
-const std = @import("std");
 const types = @import("types.zig");
 const be32 = types.be32;
 const Builder = @import("../builder.zig").Builder;

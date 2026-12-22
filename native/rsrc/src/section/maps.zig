@@ -3,7 +3,6 @@
 
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
-const std = @import("std");
 const types = @import("types.zig");
 const be16 = types.be16;
 const be32 = types.be32;

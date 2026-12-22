@@ -67,6 +67,7 @@ fn unescape(in: []const u8, out: *Buffer) void {
     var i: usize = 0;
     while (i < in.len) {
         if (in[i] == '\\' and i + 2 < in.len and std.ascii.isHex(in[i + 1]) and std.ascii.isHex(in[i + 2])) {
+            // zlinter-disable-next-line no_swallow_error - both digits are hex, checked above
             a.add(&.{std.fmt.parseInt(u8, in[i + 1 .. i + 3], 16) catch unreachable});
             i += 3;
         } else {
@@ -176,7 +177,7 @@ fn selectorLabelsMatch(ctx: *Ctx) void {
             const set = is_true or is_error;
             const agrees = n == 1 and ((!set and ranges[0].low_bound == .open and ranges[0].high_bound == .inclusive) or
                 (ranges[0].low_bound == .single and ranges[0].low == @intFromBool(set)));
-            if (agrees) {} else ctx.fail(.structure, i, "label \"{s}\" over {d} ranges from {d}", .{ law.quote(&quoted, w), n, ranges[0].low });
+            if (!agrees) ctx.fail(.structure, i, "label \"{s}\" over {d} ranges from {d}", .{ law.quote(&quoted, w), n, ranges[0].low });
             continue;
         }
         var texts = false;
@@ -200,9 +201,9 @@ fn selectorLabelsMatch(ctx: *Ctx) void {
         var shown_text: [label_len]u8 = undefined;
         if (texts) {
             unescape(w, &alt);
-            if (std.mem.eql(u8, got.slice(), w) or std.mem.eql(u8, got.slice(), alt.slice())) {} else if (!blank) ctx.fail(.structure, i, "label \"{s}\", shown frame's values {s}", .{ law.quote(&quoted, w), law.quote(&shown_text, got.slice()) });
+            if (!blank and !std.mem.eql(u8, got.slice(), w) and !std.mem.eql(u8, got.slice(), alt.slice())) ctx.fail(.structure, i, "label \"{s}\", shown frame's values {s}", .{ law.quote(&quoted, w), law.quote(&shown_text, got.slice()) });
         } else {
-            if (std.mem.eql(u8, got.slice(), w) or (fromHex(w, &alt) and std.mem.eql(u8, got.slice(), alt.slice()))) {} else if (numericLabel(w)) ctx.fail(.structure, i, "label \"{s}\", shown frame's values {s}", .{ law.quote(&quoted, w), law.quote(&shown_text, got.slice()) });
+            if (!std.mem.eql(u8, got.slice(), w) and !(fromHex(w, &alt) and std.mem.eql(u8, got.slice(), alt.slice())) and numericLabel(w)) ctx.fail(.structure, i, "label \"{s}\", shown frame's values {s}", .{ law.quote(&quoted, w), law.quote(&shown_text, got.slice()) });
         }
     }
 }

@@ -6,7 +6,6 @@ const api = @import("api.zig");
 const builder = @import("builder.zig");
 const doc_file = @import("doc.zig");
 const heap = @import("section/heap.zig");
-const maps = @import("section/maps.zig");
 const rules = @import("rules.zig");
 const schema = @import("schema.zig");
 const std = @import("std");

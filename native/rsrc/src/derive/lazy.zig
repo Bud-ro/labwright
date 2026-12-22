@@ -9,7 +9,6 @@ const constants_file = @import("constants.zig");
 const coverage = @import("coverage.zig");
 const diagram = @import("diagram.zig");
 const doc_file = @import("../doc.zig");
-const encoding = @import("../text/encoding.zig");
 const extents = @import("../container/extents.zig");
 const graph = @import("graph.zig");
 const objects_file = @import("objects.zig");
