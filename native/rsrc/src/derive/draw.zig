@@ -560,7 +560,7 @@ fn phaseOf(s: *const State, visible: []const bool, r: u32) Phase {
         .decoration => .decoration,
         .structure => .structure,
         .wire => if (code == .signal and s.wires.wire_of[r] != none and visible[s.wires.wire_of[r]]) .wire else .wire_object,
-        else => .solid,
+        .unknown, .root, .frame, .node, .terminal, .terminal_cluster, .pane, .container, .control, .part => .solid,
     };
 }
 
@@ -660,7 +660,7 @@ fn rankedPhase(s: *const State, visible: []const bool, depth_order: []const u32,
         const key: i64 = switch (phase) {
             .wire_terminal => @as(i64, chromeRank(c.class(r))) << 32 | (appearance.get(r) orelse 0),
             .wire_object => 0,
-            else => -Rect.area(s.rect[r] orelse c.bounds(r) orelse no_rect),
+            .decoration, .wire, .structure, .selector, .solid, .label => -Rect.area(s.rect[r] orelse c.bounds(r) orelse no_rect),
         };
         ranked.appendAssumeCapacity(.{ .row = r, .key = key });
     }
@@ -754,7 +754,7 @@ fn captioned(s: *const State, r: u32) bool {
         .text_label => !o.flags.label_hidden,
         else => switch (role(c, r)) {
             .structure, .node => false,
-            else => o.label.len != 0 or s.constants.constant_of[r] != none,
+            .unknown, .root, .frame, .terminal, .terminal_cluster, .wire, .decoration, .pane, .container, .control, .part => o.label.len != 0 or s.constants.constant_of[r] != none,
         },
     };
 }

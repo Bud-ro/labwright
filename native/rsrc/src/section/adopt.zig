@@ -68,6 +68,7 @@ pub fn encode(tb: *const types.RowSource, t: Table, row: u32, out: *BodyWriter) 
     try encodeBody(tb, t, row, out);
     switch (t) {
         inline .heap_type_list, .data_space, .link_list, .picture => |k| try out.markField(k, row, .rest, out.at() - (try tb.one(k, row)).rest.len),
+        // zlinter-disable-next-line require_exhaustive_enum_switch - only these tables hold a rest field
         else => {},
     }
     try out.mark(t, row, at);
@@ -84,6 +85,7 @@ fn encodeBody(tb: *const types.RowSource, body_table: Table, row: u32, out: *Bod
             const v: links.View = .{ .view = &tb.view, .lists = tb.get(.link_list), .links = tb.get(.link), .parts = tb.get(.link_part) };
             try links.encode(&v, row, out);
         },
+        // zlinter-disable-next-line require_exhaustive_enum_switch - every other body table is a declared section
         else => |t| try declared.encode(tb, t, row, out),
     }
 }

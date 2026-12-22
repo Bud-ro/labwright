@@ -138,7 +138,7 @@ const Int = enum {
     fn endian(i: Int) std.lang.Endian {
         return switch (i) {
             .le16, .le32 => .little,
-            else => .big,
+            .u8, .be16, .be32 => .big,
         };
     }
 };
@@ -219,7 +219,7 @@ fn textLayout(comptime f: TextForm) Layout {
         .slots => &.{ many(.text, "texts", .{ .counter = .{ .prefix = .be32 }, .stride = slot_len }, pascal_text), rest("rest") },
         .counted_list => &.{ many(.text, "texts", .{ .counter = .until_end }, counted_text), rest("rest") },
         .short_list => &.{ many(.text, "texts", .{ .counter = .{ .prefix = .be16 } }, pascal_text), rest("rest") },
-        else => unreachable,
+        .bookmarks, .paths => unreachable,
     };
 }
 
@@ -973,7 +973,7 @@ fn tagStoreDecode(b: *Builder, r: *Cursor, section: u32, tag: Tag, ctx: Context)
                     if (len < word) return error.Fault;
                     e.value = .of(try r.span(len - word));
                 },
-                else => if (diagram) {
+                .bare => if (diagram) {
                     const end = (try data_space.flattenedEnd(b, r.d, r.base, v, r.at, ctx.steps)) orelse return error.Fault;
                     e.value = .of(try r.span(end - r.at));
                 } else if (try variant.decode(b, r.d, r.base, section, v, r.at, false, icon, ctx.steps)) |f| {
@@ -1039,7 +1039,7 @@ fn tagEntry(w: Encoder, x: api.TagEntry, framing: api.TagValueFraming, row: usiz
                 try w.out.mark(.variant, v, length_at + word);
                 std.mem.writeInt(u32, w.out.list.items[length_at..][0..word], @intCast(w.out.at() - length_at - word), .big);
             },
-            else => return error.Invalid,
+            .self_length => return error.Invalid,
         }
         try w.out.mark(.tag_entry, @intCast(row), at);
         return;
@@ -1630,6 +1630,7 @@ fn encodeRow(w: Encoder, comptime t: Table, row: api.Row(t), at: u32) error{ Out
         .tag_store => try tagStoreEncode(w, row, at),
         .variant => try variant.encode(.{ .view = &w.tb.view, .variants = w.tb.get(.variant), .pools = w.tb.get(.type_pool), .edits = w.tb.get(.icon_edit), .layers = w.tb.get(.icon_layer) }, at, w.out),
         .metafile => try metafileEncode(w, row, at),
+        // zlinter-disable-next-line require_exhaustive_enum_switch - every other declared table is written by its layout
         else => try w.write(t, @field(layouts, @tagName(t)), row, at),
     }
 }

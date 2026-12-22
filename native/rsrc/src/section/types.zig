@@ -134,14 +134,14 @@ pub const RefnumKind = enum(u16) {
     fn hasClients(k: RefnumKind) bool {
         return switch (k) {
             .data_log, .lv_object_control, .notifier, .queue, .user_event, .class_instance, .data_value_reference, .fifo => true,
-            else => false,
+            .generic, .auto_ref, .imaq, .visa, .ivi, .user_defined, .user_defined_tag, .event_registration, .dot_net, .user_defined_tag_flattened, _ => false,
         };
     }
 
     pub fn flattensAsWord(k: RefnumKind) bool {
         return switch (k) {
             .imaq, .visa, .ivi, .user_defined_tag, .user_defined_tag_flattened, .class_instance => false,
-            else => true,
+            .generic, .data_log, .auto_ref, .lv_object_control, .notifier, .queue, .user_defined, .event_registration, .dot_net, .user_event, .data_value_reference, .fifo, _ => true,
         };
     }
 };
@@ -251,7 +251,7 @@ pub fn familyOf(code: Code) api.TypeFamily {
 fn wholeBody(shape: Shape) bool {
     return switch (shape) {
         .tag, .refnum, .function, .other => false,
-        else => true,
+        .empty, .numeric, .@"enum", .string, .array, .cluster, .measure, .pointer, .typedef, .poly, .block, .block_of, .holder, .map, .unit => true,
     };
 }
 

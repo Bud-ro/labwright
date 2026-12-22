@@ -44,7 +44,7 @@ pub const Direction = enum(u8) {
         return switch (d) {
             .left => -1,
             .right => 1,
-            else => 0,
+            .up, .down => 0,
         };
     }
 
@@ -52,7 +52,7 @@ pub const Direction = enum(u8) {
         return switch (d) {
             .up => -1,
             .down => 1,
-            else => 0,
+            .left, .right => 0,
         };
     }
 

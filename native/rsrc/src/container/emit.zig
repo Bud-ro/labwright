@@ -197,6 +197,7 @@ fn payloadOf(doc: *const Doc, form: EmitForm, s: api.Section, devs: *const Devia
             const env = try deflater.envelope(gpa, body);
             return .{ .len = env.len, .owned = env };
         },
+        // zlinter-disable-next-line require_exhaustive_enum_switch - every other body table is a section body written in place
         else => {
             const bytes = doc.bytes(s.body.at(doc.held(.@"opaque")).bytes);
             if (!compress) return .{ .len = bytes.len };

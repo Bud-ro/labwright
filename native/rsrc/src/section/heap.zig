@@ -178,7 +178,7 @@ pub fn pairLead(rec: Record) ?u8 {
     return switch (rec.shape) {
         .token => @truncate(rec.value),
         .number => if (rec.extent == 0 and !flags.one) @as(u8, @backingInt(ValueNibble.clear)) << lead.nibble_bits | (lead.attribute_low_first + pageOf(rec.id)) else null,
-        else => null,
+        .object, .list, .bytes, .reference => null,
     };
 }
 
@@ -503,7 +503,7 @@ fn recordLen(rec: Record, items: []const Item) usize {
 fn itemLen(item: Item) usize {
     return switch (item.kind) {
         .wide_oid => 1 + wide_oid_len,
-        else => long_item_len,
+        .number, .oid, .number_fa => long_item_len,
     };
 }
 

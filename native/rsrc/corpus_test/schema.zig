@@ -440,7 +440,7 @@ fn holds(ctx: *Ctx, t: Table, k: usize, f: rows.Field, row: []const u8, ty: rows
         .row => if (v != law.none and v >= countOf(ctx, refers)) ctx.fail(t, k, "{s} is {d}, past the {d} rows of table {d}", .{ f.name, v, countOf(ctx, refers), refers }),
         .rows => if (v + wordAt(row, f.offset + 4) > countOf(ctx, refers)) ctx.fail(t, k, "{s} runs past table {d}", .{ f.name, refers }),
         .span => if (v + wordAt(row, f.offset + 4) > pool_len) ctx.fail(t, k, "{s} spans past the pool", .{f.name}),
-        else => {},
+        .u8, .u16, .u32, .u64, .i16, .i32, .i64, .f32, .f64, .fourcc, .table, .table_id, .undecoded, .text, .code, .classed, .boolean => {},
     }
 }
 

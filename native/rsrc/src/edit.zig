@@ -185,6 +185,7 @@ fn unnamedRule(t: Table) Rule {
         .deviation => .deviation_target,
         .record => .record_form,
         .item => .item_form,
+        // zlinter-disable-next-line require_exhaustive_enum_switch - every other table is a typed row form
         else => .typed_form,
     };
 }

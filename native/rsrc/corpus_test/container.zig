@@ -316,6 +316,7 @@ fn opaqueFaultsPromised(ctx: *Ctx) void {
         } else false;
         const read = switch (cataloged(law.num(s.tag))) {
             .@"opaque", .file => false,
+            // zlinter-disable-next-line require_exhaustive_enum_switch - every other cataloged table is read
             else => true,
         };
         const refused = std.mem.startsWith(u8, ctx.bytes(opaques[law.num(s.body)].bytes), "RSRC\r\n");

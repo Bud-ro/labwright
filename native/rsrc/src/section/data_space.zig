@@ -304,7 +304,7 @@ const Walk = struct {
                 for (0..levels) |_| at = try w.counted(at);
                 return at;
             },
-            else => return w.fixed(start, width.handle),
+            .generic, .data_log, .auto_ref, .lv_object_control, .notifier, .queue, .user_defined, .event_registration, .dot_net, .user_event, .data_value_reference, .fifo, _ => return w.fixed(start, width.handle),
         }
     }
 };

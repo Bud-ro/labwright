@@ -33,7 +33,7 @@ fn padOf(s: Slot) usize {
     return switch (s) {
         .basic_name, .member_owners, .api_cache_head, .heap_api_offsets, .file_tail => 4,
         .basic_path, .assembly_path => 2,
-        else => 0,
+        .path_empty_tail, .basic_tail, .two_word, .vi_reference_flag, .vi_reference, .typed_tail, .offsets, .legacy_offsets, .heap_path, .sub_vi_name, .flag, .fixed_skip, .name, .path, .boolean, .string, .count, .api_cache, .assembly_name, .function_name, .type_descriptor, .top_index, .member_length, .member_tag, .member_name, .guid, .api_cache_data => 0,
     };
 }
 
@@ -541,7 +541,7 @@ const Cursor = struct {
             },
             Fourcc.of("VIVr") => try c.variable(false),
             Fourcc.of("HpVr") => try c.variable(true),
-            else => return error.Stop,
+            _ => return error.Stop,
         }
     }
 };
