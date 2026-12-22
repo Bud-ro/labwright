@@ -10,9 +10,9 @@ const rules = @import("../rules.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
 const Span = api.Span;
-const Type = api.Type;
-const Shape = api.TypeShape;
-const Grammar = api.TypeGrammar;
+const Type = lw.types.Type;
+const Shape = lw.types.Type.Shape;
+const Grammar = lw.types.Pool.Grammar;
 const gpa = doc_file.gpa;
 
 pub const pre86_inline = Grammar.@"inline";
@@ -1149,12 +1149,12 @@ pub fn encodeWords16(v: *const View, out: *BodyWriter, first: u32, count: u32) e
     for (v.words[first..][0..count], 0..) |w, i| try word16(out, w, first + i);
 }
 
-pub fn encodePool(v: *const View, p: api.TypePool, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
+pub fn encodePool(v: *const View, p: lw.types.Pool, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
     try encodePoolOnly(v, p, out);
     try encodeWords16(v, out, p.top_types.first.index(), p.top_types.count);
 }
 
-fn encodePoolOnly(v: *const View, p: api.TypePool, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
+fn encodePoolOnly(v: *const View, p: lw.types.Pool, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
     try put32(out, p.types.count);
     if (p.grammar != .pool and p.grammar != pre86_inline) return error.Invalid;
     try encodeRun(v, out, p.types.first.index(), p.types.count, p.grammar);

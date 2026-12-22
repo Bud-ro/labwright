@@ -244,11 +244,11 @@ pub const lw_version_word = names(lw.VersionWord);
 pub const lw_version_stage = names(lw.VersionWord.Stage);
 /// DRAFT: A type index: a type of a pool counted from 0, type index i being row types_first + i of
 /// LW_T_TYPE. The description's types_in of the row's table says which pool.
-pub const lw_type_index = names(api.stored_types.TypeIndex);
+pub const lw_type_index = names(lw.types.Index);
 /// DRAFT: A top-level position: an entry of a pool's top-level list counted from 1, position p being the
 /// type index that row top_types_first + p - 1 of LW_T_WORD holds. The description's types_in of the
 /// row's table says which pool.
-pub const lw_top_position = names(api.stored_types.TopPosition);
+pub const lw_top_position = names(lw.types.TopPosition);
 pub const lw_type_code_key = names(lw.catalog.TypeCode.Key);
 pub const lw_class_code_key = names(lw.catalog.Class.Code);
 
@@ -336,10 +336,10 @@ pub const lw_wire_segment = names(api.derived_where_to_start.WireSegment);
 pub const lw_constant_kind = names(api.derived_where_to_start.ConstantKind);
 pub const lw_constant_element_rows_max = names(api.derived_where_to_start.constant_element_rows_max);
 pub const lw_constant = names(api.derived_where_to_start.Constant);
-pub const lw_type_view_flags = names(api.derived_where_to_start.TypeViewFlags);
-pub const lw_type_view = names(api.derived_where_to_start.TypeView);
-pub const lw_parameter_flags = names(api.derived_where_to_start.ParameterFlags);
-pub const lw_type_member = names(api.derived_where_to_start.TypeMember);
+pub const lw_type_view_flags = names(lw.types.View.Flags);
+pub const lw_type_view = names(lw.types.View);
+pub const lw_parameter_flags = names(lw.types.Member.Flags);
+pub const lw_type_member = names(lw.types.Member);
 pub const lw_link_name = names(lw.links.Name);
 pub const lw_link_path = names(lw.links.Path);
 pub const lw_draw_flags = names(api.derived_where_to_start.DrawFlags);
@@ -387,18 +387,18 @@ pub const lw_item = names(api.stored_the_heaps.Item);
 
 /// DRAFT: STORED: types
 pub const stored_types: Note = .heading;
-pub const lw_type_grammar = names(api.stored_types.TypeGrammar);
-pub const lw_type_pool = names(api.stored_types.TypePool);
-pub const lw_type_shape = names(api.stored_types.TypeShape);
-pub const lw_type = names(api.stored_types.Type);
-pub const lw_type_map_form = names(api.stored_types.TypeMapForm);
-pub const lw_type_map = names(api.stored_types.TypeMap);
-pub const lw_type_map_flags = names(api.stored_types.TypeMapFlags);
-pub const lw_type_map_entry = names(api.stored_types.TypeMapEntry);
-pub const lw_heap_type_list_form = names(api.stored_types.HeapTypeListForm);
-pub const lw_heap_type_list = names(api.stored_types.HeapTypeList);
-pub const lw_data_space = names(api.stored_types.DataSpace);
-pub const lw_data_slot = names(api.stored_types.DataSlot);
+pub const lw_type_grammar = names(lw.types.Pool.Grammar);
+pub const lw_type_pool = names(lw.types.Pool);
+pub const lw_type_shape = names(lw.types.Type.Shape);
+pub const lw_type = names(lw.types.Type);
+pub const lw_type_map_form = names(lw.types.Map.Form);
+pub const lw_type_map = names(lw.types.Map);
+pub const lw_type_map_flags = names(lw.types.MapEntry.Flags);
+pub const lw_type_map_entry = names(lw.types.MapEntry);
+pub const lw_heap_type_list_form = names(lw.types.HeapTypeList.Form);
+pub const lw_heap_type_list = names(lw.types.HeapTypeList);
+pub const lw_data_space = names(lw.types.DataSpace);
+pub const lw_data_slot = names(lw.types.DataSlot);
 
 /// DRAFT: STORED: links
 pub const stored_links: Note = .heading;

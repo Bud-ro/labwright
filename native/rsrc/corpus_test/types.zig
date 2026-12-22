@@ -21,7 +21,7 @@ fn heapTypesDecoded(ctx: *Ctx) void {
     }
 }
 
-fn filePool(pools: law.Rows(.type_pool)) ?law.types.TypePool {
+fn filePool(pools: law.Rows(.type_pool)) ?lw.types.Pool {
     for (pools) |p| {
         if (p.grammar == .pool) return p;
     }
@@ -57,7 +57,7 @@ fn typeIndicesInPool(ctx: *Ctx) void {
     }
 }
 
-fn poolOf(pools: law.Rows(.type_pool), row: usize) ?law.types.TypePool {
+fn poolOf(pools: law.Rows(.type_pool), row: usize) ?lw.types.Pool {
     for (pools) |p| {
         if (law.inRun(row, p.types.first, p.types.count + p.nested_count)) return p;
     }
@@ -105,7 +105,7 @@ fn typeMapPositions(ctx: *Ctx) void {
 
 fn typeCodesCataloged(ctx: *Ctx) void {
     const codes = ctx.rows(.type_code);
-    var shapes: [256]?law.types.TypeShape = @splat(null);
+    var shapes: [256]?lw.types.Type.Shape = @splat(null);
     for (ctx.rows(.type), 0..) |t, i| {
         if (shapes[@backingInt(t.code)]) |shape| {
             if (shape != t.shape) ctx.fail(.type, i, "code 0x{x} has shape {d}, another of its rows {d}", .{ t.code, t.shape, shape });
@@ -191,7 +191,7 @@ fn typeViewRowsInPool(ctx: *Ctx) void {
         const r = v.resolved.at(types);
         const pool = poolOf(pools, law.num(v.resolved));
         const expect = struct {
-            fn row(p: ?law.types.TypePool, index: u32) lw.Optional(lw.Ref(.type)) {
+            fn row(p: ?lw.types.Pool, index: u32) lw.Optional(lw.Ref(.type)) {
                 const q = p orelse return .none;
                 return if (index < q.types.count) .of(law.num(q.types.first) + index) else .none;
             }

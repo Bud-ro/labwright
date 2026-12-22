@@ -1,8 +1,8 @@
 //! DRAFT: Reads and writes the sections that index into a type pool: a type map (`type_map`,
 //! `type_map_entry`) and a heap's list of types (`heap_type_list`), and the packed word they use.
 
-const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
+const lw = @import("../labwright_rsrc.zig");
 const schema = @import("../schema.zig");
 const types = @import("types.zig");
 const be16 = types.be16;
@@ -11,7 +11,7 @@ const Builder = @import("../builder.zig").Builder;
 const gpa = doc_file.gpa;
 const BodyWriter = types.BodyWriter;
 
-pub const pre86_inline_heap_types = api.HeapTypeListForm.@"inline";
+pub const pre86_inline_heap_types = lw.types.HeapTypeList.Form.@"inline";
 
 const packed_word = struct {
     const short_len = 2;
@@ -54,7 +54,7 @@ fn isInline(data: []const u8) bool {
 
 pub fn decodeMap(b: *Builder, data: []const u8, base: u32, section: u32, file_pool: ?u32) types.Error!u32 {
     const entries = b.begin(.type_map_entry);
-    var row: api.TypeMap = .{ .section = .of(section), .form = .indexed, .pool = if (file_pool) |p| .of(p) else .none, .first_position = @fromBackingInt(0), .entries = .empty };
+    var row: lw.types.Map = .{ .section = .of(section), .form = .indexed, .pool = if (file_pool) |p| .of(p) else .none, .first_position = @fromBackingInt(0), .entries = .empty };
     if (!isInline(data)) {
         const count = canonicalWord(data, 0) orelse return error.Fault;
         if (count.value > data.len / packed_word.short_len) return error.Fault;
@@ -94,7 +94,7 @@ pub fn decodeMap(b: *Builder, data: []const u8, base: u32, section: u32, file_po
     return index;
 }
 
-pub fn encodeMap(v: *const types.View, pools: []const api.TypePool, entries: []const api.TypeMapEntry, m: api.TypeMap, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
+pub fn encodeMap(v: *const types.View, pools: []const lw.types.Pool, entries: []const lw.types.MapEntry, m: lw.types.Map, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
     const run = m.entries.of(entries);
     const entries_first = m.entries.first.index();
     switch (m.form) {
@@ -155,7 +155,7 @@ pub fn decodeHeapTypes(b: *Builder, data: []const u8, base: u32, section: u32) t
     return index;
 }
 
-pub fn encodeHeapTypes(v: *const types.View, pools: []const api.TypePool, h: api.HeapTypeList, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
+pub fn encodeHeapTypes(v: *const types.View, pools: []const lw.types.Pool, h: lw.types.HeapTypeList, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
     switch (h.form) {
         .word => try types.put16(out, h.a),
         .compact => {

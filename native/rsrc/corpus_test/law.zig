@@ -224,7 +224,7 @@ pub fn fourccText(v: anytype) [4]u8 {
     return out;
 }
 
-pub fn viewOf(views: Rows(.type_view), t: anytype) types.TypeView {
+pub fn viewOf(views: Rows(.type_view), t: anytype) lw.types.View {
     return views[num(t)];
 }
 

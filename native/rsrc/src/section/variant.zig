@@ -135,7 +135,7 @@ fn framed(f: *const Frame, start: usize) error{OutOfMemory}!?Framed {
 pub const VariantRows = struct {
     view: *const types.View,
     variants: []const api.Variant,
-    pools: []const api.TypePool,
+    pools: []const lw.types.Pool,
     edits: []const api.IconEdit,
     layers: []const api.IconLayer,
 };

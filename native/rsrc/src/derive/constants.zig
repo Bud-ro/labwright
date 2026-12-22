@@ -65,7 +65,7 @@ fn sizeOf(code: Code) ?usize {
     };
 }
 
-fn fixedSize(all: []const api.Type, type_row: u32) ?usize {
+fn fixedSize(all: []const lw.types.Type, type_row: u32) ?usize {
     if (type_row >= all.len) return null;
     const code = types.codeOf(all[type_view.resolve(all, type_row)].code);
     if (code == .boolean) return boolean_len;
@@ -419,8 +419,8 @@ fn pre100DefaultValue(c: *const ObjectGraph, r: u32) ?Pre100Default {
     if (maps.len != 1 or offset >= maps[0].entries.count) return null;
     const entry = maps[0].entries.nth(offset);
     const slots = c.doc.held(.data_slot);
-    const at = std.sort.lowerBound(api.DataSlot, slots, entry.index(), struct {
-        fn order(e: u32, s: api.DataSlot) std.math.Order {
+    const at = std.sort.lowerBound(lw.types.DataSlot, slots, entry.index(), struct {
+        fn order(e: u32, s: lw.types.DataSlot) std.math.Order {
             return std.math.order(e, s.entry.index());
         }
     }.order);

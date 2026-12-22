@@ -585,7 +585,7 @@ const Join = struct {
     base: i64 = 0,
     top_types_first: u32 = 0,
     top_types_count: u32 = 0,
-    pool: api.TypePool = undefined,
+    pool: lw.types.Pool = undefined,
 
     fn resolve(j: Join, doc: *const Doc, idx: u32) lw.Optional(lw.Ref(.type)) {
         const ti = j.base + idx;
@@ -597,8 +597,8 @@ const Join = struct {
 
 fn typeJoin(doc: *const Doc) Join {
     const j: Join = .{};
-    var dthp: ?api.HeapTypeList = null;
-    var pool: ?api.TypePool = null;
+    var dthp: ?lw.types.HeapTypeList = null;
+    var pool: ?lw.types.Pool = null;
     for (doc.held(.section)) |s| {
         if (s.tag == codes.tagOf(.DTHP) and dthp == null) {
             if (s.body_table != .heap_type_list) return j;

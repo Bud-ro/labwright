@@ -3,7 +3,6 @@
 //! the last. The same walk measures flattened values for the variant and tag-store readers, and
 //! `encode` writes the slots back.
 
-const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const lw = @import("../labwright_rsrc.zig");
 const maps = @import("maps.zig");
@@ -46,7 +45,7 @@ const history = [_]u8{ 1, 2, 3 };
 const third = [_]u8{3};
 const second = [_]u8{2};
 
-fn specialMembers(flags: api.TypeMapFlags, version: VersionWord) []const u8 {
+fn specialMembers(flags: lw.types.MapEntry.Flags, version: VersionWord) []const u8 {
     if (flags.panel_operation) return if (version.atLeast(.v10_0)) &operation_late else &operation_early;
     if (flags.chart_history) return &history;
     if (flags.member3_stored) return &third;
@@ -377,7 +376,7 @@ pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, context: C
 
 const Step = struct { end: usize, slot: ?usize };
 
-fn entry(w: *Walk, e: api.TypeMapEntry, indexed: bool, at: usize) Error!Step {
+fn entry(w: *Walk, e: lw.types.MapEntry, indexed: bool, at: usize) Error!Step {
     const flags = e.flags;
     if (flags.bit3 or flags.bit10 or flags.bit11) return .{ .end = at, .slot = null };
     var index = e.type_index;
@@ -408,7 +407,7 @@ fn entry(w: *Walk, e: api.TypeMapEntry, indexed: bool, at: usize) Error!Step {
     return .{ .end = pos, .slot = if (pos != at) pos else null };
 }
 
-pub fn encode(v: *const types.View, d: api.DataSpace, slots: []const api.DataSlot, out: *BodyWriter) error{OutOfMemory}!void {
+pub fn encode(v: *const types.View, d: lw.types.DataSpace, slots: []const lw.types.DataSlot, out: *BodyWriter) error{OutOfMemory}!void {
     for (d.slots.of(slots), d.slots.first.index()..) |s, i| {
         const row: u32 = @intCast(i);
         const at = out.at();

@@ -54,7 +54,7 @@ test "type, map, data space and link sections become typed rows and are written 
     const entries = d.held(.type_map_entry);
     try testing.expectEqual(2, entries.len);
     try testing.expectEqual(1, entries[0].type_index);
-    try testing.expectEqual(api.TypeMapFlags{ .has_save_data = true }, entries[0].flags);
+    try testing.expectEqual(lw.types.MapEntry.Flags{ .has_save_data = true }, entries[0].flags);
     const slot = d.held(.data_slot)[0];
     try testing.expectEqualSlices(u8, &dfds, d.bytes(slot.value));
     var marked: u32 = 0;
@@ -72,7 +72,7 @@ test "type, map, data space and link sections become typed rows and are written 
 
     var e: ?*internal.edit.Edit = null;
     try testing.expectEqual(api.Status.ok, internal.c.lw_edit_begin(d, &e));
-    const types_copy = try gpa.dupe(api.Type, ts);
+    const types_copy = try gpa.dupe(lw.types.Type, ts);
     defer gpa.free(types_copy);
     types_copy[2].b = 99;
     try testing.expectEqual(api.Status.ok, internal.c.lw_edit_table(e, .type, types_copy.ptr, @intCast(types_copy.len)));

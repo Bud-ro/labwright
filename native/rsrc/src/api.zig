@@ -11,7 +11,6 @@ pub const header = @import("api/header.zig");
 pub const stored_declared_sections = @import("api/stored/declared_sections.zig");
 pub const stored_the_container = @import("api/stored/container.zig");
 pub const stored_the_heaps = @import("api/stored/heaps.zig");
-pub const stored_types = @import("api/stored/types.zig");
 
 pub const none = schema.none;
 pub const no_table = schema.no_table;
@@ -24,8 +23,6 @@ pub const Fourcc = lw.Fourcc;
 pub const FloatBits = schema.FloatBits;
 pub const VersionWord = lw.VersionWord;
 pub const VersionStage = lw.VersionWord.Stage;
-pub const TypeIndex = stored_types.TypeIndex;
-pub const TopPosition = stored_types.TopPosition;
 
 pub const EmitForm = @import("doc.zig").EmitForm;
 
@@ -62,10 +59,6 @@ pub const WireSegment = derived_where_to_start.WireSegment;
 pub const ConstantKind = derived_where_to_start.ConstantKind;
 pub const constant_element_rows_max = derived_where_to_start.constant_element_rows_max;
 pub const Constant = derived_where_to_start.Constant;
-pub const TypeViewFlags = derived_where_to_start.TypeViewFlags;
-pub const TypeView = derived_where_to_start.TypeView;
-pub const ParameterFlags = derived_where_to_start.ParameterFlags;
-pub const TypeMember = derived_where_to_start.TypeMember;
 pub const DrawFlags = derived_where_to_start.DrawFlags;
 pub const DrawPart = derived_where_to_start.DrawPart;
 pub const Draw = derived_where_to_start.Draw;
@@ -108,19 +101,6 @@ pub const RecordFlags = stored_the_heaps.RecordFlags;
 pub const Record = stored_the_heaps.Record;
 pub const ItemKind = stored_the_heaps.ItemKind;
 pub const Item = stored_the_heaps.Item;
-
-pub const TypeGrammar = stored_types.TypeGrammar;
-pub const TypePool = stored_types.TypePool;
-pub const TypeShape = stored_types.TypeShape;
-pub const Type = stored_types.Type;
-pub const TypeMapForm = stored_types.TypeMapForm;
-pub const TypeMap = stored_types.TypeMap;
-pub const TypeMapFlags = stored_types.TypeMapFlags;
-pub const TypeMapEntry = stored_types.TypeMapEntry;
-pub const HeapTypeListForm = stored_types.HeapTypeListForm;
-pub const HeapTypeList = stored_types.HeapTypeList;
-pub const DataSpace = stored_types.DataSpace;
-pub const DataSlot = stored_types.DataSlot;
 
 pub const TextForm = stored_declared_sections.TextForm;
 pub const TextBlock = stored_declared_sections.TextBlock;

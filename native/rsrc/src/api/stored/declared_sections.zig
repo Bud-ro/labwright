@@ -14,7 +14,6 @@ const Classed = lw.Span.Classed;
 const Reserved = schema.Reserved;
 const FloatBits = api.FloatBits;
 const Fourcc = api.Fourcc;
-const TopPosition = api.TopPosition;
 const VersionWord = api.VersionWord;
 
 /// DRAFT: How a text block is written. The comment of each form says what lw_text_block's fields hold.
@@ -617,7 +616,7 @@ pub const TypeRef = extern struct {
     section: Ref(.section),
     form: TypeRefForm,
     /// DRAFT: LW_TYPE_REF_FORM_INDEX: the top-level position in the document's one VCTP pool
-    index: TopPosition,
+    index: lw.types.TopPosition,
     /// DRAFT: LW_TYPE_REF_FORM_POOL: the section's own pool; otherwise LW_NONE
     pool: Optional(Ref(.type_pool)),
     /// DRAFT: LW_TYPE_REF_FORM_PREFIXED: the bytes after the length

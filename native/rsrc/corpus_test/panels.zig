@@ -1,4 +1,6 @@
+const internal = @import("labwright_rsrc_internal");
 const law = @import("law.zig");
+const lw = internal.lw;
 const std = @import("std");
 const Ctx = law.Ctx;
 
@@ -7,7 +9,7 @@ const kind_library = law.fourcc("LVAR");
 const kind_control = law.fourcc("LVCC");
 const text_label = law.class(0x000a);
 
-fn paneMembers(ctx: *Ctx) []const law.types.TypeMember {
+fn paneMembers(ctx: *Ctx) []const lw.types.Member {
     const connector = ctx.rows(.summary)[0].connector;
     if (connector == .none or connector.at(ctx.rows(.type)).shape != .function) return &.{};
     return law.viewOf(ctx.rows(.type_view), connector).members.of(ctx.rows(.type_member));

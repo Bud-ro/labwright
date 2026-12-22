@@ -17,8 +17,8 @@ const parent_steps = 2;
 const class_instance: u32 = @backingInt(types.RefnumKind.class_instance);
 
 pub const Types = struct {
-    types: []const api.Type,
-    pools: []const api.TypePool,
+    types: []const lw.types.Type,
+    pools: []const lw.types.Pool,
     words: []const api.Word,
     texts: []const api.Text,
     pool: []const u8,

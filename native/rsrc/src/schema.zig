@@ -9,7 +9,6 @@
 const api = @import("api.zig");
 const lw = @import("labwright_rsrc.zig");
 const std = @import("std");
-const types = @import("api/stored/types.zig");
 const AnyRef = lw.AnyRef;
 const Fourcc = lw.Fourcc;
 const Optional = lw.Optional;
@@ -300,7 +299,7 @@ fn erase(comptime m: anytype, comptime decl: [:0]const u8, comptime shared: bool
     }, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in, .decl = decl, .shared = shared };
 }
 
-const namespaces = [_]type{ lw.catalog, lw.links };
+const namespaces = [_]type{ lw.catalog, lw.links, lw.types };
 
 /// DRAFT: Every table that the declarations name, by number: a row struct with a `meta` declaration,
 /// or a declaration of a table whose row struct another table shares.
@@ -518,8 +517,8 @@ pub fn formOf(T: type) Form {
     if (T == Fourcc) return .fourcc;
     if (T == FloatBits) return .float_bits;
     if (T == VersionWord) return .version_word;
-    if (T == types.TypeIndex) return .type_index;
-    if (T == types.TopPosition) return .top_position;
+    if (T == lw.types.Index) return .type_index;
+    if (T == lw.types.TopPosition) return .top_position;
     if (T == AnyRef) return .any_row;
     return switch (@typeInfo(T)) {
         .void => .void,

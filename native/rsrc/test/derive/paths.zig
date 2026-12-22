@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const api = lw.api;
 const gpa = testing.allocator;
 const rsrc = @import("../fixtures/rsrc.zig");
 const Image = rsrc.Image;
@@ -41,5 +40,5 @@ test "a link's path is read into components, and the connector pane is the funct
     try testing.expectEqual(2, members.len);
     try testing.expect(members[0].type.is(0));
     try testing.expect(members[1].type.is(1));
-    try testing.expectEqual(api.ParameterFlags{}, members[0].flags);
+    try testing.expectEqual(lw.types.Member.Flags{}, members[0].flags);
 }

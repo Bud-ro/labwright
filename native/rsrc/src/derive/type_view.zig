@@ -22,9 +22,9 @@ const error_shape = [_]struct { family: ?Family, code: ?Code }{
 const Views = doc_file.Group(.type_views);
 
 pub const Pools = struct {
-    pools: []const api.TypePool,
+    pools: []const lw.types.Pool,
 
-    fn start(p: Pools, row: u32) ?api.TypePool {
+    fn start(p: Pools, row: u32) ?lw.types.Pool {
         for (p.pools) |pool| {
             const first = pool.types.first.index();
             if (row >= first and row - first < pool.types.count + pool.nested_count) return pool;
@@ -38,7 +38,7 @@ pub const Pools = struct {
     }
 };
 
-pub fn resolve(all: []const api.Type, row: u32) u32 {
+pub fn resolve(all: []const lw.types.Type, row: u32) u32 {
     var at = row;
     var hops: usize = 0;
     while (hops < all.len) : (hops += 1) {
@@ -49,14 +49,14 @@ pub fn resolve(all: []const api.Type, row: u32) u32 {
     return at;
 }
 
-fn matches(all: []const api.Type, member: lw.Optional(lw.Ref(.type)), want: @TypeOf(error_shape[0])) bool {
+fn matches(all: []const lw.types.Type, member: lw.Optional(lw.Ref(.type)), want: @TypeOf(error_shape[0])) bool {
     const m = member.index() orelse return false;
     const code = types.codeOf(all[resolve(all, m)].code);
     if (want.family) |f| return types.familyOf(code) == f;
     return code == want.code.?;
 }
 
-fn errorCluster(all: []const api.Type, row: u32, members: []const api.TypeMember) bool {
+fn errorCluster(all: []const lw.types.Type, row: u32, members: []const lw.types.Member) bool {
     if (types.codeOf(all[row].code) != .cluster or members.len != error_shape.len) return false;
     for (members, error_shape) |m, want| if (!matches(all, m.type, want)) return false;
     return true;
@@ -66,10 +66,10 @@ pub fn build(doc: *const Doc) error{OutOfMemory}!Views {
     const all = doc.held(.type);
     const words = doc.held(.word);
     const pools: Pools = .{ .pools = doc.held(.type_pool) };
-    const views = try gpa.alloc(api.TypeView, all.len);
+    const views = try gpa.alloc(lw.types.View, all.len);
     var views_owned = true;
     errdefer if (views_owned) gpa.free(views);
-    var members: std.ArrayList(api.TypeMember) = .empty;
+    var members: std.ArrayList(lw.types.Member) = .empty;
     defer members.deinit(gpa);
     for (all, views, 0..) |_, *v, i| {
         const r = resolve(all, @intCast(i));
@@ -98,7 +98,7 @@ pub fn build(doc: *const Doc) error{OutOfMemory}!Views {
     var out: Views = .{};
     errdefer out.release();
     views_owned = false;
-    out.put(.type_view, try Block.fromSlice(api.TypeView, views));
-    out.put(.type_member, try Block.fromSlice(api.TypeMember, try members.toOwnedSlice(gpa)));
+    out.put(.type_view, try Block.fromSlice(lw.types.View, views));
+    out.put(.type_member, try Block.fromSlice(lw.types.Member, try members.toOwnedSlice(gpa)));
     return out;
 }

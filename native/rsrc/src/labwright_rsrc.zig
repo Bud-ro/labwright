@@ -53,6 +53,7 @@ pub const schema = @import("schema.zig");
 
 pub const catalog = @import("catalog.zig");
 pub const links = @import("links.zig");
+pub const types = @import("types.zig");
 pub const Status = api.Status;
 pub const EmitForm = api.EmitForm;
 pub const RowsOf = doc_file.RowsOf;

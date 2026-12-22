@@ -834,7 +834,7 @@ fn typeRef(b: *Builder, r: *Cursor, section: u32, tag: Tag, ctx: Context) Error!
     } else {
         if (tag == codes.tagOf(.CPD2)) return error.Fault;
         const v = ctx.version orelse return error.Fault;
-        const grammar: api.TypeGrammar = if (!v.atLeast(.v8_6)) types.pre86_inline else .pool;
+        const grammar: lw.types.Pool.Grammar = if (!v.atLeast(.v8_6)) types.pre86_inline else .pool;
         t.form = .pool;
         t.pool = .of(types.decodePoolIn(b, data, r.base, section, grammar) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,

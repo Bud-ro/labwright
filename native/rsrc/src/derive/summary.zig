@@ -20,7 +20,7 @@ fn firstSection(doc: *const Doc, tag: Tag) ?api.Section {
     return null;
 }
 
-fn topType(doc: *const Doc, pool: api.TypePool, position: u32) TypeRow {
+fn topType(doc: *const Doc, pool: lw.types.Pool, position: u32) TypeRow {
     if (position >= pool.top_types.count) return .none;
     const index = doc.held(.word)[pool.top_types.first.index() + position].value;
     return if (index < pool.types.count) .of(pool.types.first.index() + index) else .none;

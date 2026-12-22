@@ -762,68 +762,6 @@ pub const Constant = extern struct {
     };
 };
 
-/// DRAFT: Bits of lw_type_view.flags.
-pub const TypeViewFlags = packed struct(u32) {
-    /// DRAFT: a cluster of a boolean, a 32-bit integer and a string: an error
-    error_cluster: bool = false,
-    _1: u31 = 0,
-};
-
-/// DRAFT: What one type comes to once the rows it points at are followed. Row i describes row i of LW_T_TYPE.
-pub const TypeView = extern struct {
-    /// DRAFT: this type with every typedef around it removed; its own row when it is no typedef
-    resolved: Ref(.type),
-    /// DRAFT: for an array (after `resolved`): its element type; otherwise LW_NONE
-    element: Optional(Ref(.type)),
-    /// DRAFT: for a cluster or a function (after `resolved`): its members or parameters, in order
-    members: Run(.type_member),
-    flags: TypeViewFlags,
-    pool: Optional(Ref(.type_pool)),
-
-    pub const meta: Meta(TypeView) = .{
-        .table = .type_view,
-        .layer = .{ .derived = .type_views },
-    };
-};
-
-/// DRAFT: Bits of a function parameter's flag word (lw_type_member.flags).
-pub const ParameterFlags = packed struct(u32) {
-    _0: u8 = 0,
-    /// DRAFT: an output: the control on its slot is an indicator
-    output: bool = false,
-    bit9: bool = false,
-    /// DRAFT: set only on outputs. The low byte of the word is then observed to name an input slot, mostly
-    /// one of the same type code
-    bit10: bool = false,
-    recommended: bool = false,
-    /// DRAFT: a required parameter. Whether a parameter with neither this nor
-    /// LW_PARAMETER_FLAG_RECOMMENDED is optional is not established
-    required: bool = false,
-    _13: u2 = 0,
-    /// DRAFT: set only on parameters whose type is a refnum of kind class instance (a LabVIEW class)
-    bit15: bool = false,
-    bit16: bool = false,
-    bit17: bool = false,
-    _18: u14 = 0,
-
-    pub const role_unknown = [_]std.meta.FieldEnum(ParameterFlags){ .bit9, .bit10, .bit15, .bit16, .bit17 };
-};
-
-/// DRAFT: One member of a cluster or one parameter of a function, in order. The members of the view of
-/// lw_summary.connector, when that is a function type, are the slots of the connector pane.
-pub const TypeMember = extern struct {
-    /// DRAFT: its type, or LW_NONE when the index the file holds names no type
-    type: Optional(Ref(.type)),
-    /// DRAFT: for a parameter of a function: its flag word as the function's trailer holds it; 0 for a
-    /// member of a cluster, and when the trailer is not read
-    flags: ParameterFlags,
-
-    pub const meta: Meta(TypeMember) = .{
-        .table = .type_member,
-        .layer = .{ .derived = .type_views },
-    };
-};
-
 /// DRAFT: Bits of lw_draw.flags.
 pub const DrawFlags = packed struct(u32) {
     /// DRAFT: inside a disabled frame
