@@ -170,13 +170,13 @@ pub const MeasureFlavor = enum(u16) {
     _,
 };
 
-const Scalar = struct { width: u8, numeric: api.NumericKind };
+const Scalar = struct { width: u8, numeric: lw.catalog.TypeCode.NumericKind };
 
-pub fn codeOf(key: api.TypeCodeKey) Code {
+pub fn codeOf(key: lw.catalog.TypeCode.Key) Code {
     return @fromBackingInt(@backingInt(key));
 }
 
-pub fn keyOf(code: Code) api.TypeCodeKey {
+pub fn keyOf(code: Code) lw.catalog.TypeCode.Key {
     return @fromBackingInt(@backingInt(code));
 }
 
@@ -226,7 +226,7 @@ pub fn shapeOf(code: Code) Shape {
     };
 }
 
-pub fn familyOf(code: Code) api.TypeFamily {
+pub fn familyOf(code: Code) lw.catalog.TypeCode.Family {
     return switch (code) {
         .void_type => .void,
         .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64 => .integer,

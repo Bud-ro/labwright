@@ -1,4 +1,3 @@
-const api = @import("../../api.zig");
 const lw = @import("../../labwright_rsrc.zig");
 const schema = @import("../../schema.zig");
 const Ref = lw.Ref;
@@ -6,7 +5,6 @@ const Run = lw.Run;
 const Meta = schema.Meta;
 const select = schema.select;
 const Undecoded = lw.Span.Undecoded;
-const IdSpace = api.IdSpace;
 
 /// DRAFT: One heap: the records of a block diagram or a front panel.
 pub const Heap = extern struct {
@@ -105,12 +103,12 @@ pub const Record = extern struct {
         .select = &.{
             select(Record, .id, .shape, &.{
                 .{ .when = .object, .is = .int },
-                .{ .when = .bytes, .also = schema.also(Record, .flags, .{ .opcode = true }), .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(IdSpace.opcode) } } },
-                .{ .when = .bytes, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(IdSpace.attribute) } } },
-                .{ .when = .number, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(IdSpace.attribute) } } },
-                .{ .when = .reference, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(IdSpace.reference) } } },
-                .{ .when = .list, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(IdSpace.list) } } },
-                .{ .when = .token, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(IdSpace.token) } } },
+                .{ .when = .bytes, .also = schema.also(Record, .flags, .{ .opcode = true }), .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(lw.catalog.Attribute.IdSpace.opcode) } } },
+                .{ .when = .bytes, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(lw.catalog.Attribute.IdSpace.attribute) } } },
+                .{ .when = .number, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(lw.catalog.Attribute.IdSpace.attribute) } } },
+                .{ .when = .reference, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(lw.catalog.Attribute.IdSpace.reference) } } },
+                .{ .when = .list, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(lw.catalog.Attribute.IdSpace.list) } } },
+                .{ .when = .token, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(lw.catalog.Attribute.IdSpace.token) } } },
             }, .nothing),
             select(Record, .value, .shape, &.{ .{ .when = .object, .is = .int }, .{ .when = .list, .is = .{ .rows = .item } }, .{ .when = .number, .is = .int }, .{ .when = .bytes, .is = .span }, .{ .when = .reference, .is = .int }, .{ .when = .token, .is = .int } }, .nothing),
         },

@@ -617,8 +617,14 @@ fn checkNames(g: *Gen) !void {
             const known = comptime for (markers) |m| {
                 if (std.mem.eql(u8, m, d)) break true;
             } else false;
-            const alias = comptime @TypeOf(@field(T, d)) == type or @typeInfo(@TypeOf(@field(T, d))) == .@"fn" or (@typeInfo(T) == .@"struct" and @typeInfo(T).@"struct".layout == .@"packed");
-            if (!known and !alias and !std.mem.eql(u8, d, "count") and !std.mem.eql(u8, d, "stored_count")) {
+            const D = @TypeOf(@field(T, d));
+            const nested = comptime switch (@typeInfo(D)) {
+                .int, .comptime_int => true,
+                .@"struct" => @hasDecl(D, "is_table"),
+                else => false,
+            };
+            const alias = comptime D == type or @typeInfo(D) == .@"fn" or (@typeInfo(T) == .@"struct" and @typeInfo(T).@"struct".layout == .@"packed");
+            if (!known and !alias and !nested and !std.mem.eql(u8, d, "count") and !std.mem.eql(u8, d, "stored_count")) {
                 std.debug.print("{s}.{s} is a declaration the generator does not know\n", .{ name, d });
                 return error.UnknownMarker;
             }

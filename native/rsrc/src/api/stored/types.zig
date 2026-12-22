@@ -1,4 +1,3 @@
-const api = @import("../../api.zig");
 const lw = @import("../../labwright_rsrc.zig");
 const schema = @import("../../schema.zig");
 const Ref = lw.Ref;
@@ -10,7 +9,6 @@ const TextSpan = lw.Span.Text;
 const BytesSpan = lw.Span.Bytes;
 const Undecoded = lw.Span.Undecoded;
 const Bool = schema.Bool;
-const TypeCodeKey = api.TypeCodeKey;
 
 /// DRAFT: How a type pool is written.
 pub const TypeGrammar = enum(u32) {
@@ -125,7 +123,7 @@ pub const TypeShape = enum(u8) {
 
 /// DRAFT: One type descriptor.
 pub const Type = extern struct {
-    code: TypeCodeKey,
+    code: lw.catalog.TypeCode.Key,
     /// DRAFT: the flag byte, without the has-label bit, which has_label holds
     flags: u8,
     /// DRAFT: what it holds beyond its code; follows from code

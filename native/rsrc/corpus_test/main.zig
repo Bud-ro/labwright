@@ -213,7 +213,7 @@ fn inapplicable(l: *const Law, table_rows: []const u64) ?Table {
 }
 
 fn catalogCount(t: Table) usize {
-    return (lw.catalogRowBytes(t)).len;
+    return (lw.catalog.rowBytes(t)).len;
 }
 
 fn merge(gpa: std.mem.Allocator, into: *State, from: *State, limit: u32) void {

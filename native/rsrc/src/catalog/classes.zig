@@ -3,6 +3,7 @@
 //! the enum of its heap or id space; a row names its member, and the derivations match the members.
 
 const api = @import("../api.zig");
+const lw = @import("../labwright_rsrc.zig");
 const pool = @import("pool.zig");
 
 pub const classes = pool.rows(.class);
@@ -484,12 +485,12 @@ fn ClassOf(comptime heap: api.HeapKind) type {
     };
 }
 
-fn class(comptime key: @EnumLiteral(), comptime heap: api.HeapKind, comptime role: api.ClassRole, comptime standing: api.Standing, comptime name: []const u8) pool.Entry(api.Class) {
+fn class(comptime key: @EnumLiteral(), comptime heap: api.HeapKind, comptime role: lw.catalog.Class.Role, comptime standing: lw.catalog.Standing, comptime name: []const u8) pool.Entry(lw.catalog.Class) {
     const member: ClassOf(heap) = key;
     return .{ .row = .{ .code = @fromBackingInt(@backingInt(member)), .heap = heap, .role = role, .standing = standing, .reserved = .zero, .name = .empty, .key = .empty }, .texts = .{ name, @tagName(member) } };
 }
 
-pub const class_entries = [_]pool.Entry(api.Class){
+pub const class_entries = [_]pool.Entry(lw.catalog.Class){
     class(.chrome, .diagram, .decoration, .inferred, "Chrome"),
     class(.text_label, .diagram, .part, .confirmed, "Label"),
     class(.control_part, .diagram, .terminal, .inferred, "Control part"),
@@ -739,7 +740,7 @@ pub const class_entries = [_]pool.Entry(api.Class){
     class(.map, .panel, .control, .inferred, "Map"),
 };
 
-fn IdOf(comptime space: api.IdSpace) type {
+fn IdOf(comptime space: lw.catalog.Attribute.IdSpace) type {
     return switch (space) {
         .attribute => AttributeId,
         .opcode => OpcodeId,
@@ -749,12 +750,12 @@ fn IdOf(comptime space: api.IdSpace) type {
     };
 }
 
-fn attribute(comptime space: api.IdSpace, comptime id: @EnumLiteral(), comptime value: api.ValueKind, comptime standing: api.Standing) pool.Entry(api.Attribute) {
+fn attribute(comptime space: lw.catalog.Attribute.IdSpace, comptime id: @EnumLiteral(), comptime value: lw.catalog.Attribute.ValueKind, comptime standing: lw.catalog.Standing) pool.Entry(lw.catalog.Attribute) {
     const member: IdOf(space) = id;
     return .{ .row = .{ .id = @backingInt(member), .id_space = space, .value_kind = value, .standing = standing, .name = .empty }, .texts = .{@tagName(member)} };
 }
 
-pub const attribute_entries = [_]pool.Entry(api.Attribute){
+pub const attribute_entries = [_]pool.Entry(lw.catalog.Attribute){
     attribute(.attribute, .coordX, .coordinate, .inferred),
     attribute(.attribute, .coordY, .coordinate, .inferred),
     attribute(.attribute, .arrayElementValue, .number, .confirmed),

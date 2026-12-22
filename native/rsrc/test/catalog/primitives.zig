@@ -8,14 +8,14 @@ const rsrc = @import("../fixtures/rsrc.zig");
 const add_id = diagram.add_id;
 
 test "the primitive catalogs are read with no document" {
-    const ps = lw.catalog(.primitive);
+    const ps = lw.catalog.rows(.primitive);
     var found = false;
     for (ps) |p| {
         if (p.id == add_id) found = std.mem.eql(u8, rsrc.catalogText(p.name), "Add");
     }
     try testing.expect(found);
     try testing.expectEqual(add_id, ps[internal.c.lw_find(null, .primitive, add_id)].id);
-    const ts = lw.catalog(.primitive_terminal);
+    const ts = lw.catalog.rows(.primitive_terminal);
     try testing.expect(ts.len > 0);
     var classes: u32 = 0;
     for (ts) |t| {

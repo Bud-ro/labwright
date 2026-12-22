@@ -300,7 +300,7 @@ fn extentsNest(ctx: *Ctx) void {
 }
 
 fn cataloged(tag: u32) law.Table {
-    const row = lw.catalogFind(.tag, .{ .tag = @fromBackingInt(tag) });
+    const row = lw.catalog.find(.tag, .{ .tag = @fromBackingInt(tag) });
     return if (row) |r| r.body_table else .@"opaque";
 }
 

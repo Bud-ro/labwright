@@ -34,9 +34,7 @@
 //! defer allocator.free(out);
 //! ```
 
-const catalog_pool = @import("catalog/pool.zig");
 const doc_file = @import("doc.zig");
-const keys = @import("keys.zig");
 const parse_file = @import("container/parse.zig");
 const std = @import("std");
 
@@ -53,6 +51,7 @@ pub const api = @import("api.zig");
 /// (`schema.of`), and at run time (`schema.describe`).
 pub const schema = @import("schema.zig");
 
+pub const catalog = @import("catalog.zig");
 pub const links = @import("links.zig");
 pub const Status = api.Status;
 pub const EmitForm = api.EmitForm;
@@ -576,33 +575,6 @@ test parse {
     try std.testing.expectEqual(2, sections.len);
     try std.testing.expectEqualStrings("a name", name);
     try std.testing.expectEqualSlices(u8, bytes, out);
-}
-
-/// DRAFT: The rows of catalog table `t`, valid for the life of the process.
-pub fn catalog(comptime t: Table) Rows(t) {
-    comptime if (t.layer() != .catalog) @compileError(@tagName(t) ++ " is not a catalog table");
-    return catalog_pool.erasedRows(t).asRows(t);
-}
-
-/// DRAFT: The bytes of the rows of catalog table `t`, as `lw_rows` gives them.
-pub fn catalogRowBytes(t: Table) []align(Table.row_align) const u8 {
-    return catalog_pool.erasedRows(t).asBytes(t);
-}
-
-/// DRAFT: The catalog pool, which the spans of catalog rows point into; `lw_pool` with a null document.
-pub fn catalogPool() []const u8 {
-    return &catalog_pool.bytes;
-}
-
-/// DRAFT: The bytes of a span of a catalog row, which are UTF-8.
-pub fn catalogText(span: Span.Catalog) []const u8 {
-    return catalogPool()[span.at..][0..span.len];
-}
-
-/// DRAFT: The row of catalog table `t` whose key is `key`, or null.
-pub fn catalogFind(comptime t: Table, key: schema.KeyOf(t)) ?Row(t) {
-    const r = keys.find(t, catalog_pool.erasedRows(t), schema.packKey(t, key)) orelse return null;
-    return catalog(t)[r];
 }
 
 test {

@@ -1,5 +1,3 @@
-const Key = @import("../labwright_rsrc.zig").Key;
-
 /// DRAFT: The outcome of a function that can fail. The functions take and return it as an int32_t.
 pub const Status = enum(i32) {
     /// DRAFT: the call succeeded
@@ -29,9 +27,3 @@ pub const Status = enum(i32) {
     bad_argument = 9,
     _,
 };
-
-/// DRAFT: A type code: the key of a row of LW_T_TYPE_CODE.
-pub const TypeCodeKey = Key(.type_code, u8);
-
-/// DRAFT: A class code. With its heap, it is the key of a row of LW_T_CLASS.
-pub const ClassCodeKey = Key(.class, u16);

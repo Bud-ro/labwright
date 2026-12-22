@@ -235,9 +235,9 @@ pub const Doc = struct {
     }
 
     /// DRAFT: The bytes of a span of this document's rows, as the pool holds them. A span of the catalog pool
-    /// is a compile error: it is read with `catalogText`.
+    /// is a compile error: it is read with `catalog.text`.
     pub fn bytes(doc: *const Doc, span: anytype) []const u8 {
-        comptime if (@hasDecl(@TypeOf(span), "span_pool") and @TypeOf(span).span_pool != .document) @compileError("Doc.bytes reads a span of a document's pool; a CatalogSpan is read with catalogText");
+        comptime if (@hasDecl(@TypeOf(span), "span_pool") and @TypeOf(span).span_pool != .document) @compileError("Doc.bytes reads a span of a document's pool; a catalog span is read with catalog.text");
         return doc.pool()[span.at..][0..span.len];
     }
 

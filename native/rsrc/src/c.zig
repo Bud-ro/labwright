@@ -249,8 +249,8 @@ pub const lw_type_index = names(api.stored_types.TypeIndex);
 /// type index that row top_types_first + p - 1 of LW_T_WORD holds. The description's types_in of the
 /// row's table says which pool.
 pub const lw_top_position = names(api.stored_types.TopPosition);
-pub const lw_type_code_key = names(api.header.TypeCodeKey);
-pub const lw_class_code_key = names(api.header.ClassCodeKey);
+pub const lw_type_code_key = names(lw.catalog.TypeCode.Key);
+pub const lw_class_code_key = names(lw.catalog.Class.Code);
 
 /// DRAFT: Contracts
 ///
@@ -310,7 +310,7 @@ pub const lw_text_encoding = names(api.derived_where_to_start.TextEncoding);
 pub const lw_text_encoding_basis = names(api.derived_where_to_start.TextEncodingBasis);
 pub const lw_summary = names(api.derived_where_to_start.Summary);
 pub const lw_carries_basis = names(api.derived_where_to_start.CarriesBasis);
-pub const lw_class_role = names(api.derived_where_to_start.ClassRole);
+pub const lw_class_role = names(lw.catalog.Class.Role);
 pub const lw_heap_kind = names(api.derived_where_to_start.HeapKind);
 pub const lw_object_flags = names(api.derived_where_to_start.ObjectFlags);
 pub const lw_object = names(api.derived_where_to_start.Object);
@@ -470,20 +470,20 @@ pub const lw_directory_entry = names(api.stored_declared_sections.DirectoryEntry
 ///
 /// The spans of catalog rows point into the catalog pool, which lw_pool gives with a null document.
 pub const catalog: Note = .heading;
-pub const lw_standing = names(api.catalog.Standing);
-pub const lw_tag = names(api.catalog.Tag);
-pub const lw_class = names(api.catalog.Class);
-pub const lw_id_space = names(api.catalog.IdSpace);
-pub const lw_value_kind = names(api.catalog.ValueKind);
-pub const lw_attribute = names(api.catalog.Attribute);
-pub const lw_type_family = names(api.catalog.TypeFamily);
-pub const lw_numeric_kind = names(api.catalog.NumericKind);
-pub const lw_type_code = names(api.catalog.TypeCode);
-pub const lw_named_code = names(api.catalog.NamedCode);
-pub const lw_name_basis = names(api.catalog.NameBasis);
-pub const lw_primitive = names(api.catalog.Primitive);
-pub const lw_not_measured = names(api.catalog.not_measured);
-pub const lw_primitive_terminal = names(api.catalog.PrimitiveTerminal);
+pub const lw_standing = names(lw.catalog.Standing);
+pub const lw_tag = names(lw.catalog.Tag);
+pub const lw_class = names(lw.catalog.Class);
+pub const lw_id_space = names(lw.catalog.Attribute.IdSpace);
+pub const lw_value_kind = names(lw.catalog.Attribute.ValueKind);
+pub const lw_attribute = names(lw.catalog.Attribute);
+pub const lw_type_family = names(lw.catalog.TypeCode.Family);
+pub const lw_numeric_kind = names(lw.catalog.TypeCode.NumericKind);
+pub const lw_type_code = names(lw.catalog.TypeCode);
+pub const lw_named_code = names(lw.catalog.NamedCode);
+pub const lw_name_basis = names(lw.catalog.Primitive.NameBasis);
+pub const lw_primitive = names(lw.catalog.Primitive);
+pub const lw_not_measured = names(lw.catalog.PrimitiveTerminal.not_measured);
+pub const lw_primitive_terminal = names(lw.catalog.PrimitiveTerminal);
 
 /// DRAFT: Functions
 pub const functions: Note = .heading;

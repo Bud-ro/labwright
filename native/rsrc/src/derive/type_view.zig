@@ -9,7 +9,7 @@ const types = @import("../section/types.zig");
 const Doc = doc_file.Doc;
 const Block = doc_file.Block;
 const Code = types.Code;
-const Family = api.TypeFamily;
+const Family = lw.catalog.TypeCode.Family;
 const gpa = doc_file.gpa;
 const none = api.none;
 

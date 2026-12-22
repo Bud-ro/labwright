@@ -10,7 +10,6 @@ const codes = @import("../catalog/codes.zig");
 const doc_file = @import("../doc.zig");
 const encoding = @import("../text/encoding.zig");
 const graph = @import("graph.zig");
-const heap = @import("../section/heap.zig");
 const lw = @import("../labwright_rsrc.zig");
 const maps = @import("../section/maps.zig");
 const primitives = @import("../catalog/primitives.zig");
@@ -20,7 +19,7 @@ const text_objects = @import("texts.zig");
 const types = @import("../section/types.zig");
 const Doc = doc_file.Doc;
 const Span = api.Span;
-const Role = api.ClassRole;
+const Role = lw.catalog.Class.Role;
 const none = api.none;
 const gpa = doc_file.gpa;
 
@@ -73,7 +72,7 @@ fn evidenceCode(e: u8) ?types.Code {
     return null;
 }
 
-fn kindOfData(key: api.TypeCodeKey) bool {
+fn kindOfData(key: lw.catalog.TypeCode.Key) bool {
     return switch (types.codeOf(key)) {
         .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .boolean, .string, .c_string, .pascal_string, .sub_string, .path, .cluster, .array, .sub_array, .array_data_pointer, .refnum => true,
         else => false,

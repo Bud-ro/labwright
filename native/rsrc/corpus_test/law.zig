@@ -165,7 +165,7 @@ pub fn rowsOf(w: *Worker, doc: ?*const Doc, comptime t: Table) Rows(t) {
 }
 
 pub fn catalog(comptime t: Table) Rows(t) {
-    return lw.catalog(t);
+    return lw.catalog.rows(t);
 }
 
 pub fn tallyKey(v: anytype) u64 {
@@ -185,7 +185,7 @@ pub fn bytesIn(doc: ?*const Doc, span: anytype) []const u8 {
 }
 
 pub fn catalogText(span: lw.Span.Catalog) []const u8 {
-    const p = lw.catalogPool();
+    const p = lw.catalog.pool();
     if (@as(u64, span.at) + span.len > p.len) return &.{};
     return p[span.at..][0..span.len];
 }
@@ -207,11 +207,11 @@ pub fn tag(comptime s: *const [4]u8) @FieldType(types.Section, "tag") {
     return @fromBackingInt(std.mem.readInt(u32, s, .big));
 }
 
-pub fn class(code: u16) types.ClassCodeKey {
+pub fn class(code: u16) lw.catalog.Class.Code {
     return @fromBackingInt(code);
 }
 
-pub fn typeCode(code: u8) types.TypeCodeKey {
+pub fn typeCode(code: u8) lw.catalog.TypeCode.Key {
     return @fromBackingInt(code);
 }
 
@@ -305,11 +305,11 @@ pub const Named = struct {
     last_signal_kind: u32 = none,
     const_value: u32 = none,
     select_count: u32 = none,
-    constant_class: types.ClassCodeKey = no_class,
-    text_label_class: types.ClassCodeKey = no_class,
+    constant_class: lw.catalog.Class.Code = no_class,
+    text_label_class: lw.catalog.Class.Code = no_class,
     type_desc_index: u32 = none,
     caption: u32 = none,
-    xnode_class: types.ClassCodeKey = no_class,
+    xnode_class: lw.catalog.Class.Code = no_class,
     image_res_id: u32 = none,
 };
 
@@ -351,7 +351,7 @@ pub fn indexCatalog() void {
     };
 }
 
-pub fn attributeRow(space: types.IdSpace, id: u16) u16 {
+pub fn attributeRow(space: lw.catalog.Attribute.IdSpace, id: u16) u16 {
     return attribute_row[@backingInt(space)][id];
 }
 
@@ -373,21 +373,21 @@ pub fn isOpcode(r: types.Record, id: u32) bool {
     return r.shape == .bytes and r.flags.opcode and r.id & byte_mask == id;
 }
 
-const no_class: types.ClassCodeKey = @fromBackingInt(std.math.maxInt(u16));
+const no_class: lw.catalog.Class.Code = @fromBackingInt(std.math.maxInt(u16));
 
-fn classKeyed(heap: types.HeapKind, key: []const u8) types.ClassCodeKey {
+fn classKeyed(heap: types.HeapKind, key: []const u8) lw.catalog.Class.Code {
     for (catalog(.class)) |k| {
         if (k.heap == heap and std.mem.eql(u8, catalogText(k.key), key)) return k.code;
     }
     return no_class;
 }
 
-pub fn classOf(o: types.Object) ?types.Class {
+pub fn classOf(o: types.Object) ?lw.catalog.Class {
     const r = class_row[@backingInt(o.heap)][@backingInt(o.class_code)];
     return if (r == no_row) null else catalog(.class)[r];
 }
 
-pub fn idSpace(r: types.Record) types.IdSpace {
+pub fn idSpace(r: types.Record) lw.catalog.Attribute.IdSpace {
     return switch (r.shape) {
         .number => .attribute,
         .bytes => if (r.flags.opcode) .opcode else .attribute,

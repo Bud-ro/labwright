@@ -300,7 +300,7 @@ fn erase(comptime m: anytype, comptime decl: [:0]const u8, comptime shared: bool
     }, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in, .decl = decl, .shared = shared };
 }
 
-const namespaces = [_]type{lw.links};
+const namespaces = [_]type{ lw.catalog, lw.links };
 
 /// DRAFT: Every table that the declarations name, by number: a row struct with a `meta` declaration,
 /// or a declaration of a table whose row struct another table shares.

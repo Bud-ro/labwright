@@ -2,14 +2,14 @@
 //! and where the name comes from, and where a wire meets a terminal of a node drawn at one size. Also
 //! the type code that a primitive's output is known to carry.
 
-const api = @import("../api.zig");
+const lw = @import("../labwright_rsrc.zig");
 const pool = @import("pool.zig");
 const std = @import("std");
 const types = @import("../section/types.zig");
 
 pub const unknown_offset = -0x8000;
 
-fn primitive(comptime id: u32, comptime basis: api.NameBasis, comptime name: []const u8) pool.Entry(api.Primitive) {
+fn primitive(comptime id: u32, comptime basis: lw.catalog.Primitive.NameBasis, comptime name: []const u8) pool.Entry(lw.catalog.Primitive) {
     return .{ .row = .{ .id = id, .name = .empty, .name_basis = basis }, .texts = .{name} };
 }
 
@@ -24,7 +24,7 @@ pub fn producedBy(id: u32) ?types.Code {
     return null;
 }
 
-pub const entries = [_]pool.Entry(api.Primitive){
+pub const entries = [_]pool.Entry(lw.catalog.Primitive){
     primitive(1044, .none, ""),
     primitive(1045, .review, "Complex To Polar"),
     primitive(1046, .review, "Re/Im To Complex"),
@@ -288,18 +288,18 @@ const Offset = struct { key: i32, terminal: u16, width: i16, height: i16, dx: i1
 
 pub const terminal_entries = blk: {
     @setEvalBranchQuota(10_000_000);
-    var rows: [offsets.len]api.PrimitiveTerminal = undefined;
+    var rows: [offsets.len]lw.catalog.PrimitiveTerminal = undefined;
     for (offsets, &rows) |o, *t| {
         const by_class = o.key < 0;
         t.* = .{ .id = @intCast(if (by_class) -o.key else o.key), .terminal_index = o.terminal, .by_class = .{ .set = by_class }, .size = .{ .width = o.width, .height = o.height }, .offset = .{ .x = o.dx, .y = o.dy } };
     }
-    std.mem.sort(api.PrimitiveTerminal, &rows, {}, terminalBefore);
-    var out: [offsets.len]pool.Entry(api.PrimitiveTerminal) = undefined;
+    std.mem.sort(lw.catalog.PrimitiveTerminal, &rows, {}, terminalBefore);
+    var out: [offsets.len]pool.Entry(lw.catalog.PrimitiveTerminal) = undefined;
     for (rows, &out) |r, *e| e.* = .{ .row = r, .texts = .{} };
     break :blk out;
 };
 
-fn terminalBefore(_: void, a: api.PrimitiveTerminal, b: api.PrimitiveTerminal) bool {
+fn terminalBefore(_: void, a: lw.catalog.PrimitiveTerminal, b: lw.catalog.PrimitiveTerminal) bool {
     const ka = .{ a.id, @intFromBool(a.by_class.set), a.terminal_index, a.size.width, a.size.height };
     const kb = .{ b.id, @intFromBool(b.by_class.set), b.terminal_index, b.size.width, b.size.height };
     inline for (ka, kb) |x, y| if (x != y) return x < y;

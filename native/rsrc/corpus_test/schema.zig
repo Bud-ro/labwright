@@ -240,13 +240,13 @@ fn readDefaults(ctx: *Ctx) std.ArrayList(u32) {
 }
 
 fn payloadRead(read: []const u32, r: law.types.Record) bool {
-    const space: law.types.IdSpace = if (r.flags.opcode) .opcode else .attribute;
+    const space: lw.catalog.Attribute.IdSpace = if (r.flags.opcode) .opcode else .attribute;
     if (!readPayload(space, r.id)) return false;
     if (space != .attribute or r.id != default_data) return true;
     return std.mem.findScalar(u32, read, r.value) != null;
 }
 
-fn readPayload(space: law.types.IdSpace, id: u16) bool {
+fn readPayload(space: lw.catalog.Attribute.IdSpace, id: u16) bool {
     for (law.catalog(.attribute)) |a| {
         if (a.id_space == space and a.id == id) return a.value_kind != .unknown and a.value_kind != .number;
     }
@@ -376,7 +376,7 @@ fn undecodedByTag(ctx: *Ctx) void {
 }
 
 fn catalogSpansInPool(ctx: *Ctx) void {
-    const pool_len = (lw.catalogPool()).len;
+    const pool_len = (lw.catalog.pool()).len;
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .catalog) {
             const info = rows.describe(t.id());
@@ -429,7 +429,7 @@ fn derivedRunsAscend(ctx: *Ctx) void {
 
 fn countOf(ctx: *Ctx, t: u16) u64 {
     const table = Table.of(t) orelse return 0;
-    if (law.layerOf(table) == .catalog) return (lw.catalogRowBytes(table)).len / lw.schema.describe(table).row_size;
+    if (law.layerOf(table) == .catalog) return (lw.catalog.rowBytes(table)).len / lw.schema.describe(table).row_size;
     return (ctx.doc.?.rowBytes(table) catch law.oom()).len / lw.schema.describe(table).row_size;
 }
 

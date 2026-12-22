@@ -17,8 +17,6 @@ const Reserved = schema.Reserved;
 const Rect = schema.Rect;
 const Point = schema.Point;
 const Colors = schema.Colors;
-const ClassCodeKey = api.ClassCodeKey;
-const TypeCodeKey = api.TypeCodeKey;
 
 /// DRAFT: The code page of a document's texts. A file holds its texts as bytes in the code page of the
 /// machine that saved it, and names that code page nowhere. These are the code pages the reader can
@@ -96,28 +94,6 @@ pub const CarriesBasis = enum(u8) {
     catalog,
 };
 
-/// DRAFT: What part an object class plays in the tree.
-pub const ClassRole = enum(u8) {
-    unknown,
-    /// DRAFT: the root of a diagram or panel
-    root,
-    /// DRAFT: a structure: a loop, a case structure, a sequence
-    structure,
-    /// DRAFT: a frame of a structure, or the top frame of a diagram
-    frame,
-    node,
-    terminal,
-    terminal_cluster,
-    /// DRAFT: a wire or a part of one
-    wire,
-    decoration,
-    pane,
-    container,
-    /// DRAFT: a control or indicator
-    control,
-    part,
-};
-
 /// DRAFT: Which heap an object belongs to.
 pub const HeapKind = enum(u8) {
     /// DRAFT: the block diagram: the heap of a BDHb section, or of a BDHc section
@@ -184,10 +160,10 @@ pub const Object = extern struct {
     /// DRAFT: one past its last descendant
     end: u32,
     /// DRAFT: its class code, which with `heap` is the key of its row of LW_T_CLASS
-    class_code: ClassCodeKey,
+    class_code: lw.catalog.Class.Code,
     heap: HeapKind,
     /// DRAFT: the role of its class, after the rules that give a role to a class of unknown role
-    role: ClassRole,
+    role: lw.catalog.Class.Role,
     /// DRAFT: its objFlags attribute, 0 when it has none
     flags: ObjectFlags,
     /// DRAFT: in the coordinates of its diagram or panel. These are the bounds the file records for the
@@ -221,7 +197,7 @@ pub const Object = extern struct {
     has_bounds: Bool(u16),
     /// DRAFT: the kind of data it holds or shows when carries_basis is not LW_CARRIES_BASIS_UNKNOWN;
     /// otherwise 0
-    carries: TypeCodeKey,
+    carries: lw.catalog.TypeCode.Key,
     carries_basis: CarriesBasis,
     /// DRAFT: how many objects enclose it
     depth: u32,
@@ -547,7 +523,7 @@ pub const Wire = extern struct {
     object: Ref(.object),
     /// DRAFT: the type code the wire records. For a scalar code, type_code and `dimensions` describe the
     /// whole type
-    type_code: TypeCodeKey,
+    type_code: lw.catalog.TypeCode.Key,
     /// DRAFT: how many array dimensions surround that type
     dimensions: u8,
     route_fidelity: RouteFidelity,
@@ -573,7 +549,7 @@ pub const Wire = extern struct {
     net_type: Optional(Ref(.type)),
     /// DRAFT: the kind of data in the net, as lw_object.carries of the terminal that drives it; 0 when not
     /// known, which is also the key of the void type code
-    net_carries: TypeCodeKey,
+    net_carries: lw.catalog.TypeCode.Key,
     reserved_3: Reserved(u8),
     reserved_4: Reserved(u16),
     net_flags: NetFlags,

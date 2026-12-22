@@ -3,7 +3,6 @@ const law = @import("law.zig");
 const lw = internal.lw;
 const std = @import("std");
 const Ctx = law.Ctx;
-const rows = law.rows;
 
 const min_wire_depth = 1;
 const max_wire_depth = 6;
@@ -285,7 +284,7 @@ const class_strict_static_vi_reference = law.class(0x103);
 const class_method_call = law.class(0x104);
 const class_method_call_alt = law.class(0x124);
 
-fn calleeKind(class: law.types.ClassCodeKey, kind: lw.Fourcc) bool {
+fn calleeKind(class: lw.catalog.Class.Code, kind: lw.Fourcc) bool {
     if (kind == law.fourcc("IUVI")) return true;
     return switch (class) {
         class_polymorphic_vi_call => kind == law.fourcc("PUPV"),

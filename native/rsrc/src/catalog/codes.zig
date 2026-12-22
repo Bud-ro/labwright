@@ -142,11 +142,11 @@ pub fn tagOf(comptime name: TagName) Tag {
     return .of(@tagName(name));
 }
 
-fn tag(comptime name: TagName, comptime body: Table, comptime doc: []const u8) pool.Entry(api.Tag) {
+fn tag(comptime name: TagName, comptime body: Table, comptime doc: []const u8) pool.Entry(lw.catalog.Tag) {
     return .{ .row = .{ .tag = .of(@tagName(name)), .body_table = body, .reserved = .zero, .name = .empty, .doc = .empty }, .texts = .{ @tagName(name), doc } };
 }
 
-pub const tag_entries = [_]pool.Entry(api.Tag){
+pub const tag_entries = [_]pool.Entry(lw.catalog.Tag){
     tag(.ADir, .directory, "Library directory: per member, its section id, kind, version and name"),
     tag(.BDEx, .number_block, "A big-endian u32 count, then one big-endian u32 word per link of the document's LIbd list; the role of the words is not known"),
     tag(.BDHP, .@"opaque", "Block-diagram heap in the P encoding"),
@@ -289,12 +289,12 @@ pub fn heapTag(kind: api.HeapKind) Tag {
     return heap_tags[@backingInt(kind)];
 }
 
-fn code(comptime c: types.Code) pool.Entry(api.TypeCode) {
+fn code(comptime c: types.Code) pool.Entry(lw.catalog.TypeCode) {
     const s = types.scalarOf(c);
     return .{ .row = .{ .code = types.keyOf(c), .width = s.width, .numeric_kind = s.numeric, .family = types.familyOf(c), .name = .empty }, .texts = .{@tagName(c)} };
 }
 
-pub const type_code_entries = [_]pool.Entry(api.TypeCode){
+pub const type_code_entries = [_]pool.Entry(lw.catalog.TypeCode){
     code(.void_type),
     code(.i8),
     code(.i16),
@@ -355,11 +355,11 @@ pub const type_code_entries = [_]pool.Entry(api.TypeCode){
     code(.untyped),
 };
 
-fn named(comptime c: u32, comptime name: []const u8) pool.Entry(api.NamedCode) {
+fn named(comptime c: u32, comptime name: []const u8) pool.Entry(lw.catalog.NamedCode) {
     return .{ .row = .{ .code = c, .name = .empty }, .texts = .{name} };
 }
 
-pub const refnum_kind_entries = [_]pool.Entry(api.NamedCode){
+pub const refnum_kind_entries = [_]pool.Entry(lw.catalog.NamedCode){
     named(0, "generic"),
     named(1, "data_log"),
     named(2, "byte_stream"),
@@ -391,7 +391,7 @@ pub const refnum_kind_entries = [_]pool.Entry(api.NamedCode){
     named(34, "tdms_file"),
 };
 
-pub const measure_flavor_entries = [_]pool.Entry(api.NamedCode){
+pub const measure_flavor_entries = [_]pool.Entry(lw.catalog.NamedCode){
     named(1, "old_float64_waveform"),
     named(2, "int16_waveform"),
     named(3, "float64_waveform"),

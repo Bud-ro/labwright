@@ -5,7 +5,6 @@
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 
-pub const catalog = @import("api/catalog.zig");
 pub const derived_where_to_start = @import("api/derived.zig");
 pub const editing = @import("api/editing.zig");
 pub const header = @import("api/header.zig");
@@ -27,8 +26,6 @@ pub const VersionWord = lw.VersionWord;
 pub const VersionStage = lw.VersionWord.Stage;
 pub const TypeIndex = stored_types.TypeIndex;
 pub const TopPosition = stored_types.TopPosition;
-pub const TypeCodeKey = header.TypeCodeKey;
-pub const ClassCodeKey = header.ClassCodeKey;
 
 pub const EmitForm = @import("doc.zig").EmitForm;
 
@@ -41,7 +38,6 @@ pub const TextEncoding = derived_where_to_start.TextEncoding;
 pub const TextEncodingBasis = derived_where_to_start.TextEncodingBasis;
 pub const Summary = derived_where_to_start.Summary;
 pub const CarriesBasis = derived_where_to_start.CarriesBasis;
-pub const ClassRole = derived_where_to_start.ClassRole;
 pub const HeapKind = derived_where_to_start.HeapKind;
 pub const ObjectFlags = derived_where_to_start.ObjectFlags;
 pub const Object = derived_where_to_start.Object;
@@ -178,20 +174,3 @@ pub const TextRecord = stored_declared_sections.TextRecord;
 pub const CHeap = stored_declared_sections.CHeap;
 pub const Directory = stored_declared_sections.Directory;
 pub const DirectoryEntry = stored_declared_sections.DirectoryEntry;
-
-pub const Standing = catalog.Standing;
-pub const Tag = catalog.Tag;
-pub const Class = catalog.Class;
-pub const IdSpace = catalog.IdSpace;
-pub const ValueKind = catalog.ValueKind;
-pub const Attribute = catalog.Attribute;
-pub const TypeFamily = catalog.TypeFamily;
-pub const NumericKind = catalog.NumericKind;
-pub const TypeCode = catalog.TypeCode;
-pub const NamedCode = catalog.NamedCode;
-pub const refnum_kind = catalog.refnum_kind;
-pub const measure_flavor = catalog.measure_flavor;
-pub const NameBasis = catalog.NameBasis;
-pub const Primitive = catalog.Primitive;
-pub const not_measured = catalog.not_measured;
-pub const PrimitiveTerminal = catalog.PrimitiveTerminal;

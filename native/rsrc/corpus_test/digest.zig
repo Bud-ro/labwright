@@ -109,9 +109,9 @@ fn fieldSum(piece: Piece, raw: []const u8, row_size: u16, pool: []const u8) u64 
 
 fn add(into: *Digests, doc: ?*const Doc, t: usize) u64 {
     const table = Table.of(@intCast(t)).?;
-    const raw = if (doc) |d| d.rowBytes(table) catch law.oom() else lw.catalogRowBytes(table);
+    const raw = if (doc) |d| d.rowBytes(table) catch law.oom() else lw.catalog.rowBytes(table);
     if (raw.len == 0) return 0;
-    const pool = if (doc) |d| d.pool() else lw.catalogPool();
+    const pool = if (doc) |d| d.pool() else lw.catalog.pool();
     const p = &plans[t];
     const n = raw.len / p.row_size;
     into[t].rows += n;
