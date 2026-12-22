@@ -8,6 +8,7 @@ const cat = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
 const encoding = @import("../text/encoding.zig");
 const Graph = @import("ObjectGraph.zig");
+const HeapWalk = @import("HeapWalk.zig");
 const lw = @import("../labwright_rsrc.zig");
 const maps = @import("../section/maps.zig");
 const primitives = @import("../catalog/primitives.zig");
@@ -118,8 +119,6 @@ const left = 1;
 const bottom = 2;
 const right = 3;
 
-const Scope = struct { end: u32, object: u32, closed: bool, id: u16 = 0 };
-
 const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false };
 
 const Result = struct {
@@ -166,7 +165,6 @@ const Builder = struct {
     objects: std.ArrayList(lw.objects.Object) = .empty,
     work: std.ArrayList(Work) = .empty,
     refs: std.ArrayList(lw.objects.Reference) = .empty,
-    scopes: std.ArrayList(Scope) = .empty,
     kind: lw.heaps.Heap.Kind = .diagram,
     pre86_shared_structure_space: bool = false,
     packed_texts: []const storage.PackedText = &.{},
@@ -177,35 +175,11 @@ const Builder = struct {
         b.objects.deinit(gpa);
         b.work.deinit(gpa);
         b.refs.deinit(gpa);
-        b.scopes.deinit(gpa);
     }
 
     fn parentPanelClass(b: *const Builder, r: u32) ?cat.PanelClass {
         const p = b.objects.items[r].parent.value() orelse return null;
         return cat.panelClass(classCode(p.at(b.objects.items)));
-    }
-
-    fn paneMember(b: *const Builder, owner: u32) bool {
-        if (!isClass(b.objects.items[owner], .pane)) return false;
-        const top_scope = b.scopes.getLast();
-        return top_scope.object == none and cat.listId(top_scope.id) == .pane_members;
-    }
-
-    fn cur(b: *const Builder) u32 {
-        var i = b.scopes.items.len;
-        while (i > 0) {
-            i -= 1;
-            if (b.scopes.items[i].object != none) return b.scopes.items[i].object;
-        }
-        return none;
-    }
-
-    fn depth(b: *const Builder) u16 {
-        var n: u16 = 0;
-        for (b.scopes.items) |s| {
-            if (s.object != none) n += 1;
-        }
-        return n;
     }
 };
 
@@ -237,39 +211,38 @@ fn numberBytes(rec: lw.heaps.Record, buf: *[4]u8) []const u8 {
     return buf[4 - rec.extent ..];
 }
 
-fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
-    const records = b.doc.held(.record);
+fn walkHeap(b: *Builder, walk: *HeapWalk, first: u32, count: u32) error{OutOfMemory}!void {
     const pool = b.doc.storedPool();
     var capture: Capture = .{};
-    b.scopes.clearRetainingCapacity();
-    const last = first + count;
-    var i = first;
-    while (i <= last) : (i += 1) {
-        while (b.scopes.items.len != 0 and b.scopes.items[b.scopes.items.len - 1].end <= i) {
-            const s = b.scopes.pop().?;
-            if (s.object != none) {
-                b.objects.items[s.object].end = @intCast(b.objects.items.len);
-            } else if (s.closed and capture.active) {
-                capture.depth -= 1;
-                if (capture.run_open and capture.depth == 1) capture.run_open = false;
-                if (capture.depth == 0) capture = .{};
-            }
-        }
-        if (i == last) break;
-        const rec = records[i];
+    walk.heap(first, count);
+    while (try walk.next()) |step| {
+        const item = switch (step) {
+            .record => |item| item,
+            .close => |scope| {
+                if (scope.object) |o| {
+                    b.objects.items[o].end = @intCast(b.objects.items.len);
+                } else if (scope.closed and capture.active) {
+                    capture.depth -= 1;
+                    if (capture.run_open and capture.depth == 1) capture.run_open = false;
+                    if (capture.depth == 0) capture = .{};
+                }
+                continue;
+            },
+        };
+        const i = item.index;
+        const rec = item.rec;
         const form = rec.flags;
         const id_byte: u8 = @truncate(rec.id);
-        const owner = b.cur();
         switch (rec.shape) {
             .object => {
-                const row: u32 = @intCast(b.objects.items.len);
+                const row = item.object.?;
                 var w: Work = .{};
-                if (owner != none) {
+                if (item.owner) |owner| {
                     const o = &b.work.items[owner];
                     const shared = b.pre86_shared_structure_space and b.kind == .diagram and o.bounded and classRole(b.kind, classCode(b.objects.items[owner])) == .structure;
                     w.origin_top = if (shared) o.base_top else o.origin_top;
                     w.origin_left = if (shared) o.base_left else o.origin_left;
-                    w.pane_member = b.paneMember(owner);
+                    w.pane_member = isClass(b.objects.items[owner], .pane) and item.list != null and cat.listId(item.list.?) == .pane_members;
                     if (w.pane_member and b.kind == .panel) {
                         const nested = b.parentPanelClass(owner) == .cluster;
                         const new_class = cat.panelClass(@intCast(rec.extent));
@@ -281,39 +254,38 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                 try b.objects.append(gpa, schema.row(.object, .{
                     .oid = rec.value,
                     .record = .of(i),
-                    .parent = if (owner == none) .none else .of(owner),
+                    .parent = if (item.owner) |owner| .of(owner) else .none,
                     .end = row + 1,
                     .class_code = @fromBackingInt(@as(u16, @intCast(rec.extent))),
                     .heap = b.kind,
                     .carries = @fromBackingInt(0),
-                    .depth = b.depth(),
+                    .depth = if (item.owner) |owner| b.objects.items[owner].depth + 1 else 0,
                     .colors = no_colors,
                 }));
                 try b.work.append(gpa, w);
-                try b.scopes.append(gpa, .{ .end = rec.end, .object = row, .closed = !form.unclosed });
             },
             .list => {
                 if (capture.active) {
                     capture.depth += 1;
                     if (cat.listId(id_byte) == .entry and capture.depth == 2) capture.run_open = true;
                 }
-                if (owner != none and !capture.active and cat.listId(id_byte) == .font_run_list) capture = .{ .active = true, .owner = owner, .depth = 1 };
-                try b.scopes.append(gpa, .{ .end = rec.end, .object = none, .closed = !form.unclosed, .id = rec.id });
+                if (item.owner) |owner| if (!capture.active and cat.listId(id_byte) == .font_run_list) {
+                    capture = .{ .active = true, .owner = owner, .depth = 1 };
+                };
             },
             .reference => {
-                try b.refs.append(gpa, .{ .owner = @fromBackingInt(owner), .record = .of(i), .target_oid = rec.value, .target = .none, .record_id = rec.id });
-                if (owner != none and cat.referenceId(rec.id) == .dcoRef and b.work.items[owner].dco == null) b.work.items[owner].dco = rec.value;
+                try b.refs.append(gpa, .{ .owner = @fromBackingInt(item.owner orelse none), .record = .of(i), .target_oid = rec.value, .target = .none, .record_id = rec.id });
+                const owner = item.owner orelse continue;
+                if (cat.referenceId(rec.id) == .dcoRef and b.work.items[owner].dco == null) b.work.items[owner].dco = rec.value;
             },
             .number => {
                 const value: u32 = if (form.one) 1 else rec.value;
-                const scope = b.scopes.getLastOrNull();
-                const list: ?u16 = if (scope != null and scope.?.object == none) scope.?.id else null;
-                if (value != 0 and cat.packsText(rec.id, list)) try b.packed_values.append(gpa, value);
-                if (owner == none) continue;
+                if (value != 0 and cat.packsText(rec.id, item.list)) try b.packed_values.append(gpa, value);
+                const owner = item.owner orelse continue;
                 if (capture.active and capture.owner == owner and capture.run_open and (cat.fontRunId(rec.id) == .start or cat.fontRunId(rec.id) == .font)) continue;
                 const w = &b.work.items[owner];
                 const id = cat.attributeId(rec.id);
-                if (id == .origin and b.kind == .panel and b.scopes.getLast().object == owner) {
+                if (id == .origin and b.kind == .panel and item.list == null) {
                     w.pane_origin = .{ @as(i16, @bitCast(@as(u16, @truncate(value >> 16)))), @as(i16, @bitCast(@as(u16, @truncate(value)))) };
                 } else if (id == .typeDescIndex) {
                     if (w.type_desc == null) w.type_desc = value;
@@ -338,7 +310,8 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                 }
             },
             .bytes => {
-                if (owner == none or !form.opcode) continue;
+                const owner = item.owner orelse continue;
+                if (!form.opcode) continue;
                 const w = &b.work.items[owner];
                 const payload = pool[rec.value..][0..rec.extent];
                 const op = cat.opcodeId(id_byte);
@@ -496,6 +469,8 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     const sections = doc.held(.section);
     const heaps = doc.held(.heap);
     var spans: [2]struct { first: u32, end: u32 } = undefined;
+    var walk: HeapWalk = .{ .records = doc.held(.record) };
+    defer walk.deinit();
     for ([_]lw.heaps.Heap.Kind{ .diagram, .panel }, 0..) |kind, k| {
         const tag = codes.heapTag(kind);
         b.kind = kind;
@@ -504,7 +479,7 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
             if (s.tag != tag or s.body_table != .heap) continue;
             const h = s.body.at(heaps);
             const first: u32 = @intCast(b.objects.items.len);
-            try walkHeap(&b, h.records.first.index(), h.records.count);
+            try walkHeap(&b, &walk, h.records.first.index(), h.records.count);
             const end: u32 = @intCast(b.objects.items.len);
             try correct(&b, first, end);
             roles(&b, first, end);

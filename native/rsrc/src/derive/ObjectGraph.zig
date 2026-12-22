@@ -20,6 +20,7 @@ const adopt = @import("../section/adopt.zig");
 const be16 = @import("../section/bytes.zig").be16;
 const cat = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
+const HeapWalk = @import("HeapWalk.zig");
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
@@ -342,62 +343,46 @@ fn rectOf(bytes: []const u8) Rect {
     return .{ .left = l, .top = t, .right = r, .bottom = b };
 }
 
-const Scope = struct { end: u32, object: u32, capture: bool, array_index: bool = false };
-
-fn scanHeap(c: *ObjectGraph, kind: lw.heaps.Heap.Kind, first_record: u32, count: u32, next_object: *u32, scopes: *std.ArrayList(Scope)) error{OutOfMemory}!void {
-    scopes.clearRetainingCapacity();
-    var capture_owner: u32 = none;
-    var index_owner: u32 = none;
-    const last = first_record + count;
-    var i = first_record;
-    while (i <= last) : (i += 1) {
-        while (scopes.items.len != 0 and scopes.items[scopes.items.len - 1].end <= i) {
-            const s = scopes.pop().?;
-            if (s.capture) capture_owner = none;
-            if (s.array_index) index_owner = none;
-        }
-        if (i == last) break;
-        const rec = c.records[i];
-        const form = rec.flags;
-        var owner: u32 = none;
-        var k = scopes.items.len;
-        while (k > 0) {
-            k -= 1;
-            if (scopes.items[k].object != none) {
-                owner = scopes.items[k].object;
-                break;
-            }
-        }
-        switch (rec.shape) {
-            .object => {
-                const row = next_object.*;
-                next_object.* += 1;
-                try scopes.append(gpa, .{ .end = rec.end, .object = row, .capture = false });
+fn scanHeap(c: *ObjectGraph, kind: lw.heaps.Heap.Kind, walk: *HeapWalk, first_record: u32, count: u32) error{OutOfMemory}!void {
+    var capture: ?usize = null;
+    var index: ?usize = null;
+    walk.heap(first_record, count);
+    while (try walk.next()) |step| {
+        const item = switch (step) {
+            .record => |item| item,
+            .close => {
+                if (capture == walk.open.items.len) capture = null;
+                if (index == walk.open.items.len) index = null;
+                continue;
             },
+        };
+        const i = item.index;
+        const rec = item.rec;
+        const form = rec.flags;
+        switch (rec.shape) {
             .list => {
-                var opens_capture = false;
+                const owner = item.owner orelse continue;
+                const level = walk.open.items.len - 1;
                 const id_byte: u8 = @truncate(rec.id);
-                if (owner != none and capture_owner == none and kind == .diagram and c.class(owner) == .case_structure) {
+                if (capture == null and kind == .diagram and c.class(owner) == .case_structure) {
                     const f = &c.facts[owner];
                     switch (cat.listId(id_byte)) {
                         .selector_range_list, .selector_range_list_alt => {
                             if (f.selector_ranges == none) f.selector_ranges = i;
-                            opens_capture = true;
+                            capture = level;
                         },
                         .selector_string_pool => {
                             if (f.selector_strings == none) f.selector_strings = i;
-                            opens_capture = true;
+                            capture = level;
                         },
                         else => {},
                     }
                 }
-                if (opens_capture) capture_owner = owner;
-                const opens_index = owner != none and index_owner == none and kind == .diagram and cat.listId(id_byte) == .array_index and c.class(owner) == .array;
-                if (opens_index) index_owner = owner;
-                try scopes.append(gpa, .{ .end = rec.end, .object = none, .capture = opens_capture, .array_index = opens_index });
+                if (index == null and kind == .diagram and cat.listId(id_byte) == .array_index and c.class(owner) == .array) index = level;
             },
             .number, .bytes => {
-                if (owner == none or owner == capture_owner) continue;
+                const owner = item.owner orelse continue;
+                if (capture) |at| if (walk.open.items[at].owner == owner) continue;
                 const f = &c.facts[owner];
                 const code = c.class(owner);
                 if (rec.shape == .bytes and form.opcode) {
@@ -414,7 +399,7 @@ fn scanHeap(c: *ObjectGraph, kind: lw.heaps.Heap.Kind, first_record: u32, count:
                 }
                 const id = cat.attributeId(rec.id);
                 if (id == .typeDescIndex) f.has_type_desc = true;
-                if (owner == index_owner and id == .arrayElementValue) {
+                if (index != null and walk.open.items[index.?].owner == owner and id == .arrayElementValue) {
                     if (intValue(c, i)) |v| f.first_shown = v;
                     continue;
                 }
@@ -594,9 +579,8 @@ fn init(doc: *const Doc, objects: []const lw.objects.Object, references: []const
         const e = c.by_oid.getOrPutAssumeCapacity(o.oid);
         if (!e.found_existing) e.value_ptr.* = @intCast(r);
     }
-    var scopes: std.ArrayList(Scope) = .empty;
-    defer scopes.deinit(gpa);
-    var next_object: u32 = 0;
+    var walk: HeapWalk = .{ .records = c.records };
+    defer walk.deinit();
     const sections = doc.held(.section);
     const heaps = doc.held(.heap);
     for ([_]lw.heaps.Heap.Kind{ .diagram, .panel }) |kind| {
@@ -604,11 +588,11 @@ fn init(doc: *const Doc, objects: []const lw.objects.Object, references: []const
         for (sections) |s| {
             if (s.tag != tag or s.body_table != .heap) continue;
             const h = s.body.at(heaps);
-            const first = next_object;
-            try scanHeap(&c, kind, h.records.first.index(), h.records.count, &next_object, &scopes);
+            const first = walk.next_object;
+            try scanHeap(&c, kind, &walk, h.records.first.index(), h.records.count);
             const id: u32 = @intCast(ranges.items.len);
-            try ranges.append(gpa, .{ .first = first, .end = next_object, .kind = @backingInt(kind) });
-            @memset(range_of[first..next_object], id);
+            try ranges.append(gpa, .{ .first = first, .end = walk.next_object, .kind = @backingInt(kind) });
+            @memset(range_of[first..walk.next_object], id);
         }
     }
     c.ranges = try ranges.toOwnedSlice(gpa);

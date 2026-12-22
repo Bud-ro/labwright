@@ -3,6 +3,7 @@
 
 const cat = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
+const HeapWalk = @import("HeapWalk.zig");
 const lw = @import("../labwright_rsrc.zig");
 const ObjectGraph = @import("ObjectGraph.zig");
 const std = @import("std");
@@ -40,8 +41,6 @@ const Run = struct { start: u32, font: u32, color: ?u32 };
 
 const RunSpan = struct { first: u32, count: u32 };
 
-const Scope = struct { end: u32, object: u32, closed: bool, id: u16, slots: u32 = 0 };
-
 const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false, first: usize = 0, start: u32 = 0, font: u32 = 0, color: ?u32 = null };
 
 pub const Built = struct {
@@ -63,47 +62,28 @@ const Walk = struct {
     runs_of: []RunSpan,
     mode_of: []?u32,
     role_of: []?u32,
-    scopes: std.ArrayList(Scope) = .empty,
+    tip_slots: []u32,
+    walk: HeapWalk,
 
     fn deinit(w: *Walk) void {
         w.found.deinit(gpa);
         w.runs.deinit(gpa);
-        w.scopes.deinit(gpa);
-    }
-
-    fn owner(w: *const Walk) u32 {
-        const s = w.ownerScope() orelse return none;
-        return s.object;
-    }
-
-    fn ownerScope(w: *const Walk) ?*Scope {
-        var i = w.scopes.items.len;
-        while (i > 0) {
-            i -= 1;
-            if (w.scopes.items[i].object != none) return &w.scopes.items[i];
-        }
-        return null;
-    }
-
-    fn inAnyList(w: *const Walk) bool {
-        const s = w.scopes.items;
-        return s.len != 0 and s[s.len - 1].object == none;
+        w.walk.deinit();
     }
 
     fn tipSlot(w: *const Walk, o: u32) ?u32 {
-        if (o == none or w.c.class(o) != .tip_strip) return null;
-        const s = w.ownerScope().?;
-        s.slots += 1;
-        return s.slots - 1;
+        if (w.c.class(o) != .tip_strip) return null;
+        w.tip_slots[o] += 1;
+        return w.tip_slots[o] - 1;
     }
 
     fn inEntryOf(w: *const Walk, list: cat.ListId) bool {
-        const s = w.scopes.items;
+        const s = w.walk.open.items;
         return s.len >= 2 and cat.listId(s[s.len - 1].id) == .entry and cat.listId(s[s.len - 2].id) == list;
     }
 
     fn inList(w: *const Walk, first: cat.ListId, last: cat.ListId) bool {
-        const s = w.scopes.items;
+        const s = w.walk.open.items;
         return s.len >= 1 and s[s.len - 1].id >= @backingInt(first) and s[s.len - 1].id <= @backingInt(last);
     }
 
@@ -123,28 +103,23 @@ const Walk = struct {
         cap.* = .{};
     }
 
-    fn heap(w: *Walk, first: u32, count: u32, next_object: *u32) error{OutOfMemory}!void {
+    fn heap(w: *Walk, first: u32, count: u32) error{OutOfMemory}!void {
         const c = w.c;
         var cap: Capture = .{};
-        w.scopes.clearRetainingCapacity();
-        const last = first + count;
-        var i = first;
-        while (i <= last) : (i += 1) {
-            while (w.scopes.items.len != 0 and w.scopes.items[w.scopes.items.len - 1].end <= i) {
-                const s = w.scopes.pop().?;
-                if (s.object == none and s.closed and cap.active) w.close(&cap);
-            }
-            if (i == last) break;
-            const rec = c.records[i];
+        w.walk.heap(first, count);
+        while (try w.walk.next()) |step| {
+            const item = switch (step) {
+                .record => |item| item,
+                .close => |scope| {
+                    if (scope.object == null and scope.closed and cap.active) w.close(&cap);
+                    continue;
+                },
+            };
+            const i = item.index;
+            const rec = item.rec;
             const form = rec.flags;
             const id_byte: u8 = @truncate(rec.id);
-            const o = w.owner();
             switch (rec.shape) {
-                .object => {
-                    const row = next_object.*;
-                    next_object.* += 1;
-                    try w.scopes.append(gpa, .{ .end = rec.end, .object = row, .closed = !form.unclosed, .id = rec.id });
-                },
                 .list => {
                     if (cap.active) {
                         cap.depth += 1;
@@ -156,11 +131,12 @@ const Walk = struct {
                             try w.runs.ensureUnusedCapacity(gpa, 1);
                         }
                     }
-                    if (o != none and !cap.active and cat.listId(id_byte) == .font_run_list) cap = .{ .active = true, .owner = o, .depth = 1, .first = w.runs.items.len };
-                    try w.scopes.append(gpa, .{ .end = rec.end, .object = none, .closed = !form.unclosed, .id = rec.id });
+                    if (item.owner) |o| if (!cap.active and cat.listId(id_byte) == .font_run_list) {
+                        cap = .{ .active = true, .owner = o, .depth = 1, .first = w.runs.items.len };
+                    };
                 },
                 .number => {
-                    if (o == none) continue;
+                    const o = item.owner orelse continue;
                     const value: u32 = if (form.one) 1 else rec.value;
                     if (cap.active and cap.owner == o and cap.run_open) switch (cat.fontRunId(rec.id)) {
                         .start => {
@@ -178,15 +154,16 @@ const Walk = struct {
                         _ => {},
                     };
                     if (rec.id == label_mode and c.class(o) == .text_label and w.mode_of[o] == null) w.mode_of[o] = value;
-                    if (cat.attributeId(rec.id) == .partRole and w.role_of[o] == null and w.scopes.getLast().object == o) w.role_of[o] = value;
+                    if (cat.attributeId(rec.id) == .partRole and w.role_of[o] == null and item.list == null) w.role_of[o] = value;
                     if (cat.opcodeId(id_byte) == .description and rec.extent == 0) _ = w.tipSlot(o);
                 },
                 .bytes => {
-                    if (o != none and !form.opcode and cat.attributeId(rec.id) == .propItemName and rec.extent != 0 and c.class(o) == .property_item and c.isDiagram(o)) {
+                    const o = item.owner orelse continue;
+                    if (!form.opcode and cat.attributeId(rec.id) == .propItemName and rec.extent != 0 and c.class(o) == .property_item and c.isDiagram(o)) {
                         try w.found.append(gpa, .{ .object = o, .kind = .property_item, .record = i, .text = .{ .at = rec.value, .len = rec.extent } });
                         continue;
                     }
-                    if (o == none or !form.opcode or rec.extent == 0) continue;
+                    if (!form.opcode or rec.extent == 0) continue;
                     var kind = kindOf(cat.opcodeId(id_byte)) orelse continue;
                     if (kind == .plot_name and w.inEntryOf(.graph_value_list)) continue;
                     if (kind == .help and w.inList(.ring_values, .ring_values)) continue;
@@ -196,7 +173,7 @@ const Walk = struct {
                     if (kind == .help) {
                         if (w.tipSlot(o)) |slot| {
                             if (slot != 0) kind = .tip;
-                        } else if (w.inAnyList()) kind = .listed;
+                        } else if (item.list != null) kind = .listed;
                         text = ObjectGraph.trimmedSpan(c, text);
                         if (text.len == 0) continue;
                     }
@@ -303,15 +280,17 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
     const role_of = try gpa.alloc(?u32, n);
     defer gpa.free(role_of);
     @memset(role_of, null);
-    var w: Walk = .{ .c = c, .runs_of = runs_of, .mode_of = mode_of, .role_of = role_of };
+    const tip_slots = try gpa.alloc(u32, n);
+    defer gpa.free(tip_slots);
+    @memset(tip_slots, 0);
+    var w: Walk = .{ .c = c, .runs_of = runs_of, .mode_of = mode_of, .role_of = role_of, .tip_slots = tip_slots, .walk = .{ .records = c.records } };
     defer w.deinit();
-    var next_object: u32 = 0;
     const heaps = doc.held(.heap);
     for (codes.heap_tags) |tag| {
         for (doc.held(.section)) |s| {
             if (s.tag != tag or s.body_table != .heap) continue;
             const h = s.body.at(heaps);
-            try w.heap(h.records.first.index(), h.records.count, &next_object);
+            try w.heap(h.records.first.index(), h.records.count);
         }
     }
     try bubble(c, w.found.items);

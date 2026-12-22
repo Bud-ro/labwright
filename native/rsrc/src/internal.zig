@@ -49,6 +49,7 @@ pub const derive = struct {
     pub const coverage = @import("derive/coverage.zig");
     pub const diagram = @import("derive/diagram.zig");
     pub const draw = @import("derive/draw.zig");
+    pub const HeapWalk = @import("derive/HeapWalk.zig");
     pub const lazy = @import("derive/lazy.zig");
     pub const nodes = @import("derive/nodes.zig");
     pub const ObjectGraph = @import("derive/ObjectGraph.zig");
