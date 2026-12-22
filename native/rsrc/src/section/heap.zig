@@ -9,6 +9,7 @@ const Builder = @import("../Builder.zig");
 const classes = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
 const lw = @import("../labwright_rsrc.zig");
+const Marks = @import("types.zig").Marks;
 const schema = @import("../schema.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
@@ -670,21 +671,20 @@ pub fn valuesCalledFor(records: []const Record) u64 {
     return n;
 }
 
-pub fn recordExtents(list: *std.ArrayList(lw.container.Extent), records: []const Record, first: u32, items: []const Item, start: u64, scopes: *std.ArrayList(u32)) error{OutOfMemory}!void {
+pub fn recordExtents(m: Marks, records: []const Record, first: u32, items: []const Item, scopes: *std.ArrayList(u32)) error{OutOfMemory}!void {
     scopes.clearRetainingCapacity();
-    var pos = start;
+    var pos: u64 = 0;
     for (records, 0..) |rec, i| {
         const r: u32 = first + @as(u32, @intCast(i));
         pos += closes(records, first, r, scopes);
         const n = recordLen(rec, items);
-        try list.append(gpa, .{ .table = .record, .field_index = .none, .row = .of(r), .at = @intCast(pos), .len = @intCast(n) });
-        if (rec.shape == .bytes and rec.extent != 0) try list.append(gpa, .{ .table = .record, .field_index = .of(schema.field(.record, .value)), .row = .of(r), .at = @intCast(pos + countedHead(rec)), .len = rec.extent });
+        try m.row(.record, r, pos, n);
+        if (rec.shape == .bytes and rec.extent != 0) try m.field(.record, r, .value, pos + countedHead(rec), rec.extent);
         if (rec.shape == .list) {
-            const flags = rec.flags;
-            var at: u64 = pos + @as(u64, if (flags.short_list) list_items_at else list_tag_at);
-            for (items[rec.value..][0..rec.extent], 0..) |item, k| {
-                const item_len: u64 = if (flags.short_list) short_item_len else itemLen(item);
-                try list.append(gpa, .{ .table = .item, .field_index = .none, .row = .of(rec.value + k), .at = @intCast(at), .len = @intCast(item_len) });
+            var at: u64 = pos + @as(u64, if (rec.flags.short_list) list_items_at else list_tag_at);
+            for (items[rec.value..][0..rec.extent], rec.value..) |item, k| {
+                const item_len: u64 = if (rec.flags.short_list) short_item_len else itemLen(item);
+                try m.row(.item, @intCast(k), at, item_len);
                 at += item_len;
             }
         }

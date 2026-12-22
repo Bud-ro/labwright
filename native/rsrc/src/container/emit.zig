@@ -13,7 +13,6 @@ const storage = @import("../storage.zig");
 const types = @import("../section/types.zig");
 const zlib = @import("zlib.zig");
 const Doc = lw.Doc;
-const Span = lw.Span;
 const Rule = lw.container.Rule;
 const gpa = storage.gpa;
 
@@ -23,11 +22,11 @@ const word = parse.word;
 const info_head = parse.info.entries;
 
 const Deviations = struct {
-    file: [rules.count]?Span = @splat(null),
-    gap: []?Span = &.{},
-    word8: []?Span = &.{},
-    word16: []?Span = &.{},
-    heap_length: []?Span = &.{},
+    file: [rules.count]?u32 = @splat(null),
+    gap: []?u32 = &.{},
+    word8: []?u32 = &.{},
+    word16: []?u32 = &.{},
+    heap_length: []?u32 = &.{},
     overrides: rules.Overrides = .empty,
 
     fn init(doc: *const Doc) error{OutOfMemory}!Deviations {
@@ -40,21 +39,21 @@ const Deviations = struct {
         d.heap_length = try nones(doc.heldCount(.heap));
         for (doc.held(.deviation), 0..) |dev, i| {
             const row = dev.row.index();
-            const bytes: Span = .of(dev.bytes);
+            const at: u32 = @intCast(i);
             switch (dev.rule) {
-                .section_gap => d.gap[row] = bytes,
-                .descriptor_word8 => d.word8[row] = bytes,
-                .descriptor_word16 => d.word16[row] = bytes,
-                .heap_length => d.heap_length[row] = bytes,
-                .header_copy, .reserved_words, .data_size, .data_lead, .trailing_bytes => d.file[@backingInt(dev.rule)] = bytes,
-                else => try d.overrides.put(gpa, rules.overrideKey(dev.rule, row), .{ .span = bytes, .row = @intCast(i) }),
+                .section_gap => d.gap[row] = at,
+                .descriptor_word8 => d.word8[row] = at,
+                .descriptor_word16 => d.word16[row] = at,
+                .heap_length => d.heap_length[row] = at,
+                .header_copy, .reserved_words, .data_size, .data_lead, .trailing_bytes => d.file[@backingInt(dev.rule)] = at,
+                else => try d.overrides.put(gpa, rules.overrideKey(dev.rule, row), .{ .span = .of(dev.bytes), .row = at }),
             }
         }
         return d;
     }
 
-    fn nones(n: usize) error{OutOfMemory}![]?Span {
-        const s = try gpa.alloc(?Span, n);
+    fn nones(n: usize) error{OutOfMemory}![]?u32 {
+        const s = try gpa.alloc(?u32, n);
         @memset(s, null);
         return s;
     }
@@ -91,10 +90,14 @@ const Plan = struct {
     }
 
     fn devFile(p: *const Plan, rule: Rule) ?[]const u8 {
-        const span = p.devs.file[@backingInt(rule)] orelse return null;
-        return p.doc.bytes(span);
+        return deviationBytes(p.doc, p.devs.file[@backingInt(rule)]);
     }
 };
+
+/// DRAFT: The bytes of deviation `row`, or null when there is none.
+pub fn deviationBytes(doc: *const Doc, row: ?u32) ?[]const u8 {
+    return doc.bytes(doc.held(.deviation)[row orelse return null].bytes);
+}
 
 pub fn plan(doc: *const Doc, form: lw.Doc.EmitForm) Error!Plan {
     const sections = doc.held(.section);
@@ -142,15 +145,15 @@ pub fn plan(doc: *const Doc, form: lw.Doc.EmitForm) Error!Plan {
     }
 
     var pos: u64 = parse.data_offset;
-    if (devs.file[@backingInt(Rule.data_lead)]) |lead| pos += lead.len;
+    if (deviationBytes(doc, devs.file[@backingInt(Rule.data_lead)])) |lead| pos += lead.len;
     for (data_order) |r| {
         pos += word + payloads[r].len;
-        pos += if (devs.gap[r]) |gap| gap.len else parse.padLen(@intCast(pos));
+        pos += if (deviationBytes(doc, devs.gap[r])) |gap| gap.len else parse.padLen(@intCast(pos));
     }
     const info_offset = pos;
     const info_size: u64 = info_head + @as(u64, blocks) * parse.block_entry.size + sections.len * parse.descriptor.size + names_len;
     var total = info_offset + info_size;
-    if (devs.file[@backingInt(Rule.trailing_bytes)]) |t| total += t.len;
+    if (deviationBytes(doc, devs.file[@backingInt(Rule.trailing_bytes)])) |t| total += t.len;
     if (total > std.math.maxInt(u32)) return error.TooLarge;
     return .{ .doc = doc, .form = form, .devs = devs, .payloads = payloads, .data_order = data_order, .name_offsets = name_offsets, .blocks = blocks, .info_offset = info_offset, .info_size = info_size, .total = total };
 }
@@ -208,8 +211,7 @@ fn payloadOf(doc: *const Doc, form: lw.Doc.EmitForm, s: lw.container.Section, de
 fn writeHeap(doc: *const Doc, row: u32, out: []u8, devs: *const Deviations, scopes: *std.ArrayList(u32)) error{OutOfMemory}!void {
     const h = doc.held(.heap)[row];
     const records = h.records.of(doc.held(.record));
-    const length = if (devs.heap_length[row]) |span| doc.bytes(span) else null;
-    try heap.writeBody(out, h.records.first.index(), records, doc.held(.item), doc.storedPool(), doc.bytes(h.rest), length, scopes);
+    try heap.writeBody(out, h.records.first.index(), records, doc.held(.item), doc.storedPool(), doc.bytes(h.rest), deviationBytes(doc, devs.heap_length[row]), scopes);
 }
 
 fn put32(out: []u8, at: usize, v: u64) void {
@@ -254,8 +256,8 @@ pub fn write(p: *const Plan, out: []u8) error{OutOfMemory}!void {
             }
         }
         pos += dst.len;
-        if (p.devs.gap[r]) |gap| {
-            @memcpy(out[pos..][0..gap.len], doc.bytes(gap));
+        if (deviationBytes(doc, p.devs.gap[r])) |gap| {
+            @memcpy(out[pos..][0..gap.len], gap);
             pos += gap.len;
         } else {
             const pad = parse.padLen(pos);
@@ -292,9 +294,9 @@ pub fn write(p: *const Plan, out: []u8) error{OutOfMemory}!void {
         const d = info[descriptors_at + i * parse.descriptor.size ..][0..parse.descriptor.size];
         put32(d, parse.descriptor.id, @as(u32, @bitCast(s.id)));
         put32(d, parse.descriptor.name_offset, p.name_offsets[i]);
-        if (p.devs.word8[i]) |w| @memcpy(d[parse.descriptor.word8..][0..word], doc.bytes(w)) else put32(d, parse.descriptor.word8, 0);
+        if (deviationBytes(doc, p.devs.word8[i])) |w| @memcpy(d[parse.descriptor.word8..][0..word], w) else put32(d, parse.descriptor.word8, 0);
         put32(d, parse.descriptor.sec_rel, sec_rels[i]);
-        if (p.devs.word16[i]) |w| @memcpy(d[parse.descriptor.word16..][0..word], doc.bytes(w)) else put32(d, parse.descriptor.word16, 0);
+        if (deviationBytes(doc, p.devs.word16[i])) |w| @memcpy(d[parse.descriptor.word16..][0..word], w) else put32(d, parse.descriptor.word16, 0);
     }
     for (sections, 0..) |s, i| {
         if (s.name_order == .none) continue;

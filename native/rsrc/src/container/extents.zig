@@ -16,19 +16,10 @@ const FieldType = schema.Description.Field.Type;
 const Rule = lw.container.Rule;
 const Error = lw.EmitError;
 const gpa = storage.gpa;
+const Marks = types.Marks;
 const plan = emit.plan;
 const word = parse.word;
 const info_head = parse.info.entries;
-
-const Extents = std.ArrayList(lw.container.Extent);
-
-fn extent(list: *Extents, table: Table, row: u32, at: u64, len: u64) error{OutOfMemory}!void {
-    try list.append(gpa, .{ .table = table, .field_index = .none, .row = .of(row), .at = @intCast(at), .len = @intCast(len) });
-}
-
-fn addField(list: *Extents, comptime table: Table, row: u32, comptime field: std.meta.FieldEnum(lw.Row(table)), at: u64, len: u64) error{OutOfMemory}!void {
-    try list.append(gpa, .{ .table = table, .field_index = .of(schema.field(table, field)), .row = .of(row), .at = @intCast(at), .len = @intCast(len) });
-}
 
 fn fieldRank(field: lw.Optional(u16)) u32 {
     return if (field.value()) |f| @as(u32, f) + 1 else 0;
@@ -83,65 +74,40 @@ pub fn bodyLengths(doc: *const Doc) Error![]u32 {
 pub fn extents(doc: *const Doc) Error![]lw.container.Extent {
     var p = try plan(doc, .inflated);
     defer p.deinit();
-    var list: Extents = .empty;
+    var list: std.ArrayList(lw.container.Extent) = .empty;
     errdefer list.deinit(gpa);
+    const m: Marks = .{ .list = &list };
     const sections = doc.held(.section);
-    var dev_rows: [rules.count]?u32 = @splat(null);
-    const gaps = try gpa.alloc(?u32, sections.len);
-    defer gpa.free(gaps);
-    @memset(gaps, null);
-    const word8 = try gpa.alloc(?u32, sections.len);
-    defer gpa.free(word8);
-    @memset(word8, null);
-    const word16 = try gpa.alloc(?u32, sections.len);
-    defer gpa.free(word16);
-    @memset(word16, null);
-    const heap_length = try gpa.alloc(?u32, doc.heldCount(.heap));
-    defer gpa.free(heap_length);
-    @memset(heap_length, null);
-    for (doc.held(.deviation), 0..) |dev, i| {
-        const at: u32 = @intCast(i);
-        const row = dev.row.index();
-        switch (dev.rule) {
-            .section_gap => gaps[row] = at,
-            .descriptor_word8 => word8[row] = at,
-            .descriptor_word16 => word16[row] = at,
-            .heap_length => heap_length[row] = at,
-            .header_copy, .reserved_words, .data_size, .data_lead, .trailing_bytes => dev_rows[@backingInt(dev.rule)] = at,
-            else => {},
-        }
-    }
-    try extent(&list, .file, 0, 0, p.total);
-    try addField(&list, .file, 0, .format, parse.header.format, @sizeOf(u16));
-    try addField(&list, .file, 0, .kind, parse.header.kind, word);
-    try addField(&list, .file, 0, .creator, parse.header.creator, word);
-    if (dev_rows[@backingInt(Rule.data_size)]) |row| try extent(&list, .deviation, row, parse.header.data_size, word);
+    const devs = &p.devs;
+    try m.row(.file, 0, 0, p.total);
+    try m.field(.file, 0, .format, parse.header.format, @sizeOf(u16));
+    try m.field(.file, 0, .kind, parse.header.kind, word);
+    try m.field(.file, 0, .creator, parse.header.creator, word);
+    if (devs.file[@backingInt(Rule.data_size)]) |row| try m.row(.deviation, row, parse.header.data_size, word);
     var pos: u64 = parse.data_offset;
-    if (p.devs.file[@backingInt(Rule.data_lead)]) |lead| {
-        try extent(&list, .deviation, dev_rows[@backingInt(Rule.data_lead)].?, pos, lead.len);
+    if (devs.file[@backingInt(Rule.data_lead)]) |row| {
+        const lead = emit.deviationBytes(doc, row).?;
+        try m.row(.deviation, row, pos, lead.len);
         pos += lead.len;
     }
-    const sec_at = try gpa.alloc(u64, sections.len);
-    defer gpa.free(sec_at);
-    const tb = types.RowSource.ofDoc(doc, &p.devs.overrides);
+    const tb = types.RowSource.ofDoc(doc, &devs.overrides);
     var scopes: std.ArrayList(u32) = .empty;
     defer scopes.deinit(gpa);
     for (p.data_order) |r| {
         const s = sections[r];
         const len = p.payloads[r].len;
-        sec_at[r] = pos;
-        try extent(&list, .section, @intCast(r), pos, word + len);
+        try m.row(.section, @intCast(r), pos, word + len);
         const body = pos + word;
         const row = s.body.index();
         switch (s.body_table) {
-            .heap => try addHeap(doc, row, body, heap_length[row], &list, &scopes),
+            .heap => try addHeap(doc, row, m.from(body), devs.heap_length[row], &scopes),
             .@"opaque" => {
-                try extent(&list, .@"opaque", row, body, len);
-                if (len != 0) try addField(&list, .@"opaque", row, .bytes, body, len);
+                try m.row(.@"opaque", row, body, len);
+                if (len != 0) try m.field(.@"opaque", row, .bytes, body, len);
             },
             .file => {},
             else => if (adopt.isAdopted(s.body_table)) {
-                var out: types.BodyWriter = .{ .marks = &list, .base = @intCast(body) };
+                var out: types.BodyWriter = .{ .marks = m.from(body) };
                 defer out.deinit(gpa);
                 adopt.encode(&tb, s.body_table, row, &out) catch |e| switch (e) {
                     error.OutOfMemory => return error.OutOfMemory,
@@ -150,39 +116,40 @@ pub fn extents(doc: *const Doc) Error![]lw.container.Extent {
             },
         }
         pos = body + len;
-        if (p.devs.gap[r]) |gap| {
-            try extent(&list, .deviation, gaps[r].?, pos, gap.len);
+        if (devs.gap[r]) |row_gap| {
+            const gap = emit.deviationBytes(doc, row_gap).?;
+            try m.row(.deviation, row_gap, pos, gap.len);
             pos += gap.len;
         } else pos += parse.padLen(@intCast(pos));
     }
-    const info = pos;
-    if (dev_rows[@backingInt(Rule.header_copy)]) |row| try extent(&list, .deviation, row, info, parse.header_len);
-    if (dev_rows[@backingInt(Rule.reserved_words)]) |row| try extent(&list, .deviation, row, info + parse.info.reserved, rules.reserved_len);
-    const descriptors_at: u64 = info + info_head + @as(u64, p.blocks) * parse.block_entry.size;
+    const info = m.from(pos);
+    if (devs.file[@backingInt(Rule.header_copy)]) |row| try info.row(.deviation, row, 0, parse.header_len);
+    if (devs.file[@backingInt(Rule.reserved_words)]) |row| try info.row(.deviation, row, parse.info.reserved, rules.reserved_len);
+    const descriptors_at: u64 = info_head + @as(u64, p.blocks) * parse.block_entry.size;
     const names_at = descriptors_at + sections.len * parse.descriptor.size;
     var block: u64 = 0;
     for (sections, 0..) |s, i| {
         if (i != 0 and sections[i - 1].tag != s.tag) block += 1;
         const d = descriptors_at + i * parse.descriptor.size;
-        try addField(&list, .section, @intCast(i), .tag, info + info_head + block * parse.block_entry.size + parse.block_entry.tag, word);
-        try addField(&list, .section, @intCast(i), .id, d + parse.descriptor.id, word);
-        if (s.name.len != 0) try addField(&list, .section, @intCast(i), .name, names_at + p.name_offsets[i] + 1, s.name.len);
-        if (word8[i]) |row| try extent(&list, .deviation, row, d + parse.descriptor.word8, word);
-        if (word16[i]) |row| try extent(&list, .deviation, row, d + parse.descriptor.word16, word);
+        try info.field(.section, @intCast(i), .tag, info_head + block * parse.block_entry.size + parse.block_entry.tag, word);
+        try info.field(.section, @intCast(i), .id, d + parse.descriptor.id, word);
+        if (s.name.len != 0) try info.field(.section, @intCast(i), .name, names_at + p.name_offsets[i] + 1, s.name.len);
+        if (devs.word8[i]) |row| try info.row(.deviation, row, d + parse.descriptor.word8, word);
+        if (devs.word16[i]) |row| try info.row(.deviation, row, d + parse.descriptor.word16, word);
     }
-    if (p.devs.file[@backingInt(Rule.trailing_bytes)]) |t| try extent(&list, .deviation, dev_rows[@backingInt(Rule.trailing_bytes)].?, info + p.info_size, t.len);
+    if (devs.file[@backingInt(Rule.trailing_bytes)]) |row| try info.row(.deviation, row, p.info_size, emit.deviationBytes(doc, row).?.len);
     const depths = ownerDepths();
     std.mem.sort(lw.container.Extent, list.items, &depths, before);
     return list.toOwnedSlice(gpa);
 }
 
-fn addHeap(doc: *const Doc, row: u32, body: u64, length_dev: ?u32, list: *Extents, scopes: *std.ArrayList(u32)) error{OutOfMemory}!void {
+fn addHeap(doc: *const Doc, row: u32, m: Marks, length_dev: ?u32, scopes: *std.ArrayList(u32)) error{OutOfMemory}!void {
     const h = doc.held(.heap)[row];
     const records = h.records.of(doc.held(.record));
     const items = doc.held(.item);
     const len = heap.bodyLen(records, items, h.rest.len);
-    try extent(list, .heap, row, body, len);
-    if (h.rest.len != 0) try addField(list, .heap, row, .rest, body + len - h.rest.len, h.rest.len);
-    if (length_dev) |dev| try extent(list, .deviation, dev, body, heap.length_word);
-    try heap.recordExtents(list, records, h.records.first.index(), items, body + heap.length_word, scopes);
+    try m.row(.heap, row, 0, len);
+    if (h.rest.len != 0) try m.field(.heap, row, .rest, len - h.rest.len, h.rest.len);
+    if (length_dev) |dev| try m.row(.deviation, dev, 0, heap.length_word);
+    try heap.recordExtents(m.from(heap.length_word), records, h.records.first.index(), items, scopes);
 }

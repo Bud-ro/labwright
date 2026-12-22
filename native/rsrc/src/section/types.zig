@@ -930,12 +930,30 @@ pub const RowSource = struct {
     }
 };
 
+/// DRAFT: Where a writer records the extent of each stored row it writes: in `list`, at `base` plus the
+/// offset in what it writes.
+pub const Marks = struct {
+    list: *std.ArrayList(lw.container.Extent),
+    base: u64 = 0,
+
+    pub fn from(m: Marks, at: u64) Marks {
+        return .{ .list = m.list, .base = m.base + at };
+    }
+
+    pub fn row(m: Marks, table: lw.Table, r: u32, at: u64, len: u64) error{OutOfMemory}!void {
+        try m.list.append(gpa, .{ .table = table, .field_index = .none, .row = .of(r), .at = @intCast(m.base + at), .len = @intCast(len) });
+    }
+
+    pub fn field(m: Marks, comptime table: lw.Table, r: u32, comptime f: std.meta.FieldEnum(lw.Row(table)), at: u64, len: u64) error{OutOfMemory}!void {
+        try m.list.append(gpa, .{ .table = table, .field_index = .of(schema.field(table, f)), .row = .of(r), .at = @intCast(m.base + at), .len = @intCast(len) });
+    }
+};
+
 /// DRAFT: The bytes of a section body as an encoder writes them, and the extent of each row it marks when
 /// `marks` is given.
 pub const BodyWriter = struct {
     list: std.ArrayList(u8) = .empty,
-    marks: ?*std.ArrayList(lw.container.Extent) = null,
-    base: u32 = 0,
+    marks: ?Marks = null,
 
     pub fn appendSlice(o: *BodyWriter, a: std.mem.Allocator, s: []const u8) error{OutOfMemory}!void {
         try o.list.appendSlice(a, s);
@@ -970,19 +988,16 @@ pub const BodyWriter = struct {
     }
 
     pub fn mark(o: *BodyWriter, table: lw.Table, row: u32, start: usize) error{OutOfMemory}!void {
-        const m = o.marks orelse return;
-        try m.append(gpa, .{ .table = table, .field_index = .none, .row = .of(row), .at = o.base + @as(u32, @intCast(start)), .len = @intCast(o.list.items.len - start) });
+        if (o.marks) |m| try m.row(table, row, start, o.list.items.len - start);
     }
 
     pub fn markField(o: *BodyWriter, comptime table: lw.Table, row: u32, comptime field: std.meta.FieldEnum(lw.Row(table)), start: usize) error{OutOfMemory}!void {
-        const m = o.marks orelse return;
         if (o.list.items.len == start) return;
-        try m.append(gpa, .{ .table = table, .field_index = .of(schema.field(table, field)), .row = .of(row), .at = o.base + @as(u32, @intCast(start)), .len = @intCast(o.list.items.len - start) });
+        if (o.marks) |m| try m.field(table, row, field, start, o.list.items.len - start);
     }
 
     fn markAt(o: *BodyWriter, table: lw.Table, row: u32, start: usize, len: usize) error{OutOfMemory}!void {
-        const m = o.marks orelse return;
-        try m.append(gpa, .{ .table = table, .field_index = .none, .row = .of(row), .at = o.base + @as(u32, @intCast(start)), .len = @intCast(len) });
+        if (o.marks) |m| try m.row(table, row, start, len);
     }
 };
 

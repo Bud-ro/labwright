@@ -586,7 +586,7 @@ fn pre90CHeapEncode(w: Encoder, row: lw.heaps.CHeap, at: u32) error{ OutOfMemory
     var open: std.ArrayList(u32) = .empty;
     defer open.deinit(gpa);
     try heap.writeBody(w.out.list.items[start..][0..body_len], row.records.first.index(), records, items, pool, &.{}, null, &open);
-    if (w.out.marks) |m| try heap.recordExtents(m, records, row.records.first.index(), items, @as(u64, w.out.base) + start + heap.length_word, &open);
+    if (w.out.marks) |m| try heap.recordExtents(m.from(start + heap.length_word), records, row.records.first.index(), items, &open);
     const total = @as(u64, body_len) - word + row.rest.len + half * vs.len + word;
     if (total > std.math.maxInt(u32)) return error.Invalid;
     std.mem.writeInt(u32, w.out.list.items[start..][0..word], @intCast(total), .big);
