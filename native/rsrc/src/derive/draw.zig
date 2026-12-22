@@ -2,7 +2,6 @@
 //! it, with whether each part is hidden or disabled and where it lies. It joins the wires into nets and
 //! places their segments before writing their rows.
 
-const api = @import("../api.zig");
 const attach = @import("attach.zig");
 const cat = @import("../catalog/classes.zig");
 const constants = @import("constants.zig");
@@ -22,7 +21,7 @@ const Flags = lw.objects.Draw.Flags;
 const Part = lw.objects.Draw.Part;
 const DrawRect = schema.Rect(i32);
 const gpa = storage.gpa;
-const none = api.none;
+const none = schema.none;
 
 const max_extent = 8000;
 const frame_margin = 8;

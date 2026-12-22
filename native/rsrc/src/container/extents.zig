@@ -1,7 +1,6 @@
 //! DRAFT: Where the rows of a document lie in the file it emits: each row's extent and its fields', and the
 //! length of each section body.
 const adopt = @import("../section/adopt.zig");
-const api = @import("../api.zig");
 const emit = @import("emit.zig");
 const heap = @import("../section/heap.zig");
 const lw = @import("../labwright_rsrc.zig");
@@ -12,7 +11,7 @@ const std = @import("std");
 const storage = @import("../storage.zig");
 const types = @import("../section/types.zig");
 const Doc = lw.Doc;
-const Table = api.Table;
+const Table = lw.Table;
 const FieldType = schema.Description.Field.Type;
 const Rule = rules.Rule;
 const Error = lw.EmitError;

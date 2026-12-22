@@ -3,7 +3,6 @@
 //! joins their results, such as wire ends to terminals and panel terminals to controls, and settles
 //! the document's text encoding into `summary`.
 
-const api = @import("../api.zig");
 const attach_file = @import("attach.zig");
 const carrier = @import("wire/carrier.zig");
 const constants_file = @import("constants.zig");
@@ -175,7 +174,7 @@ fn settleEncoding(doc: *const Doc, out: *Result) error{OutOfMemory}!void {
             tables[t.id()] = x;
         };
     }
-    var spans: std.ArrayList(api.Span) = .empty;
+    var spans: std.ArrayList(lw.Span) = .empty;
     defer spans.deinit(gpa);
     try utf8_text.textSpans(doc, &tables, &spans);
     const verdict = encoding.ofDocument(doc, spans.items);
@@ -194,7 +193,7 @@ fn wireUp(graph: *const ObjectGraph, attach: *const attach_file.Index, structure
         if (nodes.terminals.items[t].wire == .none) nodes.terminals.items[t].wire = .from(e.wire);
     }
     for (wires.wires.items) |*wire| {
-        var open: [2]u32 = .{ api.none, api.none };
+        var open: [2]u32 = .{ lw.schema.none, lw.schema.none };
         var opens: [2]u32 = .{ 0, 0 };
         for (wire.ends.of(wires.ends.items), wire.ends.first.index()..) |e, i| {
             const object = e.object.index() orelse continue;
@@ -225,12 +224,12 @@ fn wireUp(graph: *const ObjectGraph, attach: *const attach_file.Index, structure
         const r = node.object.index();
         if (graph.firstRef(r, .dcoRef)) |oid| {
             const d = graph.find(oid);
-            if (d != api.none) node.what = .of(controls.control_of[d]);
+            if (d != lw.schema.none) node.what = .of(controls.control_of[d]);
         }
         var it = graph.refsOf(r, .dcoRef);
         while (it.next()) |oid| {
             const d = graph.find(oid);
-            if (d == api.none or controls.control_of[d] == api.none) continue;
+            if (d == lw.schema.none or controls.control_of[d] == lw.schema.none) continue;
             controls.rows[controls.control_of[d]].terminal_node = .of(row);
         }
     }

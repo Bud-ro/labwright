@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const api = lw.api;
 const rules = internal.rules;
 const Doc = lw.Doc;
 const Table = lw.Table;
@@ -64,7 +63,7 @@ test "type, map, data space and link sections become typed rows and are written 
     try testing.expectEqual(5, ht.a);
     try testing.expectEqual(1, ht.b);
     const link = d.held(.link)[0];
-    try testing.expectEqual(api.Fourcc.of("VILB"), link.kind);
+    try testing.expectEqual(lw.Fourcc.of("VILB"), link.kind);
     const name = internal.section.links.firstName(d.held(.link_part), link).?;
     try testing.expectEqualStrings("a.lvl", d.bytes(d.held(.text)[name.first].text));
     try testing.expectEqual(3, link.parts.count);

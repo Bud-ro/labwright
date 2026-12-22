@@ -6,7 +6,6 @@
 //! time `describe(t)` gives its fields with their offsets, sizes, types, the tables they refer to, and
 //! the cases of a field whose meaning depends on another.
 
-const api = @import("api.zig");
 const lw = @import("labwright_rsrc.zig");
 const std = @import("std");
 const AnyRef = lw.AnyRef;
@@ -306,16 +305,6 @@ const namespaces = [_]type{ lw.catalog, lw.links, lw.types, lw.sections, lw.heap
 pub const all: [Table.count]Entry = blk: {
     @setEvalBranchQuota(1_000_000);
     var out: [Table.count]?Entry = @splat(null);
-    for (@typeInfo(api).@"struct".decl_names) |name| {
-        const v = @field(api, name);
-        const m = if (@TypeOf(v) == type) inner: {
-            if (@typeInfo(v) != .@"struct" or !@hasDecl(v, "meta")) continue;
-            break :inner erase(v.meta, name, false);
-        } else if (@typeInfo(@TypeOf(v)) == .@"struct" and @hasDecl(@TypeOf(v), "is_table")) erase(v, name, true) else continue;
-        const i = @backingInt(m.table);
-        if (out[i] != null) @compileError("two declarations name table " ++ @tagName(m.table));
-        out[i] = m;
-    }
     for (namespaces) |ns| for (@typeInfo(ns).@"struct".decl_names) |name| {
         const member = @field(ns, name);
         if (@TypeOf(member) != type or @typeInfo(member) != .@"struct") continue;

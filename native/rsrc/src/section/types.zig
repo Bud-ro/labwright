@@ -2,14 +2,13 @@
 //! `type_pool`, `type`, `word` and `text` rows. Also names the type codes, refnum kinds and measure
 //! flavors, and holds the byte readers and output buffer that the other section readers share.
 
-const api = @import("../api.zig");
 const Builder = @import("../Builder.zig");
 const lw = @import("../labwright_rsrc.zig");
 const rules = @import("../rules.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
-const Span = api.Span;
+const Span = lw.Span;
 const Type = lw.types.Type;
 const Shape = lw.types.Type.Shape;
 const Grammar = lw.types.Pool.Grammar;
@@ -926,12 +925,12 @@ pub const RowSource = struct {
         return .{ .view = .{ .types = doc.held(.type), .words = doc.held(.word), .texts = doc.held(.text), .pool = doc.storedPool(), .overrides = overrides }, .doc = doc };
     }
 
-    pub fn get(tb: *const RowSource, comptime t: api.Table) []const lw.Row(t) {
+    pub fn get(tb: *const RowSource, comptime t: lw.Table) []const lw.Row(t) {
         if (tb.builder) |b| return @field(b.tables, @tagName(t)).items;
         return tb.doc.?.held(t);
     }
 
-    pub fn one(tb: *const RowSource, comptime t: api.Table, row: u32) error{Invalid}!lw.Row(t) {
+    pub fn one(tb: *const RowSource, comptime t: lw.Table, row: u32) error{Invalid}!lw.Row(t) {
         const all = tb.get(t);
         return if (row < all.len) all[row] else error.Invalid;
     }
@@ -976,18 +975,18 @@ pub const BodyWriter = struct {
         return o.list.items.len;
     }
 
-    pub fn mark(o: *BodyWriter, table: api.Table, row: u32, start: usize) error{OutOfMemory}!void {
+    pub fn mark(o: *BodyWriter, table: lw.Table, row: u32, start: usize) error{OutOfMemory}!void {
         const m = o.marks orelse return;
         try m.append(gpa, .{ .table = table, .field_index = .none, .row = .of(row), .at = o.base + @as(u32, @intCast(start)), .len = @intCast(o.list.items.len - start) });
     }
 
-    pub fn markField(o: *BodyWriter, comptime table: api.Table, row: u32, comptime field: std.meta.FieldEnum(lw.Row(table)), start: usize) error{OutOfMemory}!void {
+    pub fn markField(o: *BodyWriter, comptime table: lw.Table, row: u32, comptime field: std.meta.FieldEnum(lw.Row(table)), start: usize) error{OutOfMemory}!void {
         const m = o.marks orelse return;
         if (o.list.items.len == start) return;
         try m.append(gpa, .{ .table = table, .field_index = .of(schema.field(table, field)), .row = .of(row), .at = o.base + @as(u32, @intCast(start)), .len = @intCast(o.list.items.len - start) });
     }
 
-    fn markAt(o: *BodyWriter, table: api.Table, row: u32, start: usize, len: usize) error{OutOfMemory}!void {
+    fn markAt(o: *BodyWriter, table: lw.Table, row: u32, start: usize, len: usize) error{OutOfMemory}!void {
         const m = o.marks orelse return;
         try m.append(gpa, .{ .table = table, .field_index = .none, .row = .of(row), .at = o.base + @as(u32, @intCast(start)), .len = @intCast(len) });
     }

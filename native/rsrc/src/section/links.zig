@@ -3,7 +3,6 @@
 //! file's version word. A count or terminator that differs from what the entries give is kept as a
 //! deviation.
 
-const api = @import("../api.zig");
 const lw = @import("../labwright_rsrc.zig");
 const rules = @import("../rules.zig");
 const schema = @import("../schema.zig");
@@ -13,8 +12,8 @@ const types = @import("types.zig");
 const be16 = types.be16;
 const be32 = types.be32;
 const Builder = @import("../Builder.zig");
-const Span = api.Span;
-const Fourcc = api.Fourcc;
+const Span = lw.Span;
+const Fourcc = lw.Fourcc;
 const Slot = lw.links.Part.Slot;
 const gpa = storage.gpa;
 const BodyWriter = types.BodyWriter;

@@ -3,12 +3,11 @@
 //! when nothing decides.
 
 const adopt = @import("../section/adopt.zig");
-const api = @import("../api.zig");
 const codes = @import("../catalog/codes.zig");
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
 const Doc = lw.Doc;
-const Span = api.Span;
+const Span = lw.Span;
 const Encoding = lw.container.Summary.TextEncoding;
 const Basis = lw.container.Summary.TextEncodingBasis;
 

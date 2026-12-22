@@ -6,7 +6,6 @@ pub const Table = lw.Table;
 pub const Doc = lw.Doc;
 pub const Status = lw.Edit.Status;
 pub const none = lw.schema.none;
-pub const types = lw.api;
 
 pub const rows = struct {
     pub const Table = lw.Table;

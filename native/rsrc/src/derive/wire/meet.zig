@@ -1,14 +1,14 @@
 //! DRAFT: Where a wire meets a terminal of a node's icon: the offsets that `primitive_terminal` holds for the
 //! icon of the node's primitive at the node's size.
 
-const api = @import("../../api.zig");
 const cat = @import("../../catalog/classes.zig");
 const graph = @import("../graph.zig");
+const lw = @import("../../labwright_rsrc.zig");
 const primitives = @import("../../catalog/primitives.zig");
 const route = @import("route.zig");
 const ObjectGraph = graph.ObjectGraph;
 const Point = route.Point;
-const none = api.none;
+const none = lw.schema.none;
 
 pub const Partial = struct { x: ?i32, y: ?i32 };
 

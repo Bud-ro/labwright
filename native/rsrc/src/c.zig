@@ -172,7 +172,6 @@
 //!     tdOffset attribute, and most entries of the data space are blocks of the compiled data space.
 //!   Link grammars change at further versions, as lw_link_slot says.
 
-const api = @import("api.zig");
 const catalog_pool = @import("catalog/pool.zig");
 const emit_file = @import("container/emit.zig");
 const erased = @import("erased.zig");
@@ -186,7 +185,7 @@ const Doc = lw.Doc;
 const EmitForm = lw.Doc.EmitForm;
 const OpenTable = schema.Open(Table);
 const Status = lw.Edit.Status;
-const Table = api.Table;
+const Table = lw.Table;
 const none = schema.none;
 
 fn Named(T: type) type {

@@ -2,10 +2,9 @@
 //! names bytes that a deviation holds, and how many; and the bytes of each deviation by rule and row
 //! (`Overrides`), for the encoders of section bodies.
 
-const api = @import("api.zig");
 const lw = @import("labwright_rsrc.zig");
 const std = @import("std");
-const Table = api.Table;
+const Table = lw.Table;
 
 pub const Rule = lw.container.Rule;
 
@@ -39,7 +38,7 @@ const half_word_len = 2;
 
 pub const FaultReason = lw.container.Fault.Reason;
 
-const Override = struct { span: api.Span, row: u32 };
+const Override = struct { span: lw.Span, row: u32 };
 
 /// DRAFT: The bytes of each deviation, by `overrideKey`, for the encoders of section bodies.
 pub const Overrides = std.AutoHashMapUnmanaged(u64, Override);

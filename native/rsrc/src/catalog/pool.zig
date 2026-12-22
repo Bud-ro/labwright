@@ -2,14 +2,13 @@
 //! `primitives.zig` list, places every text of those rows in the one catalog pool, and points each
 //! row's spans into it.
 
-const api = @import("../api.zig");
 const classes = @import("classes.zig");
 const codes = @import("codes.zig");
 const ErasedRows = @import("../erased.zig").Rows;
 const lw = @import("../labwright_rsrc.zig");
 const primitives = @import("primitives.zig");
 const schema = @import("../schema.zig");
-const Table = api.Table;
+const Table = lw.Table;
 
 fn isText(T: type) bool {
     return T == lw.Span.Catalog;

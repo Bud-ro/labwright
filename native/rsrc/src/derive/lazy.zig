@@ -2,7 +2,6 @@
 //! group is built once per document, from any thread, after the groups it reads. A document keeps what
 //! building adds besides the rows in one `State`.
 
-const api = @import("../api.zig");
 const cat = @import("../catalog/classes.zig");
 const catalog_pool = @import("../catalog/pool.zig");
 const constants_file = @import("constants.zig");
@@ -20,7 +19,7 @@ const type_view = @import("type_view.zig");
 const utf8_text = @import("utf8_text.zig");
 const gpa = storage.gpa;
 const Doc = lw.Doc;
-const Table = api.Table;
+const Table = lw.Table;
 const Build = schema.Build;
 
 const Error = lw.DeriveError;

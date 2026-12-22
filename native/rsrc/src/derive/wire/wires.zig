@@ -2,7 +2,6 @@
 //! dimensions it records, and one end per object it attaches to. Walks each route into the path that
 //! `place.zig` and `nets.zig` read.
 
-const api = @import("../../api.zig");
 const attach = @import("../attach.zig");
 const graph = @import("../graph.zig");
 const lw = @import("../../labwright_rsrc.zig");
@@ -18,7 +17,7 @@ const ObjectGraph = graph.ObjectGraph;
 const Rect = graph.Rect;
 const Point = route.Point;
 const gpa = storage.gpa;
-const none = api.none;
+const none = schema.none;
 
 pub const max_ends = 512;
 const min_branch_ends = 3;

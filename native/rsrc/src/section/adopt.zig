@@ -1,7 +1,6 @@
 //! DRAFT: The adopt rule: a section body that a decoder reads into rows is adopted, its section then naming
 //! those rows, only when encoding the rows gives back the body's bytes exactly. Otherwise the rows are
 //! dropped, the section stays opaque, and a fault says where the reading failed or the bytes differ.
-const api = @import("../api.zig");
 const Builder = @import("../Builder.zig");
 const data_space = @import("data_space.zig");
 const declared = @import("declared.zig");
@@ -13,7 +12,7 @@ const rules = @import("../rules.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
 const types = @import("types.zig");
-const Table = api.Table;
+const Table = lw.Table;
 const codes = @import("../catalog/codes.zig");
 const Tag = codes.Tag;
 const VersionWord = lw.VersionWord;
@@ -22,7 +21,7 @@ const gpa = storage.gpa;
 pub const BodyWriter = types.BodyWriter;
 
 /// DRAFT: The kind of file that is a VI library.
-pub const library: api.Fourcc = .of("LVAR");
+pub const library: lw.Fourcc = .of("LVAR");
 
 /// DRAFT: The id of the `vers` section that holds the version that saved the file.
 pub const saving_version_id = 4;

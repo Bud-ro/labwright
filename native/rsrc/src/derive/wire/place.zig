@@ -1,6 +1,5 @@
 //! DRAFT: Makes `wire_segment`: the route of each drawn wire, moved and trimmed to meet what its ends are on.
 
-const api = @import("../../api.zig");
 const attach = @import("../attach.zig");
 const graph = @import("../graph.zig");
 const lw = @import("../../labwright_rsrc.zig");
@@ -14,7 +13,7 @@ const ObjectGraph = graph.ObjectGraph;
 const Rect = graph.Rect;
 const Point = route.Point;
 const gpa = storage.gpa;
-const none = api.none;
+const none = schema.none;
 
 const exact_max = 16;
 const container_min = 17;

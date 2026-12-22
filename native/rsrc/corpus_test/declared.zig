@@ -12,9 +12,9 @@ const kind_lvin = law.fourcc("LVIN");
 const tag_bfal = law.tag("BFAL");
 const tag_gcdi = law.tag("GCDI");
 
-const Stage = law.types.VersionStage;
+const Stage = lw.VersionWord.Stage;
 
-fn stageNamed(version: law.types.VersionWord) bool {
+fn stageNamed(version: lw.VersionWord) bool {
     return switch (@as(Stage, @fromBackingInt(version.stage()))) {
         .development, .alpha, .beta, .release => true,
         _ => false,

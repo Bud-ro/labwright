@@ -1,10 +1,9 @@
 const internal = @import("labwright_rsrc_internal");
 const std = @import("std");
 const c_api = internal.c;
-const api = internal.lw.api;
 const gen = @import("gen_api.zig");
 const schema = internal.lw.schema;
-const Table = api.Table;
+const Table = internal.lw.Table;
 
 const Json = std.json.Stringify;
 

@@ -4,7 +4,6 @@
 //! compressed. The bytes of `deviation` rows are written where the file broke a rule.
 
 const adopt = @import("../section/adopt.zig");
-const api = @import("../api.zig");
 const heap = @import("../section/heap.zig");
 const lw = @import("../labwright_rsrc.zig");
 const parse = @import("parse.zig");
@@ -14,7 +13,7 @@ const storage = @import("../storage.zig");
 const types = @import("../section/types.zig");
 const zlib = @import("zlib.zig");
 const Doc = lw.Doc;
-const Span = api.Span;
+const Span = lw.Span;
 const Rule = rules.Rule;
 const gpa = storage.gpa;
 

@@ -37,15 +37,6 @@
 const parse_file = @import("container/parse.zig");
 const std = @import("std");
 
-/// DRAFT: The declarations of the C header: every row type, enumeration, flag set and row reference of the
-/// tables, and what the declarations say of each table (`schema.of`). A row is an `extern struct`
-/// laid out as the header's: a field that holds a row of a table is that table's `Ref` or, when it
-/// can name no row, `Optional(Ref(t))`; a run is a `Run`; an enumeration a Zig `enum`, non-exhaustive
-/// where the field may hold values it does not name; a set of flags a `packed struct` with a field per
-/// named bit; a span says what its bytes are and which pool they lie in; an array of the header is a
-/// struct of its named elements (`bounds.left`). A field whose meaning depends on another
-/// (`schema.of(t).select`) holds the integer the header holds.
-pub const api = @import("api.zig");
 /// DRAFT: How a table is declared, and what the declarations say of each table: at compile time
 /// (`schema.of`), and at run time (`schema.describe`).
 pub const schema = @import("schema.zig");

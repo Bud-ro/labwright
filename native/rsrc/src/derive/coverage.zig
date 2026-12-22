@@ -1,5 +1,4 @@
 //! DRAFT: How much of each section the stored rows leave undecoded, and why a record's bytes are unread.
-const api = @import("../api.zig");
 const classes = @import("../catalog/classes.zig");
 const heap_codec = @import("../section/heap.zig");
 const lw = @import("../labwright_rsrc.zig");
@@ -8,7 +7,7 @@ const schema = @import("../schema.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
 const Doc = lw.Doc;
-const Table = api.Table;
+const Table = lw.Table;
 const gpa = storage.gpa;
 const UndecodedWhy = lw.container.UndecodedRange.Why;
 

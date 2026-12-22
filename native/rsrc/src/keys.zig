@@ -1,11 +1,11 @@
 //! DRAFT: Finds a row by its key: the fields the description marks as key parts, packed as `lw_find` takes
 //! them, part 1 in the lowest bits.
 
-const api = @import("api.zig");
 const erased = @import("erased.zig");
+const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
-const Table = api.Table;
+const Table = lw.Table;
 const ErasedRows = erased.Rows;
 
 const max_key_parts = 4;

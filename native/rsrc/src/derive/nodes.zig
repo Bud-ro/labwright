@@ -1,7 +1,6 @@
 //! DRAFT: Builds `node` and `terminal`: one node per diagram object that data flows through, with its kind,
 //! frame and path, and one terminal per place a wire can attach to it, with its direction.
 
-const api = @import("../api.zig");
 const attach = @import("attach.zig");
 const cat = @import("../catalog/classes.zig");
 const constants = @import("constants.zig");
@@ -13,12 +12,12 @@ const std = @import("std");
 const storage = @import("../storage.zig");
 const structures = @import("structures.zig");
 const ObjectGraph = graph.ObjectGraph;
-const Span = api.Span;
+const Span = lw.Span;
 const codes = @import("../catalog/codes.zig");
 const TerminalRole = lw.diagram.Terminal.Role;
 const TerminalFlags = lw.diagram.Terminal.Flags;
 const gpa = storage.gpa;
-const none = api.none;
+const none = schema.none;
 
 fn imageRow(c: *const ObjectGraph, id: ?u32) u32 {
     const want: i32 = @bitCast(id orelse return none);
@@ -37,13 +36,13 @@ const in_place_array_bits = 0x800000;
 const typedef_depth = @import("../section/types.zig").typedef_depth;
 
 const tags = struct {
-    const iuvi: api.Fourcc = .of("IUVI");
-    const pupv: api.Fourcc = .of("PUPV");
-    const svvi: api.Fourcc = .of("SVVI");
-    const dyom: api.Fourcc = .of("DyOM");
+    const iuvi: lw.Fourcc = .of("IUVI");
+    const pupv: lw.Fourcc = .of("PUPV");
+    const svvi: lw.Fourcc = .of("SVVI");
+    const dyom: lw.Fourcc = .of("DyOM");
 };
 
-fn callees(code: cat.DiagramClass) []const api.Fourcc {
+fn callees(code: cat.DiagramClass) []const lw.Fourcc {
     return switch (code) {
         .polymorphic_vi_call => &.{ tags.pupv, tags.iuvi },
         .strict_static_vi_reference => &.{ tags.svvi, tags.iuvi },

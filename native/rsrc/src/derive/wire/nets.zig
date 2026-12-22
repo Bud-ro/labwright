@@ -1,7 +1,6 @@
 //! DRAFT: Joins wires into nets: wires whose routes meet at a point, or at the same attachment box, are one
 //! net. Fills the net fields of each wire.
 
-const api = @import("../../api.zig");
 const attach = @import("../attach.zig");
 const carrier = @import("carrier.zig");
 const graph = @import("../graph.zig");
@@ -12,7 +11,7 @@ const types = @import("../../section/types.zig");
 const wires = @import("wires.zig");
 const ObjectGraph = graph.ObjectGraph;
 const gpa = storage.gpa;
-const none = api.none;
+const none = lw.schema.none;
 
 const unknown_carries = types.keyOf(.void_type);
 

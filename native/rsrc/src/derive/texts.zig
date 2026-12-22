@@ -1,7 +1,6 @@
 //! DRAFT: Builds `object_text`, `label` and `text_run`: the texts that objects carry besides their labels, how
 //! each label is set, and the font runs of each label.
 
-const api = @import("../api.zig");
 const cat = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
 const graph = @import("graph.zig");
@@ -9,10 +8,10 @@ const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
 const ObjectGraph = graph.ObjectGraph;
-const Span = api.Span;
+const Span = lw.Span;
 const Kind = lw.objects.Text.Kind;
 const gpa = storage.gpa;
-const none = api.none;
+const none = lw.schema.none;
 
 const label_mode = 0x021;
 

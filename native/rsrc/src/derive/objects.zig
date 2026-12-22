@@ -4,7 +4,6 @@
 //! the pool.
 
 const adopt = @import("../section/adopt.zig");
-const api = @import("../api.zig");
 const cat = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
 const encoding = @import("../text/encoding.zig");
@@ -18,9 +17,9 @@ const storage = @import("../storage.zig");
 const text_objects = @import("texts.zig");
 const types = @import("../section/types.zig");
 const Doc = lw.Doc;
-const Span = api.Span;
+const Span = lw.Span;
 const Role = lw.catalog.Class.Role;
-const none = api.none;
+const none = schema.none;
 const gpa = storage.gpa;
 
 const transparent = struct {

@@ -1,7 +1,6 @@
 //! DRAFT: Builds `structure`, `frame` and `case_range`: each loop, case structure, sequence and the like of a
 //! diagram, its frames, and the selector values that choose each frame.
 
-const api = @import("../api.zig");
 const cat = @import("../catalog/classes.zig");
 const graph = @import("graph.zig");
 const lw = @import("../labwright_rsrc.zig");
@@ -10,7 +9,7 @@ const std = @import("std");
 const storage = @import("../storage.zig");
 const ObjectGraph = graph.ObjectGraph;
 const gpa = storage.gpa;
-const none = api.none;
+const none = schema.none;
 
 pub const no_default_frame = 255;
 const first_frame_default = 0;
@@ -147,7 +146,7 @@ fn selectors(c: *const ObjectGraph, list: u32, out: *std.ArrayList(Selector)) er
     }
 }
 
-const PoolString = struct { span: api.Span, packed_value: u32, is_span: bool };
+const PoolString = struct { span: lw.Span, packed_value: u32, is_span: bool };
 
 fn poolStrings(c: *const ObjectGraph, list: u32, out: *std.ArrayList(PoolString)) error{OutOfMemory}!void {
     const records = c.records;

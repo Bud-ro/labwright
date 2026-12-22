@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const api = lw.api;
 const rules = internal.rules;
 const heap = internal.section.heap;
 const Doc = lw.Doc;
@@ -69,7 +68,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     try testing.expectEqual(rules.Rule.data_order, refusal.rule);
 
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(base, &e));
-    var name: api.Span = undefined;
+    var name: lw.Span = undefined;
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_bytes(e, "renamed", 7, &name));
     sections[1].data_order = 1;
     sections[1].name = .of(name);

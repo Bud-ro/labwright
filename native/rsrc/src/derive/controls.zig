@@ -1,7 +1,6 @@
 //! DRAFT: Builds `control`: one row per front-panel control, with its display, type, connector-pane slot,
 //! items and range. `diagram.zig` later joins each control to its label and its terminal node.
 
-const api = @import("../api.zig");
 const cat = @import("../catalog/classes.zig");
 const constants = @import("constants.zig");
 const graph = @import("graph.zig");
@@ -12,7 +11,7 @@ const storage = @import("../storage.zig");
 const summary = @import("summary.zig");
 const ObjectGraph = graph.ObjectGraph;
 const gpa = storage.gpa;
-const none = api.none;
+const none = schema.none;
 
 const bubble_depth = 12;
 

@@ -2,7 +2,6 @@
 //! table it names, one of `heads`, with the row and its child rows; `encode` writes each such row
 //! back. Most bodies are read by one interpreter over the field layouts of `layouts`.
 
-const api = @import("../api.zig");
 const codes = @import("../catalog/codes.zig");
 const data_space = @import("data_space.zig");
 const heap = @import("heap.zig");
@@ -15,8 +14,8 @@ const types = @import("types.zig");
 const variant = @import("variant.zig");
 const Tag = codes.Tag;
 const Builder = @import("../Builder.zig");
-const Table = api.Table;
-const Span = api.Span;
+const Table = lw.Table;
+const Span = lw.Span;
 const gpa = storage.gpa;
 const BodyWriter = types.BodyWriter;
 
@@ -55,8 +54,8 @@ const picture = struct {
     const mng_header_len = 28;
     const ihdr = "IHDR";
     const mhdr = "MHDR";
-    const iend = api.Fourcc.of("IEND");
-    const mend = api.Fourcc.of("MEND");
+    const iend = lw.Fourcc.of("IEND");
+    const mend = lw.Fourcc.of("MEND");
 };
 
 const save_tail = struct {
@@ -93,14 +92,14 @@ const code = struct {
     const fixup_len = 3 * word;
     const list_head = 2 * word;
     const text_align = word;
-    const narrow = [_]api.Fourcc{ .of("i386"), .of("m386") };
-    const wide = [_]api.Fourcc{ .of("wx64"), .of("mx64"), .of("AM64") };
+    const narrow = [_]lw.Fourcc{ .of("i386"), .of("m386") };
+    const wide = [_]lw.Fourcc{ .of("wx64"), .of("mx64"), .of("AM64") };
     const narrow_width = 4;
     const wide_width = 8;
 
-    fn addressWidth(architecture: api.Fourcc) ?usize {
-        if (std.mem.findScalar(api.Fourcc, &narrow, architecture) != null) return narrow_width;
-        if (std.mem.findScalar(api.Fourcc, &wide, architecture) != null) return wide_width;
+    fn addressWidth(architecture: lw.Fourcc) ?usize {
+        if (std.mem.findScalar(lw.Fourcc, &narrow, architecture) != null) return narrow_width;
+        if (std.mem.findScalar(lw.Fourcc, &wide, architecture) != null) return wide_width;
         return null;
     }
 
@@ -897,7 +896,7 @@ fn pictureDecode(b: *Builder, r: *Cursor, section: u32) Error!u32 {
     while (true) {
         const len = try r.int(.be32);
         const type_at = r.at;
-        const kind: api.Fourcc = @fromBackingInt(try r.int(.be32));
+        const kind: lw.Fourcc = @fromBackingInt(try r.int(.be32));
         const data = try r.span(len);
         if (try r.int(.be32) != crcOf(r.d[type_at .. r.at - word])) return error.Fault;
         try b.tables.picture_chunk.append(gpa, .{ .type = kind, .data = .of(data) });

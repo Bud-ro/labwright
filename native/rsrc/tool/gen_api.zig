@@ -67,9 +67,8 @@ const internal = @import("labwright_rsrc_internal");
 const std = @import("std");
 const c = internal.c;
 const lw = internal.lw;
-const api = lw.api;
 const schema = lw.schema;
-const Table = api.Table;
+const Table = lw.Table;
 const OpenTable = schema.Open(Table);
 const Ast = std.zig.Ast;
 

@@ -3,7 +3,6 @@
 //! a scope holds the row where its scope ends. Where framing stops, the rest of the body is the heap's
 //! `rest`, and a `fault` row says why.
 
-const api = @import("../api.zig");
 const lw = @import("../labwright_rsrc.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
@@ -324,7 +323,7 @@ const Framer = struct {
         const long = width != LengthWidth.needed(len);
         if (LengthWidth.written(len, long) != width) return f.stop(.heap_length_width);
         if (p + head + len > body.len) return f.stop(.heap_truncated);
-        const span: api.Span = if (f.in_pool) |base| .{ .at = base + @as(u32, @intCast(p + head)), .len = @intCast(len) } else try f.b.bytes(body[p + head ..][0..len]);
+        const span: lw.Span = if (f.in_pool) |base| .{ .at = base + @as(u32, @intCast(p + head)), .len = @intCast(len) } else try f.b.bytes(body[p + head ..][0..len]);
         const flags: RecordFlags = .{ .long_length = long, .opcode = l == lead.counted_opcode };
         rec.* = schema.row(.record, .{ .id = id, .shape = .bytes, .flags = flags, .value = span.at, .extent = span.len });
         return head + len;
@@ -378,7 +377,7 @@ pub fn frame(b: *Builder, body: []const u8, section: u32, scopes: *std.ArrayList
     if (be32(body, 0) != body.len - length_word) try b.deviate(.heap_length, .heap, heap_row, body[0..length_word]);
     var f: Framer = .{ .b = b, .body = body };
     const r = try frameRun(&f, length_word, scopes);
-    const tail = if (r.end < body.len) try b.bytes(body[r.end..]) else api.Span.empty;
+    const tail = if (r.end < body.len) try b.bytes(body[r.end..]) else lw.Span.empty;
     if (r.stopped) try b.tables.fault.append(gpa, .{ .section = .of(section), .at = @intCast(r.end), .reason = f.reason });
     try b.tables.heap.append(gpa, .{ .section = .of(section), .records = r.records, .rest = .of(tail) });
     return true;

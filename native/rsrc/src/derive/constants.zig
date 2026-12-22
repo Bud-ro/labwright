@@ -1,7 +1,6 @@
 //! DRAFT: Builds `constant` and `derived_word`: the value of each diagram constant and of each control's
 //! default, read by its type, then the elements and members of both.
 
-const api = @import("../api.zig");
 const cat = @import("../catalog/classes.zig");
 const graph = @import("graph.zig");
 const lw = @import("../labwright_rsrc.zig");
@@ -12,12 +11,12 @@ const storage = @import("../storage.zig");
 const type_view = @import("type_view.zig");
 const types = @import("../section/types.zig");
 const ObjectGraph = graph.ObjectGraph;
-const Span = api.Span;
+const Span = lw.Span;
 const Ref = lw.Ref;
 const Optional = lw.Optional;
 const Code = types.Code;
 const gpa = storage.gpa;
-const none = api.none;
+const none = schema.none;
 
 const word = 4;
 const max_dims = 8;
