@@ -486,7 +486,7 @@ pub const UndecodedRange = extern struct {
 ///   3. the value of an `lw.heaps.Record.Shape.number` record, which is the last `lw.heaps.Record.extent` bytes of the record's
 ///      row extent, big-endian.
 ///
-/// The container's own framing has no extent of its own. The extent of an `Table.section` row covers its
+/// The container's own framing has no extent of its own. The extent of a `Table.section` row covers its
 /// length word and its body. The padding after a section, the info area, the block list, the descriptors
 /// and the name table lie only in the extent of the `Table.file` row. Where a row of `Table.deviation`, such
 /// as one of rule `Rule.section_gap`, holds some of those bytes, that row has its own extent.

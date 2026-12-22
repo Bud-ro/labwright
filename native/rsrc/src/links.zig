@@ -130,7 +130,7 @@ pub const Part = extern struct {
         fixed_skip,
         /// DRAFT: a qualified name of a list of names and paths
         name,
-        /// DRAFT: the path that follows an `Slot.name`
+        /// DRAFT: the path that follows a `Slot.name`
         path,
         /// DRAFT: a boolean of one or two bytes
         boolean,

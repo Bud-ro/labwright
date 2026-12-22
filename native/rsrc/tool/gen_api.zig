@@ -354,6 +354,7 @@ const Translator = struct {
             i = close + 1;
             if (isPath(span)) {
                 if (t.r.named(scope, span)) |found| if (t.names.get(found)) |c_name| {
+                    if (endsWithArticleA(out.items)) try out.insert(t.r.arena, out.items.len - 1, 'n');
                     try out.appendSlice(t.r.arena, c_name);
                     continue;
                 };
@@ -367,6 +368,15 @@ const Translator = struct {
         try out.appendSlice(t.r.arena, doc[i..]);
         try t.check(scope, out.items);
         return out.items;
+    }
+
+    /// DRAFT: Whether `text` ends with the article "a" and one space or line break. Every C name is
+    /// spelled out when read aloud, so it takes "an".
+    fn endsWithArticleA(text: []const u8) bool {
+        const n = text.len;
+        if (n < 2 or !std.ascii.isWhitespace(text[n - 1])) return false;
+        if (text[n - 2] != 'a' and text[n - 2] != 'A') return false;
+        return n == 2 or !isTail(text[n - 3]);
     }
 
     /// DRAFT: Fails when `text`, read in `scope`, names outside a code span a dotted path to a

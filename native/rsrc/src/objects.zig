@@ -55,7 +55,7 @@ pub const Object = extern struct {
     /// of their lefts are the pane's. Decorations are not moved.
     /// 2. Members of panes of 32 by 32 or 16 by 10, observed to be panes of clusters shown as
     /// icons, often lie outside them; the flag that says so is undecoded. Nothing under a member
-    /// that lies outside its diagram pane has an `Draw` row.
+    /// that lies outside its diagram pane has a `Draw` row.
     /// 3. In files saved before LabVIEW 8.6, a structure's bounds are not added to its children's:
     /// they share its space.
     /// 4. An attachment arrow (class 0x177) records bounds relative to the top left of the label

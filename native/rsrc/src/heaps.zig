@@ -57,22 +57,22 @@ pub const CHeap = extern struct {
 /// scope that later records sit inside, which makes a heap's stream a tree. The record that closes a
 /// scope is not a row: it follows from the record that opened it.
 ///
-/// File layout: an `Heap`'s body is a big-endian u32 length, then the records. A record begins with a
+/// File layout: a `Heap`'s body is a big-endian u32 length, then the records. A record begins with a
 /// lead byte and an id byte; its id is the lead's low two bits (the page) above the id byte. By lead:
-///   - 0x04 to 0x06: an `Shape.number` of no value bytes.
+///   - 0x04 to 0x06: a `Shape.number` of no value bytes.
 ///   - above 0x1f with a low nibble of 4 to 6: an attribute. A high nibble of 0xc makes it an
 ///     `Shape.bytes` record: its third byte is its length (or 0xff and a big-endian u16, or 0xfe
-///     and a big-endian u32), then its bytes. Any other high nibble makes it an `Shape.number`
+///     and a big-endian u32), then its bytes. Any other high nibble makes it a `Shape.number`
 ///     record, followed by its value, big-endian, in as many bytes as the high nibble says: 2 one, 4 two,
 ///     6 three, 8 four; 0 and 0xe none, 0xe being `Flags.one`.
-///   - 0x10 to 0x13 whose fourth byte is an item tag: opens a scope. It is an `Shape.object`
+///   - 0x10 to 0x13 whose fourth byte is an item tag: opens a scope. It is a `Shape.object`
 ///     when its third byte is 2 and its items are 0xfe with the class code (big-endian u16), then 0xfd
-///     with the oid. Otherwise it is an `Shape.list` of as many items as its third byte says:
+///     with the oid. Otherwise it is a `Shape.list` of as many items as its third byte says:
 ///     big-endian u16 numbers after one 0xfb, or each a tag and a value (0xfd an oid; 0xfe or 0xfa a
 ///     big-endian u16).
-///   - 0x14 to 0x17 whose third byte is 1 and fourth 0xfd: an `Shape.reference`, the oid after it.
+///   - 0x14 to 0x17 whose third byte is 1 and fourth 0xfd: a `Shape.reference`, the oid after it.
 ///   - 0x08 to 0x0b: closes the open scope of that page and id byte, and is no row.
-///   - any other lead up to 0x1f: an `Shape.token` of those two bytes.
+///   - any other lead up to 0x1f: a `Shape.token` of those two bytes.
 /// An oid is a big-endian u16 below 0x8000, else 0x80 0x00 and a big-endian u32. An `CHeap` differs
 /// where `Flags` says.
 pub const Record = extern struct {
@@ -80,7 +80,7 @@ pub const Record = extern struct {
     end: u32,
     /// DRAFT: its id: 10 bits, the page in bits 8 and 9. The row of `lw.Table.attribute` that documents it has
     /// the key (space << 16) | id, where space is the `lw.catalog.Attribute.IdSpace` of the record's shape and flags, as
-    /// the description's selector of this field gives it; an `Shape.object` record's id is
+    /// the description's selector of this field gives it; a `Shape.object` record's id is
     /// documented in none
     id: u16,
     shape: Shape,
@@ -133,11 +133,11 @@ pub const Record = extern struct {
         wide_oid: bool = false,
         /// DRAFT: the scope this record opens is never closed
         unclosed: bool = false,
-        /// DRAFT: an `Shape.bytes` record whose id is an opcode, not an attribute id
+        /// DRAFT: a `Shape.bytes` record whose id is an opcode, not an attribute id
         opcode: bool = false,
-        /// DRAFT: an `Shape.number` record of no bytes that stands for 1, not 0
+        /// DRAFT: a `Shape.number` record of no bytes that stands for 1, not 0
         one: bool = false,
-        /// DRAFT: an `Shape.list` record whose items share one tag byte
+        /// DRAFT: a `Shape.list` record whose items share one tag byte
         short_list: bool = false,
         /// DRAFT: an object or reference of `CHeap` whose tag 0xfd has no oid after it; value: 0
         bare_oid: bool = false,
