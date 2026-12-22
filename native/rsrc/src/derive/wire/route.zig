@@ -1,8 +1,8 @@
 //! DRAFT: Decodes the route that a wire records: the point table of a wire with two ends, or the branch table
 //! of one with more, walked into bends or a tree of points.
 
-const api = @import("../../api.zig");
 const graph = @import("../graph.zig");
+const lw = @import("../../labwright_rsrc.zig");
 const std = @import("std");
 const Rect = graph.Rect;
 
@@ -86,7 +86,7 @@ pub const Junction = enum(u8) {
         };
     }
 
-    fn shape(j: Junction) api.Junction {
+    fn shape(j: Junction) lw.diagram.WireSegment.Junction {
         return switch (j) {
             .cross => .cross,
             .down_right => .down_right,
@@ -334,10 +334,10 @@ pub const Tree = struct {
     runs: u32 = 0,
     owner: [max_points + 1]u16 = undefined,
     junctions: [max_points]Point = undefined,
-    kinds: [max_points]api.Junction = undefined,
+    kinds: [max_points]lw.diagram.WireSegment.Junction = undefined,
     n_junctions: u32 = 0,
 
-    pub fn shapeAt(t: *const Tree, p: Point) api.Junction {
+    pub fn shapeAt(t: *const Tree, p: Point) lw.diagram.WireSegment.Junction {
         for (t.junctions[0..t.n_junctions], t.kinds[0..t.n_junctions]) |j, k| if (j.eql(p)) return k;
         return .none;
     }

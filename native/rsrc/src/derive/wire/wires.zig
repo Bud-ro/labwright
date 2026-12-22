@@ -6,6 +6,7 @@ const api = @import("../../api.zig");
 const attach = @import("../attach.zig");
 const doc_file = @import("../../doc.zig");
 const graph = @import("../graph.zig");
+const lw = @import("../../labwright_rsrc.zig");
 const meet = @import("meet.zig");
 const nodes = @import("../nodes.zig");
 const route = @import("route.zig");
@@ -42,9 +43,9 @@ pub fn arrayDims(kind: u32) ?u32 {
 }
 
 pub const Wires = struct {
-    wires: std.ArrayList(api.Wire) = .empty,
-    ends: std.ArrayList(api.WireEnd) = .empty,
-    segments: std.ArrayList(api.WireSegment) = .empty,
+    wires: std.ArrayList(lw.diagram.Wire) = .empty,
+    ends: std.ArrayList(lw.diagram.WireEnd) = .empty,
+    segments: std.ArrayList(lw.diagram.WireSegment) = .empty,
     paths: std.ArrayList(Path) = .empty,
     nodes: std.ArrayList(PathNode) = .empty,
     wire_of: []u32 = &.{},
@@ -64,7 +65,7 @@ const PathKind = enum(u8) { none, points, tree };
 
 pub const Path = struct { kind: PathKind = .none, first: u32 = 0, count: u32 = 0, closing: ?Point = null, slack: ?Point = null, face: route.FaceEnd = .none, head_walk: bool = false, patched: bool = false, source_patched: bool = false };
 
-pub const PathNode = struct { p: Point, shape: api.Junction = .none, starts_run: bool = false, leaf_end: u16 = 0 };
+pub const PathNode = struct { p: Point, shape: lw.diagram.WireSegment.Junction = .none, starts_run: bool = false, leaf_end: u16 = 0 };
 
 pub const Ends = struct {
     n: usize = 0,
@@ -88,7 +89,7 @@ fn fill(x: *const attach.Index, ends: *Ends) void {
     }
 }
 
-fn twoPoints(x: *const attach.Index, r: *const route.Two, ends: *const Ends, out: *route.Bends) api.RouteFidelity {
+fn twoPoints(x: *const attach.Index, r: *const route.Two, ends: *const Ends, out: *route.Bends) lw.diagram.Wire.RouteFidelity {
     const pairs = [_][2]?Point{
         .{ ends.point[0], ends.strip[1] },
         .{ ends.alt[0], ends.strip[1] },
@@ -133,7 +134,7 @@ fn closesOnMeasuredAxis(x: *const attach.Index, r: *const route.Two, ends: *cons
     return route.closed(r, head, destination, out);
 }
 
-fn dcoChildTier(x: *const attach.Index, r: *const route.Two, ends: *const Ends, out: *route.Bends) api.RouteFidelity {
+fn dcoChildTier(x: *const attach.Index, r: *const route.Two, ends: *const Ends, out: *route.Bends) lw.diagram.Wire.RouteFidelity {
     const fallback = [2]?attach.DcoChild{ x.dcoChild(ends.rows[0]), x.dcoChild(ends.rows[1]) };
     const uses = [2]bool{ ends.point[0] == null and fallback[0] != null, ends.point[1] == null and fallback[1] != null };
     if (!uses[0] and !uses[1]) return .none;
@@ -213,7 +214,7 @@ fn unclaimed(t: *route.Tree) void {
     @memset(t.owner[0..t.runs], 0);
 }
 
-fn shippable(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) api.RouteFidelity {
+fn shippable(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) lw.diagram.Wire.RouteFidelity {
     if (ends.n < min_branch_ends) return .none;
     if (ends.point[0] == null) return reverseSolved(r, ends, tree);
     for ([_]?Point{ ends.point[0], ends.alt[0] }) |o| {
@@ -276,7 +277,7 @@ fn adopt(ends: *const Ends, tree: *route.Tree, origin: Point) void {
     }
 }
 
-pub fn reverseSolved(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) api.RouteFidelity {
+pub fn reverseSolved(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) lw.diagram.Wire.RouteFidelity {
     const head = ends.anchor[0] orelse return .none;
     route.walkBranch(r, .{ .x = 0, .y = 0 }, tree);
     if (tree.runs != ends.n - 1) return .none;
@@ -309,7 +310,7 @@ pub fn reverseSolved(r: *const route.Branch, ends: *const Ends, tree: *route.Tre
     return if (closes) .walked else .none;
 }
 
-fn dcoChildTree(x: *const attach.Index, r: *const route.Branch, ends: *const Ends, tree: *route.Tree) api.RouteFidelity {
+fn dcoChildTree(x: *const attach.Index, r: *const route.Branch, ends: *const Ends, tree: *route.Tree) lw.diagram.Wire.RouteFidelity {
     if (ends.n < min_branch_ends or ends.point[0] != null) return .none;
     const origin = (x.dcoChild(ends.rows[0]) orelse return .none).center;
     route.walkBranch(r, origin, tree);
@@ -336,7 +337,7 @@ fn corners(r: Rect) schema.Rect(i32) {
     return .{ .left = r.left, .top = r.top, .right = r.right, .bottom = r.bottom };
 }
 
-fn endRow(x: *const attach.Index, w: u32, e: u32, oid: u32) api.WireEnd {
+fn endRow(x: *const attach.Index, w: u32, e: u32, oid: u32) lw.diagram.WireEnd {
     var row = schema.row(.wire_end, .{ .wire = .of(w), .object = .of(e), .object_oid = oid });
     if (e == none) return row;
     if (x.anchor(e)) |a| {

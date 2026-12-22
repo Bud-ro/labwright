@@ -36,7 +36,7 @@ const bound_code = struct {
 
 const text_record_head = 3;
 
-fn kindOf(code: cat.DiagramClass) ?api.StructureKind {
+fn kindOf(code: cat.DiagramClass) ?lw.diagram.Structure.Kind {
     return switch (code) {
         .for_loop => .@"for",
         .while_loop => .@"while",
@@ -52,7 +52,7 @@ fn kindOf(code: cat.DiagramClass) ?api.StructureKind {
     };
 }
 
-fn boundOf(code: u32) ?api.Bound {
+fn boundOf(code: u32) ?lw.diagram.CaseRange.Bound {
     return switch (code) {
         bound_code.single => .single,
         bound_code.inclusive => .inclusive,
@@ -64,9 +64,9 @@ fn boundOf(code: u32) ?api.Bound {
 const Selector = struct { low: i32, high: i32, low_bound: u32, high_bound: u32, frame: u32 };
 
 pub const Structures = struct {
-    structures: std.ArrayList(api.Structure) = .empty,
-    frames: std.ArrayList(api.Frame) = .empty,
-    ranges: std.ArrayList(api.CaseRange) = .empty,
+    structures: std.ArrayList(lw.diagram.Structure) = .empty,
+    frames: std.ArrayList(lw.diagram.Frame) = .empty,
+    ranges: std.ArrayList(lw.diagram.CaseRange) = .empty,
     structure_of: []u32 = &.{},
     frame_of: []u32 = &.{},
     unknown_bounds: u32 = 0,
@@ -238,7 +238,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Structures {
                 const lb = boundOf(s.low_bound);
                 const hb = boundOf(s.high_bound);
                 if (lb == null or hb == null) o.unknown_bounds += 1;
-                var row: api.CaseRange = .{ .low = s.low, .high = s.high, .low_bound = lb orelse .single, .high_bound = hb orelse .single, .text_form = .number, .text = .empty, .high_text = .empty, .order = @intCast(order) };
+                var row: lw.diagram.CaseRange = .{ .low = s.low, .high = s.high, .low_bound = lb orelse .single, .high_bound = hb orelse .single, .text_form = .number, .text = .empty, .high_text = .empty, .order = @intCast(order) };
                 if (strings.items.len != 0) {
                     row.text_form = .text;
                     if (s.low >= 0 and s.low < strings.items.len) {

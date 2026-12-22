@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const api = lw.api;
 const cat = internal.catalog.classes;
 const DiagramClass = cat.DiagramClass;
 const diagram = @import("../../fixtures/diagram.zig");
@@ -46,7 +45,7 @@ test "wires that leave one terminal carry one net, and a selector's strip is pai
     try testing.expectEqual(0, ws[0].net);
     try testing.expectEqual(ws[0].net, ws[1].net);
     try testing.expectEqual(ws[0].net_type, ws[1].net_type);
-    try testing.expectEqual(api.NetFlags{}, ws[0].net_flags);
+    try testing.expectEqual(lw.diagram.Wire.NetFlags{}, ws[0].net_flags);
     const objects = try d.rows(.object);
     const ds = try d.rows(.draw);
     var strip: ?usize = null;

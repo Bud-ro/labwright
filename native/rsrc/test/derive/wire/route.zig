@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const api = lw.api;
 const wires = internal.derive.wire.wires;
 const route = internal.derive.wire.route;
 const diagram = @import("../../fixtures/diagram.zig");
@@ -49,7 +48,7 @@ test "a route solved backwards from its tail tries every candidate origin of eve
     const last = tree.leaf(tree.runs - 1);
     const origin: route.Point = .{ .x = ends.alt[1].?.x - last.x, .y = ends.alt[1].?.y - last.y };
     ends.anchor[0] = .{ .left = origin.x, .top = origin.y, .right = origin.x + 1, .bottom = origin.y + 1 };
-    try testing.expectEqual(api.RouteFidelity.walked, wires.reverseSolved(&r, &ends, &tree));
+    try testing.expectEqual(lw.diagram.Wire.RouteFidelity.walked, wires.reverseSolved(&r, &ends, &tree));
     try testing.expectEqual(origin, tree.points[0]);
     var tried: wires.Tried = .{};
     for (0..wires.max_tried) |k| try testing.expect(tried.add(.{ .x = @intCast(k), .y = 0 }));

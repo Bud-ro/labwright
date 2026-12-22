@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const api = lw.api;
 const cat = internal.catalog.classes;
 const DiagramClass = cat.DiagramClass;
 const diagram = @import("../fixtures/diagram.zig");
@@ -47,7 +46,7 @@ test "a control has its display, range and indicator bit, and the diagram node t
     try testing.expectEqual(10, cs[0].maximum);
     try testing.expect(cs[0].pane_index == .none);
     try testing.expect(cs[0].terminal_node.is(0));
-    try testing.expectEqual(api.NodeKind.panel_terminal, ns[0].kind);
+    try testing.expectEqual(lw.diagram.Node.Kind.panel_terminal, ns[0].kind);
     try testing.expect(ns[0].what.is(0));
 }
 

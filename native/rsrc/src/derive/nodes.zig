@@ -15,8 +15,8 @@ const structures = @import("structures.zig");
 const ObjectGraph = graph.ObjectGraph;
 const Span = api.Span;
 const codes = @import("../catalog/codes.zig");
-const TerminalRole = api.TerminalRole;
-const TerminalFlags = api.TerminalFlags;
+const TerminalRole = lw.diagram.Terminal.Role;
+const TerminalFlags = lw.diagram.Terminal.Flags;
 const gpa = doc_file.gpa;
 const none = api.none;
 
@@ -76,8 +76,8 @@ fn isSubViCall(code: cat.DiagramClass) bool {
 }
 
 pub const Nodes = struct {
-    nodes: std.ArrayList(api.Node) = .empty,
-    terminals: std.ArrayList(api.Terminal) = .empty,
+    nodes: std.ArrayList(lw.diagram.Node) = .empty,
+    terminals: std.ArrayList(lw.diagram.Terminal) = .empty,
     node_of: []u32 = &.{},
     terminal_of: []u32 = &.{},
 
@@ -89,7 +89,7 @@ pub const Nodes = struct {
     }
 };
 
-fn borderKind(code: cat.DiagramClass) ?api.BorderKind {
+fn borderKind(code: cat.DiagramClass) ?lw.diagram.Node.BorderKind {
     return switch (code) {
         .in_place_node014f => .array_element,
         .in_place_node0150 => .cluster_member,
@@ -197,7 +197,7 @@ fn isSink(c: *const ObjectGraph, e: u32) bool {
     return flags.sink or flags.input;
 }
 
-pub fn directionOf(c: *const ObjectGraph, e: u32, constant: bool) api.Direction {
+pub fn directionOf(c: *const ObjectGraph, e: u32, constant: bool) lw.diagram.Terminal.Direction {
     if (panelIndicator(c, e)) |ind| return if (ind) .sink else .source;
     const flags = c.objects[e].flags;
     if (flags.sink) return .sink;
@@ -301,7 +301,7 @@ const NodeBuilder = struct {
         try b.pending.append(gpa, .{ .node = node, .holder = e, .role = r, .flags = flags });
     }
 
-    fn open(b: *NodeBuilder, r: u32, kind: api.NodeKind, what: u32, frame: u32) error{OutOfMemory}!u32 {
+    fn open(b: *NodeBuilder, r: u32, kind: lw.diagram.Node.Kind, what: u32, frame: u32) error{OutOfMemory}!u32 {
         const row: u32 = @intCast(b.out.nodes.items.len);
         b.out.node_of[r] = row;
         try b.out.nodes.append(gpa, schema.row(.node, .{
@@ -379,7 +379,7 @@ const NodeBuilder = struct {
         }
     }
 
-    fn facing(b: *const NodeBuilder, n: api.Node, e: u32) u32 {
+    fn facing(b: *const NodeBuilder, n: lw.diagram.Node, e: u32) u32 {
         if (n.kind != .structure) return n.frame.index();
         const f = frameOf(b.graph, b.structures, e);
         return if (f != none and b.structures.frames.items[f].structure.index() == n.what.index()) f else n.frame.index();
@@ -688,10 +688,10 @@ pub fn build(c: *const ObjectGraph, x: *const attach.Index, s: *const structures
             continue;
         }
         if (obj.role != .node) continue;
-        var kind: api.NodeKind = .other;
+        var kind: lw.diagram.Node.Kind = .other;
         var what: u32 = none;
         var variant: u32 = 0;
-        var border: api.BorderKind = .other;
+        var border: lw.diagram.Node.BorderKind = .other;
         if (code == .primitive) {
             kind = .primitive;
             what = c.facts[r].prim_res orelse none;

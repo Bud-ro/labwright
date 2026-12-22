@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const api = lw.api;
 const Table = lw.Table;
 
 test "every row type has the size and fields its description states" {
@@ -39,8 +38,8 @@ test "the description gives each field's selector, cases, key part and flags" {
     var primitive = false;
     var sub_vi = false;
     for (what.cases) |c| {
-        primitive = primitive or (c.value == @backingInt(api.NodeKind.primitive) and c.type == .code and c.refers == Table.primitive.id());
-        sub_vi = sub_vi or (c.value == @backingInt(api.NodeKind.sub_vi) and c.type == .row and c.refers == Table.link.id());
+        primitive = primitive or (c.value == @backingInt(lw.diagram.Node.Kind.primitive) and c.type == .code and c.refers == Table.primitive.id());
+        sub_vi = sub_vi or (c.value == @backingInt(lw.diagram.Node.Kind.sub_vi) and c.type == .row and c.refers == Table.link.id());
     }
     try testing.expect(primitive and sub_vi);
     const row = field(.deviation, "row");

@@ -310,12 +310,12 @@ fn subViCallsLinkTheirKind(ctx: *Ctx) void {
     }
 }
 
-fn endHolds(e: law.types.WireEnd, p: [2]i32) bool {
+fn endHolds(e: lw.diagram.WireEnd, p: [2]i32) bool {
     const r: [4]i32 = if (e.flags.has_meets) .{ e.meets.left, e.meets.top, e.meets.right, e.meets.bottom } else if (e.flags.has_anchor) .{ e.anchor.left, e.anchor.top, e.anchor.right, e.anchor.bottom } else return false;
     return p[0] >= r[0] and p[0] <= r[2] and p[1] >= r[1] and p[1] <= r[3];
 }
 
-fn points(g: law.types.WireSegment) [2][2]i32 {
+fn points(g: lw.diagram.WireSegment) [2][2]i32 {
     return .{ .{ g.from.x, g.from.y }, .{ g.to.x, g.to.y } };
 }
 
@@ -469,7 +469,7 @@ fn constantElementsOwned(ctx: *Ctx) void {
                 var product: u64 = if (x.dimensions.count != 0) 1 else 0;
                 for (x.dimensions.of(words)) |w| product *= w.value;
                 if (x.integer < 0 or @as(u64, @intCast(x.integer)) != product) ctx.fail(.constant, at, "an element count of {d} for dimensions whose product is {d}", .{ x.integer, product });
-                const rowless = in_default.isSet(i) or (product > law.types.constant_element_rows_max and elementSize(ctx, x.type) != null);
+                const rowless = in_default.isSet(i) or (product > lw.diagram.Constant.element_rows_max and elementSize(ctx, x.type) != null);
                 if (x.elements.count != (if (rowless) 0 else product)) ctx.fail(.constant, at, "{d} elements for dimensions whose product is {d}", .{ x.elements.count, product });
                 const element: lw.Optional(lw.Ref(.type)) = if (law.num(x.type) < views.len) law.viewOf(views, x.type).element else .none;
                 for (x.elements.of(k), 0..) |e, j| {
@@ -921,7 +921,7 @@ fn wireEndTypesRead(ctx: *Ctx) void {
 fn shiftRegistersPaired(ctx: *Ctx) void {
     const terminals = ctx.rows(.terminal);
     for (terminals, 0..) |t, i| {
-        const other: law.types.TerminalRole = switch (t.role) {
+        const other: lw.diagram.Terminal.Role = switch (t.role) {
             .shift_left => .shift_right,
             .shift_right => .shift_left,
             else => continue,
@@ -964,7 +964,7 @@ pub const laws = [_]law.Law{
     .{ .name = "constant_elements_owned", .statement = "only an array, a cluster or a complex constant has elements: an array as many as the product of its dimensions, its element count, but none when that exceeds LW_CONSTANT_ELEMENT_ROWS_MAX and its element type is a number or a boolean, and none within a control's default value, each of its element type; a cluster no dimensions and one per member of its type's view, each of that member's type; a complex constant two of kind float, no type and no object, its real part and then its imaginary part; they are read by their types, and an array's elements and the members of a cluster with no object stand for no object, while a member that stands for one is of that object's type", .needs = &.{ .constant, .derived_word }, .reads = &.{ .type, .type_view, .type_member, .object, .control }, .check = constantElementsOwned },
     .{ .name = "array_elements_in_raw", .statement = "an array constant given no rows for its elements holds them in its raw bytes after its dimensions, its element count times its element size where its element type is of a fixed size; only within a control's default value is such an array of an element type of no fixed size", .needs = &.{.constant}, .reads = &.{ .type, .type_view, .control }, .check = arrayElementsInRaw },
     .{ .name = "untyped_constants_undecoded", .statement = "a constant with no type is undecoded, but for the two parts of a complex constant: no value is read without a type", .needs = &.{.constant}, .check = typedConstantsNotGuessed },
-    .{ .name = "constant_raw_is_value", .statement = "the raw bytes of a constant read by its type are its flattened value, its parts end to end, and the bytes the file holds for it, but one byte 0x00 the file holds after a value whose every byte is zero; the constants held with that byte more, by kind, equal the pinned table; within a control's default value, a value holding an array of elements of no fixed size has no element rows to measure it by and is not checked", .needs = &.{ .constant, .object, .record, .heap }, .reads = &.{ .type, .type_view, .type_map, .data_slot, .control }, .check = constantRawIsValue, .key = .enumeration, .keyEnum = law.namer(law.types.ConstantKind), .pins = &.{
+    .{ .name = "constant_raw_is_value", .statement = "the raw bytes of a constant read by its type are its flattened value, its parts end to end, and the bytes the file holds for it, but one byte 0x00 the file holds after a value whose every byte is zero; the constants held with that byte more, by kind, equal the pinned table; within a control's default value, a value holding an array of elements of no fixed size has no element rows to measure it by and is not checked", .needs = &.{ .constant, .object, .record, .heap }, .reads = &.{ .type, .type_view, .type_map, .data_slot, .control }, .check = constantRawIsValue, .key = .enumeration, .keyEnum = law.namer(lw.diagram.Constant.Kind), .pins = &.{
         .{ .key = "integer", .count = 3323 },
         .{ .key = "float", .count = 378 },
         .{ .key = "text", .count = 1998 },

@@ -94,16 +94,16 @@ fn textBlocksOf(t: *const texts_file.Texts) error{OutOfMemory}!TextGroup {
 fn structureBlocks(s: *const structures_file.Structures) error{OutOfMemory}!StructureGroup {
     var out: StructureGroup = .{};
     errdefer out.release();
-    out.put(.structure, try block(api.Structure, s.structures.items));
-    out.put(.frame, try block(api.Frame, s.frames.items));
-    out.put(.case_range, try block(api.CaseRange, s.ranges.items));
+    out.put(.structure, try block(lw.diagram.Structure, s.structures.items));
+    out.put(.frame, try block(lw.diagram.Frame, s.frames.items));
+    out.put(.case_range, try block(lw.diagram.CaseRange, s.ranges.items));
     return out;
 }
 
 fn constantBlocks(k: *const constants_file.Constants) error{OutOfMemory}!ConstantGroup {
     var out: ConstantGroup = .{};
     errdefer out.release();
-    out.put(.constant, try block(api.Constant, k.rows));
+    out.put(.constant, try block(lw.diagram.Constant, k.rows));
     out.put(.derived_word, try block(lw.container.Word, k.dims));
     return out;
 }
@@ -161,8 +161,8 @@ pub fn compute(graph: *const ObjectGraph, reach: Reach) error{OutOfMemory}!Resul
     out.structures = try structureBlocks(&structures);
     out.constants = try constantBlocks(&constants);
     if (reach == .all) try wireUp(graph, &attach, &structures, &constants, &controls, &nodes, &out);
-    out.graph.put(.node, try block(api.Node, nodes.nodes.items));
-    out.graph.put(.terminal, try block(api.Terminal, nodes.terminals.items));
+    out.graph.put(.node, try block(lw.diagram.Node, nodes.nodes.items));
+    out.graph.put(.terminal, try block(lw.diagram.Terminal, nodes.terminals.items));
     out.graph.put(.derived_text, try block(lw.container.Text, derived_texts.items));
     try settleEncoding(doc, &out);
     return out;
@@ -198,7 +198,7 @@ fn wireUp(graph: *const ObjectGraph, attach: *const attach_file.Index, structure
         var opens: [2]u32 = .{ 0, 0 };
         for (wire.ends.of(wires.ends.items), wire.ends.first.index()..) |e, i| {
             const object = e.object.index() orelse continue;
-            const d: api.Direction = if (e.terminal.index()) |t| nodes.terminals.items[t].direction else nodes_file.directionOf(graph, object, false);
+            const d: lw.diagram.Terminal.Direction = if (e.terminal.index()) |t| nodes.terminals.items[t].direction else nodes_file.directionOf(graph, object, false);
             if (d == .sink) continue;
             const known = @intFromBool(d == .source);
             opens[0] += 1;
@@ -235,8 +235,8 @@ fn wireUp(graph: *const ObjectGraph, attach: *const attach_file.Index, structure
         }
     }
     out.graph.put(.draw, try Block.fromSlice(lw.objects.Draw, try draw.build(graph, attach, constants, &wires, nodes.terminals.items)));
-    out.graph.put(.wire, try block(api.Wire, wires.wires.items));
-    out.graph.put(.wire_end, try block(api.WireEnd, wires.ends.items));
-    out.graph.put(.wire_segment, try block(api.WireSegment, wires.segments.items));
+    out.graph.put(.wire, try block(lw.diagram.Wire, wires.wires.items));
+    out.graph.put(.wire_end, try block(lw.diagram.WireEnd, wires.ends.items));
+    out.graph.put(.wire_segment, try block(lw.diagram.WireSegment, wires.segments.items));
     out.graph.put(.control, try block(lw.objects.Control, controls.rows));
 }

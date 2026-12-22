@@ -295,7 +295,7 @@ fn matching(c: *const ObjectGraph, t: *const Types, ends: []const u32, code: Cod
 
 const Reading = struct { type: u32 = none, disagree: bool = false };
 
-pub fn wireType(c: *const ObjectGraph, t: *const Types, wire: api.Wire, ends: []const api.WireEnd) Reading {
+pub fn wireType(c: *const ObjectGraph, t: *const Types, wire: lw.diagram.Wire, ends: []const lw.diagram.WireEnd) Reading {
     if (!wire.flags.has_type_code) return .{};
     var order: Ends = .{};
     if (wire.source.index()) |source| order.add(ends[source - wire.ends.first.index()].object);
@@ -303,13 +303,13 @@ pub fn wireType(c: *const ObjectGraph, t: *const Types, wire: api.Wire, ends: []
     return read(c, t, wire, order.slice());
 }
 
-pub fn endType(c: *const ObjectGraph, t: *const Types, wire: api.Wire, end: api.WireEnd) u32 {
+pub fn endType(c: *const ObjectGraph, t: *const Types, wire: lw.diagram.Wire, end: lw.diagram.WireEnd) u32 {
     const object = end.object.index() orelse return none;
     if (!wire.flags.has_type_code) return none;
     return read(c, t, wire, &.{object}).type;
 }
 
-fn read(c: *const ObjectGraph, t: *const Types, wire: api.Wire, list: []const u32) Reading {
+fn read(c: *const ObjectGraph, t: *const Types, wire: lw.diagram.Wire, list: []const u32) Reading {
     const recorded: ?u32 = if (wire.flags.has_dimensions) wire.dimensions else null;
     const array = (recorded orelse 0) > 0;
     const code = types.codeOf(wire.type_code);

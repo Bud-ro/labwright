@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const api = lw.api;
 const cat = internal.catalog.classes;
 const DiagramClass = cat.DiagramClass;
 const diagram = @import("../fixtures/diagram.zig");
@@ -26,18 +25,18 @@ test "a case structure has its frames, the frame shown, no default and its selec
     const rs = try d.rows(.case_range);
     const ns = try d.rows(.node);
     try testing.expectEqual(1, ss.len);
-    try testing.expectEqual(api.StructureKind.case, ss[0].kind);
+    try testing.expectEqual(lw.diagram.Structure.Kind.case, ss[0].kind);
     try testing.expectEqual(2, ss[0].frames.count);
     try testing.expect(ss[0].shown.is(1));
     try testing.expect(ss[0].default_frame == .none);
     try testing.expectEqual(2, rs.len);
     try testing.expectEqual(1, fs[0].ranges.count);
-    try testing.expectEqual(api.Bound.single, rs[0].low_bound);
+    try testing.expectEqual(lw.diagram.CaseRange.Bound.single, rs[0].low_bound);
     try testing.expectEqual(-1, rs[1].low);
     try testing.expectEqual(5, rs[1].high);
-    try testing.expectEqual(api.Bound.inclusive, rs[1].high_bound);
+    try testing.expectEqual(lw.diagram.CaseRange.Bound.inclusive, rs[1].high_bound);
     try testing.expectEqual(1, fs[1].index);
-    try testing.expectEqual(api.NodeKind.structure, ns[0].kind);
+    try testing.expectEqual(lw.diagram.Node.Kind.structure, ns[0].kind);
     try testing.expect(ns[0].what.is(0));
     try testing.expect(ns[2].frame.is(1));
 }
@@ -94,7 +93,7 @@ test "the shown frame of a disable structure whose selector reads Disabled does 
     defer d.release();
     const fs = try d.rows(.frame);
     const os = try d.rows(.object);
-    for (fs) |f| try testing.expectEqual(api.FrameFlags{ .disabled = f.object.at(os).oid == 52 }, f.flags);
+    for (fs) |f| try testing.expectEqual(lw.diagram.Frame.Flags{ .disabled = f.object.at(os).oid == 52 }, f.flags);
     var glyphs: u32 = 0;
     for (try d.rows(.draw)) |row| {
         if (!row.flags.glyph) {

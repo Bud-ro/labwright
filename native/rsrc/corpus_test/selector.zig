@@ -1,7 +1,8 @@
+const internal = @import("labwright_rsrc_internal");
 const law = @import("law.zig");
+const lw = internal.lw;
 const std = @import("std");
 const Ctx = law.Ctx;
-const types = law.types;
 
 const label_len = 512;
 const max_ranges = 64;
@@ -131,7 +132,7 @@ fn numericLabel(s: []const u8) bool {
     return true;
 }
 
-fn renderNumber(r: types.CaseRange, out: *Buffer) bool {
+fn renderNumber(r: lw.diagram.CaseRange, out: *Buffer) bool {
     if (r.low_bound == .single) {
         out.print("{d}", .{r.low});
     } else if (r.low_bound == .inclusive and r.high_bound == .inclusive) {
@@ -144,7 +145,7 @@ fn renderNumber(r: types.CaseRange, out: *Buffer) bool {
     return true;
 }
 
-fn lessOrder(_: void, a: types.CaseRange, b: types.CaseRange) bool {
+fn lessOrder(_: void, a: lw.diagram.CaseRange, b: lw.diagram.CaseRange) bool {
     return a.order < b.order;
 }
 
@@ -163,10 +164,10 @@ fn selectorLabelsMatch(ctx: *Ctx) void {
         if (std.mem.eql(u8, want.slice(), default_word)) {
             want.len = 0;
         } else if (std.mem.endsWith(u8, want.slice(), default_suffix)) want.len -= default_suffix.len;
-        var ranges: [max_ranges]types.CaseRange = undefined;
+        var ranges: [max_ranges]lw.diagram.CaseRange = undefined;
         const n = shown.ranges.count;
         @memcpy(ranges[0..n], shown.ranges.of(all));
-        std.mem.sort(types.CaseRange, ranges[0..n], {}, lessOrder);
+        std.mem.sort(lw.diagram.CaseRange, ranges[0..n], {}, lessOrder);
         const w = want.slice();
         const is_true = std.mem.eql(u8, w, "True");
         const is_false = std.mem.eql(u8, w, "False");

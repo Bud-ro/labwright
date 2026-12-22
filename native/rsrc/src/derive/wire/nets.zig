@@ -77,7 +77,7 @@ fn routeMeetings(j: *const Joiner, path: wires.Path, nodes: []const wires.PathNo
     }
 }
 
-pub fn join(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Wires, visible: []const bool, terminals: []const api.Terminal) error{OutOfMemory}!void {
+pub fn join(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Wires, visible: []const bool, terminals: []const lw.diagram.Terminal) error{OutOfMemory}!void {
     const n = w.wires.items.len;
     if (n == 0) return;
     const scratch = try gpa.alloc(u32, 2 * n);

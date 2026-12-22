@@ -53,6 +53,7 @@ pub const schema = @import("schema.zig");
 
 pub const catalog = @import("catalog.zig");
 pub const container = @import("container.zig");
+pub const diagram = @import("diagram.zig");
 pub const heaps = @import("heaps.zig");
 pub const links = @import("links.zig");
 pub const objects = @import("objects.zig");

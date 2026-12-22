@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const api = lw.api;
 const heap = internal.section.heap;
 const Doc = lw.Doc;
 const gpa = testing.allocator;
@@ -192,7 +191,7 @@ pub fn caseStructure(h: *H) !void {
 
 pub const type_desc_index = 0x13a;
 
-pub fn terminalByOid(ts: []const api.Terminal, objects: []const lw.objects.Object, oid: u32) u32 {
+pub fn terminalByOid(ts: []const lw.diagram.Terminal, objects: []const lw.objects.Object, oid: u32) u32 {
     for (ts, 0..) |t, i| if (t.object.at(objects).oid == oid) return @intCast(i);
     return none;
 }

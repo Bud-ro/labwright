@@ -203,7 +203,7 @@ fn patchAnchors(s: *const State, w: *wires.Wires) void {
     }
 }
 
-fn visibleWire(s: *const State, w: api.Wire) bool {
+fn visibleWire(s: *const State, w: lw.diagram.Wire) bool {
     if (s.hidden[w.object.index()]) return false;
     var first: ?Rect = null;
     var count: u32 = 0;
@@ -496,7 +496,7 @@ fn drawOf(object: u32, flags: Flags, rect: ?Rect) lw.objects.Draw {
     return .{ .object = .of(object), .flags = flags, .part = .whole, .rect = rectOf(rect), .wire = .none, .glyph = .none, .target = .none, .target_rect = rectOf(null) };
 }
 
-pub fn build(c: *const ObjectGraph, x: *const attach.Index, k: *const constants.Constants, w: *wires.Wires, terminals: []const api.Terminal) error{OutOfMemory}![]lw.objects.Draw {
+pub fn build(c: *const ObjectGraph, x: *const attach.Index, k: *const constants.Constants, w: *wires.Wires, terminals: []const lw.diagram.Terminal) error{OutOfMemory}![]lw.objects.Draw {
     const n = c.objects.len;
     const buf = try gpa.alloc(bool, 4 * n);
     defer gpa.free(buf);

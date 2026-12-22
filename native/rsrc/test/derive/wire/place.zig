@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const api = lw.api;
 const cat = internal.catalog.classes;
 const DiagramClass = cat.DiagramClass;
 const Point = lw.schema.Point(i32);
@@ -42,7 +41,7 @@ test "a route walked back from its tail slides its head onto the terminal a sub-
     defer d.release();
     const ws = try d.rows(.wire);
     const ss = try d.rows(.wire_segment);
-    try testing.expectEqual(api.RouteFidelity.walked, ws[0].route_fidelity);
+    try testing.expectEqual(lw.diagram.Wire.RouteFidelity.walked, ws[0].route_fidelity);
     try testing.expectEqual(3, ws[0].segments.count);
     try testing.expectEqual(Point{ .x = 28, .y = 12 }, ws[0].segments.first.at(ss).from);
     try testing.expectEqual(Point{ .x = 38, .y = 12 }, ws[0].segments.first.at(ss).to);
@@ -85,7 +84,7 @@ test "a route from a constant closes on a primitive's terminal whose closing coo
     const d = try image(h.b.items, null);
     defer d.release();
     const ws = try d.rows(.wire);
-    try testing.expectEqual(api.RouteFidelity.closed, ws[0].route_fidelity);
+    try testing.expectEqual(lw.diagram.Wire.RouteFidelity.closed, ws[0].route_fidelity);
     try testing.expectEqual(1, ws[0].segments.count);
     const ss = try d.rows(.wire_segment);
     try testing.expectEqual(Point{ .x = 16, .y = 10 }, ws[0].segments.first.at(ss).from);
@@ -103,9 +102,9 @@ test "a wire end says how its drawn end was placed and which way the wire arrive
     const d = try image(h.b.items, null);
     defer d.release();
     const es = try d.rows(.wire_end);
-    try testing.expectEqual(api.EndPlacement.center, es[0].placement);
+    try testing.expectEqual(lw.diagram.WireEnd.Placement.center, es[0].placement);
     try testing.expectEqual(Point{ .x = -1, .y = 0 }, es[0].heading);
-    try testing.expectEqual(api.EndPlacement.route, es[1].placement);
+    try testing.expectEqual(lw.diagram.WireEnd.Placement.route, es[1].placement);
     try testing.expectEqual(Point{ .x = 1, .y = 0 }, es[1].heading);
     for (es) |e| try testing.expect(!e.flags.behind);
     const w = (try d.rows(.wire))[0];

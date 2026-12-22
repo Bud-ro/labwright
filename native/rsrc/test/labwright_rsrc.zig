@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const api = lw.api;
 const rules = internal.rules;
 const gpa = testing.allocator;
 const rsrc = @import("fixtures/rsrc.zig");
@@ -19,7 +18,7 @@ test "the public module reads tables of every layer, texts in UTF-8 and the head
     try testing.expectEqualStrings("Caf\xc3\xa9", try d.text(summary.title));
     try testing.expectEqualStrings("Caf\xe9", d.bytes(summary.title));
     try testing.expectEqual(0, (try d.rows(.node)).len);
-    try testing.expectEqual(1, @backingInt(api.NodeKind.primitive));
+    try testing.expectEqual(1, @backingInt(lw.diagram.Node.Kind.primitive));
     try testing.expectEqual(rules.FaultReason.older_form_not_derived, lw.container.Fault.Reason.older_form_not_derived);
     try testing.expectEqual(0x80000000, @as(u32, @bitCast(lw.sections.SaveRecord.StatusFlags{ .broken_polymorphic_vi = true })));
     const primitives = lw.catalog.rows(.primitive);
