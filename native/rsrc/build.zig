@@ -106,6 +106,7 @@ fn apiGenerator(b: *std.Build) *std.Build.Step.Compile {
 
 fn lint(b: *std.Build) void {
     const step = b.step("lint", "Lint the Zig sources with zlinter: zig build lint [-- --max-warnings 0]");
+    const one_export = b.option(bool, "one-export", "Also lint that each declaration is public under one name (default false)") orelse false;
     if (!fetched("zlinter")) {
         step.dependOn(&b.addFail("zlinter is not in the global cache; fetch it once with the network: zig fetch " ++ manifest.dependencies.zlinter.url).step);
         return;
@@ -142,14 +143,23 @@ fn lint(b: *std.Build) void {
     builder.addRule(.{ .builtin = .no_panic }, .{ .severity = .@"error" });
     builder.addRule(.{ .builtin = .no_global_vars }, .{ .severity = .@"error" });
     builder.addRule(.{ .builtin = .no_inferred_error_unions }, .{ .severity = .off });
+    const zlinter_module = b.dependency("zlinter", .{}).module("zlinter");
+    inline for (custom_rules) |name| {
+        const path = "lint/" ++ name ++ ".zig";
+        if (one_export or !std.mem.eql(u8, name, "one_export")) builder.addRule(.{ .custom = .{ .name = name, .path = path } }, .{});
+        const tests = b.addTest(.{ .root_module = b.createModule(.{ .root_source_file = b.path(path), .target = b.graph.host, .imports = &.{.{ .name = "zlinter", .module = zlinter_module }} }) });
+        step.dependOn(&b.addRunArtifact(tests).step);
+    }
     builder.setCompileUnits(&.{.all});
     builder.addPaths(.{
-        .include_dirs = &.{ b.path("src"), b.path("tool"), b.path("test"), b.path("corpus_test") },
+        .include_dirs = &.{ b.path("src"), b.path("tool"), b.path("test"), b.path("corpus_test"), b.path("lint") },
         .include_files = &.{b.path("build.zig")},
         .exclude_files = &.{b.path("src/text/code_pages.zig")},
     });
     step.dependOn(builder.build());
 }
+
+const custom_rules = [_][]const u8{ "doc_mark", "no_redundant_comptime_expression", "one_export" };
 
 fn fetched(comptime name: []const u8) bool {
     inline for (@import("root").dependencies.root_deps) |dep| {
