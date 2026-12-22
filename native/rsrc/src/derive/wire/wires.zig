@@ -1,4 +1,4 @@
-//! Builds `wire` and `wire_end`: one wire per signal object of a diagram, with the type code and
+//! DRAFT: Builds `wire` and `wire_end`: one wire per signal object of a diagram, with the type code and
 //! dimensions it records, and one end per object it attaches to. Walks each route into the path that
 //! `place.zig` and `nets.zig` read.
 

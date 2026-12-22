@@ -1,4 +1,4 @@
-//! Reads a file into a new document. It finds the RSRC image, inside a PNG when one carries it, checks
+//! DRAFT: Reads a file into a new document. It finds the RSRC image, inside a PNG when one carries it, checks
 //! its header, block list and name table, and fills `file` and `section`, with a `deviation` row
 //! wherever the file breaks a rule. Each section body is inflated when compressed, then framed as a
 //! heap, read as an inner file, or kept as `opaque` for `section/adopt.zig` to decode.
@@ -247,7 +247,7 @@ fn readBody(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, depth
     return addOpaque(b, row, in_pool orelse try b.bytes(body));
 }
 
-/// Inflates `payload` onto the end of `into` when it is compressed and inflates whole, and gives the inflated bytes.
+/// DRAFT: Inflates `payload` onto the end of `into` when it is compressed and inflates whole, and gives the inflated bytes.
 fn inflate(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, into: *std.ArrayList(u8), inflated_total: *u64) Error!?[]const u8 {
     const d = zlib.declared(payload) orelse return null;
     if (inflated_total.* + d > max_inflated) return error.TooLarge;

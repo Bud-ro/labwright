@@ -1,4 +1,4 @@
-//! Builds the one row of `summary`, the file at a glance, from its sections and objects. Also finds the
+//! DRAFT: Builds the one row of `summary`, the file at a glance, from its sections and objects. Also finds the
 //! type of the connector pane.
 
 const std = @import("std");

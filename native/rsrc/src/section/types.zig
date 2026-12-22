@@ -1,4 +1,4 @@
-//! Reads and writes a type pool: a count, the type descriptors and the top-level list, into
+//! DRAFT: Reads and writes a type pool: a count, the type descriptors and the top-level list, into
 //! `type_pool`, `type`, `word` and `text` rows. Also names the type codes, refnum kinds and measure
 //! flavors, and holds the byte readers and output buffer that the other section readers share.
 
@@ -16,25 +16,25 @@ const gpa = doc_file.gpa;
 
 pub const pre86_inline = Grammar.@"inline";
 
-/// The magic of each form of a path record; the first is the form most paths take.
+/// DRAFT: The magic of each form of a path record; the first is the form most paths take.
 pub const path_magics = [_]*const [4]u8{ "PTH0", "PTH1", "PTH2" };
 pub const path_magic = path_magics[0];
 
-/// The layout of a path record: its magic, the length of its body, then the body, whose base and
+/// DRAFT: The layout of a path record: its magic, the length of its body, then the body, whose base and
 /// component count head its counted components.
 pub const path = struct {
     pub const length_at = 4;
     pub const body_at = 8;
-    /// Offsets within the body.
+    /// DRAFT: Offsets within the body.
     pub const base_at = 0;
     pub const count_at = 2;
     pub const components_at = 4;
 };
 
-/// The most typedefs a walk follows from a type to the type it names.
+/// DRAFT: The most typedefs a walk follows from a type to the type it names.
 pub const typedef_depth = 8;
 
-/// Whether `bytes` are the magic of a form of a path record.
+/// DRAFT: Whether `bytes` are the magic of a form of a path record.
 pub fn isPathMagic(bytes: *const [4]u8) bool {
     for (path_magics) |m| if (std.mem.eql(u8, bytes, m)) return true;
     return false;
@@ -890,7 +890,7 @@ pub fn decodePoolIn(b: *Builder, data: []const u8, base: u32, section: u32, gram
     return addPool(b, section, pool_types, count, .{ .first = .of(top.first), .count = top.count }, grammar);
 }
 
-/// Adds the type_pool row of section `section` whose `count` types begin the run `pool_types`, the
+/// DRAFT: Adds the type_pool row of section `section` whose `count` types begin the run `pool_types`, the
 /// rest of the run being the types nested in them, and gives its row.
 pub fn addPool(b: *Builder, section: u32, pool_types: Builder.OpenRun(.type), count: u32, top_types: api.Run(.word), grammar: Grammar) error{OutOfMemory}!u32 {
     const all = pool_types.end(b);
@@ -911,7 +911,7 @@ pub const View = struct {
     }
 };
 
-/// The rows that encoding a section body reads: those a parse is building, or those of a document.
+/// DRAFT: The rows that encoding a section body reads: those a parse is building, or those of a document.
 pub const RowSource = struct {
     view: View,
     builder: ?*const Builder = null,
@@ -936,7 +936,7 @@ pub const RowSource = struct {
     }
 };
 
-/// The bytes of a section body as an encoder writes them, and the extent of each row it marks when
+/// DRAFT: The bytes of a section body as an encoder writes them, and the extent of each row it marks when
 /// `marks` is given.
 pub const BodyWriter = struct {
     list: std.ArrayList(u8) = .empty,

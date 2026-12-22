@@ -1,4 +1,4 @@
-//! How much of each section the stored rows leave undecoded, and why a record's bytes are unread.
+//! DRAFT: How much of each section the stored rows leave undecoded, and why a record's bytes are unread.
 const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
@@ -74,7 +74,7 @@ const read: [2][payload_id_limit]bool = blk: {
     break :blk t;
 };
 
-/// Why the value of record `r` is undecoded, or null when it is read or the record holds no bytes.
+/// DRAFT: Why the value of record `r` is undecoded, or null when it is read or the record holds no bytes.
 pub fn unreadWhy(r: api.Record, read_defaults: []const u32) ?UndecodedWhy {
     if (r.shape != .bytes) return null;
     const form = r.flags;

@@ -1,4 +1,4 @@
-//! A compressed section body: a big-endian word holding the inflated length, then a zlib stream.
+//! DRAFT: A compressed section body: a big-endian word holding the inflated length, then a zlib stream.
 //! `declared` recognizes one, and `Inflater` and `Deflater` read and write it through libdeflate.
 
 const std = @import("std");

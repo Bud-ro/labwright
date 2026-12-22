@@ -1,4 +1,4 @@
-//! Builds `structure`, `frame` and `case_range`: each loop, case structure, sequence and the like of a
+//! DRAFT: Builds `structure`, `frame` and `case_range`: each loop, case structure, sequence and the like of a
 //! diagram, its frames, and the selector values that choose each frame.
 
 const std = @import("std");

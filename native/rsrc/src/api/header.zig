@@ -1,4 +1,4 @@
-//! labwright_rsrc reads and writes the RSRC files of LabVIEW VIs, controls and libraries, and derives
+//! DRAFT: labwright_rsrc reads and writes the RSRC files of LabVIEW VIs, controls and libraries, and derives
 //! from them what a program needs to show or convert such a file.
 //!
 //! The header needs C23 or C++11, because its enumerations state their underlying type. A field of a
@@ -177,77 +177,77 @@ const api = @import("../api.zig");
 const table = api.table;
 const Key = api.Key;
 
-/// a row, or a uint32_t that has no value
+/// DRAFT: a row, or a uint32_t that has no value
 pub const none: u32 = std.math.maxInt(u32);
 
-/// a table, or a uint16_t that has no value
+/// DRAFT: a table, or a uint16_t that has no value
 pub const no_table: u16 = std.math.maxInt(u16);
 
-/// a field index that has no value
+/// DRAFT: a field index that has no value
 pub const no_field: u16 = std.math.maxInt(u16);
 
-/// A parsed file, read through lw_rows, lw_pool and lw_find.
+/// DRAFT: A parsed file, read through lw_rows, lw_pool and lw_find.
 pub const Doc = @import("../doc.zig").Doc;
 
-/// An edit in progress, from lw_edit_begin to lw_edit_commit or lw_edit_abort.
+/// DRAFT: An edit in progress, from lw_edit_begin to lw_edit_commit or lw_edit_abort.
 pub const Edit = @import("../edit.zig").Edit;
 
-/// The outcome of a function that can fail. The functions take and return it as an int32_t.
+/// DRAFT: The outcome of a function that can fail. The functions take and return it as an int32_t.
 pub const Status = enum(i32) {
-    /// the call succeeded
+    /// DRAFT: the call succeeded
     ok = 0,
-    /// the bytes are not an RSRC file, nor a PNG image that carries one
+    /// DRAFT: the bytes are not an RSRC file, nor a PNG image that carries one
     not_rsrc = 1,
-    /// a size passes what the reader will allocate: see the function
+    /// DRAFT: a size passes what the reader will allocate: see the function
     too_large = 2,
-    /// memory ran out
+    /// DRAFT: memory ran out
     out_of_memory = 3,
-    /// lw_emit: the buffer is smaller than the file, whose size *len holds
+    /// DRAFT: lw_emit: the buffer is smaller than the file, whose size *len holds
     buffer_too_small = 4,
-    /// lw_edit_commit: the new tables do not describe a file, as the lw_refusal says;
+    /// DRAFT: lw_edit_commit: the new tables do not describe a file, as the lw_refusal says;
     /// lw_edit_table: a table that is not stored
     invalid_edit = 5,
-    /// the bytes are a PNG image that carries no RSRC file
+    /// DRAFT: the bytes are a PNG image that carries no RSRC file
     no_file_inside = 6,
-    /// the bytes begin as an RSRC file or a PNG image but end before the end they give themselves;
+    /// DRAFT: the bytes begin as an RSRC file or a PNG image but end before the end they give themselves;
     /// bytes that are a non-empty proper prefix of the six-byte RSRC magic are truncated too
     truncated = 7,
-    /// the bytes begin as an RSRC file, or a PNG image that carries one, but what follows does not
+    /// DRAFT: the bytes begin as an RSRC file, or a PNG image that carries one, but what follows does not
     /// hold together: an offset or count points where nothing can be, or a checksum does not match.
     /// lw_emit: stored tables that do not describe a file, which no document from lw_parse or
     /// lw_edit_commit has
     damaged = 8,
-    /// a null pointer where one is needed, or a value the function does not take: see the function
+    /// DRAFT: a null pointer where one is needed, or a value the function does not take: see the function
     bad_argument = 9,
     _,
 };
 
-/// A run of bytes in a pool: `len` bytes from offset `at`.
+/// DRAFT: A run of bytes in a pool: `len` bytes from offset `at`.
 pub const Span = extern struct {
     at: u32,
     len: u32,
 
-    /// The empty span.
+    /// DRAFT: The empty span.
     pub const empty: Span = .{ .at = 0, .len = 0 };
 
-    /// The span of the same bytes as `s`, a span of any kind.
+    /// DRAFT: The span of the same bytes as `s`, a span of any kind.
     pub fn of(s: anytype) Span {
         return .{ .at = s.at, .len = s.len };
     }
 };
 
-/// Four characters held in a word, the first in the high byte: LVIN is 0x4C56494E.
+/// DRAFT: Four characters held in a word, the first in the high byte: LVIN is 0x4C56494E.
 pub const Fourcc = table.Fourcc;
 
-/// The bits of an IEEE single-precision float. Read it in C by copying the bits into a float.
+/// DRAFT: The bits of an IEEE single-precision float. Read it in C by copying the bits into a float.
 pub const FloatBits = table.FloatBits;
 
-/// A LabVIEW version held in a word: the major version as a BCD byte in bits 24 to 31, the minor in
+/// DRAFT: A LabVIEW version held in a word: the major version as a BCD byte in bits 24 to 31, the minor in
 /// bits 20 to 23, the patch in bits 16 to 19, the stage byte (lw_version_stage) in bits 8 to 15 and the
 /// build byte in bits 0 to 7. 0x08608001 is 8.6 release build 1.
 pub const VersionWord = table.VersionWord;
 
-/// The stage byte of a version word.
+/// DRAFT: The stage byte of a version word.
 pub const VersionStage = enum(u8) {
     development = 0x20,
     alpha = 0x40,
@@ -256,17 +256,17 @@ pub const VersionStage = enum(u8) {
     _,
 };
 
-/// A type index: a type of a pool counted from 0, type index i being row types_first + i of
+/// DRAFT: A type index: a type of a pool counted from 0, type index i being row types_first + i of
 /// LW_T_TYPE. The description's types_in of the row's table says which pool.
 pub const TypeIndex = table.TypeIndex;
 
-/// A top-level position: an entry of a pool's top-level list counted from 1, position p being the
+/// DRAFT: A top-level position: an entry of a pool's top-level list counted from 1, position p being the
 /// type index that row top_types_first + p - 1 of LW_T_WORD holds. The description's types_in of the
 /// row's table says which pool.
 pub const TopPosition = table.TopPosition;
 
-/// A type code: the key of a row of LW_T_TYPE_CODE.
+/// DRAFT: A type code: the key of a row of LW_T_TYPE_CODE.
 pub const TypeCodeKey = Key(.type_code, u8);
 
-/// A class code. With its heap, it is the key of a row of LW_T_CLASS.
+/// DRAFT: A class code. With its heap, it is the key of a row of LW_T_CLASS.
 pub const ClassCodeKey = Key(.class, u16);

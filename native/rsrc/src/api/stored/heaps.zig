@@ -1,4 +1,4 @@
-//! STORED: the heaps
+//! DRAFT: STORED: the heaps
 
 const std = @import("std");
 const api = @import("../../api.zig");
@@ -10,12 +10,12 @@ const select = api.select;
 const Undecoded = table.Undecoded;
 const IdSpace = api.IdSpace;
 
-/// One heap: the records of a block diagram or a front panel.
+/// DRAFT: One heap: the records of a block diagram or a front panel.
 pub const Heap = extern struct {
     section: Ref(.section),
-    /// its records, in file order
+    /// DRAFT: its records, in file order
     records: Run(.record),
-    /// what follows the last record the reader could frame
+    /// DRAFT: what follows the last record the reader could frame
     rest: Undecoded,
 
     pub const meta: Meta(Heap) = .{
@@ -25,44 +25,44 @@ pub const Heap = extern struct {
     };
 };
 
-/// What a record is. The comment of each shape says what lw_record.value and lw_record.extent hold.
+/// DRAFT: What a record is. The comment of each shape says what lw_record.value and lw_record.extent hold.
 pub const RecordShape = enum(u8) {
-    /// opens an object. value: its oid. extent: its class code
+    /// DRAFT: opens an object. value: its oid. extent: its class code
     object,
-    /// opens a list scope. value: its first row of LW_T_ITEM. extent: its item count
+    /// DRAFT: opens a list scope. value: its first row of LW_T_ITEM. extent: its item count
     list,
-    /// an attribute that holds a number. value: the number. extent: the bytes it took, 0 to 4
+    /// DRAFT: an attribute that holds a number. value: the number. extent: the bytes it took, 0 to 4
     number,
-    /// an attribute that holds bytes. value: their offset in the pool. extent: their length
+    /// DRAFT: an attribute that holds bytes. value: their offset in the pool. extent: their length
     bytes,
-    /// names another object. value: its oid. extent: 0
+    /// DRAFT: names another object. value: its oid. extent: 0
     reference,
-    /// two bytes that open nothing. value: the first of them
+    /// DRAFT: two bytes that open nothing. value: the first of them
     token,
 };
 
-/// Bits of lw_record.flags. All are clear in a record of lw_heap written the usual way.
+/// DRAFT: Bits of lw_record.flags. All are clear in a record of lw_heap written the usual way.
 pub const RecordFlags = packed struct(u8) {
-    /// a length is written in the next wider of its three forms than it needs
+    /// DRAFT: a length is written in the next wider of its three forms than it needs
     long_length: bool = false,
-    /// the oid of an object or reference fits two bytes and is written in six
+    /// DRAFT: the oid of an object or reference fits two bytes and is written in six
     wide_oid: bool = false,
-    /// the scope this record opens is never closed
+    /// DRAFT: the scope this record opens is never closed
     unclosed: bool = false,
-    /// an LW_RECORD_SHAPE_BYTES record whose id is an opcode, not an attribute id
+    /// DRAFT: an LW_RECORD_SHAPE_BYTES record whose id is an opcode, not an attribute id
     opcode: bool = false,
-    /// an LW_RECORD_SHAPE_NUMBER record of no bytes that stands for 1, not 0
+    /// DRAFT: an LW_RECORD_SHAPE_NUMBER record of no bytes that stands for 1, not 0
     one: bool = false,
-    /// an LW_RECORD_SHAPE_LIST record whose items share one tag byte
+    /// DRAFT: an LW_RECORD_SHAPE_LIST record whose items share one tag byte
     short_list: bool = false,
-    /// an object or reference of lw_c_heap whose tag 0xfd has no oid after it; value: 0
+    /// DRAFT: an object or reference of lw_c_heap whose tag 0xfd has no oid after it; value: 0
     bare_oid: bool = false,
-    /// an object or reference of lw_c_heap with the tag 0xf8 in place of 0xfd and no oid after it;
+    /// DRAFT: an object or reference of lw_c_heap with the tag 0xf8 in place of 0xfd and no oid after it;
     /// value: 0
     void_oid: bool = false,
 };
 
-/// One record of a heap. The rows are every record of every heap, in file order. Some records open a
+/// DRAFT: One record of a heap. The rows are every record of every heap, in file order. Some records open a
 /// scope that later records sit inside, which makes a heap's stream a tree. The record that closes a
 /// scope is not a row: it follows from the record that opened it.
 ///
@@ -85,19 +85,19 @@ pub const RecordFlags = packed struct(u8) {
 /// An oid is a big-endian u16 below 0x8000, else 0x80 0x00 and a big-endian u32. An lw_c_heap differs
 /// where lw_record_flags says.
 pub const Record = extern struct {
-    /// one past the last row inside its scope; its own row + 1 when it opens none
+    /// DRAFT: one past the last row inside its scope; its own row + 1 when it opens none
     end: u32,
-    /// its id: 10 bits, the page in bits 8 and 9. The row of LW_T_ATTRIBUTE that documents it has
+    /// DRAFT: its id: 10 bits, the page in bits 8 and 9. The row of LW_T_ATTRIBUTE that documents it has
     /// the key (space << 16) | id, where space is the lw_id_space of the record's shape and flags, as
     /// the description's selector of this field gives it; an LW_RECORD_SHAPE_OBJECT record's id is
     /// documented in none
     id: u16,
     shape: RecordShape,
     flags: RecordFlags,
-    /// by shape. Which bytes of LW_RECORD_SHAPE_BYTES records are undecoded, LW_T_UNDECODED_RANGE
+    /// DRAFT: by shape. Which bytes of LW_RECORD_SHAPE_BYTES records are undecoded, LW_T_UNDECODED_RANGE
     /// says
     value: u32,
-    /// by shape
+    /// DRAFT: by shape
     extent: u32,
 
     pub const meta: Meta(Record) = .{
@@ -119,20 +119,20 @@ pub const Record = extern struct {
     };
 };
 
-/// How an item of a list is written.
+/// DRAFT: How an item of a list is written.
 pub const ItemKind = enum(u32) {
     number,
-    /// an oid written in two bytes
+    /// DRAFT: an oid written in two bytes
     oid,
-    /// an oid written in six bytes
+    /// DRAFT: an oid written in six bytes
     wide_oid,
-    /// a number under the item tag 0xfa; how it differs from LW_ITEM_KIND_NUMBER is not established
+    /// DRAFT: a number under the item tag 0xfa; how it differs from LW_ITEM_KIND_NUMBER is not established
     number_fa,
 };
 
-/// One item of a record that is a list.
+/// DRAFT: One item of a record that is a list.
 pub const Item = extern struct {
-    /// a number or an oid
+    /// DRAFT: a number or an oid
     value: u32,
     kind: ItemKind,
 

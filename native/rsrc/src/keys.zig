@@ -1,4 +1,4 @@
-//! Finds a row by its key: the fields the description marks as key parts, packed as `lw_find` takes
+//! DRAFT: Finds a row by its key: the fields the description marks as key parts, packed as `lw_find` takes
 //! them, part 1 in the lowest bits.
 
 const std = @import("std");
@@ -34,7 +34,7 @@ fn partValue(row: [*]const u8, p: KeyPart) u64 {
     };
 }
 
-/// The first row of `rows`, rows of `t`, whose key is `key`, or null.
+/// DRAFT: The first row of `rows`, rows of `t`, whose key is `key`, or null.
 pub fn find(t: Table, rows: ErasedRows, key: u64) ?u32 {
     const p = rows.ptr orelse return null;
     const base: [*]const u8 = @ptrCast(p);

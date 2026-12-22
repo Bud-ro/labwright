@@ -1,4 +1,4 @@
-//! Builds `draw`: what a viewer paints for each diagram and panel, part by part in the order to paint
+//! DRAFT: Builds `draw`: what a viewer paints for each diagram and panel, part by part in the order to paint
 //! it, with whether each part is hidden or disabled and where it lies. It joins the wires into nets and
 //! places their segments before writing their rows.
 

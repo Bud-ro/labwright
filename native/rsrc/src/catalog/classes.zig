@@ -1,4 +1,4 @@
-//! The rows of the catalog tables `class` and `attribute`: each class code of a heap with its role and
+//! DRAFT: The rows of the catalog tables `class` and `attribute`: each class code of a heap with its role and
 //! name, and each record id with the kind of value it holds. Each code is stated once, as a member of
 //! the enum of its heap or id space; a row names its member, and the derivations match the members.
 
@@ -7,7 +7,7 @@ const pool = @import("pool.zig");
 
 pub const classes = pool.rows(.class);
 
-/// The class codes of the block-diagram heap, each named by its catalog key.
+/// DRAFT: The class codes of the block-diagram heap, each named by its catalog key.
 pub const DiagramClass = enum(u16) {
     chrome = 0x0009,
     text_label = 0x000a,
@@ -204,7 +204,7 @@ pub const DiagramClass = enum(u16) {
     _,
 };
 
-/// The class codes of the front-panel heap, each named by its catalog key.
+/// DRAFT: The class codes of the front-panel heap, each named by its catalog key.
 pub const PanelClass = enum(u16) {
     chrome = 0x0009,
     text_label = 0x000a,
@@ -264,7 +264,7 @@ pub const PanelClass = enum(u16) {
     _,
 };
 
-/// The ids of number records and of bytes records without the opcode flag.
+/// DRAFT: The ids of number records and of bytes records without the opcode flag.
 pub const AttributeId = enum(u16) {
     coordX = 0x000,
     coordY = 0x001,
@@ -383,7 +383,7 @@ pub const AttributeId = enum(u16) {
     _,
 };
 
-/// The ids of bytes records with the opcode flag.
+/// DRAFT: The ids of bytes records with the opcode flag.
 pub const OpcodeId = enum(u16) {
     description = 0x19,
     size = 0x1f,
@@ -411,7 +411,7 @@ pub const OpcodeId = enum(u16) {
     _,
 };
 
-/// The ids of reference records.
+/// DRAFT: The ids of reference records.
 pub const ReferenceId = enum(u16) {
     childRef = 0x019,
     ownerRef = 0x01f,
@@ -428,7 +428,7 @@ pub const ReferenceId = enum(u16) {
     _,
 };
 
-/// The ids of list records.
+/// DRAFT: The ids of list records.
 pub const ListId = enum(u16) {
     array_index = 0x15,
     entry = 0x19,
@@ -446,7 +446,7 @@ pub const ListId = enum(u16) {
     _,
 };
 
-/// The ids of token records.
+/// DRAFT: The ids of token records.
 pub const TokenId = enum(u16) {
     smallValueProperty = 0x1019,
     terminalClusterRole = 0x1022,
@@ -949,10 +949,10 @@ pub fn listId(id: u16) ListId {
     return @fromBackingInt(@intCast(id));
 }
 
-/// The ids of the number records inside an entry of a `font_run_list`.
+/// DRAFT: The ids of the number records inside an entry of a `font_run_list`.
 pub const FontRunId = enum(u16) {
     start = @backingInt(AttributeId.fontRunStart),
-    /// the run's font: the id `backgroundColor` has on an object
+    /// DRAFT: the run's font: the id `backgroundColor` has on an object
     font = 0x028,
     color = @backingInt(AttributeId.textColor),
     _,
@@ -970,7 +970,7 @@ pub fn panelClass(code: u16) PanelClass {
     return @fromBackingInt(@intCast(code));
 }
 
-/// Whether a number record of attribute `id`, in the list `in_list` names when it lies in one, packs the bytes of a short text into its value.
+/// DRAFT: Whether a number record of attribute `id`, in the list `in_list` names when it lies in one, packs the bytes of a short text into its value.
 pub fn packsText(id: u16, in_list: ?u16) bool {
     return switch (attributeId(id)) {
         .shortText, .formatStyle => true,

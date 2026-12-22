@@ -1,4 +1,4 @@
-//! Builds `constant` and `derived_word`: the value of each diagram constant and of each control's
+//! DRAFT: Builds `constant` and `derived_word`: the value of each diagram constant and of each control's
 //! default, read by its type, then the elements and members of both.
 
 const std = @import("std");

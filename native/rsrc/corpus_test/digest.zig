@@ -122,7 +122,7 @@ fn add(into: *Digests, doc: ?*const Doc, t: usize) u64 {
     return file;
 }
 
-/// Adds the rows of the document's stored and derived tables to `into`, and returns the digest of those rows alone.
+/// DRAFT: Adds the rows of the document's stored and derived tables to `into`, and returns the digest of those rows alone.
 pub fn document(into: *Digests, doc: *const Doc) u64 {
     var file: u64 = 0;
     for (0..Table.count) |t| {
@@ -186,7 +186,7 @@ pub fn check(out: *std.Io.Writer, measured: *const Digests) !bool {
     return differing == 0;
 }
 
-/// Prints the row count of every stored and derived table that has rows, and the digest of each of its fields.
+/// DRAFT: Prints the row count of every stored and derived table that has rows, and the digest of each of its fields.
 pub fn print(out: *std.Io.Writer, measured: *const Digests) !void {
     for (measured, 0..) |m, t| {
         if (m.rows == 0 or law.layerOf(Table.of(@intCast(t)).?) == .catalog) continue;

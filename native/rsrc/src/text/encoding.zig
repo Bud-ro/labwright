@@ -1,4 +1,4 @@
-//! Decides a document's text encoding: from the region its `vers` section records, a font table's platform
+//! DRAFT: Decides a document's text encoding: from the region its `vers` section records, a font table's platform
 //! or a font's name, and otherwise by a vote of the texts that hold a byte of 0x80 or more; Windows-1252
 //! when nothing decides.
 
@@ -31,7 +31,7 @@ fn inAny(ranges: []const Range, b: u8) bool {
 const first_high = 0x80;
 const allowed_controls = [_]u8{ '\t', '\n', '\r' };
 
-/// Whether `c` is a control character other than tab, line feed and carriage return.
+/// DRAFT: Whether `c` is a control character other than tab, line feed and carriage return.
 pub fn isStrayControl(c: u8) bool {
     return c < ' ' and std.mem.indexOfScalar(u8, &allowed_controls, c) == null;
 }

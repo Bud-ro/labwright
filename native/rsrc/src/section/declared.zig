@@ -1,4 +1,4 @@
-//! The sections read by a declared layout. `decode` picks the reading for a section tag and fills the
+//! DRAFT: The sections read by a declared layout. `decode` picks the reading for a section tag and fills the
 //! table it names, one of `heads`, with the row and its child rows; `encode` writes each such row
 //! back. Most bodies are read by one interpreter over the field layouts of `layouts`.
 
@@ -477,7 +477,7 @@ fn numberBlock(b: *Builder, r: *Cursor, section: u32, comptime f: NumberForm, co
 
 const Read = fn (b: *Builder, r: *Cursor, section: u32, tag: Tag, ctx: Context) Error!Head;
 
-/// The reading of the sections of each tag in `tags`: `read` fills a row of `table`.
+/// DRAFT: The reading of the sections of each tag in `tags`: `read` fills a row of `table`.
 const Reading = struct { tags: []const codes.TagName, table: Table, read: Read };
 
 fn textOf(comptime f: TextForm) Read {
@@ -561,7 +561,7 @@ const readings = [_]Reading{
     .{ .tags = &.{.ADir}, .table = .directory, .read = whole(directoryDecode) },
 };
 
-/// The tables `readings` fill, each once.
+/// DRAFT: The tables `readings` fill, each once.
 pub const heads = blk: {
     var out: []const Table = &.{};
     for (readings) |rd| {
@@ -1494,7 +1494,7 @@ const Encoder = struct {
         try w.out.mark(t, @intCast(index), at);
     }
 
-    /// Writes the fields of `layout` from `row`, and places the field extents of row `index` of `t` when
+    /// DRAFT: Writes the fields of `layout` from `row`, and places the field extents of row `index` of `t` when
     /// the table's fields are placed; null `index` places none.
     fn write(w: Encoder, comptime t: Table, comptime layout: Layout, row: anytype, index: u32) error{ OutOfMemory, Invalid }!void {
         var length_at: ?usize = null;

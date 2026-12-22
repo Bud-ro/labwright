@@ -1,4 +1,4 @@
-//! Finds the RSRC image that a PNG file carries in its `niVI` chunk, after checking the chunk's CRC.
+//! DRAFT: Finds the RSRC image that a PNG file carries in its `niVI` chunk, after checking the chunk's CRC.
 
 const std = @import("std");
 

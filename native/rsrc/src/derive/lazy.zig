@@ -1,4 +1,4 @@
-//! Builds a document's derived tables on first request. Each table belongs to a group (`Build`), and a
+//! DRAFT: Builds a document's derived tables on first request. Each table belongs to a group (`Build`), and a
 //! group is built once per document, from any thread, after the groups it reads. A document keeps what
 //! building adds besides the rows in one `State`.
 
@@ -61,27 +61,27 @@ const Once = struct {
     }
 };
 
-/// What a document holds of its derived tables besides their rows: which groups are built, the object
+/// DRAFT: What a document holds of its derived tables besides their rows: which groups are built, the object
 /// graph the diagram groups share, and the pools and packed texts that building adds.
 pub const State = struct {
-    /// How many bytes of the stored pool's spare capacity the packed texts fill; `Doc.pool` includes them.
+    /// DRAFT: How many bytes of the stored pool's spare capacity the packed texts fill; `Doc.pool` includes them.
     spare_len: u32 = 0,
-    /// The stored pool followed by the packed texts, when they are not written into its spare capacity.
+    /// DRAFT: The stored pool followed by the packed texts, when they are not written into its spare capacity.
     label_pool: ?*doc_file.Pool = null,
-    /// The pool followed by the texts of `utf8_text`, when any of them had to be converted.
+    /// DRAFT: The pool followed by the texts of `utf8_text`, when any of them had to be converted.
     text_pool: ?*doc_file.Pool = null,
-    /// The span of each text packed into a number record, ascending by packed value.
+    /// DRAFT: The span of each text packed into a number record, ascending by packed value.
     packed_texts: []const doc_file.PackedText = &.{},
-    /// The state of each group of derived tables: not built, being built, or built.
+    /// DRAFT: The state of each group of derived tables: not built, being built, or built.
     built: std.EnumArray(Build, Once) = .initFill(.{}),
-    /// Builds `graph` once.
+    /// DRAFT: Builds `graph` once.
     graph_once: Once = .{},
-    /// The object graph that the diagram groups share, until the last of them is built.
+    /// DRAFT: The object graph that the diagram groups share, until the last of them is built.
     graph: ?*graph.ObjectGraph = null,
-    /// The number of groups reading `graph`, or all ones once it is freed.
+    /// DRAFT: The number of groups reading `graph`, or all ones once it is freed.
     graph_users: std.atomic.Value(u32) = .init(0),
 
-    /// Frees what building added.
+    /// DRAFT: Frees what building added.
     pub fn release(s: *State) void {
         if (s.label_pool) |p| p.release();
         if (s.text_pool) |p| p.release();

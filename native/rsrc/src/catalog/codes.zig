@@ -1,4 +1,4 @@
-//! The rows of the catalog tables `tag`, `type_code`, `refnum_kind` and `measure_flavor`: each section
+//! DRAFT: The rows of the catalog tables `tag`, `type_code`, `refnum_kind` and `measure_flavor`: each section
 //! tag with the table its body is read into, and the name of each type code, refnum kind and measure
 //! flavor.
 
@@ -7,7 +7,7 @@ const types = @import("../section/types.zig");
 const Table = api.Table;
 const pool = @import("pool.zig");
 
-/// The section tags the catalog holds, each named by its four characters.
+/// DRAFT: The section tags the catalog holds, each named by its four characters.
 pub const TagName = enum {
     ADir,
     BDEx,
@@ -131,10 +131,10 @@ pub const TagName = enum {
     vers,
 };
 
-/// A section tag, as a section's `tag` holds it.
+/// DRAFT: A section tag, as a section's `tag` holds it.
 pub const Tag = api.Key(.tag, api.Fourcc);
 
-/// The tag named `name`.
+/// DRAFT: The tag named `name`.
 pub fn tagOf(comptime name: TagName) Tag {
     return .of(@tagName(name));
 }
@@ -266,7 +266,7 @@ pub const tag_entries = [_]pool.Entry(api.Tag){
     tag(.vers, .version, "Version record in the Mac vers layout"),
 };
 
-/// The tags whose catalog rows name `body` as the table their sections are read into.
+/// DRAFT: The tags whose catalog rows name `body` as the table their sections are read into.
 pub fn tagsReadInto(comptime body: Table) []const Tag {
     comptime {
         @setEvalBranchQuota(100_000);
@@ -279,7 +279,7 @@ pub fn tagsReadInto(comptime body: Table) []const Tag {
     }
 }
 
-/// The tag of the sections that hold the object heaps of each kind, by `api.HeapKind`.
+/// DRAFT: The tag of the sections that hold the object heaps of each kind, by `api.HeapKind`.
 pub const heap_tags = [_]Tag{ tagOf(.BDHb), tagOf(.FPHb) };
 
 pub fn heapTag(kind: api.HeapKind) Tag {

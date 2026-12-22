@@ -490,7 +490,6 @@ fn tagValuesFramed(ctx: *Ctx) void {
     }
 }
 
-
 const string_code = law.typeCode(0x30);
 const string_length_bytes = 4;
 const tab = 0x09;
@@ -769,7 +768,6 @@ fn dataSpacesStopOnlyAtFaults(ctx: *Ctx) void {
         for (d.slots.of(slots), 0..) |s, k| if (s.rest.len != 0) ctx.fail(.data_slot, d.slots.nth(k), "{d} bytes before its value", .{s.rest.len});
     }
 }
-
 
 fn savePatchZero(ctx: *Ctx) void {
     for (ctx.rows(.save_record), 0..) |s, i| {

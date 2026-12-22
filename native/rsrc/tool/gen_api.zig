@@ -1,4 +1,4 @@
-//! Generates the C header and the description from the declarations of `src/api.zig` and the C
+//! DRAFT: Generates the C header and the description from the declarations of `src/api.zig` and the C
 //! functions of `src/labwright_rsrc.zig`.
 //!
 //! The declarations are read twice: their types, layouts and values through comptime reflection
@@ -103,7 +103,15 @@ fn docBefore(arena: std.mem.Allocator, tree: *const std.zig.Ast, first: std.zig.
         if (out.items.len != 0) try out.append(arena, '\n');
         try out.appendSlice(arena, if (std.mem.startsWith(u8, line, " ")) line[1..] else line);
     }
-    return out.items;
+    return unmarked(out.items);
+}
+
+/// DRAFT: `doc` without the review mark its first line opens with.
+fn unmarked(doc: []const u8) []const u8 {
+    inline for (.{ "DRAFT:", "KEEP:" }) |mark| {
+        if (std.mem.startsWith(u8, doc, mark)) return std.mem.trimStart(u8, doc[mark.len..], " ");
+    }
+    return doc;
 }
 
 fn readDocs(io: std.Io, arena: std.mem.Allocator, path: []const u8) !Docs {
@@ -140,7 +148,7 @@ fn readSection(d: *Docs, section: []const u8, source: [:0]const u8) !void {
         if (heading.items.len != 0) try heading.append(arena, '\n');
         try heading.appendSlice(arena, if (std.mem.startsWith(u8, line, " ")) line[1..] else line);
     }
-    try d.map.put(arena, section, heading.items);
+    try d.map.put(arena, section, unmarked(heading.items));
     for (tree.rootDecls()) |node| {
         const v = tree.fullVarDecl(node) orelse continue;
         if (v.visib_token == null) continue;

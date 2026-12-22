@@ -1,4 +1,4 @@
-//! Converts text in a code page to UTF-8, reading it as Windows-1252 when the code page does not read
+//! DRAFT: Converts text in a code page to UTF-8, reading it as Windows-1252 when the code page does not read
 //! it. `load` inflates the double-byte tables of `code_pages.zig` once, before the first conversion.
 
 const std = @import("std");

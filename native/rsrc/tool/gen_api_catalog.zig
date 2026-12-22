@@ -16,7 +16,7 @@ const keyed = blk: {
     break :blk out[0..n].*;
 };
 
-/// Writes the rows of the keyed catalog tables, the library's own data, as the build compiles
+/// DRAFT: Writes the rows of the keyed catalog tables, the library's own data, as the build compiles
 /// them: one object per table, its rows one per line, each field by name, a text as a string.
 pub fn write(g: *gen.Generator) !void {
     const out = g.out;

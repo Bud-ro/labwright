@@ -1,4 +1,4 @@
-//! Indexes, from the references between diagram objects, the object that owns each terminal and the
+//! DRAFT: Indexes, from the references between diagram objects, the object that owns each terminal and the
 //! terminal holder or panel terminal that refers back to its owner, and finds where each attaches.
 
 const std = @import("std");

@@ -1,4 +1,4 @@
-//! Reads and writes a link-list section: its head, which in some versions also holds a library's
+//! DRAFT: Reads and writes a link-list section: its head, which in some versions also holds a library's
 //! qualified name, then one `link` per entry with its `link_part` rows. The reading depends on the
 //! file's version word. A count or terminator that differs from what the entries give is kept as a
 //! deviation.

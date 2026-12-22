@@ -1,4 +1,4 @@
-//! Reads RSRC files, such as LabVIEW VI files, into a `Doc`: immutable tables of fixed-size rows over
+//! DRAFT: Reads RSRC files, such as LabVIEW VI files, into a `Doc`: immutable tables of fixed-size rows over
 //! one byte pool. A `Doc` writes back the file its stored tables describe, and an edit makes a new
 //! `Doc` from replaced stored tables. The `lw_` functions offer the same to C.
 //!
@@ -43,7 +43,7 @@ const lazy = @import("derive/lazy.zig");
 const keys = @import("keys.zig");
 const OpenTable = api.table.Open(Table);
 
-/// The declarations of the C header: every row type, enumeration, flag set and row reference of the
+/// DRAFT: The declarations of the C header: every row type, enumeration, flag set and row reference of the
 /// tables, and what the declarations say of each table (`api.metaOf`). A row is an `extern struct`
 /// laid out as the header's: a field that holds a row of a table is that table's `Ref` or, when it
 /// can name no row, `Optional(Ref(t))`; a run is a `Run`; an enumeration a Zig `enum`, non-exhaustive
@@ -57,7 +57,7 @@ pub const Row = api.Row;
 pub const Ref = api.Ref;
 pub const Optional = api.Optional;
 pub const Run = api.Run;
-/// The parts of the key of table `t`, as `lw_find` matches them, part 1 first.
+/// DRAFT: The parts of the key of table `t`, as `lw_find` matches them, part 1 first.
 pub fn Key(comptime t: Table) type {
     return api.table.KeyOf(api, t);
 }
@@ -71,25 +71,25 @@ pub const none = api.none;
 pub const no_table = api.no_table;
 pub const no_field = api.no_field;
 pub const row_align = api.table.row_align;
-/// Why `parse` fails, one error per failing `lw_status` of `lw_parse`.
+/// DRAFT: Why `parse` fails, one error per failing `lw_status` of `lw_parse`.
 pub const ParseError = parse_file.FileError;
-/// Why building a derived table fails: `error.OutOfMemory`, `error.TooLarge` when a table or the pool would pass
+/// DRAFT: Why building a derived table fails: `error.OutOfMemory`, `error.TooLarge` when a table or the pool would pass
 /// 4 GiB, or `error.Damaged` when the stored tables do not describe a file. The C functions end the process here;
 /// Zig returns the error.
 pub const Error = lazy.Error;
-/// Why `Doc.emit` fails.
+/// DRAFT: Why `Doc.emit` fails.
 pub const EmitError = emit_file.Error;
 pub const EmitForm = api.EmitForm;
 
 pub const Rows = doc_file.Rows;
 pub const RowsOf = doc_file.RowsOf;
 
-/// A parsed document. It is held by whoever `parse` or `open` gave it to, and by every `retain`;
+/// DRAFT: A parsed document. It is held by whoever `parse` or `open` gave it to, and by every `retain`;
 /// each holder releases it once, and it is freed by the last `release`. Every slice that `rows`,
 /// `rowBytes`, `pool`, `bytes` and `text` give stays valid until then.
 pub const Doc = api.Doc;
 
-/// Parses a file as `lw_parse` does. `error.TooLarge` when a size the file gives passes what the
+/// DRAFT: Parses a file as `lw_parse` does. `error.TooLarge` when a size the file gives passes what the
 /// library will allocate, or the file 4 GiB. The caller holds the document and releases it.
 pub fn parse(bytes: []const u8) ParseError!*Doc {
     return parse_file.parseFile(bytes);
@@ -110,7 +110,7 @@ test parse {
     try std.testing.expectEqualSlices(u8, bytes, out);
 }
 
-/// The `lw_status` that `lw_parse` returns for `e`.
+/// DRAFT: The `lw_status` that `lw_parse` returns for `e`.
 pub fn status(e: ParseError) Status {
     return switch (e) {
         error.OutOfMemory => .out_of_memory,
@@ -122,56 +122,56 @@ pub fn status(e: ParseError) Status {
     };
 }
 
-/// The rows of catalog table `t`, valid for the life of the process.
+/// DRAFT: The rows of catalog table `t`, valid for the life of the process.
 pub fn catalog(comptime t: Table) Rows(t) {
     comptime if (layerOf(t) != .catalog) @compileError(@tagName(t) ++ " is not a catalog table");
     return catalog_pool.erasedRows(t).asRows(t);
 }
 
-/// The bytes of the rows of catalog table `t`, as `lw_rows` gives them.
+/// DRAFT: The bytes of the rows of catalog table `t`, as `lw_rows` gives them.
 pub fn catalogRowBytes(t: Table) []align(row_align) const u8 {
     return catalog_pool.erasedRows(t).asBytes(t);
 }
 
-/// The catalog pool, which the spans of catalog rows point into; `lw_pool` with a null document.
+/// DRAFT: The catalog pool, which the spans of catalog rows point into; `lw_pool` with a null document.
 pub fn catalogPool() []const u8 {
     return &catalog_pool.bytes;
 }
 
-/// A four-character code as the tables hold it, the first character in the high byte.
+/// DRAFT: A four-character code as the tables hold it, the first character in the high byte.
 pub fn fourcc(comptime s: *const [4]u8) u32 {
     return @backingInt(api.Fourcc.of(s));
 }
 
-/// The four characters of a code the tables hold.
+/// DRAFT: The four characters of a code the tables hold.
 pub fn fourccText(v: u32) [4]u8 {
     var out: [4]u8 = undefined;
     std.mem.writeInt(u32, &out, v, .big);
     return out;
 }
 
-/// The bytes of a span of a catalog row, which are UTF-8.
+/// DRAFT: The bytes of a span of a catalog row, which are UTF-8.
 pub fn catalogText(span: CatalogSpan) []const u8 {
     return catalogPool()[span.at..][0..span.len];
 }
 
-/// The row of catalog table `t` whose key is `key`, or null.
+/// DRAFT: The row of catalog table `t` whose key is `key`, or null.
 pub fn catalogFind(comptime t: Table, key: Key(t)) ?Row(t) {
     const r = keys.find(t, catalog_pool.erasedRows(t), api.table.packKey(api, t, key)) orelse return null;
     return catalog(t)[r];
 }
 
-/// The fields of table `t` as the declarations give them, built at compile time; static.
+/// DRAFT: The fields of table `t` as the declarations give them, built at compile time; static.
 pub fn describe(t: Table) *const schema.TableInfo {
     return schema.describe(t);
 }
 
-/// The layer of table `t`.
+/// DRAFT: The layer of table `t`.
 pub fn layerOf(t: Table) Layer {
     return schema.describe(t).layer;
 }
 
-/// What the header says of each C function besides its prototype.
+/// DRAFT: What the header says of each C function besides its prototype.
 pub const c_functions: api.table.CFunctions(@This(), api) = .{
     .lw_parse = .{ .roles = .{ .in, .{ .length_of = 0 }, .out }, .statuses = &.{ .not_rsrc, .no_file_inside, .truncated, .damaged, .too_large, .out_of_memory, .bad_argument } },
     .lw_rows = .{ .roles = .{ .in, .in, .optional_out } },
@@ -190,7 +190,7 @@ pub const c_functions: api.table.CFunctions(@This(), api) = .{
     .lw_edit_abort = .{ .roles = .{.consumed} },
 };
 
-/// Parses a file: an RSRC image, or a PNG image that carries one. On success *doc is a new document,
+/// DRAFT: Parses a file: an RSRC image, or a PNG image that carries one. On success *doc is a new document,
 /// and the caller holds its one reference. The document keeps no reference to `bytes`. A null `bytes`
 /// with `len` 0 is LW_STATUS_NOT_RSRC.
 ///
@@ -212,7 +212,7 @@ pub export fn lw_parse(bytes: ?[*]const u8, len: usize, doc: ?*?*Doc) callconv(.
     return .ok;
 }
 
-/// The rows of one table, and their number in *count (`count` may be null). Cast the pointer to the
+/// DRAFT: The rows of one table, and their number in *count (`count` may be null). Cast the pointer to the
 /// table's row type; it is aligned for that type. A table with no rows gives null and a count of 0, as
 /// do a value that is not a table and a document table asked of a null document. A catalog table
 /// gives the same rows whatever `doc` is, null included.
@@ -234,7 +234,7 @@ pub export fn lw_rows(doc: ?*const Doc, table: OpenTable, count: ?*u32) callconv
     return r.ptr;
 }
 
-/// The byte pool that the spans of the document's rows point into, and its length in *len (`len` may
+/// DRAFT: The byte pool that the spans of the document's rows point into, and its length in *len (`len` may
 /// be null). With a null document, the catalog pool, which the spans of catalog rows point into. An
 /// empty pool is a null pointer and a length of 0.
 ///
@@ -248,7 +248,7 @@ pub export fn lw_pool(doc: ?*const Doc, len: ?*usize) callconv(.c) ?[*]const u8 
     return if (pool.len == 0) null else pool.ptr;
 }
 
-/// The first row of `table` whose key equals `key`, or LW_NONE. The key is made of the fields the
+/// DRAFT: The first row of `table` whose key equals `key`, or LW_NONE. The key is made of the fields the
 /// description lists as the table's key: part 1 in the lowest bits and each later part directly above
 /// the one before, each as wide as its field; a span part is ((uint64_t)at << 32) | len. The tables
 /// with a key are LW_T_SECTION (((uint64_t)tag << 32) | (uint32_t)id), LW_T_OBJECT (the oid),
@@ -261,7 +261,7 @@ pub export fn lw_find(doc: ?*const Doc, table: OpenTable, key: u64) callconv(.c)
     return keys.find(t, rows, key) orelse none;
 }
 
-/// The document held in a section whose lw_section.body_table is LW_T_FILE, such as an Express VI
+/// DRAFT: The document held in a section whose lw_section.body_table is LW_T_FILE, such as an Express VI
 /// instance or a library member. `section` is a row of LW_T_SECTION. Returns LW_STATUS_BAD_ARGUMENT
 /// for a null `doc` or `inner` and for any other section; *inner is then null.
 ///
@@ -277,31 +277,31 @@ pub export fn lw_open(doc: ?*const Doc, section: u32, inner: ?*?*Doc) callconv(.
     return .ok;
 }
 
-/// Adds a reference to the document.
+/// DRAFT: Adds a reference to the document.
 pub export fn lw_retain(doc: ?*const Doc) callconv(.c) void {
     if (doc) |d| d.retain();
 }
 
-/// Drops a reference to the document. The last reference dropped frees the document and every
+/// DRAFT: Drops a reference to the document. The last reference dropped frees the document and every
 /// pointer obtained from it.
 pub export fn lw_release(doc: ?*const Doc) callconv(.c) void {
     if (doc) |d| d.release();
 }
 
-/// The number of tables: one more than the last value of lw_table. A binding compares it, and
+/// DRAFT: The number of tables: one more than the last value of lw_table. A binding compares it, and
 /// lw_row_size, with the tables it was generated for, to refuse a library built from other
 /// declarations.
 pub export fn lw_table_count() callconv(.c) u16 {
     return Table.count;
 }
 
-/// The size in bytes of a row of `table`, or 0 for a value that is not a table.
+/// DRAFT: The size in bytes of a row of `table`, or 0 for a value that is not a table.
 pub export fn lw_row_size(table: OpenTable) callconv(.c) u16 {
     const t = Table.of(@backingInt(table)) orelse return 0;
     return @intCast(schema.rowSize(t));
 }
 
-/// Writes the file that the document's stored tables describe into `out`, and its size into *len
+/// DRAFT: Writes the file that the document's stored tables describe into `out`, and its size into *len
 /// (`len` may be null). For a document from lw_open, writes the inner file. A PNG wrapper is not
 /// written: lw_emit writes the RSRC image alone.
 ///
@@ -331,7 +331,7 @@ pub export fn lw_emit(doc: ?*const Doc, form: EmitForm, out: ?[*]u8, cap: usize,
     return .ok;
 }
 
-/// Starts an edit that makes a new document from `base`. On success *edit is the edit, and it holds a
+/// DRAFT: Starts an edit that makes a new document from `base`. On success *edit is the edit, and it holds a
 /// reference to `base`, so the caller may release `base` before the edit ends. Returns
 /// LW_STATUS_BAD_ARGUMENT for a null `base` or `edit` and LW_STATUS_OUT_OF_MEMORY; *edit is then null.
 ///
@@ -348,7 +348,7 @@ pub export fn lw_edit_begin(base: ?*const Doc, edit: ?*?*api.Edit) callconv(.c) 
     return .ok;
 }
 
-/// Adds `len` bytes to the pool of the new document, and sets *at to where they lie. The new pool
+/// DRAFT: Adds `len` bytes to the pool of the new document, and sets *at to where they lie. The new pool
 /// begins with the stored bytes of the base's pool, so spans of the base's stored rows stay valid in
 /// the new document. Returns LW_STATUS_BAD_ARGUMENT for a null `edit` or `at`, or a null `bytes` with
 /// `len` above 0; LW_STATUS_TOO_LARGE when the pool would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY.
@@ -365,7 +365,7 @@ pub export fn lw_edit_bytes(edit: ?*api.Edit, bytes: ?[*]const u8, len: usize, a
     return .ok;
 }
 
-/// Replaces one stored table with `count` rows copied from `rows`. A later call for the same table
+/// DRAFT: Replaces one stored table with `count` rows copied from `rows`. A later call for the same table
 /// replaces the rows again. Returns LW_STATUS_INVALID_EDIT for a `table` that is not a stored table;
 /// LW_STATUS_BAD_ARGUMENT for a null `edit`, or a null `rows` with `count` above 0;
 /// LW_STATUS_TOO_LARGE when the rows would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY. A failed call
@@ -375,7 +375,7 @@ pub export fn lw_edit_table(edit: ?*api.Edit, table: OpenTable, rows: ?*const an
     return e.table(@backingInt(table), rows, count);
 }
 
-/// Checks the new tables and makes the new document, then ends the edit whether it succeeds or not.
+/// DRAFT: Checks the new tables and makes the new document, then ends the edit whether it succeeds or not.
 /// The check covers every row and span in range, every count consistent and every rule of the format
 /// that the stored tables must satisfy. On success *doc is the new document, and the caller holds its
 /// one reference; `base` is unchanged either way. Replacing LW_T_SECTION drops the base's rows of
@@ -395,7 +395,7 @@ pub export fn lw_edit_commit(edit: ?*api.Edit, doc: ?*?*Doc, refusal: ?*api.Refu
     return e.commit(dst, refusal);
 }
 
-/// Ends the edit without making a document, and releases its reference to the base. Must not be called
+/// DRAFT: Ends the edit without making a document, and releases its reference to the base. Must not be called
 /// after lw_edit_commit, which has already ended the edit.
 pub export fn lw_edit_abort(edit: ?*api.Edit) callconv(.c) void {
     if (edit) |e| e.abort();
@@ -410,7 +410,7 @@ fn fatal(e: lazy.Error, t: ?Table) noreturn {
     std.debug.panic("labwright_rsrc: {s} while computing {s}", .{ what, if (t) |x| @tagName(x) else "the catalog pool" });
 }
 
-/// The library's implementation files, by folder, which its own tests, corpus laws and generators reach into.
+/// DRAFT: The library's implementation files, by folder, which its own tests, corpus laws and generators reach into.
 pub const internal = struct {
     pub const builder = @import("builder.zig");
     pub const doc = @import("doc.zig");
@@ -418,7 +418,7 @@ pub const internal = struct {
     pub const keys = @import("keys.zig");
     pub const rules = @import("rules.zig");
     pub const schema = @import("schema.zig");
-    /// The file envelope: the RSRC image, the PNG that may carry it, its compressed sections, and writing it back.
+    /// DRAFT: The file envelope: the RSRC image, the PNG that may carry it, its compressed sections, and writing it back.
     pub const container = struct {
         pub const emit = @import("container/emit.zig");
         pub const extents = @import("container/extents.zig");
@@ -426,7 +426,7 @@ pub const internal = struct {
         pub const png = @import("container/png.zig");
         pub const zlib = @import("container/zlib.zig");
     };
-    /// The bodies of sections: how each is read into stored rows and written back.
+    /// DRAFT: The bodies of sections: how each is read into stored rows and written back.
     pub const section = struct {
         pub const adopt = @import("section/adopt.zig");
         pub const data_space = @import("section/data_space.zig");
@@ -438,20 +438,20 @@ pub const internal = struct {
         pub const types = @import("section/types.zig");
         pub const variant = @import("section/variant.zig");
     };
-    /// The catalog tables, which hold what is known of the format with no document, and their pool.
+    /// DRAFT: The catalog tables, which hold what is known of the format with no document, and their pool.
     pub const catalog = struct {
         pub const classes = @import("catalog/classes.zig");
         pub const codes = @import("catalog/codes.zig");
         pub const pool = @import("catalog/pool.zig");
         pub const primitives = @import("catalog/primitives.zig");
     };
-    /// The encodings of a file's texts and their decoding into UTF-8.
+    /// DRAFT: The encodings of a file's texts and their decoding into UTF-8.
     pub const text = struct {
         pub const code_pages = @import("text/code_pages.zig");
         pub const encoding = @import("text/encoding.zig");
         pub const utf8 = @import("text/utf8.zig");
     };
-    /// The derived tables, each computed from the stored tables on first request.
+    /// DRAFT: The derived tables, each computed from the stored tables on first request.
     pub const derive = struct {
         pub const attach = @import("derive/attach.zig");
         pub const constants = @import("derive/constants.zig");
@@ -469,7 +469,7 @@ pub const internal = struct {
         pub const texts = @import("derive/texts.zig");
         pub const type_view = @import("derive/type_view.zig");
         pub const utf8_text = @import("derive/utf8_text.zig");
-        /// The wires of a diagram: their ends, routes, data and nets.
+        /// DRAFT: The wires of a diagram: their ends, routes, data and nets.
         pub const wire = struct {
             pub const carrier = @import("derive/wire/carrier.zig");
             pub const meet = @import("derive/wire/meet.zig");

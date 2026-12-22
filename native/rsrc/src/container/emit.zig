@@ -1,4 +1,4 @@
-//! Writes the RSRC image that a document's stored tables describe. `plan` sizes every section body and
+//! DRAFT: Writes the RSRC image that a document's stored tables describe. `plan` sizes every section body and
 //! the info area, and `write` lays them out: a body is encoded from its adopted rows, its heap or its
 //! inner document, or copied from its opaque bytes, and deflated again in the stored form when it was
 //! compressed. The bytes of `deviation` rows are written where the file broke a rule.

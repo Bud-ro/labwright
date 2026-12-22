@@ -1,4 +1,4 @@
-//! Builds `object_text`, `label` and `text_run`: the texts that objects carry besides their labels, how
+//! DRAFT: Builds `object_text`, `label` and `text_run`: the texts that objects carry besides their labels, how
 //! each label is set, and the font runs of each label.
 
 const std = @import("std");

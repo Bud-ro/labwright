@@ -1,4 +1,4 @@
-//! The description of each table at run time, as `describe` gives it: its fields with their offsets,
+//! DRAFT: The description of each table at run time, as `describe` gives it: its fields with their offsets,
 //! sizes, types, the tables they refer to, and the cases of a field whose meaning depends on another.
 
 const std = @import("std");
@@ -7,14 +7,14 @@ const declare = @import("table.zig");
 const Table = api.Table;
 const Layer = api.table.Layer;
 
-/// How a field's bytes are read.
+/// DRAFT: How a field's bytes are read.
 pub const FieldType = enum(u8) { u8, u16, u32, u64, i16, i32, i64, f32, f64, fourcc, table, table_id, span, undecoded, text, row, rows, code, classed, boolean };
-/// One case of a field whose meaning depends on another: where the selector's value masked by `mask` is `value`.
+/// DRAFT: One case of a field whose meaning depends on another: where the selector's value masked by `mask` is `value`.
 pub const Case = struct { value: u32, mask: u32, type: FieldType, refers: u16 };
-/// One field of a table: where its bytes lie, how they are read, the table they refer to, whether its role is unknown, and the
+/// DRAFT: One field of a table: where its bytes lie, how they are read, the table they refer to, whether its role is unknown, and the
 /// selector and cases of a field whose meaning depends on another.
 pub const Field = struct { name: [:0]const u8, offset: u16, size: u16, type: FieldType, is_key: u8, refers: u16, nullable: bool, role_unknown: bool, selector: ?[:0]const u8, cases: []const Case };
-/// One table: its fields, the size of its rows and its layer.
+/// DRAFT: One table: its fields, the size of its rows and its layer.
 pub const TableInfo = struct { table: [:0]const u8, fields: []const Field, row_size: u16, layer: Layer, placed_fields: bool };
 
 const metas = declare.tableMetas(api);
@@ -150,35 +150,35 @@ const infos = blk: {
     break :blk out;
 };
 
-/// The fields of table `t`, as the declarations give them.
+/// DRAFT: The fields of table `t`, as the declarations give them.
 pub fn describe(t: Table) *const TableInfo {
     return &infos[@backingInt(t)];
 }
 
-/// The index of field `name` of table `t` among its fields, each element of an array counted as one,
+/// DRAFT: The index of field `name` of table `t` among its fields, each element of an array counted as one,
 /// or null when it has none of that name.
 pub fn fieldIndex(t: Table, name: []const u8) ?u16 {
     for (describe(t).fields, 0..) |f, i| if (std.mem.eql(u8, f.name, name)) return @intCast(i);
     return null;
 }
 
-/// The index of field `f` of table `t` among its fields, known at compile time; a field that is an
+/// DRAFT: The index of field `f` of table `t` among its fields, known at compile time; a field that is an
 /// array, counted as its elements, has no one index and is a compile error.
 pub fn field(comptime t: Table, comptime f: std.meta.FieldEnum(api.Row(t))) u16 {
     return comptime fieldIndex(t, @tagName(f)) orelse @compileError(@tagName(t) ++ "." ++ @tagName(f) ++ " is an array");
 }
 
-/// The size of a row of table `t`.
+/// DRAFT: The size of a row of table `t`.
 pub fn rowSize(t: Table) usize {
     return describe(t).row_size;
 }
 
-/// The rows of a table named at run time, read as that table's rows or as bytes.
+/// DRAFT: The rows of a table named at run time, read as that table's rows or as bytes.
 pub const ErasedRows = struct {
     ptr: ?*const anyopaque,
     count: u32,
 
-    /// The rows of `items`, a slice of rows.
+    /// DRAFT: The rows of `items`, a slice of rows.
     pub fn of(items: anytype) ErasedRows {
         return .{ .ptr = if (items.len == 0) null else items.ptr, .count = @intCast(items.len) };
     }

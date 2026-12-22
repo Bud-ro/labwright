@@ -1,4 +1,4 @@
-//! The vocabulary that `api.zig` declares the public interface in. Each type here says
+//! DRAFT: The vocabulary that `api.zig` declares the public interface in. Each type here says
 //! what a field of a row holds in a way the compiler checks and `tool/gen_api.zig` reads: a row
 //! reference names its table, a span its kind and pool, a run its table, a key its catalog. A
 //! table's row struct carries a `meta` declaration (`Meta`) that names its table, its layer, its key
@@ -8,20 +8,20 @@
 
 const std = @import("std");
 
-/// The alignment of every row of every table.
+/// DRAFT: The alignment of every row of every table.
 pub const row_align = 4;
 
-/// Where a table's rows come from.
+/// DRAFT: Where a table's rows come from.
 pub const Layer = enum(u8) {
-    /// What the file says and nothing else can give; `lw_emit` writes the file from these tables alone.
+    /// DRAFT: What the file says and nothing else can give; `lw_emit` writes the file from these tables alone.
     stored,
-    /// What the stored tables mean, built by the reader when first asked for; `lw_emit` never reads them.
+    /// DRAFT: What the stored tables mean, built by the reader when first asked for; `lw_emit` never reads them.
     derived,
-    /// What the reader knows without a file, read with any document, null included.
+    /// DRAFT: What the reader knows without a file, read with any document, null included.
     catalog,
 };
 
-/// What builds a derived table: the parse, with the stored tables, or one of the groups of tables
+/// DRAFT: What builds a derived table: the parse, with the stored tables, or one of the groups of tables
 /// that one call builds together, in the order `lw_build_groups` lists them.
 pub const Build = enum {
     parse,
@@ -39,45 +39,45 @@ pub const Build = enum {
     undecoded,
 };
 
-/// Where a table's rows come from and, for a derived table, what builds them.
+/// DRAFT: Where a table's rows come from and, for a derived table, what builds them.
 pub const Origin = union(Layer) {
     stored,
     derived: Build,
     catalog,
 };
 
-/// A row of table `t` that is always present.
+/// DRAFT: A row of table `t` that is always present.
 pub fn Ref(comptime t: anytype) type {
     return enum(u32) {
         _,
 
         const Self = @This();
-        /// The table the row belongs to.
+        /// DRAFT: The table the row belongs to.
         pub const table = t;
-        /// Whether the reference can name no row.
+        /// DRAFT: Whether the reference can name no row.
         pub const nullable = false;
 
-        /// The reference to row `i`.
+        /// DRAFT: The reference to row `i`.
         pub fn of(i: usize) Self {
             return @fromBackingInt(@as(u32, @intCast(i)));
         }
 
-        /// Whether it is row `i`.
+        /// DRAFT: Whether it is row `i`.
         pub fn is(r: Self, i: usize) bool {
             return @backingInt(r) == i;
         }
 
-        /// The row number.
+        /// DRAFT: The row number.
         pub fn index(r: Self) u32 {
             return @backingInt(r);
         }
 
-        /// The row it names among `rows`.
+        /// DRAFT: The row it names among `rows`.
         pub fn at(r: Self, rows: anytype) @TypeOf(rows[0]) {
             return rows[@backingInt(r)];
         }
 
-        /// The row it names among `rows`, or null when it lies past them.
+        /// DRAFT: The row it names among `rows`, or null when it lies past them.
         pub fn get(r: Self, rows: anytype) ?@TypeOf(rows[0]) {
             if (@backingInt(r) >= rows.len) return null;
             return rows[@backingInt(r)];
@@ -85,132 +85,132 @@ pub fn Ref(comptime t: anytype) type {
     };
 }
 
-/// A row of the table that another field of the row names: the field `select` names as its selector.
+/// DRAFT: A row of the table that another field of the row names: the field `select` names as its selector.
 pub const AnyRow = enum(u32) {
     _,
 
-    /// The reference to row `i`.
+    /// DRAFT: The reference to row `i`.
     pub fn of(i: usize) AnyRow {
         return @fromBackingInt(@as(u32, @intCast(i)));
     }
 
-    /// The row number.
+    /// DRAFT: The row number.
     pub fn index(r: AnyRow) u32 {
         return @backingInt(r);
     }
 
-    /// The row it names among `rows`, the rows of the table its selector names.
+    /// DRAFT: The row it names among `rows`, the rows of the table its selector names.
     pub fn at(r: AnyRow, rows: anytype) @TypeOf(rows[0]) {
         return rows[@backingInt(r)];
     }
 };
 
-/// Rows `first` up to `first + count` of table `t`, owned by the row that holds the run.
+/// DRAFT: Rows `first` up to `first + count` of table `t`, owned by the row that holds the run.
 pub fn Run(comptime t: anytype) type {
     return extern struct {
         first: Ref(t),
         count: u32,
 
         const Self = @This();
-        /// The table the rows belong to.
+        /// DRAFT: The table the rows belong to.
         pub const table = t;
-        /// The run of no rows.
+        /// DRAFT: The run of no rows.
         pub const empty: Self = .{ .first = @fromBackingInt(0), .count = 0 };
 
-        /// The rows among all the rows of the table.
+        /// DRAFT: The rows among all the rows of the table.
         pub fn of(run: Self, rows: anytype) @TypeOf(rows) {
             return rows[@backingInt(run.first)..][0..run.count];
         }
 
-        /// The rows among all the rows of the table, or null when the run passes their end.
+        /// DRAFT: The rows among all the rows of the table, or null when the run passes their end.
         pub fn get(run: Self, rows: anytype) ?@TypeOf(rows) {
             if (@as(u64, @backingInt(run.first)) + run.count > rows.len) return null;
             return rows[@backingInt(run.first)..][0..run.count];
         }
 
-        /// The reference to the `k`th row of the run.
+        /// DRAFT: The reference to the `k`th row of the run.
         pub fn nth(run: Self, k: usize) Ref(t) {
             return .of(@backingInt(run.first) + k);
         }
 
-        /// The row after the last.
+        /// DRAFT: The row after the last.
         pub fn end(run: Self) u32 {
             return @backingInt(run.first) + run.count;
         }
 
-        /// Whether row `r` is one of the run's.
+        /// DRAFT: Whether row `r` is one of the run's.
         pub fn has(run: Self, r: Ref(t)) bool {
             return @backingInt(r) -% @backingInt(run.first) < run.count;
         }
     };
 }
 
-/// What the bytes of a span are.
+/// DRAFT: What the bytes of a span are.
 pub const SpanKind = enum {
-    /// Text as the file holds it, in the code page the document's summary names.
+    /// DRAFT: Text as the file holds it, in the code page the document's summary names.
     text,
-    /// Text in UTF-8.
+    /// DRAFT: Text in UTF-8.
     utf8,
-    /// Bytes whose meaning the field states.
+    /// DRAFT: Bytes whose meaning the field states.
     bytes,
-    /// Bytes the reader carries and writes back without decoding their structure.
+    /// DRAFT: Bytes the reader carries and writes back without decoding their structure.
     undecoded,
-    /// Bytes whose kind is known, such as machine code, a digest or pixels, which the reader does not
+    /// DRAFT: Bytes whose kind is known, such as machine code, a digest or pixels, which the reader does not
     /// interpret.
     classed,
 };
 
-/// Which pool a span points into.
+/// DRAFT: Which pool a span points into.
 pub const Pool = enum {
-    /// The document's pool.
+    /// DRAFT: The document's pool.
     document,
-    /// The catalog pool, which does not depend on a document.
+    /// DRAFT: The catalog pool, which does not depend on a document.
     catalog,
 };
 
-/// `len` bytes from offset `at` of a pool, holding bytes of kind `kind`.
+/// DRAFT: `len` bytes from offset `at` of a pool, holding bytes of kind `kind`.
 pub fn Span(comptime kind: SpanKind, comptime pool: Pool) type {
     return extern struct {
         at: u32,
         len: u32,
 
-        /// What the bytes are.
+        /// DRAFT: What the bytes are.
         pub const span_kind = kind;
-        /// Which pool they lie in.
+        /// DRAFT: Which pool they lie in.
         pub const span_pool = pool;
-        /// The empty span.
+        /// DRAFT: The empty span.
         pub const empty: @This() = .{ .at = 0, .len = 0 };
 
-        /// The span of the same bytes as `s`, a span of any kind.
+        /// DRAFT: The span of the same bytes as `s`, a span of any kind.
         pub fn of(s: anytype) @This() {
             return .{ .at = s.at, .len = s.len };
         }
     };
 }
 
-/// A text of a document in the code page of the file.
+/// DRAFT: A text of a document in the code page of the file.
 pub const TextSpan = Span(.text, .document);
-/// A text of a document in UTF-8.
+/// DRAFT: A text of a document in UTF-8.
 pub const Utf8Span = Span(.utf8, .document);
-/// Bytes of a document whose meaning the field states.
+/// DRAFT: Bytes of a document whose meaning the field states.
 pub const BytesSpan = Span(.bytes, .document);
-/// Undecoded bytes of a document.
+/// DRAFT: Undecoded bytes of a document.
 pub const Undecoded = Span(.undecoded, .document);
-/// Classed bytes of a document.
+/// DRAFT: Classed bytes of a document.
 pub const Classed = Span(.classed, .document);
-/// A text of a catalog row in UTF-8.
+/// DRAFT: A text of a catalog row in UTF-8.
 pub const CatalogText = Span(.utf8, .catalog);
 
-/// Four characters held in a word, the first in the high byte.
+/// DRAFT: Four characters held in a word, the first in the high byte.
 pub const Fourcc = enum(u32) {
     _,
 
-    /// The word that holds the four characters `s`.
+    /// DRAFT: The word that holds the four characters `s`.
     pub fn of(comptime s: *const [4]u8) Fourcc {
         return @fromBackingInt(std.mem.readInt(u32, s, .big));
     }
 
-    /// The four characters.
+    /// DRAFT: The four characters.
     pub fn text(f: Fourcc) [4]u8 {
         var out: [4]u8 = undefined;
         std.mem.writeInt(u32, &out, @backingInt(f), .big);
@@ -218,49 +218,49 @@ pub const Fourcc = enum(u32) {
     }
 };
 
-/// The bits of an IEEE single-precision float.
+/// DRAFT: The bits of an IEEE single-precision float.
 pub const FloatBits = enum(u32) {
     _,
 
-    /// The float.
+    /// DRAFT: The float.
     pub fn value(f: FloatBits) f32 {
         return @bitCast(@backingInt(f));
     }
 };
 
-/// A LabVIEW version held in a word: the major version as a BCD byte in bits 24 to 31, the minor in
+/// DRAFT: A LabVIEW version held in a word: the major version as a BCD byte in bits 24 to 31, the minor in
 /// bits 20 to 23, the patch in bits 16 to 19, the stage byte in bits 8 to 15 and the build byte in bits
 /// 0 to 7.
 pub const VersionWord = enum(u32) {
     _,
 
-    /// The major version.
+    /// DRAFT: The major version.
     pub fn major(v: VersionWord) u8 {
         const bcd: u8 = @truncate(@backingInt(v) >> 24);
         return (bcd >> 4) * 10 + (bcd & 0x0f);
     }
 
-    /// The minor version.
+    /// DRAFT: The minor version.
     pub fn minor(v: VersionWord) u4 {
         return @truncate(@backingInt(v) >> 20);
     }
 
-    /// The patch version.
+    /// DRAFT: The patch version.
     pub fn patch(v: VersionWord) u4 {
         return @truncate(@backingInt(v) >> 16);
     }
 
-    /// The stage byte.
+    /// DRAFT: The stage byte.
     pub fn stage(v: VersionWord) u8 {
         return @truncate(@backingInt(v) >> 8);
     }
 
-    /// The build byte.
+    /// DRAFT: The build byte.
     pub fn build(v: VersionWord) u8 {
         return @truncate(@backingInt(v));
     }
 
-    /// Whether the version is `release` or later, by major, minor and patch; the stage and build are not compared.
+    /// DRAFT: Whether the version is `release` or later, by major, minor and patch; the stage and build are not compared.
     pub fn atLeast(v: VersionWord, release: Release) bool {
         const r: VersionWord = @fromBackingInt(@intCast(@backingInt(release)));
         if (v.major() != r.major()) return v.major() > r.major();
@@ -269,7 +269,7 @@ pub const VersionWord = enum(u32) {
     }
 };
 
-/// The releases at which some part of the format changes, each as the version word of its first build.
+/// DRAFT: The releases at which some part of the format changes, each as the version word of its first build.
 pub const Release = enum(u32) {
     v4_5 = 0x04500000,
     v6_0 = 0x06000000,
@@ -290,44 +290,44 @@ pub const Release = enum(u32) {
     v20_0 = 0x20000000,
 };
 
-/// Which type pool the type indices and top-level positions of a table's rows count in.
+/// DRAFT: Which type pool the type indices and top-level positions of a table's rows count in.
 pub const TypesIn = enum {
-    /// the rows hold none
+    /// DRAFT: the rows hold none
     none,
-    /// the pool whose types, nested ones included, hold the row: the row of LW_T_TYPE_POOL whose
+    /// DRAFT: the pool whose types, nested ones included, hold the row: the row of LW_T_TYPE_POOL whose
     /// types_first <= row < types_first + types_count + nested_count
     owner,
-    /// the pool the row's field `pool` names
+    /// DRAFT: the pool the row's field `pool` names
     pool_field,
-    /// the document's pool of grammar LW_TYPE_GRAMMAR_POOL, its one VCTP pool
+    /// DRAFT: the document's pool of grammar LW_TYPE_GRAMMAR_POOL, its one VCTP pool
     document,
 };
 
-/// A type index: a type of a pool counted from 0, type index i being row types_first + i of
+/// DRAFT: A type index: a type of a pool counted from 0, type index i being row types_first + i of
 /// LW_T_TYPE. The table's `types_in` says which pool.
 pub const TypeIndex = enum(u32) {
     _,
 };
 
-/// A top-level position: an entry of a pool's top-level list counted from 1, position p being the
+/// DRAFT: A top-level position: an entry of a pool's top-level list counted from 1, position p being the
 /// type index that word top_types_first + p - 1 of LW_T_WORD holds. The table's `types_in` says which
 /// pool.
 pub const TopPosition = enum(u32) {
     _,
 };
 
-/// A key of catalog table `t`, held in `Backing`: an unsigned integer, or `Fourcc`.
+/// DRAFT: A key of catalog table `t`, held in `Backing`: an unsigned integer, or `Fourcc`.
 pub fn Key(comptime t: anytype, comptime Backing: type) type {
     const Int = if (Backing == Fourcc) u32 else Backing;
     return enum(Int) {
         _,
 
-        /// The catalog table whose key it is.
+        /// DRAFT: The catalog table whose key it is.
         pub const table = t;
-        /// Whether the key is four characters.
+        /// DRAFT: Whether the key is four characters.
         pub const fourcc = Backing == Fourcc;
 
-        /// The key of the four characters `s`, for a key of four characters.
+        /// DRAFT: The key of the four characters `s`, for a key of four characters.
         pub fn of(comptime s: *const [4]u8) @This() {
             if (!fourcc) @compileError("a key of " ++ @tagName(t) ++ " is not four characters");
             return @fromBackingInt(std.mem.readInt(u32, s, .big));
@@ -335,18 +335,18 @@ pub fn Key(comptime t: anytype, comptime Backing: type) type {
     };
 }
 
-/// A boolean held in an unsigned integer of `T`: 0 for false, 1 for true.
+/// DRAFT: A boolean held in an unsigned integer of `T`: 0 for false, 1 for true.
 pub fn Bool(comptime T: type) type {
     return packed struct(T) {
         set: bool,
         _: @Int(.unsigned, @bitSizeOf(T) - 1) = 0,
 
-        /// The integer the boolean is held in.
+        /// DRAFT: The integer the boolean is held in.
         pub const boolean_in = T;
     };
 }
 
-/// A `T` or none, held as `T` is with all ones for none: the form an `extern struct` can hold of
+/// DRAFT: A `T` or none, held as `T` is with all ones for none: the form an `extern struct` can hold of
 /// `?T`, since Zig gives a non-pointer optional no guaranteed layout. `T` is a row reference (`Ref`)
 /// or an unsigned integer. `o.value()` is the `?T`, `Optional(T).from(v)` the field holding `v`.
 pub fn Optional(comptime T: type) type {
@@ -358,48 +358,48 @@ pub fn Optional(comptime T: type) type {
         _,
 
         const Self = @This();
-        /// What the field holds when it is not none.
+        /// DRAFT: What the field holds when it is not none.
         pub const Some = T;
-        /// Whether the field can hold none.
+        /// DRAFT: Whether the field can hold none.
         pub const nullable = true;
-        /// The table the row belongs to, for an optional row reference.
+        /// DRAFT: The table the row belongs to, for an optional row reference.
         pub const table = if (is_ref) T.table else {};
 
-        /// The value, or null for none.
+        /// DRAFT: The value, or null for none.
         pub fn value(o: Self) ?T {
             if (o == .none) return null;
             return if (is_ref) @fromBackingInt(@backingInt(o)) else @backingInt(o);
         }
 
-        /// The field holding `v`, or none for null.
+        /// DRAFT: The field holding `v`, or none for null.
         pub fn from(v: ?T) Self {
             const x = v orelse return .none;
             return @fromBackingInt(if (is_ref) @backingInt(x) else x);
         }
 
-        /// The reference to row `i`.
+        /// DRAFT: The reference to row `i`.
         pub fn of(i: usize) Self {
             return @fromBackingInt(@as(B, @intCast(i)));
         }
 
-        /// Whether it is row `i`.
+        /// DRAFT: Whether it is row `i`.
         pub fn is(r: Self, i: usize) bool {
             return @backingInt(r) == i;
         }
 
-        /// The row number, or null for none.
+        /// DRAFT: The row number, or null for none.
         pub fn index(r: Self) ?B {
             if (r == .none) return null;
             return @backingInt(r);
         }
 
-        /// The row it names among `rows`; `r` is not none.
+        /// DRAFT: The row it names among `rows`; `r` is not none.
         pub fn at(r: Self, rows: anytype) @TypeOf(rows[0]) {
             std.debug.assert(r != .none);
             return rows[@backingInt(r)];
         }
 
-        /// The row it names among `rows`, or null when it is none or lies past them.
+        /// DRAFT: The row it names among `rows`, or null when it is none or lies past them.
         pub fn get(r: Self, rows: anytype) ?@TypeOf(rows[0]) {
             if (@backingInt(r) >= rows.len) return null;
             return rows[@backingInt(r)];
@@ -407,7 +407,7 @@ pub fn Optional(comptime T: type) type {
     };
 }
 
-/// Padding that the file does not hold, and is zero.
+/// DRAFT: Padding that the file does not hold, and is zero.
 pub fn Reserved(comptime T: type) type {
     return enum(T) {
         zero = 0,
@@ -415,7 +415,7 @@ pub fn Reserved(comptime T: type) type {
     };
 }
 
-/// A rectangle as an array: left, top, right, bottom.
+/// DRAFT: A rectangle as an array: left, top, right, bottom.
 pub fn Rect(comptime T: type) type {
     return extern struct {
         left: T,
@@ -423,34 +423,34 @@ pub fn Rect(comptime T: type) type {
         right: T,
         bottom: T,
 
-        /// The C header holds it as an array of its fields.
+        /// DRAFT: The C header holds it as an array of its fields.
         pub const c_array = T;
     };
 }
 
-/// A point as an array: x, y.
+/// DRAFT: A point as an array: x, y.
 pub fn Point(comptime T: type) type {
     return extern struct {
         x: T,
         y: T,
 
-        /// The C header holds it as an array of its fields.
+        /// DRAFT: The C header holds it as an array of its fields.
         pub const c_array = T;
     };
 }
 
-/// A size as an array: width, height.
+/// DRAFT: A size as an array: width, height.
 pub fn Size(comptime T: type) type {
     return extern struct {
         width: T,
         height: T,
 
-        /// The C header holds it as an array of its fields.
+        /// DRAFT: The C header holds it as an array of its fields.
         pub const c_array = T;
     };
 }
 
-/// The colors of an object as an array: background, foreground, content, chrome; each 0x00RRGGBB
+/// DRAFT: The colors of an object as an array: background, foreground, content, chrome; each 0x00RRGGBB
 /// or none.
 pub const Colors = extern struct {
     background: Optional(u32),
@@ -458,68 +458,68 @@ pub const Colors = extern struct {
     content: Optional(u32),
     chrome: Optional(u32),
 
-    /// The C header holds it as an array of its fields.
+    /// DRAFT: The C header holds it as an array of its fields.
     pub const c_array = Optional(u32);
 };
 
-/// What a type of the declarations holds: a field of a row, a parameter or result of a function,
+/// DRAFT: What a type of the declarations holds: a field of a row, a parameter or result of a function,
 /// or a declared type. `formOf` gives it; every reader of the declarations switches on it.
 pub fn Form(comptime Table: type) type {
     return union(enum) {
-        /// `void`.
+        /// DRAFT: `void`.
         void,
-        /// `anyopaque`: the rows of a table a function hands out.
+        /// DRAFT: `anyopaque`: the rows of a table a function hands out.
         untyped,
-        /// An integer.
+        /// DRAFT: An integer.
         int,
-        /// `f32` or `f64`.
+        /// DRAFT: `f32` or `f64`.
         float,
-        /// A boolean held in this integer (`Bool`).
+        /// DRAFT: A boolean held in this integer (`Bool`).
         boolean: type,
-        /// An unsigned integer with all ones for none (`Optional` of an integer).
+        /// DRAFT: An unsigned integer with all ones for none (`Optional` of an integer).
         nullable: type,
-        /// Padding of this integer that is zero (`Reserved`).
+        /// DRAFT: Padding of this integer that is zero (`Reserved`).
         reserved: type,
-        /// `Fourcc`.
+        /// DRAFT: `Fourcc`.
         fourcc,
-        /// `FloatBits`.
+        /// DRAFT: `FloatBits`.
         float_bits,
-        /// `VersionWord`.
+        /// DRAFT: `VersionWord`.
         version_word,
-        /// `TypeIndex`.
+        /// DRAFT: `TypeIndex`.
         type_index,
-        /// `TopPosition`.
+        /// DRAFT: `TopPosition`.
         top_position,
-        /// `AnyRow`.
+        /// DRAFT: `AnyRow`.
         any_row,
-        /// A table: `Table`, or `Open(Table)`.
+        /// DRAFT: A table: `Table`, or `Open(Table)`.
         table,
-        /// A key of a catalog table (`Key`).
+        /// DRAFT: A key of a catalog table (`Key`).
         key: struct { table: Table, int: type, fourcc: bool },
-        /// A row of a table (`Ref`, or `Optional` of one).
+        /// DRAFT: A row of a table (`Ref`, or `Optional` of one).
         ref: struct { table: Table, nullable: bool },
-        /// Rows of a table (`Run`).
+        /// DRAFT: Rows of a table (`Run`).
         run: Table,
-        /// Bytes of a pool (`Span`).
+        /// DRAFT: Bytes of a pool (`Span`).
         span: struct { kind: SpanKind, pool: Pool },
-        /// One element per name (`Rect`, `Point`, `Size`, `Colors`).
+        /// DRAFT: One element per name (`Rect`, `Point`, `Size`, `Colors`).
         array: struct { element: type, names: []const [:0]const u8 },
-        /// An enumeration that names values.
+        /// DRAFT: An enumeration that names values.
         enumeration,
-        /// An enumeration that names no value.
+        /// DRAFT: An enumeration that names no value.
         scalar,
-        /// A set of flags: a `packed struct` of booleans.
+        /// DRAFT: A set of flags: a `packed struct` of booleans.
         flags,
-        /// An `extern struct`.
+        /// DRAFT: An `extern struct`.
         @"struct",
-        /// A type a program holds only by pointer: an `opaque` or a struct of no fixed layout.
+        /// DRAFT: A type a program holds only by pointer: an `opaque` or a struct of no fixed layout.
         handle,
-        /// A pointer, or an optional one.
+        /// DRAFT: A pointer, or an optional one.
         pointer: struct { child: type, @"const": bool, many: bool, nullable: bool },
     };
 }
 
-/// What `T`, a type of the declarations of `Table`'s tables, holds.
+/// DRAFT: What `T`, a type of the declarations of `Table`'s tables, holds.
 pub fn formOf(comptime Table: type, comptime T: type) Form(Table) {
     @setEvalBranchQuota(10_000_000);
     if (T == Table or T == Open(Table)) return .table;
@@ -561,36 +561,36 @@ pub fn formOf(comptime Table: type, comptime T: type) Form(Table) {
     };
 }
 
-/// What a field holds when a case of its selector holds.
+/// DRAFT: What a field holds when a case of its selector holds.
 pub fn Meaning(comptime Table: type) type {
     return union(enum) {
-        /// The integer as it is stored.
+        /// DRAFT: The integer as it is stored.
         int,
-        /// Four characters.
+        /// DRAFT: Four characters.
         fourcc,
-        /// This field and the next, as one span of bytes.
+        /// DRAFT: This field and the next, as one span of bytes.
         span,
-        /// This field and the next, as one span of text in the file's code page.
+        /// DRAFT: This field and the next, as one span of text in the file's code page.
         text,
-        /// A row of the table.
+        /// DRAFT: A row of the table.
         row: Table,
-        /// This field and the next, as one run of rows of the table.
+        /// DRAFT: This field and the next, as one run of rows of the table.
         rows: Table,
-        /// A key of the catalog table.
+        /// DRAFT: A key of the catalog table.
         code: Table,
-        /// The first part of a key of the catalog table, whose next part is `next`.
+        /// DRAFT: The first part of a key of the catalog table, whose next part is `next`.
         code_in: struct { table: Table, next: u32 },
-        /// A type index, counted in the pool the table's `types_in` names.
+        /// DRAFT: A type index, counted in the pool the table's `types_in` names.
         type_index,
-        /// A top-level position, counted in the pool the table's `types_in` names.
+        /// DRAFT: A top-level position, counted in the pool the table's `types_in` names.
         top_position,
     };
 }
 
-/// A second condition of a case: field `field`, masked by `mask`, equals `value`.
+/// DRAFT: A second condition of a case: field `field`, masked by `mask`, equals `value`.
 pub const Also = struct { field: [:0]const u8, value: u32, mask: u32 };
 
-/// The second condition of a case that field `by` of row `R` holds `when`: a value of the field's
+/// DRAFT: The second condition of a case that field `by` of row `R` holds `when`: a value of the field's
 /// type, a set of flags whose set bits are the mask, or a boolean.
 pub fn also(comptime R: type, comptime by: std.meta.FieldEnum(R), comptime when: AlsoWhen(R, by)) Also {
     return .{ .field = @tagName(by), .value = valueOf(when), .mask = maskOf(when) };
@@ -601,29 +601,29 @@ fn AlsoWhen(comptime R: type, comptime by: std.meta.FieldEnum(R)) type {
     return if (@hasDecl(S, "boolean_in")) bool else S;
 }
 
-/// One case of a selected field: when the selector, masked by `mask`, equals `value`, and `also`
+/// DRAFT: One case of a selected field: when the selector, masked by `mask`, equals `value`, and `also`
 /// holds where there is one, the field holds `is`.
 pub fn Case(comptime Table: type) type {
     return struct { value: u32, mask: u32, also: ?Also = null, is: Meaning(Table) };
 }
 
-/// What a selected field holds when none of its cases holds.
+/// DRAFT: What a selected field holds when none of its cases holds.
 pub const Otherwise = enum {
-    /// Nothing: 0 or all ones.
+    /// DRAFT: Nothing: 0 or all ones.
     nothing,
-    /// A row of the table its selector, a `Table` field, names; the field is an `AnyRow`.
+    /// DRAFT: A row of the table its selector, a `Table` field, names; the field is an `AnyRow`.
     selected_table_row,
-    /// The first part of a key of its catalog table, whose next part its selector holds; the field is a `Key`.
+    /// DRAFT: The first part of a key of its catalog table, whose next part its selector holds; the field is a `Key`.
     next_key_part,
 };
 
-/// A field whose meaning depends on another field of the same row, its selector. The first of
+/// DRAFT: A field whose meaning depends on another field of the same row, its selector. The first of
 /// `cases` that holds gives the meaning; when none holds, `otherwise` does.
 pub fn Selection(comptime Table: type) type {
     return struct { field: [:0]const u8, by: [:0]const u8, cases: []const Case(Table), otherwise: Otherwise };
 }
 
-/// One case of a selection as it is written: `when` is a value of the selector's type, a set of
+/// DRAFT: One case of a selection as it is written: `when` is a value of the selector's type, a set of
 /// flags whose set bits are the mask, or a boolean.
 pub fn When(comptime R: type, comptime by: std.meta.FieldEnum(R), comptime Table: type) type {
     const S = @FieldType(R, @tagName(by));
@@ -631,7 +631,7 @@ pub fn When(comptime R: type, comptime by: std.meta.FieldEnum(R), comptime Table
     return struct { when: W, also: ?Also = null, is: Meaning(Table) };
 }
 
-/// The selection of field `field` of row `R` by field `by`, with its cases in the order they are tried.
+/// DRAFT: The selection of field `field` of row `R` by field `by`, with its cases in the order they are tried.
 pub fn select(comptime R: type, comptime Table: type, comptime field: std.meta.FieldEnum(R), comptime by: std.meta.FieldEnum(R), comptime cases: []const When(R, by, Table), comptime otherwise: Otherwise) Selection(Table) {
     const F = @FieldType(R, @tagName(field));
     switch (otherwise) {
@@ -662,35 +662,35 @@ fn maskOf(v: anytype) u32 {
     };
 }
 
-/// What the declarations of a row struct say of its table.
+/// DRAFT: What the declarations of a row struct say of its table.
 pub fn Meta(comptime R: type, comptime Table: type) type {
     const F = std.meta.FieldEnum(R);
     return struct {
-        /// The table whose rows these are.
+        /// DRAFT: The table whose rows these are.
         table: Table,
-        /// Where its rows come from and, for a derived table, what builds them.
+        /// DRAFT: Where its rows come from and, for a derived table, what builds them.
         layer: Origin,
-        /// The fields that make the key `lw_find` matches, part 1 first.
+        /// DRAFT: The fields that make the key `lw_find` matches, part 1 first.
         key: []const F = &.{},
-        /// The fields the rows are in non-decreasing order of.
+        /// DRAFT: The fields the rows are in non-decreasing order of.
         sorted: []const F = &.{},
-        /// The fields whose role is not known.
+        /// DRAFT: The fields whose role is not known.
         role_unknown: []const F = &.{},
-        /// Whether LW_T_EXTENT may place single fields of the table's rows.
+        /// DRAFT: Whether LW_T_EXTENT may place single fields of the table's rows.
         placed_fields: bool = false,
-        /// The fields whose meaning depends on another field.
+        /// DRAFT: The fields whose meaning depends on another field.
         select: []const Selection(Table) = &.{},
-        /// Which pool the type indices and top-level positions of the rows count in.
+        /// DRAFT: Which pool the type indices and top-level positions of the rows count in.
         types_in: TypesIn = .none,
-        /// The row struct.
+        /// DRAFT: The row struct.
         row: type = R,
 
-        /// Marks a value as the declaration of a table.
+        /// DRAFT: Marks a value as the declaration of a table.
         pub const is_table = true;
     };
 }
 
-/// What the declarations of a row struct say of its table, with the field names spelled out.
+/// DRAFT: What the declarations of a row struct say of its table, with the field names spelled out.
 pub fn TableMeta(comptime Table: type) type {
     return struct {
         row: type,
@@ -703,9 +703,9 @@ pub fn TableMeta(comptime Table: type) type {
         placed_fields: bool,
         select: []const Selection(Table),
         types_in: TypesIn,
-        /// The declaration that names the table: the row struct, or a table that shares another's row struct.
+        /// DRAFT: The declaration that names the table: the row struct, or a table that shares another's row struct.
         decl: [:0]const u8,
-        /// Whether the row struct serves more than one table.
+        /// DRAFT: Whether the row struct serves more than one table.
         shared: bool,
     };
 }
@@ -724,7 +724,7 @@ fn erase(comptime Table: type, comptime m: anytype, comptime decl: [:0]const u8,
     }, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in, .decl = decl, .shared = shared };
 }
 
-/// Every table that the files of `Api.sections` declare, by number: a row struct with a `meta`
+/// DRAFT: Every table that the files of `Api.sections` declare, by number: a row struct with a `meta`
 /// declaration, or a declaration of a table whose row struct another table shares.
 pub fn tableMetas(comptime Api: type) [Api.Table.count]TableMeta(Api.Table) {
     @setEvalBranchQuota(1_000_000);
@@ -752,39 +752,39 @@ fn fieldBytes(comptime R: type) usize {
     return n;
 }
 
-/// What module `Api` declares of table `t`.
+/// DRAFT: What module `Api` declares of table `t`.
 pub fn tableMeta(comptime Api: type, comptime t: Api.Table) TableMeta(Api.Table) {
     return (comptime tableMetas(Api))[@backingInt(t)];
 }
 
-/// What a parameter of a function is for.
+/// DRAFT: What a parameter of a function is for.
 pub const Role = union(enum) {
-    /// A value the function reads.
+    /// DRAFT: A value the function reads.
     in,
-    /// Where the function writes a result; never null.
+    /// DRAFT: Where the function writes a result; never null.
     out,
-    /// Where the function writes a result, or null when the caller does not want it.
+    /// DRAFT: Where the function writes a result, or null when the caller does not want it.
     optional_out,
-    /// The number of bytes or rows of the parameter at this index of the function.
+    /// DRAFT: The number of bytes or rows of the parameter at this index of the function.
     length_of: u8,
-    /// The number of bytes the parameter at this index of the function can take.
+    /// DRAFT: The number of bytes the parameter at this index of the function can take.
     capacity_of: u8,
-    /// An edit that the function ends.
+    /// DRAFT: An edit that the function ends.
     consumed,
 };
 
-/// What the C header says of a function besides its prototype: what each parameter is for and the
+/// DRAFT: What the C header says of a function besides its prototype: what each parameter is for and the
 /// statuses it returns.
 pub fn CFunction(comptime Api: type, comptime param_count: usize) type {
     return struct {
-        /// What each parameter is for, in order.
+        /// DRAFT: What each parameter is for, in order.
         roles: [param_count]Role = @splat(.in),
-        /// The statuses the function returns other than success, when it returns one.
+        /// DRAFT: The statuses the function returns other than success, when it returns one.
         statuses: []const Api.Status = &.{},
     };
 }
 
-/// One field for each function of `Lib` whose name begins with `lw_`, in source order, holding its
+/// DRAFT: One field for each function of `Lib` whose name begins with `lw_`, in source order, holding its
 /// `CFunction`: every such function has an entry, and every entry names one.
 pub fn CFunctions(comptime Lib: type, comptime Api: type) type {
     const all = @typeInfo(Lib).@"struct".decl_names;
@@ -802,7 +802,7 @@ pub fn CFunctions(comptime Lib: type, comptime Api: type) type {
     return @Struct(.auto, null, &names, &types, &@splat(.{}));
 }
 
-/// What a field of type `F` holds when a builder sets nothing: none, empty, zero, false, or the
+/// DRAFT: What a field of type `F` holds when a builder sets nothing: none, empty, zero, false, or the
 /// enumeration's member of value zero; null for a field the builder must set.
 fn blankOf(comptime Table: type, comptime F: type) ?F {
     return switch (formOf(Table, F)) {
@@ -820,7 +820,7 @@ fn blankOf(comptime Table: type, comptime F: type) ?F {
     };
 }
 
-/// The fields of a row of `R` that a builder gives: every field, defaulting to its blank value where it has one.
+/// DRAFT: The fields of a row of `R` that a builder gives: every field, defaulting to its blank value where it has one.
 pub fn Init(comptime Table: type, comptime R: type) type {
     const s = @typeInfo(R).@"struct";
     var attrs: [s.field_names.len]std.builtin.Type.Struct.FieldAttributes = undefined;
@@ -828,7 +828,7 @@ pub fn Init(comptime Table: type, comptime R: type) type {
     return @Struct(.auto, null, s.field_names, s.field_types, &attrs);
 }
 
-/// The enum `E` made non-exhaustive, so that it can hold any value of its tag type.
+/// DRAFT: The enum `E` made non-exhaustive, so that it can hold any value of its tag type.
 pub fn Open(comptime E: type) type {
     const info = @typeInfo(E).@"enum";
     if (info.mode == .nonexhaustive) return E;
@@ -837,7 +837,7 @@ pub fn Open(comptime E: type) type {
     return @Enum(info.tag_type, .nonexhaustive, info.field_names, &values);
 }
 
-/// The parts of the key of the table `Api` declares as `t`, in part order.
+/// DRAFT: The parts of the key of the table `Api` declares as `t`, in part order.
 pub fn KeyOf(comptime Api: type, comptime t: Api.Table) type {
     const m = tableMeta(Api, t);
     var types: [m.key.len]type = undefined;
@@ -845,7 +845,7 @@ pub fn KeyOf(comptime Api: type, comptime t: Api.Table) type {
     return @Struct(.auto, null, m.key, &types, &@splat(.{}));
 }
 
-/// The key `lw_find` takes for the parts `key` of a key of table `t`: part 1 in the lowest bits,
+/// DRAFT: The key `lw_find` takes for the parts `key` of a key of table `t`: part 1 in the lowest bits,
 /// each later part directly above the one before, each as wide as its field; a span part is its
 /// offset above its length.
 pub fn packKey(comptime Api: type, comptime t: Api.Table, key: KeyOf(Api, t)) u64 {
@@ -868,7 +868,7 @@ pub fn packKey(comptime Api: type, comptime t: Api.Table, key: KeyOf(Api, t)) u6
     return v;
 }
 
-/// The number of stored tables among `metas`, which must come before every other table.
+/// DRAFT: The number of stored tables among `metas`, which must come before every other table.
 pub fn storedCount(comptime metas: anytype) usize {
     var n = 0;
     for (metas, 0..) |m, i| {
@@ -879,10 +879,10 @@ pub fn storedCount(comptime metas: anytype) usize {
     return n;
 }
 
-/// Where the C header and the description state the groups that `buildGroups` gives.
+/// DRAFT: Where the C header and the description state the groups that `buildGroups` gives.
 pub const BuildGroupsHeading = struct {};
 
-/// The tables of module `Api` that `b` builds, in table order.
+/// DRAFT: The tables of module `Api` that `b` builds, in table order.
 pub fn builtBy(comptime Api: type, comptime b: Build) []const Api.Table {
     const metas = tableMetas(Api);
     var out: [metas.len]Api.Table = undefined;
@@ -896,7 +896,7 @@ pub fn builtBy(comptime Api: type, comptime b: Build) []const Api.Table {
     return &final;
 }
 
-/// The groups of derived tables of module `Api` that one call builds together: the tables each
+/// DRAFT: The groups of derived tables of module `Api` that one call builds together: the tables each
 /// `Build` but `parse` builds.
 pub fn buildGroups(comptime Api: type) []const []const Api.Table {
     var out: [std.enums.values(Build).len - 1][]const Api.Table = undefined;

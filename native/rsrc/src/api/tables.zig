@@ -1,9 +1,9 @@
-//! Tables
+//! DRAFT: Tables
 
 const api = @import("../api.zig");
 const table = api.table;
 
-/// Every table, by number. Each value's comment names its row type. Every row type is a struct without
+/// DRAFT: Every table, by number. Each value's comment names its row type. Every row type is a struct without
 /// padding, laid out the same on every platform, whatever the table's layer.
 pub const Table = enum(u16) {
     file,
@@ -92,23 +92,23 @@ pub const Table = enum(u16) {
     primitive,
     primitive_terminal,
 
-    /// The number of tables.
+    /// DRAFT: The number of tables.
     pub const count = @typeInfo(Table).@"enum".field_names.len;
 
-    /// The table numbered `raw`, or null.
+    /// DRAFT: The table numbered `raw`, or null.
     pub fn of(raw: u16) ?Table {
         return if (raw < count) @fromBackingInt(raw) else null;
     }
 
-    /// The table's number.
+    /// DRAFT: The table's number.
     pub fn id(t: Table) u16 {
         return @backingInt(t);
     }
 
-    /// The number of stored tables, which are numbered before every other table.
+    /// DRAFT: The number of stored tables, which are numbered before every other table.
     pub const stored_count = table.storedCount(table.tableMetas(api));
 
-    /// Whether the table is stored.
+    /// DRAFT: Whether the table is stored.
     pub fn isStored(t: Table) bool {
         return @backingInt(t) < stored_count;
     }

@@ -127,7 +127,7 @@ fn pinnedUnobserved(type_name: []const u8, value: []const u8) bool {
     return false;
 }
 
-/// Writes the values of the held enumerations that occur in no row of the run whose tallies are `tallies`, one Zig string per line.
+/// DRAFT: Writes the values of the held enumerations that occur in no row of the run whose tallies are `tallies`, one Zig string per line.
 pub fn writeUnobserved(out: *std.Io.Writer, tallies: *const law.Tallies) !void {
     inline for (held.types, held.first) |F, first| {
         inline for (comptime valuesOf(F), 0..) |v, j| {

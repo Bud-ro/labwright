@@ -1,4 +1,4 @@
-//! Serves the directory `zig build docs` writes over HTTP on the loopback address, as `zig std` serves the standard library's.
+//! DRAFT: Serves the directory `zig build docs` writes over HTTP on the loopback address, as `zig std` serves the standard library's.
 const std = @import("std");
 const Io = std.Io;
 

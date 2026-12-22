@@ -1,4 +1,4 @@
-//! Where the rows of a document lie in the file it emits: each row's extent and its fields', and the
+//! DRAFT: Where the rows of a document lie in the file it emits: each row's extent and its fields', and the
 //! length of each section body.
 const std = @import("std");
 const api = @import("../api.zig");

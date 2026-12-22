@@ -1,4 +1,4 @@
-//! The UTF-8 text of every span of a document's rows whose bytes are not all ASCII, decoded by the
+//! DRAFT: The UTF-8 text of every span of a document's rows whose bytes are not all ASCII, decoded by the
 //! document's text encoding.
 const std = @import("std");
 const builtin = @import("builtin");

@@ -1,4 +1,4 @@
-//! Where a wire meets a terminal of a node's icon: the offsets that `primitive_terminal` holds for the
+//! DRAFT: Where a wire meets a terminal of a node's icon: the offsets that `primitive_terminal` holds for the
 //! icon of the node's primitive at the node's size.
 
 const api = @import("../../api.zig");

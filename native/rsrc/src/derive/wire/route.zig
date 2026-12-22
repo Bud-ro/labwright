@@ -1,4 +1,4 @@
-//! Decodes the route that a wire records: the point table of a wire with two ends, or the branch table
+//! DRAFT: Decodes the route that a wire records: the point table of a wire with two ends, or the branch table
 //! of one with more, walked into bends or a tree of points.
 
 const std = @import("std");

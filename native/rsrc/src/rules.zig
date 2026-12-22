@@ -1,4 +1,4 @@
-//! What the library knows of each `Rule` besides its declaration: the table its rows lie in, whether it
+//! DRAFT: What the library knows of each `Rule` besides its declaration: the table its rows lie in, whether it
 //! names bytes that a deviation holds, and how many; and the bytes of each deviation by rule and row
 //! (`Overrides`), for the encoders of section bodies.
 
@@ -41,10 +41,10 @@ pub const FaultReason = api.FaultReason;
 
 const Override = struct { span: api.Span, row: u32 };
 
-/// The bytes of each deviation, by `overrideKey`, for the encoders of section bodies.
+/// DRAFT: The bytes of each deviation, by `overrideKey`, for the encoders of section bodies.
 pub const Overrides = std.AutoHashMapUnmanaged(u64, Override);
 
-/// The key of the deviation of `rule` at row `row`.
+/// DRAFT: The key of the deviation of `rule` at row `row`.
 pub fn overrideKey(rule: Rule, row: u32) u64 {
     return @as(u64, @backingInt(rule)) << 32 | row;
 }

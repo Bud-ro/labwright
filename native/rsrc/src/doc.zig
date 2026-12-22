@@ -1,4 +1,4 @@
-//! The document: a reference-counted holder of one block of rows per table and the pools their spans
+//! DRAFT: The document: a reference-counted holder of one block of rows per table and the pools their spans
 //! point into. `Doc` gives stored tables as held and derived tables through `derive/lazy.zig`;
 //! `builder.zig` makes it from the rows a parse fills.
 
@@ -12,29 +12,29 @@ const Table = api.Table;
 const Span = api.Span;
 const Refs = std.atomic.Value(u32);
 
-/// The allocator of every document, block and pool.
+/// DRAFT: The allocator of every document, block and pool.
 pub const gpa = std.heap.c_allocator;
-/// Why building a derived table fails.
+/// DRAFT: Why building a derived table fails.
 pub const DeriveError = error{ OutOfMemory, TooLarge, Damaged };
 pub const row_align = api.table.row_align;
 
-/// The rows of table `t`.
+/// DRAFT: The rows of table `t`.
 pub fn Rows(comptime t: Table) type {
     return []align(row_align) const api.Row(t);
 }
 
-/// What `Doc.rows` gives for `t`: the rows of a stored table, or of a derived one or an error.
+/// DRAFT: What `Doc.rows` gives for `t`: the rows of a stored table, or of a derived one or an error.
 pub fn RowsOf(comptime t: Table) type {
     return if (t.isStored()) Rows(t) else DeriveError!Rows(t);
 }
 
-/// The rows of one table, reference-counted so that documents an edit relates can share them.
+/// DRAFT: The rows of one table, reference-counted so that documents an edit relates can share them.
 pub const Block = struct {
     refs: Refs,
     count: u32,
     bytes: []align(row_align) u8,
 
-    /// A block that takes `items`; `items` are freed when the block cannot be made.
+    /// DRAFT: A block that takes `items`; `items` are freed when the block cannot be made.
     pub fn fromSlice(comptime T: type, items: []T) error{OutOfMemory}!*Block {
         const block = gpa.create(Block) catch {
             gpa.free(items);
@@ -44,7 +44,7 @@ pub const Block = struct {
         return block;
     }
 
-    /// A block holding a copy of `bytes`, which are `count` rows.
+    /// DRAFT: A block holding a copy of `bytes`, which are `count` rows.
     pub fn copy(bytes: []const u8, count: u32) error{OutOfMemory}!*Block {
         const owned = try gpa.alignedAlloc(u8, .fromByteUnits(row_align), bytes.len);
         @memcpy(owned, bytes);
@@ -68,7 +68,7 @@ pub const Block = struct {
     }
 };
 
-/// The blocks of the tables that `b` builds, in table order.
+/// DRAFT: The blocks of the tables that `b` builds, in table order.
 pub fn Group(comptime b: api.table.Build) type {
     return struct {
         blocks: [tables.len]?*Block = @splat(null),
@@ -93,7 +93,7 @@ pub fn Group(comptime b: api.table.Build) type {
     };
 }
 
-/// A reference-counted byte pool, with spare capacity past its bytes.
+/// DRAFT: A reference-counted byte pool, with spare capacity past its bytes.
 pub const Pool = struct {
     refs: Refs,
     bytes: []u8,
@@ -110,12 +110,12 @@ pub const Pool = struct {
         gpa.destroy(pool);
     }
 
-    /// A pool that takes `bytes`.
+    /// DRAFT: A pool that takes `bytes`.
     pub fn create(bytes: []u8) error{OutOfMemory}!*Pool {
         return withSpare(bytes, bytes.len);
     }
 
-    /// A pool that takes `allocation`, of which the first `len` bytes are its bytes and the rest spare.
+    /// DRAFT: A pool that takes `allocation`, of which the first `len` bytes are its bytes and the rest spare.
     pub fn withSpare(allocation: []u8, len: usize) error{OutOfMemory}!*Pool {
         const pool = gpa.create(Pool) catch {
             gpa.free(allocation);
@@ -125,13 +125,13 @@ pub const Pool = struct {
         return pool;
     }
 
-    /// The capacity past the pool's bytes.
+    /// DRAFT: The capacity past the pool's bytes.
     pub fn spare(pool: *const Pool) []u8 {
         return pool.bytes.ptr[pool.bytes.len..pool.capacity];
     }
 };
 
-/// The documents held in sections whose body is a file, shared by the documents an edit relates.
+/// DRAFT: The documents held in sections whose body is a file, shared by the documents an edit relates.
 pub const Inners = struct {
     refs: Refs,
     docs: []*Doc,
@@ -149,29 +149,29 @@ pub const Inners = struct {
     }
 };
 
-/// A parsed or edited file: one block of rows per table, and the pools their spans point into.
+/// DRAFT: A parsed or edited file: one block of rows per table, and the pools their spans point into.
 pub const Doc = struct {
-    /// The number of holds on the document.
+    /// DRAFT: The number of holds on the document.
     refs: Refs,
-    /// The rows of each table, by table id; null for a stored table with no rows and a derived table not yet built.
+    /// DRAFT: The rows of each table, by table id; null for a stored table with no rows and a derived table not yet built.
     tables: [Table.count]?*Block,
-    /// The pool of the stored rows' spans, as the parse or the edit filled it.
+    /// DRAFT: The pool of the stored rows' spans, as the parse or the edit filled it.
     stored_pool: ?*Pool,
-    /// The documents held in sections whose body is a file, indexed by `section.body`.
+    /// DRAFT: The documents held in sections whose body is a file, indexed by `section.body`.
     inners: ?*Inners,
-    /// Whether the spare capacity of `stored_pool` is this document's to fill.
+    /// DRAFT: Whether the spare capacity of `stored_pool` is this document's to fill.
     owns_spare: bool = false,
-    /// Which groups of derived tables are built, and what building them adds besides their rows.
+    /// DRAFT: Which groups of derived tables are built, and what building them adds besides their rows.
     derived: lazy.State = .{},
-    /// The stored length of each section's body, as the file gives it; empty for a document an edit made.
+    /// DRAFT: The stored length of each section's body, as the file gives it; empty for a document an edit made.
     stored_len: []const u32 = &.{},
 
-    /// Holds the document once more.
+    /// DRAFT: Holds the document once more.
     pub fn retain(doc: *const Doc) void {
         _ = @constCast(&doc.refs).fetchAdd(1, .monotonic);
     }
 
-    /// Lets go of one hold; the last frees the document.
+    /// DRAFT: Lets go of one hold; the last frees the document.
     pub fn release(doc: *const Doc) void {
         const d = @constCast(doc);
         if (d.refs.fetchSub(1, .acq_rel) != 1) return;
@@ -183,7 +183,7 @@ pub const Doc = struct {
         gpa.destroy(d);
     }
 
-    /// The document inside a section that holds a whole file, or null when the section holds none.
+    /// DRAFT: The document inside a section that holds a whole file, or null when the section holds none.
     /// Unlike `lw_open`, it is held by the caller, as a document `parse` gives is, who releases it;
     /// it stays valid after the outer document is released.
     pub fn open(doc: *const Doc, section: api.Ref(.section)) ?*Doc {
@@ -192,7 +192,7 @@ pub const Doc = struct {
         return found;
     }
 
-    /// The rows of a stored table, which cannot fail, or of a derived table, computed on first
+    /// DRAFT: The rows of a stored table, which cannot fail, or of a derived table, computed on first
     /// request; `error.OutOfMemory`, `error.TooLarge` when a derived table or the pool would pass
     /// 4 GiB, or `error.Damaged` when the stored tables do not describe a file. A catalog table is
     /// read with `catalog`.
@@ -211,12 +211,12 @@ pub const Doc = struct {
         try std.testing.expectEqual(1, summaries.len);
     }
 
-    /// The bytes of the rows of table `t`, stored or derived, as `lw_rows` gives them. Fails as `rows` does.
+    /// DRAFT: The bytes of the rows of table `t`, stored or derived, as `lw_rows` gives them. Fails as `rows` does.
     pub fn rowBytes(doc: *const Doc, t: Table) DeriveError![]align(row_align) const u8 {
         return (try lazy.table(doc, t)).asBytes(t);
     }
 
-    /// The bytes every span of this document's rows points into. Asking for a derived table may
+    /// DRAFT: The bytes every span of this document's rows points into. Asking for a derived table may
     /// lengthen the pool; a slice given before stays valid, but a span of the new rows may lie past
     /// its end, so a later `pool` is needed for them.
     pub fn pool(doc: *const Doc) []const u8 {
@@ -227,14 +227,14 @@ pub const Doc = struct {
         return published.bytes;
     }
 
-    /// The bytes of a span of this document's rows, as the pool holds them. A span of the catalog pool
+    /// DRAFT: The bytes of a span of this document's rows, as the pool holds them. A span of the catalog pool
     /// is a compile error: it is read with `catalogText`.
     pub fn bytes(doc: *const Doc, span: anytype) []const u8 {
         comptime if (@hasDecl(@TypeOf(span), "span_pool") and @TypeOf(span).span_pool != .document) @compileError("Doc.bytes reads a span of a document's pool; a CatalogSpan is read with catalogText");
         return doc.pool()[span.at..][0..span.len];
     }
 
-    /// A text of this document's rows in UTF-8. It fails as `rows(.utf8_text)` does, the first time
+    /// DRAFT: A text of this document's rows in UTF-8. It fails as `rows(.utf8_text)` does, the first time
     /// that table is computed.
     pub fn text(doc: *const Doc, span: api.table.TextSpan) DeriveError![]const u8 {
         const all = try doc.rows(.utf8_text);
@@ -249,7 +249,7 @@ pub const Doc = struct {
         return doc.bytes(span);
     }
 
-    /// The rows of `t` whose `field` holds `value`, found by bisection: `field` is one whose rows are
+    /// DRAFT: The rows of `t` whose `field` holds `value`, found by bisection: `field` is one whose rows are
     /// in non-decreasing order (`api.metaOf(t).sorted`). Fails as `rows` does.
     pub fn rowsBy(doc: *const Doc, comptime t: Table, comptime field: []const u8, value: @FieldType(api.Row(t), field)) RowsOf(t) {
         comptime {
@@ -272,12 +272,12 @@ pub const Doc = struct {
         return all[lo..hi];
     }
 
-    /// The row of `t` whose key is `key`, or null.
+    /// DRAFT: The row of `t` whose key is `key`, or null.
     pub fn find(doc: *const Doc, comptime t: Table, key: api.table.KeyOf(api, t)) DeriveError!?api.Ref(t) {
         return if (keys.find(t, try lazy.table(doc, t), api.table.packKey(api, t, key))) |r| .of(r) else null;
     }
 
-    /// The file the stored tables describe, as `lw_emit` writes it. `error.TooLarge` when it would
+    /// DRAFT: The file the stored tables describe, as `lw_emit` writes it. `error.TooLarge` when it would
     /// pass 4 GiB; `error.Damaged` when the stored tables do not describe a file, which no document
     /// that `parse` or an edit gives has. The bytes are allocated with `allocator` and belong to the
     /// caller, who frees them with `allocator.free`.
@@ -299,44 +299,44 @@ pub const Doc = struct {
         try std.testing.expectEqualSlices(u8, file, out);
     }
 
-    /// The rows table `t` holds now, without building it: none for a derived table not yet built.
+    /// DRAFT: The rows table `t` holds now, without building it: none for a derived table not yet built.
     pub fn held(doc: *const Doc, comptime t: Table) []const api.Row(t) {
         const block = doc.tables[t.id()] orelse return &.{};
         const ptr: [*]const api.Row(t) = @ptrCast(block.bytes.ptr);
         return ptr[0..block.count];
     }
 
-    /// The number of rows table `t` holds now, without building it.
+    /// DRAFT: The number of rows table `t` holds now, without building it.
     pub fn heldCount(doc: *const Doc, t: Table) u32 {
         const block = doc.tables[t.id()] orelse return 0;
         return block.count;
     }
 
-    /// The stored pool, without the texts that derived tables add.
+    /// DRAFT: The stored pool, without the texts that derived tables add.
     pub fn storedPool(doc: *const Doc) []const u8 {
         const stored = doc.stored_pool orelse return &.{};
         return stored.bytes;
     }
 
-    /// The span of the text packed as `value`, or an empty span.
+    /// DRAFT: The span of the text packed as `value`, or an empty span.
     pub fn packedText(doc: *const Doc, value: u32) Span {
         return packedSpan(doc.derived.packed_texts, value);
     }
 
-    /// Inner document `index`, in the order the parse met them, still held by this document, or null.
+    /// DRAFT: Inner document `index`, in the order the parse met them, still held by this document, or null.
     pub fn innerAt(doc: *const Doc, index: u32) ?*Doc {
         const inners = doc.inners orelse return null;
         return if (index < inners.docs.len) inners.docs[index] else null;
     }
 
-    /// The inner document of section row `section`, still held by this document, or null when its body is not a file.
+    /// DRAFT: The inner document of section row `section`, still held by this document, or null when its body is not a file.
     pub fn innerOf(doc: *const Doc, section: u32) ?*Doc {
         const all = doc.held(.section);
         if (section >= all.len or all[section].body_table != .file) return null;
         return doc.innerAt(all[section].body.index());
     }
 
-    /// The number of inner documents.
+    /// DRAFT: The number of inner documents.
     pub fn innerCount(doc: *const Doc) usize {
         const inners = doc.inners orelse return 0;
         return inners.docs.len;
@@ -350,10 +350,10 @@ fn sortKey(v: anytype) u64 {
     };
 }
 
-/// A text packed into a number record: the record's value, and the span of its text.
+/// DRAFT: A text packed into a number record: the record's value, and the span of its text.
 pub const PackedText = struct { value: u32, span: Span };
 
-/// The span of the text packed as `value` among `all`, which ascend by value, or an empty span.
+/// DRAFT: The span of the text packed as `value` among `all`, which ascend by value, or an empty span.
 pub fn packedSpan(all: []const PackedText, value: u32) Span {
     var lo: usize = 0;
     var hi: usize = all.len;

@@ -1,4 +1,4 @@
-//! Reads the type that a wire carries, and the type at each of its ends, from the type code the wire
+//! DRAFT: Reads the type that a wire carries, and the type at each of its ends, from the type code the wire
 //! records and the types of the objects at its ends.
 
 const std = @import("std");

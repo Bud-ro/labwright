@@ -1,4 +1,4 @@
-//! Lays out the catalog tables at compile time: gathers the rows that `codes.zig`, `classes.zig` and
+//! DRAFT: Lays out the catalog tables at compile time: gathers the rows that `codes.zig`, `classes.zig` and
 //! `primitives.zig` list, places every text of those rows in the one catalog pool, and points each
 //! row's spans into it.
 
@@ -24,7 +24,7 @@ pub fn Entry(comptime Row: type) type {
     return struct { row: Row, texts: [textCount(Row)][]const u8 };
 }
 
-/// The entries of each catalog table, in the order their texts lie in the pool.
+/// DRAFT: The entries of each catalog table, in the order their texts lie in the pool.
 pub const sources = .{
     .{ Table.tag, &codes.tag_entries },
     .{ Table.type_code, &codes.type_code_entries },
@@ -112,7 +112,7 @@ fn Placed(comptime t: Table) type {
     };
 }
 
-/// The rows of catalog table `t`, their texts placed in the pool.
+/// DRAFT: The rows of catalog table `t`, their texts placed in the pool.
 pub fn rows(comptime t: Table) []const api.Row(t) {
     return &Placed(t).all;
 }
@@ -123,7 +123,7 @@ const erased = blk: {
     break :blk out;
 };
 
-/// The rows of catalog table `t`, as `lw_rows` gives them; none for a table of another layer.
+/// DRAFT: The rows of catalog table `t`, as `lw_rows` gives them; none for a table of another layer.
 pub fn erasedRows(t: Table) schema.ErasedRows {
     return erased[t.id()];
 }

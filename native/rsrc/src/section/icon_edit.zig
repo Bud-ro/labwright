@@ -1,4 +1,4 @@
-//! Reads and writes the icon-editor data that a variant can carry: a class name, its version, and the
+//! DRAFT: Reads and writes the icon-editor data that a variant can carry: a class name, its version, and the
 //! editor's layers with their pictures, into `icon_edit`, `icon_layer`, `text` and `word` rows.
 
 const std = @import("std");

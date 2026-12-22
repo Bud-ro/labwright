@@ -1,4 +1,4 @@
-//! The object graph that the diagram derivations read (`ObjectGraph`): what each object's records say of it,
+//! DRAFT: The object graph that the diagram derivations read (`ObjectGraph`): what each object's records say of it,
 //! its children and references, and lookup by oid. One is built per document and shared by the groups
 //! that read it.
 
@@ -88,7 +88,7 @@ pub const Evidence = struct {
     pub const integer = 16;
 };
 
-/// What evidence `seen` becomes once the object's opcode record `op`, of bytes `bytes`, is read.
+/// DRAFT: What evidence `seen` becomes once the object's opcode record `op`, of bytes `bytes`, is read.
 pub fn evidence(seen: u8, op: cat.OpcodeId, bytes: []const u8) u8 {
     return switch (op) {
         .symbol_name => seen | Evidence.foreign,

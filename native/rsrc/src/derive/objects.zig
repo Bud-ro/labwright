@@ -1,4 +1,4 @@
-//! Builds `object` and `reference` from the block-diagram and front-panel heaps: one object per object
+//! DRAFT: Builds `object` and `reference` from the block-diagram and front-panel heaps: one object per object
 //! record, with its owner, class, role, absolute bounds, colors, label and type, and one reference per
 //! reference it holds, resolved to its target by oid. Texts packed into number records are added to
 //! the pool.

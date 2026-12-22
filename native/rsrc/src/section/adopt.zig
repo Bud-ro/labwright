@@ -1,4 +1,4 @@
-//! The adopt rule: a section body that a decoder reads into rows is adopted, its section then naming
+//! DRAFT: The adopt rule: a section body that a decoder reads into rows is adopted, its section then naming
 //! those rows, only when encoding the rows gives back the body's bytes exactly. Otherwise the rows are
 //! dropped, the section stays opaque, and a fault says where the reading failed or the bytes differ.
 const std = @import("std");
@@ -21,15 +21,15 @@ const Reason = rules.FaultReason;
 const gpa = doc_file.gpa;
 pub const BodyWriter = types.BodyWriter;
 
-/// The kind of file that is a VI library.
+/// DRAFT: The kind of file that is a VI library.
 pub const library: api.Fourcc = .of("LVAR");
 
-/// The id of the `vers` section that holds the version that saved the file.
+/// DRAFT: The id of the `vers` section that holds the version that saved the file.
 pub const saving_version_id = 4;
 
 const version_len = 4;
 
-/// The passes of `adoptAll`, each over the opaque sections it reads, in the order of what each needs
+/// DRAFT: The passes of `adoptAll`, each over the opaque sections it reads, in the order of what each needs
 /// of those before it: the type pool that the type maps resolve in, the maps that the data spaces
 /// walk, and last the declared sections, `vers` among them.
 const Pass = enum {
@@ -58,7 +58,7 @@ pub const heads = blk: {
     break :blk out[0..out.len].* ++ declared.heads;
 };
 
-/// Whether a section whose body table is `body_table` holds rows adopted from its bytes, which `encode` writes back.
+/// DRAFT: Whether a section whose body table is `body_table` holds rows adopted from its bytes, which `encode` writes back.
 pub fn isAdopted(body_table: Table) bool {
     return std.mem.indexOfScalar(Table, &heads, body_table) != null;
 }
@@ -212,10 +212,10 @@ fn ordinal(b: *const Builder, row: u32) u32 {
     return k;
 }
 
-/// The opaque bodies of a parse not yet adopted, from which `firstVersion` reads a `vers` section that is still opaque.
+/// DRAFT: The opaque bodies of a parse not yet adopted, from which `firstVersion` reads a `vers` section that is still opaque.
 pub const OpaqueBodies = struct { opaques: []const api.Opaque, pool: []const u8 };
 
-/// The version word of the first `vers` section of `sections`: its `version` row, or the first word of
+/// DRAFT: The version word of the first `vers` section of `sections`: its `version` row, or the first word of
 /// its body while it is opaque and `bodies` holds that body; null when it has neither.
 pub fn firstVersion(sections: []const api.Section, versions: []const api.Version, bodies: ?OpaqueBodies) ?VersionWord {
     for (sections) |s| {
@@ -230,7 +230,7 @@ pub fn firstVersion(sections: []const api.Section, versions: []const api.Version
     return null;
 }
 
-/// The version word that governs the reading of section `row`: the file's own, or in a library the
+/// DRAFT: The version word that governs the reading of section `row`: the file's own, or in a library the
 /// version of the file the library holds under the same id.
 fn governing(b: *const Builder, row: u32, own: ?VersionWord) ?VersionWord {
     if (b.tables.file.items.len == 0 or b.tables.file.items[0].kind != library) return own;
@@ -244,18 +244,18 @@ fn governing(b: *const Builder, row: u32, own: ?VersionWord) ?VersionWord {
     return null;
 }
 
-/// What the passes of `adoptAll` hand to the passes after them.
+/// DRAFT: What the passes of `adoptAll` hand to the passes after them.
 const Found = struct {
-    /// the first type pool adopted
+    /// DRAFT: the first type pool adopted
     file_pool: ?u32 = null,
-    /// the ordinal among the type-map sections of each type map adopted, by row
+    /// DRAFT: the ordinal among the type-map sections of each type map adopted, by row
     map_ordinals: std.ArrayList(u32) = .empty,
     own: ?VersionWord,
 };
 
 const pre80_p_heaps = [_]Tag{ codes.tagOf(.BDHP), codes.tagOf(.FPHP) };
 
-/// Decodes the sections a parse has read as spans: adopts each opaque body whose rows encode to its
+/// DRAFT: Decodes the sections a parse has read as spans: adopts each opaque body whose rows encode to its
 /// bytes, frames the records of each pre-9.0 c-heap, and marks the older forms not derived.
 pub fn decodeSections(b: *Builder, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!void {
     try adoptAll(b);
@@ -266,7 +266,7 @@ pub fn decodeSections(b: *Builder, scopes: *std.ArrayList(u32)) error{ OutOfMemo
     }
 }
 
-/// Tries every opaque section of the parse against the decoder for its tag, and adopts each whose rows encode to its bytes.
+/// DRAFT: Tries every opaque section of the parse against the decoder for its tag, and adopts each whose rows encode to its bytes.
 fn adoptAll(b: *Builder) error{OutOfMemory}!void {
     var c: Adopter = .{ .b = b };
     defer c.deinit();

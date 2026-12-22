@@ -1,4 +1,4 @@
-//! Builds `node` and `terminal`: one node per diagram object that data flows through, with its kind,
+//! DRAFT: Builds `node` and `terminal`: one node per diagram object that data flows through, with its kind,
 //! frame and path, and one terminal per place a wire can attach to it, with its direction.
 
 const std = @import("std");

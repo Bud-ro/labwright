@@ -1,4 +1,4 @@
-//! Builds `control`: one row per front-panel control, with its display, type, connector-pane slot,
+//! DRAFT: Builds `control`: one row per front-panel control, with its display, type, connector-pane slot,
 //! items and range. `diagram.zig` later joins each control to its label and its terminal node.
 
 const std = @import("std");

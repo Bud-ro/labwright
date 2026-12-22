@@ -1,4 +1,4 @@
-//! Collects the rows and pool bytes a parse fills (`Builder`) and makes the document from them.
+//! DRAFT: Collects the rows and pool bytes a parse fills (`Builder`) and makes the document from them.
 
 const std = @import("std");
 const api = @import("api.zig");
@@ -16,7 +16,7 @@ comptime {
     for (parsed) |t| if (@alignOf(api.Row(t)) != doc_file.row_align) @compileError("a row the parse fills is not aligned as the document holds rows");
 }
 
-/// The tables the parse fills: the stored tables and the derived tables it builds with them.
+/// DRAFT: The tables the parse fills: the stored tables and the derived tables it builds with them.
 pub const parsed = blk: {
     var out: [Table.count]Table = undefined;
     var n = 0;
@@ -28,7 +28,7 @@ pub const parsed = blk: {
     break :blk out[0..n].*;
 };
 
-/// A list of rows for each table the parse fills, named as the table.
+/// DRAFT: A list of rows for each table the parse fills, named as the table.
 const Lists = blk: {
     var names: [parsed.len][]const u8 = undefined;
     var types: [parsed.len]type = undefined;
@@ -41,7 +41,7 @@ const Lists = blk: {
     break :blk @Struct(.auto, null, &names, &types, &attrs);
 };
 
-/// Collects the rows and pool bytes that a parse fills, then makes the document with `finish`.
+/// DRAFT: Collects the rows and pool bytes that a parse fills, then makes the document with `finish`.
 pub const Builder = struct {
     tables: Lists = .{},
     pool: std.ArrayList(u8) = .empty,
@@ -50,17 +50,17 @@ pub const Builder = struct {
     stored_len: std.ArrayList(u32) = .empty,
     overrides: rules.Overrides = .empty,
 
-    /// The row count of each table the parse fills.
+    /// DRAFT: The row count of each table the parse fills.
     pub const Marks = [parsed.len]usize;
 
-    /// The row counts now, to return to with `restore`.
+    /// DRAFT: The row counts now, to return to with `restore`.
     pub fn mark(b: *const Builder) Marks {
         var m: Marks = undefined;
         inline for (parsed, 0..) |t, i| m[i] = @field(b.tables, @tagName(t)).items.len;
         return m;
     }
 
-    /// Drops the rows added since `m`, and rebuilds the overrides from the deviations kept.
+    /// DRAFT: Drops the rows added since `m`, and rebuilds the overrides from the deviations kept.
     pub fn restore(b: *Builder, m: Marks) void {
         inline for (parsed, 0..) |t, i| @field(b.tables, @tagName(t)).shrinkRetainingCapacity(m[i]);
         b.overrides.clearRetainingCapacity();
@@ -76,11 +76,11 @@ pub const Builder = struct {
         b.stored_len.deinit(gpa);
     }
 
-    /// The run of table `t` that starts at its present row count, closed by `end`.
+    /// DRAFT: The run of table `t` that starts at its present row count, closed by `end`.
     pub fn begin(b: *const Builder, comptime t: Table) OpenRun(t) {
         return .{ .first = @intCast(@field(b.tables, @tagName(t)).items.len) };
     }
-    /// A run of table `t` begun at row `first`, which `end` gives with the rows added since.
+    /// DRAFT: A run of table `t` begun at row `first`, which `end` gives with the rows added since.
     pub fn OpenRun(comptime t: Table) type {
         return struct {
             first: u32,
@@ -90,7 +90,7 @@ pub const Builder = struct {
         };
     }
 
-    /// Adds `data` to the pool, and gives its span.
+    /// DRAFT: Adds `data` to the pool, and gives its span.
     pub fn bytes(b: *Builder, data: []const u8) error{ OutOfMemory, TooLarge }!Span {
         const at = b.pool.items.len;
         if (at + data.len > std.math.maxInt(u32)) return error.TooLarge;
@@ -98,20 +98,20 @@ pub const Builder = struct {
         return .{ .at = @intCast(at), .len = @intCast(data.len) };
     }
 
-    /// Adds `data` to the pool as the bytes of a deviation of `rule` at row `row` of `table`.
+    /// DRAFT: Adds `data` to the pool as the bytes of a deviation of `rule` at row `row` of `table`.
     pub fn deviate(b: *Builder, rule: rules.Rule, table: Table, row: u32, data: []const u8) error{ OutOfMemory, TooLarge }!void {
         const span = try b.bytes(data);
         try b.deviateSpan(rule, table, row, span);
     }
 
-    /// Records bytes already in the pool as a deviation of `rule` at row `row` of `table`.
+    /// DRAFT: Records bytes already in the pool as a deviation of `rule` at row `row` of `table`.
     pub fn deviateSpan(b: *Builder, rule: rules.Rule, table: Table, row: u32, span: Span) error{OutOfMemory}!void {
         const index: u32 = @intCast(b.tables.deviation.items.len);
         try b.tables.deviation.append(gpa, .{ .rule = rule, .table = table, .row = .of(row), .bytes = .of(span) });
         try b.overrides.put(gpa, rules.overrideKey(rule, row), .{ .span = span, .row = index });
     }
 
-    /// Makes the document, taking the collected rows and pool.
+    /// DRAFT: Makes the document, taking the collected rows and pool.
     pub fn finish(b: *Builder) error{OutOfMemory}!*Doc {
         const doc = try gpa.create(Doc);
         doc.* = .{ .refs = .init(1), .tables = @splat(null), .stored_pool = null, .inners = null };

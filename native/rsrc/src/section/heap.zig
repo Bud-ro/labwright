@@ -1,4 +1,4 @@
-//! Frames the records of a heap section into `record` and `item` rows, under its `heap` row, or under
+//! DRAFT: Frames the records of a heap section into `record` and `item` rows, under its `heap` row, or under
 //! its `c_heap` row for the older c encoding, and writes those rows back to bytes. A record that opens
 //! a scope holds the row where its scope ends. Where framing stops, the rest of the body is the heap's
 //! `rest`, and a `fault` row says why.
@@ -359,12 +359,12 @@ fn frameRun(f: *Framer, start: usize, scopes: *std.ArrayList(u32)) error{ OutOfM
     return .{ .records = .{ .first = .of(first), .count = end - first }, .end = p, .stopped = stopped };
 }
 
-/// Whether a section of tag `tag` holds a heap.
+/// DRAFT: Whether a section of tag `tag` holds a heap.
 pub fn holdsHeap(t: codes.Tag) bool {
     return std.mem.indexOfScalar(codes.Tag, &codes.heap_tags, t) != null;
 }
 
-/// Frames `body` as the heap of section `section` and gives true, or gives false with a fault when
+/// DRAFT: Frames `body` as the heap of section `section` and gives true, or gives false with a fault when
 /// the body is too short to hold the heap's length.
 pub fn frame(b: *Builder, body: []const u8, section: u32, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!bool {
     if (body.len < length_word) {

@@ -1,4 +1,4 @@
-//! STORED: links
+//! DRAFT: STORED: links
 
 const api = @import("../../api.zig");
 const table = api.table;
@@ -12,24 +12,24 @@ const Undecoded = table.Undecoded;
 const Bool = table.Bool;
 const Fourcc = api.Fourcc;
 
-/// One list of the file's links. The links of a list are consecutive rows, and the lists cover LW_T_LINK
+/// DRAFT: One list of the file's links. The links of a list are consecutive rows, and the lists cover LW_T_LINK
 /// in order.
 pub const LinkList = extern struct {
     section: Ref(.section),
     version: u16,
-    /// 1 when qualified_name and the words below are present in the file, between the root and the
+    /// DRAFT: 1 when qualified_name and the words below are present in the file, between the root and the
     /// links; observed exactly in the files saved before LabVIEW 14
     has_library: Bool(u16),
-    /// the four characters at the root of the list: in LIvi the file type, LVIN or in a control
+    /// DRAFT: the four characters at the root of the list: in LIvi the file type, LVIN or in a control
     /// LVCC; else BDHP, FPHP or VIDS
     root: Fourcc,
-    /// the file's own qualified name: the LabVIEW libraries that own it, outermost first, then its
+    /// DRAFT: the file's own qualified name: the LabVIEW libraries that own it, outermost first, then its
     /// name, joined by ':'
     qualified_name: TextSpan,
-    /// numbers; role not known
+    /// DRAFT: numbers; role not known
     words: Run(.word),
     links: Run(.link),
-    /// what follows the last link the reader could read. Links carry no length of their own, so a
+    /// DRAFT: what follows the last link the reader could read. Links carry no length of their own, so a
     /// link whose kind the grammar does not know ends the walk
     rest: Undecoded,
 
@@ -41,12 +41,12 @@ pub const LinkList = extern struct {
     };
 };
 
-/// One thing the file depends on: a VI it calls, a shared library, a LabVIEW class and the like. The
+/// DRAFT: One thing the file depends on: a VI it calls, a shared library, a LabVIEW class and the like. The
 /// links of a list are consecutive rows.
 pub const Link = extern struct {
-    /// the link's kind, such as IUVI for a VI the file calls
+    /// DRAFT: the link's kind, such as IUVI for a VI the file calls
     kind: Fourcc,
-    /// its whole body, in file order
+    /// DRAFT: its whole body, in file order
     parts: Run(.link_part),
 
     pub const meta: Meta(Link) = .{
@@ -55,110 +55,110 @@ pub const Link = extern struct {
     };
 };
 
-/// How a link part is written. The comment of each kind says what lw_link_part.value, extent and bytes
+/// DRAFT: How a link part is written. The comment of each kind says what lw_link_part.value, extent and bytes
 /// hold.
 pub const LinkPartKind = enum(u16) {
-    /// a qualified name. value: its first row of LW_T_TEXT. extent: its count
+    /// DRAFT: a qualified name. value: its first row of LW_T_TEXT. extent: its count
     name,
-    /// a path. value: the path's four-character form. bytes: its body
+    /// DRAFT: a path. value: the path's four-character form. bytes: its body
     path,
-    /// bytes: a text
+    /// DRAFT: bytes: a text
     text,
-    /// value: a number. extent: the bytes it took
+    /// DRAFT: value: a number. extent: the bytes it took
     number,
-    /// value: its first row of LW_T_WORD. extent: its count
+    /// DRAFT: value: its first row of LW_T_WORD. extent: its count
     words,
-    /// undecoded: bytes the grammar steps over; for slot LW_LINK_SLOT_API_CACHE_DATA, the bytes
+    /// DRAFT: undecoded: bytes the grammar steps over; for slot LW_LINK_SLOT_API_CACHE_DATA, the bytes
     /// after a big-endian u32 that counts them
     skip,
 };
 
-/// Which piece of its kind's grammar a link part is.
+/// DRAFT: Which piece of its kind's grammar a link part is.
 pub const LinkSlot = enum(u16) {
-    /// the target's qualified name: the LabVIEW libraries that own it, outermost first, then its
+    /// DRAFT: the target's qualified name: the LabVIEW libraries that own it, outermost first, then its
     /// name
     basic_name,
-    /// the path of the target file: a link's first path
+    /// DRAFT: the path of the target file: a link's first path
     basic_path,
-    /// the four bytes after a path of no bytes
+    /// DRAFT: the four bytes after a path of no bytes
     path_empty_tail,
-    /// the bytes after the basic path, in files of LabVIEW 8.5 and later
+    /// DRAFT: the bytes after the basic path, in files of LabVIEW 8.5 and later
     basic_tail,
-    /// a number of two bytes, or of four when its top bit is set
+    /// DRAFT: a number of two bytes, or of four when its top bit is set
     two_word,
-    /// from LabVIEW 14, a byte; unless it is 0xff, no LW_LINK_SLOT_VI_REFERENCE follows
+    /// DRAFT: from LabVIEW 14, a byte; unless it is 0xff, no LW_LINK_SLOT_VI_REFERENCE follows
     vi_reference_flag,
-    /// twelve bytes of a typed link
+    /// DRAFT: twelve bytes of a typed link
     vi_reference,
-    /// four bytes that end a typed link, from LabVIEW 12
+    /// DRAFT: four bytes that end a typed link, from LabVIEW 12
     typed_tail,
-    /// words: oids of objects of the linking file that use the target
+    /// DRAFT: words: oids of objects of the linking file that use the target
     offsets,
-    /// words of files before LabVIEW 8.6, read as LW_LINK_SLOT_OFFSETS
+    /// DRAFT: words of files before LabVIEW 8.6, read as LW_LINK_SLOT_OFFSETS
     legacy_offsets,
-    /// the path of the file of the LabVIEW library that owns the target; empty when none is
+    /// DRAFT: the path of the file of the LabVIEW library that owns the target; empty when none is
     /// recorded
     heap_path,
-    /// a name an IUVI link holds after its paths
+    /// DRAFT: a name an IUVI link holds after its paths
     sub_vi_name,
-    /// a byte; of a VIVI link, not 0 when a GUID follows
+    /// DRAFT: a byte; of a VIVI link, not 0 when a GUID follows
     flag,
-    /// bytes of a fixed length
+    /// DRAFT: bytes of a fixed length
     fixed_skip,
-    /// a qualified name of a list of names and paths
+    /// DRAFT: a qualified name of a list of names and paths
     name,
-    /// the path that follows an LW_LINK_SLOT_NAME
+    /// DRAFT: the path that follows an LW_LINK_SLOT_NAME
     path,
-    /// a boolean of one or two bytes
+    /// DRAFT: a boolean of one or two bytes
     boolean,
-    /// a text with a four-byte length, whose role depends on the link's kind
+    /// DRAFT: a text with a four-byte length, whose role depends on the link's kind
     string,
-    /// the number of entries of the list that follows
+    /// DRAFT: the number of entries of the list that follows
     count,
-    /// the head of an API cache
+    /// DRAFT: the head of an API cache
     api_cache_head,
-    /// numbers of an API cache
+    /// DRAFT: numbers of an API cache
     api_cache,
-    /// LW_LINK_SLOT_OFFSETS of a link of kind DyOM, PNOM or one whose kind ends in PI
+    /// DRAFT: LW_LINK_SLOT_OFFSETS of a link of kind DyOM, PNOM or one whose kind ends in PI
     heap_api_offsets,
-    /// four bytes before the offsets of a link to a file
+    /// DRAFT: four bytes before the offsets of a link to a file
     file_tail,
-    /// the path of a .NET assembly, from LabVIEW 10
+    /// DRAFT: the path of a .NET assembly, from LabVIEW 10
     assembly_path,
-    /// one of the four names of a .NET assembly, before LabVIEW 8.5
+    /// DRAFT: one of the four names of a .NET assembly, before LabVIEW 8.5
     assembly_name,
-    /// the name of the function a shared-library link calls
+    /// DRAFT: the name of the function a shared-library link calls
     function_name,
-    /// a type descriptor, stepped over undecoded
+    /// DRAFT: a type descriptor, stepped over undecoded
     type_descriptor,
-    /// a top-level type index after the type descriptors
+    /// DRAFT: a top-level type index after the type descriptors
     top_index,
-    /// the owners of a member, outermost first
+    /// DRAFT: the owners of a member, outermost first
     member_owners,
-    /// the length byte of a member's name record
+    /// DRAFT: the length byte of a member's name record
     member_length,
-    /// the tag byte of a member's name record
+    /// DRAFT: the tag byte of a member's name record
     member_tag,
-    /// the member's name
+    /// DRAFT: the member's name
     member_name,
-    /// the GUID of a VIVI link, as 36 characters
+    /// DRAFT: the GUID of a VIVI link, as 36 characters
     guid,
-    /// the counted bytes of an API cache, held as LW_LINK_PART_KIND_SKIP
+    /// DRAFT: the counted bytes of an API cache, held as LW_LINK_PART_KIND_SKIP
     api_cache_data,
     pub const role_unknown = [_]LinkSlot{ .path_empty_tail, .basic_tail, .two_word, .vi_reference, .typed_tail, .sub_vi_name, .fixed_skip, .boolean, .api_cache_head, .api_cache, .file_tail, .top_index, .member_tag, .api_cache_data };
 };
 
-/// One piece of a link's body. The pieces of a link are in file order.
+/// DRAFT: One piece of a link's body. The pieces of a link are in file order.
 pub const LinkPart = extern struct {
     kind: LinkPartKind,
     slot: LinkSlot,
-    /// by kind
+    /// DRAFT: by kind
     value: u32,
-    /// by kind
+    /// DRAFT: by kind
     extent: u32,
-    /// by kind: a path's body, or a text
+    /// DRAFT: by kind: a path's body, or a text
     bytes: BytesSpan,
-    /// bytes the grammar steps over
+    /// DRAFT: bytes the grammar steps over
     rest: Undecoded,
 
     pub const meta: Meta(LinkPart) = .{

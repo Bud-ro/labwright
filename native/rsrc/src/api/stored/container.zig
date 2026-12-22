@@ -1,4 +1,4 @@
-//! STORED: the container
+//! DRAFT: STORED: the container
 
 const api = @import("../../api.zig");
 const table = api.table;
@@ -15,15 +15,15 @@ const Bool = table.Bool;
 const Fourcc = api.Fourcc;
 const Rule = api.Rule;
 
-/// What the RSRC image was found inside.
+/// DRAFT: What the RSRC image was found inside.
 pub const Wrapper = enum(u16) {
-    /// nothing: the bytes are the RSRC image
+    /// DRAFT: nothing: the bytes are the RSRC image
     none,
-    /// a PNG image, in its niVI chunk
+    /// DRAFT: a PNG image, in its niVI chunk
     png,
 };
 
-/// The file as a whole; one row. Offsets, sizes, the second copy of the header and all padding are
+/// DRAFT: The file as a whole; one row. Offsets, sizes, the second copy of the header and all padding are
 /// not stored: lw_emit works them out.
 ///
 /// File layout: the RSRC image starts at image_at of the bytes given to lw_parse. Its first 32 bytes are
@@ -41,15 +41,15 @@ pub const Wrapper = enum(u16) {
 /// section's row extent (LW_T_EXTENT); a byte of a compressed section has no stored position of its own.
 /// A document from lw_open was parsed from its section's inflated body.
 pub const File = extern struct {
-    /// what the file is: LVIN a VI, LVCC a control, LVAR a library, LMNU a menu
+    /// DRAFT: what the file is: LVIN a VI, LVCC a control, LVAR a library, LMNU a menu
     kind: Fourcc,
-    /// the program that wrote the file, as the header names it
+    /// DRAFT: the program that wrote the file, as the header names it
     creator: Fourcc,
-    /// the format version word of the header
+    /// DRAFT: the format version word of the header
     format: u16,
-    /// what the RSRC image was found inside; lw_emit writes the image alone
+    /// DRAFT: what the RSRC image was found inside; lw_emit writes the image alone
     wrapper: Wrapper,
-    /// where the RSRC image starts in the bytes lw_parse was given: 0 when unwrapped; in a PNG, the
+    /// DRAFT: where the RSRC image starts in the bytes lw_parse was given: 0 when unwrapped; in a PNG, the
     /// start of the niVI chunk's data, whose type is the four bytes at image_at - 4 and whose
     /// length is the big-endian u32 at image_at - 8; 0 for a document from lw_open
     image_at: u32,
@@ -61,26 +61,26 @@ pub const File = extern struct {
     };
 };
 
-/// One section. The rows are in the order the file lists the sections, block by block. The key is the
+/// DRAFT: One section. The rows are in the order the file lists the sections, block by block. The key is the
 /// tag and the id together: ((uint64_t)tag << 32) | (uint32_t)id.
 pub const Section = extern struct {
-    /// the section tag, which its block shares
+    /// DRAFT: the section tag, which its block shares
     tag: Key(.tag, Fourcc),
-    /// the section's id within its block
+    /// DRAFT: the section's id within its block
     id: i32,
-    /// its name; empty when the section has none. A section of a VI that holds a file is observed
+    /// DRAFT: its name; empty when the section has none. A section of a VI that holds a file is observed
     /// to have none
     name: TextSpan,
-    /// its place among the sections in the data area, counted from 0
+    /// DRAFT: its place among the sections in the data area, counted from 0
     data_order: u32,
-    /// its place among the named sections in the name table, counted from 0; LW_NONE when it has no
+    /// DRAFT: its place among the named sections in the name table, counted from 0; LW_NONE when it has no
     /// name
     name_order: Optional(u32),
-    /// 1 when its stored bytes are compressed (see lw_file)
+    /// DRAFT: 1 when its stored bytes are compressed (see lw_file)
     compressed: Bool(u16),
-    /// the table that holds its head row; LW_T_FILE for a section that holds a file
+    /// DRAFT: the table that holds its head row; LW_T_FILE for a section that holds a file
     body_table: Table,
-    /// its head row in that table. For LW_T_FILE, the section's place among the sections of this
+    /// DRAFT: its head row in that table. For LW_T_FILE, the section's place among the sections of this
     /// document that hold a file, in section order; lw_open gives that file
     body: AnyRow,
 
@@ -95,9 +95,9 @@ pub const Section = extern struct {
     };
 };
 
-/// The body of a section the reader does not read.
+/// DRAFT: The body of a section the reader does not read.
 pub const Opaque = extern struct {
-    /// the section's body
+    /// DRAFT: the section's body
     bytes: Undecoded,
 
     pub const meta: Meta(Opaque) = .{
@@ -107,14 +107,14 @@ pub const Opaque = extern struct {
     };
 };
 
-/// A place where the file does not hold what a rule of the format implies. lw_emit applies every rule
+/// DRAFT: A place where the file does not hold what a rule of the format implies. lw_emit applies every rule
 /// except where a row here says otherwise, so a file that follows the rules has no rows.
 pub const Deviation = extern struct {
     rule: Rule,
-    /// the table of the row the rule applies to
+    /// DRAFT: the table of the row the rule applies to
     table: Table,
     row: AnyRow,
-    /// what the file holds in place of what the rule implies
+    /// DRAFT: what the file holds in place of what the rule implies
     bytes: BytesSpan,
 
     pub const meta: Meta(Deviation) = .{
@@ -126,37 +126,37 @@ pub const Deviation = extern struct {
     };
 };
 
-/// The row of LW_T_WORD and of LW_T_DERIVED_WORD, which share it.
+/// DRAFT: The row of LW_T_WORD and of LW_T_DERIVED_WORD, which share it.
 pub const Word = extern struct {
-    /// one number of a list that a row owns
+    /// DRAFT: one number of a list that a row owns
     value: u32,
 };
 
-/// lists of numbers owned by rows of stored tables
+/// DRAFT: lists of numbers owned by rows of stored tables
 pub const word: Meta(Word) = .{
     .table = .word,
     .layer = .stored,
 };
 
-/// lists of numbers owned by rows of derived tables
+/// DRAFT: lists of numbers owned by rows of derived tables
 pub const derived_word: Meta(Word) = .{
     .table = .derived_word,
     .layer = .{ .derived = .constants },
 };
 
-/// The row of LW_T_TEXT and of LW_T_DERIVED_TEXT, which share it.
+/// DRAFT: The row of LW_T_TEXT and of LW_T_DERIVED_TEXT, which share it.
 pub const Text = extern struct {
-    /// one text of a list that a row owns
+    /// DRAFT: one text of a list that a row owns
     text: TextSpan,
 };
 
-/// lists of texts owned by rows of stored tables
+/// DRAFT: lists of texts owned by rows of stored tables
 pub const text: Meta(Text) = .{
     .table = .text,
     .layer = .stored,
 };
 
-/// lists of texts owned by rows of derived tables
+/// DRAFT: lists of texts owned by rows of derived tables
 pub const derived_text: Meta(Text) = .{
     .table = .derived_text,
     .layer = .{ .derived = .graph },

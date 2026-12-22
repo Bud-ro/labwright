@@ -438,7 +438,7 @@ fn handleOut(comptime P: type) bool {
     return @typeInfo(outer) == .optional and h.formOfType(@typeInfo(@typeInfo(outer).optional.child).pointer.child) == .handle;
 }
 
-/// Writes the description of the declarations `g` holds the docs of: one member per line at the
+/// DRAFT: Writes the description of the declarations `g` holds the docs of: one member per line at the
 /// top and in each table, an object whose members hold no list of objects on one line.
 pub fn write(g: *gen.Generator) !void {
     var raw: std.Io.Writer.Allocating = .init(g.arena);

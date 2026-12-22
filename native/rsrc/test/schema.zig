@@ -13,7 +13,7 @@ test "every row type has the size and fields its description states" {
         try testing.expectEqual(@sizeOf(api.Row(t)), info.row_size);
         try testing.expectEqual(api.metaOf(t).layer, info.layer);
         try testing.expectEqual(t.isStored(), info.layer == .stored);
-        try testing.expect(@intFromEnum(info.layer) >= @intFromEnum(layer));
+        try testing.expect(@backingInt(info.layer) >= @backingInt(layer));
         layer = info.layer;
         var last: u16 = 0;
         for (info.fields, 0..) |f, k| {

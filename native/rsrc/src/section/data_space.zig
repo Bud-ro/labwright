@@ -1,4 +1,4 @@
-//! Reads a data-space section by walking the type map that governs it: one `data_slot` per value the
+//! DRAFT: Reads a data-space section by walking the type map that governs it: one `data_slot` per value the
 //! map lists, holding the value and the bytes before it, under a `data_space` row with the bytes after
 //! the last. The same walk measures flattened values for the variant and tag-store readers, and
 //! `encode` writes the slots back.
@@ -15,7 +15,7 @@ const Code = types.Code;
 const Flavor = types.MeasureFlavor;
 const VersionWord = api.table.VersionWord;
 
-/// The first release whose variants the walk reads.
+/// DRAFT: The first release whose variants the walk reads.
 pub const variant_first: api.table.Release = .v8_0;
 const RefnumKind = types.RefnumKind;
 const gpa = doc_file.gpa;

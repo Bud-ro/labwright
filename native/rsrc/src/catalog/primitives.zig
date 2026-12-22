@@ -1,4 +1,4 @@
-//! The rows of the catalog tables `primitive` and `primitive_terminal`: each primitive id with its name
+//! DRAFT: The rows of the catalog tables `primitive` and `primitive_terminal`: each primitive id with its name
 //! and where the name comes from, and where a wire meets a terminal of a node drawn at one size. Also
 //! the type code that a primitive's output is known to carry.
 
