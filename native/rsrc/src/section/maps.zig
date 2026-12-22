@@ -127,7 +127,7 @@ pub fn encodeMap(v: *const types.View, pools: []const api.TypePool, entries: []c
 }
 
 pub fn decodeHeapTypes(b: *Builder, data: []const u8, base: u32, section: u32) types.Error!u32 {
-    var row: api.HeapTypeList = .{ .section = .of(section), .form = .other, .a = 0, .b = 0, .pool = .none, .words = .{ .first = .of(b.tables.word.items.len), .count = 0 }, .rest = .empty };
+    var row = api.row(.heap_type_list, .{ .section = .of(section), .form = .other, .words = .{ .first = .of(b.tables.word.items.len), .count = 0 } });
     if (data.len == word_len) {
         row.form = .word;
         row.a = be16(data, 0);

@@ -358,7 +358,7 @@ fn componentsFill(body: []const u8) bool {
 }
 
 fn blank(object: Optional(Ref(.object)), ty: Optional(Ref(.type))) api.Constant {
-    return .{ .object = object, .type = ty, .kind = .undecoded, .reserved_1 = .zero, .reserved_2 = .zero, .first_shown = 0, .integer = 0, .number = 0, .text = .empty, .raw = .empty, .label = .empty, .format = .empty, .elements = .empty, .dimensions = .empty, .path_components = .empty, .path_base = .none, .reserved_3 = .zero, .fraction = 0 };
+    return api.row(.constant, .{ .object = object, .type = ty, .path_base = .none });
 }
 
 pub fn pathBody(bytes: []const u8) ?Span {

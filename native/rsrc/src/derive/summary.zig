@@ -82,7 +82,7 @@ fn mainRoot(doc: *const Doc, objects: []const api.Object, kind: api.HeapKind) ap
 }
 
 pub fn build(doc: *const Doc, objects: []const api.Object, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!api.Summary {
-    var out: api.Summary = .{ .name = .empty, .title = .empty, .version_row = .none, .libraries = .empty, .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = .windows_1252, .text_encoding_basis = .ascii, .connector = connector(doc) };
+    var out = api.row(.summary, .{ .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = .windows_1252, .text_encoding_basis = .ascii, .connector = connector(doc) });
     const sections = doc.get(.section);
     const library = doc.get(.file)[0].kind == adopt.library;
     for (sections) |s| {

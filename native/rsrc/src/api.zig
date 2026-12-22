@@ -52,6 +52,14 @@ pub fn Row(comptime t: Table) type {
     return table.tableMeta(@This(), t).row;
 }
 
+/// The row of table `t` holding the fields `init` gives, every other field blank: none, empty, zero,
+/// false, or its enumeration's member of value zero.
+pub fn row(comptime t: Table, init: table.Init(Table, Row(t))) Row(t) {
+    var r: Row(t) = undefined;
+    inline for (@typeInfo(Row(t)).@"struct".field_names) |name| @field(r, name) = @field(init, name);
+    return r;
+}
+
 /// What the declarations say of table `t`.
 pub fn metaOf(comptime t: Table) table.TableMeta(Table) {
     return table.tableMeta(@This(), t);

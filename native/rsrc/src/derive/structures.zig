@@ -282,7 +282,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
         while (it.next()) |k| {
             if (c.objects[k].role != .frame or o.frame_of[k] != none) continue;
             o.frame_of[k] = @intCast(o.frames.items.len);
-            try o.frames.append(gpa, .{ .object = .of(k), .structure = .none, .index = 0, .ranges = .{ .first = .of(o.ranges.items.len), .count = 0 }, .flags = .{} });
+            try o.frames.append(gpa, api.row(.frame, .{ .object = .of(k), .structure = .none, .ranges = .{ .first = .of(o.ranges.items.len), .count = 0 } }));
             break;
         }
     }

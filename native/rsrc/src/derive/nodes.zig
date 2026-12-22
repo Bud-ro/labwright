@@ -301,7 +301,16 @@ const Builder = struct {
     fn open(b: *Builder, r: u32, kind: api.NodeKind, what: u32, frame: u32) error{OutOfMemory}!u32 {
         const row: u32 = @intCast(b.o.nodes.items.len);
         b.o.node_of[r] = row;
-        try b.o.nodes.append(gpa, .{ .object = .of(r), .kind = kind, .what = .of(what), .variant = 0, .border = .other, .frame = .of(frame), .inside = .of(insideOf(b.c, b.s, b.o.node_of, r)), .terminals = .empty, .text = .empty, .path = .empty, .path_base = .none, .path_components = .empty, .diagram = .of(rootOf(b.c, r)) });
+        try b.o.nodes.append(gpa, api.row(.node, .{
+            .object = .of(r),
+            .kind = kind,
+            .what = .of(what),
+            .border = .other,
+            .frame = .of(frame),
+            .inside = .of(insideOf(b.c, b.s, b.o.node_of, r)),
+            .path_base = .none,
+            .diagram = .of(rootOf(b.c, r)),
+        }));
         return row;
     }
 
@@ -544,7 +553,18 @@ const Builder = struct {
             next[p.node] += 1;
             const e = p.holder;
             const n = b.o.nodes.items[p.node];
-            var t: api.Terminal = .{ .object = .of(e), .node = .of(p.node), .index = row - n.terminals.first.index(), .wire = .none, .stands_for = .none, .type = .of(c.endType(e)), .direction = directionOf(c, e, n.kind == .constant), .role = p.role, .flags = p.flags, .reserved = .zero, .pair = .none, .frame = .of(b.facing(n, e)), .border = .of(b.border_of[e]), .part_flags = .{}, .glyph = .from(c.facts[e].term_bmp), .name = .empty, .attach = .{ .x = 0, .y = 0 }, .rect = .{ .left = 0, .top = 0, .right = 0, .bottom = 0 } };
+            var t = api.row(.terminal, .{
+                .object = .of(e),
+                .node = .of(p.node),
+                .index = row - n.terminals.first.index(),
+                .type = .of(c.endType(e)),
+                .direction = directionOf(c, e, n.kind == .constant),
+                .role = p.role,
+                .flags = p.flags,
+                .frame = .of(b.facing(n, e)),
+                .border = .of(b.border_of[e]),
+                .glyph = .from(c.facts[e].term_bmp),
+            });
             if (c.firstRef(e, .dcoRef)) |oid| t.stands_for = .of(c.find(oid));
             var parts = c.children(e);
             if (parts.next()) |part| {

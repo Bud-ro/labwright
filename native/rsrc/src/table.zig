@@ -802,6 +802,32 @@ pub fn CFunctions(comptime Lib: type, comptime Api: type) type {
     return @Struct(.auto, null, &names, &types, &@splat(.{}));
 }
 
+/// What a field of type `F` holds when a builder sets nothing: none, empty, zero, false, or the
+/// enumeration's member of value zero; null for a field the builder must set.
+fn blankOf(comptime Table: type, comptime F: type) ?F {
+    return switch (formOf(Table, F)) {
+        .int, .float => 0,
+        .nullable => .none,
+        .ref => |r| if (r.nullable) .none else null,
+        .reserved => .zero,
+        .run, .span => .empty,
+        .boolean => .{ .set = false },
+        .flags, .array => std.mem.zeroes(F),
+        .enumeration => for (@typeInfo(F).@"enum".field_values) |v| {
+            if (v == 0) break @fromBackingInt(0);
+        } else null,
+        else => null,
+    };
+}
+
+/// The fields of a row of `R` that a builder gives: every field, defaulting to its blank value where it has one.
+pub fn Init(comptime Table: type, comptime R: type) type {
+    const s = @typeInfo(R).@"struct";
+    var attrs: [s.field_names.len]std.builtin.Type.Struct.FieldAttributes = undefined;
+    for (s.field_types, &attrs) |F, *a| a.* = .{ .default_value_ptr = if (blankOf(Table, F)) |v| &v else null };
+    return @Struct(.auto, null, s.field_names, s.field_types, &attrs);
+}
+
 /// The enum `E` made non-exhaustive, so that it can hold any value of its tag type.
 pub fn Open(comptime E: type) type {
     const info = @typeInfo(E).@"enum";

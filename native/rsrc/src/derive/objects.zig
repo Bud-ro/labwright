@@ -278,7 +278,17 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                         w.origin_left +%= o.pane_origin[1] +% if (nested) o.stored_left else if (cosmetic) o.local[left] else 0;
                     }
                 }
-                try b.objects.append(gpa, .{ .oid = rec.value, .record = .of(i), .parent = if (owner == none) .none else .of(owner), .end = row + 1, .class_code = @fromBackingInt(@as(u16, @intCast(rec.extent))), .heap = b.kind, .role = .unknown, .flags = .{}, .bounds = .{ .left = 0, .top = 0, .right = 0, .bottom = 0 }, .has_bounds = .{ .set = false }, .carries = @fromBackingInt(0), .carries_basis = .unknown, .depth = b.depth(), .label = .empty, .type = .none, .colors = no_colors });
+                try b.objects.append(gpa, api.row(.object, .{
+                    .oid = rec.value,
+                    .record = .of(i),
+                    .parent = if (owner == none) .none else .of(owner),
+                    .end = row + 1,
+                    .class_code = @fromBackingInt(@as(u16, @intCast(rec.extent))),
+                    .heap = b.kind,
+                    .carries = @fromBackingInt(0),
+                    .depth = b.depth(),
+                    .colors = no_colors,
+                }));
                 try b.work.append(gpa, w);
                 try b.scopes.append(gpa, .{ .end = rec.end, .object = row, .closed = !form.unclosed });
             },

@@ -85,7 +85,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
             }
         }
         const items_first: u32 = @intCast(items.items.len);
-        var row: api.Control = .{ .object = .of(r), .display = if (display == none) .none else .of(display), .type = obj.type, .pane_index = .none, .indicator = .{ .set = obj.flags.indicator }, .flags = .{}, .reserved = .zero, .minimum = 0, .maximum = 0, .items = .empty, .terminal_node = .none, .label_row = .none, .default_value = .none };
+        var row = api.row(.control, .{ .object = .of(r), .display = if (display == none) .none else .of(display), .type = obj.type, .indicator = .{ .set = obj.flags.indicator } });
         if (display != none) {
             const f = c.facts[display];
             if (f.std_min) |v| {

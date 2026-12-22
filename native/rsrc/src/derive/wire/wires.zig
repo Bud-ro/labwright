@@ -334,10 +334,9 @@ fn corners(r: Rect) api.table.Rect(i32) {
     return .{ .left = r.left, .top = r.top, .right = r.right, .bottom = r.bottom };
 }
 
-const no_rect: api.table.Rect(i32) = .{ .left = 0, .top = 0, .right = 0, .bottom = 0 };
 
 fn endRow(x: *const attach.Index, w: u32, e: u32, oid: u32) api.WireEnd {
-    var row: api.WireEnd = .{ .wire = .of(w), .terminal = .none, .object = .of(e), .object_oid = oid, .type = .none, .flags = .{}, .anchor = no_rect, .meets = no_rect, .segment = .none, .segment_point = 0, .placement = .none, .heading = .{ .x = 0, .y = 0 } };
+    var row = api.row(.wire_end, .{ .wire = .of(w), .object = .of(e), .object_oid = oid });
     if (e == none) return row;
     if (x.anchor(e)) |a| {
         row.flags.has_anchor = true;
@@ -385,7 +384,15 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out) er
         const f = c.facts[r];
         const w: u32 = @intCast(o.wires.items.len);
         o.wire_of[r] = w;
-        var row: api.Wire = .{ .object = .of(r), .type_code = @fromBackingInt(0), .dimensions = 0, .route_fidelity = .none, .flags = .{}, .type_depth = 0, .reserved_1 = .zero, .reserved_2 = .zero, .type = .none, .frame = .of(nodes.frameOf(c, s, r)), .inside = .none, .net = none, .net_type = .none, .net_carries = @fromBackingInt(0), .reserved_3 = .zero, .reserved_4 = .zero, .net_flags = .{}, .source = .none, .ends = .{ .first = .of(o.ends.items.len), .count = 0 }, .segments = .{ .first = .of(o.segments.items.len), .count = 0 } };
+        var row = api.row(.wire, .{
+            .object = .of(r),
+            .type_code = @fromBackingInt(0),
+            .frame = .of(nodes.frameOf(c, s, r)),
+            .net = none,
+            .net_carries = @fromBackingInt(0),
+            .ends = .{ .first = .of(o.ends.items.len), .count = 0 },
+            .segments = .{ .first = .of(o.segments.items.len), .count = 0 },
+        });
         if (f.signal_kind) |k| {
             row.type_code = @fromBackingInt(@as(u8, @truncate(k & type_mask)));
             row.type_depth = @intCast((k >> depth_shift) & depth_mask);

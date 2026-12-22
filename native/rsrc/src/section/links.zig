@@ -601,7 +601,9 @@ pub fn decode(b: *Builder, body: []const u8, base: u32, section: u32, version_wo
             restore(b, m);
             continue;
         };
-        var row: api.LinkList = .{ .section = .of(section), .version = be16(body, 0), .has_library = .{ .set = place.library }, .root = @fromBackingInt(be32(body, header.root_at)), .qualified_name = .empty, .words = .{ .first = .of(b.tables.word.items.len), .count = 0 }, .links = .{ .first = .of(links_first), .count = walked.links }, .rest = .empty };
+        var row = api.row(.link_list, .{ .section = .of(section), .version = be16(body, 0), .has_library = .{ .set = place.library }, .root = @fromBackingInt(be32(body, header.root_at)) });
+        row.words.first = .of(b.tables.word.items.len);
+        row.links = .{ .first = .of(links_first), .count = walked.links };
         if (place.library) {
             row.qualified_name = .{ .at = base + header.name_at + 1, .len = @intCast(name_len) };
             const words_at = header.name_at + types.pascalPadded(name_len);

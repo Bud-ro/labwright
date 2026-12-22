@@ -1157,7 +1157,7 @@ fn emfWordsFramed(kind: EmfWordRecord, d: []const u8) bool {
 }
 
 fn metafileRecord(b: *Builder, r: *const R, kind: u32, params: Span) Error!api.MetafileRecord {
-    var x: api.MetafileRecord = .{ .type = kind, .rest = .of(params), .words = .{ .first = .of(b.tables.word.items.len), .count = 0 }, .bitmap_info = .empty, .bits = .empty, .windows_metafile = .empty };
+    var x = api.row(.metafile_record, .{ .type = kind, .rest = .of(params), .words = .{ .first = .of(b.tables.word.items.len), .count = 0 } });
     if (kind == emf_comment.kind) {
         try metafileComment(b, r, &x, params);
         return x;
