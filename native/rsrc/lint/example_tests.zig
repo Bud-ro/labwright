@@ -1,6 +1,9 @@
-//! KEEP: `example_tests`: A zlinter rule that enforces any tests in a `src` file MUST demonstrate
-//! example usage. ie: `test name { ... }`. Also enforces that functions have at most one
-//! example test and a file at most `max_per_file`.
+//! KEEP: `example_tests`: A zlinter rule that enforces any tests inside implementation
+//! files (ex: `src/*`) MUST demonstrate example usage (ie: `test name { ... }`).
+//! Also enforces that functions have at most one example test.
+//!
+//! Unit tests are better left in their own file, like by mirroring the file
+//! structure of `src` into a dedicated `test` folder.
 
 /// DRAFT: Config for example_tests rule.
 pub const Config = struct {
