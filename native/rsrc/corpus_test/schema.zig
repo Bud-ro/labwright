@@ -168,14 +168,14 @@ const zero_prefix = "zero_";
 fn zeroFieldsZero(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .stored) {
-            const info = rows.lw_describe(t.id()).?;
+            const info = rows.describe(t.id());
             const raw = std.mem.sliceAsBytes(ctx.rows(t));
-            for (info.fields[0..info.field_count]) |f| {
-                if (!std.mem.startsWith(u8, std.mem.span(f.name), zero_prefix)) continue;
+            for (info.fields) |f| {
+                if (!std.mem.startsWith(u8, f.name, zero_prefix)) continue;
                 var k: usize = 0;
                 while (k < raw.len) : (k += info.row_size) {
                     const v = sizedValue(raw[k..][0..info.row_size], f);
-                    if (v != 0) ctx.fail(t, k / info.row_size, "{s} is 0x{x}", .{ std.mem.span(f.name), v });
+                    if (v != 0) ctx.fail(t, k / info.row_size, "{s} is 0x{x}", .{ f.name, v });
                 }
             }
         }
@@ -239,13 +239,13 @@ fn rowsNamedUnlessNullable(ctx: *Ctx) void {
     @setEvalBranchQuota(10_000);
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) != .catalog) {
-            const info = rows.lw_describe(t.id()).?;
+            const info = rows.describe(t.id());
             const raw = std.mem.sliceAsBytes(ctx.rows(t));
-            for (info.fields[0..info.field_count]) |f| {
-                if (f.type != .row or f.refers >= Table.count or f.flags.nullable or f.selector != null) continue;
+            for (info.fields) |f| {
+                if (f.type != .row or f.refers >= Table.count or f.nullable or f.selector != null) continue;
                 for (0..raw.len / info.row_size) |i| {
                     if (std.mem.readInt(u32, raw[i * info.row_size + f.offset ..][0..4], .native) == law.none) {
-                        ctx.fail(t, i, "{s} names no row, and the description does not mark it nullable", .{std.mem.span(f.name)});
+                        ctx.fail(t, i, "{s} names no row, and the description does not mark it nullable", .{f.name});
                         break;
                     }
                 }
@@ -288,7 +288,7 @@ fn undecodedRanges(ctx: *Ctx) void {
         const ok = switch (r.why) {
             .field => blk: {
                 const info = law.lw.describe(r.table);
-                for (info.fields[0..info.field_count]) |f| if (f.type == .undecoded) break :blk true;
+                for (info.fields) |f| if (f.type == .undecoded) break :blk true;
                 break :blk false;
             },
             .attribute_not_read, .default_not_read => r.table == .record and row < records.len and records[row].shape == .bytes and !payloadRead(read.items, records[row]) and (r.why == .default_not_read) == (!records[row].flags.opcode and records[row].id == default_data and readPayload(.attribute, default_data)),
@@ -312,11 +312,11 @@ fn undecodedAccounted(ctx: *Ctx) void {
     var held_bytes: u64 = 0;
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .stored) {
-            const info = rows.lw_describe(t.id()).?;
+            const info = rows.describe(t.id());
             const raw = std.mem.sliceAsBytes(ctx.rows(t));
             var k: usize = 0;
             while (k < raw.len) : (k += info.row_size) {
-                for (info.fields[0..info.field_count]) |f| {
+                for (info.fields) |f| {
                     if (f.type == .undecoded) held_bytes += std.mem.bytesToValue(law.lw.BytesSpan, raw[k + f.offset ..][0..@sizeOf(law.lw.BytesSpan)]).len;
                 }
             }
@@ -345,14 +345,14 @@ fn catalogSpansInPool(ctx: *Ctx) void {
     const pool_len = (law.lw.catalogPool()).len;
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .catalog) {
-            const info = rows.lw_describe(t.id()).?;
+            const info = rows.describe(t.id());
             const items = ctx.rows(t);
             const raw = std.mem.sliceAsBytes(items);
             for (0..items.len) |k| {
-                for (info.fields[0..info.field_count]) |f| {
+                for (info.fields) |f| {
                     if (f.type != .text and f.type != .span) continue;
                     const span = std.mem.bytesToValue(law.lw.CatalogSpan, raw[k * info.row_size + f.offset ..][0..@sizeOf(law.lw.CatalogSpan)]);
-                    if (@as(u64, span.at) + span.len > pool_len) ctx.fail(t, k, "{s} {d}+{d} lies outside the catalog pool of {d} bytes", .{ std.mem.span(f.name), span.at, span.len, pool_len });
+                    if (@as(u64, span.at) + span.len > pool_len) ctx.fail(t, k, "{s} {d}+{d} lies outside the catalog pool of {d} bytes", .{ f.name, span.at, span.len, pool_len });
                 }
             }
         }
@@ -362,13 +362,13 @@ fn catalogSpansInPool(ctx: *Ctx) void {
 fn ownedRunsAscend(ctx: *Ctx, comptime layer: rows.Layer) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == layer) {
-            const info = rows.lw_describe(t.id()).?;
+            const info = rows.describe(t.id());
             var has_runs = false;
-            for (info.fields[0..info.field_count]) |f| has_runs = has_runs or f.type == .rows;
+            for (info.fields) |f| has_runs = has_runs or f.type == .rows;
             if (has_runs) {
                 const items = ctx.rows(t);
                 const raw = std.mem.sliceAsBytes(items);
-                for (info.fields[0..info.field_count]) |f| {
+                for (info.fields) |f| {
                     if (f.type != .rows) continue;
                     var end: u64 = 0;
                     for (0..items.len) |k| {
@@ -376,7 +376,7 @@ fn ownedRunsAscend(ctx: *Ctx, comptime layer: rows.Layer) void {
                         const first = std.mem.readInt(u32, row[f.offset..][0..4], .native);
                         const n = std.mem.readInt(u32, row[f.offset + 4 ..][0..4], .native);
                         if (n == 0) continue;
-                        if (first < end) ctx.fail(t, k, "{s} starts at {d}, inside the run before it, which ends at {d}", .{ std.mem.span(f.name), first, end });
+                        if (first < end) ctx.fail(t, k, "{s} starts at {d}, inside the run before it, which ends at {d}", .{ f.name, first, end });
                         end = @as(u64, first) + n;
                     }
                 }
@@ -407,9 +407,9 @@ fn holds(ctx: *Ctx, t: Table, k: usize, f: rows.Field, row: []const u8, ty: rows
     const v = fieldValue(row, f);
     const pool_len = ctx.doc.?.pool().len;
     switch (ty) {
-        .row => if (v != law.none and v >= countOf(ctx, refers)) ctx.fail(t, k, "{s} is {d}, past the {d} rows of table {d}", .{ std.mem.span(f.name), v, countOf(ctx, refers), refers }),
-        .rows => if (v + wordAt(row, f.offset + 4) > countOf(ctx, refers)) ctx.fail(t, k, "{s} runs past table {d}", .{ std.mem.span(f.name), refers }),
-        .span => if (v + wordAt(row, f.offset + 4) > pool_len) ctx.fail(t, k, "{s} spans past the pool", .{std.mem.span(f.name)}),
+        .row => if (v != law.none and v >= countOf(ctx, refers)) ctx.fail(t, k, "{s} is {d}, past the {d} rows of table {d}", .{ f.name, v, countOf(ctx, refers), refers }),
+        .rows => if (v + wordAt(row, f.offset + 4) > countOf(ctx, refers)) ctx.fail(t, k, "{s} runs past table {d}", .{ f.name, refers }),
+        .span => if (v + wordAt(row, f.offset + 4) > pool_len) ctx.fail(t, k, "{s} spans past the pool", .{f.name}),
         else => {},
     }
 }
@@ -417,9 +417,9 @@ fn holds(ctx: *Ctx, t: Table, k: usize, f: rows.Field, row: []const u8, ty: rows
 fn derivedFieldsInRange(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .derived) {
-            const info = rows.lw_describe(t.id()).?;
+            const info = rows.describe(t.id());
             const raw = std.mem.sliceAsBytes(ctx.rows(t));
-            for (info.fields[0..info.field_count]) |f| {
+            for (info.fields) |f| {
                 const ty: rows.FieldType = switch (f.type) {
                     .row, .rows => if (f.refers == law.lw.no_table) continue else f.type,
                     .span, .undecoded, .text => .span,
@@ -430,7 +430,7 @@ fn derivedFieldsInRange(ctx: *Ctx) void {
                     const row = raw[k * info.row_size ..][0..info.row_size];
                     if (ty != .table) {
                         holds(ctx, t, k, f, row, ty, f.refers);
-                    } else if (fieldValue(row, f) >= Table.count) ctx.fail(t, k, "{s} is {d}, no table", .{ std.mem.span(f.name), fieldValue(row, f) });
+                    } else if (fieldValue(row, f) >= Table.count) ctx.fail(t, k, "{s} is {d}, no table", .{ f.name, fieldValue(row, f) });
                 }
             }
         }
@@ -438,16 +438,16 @@ fn derivedFieldsInRange(ctx: *Ctx) void {
 }
 
 fn meanings(ctx: *Ctx, t: Table, raw: []const u8) void {
-    const info = rows.lw_describe(t.id()).?;
-    for (info.fields[0..info.field_count]) |f| {
+    const info = rows.describe(t.id());
+    for (info.fields) |f| {
         const name = f.selector orelse continue;
-        const sel = for (info.fields[0..info.field_count]) |g| {
-            if (std.mem.eql(u8, std.mem.span(g.name), std.mem.span(name))) break g;
+        const sel = for (info.fields) |g| {
+            if (std.mem.eql(u8, g.name, name)) break g;
         } else {
-            ctx.fail(t, law.none, "{s} names the selector {s}, which is no field", .{ std.mem.span(f.name), std.mem.span(name) });
+            ctx.fail(t, law.none, "{s} names the selector {s}, which is no field", .{ f.name, name });
             continue;
         };
-        const cases = if (f.cases) |cs| cs[0..f.case_count] else &.{};
+        const cases = f.cases;
         var k: usize = 0;
         while (k * info.row_size < raw.len) : (k += 1) {
             const row = raw[k * info.row_size ..][0..info.row_size];
@@ -461,7 +461,7 @@ fn meanings(ctx: *Ctx, t: Table, raw: []const u8) void {
                 holds(ctx, t, k, f, row, .row, @intCast(s));
             } else if (f.type != .code) {
                 const v = fieldValue(row, f);
-                if (v != 0 and v != law.none) ctx.fail(t, k, "{s} is {d} where its selector {s}, {d}, gives it no meaning", .{ std.mem.span(f.name), v, std.mem.span(name), s });
+                if (v != 0 and v != law.none) ctx.fail(t, k, "{s} is {d} where its selector {s}, {d}, gives it no meaning", .{ f.name, v, name, s });
             }
         }
     }
@@ -485,7 +485,7 @@ fn unknownRolesPlaced(ctx: *Ctx) void {
     for (ctx.rows(.extent)) |e| {
         if (e.field_index == .none) continue;
         const f = law.lw.describe(e.table).fields[law.num(e.field_index)];
-        if (f.flags.role_unknown) ctx.count(e.table, e.len);
+        if (f.role_unknown) ctx.count(e.table, e.len);
     }
 }
 

@@ -146,7 +146,7 @@ fn generic(doc: *const Doc) ?Refusal {
         const n = doc.count(t);
         for (0..n) |r| {
             const row = all[r * size ..][0..size];
-            for (info.fields[0..info.field_count], 0..) |f, fi| {
+            for (info.fields, 0..) |f, fi| {
                 const bad: ?Rule = switch (f.type) {
                     .row => blk: {
                         const v = read(u32, row, f.offset);

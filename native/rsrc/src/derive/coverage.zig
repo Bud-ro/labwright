@@ -21,7 +21,7 @@ fn reachesUndecoded() Reach {
         for (0..Table.count) |t| {
             if (reach[t]) continue;
             const info = schema.describe(@fromBackingInt(@as(u16, @intCast(t))));
-            for (info.fields[0..info.field_count]) |f| {
+            for (info.fields) |f| {
                 if (f.type == .undecoded or (f.type == .rows and f.refers < Table.count and reach[f.refers])) {
                     reach[t] = true;
                     changed = true;
@@ -41,7 +41,7 @@ fn storedSum(doc: *const Doc, reach: *const Reach, table: Table, row: u32, depth
     const block = doc.tables[table.id()] orelse return 0;
     const at = block.bytes[@as(usize, row) * info.row_size ..];
     var sum: u64 = 0;
-    for (info.fields[0..info.field_count]) |f| {
+    for (info.fields) |f| {
         const word = at[f.offset..];
         const endian = @import("builtin").cpu.arch.endian();
         switch (f.type) {

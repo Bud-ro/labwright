@@ -25,12 +25,11 @@ pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, 
         const info = schema.describe(table);
         if (info.layer == .catalog) continue;
         const block = tables[t] orelse continue;
-        for (info.fields[0..info.field_count]) |f| {
-            const cases: []const schema.Case = if (f.cases) |c| c[0..f.case_count] else &.{};
-            const selector: ?schema.Field = if (f.selector) |name| for (info.fields[0..info.field_count]) |g| {
-                if (std.mem.orderZ(u8, g.name, name) == .eq) break g;
+        for (info.fields) |f| {
+            const selector: ?schema.Field = if (f.selector) |name| for (info.fields) |g| {
+                if (std.mem.eql(u8, g.name, name)) break g;
             } else null else null;
-            const by_case = for (cases) |c| {
+            const by_case = for (f.cases) |c| {
                 if (c.type == .text) break true;
             } else false;
             if (f.type != .text and !by_case) continue;
@@ -40,7 +39,7 @@ pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, 
                     const raw = block.bytes[r * info.row_size + sel.offset ..];
                     var v: u32 = 0;
                     for (0..sel.size) |k| v |= @as(u32, raw[k]) << @intCast(8 * k);
-                    const holds = for (cases) |c| {
+                    const holds = for (f.cases) |c| {
                         if (v & c.mask == c.value) break c.type == .text;
                     } else false;
                     if (!holds) continue;

@@ -347,7 +347,7 @@ const KeyPart = struct { offset: u16, size: u16, span: bool };
 
 fn keyParts(info: *const schema.TableInfo, out: *[max_key_parts]KeyPart) usize {
     var n: usize = 0;
-    for (info.fields[0..info.field_count]) |f| {
+    for (info.fields) |f| {
         if (f.is_key == 0 or f.is_key > max_key_parts) continue;
         out[f.is_key - 1] = .{ .offset = f.offset, .size = f.size, .span = f.type == .span };
         n = @max(n, f.is_key);

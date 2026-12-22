@@ -65,11 +65,6 @@ pub const BytesSpan = api.table.BytesSpan;
 pub const CatalogSpan = api.table.CatalogText;
 pub const Status = api.Status;
 pub const Layer = api.table.Layer;
-pub const FieldType = schema.FieldType;
-pub const Case = schema.Case;
-pub const Field = schema.Field;
-pub const FieldFlags = schema.FieldFlags;
-pub const TableInfo = schema.TableInfo;
 pub const none = api.none;
 pub const no_table = api.no_table;
 pub const no_field = api.no_field;
@@ -169,7 +164,7 @@ pub fn catalogFind(comptime t: Table, key: Key(t)) ?Row(t) {
 }
 
 /// The fields of table `t` as the declarations give them, built at compile time; static.
-pub fn describe(t: Table) *const TableInfo {
+pub fn describe(t: Table) *const schema.TableInfo {
     return schema.describe(t);
 }
 

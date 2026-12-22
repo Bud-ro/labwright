@@ -12,12 +12,12 @@ pub const rows = struct {
     pub const Table = lw.Table;
     pub const Status = lw.Status;
     pub const Layer = lw.Layer;
-    pub const FieldType = lw.FieldType;
-    pub const Field = lw.Field;
+    pub const FieldType = internal.schema.FieldType;
+    pub const Field = internal.schema.Field;
     pub const none = lw.none;
 
-    pub fn lw_describe(t: u16) ?*const lw.TableInfo {
-        return lw.describe(lw.Table.of(t) orelse return null);
+    pub fn describe(t: u16) *const internal.schema.TableInfo {
+        return internal.schema.describe(@fromBackingInt(t));
     }
 };
 
@@ -321,10 +321,10 @@ fn holdRows(t: usize, f: rows.FieldType, refers: u16) void {
 
 pub fn indexCatalog() void {
     for (0..Table.count) |t| {
-        const info = rows.lw_describe(@intCast(t)) orelse continue;
-        for (info.fields[0..info.field_count]) |f| {
+        const info = rows.describe(@intCast(t));
+        for (info.fields) |f| {
             holdRows(t, f.type, f.refers);
-            for (if (f.cases) |cs| cs[0..f.case_count] else &.{}) |k| holdRows(t, k.type, k.refers);
+            for (f.cases) |k| holdRows(t, k.type, k.refers);
         }
     }
     for (0..Table.count) |k| for (0..Table.count) |i| if (holds[i][k]) for (0..Table.count) |j| if (holds[k][j]) {

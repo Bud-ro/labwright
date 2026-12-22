@@ -18,7 +18,7 @@ fn heapSectionsAreHeaps(ctx: *Ctx) void {
     }
 }
 
-fn spanField(type_: law.lw.FieldType) bool {
+fn spanField(type_: law.rows.FieldType) bool {
     return type_ == .span or type_ == .text or type_ == .undecoded or type_ == .classed;
 }
 
@@ -33,7 +33,7 @@ fn extentsPlaceRows(ctx: *Ctx) void {
     var placed: [law.Table.count]std.DynamicBitSetUnmanaged = @splat(.{});
     defer for (&placed) |*p| p.deinit(gpa);
     for (0..law.Table.count) |t| {
-        const info = law.rows.lw_describe(@intCast(t)) orelse continue;
+        const info = law.rows.describe(@intCast(t));
         if (info.layer != .stored) continue;
         const n = (doc.rowBytes(law.Table.of(@intCast(t)).?) catch law.oom()).len / info.row_size;
         placed[t] = std.DynamicBitSetUnmanaged.initEmpty(gpa, n) catch law.oom();
@@ -45,16 +45,16 @@ fn extentsPlaceRows(ctx: *Ctx) void {
             if (law.num(e.row) < placed[e.table.id()].bit_length) placed[e.table.id()].set(law.num(e.row));
             continue;
         }
-        if (info.placed_fields == 0) ctx.fail(.extent, i, "places field {d} of {s}, whose fields are not placed", .{ e.field_index, std.mem.span(info.table) });
+        if (!info.placed_fields) ctx.fail(.extent, i, "places field {d} of {s}, whose fields are not placed", .{ e.field_index, info.table });
         const f = info.fields[law.num(e.field_index)];
         if (!spanField(f.type)) continue;
         const raw = doc.rowBytes(e.table) catch law.oom();
         const span = std.mem.bytesToValue(law.lw.BytesSpan, raw[@as(usize, law.num(e.row)) * info.row_size + f.offset ..][0..@sizeOf(law.lw.BytesSpan)]);
         if (span.len != e.len or @as(u64, e.at) + e.len > image.len or !std.mem.eql(u8, pool[span.at..][0..span.len], image[e.at..][0..e.len]))
-            ctx.fail(.extent, i, "{s}.{s} of row {d} is placed at {d}+{d}, which is not its {d} bytes", .{ std.mem.span(info.table), std.mem.span(f.name), e.row, e.at, e.len, span.len });
+            ctx.fail(.extent, i, "{s}.{s} of row {d} is placed at {d}+{d}, which is not its {d} bytes", .{ info.table, f.name, e.row, e.at, e.len, span.len });
     }
     for (placed, 0..) |p, t| {
-        if (p.bit_length != 0 and p.count() != p.bit_length) ctx.fail(.extent, law.none, "{d} rows of {s} are placed nowhere", .{ p.bit_length - p.count(), std.mem.span(law.rows.lw_describe(@intCast(t)).?.table) });
+        if (p.bit_length != 0 and p.count() != p.bit_length) ctx.fail(.extent, law.none, "{d} rows of {s} are placed nowhere", .{ p.bit_length - p.count(), law.rows.describe(@intCast(t)).table });
     }
 }
 
@@ -278,7 +278,7 @@ fn extentsNest(ctx: *Ctx) void {
         const place = &p.*[row];
         if (e.field_index.value()) |field| {
             const outside = if (e.table == .section) e.at < place.end else e.at < place.at or end > place.end;
-            if (field >= info.field_count or outside or e.at < place.fields_end or e.len == 0)
+            if (field >= info.fields.len or outside or e.at < place.fields_end or e.len == 0)
                 ctx.fail(.extent, i, "field {d} of {t} row {d} at {d}+{d}, outside its row at {d}+{d} or before the end {d} of the field before it", .{ field, e.table, row, e.at, e.len, place.at, place.end - place.at, place.fields_end });
             place.fields_end = end;
             continue;

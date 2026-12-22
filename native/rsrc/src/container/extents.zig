@@ -51,9 +51,9 @@ fn ownerDepths() Depths {
         changed = false;
         for (0..Table.count) |t| {
             const info = schema.describe(@fromBackingInt(@as(u16, @intCast(t))));
-            for (info.fields[0..info.field_count]) |f| {
+            for (info.fields) |f| {
                 if (deepen(&depths, t, f.type, f.refers)) changed = true;
-                for (if (f.cases) |cs| cs[0..f.case_count] else &.{}) |k| if (deepen(&depths, t, k.type, k.refers)) {
+                for (f.cases) |k| if (deepen(&depths, t, k.type, k.refers)) {
                     changed = true;
                 };
             }

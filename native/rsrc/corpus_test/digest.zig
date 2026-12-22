@@ -23,18 +23,18 @@ var plans: [Table.count]Plan = @splat(.{});
 
 pub fn plan() void {
     for (&plans, 0..) |*p, t| {
-        const info = rows.lw_describe(@intCast(t)) orelse continue;
+        const info = rows.describe(@intCast(t));
         p.row_size = info.row_size;
-        for (info.fields[0..info.field_count]) |f| {
+        for (info.fields) |f| {
             const part: Part = switch (f.type) {
                 .span, .undecoded, .text, .classed => .span,
-                else => if (t == Table.record.id() and std.mem.eql(u8, std.mem.span(f.name), "value")) .record_value else .plain,
+                else => if (t == Table.record.id() and std.mem.eql(u8, f.name, "value")) .record_value else .plain,
             };
             if (p.len > 0 and part == .plain and p.pieces[p.len - 1].part == .plain and p.pieces[p.len - 1].offset + p.pieces[p.len - 1].size == f.offset) {
                 p.pieces[p.len - 1].size += f.size;
                 continue;
             }
-            if (p.len == max_pieces) std.debug.panic("{s} has more than {d} fields", .{ std.mem.span(info.table), max_pieces });
+            if (p.len == max_pieces) std.debug.panic("{s} has more than {d} fields", .{ info.table, max_pieces });
             p.pieces[p.len] = .{ .offset = f.offset, .size = f.size, .part = part };
             p.len += 1;
         }
