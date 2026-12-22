@@ -14,7 +14,7 @@ extern fn libdeflate_deflate_decompress(d: *zlib.Decompressor, in: [*]const u8, 
 const first_high = 0x80;
 const eval_per_char = 64;
 
-const ShiftJis = struct {
+const shift_jis = struct {
     const single_high = 0x80;
     const halfwidth = Range{ .lo = 0xa1, .hi = 0xdf };
     const halfwidth_base = 0xff61;
@@ -31,7 +31,7 @@ const ShiftJis = struct {
     const private_use_base = 0xe000;
 };
 
-const Gbk = struct {
+const gbk = struct {
     const euro_byte = 0x80;
     const euro = 0x20ac;
     const leads = Range{ .lo = 0x81, .hi = 0xfe };
@@ -43,7 +43,7 @@ const Gbk = struct {
     const trails = 190;
 };
 
-const Big5 = struct {
+const big5 = struct {
     const leads = Range{ .lo = 0xa1, .hi = 0xf9 };
     const lead_offset = 0x81;
     const low_trails = Range{ .lo = 0x40, .hi = 0x7e };
@@ -53,7 +53,7 @@ const Big5 = struct {
     const trails = 157;
 };
 
-const EucKr = struct {
+const euc_kr = struct {
     const leads = Range{ .lo = 0x81, .hi = 0xfe };
     const lead_offset = 0x81;
     const trail_range = Range{ .lo = 0x41, .hi = 0xfe };
@@ -149,38 +149,38 @@ fn pair(cp: ?u21) ?Step {
 
 fn stepShiftJis(text: []const u8) ?Step {
     const b = text[0];
-    if (b <= ShiftJis.single_high) return single(b);
-    if (ShiftJis.halfwidth.has(b)) return .{ .code_point = @intCast(ShiftJis.halfwidth_base + @as(u32, b) - ShiftJis.halfwidth.lo), .len = 1 };
-    const lead_offset: u8 = if (ShiftJis.low_leads.has(b)) ShiftJis.low_lead_offset else if (ShiftJis.high_leads.has(b)) ShiftJis.high_lead_offset else return null;
+    if (b <= shift_jis.single_high) return single(b);
+    if (shift_jis.halfwidth.has(b)) return .{ .code_point = @intCast(shift_jis.halfwidth_base + @as(u32, b) - shift_jis.halfwidth.lo), .len = 1 };
+    const lead_offset: u8 = if (shift_jis.low_leads.has(b)) shift_jis.low_lead_offset else if (shift_jis.high_leads.has(b)) shift_jis.high_lead_offset else return null;
     if (text.len < 2) return null;
-    const trail = trailIndex(text[1], ShiftJis.low_trails, ShiftJis.high_trails, ShiftJis.low_trail_offset, ShiftJis.high_trail_offset) orelse return null;
-    const pointer = @as(u32, b - lead_offset) * ShiftJis.trails + trail;
-    if (ShiftJis.private_use.has(pointer)) return pair(@intCast(ShiftJis.private_use_base + pointer - ShiftJis.private_use.lo));
+    const trail = trailIndex(text[1], shift_jis.low_trails, shift_jis.high_trails, shift_jis.low_trail_offset, shift_jis.high_trail_offset) orelse return null;
+    const pointer = @as(u32, b - lead_offset) * shift_jis.trails + trail;
+    if (shift_jis.private_use.has(pointer)) return pair(@intCast(shift_jis.private_use_base + pointer - shift_jis.private_use.lo));
     return pair(lookup(&pages.shift_jis, pointer));
 }
 
 fn stepGbk(text: []const u8) ?Step {
     const b = text[0];
     if (b < first_high) return single(b);
-    if (b == Gbk.euro_byte) return .{ .code_point = Gbk.euro, .len = 1 };
-    if (!Gbk.leads.has(b) or text.len < 2) return null;
-    const trail = trailIndex(text[1], Gbk.low_trails, Gbk.high_trails, Gbk.low_trail_offset, Gbk.high_trail_offset) orelse return null;
-    return pair(lookup(&pages.gbk, @as(u32, b - Gbk.lead_offset) * Gbk.trails + trail));
+    if (b == gbk.euro_byte) return .{ .code_point = gbk.euro, .len = 1 };
+    if (!gbk.leads.has(b) or text.len < 2) return null;
+    const trail = trailIndex(text[1], gbk.low_trails, gbk.high_trails, gbk.low_trail_offset, gbk.high_trail_offset) orelse return null;
+    return pair(lookup(&pages.gbk, @as(u32, b - gbk.lead_offset) * gbk.trails + trail));
 }
 
 fn stepBig5(text: []const u8) ?Step {
     const b = text[0];
     if (b < first_high) return single(b);
-    if (!Big5.leads.has(b) or text.len < 2) return null;
-    const trail = trailIndex(text[1], Big5.low_trails, Big5.high_trails, Big5.low_trail_offset, Big5.high_trail_offset) orelse return null;
-    return pair(lookup(&pages.big5, @as(u32, b - Big5.lead_offset) * Big5.trails + trail));
+    if (!big5.leads.has(b) or text.len < 2) return null;
+    const trail = trailIndex(text[1], big5.low_trails, big5.high_trails, big5.low_trail_offset, big5.high_trail_offset) orelse return null;
+    return pair(lookup(&pages.big5, @as(u32, b - big5.lead_offset) * big5.trails + trail));
 }
 
 fn stepEucKr(text: []const u8) ?Step {
     const b = text[0];
     if (b < first_high) return single(b);
-    if (!EucKr.leads.has(b) or text.len < 2 or !EucKr.trail_range.has(text[1])) return null;
-    return pair(lookup(&pages.euc_kr, @as(u32, b - EucKr.lead_offset) * EucKr.trails + text[1] - EucKr.trail_offset));
+    if (!euc_kr.leads.has(b) or text.len < 2 or !euc_kr.trail_range.has(text[1])) return null;
+    return pair(lookup(&pages.euc_kr, @as(u32, b - euc_kr.lead_offset) * euc_kr.trails + text[1] - euc_kr.trail_offset));
 }
 
 fn stepWindows1252(text: []const u8) ?Step {

@@ -286,7 +286,7 @@ pub const laws = [_]law.Law{
     .{ .name = "references_resolve", .statement = "every resolved reference names an object of its oid; the unresolved ones, by kind, equal the pinned table", .needs = &.{ .reference, .object }, .check = referencesResolve, .key = .hex, .pins = &.{
         .{ .key = "0x19", .count = 2507 },
     } },
-    .{ .name = "bounded_objects_drawn", .statement = "the bounded objects with no draw row, by role, equal the pinned table", .needs = &.{ .object, .draw }, .check = boundedObjectsDrawn, .key = .enumeration, .key_enum = law.namer(law.types.ClassRole), .pins = &.{
+    .{ .name = "bounded_objects_drawn", .statement = "the bounded objects with no draw row, by role, equal the pinned table", .needs = &.{ .object, .draw }, .check = boundedObjectsDrawn, .key = .enumeration, .keyEnum = law.namer(law.types.ClassRole), .pins = &.{
         .{ .key = "unknown", .count = 1384 },
         .{ .key = "root", .count = 10067 },
         .{ .key = "structure", .count = 25681 },

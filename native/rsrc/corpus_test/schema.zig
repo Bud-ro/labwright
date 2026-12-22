@@ -71,6 +71,7 @@ const Held = struct { types: []const type, first: []const usize, count: usize };
 
 const held: Held = blk: {
     @setEvalBranchQuota(1_000_000);
+    // zlinter-disable-next-line declaration_naming - a list of types, not a type
     var list: []const type = &.{};
     for (std.enums.values(Table)) |t| {
         if (law.layerOfComptime(t) == .catalog) continue;

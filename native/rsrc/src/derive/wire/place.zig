@@ -195,13 +195,13 @@ const Placer = struct {
 
     fn extendIntoSink(p: *Placer, wire: api.Wire, path: wires.Path, sink: Rect) error{OutOfMemory}!void {
         const far = p.objectAt(wire, wire.ends.count - 1);
-        const farObj = if (far == none) none else p.graph.boundedOwner(far);
+        const far_obj = if (far == none) none else p.graph.boundedOwner(far);
         const pts = p.pts.items;
         const last = pts[pts.len - 1];
         if (path.closing) |step| {
             const horizontal = step.x != 0;
             const sgn = step.x +% step.y;
-            const face = p.inkEdge(farObj, horizontal, if (horizontal) last.y else last.x, sgn);
+            const face = p.inkEdge(far_obj, horizontal, if (horizontal) last.y else last.x, sgn);
             const from = if (horizontal) last.x else last.y;
             const ahead = if (face) |f| (f -% from) *% sgn > 0 else false;
             const at = if (ahead) face.? else from +% sgn;
@@ -217,7 +217,7 @@ const Placer = struct {
         const prior = pts[pts.len - 2];
         if (last.y == prior.y) {
             const s: i32 = if (last.x >= prior.x) 1 else -1;
-            const edge = p.inkEdge(farObj, true, last.y, s);
+            const edge = p.inkEdge(far_obj, true, last.y, s);
             const at = edge orelse mid.x;
             if (at != prior.x) {
                 pts[pts.len - 1] = .{ .x = at, .y = last.y };
@@ -225,7 +225,7 @@ const Placer = struct {
             }
         } else {
             const s: i32 = if (last.y >= prior.y) 1 else -1;
-            const edge = p.inkEdge(farObj, false, last.x, s);
+            const edge = p.inkEdge(far_obj, false, last.x, s);
             const at = edge orelse mid.y;
             if (at != prior.y) {
                 pts[pts.len - 1] = .{ .x = last.x, .y = at };

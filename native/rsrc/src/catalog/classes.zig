@@ -264,6 +264,7 @@ pub const PanelClass = enum(u16) {
     _,
 };
 
+// zlinter-disable field_naming - the members are the catalog key texts, read by @tagName; renaming them changes the catalog
 /// DRAFT: The ids of number records and of bytes records without the opcode flag.
 pub const AttributeId = enum(u16) {
     coordX = 0x000,
@@ -382,6 +383,7 @@ pub const AttributeId = enum(u16) {
     fpgaEnableBoundsMux = 0x291,
     _,
 };
+// zlinter-enable field_naming
 
 /// DRAFT: The ids of bytes records with the opcode flag.
 pub const OpcodeId = enum(u16) {
@@ -411,6 +413,7 @@ pub const OpcodeId = enum(u16) {
     _,
 };
 
+// zlinter-disable field_naming - the members are the catalog key texts, read by @tagName; renaming them changes the catalog
 /// DRAFT: The ids of reference records.
 pub const ReferenceId = enum(u16) {
     childRef = 0x019,
@@ -427,6 +430,7 @@ pub const ReferenceId = enum(u16) {
     attachmentRef = 0x28a,
     _,
 };
+// zlinter-enable field_naming
 
 /// DRAFT: The ids of list records.
 pub const ListId = enum(u16) {
@@ -446,6 +450,7 @@ pub const ListId = enum(u16) {
     _,
 };
 
+// zlinter-disable field_naming - the members are the catalog key texts, read by @tagName; renaming them changes the catalog
 /// DRAFT: The ids of token records.
 pub const TokenId = enum(u16) {
     smallValueProperty = 0x1019,
@@ -470,6 +475,7 @@ pub const TokenId = enum(u16) {
     wizID = 0x154b,
     _,
 };
+// zlinter-enable field_naming
 
 fn ClassOf(comptime heap: api.HeapKind) type {
     return switch (heap) {

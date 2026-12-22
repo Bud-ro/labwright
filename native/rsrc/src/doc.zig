@@ -258,7 +258,7 @@ pub const Doc = struct {
             } else @compileError(@tagName(t) ++ "." ++ field ++ " is not sorted");
         }
         const all = if (comptime t.isStored()) doc.rows(t) else try doc.rows(t);
-        const Order = struct {
+        const order = struct {
             fn below(key: u64, r: api.Row(t)) std.math.Order {
                 return std.math.order(key, sortKey(@field(r, field)));
             }
@@ -267,8 +267,8 @@ pub const Doc = struct {
             }
         };
         const key = sortKey(value);
-        const lo = std.sort.lowerBound(api.Row(t), all, key, Order.below);
-        const hi = lo + std.sort.lowerBound(api.Row(t), all[lo..], key, Order.above);
+        const lo = std.sort.lowerBound(api.Row(t), all, key, order.below);
+        const hi = lo + std.sort.lowerBound(api.Row(t), all[lo..], key, order.above);
         return all[lo..hi];
     }
 

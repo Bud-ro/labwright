@@ -6,7 +6,7 @@ const Doc = lw.Doc;
 const gpa = testing.allocator;
 const graph = lw.internal.derive.graph;
 const cat = lw.internal.catalog.classes;
-const class = cat.DiagramClass;
+const DiagramClass = cat.DiagramClass;
 const diagram = @import("../fixtures/diagram.zig");
 const rsrc = @import("../fixtures/rsrc.zig");
 const H = diagram.H;
@@ -16,13 +16,13 @@ const type_desc_index = diagram.type_desc_index;
 test "a constant without a type is undecoded" {
     var h: H = .{};
     defer h.deinit();
-    try h.open(class.root, 1);
-    try h.open(class.frame, 2);
-    try h.open(class.wire, 40);
-    try h.open(class.terminal_holder, 41);
-    try h.open(class.constant, 42);
+    try h.open(DiagramClass.root, 1);
+    try h.open(DiagramClass.frame, 2);
+    try h.open(DiagramClass.wire, 40);
+    try h.open(DiagramClass.terminal_holder, 41);
+    try h.open(DiagramClass.constant, 42);
     try h.number(cat.AttributeId.constValue, 2, 5);
-    try h.open(class.numeric, 43);
+    try h.open(DiagramClass.numeric, 43);
     try h.end();
     try h.end();
     try h.end();
@@ -45,13 +45,13 @@ test "a constant without a type is undecoded" {
 test "an array constant's display starts at the element value of its array's index group" {
     var h: H = .{};
     defer h.deinit();
-    try h.open(class.root, 1);
-    try h.open(class.frame, 2);
-    try h.open(class.wire, 40);
-    try h.open(class.terminal_holder, 41);
-    try h.open(class.constant, 42);
+    try h.open(DiagramClass.root, 1);
+    try h.open(DiagramClass.frame, 2);
+    try h.open(DiagramClass.wire, 40);
+    try h.open(DiagramClass.terminal_holder, 41);
+    try h.open(DiagramClass.constant, 42);
     try h.number(cat.AttributeId.constValue, 2, 5);
-    try h.open(class.array, 43);
+    try h.open(DiagramClass.array, 43);
     try h.number(cat.AttributeId.arrayElementValue, 1, 4);
     try h.group(cat.ListId.array_index);
     try h.number(cat.AttributeId.arrayElementValue, 2, shown_index);
@@ -74,13 +74,13 @@ const shown_index = 7;
 fn constantImage(values: []const []const u8) !*Doc {
     var h: H = .{};
     defer h.deinit();
-    try h.open(class.root, 1);
-    try h.open(class.frame, 2);
+    try h.open(DiagramClass.root, 1);
+    try h.open(DiagramClass.frame, 2);
     for (values, 0..) |v, i| {
         const oid: u16 = @intCast(40 + 4 * i);
-        try h.open(class.wire, oid);
-        try h.open(class.terminal_holder, oid + 1);
-        try h.open(class.constant, oid + 2);
+        try h.open(DiagramClass.wire, oid);
+        try h.open(DiagramClass.terminal_holder, oid + 1);
+        try h.open(DiagramClass.constant, oid + 2);
         try h.number(type_desc_index, 1, 3);
         try h.counted(cat.AttributeId.constValue, v);
         try h.end();
@@ -127,13 +127,13 @@ test "a cluster constant has one element per member, read by its type, and a tim
 fn constantImageOf(vctp: []const u8, dthp: []const u8, type_index: u32, values: []const []const u8) !*Doc {
     var h: H = .{};
     defer h.deinit();
-    try h.open(class.root, 1);
-    try h.open(class.frame, 2);
+    try h.open(DiagramClass.root, 1);
+    try h.open(DiagramClass.frame, 2);
     for (values, 0..) |v, i| {
         const oid: u16 = @intCast(40 + 4 * i);
-        try h.open(class.wire, oid);
-        try h.open(class.terminal_holder, oid + 1);
-        try h.open(class.constant, oid + 2);
+        try h.open(DiagramClass.wire, oid);
+        try h.open(DiagramClass.terminal_holder, oid + 1);
+        try h.open(DiagramClass.constant, oid + 2);
         try h.number(type_desc_index, 1, type_index);
         try h.counted(cat.AttributeId.constValue, v);
         try h.end();

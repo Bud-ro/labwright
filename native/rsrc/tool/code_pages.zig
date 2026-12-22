@@ -11,7 +11,7 @@ const base64_line = 96;
 const bmp_end = 0x10000;
 const exit_usage = 2;
 
-const Geometry = struct {
+const geometry = struct {
     const shift_jis_leads = 0x9f - 0x81 + 1 + 0xfc - 0xe0 + 1;
     const shift_jis_trails = 188;
     const double_byte_leads = 0xfe - 0x81 + 1;
@@ -26,11 +26,11 @@ const Geometry = struct {
 const Page = struct { name: []const u8, index: []const u8, first: u32, count: u32 };
 
 const pages = [_]Page{
-    .{ .name = "shift_jis", .index = "jis0208", .first = 0, .count = Geometry.shift_jis_leads * Geometry.shift_jis_trails },
-    .{ .name = "gbk", .index = "gb18030", .first = 0, .count = Geometry.double_byte_leads * Geometry.gbk_trails },
-    .{ .name = "big5", .index = "big5", .first = Geometry.big5_first_lead * Geometry.big5_trails, .count = (Geometry.big5_end_lead - Geometry.big5_first_lead) * Geometry.big5_trails },
-    .{ .name = "euc_kr", .index = "euc-kr", .first = 0, .count = Geometry.double_byte_leads * Geometry.euc_kr_trails },
-    .{ .name = "windows_1252", .index = "windows-1252", .first = 0, .count = Geometry.single_byte_highs },
+    .{ .name = "shift_jis", .index = "jis0208", .first = 0, .count = geometry.shift_jis_leads * geometry.shift_jis_trails },
+    .{ .name = "gbk", .index = "gb18030", .first = 0, .count = geometry.double_byte_leads * geometry.gbk_trails },
+    .{ .name = "big5", .index = "big5", .first = geometry.big5_first_lead * geometry.big5_trails, .count = (geometry.big5_end_lead - geometry.big5_first_lead) * geometry.big5_trails },
+    .{ .name = "euc_kr", .index = "euc-kr", .first = 0, .count = geometry.double_byte_leads * geometry.euc_kr_trails },
+    .{ .name = "windows_1252", .index = "windows-1252", .first = 0, .count = geometry.single_byte_highs },
 };
 
 const Wide = struct { page: usize, pointer: u32, code_point: u32 };

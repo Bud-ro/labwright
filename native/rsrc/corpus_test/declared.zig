@@ -813,7 +813,7 @@ fn polymorphicMenuTexts(ctx: *Ctx) void {
     if (menus != 1) ctx.fail(.section, law.none, "{d} CPST sections", .{menus});
 }
 
-const Guid = struct {
+const guid = struct {
     const len = 16;
     const version = 4;
     const ms_version_byte = 7;
@@ -825,10 +825,10 @@ const Guid = struct {
 };
 
 fn guidOrZero(b: []const u8) bool {
-    if (b.len != Guid.len) return false;
+    if (b.len != guid.len) return false;
     if (std.mem.allEqual(u8, b, 0)) return true;
-    if (b[Guid.variant_byte] & Guid.variant_mask != Guid.variant) return false;
-    return b[Guid.ms_version_byte] >> Guid.version_shift == Guid.version or b[Guid.big_endian_version_byte] >> Guid.version_shift == Guid.version;
+    if (b[guid.variant_byte] & guid.variant_mask != guid.variant) return false;
+    return b[guid.ms_version_byte] >> guid.version_shift == guid.version or b[guid.big_endian_version_byte] >> guid.version_shift == guid.version;
 }
 
 fn saveRecordGuids(ctx: *Ctx) void {

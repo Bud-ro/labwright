@@ -233,7 +233,7 @@ fn writeSelector(c: Ctx, S: type, F: type, comptime sel: table.Selection(Table))
 }
 
 fn writeEnum(c: Ctx, comptime name: []const u8) !void {
-    const T = h.declaredOf(name);
+    const T: type = h.declaredOf(name);
     const j = c.j;
     const info = @typeInfo(T).@"enum";
     try j.beginObject();
@@ -267,7 +267,7 @@ fn writeEnum(c: Ctx, comptime name: []const u8) !void {
 }
 
 fn writeFlags(c: Ctx, comptime name: []const u8) !void {
-    const T = h.declaredOf(name);
+    const T: type = h.declaredOf(name);
     const j = c.j;
     const info = @typeInfo(T).@"struct";
     try j.beginObject();
@@ -307,7 +307,7 @@ fn writeBit(c: Ctx, comptime name: []const u8, T: type, prefix: []const u8, comp
 }
 
 fn writeStruct(c: Ctx, comptime name: []const u8) !void {
-    const S = h.declaredOf(name);
+    const S: type = h.declaredOf(name);
     try c.j.beginObject();
     try c.field("name", name);
     try c.field("c_name", try h.cNameOf(c.g.arena, name));
@@ -434,8 +434,8 @@ fn groupOf(comptime t: Table) ?usize {
 }
 
 fn handleOut(P: type) bool {
-    const outer = @typeInfo(@typeInfo(P).optional.child).pointer.child;
-    return @typeInfo(outer) == .optional and h.formOfType(@typeInfo(@typeInfo(outer).optional.child).pointer.child) == .handle;
+    const Outer = @typeInfo(@typeInfo(P).optional.child).pointer.child;
+    return @typeInfo(Outer) == .optional and h.formOfType(@typeInfo(@typeInfo(Outer).optional.child).pointer.child) == .handle;
 }
 
 /// DRAFT: Writes the description of the declarations `g` holds the docs of: one member per line at the

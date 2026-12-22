@@ -61,13 +61,13 @@ const Work = struct {
     primitive: ?u32 = null,
 };
 
-const Evidence = graph.Evidence;
+const evidence_bit = graph.evidence_bit;
 
 fn evidenceCode(e: u8) ?types.Code {
-    if (e & Evidence.foreign != 0) return .function;
-    if (e & Evidence.path != 0) return .path;
-    if (e & Evidence.items != 0) return .enum_u16;
-    if (e & Evidence.numeric != 0) return if (e & Evidence.integer != 0) .i32 else .dbl;
+    if (e & evidence_bit.foreign != 0) return .function;
+    if (e & evidence_bit.path != 0) return .path;
+    if (e & evidence_bit.items != 0) return .enum_u16;
+    if (e & evidence_bit.numeric != 0) return if (e & evidence_bit.integer != 0) .i32 else .dbl;
     return null;
 }
 

@@ -7,6 +7,7 @@ const types = @import("../section/types.zig");
 const Table = api.Table;
 const pool = @import("pool.zig");
 
+// zlinter-disable field_naming - the members are the section tags, four characters each, read by @tagName
 /// DRAFT: The section tags the catalog holds, each named by its four characters.
 pub const TagName = enum {
     ADir,
@@ -130,6 +131,7 @@ pub const TagName = enum {
     ics8,
     vers,
 };
+// zlinter-enable field_naming
 
 /// DRAFT: A section tag, as a section's `tag` holds it.
 pub const Tag = api.Key(.tag, api.Fourcc);

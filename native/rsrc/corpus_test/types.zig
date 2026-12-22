@@ -340,7 +340,7 @@ fn connectorPatterns(ctx: *Ctx) void {
     if (pane.shape == .function and std.mem.findScalar(u32, &pane_turns, pane.b & turn_mask) == null) ctx.fail(.summary, 0, "the connector's turn is {d}", .{pane.b & turn_mask});
 }
 
-const FixedPoint = struct {
+const fixed_point = struct {
     const body = 56;
     const signed_byte = 1;
     const signed_bit = 0x40;
@@ -377,13 +377,13 @@ fn fixedPointRanges(ctx: *Ctx) void {
     for (ctx.rows(.type), 0..) |t, i| {
         if (!codeIs(t.code, .fixed_point)) continue;
         const r = ctx.bytes(t.rest);
-        if (t.shape != .other or r.len != FixedPoint.body) {
+        if (t.shape != .other or r.len != fixed_point.body) {
             ctx.fail(.type, i, "shape {s} with {d} bytes of rest", .{ @tagName(t.shape), r.len });
             continue;
         }
-        const signed = r[FixedPoint.signed_byte] & FixedPoint.signed_bit != 0;
-        const wl = std.mem.readInt(u16, r[FixedPoint.word_length..][0..2], .big);
-        const iwl = std.mem.readInt(i32, r[FixedPoint.integer_word_length..][0..4], .big);
+        const signed = r[fixed_point.signed_byte] & fixed_point.signed_bit != 0;
+        const wl = std.mem.readInt(u16, r[fixed_point.word_length..][0..2], .big);
+        const iwl = std.mem.readInt(i32, r[fixed_point.integer_word_length..][0..4], .big);
         const e = iwl - @as(i32, wl);
         if (wl == 0 or wl > 64) {
             ctx.fail(.type, i, "word length {d}", .{wl});
@@ -396,12 +396,12 @@ fn fixedPointRanges(ctx: *Ctx) void {
             .{ .m = 1, .e = e },
         };
         for (want, fixed_point_names, 0..) |w, name, k| {
-            const v = r[FixedPoint.first_value + FixedPoint.value_size * k ..][0..FixedPoint.value_size];
+            const v = r[fixed_point.first_value + fixed_point.value_size * k ..][0..fixed_point.value_size];
             const lead = std.mem.readInt(u16, v[0..2], .big);
-            const m = std.mem.readInt(i64, v[FixedPoint.value_mantissa..][0..8], .big);
-            const got: Scaled = .{ .m = m, .e = std.mem.readInt(i32, v[FixedPoint.value_integer_word_length..][0..4], .big) - @as(i32, std.mem.readInt(u16, v[FixedPoint.value_word_length..][0..2], .big)) };
+            const m = std.mem.readInt(i64, v[fixed_point.value_mantissa..][0..8], .big);
+            const got: Scaled = .{ .m = m, .e = std.mem.readInt(i32, v[fixed_point.value_integer_word_length..][0..4], .big) - @as(i32, std.mem.readInt(u16, v[fixed_point.value_word_length..][0..2], .big)) };
             if (!got.eql(w)) ctx.fail(.type, i, "the {s} is {d} * 2^{d}, not {d} * 2^{d}", .{ name, got.m, got.e, w.m, w.e });
-            if (lead > FixedPoint.negative_lead or (m < 0 and lead != FixedPoint.negative_lead)) ctx.fail(.type, i, "the {s} {d} * 2^{d} leads with {d}", .{ name, got.m, got.e, lead });
+            if (lead > fixed_point.negative_lead or (m < 0 and lead != fixed_point.negative_lead)) ctx.fail(.type, i, "the {s} {d} * 2^{d} leads with {d}", .{ name, got.m, got.e, lead });
         }
     }
 }

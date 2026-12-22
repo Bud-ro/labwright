@@ -80,7 +80,7 @@ const Facts = struct {
     evidence: u8 = 0,
 };
 
-pub const Evidence = struct {
+pub const evidence_bit = struct {
     pub const foreign = 1;
     pub const path = 2;
     pub const items = 4;
@@ -91,10 +91,10 @@ pub const Evidence = struct {
 /// DRAFT: What evidence `seen` becomes once the object's opcode record `op`, of bytes `bytes`, is read.
 pub fn evidence(seen: u8, op: cat.OpcodeId, bytes: []const u8) u8 {
     return switch (op) {
-        .symbol_name => seen | Evidence.foreign,
-        .path => seen | Evidence.path,
-        .string_table => seen | Evidence.items,
-        .format_string => if (seen & Evidence.numeric != 0) seen else if (integerFormat(bytes)) seen | Evidence.numeric | Evidence.integer else seen | Evidence.numeric,
+        .symbol_name => seen | evidence_bit.foreign,
+        .path => seen | evidence_bit.path,
+        .string_table => seen | evidence_bit.items,
+        .format_string => if (seen & evidence_bit.numeric != 0) seen else if (integerFormat(bytes)) seen | evidence_bit.numeric | evidence_bit.integer else seen | evidence_bit.numeric,
         else => seen,
     };
 }

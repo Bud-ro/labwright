@@ -8,7 +8,7 @@ const gpa = testing.allocator;
 const graph = lw.internal.derive.graph;
 const cat = lw.internal.catalog.classes;
 const structures = lw.internal.derive.structures;
-const class = cat.DiagramClass;
+const DiagramClass = cat.DiagramClass;
 const none = lw.none;
 const rsrc = @import("rsrc.zig");
 
@@ -103,7 +103,7 @@ pub const H = struct {
     }
 
     pub fn holder(h: *H, oid: u16, terminal: u16, flags: u32, top: i16, left: i16) !void {
-        try h.open(class.terminal_holder, oid);
+        try h.open(DiagramClass.terminal_holder, oid);
         try h.number(obj_flags, 4, flags);
         try h.ref(cat.ReferenceId.dcoRef, terminal);
         try h.open(primitive_terminal, terminal);
@@ -140,19 +140,19 @@ pub fn image(bd: []const u8, fp: ?[]const u8) !*Doc {
 }
 
 pub fn twoPrimitives(h: *H) !void {
-    try h.open(class.root, 1);
-    try h.open(class.frame, 2);
-    try h.open(class.primitive, 10);
+    try h.open(DiagramClass.root, 1);
+    try h.open(DiagramClass.frame, 2);
+    try h.open(DiagramClass.primitive, 10);
     try h.rect(null, 0, 0, 32, 32);
     try h.number(cat.AttributeId.primResID, 2, add_id);
     try h.holder(11, 12, sink, 2, 0);
     try h.holder(13, 14, 0, 2, 24);
     try h.end();
-    try h.open(class.primitive, 30);
+    try h.open(DiagramClass.primitive, 30);
     try h.rect(null, 0, 100, 32, 132);
     try h.holder(31, 32, sink, 2, 0);
     try h.end();
-    try h.open(class.signal, 20);
+    try h.open(DiagramClass.signal, 20);
     try h.ref(cat.ReferenceId.childRef, 13);
     try h.ref(cat.ReferenceId.childRef, 31);
     try h.number(cat.AttributeId.lastSignalKind, 2, signal_dbl);
@@ -161,7 +161,7 @@ pub fn twoPrimitives(h: *H) !void {
 }
 
 pub fn caseStructure(h: *H) !void {
-    try h.open(class.case_structure, 50);
+    try h.open(DiagramClass.case_structure, 50);
     try h.rect(null, 0, 0, 100, 100);
     try h.number(cat.AttributeId.dIdx, 1, 1);
     try h.number(cat.AttributeId.selectDefaultCase, 1, structures.no_default_frame);
@@ -177,13 +177,13 @@ pub fn caseStructure(h: *H) !void {
     try h.number(0x023, 1, 1);
     try h.close(0x19);
     try h.close(cat.ListId.selector_range_list);
-    try h.open(class.frame, 51);
-    try h.open(class.primitive, 53);
+    try h.open(DiagramClass.frame, 51);
+    try h.open(DiagramClass.primitive, 53);
     try h.rect(null, 10, 10, 42, 42);
     try h.end();
     try h.end();
-    try h.open(class.frame, 52);
-    try h.open(class.primitive, 54);
+    try h.open(DiagramClass.frame, 52);
+    try h.open(DiagramClass.primitive, 54);
     try h.rect(null, 10, 10, 42, 42);
     try h.end();
     try h.end();

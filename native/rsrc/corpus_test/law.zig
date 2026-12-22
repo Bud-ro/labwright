@@ -45,11 +45,11 @@ pub const Law = struct {
     reads_layer: ?rows.Layer = null,
     check: ?*const fn (*Ctx) void = null,
     finish: ?*const fn (*Ctx) void = null,
-    on_file: ?*const fn (*Ctx, Status) void = null,
+    onFile: ?*const fn (*Ctx, Status) void = null,
     expect: Exception = .{},
     pins: ?[]const Pin = null,
     key: KeyForm = .number,
-    key_enum: ?*const fn (u64) ?[]const u8 = null,
+    keyEnum: ?*const fn (u64) ?[]const u8 = null,
 };
 
 pub const Example = struct { file: u32, seq: u32, text: []const u8 };

@@ -66,7 +66,7 @@ const Pass = struct {
         const status = if (parsed) |_| .ok else |e| law.lw.status(e);
         for (all, 0..) |*l, i| {
             if (!pass.selected[i]) continue;
-            const on_file = l.on_file orelse continue;
+            const on_file = l.onFile orelse continue;
             var ctx: law.Ctx = .{ .doc = null, .path = path, .file = at, .law = l, .state = &w.states[i], .worker = w };
             on_file(&ctx, status);
             w.states[i].documents += 1;
@@ -144,7 +144,7 @@ fn keyText(buffer: []u8, l: *const Law, key: u64) []const u8 {
     return switch (l.key) {
         .fourcc => std.mem.print(buffer, "{s}", .{&law.fourccText(@as(u32, @truncate(key)))}) catch buffer[0..0],
         .hex => std.mem.print(buffer, "0x{x}", .{key}) catch buffer[0..0],
-        .enumeration => if (if (l.key_enum) |f| f(key) else null) |name| name else std.mem.print(buffer, "{d}", .{key}) catch buffer[0..0],
+        .enumeration => if (if (l.keyEnum) |f| f(key) else null) |name| name else std.mem.print(buffer, "{d}", .{key}) catch buffer[0..0],
         .number => std.mem.print(buffer, "{d}", .{key}) catch buffer[0..0],
         .table => if (Table.of(@intCast(key))) |t| @tagName(t) else std.mem.print(buffer, "{d}", .{key}) catch buffer[0..0],
     };
@@ -202,7 +202,7 @@ fn printMeasured(out: Out, gpa: std.mem.Allocator, l: *const Law, s: *State) !vo
 }
 
 fn inapplicable(l: *const Law, table_rows: []const u64) ?Table {
-    if (l.on_file != null) return null;
+    if (l.onFile != null) return null;
     for (l.needs) |t| {
         const empty = if (law.layerOf(t) == .catalog) catalogCount(t) == 0 else table_rows[t.id()] == 0;
         if (empty) return t;

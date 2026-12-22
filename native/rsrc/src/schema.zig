@@ -110,7 +110,7 @@ fn caseOf(c: declare.Case(Table), comptime base: FieldType) Case {
 
 fn fieldsOf(comptime m: declare.TableMeta(Table)) [fieldCount(m.row)]Field {
     @setEvalBranchQuota(1_000_000);
-    const R = m.row;
+    const R: type = m.row;
     var out: [fieldCount(m.row)]Field = undefined;
     var k = 0;
     for (@typeInfo(R).@"struct".field_names, @typeInfo(R).@"struct".field_types) |name, F| {

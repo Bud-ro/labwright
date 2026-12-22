@@ -139,8 +139,6 @@ fn stored(comptime build: anytype) fn (*Doc) Error!void {
     }.run;
 }
 
-const computeLinks = stored(diagram.links);
-const computeTypeViews = stored(type_view.build);
 const graph_released = std.math.maxInt(u32);
 
 fn buildGraph(d: *Doc) Error!void {
@@ -184,9 +182,6 @@ fn sharedGroup(comptime build: anytype, comptime user: Build) fn (*Doc) Error!vo
         }
     }.run;
 }
-
-const computeTexts = sharedGroup(diagram.textsOf, .texts);
-const computeStructures = sharedGroup(diagram.structuresOf, .structures);
 
 fn computeGroups(d: *Doc, reach: diagram.Reach, user: Build) Error!diagram.Result {
     const s = try Shared.acquire(d);
@@ -318,12 +313,12 @@ fn computeOf(comptime b: Build) fn (*Doc) Error!void {
         .parse => @compileError("the parse builds its tables with the stored tables"),
         .objects => computeObjects,
         .summary => computeSummary,
-        .texts => computeTexts,
-        .structures => computeStructures,
+        .texts => sharedGroup(diagram.textsOf, .texts),
+        .structures => sharedGroup(diagram.structuresOf, .structures),
         .constants => computeConstants,
         .graph => computeGraph,
-        .links => computeLinks,
-        .type_views => computeTypeViews,
+        .links => stored(diagram.links),
+        .type_views => stored(type_view.build),
         .utf8 => computeUtf8,
         .coverage => computeCoverage,
         .extents => computeExtents,

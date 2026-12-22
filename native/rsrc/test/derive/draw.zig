@@ -5,7 +5,7 @@ const api = lw.api;
 const graph = lw.internal.derive.graph;
 const cat = lw.internal.catalog.classes;
 const draw = lw.internal.derive.draw;
-const class = cat.DiagramClass;
+const DiagramClass = cat.DiagramClass;
 const Rect = api.table.Rect(i32);
 const diagram = @import("../fixtures/diagram.zig");
 const rsrc = @import("../fixtures/rsrc.zig");
@@ -28,8 +28,8 @@ test "frames overlap when their common area exceeds a fifth of the smaller, by e
 test "what a viewer shows leaves out the frames a structure hides, shallowest first" {
     var h: H = .{};
     defer h.deinit();
-    try h.open(class.root, 1);
-    try h.open(class.frame, 2);
+    try h.open(DiagramClass.root, 1);
+    try h.open(DiagramClass.frame, 2);
     try caseStructure(&h);
     try h.end();
     try h.end();
@@ -57,7 +57,7 @@ test "a diagram is painted with its wires before its nodes, and every class has 
     var first_node: ?usize = null;
     for (ds, 0..) |row, i| {
         const code = cat.diagramClass(@backingInt(row.object.at(objects).class_code));
-        if (code == class.signal and wire_at == null) wire_at = i;
+        if (code == DiagramClass.signal and wire_at == null) wire_at = i;
         if (row.object.at(objects).role == .node and first_node == null) first_node = i;
     }
     try testing.expect(wire_at.? < first_node.?);
@@ -76,21 +76,21 @@ const attachment_arrow = 0x0177;
 test "an arrow names the object it points at and the element frame of an array it points at" {
     var h: H = .{};
     defer h.deinit();
-    try h.open(class.root, 1);
-    try h.open(class.frame, 2);
-    try h.open(class.array, 10);
+    try h.open(DiagramClass.root, 1);
+    try h.open(DiagramClass.frame, 2);
+    try h.open(DiagramClass.array, 10);
     try h.rect(null, 0, 0, 40, 60);
-    try h.open(class.chrome, 11);
+    try h.open(DiagramClass.chrome, 11);
     try h.rect(null, 0, 0, 40, 60);
     try h.end();
-    try h.open(class.chrome, 12);
+    try h.open(DiagramClass.chrome, 12);
     try h.rect(null, 4, 10, 40, 60);
     try h.end();
     try h.end();
     try h.open(attachment_arrow, 20);
     try h.ref(cat.ReferenceId.attachedObjectRef, 10);
     try h.end();
-    try h.open(class.text_label, 30);
+    try h.open(DiagramClass.text_label, 30);
     try h.rect(null, 100, 0, 116, 40);
     try h.opcode(caption_opcode, "note");
     try h.ref(cat.ReferenceId.attachmentRef, 20);

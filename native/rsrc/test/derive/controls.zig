@@ -4,7 +4,7 @@ const testing = std.testing;
 const api = lw.api;
 const graph = lw.internal.derive.graph;
 const cat = lw.internal.catalog.classes;
-const class = cat.DiagramClass;
+const DiagramClass = cat.DiagramClass;
 const diagram = @import("../fixtures/diagram.zig");
 const H = diagram.H;
 const obj_flags = diagram.obj_flags;
@@ -14,9 +14,9 @@ const string_opcode = diagram.string_opcode;
 test "a control has its display, range and indicator bit, and the diagram node that stands for it" {
     var bd: H = .{};
     defer bd.deinit();
-    try bd.open(class.root, 1);
-    try bd.open(class.frame, 2);
-    try bd.open(class.panel_terminal, 60);
+    try bd.open(DiagramClass.root, 1);
+    try bd.open(DiagramClass.frame, 2);
+    try bd.open(DiagramClass.panel_terminal, 60);
     try bd.rect(null, 0, 0, 16, 32);
     try bd.ref(cat.ReferenceId.dcoRef, 100);
     try bd.end();
@@ -54,7 +54,7 @@ test "a control has its display, range and indicator bit, and the diagram node t
 test "an enum or ring lists its items among its object's texts, one row per item in order, an empty item kept" {
     var bd: H = .{};
     defer bd.deinit();
-    try bd.open(class.root, 1);
+    try bd.open(DiagramClass.root, 1);
     try bd.end();
     var fp: H = .{};
     defer fp.deinit();

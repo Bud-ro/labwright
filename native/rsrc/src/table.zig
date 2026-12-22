@@ -318,7 +318,7 @@ pub const TopPosition = enum(u32) {
 
 /// DRAFT: A key of catalog table `t`, held in `Backing`: an unsigned integer, or `Fourcc`.
 pub fn Key(comptime t: anytype, Backing: type) type {
-    const Int = if (Backing == Fourcc) u32 else Backing;
+    const Int: type = if (Backing == Fourcc) u32 else Backing;
     return enum(Int) {
         _,
 
@@ -351,7 +351,7 @@ pub fn Bool(T: type) type {
 /// or an unsigned integer. `o.value()` is the `?T`, `Optional(T).from(v)` the field holding `v`.
 pub fn Optional(T: type) type {
     const is_ref = @typeInfo(T) == .@"enum" and @hasDecl(T, "nullable");
-    const B = if (is_ref) u32 else T;
+    const B: type = if (is_ref) u32 else T;
     if (@typeInfo(B) != .int or @typeInfo(B).int.signedness != .unsigned) @compileError("Optional holds a Ref or an unsigned integer, not " ++ @typeName(T));
     return enum(B) {
         none = std.math.maxInt(B),
@@ -359,7 +359,7 @@ pub fn Optional(T: type) type {
 
         const Self = @This();
         /// DRAFT: What the field holds when it is not none.
-        pub const Some = T;
+        pub const Some: type = T;
         /// DRAFT: Whether the field can hold none.
         pub const nullable = true;
         /// DRAFT: The table the row belongs to, for an optional row reference.
@@ -424,7 +424,7 @@ pub fn Rect(T: type) type {
         bottom: T,
 
         /// DRAFT: The C header holds it as an array of its fields.
-        pub const c_array = T;
+        pub const CArray: type = T;
     };
 }
 
@@ -435,7 +435,7 @@ pub fn Point(T: type) type {
         y: T,
 
         /// DRAFT: The C header holds it as an array of its fields.
-        pub const c_array = T;
+        pub const CArray: type = T;
     };
 }
 
@@ -446,7 +446,7 @@ pub fn Size(T: type) type {
         height: T,
 
         /// DRAFT: The C header holds it as an array of its fields.
-        pub const c_array = T;
+        pub const CArray: type = T;
     };
 }
 
@@ -459,7 +459,7 @@ pub const Colors = extern struct {
     chrome: Optional(u32),
 
     /// DRAFT: The C header holds it as an array of its fields.
-    pub const c_array = Optional(u32);
+    pub const CArray = Optional(u32);
 };
 
 /// DRAFT: What a type of the declarations holds: a field of a row, a parameter or result of a function,
@@ -550,8 +550,8 @@ pub fn formOf(Table: type, T: type) Form(Table) {
             .{ .boolean = T.boolean_in }
         else if (@hasDecl(T, "span_kind"))
             .{ .span = .{ .kind = T.span_kind, .pool = T.span_pool } }
-        else if (@hasDecl(T, "c_array"))
-            .{ .array = .{ .element = T.c_array, .names = s.field_names } }
+        else if (@hasDecl(T, "CArray"))
+            .{ .array = .{ .element = T.CArray, .names = s.field_names } }
         else switch (s.layout) {
             .@"packed" => .flags,
             .@"extern" => if (@hasDecl(T, "table")) .{ .run = T.table } else .@"struct",
@@ -880,6 +880,7 @@ pub fn storedCount(comptime metas: anytype) usize {
 }
 
 /// DRAFT: Where the C header and the description state the groups that `buildGroups` gives.
+// zlinter-disable-next-line declaration_naming - a marker type that api/reading.zig instantiates, not a namespace
 pub const BuildGroupsHeading = struct {};
 
 /// DRAFT: The tables of module `Api` that `b` builds, in table order.

@@ -29,7 +29,7 @@ pub const parsed = blk: {
 };
 
 /// DRAFT: A list of rows for each table the parse fills, named as the table.
-const Lists = blk: {
+const Lists: type = blk: {
     var names: [parsed.len][]const u8 = undefined;
     var types: [parsed.len]type = undefined;
     var attrs: [parsed.len]std.lang.Type.Struct.FieldAttributes = undefined;

@@ -222,19 +222,19 @@ fn isHeading(comptime name: []const u8) bool {
     return false;
 }
 
-fn sectionOf(comptime name: []const u8) type {
+fn SectionOf(comptime name: []const u8) type {
     @setEvalBranchQuota(100_000);
     inline for (api.sections) |S| if (@hasDecl(S, name)) return S;
     @compileError(name ++ " is declared in no file of api.sections");
 }
 
 fn declared(comptime name: []const u8) DeclType(name) {
-    return if (comptime isHeading(name)) @field(api, name) else @field(sectionOf(name), name);
+    return if (comptime isHeading(name)) @field(api, name) else @field(SectionOf(name), name);
 }
 
 fn DeclType(comptime name: []const u8) type {
     @setEvalBranchQuota(100_000);
-    return if (isHeading(name)) type else @TypeOf(@field(sectionOf(name), name));
+    return if (isHeading(name)) type else @TypeOf(@field(SectionOf(name), name));
 }
 
 fn kindOf(comptime name: []const u8) Kind {
@@ -277,7 +277,7 @@ fn intC(T: type) []const u8 {
     };
 }
 
-fn intOf(T: type) type {
+fn IntOf(T: type) type {
     return switch (@typeInfo(T)) {
         .int => T,
         .@"enum" => |e| e.tag_type,
@@ -444,7 +444,7 @@ fn writeForward(g: *Gen, T: type) !void {
     if (comptime name.len == 0 or (kindOf(name) != .@"enum" and kindOf(name) != .flags)) return;
     const n = try cType(g.arena, T);
     if (g.emitted.contains(n)) return;
-    try g.out.print("enum {s} : {s};\ntypedef enum {s} {s};\n", .{ n, intC(intOf(T)), n, n });
+    try g.out.print("enum {s} : {s};\ntypedef enum {s} {s};\n", .{ n, intC(IntOf(T)), n, n });
     try g.emitted.put(g.arena, n, {});
 }
 
@@ -456,7 +456,7 @@ fn forwardFor(g: *Gen, T: type) !void {
     }
 }
 
-const markers = [_][]const u8{ "meta", "nullable", "table", "span_kind", "span_pool", "empty", "c_array", "boolean_in", "fourcc", "Some", "is_table", "role_unknown", "tables" };
+const markers = [_][]const u8{ "meta", "nullable", "table", "span_kind", "span_pool", "empty", "CArray", "boolean_in", "fourcc", "Some", "is_table", "role_unknown", "tables" };
 
 fn pascalOf(arena: std.mem.Allocator, snake_name: []const u8) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
@@ -504,7 +504,7 @@ fn checkNames(g: *Gen) !void {
         }
         try claim(g, &names, c, name);
         if (kind == .handle) continue;
-        const T = declared(name);
+        const T: type = declared(name);
         switch (@typeInfo(T)) {
             .@"enum" => |e| if (T != Table) inline for (e.field_names) |f| try claim(g, &names, try g.arena.print("{s}{s}", .{ try enumPrefix(g.arena, name), try upper(g.arena, f) }), name ++ "." ++ f),
             .@"struct" => |st| if (st.layout == .@"packed") inline for (st.field_names, st.field_types) |f, F| if (F == bool) try claim(g, &names, try g.arena.print("{s}{s}", .{ try flagPrefix(g.arena, name), try upper(g.arena, f) }), name ++ "." ++ f),
@@ -596,11 +596,11 @@ fn writeHeader(g: *Gen) !void {
                 try out.print("typedef struct {s} {s};\n", .{ n, n });
             },
             .scalar => {
-                const T = declared(name);
+                const T: type = declared(name);
                 const n = try cName(g.arena, name);
                 try out.writeByte('\n');
                 try blockComment(out, g.doc(name));
-                try out.print("typedef {s} {s};\n", .{ intC(intOf(T)), n });
+                try out.print("typedef {s} {s};\n", .{ intC(IntOf(T)), n });
             },
             .@"enum" => try writeEnum(g, name),
             .flags => try writeFlags(g, name),
@@ -634,13 +634,13 @@ fn blockText(g: *Gen, comptime name: []const u8) !void {
 }
 
 fn writeEnum(g: *Gen, comptime name: []const u8) !void {
-    const T = declared(name);
+    const T: type = declared(name);
     const out = g.out;
     const n = try cName(g.arena, name);
     const prefix = try enumPrefix(g.arena, name);
     try out.writeByte('\n');
     try blockComment(out, g.doc(name));
-    try out.print("typedef enum {s} : {s} {{\n", .{ n, intC(intOf(T)) });
+    try out.print("typedef enum {s} : {s} {{\n", .{ n, intC(IntOf(T)) });
     try g.emitted.put(g.arena, n, {});
     const info = @typeInfo(T).@"enum";
     var members: std.ArrayList(Member) = .empty;
@@ -734,15 +734,15 @@ fn writeRowTypes(g: *Gen) !void {
 }
 
 fn writeFlags(g: *Gen, comptime name: []const u8) !void {
-    const T = declared(name);
+    const T: type = declared(name);
     const out = g.out;
     const n = try cName(g.arena, name);
     const prefix = try flagPrefix(g.arena, name);
     try out.writeByte('\n');
     try blockComment(out, g.doc(name));
     if (!g.emitted.contains(n)) {
-        try out.print("typedef enum {s} : {s} {{\n", .{ n, intC(intOf(T)) });
-    } else try out.print("enum {s} : {s} {{\n", .{ n, intC(intOf(T)) });
+        try out.print("typedef enum {s} : {s} {{\n", .{ n, intC(IntOf(T)) });
+    } else try out.print("enum {s} : {s} {{\n", .{ n, intC(IntOf(T)) });
     const info = @typeInfo(T).@"struct";
     var members: std.ArrayList(Member) = .empty;
     const Bits = struct { name: []const u8, bit: u16 };
@@ -869,21 +869,16 @@ pub const Generator = Gen;
 pub const helpers = struct {
     pub const softTextOf = softText;
     pub const cNameOf = cName;
-    pub const snakeOf = snake;
     pub const upperOf = upper;
     pub const kind = kindOf;
     pub const declaredOf = declared;
-    pub const Kind_ = Kind;
     pub const roleUnknownIn = roleUnknown;
     pub const formOfType = formOf;
     pub const apiNameOf = apiName;
-    pub const intOfType = intOf;
     pub const cTypeOf = cType;
     pub const enumPrefixOf = enumPrefix;
     pub const flagPrefixOf = flagPrefix;
-    pub const headingOf = headingBefore;
     pub const table_metas = metas;
     pub const all_decls = order;
-    pub const open_table = OpenTable;
     pub const c_header = header_name;
 };
