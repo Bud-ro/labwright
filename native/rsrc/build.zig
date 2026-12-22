@@ -34,7 +34,7 @@ pub fn build(b: *std.Build) void {
     const laws = b.addExecutable(.{ .name = "laws", .root_module = laws_module });
     const run_laws = b.addRunArtifact(laws);
     run_laws.addPassthruArgs();
-    b.step("laws", "Hold a directory of files to the corpus laws: zig build laws -- CORPUS_DIR").dependOn(&run_laws.step);
+    b.step("laws", "Hold a directory of files to the corpus laws: zig build laws -- CORPUS_DIR; re-pin corpus_test/digests.zig: zig build laws -- --pin-digests $PWD/corpus_test/digests.zig CORPUS_DIR").dependOn(&run_laws.step);
     b.step("laws-exe", "Build the corpus laws alone").dependOn(&b.addInstallArtifact(laws, .{}).step);
     const unit_module = b.createModule(.{ .root_source_file = b.path("test/labwright_rsrc.zig"), .target = target, .optimize = optimize, .link_libc = true });
     unit_module.addImport("labwright_rsrc", library(b, target, optimize));

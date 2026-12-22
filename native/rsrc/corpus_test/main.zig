@@ -43,6 +43,7 @@ const Pass = struct {
     paths: []const []const u8,
     selected: []const bool,
     digesting: bool,
+    file_digests: []u64,
     next: std.atomic.Value(usize) = .init(0),
     parse_ns: std.atomic.Value(u64) = .init(0),
     workers: []Worker,
@@ -94,7 +95,10 @@ const Pass = struct {
             s.documents += 1;
             if (ctx.violated) s.violating += 1;
         }
-        if (pass.digesting) digest.document(&w.digests, doc);
+        if (pass.digesting) {
+            const d = digest.document(&w.digests, doc);
+            if (pass.file_digests.len != 0) pass.file_digests[at] +%= d;
+        }
         totals.document(&w.totals, doc);
         if (depth >= max_depth) return;
         const sections = law.rowsOf(w, doc, .section);
@@ -234,7 +238,7 @@ fn printList(out: Out) !void {
 }
 
 fn usage() noreturn {
-    std.debug.print("usage: laws [--law NAME]... [--measure] [--pin-digests FILE] [--show N] [--threads N] CORPUS_DIR | laws --file PATH | laws --list\n", .{});
+    std.debug.print("usage: laws [--law NAME]... [--measure] [--pin-digests FILE] [--digests] [--show N] [--threads N] CORPUS_DIR | laws [--digests] --file PATH | laws --list\n", .{});
     std.process.exit(exit_usage);
 }
 
@@ -256,6 +260,7 @@ pub fn main(init: std.process.Init) !void {
     var root: ?[]const u8 = null;
     var pinned = true;
     var pin_digests: ?[]const u8 = null;
+    var print_digests = false;
     var i: usize = 1;
     while (i < args.len) : (i += 1) {
         const arg = args[i];
@@ -282,6 +287,8 @@ pub fn main(init: std.process.Init) !void {
         } else if (std.mem.eql(u8, arg, "--pin-digests") and i + 1 < args.len) {
             i += 1;
             pin_digests = args[i];
+        } else if (std.mem.eql(u8, arg, "--digests")) {
+            print_digests = true;
         } else if (std.mem.eql(u8, arg, "--show") and i + 1 < args.len) {
             i += 1;
             shown = try std.fmt.parseInt(u32, args[i], 10);
@@ -301,7 +308,7 @@ pub fn main(init: std.process.Init) !void {
     law.pinned_run = pinned;
     law.pinning = pin_digests != null;
     law.indexCatalog();
-    const digesting = pinned and !any;
+    const digesting = (pinned or print_digests) and !any;
     if (pin_digests != null and !digesting) usage();
     digest.plan();
     totals.plan();
@@ -314,7 +321,9 @@ pub fn main(init: std.process.Init) !void {
         w.* = .{ .gpa = gpa, .io = io, .states = try arena.alloc(State, all.len), .shown_limit = shown };
         @memset(w.states, .{});
     }
-    var pass: Pass = .{ .io = io, .paths = paths, .selected = selected, .digesting = digesting, .workers = workers };
+    const file_digests = try arena.alloc(u64, if (print_digests and pinned) paths.len else 0);
+    @memset(file_digests, 0);
+    var pass: Pass = .{ .io = io, .paths = paths, .selected = selected, .digesting = digesting, .file_digests = file_digests, .workers = workers };
     var handles: [max_threads]std.Thread = undefined;
     for (workers, 0..) |*w, k| handles[k] = try std.Thread.spawn(.{}, Pass.work, .{ &pass, w });
     for (handles[0..thread_count]) |h| h.join();
@@ -339,7 +348,7 @@ pub fn main(init: std.process.Init) !void {
         for (&table_ns, w.table_nanoseconds) |*a, b| a.* += b;
         for (&digests, w.digests) |*a, b| {
             a.rows += b.rows;
-            a.hash +%= b.hash;
+            for (&a.fields, b.fields) |*x, y| x.* +%= y;
         }
     }
 
@@ -378,7 +387,10 @@ pub fn main(init: std.process.Init) !void {
         } else unreachable;
         try digest.write(io, path, &digests, observed);
         try out.print("digests of {d} tables written to {s}\n", .{ Table.count, path });
-    } else if (digesting and !try digest.check(out, &digests)) failed = true;
+    } else if (digesting and pinned and !try digest.check(out, &digests)) failed = true;
+    if (print_digests and pinned) {
+        for (paths, file_digests) |path, d| try out.print("digest 0x{x:0>16} {s}\n", .{ d, path });
+    } else if (print_digests) try digest.print(out, &digests);
     try out.print("laws {d} applicable, {d} not applicable; files {d}, documents {d} (nested {d})\n", .{ applicable, not_applicable, paths.len, documents, nested });
     try out.print("section bytes {d}  undecoded {d} ({d:.2}%)  classed {d}\n", .{ sum.inflated, sum.undecoded, if (sum.inflated == 0) 0 else 100 * @as(f64, @floatFromInt(sum.undecoded)) / @as(f64, @floatFromInt(sum.inflated)), sum.classed });
     var tables_ns: u64 = 0;
