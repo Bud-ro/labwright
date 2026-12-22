@@ -17,11 +17,10 @@ const Refs = std.atomic.Value(u32);
 pub const gpa = std.heap.c_allocator;
 /// Why building a derived table fails.
 pub const DeriveError = error{ OutOfMemory, TooLarge, Damaged };
-/// The alignment of every row a document holds.
-pub const row_align = 4;
+pub const row_align = api.table.row_align;
 
 comptime {
-    for (parsed) |t| if (@alignOf(api.Row(t)) != row_align) @compileError("a row the parse fills is not 4-aligned");
+    for (parsed) |t| if (@alignOf(api.Row(t)) != row_align) @compileError("a row the parse fills is not aligned as the document holds rows");
 }
 
 /// The rows of table `t`.

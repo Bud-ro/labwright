@@ -27,7 +27,6 @@ const width = struct {
     const waveform_head = 24;
     const error_head = 5;
     const fixed_point = 8;
-    const path_head = 8;
     const class_level = 8;
     const min_attribute = 8;
     const table_dimensions = 8;
@@ -109,9 +108,9 @@ const Walk = struct {
     }
 
     fn pathEnd(w: *Walk, at: usize) Fault!usize {
-        if (at > w.data.len or width.path_head > w.data.len - at) return w.fail(at);
+        if (at > w.data.len or types.path.body_at > w.data.len - at) return w.fail(at);
         if (!types.isPathMagic(w.data[at..][0..types.path_magic.len])) return w.fail(at);
-        return w.fixed(at + width.path_head, be32(w.data, at + width.length_word));
+        return w.fixed(at + types.path.body_at, be32(w.data, at + types.path.length_at));
     }
 
     fn member(w: *Walk, scope: Scope, index: u32, at: usize) Fault!u32 {

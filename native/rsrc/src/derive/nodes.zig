@@ -31,7 +31,7 @@ const condition_below_tunnel = 9;
 const in_place_left = 0x10000;
 const in_place_kind_mask = 0xe00000;
 const in_place_array_bits = 0x800000;
-const typedef_depth = 8;
+const typedef_depth = @import("../section/types.zig").typedef_depth;
 
 const tags = struct {
     const iuvi: api.Fourcc = .of("IUVI");

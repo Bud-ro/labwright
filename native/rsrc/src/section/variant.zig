@@ -3,6 +3,7 @@
 //! value and one per attribute, with the pool's `type_pool` and `word` rows.
 
 const std = @import("std");
+const encoding = @import("../text/encoding.zig");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const types = @import("types.zig");
@@ -19,14 +20,10 @@ const head_len = 2 * word;
 const min_attribute = 2 * word;
 const max_top = 1;
 
-const tab = 0x09;
-const line_feed = 0x0a;
-const carriage_return = 0x0d;
-const first_printable = 0x20;
 
 fn isText(bytes: []const u8) bool {
     for (bytes) |c| {
-        if (c < first_printable and c != tab and c != line_feed and c != carriage_return) return false;
+        if (encoding.isStrayControl(c)) return false;
     }
     return true;
 }

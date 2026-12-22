@@ -13,8 +13,6 @@ const gpa = doc_file.gpa;
 const none = api.none;
 
 const bubble_depth = 12;
-const printable_first = 0x20;
-const printable_end = 0x7f;
 
 pub const Out = struct {
     rows: []api.Control = &.{},
@@ -126,7 +124,7 @@ fn validItems(bytes: []const u8) bool {
         i += 1;
         if (len == 0) continue;
         if (i + len > bytes.len) return false;
-        for (bytes[i..][0..len]) |b| if (b < printable_first or b >= printable_end) return false;
+        for (bytes[i..][0..len]) |b| if (!std.ascii.isPrint(b)) return false;
         i += len;
         any = true;
     }

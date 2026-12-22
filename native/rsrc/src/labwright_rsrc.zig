@@ -79,10 +79,6 @@ pub const Error = lazy.Error;
 pub const EmitError = emit_file.Error;
 pub const EmitForm = api.EmitForm;
 
-comptime {
-    if (row_align != doc_file.row_align) @compileError("rows are not aligned as the document holds them");
-}
-
 pub const Rows = doc_file.Rows;
 pub const RowsOf = doc_file.RowsOf;
 

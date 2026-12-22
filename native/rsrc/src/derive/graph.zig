@@ -472,23 +472,18 @@ fn formatWord(rec: api.Record) bool {
     std.mem.writeInt(u32, &buf, rec.value, .big);
     const bytes = buf[buf.len - rec.extent ..];
     if (bytes[0] != percent) return false;
-    for (bytes) |b| if (b < text_first or b >= text_end) return false;
+    for (bytes) |b| if (!std.ascii.isPrint(b)) return false;
     return true;
 }
 
-const text_tab = 0x09;
-const text_lf = 0x0a;
-const text_cr = 0x0d;
-const text_first = 0x20;
-const text_end = 0x7f;
-const path_fixed = 12;
-const path_count_at = 10;
+const path_fixed = types.path.body_at + types.path.components_at;
+const path_count_at = types.path.body_at + types.path.count_at;
 
 fn recordText(bytes: []const u8) bool {
     if (bytes.len == 0) return false;
     for (bytes) |b| {
-        if (b == text_cr or b == text_tab or b == text_lf) continue;
-        if (b < text_first or b >= text_end) return false;
+        if (b == '\r' or b == '\t' or b == '\n') continue;
+        if (!std.ascii.isPrint(b)) return false;
     }
     return true;
 }
@@ -498,7 +493,7 @@ pub fn recordPath(bytes: []const u8) bool {
     if (std.mem.readInt(u16, bytes[path_count_at..][0..2], .big) == 0) return false;
     const len = bytes[path_fixed];
     if (path_fixed + 1 + @as(usize, len) > bytes.len) return false;
-    for (bytes[path_fixed + 1 ..][0..len]) |b| if (b < text_first or b >= text_end) return false;
+    for (bytes[path_fixed + 1 ..][0..len]) |b| if (!std.ascii.isPrint(b)) return false;
     return true;
 }
 

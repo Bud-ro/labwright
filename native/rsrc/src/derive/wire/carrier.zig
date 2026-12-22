@@ -10,7 +10,7 @@ const Ctx = graph.Ctx;
 const Code = types.Code;
 const none = api.none;
 
-const typedef_depth = 8;
+const typedef_depth = types.typedef_depth;
 const parent_steps = 2;
 
 const class_instance: u32 = @backingInt(types.RefnumKind.class_instance);

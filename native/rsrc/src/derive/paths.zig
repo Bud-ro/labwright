@@ -12,11 +12,7 @@ const gpa = doc_file.gpa;
 
 const Base = api.PathBase;
 
-const body = struct {
-    const type_at = 0;
-    const count_at = 2;
-    const components_at = 4;
-};
+const body = types.path;
 
 const vi_lib_prefix = "<vilib>";
 
@@ -38,7 +34,7 @@ pub fn decode(bytes: []const u8, at: u32, texts: *std.ArrayList(api.Text)) error
         try texts.append(gpa, .{ .text = .{ .at = at + @as(u32, @intCast(pos + 1)), .len = bytes[pos] } });
         pos += 1 + @as(usize, bytes[pos]);
     }
-    return baseOf(be16(bytes, body.type_at));
+    return baseOf(be16(bytes, body.base_at));
 }
 
 pub fn names(doc: *const Doc) error{OutOfMemory}![]api.LinkName {

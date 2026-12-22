@@ -20,6 +20,20 @@ pub const pre86_inline = Grammar.@"inline";
 pub const path_magics = [_]*const [4]u8{ "PTH0", "PTH1", "PTH2" };
 pub const path_magic = path_magics[0];
 
+/// The layout of a path record: its magic, the length of its body, then the body, whose base and
+/// component count head its counted components.
+pub const path = struct {
+    pub const length_at = 4;
+    pub const body_at = 8;
+    /// Offsets within the body.
+    pub const base_at = 0;
+    pub const count_at = 2;
+    pub const components_at = 4;
+};
+
+/// The most typedefs a walk follows from a type to the type it names.
+pub const typedef_depth = 8;
+
 /// Whether `bytes` are the magic of a form of a path record.
 pub fn isPathMagic(bytes: *const [4]u8) bool {
     for (path_magics) |m| if (std.mem.eql(u8, bytes, m)) return true;

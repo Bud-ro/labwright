@@ -4,6 +4,7 @@
 //! the pool.
 
 const std = @import("std");
+const encoding = @import("../text/encoding.zig");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const heap = @import("../section/heap.zig");
@@ -28,8 +29,6 @@ const transparent = struct {
     const flag_shift = 24;
 };
 
-const printable_first = 0x20;
-const printable_end = 0x7f;
 const rect_len = 8;
 const first_heap_type = 2;
 
@@ -221,14 +220,14 @@ fn rgb(value: u32) ?u32 {
 }
 
 fn printable(bytes: []const u8) bool {
-    for (bytes) |c| if (c < printable_first or c >= printable_end) return false;
+    for (bytes) |c| if (!std.ascii.isPrint(c)) return false;
     return true;
 }
 
 fn captionText(bytes: []const u8) bool {
     if (bytes.len == 0) return false;
     for (bytes) |c| {
-        if (c < printable_first and c != '\r' and c != '\t' and c != '\n') return false;
+        if (encoding.isStrayControl(c)) return false;
     }
     return true;
 }

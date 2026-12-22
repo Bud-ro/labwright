@@ -10,6 +10,7 @@ const route = @import("route.zig");
 const attach = @import("../attach.zig");
 const structures = @import("../structures.zig");
 const nodes = @import("../nodes.zig");
+const types = @import("../../section/types.zig");
 const Ctx = graph.Ctx;
 const Rect = graph.Rect;
 const Point = route.Point;
@@ -23,35 +24,18 @@ const depth_shift = 8;
 const depth_mask = 0xf;
 const min_scalar_depth = 1;
 
-const code_range = struct {
-    const first_numeric = 0x01;
-    const complex_ext = 0x0e;
-    const enum_u8 = 0x15;
-    const enum_u32 = 0x17;
-    const boolean_u16 = 0x20;
-    const boolean = 0x21;
-    const string = 0x30;
-    const path = 0x32;
-    const picture = 0x33;
-    const cluster = 0x50;
-    const cluster_variant = 0x51;
-    const variant = 0x53;
-    const measure_data = 0x54;
-};
-
-fn scalarDepth(code: u32) ?u32 {
-    if (code >= code_range.first_numeric and code <= code_range.complex_ext) return 1;
-    if (code >= code_range.enum_u8 and code <= code_range.enum_u32) return 1;
-    if (code == code_range.boolean_u16 or code == code_range.boolean) return 1;
-    if (code == code_range.string or code == code_range.path or code == code_range.picture) return 2;
-    if (code == code_range.cluster or code == code_range.cluster_variant or code == code_range.variant or code == code_range.measure_data) return 3;
-    return null;
+fn scalarDepth(code: types.Code) ?u32 {
+    return switch (code) {
+        .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .boolean_u16, .boolean => 1,
+        .string, .path, .picture => 2,
+        .cluster, .cluster_variant, .variant, .measure_data => 3,
+        else => null,
+    };
 }
 
 pub fn arrayDims(kind: u32) ?u32 {
-    const code = kind & type_mask;
     const depth = (kind >> depth_shift) & depth_mask;
-    const base = scalarDepth(code) orelse return if (depth == min_scalar_depth) 0 else null;
+    const base = scalarDepth(@fromBackingInt(@as(u8, @truncate(kind & type_mask)))) orelse return if (depth == min_scalar_depth) 0 else null;
     return if (depth < base) null else depth - base;
 }
 

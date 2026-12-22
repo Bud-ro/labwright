@@ -25,15 +25,11 @@ const boolean_len = 1;
 const timestamp_seconds = 8;
 const timestamp_len = 16;
 const ext_len = 16;
-const path_count_at = 2;
-const path_body_head = 4;
 const max_scalar = 8;
-const printable_first = 0x20;
-const printable_end = 0x7f;
 
-const path_magic = @import("../section/types.zig").path_magic;
-const path_head = 8;
-const path_fixed = 12;
+const path_magic = types.path_magic;
+const path_head = types.path.body_at;
+const path_fixed = types.path.body_at + types.path.components_at;
 
 pub const Out = struct {
     rows: []api.Constant = &.{},
@@ -351,9 +347,9 @@ fn take(bytes: []const u8, at: *usize, len: u64) ?[]const u8 {
 }
 
 fn componentsFill(body: []const u8) bool {
-    if (body.len < path_body_head) return false;
-    const count = std.mem.readInt(u16, body[path_count_at..][0..2], .big);
-    var at: usize = path_body_head;
+    if (body.len < types.path.components_at) return false;
+    const count = std.mem.readInt(u16, body[types.path.count_at..][0..2], .big);
+    var at: usize = types.path.components_at;
     for (0..count) |_| {
         if (at >= body.len) return false;
         at += 1 + @as(usize, body[at]);
@@ -365,19 +361,15 @@ fn blank(object: Optional(Ref(.object)), ty: Optional(Ref(.type))) api.Constant 
     return .{ .object = object, .type = ty, .kind = .undecoded, .reserved_1 = .zero, .reserved_2 = .zero, .first_shown = 0, .integer = 0, .number = 0, .text = .empty, .raw = .empty, .label = .empty, .format = .empty, .elements = .empty, .dimensions = .empty, .path_components = .empty, .path_base = .none, .reserved_3 = .zero, .fraction = 0 };
 }
 
-fn printable(c: u8) bool {
-    return c >= printable_first and c < printable_end;
-}
-
 pub fn pathBody(bytes: []const u8) ?Span {
     if (bytes.len < path_fixed or !std.mem.eql(u8, bytes[0..path_magic.len], path_magic)) return null;
-    const content = std.mem.readInt(u32, bytes[4..8], .big);
+    const content = std.mem.readInt(u32, bytes[types.path.length_at..][0..4], .big);
     const end: usize = @intCast(@min(path_head + @as(u64, content), bytes.len));
-    const count = std.mem.readInt(u16, bytes[10..12], .big);
+    const count = std.mem.readInt(u16, bytes[path_head + types.path.count_at ..][0..2], .big);
     if (count == 0 or path_fixed >= bytes.len) return null;
     const len = bytes[path_fixed];
     if (path_fixed + 1 + @as(usize, len) > bytes.len) return null;
-    for (bytes[path_fixed + 1 ..][0..len]) |x| if (!printable(x)) return null;
+    for (bytes[path_fixed + 1 ..][0..len]) |x| if (!std.ascii.isPrint(x)) return null;
     return .{ .at = path_head, .len = @intCast(end - path_head) };
 }
 

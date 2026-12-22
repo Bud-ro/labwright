@@ -29,8 +29,12 @@ fn inAny(ranges: []const Range, b: u8) bool {
 }
 
 const first_high = 0x80;
-const first_printable = 0x20;
 const allowed_controls = [_]u8{ '\t', '\n', '\r' };
+
+/// Whether `c` is a control character other than tab, line feed and carriage return.
+pub fn isStrayControl(c: u8) bool {
+    return c < ' ' and std.mem.indexOfScalar(u8, &allowed_controls, c) == null;
+}
 
 const DoubleByte = struct {
     encoding: Encoding,
@@ -98,7 +102,7 @@ fn readsAs(cp: DoubleByte, text: []const u8) ?u32 {
 
 fn isBinary(text: []const u8) bool {
     for (text) |b| {
-        if (b < first_printable and std.mem.indexOfScalar(u8, &allowed_controls, b) == null) return true;
+        if (isStrayControl(b)) return true;
     }
     return false;
 }
