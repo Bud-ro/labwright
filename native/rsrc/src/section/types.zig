@@ -355,8 +355,8 @@ pub const Decoder = struct {
         const code: Code = @fromBackingInt(data[at + head.code]);
         const shape = shapeOf(code);
         const labeled = flags & label_flag != 0;
-        const words_first = d.b.tables.word.items.len;
-        const texts_first = d.b.tables.text.items.len;
+        const words = d.b.begin(.word);
+        const texts = d.b.begin(.text);
         var row: Type = .{
             .code = keyOf(code),
             .flags = flags & ~@as(u8, label_flag),
@@ -473,8 +473,8 @@ pub const Decoder = struct {
                 body_end = end;
             },
         }
-        row.words = .{ .first = .of(words_first), .count = @intCast(d.b.tables.word.items.len - words_first) };
-        const extra_words_first = d.b.tables.word.items.len;
+        row.words = words.end(d.b);
+        const extra_words = d.b.begin(.word);
         if (shape != .other and shape != .typedef) rest_at = body_end;
         if (shape == .typedef) {
             if (labeled) return d.fail(at);
@@ -488,8 +488,8 @@ pub const Decoder = struct {
         if (shape == .refnum) try d.refnumTail(&row);
         if (shape == .tag) try d.tagVersion(&row);
         if (shape == .function) try d.functionTrailer(&row);
-        row.extra_words = .{ .first = .of(extra_words_first), .count = @intCast(d.b.tables.word.items.len - extra_words_first) };
-        row.texts = .{ .first = .of(texts_first), .count = @intCast(d.b.tables.text.items.len - texts_first) };
+        row.extra_words = extra_words.end(d.b);
+        row.texts = texts.end(d.b);
         const index: u32 = @intCast(d.b.tables.type.items.len);
         try d.b.tables.type.append(gpa, row);
         if (be16(data, at + head.length) != end - at) try d.b.deviateSpan(.type_length, .type, index, d.span(at + head.length, index_len));
@@ -867,14 +867,21 @@ pub fn decodePoolIn(b: *Builder, data: []const u8, base: u32, section: u32, gram
     var d = Decoder.forGrammar(b, data, base, grammar);
     defer d.deinit();
     if (data.len < pool_count_len) return d.fail(0);
-    const types_first: u32 = @intCast(b.tables.type.items.len);
+    const pool_types = b.begin(.type);
     const count = be32(data, 0);
     const end = try d.run(pool_count_len, count);
     const top = try d.topList(end);
     if (top.end != data.len) return d.fail(top.end);
     try d.bases();
+    return addPool(b, section, pool_types, count, .{ .first = .of(top.first), .count = top.count }, grammar);
+}
+
+/// Adds the type_pool row of section `section` whose `count` types begin the run `pool_types`, the
+/// rest of the run being the types nested in them, and gives its row.
+pub fn addPool(b: *Builder, section: u32, pool_types: Builder.OpenRun(.type), count: u32, top_types: api.Run(.word), grammar: Grammar) error{OutOfMemory}!u32 {
+    const all = pool_types.end(b);
     const row: u32 = @intCast(b.tables.type_pool.items.len);
-    try b.tables.type_pool.append(gpa, .{ .section = .of(section), .types = .{ .first = .of(types_first), .count = count }, .nested_count = @as(u32, @intCast(b.tables.type.items.len)) - types_first - count, .top_types = .{ .first = .of(top.first), .count = top.count }, .grammar = grammar });
+    try b.tables.type_pool.append(gpa, .{ .section = .of(section), .types = .{ .first = all.first, .count = count }, .nested_count = all.count - count, .top_types = top_types, .grammar = grammar });
     return row;
 }
 

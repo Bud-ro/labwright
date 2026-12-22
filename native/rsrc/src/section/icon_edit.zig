@@ -70,15 +70,15 @@ fn class(b: *Builder, r: *R) error{OutOfMemory}!?Class {
     if ((r.be32() orelse return null) != class_levels) return null;
     const total = r.byte() orelse return null;
     const names = r.at;
-    const first = b.tables.text.items.len;
+    const parts = b.begin(.text);
     while (true) {
         const n = r.byte() orelse return null;
         if (n == 0) break;
         try b.tables.text.append(gpa, .{ .text = .of(r.span(n) orelse return null) });
     }
-    if (r.at - names != total or b.tables.text.items.len == first) return null;
+    if (r.at - names != total or b.tables.text.items.len == parts.first) return null;
     while ((r.at - start) % name_align != 0) if ((r.byte() orelse return null) != 0) return null;
-    var c: Class = .{ .parts = .{ .first = .of(first), .count = @intCast(b.tables.text.items.len - first) }, .version = undefined, .end = 0 };
+    var c: Class = .{ .parts = parts.end(b), .version = undefined, .end = 0 };
     for (&c.version) |*v| v.* = r.be16() orelse return null;
     const len = r.be32() orelse return null;
     if (!r.need(len)) return null;

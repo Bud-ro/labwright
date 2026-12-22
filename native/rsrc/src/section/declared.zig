@@ -413,7 +413,7 @@ fn read(comptime layout: Layout, r: *R, b: *Builder, row: anytype) Error!void {
         .group => {
             const g = f.group.?.*;
             const list = &@field(b.tables, @tagName(g.table));
-            const first = list.items.len;
+            const run = b.begin(g.table);
             const n: usize = switch (g.repeat.counter) {
                 .prefix => |i| blk: {
                     const c = try r.int(i);
@@ -432,7 +432,7 @@ fn read(comptime layout: Layout, r: *R, b: *Builder, row: anytype) Error!void {
                 if (g.repeat.stride != 0) try r.zeros(start + g.repeat.stride - r.at);
                 try list.append(gpa, e);
             }
-            @field(row, g.run) = .{ .first = .of(first), .count = @intCast(list.items.len - first) };
+            @field(row, g.run) = run.end(b);
         },
     };
 }
@@ -629,10 +629,10 @@ fn pre90CHeapDecode(b: *Builder, r: *R, section: u32) Error!Head {
     var row = blank(.c_heap, section);
     if (try r.int(.be32) != r.left()) return error.Fault;
     row.rest = .of(try r.span(r.left() - table_len - word));
-    const first = b.tables.word.items.len;
+    const values = b.begin(.word);
     var table: R = .{ .d = r.d[0 .. r.d.len - word], .base = r.base, .at = r.at };
     while (table.left() != 0) try b.tables.word.append(gpa, .{ .value = try table.int(.be16) });
-    row.values = .{ .first = .of(first), .count = @intCast(b.tables.word.items.len - first) };
+    row.values = values.end(b);
     r.at = table.at;
     _ = try r.int(.be32);
     return .{ .table = .c_heap, .row = try push(&b.tables.c_heap, row) };
@@ -677,8 +677,8 @@ fn scopes(b: *Builder, r: *R, section: u32) Error!Head {
 fn paths(b: *Builder, r: *R, section: u32) Error!Head {
     var t = blank(.text_block, section);
     t.form = .paths;
-    const texts_first = b.tables.text.items.len;
-    const words_first = b.tables.word.items.len;
+    const texts = b.begin(.text);
+    const words = b.begin(.word);
     const n = try r.int(.be32);
     if (n > r.d.len) return error.Fault;
     for (0..n) |_| {
@@ -691,8 +691,8 @@ fn paths(b: *Builder, r: *R, section: u32) Error!Head {
         for (0..count) |_| try b.tables.text.append(gpa, .{ .text = .of(try r.pascal()) });
         if (r.at - start != len) return error.Fault;
     }
-    t.texts = .{ .first = .of(texts_first), .count = @intCast(b.tables.text.items.len - texts_first) };
-    t.words = .{ .first = .of(words_first), .count = @intCast(b.tables.word.items.len - words_first) };
+    t.texts = texts.end(b);
+    t.words = words.end(b);
     t.rest = .of(r.rest());
     return .{ .table = .text_block, .row = try push(&b.tables.text_block, t) };
 }
@@ -700,7 +700,7 @@ fn paths(b: *Builder, r: *R, section: u32) Error!Head {
 fn bookmarks(b: *Builder, r: *R, section: u32) Error!Head {
     var t = blank(.text_block, section);
     t.form = .bookmarks;
-    const words_first = b.tables.word.items.len;
+    const words = b.begin(.word);
     t.texts.first = .of(b.tables.text.items.len);
     t.value = try r.int(.be32);
     if (t.value > r.d.len) return error.Fault;
@@ -716,7 +716,7 @@ fn bookmarks(b: *Builder, r: *R, section: u32) Error!Head {
         try b.tables.text.append(gpa, .{ .text = .of(try r.counted()) });
     }
     t.texts.count = t.value + n;
-    t.words = .{ .first = .of(words_first), .count = @intCast(b.tables.word.items.len - words_first) };
+    t.words = words.end(b);
     t.rest = .of(r.rest());
     return .{ .table = .text_block, .row = try push(&b.tables.text_block, t) };
 }
@@ -806,7 +806,7 @@ fn pictureDecode(b: *Builder, r: *R, section: u32) Error!u32 {
     }
     if (try r.int(.be32) != crcOf(r.d[head_at .. r.at - word])) return error.Fault;
     const last = if (png) picture.iend else picture.mend;
-    const chunks_first = b.tables.picture_chunk.items.len;
+    const chunks = b.begin(.picture_chunk);
     while (true) {
         const len = try r.int(.be32);
         const type_at = r.at;
@@ -816,7 +816,7 @@ fn pictureDecode(b: *Builder, r: *R, section: u32) Error!u32 {
         try b.tables.picture_chunk.append(gpa, .{ .type = kind, .data = .of(data) });
         if (kind == last) break;
     }
-    p.chunks = .{ .first = .of(chunks_first), .count = @intCast(b.tables.picture_chunk.items.len - chunks_first) };
+    p.chunks = chunks.end(b);
     return push(&b.tables.picture, p);
 }
 
@@ -827,8 +827,8 @@ fn tagStore(b: *Builder, r: *R, section: u32, tag: Tag, ctx: Context) Error!Head
     var s = blank(.tag_store, section);
     s.form = if (diagram) .diagram else .vi;
     s.value_framing = framing;
-    const objects_first = b.tables.word.items.len;
-    const entries_first = b.tables.tag_entry.items.len;
+    const objects = b.begin(.word);
+    const entries = b.begin(.tag_entry);
     const n = try r.int(.be32);
     if (n > r.d.len) return error.Fault;
     for (0..n) |_| {
@@ -875,8 +875,8 @@ fn tagStore(b: *Builder, r: *R, section: u32, tag: Tag, ctx: Context) Error!Head
             try b.tables.tag_entry.append(gpa, e);
         }
     }
-    s.objects = .{ .first = .of(objects_first), .count = if (diagram) @intCast(b.tables.word.items.len - objects_first) else 0 };
-    s.entries = .{ .first = .of(entries_first), .count = @intCast(b.tables.tag_entry.items.len - entries_first) };
+    s.objects = if (diagram) objects.end(b) else .{ .first = .of(objects.first), .count = 0 };
+    s.entries = entries.end(b);
     s.rest = .of(r.rest());
     return .{ .table = .tag_store, .row = try push(&b.tables.tag_store, s) };
 }
@@ -1020,7 +1020,7 @@ fn metafileDecode(b: *Builder, r: *R, section: u32) Error!Head {
     if (header_size < emf.fixed_head or header_size % emf.alignment != 0 or header_size > r.d.len) return error.Fault;
     try read(layouts.metafile, r, b, &m);
     m.header_rest = .of(try r.span(header_size - emf.fixed_head));
-    const records_first = b.tables.metafile_record.items.len;
+    const records = b.begin(.metafile_record);
     while (true) {
         const kind = try r.int(.le32);
         const size = try r.int(.le32);
@@ -1029,7 +1029,7 @@ fn metafileDecode(b: *Builder, r: *R, section: u32) Error!Head {
         if (kind == emf.end_type) break;
     }
     m.rest = .of(r.rest());
-    m.records = .{ .first = .of(records_first), .count = @intCast(b.tables.metafile_record.items.len - records_first) };
+    m.records = records.end(b);
     return .{ .table = .metafile, .row = try push(&b.tables.metafile, m) };
 }
 

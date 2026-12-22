@@ -71,7 +71,7 @@ const Frame = struct {
         const count = f.be32(start + word).?;
         var d = types.Decoder.forGrammar(b, f.data, f.base, .variant);
         defer d.deinit();
-        const types_first: u32 = @intCast(b.tables.type.items.len);
+        const pool_types = b.begin(.type);
         var at = d.run(start + head_len, count) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.Fault => return null,
@@ -90,12 +90,11 @@ const Frame = struct {
             if (index.value >= count) return null;
             at = index.end;
             try b.tables.word.append(gpa, .{ .value = index.value });
-            value_row = types_first + index.value;
+            value_row = pool_types.first + index.value;
         }
-        const pool: u32 = @intCast(b.tables.type_pool.items.len);
-        try b.tables.type_pool.append(gpa, .{ .section = .of(f.section), .types = .{ .first = .of(types_first), .count = count }, .nested_count = @as(u32, @intCast(b.tables.type.items.len)) - types_first - count, .top_types = .{ .first = .of(top_first), .count = top.value }, .grammar = .variant });
+        const pool = try types.addPool(b, f.section, pool_types, count, .{ .first = .of(top_first), .count = top.value }, .variant);
         const data_at = at;
-        if (value_row) |r| at = (try data_space.ownValueEnd(b, f.data, f.base, f.version, types_first, count, r, at, f.steps)) orelse return null;
+        if (value_row) |r| at = (try data_space.ownValueEnd(b, f.data, f.base, f.version, pool_types.first, count, r, at, f.steps)) orelse return null;
         const attributes = f.be32(at) orelse return null;
         at += word;
         if (attributes > (f.data.len - at) / min_attribute) return null;

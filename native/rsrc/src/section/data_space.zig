@@ -348,7 +348,7 @@ pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, context: C
         w.top_types_count = p.top_types.count;
     }
     const indexed = m.form == .indexed;
-    const slots_first = b.tables.data_slot.items.len;
+    const slots_run = b.begin(.data_slot);
     var at: usize = 0;
     var last_end: usize = 0;
     var fault: ?usize = null;
@@ -368,10 +368,10 @@ pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, context: C
         at = step.end;
     }
     if (fault == null and at != data.len) fault = at;
-    const slots_count: u32 = @intCast(b.tables.data_slot.items.len - slots_first);
-    if (fault != null and slots_count == 0) return null;
+    const slots = slots_run.end(b);
+    if (fault != null and slots.count == 0) return null;
     const row: u32 = @intCast(b.tables.data_space.items.len);
-    try b.tables.data_space.append(gpa, .{ .section = .of(section), .slots = .{ .first = .of(slots_first), .count = slots_count }, .rest = .{ .at = base + @as(u32, @intCast(last_end)), .len = @intCast(data.len - last_end) } });
+    try b.tables.data_space.append(gpa, .{ .section = .of(section), .slots = slots, .rest = .{ .at = base + @as(u32, @intCast(last_end)), .len = @intCast(data.len - last_end) } });
     return .{ .row = row, .fault_at = fault };
 }
 

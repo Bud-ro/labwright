@@ -495,6 +495,20 @@ pub const Builder = struct {
         b.stored_len.deinit(gpa);
     }
 
+    /// The run of table `t` that starts at its present row count, closed by `end`.
+    pub fn begin(b: *const Builder, comptime t: Table) OpenRun(t) {
+        return .{ .first = @intCast(@field(b.tables, @tagName(t)).items.len) };
+    }
+    /// A run of table `t` begun at row `first`, which `end` gives with the rows added since.
+    pub fn OpenRun(comptime t: Table) type {
+        return struct {
+            first: u32,
+            pub fn end(o: @This(), b: *const Builder) api.Run(t) {
+                return .{ .first = .of(o.first), .count = @intCast(@field(b.tables, @tagName(t)).items.len - o.first) };
+            }
+        };
+    }
+
     /// Adds `data` to the pool, and gives its span.
     pub fn bytes(b: *Builder, data: []const u8) error{ OutOfMemory, TooLarge }!Span {
         const at = b.pool.items.len;

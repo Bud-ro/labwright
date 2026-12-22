@@ -563,12 +563,12 @@ fn one(c: *Cursor, terminator: usize) Error!void {
     if (be16(c.body, c.at) != entry.format) return error.Stop;
     const kind: Fourcc = @fromBackingInt(be32(c.body, c.at + 2));
     c.at += entry.head_len;
-    const parts_first = c.b.tables.link_part.items.len;
-    c.first_part = parts_first;
+    const parts = c.b.begin(.link_part);
+    c.first_part = parts.first;
     c.padded = false;
     try c.entryBody(kind);
     if (c.at > terminator) return error.Stop;
-    try c.b.tables.link.append(gpa, .{ .kind = kind, .parts = .{ .first = .of(parts_first), .count = @intCast(c.b.tables.link_part.items.len - parts_first) } });
+    try c.b.tables.link.append(gpa, .{ .kind = kind, .parts = parts.end(c.b) });
 }
 
 const Walk = struct { links: u32, stop: ?usize };
