@@ -1,6 +1,6 @@
-//! DRAFT: The zlinter rule `example_tests`: an example test, `test name { … }`, names a public function
-//! of the container it is declared in, which the documentation shows it with. A function has at most
-//! one example test, and a file at most `max_per_file`; the tests past that number are flagged.
+//! KEEP: `example_tests`: A zlinter rule that enforces any tests in a `src` file MUST demonstrate
+//! example usage. ie: `test name { ... }`. Also enforces that functions have at most one
+//! example test and a file at most `max_per_file`.
 
 pub const Config = struct {
     severity: zlinter.rules.LintProblemSeverity = .@"error",

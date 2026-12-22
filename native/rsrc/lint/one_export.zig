@@ -1,9 +1,5 @@
-//! DRAFT: The zlinter rule `one_export`: a declaration of the project is public under one name.
-//! It flags a `pub const` whose value is an identifier or a field access that names, through any
-//! private aliases, a public declaration of the project, or a private declaration that another
-//! `pub const` of the same file already names; and each `pub const` that binds a file of the project
-//! with `@import` when another `pub const` binds the same file. A declaration of the standard library
-//! or of a dependency, a call such as `Run(.x)`, and a field are not declarations of the project.
+//! KEEP: `one_export`: A zlinter rule which ensures symbols are only exported a single time.
+//! This ensures that every API from the library has a clear and obvious access point.
 
 pub const Config = struct {
     severity: zlinter.rules.LintProblemSeverity = .@"error",

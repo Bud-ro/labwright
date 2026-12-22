@@ -1,5 +1,6 @@
-//! DRAFT: The zlinter rule `doc_mark`: the first line of every doc comment block, `///` or `//!`,
-//! opens with one of the configured marks.
+//! KEEP: `doc_mark`: A zlinter rule which enforces the first line of every doc comment block,
+//! `///` or `//!`, to open with one of the configured strings. You can use this to mark
+//! APIs in a very consistent manner (such as for stability, lifecycle, etc.)
 
 pub const Config = struct {
     severity: zlinter.rules.LintProblemSeverity = .@"error",
