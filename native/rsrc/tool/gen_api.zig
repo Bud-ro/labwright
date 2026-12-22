@@ -775,18 +775,55 @@ fn writeWrapped(out: *std.Io.Writer, text: []const u8, first_col: usize, indent:
     }
 }
 
+/// DRAFT: Writes `raw` as a block comment with each paragraph and list item wrapped anew, so the line
+/// breaks of the source do not show. A list item, a blank line or a smaller indent starts a paragraph.
 fn blockComment(out: *std.Io.Writer, raw: []const u8) !void {
     if (raw.len == 0) return;
-    var it = std.mem.splitScalar(u8, raw, '\n');
-    var first = true;
-    while (it.next()) |line| {
-        if (first) try out.writeAll("/* ") else if (line.len == 0) try out.writeAll(" *") else try out.writeAll(" * ");
-        try out.writeAll(line);
-        if (it.peek() == null) try out.writeAll(" */");
-        try out.writeByte('\n');
-        first = false;
+    var lines = std.mem.splitScalar(u8, raw, '\n');
+    var opened = false;
+    var in_paragraph = false;
+    var hang: usize = 0;
+    var col: usize = 0;
+    while (lines.next()) |line| {
+        const body = std.mem.trimStart(u8, line, " ");
+        const lead = line.len - body.len;
+        if (body.len == 0) {
+            try out.writeAll("\n *");
+            in_paragraph = false;
+            continue;
+        }
+        const starts = !in_paragraph or isItem(body) or lead < hang;
+        if (starts) {
+            try out.writeAll(if (opened) "\n * " else "/* ");
+            try out.splatByteAll(' ', lead);
+            hang = lead + if (isItem(body)) std.mem.findScalar(u8, body, ' ').? + 1 else 0;
+            col = block_prefix + lead;
+        }
+        var words = std.mem.tokenizeScalar(u8, body, ' ');
+        var line_start = starts;
+        while (words.next()) |word| {
+            if (!line_start and col + 1 + word.len > block_limit) {
+                try out.writeAll("\n * ");
+                try out.splatByteAll(' ', hang);
+                col = block_prefix + hang;
+                line_start = true;
+            }
+            if (!line_start) {
+                try out.writeByte(' ');
+                col += 1;
+            }
+            try out.writeAll(word);
+            col += word.len;
+            line_start = false;
+        }
+        opened = true;
+        in_paragraph = true;
     }
+    try out.writeAll(" */\n");
 }
+
+const block_prefix = " * ".len;
+const block_limit = 104;
 
 const width = 120;
 

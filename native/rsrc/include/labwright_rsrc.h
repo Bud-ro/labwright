@@ -30,34 +30,30 @@ extern "C" {
 /* labwright_rsrc reads and writes the RSRC files of LabVIEW VIs, controls and libraries, and derives
  * from them what a program needs to show or convert such a file.
  *
- * The header needs C23 or C++11, because its enumerations state their underlying type. A field of a
- * row is declared with the enumeration it holds and keeps that enumeration's width.
+ * The header needs C23 or C++11, because its enumerations state their underlying type. A field of a row
+ * is declared with the enumeration it holds and keeps that enumeration's width.
  *
- * Comments. tool/gen_api.zig generates this header from src/c.zig and src/labwright_rsrc.zig,
- * whose doc comments are the reader's documentation. It writes the same declarations and comments
- * to description/labwright_rsrc.json, from which the bindings for other languages are generated. In
- * this header:
- *   - The comment of a row struct documents its table. Where several tables share one row struct,
- *     each table's comment is on its value of lw_table: the row type's name, a colon, then the text.
- *     Every other value of lw_table carries only the name of its row type.
+ * Comments. This header is generated. The same declarations and comments are written to
+ * description/labwright_rsrc.json, from which the bindings for other languages are generated. In this
+ * header:
+ *   - The comment of a row struct documents its table. Where several tables share one row struct, each
+ *     table's comment is on its value of lw_table: the row type's name, a colon, then the text. Every
+ *     other value of lw_table carries only the name of its row type.
  *   - A run of rows, x_first and x_count, is one field named x. Its comment is on x_first.
- *   - An array member's comment begins with the names of its elements, separated by commas and ended
- *     by a colon. The rest is the comment of each element. The description counts each element as a
- *     field of its own where it numbers fields (lw_refusal.field_index, lw_extent.field_index).
+ *   - An array member's comment begins with the names of its elements, separated by commas and ended by
+ *     a colon. The rest is the comment of each element. The description counts each element as a field
+ *     of its own where it numbers fields (lw_refusal.field_index, lw_extent.field_index).
  *   - An enumeration whose comment begins "Bits of" is a set of flags, and its name ends in _flags.
  *   - The values of an enumeration lw_x are named LW_X_ and a name. The values of a set of flags
- *     lw_x_flags are named LW_X_FLAG_ and a name. A binding names a value by the name alone. The
- *     values of lw_table (LW_T_), of the row enumerations (LW_NO_) and LW_NONE, LW_NO_TABLE and
- *     LW_NO_FIELD are named otherwise.
- *   - A field's comment may begin with a kind that its declaration does not show: "text:" for a span
- *     of text, "undecoded:" for a span of undecoded bytes and "classed:" for a span of classed bytes.
- *     The comment is the kind alone when nothing else needs saying. The description gives the kind as
- *     the field's type.
- *   - A value's comment ends "; not observed" when no examined file holds it, or is "not observed"
- *     alone, which the description gives as the value's "observed".
- *   - A value's comment ends "; role not known" when the reader isolates it but its role is not
- *     known, or is "role not known" alone, which the description gives as the value's
- *     "role_unknown".
+ *     lw_x_flags are named LW_X_FLAG_ and a name. A binding names a value by the name alone. The values
+ *     of lw_table (LW_T_), of the row enumerations (LW_NO_) and LW_NONE, LW_NO_TABLE and LW_NO_FIELD
+ *     are named otherwise.
+ *   - A field's comment may begin with a kind that its declaration does not show: "text:" for a span of
+ *     text, "undecoded:" for a span of undecoded bytes and "classed:" for a span of classed bytes. The
+ *     comment is the kind alone when nothing else needs saying. The description gives the kind as the
+ *     field's type.
+ *   - A value's comment ends "; role not known" when the reader isolates it but its role is not known,
+ *     or is "role not known" alone, which the description gives as the value's "role_unknown".
  *   - A declaration whose name and type say all there is to say has no comment.
  *   - The first sentence of a comment is a complete summary. The bindings show it alone first.
  *
@@ -67,136 +63,125 @@ extern "C" {
  *     reader does not interpret.
  *   - "role not known": a field the reader isolates and writes back but whose meaning is not known.
  *   - "not established": a reading that the evidence does not settle.
- *   - "observed": a statement about the files examined. It is not a rule, and the reader does not
- *     rely on it.
- *   - "not observed": a value that the reading of the format defines but that no examined file
- *     holds. A corpus law fails when a file holds such a value, so the mark stays true.
+ *   - "observed": a statement about the files examined. It is not a rule, and the reader does not rely
+ *     on it.
  * These terms are the TODO markers of the format work: a search for them lists the open questions.
  *
  * Table conventions. A comment states only where a field departs from these.
- *   - Rows. Rows are numbered from 0. A field that holds a row has its table's row type
- *     (lw_frame_row). It is named for that table (frame), for the table after a qualifier
- *     (default_frame, net_type), or for the part the row plays (parent, owner). Where that name would
- *     also name a value of a related table, it ends in _row (lw_control.label_row beside
- *     lw_object.label). A number that is not a row is never named for a table alone
- *     (lw_primitive_terminal.terminal_index).
+ *   - Rows. Rows are numbered from 0. A field that holds a row has its table's row type (lw_frame_row).
+ *     It is named for that table (frame), for the table after a qualifier (default_frame, net_type), or
+ *     for the part the row plays (parent, owner). Where that name would also name a value of a related
+ *     table, it ends in _row (lw_control.label_row beside lw_object.label). A number that is not a row
+ *     is never named for a table alone (lw_primitive_terminal.terminal_index).
  *   - None. A row field that can name no row holds LW_NONE and the description marks it optional, and
- *     its comment says when. A row field without the mark always names a row. A narrower field that
- *     can hold no value holds all ones (LW_NO_TABLE, LW_NO_FIELD) and is marked the same way. A field
- *     that holds one row or none is a row field, never a run.
+ *     its comment says when. A row field without the mark always names a row. A narrower field that can
+ *     hold no value holds all ones (LW_NO_TABLE, LW_NO_FIELD) and is marked the same way. A field that
+ *     holds one row or none is a row field, never a run.
  *   - Runs. A run of rows is two members, x_first and x_count, where x names what the rows are. An
  *     empty run has x_count 0. A member named x_count with no x_first beside it is a count, not a run.
- *   - Counting. A place, index or position is counted from 0 or from 1, as its comment says. An
- *     offset (a field named offset or at, or ending in _offset or _at) counts bytes from 0, from the
- *     start that its comment names.
- *   - Rectangles. Coordinates are pixels, x to the right and y downward. A rectangle's right and
- *     bottom are one past its last column and row. A derived row holds a rectangle as left, top,
- *     right, bottom. A stored row keeps the file's order, which the member names show (rect_top,
- *     rect_left, rect_bottom, rect_right).
- *   - Byte order. Integers in rows are in the machine's byte order. Integers in the file are
- *     big-endian unless the comment of the struct, of its form or of the field says otherwise.
+ *   - Counting. A place, index or position is counted from 0 or from 1, as its comment says. An offset
+ *     (a field named offset or at, or ending in _offset or _at) counts bytes from 0, from the start
+ *     that its comment names.
+ *   - Rectangles. Coordinates are pixels, x to the right and y downward. A rectangle's right and bottom
+ *     are one past its last column and row. A derived row holds a rectangle as left, top, right,
+ *     bottom. A stored row keeps the file's order, which the member names show (rect_top, rect_left,
+ *     rect_bottom, rect_right).
+ *   - Byte order. Integers in rows are in the machine's byte order. Integers in the file are big-endian
+ *     unless the comment of the struct, of its form or of the field says otherwise.
  *   - Bytes not understood. A stored field named for an offset n holds the bytes at offset n of the
  *     record its table reads, or of the part its name begins with: trailer_unknown_4 lies at offset 4
- *     of the trailer. An unknown_n field has a role not known. A zero_n field holds zero in every
- *     file, which a corpus law checks. A digest_n, flags_n or length_n field has a known kind and a
- *     role not known. A rectangle whose role is not known is unknown_rect_top and so on.
- *     The description marks role_unknown exactly the fields whose role is not known: the unknown_ and
- *     zero_ fields, and the runs and spans whose comment says "role not known". A comment on such a
- *     field says only what else is known. A field named reserved, or reserved_1, reserved_2 and so
- *     on, is padding that the file does not hold, and is zero. An undecoded field that follows or
- *     lies between what a row reads is named rest, except where a row holds two (lw_image.head,
- *     lw_metafile.header_rest).
+ *     of the trailer. An unknown_n field has a role not known. A zero_n field holds zero in every file,
+ *     which a corpus law checks. A digest_n, flags_n or length_n field has a known kind and a role not
+ *     known. A rectangle whose role is not known is unknown_rect_top and so on. The description marks
+ *     role_unknown exactly the fields whose role is not known: the unknown_ and zero_ fields, and the
+ *     runs and spans whose comment says "role not known". A comment on such a field says only what else
+ *     is known. A field named reserved, or reserved_1, reserved_2 and so on, is padding that the file
+ *     does not hold, and is zero. An undecoded field that follows or lies between what a row reads is
+ *     named rest, except where a row holds two (lw_image.head, lw_metafile.header_rest).
  *   - File layout. Where a stored row's comment also says how the file encodes the row, that part
- *     follows a line "File layout:", after what the row holds. A program that only reads rows can
- *     skip it.
+ *     follows a line "File layout:", after what the row holds. A program that only reads rows can skip
+ *     it.
  *
  * Overview.
  *
  * Files. An RSRC file is a container of sections. Each section has a four-character section tag (an
- *   lw_fourcc) and an integer id. The sections of one tag form a block. A section may have a name,
- *   and may be stored compressed with zlib. lw_file describes the container and says how it is laid
- *   out; lw_section describes each section; LW_T_TAG documents every section tag the reader knows.
- *   A file may also be carried in a PNG image, which lw_parse unwraps.
- * Head rows and runs. Each section has exactly one head row: row lw_section.body of the table
- *   lw_section.body_table. A section that the reader does not read has its head row in LW_T_OPAQUE.
- *   A section that holds a whole RSRC file, such as an Express VI instance or a library member, has
- *   body_table LW_T_FILE, and lw_open gives the document inside it. A head row owns runs of rows in
- *   other tables: a heap owns its records, a type pool its types. The rows of one owner are
- *   contiguous and in file order.
- * Heaps and objects. The block diagram and the front panel are each a heap: a stream of records
- *   (LW_T_RECORD) that nest into a tree. An object record opens an object. Each object has an object
- *   id, its oid, unique within the file, and an object class; LW_T_CLASS documents the class codes of
- *   each heap. The other records inside an object are its attributes, lists and references, and
- *   LW_T_ATTRIBUTE documents their ids. LW_T_OBJECT is the tree of the objects of both heaps.
- * Types. Types are kept in type pools (LW_T_TYPE_POOL), and each type is a row of LW_T_TYPE. A type
- *   index counts the types of one pool from 0: type index i of a pool is row types_first + i. Some
- *   places hold a top-level position instead: a position counted from 1 in the pool's top-level
- *   list, whose entries are type indices. LW_T_TYPE_VIEW resolves typedefs and lists the members of
- *   clusters and the parameters of functions.
- * Flattened values. A flattened value is a value written as bytes by its type, the way the file
- *   stores default values, constants and variants. A span of flattened bytes (lw_constant.raw,
- *   lw_data_slot.value, lw_variant.data) holds exactly the bytes the file holds. The reader decodes
- *   values of the kinds lw_constant_kind names; it leaves other values undecoded.
- *   File layout: a value is flattened by its type, big-endian. A packed word is a u16, or 4 bytes
- *   with the high bit set to carry the value in the low 31 bits.
- *   - a number, a number with units, an enum or a boolean: the value, in the bytes
- *     lw_type_code.width gives;
+ * lw_fourcc) and an integer id. The sections of one tag form a block. A section may have a name, and
+ * may be stored compressed with zlib. lw_file describes the container and says how it is laid out;
+ * lw_section describes each section; LW_T_TAG documents every section tag the reader knows. A file may
+ * also be carried in a PNG image, which lw_parse unwraps. Head rows and runs. Each section has exactly
+ * one head row: row lw_section.body of the table lw_section.body_table. A section that the reader does
+ * not read has its head row in LW_T_OPAQUE. A section that holds a whole RSRC file, such as an Express
+ * VI instance or a library member, has body_table LW_T_FILE, and lw_open gives the document inside it.
+ * A head row owns runs of rows in other tables: a heap owns its records, a type pool its types. The
+ * rows of one owner are contiguous and in file order. Heaps and objects. The block diagram and the
+ * front panel are each a heap: a stream of records (LW_T_RECORD) that nest into a tree. An object
+ * record opens an object. Each object has an object id, its oid, unique within the file, and an object
+ * class; LW_T_CLASS documents the class codes of each heap. The other records inside an object are its
+ * attributes, lists and references, and LW_T_ATTRIBUTE documents their ids. LW_T_OBJECT is the tree of
+ * the objects of both heaps. Types. Types are kept in type pools (LW_T_TYPE_POOL), and each type is a
+ * row of LW_T_TYPE. A type index counts the types of one pool from 0: type index i of a pool is row
+ * types_first + i. Some places hold a top-level position instead: a position counted from 1 in the
+ * pool's top-level list, whose entries are type indices. LW_T_TYPE_VIEW resolves typedefs and lists the
+ * members of clusters and the parameters of functions. Flattened values. A flattened value is a value
+ * written as bytes by its type, the way the file stores default values, constants and variants. A span
+ * of flattened bytes (lw_constant.raw, lw_data_slot.value, lw_variant.data) holds exactly the bytes the
+ * file holds. The reader decodes values of the kinds lw_constant_kind names; it leaves other values
+ * undecoded. File layout: a value is flattened by its type, big-endian. A packed word is a u16, or 4
+ * bytes with the high bit set to carry the value in the low 31 bits.
+ *   - a number, a number with units, an enum or a boolean: the value, in the bytes lw_type_code.width
+ *     gives;
  *   - a string, picture or tag: a u32 length and the bytes;
  *   - a path: the characters PTH0, PTH1 or PTH2, a u32 length and the bytes;
  *   - a C string, an array data pointer and a pointer to a type: a u32;
  *   - an array: a u32 size per dimension, then the elements;
  *   - a cluster: the members in order;
  *   - a typedef: the base's value;
- *   - a variant: a u32 version word. Then, from LabVIEW 8.6, a packed word, the top-level
- *     position of its type (0 for an empty variant), and the value of that type; before 8.6, and
- *     inside a variant that is flattened with its own types, a u32 count, that many types, a packed
- *     word that is 0 when no value follows, and otherwise a packed type index and the value. Then a
- *     u32 count of attributes, and for each a u32-counted name and a variant;
- *   - measure data, by its flavor: a waveform is a 16-byte timestamp t0, an f64 dt, a u32 count,
- *     the samples, an error cluster and a variant, an error cluster being a u8 status, an i32 code
- *     and a u32-counted source; a timestamp is 16 bytes; a digital table is a u32 count, that many
- *     u32 transitions, a u32 row count, a u32 column count and a byte per cell; a digital waveform
- *     puts a digital table where a waveform has its count and samples; dynamic data is a u32 count
- *     and that many waveforms of f64 samples;
- *   - a refnum: a u32, except a refnum of kind imaq, visa, ivi or user_defined_tag, which is a
- *     u32 length and the bytes; of kind user_defined_tag_flattened, three u32-counted texts, a u32
- *     and a fourth u32-counted text; of kind class_instance, a u32 count of levels and, when it is
- *     not 0, a Pascal library name padded to four bytes, four u16 version words per level and,
- *     unless the one level's version is zero, one u32-counted run of bytes per level;
+ *   - a variant: a u32 version word. Then, from LabVIEW 8.6, a packed word, the top-level position of
+ *     its type (0 for an empty variant), and the value of that type; before 8.6, and inside a variant
+ *     that is flattened with its own types, a u32 count, that many types, a packed word that is 0 when
+ *     no value follows, and otherwise a packed type index and the value. Then a u32 count of
+ *     attributes, and for each a u32-counted name and a variant;
+ *   - measure data, by its flavor: a waveform is a 16-byte timestamp t0, an f64 dt, a u32 count, the
+ *     samples, an error cluster and a variant, an error cluster being a u8 status, an i32 code and a
+ *     u32-counted source; a timestamp is 16 bytes; a digital table is a u32 count, that many u32
+ *     transitions, a u32 row count, a u32 column count and a byte per cell; a digital waveform puts a
+ *     digital table where a waveform has its count and samples; dynamic data is a u32 count and that
+ *     many waveforms of f64 samples;
+ *   - a refnum: a u32, except a refnum of kind imaq, visa, ivi or user_defined_tag, which is a u32
+ *     length and the bytes; of kind user_defined_tag_flattened, three u32-counted texts, a u32 and a
+ *     fourth u32-counted text; of kind class_instance, a u32 count of levels and, when it is not 0, a
+ *     Pascal library name padded to four bytes, four u16 version words per level and, unless the one
+ *     level's version is zero, one u32-counted run of bytes per level;
  *   - a fixed-point number: 8 bytes;
  *   - a pointer (code 0x80): nothing from LabVIEW 8.6, a u32 before;
- *   - a block or an aligned block: as many bytes as its descriptor gives; a repeated block: the
- *     value of the type it holds, as many times as its descriptor gives;
+ *   - a block or an aligned block: as many bytes as its descriptor gives; a repeated block: the value
+ *     of the type it holds, as many times as its descriptor gives;
  *   - void, a void block and an alignment marker: nothing.
  *   The reader measures no value of another type.
  * Links. The links (LW_T_LINK) are the file's dependencies, such as the VIs it calls, the shared
- *   libraries it calls into and the LabVIEW classes it uses. Each has names and paths.
- * Where to start. A program that shows or converts a file needs only the derived tables, and enters
- *   them at LW_T_SUMMARY, which has one row. lw_summary.diagram and lw_summary.panel are the roots of
- *   the two object trees, lw_summary.connector is the connector pane's type, and
- *   lw_summary.version_row is the version that saved the file. The other tables to read are
- *   LW_T_CONTROL (the front panel's controls), LW_T_NODE, LW_T_TERMINAL, LW_T_WIRE and LW_T_WIRE_END
- *   (the block diagram), LW_T_CONSTANT (diagram constants and default values), LW_T_TYPE_VIEW,
- *   LW_T_LINK_NAME, LW_T_LINK_PATH, LW_T_LABEL, and LW_T_DRAW (what to paint, in order). Each of
- *   their rows names its object, a row of LW_T_OBJECT.
- * Text. A text span of a document's rows holds the bytes the file holds,
- *   in the code page lw_summary.text_encoding names. To read it as UTF-8, call
- *   lw_find(doc, LW_T_UTF8_TEXT, ((uint64_t)span.at << 32) | span.len). The row found holds the
- *   text in UTF-8. When no row is found, the text is ASCII. lw_utf8_text.utf8 and every text of a
- *   catalog row are UTF-8.
- * Pools and offsets. A span's `at` is an offset in the document's byte pool (lw_pool), not in the
- *   file. LW_T_EXTENT places stored rows in the file lw_emit writes in the LW_EMIT_FORM_INFLATED
- *   form. lw_coverage.stored_at places a section in the bytes given to lw_parse.
- * Not understood. From the largest to the smallest grain: a section with its head row in
- *   LW_T_OPAQUE (LW_T_FAULT says why when a reading failed); an undecoded span; a classed span; a
- *   field whose role is not known. LW_T_COVERAGE counts the undecoded bytes of each section, and
- *   LW_T_UNDECODED_RANGE places them and says why each counts. Neither counts classed bytes, nor
- *   fields whose role is not known.
+ * libraries it calls into and the LabVIEW classes it uses. Each has names and paths. Where to start. A
+ * program that shows or converts a file needs only the derived tables, and enters them at LW_T_SUMMARY,
+ * which has one row. lw_summary.diagram and lw_summary.panel are the roots of the two object trees,
+ * lw_summary.connector is the connector pane's type, and lw_summary.version_row is the version that
+ * saved the file. The other tables to read are LW_T_CONTROL (the front panel's controls), LW_T_NODE,
+ * LW_T_TERMINAL, LW_T_WIRE and LW_T_WIRE_END (the block diagram), LW_T_CONSTANT (diagram constants and
+ * default values), LW_T_TYPE_VIEW, LW_T_LINK_NAME, LW_T_LINK_PATH, LW_T_LABEL, and LW_T_DRAW (what to
+ * paint, in order). Each of their rows names its object, a row of LW_T_OBJECT. Text. A text span of a
+ * document's rows holds the bytes the file holds, in the code page lw_summary.text_encoding names. To
+ * read it as UTF-8, call lw_find(doc, LW_T_UTF8_TEXT, ((uint64_t)span.at << 32) | span.len). The row
+ * found holds the text in UTF-8. When no row is found, the text is ASCII. lw_utf8_text.utf8 and every
+ * text of a catalog row are UTF-8. Pools and offsets. A span's `at` is an offset in the document's byte
+ * pool (lw_pool), not in the file. LW_T_EXTENT places stored rows in the file lw_emit writes in the
+ * LW_EMIT_FORM_INFLATED form. lw_coverage.stored_at places a section in the bytes given to lw_parse.
+ * Not understood. From the largest to the smallest grain: a section with its head row in LW_T_OPAQUE
+ * (LW_T_FAULT says why when a reading failed); an undecoded span; a classed span; a field whose role is
+ * not known. LW_T_COVERAGE counts the undecoded bytes of each section, and LW_T_UNDECODED_RANGE places
+ * them and says why each counts. Neither counts classed bytes, nor fields whose role is not known.
  * Versions. A LabVIEW version is written major.minor, as 8.6 or 10.0. lw_version_word says how a
- *   version word holds it. These versions change the layout of the file:
- *   - 8.6: one type pool per file (the VCTP section) replaces the types each section carried;
- *     a label's text is in the heap, not in a TRec section; a diagram structure's bounds are added
- *     to its children's.
+ * version word holds it. These versions change the layout of the file:
+ *   - 8.6: one type pool per file (the VCTP section) replaces the types each section carried; a label's
+ *     text is in the heap, not in a TRec section; a diagram structure's bounds are added to its
+ *     children's.
  *   - 10.0: a control or diagram constant no longer names its default value in the data space by a
  *     tdOffset attribute, and most entries of the data space are blocks of the compiled data space.
  *   Link grammars change at further versions, as lw_link_slot says. */
@@ -249,9 +234,9 @@ typedef uint32_t lw_fourcc;
 /* The bits of an IEEE single-precision float. Read it in C by copying the bits into a float. */
 typedef uint32_t lw_float_bits;
 
-/* A LabVIEW version held in a word: the major version as a BCD byte in bits 24 to 31, the minor in
- * bits 20 to 23, the patch in bits 16 to 19, the stage byte (lw_version_stage) in bits 8 to 15 and the
- * build byte in bits 0 to 7. 0x08608001 is 8.6 release build 1. */
+/* A LabVIEW version held in a word: the major version as a BCD byte in bits 24 to 31, the minor in bits
+ * 20 to 23, the patch in bits 16 to 19, the stage byte (lw_version_stage) in bits 8 to 15 and the build
+ * byte in bits 0 to 7. 0x08608001 is 8.6 release build 1. */
 typedef uint32_t lw_version_word;
 
 /* The stage byte of a version word. */
@@ -262,13 +247,13 @@ typedef enum lw_version_stage : uint8_t {
   LW_VERSION_STAGE_RELEASE = 128
 } lw_version_stage;
 
-/* A type index: a type of a pool counted from 0, type index i being row types_first + i of
- * LW_T_TYPE. The description's types_in of the row's table says which pool. */
+/* A type index: a type of a pool counted from 0, type index i being row types_first + i of LW_T_TYPE.
+ * The description's types_in of the row's table says which pool. */
 typedef uint32_t lw_type_index;
 
-/* A top-level position: an entry of a pool's top-level list counted from 1, position p being the
- * type index that row top_types_first + p - 1 of LW_T_WORD holds. The description's types_in of the
- * row's table says which pool. */
+/* A top-level position: an entry of a pool's top-level list counted from 1, position p being the type
+ * index that row top_types_first + p - 1 of LW_T_WORD holds. The description's types_in of the row's
+ * table says which pool. */
 typedef uint32_t lw_top_position;
 
 /* A type code: the key of a row of LW_T_TYPE_CODE. */
@@ -281,34 +266,35 @@ typedef uint16_t lw_class_code_key;
 
 /* These rules hold for every function below; a function's comment adds only what is its own.
  *
- * Out-parameters. On success a function writes every out-parameter it was given. On failure it sets
- * an out-parameter that receives a document or an edit to null, and leaves the others unchanged
- * unless its comment says otherwise.
+ * Out-parameters. On success a function writes every out-parameter it was given. On failure it sets an
+ * out-parameter that receives a document or an edit to null, and leaves the others unchanged unless its
+ * comment says otherwise.
  *
  * Null pointers. A null pointer where a function needs one is LW_STATUS_BAD_ARGUMENT. A function that
  * returns no status says what it returns instead. lw_retain, lw_release and lw_edit_abort do nothing
  * with a null pointer.
  *
- * Ownership. lw_parse and lw_edit_commit give a new document that holds one reference, which belongs
- * to the caller. lw_retain adds a reference and lw_release drops one. The last lw_release frees the
- * document. Every pointer obtained from a document (its rows, its pool, an inner document from
- * lw_open) stays valid until the document is freed. Catalog rows and the catalog pool are static: they
- * stay valid for the life of the process.
+ * Ownership. lw_parse and lw_edit_commit give a new document that holds one reference, which belongs to
+ * the caller. lw_retain adds a reference and lw_release drops one. The last lw_release frees the
+ * document. Every pointer obtained from a document (its rows, its pool, an inner document from lw_open)
+ * stays valid until the document is freed. Catalog rows and the catalog pool are static: they stay
+ * valid for the life of the process.
  *
  * Threading. Every function may be called from any thread. lw_retain and lw_release are atomic. Any
- * number of threads may read one document at the same time, including first calls that build a
- * derived table: one thread builds it and the others wait for it. A thread must not drop the last
- * reference to a document while another thread still uses the document. An lw_edit must be used by
- * one thread at a time.
+ * number of threads may read one document at the same time, including first calls that build a derived
+ * table: one thread builds it and the others wait for it. A thread must not drop the last reference to
+ * a document while another thread still uses the document. An lw_edit must be used by one thread at a
+ * time.
  *
- * Memory. lw_parse, lw_emit and the edit functions return LW_STATUS_OUT_OF_MEMORY when memory runs
- * out. lw_rows, lw_find and lw_pool return no status. When building a derived table fails for them,
- * because memory runs out, a table or pool would pass 4 GiB, or the stored tables do not describe a file, they end the process with a message on standard error.
- * They never return a partial or empty table in place of a table they could not build.
+ * Memory. lw_parse, lw_emit and the edit functions return LW_STATUS_OUT_OF_MEMORY when memory runs out.
+ * lw_rows, lw_find and lw_pool return no status. When building a derived table fails for them, because
+ * memory runs out, a table or pool would pass 4 GiB, or the stored tables do not describe a file, they
+ * end the process with a message on standard error. They never return a partial or empty table in place
+ * of a table they could not build.
  *
- * Cost. lw_parse reads every stored table. A derived table is built by the first call that needs it
- * and kept for the life of the document; lw_rows says which tables are built together. lw_find scans
- * the table row by row. */
+ * Cost. lw_parse reads every stored table. A derived table is built by the first call that needs it and
+ * kept for the life of the document; lw_rows says which tables are built together. lw_find scans the
+ * table row by row. */
 
 /* ---- Reading -------------------------------------------------------------------------- */
 
@@ -329,9 +315,8 @@ typedef enum lw_emit_form : int32_t {
 
 /* ---- Editing -------------------------------------------------------------------------- */
 
-/* A rule of the format that a deviation or a refusal names. A rule whose rows lie in one table names
- * it in parentheses. A rule that names bytes says what the bytes of its deviation
- * hold. */
+/* A rule of the format that a deviation or a refusal names. A rule whose rows lie in one table names it
+ * in parentheses. A rule that names bytes says what the bytes of its deviation hold. */
 typedef enum lw_rule : uint16_t {
   LW_RULE_HEADER_COPY = 0,  /* the info area begins with a copy of the 32-byte file header; bytes: the copy the file
                                holds (rows of LW_T_FILE) */
@@ -554,9 +539,9 @@ typedef enum lw_text_run_row : uint32_t { LW_NO_TEXT_RUN = LW_NONE } lw_text_run
 
 /* ---- DERIVED: where to start ---------------------------------------------------------- */
 
-/* The code page of a document's texts. A file holds its texts as bytes in the code page of the
- * machine that saved it, and names that code page nowhere. These are the code pages the reader can
- * take a document's texts to be in. */
+/* The code page of a document's texts. A file holds its texts as bytes in the code page of the machine
+ * that saved it, and names that code page nowhere. These are the code pages the reader can take a
+ * document's texts to be in. */
 typedef enum lw_text_encoding : uint32_t {
   LW_TEXT_ENCODING_WINDOWS_1252 = 0,
   LW_TEXT_ENCODING_SHIFT_JIS = 1, /* code page 932 */
@@ -660,10 +645,9 @@ typedef enum lw_object_flags : uint32_t {
 /* One object of a diagram or a panel: a node, a wire, a terminal, a control, a label. The key is the
  * oid, which is unique across both heaps of a file.
  *
- * Rows are in the order the heaps hold the objects. So an object's descendants are the rows after it
- * up to `end`, and its children are found by starting at the row after it and stepping to each
- * child's `end`. The rows of one heap ascend by `record`, so the object a record opens is found by
- * bisection. */
+ * Rows are in the order the heaps hold the objects. So an object's descendants are the rows after it up
+ * to `end`, and its children are found by starting at the row after it and stepping to each child's
+ * `end`. The rows of one heap ascend by `record`, so the object a record opens is found by bisection. */
 typedef struct lw_object {
   uint32_t oid;
   lw_record_row record;     /* the record that opens it */
@@ -925,9 +909,8 @@ typedef enum lw_wire_flags : uint8_t {
                                       is one reading among several */
 } lw_wire_flags;
 
-/* How the route the file holds for a wire was placed. A placed route that lies wholly under drawn
- * nodes keeps its fidelity; its segments are then only the stub legs that show beside those nodes, or
- * none. */
+/* How the route the file holds for a wire was placed. A placed route that lies wholly under drawn nodes
+ * keeps its fidelity; its segments are then only the stub legs that show beside those nodes, or none. */
 typedef enum lw_route_fidelity : uint8_t {
   LW_ROUTE_FIDELITY_NONE = 0, /* no segments: only the ends are known, because the file holds no route or the reader
                                  did not place it. The terminal geometry of files saved by LabVIEW 8.0 to 8.5 is
@@ -974,8 +957,8 @@ typedef struct lw_wire {
   uint32_t segments_count;
 } lw_wire;
 
-/* How the drawn end of a wire at one of its ends was placed. A viewer that draws its own picture
- * inside `anchor` uses it to carry the end on to that picture's edge. */
+/* How the drawn end of a wire at one of its ends was placed. A viewer that draws its own picture inside
+ * `anchor` uses it to carry the end on to that picture's edge. */
 typedef enum lw_end_placement : uint32_t {
   LW_END_PLACEMENT_NONE = 0, /* the wire has no segment at this end */
   LW_END_PLACEMENT_ROUTE = 1, /* where the route in the file puts it */
@@ -1016,8 +999,9 @@ typedef struct lw_wire_end {
   int32_t heading[2];       /* x, y: steps of -1, 0 or 1, the direction the wire travels as it arrives here */
 } lw_wire_end;
 
-/* How a wire forks at a point: the junction code of the route the file holds, which names the directions
- * its branches leave in. A branch that would go back the way the route came goes left instead. */
+/* How a wire forks at a point: the junction code of the route the file holds, which names the
+ * directions its branches leave in. A branch that would go back the way the route came goes left
+ * instead. */
 typedef enum lw_junction : uint16_t {
   LW_JUNCTION_NONE = 0,     /* no fork: the wire only turns or ends here */
   LW_JUNCTION_CROSS = 1,    /* code 0x04: branches leave up, down and right */
@@ -1212,9 +1196,9 @@ typedef enum lw_draw_part : uint32_t {
 } lw_draw_part;
 
 /* What a viewer paints for each diagram and each panel, in the order to paint it. A viewer that paints
- * the rows in order needs no ordering of its own. An object has one row, unless its parts are painted at
- * different times; then it has one row per part, each at its place in the order. An object with no row
- * is not drawn:
+ * the rows in order needs no ordering of its own. An object has one row, unless its parts are painted
+ * at different times; then it has one row per part, each at its place in the order. An object with no
+ * row is not drawn:
  *   - the parts of a pane's part list (0xe1), its scroll bars among them, have no row, and some lie
  *     outside the pane;
  *   - the wire objects (class 0x1d) that hold the parts of a wire have no row, while the wire's signal
@@ -1402,8 +1386,8 @@ typedef struct lw_coverage {
                                length word and the zlib stream (see lw_file); 0 for a document an edit made */
 } lw_coverage;
 
-/* Why a section was not decoded, or was decoded only in part. Where a reason does not mention lw_fault.at,
- * the fault concerns the whole section, and `at` is 0. */
+/* Why a section was not decoded, or was decoded only in part. Where a reason does not mention
+ * lw_fault.at, the fault concerns the whole section, and `at` is 0. */
 typedef enum lw_fault_reason : uint32_t {
   LW_FAULT_REASON_HEAP_TOO_SHORT = 0, /* the heap is too short to hold its length word */
   LW_FAULT_REASON_HEAP_TRUNCATED = 1, /* framing of the heap stopped at lw_fault.at */
@@ -1434,9 +1418,9 @@ typedef enum lw_fault_reason : uint32_t {
                                                  it */
 } lw_fault_reason;
 
-/* Where decoding stopped, and why. A heap of a BDHc or FPHc section is framed into records (LW_T_C_HEAP),
- * and a BDHP or FPHP heap is opaque, but no object, node, wire or control is derived from either: each
- * such section has a fault of reason LW_FAULT_REASON_OLDER_FORM_NOT_DERIVED. */
+/* Where decoding stopped, and why. A heap of a BDHc or FPHc section is framed into records
+ * (LW_T_C_HEAP), and a BDHP or FPHP heap is opaque, but no object, node, wire or control is derived
+ * from either: each such section has a fault of reason LW_FAULT_REASON_OLDER_FORM_NOT_DERIVED. */
 typedef struct lw_fault {
   lw_section_row section;
   uint32_t at;              /* an offset in the section's inflated body, as lw_fault_reason says; otherwise 0 */
@@ -1454,15 +1438,15 @@ typedef struct lw_fault {
  * them in its own emission, which is the section's body inflated.
  *
  * A field extent covers the field's own bytes and nothing else: a text without its length, or the bytes
- * of an LW_RECORD_SHAPE_BYTES record (its lw_record.value) without the record's head. A field extent lies inside
- * its row's extent, except for the fields of LW_T_SECTION, which lie in the info area: its tag in the
- * entry of its block, which the block's sections share, its id in its descriptor and its name in the
- * name table. Only the tables whose description gives placed_fields have field extents, and not for
- * every field. These fields have no extent:
+ * of an LW_RECORD_SHAPE_BYTES record (its lw_record.value) without the record's head. A field extent
+ * lies inside its row's extent, except for the fields of LW_T_SECTION, which lie in the info area: its
+ * tag in the entry of its block, which the block's sections share, its id in its descriptor and its
+ * name in the name table. Only the tables whose description gives placed_fields have field extents, and
+ * not for every field. These fields have no extent:
  *   1. a field that has no bytes of its own;
  *   2. lw_font.name, whose bytes follow the font entries of its table, outside the font's row extent;
- *   3. the value of an LW_RECORD_SHAPE_NUMBER record, which is the last lw_record.extent bytes of the record's
- *      row extent, big-endian.
+ *   3. the value of an LW_RECORD_SHAPE_NUMBER record, which is the last lw_record.extent bytes of the
+ *      record's row extent, big-endian.
  *
  * The container's own framing has no extent of its own. The extent of an LW_T_SECTION row covers its
  * length word and its body. The padding after a section, the info area, the block list, the descriptors
@@ -1517,8 +1501,8 @@ typedef enum lw_wrapper : uint16_t {
   LW_WRAPPER_PNG = 1     /* a PNG image, in its niVI chunk */
 } lw_wrapper;
 
-/* The file as a whole; one row. Offsets, sizes, the second copy of the header and all padding are
- * not stored: lw_emit works them out.
+/* The file as a whole; one row. Offsets, sizes, the second copy of the header and all padding are not
+ * stored: lw_emit works them out.
  *
  * File layout: the RSRC image starts at image_at of the bytes given to lw_parse. Its first 32 bytes are
  * the header. The first section starts at offset 32 of the image, plus the length of the bytes of the
@@ -1526,14 +1510,14 @@ typedef enum lw_wrapper : uint16_t {
  * big-endian u32 length and that many stored bytes, then the bytes of the section's deviation of rule
  * LW_RULE_SECTION_GAP when it has one, else zero bytes up to the next offset of the image that is a
  * multiple of 4. The info area starts where the last section's padding ends; it holds a copy of the
- * header, the block list, the section descriptors and the name table.
- * When lw_section.compressed is 0, a section's stored bytes are its body. When it is 1, they are a
- * big-endian u32, the length of the body inflated, then a zlib stream (RFC 1950) that inflates to the
- * body; that word, the stream and the padding after them are not in the LW_EMIT_FORM_INFLATED form.
- * lw_section.compressed says which a section is: the stored bytes are not to be sniffed. Byte k of a
- * section's body is byte at + 4 + k of the LW_EMIT_FORM_INFLATED emission, where lw_extent.at is that of the
- * section's row extent (LW_T_EXTENT); a byte of a compressed section has no stored position of its own.
- * A document from lw_open was parsed from its section's inflated body. */
+ * header, the block list, the section descriptors and the name table. When lw_section.compressed is 0,
+ * a section's stored bytes are its body. When it is 1, they are a big-endian u32, the length of the
+ * body inflated, then a zlib stream (RFC 1950) that inflates to the body; that word, the stream and the
+ * padding after them are not in the LW_EMIT_FORM_INFLATED form. lw_section.compressed says which a
+ * section is: the stored bytes are not to be sniffed. Byte k of a section's body is byte at + 4 + k of
+ * the LW_EMIT_FORM_INFLATED emission, where lw_extent.at is that of the section's row extent
+ * (LW_T_EXTENT); a byte of a compressed section has no stored position of its own. A document from
+ * lw_open was parsed from its section's inflated body. */
 typedef struct lw_file {
   lw_fourcc kind;       /* what the file is: LVIN a VI, LVCC a control, LVAR a library, LMNU a menu */
   lw_fourcc creator;    /* the program that wrote the file, as the header names it */
@@ -1628,14 +1612,15 @@ typedef enum lw_record_flags : uint8_t {
  *   - above 0x1f with a low nibble of 4 to 6: an attribute. A high nibble of 0xc makes it an
  *     LW_RECORD_SHAPE_BYTES record: its third byte is its length (or 0xff and a big-endian u16, or 0xfe
  *     and a big-endian u32), then its bytes. Any other high nibble makes it an LW_RECORD_SHAPE_NUMBER
- *     record, followed by its value, big-endian, in as many bytes as the high nibble says: 2 one, 4 two,
- *     6 three, 8 four; 0 and 0xe none, 0xe being LW_RECORD_FLAG_ONE.
+ *     record, followed by its value, big-endian, in as many bytes as the high nibble says: 2 one, 4
+ *     two, 6 three, 8 four; 0 and 0xe none, 0xe being LW_RECORD_FLAG_ONE.
  *   - 0x10 to 0x13 whose fourth byte is an item tag: opens a scope. It is an LW_RECORD_SHAPE_OBJECT
  *     when its third byte is 2 and its items are 0xfe with the class code (big-endian u16), then 0xfd
  *     with the oid. Otherwise it is an LW_RECORD_SHAPE_LIST of as many items as its third byte says:
  *     big-endian u16 numbers after one 0xfb, or each a tag and a value (0xfd an oid; 0xfe or 0xfa a
  *     big-endian u16).
- *   - 0x14 to 0x17 whose third byte is 1 and fourth 0xfd: an LW_RECORD_SHAPE_REFERENCE, the oid after it.
+ *   - 0x14 to 0x17 whose third byte is 1 and fourth 0xfd: an LW_RECORD_SHAPE_REFERENCE, the oid after
+ *     it.
  *   - 0x08 to 0x0b: closes the open scope of that page and id byte, and is no row.
  *   - any other lead up to 0x1f: an LW_RECORD_SHAPE_TOKEN of those two bytes.
  * An oid is a big-endian u16 below 0x8000, else 0x80 0x00 and a big-endian u32. An lw_c_heap differs
@@ -1856,15 +1841,16 @@ typedef struct lw_data_space {
 
 /* One default value of a type-map entry, flattened by the entry's type. What an entry stores, by its
  * flags, first match:
- *   1. LW_TYPE_MAP_FLAG_BIT3, LW_TYPE_MAP_FLAG_BIT10 or LW_TYPE_MAP_FLAG_BIT11: nothing, and it has no slot;
+ *   1. LW_TYPE_MAP_FLAG_BIT3, LW_TYPE_MAP_FLAG_BIT10 or LW_TYPE_MAP_FLAG_BIT11: nothing, and it has no
+ *      slot;
  *   2. LW_TYPE_MAP_FLAG_HAS_SAVE_DATA or LW_TYPE_MAP_FLAG_WHOLE_VALUE: its whole value;
  *   3. for a cluster entry, some of its members, end to end: with LW_TYPE_MAP_FLAG_PANEL_OPERATION
  *      member 2 (counted from 0) in a file saved before LabVIEW 10.0 and member 1 from 10.0; with
  *      LW_TYPE_MAP_FLAG_CHART_HISTORY members 1 to 3.
  * Before LabVIEW 10.0, every control and every diagram constant names its entry by its tdOffset
  * attribute (0x127): a place among the entries of the file's type map, counted from 0. From 10.0 none
- * does, and most entries are blocks of the compiled data space; which control or constant such an
- * entry belongs to is undecoded. */
+ * does, and most entries are blocks of the compiled data space; which control or constant such an entry
+ * belongs to is undecoded. */
 typedef struct lw_data_slot {
   lw_type_map_entry_row entry; /* the entry it is the value of */
   lw_span rest;             /* undecoded: the bytes between the previous value and this one */
@@ -2174,8 +2160,8 @@ typedef enum lw_vi_window_flags : uint16_t {
   LW_VI_WINDOW_FLAG_BIT9 = 0x200 /* observed set exactly when LW_VI_WINDOW_FLAG_FLOATING is; role not known */
 } lw_vi_window_flags;
 
-/* Bits of lw_save_record.hidden_button_flags, the toolbar buttons hidden while the VI runs, whose name is
- * known. */
+/* Bits of lw_save_record.hidden_button_flags, the toolbar buttons hidden while the VI runs, whose name
+ * is known. */
 typedef enum lw_vi_hidden_button_flags : uint16_t {
   LW_VI_HIDDEN_BUTTON_FLAG_RUN = 0x1,
   LW_VI_HIDDEN_BUTTON_FLAG_RUN_CONTINUOUSLY = 0x20,
@@ -2361,14 +2347,14 @@ typedef enum lw_type_ref_form : uint32_t {
 } lw_type_ref_form;
 
 /* A section that names one type: the connector pane's (CONP, CPC2, CPD2) or the front panel's datalog
- * type (FPTD). The type the CONP section names is lw_summary.connector. CPC2 names a second connector type,
- * whose role beside CONP's is not established; in a polymorphic VI it is a function type where CONP
- * names the polymorphic VI type. A CPD2 section is observed to repeat the index of the CPC2 section
- * beside it.
+ * type (FPTD). The type the CONP section names is lw_summary.connector. CPC2 names a second connector
+ * type, whose role beside CONP's is not established; in a polymorphic VI it is a function type where
+ * CONP names the polymorphic VI type. A CPD2 section is observed to repeat the index of the CPC2
+ * section beside it.
  *
- * FPTD names the type a datalog of the VI's panel would use, observed to be a datalog refnum whose record is a
- * two-member cluster, the second member being the cluster of the front panel's data items. The first
- * member's role is not known. */
+ * FPTD names the type a datalog of the VI's panel would use, observed to be a datalog refnum whose
+ * record is a two-member cluster, the second member being the cluster of the front panel's data items.
+ * The first member's role is not known. */
 typedef struct lw_type_ref {
   lw_section_row section;
   lw_type_ref_form form;
@@ -2463,26 +2449,26 @@ typedef enum lw_code_form : uint32_t {
  * and fixups. Offsets are from the start of the section.
  *
  * File layout: the header is five words, unknown_0, architecture, table_at, unknown_12 and unknown_16,
- * and the characters "code". LW_CODE_FORM_REGIONS and LW_CODE_FORM_LISTS are read for the
- * architectures i386 and m386, whose address words are 4 bytes, and wx64, mx64 and AM64, whose address
- * words are 8. After the header:
- * In LW_CODE_FORM_REGIONS:
- *   1. unknown_24, unknown_28, an address word of zero, and the offset of the trailer as an address word;
+ * and the characters "code". LW_CODE_FORM_REGIONS and LW_CODE_FORM_LISTS are read for the architectures
+ * i386 and m386, whose address words are 4 bytes, and wx64, mx64 and AM64, whose address words are 8.
+ * After the header: In LW_CODE_FORM_REGIONS:
+ *   1. unknown_24, unknown_28, an address word of zero, and the offset of the trailer as an address
+ *      word;
  *   2. `fill` zero bytes, then the regions back to back, up to table_at;
- *   3. the fixup table: the word 0xBADEEBAD, the number of imports, the number of regions, two zero words
- *      and each region's offset; each import as its two half-words, a count and that many fixups; then
- *      each region's offset again, a count and that many fixups;
+ *   3. the fixup table: the word 0xBADEEBAD, the number of imports, the number of regions, two zero
+ *      words and each region's offset; each import as its two half-words, a count and that many fixups;
+ *      then each region's offset again, a count and that many fixups;
  *   4. the trailer: the characters "CODE", trailer_unknown_4, two address words of zero, the trailer's
  *      offset again, a count of texts, and each text as a word of its length and its bytes, padded with
  *      zero bytes to a multiple of four.
  * In LW_CODE_FORM_LISTS:
- *   1. unknown_24 and unknown_28 when unknown_12 has bit 0x100, an address word of zero, and the offset of
- *      the trailer as an address word;
+ *   1. unknown_24 and unknown_28 when unknown_12 has bit 0x100, an address word of zero, and the offset
+ *      of the trailer as an address word;
  *   2. one region, up to table_at;
  *   3. entries, then an address word of zero;
  *   4. pages, then `fill` zero bytes up to the trailer;
- *   5. the trailer: the characters "CODE", trailer_unknown_4, trailer_fill zero bytes, the trailer's offset
- *      again as an address word, and, when `counted` is 1, a count of texts and the texts as in
+ *   5. the trailer: the characters "CODE", trailer_unknown_4, trailer_fill zero bytes, the trailer's
+ *      offset again as an address word, and, when `counted` is 1, a count of texts and the texts as in
  *      LW_CODE_FORM_REGIONS. */
 typedef struct lw_code {
   lw_section_row section;
@@ -2529,8 +2515,7 @@ typedef struct lw_code_region {
   uint32_t fixups_count;
 } lw_code_region;
 
-/* One import of a code section's fixup table: two framed half-words and the fixups listed after
- * them. */
+/* One import of a code section's fixup table: two framed half-words and the fixups listed after them. */
 typedef struct lw_code_import {
   uint16_t unknown_0;
   uint16_t unknown_2;
@@ -2556,7 +2541,8 @@ typedef enum lw_tag_store_form : uint32_t {
 } lw_tag_store_form;
 
 /* How a tag's value is framed. VI tag stores are observed to frame values bare in files saved by
- * LabVIEW 8 through 14, with a length from LabVIEW 15, and with a length that counts itself in LabVIEW 7. */
+ * LabVIEW 8 through 14, with a length from LabVIEW 15, and with a length that counts itself in LabVIEW
+ * 7. */
 typedef enum lw_tag_value_framing : uint32_t {
   LW_TAG_VALUE_FRAMING_BARE = 0, /* the flattened variant alone */
   LW_TAG_VALUE_FRAMING_LENGTH = 1, /* a big-endian u32 length, then the flattened variant */
@@ -2616,11 +2602,11 @@ typedef struct lw_variant {
  *      count;
  *   3. the class version as four u16;
  *   4. the u32 length of the object's data;
- *   5. that data: data_unknown_0 and data_unknown_2 as u16; a path (the characters "PTH0", the u32 length
- *      of what follows, the u16 path type, a u16 count and the components as Pascal strings); the
- *      composite picture, u32-counted; a u32 count of layers and the layers, each a flattened object of
- *      the same shape whose data lw_icon_layer describes; four u32-counted texts; four u32 words; the
- *      font name, u32-counted; five bytes. */
+ *   5. that data: data_unknown_0 and data_unknown_2 as u16; a path (the characters "PTH0", the u32
+ *      length of what follows, the u16 path type, a u16 count and the components as Pascal strings);
+ *      the composite picture, u32-counted; a u32 count of layers and the layers, each a flattened
+ *      object of the same shape whose data lw_icon_layer describes; four u32-counted texts; four u32
+ *      words; the font name, u32-counted; five bytes. */
 typedef struct lw_icon_edit {
   lw_span version;          /* text: the version, in ASCII, before the carriage return */
   lw_text_row class_name_parts_first; /* the parts of the qualified name of its class */
@@ -2657,10 +2643,10 @@ typedef enum lw_icon_picture_form : uint32_t {
  *
  * File layout: the layer's data is unknown_0 and unknown_4 as i32, its picture, u32-counted, its name,
  * u32-counted, then end_unknown_0, end_unknown_1 and end_unknown_2 as u16. A picture of form
- * LW_ICON_PICTURE_FORM_PIXMAP or LW_ICON_PICTURE_FORM_MASKED is one drawing instruction: the u16 opcode,
- * the u32 length of what follows, the u32 length of the pixels, rect_top, rect_left, rect_bottom and
- * rect_right as i16, depth as u16, picture_unknown_20 and picture_unknown_24 as u32, picture_unknown_28
- * as u16, the pixels and, for opcode 0x28, the mask. */
+ * LW_ICON_PICTURE_FORM_PIXMAP or LW_ICON_PICTURE_FORM_MASKED is one drawing instruction: the u16
+ * opcode, the u32 length of what follows, the u32 length of the pixels, rect_top, rect_left,
+ * rect_bottom and rect_right as i16, depth as u16, picture_unknown_20 and picture_unknown_24 as u32,
+ * picture_unknown_28 as u16, the pixels and, for opcode 0x28, the mask. */
 typedef struct lw_icon_layer {
   lw_text_row class_name_parts_first; /* the parts of the qualified name of its class */
   uint32_t class_name_parts_count;
@@ -2753,17 +2739,17 @@ typedef struct lw_metafile {
   lw_span rest;             /* undecoded: what follows the end record */
 } lw_metafile;
 
-/* One record of a metafile after its header. Records of the types below are read into words and
- * classed spans, when their sizes agree; other records keep their parameters in rest.
+/* One record of a metafile after its header. Records of the types below are read into words and classed
+ * spans, when their sizes agree; other records keep their parameters in rest.
  *
  * File layout, by record type of the open specification [MS-EMF]; every word is little-endian:
  *   - 76 (EMR_BITBLT) and 81 (EMR_STRETCHDIBITS), when their offsets place the bitmap right after their
- *     fixed fields: those fields (23 or 18 words, in the specification's order), the bitmap's header and
- *     color table (bitmap_info), and its pixels (bits).
+ *     fixed fields: those fields (23 or 18 words, in the specification's order), the bitmap's header
+ *     and color table (bitmap_info), and its pixels (bits).
  *   - 70 (EMR_COMMENT), whose data is a public comment holding a Windows metafile (identifier GDIC,
- *     comment type 0x80000001): seven words (the data size, the identifier, the comment type, three words
- *     not interpreted and the metafile's size), the metafile (windows_metafile), and the bytes that pad the
- *     record (rest).
+ *     comment type 0x80000001): seven words (the data size, the identifier, the comment type, three
+ *     words not interpreted and the metafile's size), the metafile (windows_metafile), and the bytes
+ *     that pad the record (rest).
  *   - 9, 10 and 11 (EMR_SETWINDOWEXTEX, EMR_SETWINDOWORGEX, EMR_SETVIEWPORTEXTEX): two words.
  *   - 17 to 20, 24, 25, 37 and 48 (EMR_SETMAPMODE, EMR_SETBKMODE, EMR_SETPOLYFILLMODE, EMR_SETROP2,
  *     EMR_SETTEXTCOLOR, EMR_SETBKCOLOR, EMR_SELECTOBJECT, EMR_SELECTPALETTE): one word.
@@ -2903,8 +2889,8 @@ typedef enum lw_id_space : uint16_t {
   LW_ID_SPACE_TOKEN = 4     /* LW_RECORD_SHAPE_TOKEN */
 } lw_id_space;
 
-/* How a record's value is read. The reader reads nothing of the bytes of an LW_RECORD_SHAPE_BYTES record
- * whose attribute is of kind LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER. */
+/* How a record's value is read. The reader reads nothing of the bytes of an LW_RECORD_SHAPE_BYTES
+ * record whose attribute is of kind LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER. */
 typedef enum lw_value_kind : uint16_t {
   LW_VALUE_KIND_UNKNOWN = 0,
   LW_VALUE_KIND_NUMBER = 1,
@@ -3020,122 +3006,120 @@ typedef struct lw_primitive_terminal {
 
 /* ---- Functions ------------------------------------------------------------------------ */
 
-/* Parses a file: an RSRC image, or a PNG image that carries one. On success *doc is a new document,
- * and the caller holds its one reference. The document keeps no reference to `bytes`. A null `bytes`
- * with `len` 0 is LW_STATUS_NOT_RSRC.
+/* Parses a file: an RSRC image, or a PNG image that carries one. On success *doc is a new document, and
+ * the caller holds its one reference. The document keeps no reference to `bytes`. A null `bytes` with
+ * `len` 0 is LW_STATUS_NOT_RSRC.
  *
  * Returns LW_STATUS_NOT_RSRC, LW_STATUS_NO_FILE_INSIDE, LW_STATUS_TRUNCATED or LW_STATUS_DAMAGED for
  * bytes that are not a whole RSRC file; LW_STATUS_TOO_LARGE when the RSRC image passes 4 GiB, its
- * sections inflate to more than 256 MiB in all, or its pool would pass 4 GiB;
- * LW_STATUS_OUT_OF_MEMORY; and LW_STATUS_BAD_ARGUMENT for a null `doc`, or a null `bytes` with `len`
- * above 0. On failure *doc is null.
+ * sections inflate to more than 256 MiB in all, or its pool would pass 4 GiB; LW_STATUS_OUT_OF_MEMORY;
+ * and LW_STATUS_BAD_ARGUMENT for a null `doc`, or a null `bytes` with `len` above 0. On failure *doc is
+ * null.
  *
- * Bytes after the end of the RSRC image are kept as a deviation (LW_RULE_TRAILING_BYTES). A section
- * the reader cannot read does not fail the parse: its head row is in LW_T_OPAQUE. LW_T_FAULT holds a
- * row for that section when a reading was tried and failed. It holds none when the reader has no
- * reading for the section tag, or when a section of a tag that holds files holds no RSRC image. */
+ * Bytes after the end of the RSRC image are kept as a deviation (LW_RULE_TRAILING_BYTES). A section the
+ * reader cannot read does not fail the parse: its head row is in LW_T_OPAQUE. LW_T_FAULT holds a row
+ * for that section when a reading was tried and failed. It holds none when the reader has no reading
+ * for the section tag, or when a section of a tag that holds files holds no RSRC image. */
 LW_API lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc * *doc);
 
 /* The rows of one table, and their number in *count (`count` may be null). Cast the pointer to the
  * table's row type; it is aligned for that type. A table with no rows gives null and a count of 0, as
- * do a value that is not a table and a document table asked of a null document. A catalog table
- * gives the same rows whatever `doc` is, null included.
+ * do a value that is not a table and a document table asked of a null document. A catalog table gives
+ * the same rows whatever `doc` is, null included.
  *
  * The first call for a derived table builds it together with the other tables of its group
  * (lw_build_groups), and first builds the groups it reads. Building one group may build others along
  * the way. Out of memory: see Contracts. */
 LW_API const void *lw_rows(const lw_doc *doc, lw_table table, uint32_t *count);
 
-/* The byte pool that the spans of the document's rows point into, and its length in *len (`len` may
- * be null). With a null document, the catalog pool, which the spans of catalog rows point into. An
- * empty pool is a null pointer and a length of 0.
+/* The byte pool that the spans of the document's rows point into, and its length in *len (`len` may be
+ * null). With a null document, the catalog pool, which the spans of catalog rows point into. An empty
+ * pool is a null pointer and a length of 0.
  *
- * Building a derived table may lengthen a document's pool, and the pool may then move to a new
- * address. A pointer returned earlier stays valid until the document is freed, and still holds the
- * bytes it held, but a span of a row built later may lie past its end. To read such a span, call
- * lw_pool again after lw_rows. */
+ * Building a derived table may lengthen a document's pool, and the pool may then move to a new address.
+ * A pointer returned earlier stays valid until the document is freed, and still holds the bytes it
+ * held, but a span of a row built later may lie past its end. To read such a span, call lw_pool again
+ * after lw_rows. */
 LW_API const uint8_t *lw_pool(const lw_doc *doc, size_t *len);
 
 /* The first row of `table` whose key equals `key`, or LW_NONE. The key is made of the fields the
  * description lists as the table's key: part 1 in the lowest bits and each later part directly above
- * the one before, each as wide as its field; a span part is ((uint64_t)at << 32) | len. The tables
- * with a key are LW_T_SECTION (((uint64_t)tag << 32) | (uint32_t)id), LW_T_OBJECT (the oid),
- * LW_T_UTF8_TEXT (the source span) and the catalog tables except LW_T_PRIMITIVE_TERMINAL. A value that is not a table,
+ * the one before, each as wide as its field; a span part is ((uint64_t)at << 32) | len. The tables with
+ * a key are LW_T_SECTION (((uint64_t)tag << 32) | (uint32_t)id), LW_T_OBJECT (the oid), LW_T_UTF8_TEXT
+ * (the source span) and the catalog tables except LW_T_PRIMITIVE_TERMINAL. A value that is not a table,
  * a table without a key and a document table asked of a null document also give LW_NONE. A catalog
  * table is searched whatever `doc` is. Out of memory: see Contracts. */
 LW_API uint32_t lw_find(const lw_doc *doc, lw_table table, uint64_t key);
 
 /* The document held in a section whose lw_section.body_table is LW_T_FILE, such as an Express VI
- * instance or a library member. `section` is a row of LW_T_SECTION. Returns LW_STATUS_BAD_ARGUMENT
- * for a null `doc` or `inner` and for any other section; *inner is then null.
+ * instance or a library member. `section` is a row of LW_T_SECTION. Returns LW_STATUS_BAD_ARGUMENT for
+ * a null `doc` or `inner` and for any other section; *inner is then null.
  *
- * The inner document belongs to the outer one and needs no release. It stays valid as long as the
- * outer document, or a document an edit made from it, is alive. Each call for one section gives the
- * same pointer. A caller that keeps the inner document longer calls lw_retain on it, and later
- * lw_release. */
+ * The inner document belongs to the outer one and needs no release. It stays valid as long as the outer
+ * document, or a document an edit made from it, is alive. Each call for one section gives the same
+ * pointer. A caller that keeps the inner document longer calls lw_retain on it, and later lw_release. */
 LW_API lw_status lw_open(const lw_doc *doc, uint32_t section, lw_doc * *inner);
 
 /* Adds a reference to the document. */
 LW_API void lw_retain(const lw_doc *doc);
 
-/* Drops a reference to the document. The last reference dropped frees the document and every
- * pointer obtained from it. */
+/* Drops a reference to the document. The last reference dropped frees the document and every pointer
+ * obtained from it. */
 LW_API void lw_release(const lw_doc *doc);
 
 /* The number of tables: one more than the last value of lw_table. A binding compares it, and
- * lw_row_size, with the tables it was generated for, to refuse a library built from other
- * declarations. */
+ * lw_row_size, with the tables it was generated for, to refuse a library built from other declarations. */
 LW_API uint16_t lw_table_count(void);
 
 /* The size in bytes of a row of `table`, or 0 for a value that is not a table. */
 LW_API uint16_t lw_row_size(lw_table table);
 
-/* Writes the file that the document's stored tables describe into `out`, and its size into *len
- * (`len` may be null). For a document from lw_open, writes the inner file. A PNG wrapper is not
- * written: lw_emit writes the RSRC image alone.
+/* Writes the file that the document's stored tables describe into `out`, and its size into *len (`len`
+ * may be null). For a document from lw_open, writes the inner file. A PNG wrapper is not written:
+ * lw_emit writes the RSRC image alone.
  *
  * When `cap` is less than the size, writes nothing to `out`, sets *len and returns
  * LW_STATUS_BUFFER_TOO_SMALL, so a first call with `cap` 0 gives the size. Returns
  * LW_STATUS_BAD_ARGUMENT for a null `doc`, for a `form` that is not a value of lw_emit_form, and for a
- * null `out` when `cap` suffices (*len is then set); LW_STATUS_TOO_LARGE when the file would pass
- * 4 GiB; LW_STATUS_DAMAGED as that status says; and LW_STATUS_OUT_OF_MEMORY.
+ * null `out` when `cap` suffices (*len is then set); LW_STATUS_TOO_LARGE when the file would pass 4
+ * GiB; LW_STATUS_DAMAGED as that status says; and LW_STATUS_OUT_OF_MEMORY.
  *
- * Round trip. Take any RSRC image x that lw_parse accepts. Its LW_EMIT_FORM_INFLATED emission is x
- * with each compressed section's stored bytes replaced by the body they inflate to. A section that
- * holds a file holds that file's own LW_EMIT_FORM_INFLATED emission, at every depth. So when no
- * section at any depth is compressed, the emission is x itself. The LW_EMIT_FORM_STORED emission need
- * not equal x, but it parses to a document whose LW_EMIT_FORM_INFLATED emission is the same. */
+ * Round trip. Take any RSRC image x that lw_parse accepts. Its LW_EMIT_FORM_INFLATED emission is x with
+ * each compressed section's stored bytes replaced by the body they inflate to. A section that holds a
+ * file holds that file's own LW_EMIT_FORM_INFLATED emission, at every depth. So when no section at any
+ * depth is compressed, the emission is x itself. The LW_EMIT_FORM_STORED emission need not equal x, but
+ * it parses to a document whose LW_EMIT_FORM_INFLATED emission is the same. */
 LW_API lw_status lw_emit(const lw_doc *doc, lw_emit_form form, uint8_t *out, size_t cap, size_t *len);
 
 /* Starts an edit that makes a new document from `base`. On success *edit is the edit, and it holds a
  * reference to `base`, so the caller may release `base` before the edit ends. Returns
  * LW_STATUS_BAD_ARGUMENT for a null `base` or `edit` and LW_STATUS_OUT_OF_MEMORY; *edit is then null.
  *
- * An edit replaces whole stored tables. lw_edit_commit or lw_edit_abort ends it, and nothing may use
- * it after that. Every table that is not replaced is shared between `base` and the new document.
- * Replacing a table renumbers its rows: the caller replaces every other table whose rows refer into it
- * with rows that use the new numbers. A document from lw_open may be the base, but the new document
- * is a file of its own: the edit does not change the outer document. */
+ * An edit replaces whole stored tables. lw_edit_commit or lw_edit_abort ends it, and nothing may use it
+ * after that. Every table that is not replaced is shared between `base` and the new document. Replacing
+ * a table renumbers its rows: the caller replaces every other table whose rows refer into it with rows
+ * that use the new numbers. A document from lw_open may be the base, but the new document is a file of
+ * its own: the edit does not change the outer document. */
 LW_API lw_status lw_edit_begin(const lw_doc *base, lw_edit * *edit);
 
-/* Adds `len` bytes to the pool of the new document, and sets *at to where they lie. The new pool
- * begins with the stored bytes of the base's pool, so spans of the base's stored rows stay valid in
- * the new document. Returns LW_STATUS_BAD_ARGUMENT for a null `edit` or `at`, or a null `bytes` with
- * `len` above 0; LW_STATUS_TOO_LARGE when the pool would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY.
- * After a failure, lw_edit_commit returns the same status. */
+/* Adds `len` bytes to the pool of the new document, and sets *at to where they lie. The new pool begins
+ * with the stored bytes of the base's pool, so spans of the base's stored rows stay valid in the new
+ * document. Returns LW_STATUS_BAD_ARGUMENT for a null `edit` or `at`, or a null `bytes` with `len`
+ * above 0; LW_STATUS_TOO_LARGE when the pool would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY. After a
+ * failure, lw_edit_commit returns the same status. */
 LW_API lw_status lw_edit_bytes(lw_edit *edit, const uint8_t *bytes, size_t len, lw_span *at);
 
 /* Replaces one stored table with `count` rows copied from `rows`. A later call for the same table
  * replaces the rows again. Returns LW_STATUS_INVALID_EDIT for a `table` that is not a stored table;
- * LW_STATUS_BAD_ARGUMENT for a null `edit`, or a null `rows` with `count` above 0;
- * LW_STATUS_TOO_LARGE when the rows would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY. A failed call
- * leaves the edit as it was. Write zero in every reserved field. */
+ * LW_STATUS_BAD_ARGUMENT for a null `edit`, or a null `rows` with `count` above 0; LW_STATUS_TOO_LARGE
+ * when the rows would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY. A failed call leaves the edit as it was.
+ * Write zero in every reserved field. */
 LW_API lw_status lw_edit_table(lw_edit *edit, lw_table table, const void *rows, uint32_t count);
 
-/* Checks the new tables and makes the new document, then ends the edit whether it succeeds or not.
- * The check covers every row and span in range, every count consistent and every rule of the format
- * that the stored tables must satisfy. On success *doc is the new document, and the caller holds its
- * one reference; `base` is unchanged either way. Replacing LW_T_SECTION drops the base's rows of
+/* Checks the new tables and makes the new document, then ends the edit whether it succeeds or not. The
+ * check covers every row and span in range, every count consistent and every rule of the format that
+ * the stored tables must satisfy. On success *doc is the new document, and the caller holds its one
+ * reference; `base` is unchanged either way. Replacing LW_T_SECTION drops the base's rows of
  * LW_T_FAULT, which describe the base's sections.
  *
  * Returns LW_STATUS_INVALID_EDIT when a rule is broken, and then writes the first broken rule to

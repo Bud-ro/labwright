@@ -4,9 +4,8 @@
 //! The header needs C23 or C++11, because its enumerations state their underlying type. A field of a
 //! row is declared with the enumeration it holds and keeps that enumeration's width.
 //!
-//! Comments. tool/gen_api.zig generates this header from src/c.zig and src/labwright_rsrc.zig,
-//! whose doc comments are the reader's documentation. It writes the same declarations and comments
-//! to description/labwright_rsrc.json, from which the bindings for other languages are generated. In
+//! Comments. This header is generated. The same declarations and comments are written to
+//! description/labwright_rsrc.json, from which the bindings for other languages are generated. In
 //! this header:
 //!   - The comment of a row struct documents its table. Where several tables share one row struct,
 //!     each table's comment is on its value of lw_table: the row type's name, a colon, then the text.
@@ -24,8 +23,6 @@
 //!     of text, "undecoded:" for a span of undecoded bytes and "classed:" for a span of classed bytes.
 //!     The comment is the kind alone when nothing else needs saying. The description gives the kind as
 //!     the field's type.
-//!   - A value's comment ends "; not observed" when no examined file holds it, or is "not observed"
-//!     alone, which the description gives as the value's "observed".
 //!   - A value's comment ends "; role not known" when the reader isolates it but its role is not
 //!     known, or is "role not known" alone, which the description gives as the value's
 //!     "role_unknown".
@@ -40,8 +37,6 @@
 //!   - "not established": a reading that the evidence does not settle.
 //!   - "observed": a statement about the files examined. It is not a rule, and the reader does not
 //!     rely on it.
-//!   - "not observed": a value that the reading of the format defines but that no examined file
-//!     holds. A corpus law fails when a file holds such a value, so the mark stays true.
 //! These terms are the TODO markers of the format work: a search for them lists the open questions.
 //!
 //! Table conventions. A comment states only where a field departs from these.
