@@ -12,6 +12,7 @@ const be32 = types.be32;
 const rules = @import("../rules.zig");
 const doc_file = @import("../doc.zig");
 const classes = @import("../catalog/classes.zig");
+const codes = @import("../catalog/codes.zig");
 const Builder = doc_file.Builder;
 const Record = api.Record;
 const Item = api.Item;
@@ -358,14 +359,28 @@ fn frameRun(f: *Framer, start: usize, scopes: *std.ArrayList(u32)) error{ OutOfM
     return .{ .records = .{ .first = .of(first), .count = end - first }, .end = p, .stopped = stopped };
 }
 
-pub fn frame(b: *Builder, body: []const u8, section: u32, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!void {
+/// Whether a section of tag `tag` holds a heap.
+pub fn holdsHeap(t: codes.Tag) bool {
+    return std.mem.indexOfScalar(codes.Tag, &codes.heap_tags, t) != null;
+}
+
+/// Frames `body` as the heap of section `section` and gives true, or gives false with a fault when
+/// the body is too short to hold the heap's length.
+pub fn frame(b: *Builder, body: []const u8, section: u32, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!bool {
+    if (body.len < length_word) {
+        try b.tables.fault.append(gpa, .{ .section = .of(section), .at = 0, .reason = .heap_too_short });
+        return false;
+    }
     const heap_row: u32 = @intCast(b.tables.heap.items.len);
+    b.tables.section.items[section].body_table = .heap;
+    b.tables.section.items[section].body = .of(heap_row);
     if (be32(body, 0) != body.len - length_word) try b.deviate(.heap_length, .heap, heap_row, body[0..length_word]);
     var f: Framer = .{ .b = b, .body = body };
     const r = try frameRun(&f, length_word, scopes);
     const tail = if (r.end < body.len) try b.bytes(body[r.end..]) else api.Span.empty;
     if (r.stopped) try b.tables.fault.append(gpa, .{ .section = .of(section), .at = @intCast(r.end), .reason = f.reason });
     try b.tables.heap.append(gpa, .{ .section = .of(section), .records = r.records, .rest = .of(tail) });
+    return true;
 }
 
 pub fn pre90FrameCHeaps(b: *Builder, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!void {

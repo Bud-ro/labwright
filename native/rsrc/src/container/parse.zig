@@ -14,8 +14,6 @@ const adopt = @import("../section/adopt.zig");
 const types = @import("../section/types.zig");
 const Builder = doc_file.Builder;
 const Doc = doc_file.Doc;
-const codes = @import("../catalog/codes.zig");
-const Tag = codes.Tag;
 const gpa = doc_file.gpa;
 
 const Error = error{ NotRsrc, Truncated, Damaged, TooLarge, OutOfMemory };
@@ -64,12 +62,6 @@ pub const descriptor = struct {
     pub const sec_rel = 12;
     pub const word16 = 16;
 };
-
-const pre80_p_heaps = [_]Tag{ codes.tagOf(.BDHP), codes.tagOf(.FPHP) };
-
-fn isHeapTag(tag: Tag) bool {
-    return std.mem.indexOfScalar(Tag, &codes.heap_tags, tag) != null;
-}
 
 const be16 = types.be16;
 const be32 = types.be32;
@@ -187,12 +179,7 @@ fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: api.Wrapper
 
     var inflated_total: u64 = 0;
     for (descs) |d| try readBody(b, scratch, image[d.stored_at..][0..d.stored_len], d.row, depth, &inflated_total);
-    try adopt.adoptAll(b);
-    try heap.pre90FrameCHeaps(b, &scratch.scopes);
-    for (b.tables.c_heap.items) |h| try b.tables.fault.append(gpa, .{ .section = h.section, .at = 0, .reason = .older_form_not_derived });
-    for (b.tables.section.items, 0..) |s, i| {
-        if (std.mem.indexOfScalar(Tag, &pre80_p_heaps, s.tag) != null) try b.tables.fault.append(gpa, .{ .section = .of(i), .at = 0, .reason = .older_form_not_derived });
-    }
+    try adopt.decodeSections(b, &scratch.scopes);
 }
 
 fn layData(b: *Builder, image: []const u8, descs: []Descriptor, info_offset: u32) Error!void {
@@ -242,41 +229,14 @@ fn layNames(b: *Builder, names: []const u8, descs: []Descriptor) Error!void {
 }
 
 fn readBody(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, depth: u32, inflated_total: *u64) Error!void {
-    const tag = b.tables.section.items[row].tag;
-    var body = payload;
-    var in_pool: ?api.Span = null;
-    if (zlib.declared(payload)) |d| {
-        if (inflated_total.* + d > max_inflated) return error.TooLarge;
-        if (isHeapTag(tag)) {
-            scratch.inflated.clearRetainingCapacity();
-            try scratch.inflated.ensureTotalCapacity(gpa, d);
-            const out = scratch.inflated.allocatedSlice()[0..d];
-            if (try scratch.inflater.inflate(payload, out)) {
-                inflated_total.* += d;
-                b.tables.section.items[row].compressed = .{ .set = true };
-                body = out;
-            }
-        } else {
-            const at = b.pool.items.len;
-            if (at + d > std.math.maxInt(u32)) return error.TooLarge;
-            try b.pool.ensureUnusedCapacity(gpa, d);
-            const out = b.pool.unusedCapacitySlice()[0..d];
-            if (try scratch.inflater.inflate(payload, out)) {
-                inflated_total.* += d;
-                b.tables.section.items[row].compressed = .{ .set = true };
-                b.pool.items.len += d;
-                in_pool = .{ .at = @intCast(at), .len = d };
-                body = b.pool.items[at..][0..d];
-            }
-        }
-    }
-    if (isHeapTag(tag)) {
-        if (body.len >= heap.length_word) {
-            b.tables.section.items[row].body_table = .heap;
-            b.tables.section.items[row].body = .of(b.tables.heap.items.len);
-            return heap.frame(b, body, row, &scratch.scopes);
-        }
-        try b.tables.fault.append(gpa, .{ .section = .of(row), .at = 0, .reason = .heap_too_short });
+    const is_heap = heap.holdsHeap(b.tables.section.items[row].tag);
+    const pool_at = b.pool.items.len;
+    scratch.inflated.clearRetainingCapacity();
+    const inflated = try inflate(b, scratch, payload, row, if (is_heap) &scratch.inflated else &b.pool, inflated_total);
+    const body = inflated orelse payload;
+    const in_pool: ?api.Span = if (inflated != null and !is_heap) .{ .at = @intCast(pool_at), .len = @intCast(body.len) } else null;
+    if (is_heap) {
+        if (try heap.frame(b, body, row, &scratch.scopes)) return;
     } else if (body.len >= magic.len and std.mem.eql(u8, body[0..magic.len], magic)) {
         if (try nested(b, body, row, depth)) {
             if (in_pool) |span| b.pool.items.len = span.at;
@@ -285,6 +245,20 @@ fn readBody(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, depth
         try b.tables.fault.append(gpa, .{ .section = .of(row), .at = 0, .reason = .nested_file_refused });
     }
     return addOpaque(b, row, in_pool orelse try b.bytes(body));
+}
+
+/// Inflates `payload` onto the end of `into` when it is compressed and inflates whole, and gives the inflated bytes.
+fn inflate(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, into: *std.ArrayList(u8), inflated_total: *u64) Error!?[]const u8 {
+    const d = zlib.declared(payload) orelse return null;
+    if (inflated_total.* + d > max_inflated) return error.TooLarge;
+    if (into.items.len + d > std.math.maxInt(u32)) return error.TooLarge;
+    try into.ensureUnusedCapacity(gpa, d);
+    const out = into.unusedCapacitySlice()[0..d];
+    if (!try scratch.inflater.inflate(payload, out)) return null;
+    inflated_total.* += d;
+    b.tables.section.items[row].compressed = .{ .set = true };
+    into.items.len += d;
+    return out;
 }
 
 fn nested(b: *Builder, body: []const u8, row: u32, depth: u32) Error!bool {

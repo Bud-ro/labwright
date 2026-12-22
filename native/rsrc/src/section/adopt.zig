@@ -10,6 +10,7 @@ const maps = @import("maps.zig");
 const links = @import("links.zig");
 const data_space = @import("data_space.zig");
 const declared = @import("declared.zig");
+const heap = @import("heap.zig");
 const Builder = doc_file.Builder;
 const Doc = doc_file.Doc;
 const Table = api.Table;
@@ -252,8 +253,21 @@ const Found = struct {
     own: ?VersionWord,
 };
 
+const pre80_p_heaps = [_]Tag{ codes.tagOf(.BDHP), codes.tagOf(.FPHP) };
+
+/// Decodes the sections a parse has read as spans: adopts each opaque body whose rows encode to its
+/// bytes, frames the records of each pre-9.0 c-heap, and marks the older forms not derived.
+pub fn decodeSections(b: *Builder, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!void {
+    try adoptAll(b);
+    try heap.pre90FrameCHeaps(b, scopes);
+    for (b.tables.c_heap.items) |h| try b.tables.fault.append(gpa, .{ .section = h.section, .at = 0, .reason = .older_form_not_derived });
+    for (b.tables.section.items, 0..) |s, i| {
+        if (std.mem.indexOfScalar(Tag, &pre80_p_heaps, s.tag) != null) try b.tables.fault.append(gpa, .{ .section = .of(i), .at = 0, .reason = .older_form_not_derived });
+    }
+}
+
 /// Tries every opaque section of the parse against the decoder for its tag, and adopts each whose rows encode to its bytes.
-pub fn adoptAll(b: *Builder) error{OutOfMemory}!void {
+fn adoptAll(b: *Builder) error{OutOfMemory}!void {
     var c: Adopter = .{ .b = b };
     defer c.deinit();
     try c.dropped.appendNTimes(gpa, false, b.tables.@"opaque".items.len);
