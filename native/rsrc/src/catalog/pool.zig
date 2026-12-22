@@ -123,7 +123,7 @@ const erased = blk: {
     break :blk out;
 };
 
-/// DRAFT: The rows of catalog table `t`, as `lw_rows` gives them; none for a table of another layer.
+/// DRAFT: The rows of catalog table `t` as bytes; none for a table of another layer.
 pub fn erasedRows(t: Table) ErasedRows {
     return erased[t.id()];
 }

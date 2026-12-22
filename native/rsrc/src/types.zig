@@ -13,7 +13,7 @@ const BytesSpan = lw.Span.Bytes;
 const Bool = schema.Bool;
 const Undecoded = lw.Span.Undecoded;
 
-/// DRAFT: One pool of type descriptors. Type index i of the pool is row types_first + i of LW_T_TYPE.
+/// DRAFT: One pool of type descriptors. Type index i of the pool is row types_first + i of `lw.Table.type`.
 pub const Pool = extern struct {
     section: Ref(.section),
     /// DRAFT: its types, in pool order
@@ -80,7 +80,7 @@ pub const Type = extern struct {
         },
     };
 
-    /// DRAFT: What a type descriptor holds beyond its code. The comment of each shape says what lw_type.a, b, c,
+    /// DRAFT: What a type descriptor holds beyond its code. The comment of each shape says what `Type.a`, b, c,
     /// words, texts, extra_words and rest hold.
     pub const Shape = enum(u8) {
         /// DRAFT: nothing more
@@ -89,7 +89,7 @@ pub const Type = extern struct {
         numeric,
         /// DRAFT: a: the property byte. texts: the items
         @"enum",
-        /// DRAFT: a: the maximum length, LW_NONE when unbounded
+        /// DRAFT: a: the maximum length, `schema.none` when unbounded
         string,
         /// DRAFT: a: the type index of the element. words: one size per dimension
         array,
@@ -101,12 +101,12 @@ pub const Type = extern struct {
         /// A turn of 3 or 6 is observed only on function types that no connector pane names, and its
         /// meaning is not established. c: the bytes of each parameter's flag word, 4 or 2; 0 when the
         /// trailer is not read, and rest then holds it. extra: each parameter's flag word
-        /// (lw_parameter_flags), then one word per byte of the counted list that ends the trailer; role
+        /// (`Member.Flags`), then one word per byte of the counted list that ends the trailer; role
         /// not known
         function,
-        /// DRAFT: a: the flavor, a key of LW_T_MEASURE_FLAVOR
+        /// DRAFT: a: the flavor, a key of `lw.Table.measure_flavor`
         measure,
-        /// DRAFT: a: the kind, a key of LW_T_REFNUM_KIND. b: 1 when a client list is present. words: the type
+        /// DRAFT: a: the kind, a key of `lw.Table.refnum_kind`. b: 1 when a client list is present. words: the type
         /// index of each client. texts, by kind:
         /// - a class instance: the qualified name of the LabVIEW class;
         /// - a control: the parts of the item's name;
@@ -123,12 +123,12 @@ pub const Type = extern struct {
         /// - an auto_ref refnum: its lead byte, then the words after its count byte, five per entry and
         /// two more;
         /// - a tag refnum: its counted half-words, then the version word of the LabVIEW version that
-        /// saved the document, as lw_save_record.version. rest: what follows when it is not read, and
+        /// saved the document, as `lw.sections.SaveRecord.version`. rest: what follows when it is not read, and
         /// what follows a tag refnum's version
         refnum,
         /// DRAFT: a: the type index of the target
         pointer,
-        /// DRAFT: a: the flag word. b: the row of LW_T_TYPE that holds the base. texts: the parts of its name.
+        /// DRAFT: a: the flag word. b: the row of `lw.Table.type` that holds the base. texts: the parts of its name.
         /// A typedef row carries no label: the label shown is its base's. A pool may hold a second
         /// typedef of the same name whose base is the plain integer of an enum's width, with no labels;
         /// it is read as stored
@@ -137,7 +137,7 @@ pub const Type = extern struct {
         poly,
         /// DRAFT: a: the kind. b: the four bytes before it; role not known. extra: the word after the kind,
         /// when the body holds one: the version word of the LabVIEW version that saved the document, as
-        /// lw_save_record.version. rest: what follows it
+        /// `lw.sections.SaveRecord.version`. rest: what follows it
         tag,
         /// DRAFT: rest: the whole body, undecoded. File layout of a fixed-point type (code 0x5f), 56 bytes: a
         /// flag byte, whose bit 0x08 is not established; a byte whose bit 0x40 is set for a signed
@@ -166,15 +166,15 @@ pub const Type = extern struct {
 
 /// DRAFT: Which top-level types have a default value in the data space, and how it is stored.
 ///
-/// File layout: in LW_TYPE_MAP_FORM_INDEXED, packed words (see Flattened values): the entry count,
-/// first_position, then each entry's flags. In LW_TYPE_MAP_FORM_INLINE, a zero u16, a u16 count, that
+/// File layout: in `Form.indexed`, packed words (see Flattened values): the entry count,
+/// first_position, then each entry's flags. In `Form.inline`, a zero u16, a u16 count, that
 /// many type descriptors in the inline grammar, then packed words: the entry count and each entry's type
 /// index and flags.
 pub const Map = extern struct {
     section: Ref(.section),
     form: Form,
     /// DRAFT: the pool its entries index: the file's pool, or in the inline form the section's own;
-    /// LW_NONE in the indexed form when the document holds no VCTP pool
+    /// `schema.none` in the indexed form when the document holds no VCTP pool
     pool: Optional(Ref(.type_pool)),
     /// DRAFT: indexed form: the top-level position its first entry describes
     first_position: TopPosition,
@@ -197,8 +197,8 @@ pub const Map = extern struct {
 
 /// DRAFT: One entry of a type map.
 pub const MapEntry = extern struct {
-    /// DRAFT: LW_TYPE_MAP_FORM_INDEXED: a top-level position, counted from 1, always the map's
-    /// first_position plus the entry's place in the map. LW_TYPE_MAP_FORM_INLINE: a type index,
+    /// DRAFT: `Map.Form.indexed`: a top-level position, counted from 1, always the map's
+    /// first_position plus the entry's place in the map. `Map.Form.inline`: a type index,
     /// counted from 0
     type_index: u32,
     flags: Flags,
@@ -208,7 +208,7 @@ pub const MapEntry = extern struct {
         .layer = .stored,
     };
 
-    /// DRAFT: Bits of lw_type_map_entry.flags whose role is named; the others are carried as they are.
+    /// DRAFT: Bits of `MapEntry.flags` whose role is named; the others are carried as they are.
     pub const Flags = packed struct(u32) {
         /// DRAFT: the entry's whole value is stored
         whole_value: bool = false,
@@ -233,8 +233,8 @@ pub const MapEntry = extern struct {
         /// default value of its type
         bit11: bool = false,
         _12: u1 = 0,
-        /// DRAFT: the entry's whole value is stored, unless the entry has LW_TYPE_MAP_FLAG_BIT3,
-        /// LW_TYPE_MAP_FLAG_BIT10 or LW_TYPE_MAP_FLAG_BIT11
+        /// DRAFT: the entry's whole value is stored, unless the entry has `Flags.bit3`,
+        /// `Flags.bit10` or `Flags.bit11`
         has_save_data: bool = false,
         _14: u18 = 0,
     };
@@ -248,7 +248,7 @@ pub const HeapTypeList = extern struct {
     a: u32,
     /// DRAFT: by form
     b: u32,
-    /// DRAFT: the section's own pool, or LW_NONE
+    /// DRAFT: the section's own pool, or `schema.none`
     pool: Optional(Ref(.type_pool)),
     /// DRAFT: by form
     words: Run(.word),
@@ -265,7 +265,7 @@ pub const HeapTypeList = extern struct {
         },
     };
 
-    /// DRAFT: How a heap type list is written. The comment of each form says what lw_heap_type_list's fields hold.
+    /// DRAFT: How a heap type list is written. The comment of each form says what `HeapTypeList`'s fields hold.
     pub const Form = enum(u32) {
         /// DRAFT: a: how many types the heaps use. b: the top-level position of the first. An
         /// object's typeDescIndex attribute (0x13a) is a position in that run, counted from 1
@@ -296,11 +296,11 @@ pub const DataSpace = extern struct {
 
 /// DRAFT: One default value of a type-map entry, flattened by the entry's type. What an entry stores, by its
 /// flags, first match:
-///   1. LW_TYPE_MAP_FLAG_BIT3, LW_TYPE_MAP_FLAG_BIT10 or LW_TYPE_MAP_FLAG_BIT11: nothing, and it has no slot;
-///   2. LW_TYPE_MAP_FLAG_HAS_SAVE_DATA or LW_TYPE_MAP_FLAG_WHOLE_VALUE: its whole value;
-///   3. for a cluster entry, some of its members, end to end: with LW_TYPE_MAP_FLAG_PANEL_OPERATION
+///   1. `MapEntry.Flags.bit3`, `MapEntry.Flags.bit10` or `MapEntry.Flags.bit11`: nothing, and it has no slot;
+///   2. `MapEntry.Flags.has_save_data` or `MapEntry.Flags.whole_value`: its whole value;
+///   3. for a cluster entry, some of its members, end to end: with `MapEntry.Flags.panel_operation`
 ///      member 2 (counted from 0) in a file saved before LabVIEW 10.0 and member 1 from 10.0; with
-///      LW_TYPE_MAP_FLAG_CHART_HISTORY members 1 to 3.
+///      `MapEntry.Flags.chart_history` members 1 to 3.
 /// Before LabVIEW 10.0, every control and every diagram constant names its entry by its tdOffset
 /// attribute (0x127): a place among the entries of the file's type map, counted from 0. From 10.0 none
 /// does, and most entries are blocks of the compiled data space; which control or constant such an
@@ -321,11 +321,11 @@ pub const DataSlot = extern struct {
     };
 };
 
-/// DRAFT: What one type comes to once the rows it points at are followed. Row i describes row i of LW_T_TYPE.
+/// DRAFT: What one type comes to once the rows it points at are followed. Row i describes row i of `lw.Table.type`.
 pub const View = extern struct {
     /// DRAFT: this type with every typedef around it removed; its own row when it is no typedef
     resolved: Ref(.type),
-    /// DRAFT: for an array (after `resolved`): its element type; otherwise LW_NONE
+    /// DRAFT: for an array (after `resolved`): its element type; otherwise `schema.none`
     element: Optional(Ref(.type)),
     /// DRAFT: for a cluster or a function (after `resolved`): its members or parameters, in order
     members: Run(.type_member),
@@ -337,7 +337,7 @@ pub const View = extern struct {
         .layer = .{ .derived = .type_views },
     };
 
-    /// DRAFT: Bits of lw_type_view.flags.
+    /// DRAFT: Bits of `View.flags`.
     pub const Flags = packed struct(u32) {
         /// DRAFT: a cluster of a boolean, a 32-bit integer and a string: an error
         error_cluster: bool = false,
@@ -346,9 +346,9 @@ pub const View = extern struct {
 };
 
 /// DRAFT: One member of a cluster or one parameter of a function, in order. The members of the view of
-/// lw_summary.connector, when that is a function type, are the slots of the connector pane.
+/// `lw.container.Summary.connector`, when that is a function type, are the slots of the connector pane.
 pub const Member = extern struct {
-    /// DRAFT: its type, or LW_NONE when the index the file holds names no type
+    /// DRAFT: its type, or `schema.none` when the index the file holds names no type
     type: Optional(Ref(.type)),
     /// DRAFT: for a parameter of a function: its flag word as the function's trailer holds it; 0 for a
     /// member of a cluster, and when the trailer is not read
@@ -359,7 +359,7 @@ pub const Member = extern struct {
         .layer = .{ .derived = .type_views },
     };
 
-    /// DRAFT: Bits of a function parameter's flag word (lw_type_member.flags).
+    /// DRAFT: Bits of a function parameter's flag word (`Member.flags`).
     pub const Flags = packed struct(u32) {
         _0: u8 = 0,
         /// DRAFT: an output: the control on its slot is an indicator
@@ -370,7 +370,7 @@ pub const Member = extern struct {
         bit10: bool = false,
         recommended: bool = false,
         /// DRAFT: a required parameter. Whether a parameter with neither this nor
-        /// LW_PARAMETER_FLAG_RECOMMENDED is optional is not established
+        /// `Flags.recommended` is optional is not established
         required: bool = false,
         _13: u2 = 0,
         /// DRAFT: set only on parameters whose type is a refnum of kind class instance (a LabVIEW class)
@@ -384,13 +384,13 @@ pub const Member = extern struct {
 };
 
 /// DRAFT: A type index: a type of a pool counted from 0, type index i being row types_first + i of
-/// LW_T_TYPE. The table's `types_in` says which pool.
+/// `lw.Table.type`. The table's `types_in` says which pool.
 pub const Index = enum(u32) {
     _,
 };
 
 /// DRAFT: A top-level position: an entry of a pool's top-level list counted from 1, position p being the
-/// type index that word top_types_first + p - 1 of LW_T_WORD holds. The table's `types_in` says which
+/// type index that word top_types_first + p - 1 of `lw.Table.word` holds. The table's `types_in` says which
 /// pool.
 pub const TopPosition = enum(u32) {
     _,

@@ -38,10 +38,10 @@ pub const Status = enum(i32) {
     too_large = 2,
     /// DRAFT: memory ran out
     out_of_memory = 3,
-    /// DRAFT: lw_emit: the buffer is smaller than the file, whose size *len holds
+    /// DRAFT: `Doc.emit`: the buffer is smaller than the file, whose size *len holds
     buffer_too_small = 4,
-    /// DRAFT: lw_edit_commit: the new tables do not describe a file, as the lw_refusal says;
-    /// lw_edit_table: a table that is not stored
+    /// DRAFT: `commit`: the new tables do not describe a file, as the `Refusal` says;
+    /// `table`: a table that is not stored
     invalid_edit = 5,
     /// DRAFT: the bytes are a PNG image that carries no RSRC file
     no_file_inside = 6,
@@ -50,15 +50,15 @@ pub const Status = enum(i32) {
     truncated = 7,
     /// DRAFT: the bytes begin as an RSRC file, or a PNG image that carries one, but what follows does not
     /// hold together: an offset or count points where nothing can be, or a checksum does not match.
-    /// lw_emit: stored tables that do not describe a file, which no document from lw_parse or
-    /// lw_edit_commit has
+    /// `Doc.emit`: stored tables that do not describe a file, which no document from `lw.parse` or
+    /// `commit` has
     damaged = 8,
     /// DRAFT: a null pointer where one is needed, or a value the function does not take: see the function
     bad_argument = 9,
     _,
 };
 
-/// DRAFT: Why lw_edit_commit refused: the first rule it found broken, and where.
+/// DRAFT: Why `commit` refused: the first rule it found broken, and where.
 pub const Refusal = extern struct {
     table: Table,
     /// DRAFT: the field that breaks it: its index among the fields of the table's row, as the description
@@ -69,6 +69,8 @@ pub const Refusal = extern struct {
     reserved: Reserved(u16),
 };
 
+/// DRAFT: Starts an edit that makes a new document from `base`, and holds `base` until the edit ends.
+/// `commit` or `abort` ends it, and nothing may use it after that.
 pub fn begin(base: *const Doc) error{OutOfMemory}!*Edit {
     const e = try gpa.create(Edit);
     base.retain();
@@ -76,6 +78,7 @@ pub fn begin(base: *const Doc) error{OutOfMemory}!*Edit {
     return e;
 }
 
+/// DRAFT: Ends the edit without making a document.
 pub fn abort(e: *Edit) void {
     for (e.tables) |t| if (t) |block| block.release();
     if (e.pool) |*p| p.deinit(gpa);
@@ -83,6 +86,9 @@ pub fn abort(e: *Edit) void {
     gpa.destroy(e);
 }
 
+/// DRAFT: Adds `data` to the pool of the new document and gives the span where it lies. The new pool
+/// begins with the stored pool of the base, so the spans of the base's stored rows stay valid. After a
+/// failure, `commit` fails too.
 pub fn bytes(e: *Edit, data: []const u8) error{ OutOfMemory, TooLarge }!Span {
     if (e.pool == null) {
         var list: std.ArrayList(u8) = .empty;
@@ -104,6 +110,9 @@ fn fail(e: *Edit, err: error{ OutOfMemory, TooLarge }) error{ OutOfMemory, TooLa
     return err;
 }
 
+/// DRAFT: Replaces the stored table numbered `raw` with `count` rows copied from `data`, rows of that
+/// table's row type. A later call for the same table replaces the rows again; a failed call leaves the
+/// edit as it was.
 pub fn table(e: *Edit, raw: u16, data: ?*const anyopaque, count: u32) Status {
     const t = Table.of(raw) orelse return .invalid_edit;
     if (!t.isStored()) return .invalid_edit;
@@ -118,6 +127,9 @@ pub fn table(e: *Edit, raw: u16, data: ?*const anyopaque, count: u32) Status {
     return .ok;
 }
 
+/// DRAFT: Checks the new tables against every rule the stored tables must satisfy and, when they hold,
+/// makes the new document in `out`; then ends the edit, whether it succeeds or not. When a rule is
+/// broken, `refusal`, if given, holds the first one.
 pub fn commit(e: *Edit, out: *?*Doc, refusal: ?*Refusal) Status {
     defer e.abort();
     if (e.failed) |status| return status;

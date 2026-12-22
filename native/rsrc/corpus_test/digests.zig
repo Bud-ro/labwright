@@ -726,7 +726,7 @@ pub const fields = [_]digest.FieldPin{
     .{ .field = "tag.body_table", .hash = 0xf733d81e826b88e3 },
     .{ .field = "tag.reserved", .hash = 0x56f8365b33f3931c },
     .{ .field = "tag.name", .hash = 0xf0de9672c0fbeee6 },
-    .{ .field = "tag.doc", .hash = 0x209ee333a70ba98a },
+    .{ .field = "tag.doc", .hash = 0x51b5a5cd0cd465f6 },
     .{ .field = "class.code", .hash = 0xbe02fb29d6ad8cda },
     .{ .field = "class.heap", .hash = 0xa1012bbf8502d887 },
     .{ .field = "class.role", .hash = 0x1d752c52878e0523 },

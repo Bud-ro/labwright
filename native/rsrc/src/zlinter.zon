@@ -1,5 +1,6 @@
 .{
     .rules = .{
         .no_inferred_error_unions = .{ .severity = .@"error" },
+        .no_c_name = .{ .severity = .@"error", .exempt = .{"c.zig"} },
     },
 }

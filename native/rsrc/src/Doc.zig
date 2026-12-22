@@ -39,12 +39,12 @@ derived: lazy.State = .{},
 /// DRAFT: The stored length of each section's body, as the file gives it; empty for a document an edit made.
 stored_len: []const u32 = &.{},
 
-/// DRAFT: How lw_emit writes compressed sections.
+/// DRAFT: How `emit` writes compressed sections.
 pub const EmitForm = enum(i32) {
     /// DRAFT: compressed sections are compressed again; the bytes may differ from those parsed
     stored,
     /// DRAFT: compressed sections, at every depth of nesting, are written inflated; the round trip and
-    /// LW_T_EXTENT are stated in this form
+    /// `Table.extent` are stated in this form
     inflated,
     _,
 };
@@ -72,8 +72,8 @@ pub fn release(doc: *const Doc) void {
 }
 
 /// DRAFT: The document inside a section that holds a whole file, or null when the section holds none.
-/// Unlike `lw_open`, it is held by the caller, as a document `parse` gives is, who releases it;
-/// it stays valid after the outer document is released.
+/// The caller holds it, as it holds a document `parse` gives, and releases it; it stays valid after
+/// the outer document is released.
 pub fn open(doc: *const Doc, section: lw.Ref(.section)) ?*Doc {
     const found = doc.innerOf(@backingInt(section)) orelse return null;
     found.retain();
@@ -99,7 +99,7 @@ test rows {
     try std.testing.expectEqual(1, summaries.len);
 }
 
-/// DRAFT: The bytes of the rows of table `t`, stored or derived, as `lw_rows` gives them. Fails as `rows` does.
+/// DRAFT: The rows of table `t`, stored or derived, as bytes. Fails as `rows` does.
 pub fn rowBytes(doc: *const Doc, t: Table) DeriveError![]align(row_align) const u8 {
     return (try lazy.table(doc, t)).asBytes(t);
 }
@@ -165,7 +165,7 @@ pub fn find(doc: *const Doc, comptime t: Table, key: schema.KeyOf(t)) DeriveErro
     return if (keys.find(t, try lazy.table(doc, t), schema.packKey(t, key))) |r| .of(r) else null;
 }
 
-/// DRAFT: The file the stored tables describe, as `lw_emit` writes it. `error.TooLarge` when it would
+/// DRAFT: The file the stored tables describe, written in form `form`. `error.TooLarge` when it would
 /// pass 4 GiB; `error.Damaged` when the stored tables do not describe a file, which no document
 /// that `parse` or an edit gives has. The bytes are allocated with `allocator` and belong to the
 /// caller, who frees them with `allocator.free`.

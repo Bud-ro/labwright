@@ -1,6 +1,6 @@
 //! DRAFT: Reads RSRC files, such as LabVIEW VI files, into a `Doc`: immutable tables of fixed-size rows over
 //! one byte pool. A `Doc` writes back the file its stored tables describe, and an edit makes a new
-//! `Doc` from replaced stored tables. The `lw_` functions of `c.zig` offer the same to C.
+//! `Doc` from replaced stored tables.
 //!
 //! Each table (`Table`) lies in one layer (`Layer`):
 //! - stored: what the file says; `Doc.emit` writes the file from these tables alone.
@@ -185,9 +185,9 @@ pub const Table = enum(u16) {
 
     /// DRAFT: Where a table's rows come from.
     pub const Layer = enum(u8) {
-        /// DRAFT: What the file says and nothing else can give; `lw_emit` writes the file from these tables alone.
+        /// DRAFT: What the file says and nothing else can give; `Doc.emit` writes the file from these tables alone.
         stored,
-        /// DRAFT: What the stored tables mean, built by the reader when first asked for; `lw_emit` never reads them.
+        /// DRAFT: What the stored tables mean, built by the reader when first asked for; `Doc.emit` never reads them.
         derived,
         /// DRAFT: What the reader knows without a file, read with any document, null included.
         catalog,
@@ -209,7 +209,7 @@ pub fn Rows(comptime t: Table) type {
     return []align(Table.row_align) const Row(t);
 }
 
-/// DRAFT: Why `parse` fails, one error per failing `lw_status` of `lw_parse`.
+/// DRAFT: Why `parse` fails.
 pub const ParseError = error{ NotRsrc, Truncated, Damaged, TooLarge, OutOfMemory, NoFileInside };
 
 /// DRAFT: Why building a derived table fails: `error.OutOfMemory`, `error.TooLarge` when a table or the pool would pass
@@ -557,8 +557,11 @@ pub const Span = extern struct {
     pub const Catalog = Typed(.utf8, .catalog);
 };
 
-/// DRAFT: Parses a file as `lw_parse` does. `error.TooLarge` when a size the file gives passes what the
-/// library will allocate, or the file 4 GiB. The caller holds the document and releases it.
+/// DRAFT: Parses a file, an RSRC image or a PNG image that carries one, into a new `Doc`, which keeps no
+/// reference to `bytes`. Fails with `error.NotRsrc`, `error.NoFileInside`, `error.Truncated` or
+/// `error.Damaged` for bytes that are not a whole RSRC file, and with `error.TooLarge` when a size the
+/// file gives passes what the library will allocate, or the file 4 GiB. The caller holds the document
+/// and releases it.
 pub fn parse(bytes: []const u8) ParseError!*Doc {
     return parse_file.file(bytes);
 }

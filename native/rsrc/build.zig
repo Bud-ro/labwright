@@ -162,7 +162,7 @@ fn lint(b: *std.Build) void {
     step.dependOn(builder.build());
 }
 
-const custom_rules = [_][]const u8{ "doc_mark", "no_redundant_comptime_expression", "one_export", "no_redundant_name" };
+const custom_rules = [_][]const u8{ "doc_mark", "no_redundant_comptime_expression", "one_export", "no_redundant_name", "no_c_name" };
 
 fn fetched(comptime name: []const u8) bool {
     inline for (@import("root").dependencies.root_deps) |dep| {

@@ -12,7 +12,7 @@ const Bool = schema.Bool;
 const Undecoded = lw.Span.Undecoded;
 const Fourcc = lw.Fourcc;
 
-/// DRAFT: One list of the file's links. The links of a list are consecutive rows, and the lists cover LW_T_LINK
+/// DRAFT: One list of the file's links. The links of a list are consecutive rows, and the lists cover `lw.Table.link`
 /// in order.
 pub const List = extern struct {
     section: Ref(.section),
@@ -78,10 +78,10 @@ pub const Part = extern struct {
         },
     };
 
-    /// DRAFT: How a link part is written. The comment of each kind says what lw_link_part.value, extent and bytes
+    /// DRAFT: How a link part is written. The comment of each kind says what `Part.value`, extent and bytes
     /// hold.
     pub const Kind = enum(u16) {
-        /// DRAFT: a qualified name. value: its first row of LW_T_TEXT. extent: its count
+        /// DRAFT: a qualified name. value: its first row of `lw.Table.text`. extent: its count
         name,
         /// DRAFT: a path. value: the path's four-character form. bytes: its body
         path,
@@ -89,9 +89,9 @@ pub const Part = extern struct {
         text,
         /// DRAFT: value: a number. extent: the bytes it took
         number,
-        /// DRAFT: value: its first row of LW_T_WORD. extent: its count
+        /// DRAFT: value: its first row of `lw.Table.word`. extent: its count
         words,
-        /// DRAFT: undecoded: bytes the grammar steps over; for slot LW_LINK_SLOT_API_CACHE_DATA, the bytes
+        /// DRAFT: undecoded: bytes the grammar steps over; for slot `Slot.api_cache_data`, the bytes
         /// after a big-endian u32 that counts them
         skip,
     };
@@ -109,7 +109,7 @@ pub const Part = extern struct {
         basic_tail,
         /// DRAFT: a number of two bytes, or of four when its top bit is set
         two_word,
-        /// DRAFT: from LabVIEW 14, a byte; unless it is 0xff, no LW_LINK_SLOT_VI_REFERENCE follows
+        /// DRAFT: from LabVIEW 14, a byte; unless it is 0xff, no `Slot.vi_reference` follows
         vi_reference_flag,
         /// DRAFT: twelve bytes of a typed link
         vi_reference,
@@ -117,7 +117,7 @@ pub const Part = extern struct {
         typed_tail,
         /// DRAFT: words: oids of objects of the linking file that use the target
         offsets,
-        /// DRAFT: words of files before LabVIEW 8.6, read as LW_LINK_SLOT_OFFSETS
+        /// DRAFT: words of files before LabVIEW 8.6, read as `Slot.offsets`
         legacy_offsets,
         /// DRAFT: the path of the file of the LabVIEW library that owns the target; empty when none is
         /// recorded
@@ -130,7 +130,7 @@ pub const Part = extern struct {
         fixed_skip,
         /// DRAFT: a qualified name of a list of names and paths
         name,
-        /// DRAFT: the path that follows an LW_LINK_SLOT_NAME
+        /// DRAFT: the path that follows an `Slot.name`
         path,
         /// DRAFT: a boolean of one or two bytes
         boolean,
@@ -142,7 +142,7 @@ pub const Part = extern struct {
         api_cache_head,
         /// DRAFT: numbers of an API cache
         api_cache,
-        /// DRAFT: LW_LINK_SLOT_OFFSETS of a link of kind DyOM, PNOM or one whose kind ends in PI
+        /// DRAFT: `Slot.offsets` of a link of kind DyOM, PNOM or one whose kind ends in PI
         heap_api_offsets,
         /// DRAFT: four bytes before the offsets of a link to a file
         file_tail,
@@ -166,7 +166,7 @@ pub const Part = extern struct {
         member_name,
         /// DRAFT: the GUID of a VIVI link, as 36 characters
         guid,
-        /// DRAFT: the counted bytes of an API cache, held as LW_LINK_PART_KIND_SKIP
+        /// DRAFT: the counted bytes of an API cache, held as `Kind.skip`
         api_cache_data,
         pub const role_unknown = [_]Slot{ .path_empty_tail, .basic_tail, .two_word, .vi_reference, .typed_tail, .sub_vi_name, .fixed_skip, .boolean, .api_cache_head, .api_cache, .file_tail, .top_index, .member_tag, .api_cache_data };
     };
@@ -177,7 +177,7 @@ pub const Name = extern struct {
     /// DRAFT: the parts of the name, outermost first; none when the link has no name. For a link of kind
     /// DyOM: the name of the LabVIEW class, whose last part is the last component of the link's
     /// path, a name ending in .lvclass; where the link has no name, that component names the class.
-    /// The method's name is the LW_LINK_PART_KIND_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which
+    /// The method's name is the `Part.Kind.text` part of slot `Part.Slot.member_name`, which
     /// equals the label of the node that calls it
     texts: Run(.text),
 
@@ -188,8 +188,8 @@ pub const Name = extern struct {
 };
 
 /// DRAFT: One path of a link. The rows follow the links, and the paths of one link follow its parts. The first
-/// path of a link, of slot LW_LINK_SLOT_BASIC_PATH, is the file it links to. A path of slot
-/// LW_LINK_SLOT_HEAP_PATH is the file of the LabVIEW library that owns the target; it is empty when the
+/// path of a link, of slot `Part.Slot.basic_path`, is the file it links to. A path of slot
+/// `Part.Slot.heap_path` is the file of the LabVIEW library that owns the target; it is empty when the
 /// link records none.
 ///
 /// A relative path is read from the file that holds the link:
@@ -222,7 +222,7 @@ pub const Path = extern struct {
     pub const Base = enum(u32) {
         /// DRAFT: from the root of a volume
         absolute,
-        /// DRAFT: from a folder: see lw_link_path
+        /// DRAFT: from a folder: see `Path`
         relative,
         /// DRAFT: the path type that holds no path
         not_a_path,

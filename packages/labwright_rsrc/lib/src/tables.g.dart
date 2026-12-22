@@ -2344,9 +2344,10 @@ mixin _LwDocumentTables {
   /// a big-endian u32, the length of the body inflated, then a zlib stream (RFC 1950) that inflates to
   /// the body; that word, the stream and the padding after them are not in the [LwEmitForm.inflated]
   /// form. [LwSectionRows.compressed] says which a section is: the stored bytes are not to be sniffed.
-  /// Byte k of a section's body is byte at + 4 + k of the [LwEmitForm.inflated] emission, where `at` is
-  /// that of the section's row extent ([LwTable.extents]); a byte of a compressed section has no stored
-  /// position of its own. A document from [LwDocument.open] was parsed from its section's inflated body.
+  /// Byte k of a section's body is byte at + 4 + k of the [LwEmitForm.inflated] emission, where
+  /// [LwExtentRows.at] is that of the section's row extent ([LwTable.extents]); a byte of a compressed
+  /// section has no stored position of its own. A document from [LwDocument.open] was parsed from its
+  /// section's inflated body.
   LwFileRows get file => _table(LwTable.file, LwFileRows.rowSize, LwFileRows._);
 
   /// One section.
@@ -2740,19 +2741,19 @@ mixin _LwDocumentTables {
   /// places them in its own emission, which is the section's body inflated.
   ///
   /// A field extent covers the field's own bytes and nothing else: a text without its length, or the
-  /// bytes of an [LwRecordShape.bytes] record (its `value`) without the record's head. A field extent
-  /// lies inside its row's extent, except for the fields of [LwTable.sections], which lie in the info
-  /// area: its tag in the entry of its block, which the block's sections share, its id in its descriptor
-  /// and its name in the name table. Only the tables whose description gives placed_fields have field
-  /// extents, and not for every field. These fields have no extent:.
+  /// bytes of an [LwRecordShape.bytes] record (its [LwRecordRows.value]) without the record's head. A
+  /// field extent lies inside its row's extent, except for the fields of [LwTable.sections], which lie in
+  /// the info area: its tag in the entry of its block, which the block's sections share, its id in its
+  /// descriptor and its name in the name table. Only the tables whose description gives placed_fields
+  /// have field extents, and not for every field. These fields have no extent:.
   ///
   /// 1. a field that has no bytes of its own;.
   ///
   /// 2. [LwFontRows.name], whose bytes follow the font entries of its table, outside the font's row
   /// extent;.
   ///
-  /// 3. the value of an [LwRecordShape.number] record, which is the last `extent` bytes of the record's
-  /// row extent, big-endian.
+  /// 3. the value of an [LwRecordShape.number] record, which is the last [LwRecordRows.extent] bytes of
+  /// the record's row extent, big-endian.
   ///
   /// The container's own framing has no extent of its own. The extent of an [LwTable.sections] row covers
   /// its length word and its body. The padding after a section, the info area, the block list, the
@@ -3134,7 +3135,7 @@ enum LwTag {
   cpdi(0x43504449),
 
   /// Connector pane map: a little-endian u16 count, the number of parameters of the connector pane's type
-  /// ([LwSummaryRows.connector]), then that many little-endian u16 numbers.
+  /// (the summary's connector), then that many little-endian u16 numbers.
   cpmp(0x43504d70),
 
   /// Listed by the LabVIEW wiki.
@@ -3404,7 +3405,7 @@ enum LwTag {
   vimv(0x56494d56),
 
   /// The instance VIs of Express VIs, each a whole RSRC file; the section of the lowest id is a text
-  /// block of slots ([LwTextForm.slots]).
+  /// block of form slots.
   vins(0x56494e53),
 
   /// VI tag store.
@@ -6445,9 +6446,10 @@ enum LwPrimitive {
 /// a big-endian u32, the length of the body inflated, then a zlib stream (RFC 1950) that inflates to
 /// the body; that word, the stream and the padding after them are not in the [LwEmitForm.inflated]
 /// form. [LwSectionRows.compressed] says which a section is: the stored bytes are not to be sniffed.
-/// Byte k of a section's body is byte at + 4 + k of the [LwEmitForm.inflated] emission, where `at` is
-/// that of the section's row extent ([LwTable.extents]); a byte of a compressed section has no stored
-/// position of its own. A document from [LwDocument.open] was parsed from its section's inflated body.
+/// Byte k of a section's body is byte at + 4 + k of the [LwEmitForm.inflated] emission, where
+/// [LwExtentRows.at] is that of the section's row extent ([LwTable.extents]); a byte of a compressed
+/// section has no stored position of its own. A document from [LwDocument.open] was parsed from its
+/// section's inflated body.
 final class LwFileRows extends LwRows {
   LwFileRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -10691,8 +10693,8 @@ final class LwDirectoryEntryRows extends LwRows {
   @override
   LwTable get tableId => LwTable.directoryEntries;
 
-  /// The id of the UCRF section that holds the member; the member is the row `find`(doc,
-  /// [LwTable.sections], ((uint64_t)0x55435246 << 32) | id) gives, 0x55435246 being UCRF.
+  /// The id of the UCRF section that holds the member; the member is the row of [LwTable.sections] whose
+  /// key is the tag UCRF (0x55435246) and this id.
   int id(int i) => _u32[i * 10];
 
   /// The member's kind, as [LwFileRows.kind] gives it for a member that is a file.
@@ -11081,19 +11083,19 @@ final class LwReferenceRows extends LwRows {
 /// places them in its own emission, which is the section's body inflated.
 ///
 /// A field extent covers the field's own bytes and nothing else: a text without its length, or the
-/// bytes of an [LwRecordShape.bytes] record (its `value`) without the record's head. A field extent
-/// lies inside its row's extent, except for the fields of [LwTable.sections], which lie in the info
-/// area: its tag in the entry of its block, which the block's sections share, its id in its descriptor
-/// and its name in the name table. Only the tables whose description gives placed_fields have field
-/// extents, and not for every field. These fields have no extent:.
+/// bytes of an [LwRecordShape.bytes] record (its [LwRecordRows.value]) without the record's head. A
+/// field extent lies inside its row's extent, except for the fields of [LwTable.sections], which lie in
+/// the info area: its tag in the entry of its block, which the block's sections share, its id in its
+/// descriptor and its name in the name table. Only the tables whose description gives placed_fields
+/// have field extents, and not for every field. These fields have no extent:.
 ///
 /// 1. a field that has no bytes of its own;.
 ///
 /// 2. [LwFontRows.name], whose bytes follow the font entries of its table, outside the font's row
 /// extent;.
 ///
-/// 3. the value of an [LwRecordShape.number] record, which is the last `extent` bytes of the record's
-/// row extent, big-endian.
+/// 3. the value of an [LwRecordShape.number] record, which is the last [LwRecordRows.extent] bytes of
+/// the record's row extent, big-endian.
 ///
 /// The container's own framing has no extent of its own. The extent of an [LwTable.sections] row covers
 /// its length word and its body. The padding after a section, the info area, the block list, the
@@ -11500,7 +11502,7 @@ final class LwWireEndRows extends LwRows {
   /// Rows of [LwWireSegmentRows].
   int segment(int i) => _u32[i * 19 + 14];
 
-  /// 0 when that point is the segment's `from`, 1 when it is its `to`.
+  /// 0 when that point is [LwWireSegmentRows.from] of the segment, 1 when it is [LwWireSegmentRows.to].
   int segmentPoint(int i) => _u32[i * 19 + 15];
 
   /// Values: [LwEndPlacement].

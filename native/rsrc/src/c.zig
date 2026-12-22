@@ -487,21 +487,21 @@ pub const functions: Note = .heading;
 
 /// DRAFT: What the header says of each C function besides its prototype.
 pub const signatures: Signatures(@This()) = .{
-    .lw_parse = .{ .roles = .{ .in, .{ .length_of = 0 }, .out }, .statuses = &.{ .not_rsrc, .no_file_inside, .truncated, .damaged, .too_large, .out_of_memory, .bad_argument } },
-    .lw_rows = .{ .roles = .{ .in, .in, .optional_out } },
-    .lw_pool = .{ .roles = .{ .in, .optional_out } },
-    .lw_find = .{ .roles = .{ .in, .in, .in } },
-    .lw_open = .{ .roles = .{ .in, .in, .out }, .statuses = &.{.bad_argument} },
-    .lw_retain = .{ .roles = .{.in} },
-    .lw_release = .{ .roles = .{.in} },
+    .lw_parse = .{ .exposes = exposes("parse"), .roles = .{ .in, .{ .length_of = 0 }, .out }, .statuses = &.{ .not_rsrc, .no_file_inside, .truncated, .damaged, .too_large, .out_of_memory, .bad_argument } },
+    .lw_rows = .{ .exposes = exposes("Doc.rows"), .roles = .{ .in, .in, .optional_out } },
+    .lw_pool = .{ .exposes = exposes("Doc.pool"), .roles = .{ .in, .optional_out } },
+    .lw_find = .{ .exposes = exposes("Doc.find"), .roles = .{ .in, .in, .in } },
+    .lw_open = .{ .exposes = exposes("Doc.open"), .roles = .{ .in, .in, .out }, .statuses = &.{.bad_argument} },
+    .lw_retain = .{ .exposes = exposes("Doc.retain"), .roles = .{.in} },
+    .lw_release = .{ .exposes = exposes("Doc.release"), .roles = .{.in} },
     .lw_table_count = .{},
     .lw_row_size = .{ .roles = .{.in} },
-    .lw_emit = .{ .roles = .{ .in, .in, .out, .{ .capacity_of = 2 }, .optional_out }, .statuses = &.{ .buffer_too_small, .bad_argument, .too_large, .damaged, .out_of_memory } },
-    .lw_edit_begin = .{ .roles = .{ .in, .out }, .statuses = &.{ .bad_argument, .out_of_memory } },
-    .lw_edit_bytes = .{ .roles = .{ .in, .in, .{ .length_of = 1 }, .out }, .statuses = &.{ .bad_argument, .too_large, .out_of_memory } },
-    .lw_edit_table = .{ .roles = .{ .in, .in, .in, .{ .length_of = 2 } }, .statuses = &.{ .invalid_edit, .bad_argument, .too_large, .out_of_memory } },
-    .lw_edit_commit = .{ .roles = .{ .consumed, .out, .optional_out }, .statuses = &.{ .invalid_edit, .bad_argument, .too_large, .out_of_memory } },
-    .lw_edit_abort = .{ .roles = .{.consumed} },
+    .lw_emit = .{ .exposes = exposes("Doc.emit"), .roles = .{ .in, .in, .out, .{ .capacity_of = 2 }, .optional_out }, .statuses = &.{ .buffer_too_small, .bad_argument, .too_large, .damaged, .out_of_memory } },
+    .lw_edit_begin = .{ .exposes = exposes("Edit.begin"), .roles = .{ .in, .out }, .statuses = &.{ .bad_argument, .out_of_memory } },
+    .lw_edit_bytes = .{ .exposes = exposes("Edit.bytes"), .roles = .{ .in, .in, .{ .length_of = 1 }, .out }, .statuses = &.{ .bad_argument, .too_large, .out_of_memory } },
+    .lw_edit_table = .{ .exposes = exposes("Edit.table"), .roles = .{ .in, .in, .in, .{ .length_of = 2 } }, .statuses = &.{ .invalid_edit, .bad_argument, .too_large, .out_of_memory } },
+    .lw_edit_commit = .{ .exposes = exposes("Edit.commit"), .roles = .{ .consumed, .out, .optional_out }, .statuses = &.{ .invalid_edit, .bad_argument, .too_large, .out_of_memory } },
+    .lw_edit_abort = .{ .exposes = exposes("Edit.abort"), .roles = .{.consumed} },
 };
 
 /// DRAFT: Parses a file: an RSRC image, or a PNG image that carries one. On success *doc is a new document,
@@ -756,11 +756,29 @@ const Role = union(enum) {
 /// statuses it returns.
 fn Signature(comptime param_count: usize) type {
     return struct {
+        /// DRAFT: The Zig function the C function exposes, as a path from the root of the library, or null.
+        exposes: ?[]const u8 = null,
         /// DRAFT: What each parameter is for, in order.
         roles: [param_count]Role = @splat(.in),
         /// DRAFT: The statuses the function returns other than success, when it returns one.
         statuses: []const Status = &.{},
     };
+}
+
+/// DRAFT: `path`, a path from the root of the library to a public function: a compile error otherwise.
+fn exposes(comptime path: []const u8) []const u8 {
+    comptime {
+        var it = std.mem.splitScalar(u8, path, '.');
+        var Namespace: type = lw;
+        while (it.next()) |name| {
+            if (!@hasDecl(Namespace, name)) @compileError(path ++ " names no public declaration of the library");
+            const D = @TypeOf(@field(Namespace, name));
+            if (it.peek() == null) {
+                if (@typeInfo(D) != .@"fn") @compileError(path ++ " is not a function");
+            } else if (D == type) Namespace = @field(Namespace, name) else @compileError(path ++ " passes through " ++ name ++ ", which is not a type");
+        }
+    }
+    return path;
 }
 
 /// DRAFT: One field for each function of `Lib` whose name begins with `lw_`, in source order, holding its

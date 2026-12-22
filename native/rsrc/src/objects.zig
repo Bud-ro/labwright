@@ -25,11 +25,11 @@ pub const Object = extern struct {
     oid: u32,
     /// DRAFT: the record that opens it
     record: Ref(.record),
-    /// DRAFT: its parent, or LW_NONE at the root
+    /// DRAFT: its parent, or `schema.none` at the root
     parent: Optional(Ref(.object)),
     /// DRAFT: one past its last descendant
     end: u32,
-    /// DRAFT: its class code, which with `heap` is the key of its row of LW_T_CLASS
+    /// DRAFT: its class code, which with `heap` is the key of its row of `lw.Table.class`
     class_code: lw.catalog.Class.Code,
     heap: lw.heaps.Heap.Kind,
     /// DRAFT: the role of its class, after the rules that give a role to a class of unknown role
@@ -41,7 +41,7 @@ pub const Object = extern struct {
     /// and a flat sequence frame holder's to the sequence's. On a panel:
     /// 1. The outermost panes lie at 0, 0, and the position they record is not applied, so panel
     /// coordinates are those of the window's content. An outermost pane's parent is the panel root
-    /// frame (class 0x4c), the child of lw_summary.panel that holds them.
+    /// frame (class 0x4c), the child of `lw.container.Summary.panel` that holds them.
     /// 2. An object of a pane's member list (list 0x14e) lies at the pane's top left, plus the
     /// bounds it records, plus the pane's origin (attribute 0xd0: top, then left; 0, 0 when
     /// absent). In the pane of a cluster, it also adds the tops and lefts that the pane and its
@@ -55,17 +55,17 @@ pub const Object = extern struct {
     /// of their lefts are the pane's. Decorations are not moved.
     /// 2. Members of panes of 32 by 32 or 16 by 10, observed to be panes of clusters shown as
     /// icons, often lie outside them; the flag that says so is undecoded. Nothing under a member
-    /// that lies outside its diagram pane has an lw_draw row.
+    /// that lies outside its diagram pane has an `Draw` row.
     /// 3. In files saved before LabVIEW 8.6, a structure's bounds are not added to its children's:
     /// they share its space.
     /// 4. An attachment arrow (class 0x177) records bounds relative to the top left of the label
     /// whose attachment reference (0x28a) names it, and these bounds do not apply that. The arrow
-    /// has no lw_draw row of its own: the label's LW_DRAW_PART_ARROW row draws it. Document bounds
+    /// has no `Draw` row of its own: the label's `Draw.Part.arrow` row draws it. Document bounds
     /// (opcode 0x5f) are not applied
     bounds: Rect(i32),
     /// DRAFT: 1 when the file records bounds for it; they may be empty, as a wire's are
     has_bounds: Bool(u16),
-    /// DRAFT: the kind of data it holds or shows when carries_basis is not LW_CARRIES_BASIS_UNKNOWN;
+    /// DRAFT: the kind of data it holds or shows when carries_basis is not `CarriesBasis.unknown`;
     /// otherwise 0
     carries: lw.catalog.TypeCode.Key,
     carries_basis: CarriesBasis,
@@ -75,15 +75,15 @@ pub const Object = extern struct {
     /// 1. its own text record (opcode 0x22), as a label object holds;
     /// 2. for a label that names a TRec section by its attribute 0x12d (LabVIEW 8.5 and earlier),
     /// that section's one run; empty when the section holds no run or more than one;
-    /// 3. for a node, its label child's text. A control's label is lw_control.label_row. A label
+    /// 3. for a node, its label child's text. A control's label is `Control.label_row`. A label
     /// the file packs in a number (attribute 0x22: up to four characters, the first in the highest
     /// byte) is the span of those characters, which the reader adds to the pool after the stored
     /// bytes
     label: TextSpan,
-    /// DRAFT: its type: its own, else that of the object it stands for; LW_NONE when it has none
+    /// DRAFT: its type: its own, else that of the object it stands for; `schema.none` when it has none
     type: Optional(Ref(.type)),
-    /// DRAFT: 0x00RRGGBB; LW_NONE when absent or transparent. Foreground is the fgColor attribute (0x6f),
-    /// not the color of a label's text, which is lw_text_run.color
+    /// DRAFT: 0x00RRGGBB; `schema.none` when absent or transparent. Foreground is the fgColor attribute (0x6f),
+    /// not the color of a label's text, which is `TextRun.color`
     colors: Colors,
 
     pub const meta: Meta(Object) = .{
@@ -96,11 +96,11 @@ pub const Object = extern struct {
         },
     };
 
-    /// DRAFT: Bits of lw_object.flags and lw_terminal.part_flags whose meaning is known. A bit means what its name
+    /// DRAFT: Bits of `Object.flags` and `lw.diagram.Terminal.part_flags` whose meaning is known. A bit means what its name
     /// says only on the kind of object its comment names.
     pub const Flags = packed struct(u32) {
         /// DRAFT: a control that shows a value and takes none. On the part that draws a terminal
-        /// (lw_terminal.part_flags), it is observed set where the terminal gives its wire's value, as
+        /// (`lw.diagram.Terminal.part_flags`), it is observed set where the terminal gives its wire's value, as
         /// on terminals named "error out", and clear where the terminal takes it
         indicator: bool = false,
         _1: u2 = 0,
@@ -109,7 +109,7 @@ pub const Object = extern struct {
         label_no_backing: bool = false,
         _12: u2 = 0,
         /// DRAFT: a terminal that takes its wire's value. A terminal with this bit whose drawing part has
-        /// LW_OBJECT_FLAG_INDICATOR gives its value instead, and is never wired
+        /// `Flags.indicator` gives its value instead, and is never wired
         input: bool = false,
         /// DRAFT: a terminal that takes its wire's value
         sink: bool = false,
@@ -118,15 +118,15 @@ pub const Object = extern struct {
         /// Bundle By Name, with exceptions
         concatenate: bool = false,
         _17: u3 = 0,
-        /// DRAFT: on a tunnel, together with LW_OBJECT_FLAG_BIT21: the tunnel is drawn with a center dot
-        /// (LW_DRAW_FLAG_CENTER_DOT); alone, not established
+        /// DRAFT: on a tunnel, together with `Flags.bit21`: the tunnel is drawn with a center dot
+        /// (`Draw.Flags.center_dot`); alone, not established
         bit20: bool = false,
-        /// DRAFT: on a tunnel, together with LW_OBJECT_FLAG_BIT20: the tunnel is drawn with a center dot;
+        /// DRAFT: on a tunnel, together with `Flags.bit20`: the tunnel is drawn with a center dot;
         /// alone, not established
         bit21: bool = false,
         convert_legacy: bool = false,
         glyph_hidden: bool = false,
-        /// DRAFT: on a tunnel: the tunnel is drawn hollow (LW_DRAW_FLAG_HOLLOW)
+        /// DRAFT: on a tunnel: the tunnel is drawn hollow (`Draw.Flags.hollow`)
         tunnel_hollow: bool = false,
         _25: u1 = 0,
         read_lines: bool = false,
@@ -138,7 +138,7 @@ pub const Object = extern struct {
         pub const case_insensitive: std.meta.FieldEnum(Flags) = .tunnel_hollow;
     };
 
-    /// DRAFT: How lw_object.carries is known.
+    /// DRAFT: How `Object.carries` is known.
     pub const CarriesBasis = enum(u8) {
         /// DRAFT: nothing says; `carries` is 0
         unknown,
@@ -158,9 +158,9 @@ pub const Reference = extern struct {
     /// DRAFT: the record that refers
     record: Ref(.record),
     target_oid: u32,
-    /// DRAFT: the object with that oid, or LW_NONE when no object has it
+    /// DRAFT: the object with that oid, or `schema.none` when no object has it
     target: Optional(Ref(.object)),
-    /// DRAFT: the record's id, as lw_record.id; LW_T_ATTRIBUTE documents it
+    /// DRAFT: the record's id, as `lw.heaps.Record.id`; `lw.Table.attribute` documents it
     record_id: u32,
 
     pub const meta: Meta(Reference) = .{
@@ -170,23 +170,23 @@ pub const Reference = extern struct {
 };
 
 /// DRAFT: One control or indicator of a panel; one row per data container. The members of a cluster and the
-/// elements of an array have no row: read their lw_object.type and lw_object.carries, the lw_label rows
-/// they own and their rows of LW_T_OBJECT_TEXT. A control file (LVCC) has at most one control. Where its
-/// save record has LW_VI_STATUS_FLAG_TYPEDEF, its connector (lw_summary.connector) is observed to be a
+/// elements of an array have no row: read their `Object.type` and `Object.carries`, the `Label` rows
+/// they own and their rows of `lw.Table.object_text`. A control file (LVCC) has at most one control. Where its
+/// save record has `lw.sections.SaveRecord.StatusFlags.typedef`, its connector (`lw.container.Summary.connector`) is observed to be a
 /// typedef whose base is a type row apart from the control's type, of the same code and shape. Where the
-/// save record has neither LW_VI_STATUS_FLAG_TYPEDEF nor LW_VI_STATUS_FLAG_STRICT_TYPEDEF, the connector
+/// save record has neither `lw.sections.SaveRecord.StatusFlags.typedef` nor `lw.sections.SaveRecord.StatusFlags.strict_typedef`, the connector
 /// is observed to be the control's own type row.
 pub const Control = extern struct {
     /// DRAFT: its data container
     object: Ref(.object),
-    /// DRAFT: the object that draws it, or LW_NONE. Its description and tip strip
-    /// (LW_OBJECT_TEXT_KIND_HELP, LW_OBJECT_TEXT_KIND_TIP) are rows of this object, never of
+    /// DRAFT: the object that draws it, or `schema.none`. Its description and tip strip
+    /// (`Text.Kind.help`, `Text.Kind.tip`) are rows of this object, never of
     /// `object`
     display: Optional(Ref(.object)),
     type: Optional(Ref(.type)),
     /// DRAFT: its slot on the connector pane, counted from 0: the index of a member of the view of
-    /// lw_summary.connector, taken from the control's conNum attribute (0x044). 0 when it has no
-    /// conNum and is the only such control of the panel. LW_NONE when:
+    /// `lw.container.Summary.connector`, taken from the control's conNum attribute (0x044). 0 when it has no
+    /// conNum and is the only such control of the panel. `schema.none` when:
     /// 1. its conNum is 255, matches no member, or is shared with another control;
     /// 2. it has no typeDesc attribute (0x13a);
     /// 3. the connector is not a function type
@@ -199,20 +199,20 @@ pub const Control = extern struct {
     /// order: a number, or for a ring of type DBL (code 0x0a) eight bytes holding the double. A
     /// ring without that list has its item indices as values, and an enum never has one
     items: Run(.derived_text),
-    /// DRAFT: the node that stands for it on the diagram, or LW_NONE
+    /// DRAFT: the node that stands for it on the diagram, or `schema.none`
     terminal_node: Optional(Ref(.node)),
-    /// DRAFT: its minimum, when flags has LW_CONTROL_FLAG_HAS_MINIMUM
+    /// DRAFT: its minimum, when flags has `Flags.has_minimum`
     minimum: f64,
-    /// DRAFT: its maximum, when flags has LW_CONTROL_FLAG_HAS_MAXIMUM
+    /// DRAFT: its maximum, when flags has `Flags.has_maximum`
     maximum: f64,
     /// DRAFT: its label: the label of `display` whose partRole attribute is 16, else that of a child of
-    /// `object`; LW_NONE when it has none. The text is the label object's lw_object.label
+    /// `object`; `schema.none` when it has none. The text is the label object's `Object.label`
     label_row: Optional(Ref(.label)),
-    /// DRAFT: its default value, a row of LW_T_CONSTANT whose object is `object`, read by `type`; LW_NONE
+    /// DRAFT: its default value, a row of `lw.Table.constant` whose object is `object`, read by `type`; `schema.none`
     /// when the file stores none, and the value is then the default value of its type. It comes
     /// from the defaultData attribute (0x25a) of `object`; in a file saved before LabVIEW 10.0
     /// without one, from the data slot that its tdOffset attribute (0x127) names (see
-    /// lw_data_slot). An array within it has no element rows: its elements are in its raw
+    /// `lw.types.DataSlot`). An array within it has no element rows: its elements are in its raw
     default_value: Optional(Ref(.constant)),
 
     pub const meta: Meta(Control) = .{
@@ -221,7 +221,7 @@ pub const Control = extern struct {
         .sorted = &.{.object},
     };
 
-    /// DRAFT: Bits of lw_control.flags.
+    /// DRAFT: Bits of `Control.flags`.
     pub const Flags = packed struct(u8) {
         has_minimum: bool = false,
         has_maximum: bool = false,
@@ -232,13 +232,13 @@ pub const Control = extern struct {
 /// DRAFT: How one label is set. One row per label object.
 pub const Label = extern struct {
     object: Ref(.object),
-    /// DRAFT: the object it labels: the label object's parent, never LW_NONE
+    /// DRAFT: the object it labels: the label object's parent, never `schema.none`
     owner: Ref(.object),
     flags: Flags,
-    /// DRAFT: the font of its first run, or LW_NONE
+    /// DRAFT: the font of its first run, or `schema.none`
     font: Optional(Ref(.font)),
     runs: Run(.text_run),
-    /// DRAFT: its partRole attribute (0x0df); LW_NONE when it has none, which is observed mostly on free
+    /// DRAFT: its partRole attribute (0x0df); `schema.none` when it has none, which is observed mostly on free
     /// labels, those a diagram frame or a pane holds. 16: its owner's label. 82: its caption, which
     /// comes first where an owner has both. Other values are observed, and their meaning is not
     /// established
@@ -250,7 +250,7 @@ pub const Label = extern struct {
         .sorted = &.{.object},
     };
 
-    /// DRAFT: Bits of lw_label.flags.
+    /// DRAFT: Bits of `Label.flags`.
     pub const Flags = packed struct(u32) {
         hidden: bool = false,
         centered: bool = false,
@@ -265,10 +265,10 @@ pub const Label = extern struct {
 pub const TextRun = extern struct {
     /// DRAFT: the character the run begins at, counted from 0
     start: u32,
-    /// DRAFT: its font, or LW_NONE when the run names a font the table lacks. A run addresses fonts by its
+    /// DRAFT: its font, or `schema.none` when the run names a font the table lacks. A run addresses fonts by its
     /// font id + 3, past the three leading slots of the font table
     font: Optional(Ref(.font)),
-    /// DRAFT: its textColor attribute (0x29) as 0x00RRGGBB; LW_NONE when absent. A value whose high byte
+    /// DRAFT: its textColor attribute (0x29) as 0x00RRGGBB; `schema.none` when absent. A value whose high byte
     /// is 0x01 is held as the file holds it, and its meaning is not established
     color: Optional(u32),
 
@@ -337,11 +337,11 @@ pub const Draw = extern struct {
     /// box or parts beside that label
     rect: Rect(i32),
     /// DRAFT: for a wire-terminal square: the wire whose color it takes; for a wire's signal object: that
-    /// wire; otherwise LW_NONE
+    /// wire; otherwise `schema.none`
     wire: Optional(Ref(.wire)),
-    /// DRAFT: for a glyph: the code of the picture drawn, as lw_terminal.glyph; otherwise LW_NONE
+    /// DRAFT: for a glyph: the code of the picture drawn, as `lw.diagram.Terminal.glyph`; otherwise `schema.none`
     glyph: Optional(u32),
-    /// DRAFT: for an arrow: the object it points at; otherwise LW_NONE
+    /// DRAFT: for an arrow: the object it points at; otherwise `schema.none`
     target: Optional(Ref(.object)),
     /// DRAFT: for an arrow, what it points at
     target_rect: Rect(i32),
@@ -351,7 +351,7 @@ pub const Draw = extern struct {
         .layer = .{ .derived = .graph },
     };
 
-    /// DRAFT: Bits of lw_draw.flags.
+    /// DRAFT: Bits of `Draw.flags`.
     pub const Flags = packed struct(u32) {
         /// DRAFT: inside a disabled frame
         disabled: bool = false,
@@ -367,23 +367,23 @@ pub const Draw = extern struct {
         glyph: bool = false,
         /// DRAFT: one of the rectangles an array shell wraps its elements in; `rect` is that rectangle. The
         /// object of an array's element is drawn once, on one cell, and cell k lies k element sizes on
-        /// from it inside the shell. lw_constant.first_shown gives the element the display starts at;
+        /// from it inside the shell. `lw.diagram.Constant.first_shown` gives the element the display starts at;
         /// whether the drawn cell is that element is not established
         shell_wrap: bool = false,
-        /// DRAFT: a label of a panel, drawn by a row of LW_DRAW_PART_WHOLE; the text of a diagram label is a
-        /// row of LW_DRAW_PART_TEXT
+        /// DRAFT: a label of a panel, drawn by a row of `Part.whole`; the text of a diagram label is a
+        /// row of `Part.text`
         label: bool = false,
         _8: u24 = 0,
     };
 
-    /// DRAFT: The part of an object that a row of LW_T_DRAW paints.
+    /// DRAFT: The part of an object that a row of `lw.Table.draw` paints.
     pub const Part = enum(u32) {
         /// DRAFT: everything of the object that no other row of it draws
         whole,
         /// DRAFT: the filled box behind a label's text
         backing,
         /// DRAFT: a label's or caption's text. A diagram label with no text of its own under a constant (an
-        /// ancestor with a row of LW_T_CONSTANT) shows the nearest such constant's value
+        /// ancestor with a row of `lw.Table.constant`) shows the nearest such constant's value
         text,
         /// DRAFT: the arrow from a label to what it is attached to; the only row that draws the attachment
         /// arrow object (class 0x177)

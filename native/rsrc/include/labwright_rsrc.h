@@ -1010,7 +1010,8 @@ typedef struct lw_wire_end {
                                border piece, the constant */
   int32_t meets[4];         /* left, top, right, bottom: the small box on it where the wire arrives */
   lw_wire_segment_row segment; /* the wire segment whose point is this end's drawn end, or LW_NONE */
-  uint32_t segment_point;   /* 0 when that point is the segment's `from`, 1 when it is its `to` */
+  uint32_t segment_point;   /* 0 when that point is lw_wire_segment.from of the segment, 1 when it is
+                               lw_wire_segment.to */
   lw_end_placement placement;
   int32_t heading[2];       /* x, y: steps of -1, 0 or 1, the direction the wire travels as it arrives here */
 } lw_wire_end;
@@ -1453,14 +1454,14 @@ typedef struct lw_fault {
  * them in its own emission, which is the section's body inflated.
  *
  * A field extent covers the field's own bytes and nothing else: a text without its length, or the bytes
- * of an LW_RECORD_SHAPE_BYTES record (its `value`) without the record's head. A field extent lies inside
+ * of an LW_RECORD_SHAPE_BYTES record (its lw_record.value) without the record's head. A field extent lies inside
  * its row's extent, except for the fields of LW_T_SECTION, which lie in the info area: its tag in the
  * entry of its block, which the block's sections share, its id in its descriptor and its name in the
  * name table. Only the tables whose description gives placed_fields have field extents, and not for
  * every field. These fields have no extent:
  *   1. a field that has no bytes of its own;
  *   2. lw_font.name, whose bytes follow the font entries of its table, outside the font's row extent;
- *   3. the value of an LW_RECORD_SHAPE_NUMBER record, which is the last `extent` bytes of the record's
+ *   3. the value of an LW_RECORD_SHAPE_NUMBER record, which is the last lw_record.extent bytes of the record's
  *      row extent, big-endian.
  *
  * The container's own framing has no extent of its own. The extent of an LW_T_SECTION row covers its
@@ -1530,7 +1531,7 @@ typedef enum lw_wrapper : uint16_t {
  * big-endian u32, the length of the body inflated, then a zlib stream (RFC 1950) that inflates to the
  * body; that word, the stream and the padding after them are not in the LW_EMIT_FORM_INFLATED form.
  * lw_section.compressed says which a section is: the stored bytes are not to be sniffed. Byte k of a
- * section's body is byte at + 4 + k of the LW_EMIT_FORM_INFLATED emission, where `at` is that of the
+ * section's body is byte at + 4 + k of the LW_EMIT_FORM_INFLATED emission, where lw_extent.at is that of the
  * section's row extent (LW_T_EXTENT); a byte of a compressed section has no stored position of its own.
  * A document from lw_open was parsed from its section's inflated body. */
 typedef struct lw_file {
@@ -2847,8 +2848,8 @@ typedef struct lw_directory {
  * File layout: eight big-endian u32 words and a Pascal string, then zero bytes up to a multiple of four
  * bytes from the start of the section. */
 typedef struct lw_directory_entry {
-  uint32_t id;              /* the id of the UCRF section that holds the member; the member is the row lw_find(doc,
-                               LW_T_SECTION, ((uint64_t)0x55435246 << 32) | id) gives, 0x55435246 being UCRF */
+  uint32_t id;              /* the id of the UCRF section that holds the member; the member is the row of
+                               LW_T_SECTION whose key is the tag UCRF (0x55435246) and this id */
   lw_fourcc kind;           /* the member's kind, as lw_file.kind gives it for a member that is a file */
   lw_version_word version;  /* the member's lw_save_record.version, where the member has one */
   uint32_t unknown_12;

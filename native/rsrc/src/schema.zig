@@ -101,7 +101,7 @@ pub const FloatBits = enum(u32) {
 };
 
 /// DRAFT: What builds a derived table: the parse, with the stored tables, or one of the groups of tables
-/// that one call builds together, in the order `lw_build_groups` lists them.
+/// that one call builds together, in the order `build_groups` lists them.
 pub const Build = enum {
     parse,
     objects,
@@ -129,12 +129,12 @@ pub const Origin = union(Table.Layer) {
 pub const TypesIn = enum {
     /// DRAFT: the rows hold none
     none,
-    /// DRAFT: the pool whose types, nested ones included, hold the row: the row of LW_T_TYPE_POOL whose
+    /// DRAFT: the pool whose types, nested ones included, hold the row: the row of `Table.type_pool` whose
     /// types_first <= row < types_first + types_count + nested_count
     owner,
     /// DRAFT: the pool the row's field `pool` names
     pool_field,
-    /// DRAFT: the document's pool of grammar LW_TYPE_GRAMMAR_POOL, its one VCTP pool
+    /// DRAFT: the document's pool of grammar `lw.types.Pool.Grammar.pool`, its one VCTP pool
     document,
 };
 
@@ -146,13 +146,13 @@ pub fn Meta(R: type) type {
         table: Table,
         /// DRAFT: Where its rows come from and, for a derived table, what builds them.
         layer: Origin,
-        /// DRAFT: The fields that make the key `lw_find` matches, part 1 first.
+        /// DRAFT: The fields that make the key `lw.Doc.find` matches, part 1 first.
         key: []const F = &.{},
         /// DRAFT: The fields the rows are in non-decreasing order of.
         sorted: []const F = &.{},
         /// DRAFT: The fields whose role is not known.
         role_unknown: []const F = &.{},
-        /// DRAFT: Whether LW_T_EXTENT may place single fields of the table's rows.
+        /// DRAFT: Whether `Table.extent` may place single fields of the table's rows.
         placed_fields: bool = false,
         /// DRAFT: The fields whose meaning depends on another field.
         select: []const Selection = &.{},
@@ -375,7 +375,7 @@ pub fn Open(E: type) type {
     return @Enum(info.tag_type, .nonexhaustive, info.field_names, &values);
 }
 
-/// DRAFT: The parts of the key of table `t`, as `lw_find` matches them, part 1 first.
+/// DRAFT: The parts of the key of table `t`, as `lw.Doc.find` matches them, part 1 first.
 pub fn KeyOf(comptime t: Table) type {
     const m = of(t);
     var parts: [m.key.len]type = undefined;
@@ -383,7 +383,7 @@ pub fn KeyOf(comptime t: Table) type {
     return @Struct(.auto, null, m.key, &parts, &@splat(.{}));
 }
 
-/// DRAFT: The key `lw_find` takes for the parts `key` of a key of table `t`: part 1 in the lowest bits,
+/// DRAFT: The parts `key` of a key of table `t` packed into one integer: part 1 in the lowest bits,
 /// each later part directly above the one before, each as wide as its field; a span part is its
 /// offset above its length.
 pub fn packKey(comptime t: Table, key: KeyOf(t)) u64 {

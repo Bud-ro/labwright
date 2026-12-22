@@ -1,5 +1,5 @@
-//! DRAFT: Finds a row by its key: the fields the description marks as key parts, packed as `lw_find` takes
-//! them, part 1 in the lowest bits.
+//! DRAFT: Finds a row by its key: the fields the description marks as key parts, packed into one integer
+//! by `schema.packKey`, part 1 in the lowest bits.
 
 const erased = @import("erased.zig");
 const lw = @import("labwright_rsrc.zig");

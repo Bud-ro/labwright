@@ -21,12 +21,12 @@ pub fn rows(comptime t: Table) lw.Rows(t) {
     return pool_file.erasedRows(t).as(t);
 }
 
-/// DRAFT: The bytes of the rows of catalog table `t`, as `lw_rows` gives them.
+/// DRAFT: The rows of catalog table `t` as bytes.
 pub fn rowBytes(t: Table) []align(Table.row_align) const u8 {
     return pool_file.erasedRows(t).asBytes(t);
 }
 
-/// DRAFT: The catalog pool, which the spans of catalog rows point into; `lw_pool` with a null document.
+/// DRAFT: The catalog pool, which the spans of catalog rows point into.
 pub fn pool() []const u8 {
     return &pool_file.bytes;
 }
@@ -58,7 +58,7 @@ pub const Standing = enum(u16) {
 pub const Tag = extern struct {
     /// DRAFT: the section tag; the key
     tag: Fourcc,
-    /// DRAFT: the table that usually holds the head row of a section with this tag; lw_section.body_table
+    /// DRAFT: the table that usually holds the head row of a section with this tag; `lw.container.Section.body_table`
     /// says which table does
     body_table: Table,
     reserved: Reserved(u16),
@@ -116,7 +116,7 @@ pub const Class = extern struct {
         part,
     };
 
-    /// DRAFT: A class code. With its heap, it is the key of a row of LW_T_CLASS.
+    /// DRAFT: A class code. With its heap, it is the key of a row of `Table.class`.
     pub const Code = lw.Key(.class, u16);
 };
 
@@ -137,20 +137,20 @@ pub const Attribute = extern struct {
 
     /// DRAFT: Which records share one space of ids: the space of a record's shape and flags.
     pub const IdSpace = enum(u16) {
-        /// DRAFT: LW_RECORD_SHAPE_NUMBER, and LW_RECORD_SHAPE_BYTES without LW_RECORD_FLAG_OPCODE
+        /// DRAFT: `lw.heaps.Record.Shape.number`, and `lw.heaps.Record.Shape.bytes` without `lw.heaps.Record.Flags.opcode`
         attribute,
-        /// DRAFT: LW_RECORD_SHAPE_BYTES with LW_RECORD_FLAG_OPCODE
+        /// DRAFT: `lw.heaps.Record.Shape.bytes` with `lw.heaps.Record.Flags.opcode`
         opcode,
-        /// DRAFT: LW_RECORD_SHAPE_REFERENCE
+        /// DRAFT: `lw.heaps.Record.Shape.reference`
         reference,
-        /// DRAFT: LW_RECORD_SHAPE_LIST
+        /// DRAFT: `lw.heaps.Record.Shape.list`
         list,
-        /// DRAFT: LW_RECORD_SHAPE_TOKEN
+        /// DRAFT: `lw.heaps.Record.Shape.token`
         token,
     };
 
-    /// DRAFT: How a record's value is read. The reader reads nothing of the bytes of an LW_RECORD_SHAPE_BYTES record
-    /// whose attribute is of kind LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER.
+    /// DRAFT: How a record's value is read. The reader reads nothing of the bytes of an `lw.heaps.Record.Shape.bytes` record
+    /// whose attribute is of kind `ValueKind.unknown` or `ValueKind.number`.
     pub const ValueKind = enum(u16) {
         unknown,
         number,
@@ -192,7 +192,7 @@ pub const TypeCode = extern struct {
         .key = &.{.code},
     };
 
-    /// DRAFT: A type code: the key of a row of LW_T_TYPE_CODE.
+    /// DRAFT: A type code: the key of a row of `Table.type_code`.
     pub const Key = lw.Key(.type_code, u8);
 
     /// DRAFT: What kind of data a type code stands for, as a viewer or a code generator sorts types.
@@ -243,8 +243,8 @@ pub const TypeCode = extern struct {
     };
 };
 
-/// DRAFT: A number the format uses as a code, and its name: the row of LW_T_REFNUM_KIND and of
-/// LW_T_MEASURE_FLAVOR, which share it.
+/// DRAFT: A number the format uses as a code, and its name: the row of `Table.refnum_kind` and of
+/// `Table.measure_flavor`, which share it.
 pub const NamedCode = extern struct {
     /// DRAFT: the code; the key
     code: u32,
@@ -298,15 +298,15 @@ pub const Primitive = extern struct {
 /// they are measurements the reader carries. The rows ascend by id, then by_class, terminal_index, width
 /// and height, so the rows of one id are found by bisection.
 pub const PrimitiveTerminal = extern struct {
-    /// DRAFT: a key of LW_T_PRIMITIVE; or, when by_class is 1, the class code of a diagram node
+    /// DRAFT: a key of `Table.primitive`; or, when by_class is 1, the class code of a diagram node
     id: u32,
-    /// DRAFT: the lw_terminal.index of the terminal, counted from 0
+    /// DRAFT: the `lw.diagram.Terminal.index` of the terminal, counted from 0
     terminal_index: u16,
     /// DRAFT: 1 when id is a class code
     by_class: Bool(u16),
     /// DRAFT: of the icon
     size: Size(i16),
-    /// DRAFT: from the icon's left top; LW_NOT_MEASURED on an axis that was not measured
+    /// DRAFT: from the icon's left top; `not_measured` on an axis that was not measured
     offset: Point(i16),
 
     pub const meta: Meta(PrimitiveTerminal) = .{
@@ -318,6 +318,6 @@ pub const PrimitiveTerminal = extern struct {
         },
     };
 
-    /// DRAFT: An axis of lw_primitive_terminal.offset that was not measured.
+    /// DRAFT: An axis of `PrimitiveTerminal.offset` that was not measured.
     pub const not_measured: i16 = std.math.minInt(i16);
 };
