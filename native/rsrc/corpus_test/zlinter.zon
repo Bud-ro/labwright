@@ -1,0 +1,5 @@
+.{
+    .rules = .{
+        .no_global_vars = .{ .severity = .off },
+    },
+}

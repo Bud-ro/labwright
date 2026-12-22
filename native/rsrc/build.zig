@@ -1,10 +1,10 @@
 const std = @import("std");
 const builtin = @import("builtin");
-const Dependency = struct { url: []const u8, hash: []const u8 };
+const Dependency = struct { url: []const u8, hash: []const u8, lazy: bool = false };
 const manifest: struct {
     name: @TypeOf(.labwright_rsrc),
     version: []const u8,
-    dependencies: struct { libdeflate: Dependency },
+    dependencies: struct { libdeflate: Dependency, zlinter: Dependency },
     fingerprint: u64,
     minimum_zig_version: []const u8,
     paths: []const []const u8,
@@ -87,6 +87,7 @@ pub fn build(b: *std.Build) void {
         run.addArg(out[0]);
         update.addCopyFileToSource(run.captureStdOut(.{ .basename = std.fs.path.basename(out[1]) }), out[1]);
     }
+    lint(b);
     b.step("gen", "Regenerate " ++ header_path ++ ", " ++ description ++ " and " ++ catalog ++ " from " ++ api_source ++ ", " ++ functions_source ++ " and the catalog sources, and the fixtures from test/fixtures").dependOn(&update.step);
 }
 
@@ -101,6 +102,60 @@ fn apiGenerator(b: *std.Build) *std.Build.Step.Compile {
     const tool = b.createModule(.{ .root_source_file = b.path("tool/gen_api.zig"), .target = b.graph.host, .optimize = .Debug });
     tool.addImport("labwright_rsrc", library(b, b.graph.host, .Debug));
     return b.addExecutable(.{ .name = "gen_api", .root_module = tool });
+}
+
+fn lint(b: *std.Build) void {
+    const step = b.step("lint", "Lint the Zig sources with zlinter: zig build lint [-- --max-warnings 0]");
+    if (!fetched("zlinter")) {
+        step.dependOn(&b.addFail("zlinter is not in the global cache; fetch it once with the network: zig fetch " ++ manifest.dependencies.zlinter.url).step);
+        return;
+    }
+    const zlinter = b.lazyImport(@This(), "zlinter") orelse return;
+    var builder = zlinter.builder(b, .{});
+    builder.addRule(.{ .builtin = .declaration_naming }, .{ .exclude_export = true, .decl_name_min_len = .off, .decl_name_max_len = .off });
+    builder.addRule(.{ .builtin = .field_naming }, .{
+        .struct_field_that_is_type = .off,
+        .error_field_min_len = .off,
+        .error_field_max_len = .off,
+        .enum_field_min_len = .off,
+        .enum_field_max_len = .off,
+        .struct_field_min_len = .off,
+        .struct_field_max_len = .off,
+        .union_field_min_len = .off,
+        .union_field_max_len = .off,
+    });
+    builder.addRule(.{ .builtin = .function_naming }, .{ .exclude_export = true });
+    builder.addRule(.{ .builtin = .file_naming }, .{});
+    builder.addRule(.{ .builtin = .no_redundant_comptime }, .{ .severity = .@"error" });
+    builder.addRule(.{ .builtin = .no_unused }, .{ .container_declaration = .@"error" });
+    builder.addRule(.{ .builtin = .require_exhaustive_enum_switch }, .{ .severity = .@"error" });
+    builder.addRule(.{ .builtin = .switch_case_ordering }, .{ .else_is_last = .@"error" });
+    builder.addRule(.{ .builtin = .no_orelse_unreachable }, .{ .severity = .@"error" });
+    builder.addRule(.{ .builtin = .no_swallow_error }, .{ .detect_catch_unreachable = .@"error", .detect_empty_catch = .@"error", .detect_empty_else = .@"error", .detect_else_unreachable = .@"error" });
+    builder.addRule(.{ .builtin = .no_empty_block }, .{});
+    builder.addRule(.{ .builtin = .no_literal_only_bool_expression }, .{ .severity = .@"error" });
+    builder.addRule(.{ .builtin = .no_deprecated }, .{ .severity = .@"error" });
+    builder.addRule(.{ .builtin = .import_ordering }, .{ .severity = .@"error" });
+    builder.addRule(.{ .builtin = .require_fmt }, .{ .severity = .@"error" });
+    builder.addRule(.{ .builtin = .require_braces }, .{ .if_statement = .{ .@"error" = .multi_line_only }, .for_statement = .{ .@"error" = .multi_line_only }, .catch_statement = .{ .@"error" = .multi_line_only } });
+    builder.addRule(.{ .builtin = .no_comment_out_code }, .{ .severity = .@"error" });
+    builder.addRule(.{ .builtin = .no_panic }, .{ .severity = .@"error" });
+    builder.addRule(.{ .builtin = .no_global_vars }, .{ .severity = .@"error" });
+    builder.addRule(.{ .builtin = .no_inferred_error_unions }, .{ .severity = .off });
+    builder.setCompileUnits(&.{.all});
+    builder.addPaths(.{
+        .include_dirs = &.{ b.path("src"), b.path("tool"), b.path("test"), b.path("corpus_test") },
+        .include_files = &.{b.path("build.zig")},
+        .exclude_files = &.{b.path("src/text/code_pages.zig")},
+    });
+    step.dependOn(builder.build());
+}
+
+fn fetched(comptime name: []const u8) bool {
+    inline for (@import("root").dependencies.root_deps) |dep| {
+        if (comptime std.mem.eql(u8, dep[0], name)) return std.Build.package_map.get(dep[1]).?.available;
+    }
+    @compileError("build.zig.zon declares no dependency named " ++ name);
 }
 
 const c_flags = [_][]const u8{ "-std=c23", "-Wall", "-Wextra", "-Werror" };
