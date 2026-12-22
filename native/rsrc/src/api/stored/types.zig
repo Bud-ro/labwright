@@ -226,8 +226,6 @@ pub const TypeMapFlags = packed struct(u32) {
     /// LW_TYPE_MAP_FLAG_BIT10 or LW_TYPE_MAP_FLAG_BIT11
     has_save_data: bool = false,
     _14: u18 = 0,
-
-    pub const not_observed = [_]std.meta.FieldEnum(TypeMapFlags){ .member3_stored, .member2_stored, .first_member_skipped, .bit10 };
 };
 
 /// One entry of a type map.

@@ -865,7 +865,6 @@ enum LwObjectTextKind {
 
 /// The values of `lw_structure_kind`.
 enum LwStructureKind {
-  /// Not observed.
   other(0),
   for$(1),
   while$(2),
@@ -1070,7 +1069,7 @@ enum LwRecordShape {
 
   /// Two bytes that open nothing.
   ///
-  /// Value: the first of them; not observed.
+  /// Value: the first of them.
   token(5);
 
   const LwRecordShape(this.value);
@@ -1080,13 +1079,13 @@ enum LwRecordShape {
 
 /// The values of `lw_record_flags`.
 extension type const LwRecordFlags(int bits) {
-  /// A length is written in the next wider of its three forms than it needs; not observed.
+  /// A length is written in the next wider of its three forms than it needs.
   static const longLength = LwRecordFlags(1);
 
   /// The oid of an object or reference fits two bytes and is written in six.
   static const wideOid = LwRecordFlags(2);
 
-  /// The scope this record opens is never closed; not observed.
+  /// The scope this record opens is never closed.
   static const unclosed = LwRecordFlags(4);
 
   /// An [LwRecordShape.bytes] record whose id is an opcode, not an attribute id.
@@ -1112,10 +1111,10 @@ extension type const LwRecordFlags(int bits) {
 enum LwItemKind {
   number(0),
 
-  /// An oid written in two bytes; not observed.
+  /// An oid written in two bytes.
   oid(1),
 
-  /// An oid written in six bytes; not observed.
+  /// An oid written in six bytes.
   wideOid(2),
 
   /// A number under the item tag 0xfa; how it differs from [LwItemKind.number] is not established.
@@ -1300,16 +1299,16 @@ extension type const LwTypeMapFlags(int bits) {
   /// A cluster entry of which members 1 to 3, counted from 0, are stored.
   static const chartHistory = LwTypeMapFlags(16);
 
-  /// Read as a cluster entry of which member 3, counted from 0, is stored; not observed.
+  /// Read as a cluster entry of which member 3, counted from 0, is stored.
   static const member3Stored = LwTypeMapFlags(32);
 
-  /// Read as a cluster entry of which member 2, counted from 0, is stored; not observed.
+  /// Read as a cluster entry of which member 2, counted from 0, is stored.
   static const member2Stored = LwTypeMapFlags(64);
 
-  /// Read as leaving out the first of the members a cluster entry stores; not observed.
+  /// Read as leaving out the first of the members a cluster entry stores.
   static const firstMemberSkipped = LwTypeMapFlags(512);
 
-  /// No value is stored; not observed.
+  /// No value is stored.
   static const bit10 = LwTypeMapFlags(1024);
 
   /// No value is stored.
@@ -1458,7 +1457,7 @@ enum LwLinkSlot {
   /// The path of a .NET assembly, from LabVIEW 10.
   assemblyPath(23),
 
-  /// One of the four names of a .NET assembly, before LabVIEW 8.5; not observed.
+  /// One of the four names of a .NET assembly, before LabVIEW 8.5.
   assemblyName(24),
 
   /// The name of the function a shared-library link calls.
@@ -1619,8 +1618,6 @@ extension type const LwViStatusFlags(int bits) {
   static const badNode = LwViStatusFlags(2);
   static const badSubViLink = LwViStatusFlags(4);
   static const badSubVi = LwViStatusFlags(8);
-
-  /// Not observed.
   static const notReservable = LwViStatusFlags(16);
 
   /// Several instances of the VI may run in parallel.
@@ -1630,15 +1627,11 @@ extension type const LwViStatusFlags(int bits) {
   static const closeAfterCall = LwViStatusFlags(64);
   static const pooledReentrancy = LwViStatusFlags(128);
   static const loadPanel = LwViStatusFlags(256);
-
-  /// Not observed.
   static const noDiagram = LwViStatusFlags(512);
   static const showPanelOnLoad = LwViStatusFlags(1024);
-
-  /// Not observed.
   static const dynamicDispatch = LwViStatusFlags(2048);
 
-  /// Suspend when called; not observed.
+  /// Suspend when called.
   static const breakpointSet = LwViStatusFlags(4096);
 
   /// Observed set in every file whose BDPW section's first digest is not the MD5 digest of no bytes, and
@@ -1646,21 +1639,15 @@ extension type const LwViStatusFlags(int bits) {
   static const libraryProtected = LwViStatusFlags(8192);
   static const runOnOpen = LwViStatusFlags(16384);
   static const showPanelOnCall = LwViStatusFlags(32768);
-
-  /// Not observed.
   static const badCompile = LwViStatusFlags(65536);
 
   /// A subroutine-priority VI; priority is then [LwViPriority.subroutine].
   static const subroutine = LwViStatusFlags(131072);
   static const recordDataSpace = LwViStatusFlags(262144);
-
-  /// Not observed.
   static const compilerBug = LwViStatusFlags(524288);
   static const typedef = LwViStatusFlags(1048576);
   static const strictTypedef = LwViStatusFlags(2097152);
   static const badDataDisplayObject = LwViStatusFlags(4194304);
-
-  /// Not observed.
   static const controlEditChanged = LwViStatusFlags(8388608);
   static const saveParallel = LwViStatusFlags(16777216);
 
@@ -1675,8 +1662,6 @@ extension type const LwViStatusFlags(int bits) {
   static const student = LwViStatusFlags(268435456);
   static const hasInsaneItems = LwViStatusFlags(536870912);
   static const propertyTypeIssues = LwViStatusFlags(1073741824);
-
-  /// Not observed.
   static const brokenPolymorphicVi = LwViStatusFlags(2147483648);
   bool has(LwViStatusFlags flag) => bits & flag.bits != 0;
   LwViStatusFlags operator |(LwViStatusFlags other) => LwViStatusFlags(bits | other.bits);
@@ -1684,15 +1669,12 @@ extension type const LwViStatusFlags(int bits) {
 
 /// The values of `lw_vi_option_flags`.
 extension type const LwViOptionFlags(int bits) {
-  /// Not observed.
   static const taggedAndNotEdited = LwViOptionFlags(1);
   static const hideInstanceViCaption = LwViOptionFlags(2);
 
   /// Hidden from the hierarchy window and the lists of unopened sub-VIs.
   static const systemVi = LwViOptionFlags(4);
   static const visibleVi = LwViOptionFlags(8);
-
-  /// Not observed.
   static const debugWindowVi = LwViOptionFlags(16);
   static const templateMask = LwViOptionFlags(32);
 
@@ -1701,8 +1683,6 @@ extension type const LwViOptionFlags(int bits) {
 
   /// A dynamic-dispatch VI that always calls its parent.
   static const alwaysCallsParent = LwViOptionFlags(128);
-
-  /// Not observed.
   static const undoRedoChangedNoTypes = LwViOptionFlags(256);
 
   /// The diagram is safe to inline.
@@ -1710,20 +1690,10 @@ extension type const LwViOptionFlags(int bits) {
 
   /// The compiled code is saved in a separate file.
   static const sourceOnly = LwViOptionFlags(1024);
-
-  /// Not observed.
   static const inlineIfPossible = LwViOptionFlags(2048);
-
-  /// Not observed.
   static const transactionFailing = LwViOptionFlags(4096);
-
-  /// Not observed.
   static const sseOptimizationOff = LwViOptionFlags(8192);
-
-  /// Not observed.
   static const studentOnly = LwViOptionFlags(16384);
-
-  /// Not observed.
   static const evaluationOnly = LwViOptionFlags(32768);
 
   /// A polymorphic VI that adapts to the wired type.
@@ -1731,17 +1701,11 @@ extension type const LwViOptionFlags(int bits) {
 
   /// Inlined into static callers.
   static const shouldInline = LwViOptionFlags(131072);
-
-  /// Not observed.
   static const recalculatePanelDataSpace = LwViOptionFlags(262144);
 
-  /// A polymorphic VI, while polymorphic VIs are observed of kind [LwViKind.polymorphic]; not observed.
+  /// A polymorphic VI, while polymorphic VIs are observed of kind [LwViKind.polymorphic].
   static const polymorphicVi = LwViOptionFlags(524288);
-
-  /// Not observed.
   static const canPassClassToDll = LwViOptionFlags(1048576);
-
-  /// Not observed.
   static const undoRedoInProgress = LwViOptionFlags(2097152);
 
   /// Draw the instance icon rather than the polymorphic VI's.
@@ -1753,11 +1717,7 @@ extension type const LwViOptionFlags(int bits) {
   /// Clear charts and other indicators when called.
   static const clearIndicatorsOnCall = LwViOptionFlags(16777216);
   static const defaultGrownView = LwViOptionFlags(33554432);
-
-  /// Not observed.
   static const doNotClone = LwViOptionFlags(67108864);
-
-  /// Not observed.
   static const privateDataForClass = LwViOptionFlags(134217728);
 
   /// An instance VI of an Express VI.
@@ -1829,7 +1789,7 @@ extension type const LwViStateFlags(int bits) {
   /// Breakpoints, probes, highlighting and single-stepping are allowed.
   static const debugCapable = LwViStateFlags(512);
 
-  /// Print the front panel every time the VI completes; not observed.
+  /// Print the front panel every time the VI completes.
   static const printAfterExecution = LwViStateFlags(32768);
   bool has(LwViStateFlags flag) => bits & flag.bits != 0;
   LwViStateFlags operator |(LwViStateFlags other) => LwViStateFlags(bits | other.bits);
@@ -1837,12 +1797,9 @@ extension type const LwViStateFlags(int bits) {
 
 /// The values of `lw_vi_priority`.
 enum LwViPriority {
-  /// Not observed.
   background(0),
   normal(1),
   aboveNormal(2),
-
-  /// Not observed.
   high(3),
   timeCritical(4),
 
@@ -1864,37 +1821,24 @@ enum LwViPriority {
 
 /// The values of `lw_vi_kind`.
 enum LwViKind {
-  /// Not observed.
   dialog(0),
-
-  /// Not observed.
   probe(1),
 
   /// A VI with a front panel and a block diagram.
   standard(2),
-
-  /// Not observed.
   clipboard(3),
 
   /// The VI behind a global variable.
   global(4),
-
-  /// Not observed.
   hierarchy(5),
 
   /// A custom control or indicator.
   control(6),
-
-  /// Not observed.
   config(7),
-
-  /// Not observed.
   proxyCaller(8),
-
-  /// Not observed.
   proxyCallee(9),
 
-  /// A simulation subsystem; not observed.
+  /// A simulation subsystem.
   subsystem(10),
 
   /// A polymorphic VI.
@@ -1937,11 +1881,7 @@ enum LwViExecutionSystem {
   userInterface(0),
   standard(1),
   instrumentIo(2),
-
-  /// Not observed.
   dataAcquisition(3),
-
-  /// Not observed.
   other1(4),
   other2(5);
 
@@ -1999,7 +1939,7 @@ enum LwSaveTailForm {
   /// Those, then digest144.
   digest(5),
 
-  /// Rest: what follows digest96 takes none of these forms; not observed.
+  /// Rest: what follows digest96 takes none of these forms.
   other(6);
 
   const LwSaveTailForm(this.value);
@@ -2025,7 +1965,7 @@ enum LwTypeRefForm {
 
 /// The values of `lw_image_form`.
 enum LwImageForm {
-  /// The geometry alone; not observed.
+  /// The geometry alone.
   header(0),
 
   /// The head and six more bytes, then a PNG image.

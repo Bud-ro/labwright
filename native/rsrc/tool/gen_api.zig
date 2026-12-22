@@ -38,10 +38,10 @@
 //!     nullable); "void".
 //!   - An enum: "backing" an int type, "open" when a field may hold values it does not name,
 //!     "c_prefix" the prefix of its C value names, and "values", each with "name", "c_name",
-//!     "value", "doc" and "observed" (false for a value no examined file holds). lw_rule's values
+//!     "value", "doc" and "role_unknown". lw_rule's values
 //!     also give "table", the table whose rows the rule applies to, or null.
 //!   - A set of flags: "backing" and "bits", each with "name", "c_name", "bit", "mask", "doc",
-//!     "observed" and "alias_of" (the bit it is another name for, or null).
+//!     "role_unknown" and "alias_of" (the bit it is another name for, or null).
 //!   - A struct or a table's row: "size", "align" and "fields", each with "name", "offset",
 //!     "size", "type", "doc" and, for a row, "index": the field's number among the row's fields
 //!     with each element of an array counted as one, which lw_refusal.field_index and
@@ -68,7 +68,7 @@ const table = api.table;
 const Table = api.Table;
 const OpenTable = table.Open(Table);
 
-const version = 3;
+const version = 4;
 const header_name = "labwright_rsrc.h";
 const metas = table.tableMetas(api);
 const decls = blk: {
@@ -411,12 +411,6 @@ fn withSuffix(arena: std.mem.Allocator, raw: []const u8, prefix: []const u8, suf
     return std.fmt.allocPrint(arena, "{s}{s}{s}", .{ head, if (head.len != 0 and tail.len != 0) "; " else "", tail });
 }
 
-fn notObserved(comptime T: type, comptime member: []const u8) bool {
-    if (!@hasDecl(T, "not_observed")) return false;
-    for (T.not_observed) |v| if (std.mem.eql(u8, @tagName(v), member)) return true;
-    return false;
-}
-
 fn roleUnknown(comptime T: type, comptime member: []const u8) bool {
     if (!@hasDecl(T, "role_unknown")) return false;
     for (T.role_unknown) |v| if (std.mem.eql(u8, @tagName(v), member)) return true;
@@ -425,7 +419,7 @@ fn roleUnknown(comptime T: type, comptime member: []const u8) bool {
 
 fn marks(comptime T: type, comptime member: []const u8) []const u8 {
     @setEvalBranchQuota(100_000);
-    return (if (roleUnknown(T, member)) "; role not known" else "") ++ (if (notObserved(T, member)) "; not observed" else "");
+    return if (roleUnknown(T, member)) "; role not known" else "";
 }
 
 fn enumPrefix(arena: std.mem.Allocator, comptime name: []const u8) ![]const u8 {
@@ -456,7 +450,7 @@ fn forwardFor(g: *Gen, comptime T: type) !void {
     }
 }
 
-const markers = [_][]const u8{ "meta", "nullable", "table", "span_kind", "span_pool", "empty", "c_array", "boolean_in", "fourcc", "Some", "is_table", "not_observed", "role_unknown", "tables" };
+const markers = [_][]const u8{ "meta", "nullable", "table", "span_kind", "span_pool", "empty", "c_array", "boolean_in", "fourcc", "Some", "is_table", "role_unknown", "tables" };
 
 fn pascalOf(arena: std.mem.Allocator, snake_name: []const u8) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
@@ -874,7 +868,6 @@ pub const helpers = struct {
     pub const kind = kindOf;
     pub const declaredOf = declared;
     pub const Kind_ = Kind;
-    pub const notObservedIn = notObserved;
     pub const roleUnknownIn = roleUnknown;
     pub const formOfType = formOf;
     pub const apiNameOf = apiName;

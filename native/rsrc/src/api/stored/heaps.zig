@@ -39,8 +39,6 @@ pub const RecordShape = enum(u8) {
     reference,
     /// two bytes that open nothing. value: the first of them
     token,
-
-    pub const not_observed = [_]RecordShape{.token};
 };
 
 /// Bits of lw_record.flags. All are clear in a record of lw_heap written the usual way.
@@ -62,8 +60,6 @@ pub const RecordFlags = packed struct(u8) {
     /// an object or reference of lw_c_heap with the tag 0xf8 in place of 0xfd and no oid after it;
     /// value: 0
     void_oid: bool = false,
-
-    pub const not_observed = [_]std.meta.FieldEnum(RecordFlags){ .long_length, .unclosed };
 };
 
 /// One record of a heap. The rows are every record of every heap, in file order. Some records open a
@@ -132,8 +128,6 @@ pub const ItemKind = enum(u32) {
     wide_oid,
     /// a number under the item tag 0xfa; how it differs from LW_ITEM_KIND_NUMBER is not established
     number_fa,
-
-    pub const not_observed = [_]ItemKind{ .oid, .wide_oid };
 };
 
 /// One item of a record that is a list.

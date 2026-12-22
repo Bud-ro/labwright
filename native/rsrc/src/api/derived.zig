@@ -1089,8 +1089,6 @@ pub const StructureKind = enum(u32) {
     timed_loop,
     in_place,
     math_script,
-
-    pub const not_observed = [_]StructureKind{.other};
 };
 
 /// One structure of a diagram: a loop, a case structure, a sequence and the like.

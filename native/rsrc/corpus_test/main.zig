@@ -2,6 +2,7 @@ const std = @import("std");
 const law = @import("law.zig");
 const digest = @import("digest.zig");
 const totals = @import("totals.zig");
+const schema = @import("schema.zig");
 const Law = law.Law;
 const Table = law.Table;
 const Doc = law.Doc;
@@ -18,7 +19,7 @@ const families = .{
     @import("diagrams.zig"),
     @import("panels.zig"),
     @import("selector.zig"),
-    @import("schema.zig"),
+    schema,
     @import("encoding.zig"),
     @import("edits.zig"),
 };
@@ -298,6 +299,7 @@ pub fn main(init: std.process.Init) !void {
     const where = root orelse usage();
     if (!any) @memset(selected, true);
     law.pinned_run = pinned;
+    law.pinning = pin_digests != null;
     law.indexCatalog();
     const digesting = pinned and !any;
     if (pin_digests != null and !digesting) usage();
@@ -371,7 +373,10 @@ pub fn main(init: std.process.Init) !void {
         if (!ok) failed = true;
     }
     if (pin_digests) |path| {
-        try digest.write(io, path, &digests);
+        const observed = for (all, 0..) |l, k| {
+            if (std.mem.eql(u8, l.name, schema.observed_law)) break &total[k].tallies;
+        } else unreachable;
+        try digest.write(io, path, &digests, observed);
         try out.print("digests of {d} tables written to {s}\n", .{ Table.count, path });
     } else if (digesting and !try digest.check(out, &digests)) failed = true;
     try out.print("laws {d} applicable, {d} not applicable; files {d}, documents {d} (nested {d})\n", .{ applicable, not_applicable, paths.len, documents, nested });

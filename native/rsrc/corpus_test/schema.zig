@@ -3,8 +3,11 @@ const law = @import("law.zig");
 const Ctx = law.Ctx;
 const rows = law.rows;
 const Table = law.Table;
+const unobserved = @import("digests.zig").unobserved;
 
 const enum_limit = 64;
+
+pub const observed_law = "enum_values_observed";
 
 const all_tables = std.enums.values(Table)[0..Table.count].*;
 
@@ -88,27 +91,49 @@ const held: Held = blk: {
     break :blk .{ .types = list, .first = &final, .count = n };
 };
 
-const Value = struct { name: [:0]const u8, value: u64, flag: bool, not_observed: bool };
+const Value = struct { name: [:0]const u8, value: u64, flag: bool };
 
 fn valuesOf(comptime F: type) []const Value {
+    @setEvalBranchQuota(100_000);
     var out: []const Value = &.{};
     switch (@typeInfo(F)) {
         .@"enum" => |e| for (e.field_names, e.field_values) |name, v| {
-            out = out ++ .{Value{ .name = name, .value = @bitCast(@as(i64, v)), .flag = false, .not_observed = marked(F, name) }};
+            out = out ++ .{Value{ .name = name, .value = @bitCast(@as(i64, v)), .flag = false }};
         },
         .@"struct" => |s| for (s.field_names, s.field_types) |name, T| if (T == bool) {
-            out = out ++ .{Value{ .name = name, .value = @as(u64, 1) << @bitOffsetOf(F, name), .flag = true, .not_observed = marked(F, name) }};
+            out = out ++ .{Value{ .name = name, .value = @as(u64, 1) << @bitOffsetOf(F, name), .flag = true }};
         },
         else => {},
     }
     return out;
 }
 
-fn marked(comptime F: type, comptime name: []const u8) bool {
+fn typeName(comptime F: type) []const u8 {
+    const full = @typeName(F);
+    return full[if (std.mem.lastIndexOfScalar(u8, full, '.')) |dot| dot + 1 else 0..];
+}
+
+comptime {
     @setEvalBranchQuota(100_000);
-    if (!@hasDecl(F, "not_observed")) return false;
-    for (F.not_observed) |v| if (std.mem.eql(u8, @tagName(v), name)) return true;
+    for (held.types, 0..) |F, i| for (held.types[0..i]) |G| {
+        if (std.mem.eql(u8, typeName(F), typeName(G))) @compileError("two held enumerations are named " ++ typeName(F));
+    };
+}
+
+fn pinnedUnobserved(type_name: []const u8, value: []const u8) bool {
+    for (unobserved) |p| {
+        if (p.len == type_name.len + 1 + value.len and std.mem.startsWith(u8, p, type_name) and p[type_name.len] == '.' and std.mem.endsWith(u8, p, value)) return true;
+    }
     return false;
+}
+
+/// Writes the values of the held enumerations that occur in no row of the run whose tallies are `tallies`, one Zig string per line.
+pub fn writeUnobserved(out: *std.Io.Writer, tallies: *const law.Tallies) !void {
+    inline for (held.types, held.first) |F, first| {
+        inline for (comptime valuesOf(F), 0..) |v, j| {
+            if (!tallies.contains(first + j)) try out.print("    \"{s}.{s}\",\n", .{ typeName(F), v.name });
+        }
+    }
 }
 
 fn enumValuesSeen(ctx: *Ctx, comptime t: Table) void {
@@ -143,14 +168,18 @@ fn enumValuesTally(ctx: *Ctx) void {
 }
 
 fn enumValuesObserved(ctx: *Ctx) void {
-    if (!law.pinned_run) return;
+    if (!law.pinned_run or law.pinning) return;
+    var pinned: usize = 0;
     inline for (held.types, held.first) |F, first| {
         inline for (comptime valuesOf(F), 0..) |v, j| {
             const occurs = ctx.state.tallies.contains(first + j);
-            if (occurs and v.not_observed) ctx.fail(.section, law.none, "{s} {s} occurs, and it is declared not observed", .{ @typeName(F), v.name });
-            if (!occurs and !v.not_observed) ctx.fail(.section, law.none, "{s} {s} occurs in no row, and it is not declared not observed", .{ @typeName(F), v.name });
+            const listed = pinnedUnobserved(typeName(F), v.name);
+            if (listed) pinned += 1;
+            if (occurs and listed) ctx.fail(.section, law.none, "{s}.{s} occurs, and digests.zig pins it unobserved", .{ typeName(F), v.name });
+            if (!occurs and !listed) ctx.fail(.section, law.none, "{s}.{s} occurs in no row, and digests.zig does not pin it unobserved", .{ typeName(F), v.name });
         }
     }
+    if (pinned != unobserved.len) ctx.fail(.section, law.none, "digests.zig pins {d} unobserved values, of which {d} name a value of a held enumeration", .{ unobserved.len, pinned });
 }
 
 fn sizedValue(row: []const u8, f: rows.Field) u64 {
@@ -512,7 +541,7 @@ pub const laws = [_]law.Law{
     .{ .name = "stored_selected_meanings_hold", .statement = "every stored field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{.section}, .reads = &all_tables, .check = storedMeaningsHold },
     .{ .name = "derived_fields_in_range", .statement = "every row, run, span and table a field of a derived table holds lies in its document: a row or run in the table the field refers to, a span in the pool, a table among the tables", .needs = &.{ .object, .node }, .reads = &all_tables, .check = derivedFieldsInRange },
     .{ .name = "derived_selected_meanings_hold", .statement = "every derived field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{ .object, .node }, .reads = &all_tables, .check = derivedMeaningsHold },
-    .{ .name = "enum_values_observed", .statement = "a value of an enumeration that a field of a stored or derived table holds, lw_rule and lw_fault_reason aside, occurs in no row exactly when the declarations mark it not observed; a value of an enumeration of flags occurs where some row's field has all of its bits set, any other where some row's field equals it", .needs = &.{}, .reads = &all_tables, .check = enumValuesTally, .finish = enumValuesObserved },
+    .{ .name = observed_law, .statement = "a value of an enumeration that a field of a stored or derived table holds, lw_rule and lw_fault_reason aside, occurs in no row exactly when digests.zig pins it unobserved; a value of an enumeration of flags occurs where some row's field has all of its bits set, any other where some row's field equals it", .needs = &.{}, .reads = &all_tables, .check = enumValuesTally, .finish = enumValuesObserved },
     .{ .name = "zero_fields_zero", .statement = "every field of a stored table whose name begins zero_ holds 0", .needs = &.{.section}, .reads_layer = .stored, .check = zeroFieldsZero },
     .{ .name = "coverage_per_section", .statement = "coverage has one row per section, in order, and no section has more undecoded bytes than bytes", .needs = &.{ .coverage, .section }, .check = coveragePerSection },
     .{ .name = "rows_named_unless_nullable", .statement = "a row field the declarations do not make optional names a row in every row of its table", .needs = &.{}, .reads_layer = .derived, .reads = &all_tables, .check = rowsNamedUnlessNullable },

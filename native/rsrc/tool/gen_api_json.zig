@@ -255,7 +255,6 @@ fn writeEnum(c: Ctx, comptime name: []const u8) !void {
         if (T == Table) {
             try c.docText(c.g.doc(table.tableMeta(api, @field(Table, f)).decl));
         } else try c.doc(name ++ "." ++ f);
-        try c.field("observed", !h.notObservedIn(T, f));
         try c.field("role_unknown", h.roleUnknownIn(T, f));
         if (T == api.Rule) {
             const t = @field(api.Rule.tables, f);
@@ -302,7 +301,6 @@ fn writeBit(c: Ctx, comptime name: []const u8, comptime T: type, prefix: []const
     try c.field("bit", bit);
     try c.field("mask", @as(u64, 1) << @intCast(bit));
     try c.doc(name ++ "." ++ f);
-    try c.field("observed", !h.notObservedIn(T, f));
     try c.field("role_unknown", h.roleUnknownIn(T, f));
     try c.field("alias_of", alias);
     try j.endObject();

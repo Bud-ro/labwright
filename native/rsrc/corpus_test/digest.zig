@@ -1,5 +1,6 @@
 const std = @import("std");
 const law = @import("law.zig");
+const schema = @import("schema.zig");
 const pinned = @import("digests.zig").pins;
 const rows = law.rows;
 const Table = law.Table;
@@ -141,7 +142,7 @@ pub fn check(out: *std.Io.Writer, measured: *const Digests) !bool {
     return differing == 0;
 }
 
-pub fn write(io: std.Io, path: []const u8, measured: *const Digests) !void {
+pub fn write(io: std.Io, path: []const u8, measured: *const Digests, observed: *const law.Tallies) !void {
     var file = try std.Io.Dir.cwd().createFile(io, path, .{});
     defer file.close(io);
     var buffer: [1 << 12]u8 = undefined;
@@ -149,6 +150,8 @@ pub fn write(io: std.Io, path: []const u8, measured: *const Digests) !void {
     const out = &writer.interface;
     try out.print("const Pin = @import(\"digest.zig\").Pin;\n\npub const pins = [_]Pin{{\n", .{});
     for (measured, 0..) |m, t| try out.print("    .{{ .table = \"{s}\", .rows = {d}, .hash = 0x{x:0>16} }},\n", .{ @tagName(Table.of(@intCast(t)).?), m.rows, m.hash });
+    try out.print("}};\n\npub const unobserved = [_][]const u8{{\n", .{});
+    try schema.writeUnobserved(out, observed);
     try out.print("}};\n", .{});
     try out.flush();
 }

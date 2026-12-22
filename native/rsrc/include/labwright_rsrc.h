@@ -1296,7 +1296,7 @@ typedef struct lw_object_text {
 
 /* What kind of structure a structure is. */
 typedef enum lw_structure_kind : uint32_t {
-  LW_STRUCTURE_KIND_OTHER = 0, /* not observed */
+  LW_STRUCTURE_KIND_OTHER = 0,
   LW_STRUCTURE_KIND_FOR = 1,
   LW_STRUCTURE_KIND_WHILE = 2,
   LW_STRUCTURE_KIND_CASE = 3,
@@ -1601,15 +1601,14 @@ typedef enum lw_record_shape : uint8_t {
                                  4 */
   LW_RECORD_SHAPE_BYTES = 3, /* an attribute that holds bytes. value: their offset in the pool. extent: their length */
   LW_RECORD_SHAPE_REFERENCE = 4, /* names another object. value: its oid. extent: 0 */
-  LW_RECORD_SHAPE_TOKEN = 5 /* two bytes that open nothing. value: the first of them; not observed */
+  LW_RECORD_SHAPE_TOKEN = 5 /* two bytes that open nothing. value: the first of them */
 } lw_record_shape;
 
 /* Bits of lw_record.flags. All are clear in a record of lw_heap written the usual way. */
 typedef enum lw_record_flags : uint8_t {
-  LW_RECORD_FLAG_LONG_LENGTH = 0x1, /* a length is written in the next wider of its three forms than it needs; not
-                                       observed */
+  LW_RECORD_FLAG_LONG_LENGTH = 0x1, /* a length is written in the next wider of its three forms than it needs */
   LW_RECORD_FLAG_WIDE_OID = 0x2, /* the oid of an object or reference fits two bytes and is written in six */
-  LW_RECORD_FLAG_UNCLOSED = 0x4, /* the scope this record opens is never closed; not observed */
+  LW_RECORD_FLAG_UNCLOSED = 0x4, /* the scope this record opens is never closed */
   LW_RECORD_FLAG_OPCODE = 0x8, /* an LW_RECORD_SHAPE_BYTES record whose id is an opcode, not an attribute id */
   LW_RECORD_FLAG_ONE = 0x10, /* an LW_RECORD_SHAPE_NUMBER record of no bytes that stands for 1, not 0 */
   LW_RECORD_FLAG_SHORT_LIST = 0x20, /* an LW_RECORD_SHAPE_LIST record whose items share one tag byte */
@@ -1656,8 +1655,8 @@ typedef struct lw_record {
 /* How an item of a list is written. */
 typedef enum lw_item_kind : uint32_t {
   LW_ITEM_KIND_NUMBER = 0,
-  LW_ITEM_KIND_OID = 1,     /* an oid written in two bytes; not observed */
-  LW_ITEM_KIND_WIDE_OID = 2, /* an oid written in six bytes; not observed */
+  LW_ITEM_KIND_OID = 1,     /* an oid written in two bytes */
+  LW_ITEM_KIND_WIDE_OID = 2, /* an oid written in six bytes */
   LW_ITEM_KIND_NUMBER_FA = 3 /* a number under the item tag 0xfa; how it differs from LW_ITEM_KIND_NUMBER is not
                                 established */
 } lw_item_kind;
@@ -1803,13 +1802,11 @@ typedef enum lw_type_map_flags : uint32_t {
                                              before LabVIEW 10.0, and member 1 from 10.0 */
   LW_TYPE_MAP_FLAG_BIT3 = 0x8, /* no value is stored */
   LW_TYPE_MAP_FLAG_CHART_HISTORY = 0x10, /* a cluster entry of which members 1 to 3, counted from 0, are stored */
-  LW_TYPE_MAP_FLAG_MEMBER3_STORED = 0x20, /* read as a cluster entry of which member 3, counted from 0, is stored;
-                                             not observed */
-  LW_TYPE_MAP_FLAG_MEMBER2_STORED = 0x40, /* read as a cluster entry of which member 2, counted from 0, is stored;
-                                             not observed */
+  LW_TYPE_MAP_FLAG_MEMBER3_STORED = 0x20, /* read as a cluster entry of which member 3, counted from 0, is stored */
+  LW_TYPE_MAP_FLAG_MEMBER2_STORED = 0x40, /* read as a cluster entry of which member 2, counted from 0, is stored */
   LW_TYPE_MAP_FLAG_FIRST_MEMBER_SKIPPED = 0x200, /* read as leaving out the first of the members a cluster entry
-                                                    stores; not observed */
-  LW_TYPE_MAP_FLAG_BIT10 = 0x400, /* no value is stored; not observed */
+                                                    stores */
+  LW_TYPE_MAP_FLAG_BIT10 = 0x400, /* no value is stored */
   LW_TYPE_MAP_FLAG_BIT11 = 0x800, /* no value is stored. Before LabVIEW 10.0, the value of a constant that names the
                                      entry is the default value of its type */
   LW_TYPE_MAP_FLAG_HAS_SAVE_DATA = 0x2000 /* the entry's whole value is stored, unless the entry has
@@ -1945,7 +1942,7 @@ typedef enum lw_link_slot : uint16_t {
                                          PI */
   LW_LINK_SLOT_FILE_TAIL = 22, /* four bytes before the offsets of a link to a file; role not known */
   LW_LINK_SLOT_ASSEMBLY_PATH = 23, /* the path of a .NET assembly, from LabVIEW 10 */
-  LW_LINK_SLOT_ASSEMBLY_NAME = 24, /* one of the four names of a .NET assembly, before LabVIEW 8.5; not observed */
+  LW_LINK_SLOT_ASSEMBLY_NAME = 24, /* one of the four names of a .NET assembly, before LabVIEW 8.5 */
   LW_LINK_SLOT_FUNCTION_NAME = 25, /* the name of the function a shared-library link calls */
   LW_LINK_SLOT_TYPE_DESCRIPTOR = 26, /* a type descriptor, stepped over undecoded */
   LW_LINK_SLOT_TOP_INDEX = 27, /* a top-level type index after the type descriptors; role not known */
@@ -2092,30 +2089,30 @@ typedef enum lw_vi_status_flags : uint32_t {
   LW_VI_STATUS_FLAG_BAD_NODE = 0x2,
   LW_VI_STATUS_FLAG_BAD_SUB_VI_LINK = 0x4,
   LW_VI_STATUS_FLAG_BAD_SUB_VI = 0x8,
-  LW_VI_STATUS_FLAG_NOT_RESERVABLE = 0x10, /* not observed */
+  LW_VI_STATUS_FLAG_NOT_RESERVABLE = 0x10,
   LW_VI_STATUS_FLAG_REENTRANT = 0x20, /* several instances of the VI may run in parallel */
   LW_VI_STATUS_FLAG_CLOSE_AFTER_CALL = 0x40, /* close the front panel after the VI runs, if it was closed before the
                                                 call */
   LW_VI_STATUS_FLAG_POOLED_REENTRANCY = 0x80,
   LW_VI_STATUS_FLAG_LOAD_PANEL = 0x100,
-  LW_VI_STATUS_FLAG_NO_DIAGRAM = 0x200, /* not observed */
+  LW_VI_STATUS_FLAG_NO_DIAGRAM = 0x200,
   LW_VI_STATUS_FLAG_SHOW_PANEL_ON_LOAD = 0x400,
-  LW_VI_STATUS_FLAG_DYNAMIC_DISPATCH = 0x800, /* not observed */
-  LW_VI_STATUS_FLAG_BREAKPOINT_SET = 0x1000, /* suspend when called; not observed */
+  LW_VI_STATUS_FLAG_DYNAMIC_DISPATCH = 0x800,
+  LW_VI_STATUS_FLAG_BREAKPOINT_SET = 0x1000, /* suspend when called */
   LW_VI_STATUS_FLAG_LIBRARY_PROTECTED = 0x2000, /* observed set in every file whose BDPW section's first digest is
                                                    not the MD5 digest of no bytes, and in others; not every file it
                                                    is set in has an owning library, and its meaning is not
                                                    established */
   LW_VI_STATUS_FLAG_RUN_ON_OPEN = 0x4000,
   LW_VI_STATUS_FLAG_SHOW_PANEL_ON_CALL = 0x8000,
-  LW_VI_STATUS_FLAG_BAD_COMPILE = 0x10000, /* not observed */
+  LW_VI_STATUS_FLAG_BAD_COMPILE = 0x10000,
   LW_VI_STATUS_FLAG_SUBROUTINE = 0x20000, /* a subroutine-priority VI; priority is then LW_VI_PRIORITY_SUBROUTINE */
   LW_VI_STATUS_FLAG_RECORD_DATA_SPACE = 0x40000,
-  LW_VI_STATUS_FLAG_COMPILER_BUG = 0x80000, /* not observed */
+  LW_VI_STATUS_FLAG_COMPILER_BUG = 0x80000,
   LW_VI_STATUS_FLAG_TYPEDEF = 0x100000,
   LW_VI_STATUS_FLAG_STRICT_TYPEDEF = 0x200000,
   LW_VI_STATUS_FLAG_BAD_DATA_DISPLAY_OBJECT = 0x400000,
-  LW_VI_STATUS_FLAG_CONTROL_EDIT_CHANGED = 0x800000, /* not observed */
+  LW_VI_STATUS_FLAG_CONTROL_EDIT_CHANGED = 0x800000,
   LW_VI_STATUS_FLAG_SAVE_PARALLEL = 0x1000000,
   LW_VI_STATUS_FLAG_LIBRARY_ISSUES_NO_RUN = 0x2000000, /* the owning library has a problem that stops the VI running */
   LW_VI_STATUS_FLAG_ALLOW_AUTO_PREALLOCATION = 0x4000000,
@@ -2123,42 +2120,42 @@ typedef enum lw_vi_status_flags : uint32_t {
   LW_VI_STATUS_FLAG_STUDENT = 0x10000000, /* saved by a student copy: its pictures carry a watermark */
   LW_VI_STATUS_FLAG_HAS_INSANE_ITEMS = 0x20000000,
   LW_VI_STATUS_FLAG_PROPERTY_TYPE_ISSUES = 0x40000000,
-  LW_VI_STATUS_FLAG_BROKEN_POLYMORPHIC_VI = 0x80000000 /* not observed */
+  LW_VI_STATUS_FLAG_BROKEN_POLYMORPHIC_VI = 0x80000000
 } lw_vi_status_flags;
 
 /* Bits of lw_save_record.option_flags. A bit's meaning is not established beyond its name, except where
  * its comment says more. */
 typedef enum lw_vi_option_flags : uint32_t {
-  LW_VI_OPTION_FLAG_TAGGED_AND_NOT_EDITED = 0x1, /* not observed */
+  LW_VI_OPTION_FLAG_TAGGED_AND_NOT_EDITED = 0x1,
   LW_VI_OPTION_FLAG_HIDE_INSTANCE_VI_CAPTION = 0x2,
   LW_VI_OPTION_FLAG_SYSTEM_VI = 0x4, /* hidden from the hierarchy window and the lists of unopened sub-VIs */
   LW_VI_OPTION_FLAG_VISIBLE_VI = 0x8,
-  LW_VI_OPTION_FLAG_DEBUG_WINDOW_VI = 0x10, /* not observed */
+  LW_VI_OPTION_FLAG_DEBUG_WINDOW_VI = 0x10,
   LW_VI_OPTION_FLAG_TEMPLATE_MASK = 0x20,
   LW_VI_OPTION_FLAG_SUPPRESS_TRANSACTION = 0x40, /* transactions are disabled: the VI is a template */
   LW_VI_OPTION_FLAG_ALWAYS_CALLS_PARENT = 0x80, /* a dynamic-dispatch VI that always calls its parent */
-  LW_VI_OPTION_FLAG_UNDO_REDO_CHANGED_NO_TYPES = 0x100, /* not observed */
+  LW_VI_OPTION_FLAG_UNDO_REDO_CHANGED_NO_TYPES = 0x100,
   LW_VI_OPTION_FLAG_INLINABLE_DIAGRAM = 0x200, /* the diagram is safe to inline */
   LW_VI_OPTION_FLAG_SOURCE_ONLY = 0x400, /* the compiled code is saved in a separate file */
-  LW_VI_OPTION_FLAG_INLINE_IF_POSSIBLE = 0x800, /* not observed */
-  LW_VI_OPTION_FLAG_TRANSACTION_FAILING = 0x1000, /* not observed */
-  LW_VI_OPTION_FLAG_SSE_OPTIMIZATION_OFF = 0x2000, /* not observed */
-  LW_VI_OPTION_FLAG_STUDENT_ONLY = 0x4000, /* not observed */
-  LW_VI_OPTION_FLAG_EVALUATION_ONLY = 0x8000, /* not observed */
+  LW_VI_OPTION_FLAG_INLINE_IF_POSSIBLE = 0x800,
+  LW_VI_OPTION_FLAG_TRANSACTION_FAILING = 0x1000,
+  LW_VI_OPTION_FLAG_SSE_OPTIMIZATION_OFF = 0x2000,
+  LW_VI_OPTION_FLAG_STUDENT_ONLY = 0x4000,
+  LW_VI_OPTION_FLAG_EVALUATION_ONLY = 0x8000,
   LW_VI_OPTION_FLAG_ALLOW_POLYMORPHIC_TYPE_ADAPT = 0x10000, /* a polymorphic VI that adapts to the wired type */
   LW_VI_OPTION_FLAG_SHOULD_INLINE = 0x20000, /* inlined into static callers */
-  LW_VI_OPTION_FLAG_RECALCULATE_PANEL_DATA_SPACE = 0x40000, /* not observed */
+  LW_VI_OPTION_FLAG_RECALCULATE_PANEL_DATA_SPACE = 0x40000,
   LW_VI_OPTION_FLAG_POLYMORPHIC_VI = 0x80000, /* a polymorphic VI, while polymorphic VIs are observed of kind
-                                                 LW_VI_KIND_POLYMORPHIC; not observed */
-  LW_VI_OPTION_FLAG_CAN_PASS_CLASS_TO_DLL = 0x100000, /* not observed */
-  LW_VI_OPTION_FLAG_UNDO_REDO_IN_PROGRESS = 0x200000, /* not observed */
+                                                 LW_VI_KIND_POLYMORPHIC */
+  LW_VI_OPTION_FLAG_CAN_PASS_CLASS_TO_DLL = 0x100000,
+  LW_VI_OPTION_FLAG_UNDO_REDO_IN_PROGRESS = 0x200000,
   LW_VI_OPTION_FLAG_DRAW_INSTANCE_ICON = 0x400000, /* draw the instance icon rather than the polymorphic VI's */
   LW_VI_OPTION_FLAG_SHOW_POLYMORPHIC_SELECTOR = 0x800000, /* show the polymorphic selector when the VI is placed on a
                                                              diagram */
   LW_VI_OPTION_FLAG_CLEAR_INDICATORS_ON_CALL = 0x1000000, /* clear charts and other indicators when called */
   LW_VI_OPTION_FLAG_DEFAULT_GROWN_VIEW = 0x2000000,
-  LW_VI_OPTION_FLAG_DO_NOT_CLONE = 0x4000000, /* not observed */
-  LW_VI_OPTION_FLAG_PRIVATE_DATA_FOR_CLASS = 0x8000000, /* not observed */
+  LW_VI_OPTION_FLAG_DO_NOT_CLONE = 0x4000000,
+  LW_VI_OPTION_FLAG_PRIVATE_DATA_FOR_CLASS = 0x8000000,
   LW_VI_OPTION_FLAG_INSTANCE_VI = 0x10000000, /* an instance VI of an Express VI */
   LW_VI_OPTION_FLAG_DEFAULT_ERROR_HANDLING = 0x20000000,
   LW_VI_OPTION_FLAG_REMOTE_PANEL = 0x40000000,
@@ -2201,32 +2198,32 @@ typedef enum lw_vi_panel_flags : uint16_t {
 /* Bits of lw_save_record.state_flags whose name is known. */
 typedef enum lw_vi_state_flags : uint32_t {
   LW_VI_STATE_FLAG_DEBUG_CAPABLE = 0x200, /* breakpoints, probes, highlighting and single-stepping are allowed */
-  LW_VI_STATE_FLAG_PRINT_AFTER_EXECUTION = 0x8000 /* print the front panel every time the VI completes; not observed */
+  LW_VI_STATE_FLAG_PRINT_AFTER_EXECUTION = 0x8000 /* print the front panel every time the VI completes */
 } lw_vi_state_flags;
 
 /* The values of lw_save_record.priority that have a name; the file may hold others. */
 typedef enum lw_vi_priority : uint16_t {
-  LW_VI_PRIORITY_BACKGROUND = 0, /* not observed */
+  LW_VI_PRIORITY_BACKGROUND = 0,
   LW_VI_PRIORITY_NORMAL = 1,
   LW_VI_PRIORITY_ABOVE_NORMAL = 2,
-  LW_VI_PRIORITY_HIGH = 3,  /* not observed */
+  LW_VI_PRIORITY_HIGH = 3,
   LW_VI_PRIORITY_TIME_CRITICAL = 4,
   LW_VI_PRIORITY_SUBROUTINE = 5 /* subroutine priority, set together with LW_VI_STATUS_FLAG_SUBROUTINE */
 } lw_vi_priority;
 
 /* The values of lw_save_record.kind that have a name; the file may hold others. */
 typedef enum lw_vi_kind : uint16_t {
-  LW_VI_KIND_DIALOG = 0,    /* not observed */
-  LW_VI_KIND_PROBE = 1,     /* not observed */
+  LW_VI_KIND_DIALOG = 0,
+  LW_VI_KIND_PROBE = 1,
   LW_VI_KIND_STANDARD = 2,  /* a VI with a front panel and a block diagram */
-  LW_VI_KIND_CLIPBOARD = 3, /* not observed */
+  LW_VI_KIND_CLIPBOARD = 3,
   LW_VI_KIND_GLOBAL = 4,    /* the VI behind a global variable */
-  LW_VI_KIND_HIERARCHY = 5, /* not observed */
+  LW_VI_KIND_HIERARCHY = 5,
   LW_VI_KIND_CONTROL = 6,   /* a custom control or indicator */
-  LW_VI_KIND_CONFIG = 7,    /* not observed */
-  LW_VI_KIND_PROXY_CALLER = 8, /* not observed */
-  LW_VI_KIND_PROXY_CALLEE = 9, /* not observed */
-  LW_VI_KIND_SUBSYSTEM = 10, /* a simulation subsystem; not observed */
+  LW_VI_KIND_CONFIG = 7,
+  LW_VI_KIND_PROXY_CALLER = 8,
+  LW_VI_KIND_PROXY_CALLEE = 9,
+  LW_VI_KIND_SUBSYSTEM = 10, /* a simulation subsystem */
   LW_VI_KIND_POLYMORPHIC = 11, /* a polymorphic VI. Its instances are the files of its VIVI links; its CPST section
                                   holds one menu text per instance, not the instances' names: the entry in the node's
                                   Select Type menu, where ':' nests submenus. Its CPSP section holds, per instance,
@@ -2241,8 +2238,8 @@ typedef enum lw_vi_execution_system : int32_t {
   LW_VI_EXECUTION_SYSTEM_USER_INTERFACE = 0,
   LW_VI_EXECUTION_SYSTEM_STANDARD = 1,
   LW_VI_EXECUTION_SYSTEM_INSTRUMENT_IO = 2,
-  LW_VI_EXECUTION_SYSTEM_DATA_ACQUISITION = 3, /* not observed */
-  LW_VI_EXECUTION_SYSTEM_OTHER1 = 4, /* not observed */
+  LW_VI_EXECUTION_SYSTEM_DATA_ACQUISITION = 3,
+  LW_VI_EXECUTION_SYSTEM_OTHER1 = 4,
   LW_VI_EXECUTION_SYSTEM_OTHER2 = 5
 } lw_vi_execution_system;
 
@@ -2263,7 +2260,7 @@ typedef enum lw_save_tail_form : uint32_t {
   LW_SAVE_TAIL_FORM_GUID_BYTE = 3, /* those, then unknown_136 as one byte */
   LW_SAVE_TAIL_FORM_GUID_WORDS = 4, /* those words and unknown_120, then unknown_136 and unknown_140 */
   LW_SAVE_TAIL_FORM_DIGEST = 5, /* those, then digest_144 */
-  LW_SAVE_TAIL_FORM_OTHER = 6 /* rest: what follows digest_96 takes none of these forms; not observed */
+  LW_SAVE_TAIL_FORM_OTHER = 6 /* rest: what follows digest_96 takes none of these forms */
 } lw_save_tail_form;
 
 /* The save record: a version word, the VI's kind, its settings and its status bits. */
@@ -2391,7 +2388,7 @@ typedef struct lw_icon {
 
 /* How a data-space image is written. */
 typedef enum lw_image_form : uint32_t {
-  LW_IMAGE_FORM_HEADER = 0, /* the geometry alone; not observed */
+  LW_IMAGE_FORM_HEADER = 0, /* the geometry alone */
   LW_IMAGE_FORM_PNG = 1,    /* the head and six more bytes, then a PNG image */
   LW_IMAGE_FORM_PADDED_PNG = 2, /* the head and eight more bytes, then a PNG image */
   LW_IMAGE_FORM_RASTER = 3  /* the head and six more bytes, then pixels */

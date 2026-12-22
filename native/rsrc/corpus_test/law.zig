@@ -23,6 +23,8 @@ pub const rows = struct {
 
 pub var pinned_run = true;
 
+pub var pinning = false;
+
 pub const row_align = lw.row_align;
 
 const byte_mask = 0xff;

@@ -256,8 +256,6 @@ pub const ViStatusFlags = packed struct(u32) {
     has_insane_items: bool = false,
     property_type_issues: bool = false,
     broken_polymorphic_vi: bool = false,
-
-    pub const not_observed = [_]std.meta.FieldEnum(ViStatusFlags){ .not_reservable, .no_diagram, .dynamic_dispatch, .breakpoint_set, .bad_compile, .compiler_bug, .control_edit_changed, .broken_polymorphic_vi };
 };
 
 /// Bits of lw_save_record.option_flags. A bit's meaning is not established beyond its name, except where
@@ -307,8 +305,6 @@ pub const ViOptionFlags = packed struct(u32) {
     default_error_handling: bool = false,
     remote_panel: bool = false,
     suppress_instance_halo: bool = false,
-
-    pub const not_observed = [_]std.meta.FieldEnum(ViOptionFlags){ .tagged_and_not_edited, .debug_window_vi, .undo_redo_changed_no_types, .inline_if_possible, .transaction_failing, .sse_optimization_off, .student_only, .evaluation_only, .recalculate_panel_data_space, .polymorphic_vi, .can_pass_class_to_dll, .undo_redo_in_progress, .do_not_clone, .private_data_for_class };
 };
 
 /// Bits of lw_save_record.window_flags whose name is known.
@@ -373,8 +369,6 @@ pub const ViStateFlags = packed struct(u32) {
     /// print the front panel every time the VI completes
     print_after_execution: bool = false,
     _16: u16 = 0,
-
-    pub const not_observed = [_]std.meta.FieldEnum(ViStateFlags){.print_after_execution};
 };
 
 /// The values of lw_save_record.priority that have a name; the file may hold others.
@@ -387,8 +381,6 @@ pub const ViPriority = enum(u16) {
     /// subroutine priority, set together with LW_VI_STATUS_FLAG_SUBROUTINE
     subroutine = 5,
     _,
-
-    pub const not_observed = [_]ViPriority{ .background, .high };
 };
 
 /// The values of lw_save_record.kind that have a name; the file may hold others.
@@ -418,8 +410,6 @@ pub const ViKind = enum(u16) {
     /// an XControl method
     method = 13,
     _,
-
-    pub const not_observed = [_]ViKind{ .dialog, .probe, .clipboard, .hierarchy, .config, .proxy_caller, .proxy_callee, .subsystem };
 };
 
 /// The values of lw_save_record.execution_system that have a name; the file may hold others.
@@ -432,8 +422,6 @@ pub const ViExecutionSystem = enum(i32) {
     other1 = 4,
     other2 = 5,
     _,
-
-    pub const not_observed = [_]ViExecutionSystem{ .data_acquisition, .other1 };
 };
 
 /// The values of lw_save_record.control_style that have a name; the file may hold others.
@@ -462,8 +450,6 @@ pub const SaveTailForm = enum(u32) {
     digest,
     /// rest: what follows digest_96 takes none of these forms
     other,
-
-    pub const not_observed = [_]SaveTailForm{.other};
 };
 
 /// The save record: a version word, the VI's kind, its settings and its status bits.
@@ -677,8 +663,6 @@ pub const ImageForm = enum(u32) {
     padded_png,
     /// the head and six more bytes, then pixels
     raster,
-
-    pub const not_observed = [_]ImageForm{.header};
 };
 
 /// A data-space image. The head repeats the geometry and holds zero words; lw_emit writes those.

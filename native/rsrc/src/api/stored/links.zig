@@ -145,8 +145,6 @@ pub const LinkSlot = enum(u16) {
     guid,
     /// the counted bytes of an API cache, held as LW_LINK_PART_KIND_SKIP
     api_cache_data,
-
-    pub const not_observed = [_]LinkSlot{.assembly_name};
     pub const role_unknown = [_]LinkSlot{ .path_empty_tail, .basic_tail, .two_word, .vi_reference, .typed_tail, .sub_vi_name, .fixed_skip, .boolean, .api_cache_head, .api_cache, .file_tail, .top_index, .member_tag, .api_cache_data };
 };
 
