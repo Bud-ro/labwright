@@ -529,14 +529,14 @@ const readings = [_]Reading{
     .{ .tags = &.{.VINS}, .table = .text_block, .read = textOf(.slots) },
     .{ .tags = &.{.HBUF}, .table = .text_block, .read = textOf(.counted_list) },
     .{ .tags = &.{.@"STR#"}, .table = .text_block, .read = textOf(.short_list) },
-    .{ .tags = &.{.BKMK}, .table = .text_block, .read = whole(bookmarks) },
-    .{ .tags = &.{.LPTH}, .table = .text_block, .read = whole(paths) },
+    .{ .tags = &.{.BKMK}, .table = .text_block, .read = whole(bookmarksDecode) },
+    .{ .tags = &.{.LPTH}, .table = .text_block, .read = whole(pathsDecode) },
     .{ .tags = &.{ .MUID, .CNST, .LPIN, .IPSR, .FPSE, .BDSE, .DLDR, .VPDP, .GTMI, .HBIN }, .table = .number_block, .read = numbers(.words, numberLayout(.words)) },
     .{ .tags = &.{.COUT}, .table = .number_block, .read = numbers(.words, cout_layout) },
     .{ .tags = &.{ .NUID, .SUID, .BNID, .FPEx, .BDEx }, .table = .number_block, .read = numbers(.counted, numberLayout(.counted)) },
     .{ .tags = &.{ .PICC, .FPRT, .VIMS }, .table = .number_block, .read = numbers(.halves, numberLayout(.halves)) },
     .{ .tags = &.{.CPMp}, .table = .number_block, .read = numbers(.little_counted, numberLayout(.little_counted)) },
-    .{ .tags = &.{.GCDI}, .table = .number_block, .read = whole(scopes) },
+    .{ .tags = &.{.GCDI}, .table = .number_block, .read = whole(scopesDecode) },
     .{ .tags = &.{.BFAL}, .table = .number_block, .read = numbers(.records, numberLayout(.records)) },
     .{ .tags = &.{.GCPR}, .table = .number_block, .read = numbers(.zeros, numberLayout(.zeros)) },
     .{ .tags = &.{.FLAG}, .table = .number_block, .read = numbers(.bytes, numberLayout(.bytes)) },
@@ -552,7 +552,7 @@ const readings = [_]Reading{
     .{ .tags = &.{.DSIM}, .table = .image, .read = whole(imageDecode) },
     .{ .tags = &.{.MNGI}, .table = .picture, .read = whole(pngDecode) },
     .{ .tags = &.{.VICD}, .table = .code, .read = whole(codeDecode) },
-    .{ .tags = &.{ .VITS, .BDTS, .FPTS }, .table = .tag_store, .read = tagStore },
+    .{ .tags = &.{ .VITS, .BDTS, .FPTS }, .table = .tag_store, .read = tagStoreDecode },
     .{ .tags = &.{.@"STR "}, .table = .variant, .read = variantSection },
     .{ .tags = &.{.@"PRT "}, .table = .print, .read = laidOut(.print, layouts.print) },
     .{ .tags = &.{.WEMF}, .table = .metafile, .read = whole(metafileDecode) },
@@ -638,6 +638,30 @@ fn pre90CHeapDecode(b: *Builder, r: *R, section: u32) Error!Head {
     return .{ .table = .c_heap, .row = try push(&b.tables.c_heap, row) };
 }
 
+fn pre90CHeapEncode(w: W, row: api.CHeap, at: u32) error{ OutOfMemory, Invalid }!void {
+    const vs = try w.slice(.word, row.values);
+    const records = try w.slice(.record, row.records);
+    const items = w.tb.get(.item);
+    const pool = w.tb.t.pool;
+    if (!heap.writable(records, items, pool.len)) return error.Invalid;
+    const body_len = heap.bodyLen(records, items, 0);
+    const start = w.out.at();
+    try w.out.appendNTimes(gpa, 0, body_len);
+    var open: std.ArrayList(u32) = .empty;
+    defer open.deinit(gpa);
+    try heap.writeBody(w.out.list.items[start..][0..body_len], row.records.first.index(), records, items, pool, &.{}, null, &open);
+    if (w.out.marks) |m| try heap.recordExtents(m, records, row.records.first.index(), items, @as(u64, w.out.base) + start + heap.length_word, &open);
+    const total = @as(u64, body_len) - word + row.rest.len + half * vs.len + word;
+    if (total > std.math.maxInt(u32)) return error.Invalid;
+    std.mem.writeInt(u32, w.out.list.items[start..][0..word], @intCast(total), .big);
+    try w.write(pre90_c_heap, &.{rest("rest")}, row, at);
+    for (vs, row.values.first.index()..) |x, i| {
+        if (x.value > std.math.maxInt(u16)) return error.Invalid;
+        try w.element(.word, half_word, x, i);
+    }
+    try w.int(.be32, half * vs.len);
+}
+
 fn directoryDecode(b: *Builder, r: *R, section: u32) Error!Head {
     var row = blank(.directory, section);
     try read(layouts.directory, r, b, &row);
@@ -654,7 +678,7 @@ fn directoryDecode(b: *Builder, r: *R, section: u32) Error!Head {
     return .{ .table = .directory, .row = try push(&b.tables.directory, row) };
 }
 
-fn scopes(b: *Builder, r: *R, section: u32) Error!Head {
+fn scopesDecode(b: *Builder, r: *R, section: u32) Error!Head {
     var row = blank(.number_block, section);
     row.form = .scopes;
     row.words.first = .of(b.tables.word.items.len);
@@ -674,7 +698,21 @@ fn scopes(b: *Builder, r: *R, section: u32) Error!Head {
     return .{ .table = .number_block, .row = try push(&b.tables.number_block, row) };
 }
 
-fn paths(b: *Builder, r: *R, section: u32) Error!Head {
+fn scopesEncode(w: W, n: api.NumberBlock, at: u32) error{ OutOfMemory, Invalid }!void {
+    const all = try w.slice(.number_record, n.records);
+    try w.int(.be32, all.len);
+    for (all, n.records.first.index()..) |x, i| {
+        if (x.unknown_4 != 0 or x.unknown_8 != 0) return error.Invalid;
+        switch (x.scope) {
+            .item, .open => try w.element(.number_record, scope_word, x, i),
+            .close => if (x.word != 0) return error.Invalid else try w.element(.number_record, scope_close, x, i),
+            .none => return error.Invalid,
+        }
+    }
+    try w.write(.number_block, &.{rest("rest")}, n, at);
+}
+
+fn pathsDecode(b: *Builder, r: *R, section: u32) Error!Head {
     var t = blank(.text_block, section);
     t.form = .paths;
     const texts = b.begin(.text);
@@ -697,7 +735,32 @@ fn paths(b: *Builder, r: *R, section: u32) Error!Head {
     return .{ .table = .text_block, .row = try push(&b.tables.text_block, t) };
 }
 
-fn bookmarks(b: *Builder, r: *R, section: u32) Error!Head {
+fn pathsEncode(w: W, t: api.TextBlock, at: u32) error{ OutOfMemory, Invalid }!void {
+    const ts = try w.slice(.text, t.texts);
+    const ws = try w.slice(.word, t.words);
+    const words_first = t.words.first.index();
+    const texts_first = t.texts.first.index();
+    if (ws.len % 2 != 0) return error.Invalid;
+    try w.int(.be32, ws.len / 2);
+    var k: usize = 0;
+    var i: usize = 0;
+    while (i < ws.len) : (i += 2) {
+        const count = ws[i + 1].value;
+        if (ws[i].value > std.math.maxInt(u16) or count > std.math.maxInt(u16) or k + count > ts.len) return error.Invalid;
+        var len: usize = 2 * half;
+        for (ts[k..][0..count]) |x| len += 1 + x.text.len;
+        try w.bytes(path_magic);
+        try w.int(.be32, len);
+        try w.element(.word, half_word, ws[i], words_first + i);
+        try w.element(.word, half_word, ws[i + 1], words_first + i + 1);
+        for (ts[k..][0..count], 0..) |x, j| try w.element(.text, pascal_text, x, texts_first + k + j);
+        k += count;
+    }
+    if (k != ts.len) return error.Invalid;
+    try w.write(.text_block, &.{rest("rest")}, t, at);
+}
+
+fn bookmarksDecode(b: *Builder, r: *R, section: u32) Error!Head {
     var t = blank(.text_block, section);
     t.form = .bookmarks;
     const words = b.begin(.word);
@@ -719,6 +782,28 @@ fn bookmarks(b: *Builder, r: *R, section: u32) Error!Head {
     t.words = words.end(b);
     t.rest = .of(r.rest());
     return .{ .table = .text_block, .row = try push(&b.tables.text_block, t) };
+}
+
+fn bookmarksEncode(w: W, t: api.TextBlock, at: u32) error{ OutOfMemory, Invalid }!void {
+    if (t.value > t.texts.count) return error.Invalid;
+    const ts = try w.slice(.text, t.texts);
+    const ws = try w.slice(.word, t.words);
+    const words_first = t.words.first.index();
+    const texts_first = t.texts.first.index();
+    const b_count = t.texts.count - t.value;
+    if (ws.len != 2 * @as(usize, t.value) + b_count) return error.Invalid;
+    try w.write(.text_block, &.{int(.be32, "value")}, t, at);
+    for (0..t.value) |i| {
+        try w.element(.word, word32, ws[2 * i], words_first + 2 * i);
+        try w.element(.word, word32, ws[2 * i + 1], words_first + 2 * i + 1);
+        try w.element(.text, counted_text, ts[i], texts_first + i);
+    }
+    try w.int(.be32, b_count);
+    for (0..b_count) |i| {
+        try w.element(.word, word32, ws[2 * t.value + i], words_first + 2 * t.value + i);
+        try w.element(.text, counted_text, ts[t.value + i], texts_first + t.value + i);
+    }
+    try w.write(.text_block, &.{rest("rest")}, t, at);
 }
 
 fn fontTable(b: *Builder, r: *R, section: u32) Error!Head {
@@ -820,7 +905,34 @@ fn pictureDecode(b: *Builder, r: *R, section: u32) Error!u32 {
     return push(&b.tables.picture, p);
 }
 
-fn tagStore(b: *Builder, r: *R, section: u32, tag: Tag, ctx: Context) Error!Head {
+fn pictureEncode(w: W, p: api.Picture, row: u32) error{ OutOfMemory, Invalid }!void {
+    const out = w.out;
+    const png = p.form == .png;
+    try w.bytes(if (png) png_signature else mng_signature);
+    try w.int(.be32, @as(u32, if (png) picture.png_header_len else picture.mng_header_len));
+    const head_at = out.at();
+    if (png) {
+        try w.bytes(picture.ihdr);
+        try w.write(.picture, layouts.png, p, row);
+    } else {
+        try w.bytes(picture.mhdr);
+        try w.write(.picture, layouts.mng, p, row);
+    }
+    try w.int(.be32, crcOf(out.list.items[head_at..]));
+    for (try w.slice(.picture_chunk, p.chunks), p.chunks.first.index()..) |c, i| {
+        const at_chunk = out.at();
+        try w.int(.be32, c.data.len);
+        const type_at = out.at();
+        try w.int(.be32, raw(c.type));
+        const data_at = out.at();
+        try w.span(c.data);
+        try out.markField(.picture_chunk, @intCast(i), .data, data_at);
+        try w.int(.be32, crcOf(out.list.items[type_at..]));
+        try out.mark(.picture_chunk, @intCast(i), at_chunk);
+    }
+}
+
+fn tagStoreDecode(b: *Builder, r: *R, section: u32, tag: Tag, ctx: Context) Error!Head {
     const diagram = tag != codes.tagOf(.VITS);
     const v = ctx.version orelse return error.Fault;
     const framing: api.TagValueFraming = if (v.atLeast(.v15_0)) .length else if (v.atLeast(.v8_0)) .bare else pre80_self_length;
@@ -879,6 +991,69 @@ fn tagStore(b: *Builder, r: *R, section: u32, tag: Tag, ctx: Context) Error!Head
     s.entries = entries.end(b);
     s.rest = .of(r.rest());
     return .{ .table = .tag_store, .row = try push(&b.tables.tag_store, s) };
+}
+
+fn tagStoreEncode(w: W, s: api.TagStore, at: u32) error{ OutOfMemory, Invalid }!void {
+    const entries = try w.slice(.tag_entry, s.entries);
+    const framing = s.value_framing;
+    const objects_first = s.objects.first.index();
+    const entries_first = s.entries.first.index();
+    if (s.form == .diagram) {
+        const objs = try w.slice(.word, s.objects);
+        if (objs.len % 2 != 0) return error.Invalid;
+        try w.int(.be32, objs.len / 2);
+        var e: usize = 0;
+        var i: usize = 0;
+        while (i < objs.len) : (i += 2) {
+            try w.element(.word, word32, objs[i], objects_first + i);
+            try w.element(.word, word32, objs[i + 1], objects_first + i + 1);
+            if (e + objs[i + 1].value > entries.len) return error.Invalid;
+            for (entries[e..][0..objs[i + 1].value], 0..) |x, k| try tagEntry(w, x, framing, entries_first + e + k);
+            e += objs[i + 1].value;
+        }
+        if (e != entries.len) return error.Invalid;
+    } else {
+        try w.int(.be32, entries.len);
+        for (entries, 0..) |x, k| try tagEntry(w, x, framing, entries_first + k);
+    }
+    try w.write(.tag_store, &.{rest("rest")}, s, at);
+}
+
+fn tagEntry(w: W, x: api.TagEntry, framing: api.TagValueFraming, row: usize) error{ OutOfMemory, Invalid }!void {
+    const at = w.out.at();
+    try w.counted(x.name);
+    try w.out.markField(.tag_entry, @intCast(row), .name, w.out.at() - x.name.len);
+    if (x.variant.index()) |v| {
+        if (x.value.len != 0) return error.Invalid;
+        const tables: variant.Tables = .{ .t = &w.tb.t, .variants = w.tb.get(.variant), .pools = w.tb.get(.type_pool), .edits = w.tb.get(.icon_edit), .layers = w.tb.get(.icon_layer) };
+        switch (framing) {
+            .bare => {
+                const v_at = w.out.at();
+                try variant.encode(tables, v, w.out);
+                try w.out.mark(.variant, v, v_at);
+            },
+            .length => {
+                const length_at = w.out.at();
+                try w.int(.be32, 0);
+                try variant.encode(tables, v, w.out);
+                try w.out.mark(.variant, v, length_at + word);
+                std.mem.writeInt(u32, w.out.list.items[length_at..][0..word], @intCast(w.out.at() - length_at - word), .big);
+            },
+            else => return error.Invalid,
+        }
+        try w.out.mark(.tag_entry, @intCast(row), at);
+        return;
+    }
+    switch (framing) {
+        .bare => try w.span(x.value),
+        .length => try w.counted(x.value),
+        pre80_self_length => {
+            try w.int(.be32, word + x.value.len);
+            try w.span(x.value);
+        },
+    }
+    try w.out.markField(.tag_entry, @intCast(row), .value, w.out.at() - x.value.len);
+    try w.out.mark(.tag_entry, @intCast(row), at);
 }
 
 fn variantSection(b: *Builder, r: *R, section: u32, _: Tag, ctx: Context) Error!Head {
@@ -1033,6 +1208,23 @@ fn metafileDecode(b: *Builder, r: *R, section: u32) Error!Head {
     return .{ .table = .metafile, .row = try push(&b.tables.metafile, m) };
 }
 
+fn metafileEncode(w: W, row: api.Metafile, at: u32) error{ OutOfMemory, Invalid }!void {
+    try w.int(.le32, emf.header_type);
+    try w.int(.le32, emf.fixed_head + row.header_rest.len);
+    try w.write(.metafile, layouts.metafile, row, at);
+    try w.write(.metafile, &.{rest("header_rest")}, row, at);
+    for (try w.slice(.metafile_record, row.records), row.records.first.index()..) |x, i| {
+        const rec_at = w.out.at();
+        const words = try w.slice(.word, x.words);
+        try w.write(.metafile_record, &.{int(.le32, "type")}, x, @intCast(i));
+        try w.int(.le32, emf.record_head + word * words.len + x.bitmap_info.len + x.bits.len + x.windows_metafile.len + x.rest.len);
+        for (words, x.words.first.index()..) |v, k| try w.element(.word, &.{int(.le32, "value")}, v, k);
+        try w.write(.metafile_record, &.{ rest("bitmap_info"), rest("bits"), rest("windows_metafile"), rest("rest") }, x, @intCast(i));
+        try w.out.mark(.metafile_record, @intCast(i), rec_at);
+    }
+    try w.write(.metafile, &.{rest("rest")}, row, at);
+}
+
 fn codeDecode(b: *Builder, r: *R, section: u32) Error!Head {
     var k = blank(.code, section);
     k.form = .image;
@@ -1061,6 +1253,56 @@ fn codeDecode(b: *Builder, r: *R, section: u32) Error!Head {
     return .{ .table = .code, .row = try push(&b.tables.code, k) };
 }
 
+fn codeEncode(w: W, k: api.Code, at: u32) error{ OutOfMemory, Invalid }!void {
+    const start = w.out.at();
+    try w.write(.code, layouts.code_head, k, at);
+    switch (k.form) {
+        .image => return w.write(.code, &.{rest("rest")}, k, at),
+        .regions => {},
+        .lists => return listsEncode(w, k, at, start),
+    }
+    const width = code.addressWidth(k.architecture) orelse return error.Invalid;
+    const regions = try w.slice(.code_region, k.regions);
+    const imports = try w.slice(.code_import, k.imports);
+    if (regions.len == 0) return error.Invalid;
+    var trailer: u64 = @as(u64, k.table_at) + code.table_head + word * regions.len;
+    for (imports) |x| trailer += code.list_head + @as(u64, code.fixup_len) * x.fixups.count;
+    for (regions) |x| trailer += code.list_head + @as(u64, code.fixup_len) * x.fixups.count;
+    if (trailer > std.math.maxInt(u32)) return error.Invalid;
+    try w.write(.code, layouts.code_words, k, at);
+    try w.out.appendNTimes(gpa, 0, width);
+    try w.int(.le32, trailer);
+    try w.out.appendNTimes(gpa, 0, width - word);
+    try w.out.appendNTimes(gpa, 0, k.fill);
+    for (regions, k.regions.first.index()..) |x, i| {
+        if (x.offset != w.out.at() - start) return error.Invalid;
+        try w.element(.code_region, layouts.code_region, x, i);
+    }
+    if (k.table_at != w.out.at() - start) return error.Invalid;
+    try w.int(.le32, code.table_mark);
+    try w.int(.le32, imports.len);
+    try w.int(.le32, regions.len);
+    try w.out.appendNTimes(gpa, 0, code.table_zeros);
+    for (regions) |x| try w.int(.le32, x.offset);
+    for (imports, k.imports.first.index()..) |x, i| {
+        const import_at = w.out.at();
+        try w.write(.code_import, layouts.code_import, x, @intCast(i));
+        try fixupsEncode(w, x.fixups);
+        try w.out.mark(.code_import, @intCast(i), import_at);
+    }
+    for (regions) |x| {
+        try w.int(.le32, x.offset);
+        try fixupsEncode(w, x.fixups);
+    }
+    if (trailer != w.out.at() - start) return error.Invalid;
+    try w.bytes(code.trailer_tag);
+    try w.write(.code, &.{int(.le32, "trailer_unknown_4")}, k, at);
+    try w.out.appendNTimes(gpa, 0, 2 * width);
+    try w.int(.le32, trailer);
+    try w.out.appendNTimes(gpa, 0, width - word);
+    try textsEncode(w, k);
+}
+
 fn fixupsDecode(b: *Builder, t: *R, fixups: *api.Run(.code_fixup)) Error!void {
     const n = try t.int(.le32);
     if (n > t.left() / code.fixup_len) return error.Fault;
@@ -1070,6 +1312,11 @@ fn fixupsDecode(b: *Builder, t: *R, fixups: *api.Run(.code_fixup)) Error!void {
         try read(layouts.code_fixup, t, b, &x);
         try b.tables.code_fixup.append(gpa, x);
     }
+}
+
+fn fixupsEncode(w: W, fixups: api.Run(.code_fixup)) error{ OutOfMemory, Invalid }!void {
+    try w.int(.le32, fixups.count);
+    for (try w.slice(.code_fixup, fixups), fixups.first.index()..) |x, i| try w.element(.code_fixup, layouts.code_fixup, x, i);
 }
 
 fn regionsDecode(b: *Builder, r: *R, k: *api.Code, width: usize) Error!void {
@@ -1133,6 +1380,18 @@ fn textsDecode(b: *Builder, t: *R, k: *api.Code) Error!void {
     if (t.at != t.d.len) return error.Fault;
 }
 
+fn textsEncode(w: W, k: api.Code) error{ OutOfMemory, Invalid }!void {
+    const texts = try w.slice(.text, k.texts);
+    try w.int(.le32, texts.len);
+    for (texts, k.texts.first.index()..) |x, i| {
+        const text_at = w.out.at();
+        try w.int(.le32, x.text.len);
+        try w.span(x.text);
+        try w.out.mark(.text, @intCast(i), text_at);
+        try w.out.appendNTimes(gpa, 0, code.padding(x.text.len));
+    }
+}
+
 fn listsDecode(b: *Builder, r: *R, k: *api.Code, width: usize) Error!void {
     const d = r.d;
     if (k.unknown_12 & code.words_flag != 0) try read(layouts.code_words, r, b, k);
@@ -1168,6 +1427,36 @@ fn listsDecode(b: *Builder, r: *R, k: *api.Code, width: usize) Error!void {
         try textsDecode(b, r, k);
     }
     r.at = d.len;
+}
+
+fn listsEncode(w: W, k: api.Code, at: u32, start: usize) error{ OutOfMemory, Invalid }!void {
+    const width = code.addressWidth(k.architecture) orelse return error.Invalid;
+    const regions = try w.slice(.code_region, k.regions);
+    if (regions.len != 1 or k.trailer_fill % word != 0 or k.counted > code.counted) return error.Invalid;
+    if (k.counted == 0 and k.texts.count != 0) return error.Invalid;
+    _ = try w.slice(.text, k.texts);
+    const trailer: u64 = @as(u64, k.table_at) + k.entries.len + width + k.pages.len + k.fill;
+    if (trailer > std.math.maxInt(u32)) return error.Invalid;
+    if (k.unknown_12 & code.words_flag != 0) try w.write(.code, layouts.code_words, k, at);
+    try w.out.appendNTimes(gpa, 0, width);
+    try w.int(.le32, trailer);
+    try w.out.appendNTimes(gpa, 0, width - word);
+    if (regions[0].offset != w.out.at() - start) return error.Invalid;
+    try w.element(.code_region, layouts.code_region, regions[0], k.regions.first.index());
+    if (k.table_at != w.out.at() - start) return error.Invalid;
+    try w.span(k.entries);
+    try w.out.markField(.code, at, .entries, w.out.at() - k.entries.len);
+    try w.out.appendNTimes(gpa, 0, width);
+    try w.span(k.pages);
+    try w.out.markField(.code, at, .pages, w.out.at() - k.pages.len);
+    try w.out.appendNTimes(gpa, 0, k.fill);
+    if (trailer != w.out.at() - start) return error.Invalid;
+    try w.bytes(code.trailer_tag);
+    try w.write(.code, &.{int(.le32, "trailer_unknown_4")}, k, at);
+    try w.out.appendNTimes(gpa, 0, k.trailer_fill);
+    try w.int(.le32, trailer);
+    try w.out.appendNTimes(gpa, 0, width - word);
+    if (k.counted == code.counted) try textsEncode(w, k);
 }
 
 const W = struct {
@@ -1267,29 +1556,7 @@ pub fn encode(tb: *const types.Tables, table: Table, at: u32, out: *Out) error{ 
 
 fn encodeRow(w: W, comptime t: Table, row: api.Row(t), at: u32) error{ OutOfMemory, Invalid }!void {
     switch (t) {
-        pre90_c_heap => {
-            const vs = try w.slice(.word, row.values);
-            const records = try w.slice(.record, row.records);
-            const items = w.tb.get(.item);
-            const pool = w.tb.t.pool;
-            if (!heap.writable(records, items, pool.len)) return error.Invalid;
-            const body_len = heap.bodyLen(records, items, 0);
-            const start = w.out.at();
-            try w.out.appendNTimes(gpa, 0, body_len);
-            var open: std.ArrayList(u32) = .empty;
-            defer open.deinit(gpa);
-            try heap.writeBody(w.out.list.items[start..][0..body_len], row.records.first.index(), records, items, pool, &.{}, null, &open);
-            if (w.out.marks) |m| try heap.recordExtents(m, records, row.records.first.index(), items, @as(u64, w.out.base) + start + heap.length_word, &open);
-            const total = @as(u64, body_len) - word + row.rest.len + half * vs.len + word;
-            if (total > std.math.maxInt(u32)) return error.Invalid;
-            std.mem.writeInt(u32, w.out.list.items[start..][0..word], @intCast(total), .big);
-            try w.write(t, &.{rest("rest")}, row, at);
-            for (vs, row.values.first.index()..) |x, i| {
-                if (x.value > std.math.maxInt(u16)) return error.Invalid;
-                try w.element(.word, half_word, x, i);
-            }
-            try w.int(.be32, half * vs.len);
-        },
+        pre90_c_heap => try pre90CHeapEncode(w, row, at),
         .directory => {
             try w.write(t, layouts.directory, row, at);
             try w.int(.be32, row.entries.count);
@@ -1362,275 +1629,12 @@ fn encodeRow(w: W, comptime t: Table, row: api.Row(t), at: u32) error{ OutOfMemo
         },
         .tag_store => try tagStoreEncode(w, row, at),
         .variant => try variant.encode(.{ .t = &w.tb.t, .variants = w.tb.get(.variant), .pools = w.tb.get(.type_pool), .edits = w.tb.get(.icon_edit), .layers = w.tb.get(.icon_layer) }, at, w.out),
-        .metafile => {
-            try w.int(.le32, emf.header_type);
-            try w.int(.le32, emf.fixed_head + row.header_rest.len);
-            try w.write(t, layouts.metafile, row, at);
-            try w.write(t, &.{rest("header_rest")}, row, at);
-            for (try w.slice(.metafile_record, row.records), row.records.first.index()..) |x, i| {
-                const rec_at = w.out.at();
-                const words = try w.slice(.word, x.words);
-                try w.write(.metafile_record, &.{int(.le32, "type")}, x, @intCast(i));
-                try w.int(.le32, emf.record_head + word * words.len + x.bitmap_info.len + x.bits.len + x.windows_metafile.len + x.rest.len);
-                for (words, x.words.first.index()..) |v, k| try w.element(.word, &.{int(.le32, "value")}, v, k);
-                try w.write(.metafile_record, &.{ rest("bitmap_info"), rest("bits"), rest("windows_metafile"), rest("rest") }, x, @intCast(i));
-                try w.out.mark(.metafile_record, @intCast(i), rec_at);
-            }
-            try w.write(t, &.{rest("rest")}, row, at);
-        },
+        .metafile => try metafileEncode(w, row, at),
         else => try w.write(t, @field(layouts, @tagName(t)), row, at),
-    }
-}
-
-fn fixupsEncode(w: W, fixups: api.Run(.code_fixup)) error{ OutOfMemory, Invalid }!void {
-    try w.int(.le32, fixups.count);
-    for (try w.slice(.code_fixup, fixups), fixups.first.index()..) |x, i| try w.element(.code_fixup, layouts.code_fixup, x, i);
-}
-
-fn codeEncode(w: W, k: api.Code, at: u32) error{ OutOfMemory, Invalid }!void {
-    const start = w.out.at();
-    try w.write(.code, layouts.code_head, k, at);
-    switch (k.form) {
-        .image => return w.write(.code, &.{rest("rest")}, k, at),
-        .regions => {},
-        .lists => return listsEncode(w, k, at, start),
-    }
-    const width = code.addressWidth(k.architecture) orelse return error.Invalid;
-    const regions = try w.slice(.code_region, k.regions);
-    const imports = try w.slice(.code_import, k.imports);
-    if (regions.len == 0) return error.Invalid;
-    var trailer: u64 = @as(u64, k.table_at) + code.table_head + word * regions.len;
-    for (imports) |x| trailer += code.list_head + @as(u64, code.fixup_len) * x.fixups.count;
-    for (regions) |x| trailer += code.list_head + @as(u64, code.fixup_len) * x.fixups.count;
-    if (trailer > std.math.maxInt(u32)) return error.Invalid;
-    try w.write(.code, layouts.code_words, k, at);
-    try w.out.appendNTimes(gpa, 0, width);
-    try w.int(.le32, trailer);
-    try w.out.appendNTimes(gpa, 0, width - word);
-    try w.out.appendNTimes(gpa, 0, k.fill);
-    for (regions, k.regions.first.index()..) |x, i| {
-        if (x.offset != w.out.at() - start) return error.Invalid;
-        try w.element(.code_region, layouts.code_region, x, i);
-    }
-    if (k.table_at != w.out.at() - start) return error.Invalid;
-    try w.int(.le32, code.table_mark);
-    try w.int(.le32, imports.len);
-    try w.int(.le32, regions.len);
-    try w.out.appendNTimes(gpa, 0, code.table_zeros);
-    for (regions) |x| try w.int(.le32, x.offset);
-    for (imports, k.imports.first.index()..) |x, i| {
-        const import_at = w.out.at();
-        try w.write(.code_import, layouts.code_import, x, @intCast(i));
-        try fixupsEncode(w, x.fixups);
-        try w.out.mark(.code_import, @intCast(i), import_at);
-    }
-    for (regions) |x| {
-        try w.int(.le32, x.offset);
-        try fixupsEncode(w, x.fixups);
-    }
-    if (trailer != w.out.at() - start) return error.Invalid;
-    try w.bytes(code.trailer_tag);
-    try w.write(.code, &.{int(.le32, "trailer_unknown_4")}, k, at);
-    try w.out.appendNTimes(gpa, 0, 2 * width);
-    try w.int(.le32, trailer);
-    try w.out.appendNTimes(gpa, 0, width - word);
-    try textsEncode(w, k);
-}
-
-fn listsEncode(w: W, k: api.Code, at: u32, start: usize) error{ OutOfMemory, Invalid }!void {
-    const width = code.addressWidth(k.architecture) orelse return error.Invalid;
-    const regions = try w.slice(.code_region, k.regions);
-    if (regions.len != 1 or k.trailer_fill % word != 0 or k.counted > code.counted) return error.Invalid;
-    if (k.counted == 0 and k.texts.count != 0) return error.Invalid;
-    _ = try w.slice(.text, k.texts);
-    const trailer: u64 = @as(u64, k.table_at) + k.entries.len + width + k.pages.len + k.fill;
-    if (trailer > std.math.maxInt(u32)) return error.Invalid;
-    if (k.unknown_12 & code.words_flag != 0) try w.write(.code, layouts.code_words, k, at);
-    try w.out.appendNTimes(gpa, 0, width);
-    try w.int(.le32, trailer);
-    try w.out.appendNTimes(gpa, 0, width - word);
-    if (regions[0].offset != w.out.at() - start) return error.Invalid;
-    try w.element(.code_region, layouts.code_region, regions[0], k.regions.first.index());
-    if (k.table_at != w.out.at() - start) return error.Invalid;
-    try w.span(k.entries);
-    try w.out.markField(.code, at, .entries, w.out.at() - k.entries.len);
-    try w.out.appendNTimes(gpa, 0, width);
-    try w.span(k.pages);
-    try w.out.markField(.code, at, .pages, w.out.at() - k.pages.len);
-    try w.out.appendNTimes(gpa, 0, k.fill);
-    if (trailer != w.out.at() - start) return error.Invalid;
-    try w.bytes(code.trailer_tag);
-    try w.write(.code, &.{int(.le32, "trailer_unknown_4")}, k, at);
-    try w.out.appendNTimes(gpa, 0, k.trailer_fill);
-    try w.int(.le32, trailer);
-    try w.out.appendNTimes(gpa, 0, width - word);
-    if (k.counted == code.counted) try textsEncode(w, k);
-}
-
-fn textsEncode(w: W, k: api.Code) error{ OutOfMemory, Invalid }!void {
-    const texts = try w.slice(.text, k.texts);
-    try w.int(.le32, texts.len);
-    for (texts, k.texts.first.index()..) |x, i| {
-        const text_at = w.out.at();
-        try w.int(.le32, x.text.len);
-        try w.span(x.text);
-        try w.out.mark(.text, @intCast(i), text_at);
-        try w.out.appendNTimes(gpa, 0, code.padding(x.text.len));
     }
 }
 
 const scope_close: Layout = &.{int(.u8, "scope")};
 const scope_word: Layout = &.{ int(.u8, "scope"), int(.be32, "word") };
 
-fn scopesEncode(w: W, n: api.NumberBlock, at: u32) error{ OutOfMemory, Invalid }!void {
-    const all = try w.slice(.number_record, n.records);
-    try w.int(.be32, all.len);
-    for (all, n.records.first.index()..) |x, i| {
-        if (x.unknown_4 != 0 or x.unknown_8 != 0) return error.Invalid;
-        switch (x.scope) {
-            .item, .open => try w.element(.number_record, scope_word, x, i),
-            .close => if (x.word != 0) return error.Invalid else try w.element(.number_record, scope_close, x, i),
-            .none => return error.Invalid,
-        }
-    }
-    try w.write(.number_block, &.{rest("rest")}, n, at);
-}
-
 const half_word: Layout = &.{int(.be16, "value")};
-
-fn pathsEncode(w: W, t: api.TextBlock, at: u32) error{ OutOfMemory, Invalid }!void {
-    const ts = try w.slice(.text, t.texts);
-    const ws = try w.slice(.word, t.words);
-    const words_first = t.words.first.index();
-    const texts_first = t.texts.first.index();
-    if (ws.len % 2 != 0) return error.Invalid;
-    try w.int(.be32, ws.len / 2);
-    var k: usize = 0;
-    var i: usize = 0;
-    while (i < ws.len) : (i += 2) {
-        const count = ws[i + 1].value;
-        if (ws[i].value > std.math.maxInt(u16) or count > std.math.maxInt(u16) or k + count > ts.len) return error.Invalid;
-        var len: usize = 2 * half;
-        for (ts[k..][0..count]) |x| len += 1 + x.text.len;
-        try w.bytes(path_magic);
-        try w.int(.be32, len);
-        try w.element(.word, half_word, ws[i], words_first + i);
-        try w.element(.word, half_word, ws[i + 1], words_first + i + 1);
-        for (ts[k..][0..count], 0..) |x, j| try w.element(.text, pascal_text, x, texts_first + k + j);
-        k += count;
-    }
-    if (k != ts.len) return error.Invalid;
-    try w.write(.text_block, &.{rest("rest")}, t, at);
-}
-
-fn bookmarksEncode(w: W, t: api.TextBlock, at: u32) error{ OutOfMemory, Invalid }!void {
-    if (t.value > t.texts.count) return error.Invalid;
-    const ts = try w.slice(.text, t.texts);
-    const ws = try w.slice(.word, t.words);
-    const words_first = t.words.first.index();
-    const texts_first = t.texts.first.index();
-    const b_count = t.texts.count - t.value;
-    if (ws.len != 2 * @as(usize, t.value) + b_count) return error.Invalid;
-    try w.write(.text_block, &.{int(.be32, "value")}, t, at);
-    for (0..t.value) |i| {
-        try w.element(.word, word32, ws[2 * i], words_first + 2 * i);
-        try w.element(.word, word32, ws[2 * i + 1], words_first + 2 * i + 1);
-        try w.element(.text, counted_text, ts[i], texts_first + i);
-    }
-    try w.int(.be32, b_count);
-    for (0..b_count) |i| {
-        try w.element(.word, word32, ws[2 * t.value + i], words_first + 2 * t.value + i);
-        try w.element(.text, counted_text, ts[t.value + i], texts_first + t.value + i);
-    }
-    try w.write(.text_block, &.{rest("rest")}, t, at);
-}
-
-fn tagStoreEncode(w: W, s: api.TagStore, at: u32) error{ OutOfMemory, Invalid }!void {
-    const entries = try w.slice(.tag_entry, s.entries);
-    const framing = s.value_framing;
-    const objects_first = s.objects.first.index();
-    const entries_first = s.entries.first.index();
-    if (s.form == .diagram) {
-        const objs = try w.slice(.word, s.objects);
-        if (objs.len % 2 != 0) return error.Invalid;
-        try w.int(.be32, objs.len / 2);
-        var e: usize = 0;
-        var i: usize = 0;
-        while (i < objs.len) : (i += 2) {
-            try w.element(.word, word32, objs[i], objects_first + i);
-            try w.element(.word, word32, objs[i + 1], objects_first + i + 1);
-            if (e + objs[i + 1].value > entries.len) return error.Invalid;
-            for (entries[e..][0..objs[i + 1].value], 0..) |x, k| try tagEntry(w, x, framing, entries_first + e + k);
-            e += objs[i + 1].value;
-        }
-        if (e != entries.len) return error.Invalid;
-    } else {
-        try w.int(.be32, entries.len);
-        for (entries, 0..) |x, k| try tagEntry(w, x, framing, entries_first + k);
-    }
-    try w.write(.tag_store, &.{rest("rest")}, s, at);
-}
-
-fn tagEntry(w: W, x: api.TagEntry, framing: api.TagValueFraming, row: usize) error{ OutOfMemory, Invalid }!void {
-    const at = w.out.at();
-    try w.counted(x.name);
-    try w.out.markField(.tag_entry, @intCast(row), .name, w.out.at() - x.name.len);
-    if (x.variant.index()) |v| {
-        if (x.value.len != 0) return error.Invalid;
-        const tables: variant.Tables = .{ .t = &w.tb.t, .variants = w.tb.get(.variant), .pools = w.tb.get(.type_pool), .edits = w.tb.get(.icon_edit), .layers = w.tb.get(.icon_layer) };
-        switch (framing) {
-            .bare => {
-                const v_at = w.out.at();
-                try variant.encode(tables, v, w.out);
-                try w.out.mark(.variant, v, v_at);
-            },
-            .length => {
-                const length_at = w.out.at();
-                try w.int(.be32, 0);
-                try variant.encode(tables, v, w.out);
-                try w.out.mark(.variant, v, length_at + word);
-                std.mem.writeInt(u32, w.out.list.items[length_at..][0..word], @intCast(w.out.at() - length_at - word), .big);
-            },
-            else => return error.Invalid,
-        }
-        try w.out.mark(.tag_entry, @intCast(row), at);
-        return;
-    }
-    switch (framing) {
-        .bare => try w.span(x.value),
-        .length => try w.counted(x.value),
-        pre80_self_length => {
-            try w.int(.be32, word + x.value.len);
-            try w.span(x.value);
-        },
-    }
-    try w.out.markField(.tag_entry, @intCast(row), .value, w.out.at() - x.value.len);
-    try w.out.mark(.tag_entry, @intCast(row), at);
-}
-
-fn pictureEncode(w: W, p: api.Picture, row: u32) error{ OutOfMemory, Invalid }!void {
-    const out = w.out;
-    const png = p.form == .png;
-    try w.bytes(if (png) png_signature else mng_signature);
-    try w.int(.be32, @as(u32, if (png) picture.png_header_len else picture.mng_header_len));
-    const head_at = out.at();
-    if (png) {
-        try w.bytes(picture.ihdr);
-        try w.write(.picture, layouts.png, p, row);
-    } else {
-        try w.bytes(picture.mhdr);
-        try w.write(.picture, layouts.mng, p, row);
-    }
-    try w.int(.be32, crcOf(out.list.items[head_at..]));
-    for (try w.slice(.picture_chunk, p.chunks), p.chunks.first.index()..) |c, i| {
-        const at_chunk = out.at();
-        try w.int(.be32, c.data.len);
-        const type_at = out.at();
-        try w.int(.be32, raw(c.type));
-        const data_at = out.at();
-        try w.span(c.data);
-        try out.markField(.picture_chunk, @intCast(i), .data, data_at);
-        try w.int(.be32, crcOf(out.list.items[type_at..]));
-        try out.mark(.picture_chunk, @intCast(i), at_chunk);
-    }
-}
