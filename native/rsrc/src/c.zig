@@ -203,6 +203,16 @@ fn names(comptime zig: anytype) Named(@TypeOf(zig)) {
     return .{ .zig = zig };
 }
 
+/// DRAFT: The C name of type `T`: the entry that names it, or null when none does.
+pub fn nameOf(T: type) ?[:0]const u8 {
+    @setEvalBranchQuota(1_000_000);
+    inline for (@typeInfo(@This()).@"struct".decl_names) |name| {
+        const V = @TypeOf(@field(@This(), name));
+        if (@typeInfo(V) == .@"struct" and @hasDecl(V, "is_c_name") and @FieldType(V, "zig") == type and @field(@This(), name).zig == T) return name;
+    }
+    return null;
+}
+
 /// DRAFT: What the header writes at a declaration that names no Zig declaration.
 const Note = enum {
     /// DRAFT: A heading: its doc comment's first line is the title, the rest the text under it.

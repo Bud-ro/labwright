@@ -388,12 +388,7 @@ pub fn formOf(T: type) table.Form(Table) {
 
 /// DRAFT: The entry of `c.zig` that names `T`, which is its C name, or null.
 pub fn apiName(T: type) ?[]const u8 {
-    @setEvalBranchQuota(1_000_000);
-    inline for (entries) |name| {
-        const V = @TypeOf(@field(c, name));
-        if (isNamed(V) and @FieldType(V, "zig") == type and declared(name) == T) return name;
-    }
-    return null;
+    return c.nameOf(T);
 }
 
 fn intC(T: type) []const u8 {

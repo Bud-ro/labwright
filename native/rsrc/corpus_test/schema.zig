@@ -111,9 +111,15 @@ fn valuesOf(F: type) []const Value {
     return out;
 }
 
+/// DRAFT: The name of held enumeration `F` in the pins: the PascalCase of its C name, as the description names it.
 fn typeName(F: type) []const u8 {
-    const full = @typeName(F);
-    return full[if (std.mem.findScalarLast(u8, full, '.')) |dot| dot + 1 else 0..];
+    return comptime blk: {
+        const c_name = internal.c.nameOf(F) orelse @compileError("no entry of c.zig names " ++ @typeName(F));
+        var out: []const u8 = "";
+        var words = std.mem.splitScalar(u8, c_name["lw_".len..], '_');
+        while (words.next()) |w| out = out ++ .{std.ascii.toUpper(w[0])} ++ w[1..];
+        break :blk out;
+    };
 }
 
 comptime {
