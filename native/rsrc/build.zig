@@ -149,7 +149,7 @@ fn lint(b: *std.Build) void {
     const zlinter_module = b.dependency("zlinter", .{}).module("zlinter");
     builder.addRule(.{ .custom = .{ .name = "doc_mark", .path = "lint/doc_mark.zig" } }, .{});
     builder.addRule(.{ .custom = .{ .name = "one_export", .path = "lint/one_export.zig" } }, .{ .second_name = .@"error", .second_namespace = .@"error", .exclude_deprecated = false, .exclude_names = &.{} });
-    builder.addRule(.{ .custom = .{ .name = "no_redundant_name", .path = "lint/no_redundant_name.zig" } }, .{});
+    builder.addRule(.{ .custom = .{ .name = "no_redundant_name", .path = "lint/no_redundant_name.zig" } }, .{ .repeated_namespace = .@"error", .same_name = .@"error", .exclude_private = false, .exclude_file_names = &.{}, .exclude_names = &.{} });
     builder.addRule(.{ .custom = .{ .name = "example_tests", .path = "lint/example_tests.zig" } }, .{});
     inline for (custom_rules) |name| {
         const path = "lint/" ++ name ++ ".zig";
