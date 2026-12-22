@@ -80,10 +80,10 @@ fn fill(x: *const attach.Index, ends: *Ends) void {
         const e = ends.rows[i];
         const constant = x.constantBounds(e);
         ends.rect[i] = x.terminalBounds(e) orelse constant;
-        ends.point[i] = x.pointFrom(ends.rect[i], e) orelse meet.primitiveAttach(x.c, e);
+        ends.point[i] = x.pointFrom(ends.rect[i], e) orelse meet.primitiveAttach(x.graph, e);
         ends.alt[i] = if (x.constantElementBounds(e)) |elem| (if (ends.point[i] == null) null else x.pointFrom(elem, e)) else null;
         ends.strip[i] = x.stripTarget(e, ends.rect[i], ends.point[i]);
-        ends.anchor[i] = constant orelse x.c.boundedOwnerBounds(e);
+        ends.anchor[i] = constant orelse x.graph.boundedOwnerBounds(e);
     }
 }
 
@@ -124,7 +124,7 @@ fn closesOnMeasuredAxis(x: *const attach.Index, r: *const route.Two, ends: *cons
     const head = ends.point[0] orelse return false;
     if (ends.point[1] != null) return false;
     const box = ends.anchor[1] orelse return false;
-    const t = meet.primitiveTerminal(x.c, ends.rows[1]) orelse return false;
+    const t = meet.primitiveTerminal(x.graph, ends.rows[1]) orelse return false;
     if (!route.walkBends(r, head, out)) return false;
     const face_x = if (out.closing_sign > 0) box.left else box.right -% 1;
     const face_y = if (out.closing_sign > 0) box.top else box.bottom -% 1;
@@ -326,7 +326,7 @@ fn headWalkCloses(x: *const attach.Index, ends: *const Ends, tree: *route.Tree) 
     unclaimed(tree);
     for (1..ends.n) |i| {
         const child: ?Point = if (x.dcoChild(ends.rows[i])) |d| d.center else null;
-        if (!claim(tree, .{ .x = 0, .y = 0 }, i, &.{ meet.primitiveAttach(x.c, ends.rows[i]), child })) return false;
+        if (!claim(tree, .{ .x = 0, .y = 0 }, i, &.{ meet.primitiveAttach(x.graph, ends.rows[i]), child })) return false;
     }
     return true;
 }
@@ -430,7 +430,7 @@ pub fn build(c: *const ObjectGraph, x: *const attach.Index, s: *const structures
                 var fidelity = shippable(branch, ends, tree);
                 if (fidelity == .none) fidelity = dcoChildTree(x, branch, ends, tree);
                 if (fidelity == .none) {
-                    if (meet.primitiveAttach(x.c, ends.rows[0])) |head| {
+                    if (meet.primitiveAttach(x.graph, ends.rows[0])) |head| {
                         route.walkBranch(branch, head, tree);
                         if (headWalkCloses(x, ends, tree)) {
                             fidelity = .closed;

@@ -21,7 +21,7 @@ const strip_target_offset = 8;
 pub const DcoChild = struct { center: Point, wide_row: bool, rect: Rect };
 
 pub const Index = struct {
-    c: *const ObjectGraph,
+    graph: *const ObjectGraph,
     terminal_of: []u32,
     dco_of: []u32,
 
@@ -35,7 +35,7 @@ pub const Index = struct {
     }
 
     pub fn endpointTerminal(x: *const Index, e: u32) u32 {
-        if (e == none or !isEndpointClass(x.c.class(e))) return none;
+        if (e == none or !isEndpointClass(x.graph.class(e))) return none;
         const t = x.terminal_of[e];
         return if (t == ambiguous) none else t;
     }
@@ -46,7 +46,7 @@ pub const Index = struct {
     }
 
     pub fn endpointConstant(x: *const Index, e: u32) u32 {
-        const c = x.c;
+        const c = x.graph;
         if (e == none or c.class(e) != .terminal_holder) return none;
         var it = c.children(e);
         while (it.next()) |k| if (c.class(k) == .constant) return k;
@@ -54,7 +54,7 @@ pub const Index = struct {
     }
 
     pub fn constantBounds(x: *const Index, e: u32) ?Rect {
-        const c = x.c;
+        const c = x.graph;
         if (c.pre86_without_terms) return null;
         const k = x.endpointConstant(e);
         if (k == none) return null;
@@ -64,7 +64,7 @@ pub const Index = struct {
     }
 
     pub fn constantElementBounds(x: *const Index, e: u32) ?Rect {
-        const c = x.c;
+        const c = x.graph;
         if (c.pre86_without_terms) return null;
         const k = x.endpointConstant(e);
         if (k == none) return null;
@@ -85,7 +85,7 @@ pub const Index = struct {
     }
 
     pub fn terminalBounds(x: *const Index, e: u32) ?Rect {
-        const c = x.c;
+        const c = x.graph;
         if (c.pre86_without_terms) return null;
         const t = x.endpointTerminal(e);
         if (t == none) return null;
@@ -95,7 +95,7 @@ pub const Index = struct {
     }
 
     pub fn dcoChild(x: *const Index, e: u32) ?DcoChild {
-        const c = x.c;
+        const c = x.graph;
         if (c.pre86_without_terms) return null;
         if (e == none or c.class(e) != .terminal_holder or c.bounds(e) != null) return null;
         var part: u32 = none;
@@ -120,7 +120,7 @@ pub const Index = struct {
     }
 
     pub fn pointFrom(x: *const Index, attach_rect: ?Rect, e: u32) ?Point {
-        const c = x.c;
+        const c = x.graph;
         var rect = attach_rect;
         if (rect == null) {
             if (c.pre86_without_terms) return null;
@@ -144,18 +144,18 @@ pub const Index = struct {
         if (r.right -% r.left != strip_width) return null;
         const t = x.endpointTerminal(e);
         if (t == none) return null;
-        const code = x.c.class(t);
+        const code = x.graph.class(t);
         if (code != .by_name_terminal and code != .bundle_terminal) return null;
         return .{ .x = p.x -% strip_target_offset, .y = p.y };
     }
 
     pub fn anchor(x: *const Index, e: u32) ?Rect {
         if (x.constantBounds(e)) |b| return b;
-        return x.c.boundedOwnerBounds(e);
+        return x.graph.boundedOwnerBounds(e);
     }
 
     pub fn exactAttach(x: *const Index, e: u32) bool {
-        const c = x.c;
+        const c = x.graph;
         const t = x.endpointTerminal(e);
         if (t == none) return x.constantBounds(e) == null;
         const p = c.parent(t);
@@ -195,5 +195,5 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Index {
             claim(dco_of, t, target);
         }
     }
-    return .{ .c = c, .terminal_of = terminal_of, .dco_of = dco_of };
+    return .{ .graph = c, .terminal_of = terminal_of, .dco_of = dco_of };
 }

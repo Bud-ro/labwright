@@ -6,13 +6,13 @@
 const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
-const graph = @import("graph.zig");
-const attach = @import("attach.zig");
-const structures = @import("structures.zig");
-const constants = @import("constants.zig");
-const controls = @import("controls.zig");
-const nodes = @import("nodes.zig");
-const wires = @import("wire/wires.zig");
+const ObjectGraph = @import("graph.zig").ObjectGraph;
+const attach_file = @import("attach.zig");
+const structures_file = @import("structures.zig");
+const constants_file = @import("constants.zig");
+const controls_file = @import("controls.zig");
+const nodes_file = @import("nodes.zig");
+const wires_file = @import("wire/wires.zig");
 const draw = @import("draw.zig");
 const carrier = @import("wire/carrier.zig");
 const paths = @import("paths.zig");
@@ -76,8 +76,8 @@ fn summaryBlocks(doc: *const Doc, texts: *std.ArrayList(api.Text)) error{OutOfMe
     return out;
 }
 
-fn textBlocks(ctx: *const graph.ObjectGraph) error{OutOfMemory}!TextGroup {
-    var t = try texts_file.build(ctx);
+fn textBlocks(graph: *const ObjectGraph) error{OutOfMemory}!TextGroup {
+    var t = try texts_file.build(graph);
     defer t.deinit();
     return textBlocksOf(&t);
 }
@@ -91,7 +91,7 @@ fn textBlocksOf(t: *const texts_file.Texts) error{OutOfMemory}!TextGroup {
     return out;
 }
 
-fn structureBlocks(s: *const structures.Structures) error{OutOfMemory}!StructureGroup {
+fn structureBlocks(s: *const structures_file.Structures) error{OutOfMemory}!StructureGroup {
     var out: StructureGroup = .{};
     errdefer out.release();
     out.put(.structure, try block(api.Structure, s.structures.items));
@@ -100,7 +100,7 @@ fn structureBlocks(s: *const structures.Structures) error{OutOfMemory}!Structure
     return out;
 }
 
-fn constantBlocks(k: *const constants.Constants) error{OutOfMemory}!ConstantGroup {
+fn constantBlocks(k: *const constants_file.Constants) error{OutOfMemory}!ConstantGroup {
     var out: ConstantGroup = .{};
     errdefer out.release();
     out.put(.constant, try block(api.Constant, k.rows));
@@ -108,62 +108,62 @@ fn constantBlocks(k: *const constants.Constants) error{OutOfMemory}!ConstantGrou
     return out;
 }
 
-pub fn textsOf(ctx: *const graph.ObjectGraph) error{OutOfMemory}!TextGroup {
-    return textBlocks(ctx);
+pub fn textsOf(graph: *const ObjectGraph) error{OutOfMemory}!TextGroup {
+    return textBlocks(graph);
 }
 
-pub fn structuresOf(ctx: *const graph.ObjectGraph) error{OutOfMemory}!StructureGroup {
-    var s = try structures.build(ctx);
+pub fn structuresOf(graph: *const ObjectGraph) error{OutOfMemory}!StructureGroup {
+    var s = try structures_file.build(graph);
     defer s.deinit();
     return structureBlocks(&s);
 }
 
 pub const Reach = enum { texts, all };
 
-pub fn compute(ctx: *const graph.ObjectGraph, reach: Reach) error{OutOfMemory}!Result {
-    const doc = ctx.doc;
-    var x = try attach.build(ctx);
-    defer x.deinit();
-    var s = try structures.build(ctx);
-    defer s.deinit();
-    var k = try constants.build(ctx);
-    defer k.deinit();
-    var p = try controls.build(ctx);
-    defer p.deinit();
-    for (p.rows, k.control_defaults) |*row, v| row.default_value = .of(v);
-    var n = try nodes.build(ctx, &x, &s, &k);
-    defer n.deinit();
-    var texts: std.ArrayList(api.Text) = .empty;
-    defer texts.deinit(gpa);
+pub fn compute(graph: *const ObjectGraph, reach: Reach) error{OutOfMemory}!Result {
+    const doc = graph.doc;
+    var attach = try attach_file.build(graph);
+    defer attach.deinit();
+    var structures = try structures_file.build(graph);
+    defer structures.deinit();
+    var constants = try constants_file.build(graph);
+    defer constants.deinit();
+    var controls = try controls_file.build(graph);
+    defer controls.deinit();
+    for (controls.rows, constants.control_defaults) |*row, v| row.default_value = .of(v);
+    var nodes = try nodes_file.build(graph, &attach, &structures, &constants);
+    defer nodes.deinit();
+    var derived_texts: std.ArrayList(api.Text) = .empty;
+    defer derived_texts.deinit(gpa);
     var out: Result = .{};
     errdefer out.release();
-    out.links = try linkBlocks(doc, &texts);
-    out.summary = try summaryBlocks(doc, &texts);
-    const items_base: u32 = @intCast(texts.items.len);
-    try texts.appendSlice(gpa, p.items);
-    for (p.rows) |*row| row.items.first = .of(row.items.first.index() + items_base);
+    out.links = try linkBlocks(doc, &derived_texts);
+    out.summary = try summaryBlocks(doc, &derived_texts);
+    const items_base: u32 = @intCast(derived_texts.items.len);
+    try derived_texts.appendSlice(gpa, controls.items);
+    for (controls.rows) |*row| row.items.first = .of(row.items.first.index() + items_base);
     const pool = doc.storedPool();
-    for (n.nodes.items) |*node| {
+    for (nodes.nodes.items) |*node| {
         if (node.path.len == 0) continue;
-        const first = texts.items.len;
-        node.path_base = @fromBackingInt(@backingInt(try paths.decode(pool[node.path.at..][0..node.path.len], node.path.at, &texts)));
-        node.path_components = .{ .first = .of(first), .count = @intCast(texts.items.len - first) };
+        const first = derived_texts.items.len;
+        node.path_base = @fromBackingInt(@backingInt(try paths.decode(pool[node.path.at..][0..node.path.len], node.path.at, &derived_texts)));
+        node.path_components = .{ .first = .of(first), .count = @intCast(derived_texts.items.len - first) };
     }
-    const parts_base: u32 = @intCast(texts.items.len);
-    try texts.appendSlice(gpa, k.parts);
-    for (k.rows) |*row| {
+    const parts_base: u32 = @intCast(derived_texts.items.len);
+    try derived_texts.appendSlice(gpa, constants.parts);
+    for (constants.rows) |*row| {
         if (row.path_components.count != 0) row.path_components.first = .of(row.path_components.first.index() + parts_base);
     }
-    var t = try texts_file.build(ctx);
-    defer t.deinit();
-    out.texts = try textBlocksOf(&t);
-    try controls.labelAll(ctx, p.rows, t.labels);
-    out.structures = try structureBlocks(&s);
-    out.constants = try constantBlocks(&k);
-    if (reach == .all) try wireUp(ctx, &x, &s, &k, &p, &n, &out);
-    out.graph.put(.node, try block(api.Node, n.nodes.items));
-    out.graph.put(.terminal, try block(api.Terminal, n.terminals.items));
-    out.graph.put(.derived_text, try block(api.Text, texts.items));
+    var texts = try texts_file.build(graph);
+    defer texts.deinit();
+    out.texts = try textBlocksOf(&texts);
+    try controls_file.labelAll(graph, controls.rows, texts.labels);
+    out.structures = try structureBlocks(&structures);
+    out.constants = try constantBlocks(&constants);
+    if (reach == .all) try wireUp(graph, &attach, &structures, &constants, &controls, &nodes, &out);
+    out.graph.put(.node, try block(api.Node, nodes.nodes.items));
+    out.graph.put(.terminal, try block(api.Terminal, nodes.terminals.items));
+    out.graph.put(.derived_text, try block(api.Text, derived_texts.items));
     try settleEncoding(doc, &out);
     return out;
 }
@@ -184,21 +184,21 @@ fn settleEncoding(doc: *const Doc, out: *Result) error{OutOfMemory}!void {
     row.text_encoding_basis = @fromBackingInt(@backingInt(verdict.basis));
 }
 
-fn wireUp(ctx: *const graph.ObjectGraph, x: *const attach.Index, s: *const structures.Structures, k: *const constants.Constants, p: *controls.Controls, n: *nodes.Nodes, out: *Result) error{OutOfMemory}!void {
-    var w = try wires.build(ctx, x, s);
-    defer w.deinit();
-    for (w.ends.items) |*e| {
+fn wireUp(graph: *const ObjectGraph, attach: *const attach_file.Index, structures: *const structures_file.Structures, constants: *const constants_file.Constants, controls: *controls_file.Controls, nodes: *nodes_file.Nodes, out: *Result) error{OutOfMemory}!void {
+    var wires = try wires_file.build(graph, attach, structures);
+    defer wires.deinit();
+    for (wires.ends.items) |*e| {
         const object = e.object.index() orelse continue;
-        e.terminal = .of(n.terminal_of[object]);
+        e.terminal = .of(nodes.terminal_of[object]);
         const t = e.terminal.index() orelse continue;
-        if (n.terminals.items[t].wire == .none) n.terminals.items[t].wire = .from(e.wire);
+        if (nodes.terminals.items[t].wire == .none) nodes.terminals.items[t].wire = .from(e.wire);
     }
-    for (w.wires.items) |*wire| {
+    for (wires.wires.items) |*wire| {
         var open: [2]u32 = .{ api.none, api.none };
         var opens: [2]u32 = .{ 0, 0 };
-        for (wire.ends.of(w.ends.items), wire.ends.first.index()..) |e, i| {
+        for (wire.ends.of(wires.ends.items), wire.ends.first.index()..) |e, i| {
             const object = e.object.index() orelse continue;
-            const d: api.Direction = if (e.terminal.index()) |t| n.terminals.items[t].direction else nodes.directionOf(ctx, object, false);
+            const d: api.Direction = if (e.terminal.index()) |t| nodes.terminals.items[t].direction else nodes_file.directionOf(graph, object, false);
             if (d == .sink) continue;
             const known = @intFromBool(d == .source);
             opens[0] += 1;
@@ -209,34 +209,34 @@ fn wireUp(ctx: *const graph.ObjectGraph, x: *const attach.Index, s: *const struc
         const pick: ?u32 = if (opens[0] == 1) open[0] else if (opens[1] == 1) open[1] else null;
         const at = pick orelse continue;
         wire.source = .of(at);
-        if (w.ends.items[at].terminal.index()) |t| n.terminals.items[t].direction = .source;
+        if (wires.ends.items[at].terminal.index()) |t| nodes.terminals.items[t].direction = .source;
     }
-    const tv = carrier.Types.of(ctx);
-    for (w.wires.items) |*wire| {
-        const ends = wire.ends.of(w.ends.items);
-        const reading = carrier.wireType(ctx, &tv, wire.*, ends);
+    const tv = carrier.Types.of(graph);
+    for (wires.wires.items) |*wire| {
+        const ends = wire.ends.of(wires.ends.items);
+        const reading = carrier.wireType(graph, &tv, wire.*, ends);
         wire.type = .of(reading.type);
         if (reading.disagree) wire.flags.ends_disagree = true;
-        for (ends) |*e| e.type = .of(carrier.endType(ctx, &tv, wire.*, e.*));
-        wire.inside = .of(nodes.insideOf(ctx, s, n.node_of, wire.object.index()));
+        for (ends) |*e| e.type = .of(carrier.endType(graph, &tv, wire.*, e.*));
+        wire.inside = .of(nodes_file.insideOf(graph, structures, nodes.node_of, wire.object.index()));
     }
-    for (n.nodes.items, 0..) |*node, row| {
+    for (nodes.nodes.items, 0..) |*node, row| {
         if (node.kind != .panel_terminal) continue;
         const r = node.object.index();
-        if (ctx.firstRef(r, .dcoRef)) |oid| {
-            const d = ctx.find(oid);
-            if (d != api.none) node.what = .of(p.control_of[d]);
+        if (graph.firstRef(r, .dcoRef)) |oid| {
+            const d = graph.find(oid);
+            if (d != api.none) node.what = .of(controls.control_of[d]);
         }
-        var it = ctx.refsOf(r, .dcoRef);
+        var it = graph.refsOf(r, .dcoRef);
         while (it.next()) |oid| {
-            const d = ctx.find(oid);
-            if (d == api.none or p.control_of[d] == api.none) continue;
-            p.rows[p.control_of[d]].terminal_node = .of(row);
+            const d = graph.find(oid);
+            if (d == api.none or controls.control_of[d] == api.none) continue;
+            controls.rows[controls.control_of[d]].terminal_node = .of(row);
         }
     }
-    out.graph.put(.draw, try Block.fromSlice(api.Draw, try draw.build(ctx, x, k, &w, n.terminals.items)));
-    out.graph.put(.wire, try block(api.Wire, w.wires.items));
-    out.graph.put(.wire_end, try block(api.WireEnd, w.ends.items));
-    out.graph.put(.wire_segment, try block(api.WireSegment, w.segments.items));
-    out.graph.put(.control, try block(api.Control, p.rows));
+    out.graph.put(.draw, try Block.fromSlice(api.Draw, try draw.build(graph, attach, constants, &wires, nodes.terminals.items)));
+    out.graph.put(.wire, try block(api.Wire, wires.wires.items));
+    out.graph.put(.wire_end, try block(api.WireEnd, wires.ends.items));
+    out.graph.put(.wire_segment, try block(api.WireSegment, wires.segments.items));
+    out.graph.put(.control, try block(api.Control, controls.rows));
 }

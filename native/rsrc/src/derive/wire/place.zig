@@ -98,9 +98,9 @@ fn axisStep(horizontal: bool, s: i32) Point {
 }
 
 const Placer = struct {
-    c: *const ObjectGraph,
-    x: *const attach.Index,
-    w: *wires.Wires,
+    graph: *const ObjectGraph,
+    attach: *const attach.Index,
+    wires: *wires.Wires,
     heap: *const Heap,
     pts: std.ArrayList(Point) = .empty,
     legs: std.ArrayList(Point) = .empty,
@@ -112,7 +112,7 @@ const Placer = struct {
     }
 
     fn end(p: *const Placer, wire: api.Wire, i: usize) api.WireEnd {
-        return wire.ends.nth(i).at(p.w.ends.items);
+        return wire.ends.nth(i).at(p.wires.ends.items);
     }
 
     fn objectAt(p: *const Placer, wire: api.Wire, i: usize) u32 {
@@ -130,12 +130,12 @@ const Placer = struct {
     }
 
     fn owner(p: *const Placer, e: u32) u32 {
-        return if (e == none) none else p.c.parent(e);
+        return if (e == none) none else p.graph.parent(e);
     }
 
     fn inkEdge(p: *const Placer, object: u32, horizontal: bool, cross: i32, s: i32) ?i32 {
-        if (object == none or meet.iconKey(p.c, object) == null) return null;
-        const b = p.c.bounds(object) orelse return null;
+        if (object == none or meet.iconKey(p.graph, object) == null) return null;
+        const b = p.graph.bounds(object) orelse return null;
         if (horizontal) {
             if (cross < b.top or cross >= b.bottom) return null;
             return if (s >= 0) b.left else b.right;
@@ -146,11 +146,11 @@ const Placer = struct {
 
     fn wireAttachPoint(p: *const Placer, e: u32) ?Point {
         if (e == none) return null;
-        return p.x.pointFrom(p.x.attachRect(e), e);
+        return p.attach.pointFrom(p.attach.attachRect(e), e);
     }
 
     fn terminalPoint(p: *const Placer, e: u32, box: ?Rect) ?meet.Partial {
-        const q = p.wireAttachPoint(e) orelse (p.x.dcoChild(e) orelse return null).center;
+        const q = p.wireAttachPoint(e) orelse (p.attach.dcoChild(e) orelse return null).center;
         if (box) |b| if (!holds(b, q)) return null;
         return .{ .x = q.x, .y = q.y };
     }
@@ -167,7 +167,7 @@ const Placer = struct {
     fn slideSlackHead(p: *Placer, wire: api.Wire, slack: Point) void {
         const pts = p.pts.items;
         const e = p.objectAt(wire, 0);
-        const t = meet.primitiveTerminal(p.c, e) orelse p.terminalPoint(e, p.anchorOf(wire, 0));
+        const t = meet.primitiveTerminal(p.graph, e) orelse p.terminalPoint(e, p.anchorOf(wire, 0));
         const tx: ?i32 = if (t) |q| q.x else null;
         const ty: ?i32 = if (t) |q| q.y else null;
         const head = pts[0];
@@ -195,7 +195,7 @@ const Placer = struct {
 
     fn extendIntoSink(p: *Placer, wire: api.Wire, path: wires.Path, sink: Rect) error{OutOfMemory}!void {
         const far = p.objectAt(wire, wire.ends.count - 1);
-        const farObj = if (far == none) none else p.c.boundedOwner(far);
+        const farObj = if (far == none) none else p.graph.boundedOwner(far);
         const pts = p.pts.items;
         const last = pts[pts.len - 1];
         if (path.closing) |step| {
@@ -316,7 +316,7 @@ const Placer = struct {
                 v = if (horizontal) m.top +% @divTrunc(m.bottom -% m.top, 2) else m.left +% @divTrunc(m.right -% m.left, 2);
             };
             if (v == null) {
-                if (meet.primitiveTerminal(p.c, p.objectAt(wire, i))) |t| v = if (horizontal) t.y else t.x;
+                if (meet.primitiveTerminal(p.graph, p.objectAt(wire, i))) |t| v = if (horizontal) t.y else t.x;
             }
             const value = v orelse continue;
             if (cross == null) {
@@ -347,7 +347,7 @@ const Placer = struct {
         const o = p.owner(p.objectAt(wire, i));
         if (o == none) return null;
         if (p.inkEdge(o, horizontal, cross, if (low_side) -1 else 1)) |edge| return .{ .at = if (low_side) edge else edge -% 1, .icon = true };
-        const b = p.c.bounds(o) orelse return null;
+        const b = p.graph.bounds(o) orelse return null;
         const in_span = if (horizontal) cross >= b.top and cross < b.bottom else cross >= b.left and cross < b.right;
         if (!in_span) return null;
         return .{ .at = if (horizontal) (if (low_side) b.right else b.left -% 1) else (if (low_side) b.bottom else b.top -% 1) };
@@ -368,11 +368,11 @@ const Placer = struct {
             if (!a.positive()) continue;
             if (p.meetsOf(wire, head) != null) continue;
             const he = p.objectAt(wire, head);
-            const terminal = meet.primitiveTerminal(p.c, he);
+            const terminal = meet.primitiveTerminal(p.graph, he);
             const head_owner = p.owner(he);
             const closing = closingSign(r, dir);
             if (head_owner == none) return;
-            const head_box = p.c.bounds(head_owner) orelse return;
+            const head_box = p.graph.bounds(head_owner) orelse return;
             const start = midpoint(a);
             const bend: Point = .{ .x = start.x +% dir.dx() *% len0, .y = start.y +% dir.dy() *% len0 };
             const closing_horizontal = dir.dx() == 0;
@@ -434,7 +434,7 @@ const Placer = struct {
             const s = bends.closing_sign;
             const arrival = if (ch) last.y else last.x;
             const he = p.objectAt(wire, pair[1]);
-            const t = meet.primitiveTerminal(p.c, he) orelse return;
+            const t = meet.primitiveTerminal(p.graph, he) orelse return;
             const cataloged = (if (ch) t.y else t.x) orelse return;
             if (cataloged != arrival) return;
             const ho = p.owner(he);
@@ -504,7 +504,7 @@ const Placer = struct {
     }
 
     fn recordTree(p: *Placer, wire: api.Wire, nodes: []const wires.PathNode) void {
-        const ends = wire.ends.of(p.w.ends.items);
+        const ends = wire.ends.of(p.wires.ends.items);
         ends[0].placement = .route;
         ends[0].segment = .from(wire.segments.first);
         if (nodes.len >= 2 and !nodes[1].starts_run) ends[0].heading = pointOf(travel(nodes[1].p, nodes[0].p));
@@ -526,7 +526,7 @@ const Placer = struct {
     fn record(p: *Placer, wire: api.Wire, tree: ?[]const wires.PathNode) void {
         if (wire.segments.count == 0 or wire.ends.count == 0) return;
         if (tree) |nodes| return p.recordTree(wire, nodes);
-        const ends = wire.ends.of(p.w.ends.items);
+        const ends = wire.ends.of(p.wires.ends.items);
         const run = p.legs.items[0..if (p.starts.items.len > 1) p.starts.items[1] else p.legs.items.len];
         if (p.starts.items.len != 1) return;
         for (p.tips, 0..) |t, k| {
@@ -597,7 +597,7 @@ pub fn finish(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Wires, dr
         if (code == .array) try h.shells.append(gpa, r);
     }
     const empty: Heap = .{};
-    var p: Placer = .{ .c = c, .x = x, .w = w, .heap = &empty };
+    var p: Placer = .{ .graph = c, .attach = x, .wires = w, .heap = &empty };
     defer {
         p.pts.deinit(gpa);
         p.legs.deinit(gpa);

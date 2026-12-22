@@ -35,10 +35,10 @@ const escape_slack = 32;
 const no_error = "No Error";
 
 const State = struct {
-    c: *const ObjectGraph,
-    x: *const attach.Index,
-    k: *const constants.Constants,
-    w: *wires.Wires,
+    graph: *const ObjectGraph,
+    attach: *const attach.Index,
+    constants: *const constants.Constants,
+    wires: *wires.Wires,
     hidden: []bool,
     disabled: []bool,
     flags: []Flags,
@@ -47,7 +47,7 @@ const State = struct {
 };
 
 fn hideSubtree(s: *State, r: u32) void {
-    @memset(s.hidden[r..s.c.objects[r].end], true);
+    @memset(s.hidden[r..s.graph.objects[r].end], true);
 }
 
 fn role(c: *const ObjectGraph, r: u32) Role {
@@ -97,7 +97,7 @@ pub fn overlaps(one: Box, two: Box) bool {
 }
 
 fn hiddenFrames(s: *State) error{OutOfMemory}!void {
-    const c = s.c;
+    const c = s.graph;
     var frames: std.ArrayList(u32) = .empty;
     defer frames.deinit(gpa);
     var boxes: std.ArrayList(Box) = .empty;
@@ -168,7 +168,7 @@ fn hiddenFrames(s: *State) error{OutOfMemory}!void {
 }
 
 fn reanchor(s: *const State, e: u32) ?Rect {
-    const c = s.c;
+    const c = s.graph;
     var cur = e;
     var depth: u32 = 0;
     while (cur != none and depth < ancestor_limit) : (depth += 1) {
@@ -184,9 +184,9 @@ fn patchAnchors(s: *const State, w: *wires.Wires) void {
     for (w.wires.items, w.paths.items) |wire, *path| {
         for (wire.ends.of(w.ends.items), 0..) |*e, i| {
             const object = e.object.index() orelse continue;
-            const anchor = s.x.anchor(object);
+            const anchor = s.attach.anchor(object);
             if (anchor != null and anchor.?.positive()) continue;
-            const meets = s.x.attachRect(object);
+            const meets = s.attach.attachRect(object);
             const resolved = if (meets != null and meets.?.positive()) meets else reanchor(s, object);
             const r = resolved orelse {
                 e.flags.has_anchor = false;
@@ -206,14 +206,14 @@ fn visibleWire(s: *const State, w: api.Wire) bool {
     var first: ?Rect = null;
     var count: u32 = 0;
     var distinct = false;
-    for (w.ends.of(s.w.ends.items)) |e| {
+    for (w.ends.of(s.wires.ends.items)) |e| {
         var box: ?Rect = null;
         if (e.object.index()) |object| {
-            const anchor = s.x.anchor(object);
+            const anchor = s.attach.anchor(object);
             if (anchor != null and anchor.?.positive()) {
                 box = anchor;
             } else {
-                const a = s.x.attachRect(object);
+                const a = s.attach.attachRect(object);
                 box = if (a != null and a.?.positive()) a else reanchor(s, object);
             }
         }
@@ -323,7 +323,7 @@ fn escapesStructure(c: *const ObjectGraph, r: u32) bool {
 }
 
 fn drawable(s: *const State, r: u32) bool {
-    const c = s.c;
+    const c = s.graph;
     const b = c.bounds(r) orelse return false;
     if (b.bottom < b.top or b.right < b.left) return false;
     if (role(c, r) != .wire and !b.positive()) return false;
@@ -341,7 +341,7 @@ fn labelIs(c: *const ObjectGraph, r: u32, text: []const u8, fold: bool) bool {
 }
 
 fn marks(s: *State) error{OutOfMemory}!void {
-    const c = s.c;
+    const c = s.graph;
     var frames: std.ArrayList(u32) = .empty;
     defer frames.deinit(gpa);
     for (0..c.objects.len) |ri| {
@@ -374,19 +374,19 @@ fn borderClass(code: cat.DiagramClass) bool {
 }
 
 fn borders(s: *State, visible: []const bool) error{OutOfMemory}!void {
-    const c = s.c;
+    const c = s.graph;
     var dims: std.AutoHashMapUnmanaged(u32, u32) = .empty;
     defer dims.deinit(gpa);
     var seen: std.AutoHashMapUnmanaged(u64, void) = .empty;
     defer seen.deinit(gpa);
-    for (s.w.wires.items, visible) |w, vis| {
+    for (s.wires.wires.items, visible) |w, vis| {
         if (!vis) continue;
         const sk = c.facts[w.object.index()].signal_kind orelse continue;
         const d = wires.arrayDims(sk) orelse continue;
-        for (w.ends.of(s.w.ends.items)) |e| {
+        for (w.ends.of(s.wires.ends.items)) |e| {
             const object = e.object.index() orelse continue;
-            if (s.x.attachRect(object) == null) continue;
-            const t = s.x.endpointTerminal(object);
+            if (s.attach.attachRect(object) == null) continue;
+            const t = s.attach.endpointTerminal(object);
             if (t == none) continue;
             const key = @as(u64, t) << 32 | d;
             if ((try seen.getOrPut(gpa, key)).found_existing) continue;
@@ -395,25 +395,25 @@ fn borders(s: *State, visible: []const bool) error{OutOfMemory}!void {
             entry.value_ptr.* += 1;
         }
     }
-    for (s.w.wires.items, visible) |w, vis| {
+    for (s.wires.wires.items, visible) |w, vis| {
         if (!vis) continue;
-        for (w.ends.of(s.w.ends.items)) |e| {
+        for (w.ends.of(s.wires.ends.items)) |e| {
             const object = e.object.index() orelse continue;
-            if (s.x.attachRect(object) == null) continue;
-            const t = s.x.endpointTerminal(object);
+            if (s.attach.attachRect(object) == null) continue;
+            const t = s.attach.endpointTerminal(object);
             if (t == none or !borderClass(c.class(t))) continue;
             const flags = c.objects[t].flags;
             s.flags[t].wire_terminal = true;
             if (flags.tunnel_hollow or (dims.get(t) orelse 0) > 1) s.flags[t].hollow = true;
             if (flags.bit20 and flags.bit21) s.flags[t].center_dot = true;
             s.keep[t] = true;
-            if (s.rect[t] == null) s.rect[t] = s.x.attachRect(object);
+            if (s.rect[t] == null) s.rect[t] = s.attach.attachRect(object);
         }
     }
 }
 
 fn glyphs(s: *State, owner: []u32) error{OutOfMemory}!void {
-    const c = s.c;
+    const c = s.graph;
     var taken: std.AutoHashMapUnmanaged(Rect, void) = .empty;
     defer taken.deinit(gpa);
     for (s.flags, 0..) |f, r| if (f.wire_terminal) {
@@ -423,7 +423,7 @@ fn glyphs(s: *State, owner: []u32) error{OutOfMemory}!void {
         const r: u32 = @intCast(ri);
         const box = f.term_bounds orelse continue;
         if (f.term_bmp == null or !box.positive() or !c.isDiagram(r)) continue;
-        const d = s.x.terminalDco(r);
+        const d = s.attach.terminalDco(r);
         if (d != none and c.objects[d].flags.glyph_hidden) continue;
         var p = c.parent(r);
         var depth: u32 = 0;
@@ -505,7 +505,7 @@ pub fn build(c: *const ObjectGraph, x: *const attach.Index, k: *const constants.
     const rects = try gpa.alloc(?Rect, n);
     defer gpa.free(rects);
     @memset(rects, null);
-    var s: State = .{ .c = c, .x = x, .k = k, .w = w, .hidden = buf[0..n], .disabled = buf[n .. 2 * n], .keep = buf[2 * n .. 3 * n], .flags = flags, .rect = rects };
+    var s: State = .{ .graph = c, .attach = x, .constants = k, .wires = w, .hidden = buf[0..n], .disabled = buf[n .. 2 * n], .keep = buf[2 * n .. 3 * n], .flags = flags, .rect = rects };
     try hiddenFrames(&s);
     try marks(&s);
     const visible = try gpa.alloc(bool, w.wires.items.len);
@@ -551,7 +551,7 @@ pub fn build(c: *const ObjectGraph, x: *const attach.Index, k: *const constants.
 const Phase = enum(u8) { decoration, wire, structure, selector, wire_terminal, wire_object, solid, label };
 
 fn phaseOf(s: *const State, visible: []const bool, r: u32) Phase {
-    const c = s.c;
+    const c = s.graph;
     if (s.flags[r].wire_terminal) return .wire_terminal;
     const code = c.class(r);
     if (code == .case_selector_label) return if (selectsFrame(c, r)) .selector else .label;
@@ -559,7 +559,7 @@ fn phaseOf(s: *const State, visible: []const bool, r: u32) Phase {
     return switch (role(c, r)) {
         .decoration => .decoration,
         .structure => .structure,
-        .wire => if (code == .signal and s.w.wire_of[r] != none and visible[s.w.wire_of[r]]) .wire else .wire_object,
+        .wire => if (code == .signal and s.wires.wire_of[r] != none and visible[s.wires.wire_of[r]]) .wire else .wire_object,
         else => .solid,
     };
 }
@@ -586,11 +586,11 @@ fn byKey(_: void, a: Ranked, b: Ranked) bool {
 }
 
 fn drawRow(s: *const State, r: u32) api.Draw {
-    return drawOf(r, s.flags[r], s.rect[r] orelse s.c.bounds(r));
+    return drawOf(r, s.flags[r], s.rect[r] orelse s.graph.bounds(r));
 }
 
 fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, owner: []const u32, out: *std.ArrayList(api.Draw)) error{OutOfMemory}!void {
-    const c = s.c;
+    const c = s.graph;
     var glyphs_of: std.AutoHashMapUnmanaged(u32, std.ArrayList(u32)) = .empty;
     defer {
         var it = glyphs_of.valueIterator();
@@ -604,11 +604,11 @@ fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, 
     };
     var appearance: std.AutoHashMapUnmanaged(u32, u32) = .empty;
     defer appearance.deinit(gpa);
-    for (s.w.wires.items, visible) |w, v| {
+    for (s.wires.wires.items, visible) |w, v| {
         if (!v) continue;
-        for (w.ends.of(s.w.ends.items)) |e| {
+        for (w.ends.of(s.wires.ends.items)) |e| {
             const object = e.object.index() orelse continue;
-            const t = s.x.endpointTerminal(object);
+            const t = s.attach.endpointTerminal(object);
             if (t == none or !s.flags[t].wire_terminal) continue;
             const entry = try appearance.getOrPut(gpa, t);
             if (!entry.found_existing) entry.value_ptr.* = appearance.count() - 1;
@@ -618,7 +618,7 @@ fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, 
     defer ranked.deinit(gpa);
     try out.ensureUnusedCapacity(gpa, depth_order.len);
     for (depth_order) |r| if (phaseOf(s, visible, r) == .decoration) out.appendAssumeCapacity(drawRow(s, r));
-    for (s.w.wires.items, visible, 0..) |w, v, i| if (v) {
+    for (s.wires.wires.items, visible, 0..) |w, v, i| if (v) {
         var row = drawRow(s, w.object.index());
         row.wire = .of(i);
         try out.append(gpa, row);
@@ -653,7 +653,7 @@ fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, 
 }
 
 fn rankedPhase(s: *const State, visible: []const bool, depth_order: []const u32, appearance: *const std.AutoHashMapUnmanaged(u32, u32), ranked: *std.ArrayList(Ranked), phase: Phase, part: Part, out: *std.ArrayList(api.Draw)) error{OutOfMemory}!void {
-    const c = s.c;
+    const c = s.graph;
     ranked.clearRetainingCapacity();
     for (depth_order) |r| {
         if (phaseOf(s, visible, r) != phase) continue;
@@ -675,7 +675,7 @@ fn partRow(s: *const State, r: u32, part: Part) api.Draw {
 }
 
 fn backed(s: *const State, r: u32) bool {
-    const c = s.c;
+    const c = s.graph;
     const o = c.objects[r];
     if (o.flags.label_hidden or o.colors.background == .none) return false;
     const holder = o.parent.index() orelse return false;
@@ -691,16 +691,16 @@ fn arrowed(c: *const ObjectGraph, r: u32) bool {
 }
 
 fn annotate(s: *const State, visible: []const bool, out: []api.Draw) error{OutOfMemory}!void {
-    const c = s.c;
+    const c = s.graph;
     var square: std.AutoHashMapUnmanaged(DrawRect, api.Ref(.wire)) = .empty;
     defer square.deinit(gpa);
-    for (s.w.wires.items, visible, 0..) |w, v, wi| {
+    for (s.wires.wires.items, visible, 0..) |w, v, wi| {
         if (!v) continue;
-        for (w.ends.of(s.w.ends.items)) |e| {
+        for (w.ends.of(s.wires.ends.items)) |e| {
             const object = e.object.index() orelse continue;
             if (!e.flags.has_anchor) continue;
             if (e.anchor.right -% e.anchor.left <= 0 and e.anchor.bottom -% e.anchor.top <= 0) continue;
-            const at = s.x.attachRect(object) orelse continue;
+            const at = s.attach.attachRect(object) orelse continue;
             try square.put(gpa, rectOf(at), .of(wi));
         }
     }
@@ -747,14 +747,14 @@ fn targetRect(c: *const ObjectGraph, r: u32) ?Rect {
 }
 
 fn captioned(s: *const State, r: u32) bool {
-    const c = s.c;
+    const c = s.graph;
     const o = c.objects[r];
     return switch (c.class(r)) {
         .case_selector_label => true,
         .text_label => !o.flags.label_hidden,
         else => switch (role(c, r)) {
             .structure, .node => false,
-            else => o.label.len != 0 or s.k.constant_of[r] != none,
+            else => o.label.len != 0 or s.constants.constant_of[r] != none,
         },
     };
 }

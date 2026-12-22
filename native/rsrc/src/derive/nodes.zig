@@ -275,10 +275,10 @@ const Pair = struct { a: u32, b: u32, kind: PairKind };
 const Side = struct { anchor: u32 = none, indices: std.ArrayList(u32) = .empty, elements: std.ArrayList(u32) = .empty, left: bool };
 
 const NodeBuilder = struct {
-    c: *const ObjectGraph,
-    x: *const attach.Index,
-    s: *const structures.Structures,
-    o: *Nodes,
+    graph: *const ObjectGraph,
+    attach: *const attach.Index,
+    structures: *const structures.Structures,
+    out: *Nodes,
     owner: []u32,
     role_of: []u8,
     border_of: []u32,
@@ -300,23 +300,23 @@ const NodeBuilder = struct {
     }
 
     fn open(b: *NodeBuilder, r: u32, kind: api.NodeKind, what: u32, frame: u32) error{OutOfMemory}!u32 {
-        const row: u32 = @intCast(b.o.nodes.items.len);
-        b.o.node_of[r] = row;
-        try b.o.nodes.append(gpa, api.row(.node, .{
+        const row: u32 = @intCast(b.out.nodes.items.len);
+        b.out.node_of[r] = row;
+        try b.out.nodes.append(gpa, api.row(.node, .{
             .object = .of(r),
             .kind = kind,
             .what = .of(what),
             .border = .other,
             .frame = .of(frame),
-            .inside = .of(insideOf(b.c, b.s, b.o.node_of, r)),
+            .inside = .of(insideOf(b.graph, b.structures, b.out.node_of, r)),
             .path_base = .none,
-            .diagram = .of(rootOf(b.c, r)),
+            .diagram = .of(rootOf(b.graph, r)),
         }));
         return row;
     }
 
     fn holders(b: *NodeBuilder, rec: u32, out: *std.ArrayList(u32)) error{OutOfMemory}!void {
-        const c = b.c;
+        const c = b.graph;
         out.clearRetainingCapacity();
         for ([_]cat.ReferenceId{ .childRef, .dcoRef }) |kind| {
             var it = c.refsOf(rec, kind);
@@ -329,18 +329,18 @@ const NodeBuilder = struct {
     }
 
     fn inner(b: *NodeBuilder, structure: u32, h: u32) bool {
-        const c = b.c;
+        const c = b.graph;
         var p = c.parent(h);
         while (p != none) : (p = c.parent(p)) {
             if (c.class(p) != .frame) continue;
-            const f = b.s.frame_of[p];
-            return f != none and b.s.frames.items[f].structure.is(b.s.structure_of[structure]);
+            const f = b.structures.frame_of[p];
+            return f != none and b.structures.frames.items[f].structure.is(b.structures.structure_of[structure]);
         }
         return false;
     }
 
     fn records(b: *NodeBuilder, node: u32, structure: u32, holder: u32) error{OutOfMemory}!void {
-        const c = b.c;
+        const c = b.graph;
         if (c.class(holder) != .terminal_holder) return;
         var it = c.children(holder);
         while (it.next()) |rec| {
@@ -349,7 +349,7 @@ const NodeBuilder = struct {
     }
 
     fn record(b: *NodeBuilder, node: u32, structure: u32, rec: u32) error{OutOfMemory}!void {
-        const c = b.c;
+        const c = b.graph;
         const role = roleOf(c.class(rec)).?;
         var flags: TerminalFlags = .{ .auto_index = autoIndexes(c, rec) };
         if (role == .loop_condition and !c.objects[rec].flags.concatenate) flags.inverted = true;
@@ -379,12 +379,12 @@ const NodeBuilder = struct {
 
     fn facing(b: *const NodeBuilder, n: api.Node, e: u32) u32 {
         if (n.kind != .structure) return n.frame.index();
-        const f = frameOf(b.c, b.s, e);
-        return if (f != none and b.s.frames.items[f].structure.index() == n.what.index()) f else n.frame.index();
+        const f = frameOf(b.graph, b.structures, e);
+        return if (f != none and b.structures.frames.items[f].structure.index() == n.what.index()) f else n.frame.index();
     }
 
     fn rightOf(b: *NodeBuilder, rec: u32) u32 {
-        const c = b.c;
+        const c = b.graph;
         var it = c.children(rec);
         while (it.next()) |k| if (c.class(k) == .right_shift_register) return k;
         for (c.refs(rec)) |k| {
@@ -395,11 +395,11 @@ const NodeBuilder = struct {
     }
 
     fn recordBox(b: *NodeBuilder, rec: u32) ?graph.Rect {
-        return b.c.bounds(rec) orelse b.c.facts[rec].term_bounds;
+        return b.graph.bounds(rec) orelse b.graph.facts[rec].term_bounds;
     }
 
     fn conditions(b: *NodeBuilder, structure: u32) error{OutOfMemory}!void {
-        const c = b.c;
+        const c = b.graph;
         var recs: std.ArrayList(u32) = .empty;
         defer recs.deinit(gpa);
         for (structure + 1..c.objects[structure].end) |ri| {
@@ -438,7 +438,7 @@ const NodeBuilder = struct {
     }
 
     fn belongs(b: *NodeBuilder, structure: u32, rec: u32) bool {
-        const c = b.c;
+        const c = b.graph;
         var p = c.parent(rec);
         while (p != none) : (p = c.parent(p)) {
             if (p == structure) return true;
@@ -448,11 +448,11 @@ const NodeBuilder = struct {
     }
 
     fn inPlace(b: *NodeBuilder, node: u32, structure: u32) error{OutOfMemory}!void {
-        const c = b.c;
-        const srow = b.s.structure_of[structure];
-        const st = b.s.structures.items[srow];
+        const c = b.graph;
+        const srow = b.structures.structure_of[structure];
+        const st = b.structures.structures.items[srow];
         if (st.frames.count != 1) return;
-        const frame = st.frames.first.at(b.s.frames.items).object.index();
+        const frame = st.frames.first.at(b.structures.frames.items).object.index();
         var sides: [2]std.ArrayList(Side) = .{ .empty, .empty };
         defer for (&sides) |*list| {
             for (list.items) |*x| {
@@ -516,14 +516,14 @@ const NodeBuilder = struct {
 
     fn nodeAbove(b: *NodeBuilder, r: u32) u32 {
         var p = r;
-        while (p != none) : (p = b.c.parent(p)) {
-            if (b.o.node_of[p] != none) return b.o.node_of[p];
+        while (p != none) : (p = b.graph.parent(p)) {
+            if (b.out.node_of[p] != none) return b.out.node_of[p];
         }
         return none;
     }
 
     fn orphans(b: *NodeBuilder) error{OutOfMemory}!void {
-        const c = b.c;
+        const c = b.graph;
         for (c.references) |ref| {
             if (cat.referenceId(ref.record_id) != .childRef or ref.owner.is(none)) continue;
             const h = ref.target.index() orelse continue;
@@ -538,22 +538,22 @@ const NodeBuilder = struct {
     }
 
     fn emit(b: *NodeBuilder) error{OutOfMemory}!void {
-        const c = b.c;
-        const counts = try gpa.alloc(u32, b.o.nodes.items.len + 1);
+        const c = b.graph;
+        const counts = try gpa.alloc(u32, b.out.nodes.items.len + 1);
         defer gpa.free(counts);
         @memset(counts, 0);
         for (b.pending.items) |p| counts[p.node + 1] += 1;
         for (1..counts.len) |k| counts[k] += counts[k - 1];
-        for (b.o.nodes.items, 0..) |*n, k| {
+        for (b.out.nodes.items, 0..) |*n, k| {
             n.terminals = .{ .first = .of(counts[k]), .count = counts[k + 1] - counts[k] };
         }
-        try b.o.terminals.resize(gpa, b.pending.items.len);
-        const next = counts[0..b.o.nodes.items.len];
+        try b.out.terminals.resize(gpa, b.pending.items.len);
+        const next = counts[0..b.out.nodes.items.len];
         for (b.pending.items) |p| {
             const row = next[p.node];
             next[p.node] += 1;
             const e = p.holder;
-            const n = b.o.nodes.items[p.node];
+            const n = b.out.nodes.items[p.node];
             var t = api.row(.terminal, .{
                 .object = .of(e),
                 .node = .of(p.node),
@@ -576,32 +576,32 @@ const NodeBuilder = struct {
             if (t.glyph == .none) {
                 if (t.border.index()) |border| t.glyph = .from(c.facts[border].term_bmp);
             }
-            const child = b.x.dcoChild(e);
-            const attach_rect = b.x.attachRect(e);
+            const child = b.attach.dcoChild(e);
+            const attach_rect = b.attach.attachRect(e);
             const rect = attach_rect orelse if (c.class(e) == .panel_terminal and !c.pre86_without_terms) c.bounds(e) else if (child) |d| d.rect else null;
             if (rect) |r| {
                 t.rect = .{ .left = r.left, .top = r.top, .right = r.right, .bottom = r.bottom };
                 t.flags.has_rect = true;
             }
-            const point = b.x.pointFrom(attach_rect, e) orelse if (child) |d| d.center else meet.primitiveAttach(b.x.c, e);
+            const point = b.attach.pointFrom(attach_rect, e) orelse if (child) |d| d.center else meet.primitiveAttach(b.attach.graph, e);
             if (point) |q| {
                 t.flags.has_attach = true;
                 t.attach = .{ .x = q.x, .y = q.y };
             }
-            b.o.terminal_of[e] = row;
-            b.o.terminals.items[row] = t;
+            b.out.terminal_of[e] = row;
+            b.out.terminals.items[row] = t;
         }
         for (b.pairs.items) |p| {
-            const ta = b.o.terminal_of[p.a];
-            const tb = b.o.terminal_of[p.b];
+            const ta = b.out.terminal_of[p.a];
+            const tb = b.out.terminal_of[p.b];
             if (ta == none or tb == none) continue;
-            if (b.o.terminals.items[ta].pair == .none) b.o.terminals.items[ta].pair = .of(tb);
-            if (b.o.terminals.items[tb].pair == .none) b.o.terminals.items[tb].pair = .of(ta);
+            if (b.out.terminals.items[ta].pair == .none) b.out.terminals.items[ta].pair = .of(tb);
+            if (b.out.terminals.items[tb].pair == .none) b.out.terminals.items[tb].pair = .of(ta);
         }
-        for (b.o.nodes.items) |*n| {
+        for (b.out.nodes.items) |*n| {
             if (n.kind != .border) continue;
             const anchor = b.anchor_of[n.object.index()];
-            if (anchor != none) n.what = .of(b.o.terminal_of[anchor]);
+            if (anchor != none) n.what = .of(b.out.terminal_of[anchor]);
         }
     }
 };
@@ -644,7 +644,7 @@ pub fn build(c: *const ObjectGraph, x: *const attach.Index, s: *const structures
     const anchor_of = try gpa.alloc(u32, c.objects.len);
     defer gpa.free(anchor_of);
     @memset(anchor_of, none);
-    var b: NodeBuilder = .{ .c = c, .x = x, .s = s, .o = &o, .owner = owner, .role_of = role_of, .border_of = border_of, .anchor_of = anchor_of };
+    var b: NodeBuilder = .{ .graph = c, .attach = x, .structures = s, .out = &o, .owner = owner, .role_of = role_of, .border_of = border_of, .anchor_of = anchor_of };
     defer b.deinit();
     var uses = try Uses.of(c);
     defer uses.deinit();

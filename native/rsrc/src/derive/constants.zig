@@ -123,7 +123,7 @@ fn sub(f: Flat, at: usize, len: usize) Span {
 }
 
 const ConstantBuilder = struct {
-    c: *const ObjectGraph,
+    graph: *const ObjectGraph,
     pools: type_view.Pools,
     rowless: bool = false,
     elements: std.ArrayList(api.Constant) = .empty,
@@ -143,7 +143,7 @@ const ConstantBuilder = struct {
     }
 
     fn typed(b: *ConstantBuilder, row: *api.Constant, f: Flat, type_row: u32) error{OutOfMemory}!bool {
-        const all = b.c.doc.held(.type);
+        const all = b.graph.doc.held(.type);
         if (type_row >= all.len) return false;
         const code = types.codeOf(all[type_view.resolve(all, type_row)].code);
         const flat = f.bytes;
@@ -177,7 +177,7 @@ const ConstantBuilder = struct {
     }
 
     fn value(b: *ConstantBuilder, row: *api.Constant, f: Flat, end: usize, at: *usize, type_row: u32, depth: u32) error{OutOfMemory}!bool {
-        const all = b.c.doc.held(.type);
+        const all = b.graph.doc.held(.type);
         if (depth > max_depth or type_row >= all.len) return false;
         const r = type_view.resolve(all, type_row);
         const t = all[r];
@@ -271,7 +271,7 @@ const ConstantBuilder = struct {
             },
             .cluster => {
                 if (t.shape != .cluster) return false;
-                const members = t.words.get(b.c.doc.held(.word)) orelse return false;
+                const members = t.words.get(b.graph.doc.held(.word)) orelse return false;
                 const first = try b.reserve(.none, members.len);
                 for (members, 0..) |w, k| {
                     const member = b.pools.indexed(r, w.value);
@@ -323,7 +323,7 @@ const ConstantBuilder = struct {
     fn pathParts(b: *ConstantBuilder, row: *api.Constant) error{OutOfMemory}!void {
         if (row.text.len == 0) return;
         const first: u32 = @intCast(b.parts.items.len);
-        const base = try paths.decode(b.c.pool[row.text.at..][0..row.text.len], row.text.at, &b.parts);
+        const base = try paths.decode(b.graph.pool[row.text.at..][0..row.text.len], row.text.at, &b.parts);
         row.path_components = .{ .first = .of(first), .count = @as(u32, @intCast(b.parts.items.len)) - first };
         row.path_base = base;
     }
@@ -427,7 +427,7 @@ fn pre100DefaultValue(c: *const ObjectGraph, r: u32) ?Pre100Default {
 }
 
 fn stored(b: *ConstantBuilder, row: *api.Constant, rec_row: u32) error{OutOfMemory}!void {
-    const c = b.c;
+    const c = b.graph;
     const rec = c.records[rec_row];
     var f: Flat = .{ .bytes = &.{}, .span = .empty, .scalar = rec.shape == .number };
     if (f.scalar) {
@@ -444,11 +444,11 @@ fn stored(b: *ConstantBuilder, row: *api.Constant, rec_row: u32) error{OutOfMemo
 
 fn slotted(b: *ConstantBuilder, row: *api.Constant, span: Span) error{OutOfMemory}!void {
     row.raw = .of(span);
-    if (row.type.index()) |ty| _ = try b.typed(row, .{ .bytes = b.c.pool[span.at..][0..span.len], .span = span, .scalar = false }, ty);
+    if (row.type.index()) |ty| _ = try b.typed(row, .{ .bytes = b.graph.pool[span.at..][0..span.len], .span = span, .scalar = false }, ty);
 }
 
 pub fn readDefaults(c: *const ObjectGraph) error{OutOfMemory}![]u32 {
-    var b: ConstantBuilder = .{ .c = c, .pools = .{ .pools = c.doc.held(.type_pool) }, .rowless = true };
+    var b: ConstantBuilder = .{ .graph = c, .pools = .{ .pools = c.doc.held(.type_pool) }, .rowless = true };
     defer b.elements.deinit(gpa);
     defer b.dims.deinit(gpa);
     defer b.parts.deinit(gpa);
@@ -474,7 +474,7 @@ pub fn isControl(c: *const ObjectGraph, r: u32) bool {
 }
 
 pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Constants {
-    var b: ConstantBuilder = .{ .c = c, .pools = .{ .pools = c.doc.held(.type_pool) } };
+    var b: ConstantBuilder = .{ .graph = c, .pools = .{ .pools = c.doc.held(.type_pool) } };
     defer b.elements.deinit(gpa);
     defer b.dims.deinit(gpa);
     defer b.parts.deinit(gpa);
