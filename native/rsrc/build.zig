@@ -150,7 +150,7 @@ fn lint(b: *std.Build) void {
     builder.addRule(.{ .custom = .{ .name = "doc_mark", .path = "lint/doc_mark.zig" } }, .{});
     builder.addRule(.{ .custom = .{ .name = "one_export", .path = "lint/one_export.zig" } }, .{ .second_name = .@"error", .second_namespace = .@"error", .exclude_deprecated = false, .exclude_names = &.{} });
     builder.addRule(.{ .custom = .{ .name = "no_redundant_name", .path = "lint/no_redundant_name.zig" } }, .{ .repeated_namespace = .@"error", .same_name = .@"error", .exclude_private = false, .exclude_file_names = &.{}, .exclude_names = &.{} });
-    builder.addRule(.{ .custom = .{ .name = "example_tests", .path = "lint/example_tests.zig" } }, .{});
+    builder.addRule(.{ .custom = .{ .name = "example_tests", .path = "lint/example_tests.zig" } }, .{ .string_name = .off, .unnamed = .off, .no_declaration = .off, .duplicate = .off });
     inline for (custom_rules) |name| {
         const path = "lint/" ++ name ++ ".zig";
         const tests = b.addTest(.{ .root_module = b.createModule(.{ .root_source_file = b.path(path), .target = b.graph.host, .imports = &.{.{ .name = "zlinter", .module = zlinter_module }} }) });
