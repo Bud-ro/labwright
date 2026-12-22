@@ -13,7 +13,7 @@ const types = @import("../section/types.zig");
 const Doc = lw.Doc;
 const Table = lw.Table;
 const FieldType = schema.Description.Field.Type;
-const Rule = rules.Rule;
+const Rule = lw.container.Rule;
 const Error = lw.EmitError;
 const gpa = storage.gpa;
 const plan = emit.plan;
@@ -141,7 +141,7 @@ pub fn extents(doc: *const Doc) Error![]lw.container.Extent {
             },
             .file => {},
             else => if (adopt.isAdopted(s.body_table)) {
-                var out: adopt.BodyWriter = .{ .marks = &list, .base = @intCast(body) };
+                var out: types.BodyWriter = .{ .marks = &list, .base = @intCast(body) };
                 defer out.deinit(gpa);
                 adopt.encode(&tb, s.body_table, row, &out) catch |e| switch (e) {
                     error.OutOfMemory => return error.OutOfMemory,

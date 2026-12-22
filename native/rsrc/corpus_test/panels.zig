@@ -33,7 +33,7 @@ fn containersPaneless(ctx: *Ctx) void {
     if (ctx.rows(.file)[0].kind == kind_library and ctx.rows(.summary)[0].connector != .none) ctx.fail(.summary, 0, "a library has a connector", .{});
 }
 
-fn controlAt(controls: law.Rows(.control), index: usize) ?lw.objects.Control {
+fn controlAt(controls: lw.Rows(.control), index: usize) ?lw.objects.Control {
     for (controls) |k| if (law.num(k.pane_index) == index) return k;
     return null;
 }
@@ -54,7 +54,7 @@ fn hiddenLabelsUndrawn(ctx: *Ctx) void {
     const o = ctx.rows(.object);
     const labels = ctx.rows(.label);
     for (labels) |l| {
-        if (l.flags.hidden and l.object.at(o).class_code != text_label) ctx.fail(.label, law.none, "object {d} of class {d} is a hidden label", .{ l.object, l.object.at(o).class_code });
+        if (l.flags.hidden and l.object.at(o).class_code != text_label) ctx.fail(.label, lw.schema.none, "object {d} of class {d} is a hidden label", .{ l.object, l.object.at(o).class_code });
     }
     var hidden = std.bit_set.Dynamic.initEmpty(ctx.worker.gpa, o.len) catch law.oom();
     defer hidden.deinit(ctx.worker.gpa);
@@ -68,7 +68,7 @@ fn paneSlotsBound(ctx: *Ctx) void {
     const types = ctx.rows(.type);
     const controls = ctx.rows(.control);
     for (paneMembers(ctx), 0..) |m, i| {
-        if (m.type != .none and m.type.at(types).code != code_void and controlAt(controls, i) == null) ctx.fail(.type_member, law.none, "slot {d} of type {d} and no control", .{ i, m.type });
+        if (m.type != .none and m.type.at(types).code != code_void and controlAt(controls, i) == null) ctx.fail(.type_member, lw.schema.none, "slot {d} of type {d} and no control", .{ i, m.type });
     }
 }
 
@@ -76,7 +76,7 @@ fn paneOutputsAreIndicators(ctx: *Ctx) void {
     const controls = ctx.rows(.control);
     for (paneMembers(ctx), 0..) |m, i| {
         const k = controlAt(controls, i) orelse continue;
-        if (m.flags.output != k.indicator.set) ctx.fail(.type_member, law.none, "slot {d}: output {}, its control an indicator {}", .{ i, m.flags.output, k.indicator.set });
+        if (m.flags.output != k.indicator.set) ctx.fail(.type_member, lw.schema.none, "slot {d}: output {}, its control an indicator {}", .{ i, m.flags.output, k.indicator.set });
     }
 }
 
@@ -93,12 +93,12 @@ fn pre86PaneSlotTypesAlike(ctx: *Ctx) void {
         if (m.type == .none or m.type.at(types).code == code_void) continue;
         const k = controlAt(controls, i) orelse continue;
         if (k.type == .none) {
-            ctx.fail(.type_member, law.none, "slot {d}: its control has no type", .{i});
+            ctx.fail(.type_member, lw.schema.none, "slot {d}: its control has no type", .{i});
             continue;
         }
         const a = m.type.at(types);
         const b = k.type.at(types);
-        if (a.code != b.code or !std.mem.eql(u8, ctx.bytes(a.label), ctx.bytes(b.label))) ctx.fail(.type_member, law.none, "slot {d}: type {d} of code {d}, its control's {d} of code {d}", .{ i, m.type, a.code, k.type, b.code });
+        if (a.code != b.code or !std.mem.eql(u8, ctx.bytes(a.label), ctx.bytes(b.label))) ctx.fail(.type_member, lw.schema.none, "slot {d}: type {d} of code {d}, its control's {d} of code {d}", .{ i, m.type, a.code, k.type, b.code });
     }
 }
 
@@ -124,7 +124,7 @@ fn paneSlotTypesAgree(ctx: *Ctx) void {
     for (paneMembers(ctx), 0..) |m, i| {
         if (m.type == .none or m.type.at(types).code == code_void) continue;
         const k = controlAt(controls, i) orelse continue;
-        if (k.type != m.type) ctx.fail(.type_member, law.none, "slot {d}: type {d}, its control's type {d}", .{ i, m.type, k.type });
+        if (k.type != m.type) ctx.fail(.type_member, lw.schema.none, "slot {d}: type {d}, its control's type {d}", .{ i, m.type, k.type });
     }
 }
 
@@ -139,7 +139,7 @@ fn paneSlotLabelsAgree(ctx: *Ctx) void {
         const b = ctx.bytes(k.type.at(types).label);
         var x: [64]u8 = undefined;
         var y: [64]u8 = undefined;
-        if (!std.mem.eql(u8, a, b)) ctx.fail(.type_member, law.none, "slot {d} labeled \"{s}\", its control's type \"{s}\"", .{ i, law.quote(&x, a), law.quote(&y, b) });
+        if (!std.mem.eql(u8, a, b)) ctx.fail(.type_member, lw.schema.none, "slot {d} labeled \"{s}\", its control's type \"{s}\"", .{ i, law.quote(&x, a), law.quote(&y, b) });
     }
 }
 
@@ -251,7 +251,7 @@ fn diagramPaneMembersInside(ctx: *Ctx) void {
 fn controlFileOneControl(ctx: *Ctx) void {
     if (ctx.rows(.file)[0].kind != kind_control) return;
     const n = ctx.rows(.control).len;
-    if (n > 1) ctx.fail(.control, law.none, "{d} controls in a control file", .{n});
+    if (n > 1) ctx.fail(.control, lw.schema.none, "{d} controls in a control file", .{n});
 }
 
 pub const laws = [_]law.Law{

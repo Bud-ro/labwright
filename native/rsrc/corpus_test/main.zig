@@ -6,8 +6,8 @@ const schema = @import("schema.zig");
 const std = @import("std");
 const totals = @import("totals.zig");
 const Law = law.Law;
-const Table = law.Table;
-const Doc = law.Doc;
+const Table = lw.Table;
+const Doc = lw.Doc;
 const Worker = law.Worker;
 const State = law.State;
 
@@ -173,7 +173,7 @@ fn pinsMatch(ctx: *law.Ctx, l: *const Law) bool {
             if (std.mem.eql(u8, p.key, key)) pinned = p.count;
         }
         if (pinned != e.value_ptr.*) {
-            ctx.fail(null, law.none, "{s}: pinned {d}, measured {d}", .{ key, pinned, e.value_ptr.* });
+            ctx.fail(null, lw.schema.none, "{s}: pinned {d}, measured {d}", .{ key, pinned, e.value_ptr.* });
             ok = false;
         }
     }
@@ -184,7 +184,7 @@ fn pinsMatch(ctx: *law.Ctx, l: *const Law) bool {
             if (std.mem.eql(u8, keyText(&buffer, l, k.*), p.key)) seen = true;
         }
         if (!seen and p.count != 0) {
-            ctx.fail(null, law.none, "{s}: pinned {d}, measured 0", .{ p.key, p.count });
+            ctx.fail(null, lw.schema.none, "{s}: pinned {d}, measured 0", .{ p.key, p.count });
             ok = false;
         }
     }

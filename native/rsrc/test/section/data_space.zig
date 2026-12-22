@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const rules = internal.rules;
 const Table = lw.Table;
 const gpa = testing.allocator;
 const rsrc = @import("../fixtures/rsrc.zig");
@@ -29,6 +28,6 @@ test "a data space whose flattened variant stops inside its type run is faulted 
     try testing.expectEqual(Table.data_space, d.held(.section)[3].body_table);
     const faults = d.held(.fault);
     try testing.expectEqual(1, faults.len);
-    try testing.expectEqual(rules.FaultReason.data_space_stopped, faults[0].reason);
+    try testing.expectEqual(lw.container.Fault.Reason.data_space_stopped, faults[0].reason);
     try testing.expectEqual(value.len + variant_head.len + short_numeric.len, faults[0].at);
 }

@@ -6,7 +6,7 @@ const Ctx = law.Ctx;
 const enc = internal.text.encoding;
 const utf8 = internal.text.utf8;
 const rows = law.rows;
-const Table = law.Table;
+const Table = lw.Table;
 const Span = lw.Span.Bytes;
 
 const all_tables = std.enums.values(Table)[0..Table.count].*;
@@ -21,7 +21,7 @@ fn verdictOf(ctx: *Ctx) enc.Verdict {
 
 fn encodingUncontested(ctx: *Ctx) void {
     const v = verdictOf(ctx);
-    if (v.contested) ctx.fail(null, law.none, "two code pages read the most texts with telling pairs; {s} chosen", .{@tagName(v.encoding)});
+    if (v.contested) ctx.fail(null, lw.schema.none, "two code pages read the most texts with telling pairs; {s} chosen", .{@tagName(v.encoding)});
 }
 
 fn lessThan(_: void, a: Span, b: Span) bool {
@@ -77,7 +77,7 @@ fn utf8TextOnePerSpan(ctx: *Ctx) void {
             continue;
         }
         if (r == table.len or lessThan({}, spans.items[i], table[r].source)) {
-            ctx.fail(.utf8_text, law.none, "the text span {d}+{d} has no row", .{ spans.items[i].at, spans.items[i].len });
+            ctx.fail(.utf8_text, lw.schema.none, "the text span {d}+{d} has no row", .{ spans.items[i].at, spans.items[i].len });
             i += 1;
             continue;
         }

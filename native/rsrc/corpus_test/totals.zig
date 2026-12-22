@@ -1,7 +1,9 @@
+const internal = @import("labwright_rsrc_internal");
 const law = @import("law.zig");
+const lw = internal.lw;
 const std = @import("std");
-const Table = law.Table;
-const Doc = law.Doc;
+const Table = lw.Table;
+const Doc = lw.Doc;
 
 pub const Totals = struct { inflated: u64 = 0, undecoded: u64 = 0, classed: u64 = 0 };
 
@@ -32,7 +34,7 @@ fn classed(doc: *const Doc, table: u16, row: u32) u64 {
             .rows => for (0..wordAt(at, f.offset + 4)) |k| {
                 sum += classed(doc, f.refers, wordAt(at, f.offset) + @as(u32, @intCast(k)));
             },
-            .row => if (f.refers != Table.section.id() and wordAt(at, f.offset) != law.none) {
+            .row => if (f.refers != Table.section.id() and wordAt(at, f.offset) != lw.schema.none) {
                 sum += classed(doc, f.refers, wordAt(at, f.offset));
             },
             else => {},

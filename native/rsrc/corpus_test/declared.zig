@@ -55,7 +55,7 @@ fn vinsDirectory(ctx: *Ctx) void {
         if (s.body_table == .file) instances += 1 else if (directory == null) directory = i;
     }
     const d = directory orelse {
-        if (instances != 0) ctx.fail(.section, law.none, "{d} instances and no directory", .{instances});
+        if (instances != 0) ctx.fail(.section, lw.schema.none, "{d} instances and no directory", .{instances});
         return;
     };
     if (sections[d].body_table != .text_block or blocks[law.num(sections[d].body)].form != .slots) {
@@ -557,7 +557,7 @@ fn iconEditsFramed(ctx: *Ctx) void {
             } else if (v.classed.len == 0) ctx.fail(.tag_entry, i, "an icon editor value neither framed nor classed", .{});
         }
     }
-    if (framed != ctx.rows(.icon_edit).len) ctx.fail(.icon_edit, law.none, "{d} rows for {d} framed values", .{ ctx.rows(.icon_edit).len, framed });
+    if (framed != ctx.rows(.icon_edit).len) ctx.fail(.icon_edit, lw.schema.none, "{d} rows for {d} framed values", .{ ctx.rows(.icon_edit).len, framed });
 }
 
 const bits_per_byte = 8;
@@ -813,7 +813,7 @@ fn polymorphicMenuTexts(ctx: *Ctx) void {
         const b = ctx.rows(.text_block)[law.num(s.body)];
         if (b.texts.count != instances) ctx.fail(.text_block, s.body, "{d} texts for {d} VIVI links", .{ b.texts.count, instances });
     }
-    if (menus != 1) ctx.fail(.section, law.none, "{d} CPST sections", .{menus});
+    if (menus != 1) ctx.fail(.section, lw.schema.none, "{d} CPST sections", .{menus});
 }
 
 const guid = struct {

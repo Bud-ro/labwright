@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const rules = internal.rules;
 const envelope = internal.container.zlib;
 const Doc = lw.Doc;
 const gpa = testing.allocator;
@@ -50,5 +49,5 @@ test "a compressed section is written inflated, and stored again as a stream tha
     var edited: ?*Doc = null;
     var refusal: lw.Edit.Refusal = undefined;
     try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
-    try testing.expectEqual(rules.Rule.boolean, refusal.rule);
+    try testing.expectEqual(lw.container.Rule.boolean, refusal.rule);
 }

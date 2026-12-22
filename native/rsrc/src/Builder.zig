@@ -99,13 +99,13 @@ pub fn bytes(b: *Builder, data: []const u8) error{ OutOfMemory, TooLarge }!Span 
 }
 
 /// DRAFT: Adds `data` to the pool as the bytes of a deviation of `rule` at row `row` of `table`.
-pub fn deviate(b: *Builder, rule: rules.Rule, table: Table, row: u32, data: []const u8) error{ OutOfMemory, TooLarge }!void {
+pub fn deviate(b: *Builder, rule: lw.container.Rule, table: Table, row: u32, data: []const u8) error{ OutOfMemory, TooLarge }!void {
     const span = try b.bytes(data);
     try b.deviateSpan(rule, table, row, span);
 }
 
 /// DRAFT: Records bytes already in the pool as a deviation of `rule` at row `row` of `table`.
-pub fn deviateSpan(b: *Builder, rule: rules.Rule, table: Table, row: u32, span: Span) error{OutOfMemory}!void {
+pub fn deviateSpan(b: *Builder, rule: lw.container.Rule, table: Table, row: u32, span: Span) error{OutOfMemory}!void {
     const index: u32 = @intCast(b.tables.deviation.items.len);
     try b.tables.deviation.append(gpa, .{ .rule = rule, .table = table, .row = .of(row), .bytes = .of(span) });
     try b.overrides.put(gpa, rules.overrideKey(rule, row), .{ .span = span, .row = index });

@@ -13,11 +13,10 @@ const be32 = types.be32;
 const Builder = @import("../Builder.zig");
 const classes = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
-const rules = @import("../rules.zig");
 const Record = lw.heaps.Record;
 const Item = lw.heaps.Item;
 const RecordFlags = lw.heaps.Record.Flags;
-const FaultReason = rules.FaultReason;
+const FaultReason = lw.container.Fault.Reason;
 const gpa = storage.gpa;
 
 pub const length_word = 4;

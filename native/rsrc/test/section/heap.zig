@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const rules = internal.rules;
 const heap = internal.section.heap;
 const Doc = lw.Doc;
 const Table = lw.Table;
@@ -90,7 +89,7 @@ test "a c heap's stream frames into records whose objects and references hold no
     const d = try expectRoundTrip(image);
     defer d.release();
     try testing.expectEqual(1, d.heldCount(.fault));
-    try testing.expectEqual(rules.FaultReason.older_form_not_derived, d.held(.fault)[0].reason);
+    try testing.expectEqual(lw.container.Fault.Reason.older_form_not_derived, d.held(.fault)[0].reason);
     const h = d.held(.c_heap)[0];
     try testing.expectEqual(0, h.rest.len);
     try testing.expectEqual(c_values, h.values.count);
@@ -114,7 +113,7 @@ test "a c heap's stream frames into records whose objects and references hold no
     var edited: ?*Doc = null;
     var refusal: lw.Edit.Refusal = undefined;
     try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
-    try testing.expectEqual(rules.Rule.c_heap_values, refusal.rule);
+    try testing.expectEqual(lw.container.Rule.c_heap_values, refusal.rule);
     try testing.expectEqual(Table.c_heap, refusal.table);
 }
 
@@ -132,7 +131,7 @@ test "framing stops where no record form fits, leaving open scopes unclosed and 
     try testing.expectEqual(1, recs[0].end);
     try testing.expectEqual(11, d.held(.heap)[0].rest.len);
     const f = d.held(.fault)[0];
-    try testing.expectEqual(rules.FaultReason.heap_item_tag, f.reason);
+    try testing.expectEqual(lw.container.Fault.Reason.heap_item_tag, f.reason);
     try testing.expectEqual(heap.length_word + 9, f.at);
 
     const mismatch = try heapBody(&.{ 0x10, 0x53, 0x01, 0xfd, 0x00, 0x01, 0x0a, 0x43 });
@@ -141,5 +140,5 @@ test "framing stops where no record form fits, leaving open scopes unclosed and 
     defer gpa.free(image2);
     const d2 = try expectRoundTrip(image2);
     defer d2.release();
-    try testing.expectEqual(rules.FaultReason.heap_close_mismatch, d2.held(.fault)[0].reason);
+    try testing.expectEqual(lw.container.Fault.Reason.heap_close_mismatch, d2.held(.fault)[0].reason);
 }

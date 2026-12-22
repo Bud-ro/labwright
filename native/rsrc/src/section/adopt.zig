@@ -8,7 +8,6 @@ const heap = @import("heap.zig");
 const links = @import("links.zig");
 const lw = @import("../labwright_rsrc.zig");
 const maps = @import("maps.zig");
-const rules = @import("../rules.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
 const types = @import("types.zig");
@@ -16,9 +15,9 @@ const Table = lw.Table;
 const codes = @import("../catalog/codes.zig");
 const Tag = codes.Tag;
 const VersionWord = lw.VersionWord;
-const Reason = rules.FaultReason;
+const Reason = lw.container.Fault.Reason;
 const gpa = storage.gpa;
-pub const BodyWriter = types.BodyWriter;
+const BodyWriter = types.BodyWriter;
 
 /// DRAFT: The kind of file that is a VI library.
 pub const library: lw.Fourcc = .of("LVAR");

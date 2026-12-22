@@ -3,10 +3,11 @@
 //! (`Overrides`), for the encoders of section bodies.
 
 const lw = @import("labwright_rsrc.zig");
+const parse = @import("container/parse.zig");
 const std = @import("std");
 const Table = lw.Table;
 
-pub const Rule = lw.container.Rule;
+const Rule = lw.container.Rule;
 
 pub const rule_count = @typeInfo(Rule).@"enum".field_names.len;
 
@@ -18,7 +19,7 @@ pub fn ruleTable(r: Rule) ?Table {
 
 pub fn deviationLen(r: Rule) ?u32 {
     return switch (r) {
-        .header_copy => header_len,
+        .header_copy => parse.header_len,
         .reserved_words => reserved_len,
         .data_size, .descriptor_word8, .descriptor_word16, .heap_length, .link_count => word_len,
         .type_length, .link_terminator => half_word_len,
@@ -31,12 +32,9 @@ pub fn isDeviation(r: Rule) bool {
     return deviationLen(r) != 0;
 }
 
-pub const header_len = 32;
 pub const reserved_len = 12;
 const word_len = 4;
 const half_word_len = 2;
-
-pub const FaultReason = lw.container.Fault.Reason;
 
 const Override = struct { span: lw.Span, row: u32 };
 

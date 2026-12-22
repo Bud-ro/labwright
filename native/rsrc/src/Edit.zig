@@ -18,7 +18,7 @@ const Edit = @This();
 const Table = lw.Table;
 const Span = lw.Span;
 const Reserved = schema.Reserved;
-const Rule = rules.Rule;
+const Rule = lw.container.Rule;
 const RecordFlags = lw.heaps.Record.Flags;
 const gpa = storage.gpa;
 
@@ -315,7 +315,7 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
             },
         }
     }
-    var out: adopt.BodyWriter = .{};
+    var out: types.BodyWriter = .{};
     defer out.deinit(gpa);
     var overrides: rules.Overrides = .empty;
     defer overrides.deinit(gpa);

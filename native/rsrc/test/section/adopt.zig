@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const rules = internal.rules;
 const Doc = lw.Doc;
 const Table = lw.Table;
 const gpa = testing.allocator;
@@ -48,7 +47,7 @@ test "type, map, data space and link sections become typed rows and are written 
     try testing.expectEqualStrings("Name", d.bytes(ts[2].texts.first.at(d.held(.text)).text));
     try testing.expectEqual(0xffffffff, ts[4].a);
     const dev = d.held(.deviation)[0];
-    try testing.expectEqual(rules.Rule.type_length, dev.rule);
+    try testing.expectEqual(lw.container.Rule.type_length, dev.rule);
     try testing.expectEqual(4, dev.row.index());
     const entries = d.held(.type_map_entry);
     try testing.expectEqual(2, entries.len);
@@ -78,5 +77,5 @@ test "type, map, data space and link sections become typed rows and are written 
     var edited: ?*Doc = null;
     var refusal: lw.Edit.Refusal = undefined;
     try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
-    try testing.expectEqual(rules.Rule.typed_form, refusal.rule);
+    try testing.expectEqual(lw.container.Rule.typed_form, refusal.rule);
 }

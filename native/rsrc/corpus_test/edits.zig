@@ -3,8 +3,8 @@ const law = @import("law.zig");
 const lw = internal.lw;
 const std = @import("std");
 const Ctx = law.Ctx;
-const Doc = law.Doc;
-const Table = law.Table;
+const Doc = lw.Doc;
+const Table = lw.Table;
 const parse = internal.container.parse;
 
 const first_printable = 0x20;
@@ -72,7 +72,7 @@ fn identityEdit(ctx: *Ctx, base: Image, tables: []const u16) void {
         const data = doc.rowBytes(t) catch law.oom();
         if (internal.c.lw_edit_table(e, @fromBackingInt(id), data.ptr, @intCast(data.len / lw.schema.describe(t).row_size)) != .ok) {
             internal.c.lw_edit_abort(e);
-            return ctx.fail(Table.of(id).?, law.none, "the identity edit is not taken", .{});
+            return ctx.fail(Table.of(id).?, lw.schema.none, "the identity edit is not taken", .{});
         }
     }
     const what = if (tables.len == 1) @tagName(Table.of(tables[0]).?) else "every stored table";

@@ -125,7 +125,7 @@ fn ringValueListsInRings(ctx: *Ctx) void {
             if (records[k].shape == .list and records[k].id == ring_value_list) owned += 1;
         }
     }
-    if (owned != lists) ctx.fail(.record, law.none, "{d} of {d} lists 0x1ea lie in an enum or ring", .{ owned, lists });
+    if (owned != lists) ctx.fail(.record, lw.schema.none, "{d} of {d} lists 0x1ea lie in an enum or ring", .{ owned, lists });
 }
 
 const item_list_class = law.class(0x0d);
@@ -136,7 +136,7 @@ const dbl_code = 0x0a;
 
 const RingItems = struct { count: u32, shown: ?u32 };
 
-fn ringItems(ctx: *Ctx, records: law.Rows(.record), objects: law.Rows(.object), ring: u32) RingItems {
+fn ringItems(ctx: *Ctx, records: lw.Rows(.record), objects: lw.Rows(.object), ring: u32) RingItems {
     var out: RingItems = .{ .count = 0, .shown = null };
     for (ring + 1..objects[ring].end) |d| {
         if (objects[d].class_code != item_list_class) continue;
@@ -230,7 +230,7 @@ fn oleCompoundFiles(ctx: *Ctx) void {
         if (b.len % ole_sector != 0 or !std.mem.startsWith(u8, b, &ole_signature)) ctx.fail(.record, k, "{d} bytes that are no compound file", .{r.extent});
     }
     const owned = ownedBytesAttributes(ctx, .panel, automation_refnum_class, ole_compound_file);
-    if (owned != files) ctx.fail(.record, law.none, "{d} of {d} records 0x117 lie in a panel object of class 0xaf", .{ owned, files });
+    if (owned != files) ctx.fail(.record, lw.schema.none, "{d} of {d} records 0x117 lie in a panel object of class 0xaf", .{ owned, files });
 }
 
 const xcontrol_variant = 0x17c;
@@ -261,7 +261,7 @@ fn xcontrolVariants(ctx: *Ctx) void {
         if (variantTypeCount(ctx.bytes(.{ .at = r.value, .len = r.extent })) == null) ctx.fail(.record, k, "{d} bytes that do not frame as a variant's types and top-level list", .{r.extent});
     }
     const owned = ownedBytesAttributes(ctx, .panel, xcontrol_class, xcontrol_variant);
-    if (owned != variants) ctx.fail(.record, law.none, "{d} of {d} records 0x17c lie in a panel object of class 0x102", .{ owned, variants });
+    if (owned != variants) ctx.fail(.record, lw.schema.none, "{d} of {d} records 0x17c lie in a panel object of class 0x102", .{ owned, variants });
 }
 
 const dotnet_type_name = 0x23a;
@@ -282,7 +282,7 @@ fn dotnetTypeNames(ctx: *Ctx) void {
         if (!text or std.mem.find(u8, b, assembly_version) == null) ctx.fail(.record, k, "{d} bytes that are no assembly-qualified type name ended by one zero byte", .{r.extent});
     }
     const owned = ownedBytesAttributes(ctx, .diagram, invoke_parameter_class, dotnet_type_name);
-    if (owned != names) ctx.fail(.record, law.none, "{d} of {d} records 0x23a lie in a diagram object of class 0x112", .{ owned, names });
+    if (owned != names) ctx.fail(.record, lw.schema.none, "{d} of {d} records 0x23a lie in a diagram object of class 0x112", .{ owned, names });
 }
 
 const xnode_terminal_text = 0x8c;
@@ -322,9 +322,9 @@ fn xnodeTextsAndMenus(ctx: *Ctx) void {
         }
     }
     const owned_texts = ownedOpcodes(ctx, .diagram, xnode_terminal_class, xnode_terminal_text);
-    if (owned_texts != texts) ctx.fail(.record, law.none, "{d} of {d} records 0x8c lie in a diagram object of class 0x106", .{ owned_texts, texts });
+    if (owned_texts != texts) ctx.fail(.record, lw.schema.none, "{d} of {d} records 0x8c lie in a diagram object of class 0x106", .{ owned_texts, texts });
     const owned_menus = ownedOpcodes(ctx, .panel, menu_owner_class, menu);
-    if (owned_menus != menus) ctx.fail(.record, law.none, "{d} of {d} records 0xfa lie in a panel object of class 0x68", .{ owned_menus, menus });
+    if (owned_menus != menus) ctx.fail(.record, lw.schema.none, "{d} of {d} records 0xfa lie in a panel object of class 0x68", .{ owned_menus, menus });
 }
 
 const plot_image_list = 0x242;
@@ -332,7 +332,7 @@ const entry_group = 0x19;
 const graph_class = law.class(0x5e);
 const plot_image_slots = [_]u16{ 0x1f, 0x20, 0x21 };
 
-fn plotImageSlotsHold(ctx: *Ctx, records: law.Rows(.record), entry: u32) bool {
+fn plotImageSlotsHold(ctx: *Ctx, records: lw.Rows(.record), entry: u32) bool {
     var it = law.children(lw.heaps.Record, records, entry);
     var n: usize = 0;
     while (it.next()) |k| : (n += 1) {
@@ -367,7 +367,7 @@ fn plotImageLists(ctx: *Ctx) void {
             if (records[k].shape == .list and records[k].id == plot_image_list) owned += 1;
         }
     }
-    if (owned != lists) ctx.fail(.record, law.none, "{d} of {d} lists 0x242 lie in a panel object of class 0x5e", .{ owned, lists });
+    if (owned != lists) ctx.fail(.record, lw.schema.none, "{d} of {d} lists 0x242 lie in a panel object of class 0x5e", .{ owned, lists });
 }
 
 const four_value_ids = [_]u16{ 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163, 0x164 };
@@ -409,7 +409,7 @@ fn heapTypeIndicesInRun(ctx: *Ctx) void {
     }
     const count = run orelse return;
     const records = ctx.rows(.record);
-    var lowest: u32 = law.none;
+    var lowest: u32 = lw.schema.none;
     for (ctx.rows(.object), 0..) |o, i| {
         var it = law.ownRecords(records, o);
         while (it.next()) |k| {
@@ -419,7 +419,7 @@ fn heapTypeIndicesInRun(ctx: *Ctx) void {
             if (v == 0 or v > count) ctx.fail(.record, k, "object {d} names heap type {d} of {d}", .{ i, v, count });
         }
     }
-    if (lowest != law.none and lowest != 1) ctx.fail(.object, law.none, "the lowest heap type index is {d}, not 1", .{lowest});
+    if (lowest != lw.schema.none and lowest != 1) ctx.fail(.object, lw.schema.none, "the lowest heap type index is {d}, not 1", .{lowest});
 }
 
 const older_forms = [_]@TypeOf(law.tag("BDHc")){ law.tag("BDHc"), law.tag("FPHc"), law.tag("BDHP"), law.tag("FPHP") };
@@ -438,7 +438,7 @@ fn olderFormsFaulted(ctx: *Ctx) void {
         heaps += @intFromBool(std.mem.eql(u8, t[0..3], "BDH") or std.mem.eql(u8, t[0..3], "FPH"));
         faulted += n;
     }
-    if (heaps != 0 and ctx.rows(.object).len == 0 and faulted == 0) ctx.fail(.section, law.none, "{d} heap sections, no object and no fault of reason older_form_not_derived", .{heaps});
+    if (heaps != 0 and ctx.rows(.object).len == 0 and faulted == 0) ctx.fail(.section, lw.schema.none, "{d} heap sections, no object and no fault of reason older_form_not_derived", .{heaps});
 }
 
 pub const laws = [_]law.Law{

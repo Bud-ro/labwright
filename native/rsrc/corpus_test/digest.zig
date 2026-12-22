@@ -5,8 +5,8 @@ const pinned = @import("digests.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
 const rows = law.rows;
-const Table = law.Table;
-const Doc = law.Doc;
+const Table = lw.Table;
+const Doc = lw.Doc;
 
 pub const TablePin = struct { table: []const u8, rows: u64 };
 

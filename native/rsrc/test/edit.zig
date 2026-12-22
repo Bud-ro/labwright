@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const rules = internal.rules;
 const heap = internal.section.heap;
 const Doc = lw.Doc;
 const Table = lw.Table;
@@ -48,7 +47,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(base, &e));
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
     try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
-    try testing.expectEqual(rules.Rule.record_form, refusal.rule);
+    try testing.expectEqual(lw.container.Rule.record_form, refusal.rule);
     try testing.expectEqual(1, refusal.row);
     try testing.expectEqual(Table.record, refusal.table);
 
@@ -57,7 +56,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(base, &e));
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
     try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
-    try testing.expectEqual(rules.Rule.record_scope, refusal.rule);
+    try testing.expectEqual(lw.container.Rule.record_scope, refusal.rule);
 
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(base, &e));
     const sections = try gpa.dupe(lw.container.Section, base.held(.section));
@@ -65,7 +64,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     sections[1].data_order = 0;
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
     try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
-    try testing.expectEqual(rules.Rule.data_order, refusal.rule);
+    try testing.expectEqual(lw.container.Rule.data_order, refusal.rule);
 
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(base, &e));
     var name: lw.Span = undefined;
@@ -100,7 +99,7 @@ fn expectRefusedAt(base: *const Doc, recs: []const lw.heaps.Record, items: []con
     const c = try commitHeap(base, recs, items);
     if (c.doc) |d| d.release();
     try testing.expectEqual(lw.Edit.Status.invalid_edit, c.status);
-    try testing.expectEqual(rules.Rule.record_form, c.refusal.rule);
+    try testing.expectEqual(lw.container.Rule.record_form, c.refusal.rule);
     try testing.expectEqual(Table.record, c.refusal.table);
     try testing.expectEqual(row, c.refusal.row);
 }

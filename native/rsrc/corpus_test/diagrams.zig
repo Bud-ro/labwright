@@ -33,7 +33,7 @@ fn wireEndsOwned(ctx: *Ctx) void {
             if (!x.wire.is(i)) ctx.fail(.wire_end, at, "names wire {d} in the run of wire {d}", .{ x.wire, i });
             if (x.object != .none and x.object.at(o).oid != x.object_oid) ctx.fail(.wire_end, at, "object {d} has oid {d}, not {d}", .{ x.object, x.object.at(o).oid, x.object_oid });
             if (x.terminal == .none) continue;
-            if (law.num(x.terminal.at(t).node) == law.none) ctx.fail(.wire_end, at, "terminal {d} belongs to no node", .{x.terminal});
+            if (law.num(x.terminal.at(t).node) == lw.schema.none) ctx.fail(.wire_end, at, "terminal {d} belongs to no node", .{x.terminal});
             if (law.num(x.terminal.at(t).object) != law.num(x.object)) ctx.fail(.wire_end, at, "terminal {d} is object {d}, the end names {d}", .{ x.terminal, x.terminal.at(t).object, x.object });
         }
     }
@@ -67,7 +67,7 @@ fn xnodesDrawnFromImages(ctx: *Ctx) void {
     const nodes = ctx.rows(.node);
     for (objects, 0..) |o, i| {
         if (o.heap != .diagram or o.class_code != law.named.xnode_class) continue;
-        var want: u32 = law.none;
+        var want: u32 = lw.schema.none;
         var state: XnodeImage = .no_attribute;
         var it = law.ownRecords(records, o);
         while (it.next()) |k| {
@@ -108,7 +108,7 @@ const attachment_arrow_class = law.class(0x177);
 const bounds_opcode = 0x2d;
 const rect_bytes = 8;
 
-fn storedBounds(ctx: *Ctx, records: law.Rows(.record), o: lw.objects.Object) ?[4]i32 {
+fn storedBounds(ctx: *Ctx, records: lw.Rows(.record), o: lw.objects.Object) ?[4]i32 {
     var it = law.ownRecords(records, o);
     while (it.next()) |k| {
         const r = records[k];
@@ -196,7 +196,7 @@ fn structureFramesOwned(ctx: *Ctx) void {
     }
     var top: usize = 0;
     for (f) |x| top += @intFromBool(x.structure == .none);
-    if (owned + top != f.len) ctx.fail(.frame, law.none, "{d} frames, {d} owned by structures and {d} top frames", .{ f.len, owned, top });
+    if (owned + top != f.len) ctx.fail(.frame, lw.schema.none, "{d} frames, {d} owned by structures and {d} top frames", .{ f.len, owned, top });
 }
 
 fn topFramesAreDiagrams(ctx: *Ctx) void {
@@ -212,7 +212,7 @@ fn topFramesAreDiagrams(ctx: *Ctx) void {
         const p = obj.parent;
         if (obj.role != .frame or p == .none or p.at(o).parent != .none or p.at(o).heap != .diagram) ctx.fail(.frame, i, "a top frame on object {d}, not a frame whose parent is a diagram root", .{x.object});
     }
-    if (tops != roots) ctx.fail(.frame, law.none, "{d} top frames for {d} diagram roots", .{ tops, roots });
+    if (tops != roots) ctx.fail(.frame, lw.schema.none, "{d} top frames for {d} diagram roots", .{ tops, roots });
 }
 
 fn caseFramesReachable(ctx: *Ctx) void {
@@ -261,8 +261,8 @@ fn nodeKindsLink(ctx: *Ctx) void {
         switch (d.kind) {
             .structure => if (w >= s.len or law.num(s[w].object) != law.num(d.object)) ctx.fail(.node, at, "structure {d} is not its object", .{w}),
             .constant => if (w >= k.len or law.num(k[w].object) != law.num(d.object)) ctx.fail(.node, at, "constant {d} is not its object", .{w}),
-            .panel_terminal => if (w != law.none and (w >= controls.len or !controls[w].terminal_node.is(i))) ctx.fail(.node, at, "control {d} does not name it back", .{w}),
-            .border => if (w == law.none) {
+            .panel_terminal => if (w != lw.schema.none and (w >= controls.len or !controls[w].terminal_node.is(i))) ctx.fail(.node, at, "control {d} does not name it back", .{w}),
+            .border => if (w == lw.schema.none) {
                 for (t, 0..) |x, ti| if (law.num(x.border) == law.num(d.object)) {
                     ctx.fail(.node, at, "a border node that names no terminal, though terminal {d} lies on it", .{ti});
                     break;
@@ -442,7 +442,7 @@ fn constantBooleansBinary(ctx: *Ctx) void {
     }
 }
 
-fn markDefault(k: law.Rows(.constant), in_default: *std.bit_set.Dynamic, row: usize) void {
+fn markDefault(k: lw.Rows(.constant), in_default: *std.bit_set.Dynamic, row: usize) void {
     in_default.set(row);
     for (k[row].elements.of(k), 0..) |_, j| markDefault(k, in_default, k[row].elements.nth(j).index());
 }
@@ -616,7 +616,7 @@ fn complexWidth(ctx: *Ctx, x: anytype) ?u64 {
 
 const const_value = 0x26c;
 
-fn storedLen(ctx: *Ctx, records: law.Rows(.record), object: lw.objects.Object, raw_at: u32) ?u32 {
+fn storedLen(ctx: *Ctx, records: lw.Rows(.record), object: lw.objects.Object, raw_at: u32) ?u32 {
     const id: u32 = if (object.heap == .diagram) const_value else default_data;
     var offset: ?u32 = null;
     var it = law.ownRecords(records, object);
@@ -808,7 +808,7 @@ fn linkNamesNameLinks(ctx: *Ctx) void {
     const links = ctx.rows(.link);
     const parts = ctx.rows(.link_part);
     const names = ctx.rows(.link_name);
-    if (names.len != links.len) ctx.fail(.link_name, law.none, "{d} rows for {d} links", .{ names.len, links.len });
+    if (names.len != links.len) ctx.fail(.link_name, lw.schema.none, "{d} rows for {d} links", .{ names.len, links.len });
     for (names[0..@min(names.len, links.len)], links[0..@min(names.len, links.len)], 0..) |n, l, k| {
         var first: u32 = 0;
         var count: u32 = 0;
@@ -840,7 +840,7 @@ fn basicSnippetRoutes(ctx: *Ctx) void {
     if (!std.mem.endsWith(u8, ctx.path, basic_snippet)) return;
     ctx.count(0, 1);
     const g = ctx.rows(.wire_segment);
-    if (g.len != basic_segments.len) ctx.fail(.wire_segment, law.none, "{d} segments, not {d}", .{ g.len, basic_segments.len });
+    if (g.len != basic_segments.len) ctx.fail(.wire_segment, lw.schema.none, "{d} segments, not {d}", .{ g.len, basic_segments.len });
     for (g[0..@min(g.len, basic_segments.len)], basic_segments[0..@min(g.len, basic_segments.len)], 0..) |have, want, i| {
         const h = points(have);
         if (!std.meta.eql(h[0], want.from) or !std.meta.eql(h[1], want.to)) ctx.fail(.wire_segment, i, "runs {d},{d} to {d},{d}, not {d},{d} to {d},{d}", .{ h[0][0], h[0][1], h[1][0], h[1][1], want.from[0], want.from[1], want.to[0], want.to[1] });
@@ -848,11 +848,11 @@ fn basicSnippetRoutes(ctx: *Ctx) void {
 }
 
 fn basicSnippetRoutesFinish(ctx: *Ctx) void {
-    if (law.pinned_run and ctx.state.tallies.count() == 0) ctx.fail(.wire_segment, law.none, "the corpus has no file ending {s}", .{basic_snippet});
+    if (law.pinned_run and ctx.state.tallies.count() == 0) ctx.fail(.wire_segment, lw.schema.none, "the corpus has no file ending {s}", .{basic_snippet});
     ctx.state.tallies.clearRetainingCapacity();
 }
 
-fn shownLabel(ctx: *Ctx, o: law.Rows(.object), hidden: []const bool, r: lw.Optional(lw.Ref(.object))) ?u32 {
+fn shownLabel(ctx: *Ctx, o: lw.Rows(.object), hidden: []const bool, r: lw.Optional(lw.Ref(.object))) ?u32 {
     var it = law.children(lw.objects.Object, o, law.num(r));
     while (it.next()) |k| {
         if (o[k].heap != .diagram or o[k].class_code != law.named.text_label_class) continue;
@@ -862,7 +862,7 @@ fn shownLabel(ctx: *Ctx, o: law.Rows(.object), hidden: []const bool, r: lw.Optio
     return null;
 }
 
-fn underConstant(o: law.Rows(.object), r: anytype) bool {
+fn underConstant(o: lw.Rows(.object), r: anytype) bool {
     var p = r.at(o).parent;
     while (p != .none) : (p = p.at(o).parent) {
         if (p.at(o).heap == .diagram and p.at(o).class_code == law.named.constant_class) return true;

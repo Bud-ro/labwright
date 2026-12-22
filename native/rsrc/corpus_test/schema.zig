@@ -4,7 +4,7 @@ const lw = internal.lw;
 const std = @import("std");
 const Ctx = law.Ctx;
 const rows = law.rows;
-const Table = law.Table;
+const Table = lw.Table;
 const unobserved = @import("digests.zig").unobserved;
 
 const enum_limit = 64;
@@ -30,7 +30,7 @@ fn allowedMask(E: type) ?u64 {
     return allowed;
 }
 
-fn fieldValue(row: []const u8, f: rows.Field) u64 {
+fn fieldValue(row: []const u8, f: lw.schema.Description.Field) u64 {
     return switch (f.size) {
         1 => row[f.offset],
         2 => std.mem.readInt(u16, row[f.offset..][0..2], .native),
@@ -38,7 +38,7 @@ fn fieldValue(row: []const u8, f: rows.Field) u64 {
     };
 }
 
-fn enumFieldsNamed(ctx: *Ctx, comptime layer: rows.Layer) void {
+fn enumFieldsNamed(ctx: *Ctx, comptime layer: lw.Table.Layer) void {
     @setEvalBranchQuota(1_000_000);
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == layer) {
@@ -184,14 +184,14 @@ fn enumValuesObserved(ctx: *Ctx) void {
             const occurs = ctx.state.tallies.contains(first + j);
             const listed = pinnedUnobserved(typeName(F), v.name);
             if (listed) pinned += 1;
-            if (occurs and listed) ctx.fail(.section, law.none, "{s}.{s} occurs, and digests.zig pins it unobserved", .{ typeName(F), v.name });
-            if (!occurs and !listed) ctx.fail(.section, law.none, "{s}.{s} occurs in no row, and digests.zig does not pin it unobserved", .{ typeName(F), v.name });
+            if (occurs and listed) ctx.fail(.section, lw.schema.none, "{s}.{s} occurs, and digests.zig pins it unobserved", .{ typeName(F), v.name });
+            if (!occurs and !listed) ctx.fail(.section, lw.schema.none, "{s}.{s} occurs in no row, and digests.zig does not pin it unobserved", .{ typeName(F), v.name });
         }
     }
-    if (pinned != unobserved.len) ctx.fail(.section, law.none, "digests.zig pins {d} unobserved values, of which {d} name a value of a held enumeration", .{ unobserved.len, pinned });
+    if (pinned != unobserved.len) ctx.fail(.section, lw.schema.none, "digests.zig pins {d} unobserved values, of which {d} name a value of a held enumeration", .{ unobserved.len, pinned });
 }
 
-fn sizedValue(row: []const u8, f: rows.Field) u64 {
+fn sizedValue(row: []const u8, f: lw.schema.Description.Field) u64 {
     var v: u64 = 0;
     for (row[f.offset..][0..@min(f.size, 8)], 0..) |byte, k| v |= @as(u64, byte) << @intCast(8 * k);
     return v;
@@ -219,7 +219,7 @@ fn zeroFieldsZero(ctx: *Ctx) void {
 fn coveragePerSection(ctx: *Ctx) void {
     const v = ctx.rows(.coverage);
     const s = ctx.rows(.section);
-    if (v.len != s.len) ctx.fail(.coverage, law.none, "{d} rows for {d} sections", .{ v.len, s.len });
+    if (v.len != s.len) ctx.fail(.coverage, lw.schema.none, "{d} rows for {d} sections", .{ v.len, s.len });
     for (v, 0..) |x, i| {
         if (!x.section.is(i)) ctx.fail(.coverage, i, "names section {d}", .{x.section});
         if (x.undecoded > x.inflated_len) ctx.fail(.coverage, i, "{d} undecoded of {d} bytes", .{ x.undecoded, x.inflated_len });
@@ -278,7 +278,7 @@ fn rowsNamedUnlessNullable(ctx: *Ctx) void {
             for (info.fields) |f| {
                 if (f.type != .row or f.refers >= Table.count or f.nullable or f.selector != null) continue;
                 for (0..raw.len / info.row_size) |i| {
-                    if (std.mem.readInt(u32, raw[i * info.row_size + f.offset ..][0..4], .native) == law.none) {
+                    if (std.mem.readInt(u32, raw[i * info.row_size + f.offset ..][0..4], .native) == lw.schema.none) {
                         ctx.fail(t, i, "{s} names no row, and the description does not mark it nullable", .{f.name});
                         break;
                     }
@@ -365,7 +365,7 @@ fn undecodedAccounted(ctx: *Ctx) void {
             if (!payloadRead(read.items, r)) held_bytes += r.extent;
         }
     }
-    if (covered != held_bytes) ctx.fail(.coverage, law.none, "the sections count {d} undecoded bytes, the stored rows hold {d}", .{ covered, held_bytes });
+    if (covered != held_bytes) ctx.fail(.coverage, lw.schema.none, "the sections count {d} undecoded bytes, the stored rows hold {d}", .{ covered, held_bytes });
 }
 
 fn undecodedByTag(ctx: *Ctx) void {
@@ -393,7 +393,7 @@ fn catalogSpansInPool(ctx: *Ctx) void {
     }
 }
 
-fn ownedRunsAscend(ctx: *Ctx, comptime layer: rows.Layer) void {
+fn ownedRunsAscend(ctx: *Ctx, comptime layer: lw.Table.Layer) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == layer) {
             const info = rows.describe(t.id());
@@ -437,11 +437,11 @@ fn wordAt(row: []const u8, at: usize) u64 {
     return std.mem.readInt(u32, row[at..][0..4], .native);
 }
 
-fn holds(ctx: *Ctx, t: Table, k: usize, f: rows.Field, row: []const u8, ty: rows.FieldType, refers: u16) void {
+fn holds(ctx: *Ctx, t: Table, k: usize, f: lw.schema.Description.Field, row: []const u8, ty: lw.schema.Description.Field.Type, refers: u16) void {
     const v = fieldValue(row, f);
     const pool_len = ctx.doc.?.pool().len;
     switch (ty) {
-        .row => if (v != law.none and v >= countOf(ctx, refers)) ctx.fail(t, k, "{s} is {d}, past the {d} rows of table {d}", .{ f.name, v, countOf(ctx, refers), refers }),
+        .row => if (v != lw.schema.none and v >= countOf(ctx, refers)) ctx.fail(t, k, "{s} is {d}, past the {d} rows of table {d}", .{ f.name, v, countOf(ctx, refers), refers }),
         .rows => if (v + wordAt(row, f.offset + 4) > countOf(ctx, refers)) ctx.fail(t, k, "{s} runs past table {d}", .{ f.name, refers }),
         .span => if (v + wordAt(row, f.offset + 4) > pool_len) ctx.fail(t, k, "{s} spans past the pool", .{f.name}),
         .u8, .u16, .u32, .u64, .i16, .i32, .i64, .f32, .f64, .fourcc, .table, .table_id, .undecoded, .text, .code, .classed, .boolean => {},
@@ -454,7 +454,7 @@ fn derivedFieldsInRange(ctx: *Ctx) void {
             const info = rows.describe(t.id());
             const raw = std.mem.sliceAsBytes(ctx.rows(t));
             for (info.fields) |f| {
-                const ty: rows.FieldType = switch (f.type) {
+                const ty: lw.schema.Description.Field.Type = switch (f.type) {
                     .row, .rows => if (f.refers == lw.schema.no_table) continue else f.type,
                     .span, .undecoded, .text => .span,
                     .table, .table_id => .table,
@@ -478,7 +478,7 @@ fn meanings(ctx: *Ctx, t: Table, raw: []const u8) void {
         const sel = for (info.fields) |g| {
             if (std.mem.eql(u8, g.name, name)) break g;
         } else {
-            ctx.fail(t, law.none, "{s} names the selector {s}, which is no field", .{ f.name, name });
+            ctx.fail(t, lw.schema.none, "{s} names the selector {s}, which is no field", .{ f.name, name });
             continue;
         };
         const cases = f.cases;
@@ -495,13 +495,13 @@ fn meanings(ctx: *Ctx, t: Table, raw: []const u8) void {
                 holds(ctx, t, k, f, row, .row, @intCast(s));
             } else if (f.type != .code) {
                 const v = fieldValue(row, f);
-                if (v != 0 and v != law.none) ctx.fail(t, k, "{s} is {d} where its selector {s}, {d}, gives it no meaning", .{ f.name, v, name, s });
+                if (v != 0 and v != lw.schema.none) ctx.fail(t, k, "{s} is {d} where its selector {s}, {d}, gives it no meaning", .{ f.name, v, name, s });
             }
         }
     }
 }
 
-fn selectedMeaningsHold(ctx: *Ctx, comptime layer: rows.Layer) void {
+fn selectedMeaningsHold(ctx: *Ctx, comptime layer: lw.Table.Layer) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == layer) meanings(ctx, t, std.mem.sliceAsBytes(ctx.rows(t)));
     }

@@ -98,7 +98,7 @@ fn dldrWords(ctx: *Ctx) void {
     }
     const kind = viKind(ctx);
     const expected = dfds and (kind == .standard or kind == .facade);
-    if (expected != (dldr != null)) ctx.fail(.section, dldr orelse law.none, "DLDR {s} in a VI of kind {?} that {s} DFDS", .{ if (dldr == null) "absent" else "present", kind, if (dfds) "holds" else "lacks" });
+    if (expected != (dldr != null)) ctx.fail(.section, dldr orelse lw.schema.none, "DLDR {s} in a VI of kind {?} that {s} DFDS", .{ if (dldr == null) "absent" else "present", kind, if (dfds) "holds" else "lacks" });
     const i = dldr orelse return;
     const n = numbers(ctx, ctx.rows(.section)[i]) orelse return;
     if (n.words.len != dldr_words or n.block.rest.len != 0) {

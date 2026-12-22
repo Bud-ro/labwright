@@ -94,7 +94,7 @@ fn objectIdsUnique(ctx: *Ctx) void {
     for (ids, o) |*id, x| id.* = x.oid;
     std.mem.sort(u32, ids, {}, lessU32);
     for (1..ids.len) |i| {
-        if (ids[i] == ids[i - 1] and (i == 1 or ids[i - 2] != ids[i])) ctx.fail(.object, law.none, "oid {d} is held by more than one object", .{ids[i]});
+        if (ids[i] == ids[i - 1] and (i == 1 or ids[i - 2] != ids[i])) ctx.fail(.object, lw.schema.none, "oid {d} is held by more than one object", .{ids[i]});
     }
 }
 
@@ -113,7 +113,7 @@ fn objectBoundsSane(ctx: *Ctx) void {
 fn objectColorsRgb(ctx: *Ctx) void {
     for (ctx.rows(.object), 0..) |o, i| {
         for (colors(o), 0..) |color, k| {
-            if (color != law.none and color > rgb_max) ctx.fail(.object, i, "color {d} is 0x{x}", .{ k, color });
+            if (color != lw.schema.none and color > rgb_max) ctx.fail(.object, i, "color {d} is 0x{x}", .{ k, color });
         }
     }
 }
@@ -162,7 +162,7 @@ fn labelRoles(ctx: *Ctx) void {
 fn summaryNamesRoots(ctx: *Ctx) void {
     const s = ctx.rows(.summary);
     const o = ctx.rows(.object);
-    if (s.len != 1) return ctx.fail(.summary, law.none, "{d} rows", .{s.len});
+    if (s.len != 1) return ctx.fail(.summary, lw.schema.none, "{d} rows", .{s.len});
     if (s[0].diagram.get(o)) |d| if (d.parent != .none or d.heap != .diagram) ctx.fail(.summary, 0, "diagram {d} is not a diagram root", .{s[0].diagram});
     if (s[0].panel.get(o)) |p| if (p.parent != .none or p.heap != .panel) ctx.fail(.summary, 0, "panel {d} is not a panel root", .{s[0].panel});
 }

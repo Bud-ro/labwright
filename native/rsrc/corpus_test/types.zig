@@ -21,7 +21,7 @@ fn heapTypesDecoded(ctx: *Ctx) void {
     }
 }
 
-fn filePool(pools: law.Rows(.type_pool)) ?lw.types.Pool {
+fn filePool(pools: lw.Rows(.type_pool)) ?lw.types.Pool {
     for (pools) |p| {
         if (p.grammar == .pool) return p;
     }
@@ -57,7 +57,7 @@ fn typeIndicesInPool(ctx: *Ctx) void {
     }
 }
 
-fn poolOf(pools: law.Rows(.type_pool), row: usize) ?lw.types.Pool {
+fn poolOf(pools: lw.Rows(.type_pool), row: usize) ?lw.types.Pool {
     for (pools) |p| {
         if (law.inRun(row, p.types.first, p.types.count + p.nested_count)) return p;
     }
@@ -161,7 +161,7 @@ fn typeViewsResolve(ctx: *Ctx) void {
     const types = ctx.rows(.type);
     const views = ctx.rows(.type_view);
     const members = ctx.rows(.type_member);
-    if (views.len != types.len) ctx.fail(.type_view, law.none, "{d} views of {d} types", .{ views.len, types.len });
+    if (views.len != types.len) ctx.fail(.type_view, lw.schema.none, "{d} views of {d} types", .{ views.len, types.len });
     var next: u32 = 0;
     for (views[0..@min(views.len, types.len)], 0..) |v, i| {
         if (!v.members.first.is(next)) ctx.fail(.type_view, i, "members start at {d}, not {d}", .{ v.members.first, next });
@@ -211,7 +211,7 @@ fn typeViewRowsInPool(ctx: *Ctx) void {
     }
 }
 
-fn resolvedCode(types: law.Rows(.type), views: law.Rows(.type_view), row: lw.Optional(lw.Ref(.type))) ?u8 {
+fn resolvedCode(types: lw.Rows(.type), views: lw.Rows(.type_view), row: lw.Optional(lw.Ref(.type))) ?u8 {
     if (row == .none) return null;
     return @backingInt(views[law.num(row)].resolved.at(types).code);
 }

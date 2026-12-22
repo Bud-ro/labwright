@@ -2,19 +2,12 @@ const digest = @import("digest.zig");
 const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
-pub const Table = lw.Table;
-pub const Doc = lw.Doc;
-pub const Status = lw.Edit.Status;
-pub const none = lw.schema.none;
+const Table = lw.Table;
+const Doc = lw.Doc;
+const Status = lw.Edit.Status;
+const none = lw.schema.none;
 
 pub const rows = struct {
-    pub const Table = lw.Table;
-    pub const Status = lw.Edit.Status;
-    pub const Layer = lw.Table.Layer;
-    pub const FieldType = lw.schema.Description.Field.Type;
-    pub const Field = lw.schema.Description.Field;
-    pub const none = lw.schema.none;
-
     pub fn describe(t: u16) *const lw.schema.Description {
         return lw.schema.describe(@fromBackingInt(t));
     }
@@ -24,11 +17,11 @@ pub var pinned_run = true;
 
 pub var pinning = false;
 
-pub const row_align = lw.Table.row_align;
+const row_align = lw.Table.row_align;
 
 const byte_mask = 0xff;
 
-pub const Rows = lw.Rows;
+const Rows = lw.Rows;
 
 pub const KeyForm = enum { number, hex, fourcc, enumeration, table };
 
@@ -41,7 +34,7 @@ pub const Law = struct {
     statement: []const u8,
     needs: []const Table,
     reads: []const Table = &.{},
-    reads_layer: ?rows.Layer = null,
+    reads_layer: ?lw.Table.Layer = null,
     check: ?*const fn (*Ctx) void = null,
     finish: ?*const fn (*Ctx) void = null,
     onFile: ?*const fn (*Ctx, Status) void = null,
@@ -143,7 +136,7 @@ pub fn oom() noreturn {
     std.debug.panic("out of memory", .{});
 }
 
-pub fn layerOf(t: Table) rows.Layer {
+pub fn layerOf(t: Table) lw.Table.Layer {
     return t.layer();
 }
 
@@ -316,7 +309,7 @@ pub var named: Named = .{};
 
 pub var holds: [Table.count][Table.count]bool = @splat(@splat(false));
 
-fn holdRows(t: usize, f: rows.FieldType, refers: u16) void {
+fn holdRows(t: usize, f: lw.schema.Description.Field.Type, refers: u16) void {
     if (f == .rows and refers < Table.count and refers != t) holds[t][refers] = true;
 }
 
@@ -408,6 +401,6 @@ pub fn open(doc: *const Doc, section: lw.Ref(.section)) ?*const Doc {
     return doc.open(section);
 }
 
-pub fn layerOfComptime(comptime t: Table) rows.Layer {
+pub fn layerOfComptime(comptime t: Table) lw.Table.Layer {
     return comptime t.layer();
 }

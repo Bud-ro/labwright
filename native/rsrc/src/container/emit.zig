@@ -14,10 +14,10 @@ const types = @import("../section/types.zig");
 const zlib = @import("zlib.zig");
 const Doc = lw.Doc;
 const Span = lw.Span;
-const Rule = rules.Rule;
+const Rule = lw.container.Rule;
 const gpa = storage.gpa;
 
-pub const EmitForm = lw.Doc.EmitForm;
+const EmitForm = lw.Doc.EmitForm;
 
 const Error = lw.EmitError;
 
@@ -160,7 +160,7 @@ pub fn plan(doc: *const Doc, form: EmitForm) Error!Plan {
 fn payloadOf(doc: *const Doc, form: EmitForm, s: lw.container.Section, devs: *const Deviations, deflater: *zlib.Deflater, scopes: *std.ArrayList(u32)) Error!Payload {
     const compress = form == .stored and s.compressed.set;
     if (adopt.isAdopted(s.body_table)) {
-        var out: adopt.BodyWriter = .{};
+        var out: types.BodyWriter = .{};
         errdefer out.deinit(gpa);
         const tb = types.RowSource.ofDoc(doc, &devs.overrides);
         adopt.encode(&tb, s.body_table, s.body.index(), &out) catch |e| switch (e) {

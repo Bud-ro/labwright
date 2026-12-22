@@ -31,12 +31,12 @@ test "the container's departures from its rules are deviations and are written b
     defer d.release();
     var seen: [rules.rule_count]u32 = @splat(0);
     for (d.held(.deviation)) |dev| seen[@backingInt(dev.rule)] += 1;
-    try testing.expectEqual(1, seen[@backingInt(rules.Rule.header_copy)]);
-    try testing.expectEqual(1, seen[@backingInt(rules.Rule.reserved_words)]);
-    try testing.expectEqual(1, seen[@backingInt(rules.Rule.section_gap)]);
-    try testing.expectEqual(1, seen[@backingInt(rules.Rule.trailing_bytes)]);
-    try testing.expectEqual(2, seen[@backingInt(rules.Rule.descriptor_word16)]);
-    try testing.expectEqual(1, seen[@backingInt(rules.Rule.heap_length)]);
+    try testing.expectEqual(1, seen[@backingInt(lw.container.Rule.header_copy)]);
+    try testing.expectEqual(1, seen[@backingInt(lw.container.Rule.reserved_words)]);
+    try testing.expectEqual(1, seen[@backingInt(lw.container.Rule.section_gap)]);
+    try testing.expectEqual(1, seen[@backingInt(lw.container.Rule.trailing_bytes)]);
+    try testing.expectEqual(2, seen[@backingInt(lw.container.Rule.descriptor_word16)]);
+    try testing.expectEqual(1, seen[@backingInt(lw.container.Rule.heap_length)]);
 }
 
 test "a section that holds a whole image is a nested document" {

@@ -20,7 +20,7 @@ fn heapSectionsAreHeaps(ctx: *Ctx) void {
     }
 }
 
-fn spanField(type_: law.rows.FieldType) bool {
+fn spanField(type_: lw.schema.Description.Field.Type) bool {
     return type_ == .span or type_ == .text or type_ == .undecoded or type_ == .classed;
 }
 
@@ -32,12 +32,12 @@ fn extentsPlaceRows(ctx: *Ctx) void {
         error.TooLarge, error.Damaged => return ctx.fail(.file, 0, "the document does not emit", .{}),
     };
     defer gpa.free(image);
-    var placed: [law.Table.count]std.bit_set.Dynamic = @splat(.{});
+    var placed: [lw.Table.count]std.bit_set.Dynamic = @splat(.{});
     defer for (&placed) |*p| p.deinit(gpa);
-    for (0..law.Table.count) |t| {
+    for (0..lw.Table.count) |t| {
         const info = law.rows.describe(@intCast(t));
         if (info.layer != .stored) continue;
-        const n = (doc.rowBytes(law.Table.of(@intCast(t)).?) catch law.oom()).len / info.row_size;
+        const n = (doc.rowBytes(lw.Table.of(@intCast(t)).?) catch law.oom()).len / info.row_size;
         placed[t] = std.bit_set.Dynamic.initEmpty(gpa, n) catch law.oom();
     }
     const pool = doc.pool();
@@ -57,7 +57,7 @@ fn extentsPlaceRows(ctx: *Ctx) void {
         }
     }
     for (placed, 0..) |p, t| {
-        if (p.bit_length != 0 and p.count() != p.bit_length) ctx.fail(.extent, law.none, "{d} rows of {s} are placed nowhere", .{ p.bit_length - p.count(), law.rows.describe(@intCast(t)).table });
+        if (p.bit_length != 0 and p.count() != p.bit_length) ctx.fail(.extent, lw.schema.none, "{d} rows of {s} are placed nowhere", .{ p.bit_length - p.count(), law.rows.describe(@intCast(t)).table });
     }
 }
 
@@ -148,7 +148,7 @@ fn storedBytesReproduce(ctx: *Ctx) void {
     }
 }
 
-fn emitted(ctx: *Ctx, doc: *const law.Doc, form: lw.Doc.EmitForm) ?[]u8 {
+fn emitted(ctx: *Ctx, doc: *const lw.Doc, form: lw.Doc.EmitForm) ?[]u8 {
     return doc.emit(ctx.worker.gpa, form) catch |e| switch (e) {
         error.OutOfMemory => law.oom(),
         error.TooLarge, error.Damaged => {
@@ -183,7 +183,7 @@ fn gapHolds(in: []const u8, in_end: usize, out: []const u8, out_end: usize) bool
     return if (padded) out.len == parse.padLen(out_end) and std.mem.findNone(u8, out, &.{0}) == null else std.mem.eql(u8, in, out);
 }
 
-fn outsideBodies(ctx: *Ctx, doc: *const law.Doc, in: []const u8, image_at: u32, out: []const u8, depth: u32) void {
+fn outsideBodies(ctx: *Ctx, doc: *const lw.Doc, in: []const u8, image_at: u32, out: []const u8, depth: u32) void {
     const gpa = ctx.worker.gpa;
     const sections = law.rowsUntracked(doc, .section);
     const coverage = law.rowsUntracked(doc, .coverage);
@@ -265,7 +265,7 @@ fn extentsNest(ctx: *Ctx) void {
     const gpa = ctx.worker.gpa;
     const image = emitted(ctx, doc, .inflated) orelse return;
     defer gpa.free(image);
-    var places: [law.Table.count][]Place = @splat(&.{});
+    var places: [lw.Table.count][]Place = @splat(&.{});
     defer for (places) |p| gpa.free(p);
     var open: std.ArrayList(u64) = .empty;
     defer open.deinit(gpa);
@@ -299,7 +299,7 @@ fn extentsNest(ctx: *Ctx) void {
     }
 }
 
-fn cataloged(tag: u32) law.Table {
+fn cataloged(tag: u32) lw.Table {
     const row = lw.catalog.find(.tag, .{ .tag = @fromBackingInt(tag) });
     return if (row) |r| r.body_table else .@"opaque";
 }

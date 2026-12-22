@@ -20,7 +20,8 @@ const Error = error{ NotRsrc, Truncated, Damaged, TooLarge, OutOfMemory };
 const FileError = lw.ParseError;
 
 pub const magic = "RSRC\r\n";
-pub const header_len = rules.header_len;
+pub const header_len = 32;
+// zlinter-disable-next-line one_export - the offset of the data, which follows the header, is a quantity of its own
 pub const data_offset = header_len;
 const max_inflated = 256 << 20;
 const max_depth = 8;
@@ -39,6 +40,7 @@ pub const header = struct {
 };
 
 pub const info = struct {
+    // zlinter-disable-next-line one_export - the offset of the reserved words, which follow the header, is a quantity of its own
     pub const reserved = header_len;
     pub const block_list_rel = 0x2c;
     pub const name_table_rel = 0x30;
