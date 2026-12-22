@@ -116,7 +116,7 @@ fn resizedOpaque(ctx: *Ctx) void {
     const base = Image.of(ctx, doc) orelse return ctx.fail(.file, 0, "the document does not emit", .{});
     defer base.free(ctx);
     const gpa = ctx.worker.gpa;
-    const copy = gpa.dupe(law.types.Opaque, opaques) catch law.oom();
+    const copy = gpa.dupe(lw.container.Opaque, opaques) catch law.oom();
     defer gpa.free(copy);
     const row = law.num(sections[k].body);
     const old = ctx.bytes(opaques[row].bytes);

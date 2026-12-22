@@ -158,7 +158,7 @@ pub fn plan(doc: *const Doc, form: EmitForm) Error!Plan {
     return .{ .doc = doc, .form = form, .devs = devs, .payloads = payloads, .data_order = data_order, .name_offsets = name_offsets, .blocks = blocks, .info_offset = info_offset, .info_size = info_size, .total = total };
 }
 
-fn payloadOf(doc: *const Doc, form: EmitForm, s: api.Section, devs: *const Deviations, deflater: *zlib.Deflater, scopes: *std.ArrayList(u32)) Error!Payload {
+fn payloadOf(doc: *const Doc, form: EmitForm, s: lw.container.Section, devs: *const Deviations, deflater: *zlib.Deflater, scopes: *std.ArrayList(u32)) Error!Payload {
     const compress = form == .stored and s.compressed.set;
     if (adopt.isAdopted(s.body_table)) {
         var out: adopt.BodyWriter = .{};

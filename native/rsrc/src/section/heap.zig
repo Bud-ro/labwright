@@ -673,7 +673,7 @@ pub fn valuesCalledFor(records: []const Record) u64 {
     return n;
 }
 
-pub fn recordExtents(list: *std.ArrayList(api.Extent), records: []const Record, first: u32, items: []const Item, start: u64, scopes: *std.ArrayList(u32)) error{OutOfMemory}!void {
+pub fn recordExtents(list: *std.ArrayList(lw.container.Extent), records: []const Record, first: u32, items: []const Item, start: u64, scopes: *std.ArrayList(u32)) error{OutOfMemory}!void {
     scopes.clearRetainingCapacity();
     var pos = start;
     for (records, 0..) |rec, i| {

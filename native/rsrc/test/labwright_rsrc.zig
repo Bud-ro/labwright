@@ -20,7 +20,7 @@ test "the public module reads tables of every layer, texts in UTF-8 and the head
     try testing.expectEqualStrings("Caf\xe9", d.bytes(summary.title));
     try testing.expectEqual(0, (try d.rows(.node)).len);
     try testing.expectEqual(1, @backingInt(api.NodeKind.primitive));
-    try testing.expectEqual(rules.FaultReason.older_form_not_derived, api.FaultReason.older_form_not_derived);
+    try testing.expectEqual(rules.FaultReason.older_form_not_derived, lw.container.Fault.Reason.older_form_not_derived);
     try testing.expectEqual(0x80000000, @as(u32, @bitCast(lw.sections.SaveRecord.StatusFlags{ .broken_polymorphic_vi = true })));
     const primitives = lw.catalog.rows(.primitive);
     try testing.expectEqual(primitives[5].id, (lw.catalog.find(.primitive, .{ .id = primitives[5].id })).?.id);

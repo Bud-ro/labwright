@@ -10,7 +10,7 @@ const std = @import("std");
 const Doc = doc_file.Doc;
 const Table = api.Table;
 const gpa = doc_file.gpa;
-const UndecodedWhy = api.UndecodedWhy;
+const UndecodedWhy = lw.container.UndecodedRange.Why;
 
 const Reach = [Table.count]bool;
 
@@ -101,10 +101,10 @@ fn unreadPayloads(doc: *const Doc, heap: u32, read_defaults: []const u32) u64 {
     return sum;
 }
 
-pub fn build(doc: *const Doc, lengths: []const u32, read_defaults: []const u32, comptime inner: fn (*const Doc, u32) lw.DeriveError!u64) lw.DeriveError![]api.Coverage {
+pub fn build(doc: *const Doc, lengths: []const u32, read_defaults: []const u32, comptime inner: fn (*const Doc, u32) lw.DeriveError!u64) lw.DeriveError![]lw.container.Coverage {
     const sections = doc.held(.section);
     const reach = reachesUndecoded();
-    const out = try gpa.alloc(api.Coverage, sections.len);
+    const out = try gpa.alloc(lw.container.Coverage, sections.len);
     errdefer gpa.free(out);
     const pooled = try gpa.alloc(u64, sections.len);
     defer gpa.free(pooled);
@@ -124,7 +124,7 @@ pub fn build(doc: *const Doc, lengths: []const u32, read_defaults: []const u32, 
     return out;
 }
 
-fn storedPlaces(doc: *const Doc, out: []api.Coverage) error{OutOfMemory}!void {
+fn storedPlaces(doc: *const Doc, out: []lw.container.Coverage) error{OutOfMemory}!void {
     const sections = doc.held(.section);
     const gaps = try gpa.alloc(?u32, sections.len);
     defer gpa.free(gaps);

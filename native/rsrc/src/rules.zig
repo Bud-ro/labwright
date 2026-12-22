@@ -3,10 +3,11 @@
 //! (`Overrides`), for the encoders of section bodies.
 
 const api = @import("api.zig");
+const lw = @import("labwright_rsrc.zig");
 const std = @import("std");
 const Table = api.Table;
 
-pub const Rule = api.Rule;
+pub const Rule = lw.container.Rule;
 
 pub const rule_count = @typeInfo(Rule).@"enum".field_names.len;
 
@@ -36,7 +37,7 @@ pub const reserved_len = 12;
 const word_len = 4;
 const half_word_len = 2;
 
-pub const FaultReason = api.FaultReason;
+pub const FaultReason = lw.container.Fault.Reason;
 
 const Override = struct { span: api.Span, row: u32 };
 

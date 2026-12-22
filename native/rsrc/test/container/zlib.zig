@@ -44,7 +44,7 @@ test "a compressed section is written inflated, and stored again as a stream tha
     try testing.expectEqualSlices(u8, plain, inflated2);
     var e: ?*internal.edit.Edit = null;
     try testing.expectEqual(api.Status.ok, internal.c.lw_edit_begin(d, &e));
-    var sections = try gpa.dupe(api.Section, d.held(.section));
+    var sections = try gpa.dupe(lw.container.Section, d.held(.section));
     defer gpa.free(sections);
     sections[0].compressed = @bitCast(@as(u16, 2));
     try testing.expectEqual(api.Status.ok, internal.c.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));

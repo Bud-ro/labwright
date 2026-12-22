@@ -93,7 +93,7 @@ const Scratch = struct {
     }
 };
 
-fn parseImage(image: []const u8, wrapper: api.Wrapper, image_at: u32, depth: u32) Error!*Doc {
+fn parseImage(image: []const u8, wrapper: lw.container.File.Wrapper, image_at: u32, depth: u32) Error!*Doc {
     var b: Builder = .{};
     defer b.deinit();
     var scratch: Scratch = .{};
@@ -102,7 +102,7 @@ fn parseImage(image: []const u8, wrapper: api.Wrapper, image_at: u32, depth: u32
     return b.finish();
 }
 
-fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: api.Wrapper, image_at: u32, depth: u32) Error!void {
+fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: lw.container.File.Wrapper, image_at: u32, depth: u32) Error!void {
     if (!std.mem.startsWith(u8, image, magic)) return if (image.len != 0 and std.mem.startsWith(u8, magic, image)) error.Truncated else error.NotRsrc;
     if (image.len < header_len) return error.Truncated;
     if (image.len > std.math.maxInt(u32)) return error.TooLarge;

@@ -3,7 +3,6 @@ const law = @import("law.zig");
 const lw = internal.lw;
 const std = @import("std");
 const Ctx = law.Ctx;
-const types = law.types;
 
 const tag_fpex = law.tag("FPEx");
 const tag_bdex = law.tag("BDEx");
@@ -39,7 +38,7 @@ const not_a_path = "<Not A Path>";
 const fprt_first = 0x0800;
 const while_loop = 0x21;
 
-fn numbers(ctx: *Ctx, s: types.Section) ?struct { block: lw.sections.NumberBlock, words: []const types.Word } {
+fn numbers(ctx: *Ctx, s: lw.container.Section) ?struct { block: lw.sections.NumberBlock, words: []const lw.container.Word } {
     if (s.body_table != .number_block) return null;
     const b = ctx.rows(.number_block)[law.num(s.body)];
     return .{ .block = b, .words = b.words.of(ctx.rows(.word)) };

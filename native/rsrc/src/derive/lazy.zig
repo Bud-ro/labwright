@@ -232,9 +232,9 @@ fn computeUtf8(d: *Doc) Error!void {
         }
     }
     const s = d.held(.summary);
-    const e: api.TextEncoding = if (s.len == 0) .windows_1252 else s[0].text_encoding;
+    const e: lw.container.Summary.TextEncoding = if (s.len == 0) .windows_1252 else s[0].text_encoding;
     const built = try utf8_text.build(d, &tables, e);
-    const block = doc_file.Block.fromSlice(api.Utf8Text, built.rows) catch |err| {
+    const block = doc_file.Block.fromSlice(lw.container.Utf8Text, built.rows) catch |err| {
         if (built.pool) |p| gpa.free(p);
         return err;
     };
@@ -250,7 +250,7 @@ fn computeUtf8(d: *Doc) Error!void {
 
 fn computeExtents(d: *Doc) Error!void {
     const list = try extents.extents(d);
-    d.tables[Table.extent.id()] = try doc_file.Block.fromSlice(api.Extent, list);
+    d.tables[Table.extent.id()] = try doc_file.Block.fromSlice(lw.container.Extent, list);
 }
 
 fn computeUndecoded(d: *Doc) Error!void {
@@ -259,14 +259,14 @@ fn computeUndecoded(d: *Doc) Error!void {
     defer gpa.free(read);
     const records = d.held(.record);
     const value_field = schema.field(.record, .value);
-    var out: std.ArrayList(api.UndecodedRange) = .empty;
+    var out: std.ArrayList(lw.container.UndecodedRange) = .empty;
     defer out.deinit(gpa);
     var section: ?lw.Ref(.section) = null;
     for (d.held(.extent)) |e| {
         if (e.table == .section and e.field_index == .none) section = .of(e.row.index());
         const field = e.field_index.value() orelse continue;
         if (e.len == 0) continue;
-        const why: api.UndecodedWhy = if (schema.describe(e.table).fields[field].type == .undecoded)
+        const why: lw.container.UndecodedRange.Why = if (schema.describe(e.table).fields[field].type == .undecoded)
             .field
         else if (e.table == .record and field == value_field and e.row.index() < records.len)
             coverage.unreadWhy(e.row.at(records), read) orelse continue
@@ -274,7 +274,7 @@ fn computeUndecoded(d: *Doc) Error!void {
             continue;
         try out.append(gpa, .{ .at = e.at, .len = e.len, .section = section.?, .table = e.table, .why = why, .row = e.row });
     }
-    d.tables[Table.undecoded_range.id()] = try doc_file.Block.fromSlice(api.UndecodedRange, try out.toOwnedSlice(gpa));
+    d.tables[Table.undecoded_range.id()] = try doc_file.Block.fromSlice(lw.container.UndecodedRange, try out.toOwnedSlice(gpa));
 }
 
 fn innerCoverage(doc: *const Doc, section: u32) Error!u64 {
@@ -302,7 +302,7 @@ fn computeCoverage(d: *Doc) Error!void {
     defer gpa.free(lengths);
     const read = try readDefaults(d);
     defer gpa.free(read);
-    d.tables[Table.coverage.id()] = try doc_file.Block.fromSlice(api.Coverage, try coverage.build(d, lengths, read, innerCoverage));
+    d.tables[Table.coverage.id()] = try doc_file.Block.fromSlice(lw.container.Coverage, try coverage.build(d, lengths, read, innerCoverage));
 }
 
 fn mut(doc: *const Doc) *Doc {

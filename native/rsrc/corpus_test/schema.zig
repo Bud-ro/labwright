@@ -66,7 +66,7 @@ fn derivedEnumFieldsNamed(ctx: *Ctx) void {
 }
 
 fn fileContent(F: type) bool {
-    return (isEnumeration(F) or isFlagSet(F)) and F != law.types.Rule and F != law.types.FaultReason;
+    return (isEnumeration(F) or isFlagSet(F)) and F != lw.container.Rule and F != lw.container.Fault.Reason;
 }
 
 const Held = struct { types: []const type, first: []const usize, count: usize };

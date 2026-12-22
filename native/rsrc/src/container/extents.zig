@@ -21,7 +21,7 @@ const plan = emit.plan;
 const word = parse.word;
 const info_head = parse.info.entries;
 
-const Extents = std.ArrayList(api.Extent);
+const Extents = std.ArrayList(lw.container.Extent);
 
 fn extent(list: *Extents, table: Table, row: u32, at: u64, len: u64) error{OutOfMemory}!void {
     try list.append(gpa, .{ .table = table, .field_index = .none, .row = .of(row), .at = @intCast(at), .len = @intCast(len) });
@@ -63,7 +63,7 @@ fn ownerDepths() Depths {
     return depths;
 }
 
-fn before(depths: *const Depths, a: api.Extent, b: api.Extent) bool {
+fn before(depths: *const Depths, a: lw.container.Extent, b: lw.container.Extent) bool {
     if (a.at != b.at) return a.at < b.at;
     if (a.len != b.len) return a.len > b.len;
     if (a.field_index != b.field_index and (a.field_index == .none or b.field_index == .none)) return fieldRank(a.field_index) < fieldRank(b.field_index);
@@ -81,7 +81,7 @@ pub fn bodyLengths(doc: *const Doc) Error![]u32 {
     return out;
 }
 
-pub fn extents(doc: *const Doc) Error![]api.Extent {
+pub fn extents(doc: *const Doc) Error![]lw.container.Extent {
     var p = try plan(doc, .inflated);
     defer p.deinit();
     var list: Extents = .empty;
@@ -173,7 +173,7 @@ pub fn extents(doc: *const Doc) Error![]api.Extent {
     }
     if (p.devs.file[@backingInt(Rule.trailing_bytes)]) |t| try extent(&list, .deviation, dev_rows[@backingInt(Rule.trailing_bytes)].?, info + p.info_size, t.len);
     const depths = ownerDepths();
-    std.mem.sort(api.Extent, list.items, &depths, before);
+    std.mem.sort(lw.container.Extent, list.items, &depths, before);
     return list.toOwnedSlice(gpa);
 }
 

@@ -256,8 +256,8 @@ fn writeEnum(c: Ctx, comptime name: []const u8) !void {
             try c.docText(try gen.tableDoc(c.g, schema.of(@field(Table, f))));
         } else try c.doc(name ++ "." ++ f);
         try c.field("role_unknown", gen.roleUnknown(T, f));
-        if (T == api.Rule) {
-            const t = @field(api.Rule.tables, f);
+        if (T == internal.lw.container.Rule) {
+            const t = @field(internal.lw.container.Rule.tables, f);
             try c.field("table", if (t) |x| @tagName(x) else null);
         }
         try j.endObject();

@@ -2,7 +2,6 @@
 //! type of the connector pane.
 
 const adopt = @import("../section/adopt.zig");
-const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const lw = @import("../labwright_rsrc.zig");
 const schema = @import("../schema.zig");
@@ -13,7 +12,7 @@ const Tag = codes.Tag;
 const TypeRow = lw.Optional(lw.Ref(.type));
 const gpa = doc_file.gpa;
 
-fn firstSection(doc: *const Doc, tag: Tag) ?api.Section {
+fn firstSection(doc: *const Doc, tag: Tag) ?lw.container.Section {
     for (doc.held(.section)) |s| {
         if (s.tag == tag) return s;
     }
@@ -83,7 +82,7 @@ fn mainRoot(doc: *const Doc, objects: []const lw.objects.Object, kind: lw.heaps.
     return best;
 }
 
-pub fn build(doc: *const Doc, objects: []const lw.objects.Object, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!api.Summary {
+pub fn build(doc: *const Doc, objects: []const lw.objects.Object, texts: *std.ArrayList(lw.container.Text)) error{OutOfMemory}!lw.container.Summary {
     var out = schema.row(.summary, .{ .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = .windows_1252, .text_encoding_basis = .ascii, .connector = connector(doc) });
     const sections = doc.held(.section);
     const library = doc.held(.file)[0].kind == adopt.library;

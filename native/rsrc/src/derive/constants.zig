@@ -37,8 +37,8 @@ pub const Constants = struct {
     rows: []api.Constant = &.{},
     constant_of: []u32 = &.{},
     control_defaults: []u32 = &.{},
-    dims: []api.Word = &.{},
-    parts: []api.Text = &.{},
+    dims: []lw.container.Word = &.{},
+    parts: []lw.container.Text = &.{},
 
     pub fn deinit(o: *Constants) void {
         gpa.free(o.rows);
@@ -129,8 +129,8 @@ const ConstantBuilder = struct {
     pools: type_view.Pools,
     rowless: bool = false,
     elements: std.ArrayList(api.Constant) = .empty,
-    dims: std.ArrayList(api.Word) = .empty,
-    parts: std.ArrayList(api.Text) = .empty,
+    dims: std.ArrayList(lw.container.Word) = .empty,
+    parts: std.ArrayList(lw.container.Text) = .empty,
 
     const Marks = struct { elements: usize, dims: usize, parts: usize };
 
@@ -525,9 +525,9 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Constants {
         try defaults.append(gpa, @intCast(list.items.len));
         try list.append(gpa, row);
     }
-    var dims: std.ArrayList(api.Word) = .empty;
+    var dims: std.ArrayList(lw.container.Word) = .empty;
     defer dims.deinit(gpa);
-    var parts: std.ArrayList(api.Text) = .empty;
+    var parts: std.ArrayList(lw.container.Text) = .empty;
     defer parts.deinit(gpa);
     var i: usize = 0;
     while (i < list.items.len) : (i += 1) {

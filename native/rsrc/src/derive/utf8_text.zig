@@ -3,13 +3,14 @@
 const api = @import("../api.zig");
 const builtin = @import("builtin");
 const doc_file = @import("../doc.zig");
+const lw = @import("../labwright_rsrc.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
 const utf8 = @import("../text/utf8.zig");
 const Doc = doc_file.Doc;
 const Table = api.Table;
 const Span = api.Span;
-const Encoding = api.TextEncoding;
+const Encoding = lw.container.Summary.TextEncoding;
 const gpa = doc_file.gpa;
 
 fn lessThan(_: void, a: Span, b: Span) bool {
@@ -61,7 +62,7 @@ pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, 
     out.shrinkRetainingCapacity(kept);
 }
 
-const Built = struct { rows: []api.Utf8Text, pool: ?[]u8 };
+const Built = struct { rows: []lw.container.Utf8Text, pool: ?[]u8 };
 
 pub fn build(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, e: Encoding) error{ OutOfMemory, TooLarge }!Built {
     try utf8.load();
@@ -73,7 +74,7 @@ pub fn build(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, e: E
     var bytes: std.ArrayList(u8) = .empty;
     defer bytes.deinit(gpa);
     try bytes.appendSlice(gpa, pool);
-    const out = try gpa.alloc(api.Utf8Text, spans.items.len);
+    const out = try gpa.alloc(lw.container.Utf8Text, spans.items.len);
     errdefer gpa.free(out);
     for (spans.items, out) |s, *o| {
         const text = pool[s.at..][0..s.len];

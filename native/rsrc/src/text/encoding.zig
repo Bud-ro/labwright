@@ -6,11 +6,12 @@ const adopt = @import("../section/adopt.zig");
 const api = @import("../api.zig");
 const codes = @import("../catalog/codes.zig");
 const doc_file = @import("../doc.zig");
+const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
 const Doc = doc_file.Doc;
 const Span = api.Span;
-const Encoding = api.TextEncoding;
-const Basis = api.TextEncodingBasis;
+const Encoding = lw.container.Summary.TextEncoding;
+const Basis = lw.container.Summary.TextEncodingBasis;
 
 pub const Verdict = struct { encoding: Encoding, basis: Basis, contested: bool = false };
 

@@ -1,7 +1,6 @@
 //! DRAFT: Builds `link_name` and `link_path`: the first qualified name of each link, and the base and
 //! components of each path a link holds. `decode` reads the paths of nodes too.
 
-const api = @import("../api.zig");
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
 const types = @import("../section/types.zig");
@@ -21,7 +20,7 @@ fn baseOf(raw: u16) Base {
     return if (raw < @backingInt(Base.other)) @fromBackingInt(raw) else .other;
 }
 
-pub fn decode(bytes: []const u8, at: u32, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!Base {
+pub fn decode(bytes: []const u8, at: u32, texts: *std.ArrayList(lw.container.Text)) error{OutOfMemory}!Base {
     if (bytes.len == 0) return .none;
     if (bytes.len < body.components_at) return .other;
     const count = be16(bytes, body.count_at);
@@ -49,7 +48,7 @@ pub fn names(doc: *const Doc) error{OutOfMemory}![]lw.links.Name {
     return out;
 }
 
-pub fn build(doc: *const Doc, texts: *std.ArrayList(api.Text)) error{OutOfMemory}![]lw.links.Path {
+pub fn build(doc: *const Doc, texts: *std.ArrayList(lw.container.Text)) error{OutOfMemory}![]lw.links.Path {
     const pool = doc.storedPool();
     const parts = doc.held(.link_part);
     var out: std.ArrayList(lw.links.Path) = .empty;

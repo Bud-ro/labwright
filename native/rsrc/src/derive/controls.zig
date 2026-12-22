@@ -19,7 +19,7 @@ const bubble_depth = 12;
 pub const Controls = struct {
     rows: []lw.objects.Control = &.{},
     control_of: []u32 = &.{},
-    items: []api.Text = &.{},
+    items: []lw.container.Text = &.{},
 
     pub fn deinit(o: *Controls) void {
         gpa.free(o.items);
@@ -64,7 +64,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Controls {
     const control_of = try gpa.alloc(u32, c.objects.len);
     errdefer gpa.free(control_of);
     @memset(control_of, none);
-    var items: std.ArrayList(api.Text) = .empty;
+    var items: std.ArrayList(lw.container.Text) = .empty;
     defer items.deinit(gpa);
     var typed: std.ArrayList(u32) = .empty;
     defer typed.deinit(gpa);
@@ -154,7 +154,7 @@ fn itemSource(c: *const ObjectGraph, display: u32) u32 {
     return none;
 }
 
-fn parseItems(c: *const ObjectGraph, r: u32, out: *std.ArrayList(api.Text)) error{OutOfMemory}!void {
+fn parseItems(c: *const ObjectGraph, r: u32, out: *std.ArrayList(lw.container.Text)) error{OutOfMemory}!void {
     const rec = c.records[c.facts[r].string_table];
     const bytes = c.pool[rec.value..][0..rec.extent];
     var i: usize = 0;

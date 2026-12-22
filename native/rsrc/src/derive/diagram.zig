@@ -56,7 +56,7 @@ fn block(T: type, items: []const T) error{OutOfMemory}!*Block {
     return Block.fromSlice(T, owned);
 }
 
-fn linkBlocks(doc: *const Doc, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!LinkGroup {
+fn linkBlocks(doc: *const Doc, texts: *std.ArrayList(lw.container.Text)) error{OutOfMemory}!LinkGroup {
     var out: LinkGroup = .{};
     errdefer out.release();
     out.put(.link_name, try Block.fromSlice(lw.links.Name, try paths.names(doc)));
@@ -65,14 +65,14 @@ fn linkBlocks(doc: *const Doc, texts: *std.ArrayList(api.Text)) error{OutOfMemor
 }
 
 pub fn links(doc: *const Doc) error{OutOfMemory}!LinkGroup {
-    var texts: std.ArrayList(api.Text) = .empty;
+    var texts: std.ArrayList(lw.container.Text) = .empty;
     defer texts.deinit(gpa);
     return linkBlocks(doc, &texts);
 }
 
-fn summaryBlocks(doc: *const Doc, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!SummaryGroup {
+fn summaryBlocks(doc: *const Doc, texts: *std.ArrayList(lw.container.Text)) error{OutOfMemory}!SummaryGroup {
     var out: SummaryGroup = .{};
-    out.put(.summary, try block(api.Summary, &.{try summary.build(doc, doc.held(.object), texts)}));
+    out.put(.summary, try block(lw.container.Summary, &.{try summary.build(doc, doc.held(.object), texts)}));
     return out;
 }
 
@@ -104,7 +104,7 @@ fn constantBlocks(k: *const constants_file.Constants) error{OutOfMemory}!Constan
     var out: ConstantGroup = .{};
     errdefer out.release();
     out.put(.constant, try block(api.Constant, k.rows));
-    out.put(.derived_word, try block(api.Word, k.dims));
+    out.put(.derived_word, try block(lw.container.Word, k.dims));
     return out;
 }
 
@@ -133,7 +133,7 @@ pub fn compute(graph: *const ObjectGraph, reach: Reach) error{OutOfMemory}!Resul
     for (controls.rows, constants.control_defaults) |*row, v| row.default_value = .of(v);
     var nodes = try nodes_file.build(graph, &attach, &structures, &constants);
     defer nodes.deinit();
-    var derived_texts: std.ArrayList(api.Text) = .empty;
+    var derived_texts: std.ArrayList(lw.container.Text) = .empty;
     defer derived_texts.deinit(gpa);
     var out: Result = .{};
     errdefer out.release();
@@ -163,7 +163,7 @@ pub fn compute(graph: *const ObjectGraph, reach: Reach) error{OutOfMemory}!Resul
     if (reach == .all) try wireUp(graph, &attach, &structures, &constants, &controls, &nodes, &out);
     out.graph.put(.node, try block(api.Node, nodes.nodes.items));
     out.graph.put(.terminal, try block(api.Terminal, nodes.terminals.items));
-    out.graph.put(.derived_text, try block(api.Text, derived_texts.items));
+    out.graph.put(.derived_text, try block(lw.container.Text, derived_texts.items));
     try settleEncoding(doc, &out);
     return out;
 }
@@ -179,7 +179,7 @@ fn settleEncoding(doc: *const Doc, out: *Result) error{OutOfMemory}!void {
     defer spans.deinit(gpa);
     try utf8_text.textSpans(doc, &tables, &spans);
     const verdict = encoding.ofDocument(doc, spans.items);
-    const row: *api.Summary = @ptrCast(@alignCast(out.summary.get(.summary).?.bytes.ptr));
+    const row: *lw.container.Summary = @ptrCast(@alignCast(out.summary.get(.summary).?.bytes.ptr));
     row.text_encoding = @fromBackingInt(@backingInt(verdict.encoding));
     row.text_encoding_basis = @fromBackingInt(@backingInt(verdict.basis));
 }

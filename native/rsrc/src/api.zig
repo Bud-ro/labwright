@@ -8,7 +8,6 @@ const schema = @import("schema.zig");
 pub const derived_where_to_start = @import("api/derived.zig");
 pub const editing = @import("api/editing.zig");
 pub const header = @import("api/header.zig");
-pub const stored_the_container = @import("api/stored/container.zig");
 
 pub const none = schema.none;
 pub const no_table = schema.no_table;
@@ -24,14 +23,10 @@ pub const VersionStage = lw.VersionWord.Stage;
 
 pub const EmitForm = @import("doc.zig").EmitForm;
 
-pub const Rule = editing.Rule;
 pub const Refusal = editing.Refusal;
 
 pub const Table = lw.Table;
 
-pub const TextEncoding = derived_where_to_start.TextEncoding;
-pub const TextEncodingBasis = derived_where_to_start.TextEncodingBasis;
-pub const Summary = derived_where_to_start.Summary;
 pub const NodeKind = derived_where_to_start.NodeKind;
 pub const BorderKind = derived_where_to_start.BorderKind;
 pub const Node = derived_where_to_start.Node;
@@ -58,22 +53,3 @@ pub const Frame = derived_where_to_start.Frame;
 pub const CaseTextForm = derived_where_to_start.CaseTextForm;
 pub const Bound = derived_where_to_start.Bound;
 pub const CaseRange = derived_where_to_start.CaseRange;
-pub const Utf8Text = derived_where_to_start.Utf8Text;
-pub const Coverage = derived_where_to_start.Coverage;
-pub const FaultReason = derived_where_to_start.FaultReason;
-pub const Fault = derived_where_to_start.Fault;
-pub const Extent = derived_where_to_start.Extent;
-pub const UndecodedWhy = derived_where_to_start.UndecodedWhy;
-pub const UndecodedRange = derived_where_to_start.UndecodedRange;
-
-pub const Wrapper = stored_the_container.Wrapper;
-pub const File = stored_the_container.File;
-pub const Section = stored_the_container.Section;
-pub const Opaque = stored_the_container.Opaque;
-pub const Deviation = stored_the_container.Deviation;
-pub const Word = stored_the_container.Word;
-pub const word = stored_the_container.word;
-pub const derived_word = stored_the_container.derived_word;
-pub const Text = stored_the_container.Text;
-pub const text = stored_the_container.text;
-pub const derived_text = stored_the_container.derived_text;

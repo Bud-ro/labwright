@@ -771,7 +771,7 @@ fn writeEnum(g: *Gen, comptime name: []const u8) !void {
         inline for (info.field_names, info.field_values, 0..) |f, v, i| {
             const sep = if (i + 1 == info.field_names.len) "" else ",";
             const suffix = comptime marks(T, f);
-            const extra = if (T == api.Rule) try ruleTable(g.arena, @field(T, f)) else "";
+            const extra = if (T == lw.container.Rule) try ruleTable(g.arena, @field(T, f)) else "";
             try members.append(g.arena, .{ .decl = try g.arena.print("  {s}{s} = {d}{s}", .{ prefix, try upper(g.arena, unquote(f)), v, sep }), .doc = try withSuffix(g.arena, g.doc(name ++ "." ++ f), "", try g.arena.print("{s}{s}", .{ extra, suffix })) });
         }
     }
@@ -780,10 +780,10 @@ fn writeEnum(g: *Gen, comptime name: []const u8) !void {
     if (T == Table) try writeRowTypes(g);
 }
 
-fn ruleTable(arena: std.mem.Allocator, r: api.Rule) ![]const u8 {
-    inline for (@typeInfo(api.Rule).@"enum".field_names) |f| {
-        if (r == @field(api.Rule, f)) {
-            const t = @field(api.Rule.tables, f) orelse return "";
+fn ruleTable(arena: std.mem.Allocator, r: lw.container.Rule) ![]const u8 {
+    inline for (@typeInfo(lw.container.Rule).@"enum".field_names) |f| {
+        if (r == @field(lw.container.Rule, f)) {
+            const t = @field(lw.container.Rule.tables, f) orelse return "";
             return arena.print(" (rows of LW_T_{s})", .{try upper(arena, @tagName(t))});
         }
     }

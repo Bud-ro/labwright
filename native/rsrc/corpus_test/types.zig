@@ -257,7 +257,7 @@ const auto_ref_entry_words = 5;
 const auto_ref_ids = [_][]const u32{ &.{ 1, 4 }, &.{ 1, 2, 4 } };
 const assembly_version = ", Version=";
 
-fn autoRefIdsKnown(extra: []const law.types.Word, n: usize) bool {
+fn autoRefIdsKnown(extra: []const lw.container.Word, n: usize) bool {
     for (auto_ref_ids) |ids| {
         if (ids.len != n) continue;
         for (ids, 0..) |id, k| {

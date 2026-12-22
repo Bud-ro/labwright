@@ -203,7 +203,7 @@ pub fn fourcc(comptime s: *const [4]u8) lw.Fourcc {
     return @fromBackingInt(std.mem.readInt(u32, s, .big));
 }
 
-pub fn tag(comptime s: *const [4]u8) @FieldType(types.Section, "tag") {
+pub fn tag(comptime s: *const [4]u8) @FieldType(lw.container.Section, "tag") {
     return @fromBackingInt(std.mem.readInt(u32, s, .big));
 }
 

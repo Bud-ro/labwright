@@ -61,7 +61,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     try testing.expectEqual(rules.Rule.record_scope, refusal.rule);
 
     try testing.expectEqual(api.Status.ok, internal.c.lw_edit_begin(base, &e));
-    const sections = try gpa.dupe(api.Section, base.held(.section));
+    const sections = try gpa.dupe(lw.container.Section, base.held(.section));
     defer gpa.free(sections);
     sections[1].data_order = 0;
     try testing.expectEqual(api.Status.ok, internal.c.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));

@@ -19,8 +19,8 @@ const class_instance: u32 = @backingInt(types.RefnumKind.class_instance);
 pub const Types = struct {
     types: []const lw.types.Type,
     pools: []const lw.types.Pool,
-    words: []const api.Word,
-    texts: []const api.Text,
+    words: []const lw.container.Word,
+    texts: []const lw.container.Text,
     pool: []const u8,
 
     pub fn of(c: *const ObjectGraph) Types {

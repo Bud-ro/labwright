@@ -297,7 +297,7 @@ pub const lw_emit_form = names(doc_file.EmitForm);
 
 /// DRAFT: Editing
 pub const editing: Note = .heading;
-pub const lw_rule = names(api.editing.Rule);
+pub const lw_rule = names(lw.container.Rule);
 pub const lw_refusal = names(api.editing.Refusal);
 
 /// DRAFT: Tables
@@ -306,9 +306,9 @@ pub const lw_table = names(lw.Table);
 
 /// DRAFT: DERIVED: where to start
 pub const derived_where_to_start: Note = .heading;
-pub const lw_text_encoding = names(api.derived_where_to_start.TextEncoding);
-pub const lw_text_encoding_basis = names(api.derived_where_to_start.TextEncodingBasis);
-pub const lw_summary = names(api.derived_where_to_start.Summary);
+pub const lw_text_encoding = names(lw.container.Summary.TextEncoding);
+pub const lw_text_encoding_basis = names(lw.container.Summary.TextEncodingBasis);
+pub const lw_summary = names(lw.container.Summary);
 pub const lw_carries_basis = names(lw.objects.Object.CarriesBasis);
 pub const lw_class_role = names(lw.catalog.Class.Role);
 pub const lw_heap_kind = names(lw.heaps.Heap.Kind);
@@ -358,23 +358,23 @@ pub const lw_case_text_form = names(api.derived_where_to_start.CaseTextForm);
 pub const lw_bound = names(api.derived_where_to_start.Bound);
 pub const lw_case_range = names(api.derived_where_to_start.CaseRange);
 pub const lw_reference = names(lw.objects.Reference);
-pub const lw_utf8_text = names(api.derived_where_to_start.Utf8Text);
-pub const lw_coverage = names(api.derived_where_to_start.Coverage);
-pub const lw_fault_reason = names(api.derived_where_to_start.FaultReason);
-pub const lw_fault = names(api.derived_where_to_start.Fault);
-pub const lw_extent = names(api.derived_where_to_start.Extent);
-pub const lw_undecoded_why = names(api.derived_where_to_start.UndecodedWhy);
-pub const lw_undecoded_range = names(api.derived_where_to_start.UndecodedRange);
+pub const lw_utf8_text = names(lw.container.Utf8Text);
+pub const lw_coverage = names(lw.container.Coverage);
+pub const lw_fault_reason = names(lw.container.Fault.Reason);
+pub const lw_fault = names(lw.container.Fault);
+pub const lw_extent = names(lw.container.Extent);
+pub const lw_undecoded_why = names(lw.container.UndecodedRange.Why);
+pub const lw_undecoded_range = names(lw.container.UndecodedRange);
 
 /// DRAFT: STORED: the container
 pub const stored_the_container: Note = .heading;
-pub const lw_wrapper = names(api.stored_the_container.Wrapper);
-pub const lw_file = names(api.stored_the_container.File);
-pub const lw_section = names(api.stored_the_container.Section);
-pub const lw_opaque = names(api.stored_the_container.Opaque);
-pub const lw_deviation = names(api.stored_the_container.Deviation);
-pub const lw_word = names(api.stored_the_container.Word);
-pub const lw_text = names(api.stored_the_container.Text);
+pub const lw_wrapper = names(lw.container.File.Wrapper);
+pub const lw_file = names(lw.container.File);
+pub const lw_section = names(lw.container.Section);
+pub const lw_opaque = names(lw.container.Opaque);
+pub const lw_deviation = names(lw.container.Deviation);
+pub const lw_word = names(lw.container.Word);
+pub const lw_text = names(lw.container.Text);
 
 /// DRAFT: STORED: the heaps
 pub const stored_the_heaps: Note = .heading;

@@ -1,12 +1,12 @@
 //! DRAFT: Converts text in a code page to UTF-8, reading it as Windows-1252 when the code page does not read
 //! it. `load` inflates the double-byte tables of `code_pages.zig` once, before the first conversion.
 
-const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
+const lw = @import("../labwright_rsrc.zig");
 const pages = @import("code_pages.zig");
 const std = @import("std");
 const zlib = @import("../container/zlib.zig");
-const Encoding = api.TextEncoding;
+const Encoding = lw.container.Summary.TextEncoding;
 const gpa = doc_file.gpa;
 
 extern fn libdeflate_deflate_decompress(d: *zlib.Decompressor, in: [*]const u8, in_len: usize, out: [*]u8, out_len: usize, actual: ?*usize) zlib.Result;
