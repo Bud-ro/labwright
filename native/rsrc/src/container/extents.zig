@@ -5,6 +5,7 @@ const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const emit = @import("emit.zig");
 const heap = @import("../section/heap.zig");
+const lw = @import("../labwright_rsrc.zig");
 const parse = @import("parse.zig");
 const rules = @import("../rules.zig");
 const schema = @import("../schema.zig");
@@ -12,9 +13,9 @@ const std = @import("std");
 const types = @import("../section/types.zig");
 const Doc = doc_file.Doc;
 const Table = api.Table;
-const FieldType = schema.FieldType;
+const FieldType = schema.Description.Field.Type;
 const Rule = rules.Rule;
-const Error = emit.Error;
+const Error = lw.EmitError;
 const gpa = doc_file.gpa;
 const plan = emit.plan;
 const word = parse.word;
@@ -26,11 +27,11 @@ fn extent(list: *Extents, table: Table, row: u32, at: u64, len: u64) error{OutOf
     try list.append(gpa, .{ .table = table, .field_index = .none, .row = .of(row), .at = @intCast(at), .len = @intCast(len) });
 }
 
-fn fieldExtent(list: *Extents, comptime table: Table, row: u32, comptime field: std.meta.FieldEnum(api.Row(table)), at: u64, len: u64) error{OutOfMemory}!void {
+fn fieldExtent(list: *Extents, comptime table: Table, row: u32, comptime field: std.meta.FieldEnum(lw.Row(table)), at: u64, len: u64) error{OutOfMemory}!void {
     try list.append(gpa, .{ .table = table, .field_index = .of(schema.field(table, field)), .row = .of(row), .at = @intCast(at), .len = @intCast(len) });
 }
 
-fn fieldRank(field: api.Optional(u16)) u32 {
+fn fieldRank(field: lw.Optional(u16)) u32 {
     return if (field.value()) |f| @as(u32, f) + 1 else 0;
 }
 

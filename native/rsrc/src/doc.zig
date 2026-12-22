@@ -6,7 +6,9 @@ const api = @import("api.zig");
 const emit_file = @import("container/emit.zig");
 const keys = @import("keys.zig");
 const lazy = @import("derive/lazy.zig");
+const lw = @import("labwright_rsrc.zig");
 const parse = @import("container/parse.zig").parseFile;
+const schema = @import("schema.zig");
 const std = @import("std");
 const Table = api.Table;
 const Span = api.Span;
@@ -14,9 +16,9 @@ const Refs = std.atomic.Value(u32);
 
 /// DRAFT: The allocator of every document, block and pool.
 pub const gpa = std.heap.c_allocator;
-/// DRAFT: Why building a derived table fails.
-pub const DeriveError = error{ OutOfMemory, TooLarge, Damaged };
-pub const row_align = api.table.row_align;
+const DeriveError = lw.DeriveError;
+const Rows = lw.Rows;
+const row_align = lw.Table.row_align;
 
 /// DRAFT: How lw_emit writes compressed sections.
 pub const EmitForm = enum(i32) {
@@ -27,11 +29,6 @@ pub const EmitForm = enum(i32) {
     inflated,
     _,
 };
-
-/// DRAFT: The rows of table `t`.
-pub fn Rows(comptime t: Table) type {
-    return []align(row_align) const api.Row(t);
-}
 
 /// DRAFT: What `Doc.rows` gives for `t`: the rows of a stored table, or of a derived one or an error.
 pub fn RowsOf(comptime t: Table) type {
@@ -79,11 +76,11 @@ pub const Block = struct {
 };
 
 /// DRAFT: The blocks of the tables that `b` builds, in table order.
-pub fn Group(comptime b: api.table.Build) type {
+pub fn Group(comptime b: schema.Build) type {
     return struct {
         blocks: [tables.len]?*Block = @splat(null),
 
-        pub const tables = api.table.builtBy(api, b);
+        pub const tables = schema.builtBy(b);
 
         fn slot(comptime t: Table) usize {
             return std.mem.findScalar(Table, tables, t) orelse @compileError(@tagName(t) ++ " is not built by " ++ @tagName(b));
@@ -196,7 +193,7 @@ pub const Doc = struct {
     /// DRAFT: The document inside a section that holds a whole file, or null when the section holds none.
     /// Unlike `lw_open`, it is held by the caller, as a document `parse` gives is, who releases it;
     /// it stays valid after the outer document is released.
-    pub fn open(doc: *const Doc, section: api.Ref(.section)) ?*Doc {
+    pub fn open(doc: *const Doc, section: lw.Ref(.section)) ?*Doc {
         const found = doc.innerOf(@backingInt(section)) orelse return null;
         found.retain();
         return found;
@@ -207,7 +204,7 @@ pub const Doc = struct {
     /// 4 GiB, or `error.Damaged` when the stored tables do not describe a file. A catalog table is
     /// read with `catalog`.
     pub fn rows(doc: *const Doc, comptime t: Table) RowsOf(t) {
-        if (comptime api.metaOf(t).layer == .catalog) @compileError(@tagName(t) ++ " is a catalog table: read it with catalog(." ++ @tagName(t) ++ ")");
+        if (comptime schema.of(t).layer == .catalog) @compileError(@tagName(t) ++ " is a catalog table: read it with catalog(." ++ @tagName(t) ++ ")");
         if (comptime t.isStored()) return lazy.held(doc, t).asRows(t);
         return (try lazy.table(doc, t)).asRows(t);
     }
@@ -246,7 +243,7 @@ pub const Doc = struct {
 
     /// DRAFT: A text of this document's rows in UTF-8. It fails as `rows(.utf8_text)` does, the first time
     /// that table is computed.
-    pub fn text(doc: *const Doc, span: api.table.TextSpan) DeriveError![]const u8 {
+    pub fn text(doc: *const Doc, span: lw.Span.Text) DeriveError![]const u8 {
         const all = try doc.rows(.utf8_text);
         var lo: usize = 0;
         var hi: usize = all.len;
@@ -260,38 +257,38 @@ pub const Doc = struct {
     }
 
     /// DRAFT: The rows of `t` whose `field` holds `value`, found by bisection: `field` is one whose rows are
-    /// in non-decreasing order (`api.metaOf(t).sorted`). Fails as `rows` does.
-    pub fn rowsBy(doc: *const Doc, comptime t: Table, comptime field: []const u8, value: @FieldType(api.Row(t), field)) RowsOf(t) {
+    /// in non-decreasing order (`schema.of(t).sorted`). Fails as `rows` does.
+    pub fn rowsBy(doc: *const Doc, comptime t: Table, comptime field: []const u8, value: @FieldType(lw.Row(t), field)) RowsOf(t) {
         comptime {
-            for (api.metaOf(t).sorted) |name| {
+            for (schema.of(t).sorted) |name| {
                 if (std.mem.eql(u8, name, field)) break;
             } else @compileError(@tagName(t) ++ "." ++ field ++ " is not sorted");
         }
         const all = if (comptime t.isStored()) doc.rows(t) else try doc.rows(t);
         const order = struct {
-            fn below(key: u64, r: api.Row(t)) std.math.Order {
+            fn below(key: u64, r: lw.Row(t)) std.math.Order {
                 return std.math.order(key, sortKey(@field(r, field)));
             }
-            fn above(key: u64, r: api.Row(t)) std.math.Order {
+            fn above(key: u64, r: lw.Row(t)) std.math.Order {
                 return if (sortKey(@field(r, field)) <= key) .gt else .lt;
             }
         };
         const key = sortKey(value);
-        const lo = std.sort.lowerBound(api.Row(t), all, key, order.below);
-        const hi = lo + std.sort.lowerBound(api.Row(t), all[lo..], key, order.above);
+        const lo = std.sort.lowerBound(lw.Row(t), all, key, order.below);
+        const hi = lo + std.sort.lowerBound(lw.Row(t), all[lo..], key, order.above);
         return all[lo..hi];
     }
 
     /// DRAFT: The row of `t` whose key is `key`, or null.
-    pub fn find(doc: *const Doc, comptime t: Table, key: api.table.KeyOf(api, t)) DeriveError!?api.Ref(t) {
-        return if (keys.find(t, try lazy.table(doc, t), api.table.packKey(api, t, key))) |r| .of(r) else null;
+    pub fn find(doc: *const Doc, comptime t: Table, key: schema.KeyOf(t)) DeriveError!?lw.Ref(t) {
+        return if (keys.find(t, try lazy.table(doc, t), schema.packKey(t, key))) |r| .of(r) else null;
     }
 
     /// DRAFT: The file the stored tables describe, as `lw_emit` writes it. `error.TooLarge` when it would
     /// pass 4 GiB; `error.Damaged` when the stored tables do not describe a file, which no document
     /// that `parse` or an edit gives has. The bytes are allocated with `allocator` and belong to the
     /// caller, who frees them with `allocator.free`.
-    pub fn emit(doc: *const Doc, allocator: std.mem.Allocator, form: EmitForm) emit_file.Error![]u8 {
+    pub fn emit(doc: *const Doc, allocator: std.mem.Allocator, form: EmitForm) lw.EmitError![]u8 {
         var p = try emit_file.plan(doc, form);
         defer p.deinit();
         const out = try allocator.alloc(u8, @intCast(p.total));
@@ -310,9 +307,9 @@ pub const Doc = struct {
     }
 
     /// DRAFT: The rows table `t` holds now, without building it: none for a derived table not yet built.
-    pub fn held(doc: *const Doc, comptime t: Table) []const api.Row(t) {
+    pub fn held(doc: *const Doc, comptime t: Table) []const lw.Row(t) {
         const block = doc.tables[t.id()] orelse return &.{};
-        const ptr: [*]const api.Row(t) = @ptrCast(block.bytes.ptr);
+        const ptr: [*]const lw.Row(t) = @ptrCast(block.bytes.ptr);
         return ptr[0..block.count];
     }
 

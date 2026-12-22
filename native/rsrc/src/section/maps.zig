@@ -3,6 +3,7 @@
 
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
+const schema = @import("../schema.zig");
 const types = @import("types.zig");
 const be16 = types.be16;
 const be32 = types.be32;
@@ -126,7 +127,7 @@ pub fn encodeMap(v: *const types.View, pools: []const api.TypePool, entries: []c
 }
 
 pub fn decodeHeapTypes(b: *Builder, data: []const u8, base: u32, section: u32) types.Error!u32 {
-    var row = api.row(.heap_type_list, .{ .section = .of(section), .form = .other, .words = .{ .first = .of(b.tables.word.items.len), .count = 0 } });
+    var row = schema.row(.heap_type_list, .{ .section = .of(section), .form = .other, .words = .{ .first = .of(b.tables.word.items.len), .count = 0 } });
     if (data.len == word_len) {
         row.form = .word;
         row.a = be16(data, 0);

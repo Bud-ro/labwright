@@ -95,12 +95,12 @@ pub fn heapBody(records: []const u8) ![]u8 {
     return body;
 }
 
-pub fn catalogText(s: lw.CatalogSpan) []const u8 {
+pub fn catalogText(s: lw.Span.Catalog) []const u8 {
     return lw.catalogPool()[s.at..][0..s.len];
 }
 
-pub fn fieldOf(t: Table, name: []const u8) api.Optional(u16) {
-    return .from(internal.schema.fieldIndex(t, name));
+pub fn fieldOf(t: Table, name: []const u8) lw.Optional(u16) {
+    return .from(lw.schema.fieldIndex(t, name));
 }
 
 pub fn parseBytes(bytes: []const u8) !*Doc {

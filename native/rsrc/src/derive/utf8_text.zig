@@ -26,7 +26,7 @@ pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, 
         if (info.layer == .catalog) continue;
         const block = tables[t] orelse continue;
         for (info.fields) |f| {
-            const selector: ?schema.Field = if (f.selector) |name| for (info.fields) |g| {
+            const selector: ?schema.Description.Field = if (f.selector) |name| for (info.fields) |g| {
                 if (std.mem.eql(u8, g.name, name)) break g;
             } else null else null;
             const by_case = for (f.cases) |c| {

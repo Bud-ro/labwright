@@ -5,12 +5,14 @@
 const api = @import("../api.zig");
 const classes = @import("classes.zig");
 const codes = @import("codes.zig");
+const ErasedRows = @import("../erased.zig").ErasedRows;
+const lw = @import("../labwright_rsrc.zig");
 const primitives = @import("primitives.zig");
 const schema = @import("../schema.zig");
 const Table = api.Table;
 
 fn isText(T: type) bool {
-    return T == api.table.CatalogText;
+    return T == lw.Span.Catalog;
 }
 
 fn textCount(Row: type) usize {
@@ -36,7 +38,7 @@ pub const sources = .{
 };
 
 comptime {
-    for (api.table.tableMetas(api)) |m| {
+    for (schema.all) |m| {
         var n = 0;
         for (sources) |s| n += @intFromBool(s[0] == m.table);
         if (n != @intFromBool(m.layer == .catalog)) @compileError(@tagName(m.table) ++ " is not a catalog table with one source, or a table of another layer with none");
@@ -61,7 +63,7 @@ fn baseOf(comptime k: usize) u32 {
 }
 
 fn RowOf(comptime k: usize) type {
-    const Row = api.Row(sources[k][0]);
+    const Row = lw.Row(sources[k][0]);
     if (@TypeOf(sources[k][1][0].row) != Row) @compileError("the entries of " ++ @tagName(sources[k][0]) ++ " are not its rows");
     return Row;
 }
@@ -112,17 +114,17 @@ fn Placed(comptime t: Table) type {
 }
 
 /// DRAFT: The rows of catalog table `t`, their texts placed in the pool.
-pub fn rows(comptime t: Table) []const api.Row(t) {
+pub fn rows(comptime t: Table) []const lw.Row(t) {
     return &Placed(t).all;
 }
 
 const erased = blk: {
-    var out: [Table.count]schema.ErasedRows = @splat(.{ .ptr = null, .count = 0 });
+    var out: [Table.count]ErasedRows = @splat(.{ .ptr = null, .count = 0 });
     for (sources) |source| out[source[0].id()] = .of(rows(source[0]));
     break :blk out;
 };
 
 /// DRAFT: The rows of catalog table `t`, as `lw_rows` gives them; none for a table of another layer.
-pub fn erasedRows(t: Table) schema.ErasedRows {
+pub fn erasedRows(t: Table) ErasedRows {
     return erased[t.id()];
 }

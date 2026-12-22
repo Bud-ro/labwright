@@ -68,13 +68,13 @@ const std = @import("std");
 const c = internal.c;
 const lw = internal.lw;
 const api = lw.api;
-const table = api.table;
+const schema = lw.schema;
 const Table = api.Table;
-const OpenTable = table.Open(Table);
+const OpenTable = schema.Open(Table);
 const Ast = std.zig.Ast;
 
 pub const c_header = "labwright_rsrc.h";
-pub const metas = table.tableMetas(api);
+pub const metas = schema.all;
 const entries = @typeInfo(c).@"struct".decl_names;
 
 /// DRAFT: Every C declaration in header order: each entry of `c.zig` that is one, and after a struct the
@@ -314,7 +314,7 @@ fn tableKey(arena: std.mem.Allocator, t: []const u8) ![]const u8 {
 }
 
 /// DRAFT: The doc comment of table `m`: of its `Meta` when it shares its row struct, else of the struct.
-pub fn tableDoc(g: *Gen, comptime m: table.TableMeta(Table)) ![]const u8 {
+pub fn tableDoc(g: *Gen, comptime m: schema.Entry) ![]const u8 {
     return if (m.shared) g.doc(try tableKey(g.arena, @tagName(m.table))) else g.doc(comptime apiName(m.row).?);
 }
 
@@ -382,8 +382,8 @@ fn pascal(comptime snake_name: []const u8) []const u8 {
     return out;
 }
 
-pub fn formOf(T: type) table.Form(Table) {
-    return table.formOf(Table, T);
+pub fn formOf(T: type) schema.Form {
+    return schema.formOf(T);
 }
 
 /// DRAFT: The entry of `c.zig` that names `T`, which is its C name, or null.
@@ -578,7 +578,7 @@ fn forwardFor(g: *Gen, T: type) !void {
     }
 }
 
-const markers = [_][]const u8{ "meta", "nullable", "table", "span_kind", "span_pool", "empty", "CArray", "boolean_in", "fourcc", "Some", "is_table", "role_unknown", "tables" };
+const markers = [_][]const u8{ "meta", "row_align", "nullable", "table", "span_kind", "span_pool", "empty", "CArray", "boolean_in", "fourcc", "Some", "is_table", "role_unknown", "tables" };
 
 fn claim(g: *Gen, names: *std.StringHashMapUnmanaged([]const u8), c_name: []const u8, from: []const u8) !void {
     const got = try names.getOrPut(g.arena, c_name);
@@ -721,7 +721,7 @@ fn blockText(g: *Gen, comptime name: []const u8) !void {
     var text: std.ArrayList(u8) = .empty;
     try text.appendSlice(g.arena, try softText(g.arena, g.doc(name)));
     try text.appendSlice(g.arena, " They are:");
-    for (comptime table.buildGroups(api), 0..) |group, i| {
+    for (comptime schema.build_groups, 0..) |group, i| {
         try text.appendSlice(g.arena, if (i == 0) " " else "; ");
         for (group, 0..) |t, k| {
             if (k != 0) try text.appendSlice(g.arena, if (k + 1 == group.len) " and " else ", ");
@@ -787,7 +787,7 @@ fn firstLine(d: []const u8) []const u8 {
     return d[0 .. std.mem.findScalar(u8, d, '\n') orelse d.len];
 }
 
-fn headingBefore(comptime m: table.TableMeta(Table)) ?[]const u8 {
+fn headingBefore(comptime m: schema.Entry) ?[]const u8 {
     @setEvalBranchQuota(1_000_000);
     const row = apiName(m.row).?;
     var last: ?[]const u8 = null;
@@ -873,7 +873,7 @@ fn writeFlags(g: *Gen, comptime name: []const u8) !void {
     try g.emitted.put(g.arena, n, {});
 }
 
-fn spanPrefix(kind: table.SpanKind) []const u8 {
+fn spanPrefix(kind: lw.Span.Kind) []const u8 {
     return switch (kind) {
         .text, .utf8 => "text: ",
         .undecoded => "undecoded: ",

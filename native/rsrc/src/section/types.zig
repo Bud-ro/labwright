@@ -5,6 +5,7 @@
 const api = @import("../api.zig");
 const Builder = @import("../builder.zig").Builder;
 const doc_file = @import("../doc.zig");
+const lw = @import("../labwright_rsrc.zig");
 const rules = @import("../rules.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
@@ -892,7 +893,7 @@ pub fn decodePoolIn(b: *Builder, data: []const u8, base: u32, section: u32, gram
 
 /// DRAFT: Adds the type_pool row of section `section` whose `count` types begin the run `pool_types`, the
 /// rest of the run being the types nested in them, and gives its row.
-pub fn addPool(b: *Builder, section: u32, pool_types: Builder.OpenRun(.type), count: u32, top_types: api.Run(.word), grammar: Grammar) error{OutOfMemory}!u32 {
+pub fn addPool(b: *Builder, section: u32, pool_types: Builder.OpenRun(.type), count: u32, top_types: lw.Run(.word), grammar: Grammar) error{OutOfMemory}!u32 {
     const all = pool_types.end(b);
     const row: u32 = @intCast(b.tables.type_pool.items.len);
     try b.tables.type_pool.append(gpa, .{ .section = .of(section), .types = .{ .first = all.first, .count = count }, .nested_count = all.count - count, .top_types = top_types, .grammar = grammar });
@@ -925,12 +926,12 @@ pub const RowSource = struct {
         return .{ .view = .{ .types = doc.held(.type), .words = doc.held(.word), .texts = doc.held(.text), .pool = doc.storedPool(), .overrides = overrides }, .doc = doc };
     }
 
-    pub fn get(tb: *const RowSource, comptime t: api.Table) []const api.Row(t) {
+    pub fn get(tb: *const RowSource, comptime t: api.Table) []const lw.Row(t) {
         if (tb.builder) |b| return @field(b.tables, @tagName(t)).items;
         return tb.doc.?.held(t);
     }
 
-    pub fn one(tb: *const RowSource, comptime t: api.Table, row: u32) error{Invalid}!api.Row(t) {
+    pub fn one(tb: *const RowSource, comptime t: api.Table, row: u32) error{Invalid}!lw.Row(t) {
         const all = tb.get(t);
         return if (row < all.len) all[row] else error.Invalid;
     }
@@ -980,7 +981,7 @@ pub const BodyWriter = struct {
         try m.append(gpa, .{ .table = table, .field_index = .none, .row = .of(row), .at = o.base + @as(u32, @intCast(start)), .len = @intCast(o.list.items.len - start) });
     }
 
-    pub fn markField(o: *BodyWriter, comptime table: api.Table, row: u32, comptime field: std.meta.FieldEnum(api.Row(table)), start: usize) error{OutOfMemory}!void {
+    pub fn markField(o: *BodyWriter, comptime table: api.Table, row: u32, comptime field: std.meta.FieldEnum(lw.Row(table)), start: usize) error{OutOfMemory}!void {
         const m = o.marks orelse return;
         if (o.list.items.len == start) return;
         try m.append(gpa, .{ .table = table, .field_index = .of(schema.field(table, field)), .row = .of(row), .at = o.base + @as(u32, @intCast(start)), .len = @intCast(o.list.items.len - start) });

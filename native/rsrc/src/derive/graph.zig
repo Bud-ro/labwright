@@ -7,6 +7,7 @@ const api = @import("../api.zig");
 const cat = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
 const doc_file = @import("../doc.zig");
+const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
 const types = @import("../section/types.zig");
 const Doc = doc_file.Doc;
@@ -255,7 +256,7 @@ pub const ObjectGraph = struct {
         return c.pool[s.at..][0..s.len];
     }
 
-    pub fn trimmedLabelSpan(c: *const ObjectGraph, r: u32) api.table.TextSpan {
+    pub fn trimmedLabelSpan(c: *const ObjectGraph, r: u32) lw.Span.Text {
         return .of(trimmedSpan(c, c.objects[r].label));
     }
 

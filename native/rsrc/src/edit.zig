@@ -5,7 +5,9 @@ const adopt = @import("section/adopt.zig");
 const api = @import("api.zig");
 const builder = @import("builder.zig");
 const doc_file = @import("doc.zig");
+const erased = @import("erased.zig");
 const heap = @import("section/heap.zig");
+const lw = @import("labwright_rsrc.zig");
 const rules = @import("rules.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
@@ -65,7 +67,7 @@ pub const Edit = struct {
     pub fn table(e: *Edit, raw: u16, data: ?*const anyopaque, count: u32) api.Status {
         const t = Table.of(raw) orelse return .invalid_edit;
         if (!t.isStored()) return .invalid_edit;
-        const size = @as(u64, count) * schema.rowSize(t);
+        const size = @as(u64, count) * erased.rowSize(t);
         if (size > std.math.maxInt(u32)) return .too_large;
         if (size != 0 and data == null) return .bad_argument;
         const src: []const u8 = if (size == 0) &.{} else @as([*]const u8, @ptrCast(data.?))[0..@intCast(size)];
@@ -123,7 +125,7 @@ pub const Edit = struct {
     }
 };
 
-fn refuse(comptime t: Table, comptime field: std.meta.FieldEnum(api.Row(t)), row: usize, rule: Rule) Refusal {
+fn refuse(comptime t: Table, comptime field: std.meta.FieldEnum(lw.Row(t)), row: usize, rule: Rule) Refusal {
     return .{ .table = t, .field_index = schema.field(t, field), .row = @intCast(row), .rule = rule, .reserved = .zero };
 }
 
@@ -192,7 +194,7 @@ fn unnamedRule(t: Table) Rule {
 fn unnamed(doc: *const Doc) ?Refusal {
     inline for (0..Table.stored_count) |ti| {
         const t: Table = comptime @fromBackingInt(ti);
-        const R = api.Row(t);
+        const R = lw.Row(t);
         const all = rowBytes(doc, t);
         inline for (@typeInfo(R).@"struct".field_names) |name| {
             const E = @FieldType(R, name);
@@ -328,13 +330,13 @@ fn owner(o: *TypedOwned, t: Table, row: u32) ?*bool {
 
 comptime {
     for (adopt.heads) |t| {
-        if (@offsetOf(api.Row(t), "section") != 0 or @sizeOf(@FieldType(api.Row(t), "section")) != @sizeOf(u32)) @compileError(@tagName(t) ++ " does not hold its section in its first word, where headSection reads it");
+        if (@offsetOf(lw.Row(t), "section") != 0 or @sizeOf(@FieldType(lw.Row(t), "section")) != @sizeOf(u32)) @compileError(@tagName(t) ++ " does not hold its section in its first word, where headSection reads it");
     }
 }
 
 fn headSection(doc: *const Doc, t: Table, row: u32) u32 {
     const block = doc.tables[t.id()] orelse return api.none;
-    const size = schema.rowSize(t);
+    const size = erased.rowSize(t);
     return std.mem.readInt(u32, block.bytes[row * size ..][0..4], @import("builtin").cpu.arch.endian());
 }
 
@@ -373,7 +375,7 @@ fn heaps(doc: *const Doc) error{OutOfMemory}!?Refusal {
     return null;
 }
 
-fn recordRun(doc: *const Doc, run: api.Run(.record), tail_span: api.table.Undecoded, encoding: heap.Encoding, stack: *std.ArrayList(u32)) error{OutOfMemory}!?Refusal {
+fn recordRun(doc: *const Doc, run: lw.Run(.record), tail_span: lw.Span.Undecoded, encoding: heap.Encoding, stack: *std.ArrayList(u32)) error{OutOfMemory}!?Refusal {
     const records = doc.held(.record);
     const items = doc.held(.item);
     const pool_len = doc.storedPool().len;

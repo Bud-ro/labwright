@@ -42,7 +42,7 @@ fn extentsPlaceRows(ctx: *Ctx) void {
     }
     const pool = doc.pool();
     for (ctx.rows(.extent), 0..) |e, i| {
-        const info = lw.describe(e.table);
+        const info = lw.schema.describe(e.table);
         if (e.field_index == .none) {
             if (law.num(e.row) < placed[e.table.id()].bit_length) placed[e.table.id()].set(law.num(e.row));
             continue;
@@ -51,7 +51,7 @@ fn extentsPlaceRows(ctx: *Ctx) void {
         const f = info.fields[law.num(e.field_index)];
         if (!spanField(f.type)) continue;
         const raw = doc.rowBytes(e.table) catch law.oom();
-        const span = std.mem.bytesToValue(lw.BytesSpan, raw[@as(usize, law.num(e.row)) * info.row_size + f.offset ..][0..@sizeOf(lw.BytesSpan)]);
+        const span = std.mem.bytesToValue(lw.Span.Bytes, raw[@as(usize, law.num(e.row)) * info.row_size + f.offset ..][0..@sizeOf(lw.Span.Bytes)]);
         if (span.len != e.len or @as(u64, e.at) + e.len > image.len or !std.mem.eql(u8, pool[span.at..][0..span.len], image[e.at..][0..e.len])) {
             ctx.fail(.extent, i, "{s}.{s} of row {d} is placed at {d}+{d}, which is not its {d} bytes", .{ info.table, f.name, e.row, e.at, e.len, span.len });
         }
@@ -271,7 +271,7 @@ fn extentsNest(ctx: *Ctx) void {
     defer open.deinit(gpa);
     const extents = ctx.rows(.extent);
     for (extents, 0..) |e, i| {
-        const info = lw.describe(e.table);
+        const info = lw.schema.describe(e.table);
         const end = @as(u64, e.at) + e.len;
         const row = law.num(e.row);
         if (info.layer != .stored) return ctx.fail(.extent, i, "places a row of {t}, which is not stored", .{e.table});

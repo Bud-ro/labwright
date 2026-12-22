@@ -2,9 +2,8 @@
 //! each, and every declaration also named here alone, as the library's code names it. `c.zig` maps
 //! them to the C header.
 
-const std = @import("std");
-/// DRAFT: The vocabulary the declarations are written in.
-pub const table = @import("table.zig");
+const lw = @import("labwright_rsrc.zig");
+const schema = @import("schema.zig");
 
 pub const catalog = @import("api/catalog.zig");
 pub const derived_where_to_start = @import("api/derived.zig");
@@ -15,69 +14,20 @@ pub const stored_links = @import("api/stored/links.zig");
 pub const stored_the_container = @import("api/stored/container.zig");
 pub const stored_the_heaps = @import("api/stored/heaps.zig");
 pub const stored_types = @import("api/stored/types.zig");
-pub const tables = @import("api/tables.zig");
 
-/// DRAFT: A key of catalog table `t`, held in `Backing`: an unsigned integer, or `Fourcc`.
-pub fn Key(comptime t: Table, Backing: type) type {
-    return table.Key(t, Backing);
-}
-
-/// DRAFT: A row of table `t` that is always present.
-pub fn Ref(comptime t: Table) type {
-    return table.Ref(t);
-}
-
-/// DRAFT: A `T` or none: `?T` as an extern field can hold it.
-pub fn Optional(T: type) type {
-    return table.Optional(T);
-}
-
-/// DRAFT: Rows of table `t` that one row owns.
-pub fn Run(comptime t: Table) type {
-    return table.Run(t);
-}
-
-/// DRAFT: The row struct of table `t`.
-pub fn Row(comptime t: Table) type {
-    return table.tableMeta(@This(), t).row;
-}
-
-/// DRAFT: The row of table `t` holding the fields `init` gives, every other field blank: none, empty, zero,
-/// false, or its enumeration's member of value zero.
-pub fn row(comptime t: Table, init: table.Init(Table, Row(t))) Row(t) {
-    var r: Row(t) = undefined;
-    inline for (@typeInfo(Row(t)).@"struct".field_names) |name| @field(r, name) = @field(init, name);
-    return r;
-}
-
-/// DRAFT: What the declarations say of table `t`.
-pub fn metaOf(comptime t: Table) table.TableMeta(Table) {
-    return table.tableMeta(@This(), t);
-}
-
-/// DRAFT: What the declarations of row struct `R` say of its table.
-pub fn Meta(R: type) type {
-    return table.Meta(R, Table);
-}
-
-/// DRAFT: The selection of field `field` of row `R` by field `by`, with its cases in the order they are tried.
-pub fn select(R: type, comptime field: std.meta.FieldEnum(R), comptime by: std.meta.FieldEnum(R), comptime cases: []const table.When(R, by, Table), comptime otherwise: table.Otherwise) table.Selection(Table) {
-    return table.select(R, Table, field, by, cases, otherwise);
-}
-
-pub const none = header.none;
-pub const no_table = header.no_table;
-pub const no_field = header.no_field;
+pub const none = schema.none;
+pub const no_table = schema.no_table;
+pub const no_field = schema.no_field;
 pub const Doc = @import("doc.zig").Doc;
 pub const Edit = @import("edit.zig").Edit;
 pub const Status = header.Status;
-pub const Span = header.Span;
-pub const Fourcc = table.Fourcc;
-pub const FloatBits = table.FloatBits;
-pub const VersionWord = table.VersionWord;
-pub const VersionStage = header.VersionStage;
-pub const TypeIndex = table.TypeIndex;
-pub const TopPosition = table.TopPosition;
+pub const Span = lw.Span;
+pub const Fourcc = lw.Fourcc;
+pub const FloatBits = schema.FloatBits;
+pub const VersionWord = lw.VersionWord;
+pub const VersionStage = lw.VersionWord.Stage;
+pub const TypeIndex = stored_types.TypeIndex;
+pub const TopPosition = stored_types.TopPosition;
 pub const TypeCodeKey = header.TypeCodeKey;
 pub const ClassCodeKey = header.ClassCodeKey;
 
@@ -86,7 +36,7 @@ pub const EmitForm = @import("doc.zig").EmitForm;
 pub const Rule = editing.Rule;
 pub const Refusal = editing.Refusal;
 
-pub const Table = tables.Table;
+pub const Table = lw.Table;
 
 pub const TextEncoding = derived_where_to_start.TextEncoding;
 pub const TextEncodingBasis = derived_where_to_start.TextEncodingBasis;

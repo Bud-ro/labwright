@@ -9,7 +9,7 @@ const gpa = testing.allocator;
 const cat = internal.catalog.classes;
 const structures = internal.derive.structures;
 const DiagramClass = cat.DiagramClass;
-const none = lw.none;
+const none = lw.schema.none;
 const rsrc = @import("rsrc.zig");
 
 const object_id = 0x01;

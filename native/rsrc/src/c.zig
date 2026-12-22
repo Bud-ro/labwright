@@ -177,6 +177,7 @@ const catalog_pool = @import("catalog/pool.zig");
 const doc_file = @import("doc.zig");
 const edit_file = @import("edit.zig");
 const emit_file = @import("container/emit.zig");
+const erased = @import("erased.zig");
 const keys = @import("keys.zig");
 const lazy = @import("derive/lazy.zig");
 const lw = @import("labwright_rsrc.zig");
@@ -185,10 +186,10 @@ const schema = @import("schema.zig");
 const std = @import("std");
 const Doc = doc_file.Doc;
 const EmitForm = doc_file.EmitForm;
-const OpenTable = api.table.Open(Table);
+const OpenTable = schema.Open(Table);
 const Status = api.header.Status;
 const Table = api.Table;
-const none = api.header.none;
+const none = schema.none;
 
 fn Named(T: type) type {
     return struct {
@@ -223,31 +224,31 @@ const Note = enum {
     pub const is_c_note = true;
 };
 
-pub const lw_none = names(api.header.none);
-pub const lw_no_table = names(api.header.no_table);
-pub const lw_no_field = names(api.header.no_field);
+pub const lw_none = names(schema.none);
+pub const lw_no_table = names(schema.no_table);
+pub const lw_no_field = names(schema.no_field);
 /// DRAFT: A parsed file, read through lw_rows, lw_pool and lw_find.
 pub const lw_doc = names(doc_file.Doc);
 /// DRAFT: An edit in progress, from lw_edit_begin to lw_edit_commit or lw_edit_abort.
 pub const lw_edit = names(edit_file.Edit);
 pub const lw_status = names(api.header.Status);
-pub const lw_span = names(api.header.Span);
+pub const lw_span = names(lw.Span);
 /// DRAFT: Four characters held in a word, the first in the high byte: LVIN is 0x4C56494E.
-pub const lw_fourcc = names(api.table.Fourcc);
+pub const lw_fourcc = names(lw.Fourcc);
 /// DRAFT: The bits of an IEEE single-precision float. Read it in C by copying the bits into a float.
-pub const lw_float_bits = names(api.table.FloatBits);
+pub const lw_float_bits = names(schema.FloatBits);
 /// DRAFT: A LabVIEW version held in a word: the major version as a BCD byte in bits 24 to 31, the minor in
 /// bits 20 to 23, the patch in bits 16 to 19, the stage byte (lw_version_stage) in bits 8 to 15 and the
 /// build byte in bits 0 to 7. 0x08608001 is 8.6 release build 1.
-pub const lw_version_word = names(api.table.VersionWord);
-pub const lw_version_stage = names(api.header.VersionStage);
+pub const lw_version_word = names(lw.VersionWord);
+pub const lw_version_stage = names(lw.VersionWord.Stage);
 /// DRAFT: A type index: a type of a pool counted from 0, type index i being row types_first + i of
 /// LW_T_TYPE. The description's types_in of the row's table says which pool.
-pub const lw_type_index = names(api.table.TypeIndex);
+pub const lw_type_index = names(api.stored_types.TypeIndex);
 /// DRAFT: A top-level position: an entry of a pool's top-level list counted from 1, position p being the
 /// type index that row top_types_first + p - 1 of LW_T_WORD holds. The description's types_in of the
 /// row's table says which pool.
-pub const lw_top_position = names(api.table.TopPosition);
+pub const lw_top_position = names(api.stored_types.TopPosition);
 pub const lw_type_code_key = names(api.header.TypeCodeKey);
 pub const lw_class_code_key = names(api.header.ClassCodeKey);
 
@@ -301,7 +302,7 @@ pub const lw_refusal = names(api.editing.Refusal);
 
 /// DRAFT: Tables
 pub const tables: Note = .heading;
-pub const lw_table = names(api.tables.Table);
+pub const lw_table = names(lw.Table);
 
 /// DRAFT: DERIVED: where to start
 pub const derived_where_to_start: Note = .heading;
@@ -537,12 +538,12 @@ pub export fn lw_parse(bytes: ?[*]const u8, len: usize, doc: ?*?*Doc) callconv(.
 /// (lw_build_groups), and first builds the groups it reads. Building one group may build others along
 /// the way. Out of memory: see Contracts.
 pub export fn lw_rows(doc: ?*const Doc, table: OpenTable, count: ?*u32) callconv(.c) ?*const anyopaque {
-    var r: schema.ErasedRows = .{ .ptr = null, .count = 0 };
+    var r: erased.ErasedRows = .{ .ptr = null, .count = 0 };
     defer if (count) |c| {
         c.* = r.count;
     };
     const t = Table.of(@backingInt(table)) orelse return null;
-    if (lw.layerOf(t) == .catalog) {
+    if (t.layer() == .catalog) {
         r = catalog_pool.erasedRows(t);
     } else {
         r = lazy.table(doc orelse return null, t) catch |e| fatal(e, t);
@@ -573,7 +574,7 @@ pub export fn lw_pool(doc: ?*const Doc, len: ?*usize) callconv(.c) ?[*]const u8 
 /// table is searched whatever `doc` is. Out of memory: see Contracts.
 pub export fn lw_find(doc: ?*const Doc, table: OpenTable, key: u64) callconv(.c) u32 {
     const t = Table.of(@backingInt(table)) orelse return none;
-    const rows = if (lw.layerOf(t) == .catalog) catalog_pool.erasedRows(t) else lazy.table(doc orelse return none, t) catch |e| fatal(e, t);
+    const rows = if (t.layer() == .catalog) catalog_pool.erasedRows(t) else lazy.table(doc orelse return none, t) catch |e| fatal(e, t);
     return keys.find(t, rows, key) orelse none;
 }
 
@@ -614,7 +615,7 @@ pub export fn lw_table_count() callconv(.c) u16 {
 /// DRAFT: The size in bytes of a row of `table`, or 0 for a value that is not a table.
 pub export fn lw_row_size(table: OpenTable) callconv(.c) u16 {
     const t = Table.of(@backingInt(table)) orelse return 0;
-    return @intCast(schema.rowSize(t));
+    return @intCast(erased.rowSize(t));
 }
 
 /// DRAFT: Writes the file that the document's stored tables describe into `out`, and its size into *len
@@ -669,7 +670,7 @@ pub export fn lw_edit_begin(base: ?*const Doc, edit: ?*?*edit_file.Edit) callcon
 /// the new document. Returns LW_STATUS_BAD_ARGUMENT for a null `edit` or `at`, or a null `bytes` with
 /// `len` above 0; LW_STATUS_TOO_LARGE when the pool would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY.
 /// After a failure, lw_edit_commit returns the same status.
-pub export fn lw_edit_bytes(edit: ?*edit_file.Edit, bytes: ?[*]const u8, len: usize, at: ?*api.header.Span) callconv(.c) Status {
+pub export fn lw_edit_bytes(edit: ?*edit_file.Edit, bytes: ?[*]const u8, len: usize, at: ?*lw.Span) callconv(.c) Status {
     const e = edit orelse return .bad_argument;
     const dst = at orelse return .bad_argument;
     const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .bad_argument)[0..len];
@@ -717,7 +718,7 @@ pub export fn lw_edit_abort(edit: ?*edit_file.Edit) callconv(.c) void {
     if (edit) |e| e.abort();
 }
 
-fn fatal(e: lazy.Error, t: ?Table) noreturn {
+fn fatal(e: lw.DeriveError, t: ?Table) noreturn {
     const what = switch (e) {
         error.OutOfMemory => "out of memory",
         error.TooLarge => "a table or pool past 4 GiB",

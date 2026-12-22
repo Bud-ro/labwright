@@ -10,7 +10,7 @@ const keyed = blk: {
     var out: [pool.sources.len]Table = undefined;
     var n = 0;
     for (pool.sources) |s| {
-        if (api.metaOf(s[0]).key.len == 0) continue;
+        if (lw.schema.of(s[0]).key.len == 0) continue;
         out[n] = s[0];
         n += 1;
     }
@@ -23,7 +23,7 @@ pub fn write(g: *gen.Gen) !void {
     const out = g.out;
     try out.writeAll("{\n \"format\": \"labwright_rsrc catalog\",\n \"tables\": {\n");
     inline for (keyed, 0..) |t, k| {
-        const R = api.Row(t);
+        const R = lw.Row(t);
         const rows = pool.rows(t);
         try out.print("  \"{s}\": [\n", .{@tagName(t)});
         for (rows, 0..) |row, i| {

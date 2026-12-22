@@ -1,15 +1,15 @@
 const api = @import("../../api.zig");
-const table = api.table;
-const Ref = api.Ref;
-const Optional = api.Optional;
-const Run = api.Run;
-const Meta = api.Meta;
-const select = api.select;
-const TextSpan = table.TextSpan;
-const BytesSpan = table.BytesSpan;
-const Undecoded = table.Undecoded;
-const Bool = table.Bool;
-const TopPosition = api.TopPosition;
+const lw = @import("../../labwright_rsrc.zig");
+const schema = @import("../../schema.zig");
+const Ref = lw.Ref;
+const Optional = lw.Optional;
+const Run = lw.Run;
+const Meta = schema.Meta;
+const select = schema.select;
+const TextSpan = lw.Span.Text;
+const BytesSpan = lw.Span.Bytes;
+const Undecoded = lw.Span.Undecoded;
+const Bool = schema.Bool;
 const TypeCodeKey = api.TypeCodeKey;
 
 /// DRAFT: How a type pool is written.
@@ -318,4 +318,17 @@ pub const DataSlot = extern struct {
         .layer = .stored,
         .placed_fields = true,
     };
+};
+
+/// DRAFT: A type index: a type of a pool counted from 0, type index i being row types_first + i of
+/// LW_T_TYPE. The table's `types_in` says which pool.
+pub const TypeIndex = enum(u32) {
+    _,
+};
+
+/// DRAFT: A top-level position: an entry of a pool's top-level list counted from 1, position p being the
+/// type index that word top_types_first + p - 1 of LW_T_WORD holds. The table's `types_in` says which
+/// pool.
+pub const TopPosition = enum(u32) {
+    _,
 };

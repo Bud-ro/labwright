@@ -11,8 +11,10 @@ const doc_file = @import("../doc.zig");
 const encoding = @import("../text/encoding.zig");
 const graph = @import("graph.zig");
 const heap = @import("../section/heap.zig");
+const lw = @import("../labwright_rsrc.zig");
 const maps = @import("../section/maps.zig");
 const primitives = @import("../catalog/primitives.zig");
+const schema = @import("../schema.zig");
 const std = @import("std");
 const text_objects = @import("texts.zig");
 const types = @import("../section/types.zig");
@@ -32,7 +34,7 @@ const transparent = struct {
 const rect_len = 8;
 const first_heap_type = 2;
 
-const no_colors: api.table.Colors = .{ .background = .none, .foreground = .none, .content = .none, .chrome = .none };
+const no_colors: schema.Colors = .{ .background = .none, .foreground = .none, .content = .none, .chrome = .none };
 
 const LabelState = enum(u8) { none, caption, short };
 
@@ -53,7 +55,7 @@ const Work = struct {
     dco: ?u32 = null,
     label: LabelState = .none,
     span: Span = .empty,
-    colors: api.table.Colors = no_colors,
+    colors: schema.Colors = no_colors,
     flags: ?u32 = null,
     short_text: u32 = 0,
     pre86_text_record: ?u32 = null,
@@ -278,7 +280,7 @@ fn walkHeap(b: *ObjectBuilder, first: u32, count: u32) error{OutOfMemory}!void {
                         w.origin_left +%= o.pane_origin[1] +% if (nested) o.stored_left else if (cosmetic) o.local[left] else 0;
                     }
                 }
-                try b.objects.append(gpa, api.row(.object, .{
+                try b.objects.append(gpa, schema.row(.object, .{
                     .oid = rec.value,
                     .record = .of(i),
                     .parent = if (owner == none) .none else .of(owner),
@@ -331,7 +333,7 @@ fn walkHeap(b: *ObjectBuilder, first: u32, count: u32) error{OutOfMemory}!void {
                         if (w.short_text == 0) w.short_text = rec.value;
                     }
                 } else {
-                    const which: ?*api.Optional(u32) = if (id == .backgroundColor) &w.colors.background else if (id == .fgColor) &w.colors.foreground else if (id == .contentColor) &w.colors.content else if (id == chromeId(b.kind)) &w.colors.chrome else null;
+                    const which: ?*lw.Optional(u32) = if (id == .backgroundColor) &w.colors.background else if (id == .fgColor) &w.colors.foreground else if (id == .contentColor) &w.colors.content else if (id == chromeId(b.kind)) &w.colors.chrome else null;
                     if (which) |c| {
                         if (c.* == .none) c.* = .from(rgb(value));
                     }
@@ -586,7 +588,7 @@ const Join = struct {
     top_types_count: u32 = 0,
     pool: api.TypePool = undefined,
 
-    fn resolve(j: Join, doc: *const Doc, idx: u32) api.Optional(api.Ref(.type)) {
+    fn resolve(j: Join, doc: *const Doc, idx: u32) lw.Optional(lw.Ref(.type)) {
         const ti = j.base + idx;
         if (ti < 0 or ti >= j.top_types_count) return .none;
         const pi = doc.held(.word)[j.top_types_first + @as(u32, @intCast(ti))].value;

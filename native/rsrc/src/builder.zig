@@ -2,7 +2,9 @@
 
 const api = @import("api.zig");
 const doc_file = @import("doc.zig");
+const lw = @import("labwright_rsrc.zig");
 const rules = @import("rules.zig");
+const schema = @import("schema.zig");
 const std = @import("std");
 const Table = api.Table;
 const Span = api.Span;
@@ -13,14 +15,14 @@ const Inners = doc_file.Inners;
 const gpa = doc_file.gpa;
 
 comptime {
-    for (parsed) |t| if (@alignOf(api.Row(t)) != doc_file.row_align) @compileError("a row the parse fills is not aligned as the document holds rows");
+    for (parsed) |t| if (@alignOf(lw.Row(t)) != lw.Table.row_align) @compileError("a row the parse fills is not aligned as the document holds rows");
 }
 
 /// DRAFT: The tables the parse fills: the stored tables and the derived tables it builds with them.
 pub const parsed = blk: {
     var out: [Table.count]Table = undefined;
     var n = 0;
-    for (api.table.tableMetas(api)) |m| {
+    for (schema.all) |m| {
         if (m.layer != .stored and m.build != .parse) continue;
         out[n] = m.table;
         n += 1;
@@ -35,7 +37,7 @@ const Lists: type = blk: {
     var attrs: [parsed.len]std.lang.Type.Struct.FieldAttributes = undefined;
     for (parsed, &names, &types, &attrs) |t, *n, *T, *a| {
         n.* = @tagName(t);
-        T.* = std.ArrayList(api.Row(t));
+        T.* = std.ArrayList(lw.Row(t));
         a.* = .{ .default_value_ptr = &@as(T.*, .empty) };
     }
     break :blk @Struct(.auto, null, &names, &types, &attrs);
@@ -84,7 +86,7 @@ pub const Builder = struct {
     pub fn OpenRun(comptime t: Table) type {
         return struct {
             first: u32,
-            pub fn end(o: @This(), b: *const Builder) api.Run(t) {
+            pub fn end(o: @This(), b: *const Builder) lw.Run(t) {
                 return .{ .first = .of(o.first), .count = @intCast(@field(b.tables, @tagName(t)).items.len - o.first) };
             }
         };
@@ -120,7 +122,7 @@ pub const Builder = struct {
             const list = &@field(b.tables, @tagName(t));
             if (list.items.len != 0) {
                 const items = try list.toOwnedSlice(gpa);
-                doc.tables[t.id()] = try Block.fromSlice(api.Row(t), items);
+                doc.tables[t.id()] = try Block.fromSlice(lw.Row(t), items);
             }
         }
         if (b.pool.items.len != 0) {

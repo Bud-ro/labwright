@@ -3,7 +3,7 @@ const std = @import("std");
 const c_api = internal.c;
 const api = internal.lw.api;
 const gen = @import("gen_api.zig");
-const table = api.table;
+const schema = internal.lw.schema;
 const Table = api.Table;
 
 const Json = std.json.Stringify;
@@ -137,7 +137,7 @@ fn contains(list: []const [:0]const u8, name: []const u8) bool {
     return false;
 }
 
-fn writeFields(c: Ctx, comptime owner: []const u8, S: type, comptime meta: ?table.TableMeta(Table)) !void {
+fn writeFields(c: Ctx, comptime owner: []const u8, S: type, comptime meta: ?schema.Entry) !void {
     const j = c.j;
     const info = @typeInfo(S).@"struct";
     try j.objectField("fields");
@@ -175,7 +175,7 @@ fn writeFields(c: Ctx, comptime owner: []const u8, S: type, comptime meta: ?tabl
     try j.endArray();
 }
 
-fn writeMeaning(c: Ctx, is: table.Meaning(Table)) !void {
+fn writeMeaning(c: Ctx, is: schema.Selection.Meaning) !void {
     try c.j.beginObject();
     try c.field("kind", if (is == .code_in) "code" else @tagName(is));
     switch (is) {
@@ -201,7 +201,7 @@ fn whenName(S: type, comptime by: []const u8, value: u32) ?[]const u8 {
     return null;
 }
 
-fn writeSelector(c: Ctx, S: type, F: type, comptime sel: table.Selection(Table)) !void {
+fn writeSelector(c: Ctx, S: type, F: type, comptime sel: schema.Selection) !void {
     const j = c.j;
     try j.objectField("selector");
     try j.beginObject();
@@ -253,7 +253,7 @@ fn writeEnum(c: Ctx, comptime name: []const u8) !void {
         try c.field("c_name", try c.g.arena.print("{s}{s}", .{ prefix, try gen.upper(c.g.arena, f) }));
         try c.field("value", v);
         if (T == Table) {
-            try c.docText(try gen.tableDoc(c.g, table.tableMeta(api, @field(Table, f))));
+            try c.docText(try gen.tableDoc(c.g, schema.of(@field(Table, f))));
         } else try c.doc(name ++ "." ++ f);
         try c.field("role_unknown", gen.roleUnknown(T, f));
         if (T == api.Rule) {
@@ -319,7 +319,7 @@ fn writeStruct(c: Ctx, comptime name: []const u8) !void {
 }
 
 fn writeTable(c: Ctx, comptime t: Table) !void {
-    const m = comptime table.tableMeta(api, t);
+    const m = comptime schema.of(t);
     const j = c.j;
     const row_name = comptime gen.apiName(m.row).?;
     try j.beginObject();
@@ -430,7 +430,7 @@ fn writeSimple(c: Ctx, comptime name: []const u8, comptime kind: []const u8) !vo
 }
 
 fn groupOf(comptime t: Table) ?usize {
-    for (table.buildGroups(api), 0..) |group, i| for (group) |x| if (x == t) return i;
+    for (schema.build_groups, 0..) |group, i| for (group) |x| if (x == t) return i;
     return null;
 }
 
@@ -526,7 +526,7 @@ fn writeMinified(g: *gen.Gen) !void {
     }
     try j.objectField("build_groups");
     try j.beginArray();
-    for (comptime table.buildGroups(api)) |group| {
+    for (comptime schema.build_groups) |group| {
         try j.beginArray();
         for (group) |t| try j.write(@tagName(t));
         try j.endArray();

@@ -5,6 +5,8 @@ const api = @import("../api.zig");
 const cat = @import("../catalog/classes.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
+const lw = @import("../labwright_rsrc.zig");
+const schema = @import("../schema.zig");
 const std = @import("std");
 const ObjectGraph = graph.ObjectGraph;
 const gpa = doc_file.gpa;
@@ -188,7 +190,7 @@ fn framesOf(c: *const ObjectGraph, r: u32, list: *std.ArrayList(u32)) error{OutO
     }
 }
 
-fn selectorLabel(c: *const ObjectGraph, r: u32) api.table.TextSpan {
+fn selectorLabel(c: *const ObjectGraph, r: u32) lw.Span.Text {
     var it = c.children(r);
     while (it.next()) |k| {
         if (c.class(k) == .case_selector_label) return c.trimmedLabelSpan(k);
@@ -282,7 +284,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Structures {
         while (it.next()) |k| {
             if (c.objects[k].role != .frame or o.frame_of[k] != none) continue;
             o.frame_of[k] = @intCast(o.frames.items.len);
-            try o.frames.append(gpa, api.row(.frame, .{ .object = .of(k), .structure = .none, .ranges = .{ .first = .of(o.ranges.items.len), .count = 0 } }));
+            try o.frames.append(gpa, schema.row(.frame, .{ .object = .of(k), .structure = .none, .ranges = .{ .first = .of(o.ranges.items.len), .count = 0 } }));
             break;
         }
     }

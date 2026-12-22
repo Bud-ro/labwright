@@ -8,6 +8,7 @@ const declared = @import("declared.zig");
 const doc_file = @import("../doc.zig");
 const heap = @import("heap.zig");
 const links = @import("links.zig");
+const lw = @import("../labwright_rsrc.zig");
 const maps = @import("maps.zig");
 const rules = @import("../rules.zig");
 const std = @import("std");
@@ -15,7 +16,7 @@ const types = @import("types.zig");
 const Table = api.Table;
 const codes = @import("../catalog/codes.zig");
 const Tag = codes.Tag;
-const VersionWord = api.table.VersionWord;
+const VersionWord = lw.VersionWord;
 const Reason = rules.FaultReason;
 const gpa = doc_file.gpa;
 pub const BodyWriter = types.BodyWriter;
@@ -100,7 +101,7 @@ const Adopter = struct {
         c.dropped.deinit(gpa);
     }
 
-    fn body(c: *Adopter, row: u32) api.table.Undecoded {
+    fn body(c: *Adopter, row: u32) lw.Span.Undecoded {
         return c.b.tables.section.items[row].body.at(c.b.tables.@"opaque".items).bytes;
     }
 

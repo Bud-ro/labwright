@@ -6,6 +6,8 @@ const cat = @import("../catalog/classes.zig");
 const constants = @import("constants.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
+const lw = @import("../labwright_rsrc.zig");
+const schema = @import("../schema.zig");
 const std = @import("std");
 const summary = @import("summary.zig");
 const ObjectGraph = graph.ObjectGraph;
@@ -85,7 +87,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Controls {
             }
         }
         const items_first: u32 = @intCast(items.items.len);
-        var row = api.row(.control, .{ .object = .of(r), .display = if (display == none) .none else .of(display), .type = obj.type, .indicator = .{ .set = obj.flags.indicator } });
+        var row = schema.row(.control, .{ .object = .of(r), .display = if (display == none) .none else .of(display), .type = obj.type, .indicator = .{ .set = obj.flags.indicator } });
         if (display != none) {
             const f = c.facts[display];
             if (f.std_min) |v| {
@@ -181,7 +183,7 @@ fn partRole(c: *const ObjectGraph, r: u32) ?u32 {
 }
 
 pub fn labelAll(c: *const ObjectGraph, list: []api.Control, labels: []const api.Label) error{OutOfMemory}!void {
-    const of_owner = try gpa.alloc(api.Optional(api.Ref(.label)), c.objects.len);
+    const of_owner = try gpa.alloc(lw.Optional(lw.Ref(.label)), c.objects.len);
     defer gpa.free(of_owner);
     @memset(of_owner, .none);
     for (labels, 0..) |l, k| {
@@ -189,7 +191,7 @@ pub fn labelAll(c: *const ObjectGraph, list: []api.Control, labels: []const api.
         if (owner != none and of_owner[owner] == .none and partRole(c, l.object.index()) == graph.part_role.label) of_owner[owner] = .of(k);
     }
     for (list) |*row| {
-        const shown: api.Optional(api.Ref(.label)) = if (row.display.index()) |d| of_owner[d] else .none;
+        const shown: lw.Optional(lw.Ref(.label)) = if (row.display.index()) |d| of_owner[d] else .none;
         if (shown != .none) {
             row.label_row = shown;
             continue;

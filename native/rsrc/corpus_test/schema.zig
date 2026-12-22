@@ -14,11 +14,11 @@ pub const observed_law = "enum_values_observed";
 const all_tables = std.enums.values(Table)[0..Table.count].*;
 
 fn isEnumeration(F: type) bool {
-    return law.types.table.formOf(Table, F) == .enumeration;
+    return lw.schema.formOf(F) == .enumeration;
 }
 
 fn isFlagSet(F: type) bool {
-    return law.types.table.formOf(Table, F) == .flags;
+    return lw.schema.formOf(F) == .flags;
 }
 
 fn allowedMask(E: type) ?u64 {
@@ -42,7 +42,7 @@ fn enumFieldsNamed(ctx: *Ctx, comptime layer: rows.Layer) void {
     @setEvalBranchQuota(1_000_000);
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == layer) {
-            const R = law.types.Row(t);
+            const R = lw.Row(t);
             const items = ctx.rows(t);
             inline for (@typeInfo(R).@"struct".field_names, @typeInfo(R).@"struct".field_types) |name, F| {
                 if (comptime isEnumeration(F) and allowedMask(F) != null) {
@@ -77,7 +77,7 @@ const held: Held = blk: {
     var list: []const type = &.{};
     for (std.enums.values(Table)) |t| {
         if (law.layerOfComptime(t) == .catalog) continue;
-        for (@typeInfo(law.types.Row(t)).@"struct".field_types) |F| {
+        for (@typeInfo(lw.Row(t)).@"struct".field_types) |F| {
             if (!fileContent(F)) continue;
             for (list) |x| {
                 if (x == F) break;
@@ -146,7 +146,7 @@ pub fn writeUnobserved(out: *std.Io.Writer, tallies: *const law.Tallies) !void {
 }
 
 fn enumValuesSeen(ctx: *Ctx, comptime t: Table) void {
-    const R = law.types.Row(t);
+    const R = lw.Row(t);
     const items = ctx.rows(t);
     if (items.len == 0) return;
     inline for (@typeInfo(R).@"struct".field_names, @typeInfo(R).@"struct".field_types) |name, F| {
@@ -255,9 +255,9 @@ fn readPayload(space: law.types.IdSpace, id: u16) bool {
 
 fn sortedFieldsSorted(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
-        if (comptime law.layerOfComptime(t) != .catalog and law.types.metaOf(t).sorted.len != 0) {
+        if (comptime law.layerOfComptime(t) != .catalog and lw.schema.of(t).sorted.len != 0) {
             const all = ctx.rows(t);
-            inline for (comptime law.types.metaOf(t).sorted) |name| {
+            inline for (comptime lw.schema.of(t).sorted) |name| {
                 for (1..@max(all.len, 1)) |i| {
                     if (sortValue(@field(all[i], name)) < sortValue(@field(all[i - 1], name))) {
                         ctx.fail(t, i, "{s} {d} follows {d}", .{ name, sortValue(@field(all[i], name)), sortValue(@field(all[i - 1], name)) });
@@ -321,7 +321,7 @@ fn undecodedRanges(ctx: *Ctx) void {
         const row = law.num(r.row);
         const ok = switch (r.why) {
             .field => blk: {
-                const info = lw.describe(r.table);
+                const info = lw.schema.describe(r.table);
                 for (info.fields) |f| if (f.type == .undecoded) break :blk true;
                 break :blk false;
             },
@@ -351,7 +351,7 @@ fn undecodedAccounted(ctx: *Ctx) void {
             var k: usize = 0;
             while (k < raw.len) : (k += info.row_size) {
                 for (info.fields) |f| {
-                    if (f.type == .undecoded) held_bytes += std.mem.bytesToValue(lw.BytesSpan, raw[k + f.offset ..][0..@sizeOf(lw.BytesSpan)]).len;
+                    if (f.type == .undecoded) held_bytes += std.mem.bytesToValue(lw.Span.Bytes, raw[k + f.offset ..][0..@sizeOf(lw.Span.Bytes)]).len;
                 }
             }
         }
@@ -385,7 +385,7 @@ fn catalogSpansInPool(ctx: *Ctx) void {
             for (0..items.len) |k| {
                 for (info.fields) |f| {
                     if (f.type != .text and f.type != .span) continue;
-                    const span = std.mem.bytesToValue(lw.CatalogSpan, raw[k * info.row_size + f.offset ..][0..@sizeOf(lw.CatalogSpan)]);
+                    const span = std.mem.bytesToValue(lw.Span.Catalog, raw[k * info.row_size + f.offset ..][0..@sizeOf(lw.Span.Catalog)]);
                     if (@as(u64, span.at) + span.len > pool_len) ctx.fail(t, k, "{s} {d}+{d} lies outside the catalog pool of {d} bytes", .{ f.name, span.at, span.len, pool_len });
                 }
             }
@@ -429,8 +429,8 @@ fn derivedRunsAscend(ctx: *Ctx) void {
 
 fn countOf(ctx: *Ctx, t: u16) u64 {
     const table = Table.of(t) orelse return 0;
-    if (law.layerOf(table) == .catalog) return (lw.catalogRowBytes(table)).len / lw.describe(table).row_size;
-    return (ctx.doc.?.rowBytes(table) catch law.oom()).len / lw.describe(table).row_size;
+    if (law.layerOf(table) == .catalog) return (lw.catalogRowBytes(table)).len / lw.schema.describe(table).row_size;
+    return (ctx.doc.?.rowBytes(table) catch law.oom()).len / lw.schema.describe(table).row_size;
 }
 
 fn wordAt(row: []const u8, at: usize) u64 {
@@ -455,7 +455,7 @@ fn derivedFieldsInRange(ctx: *Ctx) void {
             const raw = std.mem.sliceAsBytes(ctx.rows(t));
             for (info.fields) |f| {
                 const ty: rows.FieldType = switch (f.type) {
-                    .row, .rows => if (f.refers == lw.no_table) continue else f.type,
+                    .row, .rows => if (f.refers == lw.schema.no_table) continue else f.type,
                     .span, .undecoded, .text => .span,
                     .table, .table_id => .table,
                     else => continue,
@@ -491,7 +491,7 @@ fn meanings(ctx: *Ctx, t: Table, raw: []const u8) void {
             } else null;
             if (found) |cs| {
                 holds(ctx, t, k, f, row, cs.type, cs.refers);
-            } else if (f.type == .row and f.refers == lw.no_table) {
+            } else if (f.type == .row and f.refers == lw.schema.no_table) {
                 holds(ctx, t, k, f, row, .row, @intCast(s));
             } else if (f.type != .code) {
                 const v = fieldValue(row, f);
@@ -518,7 +518,7 @@ fn derivedMeaningsHold(ctx: *Ctx) void {
 fn unknownRolesPlaced(ctx: *Ctx) void {
     for (ctx.rows(.extent)) |e| {
         if (e.field_index == .none) continue;
-        const f = lw.describe(e.table).fields[law.num(e.field_index)];
+        const f = lw.schema.describe(e.table).fields[law.num(e.field_index)];
         if (f.role_unknown) ctx.count(e.table, e.len);
     }
 }

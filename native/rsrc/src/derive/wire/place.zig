@@ -6,6 +6,7 @@ const doc_file = @import("../../doc.zig");
 const graph = @import("../graph.zig");
 const meet = @import("meet.zig");
 const route = @import("route.zig");
+const schema = @import("../../schema.zig");
 const std = @import("std");
 const wires = @import("wires.zig");
 const ObjectGraph = graph.ObjectGraph;
@@ -563,11 +564,11 @@ const Placer = struct {
     }
 };
 
-fn rectOf(v: api.table.Rect(i32)) Rect {
+fn rectOf(v: schema.Rect(i32)) Rect {
     return .{ .left = v.left, .top = v.top, .right = v.right, .bottom = v.bottom };
 }
 
-fn pointOf(q: Point) api.table.Point(i32) {
+fn pointOf(q: Point) schema.Point(i32) {
     return .{ .x = q.x, .y = q.y };
 }
 

@@ -8,6 +8,8 @@ const data_space = @import("data_space.zig");
 const doc_file = @import("../doc.zig");
 const heap = @import("heap.zig");
 const icon_edit = @import("icon_edit.zig");
+const lw = @import("../labwright_rsrc.zig");
+const schema = @import("../schema.zig");
 const std = @import("std");
 const types = @import("types.zig");
 const variant = @import("variant.zig");
@@ -426,7 +428,7 @@ fn read(comptime layout: Layout, r: *Cursor, b: *Builder, row: anytype) Error!vo
             };
             var k: usize = 0;
             while (k < n and (g.repeat.counter != .until_end or r.at < r.d.len)) : (k += 1) {
-                var e = std.mem.zeroes(api.Row(g.table));
+                var e = std.mem.zeroes(lw.Row(g.table));
                 const start = r.at;
                 try read(g.element, r, b, &e);
                 if (g.repeat.stride != 0) try r.zeros(start + g.repeat.stride - r.at);
@@ -439,7 +441,7 @@ fn read(comptime layout: Layout, r: *Cursor, b: *Builder, row: anytype) Error!vo
 
 const Head = struct { table: Table, row: u32 };
 
-const Context = struct { version: ?api.table.VersionWord, steps: *u64 };
+const Context = struct { version: ?lw.VersionWord, steps: *u64 };
 
 fn push(list: anytype, value: anytype) error{OutOfMemory}!u32 {
     const at: u32 = @intCast(list.items.len);
@@ -447,13 +449,13 @@ fn push(list: anytype, value: anytype) error{OutOfMemory}!u32 {
     return at;
 }
 
-fn blank(comptime t: Table, section: u32) api.Row(t) {
-    var row = std.mem.zeroes(api.Row(t));
+fn blank(comptime t: Table, section: u32) lw.Row(t) {
+    var row = std.mem.zeroes(lw.Row(t));
     row.section = .of(section);
     return row;
 }
 
-fn head(b: *Builder, r: *Cursor, comptime t: Table, first: api.Row(t), comptime layout: Layout) Error!Head {
+fn head(b: *Builder, r: *Cursor, comptime t: Table, first: lw.Row(t), comptime layout: Layout) Error!Head {
     var row = first;
     try read(layout, r, b, &row);
     if (r.at != r.d.len) return error.Fault;
@@ -1157,7 +1159,7 @@ fn emfWordsFramed(kind: EmfWordRecord, d: []const u8) bool {
 }
 
 fn metafileRecord(b: *Builder, r: *const Cursor, kind: u32, params: Span) Error!api.MetafileRecord {
-    var x = api.row(.metafile_record, .{ .type = kind, .rest = .of(params), .words = .{ .first = .of(b.tables.word.items.len), .count = 0 } });
+    var x = schema.row(.metafile_record, .{ .type = kind, .rest = .of(params), .words = .{ .first = .of(b.tables.word.items.len), .count = 0 } });
     if (kind == emf_comment.kind) {
         try metafileComment(b, r, &x, params);
         return x;
@@ -1303,7 +1305,7 @@ fn codeEncode(w: Encoder, k: api.Code, at: u32) error{ OutOfMemory, Invalid }!vo
     try textsEncode(w, k);
 }
 
-fn fixupsDecode(b: *Builder, t: *Cursor, fixups: *api.Run(.code_fixup)) Error!void {
+fn fixupsDecode(b: *Builder, t: *Cursor, fixups: *lw.Run(.code_fixup)) Error!void {
     const n = try t.int(.le32);
     if (n > t.left() / code.fixup_len) return error.Fault;
     fixups.* = .{ .first = .of(b.tables.code_fixup.items.len), .count = n };
@@ -1314,7 +1316,7 @@ fn fixupsDecode(b: *Builder, t: *Cursor, fixups: *api.Run(.code_fixup)) Error!vo
     }
 }
 
-fn fixupsEncode(w: Encoder, fixups: api.Run(.code_fixup)) error{ OutOfMemory, Invalid }!void {
+fn fixupsEncode(w: Encoder, fixups: lw.Run(.code_fixup)) error{ OutOfMemory, Invalid }!void {
     try w.int(.le32, fixups.count);
     for (try w.slice(.code_fixup, fixups), fixups.first.index()..) |x, i| try w.element(.code_fixup, layouts.code_fixup, x, i);
 }
@@ -1483,12 +1485,12 @@ const Encoder = struct {
         try w.int(.be32, s.len);
         try w.span(s);
     }
-    fn slice(w: Encoder, comptime t: Table, run: api.Run(t)) error{Invalid}![]const api.Row(t) {
+    fn slice(w: Encoder, comptime t: Table, run: lw.Run(t)) error{Invalid}![]const lw.Row(t) {
         const all = w.tb.get(t);
         if (@as(u64, run.first.index()) + run.count > all.len) return error.Invalid;
         return run.of(all);
     }
-    fn element(w: Encoder, comptime t: Table, comptime layout: Layout, row: api.Row(t), index: usize) error{ OutOfMemory, Invalid }!void {
+    fn element(w: Encoder, comptime t: Table, comptime layout: Layout, row: lw.Row(t), index: usize) error{ OutOfMemory, Invalid }!void {
         const at = w.out.at();
         try w.write(t, layout, row, @intCast(index));
         try w.out.mark(t, @intCast(index), at);
@@ -1542,7 +1544,7 @@ const Encoder = struct {
                 .counted => word,
                 else => null,
             };
-            if (comptime prefix != null and f.extent and api.metaOf(t).placed_fields) try w.out.markField(t, index, @field(std.meta.FieldEnum(api.Row(t)), f.name), at + prefix.?);
+            if (comptime prefix != null and f.extent and schema.of(t).placed_fields) try w.out.markField(t, index, @field(std.meta.FieldEnum(lw.Row(t)), f.name), at + prefix.?);
         }
         if (length_at) |at| std.mem.writeInt(u32, w.out.list.items[at..][0..word], @intCast(w.out.list.items.len - at - word), .big);
     }
@@ -1554,7 +1556,7 @@ pub fn encode(tb: *const types.RowSource, table: Table, at: u32, out: *BodyWrite
     return error.Invalid;
 }
 
-fn encodeRow(w: Encoder, comptime t: Table, row: api.Row(t), at: u32) error{ OutOfMemory, Invalid }!void {
+fn encodeRow(w: Encoder, comptime t: Table, row: lw.Row(t), at: u32) error{ OutOfMemory, Invalid }!void {
     switch (t) {
         pre90_c_heap => try pre90CHeapEncode(w, row, at),
         .directory => {

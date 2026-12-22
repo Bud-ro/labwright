@@ -8,8 +8,10 @@ const cat = @import("../catalog/classes.zig");
 const constants = @import("constants.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
+const lw = @import("../labwright_rsrc.zig");
 const nets = @import("wire/nets.zig");
 const place = @import("wire/place.zig");
+const schema = @import("../schema.zig");
 const std = @import("std");
 const structures = @import("structures.zig");
 const wires = @import("wire/wires.zig");
@@ -18,7 +20,7 @@ const Rect = graph.Rect;
 const Role = api.ClassRole;
 const Flags = api.DrawFlags;
 const Part = api.DrawPart;
-const DrawRect = api.table.Rect(i32);
+const DrawRect = schema.Rect(i32);
 const gpa = doc_file.gpa;
 const none = api.none;
 
@@ -692,7 +694,7 @@ fn arrowed(c: *const ObjectGraph, r: u32) bool {
 
 fn annotate(s: *const State, visible: []const bool, out: []api.Draw) error{OutOfMemory}!void {
     const c = s.graph;
-    var square: std.AutoHashMapUnmanaged(DrawRect, api.Ref(.wire)) = .empty;
+    var square: std.AutoHashMapUnmanaged(DrawRect, lw.Ref(.wire)) = .empty;
     defer square.deinit(gpa);
     for (s.wires.wires.items, visible, 0..) |w, v, wi| {
         if (!v) continue;

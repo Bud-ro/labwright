@@ -1,15 +1,16 @@
 const api = @import("../../api.zig");
-const table = api.table;
+const lw = @import("../../labwright_rsrc.zig");
+const schema = @import("../../schema.zig");
 const Table = api.Table;
-const Key = api.Key;
-const Optional = api.Optional;
-const Meta = api.Meta;
-const select = api.select;
-const TextSpan = table.TextSpan;
-const BytesSpan = table.BytesSpan;
-const Undecoded = table.Undecoded;
-const AnyRow = table.AnyRow;
-const Bool = table.Bool;
+const Key = lw.Key;
+const Optional = lw.Optional;
+const Meta = schema.Meta;
+const select = schema.select;
+const TextSpan = lw.Span.Text;
+const BytesSpan = lw.Span.Bytes;
+const Undecoded = lw.Span.Undecoded;
+const AnyRef = lw.AnyRef;
+const Bool = schema.Bool;
 const Fourcc = api.Fourcc;
 const Rule = api.Rule;
 
@@ -80,7 +81,7 @@ pub const Section = extern struct {
     body_table: Table,
     /// DRAFT: its head row in that table. For LW_T_FILE, the section's place among the sections of this
     /// document that hold a file, in section order; lw_open gives that file
-    body: AnyRow,
+    body: AnyRef,
 
     pub const meta: Meta(Section) = .{
         .table = .section,
@@ -111,7 +112,7 @@ pub const Deviation = extern struct {
     rule: Rule,
     /// DRAFT: the table of the row the rule applies to
     table: Table,
-    row: AnyRow,
+    row: AnyRef,
     /// DRAFT: what the file holds in place of what the rule implies
     bytes: BytesSpan,
 

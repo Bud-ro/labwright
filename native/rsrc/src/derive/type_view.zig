@@ -3,6 +3,7 @@
 
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
+const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
 const types = @import("../section/types.zig");
 const Doc = doc_file.Doc;
@@ -48,7 +49,7 @@ pub fn resolve(all: []const api.Type, row: u32) u32 {
     return at;
 }
 
-fn matches(all: []const api.Type, member: api.Optional(api.Ref(.type)), want: @TypeOf(error_shape[0])) bool {
+fn matches(all: []const api.Type, member: lw.Optional(lw.Ref(.type)), want: @TypeOf(error_shape[0])) bool {
     const m = member.index() orelse return false;
     const code = types.codeOf(all[resolve(all, m)].code);
     if (want.family) |f| return types.familyOf(code) == f;

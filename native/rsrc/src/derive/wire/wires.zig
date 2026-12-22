@@ -9,6 +9,7 @@ const graph = @import("../graph.zig");
 const meet = @import("meet.zig");
 const nodes = @import("../nodes.zig");
 const route = @import("route.zig");
+const schema = @import("../../schema.zig");
 const std = @import("std");
 const structures = @import("../structures.zig");
 const types = @import("../../section/types.zig");
@@ -331,12 +332,12 @@ fn headWalkCloses(x: *const attach.Index, ends: *const Ends, tree: *route.Tree) 
     return true;
 }
 
-fn corners(r: Rect) api.table.Rect(i32) {
+fn corners(r: Rect) schema.Rect(i32) {
     return .{ .left = r.left, .top = r.top, .right = r.right, .bottom = r.bottom };
 }
 
 fn endRow(x: *const attach.Index, w: u32, e: u32, oid: u32) api.WireEnd {
-    var row = api.row(.wire_end, .{ .wire = .of(w), .object = .of(e), .object_oid = oid });
+    var row = schema.row(.wire_end, .{ .wire = .of(w), .object = .of(e), .object_oid = oid });
     if (e == none) return row;
     if (x.anchor(e)) |a| {
         row.flags.has_anchor = true;
@@ -384,7 +385,7 @@ pub fn build(c: *const ObjectGraph, x: *const attach.Index, s: *const structures
         const f = c.facts[r];
         const w: u32 = @intCast(o.wires.items.len);
         o.wire_of[r] = w;
-        var row = api.row(.wire, .{
+        var row = schema.row(.wire, .{
             .object = .of(r),
             .type_code = @fromBackingInt(0),
             .frame = .of(nodes.frameOf(c, s, r)),

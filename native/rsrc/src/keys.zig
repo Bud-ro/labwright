@@ -2,17 +2,18 @@
 //! them, part 1 in the lowest bits.
 
 const api = @import("api.zig");
+const erased = @import("erased.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
 const Table = api.Table;
-const ErasedRows = schema.ErasedRows;
+const ErasedRows = erased.ErasedRows;
 
 const max_key_parts = 4;
 const word_bits = 32;
 
 const KeyPart = struct { offset: u16, size: u16, span: bool };
 
-fn keyParts(info: *const schema.TableInfo, out: *[max_key_parts]KeyPart) usize {
+fn keyParts(info: *const schema.Description, out: *[max_key_parts]KeyPart) usize {
     var n: usize = 0;
     for (info.fields) |f| {
         if (f.is_key == 0 or f.is_key > max_key_parts) continue;

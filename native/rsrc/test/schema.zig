@@ -6,13 +6,13 @@ const api = lw.api;
 const Table = lw.Table;
 
 test "every row type has the size and fields its description states" {
-    var layer: lw.Layer = .stored;
+    var layer: lw.Table.Layer = .stored;
     inline for (0..Table.count) |i| {
         const t: Table = @fromBackingInt(i);
-        const info = lw.describe(t);
+        const info = lw.schema.describe(t);
         try testing.expectEqualStrings(@tagName(t), info.table);
-        try testing.expectEqual(@sizeOf(api.Row(t)), info.row_size);
-        try testing.expectEqual(api.metaOf(t).layer, info.layer);
+        try testing.expectEqual(@sizeOf(lw.Row(t)), info.row_size);
+        try testing.expectEqual(lw.schema.of(t).layer, info.layer);
         try testing.expectEqual(t.isStored(), info.layer == .stored);
         try testing.expect(@backingInt(info.layer) >= @backingInt(layer));
         layer = info.layer;
@@ -27,8 +27,8 @@ test "every row type has the size and fields its description states" {
 
 test "the description gives each field's selector, cases, key part and flags" {
     const field = struct {
-        fn of(t: lw.Table, name: []const u8) internal.schema.Field {
-            const info = lw.describe(t);
+        fn of(t: lw.Table, name: []const u8) lw.schema.Description.Field {
+            const info = lw.schema.describe(t);
             for (info.fields) |f| if (std.mem.eql(u8, f.name, name)) return f;
             unreachable;
         }
@@ -44,7 +44,7 @@ test "the description gives each field's selector, cases, key part and flags" {
     }
     try testing.expect(primitive and sub_vi);
     const row = field(.deviation, "row");
-    try testing.expect(row.type == .row and row.refers == lw.no_table and row.cases.len == 0);
+    try testing.expect(row.type == .row and row.refers == lw.schema.no_table and row.cases.len == 0);
     try testing.expectEqualStrings("table", row.selector.?);
     const code = field(.object, "class_code");
     try testing.expect(code.type == .code and code.refers == Table.class.id());
@@ -55,6 +55,6 @@ test "the description gives each field's selector, cases, key part and flags" {
     try testing.expectEqual(2, field(.class, "heap").is_key);
     try testing.expectEqual(0, field(.primitive_terminal, "id").is_key);
     try testing.expectEqual(Table.utf8_text.id(), field(.section, "name").refers);
-    try testing.expectEqual(lw.no_table, field(.utf8_text, "utf8").refers);
-    try testing.expectEqual(lw.none, internal.c.lw_find(null, .primitive_terminal, 0));
+    try testing.expectEqual(lw.schema.no_table, field(.utf8_text, "utf8").refers);
+    try testing.expectEqual(lw.schema.none, internal.c.lw_find(null, .primitive_terminal, 0));
 }

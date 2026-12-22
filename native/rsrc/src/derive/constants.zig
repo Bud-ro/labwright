@@ -5,14 +5,16 @@ const api = @import("../api.zig");
 const cat = @import("../catalog/classes.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
+const lw = @import("../labwright_rsrc.zig");
 const paths = @import("paths.zig");
+const schema = @import("../schema.zig");
 const std = @import("std");
 const type_view = @import("type_view.zig");
 const types = @import("../section/types.zig");
 const ObjectGraph = graph.ObjectGraph;
 const Span = api.Span;
-const Ref = api.Ref;
-const Optional = api.Optional;
+const Ref = lw.Ref;
+const Optional = lw.Optional;
 const Code = types.Code;
 const gpa = doc_file.gpa;
 const none = api.none;
@@ -358,7 +360,7 @@ fn componentsFill(body: []const u8) bool {
 }
 
 fn blank(object: Optional(Ref(.object)), ty: Optional(Ref(.type))) api.Constant {
-    return api.row(.constant, .{ .object = object, .type = ty, .path_base = .none });
+    return schema.row(.constant, .{ .object = object, .type = ty, .path_base = .none });
 }
 
 pub fn pathBody(bytes: []const u8) ?Span {

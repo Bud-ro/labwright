@@ -1,15 +1,4 @@
-const api = @import("../api.zig");
-const std = @import("std");
-const Key = api.Key;
-
-/// DRAFT: a row, or a uint32_t that has no value
-pub const none: u32 = std.math.maxInt(u32);
-
-/// DRAFT: a table, or a uint16_t that has no value
-pub const no_table: u16 = std.math.maxInt(u16);
-
-/// DRAFT: a field index that has no value
-pub const no_field: u16 = std.math.maxInt(u16);
+const Key = @import("../labwright_rsrc.zig").Key;
 
 /// DRAFT: The outcome of a function that can fail. The functions take and return it as an int32_t.
 pub const Status = enum(i32) {
@@ -38,29 +27,6 @@ pub const Status = enum(i32) {
     damaged = 8,
     /// DRAFT: a null pointer where one is needed, or a value the function does not take: see the function
     bad_argument = 9,
-    _,
-};
-
-/// DRAFT: A run of bytes in a pool: `len` bytes from offset `at`.
-pub const Span = extern struct {
-    at: u32,
-    len: u32,
-
-    /// DRAFT: The empty span.
-    pub const empty: Span = .{ .at = 0, .len = 0 };
-
-    /// DRAFT: The span of the same bytes as `s`, a span of any kind.
-    pub fn of(s: anytype) Span {
-        return .{ .at = s.at, .len = s.len };
-    }
-};
-
-/// DRAFT: The stage byte of a version word.
-pub const VersionStage = enum(u8) {
-    development = 0x20,
-    alpha = 0x40,
-    beta = 0x60,
-    release = 0x80,
     _,
 };
 

@@ -70,7 +70,7 @@ fn identityEdit(ctx: *Ctx, base: Image, tables: []const u16) void {
     for (tables) |id| {
         const t = Table.of(id).?;
         const data = doc.rowBytes(t) catch law.oom();
-        if (internal.c.lw_edit_table(e, @fromBackingInt(id), data.ptr, @intCast(data.len / lw.describe(t).row_size)) != .ok) {
+        if (internal.c.lw_edit_table(e, @fromBackingInt(id), data.ptr, @intCast(data.len / lw.schema.describe(t).row_size)) != .ok) {
             internal.c.lw_edit_abort(e);
             return ctx.fail(Table.of(id).?, law.none, "the identity edit is not taken", .{});
         }

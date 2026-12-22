@@ -1,21 +1,22 @@
 const api = @import("../api.zig");
+const lw = @import("../labwright_rsrc.zig");
+const schema = @import("../schema.zig");
 const std = @import("std");
-const table = api.table;
 const Table = api.Table;
-const Ref = api.Ref;
-const Optional = api.Optional;
-const Run = api.Run;
-const Meta = api.Meta;
-const select = api.select;
-const TextSpan = table.TextSpan;
-const Utf8Span = table.Utf8Span;
-const BytesSpan = table.BytesSpan;
-const AnyRow = table.AnyRow;
-const Bool = table.Bool;
-const Reserved = table.Reserved;
-const Rect = table.Rect;
-const Point = table.Point;
-const Colors = table.Colors;
+const Ref = lw.Ref;
+const Optional = lw.Optional;
+const Run = lw.Run;
+const Meta = schema.Meta;
+const select = schema.select;
+const TextSpan = lw.Span.Text;
+const Utf8Span = lw.Span.Utf8;
+const BytesSpan = lw.Span.Bytes;
+const AnyRef = lw.AnyRef;
+const Bool = schema.Bool;
+const Reserved = schema.Reserved;
+const Rect = schema.Rect;
+const Point = schema.Point;
+const Colors = schema.Colors;
 const ClassCodeKey = api.ClassCodeKey;
 const TypeCodeKey = api.TypeCodeKey;
 
@@ -1346,7 +1347,7 @@ pub const Extent = extern struct {
     /// DRAFT: the field's index among the fields of the row, as the description numbers them, or LW_NO_FIELD
     /// for the row as a whole
     field_index: Optional(u16),
-    row: AnyRow,
+    row: AnyRef,
     /// DRAFT: where it starts in the LW_EMIT_FORM_INFLATED emission
     at: u32,
     /// DRAFT: how many bytes it takes
@@ -1391,7 +1392,7 @@ pub const UndecodedRange = extern struct {
     /// DRAFT: the table of the stored row that holds the bytes
     table: Table,
     why: UndecodedWhy,
-    row: AnyRow,
+    row: AnyRef,
 
     pub const meta: Meta(UndecodedRange) = .{
         .table = .undecoded_range,

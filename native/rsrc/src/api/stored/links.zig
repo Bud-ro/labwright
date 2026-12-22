@@ -1,13 +1,14 @@
 const api = @import("../../api.zig");
-const table = api.table;
-const Ref = api.Ref;
-const Run = api.Run;
-const Meta = api.Meta;
-const select = api.select;
-const TextSpan = table.TextSpan;
-const BytesSpan = table.BytesSpan;
-const Undecoded = table.Undecoded;
-const Bool = table.Bool;
+const lw = @import("../../labwright_rsrc.zig");
+const schema = @import("../../schema.zig");
+const Ref = lw.Ref;
+const Run = lw.Run;
+const Meta = schema.Meta;
+const select = schema.select;
+const TextSpan = lw.Span.Text;
+const BytesSpan = lw.Span.Bytes;
+const Undecoded = lw.Span.Undecoded;
+const Bool = schema.Bool;
 const Fourcc = api.Fourcc;
 
 /// DRAFT: One list of the file's links. The links of a list are consecutive rows, and the lists cover LW_T_LINK

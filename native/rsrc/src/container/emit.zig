@@ -7,6 +7,7 @@ const adopt = @import("../section/adopt.zig");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const heap = @import("../section/heap.zig");
+const lw = @import("../labwright_rsrc.zig");
 const parse = @import("parse.zig");
 const rules = @import("../rules.zig");
 const std = @import("std");
@@ -19,7 +20,7 @@ const gpa = doc_file.gpa;
 
 pub const EmitForm = api.EmitForm;
 
-pub const Error = error{ OutOfMemory, TooLarge, Damaged };
+const Error = lw.EmitError;
 
 const word = parse.word;
 const info_head = parse.info.entries;

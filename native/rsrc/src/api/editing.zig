@@ -1,8 +1,8 @@
 const api = @import("../api.zig");
+const schema = @import("../schema.zig");
 const std = @import("std");
-const table = api.table;
 const Table = api.Table;
-const Reserved = table.Reserved;
+const Reserved = schema.Reserved;
 
 /// DRAFT: A rule of the format that a deviation or a refusal names. A rule whose rows lie in one table names
 /// it in parentheses. A rule that names bytes says what the bytes of its deviation

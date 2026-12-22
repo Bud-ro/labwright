@@ -5,19 +5,19 @@ const std = @import("std");
 pub const Table = lw.Table;
 pub const Doc = lw.Doc;
 pub const Status = lw.Status;
-pub const none = lw.none;
+pub const none = lw.schema.none;
 pub const types = lw.api;
 
 pub const rows = struct {
     pub const Table = lw.Table;
     pub const Status = lw.Status;
-    pub const Layer = lw.Layer;
-    pub const FieldType = internal.schema.FieldType;
-    pub const Field = internal.schema.Field;
-    pub const none = lw.none;
+    pub const Layer = lw.Table.Layer;
+    pub const FieldType = lw.schema.Description.Field.Type;
+    pub const Field = lw.schema.Description.Field;
+    pub const none = lw.schema.none;
 
-    pub fn describe(t: u16) *const internal.schema.TableInfo {
-        return internal.schema.describe(@fromBackingInt(t));
+    pub fn describe(t: u16) *const lw.schema.Description {
+        return lw.schema.describe(@fromBackingInt(t));
     }
 };
 
@@ -25,7 +25,7 @@ pub var pinned_run = true;
 
 pub var pinning = false;
 
-pub const row_align = lw.row_align;
+pub const row_align = lw.Table.row_align;
 
 const byte_mask = 0xff;
 
@@ -145,11 +145,11 @@ pub fn oom() noreturn {
 }
 
 pub fn layerOf(t: Table) rows.Layer {
-    return lw.layerOf(t);
+    return t.layer();
 }
 
 pub fn rowsOf(w: *Worker, doc: ?*const Doc, comptime t: Table) Rows(t) {
-    if (comptime lw.layerOf(t) == .catalog) return catalog(t);
+    if (comptime t.layer() == .catalog) return catalog(t);
     const d = doc orelse return &.{};
     const timed = !w.queried[t.id()];
     const t0 = if (timed) w.now() else 0;
@@ -184,7 +184,7 @@ pub fn bytesIn(doc: ?*const Doc, span: anytype) []const u8 {
     return p[span.at..][0..span.len];
 }
 
-pub fn catalogText(span: lw.CatalogSpan) []const u8 {
+pub fn catalogText(span: lw.Span.Catalog) []const u8 {
     const p = lw.catalogPool();
     if (@as(u64, span.at) + span.len > p.len) return &.{};
     return p[span.at..][0..span.len];
@@ -199,7 +199,7 @@ pub fn namer(E: type) *const fn (u64) ?[]const u8 {
     }.name;
 }
 
-pub fn fourcc(comptime s: *const [4]u8) types.table.Fourcc {
+pub fn fourcc(comptime s: *const [4]u8) lw.Fourcc {
     return @fromBackingInt(std.mem.readInt(u32, s, .big));
 }
 
@@ -410,5 +410,5 @@ pub fn open(doc: *const Doc, section: lw.Ref(.section)) ?*const Doc {
 }
 
 pub fn layerOfComptime(comptime t: Table) rows.Layer {
-    return comptime lw.layerOf(t);
+    return comptime t.layer();
 }

@@ -4,6 +4,7 @@
 //! `rest`, and a `fault` row says why.
 
 const api = @import("../api.zig");
+const lw = @import("../labwright_rsrc.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
 const types = @import("types.zig");
@@ -246,7 +247,7 @@ const Framer = struct {
         const first_tag = body[p + list_tag_at];
         if (n == object_items and first_tag == tag.number and p + object_oid_at <= body.len and f.holdsOid(p + object_oid_tag_at)) {
             const o = try f.held(p + object_oid_tag_at);
-            rec.* = api.row(.record, .{ .id = id, .shape = .object, .flags = o.flags, .value = o.value, .extent = be16(body, p + object_class_at) });
+            rec.* = schema.row(.record, .{ .id = id, .shape = .object, .flags = o.flags, .value = o.value, .extent = be16(body, p + object_class_at) });
             return object_oid_at + o.len;
         }
         const items = &f.b.tables.item;
@@ -257,7 +258,7 @@ const Framer = struct {
             if (p + len > body.len) return f.stop(.heap_truncated);
             for (0..n) |i| items.appendAssumeCapacity(.{ .value = be16(body, p + list_items_at + i * short_item_len), .kind = .number });
             const flags: RecordFlags = .{ .short_list = true };
-            rec.* = api.row(.record, .{ .id = id, .shape = .list, .flags = flags, .value = first, .extent = n });
+            rec.* = schema.row(.record, .{ .id = id, .shape = .list, .flags = flags, .value = first, .extent = n });
             return len;
         }
         var pos = p + list_tag_at;
@@ -286,13 +287,13 @@ const Framer = struct {
                 return f.stop(.heap_item_tag);
             }
         }
-        rec.* = api.row(.record, .{ .id = id, .shape = .list, .value = first, .extent = n });
+        rec.* = schema.row(.record, .{ .id = id, .shape = .list, .value = first, .extent = n });
         return pos - p;
     }
 
     fn reference(f: *Framer, p: usize, id: u16, rec: *Record) Stop!usize {
         const o = try f.held(p + list_tag_at);
-        rec.* = api.row(.record, .{ .id = id, .shape = .reference, .flags = o.flags, .value = o.value });
+        rec.* = schema.row(.record, .{ .id = id, .shape = .reference, .flags = o.flags, .value = o.value });
         return reference_oid_at + o.len;
     }
 
@@ -303,7 +304,7 @@ const Framer = struct {
         for (body[p + pair_len ..][0..width]) |byte| v = v << 8 | byte;
         if (one) v = one_value;
         const flags: RecordFlags = .{ .one = one };
-        rec.* = api.row(.record, .{ .id = id, .shape = .number, .flags = flags, .value = v, .extent = width });
+        rec.* = schema.row(.record, .{ .id = id, .shape = .number, .flags = flags, .value = v, .extent = width });
         return pair_len + width;
     }
 
@@ -325,12 +326,12 @@ const Framer = struct {
         if (p + head + len > body.len) return f.stop(.heap_truncated);
         const span: api.Span = if (f.in_pool) |base| .{ .at = base + @as(u32, @intCast(p + head)), .len = @intCast(len) } else try f.b.bytes(body[p + head ..][0..len]);
         const flags: RecordFlags = .{ .long_length = long, .opcode = l == lead.counted_opcode };
-        rec.* = api.row(.record, .{ .id = id, .shape = .bytes, .flags = flags, .value = span.at, .extent = span.len });
+        rec.* = schema.row(.record, .{ .id = id, .shape = .bytes, .flags = flags, .value = span.at, .extent = span.len });
         return head + len;
     }
 };
 
-const Framed = struct { records: api.Run(.record), end: usize, stopped: bool };
+const Framed = struct { records: lw.Run(.record), end: usize, stopped: bool };
 
 fn frameRun(f: *Framer, start: usize, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!Framed {
     const b = f.b;
@@ -418,7 +419,7 @@ fn step(f: *Framer, p: usize, scopes: *std.ArrayList(u32)) (Stop || error{ OutOf
             if (listed) {
                 len = try f.list(p, id, &rec);
             } else {
-                rec = api.row(.record, .{ .id = id, .shape = .token, .value = l });
+                rec = schema.row(.record, .{ .id = id, .shape = .token, .value = l });
                 len = pair_len;
             }
         } else if (l >= lead.reference_first and l <= lead.reference_last) {
@@ -431,12 +432,12 @@ fn step(f: *Framer, p: usize, scopes: *std.ArrayList(u32)) (Stop || error{ OutOf
             } else if (listed) {
                 return f.stop(.heap_list_lead);
             } else {
-                rec = api.row(.record, .{ .id = id, .shape = .token, .value = l });
+                rec = schema.row(.record, .{ .id = id, .shape = .token, .value = l });
                 len = pair_len;
             }
         } else {
             if (listed) return f.stop(.heap_list_lead);
-            rec = api.row(.record, .{ .id = id, .shape = .token, .value = l });
+            rec = schema.row(.record, .{ .id = id, .shape = .token, .value = l });
             len = pair_len;
         }
     } else {

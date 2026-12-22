@@ -3,6 +3,7 @@
 //! flavor.
 
 const api = @import("../api.zig");
+const lw = @import("../labwright_rsrc.zig");
 const types = @import("../section/types.zig");
 const Table = api.Table;
 const pool = @import("pool.zig");
@@ -134,7 +135,7 @@ pub const TagName = enum {
 // zlinter-enable field_naming
 
 /// DRAFT: A section tag, as a section's `tag` holds it.
-pub const Tag = api.Key(.tag, api.Fourcc);
+pub const Tag = lw.Key(.tag, api.Fourcc);
 
 /// DRAFT: The tag named `name`.
 pub fn tagOf(comptime name: TagName) Tag {

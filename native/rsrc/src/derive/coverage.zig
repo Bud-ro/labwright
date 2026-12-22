@@ -3,6 +3,7 @@ const api = @import("../api.zig");
 const classes = @import("../catalog/classes.zig");
 const doc_file = @import("../doc.zig");
 const heap_codec = @import("../section/heap.zig");
+const lw = @import("../labwright_rsrc.zig");
 const parse = @import("../container/parse.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
@@ -100,7 +101,7 @@ fn unreadPayloads(doc: *const Doc, heap: u32, read_defaults: []const u32) u64 {
     return sum;
 }
 
-pub fn build(doc: *const Doc, lengths: []const u32, read_defaults: []const u32, comptime inner: fn (*const Doc, u32) doc_file.DeriveError!u64) doc_file.DeriveError![]api.Coverage {
+pub fn build(doc: *const Doc, lengths: []const u32, read_defaults: []const u32, comptime inner: fn (*const Doc, u32) lw.DeriveError!u64) lw.DeriveError![]api.Coverage {
     const sections = doc.held(.section);
     const reach = reachesUndecoded();
     const out = try gpa.alloc(api.Coverage, sections.len);

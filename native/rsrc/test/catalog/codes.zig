@@ -6,8 +6,8 @@ const rsrc = @import("../fixtures/rsrc.zig");
 const catalogText = rsrc.catalogText;
 
 test "the tag and type code catalogs are read with no document" {
-    try testing.expect(internal.c.lw_find(null, .tag, lw.fourcc("VCTP")) != lw.none);
-    try testing.expect(internal.c.lw_find(null, .type_code, 0xf1) != lw.none);
+    try testing.expect(internal.c.lw_find(null, .tag, @backingInt(lw.Fourcc.of("VCTP"))) != lw.schema.none);
+    try testing.expect(internal.c.lw_find(null, .type_code, 0xf1) != lw.schema.none);
     const classes = lw.catalog(.class);
     try testing.expectEqual(1, internal.c.lw_find(null, .class, @as(u64, @backingInt(classes[1].heap)) << 16 | @backingInt(classes[1].code)));
     const attributes = lw.catalog(.attribute);
@@ -19,5 +19,5 @@ test "the refnum kind and measure flavor catalogs, and the codes only signals re
     try testing.expectEqualStrings("class_instance", catalogText(kinds[internal.c.lw_find(null, .refnum_kind, 30)].name));
     const flavors = lw.catalog(.measure_flavor);
     try testing.expectEqualStrings("time_stamp", catalogText(flavors[internal.c.lw_find(null, .measure_flavor, 6)].name));
-    for ([_]u64{ 0x51, 0x71, 0xff }) |code| try testing.expect(internal.c.lw_find(null, .type_code, code) != lw.none);
+    for ([_]u64{ 0x51, 0x71, 0xff }) |code| try testing.expect(internal.c.lw_find(null, .type_code, code) != lw.schema.none);
 }

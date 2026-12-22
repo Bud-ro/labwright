@@ -836,7 +836,7 @@ fn guidOrZero(b: []const u8) bool {
 
 fn saveRecordGuids(ctx: *Ctx) void {
     for (ctx.rows(.save_record), 0..) |s, i| {
-        const spans = [_]lw.BytesSpan{ s.unknown_52, s.unknown_80, s.unknown_120 };
+        const spans = [_]lw.Span.Bytes{ s.unknown_52, s.unknown_80, s.unknown_120 };
         const names = [_][]const u8{ "unknown_52", "unknown_80", "unknown_120" };
         for (spans, names) |span, name| {
             if (span.len != 0 and !guidOrZero(ctx.bytes(span))) ctx.fail(.save_record, i, "{s} is {x}", .{ name, ctx.bytes(span) });

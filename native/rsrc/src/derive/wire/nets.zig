@@ -6,6 +6,7 @@ const attach = @import("../attach.zig");
 const carrier = @import("carrier.zig");
 const doc_file = @import("../../doc.zig");
 const graph = @import("../graph.zig");
+const lw = @import("../../labwright_rsrc.zig");
 const std = @import("std");
 const types = @import("../../section/types.zig");
 const wires = @import("wires.zig");
@@ -15,7 +16,7 @@ const none = api.none;
 
 const unknown_carries = types.keyOf(.void_type);
 
-fn says(tv: *const carrier.Types, t: api.Optional(api.Ref(.type))) bool {
+fn says(tv: *const carrier.Types, t: lw.Optional(lw.Ref(.type))) bool {
     return if (t.index()) |r| tv.says(r) else false;
 }
 

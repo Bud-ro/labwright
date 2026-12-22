@@ -8,6 +8,7 @@ const api = @import("../api.zig");
 const Builder = @import("../builder.zig").Builder;
 const doc_file = @import("../doc.zig");
 const heap = @import("../section/heap.zig");
+const lw = @import("../labwright_rsrc.zig");
 const png = @import("png.zig");
 const rules = @import("../rules.zig");
 const std = @import("std");
@@ -17,7 +18,7 @@ const Doc = doc_file.Doc;
 const gpa = doc_file.gpa;
 
 const Error = error{ NotRsrc, Truncated, Damaged, TooLarge, OutOfMemory };
-pub const FileError = Error || error{NoFileInside};
+const FileError = lw.ParseError;
 
 pub const magic = "RSRC\r\n";
 pub const header_len = rules.header_len;

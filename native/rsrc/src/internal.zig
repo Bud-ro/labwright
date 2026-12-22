@@ -5,10 +5,10 @@ pub const builder = @import("builder.zig");
 pub const c = @import("c.zig");
 pub const doc = @import("doc.zig");
 pub const edit = @import("edit.zig");
+pub const erased = @import("erased.zig");
 pub const keys = @import("keys.zig");
 pub const lw = @import("labwright_rsrc.zig");
 pub const rules = @import("rules.zig");
-pub const schema = @import("schema.zig");
 /// DRAFT: The file envelope: the RSRC image, the PNG that may carry it, its compressed sections, and writing it back.
 pub const container = struct {
     pub const emit = @import("container/emit.zig");

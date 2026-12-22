@@ -8,6 +8,7 @@ const constants = @import("constants.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
 const meet = @import("wire/meet.zig");
+const schema = @import("../schema.zig");
 const std = @import("std");
 const structures = @import("structures.zig");
 const ObjectGraph = graph.ObjectGraph;
@@ -302,7 +303,7 @@ const NodeBuilder = struct {
     fn open(b: *NodeBuilder, r: u32, kind: api.NodeKind, what: u32, frame: u32) error{OutOfMemory}!u32 {
         const row: u32 = @intCast(b.out.nodes.items.len);
         b.out.node_of[r] = row;
-        try b.out.nodes.append(gpa, api.row(.node, .{
+        try b.out.nodes.append(gpa, schema.row(.node, .{
             .object = .of(r),
             .kind = kind,
             .what = .of(what),
@@ -554,7 +555,7 @@ const NodeBuilder = struct {
             next[p.node] += 1;
             const e = p.holder;
             const n = b.out.nodes.items[p.node];
-            var t = api.row(.terminal, .{
+            var t = schema.row(.terminal, .{
                 .object = .of(e),
                 .node = .of(p.node),
                 .index = row - n.terminals.first.index(),

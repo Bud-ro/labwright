@@ -5,7 +5,9 @@
 
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
+const lw = @import("../labwright_rsrc.zig");
 const rules = @import("../rules.zig");
+const schema = @import("../schema.zig");
 const std = @import("std");
 const types = @import("types.zig");
 const be16 = types.be16;
@@ -16,7 +18,7 @@ const Fourcc = api.Fourcc;
 const Slot = api.LinkSlot;
 const gpa = doc_file.gpa;
 const BodyWriter = types.BodyWriter;
-const VersionWord = api.table.VersionWord;
+const VersionWord = lw.VersionWord;
 
 pub const Name = struct { first: u32, count: u32 };
 
@@ -115,7 +117,7 @@ const Cursor = struct {
     padded: bool = false,
     first_part: usize = 0,
 
-    fn atLeast(c: *const Cursor, release: api.table.Release) bool {
+    fn atLeast(c: *const Cursor, release: lw.VersionWord.Release) bool {
         return c.version.atLeast(release);
     }
 
@@ -602,7 +604,7 @@ pub fn decode(b: *Builder, body: []const u8, base: u32, section: u32, version_wo
             restore(b, m);
             continue;
         };
-        var row = api.row(.link_list, .{ .section = .of(section), .version = be16(body, 0), .has_library = .{ .set = place.library }, .root = @fromBackingInt(be32(body, header.root_at)) });
+        var row = schema.row(.link_list, .{ .section = .of(section), .version = be16(body, 0), .has_library = .{ .set = place.library }, .root = @fromBackingInt(be32(body, header.root_at)) });
         row.words.first = .of(b.tables.word.items.len);
         row.links = .{ .first = .of(links_first), .count = walked.links };
         if (place.library) {

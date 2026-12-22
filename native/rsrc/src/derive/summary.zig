@@ -4,11 +4,13 @@
 const adopt = @import("../section/adopt.zig");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
+const lw = @import("../labwright_rsrc.zig");
+const schema = @import("../schema.zig");
 const std = @import("std");
 const Doc = doc_file.Doc;
 const codes = @import("../catalog/codes.zig");
 const Tag = codes.Tag;
-const TypeRow = api.Optional(api.Ref(.type));
+const TypeRow = lw.Optional(lw.Ref(.type));
 const gpa = doc_file.gpa;
 
 fn firstSection(doc: *const Doc, tag: Tag) ?api.Section {
@@ -54,10 +56,10 @@ fn textBlockOf(doc: *const Doc, tag: Tag) ?api.TextBlock {
     return null;
 }
 
-fn mainRoot(doc: *const Doc, objects: []const api.Object, kind: api.HeapKind) api.Optional(api.Ref(.object)) {
+fn mainRoot(doc: *const Doc, objects: []const api.Object, kind: api.HeapKind) lw.Optional(lw.Ref(.object)) {
     const records = doc.held(.record);
     const heaps = doc.held(.heap);
-    var best: api.Optional(api.Ref(.object)) = .none;
+    var best: lw.Optional(lw.Ref(.object)) = .none;
     var best_count: u32 = 0;
     var first: u32 = 0;
     for (codes.heap_tags, 0..) |tag, k| {
@@ -82,7 +84,7 @@ fn mainRoot(doc: *const Doc, objects: []const api.Object, kind: api.HeapKind) ap
 }
 
 pub fn build(doc: *const Doc, objects: []const api.Object, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!api.Summary {
-    var out = api.row(.summary, .{ .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = .windows_1252, .text_encoding_basis = .ascii, .connector = connector(doc) });
+    var out = schema.row(.summary, .{ .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = .windows_1252, .text_encoding_basis = .ascii, .connector = connector(doc) });
     const sections = doc.held(.section);
     const library = doc.held(.file)[0].kind == adopt.library;
     for (sections) |s| {

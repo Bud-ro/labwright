@@ -4,6 +4,7 @@
 const api = @import("../api.zig");
 const Builder = @import("../builder.zig").Builder;
 const doc_file = @import("../doc.zig");
+const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
 const types = @import("types.zig");
 const Span = api.Span;
@@ -63,7 +64,7 @@ const Cursor = struct {
     }
 };
 
-const Class = struct { parts: api.Run(.text), version: [version_halves]u16, end: usize };
+const Class = struct { parts: lw.Run(.text), version: [version_halves]u16, end: usize };
 
 fn class(b: *Builder, r: *Cursor) error{OutOfMemory}!?Class {
     const start = r.at;
@@ -215,7 +216,7 @@ const IconEditRows = struct {
     layers: []const api.IconLayer,
 };
 
-fn putClass(tb: IconEditRows, out: *BodyWriter, parts: api.Run(.text), version: [version_halves]u16) error{ OutOfMemory, Invalid }!usize {
+fn putClass(tb: IconEditRows, out: *BodyWriter, parts: lw.Run(.text), version: [version_halves]u16) error{ OutOfMemory, Invalid }!usize {
     const texts = parts.get(tb.view.texts) orelse return error.Invalid;
     if (texts.len == 0) return error.Invalid;
     const start = out.at();

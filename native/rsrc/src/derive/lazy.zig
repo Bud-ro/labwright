@@ -9,8 +9,10 @@ const constants_file = @import("constants.zig");
 const coverage = @import("coverage.zig");
 const diagram = @import("diagram.zig");
 const doc_file = @import("../doc.zig");
+const erased = @import("../erased.zig");
 const extents = @import("../container/extents.zig");
 const graph = @import("graph.zig");
+const lw = @import("../labwright_rsrc.zig");
 const objects_file = @import("objects.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
@@ -19,10 +21,10 @@ const utf8_text = @import("utf8_text.zig");
 const gpa = doc_file.gpa;
 const Doc = doc_file.Doc;
 const Table = api.Table;
-const Build = api.table.Build;
+const Build = schema.Build;
 
-pub const Error = doc_file.DeriveError;
-const ErasedRows = schema.ErasedRows;
+const Error = lw.DeriveError;
+const ErasedRows = erased.ErasedRows;
 
 const Once = struct {
     state: std.atomic.Value(u8) = .init(idle),
@@ -259,7 +261,7 @@ fn computeUndecoded(d: *Doc) Error!void {
     const value_field = schema.field(.record, .value);
     var out: std.ArrayList(api.UndecodedRange) = .empty;
     defer out.deinit(gpa);
-    var section: ?api.Ref(.section) = null;
+    var section: ?lw.Ref(.section) = null;
     for (d.held(.extent)) |e| {
         if (e.table == .section and e.field_index == .none) section = .of(e.row.index());
         const field = e.field_index.value() orelse continue;
@@ -338,7 +340,7 @@ fn run(d: *Doc, comptime b: Build) Error!void {
 
 const builds = blk: {
     var out: [Table.count]?Build = undefined;
-    for (api.table.tableMetas(api), &out) |m, *o| o.* = m.build;
+    for (schema.all, &out) |m, *o| o.* = m.build;
     break :blk out;
 };
 
