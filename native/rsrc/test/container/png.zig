@@ -33,7 +33,7 @@ test "a PNG carries the image in its niVI chunk" {
     defer gpa.free(back);
     try testing.expectEqualSlices(u8, image, back);
     var none: ?*Doc = null;
-    try testing.expectEqual(api.Status.truncated, lw.lw_parse(out.items.ptr, out.items.len - 13, &none));
+    try testing.expectEqual(api.Status.truncated, internal.c.lw_parse(out.items.ptr, out.items.len - 13, &none));
     out.items[out.items.len - 20] ^= 1;
-    try testing.expectEqual(api.Status.damaged, lw.lw_parse(out.items.ptr, out.items.len, &none));
+    try testing.expectEqual(api.Status.damaged, internal.c.lw_parse(out.items.ptr, out.items.len, &none));
 }

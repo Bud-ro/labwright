@@ -26,58 +26,58 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     defer base.release();
 
     var e: ?*internal.edit.Edit = null;
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(base, &e));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_begin(base, &e));
     const recs = try gpa.dupe(api.Record, base.held(.record));
     defer gpa.free(recs);
     recs[1].value = 0x41;
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
     var edited: ?*Doc = null;
     var refusal: api.Refusal = undefined;
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_commit(e, &edited, &refusal));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_commit(e, &edited, &refusal));
     const kept = edited.?;
     defer kept.release();
     var n: u32 = 0;
-    try testing.expectEqual(lw.lw_rows(base, .section, &n), lw.lw_rows(edited, .section, &n));
-    try testing.expect(lw.lw_rows(base, .record, &n) != lw.lw_rows(edited, .record, &n));
-    try testing.expectEqual(lw.lw_pool(base, null), lw.lw_pool(edited, null));
+    try testing.expectEqual(internal.c.lw_rows(base, .section, &n), internal.c.lw_rows(edited, .section, &n));
+    try testing.expect(internal.c.lw_rows(base, .record, &n) != internal.c.lw_rows(edited, .record, &n));
+    try testing.expectEqual(internal.c.lw_pool(base, null), internal.c.lw_pool(edited, null));
     const out = try emitted(kept, .inflated);
     defer gpa.free(out);
     const at = std.mem.find(u8, out, &.{ 0xfd, 0x00, 0x05, 0x24, 0x01 }).?;
     try testing.expectEqual(0x41, out[at + 5]);
 
     recs[1].value = 0x100;
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(base, &e));
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
-    try testing.expectEqual(api.Status.invalid_edit, lw.lw_edit_commit(e, &edited, &refusal));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_begin(base, &e));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
+    try testing.expectEqual(api.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
     try testing.expectEqual(rules.Rule.record_form, refusal.rule);
     try testing.expectEqual(1, refusal.row);
     try testing.expectEqual(Table.record, refusal.table);
 
     recs[1].value = 0x41;
     recs[1].end = 5;
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(base, &e));
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
-    try testing.expectEqual(api.Status.invalid_edit, lw.lw_edit_commit(e, &edited, &refusal));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_begin(base, &e));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
+    try testing.expectEqual(api.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
     try testing.expectEqual(rules.Rule.record_scope, refusal.rule);
 
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(base, &e));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_begin(base, &e));
     const sections = try gpa.dupe(api.Section, base.held(.section));
     defer gpa.free(sections);
     sections[1].data_order = 0;
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
-    try testing.expectEqual(api.Status.invalid_edit, lw.lw_edit_commit(e, &edited, &refusal));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
+    try testing.expectEqual(api.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
     try testing.expectEqual(rules.Rule.data_order, refusal.rule);
 
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(base, &e));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_begin(base, &e));
     var name: api.Span = undefined;
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_bytes(e, "renamed", 7, &name));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_bytes(e, "renamed", 7, &name));
     sections[1].data_order = 1;
     sections[1].name = .of(name);
     sections[1].name_order = .of(0);
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
-    try testing.expectEqual(api.Status.invalid_edit, lw.lw_edit_table(e, .fault, null, 0));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
+    try testing.expectEqual(api.Status.invalid_edit, internal.c.lw_edit_table(e, .fault, null, 0));
     var renamed_doc: ?*Doc = null;
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_commit(e, &renamed_doc, &refusal));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_commit(e, &renamed_doc, &refusal));
     defer renamed_doc.?.release();
     const renamed = try emitted(renamed_doc.?, .inflated);
     defer gpa.free(renamed);
@@ -88,12 +88,12 @@ const Committed = struct { status: api.Status, refusal: api.Refusal, doc: ?*Doc 
 
 fn commitHeap(base: *const Doc, recs: []const api.Record, items: []const api.Item) !Committed {
     var e: ?*internal.edit.Edit = null;
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(base, &e));
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .item, items.ptr, @intCast(items.len)));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_begin(base, &e));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_table(e, .item, items.ptr, @intCast(items.len)));
     var edited: ?*Doc = null;
     var refusal: api.Refusal = undefined;
-    const status = lw.lw_edit_commit(e, &edited, &refusal);
+    const status = internal.c.lw_edit_commit(e, &edited, &refusal);
     return .{ .status = status, .refusal = refusal, .doc = if (status == .ok) edited else null };
 }
 

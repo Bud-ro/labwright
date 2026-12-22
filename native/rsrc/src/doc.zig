@@ -18,6 +18,16 @@ pub const gpa = std.heap.c_allocator;
 pub const DeriveError = error{ OutOfMemory, TooLarge, Damaged };
 pub const row_align = api.table.row_align;
 
+/// DRAFT: How lw_emit writes compressed sections.
+pub const EmitForm = enum(i32) {
+    /// DRAFT: compressed sections are compressed again; the bytes may differ from those parsed
+    stored,
+    /// DRAFT: compressed sections, at every depth of nesting, are written inflated; the round trip and
+    /// LW_T_EXTENT are stated in this form
+    inflated,
+    _,
+};
+
 /// DRAFT: The rows of table `t`.
 pub fn Rows(comptime t: Table) type {
     return []align(row_align) const api.Row(t);
@@ -281,7 +291,7 @@ pub const Doc = struct {
     /// pass 4 GiB; `error.Damaged` when the stored tables do not describe a file, which no document
     /// that `parse` or an edit gives has. The bytes are allocated with `allocator` and belong to the
     /// caller, who frees them with `allocator.free`.
-    pub fn emit(doc: *const Doc, allocator: std.mem.Allocator, form: api.EmitForm) emit_file.Error![]u8 {
+    pub fn emit(doc: *const Doc, allocator: std.mem.Allocator, form: EmitForm) emit_file.Error![]u8 {
         var p = try emit_file.plan(doc, form);
         defer p.deinit();
         const out = try allocator.alloc(u8, @intCast(p.total));

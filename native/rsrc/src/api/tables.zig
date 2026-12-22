@@ -1,5 +1,3 @@
-//! DRAFT: Tables
-
 const api = @import("../api.zig");
 const table = api.table;
 

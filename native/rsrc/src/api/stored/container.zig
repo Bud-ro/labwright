@@ -1,5 +1,3 @@
-//! DRAFT: STORED: the container
-
 const api = @import("../../api.zig");
 const table = api.table;
 const Table = api.Table;

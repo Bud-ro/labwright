@@ -724,14 +724,14 @@ fn erase(Table: type, comptime m: anytype, comptime decl: [:0]const u8, comptime
     }, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in, .decl = decl, .shared = shared };
 }
 
-/// DRAFT: Every table that the files of `Api.sections` declare, by number: a row struct with a `meta`
+/// DRAFT: Every table that the declarations of `Api` name, by number: a row struct with a `meta`
 /// declaration, or a declaration of a table whose row struct another table shares.
 pub fn tableMetas(Api: type) [Api.Table.count]TableMeta(Api.Table) {
     @setEvalBranchQuota(1_000_000);
     const Table = Api.Table;
     var out: [Table.count]?TableMeta(Table) = @splat(null);
-    inline for (Api.sections) |S| for (@typeInfo(S).@"struct".decl_names) |name| {
-        const v = @field(S, name);
+    for (@typeInfo(Api).@"struct".decl_names) |name| {
+        const v = @field(Api, name);
         const m = if (@TypeOf(v) == type) blk: {
             if (@typeInfo(v) != .@"struct" or !@hasDecl(v, "meta")) continue;
             break :blk erase(Table, v.meta, name, false);
@@ -739,7 +739,7 @@ pub fn tableMetas(Api: type) [Api.Table.count]TableMeta(Api.Table) {
         const i = @backingInt(m.table);
         if (out[i] != null) @compileError("two declarations name table " ++ @tagName(m.table));
         out[i] = m;
-    };
+    }
     var all: [Table.count]TableMeta(Table) = undefined;
     for (&all, out, 0..) |*a, o, i| a.* = o orelse @compileError("no declaration names table " ++ @tagName(@as(Table, @fromBackingInt(i))));
     for (all) |m| if (fieldBytes(m.row) != @sizeOf(m.row)) @compileError("the row of table " ++ @tagName(m.table) ++ " has padding");
@@ -755,51 +755,6 @@ fn fieldBytes(R: type) usize {
 /// DRAFT: What module `Api` declares of table `t`.
 pub fn tableMeta(Api: type, comptime t: Api.Table) TableMeta(Api.Table) {
     return (comptime tableMetas(Api))[@backingInt(t)];
-}
-
-/// DRAFT: What a parameter of a function is for.
-pub const Role = union(enum) {
-    /// DRAFT: A value the function reads.
-    in,
-    /// DRAFT: Where the function writes a result; never null.
-    out,
-    /// DRAFT: Where the function writes a result, or null when the caller does not want it.
-    optional_out,
-    /// DRAFT: The number of bytes or rows of the parameter at this index of the function.
-    length_of: u8,
-    /// DRAFT: The number of bytes the parameter at this index of the function can take.
-    capacity_of: u8,
-    /// DRAFT: An edit that the function ends.
-    consumed,
-};
-
-/// DRAFT: What the C header says of a function besides its prototype: what each parameter is for and the
-/// statuses it returns.
-pub fn CFunction(Api: type, comptime param_count: usize) type {
-    return struct {
-        /// DRAFT: What each parameter is for, in order.
-        roles: [param_count]Role = @splat(.in),
-        /// DRAFT: The statuses the function returns other than success, when it returns one.
-        statuses: []const Api.Status = &.{},
-    };
-}
-
-/// DRAFT: One field for each function of `Lib` whose name begins with `lw_`, in source order, holding its
-/// `CFunction`: every such function has an entry, and every entry names one.
-pub fn CFunctions(Lib: type, Api: type) type {
-    const all = @typeInfo(Lib).@"struct".decl_names;
-    var n = 0;
-    for (all) |name| n += @intFromBool(std.mem.startsWith(u8, name, "lw_"));
-    var names: [n][]const u8 = undefined;
-    var types: [n]type = undefined;
-    var k = 0;
-    for (all) |name| {
-        if (!std.mem.startsWith(u8, name, "lw_")) continue;
-        names[k] = name;
-        types[k] = CFunction(Api, @typeInfo(@TypeOf(@field(Lib, name))).@"fn".param_types.len);
-        k += 1;
-    }
-    return @Struct(.auto, null, &names, &types, &@splat(.{}));
 }
 
 /// DRAFT: What a field of type `F` holds when a builder sets nothing: none, empty, zero, false, or the
@@ -878,10 +833,6 @@ pub fn storedCount(comptime metas: anytype) usize {
     }
     return n;
 }
-
-/// DRAFT: Where the C header and the description state the groups that `buildGroups` gives.
-// zlinter-disable-next-line declaration_naming - a marker type that api/reading.zig instantiates, not a namespace
-pub const BuildGroupsHeading = struct {};
 
 /// DRAFT: The tables of module `Api` that `b` builds, in table order.
 pub fn builtBy(Api: type, comptime b: Build) []const Api.Table {

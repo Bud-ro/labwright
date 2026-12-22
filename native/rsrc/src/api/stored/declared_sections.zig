@@ -1,8 +1,3 @@
-//! DRAFT: STORED: declared sections
-//!
-//! Every row below is the head row of one section, or a child of one. Signatures, counts, lengths,
-//! checksums and words that repeat another field are not stored: lw_emit writes them.
-
 const api = @import("../../api.zig");
 const std = @import("std");
 const table = api.table;

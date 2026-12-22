@@ -1,7 +1,3 @@
-//! DRAFT: CATALOG
-//!
-//! The spans of catalog rows point into the catalog pool, which lw_pool gives with a null document.
-
 const api = @import("../api.zig");
 const std = @import("std");
 const table = api.table;

@@ -43,13 +43,13 @@ test "a compressed section is written inflated, and stored again as a stream tha
     defer gpa.free(inflated2);
     try testing.expectEqualSlices(u8, plain, inflated2);
     var e: ?*internal.edit.Edit = null;
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(d, &e));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_begin(d, &e));
     var sections = try gpa.dupe(api.Section, d.held(.section));
     defer gpa.free(sections);
     sections[0].compressed = @bitCast(@as(u16, 2));
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
     var edited: ?*Doc = null;
     var refusal: api.Refusal = undefined;
-    try testing.expectEqual(api.Status.invalid_edit, lw.lw_edit_commit(e, &edited, &refusal));
+    try testing.expectEqual(api.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
     try testing.expectEqual(rules.Rule.boolean, refusal.rule);
 }

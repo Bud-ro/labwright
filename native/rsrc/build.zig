@@ -80,27 +80,23 @@ pub fn build(b: *std.Build) void {
     const api_tool = apiGenerator(b);
     for ([_][2][]const u8{ .{ "header", header_path }, .{ "json", description }, .{ "catalog", catalog } }) |out| {
         const check = b.addRunArtifact(api_tool);
-        check.addFileArg(b.path(api_source));
-        check.addFileArg(b.path(functions_source));
+        check.addFileArg(b.path(library_root));
         check.addArg(out[0]);
         check.addFileArg(b.path(out[1]));
         test_step.dependOn(&check.step);
         const run = b.addRunArtifact(api_tool);
-        run.addFileArg(b.path(api_source));
-        run.addFileArg(b.path(functions_source));
+        run.addFileArg(b.path(library_root));
         run.addArg(out[0]);
         update.addCopyFileToSource(run.captureStdOut(.{ .basename = std.Io.Dir.path.basename(out[1]) }), out[1]);
     }
     lint(b);
-    b.step("gen", "Regenerate " ++ header_path ++ ", " ++ description ++ " and " ++ catalog ++ " from " ++ api_source ++ ", " ++ functions_source ++ " and the catalog sources, and the fixtures from test/fixtures").dependOn(&update.step);
+    b.step("gen", "Regenerate " ++ header_path ++ ", " ++ description ++ " and " ++ catalog ++ " from " ++ library_root ++ " and the catalog sources, and the fixtures from test/fixtures").dependOn(&update.step);
 }
 
 const public_root = "src/labwright_rsrc.zig";
 const internal_root = "src/internal.zig";
-const library_root = public_root;
+const library_root = "src/c.zig";
 const internal_module = "labwright_rsrc_internal";
-const api_source = "src/api.zig";
-const functions_source = "src/labwright_rsrc.zig";
 const fixtures = [_][]const u8{ "minimal", "compressed", "heap", "nested" };
 const header_path = "include/labwright_rsrc.h";
 const description = "description/labwright_rsrc.json";

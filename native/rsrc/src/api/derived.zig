@@ -1,5 +1,3 @@
-//! DRAFT: DERIVED: where to start
-
 const api = @import("../api.zig");
 const std = @import("std");
 const table = api.table;

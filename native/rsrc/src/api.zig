@@ -1,31 +1,21 @@
-//! DRAFT: The declarations of the C header and the description. `header` opens the header, and each file of
-//! `headings` is one of its headings: the file's doc comment is the heading and its declarations are
-//! what falls under it. Every declaration is also named here alone, as the library's code names it.
+//! DRAFT: The declarations of every table, row and enumeration, by the file of `api/` that declares
+//! each, and every declaration also named here alone, as the library's code names it. `c.zig` maps
+//! them to the C header.
 
 const std = @import("std");
 /// DRAFT: The vocabulary the declarations are written in.
 pub const table = @import("table.zig");
 
 pub const catalog = @import("api/catalog.zig");
-pub const contracts = @import("api/contracts.zig");
 pub const derived_where_to_start = @import("api/derived.zig");
 pub const editing = @import("api/editing.zig");
-pub const functions = @import("api/functions.zig");
 pub const header = @import("api/header.zig");
-pub const reading = @import("api/reading.zig");
 pub const stored_declared_sections = @import("api/stored/declared_sections.zig");
 pub const stored_links = @import("api/stored/links.zig");
 pub const stored_the_container = @import("api/stored/container.zig");
 pub const stored_the_heaps = @import("api/stored/heaps.zig");
 pub const stored_types = @import("api/stored/types.zig");
 pub const tables = @import("api/tables.zig");
-pub const writing = @import("api/writing.zig");
-
-/// DRAFT: The headings of the header, in order.
-pub const headings = .{ contracts, reading, writing, editing, tables, derived_where_to_start, stored_the_container, stored_the_heaps, stored_types, stored_links, stored_declared_sections, catalog, functions };
-
-/// DRAFT: Every file of declarations, in the order of the header.
-pub const sections = .{header} ++ headings;
 
 /// DRAFT: A key of catalog table `t`, held in `Backing`: an unsigned integer, or `Fourcc`.
 pub fn Key(comptime t: Table, Backing: type) type {
@@ -78,22 +68,20 @@ pub fn select(R: type, comptime field: std.meta.FieldEnum(R), comptime by: std.m
 pub const none = header.none;
 pub const no_table = header.no_table;
 pub const no_field = header.no_field;
-pub const Doc = header.Doc;
-pub const Edit = header.Edit;
+pub const Doc = @import("doc.zig").Doc;
+pub const Edit = @import("edit.zig").Edit;
 pub const Status = header.Status;
 pub const Span = header.Span;
-pub const Fourcc = header.Fourcc;
-pub const FloatBits = header.FloatBits;
-pub const VersionWord = header.VersionWord;
+pub const Fourcc = table.Fourcc;
+pub const FloatBits = table.FloatBits;
+pub const VersionWord = table.VersionWord;
 pub const VersionStage = header.VersionStage;
-pub const TypeIndex = header.TypeIndex;
-pub const TopPosition = header.TopPosition;
+pub const TypeIndex = table.TypeIndex;
+pub const TopPosition = table.TopPosition;
 pub const TypeCodeKey = header.TypeCodeKey;
 pub const ClassCodeKey = header.ClassCodeKey;
 
-pub const build_groups = reading.build_groups;
-
-pub const EmitForm = writing.EmitForm;
+pub const EmitForm = @import("doc.zig").EmitForm;
 
 pub const Rule = editing.Rule;
 pub const Refusal = editing.Refusal;

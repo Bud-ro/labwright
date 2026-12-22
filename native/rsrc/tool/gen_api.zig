@@ -1,31 +1,34 @@
-//! DRAFT: Generates the C header and the description from the declarations of `src/api.zig` and the C
-//! functions of `src/labwright_rsrc.zig`.
+//! DRAFT: Generates the C header and the description from `src/c.zig`, the C interface in Zig form.
+//!
+//! Each public declaration of `c.zig` is, in order, one C declaration: a heading (`Note.heading`),
+//! the list of build groups (`Note.build_groups`), a function (`lw_`), or `names(x)`, which gives
+//! the Zig declaration `x` the C name of the declaration that holds it. An integer constant becomes
+//! a `#define`; an `opaque` or a library struct a handle; an enum with no named values a scalar
+//! typedef; an enum an enumeration; a `packed struct` of booleans a set of flags; an `extern struct`
+//! a struct, and a row of the tables when it declares `meta`. A table whose row struct it shares
+//! with others follows that struct, in table order. The rest is derived: the names of enumeration
+//! values and flags, the `LW_T_` values, the row types, and every "name" of the description.
 //!
 //! The declarations are read twice: their types, layouts and values through comptime reflection
-//! of the module, and their doc comments by parsing the files `api.zig` imports with `std.zig.Ast`.
-//! The doc comment of `api.header` opens the header. Every file of `api.headings` becomes a heading,
-//! its doc comment the heading's text, and every public declaration of `api.sections` becomes, in
-//! order, a C declaration and an entry of the description: an integer constant a `#define`; an `opaque` or a library
-//! struct a handle; an enum with no named values a scalar typedef; an enum an enumeration; a `packed
-//! struct` of booleans a set of flags; an `extern struct` a struct, and a row of the tables when it
-//! declares `meta`; a `table.Meta` value a table whose row struct another table shares. Public
-//! functions and the `table` namespace are the Zig interface alone. The functions of `c_functions`
-//! follow every declaration, in source order.
+//! of the module, and their doc comments by parsing `c.zig` with `std.zig.Ast` and following the
+//! path that each `names` takes through the files it names. A doc comment on an entry of `c.zig`
+//! replaces the doc comment of the declaration it names. The doc comment of `c.zig` opens the header.
 //!
-//! Usage: gen_api DECLARATIONS FUNCTIONS (header|json|catalog) [CHECKED_IN]. The catalog is the rows
-//! of the keyed catalog tables, read from the library's own catalog sources. With CHECKED_IN it fails
-//! unless that file holds what it would write; otherwise it writes to standard output.
+//! Usage: gen_api C_ROOT (header|json|catalog) [CHECKED_IN]. The catalog is the rows of the keyed
+//! catalog tables, read from the library's own catalog sources. With CHECKED_IN it fails unless that
+//! file holds what it would write; otherwise it writes to standard output.
 //!
 //! The description is JSON, one object:
 //!   - "format": "labwright_rsrc description"; "library": "labwright_rsrc"; "c_header": the header's
 //!     file name; "doc": the module's documentation.
-//!   - "order": every declaration in source order, then every function, as {"kind", "name"}; a
+//!   - "order": every declaration in header order, then every function, as {"kind", "name"}; a
 //!     kind is "heading", "constant", "handle", "scalar", "enum", "flags", "struct", "table" or
 //!     "function".
 //!   - "headings", "constants", "handles", "scalars", "enums", "flags", "structs", "tables",
-//!     "functions": the declarations of each kind, each with "name" (the Zig name), "c_name" and
-//!     "doc". A doc is {"summary", "body"}: the first sentence, then the rest, where "\n\n" parts
-//!     paragraphs and "\n" starts an item of a list.
+//!     "functions": the declarations of each kind, each with "name" (the PascalCase of the C name
+//!     for a type, the C name less `lw_` for a constant), "c_name" and "doc". A doc is
+//!     {"summary", "body"}: the first sentence, then the rest, where "\n\n" parts paragraphs and
+//!     "\n" starts an item of a list.
 //!   - A type is an object whose "kind" is one of: "int" (bits, signed); "float" (bits); "bool"
 //!     (bits); "nullable" (bits: all ones is no value); "reserved" (bits: zero); "fourcc";
 //!     "float_bits" (a float's bits in a u32); "key" (table, bits, fourcc: a key of a catalog
@@ -61,30 +64,57 @@
 //!     and "statuses" the lw_status values it returns besides success.
 
 const internal = @import("labwright_rsrc_internal");
-const lw = internal.lw;
 const std = @import("std");
+const c = internal.c;
+const lw = internal.lw;
 const api = lw.api;
 const table = api.table;
 const Table = api.Table;
 const OpenTable = table.Open(Table);
+const Ast = std.zig.Ast;
 
-const header_name = "labwright_rsrc.h";
-const metas = table.tableMetas(api);
-const decls = blk: {
-    @setEvalBranchQuota(100_000);
+pub const c_header = "labwright_rsrc.h";
+pub const metas = table.tableMetas(api);
+const entries = @typeInfo(c).@"struct".decl_names;
+
+/// DRAFT: Every C declaration in header order: each entry of `c.zig` that is one, and after a struct the
+/// tables that share it as their row, named by their `Table` value.
+pub const order = blk: {
+    @setEvalBranchQuota(1_000_000);
     var out: []const [:0]const u8 = &.{};
-    for (api.sections) |S| {
-        if (S != api.header) for (@typeInfo(api).@"struct".decl_names) |name| {
-            if (@TypeOf(@field(api, name)) == type and @field(api, name) == S) out = out ++ .{name};
+    for (entries) |name| {
+        const kind = kindOf(name);
+        if (kind == .skip) continue;
+        out = out ++ .{name};
+        if (kind == .@"struct") for (metas) |m| {
+            if (m.shared and m.row == declared(name)) out = out ++ .{@tagName(m.table)};
         };
-        out = out ++ @typeInfo(S).@"struct".decl_names;
     }
     break :blk out;
 };
-const functions = @typeInfo(@TypeOf(lw.c_functions)).@"struct".field_names;
-const order = decls ++ functions;
 
-const Docs = struct {
+/// DRAFT: A table whose row struct other tables share: its value, the declaration of its `Meta`, and the
+/// entry of its row struct.
+const Shared = struct { table: []const u8, decl: []const u8, row: []const u8 };
+
+const shared_tables = blk: {
+    @setEvalBranchQuota(1_000_000);
+    var out: []const Shared = &.{};
+    for (metas) |m| {
+        if (m.shared) out = out ++ .{Shared{ .table = @tagName(m.table), .decl = m.decl, .row = apiName(m.row).? }};
+    }
+    break :blk out;
+};
+
+comptime {
+    @setEvalBranchQuota(1_000_000);
+    for (metas) |m| {
+        const row = apiName(m.row) orelse @compileError("no entry of c.zig names the row of table " ++ @tagName(m.table));
+        if (!m.shared and !std.mem.eql(u8, row, "lw_" ++ @tagName(m.table))) @compileError("the row of table " ++ @tagName(m.table) ++ " serves it alone, so its entry is lw_" ++ @tagName(m.table) ++ ", not " ++ row);
+    }
+}
+
+pub const Docs = struct {
     arena: std.mem.Allocator,
     map: std.StringHashMapUnmanaged([]const u8) = .empty,
     params: std.StringHashMapUnmanaged([]const []const u8) = .empty,
@@ -95,11 +125,22 @@ const Docs = struct {
     }
 };
 
-fn docBefore(arena: std.mem.Allocator, tree: *const std.zig.Ast, first: std.zig.Ast.TokenIndex) ![]const u8 {
+fn docBefore(arena: std.mem.Allocator, tree: *const Ast, first: Ast.TokenIndex) ![]const u8 {
     var t = first;
     while (t > 0 and tree.tokenTag(t - 1) == .doc_comment) t -= 1;
     var out: std.ArrayList(u8) = .empty;
     while (t < first) : (t += 1) {
+        const line = std.mem.trimEnd(u8, tree.tokenSlice(t)[3..], "\r");
+        if (out.items.len != 0) try out.append(arena, '\n');
+        try out.appendSlice(arena, if (std.mem.startsWith(u8, line, " ")) line[1..] else line);
+    }
+    return unmarked(out.items);
+}
+
+fn fileDoc(arena: std.mem.Allocator, tree: *const Ast) ![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    var t: Ast.TokenIndex = 0;
+    while (tree.tokenTag(t) == .container_doc_comment) : (t += 1) {
         const line = std.mem.trimEnd(u8, tree.tokenSlice(t)[3..], "\r");
         if (out.items.len != 0) try out.append(arena, '\n');
         try out.appendSlice(arena, if (std.mem.startsWith(u8, line, " ")) line[1..] else line);
@@ -115,157 +156,242 @@ fn unmarked(doc: []const u8) []const u8 {
     return doc;
 }
 
-fn readDocs(io: std.Io, arena: std.mem.Allocator, path: []const u8) !Docs {
-    var tree = try std.zig.Ast.parse(arena, try readSource(io, arena, path), .{});
-    if (tree.errors.len != 0) return error.ParseFailed;
-    var d: Docs = .{ .arena = arena };
-    for (tree.rootDecls()) |node| {
-        const v = tree.fullVarDecl(node) orelse continue;
-        const file = importOf(&tree, v.ast.init_node.unwrap() orelse continue) orelse continue;
-        if (!std.mem.startsWith(u8, file, "api/")) continue;
-        const source = try readSource(io, arena, try std.Io.Dir.path.join(arena, &.{ std.Io.Dir.path.dirname(path) orelse ".", file }));
-        try readSection(&d, tree.tokenSlice(v.ast.mut_token + 1), source);
-    }
-    d.module = d.of("header");
-    return d;
-}
-
-fn importOf(tree: *const std.zig.Ast, node: std.zig.Ast.Node.Index) ?[]const u8 {
-    var buf: [2]std.zig.Ast.Node.Index = undefined;
+fn importOf(tree: *const Ast, node: Ast.Node.Index) ?[]const u8 {
+    var buf: [2]Ast.Node.Index = undefined;
     const params = tree.builtinCallParams(&buf, node) orelse return null;
     if (!std.mem.eql(u8, tree.tokenSlice(tree.nodeMainToken(node)), "@import") or params.len != 1) return null;
     const literal = tree.tokenSlice(tree.nodeMainToken(params[0]));
     return std.mem.trim(u8, literal, "\"");
 }
 
-fn readSection(d: *Docs, section: []const u8, source: [:0]const u8) !void {
-    const arena = d.arena;
-    var tree = try std.zig.Ast.parse(arena, source, .{});
-    if (tree.errors.len != 0) return error.ParseFailed;
-    var heading: std.ArrayList(u8) = .empty;
-    var t: std.zig.Ast.TokenIndex = 0;
-    while (tree.tokenTag(t) == .container_doc_comment) : (t += 1) {
-        const line = std.mem.trimEnd(u8, tree.tokenSlice(t)[3..], "\r");
-        if (heading.items.len != 0) try heading.append(arena, '\n');
-        try heading.appendSlice(arena, if (std.mem.startsWith(u8, line, " ")) line[1..] else line);
+const Source = struct { path: []const u8, tree: Ast };
+
+/// DRAFT: The members of one container of a source file.
+const Scope = struct { file: *const Source, members: []const Ast.Node.Index };
+
+/// DRAFT: A declaration of a source file, and the container it is a member of.
+const Decl = struct { scope: Scope, node: Ast.Node.Index };
+
+/// DRAFT: Finds the declaration that a path of `c.zig` names by parsing the files it passes through.
+const Resolver = struct {
+    io: std.Io,
+    arena: std.mem.Allocator,
+    files: std.StringHashMapUnmanaged(*Source) = .empty,
+
+    fn load(r: *Resolver, path: []const u8) !*Source {
+        if (r.files.get(path)) |f| return f;
+        const f = try r.arena.create(Source);
+        f.* = .{ .path = path, .tree = try Ast.parse(r.arena, try readSource(r.io, r.arena, path), .{}) };
+        if (f.tree.errors.len != 0) return error.ParseFailed;
+        try r.files.put(r.arena, path, f);
+        return f;
     }
-    try d.map.put(arena, section, unmarked(heading.items));
-    for (tree.rootDecls()) |node| {
-        const v = tree.fullVarDecl(node) orelse continue;
-        if (v.visib_token == null) continue;
-        const name = tree.tokenSlice(v.ast.mut_token + 1);
-        try d.map.put(arena, name, try docBefore(arena, &tree, v.firstToken()));
-        const init = v.ast.init_node.unwrap() orelse continue;
-        var buf: [2]std.zig.Ast.Node.Index = undefined;
-        const container = tree.fullContainerDecl(&buf, init) orelse continue;
-        for (container.ast.members) |m| {
-            const member_name, const first = if (tree.fullContainerField(m)) |f|
-                .{ tree.tokenSlice(f.ast.main_token), f.firstToken() }
-            else if (tree.fullVarDecl(m)) |mv|
-                .{ tree.tokenSlice(mv.ast.mut_token + 1), mv.firstToken() }
-            else
-                continue;
-            const key = try arena.print("{s}.{s}", .{ name, unquote(member_name) });
-            try d.map.put(arena, key, try docBefore(arena, &tree, first));
+
+    fn imported(r: *Resolver, from: *const Source, file: []const u8) !Scope {
+        const f = try r.load(try std.Io.Dir.path.join(r.arena, &.{ std.Io.Dir.path.dirname(from.path) orelse ".", file }));
+        return .{ .file = f, .members = f.tree.rootDecls() };
+    }
+
+    fn lookup(scope: Scope, name: []const u8) ?Decl {
+        const tree = &scope.file.tree;
+        for (scope.members) |m| {
+            const v = tree.fullVarDecl(m) orelse continue;
+            if (std.mem.eql(u8, unquote(tree.tokenSlice(v.ast.mut_token + 1)), name)) return .{ .scope = scope, .node = m };
+        }
+        return null;
+    }
+
+    fn member(scope: Scope, name: []const u8) !Decl {
+        return lookup(scope, name) orelse {
+            std.debug.print("{s} declares no {s} where gen_api looks for it\n", .{ scope.file.path, name });
+            return error.UnknownDeclaration;
+        };
+    }
+
+    /// DRAFT: The declaration that `node`, an identifier or a field access, names from within `scope`.
+    fn resolve(r: *Resolver, scope: Scope, node: Ast.Node.Index) anyerror!Decl {
+        const tree = &scope.file.tree;
+        switch (tree.nodeTag(node)) {
+            .identifier => {
+                const name = tree.tokenSlice(tree.nodeMainToken(node));
+                return lookup(scope, name) orelse member(.{ .file = scope.file, .members = tree.rootDecls() }, name);
+            },
+            .field_access => {
+                const lhs, const name = tree.nodeData(node).node_and_token;
+                return member(try r.container(scope, lhs), tree.tokenSlice(name));
+            },
+            else => return error.NotAPath,
         }
     }
-}
 
-fn readFunctions(arena: std.mem.Allocator, source: [:0]const u8, d: *Docs) !void {
-    var tree = try std.zig.Ast.parse(arena, source, .{});
-    if (tree.errors.len != 0) return error.ParseFailed;
+    /// DRAFT: The members of the container that `node` names from within `scope`.
+    fn container(r: *Resolver, scope: Scope, node: Ast.Node.Index) !Scope {
+        if (importOf(&scope.file.tree, node)) |file| return r.imported(scope.file, file);
+        return try r.members(try r.final(try r.resolve(scope, node))) orelse error.NotAContainer;
+    }
+
+    /// DRAFT: The declaration `d` names when it is another name for one, else `d`.
+    fn final(r: *Resolver, d: Decl) !Decl {
+        var cur = d;
+        while (true) {
+            const tree = &cur.scope.file.tree;
+            const init = tree.fullVarDecl(cur.node).?.ast.init_node.unwrap() orelse return cur;
+            switch (tree.nodeTag(init)) {
+                .identifier, .field_access => cur = try r.resolve(cur.scope, init),
+                else => return cur,
+            }
+        }
+    }
+
+    /// DRAFT: The members of the container that `d`, a final declaration, declares, or null.
+    fn members(r: *Resolver, d: Decl) !?Scope {
+        const tree = &d.scope.file.tree;
+        const init = tree.fullVarDecl(d.node).?.ast.init_node.unwrap() orelse return null;
+        if (importOf(tree, init)) |file| return try r.imported(d.scope.file, file);
+        var buf: [2]Ast.Node.Index = undefined;
+        const decl = tree.fullContainerDecl(&buf, init) orelse return null;
+        return .{ .file = d.scope.file, .members = try r.arena.dupe(Ast.Node.Index, decl.ast.members) };
+    }
+
+    fn doc(r: *Resolver, d: Decl) ![]const u8 {
+        return docBefore(r.arena, &d.scope.file.tree, d.scope.file.tree.fullVarDecl(d.node).?.firstToken());
+    }
+};
+
+fn readDocs(io: std.Io, arena: std.mem.Allocator, path: []const u8) !Docs {
+    var r: Resolver = .{ .io = io, .arena = arena };
+    const file = try r.load(path);
+    const tree = &file.tree;
+    const top: Scope = .{ .file = file, .members = tree.rootDecls() };
+    var d: Docs = .{ .arena = arena, .module = try fileDoc(arena, tree) };
+    var rows: std.StringHashMapUnmanaged(Decl) = .empty;
     for (tree.rootDecls()) |node| {
-        var buf: [1]std.zig.Ast.Node.Index = undefined;
+        if (tree.fullVarDecl(node)) |v| {
+            if (v.visib_token == null) continue;
+            const name = tree.tokenSlice(v.ast.mut_token + 1);
+            const own = try docBefore(arena, tree, v.firstToken());
+            var buf: [1]Ast.Node.Index = undefined;
+            const call = tree.fullCall(&buf, v.ast.init_node.unwrap() orelse continue) orelse {
+                try d.map.put(arena, name, own);
+                continue;
+            };
+            if (call.ast.params.len != 1) continue;
+            const target = try r.final(try r.resolve(top, call.ast.params[0]));
+            try rows.put(arena, name, target);
+            try d.map.put(arena, name, if (own.len != 0) own else try r.doc(target));
+            const scope = try r.members(target) orelse continue;
+            for (scope.members) |m| {
+                const st = &scope.file.tree;
+                const member_name, const first = if (st.fullContainerField(m)) |f|
+                    .{ st.tokenSlice(f.ast.main_token), f.firstToken() }
+                else if (st.fullVarDecl(m)) |mv|
+                    .{ st.tokenSlice(mv.ast.mut_token + 1), mv.firstToken() }
+                else
+                    continue;
+                try d.map.put(arena, try arena.print("{s}.{s}", .{ name, unquote(member_name) }), try docBefore(arena, st, first));
+            }
+            continue;
+        }
+        var buf: [1]Ast.Node.Index = undefined;
         const proto = tree.fullFnProto(&buf, node) orelse continue;
         const name = tree.tokenSlice(proto.name_token orelse continue);
         if (!std.mem.startsWith(u8, name, "lw_")) continue;
-        try d.map.put(arena, name, try docBefore(arena, &tree, tree.firstToken(node)));
-        var names: std.ArrayList([]const u8) = .empty;
-        var it = proto.iterate(&tree);
-        while (it.next()) |param| try names.append(arena, tree.tokenSlice(param.name_token orelse return error.NoParameterNames));
-        try d.params.put(arena, name, names.items);
+        try d.map.put(arena, name, try docBefore(arena, tree, tree.firstToken(node)));
+        var params: std.ArrayList([]const u8) = .empty;
+        var it = proto.iterate(tree);
+        while (it.next()) |param| try params.append(arena, tree.tokenSlice(param.name_token orelse return error.NoParameterNames));
+        try d.params.put(arena, name, params.items);
     }
+    for (shared_tables) |s| {
+        const row = rows.get(s.row) orelse return error.UnknownDeclaration;
+        try d.map.put(arena, try tableKey(arena, s.table), try r.doc(try Resolver.member(row.scope, s.decl)));
+    }
+    return d;
+}
+
+fn tableKey(arena: std.mem.Allocator, t: []const u8) ![]const u8 {
+    return arena.print("table.{s}", .{t});
+}
+
+/// DRAFT: The doc comment of table `m`: of its `Meta` when it shares its row struct, else of the struct.
+pub fn tableDoc(g: *Gen, comptime m: table.TableMeta(Table)) ![]const u8 {
+    return if (m.shared) g.doc(try tableKey(g.arena, @tagName(m.table))) else g.doc(comptime apiName(m.row).?);
 }
 
 fn unquote(s: []const u8) []const u8 {
     return if (std.mem.startsWith(u8, s, "@\"")) s[2 .. s.len - 1] else s;
 }
 
-fn snake(arena: std.mem.Allocator, pascal_name: []const u8) ![]const u8 {
-    var out: std.ArrayList(u8) = .empty;
-    for (pascal_name, 0..) |ch, i| {
-        if (std.ascii.isUpper(ch)) {
-            const prev_lower = i > 0 and (std.ascii.isLower(pascal_name[i - 1]) or std.ascii.isDigit(pascal_name[i - 1]));
-            const next_lower = i + 1 < pascal_name.len and std.ascii.isLower(pascal_name[i + 1]);
-            if (i > 0 and (prev_lower or (next_lower and std.ascii.isUpper(pascal_name[i - 1])))) try out.append(arena, '_');
-            try out.append(arena, std.ascii.toLower(ch));
-        } else try out.append(arena, ch);
-    }
-    return out.items;
-}
-
-fn upper(arena: std.mem.Allocator, s: []const u8) ![]const u8 {
+pub fn upper(arena: std.mem.Allocator, s: []const u8) ![]const u8 {
     const out = try arena.alloc(u8, s.len);
     for (s, out) |ch, *o| o.* = std.ascii.toUpper(ch);
     return out;
 }
 
-fn cName(arena: std.mem.Allocator, zig_name: []const u8) ![]const u8 {
-    return arena.print("lw_{s}", .{try snake(arena, zig_name)});
+pub const Kind = enum { heading, constant, handle, scalar, @"enum", flags, @"struct", table, function, groups, skip };
+
+fn isNamed(V: type) bool {
+    return @typeInfo(V) == .@"struct" and @hasDecl(V, "is_c_name");
 }
 
-const Kind = enum { heading, constant, handle, scalar, @"enum", flags, @"struct", table, function, groups, skip };
-
-fn isHeading(comptime name: []const u8) bool {
-    @setEvalBranchQuota(100_000);
-    if (!@hasDecl(api, name) or @TypeOf(@field(api, name)) != type) return false;
-    inline for (api.headings) |S| if (S == @field(api, name)) return true;
-    return false;
-}
-
-fn SectionOf(comptime name: []const u8) type {
-    @setEvalBranchQuota(100_000);
-    inline for (api.sections) |S| if (@hasDecl(S, name)) return S;
-    @compileError(name ++ " is declared in no file of api.sections");
-}
-
-fn declared(comptime name: []const u8) DeclType(name) {
-    return if (comptime isHeading(name)) @field(api, name) else @field(SectionOf(name), name);
-}
-
-fn DeclType(comptime name: []const u8) type {
-    @setEvalBranchQuota(100_000);
-    return if (isHeading(name)) type else @TypeOf(@field(SectionOf(name), name));
-}
-
-fn kindOf(comptime name: []const u8) Kind {
-    if (@hasField(@TypeOf(lw.c_functions), name)) return .function;
-    if (comptime isHeading(name)) return .heading;
-    const v = declared(name);
+/// DRAFT: What the entry `name` of `c.zig` is, or a table sharing its row struct when `name` is a `Table` value.
+pub fn kindOf(comptime name: []const u8) Kind {
+    if (!@hasDecl(c, name)) return if (@hasField(Table, name)) .table else @compileError(name ++ " is neither an entry of c.zig nor a table");
+    const v = @field(c, name);
     const V = @TypeOf(v);
-    if (V == table.BuildGroupsHeading) return .groups;
-    if (@typeInfo(V) == .int) return .constant;
-    if (@typeInfo(V) == .@"fn") return .skip;
-    if (V == type) return switch (formOf(v)) {
-        .handle => .handle,
-        .enumeration, .scalar, .table, .ref, .key, .nullable, .reserved, .fourcc, .float_bits, .version_word, .type_index, .top_position, .any_row => if (@typeInfo(v).@"enum".field_names.len == 0) .scalar else .@"enum",
-        .flags, .boolean => .flags,
-        .@"struct", .span, .run, .array => if (@hasDecl(v, "meta")) .table else .@"struct",
-        .void, .untyped, .int, .float, .pointer => .skip,
+    if (@typeInfo(V) == .@"enum" and @hasDecl(V, "is_c_note")) return switch (v) {
+        .heading => .heading,
+        .build_groups => .groups,
     };
-    if (@typeInfo(V) == .@"struct" and @hasDecl(V, "is_table")) return .table;
-    @compileError("gen_api does not know what declaration " ++ name ++ " is");
+    if (@typeInfo(V) == .@"fn") return if (std.mem.startsWith(u8, name, "lw_")) .function else .skip;
+    if (!isNamed(V)) return .skip;
+    if (@typeInfo(@TypeOf(v.zig)) == .int) return .constant;
+    if (@TypeOf(v.zig) != type) @compileError("c.zig names " ++ name ++ ", which is neither a type nor an integer");
+    return switch (formOf(v.zig)) {
+        .handle => .handle,
+        .enumeration, .scalar, .table, .ref, .key, .nullable, .reserved, .fourcc, .float_bits, .version_word, .type_index, .top_position, .any_row => if (@typeInfo(v.zig).@"enum".field_names.len == 0) .scalar else .@"enum",
+        .flags, .boolean => .flags,
+        .@"struct", .span, .run, .array => if (@hasDecl(v.zig, "meta")) .table else .@"struct",
+        .void, .untyped, .int, .float, .pointer => @compileError("c.zig names " ++ name ++ ", which the header holds no declaration of"),
+    };
 }
 
-fn formOf(T: type) table.Form(Table) {
+/// DRAFT: The Zig declaration that entry `name` of `c.zig` names.
+pub fn declared(comptime name: []const u8) @TypeOf(@field(c, name).zig) {
+    return @field(c, name).zig;
+}
+
+/// DRAFT: The name of entry `name` in the description: the PascalCase of its C name for a type, its C
+/// name less `lw_` for a constant and the list of build groups, the entry's name otherwise.
+pub fn jsonName(comptime name: []const u8) []const u8 {
+    return switch (comptime kindOf(name)) {
+        .heading, .function, .skip => name,
+        .constant, .groups => name["lw_".len..],
+        .table => if (@hasDecl(c, name)) comptime pascal(name["lw_".len..]) else name,
+        .handle, .scalar, .@"enum", .flags, .@"struct" => comptime pascal(name["lw_".len..]),
+    };
+}
+
+fn pascal(comptime snake_name: []const u8) []const u8 {
+    var out: []const u8 = "";
+    var it = std.mem.splitScalar(u8, snake_name, '_');
+    while (it.next()) |w| {
+        if (w.len == 0) continue;
+        out = out ++ .{std.ascii.toUpper(w[0])} ++ w[1..];
+    }
+    return out;
+}
+
+pub fn formOf(T: type) table.Form(Table) {
     return table.formOf(Table, T);
 }
 
-fn apiName(T: type) ?[]const u8 {
-    @setEvalBranchQuota(100_000);
-    inline for (decls) |name| {
-        const v = declared(name);
-        if (@TypeOf(v) == type and v == T and comptime kindOf(name) != .skip) return name;
+/// DRAFT: The entry of `c.zig` that names `T`, which is its C name, or null.
+pub fn apiName(T: type) ?[]const u8 {
+    @setEvalBranchQuota(1_000_000);
+    inline for (entries) |name| {
+        const V = @TypeOf(@field(c, name));
+        if (isNamed(V) and @FieldType(V, "zig") == type and declared(name) == T) return name;
     }
     return null;
 }
@@ -287,7 +413,7 @@ fn IntOf(T: type) type {
     };
 }
 
-fn cType(arena: std.mem.Allocator, T: type) ![]const u8 {
+pub fn cType(arena: std.mem.Allocator, T: type) ![]const u8 {
     return switch (comptime formOf(T)) {
         .table => "lw_table",
         .void, .untyped => "void",
@@ -296,8 +422,8 @@ fn cType(arena: std.mem.Allocator, T: type) ![]const u8 {
         .span => "lw_span",
         .ref => |r| arena.print("lw_{s}_row", .{@tagName(r.table)}),
         .fourcc => "lw_fourcc",
-        .key => |k| if (comptime apiName(T)) |n| cName(arena, n) else if (k.fourcc) "lw_fourcc" else @compileError("gen_api has no C type for " ++ @typeName(T)),
-        .float_bits, .version_word, .type_index, .top_position, .enumeration, .scalar, .flags, .@"struct", .handle => cName(arena, comptime apiName(T) orelse @compileError("gen_api has no C type for " ++ @typeName(T))),
+        .key => |k| if (comptime apiName(T)) |n| n else if (k.fourcc) "lw_fourcc" else @compileError("gen_api has no C type for " ++ @typeName(T)),
+        .float_bits, .version_word, .type_index, .top_position, .enumeration, .scalar, .flags, .@"struct", .handle => comptime apiName(T) orelse @compileError("no entry of c.zig names " ++ @typeName(T)),
         .boolean => |B| if (B == u8) "bool" else intC(B),
         .any_row => intC(u32),
         .nullable, .reserved => |B| intC(B),
@@ -306,7 +432,7 @@ fn cType(arena: std.mem.Allocator, T: type) ![]const u8 {
     };
 }
 
-const Gen = struct {
+pub const Gen = struct {
     arena: std.mem.Allocator,
     docs: Docs,
     out: *std.Io.Writer,
@@ -317,7 +443,7 @@ const Gen = struct {
     }
 };
 
-fn softText(arena: std.mem.Allocator, raw: []const u8) ![]const u8 {
+pub fn softText(arena: std.mem.Allocator, raw: []const u8) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     var it = std.mem.splitScalar(u8, raw, '\n');
     var blank = false;
@@ -418,7 +544,7 @@ fn withSuffix(arena: std.mem.Allocator, raw: []const u8, prefix: []const u8, suf
     return arena.print("{s}{s}{s}", .{ head, if (head.len != 0 and tail.len != 0) "; " else "", tail });
 }
 
-fn roleUnknown(T: type, comptime member: []const u8) bool {
+pub fn roleUnknown(T: type, comptime member: []const u8) bool {
     if (!@hasDecl(T, "role_unknown")) return false;
     for (T.role_unknown) |v| if (std.mem.eql(u8, @tagName(v), member)) return true;
     return false;
@@ -429,13 +555,13 @@ fn marks(T: type, comptime member: []const u8) []const u8 {
     return if (roleUnknown(T, member)) "; role not known" else "";
 }
 
-fn enumPrefix(arena: std.mem.Allocator, comptime name: []const u8) ![]const u8 {
-    if (std.mem.eql(u8, name, "Table")) return "LW_T_";
-    return arena.print("{s}_", .{try upper(arena, try cName(arena, name))});
+pub fn enumPrefix(arena: std.mem.Allocator, comptime name: []const u8) ![]const u8 {
+    if (std.mem.eql(u8, name, "lw_table")) return "LW_T_";
+    return arena.print("{s}_", .{try upper(arena, name)});
 }
 
-fn flagPrefix(arena: std.mem.Allocator, comptime name: []const u8) ![]const u8 {
-    const full = try upper(arena, try cName(arena, name));
+pub fn flagPrefix(arena: std.mem.Allocator, comptime name: []const u8) ![]const u8 {
+    const full = try upper(arena, name);
     if (!std.mem.endsWith(u8, full, "_FLAGS")) return error.FlagSetName;
     return arena.print("{s}_FLAG_", .{full[0 .. full.len - "_FLAGS".len]});
 }
@@ -459,21 +585,10 @@ fn forwardFor(g: *Gen, T: type) !void {
 
 const markers = [_][]const u8{ "meta", "nullable", "table", "span_kind", "span_pool", "empty", "CArray", "boolean_in", "fourcc", "Some", "is_table", "role_unknown", "tables" };
 
-fn pascalOf(arena: std.mem.Allocator, snake_name: []const u8) ![]const u8 {
-    var out: std.ArrayList(u8) = .empty;
-    var it = std.mem.splitScalar(u8, snake_name, '_');
-    while (it.next()) |w| {
-        if (w.len == 0) continue;
-        try out.append(arena, std.ascii.toUpper(w[0]));
-        try out.appendSlice(arena, w[1..]);
-    }
-    return out.items;
-}
-
-fn claim(g: *Gen, names: *std.StringHashMapUnmanaged([]const u8), c: []const u8, from: []const u8) !void {
-    const got = try names.getOrPut(g.arena, c);
+fn claim(g: *Gen, names: *std.StringHashMapUnmanaged([]const u8), c_name: []const u8, from: []const u8) !void {
+    const got = try names.getOrPut(g.arena, c_name);
     if (got.found_existing) {
-        std.debug.print("{s} and {s} both map to the C name {s}\n", .{ got.value_ptr.*, from, c });
+        std.debug.print("{s} and {s} both map to the C name {s}\n", .{ got.value_ptr.*, from, c_name });
         return error.CNameClash;
     }
     got.value_ptr.* = from;
@@ -485,25 +600,16 @@ fn checkNames(g: *Gen) !void {
     inline for (order) |name| {
         const kind = comptime kindOf(name);
         if (kind == .skip or kind == .heading) continue;
-        if (kind == .groups) {
-            try claim(g, &names, "lw_build_groups", name);
-            continue;
-        }
-        if (kind == .function) {
+        if (kind == .groups or kind == .function) {
             try claim(g, &names, name, name);
             continue;
         }
-        if (kind == .table and @TypeOf(declared(name)) != type) continue;
-        const c = try cName(g.arena, name);
+        if (kind == .table and !@hasDecl(c, name)) continue;
         if (kind == .constant) {
-            try claim(g, &names, try upper(g.arena, c), name);
+            try claim(g, &names, try upper(g.arena, name), name);
             continue;
         }
-        if (!std.mem.eql(u8, try pascalOf(g.arena, c[3..]), name)) {
-            std.debug.print("{s} does not round-trip through its C name {s}\n", .{ name, c });
-            return error.NameRoundTrip;
-        }
-        try claim(g, &names, c, name);
+        try claim(g, &names, name, name);
         if (kind == .handle) continue;
         const T: type = declared(name);
         switch (@typeInfo(T)) {
@@ -588,28 +694,26 @@ fn writeHeader(g: *Gen) !void {
                 const value: []const u8 = if (v == std.math.maxInt(T) and T == u32) "UINT32_MAX" else if (v == std.math.maxInt(T) and T == u16) "UINT16_MAX" else if (@typeInfo(T).int.signedness == .signed and v == std.math.minInt(T)) try g.arena.print("INT{d}_MIN", .{@typeInfo(T).int.bits}) else try g.arena.print("{d}", .{v});
                 try out.writeByte('\n');
                 try blockComment(out, g.doc(name));
-                try out.print("#define {s} {s}\n", .{ try upper(g.arena, try cName(g.arena, name)), value });
+                try out.print("#define {s} {s}\n", .{ try upper(g.arena, name), value });
             },
             .handle => {
-                const n = try cName(g.arena, name);
                 try out.writeByte('\n');
                 try blockComment(out, g.doc(name));
-                try out.print("typedef struct {s} {s};\n", .{ n, n });
+                try out.print("typedef struct {s} {s};\n", .{ name, name });
             },
             .scalar => {
                 const T: type = declared(name);
-                const n = try cName(g.arena, name);
                 try out.writeByte('\n');
                 try blockComment(out, g.doc(name));
-                try out.print("typedef {s} {s};\n", .{ intC(IntOf(T)), n });
+                try out.print("typedef {s} {s};\n", .{ intC(IntOf(T)), name });
             },
             .@"enum" => try writeEnum(g, name),
             .flags => try writeFlags(g, name),
             .@"struct" => try writeStruct(g, name, declared(name)),
-            .table => if (@TypeOf(declared(name)) == type) try writeStruct(g, name, declared(name)),
+            .table => if (@hasDecl(c, name)) try writeStruct(g, name, declared(name)),
             .function => try writeFunction(g, name),
             .groups => {
-                try out.writeAll("\n/* lw_build_groups: ");
+                try out.print("\n/* {s}: ", .{name});
                 try blockText(g, name);
                 try out.writeAll("\n");
             },
@@ -637,7 +741,7 @@ fn blockText(g: *Gen, comptime name: []const u8) !void {
 fn writeEnum(g: *Gen, comptime name: []const u8) !void {
     const T: type = declared(name);
     const out = g.out;
-    const n = try cName(g.arena, name);
+    const n = name;
     const prefix = try enumPrefix(g.arena, name);
     try out.writeByte('\n');
     try blockComment(out, g.doc(name));
@@ -649,14 +753,14 @@ fn writeEnum(g: *Gen, comptime name: []const u8) !void {
         var heading: ?[]const u8 = null;
         inline for (info.field_names, 0..) |f, i| {
             const m = metas[i];
-            const h = headingBefore(m.decl);
+            const h = comptime headingBefore(m);
             if (h != null and (heading == null or !std.mem.eql(u8, heading.?, h.?))) {
                 if (heading != null) try members.append(g.arena, .{ .decl = "", .doc = "" });
                 try members.append(g.arena, .{ .decl = try g.arena.print("  /* {s} */", .{firstLine(g.doc(h.?))}), .doc = "" });
                 heading = h;
             }
             const row_c = try cType(g.arena, m.row);
-            const d = if (m.shared) try g.arena.print("{s}: {s}", .{ row_c, try softText(g.arena, g.doc(m.decl)) }) else row_c;
+            const d = if (m.shared) try g.arena.print("{s}: {s}", .{ row_c, try softText(g.arena, try tableDoc(g, m)) }) else row_c;
             try members.append(g.arena, .{ .decl = try g.arena.print("  {s}{s},", .{ prefix, try upper(g.arena, unquote(f)) }), .doc = d });
         }
         try members.append(g.arena, .{ .decl = "", .doc = "" });
@@ -688,11 +792,13 @@ fn firstLine(d: []const u8) []const u8 {
     return d[0 .. std.mem.findScalar(u8, d, '\n') orelse d.len];
 }
 
-fn headingBefore(decl: []const u8) ?[]const u8 {
+fn headingBefore(comptime m: table.TableMeta(Table)) ?[]const u8 {
+    @setEvalBranchQuota(1_000_000);
+    const row = apiName(m.row).?;
     var last: ?[]const u8 = null;
-    inline for (decls) |name| {
-        if (comptime isHeading(name)) last = name;
-        if (std.mem.eql(u8, name, decl)) return last;
+    for (entries) |name| {
+        if (kindOf(name) == .heading) last = name;
+        if (std.mem.eql(u8, name, row)) return last;
     }
     return null;
 }
@@ -706,7 +812,7 @@ fn referenced() [Table.count]bool {
             .run => |t| out[@backingInt(t)] = true,
             else => {},
         };
-        for (m.select) |sel| for (sel.cases) |c| switch (c.is) {
+        for (m.select) |sel| for (sel.cases) |case| switch (case.is) {
             .row, .rows => |t| out[@backingInt(t)] = true,
             else => {},
         };
@@ -737,7 +843,7 @@ fn writeRowTypes(g: *Gen) !void {
 fn writeFlags(g: *Gen, comptime name: []const u8) !void {
     const T: type = declared(name);
     const out = g.out;
-    const n = try cName(g.arena, name);
+    const n = name;
     const prefix = try flagPrefix(g.arena, name);
     try out.writeByte('\n');
     try blockComment(out, g.doc(name));
@@ -783,7 +889,7 @@ fn spanPrefix(kind: table.SpanKind) []const u8 {
 
 fn writeStruct(g: *Gen, comptime name: []const u8, S: type) !void {
     const out = g.out;
-    const n = try cName(g.arena, name);
+    const n = name;
     const info = @typeInfo(S).@"struct";
     inline for (info.field_types) |F| try forwardFor(g, F);
     try out.writeByte('\n');
@@ -820,7 +926,7 @@ fn writeStruct(g: *Gen, comptime name: []const u8, S: type) !void {
 }
 
 fn writeFunction(g: *Gen, comptime name: []const u8) !void {
-    const info = @typeInfo(@TypeOf(@field(lw, name))).@"fn";
+    const info = @typeInfo(@TypeOf(@field(c, name))).@"fn";
     const out = g.out;
     inline for (info.param_types) |P| try forwardFor(g, P.?);
     try forwardFor(g, info.return_type.?);
@@ -833,8 +939,8 @@ fn writeFunction(g: *Gen, comptime name: []const u8) !void {
     if (info.param_types.len == 0) try out.writeAll("void");
     inline for (info.param_types, 0..) |P, i| {
         if (i != 0) try out.writeAll(", ");
-        const c = try cType(g.arena, P.?);
-        try out.print("{s}{s}{s}", .{ c, if (std.mem.endsWith(u8, c, "*")) "" else " ", names[i] });
+        const param = try cType(g.arena, P.?);
+        try out.print("{s}{s}{s}", .{ param, if (std.mem.endsWith(u8, param, "*")) "" else " ", names[i] });
     }
     try out.writeAll(");\n");
 }
@@ -846,16 +952,15 @@ fn readSource(io: std.Io, arena: std.mem.Allocator, path: []const u8) ![:0]const
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
     const args = try init.minimal.args.toSlice(arena);
-    if (args.len < 4) return error.Usage;
-    var docs = try readDocs(init.io, arena, args[1]);
-    try readFunctions(arena, try readSource(init.io, arena, args[2]), &docs);
+    if (args.len < 3) return error.Usage;
+    const docs = try readDocs(init.io, arena, args[1]);
     var text: std.Io.Writer.Allocating = .init(arena);
     var g: Gen = .{ .arena = arena, .docs = docs, .out = &text.writer };
-    if (std.mem.eql(u8, args[3], "header")) try writeHeader(&g) else if (std.mem.eql(u8, args[3], "json")) try @import("gen_api_json.zig").write(&g) else if (std.mem.eql(u8, args[3], "catalog")) try @import("gen_api_catalog.zig").write(&g) else return error.Usage;
-    if (args.len > 4) {
-        const checked_in = try std.Io.Dir.cwd().readFileAlloc(init.io, args[4], arena, .limited(1 << 26));
+    if (std.mem.eql(u8, args[2], "header")) try writeHeader(&g) else if (std.mem.eql(u8, args[2], "json")) try @import("gen_api_json.zig").write(&g) else if (std.mem.eql(u8, args[2], "catalog")) try @import("gen_api_catalog.zig").write(&g) else return error.Usage;
+    if (args.len > 3) {
+        const checked_in = try std.Io.Dir.cwd().readFileAlloc(init.io, args[3], arena, .limited(1 << 26));
         if (!std.mem.eql(u8, checked_in, text.written())) {
-            std.debug.print("{s} is not what tool/gen_api.zig generates: run zig build gen\n", .{args[4]});
+            std.debug.print("{s} is not what tool/gen_api.zig generates: run zig build gen\n", .{args[3]});
             return error.Stale;
         }
         return;
@@ -865,21 +970,3 @@ pub fn main(init: std.process.Init) !void {
     try stdout.interface.writeAll(text.written());
     try stdout.interface.flush();
 }
-
-pub const Generator = Gen;
-pub const helpers = struct {
-    pub const softTextOf = softText;
-    pub const cNameOf = cName;
-    pub const upperOf = upper;
-    pub const kind = kindOf;
-    pub const declaredOf = declared;
-    pub const roleUnknownIn = roleUnknown;
-    pub const formOfType = formOf;
-    pub const apiNameOf = apiName;
-    pub const cTypeOf = cType;
-    pub const enumPrefixOf = enumPrefix;
-    pub const flagPrefixOf = flagPrefix;
-    pub const table_metas = metas;
-    pub const all_decls = order;
-    pub const c_header = header_name;
-};

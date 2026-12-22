@@ -22,7 +22,7 @@ test "every row type has the size and fields its description states" {
             last = f.offset;
         }
     }
-    try testing.expectEqual(0, lw.lw_row_size(@fromBackingInt(Table.count)));
+    try testing.expectEqual(0, internal.c.lw_row_size(@fromBackingInt(Table.count)));
 }
 
 test "the description gives each field's selector, cases, key part and flags" {
@@ -56,5 +56,5 @@ test "the description gives each field's selector, cases, key part and flags" {
     try testing.expectEqual(0, field(.primitive_terminal, "id").is_key);
     try testing.expectEqual(Table.utf8_text.id(), field(.section, "name").refers);
     try testing.expectEqual(lw.no_table, field(.utf8_text, "utf8").refers);
-    try testing.expectEqual(lw.none, lw.lw_find(null, .primitive_terminal, 0));
+    try testing.expectEqual(lw.none, internal.c.lw_find(null, .primitive_terminal, 0));
 }

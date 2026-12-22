@@ -1,16 +1,15 @@
 const internal = @import("labwright_rsrc_internal");
-const lw = internal.lw;
 const std = @import("std");
-const api = lw.api;
+const c_api = internal.c;
+const api = internal.lw.api;
 const gen = @import("gen_api.zig");
 const table = api.table;
 const Table = api.Table;
-const h = gen.helpers;
 
 const Json = std.json.Stringify;
 
 const Ctx = struct {
-    g: *gen.Generator,
+    g: *gen.Gen,
     j: *Json,
 
     fn field(c: Ctx, key: []const u8, v: anytype) !void {
@@ -24,7 +23,7 @@ const Ctx = struct {
 
     fn docText(c: Ctx, raw: []const u8) !void {
         try c.j.objectField("doc");
-        const text = try h.softTextOf(c.g.arena, raw);
+        const text = try gen.softText(c.g.arena, raw);
         const cut = summaryEnd(text);
         try c.j.beginObject();
         try c.field("summary", text[0..cut]);
@@ -51,7 +50,7 @@ fn bitsOf(T: type) u16 {
 
 fn writeType(c: Ctx, T: type) !void {
     const j = c.j;
-    const form = comptime h.formOfType(T);
+    const form = comptime gen.formOf(T);
     try j.beginObject();
     switch (form) {
         .void, .table, .fourcc, .float_bits, .version_word, .type_index, .top_position, .any_row => try c.field("kind", @tagName(form)),
@@ -108,26 +107,26 @@ fn writeType(c: Ctx, T: type) !void {
             try writeType(c, p.child);
         },
         .enumeration, .scalar, .flags, .@"struct", .handle => {
-            const n = comptime h.apiNameOf(T) orelse @compileError("gen_api_json has no type for " ++ @typeName(T));
-            try c.field("kind", switch (comptime h.kind(n)) {
+            const n = comptime gen.apiName(T) orelse @compileError("gen_api_json has no type for " ++ @typeName(T));
+            try c.field("kind", switch (comptime gen.kindOf(n)) {
                 .@"enum" => "enum",
                 .flags => "flags",
                 .@"struct" => "struct",
                 .handle => "handle",
                 else => @compileError("no type kind for " ++ n),
             });
-            try c.field("name", n);
+            try c.field("name", comptime gen.jsonName(n));
         },
     }
     switch (form) {
         .run, .array, .untyped => {},
-        else => try c.field("c_type", try h.cTypeOf(c.g.arena, T)),
+        else => try c.field("c_type", try gen.cType(c.g.arena, T)),
     }
     try j.endObject();
 }
 
 fn indexCount(F: type) usize {
-    return switch (h.formOfType(F)) {
+    return switch (gen.formOf(F)) {
         .array => |a| a.names.len,
         else => 1,
     };
@@ -154,7 +153,7 @@ fn writeFields(c: Ctx, comptime owner: []const u8, S: type, comptime meta: ?tabl
         try c.doc(owner ++ "." ++ f);
         if (meta) |m| {
             try c.field("index", index);
-            if (comptime h.formOfType(F) == .array) {
+            if (comptime gen.formOf(F) == .array) {
                 var ix: [indexCount(F)]usize = undefined;
                 for (&ix, 0..) |*x, k| x.* = index + k;
                 try c.field("indices", ix);
@@ -193,7 +192,7 @@ fn writeMeaning(c: Ctx, is: table.Meaning(Table)) !void {
 fn whenName(S: type, comptime by: []const u8, value: u32) ?[]const u8 {
     const B = @FieldType(S, by);
     if (B == Table) return if (Table.of(@intCast(value))) |t| @tagName(t) else null;
-    if (comptime h.formOfType(B) == .boolean) return if (value == 1) "true" else "false";
+    if (comptime gen.formOf(B) == .boolean) return if (value == 1) "true" else "false";
     switch (@typeInfo(B)) {
         .@"enum" => |e| inline for (e.field_names, e.field_values) |n, v| if (v == value) return n,
         .@"struct" => |s| inline for (s.field_names, s.field_types) |n, T| if (T == bool and (@as(u64, 1) << @bitOffsetOf(B, n)) == value) return n,
@@ -234,29 +233,29 @@ fn writeSelector(c: Ctx, S: type, F: type, comptime sel: table.Selection(Table))
 }
 
 fn writeEnum(c: Ctx, comptime name: []const u8) !void {
-    const T: type = h.declaredOf(name);
+    const T: type = gen.declared(name);
     const j = c.j;
     const info = @typeInfo(T).@"enum";
     try j.beginObject();
-    try c.field("name", name);
-    try c.field("c_name", try h.cNameOf(c.g.arena, name));
+    try c.field("name", comptime gen.jsonName(name));
+    try c.field("c_name", name);
     try c.doc(name);
     try j.objectField("backing");
     try writeType(c, info.tag_type);
     try c.field("open", info.mode == .nonexhaustive);
-    const prefix = try h.enumPrefixOf(c.g.arena, name);
+    const prefix = try gen.enumPrefix(c.g.arena, name);
     try c.field("c_prefix", prefix);
     try j.objectField("values");
     try j.beginArray();
     inline for (info.field_names, info.field_values) |f, v| {
         try j.beginObject();
         try c.field("name", f);
-        try c.field("c_name", try c.g.arena.print("{s}{s}", .{ prefix, try h.upperOf(c.g.arena, f) }));
+        try c.field("c_name", try c.g.arena.print("{s}{s}", .{ prefix, try gen.upper(c.g.arena, f) }));
         try c.field("value", v);
         if (T == Table) {
-            try c.docText(c.g.doc(table.tableMeta(api, @field(Table, f)).decl));
+            try c.docText(try gen.tableDoc(c.g, table.tableMeta(api, @field(Table, f))));
         } else try c.doc(name ++ "." ++ f);
-        try c.field("role_unknown", h.roleUnknownIn(T, f));
+        try c.field("role_unknown", gen.roleUnknown(T, f));
         if (T == api.Rule) {
             const t = @field(api.Rule.tables, f);
             try c.field("table", if (t) |x| @tagName(x) else null);
@@ -268,16 +267,16 @@ fn writeEnum(c: Ctx, comptime name: []const u8) !void {
 }
 
 fn writeFlags(c: Ctx, comptime name: []const u8) !void {
-    const T: type = h.declaredOf(name);
+    const T: type = gen.declared(name);
     const j = c.j;
     const info = @typeInfo(T).@"struct";
     try j.beginObject();
-    try c.field("name", name);
-    try c.field("c_name", try h.cNameOf(c.g.arena, name));
+    try c.field("name", comptime gen.jsonName(name));
+    try c.field("c_name", name);
     try c.doc(name);
     try j.objectField("backing");
     try writeType(c, info.backing_integer.?);
-    const prefix = try h.flagPrefixOf(c.g.arena, name);
+    const prefix = try gen.flagPrefix(c.g.arena, name);
     try c.field("c_prefix", prefix);
     try j.objectField("bits");
     try j.beginArray();
@@ -298,20 +297,20 @@ fn writeBit(c: Ctx, comptime name: []const u8, T: type, prefix: []const u8, comp
     const j = c.j;
     try j.beginObject();
     try c.field("name", f);
-    try c.field("c_name", try c.g.arena.print("{s}{s}", .{ prefix, try h.upperOf(c.g.arena, f) }));
+    try c.field("c_name", try c.g.arena.print("{s}{s}", .{ prefix, try gen.upper(c.g.arena, f) }));
     try c.field("bit", bit);
     try c.field("mask", @as(u64, 1) << @intCast(bit));
     try c.doc(name ++ "." ++ f);
-    try c.field("role_unknown", h.roleUnknownIn(T, f));
+    try c.field("role_unknown", gen.roleUnknown(T, f));
     try c.field("alias_of", alias);
     try j.endObject();
 }
 
 fn writeStruct(c: Ctx, comptime name: []const u8) !void {
-    const S: type = h.declaredOf(name);
+    const S: type = gen.declared(name);
     try c.j.beginObject();
-    try c.field("name", name);
-    try c.field("c_name", try h.cNameOf(c.g.arena, name));
+    try c.field("name", comptime gen.jsonName(name));
+    try c.field("c_name", name);
     try c.doc(name);
     try c.field("size", @sizeOf(S));
     try c.field("align", @alignOf(S));
@@ -322,15 +321,15 @@ fn writeStruct(c: Ctx, comptime name: []const u8) !void {
 fn writeTable(c: Ctx, comptime t: Table) !void {
     const m = comptime table.tableMeta(api, t);
     const j = c.j;
-    const row_name = comptime h.apiNameOf(m.row).?;
+    const row_name = comptime gen.apiName(m.row).?;
     try j.beginObject();
     try c.field("name", @tagName(t));
     try c.field("id", @backingInt(t));
-    try c.field("c_enum", try c.g.arena.print("LW_T_{s}", .{try h.upperOf(c.g.arena, @tagName(t))}));
-    try c.doc(m.decl);
+    try c.field("c_enum", try c.g.arena.print("LW_T_{s}", .{try gen.upper(c.g.arena, @tagName(t))}));
+    try c.docText(try gen.tableDoc(c.g, m));
     try c.field("layer", @tagName(m.layer));
-    try c.field("row", row_name);
-    try c.field("row_c_name", try h.cNameOf(c.g.arena, row_name));
+    try c.field("row", comptime gen.jsonName(row_name));
+    try c.field("row_c_name", row_name);
     try c.field("row_size", @sizeOf(m.row));
     try c.field("shared", m.shared);
     try c.field("key", m.key);
@@ -342,7 +341,7 @@ fn writeTable(c: Ctx, comptime t: Table) !void {
     comptime var shift: u16 = 0;
     inline for (m.key) |k| {
         const F = @FieldType(m.row, k);
-        const span = comptime h.formOfType(F) == .span;
+        const span = comptime gen.formOf(F) == .span;
         const bits: u16 = if (span) 64 else @bitSizeOf(F);
         try j.beginObject();
         try c.field("field", k);
@@ -359,8 +358,8 @@ fn writeTable(c: Ctx, comptime t: Table) !void {
 }
 
 fn writeFunction(c: Ctx, comptime name: []const u8) !void {
-    const v = @field(lw.c_functions, name);
-    const info = @typeInfo(@TypeOf(@field(lw, name))).@"fn";
+    const v = @field(c_api.c_functions, name);
+    const info = @typeInfo(@TypeOf(@field(c_api, name))).@"fn";
     const j = c.j;
     const names = c.g.docs.params.get(name) orelse return error.NoParameterNames;
     try j.beginObject();
@@ -397,33 +396,34 @@ fn writeFunction(c: Ctx, comptime name: []const u8) !void {
     try j.endObject();
 }
 
-fn tableNameOf(comptime decl: []const u8) []const u8 {
+fn tableNameOf(comptime name: []const u8) []const u8 {
     @setEvalBranchQuota(100_000);
-    for (h.table_metas) |m| if (std.mem.eql(u8, m.decl, decl)) return @tagName(m.table);
+    if (!@hasDecl(c_api, name)) return name;
+    for (gen.metas) |m| if (!m.shared and m.row == gen.declared(name)) return @tagName(m.table);
     unreachable;
 }
 
 fn writeSimple(c: Ctx, comptime name: []const u8, comptime kind: []const u8) !void {
     const j = c.j;
     try j.beginObject();
-    try c.field("name", name);
+    try c.field("name", comptime gen.jsonName(name));
     if (comptime std.mem.eql(u8, kind, "heading")) {
         const d = c.g.doc(name);
         const nl = std.mem.findScalar(u8, d, '\n') orelse d.len;
         try c.field("title", d[0..nl]);
-        try c.field("body", try h.softTextOf(c.g.arena, std.mem.trimStart(u8, d[nl..], "\n")));
+        try c.field("body", try gen.softText(c.g.arena, std.mem.trimStart(u8, d[nl..], "\n")));
     } else {
-        const c_name = if (comptime std.mem.eql(u8, kind, "constant")) try h.upperOf(c.g.arena, try h.cNameOf(c.g.arena, name)) else try h.cNameOf(c.g.arena, name);
+        const c_name = if (comptime std.mem.eql(u8, kind, "constant")) try gen.upper(c.g.arena, name) else name;
         try c.field("c_name", c_name);
         try c.doc(name);
         if (comptime std.mem.eql(u8, kind, "constant")) {
-            const v = h.declaredOf(name);
+            const v = gen.declared(name);
             try j.objectField("type");
             try writeType(c, @TypeOf(v));
             try c.field("value", v);
         } else if (comptime std.mem.eql(u8, kind, "scalar")) {
             try j.objectField("type");
-            try writeType(c, h.declaredOf(name));
+            try writeType(c, gen.declared(name));
         }
     }
     try j.endObject();
@@ -436,12 +436,12 @@ fn groupOf(comptime t: Table) ?usize {
 
 fn handleOut(P: type) bool {
     const Outer = @typeInfo(@typeInfo(P).optional.child).pointer.child;
-    return @typeInfo(Outer) == .optional and h.formOfType(@typeInfo(@typeInfo(Outer).optional.child).pointer.child) == .handle;
+    return @typeInfo(Outer) == .optional and gen.formOf(@typeInfo(@typeInfo(Outer).optional.child).pointer.child) == .handle;
 }
 
 /// DRAFT: Writes the description of the declarations `g` holds the docs of: one member per line at the
 /// top and in each table, an object whose members hold no list of objects on one line.
-pub fn write(g: *gen.Generator) !void {
+pub fn write(g: *gen.Gen) !void {
     var raw: std.Io.Writer.Allocating = .init(g.arena);
     const out = g.out;
     g.out = &raw.writer;
@@ -493,23 +493,23 @@ fn layout(out: *std.Io.Writer, v: std.json.Value, depth: usize) !void {
     }
 }
 
-fn writeMinified(g: *gen.Generator) !void {
+fn writeMinified(g: *gen.Gen) !void {
     var j: Json = .{ .writer = g.out, .options = .{} };
     const c: Ctx = .{ .g = g, .j = &j };
-    const decls = h.all_decls;
+    const decls = gen.order;
     try j.beginObject();
     try c.field("format", "labwright_rsrc description");
     try c.field("library", "labwright_rsrc");
-    try c.field("c_header", h.c_header);
+    try c.field("c_header", gen.c_header);
     try c.docText(g.docs.module);
     try j.objectField("order");
     try j.beginArray();
     inline for (decls) |name| {
-        const kind = comptime h.kind(name);
+        const kind = comptime gen.kindOf(name);
         if (kind != .skip) {
             try j.beginObject();
             try c.field("kind", @tagName(kind));
-            try c.field("name", if (kind == .table) (comptime tableNameOf(name)) else name);
+            try c.field("name", comptime if (kind == .table) tableNameOf(name) else gen.jsonName(name));
             try j.endObject();
         }
     }
@@ -518,7 +518,7 @@ fn writeMinified(g: *gen.Generator) !void {
         try j.objectField(key);
         try j.beginArray();
         inline for (decls) |name| {
-            if (comptime std.mem.eql(u8, @tagName(h.kind(name)), kind_name)) {
+            if (comptime std.mem.eql(u8, @tagName(gen.kindOf(name)), kind_name)) {
                 if (comptime std.mem.eql(u8, kind_name, "enum")) try writeEnum(c, name) else if (comptime std.mem.eql(u8, kind_name, "flags")) try writeFlags(c, name) else if (comptime std.mem.eql(u8, kind_name, "struct")) try writeStruct(c, name) else try writeSimple(c, name, kind_name);
             }
         }
@@ -539,7 +539,7 @@ fn writeMinified(g: *gen.Generator) !void {
     try j.objectField("functions");
     try j.beginArray();
     inline for (decls) |name| {
-        if (comptime h.kind(name) == .function) try writeFunction(c, name);
+        if (comptime gen.kindOf(name) == .function) try writeFunction(c, name);
     }
     try j.endArray();
     try j.endObject();

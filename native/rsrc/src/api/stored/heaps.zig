@@ -1,5 +1,3 @@
-//! DRAFT: STORED: the heaps
-
 const api = @import("../../api.zig");
 const table = api.table;
 const Ref = api.Ref;

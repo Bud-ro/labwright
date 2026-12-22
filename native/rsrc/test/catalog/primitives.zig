@@ -14,12 +14,12 @@ test "the primitive catalogs are read with no document" {
         if (p.id == add_id) found = std.mem.eql(u8, rsrc.catalogText(p.name), "Add");
     }
     try testing.expect(found);
-    try testing.expectEqual(add_id, ps[lw.lw_find(null, .primitive, add_id)].id);
+    try testing.expectEqual(add_id, ps[internal.c.lw_find(null, .primitive, add_id)].id);
     const ts = lw.catalog(.primitive_terminal);
     try testing.expect(ts.len > 0);
     var classes: u32 = 0;
     for (ts) |t| {
-        if (t.by_class.set) classes += 1 else try testing.expect(lw.lw_find(null, .primitive, t.id) != none);
+        if (t.by_class.set) classes += 1 else try testing.expect(internal.c.lw_find(null, .primitive, t.id) != none);
     }
     try testing.expect(classes > 0);
 }

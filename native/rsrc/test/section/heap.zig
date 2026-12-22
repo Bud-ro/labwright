@@ -60,8 +60,8 @@ test "every record form frames into one row and is written back byte for byte" {
     try testing.expectEqual(0x20000, items[4].value);
     const s = d.held(.section)[1];
     try testing.expectEqualStrings("a name", d.bytes(s.name));
-    try testing.expectEqual(1, lw.lw_find(d, .section, @as(u64, lw.fourcc("XTXT")) << 32 | 3));
-    try testing.expectEqual(lw.none, lw.lw_find(d, .section, 0));
+    try testing.expectEqual(1, internal.c.lw_find(d, .section, @as(u64, lw.fourcc("XTXT")) << 32 | 3));
+    try testing.expectEqual(lw.none, internal.c.lw_find(d, .section, 0));
 }
 
 const c_stream = [_]u8{
@@ -108,13 +108,13 @@ test "a c heap's stream frames into records whose objects and references hold no
     try testing.expectEqual(empty, recs[4].flags);
     try testing.expectEqual(5, recs[0].end);
     var e: ?*internal.edit.Edit = null;
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(d, &e));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_begin(d, &e));
     var fewer = h;
     fewer.values.count -= 1;
-    try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .c_heap, &fewer, 1));
+    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_table(e, .c_heap, &fewer, 1));
     var edited: ?*Doc = null;
     var refusal: api.Refusal = undefined;
-    try testing.expectEqual(api.Status.invalid_edit, lw.lw_edit_commit(e, &edited, &refusal));
+    try testing.expectEqual(api.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
     try testing.expectEqual(rules.Rule.c_heap_values, refusal.rule);
     try testing.expectEqual(Table.c_heap, refusal.table);
 }

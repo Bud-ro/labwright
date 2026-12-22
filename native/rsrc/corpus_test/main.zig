@@ -65,7 +65,7 @@ const Pass = struct {
         const t0 = w.now();
         const parsed = lw.parse(bytes);
         _ = pass.parse_ns.fetchAdd(w.now() - t0, .monotonic);
-        const status = if (parsed) |_| .ok else |e| lw.status(e);
+        const status = if (parsed) |_| .ok else |e| internal.c.status(e);
         for (all, 0..) |*l, i| {
             if (!pass.selected[i]) continue;
             const on_file = l.onFile orelse continue;
