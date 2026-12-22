@@ -235,7 +235,7 @@ fn computeUtf8(d: *Doc) Error!void {
             if (tables[t.id()] == null) tables[t.id()] = b;
         }
     }
-    const s = d.get(.summary);
+    const s = d.held(.summary);
     const e: api.TextEncoding = if (s.len == 0) .windows_1252 else s[0].text_encoding;
     const built = try utf8_text.build(d, &tables, e);
     const block = doc_file.Block.fromSlice(api.Utf8Text, built.rows) catch |err| {
@@ -261,12 +261,12 @@ fn computeUndecoded(d: *Doc) Error!void {
     try run(d, .extents);
     const read = try readDefaults(d);
     defer gpa.free(read);
-    const records = d.get(.record);
+    const records = d.held(.record);
     const value_field = schema.field(.record, .value);
     var out: std.ArrayList(api.UndecodedRange) = .empty;
     defer out.deinit(gpa);
     var section: ?api.Ref(.section) = null;
-    for (d.get(.extent)) |e| {
+    for (d.held(.extent)) |e| {
         if (e.table == .section and e.field_index == .none) section = .of(e.row.index());
         const field = e.field_index.value() orelse continue;
         if (e.len == 0) continue;
@@ -282,16 +282,16 @@ fn computeUndecoded(d: *Doc) Error!void {
 }
 
 fn innerCoverage(doc: *const Doc, section: u32) Error!u64 {
-    const s = doc.get(.section)[section];
-    const inner = doc.inner(s.body.index()) orelse return 0;
+    const s = doc.held(.section)[section];
+    const inner = doc.innerAt(s.body.index()) orelse return 0;
     try ensure(inner, .coverage);
     var sum: u64 = 0;
-    for (inner.get(.coverage)) |c| sum += c.undecoded;
+    for (inner.held(.coverage)) |c| sum += c.undecoded;
     return sum;
 }
 
 fn readDefaults(d: *Doc) Error![]u32 {
-    const any = for (d.get(.record)) |r| {
+    const any = for (d.held(.record)) |r| {
         if (cat.attributeId(r.id) == .defaultData and r.shape == .bytes) break true;
     } else false;
     if (!any) return gpa.alloc(u32, 0);

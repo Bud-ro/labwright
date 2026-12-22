@@ -30,7 +30,7 @@ test "the container's departures from its rules are deviations and are written b
     const d = try expectRoundTrip(image);
     defer d.release();
     var seen: [rules.rule_count]u32 = @splat(0);
-    for (d.get(.deviation)) |dev| seen[@backingInt(dev.rule)] += 1;
+    for (d.held(.deviation)) |dev| seen[@backingInt(dev.rule)] += 1;
     try testing.expectEqual(1, seen[@backingInt(rules.Rule.header_copy)]);
     try testing.expectEqual(1, seen[@backingInt(rules.Rule.reserved_words)]);
     try testing.expectEqual(1, seen[@backingInt(rules.Rule.section_gap)]);
@@ -49,7 +49,7 @@ test "a section that holds a whole image is a nested document" {
     var nested: ?*Doc = null;
     try testing.expectEqual(api.Status.bad_argument, lw.lw_open(d, 0, &nested));
     try testing.expectEqual(api.Status.ok, lw.lw_open(d, 1, &nested));
-    try testing.expectEqualStrings("inner", nested.?.bytesOf(nested.?.get(.@"opaque")[0].bytes));
+    try testing.expectEqualStrings("inner", nested.?.bytes(nested.?.held(.@"opaque")[0].bytes));
 }
 
 test "bytes that are not an image are refused" {

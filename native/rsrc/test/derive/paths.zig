@@ -25,14 +25,14 @@ test "a link's path is read into components, and the connector pane is the funct
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
     defer d.release();
-    try testing.expectEqual(0, d.count(.@"opaque"));
+    try testing.expectEqual(0, d.heldCount(.@"opaque"));
     const paths = try d.rows(.link_path);
     try testing.expectEqual(1, paths.len);
     try testing.expectEqual(api.PathBase.relative, paths[0].path_base);
     try testing.expectEqual(2, paths[0].components.count);
     try testing.expect(paths[0].in_vi_lib.set);
     const texts = try d.rows(.derived_text);
-    try testing.expectEqualStrings("x.lvlib", d.bytesOf(paths[0].components.nth(1).at(texts).text));
+    try testing.expectEqualStrings("x.lvlib", d.bytes(paths[0].components.nth(1).at(texts).text));
     const summary = (try d.rows(.summary))[0];
     try testing.expect(summary.connector.is(2));
     const pane = summary.connector.get(try d.rows(.type_view)).?;

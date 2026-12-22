@@ -64,15 +64,15 @@ test "short-text labels, string ranges and a foreign call's library path are rea
     const ks = try d.rows(.constant);
     const ns = try d.rows(.node);
     const texts = try d.rows(.derived_text);
-    try testing.expectEqualStrings("True", d.bytesOf(ss[0].label));
-    try testing.expectEqualStrings("a", d.bytesOf(rs[0].text));
-    try testing.expectEqualStrings("c", d.bytesOf(rs[0].high_text));
-    try testing.expectEqualStrings("n1", d.bytesOf(ks[0].label));
+    try testing.expectEqualStrings("True", d.bytes(ss[0].label));
+    try testing.expectEqualStrings("a", d.bytes(rs[0].text));
+    try testing.expectEqualStrings("c", d.bytes(rs[0].high_text));
+    try testing.expectEqualStrings("n1", d.bytes(ks[0].label));
     for (ns) |n| {
         if (n.kind != .foreign_call) continue;
         try testing.expectEqual(api.PathBase.absolute, n.path_base);
         try testing.expectEqual(2, n.path_components.count);
-        try testing.expectEqualStrings("x.d", d.bytesOf(n.path_components.nth(1).at(texts).text));
+        try testing.expectEqualStrings("x.d", d.bytes(n.path_components.nth(1).at(texts).text));
     }
 }
 
@@ -157,7 +157,7 @@ test "a panel label carries its mode, flags and font runs; a tip strip's first s
     for (want, texts) |w, t| {
         try testing.expect(t.object.is(w.object));
         try testing.expectEqual(w.kind, t.kind);
-        try testing.expectEqualStrings(w.text, d.bytesOf(t.text));
+        try testing.expectEqualStrings(w.text, d.bytes(t.text));
     }
     const summary = try d.rows(.summary);
     try testing.expect(summary[0].panel.is(row.of(objects, 100)));

@@ -20,8 +20,8 @@ const none = api.none;
 
 fn imageRow(c: *const Ctx, id: ?u32) u32 {
     const want: i32 = @bitCast(id orelse return none);
-    const sections = c.doc.get(.section);
-    for (c.doc.get(.image), 0..) |img, k| {
+    const sections = c.doc.held(.section);
+    for (c.doc.held(.image), 0..) |img, k| {
         const s = img.section.get(sections) orelse continue;
         if (s.tag == codes.tagOf(.DSIM) and s.id == want) return @intCast(k);
     }
@@ -107,13 +107,13 @@ const Uses = struct {
 
     fn of(c: *const Ctx) error{OutOfMemory}!Uses {
         const doc = c.doc;
-        const lists = doc.get(.link_list);
-        const links = doc.get(.link);
-        const parts = doc.get(.link_part);
-        const words = doc.get(.word);
+        const lists = doc.held(.link_list);
+        const links = doc.held(.link);
+        const parts = doc.held(.link_part);
+        const words = doc.held(.word);
         var out: std.ArrayList(Use) = .empty;
         errdefer out.deinit(gpa);
-        for (doc.get(.section)) |sec| {
+        for (doc.held(.section)) |sec| {
             if (sec.tag != codes.tagOf(.LIbd) or sec.body_table != .link_list) continue;
             const l = sec.body.at(lists);
             for (l.links.of(links), l.links.first.index()..) |link, k| {
@@ -152,7 +152,7 @@ fn usedBy(c: *const Ctx, uses: Uses, r: u32, code: cat.DiagramClass) u32 {
     while (d < c.objects[r].end) : (d += 1) {
         const hits = uses.linksOf(c.objects[d].oid);
         if (hits.len == 0) continue;
-        const links = c.doc.get(.link);
+        const links = c.doc.held(.link);
         for (callees(code)) |kind| {
             var found: u32 = none;
             var count: u32 = 0;
@@ -174,7 +174,7 @@ fn subViMatch(c: *const Ctx, uses: Uses, r: u32, code: cat.DiagramClass) u32 {
 }
 
 fn ownName(c: *const Ctx) []const u8 {
-    for (c.doc.get(.section)) |s| {
+    for (c.doc.held(.section)) |s| {
         if (s.name_order.is(0)) return c.pool[s.name.at..][0..s.name.len];
     }
     return "";
@@ -246,7 +246,7 @@ pub fn insideOf(c: *const Ctx, s: *const structures.Out, node_of: []const u32, r
 }
 
 fn typeName(c: *const Ctx, type_row: u32) Span {
-    const types = c.doc.get(.type);
+    const types = c.doc.held(.type);
     var row = type_row;
     for (0..typedef_depth) |_| {
         if (row == none or row >= types.len) return .empty;

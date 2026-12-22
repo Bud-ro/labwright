@@ -13,14 +13,14 @@ test "a class-instance refnum holds the qualified name of its class as texts, an
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
     defer d.release();
-    try testing.expectEqual(0, d.count(.@"opaque"));
-    const ts = d.get(.type);
-    const texts = d.get(.text);
+    try testing.expectEqual(0, d.heldCount(.@"opaque"));
+    const ts = d.held(.type);
+    const texts = d.held(.text);
     try testing.expectEqual(1, ts[0].texts.count);
-    try testing.expectEqualStrings("A.lvclass", d.bytesOf(ts[0].texts.first.at(texts).text));
+    try testing.expectEqualStrings("A.lvclass", d.bytes(ts[0].texts.first.at(texts).text));
     try testing.expectEqual(0, ts[0].rest.len);
     try testing.expectEqual(1, ts[1].texts.count);
-    try testing.expectEqualStrings("LabVIEW Object", d.bytesOf(ts[1].texts.first.at(texts).text));
+    try testing.expectEqualStrings("LabVIEW Object", d.bytes(ts[1].texts.first.at(texts).text));
     try testing.expectEqual(0, ts[1].rest.len);
     try testing.expectEqual(1, ts[1].extra_words.count);
 }

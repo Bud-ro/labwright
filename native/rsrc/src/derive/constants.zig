@@ -143,7 +143,7 @@ const Builder = struct {
     }
 
     fn typed(b: *Builder, row: *api.Constant, f: Flat, type_row: u32) error{OutOfMemory}!bool {
-        const all = b.c.doc.get(.type);
+        const all = b.c.doc.held(.type);
         if (type_row >= all.len) return false;
         const code = types.codeOf(all[type_view.resolve(all, type_row)].code);
         const flat = f.bytes;
@@ -177,7 +177,7 @@ const Builder = struct {
     }
 
     fn value(b: *Builder, row: *api.Constant, f: Flat, end: usize, at: *usize, type_row: u32, depth: u32) error{OutOfMemory}!bool {
-        const all = b.c.doc.get(.type);
+        const all = b.c.doc.held(.type);
         if (depth > max_depth or type_row >= all.len) return false;
         const r = type_view.resolve(all, type_row);
         const t = all[r];
@@ -271,7 +271,7 @@ const Builder = struct {
             },
             .cluster => {
                 if (t.shape != .cluster) return false;
-                const members = t.words.get(b.c.doc.get(.word)) orelse return false;
+                const members = t.words.get(b.c.doc.held(.word)) orelse return false;
                 const first = try b.reserve(.none, members.len);
                 for (members, 0..) |w, k| {
                     const member = b.pools.indexed(r, w.value);
@@ -413,17 +413,17 @@ const Pre100Default = union(enum) { slot: Span, unstored };
 
 fn pre100DefaultValue(c: *const Ctx, r: u32) ?Pre100Default {
     const offset = c.facts[r].pre100_td_offset orelse return null;
-    const maps = c.doc.get(.type_map);
+    const maps = c.doc.held(.type_map);
     if (maps.len != 1 or offset >= maps[0].entries.count) return null;
     const entry = maps[0].entries.nth(offset);
-    const slots = c.doc.get(.data_slot);
+    const slots = c.doc.held(.data_slot);
     const at = std.sort.lowerBound(api.DataSlot, slots, entry.index(), struct {
         fn order(e: u32, s: api.DataSlot) std.math.Order {
             return std.math.order(e, s.entry.index());
         }
     }.order);
     if (at < slots.len and slots[at].entry == entry) return .{ .slot = .of(slots[at].value) };
-    return if (entry.at(c.doc.get(.type_map_entry)).flags.bit11) .unstored else null;
+    return if (entry.at(c.doc.held(.type_map_entry)).flags.bit11) .unstored else null;
 }
 
 fn stored(b: *Builder, row: *api.Constant, rec_row: u32) error{OutOfMemory}!void {
@@ -448,7 +448,7 @@ fn slotted(b: *Builder, row: *api.Constant, span: Span) error{OutOfMemory}!void 
 }
 
 pub fn readDefaults(c: *const Ctx) error{OutOfMemory}![]u32 {
-    var b: Builder = .{ .c = c, .pools = .{ .pools = c.doc.get(.type_pool) }, .rowless = true };
+    var b: Builder = .{ .c = c, .pools = .{ .pools = c.doc.held(.type_pool) }, .rowless = true };
     defer b.elements.deinit(gpa);
     defer b.dims.deinit(gpa);
     defer b.parts.deinit(gpa);
@@ -474,7 +474,7 @@ pub fn isControl(c: *const Ctx, r: u32) bool {
 }
 
 pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
-    var b: Builder = .{ .c = c, .pools = .{ .pools = c.doc.get(.type_pool) } };
+    var b: Builder = .{ .c = c, .pools = .{ .pools = c.doc.held(.type_pool) } };
     defer b.elements.deinit(gpa);
     defer b.dims.deinit(gpa);
     defer b.parts.deinit(gpa);

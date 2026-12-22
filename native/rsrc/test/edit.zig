@@ -26,7 +26,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
 
     var e: ?*lw.internal.edit.Edit = null;
     try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(base, &e));
-    const recs = try gpa.dupe(api.Record, base.get(.record));
+    const recs = try gpa.dupe(api.Record, base.held(.record));
     defer gpa.free(recs);
     recs[1].value = 0x41;
     try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
@@ -60,7 +60,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     try testing.expectEqual(rules.Rule.record_scope, refusal.rule);
 
     try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(base, &e));
-    const sections = try gpa.dupe(api.Section, base.get(.section));
+    const sections = try gpa.dupe(api.Section, base.held(.section));
     defer gpa.free(sections);
     sections[1].data_order = 0;
     try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
@@ -116,11 +116,11 @@ test "an edit is refused where the framer would read its records back as other r
     defer gpa.free(image);
     const base = try parseBytes(image);
     defer base.release();
-    const recs = try gpa.dupe(api.Record, base.get(.record));
+    const recs = try gpa.dupe(api.Record, base.held(.record));
     defer gpa.free(recs);
     var items: std.ArrayList(api.Item) = .empty;
     defer items.deinit(gpa);
-    try items.appendSlice(gpa, base.get(.item));
+    try items.appendSlice(gpa, base.held(.item));
 
     const kept = recs[long_list_row];
     recs[long_list_row].extent = 0;
@@ -153,8 +153,8 @@ test "an edit is refused where the framer would read its records back as other r
 }
 
 fn sameRows(a: *const Doc, b: *const Doc) !void {
-    const ra = a.get(.record);
-    const rb = b.get(.record);
+    const ra = a.held(.record);
+    const rb = b.held(.record);
     try testing.expectEqual(ra.len, rb.len);
     for (ra, rb) |x, y| {
         try testing.expectEqual(x.end, y.end);
@@ -163,11 +163,11 @@ fn sameRows(a: *const Doc, b: *const Doc) !void {
         try testing.expectEqual(x.flags, y.flags);
         try testing.expectEqual(x.extent, y.extent);
         switch (x.shape) {
-            .list => for (a.get(.item)[x.value..][0..x.extent], b.get(.item)[y.value..][0..y.extent]) |p, q| {
+            .list => for (a.held(.item)[x.value..][0..x.extent], b.held(.item)[y.value..][0..y.extent]) |p, q| {
                 try testing.expectEqual(p.kind, q.kind);
                 try testing.expectEqual(p.value, q.value);
             },
-            .bytes => try testing.expectEqualSlices(u8, a.poolBytes()[x.value..][0..x.extent], b.poolBytes()[y.value..][0..y.extent]),
+            .bytes => try testing.expectEqualSlices(u8, a.storedPool()[x.value..][0..x.extent], b.storedPool()[y.value..][0..y.extent]),
             else => try testing.expectEqual(x.value, y.value),
         }
     }
@@ -184,16 +184,16 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
     defer gpa.free(image);
     const base = try parseBytes(image);
     defer base.release();
-    const recs = try gpa.dupe(api.Record, base.get(.record));
+    const recs = try gpa.dupe(api.Record, base.held(.record));
     defer gpa.free(recs);
-    const items = try gpa.dupe(api.Item, base.get(.item));
+    const items = try gpa.dupe(api.Item, base.held(.item));
     defer gpa.free(items);
     var prng = std.Random.DefaultPrng.init(0x6c77);
     const random = prng.random();
     var accepted: u32 = 0;
     for (0..fuzz_rounds) |_| {
-        @memcpy(recs, base.get(.record));
-        @memcpy(items, base.get(.item));
+        @memcpy(recs, base.held(.record));
+        @memcpy(items, base.held(.item));
         const r = &recs[random.uintLessThan(usize, recs.len)];
         switch (random.uintLessThan(u8, 6)) {
             0 => r.id = random.uintAtMost(u16, heap.max_id),
@@ -216,7 +216,7 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
         defer gpa.free(out);
         const back = try parseBytes(out);
         defer back.release();
-        testing.expectEqual(0, back.count(.fault)) catch |e| {
+        testing.expectEqual(0, back.heldCount(.fault)) catch |e| {
             std.debug.print("{any}\n{any}\n", .{ recs, items });
             return e;
         };

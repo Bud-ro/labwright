@@ -62,9 +62,9 @@ fn errorCluster(all: []const api.Type, row: u32, members: []const api.TypeMember
 }
 
 pub fn build(doc: *const Doc) error{OutOfMemory}!Views {
-    const all = doc.get(.type);
-    const words = doc.get(.word);
-    const pools: Pools = .{ .pools = doc.get(.type_pool) };
+    const all = doc.held(.type);
+    const words = doc.held(.word);
+    const pools: Pools = .{ .pools = doc.held(.type_pool) };
     const views = try gpa.alloc(api.TypeView, all.len);
     var views_owned = true;
     errdefer if (views_owned) gpa.free(views);

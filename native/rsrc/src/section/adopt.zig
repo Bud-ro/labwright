@@ -239,7 +239,7 @@ fn governing(b: *const Builder, row: u32, own: ?VersionWord) ?VersionWord {
         if (s.tag != codes.tagOf(.UCRF) or s.id != id) continue;
         if (s.body_table != .file) return null;
         const inner = s.body.at(b.inners.items);
-        return firstVersion(inner.get(.section), inner.get(.version), .{ .opaques = inner.get(.@"opaque"), .pool = inner.poolBytes() });
+        return firstVersion(inner.held(.section), inner.held(.version), .{ .opaques = inner.held(.@"opaque"), .pool = inner.storedPool() });
     }
     return null;
 }

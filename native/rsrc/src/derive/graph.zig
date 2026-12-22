@@ -514,7 +514,7 @@ pub fn isFramed(code: cat.DiagramClass) bool {
 pub fn create(doc: *const Doc) error{OutOfMemory}!*Ctx {
     const c = try gpa.create(Ctx);
     errdefer gpa.destroy(c);
-    c.* = try init(doc, doc.get(.object), doc.get(.reference));
+    c.* = try init(doc, doc.held(.object), doc.held(.reference));
     return c;
 }
 
@@ -536,12 +536,12 @@ fn init(doc: *const Doc, objects: []const api.Object, references: []const api.Re
     errdefer gpa.free(ref_rows);
     var ranges: std.ArrayList(Range) = .empty;
     errdefer ranges.deinit(gpa);
-    const v = adopt.firstVersion(doc.get(.section), doc.get(.version), null);
+    const v = adopt.firstVersion(doc.held(.section), doc.held(.version), null);
     var c: Ctx = .{
         .doc = doc,
         .objects = objects,
         .references = references,
-        .records = doc.get(.record),
+        .records = doc.held(.record),
         .pool = doc.pool(),
         .facts = facts,
         .ranges = &.{},
@@ -576,8 +576,8 @@ fn init(doc: *const Doc, objects: []const api.Object, references: []const api.Re
     var scopes: std.ArrayList(Scope) = .empty;
     defer scopes.deinit(gpa);
     var next_object: u32 = 0;
-    const sections = doc.get(.section);
-    const heaps = doc.get(.heap);
+    const sections = doc.held(.section);
+    const heaps = doc.held(.heap);
     for ([_]api.HeapKind{ .diagram, .panel }) |kind| {
         const tag = codes.heapTag(kind);
         for (sections) |s| {

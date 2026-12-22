@@ -35,12 +35,12 @@ const Deviations = struct {
     fn init(doc: *const Doc) error{OutOfMemory}!Deviations {
         var d: Deviations = .{};
         errdefer d.deinit();
-        const sections = doc.count(.section);
+        const sections = doc.heldCount(.section);
         d.gap = try nones(sections);
         d.word8 = try nones(sections);
         d.word16 = try nones(sections);
-        d.heap_length = try nones(doc.count(.heap));
-        for (doc.get(.deviation), 0..) |dev, i| {
+        d.heap_length = try nones(doc.heldCount(.heap));
+        for (doc.held(.deviation), 0..) |dev, i| {
             const row = dev.row.index();
             const bytes: Span = .of(dev.bytes);
             switch (dev.rule) {
@@ -94,12 +94,12 @@ const Plan = struct {
 
     fn devFile(p: *const Plan, rule: Rule) ?[]const u8 {
         const span = p.devs.file[@backingInt(rule)] orelse return null;
-        return p.doc.bytesOf(span);
+        return p.doc.bytes(span);
     }
 };
 
 pub fn plan(doc: *const Doc, form: Form) Error!Plan {
-    const sections = doc.get(.section);
+    const sections = doc.held(.section);
     var devs = try Deviations.init(doc);
     errdefer devs.deinit();
     const payloads = try gpa.alloc(Payload, sections.len);
@@ -175,9 +175,9 @@ fn payloadOf(doc: *const Doc, form: Form, s: api.Section, devs: *const Deviation
     }
     switch (s.body_table) {
         .heap => {
-            const h = s.body.at(doc.get(.heap));
-            const records = h.records.of(doc.get(.record));
-            const len = heap.bodyLen(records, doc.get(.item), h.rest.len);
+            const h = s.body.at(doc.held(.heap));
+            const records = h.records.of(doc.held(.record));
+            const len = heap.bodyLen(records, doc.held(.item), h.rest.len);
             if (!compress) return .{ .len = len };
             const body = try gpa.alloc(u8, len);
             defer gpa.free(body);
@@ -186,7 +186,7 @@ fn payloadOf(doc: *const Doc, form: Form, s: api.Section, devs: *const Deviation
             return .{ .len = env.len, .owned = env };
         },
         .file => {
-            const inner = doc.inner(s.body.index()).?;
+            const inner = doc.innerAt(s.body.index()).?;
             var p = try plan(inner, form);
             defer p.deinit();
             const body = try gpa.alloc(u8, @intCast(p.total));
@@ -198,7 +198,7 @@ fn payloadOf(doc: *const Doc, form: Form, s: api.Section, devs: *const Deviation
             return .{ .len = env.len, .owned = env };
         },
         else => {
-            const bytes = doc.bytesOf(s.body.at(doc.get(.@"opaque")).bytes);
+            const bytes = doc.bytes(s.body.at(doc.held(.@"opaque")).bytes);
             if (!compress) return .{ .len = bytes.len };
             const env = try deflater.envelope(gpa, bytes);
             return .{ .len = env.len, .owned = env };
@@ -207,10 +207,10 @@ fn payloadOf(doc: *const Doc, form: Form, s: api.Section, devs: *const Deviation
 }
 
 fn writeHeap(doc: *const Doc, row: u32, out: []u8, devs: *const Deviations, scopes: *std.ArrayList(u32)) error{OutOfMemory}!void {
-    const h = doc.get(.heap)[row];
-    const records = h.records.of(doc.get(.record));
-    const length = if (devs.heap_length[row]) |span| doc.bytesOf(span) else null;
-    try heap.writeBody(out, h.records.first.index(), records, doc.get(.item), doc.poolBytes(), doc.bytesOf(h.rest), length, scopes);
+    const h = doc.held(.heap)[row];
+    const records = h.records.of(doc.held(.record));
+    const length = if (devs.heap_length[row]) |span| doc.bytes(span) else null;
+    try heap.writeBody(out, h.records.first.index(), records, doc.held(.item), doc.storedPool(), doc.bytes(h.rest), length, scopes);
 }
 
 fn put32(out: []u8, at: usize, v: u64) void {
@@ -219,8 +219,8 @@ fn put32(out: []u8, at: usize, v: u64) void {
 
 pub fn write(p: *const Plan, out: []u8) error{OutOfMemory}!void {
     const doc = p.doc;
-    const sections = doc.get(.section);
-    const file = doc.get(.file)[0];
+    const sections = doc.held(.section);
+    const file = doc.held(.file)[0];
     @memcpy(out[0..parse.magic.len], parse.magic);
     std.mem.writeInt(u16, out[parse.header.format..][0..2], file.format, .big);
     put32(out, parse.header.kind, @backingInt(file.kind));
@@ -251,12 +251,12 @@ pub fn write(p: *const Plan, out: []u8) error{OutOfMemory}!void {
             const s = sections[r];
             switch (s.body_table) {
                 .heap => try writeHeap(doc, s.body.index(), dst, &p.devs, &scopes),
-                else => @memcpy(dst, doc.bytesOf(s.body.at(doc.get(.@"opaque")).bytes)),
+                else => @memcpy(dst, doc.bytes(s.body.at(doc.held(.@"opaque")).bytes)),
             }
         }
         pos += dst.len;
         if (p.devs.gap[r]) |gap| {
-            @memcpy(out[pos..][0..gap.len], doc.bytesOf(gap));
+            @memcpy(out[pos..][0..gap.len], doc.bytes(gap));
             pos += gap.len;
         } else {
             const pad = parse.padLen(pos);
@@ -293,15 +293,15 @@ pub fn write(p: *const Plan, out: []u8) error{OutOfMemory}!void {
         const d = info[descriptors_at + i * parse.descriptor.size ..][0..parse.descriptor.size];
         put32(d, parse.descriptor.id, @as(u32, @bitCast(s.id)));
         put32(d, parse.descriptor.name_offset, p.name_offsets[i]);
-        if (p.devs.word8[i]) |w| @memcpy(d[parse.descriptor.word8..][0..word], doc.bytesOf(w)) else put32(d, parse.descriptor.word8, 0);
+        if (p.devs.word8[i]) |w| @memcpy(d[parse.descriptor.word8..][0..word], doc.bytes(w)) else put32(d, parse.descriptor.word8, 0);
         put32(d, parse.descriptor.sec_rel, sec_rels[i]);
-        if (p.devs.word16[i]) |w| @memcpy(d[parse.descriptor.word16..][0..word], doc.bytesOf(w)) else put32(d, parse.descriptor.word16, 0);
+        if (p.devs.word16[i]) |w| @memcpy(d[parse.descriptor.word16..][0..word], doc.bytes(w)) else put32(d, parse.descriptor.word16, 0);
     }
     for (sections, 0..) |s, i| {
         if (s.name_order == .none) continue;
         const name_at = names_at + p.name_offsets[i];
         info[name_at] = @intCast(s.name.len);
-        @memcpy(info[name_at + 1 ..][0..s.name.len], doc.bytesOf(s.name));
+        @memcpy(info[name_at + 1 ..][0..s.name.len], doc.bytes(s.name));
     }
     if (p.devFile(.trailing_bytes)) |t| @memcpy(info[@intCast(p.info_size)..][0..t.len], t);
 }

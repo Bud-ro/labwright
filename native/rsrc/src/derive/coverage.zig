@@ -37,7 +37,7 @@ fn storedSum(doc: *const Doc, reach: *const Reach, table: Table, row: u32, depth
     if (!reach[table.id()] or table == .type_pool) return 0;
     const info = schema.describe(table);
     if (table == .file or depth > Table.count) return 0;
-    if (row >= doc.count(table)) return 0;
+    if (row >= doc.heldCount(table)) return 0;
     const block = doc.tables[table.id()] orelse return 0;
     const at = block.bytes[@as(usize, row) * info.row_size ..];
     var sum: u64 = 0;
@@ -88,10 +88,10 @@ pub fn unreadWhy(r: api.Record, read_defaults: []const u32) ?UndecodedWhy {
 }
 
 fn unreadPayloads(doc: *const Doc, heap: u32, read_defaults: []const u32) u64 {
-    const heaps = doc.get(.heap);
+    const heaps = doc.held(.heap);
     if (heap >= heaps.len) return 0;
     const h = heaps[heap];
-    const records = doc.get(.record);
+    const records = doc.held(.record);
     const stop: usize = @intCast(@min(@as(u64, h.records.first.index()) + h.records.count, records.len));
     var sum: u64 = 0;
     for (records[@min(h.records.first.index(), stop)..stop]) |r| {
@@ -101,15 +101,15 @@ fn unreadPayloads(doc: *const Doc, heap: u32, read_defaults: []const u32) u64 {
 }
 
 pub fn build(doc: *const Doc, lengths: []const u32, read_defaults: []const u32, comptime inner: fn (*const Doc, u32) doc_file.DeriveError!u64) doc_file.DeriveError![]api.Coverage {
-    const sections = doc.get(.section);
+    const sections = doc.held(.section);
     const reach = reachesUndecoded();
     const out = try gpa.alloc(api.Coverage, sections.len);
     errdefer gpa.free(out);
     const pooled = try gpa.alloc(u64, sections.len);
     defer gpa.free(pooled);
     @memset(pooled, 0);
-    const types = doc.get(.type);
-    for (doc.get(.type_pool)) |p| {
+    const types = doc.held(.type);
+    for (doc.held(.type_pool)) |p| {
         const section = p.section.index();
         if (section >= sections.len) continue;
         for (types[p.types.first.index()..][0 .. p.types.count + p.nested_count]) |t| pooled[section] += t.rest.len;
@@ -124,20 +124,20 @@ pub fn build(doc: *const Doc, lengths: []const u32, read_defaults: []const u32, 
 }
 
 fn storedPlaces(doc: *const Doc, out: []api.Coverage) error{OutOfMemory}!void {
-    const sections = doc.get(.section);
+    const sections = doc.held(.section);
     const gaps = try gpa.alloc(?u32, sections.len);
     defer gpa.free(gaps);
     @memset(gaps, null);
     const order = try gpa.alloc(u32, sections.len);
     defer gpa.free(order);
     var pos: u32 = parse.data_offset;
-    for (doc.get(.deviation)) |d| switch (d.rule) {
+    for (doc.held(.deviation)) |d| switch (d.rule) {
         .section_gap => gaps[d.row.index()] = d.bytes.len,
         .data_lead => pos += d.bytes.len,
         else => {},
     };
     for (sections, 0..) |s, r| order[s.data_order] = @intCast(r);
-    const image_at = doc.get(.file)[0].image_at;
+    const image_at = doc.held(.file)[0].image_at;
     for (order) |r| {
         pos += parse.word;
         out[r].stored_at = image_at + pos;

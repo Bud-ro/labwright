@@ -27,7 +27,7 @@ test "a PNG carries the image in its niVI chunk" {
     }
     const d = try parseBytes(out.items);
     defer d.release();
-    try testing.expectEqual(api.Wrapper.png, d.get(.file)[0].wrapper);
+    try testing.expectEqual(api.Wrapper.png, d.held(.file)[0].wrapper);
     const back = try emitted(d, .inflated);
     defer gpa.free(back);
     try testing.expectEqualSlices(u8, image, back);

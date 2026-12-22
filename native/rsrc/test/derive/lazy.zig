@@ -33,5 +33,5 @@ test "objects, references and extents are derived on first request" {
     try testing.expectEqual(image.len, extents[0].len);
     var records: u32 = 0;
     for (extents) |e| records += @intFromBool(e.table == .record and e.field_index == .none);
-    try testing.expectEqual(d.count(.record), records);
+    try testing.expectEqual(d.heldCount(.record), records);
 }

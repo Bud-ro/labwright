@@ -12,7 +12,7 @@ const TypeRow = api.Optional(api.Ref(.type));
 const gpa = doc_file.gpa;
 
 fn firstSection(doc: *const Doc, tag: Tag) ?api.Section {
-    for (doc.get(.section)) |s| {
+    for (doc.held(.section)) |s| {
         if (s.tag == tag) return s;
     }
     return null;
@@ -20,48 +20,48 @@ fn firstSection(doc: *const Doc, tag: Tag) ?api.Section {
 
 fn topType(doc: *const Doc, pool: api.TypePool, position: u32) TypeRow {
     if (position >= pool.top_types.count) return .none;
-    const index = doc.get(.word)[pool.top_types.first.index() + position].value;
+    const index = doc.held(.word)[pool.top_types.first.index() + position].value;
     return if (index < pool.types.count) .of(pool.types.first.index() + index) else .none;
 }
 
 fn typeRef(doc: *const Doc, tag: Tag) TypeRow {
     const s = firstSection(doc, tag) orelse return .none;
     if (s.body_table != .type_ref) return .none;
-    const t = s.body.at(doc.get(.type_ref));
+    const t = s.body.at(doc.held(.type_ref));
     switch (t.form) {
         .index => {
             const index: u32 = @backingInt(t.index);
             const pools = firstSection(doc, codes.tagOf(.VCTP)) orelse return .none;
             if (pools.body_table != .type_pool or index == 0) return .none;
-            return topType(doc, pools.body.at(doc.get(.type_pool)), index - 1);
+            return topType(doc, pools.body.at(doc.held(.type_pool)), index - 1);
         },
-        .pool => return if (t.pool.value()) |p| topType(doc, p.at(doc.get(.type_pool)), 0) else .none,
+        .pool => return if (t.pool.value()) |p| topType(doc, p.at(doc.held(.type_pool)), 0) else .none,
         .prefixed => return .none,
     }
 }
 
 pub fn connector(doc: *const Doc) TypeRow {
-    if (doc.get(.file)[0].kind == adopt.library) return .none;
+    if (doc.held(.file)[0].kind == adopt.library) return .none;
     return typeRef(doc, codes.tagOf(.CONP));
 }
 
 fn textBlockOf(doc: *const Doc, tag: Tag) ?api.TextBlock {
-    for (doc.get(.section)) |s| {
+    for (doc.held(.section)) |s| {
         if (s.tag != tag) continue;
         if (s.body_table != .text_block) return null;
-        return s.body.at(doc.get(.text_block));
+        return s.body.at(doc.held(.text_block));
     }
     return null;
 }
 
 fn mainRoot(doc: *const Doc, objects: []const api.Object, kind: api.HeapKind) api.Optional(api.Ref(.object)) {
-    const records = doc.get(.record);
-    const heaps = doc.get(.heap);
+    const records = doc.held(.record);
+    const heaps = doc.held(.heap);
     var best: api.Optional(api.Ref(.object)) = .none;
     var best_count: u32 = 0;
     var first: u32 = 0;
     for (codes.heap_tags, 0..) |tag, k| {
-        for (doc.get(.section)) |s| {
+        for (doc.held(.section)) |s| {
             if (s.tag != tag or s.body_table != .heap) continue;
             const h = s.body.at(heaps);
             var end = first;
@@ -83,13 +83,13 @@ fn mainRoot(doc: *const Doc, objects: []const api.Object, kind: api.HeapKind) ap
 
 pub fn build(doc: *const Doc, objects: []const api.Object, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!api.Summary {
     var out = api.row(.summary, .{ .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = .windows_1252, .text_encoding_basis = .ascii, .connector = connector(doc) });
-    const sections = doc.get(.section);
-    const library = doc.get(.file)[0].kind == adopt.library;
+    const sections = doc.held(.section);
+    const library = doc.held(.file)[0].kind == adopt.library;
     for (sections) |s| {
         if (s.name_order.is(0) and !library) out.name = s.name;
         if (s.tag == codes.tagOf(.vers) and s.id == adopt.saving_version_id and s.body_table == .version and out.version_row == .none) out.version_row = .of(s.body.index());
     }
-    const stored = doc.get(.text);
+    const stored = doc.held(.text);
     if (if (library) null else textBlockOf(doc, codes.tagOf(.TITL))) |t| {
         out.title = if (t.text.len != 0) t.text else if (t.texts.count != 0) t.texts.first.at(stored).text else .empty;
     }

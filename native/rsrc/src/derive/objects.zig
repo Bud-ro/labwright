@@ -83,7 +83,7 @@ fn informative(o: api.Object) bool {
 }
 
 fn carries(doc: *const Doc, o: *api.Object, evidence: u8) void {
-    const type_code = if (o.type.value()) |t| t.at(doc.get(.type)).code else null;
+    const type_code = if (o.type.value()) |t| t.at(doc.held(.type)).code else null;
     if (type_code) |code| {
         if (kindOfData(code)) {
             o.carries = code;
@@ -143,7 +143,7 @@ fn packedTexts(doc: *const Doc, values: *std.ArrayList(u32)) error{OutOfMemory}!
         extra += 4 - @clz(v) / 8;
     }
     if (n == 0) return .{};
-    const base = doc.poolBytes();
+    const base = doc.storedPool();
     const in_place = doc.owns_spare and doc.stored_pool.?.spare().len >= extra;
     const pool = if (in_place) doc.stored_pool.?.bytes.ptr[0 .. base.len + extra] else try gpa.alloc(u8, base.len + extra);
     errdefer if (!in_place) gpa.free(pool);
@@ -238,8 +238,8 @@ fn numberBytes(rec: api.Record, buf: *[4]u8) []const u8 {
 }
 
 fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
-    const records = b.doc.get(.record);
-    const pool = b.doc.poolBytes();
+    const records = b.doc.held(.record);
+    const pool = b.doc.storedPool();
     var capture: Capture = .{};
     b.scopes.clearRetainingCapacity();
     const last = first + count;
@@ -471,7 +471,7 @@ fn trimmed(pool: []const u8, s: Span) Span {
 fn bubbleLabels(b: *Builder, first: u32, end: u32) void {
     const o = b.objects.items;
     const w = b.work.items;
-    const pool = b.doc.poolBytes();
+    const pool = b.doc.storedPool();
     for (first..end) |r| {
         if (o[r].role != .node or w[r].label != .none) continue;
         var c: u32 = @intCast(r + 1);
@@ -490,11 +490,11 @@ fn bubbleLabels(b: *Builder, first: u32, end: u32) void {
 }
 
 pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
-    const version = adopt.firstVersion(doc.get(.section), doc.get(.version), null);
+    const version = adopt.firstVersion(doc.held(.section), doc.held(.version), null);
     var b: Builder = .{ .doc = doc, .pre86_shared_structure_space = if (version) |v| !v.atLeast(.v8_6) else false };
     defer b.deinit();
-    const sections = doc.get(.section);
-    const heaps = doc.get(.heap);
+    const sections = doc.held(.section);
+    const heaps = doc.held(.heap);
     var spans: [2]struct { first: u32, end: u32 } = undefined;
     for ([_]api.HeapKind{ .diagram, .panel }, 0..) |kind, k| {
         const tag = codes.heapTag(kind);
@@ -589,7 +589,7 @@ const Join = struct {
     fn resolve(j: Join, doc: *const Doc, idx: u32) api.Optional(api.Ref(.type)) {
         const ti = j.base + idx;
         if (ti < 0 or ti >= j.top_types_count) return .none;
-        const pi = doc.get(.word)[j.top_types_first + @as(u32, @intCast(ti))].value;
+        const pi = doc.held(.word)[j.top_types_first + @as(u32, @intCast(ti))].value;
         return if (pi < j.pool.types.count) .of(j.pool.types.first.index() + pi) else .none;
     }
 };
@@ -598,28 +598,28 @@ fn typeJoin(doc: *const Doc) Join {
     const j: Join = .{};
     var dthp: ?api.HeapTypeList = null;
     var pool: ?api.TypePool = null;
-    for (doc.get(.section)) |s| {
+    for (doc.held(.section)) |s| {
         if (s.tag == codes.tagOf(.DTHP) and dthp == null) {
             if (s.body_table != .heap_type_list) return j;
-            dthp = s.body.at(doc.get(.heap_type_list));
+            dthp = s.body.at(doc.held(.heap_type_list));
         }
         if (s.tag == codes.tagOf(.VCTP) and pool == null) {
             if (s.body_table != .type_pool) return j;
-            pool = s.body.at(doc.get(.type_pool));
+            pool = s.body.at(doc.held(.type_pool));
         }
     }
     const d = dthp orelse return j;
-    if (d.form == maps.pre86_inline_heap_types) return if (d.pool.value()) |dp| .{ .resolvable = true, .base = -1, .top_types_first = d.words.first.index(), .top_types_count = d.words.count, .pool = dp.at(doc.get(.type_pool)) } else j;
+    if (d.form == maps.pre86_inline_heap_types) return if (d.pool.value()) |dp| .{ .resolvable = true, .base = -1, .top_types_first = d.words.first.index(), .top_types_count = d.words.count, .pool = dp.at(doc.held(.type_pool)) } else j;
     const p = pool orelse return j;
     if (d.form != .compact or p.types.count == 0 or p.top_types.count == 0) return j;
     return .{ .resolvable = true, .base = @as(i64, d.b) - first_heap_type, .top_types_first = p.top_types.first.index(), .top_types_count = p.top_types.count, .pool = p };
 }
 
 fn pre86TextRecordText(doc: *const Doc, id: u32) Span {
-    const sections = doc.get(.section);
-    for (doc.get(.text_record)) |t| {
+    const sections = doc.held(.section);
+    for (doc.held(.text_record)) |t| {
         if (t.section.at(sections).id != @as(i32, @bitCast(id))) continue;
-        return if (t.runs.count == 1) .of(t.runs.first.at(doc.get(.text)).text) else .empty;
+        return if (t.runs.count == 1) .of(t.runs.first.at(doc.held(.text)).text) else .empty;
     }
     return .empty;
 }

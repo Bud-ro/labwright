@@ -224,7 +224,7 @@ test "a node inside a node's own frame lies in the frame around that node; label
     try testing.expectEqual(3, fs[0].ranges.first.at(rs).low);
     try testing.expectEqual(1, fs[0].ranges.first.at(rs).order);
     try testing.expectEqual(0, fs[1].ranges.first.at(rs).order);
-    try testing.expectEqualStrings("ab", d.bytesOf(objects[objectByOid(objects, 54)].label));
+    try testing.expectEqualStrings("ab", d.bytes(objects[objectByOid(objects, 54)].label));
 }
 
 fn borderNode(h: *H, oid: u16, flags: u32, anchor: u16) !void {

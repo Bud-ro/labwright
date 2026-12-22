@@ -60,7 +60,7 @@ test "a case structure shows the text of its selector label" {
     const d = try image(h.b.items, null);
     defer d.release();
     const ss = try d.rows(.structure);
-    try testing.expectEqualStrings("True", d.bytesOf(ss[0].label));
+    try testing.expectEqualStrings("True", d.bytes(ss[0].label));
 }
 
 test "the shown frame of a disable structure whose selector reads Disabled does not run, and a glyph row gives its picture" {

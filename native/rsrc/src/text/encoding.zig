@@ -212,20 +212,20 @@ fn ofFont(name: []const u8) ?Encoding {
 }
 
 pub fn ofDocument(doc: *const Doc, high_texts: []const Span) Verdict {
-    const sections = doc.get(.section);
-    for (doc.get(.version)) |v| {
+    const sections = doc.held(.section);
+    for (doc.held(.version)) |v| {
         const s = v.section.get(sections) orelse continue;
         if (s.tag != codes.tagOf(.vers) or s.id != adopt.saving_version_id) continue;
         if (ofRegion(v.region)) |e| return .{ .encoding = e, .basis = .region };
     }
-    for (doc.get(.font_table)) |t| {
+    for (doc.held(.font_table)) |t| {
         if (ofPlatform(t.platform)) |e| return .{ .encoding = e, .basis = .platform };
     }
-    for (doc.get(.font)) |f| {
-        if (ofFont(doc.bytesOf(f.name))) |e| return .{ .encoding = e, .basis = .font };
+    for (doc.held(.font)) |f| {
+        if (ofFont(doc.bytes(f.name))) |e| return .{ .encoding = e, .basis = .font };
     }
     var v: Votes = .{};
-    for (high_texts) |t| v.add(doc.bytesOf(t));
+    for (high_texts) |t| v.add(doc.bytes(t));
     return v.verdict() orelse .{ .encoding = .windows_1252, .basis = .ascii };
 }
 

@@ -30,7 +30,7 @@ test "a compressed section is written inflated, and stored again as a stream tha
     defer gpa.free(plain);
     const d = try parseBytes(stored);
     defer d.release();
-    for (d.get(.section)) |s| try testing.expectEqual(1, @as(u16, @bitCast(s.compressed)));
+    for (d.held(.section)) |s| try testing.expectEqual(1, @as(u16, @bitCast(s.compressed)));
     const inflated = try emitted(d, .inflated);
     defer gpa.free(inflated);
     try testing.expectEqualSlices(u8, plain, inflated);
@@ -43,7 +43,7 @@ test "a compressed section is written inflated, and stored again as a stream tha
     try testing.expectEqualSlices(u8, plain, inflated2);
     var e: ?*lw.internal.edit.Edit = null;
     try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(d, &e));
-    var sections = try gpa.dupe(api.Section, d.get(.section));
+    var sections = try gpa.dupe(api.Section, d.held(.section));
     defer gpa.free(sections);
     sections[0].compressed = @bitCast(@as(u16, 2));
     try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));

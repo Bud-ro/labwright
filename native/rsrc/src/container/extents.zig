@@ -85,7 +85,7 @@ pub fn extents(doc: *const Doc) Error![]api.Extent {
     defer p.deinit();
     var list: Extents = .empty;
     errdefer list.deinit(gpa);
-    const sections = doc.get(.section);
+    const sections = doc.held(.section);
     var dev_rows: [rules.rule_count]?u32 = @splat(null);
     const gaps = try gpa.alloc(?u32, sections.len);
     defer gpa.free(gaps);
@@ -96,10 +96,10 @@ pub fn extents(doc: *const Doc) Error![]api.Extent {
     const word16 = try gpa.alloc(?u32, sections.len);
     defer gpa.free(word16);
     @memset(word16, null);
-    const heap_length = try gpa.alloc(?u32, doc.count(.heap));
+    const heap_length = try gpa.alloc(?u32, doc.heldCount(.heap));
     defer gpa.free(heap_length);
     @memset(heap_length, null);
-    for (doc.get(.deviation), 0..) |dev, i| {
+    for (doc.held(.deviation), 0..) |dev, i| {
         const at: u32 = @intCast(i);
         const row = dev.row.index();
         switch (dev.rule) {
@@ -177,9 +177,9 @@ pub fn extents(doc: *const Doc) Error![]api.Extent {
 }
 
 fn heapExtents(doc: *const Doc, row: u32, body: u64, length_dev: ?u32, list: *Extents, scopes: *std.ArrayList(u32)) error{OutOfMemory}!void {
-    const h = doc.get(.heap)[row];
-    const records = h.records.of(doc.get(.record));
-    const items = doc.get(.item);
+    const h = doc.held(.heap)[row];
+    const records = h.records.of(doc.held(.record));
+    const items = doc.held(.item);
     const len = heap.bodyLen(records, items, h.rest.len);
     try extent(list, .heap, row, body, len);
     if (h.rest.len != 0) try fieldExtent(list, .heap, row, .rest, body + len - h.rest.len, h.rest.len);

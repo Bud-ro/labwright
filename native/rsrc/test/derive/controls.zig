@@ -72,6 +72,6 @@ test "an enum or ring lists its items among its object's texts, one row per item
     for (texts, expected) |t, e| {
         try testing.expectEqual(101, t.object.at(objects).oid);
         try testing.expectEqual(api.ObjectTextKind.item, t.kind);
-        try testing.expectEqualStrings(e, d.bytesOf(t.text));
+        try testing.expectEqualStrings(e, d.bytes(t.text));
     }
 }

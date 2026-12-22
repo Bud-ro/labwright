@@ -220,10 +220,10 @@ pub fn isLabel(o: api.Object) bool {
 }
 
 fn fontTable(doc: *const doc_file.Doc) ?api.FontTable {
-    for (doc.get(.section)) |s| {
+    for (doc.held(.section)) |s| {
         if (s.tag != codes.tagOf(.FTAB)) continue;
         if (s.body_table != .font_table) return null;
-        return s.body.at(doc.get(.font_table));
+        return s.body.at(doc.held(.font_table));
     }
     return null;
 }
@@ -310,9 +310,9 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     var w: Walk = .{ .c = c, .runs_of = runs_of, .mode_of = mode_of, .role_of = role_of };
     defer w.deinit();
     var next_object: u32 = 0;
-    const heaps = doc.get(.heap);
+    const heaps = doc.held(.heap);
     for (codes.heap_tags) |tag| {
-        for (doc.get(.section)) |s| {
+        for (doc.held(.section)) |s| {
             if (s.tag != tag or s.body_table != .heap) continue;
             const h = s.body.at(heaps);
             try w.heap(h.records.first.index(), h.records.count, &next_object);
@@ -328,7 +328,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
         try texts.append(gpa, .{ .object = .of(f.object), .kind = f.kind, .text = .of(f.text) });
     }
     const table = fontTable(doc);
-    const fonts = doc.get(.font);
+    const fonts = doc.held(.font);
     var labels: std.ArrayList(api.Label) = .empty;
     errdefer labels.deinit(gpa);
     var runs: std.ArrayList(api.TextRun) = .empty;

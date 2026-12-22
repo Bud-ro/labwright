@@ -922,12 +922,12 @@ pub const Tables = struct {
     }
 
     pub fn ofDoc(doc: *const doc_file.Doc, overrides: *const rules.Overrides) Tables {
-        return .{ .t = .{ .types = doc.get(.type), .words = doc.get(.word), .texts = doc.get(.text), .pool = doc.poolBytes(), .overrides = overrides }, .doc = doc };
+        return .{ .t = .{ .types = doc.held(.type), .words = doc.held(.word), .texts = doc.held(.text), .pool = doc.storedPool(), .overrides = overrides }, .doc = doc };
     }
 
     pub fn get(tb: *const Tables, comptime t: api.Table) []const api.Row(t) {
         if (tb.builder) |b| return @field(b.tables, @tagName(t)).items;
-        return tb.doc.?.get(t);
+        return tb.doc.?.held(t);
     }
 
     pub fn one(tb: *const Tables, comptime t: api.Table, row: u32) error{Invalid}!api.Row(t) {

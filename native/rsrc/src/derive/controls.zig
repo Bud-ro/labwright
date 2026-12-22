@@ -28,7 +28,7 @@ pub const Out = struct {
 
 fn paneTerminals(c: *const Ctx, controls: []const u32, out: []u32) void {
     const connector = summary.connector(c.doc).value() orelse return;
-    const pane = connector.at(c.doc.get(.type));
+    const pane = connector.at(c.doc.held(.type));
     if (pane.shape != .function) return;
     const count = pane.words.count;
     var unnumbered: u32 = 0;

@@ -273,7 +273,7 @@ pub export fn lw_open(doc: ?*const Doc, section: u32, inner: ?*?*Doc) callconv(.
     const dst = inner orelse return .bad_argument;
     dst.* = null;
     const d = doc orelse return .bad_argument;
-    dst.* = d.openSection(section) orelse return .bad_argument;
+    dst.* = d.innerOf(section) orelse return .bad_argument;
     return .ok;
 }
 

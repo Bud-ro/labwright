@@ -23,7 +23,7 @@ pub const Types = struct {
     pool: []const u8,
 
     pub fn of(c: *const Ctx) Types {
-        return .{ .types = c.doc.get(.type), .pools = c.doc.get(.type_pool), .words = c.doc.get(.word), .texts = c.doc.get(.text), .pool = c.pool };
+        return .{ .types = c.doc.held(.type), .pools = c.doc.held(.type_pool), .words = c.doc.held(.word), .texts = c.doc.held(.text), .pool = c.pool };
     }
 
     fn bytes(t: *const Types, s: api.table.TextSpan) []const u8 {

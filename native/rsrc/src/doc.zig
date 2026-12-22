@@ -187,7 +187,7 @@ pub const Doc = struct {
     /// Unlike `lw_open`, it is held by the caller, as a document `parse` gives is, who releases it;
     /// it stays valid after the outer document is released.
     pub fn open(doc: *const Doc, section: api.Ref(.section)) ?*Doc {
-        const found = doc.openSection(@backingInt(section)) orelse return null;
+        const found = doc.innerOf(@backingInt(section)) orelse return null;
         found.retain();
         return found;
     }
@@ -221,15 +221,16 @@ pub const Doc = struct {
     /// its end, so a later `pool` is needed for them.
     pub fn pool(doc: *const Doc) []const u8 {
         const published = @atomicLoad(?*Pool, &doc.derived.text_pool, .acquire) orelse @atomicLoad(?*Pool, &doc.derived.label_pool, .acquire) orelse {
-            const base = doc.poolBytes();
+            const base = doc.storedPool();
             return base.ptr[0 .. base.len + @atomicLoad(u32, &doc.derived.spare_len, .acquire)];
         };
         return published.bytes;
     }
 
-    /// The bytes of a span of this document's rows, as the pool holds them.
+    /// The bytes of a span of this document's rows, as the pool holds them. A span of the catalog pool
+    /// is a compile error: it is read with `catalogText`.
     pub fn bytes(doc: *const Doc, span: anytype) []const u8 {
-        comptime if (!@hasDecl(@TypeOf(span), "span_pool") or @TypeOf(span).span_pool != .document) @compileError("Doc.bytes reads a span of a document's pool; a CatalogSpan is read with catalogText");
+        comptime if (@hasDecl(@TypeOf(span), "span_pool") and @TypeOf(span).span_pool != .document) @compileError("Doc.bytes reads a span of a document's pool; a CatalogSpan is read with catalogText");
         return doc.pool()[span.at..][0..span.len];
     }
 
@@ -298,28 +299,23 @@ pub const Doc = struct {
         try std.testing.expectEqualSlices(u8, file, out);
     }
 
-    /// The rows table `t` holds now, without building it.
-    pub fn get(doc: *const Doc, comptime t: Table) []const api.Row(t) {
+    /// The rows table `t` holds now, without building it: none for a derived table not yet built.
+    pub fn held(doc: *const Doc, comptime t: Table) []const api.Row(t) {
         const block = doc.tables[t.id()] orelse return &.{};
         const ptr: [*]const api.Row(t) = @ptrCast(block.bytes.ptr);
         return ptr[0..block.count];
     }
 
     /// The number of rows table `t` holds now, without building it.
-    pub fn count(doc: *const Doc, t: Table) u32 {
+    pub fn heldCount(doc: *const Doc, t: Table) u32 {
         const block = doc.tables[t.id()] orelse return 0;
         return block.count;
     }
 
     /// The stored pool, without the texts that derived tables add.
-    pub fn poolBytes(doc: *const Doc) []const u8 {
+    pub fn storedPool(doc: *const Doc) []const u8 {
         const stored = doc.stored_pool orelse return &.{};
         return stored.bytes;
-    }
-
-    /// The bytes of a span of any kind into the document's pool.
-    pub fn bytesOf(doc: *const Doc, span: anytype) []const u8 {
-        return doc.pool()[span.at..][0..span.len];
     }
 
     /// The span of the text packed as `value`, or an empty span.
@@ -327,17 +323,17 @@ pub const Doc = struct {
         return packedSpan(doc.derived.packed_texts, value);
     }
 
-    /// Inner document `index`, still held by this document, or null.
-    pub fn inner(doc: *const Doc, index: u32) ?*Doc {
+    /// Inner document `index`, in the order the parse met them, still held by this document, or null.
+    pub fn innerAt(doc: *const Doc, index: u32) ?*Doc {
         const inners = doc.inners orelse return null;
         return if (index < inners.docs.len) inners.docs[index] else null;
     }
 
     /// The inner document of section row `section`, still held by this document, or null when its body is not a file.
-    pub fn openSection(doc: *const Doc, section: u32) ?*Doc {
-        const all = doc.get(.section);
+    pub fn innerOf(doc: *const Doc, section: u32) ?*Doc {
+        const all = doc.held(.section);
         if (section >= all.len or all[section].body_table != .file) return null;
-        return doc.inner(all[section].body.index());
+        return doc.innerAt(all[section].body.index());
     }
 
     /// The number of inner documents.

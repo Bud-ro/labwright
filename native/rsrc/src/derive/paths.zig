@@ -38,8 +38,8 @@ pub fn decode(bytes: []const u8, at: u32, texts: *std.ArrayList(api.Text)) error
 }
 
 pub fn names(doc: *const Doc) error{OutOfMemory}![]api.LinkName {
-    const parts = doc.get(.link_part);
-    const all = doc.get(.link);
+    const parts = doc.held(.link_part);
+    const all = doc.held(.link);
     const out = try gpa.alloc(api.LinkName, all.len);
     for (all, out) |link, *o| {
         const name = links.firstName(parts, link) orelse links.Name{ .first = 0, .count = 0 };
@@ -49,11 +49,11 @@ pub fn names(doc: *const Doc) error{OutOfMemory}![]api.LinkName {
 }
 
 pub fn build(doc: *const Doc, texts: *std.ArrayList(api.Text)) error{OutOfMemory}![]api.LinkPath {
-    const pool = doc.poolBytes();
-    const parts = doc.get(.link_part);
+    const pool = doc.storedPool();
+    const parts = doc.held(.link_part);
     var out: std.ArrayList(api.LinkPath) = .empty;
     errdefer out.deinit(gpa);
-    for (doc.get(.link), 0..) |link, k| {
+    for (doc.held(.link), 0..) |link, k| {
         for (link.parts.of(parts), link.parts.first.index()..) |part, p| {
             if (part.kind != .path) continue;
             const span = part.bytes;

@@ -45,7 +45,7 @@ pub const Edit = struct {
     pub fn bytes(e: *Edit, data: []const u8) error{ OutOfMemory, TooLarge }!Span {
         if (e.pool == null) {
             var list: std.ArrayList(u8) = .empty;
-            list.appendSlice(gpa, e.base.poolBytes()) catch |err| return e.fail(err);
+            list.appendSlice(gpa, e.base.storedPool()) catch |err| return e.fail(err);
             e.pool = list;
         }
         const pool = &e.pool.?;
@@ -138,25 +138,25 @@ fn rowBytes(doc: *const Doc, t: Table) []const u8 {
 }
 
 fn generic(doc: *const Doc) ?Refusal {
-    const pool_len: u64 = doc.poolBytes().len;
+    const pool_len: u64 = doc.storedPool().len;
     for (0..Table.stored_count) |ti| {
         const t: Table = @fromBackingInt(@as(u16, @intCast(ti)));
         const info = schema.describe(t);
         const size = info.row_size;
         const all = rowBytes(doc, t);
-        const n = doc.count(t);
+        const n = doc.heldCount(t);
         for (0..n) |r| {
             const row = all[r * size ..][0..size];
             for (info.fields, 0..) |f, fi| {
                 const bad: ?Rule = switch (f.type) {
                     .row => blk: {
                         const v = read(u32, row, f.offset);
-                        break :blk if (f.refers != api.no_table and v != api.none and v >= doc.count(@fromBackingInt(f.refers))) .row_range else null;
+                        break :blk if (f.refers != api.no_table and v != api.none and v >= doc.heldCount(@fromBackingInt(f.refers))) .row_range else null;
                     },
                     .rows => blk: {
                         const first: u64 = read(u32, row, f.offset);
                         const count: u64 = read(u32, row, f.offset + 4);
-                        break :blk if (first + count > doc.count(@fromBackingInt(f.refers))) .row_range else null;
+                        break :blk if (first + count > doc.heldCount(@fromBackingInt(f.refers))) .row_range else null;
                     },
                     .span, .undecoded, .classed, .text => blk: {
                         const at: u64 = read(u32, row, f.offset);
@@ -198,7 +198,7 @@ fn unnamed(doc: *const Doc) ?Refusal {
             const E = @FieldType(R, name);
             if (comptime E != Table and @typeInfo(E) == .@"enum" and @typeInfo(E).@"enum".mode == .exhaustive) {
                 const Int = @typeInfo(E).@"enum".tag_type;
-                for (0..doc.count(t)) |r| {
+                for (0..doc.heldCount(t)) |r| {
                     const v = read(Int, all[r * @sizeOf(R) ..], @offsetOf(R, name));
                     if (std.enums.fromInt(E, v) == null) return refuse(t, @field(std.meta.FieldEnum(R), name), r, unnamedRule(t));
                 }
@@ -210,7 +210,7 @@ fn unnamed(doc: *const Doc) ?Refusal {
 
 fn validate(doc: *const Doc) error{OutOfMemory}!?Refusal {
     if (generic(doc)) |r| return r;
-    if (doc.count(.file) != 1) return .{ .table = .file, .field_index = 0, .row = 0, .rule = .file_row, .reserved = .zero };
+    if (doc.heldCount(.file) != 1) return .{ .table = .file, .field_index = 0, .row = 0, .rule = .file_row, .reserved = .zero };
     if (try deviations(doc)) |r| return r;
     if (try sections(doc)) |r| return r;
     if (try heaps(doc)) |r| return r;
@@ -218,7 +218,7 @@ fn validate(doc: *const Doc) error{OutOfMemory}!?Refusal {
 }
 
 fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
-    const all = doc.get(.section);
+    const all = doc.held(.section);
     if (all.len == 0) return .{ .table = .section, .field_index = 0, .row = 0, .rule = .block_order, .reserved = .zero };
     var seen_tags: std.AutoHashMapUnmanaged(@import("catalog/codes.zig").Tag, void) = .empty;
     defer seen_tags.deinit(gpa);
@@ -232,13 +232,13 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
     const name_seen = try gpa.alloc(bool, named);
     defer gpa.free(name_seen);
     @memset(name_seen, false);
-    const heap_owned = try gpa.alloc(bool, doc.count(.heap));
+    const heap_owned = try gpa.alloc(bool, doc.heldCount(.heap));
     defer gpa.free(heap_owned);
     @memset(heap_owned, false);
-    const opaque_owned = try gpa.alloc(bool, doc.count(.@"opaque"));
+    const opaque_owned = try gpa.alloc(bool, doc.heldCount(.@"opaque"));
     defer gpa.free(opaque_owned);
     @memset(opaque_owned, false);
-    const heaps_rows = doc.get(.heap);
+    const heaps_rows = doc.held(.heap);
     var typed_owned: TypedOwned = .{};
     try typed_owned.init(doc);
     defer typed_owned.deinit();
@@ -278,7 +278,7 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
     defer out.deinit(gpa);
     var overrides: rules.Overrides = .empty;
     defer overrides.deinit(gpa);
-    for (doc.get(.deviation), 0..) |d, i| {
+    for (doc.held(.deviation), 0..) |d, i| {
         try overrides.put(gpa, rules.overrideKey(d.rule, d.row.index()), .{ .span = .of(d.bytes), .row = @intCast(i) });
     }
     const tb = types.Tables.ofDoc(doc, &overrides);
@@ -290,13 +290,13 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
             error.Invalid => return refuse(.section, .body, r, .typed_form),
         };
     }
-    for (doc.get(.type_map), 0..) |m, r| {
+    for (doc.held(.type_map), 0..) |m, r| {
         if (m.form != .indexed) continue;
-        for (m.entries.of(doc.get(.type_map_entry)), 0..) |e, i| {
+        for (m.entries.of(doc.held(.type_map_entry)), 0..) |e, i| {
             if (@as(u64, e.type_index) != @as(u64, @backingInt(m.first_position)) + i) return refuse(.type_map, .first_position, r, .typed_form);
         }
     }
-    for (doc.get(.type), 0..) |t, r| {
+    for (doc.held(.type), 0..) |t, r| {
         if (t.shape != types.shapeOf(types.codeOf(t.code))) return refuse(.type, .shape, r, .typed_form);
         if (t.flags & types.label_flag != 0) return refuse(.type, .flags, r, .typed_form);
         if (!t.has_label.set and t.label.len != 0) return refuse(.type, .label, r, .typed_form);
@@ -311,7 +311,7 @@ const TypedOwned = struct {
 
     fn init(o: *TypedOwned, doc: *const Doc) error{OutOfMemory}!void {
         inline for (adopt.heads, 0..) |t, i| {
-            o.flags[i] = try gpa.alloc(bool, doc.count(t));
+            o.flags[i] = try gpa.alloc(bool, doc.heldCount(t));
             @memset(o.flags[i], false);
         }
     }
@@ -341,12 +341,12 @@ fn headSection(doc: *const Doc, t: Table, row: u32) u32 {
 fn deviations(doc: *const Doc) error{OutOfMemory}!?Refusal {
     var seen: std.AutoHashMapUnmanaged(u64, void) = .empty;
     defer seen.deinit(gpa);
-    for (doc.get(.deviation), 0..) |d, r| {
+    for (doc.held(.deviation), 0..) |d, r| {
         const rule = d.rule;
         if (!rules.isDeviation(rule)) return refuse(.deviation, .rule, r, .deviation_target);
         const target = rules.ruleTable(rule) orelse return refuse(.deviation, .rule, r, .deviation_target);
         if (d.table != target) return refuse(.deviation, .table, r, .deviation_target);
-        if (d.row.index() >= doc.count(target)) return refuse(.deviation, .row, r, .deviation_target);
+        if (d.row.index() >= doc.heldCount(target)) return refuse(.deviation, .row, r, .deviation_target);
         if (rules.deviationLen(rule)) |len| if (d.bytes.len != len) return refuse(.deviation, .bytes, r, .deviation_target);
         if ((try seen.getOrPut(gpa, rules.overrideKey(rule, d.row.index()))).found_existing) return refuse(.deviation, .rule, r, .deviation_target);
     }
@@ -354,29 +354,29 @@ fn deviations(doc: *const Doc) error{OutOfMemory}!?Refusal {
 }
 
 fn heaps(doc: *const Doc) error{OutOfMemory}!?Refusal {
-    const records = doc.get(.record);
+    const records = doc.held(.record);
     var running: u32 = 0;
     var stack: std.ArrayList(u32) = .empty;
     defer stack.deinit(gpa);
-    for (doc.get(.heap), 0..) |h, hr| {
+    for (doc.held(.heap), 0..) |h, hr| {
         if (!h.records.first.is(running)) return refuse(.heap, .records, hr, .heap_records);
         running += h.records.count;
         if (try recordRun(doc, h.records, h.rest, .c4, &stack)) |r| return r;
     }
-    for (doc.get(.c_heap), 0..) |h, hr| {
+    for (doc.held(.c_heap), 0..) |h, hr| {
         if (!h.records.first.is(running)) return refuse(.c_heap, .records, hr, .heap_records);
         running += h.records.count;
         if (try recordRun(doc, h.records, h.rest, .pre90_c, &stack)) |r| return r;
         if (h.values.count != heap.valuesCalledFor(h.records.of(records))) return refuse(.c_heap, .values, hr, .c_heap_values);
     }
-    if (running != records.len) return refuse(.heap, .records, doc.count(.heap) -| 1, .heap_records);
+    if (running != records.len) return refuse(.heap, .records, doc.heldCount(.heap) -| 1, .heap_records);
     return null;
 }
 
 fn recordRun(doc: *const Doc, run: api.Run(.record), tail_span: api.table.Undecoded, encoding: heap.Encoding, stack: *std.ArrayList(u32)) error{OutOfMemory}!?Refusal {
-    const records = doc.get(.record);
-    const items = doc.get(.item);
-    const pool_len = doc.poolBytes().len;
+    const records = doc.held(.record);
+    const items = doc.held(.item);
+    const pool_len = doc.storedPool().len;
     const first = run.first.index();
     const last = first + run.count;
     stack.clearRetainingCapacity();
@@ -417,7 +417,7 @@ fn recordRun(doc: *const Doc, run: api.Run(.record), tail_span: api.table.Undeco
         if (pairMisread(pair, @truncate(records[top].id), encoding)) |row| return refuse(.record, .id, row, .record_form);
         pair = if (heap.pairReadsOn(heap.closeLead(records[top]))) top else null;
     }
-    const tail = doc.poolBytes()[tail_span.at..][0..tail_span.len];
+    const tail = doc.storedPool()[tail_span.at..][0..tail_span.len];
     if (tail.len > heap.list_tag_at - heap.pair_len) {
         if (pairMisread(pair, tail[heap.list_tag_at - heap.pair_len], encoding)) |row| return refuse(.record, .id, row, .record_form);
     }

@@ -72,7 +72,7 @@ pub fn links(doc: *const Doc) error{OutOfMemory}!Links {
 
 fn summaryBlocks(doc: *const Doc, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!Summary {
     var out: Summary = .{};
-    out.put(.summary, try block(api.Summary, &.{try summary.build(doc, doc.get(.object), texts)}));
+    out.put(.summary, try block(api.Summary, &.{try summary.build(doc, doc.held(.object), texts)}));
     return out;
 }
 
@@ -142,7 +142,7 @@ pub fn compute(ctx: *const graph.Ctx, reach: Reach) error{OutOfMemory}!Result {
     const items_base: u32 = @intCast(texts.items.len);
     try texts.appendSlice(gpa, p.items);
     for (p.rows) |*row| row.items.first = .of(row.items.first.index() + items_base);
-    const pool = doc.poolBytes();
+    const pool = doc.storedPool();
     for (n.nodes.items) |*node| {
         if (node.path.len == 0) continue;
         const first = texts.items.len;
