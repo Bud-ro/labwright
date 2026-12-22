@@ -24,6 +24,14 @@ void main() {
     );
   });
 
+  test('the native bindings match the functions of the description', () async {
+    expect(
+      await formatted(generateNative()),
+      File(native).readAsStringSync(),
+      reason: 'run dart run tool/gen_tables.dart',
+    );
+  });
+
   test('formatting keeps text outside ASCII', () async {
     const source = "const text = 'Not A Path…';\n";
     expect(await formatted(source), source);
