@@ -64,4 +64,6 @@ test {
     _ = @import("section/heap.zig");
     _ = @import("section/types.zig");
     _ = @import("section/variant.zig");
+    _ = @import("text/encoding.zig");
+    _ = @import("text/utf8.zig");
 }

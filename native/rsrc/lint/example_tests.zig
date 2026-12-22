@@ -3,8 +3,7 @@
 //! example test and a file at most `max_per_file`.
 
 pub const Config = struct {
-    severity: zlinter.rules.LintProblemSeverity = .@"error",
-    max_per_file: u32 = 3,
+    severity: zlinter.rules.LintProblemSeverity = .off,
 };
 
 pub fn buildRule(_: zlinter.rules.RuleOptions) zlinter.rules.LintRule {
@@ -17,7 +16,6 @@ const Context = struct {
     tree: Ast,
     arena: std.mem.Allocator,
     problems: *std.ArrayList(zlinter.results.LintProblem),
-    count: *u32,
 };
 
 fn run(
@@ -29,9 +27,8 @@ fn run(
     const config = options.getConfig(Config);
     if (config.severity == .off) return null;
     var problems: std.ArrayList(zlinter.results.LintProblem) = .empty;
-    var count: u32 = 0;
     const tree = doc.tree(session);
-    try check(.{ .rule = rule, .config = config, .tree = tree, .arena = session.runtime.sessionArena(), .problems = &problems, .count = &count }, tree.rootDecls());
+    try check(.{ .rule = rule, .config = config, .tree = tree, .arena = session.runtime.sessionArena(), .problems = &problems }, tree.rootDecls());
     return if (problems.items.len > 0) try zlinter.results.LintResult.init(doc.file_id, problems.items) else null;
 }
 
@@ -47,17 +44,15 @@ fn check(c: Context, members: []const Ast.Node.Index) !void {
             continue;
         }
         const name_token = tree.nodeData(member).opt_token_and_node[0].unwrap() orelse continue;
-        if (tree.tokenTag(name_token) != .identifier) continue;
         const name = tree.tokenSlice(name_token);
-        const message = if (!publicFunction(tree, members, name))
+        const message = if (tree.tokenTag(name_token) != .identifier)
+            try c.arena.print("`test {s}` is not an example test", .{name})
+        else if (!publicFunction(tree, members, name))
             try c.arena.print("`test {s}` names no public function of its container", .{name})
         else if ((try seen.getOrPut(c.arena, name)).found_existing)
             try c.arena.print("`{s}` has an example test already", .{name})
-        else blk: {
-            c.count.* += 1;
-            if (c.count.* <= c.config.max_per_file) continue;
-            break :blk try c.arena.print("`test {s}` is example test {d} of the file, past the {d} allowed", .{ name, c.count.*, c.config.max_per_file });
-        };
+        else
+            continue;
         try c.problems.append(c.arena, .{
             .rule_id = c.rule.rule_id,
             .severity = c.config.severity,
@@ -78,7 +73,7 @@ fn publicFunction(tree: Ast, members: []const Ast.Node.Index, name: []const u8) 
     return false;
 }
 
-test "an example test names a public function of its container, once" {
+test "a test is an example test, which names a public function of its container, once" {
     try zlinter.testing.testRunRule(buildRule(.{}),
         \\pub fn shown() void {}
         \\fn hidden() void {}
@@ -88,29 +83,18 @@ test "an example test names a public function of its container, once" {
         \\test hidden {}
         \\test value {}
         \\test "a named test" {}
+        \\test {}
         \\pub const Inner = struct {
         \\    pub fn inner() void {}
         \\    test inner {}
         \\    test shown {}
         \\};
-    , .{}, Config{}, &.{
+    , .{}, Config{ .severity = .@"error" }, &.{
         .{ .rule_id = "example_tests", .severity = .@"error", .slice = "test shown", .message = "`shown` has an example test already" },
         .{ .rule_id = "example_tests", .severity = .@"error", .slice = "test hidden", .message = "`test hidden` names no public function of its container" },
         .{ .rule_id = "example_tests", .severity = .@"error", .slice = "test value", .message = "`test value` names no public function of its container" },
+        .{ .rule_id = "example_tests", .severity = .@"error", .slice = "test \"a named test\"", .message = "`test \"a named test\"` is not an example test" },
         .{ .rule_id = "example_tests", .severity = .@"error", .slice = "test shown", .message = "`test shown` names no public function of its container" },
-    });
-}
-
-test "a file has at most the configured number of example tests" {
-    try zlinter.testing.testRunRule(buildRule(.{}),
-        \\pub fn a() void {}
-        \\pub fn b() void {}
-        \\pub fn c() void {}
-        \\test a {}
-        \\test b {}
-        \\test c {}
-    , .{}, Config{ .max_per_file = 2 }, &.{
-        .{ .rule_id = "example_tests", .severity = .@"error", .slice = "test c", .message = "`test c` is example test 3 of the file, past the 2 allowed" },
     });
 }
 

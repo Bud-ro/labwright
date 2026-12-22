@@ -167,15 +167,15 @@ const Votes = struct {
     }
 };
 
-fn detect(texts: []const []const u8) ?Verdict {
+pub fn detect(texts: []const []const u8) ?Verdict {
     var v: Votes = .{};
     for (texts) |t| v.add(t);
     return v.verdict();
 }
 
-const Region = enum(u16) { french = 1, japanese = 14, korean = 23, chinese = 33, _ };
+pub const Region = enum(u16) { french = 1, japanese = 14, korean = 23, chinese = 33, _ };
 
-fn ofRegion(region: u16) ?Encoding {
+pub fn ofRegion(region: u16) ?Encoding {
     return switch (@as(Region, @fromBackingInt(region))) {
         .french => .windows_1252,
         .japanese => .shift_jis,
@@ -185,9 +185,9 @@ fn ofRegion(region: u16) ?Encoding {
     };
 }
 
-const Platform = enum(u16) { mac_os = 4, _ };
+pub const Platform = enum(u16) { mac_os = 4, _ };
 
-fn ofPlatform(platform: u16) ?Encoding {
+pub fn ofPlatform(platform: u16) ?Encoding {
     return switch (@as(Platform, @fromBackingInt(platform))) {
         .mac_os => .utf_8,
         _ => null,
@@ -205,7 +205,7 @@ const font_names = [_]FontName{
     .{ .name = "\xb8\xbc\xc0\xba\x20\xb0\xed\xb5\xf1", .encoding = .euc_kr },
 };
 
-fn ofFont(name: []const u8) ?Encoding {
+pub fn ofFont(name: []const u8) ?Encoding {
     for (font_names) |f| if (std.mem.eql(u8, f.name, name)) return f.encoding;
     return null;
 }
@@ -226,58 +226,4 @@ pub fn ofDocument(doc: *const Doc, high_texts: []const Span) Verdict {
     var v: Votes = .{};
     for (high_texts) |t| v.add(doc.bytes(t));
     return v.verdict() orelse .{ .encoding = .windows_1252, .basis = .ascii };
-}
-
-const testing = std.testing;
-
-fn expectDetected(want: Encoding, texts: []const []const u8) !void {
-    const got = detect(texts) orelse return error.TestExpectedVerdict;
-    try testing.expectEqual(want, got.encoding);
-    try testing.expectEqual(Basis.detected, got.basis);
-}
-
-test "texts of ASCII alone give no verdict" {
-    try testing.expectEqual(@as(?Verdict, null), detect(&.{ "Numeric", "error in (no error)" }));
-}
-
-test "a text holding a control byte votes for no code page" {
-    try expectDetected(.windows_1252, &.{"\xbf\xec\x0f\xcd"});
-    try expectDetected(.shift_jis, &.{ "\x83\x81\x83\x43\x0f", "\x95\xb6\x8e\x9a\x97\xf1" });
-}
-
-test "valid UTF-8 is UTF-8" {
-    try expectDetected(.utf_8, &.{ "Volume (m\xc2\xb3)", "P\xc3\xa9ter" });
-}
-
-test "lone high bytes between ASCII are Windows-1252" {
-    try expectDetected(.windows_1252, &.{ "Cha\xeene de format", "Volume (m\xb3)" });
-}
-
-test "kana and level-one kanji are Shift-JIS" {
-    try expectDetected(.shift_jis, &.{"\x95\xb6\x8e\x9a\x97\xf1"});
-    try expectDetected(.shift_jis, &.{"\x83\x7e\x83\x8a\x95\x62\x91\xd2\x8b\x40\x8e\x9e\x8a\xd4"});
-}
-
-test "GB2312 hanzi are GBK" {
-    try expectDetected(.gbk, &.{ "\xce\xb4\xc3\xfc\xc3\xfb 6", "\xca\xb1\xbc\xe4\xb2\xee\xb1\xf0" });
-}
-
-test "a trail byte in the ASCII range after a high lead is Big5" {
-    try expectDetected(.big5, &.{"\xbc\xc6\xad\xc8\xb3\x5d\xa9\x77"});
-}
-
-test "a run no double-byte code page reads is Windows-1252" {
-    try expectDetected(.windows_1252, &.{"[A-Z\xc5\xc4\xd60-9]"});
-}
-
-test "the most texts decide, and a text no code page reads does not vote" {
-    try expectDetected(.gbk, &.{ "\xce\xb4\xc3\xfc\xc3\xfb", "\xef\xbb\xbf\xff", "Copyright \xa9 2018" });
-}
-
-test "hints map the codes the corpus shows" {
-    try testing.expectEqual(@as(?Encoding, .shift_jis), ofRegion(@backingInt(Region.japanese)));
-    try testing.expectEqual(@as(?Encoding, null), ofRegion(0));
-    try testing.expectEqual(@as(?Encoding, .utf_8), ofPlatform(@backingInt(Platform.mac_os)));
-    try testing.expectEqual(@as(?Encoding, .gbk), ofFont("Microsoft YaHei UI"));
-    try testing.expectEqual(@as(?Encoding, null), ofFont("Segoe UI"));
 }
