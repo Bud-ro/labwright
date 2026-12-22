@@ -3,12 +3,12 @@
 
 const api = @import("../api.zig");
 const cat = @import("../catalog/classes.zig");
-const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
 const lw = @import("../labwright_rsrc.zig");
 const paths = @import("paths.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const type_view = @import("type_view.zig");
 const types = @import("../section/types.zig");
 const ObjectGraph = graph.ObjectGraph;
@@ -16,7 +16,7 @@ const Span = api.Span;
 const Ref = lw.Ref;
 const Optional = lw.Optional;
 const Code = types.Code;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 const none = api.none;
 
 const word = 4;
@@ -33,14 +33,14 @@ const path_magic = types.path_magic;
 const path_head = types.path.body_at;
 const path_fixed = types.path.body_at + types.path.components_at;
 
-pub const Constants = struct {
+pub const Built = struct {
     rows: []lw.diagram.Constant = &.{},
     constant_of: []u32 = &.{},
     control_defaults: []u32 = &.{},
     dims: []lw.container.Word = &.{},
     parts: []lw.container.Text = &.{},
 
-    pub fn deinit(o: *Constants) void {
+    pub fn deinit(o: *Built) void {
         gpa.free(o.rows);
         gpa.free(o.dims);
         gpa.free(o.parts);
@@ -475,7 +475,7 @@ pub fn isControl(c: *const ObjectGraph, r: u32) bool {
     return !c.isDiagram(r) and c.panelClass(r) == .dco;
 }
 
-pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Constants {
+pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
     var b: ConstantBuilder = .{ .graph = c, .pools = .{ .pools = c.doc.held(.type_pool) } };
     defer b.elements.deinit(gpa);
     defer b.dims.deinit(gpa);

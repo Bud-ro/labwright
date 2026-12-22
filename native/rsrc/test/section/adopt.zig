@@ -70,14 +70,14 @@ test "type, map, data space and link sections become typed rows and are written 
     try testing.expectEqual(3, link.parts.count);
     try testing.expectEqual(lw.links.Part.Kind.path, link.parts.nth(1).at(d.held(.link_part)).kind);
 
-    var e: ?*internal.edit.Edit = null;
-    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_begin(d, &e));
+    var e: ?*internal.lw.Edit = null;
+    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(d, &e));
     const types_copy = try gpa.dupe(lw.types.Type, ts);
     defer gpa.free(types_copy);
     types_copy[2].b = 99;
-    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_table(e, .type, types_copy.ptr, @intCast(types_copy.len)));
+    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .type, types_copy.ptr, @intCast(types_copy.len)));
     var edited: ?*Doc = null;
-    var refusal: api.Refusal = undefined;
-    try testing.expectEqual(api.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
+    var refusal: lw.Edit.Refusal = undefined;
+    try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
     try testing.expectEqual(rules.Rule.typed_form, refusal.rule);
 }

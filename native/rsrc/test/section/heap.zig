@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const api = lw.api;
 const rules = internal.rules;
 const heap = internal.section.heap;
 const Doc = lw.Doc;
@@ -107,14 +106,14 @@ test "a c heap's stream frames into records whose objects and references hold no
     try testing.expectEqual(empty, recs[3].flags);
     try testing.expectEqual(empty, recs[4].flags);
     try testing.expectEqual(5, recs[0].end);
-    var e: ?*internal.edit.Edit = null;
-    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_begin(d, &e));
+    var e: ?*internal.lw.Edit = null;
+    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(d, &e));
     var fewer = h;
     fewer.values.count -= 1;
-    try testing.expectEqual(api.Status.ok, internal.c.lw_edit_table(e, .c_heap, &fewer, 1));
+    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .c_heap, &fewer, 1));
     var edited: ?*Doc = null;
-    var refusal: api.Refusal = undefined;
-    try testing.expectEqual(api.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
+    var refusal: lw.Edit.Refusal = undefined;
+    try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
     try testing.expectEqual(rules.Rule.c_heap_values, refusal.rule);
     try testing.expectEqual(Table.c_heap, refusal.table);
 }

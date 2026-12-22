@@ -2,23 +2,23 @@
 //! those rows, only when encoding the rows gives back the body's bytes exactly. Otherwise the rows are
 //! dropped, the section stays opaque, and a fault says where the reading failed or the bytes differ.
 const api = @import("../api.zig");
-const Builder = @import("../builder.zig").Builder;
+const Builder = @import("../Builder.zig");
 const data_space = @import("data_space.zig");
 const declared = @import("declared.zig");
-const doc_file = @import("../doc.zig");
 const heap = @import("heap.zig");
 const links = @import("links.zig");
 const lw = @import("../labwright_rsrc.zig");
 const maps = @import("maps.zig");
 const rules = @import("../rules.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const types = @import("types.zig");
 const Table = api.Table;
 const codes = @import("../catalog/codes.zig");
 const Tag = codes.Tag;
 const VersionWord = lw.VersionWord;
 const Reason = rules.FaultReason;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 pub const BodyWriter = types.BodyWriter;
 
 /// DRAFT: The kind of file that is a VI library.

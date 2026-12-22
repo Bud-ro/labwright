@@ -3,17 +3,17 @@
 //! value and one per attribute, with the pool's `type_pool` and `word` rows.
 
 const api = @import("../api.zig");
-const Builder = @import("../builder.zig").Builder;
+const Builder = @import("../Builder.zig");
 const data_space = @import("data_space.zig");
-const doc_file = @import("../doc.zig");
 const encoding = @import("../text/encoding.zig");
 const icon_edit = @import("icon_edit.zig");
 const lw = @import("../labwright_rsrc.zig");
 const maps = @import("maps.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const types = @import("types.zig");
 const Span = api.Span;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 const BodyWriter = types.BodyWriter;
 
 const word = 4;

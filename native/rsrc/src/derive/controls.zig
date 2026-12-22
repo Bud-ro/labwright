@@ -4,24 +4,24 @@
 const api = @import("../api.zig");
 const cat = @import("../catalog/classes.zig");
 const constants = @import("constants.zig");
-const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
 const lw = @import("../labwright_rsrc.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const summary = @import("summary.zig");
 const ObjectGraph = graph.ObjectGraph;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 const none = api.none;
 
 const bubble_depth = 12;
 
-pub const Controls = struct {
+pub const Built = struct {
     rows: []lw.objects.Control = &.{},
     control_of: []u32 = &.{},
     items: []lw.container.Text = &.{},
 
-    pub fn deinit(o: *Controls) void {
+    pub fn deinit(o: *Built) void {
         gpa.free(o.items);
         gpa.free(o.rows);
         gpa.free(o.control_of);
@@ -58,7 +58,7 @@ fn paneTerminals(c: *const ObjectGraph, controls: []const u32, out: []u32) void 
     }
 }
 
-pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Controls {
+pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
     var list: std.ArrayList(lw.objects.Control) = .empty;
     defer list.deinit(gpa);
     const control_of = try gpa.alloc(u32, c.objects.len);

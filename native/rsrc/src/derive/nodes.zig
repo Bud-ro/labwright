@@ -5,19 +5,19 @@ const api = @import("../api.zig");
 const attach = @import("attach.zig");
 const cat = @import("../catalog/classes.zig");
 const constants = @import("constants.zig");
-const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
 const lw = @import("../labwright_rsrc.zig");
 const meet = @import("wire/meet.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const structures = @import("structures.zig");
 const ObjectGraph = graph.ObjectGraph;
 const Span = api.Span;
 const codes = @import("../catalog/codes.zig");
 const TerminalRole = lw.diagram.Terminal.Role;
 const TerminalFlags = lw.diagram.Terminal.Flags;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 const none = api.none;
 
 fn imageRow(c: *const ObjectGraph, id: ?u32) u32 {
@@ -75,13 +75,13 @@ fn isSubViCall(code: cat.DiagramClass) bool {
     };
 }
 
-pub const Nodes = struct {
+pub const Built = struct {
     nodes: std.ArrayList(lw.diagram.Node) = .empty,
     terminals: std.ArrayList(lw.diagram.Terminal) = .empty,
     node_of: []u32 = &.{},
     terminal_of: []u32 = &.{},
 
-    pub fn deinit(o: *Nodes) void {
+    pub fn deinit(o: *Built) void {
         o.nodes.deinit(gpa);
         o.terminals.deinit(gpa);
         gpa.free(o.node_of);
@@ -213,7 +213,7 @@ fn word(flags: lw.objects.Object.Flags) u32 {
     return @bitCast(flags);
 }
 
-pub fn frameOf(c: *const ObjectGraph, s: *const structures.Structures, r: u32) u32 {
+pub fn frameOf(c: *const ObjectGraph, s: *const structures.Built, r: u32) u32 {
     var p = c.parent(r);
     while (p != none) : (p = c.parent(p)) {
         if (s.frame_of[p] != none) return s.frame_of[p];
@@ -221,7 +221,7 @@ pub fn frameOf(c: *const ObjectGraph, s: *const structures.Structures, r: u32) u
     return none;
 }
 
-fn inPlaceFrame(c: *const ObjectGraph, s: *const structures.Structures, r: u32) bool {
+fn inPlaceFrame(c: *const ObjectGraph, s: *const structures.Built, r: u32) bool {
     const p = c.parent(r);
     if (p == none or s.frame_of[p] == none) return false;
     const st = s.frames.items[s.frame_of[p]].structure.get(s.structures.items) orelse return false;
@@ -234,7 +234,7 @@ fn rootOf(c: *const ObjectGraph, r: u32) u32 {
     return at;
 }
 
-pub fn insideOf(c: *const ObjectGraph, s: *const structures.Structures, node_of: []const u32, r: u32) u32 {
+pub fn insideOf(c: *const ObjectGraph, s: *const structures.Built, node_of: []const u32, r: u32) u32 {
     var p = c.parent(r);
     while (p != none) : (p = c.parent(p)) {
         if (c.objects[p].role != .frame or s.frame_of[p] != none) continue;
@@ -279,8 +279,8 @@ const Side = struct { anchor: u32 = none, indices: std.ArrayList(u32) = .empty, 
 const NodeBuilder = struct {
     graph: *const ObjectGraph,
     attach: *const attach.Index,
-    structures: *const structures.Structures,
-    out: *Nodes,
+    structures: *const structures.Built,
+    out: *Built,
     owner: []u32,
     role_of: []u8,
     border_of: []u32,
@@ -627,8 +627,8 @@ fn primitiveVariant(id: u32, flags: lw.objects.Object.Flags) u32 {
     return 0;
 }
 
-pub fn build(c: *const ObjectGraph, x: *const attach.Index, s: *const structures.Structures, k: *const constants.Constants) error{OutOfMemory}!Nodes {
-    var o: Nodes = .{};
+pub fn build(c: *const ObjectGraph, x: *const attach.Index, s: *const structures.Built, k: *const constants.Built) error{OutOfMemory}!Built {
+    var o: Built = .{};
     errdefer o.deinit();
     o.node_of = try gpa.alloc(u32, c.objects.len);
     @memset(o.node_of, none);

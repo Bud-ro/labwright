@@ -2,18 +2,18 @@
 
 const api = @import("../../api.zig");
 const attach = @import("../attach.zig");
-const doc_file = @import("../../doc.zig");
 const graph = @import("../graph.zig");
 const lw = @import("../../labwright_rsrc.zig");
 const meet = @import("meet.zig");
 const route = @import("route.zig");
 const schema = @import("../../schema.zig");
 const std = @import("std");
+const storage = @import("../../storage.zig");
 const wires = @import("wires.zig");
 const ObjectGraph = graph.ObjectGraph;
 const Rect = graph.Rect;
 const Point = route.Point;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 const none = api.none;
 
 const exact_max = 16;
@@ -102,7 +102,7 @@ fn axisStep(horizontal: bool, s: i32) Point {
 const Placer = struct {
     graph: *const ObjectGraph,
     attach: *const attach.Index,
-    wires: *wires.Wires,
+    wires: *wires.Built,
     heap: *const Heap,
     pts: std.ArrayList(Point) = .empty,
     legs: std.ArrayList(Point) = .empty,
@@ -577,7 +577,7 @@ fn tableBytes(c: *const ObjectGraph, row: u32, buf: *[4]u8) ?[]const u8 {
     return wires.tableBytes(c, row, buf);
 }
 
-pub fn finish(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Wires, drawn: []const bool) error{OutOfMemory}!void {
+pub fn finish(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Built, drawn: []const bool) error{OutOfMemory}!void {
     var heaps: std.AutoHashMapUnmanaged(u32, Heap) = .empty;
     defer {
         var it = heaps.valueIterator();

@@ -2,15 +2,15 @@
 //! element or its members, the pool it lies in, and whether it is an error cluster.
 
 const api = @import("../api.zig");
-const doc_file = @import("../doc.zig");
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const types = @import("../section/types.zig");
-const Doc = doc_file.Doc;
-const Block = doc_file.Block;
+const Doc = lw.Doc;
+const Block = storage.Block;
 const Code = types.Code;
 const Family = lw.catalog.TypeCode.Family;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 const none = api.none;
 
 const error_shape = [_]struct { family: ?Family, code: ?Code }{
@@ -19,7 +19,7 @@ const error_shape = [_]struct { family: ?Family, code: ?Code }{
     .{ .family = null, .code = .string },
 };
 
-const Views = doc_file.Group(.type_views);
+const Views = storage.Group(.type_views);
 
 pub const Pools = struct {
     pools: []const lw.types.Pool,

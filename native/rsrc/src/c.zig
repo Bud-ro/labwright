@@ -174,8 +174,6 @@
 
 const api = @import("api.zig");
 const catalog_pool = @import("catalog/pool.zig");
-const doc_file = @import("doc.zig");
-const edit_file = @import("edit.zig");
 const emit_file = @import("container/emit.zig");
 const erased = @import("erased.zig");
 const keys = @import("keys.zig");
@@ -184,10 +182,10 @@ const lw = @import("labwright_rsrc.zig");
 const parse_file = @import("container/parse.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
-const Doc = doc_file.Doc;
-const EmitForm = doc_file.EmitForm;
+const Doc = lw.Doc;
+const EmitForm = lw.Doc.EmitForm;
 const OpenTable = schema.Open(Table);
-const Status = api.header.Status;
+const Status = lw.Edit.Status;
 const Table = api.Table;
 const none = schema.none;
 
@@ -228,10 +226,10 @@ pub const lw_none = names(schema.none);
 pub const lw_no_table = names(schema.no_table);
 pub const lw_no_field = names(schema.no_field);
 /// DRAFT: A parsed file, read through lw_rows, lw_pool and lw_find.
-pub const lw_doc = names(doc_file.Doc);
+pub const lw_doc = names(lw.Doc);
 /// DRAFT: An edit in progress, from lw_edit_begin to lw_edit_commit or lw_edit_abort.
-pub const lw_edit = names(edit_file.Edit);
-pub const lw_status = names(api.header.Status);
+pub const lw_edit = names(lw.Edit);
+pub const lw_status = names(lw.Edit.Status);
 pub const lw_span = names(lw.Span);
 /// DRAFT: Four characters held in a word, the first in the high byte: LVIN is 0x4C56494E.
 pub const lw_fourcc = names(lw.Fourcc);
@@ -293,12 +291,12 @@ pub const lw_build_groups: Note = .build_groups;
 
 /// DRAFT: Writing
 pub const writing: Note = .heading;
-pub const lw_emit_form = names(doc_file.EmitForm);
+pub const lw_emit_form = names(lw.Doc.EmitForm);
 
 /// DRAFT: Editing
 pub const editing: Note = .heading;
 pub const lw_rule = names(lw.container.Rule);
-pub const lw_refusal = names(api.editing.Refusal);
+pub const lw_refusal = names(lw.Edit.Refusal);
 
 /// DRAFT: Tables
 pub const tables: Note = .heading;
@@ -657,11 +655,11 @@ pub export fn lw_emit(doc: ?*const Doc, form: EmitForm, out: ?[*]u8, cap: usize,
 /// Replacing a table renumbers its rows: the caller replaces every other table whose rows refer into it
 /// with rows that use the new numbers. A document from lw_open may be the base, but the new document
 /// is a file of its own: the edit does not change the outer document.
-pub export fn lw_edit_begin(base: ?*const Doc, edit: ?*?*edit_file.Edit) callconv(.c) Status {
+pub export fn lw_edit_begin(base: ?*const Doc, edit: ?*?*lw.Edit) callconv(.c) Status {
     const dst = edit orelse return .bad_argument;
     dst.* = null;
     const d = base orelse return .bad_argument;
-    dst.* = edit_file.Edit.begin(d) catch return .out_of_memory;
+    dst.* = lw.Edit.begin(d) catch return .out_of_memory;
     return .ok;
 }
 
@@ -670,7 +668,7 @@ pub export fn lw_edit_begin(base: ?*const Doc, edit: ?*?*edit_file.Edit) callcon
 /// the new document. Returns LW_STATUS_BAD_ARGUMENT for a null `edit` or `at`, or a null `bytes` with
 /// `len` above 0; LW_STATUS_TOO_LARGE when the pool would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY.
 /// After a failure, lw_edit_commit returns the same status.
-pub export fn lw_edit_bytes(edit: ?*edit_file.Edit, bytes: ?[*]const u8, len: usize, at: ?*lw.Span) callconv(.c) Status {
+pub export fn lw_edit_bytes(edit: ?*lw.Edit, bytes: ?[*]const u8, len: usize, at: ?*lw.Span) callconv(.c) Status {
     const e = edit orelse return .bad_argument;
     const dst = at orelse return .bad_argument;
     const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .bad_argument)[0..len];
@@ -687,7 +685,7 @@ pub export fn lw_edit_bytes(edit: ?*edit_file.Edit, bytes: ?[*]const u8, len: us
 /// LW_STATUS_BAD_ARGUMENT for a null `edit`, or a null `rows` with `count` above 0;
 /// LW_STATUS_TOO_LARGE when the rows would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY. A failed call
 /// leaves the edit as it was. Write zero in every reserved field.
-pub export fn lw_edit_table(edit: ?*edit_file.Edit, table: OpenTable, rows: ?*const anyopaque, count: u32) callconv(.c) Status {
+pub export fn lw_edit_table(edit: ?*lw.Edit, table: OpenTable, rows: ?*const anyopaque, count: u32) callconv(.c) Status {
     const e = edit orelse return .bad_argument;
     return e.table(@backingInt(table), rows, count);
 }
@@ -702,7 +700,7 @@ pub export fn lw_edit_table(edit: ?*edit_file.Edit, table: OpenTable, rows: ?*co
 /// *refusal (`refusal` may be null; it is written for no other status); LW_STATUS_BAD_ARGUMENT for a
 /// null `edit` or `doc` (the edit, if given, is ended); the status of a failed lw_edit_bytes; and
 /// LW_STATUS_OUT_OF_MEMORY. On failure *doc is null.
-pub export fn lw_edit_commit(edit: ?*edit_file.Edit, doc: ?*?*Doc, refusal: ?*api.Refusal) callconv(.c) Status {
+pub export fn lw_edit_commit(edit: ?*lw.Edit, doc: ?*?*Doc, refusal: ?*lw.Edit.Refusal) callconv(.c) Status {
     if (doc) |dst| dst.* = null;
     const e = edit orelse return .bad_argument;
     const dst = doc orelse {
@@ -714,7 +712,7 @@ pub export fn lw_edit_commit(edit: ?*edit_file.Edit, doc: ?*?*Doc, refusal: ?*ap
 
 /// DRAFT: Ends the edit without making a document, and releases its reference to the base. Must not be called
 /// after lw_edit_commit, which has already ended the edit.
-pub export fn lw_edit_abort(edit: ?*edit_file.Edit) callconv(.c) void {
+pub export fn lw_edit_abort(edit: ?*lw.Edit) callconv(.c) void {
     if (edit) |e| e.abort();
 }
 

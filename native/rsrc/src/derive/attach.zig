@@ -3,13 +3,13 @@
 
 const api = @import("../api.zig");
 const cat = @import("../catalog/classes.zig");
-const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
 const route = @import("wire/route.zig");
+const storage = @import("../storage.zig");
 const ObjectGraph = graph.ObjectGraph;
 const Rect = graph.Rect;
 const Point = route.Point;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 const none = api.none;
 
 const ambiguous = none - 1;

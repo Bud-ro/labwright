@@ -7,7 +7,6 @@ const adopt = @import("../section/adopt.zig");
 const api = @import("../api.zig");
 const cat = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
-const doc_file = @import("../doc.zig");
 const encoding = @import("../text/encoding.zig");
 const graph = @import("graph.zig");
 const lw = @import("../labwright_rsrc.zig");
@@ -15,13 +14,14 @@ const maps = @import("../section/maps.zig");
 const primitives = @import("../catalog/primitives.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const text_objects = @import("texts.zig");
 const types = @import("../section/types.zig");
-const Doc = doc_file.Doc;
+const Doc = lw.Doc;
 const Span = api.Span;
 const Role = lw.catalog.Class.Role;
 const none = api.none;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 
 const transparent = struct {
     const word = 0x1;
@@ -128,10 +128,10 @@ const Result = struct {
     references: []lw.objects.Reference,
     pool: ?[]u8,
     spare_len: u32,
-    packed_texts: []doc_file.PackedText,
+    packed_texts: []storage.PackedText,
 };
 
-const Packed = struct { pool: ?[]u8 = null, spare_len: u32 = 0, texts: []doc_file.PackedText = &.{} };
+const Packed = struct { pool: ?[]u8 = null, spare_len: u32 = 0, texts: []storage.PackedText = &.{} };
 
 fn packedTexts(doc: *const Doc, values: *std.ArrayList(u32)) error{OutOfMemory}!Packed {
     std.mem.sortUnstable(u32, values.items, {}, std.sort.asc(u32));
@@ -149,7 +149,7 @@ fn packedTexts(doc: *const Doc, values: *std.ArrayList(u32)) error{OutOfMemory}!
     const pool = if (in_place) doc.stored_pool.?.bytes.ptr[0 .. base.len + extra] else try gpa.alloc(u8, base.len + extra);
     errdefer if (!in_place) gpa.free(pool);
     if (!in_place) @memcpy(pool[0..base.len], base);
-    const texts = try gpa.alloc(doc_file.PackedText, n);
+    const texts = try gpa.alloc(storage.PackedText, n);
     var at: u32 = @intCast(base.len);
     for (values.items[0..n], texts) |v, *t| {
         var buf: [4]u8 = undefined;
@@ -170,7 +170,7 @@ const ObjectBuilder = struct {
     scopes: std.ArrayList(Scope) = .empty,
     kind: lw.heaps.Heap.Kind = .diagram,
     pre86_shared_structure_space: bool = false,
-    packed_texts: []const doc_file.PackedText = &.{},
+    packed_texts: []const storage.PackedText = &.{},
     packed_values: std.ArrayList(u32) = .empty,
 
     fn deinit(b: *ObjectBuilder) void {
@@ -479,7 +479,7 @@ fn bubbleLabels(b: *ObjectBuilder, first: u32, end: u32) void {
         while (c < o[r].end) : (c = o[c].end) {
             if (!isClass(o[c], .text_label) or w[c].label == .none) continue;
             if (w[c].label == .short) {
-                if (o[r].label.len == 0) o[r].label = .of(doc_file.packedSpan(b.packed_texts, w[c].short_text));
+                if (o[r].label.len == 0) o[r].label = .of(storage.packedSpan(b.packed_texts, w[c].short_text));
                 break;
             }
             const t = trimmed(pool, w[c].span);
@@ -528,7 +528,7 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     }
     for (o, w) |*obj, *x| {
         if (x.label == .caption) obj.label = .of(x.span);
-        if (obj.label.len == 0 and x.short_text != 0) obj.label = .of(doc_file.packedSpan(b.packed_texts, x.short_text));
+        if (obj.label.len == 0 and x.short_text != 0) obj.label = .of(storage.packedSpan(b.packed_texts, x.short_text));
         obj.flags = @bitCast(x.flags orelse 0);
         if (x.bounded) {
             obj.has_bounds = .{ .set = true };

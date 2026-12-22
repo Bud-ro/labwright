@@ -2,15 +2,15 @@
 //! type of the connector pane.
 
 const adopt = @import("../section/adopt.zig");
-const doc_file = @import("../doc.zig");
 const lw = @import("../labwright_rsrc.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
-const Doc = doc_file.Doc;
+const Doc = lw.Doc;
 const codes = @import("../catalog/codes.zig");
+const storage = @import("../storage.zig");
 const Tag = codes.Tag;
 const TypeRow = lw.Optional(lw.Ref(.type));
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 
 fn firstSection(doc: *const Doc, tag: Tag) ?lw.container.Section {
     for (doc.held(.section)) |s| {

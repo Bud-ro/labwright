@@ -2,7 +2,6 @@
 //! length of each section body.
 const adopt = @import("../section/adopt.zig");
 const api = @import("../api.zig");
-const doc_file = @import("../doc.zig");
 const emit = @import("emit.zig");
 const heap = @import("../section/heap.zig");
 const lw = @import("../labwright_rsrc.zig");
@@ -10,13 +9,14 @@ const parse = @import("parse.zig");
 const rules = @import("../rules.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const types = @import("../section/types.zig");
-const Doc = doc_file.Doc;
+const Doc = lw.Doc;
 const Table = api.Table;
 const FieldType = schema.Description.Field.Type;
 const Rule = rules.Rule;
 const Error = lw.EmitError;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 const plan = emit.plan;
 const word = parse.word;
 const info_head = parse.info.entries;

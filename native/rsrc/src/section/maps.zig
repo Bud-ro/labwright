@@ -1,14 +1,14 @@
 //! DRAFT: Reads and writes the sections that index into a type pool: a type map (`type_map`,
 //! `type_map_entry`) and a heap's list of types (`heap_type_list`), and the packed word they use.
 
-const doc_file = @import("../doc.zig");
 const lw = @import("../labwright_rsrc.zig");
 const schema = @import("../schema.zig");
+const storage = @import("../storage.zig");
 const types = @import("types.zig");
 const be16 = types.be16;
 const be32 = types.be32;
-const Builder = @import("../builder.zig").Builder;
-const gpa = doc_file.gpa;
+const Builder = @import("../Builder.zig");
+const gpa = storage.gpa;
 const BodyWriter = types.BodyWriter;
 
 pub const pre86_inline_heap_types = lw.types.HeapTypeList.Form.@"inline";

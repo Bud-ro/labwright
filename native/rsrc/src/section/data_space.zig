@@ -3,13 +3,13 @@
 //! the last. The same walk measures flattened values for the variant and tag-store readers, and
 //! `encode` writes the slots back.
 
-const doc_file = @import("../doc.zig");
 const lw = @import("../labwright_rsrc.zig");
 const maps = @import("maps.zig");
 const rules = @import("../rules.zig");
+const storage = @import("../storage.zig");
 const types = @import("types.zig");
 const be32 = types.be32;
-const Builder = @import("../builder.zig").Builder;
+const Builder = @import("../Builder.zig");
 const Code = types.Code;
 const Flavor = types.MeasureFlavor;
 const VersionWord = lw.VersionWord;
@@ -17,7 +17,7 @@ const VersionWord = lw.VersionWord;
 /// DRAFT: The first release whose variants the walk reads.
 pub const variant_first: lw.VersionWord.Release = .v8_0;
 const RefnumKind = types.RefnumKind;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 const BodyWriter = types.BodyWriter;
 
 const width = struct {

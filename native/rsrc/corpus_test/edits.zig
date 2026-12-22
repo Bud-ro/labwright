@@ -64,7 +64,7 @@ fn sectionCount(image: []const u8) u32 {
 
 fn identityEdit(ctx: *Ctx, base: Image, tables: []const u16) void {
     const doc = ctx.doc.?;
-    var begun: ?*internal.edit.Edit = null;
+    var begun: ?*internal.lw.Edit = null;
     if (internal.c.lw_edit_begin(doc, &begun) != .ok) law.oom();
     const e = begun.?;
     for (tables) |id| {
@@ -77,7 +77,7 @@ fn identityEdit(ctx: *Ctx, base: Image, tables: []const u16) void {
     }
     const what = if (tables.len == 1) @tagName(Table.of(tables[0]).?) else "every stored table";
     var committed: ?*Doc = null;
-    var refusal: lw.api.Refusal = undefined;
+    var refusal: lw.Edit.Refusal = undefined;
     if (internal.c.lw_edit_commit(e, &committed, &refusal) != .ok) return ctx.fail(.file, 0, "the identity edit of {s} is refused under rule {d} at {d}[{d}]", .{ what, @backingInt(refusal.rule), @backingInt(refusal.table), refusal.row });
     const out = committed.?;
     defer out.release();
@@ -127,7 +127,7 @@ fn resizedOpaque(ctx: *Ctx) void {
         const kept = @min(old.len, wanted.len);
         @memcpy(wanted[0..kept], old[0..kept]);
         if (how == .longer) wanted[old.len] = 0;
-        var begun: ?*internal.edit.Edit = null;
+        var begun: ?*internal.lw.Edit = null;
         if (internal.c.lw_edit_begin(doc, &begun) != .ok) law.oom();
         const e = begun.?;
         var span: lw.api.Span = undefined;
@@ -135,7 +135,7 @@ fn resizedOpaque(ctx: *Ctx) void {
         copy[row].bytes = .{ .at = span.at, .len = span.len };
         if (internal.c.lw_edit_table(e, .@"opaque", copy.ptr, @intCast(copy.len)) != .ok) law.oom();
         var committed: ?*Doc = null;
-        var refusal: lw.api.Refusal = undefined;
+        var refusal: lw.Edit.Refusal = undefined;
         if (internal.c.lw_edit_commit(e, &committed, &refusal) != .ok) {
             ctx.fail(.section, k, "a {s} body is refused under rule {d}", .{ @tagName(how), @backingInt(refusal.rule) });
             continue;

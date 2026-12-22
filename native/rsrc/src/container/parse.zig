@@ -5,17 +5,17 @@
 
 const adopt = @import("../section/adopt.zig");
 const api = @import("../api.zig");
-const Builder = @import("../builder.zig").Builder;
-const doc_file = @import("../doc.zig");
+const Builder = @import("../Builder.zig");
 const heap = @import("../section/heap.zig");
 const lw = @import("../labwright_rsrc.zig");
 const png = @import("png.zig");
 const rules = @import("../rules.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const types = @import("../section/types.zig");
 const zlib = @import("zlib.zig");
-const Doc = doc_file.Doc;
-const gpa = doc_file.gpa;
+const Doc = lw.Doc;
+const gpa = storage.gpa;
 
 const Error = error{ NotRsrc, Truncated, Damaged, TooLarge, OutOfMemory };
 const FileError = lw.ParseError;

@@ -34,7 +34,6 @@
 //! defer allocator.free(out);
 //! ```
 
-const doc_file = @import("doc.zig");
 const parse_file = @import("container/parse.zig");
 const std = @import("std");
 
@@ -54,18 +53,13 @@ pub const schema = @import("schema.zig");
 pub const catalog = @import("catalog.zig");
 pub const container = @import("container.zig");
 pub const diagram = @import("diagram.zig");
+pub const Doc = @import("Doc.zig");
+pub const Edit = @import("Edit.zig");
 pub const heaps = @import("heaps.zig");
 pub const links = @import("links.zig");
 pub const objects = @import("objects.zig");
 pub const sections = @import("sections.zig");
 pub const types = @import("types.zig");
-pub const Status = api.Status;
-pub const EmitForm = api.EmitForm;
-pub const RowsOf = doc_file.RowsOf;
-/// DRAFT: A parsed document. It is held by whoever `parse` or `open` gave it to, and by every `retain`;
-/// each holder releases it once, and it is freed by the last `release`. Every slice that `rows`,
-/// `rowBytes`, `pool`, `bytes` and `text` give stays valid until then.
-pub const Doc = api.Doc;
 
 /// DRAFT: Every table, by number. Each value's comment names its row type. Every row type is a struct without
 /// padding, laid out the same on every platform, whatever the table's layer.

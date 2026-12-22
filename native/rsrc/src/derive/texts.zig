@@ -4,14 +4,14 @@
 const api = @import("../api.zig");
 const cat = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
-const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const ObjectGraph = graph.ObjectGraph;
 const Span = api.Span;
 const Kind = lw.objects.Text.Kind;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 const none = api.none;
 
 const label_mode = 0x021;
@@ -46,12 +46,12 @@ const Scope = struct { end: u32, object: u32, closed: bool, id: u16, slots: u32 
 
 const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false, first: usize = 0, start: u32 = 0, font: u32 = 0, color: ?u32 = null };
 
-pub const Texts = struct {
+pub const Built = struct {
     texts: []lw.objects.Text,
     labels: []lw.objects.Label,
     runs: []lw.objects.TextRun,
 
-    pub fn deinit(o: *Texts) void {
+    pub fn deinit(o: *Built) void {
         gpa.free(o.texts);
         gpa.free(o.labels);
         gpa.free(o.runs);
@@ -220,7 +220,7 @@ pub fn isLabel(o: lw.objects.Object) bool {
     };
 }
 
-fn fontTable(doc: *const doc_file.Doc) ?lw.sections.FontTable {
+fn fontTable(doc: *const lw.Doc) ?lw.sections.FontTable {
     for (doc.held(.section)) |s| {
         if (s.tag != codes.tagOf(.FTAB)) continue;
         if (s.body_table != .font_table) return null;
@@ -296,7 +296,7 @@ fn bubble(c: *const ObjectGraph, found: []Found) error{OutOfMemory}!void {
     }
 }
 
-pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Texts {
+pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
     const doc = c.doc;
     const n = c.objects.len;
     const runs_of = try gpa.alloc(RunSpan, n);

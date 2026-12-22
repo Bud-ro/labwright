@@ -8,7 +8,6 @@ const catalog_pool = @import("../catalog/pool.zig");
 const constants_file = @import("constants.zig");
 const coverage = @import("coverage.zig");
 const diagram = @import("diagram.zig");
-const doc_file = @import("../doc.zig");
 const erased = @import("../erased.zig");
 const extents = @import("../container/extents.zig");
 const graph = @import("graph.zig");
@@ -16,10 +15,11 @@ const lw = @import("../labwright_rsrc.zig");
 const objects_file = @import("objects.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const type_view = @import("type_view.zig");
 const utf8_text = @import("utf8_text.zig");
-const gpa = doc_file.gpa;
-const Doc = doc_file.Doc;
+const gpa = storage.gpa;
+const Doc = lw.Doc;
 const Table = api.Table;
 const Build = schema.Build;
 
@@ -68,11 +68,11 @@ pub const State = struct {
     /// DRAFT: How many bytes of the stored pool's spare capacity the packed texts fill; `Doc.pool` includes them.
     spare_len: u32 = 0,
     /// DRAFT: The stored pool followed by the packed texts, when they are not written into its spare capacity.
-    label_pool: ?*doc_file.Pool = null,
+    label_pool: ?*storage.Pool = null,
     /// DRAFT: The pool followed by the texts of `utf8_text`, when any of them had to be converted.
-    text_pool: ?*doc_file.Pool = null,
+    text_pool: ?*storage.Pool = null,
     /// DRAFT: The span of each text packed into a number record, ascending by packed value.
-    packed_texts: []const doc_file.PackedText = &.{},
+    packed_texts: []const storage.PackedText = &.{},
     /// DRAFT: The state of each group of derived tables: not built, being built, or built.
     built: std.EnumArray(Build, Once) = .initFill(.{}),
     /// DRAFT: Builds `graph` once.
@@ -94,23 +94,23 @@ pub const State = struct {
 fn computeObjects(d: *Doc) Error!void {
     const result = try objects_file.compute(d);
     errdefer gpa.free(result.packed_texts);
-    const label_pool = if (result.pool) |p| doc_file.Pool.create(p) catch |e| {
+    const label_pool = if (result.pool) |p| storage.Pool.create(p) catch |e| {
         gpa.free(result.objects);
         gpa.free(result.references);
         return e;
     } else null;
     errdefer if (label_pool) |p| p.release();
-    const objects = doc_file.Block.fromSlice(lw.objects.Object, result.objects) catch |e| {
+    const objects = storage.Block.fromSlice(lw.objects.Object, result.objects) catch |e| {
         gpa.free(result.references);
         return e;
     };
-    const references = doc_file.Block.fromSlice(lw.objects.Reference, result.references) catch |e| {
+    const references = storage.Block.fromSlice(lw.objects.Reference, result.references) catch |e| {
         objects.release();
         return e;
     };
     d.derived.packed_texts = result.packed_texts;
     @atomicStore(u32, &d.derived.spare_len, result.spare_len, .release);
-    @atomicStore(?*doc_file.Pool, &d.derived.label_pool, label_pool, .release);
+    @atomicStore(?*storage.Pool, &d.derived.label_pool, label_pool, .release);
     d.tables[Table.object.id()] = objects;
     d.tables[Table.reference.id()] = references;
 }
@@ -234,23 +234,23 @@ fn computeUtf8(d: *Doc) Error!void {
     const s = d.held(.summary);
     const e: lw.container.Summary.TextEncoding = if (s.len == 0) .windows_1252 else s[0].text_encoding;
     const built = try utf8_text.build(d, &tables, e);
-    const block = doc_file.Block.fromSlice(lw.container.Utf8Text, built.rows) catch |err| {
+    const block = storage.Block.fromSlice(lw.container.Utf8Text, built.rows) catch |err| {
         if (built.pool) |p| gpa.free(p);
         return err;
     };
     if (built.pool) |p| {
-        const pool = doc_file.Pool.create(p) catch |err| {
+        const pool = storage.Pool.create(p) catch |err| {
             block.release();
             return err;
         };
-        @atomicStore(?*doc_file.Pool, &d.derived.text_pool, pool, .release);
+        @atomicStore(?*storage.Pool, &d.derived.text_pool, pool, .release);
     }
     d.tables[Table.utf8_text.id()] = block;
 }
 
 fn computeExtents(d: *Doc) Error!void {
     const list = try extents.extents(d);
-    d.tables[Table.extent.id()] = try doc_file.Block.fromSlice(lw.container.Extent, list);
+    d.tables[Table.extent.id()] = try storage.Block.fromSlice(lw.container.Extent, list);
 }
 
 fn computeUndecoded(d: *Doc) Error!void {
@@ -274,7 +274,7 @@ fn computeUndecoded(d: *Doc) Error!void {
             continue;
         try out.append(gpa, .{ .at = e.at, .len = e.len, .section = section.?, .table = e.table, .why = why, .row = e.row });
     }
-    d.tables[Table.undecoded_range.id()] = try doc_file.Block.fromSlice(lw.container.UndecodedRange, try out.toOwnedSlice(gpa));
+    d.tables[Table.undecoded_range.id()] = try storage.Block.fromSlice(lw.container.UndecodedRange, try out.toOwnedSlice(gpa));
 }
 
 fn innerCoverage(doc: *const Doc, section: u32) Error!u64 {
@@ -302,7 +302,7 @@ fn computeCoverage(d: *Doc) Error!void {
     defer gpa.free(lengths);
     const read = try readDefaults(d);
     defer gpa.free(read);
-    d.tables[Table.coverage.id()] = try doc_file.Block.fromSlice(lw.container.Coverage, try coverage.build(d, lengths, read, innerCoverage));
+    d.tables[Table.coverage.id()] = try storage.Block.fromSlice(lw.container.Coverage, try coverage.build(d, lengths, read, innerCoverage));
 }
 
 fn mut(doc: *const Doc) *Doc {

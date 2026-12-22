@@ -7,19 +7,19 @@ const api = @import("../api.zig");
 const lw = @import("../labwright_rsrc.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const types = @import("types.zig");
 const be16 = types.be16;
 const be32 = types.be32;
-const Builder = @import("../builder.zig").Builder;
+const Builder = @import("../Builder.zig");
 const classes = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
-const doc_file = @import("../doc.zig");
 const rules = @import("../rules.zig");
 const Record = lw.heaps.Record;
 const Item = lw.heaps.Item;
 const RecordFlags = lw.heaps.Record.Flags;
 const FaultReason = rules.FaultReason;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 
 pub const length_word = 4;
 

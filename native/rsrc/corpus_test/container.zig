@@ -148,7 +148,7 @@ fn storedBytesReproduce(ctx: *Ctx) void {
     }
 }
 
-fn emitted(ctx: *Ctx, doc: *const law.Doc, form: lw.EmitForm) ?[]u8 {
+fn emitted(ctx: *Ctx, doc: *const law.Doc, form: lw.Doc.EmitForm) ?[]u8 {
     return doc.emit(ctx.worker.gpa, form) catch |e| switch (e) {
         error.OutOfMemory => law.oom(),
         error.TooLarge, error.Damaged => {

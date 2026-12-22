@@ -5,20 +5,20 @@
 
 const adopt = @import("../section/adopt.zig");
 const api = @import("../api.zig");
-const doc_file = @import("../doc.zig");
 const heap = @import("../section/heap.zig");
 const lw = @import("../labwright_rsrc.zig");
 const parse = @import("parse.zig");
 const rules = @import("../rules.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const types = @import("../section/types.zig");
 const zlib = @import("zlib.zig");
-const Doc = doc_file.Doc;
+const Doc = lw.Doc;
 const Span = api.Span;
 const Rule = rules.Rule;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 
-pub const EmitForm = api.EmitForm;
+pub const EmitForm = lw.Doc.EmitForm;
 
 const Error = lw.EmitError;
 

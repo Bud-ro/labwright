@@ -97,7 +97,7 @@ fn utf8TextByEncoding(ctx: *Ctx) void {
     if (summary.len == 0) return;
     const e = summary[0].text_encoding;
     var out: std.ArrayList(u8) = .empty;
-    defer out.deinit(internal.doc.gpa);
+    defer out.deinit(internal.storage.gpa);
     for (ctx.rows(.utf8_text), 0..) |t, r| {
         out.clearRetainingCapacity();
         const fallback = utf8.convert(e, ctx.bytes(t.source), &out) catch law.oom();

@@ -3,13 +3,13 @@
 
 const api = @import("../api.zig");
 const cat = @import("../catalog/classes.zig");
-const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
 const lw = @import("../labwright_rsrc.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const ObjectGraph = graph.ObjectGraph;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 const none = api.none;
 
 pub const no_default_frame = 255;
@@ -63,7 +63,7 @@ fn boundOf(code: u32) ?lw.diagram.CaseRange.Bound {
 
 const Selector = struct { low: i32, high: i32, low_bound: u32, high_bound: u32, frame: u32 };
 
-pub const Structures = struct {
+pub const Built = struct {
     structures: std.ArrayList(lw.diagram.Structure) = .empty,
     frames: std.ArrayList(lw.diagram.Frame) = .empty,
     ranges: std.ArrayList(lw.diagram.CaseRange) = .empty,
@@ -71,7 +71,7 @@ pub const Structures = struct {
     frame_of: []u32 = &.{},
     unknown_bounds: u32 = 0,
 
-    pub fn deinit(o: *Structures) void {
+    pub fn deinit(o: *Built) void {
         o.structures.deinit(gpa);
         o.frames.deinit(gpa);
         o.ranges.deinit(gpa);
@@ -205,8 +205,8 @@ pub fn showsDisabled(c: *const ObjectGraph, r: u32) bool {
     return false;
 }
 
-pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Structures {
-    var o: Structures = .{};
+pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
+    var o: Built = .{};
     errdefer o.deinit();
     o.structure_of = try gpa.alloc(u32, c.objects.len);
     @memset(o.structure_of, none);

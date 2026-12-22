@@ -3,17 +3,17 @@
 //! flavors, and holds the byte readers and output buffer that the other section readers share.
 
 const api = @import("../api.zig");
-const Builder = @import("../builder.zig").Builder;
-const doc_file = @import("../doc.zig");
+const Builder = @import("../Builder.zig");
 const lw = @import("../labwright_rsrc.zig");
 const rules = @import("../rules.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const Span = api.Span;
 const Type = lw.types.Type;
 const Shape = lw.types.Type.Shape;
 const Grammar = lw.types.Pool.Grammar;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 
 pub const pre86_inline = Grammar.@"inline";
 
@@ -916,13 +916,13 @@ pub const View = struct {
 pub const RowSource = struct {
     view: View,
     builder: ?*const Builder = null,
-    doc: ?*const doc_file.Doc = null,
+    doc: ?*const lw.Doc = null,
 
     pub fn ofBuilder(b: *const Builder) RowSource {
         return .{ .view = .{ .types = b.tables.type.items, .words = b.tables.word.items, .texts = b.tables.text.items, .pool = b.pool.items, .overrides = &b.overrides }, .builder = b };
     }
 
-    pub fn ofDoc(doc: *const doc_file.Doc, overrides: *const rules.Overrides) RowSource {
+    pub fn ofDoc(doc: *const lw.Doc, overrides: *const rules.Overrides) RowSource {
         return .{ .view = .{ .types = doc.held(.type), .words = doc.held(.word), .texts = doc.held(.text), .pool = doc.storedPool(), .overrides = overrides }, .doc = doc };
     }
 

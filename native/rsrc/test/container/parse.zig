@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const api = lw.api;
 const rules = internal.rules;
 const parse = internal.container.parse;
 const png = internal.container.png;
@@ -48,23 +47,23 @@ test "a section that holds a whole image is a nested document" {
     const d = try expectRoundTrip(outer);
     defer d.release();
     var nested: ?*Doc = null;
-    try testing.expectEqual(api.Status.bad_argument, internal.c.lw_open(d, 0, &nested));
-    try testing.expectEqual(api.Status.ok, internal.c.lw_open(d, 1, &nested));
+    try testing.expectEqual(lw.Edit.Status.bad_argument, internal.c.lw_open(d, 0, &nested));
+    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_open(d, 1, &nested));
     try testing.expectEqualStrings("inner", nested.?.bytes(nested.?.held(.@"opaque")[0].bytes));
 }
 
 test "bytes that are not an image are refused" {
     var d: ?*Doc = null;
     for ([_][]const u8{ "", "RSRC\n", "not a file at all, not at all, no" }) |bytes| {
-        try testing.expectEqual(api.Status.not_rsrc, internal.c.lw_parse(bytes.ptr, bytes.len, &d));
+        try testing.expectEqual(lw.Edit.Status.not_rsrc, internal.c.lw_parse(bytes.ptr, bytes.len, &d));
     }
-    try testing.expectEqual(api.Status.not_rsrc, internal.c.lw_parse(null, 0, &d));
-    for (1..parse.magic.len + 1) |n| try testing.expectEqual(api.Status.truncated, internal.c.lw_parse(parse.magic.ptr, n, &d));
-    try testing.expectEqual(api.Status.no_file_inside, internal.c.lw_parse(png.signature.ptr, png.signature.len, &d));
+    try testing.expectEqual(lw.Edit.Status.not_rsrc, internal.c.lw_parse(null, 0, &d));
+    for (1..parse.magic.len + 1) |n| try testing.expectEqual(lw.Edit.Status.truncated, internal.c.lw_parse(parse.magic.ptr, n, &d));
+    try testing.expectEqual(lw.Edit.Status.no_file_inside, internal.c.lw_parse(png.signature.ptr, png.signature.len, &d));
     const image = try (Image{ .sections = &.{.{ .tag = "XTXT", .payload = "cut" }} }).build();
     defer gpa.free(image);
-    try testing.expectEqual(api.Status.truncated, internal.c.lw_parse(image.ptr, image.len - 1, &d));
-    try testing.expectEqual(api.Status.truncated, internal.c.lw_parse(image.ptr, image.len / 2, &d));
+    try testing.expectEqual(lw.Edit.Status.truncated, internal.c.lw_parse(image.ptr, image.len - 1, &d));
+    try testing.expectEqual(lw.Edit.Status.truncated, internal.c.lw_parse(image.ptr, image.len / 2, &d));
     std.mem.writeInt(u32, image[parse.header.data_offset..][0..4], parse.data_offset + 1, .big);
-    try testing.expectEqual(api.Status.damaged, internal.c.lw_parse(image.ptr, image.len, &d));
+    try testing.expectEqual(lw.Edit.Status.damaged, internal.c.lw_parse(image.ptr, image.len, &d));
 }

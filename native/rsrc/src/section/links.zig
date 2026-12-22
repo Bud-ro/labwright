@@ -4,19 +4,19 @@
 //! deviation.
 
 const api = @import("../api.zig");
-const doc_file = @import("../doc.zig");
 const lw = @import("../labwright_rsrc.zig");
 const rules = @import("../rules.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const types = @import("types.zig");
 const be16 = types.be16;
 const be32 = types.be32;
-const Builder = @import("../builder.zig").Builder;
+const Builder = @import("../Builder.zig");
 const Span = api.Span;
 const Fourcc = api.Fourcc;
 const Slot = lw.links.Part.Slot;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 const BodyWriter = types.BodyWriter;
 const VersionWord = lw.VersionWord;
 

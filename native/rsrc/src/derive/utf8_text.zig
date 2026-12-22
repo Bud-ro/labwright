@@ -2,22 +2,22 @@
 //! document's text encoding.
 const api = @import("../api.zig");
 const builtin = @import("builtin");
-const doc_file = @import("../doc.zig");
 const lw = @import("../labwright_rsrc.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const utf8 = @import("../text/utf8.zig");
-const Doc = doc_file.Doc;
+const Doc = lw.Doc;
 const Table = api.Table;
 const Span = api.Span;
 const Encoding = lw.container.Summary.TextEncoding;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 
 fn lessThan(_: void, a: Span, b: Span) bool {
     return if (a.at != b.at) a.at < b.at else a.len < b.len;
 }
 
-pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, out: *std.ArrayList(Span)) error{OutOfMemory}!void {
+pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*storage.Block, out: *std.ArrayList(Span)) error{OutOfMemory}!void {
     const pool = doc.pool();
     const endian = builtin.cpu.arch.endian();
     for (0..Table.count) |t| {
@@ -64,7 +64,7 @@ pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, 
 
 const Built = struct { rows: []lw.container.Utf8Text, pool: ?[]u8 };
 
-pub fn build(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, e: Encoding) error{ OutOfMemory, TooLarge }!Built {
+pub fn build(doc: *const Doc, tables: *const [Table.count]?*storage.Block, e: Encoding) error{ OutOfMemory, TooLarge }!Built {
     try utf8.load();
     var spans: std.ArrayList(Span) = .empty;
     defer spans.deinit(gpa);

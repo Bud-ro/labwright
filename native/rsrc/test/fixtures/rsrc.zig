@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const api = lw.api;
 const heap = internal.section.heap;
 const parse = internal.container.parse;
 const Doc = lw.Doc;
@@ -105,16 +104,16 @@ pub fn fieldOf(t: Table, name: []const u8) lw.Optional(u16) {
 
 pub fn parseBytes(bytes: []const u8) !*Doc {
     var d: ?*Doc = null;
-    try testing.expectEqual(api.Status.ok, internal.c.lw_parse(bytes.ptr, bytes.len, &d));
+    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_parse(bytes.ptr, bytes.len, &d));
     return d.?;
 }
 
-pub fn emitted(d: *const Doc, form: lw.EmitForm) ![]u8 {
+pub fn emitted(d: *const Doc, form: lw.Doc.EmitForm) ![]u8 {
     var len: usize = 0;
-    try testing.expectEqual(api.Status.buffer_too_small, internal.c.lw_emit(d, form, null, 0, &len));
+    try testing.expectEqual(lw.Edit.Status.buffer_too_small, internal.c.lw_emit(d, form, null, 0, &len));
     const out = try gpa.alloc(u8, len);
     errdefer gpa.free(out);
-    try testing.expectEqual(api.Status.ok, internal.c.lw_emit(d, form, out.ptr, out.len, &len));
+    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_emit(d, form, out.ptr, out.len, &len));
     return out;
 }
 

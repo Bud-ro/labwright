@@ -4,13 +4,13 @@ const lw = internal.lw;
 const std = @import("std");
 pub const Table = lw.Table;
 pub const Doc = lw.Doc;
-pub const Status = lw.Status;
+pub const Status = lw.Edit.Status;
 pub const none = lw.schema.none;
 pub const types = lw.api;
 
 pub const rows = struct {
     pub const Table = lw.Table;
-    pub const Status = lw.Status;
+    pub const Status = lw.Edit.Status;
     pub const Layer = lw.Table.Layer;
     pub const FieldType = lw.schema.Description.Field.Type;
     pub const Field = lw.schema.Description.Field;

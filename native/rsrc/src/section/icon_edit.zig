@@ -2,13 +2,13 @@
 //! editor's layers with their pictures, into `icon_edit`, `icon_layer`, `text` and `word` rows.
 
 const api = @import("../api.zig");
-const Builder = @import("../builder.zig").Builder;
-const doc_file = @import("../doc.zig");
+const Builder = @import("../Builder.zig");
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const types = @import("types.zig");
 const Span = api.Span;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 const BodyWriter = types.BodyWriter;
 
 pub const tag_name = "NI_IconEditor";

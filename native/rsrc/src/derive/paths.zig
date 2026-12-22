@@ -3,12 +3,12 @@
 
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const types = @import("../section/types.zig");
 const be16 = types.be16;
-const doc_file = @import("../doc.zig");
 const links = @import("../section/links.zig");
-const Doc = doc_file.Doc;
-const gpa = doc_file.gpa;
+const Doc = lw.Doc;
+const gpa = storage.gpa;
 
 const Base = lw.links.Path.Base;
 

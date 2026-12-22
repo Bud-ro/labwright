@@ -1,129 +1,168 @@
-//! DRAFT: Makes a new document from a base by replacing whole stored tables (`Edit`). `commit` checks the new
-//! tables against every rule the stored tables must satisfy, and refuses the first one broken.
+//! DRAFT: An edit in progress: makes a new document from a base by replacing whole stored tables. `commit`
+//! checks the new tables against every rule the stored tables must satisfy, and refuses the first one broken.
 
 const adopt = @import("section/adopt.zig");
-const api = @import("api.zig");
-const builder = @import("builder.zig");
-const doc_file = @import("doc.zig");
+const Builder = @import("Builder.zig");
 const erased = @import("erased.zig");
 const heap = @import("section/heap.zig");
 const lw = @import("labwright_rsrc.zig");
 const rules = @import("rules.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
+const storage = @import("storage.zig");
 const types = @import("section/types.zig");
-const Doc = doc_file.Doc;
-const Block = doc_file.Block;
-const Pool = doc_file.Pool;
-const Table = api.Table;
-const Span = api.Span;
+const Doc = lw.Doc;
+const Block = storage.Block;
+const Pool = storage.Pool;
+const Edit = @This();
+const Table = lw.Table;
+const Span = lw.Span;
+const Reserved = schema.Reserved;
 const Rule = rules.Rule;
-const Refusal = api.Refusal;
 const RecordFlags = lw.heaps.Record.Flags;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 
-pub const Edit = struct {
-    base: *const Doc,
-    tables: [Table.count]?*Block = @splat(null),
-    replaced: [Table.count]bool = @splat(false),
-    pool: ?std.ArrayList(u8) = null,
-    failed: ?api.Status = null,
+base: *const Doc,
+tables: [Table.count]?*Block = @splat(null),
+replaced: [Table.count]bool = @splat(false),
+pool: ?std.ArrayList(u8) = null,
+failed: ?Status = null,
 
-    pub fn begin(base: *const Doc) error{OutOfMemory}!*Edit {
-        const e = try gpa.create(Edit);
-        base.retain();
-        e.* = .{ .base = base };
-        return e;
+/// DRAFT: The outcome of a function that can fail. The functions take and return it as an int32_t.
+pub const Status = enum(i32) {
+    /// DRAFT: the call succeeded
+    ok = 0,
+    /// DRAFT: the bytes are not an RSRC file, nor a PNG image that carries one
+    not_rsrc = 1,
+    /// DRAFT: a size passes what the reader will allocate: see the function
+    too_large = 2,
+    /// DRAFT: memory ran out
+    out_of_memory = 3,
+    /// DRAFT: lw_emit: the buffer is smaller than the file, whose size *len holds
+    buffer_too_small = 4,
+    /// DRAFT: lw_edit_commit: the new tables do not describe a file, as the lw_refusal says;
+    /// lw_edit_table: a table that is not stored
+    invalid_edit = 5,
+    /// DRAFT: the bytes are a PNG image that carries no RSRC file
+    no_file_inside = 6,
+    /// DRAFT: the bytes begin as an RSRC file or a PNG image but end before the end they give themselves;
+    /// bytes that are a non-empty proper prefix of the six-byte RSRC magic are truncated too
+    truncated = 7,
+    /// DRAFT: the bytes begin as an RSRC file, or a PNG image that carries one, but what follows does not
+    /// hold together: an offset or count points where nothing can be, or a checksum does not match.
+    /// lw_emit: stored tables that do not describe a file, which no document from lw_parse or
+    /// lw_edit_commit has
+    damaged = 8,
+    /// DRAFT: a null pointer where one is needed, or a value the function does not take: see the function
+    bad_argument = 9,
+    _,
+};
+
+/// DRAFT: Why lw_edit_commit refused: the first rule it found broken, and where.
+pub const Refusal = extern struct {
+    table: Table,
+    /// DRAFT: the field that breaks it: its index among the fields of the table's row, as the description
+    /// numbers them
+    field_index: u16,
+    row: u32,
+    rule: lw.container.Rule,
+    reserved: Reserved(u16),
+};
+
+pub fn begin(base: *const Doc) error{OutOfMemory}!*Edit {
+    const e = try gpa.create(Edit);
+    base.retain();
+    e.* = .{ .base = base };
+    return e;
+}
+
+pub fn abort(e: *Edit) void {
+    for (e.tables) |t| if (t) |block| block.release();
+    if (e.pool) |*p| p.deinit(gpa);
+    e.base.release();
+    gpa.destroy(e);
+}
+
+pub fn bytes(e: *Edit, data: []const u8) error{ OutOfMemory, TooLarge }!Span {
+    if (e.pool == null) {
+        var list: std.ArrayList(u8) = .empty;
+        list.appendSlice(gpa, e.base.storedPool()) catch |err| return e.fail(err);
+        e.pool = list;
     }
+    const pool = &e.pool.?;
+    const at = pool.items.len;
+    if (at + data.len > std.math.maxInt(u32)) return e.fail(error.TooLarge);
+    pool.appendSlice(gpa, data) catch |err| return e.fail(err);
+    return .{ .at = @intCast(at), .len = @intCast(data.len) };
+}
 
-    pub fn abort(e: *Edit) void {
-        for (e.tables) |t| if (t) |block| block.release();
-        if (e.pool) |*p| p.deinit(gpa);
-        e.base.release();
-        gpa.destroy(e);
-    }
+fn fail(e: *Edit, err: error{ OutOfMemory, TooLarge }) error{ OutOfMemory, TooLarge } {
+    e.failed = switch (err) {
+        error.OutOfMemory => .out_of_memory,
+        error.TooLarge => .too_large,
+    };
+    return err;
+}
 
-    pub fn bytes(e: *Edit, data: []const u8) error{ OutOfMemory, TooLarge }!Span {
-        if (e.pool == null) {
-            var list: std.ArrayList(u8) = .empty;
-            list.appendSlice(gpa, e.base.storedPool()) catch |err| return e.fail(err);
-            e.pool = list;
+pub fn table(e: *Edit, raw: u16, data: ?*const anyopaque, count: u32) Status {
+    const t = Table.of(raw) orelse return .invalid_edit;
+    if (!t.isStored()) return .invalid_edit;
+    const size = @as(u64, count) * erased.rowSize(t);
+    if (size > std.math.maxInt(u32)) return .too_large;
+    if (size != 0 and data == null) return .bad_argument;
+    const src: []const u8 = if (size == 0) &.{} else @as([*]const u8, @ptrCast(data.?))[0..@intCast(size)];
+    const block = Block.copy(src, count) catch return .out_of_memory;
+    if (e.tables[raw]) |old| old.release();
+    e.tables[raw] = block;
+    e.replaced[raw] = true;
+    return .ok;
+}
+
+pub fn commit(e: *Edit, out: *?*Doc, refusal: ?*Refusal) Status {
+    defer e.abort();
+    if (e.failed) |status| return status;
+    const doc = gpa.create(Doc) catch return .out_of_memory;
+    doc.* = .{ .refs = .init(1), .tables = @splat(null), .stored_pool = null, .inners = null };
+    const base = e.base;
+    for (Builder.parsed) |t| {
+        const i = t.id();
+        if (e.replaced[i]) {
+            doc.tables[i] = e.tables[i];
+            e.tables[i] = null;
+        } else if (base.tables[i]) |block| {
+            doc.tables[i] = block.retain();
         }
-        const pool = &e.pool.?;
-        const at = pool.items.len;
-        if (at + data.len > std.math.maxInt(u32)) return e.fail(error.TooLarge);
-        pool.appendSlice(gpa, data) catch |err| return e.fail(err);
-        return .{ .at = @intCast(at), .len = @intCast(data.len) };
     }
-
-    fn fail(e: *Edit, err: error{ OutOfMemory, TooLarge }) error{ OutOfMemory, TooLarge } {
-        e.failed = switch (err) {
-            error.OutOfMemory => .out_of_memory,
-            error.TooLarge => .too_large,
-        };
-        return err;
+    if (e.replaced[Table.section.id()]) {
+        if (doc.tables[Table.fault.id()]) |faults| faults.release();
+        doc.tables[Table.fault.id()] = null;
     }
-
-    pub fn table(e: *Edit, raw: u16, data: ?*const anyopaque, count: u32) api.Status {
-        const t = Table.of(raw) orelse return .invalid_edit;
-        if (!t.isStored()) return .invalid_edit;
-        const size = @as(u64, count) * erased.rowSize(t);
-        if (size > std.math.maxInt(u32)) return .too_large;
-        if (size != 0 and data == null) return .bad_argument;
-        const src: []const u8 = if (size == 0) &.{} else @as([*]const u8, @ptrCast(data.?))[0..@intCast(size)];
-        const block = Block.copy(src, count) catch return .out_of_memory;
-        if (e.tables[raw]) |old| old.release();
-        e.tables[raw] = block;
-        e.replaced[raw] = true;
-        return .ok;
-    }
-
-    pub fn commit(e: *Edit, out: *?*Doc, refusal: ?*Refusal) api.Status {
-        defer e.abort();
-        if (e.failed) |status| return status;
-        const doc = gpa.create(Doc) catch return .out_of_memory;
-        doc.* = .{ .refs = .init(1), .tables = @splat(null), .stored_pool = null, .inners = null };
-        const base = e.base;
-        for (builder.parsed) |t| {
-            const i = t.id();
-            if (e.replaced[i]) {
-                doc.tables[i] = e.tables[i];
-                e.tables[i] = null;
-            } else if (base.tables[i]) |block| {
-                doc.tables[i] = block.retain();
-            }
-        }
-        if (e.replaced[Table.section.id()]) {
-            if (doc.tables[Table.fault.id()]) |faults| faults.release();
-            doc.tables[Table.fault.id()] = null;
-        }
-        if (e.pool) |*list| {
-            const owned = list.toOwnedSlice(gpa) catch {
-                doc.release();
-                return .out_of_memory;
-            };
-            e.pool = null;
-            doc.stored_pool = Pool.create(owned) catch {
-                doc.release();
-                return .out_of_memory;
-            };
-        } else if (base.stored_pool) |pool| {
-            doc.stored_pool = pool.retain();
-        }
-        if (base.inners) |inners| doc.inners = inners.retain();
-        const found = validate(doc) catch {
+    if (e.pool) |*list| {
+        const owned = list.toOwnedSlice(gpa) catch {
             doc.release();
             return .out_of_memory;
         };
-        if (found) |r| {
-            if (refusal) |dst| dst.* = r;
+        e.pool = null;
+        doc.stored_pool = Pool.create(owned) catch {
             doc.release();
-            return .invalid_edit;
-        }
-        out.* = doc;
-        return .ok;
+            return .out_of_memory;
+        };
+    } else if (base.stored_pool) |pool| {
+        doc.stored_pool = pool.retain();
     }
-};
+    if (base.inners) |inners| doc.inners = inners.retain();
+    const found = validate(doc) catch {
+        doc.release();
+        return .out_of_memory;
+    };
+    if (found) |r| {
+        if (refusal) |dst| dst.* = r;
+        doc.release();
+        return .invalid_edit;
+    }
+    out.* = doc;
+    return .ok;
+}
 
 fn refuse(comptime t: Table, comptime field: std.meta.FieldEnum(lw.Row(t)), row: usize, rule: Rule) Refusal {
     return .{ .table = t, .field_index = schema.field(t, field), .row = @intCast(row), .rule = rule, .reserved = .zero };
@@ -152,7 +191,7 @@ fn generic(doc: *const Doc) ?Refusal {
                 const bad: ?Rule = switch (f.type) {
                     .row => blk: {
                         const v = read(u32, row, f.offset);
-                        break :blk if (f.refers != api.no_table and v != api.none and v >= doc.heldCount(@fromBackingInt(f.refers))) .row_range else null;
+                        break :blk if (f.refers != schema.no_table and v != schema.none and v >= doc.heldCount(@fromBackingInt(f.refers))) .row_range else null;
                     },
                     .rows => blk: {
                         const first: u64 = read(u32, row, f.offset);
@@ -335,7 +374,7 @@ comptime {
 }
 
 fn headSection(doc: *const Doc, t: Table, row: u32) u32 {
-    const block = doc.tables[t.id()] orelse return api.none;
+    const block = doc.tables[t.id()] orelse return schema.none;
     const size = erased.rowSize(t);
     return std.mem.readInt(u32, block.bytes[row * size ..][0..4], @import("builtin").cpu.arch.endian());
 }

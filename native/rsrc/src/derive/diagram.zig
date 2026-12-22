@@ -8,7 +8,6 @@ const attach_file = @import("attach.zig");
 const carrier = @import("wire/carrier.zig");
 const constants_file = @import("constants.zig");
 const controls_file = @import("controls.zig");
-const doc_file = @import("../doc.zig");
 const draw = @import("draw.zig");
 const encoding = @import("../text/encoding.zig");
 const lw = @import("../labwright_rsrc.zig");
@@ -16,21 +15,22 @@ const nodes_file = @import("nodes.zig");
 const ObjectGraph = @import("graph.zig").ObjectGraph;
 const paths = @import("paths.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const structures_file = @import("structures.zig");
 const summary = @import("summary.zig");
 const texts_file = @import("texts.zig");
 const utf8_text = @import("utf8_text.zig");
 const wires_file = @import("wire/wires.zig");
-const Doc = doc_file.Doc;
-const Block = doc_file.Block;
-const gpa = doc_file.gpa;
+const Doc = lw.Doc;
+const Block = storage.Block;
+const gpa = storage.gpa;
 
-const LinkGroup = doc_file.Group(.links);
-const SummaryGroup = doc_file.Group(.summary);
-const TextGroup = doc_file.Group(.texts);
-const StructureGroup = doc_file.Group(.structures);
-const ConstantGroup = doc_file.Group(.constants);
-pub const GraphGroup = doc_file.Group(.graph);
+const LinkGroup = storage.Group(.links);
+const SummaryGroup = storage.Group(.summary);
+const TextGroup = storage.Group(.texts);
+const StructureGroup = storage.Group(.structures);
+const ConstantGroup = storage.Group(.constants);
+pub const GraphGroup = storage.Group(.graph);
 
 pub const Result = struct {
     links: LinkGroup = .{},
@@ -82,7 +82,7 @@ fn textBlocks(graph: *const ObjectGraph) error{OutOfMemory}!TextGroup {
     return textBlocksOf(&t);
 }
 
-fn textBlocksOf(t: *const texts_file.Texts) error{OutOfMemory}!TextGroup {
+fn textBlocksOf(t: *const texts_file.Built) error{OutOfMemory}!TextGroup {
     var out: TextGroup = .{};
     errdefer out.release();
     out.put(.object_text, try block(lw.objects.Text, t.texts));
@@ -91,7 +91,7 @@ fn textBlocksOf(t: *const texts_file.Texts) error{OutOfMemory}!TextGroup {
     return out;
 }
 
-fn structureBlocks(s: *const structures_file.Structures) error{OutOfMemory}!StructureGroup {
+fn structureBlocks(s: *const structures_file.Built) error{OutOfMemory}!StructureGroup {
     var out: StructureGroup = .{};
     errdefer out.release();
     out.put(.structure, try block(lw.diagram.Structure, s.structures.items));
@@ -100,7 +100,7 @@ fn structureBlocks(s: *const structures_file.Structures) error{OutOfMemory}!Stru
     return out;
 }
 
-fn constantBlocks(k: *const constants_file.Constants) error{OutOfMemory}!ConstantGroup {
+fn constantBlocks(k: *const constants_file.Built) error{OutOfMemory}!ConstantGroup {
     var out: ConstantGroup = .{};
     errdefer out.release();
     out.put(.constant, try block(lw.diagram.Constant, k.rows));
@@ -184,7 +184,7 @@ fn settleEncoding(doc: *const Doc, out: *Result) error{OutOfMemory}!void {
     row.text_encoding_basis = @fromBackingInt(@backingInt(verdict.basis));
 }
 
-fn wireUp(graph: *const ObjectGraph, attach: *const attach_file.Index, structures: *const structures_file.Structures, constants: *const constants_file.Constants, controls: *controls_file.Controls, nodes: *nodes_file.Nodes, out: *Result) error{OutOfMemory}!void {
+fn wireUp(graph: *const ObjectGraph, attach: *const attach_file.Index, structures: *const structures_file.Built, constants: *const constants_file.Built, controls: *controls_file.Built, nodes: *nodes_file.Built, out: *Result) error{OutOfMemory}!void {
     var wires = try wires_file.build(graph, attach, structures);
     defer wires.deinit();
     for (wires.ends.items) |*e| {

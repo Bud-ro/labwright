@@ -6,13 +6,13 @@ const adopt = @import("../section/adopt.zig");
 const api = @import("../api.zig");
 const cat = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
-const doc_file = @import("../doc.zig");
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const types = @import("../section/types.zig");
-const Doc = doc_file.Doc;
+const Doc = lw.Doc;
 const Span = api.Span;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 const none = api.none;
 
 pub const part_role = struct {

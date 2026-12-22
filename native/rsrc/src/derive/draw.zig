@@ -6,13 +6,13 @@ const api = @import("../api.zig");
 const attach = @import("attach.zig");
 const cat = @import("../catalog/classes.zig");
 const constants = @import("constants.zig");
-const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
 const lw = @import("../labwright_rsrc.zig");
 const nets = @import("wire/nets.zig");
 const place = @import("wire/place.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
+const storage = @import("../storage.zig");
 const structures = @import("structures.zig");
 const wires = @import("wire/wires.zig");
 const ObjectGraph = graph.ObjectGraph;
@@ -21,7 +21,7 @@ const Role = lw.catalog.Class.Role;
 const Flags = lw.objects.Draw.Flags;
 const Part = lw.objects.Draw.Part;
 const DrawRect = schema.Rect(i32);
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 const none = api.none;
 
 const max_extent = 8000;
@@ -39,8 +39,8 @@ const no_error = "No Error";
 const State = struct {
     graph: *const ObjectGraph,
     attach: *const attach.Index,
-    constants: *const constants.Constants,
-    wires: *wires.Wires,
+    constants: *const constants.Built,
+    wires: *wires.Built,
     hidden: []bool,
     disabled: []bool,
     flags: []Flags,
@@ -182,7 +182,7 @@ fn reanchor(s: *const State, e: u32) ?Rect {
     return null;
 }
 
-fn patchAnchors(s: *const State, w: *wires.Wires) void {
+fn patchAnchors(s: *const State, w: *wires.Built) void {
     for (w.wires.items, w.paths.items) |wire, *path| {
         for (wire.ends.of(w.ends.items), 0..) |*e, i| {
             const object = e.object.index() orelse continue;
@@ -496,7 +496,7 @@ fn drawOf(object: u32, flags: Flags, rect: ?Rect) lw.objects.Draw {
     return .{ .object = .of(object), .flags = flags, .part = .whole, .rect = rectOf(rect), .wire = .none, .glyph = .none, .target = .none, .target_rect = rectOf(null) };
 }
 
-pub fn build(c: *const ObjectGraph, x: *const attach.Index, k: *const constants.Constants, w: *wires.Wires, terminals: []const lw.diagram.Terminal) error{OutOfMemory}![]lw.objects.Draw {
+pub fn build(c: *const ObjectGraph, x: *const attach.Index, k: *const constants.Built, w: *wires.Built, terminals: []const lw.diagram.Terminal) error{OutOfMemory}![]lw.objects.Draw {
     const n = c.objects.len;
     const buf = try gpa.alloc(bool, 4 * n);
     defer gpa.free(buf);

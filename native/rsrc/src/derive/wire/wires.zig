@@ -4,7 +4,6 @@
 
 const api = @import("../../api.zig");
 const attach = @import("../attach.zig");
-const doc_file = @import("../../doc.zig");
 const graph = @import("../graph.zig");
 const lw = @import("../../labwright_rsrc.zig");
 const meet = @import("meet.zig");
@@ -12,12 +11,13 @@ const nodes = @import("../nodes.zig");
 const route = @import("route.zig");
 const schema = @import("../../schema.zig");
 const std = @import("std");
+const storage = @import("../../storage.zig");
 const structures = @import("../structures.zig");
 const types = @import("../../section/types.zig");
 const ObjectGraph = graph.ObjectGraph;
 const Rect = graph.Rect;
 const Point = route.Point;
-const gpa = doc_file.gpa;
+const gpa = storage.gpa;
 const none = api.none;
 
 pub const max_ends = 512;
@@ -42,7 +42,7 @@ pub fn arrayDims(kind: u32) ?u32 {
     return if (depth < base) null else depth - base;
 }
 
-pub const Wires = struct {
+pub const Built = struct {
     wires: std.ArrayList(lw.diagram.Wire) = .empty,
     ends: std.ArrayList(lw.diagram.WireEnd) = .empty,
     segments: std.ArrayList(lw.diagram.WireSegment) = .empty,
@@ -51,7 +51,7 @@ pub const Wires = struct {
     wire_of: []u32 = &.{},
     unknown_dims: u32 = 0,
 
-    pub fn deinit(o: *Wires) void {
+    pub fn deinit(o: *Built) void {
         o.wires.deinit(gpa);
         o.ends.deinit(gpa);
         o.segments.deinit(gpa);
@@ -365,8 +365,8 @@ pub fn tableBytes(c: *const ObjectGraph, row: u32, buf: *[4]u8) ?[]const u8 {
     }
 }
 
-pub fn build(c: *const ObjectGraph, x: *const attach.Index, s: *const structures.Structures) error{OutOfMemory}!Wires {
-    var o: Wires = .{};
+pub fn build(c: *const ObjectGraph, x: *const attach.Index, s: *const structures.Built) error{OutOfMemory}!Built {
+    var o: Built = .{};
     errdefer o.deinit();
     o.wire_of = try gpa.alloc(u32, c.objects.len);
     @memset(o.wire_of, none);
