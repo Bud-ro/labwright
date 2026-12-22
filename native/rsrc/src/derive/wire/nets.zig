@@ -1,14 +1,14 @@
 //! DRAFT: Joins wires into nets: wires whose routes meet at a point, or at the same attachment box, are one
 //! net. Fills the net fields of each wire.
 
-const std = @import("std");
 const api = @import("../../api.zig");
+const attach = @import("../attach.zig");
+const carrier = @import("carrier.zig");
 const doc_file = @import("../../doc.zig");
 const graph = @import("../graph.zig");
-const attach = @import("../attach.zig");
-const wires = @import("wires.zig");
-const carrier = @import("carrier.zig");
+const std = @import("std");
 const types = @import("../../section/types.zig");
+const wires = @import("wires.zig");
 const ObjectGraph = graph.ObjectGraph;
 const gpa = doc_file.gpa;
 const none = api.none;

@@ -1,5 +1,5 @@
-const std = @import("std");
 const lw = @import("labwright_rsrc");
+const std = @import("std");
 const api = lw.api;
 const pool = lw.internal.catalog.pool;
 const gen = @import("gen_api.zig");

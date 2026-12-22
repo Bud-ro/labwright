@@ -3,12 +3,12 @@
 //! the last. The same walk measures flattened values for the variant and tag-store readers, and
 //! `encode` writes the slots back.
 
-const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
-const rules = @import("../rules.zig");
-const types = @import("types.zig");
 const maps = @import("maps.zig");
+const rules = @import("../rules.zig");
+const std = @import("std");
+const types = @import("types.zig");
 const be32 = types.be32;
 const Builder = @import("../builder.zig").Builder;
 const Code = types.Code;

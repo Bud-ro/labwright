@@ -1,17 +1,17 @@
 //! DRAFT: The adopt rule: a section body that a decoder reads into rows is adopted, its section then naming
 //! those rows, only when encoding the rows gives back the body's bytes exactly. Otherwise the rows are
 //! dropped, the section stays opaque, and a fault says where the reading failed or the bytes differ.
-const std = @import("std");
 const api = @import("../api.zig");
-const rules = @import("../rules.zig");
-const doc_file = @import("../doc.zig");
-const types = @import("types.zig");
-const maps = @import("maps.zig");
-const links = @import("links.zig");
+const Builder = @import("../builder.zig").Builder;
 const data_space = @import("data_space.zig");
 const declared = @import("declared.zig");
+const doc_file = @import("../doc.zig");
 const heap = @import("heap.zig");
-const Builder = @import("../builder.zig").Builder;
+const links = @import("links.zig");
+const maps = @import("maps.zig");
+const rules = @import("../rules.zig");
+const std = @import("std");
+const types = @import("types.zig");
 const Doc = doc_file.Doc;
 const Table = api.Table;
 const codes = @import("../catalog/codes.zig");

@@ -1,9 +1,9 @@
 //! DRAFT: Finds a row by its key: the fields the description marks as key parts, packed as `lw_find` takes
 //! them, part 1 in the lowest bits.
 
-const std = @import("std");
 const api = @import("api.zig");
 const schema = @import("schema.zig");
+const std = @import("std");
 const Table = api.Table;
 const ErasedRows = schema.ErasedRows;
 

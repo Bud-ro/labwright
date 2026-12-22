@@ -1,10 +1,10 @@
 //! DRAFT: Builds the one row of `summary`, the file at a glance, from its sections and objects. Also finds the
 //! type of the connector pane.
 
-const std = @import("std");
+const adopt = @import("../section/adopt.zig");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
-const adopt = @import("../section/adopt.zig");
+const std = @import("std");
 const Doc = doc_file.Doc;
 const codes = @import("../catalog/codes.zig");
 const Tag = codes.Tag;

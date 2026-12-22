@@ -1,13 +1,13 @@
 //! DRAFT: Builds `control`: one row per front-panel control, with its display, type, connector-pane slot,
 //! items and range. `diagram.zig` later joins each control to its label and its terminal node.
 
-const std = @import("std");
 const api = @import("../api.zig");
+const cat = @import("../catalog/classes.zig");
+const constants = @import("constants.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
-const cat = @import("../catalog/classes.zig");
+const std = @import("std");
 const summary = @import("summary.zig");
-const constants = @import("constants.zig");
 const ObjectGraph = graph.ObjectGraph;
 const gpa = doc_file.gpa;
 const none = api.none;

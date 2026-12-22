@@ -1,15 +1,15 @@
 //! DRAFT: Builds `node` and `terminal`: one node per diagram object that data flows through, with its kind,
 //! frame and path, and one terminal per place a wire can attach to it, with its direction.
 
-const std = @import("std");
 const api = @import("../api.zig");
+const attach = @import("attach.zig");
+const cat = @import("../catalog/classes.zig");
+const constants = @import("constants.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
-const cat = @import("../catalog/classes.zig");
-const attach = @import("attach.zig");
 const meet = @import("wire/meet.zig");
+const std = @import("std");
 const structures = @import("structures.zig");
-const constants = @import("constants.zig");
 const ObjectGraph = graph.ObjectGraph;
 const Span = api.Span;
 const codes = @import("../catalog/codes.zig");

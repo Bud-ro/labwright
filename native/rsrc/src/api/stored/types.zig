@@ -1,7 +1,7 @@
 //! DRAFT: STORED: types
 
-const std = @import("std");
 const api = @import("../../api.zig");
+const std = @import("std");
 const table = api.table;
 const Ref = api.Ref;
 const Optional = api.Optional;

@@ -1,11 +1,11 @@
 //! DRAFT: How much of each section the stored rows leave undecoded, and why a record's bytes are unread.
-const std = @import("std");
 const api = @import("../api.zig");
-const doc_file = @import("../doc.zig");
 const classes = @import("../catalog/classes.zig");
+const doc_file = @import("../doc.zig");
 const heap_codec = @import("../section/heap.zig");
 const parse = @import("../container/parse.zig");
 const schema = @import("../schema.zig");
+const std = @import("std");
 const Doc = doc_file.Doc;
 const Table = api.Table;
 const gpa = doc_file.gpa;

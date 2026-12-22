@@ -3,15 +3,15 @@
 //! inner document, or copied from its opaque bytes, and deflated again in the stored form when it was
 //! compressed. The bytes of `deviation` rows are written where the file broke a rule.
 
-const std = @import("std");
+const adopt = @import("../section/adopt.zig");
 const api = @import("../api.zig");
-const rules = @import("../rules.zig");
 const doc_file = @import("../doc.zig");
 const heap = @import("../section/heap.zig");
-const zlib = @import("zlib.zig");
 const parse = @import("parse.zig");
-const adopt = @import("../section/adopt.zig");
+const rules = @import("../rules.zig");
+const std = @import("std");
 const types = @import("../section/types.zig");
+const zlib = @import("zlib.zig");
 const Doc = doc_file.Doc;
 const Span = api.Span;
 const Rule = rules.Rule;

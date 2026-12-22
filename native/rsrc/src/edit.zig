@@ -1,16 +1,16 @@
 //! DRAFT: Makes a new document from a base by replacing whole stored tables (`Edit`). `commit` checks the new
 //! tables against every rule the stored tables must satisfy, and refuses the first one broken.
 
-const std = @import("std");
-const api = @import("api.zig");
-const schema = @import("schema.zig");
-const rules = @import("rules.zig");
-const doc_file = @import("doc.zig");
-const builder = @import("builder.zig");
-const heap = @import("section/heap.zig");
 const adopt = @import("section/adopt.zig");
-const types = @import("section/types.zig");
+const api = @import("api.zig");
+const builder = @import("builder.zig");
+const doc_file = @import("doc.zig");
+const heap = @import("section/heap.zig");
 const maps = @import("section/maps.zig");
+const rules = @import("rules.zig");
+const schema = @import("schema.zig");
+const std = @import("std");
+const types = @import("section/types.zig");
 const Doc = doc_file.Doc;
 const Block = doc_file.Block;
 const Pool = doc_file.Pool;

@@ -2,15 +2,15 @@
 //! dimensions it records, and one end per object it attaches to. Walks each route into the path that
 //! `place.zig` and `nets.zig` read.
 
-const std = @import("std");
 const api = @import("../../api.zig");
+const attach = @import("../attach.zig");
 const doc_file = @import("../../doc.zig");
 const graph = @import("../graph.zig");
-const route = @import("route.zig");
-const attach = @import("../attach.zig");
 const meet = @import("meet.zig");
-const structures = @import("../structures.zig");
 const nodes = @import("../nodes.zig");
+const route = @import("route.zig");
+const std = @import("std");
+const structures = @import("../structures.zig");
 const types = @import("../../section/types.zig");
 const ObjectGraph = graph.ObjectGraph;
 const Rect = graph.Rect;

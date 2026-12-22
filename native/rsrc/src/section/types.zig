@@ -2,12 +2,12 @@
 //! `type_pool`, `type`, `word` and `text` rows. Also names the type codes, refnum kinds and measure
 //! flavors, and holds the byte readers and output buffer that the other section readers share.
 
-const std = @import("std");
 const api = @import("../api.zig");
-const rules = @import("../rules.zig");
-const doc_file = @import("../doc.zig");
-const schema = @import("../schema.zig");
 const Builder = @import("../builder.zig").Builder;
+const doc_file = @import("../doc.zig");
+const rules = @import("../rules.zig");
+const schema = @import("../schema.zig");
+const std = @import("std");
 const Span = api.Span;
 const Type = api.Type;
 const Shape = api.TypeShape;

@@ -2,17 +2,17 @@
 //! it, with whether each part is hidden or disabled and where it lies. It joins the wires into nets and
 //! places their segments before writing their rows.
 
-const std = @import("std");
 const api = @import("../api.zig");
+const attach = @import("attach.zig");
+const cat = @import("../catalog/classes.zig");
+const constants = @import("constants.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
-const cat = @import("../catalog/classes.zig");
-const attach = @import("attach.zig");
-const wires = @import("wire/wires.zig");
-const place = @import("wire/place.zig");
 const nets = @import("wire/nets.zig");
-const constants = @import("constants.zig");
+const place = @import("wire/place.zig");
+const std = @import("std");
 const structures = @import("structures.zig");
+const wires = @import("wire/wires.zig");
 const ObjectGraph = graph.ObjectGraph;
 const Rect = graph.Rect;
 const Role = api.ClassRole;

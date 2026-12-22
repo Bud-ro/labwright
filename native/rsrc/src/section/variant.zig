@@ -2,15 +2,15 @@
 //! value's bytes, and its named attributes, each a variant of its own. Fills one `variant` row for the
 //! value and one per attribute, with the pool's `type_pool` and `word` rows.
 
-const std = @import("std");
-const encoding = @import("../text/encoding.zig");
 const api = @import("../api.zig");
-const doc_file = @import("../doc.zig");
-const types = @import("types.zig");
-const maps = @import("maps.zig");
-const data_space = @import("data_space.zig");
-const icon_edit = @import("icon_edit.zig");
 const Builder = @import("../builder.zig").Builder;
+const data_space = @import("data_space.zig");
+const doc_file = @import("../doc.zig");
+const encoding = @import("../text/encoding.zig");
+const icon_edit = @import("icon_edit.zig");
+const maps = @import("maps.zig");
+const std = @import("std");
+const types = @import("types.zig");
 const Span = api.Span;
 const gpa = doc_file.gpa;
 const BodyWriter = types.BodyWriter;

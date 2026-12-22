@@ -172,8 +172,8 @@
 //!     tdOffset attribute, and most entries of the data space are blocks of the compiled data space.
 //!   Link grammars change at further versions, as lw_link_slot says.
 
-const std = @import("std");
 const api = @import("../api.zig");
+const std = @import("std");
 const table = api.table;
 const Key = api.Key;
 

@@ -2,11 +2,11 @@
 //! or a font's name, and otherwise by a vote of the texts that hold a byte of 0x80 or more; Windows-1252
 //! when nothing decides.
 
-const std = @import("std");
-const api = @import("../api.zig");
-const doc_file = @import("../doc.zig");
 const adopt = @import("../section/adopt.zig");
+const api = @import("../api.zig");
 const codes = @import("../catalog/codes.zig");
+const doc_file = @import("../doc.zig");
+const std = @import("std");
 const Doc = doc_file.Doc;
 const Span = api.Span;
 const Encoding = api.TextEncoding;

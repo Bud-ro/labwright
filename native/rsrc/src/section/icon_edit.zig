@@ -1,11 +1,11 @@
 //! DRAFT: Reads and writes the icon-editor data that a variant can carry: a class name, its version, and the
 //! editor's layers with their pictures, into `icon_edit`, `icon_layer`, `text` and `word` rows.
 
-const std = @import("std");
 const api = @import("../api.zig");
-const doc_file = @import("../doc.zig");
-const types = @import("types.zig");
 const Builder = @import("../builder.zig").Builder;
+const doc_file = @import("../doc.zig");
+const std = @import("std");
+const types = @import("types.zig");
 const Span = api.Span;
 const gpa = doc_file.gpa;
 const BodyWriter = types.BodyWriter;

@@ -3,10 +3,10 @@
 //! file's version word. A count or terminator that differs from what the entries give is kept as a
 //! deviation.
 
-const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const rules = @import("../rules.zig");
+const std = @import("std");
 const types = @import("types.zig");
 const be16 = types.be16;
 const be32 = types.be32;

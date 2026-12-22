@@ -2,21 +2,21 @@
 //! group is built once per document, from any thread, after the groups it reads. A document keeps what
 //! building adds besides the rows in one `State`.
 
-const std = @import("std");
 const api = @import("../api.zig");
-const schema = @import("../schema.zig");
-const catalog_pool = @import("../catalog/pool.zig");
-const doc_file = @import("../doc.zig");
-const graph = @import("graph.zig");
 const cat = @import("../catalog/classes.zig");
+const catalog_pool = @import("../catalog/pool.zig");
 const constants_file = @import("constants.zig");
-const extents = @import("../container/extents.zig");
-const objects_file = @import("objects.zig");
-const diagram = @import("diagram.zig");
 const coverage = @import("coverage.zig");
-const utf8_text = @import("utf8_text.zig");
+const diagram = @import("diagram.zig");
+const doc_file = @import("../doc.zig");
 const encoding = @import("../text/encoding.zig");
+const extents = @import("../container/extents.zig");
+const graph = @import("graph.zig");
+const objects_file = @import("objects.zig");
+const schema = @import("../schema.zig");
+const std = @import("std");
 const type_view = @import("type_view.zig");
+const utf8_text = @import("utf8_text.zig");
 const gpa = doc_file.gpa;
 const Doc = doc_file.Doc;
 const Table = api.Table;

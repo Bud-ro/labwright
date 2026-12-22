@@ -3,17 +3,17 @@
 //! a scope holds the row where its scope ends. Where framing stops, the rest of the body is the heap's
 //! `rest`, and a `fault` row says why.
 
-const std = @import("std");
 const api = @import("../api.zig");
-const types = @import("types.zig");
 const schema = @import("../schema.zig");
+const std = @import("std");
+const types = @import("types.zig");
 const be16 = types.be16;
 const be32 = types.be32;
-const rules = @import("../rules.zig");
-const doc_file = @import("../doc.zig");
+const Builder = @import("../builder.zig").Builder;
 const classes = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
-const Builder = @import("../builder.zig").Builder;
+const doc_file = @import("../doc.zig");
+const rules = @import("../rules.zig");
 const Record = api.Record;
 const Item = api.Item;
 const RecordFlags = api.RecordFlags;

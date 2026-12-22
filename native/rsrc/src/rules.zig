@@ -2,8 +2,8 @@
 //! names bytes that a deviation holds, and how many; and the bytes of each deviation by rule and row
 //! (`Overrides`), for the encoders of section bodies.
 
-const std = @import("std");
 const api = @import("api.zig");
+const std = @import("std");
 const Table = api.Table;
 
 pub const Rule = api.Rule;

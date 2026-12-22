@@ -1,15 +1,15 @@
 //! DRAFT: Where the rows of a document lie in the file it emits: each row's extent and its fields', and the
 //! length of each section body.
-const std = @import("std");
-const api = @import("../api.zig");
-const schema = @import("../schema.zig");
-const rules = @import("../rules.zig");
-const doc_file = @import("../doc.zig");
-const heap = @import("../section/heap.zig");
 const adopt = @import("../section/adopt.zig");
-const types = @import("../section/types.zig");
-const parse = @import("parse.zig");
+const api = @import("../api.zig");
+const doc_file = @import("../doc.zig");
 const emit = @import("emit.zig");
+const heap = @import("../section/heap.zig");
+const parse = @import("parse.zig");
+const rules = @import("../rules.zig");
+const schema = @import("../schema.zig");
+const std = @import("std");
+const types = @import("../section/types.zig");
 const Doc = doc_file.Doc;
 const Table = api.Table;
 const FieldType = schema.FieldType;

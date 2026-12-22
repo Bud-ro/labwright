@@ -1,12 +1,12 @@
 //! DRAFT: Indexes, from the references between diagram objects, the object that owns each terminal and the
 //! terminal holder or panel terminal that refers back to its owner, and finds where each attaches.
 
-const std = @import("std");
 const api = @import("../api.zig");
+const cat = @import("../catalog/classes.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
-const cat = @import("../catalog/classes.zig");
 const route = @import("wire/route.zig");
+const std = @import("std");
 const ObjectGraph = graph.ObjectGraph;
 const Rect = graph.Rect;
 const Point = route.Point;

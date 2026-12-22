@@ -1,9 +1,9 @@
 //! DRAFT: Collects the rows and pool bytes a parse fills (`Builder`) and makes the document from them.
 
-const std = @import("std");
 const api = @import("api.zig");
-const rules = @import("rules.zig");
 const doc_file = @import("doc.zig");
+const rules = @import("rules.zig");
+const std = @import("std");
 const Table = api.Table;
 const Span = api.Span;
 const Doc = doc_file.Doc;

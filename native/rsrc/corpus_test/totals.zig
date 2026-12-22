@@ -1,5 +1,5 @@
-const std = @import("std");
 const law = @import("law.zig");
+const std = @import("std");
 const Table = law.Table;
 const Doc = law.Doc;
 

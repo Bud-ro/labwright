@@ -1,12 +1,12 @@
 //! DRAFT: Makes `wire_segment`: the route of each drawn wire, moved and trimmed to meet what its ends are on.
 
-const std = @import("std");
 const api = @import("../../api.zig");
+const attach = @import("../attach.zig");
 const doc_file = @import("../../doc.zig");
 const graph = @import("../graph.zig");
-const route = @import("route.zig");
-const attach = @import("../attach.zig");
 const meet = @import("meet.zig");
+const route = @import("route.zig");
+const std = @import("std");
 const wires = @import("wires.zig");
 const ObjectGraph = graph.ObjectGraph;
 const Rect = graph.Rect;

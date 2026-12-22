@@ -33,14 +33,14 @@
 //! defer allocator.free(out);
 //! ```
 
-const std = @import("std");
-const schema = @import("schema.zig");
-const doc_file = @import("doc.zig");
-const parse_file = @import("container/parse.zig");
-const emit_file = @import("container/emit.zig");
 const catalog_pool = @import("catalog/pool.zig");
-const lazy = @import("derive/lazy.zig");
+const doc_file = @import("doc.zig");
+const emit_file = @import("container/emit.zig");
 const keys = @import("keys.zig");
+const lazy = @import("derive/lazy.zig");
+const parse_file = @import("container/parse.zig");
+const schema = @import("schema.zig");
+const std = @import("std");
 const OpenTable = api.table.Open(Table);
 
 /// DRAFT: The declarations of the C header: every row type, enumeration, flag set and row reference of the

@@ -1,5 +1,5 @@
-const std = @import("std");
 const lw = @import("labwright_rsrc");
+const std = @import("std");
 const testing = std.testing;
 const Table = lw.Table;
 const gpa = testing.allocator;

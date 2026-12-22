@@ -2,10 +2,10 @@
 //! icon of the node's primitive at the node's size.
 
 const api = @import("../../api.zig");
-const graph = @import("../graph.zig");
 const cat = @import("../../catalog/classes.zig");
-const route = @import("route.zig");
+const graph = @import("../graph.zig");
 const primitives = @import("../../catalog/primitives.zig");
+const route = @import("route.zig");
 const ObjectGraph = graph.ObjectGraph;
 const Point = route.Point;
 const none = api.none;

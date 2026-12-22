@@ -3,19 +3,19 @@
 //! reference it holds, resolved to its target by oid. Texts packed into number records are added to
 //! the pool.
 
-const std = @import("std");
-const encoding = @import("../text/encoding.zig");
+const adopt = @import("../section/adopt.zig");
 const api = @import("../api.zig");
-const doc_file = @import("../doc.zig");
-const heap = @import("../section/heap.zig");
 const cat = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
-const types = @import("../section/types.zig");
-const primitives = @import("../catalog/primitives.zig");
+const doc_file = @import("../doc.zig");
+const encoding = @import("../text/encoding.zig");
 const graph = @import("graph.zig");
+const heap = @import("../section/heap.zig");
 const maps = @import("../section/maps.zig");
+const primitives = @import("../catalog/primitives.zig");
+const std = @import("std");
 const text_objects = @import("texts.zig");
-const adopt = @import("../section/adopt.zig");
+const types = @import("../section/types.zig");
 const Doc = doc_file.Doc;
 const Span = api.Span;
 const Role = api.ClassRole;

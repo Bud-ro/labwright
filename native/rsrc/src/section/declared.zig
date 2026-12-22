@@ -2,15 +2,15 @@
 //! table it names, one of `heads`, with the row and its child rows; `encode` writes each such row
 //! back. Most bodies are read by one interpreter over the field layouts of `layouts`.
 
-const std = @import("std");
 const api = @import("../api.zig");
-const doc_file = @import("../doc.zig");
-const types = @import("types.zig");
-const data_space = @import("data_space.zig");
-const variant = @import("variant.zig");
-const icon_edit = @import("icon_edit.zig");
-const heap = @import("heap.zig");
 const codes = @import("../catalog/codes.zig");
+const data_space = @import("data_space.zig");
+const doc_file = @import("../doc.zig");
+const heap = @import("heap.zig");
+const icon_edit = @import("icon_edit.zig");
+const std = @import("std");
+const types = @import("types.zig");
+const variant = @import("variant.zig");
 const Tag = codes.Tag;
 const Builder = @import("../builder.zig").Builder;
 const Table = api.Table;

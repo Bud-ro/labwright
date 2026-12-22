@@ -1,5 +1,5 @@
-const std = @import("std");
 const law = @import("law.zig");
+const std = @import("std");
 const Ctx = law.Ctx;
 const enc = law.internal.text.encoding;
 const utf8 = law.internal.text.utf8;

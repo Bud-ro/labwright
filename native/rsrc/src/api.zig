@@ -6,20 +6,20 @@ const std = @import("std");
 /// DRAFT: The vocabulary the declarations are written in.
 pub const table = @import("table.zig");
 
-pub const header = @import("api/header.zig");
+pub const catalog = @import("api/catalog.zig");
 pub const contracts = @import("api/contracts.zig");
-pub const reading = @import("api/reading.zig");
-pub const writing = @import("api/writing.zig");
-pub const editing = @import("api/editing.zig");
-pub const tables = @import("api/tables.zig");
 pub const derived_where_to_start = @import("api/derived.zig");
+pub const editing = @import("api/editing.zig");
+pub const functions = @import("api/functions.zig");
+pub const header = @import("api/header.zig");
+pub const reading = @import("api/reading.zig");
+pub const stored_declared_sections = @import("api/stored/declared_sections.zig");
+pub const stored_links = @import("api/stored/links.zig");
 pub const stored_the_container = @import("api/stored/container.zig");
 pub const stored_the_heaps = @import("api/stored/heaps.zig");
 pub const stored_types = @import("api/stored/types.zig");
-pub const stored_links = @import("api/stored/links.zig");
-pub const stored_declared_sections = @import("api/stored/declared_sections.zig");
-pub const catalog = @import("api/catalog.zig");
-pub const functions = @import("api/functions.zig");
+pub const tables = @import("api/tables.zig");
+pub const writing = @import("api/writing.zig");
 
 /// DRAFT: The headings of the header, in order.
 pub const headings = .{ contracts, reading, writing, editing, tables, derived_where_to_start, stored_the_container, stored_the_heaps, stored_types, stored_links, stored_declared_sections, catalog, functions };

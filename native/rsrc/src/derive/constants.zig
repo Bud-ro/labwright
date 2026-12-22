@@ -1,14 +1,14 @@
 //! DRAFT: Builds `constant` and `derived_word`: the value of each diagram constant and of each control's
 //! default, read by its type, then the elements and members of both.
 
-const std = @import("std");
 const api = @import("../api.zig");
+const cat = @import("../catalog/classes.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
-const cat = @import("../catalog/classes.zig");
-const types = @import("../section/types.zig");
-const type_view = @import("type_view.zig");
 const paths = @import("paths.zig");
+const std = @import("std");
+const type_view = @import("type_view.zig");
+const types = @import("../section/types.zig");
 const ObjectGraph = graph.ObjectGraph;
 const Span = api.Span;
 const Ref = api.Ref;

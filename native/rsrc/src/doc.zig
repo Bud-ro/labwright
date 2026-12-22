@@ -2,12 +2,12 @@
 //! point into. `Doc` gives stored tables as held and derived tables through `derive/lazy.zig`;
 //! `builder.zig` makes it from the rows a parse fills.
 
-const std = @import("std");
 const api = @import("api.zig");
-const lazy = @import("derive/lazy.zig");
-const keys = @import("keys.zig");
 const emit_file = @import("container/emit.zig");
+const keys = @import("keys.zig");
+const lazy = @import("derive/lazy.zig");
 const parse = @import("container/parse.zig").parseFile;
+const std = @import("std");
 const Table = api.Table;
 const Span = api.Span;
 const Refs = std.atomic.Value(u32);

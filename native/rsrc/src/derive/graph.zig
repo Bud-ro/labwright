@@ -2,13 +2,13 @@
 //! its children and references, and lookup by oid. One is built per document and shared by the groups
 //! that read it.
 
-const std = @import("std");
-const api = @import("../api.zig");
-const doc_file = @import("../doc.zig");
 const adopt = @import("../section/adopt.zig");
-const codes = @import("../catalog/codes.zig");
-const types = @import("../section/types.zig");
+const api = @import("../api.zig");
 const cat = @import("../catalog/classes.zig");
+const codes = @import("../catalog/codes.zig");
+const doc_file = @import("../doc.zig");
+const std = @import("std");
+const types = @import("../section/types.zig");
 const Doc = doc_file.Doc;
 const Span = api.Span;
 const gpa = doc_file.gpa;

@@ -1,11 +1,11 @@
 //! DRAFT: Builds `structure`, `frame` and `case_range`: each loop, case structure, sequence and the like of a
 //! diagram, its frames, and the selector values that choose each frame.
 
-const std = @import("std");
 const api = @import("../api.zig");
+const cat = @import("../catalog/classes.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
-const cat = @import("../catalog/classes.zig");
+const std = @import("std");
 const ObjectGraph = graph.ObjectGraph;
 const gpa = doc_file.gpa;
 const none = api.none;

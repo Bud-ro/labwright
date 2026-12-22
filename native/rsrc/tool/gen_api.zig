@@ -60,8 +60,8 @@
 //!     optional_out, length, capacity or consumed; a length or capacity names its "of" parameter),
 //!     and "statuses" the lw_status values it returns besides success.
 
-const std = @import("std");
 const lw = @import("labwright_rsrc");
+const std = @import("std");
 const api = lw.api;
 const table = api.table;
 const Table = api.Table;

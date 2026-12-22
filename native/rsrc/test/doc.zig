@@ -1,5 +1,5 @@
-const std = @import("std");
 const lw = @import("labwright_rsrc");
+const std = @import("std");
 const testing = std.testing;
 const gpa = testing.allocator;
 const rsrc = @import("fixtures/rsrc.zig");

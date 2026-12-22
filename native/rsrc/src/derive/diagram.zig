@@ -3,23 +3,23 @@
 //! joins their results, such as wire ends to terminals and panel terminals to controls, and settles
 //! the document's text encoding into `summary`.
 
-const std = @import("std");
 const api = @import("../api.zig");
-const doc_file = @import("../doc.zig");
-const ObjectGraph = @import("graph.zig").ObjectGraph;
 const attach_file = @import("attach.zig");
-const structures_file = @import("structures.zig");
+const carrier = @import("wire/carrier.zig");
 const constants_file = @import("constants.zig");
 const controls_file = @import("controls.zig");
-const nodes_file = @import("nodes.zig");
-const wires_file = @import("wire/wires.zig");
+const doc_file = @import("../doc.zig");
 const draw = @import("draw.zig");
-const carrier = @import("wire/carrier.zig");
-const paths = @import("paths.zig");
-const texts_file = @import("texts.zig");
-const summary = @import("summary.zig");
-const utf8_text = @import("utf8_text.zig");
 const encoding = @import("../text/encoding.zig");
+const nodes_file = @import("nodes.zig");
+const ObjectGraph = @import("graph.zig").ObjectGraph;
+const paths = @import("paths.zig");
+const std = @import("std");
+const structures_file = @import("structures.zig");
+const summary = @import("summary.zig");
+const texts_file = @import("texts.zig");
+const utf8_text = @import("utf8_text.zig");
+const wires_file = @import("wire/wires.zig");
 const Doc = doc_file.Doc;
 const Block = doc_file.Block;
 const Table = api.Table;

@@ -3,16 +3,16 @@
 //! wherever the file breaks a rule. Each section body is inflated when compressed, then framed as a
 //! heap, read as an inner file, or kept as `opaque` for `section/adopt.zig` to decode.
 
-const std = @import("std");
+const adopt = @import("../section/adopt.zig");
 const api = @import("../api.zig");
-const rules = @import("../rules.zig");
+const Builder = @import("../builder.zig").Builder;
 const doc_file = @import("../doc.zig");
 const heap = @import("../section/heap.zig");
-const zlib = @import("zlib.zig");
 const png = @import("png.zig");
-const adopt = @import("../section/adopt.zig");
+const rules = @import("../rules.zig");
+const std = @import("std");
 const types = @import("../section/types.zig");
-const Builder = @import("../builder.zig").Builder;
+const zlib = @import("zlib.zig");
 const Doc = doc_file.Doc;
 const gpa = doc_file.gpa;
 

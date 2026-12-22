@@ -1,10 +1,10 @@
 //! DRAFT: The UTF-8 text of every span of a document's rows whose bytes are not all ASCII, decoded by the
 //! document's text encoding.
-const std = @import("std");
-const builtin = @import("builtin");
 const api = @import("../api.zig");
-const schema = @import("../schema.zig");
+const builtin = @import("builtin");
 const doc_file = @import("../doc.zig");
+const schema = @import("../schema.zig");
+const std = @import("std");
 const utf8 = @import("../text/utf8.zig");
 const Doc = doc_file.Doc;
 const Table = api.Table;

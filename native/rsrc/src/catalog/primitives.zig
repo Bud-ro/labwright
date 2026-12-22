@@ -2,10 +2,10 @@
 //! and where the name comes from, and where a wire meets a terminal of a node drawn at one size. Also
 //! the type code that a primitive's output is known to carry.
 
-const std = @import("std");
 const api = @import("../api.zig");
-const types = @import("../section/types.zig");
 const pool = @import("pool.zig");
+const std = @import("std");
+const types = @import("../section/types.zig");
 
 pub const unknown_offset = -0x8000;
 
