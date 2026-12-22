@@ -60,7 +60,7 @@ test "a two-endpoint route walks its bends and closes on the far end" {
     var t: route.Two = .{ .point_count = 0, .direction = null };
     try testing.expect(route.decodeTwo(&.{ 4, right, 0, 1, 20, 0xff, 0x00, 0x05 }, &t));
     try testing.expectEqual(2, t.n_lengths);
-    var b: route.Bends = .{ .direction = .right, .closing_horizontal = false, .closing_sign = 0 };
+    var b: route.Bends = .{ .direction = .right, .closing_axis = .y, .closing_sign = 0 };
     try testing.expect(route.closed(&t, .{ .x = 0, .y = 0 }, .{ .x = 10, .y = 5 }, &b));
     try testing.expectEqualSlices(route.Point, &.{ .{ .x = 0, .y = 0 }, .{ .x = 20, .y = 0 }, .{ .x = 20, .y = 5 }, .{ .x = 10, .y = 5 } }, b.slice());
     try testing.expect(!route.closed(&t, .{ .x = 0, .y = 0 }, .{ .x = 30, .y = 5 }, &b));

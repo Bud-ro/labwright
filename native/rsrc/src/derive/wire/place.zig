@@ -11,6 +11,7 @@ const storage = @import("../../storage.zig");
 const wires = @import("../wires.zig");
 const Rect = ObjectGraph.Rect;
 const Point = route.Point;
+const Axis = route.Axis;
 const gpa = storage.gpa;
 const none = schema.none;
 
@@ -93,10 +94,6 @@ fn travel(from: Point, to: Point) Point {
     return .{ .x = sign(to.x -% from.x), .y = sign(to.y -% from.y) };
 }
 
-fn axisStep(horizontal: bool, s: i32) Point {
-    return if (horizontal) .{ .x = s, .y = 0 } else .{ .x = 0, .y = s };
-}
-
 const Placer = struct {
     graph: *const ObjectGraph,
     attach: *const attach.Index,
@@ -133,15 +130,11 @@ const Placer = struct {
         return if (e == none) none else p.graph.parent(e);
     }
 
-    fn inkEdge(p: *const Placer, object: u32, horizontal: bool, cross: i32, s: i32) ?i32 {
+    fn inkEdge(p: *const Placer, object: u32, axis: Axis, cross: i32, s: i32) ?i32 {
         if (object == none or meet.iconKey(p.graph, object) == null) return null;
         const b = p.graph.bounds(object) orelse return null;
-        if (horizontal) {
-            if (cross < b.top or cross >= b.bottom) return null;
-            return if (s >= 0) b.left else b.right;
-        }
-        if (cross < b.left or cross >= b.right) return null;
-        return if (s >= 0) b.top else b.bottom;
+        if (!axis.other().spans(b, cross)) return null;
+        return if (s >= 0) axis.low(b) else axis.high(b);
     }
 
     fn wireAttachPoint(p: *const Placer, e: u32) ?Point {
@@ -168,17 +161,15 @@ const Placer = struct {
         const pts = p.pts.items;
         const e = p.objectAt(wire, 0);
         const t = meet.primitiveTerminal(p.graph, e) orelse p.terminalPoint(e, p.anchorOf(wire, 0));
-        const tx: ?i32 = if (t) |q| q.x else null;
-        const ty: ?i32 = if (t) |q| q.y else null;
+        const axis = Axis.of(slack.x != 0);
         const head = pts[0];
-        const slide: ?i32 = if (slack.x != 0) (if (tx) |v| v -% head.x else null) else (if (ty) |v| v -% head.y else null);
-        const resolved = tx != null and ty != null and slide != null and slide.? *% (slack.x +% slack.y) >= 0 and
-            (if (slack.x != 0) head.y == ty.? else head.x == tx.?);
-        if (!resolved) {
+        const along = if (t) |q| axis.along(q) else null;
+        const across = if (t) |q| axis.across(q) else null;
+        if (along == null or across != axis.across(head) or (along.? -% axis.along(head)) *% axis.along(slack) < 0) {
             p.pts.clearRetainingCapacity();
             return;
         }
-        const d: Point = if (slack.x != 0) .{ .x = slide.?, .y = 0 } else .{ .x = 0, .y = slide.? };
+        const d = axis.step(along.? -% axis.along(head));
         for (pts[0 .. pts.len - 1]) |*q| q.* = .{ .x = q.x +% d.x, .y = q.y +% d.y };
     }
 
@@ -199,38 +190,27 @@ const Placer = struct {
         const pts = p.pts.items;
         const last = pts[pts.len - 1];
         if (path.closing) |step| {
-            const horizontal = step.x != 0;
-            const sgn = step.x +% step.y;
-            const face = p.inkEdge(far_obj, horizontal, if (horizontal) last.y else last.x, sgn);
-            const from = if (horizontal) last.x else last.y;
+            const axis = Axis.of(step.x != 0);
+            const sgn = axis.along(step);
+            const face = p.inkEdge(far_obj, axis, axis.across(last), sgn);
+            const from = axis.along(last);
             const ahead = if (face) |f| (f -% from) *% sgn > 0 else false;
-            const at = if (ahead) face.? else from +% sgn;
-            try p.pts.append(gpa, if (horizontal) .{ .x = at, .y = last.y } else .{ .x = last.x, .y = at });
+            try p.pts.append(gpa, axis.moveTo(last, if (ahead) face.? else from +% sgn));
             p.tips[1].placed = if (ahead) .face else .closing;
             if (!ahead) {
-                const near = if (horizontal) (if (sgn > 0) sink.left else sink.right) else (if (sgn > 0) sink.top else sink.bottom);
+                const near = if (sgn > 0) axis.low(sink) else axis.high(sink);
                 p.tips[1].behind = (near -% from) *% sgn <= 0;
             }
             return;
         }
-        const mid = center(sink);
         const prior = pts[pts.len - 2];
-        if (last.y == prior.y) {
-            const s: i32 = if (last.x >= prior.x) 1 else -1;
-            const edge = p.inkEdge(far_obj, true, last.y, s);
-            const at = edge orelse mid.x;
-            if (at != prior.x) {
-                pts[pts.len - 1] = .{ .x = at, .y = last.y };
-                p.tips[1].placed = if (edge != null) .face else .center;
-            }
-        } else {
-            const s: i32 = if (last.y >= prior.y) 1 else -1;
-            const edge = p.inkEdge(far_obj, false, last.x, s);
-            const at = edge orelse mid.y;
-            if (at != prior.y) {
-                pts[pts.len - 1] = .{ .x = last.x, .y = at };
-                p.tips[1].placed = if (edge != null) .face else .center;
-            }
+        const axis = Axis.of(last.y == prior.y);
+        const s: i32 = if (axis.along(last) >= axis.along(prior)) 1 else -1;
+        const edge = p.inkEdge(far_obj, axis, axis.across(last), s);
+        const at = edge orelse axis.along(center(sink));
+        if (at != axis.along(prior)) {
+            pts[pts.len - 1] = axis.moveTo(last, at);
+            p.tips[1].placed = if (edge != null) .face else .center;
         }
     }
 
@@ -242,25 +222,24 @@ const Placer = struct {
         const e = pts[at];
         const next = if (head) pts[1] else pts[pts.len - 2];
         if (!holds(a, e)) return;
-        const horizontal = e.y == next.y;
-        if (!horizontal and e.x != next.x) return;
-        const s = if (horizontal) sign(next.x -% e.x) else sign(next.y -% e.y);
+        const axis = Axis.of(e.y == next.y);
+        if (axis.across(e) != axis.across(next)) return;
+        const ea = axis.along(e);
+        const na = axis.along(next);
+        const s = sign(na -% ea);
         if (s == 0) return;
-        const ea = if (horizontal) e.x else e.y;
-        const na = if (horizontal) next.x else next.y;
         var best: ?i32 = null;
         for (p.heap.furniture.items) |f| {
-            if (f.left < a.left or f.top < a.top or f.right > a.right or f.bottom > a.bottom) continue;
-            if (if (horizontal) e.y < f.top or e.y >= f.bottom else e.x < f.left or e.x >= f.right) continue;
+            if (!contains(a, f) or !axis.other().spans(f, axis.across(e))) continue;
             if (holds(f, e)) return;
-            const near = if (horizontal) (if (s > 0) f.left else f.right -% 1) else (if (s > 0) f.top else f.bottom -% 1);
+            const near = if (s > 0) axis.low(f) else axis.high(f) -% 1;
             const along = (near -% ea) *% s;
             const limit = (na -% ea) *% s;
             if (along <= 0 or along > limit) continue;
             if (best == null or along < (best.? -% ea) *% s) best = near;
         }
         const b = best orelse return;
-        pts[at] = if (horizontal) .{ .x = b, .y = e.y } else .{ .x = e.x, .y = b };
+        pts[at] = axis.moveTo(e, b);
         p.tips[if (head) 0 else 1].placed = .face;
     }
 
@@ -269,20 +248,17 @@ const Placer = struct {
         while (k < points.len) : (k += 1) {
             const a = points[k - 1];
             const b = points[k];
-            const horizontal = a.y == b.y;
-            const lo = if (horizontal) @min(a.x, b.x) else @min(a.y, b.y);
-            const hi = if (horizontal) @max(a.x, b.x) else @max(a.y, b.y);
+            const axis = Axis.of(a.y == b.y);
+            const lo = @min(axis.along(a), axis.along(b));
+            const hi = @max(axis.along(a), axis.along(b));
             var at = lo;
             var progressed = true;
             while (at <= hi and progressed) {
                 progressed = false;
                 for (p.heap.cover.items) |box| {
-                    const cross_ok = if (horizontal) a.y >= box.top and a.y < box.bottom else a.x >= box.left and a.x < box.right;
-                    if (!cross_ok) continue;
-                    const box_lo = if (horizontal) box.left else box.top;
-                    const box_hi = if (horizontal) box.right else box.bottom;
-                    if (box_lo <= at +% 1 and box_hi > at) {
-                        at = box_hi;
+                    if (!axis.other().spans(box, axis.across(a))) continue;
+                    if (axis.low(box) <= at +% 1 and axis.high(box) > at) {
+                        at = axis.high(box);
                         progressed = true;
                     }
                 }
@@ -307,16 +283,16 @@ const Placer = struct {
     fn straightStub(p: *Placer, wire: lw.diagram.Wire, r: *const route.Two) error{OutOfMemory}!void {
         const dir = r.direction orelse return;
         if (r.point_count != 2 or wire.ends.count != 2) return;
-        const horizontal = dir.dy() == 0;
+        const axis = dir.axis();
         var cross: ?i32 = null;
         var distinct: u32 = 0;
         for (0..2) |i| {
             var v: ?i32 = null;
             if (p.meetsOf(wire, i)) |m| if (m.positive()) {
-                v = if (horizontal) m.top +% @divTrunc(m.bottom -% m.top, 2) else m.left +% @divTrunc(m.right -% m.left, 2);
+                v = axis.across(midpoint(m));
             };
             if (v == null) {
-                if (meet.primitiveTerminal(p.graph, p.objectAt(wire, i))) |t| v = if (horizontal) t.y else t.x;
+                if (meet.primitiveTerminal(p.graph, p.objectAt(wire, i))) |t| v = axis.across(t);
             }
             const value = v orelse continue;
             if (cross == null) {
@@ -327,34 +303,33 @@ const Placer = struct {
         if (distinct != 1) return;
         const at = cross.?;
         const low_end: usize = if (dir.dx() > 0 or dir.dy() > 0) 0 else 1;
-        const lo = p.visibleBound(wire, low_end, horizontal, at, true) orelse return;
-        const hi = p.visibleBound(wire, 1 - low_end, horizontal, at, false) orelse return;
+        const lo = p.visibleBound(wire, low_end, axis, at, true) orelse return;
+        const hi = p.visibleBound(wire, 1 - low_end, axis, at, false) orelse return;
         if (lo.at > hi.at and !(lo.icon or hi.icon)) return;
         p.tipsAt(low_end, 1 - low_end, .stub_straight);
         const along: Point = .{ .x = dir.dx(), .y = dir.dy() };
         for (&p.tips) |*t| {
             t.heading = if (t.end == 1) along else .{ .x = -along.x, .y = -along.y };
         }
-        if (horizontal) try p.leg(&.{ .{ .x = lo.at, .y = at }, .{ .x = hi.at, .y = at } }) else try p.leg(&.{ .{ .x = at, .y = lo.at }, .{ .x = at, .y = hi.at } });
+        try p.leg(&.{ axis.point(lo.at, at), axis.point(hi.at, at) });
     }
 
     const Bound = struct { at: i32, icon: bool = false };
 
-    fn visibleBound(p: *const Placer, wire: lw.diagram.Wire, i: usize, horizontal: bool, cross: i32, low_side: bool) ?Bound {
+    fn visibleBound(p: *const Placer, wire: lw.diagram.Wire, i: usize, axis: Axis, cross: i32, low_side: bool) ?Bound {
         if (p.meetsOf(wire, i)) |m| if (m.positive()) {
-            return .{ .at = if (horizontal) (if (low_side) m.right else m.left -% 1) else (if (low_side) m.bottom else m.top -% 1) };
+            return .{ .at = if (low_side) axis.high(m) else axis.low(m) -% 1 };
         };
         const o = p.owner(p.objectAt(wire, i));
         if (o == none) return null;
-        if (p.inkEdge(o, horizontal, cross, if (low_side) -1 else 1)) |edge| return .{ .at = if (low_side) edge else edge -% 1, .icon = true };
+        if (p.inkEdge(o, axis, cross, if (low_side) -1 else 1)) |edge| return .{ .at = if (low_side) edge else edge -% 1, .icon = true };
         const b = p.graph.bounds(o) orelse return null;
-        const in_span = if (horizontal) cross >= b.top and cross < b.bottom else cross >= b.left and cross < b.right;
-        if (!in_span) return null;
-        return .{ .at = if (horizontal) (if (low_side) b.right else b.left -% 1) else (if (low_side) b.bottom else b.top -% 1) };
+        if (!axis.other().spans(b, cross)) return null;
+        return .{ .at = if (low_side) axis.high(b) else axis.low(b) -% 1 };
     }
 
     fn closingSign(r: *const route.Two, dir: route.Direction) i32 {
-        return if (r.n_signs == 0) dir.dx() + dir.dy() else r.signs[r.n_signs - 1];
+        return if (r.n_signs == 0) dir.sign() else r.signs[r.n_signs - 1];
     }
 
     fn threePointStub(p: *Placer, wire: lw.diagram.Wire, r: *const route.Two) error{OutOfMemory}!void {
@@ -375,40 +350,29 @@ const Placer = struct {
             const head_box = p.graph.bounds(head_owner) orelse return;
             const start = midpoint(a);
             const bend: Point = .{ .x = start.x +% dir.dx() *% len0, .y = start.y +% dir.dy() *% len0 };
-            const closing_horizontal = dir.dx() == 0;
-            const arrival = if (closing_horizontal) bend.y else bend.x;
-            const cataloged: ?i32 = if (terminal) |t| (if (closing_horizontal) t.y else t.x) else null;
-            const vis: Point = .{
-                .x = if (dir.dx() == 0) start.x else (if (dir.dx() > 0) a.right else a.left -% 1),
-                .y = if (dir.dy() == 0) start.y else (if (dir.dy() > 0) a.bottom else a.top -% 1),
-            };
+            const first_leg = dir.axis();
+            const last_leg = first_leg.other();
+            const arrival = last_leg.across(bend);
+            const cataloged: ?i32 = if (terminal) |t| last_leg.across(t) else null;
+            const vis = first_leg.moveTo(start, if (dir.sign() > 0) first_leg.high(a) else first_leg.low(a) -% 1);
             if (cataloged != null and cataloged.? == arrival) {
-                const edge = p.inkEdge(head_owner, closing_horizontal, arrival, closing) orelse return;
-                const far = edge -% closing;
+                const edge = p.inkEdge(head_owner, last_leg, arrival, closing) orelse return;
                 p.tipsAt(tail, head, .stub_bent);
-                p.tips[1].heading = axisStep(closing_horizontal, closing);
-                try p.leg(&.{ vis, bend, if (closing_horizontal) .{ .x = far, .y = bend.y } else .{ .x = bend.x, .y = far } });
+                p.tips[1].heading = last_leg.step(closing);
+                try p.leg(&.{ vis, bend, last_leg.moveTo(bend, edge -% closing) });
                 return;
             }
-            const prim: ?i32 = if (terminal) |t| (if (dir.dx() == 0) t.y else t.x) else null;
-            if (prim) |pc| {
-                const closing_cross = pc +% (dir.dx() +% dir.dy()) *% len0;
-                const attach_cross = if (dir.dx() == 0) start.y else start.x;
-                const to_attach: i32 = if (dir.dx() == 0)
-                    (if (start.x >= head_box.right) 1 else if (start.x < head_box.left) -1 else 0)
-                else
-                    (if (start.y >= head_box.bottom) 1 else if (start.y < head_box.top) -1 else 0);
-                if (closing_cross == attach_cross and closing == to_attach) {
-                    const edge = p.inkEdge(head_owner, dir.dx() == 0, closing_cross, -closing) orelse return;
-                    const near = if (dir.dx() == 0) (if (closing > 0) a.left -% 1 else a.right) else (if (closing > 0) a.top -% 1 else a.bottom);
+            if (cataloged) |pc| {
+                const closing_cross = pc +% dir.sign() *% len0;
+                const along = last_leg.along(start);
+                const to_attach: i32 = if (along >= last_leg.high(head_box)) 1 else if (along < last_leg.low(head_box)) -1 else 0;
+                if (closing_cross == last_leg.across(start) and closing == to_attach) {
+                    const edge = p.inkEdge(head_owner, last_leg, closing_cross, -closing) orelse return;
+                    const near = if (closing > 0) last_leg.low(a) -% 1 else last_leg.high(a);
                     p.tipsAt(head, tail, .stub_bent);
-                    p.tips[0].heading = axisStep(dir.dx() == 0, -closing);
-                    p.tips[1].heading = axisStep(dir.dx() == 0, closing);
-                    if (dir.dx() == 0) {
-                        try p.leg(&.{ .{ .x = edge, .y = closing_cross }, .{ .x = near, .y = closing_cross } });
-                    } else {
-                        try p.leg(&.{ .{ .x = closing_cross, .y = edge }, .{ .x = closing_cross, .y = near } });
-                    }
+                    p.tips[0].heading = last_leg.step(-closing);
+                    p.tips[1].heading = last_leg.step(closing);
+                    try p.leg(&.{ last_leg.point(edge, closing_cross), last_leg.point(near, closing_cross) });
                     return;
                 }
             }
@@ -430,22 +394,21 @@ const Placer = struct {
             const pts = bends.slice();
             for (pts[1..]) |b| if (!holds(a, b)) return;
             const last = pts[pts.len - 1];
-            const ch = bends.closing_horizontal;
+            const axis = bends.closing_axis;
             const s = bends.closing_sign;
-            const arrival = if (ch) last.y else last.x;
+            const arrival = axis.across(last);
             const he = p.objectAt(wire, pair[1]);
             const t = meet.primitiveTerminal(p.graph, he) orelse return;
-            const cataloged = (if (ch) t.y else t.x) orelse return;
+            const cataloged = axis.across(t) orelse return;
             if (cataloged != arrival) return;
             const ho = p.owner(he);
             if (ho == none) return;
-            const edge = p.inkEdge(ho, ch, arrival, s) orelse return;
-            const terminus = edge -% s;
-            const border = if (ch) (if (s > 0) a.right else a.left -% 1) else (if (s > 0) a.bottom else a.top -% 1);
+            const edge = p.inkEdge(ho, axis, arrival, s) orelse return;
+            const border = if (s > 0) axis.high(a) else axis.low(a) -% 1;
             p.tipsAt(pair[0], pair[1], .stub_straight);
-            p.tips[0].heading = axisStep(ch, -s);
-            p.tips[1].heading = axisStep(ch, s);
-            if (ch) try p.leg(&.{ .{ .x = border, .y = arrival }, .{ .x = terminus, .y = arrival } }) else try p.leg(&.{ .{ .x = arrival, .y = border }, .{ .x = arrival, .y = terminus } });
+            p.tips[0].heading = axis.step(-s);
+            p.tips[1].heading = axis.step(s);
+            try p.leg(&.{ axis.point(border, arrival), axis.point(edge -% s, arrival) });
             return;
         }
     }
@@ -453,9 +416,9 @@ const Placer = struct {
     fn containerFaceStub(p: *Placer, wire: lw.diagram.Wire, r: *const route.Two) error{OutOfMemory}!void {
         const dir = r.direction orelse return;
         if (wire.ends.count != 2) return;
-        const ch = if (r.point_count == 2) dir.horizontal() else if (r.point_count % 2 == 0) dir.horizontal() else !dir.horizontal();
+        const axis = if (r.point_count % 2 == 0) dir.axis() else dir.axis().other();
         const cs: i32 = if (r.point_count > 2 and r.n_signs == 0) 0 else closingSign(r, dir);
-        const toward = r.point_count == 2 or (dir.horizontal() == ch and dir.dx() + dir.dy() == -cs);
+        const toward = r.point_count == 2 or (dir.axis() == axis and dir.sign() == -cs);
         if (cs == 0 or !toward) return;
         for ([_][2]usize{ .{ 0, 1 }, .{ 1, 0 } }) |pair| {
             const exact_end = pair[0];
@@ -464,41 +427,26 @@ const Placer = struct {
             if (exact.width() <= 0 or exact.width() > exact_max or exact.height() <= 0 or exact.height() > exact_max) continue;
             if (container.width() < container_min or container.height() < container_min) continue;
             const ap = p.wireAttachPoint(p.objectAt(wire, exact_end)) orelse continue;
+            const cross = axis.across(ap);
+            if (cross <= axis.other().low(container) or cross >= axis.other().high(container)) continue;
             var to_exact: i32 = undefined;
-            var cross: i32 = undefined;
             var lo: i32 = undefined;
             var hi: i32 = undefined;
-            if (ch) {
-                cross = ap.y;
-                if (cross <= container.top or cross >= container.bottom) continue;
-                if (container.right <= exact.left) {
-                    to_exact = 1;
-                    lo = container.right;
-                    hi = exact.left -% 1;
-                } else if (exact.right <= container.left) {
-                    to_exact = -1;
-                    lo = exact.right;
-                    hi = container.left -% 1;
-                } else continue;
-            } else {
-                cross = ap.x;
-                if (cross <= container.left or cross >= container.right) continue;
-                if (container.bottom <= exact.top) {
-                    to_exact = 1;
-                    lo = container.bottom;
-                    hi = exact.top -% 1;
-                } else if (exact.bottom <= container.top) {
-                    to_exact = -1;
-                    lo = exact.bottom;
-                    hi = container.top -% 1;
-                } else continue;
-            }
+            if (axis.high(container) <= axis.low(exact)) {
+                to_exact = 1;
+                lo = axis.high(container);
+                hi = axis.low(exact) -% 1;
+            } else if (axis.high(exact) <= axis.low(container)) {
+                to_exact = -1;
+                lo = axis.high(exact);
+                hi = axis.low(container) -% 1;
+            } else continue;
             const want: i32 = if (r.point_count == 2) (if (exact_end == 0) -to_exact else to_exact) else to_exact;
             if (cs != want or lo > hi) continue;
             if (to_exact == 1) p.tipsAt(pair[1], exact_end, .stub_straight) else p.tipsAt(exact_end, pair[1], .stub_straight);
-            p.tips[0].heading = axisStep(ch, -1);
-            p.tips[1].heading = axisStep(ch, 1);
-            if (ch) try p.leg(&.{ .{ .x = lo, .y = cross }, .{ .x = hi, .y = cross } }) else try p.leg(&.{ .{ .x = cross, .y = lo }, .{ .x = cross, .y = hi } });
+            p.tips[0].heading = axis.step(-1);
+            p.tips[1].heading = axis.step(1);
+            try p.leg(&.{ axis.point(lo, cross), axis.point(hi, cross) });
             return;
         }
     }

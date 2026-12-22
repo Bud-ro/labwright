@@ -126,9 +126,9 @@ fn closesOnMeasuredAxis(x: *const attach.Index, r: *const route.Two, ends: *cons
     const box = ends.anchor[1] orelse return false;
     const t = meet.primitiveTerminal(x.graph, ends.rows[1]) orelse return false;
     if (!route.walkBends(r, head, out)) return false;
-    const face_x = if (out.closing_sign > 0) box.left else box.right -% 1;
-    const face_y = if (out.closing_sign > 0) box.top else box.bottom -% 1;
-    const destination: Point = if (out.closing_horizontal) .{ .x = face_x, .y = t.y orelse return false } else .{ .x = t.x orelse return false, .y = face_y };
+    const axis = out.closing_axis;
+    const face = if (out.closing_sign > 0) axis.low(box) else axis.high(box) -% 1;
+    const destination = axis.point(face, axis.across(t) orelse return false);
     return route.closed(r, head, destination, out);
 }
 

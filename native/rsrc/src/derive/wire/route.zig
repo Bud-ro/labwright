@@ -15,6 +15,53 @@ pub const Point = struct {
     }
 };
 
+/// DRAFT: One axis of the diagram, so that a rule about travel along a line is written once for both
+/// orientations. Coordinates along an axis grow from `low` to `high` of a rectangle.
+pub const Axis = enum {
+    x,
+    y,
+
+    pub fn of(horizontal: bool) Axis {
+        return if (horizontal) .x else .y;
+    }
+
+    pub fn other(a: Axis) Axis {
+        return if (a == .x) .y else .x;
+    }
+
+    pub fn along(a: Axis, p: anytype) @TypeOf(p.x) {
+        return if (a == .x) p.x else p.y;
+    }
+
+    pub fn across(a: Axis, p: anytype) @TypeOf(p.x) {
+        return if (a == .x) p.y else p.x;
+    }
+
+    pub fn point(a: Axis, at: i32, cross: i32) Point {
+        return if (a == .x) .{ .x = at, .y = cross } else .{ .x = cross, .y = at };
+    }
+
+    pub fn moveTo(a: Axis, p: Point, at: i32) Point {
+        return a.point(at, a.across(p));
+    }
+
+    pub fn step(a: Axis, s: i32) Point {
+        return a.point(s, 0);
+    }
+
+    pub fn low(a: Axis, r: Rect) i32 {
+        return if (a == .x) r.left else r.top;
+    }
+
+    pub fn high(a: Axis, r: Rect) i32 {
+        return if (a == .x) r.right else r.bottom;
+    }
+
+    pub fn spans(a: Axis, r: Rect, at: i32) bool {
+        return at >= a.low(r) and at < a.high(r);
+    }
+};
+
 const max_points = 256;
 pub const max_point_count = std.math.maxInt(u8);
 pub const max_branch_runs = max_point_count - 1;
@@ -56,8 +103,12 @@ pub const Direction = enum(u8) {
         };
     }
 
-    pub fn horizontal(d: Direction) bool {
-        return d.dy() == 0;
+    pub fn axis(d: Direction) Axis {
+        return .of(d.dy() == 0);
+    }
+
+    pub fn sign(d: Direction) i32 {
+        return d.dx() + d.dy();
     }
 
     fn reverse(d: Direction) Direction {
@@ -202,7 +253,7 @@ pub const Bends = struct {
     points: [max_points + 2]Point = undefined,
     n: u32 = 0,
     direction: Direction,
-    closing_horizontal: bool,
+    closing_axis: Axis,
     closing_sign: i32,
     closing_step: ?Point = null,
     head_slack: ?Point = null,
@@ -220,10 +271,9 @@ pub const Bends = struct {
 
 pub fn walkBends(r: *const Two, origin: Point, out: *Bends) bool {
     const direction = r.direction orelse return false;
-    var x = origin.x;
-    var y = origin.y;
-    var horizontal = direction.horizontal();
-    var sign = direction.dx() + direction.dy();
+    var at = origin;
+    var axis = direction.axis();
+    var sign = direction.sign();
     out.n = 0;
     out.closing_step = null;
     out.head_slack = null;
@@ -231,13 +281,13 @@ pub fn walkBends(r: *const Two, origin: Point, out: *Bends) bool {
     out.push(origin);
     for (0..r.n_lengths) |k| {
         if (k > 0) sign = r.signs[k - 1];
-        if (horizontal) x +%= r.lengths[k] *% sign else y +%= r.lengths[k] *% sign;
-        out.push(.{ .x = x, .y = y });
-        horizontal = !horizontal;
+        at = axis.moveTo(at, axis.along(at) +% r.lengths[k] *% sign);
+        out.push(at);
+        axis = axis.other();
     }
     out.direction = direction;
-    out.closing_horizontal = horizontal;
-    out.closing_sign = if (r.n_signs == 0) direction.dx() + direction.dy() else r.signs[r.n_signs - 1];
+    out.closing_axis = axis;
+    out.closing_sign = if (r.n_signs == 0) direction.sign() else r.signs[r.n_signs - 1];
     return true;
 }
 
@@ -255,8 +305,9 @@ pub fn closed(r: *const Two, start: ?Point, destination: ?Point, out: *Bends) bo
     }
     if (!walkBends(r, s, out)) return false;
     const tail = out.points[out.n - 1];
-    if (if (out.closing_horizontal) tail.y != d.y else tail.x != d.x) return false;
-    const along = if (out.closing_horizontal) d.x -% tail.x else d.y -% tail.y;
+    const axis = out.closing_axis;
+    if (axis.across(tail) != axis.across(d)) return false;
+    const along = axis.along(d) -% axis.along(tail);
     if (along != 0 and std.math.sign(along) != out.closing_sign) return false;
     if (along != 0) out.push(d);
     return true;
@@ -267,29 +318,17 @@ pub fn walkAnchored(r: *const Two, anchor: Point, anchored_index: u32, far: Rect
     if (anchored_index == 0) {
         if (!walkBends(r, anchor, out)) return false;
         const sign = out.closing_sign;
+        const axis = out.closing_axis;
         const tail = out.points[out.n - 1];
-        var terminus: Point = undefined;
-        if (out.closing_horizontal) {
-            if (tail.y < far.top or tail.y >= far.bottom) return false;
-            const tx = if (sign > 0) far.left else far.right -% 1;
-            if ((tx -% tail.x) *% sign < 0) {
-                const ahead = tail.x +% sign;
-                if (out.n < 2 or tail.x < far.left or tail.x >= far.right or ahead < far.left or ahead >= far.right) return false;
-                out.closing_step = .{ .x = sign, .y = 0 };
-                return true;
-            }
-            terminus = .{ .x = tx, .y = tail.y };
-        } else {
-            if (tail.x < far.left or tail.x >= far.right) return false;
-            const ty = if (sign > 0) far.top else far.bottom -% 1;
-            if ((ty -% tail.y) *% sign < 0) {
-                const ahead = tail.y +% sign;
-                if (out.n < 2 or tail.y < far.top or tail.y >= far.bottom or ahead < far.top or ahead >= far.bottom) return false;
-                out.closing_step = .{ .x = 0, .y = sign };
-                return true;
-            }
-            terminus = .{ .x = tail.x, .y = ty };
+        if (!axis.other().spans(far, axis.across(tail))) return false;
+        const face = if (sign > 0) axis.low(far) else axis.high(far) -% 1;
+        if ((face -% axis.along(tail)) *% sign < 0) {
+            const ahead = axis.along(tail) +% sign;
+            if (out.n < 2 or !axis.spans(far, axis.along(tail)) or !axis.spans(far, ahead)) return false;
+            out.closing_step = axis.step(sign);
+            return true;
         }
+        const terminus = axis.moveTo(tail, face);
         if (!terminus.eql(tail)) {
             out.push(terminus);
             out.face = .tail;
@@ -298,30 +337,18 @@ pub fn walkAnchored(r: *const Two, anchor: Point, anchored_index: u32, far: Rect
     }
     if (!walkBends(r, .{ .x = 0, .y = 0 }, out)) return false;
     const last = out.points[out.n - 1];
-    const ch = out.closing_horizontal;
+    const axis = out.closing_axis;
     const sign = out.closing_sign;
-    const seg0 = out.direction.dx() + out.direction.dy();
-    if (out.direction.horizontal() != ch) return false;
-    var tx: i32 = undefined;
-    var ty: i32 = undefined;
-    if (ch) {
-        ty = anchor.y -% last.y;
-        if (ty < far.top or ty >= far.bottom) return false;
-        tx = if (seg0 > 0) far.right -% 1 else far.left;
-    } else {
-        tx = anchor.x -% last.x;
-        if (tx < far.left or tx >= far.right) return false;
-        ty = if (seg0 > 0) far.bottom -% 1 else far.top;
-    }
-    for (out.points[0..out.n]) |*p| p.* = .{ .x = p.x +% tx, .y = p.y +% ty };
+    const seg0 = out.direction.sign();
+    if (out.direction.axis() != axis) return false;
+    const cross = axis.across(anchor) -% axis.across(last);
+    if (!axis.other().spans(far, cross)) return false;
+    const shift = axis.point(if (seg0 > 0) axis.high(far) -% 1 else axis.low(far), cross);
+    for (out.points[0..out.n]) |*p| p.* = .{ .x = p.x +% shift.x, .y = p.y +% shift.y };
     const tail = out.points[out.n - 1];
-    if (ch) {
-        if (tail.y != anchor.y or (anchor.x -% tail.x) *% sign < 0) return false;
-    } else {
-        if (tail.x != anchor.x or (anchor.y -% tail.y) *% sign < 0) return false;
-    }
+    if (axis.across(tail) != axis.across(anchor) or (axis.along(anchor) -% axis.along(tail)) *% sign < 0) return false;
     const slack = r.n_lengths != 0;
-    if (slack) out.head_slack = if (ch) .{ .x = -seg0, .y = 0 } else .{ .x = 0, .y = -seg0 };
+    if (slack) out.head_slack = axis.step(-seg0);
     if (!slack) out.face = .head;
     if (!anchor.eql(tail) or slack) out.push(anchor);
     return true;
@@ -401,7 +428,7 @@ pub fn walkBranch(r: *const Branch, start: Point, t: *Tree) void {
             }
         } else if (m == positive_sign or m == negative_sign) {
             const positive = m == positive_sign;
-            direction = if (prev.horizontal()) (if (positive) Direction.down else Direction.up) else (if (positive) Direction.right else Direction.left);
+            direction = if (prev.axis() == .x) (if (positive) Direction.down else Direction.up) else (if (positive) Direction.right else Direction.left);
         } else if (m == pop_code) {
             while (depth > 0 and stack[depth - 1].next >= stack[depth - 1].n) depth -= 1;
             const top = &stack[depth - 1];
