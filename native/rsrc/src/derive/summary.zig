@@ -47,7 +47,7 @@ pub fn connector(doc: *const Doc) TypeRow {
     return typeRef(doc, codes.tagOf(.CONP));
 }
 
-fn textBlockOf(doc: *const Doc, tag: Tag) ?api.TextBlock {
+fn textBlockOf(doc: *const Doc, tag: Tag) ?lw.sections.TextBlock {
     for (doc.held(.section)) |s| {
         if (s.tag != tag) continue;
         if (s.body_table != .text_block) return null;

@@ -219,7 +219,7 @@ pub const OpaqueBodies = struct { opaques: []const api.Opaque, pool: []const u8 
 
 /// DRAFT: The version word of the first `vers` section of `sections`: its `version` row, or the first word of
 /// its body while it is opaque and `bodies` holds that body; null when it has neither.
-pub fn firstVersion(sections: []const api.Section, versions: []const api.Version, bodies: ?OpaqueBodies) ?VersionWord {
+pub fn firstVersion(sections: []const api.Section, versions: []const lw.sections.Version, bodies: ?OpaqueBodies) ?VersionWord {
     for (sections) |s| {
         if (s.tag != codes.tagOf(.vers)) continue;
         if (s.body_table == .version) return s.body.at(versions).version;

@@ -1,4 +1,6 @@
+const internal = @import("labwright_rsrc_internal");
 const law = @import("law.zig");
+const lw = internal.lw;
 const std = @import("std");
 const Ctx = law.Ctx;
 const types = law.types;
@@ -37,7 +39,7 @@ const not_a_path = "<Not A Path>";
 const fprt_first = 0x0800;
 const while_loop = 0x21;
 
-fn numbers(ctx: *Ctx, s: types.Section) ?struct { block: types.NumberBlock, words: []const types.Word } {
+fn numbers(ctx: *Ctx, s: types.Section) ?struct { block: lw.sections.NumberBlock, words: []const types.Word } {
     if (s.body_table != .number_block) return null;
     const b = ctx.rows(.number_block)[law.num(s.body)];
     return .{ .block = b, .words = b.words.of(ctx.rows(.word)) };
@@ -50,7 +52,7 @@ fn savedMajor(ctx: *Ctx) ?u8 {
     return v.version.major();
 }
 
-fn viKind(ctx: *Ctx) ?types.ViKind {
+fn viKind(ctx: *Ctx) ?lw.sections.SaveRecord.Kind {
     for (ctx.rows(.save_record)) |r| return r.kind;
     return null;
 }
@@ -254,7 +256,7 @@ fn fprtFacades(ctx: *Ctx) void {
 
 fn cpd2RepeatsCpc2(ctx: *Ctx) void {
     const refs = ctx.rows(.type_ref);
-    var cpc2: ?types.TypeRef = null;
+    var cpc2: ?lw.sections.TypeRef = null;
     var cpd2: ?usize = null;
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag == tag_cpc2 and s.body_table == .type_ref) cpc2 = refs[law.num(s.body)];

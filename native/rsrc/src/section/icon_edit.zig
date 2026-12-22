@@ -26,7 +26,7 @@ const trailer_bytes = 5;
 const instruction_head = half + word;
 const pixmap_head = word + 4 * half + half + 2 * word + half;
 
-const PictureForm = api.IconPictureForm;
+const PictureForm = lw.sections.IconLayer.PictureForm;
 
 const Opcode = enum(u16) { pixmap = 0x1d, masked = 0x28 };
 
@@ -119,9 +119,9 @@ fn picture(r: *Cursor, len: usize) ?Picture {
     return p;
 }
 
-fn layer(b: *Builder, r: *Cursor) error{OutOfMemory}!?api.IconLayer {
+fn layer(b: *Builder, r: *Cursor) error{OutOfMemory}!?lw.sections.IconLayer {
     const c = (try class(b, r)) orelse return null;
-    var l: api.IconLayer = std.mem.zeroes(api.IconLayer);
+    var l: lw.sections.IconLayer = std.mem.zeroes(lw.sections.IconLayer);
     l.class_name_parts = c.parts;
     l.class_major = c.version[0];
     l.class_minor = c.version[1];
@@ -167,7 +167,7 @@ fn frameRows(b: *Builder, d: []const u8, base: u32) error{OutOfMemory}!?u32 {
     const end = std.mem.findScalar(u8, d, carriage_return) orelse return null;
     if (end == 0 or end + 1 >= d.len or d[end + 1] != 0) return null;
     for (d[0..end]) |c| if (c < ' ' or c > '~') return null;
-    var e: api.IconEdit = std.mem.zeroes(api.IconEdit);
+    var e: lw.sections.IconEdit = std.mem.zeroes(lw.sections.IconEdit);
     e.version = .of(r.span(end).?);
     r.at = end + 2;
     const c = (try class(b, &r)) orelse return null;
@@ -212,8 +212,8 @@ fn frameRows(b: *Builder, d: []const u8, base: u32) error{OutOfMemory}!?u32 {
 
 const IconEditRows = struct {
     view: *const types.View,
-    edits: []const api.IconEdit,
-    layers: []const api.IconLayer,
+    edits: []const lw.sections.IconEdit,
+    layers: []const lw.sections.IconLayer,
 };
 
 fn putClass(tb: IconEditRows, out: *BodyWriter, parts: lw.Run(.text), version: [version_halves]u16) error{ OutOfMemory, Invalid }!usize {
@@ -244,7 +244,7 @@ fn patchLength(out: *BodyWriter, len_at: usize) void {
     std.mem.writeInt(u32, out.list.items[len_at..][0..word], @intCast(out.at() - len_at - word), .big);
 }
 
-fn putPicture(tb: IconEditRows, out: *BodyWriter, l: api.IconLayer, row: u32) error{ OutOfMemory, Invalid }!void {
+fn putPicture(tb: IconEditRows, out: *BodyWriter, l: lw.sections.IconLayer, row: u32) error{ OutOfMemory, Invalid }!void {
     const form = l.picture_form;
     if (form == .other) {
         try types.put32(out, l.picture.len);

@@ -27,7 +27,7 @@
 //! ```zig
 //! const doc = try lw.parse(bytes);
 //! defer doc.release();
-//! const sections = doc.rows(.section);
+//! const section_rows = doc.rows(.section);
 //! const summary = (try doc.rows(.summary))[0];
 //! const name = try doc.text(summary.name);
 //! const out = try doc.emit(allocator, .inflated);
@@ -53,6 +53,7 @@ pub const schema = @import("schema.zig");
 
 pub const catalog = @import("catalog.zig");
 pub const links = @import("links.zig");
+pub const sections = @import("sections.zig");
 pub const types = @import("types.zig");
 pub const Status = api.Status;
 pub const EmitForm = api.EmitForm;
@@ -568,12 +569,12 @@ test parse {
     const bytes = @embedFile("minimal.syntheticvi");
     const doc = try parse(bytes);
     defer doc.release();
-    const sections = doc.rows(.section);
+    const section_rows = doc.rows(.section);
     const summary = (try doc.rows(.summary))[0];
     const name = try doc.text(summary.name);
     const out = try doc.emit(allocator, .inflated);
     defer allocator.free(out);
-    try std.testing.expectEqual(2, sections.len);
+    try std.testing.expectEqual(2, section_rows.len);
     try std.testing.expectEqualStrings("a name", name);
     try std.testing.expectEqualSlices(u8, bytes, out);
 }

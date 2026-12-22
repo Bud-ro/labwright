@@ -220,7 +220,7 @@ pub fn isLabel(o: api.Object) bool {
     };
 }
 
-fn fontTable(doc: *const doc_file.Doc) ?api.FontTable {
+fn fontTable(doc: *const doc_file.Doc) ?lw.sections.FontTable {
     for (doc.held(.section)) |s| {
         if (s.tag != codes.tagOf(.FTAB)) continue;
         if (s.body_table != .font_table) return null;
@@ -229,7 +229,7 @@ fn fontTable(doc: *const doc_file.Doc) ?api.FontTable {
     return null;
 }
 
-fn fontRow(table: ?api.FontTable, font_id: u32) lw.Optional(lw.Ref(.font)) {
+fn fontRow(table: ?lw.sections.FontTable, font_id: u32) lw.Optional(lw.Ref(.font)) {
     const t = table orelse return .none;
     const index = @as(u64, font_id) + font_id_bias;
     return if (index < t.fonts.count) .of(t.fonts.first.index() + @as(u32, @intCast(index))) else .none;

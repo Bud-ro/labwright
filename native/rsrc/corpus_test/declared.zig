@@ -121,8 +121,8 @@ fn gcdiScopesNest(ctx: *Ctx) void {
         var depth: u32 = 0;
         for (law.num(b.records.first)..b.records.end()) |k| {
             switch (records[k].unknown_8) {
-                @backingInt(law.types.NumberScope.open) => depth += 1,
-                @backingInt(law.types.NumberScope.close) => {
+                @backingInt(lw.sections.NumberRecord.Scope.open) => depth += 1,
+                @backingInt(lw.sections.NumberRecord.Scope.close) => {
                     if (depth == 0) {
                         ctx.fail(.number_record, k, "a close with no scope open", .{});
                         break;
@@ -626,7 +626,7 @@ fn le(bytes: []const u8) u64 {
     return v;
 }
 
-fn codeListEntries(ctx: *Ctx, k: law.types.Code, i: usize, start: u32) void {
+fn codeListEntries(ctx: *Ctx, k: lw.sections.Code, i: usize, start: u32) void {
     const entries = ctx.bytes(k.entries);
     var at: usize = 0;
     while (at + entry_len <= entries.len) : (at += entry_len) {
@@ -640,7 +640,7 @@ fn codeListEntries(ctx: *Ctx, k: law.types.Code, i: usize, start: u32) void {
     }
 }
 
-fn codeListPages(ctx: *Ctx, k: law.types.Code, i: usize, start: u32, region: []const u8) void {
+fn codeListPages(ctx: *Ctx, k: lw.sections.Code, i: usize, start: u32, region: []const u8) void {
     const pages = ctx.bytes(k.pages);
     const width = addressWidth(law.num(k.architecture));
     const n: usize = @intCast(le(pages[0..half]));
@@ -672,7 +672,7 @@ fn codeListsFramed(ctx: *Ctx) void {
     }
 }
 
-fn fixupsInRegions(ctx: *Ctx, regions: []const law.types.CodeRegion, run: lw.Run(.code_fixup), bound: ?u32) void {
+fn fixupsInRegions(ctx: *Ctx, regions: []const lw.sections.CodeRegion, run: lw.Run(.code_fixup), bound: ?u32) void {
     for (run.of(ctx.rows(.code_fixup)), law.num(run.first)..) |f, j| {
         if (f.region >= regions.len) {
             ctx.fail(.code_fixup, j, "region {d} of {d}", .{ f.region, regions.len });
@@ -715,7 +715,7 @@ fn codeRegionsFramed(ctx: *Ctx) void {
     }
 }
 
-fn callsFollowOpcode(ctx: *Ctx, regions: []const law.types.CodeRegion, run: lw.Run(.code_fixup)) void {
+fn callsFollowOpcode(ctx: *Ctx, regions: []const lw.sections.CodeRegion, run: lw.Run(.code_fixup)) void {
     for (run.of(ctx.rows(.code_fixup)), law.num(run.first)..) |f, j| {
         if (f.unknown_0 != call_kind or f.region >= regions.len) continue;
         const bytes = ctx.bytes(regions[f.region].bytes);

@@ -134,10 +134,10 @@ fn framed(f: *const Frame, start: usize) error{OutOfMemory}!?Framed {
 
 pub const VariantRows = struct {
     view: *const types.View,
-    variants: []const api.Variant,
+    variants: []const lw.sections.Variant,
     pools: []const lw.types.Pool,
-    edits: []const api.IconEdit,
-    layers: []const api.IconLayer,
+    edits: []const lw.sections.IconEdit,
+    layers: []const lw.sections.IconLayer,
 };
 
 fn encodeBody(tb: VariantRows, row: u32, nested: bool, out: *BodyWriter) error{ OutOfMemory, Invalid }!u32 {
