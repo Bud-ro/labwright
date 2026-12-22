@@ -244,7 +244,7 @@ const digests = [_]Field{ bytes("digest", digest_len), maybe("second", digest_le
 fn digest(b: *Builder, r: *Cursor, section: u32, comptime f: api.DigestForm) Error!Head {
     var row = blank(.digest, section);
     row.form = f;
-    return head(b, r, .digest, row, comptime digestLayout(f));
+    return head(b, r, .digest, row, digestLayout(f));
 }
 
 fn digestLayout(comptime f: api.DigestForm) Layout {
@@ -464,7 +464,7 @@ fn textBlock(b: *Builder, r: *Cursor, section: u32, comptime f: TextForm) Error!
     var row = blank(.text_block, section);
     row.form = f;
     row.words.first = .of(b.tables.word.items.len);
-    return head(b, r, .text_block, row, comptime textLayout(f));
+    return head(b, r, .text_block, row, textLayout(f));
 }
 
 fn numberBlock(b: *Builder, r: *Cursor, section: u32, comptime f: NumberForm, comptime layout: Layout) Error!Head {
@@ -617,7 +617,7 @@ fn saveRecordDecode(b: *Builder, r: *Cursor, section: u32) Error!Head {
     };
     s.tail_form = form;
     switch (form) {
-        inline else => |f| try read(comptime saveTailLayout(f), r, b, &s),
+        inline else => |f| try read(saveTailLayout(f), r, b, &s),
     }
     return .{ .table = .save_record, .row = try push(&b.tables.save_record, s) };
 }
