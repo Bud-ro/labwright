@@ -7,7 +7,7 @@ const api = @import("../api.zig");
 const rules = @import("../rules.zig");
 const doc_file = @import("../doc.zig");
 const schema = @import("../schema.zig");
-const Builder = doc_file.Builder;
+const Builder = @import("../builder.zig").Builder;
 const Span = api.Span;
 const Type = api.Type;
 const Shape = api.TypeShape;
@@ -904,7 +904,7 @@ pub const View = struct {
     words: []const api.Word,
     texts: []const api.Text,
     pool: []const u8,
-    overrides: *const doc_file.Overrides,
+    overrides: *const rules.Overrides,
 
     pub fn bytesOf(v: *const View, s: anytype) []const u8 {
         return v.pool[s.at..][0..s.len];
@@ -921,7 +921,7 @@ pub const Tables = struct {
         return .{ .t = .{ .types = b.tables.type.items, .words = b.tables.word.items, .texts = b.tables.text.items, .pool = b.pool.items, .overrides = &b.overrides }, .builder = b };
     }
 
-    pub fn ofDoc(doc: *const doc_file.Doc, overrides: *const doc_file.Overrides) Tables {
+    pub fn ofDoc(doc: *const doc_file.Doc, overrides: *const rules.Overrides) Tables {
         return .{ .t = .{ .types = doc.get(.type), .words = doc.get(.word), .texts = doc.get(.text), .pool = doc.poolBytes(), .overrides = overrides }, .doc = doc };
     }
 
@@ -1090,7 +1090,7 @@ fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, depth
         try out.markField(.type, row, .label, out.at() - label.len);
         if ((1 + label.len) & 1 != 0) try out.append(gpa, 0);
     }
-    if (v.overrides.get(doc_file.overrideKey(.type_length, row))) |o| {
+    if (v.overrides.get(rules.overrideKey(.type_length, row))) |o| {
         const stated = v.bytesOf(o.span);
         if (stated.len != index_len) return error.Invalid;
         @memcpy(out.list.items[start..][0..index_len], stated);

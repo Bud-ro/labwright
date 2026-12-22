@@ -30,7 +30,7 @@ const Deviations = struct {
     word8: []?Span = &.{},
     word16: []?Span = &.{},
     heap_length: []?Span = &.{},
-    overrides: doc_file.Overrides = .empty,
+    overrides: rules.Overrides = .empty,
 
     fn init(doc: *const Doc) error{OutOfMemory}!Deviations {
         var d: Deviations = .{};
@@ -49,7 +49,7 @@ const Deviations = struct {
                 .descriptor_word16 => d.word16[row] = bytes,
                 .heap_length => d.heap_length[row] = bytes,
                 .header_copy, .reserved_words, .data_size, .data_lead, .trailing_bytes => d.file[@backingInt(dev.rule)] = bytes,
-                else => try d.overrides.put(gpa, doc_file.overrideKey(dev.rule, row), .{ .span = bytes, .row = @intCast(i) }),
+                else => try d.overrides.put(gpa, rules.overrideKey(dev.rule, row), .{ .span = bytes, .row = @intCast(i) }),
             }
         }
         return d;

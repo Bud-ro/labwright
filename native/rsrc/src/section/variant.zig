@@ -10,7 +10,7 @@ const types = @import("types.zig");
 const maps = @import("maps.zig");
 const data_space = @import("data_space.zig");
 const icon_edit = @import("icon_edit.zig");
-const Builder = doc_file.Builder;
+const Builder = @import("../builder.zig").Builder;
 const Span = api.Span;
 const gpa = doc_file.gpa;
 const Out = types.Out;
@@ -19,7 +19,6 @@ const word = 4;
 const head_len = 2 * word;
 const min_attribute = 2 * word;
 const max_top = 1;
-
 
 fn isText(bytes: []const u8) bool {
     for (bytes) |c| {

@@ -7,6 +7,7 @@ const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
 const cat = @import("../catalog/classes.zig");
 const attach = @import("attach.zig");
+const meet = @import("wire/meet.zig");
 const structures = @import("structures.zig");
 const constants = @import("constants.zig");
 const Ctx = graph.Ctx;
@@ -582,7 +583,7 @@ const Builder = struct {
                 t.rect = .{ .left = r.left, .top = r.top, .right = r.right, .bottom = r.bottom };
                 t.flags.has_rect = true;
             }
-            const point = b.x.pointFrom(attach_rect, e) orelse if (child) |d| d.center else b.x.primitiveAttach(e);
+            const point = b.x.pointFrom(attach_rect, e) orelse if (child) |d| d.center else meet.primitiveAttach(b.x.c, e);
             if (point) |q| {
                 t.flags.has_attach = true;
                 t.attach = .{ .x = q.x, .y = q.y };

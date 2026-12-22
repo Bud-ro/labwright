@@ -11,14 +11,15 @@
 //! - `api.zig` and `api/`: the declarations of every table, row and enumeration; the C header is
 //!   generated from them.
 //! - `table.zig`: the vocabulary those declarations are written in.
-//! - `doc.zig`: the document, and how it holds its tables and pool.
+//! - `doc.zig`: the document, and how it holds its tables and pool; `builder.zig`: the rows a parse
+//!   fills, made into a document.
 //! - `container/`: the file around the sections: parsing, emitting, PNG wrappers, compressed bodies.
 //! - `section/`: reading section bodies into stored rows, and writing them back.
 //! - `text/`: text encodings and their conversion to UTF-8.
 //! - `derive/` and `derive/wire/`: the derived tables.
 //! - `catalog/`: the rows of the catalog tables.
-//! - `schema.zig`, `rules.zig` and `edit.zig`: field descriptions at run time, the rules of the
-//!   format, and edits.
+//! - `schema.zig`, `keys.zig`, `rules.zig` and `edit.zig`: field descriptions at run time, finding a
+//!   row by its key, the rules of the format, and edits.
 //!
 //! The main path, as the doctest of `parse` runs it:
 //!
@@ -39,6 +40,7 @@ const parse_file = @import("container/parse.zig");
 const emit_file = @import("container/emit.zig");
 const catalog_pool = @import("catalog/pool.zig");
 const lazy = @import("derive/lazy.zig");
+const keys = @import("keys.zig");
 const OpenTable = api.table.Open(Table);
 
 /// The declarations of the C header: every row type, enumeration, flag set and row reference of the
@@ -123,12 +125,12 @@ pub fn status(e: ParseError) Status {
 /// The rows of catalog table `t`, valid for the life of the process.
 pub fn catalog(comptime t: Table) Rows(t) {
     comptime if (layerOf(t) != .catalog) @compileError(@tagName(t) ++ " is not a catalog table");
-    return lazy.catalogRows(t).asRows(t);
+    return catalog_pool.erasedRows(t).asRows(t);
 }
 
 /// The bytes of the rows of catalog table `t`, as `lw_rows` gives them.
 pub fn catalogRowBytes(t: Table) []align(row_align) const u8 {
-    return lazy.catalogRows(t).asBytes(t);
+    return catalog_pool.erasedRows(t).asBytes(t);
 }
 
 /// The catalog pool, which the spans of catalog rows point into; `lw_pool` with a null document.
@@ -155,7 +157,7 @@ pub fn catalogText(span: CatalogSpan) []const u8 {
 
 /// The row of catalog table `t` whose key is `key`, or null.
 pub fn catalogFind(comptime t: Table, key: Key(t)) ?Row(t) {
-    const r = lazy.catalogFind(t, api.table.packKey(api, t, key)) orelse return null;
+    const r = keys.find(t, catalog_pool.erasedRows(t), api.table.packKey(api, t, key)) orelse return null;
     return catalog(t)[r];
 }
 
@@ -219,13 +221,13 @@ pub export fn lw_parse(bytes: ?[*]const u8, len: usize, doc: ?*?*Doc) callconv(.
 /// (lw_build_groups), and first builds the groups it reads. Building one group may build others along
 /// the way. Out of memory: see Contracts.
 pub export fn lw_rows(doc: ?*const Doc, table: OpenTable, count: ?*u32) callconv(.c) ?*const anyopaque {
-    var r: lazy.Raw = .{ .ptr = null, .count = 0 };
+    var r: schema.ErasedRows = .{ .ptr = null, .count = 0 };
     defer if (count) |c| {
         c.* = r.count;
     };
     const t = Table.of(@backingInt(table)) orelse return null;
-    if (lazy.isCatalog(t)) {
-        r = lazy.catalogRows(t);
+    if (layerOf(t) == .catalog) {
+        r = catalog_pool.erasedRows(t);
     } else {
         r = lazy.table(doc orelse return null, t) catch |e| fatal(e, t);
     }
@@ -255,8 +257,8 @@ pub export fn lw_pool(doc: ?*const Doc, len: ?*usize) callconv(.c) ?[*]const u8 
 /// table is searched whatever `doc` is. Out of memory: see Contracts.
 pub export fn lw_find(doc: ?*const Doc, table: OpenTable, key: u64) callconv(.c) u32 {
     const t = Table.of(@backingInt(table)) orelse return none;
-    const found = if (lazy.isCatalog(t)) lazy.catalogFind(t, key) else lazy.find(doc orelse return none, t, key) catch |e| fatal(e, t);
-    return found orelse none;
+    const rows = if (layerOf(t) == .catalog) catalog_pool.erasedRows(t) else lazy.table(doc orelse return none, t) catch |e| fatal(e, t);
+    return keys.find(t, rows, key) orelse none;
 }
 
 /// The document held in a section whose lw_section.body_table is LW_T_FILE, such as an Express VI
@@ -410,8 +412,10 @@ fn fatal(e: lazy.Error, t: ?Table) noreturn {
 
 /// The library's implementation files, by folder, which its own tests, corpus laws and generators reach into.
 pub const internal = struct {
+    pub const builder = @import("builder.zig");
     pub const doc = @import("doc.zig");
     pub const edit = @import("edit.zig");
+    pub const keys = @import("keys.zig");
     pub const rules = @import("rules.zig");
     pub const schema = @import("schema.zig");
     /// The file envelope: the RSRC image, the PNG that may carry it, its compressed sections, and writing it back.
@@ -468,6 +472,7 @@ pub const internal = struct {
         /// The wires of a diagram: their ends, routes, data and nets.
         pub const wire = struct {
             pub const carrier = @import("derive/wire/carrier.zig");
+            pub const meet = @import("derive/wire/meet.zig");
             pub const nets = @import("derive/wire/nets.zig");
             pub const place = @import("derive/wire/place.zig");
             pub const route = @import("derive/wire/route.zig");

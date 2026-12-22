@@ -172,3 +172,26 @@ pub fn field(comptime t: Table, comptime f: std.meta.FieldEnum(api.Row(t))) u16 
 pub fn rowSize(t: Table) usize {
     return describe(t).row_size;
 }
+
+/// The rows of a table named at run time, read as that table's rows or as bytes.
+pub const ErasedRows = struct {
+    ptr: ?*const anyopaque,
+    count: u32,
+
+    /// The rows of `items`, a slice of rows.
+    pub fn of(items: anytype) ErasedRows {
+        return .{ .ptr = if (items.len == 0) null else items.ptr, .count = @intCast(items.len) };
+    }
+
+    pub fn asRows(r: ErasedRows, comptime t: Table) []align(api.table.row_align) const api.Row(t) {
+        const p = r.ptr orelse return &.{};
+        const many: [*]align(api.table.row_align) const api.Row(t) = @ptrCast(@alignCast(p));
+        return many[0..r.count];
+    }
+
+    pub fn asBytes(r: ErasedRows, t: Table) []align(api.table.row_align) const u8 {
+        const p = r.ptr orelse return &.{};
+        const many: [*]align(api.table.row_align) const u8 = @ptrCast(@alignCast(p));
+        return many[0 .. @as(usize, r.count) * rowSize(t)];
+    }
+};

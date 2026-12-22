@@ -1,6 +1,6 @@
 //! Builds a document's derived tables on first request. Each table belongs to a group (`Build`), and a
-//! group is built once per document, from any thread, after the groups it reads. Also gives the rows
-//! of the catalog tables, and finds a row by its key.
+//! group is built once per document, from any thread, after the groups it reads. A document keeps what
+//! building adds besides the rows in one `State`.
 
 const std = @import("std");
 const api = @import("../api.zig");
@@ -19,26 +19,74 @@ const encoding = @import("../text/encoding.zig");
 const type_view = @import("type_view.zig");
 const gpa = doc_file.gpa;
 const Doc = doc_file.Doc;
-const Once = doc_file.Once;
 const Table = api.Table;
 const Build = api.table.Build;
 
 pub const Error = doc_file.DeriveError;
+const ErasedRows = schema.ErasedRows;
 
-pub const Raw = struct {
-    ptr: ?*const anyopaque,
-    count: u32,
+const Once = struct {
+    state: std.atomic.Value(u8) = .init(idle),
 
-    pub fn asRows(r: Raw, comptime t: Table) []align(doc_file.row_align) const api.Row(t) {
-        const p = r.ptr orelse return &.{};
-        const many: [*]align(doc_file.row_align) const api.Row(t) = @ptrCast(@alignCast(p));
-        return many[0..r.count];
+    const idle = 0;
+    const busy = 1;
+    const done = 2;
+
+    pub fn run(o: *Once, doc: *Doc, comptime f: fn (*Doc) Error!void) Error!void {
+        while (true) {
+            const s = o.state.load(.acquire);
+            if (s == done) return;
+            if (s == idle and o.state.cmpxchgStrong(idle, busy, .acquire, .monotonic) == null) {
+                f(doc) catch |e| {
+                    o.state.store(idle, .release);
+                    return e;
+                };
+                o.state.store(done, .release);
+                return;
+            }
+            std.atomic.spinLoopHint();
+        }
     }
 
-    pub fn asBytes(r: Raw, t: Table) []align(doc_file.row_align) const u8 {
-        const p = r.ptr orelse return &.{};
-        const many: [*]align(doc_file.row_align) const u8 = @ptrCast(@alignCast(p));
-        return many[0 .. @as(usize, r.count) * schema.rowSize(t)];
+    pub fn isDone(o: *const Once) bool {
+        return o.state.load(.acquire) == done;
+    }
+
+    pub fn claim(o: *Once) bool {
+        return o.state.cmpxchgStrong(idle, busy, .acquire, .monotonic) == null;
+    }
+
+    pub fn finish(o: *Once) void {
+        o.state.store(done, .release);
+    }
+};
+
+/// What a document holds of its derived tables besides their rows: which groups are built, the object
+/// graph the diagram groups share, and the pools and packed texts that building adds.
+pub const State = struct {
+    /// How many bytes of the stored pool's spare capacity the packed texts fill; `Doc.pool` includes them.
+    spare_len: u32 = 0,
+    /// The stored pool followed by the packed texts, when they are not written into its spare capacity.
+    label_pool: ?*doc_file.Pool = null,
+    /// The pool followed by the texts of `utf8_text`, when any of them had to be converted.
+    text_pool: ?*doc_file.Pool = null,
+    /// The span of each text packed into a number record, ascending by packed value.
+    packed_texts: []const doc_file.PackedText = &.{},
+    /// The state of each group of derived tables: not built, being built, or built.
+    built: std.EnumArray(Build, Once) = .initFill(.{}),
+    /// Builds `ctx` once.
+    ctx_once: Once = .{},
+    /// The object graph that the diagram groups share, until the last of them is built.
+    ctx: ?*graph.Ctx = null,
+    /// The number of groups reading `ctx`, or all ones once it is freed.
+    ctx_users: std.atomic.Value(u32) = .init(0),
+
+    /// Frees what building added.
+    pub fn release(s: *State) void {
+        if (s.label_pool) |p| p.release();
+        if (s.text_pool) |p| p.release();
+        gpa.free(s.packed_texts);
+        if (s.ctx) |c| graph.destroy(c);
     }
 };
 
@@ -59,9 +107,9 @@ fn computeObjects(d: *Doc) Error!void {
         objects.release();
         return e;
     };
-    d.packed_texts = result.packed_texts;
-    @atomicStore(u32, &d.spare_len, result.spare_len, .release);
-    @atomicStore(?*doc_file.Pool, &d.label_pool, label_pool, .release);
+    d.derived.packed_texts = result.packed_texts;
+    @atomicStore(u32, &d.derived.spare_len, result.spare_len, .release);
+    @atomicStore(?*doc_file.Pool, &d.derived.label_pool, label_pool, .release);
     d.tables[Table.object.id()] = objects;
     d.tables[Table.reference.id()] = references;
 }
@@ -76,7 +124,7 @@ fn store(d: *Doc, group: anytype) void {
 }
 
 fn offer(d: *Doc, comptime b: Build, group: anytype) void {
-    const once = d.built.getPtr(b);
+    const once = d.derived.built.getPtr(b);
     if (!once.claim()) return;
     store(d, group);
     once.finish();
@@ -96,7 +144,7 @@ const computeTypeViews = stored(type_view.build);
 const ctx_released = std.math.maxInt(u32);
 
 fn buildCtx(d: *Doc) Error!void {
-    d.ctx = try graph.create(d);
+    d.derived.ctx = try graph.create(d);
 }
 
 const Shared = struct {
@@ -105,24 +153,24 @@ const Shared = struct {
 
     fn acquire(d: *Doc) Error!Shared {
         while (true) {
-            const n = d.ctx_users.load(.acquire);
+            const n = d.derived.ctx_users.load(.acquire);
             if (n == ctx_released) return .{ .ctx = try graph.create(d), .own = true };
-            if (d.ctx_users.cmpxchgWeak(n, n + 1, .acq_rel, .monotonic) == null) break;
+            if (d.derived.ctx_users.cmpxchgWeak(n, n + 1, .acq_rel, .monotonic) == null) break;
         }
-        d.ctx_once.run(d, buildCtx) catch |e| {
-            _ = d.ctx_users.fetchSub(1, .acq_rel);
+        d.derived.ctx_once.run(d, buildCtx) catch |e| {
+            _ = d.derived.ctx_users.fetchSub(1, .acq_rel);
             return e;
         };
-        return .{ .ctx = d.ctx.?, .own = false };
+        return .{ .ctx = d.derived.ctx.?, .own = false };
     }
 
     fn release(s: Shared, d: *Doc, user: Build) void {
         if (s.own) return graph.destroy(s.ctx);
-        if (d.ctx_users.fetchSub(1, .acq_rel) != 1) return;
-        for ([_]Build{ .texts, .structures, .constants, .graph }) |b| if (b != user and !d.built.getPtrConst(b).isDone()) return;
-        if (d.ctx_users.cmpxchgStrong(0, ctx_released, .acq_rel, .monotonic) != null) return;
-        if (d.ctx) |c| graph.destroy(c);
-        d.ctx = null;
+        if (d.derived.ctx_users.fetchSub(1, .acq_rel) != 1) return;
+        for ([_]Build{ .texts, .structures, .constants, .graph }) |b| if (b != user and !d.derived.built.getPtrConst(b).isDone()) return;
+        if (d.derived.ctx_users.cmpxchgStrong(0, ctx_released, .acq_rel, .monotonic) != null) return;
+        if (d.derived.ctx) |c| graph.destroy(c);
+        d.derived.ctx = null;
     }
 };
 
@@ -180,7 +228,7 @@ fn computeUtf8(d: *Doc) Error!void {
     var tables = d.tables;
     var result: diagram.Result = .{};
     defer result.release();
-    if (!d.built.getPtrConst(.graph).isDone()) {
+    if (!d.derived.built.getPtrConst(.graph).isDone()) {
         result = try computeGroups(d, .texts, .utf8);
         tables = d.tables;
         for (diagram.Graph.tables, result.graph.blocks) |t, b| {
@@ -199,7 +247,7 @@ fn computeUtf8(d: *Doc) Error!void {
             block.release();
             return err;
         };
-        @atomicStore(?*doc_file.Pool, &d.text_pool, pool, .release);
+        @atomicStore(?*doc_file.Pool, &d.derived.text_pool, pool, .release);
     }
     d.tables[Table.utf8_text.id()] = block;
 }
@@ -291,7 +339,7 @@ fn readsObjects(comptime b: Build) bool {
 }
 
 fn run(d: *Doc, comptime b: Build) Error!void {
-    try d.built.getPtr(b).run(d, computeOf(b));
+    try d.derived.built.getPtr(b).run(d, computeOf(b));
 }
 
 const builds = blk: {
@@ -311,86 +359,13 @@ fn ensure(doc: *const Doc, t: Table) Error!void {
     }
 }
 
-fn raw(items: anytype) Raw {
-    return .{ .ptr = if (items.len == 0) null else items.ptr, .count = @intCast(items.len) };
-}
-
-const catalog_rows = blk: {
-    var out: [Table.count]Raw = @splat(.{ .ptr = null, .count = 0 });
-    for (catalog_pool.sources) |source| out[source[0].id()] = raw(catalog_pool.rows(source[0]));
-    break :blk out;
-};
-
-pub fn catalogRows(t: Table) Raw {
-    return catalog_rows[t.id()];
-}
-
-pub fn isCatalog(t: Table) bool {
-    return schema.describe(t).layer == .catalog;
-}
-
-pub fn table(doc: *const Doc, t: Table) Error!Raw {
-    if (isCatalog(t)) return catalogRows(t);
+pub fn table(doc: *const Doc, t: Table) Error!ErasedRows {
+    if (schema.describe(t).layer == .catalog) return catalog_pool.erasedRows(t);
     try ensure(doc, t);
     return held(doc, t);
 }
 
-pub fn held(doc: *const Doc, t: Table) Raw {
+pub fn held(doc: *const Doc, t: Table) ErasedRows {
     const block = doc.tables[t.id()] orelse return .{ .ptr = null, .count = 0 };
     return .{ .ptr = if (block.count == 0) null else block.bytes.ptr, .count = block.count };
-}
-
-const max_key_parts = 4;
-const word_bits = 32;
-
-const KeyPart = struct { offset: u16, size: u16, span: bool };
-
-fn keyParts(info: *const schema.TableInfo, out: *[max_key_parts]KeyPart) usize {
-    var n: usize = 0;
-    for (info.fields) |f| {
-        if (f.is_key == 0 or f.is_key > max_key_parts) continue;
-        out[f.is_key - 1] = .{ .offset = f.offset, .size = f.size, .span = f.type == .span };
-        n = @max(n, f.is_key);
-    }
-    return n;
-}
-
-fn partValue(row: [*]const u8, p: KeyPart) u64 {
-    const endian = @import("builtin").cpu.arch.endian();
-    const at = row + p.offset;
-    if (p.span) return @as(u64, std.mem.readInt(u32, at[0..4], endian)) << word_bits | std.mem.readInt(u32, at[4..8], endian);
-    return switch (p.size) {
-        1 => at[0],
-        2 => std.mem.readInt(u16, at[0..2], endian),
-        4 => std.mem.readInt(u32, at[0..4], endian),
-        else => std.mem.readInt(u64, at[0..8], endian),
-    };
-}
-
-fn findIn(t: Table, r: Raw, key: u64) ?u32 {
-    const p = r.ptr orelse return null;
-    const base: [*]const u8 = @ptrCast(p);
-    const info = schema.describe(t);
-    var parts: [max_key_parts]KeyPart = undefined;
-    const n = keyParts(info, &parts);
-    if (n == 0) return null;
-    for (0..r.count) |k| {
-        const row = base + k * info.row_size;
-        var v: u64 = 0;
-        var shift: u32 = 0;
-        for (parts[0..n]) |part| {
-            if (shift < @bitSizeOf(u64)) v |= partValue(row, part) << @intCast(shift);
-            shift += @as(u32, part.size) * @bitSizeOf(u8);
-        }
-        if (v == key) return @intCast(k);
-    }
-    return null;
-}
-
-pub fn catalogFind(t: Table, key: u64) ?u32 {
-    return findIn(t, catalogRows(t), key);
-}
-
-pub fn find(doc: *const Doc, t: Table, key: u64) Error!?u32 {
-    return findIn(t, try table(doc, t), key);
 }

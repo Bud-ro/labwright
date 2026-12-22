@@ -6,10 +6,11 @@
 const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
+const rules = @import("../rules.zig");
 const types = @import("types.zig");
 const be16 = types.be16;
 const be32 = types.be32;
-const Builder = doc_file.Builder;
+const Builder = @import("../builder.zig").Builder;
 const Span = api.Span;
 const Fourcc = api.Fourcc;
 const Slot = api.LinkSlot;
@@ -679,12 +680,12 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
         if ((1 + name.len) & 1 != 0) try out.append(gpa, 0);
         try types.encodeWords16(tv, out, l.words.first.index(), l.words.count);
     }
-    const count_dev = if (tv.overrides.get(doc_file.overrideKey(.link_count, row))) |o| o.span else null;
+    const count_dev = if (tv.overrides.get(rules.overrideKey(.link_count, row))) |o| o.span else null;
     if (count_dev) |s| if (s.len != header.count_len) return error.Invalid;
     if (count_dev) |s| {
         const at = out.at();
         try out.appendSlice(gpa, tv.bytesOf(s));
-        try out.mark(.deviation, tv.overrides.get(doc_file.overrideKey(.link_count, row)).?.row, at);
+        try out.mark(.deviation, tv.overrides.get(rules.overrideKey(.link_count, row)).?.row, at);
     } else try types.put32(out, l.links.count);
     for (l.links.of(v.links), l.links.first.index()..) |link, link_row| {
         const link_at = out.at();
@@ -773,7 +774,7 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
     }
     if (l.rest.len != 0) {
         try out.appendSlice(gpa, tv.bytesOf(l.rest));
-    } else if (tv.overrides.get(doc_file.overrideKey(.link_terminator, row))) |o| {
+    } else if (tv.overrides.get(rules.overrideKey(.link_terminator, row))) |o| {
         const s = o.span;
         const at = out.at();
         try out.appendSlice(gpa, tv.bytesOf(s));

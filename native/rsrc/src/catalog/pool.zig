@@ -7,6 +7,7 @@ const api = @import("../api.zig");
 const codes = @import("codes.zig");
 const classes = @import("classes.zig");
 const primitives = @import("primitives.zig");
+const schema = @import("../schema.zig");
 const Table = api.Table;
 
 fn isText(comptime T: type) bool {
@@ -114,4 +115,15 @@ fn Placed(comptime t: Table) type {
 /// The rows of catalog table `t`, their texts placed in the pool.
 pub fn rows(comptime t: Table) []const api.Row(t) {
     return &Placed(t).all;
+}
+
+const erased = blk: {
+    var out: [Table.count]schema.ErasedRows = @splat(.{ .ptr = null, .count = 0 });
+    for (sources) |source| out[source[0].id()] = .of(rows(source[0]));
+    break :blk out;
+};
+
+/// The rows of catalog table `t`, as `lw_rows` gives them; none for a table of another layer.
+pub fn erasedRows(t: Table) schema.ErasedRows {
+    return erased[t.id()];
 }

@@ -12,7 +12,7 @@ const zlib = @import("zlib.zig");
 const png = @import("png.zig");
 const adopt = @import("../section/adopt.zig");
 const types = @import("../section/types.zig");
-const Builder = doc_file.Builder;
+const Builder = @import("../builder.zig").Builder;
 const Doc = doc_file.Doc;
 const gpa = doc_file.gpa;
 

@@ -6,6 +6,7 @@ const doc_file = @import("../../doc.zig");
 const graph = @import("../graph.zig");
 const route = @import("route.zig");
 const attach = @import("../attach.zig");
+const meet = @import("meet.zig");
 const wires = @import("wires.zig");
 const Ctx = graph.Ctx;
 const Rect = graph.Rect;
@@ -133,7 +134,7 @@ const Placer = struct {
     }
 
     fn inkEdge(p: *const Placer, object: u32, horizontal: bool, cross: i32, s: i32) ?i32 {
-        if (object == none or attach.iconKey(p.c, object) == null) return null;
+        if (object == none or meet.iconKey(p.c, object) == null) return null;
         const b = p.c.bounds(object) orelse return null;
         if (horizontal) {
             if (cross < b.top or cross >= b.bottom) return null;
@@ -148,7 +149,7 @@ const Placer = struct {
         return p.x.pointFrom(p.x.attachRect(e), e);
     }
 
-    fn terminalPoint(p: *const Placer, e: u32, box: ?Rect) ?attach.Partial {
+    fn terminalPoint(p: *const Placer, e: u32, box: ?Rect) ?meet.Partial {
         const q = p.wireAttachPoint(e) orelse (p.x.dcoChild(e) orelse return null).center;
         if (box) |b| if (!holds(b, q)) return null;
         return .{ .x = q.x, .y = q.y };
@@ -166,7 +167,7 @@ const Placer = struct {
     fn slideSlackHead(p: *Placer, wire: api.Wire, slack: Point) void {
         const pts = p.pts.items;
         const e = p.objectAt(wire, 0);
-        const t = p.x.primitiveTerminal(e) orelse p.terminalPoint(e, p.anchorOf(wire, 0));
+        const t = meet.primitiveTerminal(p.c, e) orelse p.terminalPoint(e, p.anchorOf(wire, 0));
         const tx: ?i32 = if (t) |q| q.x else null;
         const ty: ?i32 = if (t) |q| q.y else null;
         const head = pts[0];
@@ -315,7 +316,7 @@ const Placer = struct {
                 v = if (horizontal) m.top +% @divTrunc(m.bottom -% m.top, 2) else m.left +% @divTrunc(m.right -% m.left, 2);
             };
             if (v == null) {
-                if (p.x.primitiveTerminal(p.objectAt(wire, i))) |t| v = if (horizontal) t.y else t.x;
+                if (meet.primitiveTerminal(p.c, p.objectAt(wire, i))) |t| v = if (horizontal) t.y else t.x;
             }
             const value = v orelse continue;
             if (cross == null) {
@@ -367,7 +368,7 @@ const Placer = struct {
             if (!a.positive()) continue;
             if (p.meetsOf(wire, head) != null) continue;
             const he = p.objectAt(wire, head);
-            const terminal = p.x.primitiveTerminal(he);
+            const terminal = meet.primitiveTerminal(p.c, he);
             const head_owner = p.owner(he);
             const closing = closingSign(r, dir);
             if (head_owner == none) return;
@@ -433,7 +434,7 @@ const Placer = struct {
             const s = bends.closing_sign;
             const arrival = if (ch) last.y else last.x;
             const he = p.objectAt(wire, pair[1]);
-            const t = p.x.primitiveTerminal(he) orelse return;
+            const t = meet.primitiveTerminal(p.c, he) orelse return;
             const cataloged = (if (ch) t.y else t.x) orelse return;
             if (cataloged != arrival) return;
             const ho = p.owner(he);
@@ -592,7 +593,7 @@ pub fn finish(c: *const Ctx, x: *const attach.Index, w: *wires.Out, drawn: []con
         if (code == .chrome or code == .numeric_display) try h.furniture.append(gpa, b);
         if (!drawn[r]) continue;
         if (c.objects[r].role == .node and b.positive()) try h.cover.append(gpa, b);
-        if (attach.iconKey(c, r) != null) try h.icons.append(gpa, b);
+        if (meet.iconKey(c, r) != null) try h.icons.append(gpa, b);
         if (code == .array) try h.shells.append(gpa, r);
     }
     const empty: Heap = .{};

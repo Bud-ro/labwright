@@ -6,6 +6,7 @@ const api = @import("api.zig");
 const schema = @import("schema.zig");
 const rules = @import("rules.zig");
 const doc_file = @import("doc.zig");
+const builder = @import("builder.zig");
 const heap = @import("section/heap.zig");
 const adopt = @import("section/adopt.zig");
 const types = @import("section/types.zig");
@@ -82,7 +83,7 @@ pub const Edit = struct {
         const doc = gpa.create(Doc) catch return .out_of_memory;
         doc.* = .{ .refs = .init(1), .tables = @splat(null), .stored_pool = null, .inners = null };
         const base = e.base;
-        for (doc_file.parsed) |t| {
+        for (builder.parsed) |t| {
             const i = t.id();
             if (e.replaced[i]) {
                 doc.tables[i] = e.tables[i];
@@ -275,10 +276,10 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
     }
     var out: adopt.Out = .{};
     defer out.deinit(gpa);
-    var overrides: doc_file.Overrides = .empty;
+    var overrides: rules.Overrides = .empty;
     defer overrides.deinit(gpa);
     for (doc.get(.deviation), 0..) |d, i| {
-        try overrides.put(gpa, doc_file.overrideKey(d.rule, d.row.index()), .{ .span = .of(d.bytes), .row = @intCast(i) });
+        try overrides.put(gpa, rules.overrideKey(d.rule, d.row.index()), .{ .span = .of(d.bytes), .row = @intCast(i) });
     }
     const tb = types.Tables.ofDoc(doc, &overrides);
     for (all, 0..) |s, r| {
@@ -347,7 +348,7 @@ fn deviations(doc: *const Doc) error{OutOfMemory}!?Refusal {
         if (d.table != target) return refuse(.deviation, .table, r, .deviation_target);
         if (d.row.index() >= doc.count(target)) return refuse(.deviation, .row, r, .deviation_target);
         if (rules.deviationLen(rule)) |len| if (d.bytes.len != len) return refuse(.deviation, .bytes, r, .deviation_target);
-        if ((try seen.getOrPut(gpa, doc_file.overrideKey(rule, d.row.index()))).found_existing) return refuse(.deviation, .rule, r, .deviation_target);
+        if ((try seen.getOrPut(gpa, rules.overrideKey(rule, d.row.index()))).found_existing) return refuse(.deviation, .rule, r, .deviation_target);
     }
     return null;
 }

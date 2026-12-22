@@ -6,10 +6,11 @@
 const std = @import("std");
 const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
+const rules = @import("../rules.zig");
 const types = @import("types.zig");
 const maps = @import("maps.zig");
 const be32 = types.be32;
-const Builder = doc_file.Builder;
+const Builder = @import("../builder.zig").Builder;
 const Code = types.Code;
 const Flavor = types.MeasureFlavor;
 const VersionWord = api.table.VersionWord;
@@ -315,7 +316,7 @@ fn typeMarks(b: *const Builder) TypeMarks {
 }
 
 fn restoreTypes(b: *Builder, m: TypeMarks) void {
-    for (b.tables.deviation.items[m.deviations..]) |d| _ = b.overrides.remove(doc_file.overrideKey(d.rule, d.row.index()));
+    for (b.tables.deviation.items[m.deviations..]) |d| _ = b.overrides.remove(rules.overrideKey(d.rule, d.row.index()));
     b.tables.type.shrinkRetainingCapacity(m.types);
     b.tables.word.shrinkRetainingCapacity(m.words);
     b.tables.text.shrinkRetainingCapacity(m.texts);

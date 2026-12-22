@@ -7,7 +7,7 @@ const doc_file = @import("../doc.zig");
 const types = @import("types.zig");
 const be16 = types.be16;
 const be32 = types.be32;
-const Builder = doc_file.Builder;
+const Builder = @import("../builder.zig").Builder;
 const gpa = doc_file.gpa;
 const Out = types.Out;
 
