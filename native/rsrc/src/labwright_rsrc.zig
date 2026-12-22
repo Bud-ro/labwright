@@ -1,48 +1,13 @@
-//! DRAFT: Reads RSRC files, such as LabVIEW VI files, into a `Doc`: immutable tables of fixed-size rows over
-//! one byte pool. A `Doc` writes back the file its stored tables describe, and an edit makes a new
-//! `Doc` from replaced stored tables.
+//! DRAFT: Reads and writes RSRC files, such as LabVIEW VI files, and derives from them what a program
+//! needs to show or convert one.
 //!
-//! Each table (`Table`) lies in one layer (`Layer`):
-//! - stored: what the file says; `Doc.emit` writes the file from these tables alone.
-//! - derived: what the stored tables mean, built on first request, so `Doc.rows` of one can fail.
-//! - catalog: what the reader knows without a file, read with `catalog.rows`.
+//! `parse` reads a file into a `Doc`, and its example shows the whole path. A `Doc` is immutable
+//! tables of fixed-size rows over one byte pool: `Table` names the tables, each in one `Table.Layer`.
+//! `Doc.rows` reads a table, `Doc.emit` writes the file back, and an `Edit` makes a new `Doc` from
+//! replaced stored tables.
 //!
-//! The declarations, one namespace per subject, each declaring its rows with their tables' metas and
-//! the enumerations and flag sets of their fields:
-//! - `container`: the file around the sections, its sections and their shared lists, the summary, and
-//!   what the reader could not read.
-//! - `sections`: the bodies of the sections the reader decodes.
-//! - `heaps`, `objects`, `types`, `links`: the heaps and their records, the objects of both heaps, the
-//!   types, and the links.
-//! - `diagram`: the derived block diagram.
-//! - `catalog`: the catalog tables, and the functions that read them.
-//! - `Doc` and `Edit`: the document and the edit that makes a new one.
-//!
-//! The source, in reading order:
-//! - `c.zig`: the C interface, one entry per declaration of the C header, which is generated from it.
-//! - this file: the vocabulary the declarations are written in; `schema.zig`: how a table is
-//!   declared, and what the declarations say of it at compile time and at run time.
-//! - `Doc.zig` and `storage.zig`: the document, and the blocks and pools it holds its tables in;
-//!   `Builder.zig`: the rows a parse fills, made into a document.
-//! - `container/`: the file around the sections: parsing, emitting, PNG wrappers, compressed bodies.
-//! - `section/`: reading section bodies into stored rows, and writing them back.
-//! - `text/`: text encodings and their conversion to UTF-8.
-//! - `derive/` and `derive/wire/`: the derived tables.
-//! - `catalog/`: the rows of the catalog tables.
-//! - `keys.zig`, `rules.zig` and `Edit.zig`: finding a row by its key, the rules of the format, and
-//!   edits.
-//!
-//! The main path, as the doctest of `parse` runs it:
-//!
-//! ```zig
-//! const doc = try lw.parse(bytes);
-//! defer doc.release();
-//! const section_rows = doc.rows(.section);
-//! const summary = (try doc.rows(.summary))[0];
-//! const name = try doc.text(summary.name);
-//! const out = try doc.emit(allocator, .inflated);
-//! defer allocator.free(out);
-//! ```
+//! The rows, and the enumerations and flags of their fields, are declared one namespace per subject:
+//! `container`, `sections`, `heaps`, `objects`, `types`, `links`, `diagram` and `catalog`.
 
 const parse_file = @import("container/parse.zig");
 const std = @import("std");
