@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const api = lw.api;
 const gpa = testing.allocator;
 const cat = internal.catalog.classes;
 const typeKey = internal.section.types.keyOf;
@@ -69,7 +68,7 @@ test "a terminal names the member its part carries, and a cluster wire carries t
     const objects = try d.rows(.object);
     const types = d.rows(.type);
     const t = terminalByOid(ts, objects, 11);
-    try testing.expectEqual(api.ObjectFlags{ .indicator = true, .concatenate = true }, ts[t].part_flags);
+    try testing.expectEqual(lw.objects.Object.Flags{ .indicator = true, .concatenate = true }, ts[t].part_flags);
     try testing.expectEqualStrings("x", d.bytes(ts[t].name));
     try testing.expectEqual(1, ws.len);
     try testing.expectEqual(3, ws[0].type_depth);
@@ -194,7 +193,7 @@ test "the output of a built-in function the catalog knows carries what the catal
     for (os) |o| {
         if (o.oid != 13) continue;
         try testing.expectEqual(typeKey(.u8), o.carries);
-        try testing.expectEqual(api.CarriesBasis.catalog, o.carries_basis);
+        try testing.expectEqual(lw.objects.Object.CarriesBasis.catalog, o.carries_basis);
     }
     const ws = try d.rows(.wire);
     try testing.expect(ws[0].net_type == .none);

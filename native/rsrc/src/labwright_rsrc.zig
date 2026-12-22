@@ -54,6 +54,7 @@ pub const schema = @import("schema.zig");
 pub const catalog = @import("catalog.zig");
 pub const heaps = @import("heaps.zig");
 pub const links = @import("links.zig");
+pub const objects = @import("objects.zig");
 pub const sections = @import("sections.zig");
 pub const types = @import("types.zig");
 pub const Status = api.Status;

@@ -189,7 +189,7 @@ fn uidLists(ctx: *Ctx) void {
     if ((suid == null) != (bnid == null)) ctx.fail(.section, suid orelse bnid.?, "SUID and BNID apart", .{});
 }
 
-fn nearestStructure(objects: []const types.Object, o: types.Object) ?u16 {
+fn nearestStructure(objects: []const lw.objects.Object, o: lw.objects.Object) ?u16 {
     var p = o.parent;
     while (p.get(objects)) |x| {
         if (x.role == .structure and x.parent != .none) return @backingInt(x.class_code);

@@ -85,9 +85,9 @@ fn textBlocks(graph: *const ObjectGraph) error{OutOfMemory}!TextGroup {
 fn textBlocksOf(t: *const texts_file.Texts) error{OutOfMemory}!TextGroup {
     var out: TextGroup = .{};
     errdefer out.release();
-    out.put(.object_text, try block(api.ObjectText, t.texts));
-    out.put(.label, try block(api.Label, t.labels));
-    out.put(.text_run, try block(api.TextRun, t.runs));
+    out.put(.object_text, try block(lw.objects.Text, t.texts));
+    out.put(.label, try block(lw.objects.Label, t.labels));
+    out.put(.text_run, try block(lw.objects.TextRun, t.runs));
     return out;
 }
 
@@ -234,9 +234,9 @@ fn wireUp(graph: *const ObjectGraph, attach: *const attach_file.Index, structure
             controls.rows[controls.control_of[d]].terminal_node = .of(row);
         }
     }
-    out.graph.put(.draw, try Block.fromSlice(api.Draw, try draw.build(graph, attach, constants, &wires, nodes.terminals.items)));
+    out.graph.put(.draw, try Block.fromSlice(lw.objects.Draw, try draw.build(graph, attach, constants, &wires, nodes.terminals.items)));
     out.graph.put(.wire, try block(api.Wire, wires.wires.items));
     out.graph.put(.wire_end, try block(api.WireEnd, wires.ends.items));
     out.graph.put(.wire_segment, try block(api.WireSegment, wires.segments.items));
-    out.graph.put(.control, try block(api.Control, controls.rows));
+    out.graph.put(.control, try block(lw.objects.Control, controls.rows));
 }

@@ -10,7 +10,7 @@ const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
 const ObjectGraph = graph.ObjectGraph;
 const Span = api.Span;
-const Kind = api.ObjectTextKind;
+const Kind = lw.objects.Text.Kind;
 const gpa = doc_file.gpa;
 const none = api.none;
 
@@ -47,9 +47,9 @@ const Scope = struct { end: u32, object: u32, closed: bool, id: u16, slots: u32 
 const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false, first: usize = 0, start: u32 = 0, font: u32 = 0, color: ?u32 = null };
 
 pub const Texts = struct {
-    texts: []api.ObjectText,
-    labels: []api.Label,
-    runs: []api.TextRun,
+    texts: []lw.objects.Text,
+    labels: []lw.objects.Label,
+    runs: []lw.objects.TextRun,
 
     pub fn deinit(o: *Texts) void {
         gpa.free(o.texts);
@@ -210,7 +210,7 @@ const Walk = struct {
     }
 };
 
-pub fn isLabel(o: api.Object) bool {
+pub fn isLabel(o: lw.objects.Object) bool {
     return switch (o.heap) {
         .diagram => switch (cat.diagramClass(@backingInt(o.class_code))) {
             .text_label, .case_selector_label => true,
@@ -322,7 +322,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Texts {
     try bubble(c, w.found.items);
     try items(c, &w.found);
     std.mem.sort(Found, w.found.items, {}, byObject);
-    var texts: std.ArrayList(api.ObjectText) = .empty;
+    var texts: std.ArrayList(lw.objects.Text) = .empty;
     errdefer texts.deinit(gpa);
     for (w.found.items) |f| {
         if (f.object == none) continue;
@@ -330,14 +330,14 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Texts {
     }
     const table = fontTable(doc);
     const fonts = doc.held(.font);
-    var labels: std.ArrayList(api.Label) = .empty;
+    var labels: std.ArrayList(lw.objects.Label) = .empty;
     errdefer labels.deinit(gpa);
-    var runs: std.ArrayList(api.TextRun) = .empty;
+    var runs: std.ArrayList(lw.objects.TextRun) = .empty;
     errdefer runs.deinit(gpa);
     for (c.objects, 0..) |o, ri| {
         if (!isLabel(o)) continue;
         const r: u32 = @intCast(ri);
-        var flags: api.LabelFlags = .{};
+        var flags: lw.objects.Label.Flags = .{};
         if (cat.diagramClass(@backingInt(o.class_code)) == .text_label) {
             flags.hidden = o.flags.label_hidden;
             flags.no_backing = o.flags.label_no_backing;

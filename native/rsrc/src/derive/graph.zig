@@ -115,8 +115,8 @@ const Range = struct { first: u32, end: u32, kind: u8 };
 
 pub const ObjectGraph = struct {
     doc: *const Doc,
-    objects: []const api.Object,
-    references: []const api.Reference,
+    objects: []const lw.objects.Object,
+    references: []const lw.objects.Reference,
     records: []const lw.heaps.Record,
     pool: []const u8,
     facts: []Facts,
@@ -277,7 +277,7 @@ pub fn trimmedSpan(c: *const ObjectGraph, s: anytype) Span {
 }
 
 const Children = struct {
-    objects: []const api.Object,
+    objects: []const lw.objects.Object,
     at: u32,
     end: u32,
 
@@ -524,7 +524,7 @@ pub fn destroy(c: *ObjectGraph) void {
     gpa.destroy(c);
 }
 
-fn init(doc: *const Doc, objects: []const api.Object, references: []const api.Reference) error{OutOfMemory}!ObjectGraph {
+fn init(doc: *const Doc, objects: []const lw.objects.Object, references: []const lw.objects.Reference) error{OutOfMemory}!ObjectGraph {
     const n = objects.len;
     const facts = try gpa.alloc(Facts, n);
     errdefer gpa.free(facts);

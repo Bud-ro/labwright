@@ -100,11 +100,11 @@ fn computeObjects(d: *Doc) Error!void {
         return e;
     } else null;
     errdefer if (label_pool) |p| p.release();
-    const objects = doc_file.Block.fromSlice(api.Object, result.objects) catch |e| {
+    const objects = doc_file.Block.fromSlice(lw.objects.Object, result.objects) catch |e| {
         gpa.free(result.references);
         return e;
     };
-    const references = doc_file.Block.fromSlice(api.Reference, result.references) catch |e| {
+    const references = doc_file.Block.fromSlice(lw.objects.Reference, result.references) catch |e| {
         objects.release();
         return e;
     };

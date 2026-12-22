@@ -7,6 +7,7 @@ const cat = @import("../catalog/classes.zig");
 const constants = @import("constants.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
+const lw = @import("../labwright_rsrc.zig");
 const meet = @import("wire/meet.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
@@ -201,14 +202,14 @@ pub fn directionOf(c: *const ObjectGraph, e: u32, constant: bool) api.Direction 
     const flags = c.objects[e].flags;
     if (flags.sink) return .sink;
     var parts = c.children(e);
-    const part_flags: api.ObjectFlags = if (parts.next()) |part| c.objects[part].flags else .{};
+    const part_flags: lw.objects.Object.Flags = if (parts.next()) |part| c.objects[part].flags else .{};
     if (part_flags.indicator) return .source;
     if (flags.input) return .sink;
     if (constant) return .source;
     return if (word(part_flags) != 0) .sink else .unknown;
 }
 
-fn word(flags: api.ObjectFlags) u32 {
+fn word(flags: lw.objects.Object.Flags) u32 {
     return @bitCast(flags);
 }
 
@@ -609,7 +610,7 @@ const NodeBuilder = struct {
 
 const no_role = 0xff;
 
-const VariantBits = struct { primitive: u32, bits: api.ObjectFlags };
+const VariantBits = struct { primitive: u32, bits: lw.objects.Object.Flags };
 
 const primitive_id = struct {
     const type_cast = 1166;
@@ -621,7 +622,7 @@ const variant_bits = [_]VariantBits{
     .{ .primitive = primitive_id.type_cast, .bits = .{ .convert_legacy = true } },
 };
 
-fn primitiveVariant(id: u32, flags: api.ObjectFlags) u32 {
+fn primitiveVariant(id: u32, flags: lw.objects.Object.Flags) u32 {
     for (variant_bits) |f| if (f.primitive == id) return word(flags) & word(f.bits);
     return 0;
 }

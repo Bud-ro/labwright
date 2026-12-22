@@ -79,11 +79,11 @@ fn kindOfData(key: lw.catalog.TypeCode.Key) bool {
     };
 }
 
-fn informative(o: api.Object) bool {
+fn informative(o: lw.objects.Object) bool {
     return o.carries_basis == .evidence or (o.carries_basis == .type and kindOfData(o.carries));
 }
 
-fn carries(doc: *const Doc, o: *api.Object, evidence: u8) void {
+fn carries(doc: *const Doc, o: *lw.objects.Object, evidence: u8) void {
     const type_code = if (o.type.value()) |t| t.at(doc.held(.type)).code else null;
     if (type_code) |code| {
         if (kindOfData(code)) {
@@ -103,11 +103,11 @@ fn carries(doc: *const Doc, o: *api.Object, evidence: u8) void {
     }
 }
 
-fn classCode(o: api.Object) u16 {
+fn classCode(o: lw.objects.Object) u16 {
     return @backingInt(o.class_code);
 }
 
-fn isClass(o: api.Object, comptime key: @EnumLiteral()) bool {
+fn isClass(o: lw.objects.Object, comptime key: @EnumLiteral()) bool {
     return switch (o.heap) {
         .diagram => cat.diagramClass(classCode(o)) == key,
         .panel => cat.panelClass(classCode(o)) == key,
@@ -124,8 +124,8 @@ const Scope = struct { end: u32, object: u32, closed: bool, id: u16 = 0 };
 const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false };
 
 const Result = struct {
-    objects: []api.Object,
-    references: []api.Reference,
+    objects: []lw.objects.Object,
+    references: []lw.objects.Reference,
     pool: ?[]u8,
     spare_len: u32,
     packed_texts: []doc_file.PackedText,
@@ -164,9 +164,9 @@ fn packedTexts(doc: *const Doc, values: *std.ArrayList(u32)) error{OutOfMemory}!
 
 const ObjectBuilder = struct {
     doc: *const Doc,
-    objects: std.ArrayList(api.Object) = .empty,
+    objects: std.ArrayList(lw.objects.Object) = .empty,
     work: std.ArrayList(Work) = .empty,
-    refs: std.ArrayList(api.Reference) = .empty,
+    refs: std.ArrayList(lw.objects.Reference) = .empty,
     scopes: std.ArrayList(Scope) = .empty,
     kind: lw.heaps.Heap.Kind = .diagram,
     pre86_shared_structure_space: bool = false,

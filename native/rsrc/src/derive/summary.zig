@@ -56,7 +56,7 @@ fn textBlockOf(doc: *const Doc, tag: Tag) ?lw.sections.TextBlock {
     return null;
 }
 
-fn mainRoot(doc: *const Doc, objects: []const api.Object, kind: lw.heaps.Heap.Kind) lw.Optional(lw.Ref(.object)) {
+fn mainRoot(doc: *const Doc, objects: []const lw.objects.Object, kind: lw.heaps.Heap.Kind) lw.Optional(lw.Ref(.object)) {
     const records = doc.held(.record);
     const heaps = doc.held(.heap);
     var best: lw.Optional(lw.Ref(.object)) = .none;
@@ -83,7 +83,7 @@ fn mainRoot(doc: *const Doc, objects: []const api.Object, kind: lw.heaps.Heap.Ki
     return best;
 }
 
-pub fn build(doc: *const Doc, objects: []const api.Object, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!api.Summary {
+pub fn build(doc: *const Doc, objects: []const lw.objects.Object, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!api.Summary {
     var out = schema.row(.summary, .{ .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = .windows_1252, .text_encoding_basis = .ascii, .connector = connector(doc) });
     const sections = doc.held(.section);
     const library = doc.held(.file)[0].kind == adopt.library;

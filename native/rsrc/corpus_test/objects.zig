@@ -3,7 +3,6 @@ const law = @import("law.zig");
 const lw = internal.lw;
 const std = @import("std");
 const Ctx = law.Ctx;
-const types = law.types;
 
 const class_shift = 16;
 const max_coordinate = 200000;
@@ -76,7 +75,7 @@ fn objectTreeNests(ctx: *Ctx) void {
         if (x.heap != p.heap) ctx.fail(.object, i, "in heap {d} under a parent in heap {d}", .{ x.heap, p.heap });
     }
     for (0..o.len) |i| {
-        var it = law.children(types.Object, o, @intCast(i));
+        var it = law.children(lw.objects.Object, o, @intCast(i));
         while (it.next()) |k| {
             if (!o[k].parent.is(i)) ctx.fail(.object, k, "a child of {d} whose parent is {d}", .{ i, o[k].parent });
         }
@@ -119,7 +118,7 @@ fn objectColorsRgb(ctx: *Ctx) void {
     }
 }
 
-fn colors(o: types.Object) [4]u32 {
+fn colors(o: lw.objects.Object) [4]u32 {
     return .{ law.num(o.colors.background), law.num(o.colors.foreground), law.num(o.colors.content), law.num(o.colors.chrome) };
 }
 

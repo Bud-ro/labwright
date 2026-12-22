@@ -18,8 +18,8 @@ const wires = @import("wire/wires.zig");
 const ObjectGraph = graph.ObjectGraph;
 const Rect = graph.Rect;
 const Role = lw.catalog.Class.Role;
-const Flags = api.DrawFlags;
-const Part = api.DrawPart;
+const Flags = lw.objects.Draw.Flags;
+const Part = lw.objects.Draw.Part;
 const DrawRect = schema.Rect(i32);
 const gpa = doc_file.gpa;
 const none = api.none;
@@ -438,7 +438,7 @@ fn glyphs(s: *State, owner: []u32) error{OutOfMemory}!void {
     }
 }
 
-fn shellWraps(c: *const ObjectGraph, shell: u32, out: *std.ArrayList(api.Draw), disabled: bool) error{OutOfMemory}!void {
+fn shellWraps(c: *const ObjectGraph, shell: u32, out: *std.ArrayList(lw.objects.Draw), disabled: bool) error{OutOfMemory}!void {
     var list: std.ArrayList(Rect) = .empty;
     defer list.deinit(gpa);
     try place.wrapRects(c, shell, &list);
@@ -492,11 +492,11 @@ fn rectOf(r: ?Rect) DrawRect {
     return .{ .left = x.left, .top = x.top, .right = x.right, .bottom = x.bottom };
 }
 
-fn drawOf(object: u32, flags: Flags, rect: ?Rect) api.Draw {
+fn drawOf(object: u32, flags: Flags, rect: ?Rect) lw.objects.Draw {
     return .{ .object = .of(object), .flags = flags, .part = .whole, .rect = rectOf(rect), .wire = .none, .glyph = .none, .target = .none, .target_rect = rectOf(null) };
 }
 
-pub fn build(c: *const ObjectGraph, x: *const attach.Index, k: *const constants.Constants, w: *wires.Wires, terminals: []const api.Terminal) error{OutOfMemory}![]api.Draw {
+pub fn build(c: *const ObjectGraph, x: *const attach.Index, k: *const constants.Constants, w: *wires.Wires, terminals: []const api.Terminal) error{OutOfMemory}![]lw.objects.Draw {
     const n = c.objects.len;
     const buf = try gpa.alloc(bool, 4 * n);
     defer gpa.free(buf);
@@ -540,7 +540,7 @@ pub fn build(c: *const ObjectGraph, x: *const attach.Index, k: *const constants.
     var order: std.ArrayList(u32) = .empty;
     defer order.deinit(gpa);
     try byDepth(c, s.keep, &order);
-    var out: std.ArrayList(api.Draw) = .empty;
+    var out: std.ArrayList(lw.objects.Draw) = .empty;
     errdefer out.deinit(gpa);
     try paintOrder(&s, visible, order.items, owner, &out);
     try annotate(&s, visible, out.items);
@@ -587,11 +587,11 @@ fn byKey(_: void, a: Ranked, b: Ranked) bool {
     return a.key < b.key;
 }
 
-fn drawRow(s: *const State, r: u32) api.Draw {
+fn drawRow(s: *const State, r: u32) lw.objects.Draw {
     return drawOf(r, s.flags[r], s.rect[r] orelse s.graph.bounds(r));
 }
 
-fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, owner: []const u32, out: *std.ArrayList(api.Draw)) error{OutOfMemory}!void {
+fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, owner: []const u32, out: *std.ArrayList(lw.objects.Draw)) error{OutOfMemory}!void {
     const c = s.graph;
     var glyphs_of: std.AutoHashMapUnmanaged(u32, std.ArrayList(u32)) = .empty;
     defer {
@@ -654,7 +654,7 @@ fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, 
     for (depth_order) |r| if (captioned(s, r)) try out.append(gpa, partRow(s, r, .text));
 }
 
-fn rankedPhase(s: *const State, visible: []const bool, depth_order: []const u32, appearance: *const std.AutoHashMapUnmanaged(u32, u32), ranked: *std.ArrayList(Ranked), phase: Phase, part: Part, out: *std.ArrayList(api.Draw)) error{OutOfMemory}!void {
+fn rankedPhase(s: *const State, visible: []const bool, depth_order: []const u32, appearance: *const std.AutoHashMapUnmanaged(u32, u32), ranked: *std.ArrayList(Ranked), phase: Phase, part: Part, out: *std.ArrayList(lw.objects.Draw)) error{OutOfMemory}!void {
     const c = s.graph;
     ranked.clearRetainingCapacity();
     for (depth_order) |r| {
@@ -670,7 +670,7 @@ fn rankedPhase(s: *const State, visible: []const bool, depth_order: []const u32,
     for (ranked.items) |x| try out.append(gpa, partRow(s, x.row, part));
 }
 
-fn partRow(s: *const State, r: u32, part: Part) api.Draw {
+fn partRow(s: *const State, r: u32, part: Part) lw.objects.Draw {
     var row = drawRow(s, r);
     row.part = part;
     return row;
@@ -692,7 +692,7 @@ fn arrowed(c: *const ObjectGraph, r: u32) bool {
     return c.bounds(r) != null and arrowTarget(c, r) != null;
 }
 
-fn annotate(s: *const State, visible: []const bool, out: []api.Draw) error{OutOfMemory}!void {
+fn annotate(s: *const State, visible: []const bool, out: []lw.objects.Draw) error{OutOfMemory}!void {
     const c = s.graph;
     var square: std.AutoHashMapUnmanaged(DrawRect, lw.Ref(.wire)) = .empty;
     defer square.deinit(gpa);

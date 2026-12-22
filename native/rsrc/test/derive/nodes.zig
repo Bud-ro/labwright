@@ -110,7 +110,7 @@ const in_place_node_terminal = 0x163;
 const in_place_left = 0x10000;
 const in_place_array_bits = 0x800000;
 
-fn objectByOid(objects: []const api.Object, oid: u32) u32 {
+fn objectByOid(objects: []const lw.objects.Object, oid: u32) u32 {
     for (objects, 0..) |o, i| if (o.oid == oid) return @intCast(i);
     return none;
 }

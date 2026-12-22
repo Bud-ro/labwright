@@ -268,7 +268,7 @@ pub const OwnRecords = struct {
     }
 };
 
-pub fn ownRecords(records: Rows(.record), object: types.Object) OwnRecords {
+pub fn ownRecords(records: Rows(.record), object: lw.objects.Object) OwnRecords {
     const r = object.record.index();
     if (r >= records.len) return .{ .records = records, .at = 0, .end = 0 };
     return .{ .records = records, .at = r + 1, .end = records[r].end };
@@ -382,7 +382,7 @@ fn classKeyed(heap: lw.heaps.Heap.Kind, key: []const u8) lw.catalog.Class.Code {
     return no_class;
 }
 
-pub fn classOf(o: types.Object) ?lw.catalog.Class {
+pub fn classOf(o: lw.objects.Object) ?lw.catalog.Class {
     const r = class_row[@backingInt(o.heap)][@backingInt(o.class_code)];
     return if (r == no_row) null else catalog(.class)[r];
 }

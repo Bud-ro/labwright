@@ -33,7 +33,7 @@ fn containersPaneless(ctx: *Ctx) void {
     if (ctx.rows(.file)[0].kind == kind_library and ctx.rows(.summary)[0].connector != .none) ctx.fail(.summary, 0, "a library has a connector", .{});
 }
 
-fn controlAt(controls: law.Rows(.control), index: usize) ?law.types.Control {
+fn controlAt(controls: law.Rows(.control), index: usize) ?lw.objects.Control {
     for (controls) |k| if (law.num(k.pane_index) == index) return k;
     return null;
 }

@@ -17,7 +17,7 @@ const none = api.none;
 const bubble_depth = 12;
 
 pub const Controls = struct {
-    rows: []api.Control = &.{},
+    rows: []lw.objects.Control = &.{},
     control_of: []u32 = &.{},
     items: []api.Text = &.{},
 
@@ -59,7 +59,7 @@ fn paneTerminals(c: *const ObjectGraph, controls: []const u32, out: []u32) void 
 }
 
 pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Controls {
-    var list: std.ArrayList(api.Control) = .empty;
+    var list: std.ArrayList(lw.objects.Control) = .empty;
     defer list.deinit(gpa);
     const control_of = try gpa.alloc(u32, c.objects.len);
     errdefer gpa.free(control_of);
@@ -182,7 +182,7 @@ fn partRole(c: *const ObjectGraph, r: u32) ?u32 {
     return null;
 }
 
-pub fn labelAll(c: *const ObjectGraph, list: []api.Control, labels: []const api.Label) error{OutOfMemory}!void {
+pub fn labelAll(c: *const ObjectGraph, list: []lw.objects.Control, labels: []const lw.objects.Label) error{OutOfMemory}!void {
     const of_owner = try gpa.alloc(lw.Optional(lw.Ref(.label)), c.objects.len);
     defer gpa.free(of_owner);
     @memset(of_owner, .none);
