@@ -1,5 +1,7 @@
 const digest = @import("digest.zig");
+const internal = @import("labwright_rsrc_internal");
 const law = @import("law.zig");
+const lw = internal.lw;
 const schema = @import("schema.zig");
 const std = @import("std");
 const totals = @import("totals.zig");
@@ -61,9 +63,9 @@ const Pass = struct {
         const bytes = std.Io.Dir.cwd().readFileAlloc(pass.io, path, w.gpa, .limited(max_file_bytes)) catch return;
         defer w.gpa.free(bytes);
         const t0 = w.now();
-        const parsed = law.lw.parse(bytes);
+        const parsed = lw.parse(bytes);
         _ = pass.parse_ns.fetchAdd(w.now() - t0, .monotonic);
-        const status = if (parsed) |_| .ok else |e| law.lw.status(e);
+        const status = if (parsed) |_| .ok else |e| lw.status(e);
         for (all, 0..) |*l, i| {
             if (!pass.selected[i]) continue;
             const on_file = l.onFile orelse continue;
@@ -211,7 +213,7 @@ fn inapplicable(l: *const Law, table_rows: []const u64) ?Table {
 }
 
 fn catalogCount(t: Table) usize {
-    return (law.lw.catalogRowBytes(t)).len;
+    return (lw.catalogRowBytes(t)).len;
 }
 
 fn merge(gpa: std.mem.Allocator, into: *State, from: *State, limit: u32) void {

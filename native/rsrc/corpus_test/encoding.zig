@@ -1,11 +1,13 @@
+const internal = @import("labwright_rsrc_internal");
 const law = @import("law.zig");
+const lw = internal.lw;
 const std = @import("std");
 const Ctx = law.Ctx;
-const enc = law.internal.text.encoding;
-const utf8 = law.internal.text.utf8;
+const enc = internal.text.encoding;
+const utf8 = internal.text.utf8;
 const rows = law.rows;
 const Table = law.Table;
-const Span = law.lw.BytesSpan;
+const Span = lw.BytesSpan;
 
 const all_tables = std.enums.values(Table)[0..Table.count].*;
 
@@ -95,7 +97,7 @@ fn utf8TextByEncoding(ctx: *Ctx) void {
     if (summary.len == 0) return;
     const e = summary[0].text_encoding;
     var out: std.ArrayList(u8) = .empty;
-    defer out.deinit(law.internal.doc.gpa);
+    defer out.deinit(internal.doc.gpa);
     for (ctx.rows(.utf8_text), 0..) |t, r| {
         out.clearRetainingCapacity();
         const fallback = utf8.convert(e, ctx.bytes(t.source), &out) catch law.oom();

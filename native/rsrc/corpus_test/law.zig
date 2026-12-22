@@ -1,6 +1,6 @@
 const digest = @import("digest.zig");
-pub const internal = @import("labwright_rsrc").internal;
-pub const lw = @import("labwright_rsrc");
+const internal = @import("labwright_rsrc_internal");
+const lw = internal.lw;
 const std = @import("std");
 pub const Table = lw.Table;
 pub const Doc = lw.Doc;

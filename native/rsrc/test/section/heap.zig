@@ -1,9 +1,10 @@
-const lw = @import("labwright_rsrc");
+const internal = @import("labwright_rsrc_internal");
+const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
 const api = lw.api;
-const rules = lw.internal.rules;
-const heap = lw.internal.section.heap;
+const rules = internal.rules;
+const heap = internal.section.heap;
 const Doc = lw.Doc;
 const Table = lw.Table;
 const gpa = testing.allocator;
@@ -106,7 +107,7 @@ test "a c heap's stream frames into records whose objects and references hold no
     try testing.expectEqual(empty, recs[3].flags);
     try testing.expectEqual(empty, recs[4].flags);
     try testing.expectEqual(5, recs[0].end);
-    var e: ?*lw.internal.edit.Edit = null;
+    var e: ?*internal.edit.Edit = null;
     try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(d, &e));
     var fewer = h;
     fewer.values.count -= 1;

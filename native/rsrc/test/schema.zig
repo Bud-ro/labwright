@@ -1,4 +1,5 @@
-const lw = @import("labwright_rsrc");
+const internal = @import("labwright_rsrc_internal");
+const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
 const api = lw.api;
@@ -26,7 +27,7 @@ test "every row type has the size and fields its description states" {
 
 test "the description gives each field's selector, cases, key part and flags" {
     const field = struct {
-        fn of(t: lw.Table, name: []const u8) lw.internal.schema.Field {
+        fn of(t: lw.Table, name: []const u8) internal.schema.Field {
             const info = lw.describe(t);
             for (info.fields) |f| if (std.mem.eql(u8, f.name, name)) return f;
             unreachable;

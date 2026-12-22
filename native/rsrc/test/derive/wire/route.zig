@@ -1,9 +1,10 @@
-const lw = @import("labwright_rsrc");
+const internal = @import("labwright_rsrc_internal");
+const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
 const api = lw.api;
-const wires = lw.internal.derive.wire.wires;
-const route = lw.internal.derive.wire.route;
+const wires = internal.derive.wire.wires;
+const route = internal.derive.wire.route;
 const diagram = @import("../../fixtures/diagram.zig");
 const route_right = diagram.route_right;
 

@@ -1,9 +1,11 @@
+const internal = @import("labwright_rsrc_internal");
 const law = @import("law.zig");
+const lw = internal.lw;
 const std = @import("std");
 const Ctx = law.Ctx;
 const Doc = law.Doc;
 const Table = law.Table;
-const parse = law.internal.container.parse;
+const parse = internal.container.parse;
 
 const first_printable = 0x20;
 const delete = 0x7f;
@@ -62,21 +64,21 @@ fn sectionCount(image: []const u8) u32 {
 
 fn identityEdit(ctx: *Ctx, base: Image, tables: []const u16) void {
     const doc = ctx.doc.?;
-    var begun: ?*law.internal.edit.Edit = null;
-    if (law.lw.lw_edit_begin(doc, &begun) != .ok) law.oom();
+    var begun: ?*internal.edit.Edit = null;
+    if (lw.lw_edit_begin(doc, &begun) != .ok) law.oom();
     const e = begun.?;
     for (tables) |id| {
         const t = Table.of(id).?;
         const data = doc.rowBytes(t) catch law.oom();
-        if (law.lw.lw_edit_table(e, @fromBackingInt(id), data.ptr, @intCast(data.len / law.lw.describe(t).row_size)) != .ok) {
-            law.lw.lw_edit_abort(e);
+        if (lw.lw_edit_table(e, @fromBackingInt(id), data.ptr, @intCast(data.len / lw.describe(t).row_size)) != .ok) {
+            lw.lw_edit_abort(e);
             return ctx.fail(Table.of(id).?, law.none, "the identity edit is not taken", .{});
         }
     }
     const what = if (tables.len == 1) @tagName(Table.of(tables[0]).?) else "every stored table";
     var committed: ?*Doc = null;
-    var refusal: law.lw.api.Refusal = undefined;
-    if (law.lw.lw_edit_commit(e, &committed, &refusal) != .ok) return ctx.fail(.file, 0, "the identity edit of {s} is refused under rule {d} at {d}[{d}]", .{ what, @backingInt(refusal.rule), @backingInt(refusal.table), refusal.row });
+    var refusal: lw.api.Refusal = undefined;
+    if (lw.lw_edit_commit(e, &committed, &refusal) != .ok) return ctx.fail(.file, 0, "the identity edit of {s} is refused under rule {d} at {d}[{d}]", .{ what, @backingInt(refusal.rule), @backingInt(refusal.table), refusal.row });
     const out = committed.?;
     defer out.release();
     const again = Image.of(ctx, out) orelse return ctx.fail(.file, 0, "the identity edit of {s} does not emit", .{what});
@@ -125,16 +127,16 @@ fn resizedOpaque(ctx: *Ctx) void {
         const kept = @min(old.len, wanted.len);
         @memcpy(wanted[0..kept], old[0..kept]);
         if (how == .longer) wanted[old.len] = 0;
-        var begun: ?*law.internal.edit.Edit = null;
-        if (law.lw.lw_edit_begin(doc, &begun) != .ok) law.oom();
+        var begun: ?*internal.edit.Edit = null;
+        if (lw.lw_edit_begin(doc, &begun) != .ok) law.oom();
         const e = begun.?;
-        var span: law.lw.api.Span = undefined;
-        if (law.lw.lw_edit_bytes(e, wanted.ptr, wanted.len, &span) != .ok) law.oom();
+        var span: lw.api.Span = undefined;
+        if (lw.lw_edit_bytes(e, wanted.ptr, wanted.len, &span) != .ok) law.oom();
         copy[row].bytes = .{ .at = span.at, .len = span.len };
-        if (law.lw.lw_edit_table(e, .@"opaque", copy.ptr, @intCast(copy.len)) != .ok) law.oom();
+        if (lw.lw_edit_table(e, .@"opaque", copy.ptr, @intCast(copy.len)) != .ok) law.oom();
         var committed: ?*Doc = null;
-        var refusal: law.lw.api.Refusal = undefined;
-        if (law.lw.lw_edit_commit(e, &committed, &refusal) != .ok) {
+        var refusal: lw.api.Refusal = undefined;
+        if (lw.lw_edit_commit(e, &committed, &refusal) != .ok) {
             ctx.fail(.section, k, "a {s} body is refused under rule {d}", .{ @tagName(how), @backingInt(refusal.rule) });
             continue;
         }
@@ -162,7 +164,7 @@ fn checkSections(ctx: *Ctx, before: []const u8, after: []const u8, edited: u32, 
 }
 
 fn checkReparse(ctx: *Ctx, image: []const u8, edited: u32, how: Resize) void {
-    const again = law.lw.parse(image) catch return ctx.fail(.section, edited, "a {s} body emits a file that does not parse", .{@tagName(how)});
+    const again = lw.parse(image) catch return ctx.fail(.section, edited, "a {s} body emits a file that does not parse", .{@tagName(how)});
     defer again.release();
     const second = Image.of(ctx, again) orelse return ctx.fail(.section, edited, "a {s} body re-parses to a document that does not emit", .{@tagName(how)});
     defer second.free(ctx);

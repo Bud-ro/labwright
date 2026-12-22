@@ -1,9 +1,10 @@
-const lw = @import("labwright_rsrc");
+const internal = @import("labwright_rsrc_internal");
+const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
 const api = lw.api;
-const heap = lw.internal.section.heap;
-const parse = lw.internal.container.parse;
+const heap = internal.section.heap;
+const parse = internal.container.parse;
 const Doc = lw.Doc;
 const Table = lw.Table;
 const gpa = testing.allocator;
@@ -99,7 +100,7 @@ pub fn catalogText(s: lw.CatalogSpan) []const u8 {
 }
 
 pub fn fieldOf(t: Table, name: []const u8) api.Optional(u16) {
-    return .from(lw.internal.schema.fieldIndex(t, name));
+    return .from(internal.schema.fieldIndex(t, name));
 }
 
 pub fn parseBytes(bytes: []const u8) !*Doc {

@@ -1,9 +1,10 @@
-const lw = @import("labwright_rsrc");
+const internal = @import("labwright_rsrc_internal");
+const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
 const api = lw.api;
-const rules = lw.internal.rules;
-const heap = lw.internal.section.heap;
+const rules = internal.rules;
+const heap = internal.section.heap;
 const Doc = lw.Doc;
 const Table = lw.Table;
 const gpa = testing.allocator;
@@ -24,7 +25,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     const base = try parseBytes(image);
     defer base.release();
 
-    var e: ?*lw.internal.edit.Edit = null;
+    var e: ?*internal.edit.Edit = null;
     try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(base, &e));
     const recs = try gpa.dupe(api.Record, base.held(.record));
     defer gpa.free(recs);
@@ -86,7 +87,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
 const Committed = struct { status: api.Status, refusal: api.Refusal, doc: ?*Doc };
 
 fn commitHeap(base: *const Doc, recs: []const api.Record, items: []const api.Item) !Committed {
-    var e: ?*lw.internal.edit.Edit = null;
+    var e: ?*internal.edit.Edit = null;
     try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(base, &e));
     try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
     try testing.expectEqual(api.Status.ok, lw.lw_edit_table(e, .item, items.ptr, @intCast(items.len)));

@@ -1,4 +1,6 @@
+const internal = @import("labwright_rsrc_internal");
 const law = @import("law.zig");
+const lw = internal.lw;
 const std = @import("std");
 const Ctx = law.Ctx;
 
@@ -40,7 +42,7 @@ fn extentsPlaceRows(ctx: *Ctx) void {
     }
     const pool = doc.pool();
     for (ctx.rows(.extent), 0..) |e, i| {
-        const info = law.lw.describe(e.table);
+        const info = lw.describe(e.table);
         if (e.field_index == .none) {
             if (law.num(e.row) < placed[e.table.id()].bit_length) placed[e.table.id()].set(law.num(e.row));
             continue;
@@ -49,7 +51,7 @@ fn extentsPlaceRows(ctx: *Ctx) void {
         const f = info.fields[law.num(e.field_index)];
         if (!spanField(f.type)) continue;
         const raw = doc.rowBytes(e.table) catch law.oom();
-        const span = std.mem.bytesToValue(law.lw.BytesSpan, raw[@as(usize, law.num(e.row)) * info.row_size + f.offset ..][0..@sizeOf(law.lw.BytesSpan)]);
+        const span = std.mem.bytesToValue(lw.BytesSpan, raw[@as(usize, law.num(e.row)) * info.row_size + f.offset ..][0..@sizeOf(lw.BytesSpan)]);
         if (span.len != e.len or @as(u64, e.at) + e.len > image.len or !std.mem.eql(u8, pool[span.at..][0..span.len], image[e.at..][0..e.len])) {
             ctx.fail(.extent, i, "{s}.{s} of row {d} is placed at {d}+{d}, which is not its {d} bytes", .{ info.table, f.name, e.row, e.at, e.len, span.len });
         }
@@ -118,7 +120,7 @@ fn storedBytesReproduce(ctx: *Ctx) void {
     const image = doc.emit(gpa, .inflated) catch law.oom();
     defer gpa.free(image);
     const sections = ctx.rows(.section);
-    var inflater: law.internal.container.zlib.Inflater = .{};
+    var inflater: internal.container.zlib.Inflater = .{};
     defer inflater.deinit();
     for (ctx.rows(.extent)) |e| {
         if (e.table != .section or e.field_index != .none) continue;
@@ -136,7 +138,7 @@ fn storedBytesReproduce(ctx: *Ctx) void {
             defer gpa.free(out);
             break :blk (inflater.inflate(stored, out) catch law.oom()) and std.mem.eql(u8, out, body);
         } else if (s.body_table == .file) blk: {
-            const inner = law.lw.parse(stored) catch break :blk false;
+            const inner = lw.parse(stored) catch break :blk false;
             defer inner.release();
             const again = inner.emit(gpa, .inflated) catch law.oom();
             defer gpa.free(again);
@@ -146,7 +148,7 @@ fn storedBytesReproduce(ctx: *Ctx) void {
     }
 }
 
-fn emitted(ctx: *Ctx, doc: *const law.Doc, form: law.lw.EmitForm) ?[]u8 {
+fn emitted(ctx: *Ctx, doc: *const law.Doc, form: lw.EmitForm) ?[]u8 {
     return doc.emit(ctx.worker.gpa, form) catch |e| switch (e) {
         error.OutOfMemory => law.oom(),
         error.TooLarge, error.Damaged => {
@@ -156,8 +158,8 @@ fn emitted(ctx: *Ctx, doc: *const law.Doc, form: law.lw.EmitForm) ?[]u8 {
     };
 }
 
-const parse = law.internal.container.parse;
-const be32 = law.internal.section.types.be32;
+const parse = internal.container.parse;
+const be32 = internal.section.types.be32;
 const max_depth = 8;
 const png_length_back = 8;
 const Framed = struct { in: u32, in_end: u32, out: u32, out_end: u32 };
@@ -269,7 +271,7 @@ fn extentsNest(ctx: *Ctx) void {
     defer open.deinit(gpa);
     const extents = ctx.rows(.extent);
     for (extents, 0..) |e, i| {
-        const info = law.lw.describe(e.table);
+        const info = lw.describe(e.table);
         const end = @as(u64, e.at) + e.len;
         const row = law.num(e.row);
         if (info.layer != .stored) return ctx.fail(.extent, i, "places a row of {t}, which is not stored", .{e.table});
@@ -298,7 +300,7 @@ fn extentsNest(ctx: *Ctx) void {
 }
 
 fn cataloged(tag: u32) law.Table {
-    const row = law.lw.catalogFind(.tag, .{ .tag = @fromBackingInt(tag) });
+    const row = lw.catalogFind(.tag, .{ .tag = @fromBackingInt(tag) });
     return if (row) |r| r.body_table else .@"opaque";
 }
 

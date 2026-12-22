@@ -1,9 +1,10 @@
-const lw = @import("labwright_rsrc");
+const internal = @import("labwright_rsrc_internal");
+const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
 const api = lw.api;
-const cat = lw.internal.catalog.classes;
-const draw = lw.internal.derive.draw;
+const cat = internal.catalog.classes;
+const draw = internal.derive.draw;
 const DiagramClass = cat.DiagramClass;
 const Rect = api.table.Rect(i32);
 const diagram = @import("../fixtures/diagram.zig");
@@ -60,7 +61,7 @@ test "a diagram is painted with its wires before its nodes, and every class has 
         if (row.object.at(objects).role == .node and first_node == null) first_node = i;
     }
     try testing.expect(wire_at.? < first_node.?);
-    const classes = lw.internal.catalog.classes.classes;
+    const classes = internal.catalog.classes.classes;
     for (classes, 0..) |a, i| {
         try testing.expect(a.key.len != 0);
         for (classes[i + 1 ..]) |b| {

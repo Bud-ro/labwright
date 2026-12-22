@@ -1,9 +1,10 @@
-const lw = @import("labwright_rsrc");
+const internal = @import("labwright_rsrc_internal");
+const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
 const api = lw.api;
-const rules = lw.internal.rules;
-const envelope = lw.internal.container.zlib;
+const rules = internal.rules;
+const envelope = internal.container.zlib;
 const Doc = lw.Doc;
 const gpa = testing.allocator;
 const rsrc = @import("../fixtures/rsrc.zig");
@@ -41,7 +42,7 @@ test "a compressed section is written inflated, and stored again as a stream tha
     const inflated2 = try emitted(d2, .inflated);
     defer gpa.free(inflated2);
     try testing.expectEqualSlices(u8, plain, inflated2);
-    var e: ?*lw.internal.edit.Edit = null;
+    var e: ?*internal.edit.Edit = null;
     try testing.expectEqual(api.Status.ok, lw.lw_edit_begin(d, &e));
     var sections = try gpa.dupe(api.Section, d.held(.section));
     defer gpa.free(sections);

@@ -1,8 +1,9 @@
-const lw = @import("labwright_rsrc");
+const internal = @import("labwright_rsrc_internal");
+const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
 const api = lw.api;
-const rules = lw.internal.rules;
+const rules = internal.rules;
 const Table = lw.Table;
 
 test "every rule applies to the table the declarations give it" {

@@ -1,4 +1,6 @@
+const internal = @import("labwright_rsrc_internal");
 const law = @import("law.zig");
+const lw = internal.lw;
 const pinned = @import("digests.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
@@ -82,7 +84,7 @@ fn column(comptime part: Part, comptime size: u16, piece: Piece, raw: []const u8
         const v = switch (part) {
             .plain => if (size == 0) wide(bytes) else word(bytes[0..size]),
             .span => s: {
-                const s = std.mem.bytesToValue(law.lw.BytesSpan, bytes[0..@sizeOf(law.lw.BytesSpan)]);
+                const s = std.mem.bytesToValue(lw.BytesSpan, bytes[0..@sizeOf(lw.BytesSpan)]);
                 break :s referred(pool, s.at, s.len);
             },
             .record_value => r: {
@@ -107,9 +109,9 @@ fn fieldSum(piece: Piece, raw: []const u8, row_size: u16, pool: []const u8) u64 
 
 fn add(into: *Digests, doc: ?*const Doc, t: usize) u64 {
     const table = Table.of(@intCast(t)).?;
-    const raw = if (doc) |d| d.rowBytes(table) catch law.oom() else law.lw.catalogRowBytes(table);
+    const raw = if (doc) |d| d.rowBytes(table) catch law.oom() else lw.catalogRowBytes(table);
     if (raw.len == 0) return 0;
-    const pool = if (doc) |d| d.pool() else law.lw.catalogPool();
+    const pool = if (doc) |d| d.pool() else lw.catalogPool();
     const p = &plans[t];
     const n = raw.len / p.row_size;
     into[t].rows += n;
