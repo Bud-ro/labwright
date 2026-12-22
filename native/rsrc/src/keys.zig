@@ -6,7 +6,7 @@ const erased = @import("erased.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
 const Table = api.Table;
-const ErasedRows = erased.ErasedRows;
+const ErasedRows = erased.Rows;
 
 const max_key_parts = 4;
 const word_bits = 32;

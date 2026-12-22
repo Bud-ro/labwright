@@ -74,7 +74,7 @@ const OpenTable = schema.Open(Table);
 const Ast = std.zig.Ast;
 
 pub const c_header = "labwright_rsrc.h";
-pub const metas = schema.all;
+const metas = schema.all;
 const entries = @typeInfo(c).@"struct".decl_names;
 
 /// DRAFT: Every C declaration in header order: each entry of `c.zig` that is one, and after a struct the
@@ -339,7 +339,7 @@ pub fn kindOf(comptime name: []const u8) Kind {
     if (!@hasDecl(c, name)) return if (@hasField(Table, name)) .table else @compileError(name ++ " is neither an entry of c.zig nor a table");
     const v = @field(c, name);
     const V = @TypeOf(v);
-    if (@typeInfo(V) == .@"enum" and @hasDecl(V, "is_c_note")) return switch (v) {
+    if (@typeInfo(V) == .@"enum" and @hasDecl(V, "in_c_header")) return switch (v) {
         .heading => .heading,
         .build_groups => .groups,
     };

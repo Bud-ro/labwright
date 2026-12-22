@@ -221,7 +221,7 @@ const Note = enum {
     /// DRAFT: The groups of derived tables that one call builds together, which the generator lists.
     build_groups,
 
-    pub const is_c_note = true;
+    pub const in_c_header = true;
 };
 
 pub const lw_none = names(schema.none);
@@ -489,7 +489,7 @@ pub const lw_primitive_terminal = names(api.catalog.PrimitiveTerminal);
 pub const functions: Note = .heading;
 
 /// DRAFT: What the header says of each C function besides its prototype.
-pub const c_functions: CFunctions(@This()) = .{
+pub const signatures: Signatures(@This()) = .{
     .lw_parse = .{ .roles = .{ .in, .{ .length_of = 0 }, .out }, .statuses = &.{ .not_rsrc, .no_file_inside, .truncated, .damaged, .too_large, .out_of_memory, .bad_argument } },
     .lw_rows = .{ .roles = .{ .in, .in, .optional_out } },
     .lw_pool = .{ .roles = .{ .in, .optional_out } },
@@ -538,7 +538,7 @@ pub export fn lw_parse(bytes: ?[*]const u8, len: usize, doc: ?*?*Doc) callconv(.
 /// (lw_build_groups), and first builds the groups it reads. Building one group may build others along
 /// the way. Out of memory: see Contracts.
 pub export fn lw_rows(doc: ?*const Doc, table: OpenTable, count: ?*u32) callconv(.c) ?*const anyopaque {
-    var r: erased.ErasedRows = .{ .ptr = null, .count = 0 };
+    var r: erased.Rows = .{ .ptr = null, .count = 0 };
     defer if (count) |c| {
         c.* = r.count;
     };
@@ -757,7 +757,7 @@ const Role = union(enum) {
 
 /// DRAFT: What the C header says of a function besides its prototype: what each parameter is for and the
 /// statuses it returns.
-fn CFunction(comptime param_count: usize) type {
+fn Signature(comptime param_count: usize) type {
     return struct {
         /// DRAFT: What each parameter is for, in order.
         roles: [param_count]Role = @splat(.in),
@@ -767,8 +767,8 @@ fn CFunction(comptime param_count: usize) type {
 }
 
 /// DRAFT: One field for each function of `Lib` whose name begins with `lw_`, in source order, holding its
-/// `CFunction`: every such function has an entry, and every entry names one.
-fn CFunctions(Lib: type) type {
+/// `Signature`: every such function has an entry, and every entry names one.
+fn Signatures(Lib: type) type {
     @setEvalBranchQuota(100_000);
     const all = @typeInfo(Lib).@"struct".decl_names;
     var n = 0;
@@ -779,7 +779,7 @@ fn CFunctions(Lib: type) type {
     for (all) |name| {
         if (!isFunction(Lib, name)) continue;
         fields[k] = name;
-        types[k] = CFunction(@typeInfo(@TypeOf(@field(Lib, name))).@"fn".param_types.len);
+        types[k] = Signature(@typeInfo(@TypeOf(@field(Lib, name))).@"fn".param_types.len);
         k += 1;
     }
     return @Struct(.auto, null, &fields, &types, &@splat(.{}));

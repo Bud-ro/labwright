@@ -358,7 +358,7 @@ fn writeTable(c: Ctx, comptime t: Table) !void {
 }
 
 fn writeFunction(c: Ctx, comptime name: []const u8) !void {
-    const v = @field(c_api.c_functions, name);
+    const v = @field(c_api.signatures, name);
     const info = @typeInfo(@TypeOf(@field(c_api, name))).@"fn";
     const j = c.j;
     const names = c.g.docs.params.get(name) orelse return error.NoParameterNames;
@@ -399,7 +399,7 @@ fn writeFunction(c: Ctx, comptime name: []const u8) !void {
 fn tableNameOf(comptime name: []const u8) []const u8 {
     @setEvalBranchQuota(100_000);
     if (!@hasDecl(c_api, name)) return name;
-    for (gen.metas) |m| if (!m.shared and m.row == gen.declared(name)) return @tagName(m.table);
+    for (schema.all) |m| if (!m.shared and m.row == gen.declared(name)) return @tagName(m.table);
     unreachable;
 }
 

@@ -24,7 +24,7 @@ const Table = api.Table;
 const Build = schema.Build;
 
 const Error = lw.DeriveError;
-const ErasedRows = erased.ErasedRows;
+const ErasedRows = erased.Rows;
 
 const Once = struct {
     state: std.atomic.Value(u8) = .init(idle),
