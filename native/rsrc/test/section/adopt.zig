@@ -68,7 +68,7 @@ test "type, map, data space and link sections become typed rows and are written 
     const name = internal.section.links.firstName(d.held(.link_part), link).?;
     try testing.expectEqualStrings("a.lvl", d.bytes(d.held(.text)[name.first].text));
     try testing.expectEqual(3, link.parts.count);
-    try testing.expectEqual(api.LinkPartKind.path, link.parts.nth(1).at(d.held(.link_part)).kind);
+    try testing.expectEqual(lw.links.Part.Kind.path, link.parts.nth(1).at(d.held(.link_part)).kind);
 
     var e: ?*internal.edit.Edit = null;
     try testing.expectEqual(api.Status.ok, internal.c.lw_edit_begin(d, &e));

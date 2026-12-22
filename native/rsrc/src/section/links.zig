@@ -15,14 +15,14 @@ const be32 = types.be32;
 const Builder = @import("../builder.zig").Builder;
 const Span = api.Span;
 const Fourcc = api.Fourcc;
-const Slot = api.LinkSlot;
+const Slot = lw.links.Part.Slot;
 const gpa = doc_file.gpa;
 const BodyWriter = types.BodyWriter;
 const VersionWord = lw.VersionWord;
 
 pub const Name = struct { first: u32, count: u32 };
 
-pub fn firstName(parts: []const api.LinkPart, link: api.Link) ?Name {
+pub fn firstName(parts: []const lw.links.Part, link: lw.links.Link) ?Name {
     for (link.parts.of(parts)) |p| {
         if (p.kind == .name) return .{ .first = p.value, .count = p.extent };
     }
@@ -55,7 +55,7 @@ fn framingOf(s: Slot) Framing {
     };
 }
 
-fn kindOf(s: Slot) api.LinkPartKind {
+fn kindOf(s: Slot) lw.links.Part.Kind {
     return switch (framingOf(s)) {
         .name, .owners => .name,
         .path => .path,
@@ -663,9 +663,9 @@ fn entryHead(out: *BodyWriter, kind: Fourcc) error{OutOfMemory}!void {
 
 pub const View = struct {
     view: *const types.View,
-    lists: []const api.LinkList,
-    links: []const api.Link,
-    parts: []const api.LinkPart,
+    lists: []const lw.links.List,
+    links: []const lw.links.Link,
+    parts: []const lw.links.Part,
 };
 
 pub fn encode(v: *const View, row: u32, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {

@@ -304,7 +304,8 @@ fn readDocs(io: std.Io, arena: std.mem.Allocator, path: []const u8) !Docs {
     }
     for (shared_tables) |s| {
         const row = rows.get(s.row) orelse return error.UnknownDeclaration;
-        try d.map.put(arena, try tableKey(arena, s.table), try r.doc(try Resolver.member(row.scope, s.decl)));
+        const inner = if (try r.members(row)) |m| Resolver.lookup(m, s.decl) else null;
+        try d.map.put(arena, try tableKey(arena, s.table), try r.doc(inner orelse try Resolver.member(row.scope, s.decl)));
     }
     return d;
 }

@@ -52,6 +52,8 @@ pub const api = @import("api.zig");
 /// DRAFT: How a table is declared, and what the declarations say of each table: at compile time
 /// (`schema.of`), and at run time (`schema.describe`).
 pub const schema = @import("schema.zig");
+
+pub const links = @import("links.zig");
 pub const Status = api.Status;
 pub const EmitForm = api.EmitForm;
 pub const RowsOf = doc_file.RowsOf;

@@ -2,6 +2,7 @@
 //! components of each path a link holds. `decode` reads the paths of nodes too.
 
 const api = @import("../api.zig");
+const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
 const types = @import("../section/types.zig");
 const be16 = types.be16;
@@ -10,7 +11,7 @@ const links = @import("../section/links.zig");
 const Doc = doc_file.Doc;
 const gpa = doc_file.gpa;
 
-const Base = api.PathBase;
+const Base = lw.links.Path.Base;
 
 const body = types.path;
 
@@ -37,10 +38,10 @@ pub fn decode(bytes: []const u8, at: u32, texts: *std.ArrayList(api.Text)) error
     return baseOf(be16(bytes, body.base_at));
 }
 
-pub fn names(doc: *const Doc) error{OutOfMemory}![]api.LinkName {
+pub fn names(doc: *const Doc) error{OutOfMemory}![]lw.links.Name {
     const parts = doc.held(.link_part);
     const all = doc.held(.link);
-    const out = try gpa.alloc(api.LinkName, all.len);
+    const out = try gpa.alloc(lw.links.Name, all.len);
     for (all, out) |link, *o| {
         const name = links.firstName(parts, link) orelse links.Name{ .first = 0, .count = 0 };
         o.* = .{ .texts = .{ .first = .of(name.first), .count = name.count } };
@@ -48,10 +49,10 @@ pub fn names(doc: *const Doc) error{OutOfMemory}![]api.LinkName {
     return out;
 }
 
-pub fn build(doc: *const Doc, texts: *std.ArrayList(api.Text)) error{OutOfMemory}![]api.LinkPath {
+pub fn build(doc: *const Doc, texts: *std.ArrayList(api.Text)) error{OutOfMemory}![]lw.links.Path {
     const pool = doc.storedPool();
     const parts = doc.held(.link_part);
-    var out: std.ArrayList(api.LinkPath) = .empty;
+    var out: std.ArrayList(lw.links.Path) = .empty;
     errdefer out.deinit(gpa);
     for (doc.held(.link), 0..) |link, k| {
         for (link.parts.of(parts), link.parts.first.index()..) |part, p| {

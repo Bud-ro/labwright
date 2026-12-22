@@ -359,22 +359,6 @@ pub const BorderKind = enum(u32) {
     cluster_member,
 };
 
-/// DRAFT: How a path is rooted.
-pub const PathBase = enum(u32) {
-    /// DRAFT: from the root of a volume
-    absolute,
-    /// DRAFT: from a folder: see lw_link_path
-    relative,
-    /// DRAFT: the path type that holds no path
-    not_a_path,
-    /// DRAFT: a network path
-    unc,
-    /// DRAFT: a form the reader does not read: see the link part's bytes
-    other,
-    /// DRAFT: no path: the row has none, or its part is a PTH0 path of no bytes
-    none,
-};
-
 /// DRAFT: One node of a diagram: a thing that data flows through.
 pub const Node = extern struct {
     object: Ref(.object),
@@ -399,7 +383,7 @@ pub const Node = extern struct {
     text: TextSpan,
     /// DRAFT: LW_NODE_KIND_FOREIGN_CALL: the shared library, as a path body
     path: BytesSpan,
-    path_base: PathBase,
+    path_base: lw.links.Path.Base,
     /// DRAFT: the components of `path`, outermost first
     path_components: Run(.derived_text),
     /// DRAFT: the root of the heap it is in
@@ -791,7 +775,7 @@ pub const Constant = extern struct {
     /// DRAFT: for a path: its components, outermost first
     path_components: Run(.derived_text),
     /// DRAFT: for a path: how it is rooted
-    path_base: PathBase,
+    path_base: lw.links.Path.Base,
     reserved_3: Reserved(u32),
     /// DRAFT: for a timestamp: the part of a second, in units of 2^-64 s
     fraction: u64,
@@ -861,53 +845,6 @@ pub const TypeMember = extern struct {
     pub const meta: Meta(TypeMember) = .{
         .table = .type_member,
         .layer = .{ .derived = .type_views },
-    };
-};
-
-/// DRAFT: What one link is called: its first qualified name. Row i names link i.
-pub const LinkName = extern struct {
-    /// DRAFT: the parts of the name, outermost first; none when the link has no name. For a link of kind
-    /// DyOM: the name of the LabVIEW class, whose last part is the last component of the link's
-    /// path, a name ending in .lvclass; where the link has no name, that component names the class.
-    /// The method's name is the LW_LINK_PART_KIND_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which
-    /// equals the label of the node that calls it
-    texts: Run(.text),
-
-    pub const meta: Meta(LinkName) = .{
-        .table = .link_name,
-        .layer = .{ .derived = .links },
-    };
-};
-
-/// DRAFT: One path of a link. The rows follow the links, and the paths of one link follow its parts. The first
-/// path of a link, of slot LW_LINK_SLOT_BASIC_PATH, is the file it links to. A path of slot
-/// LW_LINK_SLOT_HEAP_PATH is the file of the LabVIEW library that owns the target; it is empty when the
-/// link records none.
-///
-/// A relative path is read from the file that holds the link:
-///   1. Each leading empty component goes up one level, the first to the folder of that file.
-///   2. The components after them go down from there. A path is observed to continue past a .lvclass or
-///      .llb file to a member inside it.
-///   3. A relative path whose first component is not empty names no folder. For a link of kind IUVI or
-///      VIVI, that component is the summary name of a document nested in the linking one. For a link of
-///      kind NEXF, DSEF, DNDA or DNVA, it is the path's one component: a bare library or assembly name,
-///      such as kernel32.dll or mscorlib.
-/// A relative path in a document nested in another is observed to resolve against the outer file's path
-/// followed by the instance as a folder, and some resolve one level higher.
-pub const LinkPath = extern struct {
-    link: Ref(.link),
-    link_part: Ref(.link_part),
-    path_base: PathBase,
-    /// DRAFT: its components, outermost first
-    components: Run(.derived_text),
-    /// DRAFT: 1 when it lies under the vi.lib folder of a LabVIEW installation: its first component is the
-    /// vi.lib marker
-    in_vi_lib: Bool(u32),
-
-    pub const meta: Meta(LinkPath) = .{
-        .table = .link_path,
-        .layer = .{ .derived = .links },
-        .sorted = &.{.link},
     };
 };
 

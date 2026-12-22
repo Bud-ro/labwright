@@ -318,7 +318,7 @@ pub const lw_control_flags = names(api.derived_where_to_start.ControlFlags);
 pub const lw_control = names(api.derived_where_to_start.Control);
 pub const lw_node_kind = names(api.derived_where_to_start.NodeKind);
 pub const lw_border_kind = names(api.derived_where_to_start.BorderKind);
-pub const lw_path_base = names(api.derived_where_to_start.PathBase);
+pub const lw_path_base = names(lw.links.Path.Base);
 pub const lw_node = names(api.derived_where_to_start.Node);
 pub const lw_direction = names(api.derived_where_to_start.Direction);
 pub const lw_terminal_role = names(api.derived_where_to_start.TerminalRole);
@@ -340,8 +340,8 @@ pub const lw_type_view_flags = names(api.derived_where_to_start.TypeViewFlags);
 pub const lw_type_view = names(api.derived_where_to_start.TypeView);
 pub const lw_parameter_flags = names(api.derived_where_to_start.ParameterFlags);
 pub const lw_type_member = names(api.derived_where_to_start.TypeMember);
-pub const lw_link_name = names(api.derived_where_to_start.LinkName);
-pub const lw_link_path = names(api.derived_where_to_start.LinkPath);
+pub const lw_link_name = names(lw.links.Name);
+pub const lw_link_path = names(lw.links.Path);
 pub const lw_draw_flags = names(api.derived_where_to_start.DrawFlags);
 pub const lw_draw_part = names(api.derived_where_to_start.DrawPart);
 pub const lw_draw = names(api.derived_where_to_start.Draw);
@@ -402,11 +402,11 @@ pub const lw_data_slot = names(api.stored_types.DataSlot);
 
 /// DRAFT: STORED: links
 pub const stored_links: Note = .heading;
-pub const lw_link_list = names(api.stored_links.LinkList);
-pub const lw_link = names(api.stored_links.Link);
-pub const lw_link_part_kind = names(api.stored_links.LinkPartKind);
-pub const lw_link_slot = names(api.stored_links.LinkSlot);
-pub const lw_link_part = names(api.stored_links.LinkPart);
+pub const lw_link_list = names(lw.links.List);
+pub const lw_link = names(lw.links.Link);
+pub const lw_link_part_kind = names(lw.links.Part.Kind);
+pub const lw_link_slot = names(lw.links.Part.Slot);
+pub const lw_link_part = names(lw.links.Part);
 
 /// DRAFT: STORED: declared sections
 ///

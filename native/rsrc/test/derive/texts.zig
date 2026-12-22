@@ -70,7 +70,7 @@ test "short-text labels, string ranges and a foreign call's library path are rea
     try testing.expectEqualStrings("n1", d.bytes(ks[0].label));
     for (ns) |n| {
         if (n.kind != .foreign_call) continue;
-        try testing.expectEqual(api.PathBase.absolute, n.path_base);
+        try testing.expectEqual(lw.links.Path.Base.absolute, n.path_base);
         try testing.expectEqual(2, n.path_components.count);
         try testing.expectEqualStrings("x.d", d.bytes(n.path_components.nth(1).at(texts).text));
     }

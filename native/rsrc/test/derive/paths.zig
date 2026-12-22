@@ -29,7 +29,7 @@ test "a link's path is read into components, and the connector pane is the funct
     try testing.expectEqual(0, d.heldCount(.@"opaque"));
     const paths = try d.rows(.link_path);
     try testing.expectEqual(1, paths.len);
-    try testing.expectEqual(api.PathBase.relative, paths[0].path_base);
+    try testing.expectEqual(lw.links.Path.Base.relative, paths[0].path_base);
     try testing.expectEqual(2, paths[0].components.count);
     try testing.expect(paths[0].in_vi_lib.set);
     const texts = try d.rows(.derived_text);

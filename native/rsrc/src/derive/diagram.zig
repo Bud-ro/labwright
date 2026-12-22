@@ -11,6 +11,7 @@ const controls_file = @import("controls.zig");
 const doc_file = @import("../doc.zig");
 const draw = @import("draw.zig");
 const encoding = @import("../text/encoding.zig");
+const lw = @import("../labwright_rsrc.zig");
 const nodes_file = @import("nodes.zig");
 const ObjectGraph = @import("graph.zig").ObjectGraph;
 const paths = @import("paths.zig");
@@ -58,8 +59,8 @@ fn block(T: type, items: []const T) error{OutOfMemory}!*Block {
 fn linkBlocks(doc: *const Doc, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!LinkGroup {
     var out: LinkGroup = .{};
     errdefer out.release();
-    out.put(.link_name, try Block.fromSlice(api.LinkName, try paths.names(doc)));
-    out.put(.link_path, try Block.fromSlice(api.LinkPath, try paths.build(doc, texts)));
+    out.put(.link_name, try Block.fromSlice(lw.links.Name, try paths.names(doc)));
+    out.put(.link_path, try Block.fromSlice(lw.links.Path, try paths.build(doc, texts)));
     return out;
 }
 

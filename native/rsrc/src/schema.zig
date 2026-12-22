@@ -300,6 +300,8 @@ fn erase(comptime m: anytype, comptime decl: [:0]const u8, comptime shared: bool
     }, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in, .decl = decl, .shared = shared };
 }
 
+const namespaces = [_]type{lw.links};
+
 /// DRAFT: Every table that the declarations name, by number: a row struct with a `meta` declaration,
 /// or a declaration of a table whose row struct another table shares.
 pub const all: [Table.count]Entry = blk: {
@@ -315,6 +317,23 @@ pub const all: [Table.count]Entry = blk: {
         if (out[i] != null) @compileError("two declarations name table " ++ @tagName(m.table));
         out[i] = m;
     }
+    for (namespaces) |ns| for (@typeInfo(ns).@"struct".decl_names) |name| {
+        const member = @field(ns, name);
+        if (@TypeOf(member) != type or @typeInfo(member) != .@"struct") continue;
+        if (@hasDecl(member, "meta")) {
+            const i = @backingInt(member.meta.table);
+            if (out[i] != null) @compileError("two declarations name table " ++ @tagName(member.meta.table));
+            out[i] = erase(member.meta, name, false);
+            continue;
+        }
+        for (@typeInfo(member).@"struct".decl_names) |d| {
+            const v = @field(member, d);
+            if (@typeInfo(@TypeOf(v)) != .@"struct" or !@hasDecl(@TypeOf(v), "is_table")) continue;
+            const i = @backingInt(v.table);
+            if (out[i] != null) @compileError("two declarations name table " ++ @tagName(v.table));
+            out[i] = erase(v, d, true);
+        }
+    };
     var entries: [Table.count]Entry = undefined;
     for (&entries, out, 0..) |*a, o, i| a.* = o orelse @compileError("no declaration names table " ++ @tagName(@as(Table, @fromBackingInt(i))));
     for (entries) |m| if (fieldBytes(m.row) != @sizeOf(m.row)) @compileError("the row of table " ++ @tagName(m.table) ++ " has padding");

@@ -735,7 +735,7 @@ fn constantPathParts(ctx: *Ctx) void {
         }
         const count = std.mem.readInt(u16, body[path_count_at..][0..2], .big);
         const base = std.mem.readInt(u16, body[0..2], .big);
-        const want: u32 = if (base < @backingInt(law.types.PathBase.other)) base else @backingInt(law.types.PathBase.other);
+        const want: u32 = if (base < @backingInt(lw.links.Path.Base.other)) base else @backingInt(lw.links.Path.Base.other);
         if (law.num(x.path_base) != want) ctx.fail(.constant, at, "base {d}, its body says {d}", .{ x.path_base, base });
         if (x.path_components.count != count) ctx.fail(.constant, at, "{d} parts, its body says {d}", .{ x.path_components.count, count });
         var next: u64 = x.text.at + path_body_head;
