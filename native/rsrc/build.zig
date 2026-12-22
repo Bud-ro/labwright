@@ -110,7 +110,6 @@ fn apiGenerator(b: *std.Build) *std.Build.Step.Compile {
 
 fn lint(b: *std.Build) void {
     const step = b.step("lint", "Lint the Zig sources with zlinter: zig build lint [-- --max-warnings 0]");
-    const namespaces = b.option(bool, "namespaces", "Also lint that each declaration is public under one name and no name repeats its namespace (default false)") orelse false;
     if (!fetched("zlinter")) {
         step.dependOn(&b.addFail("zlinter is not in the global cache; fetch it once with the network: zig fetch " ++ manifest.dependencies.zlinter.url).step);
         return;
@@ -150,7 +149,7 @@ fn lint(b: *std.Build) void {
     const zlinter_module = b.dependency("zlinter", .{}).module("zlinter");
     inline for (custom_rules) |name| {
         const path = "lint/" ++ name ++ ".zig";
-        if (namespaces or !(std.mem.eql(u8, name, "one_export") or std.mem.eql(u8, name, "no_redundant_name"))) builder.addRule(.{ .custom = .{ .name = name, .path = path } }, .{});
+        builder.addRule(.{ .custom = .{ .name = name, .path = path } }, .{});
         const tests = b.addTest(.{ .root_module = b.createModule(.{ .root_source_file = b.path(path), .target = b.graph.host, .imports = &.{.{ .name = "zlinter", .module = zlinter_module }} }) });
         step.dependOn(&b.addRunArtifact(tests).step);
     }

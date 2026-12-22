@@ -40,9 +40,9 @@ test {
     _ = @import("derive/controls.zig");
     _ = @import("derive/coverage.zig");
     _ = @import("derive/draw.zig");
-    _ = @import("derive/graph.zig");
     _ = @import("derive/lazy.zig");
     _ = @import("derive/nodes.zig");
+    _ = @import("derive/object_graph.zig");
     _ = @import("derive/paths.zig");
     _ = @import("derive/structures.zig");
     _ = @import("derive/texts.zig");

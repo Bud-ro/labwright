@@ -5,7 +5,7 @@ const testing = std.testing;
 const wires = internal.derive.wires;
 const route = internal.derive.wire.route;
 const diagram = @import("../../fixtures/diagram.zig");
-const route_right = diagram.route_right;
+const right = diagram.route_right;
 
 test "a branching route forks at its junctions" {
     var t: route.Branch = .{ .point_count = 0, .modes = &.{} };
@@ -24,7 +24,7 @@ test "a branching route forks at its junctions" {
 test "a route solved backwards from its tail tries every candidate origin of every run, up to the bound a byte point count sets" {
     const pairs = (route.max_point_count - 2) / 2;
     var modes: [1 + 2 * pairs]u8 = undefined;
-    modes[0] = route_right;
+    modes[0] = right;
     for (0..pairs) |k| {
         modes[1 + 2 * k] = @backingInt(route.Junction.down_right);
         modes[2 + 2 * k] = route.pop_code;
@@ -58,7 +58,7 @@ test "a route solved backwards from its tail tries every candidate origin of eve
 
 test "a two-endpoint route walks its bends and closes on the far end" {
     var t: route.Two = .{ .point_count = 0, .direction = null };
-    try testing.expect(route.decodeTwo(&.{ 4, route_right, 0, 1, 20, 0xff, 0x00, 0x05 }, &t));
+    try testing.expect(route.decodeTwo(&.{ 4, right, 0, 1, 20, 0xff, 0x00, 0x05 }, &t));
     try testing.expectEqual(2, t.n_lengths);
     var b: route.Bends = .{ .direction = .right, .closing_horizontal = false, .closing_sign = 0 };
     try testing.expect(route.closed(&t, .{ .x = 0, .y = 0 }, .{ .x = 10, .y = 5 }, &b));

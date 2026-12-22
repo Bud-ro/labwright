@@ -209,13 +209,13 @@ fn frameRows(b: *Builder, d: []const u8, base: u32) error{OutOfMemory}!?u32 {
     return row;
 }
 
-const IconEditRows = struct {
+const Rows = struct {
     view: *const types.View,
     edits: []const lw.sections.IconEdit,
     layers: []const lw.sections.IconLayer,
 };
 
-fn putClass(tb: IconEditRows, out: *BodyWriter, parts: lw.Run(.text), version: [version_halves]u16) error{ OutOfMemory, Invalid }!usize {
+fn putClass(tb: Rows, out: *BodyWriter, parts: lw.Run(.text), version: [version_halves]u16) error{ OutOfMemory, Invalid }!usize {
     const texts = parts.get(tb.view.texts) orelse return error.Invalid;
     if (texts.len == 0) return error.Invalid;
     const start = out.at();
@@ -243,7 +243,7 @@ fn patchLength(out: *BodyWriter, len_at: usize) void {
     std.mem.writeInt(u32, out.list.items[len_at..][0..word], @intCast(out.at() - len_at - word), .big);
 }
 
-fn putPicture(tb: IconEditRows, out: *BodyWriter, l: lw.sections.IconLayer, row: u32) error{ OutOfMemory, Invalid }!void {
+fn putPicture(tb: Rows, out: *BodyWriter, l: lw.sections.IconLayer, row: u32) error{ OutOfMemory, Invalid }!void {
     const form = l.picture_form;
     if (form == .other) {
         try types.put32(out, l.picture.len);
@@ -268,7 +268,7 @@ fn putPicture(tb: IconEditRows, out: *BodyWriter, l: lw.sections.IconLayer, row:
     try out.markField(.icon_layer, row, .mask, out.at() - l.mask.len);
 }
 
-pub fn encode(tb: IconEditRows, row: u32, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
+pub fn encode(tb: Rows, row: u32, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
     if (row >= tb.edits.len) return error.Invalid;
     const e = tb.edits[row];
     const start = out.at();

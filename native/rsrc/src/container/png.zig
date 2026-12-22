@@ -11,7 +11,7 @@ const data_at = 8;
 const checksum_len = 4;
 const min_chunk = data_at + checksum_len;
 
-pub fn isPng(file: []const u8) bool {
+pub fn hasSignature(file: []const u8) bool {
     return std.mem.startsWith(u8, file, signature);
 }
 

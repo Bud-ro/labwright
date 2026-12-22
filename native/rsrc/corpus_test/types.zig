@@ -36,7 +36,7 @@ fn heapTypesAtTail(ctx: *Ctx) void {
     }
 }
 
-fn typeIndicesInPool(ctx: *Ctx) void {
+fn indicesInPool(ctx: *Ctx) void {
     const types = ctx.rows(.type);
     const words = ctx.rows(.word);
     for (ctx.rows(.type_pool), 0..) |p, pi| {
@@ -82,7 +82,7 @@ fn enumTypesHaveItems(ctx: *Ctx) void {
     }
 }
 
-fn typeMapPositions(ctx: *Ctx) void {
+fn mapPositions(ctx: *Ctx) void {
     const entries = ctx.rows(.type_map_entry);
     const pools = ctx.rows(.type_pool);
     for (ctx.rows(.type_map), 0..) |m, i| {
@@ -103,7 +103,7 @@ fn typeMapPositions(ctx: *Ctx) void {
     }
 }
 
-fn typeCodesCataloged(ctx: *Ctx) void {
+fn codesCataloged(ctx: *Ctx) void {
     const codes = ctx.rows(.type_code);
     var shapes: [256]?lw.types.Type.Shape = @splat(null);
     for (ctx.rows(.type), 0..) |t, i| {
@@ -148,7 +148,7 @@ fn familyException(code: u8) ?FamilyException {
     return null;
 }
 
-fn typeCodeFamilies(ctx: *Ctx) void {
+fn codeFamilies(ctx: *Ctx) void {
     for (ctx.rows(.type_code), 0..) |t, i| {
         const listed = familyException(@backingInt(t.code)) != null;
         if (t.family == .other and !listed) ctx.fail(.type_code, i, "code 0x{x} is of no family and is not listed", .{t.code});
@@ -157,7 +157,7 @@ fn typeCodeFamilies(ctx: *Ctx) void {
     }
 }
 
-fn typeViewsResolve(ctx: *Ctx) void {
+fn viewsResolve(ctx: *Ctx) void {
     const types = ctx.rows(.type);
     const views = ctx.rows(.type_view);
     const members = ctx.rows(.type_member);
@@ -180,7 +180,7 @@ fn typeViewsResolve(ctx: *Ctx) void {
     if (next != members.len) ctx.fail(.type_member, next, "{d} members after the last view's run", .{members.len - next});
 }
 
-fn typeViewRowsInPool(ctx: *Ctx) void {
+fn viewRowsInPool(ctx: *Ctx) void {
     const types = ctx.rows(.type);
     const views = ctx.rows(.type_view);
     const members = ctx.rows(.type_member);
@@ -232,7 +232,7 @@ fn errorClustersFlagged(ctx: *Ctx) void {
     }
 }
 
-fn typeIndexCounts(ctx: *Ctx) void {
+fn indexCounts(ctx: *Ctx) void {
     for (ctx.rows(.type), 0..) |t, i| {
         switch (t.shape) {
             .unit => {
@@ -314,7 +314,7 @@ fn refnumKindsCataloged(ctx: *Ctx) void {
     }
 }
 
-fn typeViewsNameTheirPool(ctx: *Ctx) void {
+fn viewsNameTheirPool(ctx: *Ctx) void {
     const pools = ctx.rows(.type_pool);
     for (ctx.rows(.type_view), 0..) |v, i| {
         if (v.pool == .none) continue;
@@ -443,20 +443,20 @@ fn connectorFunctionByKind(ctx: *Ctx) void {
     if ((resolved.shape == .function) != (pane.shape == .function)) ctx.fail(.summary, 0, "a connector of shape {s} resolves to one of shape {s}", .{ @tagName(pane.shape), @tagName(resolved.shape) });
 }
 
-pub const laws = [_]law.Law{
+pub const laws = [_]law.Spec{
     .{ .name = "connector_patterns", .statement = "every function type's connector pattern word b holds a pattern b >> 3 of at most 35, that is 4800 to 4835, and a turn b & 7 of 0, 1, 2, 3 or 6; the turn of a document's connector (lw_summary.connector), where that is a function, is 0, 1 or 2", .needs = &.{.type}, .reads = &.{.summary}, .check = connectorPatterns },
     .{ .name = "fixed_point_ranges", .statement = "every type of code 0x5f is of shape LW_TYPE_SHAPE_OTHER and its rest is 56 bytes: a flag byte; a byte whose bit 0x40 marks a signed type; a big-endian u16 word length WL and i32 integer word length IWL; then a minimum, a maximum and a delta, each a big-endian u16 lead, u16 word length wl, i32 integer word length iwl and i64 mantissa m standing for m * 2^(iwl - wl). The minimum and maximum are the least and greatest integers of WL bits, two's complement where the type is signed, times 2^(IWL - WL), and the delta is 2^(IWL - WL); each lead is 0 or 1, and 1 where the value is negative", .needs = &.{.type}, .check = fixedPointRanges },
     .{ .name = "parameter_flag_bits", .statement = "of the parameters of a function type (the members of its view), only an output (LW_PARAMETER_FLAG_OUTPUT) has LW_PARAMETER_FLAG_BIT10, and only one whose type resolves to a refnum of kind class instance (0x1e) has LW_PARAMETER_FLAG_BIT15", .needs = &.{ .type, .type_view }, .reads = &.{.type_member}, .check = parameterFlagBits },
     .{ .name = "connector_function_by_kind", .statement = "in a document with a save record, the connector (lw_summary.connector), where it names a type, is itself a function exactly when the save record's kind is none of LW_VI_KIND_CONTROL, LW_VI_KIND_GLOBAL and LW_VI_KIND_POLYMORPHIC, and resolves to a function only when it is one", .needs = &.{ .save_record, .summary, .type, .type_view }, .check = connectorFunctionByKind },
-    .{ .name = "type_views_name_their_pool", .statement = "the pool a type view names holds its type", .needs = &.{ .type_view, .type_pool }, .check = typeViewsNameTheirPool },
+    .{ .name = "type_views_name_their_pool", .statement = "the pool a type view names holds its type", .needs = &.{ .type_view, .type_pool }, .check = viewsNameTheirPool },
     .{ .name = "heap_types_decoded", .statement = "every DTHP section is in a known form", .expect = .{ .documents = 1, .violations = 1, .reason = "the DTHP of a LabVIEW 7.0 save is in a form not yet decoded" }, .needs = &.{.heap_type_list}, .check = heapTypesDecoded },
     .{ .name = "heap_types_at_tail", .statement = "the compact run of heap types ends at the last top-level type of the file's pool", .expect = .{ .documents = 13, .violations = 13, .reason = "12 GoCommando VIs and VI-File-Explorer.vi keep the heap type run away from the end of the top-level list; why is not yet decoded" }, .needs = &.{ .heap_type_list, .type_pool }, .check = heapTypesAtTail },
-    .{ .name = "type_indices_in_pool", .statement = "every type index a pool's types and top-level list hold names a type of that pool", .needs = &.{ .type_pool, .type, .word }, .check = typeIndicesInPool },
+    .{ .name = "type_indices_in_pool", .statement = "every type index a pool's types and top-level list hold names a type of that pool", .needs = &.{ .type_pool, .type, .word }, .check = indicesInPool },
     .{ .name = "typedef_bases_nested", .statement = "the base of every typedef is a nested row of its own pool", .needs = &.{ .type_pool, .type }, .check = typedefBasesNested },
     .{ .name = "enum_types_have_items", .statement = "every enum type has items", .needs = &.{.type}, .check = enumTypesHaveItems },
-    .{ .name = "type_map_positions", .statement = "every type map entry names a top-level position of its pool, consecutive from the map's first", .needs = &.{ .type_map, .type_map_entry, .type_pool }, .check = typeMapPositions },
-    .{ .name = "type_codes_cataloged", .statement = "every row of a type code has the same shape; the codes that occur with no catalog row equal the pinned table", .needs = &.{ .type, .type_code }, .check = typeCodesCataloged, .key = .hex, .pins = &.{} },
-    .{ .name = "type_index_counts", .statement = "every unit type holds two words per unit", .needs = &.{.type}, .check = typeIndexCounts },
+    .{ .name = "type_map_positions", .statement = "every type map entry names a top-level position of its pool, consecutive from the map's first", .needs = &.{ .type_map, .type_map_entry, .type_pool }, .check = mapPositions },
+    .{ .name = "type_codes_cataloged", .statement = "every row of a type code has the same shape; the codes that occur with no catalog row equal the pinned table", .needs = &.{ .type, .type_code }, .check = codesCataloged, .key = .hex, .pins = &.{} },
+    .{ .name = "type_index_counts", .statement = "every unit type holds two words per unit", .needs = &.{.type}, .check = indexCounts },
     .{ .name = "function_trailers", .statement = "the trailer of every function type is read: a flag half-word, a half-word, a flag word of 4 or 2 bytes per parameter and a counted list of bytes, to the end of its body", .needs = &.{.type}, .check = functionTrailers },
     .{ .name = "dot_net_auto_ref_tails", .statement = "every refnum of kind dot_net is read to its end as the word 1 and one counted text that holds ', Version='; every refnum of kind auto_ref is read to its end as the lead byte 1, a count and that many entries of five words, the first words of the entries 1 and 4, or 1, 2 and 4, and two words more", .needs = &.{ .type, .word, .text }, .check = dotNetAutoRefTails },
     .{ .name = "tag_versions", .statement = "every refnum of kind visa, ivi, user_defined, user_defined_tag or user_defined_tag_flattened is read to its name, a count and that many half-words, but for visa a library name, and a word, and every type of the tag shape to a word after its kind; that word equals the version of the save record of its document", .needs = &.{ .type, .word, .save_record }, .check = tagVersions },
@@ -466,7 +466,7 @@ pub const laws = [_]law.Law{
         .{ .key = "0x26", .count = 1 },
         .{ .key = "0x27", .count = 14 },
     } },
-    .{ .name = "type_code_families", .statement = "no cataloged type code is of no family unless it is listed with the reason its family is not known, and no listed code has a family; the codes of no family equal the pinned table", .needs = &.{.type_code}, .finish = typeCodeFamilies, .key = .hex, .pins = &.{
+    .{ .name = "type_code_families", .statement = "no cataloged type code is of no family unless it is listed with the reason its family is not known, and no listed code has a family; the codes of no family equal the pinned table", .needs = &.{.type_code}, .finish = codeFamilies, .key = .hex, .pins = &.{
         .{ .key = "0x51", .count = 1 },
         .{ .key = "0x54", .count = 1 },
         .{ .key = "0x5e", .count = 1 },
@@ -483,7 +483,7 @@ pub const laws = [_]law.Law{
         .{ .key = "0xf2", .count = 1 },
         .{ .key = "0xff", .count = 1 },
     } },
-    .{ .name = "type_views_resolve", .statement = "there is one type view per type, their members are back to back, and each resolves to the end of its chain of typedef bases, a typedef only where the chain is broken", .needs = &.{ .type, .type_view }, .reads = &.{.type_member}, .check = typeViewsResolve },
-    .{ .name = "type_view_rows_in_pool", .statement = "an array's element and the members of a cluster or connector pane are the rows of the resolved type's own pool its type indices name, LW_NONE where they name none, and no other view has either", .needs = &.{ .type, .type_view }, .reads = &.{ .type_member, .word, .type_pool }, .check = typeViewRowsInPool },
+    .{ .name = "type_views_resolve", .statement = "there is one type view per type, their members are back to back, and each resolves to the end of its chain of typedef bases, a typedef only where the chain is broken", .needs = &.{ .type, .type_view }, .reads = &.{.type_member}, .check = viewsResolve },
+    .{ .name = "type_view_rows_in_pool", .statement = "an array's element and the members of a cluster or connector pane are the rows of the resolved type's own pool its type indices name, LW_NONE where they name none, and no other view has either", .needs = &.{ .type, .type_view }, .reads = &.{ .type_member, .word, .type_pool }, .check = viewRowsInPool },
     .{ .name = "error_clusters_flagged", .statement = "a view is flagged an error cluster exactly when it resolves to a cluster of three members that resolve to a boolean, a 32-bit signed integer and a string, in that order", .needs = &.{ .type, .type_view }, .reads = &.{.type_member}, .check = errorClustersFlagged },
 };

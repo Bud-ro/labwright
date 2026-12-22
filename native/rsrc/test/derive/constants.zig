@@ -70,7 +70,7 @@ test "an array constant's display starts at the element value of its array's ind
 
 const shown_index = 7;
 
-fn constantImage(values: []const []const u8) !*Doc {
+fn docOf(values: []const []const u8) !*Doc {
     var h: H = .{};
     defer h.deinit();
     try h.open(DiagramClass.root, 1);
@@ -107,7 +107,7 @@ fn constantImage(values: []const []const u8) !*Doc {
 
 test "a cluster constant has one element per member, read by its type, and a timestamp its seconds and fraction" {
     const value = [_]u8{ 0, 0, 0, 7 } ++ [_]u8{ 0, 0, 0, 0, 0xd6, 0x93, 0xa4, 0x00 } ++ [_]u8{ 0x80, 0, 0, 0, 0, 0, 0, 0 };
-    const d = try constantImage(&.{&value});
+    const d = try docOf(&.{&value});
     defer d.release();
     const ks = try d.rows(.constant);
     try testing.expectEqual(3, ks.len);
@@ -123,7 +123,7 @@ test "a cluster constant has one element per member, read by its type, and a tim
     try testing.expectEqual(16, members[1].raw.len);
 }
 
-fn constantImageOf(vctp: []const u8, dthp: []const u8, type_index: u32, values: []const []const u8) !*Doc {
+fn docWithTypes(vctp: []const u8, dthp: []const u8, type_index: u32, values: []const []const u8) !*Doc {
     var h: H = .{};
     defer h.deinit();
     try h.open(DiagramClass.root, 1);
@@ -162,7 +162,7 @@ test "an array of more fixed-size elements than LW_CONSTANT_ELEMENT_ROWS_MAX has
     var big: [4 + many]u8 = @splat(7);
     std.mem.writeInt(u32, big[0..4], many, .big);
     const small = [_]u8{ 0, 0, 0, 2, 1, 2 };
-    const d = try constantImageOf(&vctp, &dthp, 2, &.{ &big, &small });
+    const d = try docWithTypes(&vctp, &dthp, 2, &.{ &big, &small });
     defer d.release();
     const ks = try d.rows(.constant);
     try testing.expectEqual(4, ks.len);
@@ -180,7 +180,7 @@ test "a constant whose bytes are all zero is held with one byte more than its va
     const padded: [21]u8 = @splat(0);
     var odd: [21]u8 = @splat(0);
     odd[odd.len - 1] = 1;
-    const d = try constantImage(&.{ &padded, &odd });
+    const d = try docOf(&.{ &padded, &odd });
     defer d.release();
     const ks = try d.rows(.constant);
     try testing.expectEqual(lw.diagram.Constant.Kind.cluster, ks[0].kind);

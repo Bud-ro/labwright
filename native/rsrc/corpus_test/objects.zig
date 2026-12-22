@@ -61,7 +61,7 @@ fn captionsLabel(ctx: *Ctx) void {
     }
 }
 
-fn objectTreeNests(ctx: *Ctx) void {
+fn treeNests(ctx: *Ctx) void {
     const o = ctx.rows(.object);
     for (o, 0..) |x, i| {
         if (x.end <= i or x.end > o.len) ctx.fail(.object, i, "end {d}", .{x.end});
@@ -86,7 +86,7 @@ fn lessU32(_: void, a: u32, b: u32) bool {
     return a < b;
 }
 
-fn objectIdsUnique(ctx: *Ctx) void {
+fn idsUnique(ctx: *Ctx) void {
     const o = ctx.rows(.object);
     if (o.len < 2) return;
     const ids = ctx.worker.gpa.alloc(u32, o.len) catch law.oom();
@@ -98,7 +98,7 @@ fn objectIdsUnique(ctx: *Ctx) void {
     }
 }
 
-fn objectBoundsSane(ctx: *Ctx) void {
+fn boundsSane(ctx: *Ctx) void {
     for (ctx.rows(.object), 0..) |o, i| {
         if (!o.has_bounds.set) continue;
         for ([_]i32{ o.bounds.left, o.bounds.top, o.bounds.right, o.bounds.bottom }) |b| {
@@ -110,7 +110,7 @@ fn objectBoundsSane(ctx: *Ctx) void {
     }
 }
 
-fn objectColorsRgb(ctx: *Ctx) void {
+fn colorsRgb(ctx: *Ctx) void {
     for (ctx.rows(.object), 0..) |o, i| {
         for (colors(o), 0..) |color, k| {
             if (color != lw.schema.none and color > rgb_max) ctx.fail(.object, i, "color {d} is 0x{x}", .{ k, color });
@@ -185,7 +185,7 @@ fn labelsOwned(ctx: *Ctx) void {
     }
 }
 
-fn objectTextsContiguous(ctx: *Ctx) void {
+fn textsContiguous(ctx: *Ctx) void {
     const t = ctx.rows(.object_text);
     const o = ctx.rows(.object);
     const seen = ctx.worker.gpa.alloc(bool, o.len) catch law.oom();
@@ -198,7 +198,7 @@ fn objectTextsContiguous(ctx: *Ctx) void {
     }
 }
 
-fn objectTextKinds(ctx: *Ctx) void {
+fn textKinds(ctx: *Ctx) void {
     const t = ctx.rows(.object_text);
     for (t, 0..) |x, i| {
         if (x.kind != .help and x.kind != .tip) continue;
@@ -270,7 +270,7 @@ fn constantObjectsUnbounded(ctx: *Ctx) void {
     }
 }
 
-pub const laws = [_]law.Law{
+pub const laws = [_]law.Spec{
     .{ .name = "records_ascend_by_heap", .statement = "the objects of one heap ascend by the record that opens them", .needs = &.{.object}, .check = recordsAscendByHeap },
     .{ .name = "constant_objects_unbounded", .statement = "the object of a constant that is no element of another has no bounds, and exactly one of its children has", .needs = &.{ .object, .constant }, .check = constantObjectsUnbounded },
     .{ .name = "nodes_name_their_diagram", .statement = "the diagram a node names is the root object that holds it", .needs = &.{ .node, .object }, .check = nodesNameTheirDiagram },
@@ -280,10 +280,10 @@ pub const laws = [_]law.Law{
     .{ .name = "cataloged_classes_occur", .statement = "every named class of the catalog occurs in some document", .needs = &.{ .object, .class }, .check = classesOccur, .finish = classesOccurFinish },
     .{ .name = "object_roles_follow_catalog", .statement = "an object of a class with a cataloged role has that role", .needs = &.{ .object, .class }, .check = rolesFollowCatalog },
     .{ .name = "captions_label", .statement = "an object whose first caption record holds text, bytes below 0x20 aside from tab, line feed and carriage return, has a label", .needs = &.{ .object, .record, .attribute }, .check = captionsLabel },
-    .{ .name = "object_tree_nests", .statement = "every object lies inside its parent, one level deeper, in the same heap, and is reached by stepping over its siblings", .needs = &.{.object}, .check = objectTreeNests },
-    .{ .name = "object_ids_unique", .statement = "no two objects of a document share an oid", .needs = &.{.object}, .check = objectIdsUnique },
-    .{ .name = "object_bounds_sane", .statement = "every bounded object lies within 200000 of the origin", .needs = &.{.object}, .check = objectBoundsSane },
-    .{ .name = "object_colors_rgb", .statement = "every object color is absent or a 24-bit RGB value", .needs = &.{.object}, .check = objectColorsRgb },
+    .{ .name = "object_tree_nests", .statement = "every object lies inside its parent, one level deeper, in the same heap, and is reached by stepping over its siblings", .needs = &.{.object}, .check = treeNests },
+    .{ .name = "object_ids_unique", .statement = "no two objects of a document share an oid", .needs = &.{.object}, .check = idsUnique },
+    .{ .name = "object_bounds_sane", .statement = "every bounded object lies within 200000 of the origin", .needs = &.{.object}, .check = boundsSane },
+    .{ .name = "object_colors_rgb", .statement = "every object color is absent or a 24-bit RGB value", .needs = &.{.object}, .check = colorsRgb },
     .{ .name = "references_resolve", .statement = "every resolved reference names an object of its oid; the unresolved ones, by kind, equal the pinned table", .needs = &.{ .reference, .object }, .check = referencesResolve, .key = .hex, .pins = &.{
         .{ .key = "0x19", .count = 2507 },
     } },
@@ -306,6 +306,6 @@ pub const laws = [_]law.Law{
     .{ .name = "labels_owned", .statement = "a label and what it labels are in one heap, and its runs start in ascending order", .needs = &.{ .label, .text_run, .object }, .check = labelsOwned },
     .{ .name = "plot_names_text", .statement = "every plot name row is non-empty and holds no control byte", .needs = &.{.object_text}, .check = plotNamesText },
     .{ .name = "help_texts_text", .statement = "no help or tip row holds a byte below 0x20 aside from tab, line feed and carriage return", .needs = &.{.object_text}, .check = helpTextsText },
-    .{ .name = "object_text_kinds", .statement = "an object has at most one description and one tip", .needs = &.{.object_text}, .check = objectTextKinds },
-    .{ .name = "object_texts_contiguous", .statement = "the texts of one object are contiguous rows", .needs = &.{ .object_text, .object }, .check = objectTextsContiguous },
+    .{ .name = "object_text_kinds", .statement = "an object has at most one description and one tip", .needs = &.{.object_text}, .check = textKinds },
+    .{ .name = "object_texts_contiguous", .statement = "the texts of one object are contiguous rows", .needs = &.{ .object_text, .object }, .check = textsContiguous },
 };

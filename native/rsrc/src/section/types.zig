@@ -552,10 +552,10 @@ pub const Decoder = struct {
             .event_registration => {
                 if (block.len < events.len) return;
                 const n: usize = be16(block, events.count_at);
-                if (block.len != events.len + events.event_len * n) return;
+                if (block.len != events.len + events.stride * n) return;
                 try d.word(be16(block, events.lead_at));
                 for (0..n) |i| {
-                    const e = events.len + events.event_len * i;
+                    const e = events.len + events.stride * i;
                     try d.word(be16(block, e));
                     try d.word(be32(block, e + index_len));
                     try d.word(be16(block, e + index_len + word32_len));
@@ -670,7 +670,7 @@ const events = struct {
     const lead_at = 0;
     const count_at = 2;
     const len = 4;
-    const event_len = 8;
+    const stride = 8;
     const words = 3;
 };
 

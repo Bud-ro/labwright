@@ -9,9 +9,9 @@ const Table = lw.Table;
 
 const Rule = lw.container.Rule;
 
-pub const rule_count = @typeInfo(Rule).@"enum".field_names.len;
+pub const count = @typeInfo(Rule).@"enum".field_names.len;
 
-pub fn ruleTable(r: Rule) ?Table {
+pub fn table(r: Rule) ?Table {
     return switch (r) {
         inline else => |x| @field(Rule.tables, @tagName(x)),
     };

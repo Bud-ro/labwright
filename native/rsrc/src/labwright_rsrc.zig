@@ -5,21 +5,31 @@
 //! Each table (`Table`) lies in one layer (`Layer`):
 //! - stored: what the file says; `Doc.emit` writes the file from these tables alone.
 //! - derived: what the stored tables mean, built on first request, so `Doc.rows` of one can fail.
-//! - catalog: what the reader knows without a file, read with `catalog`.
+//! - catalog: what the reader knows without a file, read with `catalog.rows`.
+//!
+//! The declarations, one namespace per subject, each declaring its rows with their tables' metas and
+//! the enumerations and flag sets of their fields:
+//! - `container`: the file around the sections, its sections and their shared lists, the summary, and
+//!   what the reader could not read.
+//! - `sections`: the bodies of the sections the reader decodes.
+//! - `heaps`, `objects`, `types`, `links`: the heaps and their records, the objects of both heaps, the
+//!   types, and the links.
+//! - `diagram`: the derived block diagram.
+//! - `catalog`: the catalog tables, and the functions that read them.
+//! - `Doc` and `Edit`: the document and the edit that makes a new one.
 //!
 //! The source, in reading order:
-//! - `api.zig` and `api/`: the declarations of every table, row and enumeration.
 //! - `c.zig`: the C interface, one entry per declaration of the C header, which is generated from it.
-//! - this file: the vocabulary those declarations are written in; `schema.zig`: how a table is
+//! - this file: the vocabulary the declarations are written in; `schema.zig`: how a table is
 //!   declared, and what the declarations say of it at compile time and at run time.
-//! - `doc.zig`: the document, and how it holds its tables and pool; `builder.zig`: the rows a parse
-//!   fills, made into a document.
+//! - `Doc.zig` and `storage.zig`: the document, and the blocks and pools it holds its tables in;
+//!   `Builder.zig`: the rows a parse fills, made into a document.
 //! - `container/`: the file around the sections: parsing, emitting, PNG wrappers, compressed bodies.
 //! - `section/`: reading section bodies into stored rows, and writing them back.
 //! - `text/`: text encodings and their conversion to UTF-8.
 //! - `derive/` and `derive/wire/`: the derived tables.
 //! - `catalog/`: the rows of the catalog tables.
-//! - `keys.zig`, `rules.zig` and `edit.zig`: finding a row by its key, the rules of the format, and
+//! - `keys.zig`, `rules.zig` and `Edit.zig`: finding a row by its key, the rules of the format, and
 //!   edits.
 //!
 //! The main path, as the doctest of `parse` runs it:
@@ -550,7 +560,7 @@ pub const Span = extern struct {
 /// DRAFT: Parses a file as `lw_parse` does. `error.TooLarge` when a size the file gives passes what the
 /// library will allocate, or the file 4 GiB. The caller holds the document and releases it.
 pub fn parse(bytes: []const u8) ParseError!*Doc {
-    return parse_file.parseFile(bytes);
+    return parse_file.file(bytes);
 }
 
 test parse {

@@ -75,7 +75,7 @@ pub fn encode(tb: *const types.RowSource, t: Table, row: u32, out: *BodyWriter) 
 fn encodeBody(tb: *const types.RowSource, body_table: Table, row: u32, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
     switch (body_table) {
         .type_pool => try types.encodePool(&tb.view, try tb.one(.type_pool, row), out),
-        .type_map => try maps.encodeMap(&tb.view, tb.get(.type_pool), tb.get(.type_map_entry), try tb.one(.type_map, row), out),
+        .type_map => try maps.encode(&tb.view, tb.get(.type_pool), tb.get(.type_map_entry), try tb.one(.type_map, row), out),
         .heap_type_list => try maps.encodeHeapTypes(&tb.view, tb.get(.type_pool), try tb.one(.heap_type_list, row), out),
         .data_space => try data_space.encode(&tb.view, try tb.one(.data_space, row), tb.get(.data_slot), out),
         .link_list => {
@@ -156,7 +156,7 @@ fn readPass(c: *Adopter, comptime pass: Pass, row: u32, found: *Found) error{Out
         },
         .type_map => {
             const m = b.mark();
-            const head = try c.tried(row, m, maps.decodeMap(b, bytes, span.at, row, found.file_pool), .type_map_undecoded) orelse return;
+            const head = try c.tried(row, m, maps.decode(b, bytes, span.at, row, found.file_pool), .type_map_undecoded) orelse return;
             if (try c.adopt(row, .type_map, head, m)) try found.map_ordinals.append(gpa, ordinal(b, row));
         },
         .heap_type_list => {
@@ -258,8 +258,8 @@ const pre80_p_heaps = [_]Tag{ codes.tagOf(.BDHP), codes.tagOf(.FPHP) };
 /// DRAFT: Decodes the sections a parse has read as spans: adopts each opaque body whose rows encode to its
 /// bytes, frames the records of each pre-9.0 c-heap, and marks the older forms not derived.
 pub fn decodeSections(b: *Builder, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!void {
-    try adoptAll(b);
-    try heap.pre90FrameCHeaps(b, scopes);
+    try all(b);
+    try heap.framePre90C(b, scopes);
     for (b.tables.c_heap.items) |h| try b.tables.fault.append(gpa, .{ .section = h.section, .at = 0, .reason = .older_form_not_derived });
     for (b.tables.section.items, 0..) |s, i| {
         if (std.mem.findScalar(Tag, &pre80_p_heaps, s.tag) != null) try b.tables.fault.append(gpa, .{ .section = .of(i), .at = 0, .reason = .older_form_not_derived });
@@ -267,7 +267,7 @@ pub fn decodeSections(b: *Builder, scopes: *std.ArrayList(u32)) error{ OutOfMemo
 }
 
 /// DRAFT: Tries every opaque section of the parse against the decoder for its tag, and adopts each whose rows encode to its bytes.
-fn adoptAll(b: *Builder) error{OutOfMemory}!void {
+fn all(b: *Builder) error{OutOfMemory}!void {
     var c: Adopter = .{ .b = b };
     defer c.deinit();
     try c.dropped.appendNTimes(gpa, false, b.tables.@"opaque".items.len);

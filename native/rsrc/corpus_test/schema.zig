@@ -523,7 +523,7 @@ fn unknownRolesPlaced(ctx: *Ctx) void {
     }
 }
 
-pub const laws = [_]law.Law{
+pub const laws = [_]law.Spec{
     .{ .name = "unknown_roles_placed", .statement = "the bytes placed under fields whose role is not known (LW_FIELD_FLAG_ROLE_UNKNOWN), by table, equal the pinned table", .needs = &.{.extent}, .check = unknownRolesPlaced, .key = .table, .pins = &.{
         .{ .key = "number_record", .count = 935255 },
         .{ .key = "save_record", .count = 820066 },

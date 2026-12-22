@@ -9,12 +9,11 @@ const gpa = testing.allocator;
 const rsrc = @import("../fixtures/rsrc.zig");
 const Image = rsrc.Image;
 const be = rsrc.be;
-const heapBody = rsrc.heapBody;
 const expectRoundTrip = rsrc.expectRoundTrip;
 const all_forms = rsrc.all_forms;
 
 test "every record form frames into one row and is written back byte for byte" {
-    const body = try heapBody(&all_forms);
+    const body = try rsrc.heapBody(&all_forms);
     defer gpa.free(body);
     const image = try (Image{ .sections = &.{
         .{ .tag = "BDHb", .payload = body },
@@ -119,7 +118,7 @@ test "a c heap's stream frames into records whose objects and references hold no
 
 test "framing stops where no record form fits, leaving open scopes unclosed and the rest a tail" {
     const records = [_]u8{ 0x10, 0x19, 0x02, 0xfe, 0x01, 0xf4, 0xfd, 0x00, 0x01, 0x10, 0x19, 0x02, 0xfe, 0x01, 0xf4, 0xf9, 0x00, 0x03, 0x08, 0x19 };
-    const body = try heapBody(&records);
+    const body = try rsrc.heapBody(&records);
     defer gpa.free(body);
     const image = try (Image{ .sections = &.{.{ .tag = "FPHb", .payload = body }} }).build();
     defer gpa.free(image);
@@ -134,7 +133,7 @@ test "framing stops where no record form fits, leaving open scopes unclosed and 
     try testing.expectEqual(lw.container.Fault.Reason.heap_item_tag, f.reason);
     try testing.expectEqual(heap.length_word + 9, f.at);
 
-    const mismatch = try heapBody(&.{ 0x10, 0x53, 0x01, 0xfd, 0x00, 0x01, 0x0a, 0x43 });
+    const mismatch = try rsrc.heapBody(&.{ 0x10, 0x53, 0x01, 0xfd, 0x00, 0x01, 0x0a, 0x43 });
     defer gpa.free(mismatch);
     const image2 = try (Image{ .sections = &.{.{ .tag = "FPHb", .payload = mismatch }} }).build();
     defer gpa.free(image2);

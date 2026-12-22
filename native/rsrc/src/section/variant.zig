@@ -131,7 +131,7 @@ fn framed(f: *const Frame, start: usize) error{OutOfMemory}!?Framed {
     return .{ .row = root.row, .end = at };
 }
 
-pub const VariantRows = struct {
+pub const Rows = struct {
     view: *const types.View,
     variants: []const lw.sections.Variant,
     pools: []const lw.types.Pool,
@@ -139,7 +139,7 @@ pub const VariantRows = struct {
     layers: []const lw.sections.IconLayer,
 };
 
-fn encodeBody(tb: VariantRows, row: u32, nested: bool, out: *BodyWriter) error{ OutOfMemory, Invalid }!u32 {
+fn encodeBody(tb: Rows, row: u32, nested: bool, out: *BodyWriter) error{ OutOfMemory, Invalid }!u32 {
     if (row >= tb.variants.len) return error.Invalid;
     const x = tb.variants[row];
     if (nested and x.attributes.count != 0) return error.Invalid;
@@ -173,7 +173,7 @@ fn encodeBody(tb: VariantRows, row: u32, nested: bool, out: *BodyWriter) error{ 
     return x.attributes.count;
 }
 
-pub fn encode(tb: VariantRows, row: u32, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
+pub fn encode(tb: Rows, row: u32, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
     const attributes = try encodeBody(tb, row, false, out);
     for (row + 1..row + 1 + attributes) |a| {
         const name = tb.variants[a].name;

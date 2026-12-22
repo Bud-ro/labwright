@@ -7,7 +7,7 @@ const emit_file = @import("container/emit.zig");
 const keys = @import("keys.zig");
 const lazy = @import("derive/lazy.zig");
 const lw = @import("labwright_rsrc.zig");
-const parse = @import("container/parse.zig").parseFile;
+const parse = @import("container/parse.zig").file;
 const schema = @import("schema.zig");
 const std = @import("std");
 const storage = @import("storage.zig");
@@ -83,11 +83,11 @@ pub fn open(doc: *const Doc, section: lw.Ref(.section)) ?*Doc {
 /// DRAFT: The rows of a stored table, which cannot fail, or of a derived table, computed on first
 /// request; `error.OutOfMemory`, `error.TooLarge` when a derived table or the pool would pass
 /// 4 GiB, or `error.Damaged` when the stored tables do not describe a file. A catalog table is
-/// read with `catalog`.
+/// read with `catalog.rows`.
 pub fn rows(doc: *const Doc, comptime t: Table) RowsOf(t) {
-    if (comptime schema.of(t).layer == .catalog) @compileError(@tagName(t) ++ " is a catalog table: read it with catalog(." ++ @tagName(t) ++ ")");
-    if (comptime t.isStored()) return lazy.held(doc, t).asRows(t);
-    return (try lazy.table(doc, t)).asRows(t);
+    if (comptime schema.of(t).layer == .catalog) @compileError(@tagName(t) ++ " is a catalog table: read it with catalog.rows(." ++ @tagName(t) ++ ")");
+    if (comptime t.isStored()) return lazy.held(doc, t).as(t);
+    return (try lazy.table(doc, t)).as(t);
 }
 
 test rows {

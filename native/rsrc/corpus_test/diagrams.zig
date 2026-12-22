@@ -199,7 +199,7 @@ fn structureFramesOwned(ctx: *Ctx) void {
     if (owned + top != f.len) ctx.fail(.frame, lw.schema.none, "{d} frames, {d} owned by structures and {d} top frames", .{ f.len, owned, top });
 }
 
-fn topFramesAreDiagrams(ctx: *Ctx) void {
+fn topFrames(ctx: *Ctx) void {
     const f = ctx.rows(.frame);
     const o = ctx.rows(.object);
     var roots: usize = 0;
@@ -934,7 +934,7 @@ fn shiftRegistersPaired(ctx: *Ctx) void {
     }
 }
 
-pub const laws = [_]law.Law{
+pub const laws = [_]law.Spec{
     .{ .name = "input_indicator_terminals", .statement = "a terminal whose object's objFlags hold LW_OBJECT_FLAG_INPUT and whose part_flags hold LW_OBJECT_FLAG_INDICATOR has no wire and is a source", .needs = &.{ .terminal, .object }, .check = inputIndicatorTerminals },
     .{ .name = "xnodes_drawn_from_images", .statement = "every XNode of a diagram is a node of kind XNode whose `what` is the image of the DSIM section its imageResID attribute names, and no other object is", .needs = &.{ .object, .node }, .reads = &.{ .record, .section, .image, .class, .attribute }, .check = xnodesDrawnFromImages },
     .{ .name = "node_terminals_owned", .statement = "the terminals are the nodes' runs back to back, each naming its node and its place", .needs = &.{ .node, .terminal }, .check = nodeTerminalsOwned },
@@ -951,7 +951,7 @@ pub const laws = [_]law.Law{
     .{ .name = "wire_end_types_read", .statement = "a wire end reads a type only when its wire records a type code and the end names an object; the type the source of a wire reads, when it reads one, is the wire's, but for a refnum wire (type code 0x70 or 0x71)", .needs = &.{ .wire, .wire_end }, .check = wireEndTypesRead },
     .{ .name = "shift_registers_paired", .statement = "every shift register terminal is paired with a terminal of the other side on its node", .needs = &.{.terminal}, .check = shiftRegistersPaired },
     .{ .name = "structure_frames_owned", .statement = "the frames are the structures' runs, each naming its structure and place, then the top frames; a structure shows and defaults to frames of its own", .needs = &.{ .structure, .frame }, .check = structureFramesOwned },
-    .{ .name = "top_frames_are_diagrams", .statement = "every diagram root has one top frame, a frame object whose parent is that root", .needs = &.{ .frame, .object }, .check = topFramesAreDiagrams },
+    .{ .name = "top_frames_are_diagrams", .statement = "every diagram root has one top frame, a frame object whose parent is that root", .needs = &.{ .frame, .object }, .check = topFrames },
     .{ .name = "case_frames_reachable", .statement = "every frame of a case structure with selector values has values or is the default", .needs = &.{ .structure, .frame }, .check = caseFramesReachable },
     .{ .name = "case_range_counts_stated", .statement = "the selectNRightType of a case structure counts the selector ranges of its frames", .needs = &.{ .structure, .frame, .object, .record, .attribute }, .check = caseRangeCountsStated },
     .{ .name = "node_kinds_link", .statement = "a structure, constant or panel terminal names the row it stands for, a border node names a terminal on a border or, when no terminal lies on it, none, and a control's diagram terminal names it back", .needs = &.{ .node, .structure, .constant, .control, .terminal }, .check = nodeKindsLink },

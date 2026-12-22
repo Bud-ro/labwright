@@ -274,7 +274,7 @@ const Pair = struct { a: u32, b: u32, kind: PairKind };
 
 const Side = struct { anchor: u32 = none, indices: std.ArrayList(u32) = .empty, elements: std.ArrayList(u32) = .empty, left: bool };
 
-const NodeBuilder = struct {
+const Builder = struct {
     graph: *const ObjectGraph,
     attach: *const attach.Index,
     structures: *const structures.Built,
@@ -286,12 +286,12 @@ const NodeBuilder = struct {
     pending: std.ArrayList(Pending) = .empty,
     pairs: std.ArrayList(Pair) = .empty,
 
-    fn deinit(b: *NodeBuilder) void {
+    fn deinit(b: *Builder) void {
         b.pending.deinit(gpa);
         b.pairs.deinit(gpa);
     }
 
-    fn add(b: *NodeBuilder, node: u32, e: u32, role: TerminalRole, flags: TerminalFlags, border: u32) error{OutOfMemory}!void {
+    fn add(b: *Builder, node: u32, e: u32, role: TerminalRole, flags: TerminalFlags, border: u32) error{OutOfMemory}!void {
         if (b.owner[e] != none) return;
         b.owner[e] = node;
         if (b.border_of[e] == none) b.border_of[e] = border;
@@ -299,7 +299,7 @@ const NodeBuilder = struct {
         try b.pending.append(gpa, .{ .node = node, .holder = e, .role = r, .flags = flags });
     }
 
-    fn open(b: *NodeBuilder, r: u32, kind: lw.diagram.Node.Kind, what: u32, frame: u32) error{OutOfMemory}!u32 {
+    fn open(b: *Builder, r: u32, kind: lw.diagram.Node.Kind, what: u32, frame: u32) error{OutOfMemory}!u32 {
         const row: u32 = @intCast(b.out.nodes.items.len);
         b.out.node_of[r] = row;
         try b.out.nodes.append(gpa, schema.row(.node, .{
@@ -315,7 +315,7 @@ const NodeBuilder = struct {
         return row;
     }
 
-    fn holders(b: *NodeBuilder, rec: u32, out: *std.ArrayList(u32)) error{OutOfMemory}!void {
+    fn holders(b: *Builder, rec: u32, out: *std.ArrayList(u32)) error{OutOfMemory}!void {
         const c = b.graph;
         out.clearRetainingCapacity();
         for ([_]cat.ReferenceId{ .childRef, .dcoRef }) |kind| {
@@ -328,7 +328,7 @@ const NodeBuilder = struct {
         }
     }
 
-    fn inner(b: *NodeBuilder, structure: u32, h: u32) bool {
+    fn inner(b: *Builder, structure: u32, h: u32) bool {
         const c = b.graph;
         var p = c.parent(h);
         while (p != none) : (p = c.parent(p)) {
@@ -339,7 +339,7 @@ const NodeBuilder = struct {
         return false;
     }
 
-    fn records(b: *NodeBuilder, node: u32, structure: u32, holder: u32) error{OutOfMemory}!void {
+    fn records(b: *Builder, node: u32, structure: u32, holder: u32) error{OutOfMemory}!void {
         const c = b.graph;
         if (c.class(holder) != .terminal_holder) return;
         var it = c.children(holder);
@@ -348,7 +348,7 @@ const NodeBuilder = struct {
         }
     }
 
-    fn record(b: *NodeBuilder, node: u32, structure: u32, rec: u32) error{OutOfMemory}!void {
+    fn record(b: *Builder, node: u32, structure: u32, rec: u32) error{OutOfMemory}!void {
         const c = b.graph;
         const role = roleOf(c.class(rec)).?;
         var flags: TerminalFlags = .{ .auto_index = autoIndexes(c, rec) };
@@ -377,13 +377,13 @@ const NodeBuilder = struct {
         }
     }
 
-    fn facing(b: *const NodeBuilder, n: lw.diagram.Node, e: u32) u32 {
+    fn facing(b: *const Builder, n: lw.diagram.Node, e: u32) u32 {
         if (n.kind != .structure) return n.frame.index();
         const f = frameOf(b.graph, b.structures, e);
         return if (f != none and b.structures.frames.items[f].structure.index() == n.what.index()) f else n.frame.index();
     }
 
-    fn rightOf(b: *NodeBuilder, rec: u32) u32 {
+    fn rightOf(b: *Builder, rec: u32) u32 {
         const c = b.graph;
         var it = c.children(rec);
         while (it.next()) |k| if (c.class(k) == .right_shift_register) return k;
@@ -394,11 +394,11 @@ const NodeBuilder = struct {
         return none;
     }
 
-    fn recordBox(b: *NodeBuilder, rec: u32) ?ObjectGraph.Rect {
+    fn recordBox(b: *Builder, rec: u32) ?ObjectGraph.Rect {
         return b.graph.bounds(rec) orelse b.graph.facts[rec].term_bounds;
     }
 
-    fn conditions(b: *NodeBuilder, structure: u32) error{OutOfMemory}!void {
+    fn conditions(b: *Builder, structure: u32) error{OutOfMemory}!void {
         const c = b.graph;
         var recs: std.ArrayList(u32) = .empty;
         defer recs.deinit(gpa);
@@ -437,7 +437,7 @@ const NodeBuilder = struct {
         }
     }
 
-    fn belongs(b: *NodeBuilder, structure: u32, rec: u32) bool {
+    fn belongs(b: *Builder, structure: u32, rec: u32) bool {
         const c = b.graph;
         var p = c.parent(rec);
         while (p != none) : (p = c.parent(p)) {
@@ -447,7 +447,7 @@ const NodeBuilder = struct {
         return false;
     }
 
-    fn inPlace(b: *NodeBuilder, node: u32, structure: u32) error{OutOfMemory}!void {
+    fn inPlace(b: *Builder, node: u32, structure: u32) error{OutOfMemory}!void {
         const c = b.graph;
         const srow = b.structures.structure_of[structure];
         const st = b.structures.structures.items[srow];
@@ -514,7 +514,7 @@ const NodeBuilder = struct {
         }
     }
 
-    fn nodeAbove(b: *NodeBuilder, r: u32) u32 {
+    fn nodeAbove(b: *Builder, r: u32) u32 {
         var p = r;
         while (p != none) : (p = b.graph.parent(p)) {
             if (b.out.node_of[p] != none) return b.out.node_of[p];
@@ -522,7 +522,7 @@ const NodeBuilder = struct {
         return none;
     }
 
-    fn orphans(b: *NodeBuilder) error{OutOfMemory}!void {
+    fn orphans(b: *Builder) error{OutOfMemory}!void {
         const c = b.graph;
         for (c.references) |ref| {
             if (cat.referenceId(ref.record_id) != .childRef or ref.owner.is(none)) continue;
@@ -537,7 +537,7 @@ const NodeBuilder = struct {
         }
     }
 
-    fn emit(b: *NodeBuilder) error{OutOfMemory}!void {
+    fn emit(b: *Builder) error{OutOfMemory}!void {
         const c = b.graph;
         const counts = try gpa.alloc(u32, b.out.nodes.items.len + 1);
         defer gpa.free(counts);
@@ -644,7 +644,7 @@ pub fn build(c: *const ObjectGraph, x: *const attach.Index, s: *const structures
     const anchor_of = try gpa.alloc(u32, c.objects.len);
     defer gpa.free(anchor_of);
     @memset(anchor_of, none);
-    var b: NodeBuilder = .{ .graph = c, .attach = x, .structures = s, .out = &o, .owner = owner, .role_of = role_of, .border_of = border_of, .anchor_of = anchor_of };
+    var b: Builder = .{ .graph = c, .attach = x, .structures = s, .out = &o, .owner = owner, .role_of = role_of, .border_of = border_of, .anchor_of = anchor_of };
     defer b.deinit();
     var uses = try Uses.of(c);
     defer uses.deinit();

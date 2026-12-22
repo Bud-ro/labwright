@@ -36,6 +36,7 @@ pub const Heap = extern struct {
 ///
 /// File layout: a big-endian u32 that counts the bytes after it, the stream of records, a table of
 /// big-endian u16 values, and a big-endian u32 that gives the table's length in bytes.
+// zlinter-disable-next-line no_redundant_name - CHeap is the name the format gives a heap in the c encoding, not heaps.C
 pub const CHeap = extern struct {
     section: Ref(.section),
     /// DRAFT: the records of the stream

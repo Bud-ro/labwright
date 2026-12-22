@@ -72,12 +72,12 @@ pub fn padLen(at: usize) usize {
     return (pad_unit - at % pad_unit) % pad_unit;
 }
 
-pub fn parseFile(bytes: []const u8) FileError!*Doc {
-    if (png.isPng(bytes)) {
+pub fn file(bytes: []const u8) FileError!*Doc {
+    if (png.hasSignature(bytes)) {
         const image = try png.embedded(bytes);
-        return parseImage(image, .png, std.math.cast(u32, image.ptr - bytes.ptr) orelse return error.TooLarge, 0);
+        return readImage(image, .png, std.math.cast(u32, image.ptr - bytes.ptr) orelse return error.TooLarge, 0);
     }
-    return parseImage(bytes, .none, 0, 0);
+    return readImage(bytes, .none, 0, 0);
 }
 
 const Descriptor = struct { row: u32, sec_rel: u32, stored_at: u32, stored_len: u32, name_offset: u32 };
@@ -94,7 +94,7 @@ const Scratch = struct {
     }
 };
 
-fn parseImage(image: []const u8, wrapper: lw.container.File.Wrapper, image_at: u32, depth: u32) Error!*Doc {
+fn readImage(image: []const u8, wrapper: lw.container.File.Wrapper, image_at: u32, depth: u32) Error!*Doc {
     var b: Builder = .{};
     defer b.deinit();
     var scratch: Scratch = .{};
@@ -231,7 +231,7 @@ fn layNames(b: *Builder, names: []const u8, descs: []Descriptor) Error!void {
 }
 
 fn readBody(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, depth: u32, inflated_total: *u64) Error!void {
-    const is_heap = heap.holdsHeap(b.tables.section.items[row].tag);
+    const is_heap = heap.holds(b.tables.section.items[row].tag);
     const pool_at = b.pool.items.len;
     scratch.inflated.clearRetainingCapacity();
     const inflated = try inflate(b, scratch, payload, row, if (is_heap) &scratch.inflated else &b.pool, inflated_total);
@@ -265,7 +265,7 @@ fn inflate(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, into: 
 
 fn nested(b: *Builder, body: []const u8, row: u32, depth: u32) Error!bool {
     if (depth >= max_depth) return false;
-    const inner = parseImage(body, .none, 0, depth + 1) catch |e| switch (e) {
+    const inner = readImage(body, .none, 0, depth + 1) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         error.NotRsrc, error.Truncated, error.Damaged, error.TooLarge => return false,
     };

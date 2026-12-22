@@ -359,7 +359,7 @@ fn frameRun(f: *Framer, start: usize, scopes: *std.ArrayList(u32)) error{ OutOfM
 }
 
 /// DRAFT: Whether a section of tag `tag` holds a heap.
-pub fn holdsHeap(t: codes.Tag) bool {
+pub fn holds(t: codes.Tag) bool {
     return std.mem.findScalar(codes.Tag, &codes.heap_tags, t) != null;
 }
 
@@ -382,7 +382,7 @@ pub fn frame(b: *Builder, body: []const u8, section: u32, scopes: *std.ArrayList
     return true;
 }
 
-pub fn pre90FrameCHeaps(b: *Builder, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!void {
+pub fn framePre90C(b: *Builder, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!void {
     for (b.tables.c_heap.items) |*h| {
         const stream = h.rest;
         var f: Framer = .{ .b = b, .body = b.pool.items[stream.at..][0..stream.len], .encoding = .pre90_c, .in_pool = stream.at };

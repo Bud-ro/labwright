@@ -385,7 +385,7 @@ fn deviations(doc: *const Doc) error{OutOfMemory}!?Refusal {
     for (doc.held(.deviation), 0..) |d, r| {
         const rule = d.rule;
         if (!rules.isDeviation(rule)) return refuse(.deviation, .rule, r, .deviation_target);
-        const target = rules.ruleTable(rule) orelse return refuse(.deviation, .rule, r, .deviation_target);
+        const target = rules.table(rule) orelse return refuse(.deviation, .rule, r, .deviation_target);
         if (d.table != target) return refuse(.deviation, .table, r, .deviation_target);
         if (d.row.index() >= doc.heldCount(target)) return refuse(.deviation, .row, r, .deviation_target);
         if (rules.deviationLen(rule)) |len| if (d.bytes.len != len) return refuse(.deviation, .bytes, r, .deviation_target);

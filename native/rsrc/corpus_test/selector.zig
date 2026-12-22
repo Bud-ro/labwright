@@ -149,7 +149,7 @@ fn lessOrder(_: void, a: lw.diagram.CaseRange, b: lw.diagram.CaseRange) bool {
     return a.order < b.order;
 }
 
-fn selectorLabelsMatch(ctx: *Ctx) void {
+fn labelsMatch(ctx: *Ctx) void {
     const frames = ctx.rows(.frame);
     const all = ctx.rows(.case_range);
     for (ctx.rows(.structure), 0..) |s, i| {
@@ -209,6 +209,6 @@ fn selectorLabelsMatch(ctx: *Ctx) void {
     }
 }
 
-pub const laws = [_]law.Law{
-    .{ .name = "selector_labels_match", .statement = "the selector values of a case structure's shown frame read as its selector label", .needs = &.{ .structure, .frame, .case_range }, .check = selectorLabelsMatch },
+pub const laws = [_]law.Spec{
+    .{ .name = "selector_labels_match", .statement = "the selector values of a case structure's shown frame read as its selector label", .needs = &.{ .structure, .frame, .case_range }, .check = labelsMatch },
 };

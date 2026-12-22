@@ -52,7 +52,7 @@ fn isInline(data: []const u8) bool {
     return data.len >= inline_descriptors_at and be16(data, 0) == 0;
 }
 
-pub fn decodeMap(b: *Builder, data: []const u8, base: u32, section: u32, file_pool: ?u32) types.Error!u32 {
+pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, file_pool: ?u32) types.Error!u32 {
     const entries = b.begin(.type_map_entry);
     var row: lw.types.Map = .{ .section = .of(section), .form = .indexed, .pool = if (file_pool) |p| .of(p) else .none, .first_position = @fromBackingInt(0), .entries = .empty };
     if (!isInline(data)) {
@@ -94,7 +94,7 @@ pub fn decodeMap(b: *Builder, data: []const u8, base: u32, section: u32, file_po
     return index;
 }
 
-pub fn encodeMap(v: *const types.View, pools: []const lw.types.Pool, entries: []const lw.types.MapEntry, m: lw.types.Map, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
+pub fn encode(v: *const types.View, pools: []const lw.types.Pool, entries: []const lw.types.MapEntry, m: lw.types.Map, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
     const run = m.entries.of(entries);
     const entries_first = m.entries.first.index();
     switch (m.form) {

@@ -522,7 +522,7 @@ pub export fn lw_parse(bytes: ?[*]const u8, len: usize, doc: ?*?*Doc) callconv(.
     const dst = doc orelse return .bad_argument;
     dst.* = null;
     const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .bad_argument)[0..len];
-    dst.* = parse_file.parseFile(src) catch |e| return status(e);
+    dst.* = parse_file.file(src) catch |e| return status(e);
     return .ok;
 }
 

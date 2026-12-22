@@ -29,7 +29,7 @@ pub const Pin = struct { key: []const u8, count: u64 };
 
 pub const Exception = struct { documents: u64 = 0, violations: u64 = 0, reason: ?[]const u8 = null };
 
-pub const Law = struct {
+pub const Spec = struct {
     name: []const u8,
     statement: []const u8,
     needs: []const Table,
@@ -69,8 +69,8 @@ pub const Worker = struct {
     spent_on_tables: u64 = 0,
     documents: u64 = 0,
     nested: u64 = 0,
-    digests: digest.Digests = @splat(.{}),
-    totals: @import("totals.zig").Totals = .{},
+    digests: digest.Measured = @splat(.{}),
+    totals: @import("totals.zig").Bytes = .{},
 
     pub fn now(w: *Worker) u64 {
         return @intCast(std.Io.Timestamp.now(w.io, .awake).nanoseconds);
@@ -82,7 +82,7 @@ pub const Ctx = struct {
     input: ?[]const u8 = null,
     path: []const u8,
     file: u32,
-    law: *const Law,
+    law: *const Spec,
     state: *State,
     worker: *Worker,
     violated: bool = false,

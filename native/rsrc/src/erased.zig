@@ -19,7 +19,7 @@ pub const Rows = struct {
         return .{ .ptr = if (items.len == 0) null else items.ptr, .count = @intCast(items.len) };
     }
 
-    pub fn asRows(r: Rows, comptime t: Table) []align(Table.row_align) const lw.Row(t) {
+    pub fn as(r: Rows, comptime t: Table) []align(Table.row_align) const lw.Row(t) {
         const p = r.ptr orelse return &.{};
         const many: [*]align(Table.row_align) const lw.Row(t) = @ptrCast(@alignCast(p));
         return many[0..r.count];

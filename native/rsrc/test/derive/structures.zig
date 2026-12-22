@@ -7,7 +7,7 @@ const DiagramClass = cat.DiagramClass;
 const diagram = @import("../fixtures/diagram.zig");
 const H = diagram.H;
 const image = diagram.image;
-const caseStructure = diagram.caseStructure;
+const case = diagram.caseStructure;
 const caption_opcode = diagram.caption_opcode;
 
 test "a case structure has its frames, the frame shown, no default and its selector ranges" {
@@ -15,7 +15,7 @@ test "a case structure has its frames, the frame shown, no default and its selec
     defer h.deinit();
     try h.open(DiagramClass.root, 1);
     try h.open(DiagramClass.frame, 2);
-    try caseStructure(&h);
+    try case(&h);
     try h.end();
     try h.end();
     const d = try image(h.b.items, null);

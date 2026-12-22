@@ -14,9 +14,9 @@ pub const FieldPin = struct { field: []const u8, hash: u64 };
 
 const max_fields = 64;
 
-pub const Digest = struct { rows: u64 = 0, fields: [max_fields]u64 = @splat(0) };
+const Sums = struct { rows: u64 = 0, fields: [max_fields]u64 = @splat(0) };
 
-pub const Digests = [Table.count]Digest;
+pub const Measured = [Table.count]Sums;
 
 const Part = enum { plain, span, record_value };
 
@@ -107,7 +107,7 @@ fn fieldSum(piece: Piece, raw: []const u8, row_size: u16, pool: []const u8) u64 
     };
 }
 
-fn add(into: *Digests, doc: ?*const Doc, t: usize) u64 {
+fn add(into: *Measured, doc: ?*const Doc, t: usize) u64 {
     const table = Table.of(@intCast(t)).?;
     const raw = if (doc) |d| d.rowBytes(table) catch law.oom() else lw.catalog.rowBytes(table);
     if (raw.len == 0) return 0;
@@ -125,7 +125,7 @@ fn add(into: *Digests, doc: ?*const Doc, t: usize) u64 {
 }
 
 /// DRAFT: Adds the rows of the document's stored and derived tables to `into`, and returns the digest of those rows alone.
-pub fn document(into: *Digests, doc: *const Doc) u64 {
+pub fn document(into: *Measured, doc: *const Doc) u64 {
     var file: u64 = 0;
     for (0..Table.count) |t| {
         if (law.layerOf(Table.of(@intCast(t)).?) != .catalog) file +%= add(into, doc, t);
@@ -133,7 +133,7 @@ pub fn document(into: *Digests, doc: *const Doc) u64 {
     return file;
 }
 
-pub fn catalog(into: *Digests) void {
+pub fn catalog(into: *Measured) void {
     for (0..Table.count) |t| {
         if (law.layerOf(Table.of(@intCast(t)).?) == .catalog) _ = add(into, null, t);
     }
@@ -158,7 +158,7 @@ fn isField(name: []const u8) bool {
     return false;
 }
 
-pub fn check(out: *std.Io.Writer, measured: *const Digests) !bool {
+pub fn check(out: *std.Io.Writer, measured: *const Measured) !bool {
     var differing: usize = 0;
     var fields: usize = 0;
     for (measured, 0..) |m, t| {
@@ -189,7 +189,7 @@ pub fn check(out: *std.Io.Writer, measured: *const Digests) !bool {
 }
 
 /// DRAFT: Prints the row count of every stored and derived table that has rows, and the digest of each of its fields.
-pub fn print(out: *std.Io.Writer, measured: *const Digests) !void {
+pub fn print(out: *std.Io.Writer, measured: *const Measured) !void {
     for (measured, 0..) |m, t| {
         if (m.rows == 0 or law.layerOf(Table.of(@intCast(t)).?) == .catalog) continue;
         const table = @tagName(Table.of(@intCast(t)).?);
@@ -198,7 +198,7 @@ pub fn print(out: *std.Io.Writer, measured: *const Digests) !void {
     }
 }
 
-pub fn write(io: std.Io, path: []const u8, measured: *const Digests, observed: *const law.Tallies) !void {
+pub fn write(io: std.Io, path: []const u8, measured: *const Measured, observed: *const law.Tallies) !void {
     var file = try std.Io.Dir.cwd().createFile(io, path, .{});
     defer file.close(io);
     var buffer: [1 << 12]u8 = undefined;

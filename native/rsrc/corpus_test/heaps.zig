@@ -16,7 +16,7 @@ const std_num_inc_list = 0x222;
 const f64_bytes = 8;
 const enum_ring_class = law.class(0x57);
 
-fn heapsFramedToEnd(ctx: *Ctx) void {
+fn framedToEnd(ctx: *Ctx) void {
     for (ctx.rows(.heap), 0..) |h, i| {
         if (h.rest.len != 0) ctx.fail(.heap, i, "{d} bytes after the last framed record", .{h.rest.len});
     }
@@ -401,7 +401,7 @@ fn cHeapValuesCounted(ctx: *Ctx) void {
     }
 }
 
-fn heapTypeIndicesInRun(ctx: *Ctx) void {
+fn typeIndicesInRun(ctx: *Ctx) void {
     _ = ctx.rows(.attribute);
     var run: ?u32 = null;
     for (ctx.rows(.heap_type_list)) |h| {
@@ -441,7 +441,7 @@ fn olderFormsFaulted(ctx: *Ctx) void {
     if (heaps != 0 and ctx.rows(.object).len == 0 and faulted == 0) ctx.fail(.section, lw.schema.none, "{d} heap sections, no object and no fault of reason older_form_not_derived", .{heaps});
 }
 
-pub const laws = [_]law.Law{
+pub const laws = [_]law.Spec{
     .{ .name = "eight_byte_list_entries", .statement = "every bytes record directly inside a list 0x1ea, 0x220, 0x221 or 0x222 holds eight bytes", .needs = &.{ .record, .heap }, .check = eightByteListEntries },
     .{ .name = "ring_values_match_items", .statement = "the list 0x1ea of a ring holds one value per item, numbers but for a ring of type DBL (0x0a), whose values are eight-byte doubles; an enum or ring constant held as a number holds the value of the item it shows (attribute 0x90 of its item list), its index where it has no list", .needs = &.{ .object, .record, .heap, .type, .type_view }, .check = ringValuesMatchItems },
     .{ .name = "ring_value_lists_in_rings", .statement = "every list 0x1ea is a record of an enum or ring object of its own", .needs = &.{ .record, .heap, .object }, .check = ringValueListsInRings },
@@ -453,7 +453,7 @@ pub const laws = [_]law.Law{
     .{ .name = "c_heap_streams_frame", .statement = "the stream of every c heap reads to its end as heap records, with no fault but the one that says no object is derived from it, and each scope it opens closed in it, and every object and reference in it holds no oid: its tag is 0xfd or 0xf8 alone", .needs = &.{ .c_heap, .record, .fault }, .check = cHeapStreamsFrame },
     .{ .name = "older_forms_faulted", .statement = "a section has one fault of reason older_form_not_derived when its tag is BDHc, FPHc, BDHP or FPHP and none otherwise, and a document that holds a heap section (tag BDH* or FPH*) and derives no object has such a fault", .needs = &.{ .section, .fault, .object }, .check = olderFormsFaulted },
     .{ .name = "c_heap_values_counted", .statement = "a c heap holds one value per object or reference whose tag 0xfd stands alone and four per number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164", .needs = &.{ .c_heap, .record }, .check = cHeapValuesCounted },
-    .{ .name = "heaps_framed_to_end", .statement = "every heap is framed into records to its last byte", .needs = &.{.heap}, .check = heapsFramedToEnd },
+    .{ .name = "heaps_framed_to_end", .statement = "every heap is framed into records to its last byte", .needs = &.{.heap}, .check = framedToEnd },
     .{ .name = "uncataloged_record_ids", .statement = "the number of distinct ids the catalog lacks, by id space, equals the pinned table", .needs = &.{ .record, .heap, .attribute }, .check = uncatalogedRecordIds, .finish = uncatalogedRecordIdsFinish, .key = .enumeration, .keyEnum = law.namer(lw.catalog.Attribute.IdSpace), .pins = &.{
         .{ .key = "attribute", .count = 175 },
         .{ .key = "opcode", .count = 13 },
@@ -463,7 +463,7 @@ pub const laws = [_]law.Law{
     .{ .name = "signal_kinds_u16", .statement = "the lastSignalKind of every wire fits 16 bits", .needs = &.{ .object, .record, .attribute }, .check = signalKindsU16 },
     .{ .name = "signal_kind_bits_clear", .statement = "the lastSignalKind of every wire has bits 12 and 13 clear", .needs = &.{ .object, .record, .attribute }, .check = signalKindBitsClear },
     .{ .name = "const_values_on_constants", .statement = "a diagram object holds a constValue record only if it is a constant, and at most one", .needs = &.{ .object, .record, .attribute, .class }, .check = constValuesOnConstants },
-    .{ .name = "heap_type_indices_in_run", .statement = "the heap type indices objects hold run from 1 to at most the count the compact DTHP gives", .needs = &.{ .object, .record, .attribute, .heap_type_list }, .check = heapTypeIndicesInRun },
+    .{ .name = "heap_type_indices_in_run", .statement = "the heap type indices objects hold run from 1 to at most the count the compact DTHP gives", .needs = &.{ .object, .record, .attribute, .heap_type_list }, .check = typeIndicesInRun },
     .{ .name = "color_records_rgb", .statement = "the color records that are not 24-bit RGB values, by attribute id and high byte, equal the pinned table", .needs = &.{ .record, .heap, .attribute }, .check = colorRecordsRgb, .key = .hex, .pins = &.{
         .{ .key = "0x2001", .count = 4969 },
         .{ .key = "0x202a", .count = 5 },

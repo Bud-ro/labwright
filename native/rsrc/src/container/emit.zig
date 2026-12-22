@@ -17,15 +17,13 @@ const Span = lw.Span;
 const Rule = lw.container.Rule;
 const gpa = storage.gpa;
 
-const EmitForm = lw.Doc.EmitForm;
-
 const Error = lw.EmitError;
 
 const word = parse.word;
 const info_head = parse.info.entries;
 
 const Deviations = struct {
-    file: [rules.rule_count]?Span = @splat(null),
+    file: [rules.count]?Span = @splat(null),
     gap: []?Span = &.{},
     word8: []?Span = &.{},
     word16: []?Span = &.{},
@@ -74,7 +72,7 @@ const Payload = struct { len: u64 = 0, owned: ?[]u8 = null };
 
 const Plan = struct {
     doc: *const Doc,
-    form: EmitForm,
+    form: lw.Doc.EmitForm,
     devs: Deviations,
     payloads: []Payload,
     data_order: []u32,
@@ -98,7 +96,7 @@ const Plan = struct {
     }
 };
 
-pub fn plan(doc: *const Doc, form: EmitForm) Error!Plan {
+pub fn plan(doc: *const Doc, form: lw.Doc.EmitForm) Error!Plan {
     const sections = doc.held(.section);
     var devs = try Deviations.init(doc);
     errdefer devs.deinit();
@@ -157,7 +155,7 @@ pub fn plan(doc: *const Doc, form: EmitForm) Error!Plan {
     return .{ .doc = doc, .form = form, .devs = devs, .payloads = payloads, .data_order = data_order, .name_offsets = name_offsets, .blocks = blocks, .info_offset = info_offset, .info_size = info_size, .total = total };
 }
 
-fn payloadOf(doc: *const Doc, form: EmitForm, s: lw.container.Section, devs: *const Deviations, deflater: *zlib.Deflater, scopes: *std.ArrayList(u32)) Error!Payload {
+fn payloadOf(doc: *const Doc, form: lw.Doc.EmitForm, s: lw.container.Section, devs: *const Deviations, deflater: *zlib.Deflater, scopes: *std.ArrayList(u32)) Error!Payload {
     const compress = form == .stored and s.compressed.set;
     if (adopt.isAdopted(s.body_table)) {
         var out: types.BodyWriter = .{};

@@ -7,14 +7,14 @@ const adopt = @import("../section/adopt.zig");
 const cat = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
 const encoding = @import("../text/encoding.zig");
+const Graph = @import("ObjectGraph.zig");
 const lw = @import("../labwright_rsrc.zig");
 const maps = @import("../section/maps.zig");
-const ObjectGraph = @import("ObjectGraph.zig");
 const primitives = @import("../catalog/primitives.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
-const text_objects = @import("texts.zig");
+const texts_file = @import("texts.zig");
 const types = @import("../section/types.zig");
 const Doc = lw.Doc;
 const Span = lw.Span;
@@ -61,7 +61,7 @@ const Work = struct {
     primitive: ?u32 = null,
 };
 
-const evidence_bit = ObjectGraph.evidence_bit;
+const evidence_bit = Graph.evidence_bit;
 
 fn evidenceCode(e: u8) ?types.Code {
     if (e & evidence_bit.foreign != 0) return .function;
@@ -161,7 +161,7 @@ fn packedTexts(doc: *const Doc, values: *std.ArrayList(u32)) error{OutOfMemory}!
     return if (in_place) .{ .spare_len = @intCast(extra), .texts = texts } else .{ .pool = pool, .texts = texts };
 }
 
-const ObjectBuilder = struct {
+const Builder = struct {
     doc: *const Doc,
     objects: std.ArrayList(lw.objects.Object) = .empty,
     work: std.ArrayList(Work) = .empty,
@@ -172,7 +172,7 @@ const ObjectBuilder = struct {
     packed_texts: []const storage.PackedText = &.{},
     packed_values: std.ArrayList(u32) = .empty,
 
-    fn deinit(b: *ObjectBuilder) void {
+    fn deinit(b: *Builder) void {
         b.packed_values.deinit(gpa);
         b.objects.deinit(gpa);
         b.work.deinit(gpa);
@@ -180,18 +180,18 @@ const ObjectBuilder = struct {
         b.scopes.deinit(gpa);
     }
 
-    fn parentPanelClass(b: *const ObjectBuilder, r: u32) ?cat.PanelClass {
+    fn parentPanelClass(b: *const Builder, r: u32) ?cat.PanelClass {
         const p = b.objects.items[r].parent.value() orelse return null;
         return cat.panelClass(classCode(p.at(b.objects.items)));
     }
 
-    fn paneMember(b: *const ObjectBuilder, owner: u32) bool {
+    fn paneMember(b: *const Builder, owner: u32) bool {
         if (!isClass(b.objects.items[owner], .pane)) return false;
         const top_scope = b.scopes.getLast();
         return top_scope.object == none and cat.listId(top_scope.id) == .pane_members;
     }
 
-    fn cur(b: *const ObjectBuilder) u32 {
+    fn cur(b: *const Builder) u32 {
         var i = b.scopes.items.len;
         while (i > 0) {
             i -= 1;
@@ -200,7 +200,7 @@ const ObjectBuilder = struct {
         return none;
     }
 
-    fn depth(b: *const ObjectBuilder) u16 {
+    fn depth(b: *const Builder) u16 {
         var n: u16 = 0;
         for (b.scopes.items) |s| {
             if (s.object != none) n += 1;
@@ -237,7 +237,7 @@ fn numberBytes(rec: lw.heaps.Record, buf: *[4]u8) []const u8 {
     return buf[4 - rec.extent ..];
 }
 
-fn walkHeap(b: *ObjectBuilder, first: u32, count: u32) error{OutOfMemory}!void {
+fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
     const records = b.doc.held(.record);
     const pool = b.doc.storedPool();
     var capture: Capture = .{};
@@ -317,11 +317,11 @@ fn walkHeap(b: *ObjectBuilder, first: u32, count: u32) error{OutOfMemory}!void {
                     w.pane_origin = .{ @as(i16, @bitCast(@as(u16, @truncate(value >> 16)))), @as(i16, @bitCast(@as(u16, @truncate(value)))) };
                 } else if (id == .typeDescIndex) {
                     if (w.type_desc == null) w.type_desc = value;
-                } else if (id == .textRecField and text_objects.isLabel(b.objects.items[owner])) {
+                } else if (id == .textRecField and texts_file.isLabel(b.objects.items[owner])) {
                     if (w.pre86_text_record == null) w.pre86_text_record = value;
                 } else if (id == .objFlags) {
                     if (w.flags == null) w.flags = value;
-                } else if (id == .primResID and rec.extent == ObjectGraph.prim_res_bytes and cat.diagramClass(classCode(b.objects.items[owner])) == .primitive) {
+                } else if (id == .primResID and rec.extent == Graph.prim_res_bytes and cat.diagramClass(classCode(b.objects.items[owner])) == .primitive) {
                     if (w.primitive == null) w.primitive = value;
                 } else if (id == .shortText) {
                     var buf: [4]u8 = undefined;
@@ -368,14 +368,14 @@ fn walkHeap(b: *ObjectBuilder, first: u32, count: u32) error{OutOfMemory}!void {
                 } else if (op == .size) {
                     w.term_count += 1;
                 }
-                w.evidence = ObjectGraph.evidence(w.evidence, op, payload);
+                w.evidence = Graph.evidence(w.evidence, op, payload);
             },
             else => {},
         }
     }
 }
 
-fn shift(b: *ObjectBuilder, root: u32, d_top: i32, d_left: i32) void {
+fn shift(b: *Builder, root: u32, d_top: i32, d_left: i32) void {
     if (d_top == 0 and d_left == 0) return;
     for (root..b.objects.items[root].end) |r| {
         const w = &b.work.items[r];
@@ -387,7 +387,7 @@ fn shift(b: *ObjectBuilder, root: u32, d_top: i32, d_left: i32) void {
     }
 }
 
-fn correct(b: *ObjectBuilder, first: u32, end: u32) error{OutOfMemory}!void {
+fn correct(b: *Builder, first: u32, end: u32) error{OutOfMemory}!void {
     const o = b.objects.items;
     const w = b.work.items;
     for (first..end) |r| {
@@ -443,7 +443,7 @@ fn classRole(kind: lw.heaps.Heap.Kind, class_code: u16) Role {
     return .unknown;
 }
 
-fn roles(b: *ObjectBuilder, first: u32, end: u32) void {
+fn roles(b: *Builder, first: u32, end: u32) void {
     const o = b.objects.items;
     const w = b.work.items;
     for (first..end) |r| {
@@ -468,7 +468,7 @@ fn trimmed(pool: []const u8, s: Span) Span {
     return .{ .at = at, .len = len };
 }
 
-fn bubbleLabels(b: *ObjectBuilder, first: u32, end: u32) void {
+fn bubbleLabels(b: *Builder, first: u32, end: u32) void {
     const o = b.objects.items;
     const w = b.work.items;
     const pool = b.doc.storedPool();
@@ -491,7 +491,7 @@ fn bubbleLabels(b: *ObjectBuilder, first: u32, end: u32) void {
 
 pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     const version = adopt.firstVersion(doc.held(.section), doc.held(.version), null);
-    var b: ObjectBuilder = .{ .doc = doc, .pre86_shared_structure_space = if (version) |v| !v.atLeast(.v8_6) else false };
+    var b: Builder = .{ .doc = doc, .pre86_shared_structure_space = if (version) |v| !v.atLeast(.v8_6) else false };
     defer b.deinit();
     const sections = doc.held(.section);
     const heaps = doc.held(.heap);

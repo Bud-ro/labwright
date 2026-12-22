@@ -15,7 +15,7 @@ fn paneMembers(ctx: *Ctx) []const lw.types.Member {
     return law.viewOf(ctx.rows(.type_view), connector).members.of(ctx.rows(.type_member));
 }
 
-fn controlsOnPanels(ctx: *Ctx) void {
+fn controlsArePanelObjects(ctx: *Ctx) void {
     const controls = ctx.rows(.control);
     const o = ctx.rows(.object);
     const members = paneMembers(ctx);
@@ -254,11 +254,11 @@ fn controlFileOneControl(ctx: *Ctx) void {
     if (n > 1) ctx.fail(.control, lw.schema.none, "{d} controls in a control file", .{n});
 }
 
-pub const laws = [_]law.Law{
+pub const laws = [_]law.Spec{
     .{ .name = "control_file_one_control", .statement = "a control file (lw_file.kind LVCC) has at most one row of LW_T_CONTROL", .needs = &.{.file}, .reads = &.{.control}, .check = controlFileOneControl },
     .{ .name = "pane_layout_precedes_members", .statement = "the bounds and the origin (attribute 0xd0) of a panel pane come before its member list (0x14e)", .needs = &.{ .object, .record, .heap }, .check = paneLayoutPrecedesMembers },
     .{ .name = "diagram_pane_members_inside", .statement = "nothing under a bounded member of the member list (0x14e) of a diagram pane, decorations (class 0x9) aside, that does not lie inside its pane is drawn", .needs = &.{ .object, .record, .heap, .draw }, .check = diagramPaneMembersInside },
-    .{ .name = "controls_on_panels", .statement = "every control and its display are panel objects, and the pane index of a control names a member of the connector's view that no other control names", .needs = &.{ .control, .object, .summary, .type, .type_view, .type_member }, .check = controlsOnPanels },
+    .{ .name = "controls_on_panels", .statement = "every control and its display are panel objects, and the pane index of a control names a member of the connector's view that no other control names", .needs = &.{ .control, .object, .summary, .type, .type_view, .type_member }, .check = controlsArePanelObjects },
     .{ .name = "control_defaults_owned", .statement = "a control's default value is a constant of the control's data container and type", .needs = &.{ .control, .constant }, .check = controlDefaultsOwned },
     .{ .name = "control_defaults_agree", .statement = "a control whose data container holds both a defaultData record (0x25a) and a tdOffset (0x127) naming a type-map entry with a data slot holds the same value in both", .needs = &.{ .control, .object, .record, .heap, .type_map, .data_slot }, .check = controlDefaultsAgree },
     .{ .name = "containers_paneless", .statement = "a library container (kind LVAR) has no connector", .needs = &.{ .file, .summary }, .check = containersPaneless },

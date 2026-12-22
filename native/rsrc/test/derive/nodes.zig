@@ -104,7 +104,7 @@ test "a shift register pairs its sides, and a loop condition without the stop bi
 
 const right_to_left_ref = 0xf7;
 const xnode = 0x105;
-const in_place_array_node = 0x14f;
+const in_place_array = 0x14f;
 const in_place_node_terminal = 0x163;
 const in_place_left = 0x10000;
 const in_place_array_bits = 0x800000;
@@ -226,8 +226,8 @@ test "a node inside a node's own frame lies in the frame around that node; label
     try testing.expectEqualStrings("ab", d.bytes(objects[objectByOid(objects, 54)].label));
 }
 
-fn borderNode(h: *H, oid: u16, flags: u32, anchor: u16) !void {
-    try h.open(in_place_array_node, oid);
+fn border(h: *H, oid: u16, flags: u32, anchor: u16) !void {
+    try h.open(in_place_array, oid);
     try h.number(obj_flags, 4, flags);
     try h.open(DiagramClass.terminal_holder, oid + 1);
     try h.open(in_place_node_terminal, oid + 2);
@@ -252,8 +252,8 @@ test "an in-place element border node stands for the array terminal it works on"
     try bare(&h, DiagramClass.terminal_holder, 81);
     try bare(&h, DiagramClass.terminal_holder, 82);
     try h.open(DiagramClass.frame, 83);
-    try borderNode(&h, 90, in_place_left, 81);
-    try borderNode(&h, 100, 0, 82);
+    try border(&h, 90, in_place_left, 81);
+    try border(&h, 100, 0, 82);
     try h.end();
     try h.end();
     try h.end();

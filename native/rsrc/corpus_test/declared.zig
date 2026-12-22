@@ -844,7 +844,7 @@ fn saveRecordGuids(ctx: *Ctx) void {
     }
 }
 
-pub const laws = [_]law.Law{
+pub const laws = [_]law.Spec{
     .{ .name = "save_patch_zero", .statement = "the patch digit of the version of every save record, bits 16 to 19, is 0", .needs = &.{.save_record}, .check = savePatchZero },
     .{ .name = "print_unknown_116_half", .statement = "the float unknown_116 of every print record is one half, 0x3f000000", .needs = &.{.print}, .check = printHalf },
     .{ .name = "print_unknown_4", .statement = "the word unknown_4 of every print record is 1 or 0x01000000", .needs = &.{.print}, .check = printUnknown4 },

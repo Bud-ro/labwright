@@ -62,7 +62,7 @@ fn sectionCount(image: []const u8) u32 {
     return total;
 }
 
-fn identityEdit(ctx: *Ctx, base: Image, tables: []const u16) void {
+fn replaceWithOwnRows(ctx: *Ctx, base: Image, tables: []const u16) void {
     const doc = ctx.doc.?;
     var begun: ?*internal.lw.Edit = null;
     if (internal.c.lw_edit_begin(doc, &begun) != .ok) law.oom();
@@ -86,7 +86,7 @@ fn identityEdit(ctx: *Ctx, base: Image, tables: []const u16) void {
     if (!std.mem.eql(u8, base.bytes, again.bytes)) ctx.fail(.file, 0, "the identity edit of {s} emits {d} bytes for {d}", .{ what, again.bytes.len, base.bytes.len });
 }
 
-fn identityEdits(ctx: *Ctx) void {
+fn identityKeepsBytes(ctx: *Ctx) void {
     const doc = ctx.doc.?;
     _ = ctx.rows(.section);
     const base = Image.of(ctx, doc) orelse return ctx.fail(.file, 0, "the document does not emit", .{});
@@ -98,9 +98,9 @@ fn identityEdits(ctx: *Ctx) void {
         all[filled] = @intCast(raw);
         filled += 1;
     }
-    identityEdit(ctx, base, all[0..filled]);
+    replaceWithOwnRows(ctx, base, all[0..filled]);
     if (ctx.file % table_sample != 0) return;
-    for (all[0..filled]) |id| identityEdit(ctx, base, &.{id});
+    for (all[0..filled]) |id| replaceWithOwnRows(ctx, base, &.{id});
 }
 
 const Resize = enum { longer, shorter };
@@ -206,8 +206,8 @@ fn linkPathsClean(ctx: *Ctx) void {
     }
 }
 
-pub const laws = [_]law.Law{
-    .{ .name = "edit_identity_keeps_bytes", .statement = "replacing every stored table that has rows with its own rows, all at once, commits and the result emits the document's bytes; so does replacing each such table alone, in the documents of every 16th file of the run in path order", .needs = &.{.section}, .reads_layer = .stored, .check = identityEdits },
+pub const laws = [_]law.Spec{
+    .{ .name = "edit_identity_keeps_bytes", .statement = "replacing every stored table that has rows with its own rows, all at once, commits and the result emits the document's bytes; so does replacing each such table alone, in the documents of every 16th file of the run in path order", .needs = &.{.section}, .reads_layer = .stored, .check = identityKeepsBytes },
     .{ .name = "edit_opaque_resized", .statement = "in the documents of every 8th file of the run in path order, replacing the body of the first opaque section of a document with one a byte longer (a zero appended) or shorter (its last byte dropped) commits; the emission holds the new body in that section and every other section's body unchanged, and parses to a document that emits it again", .needs = &.{ .section, .@"opaque" }, .check = resizedOpaque },
     .{ .name = "link_names_clean", .statement = "every part of every link name is non-empty and holds no control byte", .needs = &.{ .link_name, .text }, .check = linkNamesClean },
     .{ .name = "link_paths_clean", .statement = "no component of a link path holds a control byte, and every component is non-empty except the leading components of a relative path", .needs = &.{ .link_path, .derived_text }, .check = linkPathsClean, .expect = .{ .documents = 7, .violations = 16, .reason = "absolute paths whose first component, the volume, is empty: \\Program Files\\Pico Technology\\SDK\\lib\\ps4000a.dll, the library of the NEXF links of PicoScope4000aLib in one repository, rooted at no named drive" } },

@@ -29,7 +29,7 @@ test "the container's departures from its rules are deviations and are written b
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
     defer d.release();
-    var seen: [rules.rule_count]u32 = @splat(0);
+    var seen: [rules.count]u32 = @splat(0);
     for (d.held(.deviation)) |dev| seen[@backingInt(dev.rule)] += 1;
     try testing.expectEqual(1, seen[@backingInt(lw.container.Rule.header_copy)]);
     try testing.expectEqual(1, seen[@backingInt(lw.container.Rule.reserved_words)]);

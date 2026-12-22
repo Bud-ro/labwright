@@ -112,7 +112,7 @@ fn dldrWords(ctx: *Ctx) void {
     };
 }
 
-fn sectionEntryWords(ctx: *Ctx) void {
+fn entryWords(ctx: *Ctx) void {
     const major = savedMajor(ctx);
     for (ctx.rows(.section), 0..) |s, i| {
         if (s.tag != tag_fpse and s.tag != tag_bdse) continue;
@@ -270,12 +270,12 @@ fn cpd2RepeatsCpc2(ctx: *Ctx) void {
     if (c.form != .index or d.index != c.index) ctx.fail(.section, i, "index {d}, CPC2's {d}", .{ @backingInt(d.index), @backingInt(c.index) });
 }
 
-pub const laws = [_]law.Law{
+pub const laws = [_]law.Spec{
     .{ .name = "cpd2_repeats_cpc2", .statement = "every CPD2 section is a type reference by index, the index of the document's CPC2 section where it holds one", .needs = &.{ .section, .type_ref }, .check = cpd2RepeatsCpc2 },
     .{ .name = "link_words_per_link", .statement = "every FPEx and BDEx section is a count and one word per link of the document's LIfp list (LIbd for BDEx), to its end", .needs = &.{ .section, .number_block, .word, .link_list }, .check = linkWordsPerLink },
     .{ .name = "cout_words", .statement = "every COUT section is three big-endian u32 words, the first 1", .needs = &.{ .section, .number_block, .word }, .check = coutWords },
     .{ .name = "dldr_words", .statement = "a document holds a DLDR section exactly when it is a standard or facade VI that holds a DFDS section; the section is seven words, in a file of LabVIEW 8 or later 1 and six zeros", .needs = &.{ .section, .number_block, .word, .save_record, .summary, .version }, .check = dldrWords },
-    .{ .name = "section_entry_words", .statement = "every FPSE and BDSE section is two words in a file of LabVIEW 8 and one word, never 0, in a file of LabVIEW 9 or later; no earlier file holds one", .needs = &.{ .section, .number_block, .word, .summary, .version }, .check = sectionEntryWords },
+    .{ .name = "section_entry_words", .statement = "every FPSE and BDSE section is two words in a file of LabVIEW 8 and one word, never 0, in a file of LabVIEW 9 or later; no earlier file holds one", .needs = &.{ .section, .number_block, .word, .summary, .version }, .check = entryWords },
     .{ .name = "ipsr_offsets", .statement = "the words of every IPSR section strictly rise and are less than the length of the body of the document's VICD section", .needs = &.{ .section, .number_block, .word, .coverage }, .check = ipsrOffsets },
     .{ .name = "muid_highest_oid", .statement = "every MUID section of a document with objects is one word, the highest oid of its objects", .needs = &.{ .section, .number_block, .word, .object }, .check = muidHighest },
     .{ .name = "uid_lists", .statement = "every NUID section begins with 0 and a wire's oid; every SUID and BNID section is pairs led by (0, 0), a document holds SUID exactly when it holds BNID, and every BNID uid that names an object names a wire", .needs = &.{ .section, .number_block, .word, .object }, .check = uidLists },

@@ -5,7 +5,7 @@ const lw = internal.lw;
 const schema = @import("schema.zig");
 const std = @import("std");
 const totals = @import("totals.zig");
-const Law = law.Law;
+const Spec = law.Spec;
 const Table = lw.Table;
 const Doc = lw.Doc;
 const Worker = law.Worker;
@@ -26,8 +26,8 @@ const families = .{
     @import("edits.zig"),
 };
 
-const all: []const Law = blk: {
-    var list: []const Law = &.{};
+const all: []const Spec = blk: {
+    var list: []const Spec = &.{};
     for (families) |family| list = list ++ family.laws;
     break :blk &list[0..list.len].*;
 };
@@ -142,7 +142,7 @@ fn listFiles(arena: std.mem.Allocator, io: std.Io, root: []const u8) ![]const []
     return paths.items;
 }
 
-fn keyText(buffer: []u8, l: *const Law, key: u64) []const u8 {
+fn keyText(buffer: []u8, l: *const Spec, key: u64) []const u8 {
     return switch (l.key) {
         .fourcc => std.mem.print(buffer, "{s}", .{&law.fourccText(@as(u32, @truncate(key)))}) catch buffer[0..0],
         .hex => std.mem.print(buffer, "0x{x}", .{key}) catch buffer[0..0],
@@ -162,7 +162,7 @@ fn lessKey(_: void, a: u64, b: u64) bool {
 
 const Out = *std.Io.Writer;
 
-fn pinsMatch(ctx: *law.Ctx, l: *const Law) bool {
+fn pinsMatch(ctx: *law.Ctx, l: *const Spec) bool {
     var ok = true;
     var buffer: [64]u8 = undefined;
     var it = ctx.state.tallies.iterator();
@@ -191,7 +191,7 @@ fn pinsMatch(ctx: *law.Ctx, l: *const Law) bool {
     return ok;
 }
 
-fn printMeasured(out: Out, gpa: std.mem.Allocator, l: *const Law, s: *State) !void {
+fn printMeasured(out: Out, gpa: std.mem.Allocator, l: *const Spec, s: *State) !void {
     var keys: std.ArrayList(u64) = .empty;
     defer keys.deinit(gpa);
     var it = s.tallies.keyIterator();
@@ -203,7 +203,7 @@ fn printMeasured(out: Out, gpa: std.mem.Allocator, l: *const Law, s: *State) !vo
     try out.print(" }},\n", .{});
 }
 
-fn inapplicable(l: *const Law, table_rows: []const u64) ?Table {
+fn inapplicable(l: *const Spec, table_rows: []const u64) ?Table {
     if (l.onFile != null) return null;
     for (l.needs) |t| {
         const empty = if (law.layerOf(t) == .catalog) catalogCount(t) == 0 else table_rows[t.id()] == 0;
@@ -336,8 +336,8 @@ pub fn main(init: std.process.Init) !void {
     var table_ns: [Table.count]u64 = @splat(0);
     var documents: u64 = 0;
     var nested: u64 = 0;
-    var digests: digest.Digests = @splat(.{});
-    var sum: totals.Totals = .{};
+    var digests: digest.Measured = @splat(.{});
+    var sum: totals.Bytes = .{};
     if (digesting) digest.catalog(&digests);
     for (workers) |*w| {
         documents += w.documents;

@@ -5,7 +5,7 @@ const std = @import("std");
 const Table = lw.Table;
 const Doc = lw.Doc;
 
-pub const Totals = struct { inflated: u64 = 0, undecoded: u64 = 0, classed: u64 = 0 };
+pub const Bytes = struct { inflated: u64 = 0, undecoded: u64 = 0, classed: u64 = 0 };
 
 var reach: [Table.count]bool = @splat(false);
 
@@ -47,7 +47,7 @@ fn wordAt(row: []const u8, at: usize) u32 {
     return std.mem.readInt(u32, row[at..][0..4], .native);
 }
 
-pub fn document(t: *Totals, doc: *const Doc) void {
+pub fn document(t: *Bytes, doc: *const Doc) void {
     const sections = law.rowsUntracked(doc, .section);
     const records = law.rowsUntracked(doc, .record);
     const c_heaps = law.rowsUntracked(doc, .c_heap);

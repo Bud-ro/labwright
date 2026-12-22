@@ -1026,7 +1026,7 @@ fn tagEntry(w: Encoder, x: lw.sections.TagEntry, framing: lw.sections.TagStore.V
     try w.out.markField(.tag_entry, @intCast(row), .name, w.out.at() - x.name.len);
     if (x.variant.index()) |v| {
         if (x.value.len != 0) return error.Invalid;
-        const tables: variant.VariantRows = .{ .view = &w.tb.view, .variants = w.tb.get(.variant), .pools = w.tb.get(.type_pool), .edits = w.tb.get(.icon_edit), .layers = w.tb.get(.icon_layer) };
+        const tables: variant.Rows = .{ .view = &w.tb.view, .variants = w.tb.get(.variant), .pools = w.tb.get(.type_pool), .edits = w.tb.get(.icon_edit), .layers = w.tb.get(.icon_layer) };
         switch (framing) {
             .bare => {
                 const v_at = w.out.at();

@@ -1,8 +1,8 @@
 //! DRAFT: The catalog: what the reader knows of the format without a file, with the functions that read it.
 
-const catalog_pool = @import("catalog/pool.zig");
 const keys = @import("keys.zig");
 const lw = @import("labwright_rsrc.zig");
+const pool_file = @import("catalog/pool.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
 const Table = lw.Table;
@@ -11,34 +11,34 @@ const select = schema.select;
 const Bool = schema.Bool;
 const Reserved = schema.Reserved;
 const Point = schema.Point;
-const CatalogText = lw.Span.Catalog;
+const Span = lw.Span;
 const Size = schema.Size;
 const Fourcc = lw.Fourcc;
 
 /// DRAFT: The rows of catalog table `t`, valid for the life of the process.
 pub fn rows(comptime t: Table) lw.Rows(t) {
     comptime if (t.layer() != .catalog) @compileError(@tagName(t) ++ " is not a catalog table");
-    return catalog_pool.erasedRows(t).asRows(t);
+    return pool_file.erasedRows(t).as(t);
 }
 
 /// DRAFT: The bytes of the rows of catalog table `t`, as `lw_rows` gives them.
 pub fn rowBytes(t: Table) []align(Table.row_align) const u8 {
-    return catalog_pool.erasedRows(t).asBytes(t);
+    return pool_file.erasedRows(t).asBytes(t);
 }
 
 /// DRAFT: The catalog pool, which the spans of catalog rows point into; `lw_pool` with a null document.
 pub fn pool() []const u8 {
-    return &catalog_pool.bytes;
+    return &pool_file.bytes;
 }
 
 /// DRAFT: The bytes of a span of a catalog row, which are UTF-8.
-pub fn text(span: CatalogText) []const u8 {
+pub fn text(span: Span.Catalog) []const u8 {
     return pool()[span.at..][0..span.len];
 }
 
 /// DRAFT: The row of catalog table `t` whose key is `key`, or null.
 pub fn find(comptime t: Table, key: schema.KeyOf(t)) ?lw.Row(t) {
-    const r = keys.find(t, catalog_pool.erasedRows(t), schema.packKey(t, key)) orelse return null;
+    const r = keys.find(t, pool_file.erasedRows(t), schema.packKey(t, key)) orelse return null;
     return rows(t)[r];
 }
 
@@ -62,9 +62,9 @@ pub const Tag = extern struct {
     /// says which table does
     body_table: Table,
     reserved: Reserved(u16),
-    name: CatalogText,
+    name: Span.Catalog,
     /// DRAFT: what its sections hold
-    doc: CatalogText,
+    doc: Span.Catalog,
 
     pub const meta: Meta(Tag) = .{
         .table = .tag,
@@ -83,10 +83,10 @@ pub const Class = extern struct {
     standing: Standing,
     reserved: Reserved(u16),
     /// DRAFT: the name as a person reads it: "case structure"
-    name: CatalogText,
+    name: Span.Catalog,
     /// DRAFT: the name as a program uses it, lower case with underscores, unique within the heap and
     /// unchanged between versions of the reader: "case_structure"
-    key: CatalogText,
+    key: Span.Catalog,
 
     pub const meta: Meta(Class) = .{
         .table = .class,
@@ -127,7 +127,7 @@ pub const Attribute = extern struct {
     id_space: IdSpace,
     value_kind: ValueKind,
     standing: Standing,
-    name: CatalogText,
+    name: Span.Catalog,
 
     pub const meta: Meta(Attribute) = .{
         .table = .attribute,
@@ -184,7 +184,7 @@ pub const TypeCode = extern struct {
     width: u8,
     numeric_kind: NumericKind,
     family: Family,
-    name: CatalogText,
+    name: Span.Catalog,
 
     pub const meta: Meta(TypeCode) = .{
         .table = .type_code,
@@ -248,7 +248,7 @@ pub const TypeCode = extern struct {
 pub const NamedCode = extern struct {
     /// DRAFT: the code; the key
     code: u32,
-    name: CatalogText,
+    name: Span.Catalog,
 
     /// DRAFT: what the reader knows of each kind of refnum type
     pub const refnum_kind: Meta(NamedCode) = .{
@@ -269,7 +269,7 @@ pub const NamedCode = extern struct {
 pub const Primitive = extern struct {
     /// DRAFT: the primResID attribute; the key
     id: u32,
-    name: CatalogText,
+    name: Span.Catalog,
     name_basis: NameBasis,
 
     pub const meta: Meta(Primitive) = .{
