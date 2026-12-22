@@ -2,6 +2,8 @@
 //! editor's layers with their pictures, into `icon_edit`, `icon_layer`, `text` and `word` rows.
 
 const Builder = @import("../Builder.zig");
+const Cursor = @import("bytes.zig").Cursor;
+const Error = @import("bytes.zig").Fault || error{OutOfMemory};
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
@@ -29,97 +31,63 @@ const PictureForm = lw.sections.IconLayer.PictureForm;
 
 const Opcode = enum(u16) { pixmap = 0x1d, masked = 0x28 };
 
-const Cursor = struct {
-    d: []const u8,
-    base: u32,
-    at: usize,
-
-    fn need(r: *const Cursor, n: usize) bool {
-        return n <= r.d.len - r.at;
-    }
-    fn byte(r: *Cursor) ?u8 {
-        if (!r.need(1)) return null;
-        r.at += 1;
-        return r.d[r.at - 1];
-    }
-    fn be16(r: *Cursor) ?u16 {
-        if (!r.need(half)) return null;
-        r.at += half;
-        return std.mem.readInt(u16, r.d[r.at - half ..][0..half], .big);
-    }
-    fn be32(r: *Cursor) ?u32 {
-        if (!r.need(word)) return null;
-        r.at += word;
-        return std.mem.readInt(u32, r.d[r.at - word ..][0..word], .big);
-    }
-    fn span(r: *Cursor, n: usize) ?Span {
-        if (!r.need(n)) return null;
-        r.at += n;
-        return .{ .at = r.base + @as(u32, @intCast(r.at - n)), .len = @intCast(n) };
-    }
-    fn counted(r: *Cursor) ?Span {
-        const n = r.be32() orelse return null;
-        return r.span(n);
-    }
-};
-
 const Class = struct { parts: lw.Run(.text), version: [version_halves]u16, end: usize };
 
-fn class(b: *Builder, r: *Cursor) error{OutOfMemory}!?Class {
+fn class(b: *Builder, r: *Cursor) Error!Class {
     const start = r.at;
-    if ((r.be32() orelse return null) != class_levels) return null;
-    const total = r.byte() orelse return null;
+    if ((try r.int(.be32)) != class_levels) return error.Fault;
+    const total = try r.int(.u8);
     const names = r.at;
     const parts = b.begin(.text);
     while (true) {
-        const n = r.byte() orelse return null;
+        const n = try r.int(.u8);
         if (n == 0) break;
-        try b.tables.text.append(gpa, .{ .text = .of(r.span(n) orelse return null) });
+        try b.tables.text.append(gpa, .{ .text = .of(try r.span(n)) });
     }
-    if (r.at - names != total or b.tables.text.items.len == parts.first) return null;
-    while ((r.at - start) % name_align != 0) if ((r.byte() orelse return null) != 0) return null;
+    if (r.at - names != total or b.tables.text.items.len == parts.first) return error.Fault;
+    while ((r.at - start) % name_align != 0) if ((try r.int(.u8)) != 0) return error.Fault;
     var c: Class = .{ .parts = parts.end(b), .version = undefined, .end = 0 };
-    for (&c.version) |*v| v.* = r.be16() orelse return null;
-    const len = r.be32() orelse return null;
-    if (!r.need(len)) return null;
+    for (&c.version) |*v| v.* = try r.int(.be16);
+    const len = try r.int(.be32);
+    try r.need(len);
     c.end = r.at + len;
     return c;
 }
 
 const Picture = struct { form: PictureForm, top: i16 = 0, left: i16 = 0, bottom: i16 = 0, right: i16 = 0, depth: u16 = 0, unknown20: u32 = 0, unknown24: u32 = 0, unknown28: u16 = 0, pixels: Span = .empty, mask: Span = .empty, picture: Span = .empty };
 
-fn picture(r: *Cursor, len: usize) ?Picture {
+fn picture(r: *Cursor, len: usize) Error!Picture {
     const start = r.at;
-    const whole: Picture = .{ .form = .other, .picture = r.span(len) orelse return null };
+    const whole: Picture = .{ .form = .other, .picture = try r.span(len) };
     r.at = start;
     if (len < instruction_head + pixmap_head) {
         r.at = start + len;
         return whole;
     }
-    const op = r.be16().?;
+    const op = try r.int(.be16);
     const form: PictureForm = if (op == @backingInt(Opcode.pixmap)) .pixmap else if (op == @backingInt(Opcode.masked)) .masked else .other;
-    const body = r.be32().?;
-    const pixel_bytes = r.be32().?;
+    const body = try r.int(.be32);
+    const pixel_bytes = try r.int(.be32);
     if (form == .other or body != len - instruction_head or pixel_bytes > len - instruction_head - pixmap_head or (form == .pixmap and pixel_bytes != len - instruction_head - pixmap_head)) {
         r.at = start + len;
         return whole;
     }
     var p: Picture = .{ .form = form };
-    p.top = @bitCast(r.be16().?);
-    p.left = @bitCast(r.be16().?);
-    p.bottom = @bitCast(r.be16().?);
-    p.right = @bitCast(r.be16().?);
-    p.depth = r.be16().?;
-    p.unknown20 = r.be32().?;
-    p.unknown24 = r.be32().?;
-    p.unknown28 = r.be16().?;
-    p.pixels = r.span(pixel_bytes).?;
-    p.mask = r.span(start + len - r.at).?;
+    p.top = @bitCast(try r.int(.be16));
+    p.left = @bitCast(try r.int(.be16));
+    p.bottom = @bitCast(try r.int(.be16));
+    p.right = @bitCast(try r.int(.be16));
+    p.depth = try r.int(.be16);
+    p.unknown20 = try r.int(.be32);
+    p.unknown24 = try r.int(.be32);
+    p.unknown28 = try r.int(.be16);
+    p.pixels = try r.span(pixel_bytes);
+    p.mask = try r.span(start + len - r.at);
     return p;
 }
 
-fn layer(b: *Builder, r: *Cursor) error{OutOfMemory}!?lw.sections.IconLayer {
-    const c = (try class(b, r)) orelse return null;
+fn layer(b: *Builder, r: *Cursor) Error!lw.sections.IconLayer {
+    const c = try class(b, r);
     var l: lw.sections.IconLayer = std.mem.zeroes(lw.sections.IconLayer);
     l.class_name_parts = c.parts;
     l.class_major = c.version[0];
@@ -128,11 +96,11 @@ fn layer(b: *Builder, r: *Cursor) error{OutOfMemory}!?lw.sections.IconLayer {
     l.class_build = c.version[3];
     const inner: Cursor = .{ .d = r.d[0..c.end], .base = r.base, .at = r.at };
     var q = inner;
-    l.unknown_0 = @bitCast(q.be32() orelse return null);
-    l.unknown_4 = @bitCast(q.be32() orelse return null);
-    const len = q.be32() orelse return null;
-    if (!q.need(len)) return null;
-    const p = picture(&q, len) orelse return null;
+    l.unknown_0 = @bitCast(try q.int(.be32));
+    l.unknown_4 = @bitCast(try q.int(.be32));
+    const len = try q.int(.be32);
+    try q.need(len);
+    const p = try picture(&q, len);
     l.picture_form = p.form;
     l.rect_top = p.top;
     l.rect_left = p.left;
@@ -145,65 +113,67 @@ fn layer(b: *Builder, r: *Cursor) error{OutOfMemory}!?lw.sections.IconLayer {
     l.pixels = .of(p.pixels);
     l.mask = .of(p.mask);
     l.picture = .of(p.picture);
-    l.name = .of(q.counted() orelse return null);
-    l.end_unknown_0 = q.byte() orelse return null;
-    l.end_unknown_1 = q.byte() orelse return null;
-    l.end_unknown_2 = q.be16() orelse return null;
-    if (q.at != c.end) return null;
+    l.name = .of(try q.counted());
+    l.end_unknown_0 = try q.int(.u8);
+    l.end_unknown_1 = try q.int(.u8);
+    l.end_unknown_2 = try q.int(.be16);
+    if (q.at != c.end) return error.Fault;
     r.at = c.end;
     return l;
 }
 
 pub fn frame(b: *Builder, d: []const u8, base: u32) error{OutOfMemory}!?u32 {
     const m = b.mark();
-    if (try frameRows(b, d, base)) |row| return row;
-    b.restore(m);
-    return null;
+    return frameRows(b, d, base) catch |e| {
+        if (e == error.OutOfMemory) return error.OutOfMemory;
+        b.restore(m);
+        return null;
+    };
 }
 
-fn frameRows(b: *Builder, d: []const u8, base: u32) error{OutOfMemory}!?u32 {
-    var r: Cursor = .{ .d = d, .base = base, .at = 0 };
-    const end = std.mem.findScalar(u8, d, carriage_return) orelse return null;
-    if (end == 0 or end + 1 >= d.len or d[end + 1] != 0) return null;
-    for (d[0..end]) |c| if (c < ' ' or c > '~') return null;
+fn frameRows(b: *Builder, d: []const u8, base: u32) Error!u32 {
+    var r: Cursor = .{ .d = d, .base = base };
+    const end = std.mem.findScalar(u8, d, carriage_return) orelse return error.Fault;
+    if (end == 0 or end + 1 >= d.len or d[end + 1] != 0) return error.Fault;
+    for (d[0..end]) |c| if (c < ' ' or c > '~') return error.Fault;
     var e: lw.sections.IconEdit = std.mem.zeroes(lw.sections.IconEdit);
-    e.version = .of(r.span(end).?);
+    e.version = .of(try r.span(end));
     r.at = end + 2;
-    const c = (try class(b, &r)) orelse return null;
-    if (c.end != d.len) return null;
+    const c = try class(b, &r);
+    if (c.end != d.len) return error.Fault;
     e.class_name_parts = c.parts;
     e.class_major = c.version[0];
     e.class_minor = c.version[1];
     e.class_fix = c.version[2];
     e.class_build = c.version[3];
-    e.data_unknown_0 = r.be16() orelse return null;
-    e.data_unknown_2 = r.be16() orelse return null;
-    const magic = r.span(path_magic.len) orelse return null;
-    if (!std.mem.eql(u8, d[magic.at - base ..][0..path_magic.len], path_magic)) return null;
-    const path_len = r.be32() orelse return null;
-    if (!r.need(path_len)) return null;
+    e.data_unknown_0 = try r.int(.be16);
+    e.data_unknown_2 = try r.int(.be16);
+    const magic = try r.span(path_magic.len);
+    if (!std.mem.eql(u8, d[magic.at - base ..][0..path_magic.len], path_magic)) return error.Fault;
+    const path_len = try r.int(.be32);
+    try r.need(path_len);
     const path_end = r.at + path_len;
-    e.path_type = r.be16() orelse return null;
-    const components = r.be16() orelse return null;
+    e.path_type = try r.int(.be16);
+    const components = try r.int(.be16);
     e.path_components = .{ .first = .of(b.tables.text.items.len), .count = components };
     for (0..components) |_| {
-        const n = r.byte() orelse return null;
-        try b.tables.text.append(gpa, .{ .text = .of(r.span(n) orelse return null) });
+        const n = try r.int(.u8);
+        try b.tables.text.append(gpa, .{ .text = .of(try r.span(n)) });
     }
-    if (r.at != path_end) return null;
-    e.composite = .of(r.counted() orelse return null);
-    const layers = r.be32() orelse return null;
-    if (layers > d.len) return null;
+    if (r.at != path_end) return error.Fault;
+    e.composite = .of(try r.counted());
+    const layers = try r.int(.be32);
+    if (layers > d.len) return error.Fault;
     e.layers = .{ .first = .of(b.tables.icon_layer.items.len), .count = layers };
-    for (0..layers) |_| try b.tables.icon_layer.append(gpa, (try layer(b, &r)) orelse return null);
+    for (0..layers) |_| try b.tables.icon_layer.append(gpa, try layer(b, &r));
     e.texts = .{ .first = .of(b.tables.text.items.len), .count = trailer_texts };
-    for (0..trailer_texts) |_| try b.tables.text.append(gpa, .{ .text = .of(r.counted() orelse return null) });
+    for (0..trailer_texts) |_| try b.tables.text.append(gpa, .{ .text = .of(try r.counted()) });
     e.words = .{ .first = .of(b.tables.word.items.len), .count = trailer_words };
-    for (0..trailer_words) |_| try b.tables.word.append(gpa, .{ .value = r.be32() orelse return null });
-    e.font = .of(r.counted() orelse return null);
+    for (0..trailer_words) |_| try b.tables.word.append(gpa, .{ .value = try r.int(.be32) });
+    e.font = .of(try r.counted());
     e.end_bytes = .{ .first = .of(b.tables.word.items.len), .count = trailer_bytes };
-    for (0..trailer_bytes) |_| try b.tables.word.append(gpa, .{ .value = r.byte() orelse return null });
-    if (r.at != d.len) return null;
+    for (0..trailer_bytes) |_| try b.tables.word.append(gpa, .{ .value = try r.int(.u8) });
+    if (r.at != d.len) return error.Fault;
     const row: u32 = @intCast(b.tables.icon_edit.items.len);
     try b.tables.icon_edit.append(gpa, e);
     return row;

@@ -1,12 +1,12 @@
 //! DRAFT: Builds `link_name` and `link_path`: the first qualified name of each link, and the base and
 //! components of each path a link holds. `decode` reads the paths of nodes too.
 
+const be16 = @import("../section/bytes.zig").be16;
+const links = @import("../section/links.zig");
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
 const types = @import("../section/types.zig");
-const be16 = types.be16;
-const links = @import("../section/links.zig");
 const Doc = lw.Doc;
 const gpa = storage.gpa;
 

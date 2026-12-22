@@ -1,6 +1,7 @@
 //! DRAFT: A compressed section body: a big-endian word holding the inflated length, then a zlib stream.
 //! `declared` recognizes one, and `Inflater` and `Deflater` read and write it through libdeflate.
 
+const be32 = @import("../section/bytes.zig").be32;
 const std = @import("std");
 
 const length_word = 4;
@@ -33,7 +34,7 @@ pub fn declared(payload: []const u8) ?u32 {
     if (payload[stream_at] != method_and_window) return null;
     const flags = payload[flags_at];
     if ((@as(u16, method_and_window) << 8 | flags) % check_modulus != 0 or flags & preset_dictionary != 0) return null;
-    const d = std.mem.readInt(u32, payload[0..length_word], .big);
+    const d = be32(payload, 0);
     if (d > max_declared) return null;
     if (@as(u64, d) > @as(u64, max_expansion) * (payload.len - stream_at)) return null;
     return d;

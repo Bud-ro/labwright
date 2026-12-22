@@ -1,6 +1,7 @@
 //! DRAFT: The adopt rule: a section body that a decoder reads into rows is adopted, its section then naming
 //! those rows, only when encoding the rows gives back the body's bytes exactly. Otherwise the rows are
 //! dropped, the section stays opaque, and a fault says where the reading failed or the bytes differ.
+const be32 = @import("bytes.zig").be32;
 const Builder = @import("../Builder.zig");
 const data_space = @import("data_space.zig");
 const declared = @import("declared.zig");
@@ -225,7 +226,7 @@ pub fn firstVersion(sections: []const lw.container.Section, versions: []const lw
         if (s.body_table != .@"opaque") return null;
         const span = s.body.at(o.opaques).bytes;
         if (span.len < version_len) return null;
-        return @fromBackingInt(@intCast(std.mem.readInt(u32, o.pool[span.at..][0..version_len], .big)));
+        return @fromBackingInt(@intCast(be32(o.pool, span.at)));
     }
     return null;
 }

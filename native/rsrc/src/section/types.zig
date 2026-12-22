@@ -2,6 +2,8 @@
 //! `type_pool`, `type`, `word` and `text` rows. Also names the type codes, refnum kinds and measure
 //! flavors, and holds the byte readers and output buffer that the other section readers share.
 
+const be16 = @import("bytes.zig").be16;
+const be32 = @import("bytes.zig").be32;
 const Builder = @import("../Builder.zig");
 const lw = @import("../labwright_rsrc.zig");
 const rules = @import("../rules.zig");
@@ -38,14 +40,6 @@ pub const typedef_depth = 8;
 pub fn isPathMagic(bytes: *const [4]u8) bool {
     for (path_magics) |m| if (std.mem.eql(u8, bytes, m)) return true;
     return false;
-}
-
-pub fn be16(b: []const u8, at: usize) u16 {
-    return std.mem.readInt(u16, b[at..][0..2], .big);
-}
-
-pub fn be32(b: []const u8, at: usize) u32 {
-    return std.mem.readInt(u32, b[at..][0..4], .big);
 }
 
 pub const Code = enum(u8) {

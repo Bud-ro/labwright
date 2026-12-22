@@ -18,6 +18,7 @@ pub const container = struct {
 /// DRAFT: The bodies of sections: how each is read into stored rows and written back.
 pub const section = struct {
     pub const adopt = @import("section/adopt.zig");
+    pub const bytes = @import("section/bytes.zig");
     pub const data_space = @import("section/data_space.zig");
     pub const declared = @import("section/declared.zig");
     pub const heap = @import("section/heap.zig");

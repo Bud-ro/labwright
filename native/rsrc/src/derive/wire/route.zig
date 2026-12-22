@@ -1,6 +1,7 @@
 //! DRAFT: Decodes the route that a wire records: the point table of a wire with two ends, or the branch table
 //! of one with more, walked into bends or a tree of points.
 
+const be16 = @import("../../section/bytes.zig").be16;
 const lw = @import("../../labwright_rsrc.zig");
 const ObjectGraph = @import("../ObjectGraph.zig");
 const std = @import("std");
@@ -173,7 +174,7 @@ fn lengthTail(table: []const u8, start: usize, out: []i32) ?u32 {
         i += 1;
         if (v == escape) {
             if (i + 1 >= table.len) return null;
-            v = std.mem.readInt(u16, table[i..][0..2], .big);
+            v = be16(table, i);
             i += 2;
         }
         if (n >= out.len) return null;

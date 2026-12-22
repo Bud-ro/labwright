@@ -3,16 +3,15 @@
 //! a scope holds the row where its scope ends. Where framing stops, the rest of the body is the heap's
 //! `rest`, and a `fault` row says why.
 
+const be16 = @import("bytes.zig").be16;
+const be32 = @import("bytes.zig").be32;
+const Builder = @import("../Builder.zig");
+const classes = @import("../catalog/classes.zig");
+const codes = @import("../catalog/codes.zig");
 const lw = @import("../labwright_rsrc.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
-const types = @import("types.zig");
-const be16 = types.be16;
-const be32 = types.be32;
-const Builder = @import("../Builder.zig");
-const classes = @import("../catalog/classes.zig");
-const codes = @import("../catalog/codes.zig");
 const Record = lw.heaps.Record;
 const Item = lw.heaps.Item;
 const RecordFlags = lw.heaps.Record.Flags;

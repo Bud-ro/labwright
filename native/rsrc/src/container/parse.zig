@@ -4,6 +4,8 @@
 //! heap, read as an inner file, or kept as `opaque` for `section/adopt.zig` to decode.
 
 const adopt = @import("../section/adopt.zig");
+const be16 = @import("../section/bytes.zig").be16;
+const be32 = @import("../section/bytes.zig").be32;
 const Builder = @import("../Builder.zig");
 const heap = @import("../section/heap.zig");
 const lw = @import("../labwright_rsrc.zig");
@@ -11,7 +13,6 @@ const png = @import("png.zig");
 const rules = @import("../rules.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
-const types = @import("../section/types.zig");
 const zlib = @import("zlib.zig");
 const Doc = lw.Doc;
 const gpa = storage.gpa;
@@ -64,9 +65,6 @@ pub const descriptor = struct {
     pub const sec_rel = 12;
     pub const word16 = 16;
 };
-
-const be16 = types.be16;
-const be32 = types.be32;
 
 pub fn padLen(at: usize) usize {
     return (pad_unit - at % pad_unit) % pad_unit;

@@ -3,13 +3,13 @@
 //! the last. The same walk measures flattened values for the variant and tag-store readers, and
 //! `encode` writes the slots back.
 
+const be32 = @import("bytes.zig").be32;
+const Builder = @import("../Builder.zig");
 const lw = @import("../labwright_rsrc.zig");
 const maps = @import("maps.zig");
 const rules = @import("../rules.zig");
 const storage = @import("../storage.zig");
 const types = @import("types.zig");
-const be32 = types.be32;
-const Builder = @import("../Builder.zig");
 const Code = types.Code;
 const Flavor = types.MeasureFlavor;
 const VersionWord = lw.VersionWord;

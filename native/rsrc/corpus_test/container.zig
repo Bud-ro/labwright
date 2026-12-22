@@ -159,7 +159,7 @@ fn emitted(ctx: *Ctx, doc: *const lw.Doc, form: lw.Doc.EmitForm) ?[]u8 {
 }
 
 const parse = internal.container.parse;
-const be32 = internal.section.types.be32;
+const be32 = internal.section.bytes.be32;
 const max_depth = 8;
 const png_length_back = 8;
 const Framed = struct { in: u32, in_end: u32, out: u32, out_end: u32 };

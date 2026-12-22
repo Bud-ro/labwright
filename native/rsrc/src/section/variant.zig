@@ -8,7 +8,6 @@ const encoding = @import("../text/encoding.zig");
 const icon_edit = @import("icon_edit.zig");
 const lw = @import("../labwright_rsrc.zig");
 const maps = @import("maps.zig");
-const std = @import("std");
 const storage = @import("../storage.zig");
 const types = @import("types.zig");
 const Span = lw.Span;
@@ -56,7 +55,7 @@ const Frame = struct {
 
     fn be32(f: *const Frame, at: usize) ?u32 {
         if (at > f.data.len or word > f.data.len - at) return null;
-        return std.mem.readInt(u32, f.data[at..][0..word], .big);
+        return @import("bytes.zig").be32(f.data, at);
     }
 
     fn body(f: *const Frame, start: usize, name: lw.Span.Text) error{OutOfMemory}!?Body {

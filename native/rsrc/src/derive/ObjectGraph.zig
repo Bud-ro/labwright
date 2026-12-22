@@ -17,6 +17,7 @@ by_oid: std.AutoHashMapUnmanaged(u32, u32) = .empty,
 pre86_without_terms: bool,
 
 const adopt = @import("../section/adopt.zig");
+const be16 = @import("../section/bytes.zig").be16;
 const cat = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
 const lw = @import("../labwright_rsrc.zig");
@@ -510,7 +511,7 @@ fn recordText(bytes: []const u8) bool {
 
 pub fn recordPath(bytes: []const u8) bool {
     if (bytes.len <= path_fixed or !std.mem.eql(u8, bytes[0..types.path_magic.len], types.path_magic)) return false;
-    if (std.mem.readInt(u16, bytes[path_count_at..][0..2], .big) == 0) return false;
+    if (be16(bytes, path_count_at) == 0) return false;
     const len = bytes[path_fixed];
     if (path_fixed + 1 + @as(usize, len) > bytes.len) return false;
     for (bytes[path_fixed + 1 ..][0..len]) |b| if (!std.ascii.isPrint(b)) return false;

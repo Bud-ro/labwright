@@ -2,10 +2,15 @@
 //! table it names, one of `heads`, with the row and its child rows; `encode` writes each such row
 //! back. Most bodies are read by one interpreter over the field layouts of `layouts`.
 
+const be16 = @import("bytes.zig").be16;
+const be32 = @import("bytes.zig").be32;
 const codes = @import("../catalog/codes.zig");
+const Cursor = @import("bytes.zig").Cursor;
 const data_space = @import("data_space.zig");
+const Fault = @import("bytes.zig").Fault;
 const heap = @import("heap.zig");
 const icon_edit = @import("icon_edit.zig");
+const Int = @import("bytes.zig").Int;
 const lw = @import("../labwright_rsrc.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
@@ -120,29 +125,6 @@ const pre80_prefixed = lw.sections.TypeRef.Form.prefixed;
 const pre80_self_length = lw.sections.TagStore.ValueFraming.self_length;
 const pre90_c_heap = Table.c_heap;
 const pre86_text_record = Table.text_record;
-
-const Int = enum {
-    u8,
-    be16,
-    be32,
-    le16,
-    le32,
-
-    fn Type(comptime i: Int) type {
-        return switch (i) {
-            .u8 => u8,
-            .be16, .le16 => u16,
-            .be32, .le32 => u32,
-        };
-    }
-
-    fn endian(i: Int) std.lang.Endian {
-        return switch (i) {
-            .le16, .le32 => .little,
-            .u8, .be16, .be32 => .big,
-        };
-    }
-};
 
 const Count = union(enum) { prefix: Int, fixed: u32, fit, until_end };
 
@@ -317,54 +299,7 @@ fn elementSize(comptime layout: Layout) usize {
     return n;
 }
 
-const Fault = error{Fault};
 const Error = Fault || error{OutOfMemory};
-
-const Cursor = struct {
-    d: []const u8,
-    base: u32,
-    at: usize = 0,
-
-    fn need(r: *Cursor, n: usize) Fault!void {
-        if (n > r.d.len - r.at) return error.Fault;
-    }
-    fn int(r: *Cursor, comptime i: Int) Fault!u32 {
-        const T = i.Type();
-        try r.need(@sizeOf(T));
-        r.at += @sizeOf(T);
-        return std.mem.readInt(T, r.d[r.at - @sizeOf(T) ..][0..@sizeOf(T)], i.endian());
-    }
-    fn span(r: *Cursor, n: usize) Fault!Span {
-        try r.need(n);
-        const s: Span = .{ .at = r.base + @as(u32, @intCast(r.at)), .len = @intCast(n) };
-        r.at += n;
-        return s;
-    }
-    fn rest(r: *Cursor) Span {
-        const s: Span = .{ .at = r.base + @as(u32, @intCast(r.at)), .len = @intCast(r.d.len - r.at) };
-        r.at = r.d.len;
-        return s;
-    }
-    fn constant(r: *Cursor, b: []const u8) Fault!void {
-        try r.need(b.len);
-        if (!std.mem.eql(u8, r.d[r.at..][0..b.len], b)) return error.Fault;
-        r.at += b.len;
-    }
-    fn zeros(r: *Cursor, n: usize) Fault!void {
-        try r.need(n);
-        if (std.mem.findNone(u8, r.d[r.at..][0..n], &.{0}) != null) return error.Fault;
-        r.at += n;
-    }
-    fn pascal(r: *Cursor) Fault!Span {
-        return r.span(try r.int(.u8));
-    }
-    fn counted(r: *Cursor) Fault!Span {
-        return r.span(try r.int(.be32));
-    }
-    fn left(r: *const Cursor) usize {
-        return r.d.len - r.at;
-    }
-};
 
 fn store(F: type, v: u32) Fault!F {
     switch (@typeInfo(F)) {
@@ -625,7 +560,7 @@ fn saveRecordDecode(b: *Builder, r: *Cursor, section: u32) Error!Head {
 
 fn pre90CHeapDecode(b: *Builder, r: *Cursor, section: u32) Error!Head {
     if (r.d.len < 2 * word) return error.Fault;
-    const table_len = std.mem.readInt(u32, r.d[r.d.len - word ..][0..word], .big);
+    const table_len = be32(r.d, r.d.len - word);
     if (table_len % half != 0 or table_len > r.d.len - 2 * word) return error.Fault;
     var row = blank(.c_heap, section);
     if (try r.int(.be32) != r.left()) return error.Fault;
@@ -826,7 +761,7 @@ fn typeRef(b: *Builder, r: *Cursor, section: u32, tag: Tag, ctx: Context) Error!
     t.pool = .none;
     if (data.len == half) {
         t.index = @fromBackingInt(try r.int(.be16));
-    } else if (data.len >= half and std.mem.readInt(u16, data[0..half], .big) == data.len) {
+    } else if (data.len >= half and be16(data, 0) == data.len) {
         t.form = pre80_prefixed;
         _ = try r.int(.be16);
         t.rest = .of(r.rest());

@@ -57,6 +57,7 @@ test {
     _ = @import("rules.zig");
     _ = @import("schema.zig");
     _ = @import("section/adopt.zig");
+    _ = @import("section/bytes.zig");
     _ = @import("section/data_space.zig");
     _ = @import("section/declared.zig");
     _ = @import("section/heap.zig");

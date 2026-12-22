@@ -1,6 +1,8 @@
 //! DRAFT: Builds `constant` and `derived_word`: the value of each diagram constant and of each control's
 //! default, read by its type, then the elements and members of both.
 
+const be16 = @import("../section/bytes.zig").be16;
+const be32 = @import("../section/bytes.zig").be32;
 const cat = @import("../catalog/classes.zig");
 const lw = @import("../labwright_rsrc.zig");
 const ObjectGraph = @import("ObjectGraph.zig");
@@ -77,7 +79,7 @@ fn signedCode(code: Code) bool {
 const Number = union(enum) { int: i64, float: f64 };
 
 fn numberAt(b: []const u8, code: Code, size: usize) Number {
-    if (floating(code) and size == 4) return .{ .float = @as(f32, @bitCast(std.mem.readInt(u32, b[0..4], .big))) };
+    if (floating(code) and size == 4) return .{ .float = @as(f32, @bitCast(be32(b, 0))) };
     if (floating(code) and size == 8) return .{ .float = @bitCast(std.mem.readInt(u64, b[0..8], .big)) };
     var v: u64 = 0;
     for (b[0..size]) |x| v = v << 8 | x;
@@ -94,7 +96,7 @@ fn floating(code: Code) bool {
 
 fn floatAt(b: []const u8) f64 {
     return switch (b.len) {
-        4 => @as(f32, @bitCast(std.mem.readInt(u32, b[0..4], .big))),
+        4 => @as(f32, @bitCast(be32(b, 0))),
         8 => @bitCast(std.mem.readInt(u64, b[0..8], .big)),
         else => @floatCast(@as(f128, @bitCast(std.mem.readInt(u128, b[0..ext_len], .big)))),
     };
@@ -223,7 +225,7 @@ const Builder = struct {
                 const from = at.*;
                 const head = take(bytes, at, path_head) orelse return false;
                 if (!std.mem.eql(u8, head[0..path_magic.len], path_magic)) return false;
-                const content = std.mem.readInt(u32, head[path_magic.len..][0..word], .big);
+                const content = be32(head, path_magic.len);
                 const body = take(bytes, at, content) orelse return false;
                 if (!componentsFill(body)) return false;
                 row.kind = .path;
@@ -241,7 +243,7 @@ const Builder = struct {
                 var count: u64 = 1;
                 for (0..dims) |_| {
                     const d = take(bytes, at, word) orelse return false;
-                    const n = std.mem.readInt(u32, d[0..word], .big);
+                    const n = be32(d, 0);
                     count = std.math.mul(u64, count, n) catch return false;
                     try b.dims.append(gpa, .{ .value = n });
                 }
@@ -297,7 +299,7 @@ const Builder = struct {
                 if (!kind.flattensAsWord()) return false;
                 const v = take(bytes, at, word) orelse return false;
                 row.kind = .refnum;
-                row.integer = std.mem.readInt(u32, v[0..word], .big);
+                row.integer = be32(v, 0);
                 return true;
             },
             else => return false,
@@ -331,7 +333,7 @@ const Builder = struct {
 
 fn counted(row: *lw.diagram.Constant, f: Flat, bytes: []const u8, at: *usize) bool {
     const head = take(bytes, at, word) orelse return false;
-    const len = std.mem.readInt(u32, head[0..word], .big);
+    const len = be32(head, 0);
     const from = at.*;
     _ = take(bytes, at, len) orelse return false;
     row.kind = .text;
@@ -348,7 +350,7 @@ fn take(bytes: []const u8, at: *usize, len: u64) ?[]const u8 {
 
 fn componentsFill(body: []const u8) bool {
     if (body.len < types.path.components_at) return false;
-    const count = std.mem.readInt(u16, body[types.path.count_at..][0..2], .big);
+    const count = be16(body, types.path.count_at);
     var at: usize = types.path.components_at;
     for (0..count) |_| {
         if (at >= body.len) return false;
@@ -363,9 +365,9 @@ fn blank(object: Optional(Ref(.object)), ty: Optional(Ref(.type))) lw.diagram.Co
 
 pub fn pathBody(bytes: []const u8) ?Span {
     if (bytes.len < path_fixed or !std.mem.eql(u8, bytes[0..path_magic.len], path_magic)) return null;
-    const content = std.mem.readInt(u32, bytes[types.path.length_at..][0..4], .big);
+    const content = be32(bytes, types.path.length_at);
     const end: usize = @intCast(@min(path_head + @as(u64, content), bytes.len));
-    const count = std.mem.readInt(u16, bytes[path_head + types.path.count_at ..][0..2], .big);
+    const count = be16(bytes, path_head + types.path.count_at);
     if (count == 0 or path_fixed >= bytes.len) return null;
     const len = bytes[path_fixed];
     if (path_fixed + 1 + @as(usize, len) > bytes.len) return null;
