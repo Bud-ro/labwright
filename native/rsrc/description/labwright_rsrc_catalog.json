@@ -1,6 +1,5 @@
 {
  "format": "labwright_rsrc catalog",
- "version": 1,
  "tables": {
   "tag": [
    {"tag": 1095002482, "body_table": "directory", "reserved": 0, "name": "ADir", "doc": "Library directory: per member, its section id, kind, version and name"},

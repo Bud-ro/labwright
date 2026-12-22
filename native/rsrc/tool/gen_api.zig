@@ -17,9 +17,8 @@
 //! unless that file holds what it would write; otherwise it writes to standard output.
 //!
 //! The description is JSON, one object:
-//!   - "format": "labwright_rsrc description"; "version": the version of this format, an integer
-//!     that grows when a member changes meaning or goes away; "library": "labwright_rsrc";
-//!     "c_header": the header's file name; "doc": the module's documentation.
+//!   - "format": "labwright_rsrc description"; "library": "labwright_rsrc"; "c_header": the header's
+//!     file name; "doc": the module's documentation.
 //!   - "order": every declaration in source order, then every function, as {"kind", "name"}; a
 //!     kind is "heading", "constant", "handle", "scalar", "enum", "flags", "struct", "table" or
 //!     "function".
@@ -68,7 +67,6 @@ const table = api.table;
 const Table = api.Table;
 const OpenTable = table.Open(Table);
 
-const version = 4;
 const header_name = "labwright_rsrc.h";
 const metas = table.tableMetas(api);
 const decls = blk: {
@@ -879,6 +877,5 @@ pub const helpers = struct {
     pub const table_metas = metas;
     pub const all_decls = order;
     pub const open_table = OpenTable;
-    pub const format_version = version;
     pub const c_header = header_name;
 };

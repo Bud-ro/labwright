@@ -498,7 +498,6 @@ fn writeMinified(g: *gen.Generator) !void {
     const decls = h.all_decls;
     try j.beginObject();
     try c.field("format", "labwright_rsrc description");
-    try c.field("version", h.format_version);
     try c.field("library", "labwright_rsrc");
     try c.field("c_header", h.c_header);
     try c.docText(g.docs.module);

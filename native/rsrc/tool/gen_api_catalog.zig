@@ -20,7 +20,7 @@ const keyed = blk: {
 /// them: one object per table, its rows one per line, each field by name, a text as a string.
 pub fn write(g: *gen.Generator) !void {
     const out = g.out;
-    try out.writeAll("{\n \"format\": \"labwright_rsrc catalog\",\n \"version\": 1,\n \"tables\": {\n");
+    try out.writeAll("{\n \"format\": \"labwright_rsrc catalog\",\n \"tables\": {\n");
     inline for (keyed, 0..) |t, k| {
         const R = api.Row(t);
         const rows = pool.rows(t);
