@@ -1,6 +1,20 @@
-//! DRAFT: The object graph that the diagram derivations read (`ObjectGraph`): what each object's records say of it,
+//! DRAFT: The object graph that the diagram derivations read: what each object's records say of it,
 //! its children and references, and lookup by oid. One is built per document and shared by the groups
 //! that read it.
+const ObjectGraph = @This();
+
+doc: *const Doc,
+objects: []const lw.objects.Object,
+references: []const lw.objects.Reference,
+records: []const lw.heaps.Record,
+pool: []const u8,
+facts: []Facts,
+ranges: []Range,
+range_of: []u32,
+ref_start: []u32,
+ref_rows: []u32,
+by_oid: std.AutoHashMapUnmanaged(u32, u32) = .empty,
+pre86_without_terms: bool,
 
 const adopt = @import("../section/adopt.zig");
 const cat = @import("../catalog/classes.zig");
@@ -112,157 +126,142 @@ pub fn integerFormat(bytes: []const u8) bool {
 
 const Range = struct { first: u32, end: u32, kind: u8 };
 
-pub const ObjectGraph = struct {
-    doc: *const Doc,
-    objects: []const lw.objects.Object,
-    references: []const lw.objects.Reference,
-    records: []const lw.heaps.Record,
-    pool: []const u8,
-    facts: []Facts,
-    ranges: []Range,
-    range_of: []u32,
-    ref_start: []u32,
-    ref_rows: []u32,
-    by_oid: std.AutoHashMapUnmanaged(u32, u32) = .empty,
-    pre86_without_terms: bool,
+fn deinit(c: *ObjectGraph) void {
+    gpa.free(c.facts);
+    gpa.free(c.ranges);
+    gpa.free(c.range_of);
+    gpa.free(c.ref_start);
+    gpa.free(c.ref_rows);
+    c.by_oid.deinit(gpa);
+}
 
-    fn deinit(c: *ObjectGraph) void {
-        gpa.free(c.facts);
-        gpa.free(c.ranges);
-        gpa.free(c.range_of);
-        gpa.free(c.ref_start);
-        gpa.free(c.ref_rows);
-        c.by_oid.deinit(gpa);
-    }
+pub fn class(c: *const ObjectGraph, r: u32) cat.DiagramClass {
+    return cat.diagramClass(@backingInt(c.objects[r].class_code));
+}
 
-    pub fn class(c: *const ObjectGraph, r: u32) cat.DiagramClass {
-        return cat.diagramClass(@backingInt(c.objects[r].class_code));
-    }
+pub fn panelClass(c: *const ObjectGraph, r: u32) cat.PanelClass {
+    return cat.panelClass(@backingInt(c.objects[r].class_code));
+}
 
-    pub fn panelClass(c: *const ObjectGraph, r: u32) cat.PanelClass {
-        return cat.panelClass(@backingInt(c.objects[r].class_code));
-    }
+pub fn isDiagram(c: *const ObjectGraph, r: u32) bool {
+    return c.objects[r].heap == .diagram;
+}
 
-    pub fn isDiagram(c: *const ObjectGraph, r: u32) bool {
-        return c.objects[r].heap == .diagram;
-    }
+pub fn parent(c: *const ObjectGraph, r: u32) u32 {
+    return c.objects[r].parent.index() orelse none;
+}
 
-    pub fn parent(c: *const ObjectGraph, r: u32) u32 {
-        return c.objects[r].parent.index() orelse none;
-    }
+pub fn children(c: *const ObjectGraph, r: u32) Children {
+    return .{ .objects = c.objects, .at = r + 1, .end = c.objects[r].end };
+}
 
-    pub fn children(c: *const ObjectGraph, r: u32) Children {
-        return .{ .objects = c.objects, .at = r + 1, .end = c.objects[r].end };
-    }
+pub fn typeOf(c: *const ObjectGraph, r: u32) u32 {
+    return c.objects[r].type.index() orelse none;
+}
 
-    pub fn typeOf(c: *const ObjectGraph, r: u32) u32 {
-        return c.objects[r].type.index() orelse none;
-    }
+pub fn endType(c: *const ObjectGraph, r: u32) u32 {
+    if (r == none) return none;
+    if (c.objects[r].type != .none) return c.typeOf(r);
+    var parts = c.children(r);
+    return if (parts.next()) |part| c.typeOf(part) else none;
+}
 
-    pub fn endType(c: *const ObjectGraph, r: u32) u32 {
-        if (r == none) return none;
-        if (c.objects[r].type != .none) return c.typeOf(r);
-        var parts = c.children(r);
-        return if (parts.next()) |part| c.typeOf(part) else none;
-    }
+pub fn find(c: *const ObjectGraph, oid: u32) u32 {
+    return c.by_oid.get(oid) orelse none;
+}
 
-    pub fn find(c: *const ObjectGraph, oid: u32) u32 {
-        return c.by_oid.get(oid) orelse none;
-    }
+pub fn findNear(c: *const ObjectGraph, r: u32, oid: u32) u32 {
+    const t = c.find(oid);
+    if (t == none or c.range_of[t] != c.range_of[r]) return none;
+    return t;
+}
 
-    pub fn findNear(c: *const ObjectGraph, r: u32, oid: u32) u32 {
-        const t = c.find(oid);
-        if (t == none or c.range_of[t] != c.range_of[r]) return none;
-        return t;
-    }
+pub fn refs(c: *const ObjectGraph, r: u32) []const u32 {
+    return c.ref_rows[c.ref_start[r]..c.ref_start[r + 1]];
+}
 
-    pub fn refs(c: *const ObjectGraph, r: u32) []const u32 {
-        return c.ref_rows[c.ref_start[r]..c.ref_start[r + 1]];
-    }
+pub fn refsOf(c: *const ObjectGraph, r: u32, kind: cat.ReferenceId) RefIter {
+    return .{ .c = c, .list = c.refs(r), .kind = kind };
+}
 
-    pub fn refsOf(c: *const ObjectGraph, r: u32, kind: cat.ReferenceId) RefIter {
-        return .{ .c = c, .list = c.refs(r), .kind = kind };
-    }
+pub fn firstRef(c: *const ObjectGraph, r: u32, kind: cat.ReferenceId) ?u32 {
+    var it = c.refsOf(r, kind);
+    return it.next();
+}
 
-    pub fn firstRef(c: *const ObjectGraph, r: u32, kind: cat.ReferenceId) ?u32 {
-        var it = c.refsOf(r, kind);
-        return it.next();
-    }
+pub fn hasRef(c: *const ObjectGraph, r: u32, kind: cat.ReferenceId, oid: u32) bool {
+    var it = c.refsOf(r, kind);
+    while (it.next()) |t| if (t == oid) return true;
+    return false;
+}
 
-    pub fn hasRef(c: *const ObjectGraph, r: u32, kind: cat.ReferenceId, oid: u32) bool {
-        var it = c.refsOf(r, kind);
-        while (it.next()) |t| if (t == oid) return true;
-        return false;
-    }
+pub fn bounds(c: *const ObjectGraph, r: u32) ?Rect {
+    const o = c.objects[r];
+    if (!o.has_bounds.set) return null;
+    return .{ .left = o.bounds.left, .top = o.bounds.top, .right = o.bounds.right, .bottom = o.bounds.bottom };
+}
 
-    pub fn bounds(c: *const ObjectGraph, r: u32) ?Rect {
-        const o = c.objects[r];
-        if (!o.has_bounds.set) return null;
-        return .{ .left = o.bounds.left, .top = o.bounds.top, .right = o.bounds.right, .bottom = o.bounds.bottom };
+pub fn boundedOwner(c: *const ObjectGraph, r: u32) u32 {
+    var at = r;
+    while (at != none) : (at = c.parent(at)) {
+        if (c.objects[at].has_bounds.set) return at;
     }
+    return none;
+}
 
-    pub fn boundedOwner(c: *const ObjectGraph, r: u32) u32 {
-        var at = r;
-        while (at != none) : (at = c.parent(at)) {
-            if (c.objects[at].has_bounds.set) return at;
-        }
-        return none;
-    }
+pub fn boundedOwnerBounds(c: *const ObjectGraph, r: u32) ?Rect {
+    if (r == none) return null;
+    const at = c.boundedOwner(r);
+    return if (at == none) null else c.bounds(at);
+}
 
-    pub fn boundedOwnerBounds(c: *const ObjectGraph, r: u32) ?Rect {
-        if (r == none) return null;
-        const at = c.boundedOwner(r);
-        return if (at == none) null else c.bounds(at);
+fn shownLabel(c: *const ObjectGraph, r: u32) ?u32 {
+    var it = c.children(r);
+    while (it.next()) |k| {
+        if (c.class(k) != .text_label) continue;
+        if (c.trimmedLabel(k).len == 0) continue;
+        return if (c.objects[k].flags.label_hidden) null else k;
     }
+    return null;
+}
 
-    fn shownLabel(c: *const ObjectGraph, r: u32) ?u32 {
-        var it = c.children(r);
-        while (it.next()) |k| {
-            if (c.class(k) != .text_label) continue;
-            if (c.trimmedLabel(k).len == 0) continue;
-            return if (c.objects[k].flags.label_hidden) null else k;
-        }
-        return null;
+pub fn body(c: *const ObjectGraph, r: u32) ?Rect {
+    const b = c.bounds(r) orelse return null;
+    const label = c.shownLabel(r) orelse return b;
+    const l = c.bounds(label) orelse return b;
+    if (l.left < b.left or l.top < b.top or l.right > b.right or l.bottom > b.bottom) return b;
+    var u: ?Rect = null;
+    var frame: ?Rect = null;
+    var it = c.children(r);
+    while (it.next()) |k| {
+        if (k == label) continue;
+        const kb = c.bounds(k) orelse continue;
+        if (!kb.positive()) continue;
+        u = if (u) |v| .{ .left = @min(v.left, kb.left), .top = @min(v.top, kb.top), .right = @max(v.right, kb.right), .bottom = @max(v.bottom, kb.bottom) } else kb;
+        if (c.objects[k].role == .decoration and kb.right == b.right and kb.bottom == b.bottom and frame == null) frame = kb;
     }
+    const v = (if (c.objects[r].role == .structure) null else frame) orelse u orelse return b;
+    const clipped: Rect = .{ .left = @max(v.left, b.left), .top = @max(v.top, b.top), .right = @min(v.right, b.right), .bottom = @min(v.bottom, b.bottom) };
+    return if (clipped.positive()) clipped else b;
+}
 
-    pub fn body(c: *const ObjectGraph, r: u32) ?Rect {
-        const b = c.bounds(r) orelse return null;
-        const label = c.shownLabel(r) orelse return b;
-        const l = c.bounds(label) orelse return b;
-        if (l.left < b.left or l.top < b.top or l.right > b.right or l.bottom > b.bottom) return b;
-        var u: ?Rect = null;
-        var frame: ?Rect = null;
-        var it = c.children(r);
-        while (it.next()) |k| {
-            if (k == label) continue;
-            const kb = c.bounds(k) orelse continue;
-            if (!kb.positive()) continue;
-            u = if (u) |v| .{ .left = @min(v.left, kb.left), .top = @min(v.top, kb.top), .right = @max(v.right, kb.right), .bottom = @max(v.bottom, kb.bottom) } else kb;
-            if (c.objects[k].role == .decoration and kb.right == b.right and kb.bottom == b.bottom and frame == null) frame = kb;
-        }
-        const v = (if (c.objects[r].role == .structure) null else frame) orelse u orelse return b;
-        const clipped: Rect = .{ .left = @max(v.left, b.left), .top = @max(v.top, b.top), .right = @min(v.right, b.right), .bottom = @min(v.bottom, b.bottom) };
-        return if (clipped.positive()) clipped else b;
-    }
+pub fn recordBytes(c: *const ObjectGraph, row: u32) []const u8 {
+    const rec = c.records[row];
+    return c.pool[rec.value..][0..rec.extent];
+}
 
-    pub fn recordBytes(c: *const ObjectGraph, row: u32) []const u8 {
-        const rec = c.records[row];
-        return c.pool[rec.value..][0..rec.extent];
-    }
+fn labelText(c: *const ObjectGraph, r: u32) []const u8 {
+    const s = c.objects[r].label;
+    return c.pool[s.at..][0..s.len];
+}
 
-    fn labelText(c: *const ObjectGraph, r: u32) []const u8 {
-        const s = c.objects[r].label;
-        return c.pool[s.at..][0..s.len];
-    }
+pub fn trimmedLabelSpan(c: *const ObjectGraph, r: u32) lw.Span.Text {
+    return .of(trimmedSpan(c, c.objects[r].label));
+}
 
-    pub fn trimmedLabelSpan(c: *const ObjectGraph, r: u32) lw.Span.Text {
-        return .of(trimmedSpan(c, c.objects[r].label));
-    }
-
-    pub fn trimmedLabel(c: *const ObjectGraph, r: u32) []const u8 {
-        return std.mem.trim(u8, c.labelText(r), &std.ascii.whitespace);
-    }
-};
+pub fn trimmedLabel(c: *const ObjectGraph, r: u32) []const u8 {
+    return std.mem.trim(u8, c.labelText(r), &std.ascii.whitespace);
+}
 
 pub fn trimmedSpan(c: *const ObjectGraph, s: anytype) Span {
     var at = s.at;

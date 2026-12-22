@@ -9,8 +9,8 @@ const coverage = @import("coverage.zig");
 const diagram = @import("diagram.zig");
 const erased = @import("../erased.zig");
 const extents = @import("../container/extents.zig");
-const graph = @import("graph.zig");
 const lw = @import("../labwright_rsrc.zig");
+const ObjectGraph = @import("ObjectGraph.zig");
 const objects_file = @import("objects.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
@@ -77,7 +77,7 @@ pub const State = struct {
     /// DRAFT: Builds `graph` once.
     graph_once: Once = .{},
     /// DRAFT: The object graph that the diagram groups share, until the last of them is built.
-    graph: ?*graph.ObjectGraph = null,
+    graph: ?*ObjectGraph = null,
     /// DRAFT: The number of groups reading `graph`, or all ones once it is freed.
     graph_users: std.atomic.Value(u32) = .init(0),
 
@@ -86,7 +86,7 @@ pub const State = struct {
         if (s.label_pool) |p| p.release();
         if (s.text_pool) |p| p.release();
         gpa.free(s.packed_texts);
-        if (s.graph) |g| graph.destroy(g);
+        if (s.graph) |g| ObjectGraph.destroy(g);
     }
 };
 
@@ -142,17 +142,17 @@ fn stored(comptime build: anytype) fn (*Doc) Error!void {
 const graph_released = std.math.maxInt(u32);
 
 fn buildGraph(d: *Doc) Error!void {
-    d.derived.graph = try graph.create(d);
+    d.derived.graph = try ObjectGraph.create(d);
 }
 
 const Shared = struct {
-    graph: *graph.ObjectGraph,
+    graph: *ObjectGraph,
     own: bool,
 
     fn acquire(d: *Doc) Error!Shared {
         while (true) {
             const n = d.derived.graph_users.load(.acquire);
-            if (n == graph_released) return .{ .graph = try graph.create(d), .own = true };
+            if (n == graph_released) return .{ .graph = try ObjectGraph.create(d), .own = true };
             if (d.derived.graph_users.cmpxchgWeak(n, n + 1, .acq_rel, .monotonic) == null) break;
         }
         d.derived.graph_once.run(d, buildGraph) catch |e| {
@@ -163,11 +163,11 @@ const Shared = struct {
     }
 
     fn release(s: Shared, d: *Doc, user: Build) void {
-        if (s.own) return graph.destroy(s.graph);
+        if (s.own) return ObjectGraph.destroy(s.graph);
         if (d.derived.graph_users.fetchSub(1, .acq_rel) != 1) return;
         for ([_]Build{ .texts, .structures, .constants, .graph }) |b| if (b != user and !d.derived.built.getPtrConst(b).isDone()) return;
         if (d.derived.graph_users.cmpxchgStrong(0, graph_released, .acq_rel, .monotonic) != null) return;
-        if (d.derived.graph) |g| graph.destroy(g);
+        if (d.derived.graph) |g| ObjectGraph.destroy(g);
         d.derived.graph = null;
     }
 };
@@ -291,8 +291,8 @@ fn readDefaults(d: *Doc) Error![]u32 {
     } else false;
     if (!any) return gpa.alloc(u32, 0);
     try run(d, .objects);
-    const object_graph = try graph.create(d);
-    defer graph.destroy(object_graph);
+    const object_graph = try ObjectGraph.create(d);
+    defer ObjectGraph.destroy(object_graph);
     return constants_file.readDefaults(object_graph);
 }
 

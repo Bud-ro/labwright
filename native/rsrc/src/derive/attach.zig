@@ -2,12 +2,11 @@
 //! terminal holder or panel terminal that refers back to its owner, and finds where each attaches.
 
 const cat = @import("../catalog/classes.zig");
-const graph = @import("graph.zig");
 const lw = @import("../labwright_rsrc.zig");
+const ObjectGraph = @import("ObjectGraph.zig");
 const route = @import("wire/route.zig");
 const storage = @import("../storage.zig");
-const ObjectGraph = graph.ObjectGraph;
-const Rect = graph.Rect;
+const Rect = ObjectGraph.Rect;
 const Point = route.Point;
 const gpa = storage.gpa;
 const none = lw.schema.none;

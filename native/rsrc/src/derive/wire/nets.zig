@@ -3,13 +3,12 @@
 
 const attach = @import("../attach.zig");
 const carrier = @import("carrier.zig");
-const graph = @import("../graph.zig");
 const lw = @import("../../labwright_rsrc.zig");
+const ObjectGraph = @import("../ObjectGraph.zig");
 const std = @import("std");
 const storage = @import("../../storage.zig");
 const types = @import("../../section/types.zig");
-const wires = @import("wires.zig");
-const ObjectGraph = graph.ObjectGraph;
+const wires = @import("../wires.zig");
 const gpa = storage.gpa;
 const none = lw.schema.none;
 
@@ -45,7 +44,7 @@ const Sets = struct {
     }
 };
 
-const Indexing = struct { space: u32, box: graph.Rect };
+const Indexing = struct { space: u32, box: ObjectGraph.Rect };
 
 const Joiner = struct {
     sets: *Sets,

@@ -1,10 +1,10 @@
 //! DRAFT: Decodes the route that a wire records: the point table of a wire with two ends, or the branch table
 //! of one with more, walked into bends or a tree of points.
 
-const graph = @import("../graph.zig");
 const lw = @import("../../labwright_rsrc.zig");
+const ObjectGraph = @import("../ObjectGraph.zig");
 const std = @import("std");
-const Rect = graph.Rect;
+const Rect = ObjectGraph.Rect;
 
 pub const Point = struct {
     x: i32,

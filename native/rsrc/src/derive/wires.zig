@@ -2,19 +2,18 @@
 //! dimensions it records, and one end per object it attaches to. Walks each route into the path that
 //! `place.zig` and `nets.zig` read.
 
-const attach = @import("../attach.zig");
-const graph = @import("../graph.zig");
-const lw = @import("../../labwright_rsrc.zig");
-const meet = @import("meet.zig");
-const nodes = @import("../nodes.zig");
-const route = @import("route.zig");
-const schema = @import("../../schema.zig");
+const attach = @import("attach.zig");
+const lw = @import("../labwright_rsrc.zig");
+const meet = @import("wire/meet.zig");
+const nodes = @import("nodes.zig");
+const ObjectGraph = @import("ObjectGraph.zig");
+const route = @import("wire/route.zig");
+const schema = @import("../schema.zig");
 const std = @import("std");
-const storage = @import("../../storage.zig");
-const structures = @import("../structures.zig");
-const types = @import("../../section/types.zig");
-const ObjectGraph = graph.ObjectGraph;
-const Rect = graph.Rect;
+const storage = @import("../storage.zig");
+const structures = @import("structures.zig");
+const types = @import("../section/types.zig");
+const Rect = ObjectGraph.Rect;
 const Point = route.Point;
 const gpa = storage.gpa;
 const none = schema.none;

@@ -3,11 +3,10 @@
 
 const cat = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
-const graph = @import("graph.zig");
 const lw = @import("../labwright_rsrc.zig");
+const ObjectGraph = @import("ObjectGraph.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
-const ObjectGraph = graph.ObjectGraph;
 const Span = lw.Span;
 const Kind = lw.objects.Text.Kind;
 const gpa = storage.gpa;
@@ -198,7 +197,7 @@ const Walk = struct {
                         if (w.tipSlot(o)) |slot| {
                             if (slot != 0) kind = .tip;
                         } else if (w.inAnyList()) kind = .listed;
-                        text = graph.trimmedSpan(c, text);
+                        text = ObjectGraph.trimmedSpan(c, text);
                         if (text.len == 0) continue;
                     }
                     try w.found.append(gpa, .{ .object = o, .kind = kind, .record = i, .text = text });

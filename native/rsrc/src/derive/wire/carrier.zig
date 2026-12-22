@@ -1,12 +1,11 @@
 //! DRAFT: Reads the type that a wire carries, and the type at each of its ends, from the type code the wire
 //! records and the types of the objects at its ends.
 
-const graph = @import("../graph.zig");
 const lw = @import("../../labwright_rsrc.zig");
+const ObjectGraph = @import("../ObjectGraph.zig");
 const std = @import("std");
 const types = @import("../../section/types.zig");
-const wires = @import("wires.zig");
-const ObjectGraph = graph.ObjectGraph;
+const wires = @import("../wires.zig");
 const Code = types.Code;
 const none = lw.schema.none;
 

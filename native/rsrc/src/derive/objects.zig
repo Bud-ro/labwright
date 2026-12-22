@@ -7,9 +7,9 @@ const adopt = @import("../section/adopt.zig");
 const cat = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
 const encoding = @import("../text/encoding.zig");
-const graph = @import("graph.zig");
 const lw = @import("../labwright_rsrc.zig");
 const maps = @import("../section/maps.zig");
+const ObjectGraph = @import("ObjectGraph.zig");
 const primitives = @import("../catalog/primitives.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
@@ -61,7 +61,7 @@ const Work = struct {
     primitive: ?u32 = null,
 };
 
-const evidence_bit = graph.evidence_bit;
+const evidence_bit = ObjectGraph.evidence_bit;
 
 fn evidenceCode(e: u8) ?types.Code {
     if (e & evidence_bit.foreign != 0) return .function;
@@ -321,7 +321,7 @@ fn walkHeap(b: *ObjectBuilder, first: u32, count: u32) error{OutOfMemory}!void {
                     if (w.pre86_text_record == null) w.pre86_text_record = value;
                 } else if (id == .objFlags) {
                     if (w.flags == null) w.flags = value;
-                } else if (id == .primResID and rec.extent == graph.prim_res_bytes and cat.diagramClass(classCode(b.objects.items[owner])) == .primitive) {
+                } else if (id == .primResID and rec.extent == ObjectGraph.prim_res_bytes and cat.diagramClass(classCode(b.objects.items[owner])) == .primitive) {
                     if (w.primitive == null) w.primitive = value;
                 } else if (id == .shortText) {
                     var buf: [4]u8 = undefined;
@@ -368,7 +368,7 @@ fn walkHeap(b: *ObjectBuilder, first: u32, count: u32) error{OutOfMemory}!void {
                 } else if (op == .size) {
                     w.term_count += 1;
                 }
-                w.evidence = graph.evidence(w.evidence, op, payload);
+                w.evidence = ObjectGraph.evidence(w.evidence, op, payload);
             },
             else => {},
         }

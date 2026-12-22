@@ -3,8 +3,10 @@
 //! `@import`, or a container a constant declares. A declaration of a namespace whose words, split
 //! at underscores and capitals and compared without case or a plural ending, start or end with all
 //! the words of the namespace's name is flagged (`heap.HeapKind`, `Doc.docBytes`); so is a
-//! container, or a public `@import`, that has the name of its namespace (`json.json`, `doc.Doc`). The rest of the name has to be a word
-//! that is no keyword or primitive type name; `extern` and `export` declarations keep their C names.
+//! container, or a public `@import`, that has the name of its namespace (`json.json`, `doc.Doc`),
+//! except a type that a plural namespace declares as its own singular subject (`links.Link`,
+//! `heaps.Heap`). The rest of the name has to be a word that is no keyword or primitive type name;
+//! `extern` and `export` declarations keep their C names.
 
 pub const Config = struct {
     severity: zlinter.rules.LintProblemSeverity = .@"error",
@@ -82,7 +84,7 @@ fn check(c: Context, outer: []const []const u8, members: []const Ast.Node.Index)
                     try c.arena.print("{s} `{s}` has the name of the namespace `{s}` it is in", .{ visibility(public), name, namespace_name })
                 else
                     try c.arena.print("{s} `{s}` repeats its namespace `{s}`; `{s}.{s}` says the same", .{ visibility(public), name, namespace_name, namespace_name, remainder });
-                if (remainder.len == 0 and !namespace) continue;
+                if (remainder.len == 0 and (!namespace or holdsItsSubject(namespace_name, name))) continue;
                 try c.problems.append(c.arena, .{
                     .rule_id = c.rule.rule_id,
                     .severity = c.config.severity,
@@ -95,6 +97,12 @@ fn check(c: Context, outer: []const []const u8, members: []const Ast.Node.Index)
         }
         if (inner) |container| try check(c, &.{name}, container.ast.members);
     }
+}
+
+/// DRAFT: Whether `name` is a type named as the singular of `namespace`, a plural: the one exception, so
+/// that a namespace of a kind of thing declares that thing (`links.Link`, `heaps.Heap`).
+fn holdsItsSubject(namespace: []const u8, name: []const u8) bool {
+    return name.len != 0 and std.ascii.isUpper(name[0]) and namespace.len == name.len + 1 and namespace[name.len] == 's' and std.ascii.eqlIgnoreCase(namespace[0..name.len], name);
 }
 
 fn visibility(public: bool) []const u8 {
@@ -247,6 +255,19 @@ test "a name does not repeat its namespace" {
         .{ .rule_id = "no_redundant_name", .severity = .@"error", .slice = "doc", .message = "Public `doc` has the name of the namespace `Doc` it is in" },
         .{ .rule_id = "no_redundant_name", .severity = .@"error", .slice = "json", .message = "Public `json` has the name of the namespace `json` it is in" },
         .{ .rule_id = "no_redundant_name", .severity = .@"error", .slice = "JsonValue", .message = "Public `JsonValue` repeats its namespace `json`; `json.value` says the same" },
+    });
+}
+
+test "a plural namespace holds its own singular subject, and nothing else" {
+    try zlinter.testing.testRunRule(buildRule(.{}),
+        \\pub const Heap = struct {};
+        \\pub const HeapKind = enum { a };
+        \\pub const Heaps = struct {};
+        \\pub const heap = struct {};
+    , .{ .filename = "heaps.zig" }, Config{}, &.{
+        .{ .rule_id = "no_redundant_name", .severity = .@"error", .slice = "HeapKind", .message = "Public `HeapKind` repeats its namespace `heaps`; `heaps.kind` says the same" },
+        .{ .rule_id = "no_redundant_name", .severity = .@"error", .slice = "Heaps", .message = "Public `Heaps` has the name of the namespace `heaps` it is in" },
+        .{ .rule_id = "no_redundant_name", .severity = .@"error", .slice = "heap", .message = "Public `heap` has the name of the namespace `heaps` it is in" },
     });
 }
 

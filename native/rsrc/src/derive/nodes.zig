@@ -4,14 +4,13 @@
 const attach = @import("attach.zig");
 const cat = @import("../catalog/classes.zig");
 const constants = @import("constants.zig");
-const graph = @import("graph.zig");
 const lw = @import("../labwright_rsrc.zig");
 const meet = @import("wire/meet.zig");
+const ObjectGraph = @import("ObjectGraph.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
 const structures = @import("structures.zig");
-const ObjectGraph = graph.ObjectGraph;
 const Span = lw.Span;
 const codes = @import("../catalog/codes.zig");
 const TerminalRole = lw.diagram.Terminal.Role;
@@ -252,7 +251,7 @@ fn typeName(c: *const ObjectGraph, type_row: u32) Span {
     for (0..typedef_depth) |_| {
         if (row == none or row >= types.len) return .empty;
         const t = types[row];
-        if (t.has_label.set) return graph.trimmedSpan(c, t.label);
+        if (t.has_label.set) return ObjectGraph.trimmedSpan(c, t.label);
         if (t.shape != .typedef) return .empty;
         row = t.b;
     }
@@ -395,7 +394,7 @@ const NodeBuilder = struct {
         return none;
     }
 
-    fn recordBox(b: *NodeBuilder, rec: u32) ?graph.Rect {
+    fn recordBox(b: *NodeBuilder, rec: u32) ?ObjectGraph.Rect {
         return b.graph.bounds(rec) orelse b.graph.facts[rec].term_bounds;
     }
 

@@ -3,13 +3,12 @@
 
 const cat = @import("../catalog/classes.zig");
 const constants = @import("constants.zig");
-const graph = @import("graph.zig");
 const lw = @import("../labwright_rsrc.zig");
+const ObjectGraph = @import("ObjectGraph.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
 const summary = @import("summary.zig");
-const ObjectGraph = graph.ObjectGraph;
 const gpa = storage.gpa;
 const none = schema.none;
 
@@ -145,7 +144,7 @@ fn itemSource(c: *const ObjectGraph, display: u32) u32 {
         var p = c.parent(r);
         var depth: u32 = 0;
         while (p != none and depth < bubble_depth) : (depth += 1) {
-            if (graph.isControlTerminal(c.class(p))) break;
+            if (ObjectGraph.isControlTerminal(c.class(p))) break;
             p = c.parent(p);
         }
         if (p == display and depth < bubble_depth) return r;
@@ -187,7 +186,7 @@ pub fn labelAll(c: *const ObjectGraph, list: []lw.objects.Control, labels: []con
     @memset(of_owner, .none);
     for (labels, 0..) |l, k| {
         const owner = l.owner.index();
-        if (owner != none and of_owner[owner] == .none and partRole(c, l.object.index()) == graph.part_role.label) of_owner[owner] = .of(k);
+        if (owner != none and of_owner[owner] == .none and partRole(c, l.object.index()) == ObjectGraph.part_role.label) of_owner[owner] = .of(k);
     }
     for (list) |*row| {
         const shown: lw.Optional(lw.Ref(.label)) = if (row.display.index()) |d| of_owner[d] else .none;

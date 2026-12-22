@@ -47,11 +47,11 @@ test {
     _ = @import("derive/structures.zig");
     _ = @import("derive/texts.zig");
     _ = @import("derive/utf8_text.zig");
+    _ = @import("derive/wires.zig");
     _ = @import("derive/wire/carrier.zig");
     _ = @import("derive/wire/nets.zig");
     _ = @import("derive/wire/place.zig");
     _ = @import("derive/wire/route.zig");
-    _ = @import("derive/wire/wires.zig");
     _ = @import("doc.zig");
     _ = @import("edit.zig");
     _ = @import("rules.zig");

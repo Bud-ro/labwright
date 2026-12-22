@@ -48,9 +48,9 @@ pub const derive = struct {
     pub const coverage = @import("derive/coverage.zig");
     pub const diagram = @import("derive/diagram.zig");
     pub const draw = @import("derive/draw.zig");
-    pub const graph = @import("derive/graph.zig");
     pub const lazy = @import("derive/lazy.zig");
     pub const nodes = @import("derive/nodes.zig");
+    pub const ObjectGraph = @import("derive/ObjectGraph.zig");
     pub const objects = @import("derive/objects.zig");
     pub const paths = @import("derive/paths.zig");
     pub const structures = @import("derive/structures.zig");
@@ -58,6 +58,7 @@ pub const derive = struct {
     pub const texts = @import("derive/texts.zig");
     pub const type_view = @import("derive/type_view.zig");
     pub const utf8_text = @import("derive/utf8_text.zig");
+    pub const wires = @import("derive/wires.zig");
     /// DRAFT: The wires of a diagram: their ends, routes, data and nets.
     pub const wire = struct {
         pub const carrier = @import("derive/wire/carrier.zig");
@@ -65,6 +66,5 @@ pub const derive = struct {
         pub const nets = @import("derive/wire/nets.zig");
         pub const place = @import("derive/wire/place.zig");
         pub const route = @import("derive/wire/route.zig");
-        pub const wires = @import("derive/wire/wires.zig");
     };
 };

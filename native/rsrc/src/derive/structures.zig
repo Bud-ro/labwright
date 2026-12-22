@@ -2,12 +2,11 @@
 //! diagram, its frames, and the selector values that choose each frame.
 
 const cat = @import("../catalog/classes.zig");
-const graph = @import("graph.zig");
 const lw = @import("../labwright_rsrc.zig");
+const ObjectGraph = @import("ObjectGraph.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
-const ObjectGraph = graph.ObjectGraph;
 const gpa = storage.gpa;
 const none = schema.none;
 
@@ -263,7 +262,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
         const n: u32 = @intCast(frames.items.len);
         const selector = selectorLabel(c, r);
         var shown: u32 = none;
-        if (graph.isFramed(c.class(r))) {
+        if (ObjectGraph.isFramed(c.class(r))) {
             const idx = (f.d_idx orelse 0) & shown_mask;
             if (idx < n) shown = first + idx;
         } else if (n == 1) {

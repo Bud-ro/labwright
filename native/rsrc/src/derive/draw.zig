@@ -5,17 +5,16 @@
 const attach = @import("attach.zig");
 const cat = @import("../catalog/classes.zig");
 const constants = @import("constants.zig");
-const graph = @import("graph.zig");
 const lw = @import("../labwright_rsrc.zig");
 const nets = @import("wire/nets.zig");
+const ObjectGraph = @import("ObjectGraph.zig");
 const place = @import("wire/place.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
 const structures = @import("structures.zig");
-const wires = @import("wire/wires.zig");
-const ObjectGraph = graph.ObjectGraph;
-const Rect = graph.Rect;
+const wires = @import("wires.zig");
+const Rect = ObjectGraph.Rect;
 const Role = lw.catalog.Class.Role;
 const Flags = lw.objects.Draw.Flags;
 const Part = lw.objects.Draw.Part;
@@ -62,7 +61,7 @@ fn framesOf(c: *const ObjectGraph, r: u32, list: *std.ArrayList(u32)) error{OutO
 }
 
 fn displayed(c: *const ObjectGraph, r: u32, n: usize) ?usize {
-    if (!graph.isFramed(c.class(r))) return null;
+    if (!ObjectGraph.isFramed(c.class(r))) return null;
     const idx = (c.facts[r].d_idx orelse 0) & 0x7fffffff;
     return if (idx < n) idx else null;
 }
@@ -240,7 +239,7 @@ fn scaffolding(c: *const ObjectGraph, r: u32) bool {
         var p = c.parent(r);
         var depth: u32 = 0;
         while (p != none and depth < ancestor_limit) : (depth += 1) {
-            if (graph.isControlTerminal(c.class(p))) return true;
+            if (ObjectGraph.isControlTerminal(c.class(p))) return true;
             p = c.parent(p);
         }
     }

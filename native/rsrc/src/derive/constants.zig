@@ -2,15 +2,14 @@
 //! default, read by its type, then the elements and members of both.
 
 const cat = @import("../catalog/classes.zig");
-const graph = @import("graph.zig");
 const lw = @import("../labwright_rsrc.zig");
+const ObjectGraph = @import("ObjectGraph.zig");
 const paths = @import("paths.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
 const type_view = @import("type_view.zig");
 const types = @import("../section/types.zig");
-const ObjectGraph = graph.ObjectGraph;
 const Span = lw.Span;
 const Ref = lw.Ref;
 const Optional = lw.Optional;
@@ -380,7 +379,7 @@ fn shownLabel(c: *const ObjectGraph, r: u32) Span {
         var parts = c.children(shell);
         while (parts.next()) |part| {
             if (c.class(part) != .text_label) continue;
-            const t = graph.trimmedSpan(c, c.objects[part].label);
+            const t = ObjectGraph.trimmedSpan(c, c.objects[part].label);
             if (t.len != 0) return t;
         }
     }

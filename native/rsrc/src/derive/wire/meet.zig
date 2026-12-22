@@ -2,11 +2,10 @@
 //! icon of the node's primitive at the node's size.
 
 const cat = @import("../../catalog/classes.zig");
-const graph = @import("../graph.zig");
 const lw = @import("../../labwright_rsrc.zig");
+const ObjectGraph = @import("../ObjectGraph.zig");
 const primitives = @import("../../catalog/primitives.zig");
 const route = @import("route.zig");
-const ObjectGraph = graph.ObjectGraph;
 const Point = route.Point;
 const none = lw.schema.none;
 

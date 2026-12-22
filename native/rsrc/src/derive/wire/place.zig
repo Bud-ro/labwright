@@ -1,16 +1,15 @@
 //! DRAFT: Makes `wire_segment`: the route of each drawn wire, moved and trimmed to meet what its ends are on.
 
 const attach = @import("../attach.zig");
-const graph = @import("../graph.zig");
 const lw = @import("../../labwright_rsrc.zig");
 const meet = @import("meet.zig");
+const ObjectGraph = @import("../ObjectGraph.zig");
 const route = @import("route.zig");
 const schema = @import("../../schema.zig");
 const std = @import("std");
 const storage = @import("../../storage.zig");
-const wires = @import("wires.zig");
-const ObjectGraph = graph.ObjectGraph;
-const Rect = graph.Rect;
+const wires = @import("../wires.zig");
+const Rect = ObjectGraph.Rect;
 const Point = route.Point;
 const gpa = storage.gpa;
 const none = schema.none;
