@@ -106,7 +106,7 @@ fn apiGenerator(b: *std.Build) *std.Build.Step.Compile {
 
 fn lint(b: *std.Build) void {
     const step = b.step("lint", "Lint the Zig sources with zlinter: zig build lint [-- --max-warnings 0]");
-    const one_export = b.option(bool, "one-export", "Also lint that each declaration is public under one name (default false)") orelse false;
+    const namespaces = b.option(bool, "namespaces", "Also lint that each declaration is public under one name and no name repeats its namespace (default false)") orelse false;
     if (!fetched("zlinter")) {
         step.dependOn(&b.addFail("zlinter is not in the global cache; fetch it once with the network: zig fetch " ++ manifest.dependencies.zlinter.url).step);
         return;
@@ -146,7 +146,7 @@ fn lint(b: *std.Build) void {
     const zlinter_module = b.dependency("zlinter", .{}).module("zlinter");
     inline for (custom_rules) |name| {
         const path = "lint/" ++ name ++ ".zig";
-        if (one_export or !std.mem.eql(u8, name, "one_export")) builder.addRule(.{ .custom = .{ .name = name, .path = path } }, .{});
+        if (namespaces or !(std.mem.eql(u8, name, "one_export") or std.mem.eql(u8, name, "no_redundant_name"))) builder.addRule(.{ .custom = .{ .name = name, .path = path } }, .{});
         const tests = b.addTest(.{ .root_module = b.createModule(.{ .root_source_file = b.path(path), .target = b.graph.host, .imports = &.{.{ .name = "zlinter", .module = zlinter_module }} }) });
         step.dependOn(&b.addRunArtifact(tests).step);
     }
@@ -159,7 +159,7 @@ fn lint(b: *std.Build) void {
     step.dependOn(builder.build());
 }
 
-const custom_rules = [_][]const u8{ "doc_mark", "no_redundant_comptime_expression", "one_export" };
+const custom_rules = [_][]const u8{ "doc_mark", "no_redundant_comptime_expression", "one_export", "no_redundant_name" };
 
 fn fetched(comptime name: []const u8) bool {
     inline for (@import("root").dependencies.root_deps) |dep| {
