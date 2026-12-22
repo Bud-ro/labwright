@@ -8,25 +8,25 @@ const graph = @import("graph.zig");
 const cat = @import("../catalog/classes.zig");
 const summary = @import("summary.zig");
 const constants = @import("constants.zig");
-const Ctx = graph.Ctx;
+const ObjectGraph = graph.ObjectGraph;
 const gpa = doc_file.gpa;
 const none = api.none;
 
 const bubble_depth = 12;
 
-pub const Out = struct {
+pub const Controls = struct {
     rows: []api.Control = &.{},
     control_of: []u32 = &.{},
     items: []api.Text = &.{},
 
-    pub fn deinit(o: *Out) void {
+    pub fn deinit(o: *Controls) void {
         gpa.free(o.items);
         gpa.free(o.rows);
         gpa.free(o.control_of);
     }
 };
 
-fn paneTerminals(c: *const Ctx, controls: []const u32, out: []u32) void {
+fn paneTerminals(c: *const ObjectGraph, controls: []const u32, out: []u32) void {
     const connector = summary.connector(c.doc).value() orelse return;
     const pane = connector.at(c.doc.held(.type));
     if (pane.shape != .function) return;
@@ -56,7 +56,7 @@ fn paneTerminals(c: *const Ctx, controls: []const u32, out: []u32) void {
     }
 }
 
-pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
+pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Controls {
     var list: std.ArrayList(api.Control) = .empty;
     defer list.deinit(gpa);
     const control_of = try gpa.alloc(u32, c.objects.len);
@@ -131,12 +131,12 @@ fn validItems(bytes: []const u8) bool {
     return any;
 }
 
-fn hasItems(c: *const Ctx, r: u32) bool {
+fn hasItems(c: *const ObjectGraph, r: u32) bool {
     const rec = c.facts[r].string_table;
     return rec != none and validItems(c.recordBytes(rec));
 }
 
-fn itemSource(c: *const Ctx, display: u32) u32 {
+fn itemSource(c: *const ObjectGraph, display: u32) u32 {
     if (hasItems(c, display)) return display;
     for (display + 1..c.objects[display].end) |ri| {
         const r: u32 = @intCast(ri);
@@ -152,7 +152,7 @@ fn itemSource(c: *const Ctx, display: u32) u32 {
     return none;
 }
 
-fn parseItems(c: *const Ctx, r: u32, out: *std.ArrayList(api.Text)) error{OutOfMemory}!void {
+fn parseItems(c: *const ObjectGraph, r: u32, out: *std.ArrayList(api.Text)) error{OutOfMemory}!void {
     const rec = c.records[c.facts[r].string_table];
     const bytes = c.pool[rec.value..][0..rec.extent];
     var i: usize = 0;
@@ -165,7 +165,7 @@ fn parseItems(c: *const Ctx, r: u32, out: *std.ArrayList(api.Text)) error{OutOfM
     }
 }
 
-fn partRole(c: *const Ctx, r: u32) ?u32 {
+fn partRole(c: *const ObjectGraph, r: u32) ?u32 {
     const open = c.objects[r].record.index();
     var k = open + 1;
     while (k < c.records[open].end) {
@@ -180,7 +180,7 @@ fn partRole(c: *const Ctx, r: u32) ?u32 {
     return null;
 }
 
-pub fn labelAll(c: *const Ctx, list: []api.Control, labels: []const api.Label) error{OutOfMemory}!void {
+pub fn labelAll(c: *const ObjectGraph, list: []api.Control, labels: []const api.Label) error{OutOfMemory}!void {
     const of_owner = try gpa.alloc(api.Optional(api.Ref(.label)), c.objects.len);
     defer gpa.free(of_owner);
     @memset(of_owner, .none);

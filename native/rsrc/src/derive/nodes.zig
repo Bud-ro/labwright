@@ -10,7 +10,7 @@ const attach = @import("attach.zig");
 const meet = @import("wire/meet.zig");
 const structures = @import("structures.zig");
 const constants = @import("constants.zig");
-const Ctx = graph.Ctx;
+const ObjectGraph = graph.ObjectGraph;
 const Span = api.Span;
 const codes = @import("../catalog/codes.zig");
 const TerminalRole = api.TerminalRole;
@@ -18,7 +18,7 @@ const TerminalFlags = api.TerminalFlags;
 const gpa = doc_file.gpa;
 const none = api.none;
 
-fn imageRow(c: *const Ctx, id: ?u32) u32 {
+fn imageRow(c: *const ObjectGraph, id: ?u32) u32 {
     const want: i32 = @bitCast(id orelse return none);
     const sections = c.doc.held(.section);
     for (c.doc.held(.image), 0..) |img, k| {
@@ -73,13 +73,13 @@ fn isSubViCall(code: cat.DiagramClass) bool {
     };
 }
 
-pub const Out = struct {
+pub const Nodes = struct {
     nodes: std.ArrayList(api.Node) = .empty,
     terminals: std.ArrayList(api.Terminal) = .empty,
     node_of: []u32 = &.{},
     terminal_of: []u32 = &.{},
 
-    pub fn deinit(o: *Out) void {
+    pub fn deinit(o: *Nodes) void {
         o.nodes.deinit(gpa);
         o.terminals.deinit(gpa);
         gpa.free(o.node_of);
@@ -105,7 +105,7 @@ fn lessUse(_: void, a: Use, b: Use) bool {
 const Uses = struct {
     items: []Use = &.{},
 
-    fn of(c: *const Ctx) error{OutOfMemory}!Uses {
+    fn of(c: *const ObjectGraph) error{OutOfMemory}!Uses {
         const doc = c.doc;
         const lists = doc.held(.link_list);
         const links = doc.held(.link);
@@ -147,7 +147,7 @@ const Uses = struct {
     }
 };
 
-fn usedBy(c: *const Ctx, uses: Uses, r: u32, code: cat.DiagramClass) u32 {
+fn usedBy(c: *const ObjectGraph, uses: Uses, r: u32, code: cat.DiagramClass) u32 {
     var d = r;
     while (d < c.objects[r].end) : (d += 1) {
         const hits = uses.linksOf(c.objects[d].oid);
@@ -167,20 +167,20 @@ fn usedBy(c: *const Ctx, uses: Uses, r: u32, code: cat.DiagramClass) u32 {
     return none;
 }
 
-fn subViMatch(c: *const Ctx, uses: Uses, r: u32, code: cat.DiagramClass) u32 {
+fn subViMatch(c: *const ObjectGraph, uses: Uses, r: u32, code: cat.DiagramClass) u32 {
     const name = c.trimmedLabel(r);
     if (code == .strict_static_vi_reference and std.ascii.eqlIgnoreCase(name, ownName(c))) return none;
     return usedBy(c, uses, r, code);
 }
 
-fn ownName(c: *const Ctx) []const u8 {
+fn ownName(c: *const ObjectGraph) []const u8 {
     for (c.doc.held(.section)) |s| {
         if (s.name_order.is(0)) return c.pool[s.name.at..][0..s.name.len];
     }
     return "";
 }
 
-fn panelIndicator(c: *const Ctx, e: u32) ?bool {
+fn panelIndicator(c: *const ObjectGraph, e: u32) ?bool {
     if (c.class(e) != .panel_terminal) return null;
     const oid = c.firstRef(e, .dcoRef) orelse return null;
     const d = c.find(oid);
@@ -189,13 +189,13 @@ fn panelIndicator(c: *const Ctx, e: u32) ?bool {
     return c.objects[d].flags.indicator;
 }
 
-fn isSink(c: *const Ctx, e: u32) bool {
+fn isSink(c: *const ObjectGraph, e: u32) bool {
     if (panelIndicator(c, e)) |ind| return ind;
     const flags = c.objects[e].flags;
     return flags.sink or flags.input;
 }
 
-pub fn directionOf(c: *const Ctx, e: u32, constant: bool) api.Direction {
+pub fn directionOf(c: *const ObjectGraph, e: u32, constant: bool) api.Direction {
     if (panelIndicator(c, e)) |ind| return if (ind) .sink else .source;
     const flags = c.objects[e].flags;
     if (flags.sink) return .sink;
@@ -211,7 +211,7 @@ fn word(flags: api.ObjectFlags) u32 {
     return @bitCast(flags);
 }
 
-pub fn frameOf(c: *const Ctx, s: *const structures.Out, r: u32) u32 {
+pub fn frameOf(c: *const ObjectGraph, s: *const structures.Structures, r: u32) u32 {
     var p = c.parent(r);
     while (p != none) : (p = c.parent(p)) {
         if (s.frame_of[p] != none) return s.frame_of[p];
@@ -219,20 +219,20 @@ pub fn frameOf(c: *const Ctx, s: *const structures.Out, r: u32) u32 {
     return none;
 }
 
-fn inPlaceFrame(c: *const Ctx, s: *const structures.Out, r: u32) bool {
+fn inPlaceFrame(c: *const ObjectGraph, s: *const structures.Structures, r: u32) bool {
     const p = c.parent(r);
     if (p == none or s.frame_of[p] == none) return false;
     const st = s.frames.items[s.frame_of[p]].structure.get(s.structures.items) orelse return false;
     return st.kind == .in_place;
 }
 
-fn rootOf(c: *const Ctx, r: u32) u32 {
+fn rootOf(c: *const ObjectGraph, r: u32) u32 {
     var at = r;
     while (c.objects[at].parent.index()) |p| at = p;
     return at;
 }
 
-pub fn insideOf(c: *const Ctx, s: *const structures.Out, node_of: []const u32, r: u32) u32 {
+pub fn insideOf(c: *const ObjectGraph, s: *const structures.Structures, node_of: []const u32, r: u32) u32 {
     var p = c.parent(r);
     while (p != none) : (p = c.parent(p)) {
         if (c.objects[p].role != .frame or s.frame_of[p] != none) continue;
@@ -245,7 +245,7 @@ pub fn insideOf(c: *const Ctx, s: *const structures.Out, node_of: []const u32, r
     return none;
 }
 
-fn typeName(c: *const Ctx, type_row: u32) Span {
+fn typeName(c: *const ObjectGraph, type_row: u32) Span {
     const types = c.doc.held(.type);
     var row = type_row;
     for (0..typedef_depth) |_| {
@@ -258,7 +258,7 @@ fn typeName(c: *const Ctx, type_row: u32) Span {
     return .empty;
 }
 
-fn autoIndexes(c: *const Ctx, record: u32) bool {
+fn autoIndexes(c: *const ObjectGraph, record: u32) bool {
     var it = c.children(record);
     while (it.next()) |k| {
         if (c.class(k) == .tunnel_indexer and word(c.objects[k].flags) != 0) return true;
@@ -274,11 +274,11 @@ const Pair = struct { a: u32, b: u32, kind: PairKind };
 
 const Side = struct { anchor: u32 = none, indices: std.ArrayList(u32) = .empty, elements: std.ArrayList(u32) = .empty, left: bool };
 
-const Builder = struct {
-    c: *const Ctx,
+const NodeBuilder = struct {
+    c: *const ObjectGraph,
     x: *const attach.Index,
-    s: *const structures.Out,
-    o: *Out,
+    s: *const structures.Structures,
+    o: *Nodes,
     owner: []u32,
     role_of: []u8,
     border_of: []u32,
@@ -286,12 +286,12 @@ const Builder = struct {
     pending: std.ArrayList(Pending) = .empty,
     pairs: std.ArrayList(Pair) = .empty,
 
-    fn deinit(b: *Builder) void {
+    fn deinit(b: *NodeBuilder) void {
         b.pending.deinit(gpa);
         b.pairs.deinit(gpa);
     }
 
-    fn add(b: *Builder, node: u32, e: u32, role: TerminalRole, flags: TerminalFlags, border: u32) error{OutOfMemory}!void {
+    fn add(b: *NodeBuilder, node: u32, e: u32, role: TerminalRole, flags: TerminalFlags, border: u32) error{OutOfMemory}!void {
         if (b.owner[e] != none) return;
         b.owner[e] = node;
         if (b.border_of[e] == none) b.border_of[e] = border;
@@ -299,7 +299,7 @@ const Builder = struct {
         try b.pending.append(gpa, .{ .node = node, .holder = e, .role = r, .flags = flags });
     }
 
-    fn open(b: *Builder, r: u32, kind: api.NodeKind, what: u32, frame: u32) error{OutOfMemory}!u32 {
+    fn open(b: *NodeBuilder, r: u32, kind: api.NodeKind, what: u32, frame: u32) error{OutOfMemory}!u32 {
         const row: u32 = @intCast(b.o.nodes.items.len);
         b.o.node_of[r] = row;
         try b.o.nodes.append(gpa, api.row(.node, .{
@@ -315,7 +315,7 @@ const Builder = struct {
         return row;
     }
 
-    fn holders(b: *Builder, rec: u32, out: *std.ArrayList(u32)) error{OutOfMemory}!void {
+    fn holders(b: *NodeBuilder, rec: u32, out: *std.ArrayList(u32)) error{OutOfMemory}!void {
         const c = b.c;
         out.clearRetainingCapacity();
         for ([_]cat.ReferenceId{ .childRef, .dcoRef }) |kind| {
@@ -328,7 +328,7 @@ const Builder = struct {
         }
     }
 
-    fn inner(b: *Builder, structure: u32, h: u32) bool {
+    fn inner(b: *NodeBuilder, structure: u32, h: u32) bool {
         const c = b.c;
         var p = c.parent(h);
         while (p != none) : (p = c.parent(p)) {
@@ -339,7 +339,7 @@ const Builder = struct {
         return false;
     }
 
-    fn records(b: *Builder, node: u32, structure: u32, holder: u32) error{OutOfMemory}!void {
+    fn records(b: *NodeBuilder, node: u32, structure: u32, holder: u32) error{OutOfMemory}!void {
         const c = b.c;
         if (c.class(holder) != .terminal_holder) return;
         var it = c.children(holder);
@@ -348,7 +348,7 @@ const Builder = struct {
         }
     }
 
-    fn record(b: *Builder, node: u32, structure: u32, rec: u32) error{OutOfMemory}!void {
+    fn record(b: *NodeBuilder, node: u32, structure: u32, rec: u32) error{OutOfMemory}!void {
         const c = b.c;
         const role = roleOf(c.class(rec)).?;
         var flags: TerminalFlags = .{ .auto_index = autoIndexes(c, rec) };
@@ -377,13 +377,13 @@ const Builder = struct {
         }
     }
 
-    fn facing(b: *const Builder, n: api.Node, e: u32) u32 {
+    fn facing(b: *const NodeBuilder, n: api.Node, e: u32) u32 {
         if (n.kind != .structure) return n.frame.index();
         const f = frameOf(b.c, b.s, e);
         return if (f != none and b.s.frames.items[f].structure.index() == n.what.index()) f else n.frame.index();
     }
 
-    fn rightOf(b: *Builder, rec: u32) u32 {
+    fn rightOf(b: *NodeBuilder, rec: u32) u32 {
         const c = b.c;
         var it = c.children(rec);
         while (it.next()) |k| if (c.class(k) == .right_shift_register) return k;
@@ -394,11 +394,11 @@ const Builder = struct {
         return none;
     }
 
-    fn recordBox(b: *Builder, rec: u32) ?graph.Rect {
+    fn recordBox(b: *NodeBuilder, rec: u32) ?graph.Rect {
         return b.c.bounds(rec) orelse b.c.facts[rec].term_bounds;
     }
 
-    fn conditions(b: *Builder, structure: u32) error{OutOfMemory}!void {
+    fn conditions(b: *NodeBuilder, structure: u32) error{OutOfMemory}!void {
         const c = b.c;
         var recs: std.ArrayList(u32) = .empty;
         defer recs.deinit(gpa);
@@ -437,7 +437,7 @@ const Builder = struct {
         }
     }
 
-    fn belongs(b: *Builder, structure: u32, rec: u32) bool {
+    fn belongs(b: *NodeBuilder, structure: u32, rec: u32) bool {
         const c = b.c;
         var p = c.parent(rec);
         while (p != none) : (p = c.parent(p)) {
@@ -447,7 +447,7 @@ const Builder = struct {
         return false;
     }
 
-    fn inPlace(b: *Builder, node: u32, structure: u32) error{OutOfMemory}!void {
+    fn inPlace(b: *NodeBuilder, node: u32, structure: u32) error{OutOfMemory}!void {
         const c = b.c;
         const srow = b.s.structure_of[structure];
         const st = b.s.structures.items[srow];
@@ -514,7 +514,7 @@ const Builder = struct {
         }
     }
 
-    fn nodeAbove(b: *Builder, r: u32) u32 {
+    fn nodeAbove(b: *NodeBuilder, r: u32) u32 {
         var p = r;
         while (p != none) : (p = b.c.parent(p)) {
             if (b.o.node_of[p] != none) return b.o.node_of[p];
@@ -522,7 +522,7 @@ const Builder = struct {
         return none;
     }
 
-    fn orphans(b: *Builder) error{OutOfMemory}!void {
+    fn orphans(b: *NodeBuilder) error{OutOfMemory}!void {
         const c = b.c;
         for (c.references) |ref| {
             if (cat.referenceId(ref.record_id) != .childRef or ref.owner.is(none)) continue;
@@ -537,7 +537,7 @@ const Builder = struct {
         }
     }
 
-    fn emit(b: *Builder) error{OutOfMemory}!void {
+    fn emit(b: *NodeBuilder) error{OutOfMemory}!void {
         const c = b.c;
         const counts = try gpa.alloc(u32, b.o.nodes.items.len + 1);
         defer gpa.free(counts);
@@ -608,25 +608,25 @@ const Builder = struct {
 
 const no_role = 0xff;
 
-const Form = struct { primitive: u32, bits: api.ObjectFlags };
+const VariantBits = struct { primitive: u32, bits: api.ObjectFlags };
 
 const primitive_id = struct {
     const type_cast = 1166;
     const read_from_text_file = 8070;
 };
 
-const forms = [_]Form{
+const variant_bits = [_]VariantBits{
     .{ .primitive = primitive_id.read_from_text_file, .bits = .{ .read_lines = true } },
     .{ .primitive = primitive_id.type_cast, .bits = .{ .convert_legacy = true } },
 };
 
 fn primitiveVariant(id: u32, flags: api.ObjectFlags) u32 {
-    for (forms) |f| if (f.primitive == id) return word(flags) & word(f.bits);
+    for (variant_bits) |f| if (f.primitive == id) return word(flags) & word(f.bits);
     return 0;
 }
 
-pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out, k: *const constants.Out) error{OutOfMemory}!Out {
-    var o: Out = .{};
+pub fn build(c: *const ObjectGraph, x: *const attach.Index, s: *const structures.Structures, k: *const constants.Constants) error{OutOfMemory}!Nodes {
+    var o: Nodes = .{};
     errdefer o.deinit();
     o.node_of = try gpa.alloc(u32, c.objects.len);
     @memset(o.node_of, none);
@@ -644,7 +644,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out, k:
     const anchor_of = try gpa.alloc(u32, c.objects.len);
     defer gpa.free(anchor_of);
     @memset(anchor_of, none);
-    var b: Builder = .{ .c = c, .x = x, .s = s, .o = &o, .owner = owner, .role_of = role_of, .border_of = border_of, .anchor_of = anchor_of };
+    var b: NodeBuilder = .{ .c = c, .x = x, .s = s, .o = &o, .owner = owner, .role_of = role_of, .border_of = border_of, .anchor_of = anchor_of };
     defer b.deinit();
     var uses = try Uses.of(c);
     defer uses.deinit();

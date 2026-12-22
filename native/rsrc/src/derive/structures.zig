@@ -6,7 +6,7 @@ const api = @import("../api.zig");
 const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
 const cat = @import("../catalog/classes.zig");
-const Ctx = graph.Ctx;
+const ObjectGraph = graph.ObjectGraph;
 const gpa = doc_file.gpa;
 const none = api.none;
 
@@ -61,7 +61,7 @@ fn boundOf(code: u32) ?api.Bound {
 
 const Selector = struct { low: i32, high: i32, low_bound: u32, high_bound: u32, frame: u32 };
 
-pub const Out = struct {
+pub const Structures = struct {
     structures: std.ArrayList(api.Structure) = .empty,
     frames: std.ArrayList(api.Frame) = .empty,
     ranges: std.ArrayList(api.CaseRange) = .empty,
@@ -69,7 +69,7 @@ pub const Out = struct {
     frame_of: []u32 = &.{},
     unknown_bounds: u32 = 0,
 
-    pub fn deinit(o: *Out) void {
+    pub fn deinit(o: *Structures) void {
         o.structures.deinit(gpa);
         o.frames.deinit(gpa);
         o.ranges.deinit(gpa);
@@ -87,7 +87,7 @@ fn signedAt(value: u32, width: u32) i32 {
     };
 }
 
-fn selectors(c: *const Ctx, list: u32, out: *std.ArrayList(Selector)) error{OutOfMemory}!void {
+fn selectors(c: *const ObjectGraph, list: u32, out: *std.ArrayList(Selector)) error{OutOfMemory}!void {
     const records = c.records;
     const end = records[list].end;
     var depth: u32 = 1;
@@ -147,7 +147,7 @@ fn selectors(c: *const Ctx, list: u32, out: *std.ArrayList(Selector)) error{OutO
 
 const PoolString = struct { span: api.Span, packed_value: u32, is_span: bool };
 
-fn poolStrings(c: *const Ctx, list: u32, out: *std.ArrayList(PoolString)) error{OutOfMemory}!void {
+fn poolStrings(c: *const ObjectGraph, list: u32, out: *std.ArrayList(PoolString)) error{OutOfMemory}!void {
     const records = c.records;
     const end = records[list].end;
     var i = list + 1;
@@ -171,7 +171,7 @@ fn poolStrings(c: *const Ctx, list: u32, out: *std.ArrayList(PoolString)) error{
     }
 }
 
-fn framesOf(c: *const Ctx, r: u32, list: *std.ArrayList(u32)) error{OutOfMemory}!void {
+fn framesOf(c: *const ObjectGraph, r: u32, list: *std.ArrayList(u32)) error{OutOfMemory}!void {
     list.clearRetainingCapacity();
     var it = c.children(r);
     while (it.next()) |k| {
@@ -188,7 +188,7 @@ fn framesOf(c: *const Ctx, r: u32, list: *std.ArrayList(u32)) error{OutOfMemory}
     }
 }
 
-fn selectorLabel(c: *const Ctx, r: u32) api.table.TextSpan {
+fn selectorLabel(c: *const ObjectGraph, r: u32) api.table.TextSpan {
     var it = c.children(r);
     while (it.next()) |k| {
         if (c.class(k) == .case_selector_label) return c.trimmedLabelSpan(k);
@@ -196,15 +196,15 @@ fn selectorLabel(c: *const Ctx, r: u32) api.table.TextSpan {
     return .empty;
 }
 
-pub fn showsDisabled(c: *const Ctx, r: u32) bool {
+pub fn showsDisabled(c: *const ObjectGraph, r: u32) bool {
     if (c.class(r) != .disable_structure) return false;
     var it = c.children(r);
     while (it.next()) |k| if (c.class(k) == .case_selector_label) return std.ascii.eqlIgnoreCase(c.trimmedLabel(k), disabled_label);
     return false;
 }
 
-pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
-    var o: Out = .{};
+pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Structures {
+    var o: Structures = .{};
     errdefer o.deinit();
     o.structure_of = try gpa.alloc(u32, c.objects.len);
     @memset(o.structure_of, none);

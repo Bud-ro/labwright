@@ -19,7 +19,7 @@ const VersionWord = api.table.VersionWord;
 pub const variant_first: api.table.Release = .v8_0;
 const RefnumKind = types.RefnumKind;
 const gpa = doc_file.gpa;
-const Out = types.Out;
+const BodyWriter = types.BodyWriter;
 
 const width = struct {
     const length_word = 4;
@@ -408,7 +408,7 @@ fn entry(w: *Walk, e: api.TypeMapEntry, indexed: bool, at: usize) Error!Step {
     return .{ .end = pos, .slot = if (pos != at) pos else null };
 }
 
-pub fn encode(v: *const types.View, d: api.DataSpace, slots: []const api.DataSlot, out: *Out) error{OutOfMemory}!void {
+pub fn encode(v: *const types.View, d: api.DataSpace, slots: []const api.DataSlot, out: *BodyWriter) error{OutOfMemory}!void {
     for (d.slots.of(slots), d.slots.first.index()..) |s, i| {
         const row: u32 = @intCast(i);
         const at = out.at();

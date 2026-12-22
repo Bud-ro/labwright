@@ -9,7 +9,7 @@ const cat = @import("../catalog/classes.zig");
 const types = @import("../section/types.zig");
 const type_view = @import("type_view.zig");
 const paths = @import("paths.zig");
-const Ctx = graph.Ctx;
+const ObjectGraph = graph.ObjectGraph;
 const Span = api.Span;
 const Ref = api.Ref;
 const Optional = api.Optional;
@@ -31,14 +31,14 @@ const path_magic = types.path_magic;
 const path_head = types.path.body_at;
 const path_fixed = types.path.body_at + types.path.components_at;
 
-pub const Out = struct {
+pub const Constants = struct {
     rows: []api.Constant = &.{},
     constant_of: []u32 = &.{},
     control_defaults: []u32 = &.{},
     dims: []api.Word = &.{},
     parts: []api.Text = &.{},
 
-    pub fn deinit(o: *Out) void {
+    pub fn deinit(o: *Constants) void {
         gpa.free(o.rows);
         gpa.free(o.dims);
         gpa.free(o.parts);
@@ -122,8 +122,8 @@ fn sub(f: Flat, at: usize, len: usize) Span {
     return .empty;
 }
 
-const Builder = struct {
-    c: *const Ctx,
+const ConstantBuilder = struct {
+    c: *const ObjectGraph,
     pools: type_view.Pools,
     rowless: bool = false,
     elements: std.ArrayList(api.Constant) = .empty,
@@ -132,17 +132,17 @@ const Builder = struct {
 
     const Marks = struct { elements: usize, dims: usize, parts: usize };
 
-    fn marks(b: *const Builder) Marks {
+    fn marks(b: *const ConstantBuilder) Marks {
         return .{ .elements = b.elements.items.len, .dims = b.dims.items.len, .parts = b.parts.items.len };
     }
 
-    fn restore(b: *Builder, m: Marks) void {
+    fn restore(b: *ConstantBuilder, m: Marks) void {
         b.elements.shrinkRetainingCapacity(m.elements);
         b.dims.shrinkRetainingCapacity(m.dims);
         b.parts.shrinkRetainingCapacity(m.parts);
     }
 
-    fn typed(b: *Builder, row: *api.Constant, f: Flat, type_row: u32) error{OutOfMemory}!bool {
+    fn typed(b: *ConstantBuilder, row: *api.Constant, f: Flat, type_row: u32) error{OutOfMemory}!bool {
         const all = b.c.doc.held(.type);
         if (type_row >= all.len) return false;
         const code = types.codeOf(all[type_view.resolve(all, type_row)].code);
@@ -166,7 +166,7 @@ const Builder = struct {
         return true;
     }
 
-    fn whole(b: *Builder, row: *api.Constant, f: Flat, type_row: u32, len: usize) error{OutOfMemory}!bool {
+    fn whole(b: *ConstantBuilder, row: *api.Constant, f: Flat, type_row: u32, len: usize) error{OutOfMemory}!bool {
         const saved = row.*;
         const m = b.marks();
         var at: usize = 0;
@@ -176,7 +176,7 @@ const Builder = struct {
         return false;
     }
 
-    fn value(b: *Builder, row: *api.Constant, f: Flat, end: usize, at: *usize, type_row: u32, depth: u32) error{OutOfMemory}!bool {
+    fn value(b: *ConstantBuilder, row: *api.Constant, f: Flat, end: usize, at: *usize, type_row: u32, depth: u32) error{OutOfMemory}!bool {
         const all = b.c.doc.held(.type);
         if (depth > max_depth or type_row >= all.len) return false;
         const r = type_view.resolve(all, type_row);
@@ -304,13 +304,13 @@ const Builder = struct {
         }
     }
 
-    fn reserve(b: *Builder, ty: Optional(Ref(.type)), count: usize) error{OutOfMemory}!usize {
+    fn reserve(b: *ConstantBuilder, ty: Optional(Ref(.type)), count: usize) error{OutOfMemory}!usize {
         const first = b.elements.items.len;
         try b.elements.appendNTimes(gpa, blank(.none, ty), count);
         return first;
     }
 
-    fn part(b: *Builder, f: Flat, end: usize, at: *usize, type_row: u32, slot: usize, depth: u32) error{OutOfMemory}!bool {
+    fn part(b: *ConstantBuilder, f: Flat, end: usize, at: *usize, type_row: u32, slot: usize, depth: u32) error{OutOfMemory}!bool {
         var e = b.elements.items[slot];
         e.type = .of(type_row);
         const from = at.*;
@@ -320,7 +320,7 @@ const Builder = struct {
         return true;
     }
 
-    fn pathParts(b: *Builder, row: *api.Constant) error{OutOfMemory}!void {
+    fn pathParts(b: *ConstantBuilder, row: *api.Constant) error{OutOfMemory}!void {
         if (row.text.len == 0) return;
         const first: u32 = @intCast(b.parts.items.len);
         const base = try paths.decode(b.c.pool[row.text.at..][0..row.text.len], row.text.at, &b.parts);
@@ -373,7 +373,7 @@ pub fn pathBody(bytes: []const u8) ?Span {
     return .{ .at = path_head, .len = @intCast(end - path_head) };
 }
 
-fn shownLabel(c: *const Ctx, r: u32) Span {
+fn shownLabel(c: *const ObjectGraph, r: u32) Span {
     var shells = c.children(r);
     while (shells.next()) |shell| {
         var parts = c.children(shell);
@@ -386,7 +386,7 @@ fn shownLabel(c: *const Ctx, r: u32) Span {
     return .empty;
 }
 
-fn firstShown(c: *const Ctx, r: u32) u32 {
+fn firstShown(c: *const ObjectGraph, r: u32) u32 {
     var shells = c.children(r);
     while (shells.next()) |shell| {
         if (c.class(shell) == .array) return c.facts[shell].first_shown;
@@ -394,7 +394,7 @@ fn firstShown(c: *const Ctx, r: u32) u32 {
     return 0;
 }
 
-fn formatOf(c: *const Ctx, r: u32) u32 {
+fn formatOf(c: *const ObjectGraph, r: u32) u32 {
     var terminals = c.children(r);
     while (terminals.next()) |t| {
         var parts = c.children(t);
@@ -411,7 +411,7 @@ fn formatOf(c: *const Ctx, r: u32) u32 {
 
 const Pre100Default = union(enum) { slot: Span, unstored };
 
-fn pre100DefaultValue(c: *const Ctx, r: u32) ?Pre100Default {
+fn pre100DefaultValue(c: *const ObjectGraph, r: u32) ?Pre100Default {
     const offset = c.facts[r].pre100_td_offset orelse return null;
     const maps = c.doc.held(.type_map);
     if (maps.len != 1 or offset >= maps[0].entries.count) return null;
@@ -426,7 +426,7 @@ fn pre100DefaultValue(c: *const Ctx, r: u32) ?Pre100Default {
     return if (entry.at(c.doc.held(.type_map_entry)).flags.bit11) .unstored else null;
 }
 
-fn stored(b: *Builder, row: *api.Constant, rec_row: u32) error{OutOfMemory}!void {
+fn stored(b: *ConstantBuilder, row: *api.Constant, rec_row: u32) error{OutOfMemory}!void {
     const c = b.c;
     const rec = c.records[rec_row];
     var f: Flat = .{ .bytes = &.{}, .span = .empty, .scalar = rec.shape == .number };
@@ -442,13 +442,13 @@ fn stored(b: *Builder, row: *api.Constant, rec_row: u32) error{OutOfMemory}!void
     if (row.type.index()) |ty| _ = try b.typed(row, f, ty);
 }
 
-fn slotted(b: *Builder, row: *api.Constant, span: Span) error{OutOfMemory}!void {
+fn slotted(b: *ConstantBuilder, row: *api.Constant, span: Span) error{OutOfMemory}!void {
     row.raw = .of(span);
     if (row.type.index()) |ty| _ = try b.typed(row, .{ .bytes = b.c.pool[span.at..][0..span.len], .span = span, .scalar = false }, ty);
 }
 
-pub fn readDefaults(c: *const Ctx) error{OutOfMemory}![]u32 {
-    var b: Builder = .{ .c = c, .pools = .{ .pools = c.doc.held(.type_pool) }, .rowless = true };
+pub fn readDefaults(c: *const ObjectGraph) error{OutOfMemory}![]u32 {
+    var b: ConstantBuilder = .{ .c = c, .pools = .{ .pools = c.doc.held(.type_pool) }, .rowless = true };
     defer b.elements.deinit(gpa);
     defer b.dims.deinit(gpa);
     defer b.parts.deinit(gpa);
@@ -469,12 +469,12 @@ pub fn readDefaults(c: *const Ctx) error{OutOfMemory}![]u32 {
     return out.toOwnedSlice(gpa);
 }
 
-pub fn isControl(c: *const Ctx, r: u32) bool {
+pub fn isControl(c: *const ObjectGraph, r: u32) bool {
     return !c.isDiagram(r) and c.panelClass(r) == .dco;
 }
 
-pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
-    var b: Builder = .{ .c = c, .pools = .{ .pools = c.doc.held(.type_pool) } };
+pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Constants {
+    var b: ConstantBuilder = .{ .c = c, .pools = .{ .pools = c.doc.held(.type_pool) } };
     defer b.elements.deinit(gpa);
     defer b.dims.deinit(gpa);
     defer b.parts.deinit(gpa);
@@ -557,7 +557,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     return .{ .rows = try list.toOwnedSlice(gpa), .constant_of = constant_of, .control_defaults = defaults_owned, .dims = dims_owned, .parts = parts_owned };
 }
 
-fn memberObjects(c: *const Ctx, object: u32, members: []api.Constant) void {
+fn memberObjects(c: *const ObjectGraph, object: u32, members: []api.Constant) void {
     const display = for (object..c.objects[object].end) |d| {
         if (c.class(@intCast(d)) == .cluster) break d;
     } else return;

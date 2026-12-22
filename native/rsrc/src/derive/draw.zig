@@ -13,7 +13,7 @@ const place = @import("wire/place.zig");
 const nets = @import("wire/nets.zig");
 const constants = @import("constants.zig");
 const structures = @import("structures.zig");
-const Ctx = graph.Ctx;
+const ObjectGraph = graph.ObjectGraph;
 const Rect = graph.Rect;
 const Role = api.ClassRole;
 const Flags = api.DrawFlags;
@@ -35,10 +35,10 @@ const escape_slack = 32;
 const no_error = "No Error";
 
 const State = struct {
-    c: *const Ctx,
+    c: *const ObjectGraph,
     x: *const attach.Index,
-    k: *const constants.Out,
-    w: *wires.Out,
+    k: *const constants.Constants,
+    w: *wires.Wires,
     hidden: []bool,
     disabled: []bool,
     flags: []Flags,
@@ -50,17 +50,17 @@ fn hideSubtree(s: *State, r: u32) void {
     @memset(s.hidden[r..s.c.objects[r].end], true);
 }
 
-fn role(c: *const Ctx, r: u32) Role {
+fn role(c: *const ObjectGraph, r: u32) Role {
     return c.objects[r].role;
 }
 
-fn framesOf(c: *const Ctx, r: u32, list: *std.ArrayList(u32)) error{OutOfMemory}!void {
+fn framesOf(c: *const ObjectGraph, r: u32, list: *std.ArrayList(u32)) error{OutOfMemory}!void {
     list.clearRetainingCapacity();
     var it = c.children(r);
     while (it.next()) |k| if (c.class(k) == .frame) try list.append(gpa, k);
 }
 
-fn displayed(c: *const Ctx, r: u32, n: usize) ?usize {
+fn displayed(c: *const ObjectGraph, r: u32, n: usize) ?usize {
     if (!graph.isFramed(c.class(r))) return null;
     const idx = (c.facts[r].d_idx orelse 0) & 0x7fffffff;
     return if (idx < n) idx else null;
@@ -68,7 +68,7 @@ fn displayed(c: *const Ctx, r: u32, n: usize) ?usize {
 
 pub const Box = struct { count: u32 = 0, l: i64 = far_away, t: i64 = far_away, r: i64 = -far_away, b: i64 = -far_away };
 
-fn visit(c: *const Ctx, root: u32, box: Rect, acc: *Box) void {
+fn visit(c: *const ObjectGraph, root: u32, box: Rect, acc: *Box) void {
     const fl = 2 * (@as(i64, box.left) - frame_margin);
     const fr = 2 * (@as(i64, box.right) + frame_margin);
     const ft = 2 * (@as(i64, box.top) - frame_margin);
@@ -180,7 +180,7 @@ fn reanchor(s: *const State, e: u32) ?Rect {
     return null;
 }
 
-fn patchAnchors(s: *const State, w: *wires.Out) void {
+fn patchAnchors(s: *const State, w: *wires.Wires) void {
     for (w.wires.items, w.paths.items) |wire, *path| {
         for (wire.ends.of(w.ends.items), 0..) |*e, i| {
             const object = e.object.index() orelse continue;
@@ -230,7 +230,7 @@ fn isTextLabelClass(code: cat.DiagramClass) bool {
     return code == .text_label or code == .case_selector_label;
 }
 
-fn scaffolding(c: *const Ctx, r: u32) bool {
+fn scaffolding(c: *const ObjectGraph, r: u32) bool {
     const code = c.class(r);
     if (code == .chrome or code == .pane or code == .polymorphic_selector) return true;
     if (code == .connector_terminal and c.bounds(r) == null) return true;
@@ -254,7 +254,7 @@ fn scaffolding(c: *const Ctx, r: u32) bool {
     return false;
 }
 
-fn underConstant(c: *const Ctx, r: u32) bool {
+fn underConstant(c: *const ObjectGraph, r: u32) bool {
     var p = c.parent(r);
     var depth: u32 = 0;
     while (p != none and depth < ancestor_limit) : (depth += 1) {
@@ -264,7 +264,7 @@ fn underConstant(c: *const Ctx, r: u32) bool {
     return false;
 }
 
-fn escapesConstant(c: *const Ctx, r: u32) bool {
+fn escapesConstant(c: *const ObjectGraph, r: u32) bool {
     var chain: [ancestor_limit]u32 = undefined;
     var n: usize = 0;
     var p = c.parent(r);
@@ -290,22 +290,21 @@ fn escapesConstant(c: *const Ctx, r: u32) bool {
     }
     if (anchor == none) return false;
     const box = c.bounds(anchor).?;
-    const Out = struct {
-        fn outside(b: Rect, x: Rect) bool {
-            return b.right <= x.left or b.left >= x.right or b.bottom <= x.top or b.top >= x.bottom;
-        }
-    };
     for (chain[0..n]) |a| {
         const b = c.bounds(a) orelse continue;
         if (!b.positive() or a == anchor) continue;
-        if (Out.outside(b, box)) return true;
+        if (disjoint(b, box)) return true;
     }
     if (isTextLabelClass(c.class(r))) return false;
     const b = c.bounds(r) orelse return false;
-    return b.positive() and Out.outside(b, box);
+    return b.positive() and disjoint(b, box);
 }
 
-fn escapesStructure(c: *const Ctx, r: u32) bool {
+fn disjoint(a: Rect, b: Rect) bool {
+    return a.right <= b.left or a.left >= b.right or a.bottom <= b.top or a.top >= b.bottom;
+}
+
+fn escapesStructure(c: *const ObjectGraph, r: u32) bool {
     if (isTextLabelClass(c.class(r)) or role(c, r) == .wire) return false;
     const b = c.bounds(r) orelse return false;
     if (!b.positive()) return false;
@@ -336,7 +335,7 @@ fn drawable(s: *const State, r: u32) bool {
     return !scaffolding(c, r);
 }
 
-fn labelIs(c: *const Ctx, r: u32, text: []const u8, fold: bool) bool {
+fn labelIs(c: *const ObjectGraph, r: u32, text: []const u8, fold: bool) bool {
     const l = c.trimmedLabel(r);
     return if (fold) std.ascii.eqlIgnoreCase(l, text) else std.mem.eql(u8, l, text);
 }
@@ -437,14 +436,14 @@ fn glyphs(s: *State, owner: []u32) error{OutOfMemory}!void {
     }
 }
 
-fn shellWraps(c: *const Ctx, shell: u32, out: *std.ArrayList(api.Draw), disabled: bool) error{OutOfMemory}!void {
+fn shellWraps(c: *const ObjectGraph, shell: u32, out: *std.ArrayList(api.Draw), disabled: bool) error{OutOfMemory}!void {
     var list: std.ArrayList(Rect) = .empty;
     defer list.deinit(gpa);
     try place.wrapRects(c, shell, &list);
     for (list.items) |wrap| try out.append(gpa, drawOf(shell, .{ .disabled = disabled, .shell_wrap = true }, wrap));
 }
 
-fn underControl(c: *const Ctx, r: u32) bool {
+fn underControl(c: *const ObjectGraph, r: u32) bool {
     var p = c.parent(r);
     while (p != none) : (p = c.parent(p)) {
         if (role(c, p) == .control) return true;
@@ -452,7 +451,7 @@ fn underControl(c: *const Ctx, r: u32) bool {
     return false;
 }
 
-fn panelDrawable(c: *const Ctx, r: u32) bool {
+fn panelDrawable(c: *const ObjectGraph, r: u32) bool {
     const b = c.bounds(r) orelse return false;
     if (b.width() <= 0 or b.width() >= max_extent or b.height() <= 0 or b.height() >= max_extent) return false;
     if (role(c, r) == .root) return false;
@@ -463,7 +462,7 @@ fn panelDrawable(c: *const Ctx, r: u32) bool {
     return true;
 }
 
-fn byDepth(c: *const Ctx, keep: []const bool, out: *std.ArrayList(u32)) error{OutOfMemory}!void {
+fn byDepth(c: *const ObjectGraph, keep: []const bool, out: *std.ArrayList(u32)) error{OutOfMemory}!void {
     var max_depth: u32 = 0;
     var total: usize = 0;
     for (keep, 0..) |k, r| if (k) {
@@ -495,7 +494,7 @@ fn drawOf(object: u32, flags: Flags, rect: ?Rect) api.Draw {
     return .{ .object = .of(object), .flags = flags, .part = .whole, .rect = rectOf(rect), .wire = .none, .glyph = .none, .target = .none, .target_rect = rectOf(null) };
 }
 
-pub fn build(c: *const Ctx, x: *const attach.Index, k: *const constants.Out, w: *wires.Out, terminals: []const api.Terminal) error{OutOfMemory}![]api.Draw {
+pub fn build(c: *const ObjectGraph, x: *const attach.Index, k: *const constants.Constants, w: *wires.Wires, terminals: []const api.Terminal) error{OutOfMemory}![]api.Draw {
     const n = c.objects.len;
     const buf = try gpa.alloc(bool, 4 * n);
     defer gpa.free(buf);
@@ -565,7 +564,7 @@ fn phaseOf(s: *const State, visible: []const bool, r: u32) Phase {
     };
 }
 
-fn selectsFrame(c: *const Ctx, r: u32) bool {
+fn selectsFrame(c: *const ObjectGraph, r: u32) bool {
     const p = c.parent(r);
     return p != none and role(c, p) == .structure;
 }
@@ -687,7 +686,7 @@ fn backed(s: *const State, r: u32) bool {
     };
 }
 
-fn arrowed(c: *const Ctx, r: u32) bool {
+fn arrowed(c: *const ObjectGraph, r: u32) bool {
     return c.bounds(r) != null and arrowTarget(c, r) != null;
 }
 
@@ -719,7 +718,7 @@ fn annotate(s: *const State, visible: []const bool, out: []api.Draw) error{OutOf
     }
 }
 
-fn arrowTarget(c: *const Ctx, r: u32) ?u32 {
+fn arrowTarget(c: *const ObjectGraph, r: u32) ?u32 {
     const oid = c.firstRef(r, .attachmentRef) orelse return null;
     const glyph = c.findNear(r, oid);
     if (glyph == none) return null;
@@ -728,7 +727,7 @@ fn arrowTarget(c: *const Ctx, r: u32) ?u32 {
     return if (found == none) null else found;
 }
 
-fn targetRect(c: *const Ctx, r: u32) ?Rect {
+fn targetRect(c: *const ObjectGraph, r: u32) ?Rect {
     const own = c.bounds(r) orelse {
         const box = c.facts[r].term_bounds orelse return null;
         const frame = c.boundedOwnerBounds(c.parent(r)) orelse return null;

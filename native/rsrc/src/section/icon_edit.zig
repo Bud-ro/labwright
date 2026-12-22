@@ -8,7 +8,7 @@ const types = @import("types.zig");
 const Builder = @import("../builder.zig").Builder;
 const Span = api.Span;
 const gpa = doc_file.gpa;
-const Out = types.Out;
+const BodyWriter = types.BodyWriter;
 
 pub const tag_name = "NI_IconEditor";
 
@@ -29,35 +29,35 @@ const PictureForm = api.IconPictureForm;
 
 const Opcode = enum(u16) { pixmap = 0x1d, masked = 0x28 };
 
-const R = struct {
+const Cursor = struct {
     d: []const u8,
     base: u32,
     at: usize,
 
-    fn need(r: *const R, n: usize) bool {
+    fn need(r: *const Cursor, n: usize) bool {
         return n <= r.d.len - r.at;
     }
-    fn byte(r: *R) ?u8 {
+    fn byte(r: *Cursor) ?u8 {
         if (!r.need(1)) return null;
         r.at += 1;
         return r.d[r.at - 1];
     }
-    fn be16(r: *R) ?u16 {
+    fn be16(r: *Cursor) ?u16 {
         if (!r.need(half)) return null;
         r.at += half;
         return std.mem.readInt(u16, r.d[r.at - half ..][0..half], .big);
     }
-    fn be32(r: *R) ?u32 {
+    fn be32(r: *Cursor) ?u32 {
         if (!r.need(word)) return null;
         r.at += word;
         return std.mem.readInt(u32, r.d[r.at - word ..][0..word], .big);
     }
-    fn span(r: *R, n: usize) ?Span {
+    fn span(r: *Cursor, n: usize) ?Span {
         if (!r.need(n)) return null;
         r.at += n;
         return .{ .at = r.base + @as(u32, @intCast(r.at - n)), .len = @intCast(n) };
     }
-    fn counted(r: *R) ?Span {
+    fn counted(r: *Cursor) ?Span {
         const n = r.be32() orelse return null;
         return r.span(n);
     }
@@ -65,7 +65,7 @@ const R = struct {
 
 const Class = struct { parts: api.Run(.text), version: [version_halves]u16, end: usize };
 
-fn class(b: *Builder, r: *R) error{OutOfMemory}!?Class {
+fn class(b: *Builder, r: *Cursor) error{OutOfMemory}!?Class {
     const start = r.at;
     if ((r.be32() orelse return null) != class_levels) return null;
     const total = r.byte() orelse return null;
@@ -88,7 +88,7 @@ fn class(b: *Builder, r: *R) error{OutOfMemory}!?Class {
 
 const Picture = struct { form: PictureForm, top: i16 = 0, left: i16 = 0, bottom: i16 = 0, right: i16 = 0, depth: u16 = 0, unknown20: u32 = 0, unknown24: u32 = 0, unknown28: u16 = 0, pixels: Span = .empty, mask: Span = .empty, picture: Span = .empty };
 
-fn picture(r: *R, len: usize) ?Picture {
+fn picture(r: *Cursor, len: usize) ?Picture {
     const start = r.at;
     const whole: Picture = .{ .form = .other, .picture = r.span(len) orelse return null };
     r.at = start;
@@ -118,7 +118,7 @@ fn picture(r: *R, len: usize) ?Picture {
     return p;
 }
 
-fn layer(b: *Builder, r: *R) error{OutOfMemory}!?api.IconLayer {
+fn layer(b: *Builder, r: *Cursor) error{OutOfMemory}!?api.IconLayer {
     const c = (try class(b, r)) orelse return null;
     var l: api.IconLayer = std.mem.zeroes(api.IconLayer);
     l.class_name_parts = c.parts;
@@ -126,7 +126,7 @@ fn layer(b: *Builder, r: *R) error{OutOfMemory}!?api.IconLayer {
     l.class_minor = c.version[1];
     l.class_fix = c.version[2];
     l.class_build = c.version[3];
-    const inner: R = .{ .d = r.d[0..c.end], .base = r.base, .at = r.at };
+    const inner: Cursor = .{ .d = r.d[0..c.end], .base = r.base, .at = r.at };
     var q = inner;
     l.unknown_0 = @bitCast(q.be32() orelse return null);
     l.unknown_4 = @bitCast(q.be32() orelse return null);
@@ -162,7 +162,7 @@ pub fn frame(b: *Builder, d: []const u8, base: u32) error{OutOfMemory}!?u32 {
 }
 
 fn frameRows(b: *Builder, d: []const u8, base: u32) error{OutOfMemory}!?u32 {
-    var r: R = .{ .d = d, .base = base, .at = 0 };
+    var r: Cursor = .{ .d = d, .base = base, .at = 0 };
     const end = std.mem.indexOfScalar(u8, d, carriage_return) orelse return null;
     if (end == 0 or end + 1 >= d.len or d[end + 1] != 0) return null;
     for (d[0..end]) |c| if (c < ' ' or c > '~') return null;
@@ -209,14 +209,14 @@ fn frameRows(b: *Builder, d: []const u8, base: u32) error{OutOfMemory}!?u32 {
     return row;
 }
 
-const Tables = struct {
-    v: *const types.View,
+const IconEditRows = struct {
+    view: *const types.View,
     edits: []const api.IconEdit,
     layers: []const api.IconLayer,
 };
 
-fn putClass(tb: Tables, out: *Out, parts: api.Run(.text), version: [version_halves]u16) error{ OutOfMemory, Invalid }!usize {
-    const texts = parts.get(tb.v.texts) orelse return error.Invalid;
+fn putClass(tb: IconEditRows, out: *BodyWriter, parts: api.Run(.text), version: [version_halves]u16) error{ OutOfMemory, Invalid }!usize {
+    const texts = parts.get(tb.view.texts) orelse return error.Invalid;
     if (texts.len == 0) return error.Invalid;
     const start = out.at();
     try types.put32(out, class_levels);
@@ -228,7 +228,7 @@ fn putClass(tb: Tables, out: *Out, parts: api.Run(.text), version: [version_halv
         if (t.text.len == 0 or t.text.len > std.math.maxInt(u8)) return error.Invalid;
         const at = out.at();
         try out.append(gpa, @intCast(t.text.len));
-        try out.appendSlice(gpa, tb.v.bytesOf(t.text));
+        try out.appendSlice(gpa, tb.view.bytesOf(t.text));
         try out.mark(.text, @intCast(i), at);
     }
     try out.append(gpa, 0);
@@ -239,15 +239,15 @@ fn putClass(tb: Tables, out: *Out, parts: api.Run(.text), version: [version_halv
     return len_at;
 }
 
-fn patchLength(out: *Out, len_at: usize) void {
+fn patchLength(out: *BodyWriter, len_at: usize) void {
     std.mem.writeInt(u32, out.list.items[len_at..][0..word], @intCast(out.at() - len_at - word), .big);
 }
 
-fn putPicture(tb: Tables, out: *Out, l: api.IconLayer, row: u32) error{ OutOfMemory, Invalid }!void {
+fn putPicture(tb: IconEditRows, out: *BodyWriter, l: api.IconLayer, row: u32) error{ OutOfMemory, Invalid }!void {
     const form = l.picture_form;
     if (form == .other) {
         try types.put32(out, l.picture.len);
-        try out.appendSlice(gpa, tb.v.bytesOf(l.picture));
+        try out.appendSlice(gpa, tb.view.bytesOf(l.picture));
         try out.markField(.icon_layer, row, .picture, out.at() - l.picture.len);
         return;
     }
@@ -262,24 +262,24 @@ fn putPicture(tb: Tables, out: *Out, l: api.IconLayer, row: u32) error{ OutOfMem
     try types.put32(out, l.picture_unknown_20);
     try types.put32(out, l.picture_unknown_24);
     try types.put16(out, l.picture_unknown_28);
-    try out.appendSlice(gpa, tb.v.bytesOf(l.pixels));
+    try out.appendSlice(gpa, tb.view.bytesOf(l.pixels));
     try out.markField(.icon_layer, row, .pixels, out.at() - l.pixels.len);
-    try out.appendSlice(gpa, tb.v.bytesOf(l.mask));
+    try out.appendSlice(gpa, tb.view.bytesOf(l.mask));
     try out.markField(.icon_layer, row, .mask, out.at() - l.mask.len);
 }
 
-pub fn encode(tb: Tables, row: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
+pub fn encode(tb: IconEditRows, row: u32, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
     if (row >= tb.edits.len) return error.Invalid;
     const e = tb.edits[row];
     const start = out.at();
-    try out.appendSlice(gpa, tb.v.bytesOf(e.version));
+    try out.appendSlice(gpa, tb.view.bytesOf(e.version));
     try out.append(gpa, carriage_return);
     try out.append(gpa, 0);
     const len_at = try putClass(tb, out, e.class_name_parts, .{ e.class_major, e.class_minor, e.class_fix, e.class_build });
     try types.put16(out, e.data_unknown_0);
     try types.put16(out, e.data_unknown_2);
     try out.appendSlice(gpa, path_magic);
-    const components = e.path_components.get(tb.v.texts) orelse return error.Invalid;
+    const components = e.path_components.get(tb.view.texts) orelse return error.Invalid;
     var path_len: usize = 2 * half;
     for (components) |t| path_len += 1 + t.text.len;
     try types.put32(out, @intCast(path_len));
@@ -289,11 +289,11 @@ pub fn encode(tb: Tables, row: u32, out: *Out) error{ OutOfMemory, Invalid }!voi
         if (t.text.len > std.math.maxInt(u8)) return error.Invalid;
         const at = out.at();
         try out.append(gpa, @intCast(t.text.len));
-        try out.appendSlice(gpa, tb.v.bytesOf(t.text));
+        try out.appendSlice(gpa, tb.view.bytesOf(t.text));
         try out.mark(.text, @intCast(i), at);
     }
     try types.put32(out, e.composite.len);
-    try out.appendSlice(gpa, tb.v.bytesOf(e.composite));
+    try out.appendSlice(gpa, tb.view.bytesOf(e.composite));
     const layers = e.layers.get(tb.layers) orelse return error.Invalid;
     try types.put32(out, e.layers.count);
     for (layers, e.layers.first.index()..) |l, i| {
@@ -303,7 +303,7 @@ pub fn encode(tb: Tables, row: u32, out: *Out) error{ OutOfMemory, Invalid }!voi
         try types.put32(out, @bitCast(l.unknown_4));
         try putPicture(tb, out, l, @intCast(i));
         try types.put32(out, l.name.len);
-        try out.appendSlice(gpa, tb.v.bytesOf(l.name));
+        try out.appendSlice(gpa, tb.view.bytesOf(l.name));
         try out.markField(.icon_layer, @intCast(i), .name, out.at() - l.name.len);
         try out.append(gpa, l.end_unknown_0);
         try out.append(gpa, l.end_unknown_1);
@@ -312,13 +312,13 @@ pub fn encode(tb: Tables, row: u32, out: *Out) error{ OutOfMemory, Invalid }!voi
         try out.mark(.icon_layer, @intCast(i), at);
     }
     if (e.texts.count != trailer_texts or e.words.count != trailer_words or e.end_bytes.count != trailer_bytes) return error.Invalid;
-    const texts = e.texts.get(tb.v.texts) orelse return error.Invalid;
-    const words = e.words.get(tb.v.words) orelse return error.Invalid;
-    const end_bytes = e.end_bytes.get(tb.v.words) orelse return error.Invalid;
+    const texts = e.texts.get(tb.view.texts) orelse return error.Invalid;
+    const words = e.words.get(tb.view.words) orelse return error.Invalid;
+    const end_bytes = e.end_bytes.get(tb.view.words) orelse return error.Invalid;
     for (texts, e.texts.first.index()..) |t, i| {
         const at = out.at();
         try types.put32(out, t.text.len);
-        try out.appendSlice(gpa, tb.v.bytesOf(t.text));
+        try out.appendSlice(gpa, tb.view.bytesOf(t.text));
         try out.mark(.text, @intCast(i), at);
     }
     for (words, e.words.first.index()..) |w, i| {
@@ -327,7 +327,7 @@ pub fn encode(tb: Tables, row: u32, out: *Out) error{ OutOfMemory, Invalid }!voi
         try out.mark(.word, @intCast(i), at);
     }
     try types.put32(out, e.font.len);
-    try out.appendSlice(gpa, tb.v.bytesOf(e.font));
+    try out.appendSlice(gpa, tb.view.bytesOf(e.font));
     for (end_bytes, e.end_bytes.first.index()..) |w, i| {
         const at = out.at();
         try out.append(gpa, @truncate(w.value));

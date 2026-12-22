@@ -17,7 +17,7 @@ const Span = api.Span;
 const Rule = rules.Rule;
 const gpa = doc_file.gpa;
 
-pub const Form = api.EmitForm;
+pub const EmitForm = api.EmitForm;
 
 pub const Error = error{ OutOfMemory, TooLarge, Damaged };
 
@@ -74,7 +74,7 @@ const Payload = struct { len: u64 = 0, owned: ?[]u8 = null };
 
 const Plan = struct {
     doc: *const Doc,
-    form: Form,
+    form: EmitForm,
     devs: Deviations,
     payloads: []Payload,
     data_order: []u32,
@@ -98,7 +98,7 @@ const Plan = struct {
     }
 };
 
-pub fn plan(doc: *const Doc, form: Form) Error!Plan {
+pub fn plan(doc: *const Doc, form: EmitForm) Error!Plan {
     const sections = doc.held(.section);
     var devs = try Deviations.init(doc);
     errdefer devs.deinit();
@@ -157,12 +157,12 @@ pub fn plan(doc: *const Doc, form: Form) Error!Plan {
     return .{ .doc = doc, .form = form, .devs = devs, .payloads = payloads, .data_order = data_order, .name_offsets = name_offsets, .blocks = blocks, .info_offset = info_offset, .info_size = info_size, .total = total };
 }
 
-fn payloadOf(doc: *const Doc, form: Form, s: api.Section, devs: *const Deviations, deflater: *zlib.Deflater, scopes: *std.ArrayList(u32)) Error!Payload {
+fn payloadOf(doc: *const Doc, form: EmitForm, s: api.Section, devs: *const Deviations, deflater: *zlib.Deflater, scopes: *std.ArrayList(u32)) Error!Payload {
     const compress = form == .stored and s.compressed.set;
     if (adopt.isAdopted(s.body_table)) {
-        var out: adopt.Out = .{};
+        var out: adopt.BodyWriter = .{};
         errdefer out.deinit(gpa);
-        const tb = types.Tables.ofDoc(doc, &devs.overrides);
+        const tb = types.RowSource.ofDoc(doc, &devs.overrides);
         adopt.encode(&tb, s.body_table, s.body.index(), &out) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.Invalid => return error.Damaged,

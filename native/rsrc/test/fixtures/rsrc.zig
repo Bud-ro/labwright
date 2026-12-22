@@ -108,7 +108,7 @@ pub fn parseBytes(bytes: []const u8) !*Doc {
     return d.?;
 }
 
-pub fn emitted(d: *const Doc, form: lw.internal.container.emit.Form) ![]u8 {
+pub fn emitted(d: *const Doc, form: lw.EmitForm) ![]u8 {
     var len: usize = 0;
     try testing.expectEqual(api.Status.buffer_too_small, lw.lw_emit(d, form, null, 0, &len));
     const out = try gpa.alloc(u8, len);

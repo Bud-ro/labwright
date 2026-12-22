@@ -74,19 +74,19 @@ pub const State = struct {
     packed_texts: []const doc_file.PackedText = &.{},
     /// The state of each group of derived tables: not built, being built, or built.
     built: std.EnumArray(Build, Once) = .initFill(.{}),
-    /// Builds `ctx` once.
-    ctx_once: Once = .{},
+    /// Builds `graph` once.
+    graph_once: Once = .{},
     /// The object graph that the diagram groups share, until the last of them is built.
-    ctx: ?*graph.Ctx = null,
-    /// The number of groups reading `ctx`, or all ones once it is freed.
-    ctx_users: std.atomic.Value(u32) = .init(0),
+    graph: ?*graph.ObjectGraph = null,
+    /// The number of groups reading `graph`, or all ones once it is freed.
+    graph_users: std.atomic.Value(u32) = .init(0),
 
     /// Frees what building added.
     pub fn release(s: *State) void {
         if (s.label_pool) |p| p.release();
         if (s.text_pool) |p| p.release();
         gpa.free(s.packed_texts);
-        if (s.ctx) |c| graph.destroy(c);
+        if (s.graph) |g| graph.destroy(g);
     }
 };
 
@@ -141,36 +141,36 @@ fn stored(comptime build: anytype) fn (*Doc) Error!void {
 
 const computeLinks = stored(diagram.links);
 const computeTypeViews = stored(type_view.build);
-const ctx_released = std.math.maxInt(u32);
+const graph_released = std.math.maxInt(u32);
 
-fn buildCtx(d: *Doc) Error!void {
-    d.derived.ctx = try graph.create(d);
+fn buildGraph(d: *Doc) Error!void {
+    d.derived.graph = try graph.create(d);
 }
 
 const Shared = struct {
-    ctx: *graph.Ctx,
+    graph: *graph.ObjectGraph,
     own: bool,
 
     fn acquire(d: *Doc) Error!Shared {
         while (true) {
-            const n = d.derived.ctx_users.load(.acquire);
-            if (n == ctx_released) return .{ .ctx = try graph.create(d), .own = true };
-            if (d.derived.ctx_users.cmpxchgWeak(n, n + 1, .acq_rel, .monotonic) == null) break;
+            const n = d.derived.graph_users.load(.acquire);
+            if (n == graph_released) return .{ .graph = try graph.create(d), .own = true };
+            if (d.derived.graph_users.cmpxchgWeak(n, n + 1, .acq_rel, .monotonic) == null) break;
         }
-        d.derived.ctx_once.run(d, buildCtx) catch |e| {
-            _ = d.derived.ctx_users.fetchSub(1, .acq_rel);
+        d.derived.graph_once.run(d, buildGraph) catch |e| {
+            _ = d.derived.graph_users.fetchSub(1, .acq_rel);
             return e;
         };
-        return .{ .ctx = d.derived.ctx.?, .own = false };
+        return .{ .graph = d.derived.graph.?, .own = false };
     }
 
     fn release(s: Shared, d: *Doc, user: Build) void {
-        if (s.own) return graph.destroy(s.ctx);
-        if (d.derived.ctx_users.fetchSub(1, .acq_rel) != 1) return;
+        if (s.own) return graph.destroy(s.graph);
+        if (d.derived.graph_users.fetchSub(1, .acq_rel) != 1) return;
         for ([_]Build{ .texts, .structures, .constants, .graph }) |b| if (b != user and !d.derived.built.getPtrConst(b).isDone()) return;
-        if (d.derived.ctx_users.cmpxchgStrong(0, ctx_released, .acq_rel, .monotonic) != null) return;
-        if (d.derived.ctx) |c| graph.destroy(c);
-        d.derived.ctx = null;
+        if (d.derived.graph_users.cmpxchgStrong(0, graph_released, .acq_rel, .monotonic) != null) return;
+        if (d.derived.graph) |g| graph.destroy(g);
+        d.derived.graph = null;
     }
 };
 
@@ -179,7 +179,7 @@ fn sharedGroup(comptime build: anytype, comptime user: Build) fn (*Doc) Error!vo
         fn run(d: *Doc) Error!void {
             const s = try Shared.acquire(d);
             defer s.release(d, user);
-            var group = try build(s.ctx);
+            var group = try build(s.graph);
             store(d, &group);
         }
     }.run;
@@ -191,7 +191,7 @@ const computeStructures = sharedGroup(diagram.structuresOf, .structures);
 fn computeGroups(d: *Doc, reach: diagram.Reach, user: Build) Error!diagram.Result {
     const s = try Shared.acquire(d);
     defer s.release(d, user);
-    var result = try diagram.compute(s.ctx, reach);
+    var result = try diagram.compute(s.graph, reach);
     errdefer result.release();
     offer(d, .links, &result.links);
     if (user != .summary) offer(d, .summary, &result.summary);
@@ -231,7 +231,7 @@ fn computeUtf8(d: *Doc) Error!void {
     if (!d.derived.built.getPtrConst(.graph).isDone()) {
         result = try computeGroups(d, .texts, .utf8);
         tables = d.tables;
-        for (diagram.Graph.tables, result.graph.blocks) |t, b| {
+        for (diagram.GraphGroup.tables, result.graph.blocks) |t, b| {
             if (tables[t.id()] == null) tables[t.id()] = b;
         }
     }
@@ -296,9 +296,9 @@ fn readDefaults(d: *Doc) Error![]u32 {
     } else false;
     if (!any) return gpa.alloc(u32, 0);
     try run(d, .objects);
-    const ctx = try graph.create(d);
-    defer graph.destroy(ctx);
-    return constants_file.readDefaults(ctx);
+    const object_graph = try graph.create(d);
+    defer graph.destroy(object_graph);
+    return constants_file.readDefaults(object_graph);
 }
 
 fn computeCoverage(d: *Doc) Error!void {

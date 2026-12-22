@@ -18,7 +18,7 @@ const Table = api.Table;
 const Span = api.Span;
 const Rule = rules.Rule;
 const Refusal = api.Refusal;
-const Form = api.RecordFlags;
+const RecordFlags = api.RecordFlags;
 const gpa = doc_file.gpa;
 
 pub const Edit = struct {
@@ -274,14 +274,14 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
             },
         }
     }
-    var out: adopt.Out = .{};
+    var out: adopt.BodyWriter = .{};
     defer out.deinit(gpa);
     var overrides: rules.Overrides = .empty;
     defer overrides.deinit(gpa);
     for (doc.held(.deviation), 0..) |d, i| {
         try overrides.put(gpa, rules.overrideKey(d.rule, d.row.index()), .{ .span = .of(d.bytes), .row = @intCast(i) });
     }
-    const tb = types.Tables.ofDoc(doc, &overrides);
+    const tb = types.RowSource.ofDoc(doc, &overrides);
     for (all, 0..) |s, r| {
         if (!adopt.isAdopted(s.body_table)) continue;
         out.clearRetainingCapacity();
@@ -393,10 +393,10 @@ fn recordRun(doc: *const Doc, run: api.Run(.record), tail_span: api.table.Undeco
         if (pairMisread(pair, @truncate(rec.id), encoding)) |row| return refuse(.record, .id, row, .record_form);
         pair = if (heap.pairLead(rec)) |l| (if (heap.pairReadsOn(l)) @as(u32, @intCast(i)) else null) else null;
         const limit = if (stack.getLastOrNull()) |top| records[top].end else last;
-        const form = rec.flags;
+        const flags = rec.flags;
         if (heap.opens(rec.shape)) {
             if (rec.end <= i or rec.end > limit) return refuse(.record, .end, i, .record_scope);
-            if (form.unclosed) {
+            if (flags.unclosed) {
                 if (rec.end != last) return refuse(.record, .end, i, .record_scope);
                 if (stack.getLastOrNull()) |top| if (!records[top].flags.unclosed) return refuse(.record, .flags, i, .record_scope);
             }
@@ -407,7 +407,7 @@ fn recordRun(doc: *const Doc, run: api.Run(.record), tail_span: api.table.Undeco
         };
         if (rec.shape == .list) {
             for (rec.value..rec.value + rec.extent) |it| {
-                if (!itemFits(items[it], form.short_list, encoding)) return refuse(.item, .kind, it, .item_form);
+                if (!itemFits(items[it], flags.short_list, encoding)) return refuse(.item, .kind, it, .item_form);
             }
             if (longListReadsOtherwise(rec, items)) return refuse(.record, .extent, i, .record_form);
         }
@@ -430,8 +430,8 @@ fn pairMisread(pair: ?u32, next_id_byte: u8, encoding: heap.Encoding) ?u32 {
 }
 
 fn longListReadsOtherwise(rec: api.Record, items: []const api.Item) bool {
-    const form = rec.flags;
-    if (form.short_list) return false;
+    const flags = rec.flags;
+    if (flags.short_list) return false;
     if (rec.extent == 0) return true;
     const run = items[rec.value..][0..rec.extent];
     if (run[0].kind == .number_fa) return true;
@@ -450,9 +450,9 @@ fn itemFits(item: api.Item, short: bool, encoding: heap.Encoding) bool {
 
 fn recordForm(rec: api.Record, items: []const api.Item, pool_len: usize, encoding: heap.Encoding) ?std.meta.FieldEnum(api.Record) {
     if (rec.id > heap.max_id) return .id;
-    const form = rec.flags;
+    const flags = rec.flags;
     const page = heap.pageOf(rec.id);
-    const allowed: Form = switch (rec.shape) {
+    const allowed: RecordFlags = switch (rec.shape) {
         .object => if (encoding == .pre90_c) .{ .bare_oid = true, .void_oid = true, .unclosed = true } else .{ .wide_oid = true, .unclosed = true },
         .list => .{ .short_list = true, .unclosed = true },
         .number => .{ .one = true },
@@ -460,15 +460,15 @@ fn recordForm(rec: api.Record, items: []const api.Item, pool_len: usize, encodin
         .reference => if (encoding == .pre90_c) .{ .bare_oid = true, .void_oid = true } else .{ .wide_oid = true },
         .token => .{},
     };
-    if (@as(u8, @bitCast(form)) & ~@as(u8, @bitCast(allowed)) != 0) return .flags;
+    if (@as(u8, @bitCast(flags)) & ~@as(u8, @bitCast(allowed)) != 0) return .flags;
     if (encoding == .pre90_c and (rec.shape == .object or rec.shape == .reference)) {
-        if (form.bare_oid == form.void_oid) return .flags;
+        if (flags.bare_oid == flags.void_oid) return .flags;
         if (rec.value != 0) return .value;
     }
     switch (rec.shape) {
         .object => {
             if (rec.extent > heap.max_class) return .extent;
-            if (form.wide_oid and rec.value >= heap.narrow_limit) return .flags;
+            if (flags.wide_oid and rec.value >= heap.narrow_limit) return .flags;
         },
         .list => {
             if (rec.extent > heap.max_list_items) return .extent;
@@ -477,19 +477,19 @@ fn recordForm(rec: api.Record, items: []const api.Item, pool_len: usize, encodin
         .number => {
             if (page > heap.max_number_page) return .id;
             if (rec.extent > heap.max_number_width) return .extent;
-            if (form.one) {
+            if (flags.one) {
                 if (rec.extent != 0 or rec.value != heap.one_value) return .flags;
             } else if (rec.extent < heap.max_number_width and rec.value >> @intCast(rec.extent * 8) != 0) return .value;
         },
         .bytes => {
             if (page > heap.max_number_page) return .id;
-            if (form.opcode != (page == 0)) return .flags;
+            if (flags.opcode != (page == 0)) return .flags;
             if (@as(u64, rec.value) + rec.extent > pool_len) return .value;
-            if (form.long_length and heap.LengthWidth.needed(rec.extent) == .word) return .flags;
+            if (flags.long_length and heap.LengthWidth.needed(rec.extent) == .word) return .flags;
         },
         .reference => {
             if (rec.extent != 0) return .extent;
-            if (form.wide_oid and rec.value >= heap.narrow_limit) return .flags;
+            if (flags.wide_oid and rec.value >= heap.narrow_limit) return .flags;
         },
         .token => {
             if (rec.extent != 0) return .extent;

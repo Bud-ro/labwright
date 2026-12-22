@@ -16,7 +16,7 @@ const codes = @import("../catalog/codes.zig");
 const Builder = @import("../builder.zig").Builder;
 const Record = api.Record;
 const Item = api.Item;
-const Form = api.RecordFlags;
+const RecordFlags = api.RecordFlags;
 const FaultReason = rules.FaultReason;
 const gpa = doc_file.gpa;
 
@@ -128,8 +128,8 @@ pub const LengthWidth = enum(u8) {
 };
 
 fn countedHead(rec: Record) usize {
-    const form = rec.flags;
-    const w = LengthWidth.written(rec.extent, form.long_length);
+    const flags = rec.flags;
+    const w = LengthWidth.written(rec.extent, flags.long_length);
     return counted_head + w.wordLen();
 }
 
@@ -165,19 +165,19 @@ pub fn isListTag(byte: u8, encoding: Encoding) bool {
     return byte == tag.short or byte == tag.oid or byte == tag.number or (encoding == .pre90_c and byte == tag.void_oid);
 }
 
-fn oidWritten(form: Form) bool {
-    return !form.bare_oid and !form.void_oid;
+fn oidWritten(flags: RecordFlags) bool {
+    return !flags.bare_oid and !flags.void_oid;
 }
 
-fn oidTag(form: Form) u8 {
-    return if (form.void_oid) tag.void_oid else tag.oid;
+fn oidTag(flags: RecordFlags) u8 {
+    return if (flags.void_oid) tag.void_oid else tag.oid;
 }
 
 pub fn pairLead(rec: Record) ?u8 {
-    const form = rec.flags;
+    const flags = rec.flags;
     return switch (rec.shape) {
         .token => @truncate(rec.value),
-        .number => if (rec.extent == 0 and !form.one) @as(u8, @backingInt(ValueNibble.clear)) << lead.nibble_bits | (lead.attribute_low_first + pageOf(rec.id)) else null,
+        .number => if (rec.extent == 0 and !flags.one) @as(u8, @backingInt(ValueNibble.clear)) << lead.nibble_bits | (lead.attribute_low_first + pageOf(rec.id)) else null,
         else => null,
     };
 }
@@ -206,7 +206,7 @@ const Oid = struct { value: u32, wide: bool, len: usize };
 
 const Stop = error{Stop};
 
-const Held = struct { value: u32, form: Form, len: usize };
+const Held = struct { value: u32, flags: RecordFlags, len: usize };
 
 const Framer = struct {
     b: *Builder,
@@ -235,9 +235,9 @@ const Framer = struct {
 
     fn held(f: *Framer, tag_at: usize) Stop!Held {
         const t = f.body[tag_at];
-        if (f.encoding == .pre90_c) return .{ .value = 0, .form = .{ .bare_oid = t == tag.oid, .void_oid = t == tag.void_oid }, .len = 0 };
+        if (f.encoding == .pre90_c) return .{ .value = 0, .flags = .{ .bare_oid = t == tag.oid, .void_oid = t == tag.void_oid }, .len = 0 };
         const o = try f.oid(tag_at + 1);
-        return .{ .value = o.value, .form = .{ .wide_oid = o.wide and o.value < narrow_limit }, .len = o.len };
+        return .{ .value = o.value, .flags = .{ .wide_oid = o.wide and o.value < narrow_limit }, .len = o.len };
     }
 
     fn list(f: *Framer, p: usize, id: u16, rec: *Record) (Stop || error{OutOfMemory})!usize {
@@ -246,7 +246,7 @@ const Framer = struct {
         const first_tag = body[p + list_tag_at];
         if (n == object_items and first_tag == tag.number and p + object_oid_at <= body.len and f.holdsOid(p + object_oid_tag_at)) {
             const o = try f.held(p + object_oid_tag_at);
-            rec.* = api.row(.record, .{ .id = id, .shape = .object, .flags = o.form, .value = o.value, .extent = be16(body, p + object_class_at) });
+            rec.* = api.row(.record, .{ .id = id, .shape = .object, .flags = o.flags, .value = o.value, .extent = be16(body, p + object_class_at) });
             return object_oid_at + o.len;
         }
         const items = &f.b.tables.item;
@@ -256,8 +256,8 @@ const Framer = struct {
             const len = list_items_at + short_item_len * @as(usize, n);
             if (p + len > body.len) return f.stop(.heap_truncated);
             for (0..n) |i| items.appendAssumeCapacity(.{ .value = be16(body, p + list_items_at + i * short_item_len), .kind = .number });
-            const form: Form = .{ .short_list = true };
-            rec.* = api.row(.record, .{ .id = id, .shape = .list, .flags = form, .value = first, .extent = n });
+            const flags: RecordFlags = .{ .short_list = true };
+            rec.* = api.row(.record, .{ .id = id, .shape = .list, .flags = flags, .value = first, .extent = n });
             return len;
         }
         var pos = p + list_tag_at;
@@ -292,7 +292,7 @@ const Framer = struct {
 
     fn reference(f: *Framer, p: usize, id: u16, rec: *Record) Stop!usize {
         const o = try f.held(p + list_tag_at);
-        rec.* = api.row(.record, .{ .id = id, .shape = .reference, .flags = o.form, .value = o.value });
+        rec.* = api.row(.record, .{ .id = id, .shape = .reference, .flags = o.flags, .value = o.value });
         return reference_oid_at + o.len;
     }
 
@@ -302,8 +302,8 @@ const Framer = struct {
         var v: u32 = 0;
         for (body[p + pair_len ..][0..width]) |byte| v = v << 8 | byte;
         if (one) v = one_value;
-        const form: Form = .{ .one = one };
-        rec.* = api.row(.record, .{ .id = id, .shape = .number, .flags = form, .value = v, .extent = width });
+        const flags: RecordFlags = .{ .one = one };
+        rec.* = api.row(.record, .{ .id = id, .shape = .number, .flags = flags, .value = v, .extent = width });
         return pair_len + width;
     }
 
@@ -324,8 +324,8 @@ const Framer = struct {
         if (LengthWidth.written(len, long) != width) return f.stop(.heap_length_width);
         if (p + head + len > body.len) return f.stop(.heap_truncated);
         const span: api.Span = if (f.in_pool) |base| .{ .at = base + @as(u32, @intCast(p + head)), .len = @intCast(len) } else try f.b.bytes(body[p + head ..][0..len]);
-        const form: Form = .{ .long_length = long, .opcode = l == lead.counted_opcode };
-        rec.* = api.row(.record, .{ .id = id, .shape = .bytes, .flags = form, .value = span.at, .extent = span.len });
+        const flags: RecordFlags = .{ .long_length = long, .opcode = l == lead.counted_opcode };
+        rec.* = api.row(.record, .{ .id = id, .shape = .bytes, .flags = flags, .value = span.at, .extent = span.len });
         return head + len;
     }
 };
@@ -352,9 +352,9 @@ fn frameRun(f: *Framer, start: usize, scopes: *std.ArrayList(u32)) error{ OutOfM
     const end: u32 = @intCast(records.len);
     for (scopes.items) |open| {
         records[open].end = end;
-        var form: Form = @bitCast(records[open].flags);
-        form.unclosed = true;
-        records[open].flags = form;
+        var flags: RecordFlags = @bitCast(records[open].flags);
+        flags.unclosed = true;
+        records[open].flags = flags;
     }
     return .{ .records = .{ .first = .of(first), .count = end - first }, .end = p, .stopped = stopped };
 }
@@ -471,31 +471,31 @@ fn close(f: *Framer, l: u8, id_byte: u8, scopes: *std.ArrayList(u32)) Stop!usize
     return pair_len;
 }
 
-fn isWide(value: u32, form: Form) bool {
-    return value >= narrow_limit or form.wide_oid;
+fn isWide(value: u32, flags: RecordFlags) bool {
+    return value >= narrow_limit or flags.wide_oid;
 }
 
 fn oidLen(wide: bool) usize {
     return if (wide) wide_oid_len else narrow_oid_len;
 }
 
-fn heldLen(rec: Record, form: Form) usize {
-    return if (oidWritten(form)) oidLen(isWide(rec.value, form)) else 0;
+fn heldLen(rec: Record, flags: RecordFlags) usize {
+    return if (oidWritten(flags)) oidLen(isWide(rec.value, flags)) else 0;
 }
 
 fn recordLen(rec: Record, items: []const Item) usize {
-    const form = rec.flags;
+    const flags = rec.flags;
     return switch (rec.shape) {
-        .object => object_oid_at + heldLen(rec, form),
+        .object => object_oid_at + heldLen(rec, flags),
         .list => blk: {
-            if (form.short_list) break :blk list_items_at + short_item_len * @as(usize, rec.extent);
+            if (flags.short_list) break :blk list_items_at + short_item_len * @as(usize, rec.extent);
             var len: usize = list_tag_at;
             for (items[rec.value..][0..rec.extent]) |item| len += itemLen(item);
             break :blk len;
         },
         .number => pair_len + rec.extent,
         .bytes => countedHead(rec) + rec.extent,
-        .reference => reference_oid_at + heldLen(rec, form),
+        .reference => reference_oid_at + heldLen(rec, flags),
         .token => pair_len,
     };
 }
@@ -519,7 +519,7 @@ fn putOid(out: []u8, at: usize, value: u32, wide: bool) usize {
 }
 
 fn writeRecord(out: []u8, rec: Record, items: []const Item, pool: []const u8) usize {
-    const form = rec.flags;
+    const flags = rec.flags;
     const page = pageOf(rec.id);
     out[1] = @truncate(rec.id);
     switch (rec.shape) {
@@ -528,15 +528,15 @@ fn writeRecord(out: []u8, rec: Record, items: []const Item, pool: []const u8) us
             out[list_count_at] = object_items;
             out[list_tag_at] = tag.number;
             std.mem.writeInt(u16, out[object_class_at..][0..2], @intCast(rec.extent), .big);
-            out[object_oid_tag_at] = oidTag(form);
-            if (!oidWritten(form)) return object_oid_at;
-            return object_oid_at + putOid(out, object_oid_at, rec.value, isWide(rec.value, form));
+            out[object_oid_tag_at] = oidTag(flags);
+            if (!oidWritten(flags)) return object_oid_at;
+            return object_oid_at + putOid(out, object_oid_at, rec.value, isWide(rec.value, flags));
         },
         .list => {
             out[0] = lead.open_first | page;
             out[list_count_at] = @intCast(rec.extent);
             const run = items[rec.value..][0..rec.extent];
-            if (form.short_list) {
+            if (flags.short_list) {
                 out[list_tag_at] = tag.short;
                 for (run, 0..) |item, i| std.mem.writeInt(u16, out[list_items_at + i * short_item_len ..][0..2], @intCast(item.value), .big);
                 return list_items_at + short_item_len * run.len;
@@ -558,7 +558,7 @@ fn writeRecord(out: []u8, rec: Record, items: []const Item, pool: []const u8) us
             return pos;
         },
         .number => {
-            const nibble = ValueNibble.ofWidth(rec.extent, form.one);
+            const nibble = ValueNibble.ofWidth(rec.extent, flags.one);
             out[0] = @as(u8, @backingInt(nibble)) << lead.nibble_bits | (lead.attribute_low_first + page);
             var v = rec.value;
             var i: usize = rec.extent;
@@ -571,7 +571,7 @@ fn writeRecord(out: []u8, rec: Record, items: []const Item, pool: []const u8) us
         .bytes => {
             out[0] = lead.counted_opcode + page;
             const payload = pool[rec.value..][0..rec.extent];
-            const width = LengthWidth.written(rec.extent, form.long_length);
+            const width = LengthWidth.written(rec.extent, flags.long_length);
             switch (width) {
                 .byte => out[counted_len_at] = @intCast(rec.extent),
                 .half => {
@@ -590,9 +590,9 @@ fn writeRecord(out: []u8, rec: Record, items: []const Item, pool: []const u8) us
         .reference => {
             out[0] = lead.reference_first | page;
             out[list_count_at] = reference_items;
-            out[list_tag_at] = oidTag(form);
-            if (!oidWritten(form)) return reference_oid_at;
-            return reference_oid_at + putOid(out, reference_oid_at, rec.value, isWide(rec.value, form));
+            out[list_tag_at] = oidTag(flags);
+            if (!oidWritten(flags)) return reference_oid_at;
+            return reference_oid_at + putOid(out, reference_oid_at, rec.value, isWide(rec.value, flags));
         },
         .token => {
             out[0] = @intCast(rec.value);
@@ -658,12 +658,12 @@ const four_values = 4;
 pub fn valuesCalledFor(records: []const Record) u64 {
     var n: u64 = 0;
     for (records) |rec| {
-        const form = rec.flags;
+        const flags = rec.flags;
         switch (rec.shape) {
-            .object, .reference => if (form.bare_oid) {
+            .object, .reference => if (flags.bare_oid) {
                 n += 1;
             },
-            .number => if (rec.extent == 0 and !form.one and std.mem.indexOfScalar(u16, &four_value_ids, rec.id) != null) {
+            .number => if (rec.extent == 0 and !flags.one and std.mem.indexOfScalar(u16, &four_value_ids, rec.id) != null) {
                 n += four_values;
             },
             else => {},
@@ -682,10 +682,10 @@ pub fn recordExtents(list: *std.ArrayList(api.Extent), records: []const Record, 
         try list.append(gpa, .{ .table = .record, .field_index = .none, .row = .of(r), .at = @intCast(pos), .len = @intCast(n) });
         if (rec.shape == .bytes and rec.extent != 0) try list.append(gpa, .{ .table = .record, .field_index = .of(schema.field(.record, .value)), .row = .of(r), .at = @intCast(pos + countedHead(rec)), .len = rec.extent });
         if (rec.shape == .list) {
-            const form = rec.flags;
-            var at: u64 = pos + @as(u64, if (form.short_list) list_items_at else list_tag_at);
+            const flags = rec.flags;
+            var at: u64 = pos + @as(u64, if (flags.short_list) list_items_at else list_tag_at);
             for (items[rec.value..][0..rec.extent], 0..) |item, k| {
-                const item_len: u64 = if (form.short_list) short_item_len else itemLen(item);
+                const item_len: u64 = if (flags.short_list) short_item_len else itemLen(item);
                 try list.append(gpa, .{ .table = .item, .field_index = .none, .row = .of(rec.value + k), .at = @intCast(at), .len = @intCast(item_len) });
                 at += item_len;
             }

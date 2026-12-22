@@ -9,7 +9,7 @@ const be16 = types.be16;
 const be32 = types.be32;
 const Builder = @import("../builder.zig").Builder;
 const gpa = doc_file.gpa;
-const Out = types.Out;
+const BodyWriter = types.BodyWriter;
 
 pub const pre86_inline_heap_types = api.HeapTypeListForm.@"inline";
 
@@ -43,7 +43,7 @@ pub fn canonicalWord(data: []const u8, at: usize) ?Word {
     return w;
 }
 
-pub fn putPacked(out: *Out, v: u32) error{OutOfMemory}!void {
+pub fn putPacked(out: *BodyWriter, v: u32) error{OutOfMemory}!void {
     if (v < packed_word.long_flag) return types.put16(out, v);
     return types.put32(out, v | packed_word.long_bit);
 }
@@ -94,7 +94,7 @@ pub fn decodeMap(b: *Builder, data: []const u8, base: u32, section: u32, file_po
     return index;
 }
 
-pub fn encodeMap(v: *const types.View, pools: []const api.TypePool, entries: []const api.TypeMapEntry, m: api.TypeMap, out: *Out) error{ OutOfMemory, Invalid }!void {
+pub fn encodeMap(v: *const types.View, pools: []const api.TypePool, entries: []const api.TypeMapEntry, m: api.TypeMap, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
     const run = m.entries.of(entries);
     const entries_first = m.entries.first.index();
     switch (m.form) {
@@ -155,7 +155,7 @@ pub fn decodeHeapTypes(b: *Builder, data: []const u8, base: u32, section: u32) t
     return index;
 }
 
-pub fn encodeHeapTypes(v: *const types.View, pools: []const api.TypePool, h: api.HeapTypeList, out: *Out) error{ OutOfMemory, Invalid }!void {
+pub fn encodeHeapTypes(v: *const types.View, pools: []const api.TypePool, h: api.HeapTypeList, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
     switch (h.form) {
         .word => try types.put16(out, h.a),
         .compact => {

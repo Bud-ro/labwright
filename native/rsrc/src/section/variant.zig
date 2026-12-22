@@ -13,7 +13,7 @@ const icon_edit = @import("icon_edit.zig");
 const Builder = @import("../builder.zig").Builder;
 const Span = api.Span;
 const gpa = doc_file.gpa;
-const Out = types.Out;
+const BodyWriter = types.BodyWriter;
 
 const word = 4;
 const head_len = 2 * word;
@@ -131,27 +131,27 @@ fn framed(f: *const Frame, start: usize) error{OutOfMemory}!?Framed {
     return .{ .row = root.row, .end = at };
 }
 
-pub const Tables = struct {
-    t: *const types.View,
+pub const VariantRows = struct {
+    view: *const types.View,
     variants: []const api.Variant,
     pools: []const api.TypePool,
     edits: []const api.IconEdit,
     layers: []const api.IconLayer,
 };
 
-fn encodeBody(tb: Tables, row: u32, nested: bool, out: *Out) error{ OutOfMemory, Invalid }!u32 {
+fn encodeBody(tb: VariantRows, row: u32, nested: bool, out: *BodyWriter) error{ OutOfMemory, Invalid }!u32 {
     if (row >= tb.variants.len) return error.Invalid;
     const x = tb.variants[row];
     if (nested and x.attributes.count != 0) return error.Invalid;
     const p = x.pool.get(tb.pools) orelse return error.Invalid;
     if (x.attributes.count != 0 and (!x.attributes.first.is(row + 1) or x.attributes.get(tb.variants) == null)) return error.Invalid;
     if (p.grammar != .variant or p.top_types.count > max_top) return error.Invalid;
-    const top_types = p.top_types.get(tb.t.words) orelse return error.Invalid;
-    if (p.types.get(tb.t.types) == null) return error.Invalid;
+    const top_types = p.top_types.get(tb.view.words) orelse return error.Invalid;
+    if (p.types.get(tb.view.types) == null) return error.Invalid;
     try types.put32(out, @backingInt(x.version));
     const pool_at = out.at();
     try types.put32(out, p.types.count);
-    try types.encodeRun(tb.t, out, p.types.first.index(), p.types.count, .variant);
+    try types.encodeRun(tb.view, out, p.types.first.index(), p.types.count, .variant);
     try maps.putPacked(out, p.top_types.count);
     for (top_types, p.top_types.first.index()..) |w, i| {
         const at = out.at();
@@ -160,26 +160,26 @@ fn encodeBody(tb: Tables, row: u32, nested: bool, out: *Out) error{ OutOfMemory,
     }
     try out.mark(.type_pool, x.pool.index(), pool_at);
     const data_at = out.at();
-    try out.appendSlice(gpa, tb.t.bytesOf(x.data));
+    try out.appendSlice(gpa, tb.view.bytesOf(x.data));
     try out.markField(.variant, row, .data, data_at);
     if (x.icon_edit.index()) |edit| {
         if (edit >= tb.edits.len) return error.Invalid;
-        try icon_edit.encode(.{ .v = tb.t, .edits = tb.edits, .layers = tb.layers }, edit, out);
+        try icon_edit.encode(.{ .view = tb.view, .edits = tb.edits, .layers = tb.layers }, edit, out);
     }
     const classed_at = out.at();
-    try out.appendSlice(gpa, tb.t.bytesOf(x.classed));
+    try out.appendSlice(gpa, tb.view.bytesOf(x.classed));
     try out.markField(.variant, row, .classed, classed_at);
     try types.put32(out, x.attributes.count);
     return x.attributes.count;
 }
 
-pub fn encode(tb: Tables, row: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
+pub fn encode(tb: VariantRows, row: u32, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
     const attributes = try encodeBody(tb, row, false, out);
     for (row + 1..row + 1 + attributes) |a| {
         const name = tb.variants[a].name;
         const at = out.at();
         try types.put32(out, name.len);
-        try out.appendSlice(gpa, tb.t.bytesOf(name));
+        try out.appendSlice(gpa, tb.view.bytesOf(name));
         try out.markField(.variant, @intCast(a), .name, out.at() - name.len);
         _ = try encodeBody(tb, @intCast(a), true, out);
         try out.mark(.variant, @intCast(a), at);

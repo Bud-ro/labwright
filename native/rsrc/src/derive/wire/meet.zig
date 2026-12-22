@@ -6,13 +6,13 @@ const graph = @import("../graph.zig");
 const cat = @import("../../catalog/classes.zig");
 const route = @import("route.zig");
 const primitives = @import("../../catalog/primitives.zig");
-const Ctx = graph.Ctx;
+const ObjectGraph = graph.ObjectGraph;
 const Point = route.Point;
 const none = api.none;
 
 pub const Partial = struct { x: ?i32, y: ?i32 };
 
-pub fn iconKey(c: *const Ctx, r: u32) ?i64 {
+pub fn iconKey(c: *const ObjectGraph, r: u32) ?i64 {
     if (c.facts[r].prim_res) |id| return id;
     if (singleOp(c.class(r))) return -@as(i64, @backingInt(c.class(r)));
     return null;
@@ -25,12 +25,12 @@ fn singleOp(code: cat.DiagramClass) bool {
     };
 }
 
-pub fn primitiveAttach(c: *const Ctx, e: u32) ?Point {
+pub fn primitiveAttach(c: *const ObjectGraph, e: u32) ?Point {
     const t = primitiveTerminal(c, e) orelse return null;
     return .{ .x = t.x orelse return null, .y = t.y orelse return null };
 }
 
-pub fn primitiveTerminal(c: *const Ctx, e: u32) ?Partial {
+pub fn primitiveTerminal(c: *const ObjectGraph, e: u32) ?Partial {
     if (e == none or c.class(e) != .terminal_holder) return null;
     const p = c.parent(e);
     if (p == none) return null;

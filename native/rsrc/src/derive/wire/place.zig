@@ -8,7 +8,7 @@ const route = @import("route.zig");
 const attach = @import("../attach.zig");
 const meet = @import("meet.zig");
 const wires = @import("wires.zig");
-const Ctx = graph.Ctx;
+const ObjectGraph = graph.ObjectGraph;
 const Rect = graph.Rect;
 const Point = route.Point;
 const gpa = doc_file.gpa;
@@ -19,7 +19,7 @@ const container_min = 17;
 const three_points = 3;
 const four_points = 4;
 
-pub fn wrapRects(c: *const Ctx, shell: u32, out: *std.ArrayList(Rect)) error{OutOfMemory}!void {
+pub fn wrapRects(c: *const ObjectGraph, shell: u32, out: *std.ArrayList(Rect)) error{OutOfMemory}!void {
     var it = c.children(shell);
     wraps: while (it.next()) |w| {
         if (c.class(w) != .chrome) continue;
@@ -38,7 +38,7 @@ fn contains(outer: Rect, inner: Rect) bool {
     return outer.left <= inner.left and outer.top <= inner.top and outer.right >= inner.right and outer.bottom >= inner.bottom;
 }
 
-fn largestContainerArea(c: *const Ctx, shell: u32, part: Rect) i64 {
+fn largestContainerArea(c: *const ObjectGraph, shell: u32, part: Rect) i64 {
     var best: i64 = -1;
     var it = c.children(shell);
     while (it.next()) |k| {
@@ -98,9 +98,9 @@ fn axisStep(horizontal: bool, s: i32) Point {
 }
 
 const Placer = struct {
-    c: *const Ctx,
+    c: *const ObjectGraph,
     x: *const attach.Index,
-    w: *wires.Out,
+    w: *wires.Wires,
     heap: *const Heap,
     pts: std.ArrayList(Point) = .empty,
     legs: std.ArrayList(Point) = .empty,
@@ -571,11 +571,11 @@ fn pointOf(q: Point) api.table.Point(i32) {
     return .{ .x = q.x, .y = q.y };
 }
 
-fn tableBytes(c: *const Ctx, row: u32, buf: *[4]u8) ?[]const u8 {
+fn tableBytes(c: *const ObjectGraph, row: u32, buf: *[4]u8) ?[]const u8 {
     return wires.tableBytes(c, row, buf);
 }
 
-pub fn finish(c: *const Ctx, x: *const attach.Index, w: *wires.Out, drawn: []const bool) error{OutOfMemory}!void {
+pub fn finish(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Wires, drawn: []const bool) error{OutOfMemory}!void {
     var heaps: std.AutoHashMapUnmanaged(u32, Heap) = .empty;
     defer {
         var it = heaps.valueIterator();

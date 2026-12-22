@@ -1,4 +1,4 @@
-//! The object graph that the diagram derivations read (`Ctx`): what each object's records say of it,
+//! The object graph that the diagram derivations read (`ObjectGraph`): what each object's records say of it,
 //! its children and references, and lookup by oid. One is built per document and shared by the groups
 //! that read it.
 
@@ -112,7 +112,7 @@ pub fn integerFormat(bytes: []const u8) bool {
 
 const Range = struct { first: u32, end: u32, kind: u8 };
 
-pub const Ctx = struct {
+pub const ObjectGraph = struct {
     doc: *const Doc,
     objects: []const api.Object,
     references: []const api.Reference,
@@ -126,7 +126,7 @@ pub const Ctx = struct {
     by_oid: std.AutoHashMapUnmanaged(u32, u32) = .empty,
     pre86_without_terms: bool,
 
-    fn deinit(c: *Ctx) void {
+    fn deinit(c: *ObjectGraph) void {
         gpa.free(c.facts);
         gpa.free(c.ranges);
         gpa.free(c.range_of);
@@ -135,73 +135,73 @@ pub const Ctx = struct {
         c.by_oid.deinit(gpa);
     }
 
-    pub fn class(c: *const Ctx, r: u32) cat.DiagramClass {
+    pub fn class(c: *const ObjectGraph, r: u32) cat.DiagramClass {
         return cat.diagramClass(@backingInt(c.objects[r].class_code));
     }
 
-    pub fn panelClass(c: *const Ctx, r: u32) cat.PanelClass {
+    pub fn panelClass(c: *const ObjectGraph, r: u32) cat.PanelClass {
         return cat.panelClass(@backingInt(c.objects[r].class_code));
     }
 
-    pub fn isDiagram(c: *const Ctx, r: u32) bool {
+    pub fn isDiagram(c: *const ObjectGraph, r: u32) bool {
         return c.objects[r].heap == .diagram;
     }
 
-    pub fn parent(c: *const Ctx, r: u32) u32 {
+    pub fn parent(c: *const ObjectGraph, r: u32) u32 {
         return c.objects[r].parent.index() orelse none;
     }
 
-    pub fn children(c: *const Ctx, r: u32) Children {
+    pub fn children(c: *const ObjectGraph, r: u32) Children {
         return .{ .objects = c.objects, .at = r + 1, .end = c.objects[r].end };
     }
 
-    pub fn typeOf(c: *const Ctx, r: u32) u32 {
+    pub fn typeOf(c: *const ObjectGraph, r: u32) u32 {
         return c.objects[r].type.index() orelse none;
     }
 
-    pub fn endType(c: *const Ctx, r: u32) u32 {
+    pub fn endType(c: *const ObjectGraph, r: u32) u32 {
         if (r == none) return none;
         if (c.objects[r].type != .none) return c.typeOf(r);
         var parts = c.children(r);
         return if (parts.next()) |part| c.typeOf(part) else none;
     }
 
-    pub fn find(c: *const Ctx, oid: u32) u32 {
+    pub fn find(c: *const ObjectGraph, oid: u32) u32 {
         return c.by_oid.get(oid) orelse none;
     }
 
-    pub fn findNear(c: *const Ctx, r: u32, oid: u32) u32 {
+    pub fn findNear(c: *const ObjectGraph, r: u32, oid: u32) u32 {
         const t = c.find(oid);
         if (t == none or c.range_of[t] != c.range_of[r]) return none;
         return t;
     }
 
-    pub fn refs(c: *const Ctx, r: u32) []const u32 {
+    pub fn refs(c: *const ObjectGraph, r: u32) []const u32 {
         return c.ref_rows[c.ref_start[r]..c.ref_start[r + 1]];
     }
 
-    pub fn refsOf(c: *const Ctx, r: u32, kind: cat.ReferenceId) RefIter {
+    pub fn refsOf(c: *const ObjectGraph, r: u32, kind: cat.ReferenceId) RefIter {
         return .{ .c = c, .list = c.refs(r), .kind = kind };
     }
 
-    pub fn firstRef(c: *const Ctx, r: u32, kind: cat.ReferenceId) ?u32 {
+    pub fn firstRef(c: *const ObjectGraph, r: u32, kind: cat.ReferenceId) ?u32 {
         var it = c.refsOf(r, kind);
         return it.next();
     }
 
-    pub fn hasRef(c: *const Ctx, r: u32, kind: cat.ReferenceId, oid: u32) bool {
+    pub fn hasRef(c: *const ObjectGraph, r: u32, kind: cat.ReferenceId, oid: u32) bool {
         var it = c.refsOf(r, kind);
         while (it.next()) |t| if (t == oid) return true;
         return false;
     }
 
-    pub fn bounds(c: *const Ctx, r: u32) ?Rect {
+    pub fn bounds(c: *const ObjectGraph, r: u32) ?Rect {
         const o = c.objects[r];
         if (!o.has_bounds.set) return null;
         return .{ .left = o.bounds.left, .top = o.bounds.top, .right = o.bounds.right, .bottom = o.bounds.bottom };
     }
 
-    pub fn boundedOwner(c: *const Ctx, r: u32) u32 {
+    pub fn boundedOwner(c: *const ObjectGraph, r: u32) u32 {
         var at = r;
         while (at != none) : (at = c.parent(at)) {
             if (c.objects[at].has_bounds.set) return at;
@@ -209,13 +209,13 @@ pub const Ctx = struct {
         return none;
     }
 
-    pub fn boundedOwnerBounds(c: *const Ctx, r: u32) ?Rect {
+    pub fn boundedOwnerBounds(c: *const ObjectGraph, r: u32) ?Rect {
         if (r == none) return null;
         const at = c.boundedOwner(r);
         return if (at == none) null else c.bounds(at);
     }
 
-    fn shownLabel(c: *const Ctx, r: u32) ?u32 {
+    fn shownLabel(c: *const ObjectGraph, r: u32) ?u32 {
         var it = c.children(r);
         while (it.next()) |k| {
             if (c.class(k) != .text_label) continue;
@@ -225,7 +225,7 @@ pub const Ctx = struct {
         return null;
     }
 
-    pub fn body(c: *const Ctx, r: u32) ?Rect {
+    pub fn body(c: *const ObjectGraph, r: u32) ?Rect {
         const b = c.bounds(r) orelse return null;
         const label = c.shownLabel(r) orelse return b;
         const l = c.bounds(label) orelse return b;
@@ -245,26 +245,26 @@ pub const Ctx = struct {
         return if (clipped.positive()) clipped else b;
     }
 
-    pub fn recordBytes(c: *const Ctx, row: u32) []const u8 {
+    pub fn recordBytes(c: *const ObjectGraph, row: u32) []const u8 {
         const rec = c.records[row];
         return c.pool[rec.value..][0..rec.extent];
     }
 
-    fn labelText(c: *const Ctx, r: u32) []const u8 {
+    fn labelText(c: *const ObjectGraph, r: u32) []const u8 {
         const s = c.objects[r].label;
         return c.pool[s.at..][0..s.len];
     }
 
-    pub fn trimmedLabelSpan(c: *const Ctx, r: u32) api.table.TextSpan {
+    pub fn trimmedLabelSpan(c: *const ObjectGraph, r: u32) api.table.TextSpan {
         return .of(trimmedSpan(c, c.objects[r].label));
     }
 
-    pub fn trimmedLabel(c: *const Ctx, r: u32) []const u8 {
+    pub fn trimmedLabel(c: *const ObjectGraph, r: u32) []const u8 {
         return std.mem.trim(u8, c.labelText(r), &std.ascii.whitespace);
     }
 };
 
-pub fn trimmedSpan(c: *const Ctx, s: anytype) Span {
+pub fn trimmedSpan(c: *const ObjectGraph, s: anytype) Span {
     var at = s.at;
     var len = s.len;
     while (len != 0 and std.ascii.isWhitespace(c.pool[at])) {
@@ -289,7 +289,7 @@ const Children = struct {
 };
 
 const RefIter = struct {
-    c: *const Ctx,
+    c: *const ObjectGraph,
     list: []const u32,
     kind: cat.ReferenceId,
     i: usize = 0,
@@ -308,7 +308,7 @@ fn numberValue(rec: api.Record) u32 {
     return if (rec.flags.one) 1 else rec.value;
 }
 
-fn intValue(c: *const Ctx, row: u32) ?u32 {
+fn intValue(c: *const ObjectGraph, row: u32) ?u32 {
     const rec = c.records[row];
     return if (rec.shape == .number) numberValue(rec) else null;
 }
@@ -323,7 +323,7 @@ fn rectOf(bytes: []const u8) Rect {
 
 const Scope = struct { end: u32, object: u32, capture: bool, array_index: bool = false };
 
-fn scanHeap(c: *Ctx, kind: api.HeapKind, first_record: u32, count: u32, next_object: *u32, scopes: *std.ArrayList(Scope)) error{OutOfMemory}!void {
+fn scanHeap(c: *ObjectGraph, kind: api.HeapKind, first_record: u32, count: u32, next_object: *u32, scopes: *std.ArrayList(Scope)) error{OutOfMemory}!void {
     scopes.clearRetainingCapacity();
     var capture_owner: u32 = none;
     var index_owner: u32 = none;
@@ -511,19 +511,19 @@ pub fn isFramed(code: cat.DiagramClass) bool {
     };
 }
 
-pub fn create(doc: *const Doc) error{OutOfMemory}!*Ctx {
-    const c = try gpa.create(Ctx);
+pub fn create(doc: *const Doc) error{OutOfMemory}!*ObjectGraph {
+    const c = try gpa.create(ObjectGraph);
     errdefer gpa.destroy(c);
     c.* = try init(doc, doc.held(.object), doc.held(.reference));
     return c;
 }
 
-pub fn destroy(c: *Ctx) void {
+pub fn destroy(c: *ObjectGraph) void {
     c.deinit();
     gpa.destroy(c);
 }
 
-fn init(doc: *const Doc, objects: []const api.Object, references: []const api.Reference) error{OutOfMemory}!Ctx {
+fn init(doc: *const Doc, objects: []const api.Object, references: []const api.Reference) error{OutOfMemory}!ObjectGraph {
     const n = objects.len;
     const facts = try gpa.alloc(Facts, n);
     errdefer gpa.free(facts);
@@ -537,7 +537,7 @@ fn init(doc: *const Doc, objects: []const api.Object, references: []const api.Re
     var ranges: std.ArrayList(Range) = .empty;
     errdefer ranges.deinit(gpa);
     const v = adopt.firstVersion(doc.held(.section), doc.held(.version), null);
-    var c: Ctx = .{
+    var c: ObjectGraph = .{
         .doc = doc,
         .objects = objects,
         .references = references,

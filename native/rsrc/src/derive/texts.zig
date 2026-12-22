@@ -7,7 +7,7 @@ const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
 const cat = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
-const Ctx = graph.Ctx;
+const ObjectGraph = graph.ObjectGraph;
 const Span = api.Span;
 const Kind = api.ObjectTextKind;
 const gpa = doc_file.gpa;
@@ -45,12 +45,12 @@ const Scope = struct { end: u32, object: u32, closed: bool, id: u16, slots: u32 
 
 const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false, first: usize = 0, start: u32 = 0, font: u32 = 0, color: ?u32 = null };
 
-pub const Out = struct {
+pub const Texts = struct {
     texts: []api.ObjectText,
     labels: []api.Label,
     runs: []api.TextRun,
 
-    pub fn deinit(o: *Out) void {
+    pub fn deinit(o: *Texts) void {
         gpa.free(o.texts);
         gpa.free(o.labels);
         gpa.free(o.runs);
@@ -58,7 +58,7 @@ pub const Out = struct {
 };
 
 const Walk = struct {
-    c: *const Ctx,
+    c: *const ObjectGraph,
     found: std.ArrayList(Found) = .empty,
     runs: std.ArrayList(Run) = .empty,
     runs_of: []RunSpan,
@@ -251,7 +251,7 @@ fn itemsWhole(bytes: []const u8) bool {
     return true;
 }
 
-fn items(c: *const Ctx, found: *std.ArrayList(Found)) error{OutOfMemory}!void {
+fn items(c: *const ObjectGraph, found: *std.ArrayList(Found)) error{OutOfMemory}!void {
     for (c.facts, 0..) |f, ri| {
         if (f.string_table == none) continue;
         const at = c.records[f.string_table].value;
@@ -267,7 +267,7 @@ fn items(c: *const Ctx, found: *std.ArrayList(Found)) error{OutOfMemory}!void {
     }
 }
 
-fn bubble(c: *const Ctx, found: []Found) error{OutOfMemory}!void {
+fn bubble(c: *const ObjectGraph, found: []Found) error{OutOfMemory}!void {
     const has = try gpa.alloc(u8, c.objects.len);
     defer gpa.free(has);
     @memset(has, 0);
@@ -295,7 +295,7 @@ fn bubble(c: *const Ctx, found: []Found) error{OutOfMemory}!void {
     }
 }
 
-pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
+pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Texts {
     const doc = c.doc;
     const n = c.objects.len;
     const runs_of = try gpa.alloc(RunSpan, n);

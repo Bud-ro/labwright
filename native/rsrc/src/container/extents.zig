@@ -123,7 +123,7 @@ pub fn extents(doc: *const Doc) Error![]api.Extent {
     }
     const sec_at = try gpa.alloc(u64, sections.len);
     defer gpa.free(sec_at);
-    const tb = types.Tables.ofDoc(doc, &p.devs.overrides);
+    const tb = types.RowSource.ofDoc(doc, &p.devs.overrides);
     var scopes: std.ArrayList(u32) = .empty;
     defer scopes.deinit(gpa);
     for (p.data_order) |r| {
@@ -141,7 +141,7 @@ pub fn extents(doc: *const Doc) Error![]api.Extent {
             },
             .file => {},
             else => if (adopt.isAdopted(s.body_table)) {
-                var out: adopt.Out = .{ .marks = &list, .base = @intCast(body) };
+                var out: adopt.BodyWriter = .{ .marks = &list, .base = @intCast(body) };
                 defer out.deinit(gpa);
                 adopt.encode(&tb, s.body_table, row, &out) catch |e| switch (e) {
                     error.OutOfMemory => return error.OutOfMemory,

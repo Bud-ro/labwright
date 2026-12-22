@@ -6,7 +6,7 @@ const api = @import("../../api.zig");
 const graph = @import("../graph.zig");
 const types = @import("../../section/types.zig");
 const wires = @import("wires.zig");
-const Ctx = graph.Ctx;
+const ObjectGraph = graph.ObjectGraph;
 const Code = types.Code;
 const none = api.none;
 
@@ -22,7 +22,7 @@ pub const Types = struct {
     texts: []const api.Text,
     pool: []const u8,
 
-    pub fn of(c: *const Ctx) Types {
+    pub fn of(c: *const ObjectGraph) Types {
         return .{ .types = c.doc.held(.type), .pools = c.doc.held(.type_pool), .words = c.doc.held(.word), .texts = c.doc.held(.text), .pool = c.pool };
     }
 
@@ -194,11 +194,11 @@ const Ends = struct {
     }
 };
 
-fn typeOf(c: *const Ctx, row: u32) u32 {
+fn typeOf(c: *const ObjectGraph, row: u32) u32 {
     return if (row == none) none else c.typeOf(row);
 }
 
-fn cluster(c: *const Ctx, t: *const Types, end: u32, array: bool) u32 {
+fn cluster(c: *const ObjectGraph, t: *const Types, end: u32, array: bool) u32 {
     var row = end;
     for (0..parent_steps) |step| {
         if (row == none) return none;
@@ -214,7 +214,7 @@ fn cluster(c: *const Ctx, t: *const Types, end: u32, array: bool) u32 {
     return none;
 }
 
-fn partsDims(c: *const Ctx, t: *const Types, ends: []const u32) ?u32 {
+fn partsDims(c: *const ObjectGraph, t: *const Types, ends: []const u32) ?u32 {
     var answer: ?u32 = null;
     for (ends) |e| {
         var it = c.children(e);
@@ -229,7 +229,7 @@ fn partsDims(c: *const Ctx, t: *const Types, ends: []const u32) ?u32 {
     return null;
 }
 
-fn classOf(c: *const Ctx, t: *const Types, e: u32, array: bool) ?struct { own: u32, class: u32 } {
+fn classOf(c: *const ObjectGraph, t: *const Types, e: u32, array: bool) ?struct { own: u32, class: u32 } {
     var row = e;
     var it = c.children(e);
     while (row != none) : (row = it.next() orelse none) {
@@ -241,7 +241,7 @@ fn classOf(c: *const Ctx, t: *const Types, e: u32, array: bool) ?struct { own: u
     return null;
 }
 
-fn refnum(c: *const Ctx, t: *const Types, ends: []const u32, recorded: ?u32) Reading {
+fn refnum(c: *const ObjectGraph, t: *const Types, ends: []const u32, recorded: ?u32) Reading {
     const d = recorded orelse partsDims(c, t, ends);
     const array = (d orelse 0) > 0;
     var first: ?@TypeOf(classOf(c, t, 0, false).?) = null;
@@ -256,7 +256,7 @@ fn refnum(c: *const Ctx, t: *const Types, ends: []const u32, recorded: ?u32) Rea
     return .{ .type = refnumDimsRow(c, t, ends, recorded, d) };
 }
 
-fn refnumDimsRow(c: *const Ctx, t: *const Types, ends: []const u32, recorded: ?u32, d: ?u32) u32 {
+fn refnumDimsRow(c: *const ObjectGraph, t: *const Types, ends: []const u32, recorded: ?u32, d: ?u32) u32 {
     const dims = d orelse return none;
     if (recorded == null) {
         for (ends) |e| {
@@ -268,7 +268,7 @@ fn refnumDimsRow(c: *const Ctx, t: *const Types, ends: []const u32, recorded: ?u
     return none;
 }
 
-fn scalar(c: *const Ctx, t: *const Types, ends: []const u32) Reading {
+fn scalar(c: *const ObjectGraph, t: *const Types, ends: []const u32) Reading {
     var out: Reading = .{};
     var first: u32 = none;
     for (ends) |e| {
@@ -283,7 +283,7 @@ fn scalar(c: *const Ctx, t: *const Types, ends: []const u32) Reading {
     return out;
 }
 
-fn matching(c: *const Ctx, t: *const Types, ends: []const u32, code: Code, array: bool) u32 {
+fn matching(c: *const ObjectGraph, t: *const Types, ends: []const u32, code: Code, array: bool) u32 {
     for (ends) |e| {
         const own = c.endType(e);
         const base = t.through(if (array) t.element(own) else own);
@@ -294,7 +294,7 @@ fn matching(c: *const Ctx, t: *const Types, ends: []const u32, code: Code, array
 
 const Reading = struct { type: u32 = none, disagree: bool = false };
 
-pub fn wireType(c: *const Ctx, t: *const Types, wire: api.Wire, ends: []const api.WireEnd) Reading {
+pub fn wireType(c: *const ObjectGraph, t: *const Types, wire: api.Wire, ends: []const api.WireEnd) Reading {
     if (!wire.flags.has_type_code) return .{};
     var order: Ends = .{};
     if (wire.source.index()) |source| order.add(ends[source - wire.ends.first.index()].object);
@@ -302,13 +302,13 @@ pub fn wireType(c: *const Ctx, t: *const Types, wire: api.Wire, ends: []const ap
     return read(c, t, wire, order.slice());
 }
 
-pub fn endType(c: *const Ctx, t: *const Types, wire: api.Wire, end: api.WireEnd) u32 {
+pub fn endType(c: *const ObjectGraph, t: *const Types, wire: api.Wire, end: api.WireEnd) u32 {
     const object = end.object.index() orelse return none;
     if (!wire.flags.has_type_code) return none;
     return read(c, t, wire, &.{object}).type;
 }
 
-fn read(c: *const Ctx, t: *const Types, wire: api.Wire, list: []const u32) Reading {
+fn read(c: *const ObjectGraph, t: *const Types, wire: api.Wire, list: []const u32) Reading {
     const recorded: ?u32 = if (wire.flags.has_dimensions) wire.dimensions else null;
     const array = (recorded orelse 0) > 0;
     const code = types.codeOf(wire.type_code);

@@ -9,7 +9,7 @@ const attach = @import("../attach.zig");
 const wires = @import("wires.zig");
 const carrier = @import("carrier.zig");
 const types = @import("../../section/types.zig");
-const Ctx = graph.Ctx;
+const ObjectGraph = graph.ObjectGraph;
 const gpa = doc_file.gpa;
 const none = api.none;
 
@@ -76,7 +76,7 @@ fn routeMeetings(j: *const Joiner, path: wires.Path, nodes: []const wires.PathNo
     }
 }
 
-pub fn join(c: *const Ctx, x: *const attach.Index, w: *wires.Out, visible: []const bool, terminals: []const api.Terminal) error{OutOfMemory}!void {
+pub fn join(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Wires, visible: []const bool, terminals: []const api.Terminal) error{OutOfMemory}!void {
     const n = w.wires.items.len;
     if (n == 0) return;
     const scratch = try gpa.alloc(u32, 2 * n);

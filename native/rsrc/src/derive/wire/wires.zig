@@ -12,7 +12,7 @@ const meet = @import("meet.zig");
 const structures = @import("../structures.zig");
 const nodes = @import("../nodes.zig");
 const types = @import("../../section/types.zig");
-const Ctx = graph.Ctx;
+const ObjectGraph = graph.ObjectGraph;
 const Rect = graph.Rect;
 const Point = route.Point;
 const gpa = doc_file.gpa;
@@ -40,7 +40,7 @@ pub fn arrayDims(kind: u32) ?u32 {
     return if (depth < base) null else depth - base;
 }
 
-pub const Out = struct {
+pub const Wires = struct {
     wires: std.ArrayList(api.Wire) = .empty,
     ends: std.ArrayList(api.WireEnd) = .empty,
     segments: std.ArrayList(api.WireSegment) = .empty,
@@ -49,7 +49,7 @@ pub const Out = struct {
     wire_of: []u32 = &.{},
     unknown_dims: u32 = 0,
 
-    pub fn deinit(o: *Out) void {
+    pub fn deinit(o: *Wires) void {
         o.wires.deinit(gpa);
         o.ends.deinit(gpa);
         o.segments.deinit(gpa);
@@ -349,7 +349,7 @@ fn endRow(x: *const attach.Index, w: u32, e: u32, oid: u32) api.WireEnd {
     return row;
 }
 
-pub fn tableBytes(c: *const Ctx, row: u32, buf: *[4]u8) ?[]const u8 {
+pub fn tableBytes(c: *const ObjectGraph, row: u32, buf: *[4]u8) ?[]const u8 {
     if (row == none) return null;
     const rec = c.records[row];
     switch (rec.shape) {
@@ -363,8 +363,8 @@ pub fn tableBytes(c: *const Ctx, row: u32, buf: *[4]u8) ?[]const u8 {
     }
 }
 
-pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out) error{OutOfMemory}!Out {
-    var o: Out = .{};
+pub fn build(c: *const ObjectGraph, x: *const attach.Index, s: *const structures.Structures) error{OutOfMemory}!Wires {
+    var o: Wires = .{};
     errdefer o.deinit();
     o.wire_of = try gpa.alloc(u32, c.objects.len);
     @memset(o.wire_of, none);

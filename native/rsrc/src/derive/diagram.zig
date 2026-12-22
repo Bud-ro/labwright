@@ -25,20 +25,20 @@ const Block = doc_file.Block;
 const Table = api.Table;
 const gpa = doc_file.gpa;
 
-const Links = doc_file.Group(.links);
-const Summary = doc_file.Group(.summary);
-const Texts = doc_file.Group(.texts);
-const Structures = doc_file.Group(.structures);
-const Constants = doc_file.Group(.constants);
-pub const Graph = doc_file.Group(.graph);
+const LinkGroup = doc_file.Group(.links);
+const SummaryGroup = doc_file.Group(.summary);
+const TextGroup = doc_file.Group(.texts);
+const StructureGroup = doc_file.Group(.structures);
+const ConstantGroup = doc_file.Group(.constants);
+pub const GraphGroup = doc_file.Group(.graph);
 
 pub const Result = struct {
-    links: Links = .{},
-    summary: Summary = .{},
-    texts: Texts = .{},
-    structures: Structures = .{},
-    constants: Constants = .{},
-    graph: Graph = .{},
+    links: LinkGroup = .{},
+    summary: SummaryGroup = .{},
+    texts: TextGroup = .{},
+    structures: StructureGroup = .{},
+    constants: ConstantGroup = .{},
+    graph: GraphGroup = .{},
 
     pub fn release(r: *Result) void {
         r.links.release();
@@ -56,34 +56,34 @@ fn block(comptime T: type, items: []const T) error{OutOfMemory}!*Block {
     return Block.fromSlice(T, owned);
 }
 
-fn linkBlocks(doc: *const Doc, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!Links {
-    var out: Links = .{};
+fn linkBlocks(doc: *const Doc, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!LinkGroup {
+    var out: LinkGroup = .{};
     errdefer out.release();
     out.put(.link_name, try Block.fromSlice(api.LinkName, try paths.names(doc)));
     out.put(.link_path, try Block.fromSlice(api.LinkPath, try paths.build(doc, texts)));
     return out;
 }
 
-pub fn links(doc: *const Doc) error{OutOfMemory}!Links {
+pub fn links(doc: *const Doc) error{OutOfMemory}!LinkGroup {
     var texts: std.ArrayList(api.Text) = .empty;
     defer texts.deinit(gpa);
     return linkBlocks(doc, &texts);
 }
 
-fn summaryBlocks(doc: *const Doc, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!Summary {
-    var out: Summary = .{};
+fn summaryBlocks(doc: *const Doc, texts: *std.ArrayList(api.Text)) error{OutOfMemory}!SummaryGroup {
+    var out: SummaryGroup = .{};
     out.put(.summary, try block(api.Summary, &.{try summary.build(doc, doc.held(.object), texts)}));
     return out;
 }
 
-fn textBlocks(ctx: *const graph.Ctx) error{OutOfMemory}!Texts {
+fn textBlocks(ctx: *const graph.ObjectGraph) error{OutOfMemory}!TextGroup {
     var t = try texts_file.build(ctx);
     defer t.deinit();
     return textBlocksOf(&t);
 }
 
-fn textBlocksOf(t: *const texts_file.Out) error{OutOfMemory}!Texts {
-    var out: Texts = .{};
+fn textBlocksOf(t: *const texts_file.Texts) error{OutOfMemory}!TextGroup {
+    var out: TextGroup = .{};
     errdefer out.release();
     out.put(.object_text, try block(api.ObjectText, t.texts));
     out.put(.label, try block(api.Label, t.labels));
@@ -91,8 +91,8 @@ fn textBlocksOf(t: *const texts_file.Out) error{OutOfMemory}!Texts {
     return out;
 }
 
-fn structureBlocks(s: *const structures.Out) error{OutOfMemory}!Structures {
-    var out: Structures = .{};
+fn structureBlocks(s: *const structures.Structures) error{OutOfMemory}!StructureGroup {
+    var out: StructureGroup = .{};
     errdefer out.release();
     out.put(.structure, try block(api.Structure, s.structures.items));
     out.put(.frame, try block(api.Frame, s.frames.items));
@@ -100,19 +100,19 @@ fn structureBlocks(s: *const structures.Out) error{OutOfMemory}!Structures {
     return out;
 }
 
-fn constantBlocks(k: *const constants.Out) error{OutOfMemory}!Constants {
-    var out: Constants = .{};
+fn constantBlocks(k: *const constants.Constants) error{OutOfMemory}!ConstantGroup {
+    var out: ConstantGroup = .{};
     errdefer out.release();
     out.put(.constant, try block(api.Constant, k.rows));
     out.put(.derived_word, try block(api.Word, k.dims));
     return out;
 }
 
-pub fn textsOf(ctx: *const graph.Ctx) error{OutOfMemory}!Texts {
+pub fn textsOf(ctx: *const graph.ObjectGraph) error{OutOfMemory}!TextGroup {
     return textBlocks(ctx);
 }
 
-pub fn structuresOf(ctx: *const graph.Ctx) error{OutOfMemory}!Structures {
+pub fn structuresOf(ctx: *const graph.ObjectGraph) error{OutOfMemory}!StructureGroup {
     var s = try structures.build(ctx);
     defer s.deinit();
     return structureBlocks(&s);
@@ -120,7 +120,7 @@ pub fn structuresOf(ctx: *const graph.Ctx) error{OutOfMemory}!Structures {
 
 pub const Reach = enum { texts, all };
 
-pub fn compute(ctx: *const graph.Ctx, reach: Reach) error{OutOfMemory}!Result {
+pub fn compute(ctx: *const graph.ObjectGraph, reach: Reach) error{OutOfMemory}!Result {
     const doc = ctx.doc;
     var x = try attach.build(ctx);
     defer x.deinit();
@@ -184,7 +184,7 @@ fn settleEncoding(doc: *const Doc, out: *Result) error{OutOfMemory}!void {
     row.text_encoding_basis = @fromBackingInt(@backingInt(verdict.basis));
 }
 
-fn wireUp(ctx: *const graph.Ctx, x: *const attach.Index, s: *const structures.Out, k: *const constants.Out, p: *controls.Out, n: *nodes.Out, out: *Result) error{OutOfMemory}!void {
+fn wireUp(ctx: *const graph.ObjectGraph, x: *const attach.Index, s: *const structures.Structures, k: *const constants.Constants, p: *controls.Controls, n: *nodes.Nodes, out: *Result) error{OutOfMemory}!void {
     var w = try wires.build(ctx, x, s);
     defer w.deinit();
     for (w.ends.items) |*e| {

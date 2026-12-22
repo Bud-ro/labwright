@@ -19,7 +19,7 @@ const Tag = codes.Tag;
 const VersionWord = api.table.VersionWord;
 const Reason = rules.FaultReason;
 const gpa = doc_file.gpa;
-pub const Out = types.Out;
+pub const BodyWriter = types.BodyWriter;
 
 /// The kind of file that is a VI library.
 pub const library: api.Fourcc = .of("LVAR");
@@ -63,7 +63,7 @@ pub fn isAdopted(body_table: Table) bool {
     return std.mem.indexOfScalar(Table, &heads, body_table) != null;
 }
 
-pub fn encode(tb: *const types.Tables, t: Table, row: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
+pub fn encode(tb: *const types.RowSource, t: Table, row: u32, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
     const at = out.at();
     try encodeBody(tb, t, row, out);
     switch (t) {
@@ -73,15 +73,15 @@ pub fn encode(tb: *const types.Tables, t: Table, row: u32, out: *Out) error{ Out
     try out.mark(t, row, at);
 }
 
-fn encodeBody(tb: *const types.Tables, body_table: Table, row: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
+fn encodeBody(tb: *const types.RowSource, body_table: Table, row: u32, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
     switch (body_table) {
-        .type_pool => try types.encodePool(&tb.t, try tb.one(.type_pool, row), out),
-        .type_map => try maps.encodeMap(&tb.t, tb.get(.type_pool), tb.get(.type_map_entry), try tb.one(.type_map, row), out),
-        .heap_type_list => try maps.encodeHeapTypes(&tb.t, tb.get(.type_pool), try tb.one(.heap_type_list, row), out),
-        .data_space => try data_space.encode(&tb.t, try tb.one(.data_space, row), tb.get(.data_slot), out),
+        .type_pool => try types.encodePool(&tb.view, try tb.one(.type_pool, row), out),
+        .type_map => try maps.encodeMap(&tb.view, tb.get(.type_pool), tb.get(.type_map_entry), try tb.one(.type_map, row), out),
+        .heap_type_list => try maps.encodeHeapTypes(&tb.view, tb.get(.type_pool), try tb.one(.heap_type_list, row), out),
+        .data_space => try data_space.encode(&tb.view, try tb.one(.data_space, row), tb.get(.data_slot), out),
         .link_list => {
             if (row >= tb.get(.link_list).len) return error.Invalid;
-            const v: links.View = .{ .t = &tb.t, .lists = tb.get(.link_list), .links = tb.get(.link), .parts = tb.get(.link_part) };
+            const v: links.View = .{ .view = &tb.view, .lists = tb.get(.link_list), .links = tb.get(.link), .parts = tb.get(.link_part) };
             try links.encode(&v, row, out);
         },
         else => |t| try declared.encode(tb, t, row, out),
@@ -90,7 +90,7 @@ fn encodeBody(tb: *const types.Tables, body_table: Table, row: u32, out: *Out) e
 
 const Adopter = struct {
     b: *Builder,
-    out: Out = .{},
+    out: BodyWriter = .{},
     steps: u64 = data_space.max_steps,
     dropped: std.ArrayList(bool) = .empty,
 
@@ -127,7 +127,7 @@ const Adopter = struct {
         const data = c.b.pool.items[span.at..][0..span.len];
         c.out.clearRetainingCapacity();
         try c.out.ensureTotalCapacity(gpa, data.len);
-        const tb = types.Tables.ofBuilder(c.b);
+        const tb = types.RowSource.ofBuilder(c.b);
         const ok = if (encode(&tb, table, head, &c.out)) |_| std.mem.eql(u8, c.out.list.items, data) else |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.Invalid => false,

@@ -15,7 +15,7 @@ const Span = api.Span;
 const Fourcc = api.Fourcc;
 const Slot = api.LinkSlot;
 const gpa = doc_file.gpa;
-const Out = types.Out;
+const BodyWriter = types.BodyWriter;
 const VersionWord = api.table.VersionWord;
 
 pub const Name = struct { first: u32, count: u32 };
@@ -654,20 +654,20 @@ fn walkEntries(c: *Cursor, count: u32, start: usize) error{OutOfMemory}!?Walk {
     return .{ .links = done - 1, .stop = last_at };
 }
 
-fn entryHead(out: *Out, kind: Fourcc) error{OutOfMemory}!void {
+fn entryHead(out: *BodyWriter, kind: Fourcc) error{OutOfMemory}!void {
     try types.put16(out, entry.format);
     try types.put32(out, @backingInt(kind));
 }
 
 pub const View = struct {
-    t: *const types.View,
+    view: *const types.View,
     lists: []const api.LinkList,
     links: []const api.Link,
     parts: []const api.LinkPart,
 };
 
-pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
-    const tv = v.t;
+pub fn encode(v: *const View, row: u32, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
+    const tv = v.view;
     const l = v.lists[row];
     const start = out.list.items.len;
     try types.put16(out, l.version);

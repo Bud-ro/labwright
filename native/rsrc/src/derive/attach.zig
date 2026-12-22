@@ -7,7 +7,7 @@ const doc_file = @import("../doc.zig");
 const graph = @import("graph.zig");
 const cat = @import("../catalog/classes.zig");
 const route = @import("wire/route.zig");
-const Ctx = graph.Ctx;
+const ObjectGraph = graph.ObjectGraph;
 const Rect = graph.Rect;
 const Point = route.Point;
 const gpa = doc_file.gpa;
@@ -21,7 +21,7 @@ const strip_target_offset = 8;
 pub const DcoChild = struct { center: Point, wide_row: bool, rect: Rect };
 
 pub const Index = struct {
-    c: *const Ctx,
+    c: *const ObjectGraph,
     terminal_of: []u32,
     dco_of: []u32,
 
@@ -175,7 +175,7 @@ fn claim(index: []u32, key: u32, owner: u32) void {
     }
 }
 
-pub fn build(c: *const Ctx) error{OutOfMemory}!Index {
+pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Index {
     const n = c.objects.len;
     const terminal_of = try gpa.alloc(u32, n);
     errdefer gpa.free(terminal_of);
