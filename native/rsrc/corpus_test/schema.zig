@@ -11,15 +11,15 @@ pub const observed_law = "enum_values_observed";
 
 const all_tables = std.enums.values(Table)[0..Table.count].*;
 
-fn isEnumeration(comptime F: type) bool {
+fn isEnumeration(F: type) bool {
     return law.types.table.formOf(Table, F) == .enumeration;
 }
 
-fn isFlagSet(comptime F: type) bool {
+fn isFlagSet(F: type) bool {
     return law.types.table.formOf(Table, F) == .flags;
 }
 
-fn allowedMask(comptime E: type) ?u64 {
+fn allowedMask(E: type) ?u64 {
     var allowed: u64 = 0;
     for (@typeInfo(E).@"enum".field_values) |v| {
         if (v < 0 or v >= enum_limit) return null;
@@ -63,7 +63,7 @@ fn derivedEnumFieldsNamed(ctx: *Ctx) void {
     enumFieldsNamed(ctx, .derived);
 }
 
-fn fileContent(comptime F: type) bool {
+fn fileContent(F: type) bool {
     return (isEnumeration(F) or isFlagSet(F)) and F != law.types.Rule and F != law.types.FaultReason;
 }
 
@@ -93,7 +93,7 @@ const held: Held = blk: {
 
 const Value = struct { name: [:0]const u8, value: u64, flag: bool };
 
-fn valuesOf(comptime F: type) []const Value {
+fn valuesOf(F: type) []const Value {
     @setEvalBranchQuota(100_000);
     var out: []const Value = &.{};
     switch (@typeInfo(F)) {
@@ -108,7 +108,7 @@ fn valuesOf(comptime F: type) []const Value {
     return out;
 }
 
-fn typeName(comptime F: type) []const u8 {
+fn typeName(F: type) []const u8 {
     const full = @typeName(F);
     return full[if (std.mem.lastIndexOfScalar(u8, full, '.')) |dot| dot + 1 else 0..];
 }

@@ -190,7 +190,7 @@ pub fn catalogText(span: lw.CatalogSpan) []const u8 {
     return p[span.at..][0..span.len];
 }
 
-pub fn namer(comptime E: type) *const fn (u64) ?[]const u8 {
+pub fn namer(E: type) *const fn (u64) ?[]const u8 {
     return &struct {
         fn name(v: u64) ?[]const u8 {
             inline for (@typeInfo(E).@"enum".field_names, @typeInfo(E).@"enum".field_values) |n, x| if (x == v) return n;
@@ -236,7 +236,7 @@ pub fn inRun(row: anytype, first: anytype, n: u32) bool {
     return num(row) >= num(first) and num(row) - num(first) < n;
 }
 
-pub fn Children(comptime R: type) type {
+pub fn Children(R: type) type {
     return struct {
         items: []align(row_align) const R,
         at: u32,
@@ -251,7 +251,7 @@ pub fn Children(comptime R: type) type {
     };
 }
 
-pub fn children(comptime R: type, items: []align(row_align) const R, i: u32) Children(R) {
+pub fn children(R: type, items: []align(row_align) const R, i: u32) Children(R) {
     return .{ .items = items, .at = i + 1, .end = items[i].end };
 }
 

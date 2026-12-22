@@ -128,7 +128,7 @@ fn refuse(comptime t: Table, comptime field: std.meta.FieldEnum(api.Row(t)), row
     return .{ .table = t, .field_index = schema.field(t, field), .row = @intCast(row), .rule = rule, .reserved = .zero };
 }
 
-fn read(comptime T: type, row: []const u8, at: usize) T {
+fn read(T: type, row: []const u8, at: usize) T {
     return std.mem.readInt(T, row[at..][0..@sizeOf(T)], @import("builtin").cpu.arch.endian());
 }
 

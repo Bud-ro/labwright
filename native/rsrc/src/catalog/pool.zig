@@ -10,17 +10,17 @@ const primitives = @import("primitives.zig");
 const schema = @import("../schema.zig");
 const Table = api.Table;
 
-fn isText(comptime T: type) bool {
+fn isText(T: type) bool {
     return T == api.table.CatalogText;
 }
 
-fn textCount(comptime Row: type) usize {
+fn textCount(Row: type) usize {
     var n: usize = 0;
     for (@typeInfo(Row).@"struct".field_types) |t| n += @intFromBool(isText(t));
     return n;
 }
 
-pub fn Entry(comptime Row: type) type {
+pub fn Entry(Row: type) type {
     return struct { row: Row, texts: [textCount(Row)][]const u8 };
 }
 

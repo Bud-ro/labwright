@@ -256,11 +256,11 @@ fn kindOf(comptime name: []const u8) Kind {
     @compileError("gen_api does not know what declaration " ++ name ++ " is");
 }
 
-fn formOf(comptime T: type) table.Form(Table) {
+fn formOf(T: type) table.Form(Table) {
     return table.formOf(Table, T);
 }
 
-fn apiName(comptime T: type) ?[]const u8 {
+fn apiName(T: type) ?[]const u8 {
     @setEvalBranchQuota(100_000);
     inline for (decls) |name| {
         const v = declared(name);
@@ -269,7 +269,7 @@ fn apiName(comptime T: type) ?[]const u8 {
     return null;
 }
 
-fn intC(comptime T: type) []const u8 {
+fn intC(T: type) []const u8 {
     const i = @typeInfo(T).int;
     return switch (i.bits) {
         8, 16, 32, 64 => (if (i.signedness == .signed) "int" else "uint") ++ std.fmt.comptimePrint("{d}", .{i.bits}) ++ "_t",
@@ -277,7 +277,7 @@ fn intC(comptime T: type) []const u8 {
     };
 }
 
-fn intOf(comptime T: type) type {
+fn intOf(T: type) type {
     return switch (@typeInfo(T)) {
         .int => T,
         .@"enum" => |e| e.tag_type,
@@ -286,7 +286,7 @@ fn intOf(comptime T: type) type {
     };
 }
 
-fn cType(arena: std.mem.Allocator, comptime T: type) ![]const u8 {
+fn cType(arena: std.mem.Allocator, T: type) ![]const u8 {
     return switch (comptime formOf(T)) {
         .table => "lw_table",
         .void, .untyped => "void",
@@ -417,13 +417,13 @@ fn withSuffix(arena: std.mem.Allocator, raw: []const u8, prefix: []const u8, suf
     return std.fmt.allocPrint(arena, "{s}{s}{s}", .{ head, if (head.len != 0 and tail.len != 0) "; " else "", tail });
 }
 
-fn roleUnknown(comptime T: type, comptime member: []const u8) bool {
+fn roleUnknown(T: type, comptime member: []const u8) bool {
     if (!@hasDecl(T, "role_unknown")) return false;
     for (T.role_unknown) |v| if (std.mem.eql(u8, @tagName(v), member)) return true;
     return false;
 }
 
-fn marks(comptime T: type, comptime member: []const u8) []const u8 {
+fn marks(T: type, comptime member: []const u8) []const u8 {
     @setEvalBranchQuota(100_000);
     return if (roleUnknown(T, member)) "; role not known" else "";
 }
@@ -439,7 +439,7 @@ fn flagPrefix(arena: std.mem.Allocator, comptime name: []const u8) ![]const u8 {
     return std.fmt.allocPrint(arena, "{s}_FLAG_", .{full[0 .. full.len - "_FLAGS".len]});
 }
 
-fn writeForward(g: *Gen, comptime T: type) !void {
+fn writeForward(g: *Gen, T: type) !void {
     const name = comptime apiName(T) orelse "";
     if (comptime name.len == 0 or (kindOf(name) != .@"enum" and kindOf(name) != .flags)) return;
     const n = try cType(g.arena, T);
@@ -448,7 +448,7 @@ fn writeForward(g: *Gen, comptime T: type) !void {
     try g.emitted.put(g.arena, n, {});
 }
 
-fn forwardFor(g: *Gen, comptime T: type) !void {
+fn forwardFor(g: *Gen, T: type) !void {
     switch (@typeInfo(T)) {
         .pointer => |p| return forwardFor(g, p.child),
         .optional => |o| return forwardFor(g, o.child),
@@ -523,7 +523,7 @@ fn checkNames(g: *Gen) !void {
     }
 }
 
-fn declsOf(comptime T: type) []const [:0]const u8 {
+fn declsOf(T: type) []const [:0]const u8 {
     return switch (@typeInfo(T)) {
         inline .@"struct", .@"enum", .@"union", .@"opaque" => |x| x.decl_names,
         else => &.{},
@@ -780,7 +780,7 @@ fn spanPrefix(kind: table.SpanKind) []const u8 {
     };
 }
 
-fn writeStruct(g: *Gen, comptime name: []const u8, comptime S: type) !void {
+fn writeStruct(g: *Gen, comptime name: []const u8, S: type) !void {
     const out = g.out;
     const n = try cName(g.arena, name);
     const info = @typeInfo(S).@"struct";

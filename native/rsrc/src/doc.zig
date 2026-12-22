@@ -35,7 +35,7 @@ pub const Block = struct {
     bytes: []align(row_align) u8,
 
     /// DRAFT: A block that takes `items`; `items` are freed when the block cannot be made.
-    pub fn fromSlice(comptime T: type, items: []T) error{OutOfMemory}!*Block {
+    pub fn fromSlice(T: type, items: []T) error{OutOfMemory}!*Block {
         const block = gpa.create(Block) catch {
             gpa.free(items);
             return error.OutOfMemory;

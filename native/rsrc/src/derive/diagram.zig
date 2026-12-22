@@ -50,7 +50,7 @@ pub const Result = struct {
     }
 };
 
-fn block(comptime T: type, items: []const T) error{OutOfMemory}!*Block {
+fn block(T: type, items: []const T) error{OutOfMemory}!*Block {
     const owned = try gpa.alloc(T, items.len);
     @memcpy(owned, items);
     return Block.fromSlice(T, owned);

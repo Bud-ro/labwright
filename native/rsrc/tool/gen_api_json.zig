@@ -44,11 +44,11 @@ fn summaryEnd(text: []const u8) usize {
     return text.len;
 }
 
-fn bitsOf(comptime T: type) u16 {
+fn bitsOf(T: type) u16 {
     return @typeInfo(T).int.bits;
 }
 
-fn writeType(c: Ctx, comptime T: type) !void {
+fn writeType(c: Ctx, T: type) !void {
     const j = c.j;
     const form = comptime h.formOfType(T);
     try j.beginObject();
@@ -125,7 +125,7 @@ fn writeType(c: Ctx, comptime T: type) !void {
     try j.endObject();
 }
 
-fn indexCount(comptime F: type) usize {
+fn indexCount(F: type) usize {
     return switch (h.formOfType(F)) {
         .array => |a| a.names.len,
         else => 1,
@@ -137,7 +137,7 @@ fn contains(list: []const [:0]const u8, name: []const u8) bool {
     return false;
 }
 
-fn writeFields(c: Ctx, comptime owner: []const u8, comptime S: type, comptime meta: ?table.TableMeta(Table)) !void {
+fn writeFields(c: Ctx, comptime owner: []const u8, S: type, comptime meta: ?table.TableMeta(Table)) !void {
     const j = c.j;
     const info = @typeInfo(S).@"struct";
     try j.objectField("fields");
@@ -189,7 +189,7 @@ fn writeMeaning(c: Ctx, is: table.Meaning(Table)) !void {
     try c.j.endObject();
 }
 
-fn whenName(comptime S: type, comptime by: []const u8, value: u32) ?[]const u8 {
+fn whenName(S: type, comptime by: []const u8, value: u32) ?[]const u8 {
     const B = @FieldType(S, by);
     if (B == Table) return if (Table.of(@intCast(value))) |t| @tagName(t) else null;
     if (comptime h.formOfType(B) == .boolean) return if (value == 1) "true" else "false";
@@ -201,7 +201,7 @@ fn whenName(comptime S: type, comptime by: []const u8, value: u32) ?[]const u8 {
     return null;
 }
 
-fn writeSelector(c: Ctx, comptime S: type, comptime F: type, comptime sel: table.Selection(Table)) !void {
+fn writeSelector(c: Ctx, S: type, F: type, comptime sel: table.Selection(Table)) !void {
     const j = c.j;
     try j.objectField("selector");
     try j.beginObject();
@@ -293,7 +293,7 @@ fn writeFlags(c: Ctx, comptime name: []const u8) !void {
     try j.endObject();
 }
 
-fn writeBit(c: Ctx, comptime name: []const u8, comptime T: type, prefix: []const u8, comptime f: []const u8, bit: u16, alias: ?[]const u8) !void {
+fn writeBit(c: Ctx, comptime name: []const u8, T: type, prefix: []const u8, comptime f: []const u8, bit: u16, alias: ?[]const u8) !void {
     const j = c.j;
     try j.beginObject();
     try c.field("name", f);
@@ -433,7 +433,7 @@ fn groupOf(comptime t: Table) ?usize {
     return null;
 }
 
-fn handleOut(comptime P: type) bool {
+fn handleOut(P: type) bool {
     const outer = @typeInfo(@typeInfo(P).optional.child).pointer.child;
     return @typeInfo(outer) == .optional and h.formOfType(@typeInfo(@typeInfo(outer).optional.child).pointer.child) == .handle;
 }

@@ -317,7 +317,7 @@ pub const TopPosition = enum(u32) {
 };
 
 /// DRAFT: A key of catalog table `t`, held in `Backing`: an unsigned integer, or `Fourcc`.
-pub fn Key(comptime t: anytype, comptime Backing: type) type {
+pub fn Key(comptime t: anytype, Backing: type) type {
     const Int = if (Backing == Fourcc) u32 else Backing;
     return enum(Int) {
         _,
@@ -336,7 +336,7 @@ pub fn Key(comptime t: anytype, comptime Backing: type) type {
 }
 
 /// DRAFT: A boolean held in an unsigned integer of `T`: 0 for false, 1 for true.
-pub fn Bool(comptime T: type) type {
+pub fn Bool(T: type) type {
     return packed struct(T) {
         set: bool,
         _: @Int(.unsigned, @bitSizeOf(T) - 1) = 0,
@@ -349,7 +349,7 @@ pub fn Bool(comptime T: type) type {
 /// DRAFT: A `T` or none, held as `T` is with all ones for none: the form an `extern struct` can hold of
 /// `?T`, since Zig gives a non-pointer optional no guaranteed layout. `T` is a row reference (`Ref`)
 /// or an unsigned integer. `o.value()` is the `?T`, `Optional(T).from(v)` the field holding `v`.
-pub fn Optional(comptime T: type) type {
+pub fn Optional(T: type) type {
     const is_ref = @typeInfo(T) == .@"enum" and @hasDecl(T, "nullable");
     const B = if (is_ref) u32 else T;
     if (@typeInfo(B) != .int or @typeInfo(B).int.signedness != .unsigned) @compileError("Optional holds a Ref or an unsigned integer, not " ++ @typeName(T));
@@ -408,7 +408,7 @@ pub fn Optional(comptime T: type) type {
 }
 
 /// DRAFT: Padding that the file does not hold, and is zero.
-pub fn Reserved(comptime T: type) type {
+pub fn Reserved(T: type) type {
     return enum(T) {
         zero = 0,
         _,
@@ -416,7 +416,7 @@ pub fn Reserved(comptime T: type) type {
 }
 
 /// DRAFT: A rectangle as an array: left, top, right, bottom.
-pub fn Rect(comptime T: type) type {
+pub fn Rect(T: type) type {
     return extern struct {
         left: T,
         top: T,
@@ -429,7 +429,7 @@ pub fn Rect(comptime T: type) type {
 }
 
 /// DRAFT: A point as an array: x, y.
-pub fn Point(comptime T: type) type {
+pub fn Point(T: type) type {
     return extern struct {
         x: T,
         y: T,
@@ -440,7 +440,7 @@ pub fn Point(comptime T: type) type {
 }
 
 /// DRAFT: A size as an array: width, height.
-pub fn Size(comptime T: type) type {
+pub fn Size(T: type) type {
     return extern struct {
         width: T,
         height: T,
@@ -464,7 +464,7 @@ pub const Colors = extern struct {
 
 /// DRAFT: What a type of the declarations holds: a field of a row, a parameter or result of a function,
 /// or a declared type. `formOf` gives it; every reader of the declarations switches on it.
-pub fn Form(comptime Table: type) type {
+pub fn Form(Table: type) type {
     return union(enum) {
         /// DRAFT: `void`.
         void,
@@ -520,7 +520,7 @@ pub fn Form(comptime Table: type) type {
 }
 
 /// DRAFT: What `T`, a type of the declarations of `Table`'s tables, holds.
-pub fn formOf(comptime Table: type, comptime T: type) Form(Table) {
+pub fn formOf(Table: type, T: type) Form(Table) {
     @setEvalBranchQuota(10_000_000);
     if (T == Table or T == Open(Table)) return .table;
     if (T == Fourcc) return .fourcc;
@@ -562,7 +562,7 @@ pub fn formOf(comptime Table: type, comptime T: type) Form(Table) {
 }
 
 /// DRAFT: What a field holds when a case of its selector holds.
-pub fn Meaning(comptime Table: type) type {
+pub fn Meaning(Table: type) type {
     return union(enum) {
         /// DRAFT: The integer as it is stored.
         int,
@@ -592,18 +592,18 @@ pub const Also = struct { field: [:0]const u8, value: u32, mask: u32 };
 
 /// DRAFT: The second condition of a case that field `by` of row `R` holds `when`: a value of the field's
 /// type, a set of flags whose set bits are the mask, or a boolean.
-pub fn also(comptime R: type, comptime by: std.meta.FieldEnum(R), comptime when: AlsoWhen(R, by)) Also {
+pub fn also(R: type, comptime by: std.meta.FieldEnum(R), comptime when: AlsoWhen(R, by)) Also {
     return .{ .field = @tagName(by), .value = valueOf(when), .mask = maskOf(when) };
 }
 
-fn AlsoWhen(comptime R: type, comptime by: std.meta.FieldEnum(R)) type {
+fn AlsoWhen(R: type, comptime by: std.meta.FieldEnum(R)) type {
     const S = @FieldType(R, @tagName(by));
     return if (@hasDecl(S, "boolean_in")) bool else S;
 }
 
 /// DRAFT: One case of a selected field: when the selector, masked by `mask`, equals `value`, and `also`
 /// holds where there is one, the field holds `is`.
-pub fn Case(comptime Table: type) type {
+pub fn Case(Table: type) type {
     return struct { value: u32, mask: u32, also: ?Also = null, is: Meaning(Table) };
 }
 
@@ -619,20 +619,20 @@ pub const Otherwise = enum {
 
 /// DRAFT: A field whose meaning depends on another field of the same row, its selector. The first of
 /// `cases` that holds gives the meaning; when none holds, `otherwise` does.
-pub fn Selection(comptime Table: type) type {
+pub fn Selection(Table: type) type {
     return struct { field: [:0]const u8, by: [:0]const u8, cases: []const Case(Table), otherwise: Otherwise };
 }
 
 /// DRAFT: One case of a selection as it is written: `when` is a value of the selector's type, a set of
 /// flags whose set bits are the mask, or a boolean.
-pub fn When(comptime R: type, comptime by: std.meta.FieldEnum(R), comptime Table: type) type {
+pub fn When(R: type, comptime by: std.meta.FieldEnum(R), Table: type) type {
     const S = @FieldType(R, @tagName(by));
     const W = if (@hasDecl(S, "boolean_in")) bool else S;
     return struct { when: W, also: ?Also = null, is: Meaning(Table) };
 }
 
 /// DRAFT: The selection of field `field` of row `R` by field `by`, with its cases in the order they are tried.
-pub fn select(comptime R: type, comptime Table: type, comptime field: std.meta.FieldEnum(R), comptime by: std.meta.FieldEnum(R), comptime cases: []const When(R, by, Table), comptime otherwise: Otherwise) Selection(Table) {
+pub fn select(R: type, Table: type, comptime field: std.meta.FieldEnum(R), comptime by: std.meta.FieldEnum(R), comptime cases: []const When(R, by, Table), comptime otherwise: Otherwise) Selection(Table) {
     const F = @FieldType(R, @tagName(field));
     switch (otherwise) {
         .nothing => {},
@@ -663,7 +663,7 @@ fn maskOf(v: anytype) u32 {
 }
 
 /// DRAFT: What the declarations of a row struct say of its table.
-pub fn Meta(comptime R: type, comptime Table: type) type {
+pub fn Meta(R: type, Table: type) type {
     const F = std.meta.FieldEnum(R);
     return struct {
         /// DRAFT: The table whose rows these are.
@@ -691,7 +691,7 @@ pub fn Meta(comptime R: type, comptime Table: type) type {
 }
 
 /// DRAFT: What the declarations of a row struct say of its table, with the field names spelled out.
-pub fn TableMeta(comptime Table: type) type {
+pub fn TableMeta(Table: type) type {
     return struct {
         row: type,
         table: Table,
@@ -717,7 +717,7 @@ fn fieldNames(comptime fields: anytype) []const [:0]const u8 {
     return &final;
 }
 
-fn erase(comptime Table: type, comptime m: anytype, comptime decl: [:0]const u8, comptime shared: bool) TableMeta(Table) {
+fn erase(Table: type, comptime m: anytype, comptime decl: [:0]const u8, comptime shared: bool) TableMeta(Table) {
     return .{ .row = m.row, .table = m.table, .layer = m.layer, .build = switch (m.layer) {
         .derived => |b| b,
         .stored, .catalog => null,
@@ -726,7 +726,7 @@ fn erase(comptime Table: type, comptime m: anytype, comptime decl: [:0]const u8,
 
 /// DRAFT: Every table that the files of `Api.sections` declare, by number: a row struct with a `meta`
 /// declaration, or a declaration of a table whose row struct another table shares.
-pub fn tableMetas(comptime Api: type) [Api.Table.count]TableMeta(Api.Table) {
+pub fn tableMetas(Api: type) [Api.Table.count]TableMeta(Api.Table) {
     @setEvalBranchQuota(1_000_000);
     const Table = Api.Table;
     var out: [Table.count]?TableMeta(Table) = @splat(null);
@@ -746,14 +746,14 @@ pub fn tableMetas(comptime Api: type) [Api.Table.count]TableMeta(Api.Table) {
     return all;
 }
 
-fn fieldBytes(comptime R: type) usize {
+fn fieldBytes(R: type) usize {
     var n = 0;
     for (@typeInfo(R).@"struct".field_types) |F| n += @sizeOf(F);
     return n;
 }
 
 /// DRAFT: What module `Api` declares of table `t`.
-pub fn tableMeta(comptime Api: type, comptime t: Api.Table) TableMeta(Api.Table) {
+pub fn tableMeta(Api: type, comptime t: Api.Table) TableMeta(Api.Table) {
     return (comptime tableMetas(Api))[@backingInt(t)];
 }
 
@@ -775,7 +775,7 @@ pub const Role = union(enum) {
 
 /// DRAFT: What the C header says of a function besides its prototype: what each parameter is for and the
 /// statuses it returns.
-pub fn CFunction(comptime Api: type, comptime param_count: usize) type {
+pub fn CFunction(Api: type, comptime param_count: usize) type {
     return struct {
         /// DRAFT: What each parameter is for, in order.
         roles: [param_count]Role = @splat(.in),
@@ -786,7 +786,7 @@ pub fn CFunction(comptime Api: type, comptime param_count: usize) type {
 
 /// DRAFT: One field for each function of `Lib` whose name begins with `lw_`, in source order, holding its
 /// `CFunction`: every such function has an entry, and every entry names one.
-pub fn CFunctions(comptime Lib: type, comptime Api: type) type {
+pub fn CFunctions(Lib: type, Api: type) type {
     const all = @typeInfo(Lib).@"struct".decl_names;
     var n = 0;
     for (all) |name| n += @intFromBool(std.mem.startsWith(u8, name, "lw_"));
@@ -804,7 +804,7 @@ pub fn CFunctions(comptime Lib: type, comptime Api: type) type {
 
 /// DRAFT: What a field of type `F` holds when a builder sets nothing: none, empty, zero, false, or the
 /// enumeration's member of value zero; null for a field the builder must set.
-fn blankOf(comptime Table: type, comptime F: type) ?F {
+fn blankOf(Table: type, F: type) ?F {
     return switch (formOf(Table, F)) {
         .int, .float => 0,
         .nullable => .none,
@@ -821,7 +821,7 @@ fn blankOf(comptime Table: type, comptime F: type) ?F {
 }
 
 /// DRAFT: The fields of a row of `R` that a builder gives: every field, defaulting to its blank value where it has one.
-pub fn Init(comptime Table: type, comptime R: type) type {
+pub fn Init(Table: type, R: type) type {
     const s = @typeInfo(R).@"struct";
     var attrs: [s.field_names.len]std.builtin.Type.Struct.FieldAttributes = undefined;
     for (s.field_types, &attrs) |F, *a| a.* = .{ .default_value_ptr = if (blankOf(Table, F)) |v| &v else null };
@@ -829,7 +829,7 @@ pub fn Init(comptime Table: type, comptime R: type) type {
 }
 
 /// DRAFT: The enum `E` made non-exhaustive, so that it can hold any value of its tag type.
-pub fn Open(comptime E: type) type {
+pub fn Open(E: type) type {
     const info = @typeInfo(E).@"enum";
     if (info.mode == .nonexhaustive) return E;
     var values: [info.field_values.len]info.tag_type = undefined;
@@ -838,7 +838,7 @@ pub fn Open(comptime E: type) type {
 }
 
 /// DRAFT: The parts of the key of the table `Api` declares as `t`, in part order.
-pub fn KeyOf(comptime Api: type, comptime t: Api.Table) type {
+pub fn KeyOf(Api: type, comptime t: Api.Table) type {
     const m = tableMeta(Api, t);
     var types: [m.key.len]type = undefined;
     for (m.key, &types) |name, *T| T.* = @FieldType(m.row, name);
@@ -848,7 +848,7 @@ pub fn KeyOf(comptime Api: type, comptime t: Api.Table) type {
 /// DRAFT: The key `lw_find` takes for the parts `key` of a key of table `t`: part 1 in the lowest bits,
 /// each later part directly above the one before, each as wide as its field; a span part is its
 /// offset above its length.
-pub fn packKey(comptime Api: type, comptime t: Api.Table, key: KeyOf(Api, t)) u64 {
+pub fn packKey(Api: type, comptime t: Api.Table, key: KeyOf(Api, t)) u64 {
     const m = comptime tableMeta(Api, t);
     var v: u64 = 0;
     comptime var shift: u7 = 0;
@@ -883,7 +883,7 @@ pub fn storedCount(comptime metas: anytype) usize {
 pub const BuildGroupsHeading = struct {};
 
 /// DRAFT: The tables of module `Api` that `b` builds, in table order.
-pub fn builtBy(comptime Api: type, comptime b: Build) []const Api.Table {
+pub fn builtBy(Api: type, comptime b: Build) []const Api.Table {
     const metas = tableMetas(Api);
     var out: [metas.len]Api.Table = undefined;
     var n = 0;
@@ -898,7 +898,7 @@ pub fn builtBy(comptime Api: type, comptime b: Build) []const Api.Table {
 
 /// DRAFT: The groups of derived tables of module `Api` that one call builds together: the tables each
 /// `Build` but `parse` builds.
-pub fn buildGroups(comptime Api: type) []const []const Api.Table {
+pub fn buildGroups(Api: type) []const []const Api.Table {
     var out: [std.enums.values(Build).len - 1][]const Api.Table = undefined;
     var n = 0;
     for (std.enums.values(Build)) |b| {

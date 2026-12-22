@@ -28,7 +28,7 @@ pub const headings = .{ contracts, reading, writing, editing, tables, derived_wh
 pub const sections = .{header} ++ headings;
 
 /// DRAFT: A key of catalog table `t`, held in `Backing`: an unsigned integer, or `Fourcc`.
-pub fn Key(comptime t: Table, comptime Backing: type) type {
+pub fn Key(comptime t: Table, Backing: type) type {
     return table.Key(t, Backing);
 }
 
@@ -38,7 +38,7 @@ pub fn Ref(comptime t: Table) type {
 }
 
 /// DRAFT: A `T` or none: `?T` as an extern field can hold it.
-pub fn Optional(comptime T: type) type {
+pub fn Optional(T: type) type {
     return table.Optional(T);
 }
 
@@ -66,12 +66,12 @@ pub fn metaOf(comptime t: Table) table.TableMeta(Table) {
 }
 
 /// DRAFT: What the declarations of row struct `R` say of its table.
-pub fn Meta(comptime R: type) type {
+pub fn Meta(R: type) type {
     return table.Meta(R, Table);
 }
 
 /// DRAFT: The selection of field `field` of row `R` by field `by`, with its cases in the order they are tried.
-pub fn select(comptime R: type, comptime field: std.meta.FieldEnum(R), comptime by: std.meta.FieldEnum(R), comptime cases: []const table.When(R, by, Table), comptime otherwise: table.Otherwise) table.Selection(Table) {
+pub fn select(R: type, comptime field: std.meta.FieldEnum(R), comptime by: std.meta.FieldEnum(R), comptime cases: []const table.When(R, by, Table), comptime otherwise: table.Otherwise) table.Selection(Table) {
     return table.select(R, Table, field, by, cases, otherwise);
 }
 

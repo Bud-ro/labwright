@@ -365,7 +365,7 @@ const Cursor = struct {
     }
 };
 
-fn store(comptime F: type, v: u32) Fault!F {
+fn store(F: type, v: u32) Fault!F {
     switch (@typeInfo(F)) {
         .int => |info| {
             if (info.signedness == .signed) return @bitCast(@as(@Int(.unsigned, info.bits), @intCast(v)));

@@ -19,7 +19,7 @@ pub const TableInfo = struct { table: [:0]const u8, fields: []const Field, row_s
 
 const metas = declare.tableMetas(api);
 
-fn intType(comptime T: type) FieldType {
+fn intType(T: type) FieldType {
     const i = @typeInfo(T).int;
     return switch (i.signedness) {
         .unsigned => switch (i.bits) {
@@ -40,12 +40,12 @@ fn intType(comptime T: type) FieldType {
 
 const Shape = struct { type: FieldType, refers: u16 = api.no_table, nullable: bool = false };
 
-fn selects(comptime R: type, comptime name: []const u8) bool {
+fn selects(R: type, comptime name: []const u8) bool {
     for (metas) |m| if (m.row == R) for (m.select) |s| if (std.mem.eql(u8, s.by, name) and s.otherwise == .selected_table_row) return true;
     return false;
 }
 
-fn shapeOf(comptime R: type, comptime name: []const u8, comptime F: type) Shape {
+fn shapeOf(R: type, comptime name: []const u8, F: type) Shape {
     return switch (declare.formOf(Table, F)) {
         .table => .{ .type = if (selects(R, name)) .table else .table_id },
         .float => .{ .type = if (F == f64) .f64 else .f32 },
@@ -80,7 +80,7 @@ fn shapeOf(comptime R: type, comptime name: []const u8, comptime F: type) Shape 
     };
 }
 
-fn fieldCount(comptime R: type) usize {
+fn fieldCount(R: type) usize {
     var n = 0;
     for (@typeInfo(R).@"struct".field_types) |F| n += switch (declare.formOf(Table, F)) {
         .array => |a| a.names.len,
