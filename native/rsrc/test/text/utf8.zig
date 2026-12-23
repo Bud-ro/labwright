@@ -4,7 +4,7 @@ const std = @import("std");
 const testing = std.testing;
 const utf8 = internal.text.utf8;
 const gpa = internal.storage.gpa;
-const Encoding = lw.container.Summary.TextEncoding;
+const Encoding = lw.Summary.TextEncoding;
 
 fn expectText(e: Encoding, source: []const u8, want: []const u8, fallback: bool) !void {
     try utf8.load();

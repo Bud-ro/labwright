@@ -252,11 +252,11 @@ fn writeEnum(c: Ctx, comptime name: []const u8) !void {
         try c.field("c_name", try c.g.arena.print("{s}{s}", .{ prefix, try gen.upper(c.g.arena, f) }));
         try c.field("value", v);
         if (T == Table) {
-            try c.docText(try gen.tableDoc(c.g, schema.of(@field(Table, f))));
+            try c.docText(gen.tableDoc(c.g, schema.of(@field(Table, f))));
         } else try c.doc(name ++ "." ++ f);
         try c.field("role_unknown", gen.roleUnknown(T, f));
-        if (T == internal.lw.container.Rule) {
-            const t = @field(internal.lw.container.Rule.tables, f);
+        if (T == internal.lw.Deviation.Rule) {
+            const t = @field(internal.lw.Deviation.Rule.tables, f);
             try c.field("table", if (t) |x| @tagName(x) else null);
         }
         try j.endObject();
@@ -325,12 +325,11 @@ fn writeTable(c: Ctx, comptime t: Table) !void {
     try c.field("name", @tagName(t));
     try c.field("id", @backingInt(t));
     try c.field("c_enum", try c.g.arena.print("LW_T_{s}", .{try gen.upper(c.g.arena, @tagName(t))}));
-    try c.docText(try gen.tableDoc(c.g, m));
+    try c.docText(gen.tableDoc(c.g, m));
     try c.field("layer", @tagName(m.layer));
     try c.field("row", comptime gen.jsonName(row_name));
     try c.field("row_c_name", row_name);
     try c.field("row_size", @sizeOf(m.row));
-    try c.field("shared", m.shared);
     try c.field("key", m.key);
     try c.field("sorted", m.sorted);
     try c.field("placed_fields", m.placed_fields);
@@ -397,8 +396,7 @@ fn writeFunction(c: Ctx, comptime name: []const u8) !void {
 
 fn tableNameOf(comptime name: []const u8) []const u8 {
     @setEvalBranchQuota(100_000);
-    if (!@hasDecl(c_api, name)) return name;
-    for (schema.all) |m| if (!m.shared and m.row == gen.declared(name)) return @tagName(m.table);
+    for (schema.all) |m| if (m.row == gen.declared(name)) return @tagName(m.table);
     unreachable;
 }
 

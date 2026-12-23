@@ -2,7 +2,7 @@ const internal = @import("labwright_rsrc_internal");
 const std = @import("std");
 const testing = std.testing;
 const HeapWalk = internal.derive.HeapWalk;
-const Record = internal.lw.heaps.Record;
+const Record = internal.lw.Record;
 
 fn record(shape: Record.Shape, end: u32) Record {
     return .{ .end = end, .id = 7, .shape = shape, .flags = .{}, .value = 0, .extent = 0 };

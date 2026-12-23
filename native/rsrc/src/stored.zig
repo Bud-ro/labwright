@@ -1,8 +1,9 @@
-//! DRAFT: The bodies of the sections the reader decodes, one row struct per kind of section and its parts.
+//! DRAFT: The rows of the stored tables, in table order: what the file says, which `lw.Doc.emit` writes the file from.
 
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
+const Table = lw.Table;
 const Ref = lw.fields.Ref;
 const Optional = lw.fields.Optional;
 const Run = lw.fields.Run;
@@ -10,25 +11,882 @@ const Meta = schema.Meta;
 const select = schema.select;
 const TextSpan = lw.fields.Span.Text;
 const BytesSpan = lw.fields.Span.Bytes;
+const AnyRef = lw.fields.AnyRef;
 const Undecoded = lw.fields.Span.Undecoded;
 const Classed = lw.fields.Span.Classed;
+const Bool = lw.fields.Bool;
 const Reserved = lw.fields.Reserved;
 const FloatBits = lw.fields.FloatBits;
 const Fourcc = lw.fields.Fourcc;
 const VersionWord = lw.fields.VersionWord;
 
+/// DRAFT: The file as a whole; one row. Offsets, sizes, the second copy of the header and all padding are
+/// not stored: `lw.Doc.emit` works them out.
+///
+/// File layout: the RSRC image starts at image_at of the bytes given to `lw.Doc.parse` or `lw.Doc.parsePng`. Its first
+/// 32 bytes are the header. The first section starts at offset 32 of the image, plus the length of the bytes of the
+/// deviation of rule `Deviation.Rule.data_lead` when there is one. The sections follow in data_order. Each is a
+/// big-endian u32 length and that many stored bytes, then the bytes of the section's deviation of rule
+/// `Deviation.Rule.section_gap` when it has one, else zero bytes up to the next offset of the image that is a
+/// multiple of 4. The info area starts where the last section's padding ends; it holds a copy of the
+/// header, the block list, the section descriptors and the name table.
+/// When `Section.compressed` is 0, a section's stored bytes are its body. When it is 1, they are a
+/// big-endian u32, the length of the body inflated, then a zlib stream (RFC 1950) that inflates to the
+/// body; that word, the stream and the padding after them are not in the `lw.Doc.EmitForm.inflated` form.
+/// `Section.compressed` says which a section is: the stored bytes are not to be sniffed. Byte k of a
+/// section's body is byte at + 4 + k of the `lw.Doc.EmitForm.inflated` emission, where `lw.Extent.at` is that of the
+/// section's row extent (`Table.extent`); a byte of a compressed section has no stored position of its own.
+/// A document from `lw.Doc.open` was parsed from its section's inflated body.
+pub const File = extern struct {
+    /// DRAFT: what the file is: LVIN a VI, LVCC a control, LVAR a library, LMNU a menu
+    kind: Fourcc,
+    /// DRAFT: the program that wrote the file, as the header names it
+    creator: Fourcc,
+    /// DRAFT: the format version word of the header
+    format: u16,
+    /// DRAFT: what the RSRC image was found inside; `lw.Doc.emit` writes the image alone
+    wrapper: Wrapper,
+    /// DRAFT: where the RSRC image starts in the bytes `lw.Doc.parse` or `lw.Doc.parsePng` was
+    /// given: 0 when unwrapped; in a PNG, the start of the niVI chunk's data, whose type is the
+    /// four bytes at image_at - 4 and whose length is the big-endian u32 at image_at - 8; 0 for a
+    /// document from `lw.Doc.open`
+    image_at: u32,
+
+    pub const meta: Meta(File) = .{
+        .table = .file,
+        .layer = .stored,
+        .placed_fields = true,
+    };
+
+    /// DRAFT: What the RSRC image was found inside.
+    pub const Wrapper = enum(u16) {
+        /// DRAFT: nothing: the bytes are the RSRC image
+        none,
+        /// DRAFT: a PNG image, in its niVI chunk
+        png,
+    };
+};
+
+/// DRAFT: One section. The rows are in the order the file lists the sections, block by block. The key is the
+/// tag and the id together: ((uint64_t)tag << 32) | (uint32_t)id.
+pub const Section = extern struct {
+    /// DRAFT: the section tag, which its block shares
+    tag: lw.fields.Key(lw.catalog.Tag, Fourcc),
+    /// DRAFT: the section's id within its block
+    id: i32,
+    /// DRAFT: its name; empty when the section has none. A section of a VI that holds a file is observed
+    /// to have none
+    name: TextSpan,
+    /// DRAFT: its place among the sections in the data area, counted from 0
+    data_order: u32,
+    /// DRAFT: its place among the named sections in the name table, counted from 0; `schema.none` when it has no
+    /// name
+    name_order: Optional(u32),
+    /// DRAFT: 1 when its stored bytes are compressed (see `File`)
+    compressed: Bool(u16),
+    /// DRAFT: the table that holds its head row; `Table.file` for a section that holds a file
+    body_table: Table,
+    /// DRAFT: its head row in that table. For `Table.file`, the section's place among the sections of this
+    /// document that hold a file, in section order; `lw.Doc.open` gives that file
+    body: AnyRef,
+
+    pub const meta: Meta(Section) = .{
+        .table = .section,
+        .layer = .stored,
+        .key = &.{ .id, .tag },
+        .placed_fields = true,
+        .select = &.{
+            select(Section, .body, .body_table, &.{.{ .when = .file, .is = .int }}, .selected_table_row),
+        },
+    };
+};
+
+/// DRAFT: The body of a section the reader does not read.
+pub const Opaque = extern struct {
+    /// DRAFT: the section's body
+    bytes: Undecoded,
+
+    pub const meta: Meta(Opaque) = .{
+        .table = .@"opaque",
+        .layer = .stored,
+        .placed_fields = true,
+    };
+};
+
+/// DRAFT: A place where the file does not hold what a rule of the format implies. `lw.Doc.emit` applies every rule
+/// except where a row here says otherwise, so a file that follows the rules has no rows.
+pub const Deviation = extern struct {
+    rule: Rule,
+    /// DRAFT: the table of the row the rule applies to
+    table: Table,
+    row: AnyRef,
+    /// DRAFT: what the file holds in place of what the rule implies
+    bytes: BytesSpan,
+
+    pub const meta: Meta(Deviation) = .{
+        .table = .deviation,
+        .layer = .stored,
+        .select = &.{
+            select(Deviation, .row, .table, &.{}, .selected_table_row),
+        },
+    };
+
+    /// DRAFT: A rule of the format that a deviation or a refusal names. A rule whose rows lie in one table names
+    /// it in parentheses. A rule that names bytes says what the bytes of its deviation
+    /// hold.
+    pub const Rule = enum(u16) {
+        /// DRAFT: the info area begins with a copy of the 32-byte file header; bytes: the copy the file holds
+        header_copy,
+        /// DRAFT: the three words after the header copy are 0, 0 and 32; bytes: the 12 bytes the file holds
+        reserved_words,
+        /// DRAFT: the header's data size is the info offset less the data offset; bytes: the word the file
+        /// holds
+        data_size,
+        /// DRAFT: the first section of the data area starts at the data offset; bytes: what lies before it
+        data_lead,
+        /// DRAFT: the file ends where the info area ends; bytes: what follows it
+        trailing_bytes,
+        /// DRAFT: a section's stored bytes are followed by zero bytes up to the next multiple of 4; bytes:
+        /// what follows them up to the next section or the info area
+        section_gap,
+        /// DRAFT: the word at offset 8 of a section descriptor is zero; bytes: the word the file holds
+        descriptor_word8,
+        /// DRAFT: the word at offset 16 of a section descriptor is zero; bytes: the word the file holds
+        descriptor_word16,
+        /// DRAFT: a heap begins with its body length less 4; bytes: the word the file holds
+        heap_length,
+        /// DRAFT: a type descriptor begins with its own length; bytes: the word the file holds, which for a
+        /// base nested in a typedef exceeds its extent
+        type_length,
+        /// DRAFT: a link list's entry count is the number of links it holds; bytes: the count the file holds
+        /// where the walk stopped early
+        link_count,
+        /// DRAFT: a link list ends with the word 3; bytes: the word the file holds
+        link_terminator,
+        /// DRAFT: every row a field names lies inside its table
+        row_range,
+        /// DRAFT: every span lies inside the pool
+        span_range,
+        /// DRAFT: a table field names a table that can hold the row
+        table_code,
+        /// DRAFT: every boolean field holds 0 or 1
+        boolean,
+        /// DRAFT: `Table.file` has exactly one row
+        file_row,
+        /// DRAFT: the sections of one tag are contiguous
+        block_order,
+        /// DRAFT: data_order numbers the sections 0 to n-1
+        data_order,
+        /// DRAFT: name_order numbers the named sections 0 to n-1, and an unnamed section has an empty name
+        name_order,
+        /// DRAFT: each head row belongs to exactly one section and names it back
+        section_body,
+        /// DRAFT: a deviation names a row of its rule's table, with bytes of the rule's size
+        deviation_target,
+        /// DRAFT: the heaps, then the c heaps, own consecutive runs of records in section order
+        heap_records,
+        /// DRAFT: scopes nest, and only an unclosed scope's record lies open at the end of its heap
+        record_scope,
+        /// DRAFT: a record's fields can be written as one record form
+        record_form,
+        /// DRAFT: an item's kind and value fit the list that holds it
+        item_form,
+        /// DRAFT: the rows of a typed section can be written as its body
+        typed_form,
+        /// DRAFT: a c heap holds one value per object or reference whose oid tag 0xfd stands bare, and four
+        /// per number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87,
+        /// 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164
+        c_heap_values,
+
+        /// DRAFT: The table whose rows each rule applies to; null for a rule that the rows of every table obey.
+        pub const tables: std.enums.EnumFieldStruct(Rule, ?Table, null) = .{
+            .header_copy = .file,
+            .reserved_words = .file,
+            .data_size = .file,
+            .data_lead = .file,
+            .trailing_bytes = .file,
+            .section_gap = .section,
+            .descriptor_word8 = .section,
+            .descriptor_word16 = .section,
+            .heap_length = .heap,
+            .type_length = .type,
+            .link_count = .link_list,
+            .link_terminator = .link_list,
+            .row_range = null,
+            .span_range = null,
+            .table_code = null,
+            .boolean = null,
+            .file_row = .file,
+            .block_order = .section,
+            .data_order = .section,
+            .name_order = .section,
+            .section_body = .section,
+            .deviation_target = .deviation,
+            .heap_records = .heap,
+            .record_scope = .record,
+            .record_form = .record,
+            .item_form = .item,
+            .typed_form = .section,
+            .c_heap_values = .c_heap,
+        };
+    };
+};
+
+/// DRAFT: Lists of numbers owned by rows of stored tables.
+pub const Word = extern struct {
+    /// DRAFT: one number of a list that a row owns
+    value: u32,
+
+    pub const meta: Meta(Word) = .{
+        .table = .word,
+        .layer = .stored,
+    };
+};
+
+/// DRAFT: Lists of texts owned by rows of stored tables.
+pub const Text = extern struct {
+    /// DRAFT: one text of a list that a row owns
+    text: TextSpan,
+
+    pub const meta: Meta(Text) = .{
+        .table = .text,
+        .layer = .stored,
+    };
+};
+
+/// DRAFT: One heap: the records of a block diagram or a front panel.
+pub const Heap = extern struct {
+    section: Ref(Section),
+    /// DRAFT: its records, in file order
+    records: Run(Record),
+    /// DRAFT: what follows the last record the reader could frame
+    rest: Undecoded,
+
+    pub const meta: Meta(Heap) = .{
+        .table = .heap,
+        .layer = .stored,
+        .placed_fields = true,
+    };
+
+    /// DRAFT: Which heap an object belongs to.
+    pub const Kind = enum(u8) {
+        /// DRAFT: the block diagram: the heap of a BDHb section, or of a BDHc section
+        diagram,
+        /// DRAFT: the front panel: the heap of an FPHb section, or of an FPHc section
+        panel,
+    };
+};
+
+/// DRAFT: One record of a heap. The rows are every record of every heap, in file order. Some records open a
+/// scope that later records sit inside, which makes a heap's stream a tree. The record that closes a
+/// scope is not a row: it follows from the record that opened it.
+///
+/// File layout: a `Heap`'s body is a big-endian u32 length, then the records. A record begins with a
+/// lead byte and an id byte; its id is the lead's low two bits (the page) above the id byte. By lead:
+///   - 0x04 to 0x06: a `Shape.number` of no value bytes.
+///   - above 0x1f with a low nibble of 4 to 6: an attribute. A high nibble of 0xc makes it an
+///     `Shape.bytes` record: its third byte is its length (or 0xff and a big-endian u16, or 0xfe
+///     and a big-endian u32), then its bytes. Any other high nibble makes it a `Shape.number`
+///     record, followed by its value, big-endian, in as many bytes as the high nibble says: 2 one, 4 two,
+///     6 three, 8 four; 0 and 0xe none, 0xe being `Flags.one`.
+///   - 0x10 to 0x13 whose fourth byte is an item tag: opens a scope. It is a `Shape.object`
+///     when its third byte is 2 and its items are 0xfe with the class code (big-endian u16), then 0xfd
+///     with the oid. Otherwise it is a `Shape.list` of as many items as its third byte says:
+///     big-endian u16 numbers after one 0xfb, or each a tag and a value (0xfd an oid; 0xfe or 0xfa a
+///     big-endian u16).
+///   - 0x14 to 0x17 whose third byte is 1 and fourth 0xfd: a `Shape.reference`, the oid after it.
+///   - 0x08 to 0x0b: closes the open scope of that page and id byte, and is no row.
+///   - any other lead up to 0x1f: a `Shape.token` of those two bytes.
+/// An oid is a big-endian u16 below 0x8000, else 0x80 0x00 and a big-endian u32. An `CHeap` differs
+/// where `Flags` says.
+pub const Record = extern struct {
+    /// DRAFT: one past the last row inside its scope; its own row + 1 when it opens none
+    end: u32,
+    /// DRAFT: its id: 10 bits, the page in bits 8 and 9. The row of `lw.Table.attribute` that documents it has
+    /// the key (space << 16) | id, where space is the `lw.catalog.Attribute.IdSpace` of the record's shape and flags, as
+    /// the description's selector of this field gives it; a `Shape.object` record's id is
+    /// documented in none
+    id: u16,
+    shape: Shape,
+    flags: Flags,
+    /// DRAFT: by shape. Which bytes of `Shape.bytes` records are undecoded, `lw.Table.undecoded_range`
+    /// says
+    value: u32,
+    /// DRAFT: by shape
+    extent: u32,
+
+    pub const meta: Meta(Record) = .{
+        .table = .record,
+        .layer = .stored,
+        .placed_fields = true,
+        .select = &.{
+            select(Record, .id, .shape, &.{
+                .{ .when = .object, .is = .int },
+                .{ .when = .bytes, .also = schema.also(Record, .flags, .{ .opcode = true }), .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(lw.catalog.Attribute.IdSpace.opcode) } } },
+                .{ .when = .bytes, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(lw.catalog.Attribute.IdSpace.attribute) } } },
+                .{ .when = .number, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(lw.catalog.Attribute.IdSpace.attribute) } } },
+                .{ .when = .reference, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(lw.catalog.Attribute.IdSpace.reference) } } },
+                .{ .when = .list, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(lw.catalog.Attribute.IdSpace.list) } } },
+                .{ .when = .token, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(lw.catalog.Attribute.IdSpace.token) } } },
+            }, .nothing),
+            select(Record, .value, .shape, &.{ .{ .when = .object, .is = .int }, .{ .when = .list, .is = .{ .rows = .item } }, .{ .when = .number, .is = .int }, .{ .when = .bytes, .is = .span }, .{ .when = .reference, .is = .int }, .{ .when = .token, .is = .int } }, .nothing),
+        },
+    };
+
+    /// DRAFT: What a record is. The comment of each shape says what `Record.value` and `Record.extent` hold.
+    pub const Shape = enum(u8) {
+        /// DRAFT: opens an object. value: its oid. extent: its class code
+        object,
+        /// DRAFT: opens a list scope. value: its first row of `lw.Table.item`. extent: its item count
+        list,
+        /// DRAFT: an attribute that holds a number. value: the number. extent: the bytes it took, 0 to 4
+        number,
+        /// DRAFT: an attribute that holds bytes. value: their offset in the pool. extent: their length
+        bytes,
+        /// DRAFT: names another object. value: its oid. extent: 0
+        reference,
+        /// DRAFT: two bytes that open nothing. value: the first of them
+        token,
+    };
+
+    /// DRAFT: Bits of `Record.flags`. All are clear in a record of `Heap` written the usual way.
+    pub const Flags = packed struct(u8) {
+        /// DRAFT: a length is written in the next wider of its three forms than it needs
+        long_length: bool = false,
+        /// DRAFT: the oid of an object or reference fits two bytes and is written in six
+        wide_oid: bool = false,
+        /// DRAFT: the scope this record opens is never closed
+        unclosed: bool = false,
+        /// DRAFT: a `Shape.bytes` record whose id is an opcode, not an attribute id
+        opcode: bool = false,
+        /// DRAFT: a `Shape.number` record of no bytes that stands for 1, not 0
+        one: bool = false,
+        /// DRAFT: a `Shape.list` record whose items share one tag byte
+        short_list: bool = false,
+        /// DRAFT: an object or reference of `CHeap` whose tag 0xfd has no oid after it; value: 0
+        bare_oid: bool = false,
+        /// DRAFT: an object or reference of `CHeap` with the tag 0xf8 in place of 0xfd and no oid after it;
+        /// value: 0
+        void_oid: bool = false,
+    };
+};
+
+/// DRAFT: One item of a record that is a list.
+pub const Item = extern struct {
+    /// DRAFT: a number or an oid
+    value: u32,
+    kind: Kind,
+
+    pub const meta: Meta(Item) = .{
+        .table = .item,
+        .layer = .stored,
+    };
+
+    /// DRAFT: How an item of a list is written.
+    pub const Kind = enum(u32) {
+        number,
+        /// DRAFT: an oid written in two bytes
+        oid,
+        /// DRAFT: an oid written in six bytes
+        wide_oid,
+        /// DRAFT: a number under the item tag 0xfa; how it differs from `Kind.number` is not established
+        number_fa,
+    };
+};
+
+/// DRAFT: One pool of type descriptors. Type index i of the pool is row types_first + i of `lw.Table.type`.
+pub const TypePool = extern struct {
+    section: Ref(Section),
+    /// DRAFT: its types, in pool order
+    types: Run(Type),
+    /// DRAFT: how many rows follow those: base types nested inside typedefs
+    nested_count: u32,
+    /// DRAFT: the top-level list, each entry a type index of this pool
+    top_types: Run(Word),
+    grammar: Grammar,
+
+    pub const meta: Meta(TypePool) = .{
+        .table = .type_pool,
+        .layer = .stored,
+    };
+
+    /// DRAFT: How a type pool is written.
+    pub const Grammar = enum(u32) {
+        /// DRAFT: LabVIEW 8.6 and later: one pool per file, in the VCTP section
+        pool,
+        /// DRAFT: before 8.6: each section that needs types carries its own
+        @"inline",
+        /// DRAFT: a flattened variant's own: a numeric type carries its property byte and an enumeration none;
+        /// the top-level list's count and indices are packed words
+        variant,
+    };
+};
+
+/// DRAFT: One type descriptor.
+pub const Type = extern struct {
+    code: lw.catalog.TypeCode.Key,
+    /// DRAFT: the flag byte, without the has-label bit, which has_label holds
+    flags: u8,
+    /// DRAFT: what it holds beyond its code; follows from code
+    shape: Shape,
+    /// DRAFT: 1 when the type carries a label, which may be empty; the flag byte says so apart from the
+    /// label's length
+    has_label: Bool(u8),
+    /// DRAFT: the label the type carries, which may be empty
+    label: TextSpan,
+    /// DRAFT: by shape
+    a: u32,
+    /// DRAFT: by shape
+    b: u32,
+    /// DRAFT: by shape
+    c: u32,
+    /// DRAFT: by shape
+    words: Run(Word),
+    /// DRAFT: by shape
+    texts: Run(Text),
+    /// DRAFT: by shape
+    extra_words: Run(Word),
+    /// DRAFT: the part of the body the reader does not read
+    rest: Undecoded,
+
+    pub const meta: Meta(Type) = .{
+        .table = .type,
+        .layer = .stored,
+        .placed_fields = true,
+        .types_in = .owner,
+        .select = &.{
+            select(Type, .a, .shape, &.{ .{ .when = .numeric, .is = .int }, .{ .when = .@"enum", .is = .int }, .{ .when = .string, .is = .int }, .{ .when = .array, .is = .type_index }, .{ .when = .function, .is = .int }, .{ .when = .measure, .is = .{ .code = .measure_flavor } }, .{ .when = .refnum, .is = .{ .code = .refnum_kind } }, .{ .when = .pointer, .is = .type_index }, .{ .when = .typedef, .is = .int }, .{ .when = .poly, .is = .int }, .{ .when = .tag, .is = .int }, .{ .when = .block, .is = .int }, .{ .when = .block_of, .is = .type_index }, .{ .when = .holder, .is = .type_index }, .{ .when = .unit, .is = .int } }, .nothing),
+            select(Type, .b, .shape, &.{ .{ .when = .function, .is = .int }, .{ .when = .refnum, .is = .int }, .{ .when = .typedef, .is = .{ .row = .type } }, .{ .when = .tag, .is = .int }, .{ .when = .block_of, .is = .int } }, .nothing),
+            select(Type, .c, .shape, &.{.{ .when = .function, .is = .int }}, .nothing),
+        },
+    };
+
+    /// DRAFT: What a type descriptor holds beyond its code. The comment of each shape says what `Type.a`, b, c,
+    /// words, texts, extra_words and rest hold.
+    pub const Shape = enum(u8) {
+        /// DRAFT: nothing more
+        empty,
+        /// DRAFT: a: the property byte (pool grammar only)
+        numeric,
+        /// DRAFT: a: the property byte. texts: the items
+        @"enum",
+        /// DRAFT: a: the maximum length, `schema.none` when unbounded
+        string,
+        /// DRAFT: a: the type index of the element. words: one size per dimension
+        array,
+        /// DRAFT: words: the type index of each member
+        cluster,
+        /// DRAFT: a connector pane. words: the type index of each parameter. a: the trailer's flag half-word.
+        /// b: the connector pattern word: the pattern is 4800 + (b >> 3), from 4800 to 4835, and b & 7
+        /// turns it, 1 a quarter turn clockwise and 2 a half turn, as the terminals of call sites lie.
+        /// A turn of 3 or 6 is observed only on function types that no connector pane names, and its
+        /// meaning is not established. c: the bytes of each parameter's flag word, 4 or 2; 0 when the
+        /// trailer is not read, and rest then holds it. extra: each parameter's flag word
+        /// (`lw.TypeMember.Flags`), then one word per byte of the counted list that ends the trailer; role
+        /// not known
+        function,
+        /// DRAFT: a: the flavor, a key of `lw.Table.measure_flavor`
+        measure,
+        /// DRAFT: a: the kind, a key of `lw.Table.refnum_kind`. b: 1 when a client list is present. words: the type
+        /// index of each client. texts, by kind:
+        /// - a class instance: the qualified name of the LabVIEW class;
+        /// - a control: the parts of the item's name;
+        /// - a dot_net refnum: the type name;
+        /// - a tag refnum of kind visa, ivi, user_defined, user_defined_tag or
+        /// user_defined_tag_flattened: the name, then, except for visa, a second name whose role is not
+        /// established. extra, by kind, when what follows is read:
+        /// - a control: a flag half-word and an item half-word, then, when the item half-word is not 0,
+        /// the four characters that name the item;
+        /// - a class instance, or a data value reference: the byte after its name or client list;
+        /// - an event registration: the half-word before its count, then per event a half-word, a word
+        /// and a half-word;
+        /// - a dot_net refnum: the word before its counted type name;
+        /// - an auto_ref refnum: its lead byte, then the words after its count byte, five per entry and
+        /// two more;
+        /// - a tag refnum: its counted half-words, then the version word of the LabVIEW version that
+        /// saved the document, as `lw.SaveRecord.version`. rest: what follows when it is not read, and
+        /// what follows a tag refnum's version
+        refnum,
+        /// DRAFT: a: the type index of the target
+        pointer,
+        /// DRAFT: a: the flag word. b: the row of `lw.Table.type` that holds the base. texts: the parts of its name.
+        /// A typedef row carries no label: the label shown is its base's. A pool may hold a second
+        /// typedef of the same name whose base is the plain integer of an enum's width, with no labels;
+        /// it is read as stored
+        typedef,
+        /// DRAFT: a: the id
+        poly,
+        /// DRAFT: a: the kind. b: the four bytes before it; role not known. extra: the word after the kind,
+        /// when the body holds one: the version word of the LabVIEW version that saved the document, as
+        /// `lw.SaveRecord.version`. rest: what follows it
+        tag,
+        /// DRAFT: rest: the whole body, undecoded. File layout of a fixed-point type (code 0x5f), 56 bytes: a
+        /// flag byte, whose bit 0x08 is not established; a byte whose bit 0x40 is set for a signed
+        /// type; a u16 word length; an i32 integer word length; then its minimum, its maximum and its
+        /// delta. Each of those is a u16 lead, a u16 word length, an i32 integer word length and an i64
+        /// mantissa, and its value is the mantissa times 2 to the power of the integer word length less
+        /// the word length. Each value has a word length of its own. The lead is 0 or 1, and 1 for a
+        /// negative value; role not known. The minimum and maximum are the range of the type's word
+        /// length, integer word length and sign, and the delta is its step
+        other,
+        /// DRAFT: a: the size of its value in bytes, as the walk of the data space reads it
+        block,
+        /// DRAFT: a: the type index of the type it holds. b: the word before that index, which the walk of the
+        /// data space reads as the size in bytes of an aligned block's value and as the number of
+        /// elements of a repeated block
+        block_of,
+        /// DRAFT: a: the type index of the type it holds
+        holder,
+        /// DRAFT: words: the type index of each type it holds
+        map,
+        /// DRAFT: a: the property byte (not in the inline grammar). words: two half-words per unit, as stored,
+        /// whose roles are not established
+        unit,
+    };
+
+    /// DRAFT: A type index: a type of a pool counted from 0, type index i being row types_first + i of
+    /// `lw.Table.type`. The table's `types_in` says which pool.
+    pub const Index = enum(u32) {
+        _,
+    };
+
+    /// DRAFT: A top-level position: an entry of a pool's top-level list counted from 1, position p being the
+    /// type index that word top_types_first + p - 1 of `lw.Table.word` holds. The table's `types_in` says which
+    /// pool.
+    pub const TopPosition = enum(u32) {
+        _,
+    };
+};
+
+/// DRAFT: Which top-level types have a default value in the data space, and how it is stored.
+///
+/// File layout: in `Form.indexed`, packed words (see Flattened values): the entry count,
+/// first_position, then each entry's flags. In `Form.inline`, a zero u16, a u16 count, that
+/// many type descriptors in the inline grammar, then packed words: the entry count and each entry's type
+/// index and flags.
+pub const TypeMap = extern struct {
+    section: Ref(Section),
+    form: Form,
+    /// DRAFT: the pool its entries index: the file's pool, or in the inline form the section's own;
+    /// `schema.none` in the indexed form when the document holds no VCTP pool
+    pool: Optional(Ref(TypePool)),
+    /// DRAFT: indexed form: the top-level position its first entry describes
+    first_position: Type.TopPosition,
+    entries: Run(TypeMapEntry),
+
+    pub const meta: Meta(TypeMap) = .{
+        .table = .type_map,
+        .layer = .stored,
+        .types_in = .pool_field,
+    };
+
+    /// DRAFT: How the entries of a type map name their types.
+    pub const Form = enum(u32) {
+        /// DRAFT: by top-level position in the file's pool
+        indexed,
+        /// DRAFT: by type index in the section's own pool
+        @"inline",
+    };
+};
+
+/// DRAFT: One entry of a type map.
+pub const TypeMapEntry = extern struct {
+    /// DRAFT: `TypeMap.Form.indexed`: a top-level position, counted from 1, always the map's
+    /// first_position plus the entry's place in the map. `TypeMap.Form.inline`: a type index,
+    /// counted from 0
+    type_index: u32,
+    flags: Flags,
+
+    pub const meta: Meta(TypeMapEntry) = .{
+        .table = .type_map_entry,
+        .layer = .stored,
+    };
+
+    /// DRAFT: Bits of `TypeMapEntry.flags` whose role is named; the others are carried as they are.
+    pub const Flags = packed struct(u32) {
+        /// DRAFT: the entry's whole value is stored
+        whole_value: bool = false,
+        _1: u1 = 0,
+        /// DRAFT: a cluster entry of which one member is stored: member 2, counted from 0, before LabVIEW
+        /// 10.0, and member 1 from 10.0
+        panel_operation: bool = false,
+        /// DRAFT: no value is stored
+        bit3: bool = false,
+        /// DRAFT: a cluster entry of which members 1 to 3, counted from 0, are stored
+        chart_history: bool = false,
+        /// DRAFT: read as a cluster entry of which member 3, counted from 0, is stored
+        member3_stored: bool = false,
+        /// DRAFT: read as a cluster entry of which member 2, counted from 0, is stored
+        member2_stored: bool = false,
+        _7: u2 = 0,
+        /// DRAFT: read as leaving out the first of the members a cluster entry stores
+        first_member_skipped: bool = false,
+        /// DRAFT: no value is stored
+        bit10: bool = false,
+        /// DRAFT: no value is stored. Before LabVIEW 10.0, the value of a constant that names the entry is the
+        /// default value of its type
+        bit11: bool = false,
+        _12: u1 = 0,
+        /// DRAFT: the entry's whole value is stored, unless the entry has `Flags.bit3`,
+        /// `Flags.bit10` or `Flags.bit11`
+        has_save_data: bool = false,
+        _14: u18 = 0,
+    };
+};
+
+/// DRAFT: Where the types that heap objects name begin.
+pub const HeapTypeList = extern struct {
+    section: Ref(Section),
+    form: Form,
+    /// DRAFT: by form
+    a: u32,
+    /// DRAFT: by form
+    b: u32,
+    /// DRAFT: the section's own pool, or `schema.none`
+    pool: Optional(Ref(TypePool)),
+    /// DRAFT: by form
+    words: Run(Word),
+    /// DRAFT: the part of the body the reader does not read
+    rest: Undecoded,
+
+    pub const meta: Meta(HeapTypeList) = .{
+        .table = .heap_type_list,
+        .layer = .stored,
+        .placed_fields = true,
+        .types_in = .document,
+        .select = &.{
+            select(HeapTypeList, .b, .form, &.{.{ .when = .compact, .is = .top_position }}, .nothing),
+        },
+    };
+
+    /// DRAFT: How a heap type list is written. The comment of each form says what `HeapTypeList`'s fields hold.
+    pub const Form = enum(u32) {
+        /// DRAFT: a: how many types the heaps use. b: the top-level position of the first. An
+        /// object's typeDescIndex attribute (0x13a) is a position in that run, counted from 1
+        compact,
+        /// DRAFT: a: one word; role not known
+        word,
+        /// DRAFT: pool: the section's own pool. words: one type index per heap type; an object's typeDescIndex
+        /// attribute (0x13a) is a position in words, counted from 1
+        @"inline",
+        /// DRAFT: rest: the whole body
+        other,
+    };
+};
+
+/// DRAFT: The default values of a data space.
+pub const DataSpace = extern struct {
+    section: Ref(Section),
+    slots: Run(DataSlot),
+    /// DRAFT: what follows the last value the reader could measure
+    rest: Undecoded,
+
+    pub const meta: Meta(DataSpace) = .{
+        .table = .data_space,
+        .layer = .stored,
+        .placed_fields = true,
+    };
+};
+
+/// DRAFT: One default value of a type-map entry, flattened by the entry's type. What an entry stores, by its
+/// flags, first match:
+///   1. `TypeMapEntry.Flags.bit3`, `TypeMapEntry.Flags.bit10` or `TypeMapEntry.Flags.bit11`: nothing, and it has no slot;
+///   2. `TypeMapEntry.Flags.has_save_data` or `TypeMapEntry.Flags.whole_value`: its whole value;
+///   3. for a cluster entry, some of its members, end to end: with `TypeMapEntry.Flags.panel_operation`
+///      member 2 (counted from 0) in a file saved before LabVIEW 10.0 and member 1 from 10.0; with
+///      `TypeMapEntry.Flags.chart_history` members 1 to 3.
+/// Before LabVIEW 10.0, every control and every diagram constant names its entry by its tdOffset
+/// attribute (0x127): a place among the entries of the file's type map, counted from 0. From 10.0 none
+/// does, and most entries are blocks of the compiled data space; which control or constant such an
+/// entry belongs to is undecoded.
+pub const DataSlot = extern struct {
+    /// DRAFT: the entry it is the value of
+    entry: Ref(TypeMapEntry),
+    /// DRAFT: the bytes between the previous value and this one
+    rest: Undecoded,
+    /// DRAFT: the flattened value; for a cluster entry that stores only some of its members, those members
+    /// flattened end to end
+    value: BytesSpan,
+
+    pub const meta: Meta(DataSlot) = .{
+        .table = .data_slot,
+        .layer = .stored,
+        .placed_fields = true,
+    };
+};
+
+/// DRAFT: One list of the file's links. The links of a list are consecutive rows, and the lists cover `lw.Table.link`
+/// in order.
+pub const LinkList = extern struct {
+    section: Ref(Section),
+    version: u16,
+    /// DRAFT: 1 when qualified_name and the words below are present in the file, between the root and the
+    /// links; observed exactly in the files saved before LabVIEW 14
+    has_library: Bool(u16),
+    /// DRAFT: the four characters at the root of the list: in LIvi the file type, LVIN or in a control
+    /// LVCC; else BDHP, FPHP or VIDS
+    root: Fourcc,
+    /// DRAFT: the file's own qualified name: the LabVIEW libraries that own it, outermost first, then its
+    /// name, joined by ':'
+    qualified_name: TextSpan,
+    /// DRAFT: numbers; role not known
+    words: Run(Word),
+    links: Run(Link),
+    /// DRAFT: what follows the last link the reader could read. Links carry no length of their own, so a
+    /// link whose kind the grammar does not know ends the walk
+    rest: Undecoded,
+
+    pub const meta: Meta(LinkList) = .{
+        .table = .link_list,
+        .layer = .stored,
+        .role_unknown = &.{.words},
+        .placed_fields = true,
+    };
+};
+
+/// DRAFT: One thing the file depends on: a VI it calls, a shared library, a LabVIEW class and the like. The
+/// links of a list are consecutive rows.
+pub const Link = extern struct {
+    /// DRAFT: the link's kind, such as IUVI for a VI the file calls
+    kind: Fourcc,
+    /// DRAFT: its whole body, in file order
+    parts: Run(LinkPart),
+
+    pub const meta: Meta(Link) = .{
+        .table = .link,
+        .layer = .stored,
+    };
+};
+
+/// DRAFT: One piece of a link's body. The pieces of a link are in file order.
+pub const LinkPart = extern struct {
+    kind: Kind,
+    slot: Slot,
+    /// DRAFT: by kind
+    value: u32,
+    /// DRAFT: by kind
+    extent: u32,
+    /// DRAFT: by kind: a path's body, or a text
+    bytes: BytesSpan,
+    /// DRAFT: bytes the grammar steps over
+    rest: Undecoded,
+
+    pub const meta: Meta(LinkPart) = .{
+        .table = .link_part,
+        .layer = .stored,
+        .placed_fields = true,
+        .select = &.{
+            select(LinkPart, .value, .kind, &.{ .{ .when = .name, .is = .{ .rows = .text } }, .{ .when = .path, .is = .fourcc }, .{ .when = .number, .is = .int }, .{ .when = .words, .is = .{ .rows = .word } } }, .nothing),
+            select(LinkPart, .bytes, .kind, &.{ .{ .when = .path, .is = .span }, .{ .when = .text, .is = .text } }, .nothing),
+        },
+    };
+
+    /// DRAFT: How a link part is written. The comment of each kind says what `LinkPart.value`, extent and bytes
+    /// hold.
+    pub const Kind = enum(u16) {
+        /// DRAFT: a qualified name. value: its first row of `lw.Table.text`. extent: its count
+        name,
+        /// DRAFT: a path. value: the path's four-character form. bytes: its body
+        path,
+        /// DRAFT: bytes: a text
+        text,
+        /// DRAFT: value: a number. extent: the bytes it took
+        number,
+        /// DRAFT: value: its first row of `lw.Table.word`. extent: its count
+        words,
+        /// DRAFT: undecoded: bytes the grammar steps over; for slot `Slot.api_cache_data`, the bytes
+        /// after a big-endian u32 that counts them
+        skip,
+    };
+
+    /// DRAFT: Which piece of its kind's grammar a link part is.
+    pub const Slot = enum(u16) {
+        /// DRAFT: the target's qualified name: the LabVIEW libraries that own it, outermost first, then its
+        /// name
+        basic_name,
+        /// DRAFT: the path of the target file: a link's first path
+        basic_path,
+        /// DRAFT: the four bytes after a path of no bytes
+        path_empty_tail,
+        /// DRAFT: the bytes after the basic path, in files of LabVIEW 8.5 and later
+        basic_tail,
+        /// DRAFT: a number of two bytes, or of four when its top bit is set
+        two_word,
+        /// DRAFT: from LabVIEW 14, a byte; unless it is 0xff, no `Slot.vi_reference` follows
+        vi_reference_flag,
+        /// DRAFT: twelve bytes of a typed link
+        vi_reference,
+        /// DRAFT: four bytes that end a typed link, from LabVIEW 12
+        typed_tail,
+        /// DRAFT: words: oids of objects of the linking file that use the target
+        offsets,
+        /// DRAFT: words of files before LabVIEW 8.6, read as `Slot.offsets`
+        legacy_offsets,
+        /// DRAFT: the path of the file of the LabVIEW library that owns the target; empty when none is
+        /// recorded
+        heap_path,
+        /// DRAFT: a name an IUVI link holds after its paths
+        sub_vi_name,
+        /// DRAFT: a byte; of a VIVI link, not 0 when a GUID follows
+        flag,
+        /// DRAFT: bytes of a fixed length
+        fixed_skip,
+        /// DRAFT: a qualified name of a list of names and paths
+        name,
+        /// DRAFT: the path that follows a `Slot.name`
+        path,
+        /// DRAFT: a boolean of one or two bytes
+        boolean,
+        /// DRAFT: a text with a four-byte length, whose role depends on the link's kind
+        string,
+        /// DRAFT: the number of entries of the list that follows
+        count,
+        /// DRAFT: the head of an API cache
+        api_cache_head,
+        /// DRAFT: numbers of an API cache
+        api_cache,
+        /// DRAFT: `Slot.offsets` of a link of kind DyOM, PNOM or one whose kind ends in PI
+        heap_api_offsets,
+        /// DRAFT: four bytes before the offsets of a link to a file
+        file_tail,
+        /// DRAFT: the path of a .NET assembly, from LabVIEW 10
+        assembly_path,
+        /// DRAFT: one of the four names of a .NET assembly, before LabVIEW 8.5
+        assembly_name,
+        /// DRAFT: the name of the function a shared-library link calls
+        function_name,
+        /// DRAFT: a type descriptor, stepped over undecoded
+        type_descriptor,
+        /// DRAFT: a top-level type index after the type descriptors
+        top_index,
+        /// DRAFT: the owners of a member, outermost first
+        member_owners,
+        /// DRAFT: the length byte of a member's name record
+        member_length,
+        /// DRAFT: the tag byte of a member's name record
+        member_tag,
+        /// DRAFT: the member's name
+        member_name,
+        /// DRAFT: the GUID of a VIVI link, as 36 characters
+        guid,
+        /// DRAFT: the counted bytes of an API cache, held as `Kind.skip`
+        api_cache_data,
+        pub const role_unknown = [_]Slot{ .path_empty_tail, .basic_tail, .two_word, .vi_reference, .typed_tail, .sub_vi_name, .fixed_skip, .boolean, .api_cache_head, .api_cache, .file_tail, .top_index, .member_tag, .api_cache_data };
+    };
+};
+
 /// DRAFT: A section made of texts.
 pub const TextBlock = extern struct {
-    section: Ref(.section),
+    section: Ref(Section),
     form: Form,
     /// DRAFT: by form
     value: u32,
     /// DRAFT: by form
     text: TextSpan,
     /// DRAFT: by form
-    texts: Run(.text),
+    texts: Run(Text),
     /// DRAFT: by form
-    words: Run(.word),
+    words: Run(Word),
     /// DRAFT: how many zero bytes follow the text
     slack: u32,
     /// DRAFT: what follows the structure the form describes
@@ -77,13 +935,13 @@ pub const TextBlock = extern struct {
 
 /// DRAFT: A section made of numbers: tables of object ids, small fixed records, counted lists.
 pub const NumberBlock = extern struct {
-    section: Ref(.section),
+    section: Ref(Section),
     form: Form,
     /// DRAFT: by form
     value: u32,
-    words: Run(.word),
+    words: Run(Word),
     /// DRAFT: by form
-    records: Run(.number_record),
+    records: Run(NumberRecord),
     /// DRAFT: what follows the numbers the form describes
     rest: Undecoded,
 
@@ -158,7 +1016,7 @@ pub const NumberRecord = extern struct {
 /// DRAFT: A section of 16-byte digests. What a digest is computed from is not established. The first digest of
 /// a BDPW section is observed to be the MD5 digest of no bytes in most files.
 pub const Digest = extern struct {
-    section: Ref(.section),
+    section: Ref(Section),
     form: Form,
     /// DRAFT: `Form.versioned`: the version word
     version: u32,
@@ -188,7 +1046,7 @@ pub const Digest = extern struct {
 
 /// DRAFT: A version record: the version of LabVIEW that saved the file, or of a part of it.
 pub const Version = extern struct {
-    section: Ref(.section),
+    section: Ref(Section),
     version: VersionWord,
     region: u16,
     reserved: Reserved(u16),
@@ -208,9 +1066,9 @@ pub const Version = extern struct {
 
 /// DRAFT: The save record: a version word, the VI's kind, its settings and its status bits.
 pub const SaveRecord = extern struct {
-    section: Ref(.section),
+    section: Ref(Section),
     /// DRAFT: the version that saved the record, with a patch digit of 0. It is not the full version that
-    /// saved the file, which the row `lw.container.Summary.version_row` names holds
+    /// saved the file, which the row `lw.Summary.version_row` names holds
     version: VersionWord,
     status_flags: StatusFlags,
     option_flags: OptionFlags,
@@ -520,7 +1378,7 @@ pub const SaveRecord = extern struct {
 
 /// DRAFT: The revision history record.
 pub const History = extern struct {
-    section: Ref(.section),
+    section: Ref(Section),
     format_version: u32,
     flags: u32,
     /// DRAFT: the revision number the History window shows
@@ -545,14 +1403,14 @@ pub const History = extern struct {
 
 /// DRAFT: The font table that the heaps' text runs name fonts from.
 pub const FontTable = extern struct {
-    section: Ref(.section),
+    section: Ref(Section),
     version: u16,
-    /// DRAFT: the platform that saved it; `lw.container.Summary.TextEncodingBasis.platform` reads it
+    /// DRAFT: the platform that saved it; `lw.Summary.TextEncodingBasis.platform` reads it
     platform: u16,
     /// DRAFT: how many of the leading fonts are predefined
     predefined_slots: u16,
     reserved: Reserved(u16),
-    fonts: Run(.font),
+    fonts: Run(Font),
     /// DRAFT: what follows the names
     rest: Undecoded,
 
@@ -595,7 +1453,7 @@ pub const Font = extern struct {
 };
 
 /// DRAFT: A section that names one type: the connector pane's (CONP, CPC2, CPD2) or the front panel's datalog
-/// type (FPTD). The type the CONP section names is `lw.container.Summary.connector`. CPC2 names a second connector type,
+/// type (FPTD). The type the CONP section names is `lw.Summary.connector`. CPC2 names a second connector type,
 /// whose role beside CONP's is not established; in a polymorphic VI it is a function type where CONP
 /// names the polymorphic VI type. A CPD2 section is observed to repeat the index of the CPC2 section
 /// beside it.
@@ -604,12 +1462,12 @@ pub const Font = extern struct {
 /// two-member cluster, the second member being the cluster of the front panel's data items. The first
 /// member's role is not known.
 pub const TypeRef = extern struct {
-    section: Ref(.section),
+    section: Ref(Section),
     form: Form,
     /// DRAFT: `Form.index`: the top-level position in the document's one VCTP pool
-    index: lw.types.TopPosition,
+    index: Type.TopPosition,
     /// DRAFT: `Form.pool`: the section's own pool; otherwise `schema.none`
-    pool: Optional(Ref(.type_pool)),
+    pool: Optional(Ref(TypePool)),
     /// DRAFT: `Form.prefixed`: the bytes after the length
     rest: Undecoded,
 
@@ -633,7 +1491,7 @@ pub const TypeRef = extern struct {
 
 /// DRAFT: A 32 by 32 icon of palette indices, rows top to bottom.
 pub const Icon = extern struct {
-    section: Ref(.section),
+    section: Ref(Section),
     /// DRAFT: bits per pixel: 8, 4 or 1
     depth: u32,
     /// DRAFT: the pixels: 32 * 32 * depth / 8 bytes. At 1 bit the pixels are packed most significant bit
@@ -651,7 +1509,7 @@ pub const Icon = extern struct {
 
 /// DRAFT: A data-space image. The head repeats the geometry and holds zero words; `lw.Doc.emit` writes those.
 pub const Image = extern struct {
-    section: Ref(.section),
+    section: Ref(Section),
     form: Form,
     /// DRAFT: the width the head records
     width: u16,
@@ -664,7 +1522,7 @@ pub const Image = extern struct {
     /// DRAFT: the raster's size in bytes; a negative value before a PNG image
     pixel_bytes: i32,
     /// DRAFT: the PNG forms: the PNG image; otherwise `schema.none`
-    picture: Optional(Ref(.picture)),
+    picture: Optional(Ref(Picture)),
     /// DRAFT: not `Form.header`: the word at offset 12, the number of bytes after it
     length_12: u32,
     /// DRAFT: not `Form.header`: the word at offset 18, the number of bytes after it
@@ -705,7 +1563,7 @@ pub const Image = extern struct {
 
 /// DRAFT: A PNG or MNG stream. Its signature, chunk lengths and checksums are not stored.
 pub const Picture = extern struct {
-    section: Ref(.section),
+    section: Ref(Section),
     form: Form,
     /// DRAFT: the width of the image, or of an MNG frame
     width: u32,
@@ -733,7 +1591,7 @@ pub const Picture = extern struct {
     interlace: u16,
     reserved: Reserved(u16),
     /// DRAFT: its chunks, the end chunk last
-    chunks: Run(.picture_chunk),
+    chunks: Run(PictureChunk),
     /// DRAFT: what follows the end chunk
     rest: Undecoded,
 
@@ -791,7 +1649,7 @@ pub const PictureChunk = extern struct {
 ///      again as an address word, and, when `counted` is 1, a count of texts and the texts as in
 ///      `Form.regions`.
 pub const Code = extern struct {
-    section: Ref(.section),
+    section: Ref(Section),
     form: Form,
     architecture: Fourcc,
     /// DRAFT: the word at offset 0; in `Form.regions`, an offset that lies in a region
@@ -819,11 +1677,11 @@ pub const Code = extern struct {
     /// trailer's offset
     counted: u32,
     /// DRAFT: its regions, in file order
-    regions: Run(.code_region),
+    regions: Run(CodeRegion),
     /// DRAFT: the imports of its fixup table, in file order
-    imports: Run(.code_import),
+    imports: Run(CodeImport),
     /// DRAFT: the trailer's texts, printable ASCII; role not known
-    texts: Run(.text),
+    texts: Run(Text),
     /// DRAFT: `Form.lists`: the list at table_at, eight bytes an entry: an offset word into the
     /// region and two half-words (role not known). The entry whose offset word is 1 closes the list
     /// and is its last
@@ -862,7 +1720,7 @@ pub const CodeRegion = extern struct {
     bytes: Classed,
     /// DRAFT: the fixups the table lists after this region's offset. Each one's unknown_8 word, added to
     /// that offset, does not pass the fixup table
-    fixups: Run(.code_fixup),
+    fixups: Run(CodeFixup),
 
     pub const meta: Meta(CodeRegion) = .{
         .table = .code_region,
@@ -876,7 +1734,7 @@ pub const CodeRegion = extern struct {
 pub const CodeImport = extern struct {
     unknown_0: u16,
     unknown_2: u16,
-    fixups: Run(.code_fixup),
+    fixups: Run(CodeFixup),
 
     pub const meta: Meta(CodeImport) = .{
         .table = .code_import,
@@ -913,12 +1771,12 @@ pub const CodeFixup = extern struct {
 /// diagram or the front panel. Names are free strings chosen by whoever sets them, so no closed set
 /// exists.
 pub const TagStore = extern struct {
-    section: Ref(.section),
+    section: Ref(Section),
     form: Form,
     value_framing: ValueFraming,
     /// DRAFT: `Form.diagram`: an oid and a tag count per object, two words each
-    objects: Run(.word),
-    entries: Run(.tag_entry),
+    objects: Run(Word),
+    entries: Run(TagEntry),
     /// DRAFT: what follows the last entry
     rest: Undecoded,
 
@@ -953,7 +1811,7 @@ pub const TagStore = extern struct {
 pub const TagEntry = extern struct {
     name: TextSpan,
     /// DRAFT: the value, when the reader frames it; otherwise `schema.none`
-    variant: Optional(Ref(.variant)),
+    variant: Optional(Ref(Variant)),
     /// DRAFT: the value, framed as its store says, when the reader does not frame it
     value: Undecoded,
 
@@ -968,10 +1826,10 @@ pub const TagEntry = extern struct {
 /// value of its top-level type flattened by that type, and its attributes, each a u32-counted name and a
 /// variant.
 pub const Variant = extern struct {
-    section: Ref(.section),
+    section: Ref(Section),
     version: VersionWord,
-    /// DRAFT: its types and top-level list: a pool of grammar `lw.types.Pool.Grammar.variant`
-    pool: Ref(.type_pool),
+    /// DRAFT: its types and top-level list: a pool of grammar `lw.TypePool.Grammar.variant`
+    pool: Ref(TypePool),
     /// DRAFT: an attribute's name; empty for a variant that is not an attribute
     name: TextSpan,
     /// DRAFT: the value of the one top-level type, flattened by it; empty when the list is empty
@@ -982,9 +1840,9 @@ pub const Variant = extern struct {
     classed: Classed,
     /// DRAFT: the icon edit that frames the string's bytes after its length word, for a value of the tag
     /// NI_IconEditor that the reader frames; otherwise `schema.none`
-    icon_edit: Optional(Ref(.icon_edit)),
+    icon_edit: Optional(Ref(IconEdit)),
     /// DRAFT: its attributes, none of which has attributes of its own
-    attributes: Run(.variant),
+    attributes: Run(Variant),
 
     pub const meta: Meta(Variant) = .{
         .table = .variant,
@@ -1013,7 +1871,7 @@ pub const IconEdit = extern struct {
     /// DRAFT: the version, in ASCII, before the carriage return
     version: TextSpan,
     /// DRAFT: the parts of the qualified name of its class
-    class_name_parts: Run(.text),
+    class_name_parts: Run(Text),
     class_major: u16,
     class_minor: u16,
     class_fix: u16,
@@ -1021,18 +1879,18 @@ pub const IconEdit = extern struct {
     data_unknown_0: u16,
     data_unknown_2: u16,
     path_type: u32,
-    path_components: Run(.text),
+    path_components: Run(Text),
     /// DRAFT: the picture after the path, as picture drawing instructions
     composite: Classed,
     /// DRAFT: its layers, in file order
-    layers: Run(.icon_layer),
+    layers: Run(IconLayer),
     /// DRAFT: the four texts after the layers; role not known
-    texts: Run(.text),
+    texts: Run(Text),
     /// DRAFT: the four words after the texts; role not known
-    words: Run(.word),
+    words: Run(Word),
     font: TextSpan,
     /// DRAFT: the five bytes after the font name, one per row; role not known
-    end_bytes: Run(.word),
+    end_bytes: Run(Word),
 
     pub const meta: Meta(IconEdit) = .{
         .table = .icon_edit,
@@ -1051,7 +1909,7 @@ pub const IconEdit = extern struct {
 /// as u16, the pixels and, for opcode 0x28, the mask.
 pub const IconLayer = extern struct {
     /// DRAFT: the parts of the qualified name of its class
-    class_name_parts: Run(.text),
+    class_name_parts: Run(Text),
     class_major: u16,
     class_minor: u16,
     class_fix: u16,
@@ -1106,7 +1964,7 @@ pub const IconLayer = extern struct {
 ///
 /// File layout: 28 zero bytes follow unknown_44, and 8 follow unknown_116.
 pub const Print = extern struct {
-    section: Ref(.section),
+    section: Ref(Section),
     zero_0: u32,
     /// DRAFT: a word: 1 or 0x01000000
     unknown_4: u32,
@@ -1141,7 +1999,7 @@ pub const Print = extern struct {
     unknown_88: u32,
     unknown_108: u32,
     /// DRAFT: the big-endian u32 words after the record
-    extra_words: Run(.word),
+    extra_words: Run(Word),
 
     pub const meta: Meta(Print) = .{
         .table = .print,
@@ -1153,7 +2011,7 @@ pub const Print = extern struct {
 
 /// DRAFT: A Windows enhanced metafile. Integers in the file are little-endian.
 pub const Metafile = extern struct {
-    section: Ref(.section),
+    section: Ref(Section),
     /// DRAFT: the left of the bounds, in device units
     bounds_left: i32,
     /// DRAFT: the top of the bounds, in device units
@@ -1185,7 +2043,7 @@ pub const Metafile = extern struct {
     device_height_mm: u32,
     header_rest: Undecoded,
     /// DRAFT: its records, the end record last
-    records: Run(.metafile_record),
+    records: Run(MetafileRecord),
     /// DRAFT: what follows the end record
     rest: Undecoded,
 
@@ -1222,7 +2080,7 @@ pub const MetafileRecord = extern struct {
     rest: Undecoded,
     /// DRAFT: the fixed fields of a bitmap record or a public comment record, or all of a record read as
     /// words
-    words: Run(.word),
+    words: Run(Word),
     /// DRAFT: a bitmap record's DIB header and color table, which its words place; empty when it has none
     bitmap_info: Classed,
     /// DRAFT: a bitmap record's DIB pixels, which its words place; empty when it has none
@@ -1241,7 +2099,7 @@ pub const MetafileRecord = extern struct {
 /// LabVIEW 8.6, which a label names by the section's id (attribute 0x12d): the text's bounds, a
 /// background color and the text itself.
 pub const TextRecord = extern struct {
-    section: Ref(.section),
+    section: Ref(Section),
     unknown_8: u32,
     /// DRAFT: the background color as 0x00RRGGBB, 0x01000000 meaning transparent
     background: u32,
@@ -1264,7 +2122,7 @@ pub const TextRecord = extern struct {
     unknown_64: u32,
     unknown_68: u32,
     /// DRAFT: its runs, each a u32 length and the text
-    runs: Run(.text),
+    runs: Run(Text),
 
     pub const meta: Meta(TextRecord) = .{
         .table = .text_record,
@@ -1274,18 +2132,39 @@ pub const TextRecord = extern struct {
     };
 };
 
+/// DRAFT: A heap in the c encoding: a BDHc or FPHc section. Its records are read by the rules of `Record`,
+/// except that an object or reference holds no oid (`Record.Flags.bare_oid`, `Record.Flags.void_oid`).
+///
+/// File layout: a big-endian u32 that counts the bytes after it, the stream of records, a table of
+/// big-endian u16 values, and a big-endian u32 that gives the table's length in bytes.
+pub const CHeap = extern struct {
+    section: Ref(Section),
+    /// DRAFT: the records of the stream
+    records: Run(Record),
+    /// DRAFT: what follows the last record of the stream the reader could frame
+    rest: Undecoded,
+    /// DRAFT: the values of the table, in order
+    values: Run(Word),
+
+    pub const meta: Meta(CHeap) = .{
+        .table = .c_heap,
+        .layer = .stored,
+        .placed_fields = true,
+    };
+};
+
 /// DRAFT: A LabVIEW library's directory, an ADir section.
 ///
 /// File layout: big-endian u32 words, the second the characters adir, then a big-endian u32 count and
 /// that many entries.
 pub const Directory = extern struct {
-    section: Ref(.section),
+    section: Ref(Section),
     unknown_0: u32,
     /// DRAFT: the word after adir: the directory's format
     version: u32,
     unknown_12: u32,
     unknown_16: u32,
-    entries: Run(.directory_entry),
+    entries: Run(DirectoryEntry),
 
     pub const meta: Meta(Directory) = .{
         .table = .directory,
@@ -1303,7 +2182,7 @@ pub const DirectoryEntry = extern struct {
     /// DRAFT: the id of the UCRF section that holds the member; the member is the row of
     /// `lw.Table.section` whose key is the tag UCRF (0x55435246) and this id
     id: u32,
-    /// DRAFT: the member's kind, as `lw.container.File.kind` gives it for a member that is a file
+    /// DRAFT: the member's kind, as `lw.File.kind` gives it for a member that is a file
     kind: Fourcc,
     /// DRAFT: the member's `SaveRecord.version`, where the member has one
     version: VersionWord,

@@ -58,7 +58,7 @@ pub const TypesIn = enum {
     owner,
     /// DRAFT: the pool the row's field `pool` names
     pool_field,
-    /// DRAFT: the document's pool of grammar `lw.types.Pool.Grammar.pool`, its one VCTP pool
+    /// DRAFT: the document's pool of grammar `lw.TypePool.Grammar.pool`, its one VCTP pool
     document,
 };
 
@@ -82,11 +82,6 @@ pub fn Meta(R: type) type {
         select: []const Selection = &.{},
         /// DRAFT: Which pool the type indices and top-level positions of the rows count in.
         types_in: TypesIn = .none,
-        /// DRAFT: The row struct.
-        row: type = R,
-
-        /// DRAFT: Marks a value as the declaration of a table.
-        pub const is_table = true;
     };
 }
 
@@ -202,10 +197,6 @@ pub const Entry = struct {
     placed_fields: bool,
     select: []const Selection,
     types_in: TypesIn,
-    /// DRAFT: The declaration that names the table: the row struct, or a table that shares another's row struct.
-    decl: [:0]const u8,
-    /// DRAFT: Whether the row struct serves more than one table.
-    shared: bool,
 };
 
 fn fieldNames(comptime fields: anytype) []const [:0]const u8 {
@@ -215,40 +206,31 @@ fn fieldNames(comptime fields: anytype) []const [:0]const u8 {
     return &final;
 }
 
-fn erase(comptime m: anytype, comptime decl: [:0]const u8, comptime shared: bool) Entry {
-    return .{ .row = m.row, .table = m.table, .layer = m.layer, .build = switch (m.layer) {
+fn erase(R: type) Entry {
+    const m = R.meta;
+    return .{ .row = R, .table = m.table, .layer = m.layer, .build = switch (m.layer) {
         .derived => |b| b,
         .stored, .catalog => null,
-    }, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in, .decl = decl, .shared = shared };
+    }, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in };
 }
 
-const namespaces = [_]type{ lw.catalog, lw.links, lw.types, lw.sections, lw.heaps, lw.objects, lw.container, lw.diagram };
+const row_files = [_]type{ @import("stored.zig"), @import("derived.zig"), lw.catalog };
 
-/// DRAFT: Every table that the declarations name, by number: a row struct with a `meta` declaration,
-/// or a declaration of a table whose row struct another table shares.
+/// DRAFT: Every table, by number: the row struct that names it in its `meta` declaration.
 pub const all: [Table.count]Entry = blk: {
     @setEvalBranchQuota(1_000_000);
     var out: [Table.count]?Entry = @splat(null);
-    for (namespaces) |ns| for (@typeInfo(ns).@"struct".decl_names) |name| {
-        const member = @field(ns, name);
-        if (@TypeOf(member) != type or @typeInfo(member) != .@"struct") continue;
-        if (@hasDecl(member, "meta")) {
-            const i = @backingInt(member.meta.table);
-            if (out[i] != null) @compileError("two declarations name table " ++ @tagName(member.meta.table));
-            out[i] = erase(member.meta, name, false);
-            continue;
-        }
-        for (@typeInfo(member).@"struct".decl_names) |d| {
-            const v = @field(member, d);
-            if (@typeInfo(@TypeOf(v)) != .@"struct" or !@hasDecl(@TypeOf(v), "is_table")) continue;
-            const i = @backingInt(v.table);
-            if (out[i] != null) @compileError("two declarations name table " ++ @tagName(v.table));
-            out[i] = erase(v, d, true);
-        }
+    for (row_files) |file| for (@typeInfo(file).@"struct".decl_names) |name| {
+        const member = @field(file, name);
+        if (@TypeOf(member) != type or @typeInfo(member) != .@"struct" or !@hasDecl(member, "meta")) continue;
+        const i = @backingInt(member.meta.table);
+        if (out[i] != null) @compileError("two row structs name table " ++ @tagName(member.meta.table));
+        out[i] = erase(member);
     };
     var entries: [Table.count]Entry = undefined;
-    for (&entries, out, 0..) |*a, o, i| a.* = o orelse @compileError("no declaration names table " ++ @tagName(@as(Table, @fromBackingInt(i))));
+    for (&entries, out, 0..) |*a, o, i| a.* = o orelse @compileError("no row struct names table " ++ @tagName(@as(Table, @fromBackingInt(i))));
     for (entries) |m| if (fieldBytes(m.row) != @sizeOf(m.row)) @compileError("the row of table " ++ @tagName(m.table) ++ " has padding");
+    for (entries) |m| if (@alignOf(m.row) != Table.row_align) @compileError("the row of table " ++ @tagName(m.table) ++ " is not aligned as every row is");
     break :blk entries;
 };
 
@@ -299,23 +281,26 @@ pub fn Open(E: type) type {
     return @Enum(info.tag_type, .nonexhaustive, info.field_names, &values);
 }
 
-/// DRAFT: The parts of the key of table `t`, as `lw.Doc.find` matches them, part 1 first.
-pub fn KeyOf(comptime t: Table) type {
-    const m = of(t);
-    var parts: [m.key.len]type = undefined;
-    for (m.key, &parts) |name, *T| T.* = @FieldType(m.row, name);
-    return @Struct(.auto, null, m.key, &parts, &@splat(.{}));
+/// DRAFT: The parts of the key of the table whose row struct is `R`, as `lw.Doc.find` matches them, part 1 first.
+pub fn KeyOf(R: type) type {
+    const key = R.meta.key;
+    var names: [key.len][:0]const u8 = undefined;
+    var parts: [key.len]type = undefined;
+    for (key, &names, &parts) |f, *n, *T| {
+        n.* = @tagName(f);
+        T.* = @FieldType(R, @tagName(f));
+    }
+    return @Struct(.auto, null, &names, &parts, &@splat(.{}));
 }
 
-/// DRAFT: The parts `key` of a key of table `t` packed into one integer: part 1 in the lowest bits,
-/// each later part directly above the one before, each as wide as its field; a span part is its
-/// offset above its length.
-pub fn packKey(comptime t: Table, key: KeyOf(t)) u64 {
-    const m = comptime of(t);
+/// DRAFT: The parts `key` of a key of the table whose row struct is `R` packed into one integer: part 1 in
+/// the lowest bits, each later part directly above the one before, each as wide as its field; a span
+/// part is its offset above its length.
+pub fn packKey(R: type, key: KeyOf(R)) u64 {
     var v: u64 = 0;
     comptime var shift: u7 = 0;
-    inline for (m.key) |name| {
-        const part = @field(key, name);
+    inline for (comptime R.meta.key) |f| {
+        const part = @field(key, @tagName(f));
         const P = @TypeOf(part);
         const bits = @bitSizeOf(P);
         const raw: u64 = switch (comptime formOf(P)) {
@@ -360,11 +345,11 @@ pub const build_groups: []const []const Table = blk: {
     break :blk &final;
 };
 
-/// DRAFT: The row of table `t` holding the fields `init` gives, every other field blank: none, empty, zero,
-/// false, or its enumeration's member of value zero.
-pub fn row(comptime t: Table, init: Init(Table.Row(t))) Table.Row(t) {
-    var r: Table.Row(t) = undefined;
-    inline for (@typeInfo(Table.Row(t)).@"struct".field_names) |name| @field(r, name) = @field(init, name);
+/// DRAFT: The row of the table whose row struct is `R` holding the fields `init` gives, every other field
+/// blank: none, empty, zero, false, or its enumeration's member of value zero.
+pub fn row(R: type, init: Init(R)) R {
+    var r: R = undefined;
+    inline for (@typeInfo(R).@"struct".field_names) |name| @field(r, name) = @field(init, name);
     return r;
 }
 
@@ -430,8 +415,8 @@ pub fn formOf(T: type) Form {
     if (T == Fourcc) return .fourcc;
     if (T == FloatBits) return .float_bits;
     if (T == VersionWord) return .version_word;
-    if (T == lw.types.Index) return .type_index;
-    if (T == lw.types.TopPosition) return .top_position;
+    if (T == lw.Type.Index) return .type_index;
+    if (T == lw.Type.TopPosition) return .top_position;
     if (T == AnyRef) return .any_row;
     return switch (@typeInfo(T)) {
         .void => .void,
@@ -637,8 +622,8 @@ pub fn fieldIndex(t: Table, name: []const u8) ?u16 {
     return null;
 }
 
-/// DRAFT: The index of field `f` of table `t` among its fields, known at compile time; a field that is an
-/// array, counted as its elements, has no one index and is a compile error.
-pub fn field(comptime t: Table, comptime f: std.meta.FieldEnum(Table.Row(t))) u16 {
-    return comptime fieldIndex(t, @tagName(f)) orelse @compileError(@tagName(t) ++ "." ++ @tagName(f) ++ " is an array");
+/// DRAFT: The index of field `f` of the table whose row struct is `R` among its fields, known at compile
+/// time; a field that is an array, counted as its elements, has no one index and is a compile error.
+pub fn field(R: type, comptime f: std.meta.FieldEnum(R)) u16 {
+    return comptime fieldIndex(R.meta.table, @tagName(f)) orelse @compileError(@typeName(R) ++ "." ++ @tagName(f) ++ " is an array");
 }

@@ -4,6 +4,7 @@
 const lw = @import("../../labwright_rsrc.zig");
 const ObjectGraph = @import("../ObjectGraph.zig");
 const std = @import("std");
+const storage = @import("../../storage.zig");
 const types = @import("../../section/types.zig");
 const wires = @import("../wires.zig");
 const Code = types.Code;
@@ -15,14 +16,14 @@ const parent_steps = 2;
 const class_instance: u32 = @backingInt(types.RefnumKind.class_instance);
 
 pub const Types = struct {
-    types: []const lw.types.Type,
-    pools: []const lw.types.Pool,
-    words: []const lw.container.Word,
-    texts: []const lw.container.Text,
+    types: []const lw.Type,
+    pools: []const lw.TypePool,
+    words: []const lw.Word,
+    texts: []const lw.Text,
     pool: []const u8,
 
     pub fn of(c: *const ObjectGraph) Types {
-        return .{ .types = c.doc.held(.type), .pools = c.doc.held(.type_pool), .words = c.doc.held(.word), .texts = c.doc.held(.text), .pool = c.pool };
+        return .{ .types = storage.held(c.doc, lw.Type), .pools = storage.held(c.doc, lw.TypePool), .words = storage.held(c.doc, lw.Word), .texts = storage.held(c.doc, lw.Text), .pool = c.pool };
     }
 
     fn bytes(t: *const Types, s: lw.fields.Span.Text) []const u8 {
@@ -44,7 +45,7 @@ pub const Types = struct {
         const x = t.types[a];
         const y = t.types[b];
         if (x.texts.count != y.texts.count) return false;
-        for (x.texts.of(t.texts), y.texts.of(t.texts)) |p, q| {
+        for (x.texts.slice(t.texts), y.texts.slice(t.texts)) |p, q| {
             if (!std.mem.eql(u8, t.bytes(p.text), t.bytes(q.text))) return false;
         }
         return true;
@@ -67,8 +68,8 @@ pub const Types = struct {
         const x = t.clusterBase(a);
         const y = t.clusterBase(b);
         if (x == none or y == none) return x == y;
-        const xs = t.types[x].words.of(t.words);
-        const ys = t.types[y].words.of(t.words);
+        const xs = t.types[x].words.slice(t.words);
+        const ys = t.types[y].words.slice(t.words);
         if (xs.len != ys.len) return false;
         for (xs, ys) |mx, my| {
             const p = t.indexed(x, mx.value);
@@ -149,7 +150,7 @@ pub const Types = struct {
     pub fn errorCluster(t: *const Types, row: u32) bool {
         const base = t.clusterBase(row);
         if (base == none) return false;
-        const members = t.types[base].words.of(t.words);
+        const members = t.types[base].words.slice(t.words);
         const shape = [_]Code{ .boolean, .i32, .string };
         if (members.len != shape.len) return false;
         for (members, shape) |m, want| {
@@ -180,7 +181,7 @@ const Ends = struct {
     list: [wires.max_ends]u32 = undefined,
     n: usize = 0,
 
-    fn add(e: *Ends, object: lw.fields.Optional(lw.fields.Ref(.object))) void {
+    fn add(e: *Ends, object: lw.fields.Optional(lw.fields.Ref(lw.Object))) void {
         const row = object.index() orelse return;
         if (e.n == e.list.len) return;
         for (e.list[0..e.n]) |x| if (x == row) return;
@@ -293,7 +294,7 @@ fn matching(c: *const ObjectGraph, t: *const Types, ends: []const u32, code: Cod
 
 const Reading = struct { type: u32 = none, disagree: bool = false };
 
-pub fn wireType(c: *const ObjectGraph, t: *const Types, wire: lw.diagram.Wire, ends: []const lw.diagram.WireEnd) Reading {
+pub fn wireType(c: *const ObjectGraph, t: *const Types, wire: lw.Wire, ends: []const lw.WireEnd) Reading {
     if (!wire.flags.has_type_code) return .{};
     var order: Ends = .{};
     if (wire.source.index()) |source| order.add(ends[source - wire.ends.first.index()].object);
@@ -301,13 +302,13 @@ pub fn wireType(c: *const ObjectGraph, t: *const Types, wire: lw.diagram.Wire, e
     return read(c, t, wire, order.slice());
 }
 
-pub fn endType(c: *const ObjectGraph, t: *const Types, wire: lw.diagram.Wire, end: lw.diagram.WireEnd) u32 {
+pub fn endType(c: *const ObjectGraph, t: *const Types, wire: lw.Wire, end: lw.WireEnd) u32 {
     const object = end.object.index() orelse return none;
     if (!wire.flags.has_type_code) return none;
     return read(c, t, wire, &.{object}).type;
 }
 
-fn read(c: *const ObjectGraph, t: *const Types, wire: lw.diagram.Wire, list: []const u32) Reading {
+fn read(c: *const ObjectGraph, t: *const Types, wire: lw.Wire, list: []const u32) Reading {
     const recorded: ?u32 = if (wire.flags.has_dimensions) wire.dimensions else null;
     const array = (recorded orelse 0) > 0;
     const code = types.codeOf(wire.type_code);

@@ -18,8 +18,8 @@ const Edit = @This();
 const Table = lw.Table;
 const Span = lw.fields.Span;
 const Reserved = lw.fields.Reserved;
-const Rule = lw.container.Rule;
-const RecordFlags = lw.heaps.Record.Flags;
+const Rule = lw.Deviation.Rule;
+const RecordFlags = lw.Record.Flags;
 const gpa = storage.gpa;
 
 base: *const Doc,
@@ -65,7 +65,7 @@ pub const Refusal = extern struct {
     /// numbers them
     field_index: u16,
     row: u32,
-    rule: lw.container.Rule,
+    rule: lw.Deviation.Rule,
     reserved: Reserved(u16),
 };
 
@@ -82,13 +82,13 @@ test begin {
     const base = try Doc.parse(@embedFile("minimal.syntheticvi"));
     defer base.release();
     const edit = try begin(base);
-    var copy = base.rows(.section)[0..2].*;
+    var copy = (try base.rows(lw.Section))[0..2].*;
     copy[0].id = 7;
     try std.testing.expectEqual(.ok, edit.table(Table.section.id(), &copy, copy.len));
     var doc: ?*Doc = null;
     try std.testing.expectEqual(.ok, edit.commit(&doc, null));
     defer doc.?.release();
-    try std.testing.expectEqual(7, doc.?.rows(.section)[0].id);
+    try std.testing.expectEqual(7, (try doc.?.rows(lw.Section))[0].id);
 }
 
 /// DRAFT: Ends the edit without making a document.
@@ -105,7 +105,7 @@ pub fn abort(e: *Edit) void {
 pub fn bytes(e: *Edit, data: []const u8) error{ OutOfMemory, TooLarge }!Span {
     if (e.pool == null) {
         var list: std.ArrayList(u8) = .empty;
-        list.appendSlice(gpa, e.base.storedPool()) catch |err| return e.fail(err);
+        list.appendSlice(gpa, storage.storedPool(e.base)) catch |err| return e.fail(err);
         e.pool = list;
     }
     const pool = &e.pool.?;
@@ -189,8 +189,8 @@ pub fn commit(e: *Edit, out: *?*Doc, refusal: ?*Refusal) Status {
     return .ok;
 }
 
-fn refuse(comptime t: Table, comptime field: std.meta.FieldEnum(Table.Row(t)), row: usize, rule: Rule) Refusal {
-    return .{ .table = t, .field_index = schema.field(t, field), .row = @intCast(row), .rule = rule, .reserved = .zero };
+fn refuse(comptime t: Table, comptime field: std.meta.FieldEnum(schema.of(t).row), row: usize, rule: Rule) Refusal {
+    return .{ .table = t, .field_index = schema.field(schema.of(t).row, field), .row = @intCast(row), .rule = rule, .reserved = .zero };
 }
 
 fn read(T: type, row: []const u8, at: usize) T {
@@ -203,25 +203,25 @@ fn rowBytes(doc: *const Doc, t: Table) []const u8 {
 }
 
 fn generic(doc: *const Doc) ?Refusal {
-    const pool_len: u64 = doc.storedPool().len;
+    const pool_len: u64 = storage.storedPool(doc).len;
     for (0..Table.stored_count) |ti| {
         const t: Table = @fromBackingInt(@as(u16, @intCast(ti)));
         const info = schema.describe(t);
         const size = info.row_size;
         const all = rowBytes(doc, t);
-        const n = doc.heldCount(t);
+        const n = storage.heldCount(doc, t);
         for (0..n) |r| {
             const row = all[r * size ..][0..size];
             for (info.fields, 0..) |f, fi| {
                 const bad: ?Rule = switch (f.type) {
                     .row => blk: {
                         const v = read(u32, row, f.offset);
-                        break :blk if (f.refers != schema.no_table and v != schema.none and v >= doc.heldCount(@fromBackingInt(f.refers))) .row_range else null;
+                        break :blk if (f.refers != schema.no_table and v != schema.none and v >= storage.heldCount(doc, @fromBackingInt(f.refers))) .row_range else null;
                     },
                     .rows => blk: {
                         const first: u64 = read(u32, row, f.offset);
                         const count: u64 = read(u32, row, f.offset + 4);
-                        break :blk if (first + count > doc.heldCount(@fromBackingInt(f.refers))) .row_range else null;
+                        break :blk if (first + count > storage.heldCount(doc, @fromBackingInt(f.refers))) .row_range else null;
                     },
                     .span, .undecoded, .classed, .text => blk: {
                         const at: u64 = read(u32, row, f.offset);
@@ -258,13 +258,13 @@ fn unnamedRule(t: Table) Rule {
 fn unnamed(doc: *const Doc) ?Refusal {
     inline for (0..Table.stored_count) |ti| {
         const t: Table = comptime @fromBackingInt(ti);
-        const R = Table.Row(t);
+        const R: type = schema.of(t).row;
         const all = rowBytes(doc, t);
         inline for (@typeInfo(R).@"struct".field_names) |name| {
             const E = @FieldType(R, name);
             if (comptime E != Table and @typeInfo(E) == .@"enum" and @typeInfo(E).@"enum".mode == .exhaustive) {
                 const Int = @typeInfo(E).@"enum".tag_type;
-                for (0..doc.heldCount(t)) |r| {
+                for (0..storage.heldCount(doc, t)) |r| {
                     const v = read(Int, all[r * @sizeOf(R) ..], @offsetOf(R, name));
                     if (std.enums.fromInt(E, v) == null) return refuse(t, @field(std.meta.FieldEnum(R), name), r, unnamedRule(t));
                 }
@@ -276,7 +276,7 @@ fn unnamed(doc: *const Doc) ?Refusal {
 
 fn validate(doc: *const Doc) error{OutOfMemory}!?Refusal {
     if (generic(doc)) |r| return r;
-    if (doc.heldCount(.file) != 1) return .{ .table = .file, .field_index = 0, .row = 0, .rule = .file_row, .reserved = .zero };
+    if (storage.heldCount(doc, .file) != 1) return .{ .table = .file, .field_index = 0, .row = 0, .rule = .file_row, .reserved = .zero };
     if (try deviations(doc)) |r| return r;
     if (try sections(doc)) |r| return r;
     if (try heaps(doc)) |r| return r;
@@ -284,7 +284,7 @@ fn validate(doc: *const Doc) error{OutOfMemory}!?Refusal {
 }
 
 fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
-    const all = doc.held(.section);
+    const all = storage.held(doc, lw.Section);
     if (all.len == 0) return .{ .table = .section, .field_index = 0, .row = 0, .rule = .block_order, .reserved = .zero };
     var seen_tags: std.AutoHashMapUnmanaged(@import("catalog/codes.zig").Tag, void) = .empty;
     defer seen_tags.deinit(gpa);
@@ -298,13 +298,13 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
     const name_seen = try gpa.alloc(bool, named);
     defer gpa.free(name_seen);
     @memset(name_seen, false);
-    const heap_owned = try gpa.alloc(bool, doc.heldCount(.heap));
+    const heap_owned = try gpa.alloc(bool, storage.heldCount(doc, .heap));
     defer gpa.free(heap_owned);
     @memset(heap_owned, false);
-    const opaque_owned = try gpa.alloc(bool, doc.heldCount(.@"opaque"));
+    const opaque_owned = try gpa.alloc(bool, storage.heldCount(doc, .@"opaque"));
     defer gpa.free(opaque_owned);
     @memset(opaque_owned, false);
-    const heaps_rows = doc.held(.heap);
+    const heaps_rows = storage.held(doc, lw.Heap);
     var typed_owned: TypedOwned = .{};
     try typed_owned.init(doc);
     defer typed_owned.deinit();
@@ -331,7 +331,7 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
                 if (body >= opaque_owned.len or opaque_owned[body]) return refuse(.section, .body, r, .section_body);
                 opaque_owned[body] = true;
             },
-            .file => if (body >= doc.innerCount()) return refuse(.section, .body, r, .section_body),
+            .file => if (body >= storage.innerCount(doc)) return refuse(.section, .body, r, .section_body),
             else => |t| {
                 if (!adopt.isAdopted(t)) return refuse(.section, .body_table, r, .section_body);
                 const flag = owner(&typed_owned, t, body) orelse return refuse(.section, .body, r, .section_body);
@@ -344,7 +344,7 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
     defer out.deinit(gpa);
     var overrides: rules.Overrides = .empty;
     defer overrides.deinit(gpa);
-    for (doc.held(.deviation), 0..) |d, i| {
+    for (storage.held(doc, lw.Deviation), 0..) |d, i| {
         try overrides.put(gpa, rules.overrideKey(d.rule, d.row.index()), .{ .span = .of(d.bytes), .row = @intCast(i) });
     }
     const tb = types.RowSource.ofDoc(doc, &overrides);
@@ -356,13 +356,13 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
             error.Invalid => return refuse(.section, .body, r, .typed_form),
         };
     }
-    for (doc.held(.type_map), 0..) |m, r| {
+    for (storage.held(doc, lw.TypeMap), 0..) |m, r| {
         if (m.form != .indexed) continue;
-        for (m.entries.of(doc.held(.type_map_entry)), 0..) |e, i| {
+        for (m.entries.slice(storage.held(doc, lw.TypeMapEntry)), 0..) |e, i| {
             if (@as(u64, e.type_index) != @as(u64, @backingInt(m.first_position)) + i) return refuse(.type_map, .first_position, r, .typed_form);
         }
     }
-    for (doc.held(.type), 0..) |t, r| {
+    for (storage.held(doc, lw.Type), 0..) |t, r| {
         if (t.shape != types.shapeOf(types.codeOf(t.code))) return refuse(.type, .shape, r, .typed_form);
         if (t.flags & types.label_flag != 0) return refuse(.type, .flags, r, .typed_form);
         if (!t.has_label.set and t.label.len != 0) return refuse(.type, .label, r, .typed_form);
@@ -377,7 +377,7 @@ const TypedOwned = struct {
 
     fn init(o: *TypedOwned, doc: *const Doc) error{OutOfMemory}!void {
         inline for (adopt.heads, 0..) |t, i| {
-            o.flags[i] = try gpa.alloc(bool, doc.heldCount(t));
+            o.flags[i] = try gpa.alloc(bool, storage.heldCount(doc, t));
             @memset(o.flags[i], false);
         }
     }
@@ -394,7 +394,7 @@ fn owner(o: *TypedOwned, t: Table, row: u32) ?*bool {
 
 comptime {
     for (adopt.heads) |t| {
-        if (@offsetOf(Table.Row(t), "section") != 0 or @sizeOf(@FieldType(Table.Row(t), "section")) != @sizeOf(u32)) @compileError(@tagName(t) ++ " does not hold its section in its first word, where headSection reads it");
+        if (@offsetOf(schema.of(t).row, "section") != 0 or @sizeOf(@FieldType(schema.of(t).row, "section")) != @sizeOf(u32)) @compileError(@tagName(t) ++ " does not hold its section in its first word, where headSection reads it");
     }
 }
 
@@ -407,12 +407,12 @@ fn headSection(doc: *const Doc, t: Table, row: u32) u32 {
 fn deviations(doc: *const Doc) error{OutOfMemory}!?Refusal {
     var seen: std.AutoHashMapUnmanaged(u64, void) = .empty;
     defer seen.deinit(gpa);
-    for (doc.held(.deviation), 0..) |d, r| {
+    for (storage.held(doc, lw.Deviation), 0..) |d, r| {
         const rule = d.rule;
         if (!rules.isDeviation(rule)) return refuse(.deviation, .rule, r, .deviation_target);
         const target = rules.table(rule) orelse return refuse(.deviation, .rule, r, .deviation_target);
         if (d.table != target) return refuse(.deviation, .table, r, .deviation_target);
-        if (d.row.index() >= doc.heldCount(target)) return refuse(.deviation, .row, r, .deviation_target);
+        if (d.row.index() >= storage.heldCount(doc, target)) return refuse(.deviation, .row, r, .deviation_target);
         if (rules.deviationLen(rule)) |len| if (d.bytes.len != len) return refuse(.deviation, .bytes, r, .deviation_target);
         if ((try seen.getOrPut(gpa, rules.overrideKey(rule, d.row.index()))).found_existing) return refuse(.deviation, .rule, r, .deviation_target);
     }
@@ -420,29 +420,29 @@ fn deviations(doc: *const Doc) error{OutOfMemory}!?Refusal {
 }
 
 fn heaps(doc: *const Doc) error{OutOfMemory}!?Refusal {
-    const records = doc.held(.record);
+    const records = storage.held(doc, lw.Record);
     var running: u32 = 0;
     var stack: std.ArrayList(u32) = .empty;
     defer stack.deinit(gpa);
-    for (doc.held(.heap), 0..) |h, hr| {
+    for (storage.held(doc, lw.Heap), 0..) |h, hr| {
         if (!h.records.first.is(running)) return refuse(.heap, .records, hr, .heap_records);
         running += h.records.count;
         if (try recordRun(doc, h.records, h.rest, .c4, &stack)) |r| return r;
     }
-    for (doc.held(.c_heap), 0..) |h, hr| {
+    for (storage.held(doc, lw.CHeap), 0..) |h, hr| {
         if (!h.records.first.is(running)) return refuse(.c_heap, .records, hr, .heap_records);
         running += h.records.count;
         if (try recordRun(doc, h.records, h.rest, .pre90_c, &stack)) |r| return r;
-        if (h.values.count != heap.valuesCalledFor(h.records.of(records))) return refuse(.c_heap, .values, hr, .c_heap_values);
+        if (h.values.count != heap.valuesCalledFor(h.records.slice(records))) return refuse(.c_heap, .values, hr, .c_heap_values);
     }
-    if (running != records.len) return refuse(.heap, .records, doc.heldCount(.heap) -| 1, .heap_records);
+    if (running != records.len) return refuse(.heap, .records, storage.heldCount(doc, .heap) -| 1, .heap_records);
     return null;
 }
 
-fn recordRun(doc: *const Doc, run: lw.fields.Run(.record), tail_span: lw.fields.Span.Undecoded, encoding: heap.Encoding, stack: *std.ArrayList(u32)) error{OutOfMemory}!?Refusal {
-    const records = doc.held(.record);
-    const items = doc.held(.item);
-    const pool_len = doc.storedPool().len;
+fn recordRun(doc: *const Doc, run: lw.fields.Run(lw.Record), tail_span: lw.fields.Span.Undecoded, encoding: heap.Encoding, stack: *std.ArrayList(u32)) error{OutOfMemory}!?Refusal {
+    const records = storage.held(doc, lw.Record);
+    const items = storage.held(doc, lw.Item);
+    const pool_len = storage.storedPool(doc).len;
     const first = run.first.index();
     const last = first + run.count;
     stack.clearRetainingCapacity();
@@ -483,7 +483,7 @@ fn recordRun(doc: *const Doc, run: lw.fields.Run(.record), tail_span: lw.fields.
         if (pairMisread(pair, @truncate(records[top].id), encoding)) |row| return refuse(.record, .id, row, .record_form);
         pair = if (heap.pairReadsOn(heap.closeLead(records[top]))) top else null;
     }
-    const tail = doc.storedPool()[tail_span.at..][0..tail_span.len];
+    const tail = storage.storedPool(doc)[tail_span.at..][0..tail_span.len];
     if (tail.len > heap.list_tag_at - heap.pair_len) {
         if (pairMisread(pair, tail[heap.list_tag_at - heap.pair_len], encoding)) |row| return refuse(.record, .id, row, .record_form);
     }
@@ -495,7 +495,7 @@ fn pairMisread(pair: ?u32, next_id_byte: u8, encoding: heap.Encoding) ?u32 {
     return if (heap.isListTag(next_id_byte, encoding)) row else null;
 }
 
-fn longListReadsOtherwise(rec: lw.heaps.Record, items: []const lw.heaps.Item) bool {
+fn longListReadsOtherwise(rec: lw.Record, items: []const lw.Item) bool {
     const flags = rec.flags;
     if (flags.short_list) return false;
     if (rec.extent == 0) return true;
@@ -505,7 +505,7 @@ fn longListReadsOtherwise(rec: lw.heaps.Record, items: []const lw.heaps.Item) bo
     return false;
 }
 
-fn itemFits(item: lw.heaps.Item, short: bool, encoding: heap.Encoding) bool {
+fn itemFits(item: lw.Item, short: bool, encoding: heap.Encoding) bool {
     return switch (item.kind) {
         .number => item.value <= std.math.maxInt(u16),
         .number_fa => !short and item.value <= std.math.maxInt(u16),
@@ -514,7 +514,7 @@ fn itemFits(item: lw.heaps.Item, short: bool, encoding: heap.Encoding) bool {
     };
 }
 
-fn recordForm(rec: lw.heaps.Record, items: []const lw.heaps.Item, pool_len: usize, encoding: heap.Encoding) ?std.meta.FieldEnum(lw.heaps.Record) {
+fn recordForm(rec: lw.Record, items: []const lw.Item, pool_len: usize, encoding: heap.Encoding) ?std.meta.FieldEnum(lw.Record) {
     if (rec.id > heap.max_id) return .id;
     const flags = rec.flags;
     const page = heap.pageOf(rec.id);

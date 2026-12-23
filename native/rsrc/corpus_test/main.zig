@@ -90,7 +90,7 @@ const Pass = struct {
             const t0 = w.now();
             const tables0 = w.spent_on_tables;
             inline for (comptime std.enums.values(Table)) |t| {
-                if (law.layerOf(t) != .catalog and contains(l.needs, t)) _ = law.rowsOf(w, doc, t);
+                if (law.layerOf(t) != .catalog and contains(l.needs, t)) _ = law.rowsOf(w, doc, lw.schema.of(t).row);
             }
             check(&ctx);
             s.nanoseconds += (w.now() - t0) - (w.spent_on_tables - tables0);
@@ -103,7 +103,7 @@ const Pass = struct {
         }
         totals.document(&w.totals, doc);
         if (depth >= max_depth) return;
-        const sections = law.rowsOf(w, doc, .section);
+        const sections = law.rowsOf(w, doc, lw.Section);
         for (sections, 0..) |section, i| {
             if (section.body_table != .file) continue;
             const inner = doc.open(.of(i)) orelse continue;

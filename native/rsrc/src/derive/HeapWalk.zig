@@ -6,7 +6,7 @@ const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
 const gpa = storage.gpa;
-const Record = lw.heaps.Record;
+const Record = lw.Record;
 
 const HeapWalk = @This();
 

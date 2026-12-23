@@ -138,7 +138,7 @@ pub const Junction = enum(u8) {
         };
     }
 
-    fn shape(j: Junction) lw.diagram.WireSegment.Junction {
+    fn shape(j: Junction) lw.WireSegment.Junction {
         return switch (j) {
             .cross => .cross,
             .down_right => .down_right,
@@ -362,10 +362,10 @@ pub const Tree = struct {
     runs: u32 = 0,
     owner: [max_points + 1]u16 = undefined,
     junctions: [max_points]Point = undefined,
-    kinds: [max_points]lw.diagram.WireSegment.Junction = undefined,
+    kinds: [max_points]lw.WireSegment.Junction = undefined,
     n_junctions: u32 = 0,
 
-    pub fn shapeAt(t: *const Tree, p: Point) lw.diagram.WireSegment.Junction {
+    pub fn shapeAt(t: *const Tree, p: Point) lw.WireSegment.Junction {
         for (t.junctions[0..t.n_junctions], t.kinds[0..t.n_junctions]) |j, k| if (j.eql(p)) return k;
         return .none;
     }

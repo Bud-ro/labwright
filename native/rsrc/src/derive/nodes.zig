@@ -13,15 +13,15 @@ const storage = @import("../storage.zig");
 const structures = @import("structures.zig");
 const Span = lw.fields.Span;
 const codes = @import("../catalog/codes.zig");
-const TerminalRole = lw.diagram.Terminal.Role;
-const TerminalFlags = lw.diagram.Terminal.Flags;
+const TerminalRole = lw.Terminal.Role;
+const TerminalFlags = lw.Terminal.Flags;
 const gpa = storage.gpa;
 const none = schema.none;
 
 fn imageRow(c: *const ObjectGraph, id: ?u32) u32 {
     const want: i32 = @bitCast(id orelse return none);
-    const sections = c.doc.held(.section);
-    for (c.doc.held(.image), 0..) |img, k| {
+    const sections = storage.held(c.doc, lw.Section);
+    for (storage.held(c.doc, lw.Image), 0..) |img, k| {
         const s = img.section.get(sections) orelse continue;
         if (s.tag == codes.tagOf(.DSIM) and s.id == want) return @intCast(k);
     }
@@ -74,8 +74,8 @@ fn isSubViCall(code: cat.DiagramClass) bool {
 }
 
 pub const Built = struct {
-    nodes: std.ArrayList(lw.diagram.Node) = .empty,
-    terminals: std.ArrayList(lw.diagram.Terminal) = .empty,
+    nodes: std.ArrayList(lw.Node) = .empty,
+    terminals: std.ArrayList(lw.Terminal) = .empty,
     node_of: []u32 = &.{},
     terminal_of: []u32 = &.{},
 
@@ -87,7 +87,7 @@ pub const Built = struct {
     }
 };
 
-fn borderKind(code: cat.DiagramClass) ?lw.diagram.Node.BorderKind {
+fn borderKind(code: cat.DiagramClass) ?lw.Node.BorderKind {
     return switch (code) {
         .in_place_node014f => .array_element,
         .in_place_node0150 => .cluster_member,
@@ -107,17 +107,17 @@ const Uses = struct {
 
     fn of(c: *const ObjectGraph) error{OutOfMemory}!Uses {
         const doc = c.doc;
-        const lists = doc.held(.link_list);
-        const links = doc.held(.link);
-        const parts = doc.held(.link_part);
-        const words = doc.held(.word);
+        const lists = storage.held(doc, lw.LinkList);
+        const links = storage.held(doc, lw.Link);
+        const parts = storage.held(doc, lw.LinkPart);
+        const words = storage.held(doc, lw.Word);
         var out: std.ArrayList(Use) = .empty;
         errdefer out.deinit(gpa);
-        for (doc.held(.section)) |sec| {
+        for (storage.held(doc, lw.Section)) |sec| {
             if (sec.tag != codes.tagOf(.LIbd) or sec.body_table != .link_list) continue;
             const l = sec.body.at(lists);
-            for (l.links.of(links), l.links.first.index()..) |link, k| {
-                for (link.parts.of(parts)) |p| {
+            for (l.links.slice(links), l.links.first.index()..) |link, k| {
+                for (link.parts.slice(parts)) |p| {
                     if (p.kind != .words) continue;
                     switch (p.slot) {
                         .offsets, .legacy_offsets, .heap_api_offsets => {},
@@ -152,7 +152,7 @@ fn usedBy(c: *const ObjectGraph, uses: Uses, r: u32, code: cat.DiagramClass) u32
     while (d < c.objects[r].end) : (d += 1) {
         const hits = uses.linksOf(c.objects[d].oid);
         if (hits.len == 0) continue;
-        const links = c.doc.held(.link);
+        const links = storage.held(c.doc, lw.Link);
         for (callees(code)) |kind| {
             var found: u32 = none;
             var count: u32 = 0;
@@ -174,7 +174,7 @@ fn subViMatch(c: *const ObjectGraph, uses: Uses, r: u32, code: cat.DiagramClass)
 }
 
 fn ownName(c: *const ObjectGraph) []const u8 {
-    for (c.doc.held(.section)) |s| {
+    for (storage.held(c.doc, lw.Section)) |s| {
         if (s.name_order.is(0)) return c.pool[s.name.at..][0..s.name.len];
     }
     return "";
@@ -195,19 +195,19 @@ fn isSink(c: *const ObjectGraph, e: u32) bool {
     return flags.sink or flags.input;
 }
 
-pub fn directionOf(c: *const ObjectGraph, e: u32, constant: bool) lw.diagram.Terminal.Direction {
+pub fn directionOf(c: *const ObjectGraph, e: u32, constant: bool) lw.Terminal.Direction {
     if (panelIndicator(c, e)) |ind| return if (ind) .sink else .source;
     const flags = c.objects[e].flags;
     if (flags.sink) return .sink;
     var parts = c.children(e);
-    const part_flags: lw.objects.Object.Flags = if (parts.next()) |part| c.objects[part].flags else .{};
+    const part_flags: lw.Object.Flags = if (parts.next()) |part| c.objects[part].flags else .{};
     if (part_flags.indicator) return .source;
     if (flags.input) return .sink;
     if (constant) return .source;
     return if (word(part_flags) != 0) .sink else .unknown;
 }
 
-fn word(flags: lw.objects.Object.Flags) u32 {
+fn word(flags: lw.Object.Flags) u32 {
     return @bitCast(flags);
 }
 
@@ -242,7 +242,7 @@ pub fn insideOf(c: *const ObjectGraph, s: *const structures.Built, node_of: []co
 }
 
 fn typeName(c: *const ObjectGraph, type_row: u32) Span {
-    const types = c.doc.held(.type);
+    const types = storage.held(c.doc, lw.Type);
     var row = type_row;
     for (0..typedef_depth) |_| {
         if (row == none or row >= types.len) return .empty;
@@ -295,10 +295,10 @@ const Builder = struct {
         try b.pending.append(gpa, .{ .node = node, .holder = e, .role = r, .flags = flags });
     }
 
-    fn open(b: *Builder, r: u32, kind: lw.diagram.Node.Kind, what: u32, frame: u32) error{OutOfMemory}!u32 {
+    fn open(b: *Builder, r: u32, kind: lw.Node.Kind, what: u32, frame: u32) error{OutOfMemory}!u32 {
         const row: u32 = @intCast(b.out.nodes.items.len);
         b.out.node_of[r] = row;
-        try b.out.nodes.append(gpa, schema.row(.node, .{
+        try b.out.nodes.append(gpa, schema.row(lw.Node, .{
             .object = .of(r),
             .kind = kind,
             .what = .of(what),
@@ -373,7 +373,7 @@ const Builder = struct {
         }
     }
 
-    fn facing(b: *const Builder, n: lw.diagram.Node, e: u32) u32 {
+    fn facing(b: *const Builder, n: lw.Node, e: u32) u32 {
         if (n.kind != .structure) return n.frame.index();
         const f = frameOf(b.graph, b.structures, e);
         return if (f != none and b.structures.frames.items[f].structure.index() == n.what.index()) f else n.frame.index();
@@ -545,7 +545,7 @@ const Builder = struct {
             next[p.node] += 1;
             const e = p.holder;
             const n = b.out.nodes.items[p.node];
-            var t = schema.row(.terminal, .{
+            var t = schema.row(lw.Terminal, .{
                 .object = .of(e),
                 .node = .of(p.node),
                 .index = row - n.terminals.first.index(),
@@ -599,7 +599,7 @@ const Builder = struct {
 
 const no_role = 0xff;
 
-const VariantBits = struct { primitive: u32, bits: lw.objects.Object.Flags };
+const VariantBits = struct { primitive: u32, bits: lw.Object.Flags };
 
 const primitive_id = struct {
     const type_cast = 1166;
@@ -611,7 +611,7 @@ const variant_bits = [_]VariantBits{
     .{ .primitive = primitive_id.type_cast, .bits = .{ .convert_legacy = true } },
 };
 
-fn primitiveVariant(id: u32, flags: lw.objects.Object.Flags) u32 {
+fn primitiveVariant(id: u32, flags: lw.Object.Flags) u32 {
     for (variant_bits) |f| if (f.primitive == id) return word(flags) & word(f.bits);
     return 0;
 }
@@ -676,10 +676,10 @@ pub fn build(c: *const ObjectGraph, x: *const attach.Index, s: *const structures
             continue;
         }
         if (obj.role != .node) continue;
-        var kind: lw.diagram.Node.Kind = .other;
+        var kind: lw.Node.Kind = .other;
         var what: u32 = none;
         var variant: u32 = 0;
-        var border: lw.diagram.Node.BorderKind = .other;
+        var border: lw.Node.BorderKind = .other;
         if (code == .primitive) {
             kind = .primitive;
             what = c.facts[r].prim_res orelse none;

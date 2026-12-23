@@ -10,7 +10,7 @@ const types = @import("../section/types.zig");
 const Doc = lw.Doc;
 const gpa = storage.gpa;
 
-const Base = lw.links.Path.Base;
+const Base = lw.LinkPath.Base;
 
 const body = types.path;
 
@@ -20,7 +20,7 @@ fn baseOf(raw: u16) Base {
     return if (raw < @backingInt(Base.other)) @fromBackingInt(raw) else .other;
 }
 
-pub fn decode(bytes: []const u8, at: u32, texts: *std.ArrayList(lw.container.Text)) error{OutOfMemory}!Base {
+pub fn decode(bytes: []const u8, at: u32, texts: *std.ArrayList(lw.DerivedText)) error{OutOfMemory}!Base {
     if (bytes.len == 0) return .none;
     if (bytes.len < body.components_at) return .other;
     const count = be16(bytes, body.count_at);
@@ -37,10 +37,10 @@ pub fn decode(bytes: []const u8, at: u32, texts: *std.ArrayList(lw.container.Tex
     return baseOf(be16(bytes, body.base_at));
 }
 
-pub fn names(doc: *const Doc) error{OutOfMemory}![]lw.links.Name {
-    const parts = doc.held(.link_part);
-    const all = doc.held(.link);
-    const out = try gpa.alloc(lw.links.Name, all.len);
+pub fn names(doc: *const Doc) error{OutOfMemory}![]lw.LinkName {
+    const parts = storage.held(doc, lw.LinkPart);
+    const all = storage.held(doc, lw.Link);
+    const out = try gpa.alloc(lw.LinkName, all.len);
     for (all, out) |link, *o| {
         const name = links.firstName(parts, link) orelse links.Name{ .first = 0, .count = 0 };
         o.* = .{ .texts = .{ .first = .of(name.first), .count = name.count } };
@@ -48,13 +48,13 @@ pub fn names(doc: *const Doc) error{OutOfMemory}![]lw.links.Name {
     return out;
 }
 
-pub fn build(doc: *const Doc, texts: *std.ArrayList(lw.container.Text)) error{OutOfMemory}![]lw.links.Path {
-    const pool = doc.storedPool();
-    const parts = doc.held(.link_part);
-    var out: std.ArrayList(lw.links.Path) = .empty;
+pub fn build(doc: *const Doc, texts: *std.ArrayList(lw.DerivedText)) error{OutOfMemory}![]lw.LinkPath {
+    const pool = storage.storedPool(doc);
+    const parts = storage.held(doc, lw.LinkPart);
+    var out: std.ArrayList(lw.LinkPath) = .empty;
     errdefer out.deinit(gpa);
-    for (doc.held(.link), 0..) |link, k| {
-        for (link.parts.of(parts), link.parts.first.index()..) |part, p| {
+    for (storage.held(doc, lw.Link), 0..) |link, k| {
+        for (link.parts.slice(parts), link.parts.first.index()..) |part, p| {
             if (part.kind != .path) continue;
             const span = part.bytes;
             const first: u32 = @intCast(texts.items.len);

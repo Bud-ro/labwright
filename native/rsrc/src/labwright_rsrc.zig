@@ -9,9 +9,13 @@
 //!
 //! Rest of this is DRAFT:
 //!
-//! The rows, and the enumerations and flags of their fields, are declared one namespace per subject:
-//! `container`, `sections`, `heaps`, `objects`, `types`, `links`, `diagram` and `catalog`.
+//! Every table has one row struct, named after the table: `SaveRecord` is the row of `Table.save_record`.
+//! The stored rows are declared first, then the derived rows, each in table order; the catalog rows are in
+//! `catalog`. A row type is the handle of its table: `Doc.rows(SaveRecord)` reads the table, and a field
+//! that names a row of another table is a `fields.Ref` of that table's row type.
 
+const derived = @import("derived.zig");
+const stored = @import("stored.zig");
 const testing = @import("std").testing;
 
 pub const Doc = @import("Doc.zig");
@@ -21,170 +25,92 @@ pub const Doc = @import("Doc.zig");
 // Or maybe you call doc.writeable() *WriteableDoc which embeds a `Doc`
 // as a sort of mixin, and then you can have a clear separation of `Doc` from `Edit`.
 pub const Edit = @import("Edit.zig");
+pub const Table = @import("tables.zig").Table;
 
-// Namespaces containing declarations used to model the Tables
-// TODO: One could argue that many of these shouldn't even be accessible here?
-// Like instead you might want `Doc.SaveRecord` (example for LVSR) or perhaps just
-// a type re-export of `SaveRecord = Doc.SaveRecord`
+// Stored rows
+pub const File = stored.File;
+pub const Section = stored.Section;
+pub const Opaque = stored.Opaque;
+pub const Deviation = stored.Deviation;
+pub const Word = stored.Word;
+pub const Text = stored.Text;
+pub const Heap = stored.Heap;
+pub const Record = stored.Record;
+pub const Item = stored.Item;
+pub const TypePool = stored.TypePool;
+pub const Type = stored.Type;
+pub const TypeMap = stored.TypeMap;
+pub const TypeMapEntry = stored.TypeMapEntry;
+pub const HeapTypeList = stored.HeapTypeList;
+pub const DataSpace = stored.DataSpace;
+pub const DataSlot = stored.DataSlot;
+pub const LinkList = stored.LinkList;
+pub const Link = stored.Link;
+pub const LinkPart = stored.LinkPart;
+pub const TextBlock = stored.TextBlock;
+pub const NumberBlock = stored.NumberBlock;
+pub const NumberRecord = stored.NumberRecord;
+pub const Digest = stored.Digest;
+pub const Version = stored.Version;
+pub const SaveRecord = stored.SaveRecord;
+pub const History = stored.History;
+pub const FontTable = stored.FontTable;
+pub const Font = stored.Font;
+pub const TypeRef = stored.TypeRef;
+pub const Icon = stored.Icon;
+pub const Image = stored.Image;
+pub const Picture = stored.Picture;
+pub const PictureChunk = stored.PictureChunk;
+pub const Code = stored.Code;
+pub const CodeRegion = stored.CodeRegion;
+pub const CodeImport = stored.CodeImport;
+pub const CodeFixup = stored.CodeFixup;
+pub const TagStore = stored.TagStore;
+pub const TagEntry = stored.TagEntry;
+pub const Variant = stored.Variant;
+pub const IconEdit = stored.IconEdit;
+pub const IconLayer = stored.IconLayer;
+pub const Print = stored.Print;
+pub const Metafile = stored.Metafile;
+pub const MetafileRecord = stored.MetafileRecord;
+pub const TextRecord = stored.TextRecord;
+pub const CHeap = stored.CHeap;
+pub const Directory = stored.Directory;
+pub const DirectoryEntry = stored.DirectoryEntry;
+
+// Derived rows
+pub const Fault = derived.Fault;
+pub const Object = derived.Object;
+pub const Reference = derived.Reference;
+pub const Extent = derived.Extent;
+pub const Node = derived.Node;
+pub const Terminal = derived.Terminal;
+pub const Wire = derived.Wire;
+pub const WireEnd = derived.WireEnd;
+pub const WireSegment = derived.WireSegment;
+pub const Structure = derived.Structure;
+pub const Frame = derived.Frame;
+pub const CaseRange = derived.CaseRange;
+pub const Constant = derived.Constant;
+pub const Control = derived.Control;
+pub const Draw = derived.Draw;
+pub const DerivedWord = derived.DerivedWord;
+pub const DerivedText = derived.DerivedText;
+pub const LinkName = derived.LinkName;
+pub const LinkPath = derived.LinkPath;
+pub const TypeView = derived.TypeView;
+pub const TypeMember = derived.TypeMember;
+pub const Summary = derived.Summary;
+pub const Utf8Text = derived.Utf8Text;
+pub const Coverage = derived.Coverage;
+pub const ObjectText = derived.ObjectText;
+pub const Label = derived.Label;
+pub const TextRun = derived.TextRun;
+pub const UndecodedRange = derived.UndecodedRange;
+
 pub const catalog = @import("catalog.zig");
-pub const container = @import("container.zig");
-pub const diagram = @import("diagram.zig");
 pub const fields = @import("fields.zig");
-pub const heaps = @import("heaps.zig");
-pub const links = @import("links.zig");
-pub const objects = @import("objects.zig");
 pub const schema = @import("schema.zig");
-pub const sections = @import("sections.zig");
-pub const types = @import("types.zig");
-
-// TODO: Table sort of feels like it doesn't belong here. Not sure where it'd go, but
-// a re-export feels a little more appropriate?
-/// DRAFT: Every table, by number. The rows of every table are structs without padding, laid out the same on
-/// every platform, whatever the table's layer.
-pub const Table = enum(u16) {
-    file,
-    section,
-    @"opaque",
-    deviation,
-    word,
-    text,
-    heap,
-    record,
-    item,
-    type_pool,
-    type,
-    type_map,
-    type_map_entry,
-    heap_type_list,
-    data_space,
-    data_slot,
-    link_list,
-    link,
-    link_part,
-    text_block,
-    number_block,
-    number_record,
-    digest,
-    version,
-    save_record,
-    history,
-    font_table,
-    font,
-    type_ref,
-    icon,
-    image,
-    picture,
-    picture_chunk,
-    code,
-    code_region,
-    code_import,
-    code_fixup,
-    tag_store,
-    tag_entry,
-    variant,
-    icon_edit,
-    icon_layer,
-    print,
-    metafile,
-    metafile_record,
-    text_record,
-    c_heap,
-    directory,
-    directory_entry,
-    fault,
-    object,
-    reference,
-    extent,
-    node,
-    terminal,
-    wire,
-    wire_end,
-    wire_segment,
-    structure,
-    frame,
-    case_range,
-    constant,
-    control,
-    draw,
-    derived_word,
-    derived_text,
-    link_name,
-    link_path,
-    type_view,
-    type_member,
-    summary,
-    utf8_text,
-    coverage,
-    object_text,
-    label,
-    text_run,
-    undecoded_range,
-    tag,
-    class,
-    attribute,
-    type_code,
-    refnum_kind,
-    measure_flavor,
-    primitive,
-    primitive_terminal,
-
-    /// DRAFT: The number of tables.
-    pub const count = @typeInfo(Table).@"enum".field_names.len;
-
-    /// DRAFT: The table numbered `raw`, or null.
-    pub fn of(raw: u16) ?Table {
-        return if (raw < count) @fromBackingInt(raw) else null;
-    }
-
-    /// DRAFT: The table's number.
-    pub fn id(t: Table) u16 {
-        return @backingInt(t);
-    }
-
-    /// DRAFT: The number of stored tables, which are numbered before every other table.
-    pub const stored_count = blk: {
-        var n = 0;
-        for (schema.all, 0..) |m, i| {
-            if (m.layer != .stored) continue;
-            if (i != n) @compileError("stored table " ++ @tagName(m.table) ++ " follows a table that is not stored");
-            n += 1;
-        }
-        break :blk n;
-    };
-
-    /// DRAFT: Whether the table is stored.
-    pub fn isStored(t: Table) bool {
-        return @backingInt(t) < stored_count;
-    }
-
-    /// DRAFT: The alignment of every row of every table.
-    pub const row_align = 4;
-
-    /// DRAFT: Where a table's rows come from.
-    pub const Layer = enum(u8) {
-        /// DRAFT: What the file says and nothing else can give; `Doc.emit` writes the file from these tables alone.
-        stored,
-        /// DRAFT: What the stored tables mean, built by the reader when first asked for; `Doc.emit` never reads them.
-        derived,
-        /// DRAFT: What the reader knows without a file, read with any document, null included.
-        catalog,
-    };
-
-    /// DRAFT: The layer of the table.
-    pub fn layer(t: Table) Layer {
-        return schema.describe(t).layer;
-    }
-
-    /// DRAFT: The row struct of table `t`.
-    pub fn Row(comptime t: Table) type {
-        return schema.of(t).row;
-    }
-
-    /// DRAFT: The rows of table `t`.
-    pub fn Rows(comptime t: Table) type {
-        return []align(row_align) const Row(t);
-    }
-};
 
 test {
     testing.refAllDecls(@This());

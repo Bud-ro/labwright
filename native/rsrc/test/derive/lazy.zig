@@ -17,7 +17,7 @@ test "objects, references and extents are derived on first request" {
     defer gpa.free(image);
     const d = try parseBytes(image);
     defer d.release();
-    const objects = try d.rows(.object);
+    const objects = try d.rows(lw.Object);
     try testing.expectEqual(2, objects.len);
     try testing.expectEqual(5, objects[0].oid);
     try testing.expectEqual(0x123, @backingInt(objects[0].class_code));
@@ -25,14 +25,14 @@ test "objects, references and extents are derived on first request" {
     try testing.expect(objects[1].parent.is(0));
     try testing.expectEqual(1, objects[1].depth);
     try testing.expectEqual(1, internal.c.lw_find(d, .object, 0xb));
-    const refs = try d.rows(.reference);
+    const refs = try d.rows(lw.Reference);
     try testing.expectEqual(3, refs.len);
     try testing.expect(refs[0].owner.is(0));
     try testing.expect(refs[0].target == .none);
-    const extents = try d.rows(.extent);
+    const extents = try d.rows(lw.Extent);
     try testing.expectEqual(Table.file, extents[0].table);
     try testing.expectEqual(image.len, extents[0].len);
     var records: u32 = 0;
     for (extents) |e| records += @intFromBool(e.table == .record and e.field_index == .none);
-    try testing.expectEqual(d.heldCount(.record), records);
+    try testing.expectEqual(internal.storage.heldCount(d, .record), records);
 }

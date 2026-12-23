@@ -55,23 +55,23 @@ fn block(T: type, items: []const T) error{OutOfMemory}!*Block {
     return Block.fromSlice(T, owned);
 }
 
-fn linkBlocks(doc: *const Doc, texts: *std.ArrayList(lw.container.Text)) error{OutOfMemory}!LinkGroup {
+fn linkBlocks(doc: *const Doc, texts: *std.ArrayList(lw.DerivedText)) error{OutOfMemory}!LinkGroup {
     var out: LinkGroup = .{};
     errdefer out.release();
-    out.put(.link_name, try Block.fromSlice(lw.links.Name, try paths.names(doc)));
-    out.put(.link_path, try Block.fromSlice(lw.links.Path, try paths.build(doc, texts)));
+    out.put(.link_name, try Block.fromSlice(lw.LinkName, try paths.names(doc)));
+    out.put(.link_path, try Block.fromSlice(lw.LinkPath, try paths.build(doc, texts)));
     return out;
 }
 
 pub fn links(doc: *const Doc) error{OutOfMemory}!LinkGroup {
-    var texts: std.ArrayList(lw.container.Text) = .empty;
+    var texts: std.ArrayList(lw.DerivedText) = .empty;
     defer texts.deinit(gpa);
     return linkBlocks(doc, &texts);
 }
 
-fn summaryBlocks(doc: *const Doc, texts: *std.ArrayList(lw.container.Text)) error{OutOfMemory}!SummaryGroup {
+fn summaryBlocks(doc: *const Doc, texts: *std.ArrayList(lw.DerivedText)) error{OutOfMemory}!SummaryGroup {
     var out: SummaryGroup = .{};
-    out.put(.summary, try block(lw.container.Summary, &.{try summary.build(doc, doc.held(.object), texts)}));
+    out.put(.summary, try block(lw.Summary, &.{try summary.build(doc, storage.held(doc, lw.Object), texts)}));
     return out;
 }
 
@@ -84,26 +84,26 @@ fn textBlocks(graph: *const ObjectGraph) error{OutOfMemory}!TextGroup {
 fn textBlocksOf(t: *const texts_file.Built) error{OutOfMemory}!TextGroup {
     var out: TextGroup = .{};
     errdefer out.release();
-    out.put(.object_text, try block(lw.objects.Text, t.texts));
-    out.put(.label, try block(lw.objects.Label, t.labels));
-    out.put(.text_run, try block(lw.objects.TextRun, t.runs));
+    out.put(.object_text, try block(lw.ObjectText, t.texts));
+    out.put(.label, try block(lw.Label, t.labels));
+    out.put(.text_run, try block(lw.TextRun, t.runs));
     return out;
 }
 
 fn structureBlocks(s: *const structures_file.Built) error{OutOfMemory}!StructureGroup {
     var out: StructureGroup = .{};
     errdefer out.release();
-    out.put(.structure, try block(lw.diagram.Structure, s.structures.items));
-    out.put(.frame, try block(lw.diagram.Frame, s.frames.items));
-    out.put(.case_range, try block(lw.diagram.CaseRange, s.ranges.items));
+    out.put(.structure, try block(lw.Structure, s.structures.items));
+    out.put(.frame, try block(lw.Frame, s.frames.items));
+    out.put(.case_range, try block(lw.CaseRange, s.ranges.items));
     return out;
 }
 
 fn constantBlocks(k: *const constants_file.Built) error{OutOfMemory}!ConstantGroup {
     var out: ConstantGroup = .{};
     errdefer out.release();
-    out.put(.constant, try block(lw.diagram.Constant, k.rows));
-    out.put(.derived_word, try block(lw.container.Word, k.dims));
+    out.put(.constant, try block(lw.Constant, k.rows));
+    out.put(.derived_word, try block(lw.DerivedWord, k.dims));
     return out;
 }
 
@@ -132,7 +132,7 @@ pub fn compute(graph: *const ObjectGraph, reach: Reach) error{OutOfMemory}!Resul
     for (controls.rows, constants.control_defaults) |*row, v| row.default_value = .of(v);
     var nodes = try nodes_file.build(graph, &attach, &structures, &constants);
     defer nodes.deinit();
-    var derived_texts: std.ArrayList(lw.container.Text) = .empty;
+    var derived_texts: std.ArrayList(lw.DerivedText) = .empty;
     defer derived_texts.deinit(gpa);
     var out: Result = .{};
     errdefer out.release();
@@ -141,7 +141,7 @@ pub fn compute(graph: *const ObjectGraph, reach: Reach) error{OutOfMemory}!Resul
     const items_base: u32 = @intCast(derived_texts.items.len);
     try derived_texts.appendSlice(gpa, controls.items);
     for (controls.rows) |*row| row.items.first = .of(row.items.first.index() + items_base);
-    const pool = doc.storedPool();
+    const pool = storage.storedPool(doc);
     for (nodes.nodes.items) |*node| {
         if (node.path.len == 0) continue;
         const first = derived_texts.items.len;
@@ -160,9 +160,9 @@ pub fn compute(graph: *const ObjectGraph, reach: Reach) error{OutOfMemory}!Resul
     out.structures = try structureBlocks(&structures);
     out.constants = try constantBlocks(&constants);
     if (reach == .all) try wireUp(graph, &attach, &structures, &constants, &controls, &nodes, &out);
-    out.graph.put(.node, try block(lw.diagram.Node, nodes.nodes.items));
-    out.graph.put(.terminal, try block(lw.diagram.Terminal, nodes.terminals.items));
-    out.graph.put(.derived_text, try block(lw.container.Text, derived_texts.items));
+    out.graph.put(.node, try block(lw.Node, nodes.nodes.items));
+    out.graph.put(.terminal, try block(lw.Terminal, nodes.terminals.items));
+    out.graph.put(.derived_text, try block(lw.DerivedText, derived_texts.items));
     try settleEncoding(doc, &out);
     return out;
 }
@@ -178,7 +178,7 @@ fn settleEncoding(doc: *const Doc, out: *Result) error{OutOfMemory}!void {
     defer spans.deinit(gpa);
     try utf8_text.textSpans(doc, &tables, &spans);
     const verdict = encoding.ofDocument(doc, spans.items);
-    const row: *lw.container.Summary = @ptrCast(@alignCast(out.summary.get(.summary).?.bytes.ptr));
+    const row: *lw.Summary = @ptrCast(@alignCast(out.summary.get(.summary).?.bytes.ptr));
     row.text_encoding = @fromBackingInt(@backingInt(verdict.encoding));
     row.text_encoding_basis = @fromBackingInt(@backingInt(verdict.basis));
 }
@@ -195,9 +195,9 @@ fn wireUp(graph: *const ObjectGraph, attach: *const attach_file.Index, structure
     for (wires.wires.items) |*wire| {
         var open: [2]u32 = .{ lw.schema.none, lw.schema.none };
         var opens: [2]u32 = .{ 0, 0 };
-        for (wire.ends.of(wires.ends.items), wire.ends.first.index()..) |e, i| {
+        for (wire.ends.slice(wires.ends.items), wire.ends.first.index()..) |e, i| {
             const object = e.object.index() orelse continue;
-            const d: lw.diagram.Terminal.Direction = if (e.terminal.index()) |t| nodes.terminals.items[t].direction else nodes_file.directionOf(graph, object, false);
+            const d: lw.Terminal.Direction = if (e.terminal.index()) |t| nodes.terminals.items[t].direction else nodes_file.directionOf(graph, object, false);
             if (d == .sink) continue;
             const known = @intFromBool(d == .source);
             opens[0] += 1;
@@ -212,7 +212,7 @@ fn wireUp(graph: *const ObjectGraph, attach: *const attach_file.Index, structure
     }
     const tv = carrier.Types.of(graph);
     for (wires.wires.items) |*wire| {
-        const ends = wire.ends.of(wires.ends.items);
+        const ends = wires.ends.items[wire.ends.first.index()..][0..wire.ends.count];
         const reading = carrier.wireType(graph, &tv, wire.*, ends);
         wire.type = .of(reading.type);
         if (reading.disagree) wire.flags.ends_disagree = true;
@@ -233,9 +233,9 @@ fn wireUp(graph: *const ObjectGraph, attach: *const attach_file.Index, structure
             controls.rows[controls.control_of[d]].terminal_node = .of(row);
         }
     }
-    out.graph.put(.draw, try Block.fromSlice(lw.objects.Draw, try draw.build(graph, attach, constants, &wires, nodes.terminals.items)));
-    out.graph.put(.wire, try block(lw.diagram.Wire, wires.wires.items));
-    out.graph.put(.wire_end, try block(lw.diagram.WireEnd, wires.ends.items));
-    out.graph.put(.wire_segment, try block(lw.diagram.WireSegment, wires.segments.items));
-    out.graph.put(.control, try block(lw.objects.Control, controls.rows));
+    out.graph.put(.draw, try Block.fromSlice(lw.Draw, try draw.build(graph, attach, constants, &wires, nodes.terminals.items)));
+    out.graph.put(.wire, try block(lw.Wire, wires.wires.items));
+    out.graph.put(.wire_end, try block(lw.WireEnd, wires.ends.items));
+    out.graph.put(.wire_segment, try block(lw.WireSegment, wires.segments.items));
+    out.graph.put(.control, try block(lw.Control, controls.rows));
 }

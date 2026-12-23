@@ -11,7 +11,7 @@ const types = @import("types.zig");
 const gpa = storage.gpa;
 const BodyWriter = types.BodyWriter;
 
-pub const pre86_inline_heap_types = lw.types.HeapTypeList.Form.@"inline";
+pub const pre86_inline_heap_types = lw.HeapTypeList.Form.@"inline";
 
 const packed_word = struct {
     const short_len = 2;
@@ -54,7 +54,7 @@ fn isInline(data: []const u8) bool {
 
 pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, file_pool: ?u32) types.Error!u32 {
     const entries = b.begin(.type_map_entry);
-    var row: lw.types.Map = .{ .section = .of(section), .form = .indexed, .pool = if (file_pool) |p| .of(p) else .none, .first_position = @fromBackingInt(0), .entries = .empty };
+    var row: lw.TypeMap = .{ .section = .of(section), .form = .indexed, .pool = if (file_pool) |p| .of(p) else .none, .first_position = @fromBackingInt(0), .entries = .empty };
     if (!isInline(data)) {
         const count = canonicalWord(data, 0) orelse return error.Fault;
         if (count.value > data.len / packed_word.short_len) return error.Fault;
@@ -94,8 +94,8 @@ pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, file_pool:
     return index;
 }
 
-pub fn encode(v: *const types.View, pools: []const lw.types.Pool, entries: []const lw.types.MapEntry, m: lw.types.Map, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
-    const run = m.entries.of(entries);
+pub fn encode(v: *const types.View, pools: []const lw.TypePool, entries: []const lw.TypeMapEntry, m: lw.TypeMap, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
+    const run = m.entries.slice(entries);
     const entries_first = m.entries.first.index();
     switch (m.form) {
         .indexed => {
@@ -127,7 +127,7 @@ pub fn encode(v: *const types.View, pools: []const lw.types.Pool, entries: []con
 }
 
 pub fn decodeHeapTypes(b: *Builder, data: []const u8, base: u32, section: u32) types.Error!u32 {
-    var row = schema.row(.heap_type_list, .{ .section = .of(section), .form = .other, .words = .{ .first = .of(b.tables.word.items.len), .count = 0 } });
+    var row = schema.row(lw.HeapTypeList, .{ .section = .of(section), .form = .other, .words = .{ .first = .of(b.tables.word.items.len), .count = 0 } });
     if (data.len == word_len) {
         row.form = .word;
         row.a = be16(data, 0);
@@ -155,7 +155,7 @@ pub fn decodeHeapTypes(b: *Builder, data: []const u8, base: u32, section: u32) t
     return index;
 }
 
-pub fn encodeHeapTypes(v: *const types.View, pools: []const lw.types.Pool, h: lw.types.HeapTypeList, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
+pub fn encodeHeapTypes(v: *const types.View, pools: []const lw.TypePool, h: lw.HeapTypeList, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
     switch (h.form) {
         .word => try types.put16(out, h.a),
         .compact => {

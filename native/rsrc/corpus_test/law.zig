@@ -17,11 +17,7 @@ pub var pinned_run = true;
 
 pub var pinning = false;
 
-const row_align = lw.Table.row_align;
-
 const byte_mask = 0xff;
-
-const Rows = lw.Table.Rows;
 
 pub const KeyForm = enum { number, hex, fourcc, enumeration, table };
 
@@ -94,14 +90,15 @@ pub const Ctx = struct {
         return false;
     }
 
-    pub fn rows(ctx: *Ctx, comptime t: Table) Rows(t) {
+    pub fn rows(ctx: *Ctx, R: type) []const R {
+        const t: Table = comptime R.meta.table;
         if (!ctx.allowed(t)) std.debug.panic("law {s} reads {s}, which it does not declare", .{ ctx.law.name, @tagName(t) });
-        return rowsOf(ctx.worker, if (layerOf(t) == .catalog) null else ctx.doc, t);
+        return rowsOf(ctx.worker, if (layerOf(t) == .catalog) null else ctx.doc, R);
     }
 
-    pub fn heapRecords(ctx: *Ctx) Rows(.record) {
-        const all = ctx.rows(.record);
-        const heaps = ctx.rows(.heap);
+    pub fn heapRecords(ctx: *Ctx) []const lw.Record {
+        const all = ctx.rows(lw.Record);
+        const heaps = ctx.rows(lw.Heap);
         if (heaps.len == 0) return all[0..0];
         const last = heaps[heaps.len - 1];
         return all[0..@min(all.len, last.records.end())];
@@ -140,12 +137,13 @@ pub fn layerOf(t: Table) lw.Table.Layer {
     return t.layer();
 }
 
-pub fn rowsOf(w: *Worker, doc: ?*const Doc, comptime t: Table) Rows(t) {
-    if (comptime t.layer() == .catalog) return catalog(t);
+pub fn rowsOf(w: *Worker, doc: ?*const Doc, R: type) []const R {
+    const t: Table = comptime R.meta.table;
+    if (comptime t.layer() == .catalog) return catalog(R);
     const d = doc orelse return &.{};
     const timed = !w.queried[t.id()];
     const t0 = if (timed) w.now() else 0;
-    const items = docRows(d, t);
+    const items = docRows(d, R);
     if (timed) {
         const spent = w.now() - t0;
         w.table_nanoseconds[t.id()] += spent;
@@ -156,8 +154,8 @@ pub fn rowsOf(w: *Worker, doc: ?*const Doc, comptime t: Table) Rows(t) {
     return items;
 }
 
-pub fn catalog(comptime t: Table) Rows(t) {
-    return lw.catalog.rows(t);
+pub fn catalog(R: type) []const R {
+    return lw.catalog.rows(R);
 }
 
 pub fn tallyKey(v: anytype) u64 {
@@ -195,7 +193,7 @@ pub fn fourcc(comptime s: *const [4]u8) lw.fields.Fourcc {
     return @fromBackingInt(std.mem.readInt(u32, s, .big));
 }
 
-pub fn tag(comptime s: *const [4]u8) @FieldType(lw.container.Section, "tag") {
+pub fn tag(comptime s: *const [4]u8) @FieldType(lw.Section, "tag") {
     return @fromBackingInt(std.mem.readInt(u32, s, .big));
 }
 
@@ -216,7 +214,7 @@ pub fn fourccText(v: anytype) [4]u8 {
     return out;
 }
 
-pub fn viewOf(views: Rows(.type_view), t: anytype) lw.types.View {
+pub fn viewOf(views: []const lw.TypeView, t: anytype) lw.TypeView {
     return views[num(t)];
 }
 
@@ -230,7 +228,7 @@ pub fn inRun(row: anytype, first: anytype, n: u32) bool {
 
 pub fn Children(R: type) type {
     return struct {
-        items: []align(row_align) const R,
+        items: []const R,
         at: u32,
         end: u32,
 
@@ -243,12 +241,12 @@ pub fn Children(R: type) type {
     };
 }
 
-pub fn children(R: type, items: []align(row_align) const R, i: u32) Children(R) {
+pub fn children(R: type, items: []const R, i: u32) Children(R) {
     return .{ .items = items, .at = i + 1, .end = items[i].end };
 }
 
 pub const OwnRecords = struct {
-    records: Rows(.record),
+    records: []const lw.Record,
     at: u32,
     end: u32,
 
@@ -260,13 +258,13 @@ pub const OwnRecords = struct {
     }
 };
 
-pub fn ownRecords(records: Rows(.record), object: lw.objects.Object) OwnRecords {
+pub fn ownRecords(records: []const lw.Record, object: lw.Object) OwnRecords {
     const r = object.record.index();
     if (r >= records.len) return .{ .records = records, .at = 0, .end = 0 };
     return .{ .records = records, .at = r + 1, .end = records[r].end };
 }
 
-pub fn isAttribute(r: lw.heaps.Record, id: u32) bool {
+pub fn isAttribute(r: lw.Record, id: u32) bool {
     return r.id == id and (r.shape == .number or (r.shape == .bytes and !r.flags.opcode));
 }
 
@@ -324,10 +322,10 @@ pub fn indexCatalog() void {
     for (0..Table.count) |k| for (0..Table.count) |i| if (holds[i][k]) for (0..Table.count) |j| if (holds[k][j]) {
         holds[i][j] = true;
     };
-    for (catalog(.class), 0..) |k, i| {
+    for (catalog(lw.catalog.Class), 0..) |k, i| {
         if (@backingInt(k.heap) < heap_kinds) class_row[@backingInt(k.heap)][@backingInt(k.code)] = @intCast(i);
     }
-    for (catalog(.attribute), 0..) |a, i| {
+    for (catalog(lw.catalog.Attribute), 0..) |a, i| {
         if (@backingInt(a.id_space) < id_spaces) attribute_row[@backingInt(a.id_space)][a.id] = @intCast(i);
     }
     named = .{
@@ -348,38 +346,38 @@ pub fn attributeRow(space: lw.catalog.Attribute.IdSpace, id: u16) u16 {
 }
 
 fn attributeNamed(name: []const u8) u32 {
-    for (catalog(.attribute)) |a| {
+    for (catalog(lw.catalog.Attribute)) |a| {
         if (a.id_space == .attribute and std.mem.eql(u8, catalogText(a.name), name)) return a.id;
     }
     return none;
 }
 
 fn opcodeNamed(name: []const u8) u32 {
-    for (catalog(.attribute)) |a| {
+    for (catalog(lw.catalog.Attribute)) |a| {
         if (a.id_space == .opcode and std.mem.eql(u8, catalogText(a.name), name)) return a.id;
     }
     return none;
 }
 
-pub fn isOpcode(r: lw.heaps.Record, id: u32) bool {
+pub fn isOpcode(r: lw.Record, id: u32) bool {
     return r.shape == .bytes and r.flags.opcode and r.id & byte_mask == id;
 }
 
 const no_class: lw.catalog.Class.Code = @fromBackingInt(std.math.maxInt(u16));
 
-fn classKeyed(heap: lw.heaps.Heap.Kind, key: []const u8) lw.catalog.Class.Code {
-    for (catalog(.class)) |k| {
+fn classKeyed(heap: lw.Heap.Kind, key: []const u8) lw.catalog.Class.Code {
+    for (catalog(lw.catalog.Class)) |k| {
         if (k.heap == heap and std.mem.eql(u8, catalogText(k.key), key)) return k.code;
     }
     return no_class;
 }
 
-pub fn classOf(o: lw.objects.Object) ?lw.catalog.Class {
+pub fn classOf(o: lw.Object) ?lw.catalog.Class {
     const r = class_row[@backingInt(o.heap)][@backingInt(o.class_code)];
-    return if (r == no_row) null else catalog(.class)[r];
+    return if (r == no_row) null else catalog(lw.catalog.Class)[r];
 }
 
-pub fn idSpace(r: lw.heaps.Record) lw.catalog.Attribute.IdSpace {
+pub fn idSpace(r: lw.Record) lw.catalog.Attribute.IdSpace {
     return switch (r.shape) {
         .number => .attribute,
         .bytes => if (r.flags.opcode) .opcode else .attribute,
@@ -389,15 +387,15 @@ pub fn idSpace(r: lw.heaps.Record) lw.catalog.Attribute.IdSpace {
     };
 }
 
-pub fn rowsUntracked(doc: *const Doc, comptime t: Table) Rows(t) {
-    return docRows(doc, t);
+pub fn rowsUntracked(doc: *const Doc, R: type) []const R {
+    return docRows(doc, R);
 }
 
-fn docRows(doc: *const Doc, comptime t: Table) Rows(t) {
-    return if (comptime t.isStored()) doc.rows(t) else doc.rows(t) catch oom();
+fn docRows(doc: *const Doc, R: type) []const R {
+    return doc.rows(R) catch oom();
 }
 
-pub fn open(doc: *const Doc, section: lw.fields.Ref(.section)) ?*const Doc {
+pub fn open(doc: *const Doc, section: lw.fields.Ref(lw.Section)) ?*const Doc {
     return doc.open(section);
 }
 

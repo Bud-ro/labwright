@@ -48,16 +48,16 @@ fn wordAt(row: []const u8, at: usize) u32 {
 }
 
 pub fn document(t: *Bytes, doc: *const Doc) void {
-    const sections = law.rowsUntracked(doc, .section);
-    const records = law.rowsUntracked(doc, .record);
-    const c_heaps = law.rowsUntracked(doc, .c_heap);
-    for (law.rowsUntracked(doc, .coverage), sections) |x, s| {
+    const sections = law.rowsUntracked(doc, lw.Section);
+    const records = law.rowsUntracked(doc, lw.Record);
+    const c_heaps = law.rowsUntracked(doc, lw.CHeap);
+    for (law.rowsUntracked(doc, lw.Coverage), sections) |x, s| {
         if (s.body_table == .file) continue;
         t.inflated += x.inflated_len;
         t.undecoded += x.undecoded;
         t.classed += classed(doc, s.body_table.id(), law.num(s.body));
         if (s.body_table != .c_heap) continue;
-        for (c_heaps[law.num(s.body)].records.of(records)) |r| {
+        for (c_heaps[law.num(s.body)].records.slice(records)) |r| {
             if (r.shape == .bytes) t.classed += r.extent;
         }
     }

@@ -14,15 +14,15 @@ const storage = @import("../storage.zig");
 const types = @import("types.zig");
 const Span = lw.fields.Span;
 const Fourcc = lw.fields.Fourcc;
-const Slot = lw.links.Part.Slot;
+const Slot = lw.LinkPart.Slot;
 const gpa = storage.gpa;
 const BodyWriter = types.BodyWriter;
 const VersionWord = lw.fields.VersionWord;
 
 pub const Name = struct { first: u32, count: u32 };
 
-pub fn firstName(parts: []const lw.links.Part, link: lw.links.Link) ?Name {
-    for (link.parts.of(parts)) |p| {
+pub fn firstName(parts: []const lw.LinkPart, link: lw.Link) ?Name {
+    for (link.parts.slice(parts)) |p| {
         if (p.kind == .name) return .{ .first = p.value, .count = p.extent };
     }
     return null;
@@ -54,7 +54,7 @@ fn framingOf(s: Slot) Framing {
     };
 }
 
-fn kindOf(s: Slot) lw.links.Part.Kind {
+fn kindOf(s: Slot) lw.LinkPart.Kind {
     return switch (framingOf(s)) {
         .name, .owners => .name,
         .path => .path,
@@ -603,7 +603,7 @@ pub fn decode(b: *Builder, body: []const u8, base: u32, section: u32, version_wo
             restore(b, m);
             continue;
         };
-        var row = schema.row(.link_list, .{ .section = .of(section), .version = be16(body, 0), .has_library = .{ .set = place.library }, .root = @fromBackingInt(be32(body, header.root_at)) });
+        var row = schema.row(lw.LinkList, .{ .section = .of(section), .version = be16(body, 0), .has_library = .{ .set = place.library }, .root = @fromBackingInt(be32(body, header.root_at)) });
         row.words.first = .of(b.tables.word.items.len);
         row.links = .{ .first = .of(links_first), .count = walked.links };
         if (place.library) {
@@ -662,9 +662,9 @@ fn entryHead(out: *BodyWriter, kind: Fourcc) error{OutOfMemory}!void {
 
 pub const View = struct {
     view: *const types.View,
-    lists: []const lw.links.List,
-    links: []const lw.links.Link,
-    parts: []const lw.links.Part,
+    lists: []const lw.LinkList,
+    links: []const lw.Link,
+    parts: []const lw.LinkPart,
 };
 
 pub fn encode(v: *const View, row: u32, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
@@ -688,10 +688,10 @@ pub fn encode(v: *const View, row: u32, out: *BodyWriter) error{ OutOfMemory, In
         try out.appendSlice(gpa, tv.bytesOf(s));
         try out.mark(.deviation, tv.overrides.get(rules.overrideKey(.link_count, row)).?.row, at);
     } else try types.put32(out, l.links.count);
-    for (l.links.of(v.links), l.links.first.index()..) |link, link_row| {
+    for (l.links.slice(v.links), l.links.first.index()..) |link, link_row| {
         const link_at = out.at();
         try entryHead(out, link.kind);
-        for (link.parts.of(v.parts), link.parts.first.index()..) |p, part_index| {
+        for (link.parts.slice(v.parts), link.parts.first.index()..) |p, part_index| {
             const part_row: u32 = @intCast(part_index);
             const framing = framingOf(p.slot);
             if (kindOf(p.slot) != p.kind) return error.Invalid;

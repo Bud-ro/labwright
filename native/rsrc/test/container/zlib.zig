@@ -29,7 +29,7 @@ test "a compressed section is written inflated, and stored again as a stream tha
     defer gpa.free(plain);
     const d = try parseBytes(stored);
     defer d.release();
-    for (d.held(.section)) |s| try testing.expectEqual(1, @as(u16, @bitCast(s.compressed)));
+    for (internal.storage.held(d, lw.Section)) |s| try testing.expectEqual(1, @as(u16, @bitCast(s.compressed)));
     const inflated = try emitted(d, .inflated);
     defer gpa.free(inflated);
     try testing.expectEqualSlices(u8, plain, inflated);
@@ -42,12 +42,12 @@ test "a compressed section is written inflated, and stored again as a stream tha
     try testing.expectEqualSlices(u8, plain, inflated2);
     var e: ?*internal.lw.Edit = null;
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(d, &e));
-    var sections = try gpa.dupe(lw.container.Section, d.held(.section));
+    var sections = try gpa.dupe(lw.Section, internal.storage.held(d, lw.Section));
     defer gpa.free(sections);
     sections[0].compressed = @bitCast(@as(u16, 2));
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
     var edited: ?*Doc = null;
     var refusal: lw.Edit.Refusal = undefined;
     try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
-    try testing.expectEqual(lw.container.Rule.boolean, refusal.rule);
+    try testing.expectEqual(lw.Deviation.Rule.boolean, refusal.rule);
 }

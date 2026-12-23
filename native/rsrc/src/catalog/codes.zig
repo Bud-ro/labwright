@@ -134,7 +134,7 @@ pub const TagName = enum {
 // zlinter-enable field_naming
 
 /// DRAFT: A section tag, as a section's `tag` holds it.
-pub const Tag = lw.fields.Key(.tag, lw.fields.Fourcc);
+pub const Tag = lw.fields.Key(lw.catalog.Tag, lw.fields.Fourcc);
 
 /// DRAFT: The tag named `name`.
 pub fn tagOf(comptime name: TagName) Tag {
@@ -284,7 +284,7 @@ pub fn tagsReadInto(comptime body: Table) []const Tag {
 /// DRAFT: The tag of the sections that hold the object heaps of each kind, by `heaps.Heap.Kind`.
 pub const heap_tags = [_]Tag{ tagOf(.BDHb), tagOf(.FPHb) };
 
-pub fn heapTag(kind: lw.heaps.Heap.Kind) Tag {
+pub fn heapTag(kind: lw.Heap.Kind) Tag {
     return heap_tags[@backingInt(kind)];
 }
 
@@ -354,60 +354,64 @@ pub const type_code_entries = [_]pool.Entry(lw.catalog.TypeCode){
     code(.untyped),
 };
 
-fn named(comptime c: u32, comptime name: []const u8) pool.Entry(lw.catalog.NamedCode) {
+fn refnumKind(comptime c: u32, comptime name: []const u8) pool.Entry(lw.catalog.RefnumKind) {
     return .{ .row = .{ .code = c, .name = .empty }, .texts = .{name} };
 }
 
-pub const refnum_kind_entries = [_]pool.Entry(lw.catalog.NamedCode){
-    named(0, "generic"),
-    named(1, "data_log"),
-    named(2, "byte_stream"),
-    named(3, "device"),
-    named(4, "occurrence"),
-    named(5, "tcp_connection"),
-    named(7, "auto_ref"),
-    named(8, "lv_object_control"),
-    named(9, "menu"),
-    named(11, "imaq"),
-    named(13, "data_socket"),
-    named(14, "visa"),
-    named(15, "ivi"),
-    named(16, "udp_connection"),
-    named(17, "notifier"),
-    named(18, "queue"),
-    named(19, "irda_connection"),
-    named(20, "user_defined"),
-    named(21, "user_defined_tag"),
-    named(23, "event_registration"),
-    named(24, "dot_net"),
-    named(25, "user_event"),
-    named(27, "callback"),
-    named(29, "user_defined_tag_flattened"),
-    named(30, "class_instance"),
-    named(31, "bluetooth_connection"),
-    named(32, "data_value_reference"),
-    named(33, "fifo"),
-    named(34, "tdms_file"),
+fn measureFlavor(comptime c: u32, comptime name: []const u8) pool.Entry(lw.catalog.MeasureFlavor) {
+    return .{ .row = .{ .code = c, .name = .empty }, .texts = .{name} };
+}
+
+pub const refnum_kind_entries = [_]pool.Entry(lw.catalog.RefnumKind){
+    refnumKind(0, "generic"),
+    refnumKind(1, "data_log"),
+    refnumKind(2, "byte_stream"),
+    refnumKind(3, "device"),
+    refnumKind(4, "occurrence"),
+    refnumKind(5, "tcp_connection"),
+    refnumKind(7, "auto_ref"),
+    refnumKind(8, "lv_object_control"),
+    refnumKind(9, "menu"),
+    refnumKind(11, "imaq"),
+    refnumKind(13, "data_socket"),
+    refnumKind(14, "visa"),
+    refnumKind(15, "ivi"),
+    refnumKind(16, "udp_connection"),
+    refnumKind(17, "notifier"),
+    refnumKind(18, "queue"),
+    refnumKind(19, "irda_connection"),
+    refnumKind(20, "user_defined"),
+    refnumKind(21, "user_defined_tag"),
+    refnumKind(23, "event_registration"),
+    refnumKind(24, "dot_net"),
+    refnumKind(25, "user_event"),
+    refnumKind(27, "callback"),
+    refnumKind(29, "user_defined_tag_flattened"),
+    refnumKind(30, "class_instance"),
+    refnumKind(31, "bluetooth_connection"),
+    refnumKind(32, "data_value_reference"),
+    refnumKind(33, "fifo"),
+    refnumKind(34, "tdms_file"),
 };
 
-pub const measure_flavor_entries = [_]pool.Entry(lw.catalog.NamedCode){
-    named(1, "old_float64_waveform"),
-    named(2, "int16_waveform"),
-    named(3, "float64_waveform"),
-    named(5, "float32_waveform"),
-    named(6, "time_stamp"),
-    named(7, "digital_data"),
-    named(8, "digital_waveform"),
-    named(9, "dynamic_data"),
-    named(10, "float_ext_waveform"),
-    named(11, "uint8_waveform"),
-    named(12, "uint16_waveform"),
-    named(13, "uint32_waveform"),
-    named(14, "int8_waveform"),
-    named(15, "int32_waveform"),
-    named(16, "complex64_waveform"),
-    named(17, "complex128_waveform"),
-    named(18, "complex_ext_waveform"),
-    named(19, "int64_waveform"),
-    named(20, "uint64_waveform"),
+pub const measure_flavor_entries = [_]pool.Entry(lw.catalog.MeasureFlavor){
+    measureFlavor(1, "old_float64_waveform"),
+    measureFlavor(2, "int16_waveform"),
+    measureFlavor(3, "float64_waveform"),
+    measureFlavor(5, "float32_waveform"),
+    measureFlavor(6, "time_stamp"),
+    measureFlavor(7, "digital_data"),
+    measureFlavor(8, "digital_waveform"),
+    measureFlavor(9, "dynamic_data"),
+    measureFlavor(10, "float_ext_waveform"),
+    measureFlavor(11, "uint8_waveform"),
+    measureFlavor(12, "uint16_waveform"),
+    measureFlavor(13, "uint32_waveform"),
+    measureFlavor(14, "int8_waveform"),
+    measureFlavor(15, "int32_waveform"),
+    measureFlavor(16, "complex64_waveform"),
+    measureFlavor(17, "complex128_waveform"),
+    measureFlavor(18, "complex_ext_waveform"),
+    measureFlavor(19, "int64_waveform"),
+    measureFlavor(20, "uint64_waveform"),
 };

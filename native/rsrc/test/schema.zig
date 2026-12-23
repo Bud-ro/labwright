@@ -10,7 +10,7 @@ test "every row type has the size and fields its description states" {
         const t: Table = @fromBackingInt(i);
         const info = lw.schema.describe(t);
         try testing.expectEqualStrings(@tagName(t), info.table);
-        try testing.expectEqual(@sizeOf(Table.Row(t)), info.row_size);
+        try testing.expectEqual(@sizeOf(lw.schema.of(t).row), info.row_size);
         try testing.expectEqual(lw.schema.of(t).layer, info.layer);
         try testing.expectEqual(t.isStored(), info.layer == .stored);
         try testing.expect(@backingInt(info.layer) >= @backingInt(layer));
@@ -38,8 +38,8 @@ test "the description gives each field's selector, cases, key part and flags" {
     var primitive = false;
     var sub_vi = false;
     for (what.cases) |c| {
-        primitive = primitive or (c.value == @backingInt(lw.diagram.Node.Kind.primitive) and c.type == .code and c.refers == Table.primitive.id());
-        sub_vi = sub_vi or (c.value == @backingInt(lw.diagram.Node.Kind.sub_vi) and c.type == .row and c.refers == Table.link.id());
+        primitive = primitive or (c.value == @backingInt(lw.Node.Kind.primitive) and c.type == .code and c.refers == Table.primitive.id());
+        sub_vi = sub_vi or (c.value == @backingInt(lw.Node.Kind.sub_vi) and c.type == .row and c.refers == Table.link.id());
     }
     try testing.expect(primitive and sub_vi);
     const row = field(.deviation, "row");

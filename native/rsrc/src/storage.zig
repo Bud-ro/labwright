@@ -4,6 +4,7 @@
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
+const Doc = lw.Doc;
 const Span = lw.fields.Span;
 const Table = lw.Table;
 const Refs = std.atomic.Value(u32);
@@ -118,7 +119,7 @@ pub const Pool = struct {
 /// DRAFT: The documents held in sections whose body is a file, shared by the documents an edit relates.
 pub const Inners = struct {
     refs: Refs,
-    docs: []*lw.Doc,
+    docs: []*Doc,
 
     pub fn retain(inners: *Inners) *Inners {
         _ = inners.refs.fetchAdd(1, .monotonic);
@@ -145,4 +146,49 @@ pub fn packedSpan(all: []const PackedText, value: u32) Span {
         if (all[mid].value < value) lo = mid + 1 else hi = mid;
     }
     return if (lo < all.len and all[lo].value == value) all[lo].span else .empty;
+}
+
+/// DRAFT: The rows the table whose row struct is `R` holds now in `doc`, without building it: none for a
+/// derived table not yet built.
+pub fn held(doc: *const Doc, R: type) []const R {
+    const block = doc.tables[comptime R.meta.table.id()] orelse return &.{};
+    const ptr: [*]const R = @ptrCast(block.bytes.ptr);
+    return ptr[0..block.count];
+}
+
+/// DRAFT: The number of rows table `t` holds now in `doc`, without building it.
+pub fn heldCount(doc: *const Doc, t: Table) u32 {
+    const block = doc.tables[t.id()] orelse return 0;
+    return block.count;
+}
+
+/// DRAFT: The stored pool of `doc`, without the texts that derived tables add.
+pub fn storedPool(doc: *const Doc) []const u8 {
+    const stored = doc.stored_pool orelse return &.{};
+    return stored.bytes;
+}
+
+/// DRAFT: The span of the text of `doc` packed as `value`, or an empty span.
+pub fn packedText(doc: *const Doc, value: u32) Span {
+    return packedSpan(doc.derived.packed_texts, value);
+}
+
+/// DRAFT: Inner document `index` of `doc`, in the order the parse met them, still held by `doc`, or null.
+pub fn innerAt(doc: *const Doc, index: u32) ?*Doc {
+    const inners = doc.inners orelse return null;
+    return if (index < inners.docs.len) inners.docs[index] else null;
+}
+
+/// DRAFT: The inner document of section row `section` of `doc`, still held by `doc`, or null when its body
+/// is not a file.
+pub fn innerOf(doc: *const Doc, section: u32) ?*Doc {
+    const all = held(doc, lw.Section);
+    if (section >= all.len or all[section].body_table != .file) return null;
+    return innerAt(doc, all[section].body.index());
+}
+
+/// DRAFT: The number of inner documents of `doc`.
+pub fn innerCount(doc: *const Doc) usize {
+    const inners = doc.inners orelse return 0;
+    return inners.docs.len;
 }

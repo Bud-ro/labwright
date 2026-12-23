@@ -7,7 +7,7 @@ const parse = @import("container/parse.zig");
 const std = @import("std");
 const Table = lw.Table;
 
-const Rule = lw.container.Rule;
+const Rule = lw.Deviation.Rule;
 
 pub const count = @typeInfo(Rule).@"enum".field_names.len;
 

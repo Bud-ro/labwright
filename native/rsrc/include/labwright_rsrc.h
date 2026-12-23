@@ -36,9 +36,8 @@ extern "C" {
  * Comments. This header is generated. The same declarations and comments are written to
  * description/labwright_rsrc.json, from which the bindings for other languages are generated. In this
  * header:
- *   - The comment of a row struct documents its table. Where several tables share one row struct, each
- *     table's comment is on its value of lw_table: the row type's name, a colon, then the text. Every
- *     other value of lw_table carries only the name of its row type.
+ *   - The comment of a row struct documents its table. Each value of lw_table carries only the name of
+ *     its row type.
  *   - A run of rows, x_first and x_count, is one field named x. Its comment is on x_first.
  *   - An array member's comment begins with the names of its elements, separated by commas and ended by
  *     a colon. The rest is the comment of each element. The description counts each element as a field
@@ -388,8 +387,8 @@ typedef enum lw_table : uint16_t {
   LW_T_SECTION,             /* lw_section */
   LW_T_OPAQUE,              /* lw_opaque */
   LW_T_DEVIATION,           /* lw_deviation */
-  LW_T_WORD,                /* lw_word: lists of numbers owned by rows of stored tables */
-  LW_T_TEXT,                /* lw_text: lists of texts owned by rows of stored tables */
+  LW_T_WORD,                /* lw_word */
+  LW_T_TEXT,                /* lw_text */
 
   /* STORED: the heaps */
   LW_T_HEAP,                /* lw_heap */
@@ -460,8 +459,8 @@ typedef enum lw_table : uint16_t {
   LW_T_DRAW,                /* lw_draw */
 
   /* STORED: the container */
-  LW_T_DERIVED_WORD,        /* lw_word: lists of numbers owned by rows of derived tables */
-  LW_T_DERIVED_TEXT,        /* lw_text: lists of texts owned by rows of derived tables */
+  LW_T_DERIVED_WORD,        /* lw_derived_word */
+  LW_T_DERIVED_TEXT,        /* lw_derived_text */
 
   /* DERIVED: where to start */
   LW_T_LINK_NAME,           /* lw_link_name */
@@ -481,8 +480,8 @@ typedef enum lw_table : uint16_t {
   LW_T_CLASS,               /* lw_class */
   LW_T_ATTRIBUTE,           /* lw_attribute */
   LW_T_TYPE_CODE,           /* lw_type_code */
-  LW_T_REFNUM_KIND,         /* lw_named_code: what the reader knows of each kind of refnum type */
-  LW_T_MEASURE_FLAVOR,      /* lw_named_code: what the reader knows of each flavor of measurement type */
+  LW_T_REFNUM_KIND,         /* lw_refnum_kind */
+  LW_T_MEASURE_FLAVOR,      /* lw_measure_flavor */
   LW_T_PRIMITIVE,           /* lw_primitive */
   LW_T_PRIMITIVE_TERMINAL,  /* lw_primitive_terminal */
 
@@ -1559,15 +1558,25 @@ typedef struct lw_deviation {
   lw_span bytes;    /* what the file holds in place of what the rule implies */
 } lw_deviation;
 
-/* The row of LW_T_WORD and of LW_T_DERIVED_WORD, which share it. */
+/* Lists of numbers owned by rows of stored tables. */
 typedef struct lw_word {
   uint32_t value;   /* one number of a list that a row owns */
 } lw_word;
 
-/* The row of LW_T_TEXT and of LW_T_DERIVED_TEXT, which share it. */
+/* Lists of numbers owned by rows of derived tables. */
+typedef struct lw_derived_word {
+  uint32_t value;   /* one number of a list that a row owns */
+} lw_derived_word;
+
+/* Lists of texts owned by rows of stored tables. */
 typedef struct lw_text {
   lw_span text;   /* text: one text of a list that a row owns */
 } lw_text;
+
+/* Lists of texts owned by rows of derived tables. */
+typedef struct lw_derived_text {
+  lw_span text;   /* text: one text of a list that a row owns */
+} lw_derived_text;
 
 /* ---- STORED: the heaps ---------------------------------------------------------------- */
 
@@ -2967,12 +2976,17 @@ typedef struct lw_type_code {
   lw_span name;             /* text */
 } lw_type_code;
 
-/* A number the format uses as a code, and its name: the row of LW_T_REFNUM_KIND and of
- * LW_T_MEASURE_FLAVOR, which share it. */
-typedef struct lw_named_code {
+/* What the reader knows of each kind of refnum type. */
+typedef struct lw_refnum_kind {
   uint32_t code;   /* the code; the key */
   lw_span name;    /* text */
-} lw_named_code;
+} lw_refnum_kind;
+
+/* What the reader knows of each flavor of measurement type. */
+typedef struct lw_measure_flavor {
+  uint32_t code;   /* the code; the key */
+  lw_span name;    /* text */
+} lw_measure_flavor;
 
 /* How the name of a built-in function is known. */
 typedef enum lw_name_basis : uint32_t {

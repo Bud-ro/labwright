@@ -9,7 +9,7 @@ const utf8 = @import("../text/utf8.zig");
 const Doc = lw.Doc;
 const Table = lw.Table;
 const Span = lw.fields.Span;
-const Encoding = lw.container.Summary.TextEncoding;
+const Encoding = lw.Summary.TextEncoding;
 const gpa = storage.gpa;
 
 fn lessThan(_: void, a: Span, b: Span) bool {
@@ -61,7 +61,7 @@ pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*storage.Block, o
     out.shrinkRetainingCapacity(kept);
 }
 
-const Built = struct { rows: []lw.container.Utf8Text, pool: ?[]u8 };
+const Built = struct { rows: []lw.Utf8Text, pool: ?[]u8 };
 
 pub fn build(doc: *const Doc, tables: *const [Table.count]?*storage.Block, e: Encoding) error{ OutOfMemory, TooLarge }!Built {
     try utf8.load();
@@ -73,7 +73,7 @@ pub fn build(doc: *const Doc, tables: *const [Table.count]?*storage.Block, e: En
     var bytes: std.ArrayList(u8) = .empty;
     defer bytes.deinit(gpa);
     try bytes.appendSlice(gpa, pool);
-    const out = try gpa.alloc(lw.container.Utf8Text, spans.items.len);
+    const out = try gpa.alloc(lw.Utf8Text, spans.items.len);
     errdefer gpa.free(out);
     for (spans.items, out) |s, *o| {
         const text = pool[s.at..][0..s.len];

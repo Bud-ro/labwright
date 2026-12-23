@@ -15,5 +15,5 @@ test "the Zig API's open gives an owned document that outlives the outer one" {
     const nested = d.open(.of(1)) orelse return error.TestUnexpectedResult;
     defer nested.release();
     d.release();
-    try testing.expectEqualStrings("inner", nested.bytes(nested.rows(.@"opaque")[0].bytes));
+    try testing.expectEqualStrings("inner", nested.bytes((try nested.rows(lw.Opaque))[0].bytes));
 }

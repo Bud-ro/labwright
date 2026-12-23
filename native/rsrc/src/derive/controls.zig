@@ -15,9 +15,9 @@ const none = schema.none;
 const bubble_depth = 12;
 
 pub const Built = struct {
-    rows: []lw.objects.Control = &.{},
+    rows: []lw.Control = &.{},
     control_of: []u32 = &.{},
-    items: []lw.container.Text = &.{},
+    items: []lw.DerivedText = &.{},
 
     pub fn deinit(o: *Built) void {
         gpa.free(o.items);
@@ -28,7 +28,7 @@ pub const Built = struct {
 
 fn paneTerminals(c: *const ObjectGraph, controls: []const u32, out: []u32) void {
     const connector = summary.connector(c.doc).value() orelse return;
-    const pane = connector.at(c.doc.held(.type));
+    const pane = connector.at(storage.held(c.doc, lw.Type));
     if (pane.shape != .function) return;
     const count = pane.words.count;
     var unnumbered: u32 = 0;
@@ -57,12 +57,12 @@ fn paneTerminals(c: *const ObjectGraph, controls: []const u32, out: []u32) void 
 }
 
 pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
-    var list: std.ArrayList(lw.objects.Control) = .empty;
+    var list: std.ArrayList(lw.Control) = .empty;
     defer list.deinit(gpa);
     const control_of = try gpa.alloc(u32, c.objects.len);
     errdefer gpa.free(control_of);
     @memset(control_of, none);
-    var items: std.ArrayList(lw.container.Text) = .empty;
+    var items: std.ArrayList(lw.DerivedText) = .empty;
     defer items.deinit(gpa);
     var typed: std.ArrayList(u32) = .empty;
     defer typed.deinit(gpa);
@@ -85,7 +85,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
             }
         }
         const items_first: u32 = @intCast(items.items.len);
-        var row = schema.row(.control, .{ .object = .of(r), .display = if (display == none) .none else .of(display), .type = obj.type, .indicator = .{ .set = obj.flags.indicator } });
+        var row = schema.row(lw.Control, .{ .object = .of(r), .display = if (display == none) .none else .of(display), .type = obj.type, .indicator = .{ .set = obj.flags.indicator } });
         if (display != none) {
             const f = c.facts[display];
             if (f.std_min) |v| {
@@ -150,7 +150,7 @@ fn itemSource(c: *const ObjectGraph, display: u32) u32 {
     return none;
 }
 
-fn parseItems(c: *const ObjectGraph, r: u32, out: *std.ArrayList(lw.container.Text)) error{OutOfMemory}!void {
+fn parseItems(c: *const ObjectGraph, r: u32, out: *std.ArrayList(lw.DerivedText)) error{OutOfMemory}!void {
     const rec = c.records[c.facts[r].string_table];
     const bytes = c.pool[rec.value..][0..rec.extent];
     var i: usize = 0;
@@ -178,8 +178,8 @@ fn partRole(c: *const ObjectGraph, r: u32) ?u32 {
     return null;
 }
 
-pub fn labelAll(c: *const ObjectGraph, list: []lw.objects.Control, labels: []const lw.objects.Label) error{OutOfMemory}!void {
-    const of_owner = try gpa.alloc(lw.fields.Optional(lw.fields.Ref(.label)), c.objects.len);
+pub fn labelAll(c: *const ObjectGraph, list: []lw.Control, labels: []const lw.Label) error{OutOfMemory}!void {
+    const of_owner = try gpa.alloc(lw.fields.Optional(lw.fields.Ref(lw.Label)), c.objects.len);
     defer gpa.free(of_owner);
     @memset(of_owner, .none);
     for (labels, 0..) |l, k| {
@@ -187,7 +187,7 @@ pub fn labelAll(c: *const ObjectGraph, list: []lw.objects.Control, labels: []con
         if (owner != none and of_owner[owner] == .none and partRole(c, l.object.index()) == ObjectGraph.part_role.label) of_owner[owner] = .of(k);
     }
     for (list) |*row| {
-        const shown: lw.fields.Optional(lw.fields.Ref(.label)) = if (row.display.index()) |d| of_owner[d] else .none;
+        const shown: lw.fields.Optional(lw.fields.Ref(lw.Label)) = if (row.display.index()) |d| of_owner[d] else .none;
         if (shown != .none) {
             row.label_row = shown;
             continue;

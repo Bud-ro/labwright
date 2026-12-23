@@ -62,7 +62,7 @@ fn baseOf(comptime k: usize) u32 {
 }
 
 fn RowOf(comptime k: usize) type {
-    const Row = Table.Row(sources[k][0]);
+    const Row: type = schema.of(sources[k][0]).row;
     if (@TypeOf(sources[k][1][0].row) != Row) @compileError("the entries of " ++ @tagName(sources[k][0]) ++ " are not its rows");
     return Row;
 }
@@ -113,7 +113,7 @@ fn Placed(comptime t: Table) type {
 }
 
 /// DRAFT: The rows of catalog table `t`, their texts placed in the pool.
-pub fn rows(comptime t: Table) []const Table.Row(t) {
+pub fn rows(comptime t: Table) []const schema.of(t).row {
     return &Placed(t).all;
 }
 

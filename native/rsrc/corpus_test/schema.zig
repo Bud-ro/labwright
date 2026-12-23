@@ -42,8 +42,8 @@ fn enumFieldsNamed(ctx: *Ctx, comptime layer: lw.Table.Layer) void {
     @setEvalBranchQuota(1_000_000);
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == layer) {
-            const R = Table.Row(t);
-            const items = ctx.rows(t);
+            const R: type = lw.schema.of(t).row;
+            const items = ctx.rows(lw.schema.of(t).row);
             inline for (@typeInfo(R).@"struct".field_names, @typeInfo(R).@"struct".field_types) |name, F| {
                 if (comptime isEnumeration(F) and allowedMask(F) != null) {
                     const allowed = comptime allowedMask(F).?;
@@ -66,7 +66,7 @@ fn derivedEnumFieldsNamed(ctx: *Ctx) void {
 }
 
 fn fileContent(F: type) bool {
-    return (isEnumeration(F) or isFlagSet(F)) and F != lw.container.Rule and F != lw.container.Fault.Reason;
+    return (isEnumeration(F) or isFlagSet(F)) and F != lw.Deviation.Rule and F != lw.Fault.Reason;
 }
 
 const Held = struct { types: []const type, first: []const usize, count: usize };
@@ -77,7 +77,7 @@ const held: Held = blk: {
     var list: []const type = &.{};
     for (std.enums.values(Table)) |t| {
         if (law.layerOfComptime(t) == .catalog) continue;
-        for (@typeInfo(Table.Row(t)).@"struct".field_types) |F| {
+        for (@typeInfo(lw.schema.of(t).row).@"struct".field_types) |F| {
             if (!fileContent(F)) continue;
             for (list) |x| {
                 if (x == F) break;
@@ -146,8 +146,8 @@ pub fn writeUnobserved(out: *std.Io.Writer, tallies: *const law.Tallies) !void {
 }
 
 fn enumValuesSeen(ctx: *Ctx, comptime t: Table) void {
-    const R = Table.Row(t);
-    const items = ctx.rows(t);
+    const R: type = lw.schema.of(t).row;
+    const items = ctx.rows(lw.schema.of(t).row);
     if (items.len == 0) return;
     inline for (@typeInfo(R).@"struct".field_names, @typeInfo(R).@"struct".field_types) |name, F| {
         if (comptime fileContent(F)) {
@@ -203,7 +203,7 @@ fn zeroFieldsZero(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .stored) {
             const info = rows.describe(t.id());
-            const raw = std.mem.sliceAsBytes(ctx.rows(t));
+            const raw = std.mem.sliceAsBytes(ctx.rows(lw.schema.of(t).row));
             for (info.fields) |f| {
                 if (!std.mem.startsWith(u8, f.name, zero_prefix)) continue;
                 var k: usize = 0;
@@ -217,8 +217,8 @@ fn zeroFieldsZero(ctx: *Ctx) void {
 }
 
 fn coveragePerSection(ctx: *Ctx) void {
-    const v = ctx.rows(.coverage);
-    const s = ctx.rows(.section);
+    const v = ctx.rows(lw.Coverage);
+    const s = ctx.rows(lw.Section);
     if (v.len != s.len) ctx.fail(.coverage, lw.schema.none, "{d} rows for {d} sections", .{ v.len, s.len });
     for (v, 0..) |x, i| {
         if (!x.section.is(i)) ctx.fail(.coverage, i, "names section {d}", .{x.section});
@@ -229,9 +229,9 @@ fn coveragePerSection(ctx: *Ctx) void {
 const default_data = 0x25a;
 
 fn readDefaults(ctx: *Ctx) std.ArrayList(u32) {
-    const o = ctx.rows(.object);
+    const o = ctx.rows(lw.Object);
     var out: std.ArrayList(u32) = .empty;
-    for (ctx.rows(.constant)) |k| {
+    for (ctx.rows(lw.Constant)) |k| {
         const object = k.object.get(o) orelse continue;
         if (object.heap != .diagram and k.kind != .undecoded and k.raw.len != 0) out.append(ctx.worker.gpa, k.raw.at) catch law.oom();
     }
@@ -239,7 +239,7 @@ fn readDefaults(ctx: *Ctx) std.ArrayList(u32) {
     return out;
 }
 
-fn payloadRead(read: []const u32, r: lw.heaps.Record) bool {
+fn payloadRead(read: []const u32, r: lw.Record) bool {
     const space: lw.catalog.Attribute.IdSpace = if (r.flags.opcode) .opcode else .attribute;
     if (!readPayload(space, r.id)) return false;
     if (space != .attribute or r.id != default_data) return true;
@@ -247,7 +247,7 @@ fn payloadRead(read: []const u32, r: lw.heaps.Record) bool {
 }
 
 fn readPayload(space: lw.catalog.Attribute.IdSpace, id: u16) bool {
-    for (law.catalog(.attribute)) |a| {
+    for (law.catalog(lw.catalog.Attribute)) |a| {
         if (a.id_space == space and a.id == id) return a.value_kind != .unknown and a.value_kind != .number;
     }
     return false;
@@ -256,7 +256,7 @@ fn readPayload(space: lw.catalog.Attribute.IdSpace, id: u16) bool {
 fn sortedFieldsSorted(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) != .catalog and lw.schema.of(t).sorted.len != 0) {
-            const all = ctx.rows(t);
+            const all = ctx.rows(lw.schema.of(t).row);
             inline for (comptime lw.schema.of(t).sorted) |name| {
                 for (1..@max(all.len, 1)) |i| {
                     if (sortValue(@field(all[i], name)) < sortValue(@field(all[i - 1], name))) {
@@ -274,7 +274,7 @@ fn rowsNamedUnlessNullable(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) != .catalog) {
             const info = rows.describe(t.id());
-            const raw = std.mem.sliceAsBytes(ctx.rows(t));
+            const raw = std.mem.sliceAsBytes(ctx.rows(lw.schema.of(t).row));
             for (info.fields) |f| {
                 if (f.type != .row or f.refers >= Table.count or f.nullable or f.selector != null) continue;
                 for (0..raw.len / info.row_size) |i| {
@@ -297,15 +297,15 @@ fn sortValue(v: anytype) u64 {
 }
 
 fn undecodedRanges(ctx: *Ctx) void {
-    const sections = ctx.rows(.section);
-    const records = ctx.rows(.record);
-    const ranges = ctx.rows(.undecoded_range);
+    const sections = ctx.rows(lw.Section);
+    const records = ctx.rows(lw.Record);
+    const ranges = ctx.rows(lw.UndecodedRange);
     var read = readDefaults(ctx);
     defer read.deinit(ctx.worker.gpa);
     const bodies = ctx.worker.gpa.alloc(struct { start: u64 = 0, end: u64 = 0, sum: u64 = 0 }, sections.len) catch law.oom();
     defer ctx.worker.gpa.free(bodies);
     @memset(bodies, .{});
-    for (ctx.rows(.extent)) |e| {
+    for (ctx.rows(lw.Extent)) |e| {
         if (e.table == .section and e.field_index == .none) bodies[law.num(e.row)] = .{ .start = @as(u64, e.at) + 4, .end = @as(u64, e.at) + e.len };
     }
     var last_end: u64 = 0;
@@ -329,7 +329,7 @@ fn undecodedRanges(ctx: *Ctx) void {
         };
         if (!ok) ctx.fail(.undecoded_range, i, "reason {d} for a row {d} of table {d}", .{ @backingInt(r.why), row, @backingInt(r.table) });
     }
-    for (ctx.rows(.coverage)) |x| {
+    for (ctx.rows(lw.Coverage)) |x| {
         const s = law.num(x.section);
         if (s >= sections.len or sections[s].body_table == .file) continue;
         if (bodies[s].sum != x.undecoded) ctx.fail(.coverage, s, "counts {d} undecoded bytes, its ranges hold {d}", .{ x.undecoded, bodies[s].sum });
@@ -337,9 +337,9 @@ fn undecodedRanges(ctx: *Ctx) void {
 }
 
 fn undecodedAccounted(ctx: *Ctx) void {
-    const s = ctx.rows(.section);
+    const s = ctx.rows(lw.Section);
     var covered: u64 = 0;
-    for (ctx.rows(.coverage)) |x| {
+    for (ctx.rows(lw.Coverage)) |x| {
         const sec = x.section.get(s) orelse continue;
         if (sec.body_table != .file) covered += x.undecoded;
     }
@@ -347,7 +347,7 @@ fn undecodedAccounted(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .stored) {
             const info = rows.describe(t.id());
-            const raw = std.mem.sliceAsBytes(ctx.rows(t));
+            const raw = std.mem.sliceAsBytes(ctx.rows(lw.schema.of(t).row));
             var k: usize = 0;
             while (k < raw.len) : (k += info.row_size) {
                 for (info.fields) |f| {
@@ -356,11 +356,11 @@ fn undecodedAccounted(ctx: *Ctx) void {
             }
         }
     }
-    const records = ctx.rows(.record);
+    const records = ctx.rows(lw.Record);
     var read = readDefaults(ctx);
     defer read.deinit(ctx.worker.gpa);
-    for (ctx.rows(.heap)) |h| {
-        for (h.records.of(records)) |r| {
+    for (ctx.rows(lw.Heap)) |h| {
+        for (h.records.slice(records)) |r| {
             if (r.shape != .bytes) continue;
             if (!payloadRead(read.items, r)) held_bytes += r.extent;
         }
@@ -369,8 +369,8 @@ fn undecodedAccounted(ctx: *Ctx) void {
 }
 
 fn undecodedByTag(ctx: *Ctx) void {
-    const s = ctx.rows(.section);
-    for (ctx.rows(.coverage)) |x| {
+    const s = ctx.rows(lw.Section);
+    for (ctx.rows(lw.Coverage)) |x| {
         if (x.undecoded != 0) if (x.section.get(s)) |sec| ctx.count(sec.tag, x.undecoded);
     }
 }
@@ -380,7 +380,7 @@ fn catalogSpansInPool(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .catalog) {
             const info = rows.describe(t.id());
-            const items = ctx.rows(t);
+            const items = ctx.rows(lw.schema.of(t).row);
             const raw = std.mem.sliceAsBytes(items);
             for (0..items.len) |k| {
                 for (info.fields) |f| {
@@ -400,7 +400,7 @@ fn ownedRunsAscend(ctx: *Ctx, comptime layer: lw.Table.Layer) void {
             var has_runs = false;
             for (info.fields) |f| has_runs = has_runs or f.type == .rows;
             if (has_runs) {
-                const items = ctx.rows(t);
+                const items = ctx.rows(lw.schema.of(t).row);
                 const raw = std.mem.sliceAsBytes(items);
                 for (info.fields) |f| {
                     if (f.type != .rows) continue;
@@ -452,7 +452,7 @@ fn derivedFieldsInRange(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .derived) {
             const info = rows.describe(t.id());
-            const raw = std.mem.sliceAsBytes(ctx.rows(t));
+            const raw = std.mem.sliceAsBytes(ctx.rows(lw.schema.of(t).row));
             for (info.fields) |f| {
                 const ty: lw.schema.Description.Field.Type = switch (f.type) {
                     .row, .rows => if (f.refers == lw.schema.no_table) continue else f.type,
@@ -503,7 +503,7 @@ fn meanings(ctx: *Ctx, t: Table, raw: []const u8) void {
 
 fn selectedMeaningsHold(ctx: *Ctx, comptime layer: lw.Table.Layer) void {
     inline for (comptime std.enums.values(Table)) |t| {
-        if (comptime law.layerOfComptime(t) == layer) meanings(ctx, t, std.mem.sliceAsBytes(ctx.rows(t)));
+        if (comptime law.layerOfComptime(t) == layer) meanings(ctx, t, std.mem.sliceAsBytes(ctx.rows(lw.schema.of(t).row)));
     }
 }
 
@@ -516,7 +516,7 @@ fn derivedMeaningsHold(ctx: *Ctx) void {
 }
 
 fn unknownRolesPlaced(ctx: *Ctx) void {
-    for (ctx.rows(.extent)) |e| {
+    for (ctx.rows(lw.Extent)) |e| {
         if (e.field_index == .none) continue;
         const f = lw.schema.describe(e.table).fields[law.num(e.field_index)];
         if (f.role_unknown) ctx.count(e.table, e.len);

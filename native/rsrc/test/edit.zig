@@ -25,7 +25,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
 
     var e: ?*internal.lw.Edit = null;
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(base, &e));
-    const recs = try gpa.dupe(lw.heaps.Record, base.held(.record));
+    const recs = try gpa.dupe(lw.Record, internal.storage.held(base, lw.Record));
     defer gpa.free(recs);
     recs[1].value = 0x41;
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
@@ -47,7 +47,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(base, &e));
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
     try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
-    try testing.expectEqual(lw.container.Rule.record_form, refusal.rule);
+    try testing.expectEqual(lw.Deviation.Rule.record_form, refusal.rule);
     try testing.expectEqual(1, refusal.row);
     try testing.expectEqual(Table.record, refusal.table);
 
@@ -56,15 +56,15 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(base, &e));
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
     try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
-    try testing.expectEqual(lw.container.Rule.record_scope, refusal.rule);
+    try testing.expectEqual(lw.Deviation.Rule.record_scope, refusal.rule);
 
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(base, &e));
-    const sections = try gpa.dupe(lw.container.Section, base.held(.section));
+    const sections = try gpa.dupe(lw.Section, internal.storage.held(base, lw.Section));
     defer gpa.free(sections);
     sections[1].data_order = 0;
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
     try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
-    try testing.expectEqual(lw.container.Rule.data_order, refusal.rule);
+    try testing.expectEqual(lw.Deviation.Rule.data_order, refusal.rule);
 
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(base, &e));
     var name: lw.fields.Span = undefined;
@@ -84,7 +84,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
 
 const Committed = struct { status: lw.Edit.Status, refusal: lw.Edit.Refusal, doc: ?*Doc };
 
-fn commitHeap(base: *const Doc, recs: []const lw.heaps.Record, items: []const lw.heaps.Item) !Committed {
+fn commitHeap(base: *const Doc, recs: []const lw.Record, items: []const lw.Item) !Committed {
     var e: ?*internal.lw.Edit = null;
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(base, &e));
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
@@ -95,11 +95,11 @@ fn commitHeap(base: *const Doc, recs: []const lw.heaps.Record, items: []const lw
     return .{ .status = status, .refusal = refusal, .doc = if (status == .ok) edited else null };
 }
 
-fn expectRefusedAt(base: *const Doc, recs: []const lw.heaps.Record, items: []const lw.heaps.Item, row: u32) !void {
+fn expectRefusedAt(base: *const Doc, recs: []const lw.Record, items: []const lw.Item, row: u32) !void {
     const c = try commitHeap(base, recs, items);
     if (c.doc) |d| d.release();
     try testing.expectEqual(lw.Edit.Status.invalid_edit, c.status);
-    try testing.expectEqual(lw.container.Rule.record_form, c.refusal.rule);
+    try testing.expectEqual(lw.Deviation.Rule.record_form, c.refusal.rule);
     try testing.expectEqual(Table.record, c.refusal.table);
     try testing.expectEqual(row, c.refusal.row);
 }
@@ -115,11 +115,11 @@ test "an edit is refused where the framer would read its records back as other r
     defer gpa.free(image);
     const base = try parseBytes(image);
     defer base.release();
-    const recs = try gpa.dupe(lw.heaps.Record, base.held(.record));
+    const recs = try gpa.dupe(lw.Record, internal.storage.held(base, lw.Record));
     defer gpa.free(recs);
-    var items: std.ArrayList(lw.heaps.Item) = .empty;
+    var items: std.ArrayList(lw.Item) = .empty;
     defer items.deinit(gpa);
-    try items.appendSlice(gpa, base.held(.item));
+    try items.appendSlice(gpa, internal.storage.held(base, lw.Item));
 
     const kept = recs[long_list_row];
     recs[long_list_row].extent = 0;
@@ -152,8 +152,8 @@ test "an edit is refused where the framer would read its records back as other r
 }
 
 fn sameRows(a: *const Doc, b: *const Doc) !void {
-    const ra = a.held(.record);
-    const rb = b.held(.record);
+    const ra = internal.storage.held(a, lw.Record);
+    const rb = internal.storage.held(b, lw.Record);
     try testing.expectEqual(ra.len, rb.len);
     for (ra, rb) |x, y| {
         try testing.expectEqual(x.end, y.end);
@@ -162,11 +162,11 @@ fn sameRows(a: *const Doc, b: *const Doc) !void {
         try testing.expectEqual(x.flags, y.flags);
         try testing.expectEqual(x.extent, y.extent);
         switch (x.shape) {
-            .list => for (a.held(.item)[x.value..][0..x.extent], b.held(.item)[y.value..][0..y.extent]) |p, q| {
+            .list => for (internal.storage.held(a, lw.Item)[x.value..][0..x.extent], internal.storage.held(b, lw.Item)[y.value..][0..y.extent]) |p, q| {
                 try testing.expectEqual(p.kind, q.kind);
                 try testing.expectEqual(p.value, q.value);
             },
-            .bytes => try testing.expectEqualSlices(u8, a.storedPool()[x.value..][0..x.extent], b.storedPool()[y.value..][0..y.extent]),
+            .bytes => try testing.expectEqualSlices(u8, internal.storage.storedPool(a)[x.value..][0..x.extent], internal.storage.storedPool(b)[y.value..][0..y.extent]),
             else => try testing.expectEqual(x.value, y.value),
         }
     }
@@ -183,26 +183,26 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
     defer gpa.free(image);
     const base = try parseBytes(image);
     defer base.release();
-    const recs = try gpa.dupe(lw.heaps.Record, base.held(.record));
+    const recs = try gpa.dupe(lw.Record, internal.storage.held(base, lw.Record));
     defer gpa.free(recs);
-    const items = try gpa.dupe(lw.heaps.Item, base.held(.item));
+    const items = try gpa.dupe(lw.Item, internal.storage.held(base, lw.Item));
     defer gpa.free(items);
     var prng = std.Random.DefaultPrng.init(0x6c77);
     const random = prng.random();
     var accepted: u32 = 0;
     for (0..fuzz_rounds) |_| {
-        @memcpy(recs, base.held(.record));
-        @memcpy(items, base.held(.item));
+        @memcpy(recs, internal.storage.held(base, lw.Record));
+        @memcpy(items, internal.storage.held(base, lw.Item));
         const r = &recs[random.uintLessThan(usize, recs.len)];
         switch (random.uintLessThan(u8, 6)) {
             0 => r.id = random.uintAtMost(u16, heap.max_id),
             1 => r.flags = @bitCast(random.int(u8)),
             2 => r.value = random.uintLessThan(u32, fuzz_value_span),
             3 => r.extent = random.uintLessThan(u32, fuzz_extent_span),
-            4 => r.shape = @fromBackingInt(random.uintAtMost(u8, @backingInt(lw.heaps.Record.Shape.token))),
+            4 => r.shape = @fromBackingInt(random.uintAtMost(u8, @backingInt(lw.Record.Shape.token))),
             else => {
                 const it = &items[random.uintLessThan(usize, items.len)];
-                it.kind = @fromBackingInt(random.uintAtMost(u32, @backingInt(lw.heaps.Item.Kind.number_fa)));
+                it.kind = @fromBackingInt(random.uintAtMost(u32, @backingInt(lw.Item.Kind.number_fa)));
                 it.value = random.uintLessThan(u32, fuzz_value_span);
             },
         }
@@ -215,7 +215,7 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
         defer gpa.free(out);
         const back = try parseBytes(out);
         defer back.release();
-        testing.expectEqual(0, back.heldCount(.fault)) catch |e| {
+        testing.expectEqual(0, internal.storage.heldCount(back, .fault)) catch |e| {
             std.debug.print("{any}\n{any}\n", .{ recs, items });
             return e;
         };

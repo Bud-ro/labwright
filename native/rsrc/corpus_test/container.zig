@@ -8,14 +8,14 @@ const tag_bdhb = law.tag("BDHb");
 const tag_fphb = law.tag("FPHb");
 
 fn sectionIdsAscend(ctx: *Ctx) void {
-    const s = ctx.rows(.section);
+    const s = ctx.rows(lw.Section);
     for (1..s.len) |i| {
         if (s[i].tag == s[i - 1].tag and s[i].id <= s[i - 1].id) ctx.fail(.section, i, "id {d} follows id {d}", .{ s[i].id, s[i - 1].id });
     }
 }
 
 fn heapSectionsAreHeaps(ctx: *Ctx) void {
-    for (ctx.rows(.section), 0..) |s, i| {
+    for (ctx.rows(lw.Section), 0..) |s, i| {
         if ((s.tag == tag_bdhb or s.tag == tag_fphb) and s.body_table != .heap) ctx.fail(.section, i, "a heap section held in table {t}", .{s.body_table});
     }
 }
@@ -41,7 +41,7 @@ fn extentsPlaceRows(ctx: *Ctx) void {
         placed[t] = std.bit_set.Dynamic.initEmpty(gpa, n) catch law.oom();
     }
     const pool = doc.pool();
-    for (ctx.rows(.extent), 0..) |e, i| {
+    for (ctx.rows(lw.Extent), 0..) |e, i| {
         const info = lw.schema.describe(e.table);
         if (e.field_index == .none) {
             if (law.num(e.row) < placed[e.table.id()].bit_length) placed[e.table.id()].set(law.num(e.row));
@@ -69,8 +69,8 @@ fn numberValuesEndTheirRows(ctx: *Ctx) void {
         error.TooLarge, error.Damaged => return ctx.fail(.file, 0, "the document does not emit", .{}),
     };
     defer gpa.free(image);
-    const records = ctx.rows(.record);
-    for (ctx.rows(.extent), 0..) |e, i| {
+    const records = ctx.rows(lw.Record);
+    for (ctx.rows(lw.Extent), 0..) |e, i| {
         if (e.table != .record or e.field_index != .none) continue;
         const r = records[law.num(e.row)];
         if (r.shape != .number or r.extent == 0 or r.flags.one) continue;
@@ -85,7 +85,7 @@ fn numberValuesEndTheirRows(ctx: *Ctx) void {
 }
 
 fn holdersPlacedFirst(ctx: *Ctx) void {
-    const extents = ctx.rows(.extent);
+    const extents = ctx.rows(lw.Extent);
     var first: usize = 0;
     for (extents, 0..) |e, i| {
         if (e.field_index != .none) continue;
@@ -98,8 +98,8 @@ fn holdersPlacedFirst(ctx: *Ctx) void {
 }
 
 fn coverageOfFilesEmitted(ctx: *Ctx) void {
-    const sections = ctx.rows(.section);
-    for (ctx.rows(.coverage), 0..) |x, i| {
+    const sections = ctx.rows(lw.Section);
+    for (ctx.rows(lw.Coverage), 0..) |x, i| {
         const s = x.section.get(sections) orelse continue;
         if (s.body_table != .file) continue;
         const inner = law.open(ctx.doc.?, x.section) orelse continue;
@@ -119,13 +119,13 @@ fn storedBytesReproduce(ctx: *Ctx) void {
     const gpa = ctx.worker.gpa;
     const image = doc.emit(gpa, .inflated) catch law.oom();
     defer gpa.free(image);
-    const sections = ctx.rows(.section);
+    const sections = ctx.rows(lw.Section);
     var inflater: internal.container.zlib.Inflater = .{};
     defer inflater.deinit();
-    for (ctx.rows(.extent)) |e| {
+    for (ctx.rows(lw.Extent)) |e| {
         if (e.table != .section or e.field_index != .none) continue;
         const s = sections[law.num(e.row)];
-        const cov = ctx.rows(.coverage)[law.num(e.row)];
+        const cov = ctx.rows(lw.Coverage)[law.num(e.row)];
         const body = image[e.at + 4 ..][0 .. e.len - 4];
         if (cov.stored_at < 4 or @as(u64, cov.stored_at) + cov.stored_len > input.len or std.mem.readInt(u32, input[cov.stored_at - 4 ..][0..4], .big) != cov.stored_len) {
             ctx.fail(.coverage, e.row, "stored at {d}+{d}, which the input does not frame", .{ cov.stored_at, cov.stored_len });
@@ -185,11 +185,11 @@ fn gapHolds(in: []const u8, in_end: usize, out: []const u8, out_end: usize) bool
 
 fn outsideBodies(ctx: *Ctx, doc: *const lw.Doc, in: []const u8, image_at: u32, out: []const u8, depth: u32) void {
     const gpa = ctx.worker.gpa;
-    const sections = law.rowsUntracked(doc, .section);
-    const coverage = law.rowsUntracked(doc, .coverage);
+    const sections = law.rowsUntracked(doc, lw.Section);
+    const coverage = law.rowsUntracked(doc, lw.Coverage);
     const f = gpa.alloc(Framed, sections.len) catch law.oom();
     defer gpa.free(f);
-    for (law.rowsUntracked(doc, .extent)) |e| {
+    for (law.rowsUntracked(doc, lw.Extent)) |e| {
         if (e.table != .section or e.field_index != .none) continue;
         const c = coverage[law.num(e.row)];
         f[law.num(e.row)] = .{ .in = c.stored_at - parse.word - image_at, .in_end = c.stored_at - image_at + c.stored_len, .out = e.at, .out_end = e.at + e.len };
@@ -237,7 +237,7 @@ fn outsideBodies(ctx: *Ctx, doc: *const lw.Doc, in: []const u8, image_at: u32, o
 
 fn bytesOutsideBodiesReproduce(ctx: *Ctx) void {
     const input = ctx.input orelse return;
-    const file = ctx.rows(.file)[0];
+    const file = ctx.rows(lw.File)[0];
     const image = switch (file.wrapper) {
         .none => input,
         .png => input[file.image_at..][0..std.mem.readInt(u32, input[file.image_at - png_length_back ..][0..4], .big)],
@@ -248,7 +248,7 @@ fn bytesOutsideBodiesReproduce(ctx: *Ctx) void {
 }
 
 fn filesOpen(ctx: *Ctx) void {
-    for (ctx.rows(.section), 0..) |s, i| {
+    for (ctx.rows(lw.Section), 0..) |s, i| {
         if (s.body_table != .file) continue;
         const inner = law.open(ctx.doc.?, .of(i)) orelse {
             ctx.fail(.section, i, "holds a file that does not open", .{});
@@ -269,7 +269,7 @@ fn extentsNest(ctx: *Ctx) void {
     defer for (places) |p| gpa.free(p);
     var open: std.ArrayList(u64) = .empty;
     defer open.deinit(gpa);
-    const extents = ctx.rows(.extent);
+    const extents = ctx.rows(lw.Extent);
     for (extents, 0..) |e, i| {
         const info = lw.schema.describe(e.table);
         const end = @as(u64, e.at) + e.len;
@@ -300,20 +300,20 @@ fn extentsNest(ctx: *Ctx) void {
 }
 
 fn cataloged(tag: u32) lw.Table {
-    const row = lw.catalog.find(.tag, .{ .tag = @fromBackingInt(tag) });
+    const row = lw.catalog.find(lw.catalog.Tag, .{ .tag = @fromBackingInt(tag) });
     return if (row) |r| r.body_table else .@"opaque";
 }
 
 fn sectionsAsCataloged(ctx: *Ctx) void {
-    for (ctx.rows(.section)) |s| {
+    for (ctx.rows(lw.Section)) |s| {
         if (s.body_table != .@"opaque" and s.body_table != cataloged(law.num(s.tag))) ctx.count(s.tag, 1);
     }
 }
 
 fn opaqueFaultsPromised(ctx: *Ctx) void {
-    const faults = ctx.rows(.fault);
-    const opaques = ctx.rows(.@"opaque");
-    for (ctx.rows(.section), 0..) |s, i| {
+    const faults = ctx.rows(lw.Fault);
+    const opaques = ctx.rows(lw.Opaque);
+    for (ctx.rows(lw.Section), 0..) |s, i| {
         if (s.body_table != .@"opaque") continue;
         const faulted = for (faults) |f| {
             if (f.section.is(i) and f.reason != .older_form_not_derived) break true;

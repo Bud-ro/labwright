@@ -3,8 +3,8 @@ const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
 const encoding = internal.text.encoding;
-const Encoding = lw.container.Summary.TextEncoding;
-const Basis = lw.container.Summary.TextEncodingBasis;
+const Encoding = lw.Summary.TextEncoding;
+const Basis = lw.Summary.TextEncodingBasis;
 const Verdict = encoding.Verdict;
 
 fn expectDetected(want: Encoding, texts: []const []const u8) !void {

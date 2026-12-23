@@ -6,7 +6,7 @@ const pages = @import("code_pages.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
 const zlib = @import("../container/zlib.zig");
-const Encoding = lw.container.Summary.TextEncoding;
+const Encoding = lw.Summary.TextEncoding;
 const gpa = storage.gpa;
 
 extern fn libdeflate_deflate_decompress(d: *zlib.Decompressor, in: [*]const u8, in_len: usize, out: [*]u8, out_len: usize, actual: ?*usize) zlib.Result;

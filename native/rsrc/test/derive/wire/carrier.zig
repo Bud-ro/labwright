@@ -63,12 +63,12 @@ test "a terminal names the member its part carries, and a cluster wire carries t
     defer gpa.free(bytes);
     const d = try rsrc.parseBytes(bytes);
     defer d.release();
-    const ts = try d.rows(.terminal);
-    const ws = try d.rows(.wire);
-    const objects = try d.rows(.object);
-    const types = d.rows(.type);
+    const ts = try d.rows(lw.Terminal);
+    const ws = try d.rows(lw.Wire);
+    const objects = try d.rows(lw.Object);
+    const types = try d.rows(lw.Type);
     const t = terminalByOid(ts, objects, 11);
-    try testing.expectEqual(lw.objects.Object.Flags{ .indicator = true, .concatenate = true }, ts[t].part_flags);
+    try testing.expectEqual(lw.Object.Flags{ .indicator = true, .concatenate = true }, ts[t].part_flags);
     try testing.expectEqualStrings("x", d.bytes(ts[t].name));
     try testing.expectEqual(1, ws.len);
     try testing.expectEqual(3, ws[0].type_depth);
@@ -119,9 +119,9 @@ test "a cluster wire whose ends carry different clusters says its ends disagree 
     defer gpa.free(bytes);
     const d = try rsrc.parseBytes(bytes);
     defer d.release();
-    const ws = try d.rows(.wire);
-    const types = d.rows(.type);
-    const es = try d.rows(.wire_end);
+    const ws = try d.rows(lw.Wire);
+    const types = try d.rows(lw.Type);
+    const es = try d.rows(lw.WireEnd);
     try testing.expect(ws[0].flags.ends_disagree);
     try testing.expectEqualStrings("pt", d.bytes(ws[0].type.get(types).?.label));
     try testing.expectEqualStrings("pt", d.bytes(es[0].type.get(types).?.label));
@@ -160,7 +160,7 @@ test "a net no type row speaks for carries the kind of data of the terminal that
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ws = try d.rows(.wire);
+    const ws = try d.rows(lw.Wire);
     try testing.expect(ws[0].net_type == .none);
     try testing.expectEqual(typeKey(.path), ws[0].net_carries);
 }
@@ -189,13 +189,13 @@ test "the output of a built-in function the catalog knows carries what the catal
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const os = try d.rows(.object);
+    const os = try d.rows(lw.Object);
     for (os) |o| {
         if (o.oid != 13) continue;
         try testing.expectEqual(typeKey(.u8), o.carries);
-        try testing.expectEqual(lw.objects.Object.CarriesBasis.catalog, o.carries_basis);
+        try testing.expectEqual(lw.Object.CarriesBasis.catalog, o.carries_basis);
     }
-    const ws = try d.rows(.wire);
+    const ws = try d.rows(lw.Wire);
     try testing.expect(ws[0].net_type == .none);
     try testing.expectEqual(typeKey(.u8), ws[0].net_carries);
 }

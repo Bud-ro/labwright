@@ -22,7 +22,6 @@ const Pool = storage.Pool;
 const Inners = storage.Inners;
 const gpa = storage.gpa;
 
-const Rows = lw.Table.Rows;
 const row_align = lw.Table.row_align;
 
 /// DRAFT: The number of holds on the document.
@@ -81,8 +80,8 @@ test parse {
     const file = @embedFile("minimal.syntheticvi");
     const doc = try parse(file);
     defer doc.release();
-    const section_rows = doc.rows(.section);
-    const summary = (try doc.rows(.summary))[0];
+    const section_rows = try doc.rows(lw.Section);
+    const summary = (try doc.rows(lw.Summary))[0];
     const name = try doc.text(summary.name);
     const out = try doc.emit(allocator, .inflated);
     defer allocator.free(out);
@@ -98,11 +97,6 @@ test parse {
 pub fn parsePng(file: []const u8) ParseError!*Doc {
     const image = try png.embedded(file);
     return container_parse.readImage(image, .png, std.math.cast(u32, image.ptr - file.ptr) orelse return error.TooLarge);
-}
-
-/// DRAFT: What `Doc.rows` gives for `t`: the rows of a stored table, or of a derived one or an error.
-pub fn RowsOf(comptime t: Table) type {
-    return if (t.isStored()) Rows(t) else DeriveError!Rows(t);
 }
 
 /// DRAFT: Holds the document once more.
@@ -125,27 +119,31 @@ pub fn release(doc: *const Doc) void {
 /// DRAFT: The document inside a section that holds a whole file, or null when the section holds none.
 /// The caller holds it, as it holds a document `parse` gives, and releases it; it stays valid after
 /// the outer document is released.
-pub fn open(doc: *const Doc, section: lw.fields.Ref(.section)) ?*Doc {
-    const found = doc.innerOf(@backingInt(section)) orelse return null;
+pub fn open(doc: *const Doc, section: lw.fields.Ref(lw.Section)) ?*Doc {
+    const found = storage.innerOf(doc, @backingInt(section)) orelse return null;
     found.retain();
     return found;
 }
 
-/// DRAFT: The rows of a stored table, which cannot fail, or of a derived table, computed on first
-/// request; `error.OutOfMemory`, `error.TooLarge` when a derived table or the pool would pass
-/// 4 GiB, or `error.Damaged` when the stored tables do not describe a file. A catalog table is
-/// read with `catalog.rows`.
-pub fn rows(doc: *const Doc, comptime t: Table) RowsOf(t) {
-    if (comptime schema.of(t).layer == .catalog) @compileError(@tagName(t) ++ " is a catalog table: read it with catalog.rows(." ++ @tagName(t) ++ ")");
-    if (comptime t.isStored()) return lazy.held(doc, t).as(t);
-    return (try lazy.table(doc, t)).as(t);
+/// DRAFT: The rows of the table whose row struct is `R`. A stored table never fails. A derived table is
+/// computed on first request, and fails with `error.OutOfMemory`, `error.TooLarge` when the table or
+/// the pool would pass 4 GiB, or `error.Damaged` when the stored tables do not describe a file. A
+/// catalog row is read with `lw.catalog.rows`.
+pub fn rows(doc: *const Doc, R: type) DeriveError![]const R {
+    const t: Table = comptime R.meta.table;
+    const found: []const R = switch (comptime R.meta.layer) {
+        .catalog => @compileError(@typeName(R) ++ " is a catalog row: read it with catalog.rows"),
+        .stored => lazy.held(doc, t).as(t),
+        .derived => (try lazy.table(doc, t)).as(t),
+    };
+    return found;
 }
 
 test rows {
     const doc = try parse(@embedFile("minimal.syntheticvi"));
     defer doc.release();
-    const sections = doc.rows(.section);
-    const summaries = try doc.rows(.summary);
+    const sections = try doc.rows(lw.Section);
+    const summaries = try doc.rows(lw.Summary);
     try std.testing.expectEqual(2, sections.len);
     try std.testing.expectEqual(1, summaries.len);
 }
@@ -160,7 +158,7 @@ pub fn rowBytes(doc: *const Doc, t: Table) DeriveError![]align(row_align) const 
 /// its end, so a later `pool` is needed for them.
 pub fn pool(doc: *const Doc) []const u8 {
     const published = @atomicLoad(?*Pool, &doc.derived.text_pool, .acquire) orelse @atomicLoad(?*Pool, &doc.derived.label_pool, .acquire) orelse {
-        const base = doc.storedPool();
+        const base = storage.storedPool(doc);
         return base.ptr[0 .. base.len + @atomicLoad(u32, &doc.derived.spare_len, .acquire)];
     };
     return published.bytes;
@@ -173,10 +171,10 @@ pub fn bytes(doc: *const Doc, span: anytype) []const u8 {
     return doc.pool()[span.at..][0..span.len];
 }
 
-/// DRAFT: A text of this document's rows in UTF-8. It fails as `rows(.utf8_text)` does, the first time
+/// DRAFT: A text of this document's rows in UTF-8. It fails as `rows(lw.Utf8Text)` does, the first time
 /// that table is computed.
 pub fn text(doc: *const Doc, span: lw.fields.Span.Text) DeriveError![]const u8 {
-    const all = try doc.rows(.utf8_text);
+    const all = try doc.rows(lw.Utf8Text);
     var lo: usize = 0;
     var hi: usize = all.len;
     while (lo < hi) {
@@ -188,32 +186,29 @@ pub fn text(doc: *const Doc, span: lw.fields.Span.Text) DeriveError![]const u8 {
     return doc.bytes(span);
 }
 
-/// DRAFT: The rows of `t` whose `field` holds `value`, found by bisection: `field` is one whose rows are
-/// in non-decreasing order (`schema.of(t).sorted`). Fails as `rows` does.
-pub fn rowsBy(doc: *const Doc, comptime t: Table, comptime field: []const u8, value: @FieldType(Table.Row(t), field)) RowsOf(t) {
-    comptime {
-        for (schema.of(t).sorted) |name| {
-            if (std.mem.eql(u8, name, field)) break;
-        } else @compileError(@tagName(t) ++ "." ++ field ++ " is not sorted");
-    }
-    const all = if (comptime t.isStored()) doc.rows(t) else try doc.rows(t);
+/// DRAFT: The rows of the table whose row struct is `R` whose `field` holds `value`, found by bisection:
+/// `field` is one whose rows are in non-decreasing order (`R.meta.sorted`). Fails as `rows` does.
+pub fn rowsBy(doc: *const Doc, R: type, comptime field: std.meta.FieldEnum(R), value: @FieldType(R, @tagName(field))) DeriveError![]const R {
+    comptime if (std.mem.findScalar(std.meta.FieldEnum(R), R.meta.sorted, field) == null) @compileError(@typeName(R) ++ "." ++ @tagName(field) ++ " is not sorted");
+    const all = try doc.rows(R);
     const order = struct {
-        fn below(key: u64, r: Table.Row(t)) std.math.Order {
-            return std.math.order(key, sortKey(@field(r, field)));
+        fn below(key: u64, r: R) std.math.Order {
+            return std.math.order(key, sortKey(@field(r, @tagName(field))));
         }
-        fn above(key: u64, r: Table.Row(t)) std.math.Order {
-            return if (sortKey(@field(r, field)) <= key) .gt else .lt;
+        fn above(key: u64, r: R) std.math.Order {
+            return if (sortKey(@field(r, @tagName(field))) <= key) .gt else .lt;
         }
     };
     const key = sortKey(value);
-    const lo = std.sort.lowerBound(Table.Row(t), all, key, order.below);
-    const hi = lo + std.sort.lowerBound(Table.Row(t), all[lo..], key, order.above);
+    const lo = std.sort.lowerBound(R, all, key, order.below);
+    const hi = lo + std.sort.lowerBound(R, all[lo..], key, order.above);
     return all[lo..hi];
 }
 
-/// DRAFT: The row of `t` whose key is `key`, or null.
-pub fn find(doc: *const Doc, comptime t: Table, key: schema.KeyOf(t)) DeriveError!?lw.fields.Ref(t) {
-    return if (keys.find(t, try lazy.table(doc, t), schema.packKey(t, key))) |r| .of(r) else null;
+/// DRAFT: The row of the table whose row struct is `R` whose key is `key`, or null.
+pub fn find(doc: *const Doc, R: type, key: schema.KeyOf(R)) DeriveError!?lw.fields.Ref(R) {
+    const t: Table = comptime R.meta.table;
+    return if (keys.find(t, try lazy.table(doc, t), schema.packKey(R, key))) |r| .of(r) else null;
 }
 
 /// DRAFT: The file the stored tables describe, written in form `form`. `error.TooLarge` when it would
@@ -236,49 +231,6 @@ test emit {
     const out = try doc.emit(std.testing.allocator, .inflated);
     defer std.testing.allocator.free(out);
     try std.testing.expectEqualSlices(u8, file, out);
-}
-
-/// DRAFT: The rows table `t` holds now, without building it: none for a derived table not yet built.
-pub fn held(doc: *const Doc, comptime t: Table) []const Table.Row(t) {
-    const block = doc.tables[t.id()] orelse return &.{};
-    const ptr: [*]const Table.Row(t) = @ptrCast(block.bytes.ptr);
-    return ptr[0..block.count];
-}
-
-/// DRAFT: The number of rows table `t` holds now, without building it.
-pub fn heldCount(doc: *const Doc, t: Table) u32 {
-    const block = doc.tables[t.id()] orelse return 0;
-    return block.count;
-}
-
-/// DRAFT: The stored pool, without the texts that derived tables add.
-pub fn storedPool(doc: *const Doc) []const u8 {
-    const stored = doc.stored_pool orelse return &.{};
-    return stored.bytes;
-}
-
-/// DRAFT: The span of the text packed as `value`, or an empty span.
-pub fn packedText(doc: *const Doc, value: u32) Span {
-    return storage.packedSpan(doc.derived.packed_texts, value);
-}
-
-/// DRAFT: Inner document `index`, in the order the parse met them, still held by this document, or null.
-pub fn innerAt(doc: *const Doc, index: u32) ?*Doc {
-    const inners = doc.inners orelse return null;
-    return if (index < inners.docs.len) inners.docs[index] else null;
-}
-
-/// DRAFT: The inner document of section row `section`, still held by this document, or null when its body is not a file.
-pub fn innerOf(doc: *const Doc, section: u32) ?*Doc {
-    const all = doc.held(.section);
-    if (section >= all.len or all[section].body_table != .file) return null;
-    return doc.innerAt(all[section].body.index());
-}
-
-/// DRAFT: The number of inner documents.
-pub fn innerCount(doc: *const Doc) usize {
-    const inners = doc.inners orelse return 0;
-    return inners.docs.len;
 }
 
 fn sortKey(v: anytype) u64 {

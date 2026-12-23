@@ -15,9 +15,10 @@ const Span = lw.fields.Span;
 const Size = lw.fields.Size;
 const Fourcc = lw.fields.Fourcc;
 
-/// DRAFT: The rows of catalog table `t`, valid for the life of the process.
-pub fn rows(comptime t: Table) Table.Rows(t) {
-    comptime if (t.layer() != .catalog) @compileError(@tagName(t) ++ " is not a catalog table");
+/// DRAFT: The rows of the catalog table whose row struct is `R`, valid for the life of the process.
+pub fn rows(R: type) []const R {
+    const t: Table = comptime R.meta.table;
+    comptime if (R.meta.layer != .catalog) @compileError(@typeName(R) ++ " is not a catalog row: read it with Doc.rows");
     return pool_file.erasedRows(t).as(t);
 }
 
@@ -36,10 +37,11 @@ pub fn text(span: Span.Catalog) []const u8 {
     return pool()[span.at..][0..span.len];
 }
 
-/// DRAFT: The row of catalog table `t` whose key is `key`, or null.
-pub fn find(comptime t: Table, key: schema.KeyOf(t)) ?Table.Row(t) {
-    const r = keys.find(t, pool_file.erasedRows(t), schema.packKey(t, key)) orelse return null;
-    return rows(t)[r];
+/// DRAFT: The row of the catalog table whose row struct is `R` whose key is `key`, or null.
+pub fn find(R: type, key: schema.KeyOf(R)) ?R {
+    const t: Table = comptime R.meta.table;
+    const r = keys.find(t, pool_file.erasedRows(t), schema.packKey(R, key)) orelse return null;
+    return rows(R)[r];
 }
 
 /// DRAFT: How sure the reader is of a name it gives.
@@ -58,7 +60,7 @@ pub const Standing = enum(u16) {
 pub const Tag = extern struct {
     /// DRAFT: the section tag; the key
     tag: Fourcc,
-    /// DRAFT: the table that usually holds the head row of a section with this tag; `lw.container.Section.body_table`
+    /// DRAFT: the table that usually holds the head row of a section with this tag; `lw.Section.body_table`
     /// says which table does
     body_table: Table,
     reserved: Reserved(u16),
@@ -77,7 +79,7 @@ pub const Tag = extern struct {
 pub const Class = extern struct {
     /// DRAFT: the class code; with `heap` above it, (heap << 16) | code is the key
     code: Code,
-    heap: lw.heaps.Heap.Kind,
+    heap: lw.Heap.Kind,
     /// DRAFT: the part its objects play in the tree
     role: Role,
     standing: Standing,
@@ -117,7 +119,7 @@ pub const Class = extern struct {
     };
 
     /// DRAFT: A class code. With its heap, it is the key of a row of `Table.class`.
-    pub const Code = lw.fields.Key(.class, u16);
+    pub const Code = lw.fields.Key(Class, u16);
 };
 
 /// DRAFT: What the reader knows of one record id, in the id space of the record's shape and flags.
@@ -137,19 +139,19 @@ pub const Attribute = extern struct {
 
     /// DRAFT: Which records share one space of ids: the space of a record's shape and flags.
     pub const IdSpace = enum(u16) {
-        /// DRAFT: `lw.heaps.Record.Shape.number`, and `lw.heaps.Record.Shape.bytes` without `lw.heaps.Record.Flags.opcode`
+        /// DRAFT: `lw.Record.Shape.number`, and `lw.Record.Shape.bytes` without `lw.Record.Flags.opcode`
         attribute,
-        /// DRAFT: `lw.heaps.Record.Shape.bytes` with `lw.heaps.Record.Flags.opcode`
+        /// DRAFT: `lw.Record.Shape.bytes` with `lw.Record.Flags.opcode`
         opcode,
-        /// DRAFT: `lw.heaps.Record.Shape.reference`
+        /// DRAFT: `lw.Record.Shape.reference`
         reference,
-        /// DRAFT: `lw.heaps.Record.Shape.list`
+        /// DRAFT: `lw.Record.Shape.list`
         list,
-        /// DRAFT: `lw.heaps.Record.Shape.token`
+        /// DRAFT: `lw.Record.Shape.token`
         token,
     };
 
-    /// DRAFT: How a record's value is read. The reader reads nothing of the bytes of an `lw.heaps.Record.Shape.bytes` record
+    /// DRAFT: How a record's value is read. The reader reads nothing of the bytes of an `lw.Record.Shape.bytes` record
     /// whose attribute is of kind `ValueKind.unknown` or `ValueKind.number`.
     pub const ValueKind = enum(u16) {
         unknown,
@@ -193,7 +195,7 @@ pub const TypeCode = extern struct {
     };
 
     /// DRAFT: A type code: the key of a row of `Table.type_code`.
-    pub const Key = lw.fields.Key(.type_code, u8);
+    pub const Key = lw.fields.Key(TypeCode, u8);
 
     /// DRAFT: What kind of data a type code stands for, as a viewer or a code generator sorts types.
     pub const Family = enum(u8) {
@@ -243,22 +245,26 @@ pub const TypeCode = extern struct {
     };
 };
 
-/// DRAFT: A number the format uses as a code, and its name: the row of `Table.refnum_kind` and of
-/// `Table.measure_flavor`, which share it.
-pub const NamedCode = extern struct {
+/// DRAFT: What the reader knows of each kind of refnum type.
+pub const RefnumKind = extern struct {
     /// DRAFT: the code; the key
     code: u32,
     name: Span.Catalog,
 
-    /// DRAFT: what the reader knows of each kind of refnum type
-    pub const refnum_kind: Meta(NamedCode) = .{
+    pub const meta: Meta(RefnumKind) = .{
         .table = .refnum_kind,
         .layer = .catalog,
         .key = &.{.code},
     };
+};
 
-    /// DRAFT: what the reader knows of each flavor of measurement type
-    pub const measure_flavor: Meta(NamedCode) = .{
+/// DRAFT: What the reader knows of each flavor of measurement type.
+pub const MeasureFlavor = extern struct {
+    /// DRAFT: the code; the key
+    code: u32,
+    name: Span.Catalog,
+
+    pub const meta: Meta(MeasureFlavor) = .{
         .table = .measure_flavor,
         .layer = .catalog,
         .key = &.{.code},
@@ -300,7 +306,7 @@ pub const Primitive = extern struct {
 pub const PrimitiveTerminal = extern struct {
     /// DRAFT: a key of `Table.primitive`; or, when by_class is 1, the class code of a diagram node
     id: u32,
-    /// DRAFT: the `lw.diagram.Terminal.index` of the terminal, counted from 0
+    /// DRAFT: the `lw.Terminal.index` of the terminal, counted from 0
     terminal_index: u16,
     /// DRAFT: 1 when id is a class code
     by_class: Bool(u16),

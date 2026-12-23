@@ -7,9 +7,8 @@
 //! Comments. This header is generated. The same declarations and comments are written to
 //! description/labwright_rsrc.json, from which the bindings for other languages are generated. In
 //! this header:
-//!   - The comment of a row struct documents its table. Where several tables share one row struct,
-//!     each table's comment is on its value of lw_table: the row type's name, a colon, then the text.
-//!     Every other value of lw_table carries only the name of its row type.
+//!   - The comment of a row struct documents its table. Each value of lw_table carries only the name
+//!     of its row type.
 //!   - A run of rows, x_first and x_count, is one field named x. Its comment is on x_first.
 //!   - An array member's comment begins with the names of its elements, separated by commas and ended
 //!     by a colon. The rest is the comment of each element. The description counts each element as a
@@ -175,6 +174,7 @@ const lazy = @import("derive/lazy.zig");
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
+const storage = @import("storage.zig");
 const Doc = lw.Doc;
 const EmitForm = lw.Doc.EmitForm;
 const OpenTable = schema.Open(Table);
@@ -235,11 +235,11 @@ pub const lw_version_word = names(lw.fields.VersionWord);
 pub const lw_version_stage = names(lw.fields.VersionWord.Stage);
 /// DRAFT: A type index: a type of a pool counted from 0, type index i being row types_first + i of
 /// LW_T_TYPE. The description's types_in of the row's table says which pool.
-pub const lw_type_index = names(lw.types.Index);
+pub const lw_type_index = names(lw.Type.Index);
 /// DRAFT: A top-level position: an entry of a pool's top-level list counted from 1, position p being the
 /// type index that row top_types_first + p - 1 of LW_T_WORD holds. The description's types_in of the
 /// row's table says which pool.
-pub const lw_top_position = names(lw.types.TopPosition);
+pub const lw_top_position = names(lw.Type.TopPosition);
 pub const lw_type_code_key = names(lw.catalog.TypeCode.Key);
 pub const lw_class_code_key = names(lw.catalog.Class.Code);
 
@@ -288,7 +288,7 @@ pub const lw_emit_form = names(lw.Doc.EmitForm);
 
 /// DRAFT: Editing
 pub const editing: Note = .heading;
-pub const lw_rule = names(lw.container.Rule);
+pub const lw_rule = names(lw.Deviation.Rule);
 pub const lw_refusal = names(lw.Edit.Refusal);
 
 /// DRAFT: Tables
@@ -297,165 +297,167 @@ pub const lw_table = names(lw.Table);
 
 /// DRAFT: DERIVED: where to start
 pub const derived_where_to_start: Note = .heading;
-pub const lw_text_encoding = names(lw.container.Summary.TextEncoding);
-pub const lw_text_encoding_basis = names(lw.container.Summary.TextEncodingBasis);
-pub const lw_summary = names(lw.container.Summary);
-pub const lw_carries_basis = names(lw.objects.Object.CarriesBasis);
+pub const lw_text_encoding = names(lw.Summary.TextEncoding);
+pub const lw_text_encoding_basis = names(lw.Summary.TextEncodingBasis);
+pub const lw_summary = names(lw.Summary);
+pub const lw_carries_basis = names(lw.Object.CarriesBasis);
 pub const lw_class_role = names(lw.catalog.Class.Role);
-pub const lw_heap_kind = names(lw.heaps.Heap.Kind);
-pub const lw_object_flags = names(lw.objects.Object.Flags);
-pub const lw_object = names(lw.objects.Object);
-pub const lw_control_flags = names(lw.objects.Control.Flags);
-pub const lw_control = names(lw.objects.Control);
-pub const lw_node_kind = names(lw.diagram.Node.Kind);
-pub const lw_border_kind = names(lw.diagram.Node.BorderKind);
-pub const lw_path_base = names(lw.links.Path.Base);
-pub const lw_node = names(lw.diagram.Node);
-pub const lw_direction = names(lw.diagram.Terminal.Direction);
-pub const lw_terminal_role = names(lw.diagram.Terminal.Role);
-pub const lw_terminal_flags = names(lw.diagram.Terminal.Flags);
-pub const lw_terminal = names(lw.diagram.Terminal);
-pub const lw_net_flags = names(lw.diagram.Wire.NetFlags);
-pub const lw_wire_flags = names(lw.diagram.Wire.Flags);
-pub const lw_route_fidelity = names(lw.diagram.Wire.RouteFidelity);
-pub const lw_wire = names(lw.diagram.Wire);
-pub const lw_end_placement = names(lw.diagram.WireEnd.Placement);
-pub const lw_wire_end_flags = names(lw.diagram.WireEnd.Flags);
-pub const lw_wire_end = names(lw.diagram.WireEnd);
-pub const lw_junction = names(lw.diagram.WireSegment.Junction);
-pub const lw_wire_segment = names(lw.diagram.WireSegment);
-pub const lw_constant_kind = names(lw.diagram.Constant.Kind);
-pub const lw_constant_element_rows_max = names(lw.diagram.Constant.element_rows_max);
-pub const lw_constant = names(lw.diagram.Constant);
-pub const lw_type_view_flags = names(lw.types.View.Flags);
-pub const lw_type_view = names(lw.types.View);
-pub const lw_parameter_flags = names(lw.types.Member.Flags);
-pub const lw_type_member = names(lw.types.Member);
-pub const lw_link_name = names(lw.links.Name);
-pub const lw_link_path = names(lw.links.Path);
-pub const lw_draw_flags = names(lw.objects.Draw.Flags);
-pub const lw_draw_part = names(lw.objects.Draw.Part);
-pub const lw_draw = names(lw.objects.Draw);
-pub const lw_label_flags = names(lw.objects.Label.Flags);
-pub const lw_label = names(lw.objects.Label);
-pub const lw_text_run = names(lw.objects.TextRun);
-pub const lw_object_text_kind = names(lw.objects.Text.Kind);
-pub const lw_object_text = names(lw.objects.Text);
-pub const lw_structure_kind = names(lw.diagram.Structure.Kind);
-pub const lw_structure = names(lw.diagram.Structure);
-pub const lw_frame_flags = names(lw.diagram.Frame.Flags);
-pub const lw_frame = names(lw.diagram.Frame);
-pub const lw_case_text_form = names(lw.diagram.CaseRange.TextForm);
-pub const lw_bound = names(lw.diagram.CaseRange.Bound);
-pub const lw_case_range = names(lw.diagram.CaseRange);
-pub const lw_reference = names(lw.objects.Reference);
-pub const lw_utf8_text = names(lw.container.Utf8Text);
-pub const lw_coverage = names(lw.container.Coverage);
-pub const lw_fault_reason = names(lw.container.Fault.Reason);
-pub const lw_fault = names(lw.container.Fault);
-pub const lw_extent = names(lw.container.Extent);
-pub const lw_undecoded_why = names(lw.container.UndecodedRange.Why);
-pub const lw_undecoded_range = names(lw.container.UndecodedRange);
+pub const lw_heap_kind = names(lw.Heap.Kind);
+pub const lw_object_flags = names(lw.Object.Flags);
+pub const lw_object = names(lw.Object);
+pub const lw_control_flags = names(lw.Control.Flags);
+pub const lw_control = names(lw.Control);
+pub const lw_node_kind = names(lw.Node.Kind);
+pub const lw_border_kind = names(lw.Node.BorderKind);
+pub const lw_path_base = names(lw.LinkPath.Base);
+pub const lw_node = names(lw.Node);
+pub const lw_direction = names(lw.Terminal.Direction);
+pub const lw_terminal_role = names(lw.Terminal.Role);
+pub const lw_terminal_flags = names(lw.Terminal.Flags);
+pub const lw_terminal = names(lw.Terminal);
+pub const lw_net_flags = names(lw.Wire.NetFlags);
+pub const lw_wire_flags = names(lw.Wire.Flags);
+pub const lw_route_fidelity = names(lw.Wire.RouteFidelity);
+pub const lw_wire = names(lw.Wire);
+pub const lw_end_placement = names(lw.WireEnd.Placement);
+pub const lw_wire_end_flags = names(lw.WireEnd.Flags);
+pub const lw_wire_end = names(lw.WireEnd);
+pub const lw_junction = names(lw.WireSegment.Junction);
+pub const lw_wire_segment = names(lw.WireSegment);
+pub const lw_constant_kind = names(lw.Constant.Kind);
+pub const lw_constant_element_rows_max = names(lw.Constant.element_rows_max);
+pub const lw_constant = names(lw.Constant);
+pub const lw_type_view_flags = names(lw.TypeView.Flags);
+pub const lw_type_view = names(lw.TypeView);
+pub const lw_parameter_flags = names(lw.TypeMember.Flags);
+pub const lw_type_member = names(lw.TypeMember);
+pub const lw_link_name = names(lw.LinkName);
+pub const lw_link_path = names(lw.LinkPath);
+pub const lw_draw_flags = names(lw.Draw.Flags);
+pub const lw_draw_part = names(lw.Draw.Part);
+pub const lw_draw = names(lw.Draw);
+pub const lw_label_flags = names(lw.Label.Flags);
+pub const lw_label = names(lw.Label);
+pub const lw_text_run = names(lw.TextRun);
+pub const lw_object_text_kind = names(lw.ObjectText.Kind);
+pub const lw_object_text = names(lw.ObjectText);
+pub const lw_structure_kind = names(lw.Structure.Kind);
+pub const lw_structure = names(lw.Structure);
+pub const lw_frame_flags = names(lw.Frame.Flags);
+pub const lw_frame = names(lw.Frame);
+pub const lw_case_text_form = names(lw.CaseRange.TextForm);
+pub const lw_bound = names(lw.CaseRange.Bound);
+pub const lw_case_range = names(lw.CaseRange);
+pub const lw_reference = names(lw.Reference);
+pub const lw_utf8_text = names(lw.Utf8Text);
+pub const lw_coverage = names(lw.Coverage);
+pub const lw_fault_reason = names(lw.Fault.Reason);
+pub const lw_fault = names(lw.Fault);
+pub const lw_extent = names(lw.Extent);
+pub const lw_undecoded_why = names(lw.UndecodedRange.Why);
+pub const lw_undecoded_range = names(lw.UndecodedRange);
 
 /// DRAFT: STORED: the container
 pub const stored_the_container: Note = .heading;
-pub const lw_wrapper = names(lw.container.File.Wrapper);
-pub const lw_file = names(lw.container.File);
-pub const lw_section = names(lw.container.Section);
-pub const lw_opaque = names(lw.container.Opaque);
-pub const lw_deviation = names(lw.container.Deviation);
-pub const lw_word = names(lw.container.Word);
-pub const lw_text = names(lw.container.Text);
+pub const lw_wrapper = names(lw.File.Wrapper);
+pub const lw_file = names(lw.File);
+pub const lw_section = names(lw.Section);
+pub const lw_opaque = names(lw.Opaque);
+pub const lw_deviation = names(lw.Deviation);
+pub const lw_word = names(lw.Word);
+pub const lw_derived_word = names(lw.DerivedWord);
+pub const lw_text = names(lw.Text);
+pub const lw_derived_text = names(lw.DerivedText);
 
 /// DRAFT: STORED: the heaps
 pub const stored_the_heaps: Note = .heading;
-pub const lw_heap = names(lw.heaps.Heap);
-pub const lw_record_shape = names(lw.heaps.Record.Shape);
-pub const lw_record_flags = names(lw.heaps.Record.Flags);
-pub const lw_record = names(lw.heaps.Record);
-pub const lw_item_kind = names(lw.heaps.Item.Kind);
-pub const lw_item = names(lw.heaps.Item);
+pub const lw_heap = names(lw.Heap);
+pub const lw_record_shape = names(lw.Record.Shape);
+pub const lw_record_flags = names(lw.Record.Flags);
+pub const lw_record = names(lw.Record);
+pub const lw_item_kind = names(lw.Item.Kind);
+pub const lw_item = names(lw.Item);
 
 /// DRAFT: STORED: types
 pub const stored_types: Note = .heading;
-pub const lw_type_grammar = names(lw.types.Pool.Grammar);
-pub const lw_type_pool = names(lw.types.Pool);
-pub const lw_type_shape = names(lw.types.Type.Shape);
-pub const lw_type = names(lw.types.Type);
-pub const lw_type_map_form = names(lw.types.Map.Form);
-pub const lw_type_map = names(lw.types.Map);
-pub const lw_type_map_flags = names(lw.types.MapEntry.Flags);
-pub const lw_type_map_entry = names(lw.types.MapEntry);
-pub const lw_heap_type_list_form = names(lw.types.HeapTypeList.Form);
-pub const lw_heap_type_list = names(lw.types.HeapTypeList);
-pub const lw_data_space = names(lw.types.DataSpace);
-pub const lw_data_slot = names(lw.types.DataSlot);
+pub const lw_type_grammar = names(lw.TypePool.Grammar);
+pub const lw_type_pool = names(lw.TypePool);
+pub const lw_type_shape = names(lw.Type.Shape);
+pub const lw_type = names(lw.Type);
+pub const lw_type_map_form = names(lw.TypeMap.Form);
+pub const lw_type_map = names(lw.TypeMap);
+pub const lw_type_map_flags = names(lw.TypeMapEntry.Flags);
+pub const lw_type_map_entry = names(lw.TypeMapEntry);
+pub const lw_heap_type_list_form = names(lw.HeapTypeList.Form);
+pub const lw_heap_type_list = names(lw.HeapTypeList);
+pub const lw_data_space = names(lw.DataSpace);
+pub const lw_data_slot = names(lw.DataSlot);
 
 /// DRAFT: STORED: links
 pub const stored_links: Note = .heading;
-pub const lw_link_list = names(lw.links.List);
-pub const lw_link = names(lw.links.Link);
-pub const lw_link_part_kind = names(lw.links.Part.Kind);
-pub const lw_link_slot = names(lw.links.Part.Slot);
-pub const lw_link_part = names(lw.links.Part);
+pub const lw_link_list = names(lw.LinkList);
+pub const lw_link = names(lw.Link);
+pub const lw_link_part_kind = names(lw.LinkPart.Kind);
+pub const lw_link_slot = names(lw.LinkPart.Slot);
+pub const lw_link_part = names(lw.LinkPart);
 
 /// DRAFT: STORED: declared sections
 ///
 /// Every row below is the head row of one section, or a child of one. Signatures, counts, lengths,
 /// checksums and words that repeat another field are not stored: lw_emit writes them.
 pub const stored_declared_sections: Note = .heading;
-pub const lw_text_form = names(lw.sections.TextBlock.Form);
-pub const lw_text_block = names(lw.sections.TextBlock);
-pub const lw_number_form = names(lw.sections.NumberBlock.Form);
-pub const lw_number_block = names(lw.sections.NumberBlock);
-pub const lw_number_scope = names(lw.sections.NumberRecord.Scope);
-pub const lw_number_record = names(lw.sections.NumberRecord);
-pub const lw_digest_form = names(lw.sections.Digest.Form);
-pub const lw_digest = names(lw.sections.Digest);
-pub const lw_version = names(lw.sections.Version);
-pub const lw_vi_status_flags = names(lw.sections.SaveRecord.StatusFlags);
-pub const lw_vi_option_flags = names(lw.sections.SaveRecord.OptionFlags);
-pub const lw_vi_window_flags = names(lw.sections.SaveRecord.WindowFlags);
-pub const lw_vi_hidden_button_flags = names(lw.sections.SaveRecord.HiddenButtonFlags);
-pub const lw_vi_panel_flags = names(lw.sections.SaveRecord.PanelFlags);
-pub const lw_vi_state_flags = names(lw.sections.SaveRecord.StateFlags);
-pub const lw_vi_priority = names(lw.sections.SaveRecord.Priority);
-pub const lw_vi_kind = names(lw.sections.SaveRecord.Kind);
-pub const lw_vi_execution_system = names(lw.sections.SaveRecord.ExecutionSystem);
-pub const lw_vi_control_style = names(lw.sections.SaveRecord.ControlStyle);
-pub const lw_save_tail_form = names(lw.sections.SaveRecord.TailForm);
-pub const lw_save_record = names(lw.sections.SaveRecord);
-pub const lw_history = names(lw.sections.History);
-pub const lw_font_table = names(lw.sections.FontTable);
-pub const lw_font = names(lw.sections.Font);
-pub const lw_type_ref_form = names(lw.sections.TypeRef.Form);
-pub const lw_type_ref = names(lw.sections.TypeRef);
-pub const lw_icon = names(lw.sections.Icon);
-pub const lw_image_form = names(lw.sections.Image.Form);
-pub const lw_image = names(lw.sections.Image);
-pub const lw_picture_form = names(lw.sections.Picture.Form);
-pub const lw_picture = names(lw.sections.Picture);
-pub const lw_picture_chunk = names(lw.sections.PictureChunk);
-pub const lw_code_form = names(lw.sections.Code.Form);
-pub const lw_code = names(lw.sections.Code);
-pub const lw_code_region = names(lw.sections.CodeRegion);
-pub const lw_code_import = names(lw.sections.CodeImport);
-pub const lw_code_fixup = names(lw.sections.CodeFixup);
-pub const lw_tag_store_form = names(lw.sections.TagStore.Form);
-pub const lw_tag_value_framing = names(lw.sections.TagStore.ValueFraming);
-pub const lw_tag_store = names(lw.sections.TagStore);
-pub const lw_tag_entry = names(lw.sections.TagEntry);
-pub const lw_variant = names(lw.sections.Variant);
-pub const lw_icon_edit = names(lw.sections.IconEdit);
-pub const lw_icon_picture_form = names(lw.sections.IconLayer.PictureForm);
-pub const lw_icon_layer = names(lw.sections.IconLayer);
-pub const lw_print = names(lw.sections.Print);
-pub const lw_metafile = names(lw.sections.Metafile);
-pub const lw_metafile_record = names(lw.sections.MetafileRecord);
-pub const lw_text_record = names(lw.sections.TextRecord);
-pub const lw_c_heap = names(lw.heaps.CHeap);
-pub const lw_directory = names(lw.sections.Directory);
-pub const lw_directory_entry = names(lw.sections.DirectoryEntry);
+pub const lw_text_form = names(lw.TextBlock.Form);
+pub const lw_text_block = names(lw.TextBlock);
+pub const lw_number_form = names(lw.NumberBlock.Form);
+pub const lw_number_block = names(lw.NumberBlock);
+pub const lw_number_scope = names(lw.NumberRecord.Scope);
+pub const lw_number_record = names(lw.NumberRecord);
+pub const lw_digest_form = names(lw.Digest.Form);
+pub const lw_digest = names(lw.Digest);
+pub const lw_version = names(lw.Version);
+pub const lw_vi_status_flags = names(lw.SaveRecord.StatusFlags);
+pub const lw_vi_option_flags = names(lw.SaveRecord.OptionFlags);
+pub const lw_vi_window_flags = names(lw.SaveRecord.WindowFlags);
+pub const lw_vi_hidden_button_flags = names(lw.SaveRecord.HiddenButtonFlags);
+pub const lw_vi_panel_flags = names(lw.SaveRecord.PanelFlags);
+pub const lw_vi_state_flags = names(lw.SaveRecord.StateFlags);
+pub const lw_vi_priority = names(lw.SaveRecord.Priority);
+pub const lw_vi_kind = names(lw.SaveRecord.Kind);
+pub const lw_vi_execution_system = names(lw.SaveRecord.ExecutionSystem);
+pub const lw_vi_control_style = names(lw.SaveRecord.ControlStyle);
+pub const lw_save_tail_form = names(lw.SaveRecord.TailForm);
+pub const lw_save_record = names(lw.SaveRecord);
+pub const lw_history = names(lw.History);
+pub const lw_font_table = names(lw.FontTable);
+pub const lw_font = names(lw.Font);
+pub const lw_type_ref_form = names(lw.TypeRef.Form);
+pub const lw_type_ref = names(lw.TypeRef);
+pub const lw_icon = names(lw.Icon);
+pub const lw_image_form = names(lw.Image.Form);
+pub const lw_image = names(lw.Image);
+pub const lw_picture_form = names(lw.Picture.Form);
+pub const lw_picture = names(lw.Picture);
+pub const lw_picture_chunk = names(lw.PictureChunk);
+pub const lw_code_form = names(lw.Code.Form);
+pub const lw_code = names(lw.Code);
+pub const lw_code_region = names(lw.CodeRegion);
+pub const lw_code_import = names(lw.CodeImport);
+pub const lw_code_fixup = names(lw.CodeFixup);
+pub const lw_tag_store_form = names(lw.TagStore.Form);
+pub const lw_tag_value_framing = names(lw.TagStore.ValueFraming);
+pub const lw_tag_store = names(lw.TagStore);
+pub const lw_tag_entry = names(lw.TagEntry);
+pub const lw_variant = names(lw.Variant);
+pub const lw_icon_edit = names(lw.IconEdit);
+pub const lw_icon_picture_form = names(lw.IconLayer.PictureForm);
+pub const lw_icon_layer = names(lw.IconLayer);
+pub const lw_print = names(lw.Print);
+pub const lw_metafile = names(lw.Metafile);
+pub const lw_metafile_record = names(lw.MetafileRecord);
+pub const lw_text_record = names(lw.TextRecord);
+pub const lw_c_heap = names(lw.CHeap);
+pub const lw_directory = names(lw.Directory);
+pub const lw_directory_entry = names(lw.DirectoryEntry);
 
 /// DRAFT: CATALOG
 ///
@@ -470,7 +472,8 @@ pub const lw_attribute = names(lw.catalog.Attribute);
 pub const lw_type_family = names(lw.catalog.TypeCode.Family);
 pub const lw_numeric_kind = names(lw.catalog.TypeCode.NumericKind);
 pub const lw_type_code = names(lw.catalog.TypeCode);
-pub const lw_named_code = names(lw.catalog.NamedCode);
+pub const lw_refnum_kind = names(lw.catalog.RefnumKind);
+pub const lw_measure_flavor = names(lw.catalog.MeasureFlavor);
 pub const lw_name_basis = names(lw.catalog.Primitive.NameBasis);
 pub const lw_primitive = names(lw.catalog.Primitive);
 pub const lw_not_measured = names(lw.catalog.PrimitiveTerminal.not_measured);
@@ -594,7 +597,7 @@ pub export fn lw_open(doc: ?*const Doc, section: u32, inner: ?*?*Doc) callconv(.
     const dst = inner orelse return .bad_argument;
     dst.* = null;
     const d = doc orelse return .bad_argument;
-    dst.* = d.innerOf(section) orelse return .bad_argument;
+    dst.* = storage.innerOf(d, section) orelse return .bad_argument;
     return .ok;
 }
 

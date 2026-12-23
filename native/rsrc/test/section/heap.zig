@@ -22,16 +22,16 @@ test "every record form frames into one row and is written back byte for byte" {
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
     defer d.release();
-    try testing.expectEqual(0, d.heldCount(.fault));
-    try testing.expectEqual(0, d.heldCount(.deviation));
-    const h = d.held(.heap)[0];
+    try testing.expectEqual(0, internal.storage.heldCount(d, .fault));
+    try testing.expectEqual(0, internal.storage.heldCount(d, .deviation));
+    const h = internal.storage.held(d, lw.Heap)[0];
     try testing.expectEqual(0, h.rest.len);
-    const recs = d.held(.record);
+    const recs = internal.storage.held(d, lw.Record);
     try testing.expectEqual(h.records.count, recs.len);
     try testing.expectEqual(recs.len, recs[0].end);
     try testing.expectEqual(5, recs[0].value);
     try testing.expectEqual(0x123, recs[0].extent);
-    const shapes = [_]lw.heaps.Record.Shape{ .object, .number, .number, .number, .number, .number, .number, .number, .bytes, .bytes, .bytes, .bytes, .reference, .reference, .reference, .list, .list, .list, .token, .token, .token, .object, .list };
+    const shapes = [_]lw.Record.Shape{ .object, .number, .number, .number, .number, .number, .number, .number, .bytes, .bytes, .bytes, .bytes, .reference, .reference, .reference, .list, .list, .list, .token, .token, .token, .object, .list };
     try testing.expectEqual(shapes.len, recs.len);
     for (shapes, 0..) |s, i| try testing.expectEqual(s, recs[i].shape);
     try testing.expect(recs[6].flags.one);
@@ -49,13 +49,13 @@ test "every record form frames into one row and is written back byte for byte" {
     try testing.expectEqual(0x00, recs[18].value);
     try testing.expectEqual(0x1d, recs[20].value);
     try testing.expect(recs[21].flags.wide_oid);
-    const items = d.held(.item);
+    const items = internal.storage.held(d, lw.Item);
     try testing.expectEqual(7, items.len);
-    try testing.expectEqual(lw.heaps.Item.Kind.wide_oid, items[4].kind);
-    try testing.expectEqual(lw.heaps.Item.Kind.number_fa, items[6].kind);
+    try testing.expectEqual(lw.Item.Kind.wide_oid, items[4].kind);
+    try testing.expectEqual(lw.Item.Kind.number_fa, items[6].kind);
     try testing.expectEqual(3, items[6].value);
     try testing.expectEqual(0x20000, items[4].value);
-    const s = d.held(.section)[1];
+    const s = internal.storage.held(d, lw.Section)[1];
     try testing.expectEqualStrings("a name", d.bytes(s.name));
     try testing.expectEqual(1, internal.c.lw_find(d, .section, @as(u64, @backingInt(lw.fields.Fourcc.of("XTXT"))) << 32 | 3));
     try testing.expectEqual(lw.schema.none, internal.c.lw_find(d, .section, 0));
@@ -87,17 +87,17 @@ test "a c heap's stream frames into records whose objects and references hold no
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
     defer d.release();
-    try testing.expectEqual(1, d.heldCount(.fault));
-    try testing.expectEqual(lw.container.Fault.Reason.older_form_not_derived, d.held(.fault)[0].reason);
-    const h = d.held(.c_heap)[0];
+    try testing.expectEqual(1, internal.storage.heldCount(d, .fault));
+    try testing.expectEqual(lw.Fault.Reason.older_form_not_derived, internal.storage.held(d, lw.Fault)[0].reason);
+    const h = internal.storage.held(d, lw.CHeap)[0];
     try testing.expectEqual(0, h.rest.len);
     try testing.expectEqual(c_values, h.values.count);
-    const recs = h.records.of(d.held(.record));
-    const shapes = [_]lw.heaps.Record.Shape{ .object, .number, .reference, .reference, .object };
+    const recs = h.records.slice(internal.storage.held(d, lw.Record));
+    const shapes = [_]lw.Record.Shape{ .object, .number, .reference, .reference, .object };
     try testing.expectEqual(shapes.len, recs.len);
     for (shapes, recs) |s, r| try testing.expectEqual(s, r.shape);
-    const bare: lw.heaps.Record.Flags = .{ .bare_oid = true };
-    const empty: lw.heaps.Record.Flags = .{ .void_oid = true };
+    const bare: lw.Record.Flags = .{ .bare_oid = true };
+    const empty: lw.Record.Flags = .{ .void_oid = true };
     try testing.expectEqual(bare, recs[0].flags);
     try testing.expectEqual(5, recs[0].extent);
     try testing.expectEqual(bare, recs[2].flags);
@@ -112,7 +112,7 @@ test "a c heap's stream frames into records whose objects and references hold no
     var edited: ?*Doc = null;
     var refusal: lw.Edit.Refusal = undefined;
     try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
-    try testing.expectEqual(lw.container.Rule.c_heap_values, refusal.rule);
+    try testing.expectEqual(lw.Deviation.Rule.c_heap_values, refusal.rule);
     try testing.expectEqual(Table.c_heap, refusal.table);
 }
 
@@ -124,13 +124,13 @@ test "framing stops where no record form fits, leaving open scopes unclosed and 
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
     defer d.release();
-    const recs = d.held(.record);
+    const recs = internal.storage.held(d, lw.Record);
     try testing.expectEqual(1, recs.len);
     try testing.expect(recs[0].flags.unclosed);
     try testing.expectEqual(1, recs[0].end);
-    try testing.expectEqual(11, d.held(.heap)[0].rest.len);
-    const f = d.held(.fault)[0];
-    try testing.expectEqual(lw.container.Fault.Reason.heap_item_tag, f.reason);
+    try testing.expectEqual(11, internal.storage.held(d, lw.Heap)[0].rest.len);
+    const f = internal.storage.held(d, lw.Fault)[0];
+    try testing.expectEqual(lw.Fault.Reason.heap_item_tag, f.reason);
     try testing.expectEqual(heap.length_word + 9, f.at);
 
     const mismatch = try rsrc.heapBody(&.{ 0x10, 0x53, 0x01, 0xfd, 0x00, 0x01, 0x0a, 0x43 });
@@ -139,5 +139,5 @@ test "framing stops where no record form fits, leaving open scopes unclosed and 
     defer gpa.free(image2);
     const d2 = try expectRoundTrip(image2);
     defer d2.release();
-    try testing.expectEqual(lw.container.Fault.Reason.heap_close_mismatch, d2.held(.fault)[0].reason);
+    try testing.expectEqual(lw.Fault.Reason.heap_close_mismatch, internal.storage.held(d2, lw.Fault)[0].reason);
 }

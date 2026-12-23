@@ -5,14 +5,16 @@ const lw = @import("labwright_rsrc.zig");
 const std = @import("std");
 const Table = lw.Table;
 
-/// DRAFT: A row of table `t` that is always present.
-pub fn Ref(comptime t: Table) type {
+/// DRAFT: A row of the table whose row struct is `R`, always present.
+pub fn Ref(R: type) type {
     return enum(u32) {
         _,
 
         const Self = @This();
         /// DRAFT: The table the row belongs to.
-        pub const table = t;
+        pub const table: Table = R.meta.table;
+        /// DRAFT: The row struct of that table.
+        pub const Row: type = R;
         /// DRAFT: Whether the reference can name no row.
         pub const nullable = false;
 
@@ -32,12 +34,12 @@ pub fn Ref(comptime t: Table) type {
         }
 
         /// DRAFT: The row it names among `rows`.
-        pub fn at(r: Self, rows: anytype) @TypeOf(rows[0]) {
+        pub fn at(r: Self, rows: []const R) R {
             return rows[@backingInt(r)];
         }
 
         /// DRAFT: The row it names among `rows`, or null when it lies past them.
-        pub fn get(r: Self, rows: anytype) ?@TypeOf(rows[0]) {
+        pub fn get(r: Self, rows: []const R) ?R {
             if (@backingInt(r) >= rows.len) return null;
             return rows[@backingInt(r)];
         }
@@ -64,31 +66,31 @@ pub const AnyRef = enum(u32) {
     }
 };
 
-/// DRAFT: Rows `first` up to `first + count` of table `t`, owned by the row that holds the run.
-pub fn Run(comptime t: Table) type {
+/// DRAFT: Rows `first` up to `first + count` of the table whose row struct is `R`, owned by the row that holds the run.
+pub fn Run(R: type) type {
     return extern struct {
-        first: Ref(t),
+        first: Ref(R),
         count: u32,
 
         const Self = @This();
         /// DRAFT: The table the rows belong to.
-        pub const table = t;
+        pub const table: Table = R.meta.table;
         /// DRAFT: The run of no rows.
         pub const empty: Self = .{ .first = @fromBackingInt(0), .count = 0 };
 
         /// DRAFT: The rows among all the rows of the table.
-        pub fn of(run: Self, rows: anytype) @TypeOf(rows) {
+        pub fn slice(run: Self, rows: []const R) []const R {
             return rows[@backingInt(run.first)..][0..run.count];
         }
 
         /// DRAFT: The rows among all the rows of the table, or null when the run passes their end.
-        pub fn get(run: Self, rows: anytype) ?@TypeOf(rows) {
+        pub fn get(run: Self, rows: []const R) ?[]const R {
             if (@as(u64, @backingInt(run.first)) + run.count > rows.len) return null;
             return rows[@backingInt(run.first)..][0..run.count];
         }
 
         /// DRAFT: The reference to the `k`th row of the run.
-        pub fn nth(run: Self, k: usize) Ref(t) {
+        pub fn nth(run: Self, k: usize) Ref(R) {
             return .of(@backingInt(run.first) + k);
         }
 
@@ -98,7 +100,7 @@ pub fn Run(comptime t: Table) type {
         }
 
         /// DRAFT: Whether row `r` is one of the run's.
-        pub fn has(run: Self, r: Ref(t)) bool {
+        pub fn has(run: Self, r: Ref(R)) bool {
             return @backingInt(r) -% @backingInt(run.first) < run.count;
         }
     };
@@ -110,6 +112,7 @@ pub fn Run(comptime t: Table) type {
 pub fn Optional(T: type) type {
     const is_ref = @typeInfo(T) == .@"enum" and @hasDecl(T, "nullable");
     const B: type = if (is_ref) u32 else T;
+    const Row: type = if (is_ref) T.Row else void;
     if (@typeInfo(B) != .int or @typeInfo(B).int.signedness != .unsigned) @compileError("Optional holds a Ref or an unsigned integer, not " ++ @typeName(T));
     return enum(B) {
         none = std.math.maxInt(B),
@@ -152,33 +155,33 @@ pub fn Optional(T: type) type {
         }
 
         /// DRAFT: The row it names among `rows`; `r` is not none.
-        pub fn at(r: Self, rows: anytype) @TypeOf(rows[0]) {
+        pub fn at(r: Self, rows: []const Row) Row {
             std.debug.assert(r != .none);
             return rows[@backingInt(r)];
         }
 
         /// DRAFT: The row it names among `rows`, or null when it is none or lies past them.
-        pub fn get(r: Self, rows: anytype) ?@TypeOf(rows[0]) {
+        pub fn get(r: Self, rows: []const Row) ?Row {
             if (@backingInt(r) >= rows.len) return null;
             return rows[@backingInt(r)];
         }
     };
 }
 
-/// DRAFT: A key of catalog table `t`, held in `Backing`: an unsigned integer, or `Fourcc`.
-pub fn Key(comptime t: Table, Backing: type) type {
+/// DRAFT: A key of the catalog table whose row struct is `R`, held in `Backing`: an unsigned integer, or `Fourcc`.
+pub fn Key(R: type, Backing: type) type {
     const Int: type = if (Backing == Fourcc) u32 else Backing;
     return enum(Int) {
         _,
 
         /// DRAFT: The catalog table whose key it is.
-        pub const table = t;
+        pub const table: Table = R.meta.table;
         /// DRAFT: Whether the key is four characters.
         pub const fourcc = Backing == Fourcc;
 
         /// DRAFT: The key of the four characters `s`, for a key of four characters.
         pub fn of(comptime s: *const [4]u8) @This() {
-            if (!fourcc) @compileError("a key of " ++ @tagName(t) ++ " is not four characters");
+            if (!fourcc) @compileError("a key of " ++ @typeName(R) ++ " is not four characters");
             return @fromBackingInt(std.mem.readInt(u32, s, .big));
         }
     };

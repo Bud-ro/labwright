@@ -20,23 +20,23 @@ test "a case structure has its frames, the frame shown, no default and its selec
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ss = try d.rows(.structure);
-    const fs = try d.rows(.frame);
-    const rs = try d.rows(.case_range);
-    const ns = try d.rows(.node);
+    const ss = try d.rows(lw.Structure);
+    const fs = try d.rows(lw.Frame);
+    const rs = try d.rows(lw.CaseRange);
+    const ns = try d.rows(lw.Node);
     try testing.expectEqual(1, ss.len);
-    try testing.expectEqual(lw.diagram.Structure.Kind.case, ss[0].kind);
+    try testing.expectEqual(lw.Structure.Kind.case, ss[0].kind);
     try testing.expectEqual(2, ss[0].frames.count);
     try testing.expect(ss[0].shown.is(1));
     try testing.expect(ss[0].default_frame == .none);
     try testing.expectEqual(2, rs.len);
     try testing.expectEqual(1, fs[0].ranges.count);
-    try testing.expectEqual(lw.diagram.CaseRange.Bound.single, rs[0].low_bound);
+    try testing.expectEqual(lw.CaseRange.Bound.single, rs[0].low_bound);
     try testing.expectEqual(-1, rs[1].low);
     try testing.expectEqual(5, rs[1].high);
-    try testing.expectEqual(lw.diagram.CaseRange.Bound.inclusive, rs[1].high_bound);
+    try testing.expectEqual(lw.CaseRange.Bound.inclusive, rs[1].high_bound);
     try testing.expectEqual(1, fs[1].index);
-    try testing.expectEqual(lw.diagram.Node.Kind.structure, ns[0].kind);
+    try testing.expectEqual(lw.Node.Kind.structure, ns[0].kind);
     try testing.expect(ns[0].what.is(0));
     try testing.expect(ns[2].frame.is(1));
 }
@@ -58,7 +58,7 @@ test "a case structure shows the text of its selector label" {
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ss = try d.rows(.structure);
+    const ss = try d.rows(lw.Structure);
     try testing.expectEqualStrings("True", d.bytes(ss[0].label));
 }
 
@@ -91,11 +91,11 @@ test "the shown frame of a disable structure whose selector reads Disabled does 
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const fs = try d.rows(.frame);
-    const os = try d.rows(.object);
-    for (fs) |f| try testing.expectEqual(lw.diagram.Frame.Flags{ .disabled = f.object.at(os).oid == 52 }, f.flags);
+    const fs = try d.rows(lw.Frame);
+    const os = try d.rows(lw.Object);
+    for (fs) |f| try testing.expectEqual(lw.Frame.Flags{ .disabled = f.object.at(os).oid == 52 }, f.flags);
     var glyphs: u32 = 0;
-    for (try d.rows(.draw)) |row| {
+    for (try d.rows(lw.Draw)) |row| {
         if (!row.flags.glyph) {
             try testing.expect(row.glyph == .none);
             continue;

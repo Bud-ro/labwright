@@ -84,11 +84,11 @@ const Scratch = struct {
 
 /// DRAFT: Reads the RSRC image `image` into a new document, whose file row records `wrapper` and `image_at`,
 /// where the image starts in the bytes the caller was given.
-pub fn readImage(image: []const u8, wrapper: lw.container.File.Wrapper, image_at: u32) Error!*Doc {
+pub fn readImage(image: []const u8, wrapper: lw.File.Wrapper, image_at: u32) Error!*Doc {
     return readAtDepth(image, wrapper, image_at, 0);
 }
 
-fn readAtDepth(image: []const u8, wrapper: lw.container.File.Wrapper, image_at: u32, depth: u32) Error!*Doc {
+fn readAtDepth(image: []const u8, wrapper: lw.File.Wrapper, image_at: u32, depth: u32) Error!*Doc {
     var b: Builder = .{};
     defer b.deinit();
     var scratch: Scratch = .{};
@@ -97,7 +97,7 @@ fn readAtDepth(image: []const u8, wrapper: lw.container.File.Wrapper, image_at: 
     return b.finish();
 }
 
-fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: lw.container.File.Wrapper, image_at: u32, depth: u32) Error!void {
+fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: lw.File.Wrapper, image_at: u32, depth: u32) Error!void {
     if (!std.mem.startsWith(u8, image, magic)) return if (image.len != 0 and std.mem.startsWith(u8, magic, image)) error.Truncated else error.NotRsrc;
     if (image.len < header_len) return error.Truncated;
     if (image.len > std.math.maxInt(u32)) return error.TooLarge;

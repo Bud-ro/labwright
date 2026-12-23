@@ -1,3 +1,5 @@
+const internal = @import("labwright_rsrc_internal");
+const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
 const gpa = testing.allocator;
@@ -13,9 +15,9 @@ test "a class-instance refnum holds the qualified name of its class as texts, an
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
     defer d.release();
-    try testing.expectEqual(0, d.heldCount(.@"opaque"));
-    const ts = d.held(.type);
-    const texts = d.held(.text);
+    try testing.expectEqual(0, internal.storage.heldCount(d, .@"opaque"));
+    const ts = internal.storage.held(d, lw.Type);
+    const texts = internal.storage.held(d, lw.Text);
     try testing.expectEqual(1, ts[0].texts.count);
     try testing.expectEqualStrings("A.lvclass", d.bytes(ts[0].texts.first.at(texts).text));
     try testing.expectEqual(0, ts[0].rest.len);

@@ -9,7 +9,7 @@ const storage = @import("../storage.zig");
 const Doc = lw.Doc;
 const Table = lw.Table;
 const gpa = storage.gpa;
-const UndecodedWhy = lw.container.UndecodedRange.Why;
+const UndecodedWhy = lw.UndecodedRange.Why;
 
 const Reach = [Table.count]bool;
 
@@ -37,7 +37,7 @@ fn storedSum(doc: *const Doc, reach: *const Reach, table: Table, row: u32, depth
     if (!reach[table.id()] or table == .type_pool) return 0;
     const info = schema.describe(table);
     if (table == .file or depth > Table.count) return 0;
-    if (row >= doc.heldCount(table)) return 0;
+    if (row >= storage.heldCount(doc, table)) return 0;
     const block = doc.tables[table.id()] orelse return 0;
     const at = block.bytes[@as(usize, row) * info.row_size ..];
     var sum: u64 = 0;
@@ -75,7 +75,7 @@ const read: [2][payload_id_limit]bool = blk: {
 };
 
 /// DRAFT: Why the value of record `r` is undecoded, or null when it is read or the record holds no bytes.
-pub fn unreadWhy(r: lw.heaps.Record, read_defaults: []const u32) ?UndecodedWhy {
+pub fn unreadWhy(r: lw.Record, read_defaults: []const u32) ?UndecodedWhy {
     if (r.shape != .bytes) return null;
     const form = r.flags;
     if (r.id >= payload_id_limit or !read[@intFromBool(form.opcode)][r.id]) return .attribute_not_read;
@@ -88,10 +88,10 @@ pub fn unreadWhy(r: lw.heaps.Record, read_defaults: []const u32) ?UndecodedWhy {
 }
 
 fn unreadPayloads(doc: *const Doc, heap: u32, read_defaults: []const u32) u64 {
-    const heaps = doc.held(.heap);
+    const heaps = storage.held(doc, lw.Heap);
     if (heap >= heaps.len) return 0;
     const h = heaps[heap];
-    const records = doc.held(.record);
+    const records = storage.held(doc, lw.Record);
     const stop: usize = @intCast(@min(@as(u64, h.records.first.index()) + h.records.count, records.len));
     var sum: u64 = 0;
     for (records[@min(h.records.first.index(), stop)..stop]) |r| {
@@ -100,16 +100,16 @@ fn unreadPayloads(doc: *const Doc, heap: u32, read_defaults: []const u32) u64 {
     return sum;
 }
 
-pub fn build(doc: *const Doc, lengths: []const u32, read_defaults: []const u32, comptime inner: fn (*const Doc, u32) lw.Doc.DeriveError!u64) lw.Doc.DeriveError![]lw.container.Coverage {
-    const sections = doc.held(.section);
+pub fn build(doc: *const Doc, lengths: []const u32, read_defaults: []const u32, comptime inner: fn (*const Doc, u32) lw.Doc.DeriveError!u64) lw.Doc.DeriveError![]lw.Coverage {
+    const sections = storage.held(doc, lw.Section);
     const reach = reachesUndecoded();
-    const out = try gpa.alloc(lw.container.Coverage, sections.len);
+    const out = try gpa.alloc(lw.Coverage, sections.len);
     errdefer gpa.free(out);
     const pooled = try gpa.alloc(u64, sections.len);
     defer gpa.free(pooled);
     @memset(pooled, 0);
-    const types = doc.held(.type);
-    for (doc.held(.type_pool)) |p| {
+    const types = storage.held(doc, lw.Type);
+    for (storage.held(doc, lw.TypePool)) |p| {
         const section = p.section.index();
         if (section >= sections.len) continue;
         for (types[p.types.first.index()..][0 .. p.types.count + p.nested_count]) |t| pooled[section] += t.rest.len;
@@ -123,21 +123,21 @@ pub fn build(doc: *const Doc, lengths: []const u32, read_defaults: []const u32, 
     return out;
 }
 
-fn storedPlaces(doc: *const Doc, out: []lw.container.Coverage) error{OutOfMemory}!void {
-    const sections = doc.held(.section);
+fn storedPlaces(doc: *const Doc, out: []lw.Coverage) error{OutOfMemory}!void {
+    const sections = storage.held(doc, lw.Section);
     const gaps = try gpa.alloc(?u32, sections.len);
     defer gpa.free(gaps);
     @memset(gaps, null);
     const order = try gpa.alloc(u32, sections.len);
     defer gpa.free(order);
     var pos: u32 = parse.data_offset;
-    for (doc.held(.deviation)) |d| switch (d.rule) {
+    for (storage.held(doc, lw.Deviation)) |d| switch (d.rule) {
         .section_gap => gaps[d.row.index()] = d.bytes.len,
         .data_lead => pos += d.bytes.len,
         else => {},
     };
     for (sections, 0..) |s, r| order[s.data_order] = @intCast(r);
-    const image_at = doc.held(.file)[0].image_at;
+    const image_at = storage.held(doc, lw.File)[0].image_at;
     for (order) |r| {
         pos += parse.word;
         out[r].stored_at = image_at + pos;

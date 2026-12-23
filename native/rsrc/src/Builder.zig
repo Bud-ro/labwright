@@ -15,7 +15,7 @@ const Inners = storage.Inners;
 const gpa = storage.gpa;
 
 comptime {
-    for (parsed) |t| if (@alignOf(Table.Row(t)) != lw.Table.row_align) @compileError("a row the parse fills is not aligned as the document holds rows");
+    for (parsed) |t| if (@alignOf(schema.of(t).row) != lw.Table.row_align) @compileError("a row the parse fills is not aligned as the document holds rows");
 }
 
 /// DRAFT: The tables the parse fills: the stored tables and the derived tables it builds with them.
@@ -37,7 +37,7 @@ const Lists: type = blk: {
     var attrs: [parsed.len]std.lang.Type.Struct.FieldAttributes = undefined;
     for (parsed, &names, &types, &attrs) |t, *n, *T, *a| {
         n.* = @tagName(t);
-        T.* = std.ArrayList(Table.Row(t));
+        T.* = std.ArrayList(schema.of(t).row);
         a.* = .{ .default_value_ptr = &@as(T.*, .empty) };
     }
     break :blk @Struct(.auto, null, &names, &types, &attrs);
@@ -84,7 +84,7 @@ pub fn begin(b: *const Builder, comptime t: Table) OpenRun(t) {
 pub fn OpenRun(comptime t: Table) type {
     return struct {
         first: u32,
-        pub fn end(o: @This(), b: *const Builder) lw.fields.Run(t) {
+        pub fn end(o: @This(), b: *const Builder) lw.fields.Run(schema.of(t).row) {
             return .{ .first = .of(o.first), .count = @intCast(@field(b.tables, @tagName(t)).items.len - o.first) };
         }
     };
@@ -99,13 +99,13 @@ pub fn bytes(b: *Builder, data: []const u8) error{ OutOfMemory, TooLarge }!Span 
 }
 
 /// DRAFT: Adds `data` to the pool as the bytes of a deviation of `rule` at row `row` of `table`.
-pub fn deviate(b: *Builder, rule: lw.container.Rule, table: Table, row: u32, data: []const u8) error{ OutOfMemory, TooLarge }!void {
+pub fn deviate(b: *Builder, rule: lw.Deviation.Rule, table: Table, row: u32, data: []const u8) error{ OutOfMemory, TooLarge }!void {
     const span = try b.bytes(data);
     try b.deviateSpan(rule, table, row, span);
 }
 
 /// DRAFT: Records bytes already in the pool as a deviation of `rule` at row `row` of `table`.
-pub fn deviateSpan(b: *Builder, rule: lw.container.Rule, table: Table, row: u32, span: Span) error{OutOfMemory}!void {
+pub fn deviateSpan(b: *Builder, rule: lw.Deviation.Rule, table: Table, row: u32, span: Span) error{OutOfMemory}!void {
     const index: u32 = @intCast(b.tables.deviation.items.len);
     try b.tables.deviation.append(gpa, .{ .rule = rule, .table = table, .row = .of(row), .bytes = .of(span) });
     try b.overrides.put(gpa, rules.overrideKey(rule, row), .{ .span = span, .row = index });
@@ -120,7 +120,7 @@ pub fn finish(b: *Builder) error{OutOfMemory}!*Doc {
         const list = &@field(b.tables, @tagName(t));
         if (list.items.len != 0) {
             const items = try list.toOwnedSlice(gpa);
-            doc.tables[t.id()] = try Block.fromSlice(Table.Row(t), items);
+            doc.tables[t.id()] = try Block.fromSlice(schema.of(t).row, items);
         }
     }
     if (b.pool.items.len != 0) {

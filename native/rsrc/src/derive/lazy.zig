@@ -99,11 +99,11 @@ fn computeObjects(d: *Doc) Error!void {
         return e;
     } else null;
     errdefer if (label_pool) |p| p.release();
-    const objects = storage.Block.fromSlice(lw.objects.Object, result.objects) catch |e| {
+    const objects = storage.Block.fromSlice(lw.Object, result.objects) catch |e| {
         gpa.free(result.references);
         return e;
     };
-    const references = storage.Block.fromSlice(lw.objects.Reference, result.references) catch |e| {
+    const references = storage.Block.fromSlice(lw.Reference, result.references) catch |e| {
         objects.release();
         return e;
     };
@@ -230,10 +230,10 @@ fn computeUtf8(d: *Doc) Error!void {
             if (tables[t.id()] == null) tables[t.id()] = b;
         }
     }
-    const s = d.held(.summary);
-    const e: lw.container.Summary.TextEncoding = if (s.len == 0) .windows_1252 else s[0].text_encoding;
+    const s = storage.held(d, lw.Summary);
+    const e: lw.Summary.TextEncoding = if (s.len == 0) .windows_1252 else s[0].text_encoding;
     const built = try utf8_text.build(d, &tables, e);
-    const block = storage.Block.fromSlice(lw.container.Utf8Text, built.rows) catch |err| {
+    const block = storage.Block.fromSlice(lw.Utf8Text, built.rows) catch |err| {
         if (built.pool) |p| gpa.free(p);
         return err;
     };
@@ -249,23 +249,23 @@ fn computeUtf8(d: *Doc) Error!void {
 
 fn computeExtents(d: *Doc) Error!void {
     const list = try extents.extents(d);
-    d.tables[Table.extent.id()] = try storage.Block.fromSlice(lw.container.Extent, list);
+    d.tables[Table.extent.id()] = try storage.Block.fromSlice(lw.Extent, list);
 }
 
 fn computeUndecoded(d: *Doc) Error!void {
     try run(d, .extents);
     const read = try readDefaults(d);
     defer gpa.free(read);
-    const records = d.held(.record);
-    const value_field = schema.field(.record, .value);
-    var out: std.ArrayList(lw.container.UndecodedRange) = .empty;
+    const records = storage.held(d, lw.Record);
+    const value_field = schema.field(lw.Record, .value);
+    var out: std.ArrayList(lw.UndecodedRange) = .empty;
     defer out.deinit(gpa);
-    var section: ?lw.fields.Ref(.section) = null;
-    for (d.held(.extent)) |e| {
+    var section: ?lw.fields.Ref(lw.Section) = null;
+    for (storage.held(d, lw.Extent)) |e| {
         if (e.table == .section and e.field_index == .none) section = .of(e.row.index());
         const field = e.field_index.value() orelse continue;
         if (e.len == 0) continue;
-        const why: lw.container.UndecodedRange.Why = if (schema.describe(e.table).fields[field].type == .undecoded)
+        const why: lw.UndecodedRange.Why = if (schema.describe(e.table).fields[field].type == .undecoded)
             .field
         else if (e.table == .record and field == value_field and e.row.index() < records.len)
             coverage.unreadWhy(e.row.at(records), read) orelse continue
@@ -273,20 +273,20 @@ fn computeUndecoded(d: *Doc) Error!void {
             continue;
         try out.append(gpa, .{ .at = e.at, .len = e.len, .section = section.?, .table = e.table, .why = why, .row = e.row });
     }
-    d.tables[Table.undecoded_range.id()] = try storage.Block.fromSlice(lw.container.UndecodedRange, try out.toOwnedSlice(gpa));
+    d.tables[Table.undecoded_range.id()] = try storage.Block.fromSlice(lw.UndecodedRange, try out.toOwnedSlice(gpa));
 }
 
 fn innerCoverage(doc: *const Doc, section: u32) Error!u64 {
-    const s = doc.held(.section)[section];
-    const inner = doc.innerAt(s.body.index()) orelse return 0;
+    const s = storage.held(doc, lw.Section)[section];
+    const inner = storage.innerAt(doc, s.body.index()) orelse return 0;
     try ensure(inner, .coverage);
     var sum: u64 = 0;
-    for (inner.held(.coverage)) |c| sum += c.undecoded;
+    for (storage.held(inner, lw.Coverage)) |c| sum += c.undecoded;
     return sum;
 }
 
 fn readDefaults(d: *Doc) Error![]u32 {
-    const any = for (d.held(.record)) |r| {
+    const any = for (storage.held(d, lw.Record)) |r| {
         if (cat.attributeId(r.id) == .defaultData and r.shape == .bytes) break true;
     } else false;
     if (!any) return gpa.alloc(u32, 0);
@@ -301,7 +301,7 @@ fn computeCoverage(d: *Doc) Error!void {
     defer gpa.free(lengths);
     const read = try readDefaults(d);
     defer gpa.free(read);
-    d.tables[Table.coverage.id()] = try storage.Block.fromSlice(lw.container.Coverage, try coverage.build(d, lengths, read, innerCoverage));
+    d.tables[Table.coverage.id()] = try storage.Block.fromSlice(lw.Coverage, try coverage.build(d, lengths, read, innerCoverage));
 }
 
 fn mut(doc: *const Doc) *Doc {

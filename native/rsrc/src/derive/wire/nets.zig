@@ -14,7 +14,7 @@ const none = lw.schema.none;
 
 const unknown_carries = types.keyOf(.void_type);
 
-fn says(tv: *const carrier.Types, t: lw.fields.Optional(lw.fields.Ref(.type))) bool {
+fn says(tv: *const carrier.Types, t: lw.fields.Optional(lw.fields.Ref(lw.Type))) bool {
     return if (t.index()) |r| tv.says(r) else false;
 }
 
@@ -75,7 +75,7 @@ fn routeMeetings(j: *const Joiner, path: wires.Path, nodes: []const wires.PathNo
     }
 }
 
-pub fn join(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Built, visible: []const bool, terminals: []const lw.diagram.Terminal) error{OutOfMemory}!void {
+pub fn join(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Built, visible: []const bool, terminals: []const lw.Terminal) error{OutOfMemory}!void {
     const n = w.wires.items.len;
     if (n == 0) return;
     const scratch = try gpa.alloc(u32, 2 * n);
@@ -87,7 +87,7 @@ pub fn join(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Built, visi
     var indexing: std.ArrayList(Indexing) = .empty;
     defer indexing.deinit(gpa);
     for (w.wires.items, visible) |wire, shown| {
-        for (wire.ends.of(w.ends.items)) |e| {
+        for (wire.ends.slice(w.ends.items)) |e| {
             const object = e.object.index() orelse continue;
             if (e.terminal == .none or !e.terminal.at(terminals).flags.auto_index) continue;
             if (x.attachRect(object)) |box| try indexing.append(gpa, .{ .space = if (shown) c.range_of[wire.object.index()] else wire.frame.index(), .box = box });
@@ -96,7 +96,7 @@ pub fn join(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Built, visi
     for (w.wires.items, w.paths.items, visible, 0..) |wire, path, shown, i| {
         const j: Joiner = .{ .sets = &sets, .owner = &owner, .space = if (shown) c.range_of[wire.object.index()] else wire.frame.index(), .hidden = !shown, .wire = @intCast(i), .indexing = indexing.items };
         try routeMeetings(&j, path, w.nodes.items);
-        for (wire.ends.of(w.ends.items)) |e| {
+        for (wire.ends.slice(w.ends.items)) |e| {
             const object = e.object.index() orelse continue;
             if (e.terminal != .none and e.terminal.at(terminals).flags.auto_index) continue;
             const box = x.attachRect(object) orelse continue;
@@ -114,7 +114,7 @@ pub fn join(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Built, visi
     for (w.wires.items) |wire| {
         const head = &w.wires.items[wire.net];
         if (head.net_type == .none and says(&tv, wire.type)) head.net_type = wire.type;
-        for (wire.ends.of(w.ends.items)) |e| {
+        for (wire.ends.slice(w.ends.items)) |e| {
             const object = e.object.index() orelse continue;
             if (tv.errorCluster(c.typeOf(object))) head.net_flags.@"error" = true;
         }
@@ -122,7 +122,7 @@ pub fn join(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Built, visi
     for (w.wires.items) |wire| {
         const head = &w.wires.items[wire.net];
         if (head.net_type != .none) continue;
-        const drivers = if (wire.source.index()) |source| w.ends.items[source..][0..1] else wire.ends.of(w.ends.items);
+        const drivers = if (wire.source.index()) |source| w.ends.items[source..][0..1] else wire.ends.slice(w.ends.items);
         for (drivers) |e| {
             const object = e.object.index() orelse continue;
             const o = c.objects[object];

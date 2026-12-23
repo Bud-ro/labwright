@@ -13,7 +13,7 @@ const storage = @import("../storage.zig");
 const types = @import("../section/types.zig");
 const zlib = @import("zlib.zig");
 const Doc = lw.Doc;
-const Rule = lw.container.Rule;
+const Rule = lw.Deviation.Rule;
 const gpa = storage.gpa;
 
 const Error = lw.Doc.EmitError;
@@ -32,12 +32,12 @@ const Deviations = struct {
     fn init(doc: *const Doc) error{OutOfMemory}!Deviations {
         var d: Deviations = .{};
         errdefer d.deinit();
-        const sections = doc.heldCount(.section);
+        const sections = storage.heldCount(doc, .section);
         d.gap = try nones(sections);
         d.word8 = try nones(sections);
         d.word16 = try nones(sections);
-        d.heap_length = try nones(doc.heldCount(.heap));
-        for (doc.held(.deviation), 0..) |dev, i| {
+        d.heap_length = try nones(storage.heldCount(doc, .heap));
+        for (storage.held(doc, lw.Deviation), 0..) |dev, i| {
             const row = dev.row.index();
             const at: u32 = @intCast(i);
             switch (dev.rule) {
@@ -96,11 +96,11 @@ const Plan = struct {
 
 /// DRAFT: The bytes of deviation `row`, or null when there is none.
 pub fn deviationBytes(doc: *const Doc, row: ?u32) ?[]const u8 {
-    return doc.bytes(doc.held(.deviation)[row orelse return null].bytes);
+    return doc.bytes(storage.held(doc, lw.Deviation)[row orelse return null].bytes);
 }
 
 pub fn plan(doc: *const Doc, form: lw.Doc.EmitForm) Error!Plan {
-    const sections = doc.held(.section);
+    const sections = storage.held(doc, lw.Section);
     var devs = try Deviations.init(doc);
     errdefer devs.deinit();
     const payloads = try gpa.alloc(Payload, sections.len);
@@ -158,7 +158,7 @@ pub fn plan(doc: *const Doc, form: lw.Doc.EmitForm) Error!Plan {
     return .{ .doc = doc, .form = form, .devs = devs, .payloads = payloads, .data_order = data_order, .name_offsets = name_offsets, .blocks = blocks, .info_offset = info_offset, .info_size = info_size, .total = total };
 }
 
-fn payloadOf(doc: *const Doc, form: lw.Doc.EmitForm, s: lw.container.Section, devs: *const Deviations, deflater: *zlib.Deflater, scopes: *std.ArrayList(u32)) Error!Payload {
+fn payloadOf(doc: *const Doc, form: lw.Doc.EmitForm, s: lw.Section, devs: *const Deviations, deflater: *zlib.Deflater, scopes: *std.ArrayList(u32)) Error!Payload {
     const compress = form == .stored and s.compressed.set;
     if (adopt.isAdopted(s.body_table)) {
         var out: types.BodyWriter = .{};
@@ -176,9 +176,9 @@ fn payloadOf(doc: *const Doc, form: lw.Doc.EmitForm, s: lw.container.Section, de
     }
     switch (s.body_table) {
         .heap => {
-            const h = s.body.at(doc.held(.heap));
-            const records = h.records.of(doc.held(.record));
-            const len = heap.bodyLen(records, doc.held(.item), h.rest.len);
+            const h = s.body.at(storage.held(doc, lw.Heap));
+            const records = h.records.slice(storage.held(doc, lw.Record));
+            const len = heap.bodyLen(records, storage.held(doc, lw.Item), h.rest.len);
             if (!compress) return .{ .len = len };
             const body = try gpa.alloc(u8, len);
             defer gpa.free(body);
@@ -187,7 +187,7 @@ fn payloadOf(doc: *const Doc, form: lw.Doc.EmitForm, s: lw.container.Section, de
             return .{ .len = env.len, .owned = env };
         },
         .file => {
-            const inner = doc.innerAt(s.body.index()).?;
+            const inner = storage.innerAt(doc, s.body.index()).?;
             var p = try plan(inner, form);
             defer p.deinit();
             const body = try gpa.alloc(u8, @intCast(p.total));
@@ -200,7 +200,7 @@ fn payloadOf(doc: *const Doc, form: lw.Doc.EmitForm, s: lw.container.Section, de
         },
         // zlinter-disable-next-line require_exhaustive_enum_switch - every other body table is a section body written in place
         else => {
-            const bytes = doc.bytes(s.body.at(doc.held(.@"opaque")).bytes);
+            const bytes = doc.bytes(s.body.at(storage.held(doc, lw.Opaque)).bytes);
             if (!compress) return .{ .len = bytes.len };
             const env = try deflater.envelope(gpa, bytes);
             return .{ .len = env.len, .owned = env };
@@ -209,9 +209,9 @@ fn payloadOf(doc: *const Doc, form: lw.Doc.EmitForm, s: lw.container.Section, de
 }
 
 fn writeHeap(doc: *const Doc, row: u32, out: []u8, devs: *const Deviations, scopes: *std.ArrayList(u32)) error{OutOfMemory}!void {
-    const h = doc.held(.heap)[row];
-    const records = h.records.of(doc.held(.record));
-    try heap.writeBody(out, h.records.first.index(), records, doc.held(.item), doc.storedPool(), doc.bytes(h.rest), deviationBytes(doc, devs.heap_length[row]), scopes);
+    const h = storage.held(doc, lw.Heap)[row];
+    const records = h.records.slice(storage.held(doc, lw.Record));
+    try heap.writeBody(out, h.records.first.index(), records, storage.held(doc, lw.Item), storage.storedPool(doc), doc.bytes(h.rest), deviationBytes(doc, devs.heap_length[row]), scopes);
 }
 
 fn put32(out: []u8, at: usize, v: u64) void {
@@ -220,8 +220,8 @@ fn put32(out: []u8, at: usize, v: u64) void {
 
 pub fn write(p: *const Plan, out: []u8) error{OutOfMemory}!void {
     const doc = p.doc;
-    const sections = doc.held(.section);
-    const file = doc.held(.file)[0];
+    const sections = storage.held(doc, lw.Section);
+    const file = storage.held(doc, lw.File)[0];
     @memcpy(out[0..parse.magic.len], parse.magic);
     std.mem.writeInt(u16, out[parse.header.format..][0..2], file.format, .big);
     put32(out, parse.header.kind, @backingInt(file.kind));
@@ -252,7 +252,7 @@ pub fn write(p: *const Plan, out: []u8) error{OutOfMemory}!void {
             const s = sections[r];
             switch (s.body_table) {
                 .heap => try writeHeap(doc, s.body.index(), dst, &p.devs, &scopes),
-                else => @memcpy(dst, doc.bytes(s.body.at(doc.held(.@"opaque")).bytes)),
+                else => @memcpy(dst, doc.bytes(s.body.at(storage.held(doc, lw.Opaque)).bytes)),
             }
         }
         pos += dst.len;

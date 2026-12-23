@@ -34,11 +34,11 @@ const path_head = types.path.body_at;
 const path_fixed = types.path.body_at + types.path.components_at;
 
 pub const Built = struct {
-    rows: []lw.diagram.Constant = &.{},
+    rows: []lw.Constant = &.{},
     constant_of: []u32 = &.{},
     control_defaults: []u32 = &.{},
-    dims: []lw.container.Word = &.{},
-    parts: []lw.container.Text = &.{},
+    dims: []lw.DerivedWord = &.{},
+    parts: []lw.DerivedText = &.{},
 
     pub fn deinit(o: *Built) void {
         gpa.free(o.rows);
@@ -65,7 +65,7 @@ fn sizeOf(code: Code) ?usize {
     };
 }
 
-fn fixedSize(all: []const lw.types.Type, type_row: u32) ?usize {
+fn fixedSize(all: []const lw.Type, type_row: u32) ?usize {
     if (type_row >= all.len) return null;
     const code = types.codeOf(all[type_view.resolve(all, type_row)].code);
     if (code == .boolean) return boolean_len;
@@ -102,7 +102,7 @@ fn floatAt(b: []const u8) f64 {
     };
 }
 
-fn setNumber(row: *lw.diagram.Constant, n: Number) void {
+fn setNumber(row: *lw.Constant, n: Number) void {
     switch (n) {
         .int => |v| {
             row.kind = .integer;
@@ -115,7 +115,7 @@ fn setNumber(row: *lw.diagram.Constant, n: Number) void {
     }
 }
 
-fn unpad(row: *lw.diagram.Constant, f: Flat) void {
+fn unpad(row: *lw.Constant, f: Flat) void {
     if (!f.scalar) row.raw.len -= zero_pad;
 }
 
@@ -128,9 +128,9 @@ const Builder = struct {
     graph: *const ObjectGraph,
     pools: type_view.Pools,
     rowless: bool = false,
-    elements: std.ArrayList(lw.diagram.Constant) = .empty,
-    dims: std.ArrayList(lw.container.Word) = .empty,
-    parts: std.ArrayList(lw.container.Text) = .empty,
+    elements: std.ArrayList(lw.Constant) = .empty,
+    dims: std.ArrayList(lw.DerivedWord) = .empty,
+    parts: std.ArrayList(lw.DerivedText) = .empty,
 
     const Marks = struct { elements: usize, dims: usize, parts: usize };
 
@@ -144,8 +144,8 @@ const Builder = struct {
         b.parts.shrinkRetainingCapacity(m.parts);
     }
 
-    fn typed(b: *Builder, row: *lw.diagram.Constant, f: Flat, type_row: u32) error{OutOfMemory}!bool {
-        const all = b.graph.doc.held(.type);
+    fn typed(b: *Builder, row: *lw.Constant, f: Flat, type_row: u32) error{OutOfMemory}!bool {
+        const all = storage.held(b.graph.doc, lw.Type);
         if (type_row >= all.len) return false;
         const code = types.codeOf(all[type_view.resolve(all, type_row)].code);
         const flat = f.bytes;
@@ -168,7 +168,7 @@ const Builder = struct {
         return true;
     }
 
-    fn whole(b: *Builder, row: *lw.diagram.Constant, f: Flat, type_row: u32, len: usize) error{OutOfMemory}!bool {
+    fn whole(b: *Builder, row: *lw.Constant, f: Flat, type_row: u32, len: usize) error{OutOfMemory}!bool {
         const saved = row.*;
         const m = b.marks();
         var at: usize = 0;
@@ -178,8 +178,8 @@ const Builder = struct {
         return false;
     }
 
-    fn value(b: *Builder, row: *lw.diagram.Constant, f: Flat, end: usize, at: *usize, type_row: u32, depth: u32) error{OutOfMemory}!bool {
-        const all = b.graph.doc.held(.type);
+    fn value(b: *Builder, row: *lw.Constant, f: Flat, end: usize, at: *usize, type_row: u32, depth: u32) error{OutOfMemory}!bool {
+        const all = storage.held(b.graph.doc, lw.Type);
         if (depth > max_depth or type_row >= all.len) return false;
         const r = type_view.resolve(all, type_row);
         const t = all[r];
@@ -251,7 +251,7 @@ const Builder = struct {
                 row.kind = .array;
                 row.dimensions = .{ .first = .of(dims_first), .count = dims };
                 row.integer = @intCast(count);
-                if (count > lw.diagram.Constant.element_rows_max and depth < max_depth) {
+                if (count > lw.Constant.element_rows_max and depth < max_depth) {
                     if (fixedSize(all, element)) |size| {
                         _ = take(bytes, at, count * size) orelse return false;
                         return true;
@@ -273,7 +273,7 @@ const Builder = struct {
             },
             .cluster => {
                 if (t.shape != .cluster) return false;
-                const members = t.words.get(b.graph.doc.held(.word)) orelse return false;
+                const members = t.words.get(storage.held(b.graph.doc, lw.Word)) orelse return false;
                 const first = try b.reserve(.none, members.len);
                 for (members, 0..) |w, k| {
                     const member = b.pools.indexed(r, w.value);
@@ -306,7 +306,7 @@ const Builder = struct {
         }
     }
 
-    fn reserve(b: *Builder, ty: Optional(Ref(.type)), count: usize) error{OutOfMemory}!usize {
+    fn reserve(b: *Builder, ty: Optional(Ref(lw.Type)), count: usize) error{OutOfMemory}!usize {
         const first = b.elements.items.len;
         try b.elements.appendNTimes(gpa, blank(.none, ty), count);
         return first;
@@ -322,7 +322,7 @@ const Builder = struct {
         return true;
     }
 
-    fn pathParts(b: *Builder, row: *lw.diagram.Constant) error{OutOfMemory}!void {
+    fn pathParts(b: *Builder, row: *lw.Constant) error{OutOfMemory}!void {
         if (row.text.len == 0) return;
         const first: u32 = @intCast(b.parts.items.len);
         const base = try paths.decode(b.graph.pool[row.text.at..][0..row.text.len], row.text.at, &b.parts);
@@ -331,7 +331,7 @@ const Builder = struct {
     }
 };
 
-fn counted(row: *lw.diagram.Constant, f: Flat, bytes: []const u8, at: *usize) bool {
+fn counted(row: *lw.Constant, f: Flat, bytes: []const u8, at: *usize) bool {
     const head = take(bytes, at, word) orelse return false;
     const len = be32(head, 0);
     const from = at.*;
@@ -359,8 +359,8 @@ fn componentsFill(body: []const u8) bool {
     return at == body.len;
 }
 
-fn blank(object: Optional(Ref(.object)), ty: Optional(Ref(.type))) lw.diagram.Constant {
-    return schema.row(.constant, .{ .object = object, .type = ty, .path_base = .none });
+fn blank(object: Optional(Ref(lw.Object)), ty: Optional(Ref(lw.Type))) lw.Constant {
+    return schema.row(lw.Constant, .{ .object = object, .type = ty, .path_base = .none });
 }
 
 pub fn pathBody(bytes: []const u8) ?Span {
@@ -415,20 +415,20 @@ const Pre100Default = union(enum) { slot: Span, unstored };
 
 fn pre100DefaultValue(c: *const ObjectGraph, r: u32) ?Pre100Default {
     const offset = c.facts[r].pre100_td_offset orelse return null;
-    const maps = c.doc.held(.type_map);
+    const maps = storage.held(c.doc, lw.TypeMap);
     if (maps.len != 1 or offset >= maps[0].entries.count) return null;
     const entry = maps[0].entries.nth(offset);
-    const slots = c.doc.held(.data_slot);
-    const at = std.sort.lowerBound(lw.types.DataSlot, slots, entry.index(), struct {
-        fn order(e: u32, s: lw.types.DataSlot) std.math.Order {
+    const slots = storage.held(c.doc, lw.DataSlot);
+    const at = std.sort.lowerBound(lw.DataSlot, slots, entry.index(), struct {
+        fn order(e: u32, s: lw.DataSlot) std.math.Order {
             return std.math.order(e, s.entry.index());
         }
     }.order);
     if (at < slots.len and slots[at].entry == entry) return .{ .slot = .of(slots[at].value) };
-    return if (entry.at(c.doc.held(.type_map_entry)).flags.bit11) .unstored else null;
+    return if (entry.at(storage.held(c.doc, lw.TypeMapEntry)).flags.bit11) .unstored else null;
 }
 
-fn stored(b: *Builder, row: *lw.diagram.Constant, rec_row: u32) error{OutOfMemory}!void {
+fn stored(b: *Builder, row: *lw.Constant, rec_row: u32) error{OutOfMemory}!void {
     const c = b.graph;
     const rec = c.records[rec_row];
     var f: Flat = .{ .bytes = &.{}, .span = .empty, .scalar = rec.shape == .number };
@@ -444,13 +444,13 @@ fn stored(b: *Builder, row: *lw.diagram.Constant, rec_row: u32) error{OutOfMemor
     if (row.type.index()) |ty| _ = try b.typed(row, f, ty);
 }
 
-fn slotted(b: *Builder, row: *lw.diagram.Constant, span: Span) error{OutOfMemory}!void {
+fn slotted(b: *Builder, row: *lw.Constant, span: Span) error{OutOfMemory}!void {
     row.raw = .of(span);
     if (row.type.index()) |ty| _ = try b.typed(row, .{ .bytes = b.graph.pool[span.at..][0..span.len], .span = span, .scalar = false }, ty);
 }
 
 pub fn readDefaults(c: *const ObjectGraph) error{OutOfMemory}![]u32 {
-    var b: Builder = .{ .graph = c, .pools = .{ .pools = c.doc.held(.type_pool) }, .rowless = true };
+    var b: Builder = .{ .graph = c, .pools = .{ .pools = storage.held(c.doc, lw.TypePool) }, .rowless = true };
     defer b.elements.deinit(gpa);
     defer b.dims.deinit(gpa);
     defer b.parts.deinit(gpa);
@@ -476,11 +476,11 @@ pub fn isControl(c: *const ObjectGraph, r: u32) bool {
 }
 
 pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
-    var b: Builder = .{ .graph = c, .pools = .{ .pools = c.doc.held(.type_pool) } };
+    var b: Builder = .{ .graph = c, .pools = .{ .pools = storage.held(c.doc, lw.TypePool) } };
     defer b.elements.deinit(gpa);
     defer b.dims.deinit(gpa);
     defer b.parts.deinit(gpa);
-    var list: std.ArrayList(lw.diagram.Constant) = .empty;
+    var list: std.ArrayList(lw.Constant) = .empty;
     defer list.deinit(gpa);
     const constant_of = try gpa.alloc(u32, c.objects.len);
     errdefer gpa.free(constant_of);
@@ -492,7 +492,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
         if (c.class(r) != .constant or !c.isDiagram(r)) continue;
         var row = blank(.of(r), obj.type);
         row.label = .of(shownLabel(c, r));
-        row.format = .of(c.doc.packedText(formatOf(c, r)));
+        row.format = .of(storage.packedText(c.doc, formatOf(c, r)));
         row.first_shown = firstShown(c, r);
         constant_of[r] = @intCast(list.items.len);
         const rec_row = c.facts[r].const_value;
@@ -525,26 +525,26 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
         try defaults.append(gpa, @intCast(list.items.len));
         try list.append(gpa, row);
     }
-    var dims: std.ArrayList(lw.container.Word) = .empty;
+    var dims: std.ArrayList(lw.DerivedWord) = .empty;
     defer dims.deinit(gpa);
-    var parts: std.ArrayList(lw.container.Text) = .empty;
+    var parts: std.ArrayList(lw.DerivedText) = .empty;
     defer parts.deinit(gpa);
     var i: usize = 0;
     while (i < list.items.len) : (i += 1) {
         var row = list.items[i];
         if (row.dimensions.count != 0) {
             const first = dims.items.len;
-            try dims.appendSlice(gpa, row.dimensions.of(b.dims.items));
+            try dims.appendSlice(gpa, row.dimensions.slice(b.dims.items));
             row.dimensions.first = .of(first);
         }
         if (row.path_components.count != 0) {
             const first = parts.items.len;
-            try parts.appendSlice(gpa, row.path_components.of(b.parts.items));
+            try parts.appendSlice(gpa, row.path_components.slice(b.parts.items));
             row.path_components.first = .of(first);
         }
         if (row.elements.count != 0) {
             const first = list.items.len;
-            try list.appendSlice(gpa, row.elements.of(b.elements.items));
+            try list.appendSlice(gpa, row.elements.slice(b.elements.items));
             row.elements.first = .of(first);
             if (row.kind == .cluster) if (row.object.index()) |object| if (c.isDiagram(object)) memberObjects(c, object, list.items[first..]);
         }
@@ -559,7 +559,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
     return .{ .rows = try list.toOwnedSlice(gpa), .constant_of = constant_of, .control_defaults = defaults_owned, .dims = dims_owned, .parts = parts_owned };
 }
 
-fn memberObjects(c: *const ObjectGraph, object: u32, members: []lw.diagram.Constant) void {
+fn memberObjects(c: *const ObjectGraph, object: u32, members: []lw.Constant) void {
     const display = for (object..c.objects[object].end) |d| {
         if (c.class(@intCast(d)) == .cluster) break d;
     } else return;

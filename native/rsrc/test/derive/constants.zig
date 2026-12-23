@@ -30,13 +30,13 @@ test "a constant without a type is undecoded" {
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ks = try d.rows(.constant);
-    const ns = try d.rows(.node);
-    const ts = try d.rows(.terminal);
+    const ks = try d.rows(lw.Constant);
+    const ns = try d.rows(lw.Node);
+    const ts = try d.rows(lw.Terminal);
     try testing.expectEqual(1, ks.len);
-    try testing.expectEqual(lw.diagram.Constant.Kind.undecoded, ks[0].kind);
+    try testing.expectEqual(lw.Constant.Kind.undecoded, ks[0].kind);
     try testing.expectEqual(0, ks[0].integer);
-    try testing.expectEqual(lw.diagram.Node.Kind.constant, ns[0].kind);
+    try testing.expectEqual(lw.Node.Kind.constant, ns[0].kind);
     try testing.expect(ns[0].what.is(0));
     try testing.expectEqual(1, ts.len);
 }
@@ -63,7 +63,7 @@ test "an array constant's display starts at the element value of its array's ind
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ks = try d.rows(.constant);
+    const ks = try d.rows(lw.Constant);
     try testing.expectEqual(1, ks.len);
     try testing.expectEqual(shown_index, ks[0].first_shown);
 }
@@ -109,15 +109,15 @@ test "a cluster constant has one element per member, read by its type, and a tim
     const value = [_]u8{ 0, 0, 0, 7 } ++ [_]u8{ 0, 0, 0, 0, 0xd6, 0x93, 0xa4, 0x00 } ++ [_]u8{ 0x80, 0, 0, 0, 0, 0, 0, 0 };
     const d = try docOf(&.{&value});
     defer d.release();
-    const ks = try d.rows(.constant);
+    const ks = try d.rows(lw.Constant);
     try testing.expectEqual(3, ks.len);
-    try testing.expectEqual(lw.diagram.Constant.Kind.cluster, ks[0].kind);
+    try testing.expectEqual(lw.Constant.Kind.cluster, ks[0].kind);
     try testing.expectEqual(2, ks[0].elements.count);
-    const members = ks[0].elements.of(ks);
-    try testing.expectEqual(lw.diagram.Constant.Kind.integer, members[0].kind);
+    const members = ks[0].elements.slice(ks);
+    try testing.expectEqual(lw.Constant.Kind.integer, members[0].kind);
     try testing.expectEqual(7, members[0].integer);
     try testing.expect(members[0].object == .none);
-    try testing.expectEqual(lw.diagram.Constant.Kind.timestamp, members[1].kind);
+    try testing.expectEqual(lw.Constant.Kind.timestamp, members[1].kind);
     try testing.expectEqual(3_600_000_000, members[1].integer);
     try testing.expectEqual(1 << 63, members[1].fraction);
     try testing.expectEqual(16, members[1].raw.len);
@@ -158,19 +158,19 @@ test "an array of more fixed-size elements than LW_CONSTANT_ELEMENT_ROWS_MAX has
         [_]u8{ 0, 12, 0x00, 0x40, 0, 1, 0xff, 0xff, 0xff, 0xff, 0, 0 } ++
         [_]u8{ 0, 2, 0, 0, 0, 1 };
     const dthp = [_]u8{ 0, 2, 0, 1 };
-    const many = lw.diagram.Constant.element_rows_max + 1;
+    const many = lw.Constant.element_rows_max + 1;
     var big: [4 + many]u8 = @splat(7);
     std.mem.writeInt(u32, big[0..4], many, .big);
     const small = [_]u8{ 0, 0, 0, 2, 1, 2 };
     const d = try docWithTypes(&vctp, &dthp, 2, &.{ &big, &small });
     defer d.release();
-    const ks = try d.rows(.constant);
+    const ks = try d.rows(lw.Constant);
     try testing.expectEqual(4, ks.len);
-    try testing.expectEqual(lw.diagram.Constant.Kind.array, ks[0].kind);
+    try testing.expectEqual(lw.Constant.Kind.array, ks[0].kind);
     try testing.expectEqual(many, ks[0].integer);
     try testing.expectEqual(0, ks[0].elements.count);
     try testing.expectEqual(big.len, ks[0].raw.len);
-    try testing.expectEqual(lw.diagram.Constant.Kind.array, ks[1].kind);
+    try testing.expectEqual(lw.Constant.Kind.array, ks[1].kind);
     try testing.expectEqual(2, ks[1].integer);
     try testing.expectEqual(2, ks[1].elements.count);
     try testing.expectEqual(2, ks[1].elements.nth(1).at(ks).integer);
@@ -182,10 +182,10 @@ test "a constant whose bytes are all zero is held with one byte more than its va
     odd[odd.len - 1] = 1;
     const d = try docOf(&.{ &padded, &odd });
     defer d.release();
-    const ks = try d.rows(.constant);
-    try testing.expectEqual(lw.diagram.Constant.Kind.cluster, ks[0].kind);
+    const ks = try d.rows(lw.Constant);
+    try testing.expectEqual(lw.Constant.Kind.cluster, ks[0].kind);
     try testing.expectEqual(0, ks[0].elements.nth(1).at(ks).integer);
     try testing.expectEqual(padded.len - 1, ks[0].raw.len);
-    try testing.expectEqual(lw.diagram.Constant.Kind.undecoded, ks[1].kind);
+    try testing.expectEqual(lw.Constant.Kind.undecoded, ks[1].kind);
     try testing.expectEqual(odd.len, ks[1].raw.len);
 }

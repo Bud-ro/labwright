@@ -13,7 +13,7 @@ const types = @import("../section/types.zig");
 const Doc = lw.Doc;
 const Table = lw.Table;
 const FieldType = schema.Description.Field.Type;
-const Rule = lw.container.Rule;
+const Rule = lw.Deviation.Rule;
 const Error = lw.Doc.EmitError;
 const gpa = storage.gpa;
 const Marks = types.Marks;
@@ -53,7 +53,7 @@ fn ownerDepths() Depths {
     return depths;
 }
 
-fn before(depths: *const Depths, a: lw.container.Extent, b: lw.container.Extent) bool {
+fn before(depths: *const Depths, a: lw.Extent, b: lw.Extent) bool {
     if (a.at != b.at) return a.at < b.at;
     if (a.len != b.len) return a.len > b.len;
     if (a.field_index != b.field_index and (a.field_index == .none or b.field_index == .none)) return fieldRank(a.field_index) < fieldRank(b.field_index);
@@ -71,13 +71,13 @@ pub fn bodyLengths(doc: *const Doc) Error![]u32 {
     return out;
 }
 
-pub fn extents(doc: *const Doc) Error![]lw.container.Extent {
+pub fn extents(doc: *const Doc) Error![]lw.Extent {
     var p = try plan(doc, .inflated);
     defer p.deinit();
-    var list: std.ArrayList(lw.container.Extent) = .empty;
+    var list: std.ArrayList(lw.Extent) = .empty;
     errdefer list.deinit(gpa);
     const m: Marks = .{ .list = &list };
-    const sections = doc.held(.section);
+    const sections = storage.held(doc, lw.Section);
     const devs = &p.devs;
     try m.row(.file, 0, 0, p.total);
     try m.field(.file, 0, .format, parse.header.format, @sizeOf(u16));
@@ -139,14 +139,14 @@ pub fn extents(doc: *const Doc) Error![]lw.container.Extent {
     }
     if (devs.file[@backingInt(Rule.trailing_bytes)]) |row| try info.row(.deviation, row, p.info_size, emit.deviationBytes(doc, row).?.len);
     const depths = ownerDepths();
-    std.mem.sort(lw.container.Extent, list.items, &depths, before);
+    std.mem.sort(lw.Extent, list.items, &depths, before);
     return list.toOwnedSlice(gpa);
 }
 
 fn addHeap(doc: *const Doc, row: u32, m: Marks, length_dev: ?u32, scopes: *std.ArrayList(u32)) error{OutOfMemory}!void {
-    const h = doc.held(.heap)[row];
-    const records = h.records.of(doc.held(.record));
-    const items = doc.held(.item);
+    const h = storage.held(doc, lw.Heap)[row];
+    const records = h.records.slice(storage.held(doc, lw.Record));
+    const items = storage.held(doc, lw.Item);
     const len = heap.bodyLen(records, items, h.rest.len);
     try m.row(.heap, row, 0, len);
     if (h.rest.len != 0) try m.field(.heap, row, .rest, len - h.rest.len, h.rest.len);

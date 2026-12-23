@@ -4,9 +4,9 @@
 const ObjectGraph = @This();
 
 doc: *const Doc,
-objects: []const lw.objects.Object,
-references: []const lw.objects.Reference,
-records: []const lw.heaps.Record,
+objects: []const lw.Object,
+references: []const lw.Reference,
+records: []const lw.Record,
 pool: []const u8,
 facts: []Facts,
 ranges: []Range,
@@ -279,7 +279,7 @@ pub fn trimmedSpan(c: *const ObjectGraph, s: anytype) Span {
 }
 
 const Children = struct {
-    objects: []const lw.objects.Object,
+    objects: []const lw.Object,
     at: u32,
     end: u32,
 
@@ -326,7 +326,7 @@ const RefIter = struct {
     }
 };
 
-fn numberValue(rec: lw.heaps.Record) u32 {
+fn numberValue(rec: lw.Record) u32 {
     return if (rec.flags.one) 1 else rec.value;
 }
 
@@ -343,7 +343,7 @@ fn rectOf(bytes: []const u8) Rect {
     return .{ .left = l, .top = t, .right = r, .bottom = b };
 }
 
-fn scanHeap(c: *ObjectGraph, kind: lw.heaps.Heap.Kind, walk: *HeapWalk, first_record: u32, count: u32) error{OutOfMemory}!void {
+fn scanHeap(c: *ObjectGraph, kind: lw.Heap.Kind, walk: *HeapWalk, first_record: u32, count: u32) error{OutOfMemory}!void {
     var capture: ?usize = null;
     var index: ?usize = null;
     walk.heap(first_record, count);
@@ -472,7 +472,7 @@ fn scanHeap(c: *ObjectGraph, kind: lw.heaps.Heap.Kind, walk: *HeapWalk, first_re
     }
 }
 
-fn formatWord(rec: lw.heaps.Record) bool {
+fn formatWord(rec: lw.Record) bool {
     if (rec.extent == 0 or rec.extent > @sizeOf(u32)) return false;
     var buf: [@sizeOf(u32)]u8 = undefined;
     std.mem.writeInt(u32, &buf, rec.value, .big);
@@ -520,7 +520,7 @@ pub fn isFramed(code: cat.DiagramClass) bool {
 pub fn create(doc: *const Doc) error{OutOfMemory}!*ObjectGraph {
     const c = try gpa.create(ObjectGraph);
     errdefer gpa.destroy(c);
-    c.* = try init(doc, doc.held(.object), doc.held(.reference));
+    c.* = try init(doc, storage.held(doc, lw.Object), storage.held(doc, lw.Reference));
     return c;
 }
 
@@ -529,7 +529,7 @@ pub fn destroy(c: *ObjectGraph) void {
     gpa.destroy(c);
 }
 
-fn init(doc: *const Doc, objects: []const lw.objects.Object, references: []const lw.objects.Reference) error{OutOfMemory}!ObjectGraph {
+fn init(doc: *const Doc, objects: []const lw.Object, references: []const lw.Reference) error{OutOfMemory}!ObjectGraph {
     const n = objects.len;
     const facts = try gpa.alloc(Facts, n);
     errdefer gpa.free(facts);
@@ -542,12 +542,12 @@ fn init(doc: *const Doc, objects: []const lw.objects.Object, references: []const
     errdefer gpa.free(ref_rows);
     var ranges: std.ArrayList(Range) = .empty;
     errdefer ranges.deinit(gpa);
-    const v = adopt.firstVersion(doc.held(.section), doc.held(.version), null);
+    const v = adopt.firstVersion(storage.held(doc, lw.Section), storage.held(doc, lw.Version), null);
     var c: ObjectGraph = .{
         .doc = doc,
         .objects = objects,
         .references = references,
-        .records = doc.held(.record),
+        .records = storage.held(doc, lw.Record),
         .pool = doc.pool(),
         .facts = facts,
         .ranges = &.{},
@@ -581,9 +581,9 @@ fn init(doc: *const Doc, objects: []const lw.objects.Object, references: []const
     }
     var walk: HeapWalk = .{ .records = c.records };
     defer walk.deinit();
-    const sections = doc.held(.section);
-    const heaps = doc.held(.heap);
-    for ([_]lw.heaps.Heap.Kind{ .diagram, .panel }) |kind| {
+    const sections = storage.held(doc, lw.Section);
+    const heaps = storage.held(doc, lw.Heap);
+    for ([_]lw.Heap.Kind{ .diagram, .panel }) |kind| {
         const tag = codes.heapTag(kind);
         for (sections) |s| {
             if (s.tag != tag or s.body_table != .heap) continue;

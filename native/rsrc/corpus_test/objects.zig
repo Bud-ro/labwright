@@ -11,19 +11,19 @@ const first_printable = 0x20;
 const delete = 0x7f;
 
 fn classesCataloged(ctx: *Ctx) void {
-    _ = ctx.rows(.class);
-    for (ctx.rows(.object)) |o| {
+    _ = ctx.rows(lw.catalog.Class);
+    for (ctx.rows(lw.Object)) |o| {
         if (law.classOf(o) == null) ctx.count(law.tallyKey(o.heap) << class_shift | @backingInt(o.class_code), 1);
     }
 }
 
 fn classesOccur(ctx: *Ctx) void {
-    for (ctx.rows(.object)) |o| ctx.count(law.tallyKey(o.heap) << class_shift | @backingInt(o.class_code), 1);
+    for (ctx.rows(lw.Object)) |o| ctx.count(law.tallyKey(o.heap) << class_shift | @backingInt(o.class_code), 1);
 }
 
 fn classesOccurFinish(ctx: *Ctx) void {
     if (!law.pinned_run) return;
-    for (ctx.rows(.class), 0..) |k, i| {
+    for (ctx.rows(lw.catalog.Class), 0..) |k, i| {
         if (k.standing == .unnamed) continue;
         if (!ctx.state.tallies.contains(law.tallyKey(k.heap) << class_shift | @backingInt(k.code))) ctx.fail(.class, i, "{s} class 0x{x} \"{s}\" occurs in no document", .{ @tagName(k.heap), k.code, law.catalogText(k.name) });
     }
@@ -31,8 +31,8 @@ fn classesOccurFinish(ctx: *Ctx) void {
 }
 
 fn rolesFollowCatalog(ctx: *Ctx) void {
-    _ = ctx.rows(.class);
-    for (ctx.rows(.object), 0..) |o, i| {
+    _ = ctx.rows(lw.catalog.Class);
+    for (ctx.rows(lw.Object), 0..) |o, i| {
         const k = law.classOf(o) orelse continue;
         if (k.role == .unknown or o.role == k.role) continue;
         ctx.fail(.object, i, "a {s} with role {t}, its class's {t}", .{ law.catalogText(k.key), o.role, k.role });
@@ -48,9 +48,9 @@ fn isCaptionText(bytes: []const u8) bool {
 }
 
 fn captionsLabel(ctx: *Ctx) void {
-    _ = ctx.rows(.attribute);
-    const records = ctx.rows(.record);
-    for (ctx.rows(.object), 0..) |o, i| {
+    _ = ctx.rows(lw.catalog.Attribute);
+    const records = ctx.rows(lw.Record);
+    for (ctx.rows(lw.Object), 0..) |o, i| {
         var it = law.ownRecords(records, o);
         while (it.next()) |k| {
             if (!law.isOpcode(records[k], law.named.caption)) continue;
@@ -62,7 +62,7 @@ fn captionsLabel(ctx: *Ctx) void {
 }
 
 fn treeNests(ctx: *Ctx) void {
-    const o = ctx.rows(.object);
+    const o = ctx.rows(lw.Object);
     for (o, 0..) |x, i| {
         if (x.end <= i or x.end > o.len) ctx.fail(.object, i, "end {d}", .{x.end});
         if (x.parent == .none) {
@@ -75,7 +75,7 @@ fn treeNests(ctx: *Ctx) void {
         if (x.heap != p.heap) ctx.fail(.object, i, "in heap {d} under a parent in heap {d}", .{ x.heap, p.heap });
     }
     for (0..o.len) |i| {
-        var it = law.children(lw.objects.Object, o, @intCast(i));
+        var it = law.children(lw.Object, o, @intCast(i));
         while (it.next()) |k| {
             if (!o[k].parent.is(i)) ctx.fail(.object, k, "a child of {d} whose parent is {d}", .{ i, o[k].parent });
         }
@@ -87,7 +87,7 @@ fn lessU32(_: void, a: u32, b: u32) bool {
 }
 
 fn idsUnique(ctx: *Ctx) void {
-    const o = ctx.rows(.object);
+    const o = ctx.rows(lw.Object);
     if (o.len < 2) return;
     const ids = ctx.worker.gpa.alloc(u32, o.len) catch law.oom();
     defer ctx.worker.gpa.free(ids);
@@ -99,7 +99,7 @@ fn idsUnique(ctx: *Ctx) void {
 }
 
 fn boundsSane(ctx: *Ctx) void {
-    for (ctx.rows(.object), 0..) |o, i| {
+    for (ctx.rows(lw.Object), 0..) |o, i| {
         if (!o.has_bounds.set) continue;
         for ([_]i32{ o.bounds.left, o.bounds.top, o.bounds.right, o.bounds.bottom }) |b| {
             if (b < -max_coordinate or b > max_coordinate) {
@@ -111,20 +111,20 @@ fn boundsSane(ctx: *Ctx) void {
 }
 
 fn colorsRgb(ctx: *Ctx) void {
-    for (ctx.rows(.object), 0..) |o, i| {
+    for (ctx.rows(lw.Object), 0..) |o, i| {
         for (colors(o), 0..) |color, k| {
             if (color != lw.schema.none and color > rgb_max) ctx.fail(.object, i, "color {d} is 0x{x}", .{ k, color });
         }
     }
 }
 
-fn colors(o: lw.objects.Object) [4]u32 {
+fn colors(o: lw.Object) [4]u32 {
     return .{ law.num(o.colors.background), law.num(o.colors.foreground), law.num(o.colors.content), law.num(o.colors.chrome) };
 }
 
 fn referencesResolve(ctx: *Ctx) void {
-    const o = ctx.rows(.object);
-    for (ctx.rows(.reference), 0..) |r, i| {
+    const o = ctx.rows(lw.Object);
+    for (ctx.rows(lw.Reference), 0..) |r, i| {
         if (r.target == .none) {
             ctx.count(r.record_id, 1);
         } else if (r.target.at(o).oid != r.target_oid) {
@@ -134,11 +134,11 @@ fn referencesResolve(ctx: *Ctx) void {
 }
 
 fn boundedObjectsDrawn(ctx: *Ctx) void {
-    const o = ctx.rows(.object);
+    const o = ctx.rows(lw.Object);
     const drawn = ctx.worker.gpa.alloc(bool, o.len) catch law.oom();
     defer ctx.worker.gpa.free(drawn);
     @memset(drawn, false);
-    for (ctx.rows(.draw)) |d| drawn[@backingInt(d.object)] = true;
+    for (ctx.rows(lw.Draw)) |d| drawn[@backingInt(d.object)] = true;
     for (o, drawn) |x, seen| {
         if (x.has_bounds.set and !seen) ctx.count(x.role, 1);
     }
@@ -148,8 +148,8 @@ const role_label = 16;
 const role_caption = 82;
 
 fn labelRoles(ctx: *Ctx) void {
-    const labels = ctx.rows(.label);
-    const objects = ctx.rows(.object);
+    const labels = ctx.rows(lw.Label);
+    const objects = ctx.rows(lw.Object);
     for (labels, 0..) |l, i| {
         if (law.num(l.owner) != law.num(objects[law.num(l.object)].parent)) ctx.fail(.label, i, "owner {d}, not its object's parent", .{l.owner});
         if (law.num(l.part_role) != role_label) continue;
@@ -160,25 +160,25 @@ fn labelRoles(ctx: *Ctx) void {
 }
 
 fn summaryNamesRoots(ctx: *Ctx) void {
-    const s = ctx.rows(.summary);
-    const o = ctx.rows(.object);
+    const s = ctx.rows(lw.Summary);
+    const o = ctx.rows(lw.Object);
     if (s.len != 1) return ctx.fail(.summary, lw.schema.none, "{d} rows", .{s.len});
     if (s[0].diagram.get(o)) |d| if (d.parent != .none or d.heap != .diagram) ctx.fail(.summary, 0, "diagram {d} is not a diagram root", .{s[0].diagram});
     if (s[0].panel.get(o)) |p| if (p.parent != .none or p.heap != .panel) ctx.fail(.summary, 0, "panel {d} is not a panel root", .{s[0].panel});
 }
 
 fn librarySummariesUnnamed(ctx: *Ctx) void {
-    if (ctx.rows(.file)[0].kind != law.fourcc("LVAR")) return;
-    const s = ctx.rows(.summary)[0];
+    if (ctx.rows(lw.File)[0].kind != law.fourcc("LVAR")) return;
+    const s = ctx.rows(lw.Summary)[0];
     if (s.name.len != 0 or s.title.len != 0) ctx.fail(.summary, 0, "a library named {d} bytes, titled {d}", .{ s.name.len, s.title.len });
 }
 
 fn labelsOwned(ctx: *Ctx) void {
-    const runs = ctx.rows(.text_run);
-    const o = ctx.rows(.object);
-    for (ctx.rows(.label), 0..) |l, i| {
+    const runs = ctx.rows(lw.TextRun);
+    const o = ctx.rows(lw.Object);
+    for (ctx.rows(lw.Label), 0..) |l, i| {
         if (l.object.at(o).heap != l.owner.at(o).heap) ctx.fail(.label, i, "labels object {d} of another heap", .{l.owner});
-        const own = l.runs.of(runs);
+        const own = l.runs.slice(runs);
         for (1..@max(own.len, 1)) |k| {
             if (own[k].start <= own[k - 1].start) ctx.fail(.text_run, @backingInt(l.runs.first) + @as(u32, @intCast(k)), "starts at {d} after a run at {d}", .{ own[k].start, own[k - 1].start });
         }
@@ -186,8 +186,8 @@ fn labelsOwned(ctx: *Ctx) void {
 }
 
 fn textsContiguous(ctx: *Ctx) void {
-    const t = ctx.rows(.object_text);
-    const o = ctx.rows(.object);
+    const t = ctx.rows(lw.ObjectText);
+    const o = ctx.rows(lw.Object);
     const seen = ctx.worker.gpa.alloc(bool, o.len) catch law.oom();
     defer ctx.worker.gpa.free(seen);
     @memset(seen, false);
@@ -199,7 +199,7 @@ fn textsContiguous(ctx: *Ctx) void {
 }
 
 fn textKinds(ctx: *Ctx) void {
-    const t = ctx.rows(.object_text);
+    const t = ctx.rows(lw.ObjectText);
     for (t, 0..) |x, i| {
         if (x.kind != .help and x.kind != .tip) continue;
         for (t[i + 1 ..]) |y| {
@@ -210,7 +210,7 @@ fn textKinds(ctx: *Ctx) void {
 }
 
 fn helpTextsText(ctx: *Ctx) void {
-    for (ctx.rows(.object_text), 0..) |t, i| {
+    for (ctx.rows(lw.ObjectText), 0..) |t, i| {
         if (t.kind != .help and t.kind != .tip) continue;
         const bytes = ctx.bytes(t.text);
         for (bytes) |ch| if (ch < first_printable and ch != '\t' and ch != '\n' and ch != '\r') {
@@ -222,7 +222,7 @@ fn helpTextsText(ctx: *Ctx) void {
 }
 
 fn plotNamesText(ctx: *Ctx) void {
-    for (ctx.rows(.object_text), 0..) |t, i| {
+    for (ctx.rows(lw.ObjectText), 0..) |t, i| {
         if (t.kind != .plot_name) continue;
         const bytes = ctx.bytes(t.text);
         if (bytes.len == 0) ctx.fail(.object_text, i, "an empty plot name", .{});
@@ -235,15 +235,15 @@ fn plotNamesText(ctx: *Ctx) void {
 }
 
 fn nodesNameTheirDiagram(ctx: *Ctx) void {
-    const objects = ctx.rows(.object);
-    for (ctx.rows(.node), 0..) |n, i| {
+    const objects = ctx.rows(lw.Object);
+    for (ctx.rows(lw.Node), 0..) |n, i| {
         const g = n.diagram.get(objects);
         if (g == null or g.?.parent != .none or @backingInt(n.object) < @backingInt(n.diagram) or @backingInt(n.object) >= g.?.end) ctx.fail(.node, i, "diagram {d} is not the root that holds it", .{n.diagram});
     }
 }
 
 fn recordsAscendByHeap(ctx: *Ctx) void {
-    const objects = ctx.rows(.object);
+    const objects = ctx.rows(lw.Object);
     var last: [2]?u32 = @splat(null);
     for (objects, 0..) |o, i| {
         const h = &last[@min(@backingInt(o.heap), 1)];
@@ -254,8 +254,8 @@ fn recordsAscendByHeap(ctx: *Ctx) void {
 }
 
 fn constantObjectsUnbounded(ctx: *Ctx) void {
-    const objects = ctx.rows(.object);
-    const constants = ctx.rows(.constant);
+    const objects = ctx.rows(lw.Object);
+    const constants = ctx.rows(lw.Constant);
     const member = ctx.worker.gpa.alloc(bool, constants.len) catch law.oom();
     defer ctx.worker.gpa.free(member);
     @memset(member, false);

@@ -25,20 +25,20 @@ test "a link's path is read into components, and the connector pane is the funct
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
     defer d.release();
-    try testing.expectEqual(0, d.heldCount(.@"opaque"));
-    const paths = try d.rows(.link_path);
+    try testing.expectEqual(0, internal.storage.heldCount(d, .@"opaque"));
+    const paths = try d.rows(lw.LinkPath);
     try testing.expectEqual(1, paths.len);
-    try testing.expectEqual(lw.links.Path.Base.relative, paths[0].path_base);
+    try testing.expectEqual(lw.LinkPath.Base.relative, paths[0].path_base);
     try testing.expectEqual(2, paths[0].components.count);
     try testing.expect(paths[0].in_vi_lib.set);
-    const texts = try d.rows(.derived_text);
+    const texts = try d.rows(lw.DerivedText);
     try testing.expectEqualStrings("x.lvlib", d.bytes(paths[0].components.nth(1).at(texts).text));
-    const summary = (try d.rows(.summary))[0];
+    const summary = (try d.rows(lw.Summary))[0];
     try testing.expect(summary.connector.is(2));
-    const pane = summary.connector.get(try d.rows(.type_view)).?;
-    const members = pane.members.of(try d.rows(.type_member));
+    const pane = (try d.rows(lw.TypeView))[summary.connector.index().?];
+    const members = pane.members.slice(try d.rows(lw.TypeMember));
     try testing.expectEqual(2, members.len);
     try testing.expect(members[0].type.is(0));
     try testing.expect(members[1].type.is(1));
-    try testing.expectEqual(lw.types.Member.Flags{}, members[0].flags);
+    try testing.expectEqual(lw.TypeMember.Flags{}, members[0].flags);
 }

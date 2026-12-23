@@ -5,8 +5,7 @@
 //! the Zig declaration `x` the C name of the declaration that holds it. An integer constant becomes
 //! a `#define`; an `opaque` or a library struct a handle; an enum with no named values a scalar
 //! typedef; an enum an enumeration; a `packed struct` of booleans a set of flags; an `extern struct`
-//! a struct, and a row of the tables when it declares `meta`. A table whose row struct it shares
-//! with others follows that struct, in table order. The rest is derived: the names of enumeration
+//! a struct, and a row of the tables when it declares `meta`. The rest is derived: the names of enumeration
 //! values and flags, the `LW_T_` values, the row types, and every "name" of the description.
 //!
 //! The declarations are read twice: their types, layouts and values through comptime reflection
@@ -58,8 +57,8 @@
 //!     with each element of an array counted as one, which lw_refusal.field_index and
 //!     lw_extent.field_index hold; an array gives "indices", one per element.
 //!   - A table: "id" its lw_table value, "c_enum" its LW_T_ name, "layer" (stored, derived or
-//!     catalog), "row" the name of its row struct, "row_c_name", "row_size", "shared" when its
-//!     row struct serves other tables too, "key" the fields of its key in part order (lw_find takes
+//!     catalog), "row" the name of its row struct, "row_c_name", "row_size", "key" the fields of
+//!     its key in part order (lw_find takes
 //!     part 1 in the lowest bits, each later part directly above the one before, each as wide as its
 //!     field; a span part is its offset above its length), "sorted" the fields its rows ascend by,
 //!     "placed_fields" whether LW_T_EXTENT places single fields, and "fields". A field of a table
@@ -85,31 +84,12 @@ pub const c_header = "labwright_rsrc.h";
 const metas = schema.all;
 const entries = @typeInfo(c).@"struct".decl_names;
 
-/// DRAFT: Every C declaration in header order: each entry of `c.zig` that is one, and after a struct the
-/// tables that share it as their row, named by their `Table` value.
+/// DRAFT: Every C declaration in header order: each entry of `c.zig` that is one.
 pub const order = blk: {
     @setEvalBranchQuota(1_000_000);
     var out: []const [:0]const u8 = &.{};
     for (entries) |name| {
-        const kind = kindOf(name);
-        if (kind == .skip) continue;
-        out = out ++ .{name};
-        if (kind == .@"struct") for (metas) |m| {
-            if (m.shared and m.row == declared(name)) out = out ++ .{@tagName(m.table)};
-        };
-    }
-    break :blk out;
-};
-
-/// DRAFT: A table whose row struct other tables share: its value, the declaration of its `Meta`, and the
-/// entry of its row struct.
-const Shared = struct { table: []const u8, decl: []const u8, row: []const u8 };
-
-const shared_tables = blk: {
-    @setEvalBranchQuota(1_000_000);
-    var out: []const Shared = &.{};
-    for (metas) |m| {
-        if (m.shared) out = out ++ .{Shared{ .table = @tagName(m.table), .decl = m.decl, .row = apiName(m.row).? }};
+        if (kindOf(name) != .skip) out = out ++ .{name};
     }
     break :blk out;
 };
@@ -118,7 +98,7 @@ comptime {
     @setEvalBranchQuota(1_000_000);
     for (metas) |m| {
         const row = apiName(m.row) orelse @compileError("no entry of c.zig names the row of table " ++ @tagName(m.table));
-        if (!m.shared and !std.mem.eql(u8, row, "lw_" ++ @tagName(m.table))) @compileError("the row of table " ++ @tagName(m.table) ++ " serves it alone, so its entry is lw_" ++ @tagName(m.table) ++ ", not " ++ row);
+        if (!std.mem.eql(u8, row, "lw_" ++ @tagName(m.table))) @compileError("the entry of the row of table " ++ @tagName(m.table) ++ " is lw_" ++ @tagName(m.table) ++ ", not " ++ row);
     }
 }
 
@@ -463,7 +443,7 @@ fn membersOf(arena: std.mem.Allocator, comptime name: []const u8) ![]const [2][]
                 if (@TypeOf(@field(T, d)) == std.meta.FieldEnum(T)) try out.append(arena, .{ d, try std.mem.concat(arena, u8, &.{ prefix, try upper(arena, d) }) });
             }
         },
-        .@"struct", .table => if (@hasDecl(c, name)) inline for (@typeInfo(declared(name)).@"struct".field_names) |f| {
+        .@"struct", .table => inline for (@typeInfo(declared(name)).@"struct".field_names) |f| {
             try out.append(arena, .{ f, name ++ "." ++ f });
         },
         .heading, .constant, .handle, .scalar, .function, .groups, .skip => {},
@@ -575,24 +555,13 @@ fn readDocs(io: std.Io, arena: std.mem.Allocator, path: []const u8) !Docs {
         while (it.next()) |param| try params.append(arena, tree.tokenSlice(param.name_token orelse return error.NoParameterNames));
         try d.params.put(arena, name, params.items);
     }
-    for (shared_tables) |s| {
-        const row = targets.get(s.row) orelse return error.UnknownDeclaration;
-        const scope = try r.members(row);
-        const inner = if (scope) |m| Resolver.child(m, s.decl, false) else null;
-        const meta = inner orelse Resolver.child(row.scope, s.decl, false) orelse return error.UnknownDeclaration;
-        try d.map.put(arena, try tableKey(arena, s.table), try t.translate(meta.scope, try r.doc(meta)));
-    }
     if (failed) return error.DocNamesZig;
     return d;
 }
 
-fn tableKey(arena: std.mem.Allocator, t: []const u8) ![]const u8 {
-    return arena.print("table.{s}", .{t});
-}
-
-/// DRAFT: The doc comment of table `m`: of its `Meta` when it shares its row struct, else of the struct.
-pub fn tableDoc(g: *Gen, comptime m: schema.Entry) ![]const u8 {
-    return if (m.shared) g.doc(try tableKey(g.arena, @tagName(m.table))) else g.doc(comptime apiName(m.row).?);
+/// DRAFT: The doc comment of table `m`: the doc comment of its row struct.
+pub fn tableDoc(g: *Gen, comptime m: schema.Entry) []const u8 {
+    return g.doc(comptime apiName(m.row).?);
 }
 
 fn unquote(s: []const u8) []const u8 {
@@ -611,9 +580,8 @@ fn isNamed(V: type) bool {
     return @typeInfo(V) == .@"struct" and @hasDecl(V, "is_c_name");
 }
 
-/// DRAFT: What the entry `name` of `c.zig` is, or a table sharing its row struct when `name` is a `Table` value.
+/// DRAFT: What the entry `name` of `c.zig` is.
 pub fn kindOf(comptime name: []const u8) Kind {
-    if (!@hasDecl(c, name)) return if (@hasField(Table, name)) .table else @compileError(name ++ " is neither an entry of c.zig nor a table");
     const v = @field(c, name);
     const V = @TypeOf(v);
     if (@typeInfo(V) == .@"enum" and @hasDecl(V, "in_c_header")) return switch (v) {
@@ -644,8 +612,7 @@ pub fn jsonName(comptime name: []const u8) []const u8 {
     return switch (comptime kindOf(name)) {
         .heading, .function, .skip => name,
         .constant, .groups => name["lw_".len..],
-        .table => if (@hasDecl(c, name)) comptime pascal(name["lw_".len..]) else name,
-        .handle, .scalar, .@"enum", .flags, .@"struct" => comptime pascal(name["lw_".len..]),
+        .handle, .table, .scalar, .@"enum", .flags, .@"struct" => comptime pascal(name["lw_".len..]),
     };
 }
 
@@ -892,7 +859,7 @@ fn forwardFor(g: *Gen, T: type) !void {
     }
 }
 
-const markers = [_][]const u8{ "meta", "row_align", "nullable", "table", "span_kind", "span_pool", "empty", "CArray", "boolean_in", "fourcc", "Some", "is_table", "role_unknown", "tables" };
+const markers = [_][]const u8{ "meta", "row_align", "nullable", "table", "span_kind", "span_pool", "empty", "CArray", "boolean_in", "fourcc", "Some", "role_unknown", "tables" };
 
 fn claim(g: *Gen, names: *std.StringHashMapUnmanaged([]const u8), c_name: []const u8, from: []const u8) !void {
     const got = try names.getOrPut(g.arena, c_name);
@@ -913,7 +880,6 @@ fn checkNames(g: *Gen) !void {
             try claim(g, &names, name, name);
             continue;
         }
-        if (kind == .table and !@hasDecl(c, name)) continue;
         if (kind == .constant) {
             try claim(g, &names, try upper(g.arena, name), name);
             continue;
@@ -933,7 +899,6 @@ fn checkNames(g: *Gen) !void {
             const D = @TypeOf(@field(T, d));
             const nested = comptime switch (@typeInfo(D)) {
                 .int, .comptime_int => true,
-                .@"struct" => @hasDecl(D, "is_table"),
                 else => false,
             };
             const alias = comptime D == type or @typeInfo(D) == .@"fn" or (@typeInfo(T) == .@"struct" and @typeInfo(T).@"struct".layout == .@"packed");
@@ -1025,7 +990,7 @@ fn writeHeader(g: *Gen) !void {
             .@"enum" => try writeEnum(g, name),
             .flags => try writeFlags(g, name),
             .@"struct" => try writeStruct(g, name, declared(name)),
-            .table => if (@hasDecl(c, name)) try writeStruct(g, name, declared(name)),
+            .table => try writeStruct(g, name, declared(name)),
             .function => try writeFunction(g, name),
             .groups => {
                 try out.print("\n/* {s}: ", .{name});
@@ -1074,9 +1039,7 @@ fn writeEnum(g: *Gen, comptime name: []const u8) !void {
                 try members.append(g.arena, .{ .decl = try g.arena.print("  /* {s} */", .{firstLine(g.doc(h.?))}), .doc = "" });
                 heading = h;
             }
-            const row_c = try cType(g.arena, m.row);
-            const d = if (m.shared) try g.arena.print("{s}: {s}", .{ row_c, try softText(g.arena, try tableDoc(g, m)) }) else row_c;
-            try members.append(g.arena, .{ .decl = try g.arena.print("  {s}{s},", .{ prefix, try upper(g.arena, unquote(f)) }), .doc = d });
+            try members.append(g.arena, .{ .decl = try g.arena.print("  {s}{s},", .{ prefix, try upper(g.arena, unquote(f)) }), .doc = try cType(g.arena, m.row) });
         }
         try members.append(g.arena, .{ .decl = "", .doc = "" });
         try members.append(g.arena, .{ .decl = "  LW_T_COUNT_", .doc = "" });
@@ -1084,7 +1047,7 @@ fn writeEnum(g: *Gen, comptime name: []const u8) !void {
         inline for (info.field_names, info.field_values, 0..) |f, v, i| {
             const sep = if (i + 1 == info.field_names.len) "" else ",";
             const suffix = comptime marks(T, f);
-            const extra = if (T == lw.container.Rule) try ruleTable(g.arena, @field(T, f)) else "";
+            const extra = if (T == lw.Deviation.Rule) try ruleTable(g.arena, @field(T, f)) else "";
             try members.append(g.arena, .{ .decl = try g.arena.print("  {s}{s} = {d}{s}", .{ prefix, try upper(g.arena, unquote(f)), v, sep }), .doc = try withSuffix(g.arena, g.doc(name ++ "." ++ f), "", try g.arena.print("{s}{s}", .{ extra, suffix })) });
         }
     }
@@ -1093,10 +1056,10 @@ fn writeEnum(g: *Gen, comptime name: []const u8) !void {
     if (T == Table) try writeRowTypes(g);
 }
 
-fn ruleTable(arena: std.mem.Allocator, r: lw.container.Rule) ![]const u8 {
-    inline for (@typeInfo(lw.container.Rule).@"enum".field_names) |f| {
-        if (r == @field(lw.container.Rule, f)) {
-            const t = @field(lw.container.Rule.tables, f) orelse return "";
+fn ruleTable(arena: std.mem.Allocator, r: lw.Deviation.Rule) ![]const u8 {
+    inline for (@typeInfo(lw.Deviation.Rule).@"enum".field_names) |f| {
+        if (r == @field(lw.Deviation.Rule, f)) {
+            const t = @field(lw.Deviation.Rule.tables, f) orelse return "";
             return arena.print(" (rows of LW_T_{s})", .{try upper(arena, @tagName(t))});
         }
     }

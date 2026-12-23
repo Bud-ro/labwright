@@ -16,8 +16,8 @@ const structures = @import("structures.zig");
 const wires = @import("wires.zig");
 const Rect = ObjectGraph.Rect;
 const Role = lw.catalog.Class.Role;
-const Flags = lw.objects.Draw.Flags;
-const Part = lw.objects.Draw.Part;
+const Flags = lw.Draw.Flags;
+const Part = lw.Draw.Part;
 const RowRect = lw.fields.Rect(i32);
 const gpa = storage.gpa;
 const none = schema.none;
@@ -182,7 +182,7 @@ fn reanchor(s: *const State, e: u32) ?Rect {
 
 fn patchAnchors(s: *const State, w: *wires.Built) void {
     for (w.wires.items, w.paths.items) |wire, *path| {
-        for (wire.ends.of(w.ends.items), 0..) |*e, i| {
+        for (w.ends.items[wire.ends.first.index()..][0..wire.ends.count], 0..) |*e, i| {
             const object = e.object.index() orelse continue;
             const anchor = s.attach.anchor(object);
             if (anchor != null and anchor.?.positive()) continue;
@@ -201,12 +201,12 @@ fn patchAnchors(s: *const State, w: *wires.Built) void {
     }
 }
 
-fn visibleWire(s: *const State, w: lw.diagram.Wire) bool {
+fn visibleWire(s: *const State, w: lw.Wire) bool {
     if (s.hidden[w.object.index()]) return false;
     var first: ?Rect = null;
     var count: u32 = 0;
     var distinct = false;
-    for (w.ends.of(s.wires.ends.items)) |e| {
+    for (w.ends.slice(s.wires.ends.items)) |e| {
         var box: ?Rect = null;
         if (e.object.index()) |object| {
             const anchor = s.attach.anchor(object);
@@ -359,7 +359,7 @@ fn borders(s: *State, visible: []const bool) error{OutOfMemory}!void {
         if (!vis) continue;
         const sk = c.facts[w.object.index()].signal_kind orelse continue;
         const d = wires.arrayDims(sk) orelse continue;
-        for (w.ends.of(s.wires.ends.items)) |e| {
+        for (w.ends.slice(s.wires.ends.items)) |e| {
             const object = e.object.index() orelse continue;
             if (s.attach.attachRect(object) == null) continue;
             const t = s.attach.endpointTerminal(object);
@@ -373,7 +373,7 @@ fn borders(s: *State, visible: []const bool) error{OutOfMemory}!void {
     }
     for (s.wires.wires.items, visible) |w, vis| {
         if (!vis) continue;
-        for (w.ends.of(s.wires.ends.items)) |e| {
+        for (w.ends.slice(s.wires.ends.items)) |e| {
             const object = e.object.index() orelse continue;
             if (s.attach.attachRect(object) == null) continue;
             const t = s.attach.endpointTerminal(object);
@@ -413,7 +413,7 @@ fn glyphs(s: *State, owner: []u32) error{OutOfMemory}!void {
     }
 }
 
-fn shellWraps(c: *const ObjectGraph, shell: u32, out: *std.ArrayList(lw.objects.Draw), disabled: bool) error{OutOfMemory}!void {
+fn shellWraps(c: *const ObjectGraph, shell: u32, out: *std.ArrayList(lw.Draw), disabled: bool) error{OutOfMemory}!void {
     var list: std.ArrayList(Rect) = .empty;
     defer list.deinit(gpa);
     try place.wrapRects(c, shell, &list);
@@ -465,11 +465,11 @@ fn rectOf(r: ?Rect) RowRect {
     return .{ .left = x.left, .top = x.top, .right = x.right, .bottom = x.bottom };
 }
 
-fn make(object: u32, flags: Flags, rect: ?Rect) lw.objects.Draw {
+fn make(object: u32, flags: Flags, rect: ?Rect) lw.Draw {
     return .{ .object = .of(object), .flags = flags, .part = .whole, .rect = rectOf(rect), .wire = .none, .glyph = .none, .target = .none, .target_rect = rectOf(null) };
 }
 
-pub fn build(c: *const ObjectGraph, x: *const attach.Index, k: *const constants.Built, w: *wires.Built, terminals: []const lw.diagram.Terminal) error{OutOfMemory}![]lw.objects.Draw {
+pub fn build(c: *const ObjectGraph, x: *const attach.Index, k: *const constants.Built, w: *wires.Built, terminals: []const lw.Terminal) error{OutOfMemory}![]lw.Draw {
     const n = c.objects.len;
     const buf = try gpa.alloc(bool, 4 * n);
     defer gpa.free(buf);
@@ -513,7 +513,7 @@ pub fn build(c: *const ObjectGraph, x: *const attach.Index, k: *const constants.
     var order: std.ArrayList(u32) = .empty;
     defer order.deinit(gpa);
     try byDepth(c, s.keep, &order);
-    var out: std.ArrayList(lw.objects.Draw) = .empty;
+    var out: std.ArrayList(lw.Draw) = .empty;
     errdefer out.deinit(gpa);
     try paintOrder(&s, visible, order.items, owner, &out);
     try annotate(&s, visible, out.items);
@@ -560,11 +560,11 @@ fn byKey(_: void, a: Ranked, b: Ranked) bool {
     return a.key < b.key;
 }
 
-fn rowOf(s: *const State, r: u32) lw.objects.Draw {
+fn rowOf(s: *const State, r: u32) lw.Draw {
     return make(r, s.flags[r], s.rect[r] orelse s.graph.bounds(r));
 }
 
-fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, owner: []const u32, out: *std.ArrayList(lw.objects.Draw)) error{OutOfMemory}!void {
+fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, owner: []const u32, out: *std.ArrayList(lw.Draw)) error{OutOfMemory}!void {
     const c = s.graph;
     var glyphs_of: std.AutoHashMapUnmanaged(u32, std.ArrayList(u32)) = .empty;
     defer {
@@ -581,7 +581,7 @@ fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, 
     defer appearance.deinit(gpa);
     for (s.wires.wires.items, visible) |w, v| {
         if (!v) continue;
-        for (w.ends.of(s.wires.ends.items)) |e| {
+        for (w.ends.slice(s.wires.ends.items)) |e| {
             const object = e.object.index() orelse continue;
             const t = s.attach.endpointTerminal(object);
             if (t == none or !s.flags[t].wire_terminal) continue;
@@ -627,7 +627,7 @@ fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, 
     for (depth_order) |r| if (captioned(s, r)) try out.append(gpa, partRow(s, r, .text));
 }
 
-fn rankedPhase(s: *const State, visible: []const bool, depth_order: []const u32, appearance: *const std.AutoHashMapUnmanaged(u32, u32), ranked: *std.ArrayList(Ranked), phase: Phase, part: Part, out: *std.ArrayList(lw.objects.Draw)) error{OutOfMemory}!void {
+fn rankedPhase(s: *const State, visible: []const bool, depth_order: []const u32, appearance: *const std.AutoHashMapUnmanaged(u32, u32), ranked: *std.ArrayList(Ranked), phase: Phase, part: Part, out: *std.ArrayList(lw.Draw)) error{OutOfMemory}!void {
     const c = s.graph;
     ranked.clearRetainingCapacity();
     for (depth_order) |r| {
@@ -643,7 +643,7 @@ fn rankedPhase(s: *const State, visible: []const bool, depth_order: []const u32,
     for (ranked.items) |x| try out.append(gpa, partRow(s, x.row, part));
 }
 
-fn partRow(s: *const State, r: u32, part: Part) lw.objects.Draw {
+fn partRow(s: *const State, r: u32, part: Part) lw.Draw {
     var row = rowOf(s, r);
     row.part = part;
     return row;
@@ -665,13 +665,13 @@ fn arrowed(c: *const ObjectGraph, r: u32) bool {
     return c.bounds(r) != null and arrowTarget(c, r) != null;
 }
 
-fn annotate(s: *const State, visible: []const bool, out: []lw.objects.Draw) error{OutOfMemory}!void {
+fn annotate(s: *const State, visible: []const bool, out: []lw.Draw) error{OutOfMemory}!void {
     const c = s.graph;
-    var square: std.AutoHashMapUnmanaged(RowRect, lw.fields.Ref(.wire)) = .empty;
+    var square: std.AutoHashMapUnmanaged(RowRect, lw.fields.Ref(lw.Wire)) = .empty;
     defer square.deinit(gpa);
     for (s.wires.wires.items, visible, 0..) |w, v, wi| {
         if (!v) continue;
-        for (w.ends.of(s.wires.ends.items)) |e| {
+        for (w.ends.slice(s.wires.ends.items)) |e| {
             const object = e.object.index() orelse continue;
             if (!e.flags.has_anchor) continue;
             if (e.anchor.right -% e.anchor.left <= 0 and e.anchor.bottom -% e.anchor.top <= 0) continue;

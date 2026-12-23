@@ -58,18 +58,18 @@ test "short-text labels, string ranges and a foreign call's library path are rea
     try h.end();
     const d = try image(h.b.items, null);
     defer d.release();
-    const ss = try d.rows(.structure);
-    const rs = try d.rows(.case_range);
-    const ks = try d.rows(.constant);
-    const ns = try d.rows(.node);
-    const texts = try d.rows(.derived_text);
+    const ss = try d.rows(lw.Structure);
+    const rs = try d.rows(lw.CaseRange);
+    const ks = try d.rows(lw.Constant);
+    const ns = try d.rows(lw.Node);
+    const texts = try d.rows(lw.DerivedText);
     try testing.expectEqualStrings("True", d.bytes(ss[0].label));
     try testing.expectEqualStrings("a", d.bytes(rs[0].text));
     try testing.expectEqualStrings("c", d.bytes(rs[0].high_text));
     try testing.expectEqualStrings("n1", d.bytes(ks[0].label));
     for (ns) |n| {
         if (n.kind != .foreign_call) continue;
-        try testing.expectEqual(lw.links.Path.Base.absolute, n.path_base);
+        try testing.expectEqual(lw.LinkPath.Base.absolute, n.path_base);
         try testing.expectEqual(2, n.path_components.count);
         try testing.expectEqualStrings("x.d", d.bytes(n.path_components.nth(1).at(texts).text));
     }
@@ -130,27 +130,27 @@ test "a panel label carries its mode, flags and font runs; a tip strip's first s
     try fp.end();
     const d = try image(bd.b.items, fp.b.items);
     defer d.release();
-    const objects = try d.rows(.object);
+    const objects = try d.rows(lw.Object);
     const row = struct {
-        fn of(os: []const lw.objects.Object, oid: u32) u32 {
+        fn of(os: []const lw.Object, oid: u32) u32 {
             for (os, 0..) |o, r| if (o.oid == oid) return @intCast(r);
             return none;
         }
     };
     const control = row.of(objects, 101);
     const label = row.of(objects, 102);
-    const labels = try d.rows(.label);
+    const labels = try d.rows(lw.Label);
     try testing.expectEqual(1, labels.len);
     try testing.expect(labels[0].object.is(label));
     try testing.expect(labels[0].owner.is(control));
-    try testing.expectEqual(lw.objects.Label.Flags{ .hidden = true, .centered = true, .inset = true }, labels[0].flags);
+    try testing.expectEqual(lw.Label.Flags{ .hidden = true, .centered = true, .inset = true }, labels[0].flags);
     try testing.expect(labels[0].font == .none);
-    const runs = try d.rows(.text_run);
+    const runs = try d.rows(lw.TextRun);
     try testing.expectEqual(1, labels[0].runs.count);
     try testing.expectEqual(run_start, labels[0].runs.first.at(runs).start);
-    const texts = try d.rows(.object_text);
+    const texts = try d.rows(lw.ObjectText);
     const other = row.of(objects, 104);
-    const Want = struct { object: u32, kind: lw.objects.Text.Kind, text: []const u8 };
+    const Want = struct { object: u32, kind: lw.ObjectText.Kind, text: []const u8 };
     const want = [_]Want{ .{ .object = control, .kind = .help, .text = "what it does" }, .{ .object = control, .kind = .tip, .text = "a tip" }, .{ .object = other, .kind = .listed, .text = "a frame name" }, .{ .object = other, .kind = .tip, .text = "only a tip" } };
     try testing.expectEqual(want.len, texts.len);
     for (want, texts) |w, t| {
@@ -158,10 +158,10 @@ test "a panel label carries its mode, flags and font runs; a tip strip's first s
         try testing.expectEqual(w.kind, t.kind);
         try testing.expectEqualStrings(w.text, d.bytes(t.text));
     }
-    const summary = try d.rows(.summary);
+    const summary = try d.rows(lw.Summary);
     try testing.expect(summary[0].panel.is(row.of(objects, 100)));
     try testing.expect(summary[0].diagram == .none);
-    const ds = try d.rows(.draw);
+    const ds = try d.rows(lw.Draw);
     var seen_control = false;
     for (ds) |x| {
         try testing.expect(!x.object.is(label));

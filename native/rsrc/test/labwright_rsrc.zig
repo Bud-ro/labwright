@@ -12,18 +12,18 @@ test "the public module reads tables of every layer, texts in UTF-8 and the head
     defer gpa.free(img);
     const d = try lw.Doc.parse(img);
     defer d.release();
-    try testing.expectEqual(1, d.rows(.file).len);
-    const summary = (try d.rows(.summary))[0];
+    try testing.expectEqual(1, (try d.rows(lw.File)).len);
+    const summary = (try d.rows(lw.Summary))[0];
     try testing.expectEqualStrings("Caf\xc3\xa9", try d.text(summary.title));
     try testing.expectEqualStrings("Caf\xe9", d.bytes(summary.title));
-    try testing.expectEqual(0, (try d.rows(.node)).len);
-    try testing.expectEqual(1, @backingInt(lw.diagram.Node.Kind.primitive));
-    try testing.expectEqual(lw.container.Fault.Reason.older_form_not_derived, lw.container.Fault.Reason.older_form_not_derived);
-    try testing.expectEqual(0x80000000, @as(u32, @bitCast(lw.sections.SaveRecord.StatusFlags{ .broken_polymorphic_vi = true })));
-    const primitives = lw.catalog.rows(.primitive);
-    try testing.expectEqual(primitives[5].id, (lw.catalog.find(.primitive, .{ .id = primitives[5].id })).?.id);
-    const objects = try d.rows(.object);
-    for (objects) |o| try testing.expect((lw.catalog.find(.class, .{ .code = o.class_code, .heap = o.heap })) != null or o.role == .unknown);
+    try testing.expectEqual(0, (try d.rows(lw.Node)).len);
+    try testing.expectEqual(1, @backingInt(lw.Node.Kind.primitive));
+    try testing.expectEqual(lw.Fault.Reason.older_form_not_derived, lw.Fault.Reason.older_form_not_derived);
+    try testing.expectEqual(0x80000000, @as(u32, @bitCast(lw.SaveRecord.StatusFlags{ .broken_polymorphic_vi = true })));
+    const primitives = lw.catalog.rows(lw.catalog.Primitive);
+    try testing.expectEqual(primitives[5].id, (lw.catalog.find(lw.catalog.Primitive, .{ .id = primitives[5].id })).?.id);
+    const objects = try d.rows(lw.Object);
+    for (objects) |o| try testing.expect((lw.catalog.find(lw.catalog.Class, .{ .code = o.class_code, .heap = o.heap })) != null or o.role == .unknown);
     try testing.expectEqual(null, d.open(.of(0)));
     try testing.expectEqual(lw.Edit.Status.truncated, internal.c.status(error.Truncated));
 }

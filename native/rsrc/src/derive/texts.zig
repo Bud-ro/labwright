@@ -9,7 +9,7 @@ const ObjectGraph = @import("ObjectGraph.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
 const Span = lw.fields.Span;
-const Kind = lw.objects.Text.Kind;
+const Kind = lw.ObjectText.Kind;
 const gpa = storage.gpa;
 const none = lw.schema.none;
 
@@ -44,9 +44,9 @@ const RunSpan = struct { first: u32, count: u32 };
 const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false, first: usize = 0, start: u32 = 0, font: u32 = 0, color: ?u32 = null };
 
 pub const Built = struct {
-    texts: []lw.objects.Text,
-    labels: []lw.objects.Label,
-    runs: []lw.objects.TextRun,
+    texts: []lw.ObjectText,
+    labels: []lw.Label,
+    runs: []lw.TextRun,
 
     pub fn deinit(o: *Built) void {
         gpa.free(o.texts);
@@ -185,7 +185,7 @@ const Walk = struct {
     }
 };
 
-pub fn isLabel(o: lw.objects.Object) bool {
+pub fn isLabel(o: lw.Object) bool {
     return switch (o.heap) {
         .diagram => switch (cat.diagramClass(@backingInt(o.class_code))) {
             .text_label, .case_selector_label => true,
@@ -195,16 +195,16 @@ pub fn isLabel(o: lw.objects.Object) bool {
     };
 }
 
-fn fontTable(doc: *const lw.Doc) ?lw.sections.FontTable {
-    for (doc.held(.section)) |s| {
+fn fontTable(doc: *const lw.Doc) ?lw.FontTable {
+    for (storage.held(doc, lw.Section)) |s| {
         if (s.tag != codes.tagOf(.FTAB)) continue;
         if (s.body_table != .font_table) return null;
-        return s.body.at(doc.held(.font_table));
+        return s.body.at(storage.held(doc, lw.FontTable));
     }
     return null;
 }
 
-fn fontRow(table: ?lw.sections.FontTable, font_id: u32) lw.fields.Optional(lw.fields.Ref(.font)) {
+fn fontRow(table: ?lw.FontTable, font_id: u32) lw.fields.Optional(lw.fields.Ref(lw.Font)) {
     const t = table orelse return .none;
     const index = @as(u64, font_id) + font_id_bias;
     return if (index < t.fonts.count) .of(t.fonts.first.index() + @as(u32, @intCast(index))) else .none;
@@ -285,9 +285,9 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
     @memset(tip_slots, 0);
     var w: Walk = .{ .c = c, .runs_of = runs_of, .mode_of = mode_of, .role_of = role_of, .tip_slots = tip_slots, .walk = .{ .records = c.records } };
     defer w.deinit();
-    const heaps = doc.held(.heap);
+    const heaps = storage.held(doc, lw.Heap);
     for (codes.heap_tags) |tag| {
-        for (doc.held(.section)) |s| {
+        for (storage.held(doc, lw.Section)) |s| {
             if (s.tag != tag or s.body_table != .heap) continue;
             const h = s.body.at(heaps);
             try w.heap(h.records.first.index(), h.records.count);
@@ -296,22 +296,22 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
     try bubble(c, w.found.items);
     try items(c, &w.found);
     std.mem.sort(Found, w.found.items, {}, byObject);
-    var texts: std.ArrayList(lw.objects.Text) = .empty;
+    var texts: std.ArrayList(lw.ObjectText) = .empty;
     errdefer texts.deinit(gpa);
     for (w.found.items) |f| {
         if (f.object == none) continue;
         try texts.append(gpa, .{ .object = .of(f.object), .kind = f.kind, .text = .of(f.text) });
     }
     const table = fontTable(doc);
-    const fonts = doc.held(.font);
-    var labels: std.ArrayList(lw.objects.Label) = .empty;
+    const fonts = storage.held(doc, lw.Font);
+    var labels: std.ArrayList(lw.Label) = .empty;
     errdefer labels.deinit(gpa);
-    var runs: std.ArrayList(lw.objects.TextRun) = .empty;
+    var runs: std.ArrayList(lw.TextRun) = .empty;
     errdefer runs.deinit(gpa);
     for (c.objects, 0..) |o, ri| {
         if (!isLabel(o)) continue;
         const r: u32 = @intCast(ri);
-        var flags: lw.objects.Label.Flags = .{};
+        var flags: lw.Label.Flags = .{};
         if (cat.diagramClass(@backingInt(o.class_code)) == .text_label) {
             flags.hidden = o.flags.label_hidden;
             flags.no_backing = o.flags.label_no_backing;
@@ -322,7 +322,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
         const own = runs_of[r];
         const first: u32 = @intCast(runs.items.len);
         for (w.runs.items[own.first..][0..own.count]) |run| try runs.append(gpa, .{ .start = run.start, .font = fontRow(table, run.font), .color = .from(run.color) });
-        const font: lw.fields.Optional(lw.fields.Ref(.font)) = if (own.count != 0) runs.items[first].font else .none;
+        const font: lw.fields.Optional(lw.fields.Ref(lw.Font)) = if (own.count != 0) runs.items[first].font else .none;
         if (font.value()) |f| flags.bold = f.at(fonts).weight == bold_weight;
         try labels.append(gpa, .{ .object = .of(r), .owner = .of(@backingInt(o.parent)), .flags = flags, .font = font, .runs = .{ .first = .of(first), .count = own.count }, .part_role = .from(role_of[r]) });
     }
