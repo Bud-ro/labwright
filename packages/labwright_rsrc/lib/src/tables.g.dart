@@ -2331,7 +2331,8 @@ mixin _LwDocumentTables {
   /// The file as a whole; one row.
   ///
   /// Offsets, sizes, the second copy of the header and all padding are not stored: [LwDocument.emit]
-  /// works them out.
+  /// works them out. The body of a UCRF section, and of each VINS section but the one of lowest id, is a
+  /// whole file: [LwDocument.inner] gives its document.
   ///
   /// File layout: the RSRC image starts at imageAt of the bytes given to [LwDocument.parse] or
   /// [LwDocument.parsePng]. Its first 32 bytes are the header. The first section starts at offset 32 of
@@ -2357,6 +2358,8 @@ mixin _LwDocumentTables {
   LwSectionRows get sections => _table(LwTable.sections, LwSectionRows.rowSize, LwSectionRows._);
 
   /// The body of a section the reader does not read.
+  ///
+  /// The sections of many tags have their body here: see [LwTagRows.bodyTable].
   LwOpaqueRows get opaques => _table(LwTable.opaques, LwOpaqueRows.rowSize, LwOpaqueRows._);
 
   /// A place where the file does not hold what a rule of the format implies.
@@ -2372,6 +2375,8 @@ mixin _LwDocumentTables {
   LwTextRows get texts => _table(LwTable.texts, LwTextRows.rowSize, LwTextRows._);
 
   /// One heap: the records of a block diagram or a front panel.
+  ///
+  /// The body of a BDHb or FPHb section.
   LwHeapRows get heaps => _table(LwTable.heaps, LwHeapRows.rowSize, LwHeapRows._);
 
   /// One record of a heap.
@@ -2413,13 +2418,18 @@ mixin _LwDocumentTables {
 
   /// One pool of type descriptors.
   ///
-  /// Type index i of the pool is row types_first + i of [LwTable.types].
+  /// Type index i of the pool is row types_first + i of [LwTable.types]. The body of a VCTP section is
+  /// one pool.
   LwTypePoolRows get typePools => _table(LwTable.typePools, LwTypePoolRows.rowSize, LwTypePoolRows._);
 
   /// One type descriptor.
+  ///
+  /// An [LwTypePoolRows] owns it through [LwTypePoolRows.typesFirst].
   LwTypeRows get types => _table(LwTable.types, LwTypeRows.rowSize, LwTypeRows._);
 
   /// Which top-level types have a default value in the data space, and how it is stored.
+  ///
+  /// The body of a TM80 section.
   ///
   /// File layout: in [LwTypeMapForm.indexed], packed words (see Flattened values): the entry count,
   /// firstPosition, then each entry's flags. In [LwTypeMapForm.inline], a zero u16, a u16 count, that
@@ -2432,15 +2442,20 @@ mixin _LwDocumentTables {
       _table(LwTable.typeMapEntries, LwTypeMapEntryRows.rowSize, LwTypeMapEntryRows._);
 
   /// Where the types that heap objects name begin.
+  ///
+  /// The body of a DTHP section.
   LwHeapTypeListRows get heapTypeLists =>
       _table(LwTable.heapTypeLists, LwHeapTypeListRows.rowSize, LwHeapTypeListRows._);
 
   /// The default values of a data space.
+  ///
+  /// The body of a DFDS section.
   LwDataSpaceRows get dataSpaces => _table(LwTable.dataSpaces, LwDataSpaceRows.rowSize, LwDataSpaceRows._);
 
   /// One default value of a type-map entry, flattened by the entry's type.
   ///
-  /// What an entry stores, by its flags, first match:.
+  /// An [LwDataSpaceRows] owns it through [LwDataSpaceRows.slotsFirst]. What an entry stores, by its
+  /// flags, first match:.
   ///
   /// 1. [LwTypeMapFlags.bit3], [LwTypeMapFlags.bit10] or [LwTypeMapFlags.bit11]: nothing, and it has no
   /// slot;.
@@ -2459,7 +2474,8 @@ mixin _LwDocumentTables {
 
   /// One list of the file's links.
   ///
-  /// The links of a list are consecutive rows, and the lists cover [LwTable.links] in order.
+  /// The links of a list are consecutive rows, and the lists cover [LwTable.links] in order. The body of
+  /// a LIbd, LIds, LIfp or LIvi section.
   LwLinkListRows get linkLists => _table(LwTable.linkLists, LwLinkListRows.rowSize, LwLinkListRows._);
 
   /// One thing the file depends on: a VI it calls, a shared library, a LabVIEW class and the like.
@@ -2473,9 +2489,13 @@ mixin _LwDocumentTables {
   LwLinkPartRows get linkParts => _table(LwTable.linkParts, LwLinkPartRows.rowSize, LwLinkPartRows._);
 
   /// A section made of texts.
+  ///
+  /// The sections of many tags are text blocks: see [LwTagRows.bodyTable].
   LwTextBlockRows get textBlocks => _table(LwTable.textBlocks, LwTextBlockRows.rowSize, LwTextBlockRows._);
 
   /// A section made of numbers: tables of object ids, small fixed records, counted lists.
+  ///
+  /// The sections of many tags are number blocks: see [LwTagRows.bodyTable].
   LwNumberBlockRows get numberBlocks => _table(LwTable.numberBlocks, LwNumberBlockRows.rowSize, LwNumberBlockRows._);
 
   /// One record of a number block of form [LwNumberForm.records] or [LwNumberForm.scopes].
@@ -2485,19 +2505,27 @@ mixin _LwDocumentTables {
   /// A section of 16-byte digests.
   ///
   /// What a digest is computed from is not established. The first digest of a BDPW section is observed to
-  /// be the MD5 digest of no bytes in most files.
+  /// be the MD5 digest of no bytes in most files. The body of a BDPW, CCSG, OBSG, RTSG or SCSR section.
   LwDigestRows get digests => _table(LwTable.digests, LwDigestRows.rowSize, LwDigestRows._);
 
   /// A version record: the version of LabVIEW that saved the file, or of a part of it.
+  ///
+  /// The body of a vers section.
   LwVersionRows get versions => _table(LwTable.versions, LwVersionRows.rowSize, LwVersionRows._);
 
   /// The save record: a version word, the VI's kind, its settings and its status bits.
+  ///
+  /// The body of an LVSR section.
   LwSaveRecordRows get saveRecords => _table(LwTable.saveRecords, LwSaveRecordRows.rowSize, LwSaveRecordRows._);
 
   /// The revision history record.
+  ///
+  /// The body of a HIST section.
   LwHistoryRows get histories => _table(LwTable.histories, LwHistoryRows.rowSize, LwHistoryRows._);
 
   /// The font table that the heaps' text runs name fonts from.
+  ///
+  /// The body of an FTAB section.
   LwFontTableRows get fontTables => _table(LwTable.fontTables, LwFontTableRows.rowSize, LwFontTableRows._);
 
   /// One font of a font table.
@@ -2520,16 +2548,19 @@ mixin _LwDocumentTables {
   LwTypeRefRows get typeRefs => _table(LwTable.typeRefs, LwTypeRefRows.rowSize, LwTypeRefRows._);
 
   /// A 32 by 32 icon of palette indices, rows top to bottom.
+  ///
+  /// The body of an ICON, icl4 or icl8 section.
   LwIconRows get icons => _table(LwTable.icons, LwIconRows.rowSize, LwIconRows._);
 
   /// A data-space image.
   ///
-  /// The head repeats the geometry and holds zero words; [LwDocument.emit] writes those.
+  /// The head repeats the geometry and holds zero words; [LwDocument.emit] writes those. The body of a
+  /// DSIM section.
   LwImageRows get images => _table(LwTable.images, LwImageRows.rowSize, LwImageRows._);
 
   /// A PNG or MNG stream.
   ///
-  /// Its signature, chunk lengths and checksums are not stored.
+  /// Its signature, chunk lengths and checksums are not stored. The body of an MNGI section.
   LwPictureRows get pictures => _table(LwTable.pictures, LwPictureRows.rowSize, LwPictureRows._);
 
   /// One chunk of a picture after its header.
@@ -2541,7 +2572,7 @@ mixin _LwDocumentTables {
   /// The regions are classed as machine code and data for the architecture; the reader frames every
   /// count, offset and word around them, and does not interpret them. Integers in the file are
   /// little-endian, except `architecture`, and so are those of the imports and fixups. Offsets are from
-  /// the start of the section.
+  /// the start of the section. The body of a VICD section.
   ///
   /// File layout: the header is five words, unknown0, architecture, tableAt, unknown12 and unknown16, and
   /// the characters "code". [LwCodeForm.regions] and [LwCodeForm.lists] are read for the architectures
@@ -2596,11 +2627,15 @@ mixin _LwDocumentTables {
   LwTagStoreRows get tagStores => _table(LwTable.tagStores, LwTagStoreRows.rowSize, LwTagStoreRows._);
 
   /// One name and value tag: a name and a flattened variant.
+  ///
+  /// An [LwTagStoreRows] owns it through [LwTagStoreRows.entriesFirst].
   LwTagEntryRows get tagEntries => _table(LwTable.tagEntries, LwTagEntryRows.rowSize, LwTagEntryRows._);
 
   /// A flattened variant: the version word of the LabVIEW version that flattened it, its own types, the
   /// value of its top-level type flattened by that type, and its attributes, each a u32-counted name and
   /// a variant.
+  ///
+  /// The body of an "STR " section outside a VI library.
   LwVariantRows get variants => _table(LwTable.variants, LwVariantRows.rowSize, LwVariantRows._);
 
   /// The icon editor's document, as a VI keeps it in its tag NI_IconEditor: the bytes of a string variant
@@ -2639,14 +2674,15 @@ mixin _LwDocumentTables {
   /// Print settings.
   ///
   /// Integers and floats in the file are little-endian, except unknown40 and unknown44. The printable
-  /// area in points over 72, plus the margins, is the paper's size in inches.
+  /// area in points over 72, plus the margins, is the paper's size in inches. The body of a "PRT "
+  /// section.
   ///
   /// File layout: 28 zero bytes follow unknown44, and 8 follow unknown116.
   LwPrintRows get prints => _table(LwTable.prints, LwPrintRows.rowSize, LwPrintRows._);
 
   /// A Windows enhanced metafile.
   ///
-  /// Integers in the file are little-endian.
+  /// Integers in the file are little-endian. The body of a WEMF section.
   LwMetafileRows get metafiles => _table(LwTable.metafiles, LwMetafileRows.rowSize, LwMetafileRows._);
 
   /// One record of a metafile after its header.
@@ -6433,7 +6469,8 @@ enum LwPrimitive {
 /// The file as a whole; one row.
 ///
 /// Offsets, sizes, the second copy of the header and all padding are not stored: [LwDocument.emit]
-/// works them out.
+/// works them out. The body of a UCRF section, and of each VINS section but the one of lowest id, is a
+/// whole file: [LwDocument.inner] gives its document.
 ///
 /// File layout: the RSRC image starts at imageAt of the bytes given to [LwDocument.parse] or
 /// [LwDocument.parsePng]. Its first 32 bytes are the header. The first section starts at offset 32 of
@@ -6616,6 +6653,8 @@ final class LwSectionBuilder extends LwSectionRows {
 }
 
 /// The body of a section the reader does not read.
+///
+/// The sections of many tags have their body here: see [LwTagRows.bodyTable].
 final class LwOpaqueRows extends LwRows {
   LwOpaqueRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -6794,6 +6833,8 @@ final class LwTextBuilder extends LwTextRows {
 }
 
 /// One heap: the records of a block diagram or a front panel.
+///
+/// The body of a BDHb or FPHb section.
 final class LwHeapRows extends LwRows {
   LwHeapRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -7001,7 +7042,8 @@ final class LwItemBuilder extends LwItemRows {
 
 /// One pool of type descriptors.
 ///
-/// Type index i of the pool is row types_first + i of [LwTable.types].
+/// Type index i of the pool is row types_first + i of [LwTable.types]. The body of a VCTP section is
+/// one pool.
 final class LwTypePoolRows extends LwRows {
   LwTypePoolRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -7074,6 +7116,8 @@ final class LwTypePoolBuilder extends LwTypePoolRows {
 }
 
 /// One type descriptor.
+///
+/// An [LwTypePoolRows] owns it through [LwTypePoolRows.typesFirst].
 final class LwTypeRows extends LwRows {
   LwTypeRows._(LwDocument? document, _Rows rows)
     : _u8 = rows.bytes,
@@ -7209,6 +7253,8 @@ final class LwTypeBuilder extends LwTypeRows {
 
 /// Which top-level types have a default value in the data space, and how it is stored.
 ///
+/// The body of a TM80 section.
+///
 /// File layout: in [LwTypeMapForm.indexed], packed words (see Flattened values): the entry count,
 /// firstPosition, then each entry's flags. In [LwTypeMapForm.inline], a zero u16, a u16 count, that
 /// many type descriptors in the inline grammar, then packed words: the entry count and each entry's
@@ -7326,6 +7372,8 @@ final class LwTypeMapEntryBuilder extends LwTypeMapEntryRows {
 }
 
 /// Where the types that heap objects name begin.
+///
+/// The body of a DTHP section.
 final class LwHeapTypeListRows extends LwRows {
   LwHeapTypeListRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -7410,6 +7458,8 @@ final class LwHeapTypeListBuilder extends LwHeapTypeListRows {
 }
 
 /// The default values of a data space.
+///
+/// The body of a DFDS section.
 final class LwDataSpaceRows extends LwRows {
   LwDataSpaceRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -7466,7 +7516,8 @@ final class LwDataSpaceBuilder extends LwDataSpaceRows {
 
 /// One default value of a type-map entry, flattened by the entry's type.
 ///
-/// What an entry stores, by its flags, first match:.
+/// An [LwDataSpaceRows] owns it through [LwDataSpaceRows.slotsFirst]. What an entry stores, by its
+/// flags, first match:.
 ///
 /// 1. [LwTypeMapFlags.bit3], [LwTypeMapFlags.bit10] or [LwTypeMapFlags.bit11]: nothing, and it has no
 /// slot;.
@@ -7539,7 +7590,8 @@ final class LwDataSlotBuilder extends LwDataSlotRows {
 
 /// One list of the file's links.
 ///
-/// The links of a list are consecutive rows, and the lists cover [LwTable.links] in order.
+/// The links of a list are consecutive rows, and the lists cover [LwTable.links] in order. The body of
+/// a LIbd, LIds, LIfp or LIvi section.
 final class LwLinkListRows extends LwRows {
   LwLinkListRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -7759,6 +7811,8 @@ final class LwLinkPartBuilder extends LwLinkPartRows {
 }
 
 /// A section made of texts.
+///
+/// The sections of many tags are text blocks: see [LwTagRows.bodyTable].
 final class LwTextBlockRows extends LwRows {
   LwTextBlockRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -7858,6 +7912,8 @@ final class LwTextBlockBuilder extends LwTextBlockRows {
 }
 
 /// A section made of numbers: tables of object ids, small fixed records, counted lists.
+///
+/// The sections of many tags are number blocks: see [LwTagRows.bodyTable].
 final class LwNumberBlockRows extends LwRows {
   LwNumberBlockRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -8000,7 +8056,7 @@ final class LwNumberRecordBuilder extends LwNumberRecordRows {
 /// A section of 16-byte digests.
 ///
 /// What a digest is computed from is not established. The first digest of a BDPW section is observed to
-/// be the MD5 digest of no bytes in most files.
+/// be the MD5 digest of no bytes in most files. The body of a BDPW, CCSG, OBSG, RTSG or SCSR section.
 final class LwDigestRows extends LwRows {
   LwDigestRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -8085,6 +8141,8 @@ final class LwDigestBuilder extends LwDigestRows {
 }
 
 /// A version record: the version of LabVIEW that saved the file, or of a part of it.
+///
+/// The body of a vers section.
 final class LwVersionRows extends LwRows {
   LwVersionRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -8161,6 +8219,8 @@ final class LwVersionBuilder extends LwVersionRows {
 }
 
 /// The save record: a version word, the VI's kind, its settings and its status bits.
+///
+/// The body of an LVSR section.
 final class LwSaveRecordRows extends LwRows {
   LwSaveRecordRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -8387,6 +8447,8 @@ final class LwSaveRecordBuilder extends LwSaveRecordRows {
 }
 
 /// The revision history record.
+///
+/// The body of a HIST section.
 final class LwHistoryRows extends LwRows {
   LwHistoryRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -8466,6 +8528,8 @@ final class LwHistoryBuilder extends LwHistoryRows {
 }
 
 /// The font table that the heaps' text runs name fonts from.
+///
+/// The body of an FTAB section.
 final class LwFontTableRows extends LwRows {
   LwFontTableRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -8700,6 +8764,8 @@ final class LwTypeRefBuilder extends LwTypeRefRows {
 }
 
 /// A 32 by 32 icon of palette indices, rows top to bottom.
+///
+/// The body of an ICON, icl4 or icl8 section.
 final class LwIconRows extends LwRows {
   LwIconRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -8756,7 +8822,8 @@ final class LwIconBuilder extends LwIconRows {
 
 /// A data-space image.
 ///
-/// The head repeats the geometry and holds zero words; [LwDocument.emit] writes those.
+/// The head repeats the geometry and holds zero words; [LwDocument.emit] writes those. The body of a
+/// DSIM section.
 final class LwImageRows extends LwRows {
   LwImageRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -8888,7 +8955,7 @@ final class LwImageBuilder extends LwImageRows {
 
 /// A PNG or MNG stream.
 ///
-/// Its signature, chunk lengths and checksums are not stored.
+/// Its signature, chunk lengths and checksums are not stored. The body of an MNGI section.
 final class LwPictureRows extends LwRows {
   LwPictureRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -9077,7 +9144,7 @@ final class LwPictureChunkBuilder extends LwPictureChunkRows {
 /// The regions are classed as machine code and data for the architecture; the reader frames every
 /// count, offset and word around them, and does not interpret them. Integers in the file are
 /// little-endian, except `architecture`, and so are those of the imports and fixups. Offsets are from
-/// the start of the section.
+/// the start of the section. The body of a VICD section.
 ///
 /// File layout: the header is five words, unknown0, architecture, tableAt, unknown12 and unknown16, and
 /// the characters "code". [LwCodeForm.regions] and [LwCodeForm.lists] are read for the architectures
@@ -9501,6 +9568,8 @@ final class LwTagStoreBuilder extends LwTagStoreRows {
 }
 
 /// One name and value tag: a name and a flattened variant.
+///
+/// An [LwTagStoreRows] owns it through [LwTagStoreRows.entriesFirst].
 final class LwTagEntryRows extends LwRows {
   LwTagEntryRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -9557,6 +9626,8 @@ final class LwTagEntryBuilder extends LwTagEntryRows {
 /// A flattened variant: the version word of the LabVIEW version that flattened it, its own types, the
 /// value of its top-level type flattened by that type, and its attributes, each a u32-counted name and
 /// a variant.
+///
+/// The body of an "STR " section outside a VI library.
 final class LwVariantRows extends LwRows {
   LwVariantRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -9988,7 +10059,8 @@ final class LwIconLayerBuilder extends LwIconLayerRows {
 /// Print settings.
 ///
 /// Integers and floats in the file are little-endian, except unknown40 and unknown44. The printable
-/// area in points over 72, plus the margins, is the paper's size in inches.
+/// area in points over 72, plus the margins, is the paper's size in inches. The body of a "PRT "
+/// section.
 ///
 /// File layout: 28 zero bytes follow unknown44, and 8 follow unknown116.
 final class LwPrintRows extends LwRows {
@@ -10143,7 +10215,7 @@ final class LwPrintBuilder extends LwPrintRows {
 
 /// A Windows enhanced metafile.
 ///
-/// Integers in the file are little-endian.
+/// Integers in the file are little-endian. The body of a WEMF section.
 final class LwMetafileRows extends LwRows {
   LwMetafileRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),

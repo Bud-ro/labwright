@@ -1508,7 +1508,8 @@ typedef enum lw_wrapper : uint16_t {
 } lw_wrapper;
 
 /* The file as a whole; one row. Offsets, sizes, the second copy of the header and all padding are not
- * stored: lw_emit works them out.
+ * stored: lw_emit works them out. The body of a UCRF section, and of each VINS section but the one of
+ * lowest id, is a whole file: lw_inner gives its document.
  *
  * File layout: the RSRC image starts at image_at of the bytes given to lw_parse or lw_parse_png. Its
  * first 32 bytes are the header. The first section starts at offset 32 of the image, plus the length of
@@ -1551,7 +1552,8 @@ typedef struct lw_section {
                             document that hold a file, in section order; lw_inner gives that file */
 } lw_section;
 
-/* The body of a section the reader does not read. */
+/* The body of a section the reader does not read. The sections of many tags have their body here: see
+ * lw_tag.body_table. */
 typedef struct lw_opaque {
   lw_span bytes;   /* undecoded: the section's body */
 } lw_opaque;
@@ -1577,7 +1579,7 @@ typedef struct lw_text {
 
 /* ---- STORED: the heaps ---------------------------------------------------------------- */
 
-/* One heap: the records of a block diagram or a front panel. */
+/* One heap: the records of a block diagram or a front panel. The body of a BDHb or FPHb section. */
 typedef struct lw_heap {
   lw_section_row section;
   lw_record_row records_first; /* its records, in file order */
@@ -1670,7 +1672,8 @@ typedef enum lw_type_grammar : uint32_t {
                                  enumeration none; the top-level list's count and indices are packed words */
 } lw_type_grammar;
 
-/* One pool of type descriptors. Type index i of the pool is row types_first + i of LW_T_TYPE. */
+/* One pool of type descriptors. Type index i of the pool is row types_first + i of LW_T_TYPE. The body
+ * of a VCTP section is one pool. */
 typedef struct lw_type_pool {
   lw_section_row section;
   lw_type_row types_first;  /* its types, in pool order */
@@ -1746,7 +1749,7 @@ typedef enum lw_type_shape : uint8_t {
                                stored, whose roles are not established */
 } lw_type_shape;
 
-/* One type descriptor. */
+/* One type descriptor. An lw_type_pool owns it through lw_type_pool.types. */
 typedef struct lw_type {
   lw_type_code_key code;
   uint8_t flags;            /* the flag byte, without the has-label bit, which has_label holds */
@@ -1772,7 +1775,8 @@ typedef enum lw_type_map_form : uint32_t {
   LW_TYPE_MAP_FORM_INLINE = 1 /* by type index in the section's own pool */
 } lw_type_map_form;
 
-/* Which top-level types have a default value in the data space, and how it is stored.
+/* Which top-level types have a default value in the data space, and how it is stored. The body of a
+ * TM80 section.
  *
  * File layout: in LW_TYPE_MAP_FORM_INDEXED, packed words (see Flattened values): the entry count,
  * first_position, then each entry's flags. In LW_TYPE_MAP_FORM_INLINE, a zero u16, a u16 count, that
@@ -1826,7 +1830,7 @@ typedef enum lw_heap_type_list_form : uint32_t {
   LW_HEAP_TYPE_LIST_FORM_OTHER = 3 /* rest: the whole body */
 } lw_heap_type_list_form;
 
-/* Where the types that heap objects name begin. */
+/* Where the types that heap objects name begin. The body of a DTHP section. */
 typedef struct lw_heap_type_list {
   lw_section_row section;
   lw_heap_type_list_form form;
@@ -1838,7 +1842,7 @@ typedef struct lw_heap_type_list {
   lw_span rest;             /* undecoded: the part of the body the reader does not read */
 } lw_heap_type_list;
 
-/* The default values of a data space. */
+/* The default values of a data space. The body of a DFDS section. */
 typedef struct lw_data_space {
   lw_section_row section;
   lw_data_slot_row slots_first;
@@ -1846,8 +1850,8 @@ typedef struct lw_data_space {
   lw_span rest;             /* undecoded: what follows the last value the reader could measure */
 } lw_data_space;
 
-/* One default value of a type-map entry, flattened by the entry's type. What an entry stores, by its
- * flags, first match:
+/* One default value of a type-map entry, flattened by the entry's type. An lw_data_space owns it
+ * through lw_data_space.slots. What an entry stores, by its flags, first match:
  *   1. LW_TYPE_MAP_FLAG_BIT3, LW_TYPE_MAP_FLAG_BIT10 or LW_TYPE_MAP_FLAG_BIT11: nothing, and it has no
  *      slot;
  *   2. LW_TYPE_MAP_FLAG_HAS_SAVE_DATA or LW_TYPE_MAP_FLAG_WHOLE_VALUE: its whole value;
@@ -1868,7 +1872,7 @@ typedef struct lw_data_slot {
 /* ---- STORED: links -------------------------------------------------------------------- */
 
 /* One list of the file's links. The links of a list are consecutive rows, and the lists cover LW_T_LINK
- * in order. */
+ * in order. The body of a LIbd, LIds, LIfp or LIvi section. */
 typedef struct lw_link_list {
   lw_section_row section;
   uint16_t version;
@@ -1986,7 +1990,7 @@ typedef enum lw_text_form : uint32_t {
   LW_TEXT_FORM_SHORT_LIST = 9 /* texts: a u16 count and one Pascal string per text */
 } lw_text_form;
 
-/* A section made of texts. */
+/* A section made of texts. The sections of many tags are text blocks: see lw_tag.body_table. */
 typedef struct lw_text_block {
   lw_section_row section;
   lw_text_form form;
@@ -2015,7 +2019,8 @@ typedef enum lw_number_form : uint32_t {
   LW_NUMBER_FORM_LITTLE_WORDS = 8 /* words: little-endian u32 words from the start of the body; rest follows them */
 } lw_number_form;
 
-/* A section made of numbers: tables of object ids, small fixed records, counted lists. */
+/* A section made of numbers: tables of object ids, small fixed records, counted lists. The sections of
+ * many tags are number blocks: see lw_tag.body_table. */
 typedef struct lw_number_block {
   lw_section_row section;
   lw_number_form form;
@@ -2053,7 +2058,8 @@ typedef enum lw_digest_form : uint32_t {
 } lw_digest_form;
 
 /* A section of 16-byte digests. What a digest is computed from is not established. The first digest of
- * a BDPW section is observed to be the MD5 digest of no bytes in most files. */
+ * a BDPW section is observed to be the MD5 digest of no bytes in most files. The body of a BDPW, CCSG,
+ * OBSG, RTSG or SCSR section. */
 typedef struct lw_digest {
   lw_section_row section;
   lw_digest_form form;
@@ -2064,7 +2070,8 @@ typedef struct lw_digest {
   lw_span rest;             /* undecoded: what follows the third digest */
 } lw_digest;
 
-/* A version record: the version of LabVIEW that saved the file, or of a part of it. */
+/* A version record: the version of LabVIEW that saved the file, or of a part of it. The body of a vers
+ * section. */
 typedef struct lw_version {
   lw_section_row section;
   lw_version_word version;
@@ -2257,7 +2264,8 @@ typedef enum lw_save_tail_form : uint32_t {
   LW_SAVE_TAIL_FORM_OTHER = 6 /* rest: what follows digest_96 takes none of these forms */
 } lw_save_tail_form;
 
-/* The save record: a version word, the VI's kind, its settings and its status bits. */
+/* The save record: a version word, the VI's kind, its settings and its status bits. The body of an LVSR
+ * section. */
 typedef struct lw_save_record {
   lw_section_row section;
   lw_version_word version;  /* the version that saved the record, with a patch digit of 0. It is not the full version
@@ -2300,7 +2308,7 @@ typedef struct lw_save_record {
   lw_span rest;             /* undecoded: LW_SAVE_TAIL_FORM_OTHER: what follows digest_96 */
 } lw_save_record;
 
-/* The revision history record. */
+/* The revision history record. The body of a HIST section. */
 typedef struct lw_history {
   lw_section_row section;
   uint32_t format_version;
@@ -2317,7 +2325,7 @@ typedef struct lw_history {
   uint32_t unknown_36;
 } lw_history;
 
-/* The font table that the heaps' text runs name fonts from. */
+/* The font table that the heaps' text runs name fonts from. The body of an FTAB section. */
 typedef struct lw_font_table {
   lw_section_row section;
   uint16_t version;
@@ -2370,7 +2378,7 @@ typedef struct lw_type_ref {
   lw_span rest;             /* undecoded: LW_TYPE_REF_FORM_PREFIXED: the bytes after the length */
 } lw_type_ref;
 
-/* A 32 by 32 icon of palette indices, rows top to bottom. */
+/* A 32 by 32 icon of palette indices, rows top to bottom. The body of an ICON, icl4 or icl8 section. */
 typedef struct lw_icon {
   lw_section_row section;
   uint32_t depth;           /* bits per pixel: 8, 4 or 1 */
@@ -2388,7 +2396,8 @@ typedef enum lw_image_form : uint32_t {
   LW_IMAGE_FORM_RASTER = 3  /* the head and six more bytes, then pixels */
 } lw_image_form;
 
-/* A data-space image. The head repeats the geometry and holds zero words; lw_emit writes those. */
+/* A data-space image. The head repeats the geometry and holds zero words; lw_emit writes those. The
+ * body of a DSIM section. */
 typedef struct lw_image {
   lw_section_row section;
   lw_image_form form;
@@ -2415,7 +2424,8 @@ typedef enum lw_picture_form : uint32_t {
   LW_PICTURE_FORM_MNG = 1
 } lw_picture_form;
 
-/* A PNG or MNG stream. Its signature, chunk lengths and checksums are not stored. */
+/* A PNG or MNG stream. Its signature, chunk lengths and checksums are not stored. The body of an MNGI
+ * section. */
 typedef struct lw_picture {
   lw_section_row section;
   lw_picture_form form;
@@ -2453,7 +2463,7 @@ typedef enum lw_code_form : uint32_t {
 /* Compiled code for one architecture. The regions are classed as machine code and data for the
  * architecture; the reader frames every count, offset and word around them, and does not interpret
  * them. Integers in the file are little-endian, except `architecture`, and so are those of the imports
- * and fixups. Offsets are from the start of the section.
+ * and fixups. Offsets are from the start of the section. The body of a VICD section.
  *
  * File layout: the header is five words, unknown_0, architecture, table_at, unknown_12 and unknown_16,
  * and the characters "code". LW_CODE_FORM_REGIONS and LW_CODE_FORM_LISTS are read for the architectures
@@ -2572,7 +2582,8 @@ typedef struct lw_tag_store {
   lw_span rest;             /* undecoded: what follows the last entry */
 } lw_tag_store;
 
-/* One name and value tag: a name and a flattened variant. */
+/* One name and value tag: a name and a flattened variant. An lw_tag_store owns it through
+ * lw_tag_store.entries. */
 typedef struct lw_tag_entry {
   lw_span name;             /* text */
   lw_variant_row variant;   /* the value, when the reader frames it; otherwise LW_NONE */
@@ -2581,7 +2592,7 @@ typedef struct lw_tag_entry {
 
 /* A flattened variant: the version word of the LabVIEW version that flattened it, its own types, the
  * value of its top-level type flattened by that type, and its attributes, each a u32-counted name and a
- * variant. */
+ * variant. The body of an "STR " section outside a VI library. */
 typedef struct lw_variant {
   lw_section_row section;
   lw_version_word version;
@@ -2682,7 +2693,8 @@ typedef struct lw_icon_layer {
 } lw_icon_layer;
 
 /* Print settings. Integers and floats in the file are little-endian, except unknown_40 and unknown_44.
- * The printable area in points over 72, plus the margins, is the paper's size in inches.
+ * The printable area in points over 72, plus the margins, is the paper's size in inches. The body of a
+ * "PRT " section.
  *
  * File layout: 28 zero bytes follow unknown_44, and 8 follow unknown_116. */
 typedef struct lw_print {
@@ -2717,7 +2729,7 @@ typedef struct lw_print {
   uint32_t extra_words_count;
 } lw_print;
 
-/* A Windows enhanced metafile. Integers in the file are little-endian. */
+/* A Windows enhanced metafile. Integers in the file are little-endian. The body of a WEMF section. */
 typedef struct lw_metafile {
   lw_section_row section;
   int32_t bounds_left;      /* the left of the bounds, in device units */

@@ -22,6 +22,8 @@ const VersionWord = lw.fields.VersionWord;
 
 /// DRAFT: The file as a whole; one row. Offsets, sizes, the second copy of the header and all padding are
 /// not stored: `lw.Doc.emit` works them out.
+/// The body of a UCRF section, and of each VINS section but the one of lowest id, is a whole file:
+/// `lw.Doc.inner` gives its document.
 ///
 /// File layout: the RSRC image starts at image_at of the bytes given to `lw.Doc.parse` or `lw.Doc.parsePng`. Its first
 /// 32 bytes are the header. The first section starts at offset 32 of the image, plus the length of the bytes of the
@@ -102,6 +104,7 @@ pub const Section = extern struct {
 };
 
 /// DRAFT: The body of a section the reader does not read.
+/// The sections of many tags have their body here: see `lw.catalog.Tag.body_table`.
 pub const Opaque = extern struct {
     /// DRAFT: the section's body
     bytes: Undecoded,
@@ -254,7 +257,7 @@ pub const Text = extern struct {
     };
 };
 
-/// DRAFT: One heap: the records of a block diagram or a front panel.
+/// DRAFT: One heap: the records of a block diagram or a front panel. The body of a BDHb or FPHb section.
 pub const Heap = extern struct {
     section: Ref(Section),
     /// DRAFT: its records, in file order
@@ -395,6 +398,7 @@ pub const Item = extern struct {
 };
 
 /// DRAFT: One pool of type descriptors. Type index i of the pool is row types_first + i of `lw.Table.type`.
+/// The body of a VCTP section is one pool.
 pub const TypePool = extern struct {
     section: Ref(Section),
     /// DRAFT: its types, in pool order
@@ -422,7 +426,7 @@ pub const TypePool = extern struct {
     };
 };
 
-/// DRAFT: One type descriptor.
+/// DRAFT: One type descriptor. A `TypePool` owns it through `TypePool.types`.
 pub const Type = extern struct {
     code: lw.catalog.TypeCode.Key,
     /// DRAFT: the flag byte, without the has-label bit, which has_label holds
@@ -559,6 +563,7 @@ pub const Type = extern struct {
 };
 
 /// DRAFT: Which top-level types have a default value in the data space, and how it is stored.
+/// The body of a TM80 section.
 ///
 /// File layout: in `Form.indexed`, packed words (see Flattened values): the entry count,
 /// first_position, then each entry's flags. In `Form.inline`, a zero u16, a u16 count, that
@@ -634,7 +639,7 @@ pub const TypeMapEntry = extern struct {
     };
 };
 
-/// DRAFT: Where the types that heap objects name begin.
+/// DRAFT: Where the types that heap objects name begin. The body of a DTHP section.
 pub const HeapTypeList = extern struct {
     section: Ref(Section),
     form: Form,
@@ -674,7 +679,7 @@ pub const HeapTypeList = extern struct {
     };
 };
 
-/// DRAFT: The default values of a data space.
+/// DRAFT: The default values of a data space. The body of a DFDS section.
 pub const DataSpace = extern struct {
     section: Ref(Section),
     slots: Run(DataSlot),
@@ -688,8 +693,8 @@ pub const DataSpace = extern struct {
     };
 };
 
-/// DRAFT: One default value of a type-map entry, flattened by the entry's type. What an entry stores, by its
-/// flags, first match:
+/// DRAFT: One default value of a type-map entry, flattened by the entry's type. A `DataSpace` owns it through
+/// `DataSpace.slots`. What an entry stores, by its flags, first match:
 ///   1. `TypeMapEntry.Flags.bit3`, `TypeMapEntry.Flags.bit10` or `TypeMapEntry.Flags.bit11`: nothing, and it has no slot;
 ///   2. `TypeMapEntry.Flags.has_save_data` or `TypeMapEntry.Flags.whole_value`: its whole value;
 ///   3. for a cluster entry, some of its members, end to end: with `TypeMapEntry.Flags.panel_operation`
@@ -716,7 +721,7 @@ pub const DataSlot = extern struct {
 };
 
 /// DRAFT: One list of the file's links. The links of a list are consecutive rows, and the lists cover `lw.Table.link`
-/// in order.
+/// in order. The body of a LIbd, LIds, LIfp or LIvi section.
 pub const LinkList = extern struct {
     section: Ref(Section),
     version: u16,
@@ -875,7 +880,7 @@ pub const LinkPart = extern struct {
     };
 };
 
-/// DRAFT: A section made of texts.
+/// DRAFT: A section made of texts. The sections of many tags are text blocks: see `lw.catalog.Tag.body_table`.
 pub const TextBlock = extern struct {
     section: Ref(Section),
     form: Form,
@@ -934,6 +939,7 @@ pub const TextBlock = extern struct {
 };
 
 /// DRAFT: A section made of numbers: tables of object ids, small fixed records, counted lists.
+/// The sections of many tags are number blocks: see `lw.catalog.Tag.body_table`.
 pub const NumberBlock = extern struct {
     section: Ref(Section),
     form: Form,
@@ -1015,6 +1021,7 @@ pub const NumberRecord = extern struct {
 
 /// DRAFT: A section of 16-byte digests. What a digest is computed from is not established. The first digest of
 /// a BDPW section is observed to be the MD5 digest of no bytes in most files.
+/// The body of a BDPW, CCSG, OBSG, RTSG or SCSR section.
 pub const Digest = extern struct {
     section: Ref(Section),
     form: Form,
@@ -1045,6 +1052,7 @@ pub const Digest = extern struct {
 };
 
 /// DRAFT: A version record: the version of LabVIEW that saved the file, or of a part of it.
+/// The body of a vers section.
 pub const Version = extern struct {
     section: Ref(Section),
     version: VersionWord,
@@ -1065,6 +1073,7 @@ pub const Version = extern struct {
 };
 
 /// DRAFT: The save record: a version word, the VI's kind, its settings and its status bits.
+/// The body of an LVSR section.
 pub const SaveRecord = extern struct {
     section: Ref(Section),
     /// DRAFT: the version that saved the record, with a patch digit of 0. It is not the full version that
@@ -1376,7 +1385,7 @@ pub const SaveRecord = extern struct {
     };
 };
 
-/// DRAFT: The revision history record.
+/// DRAFT: The revision history record. The body of a HIST section.
 pub const History = extern struct {
     section: Ref(Section),
     format_version: u32,
@@ -1401,7 +1410,7 @@ pub const History = extern struct {
     };
 };
 
-/// DRAFT: The font table that the heaps' text runs name fonts from.
+/// DRAFT: The font table that the heaps' text runs name fonts from. The body of an FTAB section.
 pub const FontTable = extern struct {
     section: Ref(Section),
     version: u16,
@@ -1489,7 +1498,7 @@ pub const TypeRef = extern struct {
     };
 };
 
-/// DRAFT: A 32 by 32 icon of palette indices, rows top to bottom.
+/// DRAFT: A 32 by 32 icon of palette indices, rows top to bottom. The body of an ICON, icl4 or icl8 section.
 pub const Icon = extern struct {
     section: Ref(Section),
     /// DRAFT: bits per pixel: 8, 4 or 1
@@ -1508,6 +1517,7 @@ pub const Icon = extern struct {
 };
 
 /// DRAFT: A data-space image. The head repeats the geometry and holds zero words; `lw.Doc.emit` writes those.
+/// The body of a DSIM section.
 pub const Image = extern struct {
     section: Ref(Section),
     form: Form,
@@ -1562,6 +1572,7 @@ pub const Image = extern struct {
 };
 
 /// DRAFT: A PNG or MNG stream. Its signature, chunk lengths and checksums are not stored.
+/// The body of an MNGI section.
 pub const Picture = extern struct {
     section: Ref(Section),
     form: Form,
@@ -1624,7 +1635,7 @@ pub const PictureChunk = extern struct {
 /// DRAFT: Compiled code for one architecture. The regions are classed as machine code and data for the
 /// architecture; the reader frames every count, offset and word around them, and does not interpret
 /// them. Integers in the file are little-endian, except `architecture`, and so are those of the imports
-/// and fixups. Offsets are from the start of the section.
+/// and fixups. Offsets are from the start of the section. The body of a VICD section.
 ///
 /// File layout: the header is five words, unknown_0, architecture, table_at, unknown_12 and unknown_16,
 /// and the characters "code". `Form.regions` and `Form.lists` are read for the
@@ -1807,7 +1818,7 @@ pub const TagStore = extern struct {
     };
 };
 
-/// DRAFT: One name and value tag: a name and a flattened variant.
+/// DRAFT: One name and value tag: a name and a flattened variant. A `TagStore` owns it through `TagStore.entries`.
 pub const TagEntry = extern struct {
     name: TextSpan,
     /// DRAFT: the value, when the reader frames it; otherwise `schema.none`
@@ -1824,7 +1835,7 @@ pub const TagEntry = extern struct {
 
 /// DRAFT: A flattened variant: the version word of the LabVIEW version that flattened it, its own types, the
 /// value of its top-level type flattened by that type, and its attributes, each a u32-counted name and a
-/// variant.
+/// variant. The body of an "STR " section outside a VI library.
 pub const Variant = extern struct {
     section: Ref(Section),
     version: VersionWord,
@@ -1961,6 +1972,7 @@ pub const IconLayer = extern struct {
 
 /// DRAFT: Print settings. Integers and floats in the file are little-endian, except unknown_40 and unknown_44.
 /// The printable area in points over 72, plus the margins, is the paper's size in inches.
+/// The body of a "PRT " section.
 ///
 /// File layout: 28 zero bytes follow unknown_44, and 8 follow unknown_116.
 pub const Print = extern struct {
@@ -2009,7 +2021,7 @@ pub const Print = extern struct {
     };
 };
 
-/// DRAFT: A Windows enhanced metafile. Integers in the file are little-endian.
+/// DRAFT: A Windows enhanced metafile. Integers in the file are little-endian. The body of a WEMF section.
 pub const Metafile = extern struct {
     section: Ref(Section),
     /// DRAFT: the left of the bounds, in device units
