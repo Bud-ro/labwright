@@ -1,39 +1,44 @@
-//! DRAFT: Reads and writes RSRC files, such as LabVIEW VI files, and derives from them what a program
-//! needs to show or convert one.
+//! KEEP: Labwright RSRC is a library that provides understanding of NI's [LabVIEW™ resource container files](https://labviewwiki.org/wiki/Resource_Container).
+//! The library can be used to read and write `.vi`'s and other related formats.
 //!
-//! `Doc.parse` reads a file into a `Doc`, and its example shows the whole path. A `Doc` is immutable
-//! tables of fixed-size rows over one byte pool: `Table` names the tables, each in one `Table.Layer`.
-//! `Doc.rows` reads a table, `Doc.emit` writes the file back, and an `Edit` makes a new `Doc` from
-//! replaced stored tables.
+//! The `Doc` type is the main top-level document model for RSRC data. Resource blocks are transformed
+//! into a tabular representation called a `Table`. To read a file, start with `Doc.parse`, and
+//! to view data corresponding to a particular resource block, use `Doc.rows`.
+//!
+//! Neither this library nor its authors are affiliated with NI.
+//!
+//! Rest of this is DRAFT:
 //!
 //! The rows, and the enumerations and flags of their fields, are declared one namespace per subject:
 //! `container`, `sections`, `heaps`, `objects`, `types`, `links`, `diagram` and `catalog`.
 
-/// DRAFT: The rows of what the reader knows of the format without a file, and the functions that read them.
-pub const catalog = @import("catalog.zig");
-/// DRAFT: The rows of the file around the sections: the file, its sections, its summary, and what the reader could not read.
-pub const container = @import("container.zig");
-/// DRAFT: The rows of the block diagram: nodes, terminals, wires, structures, frames and constants.
-pub const diagram = @import("diagram.zig");
-/// DRAFT: A parsed file: parse one, read its tables, and write it back.
+const testing = @import("std").testing;
+
 pub const Doc = @import("Doc.zig");
-/// DRAFT: An edit that makes a new document from a parsed one by replacing whole stored tables.
+// TODO: Should Edit be more of a namespace?
+// Should Edit functions simply be operations on a `Doc`?
+// Hence you could do `Doc.edit.my_func(self: *Doc)` or similar.
+// Or maybe you call doc.writeable() *WriteableDoc which embeds a `Doc`
+// as a sort of mixin, and then you can have a clear separation of `Doc` from `Edit`.
 pub const Edit = @import("Edit.zig");
-/// DRAFT: The types that the fields of rows are declared with: row references, runs, spans, keys and words.
+
+// Namespaces containing declarations used to model the Tables
+// TODO: One could argue that many of these shouldn't even be accessible here?
+// Like instead you might want `Doc.SaveRecord` (example for LVSR) or perhaps just
+// a type re-export of `SaveRecord = Doc.SaveRecord`
+pub const catalog = @import("catalog.zig");
+pub const container = @import("container.zig");
+pub const diagram = @import("diagram.zig");
 pub const fields = @import("fields.zig");
-/// DRAFT: The rows of the heaps of a file: heaps, records and items.
 pub const heaps = @import("heaps.zig");
-/// DRAFT: The rows of the links of a file: the other files it names and how it names them.
 pub const links = @import("links.zig");
-/// DRAFT: The rows of the objects of the heaps: controls, labels, texts and drawing.
 pub const objects = @import("objects.zig");
-/// DRAFT: How a table is declared, and what the declarations say of each table at compile time and at run time.
 pub const schema = @import("schema.zig");
-/// DRAFT: The rows of the bodies of the sections the reader decodes, one row struct per kind of section.
 pub const sections = @import("sections.zig");
-/// DRAFT: The rows of the types of a file: type pools, type maps, data spaces and the view of each type.
 pub const types = @import("types.zig");
 
+// TODO: Table sort of feels like it doesn't belong here. Not sure where it'd go, but
+// a re-export feels a little more appropriate?
 /// DRAFT: Every table, by number. The rows of every table are structs without padding, laid out the same on
 /// every platform, whatever the table's layer.
 pub const Table = enum(u16) {
@@ -182,6 +187,5 @@ pub const Table = enum(u16) {
 };
 
 test {
-    _ = Doc;
-    _ = Edit;
+    testing.refAllDecls(@This());
 }

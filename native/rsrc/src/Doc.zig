@@ -3,6 +3,8 @@
 //! once, and it is freed by the last `release`. Every slice that `rows`, `rowBytes`, `pool`, `bytes` and
 //! `text` give stays valid until then.
 
+const Doc = @This();
+
 const container_emit = @import("container/emit.zig");
 const container_parse = @import("container/parse.zig");
 const keys = @import("keys.zig");
@@ -12,7 +14,6 @@ const png = @import("container/png.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
 const storage = @import("storage.zig");
-const Doc = @This();
 const Table = lw.Table;
 const Span = lw.fields.Span;
 const Refs = std.atomic.Value(u32);
@@ -25,6 +26,13 @@ const Rows = lw.Table.Rows;
 const row_align = lw.Table.row_align;
 
 /// DRAFT: The number of holds on the document.
+///
+/// TODO: This seems kind of pointless. There's always going to
+/// be a single owner, so we should treat it as such. A `dispose()`
+/// would be fine enough. This also gets rid of `release` and other
+/// complexity. However doing this design will probably require us
+/// to switch up how allocation is done. That's fine because I want to
+/// do this anyways, `parse` should REALLY take an allocator, among other things.
 refs: Refs,
 /// DRAFT: The rows of each table, by table id; null for a stored table with no rows and a derived table not yet built.
 tables: [Table.count]?*Block,
