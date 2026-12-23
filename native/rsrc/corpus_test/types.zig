@@ -21,7 +21,7 @@ fn heapTypesDecoded(ctx: *Ctx) void {
     }
 }
 
-fn filePool(pools: lw.Rows(.type_pool)) ?lw.types.Pool {
+fn filePool(pools: lw.Table.Rows(.type_pool)) ?lw.types.Pool {
     for (pools) |p| {
         if (p.grammar == .pool) return p;
     }
@@ -57,7 +57,7 @@ fn indicesInPool(ctx: *Ctx) void {
     }
 }
 
-fn poolOf(pools: lw.Rows(.type_pool), row: usize) ?lw.types.Pool {
+fn poolOf(pools: lw.Table.Rows(.type_pool), row: usize) ?lw.types.Pool {
     for (pools) |p| {
         if (law.inRun(row, p.types.first, p.types.count + p.nested_count)) return p;
     }
@@ -211,7 +211,7 @@ fn viewRowsInPool(ctx: *Ctx) void {
     }
 }
 
-fn resolvedCode(types: lw.Rows(.type), views: lw.Rows(.type_view), row: lw.fields.Optional(lw.fields.Ref(.type))) ?u8 {
+fn resolvedCode(types: lw.Table.Rows(.type), views: lw.Table.Rows(.type_view), row: lw.fields.Optional(lw.fields.Ref(.type))) ?u8 {
     if (row == .none) return null;
     return @backingInt(views[law.num(row)].resolved.at(types).code);
 }

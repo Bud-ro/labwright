@@ -22,7 +22,7 @@ pub fn write(g: *gen.Gen) !void {
     const out = g.out;
     try out.writeAll("{\n \"format\": \"labwright_rsrc catalog\",\n \"tables\": {\n");
     inline for (keyed, 0..) |t, k| {
-        const R = lw.Row(t);
+        const R = Table.Row(t);
         const rows = pool.rows(t);
         try out.print("  \"{s}\": [\n", .{@tagName(t)});
         for (rows, 0..) |row, i| {

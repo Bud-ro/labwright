@@ -108,7 +108,7 @@ const attachment_arrow_class = law.class(0x177);
 const bounds_opcode = 0x2d;
 const rect_bytes = 8;
 
-fn storedBounds(ctx: *Ctx, records: lw.Rows(.record), o: lw.objects.Object) ?[4]i32 {
+fn storedBounds(ctx: *Ctx, records: lw.Table.Rows(.record), o: lw.objects.Object) ?[4]i32 {
     var it = law.ownRecords(records, o);
     while (it.next()) |k| {
         const r = records[k];
@@ -442,7 +442,7 @@ fn constantBooleansBinary(ctx: *Ctx) void {
     }
 }
 
-fn markDefault(k: lw.Rows(.constant), in_default: *std.bit_set.Dynamic, row: usize) void {
+fn markDefault(k: lw.Table.Rows(.constant), in_default: *std.bit_set.Dynamic, row: usize) void {
     in_default.set(row);
     for (k[row].elements.of(k), 0..) |_, j| markDefault(k, in_default, k[row].elements.nth(j).index());
 }
@@ -616,7 +616,7 @@ fn complexWidth(ctx: *Ctx, x: anytype) ?u64 {
 
 const const_value = 0x26c;
 
-fn storedLen(ctx: *Ctx, records: lw.Rows(.record), object: lw.objects.Object, raw_at: u32) ?u32 {
+fn storedLen(ctx: *Ctx, records: lw.Table.Rows(.record), object: lw.objects.Object, raw_at: u32) ?u32 {
     const id: u32 = if (object.heap == .diagram) const_value else default_data;
     var offset: ?u32 = null;
     var it = law.ownRecords(records, object);
@@ -852,7 +852,7 @@ fn basicSnippetRoutesFinish(ctx: *Ctx) void {
     ctx.state.tallies.clearRetainingCapacity();
 }
 
-fn shownLabel(ctx: *Ctx, o: lw.Rows(.object), hidden: []const bool, r: lw.fields.Optional(lw.fields.Ref(.object))) ?u32 {
+fn shownLabel(ctx: *Ctx, o: lw.Table.Rows(.object), hidden: []const bool, r: lw.fields.Optional(lw.fields.Ref(.object))) ?u32 {
     var it = law.children(lw.objects.Object, o, law.num(r));
     while (it.next()) |k| {
         if (o[k].heap != .diagram or o[k].class_code != law.named.text_label_class) continue;
@@ -862,7 +862,7 @@ fn shownLabel(ctx: *Ctx, o: lw.Rows(.object), hidden: []const bool, r: lw.fields
     return null;
 }
 
-fn underConstant(o: lw.Rows(.object), r: anytype) bool {
+fn underConstant(o: lw.Table.Rows(.object), r: anytype) bool {
     var p = r.at(o).parent;
     while (p != .none) : (p = p.at(o).parent) {
         if (p.at(o).heap == .diagram and p.at(o).class_code == law.named.constant_class) return true;

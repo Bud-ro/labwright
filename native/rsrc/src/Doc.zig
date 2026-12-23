@@ -21,7 +21,7 @@ const Inners = storage.Inners;
 const gpa = storage.gpa;
 
 const DeriveError = lw.DeriveError;
-const Rows = lw.Rows;
+const Rows = lw.Table.Rows;
 const row_align = lw.Table.row_align;
 
 /// DRAFT: The number of holds on the document.
@@ -139,7 +139,7 @@ pub fn text(doc: *const Doc, span: lw.fields.Span.Text) DeriveError![]const u8 {
 
 /// DRAFT: The rows of `t` whose `field` holds `value`, found by bisection: `field` is one whose rows are
 /// in non-decreasing order (`schema.of(t).sorted`). Fails as `rows` does.
-pub fn rowsBy(doc: *const Doc, comptime t: Table, comptime field: []const u8, value: @FieldType(lw.Row(t), field)) RowsOf(t) {
+pub fn rowsBy(doc: *const Doc, comptime t: Table, comptime field: []const u8, value: @FieldType(Table.Row(t), field)) RowsOf(t) {
     comptime {
         for (schema.of(t).sorted) |name| {
             if (std.mem.eql(u8, name, field)) break;
@@ -147,16 +147,16 @@ pub fn rowsBy(doc: *const Doc, comptime t: Table, comptime field: []const u8, va
     }
     const all = if (comptime t.isStored()) doc.rows(t) else try doc.rows(t);
     const order = struct {
-        fn below(key: u64, r: lw.Row(t)) std.math.Order {
+        fn below(key: u64, r: Table.Row(t)) std.math.Order {
             return std.math.order(key, sortKey(@field(r, field)));
         }
-        fn above(key: u64, r: lw.Row(t)) std.math.Order {
+        fn above(key: u64, r: Table.Row(t)) std.math.Order {
             return if (sortKey(@field(r, field)) <= key) .gt else .lt;
         }
     };
     const key = sortKey(value);
-    const lo = std.sort.lowerBound(lw.Row(t), all, key, order.below);
-    const hi = lo + std.sort.lowerBound(lw.Row(t), all[lo..], key, order.above);
+    const lo = std.sort.lowerBound(Table.Row(t), all, key, order.below);
+    const hi = lo + std.sort.lowerBound(Table.Row(t), all[lo..], key, order.above);
     return all[lo..hi];
 }
 
@@ -188,9 +188,9 @@ test emit {
 }
 
 /// DRAFT: The rows table `t` holds now, without building it: none for a derived table not yet built.
-pub fn held(doc: *const Doc, comptime t: Table) []const lw.Row(t) {
+pub fn held(doc: *const Doc, comptime t: Table) []const Table.Row(t) {
     const block = doc.tables[t.id()] orelse return &.{};
-    const ptr: [*]const lw.Row(t) = @ptrCast(block.bytes.ptr);
+    const ptr: [*]const Table.Row(t) = @ptrCast(block.bytes.ptr);
     return ptr[0..block.count];
 }
 

@@ -10,7 +10,7 @@ test "every row type has the size and fields its description states" {
         const t: Table = @fromBackingInt(i);
         const info = lw.schema.describe(t);
         try testing.expectEqualStrings(@tagName(t), info.table);
-        try testing.expectEqual(@sizeOf(lw.Row(t)), info.row_size);
+        try testing.expectEqual(@sizeOf(Table.Row(t)), info.row_size);
         try testing.expectEqual(lw.schema.of(t).layer, info.layer);
         try testing.expectEqual(t.isStored(), info.layer == .stored);
         try testing.expect(@backingInt(info.layer) >= @backingInt(layer));

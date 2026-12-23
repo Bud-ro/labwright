@@ -42,7 +42,7 @@ fn enumFieldsNamed(ctx: *Ctx, comptime layer: lw.Table.Layer) void {
     @setEvalBranchQuota(1_000_000);
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == layer) {
-            const R = lw.Row(t);
+            const R = Table.Row(t);
             const items = ctx.rows(t);
             inline for (@typeInfo(R).@"struct".field_names, @typeInfo(R).@"struct".field_types) |name, F| {
                 if (comptime isEnumeration(F) and allowedMask(F) != null) {
@@ -77,7 +77,7 @@ const held: Held = blk: {
     var list: []const type = &.{};
     for (std.enums.values(Table)) |t| {
         if (law.layerOfComptime(t) == .catalog) continue;
-        for (@typeInfo(lw.Row(t)).@"struct".field_types) |F| {
+        for (@typeInfo(Table.Row(t)).@"struct".field_types) |F| {
             if (!fileContent(F)) continue;
             for (list) |x| {
                 if (x == F) break;
@@ -146,7 +146,7 @@ pub fn writeUnobserved(out: *std.Io.Writer, tallies: *const law.Tallies) !void {
 }
 
 fn enumValuesSeen(ctx: *Ctx, comptime t: Table) void {
-    const R = lw.Row(t);
+    const R = Table.Row(t);
     const items = ctx.rows(t);
     if (items.len == 0) return;
     inline for (@typeInfo(R).@"struct".field_names, @typeInfo(R).@"struct".field_types) |name, F| {

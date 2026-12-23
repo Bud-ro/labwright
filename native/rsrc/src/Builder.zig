@@ -15,7 +15,7 @@ const Inners = storage.Inners;
 const gpa = storage.gpa;
 
 comptime {
-    for (parsed) |t| if (@alignOf(lw.Row(t)) != lw.Table.row_align) @compileError("a row the parse fills is not aligned as the document holds rows");
+    for (parsed) |t| if (@alignOf(Table.Row(t)) != lw.Table.row_align) @compileError("a row the parse fills is not aligned as the document holds rows");
 }
 
 /// DRAFT: The tables the parse fills: the stored tables and the derived tables it builds with them.
@@ -37,7 +37,7 @@ const Lists: type = blk: {
     var attrs: [parsed.len]std.lang.Type.Struct.FieldAttributes = undefined;
     for (parsed, &names, &types, &attrs) |t, *n, *T, *a| {
         n.* = @tagName(t);
-        T.* = std.ArrayList(lw.Row(t));
+        T.* = std.ArrayList(Table.Row(t));
         a.* = .{ .default_value_ptr = &@as(T.*, .empty) };
     }
     break :blk @Struct(.auto, null, &names, &types, &attrs);
@@ -120,7 +120,7 @@ pub fn finish(b: *Builder) error{OutOfMemory}!*Doc {
         const list = &@field(b.tables, @tagName(t));
         if (list.items.len != 0) {
             const items = try list.toOwnedSlice(gpa);
-            doc.tables[t.id()] = try Block.fromSlice(lw.Row(t), items);
+            doc.tables[t.id()] = try Block.fromSlice(Table.Row(t), items);
         }
     }
     if (b.pool.items.len != 0) {

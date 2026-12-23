@@ -136,7 +136,7 @@ const dbl_code = 0x0a;
 
 const RingItems = struct { count: u32, shown: ?u32 };
 
-fn ringItems(ctx: *Ctx, records: lw.Rows(.record), objects: lw.Rows(.object), ring: u32) RingItems {
+fn ringItems(ctx: *Ctx, records: lw.Table.Rows(.record), objects: lw.Table.Rows(.object), ring: u32) RingItems {
     var out: RingItems = .{ .count = 0, .shown = null };
     for (ring + 1..objects[ring].end) |d| {
         if (objects[d].class_code != item_list_class) continue;
@@ -332,7 +332,7 @@ const entry_group = 0x19;
 const graph_class = law.class(0x5e);
 const plot_image_slots = [_]u16{ 0x1f, 0x20, 0x21 };
 
-fn plotImageSlotsHold(ctx: *Ctx, records: lw.Rows(.record), entry: u32) bool {
+fn plotImageSlotsHold(ctx: *Ctx, records: lw.Table.Rows(.record), entry: u32) bool {
     var it = law.children(lw.heaps.Record, records, entry);
     var n: usize = 0;
     while (it.next()) |k| : (n += 1) {

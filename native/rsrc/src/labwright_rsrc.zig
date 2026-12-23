@@ -163,17 +163,17 @@ pub const Table = enum(u16) {
     pub fn layer(t: Table) Layer {
         return schema.describe(t).layer;
     }
+
+    /// DRAFT: The row struct of table `t`.
+    pub fn Row(comptime t: Table) type {
+        return schema.of(t).row;
+    }
+
+    /// DRAFT: The rows of table `t`.
+    pub fn Rows(comptime t: Table) type {
+        return []align(row_align) const Row(t);
+    }
 };
-
-/// DRAFT: The row struct of table `t`.
-pub fn Row(comptime t: Table) type {
-    return schema.of(t).row;
-}
-
-/// DRAFT: The rows of table `t`.
-pub fn Rows(comptime t: Table) type {
-    return []align(Table.row_align) const Row(t);
-}
 
 /// DRAFT: Why `parse` fails.
 pub const ParseError = error{ NotRsrc, Truncated, Damaged, TooLarge, OutOfMemory, NoFileInside };

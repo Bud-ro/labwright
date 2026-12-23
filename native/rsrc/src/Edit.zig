@@ -189,7 +189,7 @@ pub fn commit(e: *Edit, out: *?*Doc, refusal: ?*Refusal) Status {
     return .ok;
 }
 
-fn refuse(comptime t: Table, comptime field: std.meta.FieldEnum(lw.Row(t)), row: usize, rule: Rule) Refusal {
+fn refuse(comptime t: Table, comptime field: std.meta.FieldEnum(Table.Row(t)), row: usize, rule: Rule) Refusal {
     return .{ .table = t, .field_index = schema.field(t, field), .row = @intCast(row), .rule = rule, .reserved = .zero };
 }
 
@@ -258,7 +258,7 @@ fn unnamedRule(t: Table) Rule {
 fn unnamed(doc: *const Doc) ?Refusal {
     inline for (0..Table.stored_count) |ti| {
         const t: Table = comptime @fromBackingInt(ti);
-        const R = lw.Row(t);
+        const R = Table.Row(t);
         const all = rowBytes(doc, t);
         inline for (@typeInfo(R).@"struct".field_names) |name| {
             const E = @FieldType(R, name);
@@ -394,7 +394,7 @@ fn owner(o: *TypedOwned, t: Table, row: u32) ?*bool {
 
 comptime {
     for (adopt.heads) |t| {
-        if (@offsetOf(lw.Row(t), "section") != 0 or @sizeOf(@FieldType(lw.Row(t), "section")) != @sizeOf(u32)) @compileError(@tagName(t) ++ " does not hold its section in its first word, where headSection reads it");
+        if (@offsetOf(Table.Row(t), "section") != 0 or @sizeOf(@FieldType(Table.Row(t), "section")) != @sizeOf(u32)) @compileError(@tagName(t) ++ " does not hold its section in its first word, where headSection reads it");
     }
 }
 

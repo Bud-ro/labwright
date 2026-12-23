@@ -21,7 +21,7 @@ const row_align = lw.Table.row_align;
 
 const byte_mask = 0xff;
 
-const Rows = lw.Rows;
+const Rows = lw.Table.Rows;
 
 pub const KeyForm = enum { number, hex, fourcc, enumeration, table };
 

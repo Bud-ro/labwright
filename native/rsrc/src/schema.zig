@@ -362,9 +362,9 @@ pub const build_groups: []const []const Table = blk: {
 
 /// DRAFT: The row of table `t` holding the fields `init` gives, every other field blank: none, empty, zero,
 /// false, or its enumeration's member of value zero.
-pub fn row(comptime t: Table, init: Init(lw.Row(t))) lw.Row(t) {
-    var r: lw.Row(t) = undefined;
-    inline for (@typeInfo(lw.Row(t)).@"struct".field_names) |name| @field(r, name) = @field(init, name);
+pub fn row(comptime t: Table, init: Init(Table.Row(t))) Table.Row(t) {
+    var r: Table.Row(t) = undefined;
+    inline for (@typeInfo(Table.Row(t)).@"struct".field_names) |name| @field(r, name) = @field(init, name);
     return r;
 }
 
@@ -639,6 +639,6 @@ pub fn fieldIndex(t: Table, name: []const u8) ?u16 {
 
 /// DRAFT: The index of field `f` of table `t` among its fields, known at compile time; a field that is an
 /// array, counted as its elements, has no one index and is a compile error.
-pub fn field(comptime t: Table, comptime f: std.meta.FieldEnum(lw.Row(t))) u16 {
+pub fn field(comptime t: Table, comptime f: std.meta.FieldEnum(Table.Row(t))) u16 {
     return comptime fieldIndex(t, @tagName(f)) orelse @compileError(@tagName(t) ++ "." ++ @tagName(f) ++ " is an array");
 }

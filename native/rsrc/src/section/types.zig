@@ -919,12 +919,12 @@ pub const RowSource = struct {
         return .{ .view = .{ .types = doc.held(.type), .words = doc.held(.word), .texts = doc.held(.text), .pool = doc.storedPool(), .overrides = overrides }, .doc = doc };
     }
 
-    pub fn get(tb: *const RowSource, comptime t: lw.Table) []const lw.Row(t) {
+    pub fn get(tb: *const RowSource, comptime t: lw.Table) []const lw.Table.Row(t) {
         if (tb.builder) |b| return @field(b.tables, @tagName(t)).items;
         return tb.doc.?.held(t);
     }
 
-    pub fn one(tb: *const RowSource, comptime t: lw.Table, row: u32) error{Invalid}!lw.Row(t) {
+    pub fn one(tb: *const RowSource, comptime t: lw.Table, row: u32) error{Invalid}!lw.Table.Row(t) {
         const all = tb.get(t);
         return if (row < all.len) all[row] else error.Invalid;
     }
@@ -944,7 +944,7 @@ pub const Marks = struct {
         try m.list.append(gpa, .{ .table = table, .field_index = .none, .row = .of(r), .at = @intCast(m.base + at), .len = @intCast(len) });
     }
 
-    pub fn field(m: Marks, comptime table: lw.Table, r: u32, comptime f: std.meta.FieldEnum(lw.Row(table)), at: u64, len: u64) error{OutOfMemory}!void {
+    pub fn field(m: Marks, comptime table: lw.Table, r: u32, comptime f: std.meta.FieldEnum(lw.Table.Row(table)), at: u64, len: u64) error{OutOfMemory}!void {
         try m.list.append(gpa, .{ .table = table, .field_index = .of(schema.field(table, f)), .row = .of(r), .at = @intCast(m.base + at), .len = @intCast(len) });
     }
 };
@@ -991,7 +991,7 @@ pub const BodyWriter = struct {
         if (o.marks) |m| try m.row(table, row, start, o.list.items.len - start);
     }
 
-    pub fn markField(o: *BodyWriter, comptime table: lw.Table, row: u32, comptime field: std.meta.FieldEnum(lw.Row(table)), start: usize) error{OutOfMemory}!void {
+    pub fn markField(o: *BodyWriter, comptime table: lw.Table, row: u32, comptime field: std.meta.FieldEnum(lw.Table.Row(table)), start: usize) error{OutOfMemory}!void {
         if (o.list.items.len == start) return;
         if (o.marks) |m| try m.field(table, row, field, start, o.list.items.len - start);
     }

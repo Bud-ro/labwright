@@ -16,7 +16,7 @@ const Size = lw.fields.Size;
 const Fourcc = lw.fields.Fourcc;
 
 /// DRAFT: The rows of catalog table `t`, valid for the life of the process.
-pub fn rows(comptime t: Table) lw.Rows(t) {
+pub fn rows(comptime t: Table) Table.Rows(t) {
     comptime if (t.layer() != .catalog) @compileError(@tagName(t) ++ " is not a catalog table");
     return pool_file.erasedRows(t).as(t);
 }
@@ -37,7 +37,7 @@ pub fn text(span: Span.Catalog) []const u8 {
 }
 
 /// DRAFT: The row of catalog table `t` whose key is `key`, or null.
-pub fn find(comptime t: Table, key: schema.KeyOf(t)) ?lw.Row(t) {
+pub fn find(comptime t: Table, key: schema.KeyOf(t)) ?Table.Row(t) {
     const r = keys.find(t, pool_file.erasedRows(t), schema.packKey(t, key)) orelse return null;
     return rows(t)[r];
 }

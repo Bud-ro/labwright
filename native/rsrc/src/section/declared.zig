@@ -362,7 +362,7 @@ fn read(comptime layout: Layout, r: *Cursor, b: *Builder, row: anytype) Error!vo
             };
             var k: usize = 0;
             while (k < n and (g.repeat.counter != .until_end or r.at < r.d.len)) : (k += 1) {
-                var e = std.mem.zeroes(lw.Row(g.table));
+                var e = std.mem.zeroes(Table.Row(g.table));
                 const start = r.at;
                 try read(g.element, r, b, &e);
                 if (g.repeat.stride != 0) try r.zeros(start + g.repeat.stride - r.at);
@@ -383,13 +383,13 @@ fn push(list: anytype, value: anytype) error{OutOfMemory}!u32 {
     return at;
 }
 
-fn blank(comptime t: Table, section: u32) lw.Row(t) {
-    var row = std.mem.zeroes(lw.Row(t));
+fn blank(comptime t: Table, section: u32) Table.Row(t) {
+    var row = std.mem.zeroes(Table.Row(t));
     row.section = .of(section);
     return row;
 }
 
-fn head(b: *Builder, r: *Cursor, comptime t: Table, first: lw.Row(t), comptime layout: Layout) Error!Head {
+fn head(b: *Builder, r: *Cursor, comptime t: Table, first: Table.Row(t), comptime layout: Layout) Error!Head {
     var row = first;
     try read(layout, r, b, &row);
     if (r.at != r.d.len) return error.Fault;
@@ -1419,12 +1419,12 @@ const Encoder = struct {
         try w.int(.be32, s.len);
         try w.span(s);
     }
-    fn slice(w: Encoder, comptime t: Table, run: lw.fields.Run(t)) error{Invalid}![]const lw.Row(t) {
+    fn slice(w: Encoder, comptime t: Table, run: lw.fields.Run(t)) error{Invalid}![]const Table.Row(t) {
         const all = w.tb.get(t);
         if (@as(u64, run.first.index()) + run.count > all.len) return error.Invalid;
         return run.of(all);
     }
-    fn element(w: Encoder, comptime t: Table, comptime layout: Layout, row: lw.Row(t), index: usize) error{ OutOfMemory, Invalid }!void {
+    fn element(w: Encoder, comptime t: Table, comptime layout: Layout, row: Table.Row(t), index: usize) error{ OutOfMemory, Invalid }!void {
         const at = w.out.at();
         try w.write(t, layout, row, @intCast(index));
         try w.out.mark(t, @intCast(index), at);
@@ -1478,7 +1478,7 @@ const Encoder = struct {
                 .counted => word,
                 else => null,
             };
-            if (comptime prefix != null and f.extent and schema.of(t).placed_fields) try w.out.markField(t, index, @field(std.meta.FieldEnum(lw.Row(t)), f.name), at + prefix.?);
+            if (comptime prefix != null and f.extent and schema.of(t).placed_fields) try w.out.markField(t, index, @field(std.meta.FieldEnum(Table.Row(t)), f.name), at + prefix.?);
         }
         if (length_at) |at| std.mem.writeInt(u32, w.out.list.items[at..][0..word], @intCast(w.out.list.items.len - at - word), .big);
     }
@@ -1490,7 +1490,7 @@ pub fn encode(tb: *const types.RowSource, table: Table, at: u32, out: *BodyWrite
     return error.Invalid;
 }
 
-fn encodeRow(w: Encoder, comptime t: Table, row: lw.Row(t), at: u32) error{ OutOfMemory, Invalid }!void {
+fn encodeRow(w: Encoder, comptime t: Table, row: Table.Row(t), at: u32) error{ OutOfMemory, Invalid }!void {
     switch (t) {
         pre90_c_heap => try pre90CHeapEncode(w, row, at),
         .directory => {
