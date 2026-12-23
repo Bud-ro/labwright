@@ -57,7 +57,7 @@ test "short-text labels, string ranges and a foreign call's library path are rea
     try h.end();
     try h.end();
     const d = try image(h.b.items, null);
-    defer d.release();
+    defer d.deinit();
     const ss = try d.rows(lw.Structure);
     const rs = try d.rows(lw.CaseRange);
     const ks = try d.rows(lw.Constant);
@@ -129,7 +129,7 @@ test "a panel label carries its mode, flags and font runs; a tip strip's first s
     try fp.end();
     try fp.end();
     const d = try image(bd.b.items, fp.b.items);
-    defer d.release();
+    defer d.deinit();
     const objects = try d.rows(lw.Object);
     const row = struct {
         fn of(os: []const lw.Object, oid: u32) u32 {

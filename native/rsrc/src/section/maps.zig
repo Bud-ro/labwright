@@ -6,9 +6,7 @@ const be32 = @import("bytes.zig").be32;
 const Builder = @import("../Builder.zig");
 const lw = @import("../labwright_rsrc.zig");
 const schema = @import("../schema.zig");
-const storage = @import("../storage.zig");
 const types = @import("types.zig");
-const gpa = storage.gpa;
 const BodyWriter = types.BodyWriter;
 
 pub const pre86_inline_heap_types = lw.HeapTypeList.Form.@"inline";
@@ -53,6 +51,7 @@ fn isInline(data: []const u8) bool {
 }
 
 pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, file_pool: ?u32) types.Error!u32 {
+    const gpa = b.gpa;
     const entries = b.begin(.type_map_entry);
     var row: lw.TypeMap = .{ .section = .of(section), .form = .indexed, .pool = if (file_pool) |p| .of(p) else .none, .first_position = @fromBackingInt(0), .entries = .empty };
     if (!isInline(data)) {
@@ -127,6 +126,7 @@ pub fn encode(v: *const types.View, pools: []const lw.TypePool, entries: []const
 }
 
 pub fn decodeHeapTypes(b: *Builder, data: []const u8, base: u32, section: u32) types.Error!u32 {
+    const gpa = b.gpa;
     var row = schema.row(lw.HeapTypeList, .{ .section = .of(section), .form = .other, .words = .{ .first = .of(b.tables.word.items.len), .count = 0 } });
     if (data.len == word_len) {
         row.form = .word;
@@ -173,5 +173,5 @@ pub fn encodeHeapTypes(v: *const types.View, pools: []const lw.TypePool, h: lw.H
         },
         .other => {},
     }
-    try out.appendSlice(gpa, v.bytesOf(h.rest));
+    try out.appendSlice(v.bytesOf(h.rest));
 }

@@ -1,7 +1,7 @@
-//! DRAFT: A parsed or edited file: one block of rows per table, and the pools their spans point into. It is
-//! held by whoever `parse`, `parsePng` or `open` gave it to, and by every `retain`; each holder releases it
-//! once, and it is freed by the last `release`. Every slice that `rows`, `rowBytes`, `pool`, `bytes` and
-//! `text` give stays valid until then.
+//! DRAFT: A parsed or edited file: one block of rows per table, and the pools their spans point into. It
+//! belongs to whoever `parse`, `parsePng` or `Edit.commit` gave it to, who frees it with `deinit` once
+//! nothing uses it. Every slice that `rows`, `rowBytes`, `pool`, `bytes` and `text` give, and every
+//! document `inner` gives, stays valid until then.
 
 const Doc = @This();
 
@@ -16,29 +16,19 @@ const std = @import("std");
 const storage = @import("storage.zig");
 const Table = lw.Table;
 const Span = lw.fields.Span;
-const Refs = std.atomic.Value(u32);
 const Block = storage.Block;
 const Pool = storage.Pool;
-const Inners = storage.Inners;
-const gpa = storage.gpa;
 
 const row_align = lw.Table.row_align;
 
-/// DRAFT: The number of holds on the document.
-///
-/// TODO: This seems kind of pointless. There's always going to
-/// be a single owner, so we should treat it as such. A `dispose()`
-/// would be fine enough. This also gets rid of `release` and other
-/// complexity. However doing this design will probably require us
-/// to switch up how allocation is done. That's fine because I want to
-/// do this anyways, `parse` should REALLY take an allocator, among other things.
-refs: Refs,
+/// DRAFT: The allocator of everything the document holds, including what building a derived table adds.
+gpa: std.mem.Allocator,
 /// DRAFT: The rows of each table, by table id; null for a stored table with no rows and a derived table not yet built.
-tables: [Table.count]?*Block,
+tables: [Table.count]?Block = @splat(null),
 /// DRAFT: The pool of the stored rows' spans, as the parse or the edit filled it.
-stored_pool: ?*Pool,
-/// DRAFT: The documents held in sections whose body is a file, indexed by `section.body`.
-inners: ?*Inners,
+stored_pool: ?*Pool = null,
+/// DRAFT: The documents held in sections whose body is a file, indexed by `section.body`; this document owns them.
+inners: []*Doc = &.{},
 /// DRAFT: Whether the spare capacity of `stored_pool` is this document's to fill.
 owns_spare: bool = false,
 /// DRAFT: Which groups of derived tables are built, and what building them adds besides their rows.
@@ -70,16 +60,18 @@ pub const EmitError = error{ OutOfMemory, TooLarge, Damaged };
 /// DRAFT: Parses the bytes of an RSRC file into a new `Doc`, which keeps no reference to `file`. Fails with
 /// `error.NotRsrc`, `error.Truncated` or `error.Damaged` for bytes that are not a whole RSRC file, and with
 /// `error.TooLarge` when a size the file gives passes what the library will allocate, or the file 4 GiB.
-/// The caller holds the document and releases it.
-pub fn parse(file: []const u8) ParseError!*Doc {
-    return container_parse.readImage(file, .none, 0);
+/// The document belongs to the caller, who frees it with `deinit`. It allocates with `gpa` now and
+/// whenever a derived table is first read, so a document read from several threads at once needs a
+/// thread-safe `gpa`.
+pub fn parse(gpa: std.mem.Allocator, file: []const u8) ParseError!*Doc {
+    return container_parse.readImage(gpa, file, .none, 0);
 }
 
 test parse {
     const allocator = std.testing.allocator;
     const file = @embedFile("minimal.syntheticvi");
-    const doc = try parse(file);
-    defer doc.release();
+    const doc = try parse(allocator, file);
+    defer doc.deinit();
     const section_rows = try doc.rows(lw.Section);
     const summary = (try doc.rows(lw.Summary))[0];
     const name = try doc.text(summary.name);
@@ -94,42 +86,35 @@ test parse {
 /// `error.NotRsrc` for bytes that do not begin with the PNG signature, `error.NoFileInside` for a PNG image
 /// that has no niVI chunk, and `error.Truncated` or `error.Damaged` for a PNG image cut short or a chunk
 /// whose CRC does not match.
-pub fn parsePng(file: []const u8) ParseError!*Doc {
+pub fn parsePng(gpa: std.mem.Allocator, file: []const u8) ParseError!*Doc {
     const image = try png.embedded(file);
-    return container_parse.readImage(image, .png, std.math.cast(u32, image.ptr - file.ptr) orelse return error.TooLarge);
+    return container_parse.readImage(gpa, image, .png, std.math.cast(u32, image.ptr - file.ptr) orelse return error.TooLarge);
 }
 
-/// DRAFT: Holds the document once more.
-pub fn retain(doc: *const Doc) void {
-    _ = @constCast(&doc.refs).fetchAdd(1, .monotonic);
-}
-
-/// DRAFT: Lets go of one hold; the last frees the document.
-pub fn release(doc: *const Doc) void {
-    const d = @constCast(doc);
-    if (d.refs.fetchSub(1, .acq_rel) != 1) return;
-    for (d.tables) |table| if (table) |block| block.release();
-    if (d.stored_pool) |p| p.release();
-    d.derived.release();
-    if (d.inners) |inners| inners.release();
-    gpa.free(d.stored_len);
-    gpa.destroy(d);
+/// DRAFT: Frees the document and everything it holds, its inner documents included. Nothing may use the
+/// document, or anything read from it, during or after the call.
+pub fn deinit(doc: *Doc) void {
+    const gpa = doc.gpa;
+    for (doc.tables) |table| if (table) |t| gpa.free(t);
+    if (doc.stored_pool) |p| p.destroy(gpa);
+    doc.derived.deinit(gpa);
+    for (doc.inners) |d| d.deinit();
+    gpa.free(doc.inners);
+    gpa.free(doc.stored_len);
+    gpa.destroy(doc);
 }
 
 /// DRAFT: The document inside a section that holds a whole file, or null when the section holds none.
-/// The caller holds it, as it holds a document `parse` gives, and releases it; it stays valid after
-/// the outer document is released.
-pub fn open(doc: *const Doc, section: lw.fields.Ref(lw.Section)) ?*Doc {
-    const found = storage.innerOf(doc, @backingInt(section)) orelse return null;
-    found.retain();
-    return found;
+/// `doc` owns it: it stays valid until `doc` is freed, and is never freed by the caller.
+pub fn inner(doc: *const Doc, section: lw.fields.Ref(lw.Section)) ?*Doc {
+    return storage.innerOf(doc, @backingInt(section));
 }
 
 /// DRAFT: The rows of the table whose row struct is `R`. A stored table never fails. A derived table is
 /// computed on first request, and fails with `error.OutOfMemory`, `error.TooLarge` when the table or
 /// the pool would pass 4 GiB, or `error.Damaged` when the stored tables do not describe a file. A
 /// catalog row is read with `lw.catalog.rows`.
-pub fn rows(doc: *const Doc, R: type) DeriveError![]const R {
+pub fn rows(doc: *Doc, R: type) DeriveError![]const R {
     const t: Table = comptime R.meta.table;
     const found: []const R = switch (comptime R.meta.layer) {
         .catalog => @compileError(@typeName(R) ++ " is a catalog row: read it with catalog.rows"),
@@ -140,8 +125,8 @@ pub fn rows(doc: *const Doc, R: type) DeriveError![]const R {
 }
 
 test rows {
-    const doc = try parse(@embedFile("minimal.syntheticvi"));
-    defer doc.release();
+    const doc = try parse(std.testing.allocator, @embedFile("minimal.syntheticvi"));
+    defer doc.deinit();
     const sections = try doc.rows(lw.Section);
     const summaries = try doc.rows(lw.Summary);
     try std.testing.expectEqual(2, sections.len);
@@ -149,7 +134,7 @@ test rows {
 }
 
 /// DRAFT: The rows of table `t`, stored or derived, as bytes. Fails as `rows` does.
-pub fn rowBytes(doc: *const Doc, t: Table) DeriveError![]align(row_align) const u8 {
+pub fn rowBytes(doc: *Doc, t: Table) DeriveError![]align(row_align) const u8 {
     return (try lazy.table(doc, t)).asBytes(t);
 }
 
@@ -173,7 +158,7 @@ pub fn bytes(doc: *const Doc, span: anytype) []const u8 {
 
 /// DRAFT: A text of this document's rows in UTF-8. It fails as `rows(lw.Utf8Text)` does, the first time
 /// that table is computed.
-pub fn text(doc: *const Doc, span: lw.fields.Span.Text) DeriveError![]const u8 {
+pub fn text(doc: *Doc, span: lw.fields.Span.Text) DeriveError![]const u8 {
     const all = try doc.rows(lw.Utf8Text);
     var lo: usize = 0;
     var hi: usize = all.len;
@@ -188,7 +173,7 @@ pub fn text(doc: *const Doc, span: lw.fields.Span.Text) DeriveError![]const u8 {
 
 /// DRAFT: The rows of the table whose row struct is `R` whose `field` holds `value`, found by bisection:
 /// `field` is one whose rows are in non-decreasing order (`R.meta.sorted`). Fails as `rows` does.
-pub fn rowsBy(doc: *const Doc, R: type, comptime field: std.meta.FieldEnum(R), value: @FieldType(R, @tagName(field))) DeriveError![]const R {
+pub fn rowsBy(doc: *Doc, R: type, comptime field: std.meta.FieldEnum(R), value: @FieldType(R, @tagName(field))) DeriveError![]const R {
     comptime if (std.mem.findScalar(std.meta.FieldEnum(R), R.meta.sorted, field) == null) @compileError(@typeName(R) ++ "." ++ @tagName(field) ++ " is not sorted");
     const all = try doc.rows(R);
     const order = struct {
@@ -206,7 +191,7 @@ pub fn rowsBy(doc: *const Doc, R: type, comptime field: std.meta.FieldEnum(R), v
 }
 
 /// DRAFT: The row of the table whose row struct is `R` whose key is `key`, or null.
-pub fn find(doc: *const Doc, R: type, key: schema.KeyOf(R)) DeriveError!?lw.fields.Ref(R) {
+pub fn find(doc: *Doc, R: type, key: schema.KeyOf(R)) DeriveError!?lw.fields.Ref(R) {
     const t: Table = comptime R.meta.table;
     return if (keys.find(t, try lazy.table(doc, t), schema.packKey(R, key))) |r| .of(r) else null;
 }
@@ -226,8 +211,8 @@ pub fn emit(doc: *const Doc, allocator: std.mem.Allocator, form: EmitForm) EmitE
 
 test emit {
     const file = @embedFile("minimal.syntheticvi");
-    const doc = try parse(file);
-    defer doc.release();
+    const doc = try parse(std.testing.allocator, file);
+    defer doc.deinit();
     const out = try doc.emit(std.testing.allocator, .inflated);
     defer std.testing.allocator.free(out);
     try std.testing.expectEqualSlices(u8, file, out);

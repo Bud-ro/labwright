@@ -69,7 +69,6 @@ fn vinsDirectory(ctx: *Ctx) void {
         if (k >= dir.texts.count) break;
         if (s.tag != tag_vins or s.body_table != .file) continue;
         const inner = law.open(ctx.doc.?, .of(i)) orelse continue;
-        defer inner.release();
         const files = law.rowsUntracked(inner, lw.File);
         const summary = law.rowsUntracked(inner, lw.Summary);
         const name = ctx.bytes(dir.texts.slice(texts)[k].text);
@@ -432,7 +431,6 @@ fn directoryMembers(ctx: *Ctx) void {
             if (!std.mem.eql(u8, ctx.bytes(e.name), ctx.bytes(sections[m].name))) ctx.fail(.directory_entry, k, "a name unlike that of UCRF section {d}", .{e.id});
             if (sections[m].body_table != .file) continue;
             const inner = law.open(ctx.doc.?, .of(m)) orelse continue;
-            defer inner.release();
             const files = law.rowsUntracked(inner, lw.File);
             const summary = law.rowsUntracked(inner, lw.Summary);
             const versions = law.rowsUntracked(inner, lw.Version);

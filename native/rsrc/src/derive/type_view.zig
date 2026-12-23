@@ -6,10 +6,8 @@ const std = @import("std");
 const storage = @import("../storage.zig");
 const types = @import("../section/types.zig");
 const Doc = lw.Doc;
-const Block = storage.Block;
 const Code = types.Code;
 const Family = lw.catalog.TypeCode.Family;
-const gpa = storage.gpa;
 const none = lw.schema.none;
 
 const error_shape = [_]struct { family: ?Family, code: ?Code }{
@@ -62,6 +60,7 @@ fn errorCluster(all: []const lw.Type, row: u32, members: []const lw.TypeMember) 
 }
 
 pub fn build(doc: *const Doc) error{OutOfMemory}!Views {
+    const gpa = doc.gpa;
     const all = storage.held(doc, lw.Type);
     const words = storage.held(doc, lw.Word);
     const pools: Pools = .{ .pools = storage.held(doc, lw.TypePool) };
@@ -95,9 +94,9 @@ pub fn build(doc: *const Doc) error{OutOfMemory}!Views {
         for (views[types_first..@intCast(end)]) |*v| v.pool = .of(p);
     }
     var out: Views = .{};
-    errdefer out.release();
+    errdefer out.deinit(gpa);
     views_owned = false;
-    out.put(.type_view, try Block.fromSlice(lw.TypeView, views));
-    out.put(.type_member, try Block.fromSlice(lw.TypeMember, try members.toOwnedSlice(gpa)));
+    out.put(.type_view, storage.block(lw.TypeView, views));
+    out.put(.type_member, storage.block(lw.TypeMember, try members.toOwnedSlice(gpa)));
     return out;
 }

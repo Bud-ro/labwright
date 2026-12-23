@@ -15,7 +15,7 @@ const opaque_sample = 8;
 const Image = struct {
     bytes: []u8,
 
-    fn of(ctx: *Ctx, doc: *const Doc) ?Image {
+    fn of(ctx: *Ctx, doc: *Doc) ?Image {
         return .{ .bytes = doc.emit(ctx.worker.gpa, .inflated) catch |e| switch (e) {
             error.OutOfMemory => law.oom(),
             error.TooLarge, error.Damaged => return null,
@@ -80,7 +80,7 @@ fn replaceWithOwnRows(ctx: *Ctx, base: Image, tables: []const u16) void {
     var refusal: lw.Edit.Refusal = undefined;
     if (internal.c.lw_edit_commit(e, &committed, &refusal) != .ok) return ctx.fail(.file, 0, "the identity edit of {s} is refused under rule {d} at {d}[{d}]", .{ what, @backingInt(refusal.rule), @backingInt(refusal.table), refusal.row });
     const out = committed.?;
-    defer out.release();
+    defer out.deinit();
     const again = Image.of(ctx, out) orelse return ctx.fail(.file, 0, "the identity edit of {s} does not emit", .{what});
     defer again.free(ctx);
     if (!std.mem.eql(u8, base.bytes, again.bytes)) ctx.fail(.file, 0, "the identity edit of {s} emits {d} bytes for {d}", .{ what, again.bytes.len, base.bytes.len });
@@ -141,7 +141,7 @@ fn resizedOpaque(ctx: *Ctx) void {
             continue;
         }
         const out = committed.?;
-        defer out.release();
+        defer out.deinit();
         const edited = Image.of(ctx, out) orelse {
             ctx.fail(.section, k, "a {s} body does not emit", .{@tagName(how)});
             continue;
@@ -164,8 +164,8 @@ fn checkSections(ctx: *Ctx, before: []const u8, after: []const u8, edited: u32, 
 }
 
 fn checkReparse(ctx: *Ctx, image: []const u8, edited: u32, how: Resize) void {
-    const again = lw.Doc.parse(image) catch return ctx.fail(.section, edited, "a {s} body emits a file that does not parse", .{@tagName(how)});
-    defer again.release();
+    const again = lw.Doc.parse(ctx.worker.gpa, image) catch return ctx.fail(.section, edited, "a {s} body emits a file that does not parse", .{@tagName(how)});
+    defer again.deinit();
     const second = Image.of(ctx, again) orelse return ctx.fail(.section, edited, "a {s} body re-parses to a document that does not emit", .{@tagName(how)});
     defer second.free(ctx);
     if (!std.mem.eql(u8, image, second.bytes)) ctx.fail(.section, edited, "a {s} body re-parses to a document that emits {d} bytes for {d}", .{ @tagName(how), second.bytes.len, image.len });

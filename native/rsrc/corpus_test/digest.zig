@@ -107,7 +107,7 @@ fn fieldSum(piece: Piece, raw: []const u8, row_size: u16, pool: []const u8) u64 
     };
 }
 
-fn add(into: *Measured, doc: ?*const Doc, t: usize) u64 {
+fn add(into: *Measured, doc: ?*Doc, t: usize) u64 {
     const table = Table.of(@intCast(t)).?;
     const raw = if (doc) |d| d.rowBytes(table) catch law.oom() else lw.catalog.rowBytes(table);
     if (raw.len == 0) return 0;
@@ -125,7 +125,7 @@ fn add(into: *Measured, doc: ?*const Doc, t: usize) u64 {
 }
 
 /// DRAFT: Adds the rows of the document's stored and derived tables to `into`, and returns the digest of those rows alone.
-pub fn document(into: *Measured, doc: *const Doc) u64 {
+pub fn document(into: *Measured, doc: *Doc) u64 {
     var file: u64 = 0;
     for (0..Table.count) |t| {
         if (law.layerOf(Table.of(@intCast(t)).?) != .catalog) file +%= add(into, doc, t);

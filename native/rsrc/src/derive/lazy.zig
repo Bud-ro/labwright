@@ -17,7 +17,6 @@ const std = @import("std");
 const storage = @import("../storage.zig");
 const type_view = @import("type_view.zig");
 const utf8_text = @import("utf8_text.zig");
-const gpa = storage.gpa;
 const Doc = lw.Doc;
 const Table = lw.Table;
 const Build = schema.Build;
@@ -82,31 +81,25 @@ pub const State = struct {
     graph_users: std.atomic.Value(u32) = .init(0),
 
     /// DRAFT: Frees what building added.
-    pub fn release(s: *State) void {
-        if (s.label_pool) |p| p.release();
-        if (s.text_pool) |p| p.release();
+    pub fn deinit(s: *State, gpa: std.mem.Allocator) void {
+        if (s.label_pool) |p| p.destroy(gpa);
+        if (s.text_pool) |p| p.destroy(gpa);
         gpa.free(s.packed_texts);
         if (s.graph) |g| ObjectGraph.destroy(g);
     }
 };
 
 fn computeObjects(d: *Doc) Error!void {
+    const gpa = d.gpa;
     const result = try objects_file.compute(d);
-    errdefer gpa.free(result.packed_texts);
-    const label_pool = if (result.pool) |p| storage.Pool.create(p) catch |e| {
+    const label_pool = if (result.pool) |p| storage.Pool.create(gpa, p) catch |e| {
+        gpa.free(result.packed_texts);
         gpa.free(result.objects);
         gpa.free(result.references);
         return e;
     } else null;
-    errdefer if (label_pool) |p| p.release();
-    const objects = storage.Block.fromSlice(lw.Object, result.objects) catch |e| {
-        gpa.free(result.references);
-        return e;
-    };
-    const references = storage.Block.fromSlice(lw.Reference, result.references) catch |e| {
-        objects.release();
-        return e;
-    };
+    const objects = storage.block(lw.Object, result.objects);
+    const references = storage.block(lw.Reference, result.references);
     d.derived.packed_texts = result.packed_texts;
     @atomicStore(u32, &d.derived.spare_len, result.spare_len, .release);
     @atomicStore(?*storage.Pool, &d.derived.label_pool, label_pool, .release);
@@ -187,7 +180,7 @@ fn computeGroups(d: *Doc, reach: diagram.Reach, user: Build) Error!diagram.Resul
     const s = try Shared.acquire(d);
     defer s.release(d, user);
     var result = try diagram.compute(s.graph, reach);
-    errdefer result.release();
+    errdefer result.deinit(d.gpa);
     offer(d, .links, &result.links);
     if (user != .summary) offer(d, .summary, &result.summary);
     offer(d, .texts, &result.texts);
@@ -203,26 +196,27 @@ fn computeGroups(d: *Doc, reach: diagram.Reach, user: Build) Error!diagram.Resul
 
 fn computeSummary(d: *Doc) Error!void {
     var result = try computeGroups(d, .texts, .summary);
-    defer result.release();
+    defer result.deinit(d.gpa);
     store(d, &result.summary);
 }
 
 fn computeConstants(d: *Doc) Error!void {
     var result = try computeGroups(d, .texts, .constants);
-    defer result.release();
+    defer result.deinit(d.gpa);
     store(d, &result.constants);
 }
 
 fn computeGraph(d: *Doc) Error!void {
     var result = try computeGroups(d, .all, .graph);
-    defer result.release();
+    defer result.deinit(d.gpa);
     store(d, &result.graph);
 }
 
 fn computeUtf8(d: *Doc) Error!void {
+    const gpa = d.gpa;
     var tables = d.tables;
     var result: diagram.Result = .{};
-    defer result.release();
+    defer result.deinit(gpa);
     if (!d.derived.built.getPtrConst(.graph).isDone()) {
         result = try computeGroups(d, .texts, .utf8);
         tables = d.tables;
@@ -233,26 +227,22 @@ fn computeUtf8(d: *Doc) Error!void {
     const s = storage.held(d, lw.Summary);
     const e: lw.Summary.TextEncoding = if (s.len == 0) .windows_1252 else s[0].text_encoding;
     const built = try utf8_text.build(d, &tables, e);
-    const block = storage.Block.fromSlice(lw.Utf8Text, built.rows) catch |err| {
-        if (built.pool) |p| gpa.free(p);
-        return err;
-    };
     if (built.pool) |p| {
-        const pool = storage.Pool.create(p) catch |err| {
-            block.release();
+        const pool = storage.Pool.create(gpa, p) catch |err| {
+            gpa.free(built.rows);
             return err;
         };
         @atomicStore(?*storage.Pool, &d.derived.text_pool, pool, .release);
     }
-    d.tables[Table.utf8_text.id()] = block;
+    d.tables[Table.utf8_text.id()] = storage.block(lw.Utf8Text, built.rows);
 }
 
 fn computeExtents(d: *Doc) Error!void {
-    const list = try extents.extents(d);
-    d.tables[Table.extent.id()] = try storage.Block.fromSlice(lw.Extent, list);
+    d.tables[Table.extent.id()] = storage.block(lw.Extent, try extents.extents(d));
 }
 
 fn computeUndecoded(d: *Doc) Error!void {
+    const gpa = d.gpa;
     try run(d, .extents);
     const read = try readDefaults(d);
     defer gpa.free(read);
@@ -273,7 +263,7 @@ fn computeUndecoded(d: *Doc) Error!void {
             continue;
         try out.append(gpa, .{ .at = e.at, .len = e.len, .section = section.?, .table = e.table, .why = why, .row = e.row });
     }
-    d.tables[Table.undecoded_range.id()] = try storage.Block.fromSlice(lw.UndecodedRange, try out.toOwnedSlice(gpa));
+    d.tables[Table.undecoded_range.id()] = storage.block(lw.UndecodedRange, try out.toOwnedSlice(gpa));
 }
 
 fn innerCoverage(doc: *const Doc, section: u32) Error!u64 {
@@ -289,7 +279,7 @@ fn readDefaults(d: *Doc) Error![]u32 {
     const any = for (storage.held(d, lw.Record)) |r| {
         if (cat.attributeId(r.id) == .defaultData and r.shape == .bytes) break true;
     } else false;
-    if (!any) return gpa.alloc(u32, 0);
+    if (!any) return d.gpa.alloc(u32, 0);
     try run(d, .objects);
     const object_graph = try ObjectGraph.create(d);
     defer ObjectGraph.destroy(object_graph);
@@ -297,15 +287,12 @@ fn readDefaults(d: *Doc) Error![]u32 {
 }
 
 fn computeCoverage(d: *Doc) Error!void {
+    const gpa = d.gpa;
     const lengths = try extents.bodyLengths(d);
     defer gpa.free(lengths);
     const read = try readDefaults(d);
     defer gpa.free(read);
-    d.tables[Table.coverage.id()] = try storage.Block.fromSlice(lw.Coverage, try coverage.build(d, lengths, read, innerCoverage));
-}
-
-fn mut(doc: *const Doc) *Doc {
-    return @constCast(doc);
+    d.tables[Table.coverage.id()] = storage.block(lw.Coverage, try coverage.build(d, lengths, read, innerCoverage));
 }
 
 fn computeOf(comptime b: Build) fn (*Doc) Error!void {
@@ -343,8 +330,7 @@ const builds = blk: {
     break :blk out;
 };
 
-fn ensure(doc: *const Doc, t: Table) Error!void {
-    const d = mut(doc);
+fn ensure(d: *Doc, t: Table) Error!void {
     switch (builds[t.id()] orelse return) {
         .parse => {},
         inline else => |b| {
@@ -354,13 +340,13 @@ fn ensure(doc: *const Doc, t: Table) Error!void {
     }
 }
 
-pub fn table(doc: *const Doc, t: Table) Error!ErasedRows {
+pub fn table(doc: *Doc, t: Table) Error!ErasedRows {
     if (schema.describe(t).layer == .catalog) return catalog_pool.erasedRows(t);
     try ensure(doc, t);
     return held(doc, t);
 }
 
 pub fn held(doc: *const Doc, t: Table) ErasedRows {
-    const block = doc.tables[t.id()] orelse return .{ .ptr = null, .count = 0 };
-    return .{ .ptr = if (block.count == 0) null else block.bytes.ptr, .count = block.count };
+    const rows = doc.tables[t.id()] orelse return .{ .ptr = null, .count = 0 };
+    return .{ .ptr = if (rows.len == 0) null else rows.ptr, .count = storage.heldCount(doc, t) };
 }

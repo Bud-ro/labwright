@@ -6,10 +6,8 @@ const carrier = @import("carrier.zig");
 const lw = @import("../../labwright_rsrc.zig");
 const ObjectGraph = @import("../ObjectGraph.zig");
 const std = @import("std");
-const storage = @import("../../storage.zig");
 const types = @import("../../section/types.zig");
 const wires = @import("../wires.zig");
-const gpa = storage.gpa;
 const none = lw.schema.none;
 
 const unknown_carries = types.keyOf(.void_type);
@@ -47,6 +45,7 @@ const Sets = struct {
 const Indexing = struct { space: u32, box: ObjectGraph.Rect };
 
 const Joiner = struct {
+    gpa: std.mem.Allocator,
     sets: *Sets,
     owner: *std.AutoHashMapUnmanaged(Key, u32),
     space: u32,
@@ -55,7 +54,7 @@ const Joiner = struct {
     indexing: []const Indexing,
 
     fn meet(j: *const Joiner, meeting: Meeting, v: [4]i32) error{OutOfMemory}!void {
-        const entry = try j.owner.getOrPut(gpa, .{ .space = j.space, .hidden = j.hidden, .meeting = meeting, .v = v });
+        const entry = try j.owner.getOrPut(j.gpa, .{ .space = j.space, .hidden = j.hidden, .meeting = meeting, .v = v });
         if (entry.found_existing) j.sets.join(j.wire, entry.value_ptr.*) else entry.value_ptr.* = j.wire;
     }
 
@@ -76,6 +75,7 @@ fn routeMeetings(j: *const Joiner, path: wires.Path, nodes: []const wires.PathNo
 }
 
 pub fn join(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Built, visible: []const bool, terminals: []const lw.Terminal) error{OutOfMemory}!void {
+    const gpa = c.doc.gpa;
     const n = w.wires.items.len;
     if (n == 0) return;
     const scratch = try gpa.alloc(u32, 2 * n);
@@ -94,7 +94,7 @@ pub fn join(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Built, visi
         }
     }
     for (w.wires.items, w.paths.items, visible, 0..) |wire, path, shown, i| {
-        const j: Joiner = .{ .sets = &sets, .owner = &owner, .space = if (shown) c.range_of[wire.object.index()] else wire.frame.index(), .hidden = !shown, .wire = @intCast(i), .indexing = indexing.items };
+        const j: Joiner = .{ .gpa = gpa, .sets = &sets, .owner = &owner, .space = if (shown) c.range_of[wire.object.index()] else wire.frame.index(), .hidden = !shown, .wire = @intCast(i), .indexing = indexing.items };
         try routeMeetings(&j, path, w.nodes.items);
         for (wire.ends.slice(w.ends.items)) |e| {
             const object = e.object.index() orelse continue;

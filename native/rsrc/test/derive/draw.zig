@@ -33,7 +33,7 @@ test "what a viewer shows leaves out the frames a structure hides, shallowest fi
     try h.end();
     try h.end();
     const d = try image(h.b.items, null);
-    defer d.release();
+    defer d.deinit();
     const ds = try d.rows(lw.Draw);
     const objects = try d.rows(lw.Object);
     var oids: [8]u32 = undefined;
@@ -49,7 +49,7 @@ test "a diagram is painted with its wires before its nodes, and every class has 
     try h.end();
     try h.end();
     const d = try image(h.b.items, null);
-    defer d.release();
+    defer d.deinit();
     const objects = try d.rows(lw.Object);
     const ds = try d.rows(lw.Draw);
     var wire_at: ?usize = null;
@@ -97,7 +97,7 @@ test "an arrow names the object it points at and the element frame of an array i
     try h.end();
     try h.end();
     const d = try image(h.b.items, null);
-    defer d.release();
+    defer d.deinit();
     const objects = try d.rows(lw.Object);
     const ds = try d.rows(lw.Draw);
     var arrows: u32 = 0;

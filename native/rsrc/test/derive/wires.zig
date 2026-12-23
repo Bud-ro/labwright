@@ -16,7 +16,7 @@ test "a wire has its ends in record order, its source by the sink rule and its r
     try h.end();
     try h.end();
     const d = try image(h.b.items, null);
-    defer d.release();
+    defer d.deinit();
     const ws = try d.rows(lw.Wire);
     const es = try d.rows(lw.WireEnd);
     const ss = try d.rows(lw.WireSegment);

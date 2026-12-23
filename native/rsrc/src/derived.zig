@@ -1252,7 +1252,7 @@ pub const Coverage = extern struct {
     undecoded: u32,
     /// DRAFT: where its stored bytes start in the bytes `lw.Doc.parse` or `lw.Doc.parsePng` was
     /// given, after the section's length word, counting `lw.File.image_at`. For a document from
-    /// `lw.Doc.open`, the offset in its section's inflated body. 0 for a document an edit made
+    /// `lw.Doc.inner`, the offset in its section's inflated body. 0 for a document an edit made
     stored_at: u32,
     /// DRAFT: how many stored bytes it has: its body, or for a compressed section the inflated length word
     /// and the zlib stream (see `lw.File`); 0 for a document an edit made

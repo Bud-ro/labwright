@@ -9,7 +9,6 @@ const schema = @import("../schema.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
 const summary = @import("summary.zig");
-const gpa = storage.gpa;
 const none = schema.none;
 
 const bubble_depth = 12;
@@ -19,7 +18,7 @@ pub const Built = struct {
     control_of: []u32 = &.{},
     items: []lw.DerivedText = &.{},
 
-    pub fn deinit(o: *Built) void {
+    pub fn deinit(o: *Built, gpa: std.mem.Allocator) void {
         gpa.free(o.items);
         gpa.free(o.rows);
         gpa.free(o.control_of);
@@ -57,6 +56,7 @@ fn paneTerminals(c: *const ObjectGraph, controls: []const u32, out: []u32) void 
 }
 
 pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
+    const gpa = c.doc.gpa;
     var list: std.ArrayList(lw.Control) = .empty;
     defer list.deinit(gpa);
     const control_of = try gpa.alloc(u32, c.objects.len);
@@ -151,6 +151,7 @@ fn itemSource(c: *const ObjectGraph, display: u32) u32 {
 }
 
 fn parseItems(c: *const ObjectGraph, r: u32, out: *std.ArrayList(lw.DerivedText)) error{OutOfMemory}!void {
+    const gpa = c.doc.gpa;
     const rec = c.records[c.facts[r].string_table];
     const bytes = c.pool[rec.value..][0..rec.extent];
     var i: usize = 0;
@@ -179,6 +180,7 @@ fn partRole(c: *const ObjectGraph, r: u32) ?u32 {
 }
 
 pub fn labelAll(c: *const ObjectGraph, list: []lw.Control, labels: []const lw.Label) error{OutOfMemory}!void {
+    const gpa = c.doc.gpa;
     const of_owner = try gpa.alloc(lw.fields.Optional(lw.fields.Ref(lw.Label)), c.objects.len);
     defer gpa.free(of_owner);
     @memset(of_owner, .none);

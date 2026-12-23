@@ -15,7 +15,6 @@ const Table = lw.Table;
 const FieldType = schema.Description.Field.Type;
 const Rule = lw.Deviation.Rule;
 const Error = lw.Doc.EmitError;
-const gpa = storage.gpa;
 const Marks = types.Marks;
 const plan = emit.plan;
 const word = parse.word;
@@ -64,6 +63,7 @@ fn before(depths: *const Depths, a: lw.Extent, b: lw.Extent) bool {
 }
 
 pub fn bodyLengths(doc: *const Doc) Error![]u32 {
+    const gpa = doc.gpa;
     var p = try plan(doc, .inflated);
     defer p.deinit();
     const out = try gpa.alloc(u32, p.payloads.len);
@@ -72,11 +72,12 @@ pub fn bodyLengths(doc: *const Doc) Error![]u32 {
 }
 
 pub fn extents(doc: *const Doc) Error![]lw.Extent {
+    const gpa = doc.gpa;
     var p = try plan(doc, .inflated);
     defer p.deinit();
     var list: std.ArrayList(lw.Extent) = .empty;
     errdefer list.deinit(gpa);
-    const m: Marks = .{ .list = &list };
+    const m: Marks = .{ .gpa = gpa, .list = &list };
     const sections = storage.held(doc, lw.Section);
     const devs = &p.devs;
     try m.row(.file, 0, 0, p.total);
@@ -107,8 +108,8 @@ pub fn extents(doc: *const Doc) Error![]lw.Extent {
             },
             .file => {},
             else => if (adopt.isAdopted(s.body_table)) {
-                var out: types.BodyWriter = .{ .marks = m.from(body) };
-                defer out.deinit(gpa);
+                var out: types.BodyWriter = .{ .gpa = gpa, .marks = m.from(body) };
+                defer out.deinit();
                 adopt.encode(&tb, s.body_table, row, &out) catch |e| switch (e) {
                     error.OutOfMemory => return error.OutOfMemory,
                     error.Invalid => return error.Damaged,

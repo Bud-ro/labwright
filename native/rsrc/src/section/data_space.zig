@@ -8,7 +8,6 @@ const Builder = @import("../Builder.zig");
 const lw = @import("../labwright_rsrc.zig");
 const maps = @import("maps.zig");
 const rules = @import("../rules.zig");
-const storage = @import("../storage.zig");
 const types = @import("types.zig");
 const Code = types.Code;
 const Flavor = types.MeasureFlavor;
@@ -17,7 +16,6 @@ const VersionWord = lw.fields.VersionWord;
 /// DRAFT: The first release whose variants the walk reads.
 pub const variant_first: lw.fields.VersionWord.Release = .v8_0;
 const RefnumKind = types.RefnumKind;
-const gpa = storage.gpa;
 const BodyWriter = types.BodyWriter;
 
 const width = struct {
@@ -339,6 +337,7 @@ const Context = struct {
 const Decoded = struct { row: u32, fault_at: ?usize };
 
 pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, context: Context, steps: *u64) error{OutOfMemory}!?Decoded {
+    const gpa = b.gpa;
     const m = b.tables.type_map.items[context.map];
     const p = b.tables.type_pool.items[context.pool];
     var w: Walk = .{ .b = b, .data = data, .base = base, .version = context.version, .scope = .{ .first = p.types.first.index(), .count = p.types.count }, .steps = steps };
@@ -411,14 +410,14 @@ pub fn encode(v: *const types.View, d: lw.DataSpace, slots: []const lw.DataSlot,
     for (d.slots.slice(slots), d.slots.first.index()..) |s, i| {
         const row: u32 = @intCast(i);
         const at = out.at();
-        try out.appendSlice(gpa, v.bytesOf(s.rest));
+        try out.appendSlice(v.bytesOf(s.rest));
         try out.markField(.data_slot, row, .rest, at);
         const value_at = out.at();
-        try out.appendSlice(gpa, v.bytesOf(s.value));
+        try out.appendSlice(v.bytesOf(s.value));
         try out.markField(.data_slot, row, .value, value_at);
         try out.mark(.data_slot, row, at);
     }
-    try out.appendSlice(gpa, v.bytesOf(d.rest));
+    try out.appendSlice(v.bytesOf(d.rest));
 }
 
 const own_value_depth = 1;

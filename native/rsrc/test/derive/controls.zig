@@ -34,7 +34,7 @@ test "a control has its display, range and indicator bit, and the diagram node t
     try fp.end();
     try fp.end();
     const d = try image(bd.b.items, fp.b.items);
-    defer d.release();
+    defer d.deinit();
     const cs = try d.rows(lw.Control);
     const ns = try d.rows(lw.Node);
     const objects = try d.rows(lw.Object);
@@ -63,7 +63,7 @@ test "an enum or ring lists its items among its object's texts, one row per item
     try fp.end();
     try fp.end();
     const d = try image(bd.b.items, fp.b.items);
-    defer d.release();
+    defer d.deinit();
     const objects = try d.rows(lw.Object);
     const texts = try d.rows(lw.ObjectText);
     const expected = [_][]const u8{ "one", "", "two" };

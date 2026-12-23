@@ -4,12 +4,11 @@
 
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
-const gpa = storage.gpa;
 const Record = lw.Record;
 
 const HeapWalk = @This();
 
+gpa: std.mem.Allocator,
 records: []const Record,
 open: std.ArrayList(Scope) = .empty,
 at: u32 = 0,
@@ -28,7 +27,7 @@ pub const Item = struct { index: u32, rec: Record, owner: ?u32, object: ?u32 = n
 pub const Step = union(enum) { record: Item, close: Scope };
 
 pub fn deinit(w: *HeapWalk) void {
-    w.open.deinit(gpa);
+    w.open.deinit(w.gpa);
 }
 
 /// DRAFT: Starts on the `count` records of a heap from record `first`; object numbering continues.
@@ -53,7 +52,7 @@ pub inline fn next(w: *HeapWalk) error{OutOfMemory}!?Step {
         w.next_object += 1;
     }
     if (rec.shape == .object or rec.shape == .list) {
-        try w.open.append(gpa, .{ .end = rec.end, .object = item.object, .owner = item.object orelse item.owner, .id = rec.id, .closed = !rec.flags.unclosed });
+        try w.open.append(w.gpa, .{ .end = rec.end, .object = item.object, .owner = item.object orelse item.owner, .id = rec.id, .closed = !rec.flags.unclosed });
     }
     return .{ .record = item };
 }

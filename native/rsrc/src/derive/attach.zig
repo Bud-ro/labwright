@@ -5,10 +5,8 @@ const cat = @import("../catalog/classes.zig");
 const lw = @import("../labwright_rsrc.zig");
 const ObjectGraph = @import("ObjectGraph.zig");
 const route = @import("wire/route.zig");
-const storage = @import("../storage.zig");
 const Rect = ObjectGraph.Rect;
 const Point = route.Point;
-const gpa = storage.gpa;
 const none = lw.schema.none;
 
 const ambiguous = none - 1;
@@ -24,6 +22,7 @@ pub const Index = struct {
     dco_of: []u32,
 
     pub fn deinit(x: *Index) void {
+        const gpa = x.graph.doc.gpa;
         gpa.free(x.terminal_of);
         gpa.free(x.dco_of);
     }
@@ -172,6 +171,7 @@ fn claim(index: []u32, key: u32, owner: u32) void {
 }
 
 pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Index {
+    const gpa = c.doc.gpa;
     const n = c.objects.len;
     const terminal_of = try gpa.alloc(u32, n);
     errdefer gpa.free(terminal_of);

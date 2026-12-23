@@ -74,7 +74,7 @@ pub const Worker = struct {
 };
 
 pub const Ctx = struct {
-    doc: ?*const Doc,
+    doc: ?*Doc,
     input: ?[]const u8 = null,
     path: []const u8,
     file: u32,
@@ -137,7 +137,7 @@ pub fn layerOf(t: Table) lw.Table.Layer {
     return t.layer();
 }
 
-pub fn rowsOf(w: *Worker, doc: ?*const Doc, R: type) []const R {
+pub fn rowsOf(w: *Worker, doc: ?*Doc, R: type) []const R {
     const t: Table = comptime R.meta.table;
     if (comptime t.layer() == .catalog) return catalog(R);
     const d = doc orelse return &.{};
@@ -167,7 +167,7 @@ pub fn tallyKey(v: anytype) u64 {
     };
 }
 
-pub fn bytesIn(doc: ?*const Doc, span: anytype) []const u8 {
+pub fn bytesIn(doc: ?*Doc, span: anytype) []const u8 {
     const d = doc orelse return &.{};
     const p = d.pool();
     if (@as(u64, span.at) + span.len > p.len) return &.{};
@@ -387,16 +387,16 @@ pub fn idSpace(r: lw.Record) lw.catalog.Attribute.IdSpace {
     };
 }
 
-pub fn rowsUntracked(doc: *const Doc, R: type) []const R {
+pub fn rowsUntracked(doc: *Doc, R: type) []const R {
     return docRows(doc, R);
 }
 
-fn docRows(doc: *const Doc, R: type) []const R {
+fn docRows(doc: *Doc, R: type) []const R {
     return doc.rows(R) catch oom();
 }
 
-pub fn open(doc: *const Doc, section: lw.fields.Ref(lw.Section)) ?*const Doc {
-    return doc.open(section);
+pub fn open(doc: *Doc, section: lw.fields.Ref(lw.Section)) ?*Doc {
+    return doc.inner(section);
 }
 
 pub fn layerOfComptime(comptime t: Table) lw.Table.Layer {

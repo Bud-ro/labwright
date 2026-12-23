@@ -24,7 +24,7 @@ test "a link's path is read into components, and the connector pane is the funct
     } }).build();
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
-    defer d.release();
+    defer d.deinit();
     try testing.expectEqual(0, internal.storage.heldCount(d, .@"opaque"));
     const paths = try d.rows(lw.LinkPath);
     try testing.expectEqual(1, paths.len);

@@ -27,7 +27,7 @@ test "a PNG carries the image in its niVI chunk" {
     var parsed: ?*Doc = null;
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_parse_png(out.items.ptr, out.items.len, &parsed));
     const d = parsed.?;
-    defer d.release();
+    defer d.deinit();
     try testing.expectEqual(lw.File.Wrapper.png, internal.storage.held(d, lw.File)[0].wrapper);
     const back = try emitted(d, .inflated);
     defer gpa.free(back);

@@ -10,12 +10,10 @@ const ObjectGraph = @import("ObjectGraph.zig");
 const route = @import("wire/route.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const structures = @import("structures.zig");
 const types = @import("../section/types.zig");
 const Rect = ObjectGraph.Rect;
 const Point = route.Point;
-const gpa = storage.gpa;
 const none = schema.none;
 
 pub const max_ends = 512;
@@ -49,7 +47,7 @@ pub const Built = struct {
     wire_of: []u32 = &.{},
     unknown_dims: u32 = 0,
 
-    pub fn deinit(o: *Built) void {
+    pub fn deinit(o: *Built, gpa: std.mem.Allocator) void {
         o.wires.deinit(gpa);
         o.ends.deinit(gpa);
         o.segments.deinit(gpa);
@@ -364,8 +362,9 @@ pub fn tableBytes(c: *const ObjectGraph, row: u32, buf: *[4]u8) ?[]const u8 {
 }
 
 pub fn build(c: *const ObjectGraph, x: *const attach.Index, s: *const structures.Built) error{OutOfMemory}!Built {
+    const gpa = c.doc.gpa;
     var o: Built = .{};
-    errdefer o.deinit();
+    errdefer o.deinit(gpa);
     o.wire_of = try gpa.alloc(u32, c.objects.len);
     @memset(o.wire_of, none);
     const ends = try gpa.create(Ends);

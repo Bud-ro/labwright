@@ -10,7 +10,7 @@ fn record(shape: Record.Shape, end: u32) Record {
 
 test "a heap walk numbers objects across heaps, names each record's owner and list, and closes scopes at their end" {
     const records = [_]Record{ record(.object, 4), record(.list, 3), record(.number, 0), record(.object, 4), record(.object, 5) };
-    var w: HeapWalk = .{ .records = &records };
+    var w: HeapWalk = .{ .gpa = testing.allocator, .records = &records };
     defer w.deinit();
     w.heap(0, 4);
     const object = (try w.next()).?.record;

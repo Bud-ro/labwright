@@ -38,7 +38,7 @@ test "a route walked back from its tail slides its head onto the terminal a sub-
     try h.end();
     try h.end();
     const d = try image(h.b.items, null);
-    defer d.release();
+    defer d.deinit();
     const ws = try d.rows(lw.Wire);
     const ss = try d.rows(lw.WireSegment);
     try testing.expectEqual(lw.Wire.RouteFidelity.walked, ws[0].route_fidelity);
@@ -82,7 +82,7 @@ test "a route from a constant closes on a primitive's terminal whose closing coo
     try h.end();
     try h.end();
     const d = try image(h.b.items, null);
-    defer d.release();
+    defer d.deinit();
     const ws = try d.rows(lw.Wire);
     try testing.expectEqual(lw.Wire.RouteFidelity.closed, ws[0].route_fidelity);
     try testing.expectEqual(1, ws[0].segments.count);
@@ -100,7 +100,7 @@ test "a wire end says how its drawn end was placed and which way the wire arrive
     try h.end();
     try h.end();
     const d = try image(h.b.items, null);
-    defer d.release();
+    defer d.deinit();
     const es = try d.rows(lw.WireEnd);
     try testing.expectEqual(lw.WireEnd.Placement.center, es[0].placement);
     try testing.expectEqual(Point{ .x = -1, .y = 0 }, es[0].heading);

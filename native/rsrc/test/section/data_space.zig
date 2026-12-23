@@ -24,7 +24,7 @@ test "a data space whose flattened variant stops inside its type run is faulted 
     } }).build();
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
-    defer d.release();
+    defer d.deinit();
     try testing.expectEqual(Table.data_space, internal.storage.held(d, lw.Section)[3].body_table);
     const faults = internal.storage.held(d, lw.Fault);
     try testing.expectEqual(1, faults.len);

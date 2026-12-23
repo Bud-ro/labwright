@@ -9,10 +9,7 @@ const Builder = @This();
 const Table = lw.Table;
 const Span = lw.fields.Span;
 const Doc = lw.Doc;
-const Block = storage.Block;
 const Pool = storage.Pool;
-const Inners = storage.Inners;
-const gpa = storage.gpa;
 
 comptime {
     for (parsed) |t| if (@alignOf(schema.of(t).row) != lw.Table.row_align) @compileError("a row the parse fills is not aligned as the document holds rows");
@@ -43,6 +40,7 @@ const Lists: type = blk: {
     break :blk @Struct(.auto, null, &names, &types, &attrs);
 };
 
+gpa: std.mem.Allocator,
 tables: Lists = .{},
 pool: std.ArrayList(u8) = .empty,
 packed_text_bound: usize = 0,
@@ -68,10 +66,11 @@ pub fn restore(b: *Builder, m: Marks) void {
 }
 
 pub fn deinit(b: *Builder) void {
+    const gpa = b.gpa;
     inline for (parsed) |t| @field(b.tables, @tagName(t)).deinit(gpa);
     b.overrides.deinit(gpa);
     b.pool.deinit(gpa);
-    for (b.inners.items) |d| d.release();
+    for (b.inners.items) |d| d.deinit();
     b.inners.deinit(gpa);
     b.stored_len.deinit(gpa);
 }
@@ -94,7 +93,7 @@ pub fn OpenRun(comptime t: Table) type {
 pub fn bytes(b: *Builder, data: []const u8) error{ OutOfMemory, TooLarge }!Span {
     const at = b.pool.items.len;
     if (at + data.len > std.math.maxInt(u32)) return error.TooLarge;
-    try b.pool.appendSlice(gpa, data);
+    try b.pool.appendSlice(b.gpa, data);
     return .{ .at = @intCast(at), .len = @intCast(data.len) };
 }
 
@@ -107,37 +106,28 @@ pub fn deviate(b: *Builder, rule: lw.Deviation.Rule, table: Table, row: u32, dat
 /// DRAFT: Records bytes already in the pool as a deviation of `rule` at row `row` of `table`.
 pub fn deviateSpan(b: *Builder, rule: lw.Deviation.Rule, table: Table, row: u32, span: Span) error{OutOfMemory}!void {
     const index: u32 = @intCast(b.tables.deviation.items.len);
-    try b.tables.deviation.append(gpa, .{ .rule = rule, .table = table, .row = .of(row), .bytes = .of(span) });
-    try b.overrides.put(gpa, rules.overrideKey(rule, row), .{ .span = span, .row = index });
+    try b.tables.deviation.append(b.gpa, .{ .rule = rule, .table = table, .row = .of(row), .bytes = .of(span) });
+    try b.overrides.put(b.gpa, rules.overrideKey(rule, row), .{ .span = span, .row = index });
 }
 
 /// DRAFT: Makes the document, taking the collected rows and pool.
 pub fn finish(b: *Builder) error{OutOfMemory}!*Doc {
+    const gpa = b.gpa;
     const doc = try gpa.create(Doc);
-    doc.* = .{ .refs = .init(1), .tables = @splat(null), .stored_pool = null, .inners = null };
-    errdefer doc.release();
+    doc.* = .{ .gpa = gpa };
+    errdefer doc.deinit();
     inline for (parsed) |t| {
         const list = &@field(b.tables, @tagName(t));
-        if (list.items.len != 0) {
-            const items = try list.toOwnedSlice(gpa);
-            doc.tables[t.id()] = try Block.fromSlice(schema.of(t).row, items);
-        }
+        if (list.items.len != 0) doc.tables[t.id()] = storage.block(schema.of(t).row, try list.toOwnedSlice(gpa));
     }
     if (b.pool.items.len != 0) {
         const len = b.pool.items.len;
         const allocation = try gpa.realloc(b.pool.allocatedSlice(), len + b.packed_text_bound);
         b.pool = .empty;
-        doc.stored_pool = try Pool.withSpare(allocation, len);
+        doc.stored_pool = try Pool.withSpare(gpa, allocation, len);
         doc.owns_spare = true;
     }
     doc.stored_len = try b.stored_len.toOwnedSlice(gpa);
-    if (b.inners.items.len != 0) {
-        const inners = try gpa.create(Inners);
-        inners.* = .{ .refs = .init(1), .docs = b.inners.toOwnedSlice(gpa) catch |e| {
-            gpa.destroy(inners);
-            return e;
-        } };
-        doc.inners = inners;
-    }
+    doc.inners = try b.inners.toOwnedSlice(gpa);
     return doc;
 }

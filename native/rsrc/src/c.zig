@@ -85,7 +85,7 @@
 //! Head rows and runs. Each section has exactly one head row: row lw_section.body of the table
 //!   lw_section.body_table. A section that the reader does not read has its head row in LW_T_OPAQUE.
 //!   A section that holds a whole RSRC file, such as an Express VI instance or a library member, has
-//!   body_table LW_T_FILE, and lw_open gives the document inside it. A head row owns runs of rows in
+//!   body_table LW_T_FILE, and lw_inner gives the document inside it. A head row owns runs of rows in
 //!   other tables: a heap owns its records, a type pool its types. The rows of one owner are
 //!   contiguous and in file order.
 //! Heaps and objects. The block diagram and the front panel are each a heap: a stream of records
@@ -181,6 +181,7 @@ const OpenTable = schema.Open(Table);
 const Status = lw.Edit.Status;
 const Table = lw.Table;
 const none = schema.none;
+const gpa = std.heap.c_allocator;
 
 fn Named(T: type) type {
     return struct {
@@ -252,20 +253,21 @@ pub const lw_class_code_key = names(lw.catalog.Class.Code);
 /// unless its comment says otherwise.
 ///
 /// Null pointers. A null pointer where a function needs one is LW_STATUS_BAD_ARGUMENT. A function that
-/// returns no status says what it returns instead. lw_retain, lw_release and lw_edit_abort do nothing
-/// with a null pointer.
+/// returns no status says what it returns instead. lw_free and lw_edit_abort do nothing with a null
+/// pointer.
 ///
-/// Ownership. lw_parse, lw_parse_png and lw_edit_commit give a new document that holds one reference, which belongs
-/// to the caller. lw_retain adds a reference and lw_release drops one. The last lw_release frees the
-/// document. Every pointer obtained from a document (its rows, its pool, an inner document from
-/// lw_open) stays valid until the document is freed. Catalog rows and the catalog pool are static: they
-/// stay valid for the life of the process.
+/// Ownership. lw_parse, lw_parse_png and lw_edit_commit give a new document that belongs to the caller,
+/// its one owner, who frees it with lw_free once nothing uses it. Nothing counts its users: the owner
+/// decides when it is done. Every pointer obtained from a document (its rows, its pool, an inner
+/// document from lw_inner) stays valid until the document is freed, and is invalid after. An inner
+/// document belongs to the document that holds it and is never freed on its own. Catalog rows and the
+/// catalog pool are static: they stay valid for the life of the process.
 ///
-/// Threading. Every function may be called from any thread. lw_retain and lw_release are atomic. Any
-/// number of threads may read one document at the same time, including first calls that build a
-/// derived table: one thread builds it and the others wait for it. A thread must not drop the last
-/// reference to a document while another thread still uses the document. An lw_edit must be used by
-/// one thread at a time.
+/// Threading. Every function may be called from any thread. Any number of threads may read one
+/// document at the same time, including first calls that build a derived table: one thread builds it
+/// and the others wait for it. lw_free must not be called while any thread still uses the document or
+/// anything obtained from it; the owner waits for every reader to finish first. An lw_edit must be
+/// used by one thread at a time.
 ///
 /// Memory. lw_parse, lw_parse_png, lw_emit and the edit functions return LW_STATUS_OUT_OF_MEMORY when memory runs
 /// out. lw_rows, lw_find and lw_pool return no status. When building a derived table fails for them,
@@ -489,9 +491,8 @@ pub const signatures: Signatures(@This()) = .{
     .lw_rows = .{ .exposes = exposes("Doc.rows"), .roles = .{ .in, .in, .optional_out } },
     .lw_pool = .{ .exposes = exposes("Doc.pool"), .roles = .{ .in, .optional_out } },
     .lw_find = .{ .exposes = exposes("Doc.find"), .roles = .{ .in, .in, .in } },
-    .lw_open = .{ .exposes = exposes("Doc.open"), .roles = .{ .in, .in, .out }, .statuses = &.{.bad_argument} },
-    .lw_retain = .{ .exposes = exposes("Doc.retain"), .roles = .{.in} },
-    .lw_release = .{ .exposes = exposes("Doc.release"), .roles = .{.in} },
+    .lw_inner = .{ .exposes = exposes("Doc.inner"), .roles = .{ .in, .in, .out }, .statuses = &.{.bad_argument} },
+    .lw_free = .{ .exposes = exposes("Doc.deinit"), .roles = .{.in} },
     .lw_table_count = .{},
     .lw_row_size = .{ .roles = .{.in} },
     .lw_emit = .{ .exposes = exposes("Doc.emit"), .roles = .{ .in, .in, .out, .{ .capacity_of = 2 }, .optional_out }, .statuses = &.{ .buffer_too_small, .bad_argument, .too_large, .damaged, .out_of_memory } },
@@ -502,8 +503,8 @@ pub const signatures: Signatures(@This()) = .{
     .lw_edit_abort = .{ .exposes = exposes("Edit.abort"), .roles = .{.consumed} },
 };
 
-/// DRAFT: Parses the bytes of an RSRC file. On success *doc is a new document, and the caller holds its one
-/// reference. The document keeps no reference to `bytes`. A null `bytes` with `len` 0 is
+/// DRAFT: Parses the bytes of an RSRC file. On success *doc is a new document that belongs to the caller,
+/// who frees it with lw_free. The document keeps no reference to `bytes`. A null `bytes` with `len` 0 is
 /// LW_STATUS_NOT_RSRC.
 ///
 /// Returns LW_STATUS_NOT_RSRC, LW_STATUS_TRUNCATED or LW_STATUS_DAMAGED for bytes that are not a whole
@@ -519,7 +520,7 @@ pub export fn lw_parse(bytes: ?[*]const u8, len: usize, doc: ?*?*Doc) callconv(.
     const dst = doc orelse return .bad_argument;
     dst.* = null;
     const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .bad_argument)[0..len];
-    dst.* = Doc.parse(src) catch |e| return status(e);
+    dst.* = Doc.parse(gpa, src) catch |e| return status(e);
     return .ok;
 }
 
@@ -532,7 +533,7 @@ pub export fn lw_parse_png(bytes: ?[*]const u8, len: usize, doc: ?*?*Doc) callco
     const dst = doc orelse return .bad_argument;
     dst.* = null;
     const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .bad_argument)[0..len];
-    dst.* = Doc.parsePng(src) catch |e| return status(e);
+    dst.* = Doc.parsePng(gpa, src) catch |e| return status(e);
     return .ok;
 }
 
@@ -544,7 +545,7 @@ pub export fn lw_parse_png(bytes: ?[*]const u8, len: usize, doc: ?*?*Doc) callco
 /// The first call for a derived table builds it together with the other tables of its group
 /// (lw_build_groups), and first builds the groups it reads. Building one group may build others along
 /// the way. Out of memory: see Contracts.
-pub export fn lw_rows(doc: ?*const Doc, table: OpenTable, count: ?*u32) callconv(.c) ?*const anyopaque {
+pub export fn lw_rows(doc: ?*Doc, table: OpenTable, count: ?*u32) callconv(.c) ?*const anyopaque {
     var r: erased.Rows = .{ .ptr = null, .count = 0 };
     defer if (count) |c| {
         c.* = r.count;
@@ -579,7 +580,7 @@ pub export fn lw_pool(doc: ?*const Doc, len: ?*usize) callconv(.c) ?[*]const u8 
 /// LW_T_UTF8_TEXT (the source span) and the catalog tables except LW_T_PRIMITIVE_TERMINAL. A value that is not a table,
 /// a table without a key and a document table asked of a null document also give LW_NONE. A catalog
 /// table is searched whatever `doc` is. Out of memory: see Contracts.
-pub export fn lw_find(doc: ?*const Doc, table: OpenTable, key: u64) callconv(.c) u32 {
+pub export fn lw_find(doc: ?*Doc, table: OpenTable, key: u64) callconv(.c) u32 {
     const t = Table.of(@backingInt(table)) orelse return none;
     const rows = if (t.layer() == .catalog) catalog_pool.erasedRows(t) else lazy.table(doc orelse return none, t) catch |e| fatal(e, t);
     return keys.find(t, rows, key) orelse none;
@@ -589,11 +590,9 @@ pub export fn lw_find(doc: ?*const Doc, table: OpenTable, key: u64) callconv(.c)
 /// instance or a library member. `section` is a row of LW_T_SECTION. Returns LW_STATUS_BAD_ARGUMENT
 /// for a null `doc` or `inner` and for any other section; *inner is then null.
 ///
-/// The inner document belongs to the outer one and needs no release. It stays valid as long as the
-/// outer document, or a document an edit made from it, is alive. Each call for one section gives the
-/// same pointer. A caller that keeps the inner document longer calls lw_retain on it, and later
-/// lw_release.
-pub export fn lw_open(doc: ?*const Doc, section: u32, inner: ?*?*Doc) callconv(.c) Status {
+/// The inner document is borrowed: it belongs to the outer document, stays valid until the outer
+/// document is freed, and is never passed to lw_free. Each call for one section gives the same pointer.
+pub export fn lw_inner(doc: ?*const Doc, section: u32, inner: ?*?*Doc) callconv(.c) Status {
     const dst = inner orelse return .bad_argument;
     dst.* = null;
     const d = doc orelse return .bad_argument;
@@ -601,15 +600,11 @@ pub export fn lw_open(doc: ?*const Doc, section: u32, inner: ?*?*Doc) callconv(.
     return .ok;
 }
 
-/// DRAFT: Adds a reference to the document.
-pub export fn lw_retain(doc: ?*const Doc) callconv(.c) void {
-    if (doc) |d| d.retain();
-}
-
-/// DRAFT: Drops a reference to the document. The last reference dropped frees the document and every
-/// pointer obtained from it.
-pub export fn lw_release(doc: ?*const Doc) callconv(.c) void {
-    if (doc) |d| d.release();
+/// DRAFT: Frees a document that lw_parse, lw_parse_png or lw_edit_commit gave, its inner documents and
+/// every pointer obtained from it. No thread may use the document during or after the call. A document
+/// from lw_inner is never freed with it.
+pub export fn lw_free(doc: ?*Doc) callconv(.c) void {
+    if (doc) |d| d.deinit();
 }
 
 /// DRAFT: The number of tables: one more than the last value of lw_table. A binding compares it, and
@@ -626,7 +621,7 @@ pub export fn lw_row_size(table: OpenTable) callconv(.c) u16 {
 }
 
 /// DRAFT: Writes the file that the document's stored tables describe into `out`, and its size into *len
-/// (`len` may be null). For a document from lw_open, writes the inner file. A PNG wrapper is not
+/// (`len` may be null). For a document from lw_inner, writes the inner file. A PNG wrapper is not
 /// written: lw_emit writes the RSRC image alone.
 ///
 /// When `cap` is less than the size, writes nothing to `out`, sets *len and returns
@@ -655,20 +650,21 @@ pub export fn lw_emit(doc: ?*const Doc, form: EmitForm, out: ?[*]u8, cap: usize,
     return .ok;
 }
 
-/// DRAFT: Starts an edit that makes a new document from `base`. On success *edit is the edit, and it holds a
-/// reference to `base`, so the caller may release `base` before the edit ends. Returns
-/// LW_STATUS_BAD_ARGUMENT for a null `base` or `edit` and LW_STATUS_OUT_OF_MEMORY; *edit is then null.
+/// DRAFT: Starts an edit that makes a new document from `base`. On success *edit is the edit. The edit does
+/// not hold `base`: `base` must outlive the edit, and must not be freed until lw_edit_commit or
+/// lw_edit_abort has ended it. Returns LW_STATUS_BAD_ARGUMENT for a null `base` or `edit` and
+/// LW_STATUS_OUT_OF_MEMORY; *edit is then null.
 ///
 /// An edit replaces whole stored tables. lw_edit_commit or lw_edit_abort ends it, and nothing may use
-/// it after that. Every table that is not replaced is shared between `base` and the new document.
+/// it after that. Every table that is not replaced is copied from `base` into the new document.
 /// Replacing a table renumbers its rows: the caller replaces every other table whose rows refer into it
-/// with rows that use the new numbers. A document from lw_open may be the base, but the new document
+/// with rows that use the new numbers. A document from lw_inner may be the base, but the new document
 /// is a file of its own: the edit does not change the outer document.
 pub export fn lw_edit_begin(base: ?*const Doc, edit: ?*?*lw.Edit) callconv(.c) Status {
     const dst = edit orelse return .bad_argument;
     dst.* = null;
     const d = base orelse return .bad_argument;
-    dst.* = lw.Edit.begin(d) catch return .out_of_memory;
+    dst.* = lw.Edit.begin(gpa, d) catch return .out_of_memory;
     return .ok;
 }
 
@@ -701,8 +697,8 @@ pub export fn lw_edit_table(edit: ?*lw.Edit, table: OpenTable, rows: ?*const any
 
 /// DRAFT: Checks the new tables and makes the new document, then ends the edit whether it succeeds or not.
 /// The check covers every row and span in range, every count consistent and every rule of the format
-/// that the stored tables must satisfy. On success *doc is the new document, and the caller holds its
-/// one reference; `base` is unchanged either way. Replacing LW_T_SECTION drops the base's rows of
+/// that the stored tables must satisfy. On success *doc is the new document, which shares nothing with
+/// `base` and belongs to the caller, who frees it with lw_free; `base` is unchanged either way. Replacing LW_T_SECTION drops the base's rows of
 /// LW_T_FAULT, which describe the base's sections.
 ///
 /// Returns LW_STATUS_INVALID_EDIT when a rule is broken, and then writes the first broken rule to
@@ -719,8 +715,8 @@ pub export fn lw_edit_commit(edit: ?*lw.Edit, doc: ?*?*Doc, refusal: ?*lw.Edit.R
     return e.commit(dst, refusal);
 }
 
-/// DRAFT: Ends the edit without making a document, and releases its reference to the base. Must not be called
-/// after lw_edit_commit, which has already ended the edit.
+/// DRAFT: Ends the edit without making a document. Must not be called after lw_edit_commit, which has already
+/// ended the edit.
 pub export fn lw_edit_abort(edit: ?*lw.Edit) callconv(.c) void {
     if (edit) |e| e.abort();
 }

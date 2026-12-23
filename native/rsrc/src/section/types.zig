@@ -14,7 +14,6 @@ const Span = lw.fields.Span;
 const Type = lw.Type;
 const Shape = lw.Type.Shape;
 const Grammar = lw.TypePool.Grammar;
-const gpa = storage.gpa;
 
 pub const pre86_inline = Grammar.@"inline";
 
@@ -297,6 +296,7 @@ pub const Decoder = struct {
     const Pending = struct { row: u32, at: usize, end: usize };
 
     pub fn deinit(d: *Decoder) void {
+        const gpa = d.b.gpa;
         d.pending.deinit(gpa);
     }
 
@@ -314,10 +314,12 @@ pub const Decoder = struct {
     }
 
     fn word(d: *Decoder, value: u32) error{OutOfMemory}!void {
+        const gpa = d.b.gpa;
         try d.b.tables.word.append(gpa, .{ .value = value });
     }
 
     fn pascals(d: *Decoder, first: usize, count: usize, end: usize) Error!usize {
+        const gpa = d.b.gpa;
         var at = first;
         for (0..count) |_| {
             if (at >= end) return d.fail(at);
@@ -357,6 +359,7 @@ pub const Decoder = struct {
     }
 
     fn descriptor(d: *Decoder, at: usize, end: usize) Error!u32 {
+        const gpa = d.b.gpa;
         const data = d.data;
         if (at + head.len > end) return d.fail(at);
         const flags = data[at + head.flags];
@@ -520,6 +523,7 @@ pub const Decoder = struct {
     }
 
     fn refnumTail(d: *Decoder, row: *Type) Error!void {
+        const gpa = d.b.gpa;
         const at = row.rest.at - d.base;
         const block = d.data[at..][0..row.rest.len];
         if (block.len == 0) return;
@@ -584,6 +588,7 @@ pub const Decoder = struct {
     }
 
     fn tagRefnum(d: *Decoder, at: usize, block: []const u8, library: bool) Error!?usize {
+        const gpa = d.b.gpa;
         const name_end = paddedPascalEnd(block, 0) orelse return null;
         if (name_end + count_len > block.len) return null;
         const n: usize = be16(block, name_end);
@@ -606,6 +611,7 @@ pub const Decoder = struct {
     }
 
     fn className(d: *Decoder, row: *Type) error{OutOfMemory}!void {
+        const gpa = d.b.gpa;
         const at = row.rest.at - d.base;
         const block = d.data[at..][0..row.rest.len];
         const n = classBlock(block) orelse return;
@@ -763,7 +769,7 @@ fn encodeRefnumTail(v: *const View, out: *BodyWriter, t: Type, texts: []const lw
             const n = (extra.len - auto_ref.bare_words) / auto_ref.entry_words;
             if (n > std.math.maxInt(u8) or extra[0].value > std.math.maxInt(u8)) return error.Invalid;
             try word8(out, extra[0], extra_first);
-            try out.append(gpa, @intCast(n));
+            try out.append(@intCast(n));
             for (extra[1..], extra_first + 1..) |w, i| try word32(out, w, i);
             return;
         },
@@ -838,18 +844,18 @@ fn classBlock(block: []const u8) ?ClassBlock {
 
 fn encodeClassName(v: *const View, out: *BodyWriter, texts: []const lw.Text, first: u32) error{ OutOfMemory, Invalid }!void {
     if (texts.len == 1 and std.mem.eql(u8, v.bytesOf(texts[0].text), root_class)) {
-        try out.append(gpa, @intCast(root_class.len));
+        try out.append(@intCast(root_class.len));
         const s = out.at();
-        try out.appendSlice(gpa, root_class);
+        try out.appendSlice(root_class);
         try out.mark(.text, first, s);
         return;
     }
     var count: usize = 1;
     for (texts) |x| count += 1 + x.text.len;
     if (count > max_pascal) return error.Invalid;
-    try out.append(gpa, @intCast(count));
+    try out.append(@intCast(count));
     for (texts, 0..) |x, i| try pascalRow(v, out, x, first + i);
-    try out.append(gpa, class_terminator);
+    try out.append(class_terminator);
 }
 
 pub fn framesPool(data: []const u8) bool {
@@ -887,6 +893,7 @@ pub fn decodePoolIn(b: *Builder, data: []const u8, base: u32, section: u32, gram
 /// DRAFT: Adds the type_pool row of section `section` whose `count` types begin the run `pool_types`, the
 /// rest of the run being the types nested in them, and gives its row.
 pub fn addPool(b: *Builder, section: u32, pool_types: Builder.OpenRun(.type), count: u32, top_types: lw.fields.Run(lw.Word), grammar: Grammar) error{OutOfMemory}!u32 {
+    const gpa = b.gpa;
     const all = pool_types.end(b);
     const row: u32 = @intCast(b.tables.type_pool.items.len);
     try b.tables.type_pool.append(gpa, .{ .section = .of(section), .types = .{ .first = all.first, .count = count }, .nested_count = all.count - count, .top_types = top_types, .grammar = grammar });
@@ -933,54 +940,56 @@ pub const RowSource = struct {
 /// DRAFT: Where a writer records the extent of each stored row it writes: in `list`, at `base` plus the
 /// offset in what it writes.
 pub const Marks = struct {
+    gpa: std.mem.Allocator,
     list: *std.ArrayList(lw.Extent),
     base: u64 = 0,
 
     pub fn from(m: Marks, at: u64) Marks {
-        return .{ .list = m.list, .base = m.base + at };
+        return .{ .gpa = m.gpa, .list = m.list, .base = m.base + at };
     }
 
     pub fn row(m: Marks, table: lw.Table, r: u32, at: u64, len: u64) error{OutOfMemory}!void {
-        try m.list.append(gpa, .{ .table = table, .field_index = .none, .row = .of(r), .at = @intCast(m.base + at), .len = @intCast(len) });
+        try m.list.append(m.gpa, .{ .table = table, .field_index = .none, .row = .of(r), .at = @intCast(m.base + at), .len = @intCast(len) });
     }
 
     pub fn field(m: Marks, comptime table: lw.Table, r: u32, comptime f: std.meta.FieldEnum(schema.of(table).row), at: u64, len: u64) error{OutOfMemory}!void {
-        try m.list.append(gpa, .{ .table = table, .field_index = .of(schema.field(schema.of(table).row, f)), .row = .of(r), .at = @intCast(m.base + at), .len = @intCast(len) });
+        try m.list.append(m.gpa, .{ .table = table, .field_index = .of(schema.field(schema.of(table).row, f)), .row = .of(r), .at = @intCast(m.base + at), .len = @intCast(len) });
     }
 };
 
 /// DRAFT: The bytes of a section body as an encoder writes them, and the extent of each row it marks when
 /// `marks` is given.
 pub const BodyWriter = struct {
+    gpa: std.mem.Allocator,
     list: std.ArrayList(u8) = .empty,
     marks: ?Marks = null,
 
-    pub fn appendSlice(o: *BodyWriter, a: std.mem.Allocator, s: []const u8) error{OutOfMemory}!void {
-        try o.list.appendSlice(a, s);
+    pub fn appendSlice(o: *BodyWriter, s: []const u8) error{OutOfMemory}!void {
+        try o.list.appendSlice(o.gpa, s);
     }
 
-    pub fn append(o: *BodyWriter, a: std.mem.Allocator, b: u8) error{OutOfMemory}!void {
-        try o.list.append(a, b);
+    pub fn append(o: *BodyWriter, b: u8) error{OutOfMemory}!void {
+        try o.list.append(o.gpa, b);
     }
 
-    pub fn appendNTimes(o: *BodyWriter, a: std.mem.Allocator, b: u8, n: usize) error{OutOfMemory}!void {
-        try o.list.appendNTimes(a, b, n);
+    pub fn appendNTimes(o: *BodyWriter, b: u8, n: usize) error{OutOfMemory}!void {
+        try o.list.appendNTimes(o.gpa, b, n);
     }
 
-    pub fn ensureTotalCapacity(o: *BodyWriter, a: std.mem.Allocator, n: usize) error{OutOfMemory}!void {
-        try o.list.ensureTotalCapacity(a, n);
+    pub fn ensureTotalCapacity(o: *BodyWriter, n: usize) error{OutOfMemory}!void {
+        try o.list.ensureTotalCapacity(o.gpa, n);
     }
 
     pub fn clearRetainingCapacity(o: *BodyWriter) void {
         o.list.clearRetainingCapacity();
     }
 
-    pub fn deinit(o: *BodyWriter, a: std.mem.Allocator) void {
-        o.list.deinit(a);
+    pub fn deinit(o: *BodyWriter) void {
+        o.list.deinit(o.gpa);
     }
 
-    pub fn toOwnedSlice(o: *BodyWriter, a: std.mem.Allocator) error{OutOfMemory}![]u8 {
-        return o.list.toOwnedSlice(a);
+    pub fn toOwnedSlice(o: *BodyWriter) error{OutOfMemory}![]u8 {
+        return o.list.toOwnedSlice(o.gpa);
     }
 
     pub fn at(o: *const BodyWriter) usize {
@@ -1004,27 +1013,27 @@ pub const BodyWriter = struct {
 pub fn put16(out: *BodyWriter, v: u32) error{OutOfMemory}!void {
     var w: [2]u8 = undefined;
     std.mem.writeInt(u16, &w, @truncate(v), .big);
-    try out.appendSlice(gpa, &w);
+    try out.appendSlice(&w);
 }
 
 pub fn put32(out: *BodyWriter, v: u32) error{OutOfMemory}!void {
     var w: [4]u8 = undefined;
     std.mem.writeInt(u32, &w, v, .big);
-    try out.appendSlice(gpa, &w);
+    try out.appendSlice(&w);
 }
 
 fn putPascal(out: *BodyWriter, text: []const u8) error{OutOfMemory}!void {
-    try out.append(gpa, @truncate(text.len));
-    try out.appendSlice(gpa, text);
+    try out.append(@truncate(text.len));
+    try out.appendSlice(text);
 }
 
 fn encodeDescriptor(v: *const View, out: *BodyWriter, row: u32, grammar: Grammar, depth: u32) error{ OutOfMemory, Invalid }!void {
     if (depth > v.types.len) return error.Invalid;
     const t = v.types[row];
     const start = out.list.items.len;
-    try out.appendNTimes(gpa, 0, head.flags);
-    try out.append(gpa, t.flags | if (t.has_label.set) @as(u8, label_flag) else 0);
-    try out.append(gpa, @backingInt(t.code));
+    try out.appendNTimes(0, head.flags);
+    try out.append(t.flags | if (t.has_label.set) @as(u8, label_flag) else 0);
+    try out.append(@backingInt(t.code));
     const body = out.list.items.len;
     const words = t.words.slice(v.words);
     const texts = t.texts.slice(v.texts);
@@ -1032,12 +1041,12 @@ fn encodeDescriptor(v: *const View, out: *BodyWriter, row: u32, grammar: Grammar
     const texts_first = t.texts.first.index();
     switch (t.shape) {
         .empty => {},
-        .numeric => if (grammar != pre86_inline) try out.append(gpa, @truncate(t.a)),
+        .numeric => if (grammar != pre86_inline) try out.append(@truncate(t.a)),
         .@"enum" => {
             try put16(out, t.texts.count);
             for (texts, 0..) |x, i| try pascalRow(v, out, x, texts_first + i);
-            if ((out.list.items.len - body) & 1 != 0) try out.append(gpa, 0);
-            if (grammar == .pool) try out.append(gpa, @truncate(t.a));
+            if ((out.list.items.len - body) & 1 != 0) try out.append(0);
+            if (grammar == .pool) try out.append(@truncate(t.a));
         },
         .string, .poly => try put32(out, t.a),
         .tag => {
@@ -1062,7 +1071,7 @@ fn encodeDescriptor(v: *const View, out: *BodyWriter, row: u32, grammar: Grammar
             if (t.words.count % 2 != 0) return error.Invalid;
             try put16(out, t.words.count / 2);
             for (words, 0..) |w, i| try word16(out, w, words_first + i);
-            if (grammar != pre86_inline) try out.append(gpa, @truncate(t.a));
+            if (grammar != pre86_inline) try out.append(@truncate(t.a));
         },
         .measure, .pointer, .holder => try put16(out, t.a),
         .refnum => {
@@ -1093,13 +1102,13 @@ fn encodeDescriptor(v: *const View, out: *BodyWriter, row: u32, grammar: Grammar
         else => if (t.c != 0 or t.extra_words.count != 0) return error.Invalid,
     }
     const rest_at = out.at();
-    try out.appendSlice(gpa, v.bytesOf(t.rest));
+    try out.appendSlice(v.bytesOf(t.rest));
     try out.markField(.type, row, .rest, rest_at);
     if (t.has_label.set) {
         const label = v.bytesOf(t.label);
         try putPascal(out, label);
         try out.markField(.type, row, .label, out.at() - label.len);
-        if ((1 + label.len) & 1 != 0) try out.append(gpa, 0);
+        if ((1 + label.len) & 1 != 0) try out.append(0);
     }
     if (v.overrides.get(rules.overrideKey(.type_length, row))) |o| {
         const stated = v.bytesOf(o.span);
@@ -1114,7 +1123,7 @@ fn encodeDescriptor(v: *const View, out: *BodyWriter, row: u32, grammar: Grammar
 
 fn word8(out: *BodyWriter, w: lw.Word, row: usize) error{OutOfMemory}!void {
     const s = out.at();
-    try out.append(gpa, @truncate(w.value));
+    try out.append(@truncate(w.value));
     try out.mark(.word, @intCast(row), s);
 }
 
@@ -1139,13 +1148,13 @@ fn pascalRow(v: *const View, out: *BodyWriter, x: lw.Text, row: usize) error{Out
 fn countedRow(v: *const View, out: *BodyWriter, x: lw.Text, row: usize) error{OutOfMemory}!void {
     const s = out.at();
     try put32(out, x.text.len);
-    try out.appendSlice(gpa, v.bytesOf(x.text));
+    try out.appendSlice(v.bytesOf(x.text));
     try out.mark(.text, @intCast(row), s);
 }
 
 fn paddedPascalRow(v: *const View, out: *BodyWriter, x: lw.Text, row: usize) error{OutOfMemory}!void {
     try pascalRow(v, out, x, row);
-    if ((1 + x.text.len) & 1 != 0) try out.append(gpa, 0);
+    if ((1 + x.text.len) & 1 != 0) try out.append(0);
 }
 
 pub fn encodeRun(v: *const View, out: *BodyWriter, first: u32, count: u32, grammar: Grammar) error{ OutOfMemory, Invalid }!void {

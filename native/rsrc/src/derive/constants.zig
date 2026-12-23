@@ -16,7 +16,6 @@ const Span = lw.fields.Span;
 const Ref = lw.fields.Ref;
 const Optional = lw.fields.Optional;
 const Code = types.Code;
-const gpa = storage.gpa;
 const none = schema.none;
 
 const word = 4;
@@ -40,7 +39,7 @@ pub const Built = struct {
     dims: []lw.DerivedWord = &.{},
     parts: []lw.DerivedText = &.{},
 
-    pub fn deinit(o: *Built) void {
+    pub fn deinit(o: *Built, gpa: std.mem.Allocator) void {
         gpa.free(o.rows);
         gpa.free(o.dims);
         gpa.free(o.parts);
@@ -179,6 +178,7 @@ const Builder = struct {
     }
 
     fn value(b: *Builder, row: *lw.Constant, f: Flat, end: usize, at: *usize, type_row: u32, depth: u32) error{OutOfMemory}!bool {
+        const gpa = b.graph.doc.gpa;
         const all = storage.held(b.graph.doc, lw.Type);
         if (depth > max_depth or type_row >= all.len) return false;
         const r = type_view.resolve(all, type_row);
@@ -307,6 +307,7 @@ const Builder = struct {
     }
 
     fn reserve(b: *Builder, ty: Optional(Ref(lw.Type)), count: usize) error{OutOfMemory}!usize {
+        const gpa = b.graph.doc.gpa;
         const first = b.elements.items.len;
         try b.elements.appendNTimes(gpa, blank(.none, ty), count);
         return first;
@@ -323,9 +324,10 @@ const Builder = struct {
     }
 
     fn pathParts(b: *Builder, row: *lw.Constant) error{OutOfMemory}!void {
+        const gpa = b.graph.doc.gpa;
         if (row.text.len == 0) return;
         const first: u32 = @intCast(b.parts.items.len);
-        const base = try paths.decode(b.graph.pool[row.text.at..][0..row.text.len], row.text.at, &b.parts);
+        const base = try paths.decode(gpa, b.graph.pool[row.text.at..][0..row.text.len], row.text.at, &b.parts);
         row.path_components = .{ .first = .of(first), .count = @as(u32, @intCast(b.parts.items.len)) - first };
         row.path_base = base;
     }
@@ -450,6 +452,7 @@ fn slotted(b: *Builder, row: *lw.Constant, span: Span) error{OutOfMemory}!void {
 }
 
 pub fn readDefaults(c: *const ObjectGraph) error{OutOfMemory}![]u32 {
+    const gpa = c.doc.gpa;
     var b: Builder = .{ .graph = c, .pools = .{ .pools = storage.held(c.doc, lw.TypePool) }, .rowless = true };
     defer b.elements.deinit(gpa);
     defer b.dims.deinit(gpa);
@@ -476,6 +479,7 @@ pub fn isControl(c: *const ObjectGraph, r: u32) bool {
 }
 
 pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
+    const gpa = c.doc.gpa;
     var b: Builder = .{ .graph = c, .pools = .{ .pools = storage.held(c.doc, lw.TypePool) } };
     defer b.elements.deinit(gpa);
     defer b.dims.deinit(gpa);

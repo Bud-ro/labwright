@@ -14,7 +14,6 @@ const types = @import("../section/types.zig");
 const zlib = @import("zlib.zig");
 const Doc = lw.Doc;
 const Rule = lw.Deviation.Rule;
-const gpa = storage.gpa;
 
 const Error = lw.Doc.EmitError;
 
@@ -30,13 +29,14 @@ const Deviations = struct {
     overrides: rules.Overrides = .empty,
 
     fn init(doc: *const Doc) error{OutOfMemory}!Deviations {
+        const gpa = doc.gpa;
         var d: Deviations = .{};
-        errdefer d.deinit();
+        errdefer d.deinit(gpa);
         const sections = storage.heldCount(doc, .section);
-        d.gap = try nones(sections);
-        d.word8 = try nones(sections);
-        d.word16 = try nones(sections);
-        d.heap_length = try nones(storage.heldCount(doc, .heap));
+        d.gap = try nones(gpa, sections);
+        d.word8 = try nones(gpa, sections);
+        d.word16 = try nones(gpa, sections);
+        d.heap_length = try nones(gpa, storage.heldCount(doc, .heap));
         for (storage.held(doc, lw.Deviation), 0..) |dev, i| {
             const row = dev.row.index();
             const at: u32 = @intCast(i);
@@ -52,13 +52,13 @@ const Deviations = struct {
         return d;
     }
 
-    fn nones(n: usize) error{OutOfMemory}![]?u32 {
+    fn nones(gpa: std.mem.Allocator, n: usize) error{OutOfMemory}![]?u32 {
         const s = try gpa.alloc(?u32, n);
         @memset(s, null);
         return s;
     }
 
-    fn deinit(d: *Deviations) void {
+    fn deinit(d: *Deviations, gpa: std.mem.Allocator) void {
         gpa.free(d.gap);
         gpa.free(d.word8);
         gpa.free(d.word16);
@@ -82,11 +82,12 @@ const Plan = struct {
     total: u64,
 
     pub fn deinit(p: *Plan) void {
+        const gpa = p.doc.gpa;
         for (p.payloads) |pl| if (pl.owned) |o| gpa.free(o);
         gpa.free(p.payloads);
         gpa.free(p.data_order);
         gpa.free(p.name_offsets);
-        p.devs.deinit();
+        p.devs.deinit(gpa);
     }
 
     fn devFile(p: *const Plan, rule: Rule) ?[]const u8 {
@@ -100,9 +101,10 @@ pub fn deviationBytes(doc: *const Doc, row: ?u32) ?[]const u8 {
 }
 
 pub fn plan(doc: *const Doc, form: lw.Doc.EmitForm) Error!Plan {
+    const gpa = doc.gpa;
     const sections = storage.held(doc, lw.Section);
     var devs = try Deviations.init(doc);
-    errdefer devs.deinit();
+    errdefer devs.deinit(gpa);
     const payloads = try gpa.alloc(Payload, sections.len);
     @memset(payloads, .{});
     errdefer {
@@ -159,16 +161,17 @@ pub fn plan(doc: *const Doc, form: lw.Doc.EmitForm) Error!Plan {
 }
 
 fn payloadOf(doc: *const Doc, form: lw.Doc.EmitForm, s: lw.Section, devs: *const Deviations, deflater: *zlib.Deflater, scopes: *std.ArrayList(u32)) Error!Payload {
+    const gpa = doc.gpa;
     const compress = form == .stored and s.compressed.set;
     if (adopt.isAdopted(s.body_table)) {
-        var out: types.BodyWriter = .{};
-        errdefer out.deinit(gpa);
+        var out: types.BodyWriter = .{ .gpa = gpa };
+        errdefer out.deinit();
         const tb = types.RowSource.ofDoc(doc, &devs.overrides);
         adopt.encode(&tb, s.body_table, s.body.index(), &out) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.Invalid => return error.Damaged,
         };
-        const body = try out.toOwnedSlice(gpa);
+        const body = try out.toOwnedSlice();
         if (!compress) return .{ .len = body.len, .owned = body };
         defer gpa.free(body);
         const env = try deflater.envelope(gpa, body);
@@ -209,9 +212,10 @@ fn payloadOf(doc: *const Doc, form: lw.Doc.EmitForm, s: lw.Section, devs: *const
 }
 
 fn writeHeap(doc: *const Doc, row: u32, out: []u8, devs: *const Deviations, scopes: *std.ArrayList(u32)) error{OutOfMemory}!void {
+    const gpa = doc.gpa;
     const h = storage.held(doc, lw.Heap)[row];
     const records = h.records.slice(storage.held(doc, lw.Record));
-    try heap.writeBody(out, h.records.first.index(), records, storage.held(doc, lw.Item), storage.storedPool(doc), doc.bytes(h.rest), deviationBytes(doc, devs.heap_length[row]), scopes);
+    try heap.writeBody(gpa, out, h.records.first.index(), records, storage.held(doc, lw.Item), storage.storedPool(doc), doc.bytes(h.rest), deviationBytes(doc, devs.heap_length[row]), scopes);
 }
 
 fn put32(out: []u8, at: usize, v: u64) void {
@@ -219,6 +223,7 @@ fn put32(out: []u8, at: usize, v: u64) void {
 }
 
 pub fn write(p: *const Plan, out: []u8) error{OutOfMemory}!void {
+    const gpa = p.doc.gpa;
     const doc = p.doc;
     const sections = storage.held(doc, lw.Section);
     const file = storage.held(doc, lw.File)[0];

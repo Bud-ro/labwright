@@ -63,7 +63,7 @@ const Pass = struct {
         const bytes = std.Io.Dir.cwd().readFileAlloc(pass.io, path, w.gpa, .limited(max_file_bytes)) catch return;
         defer w.gpa.free(bytes);
         const t0 = w.now();
-        const parsed = if (std.ascii.endsWithIgnoreCase(path, ".png")) Doc.parsePng(bytes) else Doc.parse(bytes);
+        const parsed = if (std.ascii.endsWithIgnoreCase(path, ".png")) Doc.parsePng(w.gpa, bytes) else Doc.parse(w.gpa, bytes);
         _ = pass.parse_ns.fetchAdd(w.now() - t0, .monotonic);
         const status = if (parsed) |_| .ok else |e| internal.c.status(e);
         for (all, 0..) |*l, i| {
@@ -74,11 +74,11 @@ const Pass = struct {
             w.states[i].documents += 1;
         }
         const doc = parsed catch return;
-        defer doc.release();
+        defer doc.deinit();
         pass.document(w, doc, bytes, path, at, 0);
     }
 
-    fn document(pass: *Pass, w: *Worker, doc: *const Doc, input: ?[]const u8, path: []const u8, at: u32, depth: u32) void {
+    fn document(pass: *Pass, w: *Worker, doc: *Doc, input: ?[]const u8, path: []const u8, at: u32, depth: u32) void {
         w.queried = @splat(false);
         w.documents += 1;
         if (depth > 0) w.nested += 1;
@@ -106,8 +106,7 @@ const Pass = struct {
         const sections = law.rowsOf(w, doc, lw.Section);
         for (sections, 0..) |section, i| {
             if (section.body_table != .file) continue;
-            const inner = doc.open(.of(i)) orelse continue;
-            defer inner.release();
+            const inner = doc.inner(.of(i)) orelse continue;
             const tag = law.fourccText(section.tag);
             const sub = w.gpa.print("{s}#{s}:{d}", .{ path, &tag, section.id }) catch law.oom();
             defer w.gpa.free(sub);

@@ -15,7 +15,6 @@ const Span = lw.fields.Span;
 const codes = @import("../catalog/codes.zig");
 const TerminalRole = lw.Terminal.Role;
 const TerminalFlags = lw.Terminal.Flags;
-const gpa = storage.gpa;
 const none = schema.none;
 
 fn imageRow(c: *const ObjectGraph, id: ?u32) u32 {
@@ -79,7 +78,7 @@ pub const Built = struct {
     node_of: []u32 = &.{},
     terminal_of: []u32 = &.{},
 
-    pub fn deinit(o: *Built) void {
+    pub fn deinit(o: *Built, gpa: std.mem.Allocator) void {
         o.nodes.deinit(gpa);
         o.terminals.deinit(gpa);
         gpa.free(o.node_of);
@@ -106,6 +105,7 @@ const Uses = struct {
     items: []Use = &.{},
 
     fn of(c: *const ObjectGraph) error{OutOfMemory}!Uses {
+        const gpa = c.doc.gpa;
         const doc = c.doc;
         const lists = storage.held(doc, lw.LinkList);
         const links = storage.held(doc, lw.Link);
@@ -131,7 +131,7 @@ const Uses = struct {
         return .{ .items = try out.toOwnedSlice(gpa) };
     }
 
-    fn deinit(u: *Uses) void {
+    fn deinit(u: *Uses, gpa: std.mem.Allocator) void {
         gpa.free(u.items);
     }
 
@@ -283,11 +283,13 @@ const Builder = struct {
     pairs: std.ArrayList(Pair) = .empty,
 
     fn deinit(b: *Builder) void {
+        const gpa = b.graph.doc.gpa;
         b.pending.deinit(gpa);
         b.pairs.deinit(gpa);
     }
 
     fn add(b: *Builder, node: u32, e: u32, role: TerminalRole, flags: TerminalFlags, border: u32) error{OutOfMemory}!void {
+        const gpa = b.graph.doc.gpa;
         if (b.owner[e] != none) return;
         b.owner[e] = node;
         if (b.border_of[e] == none) b.border_of[e] = border;
@@ -296,6 +298,7 @@ const Builder = struct {
     }
 
     fn open(b: *Builder, r: u32, kind: lw.Node.Kind, what: u32, frame: u32) error{OutOfMemory}!u32 {
+        const gpa = b.graph.doc.gpa;
         const row: u32 = @intCast(b.out.nodes.items.len);
         b.out.node_of[r] = row;
         try b.out.nodes.append(gpa, schema.row(lw.Node, .{
@@ -312,6 +315,7 @@ const Builder = struct {
     }
 
     fn holders(b: *Builder, rec: u32, out: *std.ArrayList(u32)) error{OutOfMemory}!void {
+        const gpa = b.graph.doc.gpa;
         const c = b.graph;
         out.clearRetainingCapacity();
         for ([_]cat.ReferenceId{ .childRef, .dcoRef }) |kind| {
@@ -345,6 +349,7 @@ const Builder = struct {
     }
 
     fn record(b: *Builder, node: u32, structure: u32, rec: u32) error{OutOfMemory}!void {
+        const gpa = b.graph.doc.gpa;
         const c = b.graph;
         const role = roleOf(c.class(rec)).?;
         var flags: TerminalFlags = .{ .auto_index = autoIndexes(c, rec) };
@@ -395,6 +400,7 @@ const Builder = struct {
     }
 
     fn conditions(b: *Builder, structure: u32) error{OutOfMemory}!void {
+        const gpa = b.graph.doc.gpa;
         const c = b.graph;
         var recs: std.ArrayList(u32) = .empty;
         defer recs.deinit(gpa);
@@ -444,6 +450,7 @@ const Builder = struct {
     }
 
     fn inPlace(b: *Builder, node: u32, structure: u32) error{OutOfMemory}!void {
+        const gpa = b.graph.doc.gpa;
         const c = b.graph;
         const srow = b.structures.structure_of[structure];
         const st = b.structures.structures.items[srow];
@@ -529,6 +536,7 @@ const Builder = struct {
     }
 
     fn emit(b: *Builder) error{OutOfMemory}!void {
+        const gpa = b.graph.doc.gpa;
         const c = b.graph;
         const counts = try gpa.alloc(u32, b.out.nodes.items.len + 1);
         defer gpa.free(counts);
@@ -617,8 +625,9 @@ fn primitiveVariant(id: u32, flags: lw.Object.Flags) u32 {
 }
 
 pub fn build(c: *const ObjectGraph, x: *const attach.Index, s: *const structures.Built, k: *const constants.Built) error{OutOfMemory}!Built {
+    const gpa = c.doc.gpa;
     var o: Built = .{};
-    errdefer o.deinit();
+    errdefer o.deinit(gpa);
     o.node_of = try gpa.alloc(u32, c.objects.len);
     @memset(o.node_of, none);
     o.terminal_of = try gpa.alloc(u32, c.objects.len);
@@ -638,7 +647,7 @@ pub fn build(c: *const ObjectGraph, x: *const attach.Index, s: *const structures
     var b: Builder = .{ .graph = c, .attach = x, .structures = s, .out = &o, .owner = owner, .role_of = role_of, .border_of = border_of, .anchor_of = anchor_of };
     defer b.deinit();
     var uses = try Uses.of(c);
-    defer uses.deinit();
+    defer uses.deinit(gpa);
     for (c.objects, 0..) |obj, ri| {
         const r: u32 = @intCast(ri);
         if (!c.isDiagram(r)) continue;

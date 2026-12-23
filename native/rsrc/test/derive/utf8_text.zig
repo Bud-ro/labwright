@@ -13,7 +13,7 @@ test "a text holding a high byte is read into UTF-8 bytes the pool gains past it
     const image = try (Image{ .sections = &.{ .{ .tag = "TITL", .payload = &titl }, .{ .tag = "STRG", .payload = &strg } } }).build();
     defer gpa.free(image);
     const d = try parseBytes(image);
-    defer d.release();
+    defer d.deinit();
     var before: usize = 0;
     _ = internal.c.lw_pool(d, &before);
     const texts = try d.rows(lw.Utf8Text);

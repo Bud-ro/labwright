@@ -11,10 +11,8 @@ const heap = @import("../section/heap.zig");
 const lw = @import("../labwright_rsrc.zig");
 const rules = @import("../rules.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const zlib = @import("zlib.zig");
 const Doc = lw.Doc;
-const gpa = storage.gpa;
 
 const Error = error{ NotRsrc, Truncated, Damaged, TooLarge, OutOfMemory };
 
@@ -75,7 +73,7 @@ const Scratch = struct {
     scopes: std.ArrayList(u32) = .empty,
     inflater: zlib.Inflater = .{},
 
-    fn deinit(s: *Scratch) void {
+    fn deinit(s: *Scratch, gpa: std.mem.Allocator) void {
         s.inflated.deinit(gpa);
         s.scopes.deinit(gpa);
         s.inflater.deinit();
@@ -84,20 +82,21 @@ const Scratch = struct {
 
 /// DRAFT: Reads the RSRC image `image` into a new document, whose file row records `wrapper` and `image_at`,
 /// where the image starts in the bytes the caller was given.
-pub fn readImage(image: []const u8, wrapper: lw.File.Wrapper, image_at: u32) Error!*Doc {
-    return readAtDepth(image, wrapper, image_at, 0);
+pub fn readImage(gpa: std.mem.Allocator, image: []const u8, wrapper: lw.File.Wrapper, image_at: u32) Error!*Doc {
+    return readAtDepth(gpa, image, wrapper, image_at, 0);
 }
 
-fn readAtDepth(image: []const u8, wrapper: lw.File.Wrapper, image_at: u32, depth: u32) Error!*Doc {
-    var b: Builder = .{};
+fn readAtDepth(gpa: std.mem.Allocator, image: []const u8, wrapper: lw.File.Wrapper, image_at: u32, depth: u32) Error!*Doc {
+    var b: Builder = .{ .gpa = gpa };
     defer b.deinit();
     var scratch: Scratch = .{};
-    defer scratch.deinit();
+    defer scratch.deinit(gpa);
     try build(&b, &scratch, image, wrapper, image_at, depth);
     return b.finish();
 }
 
 fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: lw.File.Wrapper, image_at: u32, depth: u32) Error!void {
+    const gpa = b.gpa;
     if (!std.mem.startsWith(u8, image, magic)) return if (image.len != 0 and std.mem.startsWith(u8, magic, image)) error.Truncated else error.NotRsrc;
     if (image.len < header_len) return error.Truncated;
     if (image.len > std.math.maxInt(u32)) return error.TooLarge;
@@ -179,6 +178,7 @@ fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: lw.File.Wra
 }
 
 fn layData(b: *Builder, image: []const u8, descs: []Descriptor, info_offset: u32) Error!void {
+    const gpa = b.gpa;
     const order = try gpa.alloc(u32, descs.len);
     defer gpa.free(order);
     for (order, 0..) |*o, i| o.* = @intCast(i);
@@ -204,6 +204,7 @@ fn layData(b: *Builder, image: []const u8, descs: []Descriptor, info_offset: u32
 }
 
 fn layNames(b: *Builder, names: []const u8, descs: []Descriptor) Error!void {
+    const gpa = b.gpa;
     var named: std.ArrayList(u32) = .empty;
     defer named.deinit(gpa);
     for (descs) |d| if (d.name_offset != unnamed) try named.append(gpa, d.row);
@@ -225,6 +226,7 @@ fn layNames(b: *Builder, names: []const u8, descs: []Descriptor) Error!void {
 }
 
 fn readBody(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, depth: u32, inflated_total: *u64) Error!void {
+    const gpa = b.gpa;
     const is_heap = heap.holds(b.tables.section.items[row].tag);
     const pool_at = b.pool.items.len;
     scratch.inflated.clearRetainingCapacity();
@@ -245,6 +247,7 @@ fn readBody(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, depth
 
 /// DRAFT: Inflates `payload` onto the end of `into` when it is compressed and inflates whole, and gives the inflated bytes.
 fn inflate(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, into: *std.ArrayList(u8), inflated_total: *u64) Error!?[]const u8 {
+    const gpa = b.gpa;
     const d = zlib.declared(payload) orelse return null;
     if (inflated_total.* + d > max_inflated) return error.TooLarge;
     if (into.items.len + d > std.math.maxInt(u32)) return error.TooLarge;
@@ -258,13 +261,14 @@ fn inflate(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, into: 
 }
 
 fn nested(b: *Builder, body: []const u8, row: u32, depth: u32) Error!bool {
+    const gpa = b.gpa;
     if (depth >= max_depth) return false;
-    const inner = readAtDepth(body, .none, 0, depth + 1) catch |e| switch (e) {
+    const inner = readAtDepth(b.gpa, body, .none, 0, depth + 1) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         error.NotRsrc, error.Truncated, error.Damaged, error.TooLarge => return false,
     };
     b.inners.append(gpa, inner) catch {
-        inner.release();
+        inner.deinit();
         return error.OutOfMemory;
     };
     b.tables.section.items[row].body_table = .file;
@@ -273,6 +277,7 @@ fn nested(b: *Builder, body: []const u8, row: u32, depth: u32) Error!bool {
 }
 
 fn addOpaque(b: *Builder, row: u32, span: lw.fields.Span) Error!void {
+    const gpa = b.gpa;
     b.tables.section.items[row].body_table = .@"opaque";
     b.tables.section.items[row].body = .of(b.tables.@"opaque".items.len);
     try b.tables.@"opaque".append(gpa, .{ .bytes = .of(span) });

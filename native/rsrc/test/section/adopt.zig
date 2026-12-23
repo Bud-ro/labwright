@@ -32,7 +32,7 @@ test "type, map, data space and link sections become typed rows and are written 
     } }).build();
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
-    defer d.release();
+    defer d.deinit();
     try testing.expectEqual(0, internal.storage.heldCount(d, .fault));
     const want = [_]Table{ .version, .type_pool, .type_map, .data_space, .heap_type_list, .link_list };
     for (internal.storage.held(d, lw.Section), want) |s, t| try testing.expectEqual(t, s.body_table);

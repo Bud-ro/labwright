@@ -21,7 +21,6 @@ const Doc = lw.Doc;
 const Span = lw.fields.Span;
 const Role = lw.catalog.Class.Role;
 const none = schema.none;
-const gpa = storage.gpa;
 
 const transparent = struct {
     const word = 0x1;
@@ -132,6 +131,7 @@ const Result = struct {
 const Packed = struct { pool: ?[]u8 = null, spare_len: u32 = 0, texts: []storage.PackedText = &.{} };
 
 fn packedTexts(doc: *const Doc, values: *std.ArrayList(u32)) error{OutOfMemory}!Packed {
+    const gpa = doc.gpa;
     std.mem.sortUnstable(u32, values.items, {}, std.sort.asc(u32));
     var n: usize = 0;
     var extra: usize = 0;
@@ -171,6 +171,7 @@ const Builder = struct {
     packed_values: std.ArrayList(u32) = .empty,
 
     fn deinit(b: *Builder) void {
+        const gpa = b.doc.gpa;
         b.packed_values.deinit(gpa);
         b.objects.deinit(gpa);
         b.work.deinit(gpa);
@@ -212,6 +213,7 @@ fn numberBytes(rec: lw.Record, buf: *[4]u8) []const u8 {
 }
 
 fn walkHeap(b: *Builder, walk: *HeapWalk, first: u32, count: u32) error{OutOfMemory}!void {
+    const gpa = b.doc.gpa;
     const pool = storage.storedPool(b.doc);
     var capture: Capture = .{};
     walk.heap(first, count);
@@ -361,6 +363,7 @@ fn shift(b: *Builder, root: u32, d_top: i32, d_left: i32) void {
 }
 
 fn correct(b: *Builder, first: u32, end: u32) error{OutOfMemory}!void {
+    const gpa = b.doc.gpa;
     const o = b.objects.items;
     const w = b.work.items;
     for (first..end) |r| {
@@ -463,13 +466,14 @@ fn bubbleLabels(b: *Builder, first: u32, end: u32) void {
 }
 
 pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
+    const gpa = doc.gpa;
     const version = adopt.firstVersion(storage.held(doc, lw.Section), storage.held(doc, lw.Version), null);
     var b: Builder = .{ .doc = doc, .pre86_shared_structure_space = if (version) |v| !v.atLeast(.v8_6) else false };
     defer b.deinit();
     const sections = storage.held(doc, lw.Section);
     const heaps = storage.held(doc, lw.Heap);
     var spans: [2]struct { first: u32, end: u32 } = undefined;
-    var walk: HeapWalk = .{ .records = storage.held(doc, lw.Record) };
+    var walk: HeapWalk = .{ .gpa = gpa, .records = storage.held(doc, lw.Record) };
     defer walk.deinit();
     for ([_]lw.Heap.Kind{ .diagram, .panel }, 0..) |kind, k| {
         const tag = codes.heapTag(kind);

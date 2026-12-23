@@ -21,7 +21,7 @@ pub fn plan() void {
     }
 }
 
-fn classed(doc: *const Doc, table: u16, row: u32) u64 {
+fn classed(doc: *Doc, table: u16, row: u32) u64 {
     if (table >= Table.count or !reach[table] or table == Table.type_pool.id()) return 0;
     const info = law.rows.describe(table);
     const all = doc.rowBytes(Table.of(table).?) catch law.oom();
@@ -47,7 +47,7 @@ fn wordAt(row: []const u8, at: usize) u32 {
     return std.mem.readInt(u32, row[at..][0..4], .native);
 }
 
-pub fn document(t: *Bytes, doc: *const Doc) void {
+pub fn document(t: *Bytes, doc: *Doc) void {
     const sections = law.rowsUntracked(doc, lw.Section);
     const records = law.rowsUntracked(doc, lw.Record);
     const c_heaps = law.rowsUntracked(doc, lw.CHeap);

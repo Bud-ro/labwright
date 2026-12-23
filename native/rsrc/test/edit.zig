@@ -15,13 +15,13 @@ const all_forms = rsrc.all_forms;
 
 // TODO: tests of the edit API go here.
 
-test "an edit shares the tables it does not replace and refuses tables that describe no file" {
+test "an edit copies the tables it does not replace and refuses tables that describe no file" {
     const body = try heapBody(&all_forms);
     defer gpa.free(body);
     const image = try (Image{ .sections = &.{ .{ .tag = "BDHb", .payload = body }, .{ .tag = "XTXT", .payload = "text" } } }).build();
     defer gpa.free(image);
     const base = try parseBytes(image);
-    defer base.release();
+    defer base.deinit();
 
     var e: ?*internal.lw.Edit = null;
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(base, &e));
@@ -33,11 +33,11 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     var refusal: lw.Edit.Refusal = undefined;
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_commit(e, &edited, &refusal));
     const kept = edited.?;
-    defer kept.release();
+    defer kept.deinit();
     var n: u32 = 0;
-    try testing.expectEqual(internal.c.lw_rows(base, .section, &n), internal.c.lw_rows(edited, .section, &n));
-    try testing.expect(internal.c.lw_rows(base, .record, &n) != internal.c.lw_rows(edited, .record, &n));
-    try testing.expectEqual(internal.c.lw_pool(base, null), internal.c.lw_pool(edited, null));
+    try testing.expect(internal.c.lw_rows(base, .section, &n) != internal.c.lw_rows(edited, .section, &n));
+    try testing.expectEqualSlices(lw.Section, internal.storage.held(base, lw.Section), internal.storage.held(kept, lw.Section));
+    try testing.expectEqualSlices(u8, internal.storage.storedPool(base), internal.storage.storedPool(kept));
     const out = try emitted(kept, .inflated);
     defer gpa.free(out);
     const at = std.mem.find(u8, out, &.{ 0xfd, 0x00, 0x05, 0x24, 0x01 }).?;
@@ -76,7 +76,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_table(e, .fault, null, 0));
     var renamed_doc: ?*Doc = null;
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_commit(e, &renamed_doc, &refusal));
-    defer renamed_doc.?.release();
+    defer renamed_doc.?.deinit();
     const renamed = try emitted(renamed_doc.?, .inflated);
     defer gpa.free(renamed);
     try testing.expect(std.mem.endsWith(u8, renamed, "\x07renamed"));
@@ -97,7 +97,7 @@ fn commitHeap(base: *const Doc, recs: []const lw.Record, items: []const lw.Item)
 
 fn expectRefusedAt(base: *const Doc, recs: []const lw.Record, items: []const lw.Item, row: u32) !void {
     const c = try commitHeap(base, recs, items);
-    if (c.doc) |d| d.release();
+    if (c.doc) |d| d.deinit();
     try testing.expectEqual(lw.Edit.Status.invalid_edit, c.status);
     try testing.expectEqual(lw.Deviation.Rule.record_form, c.refusal.rule);
     try testing.expectEqual(Table.record, c.refusal.table);
@@ -114,7 +114,7 @@ test "an edit is refused where the framer would read its records back as other r
     const image = try (Image{ .sections = &.{.{ .tag = "BDHb", .payload = body }} }).build();
     defer gpa.free(image);
     const base = try parseBytes(image);
-    defer base.release();
+    defer base.deinit();
     const recs = try gpa.dupe(lw.Record, internal.storage.held(base, lw.Record));
     defer gpa.free(recs);
     var items: std.ArrayList(lw.Item) = .empty;
@@ -182,7 +182,7 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
     const image = try (Image{ .sections = &.{.{ .tag = "BDHb", .payload = body }} }).build();
     defer gpa.free(image);
     const base = try parseBytes(image);
-    defer base.release();
+    defer base.deinit();
     const recs = try gpa.dupe(lw.Record, internal.storage.held(base, lw.Record));
     defer gpa.free(recs);
     const items = try gpa.dupe(lw.Item, internal.storage.held(base, lw.Item));
@@ -209,12 +209,12 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
         if (random.boolean()) recs[random.uintLessThan(usize, recs.len)].id = random.uintAtMost(u16, heap.max_id);
         const c = try commitHeap(base, recs, items);
         const edited = c.doc orelse continue;
-        defer edited.release();
+        defer edited.deinit();
         accepted += 1;
         const out = try emitted(edited, .inflated);
         defer gpa.free(out);
         const back = try parseBytes(out);
-        defer back.release();
+        defer back.deinit();
         testing.expectEqual(0, internal.storage.heldCount(back, .fault)) catch |e| {
             std.debug.print("{any}\n{any}\n", .{ recs, items });
             return e;

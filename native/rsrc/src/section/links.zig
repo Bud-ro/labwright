@@ -10,12 +10,10 @@ const lw = @import("../labwright_rsrc.zig");
 const rules = @import("../rules.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const types = @import("types.zig");
 const Span = lw.fields.Span;
 const Fourcc = lw.fields.Fourcc;
 const Slot = lw.LinkPart.Slot;
-const gpa = storage.gpa;
 const BodyWriter = types.BodyWriter;
 const VersionWord = lw.fields.VersionWord;
 
@@ -133,6 +131,7 @@ const Cursor = struct {
     }
 
     fn part(c: *Cursor, slot: Slot, value: u32, extent: u32, bytes: Span) error{OutOfMemory}!void {
+        const gpa = c.b.gpa;
         c.padded = false;
         try c.b.tables.link_part.append(gpa, .{ .kind = kindOf(slot), .slot = slot, .value = value, .extent = extent, .bytes = .of(bytes), .rest = .empty });
     }
@@ -195,6 +194,7 @@ const Cursor = struct {
     }
 
     fn qualifiedName(c: *Cursor, slot: Slot) Error!void {
+        const gpa = c.b.gpa;
         const n = try c.u32At();
         if (n > limit.names) return error.Stop;
         c.at += 4;
@@ -210,6 +210,7 @@ const Cursor = struct {
     }
 
     fn memberName(c: *Cursor) Error!void {
+        const gpa = c.b.gpa;
         const n = try c.u32At();
         if (n < member.elements or n > limit.names) return error.Stop;
         c.at += 4;
@@ -292,6 +293,7 @@ const Cursor = struct {
     }
 
     fn offsets(c: *Cursor, slot: Slot) Error!void {
+        const gpa = c.b.gpa;
         const n = try c.u32At();
         if (n > limit.offsets) return error.Stop;
         try c.need(4 + 4 * @as(usize, n));
@@ -561,6 +563,7 @@ fn restore(b: *Builder, m: Marks) void {
 }
 
 fn one(c: *Cursor, terminator: usize) Error!void {
+    const gpa = c.b.gpa;
     if (entry.head_len > terminator -| c.at or c.at > terminator) return error.Stop;
     if (be16(c.body, c.at) != entry.format) return error.Stop;
     const kind: Fourcc = @fromBackingInt(be32(c.body, c.at + 2));
@@ -578,6 +581,7 @@ const Walk = struct { links: u32, stop: ?usize };
 const Decoded = struct { row: u32, stop: ?usize };
 
 pub fn decode(b: *Builder, body: []const u8, base: u32, section: u32, version_word: ?VersionWord) error{OutOfMemory}!?Decoded {
+    const gpa = b.gpa;
     if (body.len < header.min_len) return null;
     const version = version_word orelse return null;
     const name_len: usize = body[header.name_at];
@@ -675,17 +679,17 @@ pub fn encode(v: *const View, row: u32, out: *BodyWriter) error{ OutOfMemory, In
     try types.put32(out, @backingInt(l.root));
     if (l.has_library.set) {
         const name = tv.bytesOf(l.qualified_name);
-        try out.append(gpa, @truncate(name.len));
-        try out.appendSlice(gpa, name);
+        try out.append(@truncate(name.len));
+        try out.appendSlice(name);
         try out.markField(.link_list, row, .qualified_name, out.at() - name.len);
-        if ((1 + name.len) & 1 != 0) try out.append(gpa, 0);
+        if ((1 + name.len) & 1 != 0) try out.append(0);
         try types.encodeWords16(tv, out, l.words.first.index(), l.words.count);
     }
     const count_dev = if (tv.overrides.get(rules.overrideKey(.link_count, row))) |o| o.span else null;
     if (count_dev) |s| if (s.len != header.count_len) return error.Invalid;
     if (count_dev) |s| {
         const at = out.at();
-        try out.appendSlice(gpa, tv.bytesOf(s));
+        try out.appendSlice(tv.bytesOf(s));
         try out.mark(.deviation, tv.overrides.get(rules.overrideKey(.link_count, row)).?.row, at);
     } else try types.put32(out, l.links.count);
     for (l.links.slice(v.links), l.links.first.index()..) |link, link_row| {
@@ -698,7 +702,7 @@ pub fn encode(v: *const View, row: u32, out: *BodyWriter) error{ OutOfMemory, In
             const pad = padOf(p.slot);
             if (pad != 0) {
                 const over = (out.list.items.len - start) % pad;
-                if (over != 0) try out.appendNTimes(gpa, 0, pad - over);
+                if (over != 0) try out.appendNTimes(0, pad - over);
             }
             const skips = framing == .skip or framing == .counted_skip;
             if (skips and p.bytes.len != 0) return error.Invalid;
@@ -712,42 +716,42 @@ pub fn encode(v: *const View, row: u32, out: *BodyWriter) error{ OutOfMemory, In
                     for (tv.texts[p.value..][0..p.extent], 0..) |x, ti| {
                         const text = tv.bytesOf(x.text);
                         const text_at = out.at();
-                        try out.append(gpa, @truncate(text.len));
-                        try out.appendSlice(gpa, text);
+                        try out.append(@truncate(text.len));
+                        try out.appendSlice(text);
                         try out.mark(.text, p.value + @as(u32, @intCast(ti)), text_at);
                     }
                 },
                 .path => {
                     try types.put32(out, p.value);
                     try types.put32(out, @intCast(bytes.len));
-                    try out.appendSlice(gpa, bytes);
+                    try out.appendSlice(bytes);
                     try out.markField(.link_part, part_row, .bytes, out.at() - bytes.len);
                 },
                 .pascal_padded => {
-                    try out.append(gpa, @truncate(bytes.len));
-                    try out.appendSlice(gpa, bytes);
+                    try out.append(@truncate(bytes.len));
+                    try out.appendSlice(bytes);
                     try out.markField(.link_part, part_row, .bytes, out.at() - bytes.len);
-                    if (bytes.len % 2 == 0) try out.append(gpa, 0);
+                    if (bytes.len % 2 == 0) try out.append(0);
                 },
                 .pascal => {
-                    try out.append(gpa, @truncate(bytes.len));
-                    try out.appendSlice(gpa, bytes);
+                    try out.append(@truncate(bytes.len));
+                    try out.appendSlice(bytes);
                     try out.markField(.link_part, part_row, .bytes, out.at() - bytes.len);
                 },
                 .counted => {
                     try types.put32(out, @intCast(bytes.len));
-                    try out.appendSlice(gpa, bytes);
+                    try out.appendSlice(bytes);
                     try out.markField(.link_part, part_row, .bytes, out.at() - bytes.len);
                 },
                 .fixed => {
-                    try out.appendSlice(gpa, bytes);
+                    try out.appendSlice(bytes);
                     try out.markField(.link_part, part_row, .bytes, out.at() - bytes.len);
                 },
                 .number => {
                     var i: usize = p.extent;
                     const at = out.list.items.len;
                     if (p.extent > 4) return error.Invalid;
-                    try out.appendNTimes(gpa, 0, p.extent);
+                    try out.appendNTimes(0, p.extent);
                     var value = p.value;
                     while (i > 0) : (i -= 1) {
                         out.list.items[at + i - 1] = @truncate(value);
@@ -761,11 +765,11 @@ pub fn encode(v: *const View, row: u32, out: *BodyWriter) error{ OutOfMemory, In
                 },
                 .counted_skip => {
                     try types.put32(out, p.rest.len);
-                    try out.appendSlice(gpa, tv.bytesOf(p.rest));
+                    try out.appendSlice(tv.bytesOf(p.rest));
                     try out.markField(.link_part, part_row, .rest, out.at() - p.rest.len);
                 },
                 .skip => {
-                    try out.appendSlice(gpa, tv.bytesOf(p.rest));
+                    try out.appendSlice(tv.bytesOf(p.rest));
                     try out.markField(.link_part, part_row, .rest, out.at() - p.rest.len);
                 },
             }
@@ -774,11 +778,11 @@ pub fn encode(v: *const View, row: u32, out: *BodyWriter) error{ OutOfMemory, In
         try out.mark(.link, @intCast(link_row), link_at);
     }
     if (l.rest.len != 0) {
-        try out.appendSlice(gpa, tv.bytesOf(l.rest));
+        try out.appendSlice(tv.bytesOf(l.rest));
     } else if (tv.overrides.get(rules.overrideKey(.link_terminator, row))) |o| {
         const s = o.span;
         const at = out.at();
-        try out.appendSlice(gpa, tv.bytesOf(s));
+        try out.appendSlice(tv.bytesOf(s));
         try out.mark(.deviation, o.row, at);
     } else try types.put16(out, header.terminator);
 }

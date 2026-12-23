@@ -12,12 +12,10 @@ const lw = @import("../labwright_rsrc.zig");
 const Marks = @import("types.zig").Marks;
 const schema = @import("../schema.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const Record = lw.Record;
 const Item = lw.Item;
 const RecordFlags = lw.Record.Flags;
 const FaultReason = lw.Fault.Reason;
-const gpa = storage.gpa;
 
 pub const length_word = 4;
 
@@ -240,6 +238,7 @@ const Framer = struct {
     }
 
     fn list(f: *Framer, p: usize, id: u16, rec: *Record) (Stop || error{OutOfMemory})!usize {
+        const gpa = f.b.gpa;
         const body = f.body;
         const n: u32 = body[p + list_count_at];
         const first_tag = body[p + list_tag_at];
@@ -366,6 +365,7 @@ pub fn holds(t: codes.Tag) bool {
 /// DRAFT: Frames `body` as the heap of section `section` and gives true, or gives false with a fault when
 /// the body is too short to hold the heap's length.
 pub fn frame(b: *Builder, body: []const u8, section: u32, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!bool {
+    const gpa = b.gpa;
     if (body.len < length_word) {
         try b.tables.fault.append(gpa, .{ .section = .of(section), .at = 0, .reason = .heap_too_short });
         return false;
@@ -383,6 +383,7 @@ pub fn frame(b: *Builder, body: []const u8, section: u32, scopes: *std.ArrayList
 }
 
 pub fn framePre90C(b: *Builder, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!void {
+    const gpa = b.gpa;
     for (b.tables.c_heap.items) |*h| {
         const stream = h.rest;
         var f: Framer = .{ .b = b, .body = b.pool.items[stream.at..][0..stream.len], .encoding = .pre90_c, .in_pool = stream.at };
@@ -395,6 +396,7 @@ pub fn framePre90C(b: *Builder, scopes: *std.ArrayList(u32)) error{ OutOfMemory,
 }
 
 fn step(f: *Framer, p: usize, scopes: *std.ArrayList(u32)) (Stop || error{ OutOfMemory, TooLarge })!usize {
+    const gpa = f.b.gpa;
     const body = f.body;
     if (p + pair_len > body.len) return f.stop(.heap_truncated);
     const l = body[p];
@@ -609,7 +611,7 @@ pub fn bodyLen(records: []const Record, items: []const Item, tail_len: usize) us
     return len;
 }
 
-pub fn writeBody(out: []u8, first: u32, records: []const Record, items: []const Item, pool: []const u8, tail: []const u8, length: ?[]const u8, scopes: *std.ArrayList(u32)) error{OutOfMemory}!void {
+pub fn writeBody(gpa: std.mem.Allocator, out: []u8, first: u32, records: []const Record, items: []const Item, pool: []const u8, tail: []const u8, length: ?[]const u8, scopes: *std.ArrayList(u32)) error{OutOfMemory}!void {
     if (length) |word| @memcpy(out[0..length_word], word) else std.mem.writeInt(u32, out[0..length_word], @intCast(out.len - length_word), .big);
     scopes.clearRetainingCapacity();
     var pos: usize = length_word;
@@ -689,7 +691,7 @@ pub fn recordExtents(m: Marks, records: []const Record, first: u32, items: []con
             }
         }
         pos += n;
-        if (opens(rec.shape)) try scopes.append(gpa, r);
+        if (opens(rec.shape)) try scopes.append(m.gpa, r);
     }
 }
 

@@ -36,7 +36,7 @@ static bytes load(const char *path) {
   return b;
 }
 
-static const void *rows_of(const lw_doc *doc, lw_table table, size_t size, uint32_t *n, int line) {
+static const void *rows_of(lw_doc *doc, lw_table table, size_t size, uint32_t *n, int line) {
   expect(lw_row_size(table) == size, "lw_row_size is the size of the row struct", line);
   *n = LW_NONE;
   const void *rows = lw_rows(doc, table, n);
@@ -89,7 +89,7 @@ static void minimal(bytes file) {
   EXPECT(n == 2 && c[1].section == 1 && c[1].inflated_len == 6);
   emits(d, LW_EMIT_FORM_INFLATED, file);
   emits(d, LW_EMIT_FORM_STORED, file);
-  lw_release(d);
+  lw_free(d);
 }
 
 static void compressed(bytes file) {
@@ -107,8 +107,8 @@ static void compressed(bytes file) {
   EXPECT(n == 1 && is_text(again, t[0].text, "inflated text inflated text inflated text"));
   emits(again, LW_EMIT_FORM_INFLATED, inflated);
   free(inflated.p);
-  lw_release(again);
-  lw_release(d);
+  lw_free(again);
+  lw_free(d);
 }
 
 static void heap(bytes file) {
@@ -123,7 +123,7 @@ static void heap(bytes file) {
   EXPECT(n == 1 && o[0].oid == 5 && o[0].class_code == 0x123 && o[0].parent == LW_NONE);
   EXPECT(lw_find(d, LW_T_OBJECT, 5) == 0);
   emits(d, LW_EMIT_FORM_INFLATED, file);
-  lw_release(d);
+  lw_free(d);
 }
 
 static void nested(bytes file, bytes inner_file) {
@@ -132,15 +132,13 @@ static void nested(bytes file, bytes inner_file) {
   const lw_section *s = ROWS(d, LW_T_SECTION, lw_section, &n);
   EXPECT(n == 1 && s[0].body_table == LW_T_FILE);
   lw_doc *inner = (lw_doc *)&checks;
-  EXPECT(lw_open(d, 1, &inner) == LW_STATUS_BAD_ARGUMENT && inner == NULL);
-  EXPECT(lw_open(NULL, 0, &inner) == LW_STATUS_BAD_ARGUMENT);
-  EXPECT(lw_open(d, 0, &inner) == LW_STATUS_OK && inner != NULL);
-  lw_retain(inner);
-  lw_release(d);
+  EXPECT(lw_inner(d, 1, &inner) == LW_STATUS_BAD_ARGUMENT && inner == NULL);
+  EXPECT(lw_inner(NULL, 0, &inner) == LW_STATUS_BAD_ARGUMENT);
+  EXPECT(lw_inner(d, 0, &inner) == LW_STATUS_OK && inner != NULL);
   const lw_version *v = ROWS(inner, LW_T_VERSION, lw_version, &n);
   EXPECT(n == 1 && is_text(inner, v[0].version_text, "8.6"));
   emits(inner, LW_EMIT_FORM_STORED, inner_file);
-  lw_release(inner);
+  lw_free(d);
 }
 
 static void refused(bytes file) {
@@ -156,9 +154,8 @@ static void refused(bytes file) {
   d = parsed(file);
   EXPECT(lw_emit(d, (lw_emit_form)7, NULL, 0, &len) == LW_STATUS_BAD_ARGUMENT);
   EXPECT(lw_emit(d, LW_EMIT_FORM_INFLATED, NULL, file.len, &len) == LW_STATUS_BAD_ARGUMENT);
-  lw_release(d);
-  lw_retain(NULL);
-  lw_release(NULL);
+  lw_free(d);
+  lw_free(NULL);
 }
 
 static void catalog(void) {

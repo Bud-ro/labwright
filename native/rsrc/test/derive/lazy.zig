@@ -16,7 +16,7 @@ test "objects, references and extents are derived on first request" {
     const image = try (Image{ .sections = &.{ .{ .tag = "BDHb", .payload = body }, .{ .tag = "XTXT", .payload = "text" } } }).build();
     defer gpa.free(image);
     const d = try parseBytes(image);
-    defer d.release();
+    defer d.deinit();
     const objects = try d.rows(lw.Object);
     try testing.expectEqual(2, objects.len);
     try testing.expectEqual(5, objects[0].oid);

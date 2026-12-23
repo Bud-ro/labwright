@@ -8,7 +8,6 @@ const std = @import("std");
 const storage = @import("../storage.zig");
 const Doc = lw.Doc;
 const Table = lw.Table;
-const gpa = storage.gpa;
 const UndecodedWhy = lw.UndecodedRange.Why;
 
 const Reach = [Table.count]bool;
@@ -38,8 +37,8 @@ fn storedSum(doc: *const Doc, reach: *const Reach, table: Table, row: u32, depth
     const info = schema.describe(table);
     if (table == .file or depth > Table.count) return 0;
     if (row >= storage.heldCount(doc, table)) return 0;
-    const block = doc.tables[table.id()] orelse return 0;
-    const at = block.bytes[@as(usize, row) * info.row_size ..];
+    const rows = doc.tables[table.id()] orelse return 0;
+    const at = rows[@as(usize, row) * info.row_size ..];
     var sum: u64 = 0;
     for (info.fields) |f| {
         const word = at[f.offset..];
@@ -101,6 +100,7 @@ fn unreadPayloads(doc: *const Doc, heap: u32, read_defaults: []const u32) u64 {
 }
 
 pub fn build(doc: *const Doc, lengths: []const u32, read_defaults: []const u32, comptime inner: fn (*const Doc, u32) lw.Doc.DeriveError!u64) lw.Doc.DeriveError![]lw.Coverage {
+    const gpa = doc.gpa;
     const sections = storage.held(doc, lw.Section);
     const reach = reachesUndecoded();
     const out = try gpa.alloc(lw.Coverage, sections.len);
@@ -124,6 +124,7 @@ pub fn build(doc: *const Doc, lengths: []const u32, read_defaults: []const u32, 
 }
 
 fn storedPlaces(doc: *const Doc, out: []lw.Coverage) error{OutOfMemory}!void {
+    const gpa = doc.gpa;
     const sections = storage.held(doc, lw.Section);
     const gaps = try gpa.alloc(?u32, sections.len);
     defer gpa.free(gaps);

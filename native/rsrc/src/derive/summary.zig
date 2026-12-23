@@ -10,7 +10,6 @@ const codes = @import("../catalog/codes.zig");
 const storage = @import("../storage.zig");
 const Tag = codes.Tag;
 const TypeRow = lw.fields.Optional(lw.fields.Ref(lw.Type));
-const gpa = storage.gpa;
 
 fn firstSection(doc: *const Doc, tag: Tag) ?lw.Section {
     for (storage.held(doc, lw.Section)) |s| {
@@ -83,6 +82,7 @@ fn mainRoot(doc: *const Doc, objects: []const lw.Object, kind: lw.Heap.Kind) lw.
 }
 
 pub fn build(doc: *const Doc, objects: []const lw.Object, texts: *std.ArrayList(lw.DerivedText)) error{OutOfMemory}!lw.Summary {
+    const gpa = doc.gpa;
     var out = schema.row(lw.Summary, .{ .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = .windows_1252, .text_encoding_basis = .ascii, .connector = connector(doc) });
     const sections = storage.held(doc, lw.Section);
     const library = storage.held(doc, lw.File)[0].kind == adopt.library;

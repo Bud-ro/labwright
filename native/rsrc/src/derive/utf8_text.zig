@@ -10,13 +10,13 @@ const Doc = lw.Doc;
 const Table = lw.Table;
 const Span = lw.fields.Span;
 const Encoding = lw.Summary.TextEncoding;
-const gpa = storage.gpa;
 
 fn lessThan(_: void, a: Span, b: Span) bool {
     return if (a.at != b.at) a.at < b.at else a.len < b.len;
 }
 
-pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*storage.Block, out: *std.ArrayList(Span)) error{OutOfMemory}!void {
+pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?storage.Block, out: *std.ArrayList(Span)) error{OutOfMemory}!void {
+    const gpa = doc.gpa;
     const pool = doc.pool();
     const endian = builtin.cpu.arch.endian();
     for (0..Table.count) |t| {
@@ -33,10 +33,10 @@ pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*storage.Block, o
                 if (c.type == .text) break true;
             } else false;
             if (f.type != .text and !by_case) continue;
-            for (0..block.count) |r| {
+            for (0..block.len / info.row_size) |r| {
                 if (by_case) {
                     const sel = selector orelse continue;
-                    const raw = block.bytes[r * info.row_size + sel.offset ..];
+                    const raw = block[r * info.row_size + sel.offset ..];
                     var v: u32 = 0;
                     for (0..sel.size) |k| v |= @as(u32, raw[k]) << @intCast(8 * k);
                     const holds = for (f.cases) |c| {
@@ -44,7 +44,7 @@ pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*storage.Block, o
                     } else false;
                     if (!holds) continue;
                 }
-                const at = block.bytes[r * info.row_size + f.offset ..];
+                const at = block[r * info.row_size + f.offset ..];
                 const span: Span = .{ .at = std.mem.readInt(u32, at[0..4], endian), .len = std.mem.readInt(u32, at[4..8], endian) };
                 if (@as(u64, span.at) + span.len > pool.len) continue;
                 if (utf8.hasHigh(pool[span.at..][0..span.len])) try out.append(gpa, span);
@@ -63,7 +63,8 @@ pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*storage.Block, o
 
 const Built = struct { rows: []lw.Utf8Text, pool: ?[]u8 };
 
-pub fn build(doc: *const Doc, tables: *const [Table.count]?*storage.Block, e: Encoding) error{ OutOfMemory, TooLarge }!Built {
+pub fn build(doc: *const Doc, tables: *const [Table.count]?storage.Block, e: Encoding) error{ OutOfMemory, TooLarge }!Built {
+    const gpa = doc.gpa;
     try utf8.load();
     var spans: std.ArrayList(Span) = .empty;
     defer spans.deinit(gpa);
@@ -82,7 +83,7 @@ pub fn build(doc: *const Doc, tables: *const [Table.count]?*storage.Block, e: En
             continue;
         }
         const at = bytes.items.len;
-        _ = try utf8.convert(e, text, &bytes);
+        _ = try utf8.convert(gpa, e, text, &bytes);
         if (bytes.items.len > std.math.maxInt(u32)) return error.TooLarge;
         o.* = .{ .source = .of(s), .utf8 = .{ .at = @intCast(at), .len = @intCast(bytes.items.len - at) } };
     }

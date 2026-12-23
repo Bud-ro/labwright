@@ -7,12 +7,10 @@ const ObjectGraph = @import("../ObjectGraph.zig");
 const route = @import("route.zig");
 const schema = @import("../../schema.zig");
 const std = @import("std");
-const storage = @import("../../storage.zig");
 const wires = @import("../wires.zig");
 const Rect = ObjectGraph.Rect;
 const Point = route.Point;
 const Axis = route.Axis;
-const gpa = storage.gpa;
 const none = schema.none;
 
 const exact_max = 16;
@@ -21,6 +19,7 @@ const three_points = 3;
 const four_points = 4;
 
 pub fn wrapRects(c: *const ObjectGraph, shell: u32, out: *std.ArrayList(Rect)) error{OutOfMemory}!void {
+    const gpa = c.doc.gpa;
     var it = c.children(shell);
     wraps: while (it.next()) |w| {
         if (c.class(w) != .chrome) continue;
@@ -72,7 +71,7 @@ const Heap = struct {
     furniture: std.ArrayList(Rect) = .empty,
     shells: std.ArrayList(u32) = .empty,
 
-    fn deinit(h: *Heap) void {
+    fn deinit(h: *Heap, gpa: std.mem.Allocator) void {
         h.cover.deinit(gpa);
         h.icons.deinit(gpa);
         h.furniture.deinit(gpa);
@@ -150,10 +149,12 @@ const Placer = struct {
     }
 
     fn startLeg(p: *Placer) error{OutOfMemory}!void {
+        const gpa = p.graph.doc.gpa;
         try p.starts.append(gpa, @intCast(p.legs.items.len));
     }
 
     fn leg(p: *Placer, points: []const Point) error{OutOfMemory}!void {
+        const gpa = p.graph.doc.gpa;
         try p.startLeg();
         try p.legs.appendSlice(gpa, points);
     }
@@ -186,6 +187,7 @@ const Placer = struct {
     }
 
     fn extendIntoSink(p: *Placer, wire: lw.Wire, path: wires.Path, sink: Rect) error{OutOfMemory}!void {
+        const gpa = p.graph.doc.gpa;
         const far = p.objectAt(wire, wire.ends.count - 1);
         const far_obj = if (far == none) null else p.graph.boundedOwner(far);
         const pts = p.pts.items;
@@ -495,6 +497,7 @@ const Placer = struct {
     }
 
     fn emit(p: *Placer, segments: *std.ArrayList(lw.WireSegment), shapes: ?[]const lw.WireSegment.Junction) error{OutOfMemory}!void {
+        const gpa = p.graph.doc.gpa;
         for (p.starts.items, 0..) |first, k| {
             const stop = if (k + 1 < p.starts.items.len) p.starts.items[k + 1] else @as(u32, @intCast(p.legs.items.len));
             const run = p.legs.items[first..stop];
@@ -522,10 +525,11 @@ fn tableBytes(c: *const ObjectGraph, row: u32, buf: *[4]u8) ?[]const u8 {
 }
 
 pub fn finish(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Built, drawn: []const bool) error{OutOfMemory}!void {
+    const gpa = c.doc.gpa;
     var heaps: std.AutoHashMapUnmanaged(u32, Heap) = .empty;
     defer {
         var it = heaps.valueIterator();
-        while (it.next()) |h| h.deinit();
+        while (it.next()) |h| h.deinit(gpa);
         heaps.deinit(gpa);
     }
     for (c.objects, 0..) |_, ri| {

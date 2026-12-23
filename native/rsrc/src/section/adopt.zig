@@ -17,7 +17,6 @@ const codes = @import("../catalog/codes.zig");
 const Tag = codes.Tag;
 const VersionWord = lw.fields.VersionWord;
 const Reason = lw.Fault.Reason;
-const gpa = storage.gpa;
 const BodyWriter = types.BodyWriter;
 
 /// DRAFT: The kind of file that is a VI library.
@@ -91,12 +90,13 @@ fn encodeBody(tb: *const types.RowSource, body_table: Table, row: u32, out: *Bod
 
 const Adopter = struct {
     b: *Builder,
-    out: BodyWriter = .{},
+    out: BodyWriter,
     steps: u64 = data_space.max_steps,
     dropped: std.ArrayList(bool) = .empty,
 
     fn deinit(c: *Adopter) void {
-        c.out.deinit(gpa);
+        const gpa = c.b.gpa;
+        c.out.deinit();
         c.dropped.deinit(gpa);
     }
 
@@ -109,6 +109,7 @@ const Adopter = struct {
     }
 
     fn fault(c: *Adopter, row: u32, at: usize, reason: Reason) error{OutOfMemory}!void {
+        const gpa = c.b.gpa;
         try c.b.tables.fault.append(gpa, .{ .section = .of(row), .at = @intCast(at), .reason = reason });
     }
 
@@ -127,7 +128,7 @@ const Adopter = struct {
         const span = c.body(row);
         const data = c.b.pool.items[span.at..][0..span.len];
         c.out.clearRetainingCapacity();
-        try c.out.ensureTotalCapacity(gpa, data.len);
+        try c.out.ensureTotalCapacity(data.len);
         const tb = types.RowSource.ofBuilder(c.b);
         const ok = if (encode(&tb, table, head, &c.out)) |_| std.mem.eql(u8, c.out.list.items, data) else |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
@@ -146,6 +147,7 @@ const Adopter = struct {
 };
 
 fn readPass(c: *Adopter, comptime pass: Pass, row: u32, found: *Found) error{OutOfMemory}!void {
+    const gpa = c.b.gpa;
     const b = c.b;
     const span = c.body(row);
     const bytes = b.pool.items[span.at..][0..span.len];
@@ -259,6 +261,7 @@ const pre80_p_heaps = [_]Tag{ codes.tagOf(.BDHP), codes.tagOf(.FPHP) };
 /// DRAFT: Decodes the sections a parse has read as spans: adopts each opaque body whose rows encode to its
 /// bytes, frames the records of each pre-9.0 c-heap, and marks the older forms not derived.
 pub fn decodeSections(b: *Builder, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!void {
+    const gpa = b.gpa;
     try all(b);
     try heap.framePre90C(b, scopes);
     for (b.tables.c_heap.items) |h| try b.tables.fault.append(gpa, .{ .section = h.section, .at = 0, .reason = .older_form_not_derived });
@@ -269,7 +272,8 @@ pub fn decodeSections(b: *Builder, scopes: *std.ArrayList(u32)) error{ OutOfMemo
 
 /// DRAFT: Tries every opaque section of the parse against the decoder for its tag, and adopts each whose rows encode to its bytes.
 fn all(b: *Builder) error{OutOfMemory}!void {
-    var c: Adopter = .{ .b = b };
+    const gpa = b.gpa;
+    var c: Adopter = .{ .b = b, .out = .{ .gpa = b.gpa } };
     defer c.deinit();
     try c.dropped.appendNTimes(gpa, false, b.tables.@"opaque".items.len);
     var found: Found = .{ .own = firstVersion(b.tables.section.items, b.tables.version.items, .{ .opaques = b.tables.@"opaque".items, .pool = b.pool.items }) };
@@ -286,6 +290,7 @@ fn all(b: *Builder) error{OutOfMemory}!void {
 }
 
 fn compact(b: *Builder, dropped: []const bool) error{OutOfMemory}!void {
+    const gpa = b.gpa;
     const renumber = try gpa.alloc(u32, dropped.len);
     defer gpa.free(renumber);
     var kept: u32 = 0;

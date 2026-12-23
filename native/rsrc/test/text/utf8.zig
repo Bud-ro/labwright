@@ -3,14 +3,14 @@ const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
 const utf8 = internal.text.utf8;
-const gpa = internal.storage.gpa;
+const gpa = testing.allocator;
 const Encoding = lw.Summary.TextEncoding;
 
 fn expectText(e: Encoding, source: []const u8, want: []const u8, fallback: bool) !void {
     try utf8.load();
     var out: std.ArrayList(u8) = .empty;
     defer out.deinit(gpa);
-    try testing.expectEqual(fallback, try utf8.convert(e, source, &out));
+    try testing.expectEqual(fallback, try utf8.convert(gpa, e, source, &out));
     try testing.expectEqualStrings(want, out.items);
 }
 

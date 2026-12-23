@@ -39,7 +39,7 @@ test "wires that leave one terminal carry one net, and a selector's strip is pai
     try h.end();
     try h.end();
     const d = try image(h.b.items, null);
-    defer d.release();
+    defer d.deinit();
     const ws = try d.rows(lw.Wire);
     try testing.expectEqual(2, ws.len);
     try testing.expectEqual(0, ws[0].net);

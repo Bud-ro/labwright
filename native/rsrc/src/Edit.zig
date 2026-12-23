@@ -20,10 +20,10 @@ const Span = lw.fields.Span;
 const Reserved = lw.fields.Reserved;
 const Rule = lw.Deviation.Rule;
 const RecordFlags = lw.Record.Flags;
-const gpa = storage.gpa;
 
+gpa: std.mem.Allocator,
 base: *const Doc,
-tables: [Table.count]?*Block = @splat(null),
+tables: [Table.count]?Block = @splat(null),
 replaced: [Table.count]bool = @splat(false),
 pool: ?std.ArrayList(u8) = null,
 failed: ?Status = null,
@@ -69,33 +69,32 @@ pub const Refusal = extern struct {
     reserved: Reserved(u16),
 };
 
-/// DRAFT: Starts an edit that makes a new document from `base`, and holds `base` until the edit ends.
-/// `commit` or `abort` ends it, and nothing may use it after that.
-pub fn begin(base: *const Doc) error{OutOfMemory}!*Edit {
+/// DRAFT: Starts an edit that makes a new document from `base`, allocating with `gpa`. `base` must stay
+/// valid until the edit ends. `commit` or `abort` ends it, and nothing may use it after that.
+pub fn begin(gpa: std.mem.Allocator, base: *const Doc) error{OutOfMemory}!*Edit {
     const e = try gpa.create(Edit);
-    base.retain();
-    e.* = .{ .base = base };
+    e.* = .{ .gpa = gpa, .base = base };
     return e;
 }
 
 test begin {
-    const base = try Doc.parse(@embedFile("minimal.syntheticvi"));
-    defer base.release();
-    const edit = try begin(base);
+    const base = try Doc.parse(std.testing.allocator, @embedFile("minimal.syntheticvi"));
+    defer base.deinit();
+    const edit = try begin(std.testing.allocator, base);
     var copy = (try base.rows(lw.Section))[0..2].*;
     copy[0].id = 7;
     try std.testing.expectEqual(.ok, edit.table(Table.section.id(), &copy, copy.len));
     var doc: ?*Doc = null;
     try std.testing.expectEqual(.ok, edit.commit(&doc, null));
-    defer doc.?.release();
+    defer doc.?.deinit();
     try std.testing.expectEqual(7, (try doc.?.rows(lw.Section))[0].id);
 }
 
 /// DRAFT: Ends the edit without making a document.
 pub fn abort(e: *Edit) void {
-    for (e.tables) |t| if (t) |block| block.release();
+    const gpa = e.gpa;
+    for (e.tables) |t| if (t) |rows| gpa.free(rows);
     if (e.pool) |*p| p.deinit(gpa);
-    e.base.release();
     gpa.destroy(e);
 }
 
@@ -103,6 +102,7 @@ pub fn abort(e: *Edit) void {
 /// begins with the stored pool of the base, so the spans of the base's stored rows stay valid. After a
 /// failure, `commit` fails too.
 pub fn bytes(e: *Edit, data: []const u8) error{ OutOfMemory, TooLarge }!Span {
+    const gpa = e.gpa;
     if (e.pool == null) {
         var list: std.ArrayList(u8) = .empty;
         list.appendSlice(gpa, storage.storedPool(e.base)) catch |err| return e.fail(err);
@@ -133,60 +133,87 @@ pub fn table(e: *Edit, raw: u16, data: ?*const anyopaque, count: u32) Status {
     if (size > std.math.maxInt(u32)) return .too_large;
     if (size != 0 and data == null) return .bad_argument;
     const src: []const u8 = if (size == 0) &.{} else @as([*]const u8, @ptrCast(data.?))[0..@intCast(size)];
-    const block = Block.copy(src, count) catch return .out_of_memory;
-    if (e.tables[raw]) |old| old.release();
-    e.tables[raw] = block;
+    const rows = storage.copyBlock(e.gpa, src) catch return .out_of_memory;
+    if (e.tables[raw]) |old| e.gpa.free(old);
+    e.tables[raw] = rows;
     e.replaced[raw] = true;
     return .ok;
 }
 
 /// DRAFT: Checks the new tables against every rule the stored tables must satisfy and, when they hold,
 /// makes the new document in `out`; then ends the edit, whether it succeeds or not. When a rule is
-/// broken, `refusal`, if given, holds the first one.
+/// broken, `refusal`, if given, holds the first one. The new document shares nothing with the base:
+/// it holds its own copy of every table not replaced, of the pool and of the inner documents, and
+/// belongs to the caller, who frees it with `Doc.deinit`.
 pub fn commit(e: *Edit, out: *?*Doc, refusal: ?*Refusal) Status {
     defer e.abort();
     if (e.failed) |status| return status;
-    const doc = gpa.create(Doc) catch return .out_of_memory;
-    doc.* = .{ .refs = .init(1), .tables = @splat(null), .stored_pool = null, .inners = null };
-    const base = e.base;
-    for (Builder.parsed) |t| {
-        const i = t.id();
-        if (e.replaced[i]) {
-            doc.tables[i] = e.tables[i];
-            e.tables[i] = null;
-        } else if (base.tables[i]) |block| {
-            doc.tables[i] = block.retain();
-        }
-    }
-    if (e.replaced[Table.section.id()]) {
-        if (doc.tables[Table.fault.id()]) |faults| faults.release();
-        doc.tables[Table.fault.id()] = null;
-    }
-    if (e.pool) |*list| {
-        const owned = list.toOwnedSlice(gpa) catch {
-            doc.release();
-            return .out_of_memory;
-        };
-        e.pool = null;
-        doc.stored_pool = Pool.create(owned) catch {
-            doc.release();
-            return .out_of_memory;
-        };
-    } else if (base.stored_pool) |pool| {
-        doc.stored_pool = pool.retain();
-    }
-    if (base.inners) |inners| doc.inners = inners.retain();
+    const doc = e.make() catch return .out_of_memory;
     const found = validate(doc) catch {
-        doc.release();
+        doc.deinit();
         return .out_of_memory;
     };
     if (found) |r| {
         if (refusal) |dst| dst.* = r;
-        doc.release();
+        doc.deinit();
         return .invalid_edit;
     }
     out.* = doc;
     return .ok;
+}
+
+fn make(e: *Edit) error{OutOfMemory}!*Doc {
+    const gpa = e.gpa;
+    const base = e.base;
+    const doc = try gpa.create(Doc);
+    doc.* = .{ .gpa = gpa };
+    errdefer doc.deinit();
+    for (Builder.parsed) |t| {
+        const i = t.id();
+        if (t == .fault and e.replaced[Table.section.id()]) continue;
+        if (e.replaced[i]) {
+            doc.tables[i] = e.tables[i];
+            e.tables[i] = null;
+        } else if (base.tables[i]) |rows| {
+            doc.tables[i] = try storage.copyBlock(gpa, rows);
+        }
+    }
+    if (e.pool) |*list| {
+        const owned = try list.toOwnedSlice(gpa);
+        e.pool = null;
+        doc.stored_pool = try Pool.create(gpa, owned);
+    } else if (base.stored_pool) |pool| {
+        doc.stored_pool = try Pool.create(gpa, try gpa.dupe(u8, pool.bytes));
+    }
+    doc.inners = try copyInners(gpa, base);
+    return doc;
+}
+
+fn copyDoc(gpa: std.mem.Allocator, src: *const Doc) error{OutOfMemory}!*Doc {
+    const doc = try gpa.create(Doc);
+    doc.* = .{ .gpa = gpa };
+    errdefer doc.deinit();
+    for (Builder.parsed) |t| {
+        if (src.tables[t.id()]) |rows| doc.tables[t.id()] = try storage.copyBlock(gpa, rows);
+    }
+    if (src.stored_pool) |pool| doc.stored_pool = try Pool.create(gpa, try gpa.dupe(u8, pool.bytes));
+    doc.stored_len = try gpa.dupe(u32, src.stored_len);
+    doc.inners = try copyInners(gpa, src);
+    return doc;
+}
+
+fn copyInners(gpa: std.mem.Allocator, src: *const Doc) error{OutOfMemory}![]*Doc {
+    const out = try gpa.alloc(*Doc, src.inners.len);
+    var n: usize = 0;
+    errdefer {
+        for (out[0..n]) |d| d.deinit();
+        gpa.free(out);
+    }
+    for (src.inners) |inner| {
+        out[n] = try copyDoc(gpa, inner);
+        n += 1;
+    }
+    return out;
 }
 
 fn refuse(comptime t: Table, comptime field: std.meta.FieldEnum(schema.of(t).row), row: usize, rule: Rule) Refusal {
@@ -198,8 +225,7 @@ fn read(T: type, row: []const u8, at: usize) T {
 }
 
 fn rowBytes(doc: *const Doc, t: Table) []const u8 {
-    const block = doc.tables[t.id()] orelse return &.{};
-    return block.bytes;
+    return doc.tables[t.id()] orelse &.{};
 }
 
 fn generic(doc: *const Doc) ?Refusal {
@@ -284,6 +310,7 @@ fn validate(doc: *const Doc) error{OutOfMemory}!?Refusal {
 }
 
 fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
+    const gpa = doc.gpa;
     const all = storage.held(doc, lw.Section);
     if (all.len == 0) return .{ .table = .section, .field_index = 0, .row = 0, .rule = .block_order, .reserved = .zero };
     var seen_tags: std.AutoHashMapUnmanaged(@import("catalog/codes.zig").Tag, void) = .empty;
@@ -307,7 +334,7 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
     const heaps_rows = storage.held(doc, lw.Heap);
     var typed_owned: TypedOwned = .{};
     try typed_owned.init(doc);
-    defer typed_owned.deinit();
+    defer typed_owned.deinit(gpa);
     for (all, 0..) |s, r| {
         if (r == 0 or all[r - 1].tag != s.tag) {
             if ((try seen_tags.getOrPut(gpa, s.tag)).found_existing) return refuse(.section, .tag, r, .block_order);
@@ -340,8 +367,8 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
             },
         }
     }
-    var out: types.BodyWriter = .{};
-    defer out.deinit(gpa);
+    var out: types.BodyWriter = .{ .gpa = gpa };
+    defer out.deinit();
     var overrides: rules.Overrides = .empty;
     defer overrides.deinit(gpa);
     for (storage.held(doc, lw.Deviation), 0..) |d, i| {
@@ -376,13 +403,14 @@ const TypedOwned = struct {
     flags: [adopt.heads.len][]bool = @splat(&.{}),
 
     fn init(o: *TypedOwned, doc: *const Doc) error{OutOfMemory}!void {
+        const gpa = doc.gpa;
         inline for (adopt.heads, 0..) |t, i| {
             o.flags[i] = try gpa.alloc(bool, storage.heldCount(doc, t));
             @memset(o.flags[i], false);
         }
     }
 
-    fn deinit(o: *TypedOwned) void {
+    fn deinit(o: *TypedOwned, gpa: std.mem.Allocator) void {
         for (o.flags) |f| gpa.free(f);
     }
 };
@@ -399,12 +427,13 @@ comptime {
 }
 
 fn headSection(doc: *const Doc, t: Table, row: u32) u32 {
-    const block = doc.tables[t.id()] orelse return schema.none;
+    const rows = doc.tables[t.id()] orelse return schema.none;
     const size = erased.rowSize(t);
-    return std.mem.readInt(u32, block.bytes[row * size ..][0..4], @import("builtin").cpu.arch.endian());
+    return std.mem.readInt(u32, rows[row * size ..][0..4], @import("builtin").cpu.arch.endian());
 }
 
 fn deviations(doc: *const Doc) error{OutOfMemory}!?Refusal {
+    const gpa = doc.gpa;
     var seen: std.AutoHashMapUnmanaged(u64, void) = .empty;
     defer seen.deinit(gpa);
     for (storage.held(doc, lw.Deviation), 0..) |d, r| {
@@ -420,6 +449,7 @@ fn deviations(doc: *const Doc) error{OutOfMemory}!?Refusal {
 }
 
 fn heaps(doc: *const Doc) error{OutOfMemory}!?Refusal {
+    const gpa = doc.gpa;
     const records = storage.held(doc, lw.Record);
     var running: u32 = 0;
     var stack: std.ArrayList(u32) = .empty;
@@ -440,6 +470,7 @@ fn heaps(doc: *const Doc) error{OutOfMemory}!?Refusal {
 }
 
 fn recordRun(doc: *const Doc, run: lw.fields.Run(lw.Record), tail_span: lw.fields.Span.Undecoded, encoding: heap.Encoding, stack: *std.ArrayList(u32)) error{OutOfMemory}!?Refusal {
+    const gpa = doc.gpa;
     const records = storage.held(doc, lw.Record);
     const items = storage.held(doc, lw.Item);
     const pool_len = storage.storedPool(doc).len;

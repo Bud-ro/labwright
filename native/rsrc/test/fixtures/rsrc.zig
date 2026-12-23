@@ -103,9 +103,7 @@ pub fn fieldOf(t: Table, name: []const u8) lw.fields.Optional(u16) {
 }
 
 pub fn parseBytes(bytes: []const u8) !*Doc {
-    var d: ?*Doc = null;
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_parse(bytes.ptr, bytes.len, &d));
-    return d.?;
+    return lw.Doc.parse(testing.allocator, bytes);
 }
 
 pub fn emitted(d: *const Doc, form: lw.Doc.EmitForm) ![]u8 {
@@ -119,7 +117,7 @@ pub fn emitted(d: *const Doc, form: lw.Doc.EmitForm) ![]u8 {
 
 pub fn expectRoundTrip(bytes: []const u8) !*Doc {
     const d = try parseBytes(bytes);
-    errdefer d.release();
+    errdefer d.deinit();
     const back = try emitted(d, .inflated);
     defer gpa.free(back);
     try testing.expectEqualSlices(u8, bytes, back);

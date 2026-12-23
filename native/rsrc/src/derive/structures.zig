@@ -7,7 +7,6 @@ const ObjectGraph = @import("ObjectGraph.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
-const gpa = storage.gpa;
 const none = schema.none;
 
 pub const no_default_frame = 255;
@@ -69,7 +68,7 @@ pub const Built = struct {
     frame_of: []u32 = &.{},
     unknown_bounds: u32 = 0,
 
-    pub fn deinit(o: *Built) void {
+    pub fn deinit(o: *Built, gpa: std.mem.Allocator) void {
         o.structures.deinit(gpa);
         o.frames.deinit(gpa);
         o.ranges.deinit(gpa);
@@ -88,6 +87,7 @@ fn signedAt(value: u32, width: u32) i32 {
 }
 
 fn selectors(c: *const ObjectGraph, list: u32, out: *std.ArrayList(Selector)) error{OutOfMemory}!void {
+    const gpa = c.doc.gpa;
     const records = c.records;
     const end = records[list].end;
     var depth: u32 = 1;
@@ -148,6 +148,7 @@ fn selectors(c: *const ObjectGraph, list: u32, out: *std.ArrayList(Selector)) er
 const PoolString = struct { span: lw.fields.Span, packed_value: u32, is_span: bool };
 
 fn poolStrings(c: *const ObjectGraph, list: u32, out: *std.ArrayList(PoolString)) error{OutOfMemory}!void {
+    const gpa = c.doc.gpa;
     const records = c.records;
     const end = records[list].end;
     var i = list + 1;
@@ -172,6 +173,7 @@ fn poolStrings(c: *const ObjectGraph, list: u32, out: *std.ArrayList(PoolString)
 }
 
 fn framesOf(c: *const ObjectGraph, r: u32, list: *std.ArrayList(u32)) error{OutOfMemory}!void {
+    const gpa = c.doc.gpa;
     list.clearRetainingCapacity();
     var it = c.children(r);
     while (it.next()) |k| {
@@ -204,8 +206,9 @@ pub fn showsDisabled(c: *const ObjectGraph, r: u32) bool {
 }
 
 pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
+    const gpa = c.doc.gpa;
     var o: Built = .{};
-    errdefer o.deinit();
+    errdefer o.deinit(gpa);
     o.structure_of = try gpa.alloc(u32, c.objects.len);
     @memset(o.structure_of, none);
     o.frame_of = try gpa.alloc(u32, c.objects.len);

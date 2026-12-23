@@ -11,7 +11,6 @@ const ObjectGraph = @import("ObjectGraph.zig");
 const place = @import("wire/place.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const structures = @import("structures.zig");
 const wires = @import("wires.zig");
 const Rect = ObjectGraph.Rect;
@@ -19,7 +18,6 @@ const Role = lw.catalog.Class.Role;
 const Flags = lw.Draw.Flags;
 const Part = lw.Draw.Part;
 const RowRect = lw.fields.Rect(i32);
-const gpa = storage.gpa;
 const none = schema.none;
 
 const max_extent = 8000;
@@ -55,6 +53,7 @@ fn role(c: *const ObjectGraph, r: u32) Role {
 }
 
 fn framesOf(c: *const ObjectGraph, r: u32, list: *std.ArrayList(u32)) error{OutOfMemory}!void {
+    const gpa = c.doc.gpa;
     list.clearRetainingCapacity();
     var it = c.children(r);
     while (it.next()) |k| if (c.class(k) == .frame) try list.append(gpa, k);
@@ -97,6 +96,7 @@ pub fn overlaps(one: Box, two: Box) bool {
 }
 
 fn hiddenFrames(s: *State) error{OutOfMemory}!void {
+    const gpa = s.graph.doc.gpa;
     const c = s.graph;
     var frames: std.ArrayList(u32) = .empty;
     defer frames.deinit(gpa);
@@ -317,6 +317,7 @@ fn labelIs(c: *const ObjectGraph, r: u32, text: []const u8, fold: bool) bool {
 }
 
 fn marks(s: *State) error{OutOfMemory}!void {
+    const gpa = s.graph.doc.gpa;
     const c = s.graph;
     var frames: std.ArrayList(u32) = .empty;
     defer frames.deinit(gpa);
@@ -350,6 +351,7 @@ fn borderClass(code: cat.DiagramClass) bool {
 }
 
 fn borders(s: *State, visible: []const bool) error{OutOfMemory}!void {
+    const gpa = s.graph.doc.gpa;
     const c = s.graph;
     var dims: std.AutoHashMapUnmanaged(u32, u32) = .empty;
     defer dims.deinit(gpa);
@@ -389,6 +391,7 @@ fn borders(s: *State, visible: []const bool) error{OutOfMemory}!void {
 }
 
 fn glyphs(s: *State, owner: []u32) error{OutOfMemory}!void {
+    const gpa = s.graph.doc.gpa;
     const c = s.graph;
     var taken: std.AutoHashMapUnmanaged(Rect, void) = .empty;
     defer taken.deinit(gpa);
@@ -414,6 +417,7 @@ fn glyphs(s: *State, owner: []u32) error{OutOfMemory}!void {
 }
 
 fn shellWraps(c: *const ObjectGraph, shell: u32, out: *std.ArrayList(lw.Draw), disabled: bool) error{OutOfMemory}!void {
+    const gpa = c.doc.gpa;
     var list: std.ArrayList(Rect) = .empty;
     defer list.deinit(gpa);
     try place.wrapRects(c, shell, &list);
@@ -438,6 +442,7 @@ fn panelDrawable(c: *const ObjectGraph, r: u32) bool {
 }
 
 fn byDepth(c: *const ObjectGraph, keep: []const bool, out: *std.ArrayList(u32)) error{OutOfMemory}!void {
+    const gpa = c.doc.gpa;
     var max_depth: u32 = 0;
     var total: usize = 0;
     for (keep, 0..) |k, r| if (k) {
@@ -470,6 +475,7 @@ fn make(object: u32, flags: Flags, rect: ?Rect) lw.Draw {
 }
 
 pub fn build(c: *const ObjectGraph, x: *const attach.Index, k: *const constants.Built, w: *wires.Built, terminals: []const lw.Terminal) error{OutOfMemory}![]lw.Draw {
+    const gpa = c.doc.gpa;
     const n = c.objects.len;
     const buf = try gpa.alloc(bool, 4 * n);
     defer gpa.free(buf);
@@ -565,6 +571,7 @@ fn rowOf(s: *const State, r: u32) lw.Draw {
 }
 
 fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, owner: []const u32, out: *std.ArrayList(lw.Draw)) error{OutOfMemory}!void {
+    const gpa = s.graph.doc.gpa;
     const c = s.graph;
     var glyphs_of: std.AutoHashMapUnmanaged(u32, std.ArrayList(u32)) = .empty;
     defer {
@@ -628,6 +635,7 @@ fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, 
 }
 
 fn rankedPhase(s: *const State, visible: []const bool, depth_order: []const u32, appearance: *const std.AutoHashMapUnmanaged(u32, u32), ranked: *std.ArrayList(Ranked), phase: Phase, part: Part, out: *std.ArrayList(lw.Draw)) error{OutOfMemory}!void {
+    const gpa = s.graph.doc.gpa;
     const c = s.graph;
     ranked.clearRetainingCapacity();
     for (depth_order) |r| {
@@ -666,6 +674,7 @@ fn arrowed(c: *const ObjectGraph, r: u32) bool {
 }
 
 fn annotate(s: *const State, visible: []const bool, out: []lw.Draw) error{OutOfMemory}!void {
+    const gpa = s.graph.doc.gpa;
     const c = s.graph;
     var square: std.AutoHashMapUnmanaged(RowRect, lw.fields.Ref(lw.Wire)) = .empty;
     defer square.deinit(gpa);

@@ -23,7 +23,7 @@ test "nodes hold their terminals in holder order, with direction, attach point a
     try h.end();
     try h.end();
     const d = try image(h.b.items, null);
-    defer d.release();
+    defer d.deinit();
     const ns = try d.rows(lw.Node);
     const ts = try d.rows(lw.Terminal);
     const objects = try d.rows(lw.Object);
@@ -89,7 +89,7 @@ test "a shift register pairs its sides, and a loop condition without the stop bi
     try h.end();
     try h.end();
     const d = try image(h.b.items, null);
-    defer d.release();
+    defer d.deinit();
     const ts = try d.rows(lw.Terminal);
     const objects = try d.rows(lw.Object);
     var by_oid: [128]u32 = @splat(none);
@@ -143,7 +143,7 @@ test "a shift register finds the left side its right side names, and each side n
     try h.end();
     try h.end();
     const d = try image(h.b.items, null);
-    defer d.release();
+    defer d.deinit();
     const ts = try d.rows(lw.Terminal);
     const objects = try d.rows(lw.Object);
     const left_outer = terminalByOid(ts, objects, 72);
@@ -199,7 +199,7 @@ test "a node inside a node's own frame lies in the frame around that node; label
     try h.end();
     try h.end();
     const d = try image(h.b.items, null);
-    defer d.release();
+    defer d.deinit();
     const ns = try d.rows(lw.Node);
     const ws = try d.rows(lw.Wire);
     const rs = try d.rows(lw.CaseRange);
@@ -259,7 +259,7 @@ test "an in-place element border node stands for the array terminal it works on"
     try h.end();
     try h.end();
     const d = try image(h.b.items, null);
-    defer d.release();
+    defer d.deinit();
     const ns = try d.rows(lw.Node);
     const ts = try d.rows(lw.Terminal);
     const objects = try d.rows(lw.Object);

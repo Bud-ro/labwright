@@ -14,7 +14,7 @@ test "a class-instance refnum holds the qualified name of its class as texts, an
     const image = try (Image{ .sections = &.{.{ .tag = "VCTP", .payload = &vctp }} }).build();
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
-    defer d.release();
+    defer d.deinit();
     try testing.expectEqual(0, internal.storage.heldCount(d, .@"opaque"));
     const ts = internal.storage.held(d, lw.Type);
     const texts = internal.storage.held(d, lw.Text);

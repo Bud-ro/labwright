@@ -103,7 +103,6 @@ fn coverageOfFilesEmitted(ctx: *Ctx) void {
         const s = x.section.get(sections) orelse continue;
         if (s.body_table != .file) continue;
         const inner = law.open(ctx.doc.?, x.section) orelse continue;
-        defer inner.release();
         const image = inner.emit(ctx.worker.gpa, .inflated) catch |e| switch (e) {
             error.OutOfMemory => law.oom(),
             error.TooLarge, error.Damaged => continue,
@@ -138,8 +137,8 @@ fn storedBytesReproduce(ctx: *Ctx) void {
             defer gpa.free(out);
             break :blk (inflater.inflate(stored, out) catch law.oom()) and std.mem.eql(u8, out, body);
         } else if (s.body_table == .file) blk: {
-            const inner = lw.Doc.parse(stored) catch break :blk false;
-            defer inner.release();
+            const inner = lw.Doc.parse(gpa, stored) catch break :blk false;
+            defer inner.deinit();
             const again = inner.emit(gpa, .inflated) catch law.oom();
             defer gpa.free(again);
             break :blk std.mem.eql(u8, again, body);
@@ -148,7 +147,7 @@ fn storedBytesReproduce(ctx: *Ctx) void {
     }
 }
 
-fn emitted(ctx: *Ctx, doc: *const lw.Doc, form: lw.Doc.EmitForm) ?[]u8 {
+fn emitted(ctx: *Ctx, doc: *lw.Doc, form: lw.Doc.EmitForm) ?[]u8 {
     return doc.emit(ctx.worker.gpa, form) catch |e| switch (e) {
         error.OutOfMemory => law.oom(),
         error.TooLarge, error.Damaged => {
@@ -183,7 +182,7 @@ fn gapHolds(in: []const u8, in_end: usize, out: []const u8, out_end: usize) bool
     return if (padded) out.len == parse.padLen(out_end) and std.mem.findNone(u8, out, &.{0}) == null else std.mem.eql(u8, in, out);
 }
 
-fn outsideBodies(ctx: *Ctx, doc: *const lw.Doc, in: []const u8, image_at: u32, out: []const u8, depth: u32) void {
+fn outsideBodies(ctx: *Ctx, doc: *lw.Doc, in: []const u8, image_at: u32, out: []const u8, depth: u32) void {
     const gpa = ctx.worker.gpa;
     const sections = law.rowsUntracked(doc, lw.Section);
     const coverage = law.rowsUntracked(doc, lw.Coverage);
@@ -197,7 +196,6 @@ fn outsideBodies(ctx: *Ctx, doc: *const lw.Doc, in: []const u8, image_at: u32, o
     for (sections, f, 0..) |s, x, i| {
         if (s.body_table != .file or s.compressed.set or depth >= max_depth) continue;
         const inner = law.open(doc, .of(i)) orelse continue;
-        defer inner.release();
         outsideBodies(ctx, inner, in[x.in + parse.word .. x.in_end], 0, out[x.out + parse.word .. x.out_end], depth + 1);
     }
     std.mem.sort(Framed, f, {}, lessIn);
@@ -250,11 +248,7 @@ fn bytesOutsideBodiesReproduce(ctx: *Ctx) void {
 fn filesOpen(ctx: *Ctx) void {
     for (ctx.rows(lw.Section), 0..) |s, i| {
         if (s.body_table != .file) continue;
-        const inner = law.open(ctx.doc.?, .of(i)) orelse {
-            ctx.fail(.section, i, "holds a file that does not open", .{});
-            continue;
-        };
-        inner.release();
+        if (law.open(ctx.doc.?, .of(i)) == null) ctx.fail(.section, i, "holds a file that does not open", .{});
     }
 }
 

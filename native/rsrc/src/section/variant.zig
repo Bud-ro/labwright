@@ -8,10 +8,8 @@ const encoding = @import("../text/encoding.zig");
 const icon_edit = @import("icon_edit.zig");
 const lw = @import("../labwright_rsrc.zig");
 const maps = @import("maps.zig");
-const storage = @import("../storage.zig");
 const types = @import("types.zig");
 const Span = lw.fields.Span;
-const gpa = storage.gpa;
 const BodyWriter = types.BodyWriter;
 
 const word = 4;
@@ -59,6 +57,7 @@ const Frame = struct {
     }
 
     fn body(f: *const Frame, start: usize, name: lw.fields.Span.Text) error{OutOfMemory}!?Body {
+        const gpa = f.b.gpa;
         const b = f.b;
         if (start > f.data.len or head_len > f.data.len - start) return null;
         const saved = f.be32(start).?;
@@ -159,14 +158,14 @@ fn encodeBody(tb: Rows, row: u32, nested: bool, out: *BodyWriter) error{ OutOfMe
     }
     try out.mark(.type_pool, x.pool.index(), pool_at);
     const data_at = out.at();
-    try out.appendSlice(gpa, tb.view.bytesOf(x.data));
+    try out.appendSlice(tb.view.bytesOf(x.data));
     try out.markField(.variant, row, .data, data_at);
     if (x.icon_edit.index()) |edit| {
         if (edit >= tb.edits.len) return error.Invalid;
         try icon_edit.encode(.{ .view = tb.view, .edits = tb.edits, .layers = tb.layers }, edit, out);
     }
     const classed_at = out.at();
-    try out.appendSlice(gpa, tb.view.bytesOf(x.classed));
+    try out.appendSlice(tb.view.bytesOf(x.classed));
     try out.markField(.variant, row, .classed, classed_at);
     try types.put32(out, x.attributes.count);
     return x.attributes.count;
@@ -178,7 +177,7 @@ pub fn encode(tb: Rows, row: u32, out: *BodyWriter) error{ OutOfMemory, Invalid 
         const name = tb.variants[a].name;
         const at = out.at();
         try types.put32(out, name.len);
-        try out.appendSlice(gpa, tb.view.bytesOf(name));
+        try out.appendSlice(tb.view.bytesOf(name));
         try out.markField(.variant, @intCast(a), .name, out.at() - name.len);
         _ = try encodeBody(tb, @intCast(a), true, out);
         try out.mark(.variant, @intCast(a), at);

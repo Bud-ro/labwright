@@ -10,7 +10,6 @@ const std = @import("std");
 const storage = @import("../storage.zig");
 const Span = lw.fields.Span;
 const Kind = lw.ObjectText.Kind;
-const gpa = storage.gpa;
 const none = lw.schema.none;
 
 const label_mode = 0x021;
@@ -48,7 +47,7 @@ pub const Built = struct {
     labels: []lw.Label,
     runs: []lw.TextRun,
 
-    pub fn deinit(o: *Built) void {
+    pub fn deinit(o: *Built, gpa: std.mem.Allocator) void {
         gpa.free(o.texts);
         gpa.free(o.labels);
         gpa.free(o.runs);
@@ -66,6 +65,7 @@ const Walk = struct {
     walk: HeapWalk,
 
     fn deinit(w: *Walk) void {
+        const gpa = w.c.doc.gpa;
         w.found.deinit(gpa);
         w.runs.deinit(gpa);
         w.walk.deinit();
@@ -104,6 +104,7 @@ const Walk = struct {
     }
 
     fn heap(w: *Walk, first: u32, count: u32) error{OutOfMemory}!void {
+        const gpa = w.c.doc.gpa;
         const c = w.c;
         var cap: Capture = .{};
         w.walk.heap(first, count);
@@ -228,6 +229,7 @@ fn itemsWhole(bytes: []const u8) bool {
 }
 
 fn items(c: *const ObjectGraph, found: *std.ArrayList(Found)) error{OutOfMemory}!void {
+    const gpa = c.doc.gpa;
     for (c.facts, 0..) |f, ri| {
         if (f.string_table == none) continue;
         const at = c.records[f.string_table].value;
@@ -244,6 +246,7 @@ fn items(c: *const ObjectGraph, found: *std.ArrayList(Found)) error{OutOfMemory}
 }
 
 fn bubble(c: *const ObjectGraph, found: []Found) error{OutOfMemory}!void {
+    const gpa = c.doc.gpa;
     const has = try gpa.alloc(u8, c.objects.len);
     defer gpa.free(has);
     @memset(has, 0);
@@ -269,6 +272,7 @@ fn bubble(c: *const ObjectGraph, found: []Found) error{OutOfMemory}!void {
 }
 
 pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
+    const gpa = c.doc.gpa;
     const doc = c.doc;
     const n = c.objects.len;
     const runs_of = try gpa.alloc(RunSpan, n);
@@ -283,7 +287,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
     const tip_slots = try gpa.alloc(u32, n);
     defer gpa.free(tip_slots);
     @memset(tip_slots, 0);
-    var w: Walk = .{ .c = c, .runs_of = runs_of, .mode_of = mode_of, .role_of = role_of, .tip_slots = tip_slots, .walk = .{ .records = c.records } };
+    var w: Walk = .{ .c = c, .runs_of = runs_of, .mode_of = mode_of, .role_of = role_of, .tip_slots = tip_slots, .walk = .{ .gpa = gpa, .records = c.records } };
     defer w.deinit();
     const heaps = storage.held(doc, lw.Heap);
     for (codes.heap_tags) |tag| {

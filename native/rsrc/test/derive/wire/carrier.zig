@@ -62,7 +62,7 @@ test "a terminal names the member its part carries, and a cluster wire carries t
     } }).build();
     defer gpa.free(bytes);
     const d = try rsrc.parseBytes(bytes);
-    defer d.release();
+    defer d.deinit();
     const ts = try d.rows(lw.Terminal);
     const ws = try d.rows(lw.Wire);
     const objects = try d.rows(lw.Object);
@@ -118,7 +118,7 @@ test "a cluster wire whose ends carry different clusters says its ends disagree 
     } }).build();
     defer gpa.free(bytes);
     const d = try rsrc.parseBytes(bytes);
-    defer d.release();
+    defer d.deinit();
     const ws = try d.rows(lw.Wire);
     const types = try d.rows(lw.Type);
     const es = try d.rows(lw.WireEnd);
@@ -159,7 +159,7 @@ test "a net no type row speaks for carries the kind of data of the terminal that
     try h.end();
     try h.end();
     const d = try image(h.b.items, null);
-    defer d.release();
+    defer d.deinit();
     const ws = try d.rows(lw.Wire);
     try testing.expect(ws[0].net_type == .none);
     try testing.expectEqual(typeKey(.path), ws[0].net_carries);
@@ -188,7 +188,7 @@ test "the output of a built-in function the catalog knows carries what the catal
     try h.end();
     try h.end();
     const d = try image(h.b.items, null);
-    defer d.release();
+    defer d.deinit();
     const os = try d.rows(lw.Object);
     for (os) |o| {
         if (o.oid != 13) continue;

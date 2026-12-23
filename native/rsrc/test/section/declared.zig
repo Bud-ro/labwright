@@ -18,8 +18,8 @@ test "the declared sections read into text blocks, words, a version, an icon and
         .{ .tag = "ICON", .payload = &icon },
     } }).build();
     defer gpa.free(image);
-    const d = try lw.Doc.parse(image);
-    defer d.release();
+    const d = try lw.Doc.parse(testing.allocator, image);
+    defer d.deinit();
     try expectStored(d, image);
     const s = try d.rows(lw.Section);
     for (s, [_]lw.Table{ .text_block, .text_block, .number_block, .text_block, .version, .icon }) |x, t| try testing.expectEqual(t, x.body_table);

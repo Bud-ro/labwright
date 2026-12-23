@@ -21,7 +21,7 @@ test "every record form frames into one row and is written back byte for byte" {
     } }).build();
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
-    defer d.release();
+    defer d.deinit();
     try testing.expectEqual(0, internal.storage.heldCount(d, .fault));
     try testing.expectEqual(0, internal.storage.heldCount(d, .deviation));
     const h = internal.storage.held(d, lw.Heap)[0];
@@ -86,7 +86,7 @@ test "a c heap's stream frames into records whose objects and references hold no
     const image = try (Image{ .sections = &.{.{ .tag = "BDHc", .payload = body }} }).build();
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
-    defer d.release();
+    defer d.deinit();
     try testing.expectEqual(1, internal.storage.heldCount(d, .fault));
     try testing.expectEqual(lw.Fault.Reason.older_form_not_derived, internal.storage.held(d, lw.Fault)[0].reason);
     const h = internal.storage.held(d, lw.CHeap)[0];
@@ -123,7 +123,7 @@ test "framing stops where no record form fits, leaving open scopes unclosed and 
     const image = try (Image{ .sections = &.{.{ .tag = "FPHb", .payload = body }} }).build();
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
-    defer d.release();
+    defer d.deinit();
     const recs = internal.storage.held(d, lw.Record);
     try testing.expectEqual(1, recs.len);
     try testing.expect(recs[0].flags.unclosed);
@@ -138,6 +138,6 @@ test "framing stops where no record form fits, leaving open scopes unclosed and 
     const image2 = try (Image{ .sections = &.{.{ .tag = "FPHb", .payload = mismatch }} }).build();
     defer gpa.free(image2);
     const d2 = try expectRoundTrip(image2);
-    defer d2.release();
+    defer d2.deinit();
     try testing.expectEqual(lw.Fault.Reason.heap_close_mismatch, internal.storage.held(d2, lw.Fault)[0].reason);
 }

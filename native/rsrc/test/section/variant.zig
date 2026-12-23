@@ -12,8 +12,8 @@ test "a bare tag store holds its entry's flattened variant, and one whose varian
     const vits = [_]u8{ 0, 0, 0, 1, 0, 0, 0, 2, 'a', 'b', 0x08, 0x60, 0x80, 0, 0, 0, 0, 1, 0, 5, 0, 0x03, 0, 0, 1, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0xee };
     const image = try (Image{ .sections = &.{ .{ .tag = "VITS", .payload = &vits }, .{ .tag = "vers", .payload = &vers } } }).build();
     defer gpa.free(image);
-    const d = try lw.Doc.parse(image);
-    defer d.release();
+    const d = try lw.Doc.parse(testing.allocator, image);
+    defer d.deinit();
     try expectStored(d, image);
     try testing.expectEqual(.tag_store, (try d.rows(lw.Section))[0].body_table);
     try testing.expectEqual(0, (try d.rows(lw.Fault)).len);
@@ -39,8 +39,8 @@ test "a bare tag store holds its entry's flattened variant, and one whose varian
     const bad = [_]u8{ 0, 0, 0, 1, 0, 0, 0, 1, 'a', 0x07, 0x00, 0x80, 0, 0, 0, 0, 0 };
     const refused = try (Image{ .sections = &.{ .{ .tag = "VITS", .payload = &bad }, .{ .tag = "vers", .payload = &vers } } }).build();
     defer gpa.free(refused);
-    const r = try lw.Doc.parse(refused);
-    defer r.release();
+    const r = try lw.Doc.parse(testing.allocator, refused);
+    defer r.deinit();
     try testing.expectEqual(.@"opaque", (try r.rows(lw.Section))[0].body_table);
     const faults = try r.rows(lw.Fault);
     try testing.expectEqual(1, faults.len);

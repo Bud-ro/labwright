@@ -97,10 +97,10 @@ fn utf8TextByCodePage(ctx: *Ctx) void {
     if (summary.len == 0) return;
     const e = summary[0].text_encoding;
     var out: std.ArrayList(u8) = .empty;
-    defer out.deinit(internal.storage.gpa);
+    defer out.deinit(ctx.worker.gpa);
     for (ctx.rows(lw.Utf8Text), 0..) |t, r| {
         out.clearRetainingCapacity();
-        const fallback = utf8.convert(e, ctx.bytes(t.source), &out) catch law.oom();
+        const fallback = utf8.convert(ctx.worker.gpa, e, ctx.bytes(t.source), &out) catch law.oom();
         if (!std.mem.eql(u8, out.items, ctx.bytes(t.utf8))) ctx.fail(.utf8_text, r, "the text is not its source read in {s}{s}", .{ @tagName(e), if (fallback) ", else Windows-1252" else "" });
     }
 }

@@ -36,7 +36,7 @@ const VersionWord = lw.fields.VersionWord;
 /// `Section.compressed` says which a section is: the stored bytes are not to be sniffed. Byte k of a
 /// section's body is byte at + 4 + k of the `lw.Doc.EmitForm.inflated` emission, where `lw.Extent.at` is that of the
 /// section's row extent (`Table.extent`); a byte of a compressed section has no stored position of its own.
-/// A document from `lw.Doc.open` was parsed from its section's inflated body.
+/// A document from `lw.Doc.inner` was parsed from its section's inflated body.
 pub const File = extern struct {
     /// DRAFT: what the file is: LVIN a VI, LVCC a control, LVAR a library, LMNU a menu
     kind: Fourcc,
@@ -49,7 +49,7 @@ pub const File = extern struct {
     /// DRAFT: where the RSRC image starts in the bytes `lw.Doc.parse` or `lw.Doc.parsePng` was
     /// given: 0 when unwrapped; in a PNG, the start of the niVI chunk's data, whose type is the
     /// four bytes at image_at - 4 and whose length is the big-endian u32 at image_at - 8; 0 for a
-    /// document from `lw.Doc.open`
+    /// document from `lw.Doc.inner`
     image_at: u32,
 
     pub const meta: Meta(File) = .{
@@ -87,7 +87,7 @@ pub const Section = extern struct {
     /// DRAFT: the table that holds its head row; `Table.file` for a section that holds a file
     body_table: Table,
     /// DRAFT: its head row in that table. For `Table.file`, the section's place among the sections of this
-    /// document that hold a file, in section order; `lw.Doc.open` gives that file
+    /// document that hold a file, in section order; `lw.Doc.inner` gives that file
     body: AnyRef,
 
     pub const meta: Meta(Section) = .{

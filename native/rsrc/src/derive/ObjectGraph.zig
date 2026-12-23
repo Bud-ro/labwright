@@ -27,7 +27,6 @@ const storage = @import("../storage.zig");
 const types = @import("../section/types.zig");
 const Doc = lw.Doc;
 const Span = lw.fields.Span;
-const gpa = storage.gpa;
 const none = lw.schema.none;
 
 pub const part_role = struct {
@@ -129,6 +128,7 @@ pub fn integerFormat(bytes: []const u8) bool {
 const Range = struct { first: u32, end: u32, kind: u8 };
 
 fn deinit(c: *ObjectGraph) void {
+    const gpa = c.doc.gpa;
     gpa.free(c.facts);
     gpa.free(c.ranges);
     gpa.free(c.range_of);
@@ -518,6 +518,7 @@ pub fn isFramed(code: cat.DiagramClass) bool {
 }
 
 pub fn create(doc: *const Doc) error{OutOfMemory}!*ObjectGraph {
+    const gpa = doc.gpa;
     const c = try gpa.create(ObjectGraph);
     errdefer gpa.destroy(c);
     c.* = try init(doc, storage.held(doc, lw.Object), storage.held(doc, lw.Reference));
@@ -525,11 +526,13 @@ pub fn create(doc: *const Doc) error{OutOfMemory}!*ObjectGraph {
 }
 
 pub fn destroy(c: *ObjectGraph) void {
+    const gpa = c.doc.gpa;
     c.deinit();
     gpa.destroy(c);
 }
 
 fn init(doc: *const Doc, objects: []const lw.Object, references: []const lw.Reference) error{OutOfMemory}!ObjectGraph {
+    const gpa = doc.gpa;
     const n = objects.len;
     const facts = try gpa.alloc(Facts, n);
     errdefer gpa.free(facts);
@@ -579,7 +582,7 @@ fn init(doc: *const Doc, objects: []const lw.Object, references: []const lw.Refe
         const e = c.by_oid.getOrPutAssumeCapacity(o.oid);
         if (!e.found_existing) e.value_ptr.* = @intCast(r);
     }
-    var walk: HeapWalk = .{ .records = c.records };
+    var walk: HeapWalk = .{ .gpa = gpa, .records = c.records };
     defer walk.deinit();
     const sections = storage.held(doc, lw.Section);
     const heaps = storage.held(doc, lw.Heap);

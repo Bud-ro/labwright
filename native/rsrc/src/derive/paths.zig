@@ -8,7 +8,6 @@ const std = @import("std");
 const storage = @import("../storage.zig");
 const types = @import("../section/types.zig");
 const Doc = lw.Doc;
-const gpa = storage.gpa;
 
 const Base = lw.LinkPath.Base;
 
@@ -20,7 +19,7 @@ fn baseOf(raw: u16) Base {
     return if (raw < @backingInt(Base.other)) @fromBackingInt(raw) else .other;
 }
 
-pub fn decode(bytes: []const u8, at: u32, texts: *std.ArrayList(lw.DerivedText)) error{OutOfMemory}!Base {
+pub fn decode(gpa: std.mem.Allocator, bytes: []const u8, at: u32, texts: *std.ArrayList(lw.DerivedText)) error{OutOfMemory}!Base {
     if (bytes.len == 0) return .none;
     if (bytes.len < body.components_at) return .other;
     const count = be16(bytes, body.count_at);
@@ -38,6 +37,7 @@ pub fn decode(bytes: []const u8, at: u32, texts: *std.ArrayList(lw.DerivedText))
 }
 
 pub fn names(doc: *const Doc) error{OutOfMemory}![]lw.LinkName {
+    const gpa = doc.gpa;
     const parts = storage.held(doc, lw.LinkPart);
     const all = storage.held(doc, lw.Link);
     const out = try gpa.alloc(lw.LinkName, all.len);
@@ -49,6 +49,7 @@ pub fn names(doc: *const Doc) error{OutOfMemory}![]lw.LinkName {
 }
 
 pub fn build(doc: *const Doc, texts: *std.ArrayList(lw.DerivedText)) error{OutOfMemory}![]lw.LinkPath {
+    const gpa = doc.gpa;
     const pool = storage.storedPool(doc);
     const parts = storage.held(doc, lw.LinkPart);
     var out: std.ArrayList(lw.LinkPath) = .empty;
@@ -58,7 +59,7 @@ pub fn build(doc: *const Doc, texts: *std.ArrayList(lw.DerivedText)) error{OutOf
             if (part.kind != .path) continue;
             const span = part.bytes;
             const first: u32 = @intCast(texts.items.len);
-            const base = try decode(pool[span.at..][0..span.len], span.at, texts);
+            const base = try decode(gpa, pool[span.at..][0..span.len], span.at, texts);
             const count: u32 = @as(u32, @intCast(texts.items.len)) - first;
             var in_vi_lib = false;
             if (count != 0) {

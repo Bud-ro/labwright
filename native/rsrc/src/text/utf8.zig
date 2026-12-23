@@ -4,10 +4,8 @@
 const lw = @import("../labwright_rsrc.zig");
 const pages = @import("code_pages.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const zlib = @import("../container/zlib.zig");
 const Encoding = lw.Summary.TextEncoding;
-const gpa = storage.gpa;
 
 extern fn libdeflate_deflate_decompress(d: *zlib.Decompressor, in: [*]const u8, in_len: usize, out: [*]u8, out_len: usize, actual: ?*usize) zlib.Result;
 
@@ -206,7 +204,7 @@ pub fn hasHigh(text: []const u8) bool {
     return false;
 }
 
-fn decode(e: Encoding, text: []const u8, out: *std.ArrayList(u8)) error{OutOfMemory}!bool {
+fn decode(gpa: std.mem.Allocator, e: Encoding, text: []const u8, out: *std.ArrayList(u8)) error{OutOfMemory}!bool {
     const start = out.items.len;
     if (e == .utf_8) {
         if (!std.unicode.utf8ValidateSlice(text)) return false;
@@ -231,8 +229,8 @@ fn decode(e: Encoding, text: []const u8, out: *std.ArrayList(u8)) error{OutOfMem
     return true;
 }
 
-pub fn convert(e: Encoding, text: []const u8, out: *std.ArrayList(u8)) error{OutOfMemory}!bool {
-    if (try decode(e, text, out)) return false;
-    _ = try decode(.windows_1252, text, out);
+pub fn convert(gpa: std.mem.Allocator, e: Encoding, text: []const u8, out: *std.ArrayList(u8)) error{OutOfMemory}!bool {
+    if (try decode(gpa, e, text, out)) return false;
+    _ = try decode(gpa, .windows_1252, text, out);
     return true;
 }

@@ -28,7 +28,7 @@ test "a compressed section is written inflated, and stored again as a stream tha
     const plain = try (Image{ .sections = &.{ .{ .tag = "BDHb", .payload = body }, .{ .tag = "XTXT", .payload = inflated_text } } }).build();
     defer gpa.free(plain);
     const d = try parseBytes(stored);
-    defer d.release();
+    defer d.deinit();
     for (internal.storage.held(d, lw.Section)) |s| try testing.expectEqual(1, @as(u16, @bitCast(s.compressed)));
     const inflated = try emitted(d, .inflated);
     defer gpa.free(inflated);
@@ -36,7 +36,7 @@ test "a compressed section is written inflated, and stored again as a stream tha
     const again = try emitted(d, .stored);
     defer gpa.free(again);
     const d2 = try parseBytes(again);
-    defer d2.release();
+    defer d2.deinit();
     const inflated2 = try emitted(d2, .inflated);
     defer gpa.free(inflated2);
     try testing.expectEqualSlices(u8, plain, inflated2);

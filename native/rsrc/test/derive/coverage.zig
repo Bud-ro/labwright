@@ -24,7 +24,7 @@ test "coverage gives each section's inflated body length and the bytes its rows 
     } }).build();
     defer gpa.free(image);
     const d = try parseBytes(image);
-    defer d.release();
+    defer d.deinit();
     const coverage = try d.rows(lw.Coverage);
     const lens = [_]usize{ titl.len, strg.len, muid.len, libn.len, vers.len, icon.len };
     const undecoded = [_]u32{ 1, 0, 1, 0, 0, 0 };
