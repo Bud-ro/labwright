@@ -1,17 +1,13 @@
 //! KEEP: `example_tests`: A zlinter rule that enforces any tests inside implementation
 //! files (ex: `src/*`) MUST demonstrate example usage (ie: `test name { ... }`).
-//! Also enforces that functions have at most one example test.
 //!
 //! Unit tests are better left in their own file, like by mirroring the file
 //! structure of `src` into a dedicated `test` folder.
 
-/// DRAFT: Config for example_tests rule.
 pub const Config = struct {
-    /// DRAFT: The severity of a test that is not an example test (off, warning, error).
     severity: zlinter.rules.LintProblemSeverity = .warning,
 };
 
-/// DRAFT: Builds and returns the example_tests rule.
 pub fn buildRule(_: zlinter.rules.RuleOptions) zlinter.rules.LintRule {
     return .{ .rule_id = @tagName(.example_tests), .run = &run };
 }
@@ -53,8 +49,6 @@ fn run(
     return if (problems.items.len > 0) try zlinter.results.LintResult.init(doc.file_id, problems.items) else null;
 }
 
-/// DRAFT: Whether `name` is a public declaration among `members`. A name of the container itself,
-/// `@This()`, is as public as the container.
 fn isPublic(tree: Ast, members: []const Ast.Node.Index, name: []const u8) bool {
     for (members) |member| {
         var buffer: [1]Ast.Node.Index = undefined;

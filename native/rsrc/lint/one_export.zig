@@ -1,13 +1,10 @@
 //! KEEP: `one_export`: A zlinter rule which ensures symbols are only exported a single time.
 //! This ensures that every API from the library has a clear and obvious access point.
 
-/// DRAFT: Config for one_export rule.
 pub const Config = struct {
-    /// DRAFT: The severity of a second public name of a declaration or of a file (off, warning, error).
     severity: zlinter.rules.LintProblemSeverity = .warning,
 };
 
-/// DRAFT: Builds and returns the one_export rule.
 pub fn buildRule(_: zlinter.rules.RuleOptions) zlinter.rules.LintRule {
     return .{ .rule_id = @tagName(.one_export), .run = &run };
 }
@@ -142,7 +139,6 @@ fn secondNamespaces(
     }
 }
 
-/// DRAFT: The public constants of `tree` in source order, in containers at any depth.
 fn publicConsts(scratch: std.mem.Allocator, tree: Ast, out: *std.ArrayList(PublicConst)) !void {
     var index: u32 = @backingInt(Ast.Node.Index.root);
     while (index < tree.nodes.len) : (index += 1) {
@@ -159,8 +155,6 @@ fn before(_: void, a: PublicConst, b: PublicConst) bool {
     return a.name < b.name;
 }
 
-/// DRAFT: The bindings of a `.zig` file with `@import` among `consts`, the public constants of the file
-/// at `path`; when `basenames` is not empty, only those of a file with one of these base names.
 fn bindingsOf(scratch: std.mem.Allocator, tree: Ast, file: FileId, path: []const u8, consts: []const PublicConst, basenames: []const []const u8, out: *std.ArrayList(Binding)) !void {
     for (consts) |c| {
         const imported = importPath(tree, c.init) orelse continue;
@@ -170,7 +164,6 @@ fn bindingsOf(scratch: std.mem.Allocator, tree: Ast, file: FileId, path: []const
     }
 }
 
-/// DRAFT: The path of a `.zig` file that `node`, an `@import`, names.
 fn importPath(tree: Ast, node: Ast.Node.Index) ?[]const u8 {
     if (!zlinter.ast.isBuiltinCallNamed(tree, node, "@import")) return null;
     var buffer: [2]Ast.Node.Index = undefined;
@@ -182,8 +175,6 @@ fn importPath(tree: Ast, node: Ast.Node.Index) ?[]const u8 {
     return if (std.mem.endsWith(u8, imported, ".zig")) imported else null;
 }
 
-/// DRAFT: The declaration that the identifier or field access `alias` binds names, through the
-/// private aliases of the same file.
 fn follow(session: *zlinter.session.LintSession, doc: *const zlinter.session.LintDocument, alias: PublicConst) !Named {
     var node = alias.init;
     for (0..max_hops) |_| {
@@ -218,7 +209,6 @@ fn follow(session: *zlinter.session.LintSession, doc: *const zlinter.session.Lin
 
 const max_hops = 16;
 
-/// DRAFT: Whether the doc comment of the declaration `node` has a line that starts with "Deprecated".
 fn deprecated(tree: Ast, node: Ast.Node.Index) bool {
     var token = tree.firstToken(node);
     while (token > 0 and tree.tokenTag(token - 1) == .doc_comment) {
@@ -229,8 +219,6 @@ fn deprecated(tree: Ast, node: Ast.Node.Index) bool {
     return false;
 }
 
-/// DRAFT: Whether `file` is `linted`, or lies under the working directory where zlinter would lint it
-/// and outside the Zig library. Every file is when the working directory is relative.
 fn inProject(session: *const zlinter.session.LintSession, file: FileId, linted: FileId) bool {
     if (file == linted) return true;
     const path = session.file_store.fileAbsPath(file);
@@ -241,7 +229,6 @@ fn inProject(session: *const zlinter.session.LintSession, file: FileId, linted: 
     return zlinter.files.isLintableFilePath(rest) catch false;
 }
 
-/// DRAFT: The rest of `path` below the absolute directory `dir`, or null when it is not below it.
 fn under(path: []const u8, dir: []const u8) ?[]const u8 {
     const trimmed = std.mem.trimEnd(u8, dir, std.Io.Dir.path.sep_str);
     if (!std.Io.Dir.path.isAbsolute(dir) or !std.mem.startsWith(u8, path, trimmed)) return null;

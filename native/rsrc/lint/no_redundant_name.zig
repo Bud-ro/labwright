@@ -1,43 +1,17 @@
-//! DRAFT: Enforces that a name does not repeat the namespace it is in.
+//! KEEP: `no_redundant_name`: Enforces that a name does not repeat the namespace it is in.
+//! https://ziglang.org/documentation/master/#Avoid-Redundancy-in-Names
 //!
-//! A declaration is referred to through its namespace, so the namespace's name already says what
-//! the declaration repeats; the Zig style guide calls this out under "Avoid Redundancy in Names".
-//! A namespace is a file, named by its base name and by every public constant of the project that
-//! binds it with `@import`, or a container that a constant declares. Words are split at underscores
-//! and capitals and compared without case or a plural ending.
-//!
-//! **Good:**
-//!
-//! ```zig
-//! // json.zig
-//! pub const Value = union(enum) { ... };
-//! pub fn parse() void { ... }
-//! ```
-//!
-//! **Bad:**
-//!
-//! ```zig
-//! // json.zig
-//! pub const JsonValue = union(enum) { ... };
-//! pub fn parseJson() void { ... }
-//! pub const json = struct { ... };
-//! ```
-//!
-//! A name is not flagged when what is left would need `@""` to be a name (`heap_2`, `heap_type`,
-//! `HeapU8`), and a declaration with exactly its namespace's name is flagged only when it is
-//! itself a namespace (a container or a public `@import`), so `parse.zig` may declare `parse`.
-//! A plural namespace may declare its singular subject (`links.Link`), and `extern` and `export`
-//! declarations keep the names of the code they link with.
+//! There are some exceptions when redundancy is allowed:
+//! - Names aren't not flagged if it would need `@""` (`heap_2`, `heap_type`, `HeapU8`)
+//! - Declarations that have the same name as their file (ex: `parse.zig` may declare `parse`)
+//! - Plural namespace with singular decls (`links.Link`)
 
-/// DRAFT: Config for no_redundant_name rule.
 pub const Config = struct {
-    /// DRAFT: The severity of a name that repeats its namespace (off, warning, error).
     severity: zlinter.rules.LintProblemSeverity = .warning,
-    /// DRAFT: Exclude private declarations, which nothing refers to through their namespace.
+    /// KEEP: Exclude private declarations, which nothing refers to through their namespace.
     exclude_private: bool = true,
 };
 
-/// DRAFT: Builds and returns the no_redundant_name rule.
 pub fn buildRule(_: zlinter.rules.RuleOptions) zlinter.rules.LintRule {
     return .{ .rule_id = @tagName(.no_redundant_name), .run = &run };
 }
@@ -126,14 +100,10 @@ fn linked(tree: Ast, token: Ast.TokenIndex) bool {
     return tag == .keyword_extern or tag == .keyword_export;
 }
 
-/// DRAFT: Whether `name` is a type named as the singular of `namespace`, a plural (`links.Link`).
 fn singularSubject(namespace: []const u8, name: []const u8) bool {
     return name.len != 0 and std.ascii.isUpper(name[0]) and namespace.len == name.len + 1 and std.ascii.toLower(namespace[name.len]) == 's' and std.ascii.eqlIgnoreCase(namespace[0..name.len], name);
 }
 
-/// DRAFT: The rest of `name`, in the case style of `name`, when its words start or end with all the
-/// words of `namespace`: empty when the words are the same, null when they do not repeat or the
-/// rest is no name without `@""`.
 fn repeated(scratch: std.mem.Allocator, namespace: []const u8, name: []const u8) !?[]const u8 {
     const ns = try words(scratch, namespace);
     const all = try words(scratch, name);
@@ -175,8 +145,6 @@ fn singular(word: []const u8) []const u8 {
     return word;
 }
 
-/// DRAFT: The words of `name`, split at underscores, at a capital after a lowercase letter or digit,
-/// and before the last capital of a run of capitals followed by a lowercase letter.
 fn words(scratch: std.mem.Allocator, name: []const u8) ![]const []const u8 {
     const text = if (name.len >= 3 and std.mem.startsWith(u8, name, "@\"")) name[2 .. name.len - 1] else name;
     var out: std.ArrayList([]const u8) = .empty;
@@ -191,8 +159,6 @@ fn words(scratch: std.mem.Allocator, name: []const u8) ![]const []const u8 {
     return out.items;
 }
 
-/// DRAFT: The names of the file of `doc`: its base name, and the name of every public constant of
-/// the project that binds it with `@import`.
 fn fileNames(session: *zlinter.session.LintSession, doc: *const zlinter.session.LintDocument, scratch: std.mem.Allocator) ![]const []const u8 {
     var names: std.ArrayList([]const u8) = .empty;
     const path = doc.fileAbsPath(session);
@@ -218,7 +184,6 @@ fn fileNames(session: *zlinter.session.LintSession, doc: *const zlinter.session.
     return names.items;
 }
 
-/// DRAFT: The path of a `.zig` file that `node`, an `@import`, names.
 fn importPath(tree: Ast, node: Ast.Node.Index) ?[]const u8 {
     if (!zlinter.ast.isBuiltinCallNamed(tree, node, "@import")) return null;
     var buffer: [2]Ast.Node.Index = undefined;
@@ -230,8 +195,6 @@ fn importPath(tree: Ast, node: Ast.Node.Index) ?[]const u8 {
     return if (std.mem.endsWith(u8, imported, ".zig")) imported else null;
 }
 
-/// DRAFT: Whether `file` is `linted`, or lies under the working directory where zlinter would lint it
-/// and outside the Zig library. Every file is when the working directory is relative.
 fn inProject(session: *const zlinter.session.LintSession, file: FileId, linted: FileId) bool {
     if (file == linted) return true;
     const path = session.file_store.fileAbsPath(file);
@@ -242,7 +205,6 @@ fn inProject(session: *const zlinter.session.LintSession, file: FileId, linted: 
     return zlinter.files.isLintableFilePath(rest) catch false;
 }
 
-/// DRAFT: The rest of `path` below the absolute directory `dir`, or null when it is not below it.
 fn under(path: []const u8, dir: []const u8) ?[]const u8 {
     const trimmed = std.mem.trimEnd(u8, dir, std.Io.Dir.path.sep_str);
     if (!std.Io.Dir.path.isAbsolute(dir) or !std.mem.startsWith(u8, path, trimmed)) return null;
