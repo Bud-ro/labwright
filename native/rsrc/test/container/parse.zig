@@ -47,23 +47,23 @@ test "a section that holds a whole image is a nested document" {
     const d = try expectRoundTrip(outer);
     defer d.deinit();
     var nested: ?*Doc = null;
-    try testing.expectEqual(lw.Edit.Status.bad_argument, internal.c.lw_inner(d, 0, &nested));
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_inner(d, 1, &nested));
+    try testing.expectEqual(internal.c.Status.bad_argument, internal.c.lw_inner(d, 0, &nested));
+    try testing.expectEqual(internal.c.Status.ok, internal.c.lw_inner(d, 1, &nested));
     try testing.expectEqualStrings("inner", nested.?.bytes(internal.storage.held(nested.?, lw.Opaque)[0].bytes));
 }
 
 test "bytes that are not an image are refused" {
     var d: ?*Doc = null;
     for ([_][]const u8{ "", "RSRC\n", "not a file at all, not at all, no" }) |bytes| {
-        try testing.expectEqual(lw.Edit.Status.not_rsrc, internal.c.lw_parse(bytes.ptr, bytes.len, &d));
+        try testing.expectEqual(internal.c.Status.not_rsrc, internal.c.lw_parse(bytes.ptr, bytes.len, &d));
     }
-    try testing.expectEqual(lw.Edit.Status.not_rsrc, internal.c.lw_parse(null, 0, &d));
-    for (1..parse.magic.len + 1) |n| try testing.expectEqual(lw.Edit.Status.truncated, internal.c.lw_parse(parse.magic.ptr, n, &d));
-    try testing.expectEqual(lw.Edit.Status.no_file_inside, internal.c.lw_parse_png(png.signature.ptr, png.signature.len, &d));
+    try testing.expectEqual(internal.c.Status.not_rsrc, internal.c.lw_parse(null, 0, &d));
+    for (1..parse.magic.len + 1) |n| try testing.expectEqual(internal.c.Status.truncated, internal.c.lw_parse(parse.magic.ptr, n, &d));
+    try testing.expectEqual(internal.c.Status.no_file_inside, internal.c.lw_parse_png(png.signature.ptr, png.signature.len, &d));
     const image = try (Image{ .sections = &.{.{ .tag = "XTXT", .payload = "cut" }} }).build();
     defer gpa.free(image);
-    try testing.expectEqual(lw.Edit.Status.truncated, internal.c.lw_parse(image.ptr, image.len - 1, &d));
-    try testing.expectEqual(lw.Edit.Status.truncated, internal.c.lw_parse(image.ptr, image.len / 2, &d));
+    try testing.expectEqual(internal.c.Status.truncated, internal.c.lw_parse(image.ptr, image.len - 1, &d));
+    try testing.expectEqual(internal.c.Status.truncated, internal.c.lw_parse(image.ptr, image.len / 2, &d));
     std.mem.writeInt(u32, image[parse.header.data_offset..][0..4], parse.data_offset + 1, .big);
-    try testing.expectEqual(lw.Edit.Status.damaged, internal.c.lw_parse(image.ptr, image.len, &d));
+    try testing.expectEqual(internal.c.Status.damaged, internal.c.lw_parse(image.ptr, image.len, &d));
 }

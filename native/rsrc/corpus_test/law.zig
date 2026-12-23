@@ -4,7 +4,7 @@ const lw = internal.lw;
 const std = @import("std");
 const Table = lw.Table;
 const Doc = lw.Doc;
-const Status = lw.Edit.Status;
+const Status = internal.c.Status;
 const none = lw.schema.none;
 
 pub const rows = struct {

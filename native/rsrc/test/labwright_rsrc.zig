@@ -25,7 +25,7 @@ test "the public module reads tables of every layer, texts in UTF-8 and the head
     const objects = try d.rows(lw.Object);
     for (objects) |o| try testing.expect((lw.catalog.find(lw.catalog.Class, .{ .code = o.class_code, .heap = o.heap })) != null or o.role == .unknown);
     try testing.expectEqual(null, d.inner(.of(0)));
-    try testing.expectEqual(lw.Edit.Status.truncated, internal.c.status(error.Truncated));
+    try testing.expectEqual(internal.c.Status.truncated, internal.c.status(error.Truncated));
 }
 
 test {

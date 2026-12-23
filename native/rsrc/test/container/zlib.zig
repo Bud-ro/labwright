@@ -3,7 +3,6 @@ const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
 const envelope = internal.container.zlib;
-const Doc = lw.Doc;
 const gpa = testing.allocator;
 const rsrc = @import("../fixtures/rsrc.zig");
 const Image = rsrc.Image;
@@ -40,14 +39,13 @@ test "a compressed section is written inflated, and stored again as a stream tha
     const inflated2 = try emitted(d2, .inflated);
     defer gpa.free(inflated2);
     try testing.expectEqualSlices(u8, plain, inflated2);
-    var e: ?*internal.lw.Edit = null;
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(d, &e));
+    var e = lw.Edit.begin(gpa, d);
+    defer e.deinit();
     var sections = try gpa.dupe(lw.Section, internal.storage.held(d, lw.Section));
     defer gpa.free(sections);
     sections[0].compressed = @bitCast(@as(u16, 2));
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
-    var edited: ?*Doc = null;
+    try e.replace(lw.Section, sections);
     var refusal: lw.Edit.Refusal = undefined;
-    try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
+    try testing.expectError(error.Refused, e.commit(&refusal));
     try testing.expectEqual(lw.Deviation.Rule.boolean, refusal.rule);
 }

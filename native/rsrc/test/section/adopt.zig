@@ -2,7 +2,6 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const Doc = lw.Doc;
 const Table = lw.Table;
 const gpa = testing.allocator;
 const rsrc = @import("../fixtures/rsrc.zig");
@@ -68,14 +67,13 @@ test "type, map, data space and link sections become typed rows and are written 
     try testing.expectEqual(3, link.parts.count);
     try testing.expectEqual(lw.LinkPart.Kind.path, link.parts.nth(1).at(internal.storage.held(d, lw.LinkPart)).kind);
 
-    var e: ?*internal.lw.Edit = null;
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(d, &e));
+    var e = lw.Edit.begin(gpa, d);
+    defer e.deinit();
     const types_copy = try gpa.dupe(lw.Type, ts);
     defer gpa.free(types_copy);
     types_copy[2].b = 99;
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .type, types_copy.ptr, @intCast(types_copy.len)));
-    var edited: ?*Doc = null;
+    try e.replace(lw.Type, types_copy);
     var refusal: lw.Edit.Refusal = undefined;
-    try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
+    try testing.expectError(error.Refused, e.commit(&refusal));
     try testing.expectEqual(lw.Deviation.Rule.typed_form, refusal.rule);
 }

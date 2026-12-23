@@ -108,10 +108,10 @@ pub fn parseBytes(bytes: []const u8) !*Doc {
 
 pub fn emitted(d: *const Doc, form: lw.Doc.EmitForm) ![]u8 {
     var len: usize = 0;
-    try testing.expectEqual(lw.Edit.Status.buffer_too_small, internal.c.lw_emit(d, form, null, 0, &len));
+    try testing.expectEqual(internal.c.Status.buffer_too_small, internal.c.lw_emit(d, form, null, 0, &len));
     const out = try gpa.alloc(u8, len);
     errdefer gpa.free(out);
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_emit(d, form, out.ptr, out.len, &len));
+    try testing.expectEqual(internal.c.Status.ok, internal.c.lw_emit(d, form, out.ptr, out.len, &len));
     return out;
 }
 

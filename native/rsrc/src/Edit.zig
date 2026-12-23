@@ -1,5 +1,6 @@
 //! DRAFT: An edit in progress: makes a new document from a base by replacing whole stored tables. `commit`
 //! checks the new tables against every rule the stored tables must satisfy, and refuses the first one broken.
+//! The edit API is not stable and is expected to change in later work.
 
 const adopt = @import("section/adopt.zig");
 const Builder = @import("Builder.zig");
@@ -26,37 +27,9 @@ base: *const Doc,
 tables: [Table.count]?Block = @splat(null),
 replaced: [Table.count]bool = @splat(false),
 pool: ?std.ArrayList(u8) = null,
-failed: ?Status = null,
 
-/// DRAFT: The outcome of a function that can fail. The functions take and return it as an int32_t.
-pub const Status = enum(i32) {
-    /// DRAFT: the call succeeded
-    ok = 0,
-    /// DRAFT: the bytes are not an RSRC file, or, for `Doc.parsePng`, do not begin as a PNG image
-    not_rsrc = 1,
-    /// DRAFT: a size passes what the reader will allocate: see the function
-    too_large = 2,
-    /// DRAFT: memory ran out
-    out_of_memory = 3,
-    /// DRAFT: `Doc.emit`: the buffer is smaller than the file, whose size *len holds
-    buffer_too_small = 4,
-    /// DRAFT: `commit`: the new tables do not describe a file, as the `Refusal` says;
-    /// `table`: a table that is not stored
-    invalid_edit = 5,
-    /// DRAFT: the bytes are a PNG image that carries no RSRC file
-    no_file_inside = 6,
-    /// DRAFT: the bytes begin as an RSRC file or a PNG image but end before the end they give themselves;
-    /// bytes that are a non-empty proper prefix of the six-byte RSRC magic are truncated too
-    truncated = 7,
-    /// DRAFT: the bytes begin as an RSRC file, or a PNG image that carries one, but what follows does not
-    /// hold together: an offset or count points where nothing can be, or a checksum does not match.
-    /// `Doc.emit`: stored tables that do not describe a file, which no document from `Doc.parse` or
-    /// `commit` has
-    damaged = 8,
-    /// DRAFT: a null pointer where one is needed, or a value the function does not take: see the function
-    bad_argument = 9,
-    _,
-};
+/// DRAFT: Why `commit` fails: `error.OutOfMemory`, or `error.Refused` when the new tables break a rule.
+pub const CommitError = error{ OutOfMemory, Refused };
 
 /// DRAFT: Why `commit` refused: the first rule it found broken, and where.
 pub const Refusal = extern struct {
@@ -70,96 +43,74 @@ pub const Refusal = extern struct {
 };
 
 /// DRAFT: Starts an edit that makes a new document from `base`, allocating with `gpa`. `base` must stay
-/// valid until the edit ends. `commit` or `abort` ends it, and nothing may use it after that.
-pub fn begin(gpa: std.mem.Allocator, base: *const Doc) error{OutOfMemory}!*Edit {
-    const e = try gpa.create(Edit);
-    e.* = .{ .gpa = gpa, .base = base };
-    return e;
+/// valid until the edit ends with `deinit`.
+pub fn begin(gpa: std.mem.Allocator, base: *const Doc) Edit {
+    return .{ .gpa = gpa, .base = base };
 }
 
 test begin {
     const base = try Doc.parse(std.testing.allocator, @embedFile("minimal.syntheticvi"));
     defer base.deinit();
-    const edit = try begin(std.testing.allocator, base);
+    var edit = begin(std.testing.allocator, base);
+    defer edit.deinit();
     var copy = (try base.rows(lw.Section))[0..2].*;
     copy[0].id = 7;
-    try std.testing.expectEqual(.ok, edit.table(Table.section.id(), &copy, copy.len));
-    var doc: ?*Doc = null;
-    try std.testing.expectEqual(.ok, edit.commit(&doc, null));
-    defer doc.?.deinit();
-    try std.testing.expectEqual(7, (try doc.?.rows(lw.Section))[0].id);
+    try edit.replace(lw.Section, &copy);
+    const doc = try edit.commit(null);
+    defer doc.deinit();
+    try std.testing.expectEqual(7, (try doc.rows(lw.Section))[0].id);
 }
 
-/// DRAFT: Ends the edit without making a document.
-pub fn abort(e: *Edit) void {
+/// DRAFT: Ends the edit and frees what it holds. It may follow `commit`, and a second call does nothing.
+pub fn deinit(e: *Edit) void {
     const gpa = e.gpa;
-    for (e.tables) |t| if (t) |rows| gpa.free(rows);
+    for (&e.tables) |*t| if (t.*) |rows| {
+        gpa.free(rows);
+        t.* = null;
+    };
     if (e.pool) |*p| p.deinit(gpa);
-    gpa.destroy(e);
+    e.pool = null;
 }
 
 /// DRAFT: Adds `data` to the pool of the new document and gives the span where it lies. The new pool
-/// begins with the stored pool of the base, so the spans of the base's stored rows stay valid. After a
-/// failure, `commit` fails too.
+/// begins with the stored pool of the base, so the spans of the base's stored rows stay valid.
+/// `error.TooLarge` when the pool would pass 4 GiB. A failed call leaves the edit as it was.
 pub fn bytes(e: *Edit, data: []const u8) error{ OutOfMemory, TooLarge }!Span {
     const gpa = e.gpa;
     if (e.pool == null) {
         var list: std.ArrayList(u8) = .empty;
-        list.appendSlice(gpa, storage.storedPool(e.base)) catch |err| return e.fail(err);
+        try list.appendSlice(gpa, storage.storedPool(e.base));
         e.pool = list;
     }
     const pool = &e.pool.?;
     const at = pool.items.len;
-    if (at + data.len > std.math.maxInt(u32)) return e.fail(error.TooLarge);
-    pool.appendSlice(gpa, data) catch |err| return e.fail(err);
+    if (at + data.len > std.math.maxInt(u32)) return error.TooLarge;
+    try pool.appendSlice(gpa, data);
     return .{ .at = @intCast(at), .len = @intCast(data.len) };
 }
 
-fn fail(e: *Edit, err: error{ OutOfMemory, TooLarge }) error{ OutOfMemory, TooLarge } {
-    e.failed = switch (err) {
-        error.OutOfMemory => .out_of_memory,
-        error.TooLarge => .too_large,
-    };
-    return err;
-}
-
-/// DRAFT: Replaces the stored table numbered `raw` with `count` rows copied from `data`, rows of that
-/// table's row type. A later call for the same table replaces the rows again; a failed call leaves the
-/// edit as it was.
-pub fn table(e: *Edit, raw: u16, data: ?*const anyopaque, count: u32) Status {
-    const t = Table.of(raw) orelse return .invalid_edit;
-    if (!t.isStored()) return .invalid_edit;
-    const size = @as(u64, count) * erased.rowSize(t);
-    if (size > std.math.maxInt(u32)) return .too_large;
-    if (size != 0 and data == null) return .bad_argument;
-    const src: []const u8 = if (size == 0) &.{} else @as([*]const u8, @ptrCast(data.?))[0..@intCast(size)];
-    const rows = storage.copyBlock(e.gpa, src) catch return .out_of_memory;
-    if (e.tables[raw]) |old| e.gpa.free(old);
-    e.tables[raw] = rows;
-    e.replaced[raw] = true;
-    return .ok;
+/// DRAFT: Replaces the stored table whose row struct is `R` with a copy of `rows`; a row struct that is
+/// not stored is a compile error. A later call for the same table replaces the rows again.
+/// `error.TooLarge` when the rows pass 4 GiB. A failed call leaves the edit as it was.
+pub fn replace(e: *Edit, R: type, rows: []const R) error{ OutOfMemory, TooLarge }!void {
+    comptime if (R.meta.layer != .stored) @compileError(@typeName(R) ++ " is not a stored row: an edit replaces stored tables alone");
+    return erased.replace(e, R.meta.table, std.mem.sliceAsBytes(rows));
 }
 
 /// DRAFT: Checks the new tables against every rule the stored tables must satisfy and, when they hold,
-/// makes the new document in `out`; then ends the edit, whether it succeeds or not. When a rule is
-/// broken, `refusal`, if given, holds the first one. The new document shares nothing with the base:
-/// it holds its own copy of every table not replaced, of the pool and of the inner documents, and
-/// belongs to the caller, who frees it with `Doc.deinit`.
-pub fn commit(e: *Edit, out: *?*Doc, refusal: ?*Refusal) Status {
-    defer e.abort();
-    if (e.failed) |status| return status;
-    const doc = e.make() catch return .out_of_memory;
-    const found = validate(doc) catch {
-        doc.deinit();
-        return .out_of_memory;
-    };
-    if (found) |r| {
+/// gives the new document. When a rule is broken it fails with `error.Refused` and writes the first one
+/// to `refusal`, if given. The new document shares nothing with the base: it holds its own copy of
+/// every table not replaced, of the pool and of the inner documents, and belongs to the caller, who
+/// frees it with `Doc.deinit`. Whether it succeeds or not, the edit gives up the rows and bytes it was
+/// given: after it, only `deinit` remains to call.
+pub fn commit(e: *Edit, refusal: ?*Refusal) CommitError!*Doc {
+    const doc = try e.make();
+    errdefer doc.deinit();
+    if (try validate(doc)) |r| {
         if (refusal) |dst| dst.* = r;
-        doc.deinit();
-        return .invalid_edit;
+        return error.Refused;
     }
-    out.* = doc;
-    return .ok;
+    return doc;
 }
 
 fn make(e: *Edit) error{OutOfMemory}!*Doc {

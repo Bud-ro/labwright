@@ -23,19 +23,15 @@ test "an edit copies the tables it does not replace and refuses tables that desc
     const base = try parseBytes(image);
     defer base.deinit();
 
-    var e: ?*internal.lw.Edit = null;
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(base, &e));
     const recs = try gpa.dupe(lw.Record, internal.storage.held(base, lw.Record));
     defer gpa.free(recs);
     recs[1].value = 0x41;
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
-    var edited: ?*Doc = null;
-    var refusal: lw.Edit.Refusal = undefined;
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_commit(e, &edited, &refusal));
-    const kept = edited.?;
+    var first = lw.Edit.begin(gpa, base);
+    defer first.deinit();
+    try first.replace(lw.Record, recs);
+    const kept = try first.commit(null);
     defer kept.deinit();
-    var n: u32 = 0;
-    try testing.expect(internal.c.lw_rows(base, .section, &n) != internal.c.lw_rows(edited, .section, &n));
+    try testing.expect(internal.storage.held(base, lw.Section).ptr != internal.storage.held(kept, lw.Section).ptr);
     try testing.expectEqualSlices(lw.Section, internal.storage.held(base, lw.Section), internal.storage.held(kept, lw.Section));
     try testing.expectEqualSlices(u8, internal.storage.storedPool(base), internal.storage.storedPool(kept));
     const out = try emitted(kept, .inflated);
@@ -43,62 +39,90 @@ test "an edit copies the tables it does not replace and refuses tables that desc
     const at = std.mem.find(u8, out, &.{ 0xfd, 0x00, 0x05, 0x24, 0x01 }).?;
     try testing.expectEqual(0x41, out[at + 5]);
 
+    var refusal: lw.Edit.Refusal = undefined;
     recs[1].value = 0x100;
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(base, &e));
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
-    try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
+    try expectRefused(base, lw.Record, recs, &refusal);
     try testing.expectEqual(lw.Deviation.Rule.record_form, refusal.rule);
     try testing.expectEqual(1, refusal.row);
     try testing.expectEqual(Table.record, refusal.table);
 
     recs[1].value = 0x41;
     recs[1].end = 5;
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(base, &e));
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
-    try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
+    try expectRefused(base, lw.Record, recs, &refusal);
     try testing.expectEqual(lw.Deviation.Rule.record_scope, refusal.rule);
 
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(base, &e));
     const sections = try gpa.dupe(lw.Section, internal.storage.held(base, lw.Section));
     defer gpa.free(sections);
     sections[1].data_order = 0;
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
-    try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_commit(e, &edited, &refusal));
+    try expectRefused(base, lw.Section, sections, &refusal);
     try testing.expectEqual(lw.Deviation.Rule.data_order, refusal.rule);
 
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(base, &e));
-    var name: lw.fields.Span = undefined;
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_bytes(e, "renamed", 7, &name));
+    var rename = lw.Edit.begin(gpa, base);
+    defer rename.deinit();
+    const name = try rename.bytes("renamed");
     sections[1].data_order = 1;
     sections[1].name = .of(name);
     sections[1].name_order = .of(0);
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
-    try testing.expectEqual(lw.Edit.Status.invalid_edit, internal.c.lw_edit_table(e, .fault, null, 0));
-    var renamed_doc: ?*Doc = null;
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_commit(e, &renamed_doc, &refusal));
-    defer renamed_doc.?.deinit();
-    const renamed = try emitted(renamed_doc.?, .inflated);
+    try rename.replace(lw.Section, sections);
+    const renamed_doc = try rename.commit(&refusal);
+    defer renamed_doc.deinit();
+    const renamed = try emitted(renamed_doc, .inflated);
     defer gpa.free(renamed);
     try testing.expect(std.mem.endsWith(u8, renamed, "\x07renamed"));
 }
 
-const Committed = struct { status: lw.Edit.Status, refusal: lw.Edit.Refusal, doc: ?*Doc };
+fn expectRefused(base: *const Doc, R: type, rows: []const R, refusal: *lw.Edit.Refusal) !void {
+    var e = lw.Edit.begin(gpa, base);
+    defer e.deinit();
+    try e.replace(R, rows);
+    try testing.expectError(error.Refused, e.commit(refusal));
+}
 
-fn commitHeap(base: *const Doc, recs: []const lw.Record, items: []const lw.Item) !Committed {
-    var e: ?*internal.lw.Edit = null;
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(base, &e));
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .record, recs.ptr, @intCast(recs.len)));
-    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_table(e, .item, items.ptr, @intCast(items.len)));
+test "the C edit functions end the edit at commit, keep a failed status for commit and take only stored tables" {
+    const c = internal.c;
+    const base = try parseBytes(@embedFile("fixtures/minimal.syntheticvi"));
+    defer base.deinit();
+    const sections = internal.storage.held(base, lw.Section);
+    var e: ?*c.lw_edit.zig = null;
     var edited: ?*Doc = null;
     var refusal: lw.Edit.Refusal = undefined;
-    const status = internal.c.lw_edit_commit(e, &edited, &refusal);
-    return .{ .status = status, .refusal = refusal, .doc = if (status == .ok) edited else null };
+    var span: lw.fields.Span = undefined;
+    try testing.expectEqual(c.Status.bad_argument, c.lw_edit_begin(null, &e));
+    try testing.expectEqual(c.Status.ok, c.lw_edit_begin(base, &e));
+    try testing.expectEqual(c.Status.invalid_edit, c.lw_edit_table(e, .fault, null, 0));
+    try testing.expectEqual(c.Status.bad_argument, c.lw_edit_table(e, .section, null, 1));
+    try testing.expectEqual(c.Status.bad_argument, c.lw_edit_bytes(e, null, 1, &span));
+    try testing.expectEqual(c.Status.ok, c.lw_edit_table(e, .section, sections.ptr, @intCast(sections.len)));
+    try testing.expectEqual(c.Status.ok, c.lw_edit_commit(e, &edited, &refusal));
+    edited.?.deinit();
+    try testing.expectEqual(c.Status.ok, c.lw_edit_begin(base, &e));
+    try testing.expectEqual(c.Status.bad_argument, c.lw_edit_commit(e, null, &refusal));
+    try testing.expectEqual(c.Status.ok, c.lw_edit_begin(base, &e));
+    c.lw_edit_abort(e);
+    c.lw_edit_abort(null);
+}
+
+const Committed = struct { refusal: lw.Edit.Refusal, doc: ?*Doc };
+
+fn commitHeap(base: *const Doc, recs: []const lw.Record, items: []const lw.Item) !Committed {
+    var e = lw.Edit.begin(gpa, base);
+    defer e.deinit();
+    try e.replace(lw.Record, recs);
+    try e.replace(lw.Item, items);
+    var refusal: lw.Edit.Refusal = undefined;
+    const doc = e.commit(&refusal) catch |err| switch (err) {
+        error.Refused => null,
+        error.OutOfMemory => return err,
+    };
+    return .{ .refusal = refusal, .doc = doc };
 }
 
 fn expectRefusedAt(base: *const Doc, recs: []const lw.Record, items: []const lw.Item, row: u32) !void {
     const c = try commitHeap(base, recs, items);
-    if (c.doc) |d| d.deinit();
-    try testing.expectEqual(lw.Edit.Status.invalid_edit, c.status);
+    if (c.doc) |d| {
+        d.deinit();
+        return error.TestUnexpectedResult;
+    }
     try testing.expectEqual(lw.Deviation.Rule.record_form, c.refusal.rule);
     try testing.expectEqual(Table.record, c.refusal.table);
     try testing.expectEqual(row, c.refusal.row);

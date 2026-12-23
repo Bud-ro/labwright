@@ -178,10 +178,49 @@ const storage = @import("storage.zig");
 const Doc = lw.Doc;
 const EmitForm = lw.Doc.EmitForm;
 const OpenTable = schema.Open(Table);
-const Status = lw.Edit.Status;
 const Table = lw.Table;
 const none = schema.none;
 const gpa = std.heap.c_allocator;
+
+/// DRAFT: The outcome of a function that can fail. The functions take and return it as an int32_t.
+pub const Status = enum(i32) {
+    /// DRAFT: the call succeeded
+    ok = 0,
+    /// DRAFT: the bytes are not an RSRC file, or, for lw_parse_png, do not begin as a PNG image
+    not_rsrc = 1,
+    /// DRAFT: a size passes what the reader will allocate: see the function
+    too_large = 2,
+    /// DRAFT: memory ran out
+    out_of_memory = 3,
+    /// DRAFT: lw_emit: the buffer is smaller than the file, whose size *len holds
+    buffer_too_small = 4,
+    /// DRAFT: lw_edit_commit: the new tables do not describe a file, as the lw_refusal says;
+    /// lw_edit_table: a table that is not stored
+    invalid_edit = 5,
+    /// DRAFT: the bytes are a PNG image that carries no RSRC file
+    no_file_inside = 6,
+    /// DRAFT: the bytes begin as an RSRC file or a PNG image but end before the end they give themselves;
+    /// bytes that are a non-empty proper prefix of the six-byte RSRC magic are truncated too
+    truncated = 7,
+    /// DRAFT: the bytes begin as an RSRC file, or a PNG image that carries one, but what follows does not
+    /// hold together: an offset or count points where nothing can be, or a checksum does not match.
+    /// lw_emit: stored tables that do not describe a file, which no document from lw_parse or
+    /// lw_edit_commit has
+    damaged = 8,
+    /// DRAFT: a null pointer where one is needed, or a value the function does not take: see the function
+    bad_argument = 9,
+    _,
+};
+
+const EditHandle = struct {
+    edit: lw.Edit,
+    failed: ?Status = null,
+
+    fn end(h: *EditHandle) void {
+        h.edit.deinit();
+        gpa.destroy(h);
+    }
+};
 
 fn Named(T: type) type {
     return struct {
@@ -222,8 +261,8 @@ pub const lw_no_field = names(schema.no_field);
 /// DRAFT: A parsed file, read through lw_rows, lw_pool and lw_find.
 pub const lw_doc = names(lw.Doc);
 /// DRAFT: An edit in progress, from lw_edit_begin to lw_edit_commit or lw_edit_abort.
-pub const lw_edit = names(lw.Edit);
-pub const lw_status = names(lw.Edit.Status);
+pub const lw_edit = names(EditHandle);
+pub const lw_status = names(Status);
 pub const lw_span = names(lw.fields.Span);
 /// DRAFT: Four characters held in a word, the first in the high byte: LVIN is 0x4C56494E.
 pub const lw_fourcc = names(lw.fields.Fourcc);
@@ -498,9 +537,9 @@ pub const signatures: Signatures(@This()) = .{
     .lw_emit = .{ .exposes = exposes("Doc.emit"), .roles = .{ .in, .in, .out, .{ .capacity_of = 2 }, .optional_out }, .statuses = &.{ .buffer_too_small, .bad_argument, .too_large, .damaged, .out_of_memory } },
     .lw_edit_begin = .{ .exposes = exposes("Edit.begin"), .roles = .{ .in, .out }, .statuses = &.{ .bad_argument, .out_of_memory } },
     .lw_edit_bytes = .{ .exposes = exposes("Edit.bytes"), .roles = .{ .in, .in, .{ .length_of = 1 }, .out }, .statuses = &.{ .bad_argument, .too_large, .out_of_memory } },
-    .lw_edit_table = .{ .exposes = exposes("Edit.table"), .roles = .{ .in, .in, .in, .{ .length_of = 2 } }, .statuses = &.{ .invalid_edit, .bad_argument, .too_large, .out_of_memory } },
+    .lw_edit_table = .{ .exposes = exposes("Edit.replace"), .roles = .{ .in, .in, .in, .{ .length_of = 2 } }, .statuses = &.{ .invalid_edit, .bad_argument, .too_large, .out_of_memory } },
     .lw_edit_commit = .{ .exposes = exposes("Edit.commit"), .roles = .{ .consumed, .out, .optional_out }, .statuses = &.{ .invalid_edit, .bad_argument, .too_large, .out_of_memory } },
-    .lw_edit_abort = .{ .exposes = exposes("Edit.abort"), .roles = .{.consumed} },
+    .lw_edit_abort = .{ .exposes = exposes("Edit.deinit"), .roles = .{.consumed} },
 };
 
 /// DRAFT: Parses the bytes of an RSRC file. On success *doc is a new document that belongs to the caller,
@@ -660,11 +699,13 @@ pub export fn lw_emit(doc: ?*const Doc, form: EmitForm, out: ?[*]u8, cap: usize,
 /// Replacing a table renumbers its rows: the caller replaces every other table whose rows refer into it
 /// with rows that use the new numbers. A document from lw_inner may be the base, but the new document
 /// is a file of its own: the edit does not change the outer document.
-pub export fn lw_edit_begin(base: ?*const Doc, edit: ?*?*lw.Edit) callconv(.c) Status {
+pub export fn lw_edit_begin(base: ?*const Doc, edit: ?*?*EditHandle) callconv(.c) Status {
     const dst = edit orelse return .bad_argument;
     dst.* = null;
     const d = base orelse return .bad_argument;
-    dst.* = lw.Edit.begin(gpa, d) catch return .out_of_memory;
+    const h = gpa.create(EditHandle) catch return .out_of_memory;
+    h.* = .{ .edit = .begin(gpa, d) };
+    dst.* = h;
     return .ok;
 }
 
@@ -673,15 +714,15 @@ pub export fn lw_edit_begin(base: ?*const Doc, edit: ?*?*lw.Edit) callconv(.c) S
 /// the new document. Returns LW_STATUS_BAD_ARGUMENT for a null `edit` or `at`, or a null `bytes` with
 /// `len` above 0; LW_STATUS_TOO_LARGE when the pool would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY.
 /// After a failure, lw_edit_commit returns the same status.
-pub export fn lw_edit_bytes(edit: ?*lw.Edit, bytes: ?[*]const u8, len: usize, at: ?*lw.fields.Span) callconv(.c) Status {
-    const e = edit orelse return .bad_argument;
+pub export fn lw_edit_bytes(edit: ?*EditHandle, bytes: ?[*]const u8, len: usize, at: ?*lw.fields.Span) callconv(.c) Status {
+    const h = edit orelse return .bad_argument;
     const dst = at orelse return .bad_argument;
     const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .bad_argument)[0..len];
-    const added = e.bytes(src) catch |err| return switch (err) {
-        error.OutOfMemory => .out_of_memory,
-        error.TooLarge => .too_large,
+    dst.* = h.edit.bytes(src) catch |err| {
+        const s = sizeStatus(err);
+        h.failed = s;
+        return s;
     };
-    dst.* = .{ .at = added.at, .len = added.len };
     return .ok;
 }
 
@@ -690,9 +731,15 @@ pub export fn lw_edit_bytes(edit: ?*lw.Edit, bytes: ?[*]const u8, len: usize, at
 /// LW_STATUS_BAD_ARGUMENT for a null `edit`, or a null `rows` with `count` above 0;
 /// LW_STATUS_TOO_LARGE when the rows would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY. A failed call
 /// leaves the edit as it was. Write zero in every reserved field.
-pub export fn lw_edit_table(edit: ?*lw.Edit, table: OpenTable, rows: ?*const anyopaque, count: u32) callconv(.c) Status {
-    const e = edit orelse return .bad_argument;
-    return e.table(@backingInt(table), rows, count);
+pub export fn lw_edit_table(edit: ?*EditHandle, table: OpenTable, rows: ?*const anyopaque, count: u32) callconv(.c) Status {
+    const h = edit orelse return .bad_argument;
+    const t = Table.of(@backingInt(table)) orelse return .invalid_edit;
+    if (!t.isStored()) return .invalid_edit;
+    const size = @as(u64, count) * erased.rowSize(t);
+    if (size > std.math.maxInt(u32)) return .too_large;
+    const src: []const u8 = if (size == 0) &.{} else @as([*]const u8, @ptrCast(rows orelse return .bad_argument))[0..@intCast(size)];
+    erased.replace(&h.edit, t, src) catch |err| return sizeStatus(err);
+    return .ok;
 }
 
 /// DRAFT: Checks the new tables and makes the new document, then ends the edit whether it succeeds or not.
@@ -705,20 +752,30 @@ pub export fn lw_edit_table(edit: ?*lw.Edit, table: OpenTable, rows: ?*const any
 /// *refusal (`refusal` may be null; it is written for no other status); LW_STATUS_BAD_ARGUMENT for a
 /// null `edit` or `doc` (the edit, if given, is ended); the status of a failed lw_edit_bytes; and
 /// LW_STATUS_OUT_OF_MEMORY. On failure *doc is null.
-pub export fn lw_edit_commit(edit: ?*lw.Edit, doc: ?*?*Doc, refusal: ?*lw.Edit.Refusal) callconv(.c) Status {
+pub export fn lw_edit_commit(edit: ?*EditHandle, doc: ?*?*Doc, refusal: ?*lw.Edit.Refusal) callconv(.c) Status {
     if (doc) |dst| dst.* = null;
-    const e = edit orelse return .bad_argument;
-    const dst = doc orelse {
-        e.abort();
-        return .bad_argument;
+    const h = edit orelse return .bad_argument;
+    defer h.end();
+    const dst = doc orelse return .bad_argument;
+    if (h.failed) |s| return s;
+    dst.* = h.edit.commit(refusal) catch |err| return switch (err) {
+        error.OutOfMemory => .out_of_memory,
+        error.Refused => .invalid_edit,
     };
-    return e.commit(dst, refusal);
+    return .ok;
 }
 
 /// DRAFT: Ends the edit without making a document. Must not be called after lw_edit_commit, which has already
 /// ended the edit.
-pub export fn lw_edit_abort(edit: ?*lw.Edit) callconv(.c) void {
-    if (edit) |e| e.abort();
+pub export fn lw_edit_abort(edit: ?*EditHandle) callconv(.c) void {
+    if (edit) |h| h.end();
+}
+
+fn sizeStatus(e: error{ OutOfMemory, TooLarge }) Status {
+    return switch (e) {
+        error.OutOfMemory => .out_of_memory,
+        error.TooLarge => .too_large,
+    };
 }
 
 fn fatal(e: Doc.DeriveError, t: ?Table) noreturn {

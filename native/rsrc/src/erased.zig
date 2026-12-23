@@ -1,7 +1,10 @@
-//! DRAFT: The rows of a table named at run time, as the C functions and the lazy tables pass them.
+//! DRAFT: The rows of a table named at run time, as the C functions and the lazy tables pass them and an edit takes them.
 
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
+const std = @import("std");
+const storage = @import("storage.zig");
+const Edit = lw.Edit;
 const Table = lw.Table;
 
 /// DRAFT: The size of a row of table `t`.
@@ -31,3 +34,15 @@ pub const Rows = struct {
         return many[0 .. @as(usize, r.count) * rowSize(t)];
     }
 };
+
+/// DRAFT: Replaces the stored table `t` of edit `e` with a copy of `rows`, rows of that table as bytes.
+/// `error.TooLarge` when they pass 4 GiB. A failed call leaves the edit as it was.
+pub fn replace(e: *Edit, t: Table, rows: []const u8) error{ OutOfMemory, TooLarge }!void {
+    std.debug.assert(t.isStored() and rows.len % rowSize(t) == 0);
+    if (rows.len > std.math.maxInt(u32)) return error.TooLarge;
+    const copy = try storage.copyBlock(e.gpa, rows);
+    const i = t.id();
+    if (e.tables[i]) |old| e.gpa.free(old);
+    e.tables[i] = copy;
+    e.replaced[i] = true;
+}

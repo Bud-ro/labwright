@@ -64,22 +64,22 @@ fn sectionCount(image: []const u8) u32 {
 
 fn replaceWithOwnRows(ctx: *Ctx, base: Image, tables: []const u16) void {
     const doc = ctx.doc.?;
-    var begun: ?*internal.lw.Edit = null;
-    if (internal.c.lw_edit_begin(doc, &begun) != .ok) law.oom();
-    const e = begun.?;
+    var e = lw.Edit.begin(ctx.worker.gpa, doc);
+    defer e.deinit();
     for (tables) |id| {
         const t = Table.of(id).?;
         const data = doc.rowBytes(t) catch law.oom();
-        if (internal.c.lw_edit_table(e, @fromBackingInt(id), data.ptr, @intCast(data.len / lw.schema.describe(t).row_size)) != .ok) {
-            internal.c.lw_edit_abort(e);
-            return ctx.fail(Table.of(id).?, lw.schema.none, "the identity edit is not taken", .{});
-        }
+        internal.erased.replace(&e, t, data) catch |err| switch (err) {
+            error.OutOfMemory => law.oom(),
+            error.TooLarge => return ctx.fail(t, lw.schema.none, "the identity edit is not taken", .{}),
+        };
     }
     const what = if (tables.len == 1) @tagName(Table.of(tables[0]).?) else "every stored table";
-    var committed: ?*Doc = null;
     var refusal: lw.Edit.Refusal = undefined;
-    if (internal.c.lw_edit_commit(e, &committed, &refusal) != .ok) return ctx.fail(.file, 0, "the identity edit of {s} is refused under rule {d} at {d}[{d}]", .{ what, @backingInt(refusal.rule), @backingInt(refusal.table), refusal.row });
-    const out = committed.?;
+    const out = e.commit(&refusal) catch |err| switch (err) {
+        error.OutOfMemory => law.oom(),
+        error.Refused => return ctx.fail(.file, 0, "the identity edit of {s} is refused under rule {d} at {d}[{d}]", .{ what, @backingInt(refusal.rule), @backingInt(refusal.table), refusal.row }),
+    };
     defer out.deinit();
     const again = Image.of(ctx, out) orelse return ctx.fail(.file, 0, "the identity edit of {s} does not emit", .{what});
     defer again.free(ctx);
@@ -127,20 +127,19 @@ fn resizedOpaque(ctx: *Ctx) void {
         const kept = @min(old.len, wanted.len);
         @memcpy(wanted[0..kept], old[0..kept]);
         if (how == .longer) wanted[old.len] = 0;
-        var begun: ?*internal.lw.Edit = null;
-        if (internal.c.lw_edit_begin(doc, &begun) != .ok) law.oom();
-        const e = begun.?;
-        var span: lw.fields.Span = undefined;
-        if (internal.c.lw_edit_bytes(e, wanted.ptr, wanted.len, &span) != .ok) law.oom();
+        var e = lw.Edit.begin(gpa, doc);
+        defer e.deinit();
+        const span = e.bytes(wanted) catch law.oom();
         copy[row].bytes = .{ .at = span.at, .len = span.len };
-        if (internal.c.lw_edit_table(e, .@"opaque", copy.ptr, @intCast(copy.len)) != .ok) law.oom();
-        var committed: ?*Doc = null;
+        e.replace(lw.Opaque, copy) catch law.oom();
         var refusal: lw.Edit.Refusal = undefined;
-        if (internal.c.lw_edit_commit(e, &committed, &refusal) != .ok) {
-            ctx.fail(.section, k, "a {s} body is refused under rule {d}", .{ @tagName(how), @backingInt(refusal.rule) });
-            continue;
-        }
-        const out = committed.?;
+        const out = e.commit(&refusal) catch |err| switch (err) {
+            error.OutOfMemory => law.oom(),
+            error.Refused => {
+                ctx.fail(.section, k, "a {s} body is refused under rule {d}", .{ @tagName(how), @backingInt(refusal.rule) });
+                continue;
+            },
+        };
         defer out.deinit();
         const edited = Image.of(ctx, out) orelse {
             ctx.fail(.section, k, "a {s} body does not emit", .{@tagName(how)});
