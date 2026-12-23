@@ -148,7 +148,7 @@ fn lint(b: *std.Build) void {
     builder.addRule(.{ .builtin = .no_inferred_error_unions }, .{ .severity = .off });
     const zlinter_module = b.dependency("zlinter", .{}).module("zlinter");
     builder.addRule(.{ .custom = .{ .name = "doc_mark", .path = "lint/doc_mark.zig" } }, .{});
-    builder.addRule(.{ .custom = .{ .name = "one_export", .path = "lint/one_export.zig" } }, .{ .severity = .@"error" });
+    builder.addRule(.{ .custom = .{ .name = "one_export", .path = "lint/one_export.zig" } }, .{ .severity = .@"error", .allow_types = false });
     builder.addRule(.{ .custom = .{ .name = "no_redundant_name", .path = "lint/no_redundant_name.zig" } }, .{ .severity = .@"error", .exclude_private = false });
     builder.addRule(.{ .custom = .{ .name = "example_tests", .path = "lint/example_tests.zig" } }, .{ .severity = .off });
     inline for (custom_rules) |name| {

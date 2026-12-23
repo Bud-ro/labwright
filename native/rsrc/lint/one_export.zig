@@ -3,6 +3,10 @@
 
 pub const Config = struct {
     severity: zlinter.rules.LintProblemSeverity = .warning,
+    /// DRAFT: Allow a type a second public name, as the Zig standard library lifts the main type of
+    /// a namespace beside it (`std.HashMap` is `std.hash_map.HashMap`). A type is a name that starts
+    /// with a capital.
+    allow_types: bool = true,
 };
 
 pub fn buildRule(_: zlinter.rules.RuleOptions) zlinter.rules.LintRule {
@@ -66,7 +70,7 @@ fn secondNames(
             else => continue,
         }
         const name = tree.tokenSlice(c.name);
-        if (deprecated(tree, c.node)) continue;
+        if (deprecated(tree, c.node) or (config.allow_types and std.ascii.isUpper(name[0]))) continue;
         const note: zlinter.results.LintProblemNote, const target = switch (try follow(session, doc, c)) {
             .none => continue,
             .public => |target| .{ declNote(session, target.decl, try arena.print("`{s}` is public here", .{target.name})) orelse continue, target },
@@ -177,6 +181,7 @@ fn importPath(tree: Ast, node: Ast.Node.Index) ?[]const u8 {
 
 fn follow(session: *zlinter.session.LintSession, doc: *const zlinter.session.LintDocument, alias: PublicConst) !Named {
     var node = alias.init;
+    const first_here = throughPrivateImport(doc.tree(session), alias.init);
     for (0..max_hops) |_| {
         const candidates = try session.resolveDeclCandidatesOfNode(session.runtime.ruleArena(), doc, node);
         if (candidates.len == 0) return .none;
@@ -190,9 +195,9 @@ fn follow(session: *zlinter.session.LintSession, doc: *const zlinter.session.Lin
         const tree = session.file_store.fileTree(file);
         const target: Target = .{ .decl = decl, .name = tree.tokenSlice(name_token) };
         var buffer: [1]Ast.Node.Index = undefined;
-        if (tree.fullFnProto(&buffer, decl_node)) |proto| return if (zlinter.ast.fnProtoVisibility(tree, proto) == .public) .{ .public = target } else .{ .private = target };
+        if (tree.fullFnProto(&buffer, decl_node)) |proto| return if (zlinter.ast.fnProtoVisibility(tree, proto) == .public and (file == doc.file_id or !first_here)) .{ .public = target } else .{ .private = target };
         const var_decl = tree.fullVarDecl(decl_node) orelse return .none;
-        if (zlinter.ast.varDeclVisibility(tree, var_decl) == .public) return .{ .public = target };
+        if (zlinter.ast.varDeclVisibility(tree, var_decl) == .public) return if (file == doc.file_id or !first_here) .{ .public = target } else .{ .private = target };
         const init = var_decl.ast.init_node.unwrap() orelse return .{ .private = target };
         if (zlinter.ast.isBuiltinCallNamed(tree, init, "@import")) return .none;
         switch (tree.nodeTag(init)) {
@@ -208,6 +213,23 @@ fn follow(session: *zlinter.session.LintSession, doc: *const zlinter.session.Lin
 }
 
 const max_hops = 16;
+
+/// DRAFT: Whether `node` reaches its declaration through an `@import` that the file keeps private.
+/// The alias is then the first public name the file gives the declaration.
+fn throughPrivateImport(tree: Ast, node: Ast.Node.Index) bool {
+    var base = node;
+    while (tree.nodeTag(base) == .field_access) base = tree.nodeData(base).node_and_token[0];
+    if (zlinter.ast.isBuiltinCallNamed(tree, base, "@import")) return true;
+    if (tree.nodeTag(base) != .identifier) return false;
+    const name = tree.tokenSlice(tree.nodeMainToken(base));
+    for (tree.rootDecls()) |decl| {
+        const var_decl = tree.fullVarDecl(decl) orelse continue;
+        if (!std.mem.eql(u8, tree.tokenSlice(var_decl.ast.mut_token + 1), name)) continue;
+        const init = var_decl.ast.init_node.unwrap() orelse return false;
+        return zlinter.ast.varDeclVisibility(tree, var_decl) != .public and zlinter.ast.isBuiltinCallNamed(tree, init, "@import");
+    }
+    return false;
+}
 
 fn deprecated(tree: Ast, node: Ast.Node.Index) bool {
     var token = tree.firstToken(node);
@@ -297,8 +319,11 @@ test "one_export second public name" {
         \\pub const Old = Public;
         \\pub const none: u8 = undefined;
     ;
+    try zlinter.testing.testRunRule(buildRule(.{}), source, .{}, Config{}, &.{
+        .{ .rule_id = "one_export", .severity = .warning, .slice = "method = Public.method", .message = "`method` is a second public name of `method`", .notes = &.{"`method` is public here"} },
+    });
     inline for (&.{ .warning, .@"error" }) |severity| {
-        try zlinter.testing.testRunRule(buildRule(.{}), source, .{}, Config{ .severity = severity }, &.{
+        try zlinter.testing.testRunRule(buildRule(.{}), source, .{}, Config{ .severity = severity, .allow_types = false }, &.{
             .{ .rule_id = "one_export", .severity = severity, .slice = "Alias = Public", .message = "`Alias` is a second public name of `Public`", .notes = &.{"`Public` is public here"} },
             .{ .rule_id = "one_export", .severity = severity, .slice = "method = Public.method", .message = "`method` is a second public name of `method`", .notes = &.{"`method` is public here"} },
             .{ .rule_id = "one_export", .severity = severity, .slice = "Two = Hidden", .message = "`Two` is a second public name of `Private`", .notes = &.{"`One` names it first"} },
