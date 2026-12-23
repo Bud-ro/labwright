@@ -26,31 +26,15 @@
 //! A name is not flagged when what is left would need `@""` to be a name (`heap_2`, `heap_type`,
 //! `HeapU8`), and a declaration with exactly its namespace's name is flagged only when it is
 //! itself a namespace (a container or a public `@import`), so `parse.zig` may declare `parse`.
+//! A plural namespace may declare its singular subject (`links.Link`), and `extern` and `export`
+//! declarations keep the names of the code they link with.
 
 /// DRAFT: Config for no_redundant_name rule.
 pub const Config = struct {
-    /// DRAFT: The severity of a name whose words start or end with the words of its namespace's name,
-    /// such as `json.JsonValue` (off, warning, error).
-    repeated_namespace: zlinter.rules.LintProblemSeverity = .warning,
-    /// DRAFT: The severity of a container, or a public `@import`, that has the name of the namespace
-    /// it is in, such as `json.json` or `heap.Heap` (off, warning, error).
-    same_name: zlinter.rules.LintProblemSeverity = .warning,
+    /// DRAFT: The severity of a name that repeats its namespace (off, warning, error).
+    severity: zlinter.rules.LintProblemSeverity = .warning,
     /// DRAFT: Exclude private declarations, which nothing refers to through their namespace.
     exclude_private: bool = true,
-    /// DRAFT: Exclude `extern` declarations, which keep the names of the code they come from.
-    exclude_extern: bool = true,
-    /// DRAFT: Exclude `export` declarations, whose names live in the one global namespace of the
-    /// code that links against them.
-    exclude_export: bool = true,
-    /// DRAFT: Exclude a type that a plural namespace declares as its singular subject, such as
-    /// `links.Link`.
-    exclude_singular_subject: bool = true,
-    /// DRAFT: File base names that do not name a namespace: entry points and build scripts, which
-    /// nothing imports under that name. A public `@import` of such a file still names it.
-    exclude_file_names: []const []const u8 = &.{ "build", "lib", "main", "mod", "root" },
-    /// DRAFT: Declaration names that are never flagged; by default the names `std.fmt` and `std.json`
-    /// look up on a type.
-    exclude_names: []const []const u8 = &.{ "format", "jsonParse", "jsonParseFromValue", "jsonStringify" },
 };
 
 /// DRAFT: Builds and returns the no_redundant_name rule.
@@ -80,11 +64,11 @@ fn run(
     options: zlinter.rules.RunOptions,
 ) zlinter.rules.RunError!?zlinter.results.LintResult {
     const config = options.getConfig(Config);
-    if (config.repeated_namespace == .off and config.same_name == .off) return null;
+    if (config.severity == .off) return null;
     const tree = doc.tree(session);
     var problems: std.ArrayList(zlinter.results.LintProblem) = .empty;
     const c: Context = .{ .rule = rule, .config = config, .tree = tree, .arena = session.runtime.sessionArena(), .scratch = session.runtime.ruleArena(), .problems = &problems };
-    try check(c, try fileNames(session, doc, config, c.scratch), tree.rootDecls());
+    try check(c, try fileNames(session, doc, c.scratch), tree.rootDecls());
     var index: u32 = @backingInt(Ast.Node.Index.root);
     while (index < tree.nodes.len) : (index += 1) {
         const node: Ast.Node.Index = @fromBackingInt(@intCast(index));
@@ -99,22 +83,20 @@ fn run(
 fn check(c: Context, namespaces: []const []const u8, members: []const Ast.Node.Index) !void {
     const tree = c.tree;
     for (members) |member| {
-        const decl = declaration(tree, member, c.config) orelse continue;
+        const decl = declaration(tree, member) orelse continue;
         if (!decl.public and c.config.exclude_private) continue;
         const name = tree.tokenSlice(decl.name);
-        if (contains(c.config.exclude_names, name)) continue;
         for (namespaces) |namespace| {
             const rest = try repeated(c.scratch, namespace, name) orelse continue;
-            const severity, const message = if (rest.len > 0)
-                .{ c.config.repeated_namespace, try c.arena.print("`{s}` repeats its namespace `{s}`; prefer `{s}.{s}`", .{ name, namespace, namespace, rest }) }
-            else if (decl.namespace and !(c.config.exclude_singular_subject and singularSubject(namespace, name)))
-                .{ c.config.same_name, try c.arena.print("`{s}` has the name of its namespace `{s}`", .{ name, namespace }) }
+            const message = if (rest.len > 0)
+                try c.arena.print("`{s}` repeats its namespace `{s}`; prefer `{s}.{s}`", .{ name, namespace, namespace, rest })
+            else if (decl.namespace and !singularSubject(namespace, name))
+                try c.arena.print("`{s}` has the name of its namespace `{s}`", .{ name, namespace })
             else
                 continue;
-            if (severity == .off) continue;
             try c.problems.append(c.arena, .{
                 .rule_id = c.rule.rule_id,
-                .severity = severity,
+                .severity = c.config.severity,
                 .start = .startOfToken(tree, decl.name),
                 .end = .endOfToken(tree, decl.name),
                 .message = message,
@@ -124,9 +106,9 @@ fn check(c: Context, namespaces: []const []const u8, members: []const Ast.Node.I
     }
 }
 
-fn declaration(tree: Ast, member: Ast.Node.Index, config: Config) ?Declaration {
+fn declaration(tree: Ast, member: Ast.Node.Index) ?Declaration {
     if (tree.fullVarDecl(member)) |var_decl| {
-        if (var_decl.extern_export_token) |token| if (excluded(tree, token, config)) return null;
+        if (var_decl.extern_export_token) |token| if (linked(tree, token)) return null;
         const public = zlinter.ast.varDeclVisibility(tree, var_decl) == .public;
         const init = var_decl.ast.init_node.unwrap() orelse return .{ .name = var_decl.ast.mut_token + 1, .public = public, .namespace = false };
         var buffer: [2]Ast.Node.Index = undefined;
@@ -135,13 +117,13 @@ fn declaration(tree: Ast, member: Ast.Node.Index, config: Config) ?Declaration {
     }
     var buffer: [1]Ast.Node.Index = undefined;
     const proto = tree.fullFnProto(&buffer, member) orelse return null;
-    if (proto.extern_export_inline_token) |token| if (excluded(tree, token, config)) return null;
+    if (proto.extern_export_inline_token) |token| if (linked(tree, token)) return null;
     return .{ .name = proto.name_token orelse return null, .public = zlinter.ast.fnProtoVisibility(tree, proto) == .public, .namespace = false };
 }
 
-fn excluded(tree: Ast, token: Ast.TokenIndex, config: Config) bool {
+fn linked(tree: Ast, token: Ast.TokenIndex) bool {
     const tag = tree.tokenTag(token);
-    return (tag == .keyword_extern and config.exclude_extern) or (tag == .keyword_export and config.exclude_export);
+    return tag == .keyword_extern or tag == .keyword_export;
 }
 
 /// DRAFT: Whether `name` is a type named as the singular of `namespace`, a plural (`links.Link`).
@@ -209,14 +191,14 @@ fn words(scratch: std.mem.Allocator, name: []const u8) ![]const []const u8 {
     return out.items;
 }
 
-/// DRAFT: The names of the file of `doc`: its base name, unless excluded, and the name of every
-/// public constant of the project that binds it with `@import`.
-fn fileNames(session: *zlinter.session.LintSession, doc: *const zlinter.session.LintDocument, config: Config, scratch: std.mem.Allocator) ![]const []const u8 {
+/// DRAFT: The names of the file of `doc`: its base name, and the name of every public constant of
+/// the project that binds it with `@import`.
+fn fileNames(session: *zlinter.session.LintSession, doc: *const zlinter.session.LintDocument, scratch: std.mem.Allocator) ![]const []const u8 {
     var names: std.ArrayList([]const u8) = .empty;
     const path = doc.fileAbsPath(session);
     const base = std.Io.Dir.path.basename(path);
     const stem = base[0 .. base.len - std.Io.Dir.path.extension(base).len];
-    if (!contains(config.exclude_file_names, stem)) try names.append(scratch, stem);
+    try names.append(scratch, stem);
     for (0..session.file_store.files.len) |i| {
         const file = FileId.fromIndex(i);
         if (session.file_store.fileKind(file) != .zig or !inProject(session, file, doc.file_id)) continue;
@@ -285,7 +267,7 @@ test "no_redundant_name invalid syntax should not crash" {
         \\pub fn heapNew(
         \\pub const @"" = 1;
         \\pub const heap = @import(
-    , .{ .filename = "heap.zig", .allow_parse_errors = true }, Config{ .repeated_namespace = .@"error", .same_name = .@"error", .exclude_private = false }, &.{});
+    , .{ .filename = "heap.zig", .allow_parse_errors = true }, Config{ .exclude_private = false }, &.{});
 }
 
 test "no_redundant_name" {
@@ -313,7 +295,6 @@ test "no_redundant_name" {
         \\        pub const value = 1;
         \\    };
         \\    pub const JsonValue = 2;
-        \\    pub fn jsonParse() void {}
         \\};
         \\pub fn List(T: type) type {
         \\    return struct {
@@ -323,7 +304,7 @@ test "no_redundant_name" {
         \\}
     ;
     inline for (&.{ .warning, .@"error" }) |severity| {
-        try zlinter.testing.testRunRule(buildRule(.{}), source, .{ .filename = "heap.zig" }, Config{ .repeated_namespace = severity, .same_name = severity }, &.{
+        try zlinter.testing.testRunRule(buildRule(.{}), source, .{ .filename = "heap.zig" }, Config{ .severity = severity }, &.{
             .{ .rule_id = "no_redundant_name", .severity = severity, .slice = "HeapKind", .message = "`HeapKind` repeats its namespace `heap`; prefer `heap.Kind`" },
             .{ .rule_id = "no_redundant_name", .severity = severity, .slice = "kind_of_heap", .message = "`kind_of_heap` repeats its namespace `heap`; prefer `heap.kind_of`" },
             .{ .rule_id = "no_redundant_name", .severity = severity, .slice = "Heaps", .message = "`Heaps` has the name of its namespace `heap`" },
@@ -336,12 +317,7 @@ test "no_redundant_name" {
             .{ .rule_id = "no_redundant_name", .severity = severity, .slice = "JsonValue", .message = "`JsonValue` repeats its namespace `json`; prefer `json.Value`" },
         });
     }
-    try zlinter.testing.testRunRule(buildRule(.{}), source, .{ .filename = "heap.zig" }, Config{ .repeated_namespace = .off }, &.{
-        .{ .rule_id = "no_redundant_name", .severity = .warning, .slice = "Heaps", .message = "`Heaps` has the name of its namespace `heap`" },
-        .{ .rule_id = "no_redundant_name", .severity = .warning, .slice = "doc", .message = "`doc` has the name of its namespace `Doc`" },
-        .{ .rule_id = "no_redundant_name", .severity = .warning, .slice = "json", .message = "`json` has the name of its namespace `json`" },
-    });
-    try zlinter.testing.testRunRule(buildRule(.{}), source, .{ .filename = "heap.zig" }, Config{ .repeated_namespace = .off, .same_name = .off }, &.{});
+    try zlinter.testing.testRunRule(buildRule(.{}), source, .{ .filename = "heap.zig" }, Config{ .severity = .off }, &.{});
 }
 
 test "no_redundant_name exclude_private" {
@@ -356,51 +332,24 @@ test "no_redundant_name exclude_private" {
     });
 }
 
-test "no_redundant_name exclude_extern and exclude_export" {
-    const source =
+test "no_redundant_name extern and export" {
+    try zlinter.testing.testRunRule(buildRule(.{}),
         \\pub extern fn heap_alloc() void;
         \\pub extern var heap_used: usize;
         \\export fn heap_free() void {}
-    ;
-    try zlinter.testing.testRunRule(buildRule(.{}), source, .{ .filename = "heap.zig" }, Config{}, &.{});
-    try zlinter.testing.testRunRule(buildRule(.{}), source, .{ .filename = "heap.zig" }, Config{ .exclude_extern = false, .exclude_export = false, .exclude_private = false }, &.{
-        .{ .rule_id = "no_redundant_name", .severity = .warning, .slice = "heap_alloc", .message = "`heap_alloc` repeats its namespace `heap`; prefer `heap.alloc`" },
-        .{ .rule_id = "no_redundant_name", .severity = .warning, .slice = "heap_used", .message = "`heap_used` repeats its namespace `heap`; prefer `heap.used`" },
-        .{ .rule_id = "no_redundant_name", .severity = .warning, .slice = "heap_free", .message = "`heap_free` repeats its namespace `heap`; prefer `heap.free`" },
-    });
+    , .{ .filename = "heap.zig" }, Config{ .exclude_private = false }, &.{});
 }
 
-test "no_redundant_name exclude_singular_subject" {
-    const source =
+test "no_redundant_name singular subject" {
+    try zlinter.testing.testRunRule(buildRule(.{}),
         \\pub const Heap = struct {};
         \\pub const HeapKind = enum { a };
         \\pub const Heaps = struct {};
         \\pub const heap = struct {};
-    ;
-    try zlinter.testing.testRunRule(buildRule(.{}), source, .{ .filename = "heaps.zig" }, Config{}, &.{
+    , .{ .filename = "heaps.zig" }, Config{}, &.{
         .{ .rule_id = "no_redundant_name", .severity = .warning, .slice = "HeapKind", .message = "`HeapKind` repeats its namespace `heaps`; prefer `heaps.Kind`" },
         .{ .rule_id = "no_redundant_name", .severity = .warning, .slice = "Heaps", .message = "`Heaps` has the name of its namespace `heaps`" },
         .{ .rule_id = "no_redundant_name", .severity = .warning, .slice = "heap", .message = "`heap` has the name of its namespace `heaps`" },
-    });
-    try zlinter.testing.testRunRule(buildRule(.{}), source, .{ .filename = "heaps.zig" }, Config{ .exclude_singular_subject = false, .repeated_namespace = .off }, &.{
-        .{ .rule_id = "no_redundant_name", .severity = .warning, .slice = "Heap", .message = "`Heap` has the name of its namespace `heaps`" },
-        .{ .rule_id = "no_redundant_name", .severity = .warning, .slice = "Heaps", .message = "`Heaps` has the name of its namespace `heaps`" },
-        .{ .rule_id = "no_redundant_name", .severity = .warning, .slice = "heap", .message = "`heap` has the name of its namespace `heaps`" },
-    });
-}
-
-test "no_redundant_name exclude_file_names and exclude_names" {
-    const source =
-        \\pub fn rootNode() void {}
-        \\pub fn format() void {}
-        \\pub const Inner = struct {
-        \\    pub fn innerFormat() void {}
-        \\};
-    ;
-    try zlinter.testing.testRunRule(buildRule(.{}), source, .{ .filename = "root.zig" }, Config{ .exclude_names = &.{"innerFormat"} }, &.{});
-    try zlinter.testing.testRunRule(buildRule(.{}), source, .{ .filename = "root.zig" }, Config{ .exclude_file_names = &.{} }, &.{
-        .{ .rule_id = "no_redundant_name", .severity = .warning, .slice = "rootNode", .message = "`rootNode` repeats its namespace `root`; prefer `root.node`" },
-        .{ .rule_id = "no_redundant_name", .severity = .warning, .slice = "innerFormat", .message = "`innerFormat` repeats its namespace `Inner`; prefer `Inner.format`" },
     });
 }
 

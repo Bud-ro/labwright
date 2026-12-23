@@ -3,21 +3,8 @@
 
 /// DRAFT: Config for one_export rule.
 pub const Config = struct {
-    /// DRAFT: The severity of a public constant that aliases a declaration that is public already, or that
-    /// another public constant of the file names already (off, warning, error).
-    second_name: zlinter.rules.LintProblemSeverity = .warning,
-    /// DRAFT: The severity of a file that more than one public constant binds with `@import` (off, warning, error).
-    second_namespace: zlinter.rules.LintProblemSeverity = .warning,
-    /// DRAFT: Whether declarations of the Zig standard library and of dependencies count, so that
-    /// `pub const Allocator = std.mem.Allocator` is a second name. Otherwise only declarations in
-    /// files under the working directory that zlinter would lint count.
-    include_dependencies: bool = false,
-    /// DRAFT: Exclude aliases whose doc comment has a line that starts with "Deprecated", the usual
-    /// way to keep an old name while a new one takes over.
-    exclude_deprecated: bool = true,
-    /// DRAFT: Names that may be second public names, such as the error set a type exposes under the
-    /// conventional name (`pub const Error = Writer.Error`).
-    exclude_names: []const []const u8 = &.{"Error"},
+    /// DRAFT: The severity of a second public name of a declaration or of a file (off, warning, error).
+    severity: zlinter.rules.LintProblemSeverity = .warning,
 };
 
 /// DRAFT: Builds and returns the one_export rule.
@@ -55,13 +42,13 @@ fn run(
     options: zlinter.rules.RunOptions,
 ) zlinter.rules.RunError!?zlinter.results.LintResult {
     const config = options.getConfig(Config);
-    if (config.second_name == .off and config.second_namespace == .off) return null;
+    if (config.severity == .off) return null;
     const tree = doc.tree(session);
     var consts: std.ArrayList(PublicConst) = .empty;
     try publicConsts(session.runtime.ruleArena(), tree, &consts);
     var problems: std.ArrayList(zlinter.results.LintProblem) = .empty;
-    if (config.second_name != .off) try secondNames(rule, config, session, doc, consts.items, &problems);
-    if (config.second_namespace != .off) try secondNamespaces(rule, config, session, doc, consts.items, &problems);
+    try secondNames(rule, config, session, doc, consts.items, &problems);
+    try secondNamespaces(rule, config, session, doc, consts.items, &problems);
     return if (problems.items.len > 0) try zlinter.results.LintResult.init(doc.file_id, problems.items) else null;
 }
 
@@ -82,9 +69,8 @@ fn secondNames(
             else => continue,
         }
         const name = tree.tokenSlice(c.name);
-        if (contains(config.exclude_names, name)) continue;
-        if (config.exclude_deprecated and deprecated(tree, c.node)) continue;
-        const note: zlinter.results.LintProblemNote, const target = switch (try follow(session, doc, c, config.include_dependencies)) {
+        if (deprecated(tree, c.node)) continue;
+        const note: zlinter.results.LintProblemNote, const target = switch (try follow(session, doc, c)) {
             .none => continue,
             .public => |target| .{ declNote(session, target.decl, try arena.print("`{s}` is public here", .{target.name})) orelse continue, target },
             .private => |target| blk: {
@@ -98,7 +84,7 @@ fn secondNames(
         };
         try problems.append(arena, .{
             .rule_id = rule.rule_id,
-            .severity = config.second_name,
+            .severity = config.severity,
             .start = .startOfToken(tree, c.name),
             .end = .endOfNode(tree, c.init),
             .message = try arena.print("`{s}` is a second public name of `{s}`", .{ name, target.name }),
@@ -138,7 +124,6 @@ fn secondNamespaces(
         try bindingsOf(scratch, file_tree, file, session.file_store.fileAbsPath(file), file_consts.items, basenames.items, &all);
     }
     for (own.items) |b| {
-        if (contains(config.exclude_names, tree.tokenSlice(b.name))) continue;
         var notes: std.ArrayList(zlinter.results.LintProblemNote) = .empty;
         for (all.items) |other| {
             if (!std.mem.eql(u8, other.path, b.path) or (other.file == b.file and other.name == b.name)) continue;
@@ -148,7 +133,7 @@ fn secondNamespaces(
         if (notes.items.len == 0) continue;
         try problems.append(arena, .{
             .rule_id = rule.rule_id,
-            .severity = config.second_namespace,
+            .severity = config.severity,
             .start = .startOfToken(tree, b.name),
             .end = .endOfToken(tree, b.name),
             .message = try arena.print("`{s}` binds `{s}`, which another public declaration binds as well", .{ tree.tokenSlice(b.name), std.Io.Dir.path.basename(b.path) }),
@@ -199,7 +184,7 @@ fn importPath(tree: Ast, node: Ast.Node.Index) ?[]const u8 {
 
 /// DRAFT: The declaration that the identifier or field access `alias` binds names, through the
 /// private aliases of the same file.
-fn follow(session: *zlinter.session.LintSession, doc: *const zlinter.session.LintDocument, alias: PublicConst, include_dependencies: bool) !Named {
+fn follow(session: *zlinter.session.LintSession, doc: *const zlinter.session.LintDocument, alias: PublicConst) !Named {
     var node = alias.init;
     for (0..max_hops) |_| {
         const candidates = try session.resolveDeclCandidatesOfNode(session.runtime.ruleArena(), doc, node);
@@ -208,7 +193,7 @@ fn follow(session: *zlinter.session.LintSession, doc: *const zlinter.session.Lin
         if (session.decl_store.declKind(decl) != .declaration) return .none;
         const name_token = session.decl_store.declNameToken(decl) orelse return .none;
         const file = session.decl_store.declFileId(decl);
-        if (!include_dependencies and !inProject(session, file, doc.file_id)) return .none;
+        if (!inProject(session, file, doc.file_id)) return .none;
         const decl_node = session.decl_store.declAstNode(decl) orelse return .none;
         if (file == doc.file_id and decl_node == alias.node) return .none;
         const tree = session.file_store.fileTree(file);
@@ -293,7 +278,7 @@ test "one_export invalid syntax should not crash" {
         \\pub const d = @import(;
         \\pub const e = @import("
         \\pub const f
-    , .{ .allow_parse_errors = true }, Config{ .second_name = .@"error", .second_namespace = .@"error" }, &.{});
+    , .{ .allow_parse_errors = true }, Config{}, &.{});
 }
 
 test "one_export second public name" {
@@ -321,34 +306,19 @@ test "one_export second public name" {
         \\const Default = S{ .field = 1 };
         \\const Self = @This();
         \\pub const This = Self;
-        \\pub const Error = Public.Error;
         \\/// Deprecated: use `Public`.
         \\pub const Old = Public;
         \\pub const none: u8 = undefined;
     ;
     inline for (&.{ .warning, .@"error" }) |severity| {
-        try zlinter.testing.testRunRule(buildRule(.{}), source, .{}, Config{ .second_name = severity }, &.{
+        try zlinter.testing.testRunRule(buildRule(.{}), source, .{}, Config{ .severity = severity }, &.{
             .{ .rule_id = "one_export", .severity = severity, .slice = "Alias = Public", .message = "`Alias` is a second public name of `Public`", .notes = &.{"`Public` is public here"} },
             .{ .rule_id = "one_export", .severity = severity, .slice = "method = Public.method", .message = "`method` is a second public name of `method`", .notes = &.{"`method` is public here"} },
             .{ .rule_id = "one_export", .severity = severity, .slice = "Two = Hidden", .message = "`Two` is a second public name of `Private`", .notes = &.{"`One` names it first"} },
             .{ .rule_id = "one_export", .severity = severity, .slice = "Again = Public", .message = "`Again` is a second public name of `Public`", .notes = &.{"`Public` is public here"} },
         });
     }
-    try zlinter.testing.testRunRule(buildRule(.{}), source, .{}, Config{ .second_name = .off }, &.{});
-}
-
-test "one_export exclusions" {
-    const source =
-        \\pub const Public = struct {};
-        \\/// Deprecated: use `Public`.
-        \\pub const Old = Public;
-        \\pub const Error = Public;
-    ;
-    try zlinter.testing.testRunRule(buildRule(.{}), source, .{}, Config{ .exclude_deprecated = false, .exclude_names = &.{} }, &.{
-        .{ .rule_id = "one_export", .severity = .warning, .slice = "Old = Public", .message = "`Old` is a second public name of `Public`" },
-        .{ .rule_id = "one_export", .severity = .warning, .slice = "Error = Public", .message = "`Error` is a second public name of `Public`" },
-    });
-    try zlinter.testing.testRunRule(buildRule(.{}), source, .{}, Config{}, &.{});
+    try zlinter.testing.testRunRule(buildRule(.{}), source, .{}, Config{ .severity = .off }, &.{});
 }
 
 test under {
@@ -367,13 +337,12 @@ test "one_export second public namespace" {
         \\pub const e = @import("other.zig");
     ;
     inline for (&.{ .warning, .@"error" }) |severity| {
-        try zlinter.testing.testRunRule(buildRule(.{}), source, .{ .filename = "one_export_twice.zig" }, Config{ .second_namespace = severity }, &.{
+        try zlinter.testing.testRunRule(buildRule(.{}), source, .{ .filename = "one_export_twice.zig" }, Config{ .severity = severity }, &.{
             .{ .rule_id = "one_export", .severity = severity, .slice = "a", .message = "`a` binds `one_export_twice.zig`, which another public declaration binds as well", .notes = &.{"`b` binds it too"} },
             .{ .rule_id = "one_export", .severity = severity, .slice = "b", .message = "`b` binds `one_export_twice.zig`, which another public declaration binds as well", .notes = &.{"`a` binds it too"} },
         });
     }
-    try zlinter.testing.testRunRule(buildRule(.{}), source, .{ .filename = "one_export_twice.zig" }, Config{ .second_namespace = .off }, &.{});
-    try zlinter.testing.testRunRule(buildRule(.{}), source, .{ .filename = "one_export_twice.zig" }, Config{ .exclude_names = &.{ "a", "b" } }, &.{});
+    try zlinter.testing.testRunRule(buildRule(.{}), source, .{ .filename = "one_export_twice.zig" }, Config{ .severity = .off }, &.{});
 }
 
 const Ast = std.zig.Ast;

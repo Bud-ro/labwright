@@ -1,6 +1,6 @@
 .{
     .rules = .{
         .no_inferred_error_unions = .{ .severity = .@"error" },
-        .example_tests = .{ .string_name = .@"error", .unnamed = .off, .no_declaration = .@"error", .duplicate = .@"error", .require_public = true, .functions_only = true },
+        .example_tests = .{ .severity = .@"error" },
     },
 }
