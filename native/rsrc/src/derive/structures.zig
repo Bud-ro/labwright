@@ -2,6 +2,7 @@
 //! diagram, its frames, and the selector values that choose each frame.
 
 const cat = @import("../catalog/classes.zig");
+const declarations = @import("../declarations.zig");
 const lw = @import("../labwright_rsrc.zig");
 const ObjectGraph = @import("ObjectGraph.zig");
 const schema = @import("../schema.zig");
@@ -285,7 +286,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
         while (it.next()) |k| {
             if (c.objects[k].role != .frame or o.frame_of[k] != none) continue;
             o.frame_of[k] = @intCast(o.frames.items.len);
-            try o.frames.append(gpa, schema.row(lw.Frame, .{ .object = .of(k), .structure = .none, .ranges = .{ .first = .of(o.ranges.items.len), .count = 0 } }));
+            try o.frames.append(gpa, declarations.row(lw.Frame, .{ .object = .of(k), .structure = .none, .ranges = .{ .first = .of(o.ranges.items.len), .count = 0 } }));
             break;
         }
     }

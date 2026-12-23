@@ -4,6 +4,7 @@
 const attach = @import("attach.zig");
 const cat = @import("../catalog/classes.zig");
 const constants = @import("constants.zig");
+const declarations = @import("../declarations.zig");
 const lw = @import("../labwright_rsrc.zig");
 const meet = @import("wire/meet.zig");
 const ObjectGraph = @import("ObjectGraph.zig");
@@ -301,7 +302,7 @@ const Builder = struct {
         const gpa = b.graph.doc.gpa;
         const row: u32 = @intCast(b.out.nodes.items.len);
         b.out.node_of[r] = row;
-        try b.out.nodes.append(gpa, schema.row(lw.Node, .{
+        try b.out.nodes.append(gpa, declarations.row(lw.Node, .{
             .object = .of(r),
             .kind = kind,
             .what = .of(what),
@@ -553,7 +554,7 @@ const Builder = struct {
             next[p.node] += 1;
             const e = p.holder;
             const n = b.out.nodes.items[p.node];
-            var t = schema.row(lw.Terminal, .{
+            var t = declarations.row(lw.Terminal, .{
                 .object = .of(e),
                 .node = .of(p.node),
                 .index = row - n.terminals.first.index(),

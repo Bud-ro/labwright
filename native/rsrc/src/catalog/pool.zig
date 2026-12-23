@@ -4,10 +4,10 @@
 
 const classes = @import("classes.zig");
 const codes = @import("codes.zig");
+const declarations = @import("../declarations.zig");
 const ErasedRows = @import("../erased.zig").Rows;
 const lw = @import("../labwright_rsrc.zig");
 const primitives = @import("primitives.zig");
-const schema = @import("../schema.zig");
 const Table = lw.Table;
 
 fn isText(T: type) bool {
@@ -37,7 +37,7 @@ pub const sources = .{
 };
 
 comptime {
-    for (schema.all) |m| {
+    for (declarations.all) |m| {
         var n = 0;
         for (sources) |s| n += @intFromBool(s[0] == m.table);
         if (n != @intFromBool(m.layer == .catalog)) @compileError(@tagName(m.table) ++ " is not a catalog table with one source, or a table of another layer with none");
@@ -62,7 +62,7 @@ fn baseOf(comptime k: usize) u32 {
 }
 
 fn RowOf(comptime k: usize) type {
-    const Row: type = schema.of(sources[k][0]).row;
+    const Row: type = declarations.of(sources[k][0]).row;
     if (@TypeOf(sources[k][1][0].row) != Row) @compileError("the entries of " ++ @tagName(sources[k][0]) ++ " are not its rows");
     return Row;
 }
@@ -113,7 +113,7 @@ fn Placed(comptime t: Table) type {
 }
 
 /// DRAFT: The rows of catalog table `t`, their texts placed in the pool.
-pub fn rows(comptime t: Table) []const schema.of(t).row {
+pub fn rows(comptime t: Table) []const declarations.of(t).row {
     return &Placed(t).all;
 }
 

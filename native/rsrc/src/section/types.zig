@@ -5,6 +5,7 @@
 const be16 = @import("bytes.zig").be16;
 const be32 = @import("bytes.zig").be32;
 const Builder = @import("../Builder.zig");
+const declarations = @import("../declarations.zig");
 const lw = @import("../labwright_rsrc.zig");
 const rules = @import("../rules.zig");
 const schema = @import("../schema.zig");
@@ -926,12 +927,12 @@ pub const RowSource = struct {
         return .{ .view = .{ .types = storage.held(doc, lw.Type), .words = storage.held(doc, lw.Word), .texts = storage.held(doc, lw.Text), .pool = storage.storedPool(doc), .overrides = overrides }, .doc = doc };
     }
 
-    pub fn get(tb: *const RowSource, comptime t: lw.Table) []const schema.of(t).row {
+    pub fn get(tb: *const RowSource, comptime t: lw.Table) []const declarations.of(t).row {
         if (tb.builder) |b| return @field(b.tables, @tagName(t)).items;
-        return storage.held(tb.doc.?, schema.of(t).row);
+        return storage.held(tb.doc.?, declarations.of(t).row);
     }
 
-    pub fn one(tb: *const RowSource, comptime t: lw.Table, row: u32) error{Invalid}!schema.of(t).row {
+    pub fn one(tb: *const RowSource, comptime t: lw.Table, row: u32) error{Invalid}!declarations.of(t).row {
         const all = tb.get(t);
         return if (row < all.len) all[row] else error.Invalid;
     }
@@ -952,8 +953,8 @@ pub const Marks = struct {
         try m.list.append(m.gpa, .{ .table = table, .field_index = .none, .row = .of(r), .at = @intCast(m.base + at), .len = @intCast(len) });
     }
 
-    pub fn field(m: Marks, comptime table: lw.Table, r: u32, comptime f: std.meta.FieldEnum(schema.of(table).row), at: u64, len: u64) error{OutOfMemory}!void {
-        try m.list.append(m.gpa, .{ .table = table, .field_index = .of(schema.field(schema.of(table).row, f)), .row = .of(r), .at = @intCast(m.base + at), .len = @intCast(len) });
+    pub fn field(m: Marks, comptime table: lw.Table, r: u32, comptime f: std.meta.FieldEnum(declarations.of(table).row), at: u64, len: u64) error{OutOfMemory}!void {
+        try m.list.append(m.gpa, .{ .table = table, .field_index = .of(schema.field(declarations.of(table).row, f)), .row = .of(r), .at = @intCast(m.base + at), .len = @intCast(len) });
     }
 };
 
@@ -1000,7 +1001,7 @@ pub const BodyWriter = struct {
         if (o.marks) |m| try m.row(table, row, start, o.list.items.len - start);
     }
 
-    pub fn markField(o: *BodyWriter, comptime table: lw.Table, row: u32, comptime field: std.meta.FieldEnum(schema.of(table).row), start: usize) error{OutOfMemory}!void {
+    pub fn markField(o: *BodyWriter, comptime table: lw.Table, row: u32, comptime field: std.meta.FieldEnum(declarations.of(table).row), start: usize) error{OutOfMemory}!void {
         if (o.list.items.len == start) return;
         if (o.marks) |m| try m.field(table, row, field, start, o.list.items.len - start);
     }

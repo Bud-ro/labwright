@@ -1,3 +1,4 @@
+const declarations = @import("declarations.zig");
 const schema = @import("schema.zig");
 
 /// DRAFT: Every table, by number. The rows of every table are structs without padding, laid out the same on
@@ -105,7 +106,7 @@ pub const Table = enum(u16) {
     /// DRAFT: The number of stored tables, which are numbered before every other table.
     pub const stored_count = blk: {
         var n = 0;
-        for (schema.all, 0..) |m, i| {
+        for (declarations.all, 0..) |m, i| {
             if (m.layer != .stored) continue;
             if (i != n) @compileError("stored table " ++ @tagName(m.table) ++ " follows a table that is not stored");
             n += 1;

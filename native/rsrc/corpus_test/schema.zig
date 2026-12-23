@@ -1,6 +1,7 @@
 const internal = @import("labwright_rsrc_internal");
 const law = @import("law.zig");
 const lw = internal.lw;
+const declarations = internal.declarations;
 const std = @import("std");
 const Ctx = law.Ctx;
 const rows = law.rows;
@@ -14,11 +15,11 @@ pub const observed_law = "enum_values_observed";
 const all_tables = std.enums.values(Table)[0..Table.count].*;
 
 fn isEnumeration(F: type) bool {
-    return lw.schema.formOf(F) == .enumeration;
+    return declarations.formOf(F) == .enumeration;
 }
 
 fn isFlagSet(F: type) bool {
-    return lw.schema.formOf(F) == .flags;
+    return declarations.formOf(F) == .flags;
 }
 
 fn allowedMask(E: type) ?u64 {
@@ -42,8 +43,8 @@ fn enumFieldsNamed(ctx: *Ctx, comptime layer: lw.Table.Layer) void {
     @setEvalBranchQuota(1_000_000);
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == layer) {
-            const R: type = lw.schema.of(t).row;
-            const items = ctx.rows(lw.schema.of(t).row);
+            const R: type = declarations.of(t).row;
+            const items = ctx.rows(declarations.of(t).row);
             inline for (@typeInfo(R).@"struct".field_names, @typeInfo(R).@"struct".field_types) |name, F| {
                 if (comptime isEnumeration(F) and allowedMask(F) != null) {
                     const allowed = comptime allowedMask(F).?;
@@ -77,7 +78,7 @@ const held: Held = blk: {
     var list: []const type = &.{};
     for (std.enums.values(Table)) |t| {
         if (law.layerOfComptime(t) == .catalog) continue;
-        for (@typeInfo(lw.schema.of(t).row).@"struct".field_types) |F| {
+        for (@typeInfo(declarations.of(t).row).@"struct".field_types) |F| {
             if (!fileContent(F)) continue;
             for (list) |x| {
                 if (x == F) break;
@@ -146,8 +147,8 @@ pub fn writeUnobserved(out: *std.Io.Writer, tallies: *const law.Tallies) !void {
 }
 
 fn enumValuesSeen(ctx: *Ctx, comptime t: Table) void {
-    const R: type = lw.schema.of(t).row;
-    const items = ctx.rows(lw.schema.of(t).row);
+    const R: type = declarations.of(t).row;
+    const items = ctx.rows(declarations.of(t).row);
     if (items.len == 0) return;
     inline for (@typeInfo(R).@"struct".field_names, @typeInfo(R).@"struct".field_types) |name, F| {
         if (comptime fileContent(F)) {
@@ -203,7 +204,7 @@ fn zeroFieldsZero(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .stored) {
             const info = rows.describe(t.id());
-            const raw = std.mem.sliceAsBytes(ctx.rows(lw.schema.of(t).row));
+            const raw = std.mem.sliceAsBytes(ctx.rows(declarations.of(t).row));
             for (info.fields) |f| {
                 if (!std.mem.startsWith(u8, f.name, zero_prefix)) continue;
                 var k: usize = 0;
@@ -255,9 +256,9 @@ fn readPayload(space: lw.catalog.Attribute.IdSpace, id: u16) bool {
 
 fn sortedFieldsSorted(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
-        if (comptime law.layerOfComptime(t) != .catalog and lw.schema.of(t).sorted.len != 0) {
-            const all = ctx.rows(lw.schema.of(t).row);
-            inline for (comptime lw.schema.of(t).sorted) |name| {
+        if (comptime law.layerOfComptime(t) != .catalog and declarations.of(t).sorted.len != 0) {
+            const all = ctx.rows(declarations.of(t).row);
+            inline for (comptime declarations.of(t).sorted) |name| {
                 for (1..@max(all.len, 1)) |i| {
                     if (sortValue(@field(all[i], name)) < sortValue(@field(all[i - 1], name))) {
                         ctx.fail(t, i, "{s} {d} follows {d}", .{ name, sortValue(@field(all[i], name)), sortValue(@field(all[i - 1], name)) });
@@ -274,7 +275,7 @@ fn rowsNamedUnlessNullable(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) != .catalog) {
             const info = rows.describe(t.id());
-            const raw = std.mem.sliceAsBytes(ctx.rows(lw.schema.of(t).row));
+            const raw = std.mem.sliceAsBytes(ctx.rows(declarations.of(t).row));
             for (info.fields) |f| {
                 if (f.type != .row or f.refers >= Table.count or f.nullable or f.selector != null) continue;
                 for (0..raw.len / info.row_size) |i| {
@@ -347,7 +348,7 @@ fn undecodedAccounted(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .stored) {
             const info = rows.describe(t.id());
-            const raw = std.mem.sliceAsBytes(ctx.rows(lw.schema.of(t).row));
+            const raw = std.mem.sliceAsBytes(ctx.rows(declarations.of(t).row));
             var k: usize = 0;
             while (k < raw.len) : (k += info.row_size) {
                 for (info.fields) |f| {
@@ -380,7 +381,7 @@ fn catalogSpansInPool(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .catalog) {
             const info = rows.describe(t.id());
-            const items = ctx.rows(lw.schema.of(t).row);
+            const items = ctx.rows(declarations.of(t).row);
             const raw = std.mem.sliceAsBytes(items);
             for (0..items.len) |k| {
                 for (info.fields) |f| {
@@ -400,7 +401,7 @@ fn ownedRunsAscend(ctx: *Ctx, comptime layer: lw.Table.Layer) void {
             var has_runs = false;
             for (info.fields) |f| has_runs = has_runs or f.type == .rows;
             if (has_runs) {
-                const items = ctx.rows(lw.schema.of(t).row);
+                const items = ctx.rows(declarations.of(t).row);
                 const raw = std.mem.sliceAsBytes(items);
                 for (info.fields) |f| {
                     if (f.type != .rows) continue;
@@ -452,7 +453,7 @@ fn derivedFieldsInRange(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .derived) {
             const info = rows.describe(t.id());
-            const raw = std.mem.sliceAsBytes(ctx.rows(lw.schema.of(t).row));
+            const raw = std.mem.sliceAsBytes(ctx.rows(declarations.of(t).row));
             for (info.fields) |f| {
                 const ty: lw.schema.Description.Field.Type = switch (f.type) {
                     .row, .rows => if (f.refers == lw.schema.no_table) continue else f.type,
@@ -503,7 +504,7 @@ fn meanings(ctx: *Ctx, t: Table, raw: []const u8) void {
 
 fn selectedMeaningsHold(ctx: *Ctx, comptime layer: lw.Table.Layer) void {
     inline for (comptime std.enums.values(Table)) |t| {
-        if (comptime law.layerOfComptime(t) == layer) meanings(ctx, t, std.mem.sliceAsBytes(ctx.rows(lw.schema.of(t).row)));
+        if (comptime law.layerOfComptime(t) == layer) meanings(ctx, t, std.mem.sliceAsBytes(ctx.rows(declarations.of(t).row)));
     }
 }
 

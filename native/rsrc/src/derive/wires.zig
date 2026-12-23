@@ -3,6 +3,7 @@
 //! `wire/place.zig` and `wire/nets.zig` read.
 
 const attach = @import("attach.zig");
+const declarations = @import("../declarations.zig");
 const lw = @import("../labwright_rsrc.zig");
 const meet = @import("wire/meet.zig");
 const nodes = @import("nodes.zig");
@@ -334,7 +335,7 @@ fn corners(r: Rect) lw.fields.Rect(i32) {
 }
 
 fn endRow(x: *const attach.Index, w: u32, e: u32, oid: u32) lw.WireEnd {
-    var row = schema.row(lw.WireEnd, .{ .wire = .of(w), .object = .of(e), .object_oid = oid });
+    var row = declarations.row(lw.WireEnd, .{ .wire = .of(w), .object = .of(e), .object_oid = oid });
     if (e == none) return row;
     if (x.anchor(e)) |a| {
         row.flags.has_anchor = true;
@@ -383,7 +384,7 @@ pub fn build(c: *const ObjectGraph, x: *const attach.Index, s: *const structures
         const f = c.facts[r];
         const w: u32 = @intCast(o.wires.items.len);
         o.wire_of[r] = w;
-        var row = schema.row(lw.Wire, .{
+        var row = declarations.row(lw.Wire, .{
             .object = .of(r),
             .type_code = @fromBackingInt(0),
             .frame = .of(nodes.frameOf(c, s, r)),

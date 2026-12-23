@@ -6,6 +6,7 @@ const cat = @import("../catalog/classes.zig");
 const catalog_pool = @import("../catalog/pool.zig");
 const constants_file = @import("constants.zig");
 const coverage = @import("coverage.zig");
+const declarations = @import("../declarations.zig");
 const diagram = @import("diagram.zig");
 const erased = @import("../erased.zig");
 const extents = @import("../container/extents.zig");
@@ -326,7 +327,7 @@ fn run(d: *Doc, comptime b: Build) Error!void {
 
 const builds = blk: {
     var out: [Table.count]?Build = undefined;
-    for (schema.all, &out) |m, *o| o.* = m.build;
+    for (declarations.all, &out) |m, *o| o.* = m.build;
     break :blk out;
 };
 

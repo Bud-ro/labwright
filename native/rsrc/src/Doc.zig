@@ -7,6 +7,7 @@ const Doc = @This();
 
 const container_emit = @import("container/emit.zig");
 const container_parse = @import("container/parse.zig");
+const declarations = @import("declarations.zig");
 const keys = @import("keys.zig");
 const lazy = @import("derive/lazy.zig");
 const lw = @import("labwright_rsrc.zig");
@@ -193,7 +194,7 @@ pub fn rowsBy(doc: *Doc, R: type, comptime field: std.meta.FieldEnum(R), value: 
 /// DRAFT: The row of the table whose row struct is `R` whose key is `key`, or null.
 pub fn find(doc: *Doc, R: type, key: schema.KeyOf(R)) DeriveError!?lw.fields.Ref(R) {
     const t: Table = comptime R.meta.table;
-    return if (keys.find(t, try lazy.table(doc, t), schema.packKey(R, key))) |r| .of(r) else null;
+    return if (keys.find(t, try lazy.table(doc, t), declarations.packKey(R, key))) |r| .of(r) else null;
 }
 
 /// DRAFT: The file the stored tables describe, written in form `form`. `error.TooLarge` when it would

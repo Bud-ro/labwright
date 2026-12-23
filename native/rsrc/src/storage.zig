@@ -1,5 +1,6 @@
 //! DRAFT: The storage a document holds its rows and pools in, and the readers of what it holds now.
 
+const declarations = @import("declarations.zig");
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
@@ -28,7 +29,7 @@ pub fn Group(comptime b: schema.Build) type {
     return struct {
         blocks: [tables.len]?Block = @splat(null),
 
-        pub const tables = schema.builtBy(b);
+        pub const tables = declarations.builtBy(b);
 
         fn slot(comptime t: Table) usize {
             return std.mem.findScalar(Table, tables, t) orelse @compileError(@tagName(t) ++ " is not built by " ++ @tagName(b));

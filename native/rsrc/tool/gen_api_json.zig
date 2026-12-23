@@ -1,4 +1,5 @@
 const internal = @import("labwright_rsrc_internal");
+const declarations = internal.declarations;
 const std = @import("std");
 const c_api = internal.c;
 const gen = @import("gen_api.zig");
@@ -136,7 +137,7 @@ fn contains(list: []const [:0]const u8, name: []const u8) bool {
     return false;
 }
 
-fn writeFields(c: Ctx, comptime owner: []const u8, S: type, comptime meta: ?schema.Entry) !void {
+fn writeFields(c: Ctx, comptime owner: []const u8, S: type, comptime meta: ?declarations.Entry) !void {
     const j = c.j;
     const info = @typeInfo(S).@"struct";
     try j.objectField("fields");
@@ -252,7 +253,7 @@ fn writeEnum(c: Ctx, comptime name: []const u8) !void {
         try c.field("c_name", try c.g.arena.print("{s}{s}", .{ prefix, try gen.upper(c.g.arena, f) }));
         try c.field("value", v);
         if (T == Table) {
-            try c.docText(gen.tableDoc(c.g, schema.of(@field(Table, f))));
+            try c.docText(gen.tableDoc(c.g, declarations.of(@field(Table, f))));
         } else try c.doc(name ++ "." ++ f);
         try c.field("role_unknown", gen.roleUnknown(T, f));
         if (T == internal.lw.Deviation.Rule) {
@@ -318,7 +319,7 @@ fn writeStruct(c: Ctx, comptime name: []const u8) !void {
 }
 
 fn writeTable(c: Ctx, comptime t: Table) !void {
-    const m = comptime schema.of(t);
+    const m = comptime declarations.of(t);
     const j = c.j;
     const row_name = comptime gen.apiName(m.row).?;
     try j.beginObject();
@@ -396,7 +397,7 @@ fn writeFunction(c: Ctx, comptime name: []const u8) !void {
 
 fn tableNameOf(comptime name: []const u8) []const u8 {
     @setEvalBranchQuota(100_000);
-    for (schema.all) |m| if (m.row == gen.declared(name)) return @tagName(m.table);
+    for (declarations.all) |m| if (m.row == gen.declared(name)) return @tagName(m.table);
     unreachable;
 }
 
@@ -427,7 +428,7 @@ fn writeSimple(c: Ctx, comptime name: []const u8, comptime kind: []const u8) !vo
 }
 
 fn groupOf(comptime t: Table) ?usize {
-    for (schema.build_groups, 0..) |group, i| for (group) |x| if (x == t) return i;
+    for (declarations.build_groups, 0..) |group, i| for (group) |x| if (x == t) return i;
     return null;
 }
 
@@ -523,7 +524,7 @@ fn writeMinified(g: *gen.Gen) !void {
     }
     try j.objectField("build_groups");
     try j.beginArray();
-    for (comptime schema.build_groups) |group| {
+    for (comptime declarations.build_groups) |group| {
         try j.beginArray();
         for (group) |t| try j.write(@tagName(t));
         try j.endArray();

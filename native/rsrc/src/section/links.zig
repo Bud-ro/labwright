@@ -6,9 +6,9 @@
 const be16 = @import("bytes.zig").be16;
 const be32 = @import("bytes.zig").be32;
 const Builder = @import("../Builder.zig");
+const declarations = @import("../declarations.zig");
 const lw = @import("../labwright_rsrc.zig");
 const rules = @import("../rules.zig");
-const schema = @import("../schema.zig");
 const std = @import("std");
 const types = @import("types.zig");
 const Span = lw.fields.Span;
@@ -607,7 +607,7 @@ pub fn decode(b: *Builder, body: []const u8, base: u32, section: u32, version_wo
             restore(b, m);
             continue;
         };
-        var row = schema.row(lw.LinkList, .{ .section = .of(section), .version = be16(body, 0), .has_library = .{ .set = place.library }, .root = @fromBackingInt(be32(body, header.root_at)) });
+        var row = declarations.row(lw.LinkList, .{ .section = .of(section), .version = be16(body, 0), .has_library = .{ .set = place.library }, .root = @fromBackingInt(be32(body, header.root_at)) });
         row.words.first = .of(b.tables.word.items.len);
         row.links = .{ .first = .of(links_first), .count = walked.links };
         if (place.library) {

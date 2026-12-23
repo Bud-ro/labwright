@@ -2,6 +2,7 @@
 //! the C interface as `c`, and the implementation files by folder, which they reach into.
 
 pub const c = @import("c.zig");
+pub const declarations = @import("declarations.zig");
 pub const erased = @import("erased.zig");
 pub const keys = @import("keys.zig");
 pub const lw = @import("labwright_rsrc.zig");

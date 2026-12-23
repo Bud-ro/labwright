@@ -2,6 +2,7 @@ const digest = @import("digest.zig");
 const internal = @import("labwright_rsrc_internal");
 const law = @import("law.zig");
 const lw = internal.lw;
+const declarations = internal.declarations;
 const schema = @import("schema.zig");
 const std = @import("std");
 const totals = @import("totals.zig");
@@ -90,7 +91,7 @@ const Pass = struct {
             const t0 = w.now();
             const tables0 = w.spent_on_tables;
             inline for (comptime std.enums.values(Table)) |t| {
-                if (law.layerOf(t) != .catalog and contains(l.needs, t)) _ = law.rowsOf(w, doc, lw.schema.of(t).row);
+                if (law.layerOf(t) != .catalog and contains(l.needs, t)) _ = law.rowsOf(w, doc, declarations.of(t).row);
             }
             check(&ctx);
             s.nanoseconds += (w.now() - t0) - (w.spent_on_tables - tables0);

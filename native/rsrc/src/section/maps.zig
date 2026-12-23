@@ -4,8 +4,8 @@
 const be16 = @import("bytes.zig").be16;
 const be32 = @import("bytes.zig").be32;
 const Builder = @import("../Builder.zig");
+const declarations = @import("../declarations.zig");
 const lw = @import("../labwright_rsrc.zig");
-const schema = @import("../schema.zig");
 const types = @import("types.zig");
 const BodyWriter = types.BodyWriter;
 
@@ -127,7 +127,7 @@ pub fn encode(v: *const types.View, pools: []const lw.TypePool, entries: []const
 
 pub fn decodeHeapTypes(b: *Builder, data: []const u8, base: u32, section: u32) types.Error!u32 {
     const gpa = b.gpa;
-    var row = schema.row(lw.HeapTypeList, .{ .section = .of(section), .form = .other, .words = .{ .first = .of(b.tables.word.items.len), .count = 0 } });
+    var row = declarations.row(lw.HeapTypeList, .{ .section = .of(section), .form = .other, .words = .{ .first = .of(b.tables.word.items.len), .count = 0 } });
     if (data.len == word_len) {
         row.form = .word;
         row.a = be16(data, 0);

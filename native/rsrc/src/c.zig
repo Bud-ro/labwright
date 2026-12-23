@@ -167,6 +167,7 @@
 //!   Link grammars change at further versions, as lw_link_slot says.
 
 const catalog_pool = @import("catalog/pool.zig");
+const declarations = @import("declarations.zig");
 const emit_file = @import("container/emit.zig");
 const erased = @import("erased.zig");
 const keys = @import("keys.zig");
@@ -177,7 +178,7 @@ const std = @import("std");
 const storage = @import("storage.zig");
 const Doc = lw.Doc;
 const EmitForm = lw.Doc.EmitForm;
-const OpenTable = schema.Open(Table);
+const OpenTable = declarations.Open(Table);
 const Table = lw.Table;
 const none = schema.none;
 const gpa = std.heap.c_allocator;

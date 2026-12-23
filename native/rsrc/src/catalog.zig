@@ -1,5 +1,6 @@
 //! DRAFT: The catalog: what the reader knows of the format without a file, with the functions that read it.
 
+const declarations = @import("declarations.zig");
 const keys = @import("keys.zig");
 const lw = @import("labwright_rsrc.zig");
 const pool_file = @import("catalog/pool.zig");
@@ -40,7 +41,7 @@ pub fn text(span: Span.Catalog) []const u8 {
 /// DRAFT: The row of the catalog table whose row struct is `R` whose key is `key`, or null.
 pub fn find(R: type, key: schema.KeyOf(R)) ?R {
     const t: Table = comptime R.meta.table;
-    const r = keys.find(t, pool_file.erasedRows(t), schema.packKey(R, key)) orelse return null;
+    const r = keys.find(t, pool_file.erasedRows(t), declarations.packKey(R, key)) orelse return null;
     return rows(R)[r];
 }
 

@@ -1,5 +1,6 @@
 const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
+const declarations = internal.declarations;
 const std = @import("std");
 const testing = std.testing;
 const Table = lw.Table;
@@ -10,8 +11,8 @@ test "every row type has the size and fields its description states" {
         const t: Table = @fromBackingInt(i);
         const info = lw.schema.describe(t);
         try testing.expectEqualStrings(@tagName(t), info.table);
-        try testing.expectEqual(@sizeOf(lw.schema.of(t).row), info.row_size);
-        try testing.expectEqual(lw.schema.of(t).layer, info.layer);
+        try testing.expectEqual(@sizeOf(declarations.of(t).row), info.row_size);
+        try testing.expectEqual(declarations.of(t).layer, info.layer);
         try testing.expectEqual(t.isStored(), info.layer == .stored);
         try testing.expect(@backingInt(info.layer) >= @backingInt(layer));
         layer = info.layer;

@@ -1,5 +1,6 @@
 //! DRAFT: The rows of a table named at run time, as the C functions and the lazy tables pass them and an edit takes them.
 
+const declarations = @import("declarations.zig");
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
@@ -22,9 +23,9 @@ pub const Rows = struct {
         return .{ .ptr = if (items.len == 0) null else items.ptr, .count = @intCast(items.len) };
     }
 
-    pub fn as(r: Rows, comptime t: Table) []align(Table.row_align) const schema.of(t).row {
+    pub fn as(r: Rows, comptime t: Table) []align(Table.row_align) const declarations.of(t).row {
         const p = r.ptr orelse return &.{};
-        const many: [*]align(Table.row_align) const schema.of(t).row = @ptrCast(@alignCast(p));
+        const many: [*]align(Table.row_align) const declarations.of(t).row = @ptrCast(@alignCast(p));
         return many[0..r.count];
     }
 

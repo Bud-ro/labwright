@@ -4,6 +4,7 @@
 const be16 = @import("../section/bytes.zig").be16;
 const be32 = @import("../section/bytes.zig").be32;
 const cat = @import("../catalog/classes.zig");
+const declarations = @import("../declarations.zig");
 const lw = @import("../labwright_rsrc.zig");
 const ObjectGraph = @import("ObjectGraph.zig");
 const paths = @import("paths.zig");
@@ -362,7 +363,7 @@ fn componentsFill(body: []const u8) bool {
 }
 
 fn blank(object: Optional(Ref(lw.Object)), ty: Optional(Ref(lw.Type))) lw.Constant {
-    return schema.row(lw.Constant, .{ .object = object, .type = ty, .path_base = .none });
+    return declarations.row(lw.Constant, .{ .object = object, .type = ty, .path_base = .none });
 }
 
 pub fn pathBody(bytes: []const u8) ?Span {

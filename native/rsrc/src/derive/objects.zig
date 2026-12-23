@@ -6,6 +6,7 @@
 const adopt = @import("../section/adopt.zig");
 const cat = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
+const declarations = @import("../declarations.zig");
 const encoding = @import("../text/encoding.zig");
 const Graph = @import("ObjectGraph.zig");
 const HeapWalk = @import("HeapWalk.zig");
@@ -253,7 +254,7 @@ fn walkHeap(b: *Builder, walk: *HeapWalk, first: u32, count: u32) error{OutOfMem
                         w.origin_left +%= o.pane_origin[1] +% if (nested) o.stored_left else if (cosmetic) o.local[left] else 0;
                     }
                 }
-                try b.objects.append(gpa, schema.row(lw.Object, .{
+                try b.objects.append(gpa, declarations.row(lw.Object, .{
                     .oid = rec.value,
                     .record = .of(i),
                     .parent = if (item.owner) |owner| .of(owner) else .none,

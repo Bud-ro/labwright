@@ -1,5 +1,6 @@
 const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
+const declarations = internal.declarations;
 const std = @import("std");
 const pool = internal.catalog.pool;
 const gen = @import("gen_api.zig");
@@ -9,7 +10,7 @@ const keyed = blk: {
     var out: [pool.sources.len]Table = undefined;
     var n = 0;
     for (pool.sources) |s| {
-        if (lw.schema.of(s[0]).key.len == 0) continue;
+        if (declarations.of(s[0]).key.len == 0) continue;
         out[n] = s[0];
         n += 1;
     }
@@ -22,7 +23,7 @@ pub fn write(g: *gen.Gen) !void {
     const out = g.out;
     try out.writeAll("{\n \"format\": \"labwright_rsrc catalog\",\n \"tables\": {\n");
     inline for (keyed, 0..) |t, k| {
-        const R: type = lw.schema.of(t).row;
+        const R: type = declarations.of(t).row;
         const rows = pool.rows(t);
         try out.print("  \"{s}\": [\n", .{@tagName(t)});
         for (rows, 0..) |row, i| {

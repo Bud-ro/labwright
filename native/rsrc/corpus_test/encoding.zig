@@ -1,6 +1,7 @@
 const internal = @import("labwright_rsrc_internal");
 const law = @import("law.zig");
 const lw = internal.lw;
+const declarations = internal.declarations;
 const std = @import("std");
 const Ctx = law.Ctx;
 const enc = internal.text.encoding;
@@ -32,7 +33,7 @@ fn highTextSpans(ctx: *Ctx, out: *std.ArrayList(Span)) void {
     inline for (comptime std.enums.values(Table)) |t| {
         const info = rows.describe(t.id());
         const skip = t == .utf8_text or law.layerOf(t) == .catalog;
-        const bytes: []const u8 = if (skip) &.{} else std.mem.sliceAsBytes(ctx.rows(lw.schema.of(t).row));
+        const bytes: []const u8 = if (skip) &.{} else std.mem.sliceAsBytes(ctx.rows(declarations.of(t).row));
         for (info.fields) |f| {
             const selector = for (info.fields) |g| {
                 if (f.selector != null and std.mem.eql(u8, g.name, f.selector.?)) break g;

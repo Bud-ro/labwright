@@ -1,8 +1,8 @@
 //! DRAFT: Collects the rows and pool bytes that a parse fills, then makes the document with `finish`.
 
+const declarations = @import("declarations.zig");
 const lw = @import("labwright_rsrc.zig");
 const rules = @import("rules.zig");
-const schema = @import("schema.zig");
 const std = @import("std");
 const storage = @import("storage.zig");
 const Builder = @This();
@@ -12,14 +12,14 @@ const Doc = lw.Doc;
 const Pool = storage.Pool;
 
 comptime {
-    for (parsed) |t| if (@alignOf(schema.of(t).row) != lw.Table.row_align) @compileError("a row the parse fills is not aligned as the document holds rows");
+    for (parsed) |t| if (@alignOf(declarations.of(t).row) != lw.Table.row_align) @compileError("a row the parse fills is not aligned as the document holds rows");
 }
 
 /// DRAFT: The tables the parse fills: the stored tables and the derived tables it builds with them.
 pub const parsed = blk: {
     var out: [Table.count]Table = undefined;
     var n = 0;
-    for (schema.all) |m| {
+    for (declarations.all) |m| {
         if (m.layer != .stored and m.build != .parse) continue;
         out[n] = m.table;
         n += 1;
@@ -34,7 +34,7 @@ const Lists: type = blk: {
     var attrs: [parsed.len]std.lang.Type.Struct.FieldAttributes = undefined;
     for (parsed, &names, &types, &attrs) |t, *n, *T, *a| {
         n.* = @tagName(t);
-        T.* = std.ArrayList(schema.of(t).row);
+        T.* = std.ArrayList(declarations.of(t).row);
         a.* = .{ .default_value_ptr = &@as(T.*, .empty) };
     }
     break :blk @Struct(.auto, null, &names, &types, &attrs);
@@ -83,7 +83,7 @@ pub fn begin(b: *const Builder, comptime t: Table) OpenRun(t) {
 pub fn OpenRun(comptime t: Table) type {
     return struct {
         first: u32,
-        pub fn end(o: @This(), b: *const Builder) lw.fields.Run(schema.of(t).row) {
+        pub fn end(o: @This(), b: *const Builder) lw.fields.Run(declarations.of(t).row) {
             return .{ .first = .of(o.first), .count = @intCast(@field(b.tables, @tagName(t)).items.len - o.first) };
         }
     };
@@ -118,7 +118,7 @@ pub fn finish(b: *Builder) error{OutOfMemory}!*Doc {
     errdefer doc.deinit();
     inline for (parsed) |t| {
         const list = &@field(b.tables, @tagName(t));
-        if (list.items.len != 0) doc.tables[t.id()] = storage.block(schema.of(t).row, try list.toOwnedSlice(gpa));
+        if (list.items.len != 0) doc.tables[t.id()] = storage.block(declarations.of(t).row, try list.toOwnedSlice(gpa));
     }
     if (b.pool.items.len != 0) {
         const len = b.pool.items.len;

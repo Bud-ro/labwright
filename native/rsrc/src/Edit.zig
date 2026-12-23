@@ -4,6 +4,7 @@
 
 const adopt = @import("section/adopt.zig");
 const Builder = @import("Builder.zig");
+const declarations = @import("declarations.zig");
 const erased = @import("erased.zig");
 const heap = @import("section/heap.zig");
 const lw = @import("labwright_rsrc.zig");
@@ -167,8 +168,8 @@ fn copyInners(gpa: std.mem.Allocator, src: *const Doc) error{OutOfMemory}![]*Doc
     return out;
 }
 
-fn refuse(comptime t: Table, comptime field: std.meta.FieldEnum(schema.of(t).row), row: usize, rule: Rule) Refusal {
-    return .{ .table = t, .field_index = schema.field(schema.of(t).row, field), .row = @intCast(row), .rule = rule, .reserved = .zero };
+fn refuse(comptime t: Table, comptime field: std.meta.FieldEnum(declarations.of(t).row), row: usize, rule: Rule) Refusal {
+    return .{ .table = t, .field_index = schema.field(declarations.of(t).row, field), .row = @intCast(row), .rule = rule, .reserved = .zero };
 }
 
 fn read(T: type, row: []const u8, at: usize) T {
@@ -235,7 +236,7 @@ fn unnamedRule(t: Table) Rule {
 fn unnamed(doc: *const Doc) ?Refusal {
     inline for (0..Table.stored_count) |ti| {
         const t: Table = comptime @fromBackingInt(ti);
-        const R: type = schema.of(t).row;
+        const R: type = declarations.of(t).row;
         const all = rowBytes(doc, t);
         inline for (@typeInfo(R).@"struct".field_names) |name| {
             const E = @FieldType(R, name);
@@ -373,7 +374,7 @@ fn owner(o: *TypedOwned, t: Table, row: u32) ?*bool {
 
 comptime {
     for (adopt.heads) |t| {
-        if (@offsetOf(schema.of(t).row, "section") != 0 or @sizeOf(@FieldType(schema.of(t).row, "section")) != @sizeOf(u32)) @compileError(@tagName(t) ++ " does not hold its section in its first word, where headSection reads it");
+        if (@offsetOf(declarations.of(t).row, "section") != 0 or @sizeOf(@FieldType(declarations.of(t).row, "section")) != @sizeOf(u32)) @compileError(@tagName(t) ++ " does not hold its section in its first word, where headSection reads it");
     }
 }
 
