@@ -179,7 +179,7 @@ fn partRole(c: *const ObjectGraph, r: u32) ?u32 {
 }
 
 pub fn labelAll(c: *const ObjectGraph, list: []lw.objects.Control, labels: []const lw.objects.Label) error{OutOfMemory}!void {
-    const of_owner = try gpa.alloc(lw.Optional(lw.Ref(.label)), c.objects.len);
+    const of_owner = try gpa.alloc(lw.fields.Optional(lw.fields.Ref(.label)), c.objects.len);
     defer gpa.free(of_owner);
     @memset(of_owner, .none);
     for (labels, 0..) |l, k| {
@@ -187,7 +187,7 @@ pub fn labelAll(c: *const ObjectGraph, list: []lw.objects.Control, labels: []con
         if (owner != none and of_owner[owner] == .none and partRole(c, l.object.index()) == ObjectGraph.part_role.label) of_owner[owner] = .of(k);
     }
     for (list) |*row| {
-        const shown: lw.Optional(lw.Ref(.label)) = if (row.display.index()) |d| of_owner[d] else .none;
+        const shown: lw.fields.Optional(lw.fields.Ref(.label)) = if (row.display.index()) |d| of_owner[d] else .none;
         if (shown != .none) {
             row.label_row = shown;
             continue;

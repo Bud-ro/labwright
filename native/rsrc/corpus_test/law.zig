@@ -176,7 +176,7 @@ pub fn bytesIn(doc: ?*const Doc, span: anytype) []const u8 {
     return p[span.at..][0..span.len];
 }
 
-pub fn catalogText(span: lw.Span.Catalog) []const u8 {
+pub fn catalogText(span: lw.fields.Span.Catalog) []const u8 {
     const p = lw.catalog.pool();
     if (@as(u64, span.at) + span.len > p.len) return &.{};
     return p[span.at..][0..span.len];
@@ -191,7 +191,7 @@ pub fn namer(E: type) *const fn (u64) ?[]const u8 {
     }.name;
 }
 
-pub fn fourcc(comptime s: *const [4]u8) lw.Fourcc {
+pub fn fourcc(comptime s: *const [4]u8) lw.fields.Fourcc {
     return @fromBackingInt(std.mem.readInt(u32, s, .big));
 }
 
@@ -397,7 +397,7 @@ fn docRows(doc: *const Doc, comptime t: Table) Rows(t) {
     return if (comptime t.isStored()) doc.rows(t) else doc.rows(t) catch oom();
 }
 
-pub fn open(doc: *const Doc, section: lw.Ref(.section)) ?*const Doc {
+pub fn open(doc: *const Doc, section: lw.fields.Ref(.section)) ?*const Doc {
     return doc.open(section);
 }
 

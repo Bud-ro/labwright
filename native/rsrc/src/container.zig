@@ -4,18 +4,18 @@ const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
 const Table = lw.Table;
-const Ref = lw.Ref;
-const Optional = lw.Optional;
-const Run = lw.Run;
+const Ref = lw.fields.Ref;
+const Optional = lw.fields.Optional;
+const Run = lw.fields.Run;
 const Meta = schema.Meta;
 const select = schema.select;
-const TextSpan = lw.Span.Text;
-const Utf8Span = lw.Span.Utf8;
-const BytesSpan = lw.Span.Bytes;
-const AnyRef = lw.AnyRef;
-const Undecoded = lw.Span.Undecoded;
-const Bool = schema.Bool;
-const Fourcc = lw.Fourcc;
+const TextSpan = lw.fields.Span.Text;
+const Utf8Span = lw.fields.Span.Utf8;
+const BytesSpan = lw.fields.Span.Bytes;
+const AnyRef = lw.fields.AnyRef;
+const Undecoded = lw.fields.Span.Undecoded;
+const Bool = lw.fields.Bool;
+const Fourcc = lw.fields.Fourcc;
 
 /// DRAFT: The file as a whole; one row. Offsets, sizes, the second copy of the header and all padding are
 /// not stored: `lw.Doc.emit` works them out.
@@ -67,7 +67,7 @@ pub const File = extern struct {
 /// tag and the id together: ((uint64_t)tag << 32) | (uint32_t)id.
 pub const Section = extern struct {
     /// DRAFT: the section tag, which its block shares
-    tag: lw.Key(.tag, Fourcc),
+    tag: lw.fields.Key(.tag, Fourcc),
     /// DRAFT: the section's id within its block
     id: i32,
     /// DRAFT: its name; empty when the section has none. A section of a VI that holds a file is observed

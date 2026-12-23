@@ -3,7 +3,7 @@
 
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
-const Span = lw.Span;
+const Span = lw.fields.Span;
 
 pub fn be16(b: []const u8, at: usize) u16 {
     return std.mem.readInt(u16, b[at..][0..2], .big);

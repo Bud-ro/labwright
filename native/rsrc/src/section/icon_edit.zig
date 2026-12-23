@@ -8,7 +8,7 @@ const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
 const types = @import("types.zig");
-const Span = lw.Span;
+const Span = lw.fields.Span;
 const gpa = storage.gpa;
 const BodyWriter = types.BodyWriter;
 
@@ -31,7 +31,7 @@ const PictureForm = lw.sections.IconLayer.PictureForm;
 
 const Opcode = enum(u16) { pixmap = 0x1d, masked = 0x28 };
 
-const Class = struct { parts: lw.Run(.text), version: [version_halves]u16, end: usize };
+const Class = struct { parts: lw.fields.Run(.text), version: [version_halves]u16, end: usize };
 
 fn class(b: *Builder, r: *Cursor) Error!Class {
     const start = r.at;
@@ -185,7 +185,7 @@ const Rows = struct {
     layers: []const lw.sections.IconLayer,
 };
 
-fn putClass(tb: Rows, out: *BodyWriter, parts: lw.Run(.text), version: [version_halves]u16) error{ OutOfMemory, Invalid }!usize {
+fn putClass(tb: Rows, out: *BodyWriter, parts: lw.fields.Run(.text), version: [version_halves]u16) error{ OutOfMemory, Invalid }!usize {
     const texts = parts.get(tb.view.texts) orelse return error.Invalid;
     if (texts.len == 0) return error.Invalid;
     const start = out.at();

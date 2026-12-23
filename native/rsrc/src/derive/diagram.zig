@@ -174,7 +174,7 @@ fn settleEncoding(doc: *const Doc, out: *Result) error{OutOfMemory}!void {
             tables[t.id()] = x;
         };
     }
-    var spans: std.ArrayList(lw.Span) = .empty;
+    var spans: std.ArrayList(lw.fields.Span) = .empty;
     defer spans.deinit(gpa);
     try utf8_text.textSpans(doc, &tables, &spans);
     const verdict = encoding.ofDocument(doc, spans.items);

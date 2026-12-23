@@ -1193,7 +1193,7 @@ fn writeFlags(g: *Gen, comptime name: []const u8) !void {
     try g.emitted.put(g.arena, n, {});
 }
 
-fn spanPrefix(kind: lw.Span.Kind) []const u8 {
+fn spanPrefix(kind: lw.fields.Span.Kind) []const u8 {
     return switch (kind) {
         .text, .utf8 => "text: ",
         .undecoded => "undecoded: ",

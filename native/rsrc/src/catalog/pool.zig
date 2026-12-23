@@ -11,7 +11,7 @@ const schema = @import("../schema.zig");
 const Table = lw.Table;
 
 fn isText(T: type) bool {
-    return T == lw.Span.Catalog;
+    return T == lw.fields.Span.Catalog;
 }
 
 fn textCount(Row: type) usize {

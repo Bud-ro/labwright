@@ -10,7 +10,7 @@ const rules = @import("../rules.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
-const Span = lw.Span;
+const Span = lw.fields.Span;
 const Type = lw.types.Type;
 const Shape = lw.types.Type.Shape;
 const Grammar = lw.types.Pool.Grammar;
@@ -886,7 +886,7 @@ pub fn decodePoolIn(b: *Builder, data: []const u8, base: u32, section: u32, gram
 
 /// DRAFT: Adds the type_pool row of section `section` whose `count` types begin the run `pool_types`, the
 /// rest of the run being the types nested in them, and gives its row.
-pub fn addPool(b: *Builder, section: u32, pool_types: Builder.OpenRun(.type), count: u32, top_types: lw.Run(.word), grammar: Grammar) error{OutOfMemory}!u32 {
+pub fn addPool(b: *Builder, section: u32, pool_types: Builder.OpenRun(.type), count: u32, top_types: lw.fields.Run(.word), grammar: Grammar) error{OutOfMemory}!u32 {
     const all = pool_types.end(b);
     const row: u32 = @intCast(b.tables.type_pool.items.len);
     try b.tables.type_pool.append(gpa, .{ .section = .of(section), .types = .{ .first = all.first, .count = count }, .nested_count = all.count - count, .top_types = top_types, .grammar = grammar });

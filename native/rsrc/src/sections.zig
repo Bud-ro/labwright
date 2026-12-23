@@ -3,19 +3,19 @@
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
-const Ref = lw.Ref;
-const Optional = lw.Optional;
-const Run = lw.Run;
+const Ref = lw.fields.Ref;
+const Optional = lw.fields.Optional;
+const Run = lw.fields.Run;
 const Meta = schema.Meta;
 const select = schema.select;
-const TextSpan = lw.Span.Text;
-const BytesSpan = lw.Span.Bytes;
-const Undecoded = lw.Span.Undecoded;
-const Classed = lw.Span.Classed;
-const Reserved = schema.Reserved;
-const FloatBits = schema.FloatBits;
-const Fourcc = lw.Fourcc;
-const VersionWord = lw.VersionWord;
+const TextSpan = lw.fields.Span.Text;
+const BytesSpan = lw.fields.Span.Bytes;
+const Undecoded = lw.fields.Span.Undecoded;
+const Classed = lw.fields.Span.Classed;
+const Reserved = lw.fields.Reserved;
+const FloatBits = lw.fields.FloatBits;
+const Fourcc = lw.fields.Fourcc;
+const VersionWord = lw.fields.VersionWord;
 
 /// DRAFT: A section made of texts.
 pub const TextBlock = extern struct {

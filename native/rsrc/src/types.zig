@@ -3,15 +3,15 @@
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
-const Ref = lw.Ref;
-const Optional = lw.Optional;
-const Run = lw.Run;
+const Ref = lw.fields.Ref;
+const Optional = lw.fields.Optional;
+const Run = lw.fields.Run;
 const Meta = schema.Meta;
 const select = schema.select;
-const TextSpan = lw.Span.Text;
-const BytesSpan = lw.Span.Bytes;
-const Bool = schema.Bool;
-const Undecoded = lw.Span.Undecoded;
+const TextSpan = lw.fields.Span.Text;
+const BytesSpan = lw.fields.Span.Bytes;
+const Bool = lw.fields.Bool;
+const Undecoded = lw.fields.Span.Undecoded;
 
 /// DRAFT: One pool of type descriptors. Type index i of the pool is row types_first + i of `lw.Table.type`.
 pub const Pool = extern struct {

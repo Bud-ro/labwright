@@ -7,7 +7,7 @@ const codes = @import("../catalog/codes.zig");
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
 const Doc = lw.Doc;
-const Span = lw.Span;
+const Span = lw.fields.Span;
 const Encoding = lw.container.Summary.TextEncoding;
 const Basis = lw.container.Summary.TextEncodingBasis;
 

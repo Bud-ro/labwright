@@ -130,7 +130,7 @@ fn resizedOpaque(ctx: *Ctx) void {
         var begun: ?*internal.lw.Edit = null;
         if (internal.c.lw_edit_begin(doc, &begun) != .ok) law.oom();
         const e = begun.?;
-        var span: lw.Span = undefined;
+        var span: lw.fields.Span = undefined;
         if (internal.c.lw_edit_bytes(e, wanted.ptr, wanted.len, &span) != .ok) law.oom();
         copy[row].bytes = .{ .at = span.at, .len = span.len };
         if (internal.c.lw_edit_table(e, .@"opaque", copy.ptr, @intCast(copy.len)) != .ok) law.oom();

@@ -18,7 +18,7 @@ const storage = @import("../storage.zig");
 const texts_file = @import("texts.zig");
 const types = @import("../section/types.zig");
 const Doc = lw.Doc;
-const Span = lw.Span;
+const Span = lw.fields.Span;
 const Role = lw.catalog.Class.Role;
 const none = schema.none;
 const gpa = storage.gpa;
@@ -33,7 +33,7 @@ const transparent = struct {
 const rect_len = 8;
 const first_heap_type = 2;
 
-const no_colors: schema.Colors = .{ .background = .none, .foreground = .none, .content = .none, .chrome = .none };
+const no_colors: lw.fields.Colors = .{ .background = .none, .foreground = .none, .content = .none, .chrome = .none };
 
 const LabelState = enum(u8) { none, caption, short };
 
@@ -54,7 +54,7 @@ const Work = struct {
     dco: ?u32 = null,
     label: LabelState = .none,
     span: Span = .empty,
-    colors: schema.Colors = no_colors,
+    colors: lw.fields.Colors = no_colors,
     flags: ?u32 = null,
     short_text: u32 = 0,
     pre86_text_record: ?u32 = null,
@@ -303,7 +303,7 @@ fn walkHeap(b: *Builder, walk: *HeapWalk, first: u32, count: u32) error{OutOfMem
                         if (w.short_text == 0) w.short_text = rec.value;
                     }
                 } else {
-                    const which: ?*lw.Optional(u32) = if (id == .backgroundColor) &w.colors.background else if (id == .fgColor) &w.colors.foreground else if (id == .contentColor) &w.colors.content else if (id == chromeId(b.kind)) &w.colors.chrome else null;
+                    const which: ?*lw.fields.Optional(u32) = if (id == .backgroundColor) &w.colors.background else if (id == .fgColor) &w.colors.foreground else if (id == .contentColor) &w.colors.content else if (id == chromeId(b.kind)) &w.colors.chrome else null;
                     if (which) |c| {
                         if (c.* == .none) c.* = .from(rgb(value));
                     }
@@ -561,7 +561,7 @@ const Join = struct {
     top_types_count: u32 = 0,
     pool: lw.types.Pool = undefined,
 
-    fn resolve(j: Join, doc: *const Doc, idx: u32) lw.Optional(lw.Ref(.type)) {
+    fn resolve(j: Join, doc: *const Doc, idx: u32) lw.fields.Optional(lw.fields.Ref(.type)) {
         const ti = j.base + idx;
         if (ti < 0 or ti >= j.top_types_count) return .none;
         const pi = doc.held(.word)[j.top_types_first + @as(u32, @intCast(ti))].value;

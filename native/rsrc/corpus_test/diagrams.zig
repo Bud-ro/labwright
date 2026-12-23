@@ -284,7 +284,7 @@ const class_strict_static_vi_reference = law.class(0x103);
 const class_method_call = law.class(0x104);
 const class_method_call_alt = law.class(0x124);
 
-fn calleeKind(class: lw.catalog.Class.Code, kind: lw.Fourcc) bool {
+fn calleeKind(class: lw.catalog.Class.Code, kind: lw.fields.Fourcc) bool {
     if (kind == law.fourcc("IUVI")) return true;
     return switch (class) {
         class_polymorphic_vi_call => kind == law.fourcc("PUPV"),
@@ -471,7 +471,7 @@ fn constantElementsOwned(ctx: *Ctx) void {
                 if (x.integer < 0 or @as(u64, @intCast(x.integer)) != product) ctx.fail(.constant, at, "an element count of {d} for dimensions whose product is {d}", .{ x.integer, product });
                 const rowless = in_default.isSet(i) or (product > lw.diagram.Constant.element_rows_max and elementSize(ctx, x.type) != null);
                 if (x.elements.count != (if (rowless) 0 else product)) ctx.fail(.constant, at, "{d} elements for dimensions whose product is {d}", .{ x.elements.count, product });
-                const element: lw.Optional(lw.Ref(.type)) = if (law.num(x.type) < views.len) law.viewOf(views, x.type).element else .none;
+                const element: lw.fields.Optional(lw.fields.Ref(.type)) = if (law.num(x.type) < views.len) law.viewOf(views, x.type).element else .none;
                 for (x.elements.of(k), 0..) |e, j| {
                     if (e.type != element) ctx.fail(.constant, x.elements.nth(j), "an element of {d} of type {d}, not its element type {d}", .{ i, e.type, element });
                 }
@@ -538,7 +538,7 @@ fn numberSize(key: anytype) ?u64 {
 
 const boolean_code = 0x21;
 
-fn elementSize(ctx: *Ctx, array_type: lw.Optional(lw.Ref(.type))) ?u64 {
+fn elementSize(ctx: *Ctx, array_type: lw.fields.Optional(lw.fields.Ref(.type))) ?u64 {
     const types = ctx.rows(.type);
     const views = ctx.rows(.type_view);
     if (law.num(array_type) >= views.len) return null;
@@ -751,7 +751,7 @@ fn drawRowsGrouped(ctx: *Ctx) void {
     const done = ctx.worker.gpa.alloc(bool, o.len) catch law.oom();
     defer ctx.worker.gpa.free(done);
     @memset(done, false);
-    var root: lw.Optional(lw.Ref(.object)) = .none;
+    var root: lw.fields.Optional(lw.fields.Ref(.object)) = .none;
     var panels = false;
     for (ctx.rows(.draw), 0..) |d, i| {
         var r = d.object;
@@ -852,7 +852,7 @@ fn basicSnippetRoutesFinish(ctx: *Ctx) void {
     ctx.state.tallies.clearRetainingCapacity();
 }
 
-fn shownLabel(ctx: *Ctx, o: lw.Rows(.object), hidden: []const bool, r: lw.Optional(lw.Ref(.object))) ?u32 {
+fn shownLabel(ctx: *Ctx, o: lw.Rows(.object), hidden: []const bool, r: lw.fields.Optional(lw.fields.Ref(.object))) ?u32 {
     var it = law.children(lw.objects.Object, o, law.num(r));
     while (it.next()) |k| {
         if (o[k].heap != .diagram or o[k].class_code != law.named.text_label_class) continue;

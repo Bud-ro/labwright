@@ -12,12 +12,12 @@ const schema = @import("../schema.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
 const types = @import("types.zig");
-const Span = lw.Span;
-const Fourcc = lw.Fourcc;
+const Span = lw.fields.Span;
+const Fourcc = lw.fields.Fourcc;
 const Slot = lw.links.Part.Slot;
 const gpa = storage.gpa;
 const BodyWriter = types.BodyWriter;
-const VersionWord = lw.VersionWord;
+const VersionWord = lw.fields.VersionWord;
 
 pub const Name = struct { first: u32, count: u32 };
 
@@ -116,7 +116,7 @@ const Cursor = struct {
     padded: bool = false,
     first_part: usize = 0,
 
-    fn atLeast(c: *const Cursor, release: lw.VersionWord.Release) bool {
+    fn atLeast(c: *const Cursor, release: lw.fields.VersionWord.Release) bool {
         return c.version.atLeast(release);
     }
 

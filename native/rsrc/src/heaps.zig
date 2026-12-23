@@ -2,11 +2,11 @@
 
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
-const Ref = lw.Ref;
-const Run = lw.Run;
+const Ref = lw.fields.Ref;
+const Run = lw.fields.Run;
 const Meta = schema.Meta;
 const select = schema.select;
-const Undecoded = lw.Span.Undecoded;
+const Undecoded = lw.fields.Span.Undecoded;
 
 /// DRAFT: One heap: the records of a block diagram or a front panel.
 pub const Heap = extern struct {

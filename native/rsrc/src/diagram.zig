@@ -2,16 +2,16 @@
 
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
-const Ref = lw.Ref;
-const Optional = lw.Optional;
-const Run = lw.Run;
+const Ref = lw.fields.Ref;
+const Optional = lw.fields.Optional;
+const Run = lw.fields.Run;
 const Meta = schema.Meta;
 const select = schema.select;
-const TextSpan = lw.Span.Text;
-const BytesSpan = lw.Span.Bytes;
-const Reserved = schema.Reserved;
-const Rect = schema.Rect;
-const Point = schema.Point;
+const TextSpan = lw.fields.Span.Text;
+const BytesSpan = lw.fields.Span.Bytes;
+const Reserved = lw.fields.Reserved;
+const Rect = lw.fields.Rect;
+const Point = lw.fields.Point;
 
 /// DRAFT: One node of a diagram: a thing that data flows through.
 pub const Node = extern struct {

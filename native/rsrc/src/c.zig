@@ -224,16 +224,16 @@ pub const lw_doc = names(lw.Doc);
 /// DRAFT: An edit in progress, from lw_edit_begin to lw_edit_commit or lw_edit_abort.
 pub const lw_edit = names(lw.Edit);
 pub const lw_status = names(lw.Edit.Status);
-pub const lw_span = names(lw.Span);
+pub const lw_span = names(lw.fields.Span);
 /// DRAFT: Four characters held in a word, the first in the high byte: LVIN is 0x4C56494E.
-pub const lw_fourcc = names(lw.Fourcc);
+pub const lw_fourcc = names(lw.fields.Fourcc);
 /// DRAFT: The bits of an IEEE single-precision float. Read it in C by copying the bits into a float.
-pub const lw_float_bits = names(schema.FloatBits);
+pub const lw_float_bits = names(lw.fields.FloatBits);
 /// DRAFT: A LabVIEW version held in a word: the major version as a BCD byte in bits 24 to 31, the minor in
 /// bits 20 to 23, the patch in bits 16 to 19, the stage byte (lw_version_stage) in bits 8 to 15 and the
 /// build byte in bits 0 to 7. 0x08608001 is 8.6 release build 1.
-pub const lw_version_word = names(lw.VersionWord);
-pub const lw_version_stage = names(lw.VersionWord.Stage);
+pub const lw_version_word = names(lw.fields.VersionWord);
+pub const lw_version_stage = names(lw.fields.VersionWord.Stage);
 /// DRAFT: A type index: a type of a pool counted from 0, type index i being row types_first + i of
 /// LW_T_TYPE. The description's types_in of the row's table says which pool.
 pub const lw_type_index = names(lw.types.Index);
@@ -662,7 +662,7 @@ pub export fn lw_edit_begin(base: ?*const Doc, edit: ?*?*lw.Edit) callconv(.c) S
 /// the new document. Returns LW_STATUS_BAD_ARGUMENT for a null `edit` or `at`, or a null `bytes` with
 /// `len` above 0; LW_STATUS_TOO_LARGE when the pool would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY.
 /// After a failure, lw_edit_commit returns the same status.
-pub export fn lw_edit_bytes(edit: ?*lw.Edit, bytes: ?[*]const u8, len: usize, at: ?*lw.Span) callconv(.c) Status {
+pub export fn lw_edit_bytes(edit: ?*lw.Edit, bytes: ?[*]const u8, len: usize, at: ?*lw.fields.Span) callconv(.c) Status {
     const e = edit orelse return .bad_argument;
     const dst = at orelse return .bad_argument;
     const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .bad_argument)[0..len];

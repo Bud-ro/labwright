@@ -260,7 +260,7 @@ fn computeUndecoded(d: *Doc) Error!void {
     const value_field = schema.field(.record, .value);
     var out: std.ArrayList(lw.container.UndecodedRange) = .empty;
     defer out.deinit(gpa);
-    var section: ?lw.Ref(.section) = null;
+    var section: ?lw.fields.Ref(.section) = null;
     for (d.held(.extent)) |e| {
         if (e.table == .section and e.field_index == .none) section = .of(e.row.index());
         const field = e.field_index.value() orelse continue;

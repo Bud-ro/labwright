@@ -6,7 +6,7 @@ const rsrc = @import("../fixtures/rsrc.zig");
 const catalogText = rsrc.catalogText;
 
 test "the tag and type code catalogs are read with no document" {
-    try testing.expect(internal.c.lw_find(null, .tag, @backingInt(lw.Fourcc.of("VCTP"))) != lw.schema.none);
+    try testing.expect(internal.c.lw_find(null, .tag, @backingInt(lw.fields.Fourcc.of("VCTP"))) != lw.schema.none);
     try testing.expect(internal.c.lw_find(null, .type_code, 0xf1) != lw.schema.none);
     const classes = lw.catalog.rows(.class);
     try testing.expectEqual(1, internal.c.lw_find(null, .class, @as(u64, @backingInt(classes[1].heap)) << 16 | @backingInt(classes[1].code)));

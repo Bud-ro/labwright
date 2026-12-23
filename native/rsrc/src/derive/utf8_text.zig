@@ -8,7 +8,7 @@ const storage = @import("../storage.zig");
 const utf8 = @import("../text/utf8.zig");
 const Doc = lw.Doc;
 const Table = lw.Table;
-const Span = lw.Span;
+const Span = lw.fields.Span;
 const Encoding = lw.container.Summary.TextEncoding;
 const gpa = storage.gpa;
 

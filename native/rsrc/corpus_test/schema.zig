@@ -351,7 +351,7 @@ fn undecodedAccounted(ctx: *Ctx) void {
             var k: usize = 0;
             while (k < raw.len) : (k += info.row_size) {
                 for (info.fields) |f| {
-                    if (f.type == .undecoded) held_bytes += std.mem.bytesToValue(lw.Span.Bytes, raw[k + f.offset ..][0..@sizeOf(lw.Span.Bytes)]).len;
+                    if (f.type == .undecoded) held_bytes += std.mem.bytesToValue(lw.fields.Span.Bytes, raw[k + f.offset ..][0..@sizeOf(lw.fields.Span.Bytes)]).len;
                 }
             }
         }
@@ -385,7 +385,7 @@ fn catalogSpansInPool(ctx: *Ctx) void {
             for (0..items.len) |k| {
                 for (info.fields) |f| {
                     if (f.type != .text and f.type != .span) continue;
-                    const span = std.mem.bytesToValue(lw.Span.Catalog, raw[k * info.row_size + f.offset ..][0..@sizeOf(lw.Span.Catalog)]);
+                    const span = std.mem.bytesToValue(lw.fields.Span.Catalog, raw[k * info.row_size + f.offset ..][0..@sizeOf(lw.fields.Span.Catalog)]);
                     if (@as(u64, span.at) + span.len > pool_len) ctx.fail(t, k, "{s} {d}+{d} lies outside the catalog pool of {d} bytes", .{ f.name, span.at, span.len, pool_len });
                 }
             }

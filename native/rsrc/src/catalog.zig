@@ -8,12 +8,12 @@ const std = @import("std");
 const Table = lw.Table;
 const Meta = schema.Meta;
 const select = schema.select;
-const Bool = schema.Bool;
-const Reserved = schema.Reserved;
-const Point = schema.Point;
-const Span = lw.Span;
-const Size = schema.Size;
-const Fourcc = lw.Fourcc;
+const Bool = lw.fields.Bool;
+const Reserved = lw.fields.Reserved;
+const Point = lw.fields.Point;
+const Span = lw.fields.Span;
+const Size = lw.fields.Size;
+const Fourcc = lw.fields.Fourcc;
 
 /// DRAFT: The rows of catalog table `t`, valid for the life of the process.
 pub fn rows(comptime t: Table) lw.Rows(t) {
@@ -117,7 +117,7 @@ pub const Class = extern struct {
     };
 
     /// DRAFT: A class code. With its heap, it is the key of a row of `Table.class`.
-    pub const Code = lw.Key(.class, u16);
+    pub const Code = lw.fields.Key(.class, u16);
 };
 
 /// DRAFT: What the reader knows of one record id, in the id space of the record's shape and flags.
@@ -193,7 +193,7 @@ pub const TypeCode = extern struct {
     };
 
     /// DRAFT: A type code: the key of a row of `Table.type_code`.
-    pub const Key = lw.Key(.type_code, u8);
+    pub const Key = lw.fields.Key(.type_code, u8);
 
     /// DRAFT: What kind of data a type code stands for, as a viewer or a code generator sorts types.
     pub const Family = enum(u8) {

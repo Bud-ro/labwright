@@ -16,8 +16,8 @@ const Block = storage.Block;
 const Pool = storage.Pool;
 const Edit = @This();
 const Table = lw.Table;
-const Span = lw.Span;
-const Reserved = schema.Reserved;
+const Span = lw.fields.Span;
+const Reserved = lw.fields.Reserved;
 const Rule = lw.container.Rule;
 const RecordFlags = lw.heaps.Record.Flags;
 const gpa = storage.gpa;
@@ -439,7 +439,7 @@ fn heaps(doc: *const Doc) error{OutOfMemory}!?Refusal {
     return null;
 }
 
-fn recordRun(doc: *const Doc, run: lw.Run(.record), tail_span: lw.Span.Undecoded, encoding: heap.Encoding, stack: *std.ArrayList(u32)) error{OutOfMemory}!?Refusal {
+fn recordRun(doc: *const Doc, run: lw.fields.Run(.record), tail_span: lw.fields.Span.Undecoded, encoding: heap.Encoding, stack: *std.ArrayList(u32)) error{OutOfMemory}!?Refusal {
     const records = doc.held(.record);
     const items = doc.held(.item);
     const pool_len = doc.storedPool().len;

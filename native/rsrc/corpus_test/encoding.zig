@@ -7,7 +7,7 @@ const enc = internal.text.encoding;
 const utf8 = internal.text.utf8;
 const rows = law.rows;
 const Table = lw.Table;
-const Span = lw.Span.Bytes;
+const Span = lw.fields.Span.Bytes;
 
 const all_tables = std.enums.values(Table)[0..Table.count].*;
 

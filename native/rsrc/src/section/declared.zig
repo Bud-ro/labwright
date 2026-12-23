@@ -20,7 +20,7 @@ const variant = @import("variant.zig");
 const Tag = codes.Tag;
 const Builder = @import("../Builder.zig");
 const Table = lw.Table;
-const Span = lw.Span;
+const Span = lw.fields.Span;
 const gpa = storage.gpa;
 const BodyWriter = types.BodyWriter;
 
@@ -59,8 +59,8 @@ const picture = struct {
     const mng_header_len = 28;
     const ihdr = "IHDR";
     const mhdr = "MHDR";
-    const iend = lw.Fourcc.of("IEND");
-    const mend = lw.Fourcc.of("MEND");
+    const iend = lw.fields.Fourcc.of("IEND");
+    const mend = lw.fields.Fourcc.of("MEND");
 };
 
 const save_tail = struct {
@@ -97,14 +97,14 @@ const code = struct {
     const fixup_len = 3 * word;
     const list_head = 2 * word;
     const text_align = word;
-    const narrow = [_]lw.Fourcc{ .of("i386"), .of("m386") };
-    const wide = [_]lw.Fourcc{ .of("wx64"), .of("mx64"), .of("AM64") };
+    const narrow = [_]lw.fields.Fourcc{ .of("i386"), .of("m386") };
+    const wide = [_]lw.fields.Fourcc{ .of("wx64"), .of("mx64"), .of("AM64") };
     const narrow_width = 4;
     const wide_width = 8;
 
-    fn addressWidth(architecture: lw.Fourcc) ?usize {
-        if (std.mem.findScalar(lw.Fourcc, &narrow, architecture) != null) return narrow_width;
-        if (std.mem.findScalar(lw.Fourcc, &wide, architecture) != null) return wide_width;
+    fn addressWidth(architecture: lw.fields.Fourcc) ?usize {
+        if (std.mem.findScalar(lw.fields.Fourcc, &narrow, architecture) != null) return narrow_width;
+        if (std.mem.findScalar(lw.fields.Fourcc, &wide, architecture) != null) return wide_width;
         return null;
     }
 
@@ -375,7 +375,7 @@ fn read(comptime layout: Layout, r: *Cursor, b: *Builder, row: anytype) Error!vo
 
 const Head = struct { table: Table, row: u32 };
 
-const Context = struct { version: ?lw.VersionWord, steps: *u64 };
+const Context = struct { version: ?lw.fields.VersionWord, steps: *u64 };
 
 fn push(list: anytype, value: anytype) error{OutOfMemory}!u32 {
     const at: u32 = @intCast(list.items.len);
@@ -831,7 +831,7 @@ fn pictureDecode(b: *Builder, r: *Cursor, section: u32) Error!u32 {
     while (true) {
         const len = try r.int(.be32);
         const type_at = r.at;
-        const kind: lw.Fourcc = @fromBackingInt(try r.int(.be32));
+        const kind: lw.fields.Fourcc = @fromBackingInt(try r.int(.be32));
         const data = try r.span(len);
         if (try r.int(.be32) != crcOf(r.d[type_at .. r.at - word])) return error.Fault;
         try b.tables.picture_chunk.append(gpa, .{ .type = kind, .data = .of(data) });
@@ -1239,7 +1239,7 @@ fn codeEncode(w: Encoder, k: lw.sections.Code, at: u32) error{ OutOfMemory, Inva
     try textsEncode(w, k);
 }
 
-fn fixupsDecode(b: *Builder, t: *Cursor, fixups: *lw.Run(.code_fixup)) Error!void {
+fn fixupsDecode(b: *Builder, t: *Cursor, fixups: *lw.fields.Run(.code_fixup)) Error!void {
     const n = try t.int(.le32);
     if (n > t.left() / code.fixup_len) return error.Fault;
     fixups.* = .{ .first = .of(b.tables.code_fixup.items.len), .count = n };
@@ -1250,7 +1250,7 @@ fn fixupsDecode(b: *Builder, t: *Cursor, fixups: *lw.Run(.code_fixup)) Error!voi
     }
 }
 
-fn fixupsEncode(w: Encoder, fixups: lw.Run(.code_fixup)) error{ OutOfMemory, Invalid }!void {
+fn fixupsEncode(w: Encoder, fixups: lw.fields.Run(.code_fixup)) error{ OutOfMemory, Invalid }!void {
     try w.int(.le32, fixups.count);
     for (try w.slice(.code_fixup, fixups), fixups.first.index()..) |x, i| try w.element(.code_fixup, layouts.code_fixup, x, i);
 }
@@ -1419,7 +1419,7 @@ const Encoder = struct {
         try w.int(.be32, s.len);
         try w.span(s);
     }
-    fn slice(w: Encoder, comptime t: Table, run: lw.Run(t)) error{Invalid}![]const lw.Row(t) {
+    fn slice(w: Encoder, comptime t: Table, run: lw.fields.Run(t)) error{Invalid}![]const lw.Row(t) {
         const all = w.tb.get(t);
         if (@as(u64, run.first.index()) + run.count > all.len) return error.Invalid;
         return run.of(all);

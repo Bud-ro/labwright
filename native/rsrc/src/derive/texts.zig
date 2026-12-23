@@ -8,7 +8,7 @@ const lw = @import("../labwright_rsrc.zig");
 const ObjectGraph = @import("ObjectGraph.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
-const Span = lw.Span;
+const Span = lw.fields.Span;
 const Kind = lw.objects.Text.Kind;
 const gpa = storage.gpa;
 const none = lw.schema.none;
@@ -204,7 +204,7 @@ fn fontTable(doc: *const lw.Doc) ?lw.sections.FontTable {
     return null;
 }
 
-fn fontRow(table: ?lw.sections.FontTable, font_id: u32) lw.Optional(lw.Ref(.font)) {
+fn fontRow(table: ?lw.sections.FontTable, font_id: u32) lw.fields.Optional(lw.fields.Ref(.font)) {
     const t = table orelse return .none;
     const index = @as(u64, font_id) + font_id_bias;
     return if (index < t.fonts.count) .of(t.fonts.first.index() + @as(u32, @intCast(index))) else .none;
@@ -322,7 +322,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
         const own = runs_of[r];
         const first: u32 = @intCast(runs.items.len);
         for (w.runs.items[own.first..][0..own.count]) |run| try runs.append(gpa, .{ .start = run.start, .font = fontRow(table, run.font), .color = .from(run.color) });
-        const font: lw.Optional(lw.Ref(.font)) = if (own.count != 0) runs.items[first].font else .none;
+        const font: lw.fields.Optional(lw.fields.Ref(.font)) = if (own.count != 0) runs.items[first].font else .none;
         if (font.value()) |f| flags.bold = f.at(fonts).weight == bold_weight;
         try labels.append(gpa, .{ .object = .of(r), .owner = .of(@backingInt(o.parent)), .flags = flags, .font = font, .runs = .{ .first = .of(first), .count = own.count }, .part_role = .from(role_of[r]) });
     }

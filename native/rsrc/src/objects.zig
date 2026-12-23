@@ -3,16 +3,16 @@
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
-const Ref = lw.Ref;
-const Optional = lw.Optional;
-const Run = lw.Run;
+const Ref = lw.fields.Ref;
+const Optional = lw.fields.Optional;
+const Run = lw.fields.Run;
 const Meta = schema.Meta;
 const select = schema.select;
-const TextSpan = lw.Span.Text;
-const Bool = schema.Bool;
-const Reserved = schema.Reserved;
-const Rect = schema.Rect;
-const Colors = schema.Colors;
+const TextSpan = lw.fields.Span.Text;
+const Bool = lw.fields.Bool;
+const Reserved = lw.fields.Reserved;
+const Rect = lw.fields.Rect;
+const Colors = lw.fields.Colors;
 
 /// DRAFT: One object of a diagram or a panel: a node, a wire, a terminal, a control, a label. The key is the
 /// oid, which is unique across both heaps of a file.

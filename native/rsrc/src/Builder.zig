@@ -7,7 +7,7 @@ const std = @import("std");
 const storage = @import("storage.zig");
 const Builder = @This();
 const Table = lw.Table;
-const Span = lw.Span;
+const Span = lw.fields.Span;
 const Doc = lw.Doc;
 const Block = storage.Block;
 const Pool = storage.Pool;
@@ -84,7 +84,7 @@ pub fn begin(b: *const Builder, comptime t: Table) OpenRun(t) {
 pub fn OpenRun(comptime t: Table) type {
     return struct {
         first: u32,
-        pub fn end(o: @This(), b: *const Builder) lw.Run(t) {
+        pub fn end(o: @This(), b: *const Builder) lw.fields.Run(t) {
             return .{ .first = .of(o.first), .count = @intCast(@field(b.tables, @tagName(t)).items.len - o.first) };
         }
     };

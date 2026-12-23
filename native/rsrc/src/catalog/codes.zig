@@ -134,7 +134,7 @@ pub const TagName = enum {
 // zlinter-enable field_naming
 
 /// DRAFT: A section tag, as a section's `tag` holds it.
-pub const Tag = lw.Key(.tag, lw.Fourcc);
+pub const Tag = lw.fields.Key(.tag, lw.fields.Fourcc);
 
 /// DRAFT: The tag named `name`.
 pub fn tagOf(comptime name: TagName) Tag {

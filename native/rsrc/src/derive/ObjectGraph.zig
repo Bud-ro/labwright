@@ -26,7 +26,7 @@ const std = @import("std");
 const storage = @import("../storage.zig");
 const types = @import("../section/types.zig");
 const Doc = lw.Doc;
-const Span = lw.Span;
+const Span = lw.fields.Span;
 const gpa = storage.gpa;
 const none = lw.schema.none;
 
@@ -259,7 +259,7 @@ fn labelText(c: *const ObjectGraph, r: u32) []const u8 {
     return c.pool[s.at..][0..s.len];
 }
 
-pub fn trimmedLabelSpan(c: *const ObjectGraph, r: u32) lw.Span.Text {
+pub fn trimmedLabelSpan(c: *const ObjectGraph, r: u32) lw.fields.Span.Text {
     return .of(trimmedSpan(c, c.objects[r].label));
 }
 

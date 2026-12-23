@@ -12,9 +12,9 @@ const kind_lvin = law.fourcc("LVIN");
 const tag_bfal = law.tag("BFAL");
 const tag_gcdi = law.tag("GCDI");
 
-const Stage = lw.VersionWord.Stage;
+const Stage = lw.fields.VersionWord.Stage;
 
-fn stageNamed(version: lw.VersionWord) bool {
+fn stageNamed(version: lw.fields.VersionWord) bool {
     return switch (@as(Stage, @fromBackingInt(version.stage()))) {
         .development, .alpha, .beta, .release => true,
         _ => false,
@@ -672,7 +672,7 @@ fn codeListsFramed(ctx: *Ctx) void {
     }
 }
 
-fn fixupsInRegions(ctx: *Ctx, regions: []const lw.sections.CodeRegion, run: lw.Run(.code_fixup), bound: ?u32) void {
+fn fixupsInRegions(ctx: *Ctx, regions: []const lw.sections.CodeRegion, run: lw.fields.Run(.code_fixup), bound: ?u32) void {
     for (run.of(ctx.rows(.code_fixup)), law.num(run.first)..) |f, j| {
         if (f.region >= regions.len) {
             ctx.fail(.code_fixup, j, "region {d} of {d}", .{ f.region, regions.len });
@@ -715,7 +715,7 @@ fn codeRegionsFramed(ctx: *Ctx) void {
     }
 }
 
-fn callsFollowOpcode(ctx: *Ctx, regions: []const lw.sections.CodeRegion, run: lw.Run(.code_fixup)) void {
+fn callsFollowOpcode(ctx: *Ctx, regions: []const lw.sections.CodeRegion, run: lw.fields.Run(.code_fixup)) void {
     for (run.of(ctx.rows(.code_fixup)), law.num(run.first)..) |f, j| {
         if (f.unknown_0 != call_kind or f.region >= regions.len) continue;
         const bytes = ctx.bytes(regions[f.region].bytes);
@@ -836,7 +836,7 @@ fn guidOrZero(b: []const u8) bool {
 
 fn saveRecordGuids(ctx: *Ctx) void {
     for (ctx.rows(.save_record), 0..) |s, i| {
-        const spans = [_]lw.Span.Bytes{ s.unknown_52, s.unknown_80, s.unknown_120 };
+        const spans = [_]lw.fields.Span.Bytes{ s.unknown_52, s.unknown_80, s.unknown_120 };
         const names = [_][]const u8{ "unknown_52", "unknown_80", "unknown_120" };
         for (spans, names) |span, name| {
             if (span.len != 0 and !guidOrZero(ctx.bytes(span))) ctx.fail(.save_record, i, "{s} is {x}", .{ name, ctx.bytes(span) });

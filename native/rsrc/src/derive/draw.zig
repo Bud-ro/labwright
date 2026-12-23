@@ -18,7 +18,7 @@ const Rect = ObjectGraph.Rect;
 const Role = lw.catalog.Class.Role;
 const Flags = lw.objects.Draw.Flags;
 const Part = lw.objects.Draw.Part;
-const RowRect = schema.Rect(i32);
+const RowRect = lw.fields.Rect(i32);
 const gpa = storage.gpa;
 const none = schema.none;
 
@@ -667,7 +667,7 @@ fn arrowed(c: *const ObjectGraph, r: u32) bool {
 
 fn annotate(s: *const State, visible: []const bool, out: []lw.objects.Draw) error{OutOfMemory}!void {
     const c = s.graph;
-    var square: std.AutoHashMapUnmanaged(RowRect, lw.Ref(.wire)) = .empty;
+    var square: std.AutoHashMapUnmanaged(RowRect, lw.fields.Ref(.wire)) = .empty;
     defer square.deinit(gpa);
     for (s.wires.wires.items, visible, 0..) |w, v, wi| {
         if (!v) continue;

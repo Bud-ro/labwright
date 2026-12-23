@@ -2,15 +2,15 @@
 
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
-const Ref = lw.Ref;
-const Run = lw.Run;
+const Ref = lw.fields.Ref;
+const Run = lw.fields.Run;
 const Meta = schema.Meta;
 const select = schema.select;
-const TextSpan = lw.Span.Text;
-const BytesSpan = lw.Span.Bytes;
-const Bool = schema.Bool;
-const Undecoded = lw.Span.Undecoded;
-const Fourcc = lw.Fourcc;
+const TextSpan = lw.fields.Span.Text;
+const BytesSpan = lw.fields.Span.Bytes;
+const Bool = lw.fields.Bool;
+const Undecoded = lw.fields.Span.Undecoded;
+const Fourcc = lw.fields.Fourcc;
 
 /// DRAFT: One list of the file's links. The links of a list are consecutive rows, and the lists cover `lw.Table.link`
 /// in order.

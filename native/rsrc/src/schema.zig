@@ -8,12 +8,12 @@
 
 const lw = @import("labwright_rsrc.zig");
 const std = @import("std");
-const AnyRef = lw.AnyRef;
-const Fourcc = lw.Fourcc;
-const Optional = lw.Optional;
-const Span = lw.Span;
+const AnyRef = lw.fields.AnyRef;
+const FloatBits = lw.fields.FloatBits;
+const Fourcc = lw.fields.Fourcc;
+const Span = lw.fields.Span;
 const Table = lw.Table;
-const VersionWord = lw.VersionWord;
+const VersionWord = lw.fields.VersionWord;
 
 /// DRAFT: a row, or a uint32_t that has no value
 pub const none: u32 = std.math.maxInt(u32);
@@ -23,82 +23,6 @@ pub const no_table: u16 = std.math.maxInt(u16);
 
 /// DRAFT: a field index that has no value
 pub const no_field: u16 = std.math.maxInt(u16);
-
-/// DRAFT: A boolean held in an unsigned integer of `T`: 0 for false, 1 for true.
-pub fn Bool(T: type) type {
-    return packed struct(T) {
-        set: bool,
-        _: @Int(.unsigned, @bitSizeOf(T) - 1) = 0,
-
-        /// DRAFT: The integer the boolean is held in.
-        pub const boolean_in = T;
-    };
-}
-
-/// DRAFT: Padding that the file does not hold, and is zero.
-pub fn Reserved(T: type) type {
-    return enum(T) {
-        zero = 0,
-        _,
-    };
-}
-
-/// DRAFT: A rectangle as an array: left, top, right, bottom.
-pub fn Rect(T: type) type {
-    return extern struct {
-        left: T,
-        top: T,
-        right: T,
-        bottom: T,
-
-        /// DRAFT: The C header holds it as an array of its fields.
-        pub const CArray: type = T;
-    };
-}
-
-/// DRAFT: A point as an array: x, y.
-pub fn Point(T: type) type {
-    return extern struct {
-        x: T,
-        y: T,
-
-        /// DRAFT: The C header holds it as an array of its fields.
-        pub const CArray: type = T;
-    };
-}
-
-/// DRAFT: A size as an array: width, height.
-pub fn Size(T: type) type {
-    return extern struct {
-        width: T,
-        height: T,
-
-        /// DRAFT: The C header holds it as an array of its fields.
-        pub const CArray: type = T;
-    };
-}
-
-/// DRAFT: The colors of an object as an array: background, foreground, content, chrome; each 0x00RRGGBB
-/// or none.
-pub const Colors = extern struct {
-    background: Optional(u32),
-    foreground: Optional(u32),
-    content: Optional(u32),
-    chrome: Optional(u32),
-
-    /// DRAFT: The C header holds it as an array of its fields.
-    pub const CArray = Optional(u32);
-};
-
-/// DRAFT: The bits of an IEEE single-precision float.
-pub const FloatBits = enum(u32) {
-    _,
-
-    /// DRAFT: The float.
-    pub fn value(f: FloatBits) f32 {
-        return @bitCast(@backingInt(f));
-    }
-};
 
 /// DRAFT: What builds a derived table: the parse, with the stored tables, or one of the groups of tables
 /// that one call builds together, in the order `build_groups` lists them.
@@ -208,7 +132,7 @@ pub const Selection = struct {
         nothing,
         /// DRAFT: A row of the table its selector, a `Table` field, names; the field is an `AnyRef`.
         selected_table_row,
-        /// DRAFT: The first part of a key of its catalog table, whose next part its selector holds; the field is a `Key`.
+        /// DRAFT: The first part of a key of its catalog table, whose next part its selector holds; the field is a `lw.fields.Key`.
         next_key_part,
     };
 
@@ -455,11 +379,11 @@ pub const Form = union(enum) {
     int,
     /// DRAFT: `f32` or `f64`.
     float,
-    /// DRAFT: A boolean held in this integer (`Bool`).
+    /// DRAFT: A boolean held in this integer (`lw.fields.Bool`).
     boolean: type,
-    /// DRAFT: An unsigned integer with all ones for none (`Optional` of an integer).
+    /// DRAFT: An unsigned integer with all ones for none (`lw.fields.Optional` of an integer).
     nullable: type,
-    /// DRAFT: Padding of this integer that is zero (`Reserved`).
+    /// DRAFT: Padding of this integer that is zero (`lw.fields.Reserved`).
     reserved: type,
     /// DRAFT: `Fourcc`.
     fourcc,
@@ -475,15 +399,15 @@ pub const Form = union(enum) {
     any_row,
     /// DRAFT: A table: `Table`, or `Open(Table)`.
     table,
-    /// DRAFT: A key of a catalog table (`Key`).
+    /// DRAFT: A key of a catalog table (`lw.fields.Key`).
     key: struct { table: Table, int: type, fourcc: bool },
-    /// DRAFT: A row of a table (`Ref`, or `Optional` of one).
+    /// DRAFT: A row of a table (`lw.fields.Ref`, or `lw.fields.Optional` of one).
     ref: struct { table: Table, nullable: bool },
-    /// DRAFT: Rows of a table (`Run`).
+    /// DRAFT: Rows of a table (`lw.fields.Run`).
     run: Table,
     /// DRAFT: Bytes of a pool (`Span`).
     span: struct { kind: Span.Kind, pool: Span.Pool },
-    /// DRAFT: One element per name (`Rect`, `Point`, `Size`, `Colors`).
+    /// DRAFT: One element per name (`lw.fields.Rect`, `lw.fields.Point`, `lw.fields.Size`, `lw.fields.Colors`).
     array: struct { element: type, names: []const [:0]const u8 },
     /// DRAFT: An enumeration that names values.
     enumeration,

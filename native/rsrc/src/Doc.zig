@@ -13,7 +13,7 @@ const std = @import("std");
 const storage = @import("storage.zig");
 const Doc = @This();
 const Table = lw.Table;
-const Span = lw.Span;
+const Span = lw.fields.Span;
 const Refs = std.atomic.Value(u32);
 const Block = storage.Block;
 const Pool = storage.Pool;
@@ -74,7 +74,7 @@ pub fn release(doc: *const Doc) void {
 /// DRAFT: The document inside a section that holds a whole file, or null when the section holds none.
 /// The caller holds it, as it holds a document `parse` gives, and releases it; it stays valid after
 /// the outer document is released.
-pub fn open(doc: *const Doc, section: lw.Ref(.section)) ?*Doc {
+pub fn open(doc: *const Doc, section: lw.fields.Ref(.section)) ?*Doc {
     const found = doc.innerOf(@backingInt(section)) orelse return null;
     found.retain();
     return found;
@@ -124,7 +124,7 @@ pub fn bytes(doc: *const Doc, span: anytype) []const u8 {
 
 /// DRAFT: A text of this document's rows in UTF-8. It fails as `rows(.utf8_text)` does, the first time
 /// that table is computed.
-pub fn text(doc: *const Doc, span: lw.Span.Text) DeriveError![]const u8 {
+pub fn text(doc: *const Doc, span: lw.fields.Span.Text) DeriveError![]const u8 {
     const all = try doc.rows(.utf8_text);
     var lo: usize = 0;
     var hi: usize = all.len;
@@ -161,7 +161,7 @@ pub fn rowsBy(doc: *const Doc, comptime t: Table, comptime field: []const u8, va
 }
 
 /// DRAFT: The row of `t` whose key is `key`, or null.
-pub fn find(doc: *const Doc, comptime t: Table, key: schema.KeyOf(t)) DeriveError!?lw.Ref(t) {
+pub fn find(doc: *const Doc, comptime t: Table, key: schema.KeyOf(t)) DeriveError!?lw.fields.Ref(t) {
     return if (keys.find(t, try lazy.table(doc, t), schema.packKey(t, key))) |r| .of(r) else null;
 }
 

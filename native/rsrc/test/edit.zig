@@ -67,7 +67,7 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     try testing.expectEqual(lw.container.Rule.data_order, refusal.rule);
 
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_begin(base, &e));
-    var name: lw.Span = undefined;
+    var name: lw.fields.Span = undefined;
     try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_edit_bytes(e, "renamed", 7, &name));
     sections[1].data_order = 1;
     sections[1].name = .of(name);
