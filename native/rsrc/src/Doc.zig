@@ -3,8 +3,8 @@
 //! once, and it is freed by the last `release`. Every slice that `rows`, `rowBytes`, `pool`, `bytes` and
 //! `text` give stays valid until then.
 
+const container_emit = @import("container/emit.zig");
 const container_parse = @import("container/parse.zig");
-const emit_file = @import("container/emit.zig");
 const keys = @import("keys.zig");
 const lazy = @import("derive/lazy.zig");
 const lw = @import("labwright_rsrc.zig");
@@ -213,11 +213,11 @@ pub fn find(doc: *const Doc, comptime t: Table, key: schema.KeyOf(t)) DeriveErro
 /// that `parse` or an edit gives has. The bytes are allocated with `allocator` and belong to the
 /// caller, who frees them with `allocator.free`.
 pub fn emit(doc: *const Doc, allocator: std.mem.Allocator, form: EmitForm) EmitError![]u8 {
-    var p = try emit_file.plan(doc, form);
+    var p = try container_emit.plan(doc, form);
     defer p.deinit();
     const out = try allocator.alloc(u8, @intCast(p.total));
     errdefer allocator.free(out);
-    try emit_file.write(&p, out);
+    try container_emit.write(&p, out);
     return out;
 }
 
