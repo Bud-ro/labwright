@@ -62,7 +62,7 @@ void main() {
       await tester.runAsync(() async {
         for (final f in snippetCorpusPngs()) {
           final bytes = f.readAsBytesSync();
-          final document = documentOfBytes(bytes);
+          final document = documentOfPng(bytes);
           if (document == null) continue;
           final table = DiagramScene.of(document);
           final hasWatermark = document.rendersWatermark();

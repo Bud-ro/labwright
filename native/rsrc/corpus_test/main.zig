@@ -63,7 +63,7 @@ const Pass = struct {
         const bytes = std.Io.Dir.cwd().readFileAlloc(pass.io, path, w.gpa, .limited(max_file_bytes)) catch return;
         defer w.gpa.free(bytes);
         const t0 = w.now();
-        const parsed = lw.parse(bytes);
+        const parsed = if (std.ascii.endsWithIgnoreCase(path, ".png")) Doc.parsePng(bytes) else Doc.parse(bytes);
         _ = pass.parse_ns.fetchAdd(w.now() - t0, .monotonic);
         const status = if (parsed) |_| .ok else |e| internal.c.status(e);
         for (all, 0..) |*l, i| {

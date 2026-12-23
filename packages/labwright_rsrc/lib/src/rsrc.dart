@@ -231,13 +231,23 @@ final class LwDocument with _LwDocumentTables implements Finalizable {
     _releaser.attach(this, _doc.cast(), detach: this);
   }
 
-  /// Parses [bytes], an RSRC image or a PNG image that carries one. Throws an [LwException] with the status
-  /// `lw_parse` returns when it cannot.
-  factory LwDocument.parse(Uint8List bytes) {
+  /// Parses [bytes], the bytes of an RSRC file. Throws an [LwException] with the status `lw_parse` returns
+  /// when it cannot.
+  factory LwDocument.parse(Uint8List bytes) => _parsed(bytes, lwParse, 'lw_parse');
+
+  /// Parses the RSRC file that [bytes], a PNG image, carries. Throws an [LwException] with the status
+  /// `lw_parse_png` returns when it cannot.
+  factory LwDocument.parsePng(Uint8List bytes) => _parsed(bytes, lwParsePng, 'lw_parse_png');
+
+  static LwDocument _parsed(
+    Uint8List bytes,
+    int Function(Pointer<Uint8>, int, Pointer<Pointer<LwDocHandle>>) parse,
+    String operation,
+  ) {
     final input = malloc<Uint8>(bytes.isEmpty ? 1 : bytes.length);
     try {
       input.asTypedList(bytes.length).setAll(0, bytes);
-      _check(lwParse(input, bytes.length, _out.cast()), 'lw_parse');
+      _check(parse(input, bytes.length, _out.cast()), operation);
       return LwDocument._(_out.value.cast());
     } finally {
       malloc.free(input);

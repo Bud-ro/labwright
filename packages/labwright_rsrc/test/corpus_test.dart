@@ -17,7 +17,8 @@ void main() {
     for (final path in corpusViFiles().take(_sampled)) {
       final LwDocument doc;
       try {
-        doc = LwDocument.parse(File(path).readAsBytesSync());
+        final bytes = File(path).readAsBytesSync();
+        doc = path.toLowerCase().endsWith('.png') ? LwDocument.parsePng(bytes) : LwDocument.parse(bytes);
       } on LwException {
         continue;
       }

@@ -1,13 +1,14 @@
 //! DRAFT: A parsed or edited file: one block of rows per table, and the pools their spans point into. It is
-//! held by whoever `parse` or `open` gave it to, and by every `retain`; each holder releases it once, and it
-//! is freed by the last `release`. Every slice that `rows`, `rowBytes`, `pool`, `bytes` and `text` give stays
-//! valid until then.
+//! held by whoever `parse`, `parsePng` or `open` gave it to, and by every `retain`; each holder releases it
+//! once, and it is freed by the last `release`. Every slice that `rows`, `rowBytes`, `pool`, `bytes` and
+//! `text` give stays valid until then.
 
+const container_parse = @import("container/parse.zig");
 const emit_file = @import("container/emit.zig");
 const keys = @import("keys.zig");
 const lazy = @import("derive/lazy.zig");
 const lw = @import("labwright_rsrc.zig");
-const parse = @import("container/parse.zig").file;
+const png = @import("container/png.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
 const storage = @import("storage.zig");
@@ -20,7 +21,6 @@ const Pool = storage.Pool;
 const Inners = storage.Inners;
 const gpa = storage.gpa;
 
-const DeriveError = lw.DeriveError;
 const Rows = lw.Table.Rows;
 const row_align = lw.Table.row_align;
 
@@ -48,6 +48,49 @@ pub const EmitForm = enum(i32) {
     inflated,
     _,
 };
+
+/// DRAFT: Why `parse` and `parsePng` fail.
+pub const ParseError = error{ NotRsrc, Truncated, Damaged, TooLarge, OutOfMemory, NoFileInside };
+
+/// DRAFT: Why building a derived table fails: `error.OutOfMemory`, `error.TooLarge` when a table or the pool would pass
+/// 4 GiB, or `error.Damaged` when the stored tables do not describe a file. The C functions end the process here;
+/// Zig returns the error.
+pub const DeriveError = error{ OutOfMemory, TooLarge, Damaged };
+
+/// DRAFT: Why `emit` fails.
+pub const EmitError = error{ OutOfMemory, TooLarge, Damaged };
+
+/// DRAFT: Parses the bytes of an RSRC file into a new `Doc`, which keeps no reference to `file`. Fails with
+/// `error.NotRsrc`, `error.Truncated` or `error.Damaged` for bytes that are not a whole RSRC file, and with
+/// `error.TooLarge` when a size the file gives passes what the library will allocate, or the file 4 GiB.
+/// The caller holds the document and releases it.
+pub fn parse(file: []const u8) ParseError!*Doc {
+    return container_parse.readImage(file, .none, 0);
+}
+
+test parse {
+    const allocator = std.testing.allocator;
+    const file = @embedFile("minimal.syntheticvi");
+    const doc = try parse(file);
+    defer doc.release();
+    const section_rows = doc.rows(.section);
+    const summary = (try doc.rows(.summary))[0];
+    const name = try doc.text(summary.name);
+    const out = try doc.emit(allocator, .inflated);
+    defer allocator.free(out);
+    try std.testing.expectEqual(2, section_rows.len);
+    try std.testing.expectEqualStrings("a name", name);
+    try std.testing.expectEqualSlices(u8, file, out);
+}
+
+/// DRAFT: Parses the RSRC file that a PNG image carries in its niVI chunk, as `parse` parses one. Fails with
+/// `error.NotRsrc` for bytes that do not begin with the PNG signature, `error.NoFileInside` for a PNG image
+/// that has no niVI chunk, and `error.Truncated` or `error.Damaged` for a PNG image cut short or a chunk
+/// whose CRC does not match.
+pub fn parsePng(file: []const u8) ParseError!*Doc {
+    const image = try png.embedded(file);
+    return container_parse.readImage(image, .png, std.math.cast(u32, image.ptr - file.ptr) orelse return error.TooLarge);
+}
 
 /// DRAFT: What `Doc.rows` gives for `t`: the rows of a stored table, or of a derived one or an error.
 pub fn RowsOf(comptime t: Table) type {
@@ -169,7 +212,7 @@ pub fn find(doc: *const Doc, comptime t: Table, key: schema.KeyOf(t)) DeriveErro
 /// pass 4 GiB; `error.Damaged` when the stored tables do not describe a file, which no document
 /// that `parse` or an edit gives has. The bytes are allocated with `allocator` and belong to the
 /// caller, who frees them with `allocator.free`.
-pub fn emit(doc: *const Doc, allocator: std.mem.Allocator, form: EmitForm) lw.EmitError![]u8 {
+pub fn emit(doc: *const Doc, allocator: std.mem.Allocator, form: EmitForm) EmitError![]u8 {
     var p = try emit_file.plan(doc, form);
     defer p.deinit();
     const out = try allocator.alloc(u8, @intCast(p.total));

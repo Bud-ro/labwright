@@ -82,7 +82,7 @@
 //!   lw_fourcc) and an integer id. The sections of one tag form a block. A section may have a name,
 //!   and may be stored compressed with zlib. lw_file describes the container and says how it is laid
 //!   out; lw_section describes each section; LW_T_TAG documents every section tag the reader knows.
-//!   A file may also be carried in a PNG image, which lw_parse unwraps.
+//!   A file may also be carried in a PNG image, which lw_parse_png unwraps.
 //! Head rows and runs. Each section has exactly one head row: row lw_section.body of the table
 //!   lw_section.body_table. A section that the reader does not read has its head row in LW_T_OPAQUE.
 //!   A section that holds a whole RSRC file, such as an Express VI instance or a library member, has
@@ -152,7 +152,7 @@
 //!   catalog row are UTF-8.
 //! Pools and offsets. A span's `at` is an offset in the document's byte pool (lw_pool), not in the
 //!   file. LW_T_EXTENT places stored rows in the file lw_emit writes in the LW_EMIT_FORM_INFLATED
-//!   form. lw_coverage.stored_at places a section in the bytes given to lw_parse.
+//!   form. lw_coverage.stored_at places a section in the bytes given to lw_parse or lw_parse_png.
 //! Not understood. From the largest to the smallest grain: a section with its head row in
 //!   LW_T_OPAQUE (LW_T_FAULT says why when a reading failed); an undecoded span; a classed span; a
 //!   field whose role is not known. LW_T_COVERAGE counts the undecoded bytes of each section, and
@@ -173,7 +173,6 @@ const erased = @import("erased.zig");
 const keys = @import("keys.zig");
 const lazy = @import("derive/lazy.zig");
 const lw = @import("labwright_rsrc.zig");
-const parse_file = @import("container/parse.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
 const Doc = lw.Doc;
@@ -256,7 +255,7 @@ pub const lw_class_code_key = names(lw.catalog.Class.Code);
 /// returns no status says what it returns instead. lw_retain, lw_release and lw_edit_abort do nothing
 /// with a null pointer.
 ///
-/// Ownership. lw_parse and lw_edit_commit give a new document that holds one reference, which belongs
+/// Ownership. lw_parse, lw_parse_png and lw_edit_commit give a new document that holds one reference, which belongs
 /// to the caller. lw_retain adds a reference and lw_release drops one. The last lw_release frees the
 /// document. Every pointer obtained from a document (its rows, its pool, an inner document from
 /// lw_open) stays valid until the document is freed. Catalog rows and the catalog pool are static: they
@@ -268,12 +267,12 @@ pub const lw_class_code_key = names(lw.catalog.Class.Code);
 /// reference to a document while another thread still uses the document. An lw_edit must be used by
 /// one thread at a time.
 ///
-/// Memory. lw_parse, lw_emit and the edit functions return LW_STATUS_OUT_OF_MEMORY when memory runs
+/// Memory. lw_parse, lw_parse_png, lw_emit and the edit functions return LW_STATUS_OUT_OF_MEMORY when memory runs
 /// out. lw_rows, lw_find and lw_pool return no status. When building a derived table fails for them,
 /// because memory runs out, a table or pool would pass 4 GiB, or the stored tables do not describe a file, they end the process with a message on standard error.
 /// They never return a partial or empty table in place of a table they could not build.
 ///
-/// Cost. lw_parse reads every stored table. A derived table is built by the first call that needs it
+/// Cost. lw_parse and lw_parse_png read every stored table. A derived table is built by the first call that needs it
 /// and kept for the life of the document; lw_rows says which tables are built together. lw_find scans
 /// the table row by row.
 pub const contracts: Note = .heading;
@@ -482,7 +481,8 @@ pub const functions: Note = .heading;
 
 /// DRAFT: What the header says of each C function besides its prototype.
 pub const signatures: Signatures(@This()) = .{
-    .lw_parse = .{ .exposes = exposes("parse"), .roles = .{ .in, .{ .length_of = 0 }, .out }, .statuses = &.{ .not_rsrc, .no_file_inside, .truncated, .damaged, .too_large, .out_of_memory, .bad_argument } },
+    .lw_parse = .{ .exposes = exposes("Doc.parse"), .roles = .{ .in, .{ .length_of = 0 }, .out }, .statuses = &.{ .not_rsrc, .truncated, .damaged, .too_large, .out_of_memory, .bad_argument } },
+    .lw_parse_png = .{ .exposes = exposes("Doc.parsePng"), .roles = .{ .in, .{ .length_of = 0 }, .out }, .statuses = &.{ .not_rsrc, .no_file_inside, .truncated, .damaged, .too_large, .out_of_memory, .bad_argument } },
     .lw_rows = .{ .exposes = exposes("Doc.rows"), .roles = .{ .in, .in, .optional_out } },
     .lw_pool = .{ .exposes = exposes("Doc.pool"), .roles = .{ .in, .optional_out } },
     .lw_find = .{ .exposes = exposes("Doc.find"), .roles = .{ .in, .in, .in } },
@@ -499,15 +499,14 @@ pub const signatures: Signatures(@This()) = .{
     .lw_edit_abort = .{ .exposes = exposes("Edit.abort"), .roles = .{.consumed} },
 };
 
-/// DRAFT: Parses a file: an RSRC image, or a PNG image that carries one. On success *doc is a new document,
-/// and the caller holds its one reference. The document keeps no reference to `bytes`. A null `bytes`
-/// with `len` 0 is LW_STATUS_NOT_RSRC.
+/// DRAFT: Parses the bytes of an RSRC file. On success *doc is a new document, and the caller holds its one
+/// reference. The document keeps no reference to `bytes`. A null `bytes` with `len` 0 is
+/// LW_STATUS_NOT_RSRC.
 ///
-/// Returns LW_STATUS_NOT_RSRC, LW_STATUS_NO_FILE_INSIDE, LW_STATUS_TRUNCATED or LW_STATUS_DAMAGED for
-/// bytes that are not a whole RSRC file; LW_STATUS_TOO_LARGE when the RSRC image passes 4 GiB, its
-/// sections inflate to more than 256 MiB in all, or its pool would pass 4 GiB;
-/// LW_STATUS_OUT_OF_MEMORY; and LW_STATUS_BAD_ARGUMENT for a null `doc`, or a null `bytes` with `len`
-/// above 0. On failure *doc is null.
+/// Returns LW_STATUS_NOT_RSRC, LW_STATUS_TRUNCATED or LW_STATUS_DAMAGED for bytes that are not a whole
+/// RSRC file; LW_STATUS_TOO_LARGE when the RSRC image passes 4 GiB, its sections inflate to more than
+/// 256 MiB in all, or its pool would pass 4 GiB; LW_STATUS_OUT_OF_MEMORY; and LW_STATUS_BAD_ARGUMENT
+/// for a null `doc`, or a null `bytes` with `len` above 0. On failure *doc is null.
 ///
 /// Bytes after the end of the RSRC image are kept as a deviation (LW_RULE_TRAILING_BYTES). A section
 /// the reader cannot read does not fail the parse: its head row is in LW_T_OPAQUE. LW_T_FAULT holds a
@@ -517,7 +516,20 @@ pub export fn lw_parse(bytes: ?[*]const u8, len: usize, doc: ?*?*Doc) callconv(.
     const dst = doc orelse return .bad_argument;
     dst.* = null;
     const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .bad_argument)[0..len];
-    dst.* = parse_file.file(src) catch |e| return status(e);
+    dst.* = Doc.parse(src) catch |e| return status(e);
+    return .ok;
+}
+
+/// DRAFT: Parses the RSRC file that a PNG image carries in its niVI chunk, as lw_parse parses the bytes of
+/// one. Returns LW_STATUS_NOT_RSRC for bytes that do not begin with the PNG signature,
+/// LW_STATUS_NO_FILE_INSIDE for a PNG image with no niVI chunk, and LW_STATUS_TRUNCATED or
+/// LW_STATUS_DAMAGED for a PNG image cut short or a niVI chunk whose CRC does not match; otherwise it
+/// returns what lw_parse returns. lw_file.image_at gives where the RSRC image starts in `bytes`.
+pub export fn lw_parse_png(bytes: ?[*]const u8, len: usize, doc: ?*?*Doc) callconv(.c) Status {
+    const dst = doc orelse return .bad_argument;
+    dst.* = null;
+    const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .bad_argument)[0..len];
+    dst.* = Doc.parsePng(src) catch |e| return status(e);
     return .ok;
 }
 
@@ -710,7 +722,7 @@ pub export fn lw_edit_abort(edit: ?*lw.Edit) callconv(.c) void {
     if (edit) |e| e.abort();
 }
 
-fn fatal(e: lw.DeriveError, t: ?Table) noreturn {
+fn fatal(e: Doc.DeriveError, t: ?Table) noreturn {
     const what = switch (e) {
         error.OutOfMemory => "out of memory",
         error.TooLarge => "a table or pool past 4 GiB",
@@ -719,8 +731,8 @@ fn fatal(e: lw.DeriveError, t: ?Table) noreturn {
     std.debug.panic("labwright_rsrc: {s} while computing {s}", .{ what, if (t) |x| @tagName(x) else "the catalog pool" });
 }
 
-/// DRAFT: The `lw_status` that `lw_parse` returns for `e`.
-pub fn status(e: lw.ParseError) Status {
+/// DRAFT: The `lw_status` that `lw_parse` and `lw_parse_png` return for `e`.
+pub fn status(e: Doc.ParseError) Status {
     return switch (e) {
         error.OutOfMemory => .out_of_memory,
         error.TooLarge => .too_large,

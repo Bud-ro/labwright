@@ -11,7 +11,7 @@ test "the Zig API's open gives an owned document that outlives the outer one" {
     defer gpa.free(inner);
     const outer = try (Image{ .sections = &.{ .{ .tag = "VINS", .payload = "\x00\x00\x00\x01" }, .{ .tag = "VINS", .id = 1, .payload = inner } } }).build();
     defer gpa.free(outer);
-    const d = try lw.parse(outer);
+    const d = try lw.Doc.parse(outer);
     const nested = d.open(.of(1)) orelse return error.TestUnexpectedResult;
     defer nested.release();
     d.release();

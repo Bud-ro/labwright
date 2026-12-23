@@ -86,7 +86,10 @@ void main() {
         for (final file in corpusFiles(corpusVi, ext)) {
           final LwDocument doc;
           try {
-            doc = LwDocument.parse(file.readAsBytesSync());
+            final bytes = file.readAsBytesSync();
+            doc = ext == '.png'
+                ? LwDocument.parsePng(bytes)
+                : LwDocument.parse(bytes);
           } on LwException {
             continue;
           }

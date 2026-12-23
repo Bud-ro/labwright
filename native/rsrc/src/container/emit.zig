@@ -16,7 +16,7 @@ const Doc = lw.Doc;
 const Rule = lw.container.Rule;
 const gpa = storage.gpa;
 
-const Error = lw.EmitError;
+const Error = lw.Doc.EmitError;
 
 const word = parse.word;
 const info_head = parse.info.entries;

@@ -32,6 +32,9 @@ final class LwRefusalStruct extends Struct {
 @Native<Int32 Function(Pointer<Uint8>, Size, Pointer<Pointer<LwDocHandle>>)>(symbol: 'lw_parse')
 external int lwParse(Pointer<Uint8> bytes, int len, Pointer<Pointer<LwDocHandle>> doc);
 
+@Native<Int32 Function(Pointer<Uint8>, Size, Pointer<Pointer<LwDocHandle>>)>(symbol: 'lw_parse_png')
+external int lwParsePng(Pointer<Uint8> bytes, int len, Pointer<Pointer<LwDocHandle>> doc);
+
 @Native<Pointer<Void> Function(Pointer<LwDocHandle>, Uint16, Pointer<Uint32>)>(symbol: 'lw_rows')
 external Pointer<Void> lwRows(Pointer<LwDocHandle> doc, int table, Pointer<Uint32> count);
 

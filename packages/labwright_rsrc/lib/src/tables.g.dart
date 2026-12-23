@@ -27,7 +27,7 @@ enum LwStatus {
   /// The call succeeded.
   ok(0),
 
-  /// The bytes are not an RSRC file, nor a PNG image that carries one.
+  /// The bytes are not an RSRC file, or, for [LwDocument.parsePng], do not begin as a PNG image.
   notRsrc(1),
 
   /// A size passes what the reader will allocate: see the function.
@@ -2333,21 +2333,21 @@ mixin _LwDocumentTables {
   /// Offsets, sizes, the second copy of the header and all padding are not stored: [LwDocument.emit]
   /// works them out.
   ///
-  /// File layout: the RSRC image starts at imageAt of the bytes given to [LwDocument.parse]. Its first 32
-  /// bytes are the header. The first section starts at offset 32 of the image, plus the length of the
-  /// bytes of the deviation of rule [LwRule.dataLead] when there is one. The sections follow in
-  /// dataOrder. Each is a big-endian u32 length and that many stored bytes, then the bytes of the
-  /// section's deviation of rule [LwRule.sectionGap] when it has one, else zero bytes up to the next
-  /// offset of the image that is a multiple of 4. The info area starts where the last section's padding
-  /// ends; it holds a copy of the header, the block list, the section descriptors and the name table.
-  /// When [LwSectionRows.compressed] is 0, a section's stored bytes are its body. When it is 1, they are
-  /// a big-endian u32, the length of the body inflated, then a zlib stream (RFC 1950) that inflates to
-  /// the body; that word, the stream and the padding after them are not in the [LwEmitForm.inflated]
-  /// form. [LwSectionRows.compressed] says which a section is: the stored bytes are not to be sniffed.
-  /// Byte k of a section's body is byte at + 4 + k of the [LwEmitForm.inflated] emission, where
-  /// [LwExtentRows.at] is that of the section's row extent ([LwTable.extents]); a byte of a compressed
-  /// section has no stored position of its own. A document from [LwDocument.open] was parsed from its
-  /// section's inflated body.
+  /// File layout: the RSRC image starts at imageAt of the bytes given to [LwDocument.parse] or
+  /// [LwDocument.parsePng]. Its first 32 bytes are the header. The first section starts at offset 32 of
+  /// the image, plus the length of the bytes of the deviation of rule [LwRule.dataLead] when there is
+  /// one. The sections follow in dataOrder. Each is a big-endian u32 length and that many stored bytes,
+  /// then the bytes of the section's deviation of rule [LwRule.sectionGap] when it has one, else zero
+  /// bytes up to the next offset of the image that is a multiple of 4. The info area starts where the
+  /// last section's padding ends; it holds a copy of the header, the block list, the section descriptors
+  /// and the name table. When [LwSectionRows.compressed] is 0, a section's stored bytes are its body.
+  /// When it is 1, they are a big-endian u32, the length of the body inflated, then a zlib stream (RFC
+  /// 1950) that inflates to the body; that word, the stream and the padding after them are not in the
+  /// [LwEmitForm.inflated] form. [LwSectionRows.compressed] says which a section is: the stored bytes are
+  /// not to be sniffed. Byte k of a section's body is byte at + 4 + k of the [LwEmitForm.inflated]
+  /// emission, where [LwExtentRows.at] is that of the section's row extent ([LwTable.extents]); a byte of
+  /// a compressed section has no stored position of its own. A document from [LwDocument.open] was parsed
+  /// from its section's inflated body.
   LwFileRows get file => _table(LwTable.file, LwFileRows.rowSize, LwFileRows._);
 
   /// One section.
@@ -2732,7 +2732,7 @@ mixin _LwDocumentTables {
   /// and where single fields of it lie.
   ///
   /// [LwFileRows] describes the container's layout and how its offsets map to the bytes given to
-  /// [LwDocument.parse].
+  /// [LwDocument.parse] or [LwDocument.parsePng].
   ///
   /// Every stored row of the document has at least one extent of its own, whose field is [lwNoField]. It
   /// covers all that is written for the row, the length words and padding of its parts included. A row
@@ -6435,21 +6435,21 @@ enum LwPrimitive {
 /// Offsets, sizes, the second copy of the header and all padding are not stored: [LwDocument.emit]
 /// works them out.
 ///
-/// File layout: the RSRC image starts at imageAt of the bytes given to [LwDocument.parse]. Its first 32
-/// bytes are the header. The first section starts at offset 32 of the image, plus the length of the
-/// bytes of the deviation of rule [LwRule.dataLead] when there is one. The sections follow in
-/// dataOrder. Each is a big-endian u32 length and that many stored bytes, then the bytes of the
-/// section's deviation of rule [LwRule.sectionGap] when it has one, else zero bytes up to the next
-/// offset of the image that is a multiple of 4. The info area starts where the last section's padding
-/// ends; it holds a copy of the header, the block list, the section descriptors and the name table.
-/// When [LwSectionRows.compressed] is 0, a section's stored bytes are its body. When it is 1, they are
-/// a big-endian u32, the length of the body inflated, then a zlib stream (RFC 1950) that inflates to
-/// the body; that word, the stream and the padding after them are not in the [LwEmitForm.inflated]
-/// form. [LwSectionRows.compressed] says which a section is: the stored bytes are not to be sniffed.
-/// Byte k of a section's body is byte at + 4 + k of the [LwEmitForm.inflated] emission, where
-/// [LwExtentRows.at] is that of the section's row extent ([LwTable.extents]); a byte of a compressed
-/// section has no stored position of its own. A document from [LwDocument.open] was parsed from its
-/// section's inflated body.
+/// File layout: the RSRC image starts at imageAt of the bytes given to [LwDocument.parse] or
+/// [LwDocument.parsePng]. Its first 32 bytes are the header. The first section starts at offset 32 of
+/// the image, plus the length of the bytes of the deviation of rule [LwRule.dataLead] when there is
+/// one. The sections follow in dataOrder. Each is a big-endian u32 length and that many stored bytes,
+/// then the bytes of the section's deviation of rule [LwRule.sectionGap] when it has one, else zero
+/// bytes up to the next offset of the image that is a multiple of 4. The info area starts where the
+/// last section's padding ends; it holds a copy of the header, the block list, the section descriptors
+/// and the name table. When [LwSectionRows.compressed] is 0, a section's stored bytes are its body.
+/// When it is 1, they are a big-endian u32, the length of the body inflated, then a zlib stream (RFC
+/// 1950) that inflates to the body; that word, the stream and the padding after them are not in the
+/// [LwEmitForm.inflated] form. [LwSectionRows.compressed] says which a section is: the stored bytes are
+/// not to be sniffed. Byte k of a section's body is byte at + 4 + k of the [LwEmitForm.inflated]
+/// emission, where [LwExtentRows.at] is that of the section's row extent ([LwTable.extents]); a byte of
+/// a compressed section has no stored position of its own. A document from [LwDocument.open] was parsed
+/// from its section's inflated body.
 final class LwFileRows extends LwRows {
   LwFileRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -6475,9 +6475,10 @@ final class LwFileRows extends LwRows {
   /// Values: [LwWrapper].
   LwWrapper wrapper(int i) => LwWrapper.values[_u16[i * 8 + 5]];
 
-  /// Where the RSRC image starts in the bytes [LwDocument.parse] was given: 0 when unwrapped; in a PNG,
-  /// the start of the niVI chunk's data, whose type is the four bytes at imageAt - 4 and whose length is
-  /// the big-endian u32 at imageAt - 8; 0 for a document from [LwDocument.open].
+  /// Where the RSRC image starts in the bytes [LwDocument.parse] or [LwDocument.parsePng] was given: 0
+  /// when unwrapped; in a PNG, the start of the niVI chunk's data, whose type is the four bytes at
+  /// imageAt - 4 and whose length is the big-endian u32 at imageAt - 8; 0 for a document from
+  /// [LwDocument.open].
   int imageAt(int i) => _u32[i * 4 + 3];
 }
 
@@ -11074,7 +11075,7 @@ final class LwReferenceRows extends LwRows {
 /// and where single fields of it lie.
 ///
 /// [LwFileRows] describes the container's layout and how its offsets map to the bytes given to
-/// [LwDocument.parse].
+/// [LwDocument.parse] or [LwDocument.parsePng].
 ///
 /// Every stored row of the document has at least one extent of its own, whose field is [lwNoField]. It
 /// covers all that is written for the row, the length words and padding of its parts included. A row
@@ -12232,8 +12233,8 @@ final class LwCoverageRows extends LwRows {
   /// file, the sum of the inner document's counts, at most `inflatedLen`.
   int undecoded(int i) => _u32[i * 5 + 2];
 
-  /// Where its stored bytes start in the bytes [LwDocument.parse] was given, after the section's length
-  /// word, counting [LwFileRows.imageAt].
+  /// Where its stored bytes start in the bytes [LwDocument.parse] or [LwDocument.parsePng] was given,
+  /// after the section's length word, counting [LwFileRows.imageAt].
   ///
   /// For a document from [LwDocument.open], the offset in its section's inflated body. 0 for a document
   /// an edit made.

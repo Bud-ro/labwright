@@ -12,11 +12,8 @@ const data_at = 8;
 const checksum_len = 4;
 const min_chunk = data_at + checksum_len;
 
-pub fn hasSignature(file: []const u8) bool {
-    return std.mem.startsWith(u8, file, signature);
-}
-
-pub fn embedded(png: []const u8) error{ Truncated, Damaged, NoFileInside }![]const u8 {
+pub fn embedded(png: []const u8) error{ NotRsrc, Truncated, Damaged, NoFileInside }![]const u8 {
+    if (!std.mem.startsWith(u8, png, signature)) return error.NotRsrc;
     var at: u64 = signature.len;
     while (at + min_chunk <= png.len) {
         const start: usize = @intCast(at);

@@ -8,7 +8,6 @@ const gpa = testing.allocator;
 const rsrc = @import("../fixtures/rsrc.zig");
 const Image = rsrc.Image;
 const be = rsrc.be;
-const parseBytes = rsrc.parseBytes;
 const emitted = rsrc.emitted;
 
 test "a PNG carries the image in its niVI chunk" {
@@ -25,14 +24,18 @@ test "a PNG carries the image in its niVI chunk" {
         try out.appendSlice(gpa, c.data);
         try be(&out, std.hash.Crc32.hash(out.items[at..]));
     }
-    const d = try parseBytes(out.items);
+    var parsed: ?*Doc = null;
+    try testing.expectEqual(lw.Edit.Status.ok, internal.c.lw_parse_png(out.items.ptr, out.items.len, &parsed));
+    const d = parsed.?;
     defer d.release();
     try testing.expectEqual(lw.container.File.Wrapper.png, d.held(.file)[0].wrapper);
     const back = try emitted(d, .inflated);
     defer gpa.free(back);
     try testing.expectEqualSlices(u8, image, back);
     var none: ?*Doc = null;
-    try testing.expectEqual(lw.Edit.Status.truncated, internal.c.lw_parse(out.items.ptr, out.items.len - 13, &none));
+    try testing.expectEqual(lw.Edit.Status.not_rsrc, internal.c.lw_parse(out.items.ptr, out.items.len, &none));
+    try testing.expectEqual(lw.Edit.Status.not_rsrc, internal.c.lw_parse_png(image.ptr, image.len, &none));
+    try testing.expectEqual(lw.Edit.Status.truncated, internal.c.lw_parse_png(out.items.ptr, out.items.len - 13, &none));
     out.items[out.items.len - 20] ^= 1;
-    try testing.expectEqual(lw.Edit.Status.damaged, internal.c.lw_parse(out.items.ptr, out.items.len, &none));
+    try testing.expectEqual(lw.Edit.Status.damaged, internal.c.lw_parse_png(out.items.ptr, out.items.len, &none));
 }

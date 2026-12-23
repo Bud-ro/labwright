@@ -4,7 +4,7 @@ const testing = std.testing;
 
 test "the public root alone parses, reads every layer and emits" {
     const bytes = @embedFile("minimal.syntheticvi");
-    const doc = try lw.parse(bytes);
+    const doc = try lw.Doc.parse(bytes);
     defer doc.release();
     try testing.expectEqual(2, doc.rows(.section).len);
     const summary = (try doc.rows(.summary))[0];

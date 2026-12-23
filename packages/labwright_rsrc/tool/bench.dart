@@ -66,7 +66,7 @@ void main(List<String> args) {
       final bytes = File(path).readAsBytesSync();
       work.start();
       try {
-        final doc = LwDocument.parse(bytes);
+        final doc = path.toLowerCase().endsWith('.png') ? LwDocument.parsePng(bytes) : LwDocument.parse(bytes);
         parsed++;
         if (touching) {
           sum += objectsOnly ? touchObjects(doc) : touch(doc);

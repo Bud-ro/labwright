@@ -42,7 +42,7 @@ void main() {
   for (final entry in cases.entries) {
     testWidgets('${entry.key} painted text metrics', (tester) async {
       final f = snippetPng(entry.key);
-      final document = documentOfBytes(f.readAsBytesSync())!;
+      final document = documentOfPng(f.readAsBytesSync())!;
       final table = DiagramScene.of(document);
       final scene = BdScene(table)..recordPaintedText = true;
       await loadRealTextFont();

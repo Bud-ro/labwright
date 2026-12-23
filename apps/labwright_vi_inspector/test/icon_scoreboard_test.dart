@@ -39,7 +39,7 @@ void main() {
       for (final f in snippetCorpusPngs()) {
         final name = f.path.split('/').last;
         final bytes = f.readAsBytesSync();
-        final LwDocument? document = documentOfBytes(bytes);
+        final LwDocument? document = documentOfPng(bytes);
         if (document == null) continue;
         final table = DiagramScene.of(document);
         final version = ViOverview.of(document).versionText;

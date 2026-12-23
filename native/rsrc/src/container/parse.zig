@@ -1,7 +1,7 @@
-//! DRAFT: Reads a file into a new document. It finds the RSRC image, inside a PNG when one carries it, checks
-//! its header, block list and name table, and fills `file` and `section`, with a `deviation` row
-//! wherever the file breaks a rule. Each section body is inflated when compressed, then framed as a
-//! heap, read as an inner file, or kept as `opaque` for `section/adopt.zig` to decode.
+//! DRAFT: Reads an RSRC image into a new document. It checks the image's header, block list and name
+//! table, and fills `file` and `section`, with a `deviation` row wherever the file breaks a rule. Each
+//! section body is inflated when compressed, then framed as a heap, read as an inner file, or kept as
+//! `opaque` for `section/adopt.zig` to decode.
 
 const adopt = @import("../section/adopt.zig");
 const be16 = @import("../section/bytes.zig").be16;
@@ -9,7 +9,6 @@ const be32 = @import("../section/bytes.zig").be32;
 const Builder = @import("../Builder.zig");
 const heap = @import("../section/heap.zig");
 const lw = @import("../labwright_rsrc.zig");
-const png = @import("png.zig");
 const rules = @import("../rules.zig");
 const std = @import("std");
 const storage = @import("../storage.zig");
@@ -18,7 +17,6 @@ const Doc = lw.Doc;
 const gpa = storage.gpa;
 
 const Error = error{ NotRsrc, Truncated, Damaged, TooLarge, OutOfMemory };
-const FileError = lw.ParseError;
 
 pub const magic = "RSRC\r\n";
 pub const header_len = 32;
@@ -70,14 +68,6 @@ pub fn padLen(at: usize) usize {
     return (pad_unit - at % pad_unit) % pad_unit;
 }
 
-pub fn file(bytes: []const u8) FileError!*Doc {
-    if (png.hasSignature(bytes)) {
-        const image = try png.embedded(bytes);
-        return readImage(image, .png, std.math.cast(u32, image.ptr - bytes.ptr) orelse return error.TooLarge, 0);
-    }
-    return readImage(bytes, .none, 0, 0);
-}
-
 const Descriptor = struct { row: u32, sec_rel: u32, stored_at: u32, stored_len: u32, name_offset: u32 };
 
 const Scratch = struct {
@@ -92,7 +82,13 @@ const Scratch = struct {
     }
 };
 
-fn readImage(image: []const u8, wrapper: lw.container.File.Wrapper, image_at: u32, depth: u32) Error!*Doc {
+/// DRAFT: Reads the RSRC image `image` into a new document, whose file row records `wrapper` and `image_at`,
+/// where the image starts in the bytes the caller was given.
+pub fn readImage(image: []const u8, wrapper: lw.container.File.Wrapper, image_at: u32) Error!*Doc {
+    return readAtDepth(image, wrapper, image_at, 0);
+}
+
+fn readAtDepth(image: []const u8, wrapper: lw.container.File.Wrapper, image_at: u32, depth: u32) Error!*Doc {
     var b: Builder = .{};
     defer b.deinit();
     var scratch: Scratch = .{};
@@ -263,7 +259,7 @@ fn inflate(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, into: 
 
 fn nested(b: *Builder, body: []const u8, row: u32, depth: u32) Error!bool {
     if (depth >= max_depth) return false;
-    const inner = readImage(body, .none, 0, depth + 1) catch |e| switch (e) {
+    const inner = readAtDepth(body, .none, 0, depth + 1) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         error.NotRsrc, error.Truncated, error.Damaged, error.TooLarge => return false,
     };

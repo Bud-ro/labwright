@@ -138,7 +138,7 @@ fn storedBytesReproduce(ctx: *Ctx) void {
             defer gpa.free(out);
             break :blk (inflater.inflate(stored, out) catch law.oom()) and std.mem.eql(u8, out, body);
         } else if (s.body_table == .file) blk: {
-            const inner = lw.parse(stored) catch break :blk false;
+            const inner = lw.Doc.parse(stored) catch break :blk false;
             defer inner.release();
             const again = inner.emit(gpa, .inflated) catch law.oom();
             defer gpa.free(again);
@@ -335,13 +335,13 @@ pub const laws = [_]law.Spec{
     .{ .name = "number_values_end_their_rows", .statement = "the value of a number record holding bytes is the last `extent` bytes of its row's extent, big-endian", .needs = &.{ .extent, .record }, .check = numberValuesEndTheirRows },
     .{ .name = "section_ids_ascend", .statement = "the sections of one tag are listed with their ids ascending", .needs = &.{.section}, .check = sectionIdsAscend },
     .{ .name = "heap_sections_are_heaps", .statement = "every BDHb and FPHb section is read as a heap", .needs = &.{.section}, .check = heapSectionsAreHeaps },
-    .{ .name = "stored_bytes_reproduce", .statement = "for every section of a document lw_parse gave, the input bytes at its stored_at, after a length word that says stored_len, are its body, or, compressed, its inflated length and a zlib stream of it, or, holding a file, that file", .needs = &.{ .section, .coverage, .extent }, .check = storedBytesReproduce },
+    .{ .name = "stored_bytes_reproduce", .statement = "for every section of a document lw_parse or lw_parse_png gave, the input bytes at its stored_at, after a length word that says stored_len, are its body, or, compressed, its inflated length and a zlib stream of it, or, holding a file, that file", .needs = &.{ .section, .coverage, .extent }, .check = storedBytesReproduce },
     .{ .name = "sections_as_cataloged", .statement = "a section is held in the table its tag's row of LW_T_TAG names, or as opaque; the sections of each tag held otherwise equal the pinned table", .needs = &.{.section}, .reads = &.{.tag}, .check = sectionsAsCataloged, .key = .fourcc, .pins = &.{
         .{ .key = "STR ", .count = 54 },
         .{ .key = "VINS", .count = 340 },
     } },
     .{ .name = "opaque_faults_promised", .statement = "an opaque section has a fault exactly when its tag has a reading (its row of LW_T_TAG names a table other than LW_T_OPAQUE and LW_T_FILE) or its body is an RSRC image the library refused", .needs = &.{ .section, .fault, .@"opaque" }, .check = opaqueFaultsPromised },
-    .{ .name = "bytes_outside_bodies_reproduce", .statement = "the inflated emission of a document lw_parse gave, and of each file an uncompressed section of it holds, at any depth, holds the bytes of the RSRC image outside the sections' length words and bodies: the same bytes before the first section; after each section the zero padding to 4 bytes where the image has it, else the image's bytes; the same info block, but that each descriptor's offset names where its section is written; the info offset and data size of the emission's own layout where the image's were its own, else the image's; and the header copy as the emission's header where the image's copy was its header, else the image's copy", .needs = &.{ .file, .section, .coverage, .extent }, .check = bytesOutsideBodiesReproduce },
+    .{ .name = "bytes_outside_bodies_reproduce", .statement = "the inflated emission of a document lw_parse or lw_parse_png gave, and of each file an uncompressed section of it holds, at any depth, holds the bytes of the RSRC image outside the sections' length words and bodies: the same bytes before the first section; after each section the zero padding to 4 bytes where the image has it, else the image's bytes; the same info block, but that each descriptor's offset names where its section is written; the info offset and data size of the emission's own layout where the image's were its own, else the image's; and the header copy as the emission's header where the image's copy was its header, else the image's copy", .needs = &.{ .file, .section, .coverage, .extent }, .check = bytesOutsideBodiesReproduce },
     .{ .name = "files_open", .statement = "every section that holds a file opens as a document", .needs = &.{.section}, .check = filesOpen },
     .{ .name = "extents_nest", .statement = "the extents lie in the inflated emission and place stored rows that exist; the extents of rows ascend by start, the longer first at one start, and each lies inside every earlier one it overlaps; a field's extent is not empty, follows the field before it of its row, and lies inside its row's extent, or for a section after it", .needs = &.{ .extent, .file }, .reads_layer = .stored, .check = extentsNest },
 };

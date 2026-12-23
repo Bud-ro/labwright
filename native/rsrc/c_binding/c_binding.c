@@ -149,6 +149,8 @@ static void refused(bytes file) {
   EXPECT(lw_parse(file.p, file.len - 1, &d) == LW_STATUS_TRUNCATED && d == NULL);
   EXPECT(lw_parse(file.p, file.len, NULL) == LW_STATUS_BAD_ARGUMENT);
   EXPECT(lw_parse(NULL, 1, &d) == LW_STATUS_BAD_ARGUMENT);
+  EXPECT(lw_parse_png(file.p, file.len, &d) == LW_STATUS_NOT_RSRC && d == NULL);
+  EXPECT(lw_parse_png(NULL, 1, &d) == LW_STATUS_BAD_ARGUMENT);
   size_t len = 0;
   EXPECT(lw_emit(NULL, LW_EMIT_FORM_INFLATED, NULL, 0, &len) == LW_STATUS_BAD_ARGUMENT);
   d = parsed(file);

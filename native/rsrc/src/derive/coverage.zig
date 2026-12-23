@@ -100,7 +100,7 @@ fn unreadPayloads(doc: *const Doc, heap: u32, read_defaults: []const u32) u64 {
     return sum;
 }
 
-pub fn build(doc: *const Doc, lengths: []const u32, read_defaults: []const u32, comptime inner: fn (*const Doc, u32) lw.DeriveError!u64) lw.DeriveError![]lw.container.Coverage {
+pub fn build(doc: *const Doc, lengths: []const u32, read_defaults: []const u32, comptime inner: fn (*const Doc, u32) lw.Doc.DeriveError!u64) lw.Doc.DeriveError![]lw.container.Coverage {
     const sections = doc.held(.section);
     const reach = reachesUndecoded();
     const out = try gpa.alloc(lw.container.Coverage, sections.len);

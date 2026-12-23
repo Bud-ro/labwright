@@ -189,11 +189,20 @@ void _fillCache(Directory cache) {
 }
 
 /// Serves the two repositories' released indexes (as xz) and a minimal VI for anything else.
+final _pngOfNoPixels = () {
+  final end = Uint8List.fromList([0, 0, 0, 0, ...'IEND'.codeUnits, 0, 0, 0, 0]);
+  ByteData.sublistView(end).setUint32(8, crc32(end, 4, 8));
+  return Uint8List.fromList([...'\x89PNG\r\n\x1a\n'.codeUnits, ...end]);
+}();
+
 Future<Uint8List> Function(Uri) _github(
   Directory scratch,
   List<Uri> requested,
 ) => (url) async {
   requested.add(url);
+  if (url.path.endsWith('.png')) {
+    return spliceNiVi(_pngOfNoPixels, namedViImage('demo.vi'));
+  }
   if (!url.path.endsWith('index.sqlite.xz')) return namedViImage('demo.vi');
   final name = url.pathSegments[1];
   final file = File('${scratch.path}/$name.sqlite');

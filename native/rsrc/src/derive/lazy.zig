@@ -22,7 +22,7 @@ const Doc = lw.Doc;
 const Table = lw.Table;
 const Build = schema.Build;
 
-const Error = lw.DeriveError;
+const Error = lw.Doc.DeriveError;
 const ErasedRows = erased.Rows;
 
 const Once = struct {

@@ -28,7 +28,7 @@ void main() {
     final keysBySnippet = <String, Set<String>>{};
     await tester.runAsync(() async {
       for (final f in pngs) {
-        final table = tablesOfBytes(f.readAsBytesSync());
+        final table = tablesOfPng(f.readAsBytesSync());
         if (table == null) continue;
         final keys = <String>{};
         for (final o in table.objects) {

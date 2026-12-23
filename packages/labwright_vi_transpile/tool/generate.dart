@@ -61,8 +61,15 @@ void main(List<String> args) {
 
 final Map<String, LvViUnit?> _cache = <String, LvViUnit?>{};
 
-LvViUnit? _unitOf(File file, String fileName) =>
-    _cache.putIfAbsent(file.path, () => LvViUnit.parse(file.readAsBytesSync(), fileName: fileName, path: file.path));
+LvViUnit? _unitOf(File file, String fileName) => _cache.putIfAbsent(
+  file.path,
+  () => LvViUnit.parse(
+    file.readAsBytesSync(),
+    fileName: fileName,
+    path: file.path,
+    png: file.path.toLowerCase().endsWith('.png'),
+  ),
+);
 
 Map<String, File> _index(Directory root) {
   final found = <String, File>{};

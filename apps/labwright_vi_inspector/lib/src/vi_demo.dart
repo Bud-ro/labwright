@@ -15,15 +15,20 @@ class ViLoad {
 const String kNoEmbeddedViMessage =
     'This PNG carries no embedded VI (no niVI chunk) — only VI-snippet PNGs can be opened.';
 
-ViLoad openVi(Uint8List bytes) {
+ViLoad openVi(Uint8List bytes, {String? fileName}) {
+  final png = fileName?.toLowerCase().endsWith('.png') ?? false;
   try {
-    return ViLoad.ok(LwDocument.parse(bytes));
+    return ViLoad.ok(
+      png ? LwDocument.parsePng(bytes) : LwDocument.parse(bytes),
+    );
   } on LwException catch (e) {
     if (e.status == LwStatus.noFileInside) {
       return const ViLoad.failed(kNoEmbeddedViMessage);
     }
     return ViLoad.failed(
-      'Not a LabVIEW RSRC (.vi/.ctl) file: ${e.status.name}',
+      png
+          ? 'Not a VI-snippet PNG: ${e.status.name}'
+          : 'Not a LabVIEW RSRC (.vi/.ctl) file: ${e.status.name}',
     );
   }
 }

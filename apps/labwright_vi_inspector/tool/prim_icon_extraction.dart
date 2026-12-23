@@ -560,7 +560,7 @@ Future<PrimIconExtraction> extractPrimIcons(WidgetTester tester) async {
   final watermarkedKeys = <String>{};
   await tester.runAsync(() async {
     for (final f in pngs) {
-      final document = documentOfBytes(f.readAsBytesSync());
+      final document = documentOfPng(f.readAsBytesSync());
       if (document == null) continue;
       final table = DiagramScene.of(document);
       final watermarked = document.rendersWatermark();

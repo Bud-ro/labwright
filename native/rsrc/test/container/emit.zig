@@ -14,22 +14,22 @@ fn fixture(comptime name: []const u8) []const u8 {
 test "every fixture is read with no fault or deviation and is stored again byte for byte" {
     inline for (fixtures) |name| {
         const bytes = fixture(name);
-        const d = try lw.parse(bytes);
+        const d = try lw.Doc.parse(bytes);
         defer d.release();
         try testing.expectEqual(0, (try d.rows(.fault)).len);
         try testing.expectEqual(0, d.rows(.deviation).len);
         try expectStored(d, bytes);
     }
-    const minimal = try lw.parse(fixture("minimal"));
+    const minimal = try lw.Doc.parse(fixture("minimal"));
     defer minimal.release();
     try testing.expectEqualStrings("8.6", minimal.bytes(minimal.rows(.version)[0].version_text));
     try testing.expectEqualStrings("hi", minimal.bytes(minimal.rows(.text_block)[0].text));
     try testing.expectEqualStrings("a name", minimal.bytes(minimal.rows(.section)[1].name));
-    const compressed = try lw.parse(fixture("compressed"));
+    const compressed = try lw.Doc.parse(fixture("compressed"));
     defer compressed.release();
     try testing.expect(compressed.rows(.section)[0].compressed.set);
     try testing.expectEqualStrings("inflated text inflated text inflated text", compressed.bytes(compressed.rows(.text_block)[0].text));
-    const heap = try lw.parse(fixture("heap"));
+    const heap = try lw.Doc.parse(fixture("heap"));
     defer heap.release();
     const records = heap.rows(.record);
     try testing.expectEqual(3, records.len);
@@ -41,7 +41,7 @@ test "every fixture is read with no fault or deviation and is stored again byte 
     try testing.expectEqual(5, records[0].value);
     try testing.expectEqual(0x7f, records[1].value);
     try testing.expectEqualSlices(u8, &.{ 0xaa, 0xbb }, heap.pool()[records[2].value..][0..records[2].extent]);
-    const nested = try lw.parse(fixture("nested"));
+    const nested = try lw.Doc.parse(fixture("nested"));
     defer nested.release();
     const inner = nested.open(.of(0)) orelse return error.TestUnexpectedResult;
     defer inner.release();

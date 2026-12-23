@@ -110,7 +110,7 @@ Future<
 >
 perWireMaskGauge(WidgetTester tester, String pngName) async {
   final bytes = snippetPng(pngName).readAsBytesSync();
-  final document = documentOfBytes(bytes)!;
+  final document = documentOfPng(bytes)!;
   final table = DiagramScene.of(document);
   final scene = BdScene(table)..recordPaintedText = true;
   await loadRealTextFont();

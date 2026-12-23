@@ -108,26 +108,26 @@ extern "C" {
  * lw_fourcc) and an integer id. The sections of one tag form a block. A section may have a name, and
  * may be stored compressed with zlib. lw_file describes the container and says how it is laid out;
  * lw_section describes each section; LW_T_TAG documents every section tag the reader knows. A file may
- * also be carried in a PNG image, which lw_parse unwraps. Head rows and runs. Each section has exactly
- * one head row: row lw_section.body of the table lw_section.body_table. A section that the reader does
- * not read has its head row in LW_T_OPAQUE. A section that holds a whole RSRC file, such as an Express
- * VI instance or a library member, has body_table LW_T_FILE, and lw_open gives the document inside it.
- * A head row owns runs of rows in other tables: a heap owns its records, a type pool its types. The
- * rows of one owner are contiguous and in file order. Heaps and objects. The block diagram and the
- * front panel are each a heap: a stream of records (LW_T_RECORD) that nest into a tree. An object
- * record opens an object. Each object has an object id, its oid, unique within the file, and an object
- * class; LW_T_CLASS documents the class codes of each heap. The other records inside an object are its
- * attributes, lists and references, and LW_T_ATTRIBUTE documents their ids. LW_T_OBJECT is the tree of
- * the objects of both heaps. Types. Types are kept in type pools (LW_T_TYPE_POOL), and each type is a
- * row of LW_T_TYPE. A type index counts the types of one pool from 0: type index i of a pool is row
- * types_first + i. Some places hold a top-level position instead: a position counted from 1 in the
- * pool's top-level list, whose entries are type indices. LW_T_TYPE_VIEW resolves typedefs and lists the
- * members of clusters and the parameters of functions. Flattened values. A flattened value is a value
- * written as bytes by its type, the way the file stores default values, constants and variants. A span
- * of flattened bytes (lw_constant.raw, lw_data_slot.value, lw_variant.data) holds exactly the bytes the
- * file holds. The reader decodes values of the kinds lw_constant_kind names; it leaves other values
- * undecoded. File layout: a value is flattened by its type, big-endian. A packed word is a u16, or 4
- * bytes with the high bit set to carry the value in the low 31 bits.
+ * also be carried in a PNG image, which lw_parse_png unwraps. Head rows and runs. Each section has
+ * exactly one head row: row lw_section.body of the table lw_section.body_table. A section that the
+ * reader does not read has its head row in LW_T_OPAQUE. A section that holds a whole RSRC file, such as
+ * an Express VI instance or a library member, has body_table LW_T_FILE, and lw_open gives the document
+ * inside it. A head row owns runs of rows in other tables: a heap owns its records, a type pool its
+ * types. The rows of one owner are contiguous and in file order. Heaps and objects. The block diagram
+ * and the front panel are each a heap: a stream of records (LW_T_RECORD) that nest into a tree. An
+ * object record opens an object. Each object has an object id, its oid, unique within the file, and an
+ * object class; LW_T_CLASS documents the class codes of each heap. The other records inside an object
+ * are its attributes, lists and references, and LW_T_ATTRIBUTE documents their ids. LW_T_OBJECT is the
+ * tree of the objects of both heaps. Types. Types are kept in type pools (LW_T_TYPE_POOL), and each
+ * type is a row of LW_T_TYPE. A type index counts the types of one pool from 0: type index i of a pool
+ * is row types_first + i. Some places hold a top-level position instead: a position counted from 1 in
+ * the pool's top-level list, whose entries are type indices. LW_T_TYPE_VIEW resolves typedefs and lists
+ * the members of clusters and the parameters of functions. Flattened values. A flattened value is a
+ * value written as bytes by its type, the way the file stores default values, constants and variants. A
+ * span of flattened bytes (lw_constant.raw, lw_data_slot.value, lw_variant.data) holds exactly the
+ * bytes the file holds. The reader decodes values of the kinds lw_constant_kind names; it leaves other
+ * values undecoded. File layout: a value is flattened by its type, big-endian. A packed word is a u16,
+ * or 4 bytes with the high bit set to carry the value in the low 31 bits.
  *   - a number, a number with units, an enum or a boolean: the value, in the bytes lw_type_code.width
  *     gives;
  *   - a string, picture or tag: a u32 length and the bytes;
@@ -172,13 +172,13 @@ extern "C" {
  * found holds the text in UTF-8. When no row is found, the text is ASCII. lw_utf8_text.utf8 and every
  * text of a catalog row are UTF-8. Pools and offsets. A span's `at` is an offset in the document's byte
  * pool (lw_pool), not in the file. LW_T_EXTENT places stored rows in the file lw_emit writes in the
- * LW_EMIT_FORM_INFLATED form. lw_coverage.stored_at places a section in the bytes given to lw_parse.
- * Not understood. From the largest to the smallest grain: a section with its head row in LW_T_OPAQUE
- * (LW_T_FAULT says why when a reading failed); an undecoded span; a classed span; a field whose role is
- * not known. LW_T_COVERAGE counts the undecoded bytes of each section, and LW_T_UNDECODED_RANGE places
- * them and says why each counts. Neither counts classed bytes, nor fields whose role is not known.
- * Versions. A LabVIEW version is written major.minor, as 8.6 or 10.0. lw_version_word says how a
- * version word holds it. These versions change the layout of the file:
+ * LW_EMIT_FORM_INFLATED form. lw_coverage.stored_at places a section in the bytes given to lw_parse or
+ * lw_parse_png. Not understood. From the largest to the smallest grain: a section with its head row in
+ * LW_T_OPAQUE (LW_T_FAULT says why when a reading failed); an undecoded span; a classed span; a field
+ * whose role is not known. LW_T_COVERAGE counts the undecoded bytes of each section, and
+ * LW_T_UNDECODED_RANGE places them and says why each counts. Neither counts classed bytes, nor fields
+ * whose role is not known. Versions. A LabVIEW version is written major.minor, as 8.6 or 10.0.
+ * lw_version_word says how a version word holds it. These versions change the layout of the file:
  *   - 8.6: one type pool per file (the VCTP section) replaces the types each section carried; a label's
  *     text is in the heap, not in a TRec section; a diagram structure's bounds are added to its
  *     children's.
@@ -204,7 +204,7 @@ typedef struct lw_edit lw_edit;
 /* The outcome of a function that can fail. The functions take and return it as an int32_t. */
 typedef enum lw_status : int32_t {
   LW_STATUS_OK = 0,         /* the call succeeded */
-  LW_STATUS_NOT_RSRC = 1,   /* the bytes are not an RSRC file, nor a PNG image that carries one */
+  LW_STATUS_NOT_RSRC = 1,   /* the bytes are not an RSRC file, or, for lw_parse_png, do not begin as a PNG image */
   LW_STATUS_TOO_LARGE = 2,  /* a size passes what the reader will allocate: see the function */
   LW_STATUS_OUT_OF_MEMORY = 3, /* memory ran out */
   LW_STATUS_BUFFER_TOO_SMALL = 4, /* lw_emit: the buffer is smaller than the file, whose size *len holds */
@@ -274,11 +274,11 @@ typedef uint16_t lw_class_code_key;
  * returns no status says what it returns instead. lw_retain, lw_release and lw_edit_abort do nothing
  * with a null pointer.
  *
- * Ownership. lw_parse and lw_edit_commit give a new document that holds one reference, which belongs to
- * the caller. lw_retain adds a reference and lw_release drops one. The last lw_release frees the
- * document. Every pointer obtained from a document (its rows, its pool, an inner document from lw_open)
- * stays valid until the document is freed. Catalog rows and the catalog pool are static: they stay
- * valid for the life of the process.
+ * Ownership. lw_parse, lw_parse_png and lw_edit_commit give a new document that holds one reference,
+ * which belongs to the caller. lw_retain adds a reference and lw_release drops one. The last lw_release
+ * frees the document. Every pointer obtained from a document (its rows, its pool, an inner document
+ * from lw_open) stays valid until the document is freed. Catalog rows and the catalog pool are static:
+ * they stay valid for the life of the process.
  *
  * Threading. Every function may be called from any thread. lw_retain and lw_release are atomic. Any
  * number of threads may read one document at the same time, including first calls that build a derived
@@ -286,15 +286,15 @@ typedef uint16_t lw_class_code_key;
  * a document while another thread still uses the document. An lw_edit must be used by one thread at a
  * time.
  *
- * Memory. lw_parse, lw_emit and the edit functions return LW_STATUS_OUT_OF_MEMORY when memory runs out.
- * lw_rows, lw_find and lw_pool return no status. When building a derived table fails for them, because
- * memory runs out, a table or pool would pass 4 GiB, or the stored tables do not describe a file, they
- * end the process with a message on standard error. They never return a partial or empty table in place
- * of a table they could not build.
+ * Memory. lw_parse, lw_parse_png, lw_emit and the edit functions return LW_STATUS_OUT_OF_MEMORY when
+ * memory runs out. lw_rows, lw_find and lw_pool return no status. When building a derived table fails
+ * for them, because memory runs out, a table or pool would pass 4 GiB, or the stored tables do not
+ * describe a file, they end the process with a message on standard error. They never return a partial
+ * or empty table in place of a table they could not build.
  *
- * Cost. lw_parse reads every stored table. A derived table is built by the first call that needs it and
- * kept for the life of the document; lw_rows says which tables are built together. lw_find scans the
- * table row by row. */
+ * Cost. lw_parse and lw_parse_png read every stored table. A derived table is built by the first call
+ * that needs it and kept for the life of the document; lw_rows says which tables are built together.
+ * lw_find scans the table row by row. */
 
 /* ---- Reading -------------------------------------------------------------------------- */
 
@@ -380,8 +380,8 @@ typedef struct lw_refusal {
 
 /* ---- Tables --------------------------------------------------------------------------- */
 
-/* Every table, by number. Each value's comment names its row type. Every row type is a struct without
- * padding, laid out the same on every platform, whatever the table's layer. */
+/* Every table, by number. The rows of every table are structs without padding, laid out the same on
+ * every platform, whatever the table's layer. */
 typedef enum lw_table : uint16_t {
   /* STORED: the container */
   LW_T_FILE,                /* lw_file */
@@ -1379,9 +1379,9 @@ typedef struct lw_coverage {
                                LW_T_UNDECODED_RANGE, each counted for the reason lw_undecoded_why gives. A data
                                slot's value is framed by its entry's type and does not count. For a section that
                                holds a file, the sum of the inner document's counts, at most `inflated_len` */
-  uint32_t stored_at;       /* where its stored bytes start in the bytes lw_parse was given, after the section's
-                               length word, counting lw_file.image_at. For a document from lw_open, the offset in its
-                               section's inflated body. 0 for a document an edit made */
+  uint32_t stored_at;       /* where its stored bytes start in the bytes lw_parse or lw_parse_png was given, after
+                               the section's length word, counting lw_file.image_at. For a document from lw_open, the
+                               offset in its section's inflated body. 0 for a document an edit made */
   uint32_t stored_len;      /* how many stored bytes it has: its body, or for a compressed section the inflated
                                length word and the zlib stream (see lw_file); 0 for a document an edit made */
 } lw_coverage;
@@ -1429,7 +1429,7 @@ typedef struct lw_fault {
 
 /* Where one stored row lies in the file lw_emit writes in the LW_EMIT_FORM_INFLATED form, and where
  * single fields of it lie. lw_file describes the container's layout and how its offsets map to the
- * bytes given to lw_parse.
+ * bytes given to lw_parse or lw_parse_png.
  *
  * Every stored row of the document has at least one extent of its own, whose field is LW_NO_FIELD. It
  * covers all that is written for the row, the length words and padding of its parts included. A row
@@ -1504,28 +1504,29 @@ typedef enum lw_wrapper : uint16_t {
 /* The file as a whole; one row. Offsets, sizes, the second copy of the header and all padding are not
  * stored: lw_emit works them out.
  *
- * File layout: the RSRC image starts at image_at of the bytes given to lw_parse. Its first 32 bytes are
- * the header. The first section starts at offset 32 of the image, plus the length of the bytes of the
- * deviation of rule LW_RULE_DATA_LEAD when there is one. The sections follow in data_order. Each is a
- * big-endian u32 length and that many stored bytes, then the bytes of the section's deviation of rule
- * LW_RULE_SECTION_GAP when it has one, else zero bytes up to the next offset of the image that is a
- * multiple of 4. The info area starts where the last section's padding ends; it holds a copy of the
- * header, the block list, the section descriptors and the name table. When lw_section.compressed is 0,
- * a section's stored bytes are its body. When it is 1, they are a big-endian u32, the length of the
- * body inflated, then a zlib stream (RFC 1950) that inflates to the body; that word, the stream and the
- * padding after them are not in the LW_EMIT_FORM_INFLATED form. lw_section.compressed says which a
- * section is: the stored bytes are not to be sniffed. Byte k of a section's body is byte at + 4 + k of
- * the LW_EMIT_FORM_INFLATED emission, where lw_extent.at is that of the section's row extent
- * (LW_T_EXTENT); a byte of a compressed section has no stored position of its own. A document from
- * lw_open was parsed from its section's inflated body. */
+ * File layout: the RSRC image starts at image_at of the bytes given to lw_parse or lw_parse_png. Its
+ * first 32 bytes are the header. The first section starts at offset 32 of the image, plus the length of
+ * the bytes of the deviation of rule LW_RULE_DATA_LEAD when there is one. The sections follow in
+ * data_order. Each is a big-endian u32 length and that many stored bytes, then the bytes of the
+ * section's deviation of rule LW_RULE_SECTION_GAP when it has one, else zero bytes up to the next
+ * offset of the image that is a multiple of 4. The info area starts where the last section's padding
+ * ends; it holds a copy of the header, the block list, the section descriptors and the name table. When
+ * lw_section.compressed is 0, a section's stored bytes are its body. When it is 1, they are a
+ * big-endian u32, the length of the body inflated, then a zlib stream (RFC 1950) that inflates to the
+ * body; that word, the stream and the padding after them are not in the LW_EMIT_FORM_INFLATED form.
+ * lw_section.compressed says which a section is: the stored bytes are not to be sniffed. Byte k of a
+ * section's body is byte at + 4 + k of the LW_EMIT_FORM_INFLATED emission, where lw_extent.at is that
+ * of the section's row extent (LW_T_EXTENT); a byte of a compressed section has no stored position of
+ * its own. A document from lw_open was parsed from its section's inflated body. */
 typedef struct lw_file {
   lw_fourcc kind;       /* what the file is: LVIN a VI, LVCC a control, LVAR a library, LMNU a menu */
   lw_fourcc creator;    /* the program that wrote the file, as the header names it */
   uint16_t format;      /* the format version word of the header */
   lw_wrapper wrapper;   /* what the RSRC image was found inside; lw_emit writes the image alone */
-  uint32_t image_at;    /* where the RSRC image starts in the bytes lw_parse was given: 0 when unwrapped; in a PNG,
-                           the start of the niVI chunk's data, whose type is the four bytes at image_at - 4 and whose
-                           length is the big-endian u32 at image_at - 8; 0 for a document from lw_open */
+  uint32_t image_at;    /* where the RSRC image starts in the bytes lw_parse or lw_parse_png was given: 0 when
+                           unwrapped; in a PNG, the start of the niVI chunk's data, whose type is the four bytes at
+                           image_at - 4 and whose length is the big-endian u32 at image_at - 8; 0 for a document from
+                           lw_open */
 } lw_file;
 
 /* One section. The rows are in the order the file lists the sections, block by block. The key is the
@@ -3006,21 +3007,27 @@ typedef struct lw_primitive_terminal {
 
 /* ---- Functions ------------------------------------------------------------------------ */
 
-/* Parses a file: an RSRC image, or a PNG image that carries one. On success *doc is a new document, and
- * the caller holds its one reference. The document keeps no reference to `bytes`. A null `bytes` with
- * `len` 0 is LW_STATUS_NOT_RSRC.
+/* Parses the bytes of an RSRC file. On success *doc is a new document, and the caller holds its one
+ * reference. The document keeps no reference to `bytes`. A null `bytes` with `len` 0 is
+ * LW_STATUS_NOT_RSRC.
  *
- * Returns LW_STATUS_NOT_RSRC, LW_STATUS_NO_FILE_INSIDE, LW_STATUS_TRUNCATED or LW_STATUS_DAMAGED for
- * bytes that are not a whole RSRC file; LW_STATUS_TOO_LARGE when the RSRC image passes 4 GiB, its
- * sections inflate to more than 256 MiB in all, or its pool would pass 4 GiB; LW_STATUS_OUT_OF_MEMORY;
- * and LW_STATUS_BAD_ARGUMENT for a null `doc`, or a null `bytes` with `len` above 0. On failure *doc is
- * null.
+ * Returns LW_STATUS_NOT_RSRC, LW_STATUS_TRUNCATED or LW_STATUS_DAMAGED for bytes that are not a whole
+ * RSRC file; LW_STATUS_TOO_LARGE when the RSRC image passes 4 GiB, its sections inflate to more than
+ * 256 MiB in all, or its pool would pass 4 GiB; LW_STATUS_OUT_OF_MEMORY; and LW_STATUS_BAD_ARGUMENT for
+ * a null `doc`, or a null `bytes` with `len` above 0. On failure *doc is null.
  *
  * Bytes after the end of the RSRC image are kept as a deviation (LW_RULE_TRAILING_BYTES). A section the
  * reader cannot read does not fail the parse: its head row is in LW_T_OPAQUE. LW_T_FAULT holds a row
  * for that section when a reading was tried and failed. It holds none when the reader has no reading
  * for the section tag, or when a section of a tag that holds files holds no RSRC image. */
 LW_API lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc * *doc);
+
+/* Parses the RSRC file that a PNG image carries in its niVI chunk, as lw_parse parses the bytes of one.
+ * Returns LW_STATUS_NOT_RSRC for bytes that do not begin with the PNG signature,
+ * LW_STATUS_NO_FILE_INSIDE for a PNG image with no niVI chunk, and LW_STATUS_TRUNCATED or
+ * LW_STATUS_DAMAGED for a PNG image cut short or a niVI chunk whose CRC does not match; otherwise it
+ * returns what lw_parse returns. lw_file.image_at gives where the RSRC image starts in `bytes`. */
+LW_API lw_status lw_parse_png(const uint8_t *bytes, size_t len, lw_doc * *doc);
 
 /* The rows of one table, and their number in *count (`count` may be null). Cast the pointer to the
  * table's row type; it is aligned for that type. A table with no rows gives null and a count of 0, as

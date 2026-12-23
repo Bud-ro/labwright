@@ -10,7 +10,7 @@ test "the public module reads tables of every layer, texts in UTF-8 and the head
     const titl = [_]u8{ 4, 'C', 'a', 'f', 0xe9 };
     const img = try (Image{ .sections = &.{.{ .tag = "TITL", .payload = &titl }} }).build();
     defer gpa.free(img);
-    const d = try lw.parse(img);
+    const d = try lw.Doc.parse(img);
     defer d.release();
     try testing.expectEqual(1, d.rows(.file).len);
     const summary = (try d.rows(.summary))[0];

@@ -44,7 +44,7 @@ void main() {
       final coveredCensus = <String, Map<(int, int), int>>{};
       for (final f in pngs) {
         final bytes = f.readAsBytesSync();
-        final table = tablesOfBytes(bytes);
+        final table = tablesOfPng(bytes);
         if (table == null || table.isEmpty) continue;
         final scene = BdScene(table);
         final drawable = scene.drawable;

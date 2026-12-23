@@ -117,6 +117,7 @@ final _cNames = <String, String>{};
 final _snakeFields = <String>{};
 const _cFunctions = {
   'lw_parse': '[LwDocument.parse]',
+  'lw_parse_png': '[LwDocument.parsePng]',
   'lw_open': '[LwDocument.open]',
   'lw_emit': '[LwDocument.emit]',
   'lw_pool': '[LwDocument.pool]',

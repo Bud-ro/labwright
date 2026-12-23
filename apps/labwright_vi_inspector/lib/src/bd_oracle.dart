@@ -682,16 +682,16 @@ List<Rect> bdPrimIconStampRects(BdScene scene, BdRaster raster) {
   return out;
 }
 
-LwDocument? documentOfBytes(Uint8List bytes) {
+LwDocument? documentOfPng(Uint8List png) {
   try {
-    return LwDocument.parse(bytes);
+    return LwDocument.parsePng(png);
   } on LwException {
     return null;
   }
 }
 
-DiagramScene? tablesOfBytes(Uint8List? bytes) =>
-    switch (bytes == null ? null : documentOfBytes(bytes)) {
+DiagramScene? tablesOfPng(Uint8List? png) =>
+    switch (png == null ? null : documentOfPng(png)) {
       final document? => DiagramScene.of(document),
       null => null,
     };
@@ -713,7 +713,7 @@ const double kSnippetFrameInset = 1;
 const double kSnippetMinInterior = 8;
 
 bool isSnippetBytes(Uint8List bytes) {
-  final document = documentOfBytes(bytes);
+  final document = documentOfPng(bytes);
   if (document == null) return false;
   try {
     return document.file.length > 0 &&
@@ -1445,7 +1445,7 @@ class _BdOracleViewState extends State<BdOracleView>
 
   Future<_OracleData> _build() async {
     final bytes = widget.referenceBytes;
-    final document = bytes == null ? null : documentOfBytes(bytes);
+    final document = bytes == null ? null : documentOfPng(bytes);
     final table =
         widget.table ?? (document == null ? null : DiagramScene.of(document));
     if (table == null || table.isEmpty) {

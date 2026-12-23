@@ -134,7 +134,7 @@ void main() {
       for (final f in pngs) {
         final name = f.path.split('/').last;
         final bytes = f.readAsBytesSync();
-        final document = documentOfBytes(bytes)!;
+        final document = documentOfPng(bytes)!;
         final table = DiagramScene.of(document);
         final scene = BdScene(table);
         final icons = loadPrimIcons();
@@ -194,7 +194,7 @@ void main() {
         final name = f.path.split('/').last;
         final (want, caseOid, floor) = expected[name]!;
         final bytes = f.readAsBytesSync();
-        final table = tablesOfBytes(bytes)!;
+        final table = tablesOfPng(bytes)!;
         final scene = BdScene(table);
         final icons = loadPrimIcons();
         Future<(BdRaster, BdOracleResult)> render(GlobalHatchOffset off) async {
@@ -292,7 +292,7 @@ void main() {
       for (final f in pngs) {
         final name = f.path.split('/').last;
         final bytes = f.readAsBytesSync();
-        final table = tablesOfBytes(bytes)!;
+        final table = tablesOfPng(bytes)!;
         final scene = BdScene(table);
         final icons = loadPrimIcons();
         final raster = (await rasteriseBlockDiagram(
@@ -370,7 +370,7 @@ void main() {
         final name = f.path.split('/').last;
         final (wantBlack, wantError, caseOid, floor) = expected[name]!;
         final bytes = f.readAsBytesSync();
-        final table = tablesOfBytes(bytes)!;
+        final table = tablesOfPng(bytes)!;
         final scene = BdScene(table);
         expect(
           scene.errorCaseOids,
@@ -592,7 +592,7 @@ void main() {
       await tester.runAsync(() async {
         for (final f in pngs) {
           final png = f.readAsBytesSync();
-          final table = tablesOfBytes(png);
+          final table = tablesOfPng(png);
           expect(table, isNotNull, reason: f.path);
           final scene = BdScene(table!);
           final raster = (await rasteriseBlockDiagram(

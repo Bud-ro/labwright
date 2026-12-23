@@ -1,7 +1,7 @@
 //! DRAFT: Reads and writes RSRC files, such as LabVIEW VI files, and derives from them what a program
 //! needs to show or convert one.
 //!
-//! `parse` reads a file into a `Doc`, and its example shows the whole path. A `Doc` is immutable
+//! `Doc.parse` reads a file into a `Doc`, and its example shows the whole path. A `Doc` is immutable
 //! tables of fixed-size rows over one byte pool: `Table` names the tables, each in one `Table.Layer`.
 //! `Doc.rows` reads a table, `Doc.emit` writes the file back, and an `Edit` makes a new `Doc` from
 //! replaced stored tables.
@@ -9,27 +9,33 @@
 //! The rows, and the enumerations and flags of their fields, are declared one namespace per subject:
 //! `container`, `sections`, `heaps`, `objects`, `types`, `links`, `diagram` and `catalog`.
 
-const parse_file = @import("container/parse.zig");
-const std = @import("std");
-
-/// DRAFT: How a table is declared, and what the declarations say of each table: at compile time
-/// (`schema.of`), and at run time (`schema.describe`).
-pub const schema = @import("schema.zig");
-
+/// DRAFT: The rows of what the reader knows of the format without a file, and the functions that read them.
 pub const catalog = @import("catalog.zig");
+/// DRAFT: The rows of the file around the sections: the file, its sections, its summary, and what the reader could not read.
 pub const container = @import("container.zig");
+/// DRAFT: The rows of the block diagram: nodes, terminals, wires, structures, frames and constants.
 pub const diagram = @import("diagram.zig");
+/// DRAFT: A parsed file: parse one, read its tables, and write it back.
 pub const Doc = @import("Doc.zig");
+/// DRAFT: An edit that makes a new document from a parsed one by replacing whole stored tables.
 pub const Edit = @import("Edit.zig");
+/// DRAFT: The types that the fields of rows are declared with: row references, runs, spans, keys and words.
 pub const fields = @import("fields.zig");
+/// DRAFT: The rows of the heaps of a file: heaps, records and items.
 pub const heaps = @import("heaps.zig");
+/// DRAFT: The rows of the links of a file: the other files it names and how it names them.
 pub const links = @import("links.zig");
+/// DRAFT: The rows of the objects of the heaps: controls, labels, texts and drawing.
 pub const objects = @import("objects.zig");
+/// DRAFT: How a table is declared, and what the declarations say of each table at compile time and at run time.
+pub const schema = @import("schema.zig");
+/// DRAFT: The rows of the bodies of the sections the reader decodes, one row struct per kind of section.
 pub const sections = @import("sections.zig");
+/// DRAFT: The rows of the types of a file: type pools, type maps, data spaces and the view of each type.
 pub const types = @import("types.zig");
 
-/// DRAFT: Every table, by number. Each value's comment names its row type. Every row type is a struct without
-/// padding, laid out the same on every platform, whatever the table's layer.
+/// DRAFT: Every table, by number. The rows of every table are structs without padding, laid out the same on
+/// every platform, whatever the table's layer.
 pub const Table = enum(u16) {
     file,
     section,
@@ -174,41 +180,6 @@ pub const Table = enum(u16) {
         return []align(row_align) const Row(t);
     }
 };
-
-/// DRAFT: Why `parse` fails.
-pub const ParseError = error{ NotRsrc, Truncated, Damaged, TooLarge, OutOfMemory, NoFileInside };
-
-/// DRAFT: Why building a derived table fails: `error.OutOfMemory`, `error.TooLarge` when a table or the pool would pass
-/// 4 GiB, or `error.Damaged` when the stored tables do not describe a file. The C functions end the process here;
-/// Zig returns the error.
-pub const DeriveError = error{ OutOfMemory, TooLarge, Damaged };
-
-/// DRAFT: Why `Doc.emit` fails.
-pub const EmitError = error{ OutOfMemory, TooLarge, Damaged };
-
-/// DRAFT: Parses a file, an RSRC image or a PNG image that carries one, into a new `Doc`, which keeps no
-/// reference to `bytes`. Fails with `error.NotRsrc`, `error.NoFileInside`, `error.Truncated` or
-/// `error.Damaged` for bytes that are not a whole RSRC file, and with `error.TooLarge` when a size the
-/// file gives passes what the library will allocate, or the file 4 GiB. The caller holds the document
-/// and releases it.
-pub fn parse(bytes: []const u8) ParseError!*Doc {
-    return parse_file.file(bytes);
-}
-
-test parse {
-    const allocator = std.testing.allocator;
-    const bytes = @embedFile("minimal.syntheticvi");
-    const doc = try parse(bytes);
-    defer doc.release();
-    const section_rows = doc.rows(.section);
-    const summary = (try doc.rows(.summary))[0];
-    const name = try doc.text(summary.name);
-    const out = try doc.emit(allocator, .inflated);
-    defer allocator.free(out);
-    try std.testing.expectEqual(2, section_rows.len);
-    try std.testing.expectEqualStrings("a name", name);
-    try std.testing.expectEqualSlices(u8, bytes, out);
-}
 
 test {
     _ = Doc;

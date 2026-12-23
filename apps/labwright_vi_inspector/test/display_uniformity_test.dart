@@ -134,7 +134,7 @@ void main() {
       final icons = loadPrimIcons();
       var stamps = 0;
       for (final f in pngs) {
-        final table = tablesOfBytes(f.readAsBytesSync());
+        final table = tablesOfPng(f.readAsBytesSync());
         if (table == null) continue;
         for (final o in table.drawn) {
           final b = o.bounds;
@@ -212,7 +212,7 @@ void main() {
     await loadRealTextFont();
     await tester.runAsync(() async {
       final bytes = f.readAsBytesSync();
-      final table = tablesOfBytes(bytes)!;
+      final table = tablesOfPng(bytes)!;
       final scene = BdScene(table);
       final drawable = scene.drawable;
       final wires = table.wires;
@@ -883,7 +883,7 @@ void main() {
             .whereType<File>()
             .firstWhere((f) => f.path.endsWith('/$name.png'));
         final bytes = file.readAsBytesSync();
-        final table = tablesOfBytes(bytes)!;
+        final table = tablesOfPng(bytes)!;
         final phaseScene = BdScene(table);
         final drawable = phaseScene.drawable;
         final wires = table.wires;

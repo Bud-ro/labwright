@@ -38,7 +38,7 @@ void main() {
           orElse: () => fail('no snippet named $name in the corpus'),
         );
         final bytes = file.readAsBytesSync();
-        final scene = BdScene(tablesOfBytes(bytes)!);
+        final scene = BdScene(tablesOfPng(bytes)!);
         final raster = (await rasteriseBlockDiagram(
           scene.table,
           primIcons: icons,

@@ -3,7 +3,8 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwClassRole;
+import 'package:labwright_rsrc/labwright_rsrc.dart'
+    show LwClassRole, LwDocument;
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
@@ -492,9 +493,9 @@ void main() {
     testWidgets('BD view renders a corpus VI; objects within their frame', (
       tester,
     ) async {
-      final table = tablesOfBytes(
-        File('${corpusVi.path}/$rel').readAsBytesSync(),
-      )!;
+      final table = DiagramScene.of(
+        LwDocument.parse(File('${corpusVi.path}/$rel').readAsBytesSync()),
+      );
 
       await tester.binding.setSurfaceSize(const Size(1200, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));

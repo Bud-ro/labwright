@@ -92,10 +92,10 @@ class LvViUnit {
 
   final LwDocument doc;
 
-  static LvViUnit? parse(Uint8List bytes, {required String fileName, String? path}) {
+  static LvViUnit? parse(Uint8List bytes, {required String fileName, String? path, bool png = false}) {
     final LwDocument doc;
     try {
-      doc = LwDocument.parse(bytes);
+      doc = png ? LwDocument.parsePng(bytes) : LwDocument.parse(bytes);
     } on LwException {
       return null;
     }

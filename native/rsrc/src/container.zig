@@ -20,8 +20,8 @@ const Fourcc = lw.fields.Fourcc;
 /// DRAFT: The file as a whole; one row. Offsets, sizes, the second copy of the header and all padding are
 /// not stored: `lw.Doc.emit` works them out.
 ///
-/// File layout: the RSRC image starts at image_at of the bytes given to `lw.parse`. Its first 32 bytes are
-/// the header. The first section starts at offset 32 of the image, plus the length of the bytes of the
+/// File layout: the RSRC image starts at image_at of the bytes given to `lw.Doc.parse` or `lw.Doc.parsePng`. Its first
+/// 32 bytes are the header. The first section starts at offset 32 of the image, plus the length of the bytes of the
 /// deviation of rule `Rule.data_lead` when there is one. The sections follow in data_order. Each is a
 /// big-endian u32 length and that many stored bytes, then the bytes of the section's deviation of rule
 /// `Rule.section_gap` when it has one, else zero bytes up to the next offset of the image that is a
@@ -43,9 +43,10 @@ pub const File = extern struct {
     format: u16,
     /// DRAFT: what the RSRC image was found inside; `lw.Doc.emit` writes the image alone
     wrapper: Wrapper,
-    /// DRAFT: where the RSRC image starts in the bytes `lw.parse` was given: 0 when unwrapped; in a PNG, the
-    /// start of the niVI chunk's data, whose type is the four bytes at image_at - 4 and whose
-    /// length is the big-endian u32 at image_at - 8; 0 for a document from `lw.Doc.open`
+    /// DRAFT: where the RSRC image starts in the bytes `lw.Doc.parse` or `lw.Doc.parsePng` was
+    /// given: 0 when unwrapped; in a PNG, the start of the niVI chunk's data, whose type is the
+    /// four bytes at image_at - 4 and whose length is the big-endian u32 at image_at - 8; 0 for a
+    /// document from `lw.Doc.open`
     image_at: u32,
 
     pub const meta: Meta(File) = .{
@@ -408,9 +409,9 @@ pub const Coverage = extern struct {
     /// is framed by its entry's type and does not count. For a section that holds a file, the sum of
     /// the inner document's counts, at most `inflated_len`
     undecoded: u32,
-    /// DRAFT: where its stored bytes start in the bytes `lw.parse` was given, after the section's length
-    /// word, counting `File.image_at`. For a document from `lw.Doc.open`, the offset in its section's
-    /// inflated body. 0 for a document an edit made
+    /// DRAFT: where its stored bytes start in the bytes `lw.Doc.parse` or `lw.Doc.parsePng` was
+    /// given, after the section's length word, counting `File.image_at`. For a document from
+    /// `lw.Doc.open`, the offset in its section's inflated body. 0 for a document an edit made
     stored_at: u32,
     /// DRAFT: how many stored bytes it has: its body, or for a compressed section the inflated length word
     /// and the zlib stream (see `File`); 0 for a document an edit made
@@ -467,7 +468,7 @@ pub const UndecodedRange = extern struct {
 
 /// DRAFT: Where one stored row lies in the file `lw.Doc.emit` writes in the `lw.Doc.EmitForm.inflated` form, and where
 /// single fields of it lie. `File` describes the container's layout and how its offsets map to the
-/// bytes given to `lw.parse`.
+/// bytes given to `lw.Doc.parse` or `lw.Doc.parsePng`.
 ///
 /// Every stored row of the document has at least one extent of its own, whose field is `schema.no_field`. It
 /// covers all that is written for the row, the length words and padding of its parts included. A row

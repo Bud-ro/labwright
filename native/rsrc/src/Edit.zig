@@ -32,7 +32,7 @@ failed: ?Status = null,
 pub const Status = enum(i32) {
     /// DRAFT: the call succeeded
     ok = 0,
-    /// DRAFT: the bytes are not an RSRC file, nor a PNG image that carries one
+    /// DRAFT: the bytes are not an RSRC file, or, for `Doc.parsePng`, do not begin as a PNG image
     not_rsrc = 1,
     /// DRAFT: a size passes what the reader will allocate: see the function
     too_large = 2,
@@ -50,7 +50,7 @@ pub const Status = enum(i32) {
     truncated = 7,
     /// DRAFT: the bytes begin as an RSRC file, or a PNG image that carries one, but what follows does not
     /// hold together: an offset or count points where nothing can be, or a checksum does not match.
-    /// `Doc.emit`: stored tables that do not describe a file, which no document from `lw.parse` or
+    /// `Doc.emit`: stored tables that do not describe a file, which no document from `Doc.parse` or
     /// `commit` has
     damaged = 8,
     /// DRAFT: a null pointer where one is needed, or a value the function does not take: see the function
@@ -79,7 +79,7 @@ pub fn begin(base: *const Doc) error{OutOfMemory}!*Edit {
 }
 
 test begin {
-    const base = try lw.parse(@embedFile("minimal.syntheticvi"));
+    const base = try Doc.parse(@embedFile("minimal.syntheticvi"));
     defer base.release();
     const edit = try begin(base);
     var copy = base.rows(.section)[0..2].*;

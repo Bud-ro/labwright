@@ -59,7 +59,7 @@ test "bytes that are not an image are refused" {
     }
     try testing.expectEqual(lw.Edit.Status.not_rsrc, internal.c.lw_parse(null, 0, &d));
     for (1..parse.magic.len + 1) |n| try testing.expectEqual(lw.Edit.Status.truncated, internal.c.lw_parse(parse.magic.ptr, n, &d));
-    try testing.expectEqual(lw.Edit.Status.no_file_inside, internal.c.lw_parse(png.signature.ptr, png.signature.len, &d));
+    try testing.expectEqual(lw.Edit.Status.no_file_inside, internal.c.lw_parse_png(png.signature.ptr, png.signature.len, &d));
     const image = try (Image{ .sections = &.{.{ .tag = "XTXT", .payload = "cut" }} }).build();
     defer gpa.free(image);
     try testing.expectEqual(lw.Edit.Status.truncated, internal.c.lw_parse(image.ptr, image.len - 1, &d));

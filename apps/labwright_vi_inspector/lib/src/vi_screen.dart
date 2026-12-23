@@ -72,10 +72,19 @@ final class _Opened {
   final LwSharedDocument? shared;
 }
 
-Future<_Opened> _openOffUi(Uint8List? bytes, String? viPath, int levelsUp) =>
-    Isolate.run(() => _open(bytes, viPath, levelsUp));
+Future<_Opened> _openOffUi(
+  Uint8List? bytes,
+  String? fileName,
+  String? viPath,
+  int levelsUp,
+) => Isolate.run(() => _open(bytes, fileName, viPath, levelsUp));
 
-_Opened _open(Uint8List? bytes, String? viPath, int levelsUp) {
+_Opened _open(
+  Uint8List? bytes,
+  String? fileName,
+  String? viPath,
+  int levelsUp,
+) {
   final Uint8List data;
   if (bytes != null) {
     data = bytes;
@@ -88,7 +97,7 @@ _Opened _open(Uint8List? bytes, String? viPath, int levelsUp) {
       return _Opened.failed('Could not read $viPath: ${e.message}');
     }
   }
-  final load = openVi(data);
+  final load = openVi(data, fileName: fileName);
   final doc = load.document;
   if (doc == null) return _Opened.failed(load.error!);
   try {
@@ -152,10 +161,16 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     String source, {
     Uint8List? bytes,
     String? viPath,
+    String? fileName,
     int levelsUp = kSubViLevelsUp,
   }) async {
     final ticket = ++_opening;
-    final opened = await _openOffUi(bytes, viPath, levelsUp);
+    final opened = await _openOffUi(
+      bytes,
+      fileName ?? viPath,
+      viPath,
+      levelsUp,
+    );
     if (!mounted || ticket != _opening) {
       if (opened.shared case final shared?) {
         LwDocument.receive(shared).dispose();
@@ -257,7 +272,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     try {
       final bytes = await widget.fetchBytes(url);
       if (!mounted) return;
-      await _load('GitHub: $label', bytes: bytes);
+      await _load('GitHub: $label', bytes: bytes, fileName: url.path);
     } catch (e) {
       if (!mounted) return;
       setState(() {

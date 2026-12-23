@@ -134,7 +134,7 @@ void main() {
     await loadRealTextFont();
     await tester.runAsync(() async {
       final bytes = snippetPng('crc8.png').readAsBytesSync();
-      final scene = BdScene(tablesOfBytes(bytes)!);
+      final scene = BdScene(tablesOfPng(bytes)!);
       final raster = (await rasteriseBlockDiagram(
         scene.table,
         primIcons: loadPrimIcons(),

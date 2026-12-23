@@ -18,7 +18,7 @@ test "the declared sections read into text blocks, words, a version, an icon and
         .{ .tag = "ICON", .payload = &icon },
     } }).build();
     defer gpa.free(image);
-    const d = try lw.parse(image);
+    const d = try lw.Doc.parse(image);
     defer d.release();
     try expectStored(d, image);
     const s = d.rows(.section);

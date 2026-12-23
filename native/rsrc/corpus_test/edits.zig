@@ -164,7 +164,7 @@ fn checkSections(ctx: *Ctx, before: []const u8, after: []const u8, edited: u32, 
 }
 
 fn checkReparse(ctx: *Ctx, image: []const u8, edited: u32, how: Resize) void {
-    const again = lw.parse(image) catch return ctx.fail(.section, edited, "a {s} body emits a file that does not parse", .{@tagName(how)});
+    const again = lw.Doc.parse(image) catch return ctx.fail(.section, edited, "a {s} body emits a file that does not parse", .{@tagName(how)});
     defer again.release();
     const second = Image.of(ctx, again) orelse return ctx.fail(.section, edited, "a {s} body re-parses to a document that does not emit", .{@tagName(how)});
     defer second.free(ctx);

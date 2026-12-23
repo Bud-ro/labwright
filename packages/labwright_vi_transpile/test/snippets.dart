@@ -4,7 +4,8 @@ import '../../../tool/corpus.dart';
 
 export '../../../tool/corpus.dart';
 
-LvViUnit snippetUnit(String name) => LvViUnit.parse(snippetPng('$name.png').readAsBytesSync(), fileName: '$name.vi')!;
+LvViUnit snippetUnit(String name) =>
+    LvViUnit.parse(snippetPng('$name.png').readAsBytesSync(), fileName: '$name.vi', png: true)!;
 
 LwDocument snippetDoc(String name) => snippetUnit(name).doc;
 
