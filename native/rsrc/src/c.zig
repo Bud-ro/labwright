@@ -356,6 +356,8 @@ pub const lw_fault = names(lw.Fault);
 pub const lw_extent = names(lw.Extent);
 pub const lw_undecoded_why = names(lw.UndecodedRange.Why);
 pub const lw_undecoded_range = names(lw.UndecodedRange);
+pub const lw_derived_word = names(lw.DerivedWord);
+pub const lw_derived_text = names(lw.DerivedText);
 
 /// DRAFT: STORED: the container
 pub const stored_the_container: Note = .heading;
@@ -365,9 +367,7 @@ pub const lw_section = names(lw.Section);
 pub const lw_opaque = names(lw.Opaque);
 pub const lw_deviation = names(lw.Deviation);
 pub const lw_word = names(lw.Word);
-pub const lw_derived_word = names(lw.DerivedWord);
 pub const lw_text = names(lw.Text);
-pub const lw_derived_text = names(lw.DerivedText);
 
 /// DRAFT: STORED: the heaps
 pub const stored_the_heaps: Note = .heading;

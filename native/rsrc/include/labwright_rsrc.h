@@ -457,12 +457,8 @@ typedef enum lw_table : uint16_t {
   LW_T_CONSTANT,            /* lw_constant */
   LW_T_CONTROL,             /* lw_control */
   LW_T_DRAW,                /* lw_draw */
-
-  /* STORED: the container */
   LW_T_DERIVED_WORD,        /* lw_derived_word */
   LW_T_DERIVED_TEXT,        /* lw_derived_text */
-
-  /* DERIVED: where to start */
   LW_T_LINK_NAME,           /* lw_link_name */
   LW_T_LINK_PATH,           /* lw_link_path */
   LW_T_TYPE_VIEW,           /* lw_type_view */
@@ -1492,6 +1488,16 @@ typedef struct lw_undecoded_range {
   uint32_t row;
 } lw_undecoded_range;
 
+/* Lists of numbers owned by rows of derived tables. */
+typedef struct lw_derived_word {
+  uint32_t value;   /* one number of a list that a row owns */
+} lw_derived_word;
+
+/* Lists of texts owned by rows of derived tables. */
+typedef struct lw_derived_text {
+  lw_span text;   /* text: one text of a list that a row owns */
+} lw_derived_text;
+
 /* ---- STORED: the container ------------------------------------------------------------ */
 
 /* What the RSRC image was found inside. */
@@ -1563,20 +1569,10 @@ typedef struct lw_word {
   uint32_t value;   /* one number of a list that a row owns */
 } lw_word;
 
-/* Lists of numbers owned by rows of derived tables. */
-typedef struct lw_derived_word {
-  uint32_t value;   /* one number of a list that a row owns */
-} lw_derived_word;
-
 /* Lists of texts owned by rows of stored tables. */
 typedef struct lw_text {
   lw_span text;   /* text: one text of a list that a row owns */
 } lw_text;
-
-/* Lists of texts owned by rows of derived tables. */
-typedef struct lw_derived_text {
-  lw_span text;   /* text: one text of a list that a row owns */
-} lw_derived_text;
 
 /* ---- STORED: the heaps ---------------------------------------------------------------- */
 
