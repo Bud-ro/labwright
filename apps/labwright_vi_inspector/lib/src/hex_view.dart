@@ -1117,7 +1117,7 @@ class _BlockHexViewState extends State<BlockHexView> {
   }
 
   void _openNested(BuildContext context, int section) {
-    final inner = _doc.open(section);
+    final inner = _doc.inner(section);
     showDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
@@ -1127,7 +1127,7 @@ class _BlockHexViewState extends State<BlockHexView> {
           child: BlockHexView(document: inner),
         ),
       ),
-    ).whenComplete(inner.dispose);
+    );
   }
 
   Widget _fieldTile(RowPlace p, FieldView v, bool selected) {

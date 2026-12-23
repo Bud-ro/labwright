@@ -3,6 +3,7 @@ import 'dart:ui' show Offset, Rect;
 
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
+import 'document_loans.dart';
 import 'rsrc_facts.dart';
 
 const int scenePlainLabelInset = 1;
@@ -334,17 +335,10 @@ final class DiagramScene {
     return _SceneBuilder(doc, root).build();
   }
 
-  static Future<DiagramScene> load(LwDocument doc) {
-    final shared = doc.share();
-    return Isolate.run(() {
-      final received = LwDocument.receive(shared);
-      try {
-        return DiagramScene.of(received);
-      } finally {
-        received.dispose();
-      }
-    });
-  }
+  static Future<DiagramScene> load(LwDocument doc) => onLoan(doc, _offUi);
+
+  static Future<DiagramScene> _offUi(LwSentDocument sent) =>
+      Isolate.run(() => DiagramScene.of(LwDocument.receive(sent)));
 
   final List<SceneObject> objects;
   final List<SceneObject> drawn;

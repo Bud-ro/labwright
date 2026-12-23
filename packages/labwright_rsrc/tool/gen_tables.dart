@@ -118,15 +118,14 @@ final _snakeFields = <String>{};
 const _cFunctions = {
   'lw_parse': '[LwDocument.parse]',
   'lw_parse_png': '[LwDocument.parsePng]',
-  'lw_open': '[LwDocument.open]',
+  'lw_inner': '[LwDocument.inner]',
   'lw_emit': '[LwDocument.emit]',
   'lw_pool': '[LwDocument.pool]',
   'lw_rows': 'the table getters of [LwDocument]',
   'lw_find': '`find`',
   'lw_table_count': '[LwTable.values]',
   'lw_row_size': '[LwTable.rowSize]',
-  'lw_retain': '[LwDocument.share]',
-  'lw_release': '[LwDocument.dispose]',
+  'lw_free': '[LwDocument.dispose]',
   'lw_edit_begin': '[LwDocumentEdit.edit]',
   'lw_edit_bytes': '[LwEdit.addBytes]',
   'lw_edit_table': '[LwEdit.replace]',
@@ -769,7 +768,7 @@ String generateEmbedded() =>
     'const String lwDescriptionText =\n${_literalLines(File(description).readAsStringSync())};\n\n'
     'const String lwCatalogText =\n${_literalLines(File(catalogPath).readAsStringSync())};\n';
 
-const _leafFunctions = {'lw_pool', 'lw_retain', 'lw_edit_table', 'lw_row_size', 'lw_table_count'};
+const _leafFunctions = {'lw_pool', 'lw_edit_table', 'lw_row_size', 'lw_table_count'};
 
 String generateNative() {
   final json = LwDescriptionModel.parse(File(description).readAsStringSync()).json;

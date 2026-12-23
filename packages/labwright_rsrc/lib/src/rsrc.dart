@@ -98,7 +98,7 @@ sealed class LwCommit {
 final class LwCommitted extends LwCommit {
   const LwCommitted(this.document);
 
-  /// The new document, which the caller disposes as any other.
+  /// The new document, which shares nothing with the base and which the caller owns and disposes.
   final LwDocument document;
 }
 
@@ -110,18 +110,26 @@ final class LwRefused extends LwCommit {
   final LwRefusal refusal;
 }
 
-/// A hold on a native document that can be sent to another isolate and received there. Pass each one to
-/// [LwDocument.receive] exactly once: a hold never received leaks the document, and one received twice
-/// releases it twice.
-final class LwSharedDocument {
-  const LwSharedDocument._(this.address);
+/// A native document on its way to another isolate, which turns it back into an [LwDocument] with
+/// [LwDocument.receive].
+///
+/// [LwDocument.move] makes one that carries ownership: the receiving isolate owns the document and disposes
+/// it. Receive it exactly once: one never received leaks the document, and one received twice frees it
+/// twice. [LwDocument.lend] makes one that carries a borrow: the received document must not be disposed,
+/// and the lending owner must not dispose its document until the borrower has finished with it.
+final class LwSentDocument {
+  const LwSentDocument._(this.address, {required this.owned});
 
   /// The address of the native document.
   final int address;
+
+  /// Whether the receiver owns the document.
+  final bool owned;
 }
 
-/// The rows of one table of a document or of the catalog, read in place.
-abstract base class LwRows implements Finalizable {
+/// The rows of one table of a document or of the catalog, read in place. The rows of a document are invalid
+/// once the document is disposed.
+abstract base class LwRows {
   LwRows(this.document, this.rowBytes, this.length, this._address);
 
   /// The document the rows belong to; null for catalog rows and for a builder.
@@ -166,23 +174,14 @@ final _scratch = malloc<Uint64>();
 final _out = malloc<Pointer<Void>>();
 final _refusal = malloc<LwRefusalStruct>();
 final _span = malloc<LwSpanStruct>();
-final _release = Native.addressOf<NativeFunction<Void Function(Pointer<LwDocHandle>)>>(
-  lwRelease,
-).cast<NativeFinalizerFunction>();
-final _releaser = NativeFinalizer(_release);
 final _emptyRows = Uint8List(0);
 final Uint8List _catalogPool = _poolOf(nullptr);
 
-Uint8List _pinned(Pointer<LwDocHandle> doc, Pointer<Uint8> bytes, int len) {
-  if (bytes == nullptr || len == 0) return _emptyRows;
-  if (doc == nullptr) return bytes.asTypedList(len);
-  lwRetain(doc);
-  return bytes.asTypedList(len, finalizer: _release, token: doc.cast());
-}
+Uint8List _view(Pointer<Uint8> bytes, int len) => bytes == nullptr || len == 0 ? _emptyRows : bytes.asTypedList(len);
 
 Uint8List _poolOf(Pointer<LwDocHandle> doc) {
   final pool = lwPool(doc, _scratch.cast());
-  return _pinned(doc, pool, _scratch.value);
+  return _view(pool, _scratch.value);
 }
 
 String _catalogText(int at, int len) => utf8.decode(Uint8List.sublistView(_catalogPool, at, at + len));
@@ -204,7 +203,7 @@ _Rows _rowsOf(Pointer<LwDocHandle> doc, LwTable table, int rowSize) {
   if (_layoutMismatch case final mismatch?) throw StateError(mismatch);
   final count = _scratch.cast<Uint32>();
   final rows = lwRows(doc, table.index, count);
-  final bytes = _pinned(doc, rows.cast(), count.value * rowSize);
+  final bytes = _view(rows.cast(), count.value * rowSize);
   return (bytes: bytes, address: bytes.isEmpty ? 0 : rows.address);
 }
 
@@ -222,14 +221,15 @@ void _check(int raw, String operation) {
 
 /// A parsed file, whose tables are read in place from native memory.
 ///
-/// A document holds one reference to its native document. [dispose] drops it; when a document is never
-/// disposed, a finalizer drops it once the document is unreachable. Reading a table or the pool of a
-/// disposed document throws a [StateError], and so does every read when the native reader's row layouts
-/// differ from this binding's.
-final class LwDocument with _LwDocumentTables implements Finalizable {
-  LwDocument._(this._doc) {
-    _releaser.attach(this, _doc.cast(), detach: this);
-  }
+/// A document from [parse], [parsePng] or a commit owns its native document, and its owner frees it with
+/// [dispose] once nothing uses it any more; a document that is never disposed leaks, and nothing frees it
+/// behind the owner's back. Everything read from a document, its rows, its pool bytes and its [inner]
+/// documents, is invalid after [dispose], including in other isolates it was lent to. A document from
+/// [inner], or received from [lend], is borrowed and has no [dispose] of its own. Reading a table or the
+/// pool of a disposed document throws a [StateError], and so does every read when the native reader's row
+/// layouts differ from this binding's.
+final class LwDocument with _LwDocumentTables {
+  LwDocument._(this._doc, {required bool owned}) : _owned = owned;
 
   /// Parses [bytes], the bytes of an RSRC file. Throws an [LwException] with the status `lw_parse` returns
   /// when it cannot.
@@ -248,17 +248,19 @@ final class LwDocument with _LwDocumentTables implements Finalizable {
     try {
       input.asTypedList(bytes.length).setAll(0, bytes);
       _check(parse(input, bytes.length, _out.cast()), operation);
-      return LwDocument._(_out.value.cast());
+      return LwDocument._(_out.value.cast(), owned: true);
     } finally {
       malloc.free(input);
     }
   }
 
-  /// The document [shared] holds, received from another isolate. Receive each [LwSharedDocument] exactly
-  /// once.
-  factory LwDocument.receive(LwSharedDocument shared) => LwDocument._(Pointer<LwDocHandle>.fromAddress(shared.address));
+  /// The document [sent] carries, received from another isolate: owned when [move] sent it, borrowed when
+  /// [lend] did.
+  factory LwDocument.receive(LwSentDocument sent) =>
+      LwDocument._(Pointer<LwDocHandle>.fromAddress(sent.address), owned: sent.owned);
 
   Pointer<LwDocHandle> _doc;
+  final bool _owned;
   Uint8List? _pool;
   final List<LwRows?> _tables = List.filled(LwTable.values.length, null);
 
@@ -343,14 +345,12 @@ final class LwDocument with _LwDocumentTables implements Finalizable {
     return String.fromCharCodes(bytes(span));
   }
 
-  /// The document nested in [section], a row of [sections] whose body is a file. The result holds its own
-  /// reference: it stays usable after this document is disposed, and has its own [dispose]. Throws an
-  /// [LwException] for any other section.
-  LwDocument open(int section) {
-    _check(lwOpen(_live, section, _out.cast()), 'lw_open');
-    final inner = _out.value.cast<LwDocHandle>();
-    lwRetain(inner);
-    return LwDocument._(inner);
+  /// The document nested in [section], a row of [sections] whose body is a file. It is borrowed: this
+  /// document owns it, it is invalid once this document is disposed, and it is never disposed itself.
+  /// Throws an [LwException] for any other section.
+  LwDocument inner(int section) {
+    _check(lwInner(_live, section, _out.cast()), 'lw_inner');
+    return LwDocument._(_out.value.cast(), owned: false);
   }
 
   /// The file as bytes, in [form]. Throws an [LwException] with the status `lw_emit` returns when it cannot.
@@ -367,21 +367,33 @@ final class LwDocument with _LwDocumentTables implements Finalizable {
     return out.asTypedList(len, finalizer: malloc.nativeFree);
   }
 
-  /// A new hold on this document to send to another isolate, which receives it with [LwDocument.receive]
-  /// exactly once.
-  LwSharedDocument share() {
-    lwRetain(_live);
-    return LwSharedDocument._(_doc.address);
+  /// Hands this document to another isolate, which receives it with [LwDocument.receive] exactly once and
+  /// owns it from then on. This object lets go of it without freeing it: using it afterwards throws a
+  /// [StateError], [dispose] does nothing, and rows read from it earlier stay valid only until the new
+  /// owner disposes it. Throws a [StateError] for a borrowed document.
+  LwSentDocument move() {
+    if (!_owned) throw StateError('a borrowed document cannot be moved');
+    final sent = LwSentDocument._(_live.address, owned: true);
+    _forget();
+    return sent;
   }
 
-  /// Releases this object's hold on the native document and drops its cached views. Calling it is optional:
-  /// a finalizer releases the hold of a document that is never disposed. Using this object afterwards throws a
-  /// [StateError], and a second call does nothing. Table rows and pool bytes handed out earlier each pin the
-  /// document, so its memory is freed only once they, too, are unreachable.
+  /// Lends this document to another isolate, which receives it with [LwDocument.receive] as a borrowed
+  /// document. This object stays the owner, and must not be disposed until the borrower has finished.
+  LwSentDocument lend() => LwSentDocument._(_live.address, owned: false);
+
+  /// Frees the native document, its inner documents, and everything read from it, and drops the cached
+  /// views. Nothing may read the document or its rows, here or in another isolate, during or after the
+  /// call. Using this object afterwards throws a [StateError], and a second call does nothing. Throws a
+  /// [StateError] for a borrowed document, which its owner frees.
   void dispose() {
+    if (!_owned) throw StateError('a borrowed document is freed by its owner');
     if (_doc == nullptr) return;
-    _releaser.detach(this);
-    lwRelease(_doc);
+    lwFree(_doc);
+    _forget();
+  }
+
+  void _forget() {
     _doc = nullptr;
     _tables.fillRange(0, _tables.length, null);
     _pool = null;
@@ -390,14 +402,14 @@ final class LwDocument with _LwDocumentTables implements Finalizable {
 
 /// What the edit import adds to [LwDocument].
 extension LwDocumentEdit on LwDocument {
-  /// An edit that starts from this document.
+  /// An edit that starts from this document, which must not be disposed until the edit has ended.
   LwEdit edit() => LwEdit._(this);
 }
 
 /// Replacements of whole tables of a document, committed together into a new document.
 ///
-/// End every edit with [commit] or [abort]: an edit that is neither holds its native edit and base until the
-/// process ends. Every call after the edit has ended throws a [StateError]. Replacing a table renumbers its
+/// End every edit with [commit] or [abort]: an edit that is neither leaks its native edit. The edit does not
+/// hold its [base], which must outlive it. Every call after the edit has ended throws a [StateError]. Replacing a table renumbers its
 /// rows, so replace every table whose rows refer into it as well.
 final class LwEdit {
   LwEdit._(this.base) {
@@ -447,7 +459,7 @@ final class LwEdit {
       );
     }
     _check(status, 'lw_edit_commit');
-    return LwCommitted(LwDocument._(_out.value.cast()));
+    return LwCommitted(LwDocument._(_out.value.cast(), owned: true));
   }
 
   /// Ends the edit without a new document.

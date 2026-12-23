@@ -76,10 +76,20 @@ typedef LvViResolver = LvViUnit? Function(LvCallee callee);
 /// null when the class is not supplied.
 typedef LvClassResolver = LwDocument? Function(List<String> qualifiedName);
 
+/// A VI to lower: its document, and what the lowering reads of it. A unit from [parse] owns its document
+/// and [dispose] frees it; a unit made from a document the caller holds leaves that document to the caller.
 class LvViUnit {
   LvViUnit({required this.fileName, required this.doc, this.path, List<LvLink>? links, int? paneWidth})
     : _links = links,
-      _paneWidth = paneWidth;
+      _paneWidth = paneWidth,
+      _ownsDoc = false;
+
+  LvViUnit._parsed({required this.fileName, required this.doc, this.path})
+    : _links = null,
+      _paneWidth = null,
+      _ownsDoc = true;
+
+  final bool _ownsDoc;
 
   final List<LvLink>? _links;
 
@@ -101,9 +111,16 @@ class LvViUnit {
     }
     final objects = doc.objects;
     for (var i = 0; i < objects.length; i++) {
-      if (objects.heap(i) == LwHeapKind.diagram) return LvViUnit(fileName: fileName, doc: doc, path: path);
+      if (objects.heap(i) == LwHeapKind.diagram) return LvViUnit._parsed(fileName: fileName, doc: doc, path: path);
     }
+    doc.dispose();
     return null;
+  }
+
+  /// Frees the document of a unit from [parse]; does nothing for a unit made from the caller's document.
+  /// Nothing may read the unit afterwards.
+  void dispose() {
+    if (_ownsDoc) doc.dispose();
   }
 
   /// The block diagram's sub-VI link entries: each callee's qualified name and path record.

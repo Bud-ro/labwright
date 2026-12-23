@@ -39,7 +39,7 @@ extension RsrcFacts on LwDocument {
 
   int bodyLength(int section) {
     final table = sections.bodyTable(section);
-    if (table == LwTable.file) return open(section).extents.len(0);
+    if (table == LwTable.file) return inner(section).extents.len(0);
     final extent = extentOf(table, sections.body(section));
     return extent == lwNone ? 0 : extents.len(extent);
   }
@@ -56,7 +56,7 @@ extension RsrcFacts on LwDocument {
 
   Uint8List sectionBody(int section) {
     final table = sections.bodyTable(section);
-    if (table == LwTable.file) return open(section).inflatedImage();
+    if (table == LwTable.file) return inner(section).inflatedImage();
     final extent = extentOf(table, sections.body(section));
     if (extent == lwNone) return Uint8List(0);
     final at = extents.at(extent);

@@ -45,9 +45,18 @@ void main(List<String> args) {
       final path = libraries.fileOf(qualifiedName);
       if (path == null) return null;
       final control = libraries.libraries[path]?.value(LvKnownProperty.flattenedPrivateDataCtl);
-      return control == null ? null : LwDocument.parse(control.bytes);
+      if (control == null) return null;
+      final doc = LwDocument.parse(control.bytes);
+      _classDocs.add(doc);
+      return doc;
     },
   );
+  for (final unit in _cache.values) {
+    unit?.dispose();
+  }
+  for (final doc in _classDocs) {
+    doc.dispose();
+  }
   if (result.refusal case final refusal?) {
     stderr.writeln('$name: $refusal');
     exit(1);
@@ -60,6 +69,8 @@ void main(List<String> args) {
 }
 
 final Map<String, LvViUnit?> _cache = <String, LvViUnit?>{};
+
+final List<LwDocument> _classDocs = [];
 
 LvViUnit? _unitOf(File file, String fileName) => _cache.putIfAbsent(
   file.path,

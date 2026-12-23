@@ -690,11 +690,15 @@ LwDocument? documentOfPng(Uint8List png) {
   }
 }
 
-DiagramScene? tablesOfPng(Uint8List? png) =>
-    switch (png == null ? null : documentOfPng(png)) {
-      final document? => DiagramScene.of(document),
-      null => null,
-    };
+DiagramScene? tablesOfPng(Uint8List? png) {
+  final document = png == null ? null : documentOfPng(png);
+  if (document == null) return null;
+  try {
+    return DiagramScene.of(document);
+  } finally {
+    document.dispose();
+  }
+}
 
 Future<Uint8List> imageToPng(ui.Image image) async {
   final data = await image.toByteData(format: ui.ImageByteFormat.png);

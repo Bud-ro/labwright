@@ -13,6 +13,7 @@ import 'coverage_view.dart';
 import 'demo_vi.dart';
 import 'diagram_scene.dart';
 import 'diagram_view.dart';
+import 'document_loans.dart';
 import 'front_panel_view.dart';
 import 'hex_view.dart';
 import 'images_view.dart';
@@ -40,6 +41,8 @@ class ViInspectorScreen extends StatefulWidget {
   /// Loads the fetched corpus for the Examples browser; null when none is fetched.
   final Future<CorpusLibrary> Function() loadCorpus;
 
+  /// A document to show first, which the screen owns from then on and disposes once it is replaced or
+  /// the screen goes away.
   final LwDocument? initialDocument;
 
   final String? initialSource;
@@ -56,20 +59,20 @@ final class _Opened {
       images = const ViImages(),
       snippetPng = null,
       subViIcons = const {},
-      shared = null;
+      sent = null;
   const _Opened(
     this.overview,
     this.images,
     this.snippetPng,
     this.subViIcons,
-    this.shared,
+    this.sent,
   ) : error = null;
   final String? error;
   final ViOverview? overview;
   final ViImages images;
   final Uint8List? snippetPng;
   final Map<String, ViIcon> subViIcons;
-  final LwSharedDocument? shared;
+  final LwSentDocument? sent;
 }
 
 Future<_Opened> _openOffUi(
@@ -112,7 +115,7 @@ _Opened _open(
               subViWantedNamesOf(doc),
               levelsUp: levelsUp,
             ),
-      doc.share(),
+      doc.move(),
     );
   } finally {
     doc.dispose();
@@ -122,6 +125,13 @@ _Opened _open(
 class _ViInspectorScreenState extends State<ViInspectorScreen> {
   LwDocument? _doc;
   Future<DiagramScene>? _diagramScene;
+
+  void _setDoc(LwDocument? next) {
+    final previous = _doc;
+    _doc = next;
+    if (previous == null || identical(previous, next)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => retire(previous));
+  }
 
   void _loadScene(LwDocument doc) => _diagramScene = DiagramScene.load(doc);
 
@@ -172,15 +182,15 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
       levelsUp,
     );
     if (!mounted || ticket != _opening) {
-      if (opened.shared case final shared?) {
-        LwDocument.receive(shared).dispose();
+      if (opened.sent case final sent?) {
+        LwDocument.receive(sent).dispose();
       }
       return;
     }
-    final shared = opened.shared;
-    if (shared == null) {
+    final sent = opened.sent;
+    if (sent == null) {
       setState(() {
-        _doc = null;
+        _setDoc(null);
         _overview = null;
         _error = opened.error;
         _source = source;
@@ -188,10 +198,10 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
       });
       return;
     }
-    final doc = LwDocument.receive(shared);
+    final doc = LwDocument.receive(sent);
     final snippet = opened.snippetPng != null;
     setState(() {
-      _doc = doc;
+      _setDoc(doc);
       _overview = opened.overview;
       _images = opened.images;
       _error = null;
@@ -231,7 +241,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _doc = null;
+        _setDoc(null);
         _error = 'Could not fetch ${vi.name}: $e';
         _source = vi.rawUrl.toString();
       });
@@ -276,7 +286,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _doc = null;
+        _setDoc(null);
         _error = 'Could not fetch $label: $e';
         _source = url.toString();
       });
@@ -295,6 +305,12 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     final files = result?.files ?? const [];
     if (files.isNotEmpty && files.first.path != null)
       _loadPath(files.first.path!);
+  }
+
+  @override
+  void dispose() {
+    _setDoc(null);
+    super.dispose();
   }
 
   @override
@@ -432,7 +448,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                                       source: _source,
                                       onOpenEmbedded: (vi) => _load(
                                         'embedded: ${vi.name ?? 'sub-VI'}',
-                                        bytes: _doc!.open(vi.section).emit(),
+                                        bytes: _doc!.inner(vi.section).emit(),
                                       ),
                                     ),
                                     FrontPanelView(

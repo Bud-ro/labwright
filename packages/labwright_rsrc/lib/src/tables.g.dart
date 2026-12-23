@@ -2346,8 +2346,8 @@ mixin _LwDocumentTables {
   /// [LwEmitForm.inflated] form. [LwSectionRows.compressed] says which a section is: the stored bytes are
   /// not to be sniffed. Byte k of a section's body is byte at + 4 + k of the [LwEmitForm.inflated]
   /// emission, where [LwExtentRows.at] is that of the section's row extent ([LwTable.extents]); a byte of
-  /// a compressed section has no stored position of its own. A document from [LwDocument.open] was parsed
-  /// from its section's inflated body.
+  /// a compressed section has no stored position of its own. A document from [LwDocument.inner] was
+  /// parsed from its section's inflated body.
   LwFileRows get file => _table(LwTable.file, LwFileRows.rowSize, LwFileRows._);
 
   /// One section.
@@ -6448,8 +6448,8 @@ enum LwPrimitive {
 /// [LwEmitForm.inflated] form. [LwSectionRows.compressed] says which a section is: the stored bytes are
 /// not to be sniffed. Byte k of a section's body is byte at + 4 + k of the [LwEmitForm.inflated]
 /// emission, where [LwExtentRows.at] is that of the section's row extent ([LwTable.extents]); a byte of
-/// a compressed section has no stored position of its own. A document from [LwDocument.open] was parsed
-/// from its section's inflated body.
+/// a compressed section has no stored position of its own. A document from [LwDocument.inner] was
+/// parsed from its section's inflated body.
 final class LwFileRows extends LwRows {
   LwFileRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -6478,7 +6478,7 @@ final class LwFileRows extends LwRows {
   /// Where the RSRC image starts in the bytes [LwDocument.parse] or [LwDocument.parsePng] was given: 0
   /// when unwrapped; in a PNG, the start of the niVI chunk's data, whose type is the four bytes at
   /// imageAt - 4 and whose length is the big-endian u32 at imageAt - 8; 0 for a document from
-  /// [LwDocument.open].
+  /// [LwDocument.inner].
   int imageAt(int i) => _u32[i * 4 + 3];
 }
 
@@ -6562,7 +6562,7 @@ final class LwSectionRows extends LwRows {
   /// Its head row in that table.
   ///
   /// For [LwTable.file], the section's place among the sections of this document that hold a file, in
-  /// section order; [LwDocument.open] gives that file.
+  /// section order; [LwDocument.inner] gives that file.
   int body(int i) => _u32[i * 8 + 7];
 
   /// The row of this key, or [lwNone].
@@ -12236,7 +12236,7 @@ final class LwCoverageRows extends LwRows {
   /// Where its stored bytes start in the bytes [LwDocument.parse] or [LwDocument.parsePng] was given,
   /// after the section's length word, counting [LwFileRows.imageAt].
   ///
-  /// For a document from [LwDocument.open], the offset in its section's inflated body. 0 for a document
+  /// For a document from [LwDocument.inner], the offset in its section's inflated body. 0 for a document
   /// an edit made.
   int storedAt(int i) => _u32[i * 5 + 3];
 

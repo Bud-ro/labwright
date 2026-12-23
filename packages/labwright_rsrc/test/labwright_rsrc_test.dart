@@ -25,12 +25,8 @@ String textLine(LwDocument doc) => [
     '${doc.textBlocks.form(i).name}:"${doc.text(doc.textBlocks.text(i))}"',
 ].join(' ');
 
-String Function() readThere(LwSharedDocument shared) => () {
-  final there = LwDocument.receive(shared);
-  final line = sectionLine(there);
-  there.dispose();
-  return line;
-};
+String Function() readThere(LwSentDocument sent) =>
+    () => sectionLine(LwDocument.receive(sent));
 
 void main() {
   late Uint8List bytes;
@@ -83,17 +79,21 @@ void main() {
     expect(utf8.decode(doc.bytes(doc.utf8Texts.utf8(0))), 'Café € window');
   });
 
-  test('views handed out stay readable after their document is disposed', () {
+  test('a borrowed document is read but not disposed, and its owner stays readable', () {
+    final borrowed = LwDocument.receive(doc.lend());
+    expect(sectionLine(borrowed), sectionLine(doc));
+    expect(borrowed.dispose, throwsStateError);
+    expect(borrowed.move, throwsStateError);
+    expect(sectionLine(doc), sectionLine(borrowed));
+  });
+
+  test('a moved document is no longer read through the object that moved it', () {
     final other = LwDocument.parse(bytes);
-    final sections = other.sections;
-    final rowBytes = other.textBlocks.rowBytes;
-    final opaque = other.bytes(other.opaques.bytes(0));
+    final received = LwDocument.receive(other.move());
+    expect(() => other.sections, throwsStateError);
     other.dispose();
-    expect(() => other.pool, throwsStateError);
-    expect(lwFourccText(sections.tag(2)), 'XTXT');
-    expect(rowBytes.lengthInBytes, 2 * LwTextBlockRows.rowSize);
-    expect(latin1.decode(opaque), 'opaque bytes');
-    expect((doc.edit()..replace(sections)).commit(), isA<LwCommitted>());
+    expect(sectionLine(received), sectionLine(doc));
+    received.dispose();
   });
 
   test('bytes are a view into the pool', () {
@@ -169,15 +169,14 @@ void main() {
     expect(() => other.sections, throwsStateError);
   });
 
-  test('a document is shared with another isolate and read there', () async {
-    final shared = doc.share();
-    final line = await Isolate.run(readThere(shared));
+  test('a document is lent to another isolate and read there', () async {
+    final line = await Isolate.run(readThere(doc.lend()));
     expect(line, sectionLine(doc));
   });
 
-  test('a document parsed in another isolate is received here', () async {
-    final shared = await Isolate.run(() => LwDocument.parse(fixture()).share());
-    final received = LwDocument.receive(shared);
+  test('a document parsed in another isolate is moved here', () async {
+    final sent = await Isolate.run(() => LwDocument.parse(fixture()).move());
+    final received = LwDocument.receive(sent);
     expect(sectionLine(received), sectionLine(doc));
     received.dispose();
   });

@@ -61,7 +61,7 @@ class ViOverview {
         compressed: before.compressed || doc.sections.compressed(s),
       );
       if (doc.sections.bodyTable(s) == LwTable.file) {
-        final inner = doc.open(s);
+        final inner = doc.inner(s);
         final name = doc.sections.name(s).isEmpty
             ? fileNameOf(inner)
             : doc.text(doc.sections.name(s));

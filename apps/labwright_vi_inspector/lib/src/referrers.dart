@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:labwright_rsrc/description.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
+import 'document_loans.dart';
 import 'row_values.dart';
 
 typedef Referrer = ({LwTable table, int row, int field});
@@ -36,18 +37,11 @@ final Expando<Map<LwTable, Future<ReferrerIndex>>> _indexes = Expando();
 
 Future<ReferrerIndex> referrersOf(LwDocument doc, LwTable target) {
   final byTable = _indexes[doc] ??= {};
-  return byTable[target] ??= _offUi(doc.share(), target);
+  return byTable[target] ??= onLoan(doc, (sent) => _offUi(sent, target));
 }
 
-Future<ReferrerIndex> _offUi(LwSharedDocument shared, LwTable target) =>
-    Isolate.run(() {
-      final inner = LwDocument.receive(shared);
-      try {
-        return buildReferrers(inner, target);
-      } finally {
-        inner.dispose();
-      }
-    });
+Future<ReferrerIndex> _offUi(LwSentDocument sent, LwTable target) =>
+    Isolate.run(() => buildReferrers(LwDocument.receive(sent), target));
 
 bool _mayRefer(LwFieldInfo f, LwTable target) =>
     (f.type == LwFieldType.row || f.type == LwFieldType.rows) &&

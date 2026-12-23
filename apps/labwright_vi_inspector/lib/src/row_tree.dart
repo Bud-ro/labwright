@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:labwright_rsrc/description.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
+import 'document_loans.dart';
 import 'heap_context.dart';
 import 'row_values.dart';
 
@@ -49,18 +50,11 @@ final Expando<Map<int, Future<HeapOutline>>> _outlines = Expando();
 
 Future<HeapOutline> heapOutlineOf(LwDocument doc, int heap) {
   final byHeap = _outlines[doc] ??= {};
-  return byHeap[heap] ??= _offUi(doc.share(), heap);
+  return byHeap[heap] ??= onLoan(doc, (sent) => _offUi(sent, heap));
 }
 
-Future<HeapOutline> _offUi(LwSharedDocument shared, int heap) =>
-    Isolate.run(() {
-      final inner = LwDocument.receive(shared);
-      try {
-        return buildHeapOutline(inner, heap);
-      } finally {
-        inner.dispose();
-      }
-    });
+Future<HeapOutline> _offUi(LwSentDocument sent, int heap) =>
+    Isolate.run(() => buildHeapOutline(LwDocument.receive(sent), heap));
 
 sealed class TreeNode {
   const TreeNode();
