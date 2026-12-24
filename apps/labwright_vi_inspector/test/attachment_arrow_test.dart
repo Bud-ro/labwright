@@ -26,7 +26,7 @@ List<int> attachedLabelRecords({
 ];
 
 Future<(Uint8List, int, int, int)> render(List<int> records) async {
-  final raster = (await rasteriseBlockDiagram(
+  final raster = (await rasterizeBlockDiagram(
     sceneFromRecords(records),
     scale: 1.0,
     margin: 2,
@@ -87,7 +87,7 @@ void main() {
   );
 
   testWidgets(
-    'a slanted attachment arrow aims from the label edge at the target centre',
+    'a slanted attachment arrow aims from the label edge at the target center',
     (tester) async {
       await tester.runAsync(() async {
         final (px, width, ox, oy) = await render(
@@ -102,7 +102,7 @@ void main() {
         expect(
           red(139, 98),
           lessThan(100),
-          reason: 'shaft on the tail-to-centre line',
+          reason: 'shaft on the tail-to-center line',
         );
         expect(red(135, 101), greaterThan(240), reason: 'shaft is thin');
         expect(red(143, 95), greaterThan(240), reason: 'shaft is thin');

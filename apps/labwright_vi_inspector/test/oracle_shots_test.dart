@@ -39,7 +39,7 @@ void main() {
         );
         final bytes = file.readAsBytesSync();
         final scene = BdScene(tablesOfPng(bytes)!);
-        final raster = (await rasteriseBlockDiagram(
+        final raster = (await rasterizeBlockDiagram(
           scene.table,
           primIcons: icons,
           scale: 1.0,

@@ -138,7 +138,7 @@ void main() {
         final table = DiagramScene.of(document);
         final scene = BdScene(table);
         final icons = loadPrimIcons();
-        final raster = (await rasteriseBlockDiagram(
+        final raster = (await rasterizeBlockDiagram(
           table,
           primIcons: icons,
           xnodeFacades: await loadXnodeFacades(document, table),
@@ -198,7 +198,7 @@ void main() {
         final scene = BdScene(table);
         final icons = loadPrimIcons();
         Future<(BdRaster, BdOracleResult)> render(GlobalHatchOffset off) async {
-          final raster = (await rasteriseBlockDiagram(
+          final raster = (await rasterizeBlockDiagram(
             table,
             primIcons: icons,
             scale: 1.0,
@@ -295,7 +295,7 @@ void main() {
         final table = tablesOfPng(bytes)!;
         final scene = BdScene(table);
         final icons = loadPrimIcons();
-        final raster = (await rasteriseBlockDiagram(
+        final raster = (await rasterizeBlockDiagram(
           table,
           primIcons: icons,
           scale: 1.0,
@@ -382,7 +382,7 @@ void main() {
           GlobalHatchOffset black,
           GlobalHatchOffset error,
         ) async {
-          final raster = (await rasteriseBlockDiagram(
+          final raster = (await rasterizeBlockDiagram(
             table,
             primIcons: icons,
             scale: 1.0,
@@ -425,7 +425,7 @@ void main() {
           final r = im[i], g = im[i + 1], bl = im[i + 2];
           if (g > 200 && r < 200 && bl < 200) return 'green';
           if ((r + g + bl) ~/ 3 < 60) return 'black';
-          if ((r - bl).abs() < 30 && r > 90 && r < 170) return 'grey';
+          if ((r - bl).abs() < 30 && r > 90 && r < 170) return 'gray';
           return 'other';
         }
 
@@ -514,7 +514,7 @@ void main() {
     final scene = BdScene(sceneFromRecords(records));
 
     await tester.runAsync(() async {
-      final raster = (await rasteriseBlockDiagram(
+      final raster = (await rasterizeBlockDiagram(
         scene.table,
         scale: 1.0,
         margin: 2,
@@ -595,7 +595,7 @@ void main() {
           final table = tablesOfPng(png);
           expect(table, isNotNull, reason: f.path);
           final scene = BdScene(table!);
-          final raster = (await rasteriseBlockDiagram(
+          final raster = (await rasterizeBlockDiagram(
             table,
             scale: 1.0,
             margin: 2,

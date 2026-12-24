@@ -1,4 +1,4 @@
-/// Serialises a decoded `TOF1` body back to bytes.
+/// Serializes a decoded `TOF1` body back to bytes.
 ///
 /// The record region is re-emitted field by field from the record tree, so a decoded body writes back
 /// byte-exactly; the pool is written from the model's string list, so renaming a string touches only its

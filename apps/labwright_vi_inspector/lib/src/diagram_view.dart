@@ -253,7 +253,7 @@ class _ViDiagramViewState extends State<ViDiagramView> {
                           subViIcons: _subViIcons,
                           xnodeFacades: _xnodeFacades,
                           primIcons: primIcons,
-                          primIconsGrey: primIconsGrey,
+                          primIconsGray: primIconsGray,
                           iconFilterQuality: FilterQuality.low,
                           canvasScale: _anchorScale,
                         ),
@@ -393,7 +393,7 @@ const kBdErrorHatch = ['#...', '...#', '..#.', '.#..'];
 
 class BdRenderStyle {
   const BdRenderStyle({
-    this.whileBandGrey = const Color(0xFF777777),
+    this.whileBandGray = const Color(0xFF777777),
     this.errorCaseGreen = const Color(0xFF99FF99),
     this.booleanGreen = const Color(0xFF006600),
     this.hatchOffset = kNoHatchOffset,
@@ -401,7 +401,7 @@ class BdRenderStyle {
     this.wireCycleOffset = kNoHatchOffset,
   });
 
-  final Color whileBandGrey;
+  final Color whileBandGray;
 
   final Color errorCaseGreen;
 
@@ -414,7 +414,7 @@ class BdRenderStyle {
   final GlobalHatchOffset wireCycleOffset;
 }
 
-const Color kBdDisabledChromeGrey = Color(0xFFAAAAAA);
+const Color kBdDisabledChromeGray = Color(0xFFAAAAAA);
 
 Color? bdDecodedColor(int? rgb) =>
     rgb == null ? null : Color(0xFF000000 | (rgb & 0xFFFFFF));
@@ -546,8 +546,8 @@ class PrimIconArt {
 /// The primitive icons by icon key, filled once by [loadPrimIcons] before the first frame.
 final Map<int, PrimIconArt> primIcons = {};
 
-/// The disabled-structure variants of [primIcons], greyed through [_greyDisabledColor].
-final Map<int, PrimIconArt> primIconsGrey = {};
+/// The disabled-structure variants of [primIcons], grayed through [_grayDisabledColor].
+final Map<int, PrimIconArt> primIconsGray = {};
 
 /// The LabVIEW generations of each icon key that has several: the first major each one
 /// serves and its own key, in ascending order.
@@ -564,7 +564,7 @@ int? resolvePrimIconKeyForMajor(int? key, int? versionMajor) {
   return chosen;
 }
 
-/// Raises every icon in [kPrimIconArt] into [primIcons] and [primIconsGrey]; the app calls it
+/// Raises every icon in [kPrimIconArt] into [primIcons] and [primIconsGray]; the app calls it
 /// before the first frame, so every painter finds its icons.
 Map<int, PrimIconArt> loadPrimIcons() {
   if (primIcons.isNotEmpty) return primIcons;
@@ -576,9 +576,9 @@ Map<int, PrimIconArt> loadPrimIcons() {
     indexOfCharacter[character.codeUnitAt(0)] = entry;
     palette[entry++] = argb;
   }
-  final greyPalette = Int32List.fromList([
+  final grayPalette = Int32List.fromList([
     0,
-    for (final argb in palette.skip(1)) _greyDisabledColor(argb),
+    for (final argb in palette.skip(1)) _grayDisabledColor(argb),
   ]);
   for (final MapEntry(key: key, value: art) in kPrimIconArt.entries) {
     if (kPrimIconStatus[key] == PrimIconStatus.rejected) continue;
@@ -598,18 +598,18 @@ Map<int, PrimIconArt> loadPrimIcons() {
       }
     }
     final pixels = Uint8List(width * height * 4);
-    final greyPixels = Uint8List(width * height * 4);
+    final grayPixels = Uint8List(width * height * 4);
     final alpha = Uint8List(width * height);
     for (var i = 0; i < indices.length; i++) {
       final index = indices[i];
       if (index == 0) continue;
-      final argb = palette[index], grey = greyPalette[index] & 0xff;
+      final argb = palette[index], gray = grayPalette[index] & 0xff;
       pixels[i * 4] = (argb >> 16) & 0xff;
       pixels[i * 4 + 1] = (argb >> 8) & 0xff;
       pixels[i * 4 + 2] = argb & 0xff;
       pixels[i * 4 + 3] = 0xff;
-      greyPixels[i * 4] = greyPixels[i * 4 + 1] = greyPixels[i * 4 + 2] = grey;
-      greyPixels[i * 4 + 3] = 0xff;
+      grayPixels[i * 4] = grayPixels[i * 4 + 1] = grayPixels[i * 4 + 2] = gray;
+      grayPixels[i * 4 + 3] = 0xff;
       alpha[i] = 0xff;
     }
     final corners = <int>{};
@@ -645,7 +645,7 @@ Map<int, PrimIconArt> loadPrimIcons() {
           );
     final rects = _rects(indices, width, height, palette.length);
     final image = _imageOf(rects, palette, width, height);
-    final greyImage = _imageOf(rects, greyPalette, width, height);
+    final grayImage = _imageOf(rects, grayPalette, width, height);
     primIcons[id] = PrimIconArt(
       width: width,
       height: height,
@@ -656,15 +656,15 @@ Map<int, PrimIconArt> loadPrimIcons() {
       image: image,
       sharp: _prescaled(image),
     );
-    primIconsGrey[id] = PrimIconArt(
+    primIconsGray[id] = PrimIconArt(
       width: width,
       height: height,
-      rgba: greyPixels,
+      rgba: grayPixels,
       alpha: alpha,
       cornerAa: corners,
       inkBounds: inkBounds,
-      image: greyImage,
-      sharp: _prescaled(greyImage),
+      image: grayImage,
+      sharp: _prescaled(grayImage),
     );
   }
   return primIcons;
@@ -791,8 +791,8 @@ ui.Image _prescaled(ui.Image image) {
   );
 }
 
-/// The disabled-structure grey of one opaque ARGB colour: white for light colours, 170 otherwise.
-int _greyDisabledColor(int argb) {
+/// The disabled-structure gray of one opaque ARGB color: white for light colors, 170 otherwise.
+int _grayDisabledColor(int argb) {
   final r = (argb >> 16) & 0xff, g = (argb >> 8) & 0xff, b = argb & 0xff;
   final v = r + g + b >= 3 * 204 ? 255 : 170;
   return 0xff000000 | (v << 16) | (v << 8) | v;
@@ -1031,7 +1031,7 @@ class BdScene {
 
   bool labelBold(int oid) => labelOf(oid)?.bold ?? false;
 
-  bool labelCentred(int oid) => labelOf(oid)?.centred ?? false;
+  bool labelCentered(int oid) => labelOf(oid)?.centered ?? false;
 
   int labelInset(int oid) => labelOf(oid)?.inset ?? scenePlainLabelInset;
 
@@ -1112,15 +1112,15 @@ const double kBdTextOverdrawAlpha = 0.75;
 
 const double kBdTextOverdrawAlphaBold = 0.15;
 
-Offset bdCentredTextAnchor(Rect box, Size text) => Offset(
+Offset bdCenteredTextAnchor(Rect box, Size text) => Offset(
   box.left + ((box.width - text.width) / 2).floorToDouble(),
   box.top + ((box.height - text.height) / 2).floorToDouble(),
 );
 
-double bdCentredTextTop(Rect box, double textHeight) =>
+double bdCenteredTextTop(Rect box, double textHeight) =>
     box.top + ((box.height - textHeight) / 2).floorToDouble();
 
-double bdCentredLabelLeft(Rect bounds, double textWidth) =>
+double bdCenteredLabelLeft(Rect bounds, double textWidth) =>
     bounds.left + ((bounds.width - textWidth - 1) / 2).floorToDouble();
 
 class BdGlyph {
@@ -1184,7 +1184,7 @@ class BdDiagramPainter extends CustomPainter {
     this.subViIcons = const {},
     this.xnodeFacades = const {},
     this.primIcons = const {},
-    this.primIconsGrey = const {},
+    this.primIconsGray = const {},
     this.iconFilterQuality = FilterQuality.none,
     this.canvasScale = 1,
     this.drawDotGrid = true,
@@ -1337,7 +1337,7 @@ class BdDiagramPainter extends CustomPainter {
 
   final Map<int, PrimIconArt> primIcons;
 
-  final Map<int, PrimIconArt> primIconsGrey;
+  final Map<int, PrimIconArt> primIconsGray;
 
   final BdRenderStyle style;
 
@@ -1572,24 +1572,24 @@ class BdDiagramPainter extends CustomPainter {
           _drawFlatSequenceBorder(canvas, rect, object);
         case LwStructureKind.disable:
           if (object.structure!.shownDisabled) {
-            final grey = _solidNoAa(
+            final gray = _solidNoAa(
               _dimFor(object.oid, const Color(0xFF999999)),
             );
             canvas.drawRect(
               Rect.fromLTWH(rect.left, rect.top, rect.width, 1),
-              grey,
+              gray,
             );
             canvas.drawRect(
               Rect.fromLTWH(rect.left, rect.bottom - 1, rect.width, 1),
-              grey,
+              gray,
             );
             canvas.drawRect(
               Rect.fromLTWH(rect.left, rect.top, 1, rect.height),
-              grey,
+              gray,
             );
             canvas.drawRect(
               Rect.fromLTWH(rect.right - 1, rect.top, 1, rect.height),
-              grey,
+              gray,
             );
           } else {
             final black = _solidNoAa(_dimFor(object.oid, Colors.black));
@@ -1915,7 +1915,7 @@ class BdDiagramPainter extends CustomPainter {
       _paintText(
         canvas,
         run,
-        Offset(box.right - 4 - run.width, bdCentredTextTop(box, run.height)),
+        Offset(box.right - 4 - run.width, bdCenteredTextTop(box, run.height)),
         clip: box.deflate(hasRadixMarker ? 2 : 1),
       );
     }
@@ -1935,7 +1935,7 @@ class BdDiagramPainter extends CustomPainter {
         fontSize: 8.5,
         fontWeight: FontWeight.w700,
       );
-      _paintText(canvas, run, bdCentredTextAnchor(box, run.size));
+      _paintText(canvas, run, bdCenteredTextAnchor(box, run.size));
     }
   }
 
@@ -1964,7 +1964,7 @@ class BdDiagramPainter extends CustomPainter {
     final iconKey = sceneIconBaseKey(object);
     final disabled = disabledOids.contains(object.oid);
     final primIcon =
-        (disabled ? sceneIconArt(object, scene.table, primIconsGrey) : null) ??
+        (disabled ? sceneIconArt(object, scene.table, primIconsGray) : null) ??
         sceneIconArt(object, scene.table, primIcons);
     if (primIcon != null) {
       final filter =
@@ -2070,7 +2070,7 @@ class BdDiagramPainter extends CustomPainter {
         fontSize: glyph.length > 2 ? 8.0 : 12,
         maxLines: 1,
       );
-      _paintText(canvas, run, bdCentredTextAnchor(rect, run.size));
+      _paintText(canvas, run, bdCenteredTextAnchor(rect, run.size));
     }
   }
 
@@ -2222,7 +2222,7 @@ class BdDiagramPainter extends CustomPainter {
         color: _dimFor(object.oid, rowColor),
         maxLines: 1,
       );
-      _paintText(canvas, run, bdCentredTextAnchor(cell, run.size), clip: cell);
+      _paintText(canvas, run, bdCenteredTextAnchor(cell, run.size), clip: cell);
     }
   }
 
@@ -2245,28 +2245,28 @@ class BdDiagramPainter extends CustomPainter {
   }
 
   /// The arrow from a label to the object it is attached to. Its tip is the pixel where the
-  /// line between the two centres enters the target's drawn box, its tail the pixel where the
-  /// line from that tip to the label's centre leaves the label, and the shaft runs from the
-  /// tail toward the target's centre, stopping short of the tip.
+  /// line between the two centers enters the target's drawn box, its tail the pixel where the
+  /// line from that tip to the label's center leaves the label, and the shaft runs from the
+  /// tail toward the target's center, stopping short of the tip.
   void _paintAttachmentArrow(Canvas canvas, SceneMark item) {
     final target = item.target, box = item.targetRect;
     final lb = item.object.bounds;
     if (target == null || box == null || lb == null || box.isEmpty) return;
     final targetRect = _attachmentArtRect(target, box.shift(-origin));
     final labelRect = lb.shift(-origin);
-    final labelCentre = _pixelOf(labelRect.center);
-    final targetCentre = _pixelOf(targetRect.center);
-    final tip = _rayPixelAt(labelCentre, targetCentre, (p, d) {
+    final labelCenter = _pixelOf(labelRect.center);
+    final targetCenter = _pixelOf(targetRect.center);
+    final tip = _rayPixelAt(labelCenter, targetCenter, (p, d) {
       return _rayEntersRect(p, d, targetRect);
     });
     if (tip == null) return;
-    final tail = _rayPixelAt(tip, labelCentre, (p, d) {
+    final tail = _rayPixelAt(tip, labelCenter, (p, d) {
       return _rayEntersRect(p, d, labelRect);
     });
     if (tail == null) return;
     final head = tip + const Offset(0.5, 0.5);
     final foot = tail + const Offset(0.5, 0.5);
-    final aim = targetCentre + const Offset(0.5, 0.5) - foot;
+    final aim = targetCenter + const Offset(0.5, 0.5) - foot;
     if (aim.distance == 0) return;
     final along = aim / aim.distance;
     final across = Offset(-along.dy, along.dx);
@@ -2390,14 +2390,14 @@ class BdDiagramPainter extends CustomPainter {
               : FontWeight.w400,
           maxLines: math.max(1, (rect.height / bdLineBox(fontSize)).round()),
         );
-        final centered = !selector && scene.labelCentred(object.oid);
+        final centered = !selector && scene.labelCentered(object.oid);
         _paintText(
           canvas,
           run,
           selector
-              ? Offset(rect.left + 1, bdCentredTextTop(rect, run.height))
+              ? Offset(rect.left + 1, bdCenteredTextTop(rect, run.height))
               : centered
-              ? Offset(bdCentredLabelLeft(rect, run.width), rect.top + 1)
+              ? Offset(bdCenteredLabelLeft(rect, run.width), rect.top + 1)
               : rect.topLeft +
                     Offset(scene.labelInset(object.oid).toDouble(), 1),
           clip: selector
@@ -2772,21 +2772,21 @@ class BdDiagramPainter extends CustomPainter {
               WireStyle.chainLinkWide,
             }.contains(style) ||
             (style == WireStyle.braid && horizontal)) {
-          for (final neighbour in [
+          for (final neighbor in [
             if (segmentIndex >= 2) leg[segmentIndex - 2],
             if (segmentIndex + 1 < leg.length) leg[segmentIndex + 1],
           ]) {
-            final nCross = (horizontal ? neighbour.dx : neighbour.dy).floor();
+            final nCross = (horizontal ? neighbor.dx : neighbor.dy).floor();
             if (nCross + bandLo < runLo) runLo = nCross + bandLo;
             if (nCross + bandHi > runHi) runHi = nCross + bandHi;
           }
         }
         if (style == WireStyle.braid && !horizontal) {
-          for (final neighbour in [
+          for (final neighbor in [
             if (segmentIndex >= 2) leg[segmentIndex - 2],
             if (segmentIndex + 1 < leg.length) leg[segmentIndex + 1],
           ]) {
-            final nCross = (horizontal ? neighbour.dx : neighbour.dy).floor();
+            final nCross = (horizontal ? neighbor.dx : neighbor.dy).floor();
             if ((nCross - runLo).abs() <= 1) runLo = nCross + 2;
             if ((runHi - nCross).abs() <= 1) runHi = nCross - 2;
           }
@@ -2845,9 +2845,9 @@ class BdDiagramPainter extends CustomPainter {
 
   void _drawFlatSequenceBorder(Canvas canvas, Rect rect, SceneObject seq) {
     final black = _dimFor(seq.oid, Colors.black);
-    final grey = _dimFor(seq.oid, const Color(0xFFDDDDDD));
+    final gray = _dimFor(seq.oid, const Color(0xFFDDDDDD));
     final blackFill = _solidNoAa(black);
-    final greyFill = _solidNoAa(grey);
+    final grayFill = _solidNoAa(gray);
     final whiteFill = _solidNoAa(Colors.white);
     void px(Paint paint, double x, double y, [double w = 1, double h = 1]) {
       canvas.drawRect(Rect.fromLTWH(x, y, w, h), paint);
@@ -2861,14 +2861,14 @@ class BdDiagramPainter extends CustomPainter {
           ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
           : [9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
       px(blackFill, l, y0 + rows[0], w);
-      px(greyFill, l, y0 + rows[1], w);
-      px(greyFill, l, y0 + rows[8], w);
+      px(grayFill, l, y0 + rows[1], w);
+      px(grayFill, l, y0 + rows[8], w);
       px(blackFill, l, y0 + rows[9], w);
       for (final holeRow in [rows[2], rows[7]]) {
-        px(greyFill, l, y0 + holeRow, w);
+        px(grayFill, l, y0 + holeRow, w);
       }
       for (final sideRow in [rows[3], rows[4], rows[5], rows[6]]) {
-        px(greyFill, l, y0 + sideRow, w);
+        px(grayFill, l, y0 + sideRow, w);
       }
       for (var hx = 9.0; hx + 6 <= w; hx += 12) {
         for (final holeRow in [rows[2], rows[7]]) {
@@ -2884,16 +2884,16 @@ class BdDiagramPainter extends CustomPainter {
     final innerTop = t + 10, innerBottom = b - 10;
     final sideH = innerBottom - innerTop;
     if (sideH > 0) {
-      px(greyFill, l + 2, t + 1, 3, b - t - 2);
+      px(grayFill, l + 2, t + 1, 3, b - t - 2);
       px(blackFill, l + 5, innerTop, 1, sideH);
       px(blackFill, r - 6, innerTop, 1, sideH);
-      px(greyFill, r - 5, t + 1, 3, b - t - 2);
+      px(grayFill, r - 5, t + 1, 3, b - t - 2);
       for (var y = t + 1; y < b - 1; y++) {
-        final greyFirst = (((y + origin.dy).round() + 1) ~/ 2).isOdd;
-        px(greyFirst ? greyFill : blackFill, l, y.toDouble());
-        px(greyFirst ? blackFill : greyFill, l + 1, y.toDouble());
-        px(greyFirst ? blackFill : greyFill, r - 2, y.toDouble());
-        px(greyFirst ? greyFill : blackFill, r - 1, y.toDouble());
+        final grayFirst = (((y + origin.dy).round() + 1) ~/ 2).isOdd;
+        px(grayFirst ? grayFill : blackFill, l, y.toDouble());
+        px(grayFirst ? blackFill : grayFill, l + 1, y.toDouble());
+        px(grayFirst ? blackFill : grayFill, r - 2, y.toDouble());
+        px(grayFirst ? grayFill : blackFill, r - 1, y.toDouble());
       }
       for (final top in [true, false]) {
         final holeTop = top ? t + 3 : b - 7;
@@ -2917,7 +2917,7 @@ class BdDiagramPainter extends CustomPainter {
       for (var i = 0; i + 1 < frames.length; i++) {
         cum += frames[i].width;
         px(blackFill, l + cum - 6, innerTop, 1, sideH);
-        px(greyFill, l + cum - 5, innerTop - 1, 5, sideH + 2);
+        px(grayFill, l + cum - 5, innerTop - 1, 5, sideH + 2);
         px(blackFill, l + cum, innerTop, 1, sideH);
       }
     }
@@ -2986,7 +2986,7 @@ class BdDiagramPainter extends CustomPainter {
               run,
               Offset(
                 pb.left + 2 - origin.dx,
-                bdCentredTextTop(pb.shift(-origin), run.height),
+                bdCenteredTextTop(pb.shift(-origin), run.height),
               ),
             );
           }
@@ -3161,7 +3161,7 @@ class BdDiagramPainter extends CustomPainter {
       run,
       Offset(
         cell.left + (marker != null ? 9 : 3),
-        bdCentredTextTop(cell, run.height),
+        bdCenteredTextTop(cell, run.height),
       ),
       clip: cell,
     );
@@ -3446,13 +3446,13 @@ class BdDiagramPainter extends CustomPainter {
 
   static void _drawCellPoints(
     Canvas canvas,
-    List<double> centres,
+    List<double> centers,
     Color color,
   ) {
-    if (centres.isEmpty) return;
+    if (centers.isEmpty) return;
     canvas.drawRawPoints(
       ui.PointMode.points,
-      Float32List.fromList(centres),
+      Float32List.fromList(centers),
       Paint()
         ..color = color
         ..isAntiAlias = false
@@ -3485,7 +3485,7 @@ class BdDiagramPainter extends CustomPainter {
     Color wireColor,
   ) {
     final disabled = flags.has(LwDrawFlags.disabled);
-    final ringColor = disabled ? kBdDisabledChromeGrey : kBdTunnelBorder;
+    final ringColor = disabled ? kBdDisabledChromeGray : kBdTunnelBorder;
     final creamColor = disabled
         ? bdDimDisabled(kBdTerminalFill)
         : kBdTerminalFill;
@@ -3618,7 +3618,7 @@ class BdDiagramPainter extends CustomPainter {
     bool disabled = false,
   }) {
     Color dim(Color c) => disabled ? bdDimDisabled(c) : c;
-    final grey = tint ?? dim(style.whileBandGrey);
+    final gray = tint ?? dim(style.whileBandGray);
     final l = rect.left.round(), t = rect.top.round();
     final r = rect.right.round(), b = rect.bottom.round();
     const band = _kWhileBand;
@@ -3634,17 +3634,17 @@ class BdDiagramPainter extends CustomPainter {
       final dt = y - t, db = b - 1 - y;
       final dl = x - l, dr = r - 1 - x;
       if (x >= ax0 && y >= ay0) return;
-      bool grey1;
+      bool gray1;
       if (dt < band && dl < band) {
-        grey1 = _kWhileCornerTL[dt][dl] == '#';
+        gray1 = _kWhileCornerTL[dt][dl] == '#';
       } else if (dt < band && dr < band) {
-        grey1 = _kWhileCornerTR[dt][dr] == '#';
+        gray1 = _kWhileCornerTR[dt][dr] == '#';
       } else if (db < band && dl < band) {
-        grey1 = _kWhileCornerBL[db][dl] == '#';
+        gray1 = _kWhileCornerBL[db][dl] == '#';
       } else {
-        grey1 = true;
+        gray1 = true;
       }
-      if (grey1) add(x, y);
+      if (gray1) add(x, y);
     }
 
     final bandBottom = math.max(b - band, t + band);
@@ -3671,7 +3671,7 @@ class BdDiagramPainter extends CustomPainter {
         if (_kWhileArrow[ry][rx] == '#') add(ax0 + rx, ay0 + ry);
       }
     }
-    _drawCellPoints(canvas, pts, grey);
+    _drawCellPoints(canvas, pts, gray);
   }
 
   static const _kWhileBand = 6;
@@ -3789,7 +3789,7 @@ class BdDiagramPainter extends CustomPainter {
     _drawCellPoints(
       canvas,
       band,
-      error ? dim(style.whileBandGrey) : dim(const Color(0xFF000000)),
+      error ? dim(style.whileBandGray) : dim(const Color(0xFF000000)),
     );
   }
 
@@ -3995,7 +3995,7 @@ class BdDiagramPainter extends CustomPainter {
       fontWeight: FontWeight.w700,
       fontStyle: FontStyle.italic,
     );
-    _paintText(canvas, run, bdCentredTextAnchor(box, run.size));
+    _paintText(canvas, run, bdCenteredTextAnchor(box, run.size));
   }
 
   void _drawStructureTerminal(
@@ -4174,7 +4174,7 @@ class BdDiagramPainter extends CustomPainter {
       !identical(old.subViIcons, subViIcons) ||
       !identical(old.xnodeFacades, xnodeFacades) ||
       !identical(old.primIcons, primIcons) ||
-      !identical(old.primIconsGrey, primIconsGrey) ||
+      !identical(old.primIconsGray, primIconsGray) ||
       !identical(old.style, style) ||
       old.iconFilterQuality != iconFilterQuality ||
       old.canvasScale != canvasScale ||

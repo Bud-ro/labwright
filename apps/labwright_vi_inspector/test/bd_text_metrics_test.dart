@@ -48,7 +48,7 @@ void main() {
       await loadRealTextFont();
       expect(bdTextFontFamily, 'Selawik');
       await tester.runAsync(() async {
-        final raster = (await rasteriseBlockDiagram(
+        final raster = (await rasterizeBlockDiagram(
           table,
           primIcons: loadPrimIcons(),
           xnodeFacades: await loadXnodeFacades(document, table),

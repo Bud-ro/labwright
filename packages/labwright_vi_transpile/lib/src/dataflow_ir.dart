@@ -185,7 +185,7 @@ String lvForeignCallDetail(LwDocument doc, int node) {
   final library = lvForeignCallLibrary(doc, node);
   return 'the diagram calls ${entry == null ? 'an entry point' : '`$entry`'} in '
       '${library == null ? 'a native shared library the node names no path for' : '`$library`'}, '
-      'whose behaviour is not in the VI';
+      'whose behavior is not in the VI';
 }
 
 String? lvForeignCallLibrary(LwDocument doc, int node) {
@@ -984,7 +984,7 @@ class _Builder {
         '(${switch (LwDiagramClass.of(code)) {
           final c? => LwCatalog.classes.name(c.row),
           null => 'unknown',
-        }}) has no modelled control flow',
+        }}) has no modeled control flow',
         oid: _oid(object),
       );
     }
@@ -1124,13 +1124,13 @@ class _Builder {
       for (final border in _nodesByFrame[frame] ?? const <int>[])
         if (doc.nodes.kind(border) == LwNodeKind.border) border,
     ];
-    final modelled = borders.isNotEmpty && borders.every((border) => doc.nodes.border(border) != LwBorderKind.other);
-    if (frame == null || !modelled) {
+    final modeled = borders.isNotEmpty && borders.every((border) => doc.nodes.border(border) != LwBorderKind.other);
+    if (frame == null || !modeled) {
       lvRefuse(
         LvRefusalKind.structure,
         'an In Place Element structure whose border nodes are '
         '${borders.map((border) => '0x${doc.objects.classCode(doc.nodes.object(border)).toRadixString(16)}').join(', ')} '
-        'has no modelled control flow; only Index/Replace Array Elements and Unbundle/Bundle Cluster Elements do',
+        'has no modeled control flow; only Index/Replace Array Elements and Unbundle/Bundle Cluster Elements do',
         oid: _oid(structure),
       );
     }

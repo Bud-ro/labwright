@@ -261,7 +261,7 @@ GlobalHatchOffset deriveWireCycleOffset({
   return (x: bestX, y: 0);
 }
 
-Future<BdRaster?> rasteriseBlockDiagram(
+Future<BdRaster?> rasterizeBlockDiagram(
   DiagramScene table, {
   int maxDimension = 2000,
   double pixelRatio = 1.0,
@@ -312,7 +312,7 @@ Future<BdRaster?> rasteriseBlockDiagram(
     subViIcons: subViIcons,
     primIcons: primIcons,
     xnodeFacades: xnodeFacades,
-    primIconsGrey: primIconsGrey,
+    primIconsGray: primIconsGray,
     drawDotGrid: false,
     style: style,
   ).paint(canvas, content.size);
@@ -1467,7 +1467,7 @@ class _BdOracleViewState extends State<BdOracleView>
       required int maxDimension,
       double? scale,
       BdRenderStyle style = const BdRenderStyle(),
-    }) => rasteriseBlockDiagram(
+    }) => rasterizeBlockDiagram(
       table,
       primIcons: primIcons,
       maxDimension: maxDimension,
@@ -1636,7 +1636,7 @@ class _BdOracleViewState extends State<BdOracleView>
                       'vs ref ${(result.structural.inkFractionReference * 100).toStringAsFixed(1)}%) — '
                       'credits drawn structure over emptiness.   '
                       '$placementLine'
-                      '${result.registered ? 'Content-bounds registered' : 'Centred letterbox'}. '
+                      '${result.registered ? 'Content-bounds registered' : 'Centered letterbox'}. '
                       'Coarse progress signals — not a fidelity claim.',
                       style: const TextStyle(color: Colors.grey, fontSize: 12),
                     ),
@@ -1951,7 +1951,7 @@ class _BdOracleViewState extends State<BdOracleView>
         SnackBar(
           content: Text(
             path == null
-                ? 'Sweep GIF export cancelled'
+                ? 'Sweep GIF export canceled'
                 : 'Wrote sweep GIF '
                       '(${(gif.length / (1 << 20)).toStringAsFixed(1)} MB) '
                       'to $path',

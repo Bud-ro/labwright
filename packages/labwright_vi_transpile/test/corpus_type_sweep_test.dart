@@ -50,7 +50,7 @@ void main() {
   final vis = corpusViPaths();
 
   test(
-    'every VCTP type code in the corpus is either modelled or on the documented review list',
+    'every VCTP type code in the corpus is either modeled or on the documented review list',
     () async {
       final workers = (Platform.numberOfProcessors - 2).clamp(1, 16);
       final chunks = List.generate(workers, (_) => <String>[]);

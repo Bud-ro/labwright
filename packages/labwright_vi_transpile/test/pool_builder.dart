@@ -57,7 +57,7 @@ List<int> array(int elementIndex, int dimCount) => _descriptor(LwTypeCode.array.
   elementIndex & 0xff,
 ]);
 
-/// A typedef whose inline base is [baseBody] (`flags, code, body...`) labelled [name], naming
+/// A typedef whose inline base is [baseBody] (`flags, code, body...`) labeled [name], naming
 /// its control by [components] (the qualified name, outermost first), by default [name] alone.
 List<int> typeDef(List<int> baseBody, String name, {List<String>? components}) {
   final base = _descriptor(baseBody[1], baseBody.sublist(2), name: name);

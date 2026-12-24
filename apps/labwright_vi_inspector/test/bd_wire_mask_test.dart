@@ -126,7 +126,7 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
   await tester.runAsync(() async {
     final icons = loadPrimIcons();
     final facades = await loadXnodeFacades(document, table);
-    final raster = (await rasteriseBlockDiagram(
+    final raster = (await rasterizeBlockDiagram(
       table,
       primIcons: icons,
       xnodeFacades: facades,
@@ -151,7 +151,7 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
       height: reference.image.height,
     );
     final style = BdRenderStyle(wireCycleOffset: wirePhase);
-    final rephased = (await rasteriseBlockDiagram(
+    final rephased = (await rasterizeBlockDiagram(
       table,
       primIcons: icons,
       xnodeFacades: facades,
@@ -188,7 +188,7 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
     var drawn = 0, perfect = 0, totalOff = 0;
     final imperfect = <String>[];
     for (final wire in wires) {
-      final without = (await rasteriseBlockDiagram(
+      final without = (await rasterizeBlockDiagram(
         table,
         primIcons: icons,
         xnodeFacades: facades,

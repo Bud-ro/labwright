@@ -69,7 +69,7 @@ void main() {
   });
 
   test(
-    'a size or animation the frames cannot honour throws, in release too',
+    'a size or animation the frames cannot honor throws, in release too',
     () {
       for (final (what, call) in [
         (
@@ -135,7 +135,7 @@ void main() {
     await tester.runAsync(() async {
       final bytes = snippetPng('crc8.png').readAsBytesSync();
       final scene = BdScene(tablesOfPng(bytes)!);
-      final raster = (await rasteriseBlockDiagram(
+      final raster = (await rasterizeBlockDiagram(
         scene.table,
         primIcons: loadPrimIcons(),
         scale: 1.0,

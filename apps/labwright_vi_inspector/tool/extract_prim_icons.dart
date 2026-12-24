@@ -37,13 +37,13 @@ void main() {
       '# Primitive icon assets\n\n'
       'Generated from LabVIEW\'s own renders in the snippet corpus (see\n'
       'tool/extract_prim_icons.dart): per identity, the hard-edged samples\n'
-      '(every colour in the node box tiles at least three pixels; renders\n'
+      '(every color in the node box tiles at least three pixels; renders\n'
       'that anti-alias the icon are set aside) are aligned and\n'
-      'consensus-voted per pixel (wires, coercion dots and neighbour ink are\n'
+      'consensus-voted per pixel (wires, coercion dots and neighbor ink are\n'
       'outvoted by the icon beneath; a primitive\'s own ink is black and its\n'
       'yellow fill), edge-touching wire stubs are erased, the\n'
       'result is trimmed to its ink and the exterior background made\n'
-      'transparent. Colours are the canonical ones of the inspector\'s colour\n'
+      'transparent. Colors are the canonical ones of the inspector\'s color\n'
       'aliases. An identity with no hard-edged render is cut from its\n'
       'anti-aliased ones and says so; where its silhouette is one the\n'
       'hard-edged icons share, its border is theirs and the row says which.\n'
@@ -52,7 +52,7 @@ void main() {
     );
     var written = 0;
     manifest.writeln(
-      '\nPalette (${paletteList.length} colours — every icon pixel is one of '
+      '\nPalette (${paletteList.length} colors — every icon pixel is one of '
       'these): ${paletteList.map((c) => '#${c.toRadixString(16).padLeft(6, '0')}').join(' ')}\n',
     );
     final only = enabled == '1'

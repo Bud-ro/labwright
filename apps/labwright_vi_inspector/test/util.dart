@@ -195,7 +195,7 @@ List<int> refRecord(int id, int oid) => [
   oid & _byteMask,
 ];
 
-List<int> colourRecord(int id, int rgb) => numberRecord(id, 4, rgb);
+List<int> colorRecord(int id, int rgb) => numberRecord(id, 4, rgb);
 
 List<int> _rectBytes(int t, int l, int b, int r) => [
   for (final v in [t, l, b, r]) ...[

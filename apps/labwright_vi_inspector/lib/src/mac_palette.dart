@@ -7,7 +7,7 @@ const int _paletteSize = 256;
 const int _cubeSize = 215;
 const int _cubeSide = 6;
 const int _cubePlane = _cubeSide * _cubeSide;
-const int _greyFirst = 245;
+const int _grayFirst = 245;
 const int _redFirst = 215;
 const int _greenFirst = 225;
 const int _blueFirst = 235;
@@ -62,7 +62,7 @@ final List<int> _mac256 = () {
     table[_redFirst + i] = _opaque | v << _redShift;
     table[_greenFirst + i] = _opaque | v << _greenShift;
     table[_blueFirst + i] = _opaque | v;
-    table[_greyFirst + i] = _opaque | v << _redShift | v << _greenShift | v;
+    table[_grayFirst + i] = _opaque | v << _redShift | v << _greenShift | v;
   }
   return table;
 }();

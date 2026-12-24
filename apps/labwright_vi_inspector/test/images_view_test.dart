@@ -233,14 +233,14 @@ void main() {
     expect(macIconArgb(IconDepth.mono, 0), 0xFFFFFFFF);
   });
 
-  test('macIconArgb maps icl4 indices to the Mac 16-colour palette', () {
+  test('macIconArgb maps icl4 indices to the Mac 16-color palette', () {
     expect(macIconArgb(IconDepth.fourBit, 0), 0xFFFFFFFF);
     expect(macIconArgb(IconDepth.fourBit, 3), 0xFFDD0806);
     expect(macIconArgb(IconDepth.fourBit, 6), 0xFF0000D4);
     expect(macIconArgb(IconDepth.fourBit, 15), 0xFF000000);
   });
 
-  test('macIconArgb maps icl8 indices to the Mac 256-colour palette', () {
+  test('macIconArgb maps icl8 indices to the Mac 256-color palette', () {
     expect(macIconArgb(IconDepth.eightBit, 0), 0xFFFFFFFF);
     expect(macIconArgb(IconDepth.eightBit, 5), 0xFFFFFF00);
     expect(macIconArgb(IconDepth.eightBit, 35), 0xFFFF0000);
@@ -249,7 +249,7 @@ void main() {
     expect(macIconArgb(IconDepth.eightBit, 255), 0xFF000000);
   });
 
-  testWidgets('icl8 painter draws each index in its palette colour', (
+  testWidgets('icl8 painter draws each index in its palette color', (
     tester,
   ) async {
     final icon = _iconWithCells(8, {
@@ -266,20 +266,20 @@ void main() {
     expect(_cellColor(render, 8, 5), const Color(0xFF000000));
   });
 
-  testWidgets('a multi-index icl8 icon renders many distinct colours', (
+  testWidgets('a multi-index icl8 icon renders many distinct colors', (
     tester,
   ) async {
     final icon = _iconWithCells(8, {
       for (var i = 0; i < 32 * 8; i++) i: i % 256,
     });
     final render = await _renderIcon(tester, icon);
-    final colours = <int>{};
+    final colors = <int>{};
     for (var cy = 0; cy < 8; cy++) {
       for (var cx = 0; cx < 32; cx++) {
-        colours.add(_cellColor(render, cx, cy).toARGB32());
+        colors.add(_cellColor(render, cx, cy).toARGB32());
       }
     }
-    expect(colours.length, greaterThan(2));
+    expect(colors.length, greaterThan(2));
   });
 
   testWidgets('ICON painter renders index 1 as black on a white field', (

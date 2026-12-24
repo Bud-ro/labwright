@@ -20,14 +20,14 @@ enum BdColorAlias {
   /// Refnum wires and terminals: 0x006666 or 0x007F7F.
   refnumTeal(0x006666, {0x007F7F}),
 
-  /// The while loop's band grey: 0x777777 or 0x7F7F7F.
-  whileBandGrey(0x777777, {0x7F7F7F}),
+  /// The while loop's band gray: 0x777777 or 0x7F7F7F.
+  whileBandGray(0x777777, {0x7F7F7F}),
 
   /// The error case's field green: 0x99FF99 or 0xB2FFB2.
   errorCaseGreen(0x99FF99, {0xB2FFB2}),
 
   /// The sequence structure's band and the diagram's alignment grid: 0xDDDDDD or 0xE2E2E2.
-  sequenceGrey(0xDDDDDD, {0xE2E2E2}),
+  sequenceGray(0xDDDDDD, {0xE2E2E2}),
 
   /// A free label's yellow backing and a primitive icon's fill: 0xFFFFCC, 0xFFFFD7, or 0xFFFFCE
   /// in renders from 2011 to 2018 of several sources.

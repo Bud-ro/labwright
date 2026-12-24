@@ -2,7 +2,7 @@
 ///
 /// The binary stores only the subproperties, values and flags an instance overrides; the type table holds
 /// the rest. Expansion merges each record over its definition (its type's root, or the matching child of the
-/// parent's definition) the way the XML writer materialises instances, so a binary step shows the same
+/// parent's definition) the way the XML writer materializes instances, so a binary step shows the same
 /// settings tree as its XML twin. Nodes that come from the type rather than the record carry
 /// [BinAttr.inherited].
 library;
@@ -15,7 +15,7 @@ import 'seq_property.dart';
 
 /// `%BIN*` attribute keys synthesized by the binary decoder; they are not file attributes.
 abstract final class BinAttr {
-  /// The node was materialised from the type table, not stored in the record.
+  /// The node was materialized from the type table, not stored in the record.
   static const inherited = '%BININHERITED';
 
   /// The typedef is protected; the value is its protection digest (derivation not yet decoded).
@@ -264,7 +264,7 @@ final class _Expander {
     );
   }
 
-  /// A node materialised from the type: XML keeps its name, class, value, bounds and children and drops the
+  /// A node materialized from the type: XML keeps its name, class, value, bounds and children and drops the
   /// typename, flags attributes, numeric format, comment and extdata the typedef declared.
   SeqProperty _markInherited(SeqProperty node) {
     if (node.attributes.containsKey(BinAttr.inherited)) return node;

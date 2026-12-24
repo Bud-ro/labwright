@@ -36,7 +36,7 @@ DiagramScene _synthScene() => sceneFromRecords(_synthRecords);
 Future<BdRaster?> rasterRecords(
   List<int> records, {
   Map<int, ViIcon> subViIcons = const {},
-}) => rasteriseBlockDiagram(sceneFromRecords(records), subViIcons: subViIcons);
+}) => rasterizeBlockDiagram(sceneFromRecords(records), subViIcons: subViIcons);
 
 bool _allWithin(Iterable<SceneObject> drawable, Rect content) {
   for (final object in drawable) {
@@ -213,15 +213,12 @@ void main() {
     });
   });
 
-  group('decoded object colours', () {
-    test(
-      'bdDecodedColor maps 24-bit rgb to an opaque colour, null to null',
-      () {
-        expect(bdDecodedColor(null), isNull);
-        expect(bdDecodedColor(0x123456), const Color(0xFF123456));
-        expect(bdDecodedColor(0xAB010203), const Color(0xFF010203));
-      },
-    );
+  group('decoded object colors', () {
+    test('bdDecodedColor maps 24-bit rgb to an opaque color, null to null', () {
+      expect(bdDecodedColor(null), isNull);
+      expect(bdDecodedColor(0x123456), const Color(0xFF123456));
+      expect(bdDecodedColor(0xAB010203), const Color(0xFF010203));
+    });
 
     List<int> captionDiagram({int? rgb}) => [
       ...open(0x7e, 1),
@@ -229,7 +226,7 @@ void main() {
       ...open(0x0a, 2, tag: 0x1a),
       ...bounds(24, 24, 44, 200),
       ...caption('report.txt'),
-      if (rgb != null) ...colourRecord(fgColorAttribute, rgb),
+      if (rgb != null) ...colorRecord(fgColorAttribute, rgb),
       ...close(0x1a),
       ...close(),
     ];
@@ -239,7 +236,7 @@ void main() {
       ...bounds(0, 0, 120, 160),
       ...open(0x21, 2, tag: 0x1a),
       ...bounds(16, 16, 104, 144),
-      if (rgb != null) ...colourRecord(structColorAttribute, rgb),
+      if (rgb != null) ...colorRecord(structColorAttribute, rgb),
       ...close(0x1a),
       ...close(),
     ];
@@ -249,18 +246,18 @@ void main() {
       ...bounds(0, 0, 80, 120),
       ...open(0xd2, 2, tag: 0x1a),
       ...bounds(20, 20, 60, 100),
-      if (rgb != null) ...colourRecord(backgroundColorAttribute, rgb),
+      if (rgb != null) ...colorRecord(backgroundColorAttribute, rgb),
       ...close(0x1a),
       ...close(),
     ];
 
-    final colourCases = <(String, int, List<int> Function({int? rgb}))>[
+    final colorCases = <(String, int, List<int> Function({int? rgb}))>[
       ('a caption inks fgRgb', 0x1040E0, captionDiagram),
       ('a loop frame inks structRgb', 0xFFFFCC, framedDiagram),
       ('a decoration inks bgRgb', 0xE01010, decorationDiagram),
     ];
 
-    for (final (what, rgb, build) in colourCases) {
+    for (final (what, rgb, build) in colorCases) {
       testWidgets(what, (tester) async {
         Future<Uint32List> packedPixels(BdRaster raster) async {
           final bytes = (await raster.image.toByteData())!.buffer.asUint8List();
@@ -351,7 +348,7 @@ void main() {
       tester,
     ) async {
       await tester.runAsync(() async {
-        int centrePixel(BdRaster raster) {
+        int centerPixel(BdRaster raster) {
           final px = ((210 - raster.content.left) * raster.scale).round();
           final py = ((120 - raster.content.top) * raster.scale).round();
           return (py * raster.image.width + px) * 4;
@@ -365,14 +362,14 @@ void main() {
             .asUint8List();
         final wireBytes = (await withoutNode.image.toByteData())!.buffer
             .asUint8List();
-        final i = centrePixel(withNode);
+        final i = centerPixel(withNode);
         expect(nodeBytes[i], greaterThan(150));
         expect(wireBytes[i], lessThan(120));
       });
     });
   });
 
-  testWidgets('rasterises a synthetic block diagram to a non-empty image', (
+  testWidgets('rasterizes a synthetic block diagram to a non-empty image', (
     tester,
   ) async {
     await tester.runAsync(() async {
@@ -539,7 +536,7 @@ void main() {
       expect(subViWantedNamesOf(doc), {'Define Test.vi', 'Not In Corpus.vi'});
     });
 
-    testWidgets('rasterising with subVI icons stamps the node', (tester) async {
+    testWidgets('rasterizing with subVI icons stamps the node', (tester) async {
       final target = File(
         '${corpusVi.path}/vi-corpus/sources/vipm-io__caraya/'
         'src/classes/Test/Define Test.vi',

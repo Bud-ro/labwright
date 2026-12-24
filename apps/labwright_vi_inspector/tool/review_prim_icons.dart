@@ -28,7 +28,7 @@ const int kIconReviewPad = 1;
 /// For every icon key the snippet corpus shows or an asset exists for, `<key>/asset_<name>.png`
 /// is each committed generation of the art stamped in a white node box, and `<key>/<n>.png`
 /// each distinct appearance of a drawn node's box in LabVIEW's reference renders, cropped at
-/// natural size with [kIconReviewPad] pixels around the box, color aliases canonicalised and
+/// natural size with [kIconReviewPad] pixels around the box, color aliases canonicalized and
 /// grid dots cleared, with how often and where it appears, and `<key>/<n>_cut.png` the icon
 /// ink the extraction cuts from that appearance on its own, placed in the box. `index.json`
 /// describes them all, each appearance with how the committed art sits in it (`match`, see
@@ -75,7 +75,7 @@ void main() {
           }
           final scene = BdScene(table);
           final drawable = scene.drawable;
-          final raster = await rasteriseBlockDiagram(
+          final raster = await rasterizeBlockDiagram(
             table,
             primIcons: icons,
             scale: 1.0,
@@ -447,7 +447,7 @@ void _stampOver(
 }
 
 /// The [w] by [h] window of the reference at ([left], [top]) as opaque RGBA, white where
-/// the window leaves the image, grid dots cleared and colour aliases canonicalised.
+/// the window leaves the image, grid dots cleared and color aliases canonicalized.
 Uint8List _cropReference(
   Uint8List referenceRgba,
   int refW,
@@ -588,7 +588,7 @@ Map<String, Object?> _matchOf(_Variant v, int id, PrimIconArt art) {
 /// How far [_matchOf] looks for the art around the painter's stamp.
 const int kIconMatchSearch = 8;
 
-/// The largest offset [_matchOf] reports as a misplaced stamp rather than a neighbour's art.
+/// The largest offset [_matchOf] reports as a misplaced stamp rather than a neighbor's art.
 const int kIconMatchMisplacement = 2;
 
 /// How the extraction treats the appearances of [v]: `watermarked`, `disabled` and `blank`

@@ -31,14 +31,14 @@ void main() {
     await loadRealTextFont();
     await tester.runAsync(() async {
       final icons = loadPrimIcons();
-      final grey = primIconsGrey;
+      final gray = primIconsGray;
       final artBytes = <int, Uint8List>{};
-      final greyBytes = <int, Uint8List>{};
+      final grayBytes = <int, Uint8List>{};
       for (final e in icons.entries) {
         artBytes[e.key] = e.value.rgba;
       }
-      for (final e in grey.entries) {
-        greyBytes[e.key] = e.value.rgba;
+      for (final e in gray.entries) {
+        grayBytes[e.key] = e.value.rgba;
       }
       final census = <String, Map<(int, int), int>>{};
       final coveredCensus = <String, Map<(int, int), int>>{};
@@ -48,7 +48,7 @@ void main() {
         if (table == null || table.isEmpty) continue;
         final scene = BdScene(table);
         final drawable = scene.drawable;
-        final raster = await rasteriseBlockDiagram(
+        final raster = await rasterizeBlockDiagram(
           table,
           primIcons: icons,
           scale: 1.0,
@@ -104,7 +104,7 @@ void main() {
           (int, int)? nearest;
           var tied = false;
           (int, int, int)? leastCovered;
-          for (final px in [artBytes[key], greyBytes[key]]) {
+          for (final px in [artBytes[key], grayBytes[key]]) {
             if (px == null) continue;
             for (var oy = cy - 4; oy <= cy + bh - ah + 4; oy++) {
               for (var ox = cx - 4; ox <= cx + bw - aw + 4; ox++) {
@@ -268,8 +268,8 @@ void main() {
 /// reference for the position to count: one in [kCensusCoverDenominator].
 const int kCensusCoverDenominator = 5;
 
-/// Whether the art matched at ([ox], [oy]) in the reference sits nearer the centre of another
-/// drawn node's box than [own]'s, as a stacked neighbour's art does.
+/// Whether the art matched at ([ox], [oy]) in the reference sits nearer the center of another
+/// drawn node's box than [own]'s, as a stacked neighbor's art does.
 bool _nearerAnotherNode(
   List<SceneObject> drawable,
   SceneObject own,

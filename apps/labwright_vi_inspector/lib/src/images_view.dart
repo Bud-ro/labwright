@@ -98,7 +98,7 @@ class ViImagesView extends StatelessWidget {
           const Text('VI icon', style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 4),
           const Text(
-            'The VI\'s 32×32 icon at different colour depths — icl8 (8-bit), '
+            'The VI\'s 32×32 icon at different color depths — icl8 (8-bit), '
             'icl4 (4-bit) and ICON (1-bit) are stored independently, not '
             'guaranteed identical. Each pixel index is mapped through the '
             'standard Macintosh icon palette for its depth.',

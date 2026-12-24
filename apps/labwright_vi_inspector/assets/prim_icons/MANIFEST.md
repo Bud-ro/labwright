@@ -2,13 +2,13 @@
 
 Generated from LabVIEW's own renders in the snippet corpus (see
 tool/extract_prim_icons.dart): per identity, the hard-edged samples
-(every colour in the node box tiles at least three pixels; renders
+(every color in the node box tiles at least three pixels; renders
 that anti-alias the icon are set aside) are aligned and
-consensus-voted per pixel (wires, coercion dots and neighbour ink are
+consensus-voted per pixel (wires, coercion dots and neighbor ink are
 outvoted by the icon beneath; a primitive's own ink is black and its
 yellow fill), edge-touching wire stubs are erased, the
 result is trimmed to its ink and the exterior background made
-transparent. Colours are the canonical ones of the inspector's colour
+transparent. Colors are the canonical ones of the inspector's color
 aliases. An identity with no hard-edged render is cut from its
 anti-aliased ones and says so; where its silhouette is one the
 hard-edged icons share, its border is theirs and the row says which.
@@ -17,7 +17,7 @@ Hand-edits welcome — the painter stamps these at natural size.
 | asset | op | size | sources |
 |---|---|---|---|
 
-Palette (33 colours — every icon pixel is one of these): #000000 #0000ff #006600 #282820 #303026 #38382d #404033 #505040 #585846 #606060 #666666 #7f7f66 #990000 #993300 #a7a786 #afaf8c #b7b792 #bfbf99 #bfbfbf #c10061 #c7c79f #cfcfa6 #d7d7ac #dfdfb2 #e7e7b9 #efefef #f7f7c6 #ff0000 #ff00ff #ff6600 #ff7b00 #ffffcc #ffffff
+Palette (33 colors — every icon pixel is one of these): #000000 #0000ff #006600 #282820 #303026 #38382d #404033 #505040 #585846 #606060 #666666 #7f7f66 #990000 #993300 #a7a786 #afaf8c #b7b792 #bfbf99 #bfbfbf #c10061 #c7c79f #cfcfa6 #d7d7ac #dfdfb2 #e7e7b9 #efefef #f7f7c6 #ff0000 #ff00ff #ff6600 #ff7b00 #ffffcc #ffffff
 
 | class0x172_t2.png | class 0x172 | 32x10 | border-exact rect (3 ring samples voted per pixel, foreign ink outvoted by the icon beneath): 2_udp_multicast_endpoint_diagram, 67526873_PVAWL |
 | class0x172_t3.png | class 0x172 | 32x18 | border-exact rect (33 ring samples voted per pixel, foreign ink outvoted by the icon beneath, 88 pixels disputed): 22422494_ke7nR, 30403839_26XLU, create_dll_path_executeable, for-loop_stoponerror, for-loop_autoindex, 30403839_RxAqG, How_to_Synchronize_NI_9361_Counter_Input_Task_and_C_Series_DSA_Module, How_to_Synchronize_NI_9361_Counter_Input_Task_and_C_Series_DSA_Module_2, Is_There_a_Example_on_the_NI_9401_that_Enables_Synchronized_DIO_Based, 63248974_yskEn, 49395501_AZHpU, Can_I_Stop_NI_DAQmx_Analog_Output_Regeneration_at_a_Particular_Cycle, Excel_Variant_Elements, create_dll_path_develop, 64852768_yeRkU, How_Can_I_Trigger_and_Synchronize_NI_PXI_e_DMM_Cards_Using_Software_2, Veristand_Doesnt_Stop_on_Custom_Device_Runtime_Error, 38617436_Akmx4, 72352838_UT2JQ, 74265065_hd6ua, How_Can_I_Address_Multiple_Nodes_with_NI_Industrial_Communications_for, How_to_Output_the_10MHz_Clock_From_NI_USRP_2954R, 70680356_I1bC9, 36857051_qLHm0, Segmenting_Periodic_Signal_using_Trigger_and_Gate_Express_VI_in_LabVIE, 72499494_WQO8a, Synchronize_Multiple_cDAQ_or_cRIO_Chassis_Using_the_NI_9469_Module, 73098534_B9NNM, How_Can_I_Trigger_and_Synchronize_NI_PXI_e_DMM_Cards_Using_Software (1 anti-aliased render set aside) |
@@ -54,7 +54,7 @@ Palette (33 colours — every icon pixel is one of these): #000000 #0000ff #0066
 | class0x3e_t6.png | class 0x3e | 32x41 | border-exact rect (5 ring samples voted per pixel, foreign ink outvoted by the icon beneath): code, code2, Error_8_When_Copying_a_File_in_LabVIEW, Detecting_USB_Device_Connected_to_Windows_PC_Using_LabVIEW, Dynamically_Sourcing_a_Waveform_With_Digital_Pattern_Editor_APIs |
 | class0x3e_t7.png | class 0x3e | 32x49 | border-exact rect (2 ring samples voted per pixel, foreign ink outvoted by the icon beneath): 63563672_xnSkj, 63414445_iLOBb |
 | class0x3e_t8.png | class 0x3e | 32x57 | border-exact rect (2 ring samples voted per pixel, foreign ink outvoted by the icon beneath): Error_417_Expectation_Failed_When_Using_HTTP_Methods_in_LabVIEW, Error_417_Expectation_Failed_When_Using_HTTP_Methods_in_LabVIEW_2 |
-| class0x3e_t9.png | class 0x3e | 32x65 | border-exact rect (1 ring sample voted per pixel, foreign ink outvoted by the icon beneath): Differences_Between_the_Execution_of_TestStand_LabVIEW_Test_Steps_with — anti-aliased renders only, no hard-edged sample; outline inferred: the 32x65 silhouette of 1 hard-edged icon is covered by the cut at 100.0%; its border coloured as class0x3a_t9_r100 |
+| class0x3e_t9.png | class 0x3e | 32x65 | border-exact rect (1 ring sample voted per pixel, foreign ink outvoted by the icon beneath): Differences_Between_the_Execution_of_TestStand_LabVIEW_Test_Steps_with — anti-aliased renders only, no hard-edged sample; outline inferred: the 32x65 silhouette of 1 hard-edged icon is covered by the cut at 100.0%; its border colored as class0x3a_t9_r100 |
 | class0x44_t10.png | class 0x44 | 32x67 | border-exact rect (4 ring samples voted per pixel, foreign ink outvoted by the icon beneath): lecturefichier, Vision_Development_Module_LabVIEW_2, How_Can_I_Display_Images_in_LabVIEW_Without_Vision_Development_Module, 55537012_wICSF |
 | class0x44_t11.png | class 0x44 | 32x59 | border-exact rect (1 ring sample voted per pixel, foreign ink outvoted by the icon beneath): 69539137_5Mi4k |
 | class0x44_t19.png | class 0x44 | 32x91 | border-exact rect (1 ring sample voted per pixel, foreign ink outvoted by the icon beneath): Labview_code_example — low-registration snippets only, no other render shows the node |
@@ -308,17 +308,17 @@ Snippets left unharvested because their saving LabVIEW watermarks its renders (L
 
 ## Identities without a usable asset (kept visible, never hidden)
 
-- class0x34_t31: no agreeing consensus and no centred sample survived cleaning (1 samples)
-- class0x44_t17: no agreeing consensus and no centred sample survived cleaning (1 samples)
-- class0x6c_t4_r108: no agreeing consensus and no centred sample survived cleaning (1 samples)
-- class0x6c_t4_r10c: no agreeing consensus and no centred sample survived cleaning (1 samples)
+- class0x34_t31: no agreeing consensus and no centered sample survived cleaning (1 samples)
+- class0x44_t17: no agreeing consensus and no centered sample survived cleaning (1 samples)
+- class0x6c_t4_r108: no agreeing consensus and no centered sample survived cleaning (1 samples)
+- class0x6c_t4_r10c: no agreeing consensus and no centered sample survived cleaning (1 samples)
 - class0x6c_t7_r108: seen only in watermarked snippets
-- class0xb9_t6: no agreeing consensus and no centred sample survived cleaning (1 samples)
-- prim1059: no agreeing consensus and no centred sample survived cleaning (1 samples)
+- class0xb9_t6: no agreeing consensus and no centered sample survived cleaning (1 samples)
+- prim1059: no agreeing consensus and no centered sample survived cleaning (1 samples)
 - prim1999: no render admitted: every instance is disabled, inkless or capped
 - prim5563: no render admitted: every instance is disabled, inkless or capped
 - prim5564: no render admitted: every instance is disabled, inkless or capped
-- prim8063: no agreeing consensus and no centred sample survived cleaning (1 samples)
+- prim8063: no agreeing consensus and no centered sample survived cleaning (1 samples)
 
 Snippets whose registration is below the 0.7 placement gate, harvested only for identities no other snippet shows: PNG CRC32.png, broken_wires_only.png, crc32_lookup_table.png, decorations_only.png, Excel_Cell_to_RowCol.png, Resolve Path.png, ReverseBitsVim.png, crc32.png, 6yvUWO0.png, create-modbus-rtu-over-tcp-master-exemple.png, create-modbus-tcp-master-exemple.png, 2_readme.png, 3_readme.png, 20251203-090751.png, Array_Size_-_Examples.png, Array_Subset_-_Start_at_index.png, Array_Subset_-_Start_at_index_and_limit_length.png, Bookmark.png, Delete_From_Array_-_Delete_Last_Element.png, Index_Array_-_Get_First_Few_Elements.png, Insert_Into_Array_-_Insert_At_Mid.png, OOP_Example.png, Replace_Array_Subset_-_Replace_First_Element.png, Replace_Array_Subset_-_Replace_Multiple_Elements.png, Reverse_1D_Array_-_Numeric.png, Rotate_1D_Array_-_Rotate_Left.png, Rotate_1D_Array_-_Rotate_Right.png, SetSysColor.png, Array_to_Cluster_Function_in_LabVIEW_Does_Not_Accept_Cluster_Sizes_Lar.png, Build_and_Configure_a_For_Loop_in_LabVIEW.png, Byte_Splitting_and_Joining_of_Floating_Point_Data_in_LabVIEW.png, Calculate_Time_Difference_Between_Two_Dates_in_LabVIEW.png, Can_I_Display_the_24_Bit_Data_in_LabVIEW.png, Configuring_a_Stop_Trigger_using_NI_DAQmx_for_LabVIEW.png, Creating_a_For_Loop_with_Alternative_Starting_Index_and_Increment_Valu.png, Detect_Array_Element_Value_Change_in_LabVIEW.png, Error_538178_When_Reading_the_Exception_Status_in_Modbus_TCP.png, Generating_a_Unix_Timestamp_in_LabVIEW_on_a_Real_Time_Target.png, How_Can_I_Calculate_the_Mean_of_a_2D_Array_in_LabVIEW.png, How_Can_I_Read_the_Binary_Representation_of_a_Floating_Point_Number_in.png, How_Do_I_Perform_an_Offset_Null_of_My_DMM_in_LabVIEW.png, How_Do_I_Run_a_Piece_of_Code_For_a_Specified_Time_Interval_in_LabVIEW.png, How_to_Scale_a_Fixed_Point_Number_to_the_Full_Range_of_an_Integer.png, How_to_Swap_Registers_for_Modbus_Floating_Point_Values.png, LabVIEW_10.png, Obtaining_Enum_Elements_in_String_Format.png, Plot_XY_Data_from_Arrays_in_LabVIEW.png, Prevent_LabVIEW_Executable_to_Run_by_Different_Windows_Users_2.png, Programmatically_Access_Metadata_From_a_TIFF_File_with_LabVIEW.png, Read_Index_of_Array_Element_in_Event_Structure.png, Testing_a_DUT_Breakdown_Voltage_Using_NI_Digital.png, Trazar_datos_XY_desde_un_arreglo_2D_en_LabVIEW.png, Using_Colors_4_Property_to_Set_Boolean_Colors_on_LabVIEW_Front_Panel.png, cRIO_s_Timestamp_Is_Offset_From_PC_s_Clock_in_LabVIEW.png, 16605742_hOPNk.png, 22024987_2xene.png, 26103724_Lk2H5.png, 27576730_U5IjJ.png, 31519152_6YCug.png, 34798212_qGHci.png, 38592583_C1mOU.png, 38592987_3zCGV.png, 41117531_WCQA4.png, 43349806_eGR9O.png, 48456600_awYmg.png, 48456792_3Ljjt.png, 48456792_BaNvb.png, 49842204_eemsZ.png, 50027657_C1jUs.png, 50573318_rh2rd.png, 50799360_sx9Q3.png, 53173781_7AKvd.png, 53538259_DJf0i.png, 53541044_9rOae.png, 57643872_uVg1S.png, 63563672_qPrsL.png, 64920058_UMiYq.png, 65231116_5S88U.png, 69271053_GgSSU.png, 69808105_B2xkX.png, 76727409_pZH3c.png, Labview_code_example.png
 

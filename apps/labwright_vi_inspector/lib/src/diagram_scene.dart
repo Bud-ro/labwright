@@ -16,7 +16,7 @@ final class SceneLabel {
   final int? cellHeight;
 
   bool get hidden => flags.has(LwLabelFlags.hidden);
-  bool get centred => flags.has(LwLabelFlags.centered);
+  bool get centered => flags.has(LwLabelFlags.centered);
   bool get bold => flags.has(LwLabelFlags.bold);
   int get inset =>
       flags.has(LwLabelFlags.inset) ? _wideLabelInset : scenePlainLabelInset;

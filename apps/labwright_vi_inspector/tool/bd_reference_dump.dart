@@ -42,7 +42,7 @@ void main() {
       fail('no placed block diagram in ${viFile.path}');
     }
     await tester.runAsync(() async {
-      final raster = await rasteriseBlockDiagram(table);
+      final raster = await rasterizeBlockDiagram(table);
       final reference = await decodeImage(referenceFile.readAsBytesSync());
       final result = await compareToReference(raster!.image, reference);
       final out = Directory('build/bd_oracle')..createSync(recursive: true);

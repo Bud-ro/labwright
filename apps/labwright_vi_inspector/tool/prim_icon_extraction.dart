@@ -38,18 +38,18 @@ void _debugPng(String name, Uint8List rgba, int w, int h) {
 /// unknown in every vote.
 const int kErasedRgb = 0xFEFEFE;
 
-/// How far, in pixels, a primitive's art sits from the centre of its node box on either axis
-/// when it is centred: Not's negation bubble pulls its bounds one pixel left. To More
+/// How far, in pixels, a primitive's art sits from the center of its node box on either axis
+/// when it is centered: Not's negation bubble pulls its bounds one pixel left. To More
 /// Specific Class draws its 32x16 art at the top of the box instead.
-const int kPrimitiveArtMaxOffCentre = 2;
+const int kPrimitiveArtMaxOffCenter = 2;
 
 /// Whitens every ink of [rgba] ([w] by [h]) that is not the icon.
 /// Components form over [componentInk]: the icon is the component whose bounds hold the
-/// box's centre (the largest when several do, or when none does) together with the
+/// box's center (the largest when several do, or when none does) together with the
 /// components inside its bounds and the non-wire-like components within two pixels of it
-/// that keep the union centred in the box to within two pixels. Every other pixel of
+/// that keep the union centered in the box to within two pixels. Every other pixel of
 /// [anyInk] farther than [kStrayInkReach] pixels from the kept components is whitened too,
-/// so a neighbour's ink goes while the blended fringe and the wires against the icon stay.
+/// so a neighbor's ink goes while the blended fringe and the wires against the icon stay.
 void _keepMainCluster(
   Uint8List rgba,
   int w,
@@ -97,16 +97,16 @@ void _keepMainCluster(
   var main = -1;
   for (var i = 0; i < comps.length; i++) {
     final c = comps[i];
-    final holdsCentre = c.l <= cx && cx <= c.r && c.t <= cy && cy <= c.b;
-    final mainHoldsCentre =
+    final holdsCenter = c.l <= cx && cx <= c.r && c.t <= cy && cy <= c.b;
+    final mainHoldsCenter =
         main != -1 &&
         comps[main].l <= cx &&
         cx <= comps[main].r &&
         comps[main].t <= cy &&
         cy <= comps[main].b;
     if (main == -1 ||
-        holdsCentre && !mainHoldsCentre ||
-        holdsCentre == mainHoldsCentre && c.px.length > comps[main].px.length) {
+        holdsCenter && !mainHoldsCenter ||
+        holdsCenter == mainHoldsCenter && c.px.length > comps[main].px.length) {
       main = i;
     }
   }
@@ -128,9 +128,9 @@ void _keepMainCluster(
       final wireLike = (c.b - c.t + 1) <= 3 || (c.r - c.l + 1) <= 1;
       final ul = c.l < kl ? c.l : kl, ur = c.r > kr ? c.r : kr;
       final ut = c.t < kt ? c.t : kt, ub = c.b > kb ? c.b : kb;
-      final staysCentred =
+      final staysCentered =
           ((ul + ur) - 2 * cx).abs() <= 4 && ((ut + ub) - 2 * cy).abs() <= 4;
-      if (inside || adjacent && !wireLike && staysCentred) {
+      if (inside || adjacent && !wireLike && staysCentered) {
         kept.add(i);
         kl = ul;
         kt = ut;
@@ -170,12 +170,12 @@ const int kStrayInkReach = 2;
 const int kDiagramGridDotRgb = 0xe2e2e2;
 
 /// A primitive's icon is black ink on its yellow fill; in a hard-edged render every other
-/// colour inside its node box is drawn over or beside it: wires, coercion dots, neighbours.
-/// The primitives whose icons carry another colour are kept by hand.
+/// color inside its node box is drawn over or beside it: wires, coercion dots, neighbors.
+/// The primitives whose icons carry another color are kept by hand.
 const Set<int> kPrimitiveInkPalette = {0x000000, 0xFFFFCC};
 
-/// Whether a hard-edged render's pixel of colour [rgb] is foreign to the icon of [key]: for
-/// a primitive any colour outside [kPrimitiveInkPalette], otherwise wire ink or a coercion
+/// Whether a hard-edged render's pixel of color [rgb] is foreign to the icon of [key]: for
+/// a primitive any color outside [kPrimitiveInkPalette], otherwise wire ink or a coercion
 /// dot. White is background, never foreign ink.
 bool isForeignInk(String key, int rgb) =>
     rgb != 0xFFFFFF &&
@@ -188,7 +188,7 @@ const Map<PrimIconOption, Set<int>> kPrimIconOptionMarkerInk = {
   PrimIconOption.legacyData: {0xFF0000},
 };
 
-/// The colours the art of primitive icon [key] is made of: [kPrimitiveInkPalette], plus the
+/// The colors the art of primitive icon [key] is made of: [kPrimitiveInkPalette], plus the
 /// marker ink of the option the key names.
 Set<int> primitiveInkOf(String key) {
   final id = parsePrimIconName(key);
@@ -237,7 +237,7 @@ bool insideDisableStructure(DiagramScene table, SceneObject o) {
 const int kPrimIconCropPad = 5;
 
 /// The icon ink of one node-box crop ([pad] pixels around the box) on its own: [foreign]
-/// colours whitened, the cluster holding the box centre kept, the rest transparent, cut to
+/// colors whitened, the cluster holding the box center kept, the rest transparent, cut to
 /// the ink's bounds and clipped to the box when larger. `dx`, `dy` place the cut in the box.
 ({Uint8List rgba, int w, int h, int dx, int dy})? cleanNodeBoxCrop(
   Uint8List crop,
@@ -291,7 +291,7 @@ const int kPrimIconCropPad = 5;
     final component = <int>[start];
     final queue = <int>[start];
     seen[start] = true;
-    var left = w, top = h, right = -1, bottom = -1, reachesCentre = false;
+    var left = w, top = h, right = -1, bottom = -1, reachesCenter = false;
     while (queue.isNotEmpty) {
       final idx = queue.removeLast();
       final x = idx % w, y = idx ~/ w;
@@ -303,7 +303,7 @@ const int kPrimIconCropPad = 5;
           x < thirdRight &&
           y >= thirdTop &&
           y < thirdBottom) {
-        reachesCentre = true;
+        reachesCenter = true;
       }
       for (var dy = -1; dy <= 1; dy++) {
         for (var dx = -1; dx <= 1; dx++) {
@@ -322,7 +322,7 @@ const int kPrimIconCropPad = 5;
         top >= pad &&
         right < pad + boxWidth &&
         bottom < pad + boxHeight;
-    if (reachesCentre || insideBox) continue;
+    if (reachesCenter || insideBox) continue;
     for (final idx in component) {
       background[idx] = true;
     }
@@ -374,10 +374,10 @@ bool _sameBytes(Uint8List a, Uint8List b) {
 /// nor overlay ink belongs to a component at most [kStrayInkMaxThickness] pixels thin that
 /// reaches the box's edge, so is a wire crossing the box rather than a blended edge of the
 /// icon or a tinted background; renders from LabVIEW
-/// 2018 on smooth the icon's edges with a fixed ramp of greys that tile well, and only the
-/// palette tells them apart. For any other key every colour inside the node box, overlay
+/// 2018 on smooth the icon's edges with a fixed ramp of grays that tile well, and only the
+/// palette tells them apart. For any other key every color inside the node box, overlay
 /// ink and the white background aside, tiles at least [kHardEdgeMinRun] pixels;
-/// anti-aliased renders blend the icon's edges into dozens of colours that occur once or
+/// anti-aliased renders blend the icon's edges into dozens of colors that occur once or
 /// twice.
 bool isHardEdgedCrop(Uint8List rgba, int w, int h, int pad, {String? key}) {
   final primitive = key?.startsWith('prim') ?? false;
@@ -435,7 +435,7 @@ bool isHardEdgedCrop(Uint8List rgba, int w, int h, int pad, {String? key}) {
 /// The thickest a run of ink crossing a primitive's node box may be and still be a wire.
 const int kStrayInkMaxThickness = 5;
 
-/// The fewest pixels a colour must cover in a node box for the render to count as hard-edged.
+/// The fewest pixels a color must cover in a node box for the render to count as hard-edged.
 const int kHardEdgeMinRun = 3;
 
 /// Whether the node box of a reference crop holds icon ink at all: at least
@@ -575,7 +575,7 @@ Future<PrimIconExtraction> extractPrimIcons(WidgetTester tester) async {
       }
       final scene = BdScene(table);
       final drawable = scene.drawable;
-      final raster = await rasteriseBlockDiagram(
+      final raster = await rasterizeBlockDiagram(
         table,
         primIcons: loadPrimIcons(),
         scale: 1.0,
@@ -1061,7 +1061,7 @@ Future<PrimIconExtraction> extractPrimIcons(WidgetTester tester) async {
       }
 
       /// The share of inked pixels of [a] and [b] (aligned by [dx], [dy]) that are the same
-      /// colour; foreign ink in either is left out.
+      /// color; foreign ink in either is left out.
       double sameArtRate(
         ({Uint8List rgba, int w, int h, String source, double quality}) a,
         ({Uint8List rgba, int w, int h, String source, double quality}) b,
@@ -1292,16 +1292,16 @@ Future<PrimIconExtraction> extractPrimIcons(WidgetTester tester) async {
         }
       }
 
-      /// Whether ink bounds sit within [kPrimitiveArtMaxOffCentre] pixels of the node box's
-      /// centre on both axes, as most primitives' art does; a single sample that is wins over
-      /// one that is not, since a neighbour fused to the icon pulls the bounds off centre.
-      bool centredInBox(int l, int t, int r, int b) =>
-          ((l + r) - (w0 - 1)).abs() <= 2 * kPrimitiveArtMaxOffCentre &&
-          ((t + b) - (h0 - 1)).abs() <= 2 * kPrimitiveArtMaxOffCentre;
+      /// Whether ink bounds sit within [kPrimitiveArtMaxOffCenter] pixels of the node box's
+      /// center on both axes, as most primitives' art does; a single sample that is wins over
+      /// one that is not, since a neighbor fused to the icon pulls the bounds off center.
+      bool centeredInBox(int l, int t, int r, int b) =>
+          ((l + r) - (w0 - 1)).abs() <= 2 * kPrimitiveArtMaxOffCenter &&
+          ((t + b) - (h0 - 1)).abs() <= 2 * kPrimitiveArtMaxOffCenter;
 
       String? singleSource;
-      Uint8List? centredSingle() {
-        var bestInk = 0, bestCentred = false;
+      Uint8List? centeredSingle() {
+        var bestInk = 0, bestCentered = false;
         Uint8List? single;
         for (final s in group) {
           final copy = Uint8List.fromList(s.rgba);
@@ -1318,7 +1318,7 @@ Future<PrimIconExtraction> extractPrimIcons(WidgetTester tester) async {
           if (l == 0 || t == 0 || r == w0 - 1 || btm == h0 - 1) continue;
           final cx = w0 ~/ 2, cy = h0 ~/ 2;
           if (l > cx || r < cx || t > cy || btm < cy) continue;
-          final centred = !primitive || centredInBox(l, t, r, btm);
+          final centered = !primitive || centeredInBox(l, t, r, btm);
           if (r - l + 1 > w0 - 4 || btm - t + 1 > h0 - 4) continue;
           var ink = 0;
           for (var y = t; y <= btm; y++) {
@@ -1327,10 +1327,10 @@ Future<PrimIconExtraction> extractPrimIcons(WidgetTester tester) async {
             }
           }
           if (ink < 60) continue;
-          if (centred && !bestCentred ||
-              centred == bestCentred && ink > bestInk) {
+          if (centered && !bestCentered ||
+              centered == bestCentered && ink > bestInk) {
             bestInk = ink;
-            bestCentred = centred;
+            bestCentered = centered;
             single = copy;
             singleSource = s.source;
           }
@@ -1341,10 +1341,10 @@ Future<PrimIconExtraction> extractPrimIcons(WidgetTester tester) async {
       var method = seeded ? 'pair-seeded consensus' : 'single-sample fallback';
       measure(consensus);
       if (r < 0 || (r - l + 1) * (btm - t + 1) < 24) {
-        final single = centredSingle();
+        final single = centeredSingle();
         if (single == null) {
           failed[key] =
-              'no agreeing consensus and no centred sample survived cleaning '
+              'no agreeing consensus and no centered sample survived cleaning '
               '(${group.length} samples)';
           continue;
         }
@@ -1358,7 +1358,7 @@ Future<PrimIconExtraction> extractPrimIcons(WidgetTester tester) async {
         continue;
       }
       if (l == 0 || t == 0 || r == w0 - 1 || btm == h0 - 1) {
-        final single = centredSingle();
+        final single = centeredSingle();
         if (single == null) {
           failed[key] =
               'cleaned ink still reaches the crop edge (wire fusion; '
@@ -1397,7 +1397,7 @@ Future<PrimIconExtraction> extractPrimIcons(WidgetTester tester) async {
       final maxW = w0 - 2 * boxPad + 6, maxH = h0 - 2 * boxPad + 6;
       var finalIcon = peelForeign(icon);
       if (finalIcon.width > maxW || finalIcon.height > maxH) {
-        final single = centredSingle();
+        final single = centeredSingle();
         img.Image? rebuilt;
         if (single != null) {
           measure(single);
@@ -1806,7 +1806,7 @@ int _primDefects(img.Image icon) {
 }
 
 /// Whether two cuts are the same art: the same size and at most [tolerance] pixels that
-/// differ in colour once aliased or in transparency.
+/// differ in color once aliased or in transparency.
 bool _sameArt(img.Image a, img.Image b, {int tolerance = 12}) {
   if (a.width != b.width || a.height != b.height) return false;
   var diffs = 0;
@@ -1887,7 +1887,7 @@ int _rgbOf(img.Pixel p) =>
     (p.r.toInt() << 16) | (p.g.toInt() << 8) | p.b.toInt();
 
 /// A silhouette the hard-edged assets share: its size and opaque mask, the positions of its
-/// border pixels, and each distinct colouring of that border with the keys that carry it.
+/// border pixels, and each distinct coloring of that border with the keys that carry it.
 class _IconShape {
   _IconShape(this.width, this.height, this.mask, this.border);
 
@@ -1913,7 +1913,7 @@ const int kInferredBorderFringe = 2;
 /// the shape, up to [kInferredBorderFringe] pixels smaller than the cut in each direction,
 /// that the cut covers by at least [kInferredBorderMinCoverage] while reaching no further than
 /// the fringe beyond it; among such shapes the one covered best, then the largest. The
-/// border colouring is the one, among the shape's carriers, nearest the cut's own border
+/// border coloring is the one, among the shape's carriers, nearest the cut's own border
 /// pixels. A primitive keeps every cut pixel in [kPrimitiveInkPalette] and takes every other
 /// pixel from that carrier, since the renders blend only the edges; any other key keeps the
 /// cut's interior and takes the border. Returns a note per key rebuilt; a key without a
@@ -2039,13 +2039,13 @@ Map<String, String> inferIconBorders({
     String? chosenRing;
     var chosenDistance = 1 << 40;
     for (final ring in shape.rings.keys) {
-      final colours = ring.split(',');
+      final colors = ring.split(',');
       var distance = 0;
       for (var n = 0; n < shape.border.length; n++) {
         final i = shape.border[n];
         final x = i % shape.width + bestDx, y = i ~/ shape.width + bestDy;
         final px = icon.getPixel(x, y);
-        final rgb = int.parse(colours[n], radix: 16);
+        final rgb = int.parse(colors[n], radix: 16);
         distance +=
             (px.r.toInt() - (rgb >> 16)).abs() +
             (px.g.toInt() - ((rgb >> 8) & 0xff)).abs() +
@@ -2059,7 +2059,7 @@ Map<String, String> inferIconBorders({
         chosenRing = ring;
       }
     }
-    final colours = chosenRing!.split(',');
+    final colors = chosenRing!.split(',');
     final carrier = shape.carriers[chosenRing]!;
     final primitive = key.startsWith('prim');
     final rebuilt = img.Image(
@@ -2090,7 +2090,7 @@ Map<String, String> inferIconBorders({
     if (!primitive) {
       for (var n = 0; n < shape.border.length; n++) {
         final i = shape.border[n];
-        final rgb = int.parse(colours[n], radix: 16);
+        final rgb = int.parse(colors[n], radix: 16);
         rebuilt.setPixelRgba(
           i % shape.width,
           i ~/ shape.width,
@@ -2111,7 +2111,7 @@ Map<String, String> inferIconBorders({
         'outline inferred: the ${shape.width}x${shape.height} silhouette of '
         '$sharing hard-edged icon${sharing == 1 ? '' : 's'} is covered by the cut at '
         '${(bestCoverage * 100).toStringAsFixed(1)}%; '
-        '${primitive ? '$fromCarrier blended pixels taken from' : 'its border coloured as'} '
+        '${primitive ? '$fromCarrier blended pixels taken from' : 'its border colored as'} '
         '${carriers.first}${carriers.length > 1 ? ' and ${carriers.length - 1} more' : ''}';
   }
   return notes;

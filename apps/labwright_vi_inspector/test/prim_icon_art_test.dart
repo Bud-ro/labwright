@@ -16,8 +16,8 @@ void main() {
             parsePrimIconName(key),
       }.length;
       expect(icons.length, wanted);
-      expect(primIconsGrey.length, wanted);
-      for (final arts in [icons, primIconsGrey]) {
+      expect(primIconsGray.length, wanted);
+      for (final arts in [icons, primIconsGray]) {
         for (final MapEntry(key: id, value: art) in arts.entries) {
           expect(art.image.width, art.width);
           expect(art.image.height, art.height);

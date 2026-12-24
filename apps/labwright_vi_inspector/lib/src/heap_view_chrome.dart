@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:labwright_rsrc/labwright_rsrc.dart' show LwObjectRows;
 import 'package:material_ui/material_ui.dart';
 
-/// A grey centred message in place of a view with nothing to draw.
+/// A gray centered message in place of a view with nothing to draw.
 Widget heapPlaceholder(String text) => Center(
   child: Padding(
     padding: const EdgeInsets.all(24),
@@ -43,7 +43,7 @@ Widget heapViewToolbar({
   ],
 );
 
-/// The clipped grey surface a heap canvas pans and zooms in.
+/// The clipped gray surface a heap canvas pans and zooms in.
 Widget heapCanvas({
   required TransformationController controller,
   void Function(ScaleEndDetails)? onInteractionEnd,
@@ -63,7 +63,7 @@ Widget heapCanvas({
   ),
 );
 
-/// The transform that centres [content] in [viewport] with a small margin, and its scale; null
+/// The transform that centers [content] in [viewport] with a small margin, and its scale; null
 /// when either is empty.
 ({Matrix4 transform, double scale})? fitTransform(Size viewport, Rect content) {
   if (content.width <= 0 || content.height <= 0) return null;
@@ -113,7 +113,7 @@ Widget detailLine(String label, String value) => Padding(
   ),
 );
 
-/// A colour swatch with a count, one per object role in a view's legend.
+/// A color swatch with a count, one per object role in a view's legend.
 class LegendChip extends StatelessWidget {
   const LegendChip({super.key, required this.color, required this.label});
   final Color color;
@@ -137,7 +137,7 @@ class LegendChip extends StatelessWidget {
   );
 }
 
-/// The card for a selected object: a role swatch, a title, a grey subtitle and detail lines.
+/// The card for a selected object: a role swatch, a title, a gray subtitle and detail lines.
 class HeapDetailsCard extends StatelessWidget {
   const HeapDetailsCard({
     super.key,

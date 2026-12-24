@@ -279,7 +279,7 @@ final class LvClassLink {
 }
 
 /// An image as LabVIEW's image data cluster holds one: a reserved [imageType], the bits per pixel,
-/// the pixels in raster order, a mask of one bit per pixel, the colour table as `0x00RRGGBB`
+/// the pixels in raster order, a mask of one bit per pixel, the color table as `0x00RRGGBB`
 /// words, and the bounding rectangle.
 final class LvImage {
   const LvImage({
@@ -347,7 +347,7 @@ final class LvImage {
 /// A library's icon, `NI.Lib.Icon`: the word length of the inflated images, then their zlib
 /// stream; inflated, an image of depth 8 and one of depth 1.
 final class LvIcon {
-  const LvIcon(this.colour, this.monochrome);
+  const LvIcon(this.color, this.monochrome);
   factory LvIcon.parse(Uint8List bytes) {
     final r = _Reader(bytes);
     final length = r.u32();
@@ -358,12 +358,12 @@ final class LvIcon {
     images.end();
     return icon;
   }
-  final LvImage colour, monochrome;
+  final LvImage color, monochrome;
 
   /// The two images, inflated.
   Uint8List get images {
     final w = _Writer();
-    colour._write(w);
+    color._write(w);
     monochrome._write(w);
     return w.done();
   }

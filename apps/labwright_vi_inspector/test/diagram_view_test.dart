@@ -55,7 +55,7 @@ Future<ui.Image> _tinyIcon() {
 }
 
 void main() {
-  test('remapPrimIcon substitutes palette colours, preserves alpha', () async {
+  test('remapPrimIcon substitutes palette colors, preserves alpha', () async {
     final icon = await _tinyIcon();
     final remapped = await remapPrimIcon(icon, {0x000000: 0x777777});
     final data = (await remapped.toByteData())!.buffer.asUint8List();

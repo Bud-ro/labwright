@@ -5,7 +5,7 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
 
 import 'diagram_scene.dart';
 
-const Color _grey = Color(0xFF8A8A8A);
+const Color _gray = Color(0xFF8A8A8A);
 const int _codeCount = 256;
 
 final List<LwTypeFamily> _families = () {
@@ -26,12 +26,12 @@ enum TypeKind {
   enumRing(Color(0xFF0000FF), Color(0xFF1FA0C0), LwTypeCode.enumU8),
   string(Color(0xFFFF00FF), Color(0xFFDD00DD), LwTypeCode.string),
   boolean(Color(0xFF006600), Color(0xFF2A8A2A), LwTypeCode.boolean),
-  cluster(_grey, Color(0xFF8A6B3A), LwTypeCode.cluster),
-  array(_grey, Color(0xFF4A6BB0)),
-  refnum(_grey, Color(0xFF3A8A8A)),
+  cluster(_gray, Color(0xFF8A6B3A), LwTypeCode.cluster),
+  array(_gray, Color(0xFF4A6BB0)),
+  refnum(_gray, Color(0xFF3A8A8A)),
   path(Color(0xFF006666), Color(0xFF3FA64B), LwTypeCode.path),
   function(Color(0xFFE8C547), Color(0xFFE8C547)),
-  unknown(_grey, Color(0xFF707070));
+  unknown(_gray, Color(0xFF707070));
 
   const TypeKind(this.tint, this.swatch, [this.artCode]);
 

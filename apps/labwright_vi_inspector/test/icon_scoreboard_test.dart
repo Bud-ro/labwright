@@ -46,7 +46,7 @@ void main() {
         document.dispose();
         if (table.isEmpty) continue;
         final scene = BdScene(table);
-        final raster = await rasteriseBlockDiagram(
+        final raster = await rasterizeBlockDiagram(
           table,
           primIcons: icons,
           scale: 1.0,
@@ -148,12 +148,12 @@ void main() {
                   if (px0 < 0 || py0 < 0 || px0 >= w || py0 >= h) return ' ~ ';
                   final j = (py0 * w + px0) * 4;
                   final rr = px[j], gg = px[j + 1], bb = px[j + 2];
-                  final grey = (rr + gg + bb) ~/ 3;
+                  final gray = (rr + gg + bb) ~/ 3;
                   final neutral = (rr - bb).abs() < 30 && (rr - gg).abs() < 30;
                   return rr == 255 && gg == 255 && bb == 255
                       ? ' . '
                       : neutral
-                      ? grey.toRadixString(16).padLeft(2, '0') + ' '
+                      ? gray.toRadixString(16).padLeft(2, '0') + ' '
                       : ' c ';
                 }
 

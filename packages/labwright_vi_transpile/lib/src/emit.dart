@@ -1033,7 +1033,7 @@ class _FunctionEmitter {
         if (conditionOf.containsKey(tunnel.oid)) {
           lvRefuse(
             LvRefusalKind.structure,
-            'a conditional output tunnel that does not auto-index is not modelled',
+            'a conditional output tunnel that does not auto-index is not modeled',
             oid: tunnel.oid,
           );
         }
@@ -1187,7 +1187,7 @@ class _FunctionEmitter {
         if (!read) continue;
         lvRefuse(
           LvRefusalKind.structure,
-          'an uninitialised shift register keeps its value from the previous call, '
+          'an uninitialized shift register keeps its value from the previous call, '
           'which the lowering does not model',
           oid: left.oid,
         );
@@ -1573,7 +1573,7 @@ class _FunctionEmitter {
       if (arrayType.dims != 1) {
         lvRefuse(
           LvRefusalKind.structure,
-          'an Index/Replace Array Elements pair over a ${arrayType.dims}-dimensional array is not modelled',
+          'an Index/Replace Array Elements pair over a ${arrayType.dims}-dimensional array is not modeled',
           oid: unit.oid,
         );
       }

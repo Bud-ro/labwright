@@ -110,7 +110,7 @@ void main() {
           expect(
             vals.length,
             2,
-            reason: 'k=$k expects two alternating greys: $vals',
+            reason: 'k=$k expects two alternating grays: $vals',
           );
           for (final row in rows) {
             for (var i = 2; i < row.length; i++) {
@@ -217,7 +217,7 @@ void main() {
       final drawable = scene.drawable;
       final wires = table.wires;
       final icons = loadPrimIcons();
-      final raster = (await rasteriseBlockDiagram(
+      final raster = (await rasterizeBlockDiagram(
         table,
         primIcons: icons,
         scale: 1.0,
@@ -233,7 +233,7 @@ void main() {
         exactRects: bdPrimIconStampRects(scene, raster),
       );
       const ss = kOracleDisplaySupersample;
-      final raster3 = (await rasteriseBlockDiagram(
+      final raster3 = (await rasterizeBlockDiagram(
         table,
         primIcons: icons,
         scale: ss.toDouble(),
@@ -307,10 +307,10 @@ void main() {
         return '${refPx[i]},${refPx[i + 1]},${refPx[i + 2]}';
       }
 
-      final greyIcons = primIconsGrey;
+      final grayIcons = primIconsGray;
       for (final (label, key, oid, art) in [
         ('prim1608', id1608, 894, icons[id1608]!),
-        ('prim1900 disabled', 1900, 3081, greyIcons[1900]!),
+        ('prim1900 disabled', 1900, 3081, grayIcons[1900]!),
       ]) {
         final b = table.byOid[oid]!.bounds!;
         final stamp = primIconStampRect(
@@ -680,7 +680,7 @@ void main() {
         const Offset(1, 0),
         reason: 'its implied closing run enters oid902 rightward',
       );
-      final without = (await rasteriseBlockDiagram(
+      final without = (await rasterizeBlockDiagram(
         table,
         primIcons: icons,
         scale: 1.0,
@@ -887,7 +887,7 @@ void main() {
         final phaseScene = BdScene(table);
         final drawable = phaseScene.drawable;
         final wires = table.wires;
-        final raster = (await rasteriseBlockDiagram(
+        final raster = (await rasterizeBlockDiagram(
           table,
           primIcons: icons,
           scale: 1.0,
@@ -903,7 +903,7 @@ void main() {
           exactRects: bdPrimIconStampRects(phaseScene, raster),
         );
         final reg = result.registration;
-        final rephased = (await rasteriseBlockDiagram(
+        final rephased = (await rasterizeBlockDiagram(
           table,
           primIcons: icons,
           scale: 1.0,
