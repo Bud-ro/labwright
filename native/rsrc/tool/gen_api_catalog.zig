@@ -5,25 +5,6 @@ const std = @import("std");
 const lw = internal.lw;
 const List = lw.catalog.List;
 
-/// DRAFT: The fields of each list that together name one of its rows, part 1 first; none for a list whose
-/// rows no key names.
-const keys: std.enums.EnumFieldStruct(List, []const []const u8, null) = .{
-    .tags = &.{"tag"},
-    .classes = &.{ "code", "heap" },
-    .attributes = &.{ "id", "id_space" },
-    .type_codes = &.{"code"},
-    .refnum_kinds = &.{"code"},
-    .measure_flavors = &.{"code"},
-    .primitives = &.{"id"},
-    .primitive_terminals = &.{},
-};
-
-comptime {
-    for (std.enums.values(List)) |l| for (@field(keys, @tagName(l))) |k| {
-        if (!@hasField(Row(l), k)) @compileError("the key of " ++ @tagName(l) ++ " names no field " ++ k);
-    };
-}
-
 fn Row(comptime l: List) type {
     return @typeInfo(@TypeOf(@field(lw.catalog, @tagName(l)))).pointer.child;
 }
@@ -67,7 +48,7 @@ pub fn write(g: *gen.Gen) !void {
         const info = @typeInfo(Row(l)).@"struct";
         const rows = @field(lw.catalog, @tagName(l));
         try out.print("  \"{s}\": {{\n   \"key\": ", .{@tagName(l)});
-        try std.json.Stringify.value(@field(keys, @tagName(l)), .{}, out);
+        try std.json.Stringify.value(Row(l).key_fields, .{}, out);
         try out.writeAll(",\n   \"fields\": [\n");
         inline for (info.field_names, info.field_types, 0..) |f, F, i| {
             try out.print("    {{\"name\":\"{s}\",\"type\":", .{f});

@@ -27,7 +27,8 @@ pub const primitives: []const Primitive = &primitive_file.primitives;
 /// DRAFT: Where a wire meets a terminal of a node drawn at one size.
 pub const primitive_terminals: []const PrimitiveTerminal = &primitive_file.terminals;
 
-/// DRAFT: The lists of the catalog, each named as its slice is.
+/// DRAFT: The lists of the catalog, each named as its slice is. The `key_fields` of a list's row struct are the
+/// fields that together name one of its rows, part 1 first; none where no key names a row.
 pub const List = enum {
     tags,
     classes,
@@ -72,6 +73,8 @@ pub const Tag = struct {
     name: []const u8,
     /// DRAFT: what its sections hold
     doc: []const u8,
+
+    pub const key_fields: []const std.meta.FieldEnum(Tag) = &.{.tag};
 };
 
 /// DRAFT: What the reader knows of one object class of one heap.
@@ -87,6 +90,8 @@ pub const Class = struct {
     /// DRAFT: the name as a program uses it, lower case with underscores, unique within the heap and
     /// unchanged between versions of the reader: "case_structure"
     key: []const u8,
+
+    pub const key_fields: []const std.meta.FieldEnum(Class) = &.{ .code, .heap };
 
     /// DRAFT: What part an object class plays in the tree.
     pub const Role = enum(u8) {
@@ -122,6 +127,8 @@ pub const Attribute = struct {
     value_kind: ValueKind,
     standing: Standing,
     name: []const u8,
+
+    pub const key_fields: []const std.meta.FieldEnum(Attribute) = &.{ .id, .id_space };
 
     /// DRAFT: Which records share one space of ids: the space of a record's shape and flags.
     pub const IdSpace = enum(u16) {
@@ -173,6 +180,8 @@ pub const TypeCode = struct {
     numeric_kind: NumericKind,
     family: Family,
     name: []const u8,
+
+    pub const key_fields: []const std.meta.FieldEnum(TypeCode) = &.{.code};
 
     /// DRAFT: A type code: the key of a row of the catalog's type codes.
     pub const Key = lw.fields.Key(.type_codes, u8);
@@ -230,6 +239,8 @@ pub const RefnumKind = struct {
     /// DRAFT: the code; the key
     code: u32,
     name: []const u8,
+
+    pub const key_fields: []const std.meta.FieldEnum(RefnumKind) = &.{.code};
 };
 
 /// DRAFT: What the reader knows of each flavor of measurement type.
@@ -237,6 +248,8 @@ pub const MeasureFlavor = struct {
     /// DRAFT: the code; the key
     code: u32,
     name: []const u8,
+
+    pub const key_fields: []const std.meta.FieldEnum(MeasureFlavor) = &.{.code};
 };
 
 /// DRAFT: What the reader knows of one built-in function.
@@ -245,6 +258,8 @@ pub const Primitive = struct {
     id: u32,
     name: []const u8,
     name_basis: NameBasis,
+
+    pub const key_fields: []const std.meta.FieldEnum(Primitive) = &.{.id};
 
     /// DRAFT: How the name of a built-in function is known.
     pub const NameBasis = enum(u32) {
@@ -276,6 +291,8 @@ pub const PrimitiveTerminal = struct {
     size: Size(i16),
     /// DRAFT: from the icon's left top; `not_measured` on an axis that was not measured
     offset: Point(i16),
+
+    pub const key_fields: []const std.meta.FieldEnum(PrimitiveTerminal) = &.{};
 
     /// DRAFT: An axis of `PrimitiveTerminal.offset` that was not measured.
     pub const not_measured: i16 = std.math.minInt(i16);

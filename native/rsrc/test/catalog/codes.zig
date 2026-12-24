@@ -10,22 +10,16 @@ fn find(rows: anytype, comptime field: []const u8, key: anytype) ?@TypeOf(rows[0
     return null;
 }
 
-fn expectUnique(rows: anytype, comptime fields: []const []const u8) !void {
-    for (rows, 0..) |a, i| for (rows[i + 1 ..]) |b| {
-        var same = true;
-        inline for (fields) |f| same = same and std.meta.eql(@field(a, f), @field(b, f));
-        try testing.expect(!same);
-    };
-}
-
 test "the key of each keyed list names one row" {
-    try expectUnique(catalog.tags, &.{"tag"});
-    try expectUnique(catalog.classes, &.{ "code", "heap" });
-    try expectUnique(catalog.attributes, &.{ "id", "id_space" });
-    try expectUnique(catalog.type_codes, &.{"code"});
-    try expectUnique(catalog.refnum_kinds, &.{"code"});
-    try expectUnique(catalog.measure_flavors, &.{"code"});
-    try expectUnique(catalog.primitives, &.{"id"});
+    inline for (comptime std.enums.values(catalog.List)) |l| {
+        const rows = @field(catalog, @tagName(l));
+        const fields = @TypeOf(rows[0]).key_fields;
+        if (fields.len != 0) for (rows, 0..) |a, i| for (rows[i + 1 ..]) |b| {
+            var same = true;
+            inline for (fields) |f| same = same and std.meta.eql(@field(a, @tagName(f)), @field(b, @tagName(f)));
+            try testing.expect(!same);
+        };
+    }
 }
 
 test "the lists hold the tags, type codes, refnum kinds and measure flavors the reader names" {
