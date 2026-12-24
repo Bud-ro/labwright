@@ -26,6 +26,7 @@ Total understanding of every single byte, and support for every version of every
 
 - We're dealing with a great deal of serialized/deserialized data. Ensure that when touching it we use `ByteData` or `Uint8List`. Native code has better tools for this too.
 - Magic numbers are DANGEROUS. There are situations where it is okay, but generally you should catalog constants using an enhanced `enum` with strong doc comments.
+- American spelling. Color instead of colour.
 
 ## Testing
 
