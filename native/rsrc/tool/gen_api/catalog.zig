@@ -1,7 +1,15 @@
-const gen = @import("gen_api.zig");
+//! DRAFT: Writes the catalog, every list of `lw.catalog` with its rows as the build compiles them, as
+//! JSON: one object, "format": "labwright_rsrc catalog", and "lists", one member per list with "key"
+//! (the fields that name a row, part 1 first), "fields" (each "name" and "type", a type as the
+//! description writes it or {"kind": "text"} or {"kind": "bool"}) and "rows", one per line, each field
+//! by name: a text as a string, an enumeration's value or a table by its name, a key or a fourcc as its
+//! integer and an array as an array.
+
+const gen = @import("../gen_api.zig");
 const internal = @import("labwright_rsrc_internal");
-const json = @import("gen_api_json.zig");
+const json = @import("json.zig");
 const std = @import("std");
+const declarations = internal.declarations;
 const lw = internal.lw;
 const List = lw.catalog.List;
 
@@ -23,7 +31,7 @@ fn writeValue(out: *std.Io.Writer, v: anytype) !void {
     const F = @TypeOf(v);
     if (F == []const u8) return std.json.Stringify.value(v, .{}, out);
     if (F == bool) return out.print("{}", .{v});
-    switch (comptime gen.formOf(F)) {
+    switch (comptime declarations.formOf(F)) {
         .enumeration, .table => try out.print("\"{s}\"", .{if (std.enums.tagName(F, v)) |n| n else "?"}),
         .key, .fourcc => try out.print("{d}", .{@backingInt(v)}),
         .int => try out.print("{d}", .{v}),
@@ -36,10 +44,6 @@ fn writeValue(out: *std.Io.Writer, v: anytype) !void {
     }
 }
 
-/// DRAFT: Writes every list of the catalog, the library's own data, as the build compiles it: per list, the
-/// fields of its key, its fields with their types as the description writes types, and its rows one per
-/// line, each field by name, a text as a string, an enumeration's value by its name and an array as an
-/// array.
 pub fn write(g: *gen.Gen) !void {
     const out = g.out;
     try out.writeAll("{\n \"format\": \"labwright_rsrc catalog\",\n \"lists\": {\n");
