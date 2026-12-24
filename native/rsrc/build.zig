@@ -49,16 +49,20 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run the unit tests, the C binding tests and the checks that the generated header, description and fixtures are current");
     const doctests = library(b, public_root, target, optimize);
     doctests.addAnonymousImport("minimal.syntheticvi", .{ .root_source_file = b.path("test/fixtures/minimal.syntheticvi") });
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = doctests })).step);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = unit_module })).step);
+    const doctest_compile = b.addTest(.{ .root_module = doctests });
+    const unit_compile = b.addTest(.{ .root_module = unit_module });
+    test_step.dependOn(&b.addRunArtifact(doctest_compile).step);
+    test_step.dependOn(&b.addRunArtifact(unit_compile).step);
     const public_module = b.createModule(.{ .root_source_file = b.path("test/public.zig"), .target = target, .optimize = optimize, .link_libc = true });
     public_module.addImport("labwright_rsrc", library(b, public_root, target, optimize));
     public_module.addAnonymousImport("minimal.syntheticvi", .{ .root_source_file = b.path("test/fixtures/minimal.syntheticvi") });
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = public_module })).step);
+    const public_compile = b.addTest(.{ .root_module = public_module });
+    test_step.dependOn(&b.addRunArtifact(public_compile).step);
     test_step.dependOn(&run_c_binding.step);
     const install_docs = b.addInstallDirectory(.{ .source_dir = b.addObject(.{ .name = "labwright_rsrc", .root_module = library(b, public_root, target, optimize) }).getEmittedDocs(), .install_dir = .prefix, .install_subdir = "docs" });
     b.step("docs", "Write the browsable documentation of the library's Zig declarations to zig-out/docs").dependOn(&install_docs.step);
-    const serve_docs = b.addRunArtifact(b.addExecutable(.{ .name = "serve_docs", .root_module = b.createModule(.{ .root_source_file = b.path("tool/serve_docs.zig"), .target = b.graph.host, .optimize = .Debug }) }));
+    const serve_docs_tool = hostTool(b, "serve_docs");
+    const serve_docs = b.addRunArtifact(serve_docs_tool);
     serve_docs.addDirectoryArg(install_docs.options.source_dir);
     serve_docs.addPassthruArgs();
     b.step("serve-docs", "Build the documentation and serve it on the loopback address: zig build serve-docs [-- PORT]").dependOn(&serve_docs.step);
@@ -89,7 +93,18 @@ pub fn build(b: *std.Build) void {
         run.addArg(out[0]);
         update.addCopyFileToSource(run.captureStdOut(.{ .basename = std.Io.Dir.path.basename(out[1]) }), out[1]);
     }
-    lint(b);
+    const dead_tool = hostTool(b, "dead");
+    const check = b.step("check", "Compile every artifact and run none of them");
+    for ([_]*std.Build.Step.Compile{ static, shared, laws, c_binding, doctest_compile, unit_compile, public_compile, serve_docs_tool, fixture_tool, api_tool, hostTool(b, "code_pages"), dead_tool }) |artifact| check.dependOn(&artifact.step);
+    const dead = b.addRunArtifact(dead_tool);
+    dead.stdio = .inherit;
+    dead.addFileArg(.zig_exe);
+    dead.addDirectoryArg(b.path("."));
+    dead.addDirectoryArg(.cache_root);
+    _ = dead.addOutputDirectoryArg("instrumented");
+    dead.addArg(generated_code_pages);
+    b.step("dead", "Fail on a declaration under src, tool, test, corpus_test or lint that zig build check never analyzes").dependOn(&dead.step);
+    lint(b, check);
     b.step("gen", "Regenerate " ++ header_path ++ ", " ++ description ++ " and " ++ catalog ++ " from " ++ library_root ++ " and the catalog sources, and the fixtures from test/fixtures").dependOn(&update.step);
 }
 
@@ -99,6 +114,7 @@ const library_root = "src/c.zig";
 const internal_module = "labwright_rsrc_internal";
 const fixtures = [_][]const u8{ "minimal", "compressed", "heap", "nested" };
 const header_path = "include/labwright_rsrc.h";
+const generated_code_pages = "src/text/code_pages.zig";
 const description = "description/labwright_rsrc.json";
 const catalog = "description/labwright_rsrc_catalog.json";
 
@@ -108,7 +124,11 @@ fn apiGenerator(b: *std.Build) *std.Build.Step.Compile {
     return b.addExecutable(.{ .name = "gen_api", .root_module = tool });
 }
 
-fn lint(b: *std.Build) void {
+fn hostTool(b: *std.Build, comptime name: []const u8) *std.Build.Step.Compile {
+    return b.addExecutable(.{ .name = name, .root_module = b.createModule(.{ .root_source_file = b.path("tool/" ++ name ++ ".zig"), .target = b.graph.host, .optimize = .Debug }) });
+}
+
+fn lint(b: *std.Build, check: *std.Build.Step) void {
     const step = b.step("lint", "Lint the Zig sources with zlinter: zig build lint [-- --max-warnings 0]");
     if (!fetched("zlinter")) {
         step.dependOn(&b.addFail("zlinter is not in the global cache; fetch it once with the network: zig fetch " ++ manifest.dependencies.zlinter.url).step);
@@ -155,12 +175,13 @@ fn lint(b: *std.Build) void {
         const path = "lint/" ++ name ++ ".zig";
         const tests = b.addTest(.{ .root_module = b.createModule(.{ .root_source_file = b.path(path), .target = b.graph.host, .imports = &.{.{ .name = "zlinter", .module = zlinter_module }} }) });
         step.dependOn(&b.addRunArtifact(tests).step);
+        check.dependOn(&tests.step);
     }
     builder.setCompileUnits(&.{.all});
     builder.addPaths(.{
         .include_dirs = &.{ b.path("src"), b.path("tool"), b.path("test"), b.path("corpus_test"), b.path("lint") },
         .include_files = &.{b.path("build.zig")},
-        .exclude_files = &.{b.path("src/text/code_pages.zig")},
+        .exclude_files = &.{b.path(generated_code_pages)},
     });
     step.dependOn(builder.build());
 }

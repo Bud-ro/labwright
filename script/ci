@@ -55,6 +55,8 @@ native_section() {
   zig build lint -- --max-warnings 0
   zig build test
   zig build test -Doptimize=ReleaseFast
+  # Fail on a declaration under src, tool, test, corpus_test or lint that no artifact's compilation analyzes.
+  zig build dead
   zig build
   zig build docs
   echo '#include "labwright_rsrc.h"' | cc -std=c2x -Wall -Wextra -Werror -Iinclude -x c -c - -o /dev/null

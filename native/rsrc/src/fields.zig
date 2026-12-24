@@ -200,6 +200,10 @@ pub const Fourcc = enum(u32) {
         std.mem.writeInt(u32, &out, @backingInt(f), .big);
         return out;
     }
+
+    test text {
+        try std.testing.expectEqualStrings("LVIN", &Fourcc.of("LVIN").text());
+    }
 };
 
 /// DRAFT: A LabVIEW version held in a word: the major version as a BCD byte in bits 24 to 31, the minor in
@@ -232,6 +236,11 @@ pub const VersionWord = enum(u32) {
     /// DRAFT: The build byte.
     pub fn build(v: VersionWord) u8 {
         return @truncate(@backingInt(v));
+    }
+
+    test build {
+        const v: VersionWord = @fromBackingInt(0x2100_8007);
+        try std.testing.expectEqual(7, v.build());
     }
 
     /// DRAFT: Whether the version is `release` or later, by major, minor and patch; the stage and build are not compared.
@@ -416,5 +425,10 @@ pub const FloatBits = enum(u32) {
     /// DRAFT: The float.
     pub fn value(f: FloatBits) f32 {
         return @bitCast(@backingInt(f));
+    }
+
+    test value {
+        const f: FloatBits = @fromBackingInt(0x3fc0_0000);
+        try std.testing.expectEqual(1.5, f.value());
     }
 };

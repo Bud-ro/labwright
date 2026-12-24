@@ -180,6 +180,14 @@ pub fn find(doc: *const Doc, R: type, key: schema.KeyOf(R)) ?lw.fields.Ref(R) {
     return if (keys.find(t, erased.rowsOf(doc, t), declarations.packKey(R, key))) |r| .of(r) else null;
 }
 
+test find {
+    const doc = try parse(std.testing.allocator, @embedFile("minimal.syntheticvi"));
+    defer doc.deinit();
+    const sections = doc.rows(lw.Section);
+    const found = doc.find(lw.Section, .{ .tag = sections[1].tag, .id = sections[1].id }).?;
+    try std.testing.expect(found.is(1));
+}
+
 /// DRAFT: The file the stored tables describe, written in form `form`. `error.TooLarge` when it would
 /// pass 4 GiB; `error.Damaged` when the stored tables do not describe a file, which no document
 /// that `parse` or an edit gives has. The bytes are allocated with `allocator` and belong to the
