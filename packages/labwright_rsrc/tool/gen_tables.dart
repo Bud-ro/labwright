@@ -123,23 +123,9 @@ const _cFunctions = {
   'lw_parse_png': '[LwDocument.parsePng]',
   'lw_inner': '[LwDocument.inner]',
   'lw_emit': '[LwDocument.emit]',
-  'lw_pool': '[LwDocument.pool]',
-  'lw_rows': 'the table getters of [LwDocument]',
-  'lw_table_count': '[LwTable.values]',
-  'lw_row_size': '[LwTable.rowSize]',
-  'lw_free': '[LwDocument.dispose]',
-  'lw_edit_begin': '[LwDocumentEdit.edit]',
-  'lw_edit_bytes': '[LwEdit.addBytes]',
   'lw_edit_table': '[LwEdit.replace]',
   'lw_edit_commit': '[LwEdit.commit]',
-  'lw_edit_abort': '[LwEdit.abort]',
-  'lw_span': '[LwSpan]',
   'lw_refusal': '[LwRefusal]',
-  'lw_table': '[LwTable]',
-  'lw_fourcc': 'fourcc',
-  'lw_float_bits': 'float bits',
-  'lw_type_code_key': 'type code',
-  'lw_class_code_key': 'class code',
 };
 
 void _nameCSpellings(List<_Table> tables, List<_Enum> enums) {
@@ -181,8 +167,7 @@ String _dartSpelling(String text) => text.replaceAllMapped(_cSpelling, (m) {
     final head = word.substring(0, dot);
     final named = _cFunctions[head] ?? _cNames[head];
     if (named == null) return word;
-    final member = _camel(word.substring(dot + 1));
-    return named.endsWith(']') ? '${named.substring(0, named.length - 1)}.$member]' : '$named.$member';
+    return '${named.substring(0, named.length - 1)}.${_camel(word.substring(dot + 1))}]';
   }
   return _snakeFields.contains(word) ? _camel(word) : word;
 });
@@ -491,8 +476,8 @@ const _lists = {
 
 String _scalar(_Field f) => switch (f.type) {
   'u8' || 'u16' || 'u32' || 'u64' || 'i16' || 'i32' || 'i64' || 'f32' || 'f64' => f.type,
-  'fourcc' || 'row' || 'span' || 'undecoded' || 'classed' || 'text' || 'rows' => 'u32',
-  'table' || 'table_id' => 'u16',
+  'fourcc' || 'row' || 'span' || 'rows' => 'u32',
+  'table' => 'u16',
   'code' || 'bool' => 'u${f.size * _bitsPerByte}',
   _ => throw StateError('no scalar for ${f.type}'),
 };
@@ -592,7 +577,7 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
           ..writeln(
             '  void set${f.upper}Count(int i, int value) => ${layout.write(f, 'value', _scalarSize('u32'))};',
           );
-      case 'span' || 'undecoded' || 'classed' || 'text':
+      case 'span':
         claim(f.dart);
         methods.writeln(
           '  LwSpan ${f.dart}(int i) => LwSpan(${layout.read(f)} << _wordBits | '
@@ -608,7 +593,7 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
         methods.writeln('  bool ${f.dart}(int i) => ${layout.read(f)} != 0;');
         setters.write(_docLine('Sets `${f.dart}` in row [i]', '  '));
         setters.writeln('  void set${f.upper}(int i, bool value) => ${layout.write(f, 'value ? 1 : 0')};');
-      case 'table' || 'table_id':
+      case 'table':
         claim(f.dart);
         methods
           ..writeln('  LwTable? ${f.dart}(int i) {')

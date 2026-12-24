@@ -18,34 +18,25 @@ fn IntOf(T: type) type {
     };
 }
 
-fn writeWrapped(out: *std.Io.Writer, text: []const u8, indent: usize) !void {
-    var col = indent;
-    var lines = std.mem.splitScalar(u8, text, '\n');
-    var first_line = true;
-    while (lines.next()) |line| {
-        if (!first_line) {
-            try out.writeByte('\n');
-            try out.splatByteAll(' ', indent);
-            col = indent;
+/// DRAFT: Writes the words of `text` from column `col.*`, and before a word that would pass column `limit`
+/// starts a line with `margin` and `pad` spaces. `first` says the first word starts a line.
+fn writeWords(out: *std.Io.Writer, text: []const u8, col: *usize, limit: usize, margin: []const u8, pad: usize, first: bool) !void {
+    var words = std.mem.tokenizeScalar(u8, text, ' ');
+    var line_start = first;
+    while (words.next()) |word| {
+        if (!line_start and col.* + 1 + word.len > limit) {
+            try out.writeAll(margin);
+            try out.splatByteAll(' ', pad);
+            col.* = margin.len - "\n".len + pad;
+            line_start = true;
         }
-        first_line = false;
-        var words = std.mem.tokenizeScalar(u8, line, ' ');
-        var line_start = true;
-        while (words.next()) |word| {
-            if (!line_start and col + 1 + word.len > width - 3) {
-                try out.writeByte('\n');
-                try out.splatByteAll(' ', indent);
-                col = indent;
-                line_start = true;
-            }
-            if (!line_start) {
-                try out.writeByte(' ');
-                col += 1;
-            }
-            try out.writeAll(word);
-            col += word.len;
-            line_start = false;
+        if (!line_start) {
+            try out.writeByte(' ');
+            col.* += 1;
         }
+        try out.writeAll(word);
+        col.* += word.len;
+        line_start = false;
     }
 }
 
@@ -73,23 +64,7 @@ fn blockComment(out: *std.Io.Writer, raw: []const u8) !void {
             hang = lead + if (gen.isItem(body)) std.mem.findScalar(u8, body, ' ').? + 1 else 0;
             col = block_prefix + lead;
         }
-        var words = std.mem.tokenizeScalar(u8, body, ' ');
-        var line_start = starts;
-        while (words.next()) |word| {
-            if (!line_start and col + 1 + word.len > block_limit) {
-                try out.writeAll("\n * ");
-                try out.splatByteAll(' ', hang);
-                col = block_prefix + hang;
-                line_start = true;
-            }
-            if (!line_start) {
-                try out.writeByte(' ');
-                col += 1;
-            }
-            try out.writeAll(word);
-            col += word.len;
-            line_start = false;
-        }
+        try writeWords(out, body, &col, block_limit, "\n * ", hang, starts);
         opened = true;
         in_paragraph = true;
     }
@@ -112,7 +87,16 @@ fn writeMembers(out: *std.Io.Writer, members: []const Member) !void {
             const at = @max(col, m.decl.len + 1);
             try out.splatByteAll(' ', at - m.decl.len);
             try out.writeAll("/* ");
-            try writeWrapped(out, m.doc, at + 3);
+            const pad = at + "/* ".len;
+            var used = pad;
+            var lines = std.mem.splitScalar(u8, m.doc, '\n');
+            while (lines.next()) |line| {
+                try writeWords(out, line, &used, width - 3, "\n", pad, true);
+                if (lines.peek() == null) break;
+                try out.writeByte('\n');
+                try out.splatByteAll(' ', pad);
+                used = pad;
+            }
             try out.writeAll(" */");
         }
         try out.writeByte('\n');
@@ -151,29 +135,14 @@ fn forwardFor(g: *gen.Gen, T: type) !void {
 
 const markers = [_][]const u8{ "meta", "nullable", "table", "list", "span_kind", "empty", "CArray", "boolean_in", "fourcc", "role_unknown", "tables" };
 
-fn claim(g: *gen.Gen, names: *std.StringHashMapUnmanaged([]const u8), c_name: []const u8, from: []const u8) !void {
-    const got = try names.getOrPut(g.arena, c_name);
-    if (got.found_existing) {
-        std.debug.print("{s} and {s} both map to the C name {s}\n", .{ got.value_ptr.*, from, c_name });
-        return error.CNameClash;
-    }
-    got.value_ptr.* = from;
-}
-
-fn checkNames(g: *gen.Gen) !void {
+fn checkMarkers() !void {
     @setEvalBranchQuota(1_000_000);
-    var names: std.StringHashMapUnmanaged([]const u8) = .empty;
     inline for (gen.order) |name| {
-        const kind = comptime gen.kindOf(name);
-        if (kind == .heading) continue;
-        try claim(g, &names, if (kind == .constant) try gen.upper(g.arena, name) else name, name);
-        if (kind == .function or kind == .constant or kind == .handle) continue;
-        const T: type = gen.declared(name);
-        switch (@typeInfo(T)) {
-            .@"enum" => |e| if (T != Table) inline for (e.field_names) |f| try claim(g, &names, try g.arena.print("{s}{s}", .{ try gen.enumPrefix(g.arena, name), try gen.upper(g.arena, f) }), name ++ "." ++ f),
-            .@"struct" => |st| if (st.layout == .@"packed") inline for (st.field_names, st.field_types) |f, F| if (F == bool) try claim(g, &names, try g.arena.print("{s}{s}", .{ try gen.flagPrefix(g.arena, name), try gen.upper(g.arena, f) }), name ++ "." ++ f),
+        switch (comptime gen.kindOf(name)) {
+            .heading, .function, .constant, .handle => continue,
             else => {},
         }
+        const T: type = gen.declared(name);
         inline for (comptime declsOf(T)) |d| {
             const known = comptime for (markers) |m| {
                 if (std.mem.eql(u8, m, d)) break true;
@@ -200,7 +169,7 @@ fn declsOf(T: type) []const [:0]const u8 {
 }
 
 pub fn write(g: *gen.Gen) !void {
-    try checkNames(g);
+    try checkMarkers();
     const out = g.out;
     try out.writeAll(
         \\#ifndef LABWRIGHT_RSRC_H

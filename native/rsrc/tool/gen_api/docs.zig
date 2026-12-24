@@ -305,53 +305,44 @@ fn isPath(span: []const u8) bool {
     return true;
 }
 
-/// DRAFT: The C names of the members of entry `name` that a doc may name: the values of an enumeration,
-/// the bits of a set of flags and the fields of a struct, each as member and C name.
-fn memberNames(arena: std.mem.Allocator, name: []const u8) ![]const [2][]const u8 {
+/// DRAFT: The C name of entry `name` when it names a declaration, and the C names of the members a doc
+/// may name: the values of an enumeration, the bits of a set of flags and the fields of a struct, each
+/// as member and C name.
+fn cNamesOf(arena: std.mem.Allocator, name: []const u8) !struct { ?[]const u8, []const [2][]const u8 } {
     @setEvalBranchQuota(1_000_000);
-    inline for (gen.entries) |e| {
-        if (std.mem.eql(u8, e, name)) return membersOf(arena, e);
-    }
-    return &.{};
-}
-
-fn membersOf(arena: std.mem.Allocator, comptime name: []const u8) ![]const [2][]const u8 {
-    var out: std.ArrayList([2][]const u8) = .empty;
-    switch (comptime gen.kindOf(name)) {
-        .@"enum" => {
-            const prefix = try gen.enumPrefix(arena, name);
-            inline for (@typeInfo(gen.declared(name)).@"enum".field_names) |f| try out.append(arena, .{ f, try std.mem.concat(arena, u8, &.{ prefix, try gen.upper(arena, f) }) });
-        },
-        .flags => {
-            const T: type = gen.declared(name);
-            const prefix = try gen.flagPrefix(arena, name);
-            inline for (@typeInfo(T).@"struct".field_names, @typeInfo(T).@"struct".field_types) |f, F| {
-                if (F == bool) try out.append(arena, .{ f, try std.mem.concat(arena, u8, &.{ prefix, try gen.upper(arena, f) }) });
-            }
-            inline for (@typeInfo(T).@"struct".decl_names) |d| {
-                if (@TypeOf(@field(T, d)) == std.meta.FieldEnum(T)) try out.append(arena, .{ d, try std.mem.concat(arena, u8, &.{ prefix, try gen.upper(arena, d) }) });
-            }
-        },
-        .@"struct", .table => inline for (@typeInfo(gen.declared(name)).@"struct".field_names) |f| {
-            try out.append(arena, .{ f, name ++ "." ++ f });
-        },
-        .heading, .constant, .handle, .scalar, .function, .skip => {},
-    }
-    return out.items;
-}
-
-/// DRAFT: The C name of entry `name` when it names a declaration, else null.
-fn entryCName(arena: std.mem.Allocator, name: []const u8) !?[]const u8 {
-    @setEvalBranchQuota(1_000_000);
-    inline for (gen.entries) |e| {
-        if (std.mem.eql(u8, e, name)) return switch (comptime gen.kindOf(e)) {
+    inline for (gen.entries) |e| if (std.mem.eql(u8, e, name)) {
+        var out: std.ArrayList([2][]const u8) = .empty;
+        switch (comptime gen.kindOf(e)) {
+            .@"enum" => {
+                const prefix = try gen.enumPrefix(arena, e);
+                inline for (@typeInfo(gen.declared(e)).@"enum".field_names) |f| try out.append(arena, .{ f, try std.mem.concat(arena, u8, &.{ prefix, try gen.upper(arena, f) }) });
+            },
+            .flags => {
+                const T: type = gen.declared(e);
+                const prefix = try gen.flagPrefix(arena, e);
+                inline for (@typeInfo(T).@"struct".field_names, @typeInfo(T).@"struct".field_types) |f, F| {
+                    if (F == bool) try out.append(arena, .{ f, try std.mem.concat(arena, u8, &.{ prefix, try gen.upper(arena, f) }) });
+                }
+                inline for (@typeInfo(T).@"struct".decl_names) |d| {
+                    if (@TypeOf(@field(T, d)) == std.meta.FieldEnum(T)) try out.append(arena, .{ d, try std.mem.concat(arena, u8, &.{ prefix, try gen.upper(arena, d) }) });
+                }
+            },
+            .@"struct", .table => inline for (@typeInfo(gen.declared(e)).@"struct".field_names) |f| {
+                try out.append(arena, .{ f, e ++ "." ++ f });
+            },
+            .heading, .constant, .handle, .scalar, .function, .skip => {},
+        }
+        return .{ switch (comptime gen.kindOf(e)) {
             .constant => try gen.upper(arena, e),
             .handle, .scalar, .@"enum", .flags, .@"struct", .table => e,
             .heading, .function, .skip => null,
-        };
-    }
-    return null;
+        }, out.items };
+    };
+    return .{ null, &.{} };
 }
+
+/// DRAFT: The declaration an entry of `c.zig` names, and the members of it that a doc may name.
+const Entry = struct { decl: Decl, members: []const [2][]const u8 };
 
 fn claimTarget(arena: std.mem.Allocator, names: *CNames, t: Target, c_name: []const u8) !void {
     const got = try names.getOrPut(arena, t);
@@ -364,8 +355,8 @@ fn claimTarget(arena: std.mem.Allocator, names: *CNames, t: Target, c_name: []co
 
 /// DRAFT: The C name of each declaration of the library that an entry of `c.zig` names, of the members
 /// of those declarations that the header holds, and of each function a C function exposes; and in
-/// `targets` the declaration each entry names.
-fn readNames(r: *Resolver, top: Scope, targets: *std.StringHashMapUnmanaged(Decl)) !CNames {
+/// `entries` what each entry names. Fails when two declarations take one C name.
+fn readNames(r: *Resolver, top: Scope, entries: *std.StringHashMapUnmanaged(Entry)) !CNames {
     const tree = &top.file.tree;
     var names: CNames = .empty;
     for (tree.rootDecls()) |node| {
@@ -375,14 +366,15 @@ fn readNames(r: *Resolver, top: Scope, targets: *std.StringHashMapUnmanaged(Decl
         var buf: [1]Ast.Node.Index = undefined;
         const call = tree.fullCall(&buf, v.ast.init_node.unwrap() orelse continue) orelse continue;
         if (call.ast.params.len != 1) continue;
-        const target = r.final(try r.resolve(top, call.ast.params[0])) catch |e| {
+        const target = (if (r.resolve(top, call.ast.params[0])) |d| r.final(d) else |e| e) catch |e| {
             std.debug.print("gen_api finds no declaration that the entry {s} of c.zig names\n", .{name});
             return e;
         };
-        try targets.put(r.arena, name, target);
-        if (try entryCName(r.arena, name)) |c_name| try claimTarget(r.arena, &names, try r.target(target), c_name);
+        const c_name, const members = try cNamesOf(r.arena, name);
+        try entries.put(r.arena, name, .{ .decl = target, .members = members });
+        if (c_name) |n| try claimTarget(r.arena, &names, try r.target(target), n);
         const scope = try r.members(target) orelse continue;
-        for (try memberNames(r.arena, name)) |m| {
+        for (members) |m| {
             const member = Resolver.child(scope, m[0], true) orelse {
                 std.debug.print("{s} declares no member {s}\n", .{ name, m[0] });
                 return error.UnknownDeclaration;
@@ -393,6 +385,12 @@ fn readNames(r: *Resolver, top: Scope, targets: *std.StringHashMapUnmanaged(Decl
     inline for (@typeInfo(@TypeOf(c.exposed)).@"struct".field_names) |f| if (@field(c.exposed, f)) |p| {
         const found = r.named(top, try std.mem.concat(r.arena, u8, &.{ "lw.", p })) orelse return error.UnknownDeclaration;
         try claimTarget(r.arena, &names, found, f);
+    };
+    var taken: std.StringHashMapUnmanaged(void) = .empty;
+    var it = names.valueIterator();
+    while (it.next()) |n| if ((try taken.getOrPut(r.arena, n.*)).found_existing) {
+        std.debug.print("two Zig declarations take the C name {s}\n", .{n.*});
+        return error.CNameClash;
     };
     return names;
 }
@@ -407,8 +405,8 @@ pub fn read(io: std.Io, arena: std.mem.Allocator, path: []const u8) !gen.Docs {
     var module_end: Ast.TokenIndex = 0;
     while (tree.tokenTag(module_end) == .container_doc_comment) module_end += 1;
     var d: gen.Docs = .{ .module = try joined(arena, tree, 0, module_end) };
-    var targets: std.StringHashMapUnmanaged(Decl) = .empty;
-    const names = try readNames(&r, top, &targets);
+    var entries: std.StringHashMapUnmanaged(Entry) = .empty;
+    const names = try readNames(&r, top, &entries);
     var failed = false;
     const t: Translator = .{ .r = &r, .names = &names, .failed = &failed };
     try t.check(top, d.module);
@@ -418,14 +416,14 @@ pub fn read(io: std.Io, arena: std.mem.Allocator, path: []const u8) !gen.Docs {
             const name = tree.tokenSlice(v.ast.mut_token + 1);
             const own = try commentBefore(arena, tree, v.firstToken());
             try t.check(top, own);
-            const target = targets.get(name) orelse {
+            const entry = entries.get(name) orelse {
                 try d.map.put(arena, name, own);
                 continue;
             };
-            const inner = try r.members(target);
-            try d.map.put(arena, name, if (own.len != 0) own else try t.translate(inner orelse target.scope, try r.doc(target)));
+            const inner = try r.members(entry.decl);
+            try d.map.put(arena, name, if (own.len != 0) own else try t.translate(inner orelse entry.decl.scope, try r.doc(entry.decl)));
             const scope = inner orelse continue;
-            for (try memberNames(arena, name)) |m| {
+            for (entry.members) |m| {
                 const member = Resolver.child(scope, m[0], true).?;
                 try d.map.put(arena, try arena.print("{s}.{s}", .{ name, m[0] }), try t.translate(scope, try r.doc(member)));
             }
