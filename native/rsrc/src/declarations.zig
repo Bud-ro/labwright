@@ -10,7 +10,6 @@ const Fourcc = lw.fields.Fourcc;
 const Selection = schema.Selection;
 const Span = lw.fields.Span;
 const Table = lw.Table;
-const TypesIn = schema.TypesIn;
 const VersionWord = lw.fields.VersionWord;
 
 /// DRAFT: What the declarations of a row struct say of its table, with the field names spelled out.
@@ -24,7 +23,6 @@ pub const Entry = struct {
     role_unknown: []const [:0]const u8,
     placed_fields: bool,
     select: []const Selection,
-    types_in: TypesIn,
 };
 
 fn fieldNames(comptime fields: anytype) []const [:0]const u8 {
@@ -40,7 +38,7 @@ fn entries(Tables: type, stored: bool) []const Entry {
     for (s.field_names, s.field_types, &out) |name, F, *o| {
         const R = @typeInfo(F).pointer.child;
         const m = R.meta;
-        o.* = .{ .row = R, .table = m.table, .field = name, .stored = stored, .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in };
+        o.* = .{ .row = R, .table = m.table, .field = name, .stored = stored, .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select };
     }
     const final = out;
     return &final;

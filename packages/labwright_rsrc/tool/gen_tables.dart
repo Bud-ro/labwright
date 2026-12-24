@@ -241,15 +241,14 @@ String _docOf(Object? doc) {
 }
 
 List<_List> _catalogLists() => [
-  for (final MapEntry(:key, :value)
+  for (final MapEntry(:key, value: _Json l)
       in ((jsonDecode(File(catalogPath).readAsStringSync()) as _Json)['lists'] as _Json).entries)
-    if (value case final _Json l)
-      _List(
-        key,
-        (l['key'] as List).cast<String>(),
-        [for (final f in _listed(l['fields'])) _CatalogField(f['name'] as String, f['type'] as _Json)],
-        _listed(l['rows']),
-      ),
+    _List(
+      key,
+      (l['key'] as List).cast<String>(),
+      [for (final f in _listed(l['fields'])) _CatalogField(f['name'] as String, f['type'] as _Json)],
+      _listed(l['rows']),
+    ),
 ];
 
 const _noTable = 0xffff;
@@ -272,10 +271,7 @@ List<_Field> _fields(_Json t, Map<String, int> ids, Map<String, _Json> enums) {
       'row' || 'any_row' => 'row',
       'run' => 'rows',
       'span' => 'span',
-      'enum' || 'flags' =>
-        (type['c_type'] as String).startsWith('int')
-            ? 'i32'
-            : integer((values!['backing'] as _Json)['bits'] as int, false),
+      'enum' || 'flags' => integer((values!['backing'] as _Json)['bits'] as int, false),
       final k => throw StateError('a field of kind $k'),
     };
     return _Field(
@@ -351,8 +347,7 @@ List<_Field> _fields(_Json t, Map<String, int> ids, Map<String, _Json> enums) {
   _idEnums
     ..clear()
     ..addAll({
-      for (final l in _catalogLists())
-        if (l.key.isNotEmpty) l.name: _identifierEnums(l, byName),
+      for (final l in _catalogLists()) l.name: _identifierEnums(l, byName),
     });
   _nameCSpellings(tables, enums);
   return (tables: tables, enums: enums);

@@ -24,19 +24,6 @@ pub const no_table: u16 = std.math.maxInt(u16);
 /// DRAFT: a field index that has no value
 pub const no_field: u16 = std.math.maxInt(u16);
 
-/// DRAFT: Which type pool the type indices and top-level positions of a table's rows count in.
-pub const TypesIn = enum {
-    /// DRAFT: the rows hold none
-    none,
-    /// DRAFT: the pool whose types, nested ones included, hold the row: the row of `Table.type_pool` whose
-    /// types_first <= row < types_first + types_count + nested_count
-    owner,
-    /// DRAFT: the pool the row's field `pool` names
-    pool_field,
-    /// DRAFT: the document's pool of grammar `lw.TypePool.Grammar.pool`, its one VCTP pool
-    document,
-};
-
 /// DRAFT: What the declarations of a row struct say of its table.
 pub fn Meta(R: type) type {
     const F = std.meta.FieldEnum(R);
@@ -51,8 +38,6 @@ pub fn Meta(R: type) type {
         placed_fields: bool = false,
         /// DRAFT: The fields whose meaning depends on another field.
         select: []const Selection = &.{},
-        /// DRAFT: Which pool the type indices and top-level positions of the rows count in.
-        types_in: TypesIn = .none,
     };
 }
 
@@ -86,9 +71,9 @@ pub const Selection = struct {
         code: lw.catalog.List,
         /// DRAFT: The first part of a key of the catalog list, whose next part is `next`.
         code_in: struct { list: lw.catalog.List, next: u32 },
-        /// DRAFT: A type index, counted in the pool the table's `types_in` names.
+        /// DRAFT: A type index.
         type_index,
-        /// DRAFT: A top-level position, counted in the pool the table's `types_in` names.
+        /// DRAFT: A top-level position.
         top_position,
     };
 

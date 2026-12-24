@@ -444,7 +444,6 @@ pub const Type = extern struct {
     pub const meta: Meta(Type) = .{
         .table = .type,
         .placed_fields = true,
-        .types_in = .owner,
         .select = &.{
             select(Type, .a, .shape, &.{ .{ .when = .numeric, .is = .int }, .{ .when = .@"enum", .is = .int }, .{ .when = .string, .is = .int }, .{ .when = .array, .is = .type_index }, .{ .when = .function, .is = .int }, .{ .when = .measure, .is = .{ .code = .measure_flavors } }, .{ .when = .refnum, .is = .{ .code = .refnum_kinds } }, .{ .when = .pointer, .is = .type_index }, .{ .when = .typedef, .is = .int }, .{ .when = .poly, .is = .int }, .{ .when = .tag, .is = .int }, .{ .when = .block, .is = .int }, .{ .when = .block_of, .is = .type_index }, .{ .when = .holder, .is = .type_index }, .{ .when = .unit, .is = .int } }, .nothing),
             select(Type, .b, .shape, &.{ .{ .when = .function, .is = .int }, .{ .when = .refnum, .is = .int }, .{ .when = .typedef, .is = .{ .row = .type } }, .{ .when = .tag, .is = .int }, .{ .when = .block_of, .is = .int } }, .nothing),
@@ -536,14 +535,13 @@ pub const Type = extern struct {
     };
 
     /// DRAFT: A type index: a type of a pool counted from 0, type index i being row types_first + i of
-    /// `lw.Table.type`. The table's `types_in` says which pool.
+    /// `lw.Table.type`.
     pub const Index = enum(u32) {
         _,
     };
 
     /// DRAFT: A top-level position: an entry of a pool's top-level list counted from 1, position p being the
-    /// type index that word top_types_first + p - 1 of `lw.Table.word` holds. The table's `types_in` says which
-    /// pool.
+    /// type index that word top_types_first + p - 1 of `lw.Table.word` holds.
     pub const TopPosition = enum(u32) {
         _,
     };
@@ -568,7 +566,6 @@ pub const TypeMap = extern struct {
 
     pub const meta: Meta(TypeMap) = .{
         .table = .type_map,
-        .types_in = .pool_field,
     };
 
     /// DRAFT: How the entries of a type map name their types.
@@ -642,7 +639,6 @@ pub const HeapTypeList = extern struct {
     pub const meta: Meta(HeapTypeList) = .{
         .table = .heap_type_list,
         .placed_fields = true,
-        .types_in = .document,
         .select = &.{
             select(HeapTypeList, .b, .form, &.{.{ .when = .compact, .is = .top_position }}, .nothing),
         },
@@ -1453,7 +1449,6 @@ pub const TypeRef = extern struct {
     pub const meta: Meta(TypeRef) = .{
         .table = .type_ref,
         .placed_fields = true,
-        .types_in = .document,
     };
 
     /// DRAFT: How a type reference names its type.

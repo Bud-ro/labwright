@@ -5,7 +5,7 @@
 //! A doc comment read outside `c.zig` names a declaration by its Zig path in a code span, which the
 //! header and the description give as that declaration's C name: `lw_x` for a type, the `LW_` name of
 //! a constant, a value, a bit or a table, `lw_x.field` for a field, and for a function the `lw_`
-//! function whose `Signature.exposes` names it. The path is resolved as the documentation site
+//! function whose entry of `exposed` names it. The path is resolved as the documentation site
 //! resolves it: its first part looked up from the documented declaration outward, each later part a
 //! member of the part before. A code span shaped as a path that names nothing the header holds fails
 //! the generator, unless it starts with a field of a container around the documented declaration; so
@@ -390,12 +390,10 @@ fn readNames(r: *Resolver, top: Scope, targets: *std.StringHashMapUnmanaged(Decl
             try claimTarget(r.arena, &names, try r.target(member), m[1]);
         }
     }
-    inline for (@typeInfo(@TypeOf(c.signatures)).@"struct".field_names) |f| {
-        if (@field(c.signatures, f).exposes) |p| {
-            const found = r.named(top, try std.mem.concat(r.arena, u8, &.{ "lw.", p })) orelse return error.UnknownDeclaration;
-            try claimTarget(r.arena, &names, found, f);
-        }
-    }
+    inline for (@typeInfo(@TypeOf(c.exposed)).@"struct".field_names) |f| if (@field(c.exposed, f)) |p| {
+        const found = r.named(top, try std.mem.concat(r.arena, u8, &.{ "lw.", p })) orelse return error.UnknownDeclaration;
+        try claimTarget(r.arena, &names, found, f);
+    };
     return names;
 }
 

@@ -503,22 +503,22 @@ pub const lw_not_measured = names(lw.catalog.PrimitiveTerminal.not_measured);
 /// DRAFT: Functions
 pub const functions: Note = .heading;
 
-/// DRAFT: What the header says of each C function besides its prototype.
-pub const signatures: Signatures(@This()) = .{
-    .lw_parse = .{ .exposes = exposes("Doc.parse"), .roles = .{ .in, .{ .length_of = 0 }, .out }, .statuses = &.{ .not_rsrc, .truncated, .damaged, .too_large, .out_of_memory, .bad_argument } },
-    .lw_parse_png = .{ .exposes = exposes("Doc.parsePng"), .roles = .{ .in, .{ .length_of = 0 }, .out }, .statuses = &.{ .not_rsrc, .no_file_inside, .truncated, .damaged, .too_large, .out_of_memory, .bad_argument } },
-    .lw_rows = .{ .exposes = exposes("Doc.rowBytes"), .roles = .{ .in, .in, .optional_out } },
-    .lw_pool = .{ .exposes = exposes("Doc.pool"), .roles = .{ .in, .optional_out } },
-    .lw_inner = .{ .exposes = exposes("Doc.inner"), .roles = .{ .in, .in, .out }, .statuses = &.{.bad_argument} },
-    .lw_free = .{ .exposes = exposes("Doc.deinit"), .roles = .{.in} },
-    .lw_table_count = .{},
-    .lw_row_size = .{ .roles = .{.in} },
-    .lw_emit = .{ .exposes = exposes("Doc.emit"), .roles = .{ .in, .in, .out, .{ .capacity_of = 2 }, .optional_out }, .statuses = &.{ .buffer_too_small, .bad_argument, .too_large, .damaged, .out_of_memory } },
-    .lw_edit_begin = .{ .exposes = exposes("Edit.begin"), .roles = .{ .in, .out }, .statuses = &.{ .bad_argument, .out_of_memory } },
-    .lw_edit_bytes = .{ .exposes = exposes("Edit.bytes"), .roles = .{ .in, .in, .{ .length_of = 1 }, .out }, .statuses = &.{ .bad_argument, .too_large, .out_of_memory } },
-    .lw_edit_table = .{ .exposes = exposes("Edit.replace"), .roles = .{ .in, .in, .in, .{ .length_of = 2 } }, .statuses = &.{ .invalid_edit, .bad_argument, .too_large, .out_of_memory } },
-    .lw_edit_commit = .{ .exposes = exposes("Edit.commit"), .roles = .{ .consumed, .out, .optional_out }, .statuses = &.{ .invalid_edit, .bad_argument, .too_large, .damaged, .out_of_memory } },
-    .lw_edit_abort = .{ .exposes = exposes("Edit.deinit"), .roles = .{.consumed} },
+/// DRAFT: The Zig function each C function exposes, as a path from the root of the library, or null.
+pub const exposed: Exposed(@This()) = .{
+    .lw_parse = exposes("Doc.parse"),
+    .lw_parse_png = exposes("Doc.parsePng"),
+    .lw_rows = exposes("Doc.rowBytes"),
+    .lw_pool = exposes("Doc.pool"),
+    .lw_inner = exposes("Doc.inner"),
+    .lw_free = exposes("Doc.deinit"),
+    .lw_table_count = null,
+    .lw_row_size = null,
+    .lw_emit = exposes("Doc.emit"),
+    .lw_edit_begin = exposes("Edit.begin"),
+    .lw_edit_bytes = exposes("Edit.bytes"),
+    .lw_edit_table = exposes("Edit.replace"),
+    .lw_edit_commit = exposes("Edit.commit"),
+    .lw_edit_abort = exposes("Edit.deinit"),
 };
 
 /// DRAFT: Parses the bytes of an RSRC file. On success *doc is a new document that belongs to the caller,
@@ -751,35 +751,6 @@ pub fn status(e: Doc.ParseError) Status {
     };
 }
 
-/// DRAFT: What a parameter of a function is for.
-const Role = union(enum) {
-    /// DRAFT: A value the function reads.
-    in,
-    /// DRAFT: Where the function writes a result; never null.
-    out,
-    /// DRAFT: Where the function writes a result, or null when the caller does not want it.
-    optional_out,
-    /// DRAFT: The number of bytes or rows of the parameter at this index of the function.
-    length_of: u8,
-    /// DRAFT: The number of bytes the parameter at this index of the function can take.
-    capacity_of: u8,
-    /// DRAFT: An edit that the function ends.
-    consumed,
-};
-
-/// DRAFT: What the C header says of a function besides its prototype: what each parameter is for and the
-/// statuses it returns.
-fn Signature(comptime param_count: usize) type {
-    return struct {
-        /// DRAFT: The Zig function the C function exposes, as a path from the root of the library, or null.
-        exposes: ?[]const u8 = null,
-        /// DRAFT: What each parameter is for, in order.
-        roles: [param_count]Role = @splat(.in),
-        /// DRAFT: The statuses the function returns other than success, when it returns one.
-        statuses: []const Status = &.{},
-    };
-}
-
 /// DRAFT: `path`, a path from the root of the library to a public function: a compile error otherwise.
 fn exposes(comptime path: []const u8) []const u8 {
     comptime {
@@ -796,25 +767,13 @@ fn exposes(comptime path: []const u8) []const u8 {
     return path;
 }
 
-/// DRAFT: One field for each function of `Lib` whose name begins with `lw_`, in source order, holding its
-/// `Signature`: every such function has an entry, and every entry names one.
-fn Signatures(Lib: type) type {
+/// DRAFT: One optional path for each function of `Lib` whose name begins with `lw_`, in source order:
+/// every such function has an entry, and every entry names one.
+fn Exposed(Lib: type) type {
     @setEvalBranchQuota(100_000);
-    const all = @typeInfo(Lib).@"struct".decl_names;
-    var n = 0;
-    for (all) |name| n += @intFromBool(isFunction(Lib, name));
-    var fields: [n][]const u8 = undefined;
-    var types: [n]type = undefined;
-    var k = 0;
-    for (all) |name| {
-        if (!isFunction(Lib, name)) continue;
-        fields[k] = name;
-        types[k] = Signature(@typeInfo(@TypeOf(@field(Lib, name))).@"fn".param_types.len);
-        k += 1;
+    var fields: []const []const u8 = &.{};
+    for (@typeInfo(Lib).@"struct".decl_names) |name| {
+        if (std.mem.startsWith(u8, name, "lw_") and @typeInfo(@TypeOf(@field(Lib, name))) == .@"fn") fields = fields ++ .{name};
     }
-    return @Struct(.auto, null, &fields, &types, &@splat(.{}));
-}
-
-fn isFunction(Lib: type, comptime name: []const u8) bool {
-    return std.mem.startsWith(u8, name, "lw_") and @typeInfo(@TypeOf(@field(Lib, name))) == .@"fn";
+    return @Struct(.auto, null, fields, &@splat(?[]const u8), &@splat(.{}));
 }
