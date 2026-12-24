@@ -106,8 +106,8 @@ extern "C" {
  * Files. An RSRC file is a container of sections. Each section has a four-character section tag (an
  * lw_fourcc) and an integer id. The sections of one tag form a block. A section may have a name, and
  * may be stored compressed with zlib. lw_file describes the container and says how it is laid out;
- * lw_section describes each section; LW_T_TAG documents every section tag the reader knows. A file may
- * also be carried in a PNG image, which lw_parse_png unwraps. Head rows and runs. Each section has
+ * lw_section describes each section; the catalog documents every section tag the reader knows. A file
+ * may also be carried in a PNG image, which lw_parse_png unwraps. Head rows and runs. Each section has
  * exactly one head row: row lw_section.body of the table lw_section.body_table. A section that the
  * reader does not read has its head row in LW_T_OPAQUE. A section that holds a whole RSRC file, such as
  * an Express VI instance or a library member, has body_table LW_T_FILE, and lw_inner gives the document
@@ -115,8 +115,8 @@ extern "C" {
  * types. The rows of one owner are contiguous and in file order. Heaps and objects. The block diagram
  * and the front panel are each a heap: a stream of records (LW_T_RECORD) that nest into a tree. An
  * object record opens an object. Each object has an object id, its oid, unique within the file, and an
- * object class; LW_T_CLASS documents the class codes of each heap. The other records inside an object
- * are its attributes, lists and references, and LW_T_ATTRIBUTE documents their ids. LW_T_OBJECT is the
+ * object class; the catalog documents the class codes of each heap. The other records inside an object
+ * are its attributes, lists and references, and the catalog documents their ids. LW_T_OBJECT is the
  * tree of the objects of both heaps. Types. Types are kept in type pools (LW_T_TYPE_POOL), and each
  * type is a row of LW_T_TYPE. A type index counts the types of one pool from 0: type index i of a pool
  * is row types_first + i. Some places hold a top-level position instead: a position counted from 1 in
@@ -168,16 +168,16 @@ extern "C" {
  * paint, in order). Each of their rows names its object, a row of LW_T_OBJECT. Text. A text span of a
  * document's rows holds the bytes the file holds, in the code page lw_summary.text_encoding names. To
  * read it as UTF-8, call lw_find(doc, LW_T_UTF8_TEXT, ((uint64_t)span.at << 32) | span.len). The row
- * found holds the text in UTF-8. When no row is found, the text is ASCII. lw_utf8_text.utf8 and every
- * text of a catalog row are UTF-8. Pools and offsets. A span's `at` is an offset in the document's byte
- * pool (lw_pool), not in the file. LW_T_EXTENT places stored rows in the file lw_emit writes in the
- * LW_EMIT_FORM_INFLATED form. lw_coverage.stored_at places a section in the bytes given to lw_parse or
- * lw_parse_png. Not understood. From the largest to the smallest grain: a section with its head row in
- * LW_T_OPAQUE (LW_T_FAULT says why when a reading failed); an undecoded span; a classed span; a field
- * whose role is not known. LW_T_COVERAGE counts the undecoded bytes of each section, and
- * LW_T_UNDECODED_RANGE places them and says why each counts. Neither counts classed bytes, nor fields
- * whose role is not known. Versions. A LabVIEW version is written major.minor, as 8.6 or 10.0.
- * lw_version_word says how a version word holds it. These versions change the layout of the file:
+ * found holds the text in UTF-8. When no row is found, the text is ASCII. lw_utf8_text.utf8 is UTF-8.
+ * Pools and offsets. A span's `at` is an offset in the document's byte pool (lw_pool), not in the file.
+ * LW_T_EXTENT places stored rows in the file lw_emit writes in the LW_EMIT_FORM_INFLATED form.
+ * lw_coverage.stored_at places a section in the bytes given to lw_parse or lw_parse_png. Not
+ * understood. From the largest to the smallest grain: a section with its head row in LW_T_OPAQUE
+ * (LW_T_FAULT says why when a reading failed); an undecoded span; a classed span; a field whose role is
+ * not known. LW_T_COVERAGE counts the undecoded bytes of each section, and LW_T_UNDECODED_RANGE places
+ * them and says why each counts. Neither counts classed bytes, nor fields whose role is not known.
+ * Versions. A LabVIEW version is written major.minor, as 8.6 or 10.0. lw_version_word says how a
+ * version word holds it. These versions change the layout of the file:
  *   - 8.6: one type pool per file (the VCTP section) replaces the types each section carried; a label's
  *     text is in the heap, not in a TRec section; a diagram structure's bounds are added to its
  *     children's.
@@ -256,10 +256,10 @@ typedef uint32_t lw_type_index;
  * table says which pool. */
 typedef uint32_t lw_top_position;
 
-/* A type code: the key of a row of LW_T_TYPE_CODE. */
+/* A type code: the key of a row of the catalog's type codes. */
 typedef uint8_t lw_type_code_key;
 
-/* A class code. With its heap, it is the key of a row of LW_T_CLASS. */
+/* A class code. With its heap, it is the key of a row of the catalog's classes. */
 typedef uint16_t lw_class_code_key;
 
 /* ---- Contracts ------------------------------------------------------------------------ */
@@ -278,8 +278,7 @@ typedef uint16_t lw_class_code_key;
  * its one owner, who frees it with lw_free once nothing uses it. Nothing counts its users: the owner
  * decides when it is done. Every pointer obtained from a document (its rows, its pool, an inner
  * document from lw_inner) stays valid until the document is freed, and is invalid after. An inner
- * document belongs to the document that holds it and is never freed on its own. Catalog rows and the
- * catalog pool are static: they stay valid for the life of the process.
+ * document belongs to the document that holds it and is never freed on its own.
  *
  * Threading. Every function may be called from any thread. A document does not change once lw_parse,
  * lw_parse_png or lw_edit_commit has given it, so any number of threads may read one document at the
@@ -463,16 +462,6 @@ typedef enum lw_table : uint16_t {
   LW_T_TEXT_RUN,            /* lw_text_run */
   LW_T_UNDECODED_RANGE,     /* lw_undecoded_range */
 
-  /* CATALOG */
-  LW_T_TAG,                 /* lw_tag */
-  LW_T_CLASS,               /* lw_class */
-  LW_T_ATTRIBUTE,           /* lw_attribute */
-  LW_T_TYPE_CODE,           /* lw_type_code */
-  LW_T_REFNUM_KIND,         /* lw_refnum_kind */
-  LW_T_MEASURE_FLAVOR,      /* lw_measure_flavor */
-  LW_T_PRIMITIVE,           /* lw_primitive */
-  LW_T_PRIMITIVE_TERMINAL,  /* lw_primitive_terminal */
-
   LW_T_COUNT_
 } lw_table;
 
@@ -640,7 +629,7 @@ typedef struct lw_object {
   lw_record_row record;     /* the record that opens it */
   lw_object_row parent;     /* its parent, or LW_NONE at the root */
   uint32_t end;             /* one past its last descendant */
-  lw_class_code_key class_code; /* its class code, which with `heap` is the key of its row of LW_T_CLASS */
+  lw_class_code_key class_code; /* its class code, which with `heap` is the key of its row of the catalog's classes */
   lw_heap_kind heap;
   lw_class_role role;       /* the role of its class, after the rules that give a role to a class of unknown role */
   lw_object_flags flags;    /* its objFlags attribute, 0 when it has none */
@@ -740,9 +729,9 @@ typedef struct lw_control {
 
 /* What a node is. The comment of each kind says what lw_node.what holds for it. */
 typedef enum lw_node_kind : uint32_t {
-  LW_NODE_KIND_OTHER = 0,   /* its object's class, a row of LW_T_CLASS, says what it is */
-  LW_NODE_KIND_PRIMITIVE = 1, /* a built-in function. what: its key of LW_T_PRIMITIVE. variant: the word that selects
-                                 which of its forms is drawn, 0 when it has one form */
+  LW_NODE_KIND_OTHER = 0,   /* its object's class, a row of the catalog's classes, says what it is */
+  LW_NODE_KIND_PRIMITIVE = 1, /* a built-in function. what: its key of the catalog's primitives. variant: the word
+                                 that selects which of its forms is drawn, 0 when it has one form */
   LW_NODE_KIND_SUB_VI = 2,  /* a call of another file. what: the row of LW_T_LINK of the called file, or LW_NONE. The
                                link is the one a LIbd section lists the call under: its offsets words (parts of slot
                                LW_LINK_SLOT_OFFSETS, LW_LINK_SLOT_LEGACY_OFFSETS or LW_LINK_SLOT_HEAP_API_OFFSETS)
@@ -877,8 +866,9 @@ typedef struct lw_terminal {
   lw_span name;             /* text: the name of the cluster member or parameter it carries; empty when none */
   int32_t attach[2];        /* x, y: in diagram coordinates, when flags has LW_TERMINAL_FLAG_HAS_ATTACH. The center
                                of `rect`, moved 4 toward the inside of its loop for a shift register; for a terminal
-                               of a built-in function with no rect, the point LW_T_PRIMITIVE_TERMINAL gives on its
-                               icon. A wire need not be drawn to it: the drawn end is in the wire's lw_wire_end */
+                               of a built-in function with no rect, the point the catalog's primitive terminals give
+                               on its icon. A wire need not be drawn to it: the drawn end is in the wire's
+                               lw_wire_end */
   int32_t rect[4];          /* left, top, right, bottom: the terminal itself, when flags has
                                LW_TERMINAL_FLAG_HAS_RECT */
 } lw_terminal;
@@ -1345,7 +1335,7 @@ typedef struct lw_reference {
   lw_record_row record;   /* the record that refers */
   uint32_t target_oid;
   lw_object_row target;   /* the object with that oid, or LW_NONE when no object has it */
-  uint32_t record_id;     /* the record's id, as lw_record.id; LW_T_ATTRIBUTE documents it */
+  uint32_t record_id;     /* the record's id, as lw_record.id; the catalog's attributes document it */
 } lw_reference;
 
 /* One text of the document that holds a byte of 0x80 or more, read in the document's code page; a text
@@ -1457,8 +1447,9 @@ typedef enum lw_undecoded_why : uint16_t {
   LW_UNDECODED_WHY_FIELD = 0, /* they are an undecoded field of the row, whose field extent (LW_T_EXTENT) has the
                                  same at and len */
   LW_UNDECODED_WHY_ATTRIBUTE_NOT_READ = 1, /* they are the value of an LW_RECORD_SHAPE_BYTES record whose id has no
-                                              row of LW_T_ATTRIBUTE, or one of value kind LW_VALUE_KIND_UNKNOWN or
-                                              LW_VALUE_KIND_NUMBER: the reader reads nothing of them */
+                                              row of the catalog's attributes, or one of value kind
+                                              LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER: the reader reads nothing
+                                              of them */
   LW_UNDECODED_WHY_DEFAULT_NOT_READ = 2 /* they are the value of a defaultData record (attribute 0x25a) from which no
                                            control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED
                                            was read. A value is read only when the walk of its type takes all of its
@@ -1543,8 +1534,8 @@ typedef struct lw_section {
                             document that hold a file, in section order; lw_inner gives that file */
 } lw_section;
 
-/* The body of a section the reader does not read. The sections of many tags have their body here: see
- * lw_tag.body_table. */
+/* The body of a section the reader does not read. The sections of many tags have their body here, as
+ * the body_table of the catalog's tags says. */
 typedef struct lw_opaque {
   lw_span bytes;   /* undecoded: the section's body */
 } lw_opaque;
@@ -1627,8 +1618,8 @@ typedef enum lw_record_flags : uint8_t {
  * where lw_record_flags says. */
 typedef struct lw_record {
   uint32_t end;            /* one past the last row inside its scope; its own row + 1 when it opens none */
-  uint16_t id;             /* its id: 10 bits, the page in bits 8 and 9. The row of LW_T_ATTRIBUTE that documents it
-                              has the key (space << 16) | id, where space is the lw_id_space of the record's shape
+  uint16_t id;             /* its id: 10 bits, the page in bits 8 and 9. The row of the catalog's attributes that
+                              documents it has this id and, as its id_space, the lw_id_space of the record's shape
                               and flags, as the description's selector of this field gives it; an
                               LW_RECORD_SHAPE_OBJECT record's id is documented in none */
   lw_record_shape shape;
@@ -1692,9 +1683,9 @@ typedef enum lw_type_shape : uint8_t {
                                  each parameter's flag word, 4 or 2; 0 when the trailer is not read, and rest then
                                  holds it. extra: each parameter's flag word (lw_parameter_flags), then one word per
                                  byte of the counted list that ends the trailer; role not known */
-  LW_TYPE_SHAPE_MEASURE = 7, /* a: the flavor, a key of LW_T_MEASURE_FLAVOR */
-  LW_TYPE_SHAPE_REFNUM = 8, /* a: the kind, a key of LW_T_REFNUM_KIND. b: 1 when a client list is present. words: the
-                               type index of each client. texts, by kind:
+  LW_TYPE_SHAPE_MEASURE = 7, /* a: the flavor, a key of the catalog's measure flavors */
+  LW_TYPE_SHAPE_REFNUM = 8, /* a: the kind, a key of the catalog's refnum kinds. b: 1 when a client list is present.
+                               words: the type index of each client. texts, by kind:
                                - a class instance: the qualified name of the LabVIEW class;
                                - a control: the parts of the item's name;
                                - a dot_net refnum: the type name;
@@ -1981,7 +1972,8 @@ typedef enum lw_text_form : uint32_t {
   LW_TEXT_FORM_SHORT_LIST = 9 /* texts: a u16 count and one Pascal string per text */
 } lw_text_form;
 
-/* A section made of texts. The sections of many tags are text blocks: see lw_tag.body_table. */
+/* A section made of texts. The sections of many tags are text blocks, as the body_table of the
+ * catalog's tags says. */
 typedef struct lw_text_block {
   lw_section_row section;
   lw_text_form form;
@@ -2011,7 +2003,7 @@ typedef enum lw_number_form : uint32_t {
 } lw_number_form;
 
 /* A section made of numbers: tables of object ids, small fixed records, counted lists. The sections of
- * many tags are number blocks: see lw_tag.body_table. */
+ * many tags are number blocks, as the body_table of the catalog's tags says. */
 typedef struct lw_number_block {
   lw_section_row section;
   lw_number_form form;
@@ -2858,7 +2850,8 @@ typedef struct lw_directory_entry {
 
 /* ---- CATALOG -------------------------------------------------------------------------- */
 
-/* The spans of catalog rows point into the catalog pool, which lw_pool gives with a null document. */
+/* What the reader knows of the format without a file is not in tables:
+ * description/labwright_rsrc_catalog.json lists it, each value of these enumerations by its name. */
 
 /* How sure the reader is of a name it gives. */
 typedef enum lw_standing : uint16_t {
@@ -2867,28 +2860,6 @@ typedef enum lw_standing : uint16_t {
   LW_STANDING_INFERRED = 2, /* the name is a reading that is not established */
   LW_STANDING_CONFIRMED = 3 /* the name is established */
 } lw_standing;
-
-/* What the reader knows of one section tag. */
-typedef struct lw_tag {
-  lw_fourcc tag;         /* the section tag; the key */
-  lw_table body_table;   /* the table that usually holds the head row of a section with this tag;
-                            lw_section.body_table says which table does */
-  uint16_t reserved;
-  lw_span name;          /* text */
-  lw_span doc;           /* text: what its sections hold */
-} lw_tag;
-
-/* What the reader knows of one object class of one heap. */
-typedef struct lw_class {
-  lw_class_code_key code;   /* the class code; with `heap` above it, (heap << 16) | code is the key */
-  lw_heap_kind heap;
-  lw_class_role role;       /* the part its objects play in the tree */
-  lw_standing standing;
-  uint16_t reserved;
-  lw_span name;             /* text: the name as a person reads it: "case structure" */
-  lw_span key;              /* text: the name as a program uses it, lower case with underscores, unique within the
-                               heap and unchanged between versions of the reader: "case_structure" */
-} lw_class;
 
 /* Which records share one space of ids: the space of a record's shape and flags. */
 typedef enum lw_id_space : uint16_t {
@@ -2922,15 +2893,6 @@ typedef enum lw_value_kind : uint16_t {
   LW_VALUE_KIND_WIRE_TABLE = 17 /* a number, or bytes: the compressed table of a wire's segments, which the wire
                                    derivation reads */
 } lw_value_kind;
-
-/* What the reader knows of one record id, in the id space of the record's shape and flags. */
-typedef struct lw_attribute {
-  uint16_t id;              /* the record id; with `id_space` above it, (space << 16) | id is the key */
-  lw_id_space id_space;
-  lw_value_kind value_kind;
-  lw_standing standing;
-  lw_span name;             /* text */
-} lw_attribute;
 
 /* What kind of data a type code stands for, as a viewer or a code generator sorts types. */
 typedef enum lw_type_family : uint8_t {
@@ -2967,27 +2929,6 @@ typedef enum lw_numeric_kind : uint8_t {
                                  imaginary part */
 } lw_numeric_kind;
 
-/* What the reader knows of one type code. */
-typedef struct lw_type_code {
-  lw_type_code_key code;    /* the type code; the key */
-  uint8_t width;            /* the bytes of one flattened value of the code, big-endian; 0 where the code fixes none */
-  lw_numeric_kind numeric_kind;
-  lw_type_family family;
-  lw_span name;             /* text */
-} lw_type_code;
-
-/* What the reader knows of each kind of refnum type. */
-typedef struct lw_refnum_kind {
-  uint32_t code;   /* the code; the key */
-  lw_span name;    /* text */
-} lw_refnum_kind;
-
-/* What the reader knows of each flavor of measurement type. */
-typedef struct lw_measure_flavor {
-  uint32_t code;   /* the code; the key */
-  lw_span name;    /* text */
-} lw_measure_flavor;
-
 /* How the name of a built-in function is known. */
 typedef enum lw_name_basis : uint32_t {
   LW_NAME_BASIS_NONE = 0,   /* the id has no name */
@@ -2998,26 +2939,8 @@ typedef enum lw_name_basis : uint32_t {
                                       one documented function */
 } lw_name_basis;
 
-/* What the reader knows of one built-in function. */
-typedef struct lw_primitive {
-  uint32_t id;              /* the primResID attribute; the key */
-  lw_span name;             /* text */
-  lw_name_basis name_basis;
-} lw_primitive;
-
-/* An axis of lw_primitive_terminal.offset that was not measured. */
+/* An axis of a primitive terminal's offset that was not measured. */
 #define LW_NOT_MEASURED INT16_MIN
-
-/* Where a wire meets a terminal of a node drawn at one size. These rows are not read from any file:
- * they are measurements the reader carries. The rows ascend by id, then by_class, terminal_index, width
- * and height, so the rows of one id are found by bisection. */
-typedef struct lw_primitive_terminal {
-  uint32_t id;              /* a key of LW_T_PRIMITIVE; or, when by_class is 1, the class code of a diagram node */
-  uint16_t terminal_index;  /* the lw_terminal.index of the terminal, counted from 0 */
-  uint16_t by_class;        /* 1 when id is a class code */
-  int16_t size[2];          /* width, height: of the icon */
-  int16_t offset[2];        /* x, y: from the icon's left top; LW_NOT_MEASURED on an axis that was not measured */
-} lw_primitive_terminal;
 
 /* ---- Functions ------------------------------------------------------------------------ */
 
@@ -3046,22 +2969,19 @@ LW_API lw_status lw_parse_png(const uint8_t *bytes, size_t len, lw_doc * *doc);
 
 /* The rows of one table, and their number in *count (`count` may be null). Cast the pointer to the
  * table's row type; it is aligned for that type. A table with no rows gives null and a count of 0, as
- * do a value that is not a table and a document table asked of a null document. A catalog table gives
- * the same rows whatever `doc` is, null included. */
+ * do a null document and a value that is not a table. */
 LW_API const void *lw_rows(const lw_doc *doc, lw_table table, uint32_t *count);
 
 /* The byte pool that the spans of the document's rows point into, and its length in *len (`len` may be
- * null). With a null document, the catalog pool, which the spans of catalog rows point into. An empty
- * pool is a null pointer and a length of 0. */
+ * null). An empty pool, and a null document, give a null pointer and a length of 0. */
 LW_API const uint8_t *lw_pool(const lw_doc *doc, size_t *len);
 
 /* The first row of `table` whose key equals `key`, or LW_NONE. The key is made of the fields the
  * description lists as the table's key: part 1 in the lowest bits and each later part directly above
  * the one before, each as wide as its field; a span part is ((uint64_t)at << 32) | len. The tables with
- * a key are LW_T_SECTION (((uint64_t)tag << 32) | (uint32_t)id), LW_T_OBJECT (the oid), LW_T_UTF8_TEXT
- * (the source span) and the catalog tables except LW_T_PRIMITIVE_TERMINAL. A value that is not a table,
- * a table without a key and a document table asked of a null document also give LW_NONE. A catalog
- * table is searched whatever `doc` is. */
+ * a key are LW_T_SECTION (((uint64_t)tag << 32) | (uint32_t)id), LW_T_OBJECT (the oid) and
+ * LW_T_UTF8_TEXT (the source span). A null document, a value that is not a table and a table without a
+ * key also give LW_NONE. */
 LW_API uint32_t lw_find(const lw_doc *doc, lw_table table, uint64_t key);
 
 /* The document held in a section whose lw_section.body_table is LW_T_FILE, such as an Express VI

@@ -182,61 +182,57 @@ void main() {
   });
 
   test('the catalogs are read without a document', () {
-    final tags = LwCatalog.tags;
-    final tag = tags.find(LwTag.lvsr.value);
-    expect('${tags.name(tag)} ${tags.bodyTable(LwTag.lvsr.row)?.name}', 'LVSR saveRecords');
+    final tag = LwCatalog.tags[LwTag.lvsr.row];
+    expect('${tag.name} ${tag.bodyTable.name}', 'LVSR saveRecords');
     expect(lwDescribeTable(LwTable.sections).fields.first.name, 'tag');
   });
 
   test('each identifier names the catalog row of its key, and a key the catalog lacks names none', () {
     for (final v in LwTag.values) {
-      expect((LwTag.of(v.value), LwCatalog.tags.tag(v.row)), (v, v.value));
+      expect((LwTag.of(v.value), LwCatalog.tags[v.row].tag), (v, v.value));
     }
     for (final v in LwDiagramClass.values) {
       expect(
-        (LwDiagramClass.of(v.value), LwCatalog.classes.code(v.row), LwCatalog.classes.heap(v.row)),
+        (LwDiagramClass.of(v.value), LwCatalog.classes[v.row].code, LwCatalog.classes[v.row].heap),
         (v, v.value, LwHeapKind.diagram),
       );
     }
     for (final v in LwPanelClass.values) {
       expect(
-        (LwPanelClass.of(v.value), LwCatalog.classes.code(v.row), LwCatalog.classes.heap(v.row)),
+        (LwPanelClass.of(v.value), LwCatalog.classes[v.row].code, LwCatalog.classes[v.row].heap),
         (v, v.value, LwHeapKind.panel),
       );
     }
     for (final v in LwAttribute.values) {
       expect(
-        (LwAttribute.of(v.space, v.value), LwCatalog.attributes.id(v.row), LwCatalog.attributes.idSpace(v.row)),
+        (LwAttribute.of(v.space, v.value), LwCatalog.attributes[v.row].id, LwCatalog.attributes[v.row].idSpace),
         (v, v.value, v.space),
       );
     }
     for (final v in LwTypeCode.values) {
-      expect((LwTypeCode.of(v.value), LwCatalog.typeCodes.code(v.row)), (v, v.value));
+      expect((LwTypeCode.of(v.value), LwCatalog.typeCodes[v.row].code), (v, v.value));
     }
     for (final v in LwRefnumKind.values) {
-      expect((LwRefnumKind.of(v.value), LwCatalog.refnumKinds.code(v.row)), (v, v.value));
+      expect((LwRefnumKind.of(v.value), LwCatalog.refnumKinds[v.row].code), (v, v.value));
     }
     for (final v in LwMeasureFlavor.values) {
-      expect((LwMeasureFlavor.of(v.value), LwCatalog.measureFlavors.code(v.row)), (v, v.value));
+      expect((LwMeasureFlavor.of(v.value), LwCatalog.measureFlavors[v.row].code), (v, v.value));
     }
     for (final v in LwPrimitive.values) {
-      expect((LwPrimitive.of(v.value), LwCatalog.primitives.id(v.row)), (v, v.value));
+      expect((LwPrimitive.of(v.value), LwCatalog.primitives[v.row].id), (v, v.value));
     }
     expect([LwTag.of(lwFourccOf('XTXT')), LwPrimitive.of(0), LwAttribute.of(LwIdSpace.token, 0)], [null, null, null]);
   });
 
-  test('the embedded catalog finds each catalog row by the key the library packs', () {
-    final classes = LwCatalog.classes, attributes = LwCatalog.attributes;
-    for (var k = 0; k < classes.length; k++) {
-      final key = classes.code(k) | classes.heap(k).value << 16;
-      expect(lwCatalogRow(LwTable.classes, key)?['name'], classes.name(k));
+  test('the catalog finds each row by its key', () {
+    for (final c in LwCatalog.classes) {
+      expect(LwCatalog.find('classes', c.code, c.heap.value)?['name'], c.name);
     }
-    for (var k = 0; k < attributes.length; k++) {
-      final key = attributes.id(k) | attributes.idSpace(k).value << 16;
-      expect(lwCatalogRow(LwTable.attributes, key)?['name'], attributes.name(k));
+    for (final a in LwCatalog.attributes) {
+      expect(LwCatalog.find('attributes', a.id, a.idSpace.value)?['name'], a.name);
     }
-    expect(lwCatalogRow(LwTable.tags, LwTag.lvsr.value)?['body_table'], 'save_record');
-    expect(lwCatalogRow(LwTable.typeCodes, 0x100), isNull);
+    expect(LwCatalog.find('tags', LwTag.lvsr.value)?['body_table'], 'save_record');
+    expect(LwCatalog.find('type_codes', 0x100), isNull);
   });
 
   test('flag enumerations combine', () {

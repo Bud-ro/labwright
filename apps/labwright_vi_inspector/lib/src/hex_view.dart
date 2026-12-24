@@ -278,9 +278,7 @@ class _BlockHexViewState extends State<BlockHexView> {
     if (_row.firstMatch(q) case final m?) {
       final row = int.parse(m[2]!);
       for (final t in lwDescription.tables) {
-        if (t.tableName == m[1] &&
-            t.layerName != 'catalog' &&
-            row < doc.rowsOf(t.table).length) {
+        if (t.tableName == m[1] && row < doc.rowsOf(t.table).length) {
           return RowPlace(t.table, row);
         }
       }
@@ -986,7 +984,7 @@ class _BlockHexViewState extends State<BlockHexView> {
           if (p.table == LwTable.records) ...[
             if (attribute != null)
               Text(
-                '${attribute['name']}: ${catalogNote(LwTable.attributes, attribute)}',
+                '${attribute['name']}: ${catalogNote('attributes', attribute)}',
                 style: small,
               )
             else if (doc.records.shape(record) != LwRecordShape.object)
@@ -1256,7 +1254,11 @@ class _BlockHexViewState extends State<BlockHexView> {
             for (final c in f.cases)
               Text(
                 '${identical(c, v.chosen) ? '▶' : '  '} ${c.when ?? '0x${c.value.toRadixString(16)}'}: '
-                '${c.type.name}${c.refers == null ? '' : ' of ${tableName(c.refers!)}'}',
+                '${c.type.name}${c.refers != null
+                    ? ' of ${tableName(c.refers!)}'
+                    : c.catalog != null
+                    ? ' of ${c.catalog}'
+                    : ''}',
                 style: TextStyle(
                   fontSize: 11.5,
                   fontFamily: 'monospace',

@@ -1,48 +1,53 @@
-//! DRAFT: The catalog: what the reader knows of the format without a file, with the functions that read it.
+//! DRAFT: The catalog: what the reader knows of the format without a file, as plain lists of rows.
 
-const declarations = @import("declarations.zig");
-const keys = @import("keys.zig");
+const class_file = @import("catalog/classes.zig");
+const codes = @import("catalog/codes.zig");
 const lw = @import("labwright_rsrc.zig");
-const pool_file = @import("catalog/pool.zig");
-const schema = @import("schema.zig");
+const primitive_file = @import("catalog/primitives.zig");
 const std = @import("std");
 const Table = lw.Table;
-const Meta = schema.Meta;
-const select = schema.select;
-const Bool = lw.fields.Bool;
-const Reserved = lw.fields.Reserved;
 const Point = lw.fields.Point;
-const Span = lw.fields.Span;
 const Size = lw.fields.Size;
 const Fourcc = lw.fields.Fourcc;
 
-/// DRAFT: The rows of the catalog table whose row struct is `R`, valid for the life of the process.
-pub fn rows(R: type) []const R {
-    const t: Table = comptime R.meta.table;
-    comptime if (R.meta.layer != .catalog) @compileError(@typeName(R) ++ " is not a catalog row: read it with Doc.rows");
-    return pool_file.erasedRows(t).as(t);
-}
+/// DRAFT: Every section tag the reader knows, with the table its sections are read into.
+pub const tags: []const Tag = &codes.tags;
+/// DRAFT: Every object class of each heap the reader knows.
+pub const classes: []const Class = &class_file.classes;
+/// DRAFT: Every record id the reader knows, in each id space.
+pub const attributes: []const Attribute = &class_file.attributes;
+/// DRAFT: Every type code.
+pub const type_codes: []const TypeCode = &codes.type_codes;
+/// DRAFT: Every kind of refnum type the reader knows.
+pub const refnum_kinds: []const RefnumKind = &codes.refnum_kinds;
+/// DRAFT: Every flavor of measurement type the reader knows.
+pub const measure_flavors: []const MeasureFlavor = &codes.measure_flavors;
+/// DRAFT: Every built-in function the reader knows by id.
+pub const primitives: []const Primitive = &primitive_file.primitives;
+/// DRAFT: Where a wire meets a terminal of a node drawn at one size.
+pub const primitive_terminals: []const PrimitiveTerminal = &primitive_file.terminals;
 
-/// DRAFT: The rows of catalog table `t` as bytes.
-pub fn rowBytes(t: Table) []align(Table.row_align) const u8 {
-    return pool_file.erasedRows(t).asBytes(t);
-}
+/// DRAFT: The lists of the catalog, each named as its slice is.
+pub const List = enum {
+    tags,
+    classes,
+    attributes,
+    type_codes,
+    refnum_kinds,
+    measure_flavors,
+    primitives,
+    primitive_terminals,
+};
 
-/// DRAFT: The catalog pool, which the spans of catalog rows point into.
-pub fn pool() []const u8 {
-    return &pool_file.bytes;
-}
-
-/// DRAFT: The bytes of a span of a catalog row, which are UTF-8.
-pub fn text(span: Span.Catalog) []const u8 {
-    return pool()[span.at..][0..span.len];
-}
-
-/// DRAFT: The row of the catalog table whose row struct is `R` whose key is `key`, or null.
-pub fn find(R: type, key: schema.KeyOf(R)) ?R {
-    const t: Table = comptime R.meta.table;
-    const r = keys.find(t, pool_file.erasedRows(t), declarations.packKey(R, key)) orelse return null;
-    return rows(R)[r];
+comptime {
+    var slices = 0;
+    for (@typeInfo(@This()).@"struct".decl_names) |name| {
+        const T = @TypeOf(@field(@This(), name));
+        if (@typeInfo(T) != .pointer or @typeInfo(T).pointer.size != .slice) continue;
+        if (!@hasField(List, name)) @compileError("the list " ++ name ++ " is not a member of List");
+        slices += 1;
+    }
+    if (slices != @typeInfo(List).@"enum".field_names.len) @compileError("a member of List names no list");
 }
 
 /// DRAFT: How sure the reader is of a name it gives.
@@ -58,44 +63,30 @@ pub const Standing = enum(u16) {
 };
 
 /// DRAFT: What the reader knows of one section tag.
-pub const Tag = extern struct {
+pub const Tag = struct {
     /// DRAFT: the section tag; the key
     tag: Fourcc,
     /// DRAFT: the table that usually holds the head row of a section with this tag; `lw.Section.body_table`
     /// says which table does
     body_table: Table,
-    reserved: Reserved(u16),
-    name: Span.Catalog,
+    name: []const u8,
     /// DRAFT: what its sections hold
-    doc: Span.Catalog,
-
-    pub const meta: Meta(Tag) = .{
-        .table = .tag,
-        .layer = .catalog,
-        .key = &.{.tag},
-    };
+    doc: []const u8,
 };
 
 /// DRAFT: What the reader knows of one object class of one heap.
-pub const Class = extern struct {
-    /// DRAFT: the class code; with `heap` above it, (heap << 16) | code is the key
+pub const Class = struct {
+    /// DRAFT: the class code; with `heap`, the key
     code: Code,
     heap: lw.Heap.Kind,
     /// DRAFT: the part its objects play in the tree
     role: Role,
     standing: Standing,
-    reserved: Reserved(u16),
     /// DRAFT: the name as a person reads it: "case structure"
-    name: Span.Catalog,
+    name: []const u8,
     /// DRAFT: the name as a program uses it, lower case with underscores, unique within the heap and
     /// unchanged between versions of the reader: "case_structure"
-    key: Span.Catalog,
-
-    pub const meta: Meta(Class) = .{
-        .table = .class,
-        .layer = .catalog,
-        .key = &.{ .code, .heap },
-    };
+    key: []const u8,
 
     /// DRAFT: What part an object class plays in the tree.
     pub const Role = enum(u8) {
@@ -119,24 +110,18 @@ pub const Class = extern struct {
         part,
     };
 
-    /// DRAFT: A class code. With its heap, it is the key of a row of `Table.class`.
-    pub const Code = lw.fields.Key(Class, u16);
+    /// DRAFT: A class code. With its heap, it is the key of a row of the catalog's classes.
+    pub const Code = lw.fields.Key(.classes, u16);
 };
 
 /// DRAFT: What the reader knows of one record id, in the id space of the record's shape and flags.
-pub const Attribute = extern struct {
-    /// DRAFT: the record id; with `id_space` above it, (space << 16) | id is the key
+pub const Attribute = struct {
+    /// DRAFT: the record id; with `id_space`, the key
     id: u16,
     id_space: IdSpace,
     value_kind: ValueKind,
     standing: Standing,
-    name: Span.Catalog,
-
-    pub const meta: Meta(Attribute) = .{
-        .table = .attribute,
-        .layer = .catalog,
-        .key = &.{ .id, .id_space },
-    };
+    name: []const u8,
 
     /// DRAFT: Which records share one space of ids: the space of a record's shape and flags.
     pub const IdSpace = enum(u16) {
@@ -180,23 +165,17 @@ pub const Attribute = extern struct {
 };
 
 /// DRAFT: What the reader knows of one type code.
-pub const TypeCode = extern struct {
+pub const TypeCode = struct {
     /// DRAFT: the type code; the key
     code: Key,
     /// DRAFT: the bytes of one flattened value of the code, big-endian; 0 where the code fixes none
     width: u8,
     numeric_kind: NumericKind,
     family: Family,
-    name: Span.Catalog,
+    name: []const u8,
 
-    pub const meta: Meta(TypeCode) = .{
-        .table = .type_code,
-        .layer = .catalog,
-        .key = &.{.code},
-    };
-
-    /// DRAFT: A type code: the key of a row of `Table.type_code`.
-    pub const Key = lw.fields.Key(TypeCode, u8);
+    /// DRAFT: A type code: the key of a row of the catalog's type codes.
+    pub const Key = lw.fields.Key(.type_codes, u8);
 
     /// DRAFT: What kind of data a type code stands for, as a viewer or a code generator sorts types.
     pub const Family = enum(u8) {
@@ -247,43 +226,25 @@ pub const TypeCode = extern struct {
 };
 
 /// DRAFT: What the reader knows of each kind of refnum type.
-pub const RefnumKind = extern struct {
+pub const RefnumKind = struct {
     /// DRAFT: the code; the key
     code: u32,
-    name: Span.Catalog,
-
-    pub const meta: Meta(RefnumKind) = .{
-        .table = .refnum_kind,
-        .layer = .catalog,
-        .key = &.{.code},
-    };
+    name: []const u8,
 };
 
 /// DRAFT: What the reader knows of each flavor of measurement type.
-pub const MeasureFlavor = extern struct {
+pub const MeasureFlavor = struct {
     /// DRAFT: the code; the key
     code: u32,
-    name: Span.Catalog,
-
-    pub const meta: Meta(MeasureFlavor) = .{
-        .table = .measure_flavor,
-        .layer = .catalog,
-        .key = &.{.code},
-    };
+    name: []const u8,
 };
 
 /// DRAFT: What the reader knows of one built-in function.
-pub const Primitive = extern struct {
+pub const Primitive = struct {
     /// DRAFT: the primResID attribute; the key
     id: u32,
-    name: Span.Catalog,
+    name: []const u8,
     name_basis: NameBasis,
-
-    pub const meta: Meta(Primitive) = .{
-        .table = .primitive,
-        .layer = .catalog,
-        .key = &.{.id},
-    };
 
     /// DRAFT: How the name of a built-in function is known.
     pub const NameBasis = enum(u32) {
@@ -304,26 +265,17 @@ pub const Primitive = extern struct {
 /// DRAFT: Where a wire meets a terminal of a node drawn at one size. These rows are not read from any file:
 /// they are measurements the reader carries. The rows ascend by id, then by_class, terminal_index, width
 /// and height, so the rows of one id are found by bisection.
-pub const PrimitiveTerminal = extern struct {
-    /// DRAFT: a key of `Table.primitive`; or, when by_class is 1, the class code of a diagram node
+pub const PrimitiveTerminal = struct {
+    /// DRAFT: a key of `primitives`; or, when by_class is true, the class code of a diagram node
     id: u32,
     /// DRAFT: the `lw.Terminal.index` of the terminal, counted from 0
     terminal_index: u16,
-    /// DRAFT: 1 when id is a class code
-    by_class: Bool(u16),
+    /// DRAFT: true when id is a class code
+    by_class: bool,
     /// DRAFT: of the icon
     size: Size(i16),
     /// DRAFT: from the icon's left top; `not_measured` on an axis that was not measured
     offset: Point(i16),
-
-    pub const meta: Meta(PrimitiveTerminal) = .{
-        .table = .primitive_terminal,
-        .layer = .catalog,
-        .sorted = &.{.id},
-        .select = &.{
-            select(PrimitiveTerminal, .id, .by_class, &.{ .{ .when = false, .is = .{ .code = .primitive } }, .{ .when = true, .is = .int } }, .nothing),
-        },
-    };
 
     /// DRAFT: An axis of `PrimitiveTerminal.offset` that was not measured.
     pub const not_measured: i16 = std.math.minInt(i16);

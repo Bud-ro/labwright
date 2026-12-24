@@ -81,14 +81,6 @@ pub const Table = enum(u16) {
     label,
     text_run,
     undecoded_range,
-    tag,
-    class,
-    attribute,
-    type_code,
-    refnum_kind,
-    measure_flavor,
-    primitive,
-    primitive_terminal,
 
     /// DRAFT: The number of tables.
     pub const count = @typeInfo(Table).@"enum".field_names.len;
@@ -128,8 +120,6 @@ pub const Table = enum(u16) {
         stored,
         /// DRAFT: What the stored tables mean, built by the reader before it gives a document; `Doc.emit` never reads them.
         derived,
-        /// DRAFT: What the reader knows without a file, read with any document, null included.
-        catalog,
     };
 
     /// DRAFT: The layer of the table.

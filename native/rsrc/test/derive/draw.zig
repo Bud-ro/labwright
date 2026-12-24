@@ -7,7 +7,6 @@ const draw = internal.derive.draw;
 const DiagramClass = cat.DiagramClass;
 const Rect = lw.fields.Rect(i32);
 const diagram = @import("../fixtures/diagram.zig");
-const rsrc = @import("../fixtures/rsrc.zig");
 const H = diagram.H;
 const image = diagram.image;
 const twoPrimitives = diagram.twoPrimitives;
@@ -60,13 +59,13 @@ test "a diagram is painted with its wires before its nodes, and every class has 
         if (row.object.at(objects).role == .node and first_node == null) first_node = i;
     }
     try testing.expect(wire_at.? < first_node.?);
-    const classes = internal.catalog.classes.classes;
+    const classes = lw.catalog.classes;
     for (classes, 0..) |a, i| {
         try testing.expect(a.key.len != 0);
         for (classes[i + 1 ..]) |b| {
-            if (a.heap == b.heap) try testing.expect(!std.mem.eql(u8, rsrc.catalogText(a.key), rsrc.catalogText(b.key)));
+            if (a.heap == b.heap) try testing.expect(!std.mem.eql(u8, a.key, b.key));
         }
-        if (a.heap == .diagram and cat.diagramClass(@backingInt(a.code)) == .case_structure) try testing.expectEqualStrings("case_structure", rsrc.catalogText(a.key));
+        if (a.heap == .diagram and cat.diagramClass(@backingInt(a.code)) == .case_structure) try testing.expectEqualStrings("case_structure", a.key);
     }
 }
 

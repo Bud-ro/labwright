@@ -102,7 +102,7 @@ pub const Ctx = struct {
     pub fn rows(ctx: *Ctx, R: type) []const R {
         const t: Table = comptime R.meta.table;
         if (!ctx.allowed(t)) std.debug.panic("law {s} reads {s}, which it does not declare", .{ ctx.law.name, @tagName(t) });
-        return rowsOf(ctx.worker, if (layerOf(t) == .catalog) null else ctx.doc, R);
+        return rowsOf(ctx.worker, ctx.doc, R);
     }
 
     pub fn heapRecords(ctx: *Ctx) []const lw.Record {
@@ -148,7 +148,6 @@ pub fn layerOf(t: Table) lw.Table.Layer {
 
 pub fn rowsOf(w: *Worker, doc: ?*Doc, R: type) []const R {
     const t: Table = comptime R.meta.table;
-    if (comptime t.layer() == .catalog) return catalog(R);
     const d = doc orelse return &.{};
     const items = docRows(d, R);
     if (!w.queried[t.id()]) {
@@ -156,10 +155,6 @@ pub fn rowsOf(w: *Worker, doc: ?*Doc, R: type) []const R {
         w.queried[t.id()] = true;
     }
     return items;
-}
-
-pub fn catalog(R: type) []const R {
-    return lw.catalog.rows(R);
 }
 
 pub fn tallyKey(v: anytype) u64 {
@@ -174,12 +169,6 @@ pub fn tallyKey(v: anytype) u64 {
 pub fn bytesIn(doc: ?*Doc, span: anytype) []const u8 {
     const d = doc orelse return &.{};
     const p = d.pool();
-    if (@as(u64, span.at) + span.len > p.len) return &.{};
-    return p[span.at..][0..span.len];
-}
-
-pub fn catalogText(span: lw.fields.Span.Catalog) []const u8 {
-    const p = lw.catalog.pool();
     if (@as(u64, span.at) + span.len > p.len) return &.{};
     return p[span.at..][0..span.len];
 }
@@ -326,10 +315,10 @@ pub fn indexCatalog() void {
     for (0..Table.count) |k| for (0..Table.count) |i| if (holds[i][k]) for (0..Table.count) |j| if (holds[k][j]) {
         holds[i][j] = true;
     };
-    for (catalog(lw.catalog.Class), 0..) |k, i| {
+    for (lw.catalog.classes, 0..) |k, i| {
         if (@backingInt(k.heap) < heap_kinds) class_row[@backingInt(k.heap)][@backingInt(k.code)] = @intCast(i);
     }
-    for (catalog(lw.catalog.Attribute), 0..) |a, i| {
+    for (lw.catalog.attributes, 0..) |a, i| {
         if (@backingInt(a.id_space) < id_spaces) attribute_row[@backingInt(a.id_space)][a.id] = @intCast(i);
     }
     named = .{
@@ -350,15 +339,15 @@ pub fn attributeRow(space: lw.catalog.Attribute.IdSpace, id: u16) u16 {
 }
 
 fn attributeNamed(name: []const u8) u32 {
-    for (catalog(lw.catalog.Attribute)) |a| {
-        if (a.id_space == .attribute and std.mem.eql(u8, catalogText(a.name), name)) return a.id;
+    for (lw.catalog.attributes) |a| {
+        if (a.id_space == .attribute and std.mem.eql(u8, a.name, name)) return a.id;
     }
     return none;
 }
 
 fn opcodeNamed(name: []const u8) u32 {
-    for (catalog(lw.catalog.Attribute)) |a| {
-        if (a.id_space == .opcode and std.mem.eql(u8, catalogText(a.name), name)) return a.id;
+    for (lw.catalog.attributes) |a| {
+        if (a.id_space == .opcode and std.mem.eql(u8, a.name, name)) return a.id;
     }
     return none;
 }
@@ -370,15 +359,15 @@ pub fn isOpcode(r: lw.Record, id: u32) bool {
 const no_class: lw.catalog.Class.Code = @fromBackingInt(std.math.maxInt(u16));
 
 fn classKeyed(heap: lw.Heap.Kind, key: []const u8) lw.catalog.Class.Code {
-    for (catalog(lw.catalog.Class)) |k| {
-        if (k.heap == heap and std.mem.eql(u8, catalogText(k.key), key)) return k.code;
+    for (lw.catalog.classes) |k| {
+        if (k.heap == heap and std.mem.eql(u8, k.key, key)) return k.code;
     }
     return no_class;
 }
 
 pub fn classOf(o: lw.Object) ?lw.catalog.Class {
     const r = class_row[@backingInt(o.heap)][@backingInt(o.class_code)];
-    return if (r == no_row) null else catalog(lw.catalog.Class)[r];
+    return if (r == no_row) null else lw.catalog.classes[r];
 }
 
 pub fn idSpace(r: lw.Record) lw.catalog.Attribute.IdSpace {

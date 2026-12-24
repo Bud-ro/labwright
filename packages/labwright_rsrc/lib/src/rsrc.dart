@@ -11,6 +11,7 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
+import 'description.g.dart';
 import 'native.dart';
 
 part 'tables.g.dart';
@@ -127,12 +128,12 @@ final class LwSentDocument {
   final bool owned;
 }
 
-/// The rows of one table of a document or of the catalog, read in place. The rows of a document are invalid
-/// once the document is disposed.
+/// The rows of one table of a document, read in place. The rows of a document are invalid once the document
+/// is disposed.
 abstract base class LwRows {
   LwRows(this.document, this.rowBytes, this.length, this._address);
 
-  /// The document the rows belong to; null for catalog rows and for a builder.
+  /// The document the rows belong to; null for a builder.
   final LwDocument? document;
 
   /// The bytes of the rows, laid out as the native row type.
@@ -175,7 +176,6 @@ final _out = malloc<Pointer<Void>>();
 final _refusal = malloc<LwRefusalStruct>();
 final _span = malloc<LwSpanStruct>();
 final _emptyRows = Uint8List(0);
-final Uint8List _catalogPool = _poolOf(nullptr);
 
 Uint8List _view(Pointer<Uint8> bytes, int len) => bytes == nullptr || len == 0 ? _emptyRows : bytes.asTypedList(len);
 
@@ -184,7 +184,6 @@ Uint8List _poolOf(Pointer<LwDocHandle> doc) {
   return _view(pool, _scratch.value);
 }
 
-String _catalogText(int at, int len) => utf8.decode(Uint8List.sublistView(_catalogPool, at, at + len));
 final String? _layoutMismatch = () {
   final count = lwTableCount();
   if (count != LwTable.values.length) {
@@ -288,10 +287,10 @@ final class LwDocument with _LwDocumentTables {
     }
     final element = typeViews.element(c.type(row));
     if (element == lwNone) return null;
-    final codes = LwCatalog.typeCodes;
-    final code = codes.find(types.code(typeViews.resolved(element)));
-    if (code == lwNone) return null;
-    final size = codes.width(code), numeric = codes.numericKind(code);
+    final code = types.code(typeViews.resolved(element));
+    final info = LwCatalog.typeCodes.where((t) => t.code == code).firstOrNull;
+    if (info == null) return null;
+    final size = info.width, numeric = info.numericKind;
     if (size > _widestNumber || numeric == LwNumericKind.none || numeric == LwNumericKind.complex) return null;
     final raw = c.raw(row);
     final data = ByteData.sublistView(pool, raw.at + _dimensionBytes * c.dimensionsCount(row), raw.at + raw.len);

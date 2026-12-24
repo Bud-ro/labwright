@@ -22,9 +22,9 @@
 //! the generator, unless it starts with a field of a container around the documented declaration; so
 //! does a dotted path to a declaration the header holds outside a code span.
 //!
-//! Usage: gen_api C_ROOT (header|json|catalog) [CHECKED_IN]. The catalog is the rows of the keyed
-//! catalog tables, read from the library's own catalog sources. With CHECKED_IN it fails unless that
-//! file holds what it would write; otherwise it writes to standard output.
+//! Usage: gen_api C_ROOT (header|json|catalog) [CHECKED_IN]. The catalog is every list of `lw.catalog`
+//! with its rows. With CHECKED_IN it fails unless that file holds what it would write; otherwise it
+//! writes to standard output.
 //!
 //! The description is JSON, one object:
 //!   - "format": "labwright_rsrc description"; "library": "labwright_rsrc"; "c_header": the header's
@@ -39,11 +39,11 @@
 //!     "\n" starts an item of a list.
 //!   - A type is an object whose "kind" is one of: "int" (bits, signed); "float" (bits); "bool"
 //!     (bits); "nullable" (bits: all ones is no value); "reserved" (bits: zero); "fourcc";
-//!     "float_bits" (a float's bits in a u32); "key" (table, bits, fourcc: a key of a catalog
-//!     table); "enum" (name); "flags" (name); "table" (the u16 number of a table); "row" (table,
+//!     "float_bits" (a float's bits in a u32); "key" (catalog, bits, fourcc: a key of the catalog
+//!     list of that name); "enum" (name); "flags" (name); "table" (the u16 number of a table); "row" (table,
 //!     optional); "any_row" (a u32 row of the table that the field's selector names); "run"
 //!     (table: a u32 first row and a u32 count); "span" (span: text, utf8, bytes, undecoded or
-//!     classed; pool: document or catalog; a u32 offset and a u32 length); "array" (element,
+//!     classed; a u32 offset and a u32 length in the document's pool); "array" (element,
 //!     names: one element per name); "struct" (name); "handle" (name); "pointer" (to, const, many,
 //!     nullable); "void".
 //!   - An enum: "backing" an int type, "open" when a field may hold values it does not name,
@@ -56,8 +56,8 @@
 //!     "size", "type", "doc" and, for a row, "index": the field's number among the row's fields
 //!     with each element of an array counted as one, which lw_refusal.field_index and
 //!     lw_extent.field_index hold; an array gives "indices", one per element.
-//!   - A table: "id" its lw_table value, "c_enum" its LW_T_ name, "layer" (stored, derived or
-//!     catalog), "row" the name of its row struct, "row_c_name", "row_size", "key" the fields of
+//!   - A table: "id" its lw_table value, "c_enum" its LW_T_ name, "layer" (stored or derived), "row"
+//!     the name of its row struct, "row_c_name", "row_size", "key" the fields of
 //!     its key in part order (lw_find takes
 //!     part 1 in the lowest bits, each later part directly above the one before, each as wide as its
 //!     field; a span part is its offset above its length), "sorted" the fields its rows ascend by,
@@ -65,8 +65,14 @@
 //!     also gives "key_part" (from 1, or 0), "sorted", "role_unknown" and, when its meaning depends
 //!     on another field, "selector": {"field", "cases", "otherwise"}, each case {"value", "mask",
 //!     "when" (the selector's value name, or null), "is"}, where "is" is {"kind": "int" | "fourcc" |
-//!     "span" | "text"} or {"kind": "row" | "rows" | "code", "table"}; "otherwise" is
-//!     "selected_table_row", "next_key_part" or "nothing".
+//!     "span" | "text"}, {"kind": "row" | "rows", "table"} or {"kind": "code", "catalog"}, with
+//!     "next_part" for a key whose next part the case fixes; "otherwise" is "selected_table_row",
+//!     "next_key_part" or "nothing".
+//!
+//! The catalog is JSON, one object: "format": "labwright_rsrc catalog", and "lists", one member per
+//! list of `lw.catalog` with "key" (the fields that name a row, part 1 first), "fields" (each "name"
+//! and "type", a type as above or {"kind": "text"} or {"kind": "bool"}) and "rows" (each field by
+//! name, an enumeration's value by its name).
 //!   - A function: "returns" a type, "params" each with "name", "type" and "role" (in, out,
 //!     optional_out, length, capacity or consumed; a length or capacity names its "of" parameter),
 //!     and "statuses" the lw_status values it returns besides success.
@@ -858,7 +864,7 @@ fn forwardFor(g: *Gen, T: type) !void {
     }
 }
 
-const markers = [_][]const u8{ "meta", "row_align", "nullable", "table", "span_kind", "span_pool", "empty", "CArray", "boolean_in", "fourcc", "role_unknown", "tables" };
+const markers = [_][]const u8{ "meta", "row_align", "nullable", "table", "list", "span_kind", "empty", "CArray", "boolean_in", "fourcc", "role_unknown", "tables" };
 
 fn claim(g: *Gen, names: *std.StringHashMapUnmanaged([]const u8), c_name: []const u8, from: []const u8) !void {
     const got = try names.getOrPut(g.arena, c_name);
@@ -1170,7 +1176,7 @@ fn writeStruct(g: *Gen, comptime name: []const u8, S: type) !void {
             },
             else => |form| {
                 const prefix = comptime switch (form) {
-                    .span => |sp| spanPrefix(sp.kind),
+                    .span => |kind| spanPrefix(kind),
                     else => "",
                 };
                 try members.append(g.arena, .{ .decl = try g.arena.print("  {s} {s};", .{ try cType(g.arena, F), unquote(f) }), .doc = try withSuffix(g.arena, raw, prefix, "") });

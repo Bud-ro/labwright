@@ -508,14 +508,14 @@ pub const heads = blk: {
 
 comptime {
     @setEvalBranchQuota(100_000);
-    for (codes.tag_entries) |e| {
-        const name = @field(codes.TagName, e.texts[0]);
+    for (codes.tags) |t| {
+        const name = @field(codes.TagName, t.name);
         const reading: ?Reading = for (readings) |rd| {
             if (std.mem.findScalar(codes.TagName, rd.tags, name) != null) break rd;
         } else null;
         if (reading) |rd| {
-            if (e.row.body_table != rd.table and e.row.body_table != .file) @compileError("the catalog row of " ++ e.texts[0] ++ " names a table its reading does not fill");
-        } else if (std.mem.findScalar(Table, &heads, e.row.body_table) != null) @compileError("no reading fills the table the catalog row of " ++ e.texts[0] ++ " names");
+            if (t.body_table != rd.table and t.body_table != .file) @compileError("the catalog row of " ++ t.name ++ " names a table its reading does not fill");
+        } else if (std.mem.findScalar(Table, &heads, t.body_table) != null) @compileError("no reading fills the table the catalog row of " ++ t.name ++ " names");
     }
 }
 

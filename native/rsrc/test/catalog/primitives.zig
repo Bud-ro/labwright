@@ -2,24 +2,31 @@ const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
 const std = @import("std");
 const testing = std.testing;
-const none = lw.schema.none;
 const diagram = @import("../fixtures/diagram.zig");
-const rsrc = @import("../fixtures/rsrc.zig");
 const add_id = diagram.add_id;
 
-test "the primitive catalogs are read with no document" {
-    const ps = lw.catalog.rows(lw.catalog.Primitive);
-    var found = false;
-    for (ps) |p| {
-        if (p.id == add_id) found = std.mem.eql(u8, rsrc.catalogText(p.name), "Add");
-    }
-    try testing.expect(found);
-    try testing.expectEqual(add_id, ps[internal.c.lw_find(null, .primitive, add_id)].id);
-    const ts = lw.catalog.rows(lw.catalog.PrimitiveTerminal);
-    try testing.expect(ts.len > 0);
+test "the primitives name Add" {
+    const add = for (lw.catalog.primitives) |p| {
+        if (p.id == add_id) break p;
+    } else return error.TestExpectedEqual;
+    try testing.expectEqualStrings("Add", add.name);
+}
+
+test "the primitive terminals ascend by id, by_class, terminal_index, width and height, and name a primitive or a class" {
+    const ts = lw.catalog.primitive_terminals;
     var classes: u32 = 0;
-    for (ts) |t| {
-        if (t.by_class.set) classes += 1 else try testing.expect(internal.c.lw_find(null, .primitive, t.id) != none);
+    for (ts, 0..) |t, i| {
+        if (i > 0) {
+            const p = ts[i - 1];
+            const a = [_]i64{ p.id, @intFromBool(p.by_class), p.terminal_index, p.size.width, p.size.height };
+            const b = [_]i64{ t.id, @intFromBool(t.by_class), t.terminal_index, t.size.width, t.size.height };
+            try testing.expect(std.mem.order(i64, &a, &b) != .gt);
+        }
+        if (t.by_class) {
+            classes += 1;
+        } else try testing.expect(for (lw.catalog.primitives) |p| {
+            if (p.id == t.id) break true;
+        } else false);
     }
     try testing.expect(classes > 0);
 }

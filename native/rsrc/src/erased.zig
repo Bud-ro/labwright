@@ -1,6 +1,5 @@
 //! DRAFT: The rows of a table named at run time, as a document and the C functions give them and an edit takes them.
 
-const catalog_pool = @import("catalog/pool.zig");
 const declarations = @import("declarations.zig");
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
@@ -37,9 +36,8 @@ pub const Rows = struct {
     }
 };
 
-/// DRAFT: The rows of table `t` of `doc`, or the catalog's rows for a catalog table.
+/// DRAFT: The rows of table `t` of `doc`.
 pub fn rowsOf(doc: *const lw.Doc, t: Table) Rows {
-    if (t.layer() == .catalog) return catalog_pool.erasedRows(t);
     const rows = doc.tables[t.id()] orelse return .{ .ptr = null, .count = 0 };
     return .{ .ptr = if (rows.len == 0) null else rows.ptr, .count = storage.heldCount(doc, t) };
 }

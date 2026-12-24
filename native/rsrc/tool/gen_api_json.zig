@@ -8,11 +8,11 @@ const Table = internal.lw.Table;
 
 const Json = std.json.Stringify;
 
-const Ctx = struct {
+pub const Ctx = struct {
     g: *gen.Gen,
     j: *Json,
 
-    fn field(c: Ctx, key: []const u8, v: anytype) !void {
+    pub fn field(c: Ctx, key: []const u8, v: anytype) !void {
         try c.j.objectField(key);
         try c.j.write(v);
     }
@@ -48,7 +48,7 @@ fn bitsOf(T: type) u16 {
     return @typeInfo(T).int.bits;
 }
 
-fn writeType(c: Ctx, T: type) !void {
+pub fn writeType(c: Ctx, T: type) !void {
     const j = c.j;
     const form = comptime gen.formOf(T);
     try j.beginObject();
@@ -69,7 +69,7 @@ fn writeType(c: Ctx, T: type) !void {
         },
         .key => |k| {
             try c.field("kind", "key");
-            try c.field("table", @tagName(k.table));
+            try c.field("catalog", @tagName(k.list));
             try c.field("bits", bitsOf(k.int));
             try c.field("fourcc", k.fourcc);
         },
@@ -82,10 +82,9 @@ fn writeType(c: Ctx, T: type) !void {
             try c.field("kind", "run");
             try c.field("table", @tagName(t));
         },
-        .span => |sp| {
+        .span => |kind| {
             try c.field("kind", "span");
-            try c.field("span", @tagName(sp.kind));
-            try c.field("pool", @tagName(sp.pool));
+            try c.field("span", @tagName(kind));
         },
         .array => |a| {
             try c.field("kind", "array");
@@ -179,9 +178,10 @@ fn writeMeaning(c: Ctx, is: schema.Selection.Meaning) !void {
     try c.j.beginObject();
     try c.field("kind", if (is == .code_in) "code" else @tagName(is));
     switch (is) {
-        .row, .rows, .code => |t| try c.field("table", @tagName(t)),
+        .row, .rows => |t| try c.field("table", @tagName(t)),
+        .code => |l| try c.field("catalog", @tagName(l)),
         .code_in => |k| {
-            try c.field("table", @tagName(k.table));
+            try c.field("catalog", @tagName(k.list));
             try c.field("next_part", k.next);
         },
         else => {},

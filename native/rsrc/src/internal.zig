@@ -20,10 +20,9 @@ pub const section = struct {
     pub const links = @import("section/links.zig");
     pub const types = @import("section/types.zig");
 };
-/// DRAFT: The catalog tables, which hold what is known of the format with no document, and their pool.
+/// DRAFT: The sources of the catalog, which hold what is known of the format with no document.
 pub const catalog = struct {
     pub const classes = @import("catalog/classes.zig");
-    pub const pool = @import("catalog/pool.zig");
 };
 /// DRAFT: The encodings of a file's texts and their decoding into UTF-8.
 pub const text = struct {

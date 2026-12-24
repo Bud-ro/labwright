@@ -65,11 +65,11 @@ enum LvNumericKind {
 
   final List<LvArithmeticHazard> hazards;
 
-  int get bits => LwCatalog.typeCodes.width(code.row) * _bitsPerByte;
+  int get bits => LwCatalog.typeCodes[code.row].width * _bitsPerByte;
 
-  bool get isFloat => LwCatalog.typeCodes.numericKind(code.row) == LwNumericKind.float;
+  bool get isFloat => LwCatalog.typeCodes[code.row].numericKind == LwNumericKind.float;
 
-  bool get signed => LwCatalog.typeCodes.numericKind(code.row) != LwNumericKind.unsigned;
+  bool get signed => LwCatalog.typeCodes[code.row].numericKind != LwNumericKind.unsigned;
 
   bool get needsWrap => wrap('x') != 'x';
 

@@ -21,19 +21,11 @@ export 'src/description_model.dart'
         LwTableInfo,
         LwValueInfo,
         LwDescriptionModel,
-        LwKeyPart,
-        LwCatalogModel;
+        LwKeyPart;
 
 /// The description of the library this package binds, parsed on first use from the copy of its description
 /// file that the package's sources embed.
 final LwDescriptionModel lwDescription = LwDescriptionModel.parse(lwDescriptionText);
-
-/// The rows of the catalog tables, parsed on first use from the copy of the catalog file that the package's
-/// sources embed.
-final LwCatalogModel lwCatalogDescription = LwCatalogModel.parse(lwCatalogText, lwDescription);
-
-/// The row of catalog table [table] whose key is [key], each field by name, or null.
-Map<String, dynamic>? lwCatalogRow(LwTable table, int key) => lwCatalogDescription.find(table.index, key);
 
 /// The description of [table].
 LwTableInfo lwDescribeTable(LwTable table) => lwDescription.tables[table.index];

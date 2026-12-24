@@ -11,7 +11,6 @@ const first_printable = 0x20;
 const delete = 0x7f;
 
 fn classesCataloged(ctx: *Ctx) void {
-    _ = ctx.rows(lw.catalog.Class);
     for (ctx.rows(lw.Object)) |o| {
         if (law.classOf(o) == null) ctx.count(law.tallyKey(o.heap) << class_shift | @backingInt(o.class_code), 1);
     }
@@ -23,19 +22,18 @@ fn classesOccur(ctx: *Ctx) void {
 
 fn classesOccurFinish(ctx: *Ctx) void {
     if (!law.pinned_run) return;
-    for (ctx.rows(lw.catalog.Class), 0..) |k, i| {
+    for (lw.catalog.classes) |k| {
         if (k.standing == .unnamed) continue;
-        if (!ctx.state.tallies.contains(law.tallyKey(k.heap) << class_shift | @backingInt(k.code))) ctx.fail(.class, i, "{s} class 0x{x} \"{s}\" occurs in no document", .{ @tagName(k.heap), k.code, law.catalogText(k.name) });
+        if (!ctx.state.tallies.contains(law.tallyKey(k.heap) << class_shift | @backingInt(k.code))) ctx.fail(null, lw.schema.none, "{s} class 0x{x} \"{s}\" occurs in no document", .{ @tagName(k.heap), k.code, k.name });
     }
     ctx.state.tallies.clearRetainingCapacity();
 }
 
 fn rolesFollowCatalog(ctx: *Ctx) void {
-    _ = ctx.rows(lw.catalog.Class);
     for (ctx.rows(lw.Object), 0..) |o, i| {
         const k = law.classOf(o) orelse continue;
         if (k.role == .unknown or o.role == k.role) continue;
-        ctx.fail(.object, i, "a {s} with role {t}, its class's {t}", .{ law.catalogText(k.key), o.role, k.role });
+        ctx.fail(.object, i, "a {s} with role {t}, its class's {t}", .{ k.key, o.role, k.role });
     }
 }
 
@@ -48,7 +46,6 @@ fn isCaptionText(bytes: []const u8) bool {
 }
 
 fn captionsLabel(ctx: *Ctx) void {
-    _ = ctx.rows(lw.catalog.Attribute);
     const records = ctx.rows(lw.Record);
     for (ctx.rows(lw.Object), 0..) |o, i| {
         var it = law.ownRecords(records, o);
@@ -274,12 +271,12 @@ pub const laws = [_]law.Spec{
     .{ .name = "records_ascend_by_heap", .statement = "the objects of one heap ascend by the record that opens them", .needs = &.{.object}, .check = recordsAscendByHeap },
     .{ .name = "constant_objects_unbounded", .statement = "the object of a constant that is no element of another has no bounds, and exactly one of its children has", .needs = &.{ .object, .constant }, .check = constantObjectsUnbounded },
     .{ .name = "nodes_name_their_diagram", .statement = "the diagram a node names is the root object that holds it", .needs = &.{ .node, .object }, .check = nodesNameTheirDiagram },
-    .{ .name = "classes_cataloged", .statement = "every object class that occurs is cataloged for its heap; the uncataloged ones equal the pinned table", .needs = &.{ .object, .class }, .check = classesCataloged, .key = .hex, .pins = &.{
+    .{ .name = "classes_cataloged", .statement = "every object class that occurs is cataloged for its heap; the uncataloged ones equal the pinned table", .needs = &.{.object}, .check = classesCataloged, .key = .hex, .pins = &.{
         .{ .key = "0x18a", .count = 18 },
     } },
-    .{ .name = "cataloged_classes_occur", .statement = "every named class of the catalog occurs in some document", .needs = &.{ .object, .class }, .check = classesOccur, .finish = classesOccurFinish },
-    .{ .name = "object_roles_follow_catalog", .statement = "an object of a class with a cataloged role has that role", .needs = &.{ .object, .class }, .check = rolesFollowCatalog },
-    .{ .name = "captions_label", .statement = "an object whose first caption record holds text, bytes below 0x20 aside from tab, line feed and carriage return, has a label", .needs = &.{ .object, .record, .attribute }, .check = captionsLabel },
+    .{ .name = "cataloged_classes_occur", .statement = "every named class of the catalog occurs in some document", .needs = &.{.object}, .check = classesOccur, .finish = classesOccurFinish },
+    .{ .name = "object_roles_follow_catalog", .statement = "an object of a class with a cataloged role has that role", .needs = &.{.object}, .check = rolesFollowCatalog },
+    .{ .name = "captions_label", .statement = "an object whose first caption record holds text, bytes below 0x20 aside from tab, line feed and carriage return, has a label", .needs = &.{ .object, .record }, .check = captionsLabel },
     .{ .name = "object_tree_nests", .statement = "every object lies inside its parent, one level deeper, in the same heap, and is reached by stepping over its siblings", .needs = &.{.object}, .check = treeNests },
     .{ .name = "object_ids_unique", .statement = "no two objects of a document share an oid", .needs = &.{.object}, .check = idsUnique },
     .{ .name = "object_bounds_sane", .statement = "every bounded object lies within 200000 of the origin", .needs = &.{.object}, .check = boundsSane },

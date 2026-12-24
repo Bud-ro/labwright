@@ -6,17 +6,14 @@ import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'row_values.dart';
 
 String? tagDoc(int tag) => switch (LwTag.of(tag)) {
-  final t? => LwCatalog.tags.doc(t.row),
+  final t? => LwCatalog.tags[t.row].doc,
   null => null,
 };
 
 String typeCodeName(int code) => switch (LwTypeCode.of(code)) {
-  final t? => LwCatalog.typeCodes.name(t.row),
+  final t? => LwCatalog.typeCodes[t.row].name,
   null => '0x${code.toRadixString(16)}',
 };
-
-String? classNameOf(int row) =>
-    row == lwNone ? null : LwCatalog.classes.name(row);
 
 extension RsrcFacts on LwDocument {
   String fileKind() => lwFourccText(file.kind(0));
@@ -183,17 +180,17 @@ String fieldValueText(LwDocument doc, LwRows rows, int row, LwFieldInfo field) {
 }
 
 extension HeapFacts on LwDocument {
-  int _classRow(int object) => LwCatalog.classes.find(
-    code: objects.classCode(object),
-    heap: objects.heap(object),
-  );
+  LwClassInfo? _class(int object) {
+    final code = objects.classCode(object), heap = objects.heap(object);
+    return LwCatalog.classes
+        .where((c) => c.code == code && c.heap == heap)
+        .firstOrNull;
+  }
 
   String className(int object) =>
-      classNameOf(_classRow(object)) ??
+      _class(object)?.name ??
       'class 0x${objects.classCode(object).toRadixString(_hexRadix)}';
 
-  LwStanding classStanding(int object) => switch (_classRow(object)) {
-    lwNone => LwStanding.unnamed,
-    final k => LwCatalog.classes.standing(k),
-  };
+  LwStanding classStanding(int object) =>
+      _class(object)?.standing ?? LwStanding.unnamed;
 }

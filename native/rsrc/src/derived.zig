@@ -103,7 +103,7 @@ pub const Object = extern struct {
     parent: Optional(Ref(Object)),
     /// DRAFT: one past its last descendant
     end: u32,
-    /// DRAFT: its class code, which with `heap` is the key of its row of `lw.Table.class`
+    /// DRAFT: its class code, which with `heap` is the key of its row of the catalog's classes
     class_code: lw.catalog.Class.Code,
     heap: lw.Heap.Kind,
     /// DRAFT: the role of its class, after the rules that give a role to a class of unknown role
@@ -166,7 +166,7 @@ pub const Object = extern struct {
         .key = &.{.oid},
         .select = &.{
             select(Object, .class_code, .heap, &.{}, .next_key_part),
-            select(Object, .carries, .carries_basis, &.{ .{ .when = .type, .is = .{ .code = .type_code } }, .{ .when = .evidence, .is = .{ .code = .type_code } }, .{ .when = .catalog, .is = .{ .code = .type_code } } }, .nothing),
+            select(Object, .carries, .carries_basis, &.{ .{ .when = .type, .is = .{ .code = .type_codes } }, .{ .when = .evidence, .is = .{ .code = .type_codes } }, .{ .when = .catalog, .is = .{ .code = .type_codes } } }, .nothing),
         },
     };
 
@@ -234,7 +234,7 @@ pub const Reference = extern struct {
     target_oid: u32,
     /// DRAFT: the object with that oid, or `schema.none` when no object has it
     target: Optional(Ref(Object)),
-    /// DRAFT: the record's id, as `lw.Record.id`; `lw.Table.attribute` documents it
+    /// DRAFT: the record's id, as `lw.Record.id`; the catalog's attributes document it
     record_id: u32,
 
     pub const meta: Meta(Reference) = .{
@@ -328,15 +328,15 @@ pub const Node = extern struct {
         .layer = .derived,
         .sorted = &.{.object},
         .select = &.{
-            select(Node, .what, .kind, &.{ .{ .when = .primitive, .is = .{ .code = .primitive } }, .{ .when = .sub_vi, .is = .{ .row = .link } }, .{ .when = .structure, .is = .{ .row = .structure } }, .{ .when = .constant, .is = .{ .row = .constant } }, .{ .when = .panel_terminal, .is = .{ .row = .control } }, .{ .when = .border, .is = .{ .row = .terminal } }, .{ .when = .xnode, .is = .{ .row = .image } }, .{ .when = .variable, .is = .{ .row = .link } } }, .nothing),
+            select(Node, .what, .kind, &.{ .{ .when = .primitive, .is = .{ .code = .primitives } }, .{ .when = .sub_vi, .is = .{ .row = .link } }, .{ .when = .structure, .is = .{ .row = .structure } }, .{ .when = .constant, .is = .{ .row = .constant } }, .{ .when = .panel_terminal, .is = .{ .row = .control } }, .{ .when = .border, .is = .{ .row = .terminal } }, .{ .when = .xnode, .is = .{ .row = .image } }, .{ .when = .variable, .is = .{ .row = .link } } }, .nothing),
         },
     };
 
     /// DRAFT: What a node is. The comment of each kind says what `Node.what` holds for it.
     pub const Kind = enum(u32) {
-        /// DRAFT: its object's class, a row of `lw.Table.class`, says what it is
+        /// DRAFT: its object's class, a row of the catalog's classes, says what it is
         other,
-        /// DRAFT: a built-in function. what: its key of `lw.Table.primitive`. variant: the word that selects which
+        /// DRAFT: a built-in function. what: its key of the catalog's primitives. variant: the word that selects which
         /// of its forms is drawn, 0 when it has one form
         primitive,
         /// DRAFT: a call of another file. what: the row of `lw.Table.link` of the called file, or `schema.none`. The link
@@ -428,7 +428,7 @@ pub const Terminal = extern struct {
     name: TextSpan,
     /// DRAFT: in diagram coordinates, when flags has `Flags.has_attach`. The center of `rect`,
     /// moved 4 toward the inside of its loop for a shift register; for a terminal of a built-in
-    /// function with no rect, the point `lw.Table.primitive_terminal` gives on its icon. A wire need not
+    /// function with no rect, the point the catalog's primitive terminals give on its icon. A wire need not
     /// be drawn to it: the drawn end is in the wire's `WireEnd`
     attach: Point(i32),
     /// DRAFT: the terminal itself, when flags has `Flags.has_rect`
@@ -539,7 +539,7 @@ pub const Wire = extern struct {
         .layer = .derived,
         .sorted = &.{.object},
         .select = &.{
-            select(Wire, .type_code, .flags, &.{.{ .when = .{ .has_type_code = true }, .is = .{ .code = .type_code } }}, .nothing),
+            select(Wire, .type_code, .flags, &.{.{ .when = .{ .has_type_code = true }, .is = .{ .code = .type_codes } }}, .nothing),
             select(Wire, .dimensions, .flags, &.{.{ .when = .{ .has_dimensions = true }, .is = .int }}, .nothing),
         },
     };
@@ -1384,7 +1384,7 @@ pub const UndecodedRange = extern struct {
         /// DRAFT: they are an undecoded field of the row, whose field extent (`Table.extent`) has the same at and
         /// len
         field,
-        /// DRAFT: they are the value of an `lw.Record.Shape.bytes` record whose id has no row of `Table.attribute`,
+        /// DRAFT: they are the value of an `lw.Record.Shape.bytes` record whose id has no row of the catalog's attributes,
         /// or one of value kind `lw.catalog.Attribute.ValueKind.unknown` or `lw.catalog.Attribute.ValueKind.number`: the reader reads nothing
         /// of them
         attribute_not_read,

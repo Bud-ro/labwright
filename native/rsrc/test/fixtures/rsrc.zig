@@ -94,10 +94,6 @@ pub fn heapBody(records: []const u8) ![]u8 {
     return body;
 }
 
-pub fn catalogText(s: lw.fields.Span.Catalog) []const u8 {
-    return lw.catalog.pool()[s.at..][0..s.len];
-}
-
 pub fn fieldOf(t: Table, name: []const u8) lw.fields.Optional(u16) {
     return .from(lw.schema.fieldIndex(t, name));
 }

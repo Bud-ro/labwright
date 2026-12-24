@@ -99,7 +99,7 @@ const Pass = struct {
             const s = &w.states[i];
             var ctx: law.Ctx = .{ .doc = doc, .input = input, .path = path, .file = at, .law = l, .state = s, .worker = w };
             inline for (comptime std.enums.values(Table)) |t| {
-                if (law.layerOf(t) != .catalog and contains(l.needs, t)) _ = law.rowsOf(w, doc, declarations.of(t).row);
+                if (contains(l.needs, t)) _ = law.rowsOf(w, doc, declarations.of(t).row);
             }
             const t0 = w.now();
             check(&ctx);
@@ -215,14 +215,9 @@ fn printMeasured(out: Out, gpa: std.mem.Allocator, l: *const Spec, s: *State) !v
 fn inapplicable(l: *const Spec, table_rows: []const u64) ?Table {
     if (l.onFile != null) return null;
     for (l.needs) |t| {
-        const empty = if (law.layerOf(t) == .catalog) catalogCount(t) == 0 else table_rows[t.id()] == 0;
-        if (empty) return t;
+        if (table_rows[t.id()] == 0) return t;
     }
     return null;
-}
-
-fn catalogCount(t: Table) usize {
-    return (lw.catalog.rowBytes(t)).len;
 }
 
 fn merge(gpa: std.mem.Allocator, into: *State, from: *State, limit: u32) void {
@@ -347,7 +342,6 @@ pub fn main(init: std.process.Init) !void {
     var nested: u64 = 0;
     var digests: digest.Measured = @splat(.{});
     var sum: totals.Bytes = .{};
-    if (digesting) digest.catalog(&digests);
     for (workers) |*w| {
         documents += w.documents;
         nested += w.nested;

@@ -77,7 +77,6 @@ const held: Held = blk: {
     // zlinter-disable-next-line declaration_naming - a list of types, not a type
     var list: []const type = &.{};
     for (std.enums.values(Table)) |t| {
-        if (law.layerOfComptime(t) == .catalog) continue;
         for (@typeInfo(declarations.of(t).row).@"struct".field_types) |F| {
             if (!fileContent(F)) continue;
             for (list) |x| {
@@ -173,7 +172,7 @@ fn enumValuesSeen(ctx: *Ctx, comptime t: Table) void {
 
 fn enumValuesTally(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
-        if (comptime law.layerOfComptime(t) != .catalog) enumValuesSeen(ctx, t);
+        enumValuesSeen(ctx, t);
     }
 }
 
@@ -248,7 +247,7 @@ fn payloadRead(read: []const u32, r: lw.Record) bool {
 }
 
 fn readPayload(space: lw.catalog.Attribute.IdSpace, id: u16) bool {
-    for (law.catalog(lw.catalog.Attribute)) |a| {
+    for (lw.catalog.attributes) |a| {
         if (a.id_space == space and a.id == id) return a.value_kind != .unknown and a.value_kind != .number;
     }
     return false;
@@ -256,7 +255,7 @@ fn readPayload(space: lw.catalog.Attribute.IdSpace, id: u16) bool {
 
 fn sortedFieldsSorted(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
-        if (comptime law.layerOfComptime(t) != .catalog and declarations.of(t).sorted.len != 0) {
+        if (comptime declarations.of(t).sorted.len != 0) {
             const all = ctx.rows(declarations.of(t).row);
             inline for (comptime declarations.of(t).sorted) |name| {
                 for (1..@max(all.len, 1)) |i| {
@@ -273,16 +272,14 @@ fn sortedFieldsSorted(ctx: *Ctx) void {
 fn rowsNamedUnlessNullable(ctx: *Ctx) void {
     @setEvalBranchQuota(10_000);
     inline for (comptime std.enums.values(Table)) |t| {
-        if (comptime law.layerOfComptime(t) != .catalog) {
-            const info = rows.describe(t.id());
-            const raw = std.mem.sliceAsBytes(ctx.rows(declarations.of(t).row));
-            for (info.fields) |f| {
-                if (f.type != .row or f.refers >= Table.count or f.nullable or f.selector != null) continue;
-                for (0..raw.len / info.row_size) |i| {
-                    if (std.mem.readInt(u32, raw[i * info.row_size + f.offset ..][0..4], .native) == lw.schema.none) {
-                        ctx.fail(t, i, "{s} names no row, and the description does not mark it nullable", .{f.name});
-                        break;
-                    }
+        const info = rows.describe(t.id());
+        const raw = std.mem.sliceAsBytes(ctx.rows(declarations.of(t).row));
+        for (info.fields) |f| {
+            if (f.type != .row or f.refers >= Table.count or f.nullable or f.selector != null) continue;
+            for (0..raw.len / info.row_size) |i| {
+                if (std.mem.readInt(u32, raw[i * info.row_size + f.offset ..][0..4], .native) == lw.schema.none) {
+                    ctx.fail(t, i, "{s} names no row, and the description does not mark it nullable", .{f.name});
+                    break;
                 }
             }
         }
@@ -376,24 +373,6 @@ fn undecodedByTag(ctx: *Ctx) void {
     }
 }
 
-fn catalogSpansInPool(ctx: *Ctx) void {
-    const pool_len = (lw.catalog.pool()).len;
-    inline for (comptime std.enums.values(Table)) |t| {
-        if (comptime law.layerOfComptime(t) == .catalog) {
-            const info = rows.describe(t.id());
-            const items = ctx.rows(declarations.of(t).row);
-            const raw = std.mem.sliceAsBytes(items);
-            for (0..items.len) |k| {
-                for (info.fields) |f| {
-                    if (f.type != .text and f.type != .span) continue;
-                    const span = std.mem.bytesToValue(lw.fields.Span.Catalog, raw[k * info.row_size + f.offset ..][0..@sizeOf(lw.fields.Span.Catalog)]);
-                    if (@as(u64, span.at) + span.len > pool_len) ctx.fail(t, k, "{s} {d}+{d} lies outside the catalog pool of {d} bytes", .{ f.name, span.at, span.len, pool_len });
-                }
-            }
-        }
-    }
-}
-
 fn ownedRunsAscend(ctx: *Ctx, comptime layer: lw.Table.Layer) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == layer) {
@@ -430,7 +409,6 @@ fn derivedRunsAscend(ctx: *Ctx) void {
 
 fn countOf(ctx: *Ctx, t: u16) u64 {
     const table = Table.of(t) orelse return 0;
-    if (law.layerOf(table) == .catalog) return (lw.catalog.rowBytes(table)).len / lw.schema.describe(table).row_size;
     return ctx.doc.?.rowBytes(table).len / lw.schema.describe(table).row_size;
 }
 
@@ -539,7 +517,6 @@ pub const laws = [_]law.Spec{
         .{ .key = "directory", .count = 408 },
         .{ .key = "directory_entry", .count = 8060 },
     } },
-    .{ .name = "catalog_spans_in_pool", .statement = "every text of a catalog row lies in the catalog pool", .needs = &.{}, .reads = &all_tables, .finish = catalogSpansInPool },
     .{ .name = "stored_runs_ascend", .statement = "the runs one field of a stored table owns ascend and do not overlap", .needs = &.{.section}, .reads_layer = .stored, .check = storedRunsAscend },
     .{ .name = "derived_runs_ascend", .statement = "the runs one field of a derived table owns ascend and do not overlap", .needs = &.{ .object, .node }, .reads_layer = .derived, .check = derivedRunsAscend },
     .{ .name = "stored_enum_fields_named", .statement = "every stored field that holds an enumeration holds one of its values", .needs = &.{.section}, .reads_layer = .stored, .check = storedEnumFieldsNamed },
@@ -552,8 +529,8 @@ pub const laws = [_]law.Spec{
     .{ .name = "coverage_per_section", .statement = "coverage has one row per section, in order, and no section has more undecoded bytes than bytes", .needs = &.{ .coverage, .section }, .check = coveragePerSection },
     .{ .name = "rows_named_unless_nullable", .statement = "a row field the declarations do not make optional names a row in every row of its table", .needs = &.{}, .reads_layer = .derived, .reads = &all_tables, .check = rowsNamedUnlessNullable },
     .{ .name = "sorted_fields_sorted", .statement = "the rows of every table are in non-decreasing order of every field the declarations list as sorted", .needs = &.{}, .reads_layer = .derived, .check = sortedFieldsSorted },
-    .{ .name = "undecoded_ranges", .statement = "the rows of LW_T_UNDECODED_RANGE ascend without overlapping, each inside the body of its section, each an undecoded field or the payload of a byte record no attribute reads, a defaultData payload (0x25a) being read only where a control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED was read from it; the undecoded bytes of each section that holds no file are the bytes of its ranges", .needs = &.{ .coverage, .section, .record, .extent, .undecoded_range, .attribute, .constant, .object }, .check = undecodedRanges },
-    .{ .name = "undecoded_accounted", .statement = "the undecoded bytes of the sections that hold no file sum to the lengths of every undecoded field of every stored row and the payloads of the byte records no attribute reads, a defaultData payload (0x25a) being read only where a control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED was read from it", .needs = &.{ .coverage, .section, .heap, .record, .attribute, .constant, .object }, .reads_layer = .stored, .check = undecodedAccounted },
+    .{ .name = "undecoded_ranges", .statement = "the rows of LW_T_UNDECODED_RANGE ascend without overlapping, each inside the body of its section, each an undecoded field or the payload of a byte record no attribute reads, a defaultData payload (0x25a) being read only where a control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED was read from it; the undecoded bytes of each section that holds no file are the bytes of its ranges", .needs = &.{ .coverage, .section, .record, .extent, .undecoded_range, .constant, .object }, .check = undecodedRanges },
+    .{ .name = "undecoded_accounted", .statement = "the undecoded bytes of the sections that hold no file sum to the lengths of every undecoded field of every stored row and the payloads of the byte records no attribute reads, a defaultData payload (0x25a) being read only where a control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED was read from it", .needs = &.{ .coverage, .section, .heap, .record, .constant, .object }, .reads_layer = .stored, .check = undecodedAccounted },
     .{ .name = "undecoded_by_tag", .statement = "the number of undecoded bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = undecodedByTag, .key = .fourcc, .pins = &.{
         .{ .key = "BDHP", .count = 2087604 },
         .{ .key = "BDHb", .count = 284665 },

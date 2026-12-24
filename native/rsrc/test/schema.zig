@@ -39,7 +39,7 @@ test "the description gives each field's selector, cases, key part and flags" {
     var primitive = false;
     var sub_vi = false;
     for (what.cases) |c| {
-        primitive = primitive or (c.value == @backingInt(lw.Node.Kind.primitive) and c.type == .code and c.refers == Table.primitive.id());
+        primitive = primitive or (c.value == @backingInt(lw.Node.Kind.primitive) and c.type == .code and c.catalog == .primitives);
         sub_vi = sub_vi or (c.value == @backingInt(lw.Node.Kind.sub_vi) and c.type == .row and c.refers == Table.link.id());
     }
     try testing.expect(primitive and sub_vi);
@@ -47,14 +47,12 @@ test "the description gives each field's selector, cases, key part and flags" {
     try testing.expect(row.type == .row and row.refers == lw.schema.no_table and row.cases.len == 0);
     try testing.expectEqualStrings("table", row.selector.?);
     const code = field(.object, "class_code");
-    try testing.expect(code.type == .code and code.refers == Table.class.id());
+    try testing.expect(code.type == .code and code.catalog == .classes);
     try testing.expectEqualStrings("heap", code.selector.?);
     try testing.expectEqual(1, field(.section, "id").is_key);
     try testing.expectEqual(2, field(.section, "tag").is_key);
-    try testing.expectEqual(1, field(.class, "code").is_key);
-    try testing.expectEqual(2, field(.class, "heap").is_key);
-    try testing.expectEqual(0, field(.primitive_terminal, "id").is_key);
+    try testing.expectEqual(lw.catalog.List.tags, field(.section, "tag").catalog.?);
     try testing.expectEqual(Table.utf8_text.id(), field(.section, "name").refers);
     try testing.expectEqual(lw.schema.no_table, field(.utf8_text, "utf8").refers);
-    try testing.expectEqual(lw.schema.none, internal.c.lw_find(null, .primitive_terminal, 0));
+    try testing.expectEqual(lw.schema.none, internal.c.lw_find(null, .section, 0));
 }

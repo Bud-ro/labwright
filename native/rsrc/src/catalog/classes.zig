@@ -1,11 +1,8 @@
-//! DRAFT: The rows of the catalog tables `class` and `attribute`: each class code of a heap with its role and
+//! DRAFT: The rows of the catalog lists `classes` and `attributes`: each class code of a heap with its role and
 //! name, and each record id with the kind of value it holds. Each code is stated once, as a member of
 //! the enum of its heap or id space; a row names its member, and the derivations match the members.
 
 const lw = @import("../labwright_rsrc.zig");
-const pool = @import("pool.zig");
-
-pub const classes = pool.rows(.class);
 
 /// DRAFT: The class codes of the block-diagram heap, each named by its catalog key.
 pub const DiagramClass = enum(u16) {
@@ -484,12 +481,12 @@ fn ClassOf(comptime heap: lw.Heap.Kind) type {
     };
 }
 
-fn class(comptime key: @EnumLiteral(), comptime heap: lw.Heap.Kind, comptime role: lw.catalog.Class.Role, comptime standing: lw.catalog.Standing, comptime name: []const u8) pool.Entry(lw.catalog.Class) {
+fn class(comptime key: @EnumLiteral(), comptime heap: lw.Heap.Kind, comptime role: lw.catalog.Class.Role, comptime standing: lw.catalog.Standing, comptime name: []const u8) lw.catalog.Class {
     const member: ClassOf(heap) = key;
-    return .{ .row = .{ .code = @fromBackingInt(@backingInt(member)), .heap = heap, .role = role, .standing = standing, .reserved = .zero, .name = .empty, .key = .empty }, .texts = .{ name, @tagName(member) } };
+    return .{ .code = @fromBackingInt(@backingInt(member)), .heap = heap, .role = role, .standing = standing, .name = name, .key = @tagName(member) };
 }
 
-pub const class_entries = [_]pool.Entry(lw.catalog.Class){
+pub const classes = [_]lw.catalog.Class{
     class(.chrome, .diagram, .decoration, .inferred, "Chrome"),
     class(.text_label, .diagram, .part, .confirmed, "Label"),
     class(.control_part, .diagram, .terminal, .inferred, "Control part"),
@@ -749,12 +746,12 @@ fn IdOf(comptime space: lw.catalog.Attribute.IdSpace) type {
     };
 }
 
-fn attribute(comptime space: lw.catalog.Attribute.IdSpace, comptime id: @EnumLiteral(), comptime value: lw.catalog.Attribute.ValueKind, comptime standing: lw.catalog.Standing) pool.Entry(lw.catalog.Attribute) {
+fn attribute(comptime space: lw.catalog.Attribute.IdSpace, comptime id: @EnumLiteral(), comptime value: lw.catalog.Attribute.ValueKind, comptime standing: lw.catalog.Standing) lw.catalog.Attribute {
     const member: IdOf(space) = id;
-    return .{ .row = .{ .id = @backingInt(member), .id_space = space, .value_kind = value, .standing = standing, .name = .empty }, .texts = .{@tagName(member)} };
+    return .{ .id = @backingInt(member), .id_space = space, .value_kind = value, .standing = standing, .name = @tagName(member) };
 }
 
-pub const attribute_entries = [_]pool.Entry(lw.catalog.Attribute){
+pub const attributes = [_]lw.catalog.Attribute{
     attribute(.attribute, .coordX, .coordinate, .inferred),
     attribute(.attribute, .coordY, .coordinate, .inferred),
     attribute(.attribute, .arrayElementValue, .number, .confirmed),

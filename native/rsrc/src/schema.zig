@@ -86,10 +86,10 @@ pub const Selection = struct {
         row: Table,
         /// DRAFT: This field and the next, as one run of rows of the table.
         rows: Table,
-        /// DRAFT: A key of the catalog table.
-        code: Table,
-        /// DRAFT: The first part of a key of the catalog table, whose next part is `next`.
-        code_in: struct { table: Table, next: u32 },
+        /// DRAFT: A key of the catalog list.
+        code: lw.catalog.List,
+        /// DRAFT: The first part of a key of the catalog list, whose next part is `next`.
+        code_in: struct { list: lw.catalog.List, next: u32 },
         /// DRAFT: A type index, counted in the pool the table's `types_in` names.
         type_index,
         /// DRAFT: A top-level position, counted in the pool the table's `types_in` names.
@@ -102,7 +102,7 @@ pub const Selection = struct {
         nothing,
         /// DRAFT: A row of the table its selector, a `Table` field, names; the field is an `AnyRef`.
         selected_table_row,
-        /// DRAFT: The first part of a key of its catalog table, whose next part its selector holds; the field is a `lw.fields.Key`.
+        /// DRAFT: The first part of a key of its catalog list, whose next part its selector holds; the field is a `lw.fields.Key`.
         next_key_part,
     };
 
@@ -180,8 +180,8 @@ pub const Description = struct {
     layer: Table.Layer,
     placed_fields: bool,
 
-    /// DRAFT: One field of a table: where its bytes lie, how they are read, the table they refer to, whether its role is unknown, and the
-    /// selector and cases of a field whose meaning depends on another.
+    /// DRAFT: One field of a table: where its bytes lie, how they are read, the table or catalog list they refer to, whether its role is
+    /// unknown, and the selector and cases of a field whose meaning depends on another.
     pub const Field = struct {
         name: [:0]const u8,
         offset: u16,
@@ -189,6 +189,7 @@ pub const Description = struct {
         type: Type,
         is_key: u8,
         refers: u16,
+        catalog: ?lw.catalog.List,
         nullable: bool,
         role_unknown: bool,
         selector: ?[:0]const u8,
@@ -197,7 +198,7 @@ pub const Description = struct {
         /// DRAFT: How a field's bytes are read.
         pub const Type = enum(u8) { u8, u16, u32, u64, i16, i32, i64, f32, f64, fourcc, table, table_id, span, undecoded, text, row, rows, code, classed, boolean };
         /// DRAFT: One case of a field whose meaning depends on another: where the selector's value masked by `mask` is `value`.
-        pub const Case = struct { value: u32, mask: u32, type: Type, refers: u16 };
+        pub const Case = struct { value: u32, mask: u32, type: Type, refers: u16, catalog: ?lw.catalog.List };
     };
 };
 
@@ -220,7 +221,7 @@ fn intType(T: type) Description.Field.Type {
     };
 }
 
-const Shape = struct { type: Description.Field.Type, refers: u16 = no_table, nullable: bool = false };
+const Shape = struct { type: Description.Field.Type, refers: u16 = no_table, catalog: ?lw.catalog.List = null, nullable: bool = false };
 
 fn selects(R: type, comptime name: []const u8) bool {
     for (all) |m| if (m.row == R) for (m.select) |s| if (std.mem.eql(u8, s.by, name) and s.otherwise == .selected_table_row) return true;
@@ -237,26 +238,19 @@ fn shapeOf(R: type, comptime name: []const u8, F: type) Shape {
         .any_row => .{ .type = .row },
         .int => .{ .type = intType(F) },
         .ref => |r| .{ .type = .row, .refers = @backingInt(r.table), .nullable = r.nullable },
-        .key => |k| if (k.fourcc)
-            .{ .type = .fourcc, .refers = @backingInt(k.table) }
-        else if (for (all) |m| {
-            if (m.row == R) break m.table == k.table;
-        } else false)
-            .{ .type = intType(k.int) }
-        else
-            .{ .type = .code, .refers = @backingInt(k.table) },
+        .key => |k| .{ .type = if (k.fourcc) .fourcc else .code, .catalog = k.list },
         .nullable => |B| .{ .type = intType(B), .nullable = true },
         .reserved => |B| .{ .type = intType(B) },
         .enumeration, .scalar => .{ .type = intType(@typeInfo(F).@"enum".tag_type) },
         .flags => .{ .type = intType(@typeInfo(F).@"struct".backing_integer.?) },
         .boolean => .{ .type = .boolean },
-        .span => |sp| .{ .type = switch (sp.kind) {
+        .span => |kind| .{ .type = switch (kind) {
             .text => .text,
             .utf8 => .text,
             .bytes => .span,
             .undecoded => .undecoded,
             .classed => .classed,
-        }, .refers = if (sp.kind == .text) @backingInt(Table.utf8_text) else no_table },
+        }, .refers = if (kind == .text) @backingInt(Table.utf8_text) else no_table },
         .run => |t| .{ .type = .rows, .refers = @backingInt(t) },
         .void, .untyped, .array, .@"struct", .handle, .pointer => @compileError("no field type for " ++ @typeName(F)),
     };
@@ -283,11 +277,11 @@ fn caseOf(c: Selection.Case, comptime base: Description.Field.Type) Description.
         .text => .{ .type = .text, .refers = @backingInt(Table.utf8_text) },
         .row => |t| .{ .type = .row, .refers = @backingInt(t) },
         .rows => |t| .{ .type = .rows, .refers = @backingInt(t) },
-        .code => |t| .{ .type = .code, .refers = @backingInt(t) },
-        .code_in => |k| .{ .type = .code, .refers = @backingInt(k.table) },
+        .code => |l| .{ .type = .code, .catalog = l },
+        .code_in => |k| .{ .type = .code, .catalog = k.list },
         .type_index, .top_position => .{ .type = .u32 },
     };
-    return .{ .value = c.value, .mask = c.mask, .type = shape.type, .refers = shape.refers };
+    return .{ .value = c.value, .mask = c.mask, .type = shape.type, .refers = shape.refers, .catalog = shape.catalog };
 }
 
 fn fieldsOf(comptime m: Entry) [fieldCount(m.row)]Description.Field {
@@ -303,13 +297,13 @@ fn fieldsOf(comptime m: Entry) [fieldCount(m.row)]Description.Field {
             const a = formOf(F).array;
             for (a.names) |e| {
                 const s = shapeOf(R, e, a.element);
-                out[k] = .{ .name = name ++ "_" ++ e, .offset = @offsetOf(R, name) + @offsetOf(F, e), .size = @sizeOf(a.element), .type = s.type, .is_key = 0, .refers = s.refers, .nullable = s.nullable, .role_unknown = role_unknown, .selector = null, .cases = &.{} };
+                out[k] = .{ .name = name ++ "_" ++ e, .offset = @offsetOf(R, name) + @offsetOf(F, e), .size = @sizeOf(a.element), .type = s.type, .is_key = 0, .refers = s.refers, .catalog = s.catalog, .nullable = s.nullable, .role_unknown = role_unknown, .selector = null, .cases = &.{} };
                 k += 1;
             }
             continue;
         }
         const s = shapeOf(R, name, F);
-        out[k] = .{ .name = name, .offset = @offsetOf(R, name), .size = @sizeOf(F), .type = s.type, .is_key = keyPart(m, name), .refers = s.refers, .nullable = s.nullable, .role_unknown = role_unknown, .selector = null, .cases = &.{} };
+        out[k] = .{ .name = name, .offset = @offsetOf(R, name), .size = @sizeOf(F), .type = s.type, .is_key = keyPart(m, name), .refers = s.refers, .catalog = s.catalog, .nullable = s.nullable, .role_unknown = role_unknown, .selector = null, .cases = &.{} };
         for (m.select) |sel| if (std.mem.eql(u8, sel.field, name)) {
             var cases: [sel.cases.len]Description.Field.Case = undefined;
             for (sel.cases, &cases) |c, *o| o.* = caseOf(c, s.type);

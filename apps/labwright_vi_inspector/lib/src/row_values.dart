@@ -93,7 +93,7 @@ LwFieldInfo? fieldNamed(LwTableInfo info, String? name) =>
   return (chosen: null, value: value);
 }
 
-({LwTable table, int key})? catalogKey(
+({String list, int key, int next})? catalogKey(
   LwRows rows,
   int row,
   LwFieldInfo field,
@@ -101,16 +101,17 @@ LwFieldInfo? fieldNamed(LwTableInfo info, String? name) =>
   final (:chosen, value: selectorValue) = field.selector == null
       ? (chosen: null, value: null)
       : caseOf(rows, row, field);
-  final refers = chosen == null ? field.refers : chosen.refers;
+  final list = chosen == null ? field.catalog : chosen.catalog;
   final type = chosen?.type ?? field.type;
-  if (refers == null || type != LwFieldType.code) return null;
-  var key = rawField(rows.rowBytes, rows.tableId.rowSize, row, field);
-  final packing = lwDescribeTable(refers).keyPacking;
+  if (list == null || type != LwFieldType.code) return null;
   final next =
       chosen?.nextPart ??
       (field.otherwise == 'next_key_part' ? selectorValue : null);
-  if (next != null && packing.length > 1) key |= next << packing[1].shift;
-  return (table: refers, key: key);
+  return (
+    list: list,
+    key: rawField(rows.rowBytes, rows.tableId.rowSize, row, field),
+    next: next ?? 0,
+  );
 }
 
 int typePoolOf(LwDocument doc, LwTable table, int row) {
@@ -177,14 +178,11 @@ String byteCount(int n) => n == 1 ? '1 byte' : '$n bytes';
 String _quoted(String text) =>
     '"${text.length > _textPreview ? '${text.substring(0, _textPreview)}…' : text}"';
 
-String catalogNote(LwTable table, Map<String, dynamic> row) {
-  final keys = {for (final k in lwDescribeTable(table).keyPacking) k.field};
+String catalogNote(String list, Map<String, Object?> row) {
+  final keys = LwCatalog.keyOf(list);
   return [
     for (final MapEntry(:key, :value) in row.entries)
-      if (!keys.contains(key) &&
-          key != 'name' &&
-          key != 'reserved' &&
-          '$value'.isNotEmpty)
+      if (!keys.contains(key) && key != 'name' && '$value'.isNotEmpty)
         '$key: $value',
   ].join(' · ');
 }
@@ -291,10 +289,8 @@ FieldView _view(
     case LwFieldType.fourcc:
       final text =
           '\'${lwFourccText(raw)}\' (0x${raw.toRadixString(_hexRadix).padLeft(8, '0')})';
-      if (refers != null && lwDescribeTable(refers).layerName == 'catalog') {
-        return _catalog(make, text, refers, raw);
-      }
-      return make(text);
+      final list = field.catalog;
+      return list == null ? make(text) : _catalog(make, text, list, raw, 0);
     case LwFieldType.row:
       if (raw == lwNone) return make('none');
       final table =
@@ -333,7 +329,7 @@ FieldView _view(
     case LwFieldType.code:
       final key = catalogKey(rows, row, field);
       if (key == null) return make(numberText(raw));
-      return _catalog(make, numberText(raw), key.table, key.key);
+      return _catalog(make, numberText(raw), key.list, key.key, key.next);
     case LwFieldType.bool:
       return make(raw != 0 ? 'true' : 'false');
     case LwFieldType.f32:
@@ -390,21 +386,22 @@ FieldView _view(
 FieldView _catalog(
   FieldView Function(String, {String? note, Grade grade}) make,
   String number,
-  LwTable table,
+  String list,
   int key,
+  int next,
 ) {
-  final row = lwCatalogRow(table, key);
+  final row = LwCatalog.find(list, key, next);
   if (row == null) {
     return make(
       number,
-      note: 'no row of ${tableName(table)} has this key',
+      note: 'no row of $list has this key',
       grade: Grade.notInCatalog,
     );
   }
   final name = '${row['name'] ?? ''}';
   return make(
     name.isEmpty ? number : '$name · $number',
-    note: '${tableName(table)}: ${catalogNote(table, row)}',
+    note: '$list: ${catalogNote(list, row)}',
   );
 }
 
@@ -468,7 +465,7 @@ String? rowHint(LwDocument doc, LwTable table, int row) {
         final v = fieldView(doc, rows, row, i);
         if (v.span != null) return v.text.split(' · ').first;
       case LwFieldType.code || LwFieldType.fourcc
-          when f.refers != null || f.type == LwFieldType.fourcc:
+          when f.catalog != null || f.type == LwFieldType.fourcc:
         final v = fieldView(doc, rows, row, i);
         if (v.grade != Grade.notInCatalog) return v.text.split(' · ').first;
       case _ when f.values != null && enumHint == null && !f.isKey:

@@ -58,8 +58,6 @@ fn wireSegmentsPlaced(ctx: *Ctx) void {
 const XnodeImage = enum(u64) { image, no_attribute, no_image };
 
 fn xnodesDrawnFromImages(ctx: *Ctx) void {
-    _ = ctx.rows(lw.catalog.Class);
-    _ = ctx.rows(lw.catalog.Attribute);
     const objects = ctx.rows(lw.Object);
     const records = ctx.rows(lw.Record);
     const sections = ctx.rows(lw.Section);
@@ -231,7 +229,6 @@ fn caseFramesReachable(ctx: *Ctx) void {
 }
 
 fn caseRangeCountsStated(ctx: *Ctx) void {
-    _ = ctx.rows(lw.catalog.Attribute);
     const f = ctx.rows(lw.Frame);
     const o = ctx.rows(lw.Object);
     const records = ctx.rows(lw.Record);
@@ -936,7 +933,7 @@ fn shiftRegistersPaired(ctx: *Ctx) void {
 
 pub const laws = [_]law.Spec{
     .{ .name = "input_indicator_terminals", .statement = "a terminal whose object's objFlags hold LW_OBJECT_FLAG_INPUT and whose part_flags hold LW_OBJECT_FLAG_INDICATOR has no wire and is a source", .needs = &.{ .terminal, .object }, .check = inputIndicatorTerminals },
-    .{ .name = "xnodes_drawn_from_images", .statement = "every XNode of a diagram is a node of kind XNode whose `what` is the image of the DSIM section its imageResID attribute names, and no other object is", .needs = &.{ .object, .node }, .reads = &.{ .record, .section, .image, .class, .attribute }, .check = xnodesDrawnFromImages },
+    .{ .name = "xnodes_drawn_from_images", .statement = "every XNode of a diagram is a node of kind XNode whose `what` is the image of the DSIM section its imageResID attribute names, and no other object is", .needs = &.{ .object, .node }, .reads = &.{ .record, .section, .image }, .check = xnodesDrawnFromImages },
     .{ .name = "node_terminals_owned", .statement = "the terminals are the nodes' runs back to back, each naming its node and its place", .needs = &.{ .node, .terminal }, .check = nodeTerminalsOwned },
     .{ .name = "wire_ends_owned", .statement = "every wire end names its wire, an object of its oid and a terminal of a node on that object, and a wire's source is one of its ends", .needs = &.{ .wire, .wire_end, .terminal, .object }, .check = wireEndsOwned },
     .{ .name = "wire_segments_placed", .statement = "a wire with no route has no segments and a stubbed wire has some, every segment is horizontal or vertical, and an end's drawn point is a segment of its own wire, which every placed end has", .needs = &.{ .wire, .wire_end, .wire_segment }, .check = wireSegmentsPlaced },
@@ -953,7 +950,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "structure_frames_owned", .statement = "the frames are the structures' runs, each naming its structure and place, then the top frames; a structure shows and defaults to frames of its own", .needs = &.{ .structure, .frame }, .check = structureFramesOwned },
     .{ .name = "top_frames_are_diagrams", .statement = "every diagram root has one top frame, a frame object whose parent is that root", .needs = &.{ .frame, .object }, .check = topFrames },
     .{ .name = "case_frames_reachable", .statement = "every frame of a case structure with selector values has values or is the default", .needs = &.{ .structure, .frame }, .check = caseFramesReachable },
-    .{ .name = "case_range_counts_stated", .statement = "the selectNRightType of a case structure counts the selector ranges of its frames", .needs = &.{ .structure, .frame, .object, .record, .attribute }, .check = caseRangeCountsStated },
+    .{ .name = "case_range_counts_stated", .statement = "the selectNRightType of a case structure counts the selector ranges of its frames", .needs = &.{ .structure, .frame, .object, .record }, .check = caseRangeCountsStated },
     .{ .name = "node_kinds_link", .statement = "a structure, constant or panel terminal names the row it stands for, a border node names a terminal on a border or, when no terminal lies on it, none, and a control's diagram terminal names it back", .needs = &.{ .node, .structure, .constant, .control, .terminal }, .check = nodeKindsLink },
     .{ .name = "sub_vi_calls_link_their_kind", .statement = "a call names a link of the kind its class calls, IUVI or, for a polymorphic VI PUPV, for a strict static reference SVVI, for a class method DyOM; no static reference to the file itself names a link; no property node is a call", .needs = &.{ .node, .object, .link, .summary }, .check = subViCallsLinkTheirKind },
     .{ .name = "leaf_ends_placed", .statement = "an end of a wire of three or more ends is placed when one leaf of its wire that no end is drawn at lies on its terminal box, else its anchor, and on no other unplaced end's", .needs = &.{ .wire, .wire_end, .wire_segment }, .check = leafEndsPlaced },

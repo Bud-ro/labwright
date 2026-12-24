@@ -80,7 +80,7 @@
 //! Files. An RSRC file is a container of sections. Each section has a four-character section tag (an
 //!   lw_fourcc) and an integer id. The sections of one tag form a block. A section may have a name,
 //!   and may be stored compressed with zlib. lw_file describes the container and says how it is laid
-//!   out; lw_section describes each section; LW_T_TAG documents every section tag the reader knows.
+//!   out; lw_section describes each section; the catalog documents every section tag the reader knows.
 //!   A file may also be carried in a PNG image, which lw_parse_png unwraps.
 //! Head rows and runs. Each section has exactly one head row: row lw_section.body of the table
 //!   lw_section.body_table. A section that the reader does not read has its head row in LW_T_OPAQUE.
@@ -90,9 +90,9 @@
 //!   contiguous and in file order.
 //! Heaps and objects. The block diagram and the front panel are each a heap: a stream of records
 //!   (LW_T_RECORD) that nest into a tree. An object record opens an object. Each object has an object
-//!   id, its oid, unique within the file, and an object class; LW_T_CLASS documents the class codes of
-//!   each heap. The other records inside an object are its attributes, lists and references, and
-//!   LW_T_ATTRIBUTE documents their ids. LW_T_OBJECT is the tree of the objects of both heaps.
+//!   id, its oid, unique within the file, and an object class; the catalog documents the class codes of
+//!   each heap. The other records inside an object are its attributes, lists and references, and the
+//!   catalog documents their ids. LW_T_OBJECT is the tree of the objects of both heaps.
 //! Types. Types are kept in type pools (LW_T_TYPE_POOL), and each type is a row of LW_T_TYPE. A type
 //!   index counts the types of one pool from 0: type index i of a pool is row types_first + i. Some
 //!   places hold a top-level position instead: a position counted from 1 in the pool's top-level
@@ -147,8 +147,7 @@
 //! Text. A text span of a document's rows holds the bytes the file holds,
 //!   in the code page lw_summary.text_encoding names. To read it as UTF-8, call
 //!   lw_find(doc, LW_T_UTF8_TEXT, ((uint64_t)span.at << 32) | span.len). The row found holds the
-//!   text in UTF-8. When no row is found, the text is ASCII. lw_utf8_text.utf8 and every text of a
-//!   catalog row are UTF-8.
+//!   text in UTF-8. When no row is found, the text is ASCII. lw_utf8_text.utf8 is UTF-8.
 //! Pools and offsets. A span's `at` is an offset in the document's byte pool (lw_pool), not in the
 //!   file. LW_T_EXTENT places stored rows in the file lw_emit writes in the LW_EMIT_FORM_INFLATED
 //!   form. lw_coverage.stored_at places a section in the bytes given to lw_parse or lw_parse_png.
@@ -166,7 +165,6 @@
 //!     tdOffset attribute, and most entries of the data space are blocks of the compiled data space.
 //!   Link grammars change at further versions, as lw_link_slot says.
 
-const catalog_pool = @import("catalog/pool.zig");
 const declarations = @import("declarations.zig");
 const emit_file = @import("container/emit.zig");
 const erased = @import("erased.zig");
@@ -298,8 +296,7 @@ pub const lw_class_code_key = names(lw.catalog.Class.Code);
 /// its one owner, who frees it with lw_free once nothing uses it. Nothing counts its users: the owner
 /// decides when it is done. Every pointer obtained from a document (its rows, its pool, an inner
 /// document from lw_inner) stays valid until the document is freed, and is invalid after. An inner
-/// document belongs to the document that holds it and is never freed on its own. Catalog rows and the
-/// catalog pool are static: they stay valid for the life of the process.
+/// document belongs to the document that holds it and is never freed on its own.
 ///
 /// Threading. Every function may be called from any thread. A document does not change once lw_parse,
 /// lw_parse_png or lw_edit_commit has given it, so any number of threads may read one document at the
@@ -495,23 +492,17 @@ pub const lw_directory_entry = names(lw.DirectoryEntry);
 
 /// DRAFT: CATALOG
 ///
-/// The spans of catalog rows point into the catalog pool, which lw_pool gives with a null document.
+/// What the reader knows of the format without a file is not in tables: description/labwright_rsrc_catalog.json
+/// lists it, each value of these enumerations by its name.
 pub const catalog: Note = .heading;
 pub const lw_standing = names(lw.catalog.Standing);
-pub const lw_tag = names(lw.catalog.Tag);
-pub const lw_class = names(lw.catalog.Class);
 pub const lw_id_space = names(lw.catalog.Attribute.IdSpace);
 pub const lw_value_kind = names(lw.catalog.Attribute.ValueKind);
-pub const lw_attribute = names(lw.catalog.Attribute);
 pub const lw_type_family = names(lw.catalog.TypeCode.Family);
 pub const lw_numeric_kind = names(lw.catalog.TypeCode.NumericKind);
-pub const lw_type_code = names(lw.catalog.TypeCode);
-pub const lw_refnum_kind = names(lw.catalog.RefnumKind);
-pub const lw_measure_flavor = names(lw.catalog.MeasureFlavor);
 pub const lw_name_basis = names(lw.catalog.Primitive.NameBasis);
-pub const lw_primitive = names(lw.catalog.Primitive);
+/// DRAFT: An axis of a primitive terminal's offset that was not measured.
 pub const lw_not_measured = names(lw.catalog.PrimitiveTerminal.not_measured);
-pub const lw_primitive_terminal = names(lw.catalog.PrimitiveTerminal);
 
 /// DRAFT: Functions
 pub const functions: Note = .heading;
@@ -571,27 +562,21 @@ pub export fn lw_parse_png(bytes: ?[*]const u8, len: usize, doc: ?*?*Doc) callco
 
 /// DRAFT: The rows of one table, and their number in *count (`count` may be null). Cast the pointer to the
 /// table's row type; it is aligned for that type. A table with no rows gives null and a count of 0, as
-/// do a value that is not a table and a document table asked of a null document. A catalog table
-/// gives the same rows whatever `doc` is, null included.
+/// do a null document and a value that is not a table.
 pub export fn lw_rows(doc: ?*const Doc, table: OpenTable, count: ?*u32) callconv(.c) ?*const anyopaque {
     var r: erased.Rows = .{ .ptr = null, .count = 0 };
     defer if (count) |c| {
         c.* = r.count;
     };
     const t = Table.of(@backingInt(table)) orelse return null;
-    if (t.layer() == .catalog) {
-        r = catalog_pool.erasedRows(t);
-    } else {
-        r = erased.rowsOf(doc orelse return null, t);
-    }
+    r = erased.rowsOf(doc orelse return null, t);
     return r.ptr;
 }
 
 /// DRAFT: The byte pool that the spans of the document's rows point into, and its length in *len (`len` may
-/// be null). With a null document, the catalog pool, which the spans of catalog rows point into. An
-/// empty pool is a null pointer and a length of 0.
+/// be null). An empty pool, and a null document, give a null pointer and a length of 0.
 pub export fn lw_pool(doc: ?*const Doc, len: ?*usize) callconv(.c) ?[*]const u8 {
-    const pool: []const u8 = if (doc) |d| d.pool() else &catalog_pool.bytes;
+    const pool: []const u8 = if (doc) |d| d.pool() else &.{};
     if (len) |l| l.* = pool.len;
     return if (pool.len == 0) null else pool.ptr;
 }
@@ -599,14 +584,12 @@ pub export fn lw_pool(doc: ?*const Doc, len: ?*usize) callconv(.c) ?[*]const u8 
 /// DRAFT: The first row of `table` whose key equals `key`, or LW_NONE. The key is made of the fields the
 /// description lists as the table's key: part 1 in the lowest bits and each later part directly above
 /// the one before, each as wide as its field; a span part is ((uint64_t)at << 32) | len. The tables
-/// with a key are LW_T_SECTION (((uint64_t)tag << 32) | (uint32_t)id), LW_T_OBJECT (the oid),
-/// LW_T_UTF8_TEXT (the source span) and the catalog tables except LW_T_PRIMITIVE_TERMINAL. A value that is not a table,
-/// a table without a key and a document table asked of a null document also give LW_NONE. A catalog
-/// table is searched whatever `doc` is.
+/// with a key are LW_T_SECTION (((uint64_t)tag << 32) | (uint32_t)id), LW_T_OBJECT (the oid) and
+/// LW_T_UTF8_TEXT (the source span). A null document, a value that is not a table and a table without a
+/// key also give LW_NONE.
 pub export fn lw_find(doc: ?*const Doc, table: OpenTable, key: u64) callconv(.c) u32 {
     const t = Table.of(@backingInt(table)) orelse return none;
-    const rows = if (t.layer() == .catalog) catalog_pool.erasedRows(t) else erased.rowsOf(doc orelse return none, t);
-    return keys.find(t, rows, key) orelse none;
+    return keys.find(t, erased.rowsOf(doc orelse return none, t), key) orelse none;
 }
 
 /// DRAFT: The document held in a section whose lw_section.body_table is LW_T_FILE, such as an Express VI

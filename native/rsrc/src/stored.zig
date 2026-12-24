@@ -73,7 +73,7 @@ pub const File = extern struct {
 /// tag and the id together: ((uint64_t)tag << 32) | (uint32_t)id.
 pub const Section = extern struct {
     /// DRAFT: the section tag, which its block shares
-    tag: lw.fields.Key(lw.catalog.Tag, Fourcc),
+    tag: lw.fields.Key(.tags, Fourcc),
     /// DRAFT: the section's id within its block
     id: i32,
     /// DRAFT: its name; empty when the section has none. A section of a VI that holds a file is observed
@@ -104,7 +104,7 @@ pub const Section = extern struct {
 };
 
 /// DRAFT: The body of a section the reader does not read.
-/// The sections of many tags have their body here: see `lw.catalog.Tag.body_table`.
+/// The sections of many tags have their body here, as the body_table of the catalog's tags says.
 pub const Opaque = extern struct {
     /// DRAFT: the section's body
     bytes: Undecoded,
@@ -305,10 +305,9 @@ pub const Heap = extern struct {
 pub const Record = extern struct {
     /// DRAFT: one past the last row inside its scope; its own row + 1 when it opens none
     end: u32,
-    /// DRAFT: its id: 10 bits, the page in bits 8 and 9. The row of `lw.Table.attribute` that documents it has
-    /// the key (space << 16) | id, where space is the `lw.catalog.Attribute.IdSpace` of the record's shape and flags, as
-    /// the description's selector of this field gives it; a `Shape.object` record's id is
-    /// documented in none
+    /// DRAFT: its id: 10 bits, the page in bits 8 and 9. The row of the catalog's attributes that documents it
+    /// has this id and, as its id_space, the `lw.catalog.Attribute.IdSpace` of the record's shape and flags, as
+    /// the description's selector of this field gives it; a `Shape.object` record's id is documented in none
     id: u16,
     shape: Shape,
     flags: Flags,
@@ -325,12 +324,12 @@ pub const Record = extern struct {
         .select = &.{
             select(Record, .id, .shape, &.{
                 .{ .when = .object, .is = .int },
-                .{ .when = .bytes, .also = schema.also(Record, .flags, .{ .opcode = true }), .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(lw.catalog.Attribute.IdSpace.opcode) } } },
-                .{ .when = .bytes, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(lw.catalog.Attribute.IdSpace.attribute) } } },
-                .{ .when = .number, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(lw.catalog.Attribute.IdSpace.attribute) } } },
-                .{ .when = .reference, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(lw.catalog.Attribute.IdSpace.reference) } } },
-                .{ .when = .list, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(lw.catalog.Attribute.IdSpace.list) } } },
-                .{ .when = .token, .is = .{ .code_in = .{ .table = .attribute, .next = @backingInt(lw.catalog.Attribute.IdSpace.token) } } },
+                .{ .when = .bytes, .also = schema.also(Record, .flags, .{ .opcode = true }), .is = .{ .code_in = .{ .list = .attributes, .next = @backingInt(lw.catalog.Attribute.IdSpace.opcode) } } },
+                .{ .when = .bytes, .is = .{ .code_in = .{ .list = .attributes, .next = @backingInt(lw.catalog.Attribute.IdSpace.attribute) } } },
+                .{ .when = .number, .is = .{ .code_in = .{ .list = .attributes, .next = @backingInt(lw.catalog.Attribute.IdSpace.attribute) } } },
+                .{ .when = .reference, .is = .{ .code_in = .{ .list = .attributes, .next = @backingInt(lw.catalog.Attribute.IdSpace.reference) } } },
+                .{ .when = .list, .is = .{ .code_in = .{ .list = .attributes, .next = @backingInt(lw.catalog.Attribute.IdSpace.list) } } },
+                .{ .when = .token, .is = .{ .code_in = .{ .list = .attributes, .next = @backingInt(lw.catalog.Attribute.IdSpace.token) } } },
             }, .nothing),
             select(Record, .value, .shape, &.{ .{ .when = .object, .is = .int }, .{ .when = .list, .is = .{ .rows = .item } }, .{ .when = .number, .is = .int }, .{ .when = .bytes, .is = .span }, .{ .when = .reference, .is = .int }, .{ .when = .token, .is = .int } }, .nothing),
         },
@@ -459,7 +458,7 @@ pub const Type = extern struct {
         .placed_fields = true,
         .types_in = .owner,
         .select = &.{
-            select(Type, .a, .shape, &.{ .{ .when = .numeric, .is = .int }, .{ .when = .@"enum", .is = .int }, .{ .when = .string, .is = .int }, .{ .when = .array, .is = .type_index }, .{ .when = .function, .is = .int }, .{ .when = .measure, .is = .{ .code = .measure_flavor } }, .{ .when = .refnum, .is = .{ .code = .refnum_kind } }, .{ .when = .pointer, .is = .type_index }, .{ .when = .typedef, .is = .int }, .{ .when = .poly, .is = .int }, .{ .when = .tag, .is = .int }, .{ .when = .block, .is = .int }, .{ .when = .block_of, .is = .type_index }, .{ .when = .holder, .is = .type_index }, .{ .when = .unit, .is = .int } }, .nothing),
+            select(Type, .a, .shape, &.{ .{ .when = .numeric, .is = .int }, .{ .when = .@"enum", .is = .int }, .{ .when = .string, .is = .int }, .{ .when = .array, .is = .type_index }, .{ .when = .function, .is = .int }, .{ .when = .measure, .is = .{ .code = .measure_flavors } }, .{ .when = .refnum, .is = .{ .code = .refnum_kinds } }, .{ .when = .pointer, .is = .type_index }, .{ .when = .typedef, .is = .int }, .{ .when = .poly, .is = .int }, .{ .when = .tag, .is = .int }, .{ .when = .block, .is = .int }, .{ .when = .block_of, .is = .type_index }, .{ .when = .holder, .is = .type_index }, .{ .when = .unit, .is = .int } }, .nothing),
             select(Type, .b, .shape, &.{ .{ .when = .function, .is = .int }, .{ .when = .refnum, .is = .int }, .{ .when = .typedef, .is = .{ .row = .type } }, .{ .when = .tag, .is = .int }, .{ .when = .block_of, .is = .int } }, .nothing),
             select(Type, .c, .shape, &.{.{ .when = .function, .is = .int }}, .nothing),
         },
@@ -489,9 +488,9 @@ pub const Type = extern struct {
         /// (`lw.TypeMember.Flags`), then one word per byte of the counted list that ends the trailer; role
         /// not known
         function,
-        /// DRAFT: a: the flavor, a key of `lw.Table.measure_flavor`
+        /// DRAFT: a: the flavor, a key of the catalog's measure flavors
         measure,
-        /// DRAFT: a: the kind, a key of `lw.Table.refnum_kind`. b: 1 when a client list is present. words: the type
+        /// DRAFT: a: the kind, a key of the catalog's refnum kinds. b: 1 when a client list is present. words: the type
         /// index of each client. texts, by kind:
         /// - a class instance: the qualified name of the LabVIEW class;
         /// - a control: the parts of the item's name;
@@ -880,7 +879,7 @@ pub const LinkPart = extern struct {
     };
 };
 
-/// DRAFT: A section made of texts. The sections of many tags are text blocks: see `lw.catalog.Tag.body_table`.
+/// DRAFT: A section made of texts. The sections of many tags are text blocks, as the body_table of the catalog's tags says.
 pub const TextBlock = extern struct {
     section: Ref(Section),
     form: Form,
@@ -939,7 +938,7 @@ pub const TextBlock = extern struct {
 };
 
 /// DRAFT: A section made of numbers: tables of object ids, small fixed records, counted lists.
-/// The sections of many tags are number blocks: see `lw.catalog.Tag.body_table`.
+/// The sections of many tags are number blocks, as the body_table of the catalog's tags says.
 pub const NumberBlock = extern struct {
     section: Ref(Section),
     form: Form,

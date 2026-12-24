@@ -23,7 +23,6 @@ pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?storage.Block, ou
         const table: Table = @fromBackingInt(@as(u16, @intCast(t)));
         if (table == .utf8_text) continue;
         const info = schema.describe(table);
-        if (info.layer == .catalog) continue;
         const block = tables[t] orelse continue;
         for (info.fields) |f| {
             const selector: ?schema.Description.Field = if (f.selector) |name| for (info.fields) |g| {

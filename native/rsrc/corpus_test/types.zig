@@ -104,7 +104,7 @@ fn mapPositions(ctx: *Ctx) void {
 }
 
 fn codesCataloged(ctx: *Ctx) void {
-    const codes = ctx.rows(lw.catalog.TypeCode);
+    const codes = lw.catalog.type_codes;
     var shapes: [256]?lw.Type.Shape = @splat(null);
     for (ctx.rows(lw.Type), 0..) |t, i| {
         if (shapes[@backingInt(t.code)]) |shape| {
@@ -119,42 +119,6 @@ fn cataloged(named: anytype, code: u32) bool {
         if (law.num(n.code) == code) return true;
     }
     return false;
-}
-
-const FamilyException = struct { code: u8, reason: []const u8 };
-
-const families_not_known = [_]FamilyException{
-    .{ .code = 0x54, .reason = "timestamps, waveforms and digital data share the code; the flavor, a key of LW_T_MEASURE_FLAVOR, says which" },
-    .{ .code = 0x60, .reason = "a block of bytes; what data it stands for is not yet decoded" },
-    .{ .code = 0x62, .reason = "a void block that holds a refnum type; what data it stands for is not yet decoded" },
-    .{ .code = 0x63, .reason = "an aligned block that holds another type; what data it stands for is not yet decoded" },
-    .{ .code = 0x64, .reason = "a repeated block that holds another type; what data it stands for is not yet decoded" },
-    .{ .code = 0x65, .reason = "an alignment marker that holds a pointer type; what data it stands for is not yet decoded" },
-    .{ .code = 0x73, .reason = "a set of the one type it holds; its values are not yet decoded" },
-    .{ .code = 0x74, .reason = "a map of the two types it holds; its values are not yet decoded" },
-    .{ .code = 0x80, .reason = "a pointer of no stated target; what data it stands for is not yet decoded" },
-    .{ .code = 0x83, .reason = "a pointer to a type of the pool; what data it stands for is not yet decoded" },
-    .{ .code = 0xf2, .reason = "a polymorphic VI's selector; what data it stands for is not yet decoded" },
-    .{ .code = 0x51, .reason = "its body is not yet decoded" },
-    .{ .code = 0x5e, .reason = "its body is not yet decoded" },
-    .{ .code = 0x61, .reason = "its body is not yet decoded" },
-    .{ .code = 0xff, .reason = "its body is not yet decoded" },
-};
-
-fn familyException(code: u8) ?FamilyException {
-    for (families_not_known) |e| {
-        if (e.code == code) return e;
-    }
-    return null;
-}
-
-fn codeFamilies(ctx: *Ctx) void {
-    for (ctx.rows(lw.catalog.TypeCode), 0..) |t, i| {
-        const listed = familyException(@backingInt(t.code)) != null;
-        if (t.family == .other and !listed) ctx.fail(.type_code, i, "code 0x{x} is of no family and is not listed", .{t.code});
-        if (listed and t.family != .other) ctx.fail(.type_code, i, "code 0x{x} is listed as of no known family and has family {d}", .{ t.code, t.family });
-        if (t.family == .other) ctx.count(t.code, 1);
-    }
 }
 
 fn viewsResolve(ctx: *Ctx) void {
@@ -306,8 +270,8 @@ fn tagVersions(ctx: *Ctx) void {
 }
 
 fn refnumKindsCataloged(ctx: *Ctx) void {
-    const kinds = ctx.rows(lw.catalog.RefnumKind);
-    const flavors = ctx.rows(lw.catalog.MeasureFlavor);
+    const kinds = lw.catalog.refnum_kinds;
+    const flavors = lw.catalog.measure_flavors;
     for (ctx.rows(lw.Type)) |t| {
         if (t.shape == .refnum and !cataloged(kinds, t.a)) ctx.count(t.a, 1);
         if (t.shape == .measure and !cataloged(flavors, t.a)) ctx.count(flavor_key | @as(u64, t.a), 1);
@@ -455,33 +419,16 @@ pub const laws = [_]law.Spec{
     .{ .name = "typedef_bases_nested", .statement = "the base of every typedef is a nested row of its own pool", .needs = &.{ .type_pool, .type }, .check = typedefBasesNested },
     .{ .name = "enum_types_have_items", .statement = "every enum type has items", .needs = &.{.type}, .check = enumTypesHaveItems },
     .{ .name = "type_map_positions", .statement = "every type map entry names a top-level position of its pool, consecutive from the map's first", .needs = &.{ .type_map, .type_map_entry, .type_pool }, .check = mapPositions },
-    .{ .name = "type_codes_cataloged", .statement = "every row of a type code has the same shape; the codes that occur with no catalog row equal the pinned table", .needs = &.{ .type, .type_code }, .check = codesCataloged, .key = .hex, .pins = &.{} },
+    .{ .name = "type_codes_cataloged", .statement = "every row of a type code has the same shape; the codes that occur with no catalog row equal the pinned table", .needs = &.{.type}, .check = codesCataloged, .key = .hex, .pins = &.{} },
     .{ .name = "type_index_counts", .statement = "every unit type holds two words per unit", .needs = &.{.type}, .check = indexCounts },
     .{ .name = "function_trailers", .statement = "the trailer of every function type is read: a flag half-word, a half-word, a flag word of 4 or 2 bytes per parameter and a counted list of bytes, to the end of its body", .needs = &.{.type}, .check = functionTrailers },
     .{ .name = "dot_net_auto_ref_tails", .statement = "every refnum of kind dot_net is read to its end as the word 1 and one counted text that holds ', Version='; every refnum of kind auto_ref is read to its end as the lead byte 1, a count and that many entries of five words, the first words of the entries 1 and 4, or 1, 2 and 4, and two words more", .needs = &.{ .type, .word, .text }, .check = dotNetAutoRefTails },
     .{ .name = "tag_versions", .statement = "every refnum of kind visa, ivi, user_defined, user_defined_tag or user_defined_tag_flattened is read to its name, a count and that many half-words, but for visa a library name, and a word, and every type of the tag shape to a word after its kind; that word equals the version of the save record of its document", .needs = &.{ .type, .word, .save_record }, .check = tagVersions },
-    .{ .name = "refnum_kinds_cataloged", .statement = "every refnum kind and measure flavor that occurs is cataloged; the uncataloged ones equal the pinned table", .needs = &.{ .type, .refnum_kind, .measure_flavor }, .check = refnumKindsCataloged, .key = .hex, .pins = &.{
+    .{ .name = "refnum_kinds_cataloged", .statement = "every refnum kind and measure flavor that occurs is cataloged; the uncataloged ones equal the pinned table", .needs = &.{.type}, .check = refnumKindsCataloged, .key = .hex, .pins = &.{
         .{ .key = "0x23", .count = 24 },
         .{ .key = "0x25", .count = 3 },
         .{ .key = "0x26", .count = 1 },
         .{ .key = "0x27", .count = 14 },
-    } },
-    .{ .name = "type_code_families", .statement = "no cataloged type code is of no family unless it is listed with the reason its family is not known, and no listed code has a family; the codes of no family equal the pinned table", .needs = &.{.type_code}, .finish = codeFamilies, .key = .hex, .pins = &.{
-        .{ .key = "0x51", .count = 1 },
-        .{ .key = "0x54", .count = 1 },
-        .{ .key = "0x5e", .count = 1 },
-        .{ .key = "0x60", .count = 1 },
-        .{ .key = "0x61", .count = 1 },
-        .{ .key = "0x62", .count = 1 },
-        .{ .key = "0x63", .count = 1 },
-        .{ .key = "0x64", .count = 1 },
-        .{ .key = "0x65", .count = 1 },
-        .{ .key = "0x73", .count = 1 },
-        .{ .key = "0x74", .count = 1 },
-        .{ .key = "0x80", .count = 1 },
-        .{ .key = "0x83", .count = 1 },
-        .{ .key = "0xf2", .count = 1 },
-        .{ .key = "0xff", .count = 1 },
     } },
     .{ .name = "type_views_resolve", .statement = "there is one type view per type, their members are back to back, and each resolves to the end of its chain of typedef bases, a typedef only where the chain is broken", .needs = &.{ .type, .type_view }, .reads = &.{.type_member}, .check = viewsResolve },
     .{ .name = "type_view_rows_in_pool", .statement = "an array's element and the members of a cluster or connector pane are the rows of the resolved type's own pool its type indices name, LW_NONE where they name none, and no other view has either", .needs = &.{ .type, .type_view }, .reads = &.{ .type_member, .word, .type_pool }, .check = viewRowsInPool },

@@ -108,10 +108,8 @@ pub fn inner(doc: *const Doc, section: lw.fields.Ref(lw.Section)) ?*Doc {
     return storage.innerOf(doc, @backingInt(section));
 }
 
-/// DRAFT: The rows of the table whose row struct is `R`, stored or derived. A catalog row is read with
-/// `lw.catalog.rows`.
+/// DRAFT: The rows of the table whose row struct is `R`, stored or derived.
 pub fn rows(doc: *const Doc, R: type) []const R {
-    comptime if (R.meta.layer == .catalog) @compileError(@typeName(R) ++ " is a catalog row: read it with catalog.rows");
     return storage.held(doc, R);
 }
 
@@ -124,7 +122,7 @@ test rows {
     try std.testing.expectEqual(1, summaries.len);
 }
 
-/// DRAFT: The rows of table `t`, stored, derived or catalog, as bytes.
+/// DRAFT: The rows of table `t`, stored or derived, as bytes.
 pub fn rowBytes(doc: *const Doc, t: Table) []align(row_align) const u8 {
     return erased.rowsOf(doc, t).asBytes(t);
 }
@@ -134,10 +132,8 @@ pub fn pool(doc: *const Doc) []const u8 {
     return doc.pool_bytes.items;
 }
 
-/// DRAFT: The bytes of a span of this document's rows, as the pool holds them. A span of the catalog pool
-/// is a compile error: it is read with `catalog.text`.
+/// DRAFT: The bytes of a span of this document's rows, as the pool holds them.
 pub fn bytes(doc: *const Doc, span: anytype) []const u8 {
-    comptime if (@hasDecl(@TypeOf(span), "span_pool") and @TypeOf(span).span_pool != .document) @compileError("Doc.bytes reads a span of a document's pool; a catalog span is read with catalog.text");
     return doc.pool()[span.at..][0..span.len];
 }
 

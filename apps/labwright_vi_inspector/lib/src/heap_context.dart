@@ -10,9 +10,9 @@ final LwFieldInfo _recordId = fieldNamed(
   'id',
 )!;
 
-Map<String, dynamic>? recordCatalogRow(LwDocument doc, int record) {
+Map<String, Object?>? recordCatalogRow(LwDocument doc, int record) {
   final key = catalogKey(doc.records, record, _recordId);
-  return key == null ? null : lwCatalogRow(key.table, key.key);
+  return key == null ? null : LwCatalog.find(key.list, key.key, key.next);
 }
 
 String objectName(LwDocument doc, int object) {

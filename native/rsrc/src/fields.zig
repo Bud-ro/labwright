@@ -166,20 +166,20 @@ pub fn Optional(T: type) type {
     };
 }
 
-/// DRAFT: A key of the catalog table whose row struct is `R`, held in `Backing`: an unsigned integer, or `Fourcc`.
-pub fn Key(R: type, Backing: type) type {
+/// DRAFT: A key of the catalog list `l`, held in `Backing`: an unsigned integer, or `Fourcc`.
+pub fn Key(comptime l: lw.catalog.List, Backing: type) type {
     const Int: type = if (Backing == Fourcc) u32 else Backing;
     return enum(Int) {
         _,
 
-        /// DRAFT: The catalog table whose key it is.
-        pub const table: Table = R.meta.table;
+        /// DRAFT: The catalog list whose key it is.
+        pub const list = l;
         /// DRAFT: Whether the key is four characters.
         pub const fourcc = Backing == Fourcc;
 
         /// DRAFT: The key of the four characters `s`, for a key of four characters.
         pub fn of(comptime s: *const [4]u8) @This() {
-            if (!fourcc) @compileError("a key of " ++ @typeName(R) ++ " is not four characters");
+            if (!fourcc) @compileError("a key of " ++ @tagName(l) ++ " is not four characters");
             return @fromBackingInt(std.mem.readInt(u32, s, .big));
         }
     };
@@ -310,24 +310,14 @@ pub const Span = extern struct {
         classed,
     };
 
-    /// DRAFT: Which pool a span points into.
-    pub const Pool = enum {
-        /// DRAFT: The document's pool.
-        document,
-        /// DRAFT: The catalog pool, which does not depend on a document.
-        catalog,
-    };
-
-    /// DRAFT: `len` bytes from offset `at` of a pool, holding bytes of kind `kind`.
-    pub fn Typed(comptime kind: Kind, comptime pool: Pool) type {
+    /// DRAFT: `len` bytes from offset `at` of a document's pool, holding bytes of kind `kind`.
+    pub fn Typed(comptime kind: Kind) type {
         return extern struct {
             at: u32,
             len: u32,
 
             /// DRAFT: What the bytes are.
             pub const span_kind = kind;
-            /// DRAFT: Which pool they lie in.
-            pub const span_pool = pool;
             /// DRAFT: The empty span.
             pub const empty: @This() = .{ .at = 0, .len = 0 };
 
@@ -339,17 +329,15 @@ pub const Span = extern struct {
     }
 
     /// DRAFT: A text of a document in the code page of the file.
-    pub const Text = Typed(.text, .document);
+    pub const Text = Typed(.text);
     /// DRAFT: A text of a document in UTF-8.
-    pub const Utf8 = Typed(.utf8, .document);
+    pub const Utf8 = Typed(.utf8);
     /// DRAFT: Bytes of a document whose meaning the field states.
-    pub const Bytes = Typed(.bytes, .document);
+    pub const Bytes = Typed(.bytes);
     /// DRAFT: Undecoded bytes of a document.
-    pub const Undecoded = Typed(.undecoded, .document);
+    pub const Undecoded = Typed(.undecoded);
     /// DRAFT: Classed bytes of a document.
-    pub const Classed = Typed(.classed, .document);
-    /// DRAFT: A text of a catalog row in UTF-8.
-    pub const Catalog = Typed(.utf8, .catalog);
+    pub const Classed = Typed(.classed);
 };
 
 /// DRAFT: A boolean held in an unsigned integer of `T`: 0 for false, 1 for true.

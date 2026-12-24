@@ -61,14 +61,14 @@ const payload_id_limit = heap_codec.max_id + 1;
 
 const read: [2][payload_id_limit]bool = blk: {
     var t: [2][payload_id_limit]bool = .{ @splat(false), @splat(false) };
-    for (classes.attribute_entries) |e| {
-        const at: usize = switch (e.row.id_space) {
+    for (classes.attributes) |a| {
+        const at: usize = switch (a.id_space) {
             .attribute => 0,
             .opcode => 1,
             else => continue,
         };
-        if (e.row.id >= payload_id_limit) @compileError("an attribute id passes the payload table");
-        t[at][e.row.id] = e.row.value_kind != .unknown and e.row.value_kind != .number;
+        if (a.id >= payload_id_limit) @compileError("an attribute id passes the payload table");
+        t[at][a.id] = a.value_kind != .unknown and a.value_kind != .number;
     }
     break :blk t;
 };

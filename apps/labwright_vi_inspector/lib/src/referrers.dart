@@ -55,7 +55,7 @@ ReferrerIndex buildReferrers(LwDocument doc, LwTable target) {
   final targets = <int>[], sources = <int>[], rows = <int>[];
   for (final info in lwDescription.tables) {
     final table = info.table;
-    if (info.layerName == 'catalog' || table == LwTable.extents) continue;
+    if (table == LwTable.extents) continue;
     final candidates = [
       for (final (i, f) in info.fields.indexed)
         if (_mayRefer(f, target)) i,

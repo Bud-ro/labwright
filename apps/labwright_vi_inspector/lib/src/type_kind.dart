@@ -10,9 +10,8 @@ const int _codeCount = 256;
 
 final List<LwTypeFamily> _families = () {
   final out = List.filled(_codeCount, LwTypeFamily.other);
-  final codes = LwCatalog.typeCodes;
-  for (var i = 0; i < codes.length; i++) {
-    out[codes.code(i)] = codes.family(i);
+  for (final t in LwCatalog.typeCodes) {
+    out[t.code] = t.family;
   }
   return out;
 }();

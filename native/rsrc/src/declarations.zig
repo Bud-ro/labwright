@@ -40,7 +40,7 @@ fn erase(R: type) Entry {
     return .{ .row = R, .table = m.table, .layer = m.layer, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in };
 }
 
-const row_files = [_]type{ @import("stored.zig"), @import("derived.zig"), lw.catalog };
+const row_files = [_]type{ @import("stored.zig"), @import("derived.zig") };
 
 /// DRAFT: Every table, by number: the row struct that names it in its `meta` declaration.
 pub const all: [Table.count]Entry = blk: {
@@ -168,14 +168,14 @@ pub const Form = union(enum) {
     any_row,
     /// DRAFT: A table: `Table`, or `Open(Table)`.
     table,
-    /// DRAFT: A key of a catalog table (`lw.fields.Key`).
-    key: struct { table: Table, int: type, fourcc: bool },
+    /// DRAFT: A key of a catalog list (`lw.fields.Key`).
+    key: struct { list: lw.catalog.List, int: type, fourcc: bool },
     /// DRAFT: A row of a table (`lw.fields.Ref`, or `lw.fields.Optional` of one).
     ref: struct { table: Table, nullable: bool },
     /// DRAFT: Rows of a table (`lw.fields.Run`).
     run: Table,
     /// DRAFT: Bytes of a pool (`Span`).
-    span: struct { kind: Span.Kind, pool: Span.Pool },
+    span: Span.Kind,
     /// DRAFT: One element per name (`lw.fields.Rect`, `lw.fields.Point`, `lw.fields.Size`, `lw.fields.Colors`).
     array: struct { element: type, names: []const [:0]const u8 },
     /// DRAFT: An enumeration that names values.
@@ -214,15 +214,15 @@ pub fn formOf(T: type) Form {
         },
         .@"enum" => |e| if (@hasDecl(T, "nullable"))
             (if (@TypeOf(T.table) == void) .{ .nullable = e.tag_type } else .{ .ref = .{ .table = T.table, .nullable = T.nullable } })
-        else if (@hasDecl(T, "fourcc") and @hasDecl(T, "table"))
-            .{ .key = .{ .table = T.table, .int = e.tag_type, .fourcc = T.fourcc } }
+        else if (@hasDecl(T, "fourcc") and @hasDecl(T, "list"))
+            .{ .key = .{ .list = T.list, .int = e.tag_type, .fourcc = T.fourcc } }
         else if (e.field_names.len == 1 and std.mem.eql(u8, e.field_names[0], "zero"))
             .{ .reserved = e.tag_type }
         else if (e.field_names.len == 0) .scalar else .enumeration,
         .@"struct" => |s| if (@hasDecl(T, "boolean_in"))
             .{ .boolean = T.boolean_in }
         else if (@hasDecl(T, "span_kind"))
-            .{ .span = .{ .kind = T.span_kind, .pool = T.span_pool } }
+            .{ .span = T.span_kind }
         else if (@hasDecl(T, "CArray"))
             .{ .array = .{ .element = T.CArray, .names = s.field_names } }
         else switch (s.layout) {

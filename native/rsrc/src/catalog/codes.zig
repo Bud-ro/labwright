@@ -1,11 +1,10 @@
-//! DRAFT: The rows of the catalog tables `tag`, `type_code`, `refnum_kind` and `measure_flavor`: each section
-//! tag with the table its body is read into, and the name of each type code, refnum kind and measure
-//! flavor.
+//! DRAFT: The rows of the catalog lists `tags`, `type_codes`, `refnum_kinds` and `measure_flavors`: each
+//! section tag with the table its body is read into, and the name of each type code, refnum kind and
+//! measure flavor.
 
 const lw = @import("../labwright_rsrc.zig");
 const types = @import("../section/types.zig");
 const Table = lw.Table;
-const pool = @import("pool.zig");
 
 // zlinter-disable field_naming - the members are the section tags, four characters each, read by @tagName
 /// DRAFT: The section tags the catalog holds, each named by its four characters.
@@ -134,18 +133,18 @@ pub const TagName = enum {
 // zlinter-enable field_naming
 
 /// DRAFT: A section tag, as a section's `tag` holds it.
-pub const Tag = lw.fields.Key(lw.catalog.Tag, lw.fields.Fourcc);
+pub const Tag = lw.fields.Key(.tags, lw.fields.Fourcc);
 
 /// DRAFT: The tag named `name`.
 pub fn tagOf(comptime name: TagName) Tag {
     return .of(@tagName(name));
 }
 
-fn tag(comptime name: TagName, comptime body: Table, comptime doc: []const u8) pool.Entry(lw.catalog.Tag) {
-    return .{ .row = .{ .tag = .of(@tagName(name)), .body_table = body, .reserved = .zero, .name = .empty, .doc = .empty }, .texts = .{ @tagName(name), doc } };
+fn tag(comptime name: TagName, comptime body: Table, comptime doc: []const u8) lw.catalog.Tag {
+    return .{ .tag = .of(@tagName(name)), .body_table = body, .name = @tagName(name), .doc = doc };
 }
 
-pub const tag_entries = [_]pool.Entry(lw.catalog.Tag){
+pub const tags = [_]lw.catalog.Tag{
     tag(.ADir, .directory, "Library directory: per member, its section id, kind, version and name"),
     tag(.BDEx, .number_block, "A big-endian u32 count, then one big-endian u32 word per link of the document's LIbd list; the role of the words is not known"),
     tag(.BDHP, .@"opaque", "Block-diagram heap in the P encoding"),
@@ -273,8 +272,8 @@ pub fn tagsReadInto(comptime body: Table) []const Tag {
     comptime {
         @setEvalBranchQuota(100_000);
         var out: []const Tag = &.{};
-        for (tag_entries) |e| {
-            if (e.row.body_table == body) out = out ++ .{@as(Tag, .of(e.texts[0][0..4]))};
+        for (tags) |t| {
+            if (t.body_table == body) out = out ++ .{@as(Tag, @fromBackingInt(@backingInt(t.tag)))};
         }
         const all = out[0..out.len].*;
         return &all;
@@ -288,12 +287,12 @@ pub fn heapTag(kind: lw.Heap.Kind) Tag {
     return heap_tags[@backingInt(kind)];
 }
 
-fn code(comptime c: types.Code) pool.Entry(lw.catalog.TypeCode) {
+fn code(comptime c: types.Code) lw.catalog.TypeCode {
     const s = types.scalarOf(c);
-    return .{ .row = .{ .code = types.keyOf(c), .width = s.width, .numeric_kind = s.numeric, .family = types.familyOf(c), .name = .empty }, .texts = .{@tagName(c)} };
+    return .{ .code = types.keyOf(c), .width = s.width, .numeric_kind = s.numeric, .family = types.familyOf(c), .name = @tagName(c) };
 }
 
-pub const type_code_entries = [_]pool.Entry(lw.catalog.TypeCode){
+pub const type_codes = [_]lw.catalog.TypeCode{
     code(.void_type),
     code(.i8),
     code(.i16),
@@ -354,15 +353,15 @@ pub const type_code_entries = [_]pool.Entry(lw.catalog.TypeCode){
     code(.untyped),
 };
 
-fn refnumKind(comptime c: u32, comptime name: []const u8) pool.Entry(lw.catalog.RefnumKind) {
-    return .{ .row = .{ .code = c, .name = .empty }, .texts = .{name} };
+fn refnumKind(comptime c: u32, comptime name: []const u8) lw.catalog.RefnumKind {
+    return .{ .code = c, .name = name };
 }
 
-fn measureFlavor(comptime c: u32, comptime name: []const u8) pool.Entry(lw.catalog.MeasureFlavor) {
-    return .{ .row = .{ .code = c, .name = .empty }, .texts = .{name} };
+fn measureFlavor(comptime c: u32, comptime name: []const u8) lw.catalog.MeasureFlavor {
+    return .{ .code = c, .name = name };
 }
 
-pub const refnum_kind_entries = [_]pool.Entry(lw.catalog.RefnumKind){
+pub const refnum_kinds = [_]lw.catalog.RefnumKind{
     refnumKind(0, "generic"),
     refnumKind(1, "data_log"),
     refnumKind(2, "byte_stream"),
@@ -394,7 +393,7 @@ pub const refnum_kind_entries = [_]pool.Entry(lw.catalog.RefnumKind){
     refnumKind(34, "tdms_file"),
 };
 
-pub const measure_flavor_entries = [_]pool.Entry(lw.catalog.MeasureFlavor){
+pub const measure_flavors = [_]lw.catalog.MeasureFlavor{
     measureFlavor(1, "old_float64_waveform"),
     measureFlavor(2, "int16_waveform"),
     measureFlavor(3, "float64_waveform"),

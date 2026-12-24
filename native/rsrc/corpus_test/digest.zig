@@ -107,11 +107,10 @@ fn fieldSum(piece: Piece, raw: []const u8, row_size: u16, pool: []const u8) u64 
     };
 }
 
-fn add(into: *Measured, doc: ?*Doc, t: usize) u64 {
-    const table = Table.of(@intCast(t)).?;
-    const raw = if (doc) |d| d.rowBytes(table) else lw.catalog.rowBytes(table);
+fn add(into: *Measured, doc: *Doc, t: usize) u64 {
+    const raw = doc.rowBytes(Table.of(@intCast(t)).?);
     if (raw.len == 0) return 0;
-    const pool = if (doc) |d| d.pool() else lw.catalog.pool();
+    const pool = doc.pool();
     const p = &plans[t];
     const n = raw.len / p.row_size;
     into[t].rows += n;
@@ -127,16 +126,8 @@ fn add(into: *Measured, doc: ?*Doc, t: usize) u64 {
 /// DRAFT: Adds the rows of the document's stored and derived tables to `into`, and returns the digest of those rows alone.
 pub fn document(into: *Measured, doc: *Doc) u64 {
     var file: u64 = 0;
-    for (0..Table.count) |t| {
-        if (law.layerOf(Table.of(@intCast(t)).?) != .catalog) file +%= add(into, doc, t);
-    }
+    for (0..Table.count) |t| file +%= add(into, doc, t);
     return file;
-}
-
-pub fn catalog(into: *Measured) void {
-    for (0..Table.count) |t| {
-        if (law.layerOf(Table.of(@intCast(t)).?) == .catalog) _ = add(into, null, t);
-    }
 }
 
 fn pinnedRows(table: []const u8) ?u64 {
@@ -191,7 +182,7 @@ pub fn check(out: *std.Io.Writer, measured: *const Measured) !bool {
 /// DRAFT: Prints the row count of every stored and derived table that has rows, and the digest of each of its fields.
 pub fn print(out: *std.Io.Writer, measured: *const Measured) !void {
     for (measured, 0..) |m, t| {
-        if (m.rows == 0 or law.layerOf(Table.of(@intCast(t)).?) == .catalog) continue;
+        if (m.rows == 0) continue;
         const table = @tagName(Table.of(@intCast(t)).?);
         try out.print("digest {s} rows {d}\n", .{ table, m.rows });
         for (rows.describe(@intCast(t)).fields, m.fields[0..plans[t].len]) |f, hash| try out.print("digest {s}.{s} 0x{x:0>16}\n", .{ table, f.name, hash });

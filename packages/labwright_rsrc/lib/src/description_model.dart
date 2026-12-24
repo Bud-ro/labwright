@@ -78,6 +78,7 @@ final class LwCaseInfo {
     this.also,
     this.meaning,
     this.nextPart,
+    this.catalog,
   });
   final int value;
   final int mask;
@@ -89,11 +90,14 @@ final class LwCaseInfo {
   /// What the number stands for, or null.
   final LwFieldMeaning? meaning;
 
-  /// For a key of a catalog table: the key's next part, which the field's value goes below; or null.
+  /// For a key of a catalog list: the key's next part; or null.
   final int? nextPart;
 
   /// The number of the table the case refers to, or null.
   final int? refersId;
+
+  /// The name of the catalog list the case holds a key of, or null.
+  final String? catalog;
 
   /// The name of the selector's value the case holds for, or null.
   final String? when;
@@ -115,6 +119,7 @@ final class LwFieldInfo {
     this.cases,
     this.otherwise, [
     this.meaning,
+    this.catalog,
   ]);
   final String name;
   final String doc;
@@ -142,6 +147,9 @@ final class LwFieldInfo {
 
   /// What the number the field holds stands for, or null.
   final LwFieldMeaning? meaning;
+
+  /// The name of the catalog list the field holds a key of, or null.
+  final String? catalog;
 }
 
 /// One part of a table's key: the value of [field], [bits] wide, at bit [shift] of the key.
@@ -174,7 +182,7 @@ final class LwTableInfo {
   final String doc;
   final int rowSize;
 
-  /// stored, derived or catalog.
+  /// stored or derived.
   final String layerName;
 
   /// Whether the extent table places single fields of this table's rows, not only whole rows.
@@ -323,7 +331,7 @@ final class LwDescriptionModel {
       final flags = (f['sorted'] == true ? 4 : 0) | (f['role_unknown'] == true ? 8 : 0);
       final doc = docText(f['doc'] as Map<String, dynamic>);
       if (type['kind'] == 'array') {
-        final shape = _shape(type['element'] as Map<String, dynamic>, ids, enums, false, false);
+        final shape = _shape(type['element'] as Map<String, dynamic>, ids, enums, false);
         final names = (type['names'] as List).cast<String>();
         final size = (f['size'] as int) ~/ names.length;
         for (final (i, e) in names.indexed) {
@@ -347,8 +355,7 @@ final class LwDescriptionModel {
         }
         continue;
       }
-      final ownKey = type['kind'] == 'key' && type['table'] == t['name'];
-      final shape = _shape(type, ids, enums, selectsTable.contains(name), ownKey);
+      final shape = _shape(type, ids, enums, selectsTable.contains(name));
       final selector = f['selector'] as Map<String, dynamic>?;
       final cases = [
         for (final c in ((selector?['cases'] as List?) ?? const []).cast<Map<String, dynamic>>())
@@ -386,6 +393,7 @@ final class LwDescriptionModel {
               _ => null,
             },
             nextPart: (c['is'] as Map)['next_part'] as int?,
+            catalog: (c['is'] as Map)['catalog'] as String?,
           ),
       ];
       fields.add(
@@ -403,6 +411,7 @@ final class LwDescriptionModel {
           cases,
           selector?['otherwise'] as String?,
           shape.meaning,
+          type['catalog'] as String?,
         ),
       );
     }
@@ -439,7 +448,6 @@ final class LwDescriptionModel {
     Map<String, int> ids,
     Map<String, LwEnumInfo> enums,
     bool selectsTable,
-    bool ownKey,
   ) {
     int? refers(String key) => ids[type[key] as String];
     final bits = type['bits'] as int? ?? 0;
@@ -472,15 +480,13 @@ final class LwDescriptionModel {
         meaning: LwFieldMeaning.topPosition,
       ),
       'fourcc' => (type: LwFieldType.fourcc, refers: null, values: null, flags: 0, meaning: null),
-      'key' when type['fourcc'] == true => (
-        type: LwFieldType.fourcc,
-        refers: refers('table'),
+      'key' => (
+        type: type['fourcc'] == true ? LwFieldType.fourcc : LwFieldType.code,
+        refers: null,
         values: null,
         flags: 0,
         meaning: null,
       ),
-      'key' when ownKey => (type: _int(bits, false), refers: null, values: null, flags: 0, meaning: null),
-      'key' => (type: LwFieldType.code, refers: refers('table'), values: null, flags: 0, meaning: null),
       'table' => (
         type: selectsTable ? LwFieldType.table : LwFieldType.tableId,
         refers: null,
@@ -516,51 +522,4 @@ final class LwDescriptionModel {
       final kind => throw FormatException('a field of kind $kind'),
     };
   }
-}
-
-/// The rows of the catalog tables, read from the catalog file the build tool writes, each row a map from
-/// field name to value: an integer, a text, or the name of an enumeration's value.
-final class LwCatalogModel {
-  LwCatalogModel._(this.description, this.rows);
-  final LwDescriptionModel description;
-
-  /// The rows of each catalog table, by table number.
-  final Map<int, List<Map<String, dynamic>>> rows;
-  final Map<int, Map<int, Map<String, dynamic>>> _byKey = {};
-
-  /// The catalog that [text], the catalog file, holds, its tables as [description] describes them.
-  factory LwCatalogModel.parse(String text, LwDescriptionModel description) {
-    final json = jsonDecode(text) as Map<String, dynamic>;
-    if (json['format'] != 'labwright_rsrc catalog') throw const FormatException('not a labwright_rsrc catalog');
-    final ids = {for (final t in description.tables) t.tableName: t.id};
-    return LwCatalogModel._(description, {
-      for (final MapEntry(:key, :value) in (json['tables'] as Map<String, dynamic>).entries)
-        if (ids[key] case final id?) id: (value as List).cast<Map<String, dynamic>>(),
-    });
-  }
-
-  /// The key of [row] of table [table], packed as the table's key packing says.
-  int keyOf(int table, Map<String, dynamic> row) {
-    final info = description.tables[table];
-    var key = 0;
-    for (final part in info.keyPacking) {
-      final value = switch (row[part.field]) {
-        final int v => v,
-        final String name => _valueNamed(info, part.field, name),
-        _ => 0,
-      };
-      key |= (value & ((1 << part.bits) - 1)) << part.shift;
-    }
-    return key;
-  }
-
-  int _valueNamed(LwTableInfo info, String field, String name) {
-    final values = info.fields.firstWhere((f) => f.name == field).values;
-    return description.byCName[values]?.values.firstWhere((v) => v.name == name).value ?? 0;
-  }
-
-  /// The row of catalog table [table] whose key is [key], or null.
-  Map<String, dynamic>? find(int table, int key) => (_byKey[table] ??= {
-    for (final row in rows[table] ?? const <Map<String, dynamic>>[]) keyOf(table, row): row,
-  })[key];
 }
