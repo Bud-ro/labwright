@@ -119,8 +119,6 @@ pub fn Optional(T: type) type {
         _,
 
         const Self = @This();
-        /// DRAFT: What the field holds when it is not none.
-        pub const Some: type = T;
         /// DRAFT: Whether the field can hold none.
         pub const nullable = true;
         /// DRAFT: The table the row belongs to, for an optional row reference.

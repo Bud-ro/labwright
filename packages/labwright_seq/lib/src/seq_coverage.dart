@@ -828,27 +828,3 @@ SeqCoverage measureCoverage(SeqFile file) {
   count(file.data);
   return SeqCoverage(total: all.length, modeled: modeled.length, plumbing: plumbing.length);
 }
-
-Map<String, int> coverageGaps(SeqFile file, {bool weightBySubtree = false}) {
-  final modeled = _modeledNodes(file);
-  final plumbing = _plumbingNodes(file, modeled);
-  final accounted = modeled.union(plumbing);
-  final gaps = <String, int>{};
-
-  void walk(SeqProperty node, String path) {
-    if (!accounted.contains(node)) {
-      gaps.update(path, (n) => n + 1, ifAbsent: () => 1);
-    }
-    for (final child in node.subProps) {
-      walk(child, '$path.${child.name}');
-    }
-    if (node.array != null) {
-      for (final child in node.array!) {
-        walk(child, '$path.[]');
-      }
-    }
-  }
-
-  walk(file.data, file.data.name);
-  return gaps;
-}

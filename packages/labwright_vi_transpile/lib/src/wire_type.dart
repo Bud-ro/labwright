@@ -27,8 +27,6 @@ class LvWireType {
 
   LvCarrier? get carrier => value.carrier;
 
-  String wrap(String expression) => numeric?.wrap(expression) ?? expression;
-
   String get elementListType => lvArrayDartType(element, 1);
 
   bool get isErrorCluster => dims == 0 && value.carrier == LvCarrier.error;

@@ -858,7 +858,7 @@ fn forwardFor(g: *Gen, T: type) !void {
     }
 }
 
-const markers = [_][]const u8{ "meta", "row_align", "nullable", "table", "span_kind", "span_pool", "empty", "CArray", "boolean_in", "fourcc", "Some", "role_unknown", "tables" };
+const markers = [_][]const u8{ "meta", "row_align", "nullable", "table", "span_kind", "span_pool", "empty", "CArray", "boolean_in", "fourcc", "role_unknown", "tables" };
 
 fn claim(g: *Gen, names: *std.StringHashMapUnmanaged([]const u8), c_name: []const u8, from: []const u8) !void {
     const got = try names.getOrPut(g.arena, c_name);

@@ -12,8 +12,6 @@ class LvPath {
   final List<String> components;
 
   final bool inViLib;
-
-  String get text => components.join(r'\');
 }
 
 class LvLink {
