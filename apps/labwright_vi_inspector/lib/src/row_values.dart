@@ -178,10 +178,10 @@ String byteCount(int n) => n == 1 ? '1 byte' : '$n bytes';
 String _quoted(String text) =>
     '"${text.length > _textPreview ? '${text.substring(0, _textPreview)}…' : text}"';
 
-String catalogNote(String list, Map<String, Object?> row) {
+String catalogNote(String list, LwCatalogRow row) {
   final keys = LwCatalog.keyOf(list);
   return [
-    for (final MapEntry(:key, :value) in row.entries)
+    for (final MapEntry(:key, :value) in row.fields.entries)
       if (!keys.contains(key) && key != 'name' && '$value'.isNotEmpty)
         '$key: $value',
   ].join(' · ');
@@ -398,7 +398,7 @@ FieldView _catalog(
       grade: Grade.notInCatalog,
     );
   }
-  final name = '${row['name'] ?? ''}';
+  final name = '${row.fields['name'] ?? ''}';
   return make(
     name.isEmpty ? number : '$name · $number',
     note: '$list: ${catalogNote(list, row)}',

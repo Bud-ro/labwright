@@ -221,12 +221,12 @@ void main() {
 
   test('the catalog finds each row by its key', () {
     for (final c in LwCatalog.classes) {
-      expect(LwCatalog.find('classes', c.code, c.heap.value)?['name'], c.name);
+      expect(LwCatalog.find('classes', c.code, c.heap.value), same(c));
     }
     for (final a in LwCatalog.attributes) {
-      expect(LwCatalog.find('attributes', a.id, a.idSpace.value)?['name'], a.name);
+      expect(LwCatalog.find('attributes', a.id, a.idSpace.value), same(a));
     }
-    expect(LwCatalog.find('tags', LwTag.lvsr.value)?['body_table'], 'save_record');
+    expect(LwCatalog.find('tags', LwTag.lvsr.value)?.fields['body_table'], 'save_record');
     expect(LwCatalog.find('type_codes', 0x100), isNull);
   });
 

@@ -987,7 +987,7 @@ class _BlockHexViewState extends State<BlockHexView> {
           if (p.table == LwTable.records) ...[
             if (attribute != null)
               Text(
-                '${attribute['name']}: ${catalogNote('attributes', attribute)}',
+                '${attribute.fields['name']}: ${catalogNote('attributes', attribute)}',
                 style: small,
               )
             else if (doc.records.shape(record) != LwRecordShape.object)

@@ -10,7 +10,7 @@ final LwFieldInfo _recordId = fieldNamed(
   'id',
 )!;
 
-Map<String, Object?>? recordCatalogRow(LwDocument doc, int record) {
+LwCatalogRow? recordCatalogRow(LwDocument doc, int record) {
   final key = catalogKey(doc.records, record, _recordId);
   return key == null ? null : LwCatalog.find(key.list, key.key, key.next);
 }
@@ -30,7 +30,7 @@ String recordName(LwDocument doc, int record) {
     return o == null ? 'object $id' : 'object ${doc.className(o)}';
   }
   final row = recordCatalogRow(doc, record);
-  final name = row == null ? 'not in catalog' : '${row['name']}';
+  final name = row == null ? 'not in catalog' : '${row.fields['name']}';
   return '${shape.name} $id $name';
 }
 

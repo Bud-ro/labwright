@@ -490,7 +490,7 @@ void _writeDocumentMixin(StringBuffer out, List<_Table> tables) {
 void _writeCatalog(StringBuffer out, List<_List> lists, List<_Table> tables, Map<String, _Enum> byType) {
   final named = <String>{};
   String read(_CatalogField f) {
-    final at = "r['${f.name}']";
+    final at = "fields['${f.name}']";
     switch (f.kind) {
       case 'text':
         return '$at! as String';
@@ -515,11 +515,20 @@ void _writeCatalog(StringBuffer out, List<_List> lists, List<_Table> tables, Map
     'enum' => byType[f.type['c_type']]!.dart,
     _ => 'int',
   };
+  out
+    ..write(
+      _docLine('A row of a catalog list: its getters, or [fields], each field by name as the catalog file has it', ''),
+    )
+    ..writeln('sealed class LwCatalogRow {')
+    ..writeln('  LwCatalogRow(this.fields);')
+    ..writeln('  final Map<String, Object?> fields;')
+    ..writeln('}')
+    ..writeln();
   for (final l in lists) {
     out
       ..writeln('/// A row of [LwCatalog.${l.member}].')
-      ..writeln('final class ${l.className} {')
-      ..writeln('  ${l.className}._(Map<String, Object?> r)')
+      ..writeln('final class ${l.className} extends LwCatalogRow {')
+      ..writeln('  ${l.className}._(super.fields)')
       ..writeln('    : ${[for (final f in l.fields) '${f.dart} = ${read(f)}'].join(',\n      ')};');
     for (final f in l.fields) {
       out.writeln('  final ${dartType(f)} ${f.dart};');
@@ -548,15 +557,8 @@ void _writeCatalog(StringBuffer out, List<_List> lists, List<_Table> tables, Map
     ..writeln(
       "  static final Map<String, Object?> _lists = (jsonDecode(lwCatalogText) as Map<String, Object?>)['lists']! as Map<String, Object?>;",
     )
-    ..write(
-      _docLine(
-        'The rows of the catalog list [list], each field by name: a number, a text, a boolean, a list of numbers or the '
-            'name of a value of an enumeration',
-        '  ',
-      ),
-    )
     ..writeln(
-      "  static List<Map<String, Object?>> rowsOf(String list) => ((_lists[list]! as Map<String, Object?>)['rows']! as List<Object?>).cast();",
+      "  static List<Map<String, Object?>> _rows(String list) => ((_lists[list]! as Map<String, Object?>)['rows']! as List<Object?>).cast();",
     )
     ..write(_docLine('The fields of the catalog list [list] that together name one of its rows, part 1 first', '  '))
     ..writeln(
@@ -566,19 +568,17 @@ void _writeCatalog(StringBuffer out, List<_List> lists, List<_Table> tables, Map
     out
       ..writeln('  /// The rows of the catalog list `${l.name}`.')
       ..writeln(
-        "  static final List<${l.className}> ${l.member} = List.unmodifiable(rowsOf('${l.name}').map(${l.className}._));",
+        "  static final List<${l.className}> ${l.member} = List.unmodifiable(_rows('${l.name}').map(${l.className}._));",
       );
   }
   out
     ..write(
       _docLine(
-        'The row of the catalog list [list] whose key is [key], [next] its second part where it has two, each field '
-            'by name; or null',
+        'The row of the catalog list [list] whose key is [key], [next] its second part where it has two; or null',
         '  ',
       ),
     )
-    ..writeln('  static Map<String, Object?>? find(String list, int key, [int next = 0]) {')
-    ..writeln('    final i = switch (list) {');
+    ..writeln('  static LwCatalogRow? find(String list, int key, [int next = 0]) => switch (list) {');
   for (final l in lists.where((l) => l.key.isNotEmpty)) {
     final parts = [
       for (final (i, k) in l.key.indexed)
@@ -587,13 +587,11 @@ void _writeCatalog(StringBuffer out, List<_List> lists, List<_Table> tables, Map
           _ => 'r.${l.field(k).dart} == ${i == 0 ? 'key' : 'next'}',
         },
     ];
-    out.writeln("      '${l.name}' => ${l.member}.indexWhere((r) => ${parts.join(' && ')}),");
+    out.writeln("    '${l.name}' => ${l.member}.where((r) => ${parts.join(' && ')}).firstOrNull,");
   }
   out
-    ..writeln('      _ => -1,')
-    ..writeln('    };')
-    ..writeln('    return i < 0 ? null : rowsOf(list)[i];')
-    ..writeln('  }')
+    ..writeln('    _ => null,')
+    ..writeln('  };')
     ..writeln('}')
     ..writeln();
 }

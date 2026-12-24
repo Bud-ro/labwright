@@ -3021,13 +3021,19 @@ mixin _LwDocumentTables {
   };
 }
 
+/// A row of a catalog list: its getters, or [fields], each field by name as the catalog file has it.
+sealed class LwCatalogRow {
+  LwCatalogRow(this.fields);
+  final Map<String, Object?> fields;
+}
+
 /// A row of [LwCatalog.tags].
-final class LwTagInfo {
-  LwTagInfo._(Map<String, Object?> r)
-    : tag = r['tag']! as int,
-      bodyTable = _tableNamed[r['body_table']]!,
-      name = r['name']! as String,
-      doc = r['doc']! as String;
+final class LwTagInfo extends LwCatalogRow {
+  LwTagInfo._(super.fields)
+    : tag = fields['tag']! as int,
+      bodyTable = _tableNamed[fields['body_table']]!,
+      name = fields['name']! as String,
+      doc = fields['doc']! as String;
   final int tag;
   final LwTable bodyTable;
   final String name;
@@ -3035,14 +3041,14 @@ final class LwTagInfo {
 }
 
 /// A row of [LwCatalog.classes].
-final class LwClassInfo {
-  LwClassInfo._(Map<String, Object?> r)
-    : code = r['code']! as int,
-      heap = _heapKindNamed[r['heap']]!,
-      role = _classRoleNamed[r['role']]!,
-      standing = _standingNamed[r['standing']]!,
-      name = r['name']! as String,
-      key = r['key']! as String;
+final class LwClassInfo extends LwCatalogRow {
+  LwClassInfo._(super.fields)
+    : code = fields['code']! as int,
+      heap = _heapKindNamed[fields['heap']]!,
+      role = _classRoleNamed[fields['role']]!,
+      standing = _standingNamed[fields['standing']]!,
+      name = fields['name']! as String,
+      key = fields['key']! as String;
   final int code;
   final LwHeapKind heap;
   final LwClassRole role;
@@ -3052,13 +3058,13 @@ final class LwClassInfo {
 }
 
 /// A row of [LwCatalog.attributes].
-final class LwAttributeInfo {
-  LwAttributeInfo._(Map<String, Object?> r)
-    : id = r['id']! as int,
-      idSpace = _idSpaceNamed[r['id_space']]!,
-      valueKind = _valueKindNamed[r['value_kind']]!,
-      standing = _standingNamed[r['standing']]!,
-      name = r['name']! as String;
+final class LwAttributeInfo extends LwCatalogRow {
+  LwAttributeInfo._(super.fields)
+    : id = fields['id']! as int,
+      idSpace = _idSpaceNamed[fields['id_space']]!,
+      valueKind = _valueKindNamed[fields['value_kind']]!,
+      standing = _standingNamed[fields['standing']]!,
+      name = fields['name']! as String;
   final int id;
   final LwIdSpace idSpace;
   final LwValueKind valueKind;
@@ -3067,13 +3073,13 @@ final class LwAttributeInfo {
 }
 
 /// A row of [LwCatalog.typeCodes].
-final class LwTypeCodeInfo {
-  LwTypeCodeInfo._(Map<String, Object?> r)
-    : code = r['code']! as int,
-      width = r['width']! as int,
-      numericKind = _numericKindNamed[r['numeric_kind']]!,
-      family = _typeFamilyNamed[r['family']]!,
-      name = r['name']! as String;
+final class LwTypeCodeInfo extends LwCatalogRow {
+  LwTypeCodeInfo._(super.fields)
+    : code = fields['code']! as int,
+      width = fields['width']! as int,
+      numericKind = _numericKindNamed[fields['numeric_kind']]!,
+      family = _typeFamilyNamed[fields['family']]!,
+      name = fields['name']! as String;
   final int code;
   final int width;
   final LwNumericKind numericKind;
@@ -3082,38 +3088,38 @@ final class LwTypeCodeInfo {
 }
 
 /// A row of [LwCatalog.refnumKinds].
-final class LwRefnumKindInfo {
-  LwRefnumKindInfo._(Map<String, Object?> r) : code = r['code']! as int, name = r['name']! as String;
+final class LwRefnumKindInfo extends LwCatalogRow {
+  LwRefnumKindInfo._(super.fields) : code = fields['code']! as int, name = fields['name']! as String;
   final int code;
   final String name;
 }
 
 /// A row of [LwCatalog.measureFlavors].
-final class LwMeasureFlavorInfo {
-  LwMeasureFlavorInfo._(Map<String, Object?> r) : code = r['code']! as int, name = r['name']! as String;
+final class LwMeasureFlavorInfo extends LwCatalogRow {
+  LwMeasureFlavorInfo._(super.fields) : code = fields['code']! as int, name = fields['name']! as String;
   final int code;
   final String name;
 }
 
 /// A row of [LwCatalog.primitives].
-final class LwPrimitiveInfo {
-  LwPrimitiveInfo._(Map<String, Object?> r)
-    : id = r['id']! as int,
-      name = r['name']! as String,
-      nameBasis = _nameBasisNamed[r['name_basis']]!;
+final class LwPrimitiveInfo extends LwCatalogRow {
+  LwPrimitiveInfo._(super.fields)
+    : id = fields['id']! as int,
+      name = fields['name']! as String,
+      nameBasis = _nameBasisNamed[fields['name_basis']]!;
   final int id;
   final String name;
   final LwNameBasis nameBasis;
 }
 
 /// A row of [LwCatalog.primitiveTerminals].
-final class LwPrimitiveTerminalInfo {
-  LwPrimitiveTerminalInfo._(Map<String, Object?> r)
-    : id = r['id']! as int,
-      terminalIndex = r['terminal_index']! as int,
-      byClass = r['by_class']! as bool,
-      size = List<int>.unmodifiable(r['size']! as List<Object?>),
-      offset = List<int>.unmodifiable(r['offset']! as List<Object?>);
+final class LwPrimitiveTerminalInfo extends LwCatalogRow {
+  LwPrimitiveTerminalInfo._(super.fields)
+    : id = fields['id']! as int,
+      terminalIndex = fields['terminal_index']! as int,
+      byClass = fields['by_class']! as bool,
+      size = List<int>.unmodifiable(fields['size']! as List<Object?>),
+      offset = List<int>.unmodifiable(fields['offset']! as List<Object?>);
   final int id;
   final int terminalIndex;
   final bool byClass;
@@ -3303,58 +3309,52 @@ const Map<String, LwNameBasis> _nameBasisNamed = {
 abstract final class LwCatalog {
   static final Map<String, Object?> _lists =
       (jsonDecode(lwCatalogText) as Map<String, Object?>)['lists']! as Map<String, Object?>;
-
-  /// The rows of the catalog list [list], each field by name: a number, a text, a boolean, a list of
-  /// numbers or the name of a value of an enumeration.
-  static List<Map<String, Object?>> rowsOf(String list) =>
+  static List<Map<String, Object?>> _rows(String list) =>
       ((_lists[list]! as Map<String, Object?>)['rows']! as List<Object?>).cast();
 
   /// The fields of the catalog list [list] that together name one of its rows, part 1 first.
   static List<String> keyOf(String list) => ((_lists[list]! as Map<String, Object?>)['key']! as List<Object?>).cast();
 
   /// The rows of the catalog list `tags`.
-  static final List<LwTagInfo> tags = List.unmodifiable(rowsOf('tags').map(LwTagInfo._));
+  static final List<LwTagInfo> tags = List.unmodifiable(_rows('tags').map(LwTagInfo._));
 
   /// The rows of the catalog list `classes`.
-  static final List<LwClassInfo> classes = List.unmodifiable(rowsOf('classes').map(LwClassInfo._));
+  static final List<LwClassInfo> classes = List.unmodifiable(_rows('classes').map(LwClassInfo._));
 
   /// The rows of the catalog list `attributes`.
-  static final List<LwAttributeInfo> attributes = List.unmodifiable(rowsOf('attributes').map(LwAttributeInfo._));
+  static final List<LwAttributeInfo> attributes = List.unmodifiable(_rows('attributes').map(LwAttributeInfo._));
 
   /// The rows of the catalog list `type_codes`.
-  static final List<LwTypeCodeInfo> typeCodes = List.unmodifiable(rowsOf('type_codes').map(LwTypeCodeInfo._));
+  static final List<LwTypeCodeInfo> typeCodes = List.unmodifiable(_rows('type_codes').map(LwTypeCodeInfo._));
 
   /// The rows of the catalog list `refnum_kinds`.
-  static final List<LwRefnumKindInfo> refnumKinds = List.unmodifiable(rowsOf('refnum_kinds').map(LwRefnumKindInfo._));
+  static final List<LwRefnumKindInfo> refnumKinds = List.unmodifiable(_rows('refnum_kinds').map(LwRefnumKindInfo._));
 
   /// The rows of the catalog list `measure_flavors`.
   static final List<LwMeasureFlavorInfo> measureFlavors = List.unmodifiable(
-    rowsOf('measure_flavors').map(LwMeasureFlavorInfo._),
+    _rows('measure_flavors').map(LwMeasureFlavorInfo._),
   );
 
   /// The rows of the catalog list `primitives`.
-  static final List<LwPrimitiveInfo> primitives = List.unmodifiable(rowsOf('primitives').map(LwPrimitiveInfo._));
+  static final List<LwPrimitiveInfo> primitives = List.unmodifiable(_rows('primitives').map(LwPrimitiveInfo._));
 
   /// The rows of the catalog list `primitive_terminals`.
   static final List<LwPrimitiveTerminalInfo> primitiveTerminals = List.unmodifiable(
-    rowsOf('primitive_terminals').map(LwPrimitiveTerminalInfo._),
+    _rows('primitive_terminals').map(LwPrimitiveTerminalInfo._),
   );
 
-  /// The row of the catalog list [list] whose key is [key], [next] its second part where it has two, each
-  /// field by name; or null.
-  static Map<String, Object?>? find(String list, int key, [int next = 0]) {
-    final i = switch (list) {
-      'tags' => tags.indexWhere((r) => r.tag == key),
-      'classes' => classes.indexWhere((r) => r.code == key && r.heap.value == next),
-      'attributes' => attributes.indexWhere((r) => r.id == key && r.idSpace.value == next),
-      'type_codes' => typeCodes.indexWhere((r) => r.code == key),
-      'refnum_kinds' => refnumKinds.indexWhere((r) => r.code == key),
-      'measure_flavors' => measureFlavors.indexWhere((r) => r.code == key),
-      'primitives' => primitives.indexWhere((r) => r.id == key),
-      _ => -1,
-    };
-    return i < 0 ? null : rowsOf(list)[i];
-  }
+  /// The row of the catalog list [list] whose key is [key], [next] its second part where it has two; or
+  /// null.
+  static LwCatalogRow? find(String list, int key, [int next = 0]) => switch (list) {
+    'tags' => tags.where((r) => r.tag == key).firstOrNull,
+    'classes' => classes.where((r) => r.code == key && r.heap.value == next).firstOrNull,
+    'attributes' => attributes.where((r) => r.id == key && r.idSpace.value == next).firstOrNull,
+    'type_codes' => typeCodes.where((r) => r.code == key).firstOrNull,
+    'refnum_kinds' => refnumKinds.where((r) => r.code == key).firstOrNull,
+    'measure_flavors' => measureFlavors.where((r) => r.code == key).firstOrNull,
+    'primitives' => primitives.where((r) => r.id == key).firstOrNull,
+    _ => null,
+  };
 }
 
 /// The keys of [LwCatalog.tags], each the row of that list it names.
