@@ -1,5 +1,6 @@
-//! DRAFT: The rows of a table named at run time, as the C functions and the lazy tables pass them and an edit takes them.
+//! DRAFT: The rows of a table named at run time, as a document and the C functions give them and an edit takes them.
 
+const catalog_pool = @import("catalog/pool.zig");
 const declarations = @import("declarations.zig");
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
@@ -35,6 +36,13 @@ pub const Rows = struct {
         return many[0 .. @as(usize, r.count) * rowSize(t)];
     }
 };
+
+/// DRAFT: The rows of table `t` of `doc`, or the catalog's rows for a catalog table.
+pub fn rowsOf(doc: *const lw.Doc, t: Table) Rows {
+    if (t.layer() == .catalog) return catalog_pool.erasedRows(t);
+    const rows = doc.tables[t.id()] orelse return .{ .ptr = null, .count = 0 };
+    return .{ .ptr = if (rows.len == 0) null else rows.ptr, .count = storage.heldCount(doc, t) };
+}
 
 /// DRAFT: Replaces the stored table `t` of edit `e` with a copy of `rows`, rows of that table as bytes.
 /// `error.TooLarge` when they pass 4 GiB. A failed call leaves the edit as it was.

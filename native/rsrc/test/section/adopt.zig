@@ -55,7 +55,7 @@ test "type, map, data space and link sections become typed rows and are written 
     const slot = internal.storage.held(d, lw.DataSlot)[0];
     try testing.expectEqualSlices(u8, &dfds, d.bytes(slot.value));
     var marked: u32 = 0;
-    for (try d.rows(lw.Extent)) |x| marked += @intFromBool(x.table == .data_slot and x.row.index() == 0 and x.len == dfds.len and (x.field_index == .none or x.field_index == fieldOf(.data_slot, "value")));
+    for (d.rows(lw.Extent)) |x| marked += @intFromBool(x.table == .data_slot and x.row.index() == 0 and x.len == dfds.len and (x.field_index == .none or x.field_index == fieldOf(.data_slot, "value")));
     try testing.expectEqual(2, marked);
     const ht = internal.storage.held(d, lw.HeapTypeList)[0];
     try testing.expectEqual(5, ht.a);

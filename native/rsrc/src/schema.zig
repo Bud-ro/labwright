@@ -24,31 +24,6 @@ pub const no_table: u16 = std.math.maxInt(u16);
 /// DRAFT: a field index that has no value
 pub const no_field: u16 = std.math.maxInt(u16);
 
-/// DRAFT: What builds a derived table: the parse, with the stored tables, or one of the groups of tables
-/// that one call builds together.
-pub const Build = enum {
-    parse,
-    objects,
-    summary,
-    texts,
-    structures,
-    constants,
-    graph,
-    links,
-    type_views,
-    utf8,
-    coverage,
-    extents,
-    undecoded,
-};
-
-/// DRAFT: Where a table's rows come from and, for a derived table, what builds them.
-pub const Origin = union(Table.Layer) {
-    stored,
-    derived: Build,
-    catalog,
-};
-
 /// DRAFT: Which type pool the type indices and top-level positions of a table's rows count in.
 pub const TypesIn = enum {
     /// DRAFT: the rows hold none
@@ -68,8 +43,8 @@ pub fn Meta(R: type) type {
     return struct {
         /// DRAFT: The table whose rows these are.
         table: Table,
-        /// DRAFT: Where its rows come from and, for a derived table, what builds them.
-        layer: Origin,
+        /// DRAFT: Where its rows come from.
+        layer: Table.Layer,
         /// DRAFT: The fields that make the key `lw.Doc.find` matches, part 1 first.
         key: []const F = &.{},
         /// DRAFT: The fields the rows are in non-decreasing order of.

@@ -14,9 +14,8 @@ test "a text holding a high byte is read into UTF-8 bytes the pool gains past it
     defer gpa.free(image);
     const d = try parseBytes(image);
     defer d.deinit();
-    var before: usize = 0;
-    _ = internal.c.lw_pool(d, &before);
-    const texts = try d.rows(lw.Utf8Text);
+    const before = internal.storage.storedPool(d).len;
+    const texts = d.rows(lw.Utf8Text);
     var after: usize = 0;
     const pool = internal.c.lw_pool(d, &after).?;
     try testing.expectEqual(1, texts.len);
@@ -24,7 +23,7 @@ test "a text holding a high byte is read into UTF-8 bytes the pool gains past it
     try testing.expectEqual(before, texts[0].utf8.at);
     try testing.expectEqual(before + "Café".len, after);
     try testing.expectEqualStrings("Café", pool[texts[0].utf8.at..][0..texts[0].utf8.len]);
-    const summary = try d.rows(lw.Summary);
+    const summary = d.rows(lw.Summary);
     try testing.expectEqual(lw.Summary.TextEncodingBasis.detected, summary[0].text_encoding_basis);
     try testing.expectEqual(0, internal.c.lw_find(d, .utf8_text, @as(u64, summary[0].title.at) << 32 | summary[0].title.len));
     try testing.expectEqual(lw.schema.none, internal.c.lw_find(d, .utf8_text, @as(u64, summary[0].name.at) << 32 | summary[0].name.len));

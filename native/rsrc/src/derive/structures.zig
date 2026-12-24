@@ -7,7 +7,6 @@ const lw = @import("../labwright_rsrc.zig");
 const ObjectGraph = @import("ObjectGraph.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const none = schema.none;
 
 pub const no_default_frame = 255;
@@ -254,7 +253,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
                         } else {
                             row.text_form = .packed_text;
                             row.low = @bitCast(str.packed_value);
-                            row.text = .of(storage.packedText(c.doc, str.packed_value));
+                            row.text = .of(c.packedText(str.packed_value));
                         }
                     }
                 }

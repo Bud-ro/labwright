@@ -24,7 +24,7 @@ pub fn plan() void {
 fn classed(doc: *Doc, table: u16, row: u32) u64 {
     if (table >= Table.count or !reach[table] or table == Table.type_pool.id()) return 0;
     const info = law.rows.describe(table);
-    const all = doc.rowBytes(Table.of(table).?) catch law.oom();
+    const all = doc.rowBytes(Table.of(table).?);
     if (row >= all.len / info.row_size) return 0;
     const at = all[@as(usize, row) * info.row_size ..][0..info.row_size];
     var sum: u64 = 0;

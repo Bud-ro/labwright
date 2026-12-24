@@ -15,5 +15,5 @@ test "the Zig API's inner gives a document that the outer one owns" {
     defer d.deinit();
     const nested = d.inner(.of(1)) orelse return error.TestUnexpectedResult;
     try testing.expectEqual(nested, d.inner(.of(1)).?);
-    try testing.expectEqualStrings("inner", nested.bytes((try nested.rows(lw.Opaque))[0].bytes));
+    try testing.expectEqualStrings("inner", nested.bytes(nested.rows(lw.Opaque)[0].bytes));
 }

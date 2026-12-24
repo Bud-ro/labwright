@@ -1,7 +1,8 @@
-//! DRAFT: Reads an RSRC image into a new document. It checks the image's header, block list and name
-//! table, and fills `file` and `section`, with a `deviation` row wherever the file breaks a rule. Each
-//! section body is inflated when compressed, then framed as a heap, read as an inner file, or kept as
-//! `opaque` for `section/adopt.zig` to decode.
+//! DRAFT: Reads an RSRC image into a new document whose stored tables are filled and whose derived tables
+//! are not built. It checks the image's header, block list and name table, and fills `file` and
+//! `section`, with a `deviation` row wherever the file breaks a rule. Each section body is inflated when
+//! compressed, then framed as a heap, read as an inner file, or kept as `opaque` for `section/adopt.zig`
+//! to decode.
 
 const adopt = @import("../section/adopt.zig");
 const be16 = @import("../section/bytes.zig").be16;
@@ -9,6 +10,7 @@ const be32 = @import("../section/bytes.zig").be32;
 const Builder = @import("../Builder.zig");
 const heap = @import("../section/heap.zig");
 const lw = @import("../labwright_rsrc.zig");
+const png = @import("png.zig");
 const rules = @import("../rules.zig");
 const std = @import("std");
 const zlib = @import("zlib.zig");
@@ -84,6 +86,12 @@ const Scratch = struct {
 /// where the image starts in the bytes the caller was given.
 pub fn readImage(gpa: std.mem.Allocator, image: []const u8, wrapper: lw.File.Wrapper, image_at: u32) Error!*Doc {
     return readAtDepth(gpa, image, wrapper, image_at, 0);
+}
+
+/// DRAFT: Reads the RSRC image that the PNG image `file` carries into a new document, as `readImage` reads one.
+pub fn readPng(gpa: std.mem.Allocator, file: []const u8) (Error || error{NoFileInside})!*Doc {
+    const image = try png.embedded(file);
+    return readImage(gpa, image, .png, std.math.cast(u32, image.ptr - file.ptr) orelse return error.TooLarge);
 }
 
 fn readAtDepth(gpa: std.mem.Allocator, image: []const u8, wrapper: lw.File.Wrapper, image_at: u32, depth: u32) Error!*Doc {

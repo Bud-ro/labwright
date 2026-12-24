@@ -24,13 +24,13 @@ test "nodes hold their terminals in holder order, with direction, attach point a
     try h.end();
     const d = try image(h.b.items, null);
     defer d.deinit();
-    const ns = try d.rows(lw.Node);
-    const ts = try d.rows(lw.Terminal);
-    const objects = try d.rows(lw.Object);
+    const ns = d.rows(lw.Node);
+    const ts = d.rows(lw.Terminal);
+    const objects = d.rows(lw.Object);
     try testing.expectEqual(2, ns.len);
     try testing.expectEqual(lw.Node.Kind.primitive, ns[0].kind);
     try testing.expect(ns[0].what.is(add_id));
-    const fs = try d.rows(lw.Frame);
+    const fs = d.rows(lw.Frame);
     try testing.expectEqual(1, fs.len);
     try testing.expect(fs[0].structure == .none);
     try testing.expectEqual(2, fs[0].object.at(objects).oid);
@@ -90,8 +90,8 @@ test "a shift register pairs its sides, and a loop condition without the stop bi
     try h.end();
     const d = try image(h.b.items, null);
     defer d.deinit();
-    const ts = try d.rows(lw.Terminal);
-    const objects = try d.rows(lw.Object);
+    const ts = d.rows(lw.Terminal);
+    const objects = d.rows(lw.Object);
     var by_oid: [128]u32 = @splat(none);
     for (ts, 0..) |t, i| by_oid[t.object.at(objects).oid] = @intCast(i);
     try testing.expectEqual(lw.Terminal.Role.shift_left, ts[by_oid[72]].role);
@@ -144,8 +144,8 @@ test "a shift register finds the left side its right side names, and each side n
     try h.end();
     const d = try image(h.b.items, null);
     defer d.deinit();
-    const ts = try d.rows(lw.Terminal);
-    const objects = try d.rows(lw.Object);
+    const ts = d.rows(lw.Terminal);
+    const objects = d.rows(lw.Object);
     const left_outer = terminalByOid(ts, objects, 72);
     const left_inner = terminalByOid(ts, objects, 73);
     try testing.expectEqual(lw.Terminal.Role.shift_left, ts[left_outer].role);
@@ -153,7 +153,7 @@ test "a shift register finds the left side its right side names, and each side n
     try testing.expect(ts[left_inner].pair.is(terminalByOid(ts, objects, 74)));
     try testing.expectEqual(76, ts[left_outer].border.get(objects).?.oid);
     try testing.expectEqual(77, ts[terminalByOid(ts, objects, 74)].border.get(objects).?.oid);
-    const fs = try d.rows(lw.Frame);
+    const fs = d.rows(lw.Frame);
     try testing.expectEqual(71, ts[left_inner].frame.at(fs).object.at(objects).oid);
     try testing.expectEqual(2, ts[left_outer].frame.at(fs).object.at(objects).oid);
 }
@@ -200,11 +200,11 @@ test "a node inside a node's own frame lies in the frame around that node; label
     try h.end();
     const d = try image(h.b.items, null);
     defer d.deinit();
-    const ns = try d.rows(lw.Node);
-    const ws = try d.rows(lw.Wire);
-    const rs = try d.rows(lw.CaseRange);
-    const fs = try d.rows(lw.Frame);
-    const objects = try d.rows(lw.Object);
+    const ns = d.rows(lw.Node);
+    const ws = d.rows(lw.Wire);
+    const rs = d.rows(lw.CaseRange);
+    const fs = d.rows(lw.Frame);
+    const objects = d.rows(lw.Object);
     var xnode_row: u32 = none;
     for (ns, 0..) |n, i| {
         if (n.object.at(objects).oid == 60) xnode_row = @intCast(i);
@@ -260,9 +260,9 @@ test "an in-place element border node stands for the array terminal it works on"
     try h.end();
     const d = try image(h.b.items, null);
     defer d.deinit();
-    const ns = try d.rows(lw.Node);
-    const ts = try d.rows(lw.Terminal);
-    const objects = try d.rows(lw.Object);
+    const ns = d.rows(lw.Node);
+    const ts = d.rows(lw.Terminal);
+    const objects = d.rows(lw.Object);
     var borders: u32 = 0;
     for (ns) |n| {
         if (n.kind != .border) continue;

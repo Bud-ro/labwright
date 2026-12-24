@@ -53,6 +53,7 @@ enum LwStatus {
   /// The bytes begin as an RSRC file, or a PNG image that carries one, but what follows does not hold
   /// together: an offset or count points where nothing can be, or a checksum does not match.
   ///
+  /// [LwEdit.commit]: new tables that pass its check but from which the derived tables cannot be built.
   /// [LwDocument.emit]: stored tables that do not describe a file, which no document from
   /// [LwDocument.parse] or [LwEdit.commit] has.
   damaged(8),

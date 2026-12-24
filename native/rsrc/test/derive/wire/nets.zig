@@ -40,14 +40,14 @@ test "wires that leave one terminal carry one net, and a selector's strip is pai
     try h.end();
     const d = try image(h.b.items, null);
     defer d.deinit();
-    const ws = try d.rows(lw.Wire);
+    const ws = d.rows(lw.Wire);
     try testing.expectEqual(2, ws.len);
     try testing.expectEqual(0, ws[0].net);
     try testing.expectEqual(ws[0].net, ws[1].net);
     try testing.expectEqual(ws[0].net_type, ws[1].net_type);
     try testing.expectEqual(lw.Wire.NetFlags{}, ws[0].net_flags);
-    const objects = try d.rows(lw.Object);
-    const ds = try d.rows(lw.Draw);
+    const objects = d.rows(lw.Object);
+    const ds = d.rows(lw.Draw);
     var strip: ?usize = null;
     var text: ?usize = null;
     var node: ?usize = null;

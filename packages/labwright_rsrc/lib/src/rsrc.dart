@@ -264,20 +264,12 @@ final class LwDocument with _LwDocumentTables {
   Uint8List? _pool;
   final List<LwRows?> _tables = List.filled(LwTable.values.length, null);
 
-  /// The bytes every span of the document's rows points into. Reading a derived table may lengthen the
-  /// pool; this getter then gives the longer pool, but a list obtained from it earlier keeps its length and may
-  /// not reach the spans of the new rows.
+  /// The bytes every span of the document's rows points into.
   Uint8List get pool => _pool ??= _poolOf(_live);
 
   @override
   T _table<T extends LwRows>(LwTable table, int rowSize, T Function(LwDocument, _Rows) make) =>
-      (_tables[table.index] ??= () {
-            final rows = make(this, _rowsOf(_live, table, rowSize));
-            lwPool(_doc, _scratch.cast());
-            if (_scratch.value != _pool?.length) _pool = null;
-            return rows;
-          }())
-          as T;
+      (_tables[table.index] ??= make(this, _rowsOf(_live, table, rowSize))) as T;
 
   Pointer<LwDocHandle> get _live {
     if (_doc == nullptr) throw StateError('the document has been disposed');

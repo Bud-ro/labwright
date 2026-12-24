@@ -68,7 +68,7 @@ fn replaceWithOwnRows(ctx: *Ctx, base: Image, tables: []const u16) void {
     defer e.deinit();
     for (tables) |id| {
         const t = Table.of(id).?;
-        const data = doc.rowBytes(t) catch law.oom();
+        const data = doc.rowBytes(t);
         internal.erased.replace(&e, t, data) catch |err| switch (err) {
             error.OutOfMemory => law.oom(),
             error.TooLarge => return ctx.fail(t, lw.schema.none, "the identity edit is not taken", .{}),
@@ -79,6 +79,7 @@ fn replaceWithOwnRows(ctx: *Ctx, base: Image, tables: []const u16) void {
     const out = e.commit(&refusal) catch |err| switch (err) {
         error.OutOfMemory => law.oom(),
         error.Refused => return ctx.fail(.file, 0, "the identity edit of {s} is refused under rule {d} at {d}[{d}]", .{ what, @backingInt(refusal.rule), @backingInt(refusal.table), refusal.row }),
+        error.TooLarge, error.Damaged => return ctx.fail(.file, 0, "the identity edit of {s} fails to build: {s}", .{ what, @errorName(err) }),
     };
     defer out.deinit();
     const again = Image.of(ctx, out) orelse return ctx.fail(.file, 0, "the identity edit of {s} does not emit", .{what});
@@ -94,7 +95,7 @@ fn identityKeepsBytes(ctx: *Ctx) void {
     var all: [Table.stored_count]u16 = undefined;
     var filled: usize = 0;
     for (0..Table.stored_count) |raw| {
-        if ((doc.rowBytes(Table.of(@intCast(raw)).?) catch law.oom()).len == 0) continue;
+        if (doc.rowBytes(Table.of(@intCast(raw)).?).len == 0) continue;
         all[filled] = @intCast(raw);
         filled += 1;
     }
@@ -137,6 +138,10 @@ fn resizedOpaque(ctx: *Ctx) void {
             error.OutOfMemory => law.oom(),
             error.Refused => {
                 ctx.fail(.section, k, "a {s} body is refused under rule {d}", .{ @tagName(how), @backingInt(refusal.rule) });
+                continue;
+            },
+            error.TooLarge, error.Damaged => {
+                ctx.fail(.section, k, "a {s} body fails to build: {s}", .{ @tagName(how), @errorName(err) });
                 continue;
             },
         };

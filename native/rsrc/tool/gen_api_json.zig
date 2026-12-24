@@ -351,7 +351,6 @@ fn writeTable(c: Ctx, comptime t: Table) !void {
         shift += bits;
     }
     try j.endArray();
-    try c.field("build_group", comptime groupOf(t));
     try writeFields(c, row_name, m.row, m);
     try j.endObject();
 }
@@ -425,11 +424,6 @@ fn writeSimple(c: Ctx, comptime name: []const u8, comptime kind: []const u8) !vo
         }
     }
     try j.endObject();
-}
-
-fn groupOf(comptime t: Table) ?usize {
-    for (declarations.build_groups, 0..) |group, i| for (group) |x| if (x == t) return i;
-    return null;
 }
 
 fn handleOut(P: type) bool {
@@ -522,14 +516,6 @@ fn writeMinified(g: *gen.Gen) !void {
         }
         try j.endArray();
     }
-    try j.objectField("build_groups");
-    try j.beginArray();
-    for (comptime declarations.build_groups) |group| {
-        try j.beginArray();
-        for (group) |t| try j.write(@tagName(t));
-        try j.endArray();
-    }
-    try j.endArray();
     try j.objectField("tables");
     try j.beginArray();
     inline for (@typeInfo(Table).@"enum".field_names) |t| try writeTable(c, @field(Table, t));

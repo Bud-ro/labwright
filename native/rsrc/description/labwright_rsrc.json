@@ -20,8 +20,6 @@
   {"kind":"scalar","name":"TypeCodeKey"},
   {"kind":"scalar","name":"ClassCodeKey"},
   {"kind":"heading","name":"contracts"},
-  {"kind":"heading","name":"reading"},
-  {"kind":"groups","name":"build_groups"},
   {"kind":"heading","name":"writing"},
   {"kind":"enum","name":"EmitForm"},
   {"kind":"heading","name":"editing"},
@@ -212,8 +210,7 @@
   {"kind":"function","name":"lw_edit_abort"}
  ],
  "headings": [
-  {"name":"contracts","title":"Contracts","body":"These rules hold for every function below; a function's comment adds only what is its own.\n\nOut-parameters. On success a function writes every out-parameter it was given. On failure it sets an out-parameter that receives a document or an edit to null, and leaves the others unchanged unless its comment says otherwise.\n\nNull pointers. A null pointer where a function needs one is LW_STATUS_BAD_ARGUMENT. A function that returns no status says what it returns instead. lw_free and lw_edit_abort do nothing with a null pointer.\n\nOwnership. lw_parse, lw_parse_png and lw_edit_commit give a new document that belongs to the caller, its one owner, who frees it with lw_free once nothing uses it. Nothing counts its users: the owner decides when it is done. Every pointer obtained from a document (its rows, its pool, an inner document from lw_inner) stays valid until the document is freed, and is invalid after. An inner document belongs to the document that holds it and is never freed on its own. Catalog rows and the catalog pool are static: they stay valid for the life of the process.\n\nThreading. Every function may be called from any thread. Any number of threads may read one document at the same time, including first calls that build a derived table: one thread builds it and the others wait for it. lw_free must not be called while any thread still uses the document or anything obtained from it; the owner waits for every reader to finish first. An lw_edit must be used by one thread at a time.\n\nMemory. lw_parse, lw_parse_png, lw_emit and the edit functions return LW_STATUS_OUT_OF_MEMORY when memory runs out. lw_rows, lw_find and lw_pool return no status. When building a derived table fails for them, because memory runs out, a table or pool would pass 4 GiB, or the stored tables do not describe a file, they end the process with a message on standard error. They never return a partial or empty table in place of a table they could not build.\n\nCost. lw_parse and lw_parse_png read every stored table. A derived table is built by the first call that needs it and kept for the life of the document; lw_rows says which tables are built together. lw_find scans the table row by row."},
-  {"name":"reading","title":"Reading","body":""},
+  {"name":"contracts","title":"Contracts","body":"These rules hold for every function below; a function's comment adds only what is its own.\n\nOut-parameters. On success a function writes every out-parameter it was given. On failure it sets an out-parameter that receives a document or an edit to null, and leaves the others unchanged unless its comment says otherwise.\n\nNull pointers. A null pointer where a function needs one is LW_STATUS_BAD_ARGUMENT. A function that returns no status says what it returns instead. lw_free and lw_edit_abort do nothing with a null pointer.\n\nOwnership. lw_parse, lw_parse_png and lw_edit_commit give a new document that belongs to the caller, its one owner, who frees it with lw_free once nothing uses it. Nothing counts its users: the owner decides when it is done. Every pointer obtained from a document (its rows, its pool, an inner document from lw_inner) stays valid until the document is freed, and is invalid after. An inner document belongs to the document that holds it and is never freed on its own. Catalog rows and the catalog pool are static: they stay valid for the life of the process.\n\nThreading. Every function may be called from any thread. A document does not change once lw_parse, lw_parse_png or lw_edit_commit has given it, so any number of threads may read one document at the same time. lw_free must not be called while any thread still uses the document or anything obtained from it; the owner waits for every reader to finish first. An lw_edit must be used by one thread at a time.\n\nMemory. lw_parse, lw_parse_png, lw_emit and the edit functions return LW_STATUS_OUT_OF_MEMORY when memory runs out. lw_rows, lw_pool, lw_find and lw_inner allocate nothing.\n\nCost. lw_parse and lw_parse_png read every stored table and build every derived table, of the document and of each document inside it, before they return; lw_edit_commit does the same for the new document. lw_rows, lw_pool and lw_inner only look up what is built. lw_find scans the table row by row."},
   {"name":"writing","title":"Writing","body":""},
   {"name":"editing","title":"Editing","body":""},
   {"name":"tables","title":"Tables","body":""},
@@ -263,7 +260,7 @@
     {"name":"invalid_edit","c_name":"LW_STATUS_INVALID_EDIT","value":5,"doc":{"summary":"lw_edit_commit: the new tables do not describe a file, as the lw_refusal says; lw_edit_table: a table that is not stored","body":""},"role_unknown":false},
     {"name":"no_file_inside","c_name":"LW_STATUS_NO_FILE_INSIDE","value":6,"doc":{"summary":"the bytes are a PNG image that carries no RSRC file","body":""},"role_unknown":false},
     {"name":"truncated","c_name":"LW_STATUS_TRUNCATED","value":7,"doc":{"summary":"the bytes begin as an RSRC file or a PNG image but end before the end they give themselves; bytes that are a non-empty proper prefix of the six-byte RSRC magic are truncated too","body":""},"role_unknown":false},
-    {"name":"damaged","c_name":"LW_STATUS_DAMAGED","value":8,"doc":{"summary":"the bytes begin as an RSRC file, or a PNG image that carries one, but what follows does not hold together: an offset or count points where nothing can be, or a checksum does not match. lw_emit: stored tables that do not describe a file, which no document from lw_parse or lw_edit_commit has","body":""},"role_unknown":false},
+    {"name":"damaged","c_name":"LW_STATUS_DAMAGED","value":8,"doc":{"summary":"the bytes begin as an RSRC file, or a PNG image that carries one, but what follows does not hold together: an offset or count points where nothing can be, or a checksum does not match. lw_edit_commit: new tables that pass its check but from which the derived tables cannot be built. lw_emit: stored tables that do not describe a file, which no document from lw_parse or lw_edit_commit has","body":""},"role_unknown":false},
     {"name":"bad_argument","c_name":"LW_STATUS_BAD_ARGUMENT","value":9,"doc":{"summary":"a null pointer where one is needed, or a value the function does not take: see the function","body":""},"role_unknown":false}
    ]
   },
@@ -1675,7 +1672,6 @@
    ]
   }
  ],
- "build_groups": [["object","reference"],["summary"],["object_text","label","text_run"],["structure","frame","case_range"],["constant","derived_word"],["node","terminal","wire","wire_end","wire_segment","control","draw","derived_text"],["link_name","link_path"],["type_view","type_member"],["utf8_text"],["coverage"],["extent"],["undecoded_range"]],
  "tables": [
   {
    "name": "file",
@@ -1691,7 +1687,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"kind","offset":0,"size":4,"type":{"kind":"fourcc","c_type":"lw_fourcc"},"doc":{"summary":"what the file is: LVIN a VI, LVCC a control, LVAR a library, LMNU a menu","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"creator","offset":4,"size":4,"type":{"kind":"fourcc","c_type":"lw_fourcc"},"doc":{"summary":"the program that wrote the file, as the header names it","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -1717,7 +1712,6 @@
     {"field":"id","shift":0,"bits":32,"as":"integer"},
     {"field":"tag","shift":32,"bits":32,"as":"integer"}
    ],
-   "build_group": null,
    "fields": [
     {"name":"tag","offset":0,"size":4,"type":{"kind":"key","table":"tag","bits":32,"fourcc":true,"c_type":"lw_fourcc"},"doc":{"summary":"the section tag, which its block shares","body":""},"index":0,"key_part":2,"sorted":false,"role_unknown":false},
     {"name":"id","offset":4,"size":4,"type":{"kind":"int","bits":32,"signed":true,"c_type":"int32_t"},"doc":{"summary":"the section's id within its block","body":""},"index":1,"key_part":1,"sorted":false,"role_unknown":false},
@@ -1743,7 +1737,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"bytes","offset":0,"size":8,"type":{"kind":"span","span":"undecoded","pool":"document","c_type":"lw_span"},"doc":{"summary":"the section's body","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false}
    ]
@@ -1762,7 +1755,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"rule","offset":0,"size":2,"type":{"kind":"enum","name":"Rule","c_type":"lw_rule"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"table","offset":2,"size":2,"type":{"kind":"table","c_type":"lw_table"},"doc":{"summary":"the table of the row the rule applies to","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -1784,7 +1776,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"value","offset":0,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"one number of a list that a row owns","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false}
    ]
@@ -1803,7 +1794,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"text","offset":0,"size":8,"type":{"kind":"span","span":"text","pool":"document","c_type":"lw_span"},"doc":{"summary":"one text of a list that a row owns","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false}
    ]
@@ -1822,7 +1812,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"records","offset":4,"size":8,"type":{"kind":"run","table":"record"},"doc":{"summary":"its records, in file order","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -1843,7 +1832,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"end","offset":0,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"one past the last row inside its scope; its own row + 1 when it opens none","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"id","offset":4,"size":2,"type":{"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"},"doc":{"summary":"its id: 10 bits, the page in bits 8 and 9.","body":"The row of LW_T_ATTRIBUTE that documents it has the key (space << 16) | id, where space is the lw_id_space of the record's shape and flags, as the description's selector of this field gives it; an LW_RECORD_SHAPE_OBJECT record's id is documented in none"},"index":1,"key_part":0,"sorted":false,"role_unknown":false,"selector":{"field":"shape","cases":[{"value":0,"mask":4294967295,"when":"object","also":null,"is":{"kind":"int"}},{"value":3,"mask":4294967295,"when":"bytes","also":{"field":"flags","value":8,"mask":8,"when":"opcode"},"is":{"kind":"code","table":"attribute","next_part":1}},{"value":3,"mask":4294967295,"when":"bytes","also":null,"is":{"kind":"code","table":"attribute","next_part":0}},{"value":2,"mask":4294967295,"when":"number","also":null,"is":{"kind":"code","table":"attribute","next_part":0}},{"value":4,"mask":4294967295,"when":"reference","also":null,"is":{"kind":"code","table":"attribute","next_part":2}},{"value":1,"mask":4294967295,"when":"list","also":null,"is":{"kind":"code","table":"attribute","next_part":3}},{"value":5,"mask":4294967295,"when":"token","also":null,"is":{"kind":"code","table":"attribute","next_part":4}}],"otherwise":"nothing"}},
@@ -1867,7 +1855,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"value","offset":0,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"a number or an oid","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"kind","offset":4,"size":4,"type":{"kind":"enum","name":"ItemKind","c_type":"lw_item_kind"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false}
@@ -1887,7 +1874,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"types","offset":4,"size":8,"type":{"kind":"run","table":"type"},"doc":{"summary":"its types, in pool order","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -1910,7 +1896,6 @@
    "placed_fields": true,
    "types_in": "owner",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"code","offset":0,"size":1,"type":{"kind":"key","table":"type_code","bits":8,"fourcc":false,"c_type":"lw_type_code_key"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"flags","offset":1,"size":1,"type":{"kind":"int","bits":8,"signed":false,"c_type":"uint8_t"},"doc":{"summary":"the flag byte, without the has-label bit, which has_label holds","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -1940,7 +1925,6 @@
    "placed_fields": false,
    "types_in": "pool_field",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"form","offset":4,"size":4,"type":{"kind":"enum","name":"TypeMapForm","c_type":"lw_type_map_form"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -1963,7 +1947,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"type_index","offset":0,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"LW_TYPE_MAP_FORM_INDEXED: a top-level position, counted from 1, always the map's first_position plus the entry's place in the map.","body":"LW_TYPE_MAP_FORM_INLINE: a type index, counted from 0"},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"flags","offset":4,"size":4,"type":{"kind":"flags","name":"TypeMapFlags","c_type":"lw_type_map_flags"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false}
@@ -1983,7 +1966,6 @@
    "placed_fields": true,
    "types_in": "document",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"form","offset":4,"size":4,"type":{"kind":"enum","name":"HeapTypeListForm","c_type":"lw_heap_type_list_form"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2008,7 +1990,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"slots","offset":4,"size":8,"type":{"kind":"run","table":"data_slot"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2029,7 +2010,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"entry","offset":0,"size":4,"type":{"kind":"row","table":"type_map_entry","optional":false,"c_type":"lw_type_map_entry_row"},"doc":{"summary":"the entry it is the value of","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"rest","offset":4,"size":8,"type":{"kind":"span","span":"undecoded","pool":"document","c_type":"lw_span"},"doc":{"summary":"the bytes between the previous value and this one","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2050,7 +2030,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"version","offset":4,"size":2,"type":{"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2076,7 +2055,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"kind","offset":0,"size":4,"type":{"kind":"fourcc","c_type":"lw_fourcc"},"doc":{"summary":"the link's kind, such as IUVI for a VI the file calls","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"parts","offset":4,"size":8,"type":{"kind":"run","table":"link_part"},"doc":{"summary":"its whole body, in file order","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false}
@@ -2096,7 +2074,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"kind","offset":0,"size":2,"type":{"kind":"enum","name":"LinkPartKind","c_type":"lw_link_part_kind"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"slot","offset":2,"size":2,"type":{"kind":"enum","name":"LinkSlot","c_type":"lw_link_slot"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2120,7 +2097,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"form","offset":4,"size":4,"type":{"kind":"enum","name":"TextForm","c_type":"lw_text_form"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2146,7 +2122,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"form","offset":4,"size":4,"type":{"kind":"enum","name":"NumberForm","c_type":"lw_number_form"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2170,7 +2145,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"word","offset":0,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"the first word.","body":"LW_NUMBER_FORM_RECORDS: never less than the previous record's. LW_NUMBER_FORM_SCOPES: the word after the lead; zero after LW_NUMBER_SCOPE_CLOSE"},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"unknown_4","offset":4,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"LW_NUMBER_FORM_RECORDS: the second word.","body":"LW_NUMBER_FORM_SCOPES: zero"},"index":1,"key_part":0,"sorted":false,"role_unknown":true},
@@ -2193,7 +2167,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"form","offset":4,"size":4,"type":{"kind":"enum","name":"DigestForm","c_type":"lw_digest_form"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2218,7 +2191,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"version","offset":4,"size":4,"type":{"kind":"version_word","c_type":"lw_version_word"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2243,7 +2215,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"version","offset":4,"size":4,"type":{"kind":"version_word","c_type":"lw_version_word"},"doc":{"summary":"the version that saved the record, with a patch digit of 0.","body":"It is not the full version that saved the file, which the row lw_summary.version_row names holds"},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2293,7 +2264,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"format_version","offset":4,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2324,7 +2294,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"version","offset":4,"size":2,"type":{"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2349,7 +2318,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"name_offset","offset":0,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"where its name lies, from the start of the body; 0 when it has none","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"size","offset":4,"size":2,"type":{"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"},"doc":{"summary":"the point size; 0x8000 when unset","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2376,7 +2344,6 @@
    "placed_fields": true,
    "types_in": "document",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"form","offset":4,"size":4,"type":{"kind":"enum","name":"TypeRefForm","c_type":"lw_type_ref_form"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2399,7 +2366,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"depth","offset":4,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"bits per pixel: 8, 4 or 1","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2420,7 +2386,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"form","offset":4,"size":4,"type":{"kind":"enum","name":"ImageForm","c_type":"lw_image_form"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2454,7 +2419,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"form","offset":4,"size":4,"type":{"kind":"enum","name":"PictureForm","c_type":"lw_picture_form"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2489,7 +2453,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"type","offset":0,"size":4,"type":{"kind":"fourcc","c_type":"lw_fourcc"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"data","offset":4,"size":8,"type":{"kind":"span","span":"bytes","pool":"document","c_type":"lw_span"},"doc":{"summary":"the chunk's data; the file holds its checksum","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false}
@@ -2509,7 +2472,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"form","offset":4,"size":4,"type":{"kind":"enum","name":"CodeForm","c_type":"lw_code_form"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2546,7 +2508,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"offset","offset":0,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"where it begins in the section","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"bytes","offset":4,"size":8,"type":{"kind":"span","span":"classed","pool":"document","c_type":"lw_span"},"doc":{"summary":"machine code and data for the section's architecture","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2567,7 +2528,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"unknown_0","offset":0,"size":2,"type":{"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":true},
     {"name":"unknown_2","offset":2,"size":2,"type":{"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":true},
@@ -2588,7 +2548,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"unknown_0","offset":0,"size":2,"type":{"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"},"doc":{"summary":"the first half-word.","body":"In i386 sections, a fixup whose unknown_0 is 2 lies right after a byte 0xE8, the x86 call opcode"},"index":0,"key_part":0,"sorted":false,"role_unknown":true},
     {"name":"region","offset":2,"size":2,"type":{"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"},"doc":{"summary":"the region the place lies in: its place among the section's regions, counted from 0","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2610,7 +2569,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"form","offset":4,"size":4,"type":{"kind":"enum","name":"TagStoreForm","c_type":"lw_tag_store_form"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2634,7 +2592,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"name","offset":0,"size":8,"type":{"kind":"span","span":"text","pool":"document","c_type":"lw_span"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"variant","offset":8,"size":4,"type":{"kind":"row","table":"variant","optional":true,"c_type":"lw_variant_row"},"doc":{"summary":"the value, when the reader frames it; otherwise LW_NONE","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2655,7 +2612,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"version","offset":4,"size":4,"type":{"kind":"version_word","c_type":"lw_version_word"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2681,7 +2637,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"version","offset":0,"size":8,"type":{"kind":"span","span":"text","pool":"document","c_type":"lw_span"},"doc":{"summary":"the version, in ASCII, before the carriage return","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"class_name_parts","offset":8,"size":8,"type":{"kind":"run","table":"text"},"doc":{"summary":"the parts of the qualified name of its class","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2715,7 +2670,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"class_name_parts","offset":0,"size":8,"type":{"kind":"run","table":"text"},"doc":{"summary":"the parts of the qualified name of its class","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"class_major","offset":8,"size":2,"type":{"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2756,7 +2710,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"zero_0","offset":4,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":true},
@@ -2802,7 +2755,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"bounds_left","offset":4,"size":4,"type":{"kind":"int","bits":32,"signed":true,"c_type":"int32_t"},"doc":{"summary":"the left of the bounds, in device units","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2844,7 +2796,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"type","offset":0,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"rest","offset":4,"size":8,"type":{"kind":"span","span":"undecoded","pool":"document","c_type":"lw_span"},"doc":{"summary":"the part of the record's parameters that is not read","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2868,7 +2819,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"unknown_8","offset":4,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":true},
@@ -2908,7 +2858,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"records","offset":4,"size":8,"type":{"kind":"run","table":"record"},"doc":{"summary":"the records of the stream","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2930,7 +2879,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"unknown_0","offset":4,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":true},
@@ -2954,7 +2902,6 @@
    "placed_fields": true,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"id","offset":0,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"the id of the UCRF section that holds the member; the member is the row of LW_T_SECTION whose key is the tag UCRF (0x55435246) and this id","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"kind","offset":4,"size":4,"type":{"kind":"fourcc","c_type":"lw_fourcc"},"doc":{"summary":"the member's kind, as lw_file.kind gives it for a member that is a file","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -2981,7 +2928,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"at","offset":4,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"an offset in the section's inflated body, as lw_fault_reason says; otherwise 0","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3004,7 +2950,6 @@
    "key_packing": [
     {"field":"oid","shift":0,"bits":32,"as":"integer"}
    ],
-   "build_group": 0,
    "fields": [
     {"name":"oid","offset":0,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"","body":""},"index":0,"key_part":1,"sorted":false,"role_unknown":false},
     {"name":"record","offset":4,"size":4,"type":{"kind":"row","table":"record","optional":false,"c_type":"lw_record_row"},"doc":{"summary":"the record that opens it","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3038,7 +2983,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 0,
    "fields": [
     {"name":"owner","offset":0,"size":4,"type":{"kind":"row","table":"object","optional":false,"c_type":"lw_object_row"},"doc":{"summary":"the object that refers","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"record","offset":4,"size":4,"type":{"kind":"row","table":"record","optional":false,"c_type":"lw_record_row"},"doc":{"summary":"the record that refers","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3061,7 +3005,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 10,
    "fields": [
     {"name":"table","offset":0,"size":2,"type":{"kind":"table","c_type":"lw_table"},"doc":{"summary":"the table of the stored row","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"field_index","offset":2,"size":2,"type":{"kind":"nullable","bits":16,"c_type":"uint16_t"},"doc":{"summary":"the field's index among the fields of the row, as the description numbers them, or LW_NO_FIELD for the row as a whole","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3084,7 +3027,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 5,
    "fields": [
     {"name":"object","offset":0,"size":4,"type":{"kind":"row","table":"object","optional":false,"c_type":"lw_object_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":true,"role_unknown":false},
     {"name":"kind","offset":4,"size":4,"type":{"kind":"enum","name":"NodeKind","c_type":"lw_node_kind"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3115,7 +3057,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 5,
    "fields": [
     {"name":"object","offset":0,"size":4,"type":{"kind":"row","table":"object","optional":false,"c_type":"lw_object_row"},"doc":{"summary":"the terminal's object, the one wire ends name","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"node","offset":4,"size":4,"type":{"kind":"row","table":"node","optional":false,"c_type":"lw_node_row"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":true,"role_unknown":false},
@@ -3151,7 +3092,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 5,
    "fields": [
     {"name":"object","offset":0,"size":4,"type":{"kind":"row","table":"object","optional":false,"c_type":"lw_object_row"},"doc":{"summary":"its signal object, which stands for the whole wire; the wire objects (class 0x1d) under it hold its parts","body":""},"index":0,"key_part":0,"sorted":true,"role_unknown":false},
     {"name":"type_code","offset":4,"size":1,"type":{"kind":"key","table":"type_code","bits":8,"fourcc":false,"c_type":"lw_type_code_key"},"doc":{"summary":"the type code the wire records.","body":"For a scalar code, type_code and `dimensions` describe the whole type"},"index":1,"key_part":0,"sorted":false,"role_unknown":false,"selector":{"field":"flags","cases":[{"value":1,"mask":1,"when":"has_type_code","also":null,"is":{"kind":"code","table":"type_code"}}],"otherwise":"nothing"}},
@@ -3189,7 +3129,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 5,
    "fields": [
     {"name":"wire","offset":0,"size":4,"type":{"kind":"row","table":"wire","optional":false,"c_type":"lw_wire_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"terminal","offset":4,"size":4,"type":{"kind":"row","table":"terminal","optional":true,"c_type":"lw_terminal_row"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3219,7 +3158,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 5,
    "fields": [
     {"name":"from","offset":0,"size":8,"type":{"kind":"array","element":{"kind":"int","bits":32,"signed":true,"c_type":"int32_t"},"names":["x","y"]},"doc":{"summary":"in diagram coordinates","body":""},"index":0,"indices":[0,1],"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"to","offset":8,"size":8,"type":{"kind":"array","element":{"kind":"int","bits":32,"signed":true,"c_type":"int32_t"},"names":["x","y"]},"doc":{"summary":"in diagram coordinates","body":""},"index":2,"indices":[2,3],"key_part":0,"sorted":false,"role_unknown":false},
@@ -3241,7 +3179,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 3,
    "fields": [
     {"name":"object","offset":0,"size":4,"type":{"kind":"row","table":"object","optional":false,"c_type":"lw_object_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":true,"role_unknown":false},
     {"name":"kind","offset":4,"size":4,"type":{"kind":"enum","name":"StructureKind","c_type":"lw_structure_kind"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3265,7 +3202,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 3,
    "fields": [
     {"name":"object","offset":0,"size":4,"type":{"kind":"row","table":"object","optional":false,"c_type":"lw_object_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"structure","offset":4,"size":4,"type":{"kind":"row","table":"structure","optional":true,"c_type":"lw_structure_row"},"doc":{"summary":"the structure it is a frame of; LW_NONE for the top frame of a diagram, which every diagram has","body":""},"index":1,"key_part":0,"sorted":true,"role_unknown":false},
@@ -3288,7 +3224,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 3,
    "fields": [
     {"name":"low","offset":0,"size":4,"type":{"kind":"int","bits":32,"signed":true,"c_type":"int32_t"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"high","offset":4,"size":4,"type":{"kind":"int","bits":32,"signed":true,"c_type":"int32_t"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3314,7 +3249,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 4,
    "fields": [
     {"name":"object","offset":0,"size":4,"type":{"kind":"row","table":"object","optional":true,"c_type":"lw_object_row"},"doc":{"summary":"the object it belongs to, or LW_NONE:\n1. a diagram constant: the constant node's object, which has no bounds; exactly one of its children has bounds;\n2. a control's default value: the control's data container, lw_control.object;\n3. the k-th member of a cluster that has an object: the object named by the k-th reference of the member list (0x55) of the cluster's first cluster display (class 0x53);\n4. an element of an array, or a member of a cluster that has no object: LW_NONE","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"type","offset":4,"size":4,"type":{"kind":"row","table":"type","optional":true,"c_type":"lw_type_row"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3350,7 +3284,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 5,
    "fields": [
     {"name":"object","offset":0,"size":4,"type":{"kind":"row","table":"object","optional":false,"c_type":"lw_object_row"},"doc":{"summary":"its data container","body":""},"index":0,"key_part":0,"sorted":true,"role_unknown":false},
     {"name":"display","offset":4,"size":4,"type":{"kind":"row","table":"object","optional":true,"c_type":"lw_object_row"},"doc":{"summary":"the object that draws it, or LW_NONE.","body":"Its description and tip strip (LW_OBJECT_TEXT_KIND_HELP, LW_OBJECT_TEXT_KIND_TIP) are rows of this object, never of `object`"},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3381,7 +3314,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 5,
    "fields": [
     {"name":"object","offset":0,"size":4,"type":{"kind":"row","table":"object","optional":false,"c_type":"lw_object_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"flags","offset":4,"size":4,"type":{"kind":"flags","name":"DrawFlags","c_type":"lw_draw_flags"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3407,7 +3339,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 4,
    "fields": [
     {"name":"value","offset":0,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"one number of a list that a row owns","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false}
    ]
@@ -3426,7 +3357,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 5,
    "fields": [
     {"name":"text","offset":0,"size":8,"type":{"kind":"span","span":"text","pool":"document","c_type":"lw_span"},"doc":{"summary":"one text of a list that a row owns","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false}
    ]
@@ -3445,7 +3375,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 6,
    "fields": [
     {"name":"texts","offset":0,"size":8,"type":{"kind":"run","table":"text"},"doc":{"summary":"the parts of the name, outermost first; none when the link has no name.","body":"For a link of kind DyOM: the name of the LabVIEW class, whose last part is the last component of the link's path, a name ending in .lvclass; where the link has no name, that component names the class. The method's name is the LW_LINK_PART_KIND_TEXT part of slot LW_LINK_SLOT_MEMBER_NAME, which equals the label of the node that calls it"},"index":0,"key_part":0,"sorted":false,"role_unknown":false}
    ]
@@ -3464,7 +3393,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 6,
    "fields": [
     {"name":"link","offset":0,"size":4,"type":{"kind":"row","table":"link","optional":false,"c_type":"lw_link_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":true,"role_unknown":false},
     {"name":"link_part","offset":4,"size":4,"type":{"kind":"row","table":"link_part","optional":false,"c_type":"lw_link_part_row"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3487,7 +3415,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 7,
    "fields": [
     {"name":"resolved","offset":0,"size":4,"type":{"kind":"row","table":"type","optional":false,"c_type":"lw_type_row"},"doc":{"summary":"this type with every typedef around it removed; its own row when it is no typedef","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"element","offset":4,"size":4,"type":{"kind":"row","table":"type","optional":true,"c_type":"lw_type_row"},"doc":{"summary":"for an array (after `resolved`): its element type; otherwise LW_NONE","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3510,7 +3437,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 7,
    "fields": [
     {"name":"type","offset":0,"size":4,"type":{"kind":"row","table":"type","optional":true,"c_type":"lw_type_row"},"doc":{"summary":"its type, or LW_NONE when the index the file holds names no type","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"flags","offset":4,"size":4,"type":{"kind":"flags","name":"ParameterFlags","c_type":"lw_parameter_flags"},"doc":{"summary":"for a parameter of a function: its flag word as the function's trailer holds it; 0 for a member of a cluster, and when the trailer is not read","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false}
@@ -3530,7 +3456,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 1,
    "fields": [
     {"name":"name","offset":0,"size":8,"type":{"kind":"span","span":"text","pool":"document","c_type":"lw_span"},"doc":{"summary":"the file's name, as the file records it; empty for a library (LVAR)","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"title","offset":8,"size":8,"type":{"kind":"span","span":"text","pool":"document","c_type":"lw_span"},"doc":{"summary":"its window title; empty when it has none, and for a library","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3559,7 +3484,6 @@
    "key_packing": [
     {"field":"source","shift":0,"bits":64,"as":"span: offset in the high 32 bits, length in the low"}
    ],
-   "build_group": 8,
    "fields": [
     {"name":"source","offset":0,"size":8,"type":{"kind":"span","span":"bytes","pool":"document","c_type":"lw_span"},"doc":{"summary":"the text as the file holds it","body":""},"index":0,"key_part":1,"sorted":true,"role_unknown":false},
     {"name":"utf8","offset":8,"size":8,"type":{"kind":"span","span":"utf8","pool":"document","c_type":"lw_span"},"doc":{"summary":"the same text in UTF-8","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false}
@@ -3579,7 +3503,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 9,
    "fields": [
     {"name":"section","offset":0,"size":4,"type":{"kind":"row","table":"section","optional":false,"c_type":"lw_section_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":true,"role_unknown":false},
     {"name":"inflated_len","offset":4,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"the length of its body, inflated; for a section that holds a file, the length of that file's LW_EMIT_FORM_INFLATED emission","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3602,7 +3525,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 2,
    "fields": [
     {"name":"object","offset":0,"size":4,"type":{"kind":"row","table":"object","optional":false,"c_type":"lw_object_row"},"doc":{"summary":"the object the text belongs to, after the rules that hand a text to the object it describes","body":""},"index":0,"key_part":0,"sorted":true,"role_unknown":false},
     {"name":"kind","offset":4,"size":4,"type":{"kind":"enum","name":"ObjectTextKind","c_type":"lw_object_text_kind"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3623,7 +3545,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 2,
    "fields": [
     {"name":"object","offset":0,"size":4,"type":{"kind":"row","table":"object","optional":false,"c_type":"lw_object_row"},"doc":{"summary":"","body":""},"index":0,"key_part":0,"sorted":true,"role_unknown":false},
     {"name":"owner","offset":4,"size":4,"type":{"kind":"row","table":"object","optional":false,"c_type":"lw_object_row"},"doc":{"summary":"the object it labels: the label object's parent, never LW_NONE","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3647,7 +3568,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 2,
    "fields": [
     {"name":"start","offset":0,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"the character the run begins at, counted from 0","body":""},"index":0,"key_part":0,"sorted":false,"role_unknown":false},
     {"name":"font","offset":4,"size":4,"type":{"kind":"row","table":"font","optional":true,"c_type":"lw_font_row"},"doc":{"summary":"its font, or LW_NONE when the run names a font the table lacks.","body":"A run addresses fonts by its font id + 3, past the three leading slots of the font table"},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3668,7 +3588,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": 11,
    "fields": [
     {"name":"at","offset":0,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"where it starts in the LW_EMIT_FORM_INFLATED emission","body":""},"index":0,"key_part":0,"sorted":true,"role_unknown":false},
     {"name":"len","offset":4,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3694,7 +3613,6 @@
    "key_packing": [
     {"field":"tag","shift":0,"bits":32,"as":"integer"}
    ],
-   "build_group": null,
    "fields": [
     {"name":"tag","offset":0,"size":4,"type":{"kind":"fourcc","c_type":"lw_fourcc"},"doc":{"summary":"the section tag; the key","body":""},"index":0,"key_part":1,"sorted":false,"role_unknown":false},
     {"name":"body_table","offset":4,"size":2,"type":{"kind":"table","c_type":"lw_table"},"doc":{"summary":"the table that usually holds the head row of a section with this tag; lw_section.body_table says which table does","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3720,7 +3638,6 @@
     {"field":"code","shift":0,"bits":16,"as":"integer"},
     {"field":"heap","shift":16,"bits":8,"as":"integer"}
    ],
-   "build_group": null,
    "fields": [
     {"name":"code","offset":0,"size":2,"type":{"kind":"key","table":"class","bits":16,"fourcc":false,"c_type":"lw_class_code_key"},"doc":{"summary":"the class code; with `heap` above it, (heap << 16) | code is the key","body":""},"index":0,"key_part":1,"sorted":false,"role_unknown":false},
     {"name":"heap","offset":2,"size":1,"type":{"kind":"enum","name":"HeapKind","c_type":"lw_heap_kind"},"doc":{"summary":"","body":""},"index":1,"key_part":2,"sorted":false,"role_unknown":false},
@@ -3748,7 +3665,6 @@
     {"field":"id","shift":0,"bits":16,"as":"integer"},
     {"field":"id_space","shift":16,"bits":16,"as":"integer"}
    ],
-   "build_group": null,
    "fields": [
     {"name":"id","offset":0,"size":2,"type":{"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"},"doc":{"summary":"the record id; with `id_space` above it, (space << 16) | id is the key","body":""},"index":0,"key_part":1,"sorted":false,"role_unknown":false},
     {"name":"id_space","offset":2,"size":2,"type":{"kind":"enum","name":"IdSpace","c_type":"lw_id_space"},"doc":{"summary":"","body":""},"index":1,"key_part":2,"sorted":false,"role_unknown":false},
@@ -3773,7 +3689,6 @@
    "key_packing": [
     {"field":"code","shift":0,"bits":8,"as":"integer"}
    ],
-   "build_group": null,
    "fields": [
     {"name":"code","offset":0,"size":1,"type":{"kind":"key","table":"type_code","bits":8,"fourcc":false,"c_type":"lw_type_code_key"},"doc":{"summary":"the type code; the key","body":""},"index":0,"key_part":1,"sorted":false,"role_unknown":false},
     {"name":"width","offset":1,"size":1,"type":{"kind":"int","bits":8,"signed":false,"c_type":"uint8_t"},"doc":{"summary":"the bytes of one flattened value of the code, big-endian; 0 where the code fixes none","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3798,7 +3713,6 @@
    "key_packing": [
     {"field":"code","shift":0,"bits":32,"as":"integer"}
    ],
-   "build_group": null,
    "fields": [
     {"name":"code","offset":0,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"the code; the key","body":""},"index":0,"key_part":1,"sorted":false,"role_unknown":false},
     {"name":"name","offset":4,"size":8,"type":{"kind":"span","span":"utf8","pool":"catalog","c_type":"lw_span"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false}
@@ -3820,7 +3734,6 @@
    "key_packing": [
     {"field":"code","shift":0,"bits":32,"as":"integer"}
    ],
-   "build_group": null,
    "fields": [
     {"name":"code","offset":0,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"the code; the key","body":""},"index":0,"key_part":1,"sorted":false,"role_unknown":false},
     {"name":"name","offset":4,"size":8,"type":{"kind":"span","span":"utf8","pool":"catalog","c_type":"lw_span"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false}
@@ -3842,7 +3755,6 @@
    "key_packing": [
     {"field":"id","shift":0,"bits":32,"as":"integer"}
    ],
-   "build_group": null,
    "fields": [
     {"name":"id","offset":0,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"the primResID attribute; the key","body":""},"index":0,"key_part":1,"sorted":false,"role_unknown":false},
     {"name":"name","offset":4,"size":8,"type":{"kind":"span","span":"utf8","pool":"catalog","c_type":"lw_span"},"doc":{"summary":"","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3863,7 +3775,6 @@
    "placed_fields": false,
    "types_in": "none",
    "key_packing": [],
-   "build_group": null,
    "fields": [
     {"name":"id","offset":0,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"a key of LW_T_PRIMITIVE; or, when by_class is 1, the class code of a diagram node","body":""},"index":0,"key_part":0,"sorted":true,"role_unknown":false,"selector":{"field":"by_class","cases":[{"value":0,"mask":4294967295,"when":"false","also":null,"is":{"kind":"code","table":"primitive"}},{"value":1,"mask":4294967295,"when":"true","also":null,"is":{"kind":"int"}}],"otherwise":"nothing"}},
     {"name":"terminal_index","offset":4,"size":2,"type":{"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"},"doc":{"summary":"the lw_terminal.index of the terminal, counted from 0","body":""},"index":1,"key_part":0,"sorted":false,"role_unknown":false},
@@ -3877,7 +3788,7 @@
   {
    "name": "lw_parse",
    "c_name": "lw_parse",
-   "doc": {"summary":"Parses the bytes of an RSRC file.","body":"On success *doc is a new document that belongs to the caller, who frees it with lw_free. The document keeps no reference to `bytes`. A null `bytes` with `len` 0 is LW_STATUS_NOT_RSRC.\n\nReturns LW_STATUS_NOT_RSRC, LW_STATUS_TRUNCATED or LW_STATUS_DAMAGED for bytes that are not a whole RSRC file; LW_STATUS_TOO_LARGE when the RSRC image passes 4 GiB, its sections inflate to more than 256 MiB in all, or its pool would pass 4 GiB; LW_STATUS_OUT_OF_MEMORY; and LW_STATUS_BAD_ARGUMENT for a null `doc`, or a null `bytes` with `len` above 0. On failure *doc is null.\n\nBytes after the end of the RSRC image are kept as a deviation (LW_RULE_TRAILING_BYTES). A section the reader cannot read does not fail the parse: its head row is in LW_T_OPAQUE. LW_T_FAULT holds a row for that section when a reading was tried and failed. It holds none when the reader has no reading for the section tag, or when a section of a tag that holds files holds no RSRC image."},
+   "doc": {"summary":"Parses the bytes of an RSRC file.","body":"On success *doc is a new document that belongs to the caller, who frees it with lw_free. The document keeps no reference to `bytes`. A null `bytes` with `len` 0 is LW_STATUS_NOT_RSRC.\n\nReturns LW_STATUS_NOT_RSRC, LW_STATUS_TRUNCATED or LW_STATUS_DAMAGED for bytes that are not a whole RSRC file; LW_STATUS_TOO_LARGE when the RSRC image passes 4 GiB, its sections inflate to more than 256 MiB in all, or a table or its pool would pass 4 GiB; LW_STATUS_OUT_OF_MEMORY; and LW_STATUS_BAD_ARGUMENT for a null `doc`, or a null `bytes` with `len` above 0. On failure *doc is null.\n\nBytes after the end of the RSRC image are kept as a deviation (LW_RULE_TRAILING_BYTES). A section the reader cannot read does not fail the parse: its head row is in LW_T_OPAQUE. LW_T_FAULT holds a row for that section when a reading was tried and failed. It holds none when the reader has no reading for the section tag, or when a section of a tag that holds files holds no RSRC image."},
    "returns": {"kind":"enum","name":"Status","c_type":"lw_status"},
    "params": [
     {"name":"bytes","type":{"kind":"pointer","nullable":true,"const":true,"many":true,"to":{"kind":"int","bits":8,"signed":false,"c_type":"uint8_t"},"c_type":"const uint8_t *"},"role":"in","null_on_failure":false},
@@ -3901,10 +3812,10 @@
   {
    "name": "lw_rows",
    "c_name": "lw_rows",
-   "doc": {"summary":"The rows of one table, and their number in *count (`count` may be null).","body":"Cast the pointer to the table's row type; it is aligned for that type. A table with no rows gives null and a count of 0, as do a value that is not a table and a document table asked of a null document. A catalog table gives the same rows whatever `doc` is, null included.\n\nThe first call for a derived table builds it together with the other tables of its group (lw_build_groups), and first builds the groups it reads. Building one group may build others along the way. Out of memory: see Contracts."},
+   "doc": {"summary":"The rows of one table, and their number in *count (`count` may be null).","body":"Cast the pointer to the table's row type; it is aligned for that type. A table with no rows gives null and a count of 0, as do a value that is not a table and a document table asked of a null document. A catalog table gives the same rows whatever `doc` is, null included."},
    "returns": {"kind":"pointer","nullable":true,"const":true,"many":false,"to":{"kind":"rows"},"c_type":"const void *"},
    "params": [
-    {"name":"doc","type":{"kind":"pointer","nullable":true,"const":false,"many":false,"to":{"kind":"handle","name":"Doc","c_type":"lw_doc"},"c_type":"lw_doc *"},"role":"in","null_on_failure":false},
+    {"name":"doc","type":{"kind":"pointer","nullable":true,"const":true,"many":false,"to":{"kind":"handle","name":"Doc","c_type":"lw_doc"},"c_type":"const lw_doc *"},"role":"in","null_on_failure":false},
     {"name":"table","type":{"kind":"table","c_type":"lw_table"},"role":"in","null_on_failure":false},
     {"name":"count","type":{"kind":"pointer","nullable":true,"const":false,"many":false,"to":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"c_type":"uint32_t *"},"role":"optional_out","null_on_failure":false}
    ],
@@ -3913,7 +3824,7 @@
   {
    "name": "lw_pool",
    "c_name": "lw_pool",
-   "doc": {"summary":"The byte pool that the spans of the document's rows point into, and its length in *len (`len` may be null).","body":"With a null document, the catalog pool, which the spans of catalog rows point into. An empty pool is a null pointer and a length of 0.\n\nBuilding a derived table may lengthen a document's pool, and the pool may then move to a new address. A pointer returned earlier stays valid until the document is freed, and still holds the bytes it held, but a span of a row built later may lie past its end. To read such a span, call lw_pool again after lw_rows."},
+   "doc": {"summary":"The byte pool that the spans of the document's rows point into, and its length in *len (`len` may be null).","body":"With a null document, the catalog pool, which the spans of catalog rows point into. An empty pool is a null pointer and a length of 0."},
    "returns": {"kind":"pointer","nullable":true,"const":true,"many":true,"to":{"kind":"int","bits":8,"signed":false,"c_type":"uint8_t"},"c_type":"const uint8_t *"},
    "params": [
     {"name":"doc","type":{"kind":"pointer","nullable":true,"const":true,"many":false,"to":{"kind":"handle","name":"Doc","c_type":"lw_doc"},"c_type":"const lw_doc *"},"role":"in","null_on_failure":false},
@@ -3924,10 +3835,10 @@
   {
    "name": "lw_find",
    "c_name": "lw_find",
-   "doc": {"summary":"The first row of `table` whose key equals `key`, or LW_NONE.","body":"The key is made of the fields the description lists as the table's key: part 1 in the lowest bits and each later part directly above the one before, each as wide as its field; a span part is ((uint64_t)at << 32) | len. The tables with a key are LW_T_SECTION (((uint64_t)tag << 32) | (uint32_t)id), LW_T_OBJECT (the oid), LW_T_UTF8_TEXT (the source span) and the catalog tables except LW_T_PRIMITIVE_TERMINAL. A value that is not a table, a table without a key and a document table asked of a null document also give LW_NONE. A catalog table is searched whatever `doc` is. Out of memory: see Contracts."},
+   "doc": {"summary":"The first row of `table` whose key equals `key`, or LW_NONE.","body":"The key is made of the fields the description lists as the table's key: part 1 in the lowest bits and each later part directly above the one before, each as wide as its field; a span part is ((uint64_t)at << 32) | len. The tables with a key are LW_T_SECTION (((uint64_t)tag << 32) | (uint32_t)id), LW_T_OBJECT (the oid), LW_T_UTF8_TEXT (the source span) and the catalog tables except LW_T_PRIMITIVE_TERMINAL. A value that is not a table, a table without a key and a document table asked of a null document also give LW_NONE. A catalog table is searched whatever `doc` is."},
    "returns": {"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},
    "params": [
-    {"name":"doc","type":{"kind":"pointer","nullable":true,"const":false,"many":false,"to":{"kind":"handle","name":"Doc","c_type":"lw_doc"},"c_type":"lw_doc *"},"role":"in","null_on_failure":false},
+    {"name":"doc","type":{"kind":"pointer","nullable":true,"const":true,"many":false,"to":{"kind":"handle","name":"Doc","c_type":"lw_doc"},"c_type":"const lw_doc *"},"role":"in","null_on_failure":false},
     {"name":"table","type":{"kind":"table","c_type":"lw_table"},"role":"in","null_on_failure":false},
     {"name":"key","type":{"kind":"int","bits":64,"signed":false,"c_type":"uint64_t"},"role":"in","null_on_failure":false}
    ],
@@ -4020,14 +3931,14 @@
   {
    "name": "lw_edit_commit",
    "c_name": "lw_edit_commit",
-   "doc": {"summary":"Checks the new tables and makes the new document, then ends the edit whether it succeeds or not.","body":"The check covers every row and span in range, every count consistent and every rule of the format that the stored tables must satisfy. On success *doc is the new document, which shares nothing with `base` and belongs to the caller, who frees it with lw_free; `base` is unchanged either way. Replacing LW_T_SECTION drops the base's rows of LW_T_FAULT, which describe the base's sections.\n\nReturns LW_STATUS_INVALID_EDIT when a rule is broken, and then writes the first broken rule to *refusal (`refusal` may be null; it is written for no other status); LW_STATUS_BAD_ARGUMENT for a null `edit` or `doc` (the edit, if given, is ended); the status of a failed lw_edit_bytes; and LW_STATUS_OUT_OF_MEMORY. On failure *doc is null."},
+   "doc": {"summary":"Checks the new tables and makes the new document, then ends the edit whether it succeeds or not.","body":"The check covers every row and span in range, every count consistent and every rule of the format that the stored tables must satisfy. The new document's derived tables, and those of the documents inside it, are built as lw_parse builds them. On success *doc is the new document, which shares nothing with `base` and belongs to the caller, who frees it with lw_free; `base` is unchanged either way. Replacing LW_T_SECTION drops the base's rows of LW_T_FAULT, which describe the base's sections.\n\nReturns LW_STATUS_INVALID_EDIT when a rule is broken, and then writes the first broken rule to *refusal (`refusal` may be null; it is written for no other status); LW_STATUS_BAD_ARGUMENT for a null `edit` or `doc` (the edit, if given, is ended); LW_STATUS_TOO_LARGE when a table or the pool of the new document would pass 4 GiB; LW_STATUS_DAMAGED as that status says; the status of a failed lw_edit_bytes; and LW_STATUS_OUT_OF_MEMORY. On failure *doc is null."},
    "returns": {"kind":"enum","name":"Status","c_type":"lw_status"},
    "params": [
     {"name":"edit","type":{"kind":"pointer","nullable":true,"const":false,"many":false,"to":{"kind":"handle","name":"Edit","c_type":"lw_edit"},"c_type":"lw_edit *"},"role":"consumed","null_on_failure":false},
     {"name":"doc","type":{"kind":"pointer","nullable":true,"const":false,"many":false,"to":{"kind":"pointer","nullable":true,"const":false,"many":false,"to":{"kind":"handle","name":"Doc","c_type":"lw_doc"},"c_type":"lw_doc *"},"c_type":"lw_doc * *"},"role":"out","null_on_failure":true},
     {"name":"refusal","type":{"kind":"pointer","nullable":true,"const":false,"many":false,"to":{"kind":"struct","name":"Refusal","c_type":"lw_refusal"},"c_type":"lw_refusal *"},"role":"optional_out","null_on_failure":false}
    ],
-   "statuses": ["invalid_edit","bad_argument","too_large","out_of_memory"]
+   "statuses": ["invalid_edit","bad_argument","too_large","damaged","out_of_memory"]
   },
   {
    "name": "lw_edit_abort",

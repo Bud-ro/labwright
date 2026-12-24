@@ -42,16 +42,16 @@ pub const text = struct {
     pub const encoding = @import("text/encoding.zig");
     pub const utf8 = @import("text/utf8.zig");
 };
-/// DRAFT: The derived tables, each computed from the stored tables on first request.
+/// DRAFT: The derived tables, built from the stored tables before a parse or an edit gives a document.
 pub const derive = struct {
     pub const attach = @import("derive/attach.zig");
+    pub const build_order = @import("derive/build_order.zig");
     pub const constants = @import("derive/constants.zig");
     pub const controls = @import("derive/controls.zig");
     pub const coverage = @import("derive/coverage.zig");
     pub const diagram = @import("derive/diagram.zig");
     pub const draw = @import("derive/draw.zig");
     pub const HeapWalk = @import("derive/HeapWalk.zig");
-    pub const lazy = @import("derive/lazy.zig");
     pub const nodes = @import("derive/nodes.zig");
     pub const ObjectGraph = @import("derive/ObjectGraph.zig");
     pub const objects = @import("derive/objects.zig");

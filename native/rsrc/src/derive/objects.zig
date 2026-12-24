@@ -124,14 +124,13 @@ const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, r
 const Result = struct {
     objects: []lw.Object,
     references: []lw.Reference,
-    pool: ?[]u8,
-    spare_len: u32,
+    packed_bytes: []u8,
     packed_texts: []storage.PackedText,
 };
 
-const Packed = struct { pool: ?[]u8 = null, spare_len: u32 = 0, texts: []storage.PackedText = &.{} };
+const Packed = struct { bytes: []u8 = &.{}, texts: []storage.PackedText = &.{} };
 
-fn packedTexts(doc: *const Doc, values: *std.ArrayList(u32)) error{OutOfMemory}!Packed {
+fn packedTexts(doc: *const Doc, values: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!Packed {
     const gpa = doc.gpa;
     std.mem.sortUnstable(u32, values.items, {}, std.sort.asc(u32));
     var n: usize = 0;
@@ -143,22 +142,21 @@ fn packedTexts(doc: *const Doc, values: *std.ArrayList(u32)) error{OutOfMemory}!
         extra += 4 - @clz(v) / 8;
     }
     if (n == 0) return .{};
-    const base = storage.storedPool(doc);
-    const in_place = doc.owns_spare and doc.stored_pool.?.spare().len >= extra;
-    const pool = if (in_place) doc.stored_pool.?.bytes.ptr[0 .. base.len + extra] else try gpa.alloc(u8, base.len + extra);
-    errdefer if (!in_place) gpa.free(pool);
-    if (!in_place) @memcpy(pool[0..base.len], base);
+    const base = doc.pool().len;
+    if (base + extra > std.math.maxInt(u32)) return error.TooLarge;
+    const bytes = try gpa.alloc(u8, extra);
+    errdefer gpa.free(bytes);
     const texts = try gpa.alloc(storage.PackedText, n);
-    var at: u32 = @intCast(base.len);
+    var at: usize = 0;
     for (values.items[0..n], texts) |v, *t| {
         var buf: [4]u8 = undefined;
         std.mem.writeInt(u32, &buf, v, .big);
         const text = buf[@clz(v) / 8 ..];
-        @memcpy(pool[at..][0..text.len], text);
-        t.* = .{ .value = v, .span = .{ .at = at, .len = @intCast(text.len) } };
-        at += @intCast(text.len);
+        @memcpy(bytes[at..][0..text.len], text);
+        t.* = .{ .value = v, .span = .{ .at = @intCast(base + at), .len = @intCast(text.len) } };
+        at += text.len;
     }
-    return if (in_place) .{ .spare_len = @intCast(extra), .texts = texts } else .{ .pool = pool, .texts = texts };
+    return .{ .bytes = bytes, .texts = texts };
 }
 
 const Builder = struct {
@@ -466,7 +464,7 @@ fn bubbleLabels(b: *Builder, first: u32, end: u32) void {
     }
 }
 
-pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
+pub fn compute(doc: *const Doc) error{ OutOfMemory, TooLarge }!Result {
     const gpa = doc.gpa;
     const version = adopt.firstVersion(storage.held(doc, lw.Section), storage.held(doc, lw.Version), null);
     var b: Builder = .{ .doc = doc, .pre86_shared_structure_space = if (version) |v| !v.atLeast(.v8_6) else false };
@@ -493,7 +491,7 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     }
     const packed_texts = try packedTexts(doc, &b.packed_values);
     errdefer {
-        if (packed_texts.pool) |p| gpa.free(p);
+        gpa.free(packed_texts.bytes);
         gpa.free(packed_texts.texts);
     }
     b.packed_texts = packed_texts.texts;
@@ -556,7 +554,7 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     const objects = try b.objects.toOwnedSlice(gpa);
     errdefer gpa.free(objects);
     const references = try b.refs.toOwnedSlice(gpa);
-    return .{ .objects = objects, .references = references, .pool = packed_texts.pool, .spare_len = packed_texts.spare_len, .packed_texts = packed_texts.texts };
+    return .{ .objects = objects, .references = references, .packed_bytes = packed_texts.bytes, .packed_texts = packed_texts.texts };
 }
 
 const Join = struct {

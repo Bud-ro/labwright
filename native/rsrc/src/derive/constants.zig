@@ -497,7 +497,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
         if (c.class(r) != .constant or !c.isDiagram(r)) continue;
         var row = blank(.of(r), obj.type);
         row.label = .of(shownLabel(c, r));
-        row.format = .of(storage.packedText(c.doc, formatOf(c, r)));
+        row.format = .of(c.packedText(formatOf(c, r)));
         row.first_shown = firstShown(c, r);
         constant_of[r] = @intCast(list.items.len);
         const rec_row = c.facts[r].const_value;

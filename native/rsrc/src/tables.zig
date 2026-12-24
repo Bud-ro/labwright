@@ -126,7 +126,7 @@ pub const Table = enum(u16) {
     pub const Layer = enum(u8) {
         /// DRAFT: What the file says and nothing else can give; `Doc.emit` writes the file from these tables alone.
         stored,
-        /// DRAFT: What the stored tables mean, built by the reader when first asked for; `Doc.emit` never reads them.
+        /// DRAFT: What the stored tables mean, built by the reader before it gives a document; `Doc.emit` never reads them.
         derived,
         /// DRAFT: What the reader knows without a file, read with any document, null included.
         catalog,

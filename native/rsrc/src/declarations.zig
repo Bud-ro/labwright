@@ -1,12 +1,11 @@
 //! DRAFT: What the library reads from the row declarations at compile time: the entry of every table,
-//! the form of each declared type, rows built with blank defaults, enumerations opened to every value,
-//! keys packed into one integer and the tables each build makes.
+//! the form of each declared type, rows built with blank defaults, enumerations opened to every value
+//! and keys packed into one integer.
 
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
 const AnyRef = lw.fields.AnyRef;
-const Build = schema.Build;
 const FloatBits = lw.fields.FloatBits;
 const Fourcc = lw.fields.Fourcc;
 const KeyOf = schema.KeyOf;
@@ -21,7 +20,6 @@ pub const Entry = struct {
     row: type,
     table: Table,
     layer: Table.Layer,
-    build: ?Build,
     key: []const [:0]const u8,
     sorted: []const [:0]const u8,
     role_unknown: []const [:0]const u8,
@@ -39,10 +37,7 @@ fn fieldNames(comptime fields: anytype) []const [:0]const u8 {
 
 fn erase(R: type) Entry {
     const m = R.meta;
-    return .{ .row = R, .table = m.table, .layer = m.layer, .build = switch (m.layer) {
-        .derived => |b| b,
-        .stored, .catalog => null,
-    }, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in };
+    return .{ .row = R, .table = m.table, .layer = m.layer, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in };
 }
 
 const row_files = [_]type{ @import("stored.zig"), @import("derived.zig"), lw.catalog };
@@ -133,36 +128,6 @@ pub fn packKey(R: type, key: KeyOf(R)) u64 {
     }
     return v;
 }
-
-/// DRAFT: The tables that `b` builds, in table order.
-pub fn builtBy(comptime b: Build) []const Table {
-    @setEvalBranchQuota(100_000);
-    var out: [all.len]Table = undefined;
-    var n = 0;
-    for (all) |m| {
-        if (m.build != b) continue;
-        out[n] = m.table;
-        n += 1;
-    }
-    const final = out[0..n].*;
-    return &final;
-}
-
-/// DRAFT: The groups of derived tables that one call builds together: the tables each `Build` but
-/// `parse` builds.
-pub const build_groups: []const []const Table = blk: {
-    @setEvalBranchQuota(100_000);
-    var out: [std.enums.values(Build).len - 1][]const Table = undefined;
-    var n = 0;
-    for (std.enums.values(Build)) |b| {
-        if (b == .parse) continue;
-        out[n] = builtBy(b);
-        if (out[n].len == 0) @compileError("no table is built by " ++ @tagName(b));
-        n += 1;
-    }
-    const final = out;
-    break :blk &final;
-};
 
 /// DRAFT: The row of the table whose row struct is `R` holding the fields `init` gives, every other field
 /// blank: none, empty, zero, false, or its enumeration's member of value zero.

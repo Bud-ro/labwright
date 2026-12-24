@@ -1,8 +1,8 @@
 //! DRAFT: Generates the C header and the description from `src/c.zig`, the C interface in Zig form.
 //!
-//! Each public declaration of `c.zig` is, in order, one C declaration: a heading (`Note.heading`),
-//! the list of build groups (`Note.build_groups`), a function (`lw_`), or `names(x)`, which gives
-//! the Zig declaration `x` the C name of the declaration that holds it. An integer constant becomes
+//! Each public declaration of `c.zig` is, in order, one C declaration: a heading (`Note.heading`), a
+//! function (`lw_`), or `names(x)`, which gives the Zig declaration `x` the C name of the declaration
+//! that holds it. An integer constant becomes
 //! a `#define`; an `opaque` or a library struct a handle; an enum with no named values a scalar
 //! typedef; an enum an enumeration; a `packed struct` of booleans a set of flags; an `extern struct`
 //! a struct, and a row of the tables when it declares `meta`. The rest is derived: the names of enumeration
@@ -446,7 +446,7 @@ fn membersOf(arena: std.mem.Allocator, comptime name: []const u8) ![]const [2][]
         .@"struct", .table => inline for (@typeInfo(declared(name)).@"struct".field_names) |f| {
             try out.append(arena, .{ f, name ++ "." ++ f });
         },
-        .heading, .constant, .handle, .scalar, .function, .groups, .skip => {},
+        .heading, .constant, .handle, .scalar, .function, .skip => {},
     }
     return out.items;
 }
@@ -458,7 +458,7 @@ fn entryCName(arena: std.mem.Allocator, name: []const u8) !?[]const u8 {
         if (std.mem.eql(u8, e, name)) return switch (comptime kindOf(e)) {
             .constant => try upper(arena, e),
             .handle, .scalar, .@"enum", .flags, .@"struct", .table => e,
-            .heading, .function, .groups, .skip => null,
+            .heading, .function, .skip => null,
         };
     }
     return null;
@@ -574,7 +574,7 @@ pub fn upper(arena: std.mem.Allocator, s: []const u8) ![]const u8 {
     return out;
 }
 
-pub const Kind = enum { heading, constant, handle, scalar, @"enum", flags, @"struct", table, function, groups, skip };
+pub const Kind = enum { heading, constant, handle, scalar, @"enum", flags, @"struct", table, function, skip };
 
 fn isNamed(V: type) bool {
     return @typeInfo(V) == .@"struct" and @hasDecl(V, "is_c_name");
@@ -586,7 +586,6 @@ pub fn kindOf(comptime name: []const u8) Kind {
     const V = @TypeOf(v);
     if (@typeInfo(V) == .@"enum" and @hasDecl(V, "in_c_header")) return switch (v) {
         .heading => .heading,
-        .build_groups => .groups,
     };
     if (@typeInfo(V) == .@"fn") return if (std.mem.startsWith(u8, name, "lw_")) .function else .skip;
     if (!isNamed(V)) return .skip;
@@ -607,11 +606,11 @@ pub fn declared(comptime name: []const u8) @TypeOf(@field(c, name).zig) {
 }
 
 /// DRAFT: The name of entry `name` in the description: the PascalCase of its C name for a type, its C
-/// name less `lw_` for a constant and the list of build groups, the entry's name otherwise.
+/// name less `lw_` for a constant, the entry's name otherwise.
 pub fn jsonName(comptime name: []const u8) []const u8 {
     return switch (comptime kindOf(name)) {
         .heading, .function, .skip => name,
-        .constant, .groups => name["lw_".len..],
+        .constant => name["lw_".len..],
         .handle, .table, .scalar, .@"enum", .flags, .@"struct" => comptime pascal(name["lw_".len..]),
     };
 }
@@ -876,7 +875,7 @@ fn checkNames(g: *Gen) !void {
     inline for (order) |name| {
         const kind = comptime kindOf(name);
         if (kind == .skip or kind == .heading) continue;
-        if (kind == .groups or kind == .function) {
+        if (kind == .function) {
             try claim(g, &names, name, name);
             continue;
         }
@@ -992,30 +991,9 @@ fn writeHeader(g: *Gen) !void {
             .@"struct" => try writeStruct(g, name, declared(name)),
             .table => try writeStruct(g, name, declared(name)),
             .function => try writeFunction(g, name),
-            .groups => {
-                try out.print("\n/* {s}: ", .{name});
-                try blockText(g, name);
-                try out.writeAll("\n");
-            },
         }
     }
     try out.writeAll("\n#ifdef __cplusplus\n}\n#endif\n\n#endif\n");
-}
-
-fn blockText(g: *Gen, comptime name: []const u8) !void {
-    var text: std.ArrayList(u8) = .empty;
-    try text.appendSlice(g.arena, try softText(g.arena, g.doc(name)));
-    try text.appendSlice(g.arena, " They are:");
-    for (comptime declarations.build_groups, 0..) |group, i| {
-        try text.appendSlice(g.arena, if (i == 0) " " else "; ");
-        for (group, 0..) |t, k| {
-            if (k != 0) try text.appendSlice(g.arena, if (k + 1 == group.len) " and " else ", ");
-            try text.appendSlice(g.arena, @tagName(t));
-        }
-    }
-    try text.appendSlice(g.arena, ".");
-    try writeWrapped(g.out, text.items, 22, 3, 100);
-    try g.out.writeAll(" */");
 }
 
 fn writeEnum(g: *Gen, comptime name: []const u8) !void {

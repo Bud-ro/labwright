@@ -431,7 +431,7 @@ fn derivedRunsAscend(ctx: *Ctx) void {
 fn countOf(ctx: *Ctx, t: u16) u64 {
     const table = Table.of(t) orelse return 0;
     if (law.layerOf(table) == .catalog) return (lw.catalog.rowBytes(table)).len / lw.schema.describe(table).row_size;
-    return (ctx.doc.?.rowBytes(table) catch law.oom()).len / lw.schema.describe(table).row_size;
+    return ctx.doc.?.rowBytes(table).len / lw.schema.describe(table).row_size;
 }
 
 fn wordAt(row: []const u8, at: usize) u64 {

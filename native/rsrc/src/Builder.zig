@@ -9,7 +9,6 @@ const Builder = @This();
 const Table = lw.Table;
 const Span = lw.fields.Span;
 const Doc = lw.Doc;
-const Pool = storage.Pool;
 
 comptime {
     for (parsed) |t| if (@alignOf(declarations.of(t).row) != lw.Table.row_align) @compileError("a row the parse fills is not aligned as the document holds rows");
@@ -20,7 +19,7 @@ pub const parsed = blk: {
     var out: [Table.count]Table = undefined;
     var n = 0;
     for (declarations.all) |m| {
-        if (m.layer != .stored and m.build != .parse) continue;
+        if (m.layer != .stored and m.table != .fault) continue;
         out[n] = m.table;
         n += 1;
     }
@@ -43,7 +42,6 @@ const Lists: type = blk: {
 gpa: std.mem.Allocator,
 tables: Lists = .{},
 pool: std.ArrayList(u8) = .empty,
-packed_text_bound: usize = 0,
 inners: std.ArrayList(*Doc) = .empty,
 stored_len: std.ArrayList(u32) = .empty,
 overrides: rules.Overrides = .empty,
@@ -120,13 +118,9 @@ pub fn finish(b: *Builder) error{OutOfMemory}!*Doc {
         const list = &@field(b.tables, @tagName(t));
         if (list.items.len != 0) doc.tables[t.id()] = storage.block(declarations.of(t).row, try list.toOwnedSlice(gpa));
     }
-    if (b.pool.items.len != 0) {
-        const len = b.pool.items.len;
-        const allocation = try gpa.realloc(b.pool.allocatedSlice(), len + b.packed_text_bound);
-        b.pool = .empty;
-        doc.stored_pool = try Pool.withSpare(gpa, allocation, len);
-        doc.owns_spare = true;
-    }
+    doc.stored_pool_len = @intCast(b.pool.items.len);
+    doc.pool_bytes = b.pool;
+    b.pool = .empty;
     doc.stored_len = try b.stored_len.toOwnedSlice(gpa);
     doc.inners = try b.inners.toOwnedSlice(gpa);
     return doc;

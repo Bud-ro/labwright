@@ -61,7 +61,7 @@ pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?storage.Block, ou
     out.shrinkRetainingCapacity(kept);
 }
 
-const Built = struct { rows: []lw.Utf8Text, pool: ?[]u8 };
+const Built = struct { rows: []lw.Utf8Text, bytes: []u8 };
 
 pub fn build(doc: *const Doc, tables: *const [Table.count]?storage.Block, e: Encoding) error{ OutOfMemory, TooLarge }!Built {
     const gpa = doc.gpa;
@@ -69,11 +69,10 @@ pub fn build(doc: *const Doc, tables: *const [Table.count]?storage.Block, e: Enc
     var spans: std.ArrayList(Span) = .empty;
     defer spans.deinit(gpa);
     try textSpans(doc, tables, &spans);
-    if (spans.items.len == 0) return .{ .rows = &.{}, .pool = null };
+    if (spans.items.len == 0) return .{ .rows = &.{}, .bytes = &.{} };
     const pool = doc.pool();
     var bytes: std.ArrayList(u8) = .empty;
     defer bytes.deinit(gpa);
-    try bytes.appendSlice(gpa, pool);
     const out = try gpa.alloc(lw.Utf8Text, spans.items.len);
     errdefer gpa.free(out);
     for (spans.items, out) |s, *o| {
@@ -82,11 +81,10 @@ pub fn build(doc: *const Doc, tables: *const [Table.count]?storage.Block, e: Enc
             o.* = .{ .source = .of(s), .utf8 = .of(s) };
             continue;
         }
-        const at = bytes.items.len;
+        const at = pool.len + bytes.items.len;
         _ = try utf8.convert(gpa, e, text, &bytes);
-        if (bytes.items.len > std.math.maxInt(u32)) return error.TooLarge;
-        o.* = .{ .source = .of(s), .utf8 = .{ .at = @intCast(at), .len = @intCast(bytes.items.len - at) } };
+        if (pool.len + bytes.items.len > std.math.maxInt(u32)) return error.TooLarge;
+        o.* = .{ .source = .of(s), .utf8 = .{ .at = @intCast(at), .len = @intCast(pool.len + bytes.items.len - at) } };
     }
-    if (bytes.items.len == pool.len) return .{ .rows = out, .pool = null };
-    return .{ .rows = out, .pool = try bytes.toOwnedSlice(gpa) };
+    return .{ .rows = out, .bytes = try bytes.toOwnedSlice(gpa) };
 }

@@ -4,6 +4,7 @@ const lw = internal.lw;
 const std = @import("std");
 const Table = lw.Table;
 const Doc = lw.Doc;
+const Step = internal.derive.build_order.Step;
 const Status = internal.c.Status;
 const none = lw.schema.none;
 
@@ -59,10 +60,10 @@ pub const Worker = struct {
     states: []State,
     shown_limit: u32,
     table_rows: [Table.count]u64 = @splat(0),
-    table_nanoseconds: [Table.count]u64 = @splat(0),
+    step_nanoseconds: std.EnumArray(Step, u64) = .initFill(0),
+    step_started: u64 = 0,
     queried: [Table.count]bool = @splat(false),
     seq: u32 = 0,
-    spent_on_tables: u64 = 0,
     documents: u64 = 0,
     nested: u64 = 0,
     digests: digest.Measured = @splat(.{}),
@@ -70,6 +71,14 @@ pub const Worker = struct {
 
     pub fn now(w: *Worker) u64 {
         return @intCast(std.Io.Timestamp.now(w.io, .awake).nanoseconds);
+    }
+
+    pub fn begin(w: *Worker, _: Step) void {
+        w.step_started = w.now();
+    }
+
+    pub fn end(w: *Worker, step: Step) void {
+        w.step_nanoseconds.getPtr(step).* += w.now() - w.step_started;
     }
 };
 
@@ -141,13 +150,8 @@ pub fn rowsOf(w: *Worker, doc: ?*Doc, R: type) []const R {
     const t: Table = comptime R.meta.table;
     if (comptime t.layer() == .catalog) return catalog(R);
     const d = doc orelse return &.{};
-    const timed = !w.queried[t.id()];
-    const t0 = if (timed) w.now() else 0;
     const items = docRows(d, R);
-    if (timed) {
-        const spent = w.now() - t0;
-        w.table_nanoseconds[t.id()] += spent;
-        w.spent_on_tables += spent;
+    if (!w.queried[t.id()]) {
         w.table_rows[t.id()] += items.len;
         w.queried[t.id()] = true;
     }
@@ -392,7 +396,7 @@ pub fn rowsUntracked(doc: *Doc, R: type) []const R {
 }
 
 fn docRows(doc: *Doc, R: type) []const R {
-    return doc.rows(R) catch oom();
+    return doc.rows(R);
 }
 
 pub fn open(doc: *Doc, section: lw.fields.Ref(lw.Section)) ?*Doc {

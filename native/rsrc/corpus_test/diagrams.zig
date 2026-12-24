@@ -83,7 +83,7 @@ fn xnodesDrawnFromImages(ctx: *Ctx) void {
             }
             break;
         }
-        const by = ctx.doc.?.rowsBy(lw.Node, .object, .of(i)) catch law.oom();
+        const by = ctx.doc.?.rowsBy(lw.Node, .object, .of(i));
         if (by.len == 0) {
             ctx.fail(.object, i, "an XNode that is no node", .{});
             continue;

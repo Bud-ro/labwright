@@ -15,7 +15,7 @@ test "the file header's fields and a declared row's written fields are marked as
     defer gpa.free(image);
     const d = try parseBytes(image);
     defer d.deinit();
-    const extents = try d.rows(lw.Extent);
+    const extents = d.rows(lw.Extent);
     const Want = struct { table: Table, field: []const u8, len: u32, skip: u32 = 0 };
     const header = [_]Want{ .{ .table = .file, .field = "format", .len = 2 }, .{ .table = .file, .field = "kind", .len = 4 }, .{ .table = .file, .field = "creator", .len = 4 } };
     for (header, 1..) |w, k| {

@@ -16,7 +16,7 @@ const error_shape = [_]struct { family: ?Family, code: ?Code }{
     .{ .family = null, .code = .string },
 };
 
-const Views = storage.Group(.type_views);
+const Views = struct { views: []lw.TypeView, members: []lw.TypeMember };
 
 pub const Pools = struct {
     pools: []const lw.TypePool,
@@ -65,8 +65,7 @@ pub fn build(doc: *const Doc) error{OutOfMemory}!Views {
     const words = storage.held(doc, lw.Word);
     const pools: Pools = .{ .pools = storage.held(doc, lw.TypePool) };
     const views = try gpa.alloc(lw.TypeView, all.len);
-    var views_owned = true;
-    errdefer if (views_owned) gpa.free(views);
+    errdefer gpa.free(views);
     var members: std.ArrayList(lw.TypeMember) = .empty;
     defer members.deinit(gpa);
     for (all, views, 0..) |_, *v, i| {
@@ -93,10 +92,5 @@ pub fn build(doc: *const Doc) error{OutOfMemory}!Views {
         if (types_first >= end) continue;
         for (views[types_first..@intCast(end)]) |*v| v.pool = .of(p);
     }
-    var out: Views = .{};
-    errdefer out.deinit(gpa);
-    views_owned = false;
-    out.put(.type_view, storage.block(lw.TypeView, views));
-    out.put(.type_member, storage.block(lw.TypeMember, try members.toOwnedSlice(gpa)));
-    return out;
+    return .{ .views = views, .members = try members.toOwnedSlice(gpa) };
 }

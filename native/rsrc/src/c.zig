@@ -171,7 +171,6 @@ const declarations = @import("declarations.zig");
 const emit_file = @import("container/emit.zig");
 const erased = @import("erased.zig");
 const keys = @import("keys.zig");
-const lazy = @import("derive/lazy.zig");
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
@@ -205,6 +204,7 @@ pub const Status = enum(i32) {
     truncated = 7,
     /// DRAFT: the bytes begin as an RSRC file, or a PNG image that carries one, but what follows does not
     /// hold together: an offset or count points where nothing can be, or a checksum does not match.
+    /// lw_edit_commit: new tables that pass its check but from which the derived tables cannot be built.
     /// lw_emit: stored tables that do not describe a file, which no document from lw_parse or
     /// lw_edit_commit has
     damaged = 8,
@@ -250,8 +250,6 @@ pub fn nameOf(T: type) ?[:0]const u8 {
 const Note = enum {
     /// DRAFT: A heading: its doc comment's first line is the title, the rest the text under it.
     heading,
-    /// DRAFT: The groups of derived tables that one call builds together, which the generator lists.
-    build_groups,
 
     pub const in_c_header = true;
 };
@@ -303,26 +301,20 @@ pub const lw_class_code_key = names(lw.catalog.Class.Code);
 /// document belongs to the document that holds it and is never freed on its own. Catalog rows and the
 /// catalog pool are static: they stay valid for the life of the process.
 ///
-/// Threading. Every function may be called from any thread. Any number of threads may read one
-/// document at the same time, including first calls that build a derived table: one thread builds it
-/// and the others wait for it. lw_free must not be called while any thread still uses the document or
-/// anything obtained from it; the owner waits for every reader to finish first. An lw_edit must be
-/// used by one thread at a time.
+/// Threading. Every function may be called from any thread. A document does not change once lw_parse,
+/// lw_parse_png or lw_edit_commit has given it, so any number of threads may read one document at the
+/// same time. lw_free must not be called while any thread still uses the document or anything
+/// obtained from it; the owner waits for every reader to finish first. An lw_edit must be used by one
+/// thread at a time.
 ///
-/// Memory. lw_parse, lw_parse_png, lw_emit and the edit functions return LW_STATUS_OUT_OF_MEMORY when memory runs
-/// out. lw_rows, lw_find and lw_pool return no status. When building a derived table fails for them,
-/// because memory runs out, a table or pool would pass 4 GiB, or the stored tables do not describe a file, they end the process with a message on standard error.
-/// They never return a partial or empty table in place of a table they could not build.
+/// Memory. lw_parse, lw_parse_png, lw_emit and the edit functions return LW_STATUS_OUT_OF_MEMORY when
+/// memory runs out. lw_rows, lw_pool, lw_find and lw_inner allocate nothing.
 ///
-/// Cost. lw_parse and lw_parse_png read every stored table. A derived table is built by the first call that needs it
-/// and kept for the life of the document; lw_rows says which tables are built together. lw_find scans
-/// the table row by row.
+/// Cost. lw_parse and lw_parse_png read every stored table and build every derived table, of the
+/// document and of each document inside it, before they return; lw_edit_commit does the same for the
+/// new document. lw_rows, lw_pool and lw_inner only look up what is built. lw_find scans the table row
+/// by row.
 pub const contracts: Note = .heading;
-
-/// DRAFT: Reading
-pub const reading: Note = .heading;
-/// DRAFT: The groups of derived tables that one call builds together.
-pub const lw_build_groups: Note = .build_groups;
 
 /// DRAFT: Writing
 pub const writing: Note = .heading;
@@ -539,7 +531,7 @@ pub const signatures: Signatures(@This()) = .{
     .lw_edit_begin = .{ .exposes = exposes("Edit.begin"), .roles = .{ .in, .out }, .statuses = &.{ .bad_argument, .out_of_memory } },
     .lw_edit_bytes = .{ .exposes = exposes("Edit.bytes"), .roles = .{ .in, .in, .{ .length_of = 1 }, .out }, .statuses = &.{ .bad_argument, .too_large, .out_of_memory } },
     .lw_edit_table = .{ .exposes = exposes("Edit.replace"), .roles = .{ .in, .in, .in, .{ .length_of = 2 } }, .statuses = &.{ .invalid_edit, .bad_argument, .too_large, .out_of_memory } },
-    .lw_edit_commit = .{ .exposes = exposes("Edit.commit"), .roles = .{ .consumed, .out, .optional_out }, .statuses = &.{ .invalid_edit, .bad_argument, .too_large, .out_of_memory } },
+    .lw_edit_commit = .{ .exposes = exposes("Edit.commit"), .roles = .{ .consumed, .out, .optional_out }, .statuses = &.{ .invalid_edit, .bad_argument, .too_large, .damaged, .out_of_memory } },
     .lw_edit_abort = .{ .exposes = exposes("Edit.deinit"), .roles = .{.consumed} },
 };
 
@@ -549,7 +541,7 @@ pub const signatures: Signatures(@This()) = .{
 ///
 /// Returns LW_STATUS_NOT_RSRC, LW_STATUS_TRUNCATED or LW_STATUS_DAMAGED for bytes that are not a whole
 /// RSRC file; LW_STATUS_TOO_LARGE when the RSRC image passes 4 GiB, its sections inflate to more than
-/// 256 MiB in all, or its pool would pass 4 GiB; LW_STATUS_OUT_OF_MEMORY; and LW_STATUS_BAD_ARGUMENT
+/// 256 MiB in all, or a table or its pool would pass 4 GiB; LW_STATUS_OUT_OF_MEMORY; and LW_STATUS_BAD_ARGUMENT
 /// for a null `doc`, or a null `bytes` with `len` above 0. On failure *doc is null.
 ///
 /// Bytes after the end of the RSRC image are kept as a deviation (LW_RULE_TRAILING_BYTES). A section
@@ -581,11 +573,7 @@ pub export fn lw_parse_png(bytes: ?[*]const u8, len: usize, doc: ?*?*Doc) callco
 /// table's row type; it is aligned for that type. A table with no rows gives null and a count of 0, as
 /// do a value that is not a table and a document table asked of a null document. A catalog table
 /// gives the same rows whatever `doc` is, null included.
-///
-/// The first call for a derived table builds it together with the other tables of its group
-/// (lw_build_groups), and first builds the groups it reads. Building one group may build others along
-/// the way. Out of memory: see Contracts.
-pub export fn lw_rows(doc: ?*Doc, table: OpenTable, count: ?*u32) callconv(.c) ?*const anyopaque {
+pub export fn lw_rows(doc: ?*const Doc, table: OpenTable, count: ?*u32) callconv(.c) ?*const anyopaque {
     var r: erased.Rows = .{ .ptr = null, .count = 0 };
     defer if (count) |c| {
         c.* = r.count;
@@ -594,7 +582,7 @@ pub export fn lw_rows(doc: ?*Doc, table: OpenTable, count: ?*u32) callconv(.c) ?
     if (t.layer() == .catalog) {
         r = catalog_pool.erasedRows(t);
     } else {
-        r = lazy.table(doc orelse return null, t) catch |e| fatal(e, t);
+        r = erased.rowsOf(doc orelse return null, t);
     }
     return r.ptr;
 }
@@ -602,11 +590,6 @@ pub export fn lw_rows(doc: ?*Doc, table: OpenTable, count: ?*u32) callconv(.c) ?
 /// DRAFT: The byte pool that the spans of the document's rows point into, and its length in *len (`len` may
 /// be null). With a null document, the catalog pool, which the spans of catalog rows point into. An
 /// empty pool is a null pointer and a length of 0.
-///
-/// Building a derived table may lengthen a document's pool, and the pool may then move to a new
-/// address. A pointer returned earlier stays valid until the document is freed, and still holds the
-/// bytes it held, but a span of a row built later may lie past its end. To read such a span, call
-/// lw_pool again after lw_rows.
 pub export fn lw_pool(doc: ?*const Doc, len: ?*usize) callconv(.c) ?[*]const u8 {
     const pool: []const u8 = if (doc) |d| d.pool() else &catalog_pool.bytes;
     if (len) |l| l.* = pool.len;
@@ -619,10 +602,10 @@ pub export fn lw_pool(doc: ?*const Doc, len: ?*usize) callconv(.c) ?[*]const u8 
 /// with a key are LW_T_SECTION (((uint64_t)tag << 32) | (uint32_t)id), LW_T_OBJECT (the oid),
 /// LW_T_UTF8_TEXT (the source span) and the catalog tables except LW_T_PRIMITIVE_TERMINAL. A value that is not a table,
 /// a table without a key and a document table asked of a null document also give LW_NONE. A catalog
-/// table is searched whatever `doc` is. Out of memory: see Contracts.
-pub export fn lw_find(doc: ?*Doc, table: OpenTable, key: u64) callconv(.c) u32 {
+/// table is searched whatever `doc` is.
+pub export fn lw_find(doc: ?*const Doc, table: OpenTable, key: u64) callconv(.c) u32 {
     const t = Table.of(@backingInt(table)) orelse return none;
-    const rows = if (t.layer() == .catalog) catalog_pool.erasedRows(t) else lazy.table(doc orelse return none, t) catch |e| fatal(e, t);
+    const rows = if (t.layer() == .catalog) catalog_pool.erasedRows(t) else erased.rowsOf(doc orelse return none, t);
     return keys.find(t, rows, key) orelse none;
 }
 
@@ -745,14 +728,16 @@ pub export fn lw_edit_table(edit: ?*EditHandle, table: OpenTable, rows: ?*const 
 
 /// DRAFT: Checks the new tables and makes the new document, then ends the edit whether it succeeds or not.
 /// The check covers every row and span in range, every count consistent and every rule of the format
-/// that the stored tables must satisfy. On success *doc is the new document, which shares nothing with
-/// `base` and belongs to the caller, who frees it with lw_free; `base` is unchanged either way. Replacing LW_T_SECTION drops the base's rows of
-/// LW_T_FAULT, which describe the base's sections.
+/// that the stored tables must satisfy. The new document's derived tables, and those of the documents
+/// inside it, are built as lw_parse builds them. On success *doc is the new document, which shares
+/// nothing with `base` and belongs to the caller, who frees it with lw_free; `base` is unchanged either
+/// way. Replacing LW_T_SECTION drops the base's rows of LW_T_FAULT, which describe the base's sections.
 ///
 /// Returns LW_STATUS_INVALID_EDIT when a rule is broken, and then writes the first broken rule to
 /// *refusal (`refusal` may be null; it is written for no other status); LW_STATUS_BAD_ARGUMENT for a
-/// null `edit` or `doc` (the edit, if given, is ended); the status of a failed lw_edit_bytes; and
-/// LW_STATUS_OUT_OF_MEMORY. On failure *doc is null.
+/// null `edit` or `doc` (the edit, if given, is ended); LW_STATUS_TOO_LARGE when a table or the pool of
+/// the new document would pass 4 GiB; LW_STATUS_DAMAGED as that status says; the status of a failed
+/// lw_edit_bytes; and LW_STATUS_OUT_OF_MEMORY. On failure *doc is null.
 pub export fn lw_edit_commit(edit: ?*EditHandle, doc: ?*?*Doc, refusal: ?*lw.Edit.Refusal) callconv(.c) Status {
     if (doc) |dst| dst.* = null;
     const h = edit orelse return .bad_argument;
@@ -762,6 +747,8 @@ pub export fn lw_edit_commit(edit: ?*EditHandle, doc: ?*?*Doc, refusal: ?*lw.Edi
     dst.* = h.edit.commit(refusal) catch |err| return switch (err) {
         error.OutOfMemory => .out_of_memory,
         error.Refused => .invalid_edit,
+        error.TooLarge => .too_large,
+        error.Damaged => .damaged,
     };
     return .ok;
 }
@@ -777,15 +764,6 @@ fn sizeStatus(e: error{ OutOfMemory, TooLarge }) Status {
         error.OutOfMemory => .out_of_memory,
         error.TooLarge => .too_large,
     };
-}
-
-fn fatal(e: Doc.DeriveError, t: ?Table) noreturn {
-    const what = switch (e) {
-        error.OutOfMemory => "out of memory",
-        error.TooLarge => "a table or pool past 4 GiB",
-        error.Damaged => "stored tables that do not describe a file",
-    };
-    std.debug.panic("labwright_rsrc: {s} while computing {s}", .{ what, if (t) |x| @tagName(x) else "the catalog pool" });
 }
 
 /// DRAFT: The `lw_status` that `lw_parse` and `lw_parse_png` return for `e`.

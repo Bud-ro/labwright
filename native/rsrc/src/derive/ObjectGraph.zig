@@ -1,6 +1,6 @@
 //! DRAFT: The object graph that the diagram derivations read: what each object's records say of it,
-//! its children and references, and lookup by oid. One is built per document and shared by the groups
-//! that read it.
+//! its children and references, the texts packed into number records, and lookup by oid. One is built
+//! per document while its derived tables are built, and freed before they are done.
 const ObjectGraph = @This();
 
 doc: *const Doc,
@@ -8,6 +8,7 @@ objects: []const lw.Object,
 references: []const lw.Reference,
 records: []const lw.Record,
 pool: []const u8,
+packed_texts: []const storage.PackedText,
 facts: []Facts,
 ranges: []Range,
 range_of: []u32,
@@ -517,12 +518,18 @@ pub fn isFramed(code: cat.DiagramClass) bool {
     };
 }
 
-pub fn create(doc: *const Doc) error{OutOfMemory}!*ObjectGraph {
+/// DRAFT: The graph of the objects of `doc`, which reads `packed_texts`, ascending by value, until it is destroyed.
+pub fn create(doc: *const Doc, packed_texts: []const storage.PackedText) error{OutOfMemory}!*ObjectGraph {
     const gpa = doc.gpa;
     const c = try gpa.create(ObjectGraph);
     errdefer gpa.destroy(c);
-    c.* = try init(doc, storage.held(doc, lw.Object), storage.held(doc, lw.Reference));
+    c.* = try init(doc, storage.held(doc, lw.Object), storage.held(doc, lw.Reference), packed_texts);
     return c;
+}
+
+/// DRAFT: The span of the text packed as `value`, or an empty span.
+pub fn packedText(c: *const ObjectGraph, value: u32) Span {
+    return storage.packedSpan(c.packed_texts, value);
 }
 
 pub fn destroy(c: *ObjectGraph) void {
@@ -531,7 +538,7 @@ pub fn destroy(c: *ObjectGraph) void {
     gpa.destroy(c);
 }
 
-fn init(doc: *const Doc, objects: []const lw.Object, references: []const lw.Reference) error{OutOfMemory}!ObjectGraph {
+fn init(doc: *const Doc, objects: []const lw.Object, references: []const lw.Reference, packed_texts: []const storage.PackedText) error{OutOfMemory}!ObjectGraph {
     const gpa = doc.gpa;
     const n = objects.len;
     const facts = try gpa.alloc(Facts, n);
@@ -552,6 +559,7 @@ fn init(doc: *const Doc, objects: []const lw.Object, references: []const lw.Refe
         .references = references,
         .records = storage.held(doc, lw.Record),
         .pool = doc.pool(),
+        .packed_texts = packed_texts,
         .facts = facts,
         .ranges = &.{},
         .range_of = range_of,

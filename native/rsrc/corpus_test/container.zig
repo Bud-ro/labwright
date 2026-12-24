@@ -37,7 +37,7 @@ fn extentsPlaceRows(ctx: *Ctx) void {
     for (0..lw.Table.count) |t| {
         const info = law.rows.describe(@intCast(t));
         if (info.layer != .stored) continue;
-        const n = (doc.rowBytes(lw.Table.of(@intCast(t)).?) catch law.oom()).len / info.row_size;
+        const n = doc.rowBytes(lw.Table.of(@intCast(t)).?).len / info.row_size;
         placed[t] = std.bit_set.Dynamic.initEmpty(gpa, n) catch law.oom();
     }
     const pool = doc.pool();
@@ -50,7 +50,7 @@ fn extentsPlaceRows(ctx: *Ctx) void {
         if (!info.placed_fields) ctx.fail(.extent, i, "places field {d} of {s}, whose fields are not placed", .{ e.field_index, info.table });
         const f = info.fields[law.num(e.field_index)];
         if (!spanField(f.type)) continue;
-        const raw = doc.rowBytes(e.table) catch law.oom();
+        const raw = doc.rowBytes(e.table);
         const span = std.mem.bytesToValue(lw.fields.Span.Bytes, raw[@as(usize, law.num(e.row)) * info.row_size + f.offset ..][0..@sizeOf(lw.fields.Span.Bytes)]);
         if (span.len != e.len or @as(u64, e.at) + e.len > image.len or !std.mem.eql(u8, pool[span.at..][0..span.len], image[e.at..][0..e.len])) {
             ctx.fail(.extent, i, "{s}.{s} of row {d} is placed at {d}+{d}, which is not its {d} bytes", .{ info.table, f.name, e.row, e.at, e.len, span.len });
@@ -270,7 +270,7 @@ fn extentsNest(ctx: *Ctx) void {
         const row = law.num(e.row);
         if (info.layer != .stored) return ctx.fail(.extent, i, "places a row of {t}, which is not stored", .{e.table});
         const p = &places[e.table.id()];
-        if (p.len == 0) p.* = gpa.alloc(Place, (doc.rowBytes(e.table) catch law.oom()).len / info.row_size) catch law.oom();
+        if (p.len == 0) p.* = gpa.alloc(Place, doc.rowBytes(e.table).len / info.row_size) catch law.oom();
         if (end > image.len or row >= p.len) return ctx.fail(.extent, i, "{t} row {d} at {d}+{d}, past its {d} rows or the {d} bytes of the image", .{ e.table, row, e.at, e.len, p.len, image.len });
         const place = &p.*[row];
         if (e.field_index.value()) |field| {

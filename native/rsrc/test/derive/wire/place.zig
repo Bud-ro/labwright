@@ -39,8 +39,8 @@ test "a route walked back from its tail slides its head onto the terminal a sub-
     try h.end();
     const d = try image(h.b.items, null);
     defer d.deinit();
-    const ws = try d.rows(lw.Wire);
-    const ss = try d.rows(lw.WireSegment);
+    const ws = d.rows(lw.Wire);
+    const ss = d.rows(lw.WireSegment);
     try testing.expectEqual(lw.Wire.RouteFidelity.walked, ws[0].route_fidelity);
     try testing.expectEqual(3, ws[0].segments.count);
     try testing.expectEqual(Point{ .x = 28, .y = 12 }, ws[0].segments.first.at(ss).from);
@@ -83,10 +83,10 @@ test "a route from a constant closes on a primitive's terminal whose closing coo
     try h.end();
     const d = try image(h.b.items, null);
     defer d.deinit();
-    const ws = try d.rows(lw.Wire);
+    const ws = d.rows(lw.Wire);
     try testing.expectEqual(lw.Wire.RouteFidelity.closed, ws[0].route_fidelity);
     try testing.expectEqual(1, ws[0].segments.count);
-    const ss = try d.rows(lw.WireSegment);
+    const ss = d.rows(lw.WireSegment);
     try testing.expectEqual(Point{ .x = 16, .y = 10 }, ws[0].segments.first.at(ss).from);
     try testing.expectEqual(Point{ .x = 100, .y = 10 }, ws[0].segments.first.at(ss).to);
 }
@@ -101,13 +101,13 @@ test "a wire end says how its drawn end was placed and which way the wire arrive
     try h.end();
     const d = try image(h.b.items, null);
     defer d.deinit();
-    const es = try d.rows(lw.WireEnd);
+    const es = d.rows(lw.WireEnd);
     try testing.expectEqual(lw.WireEnd.Placement.center, es[0].placement);
     try testing.expectEqual(Point{ .x = -1, .y = 0 }, es[0].heading);
     try testing.expectEqual(lw.WireEnd.Placement.route, es[1].placement);
     try testing.expectEqual(Point{ .x = 1, .y = 0 }, es[1].heading);
     for (es) |e| try testing.expect(!e.flags.behind);
-    const w = (try d.rows(lw.Wire))[0];
+    const w = d.rows(lw.Wire)[0];
     try testing.expectEqual(w.segments.first, es[0].segment.value());
     try testing.expectEqual(0, es[0].segment_point);
     try testing.expectEqual(w.segments.nth(w.segments.count - 1), es[1].segment.value());

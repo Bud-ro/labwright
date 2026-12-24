@@ -17,9 +17,9 @@ test "a wire has its ends in record order, its source by the sink rule and its r
     try h.end();
     const d = try image(h.b.items, null);
     defer d.deinit();
-    const ws = try d.rows(lw.Wire);
-    const es = try d.rows(lw.WireEnd);
-    const ss = try d.rows(lw.WireSegment);
+    const ws = d.rows(lw.Wire);
+    const es = d.rows(lw.WireEnd);
+    const ss = d.rows(lw.WireSegment);
     try testing.expectEqual(1, ws.len);
     try testing.expectEqual(0x0a, @backingInt(ws[0].type_code));
     try testing.expectEqual(0, ws[0].dimensions);

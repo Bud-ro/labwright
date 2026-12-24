@@ -6,7 +6,6 @@
 const be16 = @import("bytes.zig").be16;
 const be32 = @import("bytes.zig").be32;
 const Builder = @import("../Builder.zig");
-const classes = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
 const declarations = @import("../declarations.zig");
 const lw = @import("../labwright_rsrc.zig");
@@ -454,8 +453,6 @@ fn step(f: *Framer, p: usize, scopes: *std.ArrayList(u32)) (Stop || error{ OutOf
     }
     const records = &f.b.tables.record;
     const row: u32 = @intCast(records.items.len);
-    const list: ?u16 = if (scopes.getLastOrNull()) |s| if (records.items[s].shape == .list) records.items[s].id else null else null;
-    if (rec.shape == .number and rec.value != 0 and classes.packsText(id, list)) f.b.packed_text_bound += @sizeOf(u32);
     rec.end = row + 1;
     try records.append(gpa, rec);
     if (opens(rec.shape)) try scopes.append(gpa, row);

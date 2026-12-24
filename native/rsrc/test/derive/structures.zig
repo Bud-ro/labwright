@@ -20,10 +20,10 @@ test "a case structure has its frames, the frame shown, no default and its selec
     try h.end();
     const d = try image(h.b.items, null);
     defer d.deinit();
-    const ss = try d.rows(lw.Structure);
-    const fs = try d.rows(lw.Frame);
-    const rs = try d.rows(lw.CaseRange);
-    const ns = try d.rows(lw.Node);
+    const ss = d.rows(lw.Structure);
+    const fs = d.rows(lw.Frame);
+    const rs = d.rows(lw.CaseRange);
+    const ns = d.rows(lw.Node);
     try testing.expectEqual(1, ss.len);
     try testing.expectEqual(lw.Structure.Kind.case, ss[0].kind);
     try testing.expectEqual(2, ss[0].frames.count);
@@ -58,7 +58,7 @@ test "a case structure shows the text of its selector label" {
     try h.end();
     const d = try image(h.b.items, null);
     defer d.deinit();
-    const ss = try d.rows(lw.Structure);
+    const ss = d.rows(lw.Structure);
     try testing.expectEqualStrings("True", d.bytes(ss[0].label));
 }
 
@@ -91,11 +91,11 @@ test "the shown frame of a disable structure whose selector reads Disabled does 
     try h.end();
     const d = try image(h.b.items, null);
     defer d.deinit();
-    const fs = try d.rows(lw.Frame);
-    const os = try d.rows(lw.Object);
+    const fs = d.rows(lw.Frame);
+    const os = d.rows(lw.Object);
     for (fs) |f| try testing.expectEqual(lw.Frame.Flags{ .disabled = f.object.at(os).oid == 52 }, f.flags);
     var glyphs: u32 = 0;
-    for (try d.rows(lw.Draw)) |row| {
+    for (d.rows(lw.Draw)) |row| {
         if (!row.flags.glyph) {
             try testing.expect(row.glyph == .none);
             continue;

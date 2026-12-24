@@ -99,7 +99,7 @@ fn unreadPayloads(doc: *const Doc, heap: u32, read_defaults: []const u32) u64 {
     return sum;
 }
 
-pub fn build(doc: *const Doc, lengths: []const u32, read_defaults: []const u32, comptime inner: fn (*const Doc, u32) lw.Doc.DeriveError!u64) lw.Doc.DeriveError![]lw.Coverage {
+pub fn build(doc: *const Doc, lengths: []const u32, read_defaults: []const u32) error{OutOfMemory}![]lw.Coverage {
     const gpa = doc.gpa;
     const sections = storage.held(doc, lw.Section);
     const reach = reachesUndecoded();
@@ -115,12 +115,19 @@ pub fn build(doc: *const Doc, lengths: []const u32, read_defaults: []const u32, 
         for (types[p.types.first.index()..][0 .. p.types.count + p.nested_count]) |t| pooled[section] += t.rest.len;
     }
     for (sections, out, lengths, pooled, 0..) |s, *o, len, pool, r| {
-        const stored = if (s.body_table == .file) try inner(doc, @intCast(r)) else storedSum(doc, &reach, s.body_table, s.body.index(), 0) + pool;
+        const stored = if (s.body_table == .file) innerUndecoded(doc, @intCast(r)) else storedSum(doc, &reach, s.body_table, s.body.index(), 0) + pool;
         const records = if (s.body_table == .heap) unreadPayloads(doc, s.body.index(), read_defaults) else 0;
         o.* = .{ .section = .of(r), .inflated_len = len, .undecoded = @intCast(@min(stored + records, len)), .stored_at = 0, .stored_len = 0 };
     }
     if (doc.stored_len.len == sections.len) try storedPlaces(doc, out);
     return out;
+}
+
+fn innerUndecoded(doc: *const Doc, section: u32) u64 {
+    const inner = storage.innerOf(doc, section) orelse return 0;
+    var sum: u64 = 0;
+    for (storage.held(inner, lw.Coverage)) |c| sum += c.undecoded;
+    return sum;
 }
 
 fn storedPlaces(doc: *const Doc, out: []lw.Coverage) error{OutOfMemory}!void {

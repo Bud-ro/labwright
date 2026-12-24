@@ -3,6 +3,7 @@
 //! The edit API is not stable and is expected to change in later work.
 
 const adopt = @import("section/adopt.zig");
+const build_order = @import("derive/build_order.zig");
 const Builder = @import("Builder.zig");
 const declarations = @import("declarations.zig");
 const erased = @import("erased.zig");
@@ -15,7 +16,6 @@ const storage = @import("storage.zig");
 const types = @import("section/types.zig");
 const Doc = lw.Doc;
 const Block = storage.Block;
-const Pool = storage.Pool;
 const Edit = @This();
 const Table = lw.Table;
 const Span = lw.fields.Span;
@@ -29,8 +29,10 @@ tables: [Table.count]?Block = @splat(null),
 replaced: [Table.count]bool = @splat(false),
 pool: ?std.ArrayList(u8) = null,
 
-/// DRAFT: Why `commit` fails: `error.OutOfMemory`, or `error.Refused` when the new tables break a rule.
-pub const CommitError = error{ OutOfMemory, Refused };
+/// DRAFT: Why `commit` fails: `error.OutOfMemory`; `error.Refused` when the new tables break a rule;
+/// `error.TooLarge` when a derived table or the pool would pass 4 GiB; or `error.Damaged` when the new
+/// tables keep every rule but building a derived table finds they do not describe a file.
+pub const CommitError = error{ OutOfMemory, Refused, TooLarge, Damaged };
 
 /// DRAFT: Why `commit` refused: the first rule it found broken, and where.
 pub const Refusal = extern struct {
@@ -54,12 +56,12 @@ test begin {
     defer base.deinit();
     var edit = begin(std.testing.allocator, base);
     defer edit.deinit();
-    var copy = (try base.rows(lw.Section))[0..2].*;
+    var copy = base.rows(lw.Section)[0..2].*;
     copy[0].id = 7;
     try edit.replace(lw.Section, &copy);
     const doc = try edit.commit(null);
     defer doc.deinit();
-    try std.testing.expectEqual(7, (try doc.rows(lw.Section))[0].id);
+    try std.testing.expectEqual(7, doc.rows(lw.Section)[0].id);
 }
 
 /// DRAFT: Ends the edit and frees what it holds. It may follow `commit`, and a second call does nothing.
@@ -99,11 +101,12 @@ pub fn replace(e: *Edit, R: type, rows: []const R) error{ OutOfMemory, TooLarge 
 }
 
 /// DRAFT: Checks the new tables against every rule the stored tables must satisfy and, when they hold,
-/// gives the new document. When a rule is broken it fails with `error.Refused` and writes the first one
-/// to `refusal`, if given. The new document shares nothing with the base: it holds its own copy of
-/// every table not replaced, of the pool and of the inner documents, and belongs to the caller, who
-/// frees it with `Doc.deinit`. Whether it succeeds or not, the edit gives up the rows and bytes it was
-/// given: after it, only `deinit` remains to call.
+/// gives the new document, whose derived tables, and those of its inner documents, are built from its
+/// stored tables. When a rule is broken it fails with `error.Refused` and writes the first one to
+/// `refusal`, if given. The new document shares nothing with the base: it holds its own copy of every
+/// stored table not replaced, of the stored pool and of the inner documents, and belongs to the
+/// caller, who frees it with `Doc.deinit`. Whether it succeeds or not, the edit gives up the rows and
+/// bytes it was given: after it, only `deinit` remains to call.
 pub fn commit(e: *Edit, refusal: ?*Refusal) CommitError!*Doc {
     const doc = try e.make();
     errdefer doc.deinit();
@@ -111,6 +114,7 @@ pub fn commit(e: *Edit, refusal: ?*Refusal) CommitError!*Doc {
         if (refusal) |dst| dst.* = r;
         return error.Refused;
     }
+    try build_order.all(doc, {});
     return doc;
 }
 
@@ -130,13 +134,13 @@ fn make(e: *Edit) error{OutOfMemory}!*Doc {
             doc.tables[i] = try storage.copyBlock(gpa, rows);
         }
     }
-    if (e.pool) |*list| {
-        const owned = try list.toOwnedSlice(gpa);
+    if (e.pool) |list| {
+        doc.pool_bytes = list;
         e.pool = null;
-        doc.stored_pool = try Pool.create(gpa, owned);
-    } else if (base.stored_pool) |pool| {
-        doc.stored_pool = try Pool.create(gpa, try gpa.dupe(u8, pool.bytes));
+    } else {
+        doc.pool_bytes = .fromOwnedSlice(try gpa.dupe(u8, storage.storedPool(base)));
     }
+    doc.stored_pool_len = @intCast(doc.pool_bytes.items.len);
     doc.inners = try copyInners(gpa, base);
     return doc;
 }
@@ -148,7 +152,8 @@ fn copyDoc(gpa: std.mem.Allocator, src: *const Doc) error{OutOfMemory}!*Doc {
     for (Builder.parsed) |t| {
         if (src.tables[t.id()]) |rows| doc.tables[t.id()] = try storage.copyBlock(gpa, rows);
     }
-    if (src.stored_pool) |pool| doc.stored_pool = try Pool.create(gpa, try gpa.dupe(u8, pool.bytes));
+    doc.pool_bytes = .fromOwnedSlice(try gpa.dupe(u8, storage.storedPool(src)));
+    doc.stored_pool_len = @intCast(doc.pool_bytes.items.len);
     doc.stored_len = try gpa.dupe(u32, src.stored_len);
     doc.inners = try copyInners(gpa, src);
     return doc;

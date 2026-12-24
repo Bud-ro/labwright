@@ -112,7 +112,7 @@ fn commitHeap(base: *const Doc, recs: []const lw.Record, items: []const lw.Item)
     var refusal: lw.Edit.Refusal = undefined;
     const doc = e.commit(&refusal) catch |err| switch (err) {
         error.Refused => null,
-        error.OutOfMemory => return err,
+        error.OutOfMemory, error.TooLarge, error.Damaged => return err,
     };
     return .{ .refusal = refusal, .doc = doc };
 }

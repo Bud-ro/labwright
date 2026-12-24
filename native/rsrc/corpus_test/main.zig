@@ -10,6 +10,7 @@ const Spec = law.Spec;
 const Table = lw.Table;
 const Doc = lw.Doc;
 const Worker = law.Worker;
+const Step = internal.derive.build_order.Step;
 const State = law.State;
 
 const families = .{
@@ -63,9 +64,7 @@ const Pass = struct {
         const path = pass.paths[at];
         const bytes = std.Io.Dir.cwd().readFileAlloc(pass.io, path, w.gpa, .limited(max_file_bytes)) catch return;
         defer w.gpa.free(bytes);
-        const t0 = w.now();
-        const parsed = if (std.ascii.endsWithIgnoreCase(path, ".png")) Doc.parsePng(w.gpa, bytes) else Doc.parse(w.gpa, bytes);
-        _ = pass.parse_ns.fetchAdd(w.now() - t0, .monotonic);
+        const parsed = pass.parse(w, path, bytes);
         const status = if (parsed) |_| .ok else |e| internal.c.status(e);
         for (all, 0..) |*l, i| {
             if (!pass.selected[i]) continue;
@@ -79,6 +78,17 @@ const Pass = struct {
         pass.document(w, doc, bytes, path, at, 0);
     }
 
+    fn parse(pass: *Pass, w: *Worker, path: []const u8, bytes: []const u8) Doc.ParseError!*Doc {
+        const read = internal.container.parse;
+        const t0 = w.now();
+        const stored = if (std.ascii.endsWithIgnoreCase(path, ".png")) read.readPng(w.gpa, bytes) else read.readImage(w.gpa, bytes, .none, 0);
+        _ = pass.parse_ns.fetchAdd(w.now() - t0, .monotonic);
+        const doc = try stored;
+        errdefer doc.deinit();
+        try internal.derive.build_order.all(doc, w);
+        return doc;
+    }
+
     fn document(pass: *Pass, w: *Worker, doc: *Doc, input: ?[]const u8, path: []const u8, at: u32, depth: u32) void {
         w.queried = @splat(false);
         w.documents += 1;
@@ -88,13 +98,12 @@ const Pass = struct {
             const check = l.check orelse continue;
             const s = &w.states[i];
             var ctx: law.Ctx = .{ .doc = doc, .input = input, .path = path, .file = at, .law = l, .state = s, .worker = w };
-            const t0 = w.now();
-            const tables0 = w.spent_on_tables;
             inline for (comptime std.enums.values(Table)) |t| {
                 if (law.layerOf(t) != .catalog and contains(l.needs, t)) _ = law.rowsOf(w, doc, declarations.of(t).row);
             }
+            const t0 = w.now();
             check(&ctx);
-            s.nanoseconds += (w.now() - t0) - (w.spent_on_tables - tables0);
+            s.nanoseconds += w.now() - t0;
             s.documents += 1;
             if (ctx.violated) s.violating += 1;
         }
@@ -333,7 +342,7 @@ pub fn main(init: std.process.Init) !void {
     const total = try arena.alloc(State, all.len);
     @memset(total, .{});
     var table_rows: [Table.count]u64 = @splat(0);
-    var table_ns: [Table.count]u64 = @splat(0);
+    var step_ns: std.EnumArray(Step, u64) = .initFill(0);
     var documents: u64 = 0;
     var nested: u64 = 0;
     var digests: digest.Measured = @splat(.{});
@@ -347,7 +356,7 @@ pub fn main(init: std.process.Init) !void {
         sum.classed += w.totals.classed;
         for (total, w.states) |*into, *from| merge(gpa, into, from, shown);
         for (&table_rows, w.table_rows) |*a, b| a.* += b;
-        for (&table_ns, w.table_nanoseconds) |*a, b| a.* += b;
+        for (std.enums.values(Step)) |step| step_ns.getPtr(step).* += w.step_nanoseconds.get(step);
         for (&digests, w.digests) |*a, b| {
             a.rows += b.rows;
             for (&a.fields, b.fields) |*x, y| x.* +%= y;
@@ -396,15 +405,13 @@ pub fn main(init: std.process.Init) !void {
     try out.print("laws {d} applicable, {d} not applicable; files {d}, documents {d} (nested {d})\n", .{ applicable, not_applicable, paths.len, documents, nested });
     try out.print("section bytes {d}  undecoded {d} ({d:.2}%)  classed {d}\n", .{ sum.inflated, sum.undecoded, if (sum.inflated == 0) 0 else 100 * @as(f64, @floatFromInt(sum.undecoded)) / @as(f64, @floatFromInt(sum.inflated)), sum.classed });
     var tables_ns: u64 = 0;
-    for (table_ns) |n| tables_ns += n;
+    for (step_ns.values) |n| tables_ns += n;
     var laws_ns: u64 = 0;
     for (total) |s| laws_ns += s.nanoseconds;
     const wall = start.durationTo(std.Io.Timestamp.now(io, .awake)).nanoseconds;
     try out.print("threads {d}  cpu: parse {d:.3} s  tables {d:.3} s  laws {d:.3} s  wall {d:.3} s\n", .{ thread_count, seconds(pass.parse_ns.load(.monotonic)), seconds(tables_ns), seconds(laws_ns), seconds(@intCast(wall)) });
     try out.print("tables:", .{});
-    for (table_ns, 0..) |n, t| {
-        if (n >= std.time.ns_per_ms) try out.print(" {s} {d:.3} s;", .{ @tagName(@as(Table, @fromBackingInt(@as(u16, @intCast(t))))), seconds(n) });
-    }
+    for (std.enums.values(Step)) |step| try out.print(" {s} {d:.3} s;", .{ @tagName(step), seconds(step_ns.get(step)) });
     try out.print("\n", .{});
     try out.flush();
     if (failed) std.process.exit(exit_violated);

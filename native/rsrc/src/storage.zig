@@ -1,6 +1,5 @@
-//! DRAFT: The storage a document holds its rows and pools in, and the readers of what it holds now.
+//! DRAFT: The storage a document holds its rows and pool in, and the readers of what it holds now.
 
-const declarations = @import("declarations.zig");
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
@@ -24,63 +23,6 @@ pub fn copyBlock(gpa: std.mem.Allocator, bytes: []const u8) error{OutOfMemory}!B
     return owned;
 }
 
-/// DRAFT: The blocks of the tables that `b` builds, in table order.
-pub fn Group(comptime b: schema.Build) type {
-    return struct {
-        blocks: [tables.len]?Block = @splat(null),
-
-        pub const tables = declarations.builtBy(b);
-
-        fn slot(comptime t: Table) usize {
-            return std.mem.findScalar(Table, tables, t) orelse @compileError(@tagName(t) ++ " is not built by " ++ @tagName(b));
-        }
-
-        pub fn put(g: *@This(), comptime t: Table, rows: Block) void {
-            g.blocks[comptime slot(t)] = rows;
-        }
-
-        pub fn get(g: *const @This(), comptime t: Table) ?Block {
-            return g.blocks[comptime slot(t)];
-        }
-
-        pub fn deinit(g: *@This(), gpa: std.mem.Allocator) void {
-            for (g.blocks) |x| if (x) |rows| gpa.free(rows);
-        }
-    };
-}
-
-/// DRAFT: A byte pool, with spare capacity past its bytes.
-pub const Pool = struct {
-    bytes: []u8,
-    capacity: usize,
-
-    /// DRAFT: A pool that takes `bytes`.
-    pub fn create(gpa: std.mem.Allocator, bytes: []u8) error{OutOfMemory}!*Pool {
-        return withSpare(gpa, bytes, bytes.len);
-    }
-
-    /// DRAFT: A pool that takes `allocation`, of which the first `len` bytes are its bytes and the rest spare.
-    pub fn withSpare(gpa: std.mem.Allocator, allocation: []u8, len: usize) error{OutOfMemory}!*Pool {
-        const pool = gpa.create(Pool) catch {
-            gpa.free(allocation);
-            return error.OutOfMemory;
-        };
-        pool.* = .{ .bytes = allocation[0..len], .capacity = allocation.len };
-        return pool;
-    }
-
-    /// DRAFT: Frees the pool and its bytes.
-    pub fn destroy(pool: *Pool, gpa: std.mem.Allocator) void {
-        gpa.free(pool.bytes.ptr[0..pool.capacity]);
-        gpa.destroy(pool);
-    }
-
-    /// DRAFT: The capacity past the pool's bytes.
-    pub fn spare(pool: *const Pool) []u8 {
-        return pool.bytes.ptr[pool.bytes.len..pool.capacity];
-    }
-};
-
 /// DRAFT: A text packed into a number record: the record's value, and the span of its text.
 pub const PackedText = struct { value: u32, span: Span };
 
@@ -95,28 +37,23 @@ pub fn packedSpan(all: []const PackedText, value: u32) Span {
     return if (lo < all.len and all[lo].value == value) all[lo].span else .empty;
 }
 
-/// DRAFT: The rows the table whose row struct is `R` holds now in `doc`, without building it: none for a
-/// derived table not yet built.
+/// DRAFT: The rows the table whose row struct is `R` holds now in `doc`. While the derived tables of `doc`
+/// are being built, a derived table not built yet holds none.
 pub fn held(doc: *const Doc, R: type) []const R {
     const rows = doc.tables[comptime R.meta.table.id()] orelse return &.{};
     return std.mem.bytesAsSlice(R, rows);
 }
 
-/// DRAFT: The number of rows table `t` holds now in `doc`, without building it.
+/// DRAFT: The number of rows table `t` holds now in `doc`, as `held` counts them.
 pub fn heldCount(doc: *const Doc, t: Table) u32 {
     const rows = doc.tables[t.id()] orelse return 0;
     return @intCast(rows.len / schema.describe(t).row_size);
 }
 
-/// DRAFT: The stored pool of `doc`, without the texts that derived tables add.
+/// DRAFT: The bytes of the pool of `doc` that the spans of its stored rows point into, without the texts
+/// that building the derived tables adds after them.
 pub fn storedPool(doc: *const Doc) []const u8 {
-    const stored = doc.stored_pool orelse return &.{};
-    return stored.bytes;
-}
-
-/// DRAFT: The span of the text of `doc` packed as `value`, or an empty span.
-pub fn packedText(doc: *const Doc, value: u32) Span {
-    return packedSpan(doc.derived.packed_texts, value);
+    return doc.pool_bytes.items[0..doc.stored_pool_len];
 }
 
 /// DRAFT: Inner document `index` of `doc`, in the order the parse met them, or null.
