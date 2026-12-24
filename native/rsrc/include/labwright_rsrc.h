@@ -40,8 +40,9 @@ extern "C" {
  *     its row type.
  *   - A run of rows, x_first and x_count, is one field named x. Its comment is on x_first.
  *   - An array member's comment begins with the names of its elements, separated by commas and ended by
- *     a colon. The rest is the comment of each element. The description counts each element as a field
- *     of its own where it numbers fields (lw_refusal.field_index, lw_extent.field_index).
+ *     a colon. The rest is the comment of each element.
+ *   - A field index (lw_refusal.field_index, lw_extent.field_index) numbers the fields of a row from 0
+ *     in the order they are declared, a run as one field and each element of an array as one.
  *   - An enumeration whose comment begins "Bits of" is a set of flags, and its name ends in _flags.
  *   - The values of an enumeration lw_x are named LW_X_ and a name. The values of a set of flags
  *     lw_x_flags are named LW_X_FLAG_ and a name. A binding names a value by the name alone. The values
@@ -49,8 +50,7 @@ extern "C" {
  *     are named otherwise.
  *   - A field's comment may begin with a kind that its declaration does not show: "text:" for a span of
  *     text, "undecoded:" for a span of undecoded bytes and "classed:" for a span of classed bytes. The
- *     comment is the kind alone when nothing else needs saying. The description gives the kind as the
- *     field's type.
+ *     comment is the kind alone when nothing else needs saying.
  *   - A value's comment ends "; role not known" when the reader isolates it but its role is not known,
  *     or is "role not known" alone, which the description gives as the value's "role_unknown".
  *   - A declaration whose name and type say all there is to say has no comment.
@@ -72,10 +72,10 @@ extern "C" {
  *     for the part the row plays (parent, owner). Where that name would also name a value of a related
  *     table, it ends in _row (lw_control.label_row beside lw_object.label). A number that is not a row
  *     is never named for a table alone (lw_primitive_terminal.terminal_index).
- *   - None. A row field that can name no row holds LW_NONE and the description marks it optional, and
- *     its comment says when. A row field without the mark always names a row. A narrower field that can
- *     hold no value holds all ones (LW_NO_TABLE, LW_NO_FIELD) and is marked the same way. A field that
- *     holds one row or none is a row field, never a run.
+ *   - None. A row field that can name no row holds LW_NONE, and its comment says when. A row field
+ *     whose comment does not say so always names a row. A narrower field that can hold no value holds
+ *     all ones (LW_NO_TABLE, LW_NO_FIELD). A field that holds one row or none is a row field, never a
+ *     run.
  *   - Runs. A run of rows is two members, x_first and x_count, where x names what the rows are. An
  *     empty run has x_count 0. A member named x_count with no x_first beside it is a count, not a run.
  *   - Counting. A place, index or position is counted from 0 or from 1, as its comment says. An offset
@@ -247,13 +247,15 @@ typedef enum lw_version_stage : uint8_t {
   LW_VERSION_STAGE_RELEASE = 128
 } lw_version_stage;
 
-/* A type index: a type of a pool counted from 0, type index i being row types_first + i of LW_T_TYPE.
- * The description's types_in of the row's table says which pool. */
+/* A type index: a type of a pool counted from 0, type index i being row types_first + i of LW_T_TYPE. A
+ * type index in a row of LW_T_TYPE counts in the pool that holds the row; one in a row of
+ * LW_T_TYPE_MAP, in the pool that the row's pool names; one in a row of LW_T_HEAP_TYPE_LIST or
+ * LW_T_TYPE_REF, in the document's VCTP pool. */
 typedef uint32_t lw_type_index;
 
 /* A top-level position: an entry of a pool's top-level list counted from 1, position p being the type
- * index that row top_types_first + p - 1 of LW_T_WORD holds. The description's types_in of the row's
- * table says which pool. */
+ * index that row top_types_first + p - 1 of LW_T_WORD holds. It counts in the pool a type index of the
+ * same row counts in (lw_type_index). */
 typedef uint32_t lw_top_position;
 
 /* A type code: the key of a row of the catalog's type codes. */
@@ -360,8 +362,8 @@ typedef enum lw_table lw_table;
 /* Why lw_edit_commit refused: the first rule it found broken, and where. */
 typedef struct lw_refusal {
   lw_table table;
-  uint16_t field_index;   /* the field that breaks it: its index among the fields of the table's row, as the
-                             description numbers them */
+  uint16_t field_index;   /* the field that breaks it: its index among the fields of the table's row, counted as
+                             lw_extent.field_index counts */
   uint32_t row;
   lw_rule rule;
   uint16_t reserved;
@@ -1416,8 +1418,8 @@ typedef struct lw_fault {
  * of an LW_RECORD_SHAPE_BYTES record (its lw_record.value) without the record's head. A field extent
  * lies inside its row's extent, except for the fields of LW_T_SECTION, which lie in the info area: its
  * tag in the entry of its block, which the block's sections share, its id in its descriptor and its
- * name in the name table. Only the tables whose description gives placed_fields have field extents, and
- * not for every field. These fields have no extent:
+ * name in the name table. Only the tables the reader places field by field have field extents, and not
+ * for every field. These fields have no extent:
  *   1. a field that has no bytes of its own;
  *   2. lw_font.name, whose bytes follow the font entries of its table, outside the font's row extent;
  *   3. the value of an LW_RECORD_SHAPE_NUMBER record, which is the last lw_record.extent bytes of the
@@ -1433,8 +1435,9 @@ typedef struct lw_fault {
  * a section's; remaining ties are in table order, then row order. */
 typedef struct lw_extent {
   lw_table table;         /* the table of the stored row */
-  uint16_t field_index;   /* the field's index among the fields of the row, as the description numbers them, or
-                             LW_NO_FIELD for the row as a whole */
+  uint16_t field_index;   /* the field's index among the fields of the row, counted from 0 in the order they are
+                             declared, a run as one field and each element of an array as one; or LW_NO_FIELD for the
+                             row as a whole */
   uint32_t row;
   uint32_t at;            /* where it starts in the LW_EMIT_FORM_INFLATED emission */
   uint32_t len;           /* how many bytes it takes */
@@ -1618,8 +1621,7 @@ typedef struct lw_record {
   uint32_t end;            /* one past the last row inside its scope; its own row + 1 when it opens none */
   uint16_t id;             /* its id: 10 bits, the page in bits 8 and 9. The row of the catalog's attributes that
                               documents it has this id and, as its id_space, the lw_id_space of the record's shape
-                              and flags, as the description's selector of this field gives it; an
-                              LW_RECORD_SHAPE_OBJECT record's id is documented in none */
+                              and flags; an LW_RECORD_SHAPE_OBJECT record's id is documented in none */
   lw_record_shape shape;
   lw_record_flags flags;
   uint32_t value;          /* by shape. Which bytes of LW_RECORD_SHAPE_BYTES records are undecoded,
@@ -2848,8 +2850,10 @@ typedef struct lw_directory_entry {
 
 /* ---- CATALOG -------------------------------------------------------------------------- */
 
-/* What the reader knows of the format without a file is not in tables:
- * description/labwright_rsrc_catalog.json lists it, each value of these enumerations by its name. */
+/* What the reader knows of the format without a file is not in tables.
+ * description/labwright_rsrc_catalog.json lists the section tags, object classes, record ids, type
+ * codes, refnum kinds, measure flavors and built-in functions it knows, each value of these
+ * enumerations by its name. */
 
 /* How sure the reader is of a name it gives. */
 typedef enum lw_standing : uint16_t {

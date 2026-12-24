@@ -298,8 +298,8 @@ pub const Record = extern struct {
     /// DRAFT: one past the last row inside its scope; its own row + 1 when it opens none
     end: u32,
     /// DRAFT: its id: 10 bits, the page in bits 8 and 9. The row of the catalog's attributes that documents it
-    /// has this id and, as its id_space, the `lw.catalog.Attribute.IdSpace` of the record's shape and flags, as
-    /// the description's selector of this field gives it; a `Shape.object` record's id is documented in none
+    /// has this id and, as its id_space, the `lw.catalog.Attribute.IdSpace` of the record's shape and flags;
+    /// a `Shape.object` record's id is documented in none
     id: u16,
     shape: Shape,
     flags: Flags,
@@ -535,13 +535,16 @@ pub const Type = extern struct {
     };
 
     /// DRAFT: A type index: a type of a pool counted from 0, type index i being row types_first + i of
-    /// `lw.Table.type`.
+    /// `lw.Table.type`. A type index in a row of `lw.Table.type` counts in the pool that holds the row; one
+    /// in a row of `lw.Table.type_map`, in the pool that the row's `lw.TypeMap.pool` names; one in a row of
+    /// `lw.Table.heap_type_list` or `lw.Table.type_ref`, in the document's VCTP pool.
     pub const Index = enum(u32) {
         _,
     };
 
     /// DRAFT: A top-level position: an entry of a pool's top-level list counted from 1, position p being the
-    /// type index that word top_types_first + p - 1 of `lw.Table.word` holds.
+    /// type index that word top_types_first + p - 1 of `lw.Table.word` holds. It counts in the pool a
+    /// type index of the same row counts in (`Index`).
     pub const TopPosition = enum(u32) {
         _,
     };

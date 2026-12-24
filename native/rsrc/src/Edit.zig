@@ -36,8 +36,8 @@ pub const CommitError = error{ OutOfMemory, Refused, TooLarge, Damaged };
 /// DRAFT: Why `commit` refused: the first rule it found broken, and where.
 pub const Refusal = extern struct {
     table: Table,
-    /// DRAFT: the field that breaks it: its index among the fields of the table's row, as the description
-    /// numbers them
+    /// DRAFT: the field that breaks it: its index among the fields of the table's row, counted as
+    /// `lw.Extent.field_index` counts
     field_index: u16,
     row: u32,
     rule: lw.Deviation.Rule,

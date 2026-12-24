@@ -2756,8 +2756,8 @@ mixin _LwDocumentTables {
   /// bytes of an [LwRecordShape.bytes] record (its [LwRecordRows.value]) without the record's head. A
   /// field extent lies inside its row's extent, except for the fields of [LwTable.sections], which lie in
   /// the info area: its tag in the entry of its block, which the block's sections share, its id in its
-  /// descriptor and its name in the name table. Only the tables whose description gives placed_fields
-  /// have field extents, and not for every field. These fields have no extent:.
+  /// descriptor and its name in the name table. Only the tables the reader places field by field have
+  /// field extents, and not for every field. These fields have no extent:.
   ///
   /// 1. a field that has no bytes of its own;.
   ///
@@ -6571,8 +6571,8 @@ final class LwRecordRows extends LwRows {
   /// Its id: 10 bits, the page in bits 8 and 9.
   ///
   /// The row of the catalog's attributes that documents it has this id and, as its id_space, the
-  /// [LwIdSpace] of the record's shape and flags, as the description's selector of this field gives it;
-  /// an [LwRecordShape.object] record's id is documented in none.
+  /// [LwIdSpace] of the record's shape and flags; an [LwRecordShape.object] record's id is documented in
+  /// none.
   int id(int i) => _u16[i * 8 + 2];
 
   /// Values: [LwRecordShape].
@@ -10785,8 +10785,8 @@ final class LwReferenceRows extends LwRows {
 /// bytes of an [LwRecordShape.bytes] record (its [LwRecordRows.value]) without the record's head. A
 /// field extent lies inside its row's extent, except for the fields of [LwTable.sections], which lie in
 /// the info area: its tag in the entry of its block, which the block's sections share, its id in its
-/// descriptor and its name in the name table. Only the tables whose description gives placed_fields
-/// have field extents, and not for every field. These fields have no extent:.
+/// descriptor and its name in the name table. Only the tables the reader places field by field have
+/// field extents, and not for every field. These fields have no extent:.
 ///
 /// 1. a field that has no bytes of its own;.
 ///
@@ -10822,8 +10822,8 @@ final class LwExtentRows extends LwRows {
     return t < LwTable.values.length ? LwTable.values[t] : null;
   }
 
-  /// The field's index among the fields of the row, as the description numbers them, or [lwNoField] for
-  /// the row as a whole.
+  /// The field's index among the fields of the row, counted from 0 in the order they are declared, a run
+  /// as one field and each element of an array as one; or [lwNoField] for the row as a whole.
   int fieldIndex(int i) => _u16[i * 8 + 1];
   int row(int i) => _u32[i * 4 + 1];
 

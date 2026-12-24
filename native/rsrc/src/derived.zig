@@ -253,7 +253,7 @@ pub const Reference = extern struct {
 /// of an `lw.Record.Shape.bytes` record (its `lw.Record.value`) without the record's head. A field extent lies inside
 /// its row's extent, except for the fields of `Table.section`, which lie in the info area: its tag in the
 /// entry of its block, which the block's sections share, its id in its descriptor and its name in the
-/// name table. Only the tables whose description gives placed_fields have field extents, and not for
+/// name table. Only the tables the reader places field by field have field extents, and not for
 /// every field. These fields have no extent:
 ///   1. a field that has no bytes of its own;
 ///   2. `lw.Font.name`, whose bytes follow the font entries of its table, outside the font's row extent;
@@ -271,8 +271,8 @@ pub const Reference = extern struct {
 pub const Extent = extern struct {
     /// DRAFT: the table of the stored row
     table: Table,
-    /// DRAFT: the field's index among the fields of the row, as the description numbers them, or `schema.no_field`
-    /// for the row as a whole
+    /// DRAFT: the field's index among the fields of the row, counted from 0 in the order they are declared,
+    /// a run as one field and each element of an array as one; or `schema.no_field` for the row as a whole
     field_index: Optional(u16),
     row: AnyRef,
     /// DRAFT: where it starts in the `lw.Doc.EmitForm.inflated` emission

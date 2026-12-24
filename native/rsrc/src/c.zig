@@ -11,8 +11,9 @@
 //!     of its row type.
 //!   - A run of rows, x_first and x_count, is one field named x. Its comment is on x_first.
 //!   - An array member's comment begins with the names of its elements, separated by commas and ended
-//!     by a colon. The rest is the comment of each element. The description counts each element as a
-//!     field of its own where it numbers fields (lw_refusal.field_index, lw_extent.field_index).
+//!     by a colon. The rest is the comment of each element.
+//!   - A field index (lw_refusal.field_index, lw_extent.field_index) numbers the fields of a row from 0
+//!     in the order they are declared, a run as one field and each element of an array as one.
 //!   - An enumeration whose comment begins "Bits of" is a set of flags, and its name ends in _flags.
 //!   - The values of an enumeration lw_x are named LW_X_ and a name. The values of a set of flags
 //!     lw_x_flags are named LW_X_FLAG_ and a name. A binding names a value by the name alone. The
@@ -20,8 +21,7 @@
 //!     LW_NO_FIELD are named otherwise.
 //!   - A field's comment may begin with a kind that its declaration does not show: "text:" for a span
 //!     of text, "undecoded:" for a span of undecoded bytes and "classed:" for a span of classed bytes.
-//!     The comment is the kind alone when nothing else needs saying. The description gives the kind as
-//!     the field's type.
+//!     The comment is the kind alone when nothing else needs saying.
 //!   - A value's comment ends "; role not known" when the reader isolates it but its role is not
 //!     known, or is "role not known" alone, which the description gives as the value's
 //!     "role_unknown".
@@ -45,10 +45,10 @@
 //!     also name a value of a related table, it ends in _row (lw_control.label_row beside
 //!     lw_object.label). A number that is not a row is never named for a table alone
 //!     (lw_primitive_terminal.terminal_index).
-//!   - None. A row field that can name no row holds LW_NONE and the description marks it optional, and
-//!     its comment says when. A row field without the mark always names a row. A narrower field that
-//!     can hold no value holds all ones (LW_NO_TABLE, LW_NO_FIELD) and is marked the same way. A field
-//!     that holds one row or none is a row field, never a run.
+//!   - None. A row field that can name no row holds LW_NONE, and its comment says when. A row field
+//!     whose comment does not say so always names a row. A narrower field that can hold no value
+//!     holds all ones (LW_NO_TABLE, LW_NO_FIELD). A field that holds one row or none is a row field,
+//!     never a run.
 //!   - Runs. A run of rows is two members, x_first and x_count, where x names what the rows are. An
 //!     empty run has x_count 0. A member named x_count with no x_first beside it is a count, not a run.
 //!   - Counting. A place, index or position is counted from 0 or from 1, as its comment says. An
@@ -268,11 +268,13 @@ pub const lw_float_bits = names(lw.fields.FloatBits);
 pub const lw_version_word = names(lw.fields.VersionWord);
 pub const lw_version_stage = names(lw.fields.VersionWord.Stage);
 /// DRAFT: A type index: a type of a pool counted from 0, type index i being row types_first + i of
-/// LW_T_TYPE. The description's types_in of the row's table says which pool.
+/// LW_T_TYPE. A type index in a row of LW_T_TYPE counts in the pool that
+/// holds the row; one in a row of LW_T_TYPE_MAP, in the pool that the row's pool names; one in a row of
+/// LW_T_HEAP_TYPE_LIST or LW_T_TYPE_REF, in the document's VCTP pool.
 pub const lw_type_index = names(lw.Type.Index);
 /// DRAFT: A top-level position: an entry of a pool's top-level list counted from 1, position p being the
-/// type index that row top_types_first + p - 1 of LW_T_WORD holds. The description's types_in of the
-/// row's table says which pool.
+/// type index that row top_types_first + p - 1 of LW_T_WORD holds. It counts in the pool a type index
+/// of the same row counts in (lw_type_index).
 pub const lw_top_position = names(lw.Type.TopPosition);
 pub const lw_type_code_key = names(lw.catalog.TypeCode.Key);
 pub const lw_class_code_key = names(lw.catalog.Class.Code);
@@ -488,8 +490,9 @@ pub const lw_directory_entry = names(lw.DirectoryEntry);
 
 /// DRAFT: CATALOG
 ///
-/// What the reader knows of the format without a file is not in tables: description/labwright_rsrc_catalog.json
-/// lists it, each value of these enumerations by its name.
+/// What the reader knows of the format without a file is not in tables. description/labwright_rsrc_catalog.json
+/// lists the section tags, object classes, record ids, type codes, refnum kinds, measure flavors and
+/// built-in functions it knows, each value of these enumerations by its name.
 pub const catalog: Note = .heading;
 pub const lw_standing = names(lw.catalog.Standing);
 pub const lw_id_space = names(lw.catalog.Attribute.IdSpace);
