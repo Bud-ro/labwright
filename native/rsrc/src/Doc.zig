@@ -17,7 +17,6 @@ const schema = @import("schema.zig");
 const std = @import("std");
 const storage = @import("storage.zig");
 const Table = lw.Table;
-const Span = lw.fields.Span;
 const Block = storage.Block;
 
 const row_align = lw.Table.row_align;
