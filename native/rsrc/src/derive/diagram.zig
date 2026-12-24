@@ -1,4 +1,4 @@
-//! DRAFT: Runs the derivations that read the object graph and returns their tables: links, summary, texts,
+//! DRAFT: Runs the derivations that read the object graph and builds their tables: links, summary, texts,
 //! structures, constants, nodes, terminals, wires, controls and `draw`. It joins their results, such as
 //! wire ends to terminals and panel terminals to controls, and settles the document's text encoding into
 //! `summary`.
@@ -14,46 +14,15 @@ const nodes_file = @import("nodes.zig");
 const ObjectGraph = @import("ObjectGraph.zig");
 const paths = @import("paths.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const structures_file = @import("structures.zig");
 const summary = @import("summary.zig");
 const texts_file = @import("texts.zig");
 const utf8_text = @import("utf8_text.zig");
 const wires_file = @import("wires.zig");
 const Doc = lw.Doc;
-const Block = storage.Block;
-const Table = lw.Table;
 
-/// DRAFT: The tables `compute` builds, by table id; null for every other table.
-pub const Result = struct {
-    tables: [Table.count]?Block = @splat(null),
-
-    fn put(r: *Result, comptime t: Table, rows: Block) void {
-        r.tables[t.id()] = rows;
-    }
-
-    pub fn deinit(r: *Result, gpa: std.mem.Allocator) void {
-        for (r.tables) |x| if (x) |rows| gpa.free(rows);
-    }
-};
-
-fn block(gpa: std.mem.Allocator, T: type, items: []const T) error{OutOfMemory}!Block {
-    const owned = try gpa.alloc(T, items.len);
-    @memcpy(owned, items);
-    return storage.block(T, owned);
-}
-
-fn putLinks(doc: *const Doc, texts: *std.ArrayList(lw.DerivedText), out: *Result) error{OutOfMemory}!void {
-    out.put(.link_name, storage.block(lw.LinkName, try paths.names(doc)));
-    out.put(.link_path, storage.block(lw.LinkPath, try paths.build(doc, texts)));
-}
-
-fn putSummary(doc: *const Doc, texts: *std.ArrayList(lw.DerivedText), out: *Result) error{OutOfMemory}!void {
-    out.put(.summary, try block(doc.gpa, lw.Summary, &.{try summary.build(doc, storage.held(doc, lw.Object), texts)}));
-}
-
-pub fn compute(graph: *const ObjectGraph) error{OutOfMemory}!Result {
-    const doc = graph.doc;
+/// DRAFT: Builds the tables of `doc` that read `graph`, the object graph of `doc`.
+pub fn compute(doc: *Doc, graph: *const ObjectGraph) error{OutOfMemory}!void {
     const gpa = doc.gpa;
     var attach = try attach_file.build(graph);
     defer attach.deinit();
@@ -68,14 +37,13 @@ pub fn compute(graph: *const ObjectGraph) error{OutOfMemory}!Result {
     defer nodes.deinit(gpa);
     var derived_texts: std.ArrayList(lw.DerivedText) = .empty;
     defer derived_texts.deinit(gpa);
-    var out: Result = .{};
-    errdefer out.deinit(gpa);
-    try putLinks(doc, &derived_texts, &out);
-    try putSummary(doc, &derived_texts, &out);
+    doc.derived.link_names = try paths.names(doc);
+    doc.derived.link_paths = try paths.build(doc, &derived_texts);
+    var summary_row = try summary.build(doc, doc.derived.objects, &derived_texts);
     const items_base: u32 = @intCast(derived_texts.items.len);
     try derived_texts.appendSlice(gpa, controls.items);
     for (controls.rows) |*row| row.items.first = .of(row.items.first.index() + items_base);
-    const pool = storage.storedPool(doc);
+    const pool = doc.storedPool();
     for (nodes.nodes.items) |*node| {
         if (node.path.len == 0) continue;
         const first = derived_texts.items.len;
@@ -89,40 +57,35 @@ pub fn compute(graph: *const ObjectGraph) error{OutOfMemory}!Result {
     }
     var texts = try texts_file.build(graph);
     defer texts.deinit(gpa);
-    out.put(.object_text, try block(gpa, lw.ObjectText, texts.texts));
-    out.put(.label, try block(gpa, lw.Label, texts.labels));
-    out.put(.text_run, try block(gpa, lw.TextRun, texts.runs));
+    doc.derived.object_texts = try gpa.dupe(lw.ObjectText, texts.texts);
+    doc.derived.labels = try gpa.dupe(lw.Label, texts.labels);
+    doc.derived.text_runs = try gpa.dupe(lw.TextRun, texts.runs);
     try controls_file.labelAll(graph, controls.rows, texts.labels);
-    out.put(.structure, try block(gpa, lw.Structure, structures.structures.items));
-    out.put(.frame, try block(gpa, lw.Frame, structures.frames.items));
-    out.put(.case_range, try block(gpa, lw.CaseRange, structures.ranges.items));
-    out.put(.constant, try block(gpa, lw.Constant, constants.rows));
-    out.put(.derived_word, try block(gpa, lw.DerivedWord, constants.dims));
-    try wireUp(graph, &attach, &structures, &constants, &controls, &nodes, &out);
-    out.put(.node, try block(gpa, lw.Node, nodes.nodes.items));
-    out.put(.terminal, try block(gpa, lw.Terminal, nodes.terminals.items));
-    out.put(.derived_text, try block(gpa, lw.DerivedText, derived_texts.items));
-    try settleEncoding(doc, &out);
-    return out;
+    doc.derived.structures = try gpa.dupe(lw.Structure, structures.structures.items);
+    doc.derived.frames = try gpa.dupe(lw.Frame, structures.frames.items);
+    doc.derived.case_ranges = try gpa.dupe(lw.CaseRange, structures.ranges.items);
+    doc.derived.constants = try gpa.dupe(lw.Constant, constants.rows);
+    doc.derived.derived_words = try gpa.dupe(lw.DerivedWord, constants.dims);
+    try wireUp(doc, graph, &attach, &structures, &constants, &controls, &nodes);
+    doc.derived.nodes = try gpa.dupe(lw.Node, nodes.nodes.items);
+    doc.derived.terminals = try gpa.dupe(lw.Terminal, nodes.terminals.items);
+    doc.derived.derived_texts = try gpa.dupe(lw.DerivedText, derived_texts.items);
+    try settleEncoding(doc, &summary_row);
+    doc.derived.summary = try gpa.dupe(lw.Summary, &.{summary_row});
 }
 
-fn settleEncoding(doc: *const Doc, out: *Result) error{OutOfMemory}!void {
+fn settleEncoding(doc: *const Doc, row: *lw.Summary) error{OutOfMemory}!void {
     const gpa = doc.gpa;
-    var tables = doc.tables;
-    for (&tables, out.tables, 0..) |*t, b, i| if (b) |x| {
-        if (i != Table.summary.id()) t.* = x;
-    };
     var spans: std.ArrayList(lw.fields.Span) = .empty;
     defer spans.deinit(gpa);
-    try utf8_text.textSpans(doc, &tables, &spans);
+    try utf8_text.textSpans(doc, &spans);
     const verdict = encoding.ofDocument(doc, spans.items);
-    const row: *lw.Summary = @ptrCast(@alignCast(out.tables[Table.summary.id()].?.ptr));
     row.text_encoding = @fromBackingInt(@backingInt(verdict.encoding));
     row.text_encoding_basis = @fromBackingInt(@backingInt(verdict.basis));
 }
 
-fn wireUp(graph: *const ObjectGraph, attach: *const attach_file.Index, structures: *const structures_file.Built, constants: *const constants_file.Built, controls: *controls_file.Built, nodes: *nodes_file.Built, out: *Result) error{OutOfMemory}!void {
-    const gpa = graph.doc.gpa;
+fn wireUp(doc: *Doc, graph: *const ObjectGraph, attach: *const attach_file.Index, structures: *const structures_file.Built, constants: *const constants_file.Built, controls: *controls_file.Built, nodes: *nodes_file.Built) error{OutOfMemory}!void {
+    const gpa = doc.gpa;
     var wires = try wires_file.build(graph, attach, structures);
     defer wires.deinit(gpa);
     for (wires.ends.items) |*e| {
@@ -172,9 +135,9 @@ fn wireUp(graph: *const ObjectGraph, attach: *const attach_file.Index, structure
             controls.rows[controls.control_of[d]].terminal_node = .of(row);
         }
     }
-    out.put(.draw, storage.block(lw.Draw, try draw.build(graph, attach, constants, &wires, nodes.terminals.items)));
-    out.put(.wire, try block(gpa, lw.Wire, wires.wires.items));
-    out.put(.wire_end, try block(gpa, lw.WireEnd, wires.ends.items));
-    out.put(.wire_segment, try block(gpa, lw.WireSegment, wires.segments.items));
-    out.put(.control, try block(gpa, lw.Control, controls.rows));
+    doc.derived.draws = try draw.build(graph, attach, constants, &wires, nodes.terminals.items);
+    doc.derived.wires = try gpa.dupe(lw.Wire, wires.wires.items);
+    doc.derived.wire_ends = try gpa.dupe(lw.WireEnd, wires.ends.items);
+    doc.derived.wire_segments = try gpa.dupe(lw.WireSegment, wires.segments.items);
+    doc.derived.controls = try gpa.dupe(lw.Control, controls.rows);
 }

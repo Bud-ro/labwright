@@ -8,7 +8,7 @@ objects: []const lw.Object,
 references: []const lw.Reference,
 records: []const lw.Record,
 pool: []const u8,
-packed_texts: []const storage.PackedText,
+packed_texts: []const objects_file.PackedText,
 facts: []Facts,
 ranges: []Range,
 range_of: []u32,
@@ -23,8 +23,8 @@ const cat = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
 const HeapWalk = @import("HeapWalk.zig");
 const lw = @import("../labwright_rsrc.zig");
+const objects_file = @import("objects.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const types = @import("../section/types.zig");
 const Doc = lw.Doc;
 const Span = lw.fields.Span;
@@ -519,17 +519,17 @@ pub fn isFramed(code: cat.DiagramClass) bool {
 }
 
 /// DRAFT: The graph of the objects of `doc`, which reads `packed_texts`, ascending by value, until it is destroyed.
-pub fn create(doc: *const Doc, packed_texts: []const storage.PackedText) error{OutOfMemory}!*ObjectGraph {
+pub fn create(doc: *const Doc, packed_texts: []const objects_file.PackedText) error{OutOfMemory}!*ObjectGraph {
     const gpa = doc.gpa;
     const c = try gpa.create(ObjectGraph);
     errdefer gpa.destroy(c);
-    c.* = try init(doc, storage.held(doc, lw.Object), storage.held(doc, lw.Reference), packed_texts);
+    c.* = try init(doc, doc.derived.objects, doc.derived.references, packed_texts);
     return c;
 }
 
 /// DRAFT: The span of the text packed as `value`, or an empty span.
 pub fn packedText(c: *const ObjectGraph, value: u32) Span {
-    return storage.packedSpan(c.packed_texts, value);
+    return objects_file.packedSpan(c.packed_texts, value);
 }
 
 pub fn destroy(c: *ObjectGraph) void {
@@ -538,7 +538,7 @@ pub fn destroy(c: *ObjectGraph) void {
     gpa.destroy(c);
 }
 
-fn init(doc: *const Doc, objects: []const lw.Object, references: []const lw.Reference, packed_texts: []const storage.PackedText) error{OutOfMemory}!ObjectGraph {
+fn init(doc: *const Doc, objects: []const lw.Object, references: []const lw.Reference, packed_texts: []const objects_file.PackedText) error{OutOfMemory}!ObjectGraph {
     const gpa = doc.gpa;
     const n = objects.len;
     const facts = try gpa.alloc(Facts, n);
@@ -552,12 +552,12 @@ fn init(doc: *const Doc, objects: []const lw.Object, references: []const lw.Refe
     errdefer gpa.free(ref_rows);
     var ranges: std.ArrayList(Range) = .empty;
     errdefer ranges.deinit(gpa);
-    const v = adopt.firstVersion(storage.held(doc, lw.Section), storage.held(doc, lw.Version), null);
+    const v = adopt.firstVersion(doc.stored.sections, doc.stored.versions, null);
     var c: ObjectGraph = .{
         .doc = doc,
         .objects = objects,
         .references = references,
-        .records = storage.held(doc, lw.Record),
+        .records = doc.stored.records,
         .pool = doc.pool(),
         .packed_texts = packed_texts,
         .facts = facts,
@@ -592,8 +592,8 @@ fn init(doc: *const Doc, objects: []const lw.Object, references: []const lw.Refe
     }
     var walk: HeapWalk = .{ .gpa = gpa, .records = c.records };
     defer walk.deinit();
-    const sections = storage.held(doc, lw.Section);
-    const heaps = storage.held(doc, lw.Heap);
+    const sections = doc.stored.sections;
+    const heaps = doc.stored.heaps;
     for ([_]lw.Heap.Kind{ .diagram, .panel }) |kind| {
         const tag = codes.heapTag(kind);
         for (sections) |s| {

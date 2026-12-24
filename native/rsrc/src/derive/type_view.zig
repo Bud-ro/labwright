@@ -3,7 +3,6 @@
 
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const types = @import("../section/types.zig");
 const Doc = lw.Doc;
 const Code = types.Code;
@@ -61,9 +60,9 @@ fn errorCluster(all: []const lw.Type, row: u32, members: []const lw.TypeMember) 
 
 pub fn build(doc: *const Doc) error{OutOfMemory}!Views {
     const gpa = doc.gpa;
-    const all = storage.held(doc, lw.Type);
-    const words = storage.held(doc, lw.Word);
-    const pools: Pools = .{ .pools = storage.held(doc, lw.TypePool) };
+    const all = doc.stored.types;
+    const words = doc.stored.words;
+    const pools: Pools = .{ .pools = doc.stored.type_pools };
     const views = try gpa.alloc(lw.TypeView, all.len);
     errdefer gpa.free(views);
     var members: std.ArrayList(lw.TypeMember) = .empty;

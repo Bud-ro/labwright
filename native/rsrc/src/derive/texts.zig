@@ -7,7 +7,6 @@ const HeapWalk = @import("HeapWalk.zig");
 const lw = @import("../labwright_rsrc.zig");
 const ObjectGraph = @import("ObjectGraph.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const Span = lw.fields.Span;
 const Kind = lw.ObjectText.Kind;
 const none = lw.schema.none;
@@ -197,10 +196,10 @@ pub fn isLabel(o: lw.Object) bool {
 }
 
 fn fontTable(doc: *const lw.Doc) ?lw.FontTable {
-    for (storage.held(doc, lw.Section)) |s| {
+    for (doc.stored.sections) |s| {
         if (s.tag != codes.tagOf(.FTAB)) continue;
         if (s.body_table != .font_table) return null;
-        return s.body.at(storage.held(doc, lw.FontTable));
+        return s.body.at(doc.stored.font_tables);
     }
     return null;
 }
@@ -289,9 +288,9 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
     @memset(tip_slots, 0);
     var w: Walk = .{ .c = c, .runs_of = runs_of, .mode_of = mode_of, .role_of = role_of, .tip_slots = tip_slots, .walk = .{ .gpa = gpa, .records = c.records } };
     defer w.deinit();
-    const heaps = storage.held(doc, lw.Heap);
+    const heaps = doc.stored.heaps;
     for (codes.heap_tags) |tag| {
-        for (storage.held(doc, lw.Section)) |s| {
+        for (doc.stored.sections) |s| {
             if (s.tag != tag or s.body_table != .heap) continue;
             const h = s.body.at(heaps);
             try w.heap(h.records.first.index(), h.records.count);
@@ -307,7 +306,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
         try texts.append(gpa, .{ .object = .of(f.object), .kind = f.kind, .text = .of(f.text) });
     }
     const table = fontTable(doc);
-    const fonts = storage.held(doc, lw.Font);
+    const fonts = doc.stored.fonts;
     var labels: std.ArrayList(lw.Label) = .empty;
     errdefer labels.deinit(gpa);
     var runs: std.ArrayList(lw.TextRun) = .empty;

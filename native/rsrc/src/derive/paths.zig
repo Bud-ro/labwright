@@ -5,7 +5,6 @@ const be16 = @import("../section/bytes.zig").be16;
 const links = @import("../section/links.zig");
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const types = @import("../section/types.zig");
 const Doc = lw.Doc;
 
@@ -38,8 +37,8 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8, at: u32, texts: *std.Ar
 
 pub fn names(doc: *const Doc) error{OutOfMemory}![]lw.LinkName {
     const gpa = doc.gpa;
-    const parts = storage.held(doc, lw.LinkPart);
-    const all = storage.held(doc, lw.Link);
+    const parts = doc.stored.link_parts;
+    const all = doc.stored.links;
     const out = try gpa.alloc(lw.LinkName, all.len);
     for (all, out) |link, *o| {
         const name = links.firstName(parts, link) orelse links.Name{ .first = 0, .count = 0 };
@@ -50,11 +49,11 @@ pub fn names(doc: *const Doc) error{OutOfMemory}![]lw.LinkName {
 
 pub fn build(doc: *const Doc, texts: *std.ArrayList(lw.DerivedText)) error{OutOfMemory}![]lw.LinkPath {
     const gpa = doc.gpa;
-    const pool = storage.storedPool(doc);
-    const parts = storage.held(doc, lw.LinkPart);
+    const pool = doc.storedPool();
+    const parts = doc.stored.link_parts;
     var out: std.ArrayList(lw.LinkPath) = .empty;
     errdefer out.deinit(gpa);
-    for (storage.held(doc, lw.Link), 0..) |link, k| {
+    for (doc.stored.links, 0..) |link, k| {
         for (link.parts.slice(parts), link.parts.first.index()..) |part, p| {
             if (part.kind != .path) continue;
             const span = part.bytes;

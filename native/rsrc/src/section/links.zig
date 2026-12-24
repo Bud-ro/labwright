@@ -133,13 +133,13 @@ const Cursor = struct {
     fn part(c: *Cursor, slot: Slot, value: u32, extent: u32, bytes: Span) error{OutOfMemory}!void {
         const gpa = c.b.gpa;
         c.padded = false;
-        try c.b.tables.link_part.append(gpa, .{ .kind = kindOf(slot), .slot = slot, .value = value, .extent = extent, .bytes = .of(bytes), .rest = .empty });
+        try c.b.tables.link_parts.append(gpa, .{ .kind = kindOf(slot), .slot = slot, .value = value, .extent = extent, .bytes = .of(bytes), .rest = .empty });
     }
 
     fn skip(c: *Cursor, slot: Slot, n: usize) Error!void {
         try c.need(n);
         if (n == 0) return;
-        const parts = c.b.tables.link_part.items;
+        const parts = c.b.tables.link_parts.items;
         if (!c.padded and padOf(slot) == 0 and parts.len > c.first_part and parts[parts.len - 1].slot == slot) {
             const last = &parts[parts.len - 1];
             if (last.rest.at + last.rest.len == c.base + c.at) {
@@ -149,7 +149,7 @@ const Cursor = struct {
             }
         }
         try c.part(slot, 0, 0, .empty);
-        c.b.tables.link_part.items[c.b.tables.link_part.items.len - 1].rest = .of(c.span(c.at, n));
+        c.b.tables.link_parts.items[c.b.tables.link_parts.items.len - 1].rest = .of(c.span(c.at, n));
         c.at += n;
     }
 
@@ -198,12 +198,12 @@ const Cursor = struct {
         const n = try c.u32At();
         if (n > limit.names) return error.Stop;
         c.at += 4;
-        const first: u32 = @intCast(c.b.tables.text.items.len);
+        const first: u32 = @intCast(c.b.tables.texts.items.len);
         for (0..n) |_| {
             try c.need(1);
             const len: usize = c.body[c.at];
             try c.need(1 + len);
-            try c.b.tables.text.append(gpa, .{ .text = .of(c.span(c.at + 1, len)) });
+            try c.b.tables.texts.append(gpa, .{ .text = .of(c.span(c.at + 1, len)) });
             c.at += 1 + len;
         }
         try c.part(slot, first, n, .empty);
@@ -214,12 +214,12 @@ const Cursor = struct {
         const n = try c.u32At();
         if (n < member.elements or n > limit.names) return error.Stop;
         c.at += 4;
-        const first: u32 = @intCast(c.b.tables.text.items.len);
+        const first: u32 = @intCast(c.b.tables.texts.items.len);
         for (0..n - member.elements) |_| {
             try c.need(1);
             const len: usize = c.body[c.at];
             try c.need(1 + len);
-            try c.b.tables.text.append(gpa, .{ .text = .of(c.span(c.at + 1, len)) });
+            try c.b.tables.texts.append(gpa, .{ .text = .of(c.span(c.at + 1, len)) });
             c.at += 1 + len;
         }
         try c.part(.member_owners, first, n - member.elements, .empty);
@@ -273,7 +273,7 @@ const Cursor = struct {
         if (n > limit.string) return error.Stop;
         try c.need(4 + @as(usize, n));
         try c.part(slot, 0, 0, .empty);
-        c.b.tables.link_part.items[c.b.tables.link_part.items.len - 1].rest = .of(c.span(c.at + 4, n));
+        c.b.tables.link_parts.items[c.b.tables.link_parts.items.len - 1].rest = .of(c.span(c.at + 4, n));
         c.at += 4 + @as(usize, n);
     }
 
@@ -297,8 +297,8 @@ const Cursor = struct {
         const n = try c.u32At();
         if (n > limit.offsets) return error.Stop;
         try c.need(4 + 4 * @as(usize, n));
-        const first: u32 = @intCast(c.b.tables.word.items.len);
-        for (0..n) |i| try c.b.tables.word.append(gpa, .{ .value = be32(c.body, c.at + 4 + 4 * i) });
+        const first: u32 = @intCast(c.b.tables.words.items.len);
+        for (0..n) |i| try c.b.tables.words.append(gpa, .{ .value = be32(c.body, c.at + 4 + 4 * i) });
         try c.part(slot, first, n, .empty);
         c.at += 4 + 4 * @as(usize, n);
     }
@@ -552,14 +552,14 @@ const Cursor = struct {
 const Marks = struct { links: usize, parts: usize, texts: usize, words: usize };
 
 fn marks(b: *const Builder) Marks {
-    return .{ .links = b.tables.link.items.len, .parts = b.tables.link_part.items.len, .texts = b.tables.text.items.len, .words = b.tables.word.items.len };
+    return .{ .links = b.tables.links.items.len, .parts = b.tables.link_parts.items.len, .texts = b.tables.texts.items.len, .words = b.tables.words.items.len };
 }
 
 fn restore(b: *Builder, m: Marks) void {
-    b.tables.link.shrinkRetainingCapacity(m.links);
-    b.tables.link_part.shrinkRetainingCapacity(m.parts);
-    b.tables.text.shrinkRetainingCapacity(m.texts);
-    b.tables.word.shrinkRetainingCapacity(m.words);
+    b.tables.links.shrinkRetainingCapacity(m.links);
+    b.tables.link_parts.shrinkRetainingCapacity(m.parts);
+    b.tables.texts.shrinkRetainingCapacity(m.texts);
+    b.tables.words.shrinkRetainingCapacity(m.words);
 }
 
 fn one(c: *Cursor, terminator: usize) Error!void {
@@ -573,7 +573,7 @@ fn one(c: *Cursor, terminator: usize) Error!void {
     c.padded = false;
     try c.entryBody(kind);
     if (c.at > terminator) return error.Stop;
-    try c.b.tables.link.append(gpa, .{ .kind = kind, .parts = parts.end(c.b) });
+    try c.b.tables.links.append(gpa, .{ .kind = kind, .parts = parts.end(c.b) });
 }
 
 const Walk = struct { links: u32, stop: ?usize };
@@ -602,22 +602,22 @@ pub fn decode(b: *Builder, body: []const u8, base: u32, section: u32, version_wo
         const m = marks(b);
         var c: Cursor = .{ .b = b, .body = body, .base = base, .at = place.at, .version = version };
         const count = be32(body, place.at - header.count_len);
-        const links_first = b.tables.link.items.len;
+        const links_first = b.tables.links.items.len;
         const walked = (try walkEntries(&c, count, place.at)) orelse {
             restore(b, m);
             continue;
         };
         var row = declarations.row(lw.LinkList, .{ .section = .of(section), .version = be16(body, 0), .has_library = .{ .set = place.library }, .root = @fromBackingInt(be32(body, header.root_at)) });
-        row.words.first = .of(b.tables.word.items.len);
+        row.words.first = .of(b.tables.words.items.len);
         row.links = .{ .first = .of(links_first), .count = walked.links };
         if (place.library) {
             row.qualified_name = .{ .at = base + header.name_at + 1, .len = @intCast(name_len) };
             const words_at = header.name_at + types.pascalPadded(name_len);
             const wn: usize = be16(body, words_at);
-            for (0..wn) |i| try b.tables.word.append(gpa, .{ .value = be16(body, words_at + 2 + 2 * i) });
+            for (0..wn) |i| try b.tables.words.append(gpa, .{ .value = be16(body, words_at + 2 + 2 * i) });
             row.words.count = @intCast(wn);
         }
-        const index: u32 = @intCast(b.tables.link_list.items.len);
+        const index: u32 = @intCast(b.tables.link_lists.items.len);
         if (walked.stop) |stop| {
             row.rest = .{ .at = base + @as(u32, @intCast(stop)), .len = @intCast(body.len - stop) };
         } else {
@@ -625,7 +625,7 @@ pub fn decode(b: *Builder, body: []const u8, base: u32, section: u32, version_wo
             if (be16(body, terminator) != header.terminator) try b.deviateSpan(.link_terminator, .link_list, index, .{ .at = base + @as(u32, @intCast(terminator)), .len = header.terminator_len });
         }
         if (count != walked.links) try b.deviateSpan(.link_count, .link_list, index, .{ .at = base + @as(u32, @intCast(place.at - header.count_len)), .len = header.count_len });
-        try b.tables.link_list.append(gpa, row);
+        try b.tables.link_lists.append(gpa, row);
         return .{ .row = index, .stop = walked.stop };
     }
     return null;

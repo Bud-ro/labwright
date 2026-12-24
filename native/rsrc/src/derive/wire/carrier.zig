@@ -4,7 +4,6 @@
 const lw = @import("../../labwright_rsrc.zig");
 const ObjectGraph = @import("../ObjectGraph.zig");
 const std = @import("std");
-const storage = @import("../../storage.zig");
 const types = @import("../../section/types.zig");
 const wires = @import("../wires.zig");
 const Code = types.Code;
@@ -23,7 +22,7 @@ pub const Types = struct {
     pool: []const u8,
 
     pub fn of(c: *const ObjectGraph) Types {
-        return .{ .types = storage.held(c.doc, lw.Type), .pools = storage.held(c.doc, lw.TypePool), .words = storage.held(c.doc, lw.Word), .texts = storage.held(c.doc, lw.Text), .pool = c.pool };
+        return .{ .types = c.doc.stored.types, .pools = c.doc.stored.type_pools, .words = c.doc.stored.words, .texts = c.doc.stored.texts, .pool = c.pool };
     }
 
     fn bytes(t: *const Types, s: lw.fields.Span.Text) []const u8 {

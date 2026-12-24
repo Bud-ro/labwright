@@ -41,9 +41,9 @@ fn class(b: *Builder, r: *Cursor) Error!Class {
     while (true) {
         const n = try r.int(.u8);
         if (n == 0) break;
-        try b.tables.text.append(gpa, .{ .text = .of(try r.span(n)) });
+        try b.tables.texts.append(gpa, .{ .text = .of(try r.span(n)) });
     }
-    if (r.at - names != total or b.tables.text.items.len == parts.first) return error.Fault;
+    if (r.at - names != total or b.tables.texts.items.len == parts.first) return error.Fault;
     while ((r.at - start) % name_align != 0) if ((try r.int(.u8)) != 0) return error.Fault;
     var c: Class = .{ .parts = parts.end(b), .version = undefined, .end = 0 };
     for (&c.version) |*v| v.* = try r.int(.be16);
@@ -155,27 +155,27 @@ fn frameRows(b: *Builder, d: []const u8, base: u32) Error!u32 {
     const path_end = r.at + path_len;
     e.path_type = try r.int(.be16);
     const components = try r.int(.be16);
-    e.path_components = .{ .first = .of(b.tables.text.items.len), .count = components };
+    e.path_components = .{ .first = .of(b.tables.texts.items.len), .count = components };
     for (0..components) |_| {
         const n = try r.int(.u8);
-        try b.tables.text.append(gpa, .{ .text = .of(try r.span(n)) });
+        try b.tables.texts.append(gpa, .{ .text = .of(try r.span(n)) });
     }
     if (r.at != path_end) return error.Fault;
     e.composite = .of(try r.counted());
     const layers = try r.int(.be32);
     if (layers > d.len) return error.Fault;
-    e.layers = .{ .first = .of(b.tables.icon_layer.items.len), .count = layers };
-    for (0..layers) |_| try b.tables.icon_layer.append(gpa, try layer(b, &r));
-    e.texts = .{ .first = .of(b.tables.text.items.len), .count = trailer_texts };
-    for (0..trailer_texts) |_| try b.tables.text.append(gpa, .{ .text = .of(try r.counted()) });
-    e.words = .{ .first = .of(b.tables.word.items.len), .count = trailer_words };
-    for (0..trailer_words) |_| try b.tables.word.append(gpa, .{ .value = try r.int(.be32) });
+    e.layers = .{ .first = .of(b.tables.icon_layers.items.len), .count = layers };
+    for (0..layers) |_| try b.tables.icon_layers.append(gpa, try layer(b, &r));
+    e.texts = .{ .first = .of(b.tables.texts.items.len), .count = trailer_texts };
+    for (0..trailer_texts) |_| try b.tables.texts.append(gpa, .{ .text = .of(try r.counted()) });
+    e.words = .{ .first = .of(b.tables.words.items.len), .count = trailer_words };
+    for (0..trailer_words) |_| try b.tables.words.append(gpa, .{ .value = try r.int(.be32) });
     e.font = .of(try r.counted());
-    e.end_bytes = .{ .first = .of(b.tables.word.items.len), .count = trailer_bytes };
-    for (0..trailer_bytes) |_| try b.tables.word.append(gpa, .{ .value = try r.int(.u8) });
+    e.end_bytes = .{ .first = .of(b.tables.words.items.len), .count = trailer_bytes };
+    for (0..trailer_bytes) |_| try b.tables.words.append(gpa, .{ .value = try r.int(.u8) });
     if (r.at != d.len) return error.Fault;
-    const row: u32 = @intCast(b.tables.icon_edit.items.len);
-    try b.tables.icon_edit.append(gpa, e);
+    const row: u32 = @intCast(b.tables.icon_edits.items.len);
+    try b.tables.icon_edits.append(gpa, e);
     return row;
 }
 

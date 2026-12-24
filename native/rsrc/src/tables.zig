@@ -1,5 +1,4 @@
-const declarations = @import("declarations.zig");
-const schema = @import("schema.zig");
+const lw = @import("labwright_rsrc.zig");
 
 /// DRAFT: Every table, by number. The rows of every table are structs without padding, laid out the same on
 /// every platform, whatever the table's layer.
@@ -81,49 +80,91 @@ pub const Table = enum(u16) {
     label,
     text_run,
     undecoded_range,
+};
 
-    /// DRAFT: The number of tables.
-    pub const count = @typeInfo(Table).@"enum".field_names.len;
+/// DRAFT: The stored tables of a document: what the file says and nothing else can give. `Doc.emit` writes
+/// the file from these tables alone.
+pub const Stored = struct {
+    file: []const lw.File = &.{},
+    sections: []const lw.Section = &.{},
+    opaques: []const lw.Opaque = &.{},
+    deviations: []const lw.Deviation = &.{},
+    words: []const lw.Word = &.{},
+    texts: []const lw.Text = &.{},
+    heaps: []const lw.Heap = &.{},
+    records: []const lw.Record = &.{},
+    items: []const lw.Item = &.{},
+    type_pools: []const lw.TypePool = &.{},
+    types: []const lw.Type = &.{},
+    type_maps: []const lw.TypeMap = &.{},
+    type_map_entries: []const lw.TypeMapEntry = &.{},
+    heap_type_lists: []const lw.HeapTypeList = &.{},
+    data_spaces: []const lw.DataSpace = &.{},
+    data_slots: []const lw.DataSlot = &.{},
+    link_lists: []const lw.LinkList = &.{},
+    links: []const lw.Link = &.{},
+    link_parts: []const lw.LinkPart = &.{},
+    text_blocks: []const lw.TextBlock = &.{},
+    number_blocks: []const lw.NumberBlock = &.{},
+    number_records: []const lw.NumberRecord = &.{},
+    digests: []const lw.Digest = &.{},
+    versions: []const lw.Version = &.{},
+    save_records: []const lw.SaveRecord = &.{},
+    histories: []const lw.History = &.{},
+    font_tables: []const lw.FontTable = &.{},
+    fonts: []const lw.Font = &.{},
+    type_refs: []const lw.TypeRef = &.{},
+    icons: []const lw.Icon = &.{},
+    images: []const lw.Image = &.{},
+    pictures: []const lw.Picture = &.{},
+    picture_chunks: []const lw.PictureChunk = &.{},
+    codes: []const lw.Code = &.{},
+    code_regions: []const lw.CodeRegion = &.{},
+    code_imports: []const lw.CodeImport = &.{},
+    code_fixups: []const lw.CodeFixup = &.{},
+    tag_stores: []const lw.TagStore = &.{},
+    tag_entries: []const lw.TagEntry = &.{},
+    variants: []const lw.Variant = &.{},
+    icon_edits: []const lw.IconEdit = &.{},
+    icon_layers: []const lw.IconLayer = &.{},
+    prints: []const lw.Print = &.{},
+    metafiles: []const lw.Metafile = &.{},
+    metafile_records: []const lw.MetafileRecord = &.{},
+    text_records: []const lw.TextRecord = &.{},
+    c_heaps: []const lw.CHeap = &.{},
+    directories: []const lw.Directory = &.{},
+    directory_entries: []const lw.DirectoryEntry = &.{},
+};
 
-    /// DRAFT: The table numbered `raw`, or null.
-    pub fn of(raw: u16) ?Table {
-        return if (raw < count) @fromBackingInt(raw) else null;
-    }
-
-    /// DRAFT: The table's number.
-    pub fn id(t: Table) u16 {
-        return @backingInt(t);
-    }
-
-    /// DRAFT: The number of stored tables, which are numbered before every other table.
-    pub const stored_count = blk: {
-        var n = 0;
-        for (declarations.all, 0..) |m, i| {
-            if (m.layer != .stored) continue;
-            if (i != n) @compileError("stored table " ++ @tagName(m.table) ++ " follows a table that is not stored");
-            n += 1;
-        }
-        break :blk n;
-    };
-
-    /// DRAFT: Whether the table is stored.
-    pub fn isStored(t: Table) bool {
-        return @backingInt(t) < stored_count;
-    }
-
-    /// DRAFT: The alignment of every row of every table.
-    pub const row_align = 4;
-
-    /// DRAFT: Where a table's rows come from.
-    pub const Layer = enum(u8) {
-        /// DRAFT: What the file says and nothing else can give; `Doc.emit` writes the file from these tables alone.
-        stored,
-        /// DRAFT: What the stored tables mean, built by the reader before it gives a document; `Doc.emit` never reads them.
-        derived,
-    };
-
-    /// DRAFT: The layer of the table.
-    pub fn layer(t: Table) Layer {
-        return schema.describe(t).layer;
-    }
+/// DRAFT: The derived tables of a document: what the stored tables mean, built before a parse or an edit
+/// gives the document. `Doc.emit` never reads them.
+pub const Derived = struct {
+    faults: []const lw.Fault = &.{},
+    objects: []const lw.Object = &.{},
+    references: []const lw.Reference = &.{},
+    extents: []const lw.Extent = &.{},
+    nodes: []const lw.Node = &.{},
+    terminals: []const lw.Terminal = &.{},
+    wires: []const lw.Wire = &.{},
+    wire_ends: []const lw.WireEnd = &.{},
+    wire_segments: []const lw.WireSegment = &.{},
+    structures: []const lw.Structure = &.{},
+    frames: []const lw.Frame = &.{},
+    case_ranges: []const lw.CaseRange = &.{},
+    constants: []const lw.Constant = &.{},
+    controls: []const lw.Control = &.{},
+    draws: []const lw.Draw = &.{},
+    derived_words: []const lw.DerivedWord = &.{},
+    derived_texts: []const lw.DerivedText = &.{},
+    link_names: []const lw.LinkName = &.{},
+    link_paths: []const lw.LinkPath = &.{},
+    type_views: []const lw.TypeView = &.{},
+    type_members: []const lw.TypeMember = &.{},
+    summary: []const lw.Summary = &.{},
+    utf8_texts: []const lw.Utf8Text = &.{},
+    coverages: []const lw.Coverage = &.{},
+    object_texts: []const lw.ObjectText = &.{},
+    labels: []const lw.Label = &.{},
+    text_runs: []const lw.TextRun = &.{},
+    undecoded_ranges: []const lw.UndecodedRange = &.{},
 };

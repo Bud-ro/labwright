@@ -1,6 +1,7 @@
 const digest = @import("digest.zig");
 const internal = @import("labwright_rsrc_internal");
 const lw = internal.lw;
+const declarations = internal.declarations;
 const std = @import("std");
 const Table = lw.Table;
 const Doc = lw.Doc;
@@ -8,11 +9,7 @@ const Step = internal.derive.build_order.Step;
 const Status = internal.c.Status;
 const none = lw.schema.none;
 
-pub const rows = struct {
-    pub fn describe(t: u16) *const lw.schema.Description {
-        return lw.schema.describe(@fromBackingInt(t));
-    }
-};
+pub const Layer = enum { stored, derived };
 
 pub var pinned_run = true;
 
@@ -31,7 +28,7 @@ pub const Spec = struct {
     statement: []const u8,
     needs: []const Table,
     reads: []const Table = &.{},
-    reads_layer: ?lw.Table.Layer = null,
+    reads_layer: ?Layer = null,
     check: ?*const fn (*Ctx) void = null,
     finish: ?*const fn (*Ctx) void = null,
     onFile: ?*const fn (*Ctx, Status) void = null,
@@ -59,14 +56,14 @@ pub const Worker = struct {
     io: std.Io,
     states: []State,
     shown_limit: u32,
-    table_rows: [Table.count]u64 = @splat(0),
+    table_rows: std.EnumArray(Table, u64) = .initFill(0),
     step_nanoseconds: std.EnumArray(Step, u64) = .initFill(0),
     step_started: u64 = 0,
-    queried: [Table.count]bool = @splat(false),
+    queried: std.EnumSet(Table) = .empty,
     seq: u32 = 0,
     documents: u64 = 0,
     nested: u64 = 0,
-    digests: digest.Measured = @splat(.{}),
+    digests: digest.Measured = .initFill(.{}),
     totals: @import("totals.zig").Bytes = .{},
 
     pub fn now(w: *Worker) u64 {
@@ -142,17 +139,17 @@ pub fn oom() noreturn {
     std.debug.panic("out of memory", .{});
 }
 
-pub fn layerOf(t: Table) lw.Table.Layer {
-    return t.layer();
+pub fn layerOf(t: Table) Layer {
+    return if (lw.schema.describe(t).stored) .stored else .derived;
 }
 
 pub fn rowsOf(w: *Worker, doc: ?*Doc, R: type) []const R {
     const t: Table = comptime R.meta.table;
     const d = doc orelse return &.{};
     const items = docRows(d, R);
-    if (!w.queried[t.id()]) {
-        w.table_rows[t.id()] += items.len;
-        w.queried[t.id()] = true;
+    if (!w.queried.contains(t)) {
+        w.table_rows.getPtr(t).* += items.len;
+        w.queried.insert(t);
     }
     return items;
 }
@@ -298,22 +295,23 @@ pub const Named = struct {
 
 pub var named: Named = .{};
 
-pub var holds: [Table.count][Table.count]bool = @splat(@splat(false));
+pub var holds: std.EnumArray(Table, std.EnumSet(Table)) = .initFill(.empty);
 
-fn holdRows(t: usize, f: lw.schema.Description.Field.Type, refers: u16) void {
-    if (f == .rows and refers < Table.count and refers != t) holds[t][refers] = true;
+fn holdRows(t: Table, f: lw.schema.Description.Field.Type, refers: ?Table) void {
+    const r = refers orelse return;
+    if (f == .rows and r != t) holds.getPtr(t).insert(r);
 }
 
 pub fn indexCatalog() void {
-    for (0..Table.count) |t| {
-        const info = rows.describe(@intCast(t));
-        for (info.fields) |f| {
+    const tables = std.enums.values(Table);
+    for (tables) |t| {
+        for (lw.schema.describe(t).fields) |f| {
             holdRows(t, f.type, f.refers);
             for (f.cases) |k| holdRows(t, k.type, k.refers);
         }
     }
-    for (0..Table.count) |k| for (0..Table.count) |i| if (holds[i][k]) for (0..Table.count) |j| if (holds[k][j]) {
-        holds[i][j] = true;
+    for (tables) |k| for (tables) |i| if (holds.get(i).contains(k)) {
+        holds.getPtr(i).setUnion(holds.get(k));
     };
     for (lw.catalog.classes, 0..) |k, i| {
         if (@backingInt(k.heap) < heap_kinds) class_row[@backingInt(k.heap)][@backingInt(k.code)] = @intCast(i);
@@ -380,18 +378,15 @@ pub fn idSpace(r: lw.Record) lw.catalog.Attribute.IdSpace {
     };
 }
 
-pub fn rowsUntracked(doc: *Doc, R: type) []const R {
-    return docRows(doc, R);
-}
-
 fn docRows(doc: *Doc, R: type) []const R {
-    return doc.rows(R);
+    const e = comptime declarations.of(R.meta.table);
+    return if (e.stored) @field(doc.stored, e.field) else @field(doc.derived, e.field);
 }
 
 pub fn open(doc: *Doc, section: lw.fields.Ref(lw.Section)) ?*Doc {
     return doc.inner(section);
 }
 
-pub fn layerOfComptime(comptime t: Table) lw.Table.Layer {
-    return comptime t.layer();
+pub fn layerOfComptime(comptime t: Table) Layer {
+    return comptime if (declarations.of(t).stored) .stored else .derived;
 }

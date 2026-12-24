@@ -35,9 +35,9 @@ test "a control has its display, range and indicator bit, and the diagram node t
     try fp.end();
     const d = try image(bd.b.items, fp.b.items);
     defer d.deinit();
-    const cs = d.rows(lw.Control);
-    const ns = d.rows(lw.Node);
-    const objects = d.rows(lw.Object);
+    const cs = d.derived.controls;
+    const ns = d.derived.nodes;
+    const objects = d.derived.objects;
     try testing.expectEqual(1, cs.len);
     try testing.expectEqual(101, cs[0].display.get(objects).?.oid);
     try testing.expect(cs[0].indicator.set);
@@ -64,8 +64,8 @@ test "an enum or ring lists its items among its object's texts, one row per item
     try fp.end();
     const d = try image(bd.b.items, fp.b.items);
     defer d.deinit();
-    const objects = d.rows(lw.Object);
-    const texts = d.rows(lw.ObjectText);
+    const objects = d.derived.objects;
+    const texts = d.derived.object_texts;
     const expected = [_][]const u8{ "one", "", "two" };
     try testing.expectEqual(expected.len, texts.len);
     for (texts, expected) |t, e| {

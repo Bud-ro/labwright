@@ -33,8 +33,8 @@ test "what a viewer shows leaves out the frames a structure hides, shallowest fi
     try h.end();
     const d = try image(h.b.items, null);
     defer d.deinit();
-    const ds = d.rows(lw.Draw);
-    const objects = d.rows(lw.Object);
+    const ds = d.derived.draws;
+    const objects = d.derived.objects;
     var oids: [8]u32 = undefined;
     for (ds, 0..) |x, i| oids[i] = x.object.at(objects).oid;
     try testing.expectEqualSlices(u32, &.{ 50, 54 }, oids[0..ds.len]);
@@ -49,8 +49,8 @@ test "a diagram is painted with its wires before its nodes, and every class has 
     try h.end();
     const d = try image(h.b.items, null);
     defer d.deinit();
-    const objects = d.rows(lw.Object);
-    const ds = d.rows(lw.Draw);
+    const objects = d.derived.objects;
+    const ds = d.derived.draws;
     var wire_at: ?usize = null;
     var first_node: ?usize = null;
     for (ds, 0..) |row, i| {
@@ -97,8 +97,8 @@ test "an arrow names the object it points at and the element frame of an array i
     try h.end();
     const d = try image(h.b.items, null);
     defer d.deinit();
-    const objects = d.rows(lw.Object);
-    const ds = d.rows(lw.Draw);
+    const objects = d.derived.objects;
+    const ds = d.derived.draws;
     var arrows: u32 = 0;
     for (ds) |row| {
         if (row.part != .arrow) {

@@ -56,7 +56,6 @@ pub const File = extern struct {
 
     pub const meta: Meta(File) = .{
         .table = .file,
-        .layer = .stored,
         .placed_fields = true,
     };
 
@@ -94,7 +93,6 @@ pub const Section = extern struct {
 
     pub const meta: Meta(Section) = .{
         .table = .section,
-        .layer = .stored,
         .key = &.{ .id, .tag },
         .placed_fields = true,
         .select = &.{
@@ -111,7 +109,6 @@ pub const Opaque = extern struct {
 
     pub const meta: Meta(Opaque) = .{
         .table = .@"opaque",
-        .layer = .stored,
         .placed_fields = true,
     };
 };
@@ -128,7 +125,6 @@ pub const Deviation = extern struct {
 
     pub const meta: Meta(Deviation) = .{
         .table = .deviation,
-        .layer = .stored,
         .select = &.{
             select(Deviation, .row, .table, &.{}, .selected_table_row),
         },
@@ -242,7 +238,6 @@ pub const Word = extern struct {
 
     pub const meta: Meta(Word) = .{
         .table = .word,
-        .layer = .stored,
     };
 };
 
@@ -253,7 +248,6 @@ pub const Text = extern struct {
 
     pub const meta: Meta(Text) = .{
         .table = .text,
-        .layer = .stored,
     };
 };
 
@@ -267,7 +261,6 @@ pub const Heap = extern struct {
 
     pub const meta: Meta(Heap) = .{
         .table = .heap,
-        .layer = .stored,
         .placed_fields = true,
     };
 
@@ -319,7 +312,6 @@ pub const Record = extern struct {
 
     pub const meta: Meta(Record) = .{
         .table = .record,
-        .layer = .stored,
         .placed_fields = true,
         .select = &.{
             select(Record, .id, .shape, &.{
@@ -381,7 +373,6 @@ pub const Item = extern struct {
 
     pub const meta: Meta(Item) = .{
         .table = .item,
-        .layer = .stored,
     };
 
     /// DRAFT: How an item of a list is written.
@@ -410,7 +401,6 @@ pub const TypePool = extern struct {
 
     pub const meta: Meta(TypePool) = .{
         .table = .type_pool,
-        .layer = .stored,
     };
 
     /// DRAFT: How a type pool is written.
@@ -454,7 +444,6 @@ pub const Type = extern struct {
 
     pub const meta: Meta(Type) = .{
         .table = .type,
-        .layer = .stored,
         .placed_fields = true,
         .types_in = .owner,
         .select = &.{
@@ -580,7 +569,6 @@ pub const TypeMap = extern struct {
 
     pub const meta: Meta(TypeMap) = .{
         .table = .type_map,
-        .layer = .stored,
         .types_in = .pool_field,
     };
 
@@ -603,7 +591,6 @@ pub const TypeMapEntry = extern struct {
 
     pub const meta: Meta(TypeMapEntry) = .{
         .table = .type_map_entry,
-        .layer = .stored,
     };
 
     /// DRAFT: Bits of `TypeMapEntry.flags` whose role is named; the others are carried as they are.
@@ -655,7 +642,6 @@ pub const HeapTypeList = extern struct {
 
     pub const meta: Meta(HeapTypeList) = .{
         .table = .heap_type_list,
-        .layer = .stored,
         .placed_fields = true,
         .types_in = .document,
         .select = &.{
@@ -687,7 +673,6 @@ pub const DataSpace = extern struct {
 
     pub const meta: Meta(DataSpace) = .{
         .table = .data_space,
-        .layer = .stored,
         .placed_fields = true,
     };
 };
@@ -714,7 +699,6 @@ pub const DataSlot = extern struct {
 
     pub const meta: Meta(DataSlot) = .{
         .table = .data_slot,
-        .layer = .stored,
         .placed_fields = true,
     };
 };
@@ -742,7 +726,6 @@ pub const LinkList = extern struct {
 
     pub const meta: Meta(LinkList) = .{
         .table = .link_list,
-        .layer = .stored,
         .role_unknown = &.{.words},
         .placed_fields = true,
     };
@@ -758,7 +741,6 @@ pub const Link = extern struct {
 
     pub const meta: Meta(Link) = .{
         .table = .link,
-        .layer = .stored,
     };
 };
 
@@ -777,7 +759,6 @@ pub const LinkPart = extern struct {
 
     pub const meta: Meta(LinkPart) = .{
         .table = .link_part,
-        .layer = .stored,
         .placed_fields = true,
         .select = &.{
             select(LinkPart, .value, .kind, &.{ .{ .when = .name, .is = .{ .rows = .text } }, .{ .when = .path, .is = .fourcc }, .{ .when = .number, .is = .int }, .{ .when = .words, .is = .{ .rows = .word } } }, .nothing),
@@ -898,7 +879,6 @@ pub const TextBlock = extern struct {
 
     pub const meta: Meta(TextBlock) = .{
         .table = .text_block,
-        .layer = .stored,
         .placed_fields = true,
         .select = &.{
             select(TextBlock, .value, .form, &.{ .{ .when = .path, .is = .int }, .{ .when = .bookmarks, .is = .int } }, .nothing),
@@ -952,7 +932,6 @@ pub const NumberBlock = extern struct {
 
     pub const meta: Meta(NumberBlock) = .{
         .table = .number_block,
-        .layer = .stored,
         .placed_fields = true,
         .select = &.{
             select(NumberBlock, .value, .form, &.{.{ .when = .zeros, .is = .int }}, .nothing),
@@ -999,7 +978,6 @@ pub const NumberRecord = extern struct {
 
     pub const meta: Meta(NumberRecord) = .{
         .table = .number_record,
-        .layer = .stored,
         .role_unknown = &.{ .unknown_4, .unknown_8 },
         .placed_fields = true,
     };
@@ -1037,7 +1015,6 @@ pub const Digest = extern struct {
 
     pub const meta: Meta(Digest) = .{
         .table = .digest,
-        .layer = .stored,
         .placed_fields = true,
     };
 
@@ -1066,7 +1043,6 @@ pub const Version = extern struct {
 
     pub const meta: Meta(Version) = .{
         .table = .version,
-        .layer = .stored,
         .placed_fields = true,
     };
 };
@@ -1136,7 +1112,6 @@ pub const SaveRecord = extern struct {
 
     pub const meta: Meta(SaveRecord) = .{
         .table = .save_record,
-        .layer = .stored,
         .role_unknown = &.{ .unknown_28, .unknown_16, .unknown_40, .unknown_44, .unknown_48, .unknown_52, .unknown_80, .unknown_112, .unknown_116, .unknown_136, .unknown_140, .unknown_120 },
         .placed_fields = true,
     };
@@ -1403,7 +1378,6 @@ pub const History = extern struct {
 
     pub const meta: Meta(History) = .{
         .table = .history,
-        .layer = .stored,
         .role_unknown = &.{ .zero_12, .zero_28, .zero_32, .unknown_rect_top, .unknown_rect_left, .unknown_rect_bottom, .unknown_rect_right, .unknown_16, .unknown_36 },
         .placed_fields = true,
     };
@@ -1424,7 +1398,6 @@ pub const FontTable = extern struct {
 
     pub const meta: Meta(FontTable) = .{
         .table = .font_table,
-        .layer = .stored,
         .placed_fields = true,
     };
 };
@@ -1454,7 +1427,6 @@ pub const Font = extern struct {
 
     pub const meta: Meta(Font) = .{
         .table = .font,
-        .layer = .stored,
         .role_unknown = &.{ .unknown_6, .unknown_12, .unknown_14 },
         .placed_fields = true,
     };
@@ -1481,7 +1453,6 @@ pub const TypeRef = extern struct {
 
     pub const meta: Meta(TypeRef) = .{
         .table = .type_ref,
-        .layer = .stored,
         .placed_fields = true,
         .types_in = .document,
     };
@@ -1510,7 +1481,6 @@ pub const Icon = extern struct {
 
     pub const meta: Meta(Icon) = .{
         .table = .icon,
-        .layer = .stored,
         .placed_fields = true,
     };
 };
@@ -1552,7 +1522,6 @@ pub const Image = extern struct {
 
     pub const meta: Meta(Image) = .{
         .table = .image,
-        .layer = .stored,
         .role_unknown = &.{ .unknown_16, .unknown_40, .unknown_44, .unknown_46 },
         .placed_fields = true,
     };
@@ -1607,7 +1576,6 @@ pub const Picture = extern struct {
 
     pub const meta: Meta(Picture) = .{
         .table = .picture,
-        .layer = .stored,
         .placed_fields = true,
     };
 
@@ -1626,7 +1594,6 @@ pub const PictureChunk = extern struct {
 
     pub const meta: Meta(PictureChunk) = .{
         .table = .picture_chunk,
-        .layer = .stored,
         .placed_fields = true,
     };
 };
@@ -1705,7 +1672,6 @@ pub const Code = extern struct {
 
     pub const meta: Meta(Code) = .{
         .table = .code,
-        .layer = .stored,
         .role_unknown = &.{ .unknown_0, .unknown_12, .unknown_16, .unknown_24, .unknown_28, .trailer_unknown_4, .texts, .entries },
         .placed_fields = true,
     };
@@ -1734,7 +1700,6 @@ pub const CodeRegion = extern struct {
 
     pub const meta: Meta(CodeRegion) = .{
         .table = .code_region,
-        .layer = .stored,
         .placed_fields = true,
     };
 };
@@ -1748,7 +1713,6 @@ pub const CodeImport = extern struct {
 
     pub const meta: Meta(CodeImport) = .{
         .table = .code_import,
-        .layer = .stored,
         .role_unknown = &.{ .unknown_0, .unknown_2 },
         .placed_fields = true,
     };
@@ -1769,7 +1733,6 @@ pub const CodeFixup = extern struct {
 
     pub const meta: Meta(CodeFixup) = .{
         .table = .code_fixup,
-        .layer = .stored,
         .role_unknown = &.{ .unknown_0, .unknown_8 },
         .placed_fields = true,
     };
@@ -1792,7 +1755,6 @@ pub const TagStore = extern struct {
 
     pub const meta: Meta(TagStore) = .{
         .table = .tag_store,
-        .layer = .stored,
         .placed_fields = true,
     };
 
@@ -1827,7 +1789,6 @@ pub const TagEntry = extern struct {
 
     pub const meta: Meta(TagEntry) = .{
         .table = .tag_entry,
-        .layer = .stored,
         .placed_fields = true,
     };
 };
@@ -1856,7 +1817,6 @@ pub const Variant = extern struct {
 
     pub const meta: Meta(Variant) = .{
         .table = .variant,
-        .layer = .stored,
         .placed_fields = true,
     };
 };
@@ -1904,7 +1864,6 @@ pub const IconEdit = extern struct {
 
     pub const meta: Meta(IconEdit) = .{
         .table = .icon_edit,
-        .layer = .stored,
         .role_unknown = &.{ .data_unknown_0, .data_unknown_2, .texts, .words, .end_bytes },
     };
 };
@@ -1953,7 +1912,6 @@ pub const IconLayer = extern struct {
 
     pub const meta: Meta(IconLayer) = .{
         .table = .icon_layer,
-        .layer = .stored,
         .role_unknown = &.{ .unknown_0, .unknown_4, .end_unknown_0, .end_unknown_1, .end_unknown_2, .picture_unknown_28, .picture_unknown_20, .picture_unknown_24 },
         .placed_fields = true,
     };
@@ -2014,7 +1972,6 @@ pub const Print = extern struct {
 
     pub const meta: Meta(Print) = .{
         .table = .print,
-        .layer = .stored,
         .role_unknown = &.{ .zero_0, .unknown_4, .zero_16, .zero_24, .unknown_116, .unknown_8, .unknown_12, .unknown_36, .unknown_40, .unknown_44, .unknown_76, .unknown_80, .unknown_84, .unknown_88, .unknown_108 },
         .placed_fields = true,
     };
@@ -2060,7 +2017,6 @@ pub const Metafile = extern struct {
 
     pub const meta: Meta(Metafile) = .{
         .table = .metafile,
-        .layer = .stored,
         .placed_fields = true,
     };
 };
@@ -2101,7 +2057,6 @@ pub const MetafileRecord = extern struct {
 
     pub const meta: Meta(MetafileRecord) = .{
         .table = .metafile_record,
-        .layer = .stored,
         .placed_fields = true,
     };
 };
@@ -2137,7 +2092,6 @@ pub const TextRecord = extern struct {
 
     pub const meta: Meta(TextRecord) = .{
         .table = .text_record,
-        .layer = .stored,
         .role_unknown = &.{ .unknown_8, .zero_36, .unknown_0, .unknown_4, .unknown_20, .unknown_24, .unknown_28, .unknown_32, .unknown_44, .unknown_48, .unknown_52, .unknown_56, .unknown_60, .unknown_64, .unknown_68 },
         .placed_fields = true,
     };
@@ -2159,7 +2113,6 @@ pub const CHeap = extern struct {
 
     pub const meta: Meta(CHeap) = .{
         .table = .c_heap,
-        .layer = .stored,
         .placed_fields = true,
     };
 };
@@ -2179,7 +2132,6 @@ pub const Directory = extern struct {
 
     pub const meta: Meta(Directory) = .{
         .table = .directory,
-        .layer = .stored,
         .role_unknown = &.{ .unknown_0, .unknown_12, .unknown_16 },
         .placed_fields = true,
     };
@@ -2207,7 +2159,6 @@ pub const DirectoryEntry = extern struct {
 
     pub const meta: Meta(DirectoryEntry) = .{
         .table = .directory_entry,
-        .layer = .stored,
         .role_unknown = &.{ .unknown_12, .unknown_16, .unknown_20, .unknown_24, .unknown_28 },
         .placed_fields = true,
     };

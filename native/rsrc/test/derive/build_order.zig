@@ -19,7 +19,7 @@ test "parse builds objects, references and extents" {
     defer gpa.free(image);
     const d = try parseBytes(image);
     defer d.deinit();
-    const objects = d.rows(lw.Object);
+    const objects = d.derived.objects;
     try testing.expectEqual(2, objects.len);
     try testing.expectEqual(5, objects[0].oid);
     try testing.expectEqual(0x123, @backingInt(objects[0].class_code));
@@ -27,16 +27,16 @@ test "parse builds objects, references and extents" {
     try testing.expect(objects[1].parent.is(0));
     try testing.expectEqual(1, objects[1].depth);
     try testing.expectEqual(1, internal.c.lw_find(d, .object, 0xb));
-    const refs = d.rows(lw.Reference);
+    const refs = d.derived.references;
     try testing.expectEqual(3, refs.len);
     try testing.expect(refs[0].owner.is(0));
     try testing.expect(refs[0].target == .none);
-    const extents = d.rows(lw.Extent);
+    const extents = d.derived.extents;
     try testing.expectEqual(Table.file, extents[0].table);
     try testing.expectEqual(image.len, extents[0].len);
     var records: u32 = 0;
     for (extents) |e| records += @intFromBool(e.table == .record and e.field_index == .none);
-    try testing.expectEqual(internal.storage.heldCount(d, .record), records);
+    try testing.expectEqual(d.stored.records.len, records);
 }
 
 const Steps = struct {
@@ -70,7 +70,7 @@ test "the steps run in declared order, an inner document's before its outer docu
     try testing.expectEqualSlices(Step, once ++ once, steps.seen[0..steps.len]);
     const nested = d.inner(.of(1)) orelse return error.TestUnexpectedResult;
     var inner_undecoded: u64 = 0;
-    for (nested.rows(lw.Coverage)) |c| inner_undecoded += c.undecoded;
+    for (nested.derived.coverages) |c| inner_undecoded += c.undecoded;
     try testing.expect(inner_undecoded != 0);
-    try testing.expectEqual(inner_undecoded, d.rows(lw.Coverage)[1].undecoded);
+    try testing.expectEqual(inner_undecoded, d.derived.coverages[1].undecoded);
 }

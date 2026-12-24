@@ -32,19 +32,19 @@ fn extentsPlaceRows(ctx: *Ctx) void {
         error.TooLarge, error.Damaged => return ctx.fail(.file, 0, "the document does not emit", .{}),
     };
     defer gpa.free(image);
-    var placed: [lw.Table.count]std.bit_set.Dynamic = @splat(.{});
-    defer for (&placed) |*p| p.deinit(gpa);
-    for (0..lw.Table.count) |t| {
-        const info = law.rows.describe(@intCast(t));
-        if (info.layer != .stored) continue;
-        const n = doc.rowBytes(lw.Table.of(@intCast(t)).?).len / info.row_size;
-        placed[t] = std.bit_set.Dynamic.initEmpty(gpa, n) catch law.oom();
+    var placed: std.EnumArray(lw.Table, std.bit_set.Dynamic) = .initFill(.{});
+    defer for (&placed.values) |*p| p.deinit(gpa);
+    for (std.enums.values(lw.Table)) |t| {
+        const info = lw.schema.describe(t);
+        if (!info.stored) continue;
+        placed.set(t, std.bit_set.Dynamic.initEmpty(gpa, doc.rowBytes(t).len / info.row_size) catch law.oom());
     }
     const pool = doc.pool();
     for (ctx.rows(lw.Extent), 0..) |e, i| {
         const info = lw.schema.describe(e.table);
         if (e.field_index == .none) {
-            if (law.num(e.row) < placed[e.table.id()].bit_length) placed[e.table.id()].set(law.num(e.row));
+            const p = placed.getPtr(e.table);
+            if (law.num(e.row) < p.bit_length) p.set(law.num(e.row));
             continue;
         }
         if (!info.placed_fields) ctx.fail(.extent, i, "places field {d} of {s}, whose fields are not placed", .{ e.field_index, info.table });
@@ -56,8 +56,9 @@ fn extentsPlaceRows(ctx: *Ctx) void {
             ctx.fail(.extent, i, "{s}.{s} of row {d} is placed at {d}+{d}, which is not its {d} bytes", .{ info.table, f.name, e.row, e.at, e.len, span.len });
         }
     }
-    for (placed, 0..) |p, t| {
-        if (p.bit_length != 0 and p.count() != p.bit_length) ctx.fail(.extent, lw.schema.none, "{d} rows of {s} are placed nowhere", .{ p.bit_length - p.count(), law.rows.describe(@intCast(t)).table });
+    for (std.enums.values(lw.Table)) |t| {
+        const p = placed.get(t);
+        if (p.bit_length != 0 and p.count() != p.bit_length) ctx.fail(.extent, lw.schema.none, "{d} rows of {s} are placed nowhere", .{ p.bit_length - p.count(), @tagName(t) });
     }
 }
 
@@ -92,7 +93,7 @@ fn holdersPlacedFirst(ctx: *Ctx) void {
         const f = extents[first];
         if (f.at != e.at or f.len != e.len or f.field_index != .none) first = i;
         for (extents[first..i], first..) |x, k| {
-            if (x.field_index == .none and law.holds[e.table.id()][x.table.id()]) ctx.fail(.extent, i, "a row of {s} after a row of {s}, which it holds, at extent {d}", .{ @tagName(e.table), @tagName(x.table), k });
+            if (x.field_index == .none and law.holds.get(e.table).contains(x.table)) ctx.fail(.extent, i, "a row of {s} after a row of {s}, which it holds, at extent {d}", .{ @tagName(e.table), @tagName(x.table), k });
         }
     }
 }
@@ -184,11 +185,11 @@ fn gapHolds(in: []const u8, in_end: usize, out: []const u8, out_end: usize) bool
 
 fn outsideBodies(ctx: *Ctx, doc: *lw.Doc, in: []const u8, image_at: u32, out: []const u8, depth: u32) void {
     const gpa = ctx.worker.gpa;
-    const sections = law.rowsUntracked(doc, lw.Section);
-    const coverage = law.rowsUntracked(doc, lw.Coverage);
+    const sections = doc.stored.sections;
+    const coverage = doc.derived.coverages;
     const f = gpa.alloc(Framed, sections.len) catch law.oom();
     defer gpa.free(f);
-    for (law.rowsUntracked(doc, lw.Extent)) |e| {
+    for (doc.derived.extents) |e| {
         if (e.table != .section or e.field_index != .none) continue;
         const c = coverage[law.num(e.row)];
         f[law.num(e.row)] = .{ .in = c.stored_at - parse.word - image_at, .in_end = c.stored_at - image_at + c.stored_len, .out = e.at, .out_end = e.at + e.len };
@@ -259,8 +260,8 @@ fn extentsNest(ctx: *Ctx) void {
     const gpa = ctx.worker.gpa;
     const image = emitted(ctx, doc, .inflated) orelse return;
     defer gpa.free(image);
-    var places: [lw.Table.count][]Place = @splat(&.{});
-    defer for (places) |p| gpa.free(p);
+    var places: std.EnumArray(lw.Table, []Place) = .initFill(&.{});
+    defer for (places.values) |p| gpa.free(p);
     var open: std.ArrayList(u64) = .empty;
     defer open.deinit(gpa);
     const extents = ctx.rows(lw.Extent);
@@ -268,8 +269,8 @@ fn extentsNest(ctx: *Ctx) void {
         const info = lw.schema.describe(e.table);
         const end = @as(u64, e.at) + e.len;
         const row = law.num(e.row);
-        if (info.layer != .stored) return ctx.fail(.extent, i, "places a row of {t}, which is not stored", .{e.table});
-        const p = &places[e.table.id()];
+        if (!info.stored) return ctx.fail(.extent, i, "places a row of {t}, which is not stored", .{e.table});
+        const p = places.getPtr(e.table);
         if (p.len == 0) p.* = gpa.alloc(Place, doc.rowBytes(e.table).len / info.row_size) catch law.oom();
         if (end > image.len or row >= p.len) return ctx.fail(.extent, i, "{t} row {d} at {d}+{d}, past its {d} rows or the {d} bytes of the image", .{ e.table, row, e.at, e.len, p.len, image.len });
         const place = &p.*[row];

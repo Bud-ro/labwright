@@ -30,7 +30,6 @@ pub const Fault = extern struct {
 
     pub const meta: Meta(Fault) = .{
         .table = .fault,
-        .layer = .derived,
     };
 
     /// DRAFT: Why a section was not decoded, or was decoded only in part. Where a reason does not mention `Fault.at`,
@@ -162,7 +161,6 @@ pub const Object = extern struct {
 
     pub const meta: Meta(Object) = .{
         .table = .object,
-        .layer = .derived,
         .key = &.{.oid},
         .select = &.{
             select(Object, .class_code, .heap, &.{}, .next_key_part),
@@ -239,7 +237,6 @@ pub const Reference = extern struct {
 
     pub const meta: Meta(Reference) = .{
         .table = .reference,
-        .layer = .derived,
     };
 };
 
@@ -286,7 +283,6 @@ pub const Extent = extern struct {
 
     pub const meta: Meta(Extent) = .{
         .table = .extent,
-        .layer = .derived,
         .select = &.{
             select(Extent, .row, .table, &.{}, .selected_table_row),
         },
@@ -325,7 +321,6 @@ pub const Node = extern struct {
 
     pub const meta: Meta(Node) = .{
         .table = .node,
-        .layer = .derived,
         .sorted = &.{.object},
         .select = &.{
             select(Node, .what, .kind, &.{ .{ .when = .primitive, .is = .{ .code = .primitives } }, .{ .when = .sub_vi, .is = .{ .row = .link } }, .{ .when = .structure, .is = .{ .row = .structure } }, .{ .when = .constant, .is = .{ .row = .constant } }, .{ .when = .panel_terminal, .is = .{ .row = .control } }, .{ .when = .border, .is = .{ .row = .terminal } }, .{ .when = .xnode, .is = .{ .row = .image } }, .{ .when = .variable, .is = .{ .row = .link } } }, .nothing),
@@ -436,7 +431,6 @@ pub const Terminal = extern struct {
 
     pub const meta: Meta(Terminal) = .{
         .table = .terminal,
-        .layer = .derived,
         .sorted = &.{.node},
     };
 
@@ -536,7 +530,6 @@ pub const Wire = extern struct {
 
     pub const meta: Meta(Wire) = .{
         .table = .wire,
-        .layer = .derived,
         .sorted = &.{.object},
         .select = &.{
             select(Wire, .type_code, .flags, &.{.{ .when = .{ .has_type_code = true }, .is = .{ .code = .type_codes } }}, .nothing),
@@ -604,7 +597,6 @@ pub const WireEnd = extern struct {
 
     pub const meta: Meta(WireEnd) = .{
         .table = .wire_end,
-        .layer = .derived,
     };
 
     /// DRAFT: How the drawn end of a wire at one of its ends was placed. A viewer that draws its own picture
@@ -651,7 +643,6 @@ pub const WireSegment = extern struct {
 
     pub const meta: Meta(WireSegment) = .{
         .table = .wire_segment,
-        .layer = .derived,
     };
 
     /// DRAFT: How a wire forks at a point: the junction code of the route the file holds, which names the directions
@@ -690,7 +681,6 @@ pub const Structure = extern struct {
 
     pub const meta: Meta(Structure) = .{
         .table = .structure,
-        .layer = .derived,
         .sorted = &.{.object},
     };
 
@@ -725,7 +715,6 @@ pub const Frame = extern struct {
 
     pub const meta: Meta(Frame) = .{
         .table = .frame,
-        .layer = .derived,
         .sorted = &.{.structure},
     };
 
@@ -753,7 +742,6 @@ pub const CaseRange = extern struct {
 
     pub const meta: Meta(CaseRange) = .{
         .table = .case_range,
-        .layer = .derived,
     };
 
     /// DRAFT: How a case selector value is written.
@@ -830,7 +818,6 @@ pub const Constant = extern struct {
 
     pub const meta: Meta(Constant) = .{
         .table = .constant,
-        .layer = .derived,
     };
 
     /// DRAFT: How a constant's value is held. The comment of each kind names the fields that hold it.
@@ -922,7 +909,6 @@ pub const Control = extern struct {
 
     pub const meta: Meta(Control) = .{
         .table = .control,
-        .layer = .derived,
         .sorted = &.{.object},
     };
 
@@ -963,7 +949,6 @@ pub const Draw = extern struct {
 
     pub const meta: Meta(Draw) = .{
         .table = .draw,
-        .layer = .derived,
     };
 
     /// DRAFT: Bits of `Draw.flags`.
@@ -1016,7 +1001,6 @@ pub const DerivedWord = extern struct {
 
     pub const meta: Meta(DerivedWord) = .{
         .table = .derived_word,
-        .layer = .derived,
     };
 };
 
@@ -1028,7 +1012,6 @@ pub const DerivedText = extern struct {
 
     pub const meta: Meta(DerivedText) = .{
         .table = .derived_text,
-        .layer = .derived,
     };
 };
 
@@ -1043,7 +1026,6 @@ pub const LinkName = extern struct {
 
     pub const meta: Meta(LinkName) = .{
         .table = .link_name,
-        .layer = .derived,
     };
 };
 
@@ -1074,7 +1056,6 @@ pub const LinkPath = extern struct {
 
     pub const meta: Meta(LinkPath) = .{
         .table = .link_path,
-        .layer = .derived,
         .sorted = &.{.link},
     };
 
@@ -1108,7 +1089,6 @@ pub const TypeView = extern struct {
 
     pub const meta: Meta(TypeView) = .{
         .table = .type_view,
-        .layer = .derived,
     };
 
     /// DRAFT: Bits of `TypeView.flags`.
@@ -1130,7 +1110,6 @@ pub const TypeMember = extern struct {
 
     pub const meta: Meta(TypeMember) = .{
         .table = .type_member,
-        .layer = .derived,
     };
 
     /// DRAFT: Bits of a function parameter's flag word (`TypeMember.flags`).
@@ -1187,7 +1166,6 @@ pub const Summary = extern struct {
 
     pub const meta: Meta(Summary) = .{
         .table = .summary,
-        .layer = .derived,
     };
 
     /// DRAFT: The code page of a document's texts. A file holds its texts as bytes in the code page of the
@@ -1233,7 +1211,6 @@ pub const Utf8Text = extern struct {
 
     pub const meta: Meta(Utf8Text) = .{
         .table = .utf8_text,
-        .layer = .derived,
         .key = &.{.source},
         .sorted = &.{.source},
     };
@@ -1260,7 +1237,6 @@ pub const Coverage = extern struct {
 
     pub const meta: Meta(Coverage) = .{
         .table = .coverage,
-        .layer = .derived,
         .sorted = &.{.section},
     };
 };
@@ -1275,7 +1251,6 @@ pub const ObjectText = extern struct {
 
     pub const meta: Meta(ObjectText) = .{
         .table = .object_text,
-        .layer = .derived,
         .sorted = &.{.object},
     };
 
@@ -1323,7 +1298,6 @@ pub const Label = extern struct {
 
     pub const meta: Meta(Label) = .{
         .table = .label,
-        .layer = .derived,
         .sorted = &.{.object},
     };
 
@@ -1351,7 +1325,6 @@ pub const TextRun = extern struct {
 
     pub const meta: Meta(TextRun) = .{
         .table = .text_run,
-        .layer = .derived,
     };
 };
 
@@ -1372,7 +1345,6 @@ pub const UndecodedRange = extern struct {
 
     pub const meta: Meta(UndecodedRange) = .{
         .table = .undecoded_range,
-        .layer = .derived,
         .sorted = &.{.at},
         .select = &.{
             select(UndecodedRange, .row, .table, &.{}, .selected_table_row),

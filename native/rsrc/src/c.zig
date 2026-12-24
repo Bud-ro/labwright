@@ -167,12 +167,10 @@
 
 const declarations = @import("declarations.zig");
 const emit_file = @import("container/emit.zig");
-const erased = @import("erased.zig");
 const keys = @import("keys.zig");
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
-const storage = @import("storage.zig");
 const Doc = lw.Doc;
 const EmitForm = lw.Doc.EmitForm;
 const OpenTable = declarations.Open(Table);
@@ -511,9 +509,9 @@ pub const functions: Note = .heading;
 pub const signatures: Signatures(@This()) = .{
     .lw_parse = .{ .exposes = exposes("Doc.parse"), .roles = .{ .in, .{ .length_of = 0 }, .out }, .statuses = &.{ .not_rsrc, .truncated, .damaged, .too_large, .out_of_memory, .bad_argument } },
     .lw_parse_png = .{ .exposes = exposes("Doc.parsePng"), .roles = .{ .in, .{ .length_of = 0 }, .out }, .statuses = &.{ .not_rsrc, .no_file_inside, .truncated, .damaged, .too_large, .out_of_memory, .bad_argument } },
-    .lw_rows = .{ .exposes = exposes("Doc.rows"), .roles = .{ .in, .in, .optional_out } },
+    .lw_rows = .{ .exposes = exposes("Doc.rowBytes"), .roles = .{ .in, .in, .optional_out } },
     .lw_pool = .{ .exposes = exposes("Doc.pool"), .roles = .{ .in, .optional_out } },
-    .lw_find = .{ .exposes = exposes("Doc.find"), .roles = .{ .in, .in, .in } },
+    .lw_find = .{ .roles = .{ .in, .in, .in } },
     .lw_inner = .{ .exposes = exposes("Doc.inner"), .roles = .{ .in, .in, .out }, .statuses = &.{.bad_argument} },
     .lw_free = .{ .exposes = exposes("Doc.deinit"), .roles = .{.in} },
     .lw_table_count = .{},
@@ -564,13 +562,15 @@ pub export fn lw_parse_png(bytes: ?[*]const u8, len: usize, doc: ?*?*Doc) callco
 /// table's row type; it is aligned for that type. A table with no rows gives null and a count of 0, as
 /// do a null document and a value that is not a table.
 pub export fn lw_rows(doc: ?*const Doc, table: OpenTable, count: ?*u32) callconv(.c) ?*const anyopaque {
-    var r: erased.Rows = .{ .ptr = null, .count = 0 };
+    var rows: []const u8 = &.{};
+    var n: u32 = 0;
     defer if (count) |c| {
-        c.* = r.count;
+        c.* = n;
     };
-    const t = Table.of(@backingInt(table)) orelse return null;
-    r = erased.rowsOf(doc orelse return null, t);
-    return r.ptr;
+    const t = std.enums.fromInt(Table, @backingInt(table)) orelse return null;
+    rows = (doc orelse return null).rowBytes(t);
+    n = @intCast(rows.len / schema.describe(t).row_size);
+    return if (rows.len == 0) null else rows.ptr;
 }
 
 /// DRAFT: The byte pool that the spans of the document's rows point into, and its length in *len (`len` may
@@ -588,8 +588,8 @@ pub export fn lw_pool(doc: ?*const Doc, len: ?*usize) callconv(.c) ?[*]const u8 
 /// LW_T_UTF8_TEXT (the source span). A null document, a value that is not a table and a table without a
 /// key also give LW_NONE.
 pub export fn lw_find(doc: ?*const Doc, table: OpenTable, key: u64) callconv(.c) u32 {
-    const t = Table.of(@backingInt(table)) orelse return none;
-    return keys.find(t, erased.rowsOf(doc orelse return none, t), key) orelse none;
+    const t = std.enums.fromInt(Table, @backingInt(table)) orelse return none;
+    return keys.find(t, (doc orelse return none).rowBytes(t), key) orelse none;
 }
 
 /// DRAFT: The document held in a section whose lw_section.body_table is LW_T_FILE, such as an Express VI
@@ -602,7 +602,7 @@ pub export fn lw_inner(doc: ?*const Doc, section: u32, inner: ?*?*Doc) callconv(
     const dst = inner orelse return .bad_argument;
     dst.* = null;
     const d = doc orelse return .bad_argument;
-    dst.* = storage.innerOf(d, section) orelse return .bad_argument;
+    dst.* = d.inner(.of(section)) orelse return .bad_argument;
     return .ok;
 }
 
@@ -617,13 +617,13 @@ pub export fn lw_free(doc: ?*Doc) callconv(.c) void {
 /// lw_row_size, with the tables it was generated for, to refuse a library built from other
 /// declarations.
 pub export fn lw_table_count() callconv(.c) u16 {
-    return Table.count;
+    return std.enums.values(Table).len;
 }
 
 /// DRAFT: The size in bytes of a row of `table`, or 0 for a value that is not a table.
 pub export fn lw_row_size(table: OpenTable) callconv(.c) u16 {
-    const t = Table.of(@backingInt(table)) orelse return 0;
-    return @intCast(erased.rowSize(t));
+    const t = std.enums.fromInt(Table, @backingInt(table)) orelse return 0;
+    return schema.describe(t).row_size;
 }
 
 /// DRAFT: Writes the file that the document's stored tables describe into `out`, and its size into *len
@@ -700,13 +700,17 @@ pub export fn lw_edit_bytes(edit: ?*EditHandle, bytes: ?[*]const u8, len: usize,
 /// leaves the edit as it was. Write zero in every reserved field.
 pub export fn lw_edit_table(edit: ?*EditHandle, table: OpenTable, rows: ?*const anyopaque, count: u32) callconv(.c) Status {
     const h = edit orelse return .bad_argument;
-    const t = Table.of(@backingInt(table)) orelse return .invalid_edit;
-    if (!t.isStored()) return .invalid_edit;
-    const size = @as(u64, count) * erased.rowSize(t);
-    if (size > std.math.maxInt(u32)) return .too_large;
-    const src: []const u8 = if (size == 0) &.{} else @as([*]const u8, @ptrCast(rows orelse return .bad_argument))[0..@intCast(size)];
-    erased.replace(&h.edit, t, src) catch |err| return sizeStatus(err);
-    return .ok;
+    const t = std.enums.fromInt(Table, @backingInt(table)) orelse return .invalid_edit;
+    inline for (comptime std.enums.values(lw.Edit.Field)) |field| {
+        const R = std.meta.Elem(@FieldType(lw.Stored, @tagName(field)));
+        if (R.meta.table == t) {
+            if (@as(u64, count) * @sizeOf(R) > std.math.maxInt(u32)) return .too_large;
+            const src: []align(1) const R = if (count == 0) &.{} else @as([*]align(1) const R, @ptrCast(rows orelse return .bad_argument))[0..count];
+            h.edit.replace(field, src) catch |err| return sizeStatus(err);
+            return .ok;
+        }
+    }
+    return .invalid_edit;
 }
 
 /// DRAFT: Checks the new tables and makes the new document, then ends the edit whether it succeeds or not.

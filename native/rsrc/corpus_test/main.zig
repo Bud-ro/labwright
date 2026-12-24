@@ -90,7 +90,7 @@ const Pass = struct {
     }
 
     fn document(pass: *Pass, w: *Worker, doc: *Doc, input: ?[]const u8, path: []const u8, at: u32, depth: u32) void {
-        w.queried = @splat(false);
+        w.queried = .empty;
         w.documents += 1;
         if (depth > 0) w.nested += 1;
         for (all, 0..) |*l, i| {
@@ -157,7 +157,7 @@ fn keyText(buffer: []u8, l: *const Spec, key: u64) []const u8 {
         .hex => std.mem.print(buffer, "0x{x}", .{key}) catch buffer[0..0],
         .enumeration => if (if (l.keyEnum) |f| f(key) else null) |name| name else std.mem.print(buffer, "{d}", .{key}) catch buffer[0..0],
         .number => std.mem.print(buffer, "{d}", .{key}) catch buffer[0..0],
-        .table => if (Table.of(@intCast(key))) |t| @tagName(t) else std.mem.print(buffer, "{d}", .{key}) catch buffer[0..0],
+        .table => if (std.enums.fromInt(Table, key)) |t| @tagName(t) else std.mem.print(buffer, "{d}", .{key}) catch buffer[0..0],
     };
 }
 
@@ -212,10 +212,10 @@ fn printMeasured(out: Out, gpa: std.mem.Allocator, l: *const Spec, s: *State) !v
     try out.print(" }},\n", .{});
 }
 
-fn inapplicable(l: *const Spec, table_rows: []const u64) ?Table {
+fn inapplicable(l: *const Spec, table_rows: *const std.EnumArray(Table, u64)) ?Table {
     if (l.onFile != null) return null;
     for (l.needs) |t| {
-        if (table_rows[t.id()] == 0) return t;
+        if (table_rows.get(t) == 0) return t;
     }
     return null;
 }
@@ -336,11 +336,11 @@ pub fn main(init: std.process.Init) !void {
 
     const total = try arena.alloc(State, all.len);
     @memset(total, .{});
-    var table_rows: [Table.count]u64 = @splat(0);
+    var table_rows: std.EnumArray(Table, u64) = .initFill(0);
     var step_ns: std.EnumArray(Step, u64) = .initFill(0);
     var documents: u64 = 0;
     var nested: u64 = 0;
-    var digests: digest.Measured = @splat(.{});
+    var digests: digest.Measured = .initFill(.{});
     var sum: totals.Bytes = .{};
     for (workers) |*w| {
         documents += w.documents;
@@ -349,9 +349,9 @@ pub fn main(init: std.process.Init) !void {
         sum.undecoded += w.totals.undecoded;
         sum.classed += w.totals.classed;
         for (total, w.states) |*into, *from| merge(gpa, into, from, shown);
-        for (&table_rows, w.table_rows) |*a, b| a.* += b;
+        for (&table_rows.values, w.table_rows.values) |*a, b| a.* += b;
         for (std.enums.values(Step)) |step| step_ns.getPtr(step).* += w.step_nanoseconds.get(step);
-        for (&digests, w.digests) |*a, b| {
+        for (&digests.values, w.digests.values) |*a, b| {
             a.rows += b.rows;
             for (&a.fields, b.fields) |*x, y| x.* +%= y;
         }
@@ -391,7 +391,7 @@ pub fn main(init: std.process.Init) !void {
             if (std.mem.eql(u8, l.name, schema.observed_law)) break &total[k].tallies;
         } else unreachable;
         try digest.write(io, path, &digests, observed);
-        try out.print("digests of {d} tables written to {s}\n", .{ Table.count, path });
+        try out.print("digests of {d} tables written to {s}\n", .{ std.enums.values(Table).len, path });
     } else if (digesting and pinned and !try digest.check(out, &digests)) failed = true;
     if (print_digests and pinned) {
         for (paths, file_digests) |path, d| try out.print("digest 0x{x:0>16} {s}\n", .{ d, path });

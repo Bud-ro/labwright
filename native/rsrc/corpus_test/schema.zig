@@ -4,7 +4,6 @@ const lw = internal.lw;
 const declarations = internal.declarations;
 const std = @import("std");
 const Ctx = law.Ctx;
-const rows = law.rows;
 const Table = lw.Table;
 const unobserved = @import("digests.zig").unobserved;
 
@@ -12,7 +11,7 @@ const enum_limit = 64;
 
 pub const observed_law = "enum_values_observed";
 
-const all_tables = std.enums.values(Table)[0..Table.count].*;
+const all_tables = std.enums.values(Table);
 
 fn isEnumeration(F: type) bool {
     return declarations.formOf(F) == .enumeration;
@@ -39,7 +38,7 @@ fn fieldValue(row: []const u8, f: lw.schema.Description.Field) u64 {
     };
 }
 
-fn enumFieldsNamed(ctx: *Ctx, comptime layer: lw.Table.Layer) void {
+fn enumFieldsNamed(ctx: *Ctx, comptime layer: law.Layer) void {
     @setEvalBranchQuota(1_000_000);
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == layer) {
@@ -202,7 +201,7 @@ const zero_prefix = "zero_";
 fn zeroFieldsZero(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .stored) {
-            const info = rows.describe(t.id());
+            const info = lw.schema.describe(t);
             const raw = std.mem.sliceAsBytes(ctx.rows(declarations.of(t).row));
             for (info.fields) |f| {
                 if (!std.mem.startsWith(u8, f.name, zero_prefix)) continue;
@@ -272,10 +271,10 @@ fn sortedFieldsSorted(ctx: *Ctx) void {
 fn rowsNamedUnlessNullable(ctx: *Ctx) void {
     @setEvalBranchQuota(10_000);
     inline for (comptime std.enums.values(Table)) |t| {
-        const info = rows.describe(t.id());
+        const info = lw.schema.describe(t);
         const raw = std.mem.sliceAsBytes(ctx.rows(declarations.of(t).row));
         for (info.fields) |f| {
-            if (f.type != .row or f.refers >= Table.count or f.nullable or f.selector != null) continue;
+            if (f.type != .row or f.refers == null or f.nullable or f.selector != null) continue;
             for (0..raw.len / info.row_size) |i| {
                 if (std.mem.readInt(u32, raw[i * info.row_size + f.offset ..][0..4], .native) == lw.schema.none) {
                     ctx.fail(t, i, "{s} names no row, and the description does not mark it nullable", .{f.name});
@@ -344,7 +343,7 @@ fn undecodedAccounted(ctx: *Ctx) void {
     var held_bytes: u64 = 0;
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .stored) {
-            const info = rows.describe(t.id());
+            const info = lw.schema.describe(t);
             const raw = std.mem.sliceAsBytes(ctx.rows(declarations.of(t).row));
             var k: usize = 0;
             while (k < raw.len) : (k += info.row_size) {
@@ -373,10 +372,10 @@ fn undecodedByTag(ctx: *Ctx) void {
     }
 }
 
-fn ownedRunsAscend(ctx: *Ctx, comptime layer: lw.Table.Layer) void {
+fn ownedRunsAscend(ctx: *Ctx, comptime layer: law.Layer) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == layer) {
-            const info = rows.describe(t.id());
+            const info = lw.schema.describe(t);
             var has_runs = false;
             for (info.fields) |f| has_runs = has_runs or f.type == .rows;
             if (has_runs) {
@@ -407,8 +406,8 @@ fn derivedRunsAscend(ctx: *Ctx) void {
     ownedRunsAscend(ctx, .derived);
 }
 
-fn countOf(ctx: *Ctx, t: u16) u64 {
-    const table = Table.of(t) orelse return 0;
+fn countOf(ctx: *Ctx, t: ?Table) u64 {
+    const table = t orelse return 0;
     return ctx.doc.?.rowBytes(table).len / lw.schema.describe(table).row_size;
 }
 
@@ -416,12 +415,12 @@ fn wordAt(row: []const u8, at: usize) u64 {
     return std.mem.readInt(u32, row[at..][0..4], .native);
 }
 
-fn holds(ctx: *Ctx, t: Table, k: usize, f: lw.schema.Description.Field, row: []const u8, ty: lw.schema.Description.Field.Type, refers: u16) void {
+fn holds(ctx: *Ctx, t: Table, k: usize, f: lw.schema.Description.Field, row: []const u8, ty: lw.schema.Description.Field.Type, refers: ?Table) void {
     const v = fieldValue(row, f);
     const pool_len = ctx.doc.?.pool().len;
     switch (ty) {
-        .row => if (v != lw.schema.none and v >= countOf(ctx, refers)) ctx.fail(t, k, "{s} is {d}, past the {d} rows of table {d}", .{ f.name, v, countOf(ctx, refers), refers }),
-        .rows => if (v + wordAt(row, f.offset + 4) > countOf(ctx, refers)) ctx.fail(t, k, "{s} runs past table {d}", .{ f.name, refers }),
+        .row => if (v != lw.schema.none and v >= countOf(ctx, refers)) ctx.fail(t, k, "{s} is {d}, past the {d} rows of table {?t}", .{ f.name, v, countOf(ctx, refers), refers }),
+        .rows => if (v + wordAt(row, f.offset + 4) > countOf(ctx, refers)) ctx.fail(t, k, "{s} runs past table {?t}", .{ f.name, refers }),
         .span => if (v + wordAt(row, f.offset + 4) > pool_len) ctx.fail(t, k, "{s} spans past the pool", .{f.name}),
         .u8, .u16, .u32, .u64, .i16, .i32, .i64, .f32, .f64, .fourcc, .table, .table_id, .undecoded, .text, .code, .classed, .boolean => {},
     }
@@ -430,11 +429,11 @@ fn holds(ctx: *Ctx, t: Table, k: usize, f: lw.schema.Description.Field, row: []c
 fn derivedFieldsInRange(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .derived) {
-            const info = rows.describe(t.id());
+            const info = lw.schema.describe(t);
             const raw = std.mem.sliceAsBytes(ctx.rows(declarations.of(t).row));
             for (info.fields) |f| {
                 const ty: lw.schema.Description.Field.Type = switch (f.type) {
-                    .row, .rows => if (f.refers == lw.schema.no_table) continue else f.type,
+                    .row, .rows => if (f.refers == null) continue else f.type,
                     .span, .undecoded, .text => .span,
                     .table, .table_id => .table,
                     else => continue,
@@ -443,7 +442,7 @@ fn derivedFieldsInRange(ctx: *Ctx) void {
                     const row = raw[k * info.row_size ..][0..info.row_size];
                     if (ty != .table) {
                         holds(ctx, t, k, f, row, ty, f.refers);
-                    } else if (fieldValue(row, f) >= Table.count) ctx.fail(t, k, "{s} is {d}, no table", .{ f.name, fieldValue(row, f) });
+                    } else if (std.enums.fromInt(Table, fieldValue(row, f)) == null) ctx.fail(t, k, "{s} is {d}, no table", .{ f.name, fieldValue(row, f) });
                 }
             }
         }
@@ -451,7 +450,7 @@ fn derivedFieldsInRange(ctx: *Ctx) void {
 }
 
 fn meanings(ctx: *Ctx, t: Table, raw: []const u8) void {
-    const info = rows.describe(t.id());
+    const info = lw.schema.describe(t);
     for (info.fields) |f| {
         const name = f.selector orelse continue;
         const sel = for (info.fields) |g| {
@@ -470,8 +469,8 @@ fn meanings(ctx: *Ctx, t: Table, raw: []const u8) void {
             } else null;
             if (found) |cs| {
                 holds(ctx, t, k, f, row, cs.type, cs.refers);
-            } else if (f.type == .row and f.refers == lw.schema.no_table) {
-                holds(ctx, t, k, f, row, .row, @intCast(s));
+            } else if (f.type == .row and f.refers == null) {
+                holds(ctx, t, k, f, row, .row, std.enums.fromInt(Table, s));
             } else if (f.type != .code) {
                 const v = fieldValue(row, f);
                 if (v != 0 and v != lw.schema.none) ctx.fail(t, k, "{s} is {d} where its selector {s}, {d}, gives it no meaning", .{ f.name, v, name, s });
@@ -480,7 +479,7 @@ fn meanings(ctx: *Ctx, t: Table, raw: []const u8) void {
     }
 }
 
-fn selectedMeaningsHold(ctx: *Ctx, comptime layer: lw.Table.Layer) void {
+fn selectedMeaningsHold(ctx: *Ctx, comptime layer: law.Layer) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == layer) meanings(ctx, t, std.mem.sliceAsBytes(ctx.rows(declarations.of(t).row)));
     }
@@ -521,13 +520,13 @@ pub const laws = [_]law.Spec{
     .{ .name = "derived_runs_ascend", .statement = "the runs one field of a derived table owns ascend and do not overlap", .needs = &.{ .object, .node }, .reads_layer = .derived, .check = derivedRunsAscend },
     .{ .name = "stored_enum_fields_named", .statement = "every stored field that holds an enumeration holds one of its values", .needs = &.{.section}, .reads_layer = .stored, .check = storedEnumFieldsNamed },
     .{ .name = "derived_enum_fields_named", .statement = "every derived field that holds an enumeration holds one of its values", .needs = &.{ .object, .node }, .reads_layer = .derived, .check = derivedEnumFieldsNamed },
-    .{ .name = "stored_selected_meanings_hold", .statement = "every stored field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{.section}, .reads = &all_tables, .check = storedMeaningsHold },
-    .{ .name = "derived_fields_in_range", .statement = "every row, run, span and table a field of a derived table holds lies in its document: a row or run in the table the field refers to, a span in the pool, a table among the tables", .needs = &.{ .object, .node }, .reads = &all_tables, .check = derivedFieldsInRange },
-    .{ .name = "derived_selected_meanings_hold", .statement = "every derived field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{ .object, .node }, .reads = &all_tables, .check = derivedMeaningsHold },
-    .{ .name = observed_law, .statement = "a value of an enumeration that a field of a stored or derived table holds, lw_rule and lw_fault_reason aside, occurs in no row exactly when digests.zig pins it unobserved; a value of an enumeration of flags occurs where some row's field has all of its bits set, any other where some row's field equals it", .needs = &.{}, .reads = &all_tables, .check = enumValuesTally, .finish = enumValuesObserved },
+    .{ .name = "stored_selected_meanings_hold", .statement = "every stored field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{.section}, .reads = all_tables, .check = storedMeaningsHold },
+    .{ .name = "derived_fields_in_range", .statement = "every row, run, span and table a field of a derived table holds lies in its document: a row or run in the table the field refers to, a span in the pool, a table among the tables", .needs = &.{ .object, .node }, .reads = all_tables, .check = derivedFieldsInRange },
+    .{ .name = "derived_selected_meanings_hold", .statement = "every derived field whose meaning its selector gives holds a row, run or span in range as the case that holds says, and 0 or all ones where it holds nothing", .needs = &.{ .object, .node }, .reads = all_tables, .check = derivedMeaningsHold },
+    .{ .name = observed_law, .statement = "a value of an enumeration that a field of a stored or derived table holds, lw_rule and lw_fault_reason aside, occurs in no row exactly when digests.zig pins it unobserved; a value of an enumeration of flags occurs where some row's field has all of its bits set, any other where some row's field equals it", .needs = &.{}, .reads = all_tables, .check = enumValuesTally, .finish = enumValuesObserved },
     .{ .name = "zero_fields_zero", .statement = "every field of a stored table whose name begins zero_ holds 0", .needs = &.{.section}, .reads_layer = .stored, .check = zeroFieldsZero },
     .{ .name = "coverage_per_section", .statement = "coverage has one row per section, in order, and no section has more undecoded bytes than bytes", .needs = &.{ .coverage, .section }, .check = coveragePerSection },
-    .{ .name = "rows_named_unless_nullable", .statement = "a row field the declarations do not make optional names a row in every row of its table", .needs = &.{}, .reads_layer = .derived, .reads = &all_tables, .check = rowsNamedUnlessNullable },
+    .{ .name = "rows_named_unless_nullable", .statement = "a row field the declarations do not make optional names a row in every row of its table", .needs = &.{}, .reads_layer = .derived, .reads = all_tables, .check = rowsNamedUnlessNullable },
     .{ .name = "sorted_fields_sorted", .statement = "the rows of every table are in non-decreasing order of every field the declarations list as sorted", .needs = &.{}, .reads_layer = .derived, .check = sortedFieldsSorted },
     .{ .name = "undecoded_ranges", .statement = "the rows of LW_T_UNDECODED_RANGE ascend without overlapping, each inside the body of its section, each an undecoded field or the payload of a byte record no attribute reads, a defaultData payload (0x25a) being read only where a control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED was read from it; the undecoded bytes of each section that holds no file are the bytes of its ranges", .needs = &.{ .coverage, .section, .record, .extent, .undecoded_range, .constant, .object }, .check = undecodedRanges },
     .{ .name = "undecoded_accounted", .statement = "the undecoded bytes of the sections that hold no file sum to the lengths of every undecoded field of every stored row and the payloads of the byte records no attribute reads, a defaultData payload (0x25a) being read only where a control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED was read from it", .needs = &.{ .coverage, .section, .heap, .record, .constant, .object }, .reads_layer = .stored, .check = undecodedAccounted },

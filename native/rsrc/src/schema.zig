@@ -1,5 +1,5 @@
 //! DRAFT: How a table is declared, and what the declarations say of it. A table's row struct carries a
-//! `meta` declaration (`Meta`) that names its table, its layer, its key fields, its sorted fields,
+//! `meta` declaration (`Meta`) that names its table, its key fields, its sorted fields,
 //! its fields whose role is not known and the fields whose meaning depends on another (`select`).
 //! Every name such a declaration holds is a field enumeration of the row, so a misspelled or removed
 //! field fails to compile. At compile time a row struct's `meta` says it; at run time `describe(t)` gives
@@ -43,9 +43,7 @@ pub fn Meta(R: type) type {
     return struct {
         /// DRAFT: The table whose rows these are.
         table: Table,
-        /// DRAFT: Where its rows come from.
-        layer: Table.Layer,
-        /// DRAFT: The fields that make the key `lw.Doc.find` matches, part 1 first.
+        /// DRAFT: The fields that make the key `lw_find` matches, part 1 first.
         key: []const F = &.{},
         /// DRAFT: The fields the rows are in non-decreasing order of.
         sorted: []const F = &.{},
@@ -160,24 +158,13 @@ fn maskOf(v: anytype) u32 {
     };
 }
 
-/// DRAFT: The parts of the key of the table whose row struct is `R`, as `lw.Doc.find` matches them, part 1 first.
-pub fn KeyOf(R: type) type {
-    const key = R.meta.key;
-    var names: [key.len][:0]const u8 = undefined;
-    var parts: [key.len]type = undefined;
-    for (key, &names, &parts) |f, *n, *T| {
-        n.* = @tagName(f);
-        T.* = @FieldType(R, @tagName(f));
-    }
-    return @Struct(.auto, null, &names, &parts, &@splat(.{}));
-}
-
-/// DRAFT: One table as the declarations describe it at run time: its fields, the size of its rows and its layer.
+/// DRAFT: One table as the declarations describe it at run time: its fields, the size of its rows and whether
+/// it is stored.
 pub const Description = struct {
     table: [:0]const u8,
     fields: []const Field,
     row_size: u16,
-    layer: Table.Layer,
+    stored: bool,
     placed_fields: bool,
 
     /// DRAFT: One field of a table: where its bytes lie, how they are read, the table or catalog list they refer to, whether its role is
@@ -188,7 +175,7 @@ pub const Description = struct {
         size: u16,
         type: Type,
         is_key: u8,
-        refers: u16,
+        refers: ?Table,
         catalog: ?lw.catalog.List,
         nullable: bool,
         role_unknown: bool,
@@ -198,7 +185,7 @@ pub const Description = struct {
         /// DRAFT: How a field's bytes are read.
         pub const Type = enum(u8) { u8, u16, u32, u64, i16, i32, i64, f32, f64, fourcc, table, table_id, span, undecoded, text, row, rows, code, classed, boolean };
         /// DRAFT: One case of a field whose meaning depends on another: where the selector's value masked by `mask` is `value`.
-        pub const Case = struct { value: u32, mask: u32, type: Type, refers: u16, catalog: ?lw.catalog.List };
+        pub const Case = struct { value: u32, mask: u32, type: Type, refers: ?Table, catalog: ?lw.catalog.List };
     };
 };
 
@@ -221,7 +208,7 @@ fn intType(T: type) Description.Field.Type {
     };
 }
 
-const Shape = struct { type: Description.Field.Type, refers: u16 = no_table, catalog: ?lw.catalog.List = null, nullable: bool = false };
+const Shape = struct { type: Description.Field.Type, refers: ?Table = null, catalog: ?lw.catalog.List = null, nullable: bool = false };
 
 fn selects(R: type, comptime name: []const u8) bool {
     for (all) |m| if (m.row == R) for (m.select) |s| if (std.mem.eql(u8, s.by, name) and s.otherwise == .selected_table_row) return true;
@@ -237,7 +224,7 @@ fn shapeOf(R: type, comptime name: []const u8, F: type) Shape {
         .version_word, .type_index, .top_position => .{ .type = .u32 },
         .any_row => .{ .type = .row },
         .int => .{ .type = intType(F) },
-        .ref => |r| .{ .type = .row, .refers = @backingInt(r.table), .nullable = r.nullable },
+        .ref => |r| .{ .type = .row, .refers = r.table, .nullable = r.nullable },
         .key => |k| .{ .type = if (k.fourcc) .fourcc else .code, .catalog = k.list },
         .nullable => |B| .{ .type = intType(B), .nullable = true },
         .reserved => |B| .{ .type = intType(B) },
@@ -250,8 +237,8 @@ fn shapeOf(R: type, comptime name: []const u8, F: type) Shape {
             .bytes => .span,
             .undecoded => .undecoded,
             .classed => .classed,
-        }, .refers = if (kind == .text) @backingInt(Table.utf8_text) else no_table },
-        .run => |t| .{ .type = .rows, .refers = @backingInt(t) },
+        }, .refers = if (kind == .text) .utf8_text else null },
+        .run => |t| .{ .type = .rows, .refers = t },
         .void, .untyped, .array, .@"struct", .handle, .pointer => @compileError("no field type for " ++ @typeName(F)),
     };
 }
@@ -274,9 +261,9 @@ fn caseOf(c: Selection.Case, comptime base: Description.Field.Type) Description.
         .int => .{ .type = if (base == .u8 or base == .u16) base else .u32 },
         .fourcc => .{ .type = .fourcc },
         .span => .{ .type = .span },
-        .text => .{ .type = .text, .refers = @backingInt(Table.utf8_text) },
-        .row => |t| .{ .type = .row, .refers = @backingInt(t) },
-        .rows => |t| .{ .type = .rows, .refers = @backingInt(t) },
+        .text => .{ .type = .text, .refers = .utf8_text },
+        .row => |t| .{ .type = .row, .refers = t },
+        .rows => |t| .{ .type = .rows, .refers = t },
         .code => |l| .{ .type = .code, .catalog = l },
         .code_in => |k| .{ .type = .code, .catalog = k.list },
         .type_index, .top_position => .{ .type = .u32 },
@@ -318,17 +305,17 @@ fn fieldsOf(comptime m: Entry) [fieldCount(m.row)]Description.Field {
 
 const infos = blk: {
     @setEvalBranchQuota(10_000_000);
-    var out: [Table.count]Description = undefined;
-    for (all, &out) |m, *o| {
+    var out: std.EnumArray(Table, Description) = undefined;
+    for (all) |m| {
         const fields = fieldsOf(m);
-        o.* = .{ .table = @tagName(m.table), .fields = &fields, .row_size = @sizeOf(m.row), .layer = m.layer, .placed_fields = m.placed_fields };
+        out.set(m.table, .{ .table = @tagName(m.table), .fields = &fields, .row_size = @sizeOf(m.row), .stored = m.stored, .placed_fields = m.placed_fields });
     }
     break :blk out;
 };
 
 /// DRAFT: The fields of table `t`, as the declarations give them.
 pub fn describe(t: Table) *const Description {
-    return &infos[@backingInt(t)];
+    return infos.getPtrConst(t);
 }
 
 /// DRAFT: The index of field `name` of table `t` among its fields, each element of an array counted as one,

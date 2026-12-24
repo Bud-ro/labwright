@@ -81,12 +81,15 @@ fn xnodesDrawnFromImages(ctx: *Ctx) void {
             }
             break;
         }
-        const by = ctx.doc.?.rowsBy(lw.Node, .object, .of(i));
-        if (by.len == 0) {
+        const n = std.sort.lowerBound(lw.Node, nodes, i, struct {
+            fn order(object: usize, node: lw.Node) std.math.Order {
+                return std.math.order(object, node.object.index());
+            }
+        }.order);
+        if (n == nodes.len or !nodes[n].object.is(i)) {
             ctx.fail(.object, i, "an XNode that is no node", .{});
             continue;
         }
-        const n = by.ptr - nodes.ptr;
         if (nodes[n].kind != .xnode or law.num(nodes[n].what) != want) ctx.fail(.node, n, "kind {d} what {d}; its image is row {d}", .{ nodes[n].kind, nodes[n].what, want });
     }
     for (nodes, 0..) |n, i| {

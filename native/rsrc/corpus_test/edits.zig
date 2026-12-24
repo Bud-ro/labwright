@@ -62,19 +62,26 @@ fn sectionCount(image: []const u8) u32 {
     return total;
 }
 
-fn replaceWithOwnRows(ctx: *Ctx, base: Image, tables: []const u16) void {
+fn tableOf(field: lw.Edit.Field) Table {
+    return switch (field) {
+        inline else => |f| std.meta.Elem(@FieldType(lw.Stored, @tagName(f))).meta.table,
+    };
+}
+
+fn replaceWithOwnRows(ctx: *Ctx, base: Image, tables: []const lw.Edit.Field) void {
     const doc = ctx.doc.?;
     var e = lw.Edit.begin(ctx.worker.gpa, doc);
     defer e.deinit();
-    for (tables) |id| {
-        const t = Table.of(id).?;
-        const data = doc.rowBytes(t);
-        internal.erased.replace(&e, t, data) catch |err| switch (err) {
+    for (tables) |field| {
+        const replaced = switch (field) {
+            inline else => |f| e.replace(f, @field(doc.stored, @tagName(f))),
+        };
+        replaced catch |err| switch (err) {
             error.OutOfMemory => law.oom(),
-            error.TooLarge => return ctx.fail(t, lw.schema.none, "the identity edit is not taken", .{}),
+            error.TooLarge => return ctx.fail(tableOf(field), lw.schema.none, "the identity edit is not taken", .{}),
         };
     }
-    const what = if (tables.len == 1) @tagName(Table.of(tables[0]).?) else "every stored table";
+    const what = if (tables.len == 1) @tagName(tableOf(tables[0])) else "every stored table";
     var refusal: lw.Edit.Refusal = undefined;
     const out = e.commit(&refusal) catch |err| switch (err) {
         error.OutOfMemory => law.oom(),
@@ -92,11 +99,11 @@ fn identityKeepsBytes(ctx: *Ctx) void {
     _ = ctx.rows(lw.Section);
     const base = Image.of(ctx, doc) orelse return ctx.fail(.file, 0, "the document does not emit", .{});
     defer base.free(ctx);
-    var all: [Table.stored_count]u16 = undefined;
+    var all: [std.enums.values(lw.Edit.Field).len]lw.Edit.Field = undefined;
     var filled: usize = 0;
-    for (0..Table.stored_count) |raw| {
-        if (doc.rowBytes(Table.of(@intCast(raw)).?).len == 0) continue;
-        all[filled] = @intCast(raw);
+    for (std.enums.values(lw.Edit.Field)) |field| {
+        if (doc.rowBytes(tableOf(field)).len == 0) continue;
+        all[filled] = field;
         filled += 1;
     }
     replaceWithOwnRows(ctx, base, all[0..filled]);
@@ -132,7 +139,7 @@ fn resizedOpaque(ctx: *Ctx) void {
         defer e.deinit();
         const span = e.bytes(wanted) catch law.oom();
         copy[row].bytes = .{ .at = span.at, .len = span.len };
-        e.replace(lw.Opaque, copy) catch law.oom();
+        e.replace(.opaques, copy) catch law.oom();
         var refusal: lw.Edit.Refusal = undefined;
         const out = e.commit(&refusal) catch |err| switch (err) {
             error.OutOfMemory => law.oom(),

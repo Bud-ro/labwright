@@ -10,7 +10,6 @@ const ObjectGraph = @import("ObjectGraph.zig");
 const paths = @import("paths.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const type_view = @import("type_view.zig");
 const types = @import("../section/types.zig");
 const Span = lw.fields.Span;
@@ -145,7 +144,7 @@ const Builder = struct {
     }
 
     fn typed(b: *Builder, row: *lw.Constant, f: Flat, type_row: u32) error{OutOfMemory}!bool {
-        const all = storage.held(b.graph.doc, lw.Type);
+        const all = b.graph.doc.stored.types;
         if (type_row >= all.len) return false;
         const code = types.codeOf(all[type_view.resolve(all, type_row)].code);
         const flat = f.bytes;
@@ -180,7 +179,7 @@ const Builder = struct {
 
     fn value(b: *Builder, row: *lw.Constant, f: Flat, end: usize, at: *usize, type_row: u32, depth: u32) error{OutOfMemory}!bool {
         const gpa = b.graph.doc.gpa;
-        const all = storage.held(b.graph.doc, lw.Type);
+        const all = b.graph.doc.stored.types;
         if (depth > max_depth or type_row >= all.len) return false;
         const r = type_view.resolve(all, type_row);
         const t = all[r];
@@ -274,7 +273,7 @@ const Builder = struct {
             },
             .cluster => {
                 if (t.shape != .cluster) return false;
-                const members = t.words.get(storage.held(b.graph.doc, lw.Word)) orelse return false;
+                const members = t.words.get(b.graph.doc.stored.words) orelse return false;
                 const first = try b.reserve(.none, members.len);
                 for (members, 0..) |w, k| {
                     const member = b.pools.indexed(r, w.value);
@@ -418,17 +417,17 @@ const Pre100Default = union(enum) { slot: Span, unstored };
 
 fn pre100DefaultValue(c: *const ObjectGraph, r: u32) ?Pre100Default {
     const offset = c.facts[r].pre100_td_offset orelse return null;
-    const maps = storage.held(c.doc, lw.TypeMap);
+    const maps = c.doc.stored.type_maps;
     if (maps.len != 1 or offset >= maps[0].entries.count) return null;
     const entry = maps[0].entries.nth(offset);
-    const slots = storage.held(c.doc, lw.DataSlot);
+    const slots = c.doc.stored.data_slots;
     const at = std.sort.lowerBound(lw.DataSlot, slots, entry.index(), struct {
         fn order(e: u32, s: lw.DataSlot) std.math.Order {
             return std.math.order(e, s.entry.index());
         }
     }.order);
     if (at < slots.len and slots[at].entry == entry) return .{ .slot = .of(slots[at].value) };
-    return if (entry.at(storage.held(c.doc, lw.TypeMapEntry)).flags.bit11) .unstored else null;
+    return if (entry.at(c.doc.stored.type_map_entries).flags.bit11) .unstored else null;
 }
 
 fn stored(b: *Builder, row: *lw.Constant, rec_row: u32) error{OutOfMemory}!void {
@@ -454,7 +453,7 @@ fn slotted(b: *Builder, row: *lw.Constant, span: Span) error{OutOfMemory}!void {
 
 pub fn readDefaults(c: *const ObjectGraph) error{OutOfMemory}![]u32 {
     const gpa = c.doc.gpa;
-    var b: Builder = .{ .graph = c, .pools = .{ .pools = storage.held(c.doc, lw.TypePool) }, .rowless = true };
+    var b: Builder = .{ .graph = c, .pools = .{ .pools = c.doc.stored.type_pools }, .rowless = true };
     defer b.elements.deinit(gpa);
     defer b.dims.deinit(gpa);
     defer b.parts.deinit(gpa);
@@ -481,7 +480,7 @@ pub fn isControl(c: *const ObjectGraph, r: u32) bool {
 
 pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
     const gpa = c.doc.gpa;
-    var b: Builder = .{ .graph = c, .pools = .{ .pools = storage.held(c.doc, lw.TypePool) } };
+    var b: Builder = .{ .graph = c, .pools = .{ .pools = c.doc.stored.type_pools } };
     defer b.elements.deinit(gpa);
     defer b.dims.deinit(gpa);
     defer b.parts.deinit(gpa);

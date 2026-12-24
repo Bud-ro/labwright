@@ -11,7 +11,6 @@ const ObjectGraph = @import("ObjectGraph.zig");
 const objects_file = @import("objects.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const type_view = @import("type_view.zig");
 const utf8_text = @import("utf8_text.zig");
 const Doc = lw.Doc;
@@ -48,7 +47,7 @@ pub fn all(doc: *Doc, watch: anytype) Error!void {
     const read = read: {
         const graph = try timed(watch, .object_graph, ObjectGraph.create, .{ doc, packed_texts });
         defer ObjectGraph.destroy(graph);
-        try timed(watch, .diagram, diagramTables, .{ doc, graph });
+        try timed(watch, .diagram, diagram.compute, .{ doc, graph });
         break :read try timed(watch, .read_defaults, readDefaults, .{graph});
     };
     defer gpa.free(read);
@@ -66,35 +65,23 @@ fn timed(watch: anytype, comptime step: Step, comptime f: anytype, args: anytype
     return @call(.auto, f, args);
 }
 
-fn put(doc: *Doc, R: type, rows: []R) void {
-    doc.tables[comptime R.meta.table.id()] = storage.block(R, rows);
-}
-
 fn addToPool(doc: *Doc, bytes: []const u8) error{OutOfMemory}!void {
     try doc.pool_bytes.appendSlice(doc.gpa, bytes);
 }
 
-fn objects(doc: *Doc) Error![]storage.PackedText {
+fn objects(doc: *Doc) Error![]objects_file.PackedText {
     const gpa = doc.gpa;
     const result = try objects_file.compute(doc);
-    put(doc, lw.Object, result.objects);
-    put(doc, lw.Reference, result.references);
+    doc.derived.objects = result.objects;
+    doc.derived.references = result.references;
     defer gpa.free(result.packed_bytes);
     errdefer gpa.free(result.packed_texts);
     try addToPool(doc, result.packed_bytes);
     return result.packed_texts;
 }
 
-fn diagramTables(doc: *Doc, graph: *const ObjectGraph) Error!void {
-    var result = try diagram.compute(graph);
-    for (&doc.tables, &result.tables) |*t, *b| if (b.*) |rows| {
-        t.* = rows;
-        b.* = null;
-    };
-}
-
 fn readDefaults(graph: *const ObjectGraph) Error![]u32 {
-    const any = for (storage.held(graph.doc, lw.Record)) |r| {
+    const any = for (graph.doc.stored.records) |r| {
         if (cat.attributeId(r.id) == .defaultData and r.shape == .bytes) break true;
     } else false;
     if (!any) return graph.doc.gpa.alloc(u32, 0);
@@ -103,39 +90,39 @@ fn readDefaults(graph: *const ObjectGraph) Error![]u32 {
 
 fn typeViews(doc: *Doc) Error!void {
     const built = try type_view.build(doc);
-    put(doc, lw.TypeView, built.views);
-    put(doc, lw.TypeMember, built.members);
+    doc.derived.type_views = built.views;
+    doc.derived.type_members = built.members;
 }
 
 fn utf8Text(doc: *Doc) Error!void {
     const gpa = doc.gpa;
-    const s = storage.held(doc, lw.Summary);
+    const s = doc.derived.summary;
     const e: lw.Summary.TextEncoding = if (s.len == 0) .windows_1252 else s[0].text_encoding;
-    const built = try utf8_text.build(doc, &doc.tables, e);
-    put(doc, lw.Utf8Text, built.rows);
+    const built = try utf8_text.build(doc, e);
+    doc.derived.utf8_texts = built.rows;
     defer gpa.free(built.bytes);
     try addToPool(doc, built.bytes);
 }
 
 fn extentRows(doc: *Doc) Error!void {
-    put(doc, lw.Extent, try extents.extents(doc));
+    doc.derived.extents = try extents.extents(doc);
 }
 
 fn coverageRows(doc: *Doc, read: []const u32) Error!void {
     const gpa = doc.gpa;
     const lengths = try extents.bodyLengths(doc);
     defer gpa.free(lengths);
-    put(doc, lw.Coverage, try coverage.build(doc, lengths, read));
+    doc.derived.coverages = try coverage.build(doc, lengths, read);
 }
 
 fn undecoded(doc: *Doc, read: []const u32) Error!void {
     const gpa = doc.gpa;
-    const records = storage.held(doc, lw.Record);
+    const records = doc.stored.records;
     const value_field = schema.field(lw.Record, .value);
     var out: std.ArrayList(lw.UndecodedRange) = .empty;
     defer out.deinit(gpa);
     var section: ?lw.fields.Ref(lw.Section) = null;
-    for (storage.held(doc, lw.Extent)) |e| {
+    for (doc.derived.extents) |e| {
         if (e.table == .section and e.field_index == .none) section = .of(e.row.index());
         const field = e.field_index.value() orelse continue;
         if (e.len == 0) continue;
@@ -147,5 +134,5 @@ fn undecoded(doc: *Doc, read: []const u32) Error!void {
             continue;
         try out.append(gpa, .{ .at = e.at, .len = e.len, .section = section.?, .table = e.table, .why = why, .row = e.row });
     }
-    put(doc, lw.UndecodedRange, try out.toOwnedSlice(gpa));
+    doc.derived.undecoded_ranges = try out.toOwnedSlice(gpa);
 }

@@ -69,8 +69,8 @@ fn vinsDirectory(ctx: *Ctx) void {
         if (k >= dir.texts.count) break;
         if (s.tag != tag_vins or s.body_table != .file) continue;
         const inner = law.open(ctx.doc.?, .of(i)) orelse continue;
-        const files = law.rowsUntracked(inner, lw.File);
-        const summary = law.rowsUntracked(inner, lw.Summary);
+        const files = inner.stored.file;
+        const summary = inner.derived.summary;
         const name = ctx.bytes(dir.texts.slice(texts)[k].text);
         if (files.len != 0 and files[0].kind != kind_lvin) ctx.fail(.section, i, "an instance of kind {s}", .{&law.fourccText(files[0].kind)});
         if (summary.len != 0) {
@@ -431,9 +431,9 @@ fn directoryMembers(ctx: *Ctx) void {
             if (!std.mem.eql(u8, ctx.bytes(e.name), ctx.bytes(sections[m].name))) ctx.fail(.directory_entry, k, "a name unlike that of UCRF section {d}", .{e.id});
             if (sections[m].body_table != .file) continue;
             const inner = law.open(ctx.doc.?, .of(m)) orelse continue;
-            const files = law.rowsUntracked(inner, lw.File);
-            const summary = law.rowsUntracked(inner, lw.Summary);
-            const versions = law.rowsUntracked(inner, lw.Version);
+            const files = inner.stored.file;
+            const summary = inner.derived.summary;
+            const versions = inner.stored.versions;
             if (files.len != 0 and files[0].kind != e.kind) ctx.fail(.directory_entry, k, "kind {s}, the member's {s}", .{ &law.fourccText(e.kind), &law.fourccText(files[0].kind) });
             const version = if (summary.len == 0) null else summary[0].version_row.get(versions);
             if (version == null) {

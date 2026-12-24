@@ -6,11 +6,10 @@ const std = @import("std");
 const Ctx = law.Ctx;
 const enc = internal.text.encoding;
 const utf8 = internal.text.utf8;
-const rows = law.rows;
 const Table = lw.Table;
 const Span = lw.fields.Span.Bytes;
 
-const all_tables = std.enums.values(Table)[0..Table.count].*;
+const all_tables = std.enums.values(Table);
 
 fn verdictOf(ctx: *Ctx) enc.Verdict {
     var spans: std.ArrayList(Span) = .empty;
@@ -31,7 +30,7 @@ fn lessThan(_: void, a: Span, b: Span) bool {
 
 fn highTextSpans(ctx: *Ctx, out: *std.ArrayList(Span)) void {
     inline for (comptime std.enums.values(Table)) |t| {
-        const info = rows.describe(t.id());
+        const info = lw.schema.describe(t);
         const skip = t == .utf8_text;
         const bytes: []const u8 = if (skip) &.{} else std.mem.sliceAsBytes(ctx.rows(declarations.of(t).row));
         for (info.fields) |f| {
@@ -118,9 +117,9 @@ fn asciiBasis(ctx: *Ctx) void {
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "utf8_text_one_per_span", .statement = "every distinct span of a text field of a stored or derived row that holds a byte of 0x80 or more has exactly one row of utf8_text, the rows ascend by source, and no row's source is ASCII", .needs = &.{.utf8_text}, .reads = &all_tables, .check = utf8TextOnePerSpan },
+    .{ .name = "utf8_text_one_per_span", .statement = "every distinct span of a text field of a stored or derived row that holds a byte of 0x80 or more has exactly one row of utf8_text, the rows ascend by source, and no row's source is ASCII", .needs = &.{.utf8_text}, .reads = all_tables, .check = utf8TextOnePerSpan },
     .{ .name = "utf8_text_valid", .statement = "every utf8 span of utf8_text is valid UTF-8", .needs = &.{.utf8_text}, .check = utf8TextValid },
     .{ .name = "utf8_text_by_encoding", .statement = "every row of utf8_text is its source read in the document's code page, else, where the source is not valid in it, in Windows-1252", .needs = &.{.utf8_text}, .reads = &.{.summary}, .check = utf8TextByCodePage },
-    .{ .name = "text_encoding_uncontested", .statement = "where the bytes decide the code page, at most one double-byte code page that reads the most texts finds telling pairs in them", .needs = &.{.object}, .reads = &all_tables, .check = uncontested, .expect = .{ .documents = 2, .violations = 2, .reason = "two files whose one text with bytes of 0x80 or more is a short regular expression of Swedish letters in Windows-1252, which GBK and Big5 both read with telling pairs" } },
+    .{ .name = "text_encoding_uncontested", .statement = "where the bytes decide the code page, at most one double-byte code page that reads the most texts finds telling pairs in them", .needs = &.{.object}, .reads = all_tables, .check = uncontested, .expect = .{ .documents = 2, .violations = 2, .reason = "two files whose one text with bytes of 0x80 or more is a short regular expression of Swedish letters in Windows-1252, which GBK and Big5 both read with telling pairs" } },
     .{ .name = "text_encoding_ascii_basis", .statement = "the code page's basis is LW_TEXT_ENCODING_BASIS_ASCII only where utf8_text has no row, and LW_TEXT_ENCODING_BASIS_DETECTED only where it has some", .needs = &.{ .summary, .utf8_text }, .check = asciiBasis },
 };

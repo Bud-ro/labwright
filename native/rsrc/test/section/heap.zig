@@ -21,11 +21,11 @@ test "every record form frames into one row and is written back byte for byte" {
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
     defer d.deinit();
-    try testing.expectEqual(0, internal.storage.heldCount(d, .fault));
-    try testing.expectEqual(0, internal.storage.heldCount(d, .deviation));
-    const h = internal.storage.held(d, lw.Heap)[0];
+    try testing.expectEqual(0, d.derived.faults.len);
+    try testing.expectEqual(0, d.stored.deviations.len);
+    const h = d.stored.heaps[0];
     try testing.expectEqual(0, h.rest.len);
-    const recs = internal.storage.held(d, lw.Record);
+    const recs = d.stored.records;
     try testing.expectEqual(h.records.count, recs.len);
     try testing.expectEqual(recs.len, recs[0].end);
     try testing.expectEqual(5, recs[0].value);
@@ -48,13 +48,13 @@ test "every record form frames into one row and is written back byte for byte" {
     try testing.expectEqual(0x00, recs[18].value);
     try testing.expectEqual(0x1d, recs[20].value);
     try testing.expect(recs[21].flags.wide_oid);
-    const items = internal.storage.held(d, lw.Item);
+    const items = d.stored.items;
     try testing.expectEqual(7, items.len);
     try testing.expectEqual(lw.Item.Kind.wide_oid, items[4].kind);
     try testing.expectEqual(lw.Item.Kind.number_fa, items[6].kind);
     try testing.expectEqual(3, items[6].value);
     try testing.expectEqual(0x20000, items[4].value);
-    const s = internal.storage.held(d, lw.Section)[1];
+    const s = d.stored.sections[1];
     try testing.expectEqualStrings("a name", d.bytes(s.name));
     try testing.expectEqual(1, internal.c.lw_find(d, .section, @as(u64, @backingInt(lw.fields.Fourcc.of("XTXT"))) << 32 | 3));
     try testing.expectEqual(lw.schema.none, internal.c.lw_find(d, .section, 0));
@@ -86,12 +86,12 @@ test "a c heap's stream frames into records whose objects and references hold no
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
     defer d.deinit();
-    try testing.expectEqual(1, internal.storage.heldCount(d, .fault));
-    try testing.expectEqual(lw.Fault.Reason.older_form_not_derived, internal.storage.held(d, lw.Fault)[0].reason);
-    const h = internal.storage.held(d, lw.CHeap)[0];
+    try testing.expectEqual(1, d.derived.faults.len);
+    try testing.expectEqual(lw.Fault.Reason.older_form_not_derived, d.derived.faults[0].reason);
+    const h = d.stored.c_heaps[0];
     try testing.expectEqual(0, h.rest.len);
     try testing.expectEqual(c_values, h.values.count);
-    const recs = h.records.slice(internal.storage.held(d, lw.Record));
+    const recs = h.records.slice(d.stored.records);
     const shapes = [_]lw.Record.Shape{ .object, .number, .reference, .reference, .object };
     try testing.expectEqual(shapes.len, recs.len);
     for (shapes, recs) |s, r| try testing.expectEqual(s, r.shape);
@@ -107,7 +107,7 @@ test "a c heap's stream frames into records whose objects and references hold no
     defer e.deinit();
     var fewer = h;
     fewer.values.count -= 1;
-    try e.replace(lw.CHeap, &.{fewer});
+    try e.replace(.c_heaps, &.{fewer});
     var refusal: lw.Edit.Refusal = undefined;
     try testing.expectError(error.Refused, e.commit(&refusal));
     try testing.expectEqual(lw.Deviation.Rule.c_heap_values, refusal.rule);
@@ -122,12 +122,12 @@ test "framing stops where no record form fits, leaving open scopes unclosed and 
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
     defer d.deinit();
-    const recs = internal.storage.held(d, lw.Record);
+    const recs = d.stored.records;
     try testing.expectEqual(1, recs.len);
     try testing.expect(recs[0].flags.unclosed);
     try testing.expectEqual(1, recs[0].end);
-    try testing.expectEqual(11, internal.storage.held(d, lw.Heap)[0].rest.len);
-    const f = internal.storage.held(d, lw.Fault)[0];
+    try testing.expectEqual(11, d.stored.heaps[0].rest.len);
+    const f = d.derived.faults[0];
     try testing.expectEqual(lw.Fault.Reason.heap_item_tag, f.reason);
     try testing.expectEqual(heap.length_word + 9, f.at);
 
@@ -137,5 +137,5 @@ test "framing stops where no record form fits, leaving open scopes unclosed and 
     defer gpa.free(image2);
     const d2 = try expectRoundTrip(image2);
     defer d2.deinit();
-    try testing.expectEqual(lw.Fault.Reason.heap_close_mismatch, internal.storage.held(d2, lw.Fault)[0].reason);
+    try testing.expectEqual(lw.Fault.Reason.heap_close_mismatch, d2.derived.faults[0].reason);
 }

@@ -62,7 +62,7 @@ pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, file_pool:
         var at = shift.end;
         for (0..count.value) |i| {
             const flags = canonicalWord(data, at) orelse return error.Fault;
-            try b.tables.type_map_entry.append(gpa, .{ .type_index = shift.value + @as(u32, @intCast(i)), .flags = @bitCast(flags.value) });
+            try b.tables.type_map_entries.append(gpa, .{ .type_index = shift.value + @as(u32, @intCast(i)), .flags = @bitCast(flags.value) });
             at = flags.end;
         }
         if (at != data.len) return error.Fault;
@@ -73,7 +73,7 @@ pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, file_pool:
         const n = be16(data, inline_count_at);
         const end = try d.run(inline_descriptors_at, n);
         try d.bases();
-        const pool = try types.addPool(b, section, pool_types, n, .{ .first = .of(b.tables.word.items.len), .count = 0 }, types.pre86_inline);
+        const pool = try types.addPool(b, section, pool_types, n, .{ .first = .of(b.tables.words.items.len), .count = 0 }, types.pre86_inline);
         row.form = .@"inline";
         row.pool = .of(pool);
         const count = canonicalWord(data, end) orelse return error.Fault;
@@ -82,14 +82,14 @@ pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, file_pool:
         for (0..count.value) |_| {
             const index = canonicalWord(data, at) orelse return error.Fault;
             const flags = canonicalWord(data, index.end) orelse return error.Fault;
-            try b.tables.type_map_entry.append(gpa, .{ .type_index = index.value, .flags = @bitCast(flags.value) });
+            try b.tables.type_map_entries.append(gpa, .{ .type_index = index.value, .flags = @bitCast(flags.value) });
             at = flags.end;
         }
         if (at != data.len) return error.Fault;
     }
     row.entries = entries.end(b);
-    const index: u32 = @intCast(b.tables.type_map.items.len);
-    try b.tables.type_map.append(gpa, row);
+    const index: u32 = @intCast(b.tables.type_maps.items.len);
+    try b.tables.type_maps.append(gpa, row);
     return index;
 }
 
@@ -127,7 +127,7 @@ pub fn encode(v: *const types.View, pools: []const lw.TypePool, entries: []const
 
 pub fn decodeHeapTypes(b: *Builder, data: []const u8, base: u32, section: u32) types.Error!u32 {
     const gpa = b.gpa;
-    var row = declarations.row(lw.HeapTypeList, .{ .section = .of(section), .form = .other, .words = .{ .first = .of(b.tables.word.items.len), .count = 0 } });
+    var row = declarations.row(lw.HeapTypeList, .{ .section = .of(section), .form = .other, .words = .{ .first = .of(b.tables.words.items.len), .count = 0 } });
     if (data.len == word_len) {
         row.form = .word;
         row.a = be16(data, 0);
@@ -150,8 +150,8 @@ pub fn decodeHeapTypes(b: *Builder, data: []const u8, base: u32, section: u32) t
     } else {
         row.rest = .{ .at = base, .len = @intCast(data.len) };
     }
-    const index: u32 = @intCast(b.tables.heap_type_list.items.len);
-    try b.tables.heap_type_list.append(gpa, row);
+    const index: u32 = @intCast(b.tables.heap_type_lists.items.len);
+    try b.tables.heap_type_lists.append(gpa, row);
     return index;
 }
 

@@ -1,6 +1,5 @@
 //! DRAFT: What the library reads from the row declarations at compile time: the entry of every table,
-//! the form of each declared type, rows built with blank defaults, enumerations opened to every value
-//! and keys packed into one integer.
+//! the form of each declared type, rows built with blank defaults and enumerations opened to every value.
 
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
@@ -8,7 +7,6 @@ const std = @import("std");
 const AnyRef = lw.fields.AnyRef;
 const FloatBits = lw.fields.FloatBits;
 const Fourcc = lw.fields.Fourcc;
-const KeyOf = schema.KeyOf;
 const Selection = schema.Selection;
 const Span = lw.fields.Span;
 const Table = lw.Table;
@@ -19,7 +17,9 @@ const VersionWord = lw.fields.VersionWord;
 pub const Entry = struct {
     row: type,
     table: Table,
-    layer: Table.Layer,
+    /// DRAFT: The field of `lw.Stored` or `lw.Derived` that holds the table's rows.
+    field: [:0]const u8,
+    stored: bool,
     key: []const [:0]const u8,
     sorted: []const [:0]const u8,
     role_unknown: []const [:0]const u8,
@@ -35,29 +35,28 @@ fn fieldNames(comptime fields: anytype) []const [:0]const u8 {
     return &final;
 }
 
-fn erase(R: type) Entry {
-    const m = R.meta;
-    return .{ .row = R, .table = m.table, .layer = m.layer, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in };
+fn entries(Tables: type, stored: bool) []const Entry {
+    const s = @typeInfo(Tables).@"struct";
+    var out: [s.field_names.len]Entry = undefined;
+    for (s.field_names, s.field_types, &out) |name, F, *o| {
+        const R = @typeInfo(F).pointer.child;
+        const m = R.meta;
+        o.* = .{ .row = R, .table = m.table, .field = name, .stored = stored, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in };
+    }
+    const final = out;
+    return &final;
 }
 
-const row_files = [_]type{ @import("stored.zig"), @import("derived.zig") };
-
-/// DRAFT: Every table, by number: the row struct that names it in its `meta` declaration.
-pub const all: [Table.count]Entry = blk: {
+/// DRAFT: Every table, by number: the fields of `lw.Stored`, then those of `lw.Derived`, each with the row
+/// struct of its elements.
+pub const all = blk: {
     @setEvalBranchQuota(1_000_000);
-    var out: [Table.count]?Entry = @splat(null);
-    for (row_files) |file| for (@typeInfo(file).@"struct".decl_names) |name| {
-        const member = @field(file, name);
-        if (@TypeOf(member) != type or @typeInfo(member) != .@"struct" or !@hasDecl(member, "meta")) continue;
-        const i = @backingInt(member.meta.table);
-        if (out[i] != null) @compileError("two row structs name table " ++ @tagName(member.meta.table));
-        out[i] = erase(member);
-    };
-    var entries: [Table.count]Entry = undefined;
-    for (&entries, out, 0..) |*a, o, i| a.* = o orelse @compileError("no row struct names table " ++ @tagName(@as(Table, @fromBackingInt(i))));
-    for (entries) |m| if (fieldBytes(m.row) != @sizeOf(m.row)) @compileError("the row of table " ++ @tagName(m.table) ++ " has padding");
-    for (entries) |m| if (@alignOf(m.row) != Table.row_align) @compileError("the row of table " ++ @tagName(m.table) ++ " is not aligned as every row is");
-    break :blk entries;
+    const tables = std.enums.values(Table);
+    const listed = entries(lw.Stored, true) ++ entries(lw.Derived, false);
+    if (listed.len != tables.len) @compileError("the fields of Stored and Derived do not name every table once");
+    for (listed, tables) |m, t| if (m.table != t) @compileError("field " ++ m.field ++ " holds the rows of table " ++ @tagName(m.table) ++ " where table " ++ @tagName(t) ++ " is numbered");
+    for (listed) |m| if (fieldBytes(m.row) != @sizeOf(m.row)) @compileError("the row of table " ++ @tagName(m.table) ++ " has padding");
+    break :blk listed[0..tables.len].*;
 };
 
 fn fieldBytes(R: type) usize {
@@ -69,7 +68,9 @@ fn fieldBytes(R: type) usize {
 /// DRAFT: What the declarations say of table `t`.
 pub fn of(comptime t: Table) Entry {
     @setEvalBranchQuota(1_000_000);
-    return (comptime all)[@backingInt(t)];
+    return comptime for (all) |m| {
+        if (m.table == t) break m;
+    } else unreachable;
 }
 
 /// DRAFT: What a field of type `F` holds when a builder sets nothing: none, empty, zero, false, or the
@@ -105,28 +106,6 @@ pub fn Open(E: type) type {
     var values: [info.field_values.len]info.tag_type = undefined;
     for (&values, info.field_values) |*v, x| v.* = x;
     return @Enum(info.tag_type, .nonexhaustive, info.field_names, &values);
-}
-
-/// DRAFT: The parts `key` of a key of the table whose row struct is `R` packed into one integer: part 1 in
-/// the lowest bits, each later part directly above the one before, each as wide as its field; a span
-/// part is its offset above its length.
-pub fn packKey(R: type, key: KeyOf(R)) u64 {
-    var v: u64 = 0;
-    comptime var shift: u7 = 0;
-    inline for (comptime R.meta.key) |f| {
-        const part = @field(key, @tagName(f));
-        const P = @TypeOf(part);
-        const bits = @bitSizeOf(P);
-        const raw: u64 = switch (comptime formOf(P)) {
-            .span => (@as(u64, part.at) << 32) | part.len,
-            .int => @as(@Int(.unsigned, bits), @bitCast(part)),
-            .key, .ref, .table, .enumeration, .scalar, .fourcc, .float_bits, .version_word, .type_index, .top_position, .any_row, .nullable, .reserved => @backingInt(part),
-            .void, .untyped, .float, .boolean, .run, .array, .flags, .@"struct", .handle, .pointer => @compileError("no key part of " ++ @typeName(P)),
-        };
-        v |= raw << @intCast(shift);
-        shift += bits;
-    }
-    return v;
 }
 
 /// DRAFT: The row of the table whose row struct is `R` holding the fields `init` gives, every other field

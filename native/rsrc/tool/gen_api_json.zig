@@ -191,7 +191,7 @@ fn writeMeaning(c: Ctx, is: schema.Selection.Meaning) !void {
 
 fn whenName(S: type, comptime by: []const u8, value: u32) ?[]const u8 {
     const B = @FieldType(S, by);
-    if (B == Table) return if (Table.of(@intCast(value))) |t| @tagName(t) else null;
+    if (B == Table) return if (std.enums.fromInt(Table, value)) |t| @tagName(t) else null;
     if (comptime gen.formOf(B) == .boolean) return if (value == 1) "true" else "false";
     switch (@typeInfo(B)) {
         .@"enum" => |e| inline for (e.field_names, e.field_values) |n, v| if (v == value) return n,
@@ -327,7 +327,7 @@ fn writeTable(c: Ctx, comptime t: Table) !void {
     try c.field("id", @backingInt(t));
     try c.field("c_enum", try c.g.arena.print("LW_T_{s}", .{try gen.upper(c.g.arena, @tagName(t))}));
     try c.docText(gen.tableDoc(c.g, m));
-    try c.field("layer", @tagName(m.layer));
+    try c.field("layer", if (m.stored) "stored" else "derived");
     try c.field("row", comptime gen.jsonName(row_name));
     try c.field("row_c_name", row_name);
     try c.field("row_size", @sizeOf(m.row));

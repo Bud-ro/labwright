@@ -4,7 +4,6 @@ const builtin = @import("builtin");
 const lw = @import("../labwright_rsrc.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const utf8 = @import("../text/utf8.zig");
 const Doc = lw.Doc;
 const Table = lw.Table;
@@ -15,15 +14,14 @@ fn lessThan(_: void, a: Span, b: Span) bool {
     return if (a.at != b.at) a.at < b.at else a.len < b.len;
 }
 
-pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?storage.Block, out: *std.ArrayList(Span)) error{OutOfMemory}!void {
+pub fn textSpans(doc: *const Doc, out: *std.ArrayList(Span)) error{OutOfMemory}!void {
     const gpa = doc.gpa;
     const pool = doc.pool();
     const endian = builtin.cpu.arch.endian();
-    for (0..Table.count) |t| {
-        const table: Table = @fromBackingInt(@as(u16, @intCast(t)));
+    for (std.enums.values(Table)) |table| {
         if (table == .utf8_text) continue;
         const info = schema.describe(table);
-        const block = tables[t] orelse continue;
+        const block = doc.rowBytes(table);
         for (info.fields) |f| {
             const selector: ?schema.Description.Field = if (f.selector) |name| for (info.fields) |g| {
                 if (std.mem.eql(u8, g.name, name)) break g;
@@ -62,12 +60,12 @@ pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?storage.Block, ou
 
 const Built = struct { rows: []lw.Utf8Text, bytes: []u8 };
 
-pub fn build(doc: *const Doc, tables: *const [Table.count]?storage.Block, e: Encoding) error{ OutOfMemory, TooLarge }!Built {
+pub fn build(doc: *const Doc, e: Encoding) error{ OutOfMemory, TooLarge }!Built {
     const gpa = doc.gpa;
     try utf8.load();
     var spans: std.ArrayList(Span) = .empty;
     defer spans.deinit(gpa);
-    try textSpans(doc, tables, &spans);
+    try textSpans(doc, &spans);
     if (spans.items.len == 0) return .{ .rows = &.{}, .bytes = &.{} };
     const pool = doc.pool();
     var bytes: std.ArrayList(u8) = .empty;

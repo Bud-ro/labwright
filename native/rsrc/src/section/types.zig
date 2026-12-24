@@ -10,7 +10,6 @@ const lw = @import("../labwright_rsrc.zig");
 const rules = @import("../rules.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const Span = lw.fields.Span;
 const Type = lw.Type;
 const Shape = lw.Type.Shape;
@@ -316,7 +315,7 @@ pub const Decoder = struct {
 
     fn word(d: *Decoder, value: u32) error{OutOfMemory}!void {
         const gpa = d.b.gpa;
-        try d.b.tables.word.append(gpa, .{ .value = value });
+        try d.b.tables.words.append(gpa, .{ .value = value });
     }
 
     fn pascals(d: *Decoder, first: usize, count: usize, end: usize) Error!usize {
@@ -326,7 +325,7 @@ pub const Decoder = struct {
             if (at >= end) return d.fail(at);
             const len: usize = d.data[at];
             if (at + 1 + len > end) return d.fail(at);
-            try d.b.tables.text.append(gpa, .{ .text = .of(d.span(at + 1, len)) });
+            try d.b.tables.texts.append(gpa, .{ .text = .of(d.span(at + 1, len)) });
             at += 1 + len;
         }
         return at;
@@ -502,8 +501,8 @@ pub const Decoder = struct {
         if (shape == .function) try d.functionTrailer(&row);
         row.extra_words = extra_words.end(d.b);
         row.texts = texts.end(d.b);
-        const index: u32 = @intCast(d.b.tables.type.items.len);
-        try d.b.tables.type.append(gpa, row);
+        const index: u32 = @intCast(d.b.tables.types.items.len);
+        try d.b.tables.types.append(gpa, row);
         if (be16(data, at + head.length) != end - at) try d.b.deviateSpan(.type_length, .type, index, d.span(at + head.length, index_len));
         if (base_at) |b_at| try d.pending.append(gpa, .{ .row = index, .at = b_at, .end = end });
         return index;
@@ -563,7 +562,7 @@ pub const Decoder = struct {
             .dot_net => {
                 if (block.len < dot_net.len or be32(block, dot_net.length_at) != block.len - dot_net.len) return;
                 try d.word(be32(block, dot_net.lead_at));
-                try d.b.tables.text.append(gpa, .{ .text = .of(d.span(at + dot_net.len, block.len - dot_net.len)) });
+                try d.b.tables.texts.append(gpa, .{ .text = .of(d.span(at + dot_net.len, block.len - dot_net.len)) });
             },
             .auto_ref => {
                 if (block.len < auto_ref.len or block.len != auto_ref.len + auto_ref.entry_len * @as(usize, block[auto_ref.count_at])) return;
@@ -597,8 +596,8 @@ pub const Decoder = struct {
         const library_at = values + index_len * n;
         const version_at = if (library) paddedPascalEnd(block, library_at) orelse return null else library_at;
         if (version_at + word32_len > block.len) return null;
-        try d.b.tables.text.append(gpa, .{ .text = .of(d.span(at + 1, block[0])) });
-        if (library) try d.b.tables.text.append(gpa, .{ .text = .of(d.span(at + library_at + 1, block[library_at])) });
+        try d.b.tables.texts.append(gpa, .{ .text = .of(d.span(at + 1, block[0])) });
+        if (library) try d.b.tables.texts.append(gpa, .{ .text = .of(d.span(at + library_at + 1, block[library_at])) });
         for (0..n) |i| try d.word(be16(block, values + index_len * i));
         try d.word(be32(block, version_at));
         return version_at + word32_len;
@@ -617,10 +616,10 @@ pub const Decoder = struct {
         const block = d.data[at..][0..row.rest.len];
         const n = classBlock(block) orelse return;
         if (n.bare) {
-            try d.b.tables.text.append(gpa, .{ .text = .of(d.span(at + 1, block[0])) });
+            try d.b.tables.texts.append(gpa, .{ .text = .of(d.span(at + 1, block[0])) });
         } else {
             var pos: usize = 1;
-            while (pos < block[0]) : (pos += 1 + @as(usize, block[pos])) try d.b.tables.text.append(gpa, .{ .text = .of(d.span(at + pos + 1, block[pos])) });
+            while (pos < block[0]) : (pos += 1 + @as(usize, block[pos])) try d.b.tables.texts.append(gpa, .{ .text = .of(d.span(at + pos + 1, block[pos])) });
         }
         row.rest = .of(d.span(at + n.len, block.len - n.len));
     }
@@ -630,7 +629,7 @@ pub const Decoder = struct {
         while (i < d.pending.items.len) : (i += 1) {
             const p = d.pending.items[i];
             const base = try d.descriptor(p.at, p.end);
-            d.b.tables.type.items[p.row].b = base;
+            d.b.tables.types.items[p.row].b = base;
         }
         d.pending.clearRetainingCapacity();
     }
@@ -653,7 +652,7 @@ pub const Decoder = struct {
         const n: usize = be16(d.data, at);
         const end = at + top_count_len + index_len * n;
         if (end > d.data.len) return d.fail(at);
-        const first: u32 = @intCast(d.b.tables.word.items.len);
+        const first: u32 = @intCast(d.b.tables.words.items.len);
         for (0..n) |i| try d.word(be16(d.data, at + top_count_len + index_len * i));
         return .{ .first = first, .count = @intCast(n), .end = end };
     }
@@ -896,8 +895,8 @@ pub fn decodePoolIn(b: *Builder, data: []const u8, base: u32, section: u32, gram
 pub fn addPool(b: *Builder, section: u32, pool_types: Builder.OpenRun(.type), count: u32, top_types: lw.fields.Run(lw.Word), grammar: Grammar) error{OutOfMemory}!u32 {
     const gpa = b.gpa;
     const all = pool_types.end(b);
-    const row: u32 = @intCast(b.tables.type_pool.items.len);
-    try b.tables.type_pool.append(gpa, .{ .section = .of(section), .types = .{ .first = all.first, .count = count }, .nested_count = all.count - count, .top_types = top_types, .grammar = grammar });
+    const row: u32 = @intCast(b.tables.type_pools.items.len);
+    try b.tables.type_pools.append(gpa, .{ .section = .of(section), .types = .{ .first = all.first, .count = count }, .nested_count = all.count - count, .top_types = top_types, .grammar = grammar });
     return row;
 }
 
@@ -920,16 +919,16 @@ pub const RowSource = struct {
     doc: ?*const lw.Doc = null,
 
     pub fn ofBuilder(b: *const Builder) RowSource {
-        return .{ .view = .{ .types = b.tables.type.items, .words = b.tables.word.items, .texts = b.tables.text.items, .pool = b.pool.items, .overrides = &b.overrides }, .builder = b };
+        return .{ .view = .{ .types = b.tables.types.items, .words = b.tables.words.items, .texts = b.tables.texts.items, .pool = b.pool.items, .overrides = &b.overrides }, .builder = b };
     }
 
     pub fn ofDoc(doc: *const lw.Doc, overrides: *const rules.Overrides) RowSource {
-        return .{ .view = .{ .types = storage.held(doc, lw.Type), .words = storage.held(doc, lw.Word), .texts = storage.held(doc, lw.Text), .pool = storage.storedPool(doc), .overrides = overrides }, .doc = doc };
+        return .{ .view = .{ .types = doc.stored.types, .words = doc.stored.words, .texts = doc.stored.texts, .pool = doc.storedPool(), .overrides = overrides }, .doc = doc };
     }
 
     pub fn get(tb: *const RowSource, comptime t: lw.Table) []const declarations.of(t).row {
-        if (tb.builder) |b| return @field(b.tables, @tagName(t)).items;
-        return storage.held(tb.doc.?, declarations.of(t).row);
+        if (tb.builder) |b| return @field(b.tables, declarations.of(t).field).items;
+        return @field(tb.doc.?.stored, declarations.of(t).field);
     }
 
     pub fn one(tb: *const RowSource, comptime t: lw.Table, row: u32) error{Invalid}!declarations.of(t).row {

@@ -6,23 +6,18 @@ const testing = std.testing;
 const Table = lw.Table;
 
 test "every row type has the size and fields its description states" {
-    var layer: lw.Table.Layer = .stored;
-    inline for (0..Table.count) |i| {
-        const t: Table = @fromBackingInt(i);
+    inline for (comptime std.enums.values(Table)) |t| {
         const info = lw.schema.describe(t);
         try testing.expectEqualStrings(@tagName(t), info.table);
         try testing.expectEqual(@sizeOf(declarations.of(t).row), info.row_size);
-        try testing.expectEqual(declarations.of(t).layer, info.layer);
-        try testing.expectEqual(t.isStored(), info.layer == .stored);
-        try testing.expect(@backingInt(info.layer) >= @backingInt(layer));
-        layer = info.layer;
+        try testing.expectEqual(declarations.of(t).stored, info.stored);
         var last: u16 = 0;
         for (info.fields, 0..) |f, k| {
             if (k != 0) try testing.expect(f.offset > last);
             last = f.offset;
         }
     }
-    try testing.expectEqual(0, internal.c.lw_row_size(@fromBackingInt(Table.count)));
+    try testing.expectEqual(0, internal.c.lw_row_size(@fromBackingInt(internal.c.lw_table_count())));
 }
 
 test "the description gives each field's selector, cases, key part and flags" {
@@ -40,11 +35,11 @@ test "the description gives each field's selector, cases, key part and flags" {
     var sub_vi = false;
     for (what.cases) |c| {
         primitive = primitive or (c.value == @backingInt(lw.Node.Kind.primitive) and c.type == .code and c.catalog == .primitives);
-        sub_vi = sub_vi or (c.value == @backingInt(lw.Node.Kind.sub_vi) and c.type == .row and c.refers == Table.link.id());
+        sub_vi = sub_vi or (c.value == @backingInt(lw.Node.Kind.sub_vi) and c.type == .row and c.refers == .link);
     }
     try testing.expect(primitive and sub_vi);
     const row = field(.deviation, "row");
-    try testing.expect(row.type == .row and row.refers == lw.schema.no_table and row.cases.len == 0);
+    try testing.expect(row.type == .row and row.refers == null and row.cases.len == 0);
     try testing.expectEqualStrings("table", row.selector.?);
     const code = field(.object, "class_code");
     try testing.expect(code.type == .code and code.catalog == .classes);
@@ -52,7 +47,7 @@ test "the description gives each field's selector, cases, key part and flags" {
     try testing.expectEqual(1, field(.section, "id").is_key);
     try testing.expectEqual(2, field(.section, "tag").is_key);
     try testing.expectEqual(lw.catalog.List.tags, field(.section, "tag").catalog.?);
-    try testing.expectEqual(Table.utf8_text.id(), field(.section, "name").refers);
-    try testing.expectEqual(lw.schema.no_table, field(.utf8_text, "utf8").refers);
+    try testing.expectEqual(Table.utf8_text, field(.section, "name").refers);
+    try testing.expectEqual(null, field(.utf8_text, "utf8").refers);
     try testing.expectEqual(lw.schema.none, internal.c.lw_find(null, .section, 0));
 }

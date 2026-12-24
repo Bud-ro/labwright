@@ -864,7 +864,7 @@ fn forwardFor(g: *Gen, T: type) !void {
     }
 }
 
-const markers = [_][]const u8{ "meta", "row_align", "nullable", "table", "list", "span_kind", "empty", "CArray", "boolean_in", "fourcc", "role_unknown", "tables" };
+const markers = [_][]const u8{ "meta", "nullable", "table", "list", "span_kind", "empty", "CArray", "boolean_in", "fourcc", "role_unknown", "tables" };
 
 fn claim(g: *Gen, names: *std.StringHashMapUnmanaged([]const u8), c_name: []const u8, from: []const u8) !void {
     const got = try names.getOrPut(g.arena, c_name);
@@ -907,7 +907,7 @@ fn checkNames(g: *Gen) !void {
                 else => false,
             };
             const alias = comptime D == type or @typeInfo(D) == .@"fn" or (@typeInfo(T) == .@"struct" and @typeInfo(T).@"struct".layout == .@"packed");
-            if (!known and !alias and !nested and !std.mem.eql(u8, d, "count") and !std.mem.eql(u8, d, "stored_count")) {
+            if (!known and !alias and !nested) {
                 std.debug.print("{s}.{s} is a declaration the generator does not know\n", .{ name, d });
                 return error.UnknownMarker;
             }
@@ -1065,17 +1065,17 @@ fn headingBefore(comptime m: declarations.Entry) ?[]const u8 {
     return null;
 }
 
-fn referenced() [Table.count]bool {
+fn referenced() std.EnumSet(Table) {
     @setEvalBranchQuota(1_000_000);
-    var out: [Table.count]bool = @splat(false);
+    var out: std.EnumSet(Table) = .empty;
     for (metas) |m| {
         for (@typeInfo(m.row).@"struct".field_types) |F| switch (formOf(F)) {
-            .ref => |r| out[@backingInt(r.table)] = true,
-            .run => |t| out[@backingInt(t)] = true,
+            .ref => |r| out.insert(r.table),
+            .run => |t| out.insert(t),
             else => {},
         };
         for (m.select) |sel| for (sel.cases) |case| switch (case.is) {
-            .row, .rows => |t| out[@backingInt(t)] = true,
+            .row, .rows => |t| out.insert(t),
             else => {},
         };
     }
@@ -1094,8 +1094,8 @@ fn writeRowTypes(g: *Gen) !void {
         \\
     );
     const used = comptime referenced();
-    inline for (@typeInfo(Table).@"enum".field_names, 0..) |f, i| {
-        if (used[i]) {
+    inline for (@typeInfo(Table).@"enum".field_names) |f| {
+        if (used.contains(@field(Table, f))) {
             const u = try upper(g.arena, f);
             try out.print("typedef enum lw_{s}_row : uint32_t {{ LW_NO_{s} = LW_NONE }} lw_{s}_row;\n", .{ f, u, f });
         }

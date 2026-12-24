@@ -23,17 +23,17 @@ test "an edit copies the tables it does not replace and refuses tables that desc
     const base = try parseBytes(image);
     defer base.deinit();
 
-    const recs = try gpa.dupe(lw.Record, internal.storage.held(base, lw.Record));
+    const recs = try gpa.dupe(lw.Record, base.stored.records);
     defer gpa.free(recs);
     recs[1].value = 0x41;
     var first = lw.Edit.begin(gpa, base);
     defer first.deinit();
-    try first.replace(lw.Record, recs);
+    try first.replace(.records, recs);
     const kept = try first.commit(null);
     defer kept.deinit();
-    try testing.expect(internal.storage.held(base, lw.Section).ptr != internal.storage.held(kept, lw.Section).ptr);
-    try testing.expectEqualSlices(lw.Section, internal.storage.held(base, lw.Section), internal.storage.held(kept, lw.Section));
-    try testing.expectEqualSlices(u8, internal.storage.storedPool(base), internal.storage.storedPool(kept));
+    try testing.expect(base.stored.sections.ptr != kept.stored.sections.ptr);
+    try testing.expectEqualSlices(lw.Section, base.stored.sections, kept.stored.sections);
+    try testing.expectEqualSlices(u8, base.storedPool(), kept.storedPool());
     const out = try emitted(kept, .inflated);
     defer gpa.free(out);
     const at = std.mem.find(u8, out, &.{ 0xfd, 0x00, 0x05, 0x24, 0x01 }).?;
@@ -41,20 +41,20 @@ test "an edit copies the tables it does not replace and refuses tables that desc
 
     var refusal: lw.Edit.Refusal = undefined;
     recs[1].value = 0x100;
-    try expectRefused(base, lw.Record, recs, &refusal);
+    try expectRefused(base, .records, recs, &refusal);
     try testing.expectEqual(lw.Deviation.Rule.record_form, refusal.rule);
     try testing.expectEqual(1, refusal.row);
     try testing.expectEqual(Table.record, refusal.table);
 
     recs[1].value = 0x41;
     recs[1].end = 5;
-    try expectRefused(base, lw.Record, recs, &refusal);
+    try expectRefused(base, .records, recs, &refusal);
     try testing.expectEqual(lw.Deviation.Rule.record_scope, refusal.rule);
 
-    const sections = try gpa.dupe(lw.Section, internal.storage.held(base, lw.Section));
+    const sections = try gpa.dupe(lw.Section, base.stored.sections);
     defer gpa.free(sections);
     sections[1].data_order = 0;
-    try expectRefused(base, lw.Section, sections, &refusal);
+    try expectRefused(base, .sections, sections, &refusal);
     try testing.expectEqual(lw.Deviation.Rule.data_order, refusal.rule);
 
     var rename = lw.Edit.begin(gpa, base);
@@ -63,7 +63,7 @@ test "an edit copies the tables it does not replace and refuses tables that desc
     sections[1].data_order = 1;
     sections[1].name = .of(name);
     sections[1].name_order = .of(0);
-    try rename.replace(lw.Section, sections);
+    try rename.replace(.sections, sections);
     const renamed_doc = try rename.commit(&refusal);
     defer renamed_doc.deinit();
     const renamed = try emitted(renamed_doc, .inflated);
@@ -71,10 +71,10 @@ test "an edit copies the tables it does not replace and refuses tables that desc
     try testing.expect(std.mem.endsWith(u8, renamed, "\x07renamed"));
 }
 
-fn expectRefused(base: *const Doc, R: type, rows: []const R, refusal: *lw.Edit.Refusal) !void {
+fn expectRefused(base: *const Doc, comptime field: lw.Edit.Field, rows: @FieldType(lw.Stored, @tagName(field)), refusal: *lw.Edit.Refusal) !void {
     var e = lw.Edit.begin(gpa, base);
     defer e.deinit();
-    try e.replace(R, rows);
+    try e.replace(field, rows);
     try testing.expectError(error.Refused, e.commit(refusal));
 }
 
@@ -82,7 +82,7 @@ test "the C edit functions end the edit at commit, keep a failed status for comm
     const c = internal.c;
     const base = try parseBytes(@embedFile("fixtures/minimal.syntheticvi"));
     defer base.deinit();
-    const sections = internal.storage.held(base, lw.Section);
+    const sections = base.stored.sections;
     var e: ?*c.lw_edit.zig = null;
     var edited: ?*Doc = null;
     var refusal: lw.Edit.Refusal = undefined;
@@ -107,8 +107,8 @@ const Committed = struct { refusal: lw.Edit.Refusal, doc: ?*Doc };
 fn commitHeap(base: *const Doc, recs: []const lw.Record, items: []const lw.Item) !Committed {
     var e = lw.Edit.begin(gpa, base);
     defer e.deinit();
-    try e.replace(lw.Record, recs);
-    try e.replace(lw.Item, items);
+    try e.replace(.records, recs);
+    try e.replace(.items, items);
     var refusal: lw.Edit.Refusal = undefined;
     const doc = e.commit(&refusal) catch |err| switch (err) {
         error.Refused => null,
@@ -139,11 +139,11 @@ test "an edit is refused where the framer would read its records back as other r
     defer gpa.free(image);
     const base = try parseBytes(image);
     defer base.deinit();
-    const recs = try gpa.dupe(lw.Record, internal.storage.held(base, lw.Record));
+    const recs = try gpa.dupe(lw.Record, base.stored.records);
     defer gpa.free(recs);
     var items: std.ArrayList(lw.Item) = .empty;
     defer items.deinit(gpa);
-    try items.appendSlice(gpa, internal.storage.held(base, lw.Item));
+    try items.appendSlice(gpa, base.stored.items);
 
     const kept = recs[long_list_row];
     recs[long_list_row].extent = 0;
@@ -176,8 +176,8 @@ test "an edit is refused where the framer would read its records back as other r
 }
 
 fn sameRows(a: *const Doc, b: *const Doc) !void {
-    const ra = internal.storage.held(a, lw.Record);
-    const rb = internal.storage.held(b, lw.Record);
+    const ra = a.stored.records;
+    const rb = b.stored.records;
     try testing.expectEqual(ra.len, rb.len);
     for (ra, rb) |x, y| {
         try testing.expectEqual(x.end, y.end);
@@ -186,11 +186,11 @@ fn sameRows(a: *const Doc, b: *const Doc) !void {
         try testing.expectEqual(x.flags, y.flags);
         try testing.expectEqual(x.extent, y.extent);
         switch (x.shape) {
-            .list => for (internal.storage.held(a, lw.Item)[x.value..][0..x.extent], internal.storage.held(b, lw.Item)[y.value..][0..y.extent]) |p, q| {
+            .list => for (a.stored.items[x.value..][0..x.extent], b.stored.items[y.value..][0..y.extent]) |p, q| {
                 try testing.expectEqual(p.kind, q.kind);
                 try testing.expectEqual(p.value, q.value);
             },
-            .bytes => try testing.expectEqualSlices(u8, internal.storage.storedPool(a)[x.value..][0..x.extent], internal.storage.storedPool(b)[y.value..][0..y.extent]),
+            .bytes => try testing.expectEqualSlices(u8, a.storedPool()[x.value..][0..x.extent], b.storedPool()[y.value..][0..y.extent]),
             else => try testing.expectEqual(x.value, y.value),
         }
     }
@@ -207,16 +207,16 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
     defer gpa.free(image);
     const base = try parseBytes(image);
     defer base.deinit();
-    const recs = try gpa.dupe(lw.Record, internal.storage.held(base, lw.Record));
+    const recs = try gpa.dupe(lw.Record, base.stored.records);
     defer gpa.free(recs);
-    const items = try gpa.dupe(lw.Item, internal.storage.held(base, lw.Item));
+    const items = try gpa.dupe(lw.Item, base.stored.items);
     defer gpa.free(items);
     var prng = std.Random.DefaultPrng.init(0x6c77);
     const random = prng.random();
     var accepted: u32 = 0;
     for (0..fuzz_rounds) |_| {
-        @memcpy(recs, internal.storage.held(base, lw.Record));
-        @memcpy(items, internal.storage.held(base, lw.Item));
+        @memcpy(recs, base.stored.records);
+        @memcpy(items, base.stored.items);
         const r = &recs[random.uintLessThan(usize, recs.len)];
         switch (random.uintLessThan(u8, 6)) {
             0 => r.id = random.uintAtMost(u16, heap.max_id),
@@ -239,7 +239,7 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
         defer gpa.free(out);
         const back = try parseBytes(out);
         defer back.deinit();
-        testing.expectEqual(0, internal.storage.heldCount(back, .fault)) catch |e| {
+        testing.expectEqual(0, back.derived.faults.len) catch |e| {
             std.debug.print("{any}\n{any}\n", .{ recs, items });
             return e;
         };

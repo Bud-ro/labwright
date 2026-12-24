@@ -6,7 +6,6 @@ const adopt = @import("../section/adopt.zig");
 const codes = @import("../catalog/codes.zig");
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const Doc = lw.Doc;
 const Span = lw.fields.Span;
 const Encoding = lw.Summary.TextEncoding;
@@ -212,16 +211,16 @@ pub fn ofFont(name: []const u8) ?Encoding {
 }
 
 pub fn ofDocument(doc: *const Doc, high_texts: []const Span) Verdict {
-    const sections = storage.held(doc, lw.Section);
-    for (storage.held(doc, lw.Version)) |v| {
+    const sections = doc.stored.sections;
+    for (doc.stored.versions) |v| {
         const s = v.section.get(sections) orelse continue;
         if (s.tag != codes.tagOf(.vers) or s.id != adopt.saving_version_id) continue;
         if (ofRegion(v.region)) |e| return .{ .encoding = e, .basis = .region };
     }
-    for (storage.held(doc, lw.FontTable)) |t| {
+    for (doc.stored.font_tables) |t| {
         if (ofPlatform(t.platform)) |e| return .{ .encoding = e, .basis = .platform };
     }
-    for (storage.held(doc, lw.Font)) |f| {
+    for (doc.stored.fonts) |f| {
         if (ofFont(doc.bytes(f.name))) |e| return .{ .encoding = e, .basis = .font };
     }
     var v: Votes = .{};

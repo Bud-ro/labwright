@@ -8,7 +8,6 @@ const parse = @import("parse.zig");
 const rules = @import("../rules.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const types = @import("../section/types.zig");
 const Doc = lw.Doc;
 const Table = lw.Table;
@@ -24,23 +23,24 @@ fn fieldRank(field: lw.fields.Optional(u16)) u32 {
     return if (field.value()) |f| @as(u32, f) + 1 else 0;
 }
 
-const Depths = [Table.count]u8;
+const Depths = std.EnumArray(Table, u8);
 
-fn deepen(depths: *Depths, owner: usize, f: FieldType, refers: u16) bool {
-    const holds = f == .rows or (f == .row and owner < Table.stored_count and refers != Table.section.id());
-    if (!holds or refers >= Table.count or refers == owner) return false;
-    if (depths[refers] > depths[owner] or depths[owner] >= Table.count) return false;
-    depths[refers] = depths[owner] + 1;
+fn deepen(depths: *Depths, owner: Table, f: FieldType, refers: ?Table) bool {
+    const r = refers orelse return false;
+    const holds = f == .rows or (f == .row and schema.describe(owner).stored and r != .section);
+    if (!holds or r == owner) return false;
+    if (depths.get(r) > depths.get(owner) or depths.get(owner) >= std.enums.values(Table).len) return false;
+    depths.set(r, depths.get(owner) + 1);
     return true;
 }
 
 fn ownerDepths() Depths {
-    var depths: Depths = @splat(0);
+    var depths: Depths = .initFill(0);
     var changed = true;
     while (changed) {
         changed = false;
-        for (0..Table.count) |t| {
-            const info = schema.describe(@fromBackingInt(@as(u16, @intCast(t))));
+        for (std.enums.values(Table)) |t| {
+            const info = schema.describe(t);
             for (info.fields) |f| {
                 if (deepen(&depths, t, f.type, f.refers)) changed = true;
                 for (f.cases) |k| if (deepen(&depths, t, k.type, k.refers)) {
@@ -56,8 +56,8 @@ fn before(depths: *const Depths, a: lw.Extent, b: lw.Extent) bool {
     if (a.at != b.at) return a.at < b.at;
     if (a.len != b.len) return a.len > b.len;
     if (a.field_index != b.field_index and (a.field_index == .none or b.field_index == .none)) return fieldRank(a.field_index) < fieldRank(b.field_index);
-    if (depths[a.table.id()] != depths[b.table.id()]) return depths[a.table.id()] < depths[b.table.id()];
-    if (a.table != b.table) return a.table.id() < b.table.id();
+    if (depths.get(a.table) != depths.get(b.table)) return depths.get(a.table) < depths.get(b.table);
+    if (a.table != b.table) return @backingInt(a.table) < @backingInt(b.table);
     if (a.row != b.row) return a.row.index() < b.row.index();
     return fieldRank(a.field_index) < fieldRank(b.field_index);
 }
@@ -78,7 +78,7 @@ pub fn extents(doc: *const Doc) Error![]lw.Extent {
     var list: std.ArrayList(lw.Extent) = .empty;
     errdefer list.deinit(gpa);
     const m: Marks = .{ .gpa = gpa, .list = &list };
-    const sections = storage.held(doc, lw.Section);
+    const sections = doc.stored.sections;
     const devs = &p.devs;
     try m.row(.file, 0, 0, p.total);
     try m.field(.file, 0, .format, parse.header.format, @sizeOf(u16));
@@ -145,9 +145,9 @@ pub fn extents(doc: *const Doc) Error![]lw.Extent {
 }
 
 fn addHeap(doc: *const Doc, row: u32, m: Marks, length_dev: ?u32, scopes: *std.ArrayList(u32)) error{OutOfMemory}!void {
-    const h = storage.held(doc, lw.Heap)[row];
-    const records = h.records.slice(storage.held(doc, lw.Record));
-    const items = storage.held(doc, lw.Item);
+    const h = doc.stored.heaps[row];
+    const records = h.records.slice(doc.stored.records);
+    const items = doc.stored.items;
     const len = heap.bodyLen(records, items, h.rest.len);
     try m.row(.heap, row, 0, len);
     if (h.rest.len != 0) try m.field(.heap, row, .rest, len - h.rest.len, h.rest.len);

@@ -29,7 +29,7 @@ const Value = struct { data: Span, classed: Span };
 fn splitValue(f: *const Frame, value_row: ?u32, at: usize, end: usize) Value {
     const whole: Value = .{ .data = f.span(at, end - at), .classed = .empty };
     const r = value_row orelse return whole;
-    if (types.codeOf(f.b.tables.type.items[r].code) != .string or end - at < word) return whole;
+    if (types.codeOf(f.b.tables.types.items[r].code) != .string or end - at < word) return whole;
     if (isText(f.data[at + word .. end])) return whole;
     return .{ .data = f.span(at, word), .classed = f.span(at + word, end - at - word) };
 }
@@ -77,13 +77,13 @@ const Frame = struct {
         const top = maps.canonicalWord(f.data, at) orelse return null;
         if (top.value > max_top) return null;
         at = top.end;
-        const top_first: u32 = @intCast(b.tables.word.items.len);
+        const top_first: u32 = @intCast(b.tables.words.items.len);
         var value_row: ?u32 = null;
         for (0..top.value) |_| {
             const index = maps.canonicalWord(f.data, at) orelse return null;
             if (index.value >= count) return null;
             at = index.end;
-            try b.tables.word.append(gpa, .{ .value = index.value });
+            try b.tables.words.append(gpa, .{ .value = index.value });
             value_row = pool_types.first + index.value;
         }
         const pool = try types.addPool(b, f.section, pool_types, count, .{ .first = .of(top_first), .count = top.value }, .variant);
@@ -92,17 +92,17 @@ const Frame = struct {
         const attributes = f.be32(at) orelse return null;
         at += word;
         if (attributes > (f.data.len - at) / min_attribute) return null;
-        const row: u32 = @intCast(b.tables.variant.items.len);
+        const row: u32 = @intCast(b.tables.variants.items.len);
         var value = splitValue(f, value_row, data_at, at - word);
         var edit: lw.fields.Optional(lw.fields.Ref(lw.IconEdit)) = .none;
         if (f.icon and name.len == 0 and value.classed.len != 0) {
-            const next = b.tables.icon_edit.items.len;
+            const next = b.tables.icon_edits.items.len;
             if (try icon_edit.frame(b, f.data[value.classed.at - f.base ..][0..value.classed.len], value.classed.at) != null) {
                 edit = .of(next);
                 value.classed = .empty;
             }
         }
-        try b.tables.variant.append(gpa, .{ .section = .of(f.section), .version = @fromBackingInt(saved), .pool = .of(pool), .name = name, .data = .of(value.data), .classed = .of(value.classed), .icon_edit = edit, .attributes = .{ .first = .of(row + 1), .count = attributes } });
+        try b.tables.variants.append(gpa, .{ .section = .of(f.section), .version = @fromBackingInt(saved), .pool = .of(pool), .name = name, .data = .of(value.data), .classed = .of(value.classed), .icon_edit = edit, .attributes = .{ .first = .of(row + 1), .count = attributes } });
         return .{ .row = row, .end = at, .attributes = attributes };
     }
 };

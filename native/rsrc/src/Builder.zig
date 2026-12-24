@@ -4,40 +4,28 @@ const declarations = @import("declarations.zig");
 const lw = @import("labwright_rsrc.zig");
 const rules = @import("rules.zig");
 const std = @import("std");
-const storage = @import("storage.zig");
 const Builder = @This();
 const Table = lw.Table;
 const Span = lw.fields.Span;
 const Doc = lw.Doc;
 
-comptime {
-    for (parsed) |t| if (@alignOf(declarations.of(t).row) != lw.Table.row_align) @compileError("a row the parse fills is not aligned as the document holds rows");
-}
-
-/// DRAFT: The tables the parse fills: the stored tables and the derived tables it builds with them.
-pub const parsed = blk: {
-    var out: [Table.count]Table = undefined;
-    var n = 0;
-    for (declarations.all) |m| {
-        if (m.layer != .stored and m.table != .fault) continue;
-        out[n] = m.table;
-        n += 1;
-    }
-    break :blk out[0..n].*;
-};
-
-/// DRAFT: A list of rows for each table the parse fills, named as the table.
+/// DRAFT: A list of rows for each stored table, named as its field of `lw.Stored`, and one for
+/// `lw.Derived.faults`, the one derived table the parse fills.
 const Lists: type = blk: {
-    var names: [parsed.len][]const u8 = undefined;
-    var types: [parsed.len]type = undefined;
-    var attrs: [parsed.len]std.lang.Type.Struct.FieldAttributes = undefined;
-    for (parsed, &names, &types, &attrs) |t, *n, *T, *a| {
-        n.* = @tagName(t);
-        T.* = std.ArrayList(declarations.of(t).row);
+    const stored = @typeInfo(lw.Stored).@"struct";
+    const rows = stored.field_types ++ [_]type{@FieldType(lw.Derived, "faults")};
+    var names: [rows.len][]const u8 = undefined;
+    var types: [rows.len]type = undefined;
+    var attrs: [rows.len]std.lang.Type.Struct.FieldAttributes = undefined;
+    for (rows, &names, &types, &attrs, 0..) |F, *n, *T, *a, i| {
+        n.* = if (i < stored.field_names.len) stored.field_names[i] else "faults";
+        T.* = std.ArrayList(@typeInfo(F).pointer.child);
         a.* = .{ .default_value_ptr = &@as(T.*, .empty) };
     }
     break :blk @Struct(.auto, null, &names, &types, &attrs);
 };
+
+const list_names = @typeInfo(Lists).@"struct".field_names;
 
 gpa: std.mem.Allocator,
 tables: Lists = .{},
@@ -47,25 +35,25 @@ stored_len: std.ArrayList(u32) = .empty,
 overrides: rules.Overrides = .empty,
 
 /// DRAFT: The row count of each table the parse fills.
-pub const Marks = [parsed.len]usize;
+pub const Marks = [list_names.len]usize;
 
 /// DRAFT: The row counts now, to return to with `restore`.
 pub fn mark(b: *const Builder) Marks {
     var m: Marks = undefined;
-    inline for (parsed, 0..) |t, i| m[i] = @field(b.tables, @tagName(t)).items.len;
+    inline for (list_names, 0..) |name, i| m[i] = @field(b.tables, name).items.len;
     return m;
 }
 
 /// DRAFT: Drops the rows added since `m`, and rebuilds the overrides from the deviations kept.
 pub fn restore(b: *Builder, m: Marks) void {
-    inline for (parsed, 0..) |t, i| @field(b.tables, @tagName(t)).shrinkRetainingCapacity(m[i]);
+    inline for (list_names, 0..) |name, i| @field(b.tables, name).shrinkRetainingCapacity(m[i]);
     b.overrides.clearRetainingCapacity();
-    for (b.tables.deviation.items, 0..) |d, i| b.overrides.putAssumeCapacity(rules.overrideKey(d.rule, d.row.index()), .{ .span = .of(d.bytes), .row = @intCast(i) });
+    for (b.tables.deviations.items, 0..) |d, i| b.overrides.putAssumeCapacity(rules.overrideKey(d.rule, d.row.index()), .{ .span = .of(d.bytes), .row = @intCast(i) });
 }
 
 pub fn deinit(b: *Builder) void {
     const gpa = b.gpa;
-    inline for (parsed) |t| @field(b.tables, @tagName(t)).deinit(gpa);
+    inline for (list_names) |name| @field(b.tables, name).deinit(gpa);
     b.overrides.deinit(gpa);
     b.pool.deinit(gpa);
     for (b.inners.items) |d| d.deinit();
@@ -75,14 +63,14 @@ pub fn deinit(b: *Builder) void {
 
 /// DRAFT: The run of table `t` that starts at its present row count, closed by `end`.
 pub fn begin(b: *const Builder, comptime t: Table) OpenRun(t) {
-    return .{ .first = @intCast(@field(b.tables, @tagName(t)).items.len) };
+    return .{ .first = @intCast(@field(b.tables, declarations.of(t).field).items.len) };
 }
 /// DRAFT: A run of table `t` begun at row `first`, which `end` gives with the rows added since.
 pub fn OpenRun(comptime t: Table) type {
     return struct {
         first: u32,
         pub fn end(o: @This(), b: *const Builder) lw.fields.Run(declarations.of(t).row) {
-            return .{ .first = .of(o.first), .count = @intCast(@field(b.tables, @tagName(t)).items.len - o.first) };
+            return .{ .first = .of(o.first), .count = @intCast(@field(b.tables, declarations.of(t).field).items.len - o.first) };
         }
     };
 }
@@ -103,8 +91,8 @@ pub fn deviate(b: *Builder, rule: lw.Deviation.Rule, table: Table, row: u32, dat
 
 /// DRAFT: Records bytes already in the pool as a deviation of `rule` at row `row` of `table`.
 pub fn deviateSpan(b: *Builder, rule: lw.Deviation.Rule, table: Table, row: u32, span: Span) error{OutOfMemory}!void {
-    const index: u32 = @intCast(b.tables.deviation.items.len);
-    try b.tables.deviation.append(b.gpa, .{ .rule = rule, .table = table, .row = .of(row), .bytes = .of(span) });
+    const index: u32 = @intCast(b.tables.deviations.items.len);
+    try b.tables.deviations.append(b.gpa, .{ .rule = rule, .table = table, .row = .of(row), .bytes = .of(span) });
     try b.overrides.put(b.gpa, rules.overrideKey(rule, row), .{ .span = span, .row = index });
 }
 
@@ -114,10 +102,8 @@ pub fn finish(b: *Builder) error{OutOfMemory}!*Doc {
     const doc = try gpa.create(Doc);
     doc.* = .{ .gpa = gpa };
     errdefer doc.deinit();
-    inline for (parsed) |t| {
-        const list = &@field(b.tables, @tagName(t));
-        if (list.items.len != 0) doc.tables[t.id()] = storage.block(declarations.of(t).row, try list.toOwnedSlice(gpa));
-    }
+    inline for (@typeInfo(lw.Stored).@"struct".field_names) |name| @field(doc.stored, name) = try @field(b.tables, name).toOwnedSlice(gpa);
+    doc.derived.faults = try b.tables.faults.toOwnedSlice(gpa);
     doc.stored_pool_len = @intCast(b.pool.items.len);
     doc.pool_bytes = b.pool;
     b.pool = .empty;

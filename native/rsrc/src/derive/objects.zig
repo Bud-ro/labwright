@@ -15,7 +15,6 @@ const maps = @import("../section/maps.zig");
 const primitives = @import("../catalog/primitives.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const texts_file = @import("texts.zig");
 const types = @import("../section/types.zig");
 const Doc = lw.Doc;
@@ -84,7 +83,7 @@ fn informative(o: lw.Object) bool {
 }
 
 fn carries(doc: *const Doc, o: *lw.Object, evidence: u8) void {
-    const type_code = if (o.type.value()) |t| t.at(storage.held(doc, lw.Type)).code else null;
+    const type_code = if (o.type.value()) |t| t.at(doc.stored.types).code else null;
     if (type_code) |code| {
         if (kindOfData(code)) {
             o.carries = code;
@@ -121,14 +120,28 @@ const right = 3;
 
 const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false };
 
+/// DRAFT: A text packed into a number record: the record's value, and the span of its text.
+pub const PackedText = struct { value: u32, span: lw.fields.Span };
+
+/// DRAFT: The span of the text packed as `value` among `all`, which ascend by value, or an empty span.
+pub fn packedSpan(all: []const PackedText, value: u32) lw.fields.Span {
+    var lo: usize = 0;
+    var hi: usize = all.len;
+    while (lo < hi) {
+        const mid = lo + (hi - lo) / 2;
+        if (all[mid].value < value) lo = mid + 1 else hi = mid;
+    }
+    return if (lo < all.len and all[lo].value == value) all[lo].span else .empty;
+}
+
 const Result = struct {
     objects: []lw.Object,
     references: []lw.Reference,
     packed_bytes: []u8,
-    packed_texts: []storage.PackedText,
+    packed_texts: []PackedText,
 };
 
-const Packed = struct { bytes: []u8 = &.{}, texts: []storage.PackedText = &.{} };
+const Packed = struct { bytes: []u8 = &.{}, texts: []PackedText = &.{} };
 
 fn packedTexts(doc: *const Doc, values: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!Packed {
     const gpa = doc.gpa;
@@ -146,7 +159,7 @@ fn packedTexts(doc: *const Doc, values: *std.ArrayList(u32)) error{ OutOfMemory,
     if (base + extra > std.math.maxInt(u32)) return error.TooLarge;
     const bytes = try gpa.alloc(u8, extra);
     errdefer gpa.free(bytes);
-    const texts = try gpa.alloc(storage.PackedText, n);
+    const texts = try gpa.alloc(PackedText, n);
     var at: usize = 0;
     for (values.items[0..n], texts) |v, *t| {
         var buf: [4]u8 = undefined;
@@ -166,7 +179,7 @@ const Builder = struct {
     refs: std.ArrayList(lw.Reference) = .empty,
     kind: lw.Heap.Kind = .diagram,
     pre86_shared_structure_space: bool = false,
-    packed_texts: []const storage.PackedText = &.{},
+    packed_texts: []const PackedText = &.{},
     packed_values: std.ArrayList(u32) = .empty,
 
     fn deinit(b: *Builder) void {
@@ -213,7 +226,7 @@ fn numberBytes(rec: lw.Record, buf: *[4]u8) []const u8 {
 
 fn walkHeap(b: *Builder, walk: *HeapWalk, first: u32, count: u32) error{OutOfMemory}!void {
     const gpa = b.doc.gpa;
-    const pool = storage.storedPool(b.doc);
+    const pool = b.doc.storedPool();
     var capture: Capture = .{};
     walk.heap(first, count);
     while (try walk.next()) |step| {
@@ -446,14 +459,14 @@ fn trimmed(pool: []const u8, s: Span) Span {
 fn bubbleLabels(b: *Builder, first: u32, end: u32) void {
     const o = b.objects.items;
     const w = b.work.items;
-    const pool = storage.storedPool(b.doc);
+    const pool = b.doc.storedPool();
     for (first..end) |r| {
         if (o[r].role != .node or w[r].label != .none) continue;
         var c: u32 = @intCast(r + 1);
         while (c < o[r].end) : (c = o[c].end) {
             if (!isClass(o[c], .text_label) or w[c].label == .none) continue;
             if (w[c].label == .short) {
-                if (o[r].label.len == 0) o[r].label = .of(storage.packedSpan(b.packed_texts, w[c].short_text));
+                if (o[r].label.len == 0) o[r].label = .of(packedSpan(b.packed_texts, w[c].short_text));
                 break;
             }
             const t = trimmed(pool, w[c].span);
@@ -466,13 +479,13 @@ fn bubbleLabels(b: *Builder, first: u32, end: u32) void {
 
 pub fn compute(doc: *const Doc) error{ OutOfMemory, TooLarge }!Result {
     const gpa = doc.gpa;
-    const version = adopt.firstVersion(storage.held(doc, lw.Section), storage.held(doc, lw.Version), null);
+    const version = adopt.firstVersion(doc.stored.sections, doc.stored.versions, null);
     var b: Builder = .{ .doc = doc, .pre86_shared_structure_space = if (version) |v| !v.atLeast(.v8_6) else false };
     defer b.deinit();
-    const sections = storage.held(doc, lw.Section);
-    const heaps = storage.held(doc, lw.Heap);
+    const sections = doc.stored.sections;
+    const heaps = doc.stored.heaps;
     var spans: [2]struct { first: u32, end: u32 } = undefined;
-    var walk: HeapWalk = .{ .gpa = gpa, .records = storage.held(doc, lw.Record) };
+    var walk: HeapWalk = .{ .gpa = gpa, .records = doc.stored.records };
     defer walk.deinit();
     for ([_]lw.Heap.Kind{ .diagram, .panel }, 0..) |kind, k| {
         const tag = codes.heapTag(kind);
@@ -505,7 +518,7 @@ pub fn compute(doc: *const Doc) error{ OutOfMemory, TooLarge }!Result {
     }
     for (o, w) |*obj, *x| {
         if (x.label == .caption) obj.label = .of(x.span);
-        if (obj.label.len == 0 and x.short_text != 0) obj.label = .of(storage.packedSpan(b.packed_texts, x.short_text));
+        if (obj.label.len == 0 and x.short_text != 0) obj.label = .of(packedSpan(b.packed_texts, x.short_text));
         obj.flags = @bitCast(x.flags orelse 0);
         if (x.bounded) {
             obj.has_bounds = .{ .set = true };
@@ -567,7 +580,7 @@ const Join = struct {
     fn resolve(j: Join, doc: *const Doc, idx: u32) lw.fields.Optional(lw.fields.Ref(lw.Type)) {
         const ti = j.base + idx;
         if (ti < 0 or ti >= j.top_types_count) return .none;
-        const pi = storage.held(doc, lw.Word)[j.top_types_first + @as(u32, @intCast(ti))].value;
+        const pi = doc.stored.words[j.top_types_first + @as(u32, @intCast(ti))].value;
         return if (pi < j.pool.types.count) .of(j.pool.types.first.index() + pi) else .none;
     }
 };
@@ -576,28 +589,28 @@ fn typeJoin(doc: *const Doc) Join {
     const j: Join = .{};
     var dthp: ?lw.HeapTypeList = null;
     var pool: ?lw.TypePool = null;
-    for (storage.held(doc, lw.Section)) |s| {
+    for (doc.stored.sections) |s| {
         if (s.tag == codes.tagOf(.DTHP) and dthp == null) {
             if (s.body_table != .heap_type_list) return j;
-            dthp = s.body.at(storage.held(doc, lw.HeapTypeList));
+            dthp = s.body.at(doc.stored.heap_type_lists);
         }
         if (s.tag == codes.tagOf(.VCTP) and pool == null) {
             if (s.body_table != .type_pool) return j;
-            pool = s.body.at(storage.held(doc, lw.TypePool));
+            pool = s.body.at(doc.stored.type_pools);
         }
     }
     const d = dthp orelse return j;
-    if (d.form == maps.pre86_inline_heap_types) return if (d.pool.value()) |dp| .{ .resolvable = true, .base = -1, .top_types_first = d.words.first.index(), .top_types_count = d.words.count, .pool = dp.at(storage.held(doc, lw.TypePool)) } else j;
+    if (d.form == maps.pre86_inline_heap_types) return if (d.pool.value()) |dp| .{ .resolvable = true, .base = -1, .top_types_first = d.words.first.index(), .top_types_count = d.words.count, .pool = dp.at(doc.stored.type_pools) } else j;
     const p = pool orelse return j;
     if (d.form != .compact or p.types.count == 0 or p.top_types.count == 0) return j;
     return .{ .resolvable = true, .base = @as(i64, d.b) - first_heap_type, .top_types_first = p.top_types.first.index(), .top_types_count = p.top_types.count, .pool = p };
 }
 
 fn pre86TextRecordText(doc: *const Doc, id: u32) Span {
-    const sections = storage.held(doc, lw.Section);
-    for (storage.held(doc, lw.TextRecord)) |t| {
+    const sections = doc.stored.sections;
+    for (doc.stored.text_records) |t| {
         if (t.section.at(sections).id != @as(i32, @bitCast(id))) continue;
-        return if (t.runs.count == 1) .of(t.runs.first.at(storage.held(doc, lw.Text)).text) else .empty;
+        return if (t.runs.count == 1) .of(t.runs.first.at(doc.stored.texts).text) else .empty;
     }
     return .empty;
 }

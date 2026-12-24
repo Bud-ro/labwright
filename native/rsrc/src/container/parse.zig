@@ -144,7 +144,7 @@ fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: lw.File.Wra
 
     const descs = try gpa.alloc(Descriptor, @intCast(section_count));
     defer gpa.free(descs);
-    try b.tables.section.ensureTotalCapacity(gpa, @intCast(section_count));
+    try b.tables.sections.ensureTotalCapacity(gpa, @intCast(section_count));
     var row: u32 = 0;
     for (0..@intCast(block_count)) |block| {
         const entry = info.entries + block * block_entry.size;
@@ -159,7 +159,7 @@ fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: lw.File.Wra
             if (pos + word + stored_len > info_offset) return error.Damaged;
             descs[row] = .{ .row = row, .sec_rel = sec_rel, .stored_at = @intCast(pos + word), .stored_len = stored_len, .name_offset = be32(d, descriptor.name_offset) };
             try b.stored_len.append(gpa, stored_len);
-            b.tables.section.appendAssumeCapacity(.{ .tag = @fromBackingInt(tags[block]), .id = @bitCast(be32(d, descriptor.id)), .name = .empty, .data_order = 0, .name_order = .none, .compressed = .{ .set = false }, .body_table = .file, .body = .of(0) });
+            b.tables.sections.appendAssumeCapacity(.{ .tag = @fromBackingInt(tags[block]), .id = @bitCast(be32(d, descriptor.id)), .name = .empty, .data_order = 0, .name_order = .none, .compressed = .{ .set = false }, .body_table = .file, .body = .of(0) });
             if (be32(d, descriptor.word8) != 0) try b.deviate(.descriptor_word8, .section, row, d[descriptor.word8..][0..word]);
             if (be32(d, descriptor.word16) != 0) try b.deviate(.descriptor_word16, .section, row, d[descriptor.word16..][0..word]);
             row += 1;
@@ -201,7 +201,7 @@ fn layData(b: *Builder, image: []const u8, descs: []Descriptor, info_offset: u32
     for (order, 0..) |r, k| {
         const d = descs[r];
         if (data_offset + d.sec_rel < cursor) return error.Damaged;
-        b.tables.section.items[r].data_order = @intCast(k);
+        b.tables.sections.items[r].data_order = @intCast(k);
         const end = d.stored_at + d.stored_len;
         const next = if (k + 1 < order.len) data_offset + descs[order[k + 1]].sec_rel else info_offset;
         if (next < end) return error.Damaged;
@@ -226,8 +226,8 @@ fn layNames(b: *Builder, names: []const u8, descs: []Descriptor) Error!void {
         if (descs[r].name_offset != at or at >= names.len) return error.Damaged;
         const len = names[at];
         if (at + 1 + len > names.len) return error.Damaged;
-        b.tables.section.items[r].name = .of(try b.bytes(names[at + 1 ..][0..len]));
-        b.tables.section.items[r].name_order = .of(k);
+        b.tables.sections.items[r].name = .of(try b.bytes(names[at + 1 ..][0..len]));
+        b.tables.sections.items[r].name_order = .of(k);
         at += 1 + len;
     }
     if (at != names.len) return error.Damaged;
@@ -235,7 +235,7 @@ fn layNames(b: *Builder, names: []const u8, descs: []Descriptor) Error!void {
 
 fn readBody(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, depth: u32, inflated_total: *u64) Error!void {
     const gpa = b.gpa;
-    const is_heap = heap.holds(b.tables.section.items[row].tag);
+    const is_heap = heap.holds(b.tables.sections.items[row].tag);
     const pool_at = b.pool.items.len;
     scratch.inflated.clearRetainingCapacity();
     const inflated = try inflate(b, scratch, payload, row, if (is_heap) &scratch.inflated else &b.pool, inflated_total);
@@ -248,7 +248,7 @@ fn readBody(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, depth
             if (in_pool) |span| b.pool.items.len = span.at;
             return;
         }
-        try b.tables.fault.append(gpa, .{ .section = .of(row), .at = 0, .reason = .nested_file_refused });
+        try b.tables.faults.append(gpa, .{ .section = .of(row), .at = 0, .reason = .nested_file_refused });
     }
     return addOpaque(b, row, in_pool orelse try b.bytes(body));
 }
@@ -263,7 +263,7 @@ fn inflate(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, into: 
     const out = into.unusedCapacitySlice()[0..d];
     if (!try scratch.inflater.inflate(payload, out)) return null;
     inflated_total.* += d;
-    b.tables.section.items[row].compressed = .{ .set = true };
+    b.tables.sections.items[row].compressed = .{ .set = true };
     into.items.len += d;
     return out;
 }
@@ -279,14 +279,14 @@ fn nested(b: *Builder, body: []const u8, row: u32, depth: u32) Error!bool {
         inner.deinit();
         return error.OutOfMemory;
     };
-    b.tables.section.items[row].body_table = .file;
-    b.tables.section.items[row].body = .of(b.inners.items.len - 1);
+    b.tables.sections.items[row].body_table = .file;
+    b.tables.sections.items[row].body = .of(b.inners.items.len - 1);
     return true;
 }
 
 fn addOpaque(b: *Builder, row: u32, span: lw.fields.Span) Error!void {
     const gpa = b.gpa;
-    b.tables.section.items[row].body_table = .@"opaque";
-    b.tables.section.items[row].body = .of(b.tables.@"opaque".items.len);
-    try b.tables.@"opaque".append(gpa, .{ .bytes = .of(span) });
+    b.tables.sections.items[row].body_table = .@"opaque";
+    b.tables.sections.items[row].body = .of(b.tables.opaques.items.len);
+    try b.tables.opaques.append(gpa, .{ .bytes = .of(span) });
 }

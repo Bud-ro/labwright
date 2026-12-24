@@ -30,9 +30,9 @@ test "a constant without a type is undecoded" {
     try h.end();
     const d = try image(h.b.items, null);
     defer d.deinit();
-    const ks = d.rows(lw.Constant);
-    const ns = d.rows(lw.Node);
-    const ts = d.rows(lw.Terminal);
+    const ks = d.derived.constants;
+    const ns = d.derived.nodes;
+    const ts = d.derived.terminals;
     try testing.expectEqual(1, ks.len);
     try testing.expectEqual(lw.Constant.Kind.undecoded, ks[0].kind);
     try testing.expectEqual(0, ks[0].integer);
@@ -63,7 +63,7 @@ test "an array constant's display starts at the element value of its array's ind
     try h.end();
     const d = try image(h.b.items, null);
     defer d.deinit();
-    const ks = d.rows(lw.Constant);
+    const ks = d.derived.constants;
     try testing.expectEqual(1, ks.len);
     try testing.expectEqual(shown_index, ks[0].first_shown);
 }
@@ -109,7 +109,7 @@ test "a cluster constant has one element per member, read by its type, and a tim
     const value = [_]u8{ 0, 0, 0, 7 } ++ [_]u8{ 0, 0, 0, 0, 0xd6, 0x93, 0xa4, 0x00 } ++ [_]u8{ 0x80, 0, 0, 0, 0, 0, 0, 0 };
     const d = try docOf(&.{&value});
     defer d.deinit();
-    const ks = d.rows(lw.Constant);
+    const ks = d.derived.constants;
     try testing.expectEqual(3, ks.len);
     try testing.expectEqual(lw.Constant.Kind.cluster, ks[0].kind);
     try testing.expectEqual(2, ks[0].elements.count);
@@ -164,7 +164,7 @@ test "an array of more fixed-size elements than LW_CONSTANT_ELEMENT_ROWS_MAX has
     const small = [_]u8{ 0, 0, 0, 2, 1, 2 };
     const d = try docWithTypes(&vctp, &dthp, 2, &.{ &big, &small });
     defer d.deinit();
-    const ks = d.rows(lw.Constant);
+    const ks = d.derived.constants;
     try testing.expectEqual(4, ks.len);
     try testing.expectEqual(lw.Constant.Kind.array, ks[0].kind);
     try testing.expectEqual(many, ks[0].integer);
@@ -182,7 +182,7 @@ test "a constant whose bytes are all zero is held with one byte more than its va
     odd[odd.len - 1] = 1;
     const d = try docOf(&.{ &padded, &odd });
     defer d.deinit();
-    const ks = d.rows(lw.Constant);
+    const ks = d.derived.constants;
     try testing.expectEqual(lw.Constant.Kind.cluster, ks[0].kind);
     try testing.expectEqual(0, ks[0].elements.nth(1).at(ks).integer);
     try testing.expectEqual(padded.len - 1, ks[0].raw.len);

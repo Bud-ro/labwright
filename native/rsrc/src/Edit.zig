@@ -4,18 +4,14 @@
 
 const adopt = @import("section/adopt.zig");
 const build_order = @import("derive/build_order.zig");
-const Builder = @import("Builder.zig");
 const declarations = @import("declarations.zig");
-const erased = @import("erased.zig");
 const heap = @import("section/heap.zig");
 const lw = @import("labwright_rsrc.zig");
 const rules = @import("rules.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
-const storage = @import("storage.zig");
 const types = @import("section/types.zig");
 const Doc = lw.Doc;
-const Block = storage.Block;
 const Edit = @This();
 const Table = lw.Table;
 const Span = lw.fields.Span;
@@ -25,9 +21,12 @@ const RecordFlags = lw.Record.Flags;
 
 gpa: std.mem.Allocator,
 base: *const Doc,
-tables: [Table.count]?Block = @splat(null),
-replaced: [Table.count]bool = @splat(false),
+stored: lw.Stored = .{},
+replaced: std.EnumSet(Field) = .empty,
 pool: ?std.ArrayList(u8) = null,
+
+/// DRAFT: A stored table, named as its field of `lw.Stored`.
+pub const Field = std.meta.FieldEnum(lw.Stored);
 
 /// DRAFT: Why `commit` fails: `error.OutOfMemory`; `error.Refused` when the new tables break a rule;
 /// `error.TooLarge` when a derived table or the pool would pass 4 GiB; or `error.Damaged` when the new
@@ -56,21 +55,21 @@ test begin {
     defer base.deinit();
     var edit = begin(std.testing.allocator, base);
     defer edit.deinit();
-    var copy = base.rows(lw.Section)[0..2].*;
+    var copy = base.stored.sections[0..2].*;
     copy[0].id = 7;
-    try edit.replace(lw.Section, &copy);
+    try edit.replace(.sections, &copy);
     const doc = try edit.commit(null);
     defer doc.deinit();
-    try std.testing.expectEqual(7, doc.rows(lw.Section)[0].id);
+    try std.testing.expectEqual(7, doc.stored.sections[0].id);
 }
 
 /// DRAFT: Ends the edit and frees what it holds. It may follow `commit`, and a second call does nothing.
 pub fn deinit(e: *Edit) void {
     const gpa = e.gpa;
-    for (&e.tables) |*t| if (t.*) |rows| {
-        gpa.free(rows);
-        t.* = null;
-    };
+    inline for (@typeInfo(lw.Stored).@"struct".field_names) |name| {
+        gpa.free(@field(e.stored, name));
+        @field(e.stored, name) = &.{};
+    }
     if (e.pool) |*p| p.deinit(gpa);
     e.pool = null;
 }
@@ -82,7 +81,7 @@ pub fn bytes(e: *Edit, data: []const u8) error{ OutOfMemory, TooLarge }!Span {
     const gpa = e.gpa;
     if (e.pool == null) {
         var list: std.ArrayList(u8) = .empty;
-        try list.appendSlice(gpa, storage.storedPool(e.base));
+        try list.appendSlice(gpa, e.base.storedPool());
         e.pool = list;
     }
     const pool = &e.pool.?;
@@ -92,12 +91,16 @@ pub fn bytes(e: *Edit, data: []const u8) error{ OutOfMemory, TooLarge }!Span {
     return .{ .at = @intCast(at), .len = @intCast(data.len) };
 }
 
-/// DRAFT: Replaces the stored table whose row struct is `R` with a copy of `rows`; a row struct that is
-/// not stored is a compile error. A later call for the same table replaces the rows again.
-/// `error.TooLarge` when the rows pass 4 GiB. A failed call leaves the edit as it was.
-pub fn replace(e: *Edit, R: type, rows: []const R) error{ OutOfMemory, TooLarge }!void {
-    comptime if (R.meta.layer != .stored) @compileError(@typeName(R) ++ " is not a stored row: an edit replaces stored tables alone");
-    return erased.replace(e, R.meta.table, std.mem.sliceAsBytes(rows));
+/// DRAFT: Replaces the stored table `field` with a copy of `rows`. A later call for the same table
+/// replaces the rows again. `error.TooLarge` when the rows pass 4 GiB. A failed call leaves the edit as
+/// it was.
+pub fn replace(e: *Edit, comptime field: Field, rows: []align(1) const std.meta.Elem(@FieldType(lw.Stored, @tagName(field)))) error{ OutOfMemory, TooLarge }!void {
+    if (std.mem.sliceAsBytes(rows).len > std.math.maxInt(u32)) return error.TooLarge;
+    const copy = try e.gpa.alloc(@TypeOf(rows[0]), rows.len);
+    @memcpy(copy, rows);
+    e.gpa.free(@field(e.stored, @tagName(field)));
+    @field(e.stored, @tagName(field)) = copy;
+    e.replaced.insert(field);
 }
 
 /// DRAFT: Checks the new tables against every rule the stored tables must satisfy and, when they hold,
@@ -124,21 +127,20 @@ fn make(e: *Edit) error{OutOfMemory}!*Doc {
     const doc = try gpa.create(Doc);
     doc.* = .{ .gpa = gpa };
     errdefer doc.deinit();
-    for (Builder.parsed) |t| {
-        const i = t.id();
-        if (t == .fault and e.replaced[Table.section.id()]) continue;
-        if (e.replaced[i]) {
-            doc.tables[i] = e.tables[i];
-            e.tables[i] = null;
-        } else if (base.tables[i]) |rows| {
-            doc.tables[i] = try storage.copyBlock(gpa, rows);
+    inline for (@typeInfo(lw.Stored).@"struct".field_names) |name| {
+        if (e.replaced.contains(@field(Field, name))) {
+            @field(doc.stored, name) = @field(e.stored, name);
+            @field(e.stored, name) = &.{};
+        } else {
+            @field(doc.stored, name) = try gpa.dupe(std.meta.Elem(@FieldType(lw.Stored, name)), @field(base.stored, name));
         }
     }
+    if (!e.replaced.contains(.sections)) doc.derived.faults = try gpa.dupe(lw.Fault, base.derived.faults);
     if (e.pool) |list| {
         doc.pool_bytes = list;
         e.pool = null;
     } else {
-        doc.pool_bytes = .fromOwnedSlice(try gpa.dupe(u8, storage.storedPool(base)));
+        doc.pool_bytes = .fromOwnedSlice(try gpa.dupe(u8, base.storedPool()));
     }
     doc.stored_pool_len = @intCast(doc.pool_bytes.items.len);
     doc.inners = try copyInners(gpa, base);
@@ -149,10 +151,11 @@ fn copyDoc(gpa: std.mem.Allocator, src: *const Doc) error{OutOfMemory}!*Doc {
     const doc = try gpa.create(Doc);
     doc.* = .{ .gpa = gpa };
     errdefer doc.deinit();
-    for (Builder.parsed) |t| {
-        if (src.tables[t.id()]) |rows| doc.tables[t.id()] = try storage.copyBlock(gpa, rows);
+    inline for (@typeInfo(lw.Stored).@"struct".field_names) |name| {
+        @field(doc.stored, name) = try gpa.dupe(std.meta.Elem(@FieldType(lw.Stored, name)), @field(src.stored, name));
     }
-    doc.pool_bytes = .fromOwnedSlice(try gpa.dupe(u8, storage.storedPool(src)));
+    doc.derived.faults = try gpa.dupe(lw.Fault, src.derived.faults);
+    doc.pool_bytes = .fromOwnedSlice(try gpa.dupe(u8, src.storedPool()));
     doc.stored_pool_len = @intCast(doc.pool_bytes.items.len);
     doc.stored_len = try gpa.dupe(u32, src.stored_len);
     doc.inners = try copyInners(gpa, src);
@@ -181,37 +184,37 @@ fn read(T: type, row: []const u8, at: usize) T {
     return std.mem.readInt(T, row[at..][0..@sizeOf(T)], @import("builtin").cpu.arch.endian());
 }
 
-fn rowBytes(doc: *const Doc, t: Table) []const u8 {
-    return doc.tables[t.id()] orelse &.{};
+fn count(doc: *const Doc, t: Table) usize {
+    return doc.rowBytes(t).len / schema.describe(t).row_size;
 }
 
 fn generic(doc: *const Doc) ?Refusal {
-    const pool_len: u64 = storage.storedPool(doc).len;
-    for (0..Table.stored_count) |ti| {
-        const t: Table = @fromBackingInt(@as(u16, @intCast(ti)));
+    const pool_len: u64 = doc.storedPool().len;
+    for (std.enums.values(Table)) |t| {
         const info = schema.describe(t);
+        if (!info.stored) continue;
         const size = info.row_size;
-        const all = rowBytes(doc, t);
-        const n = storage.heldCount(doc, t);
-        for (0..n) |r| {
+        const all = doc.rowBytes(t);
+        for (0..all.len / size) |r| {
             const row = all[r * size ..][0..size];
             for (info.fields, 0..) |f, fi| {
                 const bad: ?Rule = switch (f.type) {
                     .row => blk: {
                         const v = read(u32, row, f.offset);
-                        break :blk if (f.refers != schema.no_table and v != schema.none and v >= storage.heldCount(doc, @fromBackingInt(f.refers))) .row_range else null;
+                        const refers = f.refers orelse break :blk null;
+                        break :blk if (v != schema.none and v >= count(doc, refers)) .row_range else null;
                     },
                     .rows => blk: {
                         const first: u64 = read(u32, row, f.offset);
-                        const count: u64 = read(u32, row, f.offset + 4);
-                        break :blk if (first + count > storage.heldCount(doc, @fromBackingInt(f.refers))) .row_range else null;
+                        const n: u64 = read(u32, row, f.offset + 4);
+                        break :blk if (first + n > count(doc, f.refers.?)) .row_range else null;
                     },
                     .span, .undecoded, .classed, .text => blk: {
                         const at: u64 = read(u32, row, f.offset);
                         const len: u64 = read(u32, row, f.offset + 4);
                         break :blk if (at + len > pool_len) .span_range else null;
                     },
-                    .table, .table_id => if (read(u16, row, f.offset) >= Table.count) .table_code else null,
+                    .table, .table_id => if (std.enums.fromInt(Table, read(u16, row, f.offset)) == null) .table_code else null,
                     .boolean => if (switch (f.size) {
                         1 => row[f.offset],
                         2 => read(u16, row, f.offset),
@@ -239,15 +242,16 @@ fn unnamedRule(t: Table) Rule {
 }
 
 fn unnamed(doc: *const Doc) ?Refusal {
-    inline for (0..Table.stored_count) |ti| {
-        const t: Table = comptime @fromBackingInt(ti);
-        const R: type = declarations.of(t).row;
-        const all = rowBytes(doc, t);
+    inline for (@typeInfo(lw.Stored).@"struct".field_names) |table| {
+        const rows = @field(doc.stored, table);
+        const R = std.meta.Elem(@TypeOf(rows));
+        const t: Table = R.meta.table;
+        const all = std.mem.sliceAsBytes(rows);
         inline for (@typeInfo(R).@"struct".field_names) |name| {
             const E = @FieldType(R, name);
             if (comptime E != Table and @typeInfo(E) == .@"enum" and @typeInfo(E).@"enum".mode == .exhaustive) {
                 const Int = @typeInfo(E).@"enum".tag_type;
-                for (0..storage.heldCount(doc, t)) |r| {
+                for (0..rows.len) |r| {
                     const v = read(Int, all[r * @sizeOf(R) ..], @offsetOf(R, name));
                     if (std.enums.fromInt(E, v) == null) return refuse(t, @field(std.meta.FieldEnum(R), name), r, unnamedRule(t));
                 }
@@ -259,7 +263,7 @@ fn unnamed(doc: *const Doc) ?Refusal {
 
 fn validate(doc: *const Doc) error{OutOfMemory}!?Refusal {
     if (generic(doc)) |r| return r;
-    if (storage.heldCount(doc, .file) != 1) return .{ .table = .file, .field_index = 0, .row = 0, .rule = .file_row, .reserved = .zero };
+    if (doc.stored.file.len != 1) return .{ .table = .file, .field_index = 0, .row = 0, .rule = .file_row, .reserved = .zero };
     if (try deviations(doc)) |r| return r;
     if (try sections(doc)) |r| return r;
     if (try heaps(doc)) |r| return r;
@@ -268,7 +272,7 @@ fn validate(doc: *const Doc) error{OutOfMemory}!?Refusal {
 
 fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
     const gpa = doc.gpa;
-    const all = storage.held(doc, lw.Section);
+    const all = doc.stored.sections;
     if (all.len == 0) return .{ .table = .section, .field_index = 0, .row = 0, .rule = .block_order, .reserved = .zero };
     var seen_tags: std.AutoHashMapUnmanaged(@import("catalog/codes.zig").Tag, void) = .empty;
     defer seen_tags.deinit(gpa);
@@ -282,13 +286,13 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
     const name_seen = try gpa.alloc(bool, named);
     defer gpa.free(name_seen);
     @memset(name_seen, false);
-    const heap_owned = try gpa.alloc(bool, storage.heldCount(doc, .heap));
+    const heap_owned = try gpa.alloc(bool, doc.stored.heaps.len);
     defer gpa.free(heap_owned);
     @memset(heap_owned, false);
-    const opaque_owned = try gpa.alloc(bool, storage.heldCount(doc, .@"opaque"));
+    const opaque_owned = try gpa.alloc(bool, doc.stored.opaques.len);
     defer gpa.free(opaque_owned);
     @memset(opaque_owned, false);
-    const heaps_rows = storage.held(doc, lw.Heap);
+    const heaps_rows = doc.stored.heaps;
     var typed_owned: TypedOwned = .{};
     try typed_owned.init(doc);
     defer typed_owned.deinit(gpa);
@@ -315,7 +319,7 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
                 if (body >= opaque_owned.len or opaque_owned[body]) return refuse(.section, .body, r, .section_body);
                 opaque_owned[body] = true;
             },
-            .file => if (body >= storage.innerCount(doc)) return refuse(.section, .body, r, .section_body),
+            .file => if (body >= doc.inners.len) return refuse(.section, .body, r, .section_body),
             else => |t| {
                 if (!adopt.isAdopted(t)) return refuse(.section, .body_table, r, .section_body);
                 const flag = owner(&typed_owned, t, body) orelse return refuse(.section, .body, r, .section_body);
@@ -328,7 +332,7 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
     defer out.deinit();
     var overrides: rules.Overrides = .empty;
     defer overrides.deinit(gpa);
-    for (storage.held(doc, lw.Deviation), 0..) |d, i| {
+    for (doc.stored.deviations, 0..) |d, i| {
         try overrides.put(gpa, rules.overrideKey(d.rule, d.row.index()), .{ .span = .of(d.bytes), .row = @intCast(i) });
     }
     const tb = types.RowSource.ofDoc(doc, &overrides);
@@ -340,13 +344,13 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
             error.Invalid => return refuse(.section, .body, r, .typed_form),
         };
     }
-    for (storage.held(doc, lw.TypeMap), 0..) |m, r| {
+    for (doc.stored.type_maps, 0..) |m, r| {
         if (m.form != .indexed) continue;
-        for (m.entries.slice(storage.held(doc, lw.TypeMapEntry)), 0..) |e, i| {
+        for (m.entries.slice(doc.stored.type_map_entries), 0..) |e, i| {
             if (@as(u64, e.type_index) != @as(u64, @backingInt(m.first_position)) + i) return refuse(.type_map, .first_position, r, .typed_form);
         }
     }
-    for (storage.held(doc, lw.Type), 0..) |t, r| {
+    for (doc.stored.types, 0..) |t, r| {
         if (t.shape != types.shapeOf(types.codeOf(t.code))) return refuse(.type, .shape, r, .typed_form);
         if (t.flags & types.label_flag != 0) return refuse(.type, .flags, r, .typed_form);
         if (!t.has_label.set and t.label.len != 0) return refuse(.type, .label, r, .typed_form);
@@ -362,7 +366,7 @@ const TypedOwned = struct {
     fn init(o: *TypedOwned, doc: *const Doc) error{OutOfMemory}!void {
         const gpa = doc.gpa;
         inline for (adopt.heads, 0..) |t, i| {
-            o.flags[i] = try gpa.alloc(bool, storage.heldCount(doc, t));
+            o.flags[i] = try gpa.alloc(bool, count(doc, t));
             @memset(o.flags[i], false);
         }
     }
@@ -384,21 +388,19 @@ comptime {
 }
 
 fn headSection(doc: *const Doc, t: Table, row: u32) u32 {
-    const rows = doc.tables[t.id()] orelse return schema.none;
-    const size = erased.rowSize(t);
-    return std.mem.readInt(u32, rows[row * size ..][0..4], @import("builtin").cpu.arch.endian());
+    return read(u32, doc.rowBytes(t)[row * schema.describe(t).row_size ..], 0);
 }
 
 fn deviations(doc: *const Doc) error{OutOfMemory}!?Refusal {
     const gpa = doc.gpa;
     var seen: std.AutoHashMapUnmanaged(u64, void) = .empty;
     defer seen.deinit(gpa);
-    for (storage.held(doc, lw.Deviation), 0..) |d, r| {
+    for (doc.stored.deviations, 0..) |d, r| {
         const rule = d.rule;
         if (!rules.isDeviation(rule)) return refuse(.deviation, .rule, r, .deviation_target);
         const target = rules.table(rule) orelse return refuse(.deviation, .rule, r, .deviation_target);
         if (d.table != target) return refuse(.deviation, .table, r, .deviation_target);
-        if (d.row.index() >= storage.heldCount(doc, target)) return refuse(.deviation, .row, r, .deviation_target);
+        if (d.row.index() >= count(doc, target)) return refuse(.deviation, .row, r, .deviation_target);
         if (rules.deviationLen(rule)) |len| if (d.bytes.len != len) return refuse(.deviation, .bytes, r, .deviation_target);
         if ((try seen.getOrPut(gpa, rules.overrideKey(rule, d.row.index()))).found_existing) return refuse(.deviation, .rule, r, .deviation_target);
     }
@@ -407,30 +409,30 @@ fn deviations(doc: *const Doc) error{OutOfMemory}!?Refusal {
 
 fn heaps(doc: *const Doc) error{OutOfMemory}!?Refusal {
     const gpa = doc.gpa;
-    const records = storage.held(doc, lw.Record);
+    const records = doc.stored.records;
     var running: u32 = 0;
     var stack: std.ArrayList(u32) = .empty;
     defer stack.deinit(gpa);
-    for (storage.held(doc, lw.Heap), 0..) |h, hr| {
+    for (doc.stored.heaps, 0..) |h, hr| {
         if (!h.records.first.is(running)) return refuse(.heap, .records, hr, .heap_records);
         running += h.records.count;
         if (try recordRun(doc, h.records, h.rest, .c4, &stack)) |r| return r;
     }
-    for (storage.held(doc, lw.CHeap), 0..) |h, hr| {
+    for (doc.stored.c_heaps, 0..) |h, hr| {
         if (!h.records.first.is(running)) return refuse(.c_heap, .records, hr, .heap_records);
         running += h.records.count;
         if (try recordRun(doc, h.records, h.rest, .pre90_c, &stack)) |r| return r;
         if (h.values.count != heap.valuesCalledFor(h.records.slice(records))) return refuse(.c_heap, .values, hr, .c_heap_values);
     }
-    if (running != records.len) return refuse(.heap, .records, storage.heldCount(doc, .heap) -| 1, .heap_records);
+    if (running != records.len) return refuse(.heap, .records, doc.stored.heaps.len -| 1, .heap_records);
     return null;
 }
 
 fn recordRun(doc: *const Doc, run: lw.fields.Run(lw.Record), tail_span: lw.fields.Span.Undecoded, encoding: heap.Encoding, stack: *std.ArrayList(u32)) error{OutOfMemory}!?Refusal {
     const gpa = doc.gpa;
-    const records = storage.held(doc, lw.Record);
-    const items = storage.held(doc, lw.Item);
-    const pool_len = storage.storedPool(doc).len;
+    const records = doc.stored.records;
+    const items = doc.stored.items;
+    const pool_len = doc.storedPool().len;
     const first = run.first.index();
     const last = first + run.count;
     stack.clearRetainingCapacity();
@@ -471,7 +473,7 @@ fn recordRun(doc: *const Doc, run: lw.fields.Run(lw.Record), tail_span: lw.field
         if (pairMisread(pair, @truncate(records[top].id), encoding)) |row| return refuse(.record, .id, row, .record_form);
         pair = if (heap.pairReadsOn(heap.closeLead(records[top]))) top else null;
     }
-    const tail = storage.storedPool(doc)[tail_span.at..][0..tail_span.len];
+    const tail = doc.storedPool()[tail_span.at..][0..tail_span.len];
     if (tail.len > heap.list_tag_at - heap.pair_len) {
         if (pairMisread(pair, tail[heap.list_tag_at - heap.pair_len], encoding)) |row| return refuse(.record, .id, row, .record_form);
     }

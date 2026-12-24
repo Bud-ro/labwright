@@ -8,7 +8,6 @@ const lw = @import("../labwright_rsrc.zig");
 const ObjectGraph = @import("ObjectGraph.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const summary = @import("summary.zig");
 const none = schema.none;
 
@@ -28,7 +27,7 @@ pub const Built = struct {
 
 fn paneTerminals(c: *const ObjectGraph, controls: []const u32, out: []u32) void {
     const connector = summary.connector(c.doc).value() orelse return;
-    const pane = connector.at(storage.held(c.doc, lw.Type));
+    const pane = connector.at(c.doc.stored.types);
     if (pane.shape != .function) return;
     const count = pane.words.count;
     var unnumbered: u32 = 0;

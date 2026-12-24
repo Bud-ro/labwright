@@ -246,7 +246,7 @@ const Framer = struct {
             rec.* = declarations.row(lw.Record, .{ .id = id, .shape = .object, .flags = o.flags, .value = o.value, .extent = be16(body, p + object_class_at) });
             return object_oid_at + o.len;
         }
-        const items = &f.b.tables.item;
+        const items = &f.b.tables.items;
         const first: u32 = @intCast(items.items.len);
         try items.ensureUnusedCapacity(gpa, n);
         if (first_tag == tag.short) {
@@ -331,7 +331,7 @@ const Framed = struct { records: lw.fields.Run(lw.Record), end: usize, stopped: 
 
 fn frameRun(f: *Framer, start: usize, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!Framed {
     const b = f.b;
-    const first: u32 = @intCast(b.tables.record.items.len);
+    const first: u32 = @intCast(b.tables.records.items.len);
     scopes.clearRetainingCapacity();
     var p = start;
     var stopped = false;
@@ -345,7 +345,7 @@ fn frameRun(f: *Framer, start: usize, scopes: *std.ArrayList(u32)) error{ OutOfM
         };
         p += advanced;
     }
-    const records = b.tables.record.items;
+    const records = b.tables.records.items;
     const end: u32 = @intCast(records.len);
     for (scopes.items) |open| {
         records[open].end = end;
@@ -366,31 +366,31 @@ pub fn holds(t: codes.Tag) bool {
 pub fn frame(b: *Builder, body: []const u8, section: u32, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!bool {
     const gpa = b.gpa;
     if (body.len < length_word) {
-        try b.tables.fault.append(gpa, .{ .section = .of(section), .at = 0, .reason = .heap_too_short });
+        try b.tables.faults.append(gpa, .{ .section = .of(section), .at = 0, .reason = .heap_too_short });
         return false;
     }
-    const heap_row: u32 = @intCast(b.tables.heap.items.len);
-    b.tables.section.items[section].body_table = .heap;
-    b.tables.section.items[section].body = .of(heap_row);
+    const heap_row: u32 = @intCast(b.tables.heaps.items.len);
+    b.tables.sections.items[section].body_table = .heap;
+    b.tables.sections.items[section].body = .of(heap_row);
     if (be32(body, 0) != body.len - length_word) try b.deviate(.heap_length, .heap, heap_row, body[0..length_word]);
     var f: Framer = .{ .b = b, .body = body };
     const r = try frameRun(&f, length_word, scopes);
     const tail = if (r.end < body.len) try b.bytes(body[r.end..]) else lw.fields.Span.empty;
-    if (r.stopped) try b.tables.fault.append(gpa, .{ .section = .of(section), .at = @intCast(r.end), .reason = f.reason });
-    try b.tables.heap.append(gpa, .{ .section = .of(section), .records = r.records, .rest = .of(tail) });
+    if (r.stopped) try b.tables.faults.append(gpa, .{ .section = .of(section), .at = @intCast(r.end), .reason = f.reason });
+    try b.tables.heaps.append(gpa, .{ .section = .of(section), .records = r.records, .rest = .of(tail) });
     return true;
 }
 
 pub fn framePre90C(b: *Builder, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!void {
     const gpa = b.gpa;
-    for (b.tables.c_heap.items) |*h| {
+    for (b.tables.c_heaps.items) |*h| {
         const stream = h.rest;
         var f: Framer = .{ .b = b, .body = b.pool.items[stream.at..][0..stream.len], .encoding = .pre90_c, .in_pool = stream.at };
         const r = try frameRun(&f, 0, scopes);
         h.records = r.records;
         h.rest = .{ .at = stream.at + @as(u32, @intCast(r.end)), .len = stream.len - @as(u32, @intCast(r.end)) };
         if (h.rest.len == 0) h.rest = .empty;
-        if (r.stopped) try b.tables.fault.append(gpa, .{ .section = h.section, .at = @intCast(length_word + r.end), .reason = f.reason });
+        if (r.stopped) try b.tables.faults.append(gpa, .{ .section = h.section, .at = @intCast(length_word + r.end), .reason = f.reason });
     }
 }
 
@@ -451,7 +451,7 @@ fn step(f: *Framer, p: usize, scopes: *std.ArrayList(u32)) (Stop || error{ OutOf
             len = try f.number(p, id, width, nibble == .set, &rec);
         }
     }
-    const records = &f.b.tables.record;
+    const records = &f.b.tables.records;
     const row: u32 = @intCast(records.items.len);
     rec.end = row + 1;
     try records.append(gpa, rec);
@@ -461,7 +461,7 @@ fn step(f: *Framer, p: usize, scopes: *std.ArrayList(u32)) (Stop || error{ OutOf
 
 fn close(f: *Framer, l: u8, id_byte: u8, scopes: *std.ArrayList(u32)) Stop!usize {
     const top = scopes.getLastOrNull() orelse return f.stop(.heap_close_unopened);
-    const records = f.b.tables.record.items;
+    const records = f.b.tables.records.items;
     const open = records[top];
     if (l != lead.close_first | pageOf(open.id) or id_byte != open.id & id_byte_mask) return f.stop(.heap_close_mismatch);
     records[top].end = @intCast(records.len);

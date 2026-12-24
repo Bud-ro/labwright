@@ -1,12 +1,10 @@
-//! DRAFT: Finds a row by its key: the fields the description marks as key parts, packed into one integer
-//! by `declarations.packKey`, part 1 in the lowest bits.
+//! DRAFT: Finds a row by its key: the fields the description marks as key parts, packed into one integer,
+//! part 1 in the lowest bits.
 
-const erased = @import("erased.zig");
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
 const Table = lw.Table;
-const ErasedRows = erased.Rows;
 
 const max_key_parts = 4;
 const word_bits = 32;
@@ -36,15 +34,13 @@ fn partValue(row: [*]const u8, p: Part) u64 {
 }
 
 /// DRAFT: The first row of `rows`, rows of `t`, whose key is `key`, or null.
-pub fn find(t: Table, rows: ErasedRows, key: u64) ?u32 {
-    const p = rows.ptr orelse return null;
-    const base: [*]const u8 = @ptrCast(p);
+pub fn find(t: Table, rows: []const u8, key: u64) ?u32 {
     const info = schema.describe(t);
     var parts: [max_key_parts]Part = undefined;
     const n = partsOf(info, &parts);
     if (n == 0) return null;
-    for (0..rows.count) |k| {
-        const row = base + k * info.row_size;
+    for (0..rows.len / info.row_size) |k| {
+        const row = rows.ptr + k * info.row_size;
         var v: u64 = 0;
         var shift: u32 = 0;
         for (parts[0..n]) |part| {

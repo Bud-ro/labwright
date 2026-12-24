@@ -3,10 +3,8 @@
 
 pub const c = @import("c.zig");
 pub const declarations = @import("declarations.zig");
-pub const erased = @import("erased.zig");
 pub const lw = @import("labwright_rsrc.zig");
 pub const rules = @import("rules.zig");
-pub const storage = @import("storage.zig");
 /// DRAFT: The file envelope: the RSRC image, the PNG that may carry it, its compressed sections, and writing it back.
 pub const container = struct {
     pub const parse = @import("container/parse.zig");

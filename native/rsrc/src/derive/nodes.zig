@@ -10,7 +10,6 @@ const meet = @import("wire/meet.zig");
 const ObjectGraph = @import("ObjectGraph.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
-const storage = @import("../storage.zig");
 const structures = @import("structures.zig");
 const Span = lw.fields.Span;
 const codes = @import("../catalog/codes.zig");
@@ -20,8 +19,8 @@ const none = schema.none;
 
 fn imageRow(c: *const ObjectGraph, id: ?u32) u32 {
     const want: i32 = @bitCast(id orelse return none);
-    const sections = storage.held(c.doc, lw.Section);
-    for (storage.held(c.doc, lw.Image), 0..) |img, k| {
+    const sections = c.doc.stored.sections;
+    for (c.doc.stored.images, 0..) |img, k| {
         const s = img.section.get(sections) orelse continue;
         if (s.tag == codes.tagOf(.DSIM) and s.id == want) return @intCast(k);
     }
@@ -108,13 +107,13 @@ const Uses = struct {
     fn of(c: *const ObjectGraph) error{OutOfMemory}!Uses {
         const gpa = c.doc.gpa;
         const doc = c.doc;
-        const lists = storage.held(doc, lw.LinkList);
-        const links = storage.held(doc, lw.Link);
-        const parts = storage.held(doc, lw.LinkPart);
-        const words = storage.held(doc, lw.Word);
+        const lists = doc.stored.link_lists;
+        const links = doc.stored.links;
+        const parts = doc.stored.link_parts;
+        const words = doc.stored.words;
         var out: std.ArrayList(Use) = .empty;
         errdefer out.deinit(gpa);
-        for (storage.held(doc, lw.Section)) |sec| {
+        for (doc.stored.sections) |sec| {
             if (sec.tag != codes.tagOf(.LIbd) or sec.body_table != .link_list) continue;
             const l = sec.body.at(lists);
             for (l.links.slice(links), l.links.first.index()..) |link, k| {
@@ -153,7 +152,7 @@ fn usedBy(c: *const ObjectGraph, uses: Uses, r: u32, code: cat.DiagramClass) u32
     while (d < c.objects[r].end) : (d += 1) {
         const hits = uses.linksOf(c.objects[d].oid);
         if (hits.len == 0) continue;
-        const links = storage.held(c.doc, lw.Link);
+        const links = c.doc.stored.links;
         for (callees(code)) |kind| {
             var found: u32 = none;
             var count: u32 = 0;
@@ -175,7 +174,7 @@ fn subViMatch(c: *const ObjectGraph, uses: Uses, r: u32, code: cat.DiagramClass)
 }
 
 fn ownName(c: *const ObjectGraph) []const u8 {
-    for (storage.held(c.doc, lw.Section)) |s| {
+    for (c.doc.stored.sections) |s| {
         if (s.name_order.is(0)) return c.pool[s.name.at..][0..s.name.len];
     }
     return "";
@@ -243,7 +242,7 @@ pub fn insideOf(c: *const ObjectGraph, s: *const structures.Built, node_of: []co
 }
 
 fn typeName(c: *const ObjectGraph, type_row: u32) Span {
-    const types = storage.held(c.doc, lw.Type);
+    const types = c.doc.stored.types;
     var row = type_row;
     for (0..typedef_depth) |_| {
         if (row == none or row >= types.len) return .empty;
