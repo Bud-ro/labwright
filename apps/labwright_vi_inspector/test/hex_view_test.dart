@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
+import 'package:labwright_vi_inspector/src/byte_map.dart';
 import 'package:labwright_vi_inspector/src/hex_view.dart';
 import 'package:labwright_vi_inspector/src/rsrc_facts.dart';
 import 'package:labwright_vi_inspector/src/span_annotations.dart';
@@ -82,50 +83,42 @@ void main() {
         _breadcrumb(tester),
         contains('file \'LVIN\' > section \'vers\' 0 > versions #0'),
       );
-      expect(_breadcrumb(tester), contains('byte 0x8 of the section body'));
+      expect(_breadcrumb(tester), endsWith('versions #0 > byte 0x8'));
       await tester.tap(find.byKey(const Key('back')));
       await tester.pump();
-      expect(_breadcrumb(tester), isNot(contains('@ 0x')));
+      expect(_breadcrumb(tester), isNot(contains('byte 0x')));
     },
   );
 
-  testWidgets(
-    'an opaque section is undecoded in the tally, and next undecoded jumps to it',
-    (tester) async {
-      await _show(tester, _vi, 'vers');
-      await tester.tap(find.byKey(const Key('next-undecoded')));
-      await tester.pump();
-      expect(_breadcrumb(tester), contains('opaques #0'));
-      expect(
-        find.textContaining('undecoded $_opaqueBytes B · 100.0%'),
-        findsOneWidget,
-      );
-    },
-  );
-
-  testWidgets('sections sort by their undecoded bytes', (tester) async {
+  testWidgets('next undecoded jumps to the opaque section, which says so', (
+    tester,
+  ) async {
     await _show(tester, _vi, 'vers');
-    await tester.tap(find.byKey(const Key('section-order')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('undecoded bytes').last);
-    await tester.pumpAndSettle();
-    final tiles = tester.widgetList(
-      find.byWidgetPredicate(
-        (w) => switch (w.key) {
-          ValueKey<String>(:final value) => RegExp(
-            r'^section-\d+$',
-          ).hasMatch(value),
-          _ => false,
-        },
-      ),
+    await tester.tap(find.byKey(const Key('next-undecoded')));
+    await tester.pump();
+    expect(_breadcrumb(tester), contains('opaques #0'));
+    expect(
+      find.text('no: the reader does not read this section'),
+      findsOneWidget,
     );
-    expect(tiles.first.key, const ValueKey('section-2'));
+  });
+
+  testWidgets('a byte inside an object shows its oid and class', (
+    tester,
+  ) async {
+    final doc = await _show(tester, _vi, 'BDHb');
+    final map = DocumentMap.of(doc);
+    final inner = doc.extentOf(LwTable.records, doc.objects.record(0) + 1);
+    await _tapByte(tester, map.starts[inner] - map.bodies[0].start);
+    expect(_breadcrumb(tester), contains('oid 1 ${doc.className(0)}'));
+    expect(find.text('Object'), findsOneWidget);
+    expect(find.text(doc.className(0)), findsOneWidget);
   });
 
   testWidgets(
     'go to finds a record by oid, a byte by offset and a section by tag',
     (tester) async {
-      await _show(tester, _vi, 'vers');
+      final doc = await _show(tester, _vi, 'vers');
       Future<void> goTo(String q) async {
         await tester.enterText(find.byKey(const Key('go-to')), q);
         await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -133,16 +126,16 @@ void main() {
       }
 
       await goTo('oid 1');
-      expect(_breadcrumb(tester), contains('records #'));
+      expect(_breadcrumb(tester), endsWith('oid 1 ${doc.className(0)}'));
       await goTo('XOPQ');
       expect(_breadcrumb(tester), endsWith('section \'XOPQ\' 0 > opaques #0'));
       await goTo('vers');
       await goTo('0x8');
-      expect(_breadcrumb(tester), contains('versions #0 > @ 0x'));
+      expect(_breadcrumb(tester), endsWith('versions #0 > byte 0x8'));
     },
   );
 
-  testWidgets('an ICON block renders its 32x32 icon', (tester) async {
+  testWidgets('an ICON block renders its 32x32 icon square', (tester) async {
     await _show(tester, [
       FixtureSection(
         'ICON',
@@ -150,14 +143,16 @@ void main() {
       ),
     ], 'ICON');
     expect(
-      find.byWidgetPredicate(
-        (w) => w is CustomPaint && w.painter is LegacyIconPainter,
+      tester.getSize(
+        find.byWidgetPredicate(
+          (w) => w is CustomPaint && w.painter is LegacyIconPainter,
+        ),
       ),
-      findsOneWidget,
+      const Size.square(128),
     );
   });
 
-  testWidgets('copy menu puts the block bytes on the clipboard as hex', (
+  testWidgets('copy puts the selected bytes on the clipboard as hex', (
     tester,
   ) async {
     final log = <MethodCall>[];
@@ -178,9 +173,7 @@ void main() {
       const FixtureSection('XOPQ', [0xd4, 0x1d, 0x8c, 0xd9]),
     ], 'XOPQ');
     expect(doc.sectionTag(0), 'XOPQ');
-    await tester.tap(find.byIcon(Icons.copy));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Copy XOPQ as hex'));
+    await tester.tap(find.byKey(const Key('copy')));
     await tester.pump();
     expect((log.single.arguments as Map)['text'], 'd41d8cd9');
   });

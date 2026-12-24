@@ -89,13 +89,20 @@ void main() {
             continue;
           }
           final map = DocumentMap.of(doc);
-          for (final t in map.tallies) {
-            final body = map.bodies[t.section];
-            final nested = doc.sections.bodyTable(t.section) == LwTable.file;
-            if (body.end - body.start != t.bytes ||
-                !nested && t.located != t.undecoded) {
+          final located = <int, int>{};
+          for (var u = 0; u < doc.undecodedRanges.length; u++) {
+            final s = doc.undecodedRanges.section(u);
+            located[s] = (located[s] ?? 0) + doc.undecodedRanges.len(u);
+          }
+          for (var c = 0; c < doc.coverages.length; c++) {
+            final s = doc.coverages.section(c);
+            final body = map.bodies[s];
+            final nested = doc.sections.bodyTable(s) == LwTable.file;
+            final placed = located[s] ?? 0;
+            if (body.end - body.start != doc.coverages.inflatedLen(c) ||
+                !nested && placed != doc.coverages.undecoded(c)) {
               mismatches.add(
-                '${file.path} ${doc.sectionTag(t.section)} ${t.located} of ${t.undecoded}',
+                '${file.path} ${doc.sectionTag(s)} $placed of ${doc.coverages.undecoded(c)}',
               );
             }
           }
@@ -128,6 +135,8 @@ void main() {
     );
     await _goTo(tester, '0x3a0');
     await _shot(tester, 'a_diagram_heap_byte');
+    await _goTo(tester, 'oid ${doc.objects.oid(doc.objects.length ~/ 2)}');
+    await _shot(tester, 'c_object');
     await tester.tap(find.byKey(const Key('next-undecoded')));
     await tester.pump();
     await _shot(tester, 'b_undecoded_range');
@@ -135,7 +144,7 @@ void main() {
 
   for (final path in _largest) {
     testWidgets(
-      'the inspector opens, places a tapped byte and steps to the next undecoded range in $path',
+      'the inspector opens, places a tapped byte, goes to an oid and steps to the next undecoded range in $path',
       (tester) async {
         final doc = LwDocument.parse(
           File('${corpusVi.path}/$path').readAsBytesSync(),
@@ -147,19 +156,25 @@ void main() {
           view: const Size(1800, 1200),
         );
         final open = watch.elapsedMilliseconds;
+        watch.reset();
         await tester.tap(find.byKey(const Key('hex-line-0')));
         await tester.pump();
-        expect(find.textContaining('@ 0x'), findsOneWidget);
+        final tap = watch.elapsedMilliseconds;
+        expect(find.textContaining('byte 0x'), findsOneWidget);
         watch.reset();
-        await tester.tap(
-          find.byKey(const Key('next-undecoded')).hitTestable().first,
-          warnIfMissed: false,
-        );
-        await tester.pump();
+        await _goTo(tester, 'oid ${doc.objects.oid(doc.objects.length - 1)}');
+        final oid = watch.elapsedMilliseconds;
+        expect(find.text('Object'), findsOneWidget);
+        watch.reset();
+        if (doc.undecodedRanges.length > 0) {
+          await tester.tap(find.byKey(const Key('next-undecoded')));
+          await tester.pump();
+          expect(find.byKey(const Key('detail')), findsOneWidget);
+        }
         stdout.writeln(
-          '$path: open $open ms, next undecoded ${watch.elapsedMilliseconds} ms',
+          '$path: open $open ms, tap $tap ms, go to oid $oid ms, '
+          'next undecoded ${watch.elapsedMilliseconds} ms',
         );
-        expect(find.byKey(const Key('breadcrumb')), findsOneWidget);
       },
       tags: 'corpus',
     );

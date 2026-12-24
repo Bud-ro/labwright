@@ -4,16 +4,6 @@ import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 import 'rsrc_facts.dart';
 
-typedef ByteRange = ({int start, int len, int extent});
-
-typedef SectionTally = ({
-  int section,
-  int bytes,
-  int undecoded,
-  int located,
-  int faults,
-});
-
 const int _lengthWord = 4;
 
 final Expando<DocumentMap> _maps = Expando();
@@ -63,7 +53,7 @@ final class DocumentMap {
   List<int> chain(int extent) {
     final out = <int>[];
     for (var e = extent; e >= 0; e = parents[e]) {
-      out.add(e);
+      if (doc.extents.fieldIndex(e) == lwNoField) out.add(e);
     }
     return out.reversed.toList();
   }
@@ -84,91 +74,96 @@ final class DocumentMap {
       },
   ];
 
-  late final List<int> _sectionsByStart = [
-    for (var s = 0; s < bodies.length; s++) s,
-  ]..sort((a, b) => bodies[a].start.compareTo(bodies[b].start));
-
   int sectionAt(int at) {
-    for (final s in _sectionsByStart) {
-      final body = bodies[s];
-      if (at >= body.start && at < body.end) return s;
+    for (var s = 0; s < bodies.length; s++) {
+      if (at >= bodies[s].start && at < bodies[s].end) return s;
     }
     return -1;
   }
 
-  late final List<ByteRange> ranges = [
-    for (var u = 0; u < doc.undecodedRanges.length; u++)
-      (
-        start: doc.undecodedRanges.at(u),
-        len: doc.undecodedRanges.len(u),
-        extent: _extentAt(
-          doc.undecodedRanges.at(u),
-          doc.undecodedRanges.len(u),
-        ),
-      ),
-  ]..sort((a, b) => a.start.compareTo(b.start));
-
-  int _extentAt(int at, int len) {
-    for (var e = innermost(at); e >= 0; e = parents[e]) {
-      if (starts[e] == at && ends[e] == at + len) return e;
-    }
-    return innermost(at);
+  int undecodedIn(int section) {
+    final rows = doc.coverages.rowsBySection(section);
+    return rows.count == 0 ? 0 : doc.coverages.undecoded(rows.first);
   }
 
-  int nextRange(int after) {
-    for (var i = 0; i < ranges.length; i++) {
-      if (ranges[i].start > after) return i;
+  int _rangeEndingAfter(int at) {
+    final u = doc.undecodedRanges;
+    var lo = 0, hi = u.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      u.at(mid) + u.len(mid) <= at ? lo = mid + 1 : hi = mid;
     }
-    return ranges.isEmpty ? -1 : 0;
+    return lo;
   }
 
-  late final List<SectionTally> tallies = _tallies();
+  int undecodedAt(int at) {
+    final i = _rangeEndingAfter(at);
+    return i < doc.undecodedRanges.length && doc.undecodedRanges.at(i) <= at
+        ? i
+        : -1;
+  }
 
-  List<SectionTally> _tallies() {
-    final located = List<int>.filled(bodies.length, 0);
-    for (final r in ranges) {
-      final s = sectionAt(r.start);
-      if (s >= 0) located[s] += r.len;
+  int nextUndecoded(int after) {
+    final u = doc.undecodedRanges;
+    var i = _rangeEndingAfter(after);
+    if (i < u.length && u.at(i) <= after) i++;
+    return i < u.length ? i : (u.length == 0 ? -1 : 0);
+  }
+
+  late final Map<int, int> _objectAt = {
+    for (var o = 0; o < doc.objects.length; o++) doc.objects.record(o): o,
+  };
+
+  int objectOf(int record) {
+    var c = record;
+    while (c >= 0 && !_objectAt.containsKey(c)) {
+      c--;
     }
-    final faults = List<int>.filled(bodies.length, 0);
-    for (var f = 0; f < doc.faults.length; f++) {
-      faults[doc.faults.section(f)]++;
+    if (c < 0) return lwNone;
+    var o = _objectAt[c]!;
+    while (o != lwNone && doc.records.end(doc.objects.record(o)) <= record) {
+      o = doc.objects.parent(o);
     }
-    final coverage = doc.coverages;
-    return [
-      for (var c = 0; c < coverage.length; c++)
-        (
-          section: coverage.section(c),
-          bytes: coverage.inflatedLen(c),
-          undecoded: coverage.undecoded(c),
-          located: located[coverage.section(c)],
-          faults: faults[coverage.section(c)],
-        ),
-    ];
+    return o;
+  }
+
+  bool opensObject(int record) => _objectAt.containsKey(record);
+
+  LwAttribute? attributeOf(int record) {
+    final r = doc.records;
+    final space = switch (r.shape(record)) {
+      LwRecordShape.object => null,
+      LwRecordShape.number => LwIdSpace.attribute,
+      LwRecordShape.bytes =>
+        r.flags(record).has(LwRecordFlags.opcode)
+            ? LwIdSpace.opcode
+            : LwIdSpace.attribute,
+      LwRecordShape.reference => LwIdSpace.reference,
+      LwRecordShape.list => LwIdSpace.list,
+      LwRecordShape.token => LwIdSpace.token,
+    };
+    return space == null ? null : LwAttribute.of(space, r.id(record));
   }
 
   String sectionLabel(int section) {
     final s = doc.sections;
-    final tag = doc.sectionTag(section);
     final name = s.name(section);
-    return '\'$tag\' ${s.id(section)}${name.isEmpty ? '' : ' "${doc.text(name)}"'}';
+    return '\'${doc.sectionTag(section)}\' ${s.id(section)}${name.isEmpty ? '' : ' "${doc.text(name)}"'}';
   }
+
+  String objectLabel(int object) =>
+      'oid ${doc.objects.oid(object)} ${doc.className(object)}';
 
   String rowLabel(int extent) {
-    final table = doc.extents.table(extent)!;
     final row = doc.extents.row(extent);
-    return switch (table) {
+    return switch (doc.extents.table(extent)!) {
       LwTable.file => 'file \'${doc.fileKind()}\'',
       LwTable.sections => 'section ${sectionLabel(row)}',
-      _ => '${table.name} #$row',
+      LwTable.records when _objectAt[row] != null => objectLabel(
+        _objectAt[row]!,
+      ),
+      LwTable.records => attributeOf(row)?.name ?? 'record #$row',
+      final table => '${table.name} #$row',
     };
-  }
-
-  String? storedPlace(int at) {
-    final s = sectionAt(at);
-    if (s < 0 || s >= doc.coverages.length) return null;
-    if (doc.sections.compressed(s)) return null;
-    final k = at - bodies[s].start;
-    return '0x${(doc.coverages.storedAt(s) + k).toRadixString(16)}';
   }
 }

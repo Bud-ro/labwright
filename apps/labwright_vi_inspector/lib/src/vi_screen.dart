@@ -843,7 +843,7 @@ class _SummaryViewState extends State<_SummaryView> {
       context: context,
       builder: (ctx) => Dialog(
         insetPadding: const EdgeInsets.all(16),
-        child: _HexDialog(document: doc, tag: tag, section: matches.first),
+        child: _HexDialog(document: doc, section: matches.first),
       ),
     );
   }
@@ -878,13 +878,8 @@ class _SummaryViewState extends State<_SummaryView> {
 }
 
 class _HexDialog extends StatelessWidget {
-  _HexDialog({
-    required this.document,
-    required this.tag,
-    required this.section,
-  });
+  _HexDialog({required this.document, required this.section});
   final LwDocument document;
-  final String tag;
   final int section;
 
   @override
@@ -901,9 +896,9 @@ class _HexDialog extends StatelessWidget {
               color: Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(width: 8),
-            Text(
-              '$tag — byte inspector',
-              style: const TextStyle(fontWeight: FontWeight.bold),
+            const Text(
+              'Byte inspector',
+              style: TextStyle(fontWeight: FontWeight.bold),
             ),
             const Spacer(),
             IconButton(
